@@ -147,292 +147,332 @@ function canTake(s: SimState, onSkis = false): boolean {
   return s.stats.hasSkis ? !carriedOf(s) : s.player.mode === "walk";
 }
 
-export function initSkiRob(d: SkiRobDeps): void {
-  const { npcs, getState, wheels, notice } = d;
-  const beaten = new WeakMap<Body, number>();
-  const grudges: { b: Body; id: number; t: number }[] = [];
-  let now = 0;
-  let decorated = false;
+interface Grudge {
+  b: Body;
+  id: number;
+  t: number;
+}
 
-  const heat = (c: Command[], amount: number, reason: string) => c.push({ type: "crime", cmd: { a: "heat", amount, reason } });
-  const say = (b: Body, text: string) => npcs.say(text, b.x, b.y + b.h + 0.3, b.z);
-  const witnesses = (b: Body): number => Math.min(6, npcs.panic(b.x, b.z, 14, BYSTANDER, b) * 2);
+/** What initSkiRob's hooks share between calls. */
+interface Rob {
+  npcs: NpcSystem;
+  getState: () => SimState;
+  notice: (t: Toast) => void;
+  beaten: WeakMap<Body, number>;
+  grudges: Grudge[];
+  now: number;
+  decorated: boolean;
+  hinted: boolean;
+  hintDue: boolean;
+}
 
-  const takeFrom = (s: SimState, b: Body): StolenSkis => {
-    const id = 900000 + (++seq % 99999);
-    const m = isBoard(b) ? { itemId: id, ...skiLabel(id, true) } : b.kind === "kid" ? { ...KID_SKIS, itemId: id } : { ...pick(SKIS), itemId: id };
-    if (s.stats.hasSkis) setCarried(s, m);
-    else {
-      driveOf(s).skis = m;
-      s.stats.hasSkis = true;
-    }
-    strip(b, s);
-    grudges.push({ b, id, t: now });
-    api.victim = b;
-    audio.play("steal", null, { gain: 0.7 });
-    if (carriedOf(s) && !hinted) hintDue = true;
-    return m;
-  };
+const CARRY_HINT: Toast = TOUCH
+  ? { text: "A stolen pair rides along beside yours: the guy behind the shop buys skis, or drop it from HANDS.", kind: "info", after: true }
+  : {
+      text: `A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold ${SKIS_KEY} to drop it.`,
+      html: `A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold <kbd>${SKIS_KEY}</kbd> to drop it.`,
+      kind: "info",
+      after: true,
+    };
+const NO_SLOTS: EquipSlot[] = [];
 
-  const strip = (b: Body, s: SimState) => {
-    const q = b as B;
-    if (q.look) skiless.add(q.look);
-    const o = ownerOf(b);
-    if (o === "ped") q.carry = false;
-    else if (o === "stander") q.skis = false;
-    else if (o === "skier") {
-      const p = s.player;
-      let ux = b.x - p.x,
-        uz = b.z - p.z;
-      const l = Math.hypot(ux, uz) || 1;
-      ux /= l;
-      uz /= l;
-      q.leader = null;
-      q.restT = 0;
-      q.out = 3;
-      q.dest = 0;
-      q.legs = 0;
-      q.outT = 60;
-      q.wallT = 0;
-      q.wx = b.x;
-      q.wz = b.z;
-      q.gx = b.x + ux * 45;
-      q.gz = b.z + uz * 45;
-    }
-  };
+const heat = (c: Command[], amount: number, reason: string) => c.push({ type: "crime", cmd: { a: "heat", amount, reason } });
+const say = (r: Rob, b: Body, text: string) => r.npcs.say(text, b.x, b.y + b.h + 0.3, b.z);
+const witnesses = (r: Rob, b: Body): number => Math.min(6, r.npcs.panic(b.x, b.z, 14, BYSTANDER, b) * 2);
+const distTo = (s: SimState, b: Body): number => Math.hypot(b.x - s.player.x, b.z - s.player.z);
 
-  let hinted = false,
-    hintDue = false;
-  const CARRY_HINT: Toast = TOUCH
-    ? { text: "A stolen pair rides along beside yours: the guy behind the shop buys skis, or drop it from HANDS.", kind: "info", after: true }
-    : {
-        text: `A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold ${SKIS_KEY} to drop it.`,
-        html: `A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold <kbd>${SKIS_KEY}</kbd> to drop it.`,
-        kind: "info",
-        after: true,
-      };
+function takeFrom(r: Rob, s: SimState, b: Body): StolenSkis {
+  const id = 900000 + (++seq % 99999);
+  const m = isBoard(b) ? { itemId: id, ...skiLabel(id, true) } : b.kind === "kid" ? { ...KID_SKIS, itemId: id } : { ...pick(SKIS), itemId: id };
+  if (s.stats.hasSkis) setCarried(s, m);
+  else {
+    driveOf(s).skis = m;
+    s.stats.hasSkis = true;
+  }
+  strip(b, s);
+  r.grudges.push({ b, id, t: r.now });
+  api.victim = b;
+  audio.play("steal", null, { gain: 0.7 });
+  if (carriedOf(s) && !r.hinted) r.hintDue = true;
+  return m;
+}
 
-  const giveBack = (b: Body) => {
-    const q = b as B;
-    if (q.look) skiless.delete(q.look);
-    const o = typeof q.carry === "boolean" && typeof q.sled === "boolean" ? "ped" : typeof q.sk === "string" ? "stander" : null;
-    if (o === "ped") q.carry = true;
-    else if (o === "stander") q.skis = true;
-  };
-
-  const downTarget = (s: SimState): Body | null => {
-    if (!canTake(s, true)) return null;
+function strip(b: Body, s: SimState): void {
+  const q = b as B;
+  if (q.look) skiless.add(q.look);
+  const o = ownerOf(b);
+  if (o === "ped") q.carry = false;
+  else if (o === "stander") q.skis = false;
+  else if (o === "skier") {
     const p = s.player;
-    let best: Body | null = null,
-      bd = 2.2;
-    for (const b of npcs.bodies) {
-      if (!hasSkis(b)) continue;
-      const down = b.fight ? b.fight.mode === "down" : ((b as B).fallT ?? 0) > 0;
-      if (!down) continue;
-      const dd = Math.hypot(b.x - p.x, b.z - p.z);
-      if (dd < bd) {
-        bd = dd;
-        best = b;
-      }
+    let ux = b.x - p.x,
+      uz = b.z - p.z;
+    const l = Math.hypot(ux, uz) || 1;
+    ux /= l;
+    uz /= l;
+    q.leader = null;
+    q.restT = 0;
+    q.out = 3;
+    q.dest = 0;
+    q.legs = 0;
+    q.outT = 60;
+    q.wallT = 0;
+    q.wx = b.x;
+    q.wz = b.z;
+    q.gx = b.x + ux * 45;
+    q.gz = b.z + uz * 45;
+  }
+}
+
+function giveBack(b: Body): void {
+  const q = b as B;
+  if (q.look) skiless.delete(q.look);
+  const o = typeof q.carry === "boolean" && typeof q.sled === "boolean" ? "ped" : typeof q.sk === "string" ? "stander" : null;
+  if (o === "ped") q.carry = true;
+  else if (o === "stander") q.skis = true;
+}
+
+function downTarget(r: Rob, s: SimState): Body | null {
+  if (!canTake(s, true)) return null;
+  const p = s.player;
+  let best: Body | null = null,
+    bd = 2.2;
+  for (const b of r.npcs.bodies) {
+    if (!hasSkis(b)) continue;
+    const down = b.fight ? b.fight.mode === "down" : ((b as B).fallT ?? 0) > 0;
+    if (!down) continue;
+    const dd = Math.hypot(b.x - p.x, b.z - p.z);
+    if (dd < bd) {
+      bd = dd;
+      best = b;
     }
-    return best;
-  };
+  }
+  return best;
+}
 
-  const snatchTarget = (s: SimState, pp: ContextAction): Body | null => {
-    if (!canTake(s) || !pp.at) return null;
-    let at: { x: number; z: number } | null = null;
-    try {
-      at = pp.at(s);
-    } catch {
-      at = null;
-    }
-    if (!at) return null;
-    for (const b of npcs.bodies) if (b.x === at.x && b.z === at.z) return !b.fight && b.kind !== "kid" && hasSkis(b) ? b : null;
-    return null;
-  };
+function snatchTarget(r: Rob, s: SimState, pp: ContextAction): Body | null {
+  if (!canTake(s) || !pp.at) return null;
+  let at: { x: number; z: number } | null = null;
+  try {
+    at = pp.at(s);
+  } catch {
+    at = null;
+  }
+  if (!at) return null;
+  for (const b of r.npcs.bodies) if (b.x === at.x && b.z === at.z) return !b.fight && b.kind !== "kid" && hasSkis(b) ? b : null;
+  return null;
+}
 
-  const threatTarget = (s: SimState): Body | null => {
-    if (!canTake(s)) return null;
-    const p = s.player;
-    const n = npcs.talkTarget(p.x, p.z, p.yaw);
-    const b = n?.body;
-    if (!b || b.fight || b.kind === "kid" || !hasSkis(b)) return null;
-    const t = beaten.get(b);
-    return s.crime?.weapon || (t !== undefined && now - t < BEATEN_S) ? b : null;
-  };
+function threatTarget(r: Rob, s: SimState): Body | null {
+  if (!canTake(s)) return null;
+  const p = s.player;
+  const n = r.npcs.talkTarget(p.x, p.z, p.yaw);
+  const b = n?.body;
+  if (!b || b.fight || b.kind === "kid" || !hasSkis(b)) return null;
+  const t = r.beaten.get(b);
+  return s.crime?.weapon || (t !== undefined && r.now - t < BEATEN_S) ? b : null;
+}
 
-  const takeDown = (s: SimState, b: Body, c: Command[]) => {
-    const kid = b.kind === "kid";
-    const label = nameOf(b);
-    const m = takeFrom(s, b);
-    const h = (kid ? 26 : 10) + witnesses(b);
-    heat(c, h, kid ? "taking a child's skis" : `taking a ${label}'s ${gear(b)}`);
-    say(b, kid ? "MUMMY! He took my skis!" : pick(DOWN_SAD));
-    const fallen = !b.fight;
+function takeDown(r: Rob, s: SimState, b: Body, c: Command[]): void {
+  const kid = b.kind === "kid";
+  const label = nameOf(b);
+  const m = takeFrom(r, s, b);
+  const h = (kid ? 26 : 10) + witnesses(r, b);
+  heat(c, h, kid ? "taking a child's skis" : `taking a ${label}'s ${gear(b)}`);
+  say(r, b, kid ? "MUMMY! He took my skis!" : pick(DOWN_SAD));
+  const fallen = !b.fight;
+  toast(
+    s,
+    kid
+      ? `You take a child's ${m.label}, cartoon reindeer and all. A ski school files a report, in triplicate.`
+      : fallen
+        ? `You pick the ${m.label} out of the snow before the ${label} can. Finders keepers (it's not).`
+        : `You pull the ${m.label} off the dazed ${label}.`,
+    kid ? "bad" : "drunk",
+  );
+  api.stats.took++;
+  api.last = { how: "down", ok: true, heat: h, label: m.label, d: distTo(s, b) };
+}
+
+function snatch(r: Rob, s: SimState, b: Body, c: Command[]): void {
+  const st = s.stats;
+  const label = nameOf(b);
+  const chance = Math.max(
+    0.15,
+    Math.min(0.8, 0.55 - st.intox * 0.004 + (b.drunk ?? 0) * 0.25 - (b.role === "local" ? 0.1 : 0) - (s.player.speed > 2 ? 0.1 : 0)),
+  );
+  if (rnd() < chance) {
+    const m = takeFrom(r, s, b);
+    const h = 12 + witnesses(r, b);
+    r.npcs.provoke(b, pick(SNATCHED), 0.5);
+    heat(c, h, `snatching a ${label}'s ${gear(b)}`);
+    toast(s, `You yank the ${m.label} off the ${label}'s shoulder and leg it.`, "bad");
+    api.stats.snatched++;
+    api.last = { how: "snatch", ok: true, chance, heat: h, label: m.label, d: distTo(s, b) };
+    return;
+  }
+  const h = 8 + witnesses(r, b);
+  r.npcs.provoke(b, pick(HOLD_ON), 0.7);
+  heat(c, h, `trying to snatch a ${label}'s ${gear(b)}`);
+  toast(s, `The ${label} holds on to their ${gear(b)} like a koala. Tug of war: lost.`, "bad");
+  api.stats.snatchFailed++;
+  api.last = { how: "snatch", ok: false, chance, heat: h, label: "", d: distTo(s, b) };
+}
+
+function threaten(r: Rob, s: SimState, b: Body, c: Command[]): void {
+  const w = s.crime?.weapon?.id ?? null;
+  const label = nameOf(b);
+  const gun = !!w && isGun(w);
+  const silly = !!w && SILLY.includes(w);
+  const chance = Math.max(0.1, Math.min(0.97, (gun ? 0.95 : w ? (silly ? 0.35 : 0.75) : 0.85) - (b.drunk ?? 0) * 0.25 - (b.role === "local" ? 0.1 : 0)));
+  if (rnd() < chance) {
+    const m = takeFrom(r, s, b);
+    const h = (gun ? 35 : w ? (silly ? 10 : 25) : 14) + witnesses(r, b);
+    say(r, b, pick(HAND_OVER));
+    r.npcs.brawl.scare(b, 8);
+    heat(c, h, gun ? "armed robbery (skis)" : w ? "robbing a skier at weapon-point" : "shaking down a skier");
     toast(
       s,
-      kid
-        ? `You take a child's ${m.label}, cartoon reindeer and all. A ski school files a report, in triplicate.`
-        : fallen
-          ? `You pick the ${m.label} out of the snow before the ${label} can. Finders keepers (it's not).`
-          : `You pull the ${m.label} off the dazed ${label}.`,
-      kid ? "bad" : "drunk",
+      w
+        ? `You wave ${WEAPONS[w].a} meaningfully. The ${label} hands over the ${m.label} and backs away.`
+        : `The ${label} remembers the last round and hands over the ${m.label} without a word.`,
+      "bad",
     );
-    api.stats.took++;
-    api.last = { how: "down", ok: true, heat: h, label: m.label, d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
-  };
+    api.stats.threatened++;
+    api.last = { how: "threat", ok: true, chance, heat: h, label: m.label, d: distTo(s, b) };
+    return;
+  }
+  const h = 8 + witnesses(r, b);
+  r.npcs.provoke(b, pick(REFUSE), 0.8);
+  heat(c, h, "threatening a skier");
+  toast(s, silly ? `The ${label} looks at ${WEAPONS[w!].a}, then at you. "No." Then it gets physical.` : `The ${label} is not impressed. Not at all.`, "bad");
+  api.stats.threatFailed++;
+  api.last = { how: "threat", ok: false, chance, heat: h, label: "", d: distTo(s, b) };
+}
 
-  const snatch = (s: SimState, b: Body, c: Command[]) => {
-    const st = s.stats;
-    const label = nameOf(b);
-    const chance = Math.max(
-      0.15,
-      Math.min(0.8, 0.55 - st.intox * 0.004 + (b.drunk ?? 0) * 0.25 - (b.role === "local" ? 0.1 : 0) - (s.player.speed > 2 ? 0.1 : 0)),
-    );
-    if (rnd() < chance) {
-      const m = takeFrom(s, b);
-      const h = 12 + witnesses(b);
-      npcs.provoke(b, pick(SNATCHED), 0.5);
-      heat(c, h, `snatching a ${label}'s ${gear(b)}`);
-      toast(s, `You yank the ${m.label} off the ${label}'s shoulder and leg it.`, "bad");
-      api.stats.snatched++;
-      api.last = { how: "snatch", ok: true, chance, heat: h, label: m.label, d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
-      return;
-    }
-    const h = 8 + witnesses(b);
-    npcs.provoke(b, pick(HOLD_ON), 0.7);
-    heat(c, h, `trying to snatch a ${label}'s ${gear(b)}`);
-    toast(s, `The ${label} holds on to their ${gear(b)} like a koala. Tug of war: lost.`, "bad");
-    api.stats.snatchFailed++;
-    api.last = { how: "snatch", ok: false, chance, heat: h, label: "", d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
-  };
-
-  const threaten = (s: SimState, b: Body, c: Command[]) => {
-    const w = s.crime?.weapon?.id ?? null;
-    const label = nameOf(b);
-    const gun = !!w && isGun(w);
-    const silly = !!w && SILLY.includes(w);
-    const chance = Math.max(0.1, Math.min(0.97, (gun ? 0.95 : w ? (silly ? 0.35 : 0.75) : 0.85) - (b.drunk ?? 0) * 0.25 - (b.role === "local" ? 0.1 : 0)));
-    if (rnd() < chance) {
-      const m = takeFrom(s, b);
-      const h = (gun ? 35 : w ? (silly ? 10 : 25) : 14) + witnesses(b);
-      say(b, pick(HAND_OVER));
-      npcs.brawl.scare(b, 8);
-      heat(c, h, gun ? "armed robbery (skis)" : w ? "robbing a skier at weapon-point" : "shaking down a skier");
-      toast(
-        s,
-        w
-          ? `You wave ${WEAPONS[w].a} meaningfully. The ${label} hands over the ${m.label} and backs away.`
-          : `The ${label} remembers the last round and hands over the ${m.label} without a word.`,
-        "bad",
-      );
-      api.stats.threatened++;
-      api.last = { how: "threat", ok: true, chance, heat: h, label: m.label, d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
-      return;
-    }
-    const h = 8 + witnesses(b);
-    npcs.provoke(b, pick(REFUSE), 0.8);
-    heat(c, h, "threatening a skier");
-    toast(s, silly ? `The ${label} looks at ${WEAPONS[w!].a}, then at you. "No." Then it gets physical.` : `The ${label} is not impressed. Not at all.`, "bad");
-    api.stats.threatFailed++;
-    api.last = { how: "threat", ok: false, chance, heat: h, label: "", d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
-  };
-
+function registerTake(r: Rob): void {
   registerAction({
     id: "skirob:take",
     priority: PRIORITY.pickUp - 5,
     label: (s) => {
-      const b = downTarget(s);
+      const b = downTarget(r, s);
       if (!b) return null;
       return b.kind === "kid" ? `Take the kid's ${gear(b)}` : `Take the ${nameOf(b)}'s ${gear(b)}`;
     },
     at: (s) => {
-      const b = downTarget(s);
+      const b = downTarget(r, s);
       return b ? { x: b.x, z: b.z } : null;
     },
     run: (s, c) => {
-      const b = downTarget(s);
+      const b = downTarget(r, s);
       if (!b) return false;
-      takeDown(s, b, c);
+      takeDown(r, s, b, c);
       return true;
     },
   });
+}
 
-  const stillThere = (s: SimState, b: Body): boolean => !b.fight && hasSkis(b) && canTake(s) && Math.hypot(b.x - s.player.x, b.z - s.player.z) < LUNGE_M;
-  const missed = (s: SimState, b: Body): void => toast(s, `Too slow: the ${nameOf(b)} has wandered off with their ${gear(b)}.`, "info");
-  const decorate = (a: ContextAction, target: (s: SimState) => Body | null, label: (b: Body) => string, act: (s: SimState, b: Body, c: Command[]) => void) =>
-    addHoldVariant<Body>(a, { target, stillThere, label, act, missed }, getState);
+const stillThere = (s: SimState, b: Body): boolean => !b.fight && hasSkis(b) && canTake(s) && distTo(s, b) < LUNGE_M;
+const missed = (s: SimState, b: Body): void => toast(s, `Too slow: the ${nameOf(b)} has wandered off with their ${gear(b)}.`, "info");
 
-  const decorateAll = () => {
-    decorated = true;
-    const pp = actionById("crime:pickpocket");
-    if (pp)
-      decorate(
-        pp,
-        (s) => snatchTarget(s, pp),
-        (b) => `Snatch the ${gear(b)} and run`,
-        snatch,
-      );
-    const talk = actionById("talk");
-    if (talk) decorate(talk, threatTarget, (b) => `Demand their ${gear(b)}`, threaten);
-    const fence = actionById("crime:fence");
-    if (fence) {
-      const label0 = fence.label.bind(fence),
-        run0 = fence.run.bind(fence);
-      fence.label = (s) => {
-        const l = label0(s),
-          m = carriedOf(s);
-        return l !== null && m ? `Sell the ${m.label} to the guy in the tracksuit` : l;
-      };
-      fence.run = (s, c) => {
-        const m = carriedOf(s);
-        if (!m || label0(s) === null) return run0(s, c);
-        const price = Math.round((m.kind === "race" ? 90 : m.kind === "board" ? 70 : m.kind === "kids" ? 25 : 55) * (0.8 + Math.random() * 0.4));
-        setCarried(s, null);
-        c.push({
-          type: "crime",
-          cmd: {
-            a: "gain",
-            amount: price,
-            crime: true,
-            heat: 6,
-            reason: "fencing stolen skis",
-            text: `"Nice. Very nice." He hands you €${price} for the ${m.label}. Nobody saw anything. Especially not you.`,
-          },
-        });
-        audio.play("cash", null, { gain: 0.6 });
-        return true;
-      };
-    }
-    const skisQ = actionById("skis");
-    if (skisQ) {
-      let hold0 = skisQ.hold,
-        holdLabel0 = skisQ.holdLabel;
-      const hold = (s: SimState) => void ditch(s);
-      Object.defineProperty(skisQ, "hold", { configurable: true, get: () => (canDitch(getState()) ? hold : hold0), set: (v) => (hold0 = v) });
-      Object.defineProperty(skisQ, "holdLabel", {
-        configurable: true,
-        get: () => (canDitch(getState()) ? () => "" : holdLabel0),
-        set: (v) => (holdLabel0 = v),
-      });
-    }
+function decorate(
+  r: Rob,
+  a: ContextAction,
+  target: (s: SimState) => Body | null,
+  label: (b: Body) => string,
+  act: (s: SimState, b: Body, c: Command[]) => void,
+): void {
+  addHoldVariant<Body>(a, { target, stillThere, label, act, missed }, r.getState);
+}
+
+/** The actions decorated here are registered by other modules, so this waits for the first frame. */
+function decorateAll(r: Rob): void {
+  r.decorated = true;
+  const pp = actionById("crime:pickpocket");
+  if (pp)
+    decorate(
+      r,
+      pp,
+      (s) => snatchTarget(r, s, pp),
+      (b) => `Snatch the ${gear(b)} and run`,
+      (s, b, c) => snatch(r, s, b, c),
+    );
+  const talk = actionById("talk");
+  if (talk)
+    decorate(
+      r,
+      talk,
+      (s) => threatTarget(r, s),
+      (b) => `Demand their ${gear(b)}`,
+      (s, b, c) => threaten(r, s, b, c),
+    );
+  const fence = actionById("crime:fence");
+  if (fence) wrapFence(fence);
+  const skisQ = actionById("skis");
+  if (skisQ) wrapSkisHold(r, skisQ);
+}
+
+/** The fence buys a carried stolen pair before anything else he would take. */
+function wrapFence(fence: ContextAction): void {
+  const label0 = fence.label.bind(fence),
+    run0 = fence.run.bind(fence);
+  fence.label = (s) => {
+    const l = label0(s),
+      m = carriedOf(s);
+    return l !== null && m ? `Sell the ${m.label} to the guy in the tracksuit` : l;
   };
-
-  const canDitch = (s: SimState) => !!carriedOf(s) && !s.interior && (s.player.mode === "walk" || stoppedOnSkis(s));
-  const ditch = (s: SimState): void => {
+  fence.run = (s, c) => {
     const m = carriedOf(s);
-    if (!m || !canDitch(s)) return;
-    const p = s.player,
-      fx = -Math.sin(p.yaw),
-      fz = -Math.cos(p.yaw);
-    const c = carryOf(s);
-    c.ground.push({ id: c.nextId++, kind: "skis", x: p.x + fx * 1.1, y: p.y, z: p.z + fz * 1.1, yaw: p.yaw + Math.PI / 2, t: s.time, day: day(s), stolen: m });
-    if (c.ground.length > 40) c.ground.shift();
+    if (!m || label0(s) === null) return run0(s, c);
+    const price = Math.round((m.kind === "race" ? 90 : m.kind === "board" ? 70 : m.kind === "kids" ? 25 : 55) * (0.8 + Math.random() * 0.4));
     setCarried(s, null);
-    toast(s, `You ditch the ${m.label} in the snow. Unattended skis in Lapland… bold.`);
+    c.push({
+      type: "crime",
+      cmd: {
+        a: "gain",
+        amount: price,
+        crime: true,
+        heat: 6,
+        reason: "fencing stolen skis",
+        text: `"Nice. Very nice." He hands you €${price} for the ${m.label}. Nobody saw anything. Especially not you.`,
+      },
+    });
+    audio.play("cash", null, { gain: 0.6 });
+    return true;
   };
-  const NO_SLOTS: EquipSlot[] = [];
-  const ditchNow = () => ditch(getState());
+}
+
+/** Hold Q ditches a carried pair; getters so whoever else sets hold / holdLabel later still gets the fallback. */
+function wrapSkisHold(r: Rob, skisQ: ContextAction): void {
+  let hold0 = skisQ.hold,
+    holdLabel0 = skisQ.holdLabel;
+  const hold = (s: SimState) => void ditch(s);
+  Object.defineProperty(skisQ, "hold", { configurable: true, get: () => (canDitch(r.getState()) ? hold : hold0), set: (v) => (hold0 = v) });
+  Object.defineProperty(skisQ, "holdLabel", {
+    configurable: true,
+    get: () => (canDitch(r.getState()) ? () => "" : holdLabel0),
+    set: (v) => (holdLabel0 = v),
+  });
+}
+
+const canDitch = (s: SimState) => !!carriedOf(s) && !s.interior && (s.player.mode === "walk" || stoppedOnSkis(s));
+
+function ditch(s: SimState): void {
+  const m = carriedOf(s);
+  if (!m || !canDitch(s)) return;
+  const p = s.player,
+    fx = -Math.sin(p.yaw),
+    fz = -Math.cos(p.yaw);
+  const c = carryOf(s);
+  c.ground.push({ id: c.nextId++, kind: "skis", x: p.x + fx * 1.1, y: p.y, z: p.z + fz * 1.1, yaw: p.yaw + Math.PI / 2, t: s.time, day: day(s), stolen: m });
+  if (c.ground.length > 40) c.ground.shift();
+  setCarried(s, null);
+  toast(s, `You ditch the ${m.label} in the snow. Unattended skis in Lapland… bold.`);
+}
+
+/** The equipment-wheel slot is the touch route for ditching. */
+function registerDitchSlot(r: Rob, wheels: Wheels): void {
+  const ditchNow = () => ditch(r.getState());
   wheels.equipExtras.push((s) => {
     const m = carriedOf(s);
     if (!m) return NO_SLOTS;
@@ -449,22 +489,25 @@ export function initSkiRob(d: SkiRobDeps): void {
       },
     ];
   });
+}
 
-  const groundPair = (s: SimState) => {
-    if (!s.stats.hasSkis || carriedOf(s) || s.interior || (s.player.mode !== "walk" && !stoppedOnSkis(s))) return null;
-    const p = s.player;
-    let best = null as null | ReturnType<typeof carryOf>["ground"][number],
-      bd = REACH;
-    for (const g of s.carry?.ground ?? []) {
-      if (g.kind !== "skis" || !g.stolen) continue;
-      const dd = Math.hypot(g.x - p.x, g.z - p.z);
-      if (dd < bd) {
-        bd = dd;
-        best = g;
-      }
+function groundPair(s: SimState) {
+  if (!s.stats.hasSkis || carriedOf(s) || s.interior || (s.player.mode !== "walk" && !stoppedOnSkis(s))) return null;
+  const p = s.player;
+  let best = null as null | ReturnType<typeof carryOf>["ground"][number],
+    bd = REACH;
+  for (const g of s.carry?.ground ?? []) {
+    if (g.kind !== "skis" || !g.stolen) continue;
+    const dd = Math.hypot(g.x - p.x, g.z - p.z);
+    if (dd < bd) {
+      bd = dd;
+      best = g;
     }
-    return best;
-  };
+  }
+  return best;
+}
+
+function registerPickup(): void {
   registerAction({
     id: "skirob:pickup",
     priority: PRIORITY.pickUp - 6,
@@ -483,59 +526,86 @@ export function initSkiRob(d: SkiRobDeps): void {
       return true;
     },
   });
+}
 
-  // per frame: who got knocked down (threats work on them for a while), victims taking their skis back
-  npcs.extras.push((c: Ctx) => {
-    now = c.time;
-    if (!decorated) decorateAll();
-    if (hintDue && !getState().events.length) {
-      hintDue = false;
-      hinted = true;
-      notice(CARRY_HINT);
+// per frame: who got knocked down (threats work on them for a while), victims taking their skis back
+function frame(r: Rob, c: Ctx): void {
+  r.now = c.time;
+  if (!r.decorated) decorateAll(r);
+  if (r.hintDue && !r.getState().events.length) {
+    r.hintDue = false;
+    r.hinted = true;
+    r.notice(CARRY_HINT);
+  }
+  for (const b of r.npcs.bodies) if (b.fight?.mode === "down") r.beaten.set(b, r.now);
+  if (!r.grudges.length) return;
+  const s = r.getState();
+  const held = carriedOf(s);
+  const worn = s.drive?.skis?.itemId ?? -1;
+  for (let i = r.grudges.length - 1; i >= 0; i--) {
+    const g = r.grudges[i];
+    const carried = held && held.itemId === g.id ? held : null;
+    if ((!carried && g.id !== worn) || r.now - g.t > GRUDGE_S) {
+      r.grudges.splice(i, 1);
+      continue;
     }
-    for (const b of npcs.bodies) if (b.fight?.mode === "down") beaten.set(b, now);
-    if (!grudges.length) return;
-    const s = getState();
-    const held = carriedOf(s);
-    const worn = s.drive?.skis?.itemId ?? -1;
-    for (let i = grudges.length - 1; i >= 0; i--) {
-      const g = grudges[i];
-      const carried = held && held.itemId === g.id ? held : null;
-      if ((!carried && g.id !== worn) || now - g.t > GRUDGE_S) {
-        grudges.splice(i, 1);
-        continue;
-      }
-      const b = g.b;
-      if ((s.brawl?.downT ?? 0) > 0 && b.fight?.mode === "angry" && Math.hypot(b.x - s.player.x, b.z - s.player.z) < 3) {
-        let lab: string;
-        if (carried) {
-          lab = carried.label;
-          setCarried(s, null);
-        } else {
-          const dd = driveOf(s);
-          lab = dd.skis?.label ?? "skis";
-          dd.skis = null;
-          s.stats.hasSkis = false;
-          if (s.player.mode === "ski") s.player.mode = "walk";
-        }
-        giveBack(b);
-        say(b, "Mine. MINE.");
-        toast(s, `While you see stars, the ${nameOf(b)} pries the ${lab} out of your hands. Karma has excellent timing.`, "bad");
-        api.stats.takenBack++;
-        grudges.splice(i, 1);
-      }
+    const b = g.b;
+    if ((s.brawl?.downT ?? 0) > 0 && b.fight?.mode === "angry" && distTo(s, b) < 3) {
+      takeBack(r, s, b, carried);
+      r.grudges.splice(i, 1);
     }
-  });
+  }
+}
 
+/** A victim who knocks you down while you hold their pair pries it back. */
+function takeBack(r: Rob, s: SimState, b: Body, carried: StolenSkis | null): void {
+  let lab: string;
+  if (carried) {
+    lab = carried.label;
+    setCarried(s, null);
+  } else {
+    const dd = driveOf(s);
+    lab = dd.skis?.label ?? "skis";
+    dd.skis = null;
+    s.stats.hasSkis = false;
+    if (s.player.mode === "ski") s.player.mode = "walk";
+  }
+  giveBack(b);
+  say(r, b, "Mine. MINE.");
+  toast(s, `While you see stars, the ${nameOf(b)} pries the ${lab} out of your hands. Karma has excellent timing.`, "bad");
+  api.stats.takenBack++;
+}
+
+function exposeDebug(r: Rob): void {
+  const { npcs, getState } = r;
   (window as { __leviSkirob?: unknown }).__leviSkirob = {
     api,
-    carriers: (r = 40) => {
+    carriers: (rad = 40) => {
       const p = getState().player;
       return npcs.bodies
-        .filter((b) => hasSkis(b) && Math.hypot(b.x - p.x, b.z - p.z) < r)
+        .filter((b) => hasSkis(b) && Math.hypot(b.x - p.x, b.z - p.z) < rad)
         .map((b) => ({ x: b.x, z: b.z, yaw: b.yaw, owner: ownerOf(b), role: b.role, fight: b.fight?.mode ?? null, fallen: ((b as B).fallT ?? 0) > 0 }));
     },
     skiless: (b: Body) => !!(b as B).look && skiless.has((b as B).look!),
     carried: () => carriedOf(getState()),
   };
+}
+
+export function initSkiRob(d: SkiRobDeps): void {
+  const r: Rob = {
+    npcs: d.npcs,
+    getState: d.getState,
+    notice: d.notice,
+    beaten: new WeakMap(),
+    grudges: [],
+    now: 0,
+    decorated: false,
+    hinted: false,
+    hintDue: false,
+  };
+  registerTake(r);
+  registerDitchSlot(r, d.wheels);
+  registerPickup();
+  d.npcs.extras.push((c: Ctx) => frame(r, c));
+  exposeDebug(r);
 }

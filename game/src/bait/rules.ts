@@ -6,8 +6,12 @@ export const BAIT_MAX = 3;
 export const ARRIVE_S: readonly [number, number] = [60, 150];
 /** an uneaten bait is gone after this many seconds */
 export const BAIT_LIFE_S = 720;
-/** the bear only comes while the player is this close, so it is not wasted on nobody */
-export const COME_RANGE = 300;
+/** the bear only comes while the player is this close: near enough to be streamed to friends (src/npcshare) and not wasted on nobody */
+export const COME_RANGE = 130;
+/** start points farther than this from the player would despawn at once (bears.ts turns a far unseen bear off) */
+export const MAX_START_FROM_PLAYER = 360;
+/** failed attempts to find a start point (one a second) before the bait is given back */
+export const GIVE_UP_TRIES = 15;
 /** where the bear starts, from the bait, in metres */
 export const START_DIST: readonly [number, number] = [90, 130];
 /** how long a bear eats at the bait, in seconds */

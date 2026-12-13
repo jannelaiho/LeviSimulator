@@ -762,7 +762,7 @@ export class Bears {
         hp = 0.35 + Math.sin(b.life * 0.7) * 0.15;
         hy = Math.sin(b.life * 0.5) * 0.3;
         if (b.st > 12 && r.chance(dt * 0.05)) this.setState(b, "sit");
-        if (d < NOTICE && reachable && !inside) {
+        if (d < (bt ? FEED_NOTICE : NOTICE) && reachable && !inside) {
           this.setState(b, "alert");
           audio.play("breath", b, { gain: 1.4, pitch: 0.35 });
           this.onEvent?.("notice", b);

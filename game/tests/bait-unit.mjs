@@ -10,7 +10,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { baitStep, canCarryMore, BAIT_MAX, BAIT_LIFE_S, COME_RANGE, ARRIVE_S } = M;
+const { baitStep, canCarryMore, BAIT_MAX, BAIT_LIFE_S, COME_RANGE, ARRIVE_S, START_DIST, MAX_START_FROM_PLAYER } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -26,5 +26,6 @@ ok(baitStep(spot({ age: 90 }), 50, true) === "wait", "a bear already out: wait")
 ok(baitStep(spot({ age: 200, sent: true }), 50, false) === "wait", "only one bear per bait");
 ok(baitStep(spot({ age: BAIT_LIFE_S }), 50, true) === "expire", "uneaten bait rots away");
 ok(ARRIVE_S[1] < BAIT_LIFE_S, "the arrival window ends before the bait rots");
+ok(COME_RANGE + START_DIST[1] < MAX_START_FROM_PLAYER, "a sent bear never starts beyond the despawn range");
 ok(canCarryMore(BAIT_MAX - 1) && !canCarryMore(BAIT_MAX), "carry cap");
 process.exit(bad ? 1 : 0);

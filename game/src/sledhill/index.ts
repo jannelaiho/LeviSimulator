@@ -54,6 +54,8 @@ interface Ride {
   ctl: SledCtl;
   color: number;
   fromTop: boolean;
+  /** held a tow rope at some point: no speed trap, run-out or race time counts */
+  towed: boolean;
   trapped: boolean;
   kmh: number;
   t: number;
@@ -481,6 +483,7 @@ export class SledHill {
       ctl: newCtl(),
       color,
       fromTop: false,
+      towed: false,
       trapped: false,
       kmh: 0,
       t: 0,
@@ -585,7 +588,7 @@ export class SledHill {
 
   private finish(s: SimState, clean: boolean): void {
     const r = this.ride;
-    if (!r || !r.trapped || !clean) return;
+    if (!r || !r.trapped || !clean || r.towed) return;
     const d = sOf(s.player.x, s.player.z) - TRAP_S;
     if (d < 1) return;
     this.stats.lastDist = d;
@@ -629,6 +632,10 @@ export class SledHill {
     if (!r) return false;
     if (r.behind != null) return this.stepBehind(s, r, w, dt);
     const b = r.sled;
+    if (!r.towed && (this.o.net.towDriver?.() ?? -1) >= 0) {
+      r.towed = true;
+      if (this.race && !this.race.done && this.race.mine < 0) this.race.mine = -2;
+    }
     b.x = p.x;
     b.z = p.z;
     b.vx = p.vx;
@@ -855,8 +862,8 @@ export class SledHill {
     r.kmh = kmh;
     this.hill.showSpeed(kmh, "YOU");
     this.lastSpeedShown = this.time;
-    if (this.race && this.race.go && this.race.mine < 0 && r.behind == null) this.race.mine = this.race.t;
-    if (!r.fromTop || r.behind != null) return;
+    if (this.race && this.race.go && this.race.mine < 0 && r.behind == null && !r.towed) this.race.mine = this.race.t;
+    if (!r.fromTop || r.behind != null || r.towed) return;
     this.stats.lastKmh = kmh;
     this.stats.bestKmh = Math.max(this.stats.bestKmh, kmh);
     if (kmh >= 5) reportScore("sled.speed", Math.round(kmh * 10) / 10, NAMES[r.sled.kind] + (r.passenger ? ", two-up" : ""));

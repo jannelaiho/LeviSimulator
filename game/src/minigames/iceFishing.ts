@@ -57,8 +57,12 @@ interface Hooked {
   sp: FishSpecies;
   kg: number;
   junk: string | null;
+  /** the frenzy's giant pike */
+  giant?: boolean;
 }
 
+/** extra NPC fishers the pike frenzy puts on the ice */
+const CROWD = 7;
 const JUNK = ["an old rubber boot", "a frozen mitten (left)", "a Koof can from 1994", "someone's car keys", "a very surprised crayfish"];
 
 const BIG_LINES = ["Ohhoh! Iso kala!", "Now THAT is a fish!", "Perkele, what a monster!", "Photo! Somebody take a photo!", "I've sat here 30 years for that."];
@@ -152,6 +156,23 @@ export class IceFishing implements Minigame {
   phase: Phase = "idle";
   /** tells other players where we sit and what we land; share.feature.ts sets it while online */
   share: { sat(x: number, z: number): void; caught(x: number, z: number, sp: FishSpecies, kg: number): void } | null = null;
+  /** the chance that a strike is the giant pike; the pike frenzy sets it while it runs */
+  giantOdds = 0;
+  giantKg: () => number = () => 15;
+  /** called with the weight when the giant pike is landed */
+  onGiant: ((kg: number) => void) | null = null;
+  /** the camp's centre on the ice, where the frenzy's alert and map ping point */
+  get camp(): { x: number; z: number } | null {
+    return this.lake?.camp ?? null;
+  }
+  /** more NPC fishers on the ice, for the frenzy */
+  setCrowd(on: boolean): void {
+    this.crowdGroup.visible = on;
+    this.fishers = on ? this.base.concat(this.crowd) : this.base;
+  }
+  private base: Fisher[] = [];
+  private crowd: Fisher[] = [];
+  private crowdGroup = new THREE.Group();
   private sharedHole: Hole | null = null;
   private lake: LakeInfo | null = null;
   readonly hut: { x: number; z: number; y: number; yaw: number } | null = null;
@@ -298,7 +319,10 @@ export class IceFishing implements Minigame {
       yaw: hut.yaw,
     };
     // NPC ice fishers on buckets (static: they are there from the start, never pop in)
-    for (let k = 0; k < 80 && this.fishers.length < 4; k++) {
+    this.crowdGroup.visible = false;
+    this.group.add(this.crowdGroup);
+    for (let k = 0; k < 160 && this.base.length + this.crowd.length < 4 + CROWD; k++) {
+      const extra = this.base.length >= 4;
       const a = r.next() * TAU,
         d = 7 + r.next() * 16;
       const x = camp.x + Math.cos(a) * d,
@@ -316,10 +340,11 @@ export class IceFishing implements Minigame {
       b.position.z = z;
       b.position.y += y;
       const rod = rodModel();
-      this.group.add(hg, b, rod);
-      this.campHoles.push([hx, hz]);
-      this.fishers.push({ x, z, y, yaw, look: makeLook(new Rng(500 + k), r.chance(0.5) ? "local" : "street"), seed: r.next() * 9, rod });
+      (extra ? this.crowdGroup : this.group).add(hg, b, rod);
+      if (!extra) this.campHoles.push([hx, hz]);
+      (extra ? this.crowd : this.base).push({ x, z, y, yaw, look: makeLook(new Rng(500 + k), r.chance(0.5) ? "local" : "street"), seed: r.next() * 9, rod });
     }
+    this.fishers = this.base;
     return hut;
   }
 
@@ -690,6 +715,9 @@ export class IceFishing implements Minigame {
     const kg = d.min + (d.max - d.min) * Math.pow(Math.random(), 2.6);
     const junk = Math.random() < 0.04 ? pickR(JUNK) : null;
     this.hooked = { sp, kg: Math.round(kg * 100) / 100, junk };
+    if (this.giantOdds > 0 && Math.random() < this.giantOdds) {
+      this.hooked = { sp: "hauki", kg: this.giantKg(), junk: null, giant: true };
+    }
     this.phase = "reel";
     this.line = this.depth;
     this.tension = 25;
@@ -697,7 +725,7 @@ export class IceFishing implements Minigame {
     this.surgeCd = rnd(0.8, 2);
     this.surgeT = 0;
     this.reeling = false;
-    this.say("HOOKED! Hold to reel, let go when the line strains!", 1.6);
+    this.say(this.hooked.giant ? "HOOKED! Something HUGE is on the line!" : "HOOKED! Hold to reel, let go when the line strains!", 1.6);
     audio.play("thump", null, { bus: "ui", gain: 0.5 });
     void s;
   }
@@ -732,6 +760,7 @@ export class IceFishing implements Minigame {
     this.say(`${d.fi} (${d.en}) — ${h.kg.toFixed(2)} kg${this.pb ? " · personal best!" : ""}`, 2.6);
     audio.play(h.kg > (d.min + d.max) * 0.4 || h.sp === "kultaahven" ? "cheer" : "splash", null, { bus: "ui", gain: 0.35 });
     if (this.hole) this.flop(h.sp, h.kg, this.hole, s.player.yaw);
+    if (h.giant) this.onGiant?.(h.kg);
     const big = h.kg > (d.min + d.max) * 0.35 || h.sp === "kultaahven";
     const p = s.player;
     const near = this.fishers.filter((f) => Math.hypot(f.x - p.x, f.z - p.z) < 45);

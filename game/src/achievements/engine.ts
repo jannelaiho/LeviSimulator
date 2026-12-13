@@ -395,6 +395,7 @@ export class AchEngine {
       else if (x.action === "kippis" && s.stats.money >= 40) this.add("kippis", 1);
     } else if (x.type === "bargame" && x.outcome === "win") this.add(x.game === "darts" ? "darts" : "arm", 1);
     else if (x.type === "conga" && x.a === "end" && x.led) this.max("conga", Number(x.len));
+    else if (x.type === "pike") this.add("pike", 1);
     else if (x.type === "minigame" && x.cmd?.a === "catch") this.fishCaught(String(x.cmd.sp), Number(x.cmd.kg));
     else if (x.type === "brawl" && x.cmd?.a === "landed" && x.cmd.deer && x.cmd.hit) this.flag(x.cmd.weapon ? "deer_throw" : "deer_punch");
   }

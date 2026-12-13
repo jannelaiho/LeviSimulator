@@ -25,6 +25,9 @@ export const MINIGAME_SHARE_ENABLED: boolean = true;
 /** Show the same village crowd, fights, police and moose to every player nearby (src/npcshare). */
 export const NPC_SHARE_ENABLED: boolean = true;
 
+/** A timed giant-pike frenzy on the frozen lake: the first player in the room to land it wins (src/pikefrenzy). */
+export const PIKE_FRENZY_ENABLED: boolean = false;
+
 /** Share a screen or tab onto the meeting room's wall screen, live and only to players in the room (src/voice/screen.ts). */
 export const SCREEN_SHARE_ENABLED: boolean = true;
 

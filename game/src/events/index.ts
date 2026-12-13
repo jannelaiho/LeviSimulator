@@ -210,6 +210,7 @@ export class EventSystem {
   jobTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** a stalled tourist car waiting for a jump-start (src/frozencar) */
   carTarget: { x: number; z: number; label: string; icon: string } | null = null;
+  pikeTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** the next checkpoint of a live race along a route (src/race) */
   raceTarget: { x: number; z: number; label: string; icon: string /** icon and label together */; text: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
@@ -625,6 +626,13 @@ export class EventSystem {
       eventMarkers.push({ x: ct.x, z: ct.z, icon: ct.icon, label: ct.label, active: true, kind: "ping" });
       this.beacons.add(ct.x, gy, ct.z, ct.icon, "ping", cam, true);
       this.targets.unshift({ key: "frozencar", x: ct.x, y: gy, z: ct.z, label: `${ct.icon} ${ct.label}`, kind: "ping" });
+    }
+    const pt = this.pikeTarget;
+    if (pt) {
+      const gy = w.heightAt(pt.x, pt.z);
+      eventMarkers.push({ x: pt.x, z: pt.z, icon: pt.icon, label: pt.label, active: true, kind: "ping" });
+      this.beacons.add(pt.x, gy, pt.z, pt.icon, "ping", cam, true);
+      this.targets.unshift({ key: "pikefrenzy", x: pt.x, y: gy, z: pt.z, label: `${pt.icon} ${pt.label}`, kind: "ping" });
     }
     const rt = this.raceTarget;
     if (rt) {

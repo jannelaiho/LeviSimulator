@@ -126,6 +126,8 @@ export class Net {
   mountBits?: () => number;
   /** on / carrying a sled: WireState.vcol code in mode "ski" (seated) / "walk" (src/sledhill/wire.ts, SLED_TAG 0x600000), 0 = none */
   sledBits?: () => number;
+  /** holding a snowmobile's tow rope: WireState.vcol code in mode "ski" (src/tow/wire.ts, TOW_TAG 0x400000), 0 = none */
+  towBits?: () => number;
   /** bus passenger / torch / sparkler / lying in the snow: JOIN_TAG 0x100000 code (src/bus/wire.ts), only when no other vcol code is set; 0 = none */
   joinBits?: () => number;
   onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw" | "shot", nick: string, ax: number, az: number, weapon: number, attacker?: number) => void;
@@ -823,6 +825,7 @@ export class Net {
     if (p.mode === "walk" && !veh && !interior) vcol = this.mountBits?.() || vcol;
     if ((p.mode === "walk" || p.mode === "crashed") && !veh && !interior && !vcol) vcol = climbToWire(p);
     if ((p.mode === "walk" || (p.mode === "ski" && p.butt)) && !veh && !interior) vcol = this.sledBits?.() || vcol;
+    if (p.mode === "ski" && !p.butt && !veh && !interior) vcol = this.towBits?.() || vcol;
     if ((p.mode === "walk" || p.mode === "ski") && !veh && !interior && !vcol) vcol = this.joinBits?.() || 0; // only into an empty vcol: never over XC / reindeer / climb / sled codes
     return [
       Math.round(x * 100),

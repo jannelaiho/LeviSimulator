@@ -30,6 +30,7 @@ export default defineFeature("useItem", {
       winding: () => throws.winding,
       swing: (kind) => void brawl.swing(kind),
       fire: () => void crime.guns.fireOnce(),
+      holster: () => crime.guns.holster(),
       fightOk: (s) => !s.interior || brawl.indoorOk,
     });
     for (const a of use.actions) ctx.onDispose(registerAction(a));

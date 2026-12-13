@@ -244,12 +244,10 @@ export class GunGlue {
     window.addEventListener("keydown", (e) => {
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = true;
       if (e.code === "KeyG" && !e.repeat && keysOk() && this.drawn() && !this.keysTaken?.()) this.aimHeld = prefs.aimToggle && !TOUCH ? !this.aimHeld : true;
-      if (e.code === "KeyF" && !e.repeat && keysOk() && this.drawn()) this.triggerHeld = true;
     });
     window.addEventListener("keyup", (e) => {
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = false;
       if (e.code === "KeyG" && !(prefs.aimToggle && !TOUCH)) this.aimHeld = false;
-      if (e.code === "KeyF") this.triggerHeld = false;
     });
     window.addEventListener("blur", () => (this.aimHeld = this.triggerHeld = this.shiftHeld = false));
   }
@@ -264,6 +262,14 @@ export class GunGlue {
     if (!id) return false;
     this.fire(s, id);
     return true;
+  }
+
+  /** Hold Q, or the touch Holster button: put the drawn gun away. */
+  holster(): void {
+    const id = this.drawn();
+    if (!id) return;
+    this.aimHeld = this.triggerHeld = false;
+    this.cmd({ a: "gun", op: "holster", w: id });
   }
 
   get scoped(): boolean {

@@ -14,6 +14,7 @@ import { capFog, distanceCull, restoreCull } from "../render/budget";
 import { SinkSmoother, skiSinkAt, snowSinkAt } from "../fx/snowDepth";
 import { setViewYaw } from "../player/actions";
 import type { FrameInfo, TickInfo } from "../features/context";
+import type { Phone } from "../player/phone";
 import type { Game } from "./game";
 import { MEET_START } from "./trip";
 import { jumpBlocked, tickPunchHold } from "./input";
@@ -57,6 +58,7 @@ export class FrameLoop {
   private readonly playerSink = new SinkSmoother();
   private readonly frameInfo: FrameInfo;
   private readonly tickInfo: TickInfo;
+  private readonly phone: Phone;
 
   constructor(
     private readonly g: Game,
@@ -64,6 +66,7 @@ export class FrameLoop {
     private readonly save: () => void,
   ) {
     this.frameInfo = { dt: 0, playing: false, paused: true, active: false, clock: 0, bg: false, state: g.run.state, pos: this.pos };
+    this.phone = g.host.get("phone");
     this.tickInfo = { dt: TICK, state: g.run.state, input: g.input };
   }
 
@@ -140,11 +143,11 @@ export class FrameLoop {
       prev.x = p.x;
       prev.y = p.y;
       prev.z = p.z;
-      controls.sample(this.g.phone.moveYaw ?? rig.yaw, input);
+      controls.sample(this.phone.moveYaw ?? rig.yaw, input);
       host.tick("steer", this.tickInfo);
       host.get("tours").steer(state, input);
       host.get("ride").steer(state, input);
-      this.g.phone.steer(input);
+      this.phone.steer(input);
       if (this.brushHeld()) input.brush = true;
       host.tick("beforeStep", this.tickInfo);
       step(state, input, commands.splice(0), simWorld, TICK);
@@ -227,7 +230,8 @@ export class FrameLoop {
 
   /** The avatar's pose, vehicles, the phone, and the camera that follows them. */
   private updatePlayerAndVehicles(dt: number, paused: boolean, p: PlayerState): void {
-    const { run, avatar, world, host, drive, controls, phone, rig } = this.g;
+    const { run, avatar, world, host, drive, controls, rig } = this.g;
+    const { phone } = this;
     const wheels = host.get("wheels");
     const { state } = run;
     const { pos } = this;
@@ -250,7 +254,6 @@ export class FrameLoop {
     drive.update(state, pos, dt, this.clock, paused, avatar.root);
     host.frame("afterVehicles", fi);
     const mouse = wheels.filterMouse(controls.consumeMouse());
-    phone.update(dt);
     // the selfie camera orbits the rider, so the vehicle chase camera steps aside while it is open
     if (phone.selfie && state.player.mode === "drive" && this.g.camera.fov !== 65) {
       this.g.camera.fov = 65;
@@ -314,7 +317,8 @@ export class FrameLoop {
 
   /** NPCs, events, the network and the other per-frame systems that follow the player. */
   private updateWorld(dt: number, paused: boolean, live: boolean, scaled: boolean, p: PlayerState): void {
-    const { run, net, interiors, npcs, host, brawl, camera, world, rig, choice, phone } = this.g;
+    const { run, net, interiors, npcs, host, brawl, camera, world, rig, choice } = this.g;
+    const { phone } = this;
     const { state } = run;
     const { pos } = this;
     const idle = paused || !run.playing;
@@ -346,7 +350,8 @@ export class FrameLoop {
   }
 
   private render(dt: number, bg: boolean): void {
-    const { run, gfx, scene, camera, renderer, interiors, phone, effects, choice, map, help, npcs, world } = this.g;
+    const { run, gfx, scene, camera, renderer, interiors, effects, choice, map, help, npcs, world } = this.g;
+    const { phone } = this;
     const { state } = run;
     const { indoors, pos } = this;
     const paused = !run.playing || help.isOpen || map.isOpen;
@@ -364,7 +369,8 @@ export class FrameLoop {
 
   /** The HUD refreshes ten times a second. */
   private updateHud(dt: number, p: PlayerState): void {
-    const { run, hud, choice, controls, map, help, phone, pisteById, host, touch } = this.g;
+    const { run, hud, choice, controls, map, help, pisteById, host, touch } = this.g;
+    const { phone } = this;
     const { state } = run;
     this.hudT += dt;
     if (this.hudT > 0.1 && run.playing) {

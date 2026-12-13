@@ -19,7 +19,6 @@ import type { WorldClock } from "../net/worldClock";
 import type { InteriorSystem } from "../interiors";
 import type { ActionKeys } from "../player/actions";
 import type { PromptFade } from "../player/promptFade";
-import type { Phone } from "../player/phone";
 import type { Graphics } from "../render";
 import type { Profiles } from "../profiles";
 import type { TouchControls } from "../ui/touch";
@@ -83,7 +82,6 @@ export interface Game {
   interiors: InteriorSystem;
   keys: ActionKeys;
   promptFade: PromptFade;
-  phone: Phone;
   touch: TouchControls | null;
 }
 

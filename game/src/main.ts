@@ -32,7 +32,7 @@ function installDebugHandles(g: Game, prompt: PromptLine): void {
     scene: g.scene,
     drive: g.drive,
     interiors: g.interiors,
-    phone: g.phone,
+    phone: g.host.get("phone"),
     choice: g.choice,
     timeScale(k: number) {
       g.run.timeScale = Math.max(1, Math.min(16, Math.round(k) || 1));

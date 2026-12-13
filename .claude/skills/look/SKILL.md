@@ -38,9 +38,15 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--low` | Low graphics (`&lowgfx=1`) |
 | `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |
 | `--flags=a,b` | Adds `?flags=`. It works on a dev server only; a frozen build needs `VITE_FLAGS=a npx vite build` |
+| `--front` | Camera in front of the avatar (also `@front=1` on one stop) |
+| `--do <js>` | Repeatable. An expression with `L` = `window.__levi`, run at each stop before the picture: emote, spawn an NPC at a distance, teleport, open an app. A returned value is printed under `do` |
 | `--shot <name>` | Saves `<out dir>/<name>.png`, or `<name>-<stop>.png` with several stops |
 | `--perf <seconds>` | Measures drawn frames at each stop |
 | `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30) |
+
+On software WebGL (cloud containers) it draws only the frames a picture needs (about a minute a stop); `--perf` and
+`--roots` need every frame and are slow there. Don't write a `run.sh --one` script just to get past the character
+creator: look.mjs does it (issue 369). Needs a built `dist` served on the port (`wrangler dev` or `npx vite preview --port 8787`).
 
 ## Output
 

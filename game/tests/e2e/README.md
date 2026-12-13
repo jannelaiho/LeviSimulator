@@ -136,7 +136,17 @@ Options: `--at <place|x,z>[@yaw=,dist=,pitch=]` (repeat for several stops; place
 `frontslope`, `summit`, `mainroad`, `liftbottom`), `--yaw`, `--dist`, `--pitch`, `--time HH:MM`,
 `--weather clear|snow|overcast`, `--low`, `--phone`, `--flags=a,b` (only on a dev server; a frozen build needs
 `VITE_FLAGS`), `--shot <name>`, `--perf <seconds>`, `--settle <frames>` and `--roots` to measure how many calls and
-triangles each top-level scene root contributes.
+triangles each top-level scene root contributes. `--front` looks at the avatar's face (also `@front=1` on one stop),
+and `--do "<js>"` (repeatable) runs an expression with `L` = `window.__levi` at each stop before the picture, for
+example `--do "L.commands.push({type:'teleport',x:0,z:0,yaw:0})"`; what it returns is printed under `do`. On software WebGL
+(a cloud container) it draws only the frames the picture needs, so a stop takes about a minute; `--perf` and `--roots`
+need every frame and are slow there. The Playwright click timeout is raised to 120 s: its old 30 s failed at the
+character creator's Create button (#369).
+
+Server and script notes that apply to every script here: a build served by `npx wrangler dev --port 8787` or
+`npx vite preview --port 8787` must exist first (`npx vite build`); a scratch script run with `run.sh --one <name> low
+<file>` needs the `// e2e: <name> <low|full>` header on its first lines, and `E2E_OUT` need not exist (`shot()` and
+`run.sh` create it).
 
 `tests/e2e/touch-audit.mjs` is an opt-in phone audit, not part of the suite: it visits every touch mode at several phone
 sizes, dumps the visible buttons and flags blank, off-screen and overlapping ones. Run it through the gate with a dev

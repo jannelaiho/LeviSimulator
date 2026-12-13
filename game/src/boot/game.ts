@@ -21,8 +21,6 @@ import type { InteriorSystem } from "../interiors";
 import type { ActionKeys } from "../player/actions";
 import type { PromptFade } from "../player/promptFade";
 import type { Phone } from "../player/phone";
-import type { SocialSystem } from "../social";
-import type { installSocialExtras } from "../social/extras";
 import type { Graphics } from "../render";
 import type { Profiles } from "../profiles";
 import type { TouchControls } from "../ui/touch";
@@ -88,8 +86,6 @@ export interface Game {
   keys: ActionKeys;
   promptFade: PromptFade;
   phone: Phone;
-  social: SocialSystem;
-  socialX: ReturnType<typeof installSocialExtras>;
   touch: TouchControls | null;
 }
 

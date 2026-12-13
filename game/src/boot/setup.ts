@@ -19,7 +19,6 @@ import { QuestSystem } from "../quests";
 import { HelpScreen, LoadingScreen, TitleScreen } from "../ui/screens";
 import { Net } from "../net";
 import { WorldClock } from "../net/worldClock";
-import { radioAvailable } from "../radio/api";
 import { mountAudioSettings } from "../ui/audioSettings";
 import { onPrefs, prefs } from "../ui/prefs";
 import { InteriorSystem } from "../interiors";
@@ -27,8 +26,6 @@ import { ActionKeys } from "../player/actions";
 import { PromptFade } from "../player/promptFade";
 import { registerBuiltinActions } from "../player/builtinActions";
 import { Phone } from "../player/phone";
-import { SocialSystem } from "../social";
-import { installSocialExtras } from "../social/extras";
 import { coatLook } from "../player/coatCheck";
 import { Graphics, mountQualitySetting } from "../render";
 import { installStaticGroups } from "../render/staticGroups";
@@ -329,7 +326,7 @@ export function bootUi(g: Game): void {
 }
 
 function bootPhoneAndSocial(g: Game): void {
-  const { hud, world, net, interiors, commands, host, drive, npcs, choice } = g;
+  const { hud, world, net, interiors, commands, host, npcs } = g;
   const events = host.get("events");
   g.phone = new Phone({
     hudRoot: hud.root,
@@ -347,45 +344,6 @@ function bootPhoneAndSocial(g: Game): void {
   });
   const phone = g.phone;
   host.provide("phone", phone);
-  g.social = new SocialSystem({
-    hudRoot: hud.root,
-    world,
-    net,
-    events,
-    interiors,
-    commands,
-    getState: () => g.run.state,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    spots: () => {
-      const out: { act: string; x: number; z: number; r: number; label: string; title: string }[] = [];
-      const m = host.get("minigames").molkky?.spot,
-        i = host.get("minigames").ice?.spot;
-      if (m) out.push({ act: "molkky", x: m.x, z: m.z, r: 16, label: "at the mölkky court", title: "Mölkky at the village green" });
-      if (i) out.push({ act: "icefish", x: i.x, z: i.z, r: 14, label: "at the ice-fishing hut", title: "Ice fishing at the hut" });
-      return out;
-    },
-    busy: () => !!host.get("minigames").current,
-    keyBusy: (code) => (code === "KeyB" && drive.usesB(g.run.state)) || (code === "KeyK" && radioAvailable(g.run.state)),
-    closePhone: () => phone.close(),
-    activity: (s) => {
-      const r = s.shotski?.run;
-      return r ? { act: "shotski", open: r.phase === "gather" && r.who.some((w) => w === -1) } : null;
-    },
-  });
-  phone.together = (el) => g.social.fillPhone(el);
-  host.provide("social", g.social);
   phone.camBlocked = () => (host.get("crime").guns.drawn() ? "Put the gun away before filming." : null);
   phone.inFrame = () => npcs.forest.animalInFrame(30);
-  g.socialX = installSocialExtras({
-    world,
-    npcs,
-    events,
-    interiors,
-    net,
-    commands,
-    bum: host.get("bum"),
-    getState: () => g.run.state,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    choice,
-  });
 }

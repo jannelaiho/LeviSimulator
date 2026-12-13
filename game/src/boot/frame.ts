@@ -228,7 +228,7 @@ export class FrameLoop {
 
   /** The avatar's pose, vehicles, the phone and social systems, and the camera that follows them. */
   private updatePlayerAndVehicles(dt: number, paused: boolean, p: PlayerState): void {
-    const { run, avatar, world, host, drive, controls, phone, social, socialX, choice, rig } = this.g;
+    const { run, avatar, world, host, drive, controls, phone, rig } = this.g;
     const wheels = host.get("wheels");
     const { state } = run;
     const { pos } = this;
@@ -252,8 +252,6 @@ export class FrameLoop {
     host.frame("afterVehicles", fi);
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt);
-    social.update(dt, state, run.playing, paused || choice.isOpen || phone.isOpen);
-    socialX?.update(dt, state, paused || !run.playing);
     // the selfie camera orbits the rider, so the vehicle chase camera steps aside while it is open
     if (phone.selfie && state.player.mode === "drive" && this.g.camera.fov !== 65) {
       this.g.camera.fov = 65;

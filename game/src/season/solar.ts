@@ -56,3 +56,25 @@ export function summerTime(year: number, month: number, day: number): number {
 export function dayStrength(sun: Sun): number {
   return Math.min(1, Math.max(0, (sun.half * 2 - 2) / 14));
 }
+
+export interface SunPos {
+  /** height above the horizon in radians (negative below it) */
+  alt: number;
+  /** compass bearing measured from due south, positive towards the west, in radians */
+  az: number;
+}
+
+/**
+ * The sun's height and bearing for a latitude, the height of its noon and the hours since solar noon.
+ * The noon height fixes the day's declination (noon height = 90 degrees - latitude + declination), so a sky that already
+ * knows the season's sun needs no date. Writes into `out` so the per-frame sky allocates nothing.
+ */
+export function sunAltAz(latDeg: number, noonElev: number, hoursFromNoon: number, out: SunPos): SunPos {
+  const lat = latDeg * RAD;
+  const decl = Math.max(-0.42, Math.min(0.42, lat + noonElev - Math.PI / 2));
+  const H = hoursFromNoon * 15 * RAD;
+  const sinAlt = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(H);
+  out.alt = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+  out.az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(decl) * Math.cos(lat));
+  return out;
+}

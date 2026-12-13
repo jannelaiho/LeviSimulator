@@ -15,9 +15,11 @@ export interface Place {
   timeZone: string;
   /** side of the square play area in metres */
   playSize: number;
+  /** degrees north: the sky's sun path follows it */
+  latitude: number;
 }
 
-declare const __PLACE__: (Omit<Place, "playSize"> & { area: { playSize: number } }) | undefined;
+declare const __PLACE__: (Omit<Place, "playSize" | "latitude"> & { area: { playSize: number }; climate: { latitude: number } }) | undefined;
 
 const chosen = typeof __PLACE__ === "undefined" ? levi : __PLACE__;
-export const place: Place = { ...chosen, playSize: chosen.area.playSize };
+export const place: Place = { ...chosen, playSize: chosen.area.playSize, latitude: chosen.climate.latitude };

@@ -5,6 +5,9 @@ import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
 import { Aurora } from "../render/aurora";
 import { weather } from "../render/weather";
 import { quality } from "../render/quality";
+import { SUN_CURVE_ENABLED } from "../flags";
+import { place } from "../place";
+import { sunAltAz, type SunPos } from "../season/solar";
 
 const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
 
@@ -41,6 +44,8 @@ const SUNNY = {
   fogFar: 7000,
 };
 const _sunDir = new THREE.Vector3();
+const _pos: SunPos = { alt: 0, az: 0 };
+const DEG = Math.PI / 180;
 const _bz = new THREE.Color();
 
 const OVERCAST = {
@@ -216,7 +221,12 @@ export class Sky {
 
   setTimeOfDay(hours: number): void {
     const h = ((hours % 24) + 24) % 24;
-    const x = 1 - (Math.abs(h - 12) - 1.8) / 2.6;
+    let x = 1 - (Math.abs(h - 12) - 1.8) / 2.6;
+    if (SUN_CURVE_ENABLED) {
+      // Twilight is the sun between 13 and 3 degrees below the horizon, whatever the season's day length.
+      const dh = ((((h - (weather.sunNoon ?? 12) + 12) % 24) + 24) % 24) - 12;
+      x = (sunAltAz(place.latitude, weather.sunElev ?? -0.03, dh, _pos).alt / DEG + 13) / 10;
+    }
     const t = THREE.MathUtils.smoothstep(Math.min(Math.max(x, 0), 1), 0, 1);
     this.twilight = t;
     const u = this.domeMat.uniforms;
@@ -278,11 +288,15 @@ export class Sky {
       const noon = weather.sunNoon ?? 12;
       const dh = ((((h - noon + 12) % 24) + 24) % 24) - 12; // hours from solar noon, wrapped so the midnight sun holds across 00:00
       const dn = Math.abs(dh);
-      S = D * THREE.MathUtils.smoothstep(half + 0.8 - dn, 0, 1.6);
+      if (SUN_CURVE_ENABLED) {
+        // The bluebird window still holds at least 2.6 h either side of noon, as in the hand-tuned curve.
+        sunAltAz(place.latitude, Math.max(weather.sunElev ?? 0.035, 0.035), dh, _pos);
+        S = D * Math.max(THREE.MathUtils.smoothstep(_pos.alt / DEG, -1, 5), THREE.MathUtils.smoothstep(half + 0.8 - dn, 0, 1.6));
+      } else S = D * THREE.MathUtils.smoothstep(half + 0.8 - dn, 0, 1.6);
       if (S > 0.001) {
         const top = Math.max(weather.sunElev ?? 0.035, 0.035); // radians: ~2° in kaamos, ~45° at the June noon
-        const elev = 0.035 + (top - 0.035) * Math.max(0, 1 - dn / (half + 1));
-        const az = (dh / 12) * Math.PI * 0.9;
+        const elev = SUN_CURVE_ENABLED ? Math.max(_pos.alt, 0.035) : 0.035 + (top - 0.035) * Math.max(0, 1 - dn / (half + 1));
+        const az = SUN_CURVE_ENABLED ? _pos.az : (dh / 12) * Math.PI * 0.9;
         _sunDir.set(-Math.sin(az), elev, Math.cos(az)).normalize();
         (u.uZenith.value as THREE.Color).lerp(SUNNY.zenith, S);
         (u.uHorizon.value as THREE.Color).lerp(SUNNY.horizon, S * (1 - 0.4 * Math.max(0, D - 0.6)));

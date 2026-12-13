@@ -85,12 +85,12 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 /* SVG icon tiles (src/player/phoneIcons.ts): no letter, no padding; small in the app header */
 .ph-app i.pi{padding:0}.ph-app i.pi::after{content:none}
 .ph-head .pi{width:24px;height:24px;margin:-2px 0 -1px}
-.ph .ph-home .ph-app{position:relative}
 .ph .ph-home .ph-app>.cn-badge{right:auto;top:1px;left:calc(50% + 19px)}
 .ph .ph-home.many .ph-app>.cn-badge{top:-3px;left:calc(50% + 15px)}
 @media (max-height:640px){.ph .ph-home.many .ph-app>.cn-badge{top:-5px;left:calc(50% + 9px)}}
 .ph-app b{font:600 16px/1 var(--f-display)}
-.ph-k{position:absolute;top:4px;left:6px;min-width:14px;padding:2px 3px;border-radius:4px;background:rgba(35,42,51,.1);color:#4a5360;font:600 10px/1 var(--f-display);text-align:center;box-sizing:border-box}
+/* beside the icon, clear of the unread and count badges that sit on its top corners */
+.ph-k{position:absolute;top:26px;left:6px;min-width:14px;padding:2px 3px;border-radius:4px;background:rgba(35,42,51,.1);color:#4a5360;font:600 10px/1 var(--f-display);text-align:center;box-sizing:border-box}
 .ph .ph-home .ph-app{position:relative}
 .ph-app small{font:500 10.5px/1.2 var(--f-body);opacity:.75}
 .ph-card{padding:8px 10px;border-radius:8px;background:#fff;border:1px solid rgba(35,42,51,.1);line-height:1.35}

@@ -123,7 +123,9 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph-sf .vf::after{content:"";position:absolute;inset:0;opacity:.28;
   background:linear-gradient(#fff,#fff) 33.3% 0/1px 100% no-repeat,linear-gradient(#fff,#fff) 66.6% 0/1px 100% no-repeat,linear-gradient(#fff,#fff) 0 33.3%/100% 1px no-repeat,linear-gradient(#fff,#fff) 0 66.6%/100% 1px no-repeat}
 .ph-sf[data-lens=front] .vf::before{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
-html.touch .ph-sf .bar .emo,html.touch .ph-sf .hint{display:none}
+html.touch .ph-sf .hint{display:none}
+html.touch .ph-sf .bar .emo:nth-of-type(n+6){display:none} /* four emotes fit a phone's bar; the keys reach all eight */
+html.touch:has(.ph-sf.show) .tc .x3{display:none!important} /* kick / guard / pedals must not fire (or flip the lens) behind the frame */
 html:has(.ph-sf.show) :is(.hud-prompt,.hud-equip,.hud-tl){visibility:hidden} /* a clear frame to walk and shoot in */
 .ph-sf .bar button.lens{padding:0 10px}
 .ph-sf .rec{position:absolute;left:50%;transform:translateX(-50%);top:28px;padding:5px 10px 3px;background:#c0202c;font:600 15px/1 var(--f-display);color:#fff}
@@ -211,6 +213,10 @@ export class Phone {
   private lensOff = Math.PI;
   /** back lens zoom (1 = the game's own field of view) */
   private zoomK = 1;
+  /** the gun's shoulder choice, put back when the back lens lets go of the rig */
+  private sideWas = 1;
+  /** why the camera can't open right now (a drawn gun, say), or null */
+  camBlocked: (() => string | null) | null = null;
   /** while the camera is up, the yaw that W walks along (the way you face); null otherwise */
   moveYaw: number | null = null;
   private filter = 0;
@@ -471,6 +477,7 @@ export class Phone {
         this.o.toast("Selfie over. Both hands needed for whatever this is.", "info");
         return this.show("home");
       }
+      if (this.camBlocked?.()) return this.show("home");
       this.driveCamera(dt);
     }
     this.refreshT -= dt;
@@ -848,6 +855,11 @@ export class Phone {
       this.o.toast("Not now. Selfies at the wheel are how you end up on the news.", "bad");
       return false;
     }
+    const why = this.camBlocked?.();
+    if (why) {
+      this.o.toast(why, "bad");
+      return false;
+    }
     const r = this.o.rig;
     if (!this.saved) this.saved = { pitch: r.pitch, dist: r.dist, follow: r.autoFollow };
     this.look = s.interior ? s.interior.yaw : s.player.yaw;
@@ -897,7 +909,7 @@ export class Phone {
     if (this.lens !== "back") return;
     const r = this.o.rig;
     r.aim = r.scope = 0;
-    r.side = 1;
+    r.side = this.sideWas;
   }
 
   /** Every frame the camera is up: turn with the keys, keep the rig on this lens, walk the way you face. */
@@ -922,7 +934,7 @@ export class Phone {
       r.scope = 1;
       r.scopeMag = this.zoomK;
       r.aimFov = 1;
-      r.side = 0;
+      if (r.side !== 0) (this.sideWas = r.side), (r.side = 0);
     }
     this.moveYaw = this.look;
     // face the way you look, as one does with a phone held out

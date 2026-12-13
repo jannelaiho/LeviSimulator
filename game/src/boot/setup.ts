@@ -419,6 +419,7 @@ function bootPhoneAndSocial(g: Game): void {
   });
   phone.together = (el) => g.social.fillPhone(el);
   host.provide("social", g.social);
+  phone.camBlocked = () => (g.crime.guns.drawn() ? "Put the gun away before filming." : null);
   phone.inFrame = () => npcs.forest.animalInFrame(30);
   g.socialX = installSocialExtras({
     world,

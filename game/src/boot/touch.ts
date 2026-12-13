@@ -8,7 +8,7 @@ import { overlayOpen } from "./overlays";
 /** The on-screen controls on touch devices; null on desktop. */
 export const mountTouch = (g: Game): TouchControls | null => {
   if (!TOUCH) return null;
-  const { run, host, controls, wheels, events, interiors, brawl } = g;
+  const { run, host, controls, wheels, interiors, brawl } = g;
   // compared only while a game runs: both are null until the games' chunk has loaded
   const mgOn = (k: "ice" | "molkky"): boolean => {
     const m = host.get("minigames");
@@ -24,7 +24,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
       overlay: overlayOpen(g) && !g.phone.selfie,
       camera: g.phone.selfie,
       wheel: wheels.isOpen,
-      game: events.karaoke.active ? "karaoke" : host.get("minigames").current || interiors.bar.busy ? "game" : null,
+      game: host.get("events").karaoke.active ? "karaoke" : host.get("minigames").current || interiors.bar.busy ? "game" : null,
       e: brawl.down || g.run.state.blackout ? "" : promptFor("E", g.run.state),
       q: brawl.down || g.run.state.blackout ? "" : promptFor("Q", g.run.state),
       c: !brawl.down && !g.run.state.blackout ? promptFor("C", g.run.state) : "",
@@ -32,7 +32,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
       mode: g.run.state.player.mode,
       shotski: !!g.run.state.shotski?.run,
       xc: g.run.state.player.mode === "ski" && !!g.run.state.stats.xcSkis && !g.run.state.player.butt,
-      mg: events.karaoke.active
+      mg: host.get("events").karaoke.active
         ? "karaoke"
         : mgOn("ice")
           ? "ice"

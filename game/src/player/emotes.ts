@@ -180,7 +180,13 @@ export function peeDancePose(p: Pose, at: number): number {
   p.expr = 1;
   return 16;
 }
-export const emoteDef = (id: number): EmoteDef | null => EMOTES.find((d) => d.id === id) ?? null;
+export function emoteDef(id: number): EmoteDef | null {
+  // ids are the list position + 1, except the second page, which follows the first-page ids on the wheel
+  const d = EMOTES[id - 1];
+  if (d?.id === id) return d;
+  for (let i = 0; i < EMOTES.length; i++) if (EMOTES[i].id === id) return EMOTES[i];
+  return null;
+}
 
 export const emoteToBits = (id: number): number => (id > 15 ? EMOTE_EXT_BIT | (((id - 16) & 15) << EMOTE_SHIFT) : (id & 15) << EMOTE_SHIFT);
 export const emoteFromBits = (flags: number): number => ((flags & EMOTE_MASK) >>> EMOTE_SHIFT) + (flags & EMOTE_EXT_BIT ? 16 : 0);

@@ -738,9 +738,9 @@ export class TouchControls {
     if (right > Math.min(220, root.width * 0.4)) return;
     const v = `${right}px`;
     if (this.phBtn.style.right !== v) this.phBtn.style.right = v;
-    const iv = `${right + 112}px`;
+    const iv = `${right + 88}px`; // 44 px touch targets side by side (touchArc.ts)
     if (this.itemsBtn.style.right !== iv) this.itemsBtn.style.right = iv;
-    const mv = `${right + 56}px`;
+    const mv = `${right + 44}px`;
     if (this.top.style.right !== mv) this.top.style.right = mv;
   }
 

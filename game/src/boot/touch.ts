@@ -50,7 +50,9 @@ export const mountTouch = (g: Game): TouchControls | null => {
                 : interiors.bar.dartsRunning
                   ? "darts"
                   : "arm"
-              : null,
+              : interiors.plungeHold
+                ? "avanto"
+                : null,
       ride: !!host.get("ride").riding,
       tour: host.get("tours").riding ? (host.get("tours").active?.kind === "husky" ? "husky" : "seat") : null,
       derby: !!(g.run.state as { happenings?: { sled?: unknown } }).happenings?.sled,

@@ -228,6 +228,11 @@ export function padFor(mg: string): PadBtn[] | null {
         { code: "ArrowRight", label: "→", pos: "k2", kind: "hold" },
         { code: "Escape", label: "Flee", pos: "quit", kind: "confirm" },
       ];
+    case "avanto":
+      return [
+        { code: "Space", label: "Breathe", sub: "on the cue", pos: "r1", kind: "tap", big: true },
+        { code: "KeyE", label: "Climb out", pos: "quit", kind: "tap" },
+      ];
     case "pick":
       return [{ code: "Escape", label: "Never mind", pos: "quit", kind: "tap" }];
   }

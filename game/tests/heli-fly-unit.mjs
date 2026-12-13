@@ -90,6 +90,11 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   f.y = 140;
   const seen = fly(f, { fwd: 0, turn: 0, lift: -1 }, flat(100, roof), 8);
   check(seen.has("bump") && f.y >= 119 && !seen.has("crash"), `sinking onto a roof stops on top (${f.y.toFixed(1)} m)`);
+  const inside = m.newFlight(0, 110, 0, 0);
+  inside.rpm = 1;
+  inside.landed = false;
+  fly(inside, UP, flat(100, roof), 6);
+  check(inside.y > 120, "one set down inside the roof can still climb out of it");
 }
 
 {

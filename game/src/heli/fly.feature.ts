@@ -285,7 +285,7 @@ export default defineFeature("heliFly", {
         const teleported = Math.hypot(p.x - pin.x, p.z - pin.z) > MOVED_M || Math.abs(p.y - pin.y) > MOVED_M;
         leave(s, "lost");
         // still where the seat was (a blackout, a change of mode): down with the helicopter, not a fall from the sky
-        if (!teleported && !s.interior) putDown(s, p.x, p.z);
+        if (!teleported && !s.interior) putDown(s, p.x + Math.cos(p.yaw) * 3.2, p.z - Math.sin(p.yaw) * 3.2);
         return;
       }
       const r = stepFlight(flight, stick, probes, t.dt, engine);

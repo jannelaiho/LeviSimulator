@@ -145,6 +145,7 @@ export const TOAST_KEYS: [string, string][] = [
   ["Ping sent", "t:ping"],
   ["Party's better together", "t:together"],
   ["Photographic evidence", "t:yeti"],
+  ["UFO on camera", "t:ufo"],
 ];
 
 export class AchEngine {

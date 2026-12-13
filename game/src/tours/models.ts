@@ -4,6 +4,7 @@
  * with its origin on the ground. No external assets.
  */
 import * as THREE from "three";
+import { REKI, SLED, SLEIGH } from "./dims";
 import { box, C, cyl, deform, sphere, type Part } from "../world/mesh";
 import { protoGeo } from "../events/props";
 
@@ -69,8 +70,6 @@ export function legGeo(): THREE.BufferGeometry {
   ]);
 }
 
-export const SLED = { footZ: 0.95, footX: 0.25, footY: 0.07, barY: 1.02, barZ: 0.52, towZ: -1.25, len: 2.5 };
-
 export function dogSledGeo(): THREE.BufferGeometry {
   const parts: Part[] = [];
   for (const s of [-1, 1]) {
@@ -98,8 +97,6 @@ export function dogSledGeo(): THREE.BufferGeometry {
   parts.push(part(box(0.41, 0.03, 1.0, 0, 0.5, -0.3), C("#2b2f38")));
   return protoGeo(parts);
 }
-
-export const SLEIGH = { guestY: 0.7, guestZ: 0.55, driverY: 0.72, driverZ: -0.45, deerZ: -3.0, lampX: 0.5, lampY: 0.78, lampZ: -0.95 };
 
 export function sleighGeo(): THREE.BufferGeometry {
   const HIDE = C("#8d8478"),
@@ -142,8 +139,6 @@ export function lanternGeo(): THREE.BufferGeometry {
 export function lanternGlassGeo(): THREE.BufferGeometry {
   return new THREE.CylinderGeometry(0.04, 0.045, 0.14, 6).translate(0, 0.095, 0);
 }
-
-export const REKI = { seatY: 0.5, seatZ: 0.25, hitch: 2.9 };
 
 export function cargoSledGeo(): THREE.BufferGeometry {
   const TUB = C("#2c3440"),
@@ -434,3 +429,4 @@ export function glowTexture(): THREE.Texture {
 }
 
 export { ROPE };
+export { REKI, SLED, SLEIGH };

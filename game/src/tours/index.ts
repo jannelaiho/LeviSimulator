@@ -68,8 +68,8 @@ import { pathAt, pathNear, type PathHit, type PathPt } from "./path";
 import { FINISH_BEFORE, newHuskyRun, remount, stepHusky, type HuskyInput, type HuskyRun } from "./husky";
 import { newConvoy, playerSlot, resumeConvoy, stepConvoy, type ConvoyRun } from "./convoy";
 import { benchPose, mushPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
-import { REKI, SLED, SLEIGH } from "./models";
-import { ToursView } from "./view";
+import { REKI, SLED, SLEIGH } from "./dims";
+import type { ToursView } from "./view";
 import { PADDOCK_R } from "./paddock";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
@@ -182,7 +182,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 export class ToursGlue {
   readonly sites: TourSites;
-  readonly view: ToursView;
+  /** Built by load() from the view's own chunk; null until then. */
+  view: ToursView | null = null;
   active: TourAct | null = null;
   readonly herd: Deer[] = [];
   desk: { x: number; z: number; yaw: number } | null = null;
@@ -246,7 +247,6 @@ export class ToursGlue {
         eatT: 0,
       });
     }
-    this.view = new ToursView({ scene: o.scene, world: w, npcs: o.npcs, net: o.net, sites: this.sites, desk: this.desk, glue: this });
     this.registerActions();
 
     const prevQ = o.net.onQuest;
@@ -812,7 +812,7 @@ export class ToursGlue {
     this.active = { kind: "husky", run, dist: 0, age: 0 };
     this.wasFwd = true; // W held while pressing E must not release the hook at once
     this.pin(s, run.x + Math.sin(run.yaw) * SLED.footZ, run.z + Math.cos(run.yaw) * SLED.footZ, run.yaw);
-    this.say(MUSHER, MUSHER_BRIEF, this.view.musherAt());
+    this.say(MUSHER, MUSHER_BRIEF, this.view?.musherAt() ?? null);
     if (TOUCH) this.o.toast("Stick: left / right lean, forward kick, hard forward run behind. Hold Brake (or pull back) to brake.", "info");
     this.barkT = 0;
   }
@@ -937,7 +937,7 @@ export class ToursGlue {
   private guideSay(text: string): void {
     const a = this.active;
     const g = a?.kind === "safari" ? a.run.guide : null;
-    const at = this.view.guideAt();
+    const at = this.view?.guideAt() ?? null;
     this.say(GUIDE, text, at ?? (g ? { x: g.x, z: g.z } : null), 90);
   }
 
@@ -1076,7 +1076,7 @@ export class ToursGlue {
       if (!a.stopped && a.s > loop.len * 0.55) {
         a.stopped = true;
         a.stopT = 6.5;
-        this.say(HERDER, pick(HERDER_STOP), this.view.herderAt(a), 30);
+        this.say(HERDER, pick(HERDER_STOP), this.view?.herderAt(a) ?? null, 30);
       }
       if (a.stopT > 0) {
         want = 0;
@@ -1090,7 +1090,7 @@ export class ToursGlue {
       a.lineT -= dt;
       if (a.lineT <= 0 && a.stopT <= 0 && left > 18) {
         a.lineT = 11;
-        this.say(HERDER, HERDER_LINES[a.line++ % HERDER_LINES.length], this.view.herderAt(a), 30);
+        this.say(HERDER, HERDER_LINES[a.line++ % HERDER_LINES.length], this.view?.herderAt(a) ?? null, 30);
       }
       this.bellT -= dt * Math.min(1, a.v);
       if (this.bellT <= 0 && a.v > 0.5) {
@@ -1108,7 +1108,7 @@ export class ToursGlue {
         this.log.pop();
         s.stats.fun += 20;
         const m = remember(s, "sleigh");
-        this.say(HERDER, HERDER_END, this.view.herderAt(a), 30);
+        this.say(HERDER, HERDER_END, this.view?.herderAt(a) ?? null, 30);
         if (m) this.o.toast(`Trip memory: ${m}`, "good");
         this.pin(s, a.x + Math.sin(a.yaw) * SLEIGH.guestZ + Math.cos(a.yaw) * 1.15, a.z + Math.cos(a.yaw) * SLEIGH.guestZ - Math.sin(a.yaw) * 1.15, a.yaw);
       }
@@ -1221,7 +1221,7 @@ export class ToursGlue {
               : weather.aurora > 0.08
                 ? AURORA_LINES.faint
                 : AURORA_LINES.wait;
-      this.say(AURORA_GUIDE, pick(set), this.view.ailaAt(), 40);
+      this.say(AURORA_GUIDE, pick(set), this.view?.ailaAt() ?? null, 40);
     }
     if (near > 170 || a.t > 540) this.endAurora(s, a);
   }
@@ -1249,14 +1249,14 @@ export class ToursGlue {
           : score >= 35
             ? "Green. Recognisably green. Good."
             : "Something is there. The camera is being polite.",
-        this.view.ailaAt(),
+        this.view?.ailaAt() ?? null,
         40,
       );
     } else {
       this.say(
         AURORA_GUIDE,
         weather.aurora > 0.15 ? "The aurora is north. That way. Behind the phone." : "A very good photo of the dark.",
-        this.view.ailaAt(),
+        this.view?.ailaAt() ?? null,
         40,
       );
     }
@@ -1285,6 +1285,12 @@ export class ToursGlue {
     if (!at) return;
     V.set(at.x, this.o.world.heightAt(at.x, at.z) + 2, at.z);
     this.o.npcs.bubbles.say(text, V.clone(), { who, seconds: Math.min(6, 2.4 + text.length * 0.045), range, prio: 2 });
+  }
+
+  /** Loads the sled, deer and base scenery from their own chunk after the title screen; tours work without it, only unseen. */
+  async load(): Promise<void> {
+    const { ToursView } = await import("./view");
+    this.view = new ToursView({ scene: this.o.scene, world: this.o.world, npcs: this.o.npcs, net: this.o.net, sites: this.sites, desk: this.desk, glue: this });
   }
 
   pose(root: THREE.Object3D, pos: THREE.Vector3): void {
@@ -1319,7 +1325,7 @@ export class ToursGlue {
       this.sounds(dt, s, a);
       if (this.leftSled && Math.hypot(p.x - this.leftSled.x, p.z - this.leftSled.z) > 90) this.leftSled = null;
     }
-    this.view.update(dt, s, pos, camera, off);
+    this.view?.update(dt, s, pos, camera, off);
   }
 
   private syncRoom(dt: number): void {

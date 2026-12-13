@@ -33,6 +33,7 @@ export default defineFeature("tours", {
     });
     phone.toursApp = tours.phoneApp();
     ctx.onFrame("beforeAvatar", (f) => tours.pose(ctx.avatar.root, f.pos));
+    void tours.load().catch((e) => console.warn("[tours] failed to load", e));
     ctx.debug("tours", tours);
     return tours;
   },

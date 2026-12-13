@@ -14,6 +14,8 @@ export const PRESS_GAP = 0.3;
 export const HELPED = 3;
 /** seconds between two progress messages to the room (the relay allows about three a second for everything) */
 export const SEND_GAP = 0.6;
+/** seconds before a refused message is tried again (offline it is refused every time, so not every frame) */
+export const RETRY_GAP = 1;
 /** seconds between repeats of one's own count, for players who arrive late */
 export const CLEAR_REPEAT = 20;
 

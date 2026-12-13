@@ -3,7 +3,7 @@
  * number; everybody's total is their own presses plus the latest number heard from each other player, so the sawing of
  * players at the same moment adds up. A number only ever rises, so a lost or late message costs nothing. No three.js.
  */
-import { CLEAR_REPEAT, HELPED, PRESS_GAP, SEND_GAP, WORK } from "./rules";
+import { CLEAR_REPEAT, HELPED, PRESS_GAP, RETRY_GAP, SEND_GAP, WORK } from "./rules";
 
 export class TreeJob {
   mine = 0;
@@ -68,7 +68,7 @@ export class TreeJob {
   /** The relay refused the last number (offline, out of budget): say it again at the next chance. */
   unsent(): void {
     this.dirty = true;
-    this.sendIn = 0;
+    this.sendIn = RETRY_GAP;
   }
 
   /** Whether this player earned the thanks and has not had it yet. */

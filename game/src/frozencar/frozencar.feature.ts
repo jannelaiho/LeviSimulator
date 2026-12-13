@@ -117,8 +117,8 @@ export class FrozenCar {
   /** Whether somebody has driven the stalled car off, entered it or shoved it away (see carClaimed). */
   private taken(s: SimState, c: StallCar): boolean {
     const d = driveOf(s);
-    for (const v of d.vehicles) if (v.propId === c.id) return carClaimed(true, { entered: !!v.entered, movedM: Math.hypot(v.x - c.x, v.z - c.z) });
-    return carClaimed(d.taken.includes(c.id), null);
+    for (const v of d.vehicles) if (v.propId === c.id) return carClaimed(true, true, !!v.entered, Math.hypot(v.x - c.x, v.z - c.z));
+    return carClaimed(d.taken.includes(c.id), false, false, 0);
   }
 
   private release(c: StallCar): void {

@@ -60,7 +60,7 @@ export const MOVED = 3;
  * the player's own car driving up for the cables does, so the list alone says nothing: a vehicle still standing at
  * its spot, never entered, is still the stalled car. Listed with no vehicle left means it was driven off or removed.
  */
-export function carClaimed(listed: boolean, vehicle: { entered: boolean; movedM: number } | null): boolean {
-  if (vehicle) return vehicle.entered || vehicle.movedM > MOVED;
+export function carClaimed(listed: boolean, hasVehicle: boolean, entered: boolean, movedM: number): boolean {
+  if (hasVehicle) return entered || movedM > MOVED;
   return listed;
 }

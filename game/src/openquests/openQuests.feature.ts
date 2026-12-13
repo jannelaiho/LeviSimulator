@@ -37,11 +37,11 @@ export default defineFeature("openQuests", {
     let shown = "";
     let since = REFRESH_S;
 
-    /** a giver is met once the player has seen their first-meeting scene or finished one of their jobs */
+    /** a giver is met once the player has seen their first-meeting scene or taken or finished one of their jobs */
     const metOf = (s: ReturnType<typeof ctx.state>): string[] => {
       const seen = legendOf(s).seen ?? [];
       const met = new Set<string>();
-      for (const id of Object.keys(questsOf(s).done)) {
+      for (const id of [...Object.keys(questsOf(s).done), ...questsOf(s).active.map((r) => r.id)]) {
         const d = QUEST_BY_ID.get(id);
         if (d) met.add(d.giver);
       }
@@ -142,8 +142,8 @@ export default defineFeature("openQuests", {
 
     const giverHtml = (g: Giver): string => {
       placeOf.set(g.id, g.place);
-      markOf.set(g.id, `giver:${g.id}`);
-      const on = guide.isMarked(`giver:${g.id}`);
+      markOf.set(g.id, g.id);
+      const on = guide.isMarked(g.id);
       const btn = `<button data-go="${esc(g.id)}"${on ? ' class="on"' : ""}>${on ? "Marked" : "Show on map"}</button>`;
       const head = `<div class="g"><span><b>${esc(g.name)}</b> <small>${esc(g.role)}</small></span>${g.fresh ? '<span class="new">Not met yet</span>' : ""}</div>`;
       const jobs = g.jobs

@@ -37,7 +37,7 @@ import { idlePose, walkPose, drunkOverlay, stridePhase } from "../npc/anim";
 import { bareLook } from "../npc/look";
 import { Bubbles } from "../npc/talk";
 import { audio } from "../audio";
-import { buildInterior, type BuiltInterior } from "./build";
+import type { BuiltInterior } from "./build";
 import { makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point } from "./layout";
 import { pointReach } from "./counterFaces";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
@@ -308,6 +308,8 @@ export class InteriorSystem {
     this.fadeEl = document.createElement("div");
     this.fadeEl.style.cssText = "position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .17s ease;z-index:40";
     o.parent.append(this.fadeEl);
+    // Fetch the builder shortly after start so the first door does not wait on the network.
+    window.setTimeout(() => this.loadBuilder().catch(() => {}), 4000);
     this.bubbles = new Bubbles();
     this.setupMokki();
     this.setupMeet();
@@ -564,21 +566,47 @@ export class InteriorSystem {
     this.busy = true;
     this.fadeEl.style.opacity = "1";
     audio.play("door", null, { gain: 0.8 });
-    window.setTimeout(() => {
-      const t0 = performance.now();
-      this.ensureBuilt(id);
-      if (performance.now() - t0 > 300) console.warn(`interior ${id} build took ${(performance.now() - t0).toFixed(0)} ms`);
-      this.pending = { id, t: performance.now() };
-      this.o.hooks.push({ type: "enter", venueId: id });
-    }, 180);
+    const fade = new Promise<void>((r) => window.setTimeout(r, 180));
+    void Promise.all([fade, this.loadBuilder()]).then(
+      () => {
+        const t0 = performance.now();
+        this.ensureBuilt(id);
+        if (performance.now() - t0 > 300) console.warn(`interior ${id} build took ${(performance.now() - t0).toFixed(0)} ms`);
+        this.pending = { id, t: performance.now() };
+        this.o.hooks.push({ type: "enter", venueId: id });
+      },
+      (err) => {
+        console.warn("interior builder failed to load", err);
+        this.fadeEl.style.opacity = "0";
+        this.busy = false;
+      },
+    );
+  }
+
+  /** The room builder lives in its own chunk (it is most of the interiors code); loads once, in the background. */
+  private buildFn: ((lay: InteriorLayout) => BuiltInterior) | null = null;
+  private buildLoad: Promise<void> | null = null;
+
+  /** Starts fetching the room builder, or returns the fetch already under way. A failed fetch is tried again. */
+  loadBuilder(): Promise<void> {
+    this.buildLoad ??= import("./build").then(
+      (m) => {
+        this.buildFn = m.buildInterior;
+      },
+      (err) => {
+        this.buildLoad = null;
+        throw err;
+      },
+    );
+    return this.buildLoad;
   }
 
   private ensureBuilt(id: string): BuiltInterior | null {
     let b = this.built.get(id);
     if (b) return b;
     const e = this.entry(id);
-    if (!e) return null;
-    b = buildInterior(e.lay);
+    if (!e || !this.buildFn) return null;
+    b = this.buildFn(e.lay);
     b.root.visible = false;
     this.scene.add(b.root);
     this.built.set(id, b);
@@ -1230,8 +1258,10 @@ export class InteriorSystem {
         window.setTimeout(() => (this.busy = false), 180);
       }
     }
-    if (it && this.cur !== it.id && !this.pending) {
-      if (this.entry(it.id)) this.activate(it.id, s, rig);
+    if (it && this.cur !== it.id && !this.pending && this.entry(it.id)) {
+      // Resumed inside a room (a save, a teleport): wait for the builder chunk, the room appears when it is here.
+      if (this.buildFn) this.activate(it.id, s, rig);
+      else this.loadBuilder().catch(() => {});
     }
     if (!it && this.cur) this.deactivate(rig, s);
     if (!it || !this.cur) return false;

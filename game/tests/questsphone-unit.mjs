@@ -40,4 +40,7 @@ assert.ok(html.includes("Group photo") && html.includes("co-op"), "the co-op que
 assert.ok(html.includes("With you, &lt;b&gt;Anna&lt;/b&gt;"), "the group is shown, escaped");
 assert.ok(html.includes("data-leave") && html.includes("Tracking"), "Leave is offered and a tracked quest says so");
 assert.ok(!html.includes("Nothing on"), "a co-op quest alone is not 'nothing on'");
+const solo = { id: "a", n: 0, title: "Solo", giver: "Pirjo", step: 1, steps: 2, text: "Go", prog: "", handIn: false, tracked: false };
+const mixed = draw({ ...base, active: [solo], coop: { ...co, tracked: false } });
+assert.ok(mixed.includes('data-track="1"'), "the co-op card tracks the index after the solo quests");
 console.log("questsphone-unit: ok");

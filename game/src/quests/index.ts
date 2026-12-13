@@ -902,7 +902,10 @@ export class QuestSystem {
     if (!this.coop.mine()) return;
     this.coop.leave();
     const s = this.state;
-    if (s) questsOf(s).focus = 0;
+    if (s) {
+      const q = questsOf(s);
+      if (q.focus >= q.active.length) q.focus = 0;
+    }
     this.hudT = 1;
   }
 

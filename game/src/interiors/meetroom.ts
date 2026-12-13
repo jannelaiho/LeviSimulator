@@ -54,7 +54,7 @@ export const STANDUP_QID = "standup";
 
 const W = 9,
   D = 10,
-  HGT = 2.9;
+  HGT = 3.8;
 const TX = 0.3,
   TZ = -0.4,
   TW = 1.3,
@@ -205,7 +205,7 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
   l.seat(TX, TZ - TL / 2 - 0.5, PI, 0.47, "chair");
   l.prop("mtScreen", SCREEN.x, SCREEN.z, { yaw: FACE.south, y: SCREEN.y, w: SCREEN.w, h: SCREEN.h });
   l.point("screen", SCREEN.x, -D / 2 + 0.6, 7.5, "Stand-up screen");
-  l.prop("sign", SCREEN.x, -D / 2 + 0.07, { y: 2.8, w: 3.2, h: 0.2, s: `${site.title} · max 12 hlö`, c: "#1d2a3a", c2: "#e6e3db", yaw: FACE.south });
+  l.prop("sign", SCREEN.x, -D / 2 + 0.07, { y: 3.2, w: 3.2, h: 0.2, s: `${site.title} · max 12 hlö`, c: "#1d2a3a", c2: "#e6e3db", yaw: FACE.south });
   l.point("speakerphone", TX, TZ + 1.9, 1.6, "Poke the conference phone");
   l.prop("mtWhiteboard", -W / 2 + 0.05, -1.4, { yaw: FACE.west });
   l.point("whiteboard", -W / 2 + 0.8, -1.4, 1.2, "Read the whiteboard");
@@ -247,8 +247,8 @@ let screenTick: (() => void) | null = null;
 function screenCanvas(): HTMLCanvasElement {
   if (!screenCv) {
     screenCv = document.createElement("canvas");
-    screenCv.width = 768;
-    screenCv.height = 432;
+    screenCv.width = 1280;
+    screenCv.height = 720;
   }
   return screenCv;
 }
@@ -301,6 +301,10 @@ export const MEET_PROPS: Record<string, PropFn> = {
     c.b.pop();
     const t = new THREE.CanvasTexture(screenCanvas());
     t.colorSpace = THREE.SRGBColorSpace;
+    // the wall is read at a slant from across the room: mipmaps and anisotropy keep the shared text from shimmering and smearing
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.anisotropy = 8;
     const [x, z] = wposP(p, 0, -0.015);
     plane(c, t, x, y, z, p.yaw ?? 0, w, h);
     screenDirty = true;
@@ -695,27 +699,34 @@ export class Standup {
     this.drawT = now;
     const cv = screenCanvas();
     const g = cv.getContext("2d")!;
-    const Wd = cv.width,
-      Hd = cv.height;
     const shared = voiceApi.screen?.frame();
     if (shared) {
-      // someone is presenting: their picture takes the wall, fitted, with a thin caption (voice/screen.ts)
+      // someone is presenting: their picture takes the wall at full texture size, fitted, with a thin caption (voice/screen.ts)
+      const FW = cv.width,
+        FH = cv.height,
+        CAP = 40;
+      g.setTransform(1, 0, 0, 1, 0, 0);
       g.fillStyle = "#05080d";
-      g.fillRect(0, 0, Wd, Hd);
-      const k = Math.min(Wd / (shared.videoWidth || Wd), (Hd - 28) / (shared.videoHeight || Hd));
-      const w = (shared.videoWidth || Wd) * k,
-        h = (shared.videoHeight || Hd) * k;
-      g.drawImage(shared, (Wd - w) / 2, 28 + (Hd - 28 - h) / 2, w, h);
+      g.fillRect(0, 0, FW, FH);
+      const k = Math.min(FW / (shared.videoWidth || FW), (FH - CAP) / (shared.videoHeight || FH));
+      const w = (shared.videoWidth || FW) * k,
+        h = (shared.videoHeight || FH) * k;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(shared, (FW - w) / 2, CAP + (FH - CAP - h) / 2, w, h);
       g.fillStyle = "#16304f";
-      g.fillRect(0, 0, Wd, 28);
+      g.fillRect(0, 0, FW, CAP);
       g.textBaseline = "middle";
       g.textAlign = "left";
       g.fillStyle = "#ffe7a8";
-      g.font = "bold 18px 'Trebuchet MS', sans-serif";
-      g.fillText(`${voiceApi.screen!.who()} is presenting`, 12, 15);
+      g.font = "bold 26px 'Trebuchet MS', sans-serif";
+      g.fillText(voiceApi.screen!.presenting(), 16, CAP / 2 + 1);
       screenDirty = true;
       return;
     }
+    // the clock face is laid out on a 768x432 sheet and scaled up to the texture
+    const Wd = 768,
+      Hd = 432;
+    g.setTransform(cv.width / Wd, 0, 0, cv.height / Hd, 0, 0);
     const c = this.cur;
     const running = !!c && !c.done;
     const el = c ? c.done || now - c.t0 : 0;

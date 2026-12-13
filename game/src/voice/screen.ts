@@ -86,6 +86,11 @@ export class ScreenShare {
     return this.from === SELF ? "You" : this.from > 0 ? this.h.nick(this.from) : "";
   }
 
+  /** the caption for whoever presents: "You are presenting", "Mika is presenting" */
+  presenting(): string {
+    return `${this.who()} ${this.from === SELF ? "are" : "is"} presenting`;
+  }
+
   async start(): Promise<void> {
     if (!SCREEN_SHARE_ENABLED || !this.supported || !this.h.inMeet()) return;
     if (this.from !== 0) return this.h.toast(this.from === SELF ? "You are already sharing." : `${this.who()} is presenting. Wait for them to finish.`);
@@ -96,7 +101,7 @@ export class ScreenShare {
       const ctl = Ctl ? new Ctl() : undefined;
       ctl?.setFocusBehavior?.("no-focus-change");
       s = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { max: SCREEN_FPS }, width: { max: SCREEN_MAX_W } },
+        video: { frameRate: { max: SCREEN_FPS }, width: { ideal: SCREEN_MAX_W, max: SCREEN_MAX_W } },
         audio: false,
         ...(ctl ? { controller: ctl } : {}),
       } as DisplayMediaStreamOptions);
@@ -111,7 +116,8 @@ export class ScreenShare {
       for (const t of s.getTracks()) t.stop();
       return;
     }
-    track.contentHint = "detail";
+    // "text" keeps slides and code crisp at the cost of motion; the stream is a few frames a second anyway
+    track.contentHint = "text";
     track.addEventListener("ended", () => this.stop());
     this.stream = s;
     this.from = SELF;
@@ -246,6 +252,8 @@ export class ScreenShare {
       if (!prm.encodings?.length) prm.encodings = [{}];
       prm.encodings[0].maxBitrate = SCREEN_KBPS * 1000;
       prm.encodings[0].maxFramerate = SCREEN_FPS;
+      // under pressure drop frames, never resolution: a blurry slide is unreadable, a slow one is fine
+      prm.degradationPreference = "maintain-resolution";
       void sender.setParameters(prm).catch((e) => console.warn("[screen] rate cap", e));
     } catch (e) {
       console.warn("[screen] rate cap", e);

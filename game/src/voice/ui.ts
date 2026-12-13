@@ -8,6 +8,7 @@
 import type { VoiceMode, VoiceSystem } from "./index";
 import { SCREEN_SHARE_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
+import { mountZoom, ZOOM_CSS } from "./zoom";
 import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
 
 export interface VoiceUi {
@@ -56,7 +57,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 export function mountVoiceUi(v: VoiceSystem): VoiceUi {
   const style = document.createElement("style");
-  style.textContent = CSS;
+  style.textContent = CSS + ZOOM_CSS;
   document.head.append(style);
 
   const chip = document.createElement("div");
@@ -101,6 +102,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     return v.inMeet && !sh.viewing && SCREEN_SHARE_ENABLED && sh.supported ? "start" : "";
   };
   document.body.append(badge);
+  const zoom = mountZoom(v.share);
 
   const box = document.createElement("div");
   box.className = "vc-set";
@@ -135,7 +137,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
         const n = sh.viewers;
         if (sh.sharing)
           html += `<div class="vc-row"><span>${n ? `You are sharing your screen with ${n} ${n === 1 ? "person" : "people"} here` : "You are sharing your screen. Nobody here can see it yet."}</span><button data-vc-share="stop">Stop sharing</button></div>`;
-        else if (sh.viewing) html += `<div class="vc-st">${esc(sh.who())} is presenting on the wall screen.</div>`;
+        else if (sh.viewing) html += `<div class="vc-st">${esc(sh.presenting())} on the wall screen.</div>`;
         else
           html += `<div class="vc-row"><span>Show a screen on the wall</span><button data-vc-share="start">Share screen</button></div><div class="vc-st">Only people in this room see it, live. Nothing is recorded or stored. Your browser asks what to share first. Keep this game tab in front while you share.</div>`;
       }
@@ -202,6 +204,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     refresh: () => {
       const m = shareBadge();
       badge.classList.toggle("show", m !== "");
+      zoom.sync();
       if (m) badge.textContent = m === "stop" ? "Sharing your screen · stop" : "Share screen on the wall";
       if (box.offsetParent === null || box.contains(document.activeElement)) return;
       render();

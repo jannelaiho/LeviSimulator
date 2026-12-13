@@ -37,11 +37,11 @@ export const VOICE_MEET_ROOM = "meetroom";
 export const isMeetRoom = (interior?: string | null): boolean => interior === VOICE_MEET_ROOM || (!!interior && interior.startsWith("meetroom-"));
 /**
  * Screen share limits. The picture rides the same relay-only links as the voices, so it costs relay egress that the
- * credential ledger does not count: it is kept tiny (a slide-deck frame rate; one stream per player in the room, so about 1.2 Mbit/s at the full 12) and stops by itself.
+ * credential ledger does not count: it is kept tiny (a slide-deck frame rate; one stream per player in the room, so about 3.3 Mbit/s at the full 11 other players) and stops by itself.
  */
-export const SCREEN_KBPS = 120;
-export const SCREEN_FPS = 3;
-export const SCREEN_MAX_W = 960;
+export const SCREEN_KBPS = 300;
+export const SCREEN_FPS = 5;
+export const SCREEN_MAX_W = 1280;
 export const SCREEN_MAX_MS = 10 * 60_000;
 // Capability bits a client announces with voice on ("a" and "A" carry them as the last field); an old client sends none.
 /** can show a shared screen on the wall: only these players are sent video */

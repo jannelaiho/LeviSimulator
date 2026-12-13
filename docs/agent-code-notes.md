@@ -1,5 +1,7 @@
 # Things to know before changing code
 
+> Maintainers' pipeline. Contributors' agents follow [CONTRIBUTING.md](../CONTRIBUTING.md) instead (see `tools/role.sh`).
+
 Moved out of [CLAUDE.md](../CLAUDE.md) so it loads only for code work. Read it before touching the game or the worker;
 [CONVENTIONS.md](../CONVENTIONS.md) says how code is written.
 

@@ -1,5 +1,9 @@
 # Levi Simulator: rules for AI agents
 
+> **Whose rules:** these agent rules describe the maintainers' pipeline. Check your role with `tools/role.sh`: a
+> contributor's agent (a fork, no write access) follows [CONTRIBUTING.md](CONTRIBUTING.md) and stops at a ready pull
+> request; the merge, release and board steps below are for maintainers.
+
 These rules apply to every AI coding agent working in this repository, whoever runs it (`AGENTS.md` is this
 file). The owner's own hand-made commits are not held to them. Change them with a pull request. A task is done only
 after it has gone through this workflow and its changes are merged to `main`.

@@ -1,5 +1,7 @@
 # Pull requests, review and releases for agents
 
+> Maintainers' pipeline. Contributors' agents follow [CONTRIBUTING.md](../CONTRIBUTING.md) instead (see `tools/role.sh`).
+
 Detail moved out of [CLAUDE.md](../CLAUDE.md). The short rules stay there.
 
 ## Review and keeping pull requests moving

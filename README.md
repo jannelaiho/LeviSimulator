@@ -68,8 +68,8 @@ Add `?debug` to the URL to expose development handles such as `window.__levi`, `
 `npm run test:pr` (from `game/`) runs the full pre-pull-request check: format, lint, type-checks, build, unit
 tests and the affected end-to-end tests. It takes about 10 minutes.
 
-Agents and AI-assisted contributors: read [CLAUDE.md](CLAUDE.md) (also `AGENTS.md`) and
-[docs/agent-code-notes.md](docs/agent-code-notes.md) first.
+Agents and AI-assisted contributors: follow the agent section of [CONTRIBUTING.md](CONTRIBUTING.md#using-your-own-claude-code-or-another-agent)
+for your role; [CLAUDE.md](CLAUDE.md) (also `AGENTS.md`) holds the repository's agent rules.
 
 ## How it is built
 

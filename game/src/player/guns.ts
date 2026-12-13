@@ -33,6 +33,7 @@ import type { CameraRig } from "./cameraRig";
 import type { WeaponView } from "./weaponView";
 import { TOUCH } from "../ui/device";
 import { Reticle } from "./reticle";
+import { ASSIST_RANGE, ASSIST_SPREAD, assistCone, pickAssist, type AssistCandidate } from "./aimAssist";
 import { prefs } from "../ui/prefs";
 
 export interface GunOptions {
@@ -148,6 +149,9 @@ export class GunGlue {
   private camera: THREE.PerspectiveCamera | null = null;
   private net: Net | null = null;
   private aimHeld = false;
+  private assistCand: AssistCandidate[] = [];
+  private assistPts: THREE.Vector3[] = [];
+  private assistOut: THREE.Vector3 | null = null;
   private triggerHeld = false;
   private queued = false;
   private recoilP = 0;
@@ -564,8 +568,8 @@ export class GunGlue {
     r.look = c.hit.k;
     r.at.copy(CAMP).addScaledVector(CAMD, c.hit.k === "none" ? t0 + 300 : c.t);
     const alive = c.hit.k === "body" || c.hit.k === "remote";
-    if (!alive && this.aim < 0.5) {
-      const tgt = this.assist(CAMP, CAMD, (1 - this.aim * 2) * 0.045, Math.min(def.range, 40), c.hit.k === "none" ? 1e9 : c.t + 1);
+    if (!alive) {
+      const tgt = this.assist(CAMP, CAMD, assistCone(this.aim), Math.min(def.range, ASSIST_RANGE), c.hit.k === "none" ? 1e9 : c.t + 1);
       if (tgt) {
         r.at.copy(tgt);
         r.assisted = true;
@@ -575,7 +579,7 @@ export class GunGlue {
     r.dist = r.d.length();
     if (r.dist < 1e-3) r.d.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
     else r.d.multiplyScalar(1 / r.dist);
-    r.spread = this.spreadNow(s, id);
+    r.spread = this.spreadNow(s, id) * (r.assisted ? ASSIST_SPREAD : 1);
     return r;
   }
 
@@ -678,22 +682,21 @@ export class GunGlue {
 
   private assist(cam: THREE.Vector3, dir: THREE.Vector3, maxAng: number, maxD: number, maxT: number): THREE.Vector3 | null {
     if (maxAng <= 0.002) return null;
-    let best: THREE.Vector3 | null = null,
-      ba = maxAng,
-      bestAnimal = false;
+    const pl = this.o.getState().player;
+    const cand = this.assistCand;
+    const pts = this.assistPts;
+    cand.length = 0;
     const consider = (tx: number, ty: number, tz: number, animal: boolean) => {
       const dx = tx - cam.x,
         dy = ty - cam.y,
         dz = tz - cam.z,
         d = Math.hypot(dx, dy, dz);
       const t = dx * dir.x + dy * dir.y + dz * dir.z;
-      if (t <= 0 || t > maxT || Math.hypot(tx - this.o.getState().player.x, tz - this.o.getState().player.z) > maxD) return;
-      const ang = Math.acos(Math.min(1, t / d));
-      if (ang > maxAng || (bestAnimal && !animal)) return;
-      if (!(animal && !bestAnimal) && ang >= ba) return;
-      ba = ang;
-      bestAnimal = animal;
-      best = (best ?? new THREE.Vector3()).set(tx, ty, tz);
+      if (t <= 0 || t > maxT || Math.hypot(tx - pl.x, tz - pl.z) > maxD) return;
+      const i = cand.length;
+      (cand[i] ??= { ang: 0, animal: false }).ang = Math.acos(Math.min(1, t / d));
+      cand[i].animal = animal;
+      (pts[i] ??= new THREE.Vector3()).set(tx, ty, tz);
     };
     for (const b of this.o.npcs.hittables(HITTABLE)) {
       if ((b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) || b.role === "dog" || b.role === "hunter" || b.role === "game") continue; // never the hunters, their dog or a kill
@@ -704,7 +707,8 @@ export class GunGlue {
     if (this.net)
       for (const r of this.net.remotes.map.values())
         if (r.visible && r.cur && !r.cur.interior && (r.cur.mode === "walk" || r.cur.mode === "ski")) consider(r.held.x, r.held.y + 1.2, r.held.z, false);
-    return best;
+    const i = pickAssist(cand, maxAng);
+    return i < 0 ? null : (this.assistOut ??= new THREE.Vector3()).copy(pts[i]);
   }
 
   /** First thing along o + d t (t0..range). */
@@ -1307,7 +1311,17 @@ export class GunGlue {
       if (id && def && rl)
         ring = def.reloadEach ? Math.min(1, (loadedRounds(s, id) + rl.t / rl.dur) / Math.max(1, Math.min(def.mag, s.crime?.guns?.[id] ?? 0))) : rl.t / rl.dur;
       this.ret.update(
-        { on: !!id, aim: this.aim, gap, dashed: !!id && this.probe.dashed, ring, blocked, scope: this.scopeK, lowered: !!id && this.probe.lowered },
+        {
+          on: !!id,
+          aim: this.aim,
+          gap,
+          dashed: !!id && this.probe.dashed,
+          ring,
+          blocked,
+          scope: this.scopeK,
+          lowered: !!id && this.probe.lowered,
+          lock: !!id && !!this.probeSol?.assisted,
+        },
         dt,
       );
     }

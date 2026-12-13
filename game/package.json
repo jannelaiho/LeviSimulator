@@ -16,6 +16,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "wrangler:place": "node wranglerPlace.mjs",
     "typecheck": "tsc --noEmit",
     "test:unit": "node tests/unit.mjs",
     "test:e2e": "sh tests/e2e/run.sh",

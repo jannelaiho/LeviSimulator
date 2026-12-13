@@ -62,6 +62,36 @@ interface Piece {
   yaw: number;
 }
 
+/** The jump's take-off and flight numbers the kicker scenes share. */
+interface KickerFlight {
+  lip: number[];
+  dx: number;
+  dz: number;
+  sxx: number;
+  szz: number;
+  lipY: number;
+  vh: number;
+  vy0: number;
+  lipT: number;
+  flight: number;
+  landT: number;
+  spinTo: number;
+  yaw0: number;
+  flyAt: (tau: number, out: THREE.Vector3) => number;
+  flyPose: (tau: number) => void;
+}
+
+interface YardSaleRig {
+  land: THREE.Vector3;
+  landYaw: number;
+  tumble0: number;
+  tumbleT: number;
+  slideT: number;
+  landingHip: (tau: number) => THREE.Vector3;
+  pieces: Piece[];
+  pieceAt: (pc: Piece, tau: number, o: THREE.Object3D) => void;
+}
+
 /** Everything the opening scenes share: the bus route, the front slope, the club door and the running time. */
 interface BuildCtx {
   world: World;
@@ -651,8 +681,9 @@ export class Stage {
     cue(k.T - dur + 2.4, "brake", 0.6, 0.5);
   }
 
-  private sceneKicker(k: BuildCtx): void {
-    const { cast, hero, p, add, cue, rightOf, slope, jump } = k;
+  /** The jump's take-off and flight numbers, shared by the take-off shot and the crash that follows. */
+  private kickerFlight(k: BuildCtx): KickerFlight {
+    const { p, rightOf, slope, jump } = k;
     const jp = jump?.path ?? slope;
     const js = jump?.s ?? slope.total * 0.45;
     const lip = jp.at(js).slice();
@@ -677,7 +708,6 @@ export class Stage {
     const landT = lipT + flight;
     const spinTo = Math.PI * 2;
     const yaw0 = yawOf(dx, dz);
-    const hip = V();
     const flyAt = (tau: number, out: THREE.Vector3): number => {
       if (tau < lipT) {
         const d = (tau - lipT) * v0;
@@ -707,6 +737,20 @@ export class Stage {
       p.torsoYaw = -0.4 * k;
       p.headYaw = 0.3 * k;
     };
+    return { lip, dx, dz, sxx, szz, lipY, vh, vy0, lipT, flight, landT, spinTo, yaw0, flyAt, flyPose };
+  }
+
+  private sceneKicker(k: BuildCtx): void {
+    const f = this.kickerFlight(k);
+    this.kickerTakeoff(k, f);
+    this.kickerYardSale(k, f);
+  }
+
+  /** The skier leaves the lip, with the film slowing down around the top of the arc. */
+  private kickerTakeoff(k: BuildCtx, f: KickerFlight): void {
+    const { cast, hero, p, add, cue } = k;
+    const { lip, dx, dz, sxx, szz, lipY, vy0, lipT, flyAt, flyPose } = f;
+    const hip = V();
     const tauAt = (t: number) => (t < 1.15 ? t : t < 2.25 ? 1.15 + (t - 1.15) * 0.42 : 1.15 + 1.1 * 0.42 + (t - 2.25));
     const dur4 = 2.75;
     const camK = V(lip[0] + dx * 7 + sxx * 4.2, 0, lip[1] + dz * 7 + szz * 4.2);
@@ -741,18 +785,29 @@ export class Stage {
       },
     });
     cue(k.T - dur4 + 0.85, "whoosh", 1.2, 0.8);
+  }
 
-    const dur5 = 3.4;
-    const tau0 = landT - 0.32;
+  /** Where the crash happens: the tumble's timing, the hip's path down the hill and the skis and poles flung off. */
+  private yardSaleRig(f: KickerFlight): YardSaleRig {
+    const { dx, dz, sxx, szz, vh, landT, yaw0, spinTo, flyAt } = f;
     const land = V();
     flyAt(landT, land);
-    const landYaw = yaw0 + spinTo;
     const tumble0 = landT + 0.22,
       tumbleT = 1.25,
       slideT = 0.55;
     const vT = vh * 0.85;
     const travel = (u: number) => (vT * (1 - Math.exp(-1.6 * u))) / 1.6; // metres down the hill after u s
     const fall = { x: 0, z: 0 };
+    const hipTmp = V();
+    const landingHip = (tau: number): THREE.Vector3 => {
+      const u = Math.max(0, tau - tumble0);
+      const d = travel(Math.min(u, tumbleT + slideT));
+      fall.x = land.x + dx * (d + (tau - landT) * 0);
+      fall.z = land.z + dz * d;
+      const g = this.gy(fall.x, fall.z);
+      const bounce = u < tumbleT ? Math.abs(Math.sin((u / tumbleT) * Math.PI * 2.5)) * 0.7 * (1 - u / tumbleT) : 0;
+      return hipTmp.set(fall.x, g + 0.1 + (u < tumbleT ? 0.45 * (1 - u / tumbleT) : 0) + bounce, fall.z);
+    };
     const pieces: Piece[] = [];
     for (let i = 0; i < 4; i++) {
       const sd = (rand(i, 3) - 0.5) * 2;
@@ -809,19 +864,72 @@ export class Stage {
       const g = this.gy(x, z);
       o.rotation.set(y > g + 0.05 ? rot * 0.7 : 0, rot, y > g + 0.05 ? rot * 0.4 : 0.08, "YXZ");
     };
-    const hipTmp = V();
-    const landingHip = (tau: number): THREE.Vector3 => {
-      const u = Math.max(0, tau - tumble0);
-      const d = travel(Math.min(u, tumbleT + slideT));
-      fall.x = land.x + dx * (d + (tau - landT) * 0);
-      fall.z = land.z + dz * d;
-      const g = this.gy(fall.x, fall.z);
-      const bounce = u < tumbleT ? Math.abs(Math.sin((u / tumbleT) * Math.PI * 2.5)) * 0.7 * (1 - u / tumbleT) : 0;
-      return hipTmp.set(fall.x, g + 0.1 + (u < tumbleT ? 0.45 * (1 - u / tumbleT) : 0) + bounce, fall.z);
-    };
+    return { land, landYaw: yaw0 + spinTo, tumble0, tumbleT, slideT, landingHip, pieces, pieceAt };
+  }
+
+  /** The skier's pose and root position while tumbling and then lying in the snow; returns the yaw. */
+  private tumbleBody(k: BuildCtx, rig: YardSaleRig, tau: number, P1: Cast["pose"], P2: Cast["pose"], out: THREE.Vector3): number {
+    const { p } = k;
+    const { landYaw, tumble0, tumbleT, slideT, landingHip } = rig;
+    const u = tau - tumble0;
+    const hp = landingHip(tau);
+    const yaw = landYaw + 0.25 + Math.min(u, tumbleT) * 0.8;
+    const bx = Math.sin(yaw),
+      bz = Math.cos(yaw);
+    let theta: number;
+    if (u < tumbleT) {
+      theta = -Math.PI * 3.5 * easeOut(u / tumbleT) * 1;
+      crashPose(p, 1, tau, 1);
+      p.hipL = p.hipR = 1.2 + Math.sin(u * 14) * 0.6;
+      p.kneeL = p.kneeR = 1.4;
+      p.shL = 2.2 + Math.sin(u * 17) * 0.8;
+      p.shR = 2.2 - Math.sin(u * 15) * 0.8;
+    } else {
+      theta = Math.PI / 2;
+      const r = u - tumbleT;
+      const lie = crashPose(P1, 0, tau, r < slideT + 0.7 ? 0.6 : 0.15);
+      if (r > slideT + 1.0) {
+        const k = smooth((r - slideT - 1.0) / 0.5);
+        crashPose(P2, 2, tau, 0);
+        P2.headYaw = Math.sin(tau * 1.6) * 0.7 * k;
+        mixPose(lie, P2, k);
+        theta = lerp(Math.PI / 2, 0, k);
+      }
+      Object.assign(p, lie);
+    }
+    p.skis = 0;
+    p.poles = false;
+    p.rootPitch = 0;
+    p.rootY = 0;
+    const h = 0.9 - (u >= tumbleT ? 0.35 : 0);
+    p.rootPitch = theta;
+    let x = hp.x - bx * h * Math.sin(theta);
+    let z = hp.z - bz * h * Math.sin(theta);
+    let y = hp.y - h * Math.cos(theta) - (u >= tumbleT ? 0.18 : 0);
+    if (u >= tumbleT) {
+      x = hp.x - bx * 0.75;
+      z = hp.z - bz * 0.75;
+      y = this.gy(x, z);
+      const r = u - tumbleT;
+      if (r > slideT + 1.0) p.rootPitch = theta;
+    }
+    out.set(x, y, z);
+    return yaw;
+  }
+
+  /** The landing, the tumble and the skis and poles scattered down the hill. */
+  private kickerYardSale(k: BuildCtx, f: KickerFlight): void {
+    const { cast, hero, p, add, cue } = k;
+    const { dx, dz, landT, flyAt, flyPose } = f;
+    const rig = this.yardSaleRig(f);
+    const { land, landYaw, tumble0, tumbleT, slideT, landingHip, pieces, pieceAt } = rig;
+    const hip = V();
+    const body = V();
+    const dur5 = 3.4;
+    const tau0 = landT - 0.32;
     const P1 = newPose(),
       P2 = newPose();
-    const camY = V(land.x + dx * 7 - sxx * 9.5, 0, land.z + dz * 7 - szz * 9.5);
+    const camY = V(land.x + dx * 7 - f.sxx * 9.5, 0, land.z + dz * 7 - f.szz * 9.5);
     add({
       name: "yardsale",
       dur: dur5,
@@ -838,8 +946,8 @@ export class Stage {
           z = hip.z;
         } else if (tau < tumble0) {
           const k = (tau - landT) / (tumble0 - landT);
-          x = land.x + dx * vh * (tau - landT);
-          z = land.z + dz * vh * (tau - landT);
+          x = land.x + dx * f.vh * (tau - landT);
+          z = land.z + dz * f.vh * (tau - landT);
           y = this.gy(x, z);
           yaw = landYaw + 0.25 * k;
           skiPose(p, 0.3 * k, 0.4, 0, 0, tau, 0.3);
@@ -848,48 +956,10 @@ export class Stage {
           p.armOutL = p.armOutR = 1.0;
           p.expr = 1;
         } else {
-          const u = tau - tumble0;
-          const hp = landingHip(tau);
-          yaw = landYaw + 0.25 + Math.min(u, tumbleT) * 0.8;
-          const bx = Math.sin(yaw),
-            bz = Math.cos(yaw);
-          let theta: number;
-          if (u < tumbleT) {
-            theta = -Math.PI * 3.5 * easeOut(u / tumbleT) * 1;
-            crashPose(p, 1, tau, 1);
-            p.hipL = p.hipR = 1.2 + Math.sin(u * 14) * 0.6;
-            p.kneeL = p.kneeR = 1.4;
-            p.shL = 2.2 + Math.sin(u * 17) * 0.8;
-            p.shR = 2.2 - Math.sin(u * 15) * 0.8;
-          } else {
-            theta = Math.PI / 2;
-            const r = u - tumbleT;
-            const lie = crashPose(P1, 0, tau, r < slideT + 0.7 ? 0.6 : 0.15);
-            if (r > slideT + 1.0) {
-              const k = smooth((r - slideT - 1.0) / 0.5);
-              crashPose(P2, 2, tau, 0);
-              P2.headYaw = Math.sin(tau * 1.6) * 0.7 * k;
-              mixPose(lie, P2, k);
-              theta = lerp(Math.PI / 2, 0, k);
-            }
-            Object.assign(p, lie);
-          }
-          p.skis = 0;
-          p.poles = false;
-          p.rootPitch = 0;
-          p.rootY = 0;
-          const h = 0.9 - (u >= tumbleT ? 0.35 : 0);
-          p.rootPitch = theta;
-          x = hp.x - bx * h * Math.sin(theta);
-          z = hp.z - bz * h * Math.sin(theta);
-          y = hp.y - h * Math.cos(theta) - (u >= tumbleT ? 0.18 : 0);
-          if (u >= tumbleT) {
-            x = hp.x - bx * 0.75;
-            z = hp.z - bz * 0.75;
-            y = this.gy(x, z);
-            const r = u - tumbleT;
-            if (r > slideT + 1.0) p.rootPitch = theta;
-          }
+          yaw = this.tumbleBody(k, rig, tau, P1, P2, body);
+          x = body.x;
+          y = body.y;
+          z = body.z;
         }
         cast.add(x, y, z, yaw, p, hero);
         this.gear.group.visible = true;

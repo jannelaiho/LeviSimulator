@@ -168,6 +168,7 @@ for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
 const keepClear = new M.KeepClear();
 keepClear.doors(town.doors, f.venues);
 const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
+if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
 const yards = new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
 props.finishOpenYards();
 const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);

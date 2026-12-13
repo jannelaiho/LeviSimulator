@@ -947,6 +947,13 @@ export class TuikkuSite {
     if (generic) generic.visible = false;
   }
 
+  /** Ground the terrace chairs' sitters need, as x, z, r triples: kept free before the cabin yards are dressed. */
+  get seatsClear(): number[] {
+    const out: number[] = [];
+    for (const c of this.plan.terraceChairs) out.push(c.x, c.z, 1.6);
+    return out;
+  }
+
   get clear(): number[] {
     const P = this.plan,
       D = P.deck;

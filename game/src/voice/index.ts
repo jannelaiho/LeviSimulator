@@ -102,6 +102,7 @@ class Peer implements ShareLink {
   tx: RTCRtpTransceiver | null = null;
   vtx: RTCRtpTransceiver | null = null;
   vsent = false;
+  vfail = 0;
   /** a screen-share offer waits for the link to settle */
   redo = false;
   el: HTMLAudioElement | null = null;
@@ -179,6 +180,8 @@ export class VoiceSystem {
     renegotiate: (id) => void this.offer(id, false, true),
     inMeet: () => this.inMeet,
     inRoomWith: (id) => this.o.net.remotes.map.get(id)?.cur?.interior === VOICE_MEET_ROOM,
+    selfId: () => this.o.net.selfId,
+    ready: () => this.available(),
     nick: (id) => this.o.net.remotes.map.get(id)?.nick ?? `Player ${id}`,
     toast: (t) => this.ui.hint(t, true),
     changed: () => this.ui.refresh(),
@@ -365,6 +368,7 @@ export class VoiceSystem {
 
   disable(keepSetting = false): void {
     this.calls.hangup();
+    this.share.reset();
     for (const p of this.peers.values()) p.close();
     this.peers.clear();
     this.closeMic();
@@ -391,6 +395,7 @@ export class VoiceSystem {
     if (!this.settings.on) return;
     if (mode === "listen") this.closeMic();
     else if (mode === "open") (this.micDenied = false), this.tryTalk();
+    this.share.reset();
     for (const p of this.peers.values()) p.close();
     this.peers.clear();
     this.ui.refresh();
@@ -537,11 +542,11 @@ export class VoiceSystem {
     const now = performance.now();
     this.icons.update(now);
     const on = this.settings.on && this.status !== "off";
-    if (!on) return this.share.stop();
+    if (!on) return this.share.reset();
     // a wheel tap holds the mic open: let go of it when the trip ends or a menu or the phone covers the game
     if (this.touchTalk && (!this.o.active() || this.covered)) this.touchTalk = false;
     if (!this.o.active()) {
-      this.share.stop();
+      this.share.reset();
       if (this.peers.size) for (const id of [...this.peers.keys()]) this.drop(id, true);
       this.talkingNow = false;
       this.ui.live(false, false);
@@ -611,6 +616,7 @@ export class VoiceSystem {
     if (this.announcedFor !== sess) {
       this.announcedFor = sess;
       this.voiceOn.clear();
+      this.share.reset();
       for (const p of this.peers.values()) p.close();
       this.peers.clear();
       this.ice = null;
@@ -735,7 +741,7 @@ export class VoiceSystem {
         p.connected = true;
         this.capBitrate(p);
         this.ui.refresh();
-        this.share.tick(0);
+        this.share.syncNow();
       } else if (s === "failed" || s === "closed") this.drop(id, s === "failed", 10_000);
     };
     return p;
@@ -845,6 +851,7 @@ export class VoiceSystem {
   private async offer(id: number, restart = false, again = false): Promise<void> {
     let p = this.peers.get(id);
     if (p && !restart && !again) return;
+    if (again && !p) return;
     if (p && again && p.pc.signalingState !== "stable") return void (p.redo = true);
     if (!p) p = this.newPeer(id) ?? undefined;
     if (!p) return;
@@ -854,6 +861,11 @@ export class VoiceSystem {
       await this.gathered(p.pc);
       if (p.closed) return;
       const sdp = this.localSdp(p);
+      if (!sdp && again && p.vsent) {
+        // a video offer too big for the signalling cap: leave the voice link alone and give up on the picture
+        await p.pc.setLocalDescription({ type: "rollback" });
+        return this.share.giveUp(p);
+      }
       if (!sdp) return this.drop(id, false, 30_000);
       this.sendSignal(id, "o", sdp);
     } catch {
@@ -954,7 +966,7 @@ export class VoiceSystem {
       try {
         await p.pc.setRemoteDescription({ type: "answer", sdp: f.sdp });
         this.share.afterAnswer(p);
-        if (p.redo) (p.redo = false), void this.offer(from, false, true);
+        if (p.redo && !p.closed && this.peers.get(from) === p) (p.redo = false), void this.offer(from, false, true);
       } catch {
         this.drop(from, true, 15_000);
       }
@@ -989,7 +1001,7 @@ export class VoiceSystem {
       if (!sdp) return this.drop(from, true, 30_000);
       this.sendSignal(from, "a", sdp);
       this.share.afterAnswer(p);
-      if (p.redo) (p.redo = false), void this.offer(from, false, true);
+      if (p.redo && !p.closed && this.peers.get(from) === p) (p.redo = false), void this.offer(from, false, true);
     } catch {
       this.drop(from, true, 15_000);
     }
@@ -999,7 +1011,7 @@ export class VoiceSystem {
     if (!this.settings.on) return;
     if (document.hidden) {
       this.hadMic = !!this.mic;
-      this.share.stop();
+      this.share.reset();
       this.calls.hangup();
       for (const id of [...this.peers.keys()]) this.drop(id, true);
       this.closeMic();

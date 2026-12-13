@@ -19,6 +19,8 @@ export interface ShareLink {
   vtx: RTCRtpTransceiver | null;
   /** we are sending our screen on this link */
   vsent: boolean;
+  /** times the other side did not take our picture (gives up at SHARE_TRIES) */
+  vfail: number;
 }
 
 export interface ScreenHost {
@@ -30,12 +32,16 @@ export interface ScreenHost {
   /** that player stands in the meeting room */
   inRoomWith(id: number): boolean;
   nick(id: number): string;
+  selfId(): number;
+  /** voice is on and linked, so a share has someone to reach */
+  ready(): boolean;
   toast(text: string): void;
   /** the sharing state changed: redraw the voice panel and badge */
   changed(): void;
 }
 
 const SELF = -1;
+const SHARE_TRIES = 3;
 
 export class ScreenShare {
   /** 0 nobody, SELF us, else the sharer's player id */
@@ -59,6 +65,10 @@ export class ScreenShare {
   get supported(): boolean {
     return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
   }
+  /** a share can be offered here: supported, voice on, standing in the meeting room */
+  get canStart(): boolean {
+    return this.supported && this.h.ready() && this.h.inMeet();
+  }
   /** the picture for the wall screen, or null when nothing is being shared (or it has not produced a frame yet) */
   frame(): HTMLVideoElement | null {
     return this.from !== 0 && this.video.readyState >= 2 ? this.video : null;
@@ -72,12 +82,20 @@ export class ScreenShare {
     if (this.from !== 0) return this.h.toast(this.from === SELF ? "You are already sharing." : `${this.who()} is presenting. Wait for them to finish.`);
     let s: MediaStream;
     try {
+      // the game tab must stay in front, or the browser hides it and the voice links go with it
+      const Ctl = (globalThis as { CaptureController?: new () => { setFocusBehavior?(b: string): void } }).CaptureController;
+      const ctl = Ctl ? new Ctl() : undefined;
+      ctl?.setFocusBehavior?.("no-focus-change");
       s = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { max: SCREEN_FPS }, width: { max: SCREEN_MAX_W } },
         audio: false,
-      });
-    } catch {
-      return; // the player closed the picker, or the browser refused
+        ...(ctl ? { controller: ctl } : {}),
+      } as DisplayMediaStreamOptions);
+    } catch (e) {
+      // closing the picker is the player's choice; anything else (a system permission, a policy) they should hear about
+      const n = (e as DOMException)?.name;
+      if (n !== "AbortError" && n !== "NotAllowedError") this.h.toast("Could not share your screen: the browser or system blocked screen capture.");
+      return;
     }
     const track = s.getVideoTracks()[0];
     if (!track || this.from !== 0 || !this.h.inMeet()) {
@@ -98,6 +116,12 @@ export class ScreenShare {
     this.h.changed();
   }
 
+  /** the voice links are gone (voice off, trip over, tab hidden): end whatever we share or watch */
+  reset(): void {
+    this.stop();
+    if (this.from > 0) this.clear();
+  }
+
   stop(): void {
     if (this.from !== SELF) return;
     clearTimeout(this.stopT);
@@ -111,6 +135,12 @@ export class ScreenShare {
 
   /** a video track arrived on a link */
   onTrack(l: ShareLink, tx: RTCRtpTransceiver): void {
+    if (this.from === SELF) {
+      // two players started together: the lower id keeps the wall
+      if (this.h.selfId() < l.id) return;
+      this.stop();
+      this.h.toast(`${this.h.nick(l.id)} started presenting first.`);
+    }
     l.vtx = tx;
     this.afterAnswer(l);
   }
@@ -122,6 +152,13 @@ export class ScreenShare {
    */
   afterAnswer(l: ShareLink): void {
     const dir = l.vtx?.currentDirection;
+    if (this.from === SELF && l.vsent) {
+      if (dir === "sendonly" || dir === "sendrecv") return void this.capRate(l);
+      // the other side did not take the picture: try again a couple of times, then say so
+      l.vsent = false;
+      if (++l.vfail === SHARE_TRIES) this.h.toast(`${this.h.nick(l.id)} could not receive your screen.`);
+      return;
+    }
     if (this.from === l.id && dir !== "recvonly") this.clear();
     else if (this.from === 0 && l.vtx && dir === "recvonly" && this.h.inMeet() && this.h.inRoomWith(l.id)) {
       this.from = l.id;
@@ -147,6 +184,7 @@ export class ScreenShare {
     }
     if (this.from > 0 && !this.h.inRoomWith(this.from)) this.clear();
     if (this.from === SELF) this.sync();
+    else if (this.from === 0) for (const l of this.h.links()) this.afterAnswer(l);
   }
 
   private clear(): void {
@@ -155,9 +193,36 @@ export class ScreenShare {
     this.h.changed();
   }
 
+  /** carry the share to a link now (a link just connected) */
+  syncNow(): void {
+    if (this.from === SELF) this.sync();
+  }
+
+  /** the other side cannot take our offer (it is over the signalling size cap): stop trying on this link */
+  giveUp(l: ShareLink): void {
+    l.vfail = SHARE_TRIES;
+    l.vsent = false;
+    if (l.vtx) l.vtx.direction = "inactive";
+    this.h.toast(`Could not show your screen to ${this.h.nick(l.id)}.`);
+  }
+
+  private capRate(l: ShareLink): void {
+    const sender = l.vtx?.sender;
+    if (!sender) return;
+    try {
+      const prm = sender.getParameters();
+      if (!prm.encodings?.length) prm.encodings = [{}];
+      prm.encodings[0].maxBitrate = SCREEN_KBPS * 1000;
+      prm.encodings[0].maxFramerate = SCREEN_FPS;
+      void sender.setParameters(prm).catch((e) => console.warn("[screen] rate cap", e));
+    } catch (e) {
+      console.warn("[screen] rate cap", e);
+    }
+  }
+
   private sync(): void {
     for (const l of this.h.links()) {
-      const want = l.connected && this.h.inRoomWith(l.id);
+      const want = l.connected && this.h.inRoomWith(l.id) && l.vfail < SHARE_TRIES;
       if (want && !l.vsent) this.send(l);
       else if (!want && l.vsent) this.unsend(l);
     }
@@ -169,7 +234,7 @@ export class ScreenShare {
     try {
       if (l.vtx) {
         l.vtx.direction = "sendonly";
-        void l.vtx.sender.replaceTrack(track);
+        void l.vtx.sender.replaceTrack(track).catch((e) => console.warn("[screen] replaceTrack", e));
       } else {
         l.vtx = l.pc.addTransceiver(track, {
           direction: "sendonly",
@@ -181,8 +246,10 @@ export class ScreenShare {
       }
       l.vsent = true;
       this.h.renegotiate(l.id);
-    } catch {
+    } catch (e) {
+      console.warn("[screen] send", e);
       l.vsent = false;
+      if (++l.vfail === SHARE_TRIES) this.h.toast(`Could not show your screen to ${this.h.nick(l.id)}.`);
     }
   }
 
@@ -190,9 +257,12 @@ export class ScreenShare {
     l.vsent = false;
     if (!l.vtx) return;
     try {
-      void l.vtx.sender.replaceTrack(null);
-      l.vtx.direction = "inactive";
+      void l.vtx.sender.replaceTrack(null).catch((e) => console.warn("[screen] replaceTrack", e));
+      // recvonly, not inactive: the link must stay able to carry the next presenter, whoever it is
+      l.vtx.direction = "recvonly";
       this.h.renegotiate(l.id);
-    } catch {}
+    } catch (e) {
+      console.warn("[screen] unsend", e);
+    }
   }
 }

@@ -35,7 +35,7 @@ export const VOICE_RESERVE_BYTES = Math.round(VOICE_TTL_S * (VOICE_MAX_PEERS + 1
 export const VOICE_MEET_ROOM = "meetroom";
 /**
  * Screen share limits. The picture rides the same relay-only links as the voices, so it costs relay egress that the
- * credential ledger does not count: it is kept tiny (a slide-deck frame rate, one viewer link each) and stops by itself.
+ * credential ledger does not count: it is kept tiny (a slide-deck frame rate; one stream per player in the room, so about 1.2 Mbit/s at the full 12) and stops by itself.
  */
 export const SCREEN_KBPS = 120;
 export const SCREEN_FPS = 3;

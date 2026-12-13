@@ -108,13 +108,13 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
           .join("")}</select></label>`;
       if (v.inMeet && s.mode !== "listen")
         html += `<label class="vc-row">Open mic in this room<input type="checkbox" data-vc="meet" ${s.meetOpen ? "checked" : ""}></label>`;
-      if (v.inMeet && v.share.supported && SCREEN_SHARE_ENABLED) {
+      if (SCREEN_SHARE_ENABLED && v.inMeet && v.share.supported) {
         const sh = v.share;
         if (sh.sharing)
           html += `<div class="vc-row"><span>You are sharing your screen with this room</span><button data-vc-share="stop">Stop sharing</button></div>`;
         else if (sh.viewing) html += `<div class="vc-st">${esc(sh.who())} is presenting on the wall screen.</div>`;
         else
-          html += `<div class="vc-row"><span>Show a screen on the wall</span><button data-vc-share="start">Share screen</button></div><div class="vc-st">Only people in this room see it, live. Nothing is recorded or stored. Your browser asks what to share first.</div>`;
+          html += `<div class="vc-row"><span>Show a screen on the wall</span><button data-vc-share="start">Share screen</button></div><div class="vc-st">Only people in this room see it, live. Nothing is recorded or stored. Your browser asks what to share first. Keep this game tab in front while you share.</div>`;
       }
       const list = v.roster();
       if (list.length)
@@ -137,7 +137,11 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     const k = (e.target as HTMLElement).dataset?.vcShare;
     if (!k) return;
     (e.target as HTMLElement).blur();
-    if (k === "start") void v.share.start().then(() => render());
+    if (k === "start")
+      void v.share.start().then(
+        () => render(),
+        () => render(),
+      );
     else v.share.stop();
     render();
   });
@@ -158,6 +162,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
   hintEl.className = "vc-hint";
   document.body.append(hintEl);
   let hinted = false;
+  let hintT = 0;
   let shown = false,
     liveNow = false,
     covNow = false,
@@ -166,9 +171,10 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     hint(text, again = false) {
       if (hinted && !again) return;
       hinted = true;
+      clearTimeout(hintT);
       hintEl.textContent = text;
       hintEl.classList.add("show");
-      setTimeout(() => hintEl.classList.remove("show"), 6000);
+      hintT = window.setTimeout(() => hintEl.classList.remove("show"), 6000);
     },
     refresh: () => {
       badge.classList.toggle("show", v.share.sharing);

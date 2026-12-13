@@ -75,7 +75,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   if (!TOUCH) setTimeout(() => void renderer.compileAsync?.(scene, camera).catch(() => {}), 1500);
   controls.lock();
   net.start();
-  if (!run.hotelStart) g.spawnSel.begin();
+  if (!run.hotelStart) g.host.get("spawnNear").begin();
   if (!loaded) {
     hud.toast({ text: "Welcome to Levi. −22 °C, no sun until January.", kind: "info" });
     hud.toast({

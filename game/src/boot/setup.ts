@@ -32,7 +32,6 @@ import { registerBuiltinActions } from "../player/builtinActions";
 import { Wheels } from "../player/wheels";
 import { Phone } from "../player/phone";
 import { SocialSystem } from "../social";
-import { SpawnNear } from "../social/spawnNear";
 import { installSocialExtras } from "../social/extras";
 import { coatLook } from "../player/coatCheck";
 import { Graphics, mountQualitySetting } from "../render";
@@ -268,18 +267,6 @@ export function bootSystems(g: Game): void {
   const doorOf = (id: string) => interiors.interiorWorld(id)?.door ?? null;
   g.minimap = new MiniMap(hud.root, world, net, doorOf);
   host.provide("maps", { big: map, mini: g.minimap });
-  g.spawnSel = new SpawnNear({
-    world,
-    net,
-    interiors,
-    controls,
-    commands,
-    getState: () => g.run.state,
-    hudRoot: hud.root,
-    toast: (text, kind = "info") => hud.toast({ text, kind }),
-    onPlaced: (yaw) => ((rig.yaw = yaw), rig.snap()),
-  });
-  g.spawnSel.mountTitle();
   map.others = () => {
     const out: { nick: string; x: number; z: number; color: string; inside: boolean }[] = [];
     for (const rp of net.remotes.map.values()) {

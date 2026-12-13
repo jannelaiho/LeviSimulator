@@ -26,7 +26,6 @@ import type { PromptFade } from "../player/promptFade";
 import type { Wheels } from "../player/wheels";
 import type { Phone } from "../player/phone";
 import type { SocialSystem } from "../social";
-import type { SpawnNear } from "../social/spawnNear";
 import type { installSocialExtras } from "../social/extras";
 import type { Graphics } from "../render";
 import type { Profiles } from "../profiles";
@@ -92,7 +91,6 @@ export interface Game {
   interiors: InteriorSystem;
   crime: CrimeGlue;
   minimap: MiniMap;
-  spawnSel: SpawnNear;
   events: EventSystem;
   quests: QuestSystem;
   keys: ActionKeys;

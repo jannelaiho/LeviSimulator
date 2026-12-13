@@ -165,14 +165,14 @@ export class Fireworks {
     this.points.name = "ev-fireworks";
   }
 
-  /** `clock` is the shared world minute, so everyone online sees the same bursts at the same time. */
+  /** `clock` is the shared minute of the day, so everyone online sees the same bursts at the same time. */
   update(dt: number, active: boolean, x: number, ground: number, z: number, cam: THREE.Vector3, viewportH: number, clock: number): void {
     this.time += dt;
     this.mat.uniforms.uTime.value = this.time;
     this.mat.uniforms.uScale.value = viewportH * 0.5;
     const bucket = Math.floor(clock);
-    if (bucket !== this.lastBucket) {
-      const jump = bucket - this.lastBucket;
+    if (dt > 0 && bucket !== this.lastBucket) {
+      const jump = this.lastBucket < 0 ? 0 : (bucket - this.lastBucket + 1440) % 1440;
       this.lastBucket = bucket;
       const plan = active && jump >= 1 && jump <= 2 ? firePlan(bucket) : null;
       if (plan) {

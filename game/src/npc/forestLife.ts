@@ -1968,7 +1968,7 @@ export class ForestLife {
             o.st = 0;
             o.vy = 3.5;
             if (o.cool <= 0) audio.play("raven", o, { gain: 0.6, ref: 15 }), (o.cool = 3);
-            return;
+            break;
           }
         }
         a.yaw += r.range(-0.6, 0.6);

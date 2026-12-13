@@ -404,6 +404,41 @@ const HAND_GATE: RemoteHandGate = {
   cup: false,
 };
 
+/**
+ * What one remote player's update works out once and the pose steps share. One instance is reused for every player
+ * so a frame allocates nothing; that is safe because `update` runs to the end for one player before the next, and
+ * every field is written before a later step reads it.
+ */
+class UpdFrame {
+  s!: Sample;
+  time = 0;
+  dt = 0;
+  world!: World;
+  mode: Sample["mode"] = "walk";
+  flags = 0;
+  grounded = false;
+  y = 0;
+  dist = 0;
+  far = false;
+  drunk = 0;
+  butt = false;
+  hasSkis = false;
+  snap = false;
+  seated = false;
+  gondola = false;
+  rideKind: VehicleKind | null = null;
+  rate = 14;
+  armed = false;
+  mounted: number | null = null;
+  fallen = false;
+  fightOn = false;
+  equipmentActive = false;
+}
+
+const FRAME = new UpdFrame();
+
+const isSoftMode = (m: string): boolean => m === "walk" || m === "ski" || m === "crashed";
+
 export class RemotePlayer {
   look: Look;
   /** no nameplate (a villager drawn from another player's stream, src/npcshare) */
@@ -607,45 +642,22 @@ export class RemotePlayer {
     return now - this.delay;
   }
 
-  update(
-    t: number,
-    dt: number,
-    time: number,
-    world: World,
-    cam: THREE.Vector3,
-    batch: CharacterBatch,
-    hideAll: boolean,
-    carOf?: (id: number) => CarPose | null,
-  ): void {
-    const s = this.sampleAt(t);
-    this.car = null;
-    let rideKind: VehicleKind | null = null;
-    if (s && s.mode === "ride") {
-      const c = carOf?.(rideDriver(s.vcol));
-      if (c) {
-        carSeat(c, rideSeat(s.vcol), SEAT);
-        s.x = SEAT.x;
-        s.z = SEAT.z;
-        s.y = c.y + SEAT.y;
-        s.yaw = c.yaw;
-        s.speed = Math.abs(c.speed);
-        rideKind = c.kind;
-      }
-    }
-    if (s && s.mode === "walk" && s.veh === 0 && !s.interior) remoteSeat.at?.(this.id, s);
-    this.cur = s;
-    const hidden = !s || hideAll || s.mode === "inside" || !!s.interior;
-    const outsideScene = !hidden;
-    if (outsideScene !== this.outsideScene) {
-      this.outsideScene = outsideScene;
-      this.sceneGeneration++;
-    }
-    this.visible = !hidden;
-    this.group.visible = !hidden;
-    if (!s || s.mode === "inside" || s.interior || (hidden && !this.keepPosed)) return;
+  /** A rider takes the position and heading of the car they sit in; returns that car's kind. */
+  private seatInHost(s: Sample | null, carOf?: (id: number) => CarPose | null): VehicleKind | null {
+    if (!s || s.mode !== "ride") return null;
+    const c = carOf?.(rideDriver(s.vcol));
+    if (!c) return null;
+    carSeat(c, rideSeat(s.vcol), SEAT);
+    s.x = SEAT.x;
+    s.z = SEAT.z;
+    s.y = c.y + SEAT.y;
+    s.yaw = c.yaw;
+    s.speed = Math.abs(c.speed);
+    return c.kind;
+  }
 
-    const flags = s.flags;
-    const grounded = (flags & F.grounded) !== 0;
+  /** Where the feet are: snapped to the snow when on foot or skis, as sent when airborne or in a vehicle. */
+  private groundY(s: Sample, world: World, grounded: boolean): number {
     let y = s.y;
     if ((s.mode === "walk" || s.mode === "crashed" || (s.mode === "ski" && grounded)) && s.veh === 0) {
       const g = world.heightAt(s.x, s.z);
@@ -656,16 +668,12 @@ export class RemotePlayer {
       if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y;
       if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol)) y = s.y;
     }
-    const dist = cam.distanceTo(this.head.set(s.x, y, s.z));
-    const far = hidden || dist > 2500;
-    if (far) {
-      this.group.visible = false;
-      // a video call's picture (voice/video.ts) still needs the pose of a caller out of sight or this far away
-      if (!this.keepPosed) return;
-    }
+    return y;
+  }
 
-    const mode = s.mode;
-    const drunk = s.intox / 100;
+  /** Smoothed lean, tuck, skid and ground velocity, and the equipment (skis or board) change animation. */
+  private trackMotion(fr: UpdFrame): void {
+    const { s, mode, flags, dt } = fr;
     const k = 1 - Math.exp(-8 * dt);
     this.lean += ((mode === "ski" ? s.steer * Math.min(1, s.speed / 12) * 0.6 : 0) - this.lean) * k;
     this.tuck += ((mode === "ski" && flags & F.tuck ? 1 : 0) - this.tuck) * k;
@@ -682,11 +690,12 @@ export class RemotePlayer {
       this.lastX = s.x;
       this.lastZ = s.z;
     }
-    const soft = (m: string) => m === "walk" || m === "ski" || m === "crashed";
     const butt = mode === "ski" && (flags & F.seated) !== 0;
     const hasSkis = (flags & F.hasSkis) !== 0;
     const previousMode = this.prevMode;
-    const snap = mode !== previousMode && !(soft(mode) && soft(previousMode));
+    fr.butt = butt;
+    fr.hasSkis = hasSkis;
+    fr.snap = mode !== previousMode && !(isSoftMode(mode) && isSoftMode(previousMode));
     const equipmentChange = hasSkis && ((mode === "ski" && !butt && previousMode === "walk") || (mode === "walk" && previousMode === "ski" && !this.prevButt));
     if (equipmentChange) {
       this.equipmentT = 0;
@@ -695,119 +704,143 @@ export class RemotePlayer {
     if (!hasSkis || (mode !== "walk" && mode !== "ski")) this.equipmentT = 1;
     this.prevMode = mode;
     this.prevButt = butt;
+  }
+
+  /** Writes the base pose for the player's mode into the target pose and sets the blend rate. */
+  private poseByMode(fr: UpdFrame): void {
+    const { s, mode, flags, time } = fr;
     const tp = this.target;
-    let rate = 14;
-    const seated = mode === "lift" && (flags & F.seated) !== 0;
-    const gondola = seated && (flags & F.gondola) !== 0;
+    fr.rate = 14;
+    fr.seated = mode === "lift" && (flags & F.seated) !== 0;
+    fr.gondola = fr.seated && (flags & F.gondola) !== 0;
     if (mode !== "walk") {
       gaitReset(this.gt);
       this.gY = NaN;
     }
-    if (mode === "walk") {
-      // no skating when the wire speed and the interpolated motion disagree, no jitter from packet timing, and a
-      const soft = Math.max(0, (snowSoftness(s.x, s.z) - 0.45) / 0.5);
-      gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + 1 : 12);
-      locoPose(tp, this.gt, time, drunk > 0.4 ? 3 : 5, this.seed);
-      if (dt > 0 && Number.isFinite(this.gY)) this.gVy += ((y - this.gY) / dt - this.gVy) * (1 - Math.exp(-14 * dt));
-      gaitAir(this.gt, grounded, grounded ? this.gVy : Math.max(-12, Math.min(8, this.gVy)), dt);
-      jumpPose(tp, this.gt);
-      this.gY = y;
-      if (hasSkis) {
-        if (flags & F.board) boardOnShoulder(tp);
-        else skisOnShoulder(tp);
-      }
-      drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
-      rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
-    } else if (mode === "ski" && flags & F.seated) {
+    if (mode === "walk") this.poseWalk(fr);
+    else if (mode === "ski" && flags & F.seated) {
       buttPose(tp, s.speed, s.steer, time);
-      rate = 12;
-    } else if (mode === "ski" && s.veh === 0 && xcFromWire(s.vcol)) {
-      // cross-country skier: technique + stroke pace from the wire, the cycle runs on our clock
-      const xw = xcFromWire(s.vcol)!;
-      const an = (this.xcAnim ??= newXcAnim());
-      const fx = -Math.sin(s.yaw),
-        fz = -Math.cos(s.yaw);
-      const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
-      const tech = flags & F.plough ? 6 : flags & F.tuck ? 5 : xw.tech;
-      xcPose(
-        tp,
-        an,
-        {
-          tech,
-          phase: xcAdvance(an, tech, xw.period, dt),
-          lean: this.lean * 0.6,
-          slopePitch: pitch,
-          speed: s.speed,
-          time,
-          seed: this.seed,
-          sink: xw.sink,
-          tired: 0,
-        },
-        dt,
-      );
-      drunkOverlay(tp, Math.max(0, drunk - 0.3), time, this.seed);
-      rate = 40;
-    } else if (mode === "ski") {
-      const fx = -Math.sin(s.yaw),
-        fz = -Math.cos(s.yaw);
-      const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
-      if (flags & F.board) boardPose(tp, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, pitch, time, this.seed);
-      else skiPose(tp, this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
-      if (!(flags & F.board) && flags & F.pole && grounded) {
-        // double-poling: the stroke runs on our own clock (only the on/off flag is on the wire)
-        this.polePhase = (this.polePhase + dt * 1.45) % 1;
-        poleStroke(tp, this.polePhase);
-      } else this.polePhase = 0;
-      if (!grounded) airPose(tp, 0.6, time);
-      drunkOverlay(tp, Math.max(0, drunk - 0.3), time, this.seed);
-      rate = 12;
-    } else if (mode === "crashed") {
-      crashPose(tp, 0, time, 0.15);
-    } else if (mode === "lift") {
-      if (seated) {
-        seatedPose(tp, time, this.seed, hasSkis && !gondola && !(flags & F.board));
-        if (hasSkis && flags & F.board && !gondola) tp.board = true;
-        tp.crouch = gondola ? 1.15 : 0.85;
-      } else {
-        if (flags & F.board && hasSkis) boardPose(tp, 0, 0, time, this.seed);
-        else skiPose(tp, 0, 0, 0, 0, time, this.seed);
-        if (!hasSkis) {
-          tp.skis = 0;
-          tp.poles = false;
-          tp.board = false;
-          tp.boardCarry = false;
-        }
-        tp.rootPitch = 0.12;
-        tp.shR = 2.6;
-        tp.elbowR = 0.5;
-      }
-      rate = 10;
-    } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "snowmobile") {
-      sledRidePose(tp, {
-        role: 0,
-        scale: this.look.scale,
-        bulk: this.look.bulk,
+      fr.rate = 12;
+    } else if (mode === "ski" && s.veh === 0 && xcFromWire(s.vcol)) this.poseCrossCountry(fr);
+    else if (mode === "ski") this.poseSki(fr);
+    else if (mode === "crashed") crashPose(tp, 0, time, 0.15);
+    else if (mode === "lift") this.poseLift(fr);
+    else this.poseVehicle(fr);
+    if (mode === "walk" && flags & F.seated) {
+      benchPose(tp, time, this.seed, seatHeightAt(s.x, s.z, fr.y), this.look.scale);
+      fr.rate = 9;
+    }
+    if (flags & F.cup && (mode === "walk" || mode === "ski" || mode === "lift")) {
+      tp.cup = true;
+      tp.shR = 0.35;
+      tp.elbowR = 1.5;
+      tp.armOutR = 0.22;
+    }
+  }
+
+  private poseWalk(fr: UpdFrame): void {
+    const { s, flags, time, dt, y, grounded, drunk, hasSkis } = fr;
+    const tp = this.target;
+    // no skating when the wire speed and the interpolated motion disagree, no jitter from packet timing, and a
+    const soft = Math.max(0, (snowSoftness(s.x, s.z) - 0.45) / 0.5);
+    gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + 1 : 12);
+    locoPose(tp, this.gt, time, drunk > 0.4 ? 3 : 5, this.seed);
+    if (dt > 0 && Number.isFinite(this.gY)) this.gVy += ((y - this.gY) / dt - this.gVy) * (1 - Math.exp(-14 * dt));
+    gaitAir(this.gt, grounded, grounded ? this.gVy : Math.max(-12, Math.min(8, this.gVy)), dt);
+    jumpPose(tp, this.gt);
+    this.gY = y;
+    if (hasSkis) {
+      if (flags & F.board) boardOnShoulder(tp);
+      else skisOnShoulder(tp);
+    }
+    drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
+    fr.rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
+  }
+
+  /** Cross-country skier: technique and stroke pace from the wire, the cycle runs on our clock. */
+  private poseCrossCountry(fr: UpdFrame): void {
+    const { s, flags, time, dt, world, drunk } = fr;
+    const xw = xcFromWire(s.vcol)!;
+    const an = (this.xcAnim ??= newXcAnim());
+    const fx = -Math.sin(s.yaw),
+      fz = -Math.cos(s.yaw);
+    const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
+    const tech = flags & F.plough ? 6 : flags & F.tuck ? 5 : xw.tech;
+    xcPose(
+      this.target,
+      an,
+      {
+        tech,
+        phase: xcAdvance(an, tech, xw.period, dt),
+        lean: this.lean * 0.6,
+        slopePitch: pitch,
         speed: s.speed,
-        steer: 0,
         time,
         seed: this.seed,
-      });
-      rate = 14;
+        sink: xw.sink,
+        tired: 0,
+      },
+      dt,
+    );
+    drunkOverlay(this.target, Math.max(0, drunk - 0.3), time, this.seed);
+    fr.rate = 40;
+  }
+
+  private poseSki(fr: UpdFrame): void {
+    const { s, flags, time, dt, world, grounded, drunk } = fr;
+    const tp = this.target;
+    const fx = -Math.sin(s.yaw),
+      fz = -Math.cos(s.yaw);
+    const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
+    if (flags & F.board) boardPose(tp, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, pitch, time, this.seed);
+    else skiPose(tp, this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
+    if (!(flags & F.board) && flags & F.pole && grounded) {
+      // double-poling: the stroke runs on our own clock (only the on/off flag is on the wire)
+      this.polePhase = (this.polePhase + dt * 1.45) % 1;
+      poleStroke(tp, this.polePhase);
+    } else this.polePhase = 0;
+    if (!grounded) airPose(tp, 0.6, time);
+    drunkOverlay(tp, Math.max(0, drunk - 0.3), time, this.seed);
+    fr.rate = 12;
+  }
+
+  private poseLift(fr: UpdFrame): void {
+    const { flags, time, hasSkis, seated, gondola } = fr;
+    const tp = this.target;
+    if (seated) {
+      seatedPose(tp, time, this.seed, hasSkis && !gondola && !(flags & F.board));
+      if (hasSkis && flags & F.board && !gondola) tp.board = true;
+      tp.crouch = gondola ? 1.15 : 0.85;
+    } else {
+      if (flags & F.board && hasSkis) boardPose(tp, 0, 0, time, this.seed);
+      else skiPose(tp, 0, 0, 0, 0, time, this.seed);
+      if (!hasSkis) {
+        tp.skis = 0;
+        tp.poles = false;
+        tp.board = false;
+        tp.boardCarry = false;
+      }
+      tp.rootPitch = 0.12;
+      tp.shR = 2.6;
+      tp.elbowR = 0.5;
+    }
+    fr.rate = 10;
+  }
+
+  /** Driving or riding along: snowmobile and kicksled have their own poses, cars a seated one. */
+  private poseVehicle(fr: UpdFrame): void {
+    const { s, mode, time, drunk, rideKind } = fr;
+    const tp = this.target;
+    if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "snowmobile") {
+      sledRidePose(tp, { role: 0, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
+      fr.rate = 14;
     } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "kicksled") {
       kickSledPose(tp, s.speed, time);
       tp.rootY = -0.3;
-      rate = 10;
+      fr.rate = 10;
     } else if (mode === "ride" && rideKind === "snowmobile") {
-      sledRidePose(tp, {
-        role: 1,
-        scale: this.look.scale,
-        bulk: this.look.bulk,
-        speed: s.speed,
-        steer: 0,
-        time,
-        seed: this.seed,
-      });
-      rate = 14;
+      sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed });
+      fr.rate = 14;
     } else if (mode === "drive") {
       seatedPose(tp, time, this.seed, false);
       tp.crouch = 0.5;
@@ -822,19 +855,15 @@ export class RemotePlayer {
         tp.headYaw = Math.sin(time * 1.3 + this.seed) * 0.5;
       }
     } else idlePose(tp, time, 5, this.seed);
-    if (mode === "walk" && flags & F.seated) {
-      benchPose(tp, time, this.seed, seatHeightAt(s.x, s.z, y), this.look.scale);
-      rate = 9;
-    }
-    if (flags & F.cup && (mode === "walk" || mode === "ski" || mode === "lift")) {
-      tp.cup = true;
-      tp.shR = 0.35;
-      tp.elbowR = 1.5;
-      tp.armOutR = 0.22;
-    }
+  }
 
+  /** Held weapon, aiming and the throw animation timing. */
+  private poseWeapon(fr: UpdFrame): void {
+    const { s, mode, flags, butt } = fr;
+    const tp = this.target;
     const wb = weaponFromBits(flags);
     const armed = !!wb.id && (mode === "walk" || mode === "ski") && !(flags & F.down);
+    fr.armed = armed;
     if (armed && !wb.throwing && !(flags & F.cup)) {
       tp.shR = 0.45;
       tp.elbowR = 1.15;
@@ -860,86 +889,108 @@ export class RemotePlayer {
       this.held.id = armed && !wb.throwing ? wb.id : null;
       this.held.at = -1;
     }
+  }
 
-    if (mode === "walk") rate = remoteEmote(this.id, flags, tp, rate, (flags & F.cup) !== 0);
-    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) rate = 14;
+  /** Poses other features own: emotes, ski tricks, mounts, climbing and sledding. */
+  private poseFeatures(fr: UpdFrame): void {
+    const { s, mode, flags, time, dt, world, y, drunk } = fr;
+    const tp = this.target;
+    if (mode === "walk") fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
+    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) fr.rate = 14;
     const mounted = remoteMount.pose?.(this.id, s, mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down), tp, this.look, y, time, dt) ?? null;
-    if (mounted != null) rate = mounted;
+    fr.mounted = mounted;
+    if (mounted != null) fr.rate = mounted;
     if (mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down)) {
       const cr = remoteClimbPose(this.id, s.vcol, tp, time, dt, drunk, world, s.x, y, s.z);
-      if (cr != null) rate = cr;
+      if (cr != null) fr.rate = cr;
     }
     if (s.veh === 0 && !s.interior && (mode === "ski" || mode === "walk")) {
       const sr = remoteSled.pose?.(this.id, s, mode, (flags & F.down) !== 0, tp, y, time, dt) ?? null;
-      if (sr != null) rate = sr;
+      if (sr != null) fr.rate = sr;
     }
+  }
 
+  /** The ragdoll-like fall and get-up animation when crashed or knocked down; sets `fr.fallen`. */
+  private poseFall(fr: UpdFrame): void {
+    const { s, mode, flags, time, dt, world, y, grounded, hasSkis } = fr;
+    const tp = this.target;
     const down = (mode === "walk" || mode === "ski") && (flags & F.down) !== 0;
     const fallen = mode === "crashed" || down;
-    if (fallen) {
-      const key = mode === "crashed" ? "c" : "d";
-      if (!this.fall) this.fall = new FallAnim(this.lastYaw, this.seed * 0.137, null);
-      if (key !== this.fallKey) this.fall.kick(Math.min(4, Math.hypot(this.velX, this.velZ) * 0.6 + 0.8));
-      this.fallKey = key;
-      this.upT = flags & F.gettingUp ? this.upT + dt : 0;
-      FIN.vx = this.velX;
-      FIN.vz = this.velZ;
-      FIN.air = mode === "crashed" && !grounded ? Math.max(0, y - world.heightAt(s.x, s.z)) : 0;
-      FIN.lieYaw = s.yaw;
-      FIN.back = !(flags & F.tuck);
-      FIN.hands = down && (flags & F.plough) !== 0;
-      FIN.roll = mode === "crashed";
-      FIN.getUp = flags & F.gettingUp ? Math.min(1, this.upT / (mode === "crashed" ? 1.5 : 0.9)) : -1;
-      if (mode === "crashed" && climbFromWire(s.vcol)?.on) {
-        FIN.nx = FIN.nz = 0;
-        FIN.ny = 1;
-      } else groundNormal((x, z) => world.heightAt(x, z), s.x, s.z, FIN as { nx: number; ny: number; nz: number });
-      this.fall.update(dt, FIN);
-      this.fall.apply(tp, s.yaw, this.look.scale ?? 1, time);
-      tp.skis = hasSkis && !(flags & F.board) && (mode === "crashed" || mode === "ski") ? 3 : 0;
-      tp.board = false;
-      tp.boardCarry = false;
-      tp.poles = false;
-      rate = 16;
-    } else {
+    fr.fallen = fallen;
+    if (!fallen) {
       this.fall = null;
       this.fallKey = "";
       this.lastYaw = s.yaw;
+      return;
     }
-    let fightOn = false;
-    if (fallen) {
-    } else if (mode === "walk" || mode === "ski") {
-      const sw = (flags & F.swingA ? 1 : 0) | (flags & F.swingB ? 2 : 0);
-      if (sw === 1) {
-        tp.shR = 1.6;
-        tp.elbowR = 0.15;
-        tp.torsoYaw = -0.35;
-        tp.shL = 1.2;
-        tp.elbowL = 1.9;
-        rate = 30;
-      } else if (sw === 2) {
-        tp.shR = 1.9;
-        tp.armOutR = 0.9;
-        tp.elbowR = 0.3;
-        tp.torsoYaw = -0.8;
-        tp.torsoPitch = 0.25;
-        rate = 16;
-      } else if (sw === 3) {
-        tp.shL = tp.shR = 1.5;
-        tp.elbowL = tp.elbowR = 0.2;
-        tp.torsoPitch = 0.3;
-        rate = 26;
-      }
-      const fr = remoteFightPose(this.id, flags, tp, time);
-      if (fr != null) rate = fr;
-      fightOn = fr != null || sw !== 0;
-      if (this.held.at >= 0 && this.held.at < THROW_TOTAL) {
-        throwPose(tp, this.held.at);
-        rate = 24;
-      }
-      const tr = remoteToss.pose?.(this.id, tp);
-      if (tr != null) rate = tr;
+    const key = mode === "crashed" ? "c" : "d";
+    if (!this.fall) this.fall = new FallAnim(this.lastYaw, this.seed * 0.137, null);
+    if (key !== this.fallKey) this.fall.kick(Math.min(4, Math.hypot(this.velX, this.velZ) * 0.6 + 0.8));
+    this.fallKey = key;
+    this.upT = flags & F.gettingUp ? this.upT + dt : 0;
+    FIN.vx = this.velX;
+    FIN.vz = this.velZ;
+    FIN.air = mode === "crashed" && !grounded ? Math.max(0, y - world.heightAt(s.x, s.z)) : 0;
+    FIN.lieYaw = s.yaw;
+    FIN.back = !(flags & F.tuck);
+    FIN.hands = down && (flags & F.plough) !== 0;
+    FIN.roll = mode === "crashed";
+    FIN.getUp = flags & F.gettingUp ? Math.min(1, this.upT / (mode === "crashed" ? 1.5 : 0.9)) : -1;
+    if (mode === "crashed" && climbFromWire(s.vcol)?.on) {
+      FIN.nx = FIN.nz = 0;
+      FIN.ny = 1;
+    } else groundNormal((x, z) => world.heightAt(x, z), s.x, s.z, FIN as { nx: number; ny: number; nz: number });
+    this.fall.update(dt, FIN);
+    this.fall.apply(tp, s.yaw, this.look.scale ?? 1, time);
+    tp.skis = hasSkis && !(flags & F.board) && (mode === "crashed" || mode === "ski") ? 3 : 0;
+    tp.board = false;
+    tp.boardCarry = false;
+    tp.poles = false;
+    fr.rate = 16;
+  }
+
+  /** Punches, fight moves, throws and tosses; sets `fr.fightOn`. */
+  private poseMelee(fr: UpdFrame): void {
+    const { mode, flags, time } = fr;
+    const tp = this.target;
+    fr.fightOn = false;
+    if (fr.fallen || (mode !== "walk" && mode !== "ski")) return;
+    const sw = (flags & F.swingA ? 1 : 0) | (flags & F.swingB ? 2 : 0);
+    if (sw === 1) {
+      tp.shR = 1.6;
+      tp.elbowR = 0.15;
+      tp.torsoYaw = -0.35;
+      tp.shL = 1.2;
+      tp.elbowL = 1.9;
+      fr.rate = 30;
+    } else if (sw === 2) {
+      tp.shR = 1.9;
+      tp.armOutR = 0.9;
+      tp.elbowR = 0.3;
+      tp.torsoYaw = -0.8;
+      tp.torsoPitch = 0.25;
+      fr.rate = 16;
+    } else if (sw === 3) {
+      tp.shL = tp.shR = 1.5;
+      tp.elbowL = tp.elbowR = 0.2;
+      tp.torsoPitch = 0.3;
+      fr.rate = 26;
     }
+    const f2 = remoteFightPose(this.id, flags, tp, time);
+    if (f2 != null) fr.rate = f2;
+    fr.fightOn = f2 != null || sw !== 0;
+    if (this.held.at >= 0 && this.held.at < THROW_TOTAL) {
+      throwPose(tp, this.held.at);
+      fr.rate = 24;
+    }
+    const tr = remoteToss.pose?.(this.id, tp);
+    if (tr != null) fr.rate = tr;
+  }
+
+  /** What the hands hold (phone, drink, tools) and the equipment-change animation. */
+  private poseHands(fr: UpdFrame): void {
+    const { s, mode, flags, dt, grounded, hasSkis, butt } = fr;
+    const tp = this.target;
     const tph = tp as HandPose;
     tph.held = 0;
     tph.heldTilt = 0;
@@ -948,31 +999,36 @@ export class RemotePlayer {
       g.mode = mode;
       g.speed = s.speed;
       g.grounded = grounded || mode === "lift";
-      g.down = fallen;
-      g.fighting = fightOn;
+      g.down = fr.fallen;
+      g.fighting = fr.fightOn;
       g.busy =
-        mounted != null ||
+        fr.mounted != null ||
         (this.held.at >= 0 && this.held.at < THROW_TOTAL) ||
         (mode === "walk" && climbFromWire(s.vcol) != null) ||
         (mode === "walk" && ((flags >>> 20) & 15) !== 0);
       g.yaw = s.yaw;
       g.turn = mode === "walk" && s.speed < 0.4 && !(flags & F.seated);
-      g.armed = armed;
+      g.armed = fr.armed;
       g.cup = (flags & F.cup) !== 0;
       const hr = remoteHands.pose(this.id, tp, g);
-      if (hr != null) rate = Math.max(rate, hr);
+      if (hr != null) fr.rate = Math.max(fr.rate, hr);
     }
     const equipmentActive = this.equipmentT < 1;
-    if (equipmentActive && !fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {
+    fr.equipmentActive = equipmentActive;
+    if (equipmentActive && !fr.fallen && !butt && hasSkis && (mode === "walk" || mode === "ski")) {
       equipmentPose(tp, (flags & F.board) !== 0, this.equipmentOn, this.equipmentT);
       this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
     }
+  }
 
+  /** Eases the shown pose toward the target pose at the frame's rate. */
+  private blendPose(fr: UpdFrame): void {
+    const tp = this.target;
+    const tph = tp as HandPose;
     const cur = this.pose;
-    const tgt = tp;
-    const a = snap ? 1 : 1 - Math.exp(-rate * dt);
-    for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
-    if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key];
+    const a = fr.snap ? 1 : 1 - Math.exp(-fr.rate * fr.dt);
+    for (const key of NUM_KEYS) cur[key] += (tp[key] - cur[key]) * a;
+    if (fr.fallen) for (const key of ROOT_KEYS) cur[key] = tp[key];
     this.pose.skis = tp.skis;
     this.pose.poles = tp.poles;
     this.pose.board = tp.board;
@@ -984,7 +1040,11 @@ export class RemotePlayer {
     ph.held = tph.held;
     ph.heldL = tph.heldL;
     ph.heldTilt = tph.heldTilt;
+  }
 
+  /** Chair, gondola cabin and vehicle props that travel with the player. */
+  private syncProps(fr: UpdFrame): RemoteCarView | null {
+    const { s, mode, dt, y, dist, seated, gondola } = fr;
     if (seated && !gondola && !this.chair) this.group.add((this.chair = chairProp()));
     if (gondola && !this.gondola) this.group.add((this.gondola = gondolaProp()));
     if (this.chair) this.chair.visible = seated && !gondola;
@@ -1009,6 +1069,12 @@ export class RemotePlayer {
       prop.rotation.set(0, s.yaw, 0);
     }
     if (this.vehicle) remoteCarLook.fn?.(this.id, this.vehicle, mode === "drive" ? s.flags : 0, dt);
+    return det;
+  }
+
+  /** Draws the character and places the held-item anchor and the name tag. */
+  private placeBody(fr: UpdFrame, det: RemoteCarView | null, batch: CharacterBatch): void {
+    const { s, mode, flags, dt, world, y, dist, grounded, butt, seated, rideKind, mounted } = fr;
     let cy = y;
     let bx = s.x,
       bz = s.z;
@@ -1046,10 +1112,10 @@ export class RemotePlayer {
     let poseYaw = s.yaw;
     if (flags & F.board && !butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && !seated);
-      if (equipmentActive) poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
+      if (fr.equipmentActive) poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
       else if (boardRiding) poseYaw += BOARD_STANCE_YAW + this.skid * BOARD_SKID_YAW;
     }
-    if (!far && !(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
+    if (!fr.far && !(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
     else this.head.set(bx, cy + 1.5, bz);
     this.held.far = lod > 0;
     this.held.x = bx;
@@ -1066,6 +1132,62 @@ export class RemotePlayer {
     sp.material.opacity = op;
     this.title.sprite.material.opacity = op;
     sp.visible = !this.noTag && op > 0.02;
+  }
+
+  update(
+    t: number,
+    dt: number,
+    time: number,
+    world: World,
+    cam: THREE.Vector3,
+    batch: CharacterBatch,
+    hideAll: boolean,
+    carOf?: (id: number) => CarPose | null,
+  ): void {
+    const s = this.sampleAt(t);
+    this.car = null;
+    const rideKind = this.seatInHost(s, carOf);
+    if (s && s.mode === "walk" && s.veh === 0 && !s.interior) remoteSeat.at?.(this.id, s);
+    this.cur = s;
+    const hidden = !s || hideAll || s.mode === "inside" || !!s.interior;
+    const outsideScene = !hidden;
+    if (outsideScene !== this.outsideScene) {
+      this.outsideScene = outsideScene;
+      this.sceneGeneration++;
+    }
+    this.visible = !hidden;
+    this.group.visible = !hidden;
+    if (!s || s.mode === "inside" || s.interior || (hidden && !this.keepPosed)) return;
+
+    const fr = FRAME;
+    fr.s = s;
+    fr.time = time;
+    fr.dt = dt;
+    fr.world = world;
+    fr.rideKind = rideKind;
+    fr.mode = s.mode;
+    fr.flags = s.flags;
+    fr.grounded = (s.flags & F.grounded) !== 0;
+    fr.y = this.groundY(s, world, fr.grounded);
+    fr.dist = cam.distanceTo(this.head.set(s.x, fr.y, s.z));
+    fr.far = hidden || fr.dist > 2500;
+    if (fr.far) {
+      this.group.visible = false;
+      // a video call's picture (voice/video.ts) still needs the pose of a caller out of sight or this far away
+      if (!this.keepPosed) return;
+    }
+
+    fr.drunk = s.intox / 100;
+    this.trackMotion(fr);
+    this.poseByMode(fr);
+    this.poseWeapon(fr);
+    this.poseFeatures(fr);
+    this.poseFall(fr);
+    this.poseMelee(fr);
+    this.poseHands(fr);
+    this.blendPose(fr);
+    const det = this.syncProps(fr);
+    this.placeBody(fr, det, batch);
   }
 }
 

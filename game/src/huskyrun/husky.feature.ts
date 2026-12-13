@@ -5,6 +5,7 @@
  * wallet. Where the team is comes from the clock alone (sim.ts), so every player sees it in the same place.
  * Debug: window.__levi.huskyrun (force(), calmed).
  */
+import { doneEncounters } from "../events/done";
 import { defineFeature } from "../features/context";
 import { registerAction, PRIORITY } from "../player/actions";
 import type { Happening } from "../events/schedule";
@@ -86,6 +87,7 @@ export class HuskyRunGlue {
 
   private finish(h: Happening): void {
     this.claimed = h.id;
+    doneEncounters.add(h.id);
     this.live = null;
     this.forced = null;
     this.calmedAt = -1;

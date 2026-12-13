@@ -25,8 +25,9 @@ export function pickNearest(list: readonly Pickable[], n: number, px: number, pz
 export function timeLeft(minutes: number): string {
   if (!(minutes > 0)) return "";
   if (minutes < 60) return `${Math.ceil(minutes)} min`;
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
+  const total = Math.ceil(minutes);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 

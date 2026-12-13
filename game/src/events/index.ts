@@ -29,6 +29,7 @@ import { TourBus } from "./bus";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
 import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "./barWalk";
+import { doneEncounters } from "./done";
 import { eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps, type InstBatch } from "./props";
@@ -556,7 +557,8 @@ export class EventSystem {
         const a = ALERTS[h.kind]!;
         notify({ app: "maps", key: `pop.${h.kind}`, text: a.text, alert: { title: a.title, ...(a.at ? { x: h.x, z: h.z } : {}) } });
       }
-      if (live && ALERTS[h.kind]) this.addEncounter(h.id, ALERTS[h.kind]!.title, h.icon, ALERTS[h.kind]!.at ? h.x : NaN, h.z, h.end - now);
+      if (live && ALERTS[h.kind] && !doneEncounters.has(h.id))
+        this.addEncounter(h.id, ALERTS[h.kind]!.title, h.icon, ALERTS[h.kind]!.at ? h.x : NaN, h.z, h.end - now);
       const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
       const pos = livePos(this.P, h, now, o4);
       const star = h.kind === "celeb" && live ? this.starAt(h, o2) : STAR_FAR;

@@ -20,7 +20,9 @@ export default defineFeature("encounterline", {
     const more = document.createElement("span");
     btn.append(label, more);
     tl.append(btn);
-    let shown = "";
+    let key = "";
+    let lastMin = -1;
+    let lastN = 0;
     let cur = -1;
     btn.onclick = () => {
       const e = events.encounters[cur];
@@ -34,22 +36,23 @@ export default defineFeature("encounterline", {
       const p = f.state.player;
       cur = n && f.playing ? pickNearest(events.encounters, n, p.x, p.z) : -1;
       if (cur < 0) {
-        if (shown) {
+        if (key) {
           btn.style.display = "none";
-          shown = "";
+          key = "";
         }
         return;
       }
       const e = events.encounters[cur];
-      const text = `${e.icon} ${lineText(e.title, e.left, 0)}`;
-      const extra = n > 1 ? ` +${n - 1}` : "";
-      if (text + extra !== shown) {
-        shown = text + extra;
-        label.textContent = text;
-        more.textContent = extra;
-        btn.style.display = "";
-        btn.disabled = Number.isNaN(e.x);
-      }
+      // strings are rebuilt only when what they show changes: the minutes tick once a game minute
+      const mins = Math.ceil(e.left);
+      if (e.key === key && mins === lastMin && n === lastN) return;
+      key = e.key;
+      lastMin = mins;
+      lastN = n;
+      label.textContent = `${e.icon} ${lineText(e.title, e.left, 0)}`;
+      more.textContent = n > 1 ? ` +${n - 1}` : "";
+      btn.style.display = "";
+      btn.disabled = Number.isNaN(e.x);
     });
     ctx.onDispose(() => btn.remove());
   },

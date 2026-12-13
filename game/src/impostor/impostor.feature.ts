@@ -5,6 +5,7 @@
  * lost wallet, and is remembered per happening so it is not paid twice. Every client sees the same Santas.
  * Debug: window.__levi.impostor (force(x, z) lays the Santas there, state, accuse(i)).
  */
+import { doneEncounters } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -208,6 +209,7 @@ export class Impostor {
   /** paid or given up: not offered again on this client, even after a reload */
   private remember(): void {
     this.claimed = this.id;
+    doneEncounters.add(this.id);
     try {
       localStorage.setItem(CLAIMED_KEY, this.id);
     } catch {}

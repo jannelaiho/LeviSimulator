@@ -21,6 +21,8 @@ declare module "../features/context" {
   }
 }
 
+/** metres a shoved stalled car may move before it counts as taken */
+const MOVED = 3;
 const ASK = ["\"Excuse me! The car won't start. It's minus thirty. Is that normal?\"", '"Hello? Do you have cables? Or strong arms? Anything?"'];
 const JUMP = [
   'The engine coughs, thinks about it, and roars. "Kiitos! You saved our whole holiday."',
@@ -31,6 +33,7 @@ const PUSH = [
   'The engine catches on the last shove. "Wonderful! You are very strong. Take this."',
 ];
 const CABLES = "Cables from your glovebox. The red one goes on the plus. Everyone is very serious about this.";
+const PUSH_LABEL = Array.from({ length: PUSHES }, (_, i) => `Push the car (${i}/${PUSHES})`);
 const GIVEN_UP = '"We called a tow truck. Thanks anyway!"';
 
 export class FrozenCar {
@@ -63,7 +66,7 @@ export class FrozenCar {
       blocks: true,
       label: (s) => {
         if (!this.near(s)) return null;
-        return this.cables(s) ? "Jump-start the car with your cables" : `Push the car (${this.pushes}/${PUSHES})`;
+        return this.cables(s) ? "Jump-start the car with your cables" : PUSH_LABEL[Math.min(this.pushes, PUSHES - 1)];
       },
       run: (s) => this.help(s),
       aim: (s) => (this.car && this.near(s) ? aimAt(s.player.x, s.player.z, s.player.yaw, this.car.x, this.car.z) : 0),
@@ -113,6 +116,17 @@ export class FrozenCar {
     return this.v.set(c.x, this.o.height(c.x, c.z) + h, c.z);
   }
 
+  /**
+   * Whether somebody has made the car their own: driven it, taken it away or shoved it off its spot. A car merely
+   * woken into a vehicle by the player's own car driving up for the cables is still the stalled one.
+   */
+  private taken(s: SimState, c: StallCar): boolean {
+    const d = driveOf(s);
+    if (d.taken.includes(c.id)) return true;
+    for (const v of d.vehicles) if (v.propId === c.id && (v.entered || Math.hypot(v.x - c.x, v.z - c.z) > MOVED)) return true;
+    return false;
+  }
+
   private release(c: StallCar): void {
     this.done.add(c.id);
     this.car = null;
@@ -127,7 +141,9 @@ export class FrozenCar {
   }
 
   private start(s: SimState, r: number): boolean {
-    const c = pickStalled(this.o.cars(), s.player.x, s.player.z, r, this.done);
+    const skip = new Set(this.done);
+    for (const id of driveOf(s).taken) skip.add(id);
+    const c = pickStalled(this.o.cars(), s.player.x, s.player.z, r, skip);
     if (!c) return false;
     this.car = c;
     this.pushes = 0;
@@ -152,9 +168,10 @@ export class FrozenCar {
       this.age += dt;
       this.asked -= dt;
       const d = Math.hypot(c.x - s.player.x, c.z - s.player.z);
-      const woken = driveOf(s).vehicles.some((v) => v.propId === c.id);
-      if (d > GIVE_UP || this.age > PATIENCE || woken) {
-        if (d < 60 && !woken) this.o.say(GIVEN_UP, this.at(c, 2.2));
+      const out = this.taken(s, c);
+      // indoors the player's coordinates belong to another scene, so only the patience runs out there
+      if ((d > GIVE_UP && !s.interior) || this.age > PATIENCE || out) {
+        if (d < 60 && !out && !s.interior) this.o.say(GIVEN_UP, this.at(c, 2.2));
         this.release(c);
       } else if (d < 14 && this.asked <= 0 && !s.interior) {
         this.asked = 25;

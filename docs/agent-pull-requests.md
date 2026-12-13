@@ -36,7 +36,7 @@ to one decision a day and keep code moving:
 ## The commands, in one block
 
 ```
-tools/open-pr.sh --confirm --repo jannelaiho/LeviSimulator --issue N --title 'type: summary' --body-file PATH
+tools/open-pr.sh --confirm --repo jannelaiho/LeviSimulator --issue N --title 'type: summary' --body-file PATH --draft
 tools/review-pr.sh handoff N --repo jannelaiho/LeviSimulator
 tools/review-pr.sh post N --repo jannelaiho/LeviSimulator --review-file PATH --confirm
 tools/ship-pr.sh N --confirm

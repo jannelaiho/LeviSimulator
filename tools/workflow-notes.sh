@@ -29,7 +29,7 @@ done
 
 if [ -z "$json" ]; then
   repo=${repo:-${GITHUB_REPOSITORY:-$(git -C "$(dirname -- "$0")" remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#(\.git)?/?$##')}}
-  since=$(date -u -d "$days days ago" +%Y-%m-%dT%H:%M:%SZ)
+  since=$(jq -nr --argjson d "$days" 'now - $d * 86400 | todate')
   json=$(mktemp)
   trap 'rm -f "$json"' EXIT
   gh api -X GET search/issues --paginate -f per_page=100 \

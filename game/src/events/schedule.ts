@@ -32,7 +32,8 @@ export type HappeningKind =
   | "blackout"
   | "wallet"
   | "injured"
-  | "moose";
+  | "moose"
+  | "husky";
 
 export interface Happening {
   id: string;
@@ -81,6 +82,7 @@ const KINDS: HappeningKind[] = [
   "wallet",
   "injured",
   "moose",
+  "husky",
 ];
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
@@ -295,6 +297,21 @@ export function dayPlan(day: number, P: Places): Happening[] {
       P.bus.path.at(P.bus.stop + (r(day, "moose", 3) - 0.5) * 2 * HERD_REACH) as Pt,
       m0,
       m0 + 3,
+      0,
+      true,
+    );
+  }
+  if (day >= 2 && r(day, "husky") < 0.3) {
+    const k0 = 11 + Math.floor(r(day, "husky", 1) * 12) * 0.5;
+    add(
+      "husky",
+      "🐕",
+      "Runaway husky team",
+      "on the village main road",
+      "a sled team slipped its stake, catch the dogs and calm them",
+      P.bus.path.at(P.bus.stop) as Pt,
+      k0,
+      k0 + 1.5,
       0,
       true,
     );

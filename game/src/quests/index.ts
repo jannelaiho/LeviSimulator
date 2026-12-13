@@ -61,6 +61,35 @@ export function questsOf(s: SimState): QuestSave {
   return ((s as S).quests = { v: 1, active: [], done: {}, total: 0, focus: 0 });
 }
 
+export interface ActiveRow {
+  id: string;
+  /** index in the active list, for track() */
+  n: number;
+  title: string;
+  giver: string;
+  step: number;
+  steps: number;
+  text: string;
+  prog: string;
+  handIn: boolean;
+  tracked: boolean;
+}
+export interface OfferRow {
+  id: string;
+  title: string;
+  giver: string;
+  pitch: string;
+  money: number;
+  dist: number;
+}
+export interface QuestLog {
+  active: ActiveRow[];
+  offers: OfferRow[];
+  done: number;
+  total: number;
+  max: number;
+}
+
 export interface QuestOptions {
   scene: THREE.Scene;
   world: World;
@@ -204,6 +233,8 @@ function makeBoot(): THREE.Group {
 export class QuestSystem {
   readonly places: QuestPlaces;
   readonly coop: Coop;
+  /** extra sections features add to the phone's Quests app, as escaped HTML */
+  readonly sections: ((s: SimState) => string)[] = [];
   /** set by a story feature that layers arcs over the quests; null while none is on */
   story: QuestStory | null = null;
   /** an action a story asks a giver to play in place of their usual one */
@@ -813,14 +844,10 @@ export class QuestSystem {
         this.tracker.flash();
         return;
       }
-      case "drop": {
-        const i = q.active.findIndex((r) => r.id === arg);
-        if (i >= 0) q.active.splice(i, 1);
-        if (q.focus >= q.active.length) q.focus = 0;
+      case "drop":
         this.o.choice.close();
-        this.o.toast(`Quest dropped: ${QUEST_BY_ID.get(arg)?.title}. ${GIVERS[QUEST_BY_ID.get(arg)!.giver].name} pretends not to mind.`, "info");
+        this.drop(arg);
         return;
-      }
       case "start": {
         const def = QUEST_BY_ID.get(arg);
         this.o.choice.close();
@@ -843,6 +870,71 @@ export class QuestSystem {
         this.coop.leave();
         return;
     }
+  }
+
+  /** Gives up a solo quest, as the giver's "drop" choice does. */
+  drop(id: string): void {
+    const s = this.state;
+    const def = QUEST_BY_ID.get(id);
+    if (!s || !def) return;
+    const q = questsOf(s);
+    const i = q.active.findIndex((r) => r.id === id);
+    if (i < 0) return;
+    q.active.splice(i, 1);
+    if (q.focus >= q.active.length) q.focus = 0;
+    this.hudT = 1;
+    this.o.toast(`Quest dropped: ${def.title}. ${GIVERS[def.giver].name} pretends not to mind.`, "info");
+  }
+
+  /** Makes the n-th active quest the tracked one (the HUD tracker and waypoint follow it). */
+  track(n: number): void {
+    const s = this.state;
+    if (!s) return;
+    const q = questsOf(s);
+    if (n >= 0 && n < q.active.length) q.focus = n;
+    this.hudT = 1;
+  }
+
+  /** What the phone's Quests app shows: the active quests, what the givers offer now, and how many are done. */
+  log(s: SimState): QuestLog {
+    const q = questsOf(s);
+    const c = this.ctx;
+    c.s = s;
+    const from = s.player;
+    const near = (id: GiverId): number => {
+      const at = this.giverNow(id, s);
+      return Math.round(d2(at.x, at.z, from.x, from.z) / 10) * 10;
+    };
+    const active: ActiveRow[] = [];
+    q.active.forEach((r, i) => {
+      const def = QUEST_BY_ID.get(r.id);
+      if (!def) return;
+      active.push({
+        id: def.id,
+        n: i,
+        title: def.title,
+        giver: GIVERS[def.giver].name,
+        step: Math.min(r.step, def.steps.length - 1) + 1,
+        steps: def.steps.length,
+        text: def.steps[Math.min(r.step, def.steps.length - 1)],
+        prog: def.progress?.(r, c) ?? "",
+        handIn: def.turnIn !== undefined && r.step === def.turnIn,
+        tracked: i === q.focus,
+      });
+    });
+    const offers: OfferRow[] = [];
+    for (const def of QUESTS) {
+      if (def.coop || !this.available(s, def)) continue;
+      offers.push({ id: def.id, title: def.title, giver: GIVERS[def.giver].name, pitch: def.pitch, money: def.reward.money, dist: near(def.giver) });
+    }
+    offers.sort((a, b) => a.dist - b.dist);
+    return {
+      active,
+      offers,
+      done: QUESTS.filter((d) => !d.coop && q.done[d.id] !== undefined).length,
+      total: QUESTS.filter((d) => !d.coop).length,
+      max: MAX_SOLO,
+    };
   }
 
   private views(s: SimState): { title: string; step: string; prog: string; who: string; target: Target | null }[] {

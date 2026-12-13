@@ -1,6 +1,6 @@
 /**
  * Local Legend glue: adds the finale quests, layers the arcs over the quest givers (their line, the wheel tag, which
- * finales are offered), advances arcs when quests finish, grants favours and adds the Locals list to the Profile app.
+ * finales are offered), advances arcs when quests finish, grants favours and adds the Locals list to the phone's Quests app.
  * Progress rules are in state.ts. Debug: window.__levi.legend.
  */
 import { defineFeature } from "../features/context";
@@ -15,10 +15,9 @@ import { localsHtml } from "./locals";
 import { advance, finaleOpen, giverLine, legendOf, standingOf, stepTag, titleOf } from "./state";
 
 export default defineFeature("legend", {
-  after: ["quests", "profiles"],
+  after: ["quests"],
   mount(ctx) {
     const quests = ctx.get("quests");
-    const profiles = ctx.get("profiles");
     addQuests(STEP_QUESTS);
     addQuests(FINALES);
     addQuests(FINALES_MORE);
@@ -72,7 +71,7 @@ export default defineFeature("legend", {
       tag: (s, def) => stepTag(s, def),
       done: finished,
     };
-    profiles.sections.push(localsHtml);
+    quests.sections.push(localsHtml);
 
     // Credit old quests and repair favours once per character, before any quest can finish.
     let seen: SimState | null = null;
@@ -94,8 +93,8 @@ export default defineFeature("legend", {
     });
     ctx.onDispose(() => {
       quests.story = null;
-      const i = profiles.sections.indexOf(localsHtml);
-      if (i >= 0) profiles.sections.splice(i, 1);
+      const i = quests.sections.indexOf(localsHtml);
+      if (i >= 0) quests.sections.splice(i, 1);
     });
   },
 });

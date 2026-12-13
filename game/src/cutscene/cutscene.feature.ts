@@ -152,7 +152,7 @@ export default defineFeature("cutscene", {
 
     ctx.onPromptOverride(() => (player.playing ? "" : noteT > 0 ? note : null));
 
-    // Replay buttons on the Locals list in the Profile app.
+    // Replay buttons on the Locals list in the Quests app.
     const onReplay = (e: MouseEvent) => {
       const b = (e.target as Element | null)?.closest?.<HTMLElement>("[data-replay]");
       const sc = b && SCENE_BY_ID.get(b.dataset.replay ?? "");

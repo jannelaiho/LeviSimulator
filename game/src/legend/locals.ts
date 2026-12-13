@@ -1,6 +1,6 @@
 /**
- * The Locals list on the Profile app: the holiday title, standing, and each giver's arc as three pips with what
- * it is about or the favour it earned. Builds escaped HTML only; the Profile sheet places it.
+ * The Locals list in the phone's Quests app: the holiday title, standing, and each giver's arc as three pips with what
+ * it is about or the favour it earned. Builds escaped HTML only; the Quests app places it.
  */
 import type { SimState } from "../sim";
 import { PROMOTION } from "../cutscene/scenes-more";

@@ -1,0 +1,136 @@
+/**
+ * The Quests phone app (src/player/phone.ts questsApp): what you are doing, what the locals could use you for, and
+ * the story sections other features add. Active quests have Track (the HUD tracker and waypoint follow it) and a
+ * Drop that asks twice. Keys: up/down + Enter (the phone moves focus), Esc back. Fingers: 44 px targets.
+ * The quest texts are ours; story sections arrive as already escaped HTML.
+ */
+import type { QuestLog } from "./index";
+
+export interface QuestsAppHost {
+  log: () => QuestLog;
+  /** the sections other features add, already escaped */
+  sections: () => string;
+  track: (n: number) => void;
+  drop: (id: string) => void;
+}
+
+const CSS = `
+.qa-top{display:flex;justify-content:space-between;align-items:baseline;padding:7px 10px 6px;background:#232a33;color:#f2f4f6;font-size:12.5px}
+.qa-top b{font:600 18px/1 var(--f-display);color:#fff;font-variant-numeric:tabular-nums}
+.qa-h{padding:9px 10px 4px;font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:#232a33;opacity:.75}
+.qa-c{display:flex;flex-direction:column;gap:5px;padding:8px 10px 9px;border-bottom:1px solid rgba(35,42,51,.25);background:#f2f4f6}
+.qa-c.on{box-shadow:inset 4px 0 0 #b8860b}
+.qa-c .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.qa-c .h b{font:600 16px/1.1 var(--f-display)}
+.qa-c .h small{font:600 12px/1 var(--f-display);opacity:.8;font-variant-numeric:tabular-nums;white-space:nowrap}
+.qa-c .l{font-size:12.5px;line-height:1.3}
+.qa-c .l i{display:block;opacity:.7;font-style:normal;font-variant-numeric:tabular-nums}
+.qa-c .b{display:flex;gap:6px}
+.qa-btn{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-height:36px;padding:9px 6px 7px;background:#232a33;color:#f2f4f6;font:600 13.5px/1.1 var(--f-display);text-align:center}
+.qa-btn:hover,.qa-btn:focus-visible{background:var(--sign);color:var(--ink)}
+.qa-btn.alt{background:#fff;color:#232a33;box-shadow:inset 0 0 0 2px #232a33}
+.qa-btn.alt:hover,.qa-btn.alt:focus-visible{background:var(--sign)}
+.qa-btn.sure{background:#7a1f1f;color:#fff}
+.qa-btn[disabled]{opacity:.4;cursor:default}
+.qa-quiet{font-size:12px;opacity:.7;padding:6px 10px}
+.qa-sec{padding:2px 10px 8px;background:#f2f4f6}
+.qa-sec .ph-sec{font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;opacity:.75;padding:8px 0 4px}
+.qa-sec .st{font-size:12.5px;padding:2px 0 4px}
+.qa-sec .rw{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;padding:4px 0;border-bottom:1px solid rgba(35,42,51,.2);font-size:13px}
+.qa-sec .rw .n{display:flex;flex-direction:column;gap:1px;min-width:0}
+.qa-sec .rw small{font-size:11.5px;opacity:.75;line-height:1.25}
+.qa-sec .rw.locked{opacity:.5}
+.qa-sec button{all:unset;box-sizing:border-box;cursor:pointer;min-width:36px;min-height:36px;display:inline-grid;place-items:center;background:#232a33;color:#f2f4f6}
+.qa-sec button:hover,.qa-sec button:focus-visible{background:var(--sign);color:var(--ink)}
+html.touch .qa-btn,html.touch .qa-sec button{min-height:44px;min-width:44px}
+`;
+
+let cssDone = false;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const far = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
+
+export function questsPhoneApp(host: QuestsAppHost) {
+  /** the Drop button waiting for its second tap */
+  let sure: string | null = null;
+  /** what the body shows now, so a refresh with nothing new draws nothing */
+  let shown = "";
+  return {
+    name: "Quests",
+    sub: "jobs · locals · story",
+    color: "#a07a1c",
+    title: "Quests",
+    foot: "Track one to follow it on the HUD · Esc back",
+    back: (): boolean => {
+      if (sure === null) return false;
+      sure = null;
+      return true;
+    },
+    render(body: HTMLElement, full = true): void {
+      if (!cssDone) {
+        cssDone = true;
+        const st = document.createElement("style");
+        st.textContent = CSS;
+        document.head.appendChild(st);
+      }
+      const draw = () => {
+        const log = host.log();
+        const extra = host.sections();
+        const sig = `${sure}|${JSON.stringify(log)}|${extra}`;
+        if (!full && sig === shown) return;
+        shown = sig;
+        full = true;
+        // a live distance redraws the body: keep the finger's or key's place and the scroll
+        const at = document.activeElement as HTMLElement | null;
+        const keep = at && body.contains(at) ? [...body.querySelectorAll("button")].indexOf(at as HTMLButtonElement) : -1;
+        const top = body.scrollTop;
+        const active = log.active.length
+          ? log.active
+              .map(
+                (a) =>
+                  `<div class="qa-c${a.tracked ? " on" : ""}"><div class="h"><b>${esc(a.title)}</b><small>${a.step}/${a.steps}</small></div>` +
+                  `<div class="l">${a.handIn ? `Hand it in to ${esc(a.giver)}.` : esc(a.text)}${a.prog ? `<i>${esc(a.prog)}</i>` : ""}</div>` +
+                  `<div class="b"><button class="qa-btn" data-track="${a.n}"${a.tracked ? " disabled" : ""}>${a.tracked ? "Tracking" : "Track"}</button>` +
+                  `<button class="qa-btn alt${sure === a.id ? " sure" : ""}" data-drop="${esc(a.id)}">${sure === a.id ? "Confirm drop" : "Drop"}</button></div></div>`,
+              )
+              .join("")
+          : `<div class="qa-quiet">Nothing on. Anyone with a "!" over their head has a job.</div>`;
+        const offers = log.offers.length
+          ? log.offers
+              .map(
+                (o) =>
+                  `<div class="qa-c"><div class="h"><b>${esc(o.title)}</b><small>${far(o.dist)}</small></div><div class="l">${esc(o.giver)}: ${esc(o.pitch)}<i>Pays about €${o.money}</i></div></div>`,
+              )
+              .join("")
+          : `<div class="qa-quiet">The locals have no more jobs today.</div>`;
+        body.innerHTML =
+          `<div class="qa-top"><span>Done</span><b>${log.done}/${log.total}</b></div>` +
+          `<div class="qa-h">On now · ${log.active.length}/${log.max}</div>${active}` +
+          `<div class="qa-sec">${extra}</div>` +
+          `<div class="qa-h">Jobs on offer</div>${offers}`;
+        body.querySelectorAll<HTMLButtonElement>("[data-track]").forEach((b) => {
+          b.onclick = () => {
+            sure = null;
+            host.track(Number(b.dataset.track));
+            draw();
+          };
+        });
+        body.querySelectorAll<HTMLButtonElement>("[data-drop]").forEach((b) => {
+          b.onclick = () => {
+            const id = b.dataset.drop!;
+            if (sure !== id) sure = id;
+            else {
+              sure = null;
+              host.drop(id);
+            }
+            draw();
+            body.querySelector<HTMLButtonElement>(`[data-drop="${id}"]`)?.focus();
+          };
+        });
+        body.scrollTop = top;
+        if (keep >= 0) body.querySelectorAll("button")[keep]?.focus();
+      };
+      if (full) sure = null;
+      draw();
+    },
+  };
+}

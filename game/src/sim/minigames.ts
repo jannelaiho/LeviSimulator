@@ -54,7 +54,7 @@ export type MinigameCommand =
   | { a: "sell"; where: "hut" | "kitchen" }
   | { a: "showOff"; audience: number }
   | { a: "molkkyStake"; bet: number }
-  | { a: "molkkyEnd"; won: boolean; bet: number; pot: number; quit?: boolean };
+  | { a: "molkkyEnd"; won: boolean; bet: number; pot: number; quit?: boolean; refund?: boolean };
 
 export function minigamesOf(s: SimState): MinigameState {
   return (s.minigames ??= { pilkki: false, auger: false, cooler: [], best: {}, caught: 0, showT: -999, molkky: { played: 0, won: 0 } });
@@ -139,9 +139,12 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
     }
     case "molkkyEnd": {
       const bet = clamp(Math.round(c.bet), 0, 20);
-      if (c.won) {
+      // a game another player hosted broke up: the stake comes back
+      if (c.refund) st.money += bet;
+      else if (c.won) {
         m.molkky.won++;
-        st.money += clamp(Math.round(c.pot), 0, bet * 4);
+        // the host, the two locals and up to two friends each staked the bet
+        st.money += clamp(Math.round(c.pot), 0, bet * 5);
         st.fun += 15;
       } else st.fun += c.quit ? 0 : 5;
       return;

@@ -39,6 +39,20 @@ import {
   stickStep,
 } from "./molkkyPitch";
 import { COURT_REACH } from "../player/reach";
+import { escapeHtml } from "../ui/hud";
+import { FRIEND_SEAT0, type HeardGame, type SeatScore, seatFor } from "./molkkyWire";
+
+/** What a game tells other players; share.feature.ts sets it while the game is shared. */
+export interface MolkkyShareOut {
+  /** host: a game began or its seats changed */
+  opened(): void;
+  /** this player threw for `seat` (the host also for the locals) */
+  threw(seat: number, yaw: number, power: number, from: THREE.Vector3): void;
+  /** host: a throw is scored; winner -1 = play on, -2 = no player left in */
+  resolved(seat: number, next: number, winner: number, pts: number): void;
+  /** the host called the game off or it is over; a friend left it */
+  ended(): void;
+}
 
 const ROWS = [
   [1, 2],
@@ -63,8 +77,13 @@ const P_MIN = 4.2,
   P_MAX = 9.5;
 const AIM_MAX = 0.6;
 const DOTS = 40;
+/** a friend who does not throw within this on their turn has walked off: they are out */
+const FRIEND_WAIT_S = 40;
+/** a result that arrives while the throw still flies here is applied after this much at the latest */
+const PENDING_MAX_S = 4;
 
-type Phase = "idle" | "pick" | "aim" | "fly" | "settle" | "next" | "end";
+/** remote: the host waits for a friend's throw; wait: a friend waits for the host's word */
+type Phase = "idle" | "pick" | "aim" | "fly" | "settle" | "next" | "remote" | "wait" | "end";
 
 interface Pin {
   n: number;
@@ -88,6 +107,8 @@ interface Player {
   misses: number;
   out: boolean;
   npc: Local | null;
+  /** another player's id in a friend's seat, else 0 */
+  friend: number;
 }
 
 interface Local {
@@ -179,6 +200,25 @@ export class Molkky implements Minigame {
   private intox = 0;
   debugExact = false;
   private readonly live: PitchGround;
+  share: MolkkyShareOut | null = null;
+  /** someone else's game is on at the pitch: no game of our own until it is over */
+  othersPlaying = false;
+  /** playing in someone else's game, in seat mySeat */
+  guest = false;
+  private mySeat = 0;
+  private friends: [number, number] = [0, 0];
+  private remoteWait = 0;
+  /** the host's result for the throw still in the air here */
+  private pending: {
+    pins: { n: number; across: number; along: number }[];
+    seats: SeatScore[];
+    seat: number;
+    next: number;
+    winner: number;
+    pts: number;
+  } | null = null;
+  /** replaying someone's throw while not in the game */
+  private watchFly = false;
 
   constructor(private c: MgCtx) {
     this.group.name = "molkky";
@@ -332,7 +372,7 @@ export class Molkky implements Minigame {
       id: "outgames:molkky",
       priority: PRIORITY.talk - 4,
       focus: "static", // walking NPCs don't steal this prompt (src/player/actions.ts)
-      label: (s) => (this.active || !this.near(s) ? null : "Play mölkky with Kaija & Pentti"),
+      label: (s) => (this.active || this.othersPlaying || !this.near(s) ? null : "Play mölkky with Kaija & Pentti"),
       run: (s) => this.openPick(s),
     });
   }
@@ -358,9 +398,12 @@ export class Molkky implements Minigame {
     const st = this.site!;
     this.bet = bet;
     this.c.commands.push({ type: "minigame", cmd: { a: "molkkyStake", bet } });
+    this.guest = false;
+    this.mySeat = 0;
+    this.friends = [0, 0];
     this.players = [
-      { name: "You", score: 0, misses: 0, out: false, npc: null },
-      ...this.locals.map((l) => ({ name: l.name, score: 0, misses: 0, out: false, npc: l })),
+      { name: "You", score: 0, misses: 0, out: false, npc: null, friend: 0 },
+      ...this.locals.map((l) => ({ name: l.name, score: 0, misses: 0, out: false, npc: l, friend: 0 })),
     ];
     this.turn = 0;
     this.resetPins();
@@ -372,19 +415,35 @@ export class Molkky implements Minigame {
     this.c.rig.dist = 4.2;
     this.msg = "You throw first. Guests do.";
     this.beginTurn();
+    this.share?.opened();
   }
 
   private beginTurn(): void {
     const pl = this.players[this.turn];
     this.stick.visible = false;
     this.hitThisThrow = [];
-    if (pl.npc) {
+    if (this.guest) {
+      this.phase = this.turn === this.mySeat ? "aim" : "wait";
+      if (this.phase === "aim") this.stand(true);
+    } else if (pl.npc) {
       this.phase = "next";
       this.waitT = 1.4;
       pl.npc.throwT = -1;
+    } else if (pl.friend) {
+      this.phase = "remote";
+      this.remoteWait = FRIEND_WAIT_S;
     } else {
       this.phase = "aim";
     }
+  }
+
+  /** a friend's place: beside the line while waiting, at the line (a step aside from the host) on their turn */
+  private stand(atLine: boolean): void {
+    const st = this.site!;
+    const side = this.mySeat === FRIEND_SEAT0 ? 1 : -1;
+    const along = atLine ? -0.35 : -1.6,
+      across = side * (atLine ? 0.6 : 0.9);
+    this.c.commands.push({ type: "teleport", x: st.x + st.dx * along - st.dz * across, z: st.z + st.dz * along + st.dx * across, yaw: this.baseYaw() });
   }
 
   quit(): void {
@@ -395,6 +454,9 @@ export class Molkky implements Minigame {
   }
 
   private close(): void {
+    if (this.phase !== "pick" && this.phase !== "idle") this.share?.ended();
+    this.guest = false;
+    this.pending = null;
     this.phase = "idle";
     this.ui.el.classList.remove("show");
     this.stick.visible = this.arcDots.visible = this.ring.visible = false;
@@ -511,7 +573,9 @@ export class Molkky implements Minigame {
     this.debugExact = false;
     const yaw = this.baseYaw() + this.aim + (exact ? 0 : (gauss() * (0.012 + dr * 0.05) + this.wobble() * 0.6) * aimMul(s, "molkky"));
     const pw = clamp(this.power + (exact ? 0 : gauss() * (0.015 + dr * 0.05)), 0, 1);
-    this.throwFrom(yaw, pw, this.hand(this.baseYaw() + this.aim, new THREE.Vector3()));
+    const from = this.hand(this.baseYaw() + this.aim, new THREE.Vector3());
+    this.throwFrom(yaw, pw, from);
+    this.share?.threw(this.mySeat, yaw, pw, from);
     this.c.commands.push({ type: "teleport", x: s.player.x, z: s.player.z, yaw: this.baseYaw() + this.aim });
     this.throwAnim = 0;
   }
@@ -565,7 +629,9 @@ export class Molkky implements Minigame {
     const yaw = Math.atan2(-dx, -dz);
     const sig = 1 - l.skill;
     const pw = clamp(this.powerFor(d - 0.25) + gauss() * 0.03 * sig, 0, 1);
-    this.throwFrom(yaw + gauss() * 0.03 * sig, pw, from);
+    const aimed = yaw + gauss() * 0.03 * sig;
+    this.throwFrom(aimed, pw, from);
+    this.share?.threw(this.players.indexOf(pl), aimed, pw, from);
     l.throwT = 0;
   }
 
@@ -674,7 +740,8 @@ export class Molkky implements Minigame {
   }
 
   private resolve(): void {
-    const pl = this.players[this.turn];
+    const seat = this.turn;
+    const pl = this.players[seat];
     const fallen = this.hitThisThrow.slice();
     for (const p of this.pins) {
       if (p.up) continue;
@@ -688,6 +755,7 @@ export class Molkky implements Minigame {
       p.g.position.set(p.x, p.y, p.z);
       p.g.quaternion.setFromAxisAngle(UP, this.baseYaw());
     }
+    let pts = 0;
     if (!fallen.length) {
       pl.misses++;
       this.msg = pl.npc ? `${pl.name}: miss. "${pickR(NPC_MISS)}"` : "Miss!";
@@ -699,32 +767,40 @@ export class Molkky implements Minigame {
       pl.misses = 0;
       const r = molkkyScore(pl.score, fallen);
       pl.score = r.score;
+      pts = r.bust ? -r.pts : r.pts;
       const what = fallen.length === 1 ? `pin ${fallen[0]}` : `${fallen.length} pins`;
       this.msg = `${pl.name === "You" ? "You" : pl.name} knock${pl.name === "You" ? "" : "s"} ${what}: +${r.pts}${r.bust ? " — OVER 50, back to 25!" : ""}`;
       if (pl.npc && !r.bust && Math.random() < 0.5) this.c.npcs.say(pickR(NPC_GOOD), pl.npc.x, this.site!.y + 1.85, pl.npc.z);
-      if (r.win) return this.finish(this.turn);
+      if (r.win) return this.finish(seat, seat, pts);
     }
+    this.pass(seat, pts);
+  }
+
+  /** after `seat`'s turn: the game ends when no player is left in (the locals finish alone), else the next one in throws */
+  private pass(seat: number, pts: number): void {
     const alive = this.players.filter((q) => !q.out);
-    if (this.players[0].out) return this.finish(-1);
-    if (alive.length === 1) return this.finish(this.players.indexOf(alive[0]));
+    if (!alive.some((q) => !q.npc)) return this.finish(-1, seat, pts);
+    if (alive.length === 1) return this.finish(this.players.indexOf(alive[0]), seat, pts);
     do this.turn = (this.turn + 1) % this.players.length;
     while (this.players[this.turn].out);
     this.waitT = 1.1;
     this.phase = "settle";
+    this.share?.resolved(seat, this.turn, -1, pts);
   }
 
-  private finish(winner: number): void {
+  private finish(winner: number, seat: number, pts: number): void {
     this.phase = "end";
     this.waitT = 3.2;
-    const won = winner === 0;
+    const won = winner === this.mySeat;
     const pot = this.bet * this.players.length;
     this.msg = won
       ? `EXACTLY 50! You win${pot ? ` the €${pot} pot` : ""}. Kaija claps with her mittens.`
-      : winner > 0
+      : winner >= 0
         ? `${this.players[winner].name} wins. "Good game. Same time tomorrow?"`
         : "You're out. The locals finish without you, politely.";
     this.c.commands.push({ type: "minigame", cmd: { a: "molkkyEnd", won, bet: this.bet, pot } });
     audio.play(won ? "cheer" : "groan", null, { bus: "ui", gain: 0.4 });
+    if (!this.guest) this.share?.resolved(seat, this.turn, winner < 0 ? -2 : winner, pts);
   }
 
   update(dt: number, s: SimState, camPos: THREE.Vector3): void {
@@ -748,6 +824,8 @@ export class Molkky implements Minigame {
         gz = p.z + p.fz * sk;
       p.g.position.set(gx, this.c.world.heightAt(gx, gz), gz);
     }
+    for (const l of this.locals) if (l.throwT >= 0) l.throwT += dt;
+    if (this.watchFly) this.flyWatched(dt);
     if (!this.active) {
       this.chatT -= dt;
       if (this.chatT <= 0 && near) {
@@ -762,7 +840,6 @@ export class Molkky implements Minigame {
     if (s.blackout || p.mode !== "walk" || s.interior || p.fall) return this.quit();
     if (dt <= 0) return;
     this.intox = s.stats.intox;
-    for (const l of this.locals) if (l.throwT >= 0) l.throwT += dt;
     if (this.throwAnim >= 0) this.throwAnim += dt;
     switch (this.phase) {
       case "pick":
@@ -787,14 +864,29 @@ export class Molkky implements Minigame {
       }
       case "fly": {
         this.step(dt);
+        if (this.pending && (this.pendingT += dt) > PENDING_MAX_S) {
+          this.stick.visible = false;
+          this.applyResult();
+          break;
+        }
         const hs = Math.hypot(this.sv.x, this.sv.z);
         const off = Math.hypot(this.sp.x - st.x, this.sp.z - st.z) > 14;
         if ((this.landed && hs < 0.05) || off) {
           this.settleT += dt;
-          if (this.settleT > 0.9 && this.pins.every((q) => q.up || q.ft > 0.6)) this.resolve();
+          if (this.settleT > 0.9 && this.pins.every((q) => q.up || q.ft > 0.6)) {
+            if (!this.guest) this.resolve();
+            else if (this.pending) this.applyResult();
+            else this.phase = "wait";
+          }
         }
         break;
       }
+      case "remote":
+        this.remoteWait -= dt;
+        if (this.remoteWait <= 0) this.friendGone(this.turn);
+        break;
+      case "wait":
+        break;
       case "settle":
         this.waitT -= dt;
         if (this.waitT <= 0) this.beginTurn();
@@ -838,11 +930,12 @@ export class Molkky implements Minigame {
     const rows = this.players
       .map(
         (p, i) =>
-          `<tr class="${p.out ? "out" : i === this.turn && this.phase !== "end" ? "turn" : ""}"><td>${p.name}</td><td>${p.score}</td><td>${"✕".repeat(p.misses)}</td></tr>`,
+          `<tr class="${p.out ? "out" : i === this.turn && this.phase !== "end" ? "turn" : ""}"><td>${escapeHtml(p.name)}</td><td>${p.score}</td><td>${"✕".repeat(p.misses)}</td></tr>`,
       )
       .join("");
     this.ui.extra.innerHTML = `<table><tr><td></td><td>score</td><td>misses</td></tr>${rows}</table>`;
     this.ui.msg.textContent = this.phase === "aim" && !this.msg ? "Your throw." : this.msg;
+    if (this.guest && this.phase === "aim") this.ui.msg.textContent = `${this.msg ? `${this.msg} ` : ""}Your throw.`;
     this.ui.help.innerHTML = this.bet ? `Pot €${this.bet * this.players.length} · ` : "";
     this.ui.help.innerHTML += "Mouse / <b>A D</b> aim · <b>W S</b> power · <b>Space</b> / click throw · <b>Esc</b> quit";
     const g = this.ui.g;
@@ -887,7 +980,7 @@ export class Molkky implements Minigame {
     g.fillRect(214, 22, 96, 12);
     g.fillStyle = "#ffd21a";
     g.fillRect(214, 22, 96 * this.power, 12);
-    const need = 50 - (this.players[0]?.score ?? 0);
+    const need = 50 - (this.players[this.mySeat]?.score ?? 0);
     g.fillStyle = "#cfe0f0";
     g.fillText(`You need ${need}`, 214, 52);
     if (this.intox > 30) {
@@ -939,6 +1032,211 @@ export class Molkky implements Minigame {
       }
       b.add(x, this.c.world.heightAt(x, z), z, yaw, pose, l.look, Math.hypot(x - camPos.x, z - camPos.z) > 60 ? 1 : 0);
     }
+  }
+
+  // ---- shared games (share.feature.ts drives these) ----
+
+  /** the host's game as it stands, for the others */
+  get hosting(): boolean {
+    return this.active && !this.guest && this.phase !== "pick";
+  }
+
+  seatsNow(): { bet: number; turn: number; seats: SeatScore[]; friends: [number, number] } {
+    return { bet: this.bet, turn: this.turn, seats: this.players, friends: this.friends };
+  }
+
+  /** the pins as offsets from the throwing line (where they stand after the last throw) */
+  pinsNow(): { n: number; across: number; along: number }[] {
+    const st = this.site!;
+    return this.pins.map((p) => ({ n: p.n, across: -(p.x - st.x) * st.dz + (p.z - st.z) * st.dx, along: (p.x - st.x) * st.dx + (p.z - st.z) * st.dz }));
+  }
+
+  /** host: player `id` asks for a seat; their seat, or -1 */
+  addFriend(id: number, nick: string): number {
+    if (!this.hosting) return -1;
+    const seat = seatFor(this.friends, id, this.phase === "end");
+    if (seat < 0 || this.friends[seat - FRIEND_SEAT0] === id) return seat;
+    this.friends[seat - FRIEND_SEAT0] = id;
+    while (this.players.length < seat) this.players.push({ name: "", score: 0, misses: 0, out: true, npc: null, friend: 0 });
+    this.players[seat] = { name: nick || "A friend", score: 0, misses: 0, out: false, npc: null, friend: id };
+    this.msg = `${this.players[seat].name} joins the game.`;
+    this.share?.opened();
+    return seat;
+  }
+
+  /** host: a friend left, or did not throw in time */
+  friendGone(seat: number, left = false): void {
+    const pl = this.players[seat];
+    if (!this.hosting || !pl?.friend || pl.out) return;
+    pl.out = true;
+    this.msg = left ? `${pl.name} leaves the game.` : `${pl.name} wandered off: out.`;
+    if (this.turn === seat && (this.phase === "remote" || this.phase === "settle")) this.pass(seat, 0);
+    else this.share?.opened();
+  }
+
+  /** someone's throw, heard over the network: the host plays a friend's throw for real, everyone else replays it */
+  remoteThrow(seat: number, yaw: number, power: number, x: number, z: number): void {
+    const st = this.site;
+    if (!st || Math.hypot(x - st.x, z - st.z) > 30) return;
+    // a host only plays its own friend's throw (share.feature.ts routes those); a player choosing a stake takes none
+    if (this.active && !this.guest && (!this.hosting || this.phase !== "remote" || this.turn !== seat)) return;
+    if (this.guest && seat === this.mySeat) return;
+    if (!this.active && !this.othersPlaying) return;
+    const from = new THREE.Vector3(x, this.c.world.heightAt(x, z) + 0.55, z);
+    const l = this.players[seat]?.npc ?? (seat === 1 || seat === 2 ? this.locals[seat - 1] : null);
+    if (l) l.throwT = 0;
+    if (this.active) {
+      if (this.guest) this.pending = null;
+      this.throwFrom(yaw, power, from);
+    } else {
+      this.throwFrom(yaw, power, from);
+      this.phase = "idle";
+      this.watchFly = true;
+      this.watchT = 0;
+    }
+  }
+
+  /** the host's result of a throw: friends and onlookers set the pins (and the friends the scores) to it */
+  remoteResult(r: { pins: { n: number; across: number; along: number }[]; seats: SeatScore[]; seat: number; next: number; winner: number; pts: number }): void {
+    if (this.active && !this.guest) return;
+    this.pending = r;
+    this.pendingT = 0;
+    if (this.guest ? this.phase !== "fly" : !this.watchFly) this.applyResult();
+  }
+  private pendingT = 0;
+  private watchT = 0;
+
+  private applyResult(): void {
+    const r = this.pending;
+    if (!r) return;
+    this.pending = null;
+    this.setPins(r.pins);
+    if (!this.guest) {
+      this.stick.visible = this.watchFly = false;
+      return;
+    }
+    const pl = this.players[r.seat];
+    const name = r.seat === this.mySeat ? "You" : (pl?.name ?? "");
+    r.seats.forEach((q, i) => {
+      const p = this.players[i];
+      if (p) Object.assign(p, { score: q.score, misses: q.misses, out: q.out });
+    });
+    this.msg =
+      r.pts > 0 ? `${name}: +${r.pts}` : r.pts < 0 ? `${name}: +${-r.pts}, OVER 50, back to 25!` : r.seats[r.seat]?.out ? `${name}: out.` : `${name}: miss.`;
+    this.turn = r.next;
+    if (r.winner !== -1) return this.finish(r.winner, r.seat, r.pts);
+    this.waitT = 1.1;
+    this.phase = "settle";
+  }
+
+  /** stand every pin up where the host's stand (offsets from the line) */
+  private setPins(pins: readonly { n: number; across: number; along: number }[]): void {
+    const st = this.site!;
+    for (const w of pins) {
+      const p = this.pins.find((q) => q.n === w.n);
+      if (!p) continue;
+      p.x = st.x + st.dx * w.along - st.dz * w.across;
+      p.z = st.z + st.dz * w.along + st.dx * w.across;
+      p.y = this.c.world.heightAt(p.x, p.z);
+      p.up = true;
+      p.ft = 0;
+      p.g.position.set(p.x, p.y, p.z);
+      p.g.quaternion.setFromAxisAngle(UP, this.baseYaw());
+    }
+  }
+
+  private flyWatched(dt: number): void {
+    this.step(dt);
+    this.watchT += dt;
+    const settled = this.landed && Math.hypot(this.sv.x, this.sv.z) < 0.05;
+    if ((settled && this.pins.every((q) => q.up || q.ft > 0.6)) || (this.pending && this.watchT > PENDING_MAX_S * 2)) {
+      this.watchFly = false;
+      this.stick.visible = false;
+      this.applyResult();
+    }
+  }
+
+  /** someone else's game at the pitch: a new one stands the pins up again, the end of one too */
+  othersGame(on: boolean, fresh: boolean): void {
+    const was = this.othersPlaying;
+    this.othersPlaying = on;
+    if (this.active) return;
+    if (fresh || on !== was) {
+      this.watchFly = false;
+      this.pending = null;
+      this.stick.visible = false;
+      if (this.site) this.resetPins();
+    }
+  }
+
+  /** where the host's pins stand now, for a player who started watching partway through (not mid-throw) */
+  remotePins(pins: readonly { n: number; across: number; along: number }[]): void {
+    if (this.watchFly || this.pending || (this.active && (!this.guest || this.phase === "fly"))) return;
+    this.setPins(pins);
+  }
+
+  /** take the seat the host gave us in their game; false if we cannot pay the stake */
+  joinGame(g: HeardGame, seat: number, names: string[]): boolean {
+    const st = this.site;
+    const s = this.c.getState();
+    if (!st || this.active || s.stats.money < g.bet) return false;
+    this.guest = true;
+    this.mySeat = seat;
+    this.bet = g.bet;
+    this.friends = [g.friends[0], g.friends[1]];
+    this.c.commands.push({ type: "minigame", cmd: { a: "molkkyStake", bet: g.bet } });
+    this.players = g.seats.map((q, i) => ({
+      name: i === seat ? "You" : (this.locals[i - 1]?.name ?? names[i] ?? ""),
+      score: q.score,
+      misses: q.misses,
+      out: q.out,
+      npc: i === 1 || i === 2 ? this.locals[i - 1] : null,
+      friend: i >= FRIEND_SEAT0 ? g.friends[i - FRIEND_SEAT0] : 0,
+    }));
+    this.turn = g.turn;
+    this.aim = 0;
+    this.power = this.powerFor(LINE_DIST + 0.05);
+    this.ui.cv.style.display = "";
+    this.c.rig.dist = 4.2;
+    this.msg = `You join ${names[0] ?? ""}'s game.`;
+    this.watchFly = false;
+    this.stand(false);
+    this.beginTurn();
+    this.show();
+    return true;
+  }
+
+  /** a friend hears the host's roster: names and who is out (a seat can be added after we joined) */
+  guestRoster(g: HeardGame, names: string[]): void {
+    if (!this.guest) return;
+    this.friends = [g.friends[0], g.friends[1]];
+    g.seats.forEach((q, i) => {
+      const p = this.players[i];
+      if (p) Object.assign(p, { out: q.out, score: q.score, misses: q.misses });
+      else
+        this.players[i] = {
+          name: names[i] ?? "",
+          score: q.score,
+          misses: q.misses,
+          out: q.out,
+          npc: null,
+          friend: i >= FRIEND_SEAT0 ? g.friends[i - FRIEND_SEAT0] : 0,
+        };
+    });
+    if (this.phase === "wait" && g.turn !== this.turn) {
+      this.turn = g.turn;
+      this.beginTurn();
+    }
+  }
+
+  /** the host stopped or vanished: a friend's stake comes back */
+  hostGone(): void {
+    if (!this.guest || this.phase === "idle") return;
+    if (this.phase !== "end") this.c.commands.push({ type: "minigame", cmd: { a: "molkkyEnd", won: false, bet: this.bet, pot: 0, quit: true, refund: true } });
+    const l = this.locals[0];
+    if (l) this.c.npcs.say("Game's off, then. Same time tomorrow.", l.x, this.site!.y + 1.85, l.z);
+    this.guest = false;
+    this.close();
   }
 
   debugPins(): { n: number; x: number; y: number; z: number; up: boolean }[] {

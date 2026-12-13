@@ -150,6 +150,9 @@ function fishMesh(sp: FishSpecies, kg: number): THREE.Group {
 
 export class IceFishing implements Minigame {
   phase: Phase = "idle";
+  /** tells other players where we sit and what we land; share.feature.ts sets it while online */
+  share: { sat(x: number, z: number): void; caught(x: number, z: number, sp: FishSpecies, kg: number): void } | null = null;
+  private sharedHole: Hole | null = null;
   private lake: LakeInfo | null = null;
   readonly hut: { x: number; z: number; y: number; yaw: number } | null = null;
   private campHoles: [number, number][] = [];
@@ -600,6 +603,10 @@ export class IceFishing implements Minigame {
   }
 
   private startJig(): void {
+    if (this.hole && this.hole !== this.sharedHole) {
+      this.sharedHole = this.hole;
+      this.share?.sat(this.hole.x, this.hole.z);
+    }
     this.phase = "jig";
     this.t = 0;
     this.beat0 = performance.now() / 1000;
@@ -618,6 +625,7 @@ export class IceFishing implements Minigame {
     if (this.phase === "reel" && this.hooked) this.say("You let go. The fish thanks you and leaves.");
     this.phase = "idle";
     this.hooked = null;
+    this.sharedHole = null;
     this.reeling = false;
     this.ui.el.classList.remove("show");
     this.rod.visible = this.lineObj.visible = this.auger.visible = this.bucket.visible = false;
@@ -717,19 +725,13 @@ export class IceFishing implements Minigame {
     this.pb = h.kg > prev;
     this.lastFish = h;
     this.c.commands.push({ type: "minigame", cmd: { a: "catch", sp: h.sp, kg: h.kg } });
+    if (this.hole) this.share?.caught(this.hole.x, this.hole.z, h.sp, h.kg);
     this.phase = "show";
     this.showT = 2.6;
     const d = FISH[h.sp];
     this.say(`${d.fi} (${d.en}) — ${h.kg.toFixed(2)} kg${this.pb ? " · personal best!" : ""}`, 2.6);
     audio.play(h.kg > (d.min + d.max) * 0.4 || h.sp === "kultaahven" ? "cheer" : "splash", null, { bus: "ui", gain: 0.35 });
-    if (this.hole) {
-      const g = fishMesh(h.sp, h.kg);
-      const p = s.player;
-      g.position.set(this.hole.x + Math.cos(p.yaw) * 0.45, this.hole.y + 0.05, this.hole.z - Math.sin(p.yaw) * 0.45);
-      g.rotation.z = Math.random() * TAU;
-      this.group.add(g);
-      this.flopping.push({ g, t: 0, y: this.hole.y });
-    }
+    if (this.hole) this.flop(h.sp, h.kg, this.hole, s.player.yaw);
     const big = h.kg > (d.min + d.max) * 0.35 || h.sp === "kultaahven";
     const p = s.player;
     const near = this.fishers.filter((f) => Math.hypot(f.x - p.x, f.z - p.z) < 45);
@@ -737,6 +739,57 @@ export class IceFishing implements Minigame {
       const f = pickR(near);
       setTimeout(() => this.c.npcs.say(pickR(big ? BIG_LINES : SMALL_LINES), f.x, f.y + 1.45, f.z), 600);
     }
+  }
+
+  /** past MAX_HOLES the oldest holes freeze over, never the one we sit at */
+  private trimHoles(): void {
+    while (this.holes.length > MAX_HOLES) {
+      const old = this.holes.find((h) => h !== this.hole);
+      if (!old) return;
+      this.dropHole(old);
+    }
+  }
+
+  /** where another player last fished: the ice group stays drawn round there, far from the hut too */
+  private remoteAt: { x: number; z: number } | null = null;
+
+  /** a landed fish flops on the ice beside the hole */
+  private flop(sp: FishSpecies, kg: number, at: { x: number; y: number; z: number }, yaw: number): void {
+    const g = fishMesh(sp, kg);
+    g.position.set(at.x + Math.cos(yaw) * 0.45, at.y + 0.05, at.z - Math.sin(yaw) * 0.45);
+    g.rotation.z = Math.random() * TAU;
+    this.group.add(g);
+    this.flopping.push({ g, t: 0, y: at.y });
+  }
+
+  /** another player sat down at a hole here: drill it on our ice too, unless there is one already */
+  remoteHole(x: number, z: number): Hole | null {
+    const near = this.holes.find((h) => Math.hypot(h.x - x, h.z - z) < 1);
+    if (near) {
+      near.age = 0;
+      return near;
+    }
+    const L = lakeAt(this.c.world.features, x, z);
+    if (!L) return null;
+    const camp = this.campHoles.find(([hx, hz]) => Math.hypot(hx - x, hz - z) < 1);
+    if (camp) return { x: camp[0], z: camp[1], y: L.lake.level, age: 0, g: null };
+    const h: Hole = { x, z, y: L.lake.level, age: 0, g: holeGroup(L.lake.level) };
+    h.g!.position.x = x;
+    h.g!.position.z = z;
+    this.group.add(h.g!);
+    this.holes.push(h);
+    this.trimHoles();
+    this.remoteAt = { x, z };
+    return h;
+  }
+
+  /** another player landed a fish at their hole: it flops on the ice and they call out what it is */
+  remoteCatch(x: number, z: number, sp: FishSpecies, kg: number, yaw: number): void {
+    const h = this.remoteHole(x, z);
+    if (!h) return;
+    this.flop(sp, kg, h, yaw);
+    const d = FISH[sp];
+    this.c.npcs.say(`${d.fi}! ${kg.toFixed(2)} kg!`, x, h.y + 1.6, z);
   }
 
   private lost(text: string): void {
@@ -780,7 +833,7 @@ export class IceFishing implements Minigame {
           h.g.position.z = h.z;
           this.group.add(h.g);
           this.holes.push(h);
-          while (this.holes.length > MAX_HOLES) this.dropHole(this.holes[0]);
+          this.trimHoles();
           this.say("Through! Water wells up. Sit down on the bucket…", 1.6);
           this.startJig();
         }
@@ -901,7 +954,8 @@ export class IceFishing implements Minigame {
     }
     const time = performance.now() / 1000;
     const near = this.hut && Math.hypot(this.hut.x - camPos.x, this.hut.z - camPos.z) < 250;
-    this.group.visible = !!near || this.active;
+    const ra = this.remoteAt;
+    this.group.visible = !!near || this.active || (!!ra && Math.hypot(ra.x - camPos.x, ra.z - camPos.z) < 150);
     if (!near) return;
     for (const f of this.fishers) {
       const fx = -Math.sin(f.yaw),

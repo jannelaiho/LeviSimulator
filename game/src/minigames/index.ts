@@ -62,6 +62,14 @@ export class Minigames {
     // the court is built on first use of its site; build it now so both real lights replace the stand-ins in one step
     void this.molkky.spot;
     for (const l of this.reserve) l.removeFromParent();
+    for (const fn of this.loaded.splice(0)) fn(this.molkky, this.ice);
+  }
+
+  private loaded: ((molkky: Molkky, ice: IceFishing) => void)[] = [];
+  /** Runs `fn` once the games are built, at once if they are. */
+  whenLoaded(fn: (molkky: Molkky, ice: IceFishing) => void): void {
+    if (this.molkky && this.ice) fn(this.molkky, this.ice);
+    else this.loaded.push(fn);
   }
 
   get current(): Minigame | null {

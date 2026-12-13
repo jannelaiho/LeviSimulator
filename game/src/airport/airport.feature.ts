@@ -134,7 +134,7 @@ export default defineFeature(
         if (arriving) {
           // the hall never opened (its builder failed or was slow, or the player walked off): start in Levi instead
           if (arriving !== s || inAirport(s)) arriving = null;
-          else if ((arriveT += fr.dt) > ARRIVE_GIVE_UP_S) {
+          else if (!fr.paused && (arriveT += fr.dt) > ARRIVE_GIVE_UP_S) {
             arriving = null;
             delete s.airport;
             welcome();

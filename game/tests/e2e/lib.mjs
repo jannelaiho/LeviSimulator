@@ -359,7 +359,19 @@ export const neutralQuery = (query = "") => (/(^|[?&])(date|season)=/.test(query
 /** A query fragment to append after `?debug`: "date=…", "&date=…" and "?date=…" all become "&date=…". */
 export const debugQuery = (query = "") => (query && !/^[?&]/.test(query) ? `&${query}` : query.replace(/^\?/, "&"));
 /** True while a new trip is still in the Kittilä airport hall (src/airport), where every fresh trip starts. */
-export const inAirport = (page) => page.evaluate(() => window.__levi?.state?.interior?.id === "airport");
+export async function inAirport(page) {
+  // entering the hall takes a fade and a chunk load after the HUD is up: wait until it is in, gave up, or not an airport trip
+  await until(
+    page,
+    () => {
+      const s = window.__levi?.state;
+      return !s || s.interior?.id === "airport" || !s.airport || !!s.airport.ride;
+    },
+    null,
+    10000 * SLACK,
+  );
+  return page.evaluate(() => window.__levi?.state?.interior?.id === "airport");
+}
 /**
  * Leaves the airport hall the way a player does: stand at the doors, E, then 1 for the airport bus. Resolves true once
  * the player is on foot in Levi, false when they were not in the hall.

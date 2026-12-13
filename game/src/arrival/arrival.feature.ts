@@ -73,6 +73,7 @@ export default defineFeature("arrival", {
           finished: finishedT > 0,
           marked: !!c && guide.isMarked(markId(c)),
           checkin: checkInPending((ctx.state() as WithStay).stay),
+          checkinFirst: (ctx.state() as WithStay).stay?.step === "desk",
         });
       }
       if (next === html) return;
@@ -146,7 +147,7 @@ export default defineFeature("arrival", {
       if (isOn(a)) {
         const p = read(s);
         // a helicopter drops them on the hill: the lift is behind them, and the check-in guide takes over
-        if ((s as WithStay).stay?.by === "helicopter" && checkInPending((s as WithStay).stay)) complete(a, "lift");
+        if (((s as WithStay).stay?.by ?? "helicopter") === "helicopter" && checkInPending((s as WithStay).stay)) complete(a, "lift");
         for (const id of reached(a, p)) finishStep(s, id);
       }
       // the first steps are all in Levi: the panel waits until the player has left the airport

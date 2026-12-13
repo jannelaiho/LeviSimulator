@@ -33,7 +33,7 @@ const CSS = `
   color:var(--ink);font:600 13px/1 var(--f-display);cursor:pointer}
 .vc-share.show{display:flex}
 html.touch .vc-share{left:50%;bottom:92px;transform:translateX(-50%);height:42px;padding:0 14px;font-size:14px;white-space:nowrap}
-html.tc-cov .vc-share,html.tc-menu-open .vc-share{display:none}
+html.tc-cov .vc-share,html.tc-menu-open .vc-share,html.vc-cov .vc-share,html.vc-cov .vc-zoomb{display:none}
 .vc-chip i{width:8px;height:8px;border-radius:50%;background:var(--muted,#888)}
 .vc-chip.tog{pointer-events:auto;cursor:pointer;opacity:.75}
 .vc-chip.live{opacity:1}
@@ -217,7 +217,10 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
         chip.classList.toggle("live", on);
       }
       const cov = v.covered;
-      if (cov !== covNow) chip.classList.toggle("cov", (covNow = cov));
+      if (cov !== covNow) {
+        chip.classList.toggle("cov", (covNow = cov));
+        document.documentElement.classList.toggle("vc-cov", cov);
+      }
       const kind = micChip(v.canTalk, v.meetOpenHere && v.isTalker, v.settings.mode, v.openMuted, on);
       if (kind === kindNow) return;
       kindNow = kind;

@@ -87,7 +87,7 @@ export function approach(pts: readonly Pt[], stop: Pt, meters: number): Pt[] {
 export type Kind = "bus" | "taxi";
 
 /** seconds of film, and metres of road, for each */
-export const FILM = { bus: { seconds: 15, meters: 260 }, taxi: { seconds: 10, meters: 330 } } as const;
+export const FILM = { bus: { seconds: 20, meters: 180 }, taxi: { seconds: 16, meters: 210 } } as const;
 
 /** metres of road covered `u` (0..1) of the way through: quick at first, braking to a stop at the end */
 export const along = (u: number, meters: number): number => meters * (1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 1.8));

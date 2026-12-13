@@ -15,6 +15,8 @@ import { SinkSmoother, skiSinkAt, snowSinkAt } from "../fx/snowDepth";
 import { setViewYaw } from "../player/actions";
 import type { FrameInfo, TickInfo } from "../features/context";
 import type { Phone } from "../player/phone";
+import type { BrawlGlue } from "../player/brawl";
+import type { InteriorSystem } from "../interiors";
 import type { Game } from "./game";
 import { MEET_START } from "./trip";
 import { jumpBlocked, tickPunchHold } from "./input";
@@ -59,6 +61,8 @@ export class FrameLoop {
   private readonly frameInfo: FrameInfo;
   private readonly tickInfo: TickInfo;
   private readonly phone: Phone;
+  private readonly brawl: BrawlGlue;
+  private readonly interiors: InteriorSystem;
 
   constructor(
     private readonly g: Game,
@@ -67,6 +71,8 @@ export class FrameLoop {
   ) {
     this.frameInfo = { dt: 0, playing: false, paused: true, active: false, clock: 0, bg: false, state: g.run.state, pos: this.pos };
     this.phone = g.host.get("phone");
+    this.brawl = g.host.get("brawl");
+    this.interiors = g.host.get("interiors");
     this.tickInfo = { dt: TICK, state: g.run.state, input: g.input };
   }
 
@@ -134,7 +140,8 @@ export class FrameLoop {
 
   /** Fixed-step simulation: as many ticks as the elapsed time holds (at most 8), then what follows from them. */
   private simulate(dt: number, p: PlayerState): void {
-    const { run, controls, rig, input, commands, host, brawl, keys, npcs, world, hud, choice, simWorld } = this.g;
+    const { run, controls, rig, input, commands, host, keys, npcs, world, hud, choice, simWorld } = this.g;
+    const { brawl } = this;
     const { state } = run;
     const { prev } = this;
     run.acc += dt;
@@ -200,7 +207,8 @@ export class FrameLoop {
 
   /** Where the avatar stands this frame (interpolated between ticks), how deep in the snow, and the held-punch timer. */
   private placePlayer(dt: number, paused: boolean, p: PlayerState): void {
-    const { run, avatar, world, host, brawl } = this.g;
+    const { run, avatar, world, host } = this.g;
+    const { brawl } = this;
     const wheels = host.get("wheels");
     const { state } = run;
     const { pos, prev } = this;
@@ -289,7 +297,8 @@ export class FrameLoop {
 
   /** On the first walk after a join, offers a taxi to where the other players are (once per join). */
   private arriveByTaxi(): void {
-    const { run, net, interiors, commands } = this.g;
+    const { run, net, commands } = this.g;
+    const { interiors } = this;
     const { state } = run;
     let best: { nick: string; x: number; z: number } | null = null;
     let bestN = -1;
@@ -317,7 +326,8 @@ export class FrameLoop {
 
   /** NPCs, events, the network and the other per-frame systems that follow the player. */
   private updateWorld(dt: number, paused: boolean, live: boolean, scaled: boolean, p: PlayerState): void {
-    const { run, net, interiors, npcs, host, brawl, camera, world, rig, choice } = this.g;
+    const { run, net, npcs, host, camera, world, rig, choice } = this.g;
+    const { interiors, brawl } = this;
     const { phone } = this;
     const { state } = run;
     const { pos } = this;
@@ -350,8 +360,8 @@ export class FrameLoop {
   }
 
   private render(dt: number, bg: boolean): void {
-    const { run, gfx, scene, camera, renderer, interiors, effects, choice, map, help, npcs, world } = this.g;
-    const { phone } = this;
+    const { run, gfx, scene, camera, renderer, effects, choice, map, help, npcs, world } = this.g;
+    const { phone, interiors } = this;
     const { state } = run;
     const { indoors, pos } = this;
     const paused = !run.playing || help.isOpen || map.isOpen;

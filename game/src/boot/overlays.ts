@@ -17,7 +17,7 @@ const pickEntry = (g: Game, e: MenuEntry): void => {
   if (g.host.get("crime").onPick(e)) return;
   if (e.kind === "item") g.commands.push({ type: "buy", item: e.id as ItemId });
   else g.commands.push({ type: "act", action: e.id as ActionId });
-  g.interiors.onPick(e);
+  g.host.get("interiors").onPick(e);
 };
 
 export const openCounter = (

@@ -8,7 +8,9 @@ import { overlayOpen } from "./overlays";
 /** The on-screen controls on touch devices; null on desktop. */
 export const mountTouch = (g: Game): TouchControls | null => {
   if (!TOUCH) return null;
-  const { run, host, controls, interiors, brawl } = g;
+  const { run, host, controls } = g;
+  const interiors = host.get("interiors");
+  const brawl = host.get("brawl");
   const wheels = host.get("wheels");
   const phone = host.get("phone");
   // compared only while a game runs: both are null until the games' chunk has loaded

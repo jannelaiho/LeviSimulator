@@ -8,7 +8,6 @@ import { Controls } from "../player/controls";
 import { Avatar } from "../player/avatar";
 import { NpcSystem } from "../npc";
 import { DriveSystem } from "../drive";
-import { BrawlGlue } from "../player/brawl";
 import { PoliceGlue } from "../player/police";
 import { CameraRig } from "../player/cameraRig";
 import { ScreenEffects } from "../player/effects";
@@ -20,7 +19,6 @@ import { Net } from "../net";
 import { WorldClock } from "../net/worldClock";
 import { mountAudioSettings } from "../ui/audioSettings";
 import { onPrefs, prefs } from "../ui/prefs";
-import { InteriorSystem } from "../interiors";
 import { ActionKeys } from "../player/actions";
 import { PromptFade } from "../player/promptFade";
 import { registerBuiltinActions } from "../player/builtinActions";
@@ -157,8 +155,6 @@ export async function bootCore(g: Game): Promise<void> {
     },
   });
   g.host.start();
-  g.brawl = new BrawlGlue(g.npcs, world, g.commands, () => g.run.state);
-  g.host.provide("brawl", g.brawl);
   g.police = new PoliceGlue(g.npcs, world, () => g.run.state, g.hud.root);
 
   addEventListener("beforeunload", () => saveGame(g));
@@ -168,7 +164,7 @@ export async function bootCore(g: Game): Promise<void> {
 
 /** The title screen, the network, the interiors and the glue between crime, brawls and driving. */
 export function bootSystems(g: Game): void {
-  const { f, world, hud, scene, host, commands, npcs, controls, avatar, brawl, drive, map, simWorld } = g;
+  const { f, world, hud, scene, host, commands, npcs, controls, avatar, drive, map } = g;
   g.run.guideFirst = null;
   const hotelName = f.venues.find((v) => /your hotel/i.test(v.name))?.name.replace(/\s*\(your hotel\)/i, "") ?? "your hotel";
   g.title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(g, fresh));
@@ -200,58 +196,13 @@ export function bootSystems(g: Game): void {
   host.provide("worldClock", g.worldClock);
   host.provide("profiles", g.profiles);
 
-  g.interiors = new InteriorSystem({
-    world,
-    outdoor: scene,
-    parent: g.app,
-    outdoorBubbles: npcs.bubbles,
-    playerLook: () => coatLook(avatar.look),
-    hooks: {
-      push: (c) => commands.push(c),
-      toast: (text, kind = "info") => hud.toast({ text, kind }),
-      openCounter: (title, sub, entries, line) => {
-        const room = g.run.state.interior?.id;
-        openCounter(g, title, sub.charAt(0).toUpperCase() + sub.slice(1), line, () => counterRows(g, sub, entries), {
-          keep: () => g.run.state.player.mode === "inside" && g.run.state.interior?.id === room,
-        });
-      },
-    },
-  });
-  const interiors = g.interiors;
-  simWorld.interior = (id) => interiors.interiorWorld(id);
-  interiors.connectNet(
-    () => net.remotes.map.values(),
-    (id) => net.remotes.map.get(id),
-    () => net.selfId,
-  );
-  net.interiorFlags = () => interiors.wireFlags();
-  host.provide("interiors", interiors);
-  brawl.connectNet(net);
   drive.connectNet(net, commands);
-  net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
   host.provide("maps", { big: map });
-  map.others = () => {
-    const out: { nick: string; x: number; z: number; color: string; inside: boolean }[] = [];
-    for (const rp of net.remotes.map.values()) {
-      const cur = rp.cur;
-      if (!cur) continue;
-      const door = cur.interior ? interiors.interiorWorld(cur.interior)?.door : null;
-      if (cur.interior && !door) continue;
-      out.push({
-        nick: rp.nick,
-        x: door ? door.x : cur.x,
-        z: door ? door.z : cur.z,
-        color: `#${rp.look.jacket.getHexString()}`,
-        inside: !!cur.interior || cur.mode === "inside",
-      });
-    }
-    return out;
-  };
 }
 
 /** Settings, the map and phone, touch controls and the way back to the title. */
 export function bootUi(g: Game): void {
-  const { world, npcs, hud, net, commands, choice, map, help, controls, renderer, interiors, host, drive, rig, avatar, brawl, police } = g;
+  const { world, npcs, hud, net, commands, choice, map, help, controls, renderer, host, drive, rig, avatar, police } = g;
   mountPlaySettings(g);
   const events = host.get("events");
 
@@ -267,7 +218,7 @@ export function bootUi(g: Game): void {
   applyHoldToggle();
   onPrefs(applyHoldToggle);
   g.promptFade = new PromptFade();
-  registerBuiltinActions({ world, npcs, drive, events, interiors, openBooth: (liftName: string) => openBooth(g, liftName) });
+  registerBuiltinActions({ world, npcs, drive, events, interiors: host.get("interiors"), openBooth: (liftName: string) => openBooth(g, liftName) });
   host.provide("keys", g.keys);
 
   map.onAction = (a) => {
@@ -303,7 +254,7 @@ export function bootUi(g: Game): void {
     g.run.playing = false;
     controls.unlock();
     controls.enabled = true;
-    brawl.resetSequence();
+    host.get("brawl").resetSequence();
     hud.root.classList.add("pregame");
     g.profiles.toTitle();
     g.title.show();

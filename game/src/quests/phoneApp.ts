@@ -81,14 +81,7 @@ export function questsPhoneApp(host: QuestsAppHost) {
         full = true;
         // a live distance redraws the body: keep the finger's or key's place and the scroll
         const at = document.activeElement as HTMLElement | null;
-        const keep =
-          at && body.contains(at)
-            ? at.dataset.track !== undefined
-              ? `[data-track="${at.dataset.track}"]`
-              : at.dataset.drop !== undefined
-                ? `[data-drop="${at.dataset.drop}"]`
-                : ""
-            : "";
+        const keep = at && body.contains(at) ? [...body.querySelectorAll("button")].indexOf(at as HTMLButtonElement) : -1;
         const top = body.scrollTop;
         const active = log.active.length
           ? log.active
@@ -134,7 +127,7 @@ export function questsPhoneApp(host: QuestsAppHost) {
           };
         });
         body.scrollTop = top;
-        if (keep) body.querySelector<HTMLElement>(keep)?.focus();
+        if (keep >= 0) body.querySelectorAll("button")[keep]?.focus();
       };
       if (full) sure = null;
       draw();

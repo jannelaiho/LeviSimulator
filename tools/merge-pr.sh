@@ -167,13 +167,17 @@ current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
 # ids match (a plain patch id ignores whitespace, which can change what code does), or when git, applying OLD's patch to the head's base with no conflict, builds exactly the head's tree
 # (main changed lines next to the branch's own); 1 when that replay conflicts; 2 when the head differs. A conflict
 # resolved by hand can place or change lines in ways a patch comparison does not see, so it does not count.
+comment_fix_ok=false
 same_patch() {
   old_base=$(git -C "$worktree" merge-base "$main_sha" "$1")
   old_patch=$(git -C "$worktree" diff --binary "$old_base" "$1" | git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
   [ -z "$old_patch" ] || [ "$old_patch" != "$current_patch" ] || return 0
   replayed=$(git -C "$worktree" merge-tree --write-tree --merge-base="$old_base" "$head_base" "$1" 2>/dev/null) ||
     return 1
-  [ "${replayed%%"$NL"*}" = "$(git -C "$worktree" rev-parse "$head_sha^{tree}")" ] || return 2
+  head_tree=$(git -C "$worktree" rev-parse "$head_sha^{tree}") || return 2
+  [ "${replayed%%"$NL"*}" = "$head_tree" ] && return 0
+  # Only a review survives a comment-only fix: test:pr also checks formatting, which a comment can break.
+  [ "$comment_fix_ok" = true ] && sh "$(dirname "$0")/comment-only-delta.sh" "$worktree" "${replayed%%"$NL"*}" "$head_tree" || return 2
 }
 if [ "$head_sha" != "$reviewed_sha" ]; then
   [ "$rebased_after_review" = true ] ||
@@ -181,6 +185,7 @@ if [ "$head_sha" != "$reviewed_sha" ]; then
   git -C "$worktree" cat-file -e "$reviewed_sha^{commit}" 2>/dev/null ||
     fail "reviewed commit is unavailable locally; fetch it before verifying the rebase"
   same=0
+  comment_fix_ok=true
   same_patch "$reviewed_sha" || same=$?
   [ "$same" != 1 ] ||
     fail "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
@@ -194,6 +199,7 @@ if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head
   same=2
   if git -C "$worktree" cat-file -e "$tested_sha^{commit}" 2>/dev/null; then
     same=0
+    comment_fix_ok=false
     same_patch "$tested_sha" || same=$?
   fi
   [ "$same" = 0 ] ||

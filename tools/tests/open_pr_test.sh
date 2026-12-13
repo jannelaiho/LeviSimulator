@@ -95,4 +95,14 @@ run 0
 run 0 --no-rebase --issue 9
 grep -Fq -- '--issue is ignored without --body-file' "$tmp/out"
 
+# A detached HEAD that sits at exactly one local branch is published as that branch; with none, the error names --branch.
+g checkout -q --detach
+run 0 --no-rebase
+grep -Fq 'detached HEAD is at branch feature' "$tmp/out"
+[[ $(git branch --show-current) = feature ]]
+g checkout -q -b scratch && g checkout -q --detach && g branch -q scratch2
+run 2 --no-rebase
+grep -Fq 'pass --branch NAME' "$tmp/out"
+g branch -q -D scratch scratch2 && g checkout -q feature
+
 printf '%s\n' 'PASS open-pr opens or updates, keeps the issue line below the attribution, aborts a conflicting rebase cleanly and never drops a remote commit'

@@ -99,12 +99,23 @@ if [ -n "$body_file" ]; then
 fi
 
 root=$(git rev-parse --show-toplevel)
-branch=${branch_arg:-$(git -C "$root" branch --show-current)}
-[ -n "$branch" ] || fail "detached HEAD: pass --branch NAME to publish HEAD as that branch"
-[ "$branch" != "$base" ] || fail "cannot open a pull request from the base branch"
-[ -z "$(git -C "$root" status --porcelain)" ] || fail "the worktree must be clean; commit or stash first"
 [ ! -d "$(git -C "$root" rev-parse --git-path rebase-merge)" ] && [ ! -d "$(git -C "$root" rev-parse --git-path rebase-apply)" ] ||
   fail "a rebase is in progress; finish it (git rebase --continue) or abort it (git rebase --abort) first"
+branch=${branch_arg:-$(git -C "$root" branch --show-current)}
+if [ -z "$branch" ]; then
+  # A detached HEAD is usually a branch's own commit (a worktree checked out by sha, or a rebase that ended
+  # detached): check out the one local branch that points at it rather than ask.
+  candidates=$(git -C "$root" for-each-ref --points-at HEAD --format='%(refname:lstrip=2)' refs/heads | grep -Fvx "$base" || true)
+  if [ -n "$candidates" ] && [ "$(printf '%s\n' "$candidates" | wc -l)" -eq 1 ]; then
+    branch=$candidates
+    printf 'open-pr: detached HEAD is at branch %s; checking it out\n' "$branch" >&2
+    git -C "$root" checkout -q "$branch" || fail "could not check out $branch (is it open in another worktree?)"
+  else
+    fail "detached HEAD and no single local branch points at it: pass --branch NAME to publish HEAD as that branch"
+  fi
+fi
+[ "$branch" != "$base" ] || fail "cannot open a pull request from the base branch"
+[ -z "$(git -C "$root" status --porcelain)" ] || fail "the worktree must be clean; commit or stash first"
 login=$(gh api user --jq .login)
 [ -n "$head_owner" ] || head_owner=$login
 
@@ -119,6 +130,11 @@ git -C "$root" fetch -q "$base_url" "$base"
 base_sha=$(git -C "$root" rev-parse FETCH_HEAD)
 # Keep origin/<base> current: test:pr and reviewers diff against it, and a rebase onto another remote leaves it stale.
 git -C "$root" update-ref "refs/remotes/origin/$base" "$base_sha" 2>/dev/null || true
+# A cloud session that started outside the repository folder missed the SessionStart hook, so its identity is still
+# the agent's: set the person's now (the script changes nothing outside a cloud session).
+case "$(git -C "$root" config user.email 2>/dev/null || true)" in
+  ''|*@anthropic.com) sh "$(dirname "$0")/set-git-identity.sh" >&2 || true ;;
+esac
 start_head=$(git -C "$root" rev-parse HEAD)
 if [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
   printf 'open-pr: rebasing onto %s/%s\n' "$repo" "$base" >&2

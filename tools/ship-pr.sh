@@ -10,7 +10,8 @@ Usage:
 
 It marks the pull request ready for review, adds the `ready to merge` label once (taking an old one off first,
 since only a new label starts the workflow), waits for the workflow's answer and prints it with the pull
-request's newest test:pr record. It exits 0 once the pull request is merged and 1 with the workflow's reason when
+request's newest test:pr record. It warns up front when a pull request that changes more than documents has no
+test:pr record yet (a tools-only change needs one too). It exits 0 once the pull request is merged and 1 with the workflow's reason when
 it is refused or nothing happens within the timeout (default 900 s). When the refusal says the branch is behind
 main or its head moved, and the checked-out branch is the pull request's with a clean tree, it rebases once with
 tools/open-pr.sh (a conflict aborts and is reported, a changed patch is never kept silently: the review and test:pr
@@ -88,6 +89,16 @@ if [ "$(printf '%s\n' "$pr_json" | jq -r .draft)" = true ]; then
     gh pr ready "$pr" --repo "$repo" >/dev/null ||
     fail "could not mark pull request $pr ready for review"
   printf 'ship-pr: marked pull request %s ready for review\n' "$pr"
+fi
+
+# Say up front what the gate will want: only a pull request of documents alone is exempt from the test:pr record,
+# a tools-only change included (that run takes seconds). A warning only; the workflow decides.
+if ! gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" 2>/dev/null |
+  jq -e 'any(.[][]; (.body // "") | startswith("<!-- test:pr record -->"))' >/dev/null 2>&1; then
+  if gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" 2>/dev/null | jq -r '.[][].filename' 2>/dev/null |
+    grep -Eqv '\.md$|^\.claude/skills/|^docs/'; then
+    printf 'ship-pr: warning: no test:pr record on this pull request and it changes more than documents; the merge will be refused until `npm run test:pr` (from game/, on the pushed head) has posted one\n' >&2
+  fi
 fi
 
 # The workflow answers with a comment; only comments newer than this one count.

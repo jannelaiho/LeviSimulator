@@ -22,8 +22,9 @@ wrong with it, not to confirm that it is fine. If you wrote any of it, stop and 
 
 ## Use the pr-review-toolkit agents
 
-The installed `pr-review-toolkit` plugin supplies the specialist reviewers. Run them as the review, in
-one parallel batch on the exact head, all on Opus, and do not add a second review pass on top:
+The installed `pr-review-toolkit` plugin supplies the specialist reviewers. A subagent cannot start subagents, so
+the thread itself (not a delegated reviewer) launches them with the Agent tool, in one parallel batch on the exact
+head, all on Opus. They are the independent review, and do not add a second review pass on top:
 
 - `pr-review-toolkit:code-reviewer`: always; it replaces any other single independent review.
 - `pr-review-toolkit:silent-failure-hunter` and `pr-review-toolkit:pr-test-analyzer`: only for risky PRs

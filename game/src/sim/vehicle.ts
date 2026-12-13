@@ -23,6 +23,7 @@ import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, intelOf, poli
 import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, roadCheckRate, searchPoints } from "./policeIntel";
 import { MASS, obbContact, resolve, type Body } from "./carPhysics";
 import { vehicleHooks } from "./vehicleHooks";
+import { towAccelScale, towLoad, towSpeedScale } from "./towLoad";
 import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash";
 import { CAR_IN, carTraits, onLakeIce, stepSnowCar } from "./snowCar";
 import { SKIS_KEY } from "./keyNames";
@@ -685,7 +686,9 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   const uphill = Math.max(0, (-(N.x * fx + N.z * fz) / Math.max(0.3, N.y)) * (vl < -0.2 ? -1 : 1));
 
   const wrecked = v.damage >= 100;
-  let maxV = wrecked ? 4 : sp.maxV;
+  // friends on the tow rope (src/tow) weigh a snowmobile down
+  const towed = v.kind === "snowmobile" ? towLoad.riders : 0;
+  let maxV = wrecked ? 4 : sp.maxV * towSpeedScale(towed);
   const mu = sp.offroad === "tank" ? 1 : v.kind === "snowmobile" ? 0.55 : onRoad ? 0.36 : onPiste ? 0.26 : 0.18;
   let resist = 0.12 + 0.0009 * vl * vl;
   if (deep && v.kind === "kicksled") {
@@ -735,7 +738,7 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
     if (vl < -0.4) {
       a = sp.brake * BRAKE_MUL;
       v.braking = true;
-    } else a = sp.accel * clamp(1 - vl / maxV, -1, 1);
+    } else a = sp.accel * towAccelScale(towed) * clamp(1 - vl / maxV, -1, 1);
   } else if (thr < -0.1) {
     if (vl > 0.4) {
       a = -sp.brake * BRAKE_MUL;

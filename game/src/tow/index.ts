@@ -5,14 +5,18 @@
  * Both sides learn of the tow from the skier's own state: mode "ski" + vcol TOW_TAG | driver id (wire.ts). The skier's
  * client pulls itself along a spring (rope.ts); nothing runs on the driver's client except drawing the rope, so a
  * reconnecting skier simply is not towed any more and a reconnecting driver finds the skier already on the line.
- * The rope slips if the driver is too fast, stops being on a snowmobile, or goes out of reach. No worker change.
+ * A rider on a sled or tube can take the rope too: the sled's own wire code then carries the driver (wire.ts towerOf).
+ * The driver's client counts the riders on its line and the snowmobile loses acceleration and top speed for each
+ * (sim/towLoad.ts). The rope slips if the driver is too fast, stops being on a snowmobile, or goes out of reach.
+ * No worker change.
  */
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { GRAB_MAX_SPEED, GRAB_R, MAX_TOWED, ROPE_SNAP, TOW_MAX_SPEED, hookOf, ropePull, type RopePull } from "./rope";
-import { towFromWire, towToWire } from "./wire";
+import { towToWire, towerOf } from "./wire";
+import { towLoad } from "../sim/towLoad";
 
 const MAX_ROPES = 6;
 const DRAW_RANGE = 160;
@@ -34,11 +38,14 @@ export class Tow {
   private readonly cand: Candidate = { id: -1, nick: "", x: 0, z: 0 };
   private readonly ropes: THREE.Line[] = [];
   private readonly ends: Float32Array[] = [];
+  private loadT = 0;
 
   constructor(
     scene: THREE.Scene,
     private readonly net: Net,
     private readonly getState: () => SimState,
+    /** the player sits on a sled of their own that a rope can take hold of */
+    private readonly sledding: () => boolean,
   ) {
     const mat = new THREE.LineBasicMaterial({ color: 0x2a2622 });
     for (let i = 0; i < MAX_ROPES; i++) {
@@ -53,18 +60,20 @@ export class Tow {
       this.ends.push(a);
     }
     net.towBits = () => (this.towing >= 0 ? towToWire(this.towing) : 0);
+    net.towDriver = () => this.towing;
     this.registerActions();
   }
 
   private canSki(s: SimState): boolean {
     const p = s.player;
-    // XC skis are left out: the tow code would replace their stride code on the wire
-    return p.mode === "ski" && !p.butt && !s.interior && !s.blackout && !s.stats.xcSkis;
+    if (p.mode !== "ski" || s.interior || s.blackout) return false;
+    // a sled keeps its own wire code and carries the tow in it; XC skis are left out: the tow code would replace their stride code
+    return p.butt ? this.sledding() : !s.stats.xcSkis;
   }
 
   private towedBy(driver: number): number {
     let n = 0;
-    for (const r of this.net.remotes.map.values()) if (r.cur?.mode === "ski" && towFromWire(r.cur.vcol) === driver) n++;
+    for (const r of this.net.remotes.map.values()) if (r.cur?.mode === "ski" && towerOf(r.cur.vcol) === driver) n++;
     return n + (this.towing === driver ? 1 : 0);
   }
 
@@ -92,26 +101,33 @@ export class Tow {
   }
 
   private registerActions(): void {
-    registerAction({
-      id: "tow:grab",
-      // above "Hop in" (PRIORITY.vehicle), which the rear zone would otherwise always lose to
-      priority: PRIORITY.vehicle + 10,
-      focus: "mobile",
-      label: (s) => {
-        if (this.towing >= 0 || !this.canSki(s)) return null;
-        const c = this.find(s);
-        return c ? `Grab ${c.nick}'s tow rope` : null;
-      },
-      aim: (s) => {
-        const c = this.find(s);
-        return c ? aimAt(s.player.x, s.player.z, s.player.yaw, c.x, c.z) : 0;
-      },
-      run: (s) => {
-        const c = this.find(s);
-        if (!c) return false;
-        this.towing = c.id;
-      },
-    });
+    // above "Hop in" (PRIORITY.vehicle), which the rear zone would otherwise always lose to; on a sled above "Get up"
+    for (const [id, priority] of [
+      ["tow:grab", PRIORITY.vehicle + 10],
+      ["tow:grab-sled", PRIORITY.seat + 10],
+    ] as const) {
+      const sled = id === "tow:grab-sled";
+      registerAction({
+        id,
+        priority,
+        focus: "mobile",
+        label: (s) => {
+          if (this.towing >= 0 || !this.canSki(s) || s.player.butt !== sled) return null;
+          const c = this.find(s);
+          return c ? `Grab ${c.nick}'s tow rope` : null;
+        },
+        aim: (s) => {
+          const c = this.find(s);
+          return c ? aimAt(s.player.x, s.player.z, s.player.yaw, c.x, c.z) : 0;
+        },
+        run: (s) => {
+          if (s.player.butt !== sled) return false;
+          const c = this.find(s);
+          if (!c) return false;
+          this.towing = c.id;
+        },
+      });
+    }
     registerAction({
       id: "tow:release",
       priority: PRIORITY.seat + 5,
@@ -125,6 +141,7 @@ export class Tow {
 
   /** on every fixed step before the sim: let go when the line cannot hold, else pull the skier along */
   tick(s: SimState, dt: number): void {
+    this.countLoad(dt);
     if (this.towing < 0) return;
     const p = s.player;
     const r = this.net.remotes.map.get(this.towing);
@@ -144,6 +161,15 @@ export class Tow {
     p.vz += this.pull.az * dt;
   }
 
+  /** how many riders hang on this player's line, a few times a second: the snowmobile feels them (sim/towLoad.ts) */
+  private countLoad(dt: number): void {
+    this.loadT -= dt;
+    if (this.loadT > 0) return;
+    this.loadT = 0.25;
+    const self = this.net.selfId;
+    towLoad.riders = self >= 0 && this.net.client.isOnline ? this.towedBy(self) : 0;
+  }
+
   /** draw a rope for every tow code in sight, whoever is towing whom */
   frame(): void {
     const s = this.getState();
@@ -156,7 +182,7 @@ export class Tow {
         const cur = r.cur;
         // vcol is a paint colour in other modes
         if (n >= MAX_ROPES || !r.visible || !cur || cur.mode !== "ski") continue;
-        const d = towFromWire(cur.vcol);
+        const d = towerOf(cur.vcol);
         if (d < 0) continue;
         const e = this.ends[n];
         if (d === self) {

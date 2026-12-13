@@ -128,6 +128,8 @@ export class Net {
   sledBits?: () => number;
   /** holding a snowmobile's tow rope: WireState.vcol code in mode "ski" (src/tow/wire.ts, TOW_TAG 0x400000), 0 = none */
   towBits?: () => number;
+  /** the driver whose tow rope a sled rider holds, or -1 (src/tow); the sled code carries it */
+  towDriver?: () => number;
   /** bus passenger / torch / sparkler / lying in the snow: JOIN_TAG 0x100000 code (src/bus/wire.ts), only when no other vcol code is set; 0 = none */
   joinBits?: () => number;
   onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw" | "shot", nick: string, ax: number, az: number, weapon: number, attacker?: number) => void;

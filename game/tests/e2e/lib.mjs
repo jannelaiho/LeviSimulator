@@ -294,6 +294,11 @@ export const buildChunks = (page) => page.evaluate(() => window.__levi?.world?.b
  * test about the creator (or a second page in one browser) does not call this; boot() does it with { seed: true }.
  */
 export async function seedCharacter(page, name = "Tester" + Math.floor(Math.random() * 900 + 100)) {
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("levi.airport.played", "1");
+    } catch {}
+  });
   await page.addInitScript((name) => {
     try {
       if (localStorage.getItem("levisim.chars.v1")) return;

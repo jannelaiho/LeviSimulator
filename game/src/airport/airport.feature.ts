@@ -15,6 +15,7 @@ import { prefs } from "../ui/prefs";
 import { TOUCH } from "../ui/device";
 import type { MenuEntry } from "../sim/items";
 import type { SimState } from "../sim";
+import { hotelStartBlock } from "../sim/hotelStart";
 import { BELT_RUN } from "./belt";
 import { invited, markInvited, markPlayed, playedArrival, showInvite } from "./invite";
 import { airportLayout, BELT_REACH, beltDistance, DESK_AT, DOORS_AT } from "./layout";
@@ -248,9 +249,18 @@ export default defineFeature(
       const titleEl = document.querySelector(".title");
       let inviteT = 0;
       ctx.onFrame("late", (fr) => {
+        // a fly-in request belongs to the start it was made for: a start that never asked (?meet, one already running) drops it
+        if (flyNext && ctx.playing()) flyNext = false;
         if ((inviteT -= fr.dt) > 0) return;
         inviteT = 0.5;
-        const want = !ctx.playing() && !playedArrival() && !!profiles.activeSave() && !!titleEl?.classList.contains("show");
+        // a trip saved since the arrival shipped has flown in already
+        if (!playedArrival() && profiles.activeSave()?.includes('"airport":')) markPlayed();
+        const want =
+          !ctx.playing() &&
+          !playedArrival() &&
+          !!profiles.activeSave() &&
+          !!titleEl?.classList.contains("show") &&
+          !document.querySelector(".pf-code.show, .overlay.help.show");
         if (want && !linked) {
           profiles.addTitleLink(FLY_KEY, "F", "Fly in to Kittilä airport", fly);
           linked = true;
@@ -271,6 +281,8 @@ export default defineFeature(
           const once = flyNext;
           flyNext = false;
           if (fresh ? prefs.spawnNear : !once) return false;
+          // the jump to the village strands a vehicle, a chase or a swim, as it would for the title's hotel start
+          if (!fresh && hotelStartBlock(s)) return false;
           if (!fresh) {
             // a saved trip flies in from wherever it was left: back to the village on foot first, by the hall's door
             if (s.player.mode === "ski") ctx.push({ type: "toggleSkis" });

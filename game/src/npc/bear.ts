@@ -387,6 +387,7 @@ export class Bears {
       b.phase = 0;
       b.rear = b.sit = b.roll = b.headYaw = b.headPitch = 0;
       b.swipeT = -1;
+      b.st = 0;
       b.meshes.root.scale.setScalar(clamp(scale, 0.6, 1.8));
     }
     const a = this.aims[i];
@@ -396,8 +397,10 @@ export class Bears {
     a.z = z;
     a.yaw = yaw;
     a.age = 0;
+    const next = BEAR_STATES[code] ?? "wander";
+    if (this.mirrors[i].state !== next) this.mirrors[i].st = 0;
     this.mirrors[i].v = v;
-    this.mirrors[i].state = BEAR_STATES[code] ?? "wander";
+    this.mirrors[i].state = next;
     return true;
   }
 

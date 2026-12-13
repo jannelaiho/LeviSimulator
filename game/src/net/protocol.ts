@@ -155,7 +155,7 @@ export const FX_NPCS = 16;
 export const FX_CROWD = 32;
 /** the client understands group phone calls ("invite" / "join"); the server announces it too, and only invites players who have it */
 export const FX_GROUPCALL = 64;
-/** the server takes the bear kind in "l" (needs FX_NPCS); an older one strikes the whole message, so a client sends bears only after it is announced */
+/** the server takes the bear kind in "l" (needs FX_NPCS); an older one clamps the kind to a take entry, so a client sends bears only after the server announced this bit */
 export const FX_BEARS = 128;
 export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS;
 /** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */

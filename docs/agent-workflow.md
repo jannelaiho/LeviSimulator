@@ -1,6 +1,6 @@
 # Issues, branches and commits for agents
 
-The detail behind steps 1, 3 and 4 of "How work flows" in [CLAUDE.md](../CLAUDE.md).
+The detail behind steps 1 to 3 and 6 of "How work flows" in [CLAUDE.md](../CLAUDE.md).
 
 ## Fewer tool calls
 
@@ -72,3 +72,22 @@ Every model call re-reads the whole context, so the number of calls drives cost 
 The `delete-merged-branch` workflow deletes an upstream branch on GitHub when its pull request merges, so agents do not delete or report remote branches (cloud sessions cannot push deletions anyway). Delete your local branch and worktree. A fork branch is
 left to its owner or GitHub's automatic cleanup. A branch with no commits for two weeks is either finished or
 deleted; say which in the pull request or to its owner. `pr-assets` is the one permanent branch besides `main`.
+
+## Feature flags
+
+- Unfinished features go behind an `…_ENABLED` constant in `game/src/flags.ts`, off by default. `main` must always be
+  releasable.
+- Do not flip another feature's flag in your branch. To try one, override it for your build
+  (`VITE_FLAGS=<name> npx vite build`, or `?flags=<name>` on the dev server) instead of editing the file.
+- A finished feature ships switched on. A feature branch ends with a commit that only flips its own flag, once the
+  branch is reviewed and its tests pass with the flag on (the `switch-on` skill). A flag stays off only when
+  something concrete makes the feature unfit to ship, and the pull request says what is missing.
+
+## Commits and decisions
+
+- Commits are atomic: one feature or fix each, and the tree type-checks at every commit.
+- Decide and keep going: when fairly sure which option is right, take it, say which and why, and carry on. Ask the
+  owner only about a step that cannot be undone or reaches outside the repository (a release, a workflow merge,
+  rewriting history, a message to someone) or a choice that changes what the task is for. Ask once, with your
+  recommended answer, and work on it while you wait unless the step is irreversible. If the owner does not
+  answer, park the task and pick up other work.

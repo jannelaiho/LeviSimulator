@@ -1,0 +1,26 @@
+# Running tests safely
+
+Read this before starting a browser script or `test:pr`. Which tests: [agent-testing.md](agent-testing.md); the gate:
+[agent-testing-pr.md](agent-testing-pr.md).
+
+Headless browsers are heavy on this game, and several agents may share one machine:
+
+- **Start every script that opens a browser through the gate:** `sh tests/e2e/gate.sh node my-look.mjs`. It
+  waits for one of a few machine-wide slots. The suite runner counts as one script; give it 2 or 3 workers.
+- Launch Chromium with `--use-angle=metal --ignore-gpu-blocklist --enable-gpu` on macOS; without them it
+  renders on the CPU.
+- Use `&lowgfx=1` unless you are judging looks. One browser per script; a multiplayer look opens its two or
+  three clients in that one browser. Always close it, and check nothing of yours is left running.
+- Test a frozen build (`npx vite build --outDir <your own directory>`), never a hot-reloading dev server and
+  never another checkout's `dist`.
+- Prove logic with a unit test where that shows the same thing.
+
+**Detached start.** A cloud shell call stops at 600000 ms, and a full `test:pr` can take longer. Start it detached from `game/` and wait for it in the same turn: `setsid npm run test:pr -- --log /tmp/test-pr.log > /tmp/test-pr.out 2>&1 &`, then block on the log with the `until grep` loop below, as often as it takes. Do not end the turn while it runs.
+
+**Script paths.** `game/tests/e2e/run.sh --one NAME GFX SCRIPT` takes SCRIPT relative to `game/tests/e2e/tests`, not to the repository root or `game/`.
+
+**One run at a time, and finish it before the turn ends.** A run that is still going when an agent's turn ends can be stopped with the session, which wastes the ten minutes. Run `test:pr` in the foreground with the longest shell timeout (600000 ms in a cloud session), its output in a log (`npm run test:pr -- --log /tmp/test-pr.log` prints only the stages and a closing summary of each stage, the failing tests and the record), and do not end the turn (a status reply included) until it has printed `test:pr: PASSED` or a failure. If the shell call times out before the run ends, block on the log in the foreground again, for example `timeout 590 sh -c 'until grep -q "^test:pr: \(PASSED\|.*FAILED\)" /tmp/test-pr.log; do sleep 15; done'`, as often as it takes. Never start a second run, or kill a runner, while one is going: two runs share one worker port and one memory limit, and killing a worker by pattern takes the other run's server down.
+
+**Waiting on background work:** wait on a process id (`while kill -0 $PID`) or a marker line in a log, always
+with a time limit. Never loop on `pgrep -f <pattern>`: the loop's own command line matches the pattern and
+it waits forever.

@@ -66,3 +66,25 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 Checks run locally on the pull request head and never deploy to production. Each merge to `main` deploys a preview
 (https://main-levi-simulator.rotsi.workers.dev, its own data) with `.github/workflows/preview.yml`, which builds but runs no tests:
 the release runs the checks locally on the commit it releases. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
+
+## Opening, reviewing and merging (the full steps)
+
+- Open the pull request as a draft, and push to it or change its title or body only with `tools/open-pr.sh`, which
+  keeps the `Closes #N` line the merge needs (a plain `git push` to the branch is not enough: use the tool again to
+  update it). Name an issue in words, not by number alone.
+- Once a review with no blocking findings is **posted on the pull request** with `tools/review-pr.sh post` and T1
+  has passed on the final head (`test:pr` posts its record on the pull request), run `tools/ship-pr.sh N --confirm`:
+  it marks it ready, adds the `ready to merge` label and waits for the workflow, which squash-merges it as one
+  commit titled with the pull request title plus ` (#N)`, so the title must be a `type: summary` subject. Merge only
+  that way or with `tools/merge-pr.sh`, never `gh pr merge` or the merge or rebase button, and without waiting for
+  another go-ahead (the `integrate` skill). A pull request that changes `.github/workflows/` is merged by the owner
+  in a daily batch.
+- Code is reviewed by someone who did not write it, with the `review` skill, before it is merged. An authoring
+  agent delegates to an independent review agent and never reviews its own work. Fix blocking findings and review
+  the fix. A review counts only once it is posted with `tools/review-pr.sh post` (it must carry the lines
+  `Verdict: no blocking findings` and `Independent agent review: …`); `ship-pr.sh` refuses without it, and `post`
+  refuses a review whose `## Independent review of <hash>` heading is not the current head. The reviewer writes the
+  review but does not post it: the author posts it. Documentation-only and agent-rules pull requests are exempt.
+- Anything a pull request did not try by hand goes in its "Not verified" section, one bullet per item, in words a
+  player can act on (device, input, second player); `tools/playtest-list.sh` gathers those from the pull requests
+  merged since the last published release. When the owner releases, the coordinator posts that list to them.

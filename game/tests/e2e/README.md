@@ -42,7 +42,7 @@ know is listed with the smoke set: add a `// covers:` line to the test that cove
 
 One run per stage: the runner runs a test that fails in the pool once more alone by itself (see "Flaky tests").
 Failed in the pool and passed alone means flaky: report it with its first run's output (`<test>.try1.log`) and delete
-the test or its flaky check in its own pull request (see `docs/agent-testing.md`); do not run it again to prove it. Run a test three times only when it failed alone.
+the test or its flaky check in its own pull request (see `docs/agent-testing-pr.md`); do not run it again to prove it. Run a test three times only when it failed alone.
 
 Failures main already has are listed in `tests/e2e/known-failures.txt` (see "Known failures on main"): the runner
 marks them and they do not fail the run, so do not run main again to check them.

@@ -32,6 +32,19 @@
       { "name": "SAVES", "class_name": "Saves" }
     ]
   },
+  // Worker Previews (`wrangler preview`, .github/workflows/preview.yml) take only the bindings listed here. These give
+  // each preview its own, empty Durable Object namespaces, so a preview never reads or writes production's rooms,
+  // feed, scores or saves. Keep this list in step with durable_objects above.
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        { "name": "ROOMS", "class_name": "Room" },
+        { "name": "FEED", "class_name": "Feed" },
+        { "name": "SCORES", "class_name": "Scores" },
+        { "name": "SAVES", "class_name": "Saves" }
+      ]
+    }
+  },
   // (scores) v3 adds the Scores class. Tags are applied in order and never edited once deployed: only ever append.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },

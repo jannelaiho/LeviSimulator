@@ -252,7 +252,12 @@ export class FrameLoop {
     phone.update(dt);
     social.update(dt, state, run.playing, paused || choice.isOpen || phone.isOpen);
     socialX?.update(dt, state, paused || !run.playing);
-    if (!drive.camera(state, pos, mouse, dt, this.clock, this.camBlocked))
+    // the selfie camera orbits the rider, so the vehicle chase camera steps aside while it is open
+    if (phone.selfie && state.player.mode === "drive" && this.g.camera.fov !== 65) {
+      this.g.camera.fov = 65;
+      this.g.camera.updateProjectionMatrix();
+    }
+    if (phone.selfie || !drive.camera(state, pos, mouse, dt, this.clock, this.camBlocked))
       rig.update(
         pos.x,
         pos.y + (host.get("ride").camLift() ?? 0) + host.get("join").camLift(),

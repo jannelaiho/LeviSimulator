@@ -151,6 +151,11 @@ const KIND_ICON: Record<string, string> = { bar: "🍺", club: "🪩", restauran
 const ARROWS = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
+/** Vehicles are fine: with the controls off the ride just coasts to a stop while the camera swings round. */
+function selfieMode(interior: unknown, mode: string): boolean {
+  return !!interior || mode === "walk" || mode === "ski" || mode === "lift" || mode === "drive";
+}
+
 export class Phone {
   private el: HTMLDivElement;
   private scr: HTMLDivElement;
@@ -444,7 +449,7 @@ export class Phone {
     if (s.blackout) return this.close();
     if (this.app === "selfie") {
       const m = s.player.mode;
-      if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") {
+      if (!selfieMode(s.interior, m)) {
         this.o.toast("Selfie over. Both hands needed for whatever this is.", "info");
         return this.show("home");
       }
@@ -823,8 +828,8 @@ export class Phone {
   private enterSelfie(): boolean {
     const s = this.o.getState();
     const m = s.player.mode;
-    if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") {
-      this.o.toast("Not now. Selfies at the wheel are how you end up on the news.", "bad");
+    if (!selfieMode(s.interior, m)) {
+      this.o.toast("Not now. Hands are busy.", "bad");
       return false;
     }
     if (!this.saved) this.saved = { pitch: this.o.rig.pitch, dist: this.o.rig.dist };

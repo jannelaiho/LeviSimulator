@@ -43,7 +43,7 @@ export default defineFeature("gameMenu", {
     const entries: Entry[] = [
       { label: "Resume", hint: "Esc", run: () => {} },
       { label: "Map", hint: "M", run: () => ctx.ui.toggleMap(true) },
-      { label: "Phone", hint: "O", run: () => press("KeyO") },
+      { label: "Phone", hint: "P", run: () => press("KeyO") },
       { label: "Controls", hint: "H", run: () => press("KeyH") },
       { label: "Settings", hint: "", run: () => document.querySelector<HTMLElement>(".snd-btn")?.click() },
       { label: "Back to the title", hint: "", run: () => profiles.onQuit?.() },

@@ -11,6 +11,8 @@ const CSS = `
 .snd-btn{position:fixed;left:16px;bottom:164px;z-index:60;width:34px;height:34px;border-radius:0;border:0;
   background:var(--plate);color:var(--paper);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 .snd-btn{opacity:.65;transition:opacity .2s}
+/* the title keeps its gear; over the map or the controls card it sat on top of the overlay */
+html:has(.overlay.show:not(.title):not(.loading)) .snd-btn{display:none}
 .snd-btn:hover,.snd-btn:focus-visible{background:var(--sign);color:var(--ink);opacity:1}
 .snd-btn svg{width:20px;height:20px}
 .snd-panel{position:fixed;left:16px;bottom:206px;z-index:60;min-width:240px;padding:12px 14px;background:var(--plate-solid);box-shadow:var(--mis);

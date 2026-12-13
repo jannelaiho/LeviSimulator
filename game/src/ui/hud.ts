@@ -1,7 +1,9 @@
 /** Heads-up display: clock, stats, speed, piste, prompt, toast feed. */
 import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
+import { promptHtml } from "./promptHtml";
 import { stripEmoji } from "./theme";
+import { TOUCH } from "./device";
 import { backAt, joinAt, nextAt } from "./toastQueue";
 import { sledSim } from "../sledhill/simHook";
 
@@ -145,7 +147,7 @@ export class Hud {
     this.placeToasts();
     if (this.chatOpen) prompt = "";
     if (prompt) {
-      setHTML(this.prompt, promptHtml(prompt));
+      setHTML(this.prompt, promptHtml(prompt, !TOUCH));
       this.prompt.style.display = "block";
       this.prompt.style.opacity = "1";
       this.promptOff = 0;
@@ -301,13 +303,6 @@ export class Hud {
 
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
 const lesserWait = (): boolean => choiceUp() || !!document.querySelector(".ph.show");
-
-const KEY_RE = /^(Hold )?([A-Z0-9]|Space|Shift|Esc|Enter|Tab|Backspace|Click|LMB|RMB|[←→↑↓]|[A-Z] ?\/ ?[A-Z])$/;
-function promptHtml(p: string): string {
-  return stripEmoji(p)
-    .replace(/<b>([^<]*)<\/b>/g, (m, t: string) => (KEY_RE.test(t) ? m : `<strong>${t}</strong>`))
-    .replace(/<\/b>:/g, '</b><i class="kc-sep">:</i>');
-}
 
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

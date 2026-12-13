@@ -249,6 +249,12 @@ export class SledHill {
     return !!this.ride;
   }
 
+  /** riding a sled of one's own, past the start gate: the tow rope (src/tow) can take hold of it */
+  get towable(): boolean {
+    const r = this.ride;
+    return !!r && r.behind == null && !r.hold;
+  }
+
   private nearRack(s: SimState, r = 3.2): boolean {
     const p = toWorld(RACK.s, RACK.u);
     return Math.hypot(s.player.x - p.x, s.player.z - p.z) < r;
@@ -1109,7 +1115,9 @@ export class SledHill {
     const r = this.ride;
     if (r && p.mode === "ski" && p.butt) {
       if (r.behind != null) return sledToWire({ kind: 0, passenger: true, driver: r.behind });
+      const towedBy = this.o.net.towDriver?.() ?? -1;
       return sledToWire({
+        towedBy,
         kind: r.sled.kind,
         brake: r.ctl.brake > 0.3,
         flat: r.ctl.flat,

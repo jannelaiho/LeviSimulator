@@ -19,7 +19,8 @@ export const tickPunchHold = (g: Game, dt: number): void => {
 
 /** Wires the keyboard and mouse to the game: presses, releases and the hold-to-haymaker punch. */
 export const bindInput = (g: Game): void => {
-  const { run, controls, wheels, phone, choice, map, help, host, net, social, quests, keys, promptFade, brawl, drive, commands } = g;
+  const { run, controls, phone, choice, map, help, host, net, social, quests, keys, promptFade, brawl, drive, commands } = g;
+  const wheels = host.get("wheels");
   controls.onPress = (code, e) => {
     const { state } = run;
     if (!run.playing) return;
@@ -113,4 +114,4 @@ export const bindInput = (g: Game): void => {
 };
 
 /** Jumping is held off while a menu, the phone or a wheel is up, or before the trip has started. */
-export const jumpBlocked = (g: Game): boolean => !g.run.playing || overlayOpen(g) || g.wheels.isOpen;
+export const jumpBlocked = (g: Game): boolean => !g.run.playing || overlayOpen(g) || g.host.get("wheels").isOpen;

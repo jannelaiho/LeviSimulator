@@ -73,6 +73,13 @@ export class RemoteHelis {
           this.drop(id, s);
           continue;
         }
+        // parked: on its skids, level, wherever the last pose left it
+        const g = s.heli.group;
+        if (s.air > 0.3) {
+          g.position.y -= s.air;
+          g.rotation.set(0, g.rotation.y, 0, "YXZ");
+          s.air = 0;
+        }
       }
       s.heli.spin(dt, s.rpm);
     }

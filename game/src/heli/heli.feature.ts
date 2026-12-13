@@ -289,8 +289,8 @@ export default defineFeature("heli", {
           if (!e.id.startsWith(ROW)) return false;
           const s = ctx.state();
           if (!nearPad(s, 6) || run) return true;
-          if (lent) ctx.toast("The helicopter is out. The pilot points at the sky.", "bad");
-          else if (e.id === `${ROW}fly`) handle.selfFly?.start(s);
+          if (lent) return true;
+          if (e.id === `${ROW}fly`) handle.selfFly?.start(s);
           else if (s.stats.money < FARE.pad) ctx.toast(`The pilot wants €${FARE.pad}. You do not have it.`, "bad");
           else fly(s, "pad");
           return true;
@@ -301,7 +301,8 @@ export default defineFeature("heli", {
       registerAction({
         id: "heli:pad",
         priority: PRIORITY.door,
-        label: (s) => (!run && nearPad(s) && s.player.mode === "walk" && s.player.grounded && !hurt(s) ? "Helicopter to the fell top" : null),
+        // while it is out on a rented flight the pad has nothing to offer
+        label: (s) => (!run && !lent && nearPad(s) && s.player.mode === "walk" && s.player.grounded && !hurt(s) ? "Helicopter to the fell top" : null),
         run: () =>
           ctx.ui.openCounter(
             "Levi Helipad",

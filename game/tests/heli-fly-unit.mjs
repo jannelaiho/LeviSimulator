@@ -3,7 +3,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export { MODES, validState, xcSafe } from "./src/net/protocol.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -44,7 +44,9 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(f.pitch < -0.1 && f.pitch >= -m.MAX_TILT, "the nose dips going forward");
   const yaw0 = f.yaw;
   fly(f, { fwd: 1, turn: 1, lift: 0 }, flat(), 1);
-  check(f.yaw > yaw0 + 0.3 && f.roll > 0.05, "turning right turns the heading and banks it");
+  check(f.yaw < yaw0 - 0.3 && f.roll > 0.05, "turning right lowers the yaw, as everywhere in the game, and banks it right side down");
+  const fx = -Math.sin(f.yaw);
+  check(fx > 0.25, "after turning right from north it heads east");
   fly(f, STILL, flat(), 15);
   check(Math.hypot(f.vx, f.vz) < 1, "let go, it slows to a hover");
   const seen = fly(f, { fwd: 0, turn: 0, lift: -1 }, flat(), 6);
@@ -80,6 +82,17 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
 }
 
 {
+  // a roof 20 m up under a hovering helicopter: sinking stops on it, not inside it
+  const roof = (x, y) => Math.abs(x) < 50 && y < 120;
+  const f = m.newFlight(0, 100, 0, 0);
+  f.rpm = 1;
+  f.landed = false;
+  f.y = 140;
+  const seen = fly(f, { fwd: 0, turn: 0, lift: -1 }, flat(100, roof), 8);
+  check(seen.has("bump") && f.y >= 119 && !seen.has("crash"), `sinking onto a roof stops on top (${f.y.toFixed(1)} m)`);
+}
+
+{
   const f = m.newFlight(0, 100, 0, 0);
   f.rpm = 1;
   fly(f, UP, flat(), 120);
@@ -87,7 +100,7 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   const g = m.newFlight(1990, 100, 0, -Math.PI / 2);
   g.rpm = 1;
   fly(g, { fwd: 1, turn: 0, lift: 0.4 }, flat(), 5);
-  check(g.x <= 2000, "it stays inside the world");
+  check(g.x === 2000 && g.vx === 0, "it stops at the world's edge");
 }
 
 // the wire code: tagged, round-trips, never an XC code, so today's server passes it through unchanged
@@ -96,12 +109,26 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   const v = m.heliToWire(-0.2, 0.15, 1);
   check((v & m.HELI_TAG_MASK) === m.HELI_TAG && v <= 0xffffff && !(v & (1 << 23)), "the code is a 24-bit HELI_TAG without the XC bit");
   check(m.heliFromWire(v, w) && Math.abs(w.pitch + 0.2) < 0.03 && Math.abs(w.roll - 0.15) < 0.03 && w.rpm === 1, "pitch, roll and rotor speed round-trip");
-  m.heliToWire(-5, 5, 0.5);
   check(
     m.heliFromWire(m.heliToWire(-5, 5, 0.5), w) && w.pitch < 0 && w.roll > 0 && Math.abs(w.rpm - 4 / 7) < 1e-9,
     "out-of-range tilt clamps instead of wrapping",
   );
-  check(!m.heliFromWire(0x500000, w) && !m.heliFromWire(0x600000, w) && !m.heliFromWire(0, w), "other codes are not a helicopter");
+  const others = [0, 0x100000, 0x400000, 0x500000, 0x600000, 0x700000, m.joinToWire(3, 40), m.TOW_TAG | (12 << 8), 1 << 23];
+  check(
+    others.every((o) => !m.heliFromWire(o, w)),
+    "other features' codes are not a helicopter",
+  );
+  // what today's clients make of it: no reindeer, sled, tow, bus, climb or XC code, so they draw a player
+  check(
+    !m.mountFromWire(v) &&
+      !m.sledFromWire(v) &&
+      m.towFromWire(v) === -1 &&
+      m.towerOf(v) === -1 &&
+      !m.joinFromWire(v) &&
+      !m.climbFromWire(v) &&
+      !m.xcFromWire(v),
+    "the existing decoders all ignore the helicopter code",
+  );
   const walk = m.MODES.indexOf("walk");
   const st = m.validState([100, 5000, 100, 0, walk, 0, 0, 0, 0, 0, v, ""]);
   check(st && st[10] === v, "the server's validation passes the code through in mode walk");

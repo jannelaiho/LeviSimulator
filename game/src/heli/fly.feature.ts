@@ -62,6 +62,9 @@ const CLEAR_ABOVE_M = 40;
 const HINT_FLY = "<b>W</b> <b>S</b> speed · <b>A</b> <b>D</b> turn · <b>Space</b> climb · <b>Shift</b> sink";
 const HINT_LANDED = "<b>Space</b> lift off · <b>E</b> get out";
 const HINT_SPOOL = "The rotors are winding up…";
+const HINT_LAND_FIRST = "Land first. It is a long way down.";
+/** seconds the land-first line shows after Get out is pressed in the air */
+const LAND_FIRST_S = 3;
 /** one pad for the whole flight: swapping buttons under a held finger would leave its key held */
 const PAD = [
   { code: "Space", label: "Up" },
@@ -99,7 +102,10 @@ export default defineFeature("heliFly", {
     const model = buildHelicopter();
     model.group.visible = false;
     ctx.world.root.add(model.group);
+    const prevBits = net.mountBits;
     ctx.onDispose(() => {
+      net.mountBits = prevBits;
+      if (pad) touchPad.release("heliFly");
       remoteMount.pose = prevPose;
       remote.clear();
       remote.root.removeFromParent();
@@ -113,6 +119,7 @@ export default defineFeature("heliFly", {
     let engine = true;
     let flownT = 0;
     let landedT = 0;
+    let landFirstUntil = 0;
     let camDist = 0;
     let pad = false;
     const stick: Stick = { fwd: 0, turn: 0, lift: 0 };
@@ -166,6 +173,11 @@ export default defineFeature("heliFly", {
     function start(s: SimState): boolean {
       if (flight || heliPad.riding || !heliPad.padPose) return false;
       if (s.player.mode !== "walk" || s.interior) return false;
+      // a carried sled owns the same wire field, so others would see the sled and no helicopter
+      if (net.sledBits?.()) {
+        ctx.toast("The pilot eyes your sled. “That stays on the ground.”", "bad");
+        return false;
+      }
       if (s.stats.intox > SOBER_MAX) {
         ctx.toast("The pilot sniffs the air. “Not today. The scenic flight has a seat for you.”", "bad");
         return false;
@@ -178,7 +190,6 @@ export default defineFeature("heliFly", {
       const p = heliPad.padPose;
       heliPad.lend(true);
       board(s, newFlight(p.x, p.y, p.z, p.yaw));
-      ctx.toast("“Collective up, nose down, don't touch the red one.” The keys are yours.", "good");
       return true;
     }
 
@@ -199,13 +210,7 @@ export default defineFeature("heliFly", {
       parked = f;
       if (!s || how === "lost") return;
       const side = f.yaw + Math.PI / 2;
-      const at = settleOn(world, f.x + Math.sin(side) * 3.2, f.z + Math.cos(side) * 3.2) ?? [f.x + Math.sin(side) * 3.2, f.z + Math.cos(side) * 3.2];
-      const p = s.player;
-      p.x = at[0];
-      p.z = at[1];
-      p.y = ground(at[0], at[1]);
-      p.vx = p.vy = p.vz = 0;
-      p.grounded = true;
+      putDown(s, f.x + Math.sin(side) * 3.2, f.z + Math.cos(side) * 3.2);
       if (how === "crash") {
         f.rpm = 0;
         const bill = Math.min(REPAIR_BILL, Math.max(0, s.stats.money));
@@ -214,6 +219,18 @@ export default defineFeature("heliFly", {
         ctx.toast(`The skids are a new shape now. The company bills you €${bill}.`, "bad");
       }
       ctx.rig.snap();
+    }
+
+    /** stands the player on open ground near x, z (settleOn steps clear of buildings and trees) */
+    function putDown(s: SimState, x: number, z: number): void {
+      const at = settleOn(world, x, z);
+      const p = s.player;
+      p.x = at ? at[0] : x;
+      p.z = at ? at[1] : z;
+      p.y = ground(p.x, p.z);
+      p.vx = p.vy = p.vz = 0;
+      p.airTime = 0;
+      p.grounded = true;
     }
 
     function pinPlayer(s: SimState): void {
@@ -255,10 +272,7 @@ export default defineFeature("heliFly", {
         // a save from mid-flight: put the player down on the ground under where they were
         if (marked.heliFlight) {
           delete marked.heliFlight;
-          s.player.y = ground(s.player.x, s.player.z);
-          s.player.airTime = 0;
-          s.player.vy = 0;
-          s.player.grounded = true;
+          putDown(s, s.player.x, s.player.z);
         }
         return;
       }
@@ -268,7 +282,11 @@ export default defineFeature("heliFly", {
         // something else took the player (a teleport, the police, a blackout): the helicopter sets down unflown
         flight.x = pin.x;
         flight.z = pin.z;
-        return leave(s, "lost");
+        const teleported = Math.hypot(p.x - pin.x, p.z - pin.z) > MOVED_M || Math.abs(p.y - pin.y) > MOVED_M;
+        leave(s, "lost");
+        // still where the seat was (a blackout, a change of mode): down with the helicopter, not a fall from the sky
+        if (!teleported && !s.interior) putDown(s, p.x, p.z);
+        return;
       }
       const r = stepFlight(flight, stick, probes, t.dt, engine);
       if (r === "crash") return leave(s, "crash");
@@ -294,6 +312,7 @@ export default defineFeature("heliFly", {
           label: (s) => (!flight || s !== bound ? null : key === "E" && flight.landed ? "Get out" : ""),
           run: (s) => {
             if (key === "E" && flight?.landed) leave(s, "out");
+            else if (key === "E") landFirstUntil = performance.now() + LAND_FIRST_S * 1000;
             return true;
           },
         }),
@@ -342,6 +361,7 @@ export default defineFeature("heliFly", {
     ctx.onPromptOverride((s) => {
       if (!flight || s !== bound) return null;
       if (flight.rpm < LIFT_RPM) return HINT_SPOOL;
+      if (performance.now() < landFirstUntil) return HINT_LAND_FIRST;
       if (TOUCH) return "";
       if (flight.landed) return landedT < HINT_S ? HINT_LANDED : "";
       return flownT < HINT_S ? HINT_FLY : "";

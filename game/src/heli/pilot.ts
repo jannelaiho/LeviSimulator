@@ -104,7 +104,8 @@ export function stepFlight(f: Flight, stick: Stick, p: Probes, dt: number, engin
     f.landed = false;
   }
 
-  f.yawRate += (turn * TURN - f.yawRate) * ease(TURN_K, dt);
+  // the game's yaw turns left as it grows, so a right stick lowers it
+  f.yawRate += (-turn * TURN - f.yawRate) * ease(TURN_K, dt);
   f.yaw += f.yawRate * dt;
   const want = fwd >= 0 ? fwd * MAX_FWD : fwd * MAX_BACK;
   const hx = -Math.sin(f.yaw);
@@ -120,7 +121,7 @@ export function stepFlight(f: Flight, stick: Stick, p: Probes, dt: number, engin
   tilt(
     f,
     -clamp(fwd * 0.2 + (along / MAX_FWD) * 0.12, -MAX_TILT, MAX_TILT),
-    clamp(f.yawRate * Math.min(1, Math.abs(along) / 15) * 0.4, -MAX_TILT, MAX_TILT),
+    clamp(-f.yawRate * Math.min(1, Math.abs(along) / 15) * 0.4, -MAX_TILT, MAX_TILT),
     dt,
   );
 
@@ -140,7 +141,9 @@ export function stepFlight(f: Flight, stick: Stick, p: Probes, dt: number, engin
     f.x = ox;
     f.z = oz;
     f.vx = f.vz = 0;
-    f.y = Math.max(ny, p.heightAt(ox, oz));
+    // sinking onto a roof or the treetops stops it there, rather than settling it inside them
+    if (!p.blocked(ox, ny, oz)) f.y = Math.max(ny, p.heightAt(ox, oz));
+    else f.vy = Math.max(f.vy, 0);
     return "bump";
   }
   const g = p.heightAt(f.x, f.z);

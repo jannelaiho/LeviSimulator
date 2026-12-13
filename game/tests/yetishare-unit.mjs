@@ -58,8 +58,9 @@ const host = () => ({
     this.ev.lair.lurking = false;
     this.ev.pose = { ...p };
   },
-  drop() {
+  drop(over) {
     this.dropped++;
+    this.lastOver = over;
     this.ev = null;
     this.mirror = false;
   },
@@ -218,6 +219,7 @@ a.share.ev = 0;
 a.host.mirror = false;
 tickAll(1);
 ok(b.share.role === "mirror" && b.host.dropped === dropped0 + 1 && near(b.host.ev.lair.x, -500), "a lower id's event replaces a higher id's: " + b.share.role);
+ok(b.host.lastOver === false, "losing to another event is not the event ending");
 ok(b.host.fresh >= 2, "and is heard of as a new rumour");
 
 // an owner who goes offline keeps their creature; the copy does too

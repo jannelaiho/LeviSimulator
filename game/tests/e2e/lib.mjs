@@ -294,6 +294,11 @@ export const buildChunks = (page) => page.evaluate(() => window.__levi?.world?.b
  * test about the creator (or a second page in one browser) does not call this; boot() does it with { seed: true }.
  */
 export async function seedCharacter(page, name = "Tester" + Math.floor(Math.random() * 900 + 100)) {
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("levi.airport.played", "1");
+    } catch {}
+  });
   await page.addInitScript((name) => {
     try {
       if (localStorage.getItem("levisim.chars.v1")) return;
@@ -397,6 +402,12 @@ export async function leaveAirport(page) {
 }
 export async function boot(page, { query = "", online = false, seed = false, airport = false } = {}) {
   query = debugQuery(query);
+  // a saved trip's title offers the airport arrival in a card that covers Play: tests have already "flown in"
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("levi.airport.played", "1");
+    } catch {}
+  });
   if (seed) await seedCharacter(page);
   await page.goto(`${BASE}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);

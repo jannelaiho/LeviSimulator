@@ -61,8 +61,8 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   if (!TOUCH) setTimeout(() => void renderer.compileAsync?.(scene, camera).catch(() => {}), 1500);
   controls.lock();
   net.start();
-  // a brand-new trip may start at Kittilä airport, which welcomes the player to Levi when they leave it
-  const atAirport = !loaded && !MEET_START && !!g.host.maybe("airport")?.arrive(state);
+  // a brand-new trip, or a saved one flying in from the title, starts at Kittilä airport, which welcomes the player to Levi on leaving
+  const atAirport = !MEET_START && !!g.host.maybe("airport")?.arrive(state, !loaded);
   if (!run.hotelStart && !atAirport) g.host.get("spawnNear").begin();
   if (atAirport) hud.toast({ text: "Flight landed. Kittilä airport, 15 km from Levi.", kind: "info" });
   else if (!loaded) {

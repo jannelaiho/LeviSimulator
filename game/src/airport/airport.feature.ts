@@ -15,7 +15,9 @@ import { prefs } from "../ui/prefs";
 import { TOUCH } from "../ui/device";
 import type { MenuEntry } from "../sim/items";
 import type { SimState } from "../sim";
+import { hotelStartBlock } from "../sim/hotelStart";
 import { BELT_RUN } from "./belt";
+import { invited, markInvited, markPlayed, playedArrival, showInvite } from "./invite";
 import { airportLayout, BELT_REACH, beltDistance, DESK_AT, DOORS_AT } from "./layout";
 import {
   AIRPORT_ID,
@@ -34,8 +36,11 @@ import {
 } from "./model";
 
 export interface Airport {
-  /** Starts a brand-new trip in the arrivals hall. False when it does not (a "Near players" start). */
-  arrive(s: SimState): boolean;
+  /**
+   * Called as every trip starts: a brand-new trip (`fresh`) starts in the arrivals hall, and so does a saved trip the
+   * player chose to fly in on from the title. False when the trip starts in Levi as before.
+   */
+  arrive(s: SimState, fresh: boolean): boolean;
   /** the ways into Levi offered at the doors, in order; another feature may push one */
   rides: Ride[];
   /** what became of this trip's bag, or null for a trip that did not start at the airport */
@@ -232,9 +237,57 @@ export default defineFeature(
         }),
       );
 
+      // players with a trip already: one big invite on the title, then a small link until they have flown in once
+      let flyNext = false;
+      const FLY_KEY = "KeyF";
+      const fly = () => {
+        flyNext = true;
+        profiles.playActive();
+      };
+      let linked = false;
+      let closeInvite: (() => void) | null = null;
+      const titleEl = document.querySelector(".title");
+      let inviteT = 0;
+      ctx.onFrame("late", (fr) => {
+        // a fly-in request belongs to the start it was made for: a start that never asked (?meet, one already running) drops it
+        if (flyNext && ctx.playing()) flyNext = false;
+        if ((inviteT -= fr.dt) > 0) return;
+        inviteT = 0.5;
+        // a trip saved since the arrival shipped has flown in already
+        if (!playedArrival() && profiles.activeSave()?.includes('"airport":')) markPlayed();
+        const want =
+          !ctx.playing() &&
+          !playedArrival() &&
+          !!profiles.activeSave() &&
+          !!titleEl?.classList.contains("show") &&
+          !document.querySelector(".pf-code.show, .overlay.help.show");
+        if (want && !linked) {
+          profiles.addTitleLink(FLY_KEY, "F", "Fly in to Kittilä airport", fly);
+          linked = true;
+        } else if (!want && linked && (playedArrival() || ctx.playing())) {
+          profiles.removeTitleLink(FLY_KEY);
+          linked = false;
+        }
+        if (want && !invited() && !closeInvite) {
+          markInvited();
+          closeInvite = showInvite(ctx.app, fly, () => {});
+        }
+      });
+      ctx.onDispose(() => closeInvite?.());
+      leaveFns.push(() => markPlayed());
+
       const api: Airport = {
-        arrive(s) {
-          if (prefs.spawnNear) return false;
+        arrive(s, fresh) {
+          const once = flyNext;
+          flyNext = false;
+          if (fresh ? prefs.spawnNear : !once) return false;
+          // the jump to the village strands a vehicle, a chase or a swim, as it would for the title's hotel start
+          if (!fresh && hotelStartBlock(s)) return false;
+          if (!fresh) {
+            // a saved trip flies in from wherever it was left: back to the village on foot first, by the hall's door
+            if (s.player.mode === "ski") ctx.push({ type: "toggleSkis" });
+            ctx.push({ type: "teleport", x: spawn.x, z: spawn.z, yaw: 0 });
+          }
           (s as WithAirport).airport = newAirport(Date.now());
           arriving = s;
           arriveT = 0;

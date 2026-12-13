@@ -512,6 +512,20 @@ export class Profiles {
     this.render();
   }
 
+  /** Takes a title link away again; true when there was one. */
+  removeTitleLink(code: string): boolean {
+    const i = this.links.findIndex((l) => l.code === code);
+    if (i < 0) return false;
+    this.links.splice(i, 1);
+    this.render();
+    return true;
+  }
+
+  /** Starts the active character's trip as the Play / Continue button does (src/airport's invite). */
+  playActive(): void {
+    this.play();
+  }
+
   private runLink(i: number): void {
     const l = this.links[i];
     if (!l) return;
@@ -549,7 +563,10 @@ export class Profiles {
    *  Capture phase on window: the box itself swallows keys (guard) so they never reach the game. */
   private wireTitleKeys(): void {
     const titleUp = () =>
-      this.titleEl.classList.contains("show") && !this.playing && !this.creator.isOpen && !document.querySelector(".pf-code.show, .overlay.help.show");
+      this.titleEl.classList.contains("show") &&
+      !this.playing &&
+      !this.creator.isOpen &&
+      !document.querySelector(".pf-code.show, .overlay.help.show, .air-invite");
     addEventListener(
       "keydown",
       (e) => {

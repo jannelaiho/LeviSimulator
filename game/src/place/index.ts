@@ -1,6 +1,7 @@
 /**
  * The place the game is set in, read from places/<id>/place.json (the same file the world-data tools read).
- * Pure data: no DOM, so the Worker bundles it too. The build picks the place; today only Levi exists.
+ * Pure data: no DOM, so the Worker bundles it too. A build for another place (PLACE=<id>, see vite.config.ts) defines
+ * __PLACE__; without it the bundle holds Levi.
  */
 import levi from "../../../places/levi/place.json" with { type: "json" };
 
@@ -16,4 +17,7 @@ export interface Place {
   playSize: number;
 }
 
-export const place: Place = { ...levi, playSize: levi.area.playSize };
+declare const __PLACE__: (Omit<Place, "playSize"> & { area: { playSize: number } }) | undefined;
+
+const chosen = typeof __PLACE__ === "undefined" ? levi : __PLACE__;
+export const place: Place = { ...chosen, playSize: chosen.area.playSize };

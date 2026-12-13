@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import { eagerModules } from "./eagerModules.ts";
 import { flagsOverride } from "./flagsOverride.ts";
-import place from "../places/levi/place.json" with { type: "json" };
+import { placeJson as place } from "./placeConfig.ts";
 
 // The groups split the start-up code for parallel downloads and long-term caching. Higher-priority groups
 // claim their modules before lower-priority groups, keeping related code together without creating
@@ -12,6 +12,8 @@ const only = (re: RegExp) => (id: string) => eager.isEager(id) && re.test(id);
 const dir = (...d: string[]) => only(new RegExp(`[\\\\/]src[\\\\/](${d.join("|")})[\\\\/.]`));
 
 export default defineConfig({
+  // src/place reads this when set, so PLACE=<id> builds the client for another place
+  define: place.id === "levi" ? {} : { __PLACE__: JSON.stringify(place) },
   // Dev and local test builds only: a plain `npm run build` leaves src/flags.ts as written.
   plugins: [
     flagsOverride(),

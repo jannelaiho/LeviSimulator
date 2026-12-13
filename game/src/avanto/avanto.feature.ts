@@ -60,9 +60,8 @@ export default defineFeature("avanto", {
     let joinLabel = "";
     /** when the host last sent its open, to resend it while the dare can be joined */
     let openT = 0;
-    /** a climb-out the quest rate limit held back, retried until it goes (it ends the friends' wait) */
-    let doneRetry: number[] | null = null;
-    let doneUntil = 0;
+    /** joins and climb-outs the quest rate limit held back, retried for a few seconds (friends wait on them) */
+    const retry: { op: string; data: number[]; until: number }[] = [];
     let text = "";
     let shownSec = -1;
     let shownLeft = -1;
@@ -82,6 +81,10 @@ export default defineFeature("avanto", {
     const shared = (): boolean => MINIGAME_SHARE_ENABLED && net.client.isOnline && net.selfId > 0;
     const now = (): number => performance.now() / 1000;
     const send = (op: string, data: number[]): boolean => shared() && net.sendQuest(op, AVANTO_QID, data);
+    const sendSure = (op: string, data: number[]): void => {
+      // behind anything still held back, so a climb-out never arrives before its join
+      if ((retry.length > 0 || !send(op, data)) && shared()) retry.push({ op, data, until: now() + 5 });
+    };
     const inRoom = (id: number, room: string): boolean => net.remotes.map.get(id)?.cur?.interior === room;
     // a friend who left the room or the game while in the water counts as out (after anyone still in the water)
     let goneAt = 0;
@@ -106,10 +109,7 @@ export default defineFeature("avanto", {
       dare = null;
       interiors.plungeHold = false;
       setBlur(0);
-      if (party && party.friends.size > 0 && !send("done", [party.host, party.run, tenths(d.t)]) && shared()) {
-        doneRetry = [party.host, party.run, tenths(d.t)];
-        doneUntil = now() + 5;
-      }
+      if (party) sendSure("done", [party.host, party.run, tenths(d.t)]);
       if (quiet) {
         party = null;
         return;
@@ -150,12 +150,11 @@ export default defineFeature("avanto", {
         // a new dare forgets the last one, even one still waiting for friends to climb out
         settle = null;
         party = null;
-        doneRetry = null;
         if (joinable(heard, room, now())) {
           party = heard;
           heard = null;
           dare = startDare(party.seed, x, z, now() - party.at);
-          send("join", [party.host, party.run]);
+          sendSure("join", [party.host, party.run]);
         } else {
           const seed = wireSeed(s.rng);
           dare = startDare(seed, x, z);
@@ -194,7 +193,7 @@ export default defineFeature("avanto", {
         goneAt = dare ? dare.t : (settle?.t ?? 0) + 0.1;
         party.friends.forEach(dropGone);
       }
-      if (doneRetry && (send("done", doneRetry) || now() > doneUntil)) doneRetry = null;
+      if (retry.length > 0 && (send(retry[0].op, retry[0].data) || now() > retry[0].until)) retry.shift();
       // the host repeats the open while it can be joined, for a friend who walked in after it or missed it
       if (dare && party && party.host === net.selfId && now() - party.at <= JOIN_S - 1 && now() - openT >= OPEN_EVERY) {
         openT = now();

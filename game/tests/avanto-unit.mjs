@@ -143,7 +143,10 @@ const V = M.validAvanto;
 const at = (interior) => [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, interior];
 const sauna = at("v44");
 ok(V("open", [5, 1, seed], 5, sauna) && !V("open", [5, 1, seed], 6, sauna), "only the host opens a dare");
-ok(V("open", [5, 1, seed, 40], 5, sauna) && !V("open", [5, 1, seed, -1], 5, sauna) && !V("open", [5, 1, seed, 1, 1], 5, sauna), "a resent open carries its age in range");
+ok(
+  V("open", [5, 1, seed, 40], 5, sauna) && !V("open", [5, 1, seed, -1], 5, sauna) && !V("open", [5, 1, seed, 1, 1], 5, sauna),
+  "a resent open carries its age in range",
+);
 ok(V("join", [5, 1], 6, sauna) && !V("join", [5, 1], 5, sauna) && !V("join", [5, 1, 0], 6, sauna), "others join, with no extra values");
 ok(V("done", [5, 1, 600], 5, sauna) && V("done", [5, 1, 0], 6, sauna), "anyone in the dare climbs out");
 ok(

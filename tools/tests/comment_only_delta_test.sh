@@ -59,6 +59,10 @@ check 'uppercase ts directive' 1 sed_i '3a\
 check 'operator continuation line' 1 sed_i 's/\* 3/* 4/' a.ts
 check 'shell comment' 1 sed_i '2a\
 # note' s.sh
+check 'new markdown file' 1 sh -c 'printf "more\n" >new.md'
+check 'deleted markdown file' 1 git rm -q d.md
+check 'no-side-effects directive' 1 sed_i '3a\
+// __NO_SIDE_EFFECTS__' a.ts
 check 'agent rules' 1 sed_i 's/rules/other rules/' CLAUDE.md
 check 'new file' 1 sh -c 'printf "// c\n" >new.ts'
 check 'deleted file' 1 git rm -q a.ts

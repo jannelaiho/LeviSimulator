@@ -87,7 +87,7 @@ coordinates, ground height, controls, debug handles, how features register) and
 6. **Code is reviewed by someone who did not write it**, with the `review` skill, before it is merged. An authoring
    agent delegates to an independent review agent and never reviews its own work. Fix blocking findings and review the
    fix. A review counts only once it is posted on the pull request with `tools/review-pr.sh post` (it must carry the
-   lines `Verdict: no blocking findings` and `Independent agent review: …`); `ship-pr.sh` refuses without it. The
+   lines `Verdict: no blocking findings` and `Independent agent review: …`); `ship-pr.sh` refuses without it, and `post` refuses a review whose `## Independent review of <hash>` heading is not the current head. The
    reviewer writes the review but does not post it: the author posts it. Documentation-only and agent-rules pull
    requests are exempt. An open pull request always has active work or a
    named blocker written in it, so before ending a session list the open pull requests and act on any that has none.

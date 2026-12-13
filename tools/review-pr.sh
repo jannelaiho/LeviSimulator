@@ -7,13 +7,16 @@ Prepare an independent-review handoff or post a review written by the reviewer.
 
 Usage:
   tools/review-pr.sh handoff PR --repo OWNER/REPO [--previous-reviewed-sha SHA]
-  tools/review-pr.sh post PR --repo OWNER/REPO --review-file PATH --confirm
+  tools/review-pr.sh post PR --repo OWNER/REPO --review-file PATH --confirm [--force]
 
 --review-file is either the review as JSON ({"commit_id": "<head sha>", "event": "COMMENT", "body": "...",
 "comments": [...]}, for findings on lines) or just the summary as Markdown, which is posted as a COMMENT on the
 current head. Write it to a file with a quoted heredoc (<<'EOF') so backticks are not run by the shell.
 The review must carry the lines "Verdict: no blocking findings" (or "Verdict: blocking findings") and
 "Independent agent review: <who>", each on its own line; post refuses it otherwise.
+The heading "## Independent review of <hash>" must name the pull request's current head (7 or more hex digits);
+post refuses a review written for an older commit, because the merge gate reads the latest review. --force
+skips that check, for a review that really covers the head although its heading names another commit.
 Reviews are always posted as COMMENT events. This tool does not make review judgments.
 For a follow-up, the handoff identifies the previous reviewed commit and limits
 the review scope to that delta while requiring the old blocking findings to be rechecked.
@@ -91,12 +94,17 @@ case "$mode" in
     pr=$1
     shift
     confirm=false
+    force=false
     review_file=
     repo=
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --confirm)
           confirm=true
+          shift
+          ;;
+        --force)
+          force=true
           shift
           ;;
         --review-file)
@@ -140,6 +148,18 @@ case "$mode" in
       missing="$missing a line \"Independent agent review: <who reviewed>, with no part in writing this change.\";"
     [ -z "$missing" ] || fail "the review needs$missing see the template in the review skill"
     head_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
+    # The merge gate reads the latest review, so a review written for an older commit and posted late would override a newer one.
+    if [ "$force" != true ]; then
+      if [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" = '{' ]; then
+        jq -e 'type == "object"' "$review_file" >/dev/null 2>&1 || fail "$review_file starts with { but is not valid JSON"
+      fi
+      reviewed=$(printf '%s\n' "$review_text" | sed -n 's/^[[:space:]]*#*[[:space:]]*Independent review of `\{0,1\}\([0-9a-fA-F]\{7,40\}\).*/\1/p' | head -n 1 | tr 'A-F' 'a-f')
+      [ -n "$reviewed" ] || fail "the review needs a heading \"## Independent review of <head hash>\" naming the head $head_sha (or pass --force)"
+      case "$head_sha" in
+        "$reviewed"*) ;;
+        *) fail "the review is for $reviewed but the pull request head is now $head_sha; review the new head, or pass --force if it still covers it" ;;
+      esac
+    fi
     # The review is posted on the pushed head; commits only on this machine were not reviewed, and a plain git push
     # to a pull request's branch has silently not arrived before.
     local_branch=$(git branch --show-current 2>/dev/null || true)

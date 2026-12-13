@@ -187,6 +187,11 @@ EOF
 tools/review-pr.sh post <number> --repo <owner>/<repo> --review-file /tmp/review.json --confirm
 ```
 
+- `post` needs `--repo`, `--review-file` and `--confirm`. The heading `## Independent review of <hash>` must name
+  the pull request's current head (7+ hex digits): the merge gate reads the **latest** review, so a review for an
+  older commit posted late would override a newer clean one, and `post` refuses it. If the head moved while you
+  reviewed, handoff again and review the new head; `--force` skips the check only when the review really covers
+  the head. A JSON review must carry `"event": "COMMENT"` and `"commit_id"` equal to the head.
 - The event is always `COMMENT`. The verdict line in the body is what counts; do not use approve or request
   changes, which GitHub refuses on your own account's pull request.
 - If the call is rejected because a line is not in the diff, move that finding to the nearest changed line or

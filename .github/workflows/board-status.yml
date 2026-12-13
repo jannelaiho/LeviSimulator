@@ -45,14 +45,28 @@ jobs:
           ISSUE: ${{ github.event.issue.number }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          set -euo pipefail
-          if [ "$EVENT" = issues ]; then
-            tools/sync-board.sh issue "$ISSUE"
-          elif [ "$EVENT" = pull_request_target ]; then
-            tools/sync-board.sh pr "$PR"
-          else
-            tools/sync-board.sh sweep
+          set -uo pipefail
+          run_sync() {
+            if [ "$EVENT" = issues ]; then
+              tools/sync-board.sh issue "$ISSUE"
+            elif [ "$EVENT" = pull_request_target ]; then
+              tools/sync-board.sh pr "$PR"
+            else
+              tools/sync-board.sh sweep
+            fi
+          }
+          sync() { run_sync > /tmp/sync.log 2>&1; local rc=$?; cat /tmp/sync.log; return $rc; }
+          # A GitHub API rate limit is not a defect: retry once, then warn and leave the daily sweep to repair the board.
+          if sync; then exit 0; fi
+          if grep -qi 'rate limit' /tmp/sync.log; then
+            sleep 90
+            if sync; then exit 0; fi
+            if grep -qi 'rate limit' /tmp/sync.log; then
+              echo "::warning::GitHub rate limit; the board was not updated. The daily sweep will repair it."
+              exit 0
+            fi
           fi
+          exit 1
 
       - name: Say on the issue that the board did not update
         if: failure() && github.event_name == 'issues'

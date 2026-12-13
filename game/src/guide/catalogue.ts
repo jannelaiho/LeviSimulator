@@ -129,7 +129,7 @@ export const ENTRIES: GuideEntry[] = [
     pitch: "The Finnish way to suffer outdoors. Lit tracks, a kota with a fire, a time trial.",
     where: "The latu start by the kota (blue dashed lines on the map).",
     when: "Always. The lit loop is the one to do in the dark.",
-    price: "Track free · XC skis €29–32",
+    price: "Track free · XC skis €20–22",
     how: "Hold W to ski (tap it on the beat for a bit more speed) · Space double-pole · E at the start: time trial",
     at: (c) => {
       const k = xcNet(c.world.features).course?.start;

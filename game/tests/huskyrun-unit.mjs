@@ -89,4 +89,11 @@ const lead = o[0];
 M.dogAt(road, 500, 5, LEN, 4, o);
 ok(o[0] < lead, "later rows run behind the leader");
 
+// happenings are timed in game minutes: one real second is 0.5 of them, and the team must still cover V_START m in it
+ok(M.realSecs(0.5) === 1 && M.realSecs(180) === 360, "a game minute is two real seconds (TIME_SCALE 0.5)");
+M.dogAt(road, 500, M.realSecs(0), M.realSecs(180), 0, o);
+const x0 = o[0];
+M.dogAt(road, 500, M.realSecs(0.5), M.realSecs(180), 0, o);
+ok(Math.abs(o[0] - x0 - M.V_START) < 0.5, "in one real second the leader runs about V_START metres, whatever the day length");
+
 process.exit(bad ? 1 : 0);

@@ -564,10 +564,11 @@ export class EventSystem {
         const a = ALERTS[h.kind]!;
         notify({ app: "maps", key: `pop.${h.kind}`, text: a.text, alert: { title: a.title, ...(a.at ? { x: h.x, z: h.z } : {}) } });
       }
-      if (live && ALERTS[h.kind] && !doneEncounters.has(h.id) && (ALERTS[h.kind]!.only?.(s) ?? true))
-        this.addEncounter(h.id, ALERTS[h.kind]!.title, h.icon, ALERTS[h.kind]!.at ? h.x : NaN, h.z, h.end - now);
-      const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
       const pos = livePos(this.P, h, now, o4);
+      // a moving happening (the runaway team) points at where it is now, not at where it started
+      if (live && ALERTS[h.kind] && !doneEncounters.has(h.id) && (ALERTS[h.kind]!.only?.(s) ?? true))
+        this.addEncounter(h.id, ALERTS[h.kind]!.title, h.icon, ALERTS[h.kind]!.at ? pos[0] : NaN, ALERTS[h.kind]!.at ? pos[1] : h.z, h.end - now);
+      const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
       const star = h.kind === "celeb" && live ? this.starAt(h, o2) : STAR_FAR;
       const drawnStar = star === STAR_COMING || star === STAR_HERE;
       const px = drawnStar ? o2[0] : pos[0],

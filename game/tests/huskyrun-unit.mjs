@@ -22,7 +22,7 @@ const ok = (condition, message) => {
   if (!condition) bad++;
 };
 
-const LEN = 90;
+const LEN = 180;
 let smooth = true,
   slows = true,
   prev = 0,
@@ -38,7 +38,7 @@ for (let t = 0; t <= LEN; t += 0.25) {
 ok(smooth, "the leader's distance only grows, never faster than the top speed");
 ok(slows, "the team only ever slows down");
 ok(M.runSpeed(0, LEN) === M.V_START && M.runSpeed(LEN, LEN) === 0, "it starts flat out and stands still at the end");
-ok(M.runSpeed(60, LEN) <= M.V_TIRED + 1e-9 && M.runSpeed(60, LEN) > 3, "once tired a person on foot can catch it (3.2 m/s)");
+ok(M.runSpeed(120, LEN) <= M.V_TIRED + 1e-9 && M.runSpeed(120, LEN) > 3, "once tired a person on foot can catch it (3.2 m/s)");
 
 // a straight road, 1000 m along x, the stop in the middle
 const road = new M.Path([

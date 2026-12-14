@@ -320,7 +320,7 @@ export function dayPlan(day: number, P: Places): Happening[] {
       "a sled team slipped its stake, catch the dogs and calm them",
       P.bus.path.at(P.bus.stop) as Pt,
       k0,
-      k0 + 1.5,
+      k0 + 3,
       0,
       true,
     );

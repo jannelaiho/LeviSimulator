@@ -396,7 +396,7 @@ export default defineFeature("ghost", {
           2,
         );
         if (bd) boardPose(pose, g[5], pitch, f.clock, 0.3);
-        else skiPose(pose, g[5], (g[4] & F_TUCK) !== 0 ? 1 : 0, (g[4] & F_PLOUGH) !== 0 ? 1 : 0, pitch, f.clock, 0.3);
+        else skiPose(pose, -g[5], (g[4] & F_TUCK) !== 0 ? 1 : 0, (g[4] & F_PLOUGH) !== 0 ? 1 : 0, pitch, f.clock, 0.3);
         root.position.set(g[0], world.heightAt(g[0], g[1]), g[1]);
         batch.begin();
         batch.add(0, 0, 0, g[2] + (bd ? BOARD_STANCE_YAW : 0), pose, look, 0);

@@ -336,7 +336,7 @@ export class Avatar {
       rate = 40;
     } else if (mode === "ski") {
       if (this.board) boardPose(t, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, slopePitch, time, 0.3);
-      else skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
+      else skiPose(t, -this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
       if (!this.board && p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
       if (!p.grounded) airPose(t, p.airTime, time);
       this.grabAmt += ((p.trick?.grabbing && !p.grounded ? 1 : 0) - this.grabAmt) * (1 - Math.exp(-14 * dt));

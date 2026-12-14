@@ -579,29 +579,37 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
 /** Ski stance. lean: roll into the turn (+ left). tuck 0..1. plough: snowplough (beginners). */
 export function skiPose(p: Pose, lean: number, tuck: number, plough: number, slopePitch: number, t: number, seed: number): Pose {
   resetPose(p);
+  lean = Number.isFinite(lean) ? Math.max(-0.65, Math.min(0.65, lean)) : 0;
+  tuck = Number.isFinite(tuck) ? clamp01(tuck) : 0;
+  plough = Number.isFinite(plough) ? clamp01(plough) : 0;
   p.skis = 1;
   p.poles = true;
   p.rootY = 0.03;
   p.rootRoll = lean;
   const flex = 0.42 + tuck * 0.55 + Math.sin(t * 2.3 + seed) * 0.03;
-  const inL = Math.max(0, lean) * 0.6;
-  const inR = Math.max(0, -lean) * 0.6;
-  p.hipL = flex + inL * 0.6;
-  p.hipR = flex + inR * 0.6;
-  p.kneeL = flex * 1.6 + inL;
-  p.kneeR = flex * 1.6 + inR;
-  p.crouch = 0.04 + flex * 0.14 + tuck * 0.12 + (inL + inR) * 0.05;
+  const turnLoad = smooth(clamp01(Math.abs(lean) / 0.5));
+  // Positive lean is a left turn: left is the inside leg and the right leg stays longer to carry the load.
+  const insideL = Math.max(0, lean),
+    insideR = Math.max(0, -lean);
+  const loadL = insideL > 0 ? turnLoad : -turnLoad * 0.14;
+  const loadR = insideR > 0 ? turnLoad : -turnLoad * 0.14;
+  p.hipL = flex + loadL * 0.19;
+  p.hipR = flex + loadR * 0.19;
+  p.kneeL = flex * 1.6 + loadL * 0.3;
+  p.kneeR = flex * 1.6 + loadR * 0.3;
+  p.crouch = 0.04 + flex * 0.14 + tuck * 0.12 + turnLoad * 0.025;
   p.torsoPitch = 0.12 + flex * 0.35 + tuck * 0.55;
   p.torsoRoll = -lean * 0.45;
   p.headPitch = -0.15 - tuck * 0.5;
-  p.legOutL = p.legOutR = 0.04 + plough * 0.1;
+  p.legOutL = p.legOutR = 0.04 + plough * 0.16;
   p.footPitch = slopePitch;
-  p.shL = p.shR = 0.45 + tuck * 0.5;
-  p.elbowL = p.elbowR = 0.6 + tuck * 0.5;
-  p.armOutL = p.armOutR = 0.22 - tuck * 0.12;
-  p.poleL = p.poleR = -1.35 - tuck * 0.5;
-  if (lean > 0.15) p.shL += 0.25;
-  if (lean < -0.15) p.shR += 0.25;
+  const armBase = 0.45 + tuck * 0.5 - plough * 0.2;
+  p.shL = armBase + lean * 0.35;
+  p.shR = armBase - lean * 0.35;
+  p.elbowL = p.elbowR = 0.6 + tuck * 0.5 - plough * 0.2;
+  p.armOutL = p.armOutR = 0.22 - tuck * 0.12 + plough * 0.2;
+  p.poleL = -1.35 - tuck * 0.5 - lean * 0.22;
+  p.poleR = -1.35 - tuck * 0.5 + lean * 0.22;
   if (plough > 0) {
     p.skiYawL = -0.32 * plough;
     p.skiYawR = 0.32 * plough;

@@ -7,8 +7,7 @@ name: Deploy branch preview
 # and GitHub-hosted runners cost nothing on the free plans.
 # Previews are removed by the "delete" action, and by the daily sweep once their branch is gone or they are a week old.
 # Branch code never sees the Cloudflare token: the branch is built in a job with no secrets, and the deploy job runs
-# wrangler from a checkout of main (installed with --ignore-scripts) on the built files. A branch whose
-# wrangler.jsonc has a build command is refused. Only branches of this repository can be named (refs/heads/...), never a
+# wrangler from a checkout of main (installed with --ignore-scripts) and copies in only dist/, worker/, src/ and a checked wrangler.jsonc (no build command) from the branch. Only branches of this repository can be named (refs/heads/...), never a
 # fork's pull request. Needs the CLOUDFLARE_API_TOKEN secret and the CLOUDFLARE_ACCOUNT_ID variable in the
 # "preview" environment.
 on:
@@ -67,7 +66,6 @@ jobs:
         working-directory: game
       - name: Pack the built files
         run: |
-          grep -q '"build"' game/wrangler.jsonc && { echo "wrangler.jsonc has a build command; refusing"; exit 1; }
           git rev-parse --short HEAD > game/.branch-sha
           tar -czf built.tgz --exclude=node_modules -C game .
       - uses: actions/upload-artifact@v7
@@ -102,10 +100,25 @@ jobs:
         with:
           name: built
           path: ${{ runner.temp }}
-      - name: Lay the branch's built files over main's tools
-        run: tar -xzf "$RUNNER_TEMP/built.tgz" -C .
+      - name: Copy the branch's built files in (an allow-list, nothing else)
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/branch"
+          tar -xzf "$RUNNER_TEMP/built.tgz" -C "$RUNNER_TEMP/branch"
+          cd "$RUNNER_TEMP/branch"
+          # A link could point outside the allow-list.
+          [ -z "$(find . \( -type l -o -type b -o -type c -o -type p \) | head -1)" ] || { echo "archive holds links or devices"; exit 1; }
+          cd "$GITHUB_WORKSPACE/game"
+          rm -rf dist worker src
+          cp -r "$RUNNER_TEMP/branch/dist" "$RUNNER_TEMP/branch/worker" "$RUNNER_TEMP/branch/src" .
+          cp "$RUNNER_TEMP/branch/wrangler.jsonc" wrangler.jsonc
+          cp "$RUNNER_TEMP/branch/.branch-sha" .branch-sha
+          # A build command or env block in the branch's config would run with the token; main's checker reads it.
+          node "$GITHUB_WORKSPACE/tools/check-wrangler-config.mjs" wrangler.jsonc
+          rm -f wrangler.json wrangler.toml
+          rm -rf .wrangler .env .dev.vars
       - name: Deploy the preview
-        run: npx wrangler preview --name "$PREVIEW" --message "$BRANCH $(cat .branch-sha)"
+        run: npx wrangler preview --env-file /dev/null --name "$PREVIEW" --message "$BRANCH $(cat .branch-sha)"
         env:
           BRANCH: ${{ inputs.branch }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -148,7 +161,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: "false"
-        run: npx wrangler preview delete --name "$PREVIEW" -y
+        run: npx wrangler preview delete --env-file /dev/null --name "$PREVIEW" -y
 
   sweep:
     # Only names starting with b- are considered, so the "main" preview is never touched.

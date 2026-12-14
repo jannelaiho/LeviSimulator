@@ -41,7 +41,7 @@ export const SNOW_FORTS_ENABLED: boolean = true;
 export const SUN_CURVE_ENABLED: boolean = true;
 
 /** Snow-laden spruces, timber eaves and street details in central Sirkka. */
-export const VILLAGE_WINTER_ENABLED: boolean = false;
+export const VILLAGE_WINTER_ENABLED: boolean = true;
 
 /** Show every player in a room the same Yeti rumour, search circle and creature (src/yeti/share.ts). */
 export const YETI_SHARE_ENABLED: boolean = true;

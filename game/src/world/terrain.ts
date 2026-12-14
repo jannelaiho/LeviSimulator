@@ -186,6 +186,14 @@ if (uHiDetail > 0.5 && dist < 320.0) {
     float dirt = smoothstep(0.72, 0.84, nz(wp / 0.5) * 0.6 + nz(wp / 5.0) * 0.4) * smoothstep(0.55, 0.9, trod) * nearF;
     col = mix(col, vec3(0.36, 0.33, 0.3), dirt * 0.3);
   }
+  // Snow grain underfoot: the baked photo and the 2 m noise are soft at arm's length, so add a centimetre-scale
+  // normal and albedo grain that fades out by about 18 m (mipmaps keep it from shimmering).
+  float grainF = (1.0 - smoothstep(3.0, 18.0, dist)) * off * (1.0 - lake);
+  if (grainF > 0.0) {
+    vec2 gq = wp / 0.11;
+    surfN.xz += (vec2(nz(gq), nz(gq + 0.37)) - 0.5) * 1.8 * grainF;
+    col *= 1.0 + (nz(wp / 0.05 + 0.11) - 0.5) * 0.1 * grainF;
+  }
 }
 `;
 
@@ -373,9 +381,31 @@ const EMISSIVE_F = `
 float glow = texture2D(uGlowMap, suv).r;
 totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * glow * glow * uGlowStrength;
 // sparkling snow crystals near the viewer, twinkling as the camera moves
-float spk2 = step(mix(0.993, 0.986, deepP), hsh(floor(wp * 13.0) + floor(dot(cameraPosition, vec3(0.37, 0.21, 0.29)) * 3.0)));
-spk2 *= (1.0 - smoothstep(5.0, mix(30.0, 45.0, deepP), dist)) * (1.0 - rmask) * (1.0 - smoothstep(0.3, 0.6, slope));
-totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * spk2 * (0.1 + glow * 1.6);
+if (uHiDetail > 0.5) {
+  // High tier: each crystal is a tiny mirror with its own tilt, so it flashes only when the sun's half-vector
+  // lines up with it: glints move as the camera moves and vanish with the sun.
+#if NUM_DIR_LIGHTS > 0
+  vec3 Lw = transformDirectionByInverseViewMatrix(directionalLights[0].direction, viewMatrix);
+  vec3 Hw = normalize(Lw + normalize(cameraPosition - vWPos));
+  vec2 gp = mat2(0.8, 0.6, -0.6, 0.8) * wp * 16.0;
+  vec2 gc = floor(gp);
+  vec2 gf = fract(gp) - 0.5 - (vec2(hsh(gc + 3.3), hsh(gc + 8.1)) - 0.5) * 0.5;
+  vec3 fn = normalize(vec3((hsh(gc + 1.7) - 0.5) * 1.4, 1.0, (hsh(gc + 5.9) - 0.5) * 1.4));
+  float lobe = smoothstep(0.982, 0.997, dot(fn, Hw));
+  // a glint smaller than a pixel would shimmer: widen it and spend the same energy
+  float pxC = length(fwidth(wp)) * 16.0;
+  float rad = max(0.16, pxC * 0.9);
+  float gl = lobe * (1.0 - smoothstep(rad * 0.4, rad, length(gf))) * min(1.0, 0.0256 / (rad * rad));
+  float lit = clamp(dot(directionalLights[0].color, vec3(0.333)), 0.0, 1.0);
+  gl *= (1.0 - smoothstep(10.0, 45.0, dist)) * (1.0 - rmask) * (1.0 - lake) * lit * (1.0 - smoothstep(0.3, 0.6, slope));
+  vec3 gcol = mix(vec3(1.0, 0.97, 0.92), vec3(0.75, 0.9, 1.0), hsh(gc + 11.3));
+  totalEmissiveRadiance += gcol * gl * (1.2 + glow * 1.6);
+#endif
+} else {
+  float spk2 = step(mix(0.993, 0.986, deepP), hsh(floor(wp * 13.0) + floor(dot(cameraPosition, vec3(0.37, 0.21, 0.29)) * 3.0)));
+  spk2 *= (1.0 - smoothstep(5.0, mix(30.0, 45.0, deepP), dist)) * (1.0 - rmask) * (1.0 - smoothstep(0.3, 0.6, slope));
+  totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * spk2 * (0.1 + glow * 1.6);
+}
 `;
 
 function terrainMaterial(

@@ -610,6 +610,21 @@ function torsoGeo(): THREE.BufferGeometry {
   const hood = prep(new THREE.SphereGeometry(1, 12, 7), 0xe0e0e0, INST, CLOTH)
     .scale(0.12, 0.07, 0.065)
     .translate(0, 0.565, 0.095);
+  // Follow the quilting around both shoulders without adding a separate draw.
+  const piping = fixed(
+    loft(
+      [0.421, 0.432].map((y) => {
+        const [w, d, p] = torsoAt(TORSO_C, y);
+        const offset = torsoPuff(y) + 0.003;
+        return { y, w: w + offset, d: d + offset, p };
+      }),
+      22,
+      null,
+      null,
+    ),
+    0xd6e0e6,
+    CLOTH,
+  );
   const zipPos: number[] = [];
   const zipIdx: number[] = [];
   const zys = ys.filter((y) => y > -0.16 && y < 0.56);
@@ -686,6 +701,7 @@ function torsoGeo(): THREE.BufferGeometry {
     body,
     collar,
     hood,
+    piping,
     zip,
     pull,
     hem,
@@ -726,9 +742,9 @@ function headGeo(): THREE.BufferGeometry {
   const chin = prep(new THREE.SphereGeometry(0.026, 8, 6))
     .scale(1.15, 0.9, 0.9)
     .translate(0, 0.05, -0.062);
-  const cheekL = prep(new THREE.SphereGeometry(0.021, 8, 6), 0xfff0ea)
+  const cheekL = prep(new THREE.SphereGeometry(0.023, 8, 6), 0xffc7ba)
     .scale(1, 0.85, 0.75)
-    .translate(-0.04, 0.104, -0.06);
+    .translate(-0.04, 0.104, -0.064);
   const cheekR = cheekL.clone().translate(0.08, 0, 0);
   const bridge = prep(new THREE.CylinderGeometry(0.008, 0.013, 0.042, 6), 0xfff0ea)
     .rotateX(-0.38)
@@ -751,9 +767,15 @@ function headGeo(): THREE.BufferGeometry {
         .translate(sx * 0.03, 0.128, -0.0835),
     );
     eyes.push(
-      fixed(new THREE.SphereGeometry(1, 7, 5), 0x2a2018, 0, BLINK)
+      fixed(new THREE.SphereGeometry(1, 7, 5), 0x426069, 0, BLINK)
         .scale(0.0058, 0.0062, 0.003)
         .translate(sx * 0.03, 0.128, -0.0893),
+    );
+    eyes.push(
+      fixed(new THREE.SphereGeometry(1, 6, 4), 0x161a21, 0, BLINK)
+        .scale(0.0036, 0.0043, 0.0016)
+        .translate(sx * 0.03, 0.128, -0.0916),
+      fixed(new THREE.SphereGeometry(0.00145, 5, 3), WHITE, 0, BLINK).translate(sx * 0.03 - 0.0016, 0.13, -0.093),
     );
     eyes.push(
       prep(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.42), 0xe8d0c8)
@@ -854,16 +876,24 @@ function headGeo(): THREE.BufferGeometry {
 function beanieGeo(): THREE.BufferGeometry {
   const dome = shade(
     prep(new THREE.SphereGeometry(0.113, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2)),
-    (x, y, z) => 0.93 + 0.07 * Math.cos(Math.atan2(x, z) * 28) * (y < 0.06 ? 1 : 0.3),
+    (x, y, z) => 0.93 + 0.07 * Math.cos(Math.atan2(x, z) * 9) * (y < 0.06 ? 1 : 0.3),
   )
     .scale(0.97, 1.02, 1.03)
     .translate(0, 0.13, 0.004);
-  const cuff = shade(prep(new THREE.CylinderGeometry(0.117, 0.119, 0.05, 36, 1), 0xd8d8d8, TWO), (x, _y, z) => 0.9 + 0.1 * Math.cos(Math.atan2(x, z) * 36))
+  const cuff = shade(prep(new THREE.CylinderGeometry(0.117, 0.119, 0.05, 36, 1), 0xd8d8d8, TWO), (x, _y, z) => 0.81 + 0.19 * Math.cos(Math.atan2(x, z) * 18))
     .scale(0.97, 1, 1.03)
     .translate(0, 0.135, 0.004);
   const stripe = prep(new THREE.CylinderGeometry(0.103, 0.109, 0.026, 18, 1, true), WHITE, ACC, FEAT.STRIPE)
     .scale(0.97, 1, 1.03)
     .translate(0, 0.19, 0.004);
+  // Alternating stitch heights form a chevron around the folded brim.
+  const knit = new THREE.CylinderGeometry(0.119, 0.12, 0.009, 36, 1, true);
+  const stitches = knit.getAttribute("position");
+  for (let i = 0; i < stitches.count; i++) {
+    stitches.setY(i, stitches.getY(i) + ((i % 37) % 2 ? 0.007 : -0.007));
+  }
+  knit.computeVertexNormals();
+  const trim = prep(knit, WHITE, ACC, FEAT.STRIPE).scale(0.97, 1, 1.03).translate(0, 0.135, 0.004);
   const flameBand = fixed(new THREE.CylinderGeometry(0.121, 0.123, 0.045, 24, 1, true), 0xc4210f, FEAT.FLAMES)
     .scale(0.97, 1, 1.03)
     .translate(0, 0.135, 0.004);
@@ -887,7 +917,7 @@ function beanieGeo(): THREE.BufferGeometry {
   const gLens = rough(lensShade(fixed(roundBox(0.135, 0.04, 0.01), 0xc07a2a, FEAT.GOGGLES_UP)), 0.12, true)
     .rotateX(-0.45)
     .translate(0, 0.186, -0.116);
-  const g = merge(dome, cuff, stripe, pom, gStrap, gFrame, gLens, flameBand, ...hatFlames).translate(0, 0.04, 0);
+  const g = merge(dome, cuff, stripe, trim, pom, gStrap, gFrame, gLens, flameBand, ...hatFlames).translate(0, 0.04, 0);
   return rough(g.scale(0.84, 1, 0.93), 0.95);
 }
 function lensShade(g: THREE.BufferGeometry): THREE.BufferGeometry {

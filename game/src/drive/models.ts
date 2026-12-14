@@ -3,6 +3,8 @@
  * plus a tiny running-person figure for angry owners and evicted drivers.
  */
 import * as THREE from "three";
+import { hiDetail, quality } from "../render/quality";
+import { alpineModel, loadAlpine } from "../world/alpine";
 import { box as roundBox } from "../world/mesh";
 import type { VehicleKind } from "../sim/driveTypes";
 import {
@@ -40,6 +42,25 @@ const MAT = {
   orange: new THREE.MeshLambertMaterial({ color: 0xe8701a }),
   screenSnow: new THREE.MeshLambertMaterial({ color: 0xeef3fa }),
 };
+
+// One tier listener for all active vehicles. Swaps preserve steering, spin and paint.
+const updates = new Map<VehicleModel, (() => void)[]>();
+function refreshDetails() {
+  for (const callbacks of updates.values()) for (const update of callbacks) update();
+}
+function requestDetails() {
+  if (hiDetail() && updates.size && !alpineModel("Sled")) void loadAlpine().then(refreshDetails);
+}
+quality.onChange(() => {
+  refreshDetails();
+  requestDetails();
+});
+function detail(m: VehicleModel, update: () => void) {
+  const callbacks = updates.get(m) ?? [];
+  callbacks.push(update);
+  updates.set(m, callbacks);
+  update();
+}
 
 export interface VehicleModel {
   root: THREE.Group;
@@ -220,7 +241,15 @@ function fromShape(m: VehicleModel, shape: VShape): void {
     spin.name = "spin";
     const inner = new THREE.Group();
     if (w.x < 0) inner.rotation.y = Math.PI;
-    inner.add(new THREE.Mesh(geos.tyre, VMAT.matte), new THREE.Mesh(geos.rim, VMAT.shiny));
+    const rim = new THREE.Mesh(geos.rim, VMAT.shiny);
+    if (shape.rim === "alloy")
+      detail(m, () => {
+        const alloy = hiDetail() ? alpineModel("Alloy") : undefined;
+        rim.geometry = alloy ?? geos.rim;
+        rim.scale.setScalar(alloy ? w.r * 0.66 : 1);
+        rim.position.x = alloy ? w.w / 2 - 0.01 : 0;
+      });
+    inner.add(new THREE.Mesh(geos.tyre, VMAT.matte), rim);
     spin.add(inner);
     pivot.add(spin);
     g.add(pivot);
@@ -258,8 +287,7 @@ function fromShape(m: VehicleModel, shape: VShape): void {
 const plateGeo = new THREE.PlaneGeometry(0.46, 0.12);
 plateGeo.userData.shared = true;
 
-function kicksled(m: VehicleModel): void {
-  const g = m.body;
+function simpleSled(m: VehicleModel, g: THREE.Group): void {
   const steel = MAT.chrome;
   box(g, 0.025, 0.03, 2.0, -0.2, 0.02, 0.35, steel);
   box(g, 0.025, 0.03, 2.0, 0.2, 0.02, 0.35, steel);
@@ -271,6 +299,21 @@ function kicksled(m: VehicleModel): void {
   box(g, 0.44, 0.035, 0.42, 0, 0.5, -0.38, m.paint);
   box(g, 0.44, 0.22, 0.03, 0, 0.62, -0.18, m.paint);
   box(g, 0.56, 0.035, 0.035, 0, 1.0, 0.0, MAT.dark);
+}
+function kicksled(m: VehicleModel): void {
+  const simple = new THREE.Group();
+  const detailed = new THREE.Group();
+  simpleSled(m, simple);
+  m.body.add(simple, detailed);
+  detail(m, () => {
+    const frame = alpineModel("Sled");
+    const back = alpineModel("Backrest");
+    if (frame && back && hiDetail() && !detailed.children.length) {
+      detailed.add(new THREE.Mesh(frame, VMAT.shiny), new THREE.Mesh(back, m.paint));
+    }
+    detailed.visible = hiDetail() && detailed.children.length > 0;
+    simple.visible = !detailed.visible;
+  });
   m.eye.set(0, 1.7, 0.75);
   m.cam = [5.2, 2.3];
   m.engine.set(0, 0.5, 0);
@@ -305,6 +348,7 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
   };
   if (kind === "kicksled") kicksled(m);
   else fromShape(m, vehicleShape(kind, carVariant(color)));
+  if (updates.has(m)) requestDetails();
   body.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material === MAT.snow) {
       o.userData.base = o.scale.clone();
@@ -337,6 +381,7 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
 }
 
 export function disposeModel(m: VehicleModel): void {
+  updates.delete(m);
   m.root.traverse((o) => {
     if (o instanceof THREE.Mesh && !o.geometry.userData.shared) o.geometry.dispose();
   });

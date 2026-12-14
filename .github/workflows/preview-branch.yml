@@ -70,7 +70,7 @@ jobs:
       - name: Pack the built files
         run: |
           git rev-parse --short HEAD > game/.branch-sha
-          tar -czf built.tgz --exclude=node_modules -C game .
+          tar -czf built.tgz --exclude=node_modules -C game . -C .. places
       - uses: actions/upload-artifact@v7
         with:
           name: built
@@ -117,6 +117,8 @@ jobs:
           cd "$GITHUB_WORKSPACE/game"
           rm -rf dist worker src
           cp -r "$RUNNER_TEMP/branch/dist" "$RUNNER_TEMP/branch/worker" "$RUNNER_TEMP/branch/src" .
+          # The Worker imports ../places/levi/place.json: it must match the client built from the branch.
+          rm -rf ../places && cp -r "$RUNNER_TEMP/branch/places" ../places
           cp "$RUNNER_TEMP/branch/.branch-sha" .branch-sha
           rm -rf .wrangler .env .dev.vars
       # Bundling reads the branch's worker code (an import can pull in any file, such as /proc/self/environ), so it runs in
@@ -127,6 +129,8 @@ jobs:
           npx wrangler deploy --dry-run --env-file /dev/null --outdir "$RUNNER_TEMP/bundle"
           # Nothing of the branch's should be left on the runner for the token step to find.
           rm -rf "$RUNNER_TEMP/branch" "$RUNNER_TEMP/built.tgz"
+          # A source-map comment in a module makes wrangler read an arbitrary path while it holds the token.
+          if grep -rl --exclude=index.js.map sourceMappingURL "$RUNNER_TEMP/bundle" | grep -v '/index.js$' | grep -q .; then echo "bundle module names a source map"; exit 1; fi
           sed "s|\"main\": \"worker/index.ts\",|\"main\": \"$RUNNER_TEMP/bundle/index.js\", \"no_bundle\": true, \"find_additional_modules\": true,|" wrangler.jsonc > wrangler.nobundle.jsonc
           grep -q no_bundle wrangler.nobundle.jsonc
         env:

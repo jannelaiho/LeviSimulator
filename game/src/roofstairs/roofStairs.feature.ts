@@ -7,6 +7,7 @@ import { defineFeature } from "../features/context";
 import { wallsOf } from "../npc/walls";
 import type { SimState } from "../sim";
 import { CK, type ClimbShape } from "../sim/climbShape";
+import { TIME_SCALE } from "../sim/timeScale";
 import { type PlanResult, planRoofAccess, worldProbes } from "./plan";
 import { RoofSolids } from "./solids";
 import { RoofStairsView } from "./view";
@@ -62,7 +63,7 @@ export default defineFeature("roofStairs", {
         armed = false;
         shownAt = s.time;
       }
-      return s.time - shownAt < PROMPT_S ? "<b>Space</b> climb the ladder" : null;
+      return (s.time - shownAt) / TIME_SCALE < PROMPT_S ? "<b>Space</b> climb the ladder" : null;
     });
 
     const handle: RoofStairs = { plan, solids, view };

@@ -10,10 +10,11 @@ export const BLACKOUT_TOTAL = 4.5;
 
 /** Advance clock and stats by dt real seconds. */
 export function tickStats(s: SimState, w: SimWorld, dt: number): void {
-  const m = dt * TIME_SCALE;
+  // stat rates and cooldowns are tuned per real second; only the clock follows the longer game day
+  const m = dt;
   const p = s.player;
   const st = s.stats;
-  s.time += m;
+  s.time += dt * TIME_SCALE;
   checkNewDay(s);
 
   const inside = p.mode === "inside";

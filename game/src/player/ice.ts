@@ -471,7 +471,7 @@ export class IceView {
         this.holes.set(h.id, v);
       }
       v.hole = h;
-      const age = s.time - h.t0;
+      const age = (s.time - h.t0) / TIME_SCALE; // real seconds, as sim/ice.ts
       (v.group.children[0] as THREE.Mesh).visible = age < 300;
       for (const c of v.chunks) {
         const ph = c.userData.ph as number;

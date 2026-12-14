@@ -11,7 +11,7 @@ import { GUNS, WEAPONS, isGun, isWeaponId, type GunId, type WeaponId } from "../
 import { confiscateGuns, loadedRounds } from "./guns";
 import { applyBrawlCommand, brawlState } from "./brawl";
 import { carryOf, noteHand } from "./carryState";
-import { pick, rand, toast } from "./state";
+import { pick, rand, toast, TIME_SCALE } from "./state";
 import type { SimState, SimWorld, ToastKind } from "./types";
 import { addHeat, clearWanted, escalate, wantedOf, wantedStars } from "./wanted";
 import { bribeOutcome } from "../social/bribe";
@@ -151,7 +151,7 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | 
         dur = g.dur;
         c.ground = c.ground.filter((q) => q !== g);
       }
-      if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 240);
+      if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 240) * TIME_SCALE;
       if (price > 0) money(s, -price);
       c.weapon = { id: cmd.w, dur };
       toast(
@@ -225,7 +225,7 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | 
         c.earned += amt;
         st.fun += 1;
       }
-      if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 120);
+      if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 120) * TIME_SCALE;
       if (cmd.text) toast(s, cmd.text, cmd.kind ?? (cmd.crime ? "drunk" : "good"));
       if (cmd.heat) addHeat(s, cmd.heat, cmd.reason);
       return;
@@ -241,7 +241,7 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | 
       return;
     case "empties": {
       c.empties = Math.min(99, c.empties + cmd.n);
-      if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 180);
+      if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 180) * TIME_SCALE;
       if (c.empties === 1 || c.empties % 5 === 0)
         toast(
           s,
@@ -455,7 +455,7 @@ export function tickCrime(s: SimState, dt: number): void {
   if (c.ground.length && c.ground.some((g) => g.interior && g.interior !== s.interior?.id))
     c.ground = c.ground.filter((g) => !g.interior || g.interior === s.interior?.id);
   if (c.ground.length && rand(s) < dt * 0.2) {
-    c.ground = c.ground.filter((g) => s.time - g.t < 180 || !!g.interior || Math.hypot(g.x - p.x, g.z - p.z) < 60);
+    c.ground = c.ground.filter((g) => s.time - g.t < 180 * TIME_SCALE || !!g.interior || Math.hypot(g.x - p.x, g.z - p.z) < 60);
   }
 }
 

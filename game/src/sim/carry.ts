@@ -11,7 +11,7 @@ export { BURN_S, carryOf, DRAGS, HAND_RING, noteHand };
 export type { HandHintKind, HandHints } from "./carryState";
 import { brawlState } from "./brawl";
 import { applyCrimeCommand } from "./crime";
-import { clamp, day, pick, rand, toast } from "./state";
+import { clamp, day, pick, rand, toast, TIME_SCALE } from "./state";
 import { applyBumCommand } from "./bum";
 import { wx } from "../weather/state";
 import type { StolenSkis } from "./driveTypes";
@@ -476,7 +476,7 @@ function pickUp(s: SimState, g: GroundItem): void {
   }
   c.hand = { item: g.item ?? "beer", sips: g.sips ?? 0, total: g.total ?? 4 };
   c.emptyT = 0;
-  const cold = s.time - g.t > 10 ? " It's slightly frozen now. Slushie mode." : "";
+  const cold = s.time - g.t > 10 * TIME_SCALE ? " It's slightly frozen now. Slushie mode." : "";
   toast(
     s,
     c.hand.sips
@@ -556,7 +556,7 @@ export function tickCarry(s: SimState, w: SimWorld, dt: number): void {
       const age = s.time - g.t;
       const far = Math.hypot(g.x - p.x, g.z - p.z) > 40 || p.mode === "inside";
       let gone = false;
-      if (g.kind === "drink") gone = far && age > (g.sips ? 40 : 20);
+      if (g.kind === "drink") gone = far && age > (g.sips ? 40 : 20) * TIME_SCALE;
       else if (!g.stolen && today > g.day) {
         gone = true;
         toast(s, "The rental company collected the skis you left lying around. They were due back anyway.");

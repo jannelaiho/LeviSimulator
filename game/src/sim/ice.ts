@@ -10,7 +10,7 @@
 import { BLACKOUT_FADE } from "./stats";
 import { brawlState } from "./brawl";
 import { currentVehicle, driveOf } from "./vehicle";
-import { clamp, pick, rand, toast, skipTime } from "./state";
+import { clamp, pick, rand, toast, skipTime, TIME_SCALE } from "./state";
 import { lakeAt, thicknessAt, type IceSample, type LakeInfo } from "./iceField";
 import type { VehicleKind } from "./driveTypes";
 import type { SimInput, SimState, SimWorld } from "./types";
@@ -158,7 +158,7 @@ function iceThick(s: SimState, L: LakeInfo, x: number, z: number): IceSample {
   for (const h of ice.holes) {
     const d = Math.hypot(x - h.x, z - h.z);
     if (d > h.r + 3) continue;
-    const age = s.time - h.t0;
+    const age = (s.time - h.t0) / TIME_SCALE; // real seconds
     const fresh = age < 120 ? 0 : Math.min(8, (age - 120) / 20);
     const edge = d < h.r ? fresh : fresh + (SAMPLE.t - fresh) * Math.min(1, 0.3 + (d - h.r) / 2);
     if (edge < SAMPLE.t) {
@@ -181,7 +181,7 @@ export function stepIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): bo
   const ice = s.ice;
   if (!ice) return false;
   const p = s.player;
-  if (ice.holes.length && ice.holes[0] && s.time - ice.holes[0].t0 > (ice.holes[0].kind === "lead" ? 180 : 600)) ice.holes.shift();
+  if (ice.holes.length && ice.holes[0] && (s.time - ice.holes[0].t0) / TIME_SCALE > (ice.holes[0].kind === "lead" ? 180 : 600)) ice.holes.shift();
 
   if (ice.rescue) {
     if (!ice.rescue.applied && (!s.blackout || s.blackout.t >= BLACKOUT_FADE)) {

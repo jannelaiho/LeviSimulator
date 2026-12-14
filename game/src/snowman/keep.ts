@@ -16,6 +16,7 @@
  * Player-built snow forts ride the same relay and storage key: SnowKeep hands their messages to its FortKeep
  * (src/snowman/fortKeep.ts), so the room needs no wiring of its own for them.
  */
+import { TIME_SCALE } from "../sim/timeScale";
 import { baseTemp } from "../weather/events";
 import { seasonAt } from "../season/calendar";
 import { FortKeep, type FortKeepSave } from "./fortKeep";
@@ -36,8 +37,8 @@ export const SNOW_BUILD_RANGE_CM = 6000;
 export const SNOW_KNOCK_RANGE_CM = 4000;
 /** an owner's re-announcement may not move a standing snowman further than this (cm) */
 export const SNOW_MOVE_CM = 300;
-/** a game day is 24 real minutes: sample its weather six times */
-const WEAR_STEP_MS = 4 * 60_000;
+/** sample a game day's weather six times */
+const WEAR_STEP_MS = (4 * 60_000) / TIME_SCALE;
 
 export interface KeptSnowman {
   /** builder's player id, or SNOW_ROOM_ID once the room owns it */
@@ -83,7 +84,7 @@ const seasonCache = { hour: Number.NaN, id: null as ReturnType<typeof seasonAt>[
 
 /**
  * the shared world's base temperature at a wall-clock time (what every client in the room shows). The world minute
- * is net/worldClock.ts worldMinutes (a game minute per real second), written out here because that module pulls the
+ * is net/worldClock.ts worldMinutes (TIME_SCALE game minutes per real second), written out here because that module pulls the
  * client's types into the worker; tests/snowkeep-unit.mjs checks the two agree.
  */
 export function snowTempAt(ms: number): number {
@@ -92,7 +93,7 @@ export function snowTempAt(ms: number): number {
     seasonCache.hour = hour;
     seasonCache.id = seasonAt(ms).id;
   }
-  return baseTemp(ms / 1000 + 11 * 60, seasonCache.id);
+  return baseTemp((ms / 1000) * TIME_SCALE + 11 * 60, seasonCache.id);
 }
 
 /** the same sizes and packing the client sends (src/snowman/snowmen.ts announce) */

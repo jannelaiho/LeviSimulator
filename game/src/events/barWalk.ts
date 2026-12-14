@@ -9,6 +9,7 @@
  *
  * Pure functions of the world data, the happening and the clock: every client places the group in the same spot.
  */
+import { TIME_SCALE } from "../sim/timeScale";
 import { type Walls, wallsOf } from "../npc/walls";
 import type { Pt, World } from "../types";
 import { attach, dijkstra, roadGraph, trace } from "./busRoute";
@@ -24,7 +25,7 @@ const WAY_CLEAR = LAT + BODY;
 export interface Troupe {
   n: number;
   dwell: number;
-  /** walking pace, metres per game minute (a game minute is a real second) */
+  /** walking pace, metres per game minute (the troupe() argument is metres per real second) */
   pace: number;
   /** metres behind the leader in the file */
   back: Float64Array;
@@ -43,7 +44,16 @@ function troupe(
   ang: (i: number) => number,
   ring: (i: number) => number,
 ): Troupe {
-  const t: Troupe = { n, dwell, pace, back: new Float64Array(n), side: new Int8Array(n), ang: new Float64Array(n), ring: new Float64Array(n), tail: 0 };
+  const t: Troupe = {
+    n,
+    dwell,
+    pace: pace / TIME_SCALE,
+    back: new Float64Array(n),
+    side: new Int8Array(n),
+    ang: new Float64Array(n),
+    ring: new Float64Array(n),
+    tail: 0,
+  };
   for (let i = 0; i < n; i++) {
     t.back[i] = back(i);
     t.side[i] = side(i);

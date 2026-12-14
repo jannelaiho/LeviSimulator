@@ -1,7 +1,8 @@
 import type { SimState, ToastKind } from "./types";
 
 export const TICK = 1 / 60; // seconds per sim step
-export const TIME_SCALE = 1;
+export { TIME_SCALE } from "./timeScale";
+import { TIME_SCALE } from "./timeScale";
 export const START_TIME = 11 * 60;
 
 export function newState(spawnX: number, spawnZ: number, seed = Date.now() >>> 0): SimState {

@@ -5,10 +5,10 @@
  * clock online, the trip clock offline) and the season period (real date, Europe/Helsinki). Every client in a
  * room computes the same events at the same instant, no network traffic.
  *
- * Times are world game minutes (day d starts at (d - 1) * 1440). 1 game minute = 1 real second, so a game day is
- * 24 real minutes.
+ * Times are world game minutes (day d starts at (d - 1) * 1440). 1 game minute = 2 real seconds (TIME_SCALE), so a game day is
+ * 48 real minutes.
  *
- * Frequency: about 3 game days in 10 have an event (≈ one every 80 real minutes, so a 45-minute session sees one
+ * Frequency: about 3 game days in 10 have an event (≈ one every 160 real minutes, so a 90-minute session sees one
  * about half the time). A day directly after an event day never gets one (no two extreme events back to back);
  * the fresh-powder morning after a blizzard is part of the blizzard, not a separate event.
  */

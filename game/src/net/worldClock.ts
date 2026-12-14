@@ -4,8 +4,7 @@
  * Everyone online is on the same time of day. Nothing is stored on the server: the world time is a fixed formula
  * of the server clock (RemotePlayers.serverNow, seeded from Welcome.t and every state batch):
  *
- *   world game-minutes = serverMs / 1000 * TIME_SCALE + WORLD_EPOCH_MIN      (1 game minute per real second,
- *                                                                             so a game day is 24 real minutes)
+ *   world game-minutes = serverMs / 1000 * TIME_SCALE + WORLD_EPOCH_MIN      (game day = 48 real min)
  *
  * The character keeps its own s.time (trip progress: "Day N", quests, bans…). Online, s.time is locked to the
  * world's time of day: on connect it moves to the matching minute of the same trip day if there is one, else
@@ -29,6 +28,8 @@ const wrap = (m: number, span: number) => ((m % span) + span) % span;
 export class WorldClock {
   /** debug: fast-forward the world (ms added to the server clock), see window.__leviClock */
   debugOffsetMs = 0;
+  /** game minutes per real second, for test helpers that jump the clock */
+  readonly timeScale = TIME_SCALE;
   private skyLag = 0;
   private shared = false;
   dayShift = 0;

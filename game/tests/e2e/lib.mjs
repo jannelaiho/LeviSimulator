@@ -444,7 +444,7 @@ export async function worldTo(page, minutes) {
   await page.evaluate((m) => {
     const s = window.__levi.state,
       c = window.__leviClock;
-    c.debugOffsetMs += ((((m - (s.time % 1440)) % 1440) + 1440) % 1440) * 1000;
+    c.debugOffsetMs += (((((m - (s.time % 1440)) % 1440) + 1440) % 1440) * 1000) / c.timeScale;
   }, minutes);
   return until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
 }

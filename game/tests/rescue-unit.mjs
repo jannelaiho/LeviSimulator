@@ -51,4 +51,28 @@ ok(s.legend.help === M.HELP_CAP, "a help count above the cap in a save is clampe
 s.legend.help = "x";
 M.legendOf(s);
 ok(s.legend.help === undefined, "a help count that is not a number is dropped");
+// the patrol: base to the south-east of a skier at (500, 400)
+const run = M.planPatrol(500, 400, 800, 700);
+const fr = M.newFrame();
+M.patrolAt(run, 0, fr);
+ok(
+  fr.stage === "approach" && Math.hypot(fr.x - 500, fr.z - 400) > 100 && Math.hypot(fr.x - 500, fr.z - 400) <= M.APPROACH_M + 0.01,
+  "the patrol starts out toward the base, at most APPROACH_M from the skier",
+);
+M.patrolAt(run, M.PATROL_WAIT_S - 0.01, fr);
+ok(Math.hypot(fr.x - run.px, fr.z - run.pz) < 0.5 && fr.speed < 0.5, "the snowmobile eases to a stop at the stop point");
+const sl = M.sledAt(fr.x, fr.z, fr.yaw, { x: 0, z: 0 });
+ok(Math.hypot(sl.x - 500, sl.z - 400) < 2.5, "the rescue sled behind it lies beside the skier");
+ok(Math.hypot(run.px - 500, run.pz - 400) > 2 && Math.hypot(run.px - 500, run.pz - 400) < 6, "it stops a few metres from the skier, not on them");
+M.patrolAt(run, M.PATROL_WAIT_S + 1, fr);
+ok(fr.stage === "tend" && fr.yaw === run.yawIn && fr.speed === 0, "it waits at the skier facing the way it came");
+M.patrolAt(run, M.PATROL_WAIT_S + M.TEND_S - 0.001, fr);
+ok(Math.abs(fr.yaw - (run.yawIn + Math.PI)) < 0.01, "it has turned round before it leaves");
+const sx = M.patrolAt(run, M.PATROL_WAIT_S + M.TEND_S + M.LEAVE_S / 2, fr);
+const away = -Math.sin(sx.yaw) * run.dx - Math.cos(sx.yaw) * run.dz;
+ok(sx.stage === "leave" && away > 0.99 && Math.hypot(sx.x - run.px, sx.z - run.pz) > 5, "it drives off toward the base");
+ok(M.patrolAt(run, 999, fr).stage === "gone", "after leaving it is gone");
+ok(M.LOADED_AT_S < M.TURN_AT_S && M.TURN_AT_S < M.TEND_S, "the skier is loaded before the snowmobile turns");
+const near = M.planPatrol(10, 10, 10, 10);
+ok(Number.isFinite(near.px) && Number.isFinite(near.yawIn), "a base on top of the skier still gives a finite route");
 process.exit(bad ? 1 : 0);

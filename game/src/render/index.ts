@@ -151,10 +151,7 @@ export class Graphics {
       this.bloom?.dispose();
       this.composer = this.renderPass = this.bloom = this.final = null;
     }
-    if (this.composer) {
-      this.composer.renderTarget1.samples = this.composer.renderTarget2.samples = s.msaa;
-      if (this.bloom) this.bloom.enabled = s.bloom;
-    }
+    if (this.bloom) this.bloom.enabled = s.bloom;
     this.applyStyle();
     this.resize();
     const was = r.shadowMap.enabled;
@@ -197,17 +194,18 @@ export class Graphics {
       const p0 = c.passes[0];
       if (p0 === this.renderPass || p0 === this.style) {
         c.passes[0] = want ? this.style : this.renderPass!;
-        const ns = want ? 0 : s.msaa;
-        if (c.renderTarget1.samples !== ns) {
-          c.renderTarget1.dispose();
-          c.renderTarget2.dispose();
-          c.renderTarget1.samples = c.renderTarget2.samples = ns;
-        }
       }
       this.style.setSamples(s.msaa);
       this.style.aoScale = stylePrefs.lighting ? s.ao : 0;
       this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
       this.style.lineFar = s.ao > 0 ? 150 : 110;
+    }
+    // Three allocates different framebuffers for multisampling. Dispose before changing the count.
+    const samples = want ? 0 : s.msaa;
+    if (c && c.renderTarget1.samples !== samples) {
+      c.renderTarget1.dispose();
+      c.renderTarget2.dispose();
+      c.renderTarget1.samples = c.renderTarget2.samples = samples;
     }
     if (!c && this.style) {
       this.style.dispose();

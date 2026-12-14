@@ -52,7 +52,7 @@ The rules agents break most often:
 ## How work flows
 
 1. **One issue, one task, one branch, one pull request.** Search for an open issue, else file one with
-   `tools/create_issue.sh --assignee @me` (type and Priority required). The pull request closes it with `Closes #N`
+   `tools/create_issue.sh` (type and Priority required; `--assignee @me` only if you start on it now, since assigning moves it to In Progress, and an issue you merely file stays in Todo). The pull request closes it with `Closes #N`
    (`--relation related` for one slice of an epic); never open one without a linked issue. Branch from the canonical
    remote's latest `main` as `feat/…`, `fix/…`, `test/…`, `docs/…` or `chore/…` (a cloud session that may push only
    `claude/…` uses that branch). Push finished work. An issue without a `## Spec` gets one first (the `spec` skill).

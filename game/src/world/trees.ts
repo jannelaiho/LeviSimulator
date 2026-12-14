@@ -1,5 +1,7 @@
 // Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
 import * as THREE from "three";
+import { season } from "../season";
+import { alpineModel, loadAlpine } from "./alpine";
 import { surveyM } from "./fell";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -578,6 +580,9 @@ export class Forest {
   readonly material: THREE.MeshLambertMaterial;
   readonly impostorMat: THREE.MeshLambertMaterial;
   maskGain = 1;
+  private hdActive = false;
+  private requestedModels = false;
+  private snowCover = { value: 1 };
   private wind = { value: 0 };
   private geos: THREE.BufferGeometry[][] = [];
   private hdGeos: THREE.BufferGeometry[][] | null = null;
@@ -825,11 +830,12 @@ export class Forest {
     this.geos = geos;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uSnowCover = this.snowCover;
       sh.uniforms.uWind = this.wind;
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <common>",
-          "#include <common>\nuniform float uWind;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
+          "#include <common>\nuniform float uWind; uniform float uSnowCover;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
         )
         .replace(
           "#include <color_vertex>",
@@ -842,7 +848,8 @@ export class Forest {
   vec3 cc = color.rgb;
   float load = treeHash(instanceMatrix[3].xz + 3.7);
   float patchy = fract(sin(dot(position, vec3(91.7, 47.3, 63.1))) * 3758.54);
-  float bare = snowy * step(color.r * 1.03, color.b) * smoothstep(0.55, 1.0, patchy) * smoothstep(0.45, 0.05, load) * step(position.y, 0.9);
+  float bare = snowy * step(color.r * 1.03, color.b) * smoothstep(0.55, 1.0, patchy) * (1.0 - smoothstep(0.05, 0.45, load)) * step(position.y, 0.9);
+  bare = max(bare, snowy * step(color.r * 1.03, color.b) * (1.0 - uSnowCover));
   cc = mix(cc, vec3(0.06, 0.12, 0.08), bare * 0.75);
   float snowTone = 0.96 + 0.12 * smoothstep(0.18, 0.9, patchy);
   cc = mix(cc, cc * vec3(0.94, 1.0, 1.06) * snowTone, snowy * (1.0 - bare));
@@ -961,9 +968,25 @@ export class Forest {
 
   private applyHd(force?: boolean): void {
     const on = force ?? hiDetail();
+    this.hdActive = on;
+    if (on && !this.requestedModels && typeof window !== "undefined") {
+      this.requestedModels = true;
+      void loadAlpine().then(() => {
+        if (this.hdActive) this.applyHd(true);
+      });
+    }
     if (on && !this.hdGeos) this.hdGeos = ([0, 1, 2, 3] as TreeType[]).map((t) => [treeGeometryHd(t, 0), treeGeometryHd(t, 1)]);
     const set = on && this.hdGeos ? this.hdGeos : this.geos;
-    for (const e of this.lodMeshes) e.m.geometry = set[e.t][e.lod];
+    const species = ["Spruce", "Tykky", "Pine", "Birch"] as const;
+    for (const e of this.lodMeshes) {
+      let geometry = set[e.t][e.lod];
+      if (on && e.lod === 0) {
+        const a = e.m.instanceMatrix.array;
+        const spire = e.t === 0 && hash2(Math.floor(a[12]), Math.floor(a[14]), 33) < 0.4;
+        geometry = alpineModel(spire ? "Spire" : species[e.t]) ?? geometry;
+      }
+      e.m.geometry = geometry;
+    }
   }
 
   private makeImpostorMaterial(): THREE.MeshLambertMaterial {
@@ -997,6 +1020,7 @@ gl_Position = projectionMatrix * mvPosition;`,
   }
 
   update(camera: THREE.Camera, maxDist: number): void {
+    this.snowCover.value = this.hdActive ? season().snowCover : 1;
     this.wind.value = performance.now() / 1000;
     const px = camera.position.x,
       pz = camera.position.z;

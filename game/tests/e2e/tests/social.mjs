@@ -5,8 +5,6 @@
 // covers: game/src/player/carry.ts
 // covers: game/src/sim/carry.ts
 // covers: game/src/player/actions.ts
-// covers: game/src/ui/choiceWheel.ts
-// covers: game/src/ui/choiceLayout.ts
 // NPC invites (forced yes / no), a companion walks up and leaves, giving a drink
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";

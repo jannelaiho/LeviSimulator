@@ -2403,7 +2403,7 @@ export class Props {
           this.kEnd("bin", 0.3);
           this.occ.add(px, pz, 0.4);
           this.count("bins");
-        } else if (what < 0.86 && dc < 550) {
+        } else if (what >= 0.72 && what < 0.86 && dc < 550) {
           const tx = x + nx * (off + 1.5),
             tz = z + nz * (off + 1.5);
           if (!this.free(tx, tz, 1.4, 0.8)) return;

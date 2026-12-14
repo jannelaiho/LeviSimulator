@@ -11,7 +11,7 @@ export const RUN_REACH = 170;
 /** m/s at the start and once tired, and the seconds it takes to tire */
 export const V_START = 9.5;
 export const V_TIRED = 3.2;
-export const TIRE_SECS = 55;
+export const TIRE_SECS = 110;
 /** the team slows to a stop over this many seconds before the happening ends */
 export const SETTLE_SECS = 10;
 /** metres between rows of dogs along the gangline, and between the two dogs of a row */

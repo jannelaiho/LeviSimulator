@@ -14,8 +14,8 @@ const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
 const NIGHT = {
   zenith: new THREE.Color("#02050f"),
   horizon: new THREE.Color("#0c1830"),
-  hemiSky: new THREE.Color("#3a5aa0"),
-  hemiGround: new THREE.Color("#33426e"),
+  hemiSky: new THREE.Color("#3a60a0"),
+  hemiGround: new THREE.Color("#2f4670"),
   hemiI: 1.05,
   dir: new THREE.Color("#9fb6ff"),
   dirI: 1.35,
@@ -23,9 +23,9 @@ const NIGHT = {
 };
 const TWILIGHT = {
   zenith: new THREE.Color("#163677"),
-  horizon: new THREE.Color("#7a92c2"),
-  hemiSky: new THREE.Color("#8ea8dc"),
-  hemiGround: new THREE.Color("#5a6a94"),
+  horizon: new THREE.Color("#7a9cbe"),
+  hemiSky: new THREE.Color("#8fb0dc"),
+  hemiGround: new THREE.Color("#567092"),
   hemiI: 1.55,
   dir: new THREE.Color("#ffc6b8"),
   dirI: 1.25,
@@ -34,10 +34,10 @@ const TWILIGHT = {
 
 const SUNNY = {
   zenith: new THREE.Color("#2f63b8"),
-  horizon: new THREE.Color("#f1c0c8"),
-  mid: new THREE.Color("#7fa6e0"),
-  hemiSky: new THREE.Color("#c4d6ff"),
-  hemiGround: new THREE.Color("#a9b2d2"),
+  horizon: new THREE.Color("#e6e0cc"),
+  mid: new THREE.Color("#86b0dc"),
+  hemiSky: new THREE.Color("#c2d8f4"),
+  hemiGround: new THREE.Color("#a4b8c8"),
   hemiI: 1.9,
   dir: new THREE.Color("#ffd6b0"),
   dirI: 2.6,
@@ -57,9 +57,14 @@ const OVERCAST = {
 const _oc = new THREE.Color();
 const _aur = new THREE.Color("#5dffa0");
 const MID_NIGHT = new THREE.Color("#081232");
-const MID_TWI = new THREE.Color("#7078b4");
-const GLOW_AM = new THREE.Color("#f09ccc");
-const GLOW_PM = new THREE.Color("#ffa88a");
+const MID_TWI = new THREE.Color("#6a88b6");
+const GLOW_AM = new THREE.Color("#f0bc98");
+const GLOW_PM = new THREE.Color("#f8c898");
+// Cloud tops catch the light of whatever lights the sky: moon, low winter sun, high sun.
+const CLOUD_LIT_NIGHT = new THREE.Color("#2c4068");
+const CLOUD_LIT_TWI = new THREE.Color("#f0c8b0");
+const CLOUD_LIT_SUN = new THREE.Color("#fff4e4");
+const CLOUD_LIT_GREY = new THREE.Color("#8c94a4");
 
 export class Sky {
   readonly group = new THREE.Group();
@@ -70,9 +75,12 @@ export class Sky {
   private domeMat: THREE.ShaderMaterial;
   private starMat: THREE.ShaderMaterial;
   private aurora: Aurora;
+  private sunDir = new THREE.Vector3(0, 0.04, 1).normalize();
   private moonDir = new THREE.Vector3(0.55, 0.38, 0.55).normalize();
   private southDir = new THREE.Vector3(0.3, 0.3, 1).normalize();
   private time = 0;
+  private cloudX = 0;
+  private cloudZ = 0;
   private auroraBase = 1;
   twilight = 0;
 
@@ -82,13 +90,20 @@ export class Sky {
       uniforms: {
         uZenith: { value: new THREE.Color() },
         uHorizon: { value: new THREE.Color() },
-        uGlow: { value: new THREE.Color("#f0a0b4") },
+        uGlow: { value: new THREE.Color("#f0aa98") },
         uGlowAmt: { value: 0 },
         uMoonDir: { value: this.moonDir },
         uMoonAmt: { value: 1 },
         uMid: { value: new THREE.Color() },
         uRidge: { value: 1 },
         uPaint: { value: quality.spec.styleLight ? 1 : 0 },
+        uSunDir: { value: this.sunDir },
+        uSunAmt: { value: 0 },
+        uCover: { value: 0.3 },
+        uOct: { value: quality.tier === "low" ? 3 : 5 },
+        uCloudOff: { value: new THREE.Vector2() },
+        uCloudLit: { value: new THREE.Color() },
+        uCloudDark: { value: new THREE.Color() },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -102,7 +117,30 @@ export class Sky {
         uniform float uGlowAmt, uMoonAmt;
         uniform vec3 uMid;
         uniform float uRidge, uPaint;
+        uniform vec3 uSunDir, uCloudLit, uCloudDark;
+        uniform float uSunAmt, uCover, uOct;
+        uniform vec2 uCloudOff;
         varying vec3 vDir;
+        float hash(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float cloudDens(vec2 p) {
+          float a = 0.5, s = 0.0;
+          for (int i = 0; i < 5; i++) {
+            if (float(i) >= uOct) break;
+            s += a * vnoise(p);
+            p = p * 2.03 + vec2(17.1, 9.2);
+            a *= 0.5;
+          }
+          return s;
+        }
         // periodic fell profile along the azimuth (integer frequencies wrap seamlessly)
         float fell(float a, float s) {
           float h = 0.5 * sin(a * 3.0 + s) + 0.3 * sin(a * 7.0 + s * 2.3) + 0.17 * sin(a * 13.0 + s * 4.1) + 0.08 * sin(a * 29.0 + s * 1.7);
@@ -127,23 +165,47 @@ export class Sky {
           col += vec3(1.0, 0.62, 0.38) * uGlowAmt * 0.55 * pow(south, 10.0) * exp(-el * 12.0);
           // faint high-altitude veil so the zenith isn't a flat fill
           col *= 0.96 + 0.08 * smoothstep(0.0, 0.6, el) * (0.5 + 0.5 * sin(d.x * 3.0 + d.z * 2.0));
+          // drifting clouds on a flat deck: soft where thin, lit on the edge that faces the light, dark in the thick middle
+          float cloudA = 0.0;
+          if (d.y > 0.02) {
+            vec2 cp = d.xz / (d.y + 0.14) * 0.85 + uCloudOff;
+            float cd = cloudDens(cp);
+            // no cover at all means a cloudless sky: stars and aurora are drawn over the dome and must not show through patches
+            float th = mix(1.0, mix(0.66, 0.34, uCover), smoothstep(0.0, 0.1, uCover));
+            float thick = smoothstep(th, th + 0.3, cd);
+            cloudA = smoothstep(th, th + 0.14, cd) * smoothstep(0.02, 0.16, d.y);
+            vec2 toLight = normalize(uSunAmt > 0.01 ? uSunDir.xz + vec2(1e-4) : uMoonDir.xz);
+            float lit = uOct > 4.0 ? clamp((cd - cloudDens(cp + toLight * 0.1)) * 6.0 + 0.5, 0.0, 1.0) : 0.5;
+            vec3 cc = mix(uCloudLit, uCloudDark, clamp(0.55 * thick + 0.45 * (1.0 - lit), 0.0, 1.0));
+            // silver edges around the sun
+            cc += vec3(1.0, 0.9, 0.72) * uSunAmt * pow(max(dot(d, uSunDir), 0.0), 8.0) * (1.0 - thick) * 0.7;
+            col = mix(col, cc, cloudA * 0.94);
+          }
+          // the sun: a hard bright disc with a tight halo, hidden behind thick cloud
+          float sm = dot(d, uSunDir);
+          float sunVis = uSunAmt * step(0.0, d.y) * (1.0 - cloudA * 0.9);
+          col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.99994, 0.999958, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.25 + pow(max(sm, 0.0), 14.0) * 0.1);
           // layered fells fading into the blue haze: nearer layers darker and bluer, far ones paler
           if (uRidge > 0.0) {
             float az = atan(d.z, d.x);
             float glowTint = uGlowAmt * (0.35 + 0.65 * pow(south, 3.0));
             vec3 haze = uHorizon + uGlow * glowTint * 0.5;
+            float lit0 = max(-dot(flat_.xz, normalize(uSunDir.xz + vec2(1e-4))), 0.0);
             for (int i = 0; i < 3; i++) {
               float fi = float(i);
-              float top = mix(0.075, 0.03, fi * 0.5) * (0.35 + 0.65 * fell(az, 1.7 + fi * 3.9));
+              float fh = fell(az, 1.7 + fi * 3.9);
+              float top = mix(0.075, 0.03, fi * 0.5) * (0.3 + 0.7 * fh * (0.6 + 0.4 * fh));
               float cover = 1.0 - smoothstep(top - 0.0025, top + 0.0015, d.y);
               // darker and less hazy for the nearer layers; mist pooled at each layer's foot
               vec3 rc = mix(haze, uZenith * 0.75, 0.16 + 0.17 * fi);
               rc = mix(rc, haze, 0.55 * (1.0 - smoothstep(0.0, top * 0.9 + 0.004, d.y)) * (1.0 - fi * 0.3));
+              // snow slopes that face the sun catch its light near the crest
+              rc = mix(rc, vec3(0.96, 0.9, 0.84), uSunAmt * lit0 * smoothstep(top * 0.45, top, d.y) * 0.45 * (1.0 - fi * 0.25));
               col = mix(col, rc, cover * uRidge);
             }
           }
           float m = dot(d, uMoonDir);
-          col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
+          col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (1.0 - cloudA) * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -236,9 +298,9 @@ export class Sky {
     u.uMoonAmt.value = 1 - 0.6 * t;
     (u.uMid.value as THREE.Color).copy(MID_NIGHT).lerp(MID_TWI, t);
     if (quality.spec.styleLight) (u.uGlow.value as THREE.Color).copy(GLOW_AM).lerp(GLOW_PM, THREE.MathUtils.smoothstep(h, 10.5, 13.5));
-    else (u.uGlow.value as THREE.Color).set("#f0a0b4");
+    else (u.uGlow.value as THREE.Color).set("#f0aa98");
     u.uPaint.value = quality.spec.styleLight ? 1 : 0;
-    u.uRidge.value = quality.spec.styleLight ? (1 - 0.75 * weather.cloud) * (0.35 + 0.65 * weather.visibility) : 0;
+    u.uRidge.value = (1 - 0.75 * weather.cloud) * (0.35 + 0.65 * weather.visibility);
     const cl = weather.cloud;
     if (cl > 0) {
       (u.uMid.value as THREE.Color).lerp(_oc.copy(OVERCAST.night).lerp(OVERCAST.day, t), cl * 0.85);
@@ -317,9 +379,31 @@ export class Sky {
       }
     }
     SUN_DISC.amount = S;
+    // The disc is hidden by overcast and blizzard, and stays down while the real sun is below the horizon (the light's height is clamped).
+    u.uSunAmt.value = S * (1 - cl) * (1 - cl) * (1 - bz) * (SUN_CURVE_ENABLED ? THREE.MathUtils.smoothstep(_pos.alt / DEG, 0, 1.5) : 1);
+    if (S > 0.001) this.sunDir.copy(_sunDir).normalize();
+    this.setClouds(t, S, cl, bz);
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
     this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
+  }
+
+  private setClouds(t: number, s: number, cl: number, bz: number): void {
+    const u = this.domeMat.uniforms;
+    const lit = u.uCloudLit.value as THREE.Color;
+    lit
+      .copy(CLOUD_LIT_NIGHT)
+      .lerp(CLOUD_LIT_TWI, t)
+      .lerp(CLOUD_LIT_SUN, s)
+      .lerp(CLOUD_LIT_GREY, cl * 0.6)
+      .lerp(_oc.set(0x9aa3b4), bz);
+    (u.uCloudDark.value as THREE.Color)
+      .copy(u.uMid.value as THREE.Color)
+      .multiplyScalar(0.8)
+      .lerp(lit, 0.12);
+    // wisps only by day: at night a clear sky stays cloudless, so the stars and aurora drawn over the dome are not covered
+    u.uCover.value = 0.92 * cl + 0.18 * (1 - cl) * Math.max(t, s);
+    u.uOct.value = quality.tier === "low" ? 3 : 5;
   }
 
   private auroraVis(): number {
@@ -331,6 +415,9 @@ export class Sky {
     this.time += dt;
     this.group.position.copy(camera.position);
     this.starMat.uniforms.uTime.value = this.time;
+    this.cloudX += dt * (0.004 + 0.003 * weather.windX);
+    this.cloudZ += dt * (0.0015 + 0.003 * weather.windZ);
+    (this.domeMat.uniforms.uCloudOff.value as THREE.Vector2).set(this.cloudX, this.cloudZ);
     this.aurora.setLow(quality.tier === "low");
     this.aurora.update(dt, this.auroraVis(), weather.activity);
   }

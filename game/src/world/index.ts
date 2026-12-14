@@ -19,6 +19,7 @@ import { SnowBankField } from "./snowBanks";
 import { Sky } from "./sky";
 import { Forest, setForestNight } from "./trees";
 import { ForestDressing } from "./forestDressing";
+import { applyTimberGlass } from "./timberGlass";
 import { applyRoofSnow } from "./roofSnow";
 import { Town, type DoorInfo } from "./town";
 import { Lifts, stationBuildingIds } from "./lifts";
@@ -261,6 +262,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
   await reportLoad("Finishing the trip…", onProgress);
   const sky = new Sky(scene);
+  applyTimberGlass(town.wallMat, terrain.detailTex, sky.fog.color, false);
+  applyTimberGlass(town.logMat, terrain.detailTex, sky.fog.color, true);
   lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z)));
   const pool = new LightPool(scene, lightSources, 8);
   const extras: ExtraSolids[] = [];

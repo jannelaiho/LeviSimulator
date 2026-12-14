@@ -1,7 +1,7 @@
 // Wind scours shallow channels across roof snow. Reuse the terrain's mipmapped
 // noise and the world coordinates supplied by applyGlow so the two layers stay aligned.
 import type * as THREE from "three";
-import { hiDetail, quality } from "../render/quality";
+import { highDetailMaterial } from "./buildingMaterial";
 import { SNOW } from "./roofs";
 
 const DRIFTS = `
@@ -23,23 +23,11 @@ const DRIFTS = `
 }`;
 
 export function applyRoofSnow(material: THREE.MeshLambertMaterial, detail: THREE.Texture): void {
-  const glow = material.onBeforeCompile;
-  const glowKey = material.customProgramCacheKey();
-  function update() {
-    const active = hiDetail();
-    const key = active ? glowKey + "-roof-snow" : glowKey;
-    material.customProgramCacheKey = () => key;
-    material.onBeforeCompile = (shader, renderer) => {
-      glow.call(material, shader, renderer);
-      if (!active) return;
-      shader.uniforms.uRoofSnow = { value: SNOW };
-      shader.uniforms.uRoofDetail = { value: detail };
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform sampler2D uRoofDetail;\nuniform vec3 uRoofSnow;")
-        .replace("#include <normal_fragment_maps>", DRIFTS);
-    };
-    material.needsUpdate = true;
-  }
-  update();
-  quality.onChange(update);
+  highDetailMaterial(material, "-roof-snow", (shader) => {
+    shader.uniforms.uRoofSnow = { value: SNOW };
+    shader.uniforms.uRoofDetail = { value: detail };
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uRoofDetail;\nuniform vec3 uRoofSnow;")
+      .replace("#include <normal_fragment_maps>", DRIFTS);
+  });
 }

@@ -37,7 +37,7 @@ function ahead(ctx: AppContext, dist: number, side = 0): { x: number; z: number;
 }
 
 export default defineFeature("setups", {
-  after: ["net", "phone", "quests"],
+  after: ["net", "phone", "quests", "interiors"],
   mount(ctx) {
     if (!ctx.debugOn) return;
     const net = ctx.get("net");

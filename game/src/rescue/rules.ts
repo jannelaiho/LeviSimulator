@@ -19,7 +19,7 @@ export const TURN_AT_S = 5.6;
 export const LEAVE_S = 14;
 /** the patrol starts at most this far from the skier, in the direction of the base */
 export const APPROACH_M = 150;
-export const LEAVE_M = 120;
+export const LEAVE_M = 200;
 /** metres from the snowmobile to the rescue sled behind it */
 export const HITCH_M = 3.8;
 /** how far behind the player the skier lies on the rope */
@@ -106,7 +106,7 @@ export function planPatrol(cx: number, cz: number, bx: number, bz: number): Patr
     dx /= dist;
     dz /= dist;
   }
-  const D = Math.min(APPROACH_M, Math.max(60, dist));
+  const D = Math.min(APPROACH_M, Math.max(110, dist));
   const px = cx - dx * 3.5 - dz * 1.8;
   const pz = cz - dz * 3.5 + dx * 1.8;
   return { sx: cx + dx * D, sz: cz + dz * D, px, pz, ex: px + dx * LEAVE_M, ez: pz + dz * LEAVE_M, yawIn: yawOf(-dx, -dz), dx, dz };

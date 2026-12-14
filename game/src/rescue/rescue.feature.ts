@@ -253,8 +253,8 @@ export class Rescue {
     const med = this.actor("rescue:medic", patrolLook, "local");
     const run = p.run;
     // across from the sled: the skier lies on the downhill side of the stop, the medic kneels on the near side
-    const kx = p.cx + run.dx * 0.1;
-    const kz = p.cz + run.dz * 0.1;
+    const kx = p.cx - run.dz * 0.8;
+    const kz = p.cz + run.dx * 0.8;
     const t = f.tend;
     if (f.stage === "approach" || f.stage === "leave" || t > 6.9) {
       A.set(med, seatX, gy, seatZ, f.yaw, "ride");
@@ -316,6 +316,7 @@ export class Rescue {
   call(): string {
     const c = this.cas;
     if (!c) return "";
+    this.endPatrol();
     c.phase = "patrol";
     const b = this.o.base();
     const sm = makeVehicleModel("snowmobile", "#c8372d");

@@ -1,4 +1,6 @@
 // Street furniture and ski-resort clutter, placed procedurally (and deterministically) from features.json:
+import { VILLAGE_WINTER_ENABLED } from "../flags";
+import { hiDetail } from "../render/quality";
 import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
@@ -100,9 +102,9 @@ const STYLE_W = [0.17, 0.3, 0.5, 0.63, 0.73, 0.83, 0.94, 1];
 const STYLE_W_HOTEL = [0.12, 0.2, 0.28, 0.75, 0.87, 0.97, 0.99, 1];
 const GEAR_COLORS = ["#e8452e", "#1f6fd1", "#f2c200", "#111111", "#e8e8e8", "#2bb673", "#ff4fa3", "#7b3fbf", "#ff8a00", "#14b8c8"];
 
-function shapeProto(kind: ShapeKind, variant = 1): Proto {
+function shapeProto(kind: ShapeKind, variant = 1, detailed = false): Proto {
   const sh = vehicleShape(kind, variant, true);
-  const src = [...sh.parts, ...placedWheelParts(sh, 0)].filter((p) => keepParkedPart(p, BUDGET.on));
+  const src = [...sh.parts, ...placedWheelParts(sh, 0)].filter((p) => detailed || keepParkedPart(p, BUDGET.on));
   const parts: Part[] = src.map((p) => ({
     geo: p.geo.clone().rotateY(Math.PI),
     color: p.role === "paint" ? PAINT : new THREE.Color(ROLE_HEX[p.role]),
@@ -110,11 +112,11 @@ function shapeProto(kind: ShapeKind, variant = 1): Proto {
   return new Proto(parts);
 }
 const carProtos = new Map<string, Proto>();
-function carProto(kind: "car" | "van" | "pickup", paint?: THREE.Color): Proto {
+function carProto(kind: "car" | "van" | "pickup", paint?: THREE.Color, detailed = false): Proto {
   const v = kind !== "car" ? 1 : carVariant("#" + (paint ?? C("#c9ccd1")).getHexString()) % N_CAR_VARIANTS;
-  const k = kind + v;
+  const k = kind + v + (detailed ? "-trim" : "");
   let p = carProtos.get(k);
-  if (!p) carProtos.set(k, (p = shapeProto(kind, v)));
+  if (!p) carProtos.set(k, (p = shapeProto(kind, v, detailed)));
   return p;
 }
 
@@ -145,11 +147,17 @@ function heaterPostProto(): Proto {
   ]);
 }
 
-function benchProto(fur: boolean): Proto {
+function benchProto(fur: boolean, frost = false): Proto {
   const WOOD2 = C("#6b4c36");
   const IRON = C("#24272b");
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const parts: Part[] = [];
+  if (frost) {
+    parts.push({ geo: sphere(1, 12, 5).scale(0.89, 0.052, 0.067).translate(0, 0.86, -0.293), color: SNOW });
+    for (const x of [-0.74, 0.74]) {
+      parts.push({ geo: sphere(1, 8, 4).scale(0.054, 0.028, 0.21).translate(x, 0.694, -0.03), color: SNOW });
+    }
+  }
   for (const [i, z] of [-0.16, 0, 0.16].entries()) parts.push({ geo: box(1.72, 0.035, 0.125, 0, 0.462, z), color: i % 2 ? WOOD2 : WOOD });
   for (const [i, y] of [0.66, 0.8].entries())
     parts.push({
@@ -521,6 +529,40 @@ function lanceProto(): Proto {
 
 function poleProto(h: number, r = 0.04, color = C("#8a9098")): Proto {
   return new Proto([{ geo: cyl(r, r * 1.2, h, 6, 0, h / 2, 0), color }]);
+}
+
+// Drooping fans break up the cone silhouette. Snow sits on the upper side of each fan.
+function winterSpruce(seed: number): Proto {
+  const random = rng(seed);
+  const parts: Part[] = [{ geo: cyl(0.09, 0.16, 4.8, 7, 0, 2.2, 0), color: C("#483327") }];
+  for (let tier = 0; tier < 13; tier++) {
+    const t = tier / 13;
+    const width = 1.04 - 0.91 * t;
+    const height = 0.86 + t * 4.28;
+    const count = 11 - Math.floor(5 * t);
+    const phase = random() * Math.PI * 2;
+    for (let i = 0; i < count; i++) {
+      const angle = phase + ((i + random() * 0.3) * Math.PI * 2) / count;
+      const length = width * (0.83 + random() * 0.27);
+      const dip = 0.26 + random() * 0.26;
+      const y = height + random() * 0.15;
+      const fan = (cap: boolean) => {
+        const radius = length * (cap ? 0.47 : 0.56);
+        return deform(sphere(1, 7, 4), (v) => {
+          v.z *= 1 - 0.48 * v.x;
+          v.y -= 0.42 * v.x * v.x;
+        })
+          .scale(radius, width * (cap ? 0.095 : 0.16), width * 0.3)
+          .translate(radius * 0.94, cap ? width * 0.135 : 0, 0)
+          .rotateZ(-dip)
+          .rotateY(angle)
+          .translate(0, y, 0);
+      };
+      parts.push({ geo: fan(false), color: C("#153928").multiplyScalar(0.65 + random() * 0.55) });
+      if (random() > 0.18) parts.push({ geo: fan(true), color: SNOW });
+    }
+  }
+  return new Proto(parts);
 }
 
 function spruceProto(h: number, seed: number): Proto {
@@ -1394,7 +1436,8 @@ export class Props {
     }
   }
   private decoratedSpruce(x: number, z: number, h: number, seed: number): void {
-    this.put(P.spruce(Math.floor(seed * 3)), x, z, seed * 6, { s: h / 5, builder: this.far });
+    const detailed = VILLAGE_WINTER_ENABLED && hiDetail() && Math.hypot(x - this.square[0], z - this.square[1]) < 200;
+    this.put(P.spruce(Math.floor(seed * (detailed ? 4 : 3)), detailed), x, z, seed * 6, { s: h / 5, builder: this.far });
     const g = this.y(x, z);
     const pal = seed < 0.5 ? WARM : MULTI;
     const turns = 5;
@@ -1445,7 +1488,7 @@ export class Props {
       }
     const [x, z] = best;
     const g = this.y(x, z);
-    this.put(P.spruce(7), x, z, 0, { s: 12 / 5, builder: this.far });
+    this.put(P.spruce(7, VILLAGE_WINTER_ENABLED && hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
     this.glowB
       .at(x, z)
       .add(new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(0, 12.3, 0), color: C("#fff2b0") }]), place(x, g, z, 0, 1, 1, 1, this.m));
@@ -1464,6 +1507,7 @@ export class Props {
     this.glow.add(x, z, 12, 0.65);
     this.lights.push({ x, y: g + 5, z, color: new THREE.Color("#ffd9a0"), intensity: 80, distance: 20 });
     this.count("christmasTree");
+    const bench = VILLAGE_WINTER_ENABLED && hiDetail() ? benchProto(true, true) : P.benchFur;
     for (let i = 0; i < 4; i++) {
       const a = i * (Math.PI / 2) + 0.4;
       const fx = x + Math.cos(a) * 6.2,
@@ -1474,7 +1518,7 @@ export class Props {
       if (this.free(bx, bz, 1.0, 0.6)) {
         const yaw = Math.atan2(x - bx, z - bz);
         this.kBegin(bx, bz);
-        this.put(P.benchFur, bx, bz, yaw);
+        this.put(bench, bx, bz, yaw);
         this.q.addBox(bx, bz, 0.9, 0.3, yaw, 0.85);
         this.kEnd("bench", 0.35, yaw, 0.85);
         this.occ.add(bx, bz, 1.0);
@@ -2238,7 +2282,8 @@ export class Props {
     const ft = this.carFoot(car);
     const px0 = cx + nx * ft.back,
       pz0 = cz + nz * ft.back;
-    this.put(carProto(kind, car.pc), px0, pz0, yaw + car.yawJitter, { paint: car.pc, dy: PAD_DECK });
+    const detailed = VILLAGE_WINTER_ENABLED && hiDetail() && Math.hypot(cx - this.square[0], cz - this.square[1]) < 125;
+    this.put(carProto(kind, car.pc, detailed), px0, pz0, yaw + car.yawJitter, { paint: car.pc, dy: PAD_DECK });
     this.takeable(kind, true, -1, id);
     this.count(kind === "van" ? "vans" : kind === "pickup" ? "pickups" : "cars");
     if (cable && car.cable) {
@@ -2854,9 +2899,10 @@ const P = {
   lance: lanceProto(),
   spruce: (() => {
     const cache = new Map<number, Proto>();
-    return (k: number) => {
+    return (seed: number, detailed: boolean) => {
+      const k = detailed ? seed + 10 : seed;
       let p = cache.get(k);
-      if (!p) cache.set(k, (p = spruceProto(5, 100 + k)));
+      if (!p) cache.set(k, (p = detailed ? winterSpruce(100 + seed) : spruceProto(5, 100 + seed)));
       return p;
     };
   })(),

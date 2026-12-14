@@ -9,6 +9,7 @@ import { F, mountFromWire } from "../net/protocol";
 import { rideNow } from "../player/rideNow";
 import { HEIGHT_GLSL, type TerrainUniforms, type Heightfield } from "../world/terrain";
 import { VEHICLE_SPECS, vehicleSink } from "../sim/vehicle";
+import { onBoard } from "../sim/board";
 import type { VehicleKind } from "../sim/driveTypes";
 import { npcBodies, npcCars } from "../drive/npcBridge";
 import { quality, type Tier } from "../render/quality";
@@ -361,6 +362,7 @@ interface Em {
   dz: number;
   seen: number;
   sprayT: number;
+  skiBrake: boolean;
 }
 
 const _n = new THREE.Vector3();
@@ -559,7 +561,7 @@ export class Tracks {
   private em(key: unknown, x: number, z: number): Em {
     let e = this.ems.get(key);
     if (!e || Math.abs(e.x - x) + Math.abs(e.z - z) > 6) {
-      e = e ?? { x, z, sx: x, sz: z, acc: 0, side: 1, along: 0, dx: 0, dz: -1, seen: 0, sprayT: 0 };
+      e = e ?? { x, z, sx: x, sz: z, acc: 0, side: 1, along: 0, dx: 0, dz: -1, seen: 0, sprayT: 0, skiBrake: false };
       e.x = e.sx = x;
       e.z = e.sz = z;
       e.acc = 0;
@@ -660,7 +662,7 @@ export class Tracks {
     return e;
   }
 
-  private ski(key: unknown, x: number, z: number, speed: number, steer: number, life: number, slip: number): void {
+  private ski(key: unknown, x: number, z: number, speed: number, steer: number, life: number, slip: number, braking = false): void {
     const e = this.stripOnly(key, x, z);
     const soft = snowSoftness(x, z);
     const seg = Math.min(1.6, Math.max(0.45, speed * 0.07));
@@ -672,15 +674,36 @@ export class Tracks {
       e.dx = (x - e.sx) / moved;
       e.dz = (z - e.sz) / moved;
     }
-    if (slip > 0.35 && speed > 4) this.strip(e, x, z, seg, 0.6 + slip * 0.6, T.Trench, 0.03 + deep * 0.1, 0.35 + deep * 0.4, life, 1.2, 0);
-    else this.strip(e, x, z, seg, 0.45, T.Ski, 0.03 + deep * 0.12, 0.55 + deep * 0.45, life, 1.0, 0);
+    const skid = slip > 0.35 && speed > 4;
+    if (skid) this.strip(e, x, z, seg, 0.6 + slip * 0.6, T.Trench, 0.03 + deep * 0.1, 0.35 + deep * 0.4, life, 1.2, 0);
+    else this.strip(e, x, z, seg, 0.4, T.Ski, 0.03 + deep * 0.12, 0.55 + deep * 0.45, life, 1.0, 0);
     e.sprayT -= 1;
-    if ((Math.abs(steer) > 0.6 || slip > 0.3) && speed > 7 && e.sprayT <= 0) {
+    const hardStop = braking && !e.skiBrake && speed > 7.5;
+    e.skiBrake = braking;
+    if (hardStop) {
+      // One short, broad scuff where the skier first plants the snowplough.
+      this.push(x - fx * 0.45, z - fz * 0.45, fx, fz, 2.2, 1.25, T.Spray, steer < 0, 0.07 + deep * 0.06, 0.9, life * 0.45, 0, 0);
       e.sprayT = 12;
+    } else if ((Math.abs(steer) > 0.6 || slip > 0.3) && speed > 7 && e.sprayT <= 0) {
+      e.sprayT = skid ? 8 : 16;
       const s = Math.sign(steer || 1);
       const ox = -fz * -s * 0.4,
         oz = fx * -s * 0.4;
-      this.push(x + ox, z + oz, fx, fz, 1.5, 1.6, T.Spray, s > 0, 0.05 + deep * 0.08, 0.6 + deep * 0.4, life * 0.7, 0, 0);
+      this.push(
+        x + ox,
+        z + oz,
+        fx,
+        fz,
+        skid ? 2.0 : 1.1,
+        skid ? 1.8 : 1.1,
+        T.Spray,
+        s > 0,
+        0.05 + deep * 0.08,
+        skid ? 0.8 : 0.38,
+        life * (skid ? 0.7 : 0.48),
+        0,
+        0,
+      );
     }
   }
 
@@ -776,7 +799,7 @@ export class Tracks {
         const fx = -Math.sin(p.yaw),
           fz = -Math.cos(p.yaw);
         const slip = sp > 1 ? Math.min(1, Math.abs(fx * p.vz - fz * p.vx) / sp) : 0;
-        this.ski("me", p.x, p.z, sp, p.steer, life, slip);
+        this.ski("me", p.x, p.z, sp, p.steer, life, slip, p.plough && !onBoard(state));
       } else if (p.mode === "crashed" && Math.hypot(p.vx, p.vz) > 0.8 && onGround) this.smear("me", p.x, p.z, 1.0, 0.9, life);
       else this.ems.delete("me");
     }
@@ -802,7 +825,7 @@ export class Tracks {
       } else if (s.mode === "walk" && s.veh === 0 && grounded && mountFromWire(s.vcol)) this.ems.delete(key);
       else if (s.mode === "walk" && s.veh === 0 && grounded) this.walk(key, s.x, s.z, s.speed, life, false);
       else if (s.mode === "ski" && grounded && s.flags & F.seated) this.smear(key, s.x, s.z, 0.6, 0.9, life);
-      else if (s.mode === "ski" && grounded) this.ski(key, s.x, s.z, s.speed, s.steer, life, 0);
+      else if (s.mode === "ski" && grounded) this.ski(key, s.x, s.z, s.speed, s.steer, life, 0, !!(s.flags & F.plough) && !(s.flags & F.board));
       else if (s.mode === "crashed" && s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
     }
     if (tier.npc && !state.interior) {

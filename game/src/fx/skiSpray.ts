@@ -1,6 +1,7 @@
 // Downhill speed feel, airborne snow: spray thrown off the edges on hard carves, skids and stops, a puff on
 import * as THREE from "three";
 import type { SimState } from "../sim";
+import { onBoard } from "../sim/board";
 import { LOW_END } from "../ui/device";
 
 const SPRAY = LOW_END ? 160 : 640;
@@ -24,6 +25,9 @@ export class SkiSpray {
   private accD = 0;
   private airT = 0;
   private wasAir = false;
+  private lastSpeed = 0;
+  private stopCooldown = 0;
+  private wasPlough = false;
   private mat: THREE.ShaderMaterial;
   private snowfall: THREE.Object3D | null | undefined;
   private live = 0;
@@ -88,21 +92,32 @@ export class SkiSpray {
     this.peak[i] = alpha;
   }
 
-  private spray(x: number, y: number, z: number, dirX: number, dirZ: number, power: number, carryX: number, carryZ: number): void {
+  private spray(
+    x: number,
+    y: number,
+    z: number,
+    dirX: number,
+    dirZ: number,
+    power: number,
+    carryX: number,
+    carryZ: number,
+    scatter = 1,
+    life = 0.4 + Math.random() * 0.6,
+  ): void {
     const i = this.nextS;
     this.nextS = (this.nextS + 1) % SPRAY;
     const sp = (1 + Math.random() * 2.8) * power;
-    const jx = (Math.random() - 0.5) * 1.6,
-      jz = (Math.random() - 0.5) * 1.6;
+    const jx = (Math.random() - 0.5) * 1.6 * scatter,
+      jz = (Math.random() - 0.5) * 1.6 * scatter;
     this.spawn(
       i,
-      x + (Math.random() - 0.5) * 0.5,
+      x + (Math.random() - 0.5) * 0.5 * scatter,
       y + 0.08,
-      z + (Math.random() - 0.5) * 0.5,
+      z + (Math.random() - 0.5) * 0.5 * scatter,
       dirX * sp + carryX + jx,
       1 + Math.random() * 2.6 * power,
       dirZ * sp + carryZ + jz,
-      0.4 + Math.random() * 0.6,
+      life,
       0.04 + Math.random() * 0.07,
       0.3 + Math.random() * 0.3,
     );
@@ -114,11 +129,36 @@ export class SkiSpray {
     const skiing = p.mode === "ski" && !p.butt && !s.interior && !s.stats.xcSkis;
     const sp = Math.hypot(p.vx, p.vz);
     if (skiing) {
+      this.stopCooldown = Math.max(0, this.stopCooldown - dt);
       const rx = Math.cos(p.yaw),
         rz = -Math.sin(p.yaw);
       const lat = sp > 0.5 ? (p.vx * rx + p.vz * rz) / sp : 0;
       const slip = Math.min(1, Math.max(0, (Math.abs(lat) - 0.12) / 0.3));
       const grounded = p.grounded;
+      const hardStop =
+        grounded && p.plough && !onBoard(s) && !this.wasPlough && this.lastSpeed > 7.5 && (this.lastSpeed - sp) / dt > 2.2 && this.stopCooldown <= 0;
+      this.wasPlough = grounded && !!p.plough;
+      if (hardStop) {
+        // A brief, outward fan from both ski edges when the plough bites hard.
+        const n = LOW_END ? 8 : 24;
+        const fx = -Math.sin(p.yaw),
+          fz = -Math.cos(p.yaw);
+        for (const side of [-1, 1])
+          for (let k = 0; k < n / 2; k++)
+            this.spray(
+              p.x + rx * side * 0.34,
+              p.y,
+              p.z + rz * side * 0.34,
+              rx * side - fx * 0.28,
+              rz * side - fz * 0.28,
+              1.0,
+              p.vx * 0.35,
+              p.vz * 0.35,
+              1,
+              0.28 + Math.random() * 0.12,
+            );
+        this.stopCooldown = 0.55;
+      }
       if (grounded && sp > 4) {
         const carve = Math.abs(p.steer) * Math.min(1, Math.max(0, (sp - 9) / 12)) * (1 - slip);
         const amt = Math.max(slip * Math.min(1, sp / 10), carve * 0.45, p.plough ? 0.35 * Math.min(1, sp / 8) : 0);
@@ -128,7 +168,18 @@ export class SkiSpray {
           oz = rz * side;
         while (this.accS >= 1) {
           this.accS -= 1;
-          this.spray(p.x + ox * 0.35 + Math.sin(p.yaw) * 0.4, p.y, p.z + oz * 0.35 + Math.cos(p.yaw) * 0.4, ox, oz, 0.6 + amt, p.vx * 0.8, p.vz * 0.8);
+          const cleanCarve = carve > 0.25 && slip < 0.25 && !p.plough;
+          this.spray(
+            p.x + ox * 0.35 + Math.sin(p.yaw) * 0.4,
+            p.y,
+            p.z + oz * 0.35 + Math.cos(p.yaw) * 0.4,
+            ox,
+            oz,
+            cleanCarve ? 0.2 + carve * 0.14 : 0.6 + amt,
+            p.vx * (cleanCarve ? 0.55 : 0.8),
+            p.vz * (cleanCarve ? 0.55 : 0.8),
+            cleanCarve ? 0.32 : 1,
+          );
         }
       } else this.accS = 0;
       if (!grounded) this.airT += dt;
@@ -143,6 +194,7 @@ export class SkiSpray {
         this.airT = 0;
       }
       this.wasAir = !grounded;
+      this.lastSpeed = sp;
       const u = Math.min(1, Math.max(0, (sp - 9) / 14));
       if (u > 0 && sp > 1) {
         this.accD += u * (LOW_END ? 25 : 90) * dt;
@@ -176,6 +228,8 @@ export class SkiSpray {
       this.accS = this.accD = 0;
       this.airT = 0;
       this.wasAir = false;
+      this.lastSpeed = 0;
+      this.wasPlough = false;
     }
 
     let live = 0;

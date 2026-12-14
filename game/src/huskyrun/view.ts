@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import type { Path } from "../events/path";
 import { DOG_LEG, dogSledGeo, huskyGeo, legGeo } from "../tours/models";
-import { dogAt, runDistance, runSpeed, TEAM_SIZE } from "./sim";
+import { dogAtDist, TEAM_SIZE } from "./sim";
 
 const TINT = [
   [1, 1, 1],
@@ -31,6 +31,7 @@ export class HuskyRunView {
   private readonly col = new THREE.Color();
   private readonly at = [0, 0, 0, 0];
   private readonly tail = [0, 0, 0, 0];
+  private readonly mats: THREE.Material[];
   /** where the leader is, for the prompt and the beacon (x, z) */
   readonly lead = { x: 0, z: 0, near: Infinity };
 
@@ -48,27 +49,27 @@ export class HuskyRunView {
     this.sled.frustumCulled = false;
     this.o.rotation.order = "YXZ";
     this.group.add(this.dogs, this.legs, this.sled);
+    this.mats = [this.dogs.material, this.legs.material, this.sled.material] as THREE.Material[];
     this.group.visible = false;
   }
 
   /**
-   * Pose the team `t` seconds into a happening `len` seconds long. `sit` > 0 freezes it at the moment it was calmed:
-   * the dogs sit and pant instead of running.
+   * Pose the team with its leader `dist` metres along its run, going `speed` m/s. `sit` > 0 freezes it where it was
+   * calmed: the dogs sit and pant instead of running. `fade` (0..1) is how opaque the whole team is.
    */
-  show(road: Path, stop: number, t: number, len: number, sit: number, camX: number, camZ: number): void {
+  show(road: Path, stop: number, dist: number, speed: number, sit: number, camX: number, camZ: number, fade = 1): void {
     const a = this.at;
-    dogAt(road, stop, t, len, 0, a);
+    dogAtDist(road, stop, dist, 0, a);
+    this.fade(fade);
     this.lead.x = a[0];
     this.lead.z = a[1];
     this.lead.near = Math.hypot(a[0] - camX, a[1] - camZ);
     this.group.visible = this.lead.near < SEE;
     if (!this.group.visible) return;
-    const speed = runSpeed(t, len);
-    const dist = runDistance(t, len);
     const gallop = Math.min(1, Math.max(0, (speed - 3.8) / 1.6));
     const amp = sit > 0 ? 0 : Math.min(1, speed / 2.5) * (0.45 + 0.4 * gallop);
     for (let i = 0; i < TEAM_SIZE; i++) {
-      dogAt(road, stop, t, len, i, a);
+      dogAtDist(road, stop, dist, i, a);
       const yaw = Math.atan2(-a[2], -a[3]);
       const seed = i * 1.37;
       const ph = (dist / (0.85 + 0.75 * gallop)) * Math.PI * 2 + seed * 2.3;
@@ -104,8 +105,8 @@ export class HuskyRunView {
     if (this.dogs.instanceColor) this.dogs.instanceColor.needsUpdate = true;
     // the sled is dragged on its tow line behind the last row, swinging a little
     const b = this.tail;
-    dogAt(road, stop, t, len, TEAM_SIZE, b);
-    dogAt(road, stop, t, len, TEAM_SIZE + 1, a);
+    dogAtDist(road, stop, dist, TEAM_SIZE, b);
+    dogAtDist(road, stop, dist, TEAM_SIZE + 1, a);
     const sx = (a[0] + b[0]) / 2,
       sz = (a[1] + b[1]) / 2;
     this.sled.position.set(sx, this.heightAt(sx, sz), sz);
@@ -113,7 +114,20 @@ export class HuskyRunView {
     this.sled.visible = true;
   }
 
+  private fade(f: number): void {
+    const t = f < 1;
+    for (const m of this.mats) {
+      // the shader is built opaque (alpha forced to 1), so a change of mode needs a rebuild; opacity alone does not
+      if (m.transparent !== t) {
+        m.transparent = t;
+        m.needsUpdate = true;
+      }
+      m.opacity = f;
+    }
+  }
+
   hide(): void {
+    this.fade(1);
     this.group.visible = false;
     this.lead.near = Infinity;
   }

@@ -96,4 +96,20 @@ const x0 = o[0];
 M.dogAt(road, 500, M.realSecs(0.5), M.realSecs(180), 0, o);
 ok(Math.abs(o[0] - x0 - M.V_START) < 0.5, "in one real second the leader runs about V_START metres, whatever the day length");
 
+// the handover: the musher closes the gap, then the team is driven on, smoothly and ahead of where it was calmed
+let gapOk = M.musherGap(0) === M.MUSHER_START && Math.abs(M.musherGap(M.MUSHER_ARRIVE_SECS) - M.MUSHER_HOLD) < 1e-9;
+for (let c = 0.1; c <= M.MUSHER_ARRIVE_SECS; c += 0.1) if (M.musherGap(c) > M.musherGap(c - 0.1) + 1e-9) gapOk = false;
+ok(gapOk, "the musher's gap to the sled only closes, from her start to the hold spot");
+let driveOk = M.driveAway(0).dist === 0;
+for (let u = 0.1; u <= M.MUSHER_DRIVE_SECS; u += 0.1) {
+  const a = M.driveAway(u - 0.1),
+    b = M.driveAway(u);
+  if (b.dist < a.dist || b.speed < a.speed - 1e-9 || Math.abs(b.dist - a.dist - b.speed * 0.1) > 1.2) driveOk = false;
+}
+ok(driveOk, "driving off starts from rest and only speeds up, without jumps");
+M.dogAt(road, 500, 20, LEN, 2, o);
+const viaT = [o[0], o[1]];
+M.dogAtDist(road, 500, M.runDistance(20, LEN), 2, o);
+ok(o[0] === viaT[0] && o[1] === viaT[1], "dogAtDist is dogAt for the distance run at that time");
+
 process.exit(bad ? 1 : 0);

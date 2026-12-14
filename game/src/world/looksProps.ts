@@ -137,23 +137,6 @@ function picnicProto(): Proto {
   return new Proto(parts);
 }
 
-function fatBikeProto(paint: string): Proto {
-  const F = C(paint),
-    T = C("#1a1a1a");
-  const wheel = (x: number) => new THREE.TorusGeometry(0.33, 0.1, 5, 12).translate(x, 0.43, 0);
-  return new Proto([
-    { geo: wheel(-0.55), color: T },
-    { geo: wheel(0.55), color: T },
-    { geo: rod(V(-0.55, 0.43, 0), V(0, 0.75, 0), 0.03, 4), color: F },
-    { geo: rod(V(0, 0.75, 0), V(0.5, 0.95, 0), 0.03, 4), color: F },
-    { geo: rod(V(-0.1, 0.45, 0), V(0.5, 0.95, 0), 0.03, 4), color: F },
-    { geo: rod(V(0.5, 0.95, 0), V(0.55, 0.43, 0), 0.025, 4), color: F },
-    { geo: rod(V(-0.1, 0.45, 0), V(-0.55, 0.43, 0), 0.025, 4), color: F },
-    { geo: box(0.25, 0.05, 0.1, -0.05, 0.92, 0), color: T },
-    { geo: box(0.05, 0.05, 0.6, 0.48, 1.08, 0), color: T },
-  ]);
-}
-
 function cowDeerProto(): Proto {
   const W = C("#f2f0ea"),
     K = C("#141414"),
@@ -476,11 +459,6 @@ function core(k: YardKit, x: LooksExtra): void {
       tryPut(3.5, 2.6, 1.3, (px, pz, yaw) => {
         k.put(picnicProto(), px, pz, yaw + Math.PI / 2);
         k.q.addBox(px, pz, 0.9, 0.9, yaw + Math.PI / 2, 0.8);
-      });
-    if (h % 4 === 2)
-      tryPut(2.8, 0.45, 0.8, (px, pz, yaw) => {
-        k.put(fatBikeProto(["#c2362c", "#2f6fa8", "#e0a020", "#2b2b2b"][h % 4]), px, pz, yaw + Math.PI / 2);
-        k.q.addBox(px, pz, 0.8, 0.2, yaw + Math.PI / 2, 1.0);
       });
     if (strings < 24) {
       for (let t = 4; t <= 16; t += 0.5) {

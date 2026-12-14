@@ -89,7 +89,6 @@ type Vig =
   | "snowman"
   | "picnic"
   | "recycle"
-  | "bikes"
   | "benches"
   | "wood"
   | "skiRack"
@@ -117,11 +116,11 @@ type Vig =
   | "heap";
 
 const THEMES: Record<Theme, { first: Vig[]; rest: Vig[] }> = {
-  square: { first: ["fire", "lights"], rest: ["lights", "benches", "skiRack", "snowman", "board", "picnic", "bikes", "sleds"] },
-  bar: { first: ["barFire"], rest: ["skiRack", "lights", "benches", "bikes", "sleds", "snowman"] },
+  square: { first: ["fire", "lights"], rest: ["lights", "benches", "skiRack", "snowman", "board", "picnic", "sleds"] },
+  bar: { first: ["barFire"], rest: ["skiRack", "lights", "benches", "sleds", "snowman"] },
   hotel: { first: ["tub", "fire"], rest: ["fire", "skiRack", "lights", "wood", "board", "benches", "sleds"] },
-  carpark: { first: ["pile"], rest: ["recycle", "bikes", "pile", "benches"] },
-  apartments: { first: ["playground", "snowman"], rest: ["snowman", "picnic", "recycle", "bikes", "hill", "benches", "wood"] },
+  carpark: { first: ["pile"], rest: ["recycle", "pile", "benches"] },
+  apartments: { first: ["playground", "snowman"], rest: ["snowman", "picnic", "recycle", "hill", "benches", "wood"] },
   cabin: {
     first: [],
     rest: [
@@ -142,7 +141,7 @@ const THEMES: Record<Theme, { first: Vig[]; rest: Vig[] }> = {
       "gateLantern",
     ],
   },
-  verge: { first: ["pile"], rest: ["benches", "pile", "bikes", "snowman"] },
+  verge: { first: ["pile"], rest: ["benches", "pile", "snowman"] },
 };
 const NEED: Record<Vig, number> = {
   rink: 10.5,
@@ -153,7 +152,6 @@ const NEED: Record<Vig, number> = {
   snowman: 3.6,
   picnic: 1.8,
   recycle: 2.8,
-  bikes: 1.9,
   benches: 2.2,
   wood: 1.8,
   skiRack: 2.3,
@@ -188,7 +186,7 @@ const PLAZA_R = 130,
 const WALL_STEP = 3.6;
 const FILL_R = 4.5;
 const FILL_BIG: Vig[] = ["snowFamily", "kiosk", "fire", "sledgePile", "mound", "picnicZone", "sculpture", "playground", "igloo"];
-const FILL_MID: Vig[] = ["sculpture", "picnic", "benches", "snowman", "sledgePile", "board", "skiRack", "bikes", "igloo", "heap"];
+const FILL_MID: Vig[] = ["sculpture", "picnic", "benches", "snowman", "sledgePile", "board", "skiRack", "igloo", "heap"];
 const FILL_SMALL: Vig[] = ["heap", "sleds", "oldPulkka", "heap", "feeder"];
 
 export interface OpenYardStats {
@@ -830,13 +828,6 @@ class Dresser {
         this.count("recyclingPoints");
         return true;
       }
-      case "bikes": {
-        k.put(P.bikeRack, x, z, yaw);
-        this.box(x, z, 1.45, 0.28, yaw, 0.7);
-        this.mark(x, z, NEED.bikes);
-        this.count("bikeRacks");
-        return true;
-      }
       case "benches": {
         for (const s of [-1, 1]) {
           const [bx, bz] = this.at(x, z, yaw, s * 1.15, 0);
@@ -1470,11 +1461,6 @@ class Dresser {
             this.circle(ix, iz, 0.3, 1.0);
             k.kEnd("bin", 0.3);
             what = "wallBench";
-          } else if (okRow(1.1, 0.75)) {
-            const [px, pz] = at(0, 0.75);
-            k.put(P.bikeRack, px, pz, yaw);
-            this.box(px, pz, 1.2, 0.28, yaw, 0.7);
-            what = "wallBikes";
           }
           if (!what) continue;
           for (const lx of [-1, 0, 1]) {
@@ -1726,7 +1712,7 @@ class Dresser {
     const parked: [number, number][] = [];
     let n = 0,
       run = 0;
-    const max = 8;
+    const max = 4;
     const d0 = cand[0];
     cand.sort((p, q) => p.x * d0.dx + p.z * d0.dz - (q.x * d0.dx + q.z * d0.dz));
     for (const c of cand) {
@@ -1794,7 +1780,7 @@ class Dresser {
           k.kEnd("heater", 0.15);
         }
       }
-      if (r() < 0.78) {
+      if (r() < 0.4) {
         const paint = C(C2.colors[Math.floor(r() * C2.colors.length)]);
         const kr = r();
         const kind = kr < 0.1 ? "van" : kr < 0.17 ? "pickup" : "car";

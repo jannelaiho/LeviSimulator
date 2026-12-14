@@ -70,6 +70,7 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 | `L.setup.coop("group_photo", 2)` | Joined co-op group with two fake players standing near (needs the online room; it relays the fake roster, so use a local worker only) |
 | `L.setup.remote(4, 0, "Testi")` | A fake second player `dist` m ahead and `side` m across; `clearRemotes()` removes them |
 | `L.setup.bear(30)`, `L.setup.moose(30)` | A bear or moose that far away (forest only; a reason string if nothing fits) |
+| `await L.setup.interior("v12", "bar")` | Walks through a venue's door and stands on its first interaction point of that kind (bar, bed, stage, …), so E starts the action; without the kind it just goes inside. Venue ids are in `L.world.features.venues` |
 | `L.setup.vehicle("car", 0)` | Climb into a car, van, taxi, pickup, snowmobile, kicksled or snowcat that far ahead |
 
 Example: `--do "L.setup.remote(4); L.setup.vehicle('car')"`.

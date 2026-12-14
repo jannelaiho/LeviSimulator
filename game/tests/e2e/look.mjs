@@ -22,9 +22,10 @@ const opt = {
   phone: false,
   roots: false,
   front: false,
+  gfx: "",
   do: [],
 };
-const WITH_VALUE = new Set(["at", "flags", "weather", "time", "date", "yaw", "dist", "pitch", "shot", "perf", "settle", "do"]);
+const WITH_VALUE = new Set(["at", "flags", "weather", "time", "date", "yaw", "dist", "pitch", "shot", "perf", "settle", "do", "gfx"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -41,7 +42,7 @@ const [base, outDir] = pos;
 if (!base || !outDir) {
   console.error("usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--yaw r] [--dist m] [--pitch r]");
   console.error(
-    "       [--date YYYY-MM-DD] [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--front] [--do js]... [--shot name] [--perf seconds] [--settle frames] [--roots]",
+    "       [--date YYYY-MM-DD] [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--front] [--gfx low|medium|high] [--do js]... [--shot name] [--perf seconds] [--settle frames] [--roots]",
   );
   process.exit(2);
 }
@@ -89,6 +90,8 @@ try {
   const page = watchErrors(await ctx.newPage());
   // software WebGL keeps the page busy for tens of seconds at a time; Playwright's 30 s click limit then fails at Create
   page.setDefaultTimeout(120000 * SLOW);
+  // the quality setting, since automatic picks the low tier on software WebGL
+  if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
   // software WebGL spends ~90% of a frame drawing, which starves clicks (the stall at Create) and made a run take
   // 7 minutes: draw only the frames the picture or the perf measure needs (window.__e2eDraw, as the suite's preload does)
   if (SOFTWARE && !opt.perf && !opt.roots)

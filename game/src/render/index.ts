@@ -68,13 +68,14 @@ const FinalShader = {
 };
 
 type GradeKey = [number, [number, number, number], [number, number, number], number, [number, number, number]];
-const NIGHT_KEY: GradeKey = [0, [0.88, 0.95, 1.16], [1.08, 1.0, 0.9], 1.1, [0.002, 0.003, 0.009]];
+// Shadow tints keep green close to red so snow in shade reads blue-white, not violet (violet is red and blue high with green low).
+const NIGHT_KEY: GradeKey = [0, [0.88, 0.97, 1.14], [1.07, 1.0, 0.91], 1.1, [0.002, 0.005, 0.009]];
 const GRADE: GradeKey[] = [
-  [7.2, NIGHT_KEY[1], NIGHT_KEY[2], 1.1, NIGHT_KEY[4]],
-  [9.5, [0.94, 0.98, 1.13], [1.08, 1.01, 0.95], 1.1, [0.004, 0.007, 0.013]],
-  [12, [0.92, 0.98, 1.1], [1.05, 1.02, 0.96], 1.09, [0.003, 0.006, 0.011]],
-  [14.5, [0.91, 0.98, 1.14], [1.09, 1.01, 0.94], 1.1, [0.004, 0.006, 0.013]],
-  [16.8, NIGHT_KEY[1], NIGHT_KEY[2], 1.1, NIGHT_KEY[4]],
+  [7.2, NIGHT_KEY[1], NIGHT_KEY[2], NIGHT_KEY[3], NIGHT_KEY[4]],
+  [9.5, [0.97, 0.99, 1.06], [1.12, 1.06, 0.97], 1.06, [0.004, 0.007, 0.011]],
+  [12, [0.97, 1.0, 1.04], [1.1, 1.07, 1.01], 1.05, [0.003, 0.006, 0.009]],
+  [14.5, [0.96, 0.99, 1.07], [1.12, 1.05, 0.95], 1.06, [0.004, 0.006, 0.011]],
+  [16.8, NIGHT_KEY[1], NIGHT_KEY[2], NIGHT_KEY[3], NIGHT_KEY[4]],
 ];
 const INDOOR_KEY: GradeKey = [0, [0.95, 0.96, 1.06], [1.06, 1.0, 0.92], 1.08, [0.004, 0.002, 0.004]];
 
@@ -341,7 +342,7 @@ export class Graphics {
       const n = outdoor ? this.night : 0.3;
       const old: GradeKey = [
         0,
-        [0.93 + (0.88 - 0.93) * n, 0.97 + (0.95 - 0.97) * n, 1.09 + (1.16 - 1.09) * n],
+        [0.96 + (0.88 - 0.96) * n, 0.99 + (0.98 - 0.99) * n, 1.05 + (1.12 - 1.05) * n],
         [1.05 + 0.03 * n, 1.0, 0.95 - 0.05 * n],
         1.1,
         [0, 0, 0],
@@ -359,9 +360,9 @@ export class Graphics {
         this.bloom.strength = outdoor ? 0.25 + 0.2 * this.night : 0.25;
         this.bloom.threshold = outdoor ? 3.5 : 3.0;
         if (lit) {
-          this.bloom.radius = 0.62;
-          this.bloom.threshold -= 0.6 * (outdoor ? this.night : 1);
-          this.bloom.strength *= 1.1;
+          this.bloom.radius = 0.55;
+          this.bloom.threshold -= 0.4 * (outdoor ? this.night : 1);
+          this.bloom.strength *= 1.0;
         } else this.bloom.radius = 0.35;
       }
       this.renderer.info.autoReset = false;

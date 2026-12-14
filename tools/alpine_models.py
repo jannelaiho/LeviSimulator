@@ -209,6 +209,32 @@ def snowcat_kit():
     kit.save("SnowcatKit")
 
 
+def pickup_kit():
+    kit = Model()
+    # A Finnish work-truck ladder rack sits entirely over the open bed, aft of the cab.
+    # Sills, corner posts and crossbars form one readable silhouette without touching lamps.
+    for side in (-1, 1):
+        x = side * 0.76
+        game_rod(kit,(x,1.22,0.82),(x,2.14,0.82),.045,STEEL,6)
+        game_rod(kit,(x,1.22,2.38),(x,2.14,2.38),.045,STEEL,6)
+        game_rod(kit,(x,2.12,0.82),(x,2.12,2.38),.038,STEEL,6)
+        # Four bright anchor loops make the bed hardware legible from a chase camera.
+        for z in (0.92, 1.18, 2.02, 2.28):
+            game_rod(kit,(side*.55,1.245,z),(side*.7,1.31,z),.023,YELLOW,5)
+    for z in (0.9, 2.3):
+        game_rod(kit,(-.76,2.12,z),(.76,2.12,z),.04,STEEL,6)
+        colored_box(kit,(0,2.14,z),(.34,.075,.09),DARK)
+    # Recessed lockbox at the bed's forward end with a raised lid and latch.
+    colored_box(kit,(0,1.03,0.96),(1.18,.25,.48),DARK)
+    colored_box(kit,(0,1.17,0.96),(1.22,.055,.5),STEEL)
+    colored_box(kit,(0,1.14,0.705),(.16,.085,.035),YELLOW)
+    # Low-profile bed-rail caps and tailgate corner protectors; keep the factory tail lamps clear.
+    for side in (-1,1):
+        colored_box(kit,(side*.79,1.22,1.64),(.08,.055,1.55),RUBBER)
+        colored_box(kit,(side*.79,1.05,2.49),(.08,.25,.06),STEEL)
+    kit.save("PickupKit")
+
+
 conifer("Spruce", 42, 0.19, 0.13, 9)
 conifer("Spire", 76, 0.155, 0.08, 10)
 conifer("Tykky", 8, 0.21, 0.12, 10, True)
@@ -218,5 +244,6 @@ sled()
 wheel()
 snowmobile_kit()
 snowcat_kit()
+pickup_kit()
 target = Path(__file__).resolve().parents[1] / "game/src/world/alpine.glb"
 bpy.ops.export_scene.gltf(filepath=str(target), export_format="GLB", export_vertex_color="ACTIVE", export_yup=True)

@@ -234,13 +234,13 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
       gr.add(mesh);
     } else g.add(mesh);
   }
-  if (kind === "snowmobile" || kind === "snowcat") {
+  if (kind === "snowmobile" || kind === "snowcat" || kind === "pickup") {
     const kit = new THREE.Group();
     kit.name = `${kind}-blender-kit`;
     kit.visible = false;
     g.add(kit);
     detail(m, () => {
-      const meshName = kind === "snowmobile" ? "SnowmobileKit" : "SnowcatKit";
+      const meshName = kind === "snowmobile" ? "SnowmobileKit" : kind === "snowcat" ? "SnowcatKit" : "PickupKit";
       const geometry = alpineModel(meshName);
       if (geometry && !kit.children.length) kit.add(new THREE.Mesh(geometry, KIT_MAT));
       kit.visible = hiDetail() && kit.children.length > 0;

@@ -13,7 +13,7 @@ const check = (ok, message) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${message}`);
   if (!ok) fails++;
 };
-const expected = ["Alloy", "Backrest", "Birch", "Pine", "Sled", "SnowcatKit", "SnowmobileKit", "Spire", "Spruce", "Tykky"];
+const expected = ["Alloy", "Backrest", "Birch", "Pine", "PickupKit", "Sled", "SnowcatKit", "SnowmobileKit", "Spire", "Spruce", "Tykky"];
 const meshes = [];
 scene.traverse((object) => {
   if (object.isMesh) meshes.push(object);
@@ -51,6 +51,7 @@ for (const name of expected) {
   if (name === "Alloy") check(size.x < 0.3 && size.y === 2 && size.z === 2, "wheel is a unit disk facing X");
   if (name === "SnowmobileKit") check(size.x < 1.1 && size.y < 1.3 && size.z < 3, "snowmobile touring kit fits the sled footprint");
   if (name === "SnowcatKit") check(size.x < 4.3 && size.y < 3.6 && size.z < 7.1, "snowcat groomer kit stays within the machine envelope");
+  if (name === "PickupKit") check(size.x < 1.7 && size.y < 1.4 && size.z < 2.2, "pickup utility rack and bed box fit behind the cab");
   check(geometry.getAttribute("normal")?.count === position.count, name + " includes vertex normals");
   const dims = [size?.x, size?.y, size?.z];
   const maxDimension = name === "SnowcatKit" ? 7.1 : 3;

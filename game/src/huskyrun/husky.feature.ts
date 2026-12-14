@@ -102,7 +102,7 @@ export class HuskyRunGlue {
   }
 
   /** Debug: start a runaway team now, ending `secs` seconds later. */
-  force(time: number, secs = 90): void {
+  force(time: number, secs = 180): void {
     this.claimed = "";
     this.calmedAt = -1;
     this.forced = {

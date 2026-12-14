@@ -53,6 +53,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: refs/heads/${{ inputs.branch }}
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -118,8 +119,14 @@ jobs:
           cp -r "$RUNNER_TEMP/branch/dist" "$RUNNER_TEMP/branch/worker" "$RUNNER_TEMP/branch/src" .
           cp "$RUNNER_TEMP/branch/.branch-sha" .branch-sha
           rm -rf .wrangler .env .dev.vars
+      # Bundling reads the branch's worker code (an import can pull in any file, such as /proc/self/environ), so it runs in
+      # a step without the token. The upload step then gets the finished bundle and bundles nothing of the branch's.
+      - name: Bundle the Worker without the token
+        run: npx wrangler deploy --dry-run --env-file /dev/null --outdir "$RUNNER_TEMP/bundle"
+        env:
+          WRANGLER_SEND_METRICS: "false"
       - name: Deploy the preview
-        run: npx wrangler preview --env-file /dev/null --name "$PREVIEW" --message "$BRANCH $(cat .branch-sha)"
+        run: npx wrangler preview "$RUNNER_TEMP/bundle/index.js" --env-file /dev/null --name "$PREVIEW" --message "$BRANCH $(cat .branch-sha)"
         env:
           BRANCH: ${{ inputs.branch }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

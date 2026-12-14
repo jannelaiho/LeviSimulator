@@ -25,7 +25,6 @@ export class SkiSpray {
   private accD = 0;
   private airT = 0;
   private wasAir = false;
-  private lastSpeed = 0;
   private stopCooldown = 0;
   private wasPlough = false;
   private mat: THREE.ShaderMaterial;
@@ -135,8 +134,8 @@ export class SkiSpray {
       const lat = sp > 0.5 ? (p.vx * rx + p.vz * rz) / sp : 0;
       const slip = Math.min(1, Math.max(0, (Math.abs(lat) - 0.12) / 0.3));
       const grounded = p.grounded;
-      const hardStop =
-        grounded && p.plough && !onBoard(s) && !this.wasPlough && this.lastSpeed > 7.5 && (this.lastSpeed - sp) / dt > 2.2 && this.stopCooldown <= 0;
+      // No deceleration gate: on a steep piste a plough barely slows the skier.
+      const hardStop = grounded && p.plough && !onBoard(s) && !this.wasPlough && sp > 7.5 && this.stopCooldown <= 0;
       this.wasPlough = grounded && !!p.plough;
       if (hardStop) {
         // A brief, outward fan from both ski edges when the plough bites hard.
@@ -194,7 +193,6 @@ export class SkiSpray {
         this.airT = 0;
       }
       this.wasAir = !grounded;
-      this.lastSpeed = sp;
       const u = Math.min(1, Math.max(0, (sp - 9) / 14));
       if (u > 0 && sp > 1) {
         this.accD += u * (LOW_END ? 25 : 90) * dt;
@@ -228,7 +226,6 @@ export class SkiSpray {
       this.accS = this.accD = 0;
       this.airT = 0;
       this.wasAir = false;
-      this.lastSpeed = 0;
       this.wasPlough = false;
     }
 

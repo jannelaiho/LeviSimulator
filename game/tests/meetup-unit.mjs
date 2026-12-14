@@ -3,7 +3,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { newState } from "./src/sim/state.ts"; export { applyDriveCommand, driveOf, taxiDropOpen, taxiFee } from "./src/sim/vehicle.ts"; export { pingInRange, PING_RANGE_CM } from "./src/net/protocol.ts";`,
+    contents: `export { newState } from "./src/sim/state.ts"; export { tickDrive, applyDriveCommand, driveOf, taxiDropOpen, taxiFee } from "./src/sim/vehicle.ts"; export { pingInRange, PING_RANGE_CM } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -14,7 +14,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { newState, applyDriveCommand, driveOf, taxiDropOpen, taxiFee, pingInRange, PING_RANGE_CM } = M;
+const { newState, tickDrive, applyDriveCommand, driveOf, taxiDropOpen, taxiFee, pingInRange, PING_RANGE_CM } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -110,6 +110,31 @@ ok(!taxiDropOpen({ phase: "leaving", t: 0 }), "a leaving taxi takes no new drop"
   const s = booked("riding", 1, { arrive: true, fee: 0 });
   drive(s, { a: "taxiTargetGone", who: "Aino" });
   ok(driveOf(s).taxi.phase === "riding" && s.stats.money === 100, "the arrival taxi is not cancelled");
+}
+
+{
+  // a world nothing can pass through: the arrival taxi must not grind on, it drops the player at the spot
+  const s = newState(0, 0, 1);
+  const d = driveOf(s);
+  d.seeded = true;
+  const w = {
+    collide: (p) => (Math.hypot(p.x - 100, p.z) > 12 ? true : false),
+    heightAt: () => 0,
+    isOnRoad: () => false,
+    pisteAt: () => null,
+    features: { spawns: [] },
+  };
+  d.taxi = { phase: "riding", arrive: true, x: 100, z: 60, yaw: Math.PI, speed: 11, t: 0, dest: { name: "Aino", x: 100, z: 0 }, fee: 0 };
+  s.player.mode = "drive";
+  s.player.x = 100;
+  s.player.z = 60;
+  let t = 0;
+  while (s.player.mode === "drive" && t < 20) {
+    tickDrive(s, { forward: 0, right: 0 }, w, 1 / 30);
+    t += 1 / 30;
+  }
+  ok(s.player.mode === "walk" && t < 6, `the arrival taxi boxed in on every side lets the player out after ${t.toFixed(1)} s`);
+  ok(Math.hypot(s.player.x - 100, s.player.z) < 15, "and puts them next to where they were going");
 }
 
 {

@@ -128,6 +128,8 @@ export interface TaxiState {
   dest: { name: string; x: number; z: number };
   fee: number;
   arrive?: boolean;
+  /** seconds the arrival taxi has spent pressed against something */
+  stuck?: number;
 }
 
 export interface ChaserState {

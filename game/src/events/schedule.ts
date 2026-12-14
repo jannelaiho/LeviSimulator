@@ -1,7 +1,7 @@
 /**
  * The day's happenings. Pure function of (day, places): every client computes the same schedule, so
  * online players roughly agree on what is on where (no network traffic needed).
- * Times are absolute game minutes (Day 1 00:00 = 0). 1 game minute = 1 real second.
+ * Times are absolute game minutes (Day 1 00:00 = 0). 1 game minute = 2 real seconds (TIME_SCALE 0.5).
  */
 import { eventOfDay } from "../weather/events";
 import { season } from "../season";

@@ -6,10 +6,10 @@
  * you entered, or while it recharges: a jump would cut those short and skip what they end with. The map asks hopBlock() to show the reason on its card; the sim asks again when the command arrives.
  */
 import { hotelStartBlock, HOTEL_BLOCK_TEXT, type HotelBlock } from "./hotelStart";
-import { pick, toast } from "./state";
+import { pick, toast, TIME_SCALE } from "./state";
 import type { SimState } from "./types";
 
-export const HOP_COOLDOWN = 15;
+export const HOP_COOLDOWN = 15 * TIME_SCALE; // game minutes: 15 real seconds
 
 export type HopBlock = HotelBlock | "down" | "putka" | "shotski" | "carried" | "chased" | "fight" | "air" | "seated" | "race" | "cooldown";
 

@@ -12,7 +12,7 @@
  *
  * Time: sim dt is real seconds; TIME_SCALE = 1 game minute per real second, so s.time units = seconds here too.
  */
-import { clamp, day, hourOfDay, pick, rand, toast } from "../sim/state";
+import { clamp, day, hourOfDay, pick, rand, toast, TIME_SCALE } from "../sim/state";
 import { noteHand } from "../sim/carry";
 import type { ItemId, SimState, SimWorld } from "../sim/types";
 import type { MenuEntry } from "../sim/items";
@@ -198,7 +198,7 @@ export function tickThings(s: SimState, w: SimWorld, dt: number): void {
     if (!outdoors || !(s.coat?.chill || s.ice?.wet || s.xc?.chill)) return;
   }
   const T = t ?? thingsOf(s);
-  if (T.warmers > 0) T.warmers = Math.max(0, T.warmers - dt);
+  if (T.warmers > 0) T.warmers = Math.max(0, T.warmers - dt * TIME_SCALE);
   if (T.singeCd > 0) T.singeCd -= dt;
   if (T.warmCd > 0) T.warmCd -= dt;
   if (!outdoors || p.mode === "lift") {

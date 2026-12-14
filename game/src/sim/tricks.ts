@@ -8,7 +8,7 @@
  * and, once it is near a clean landing angle, is gently pulled onto it. Rotation let go far from one carries on
  * where its momentum takes it; land on your back, head or side and you fall.
  */
-import { clamp, pick, rand, toast } from "./state";
+import { clamp, pick, rand, toast, TIME_SCALE } from "./state";
 import type { SimInput, SimState } from "./types";
 import { onBoard } from "./board";
 
@@ -180,7 +180,7 @@ export interface StyleState {
   today: number;
   day: number;
 }
-const COMBO_WINDOW = 12;
+const COMBO_WINDOW = 12 * TIME_SCALE; // 12 real seconds, in game minutes
 type SS = SimState & { style?: StyleState };
 export function styleOf(s: SimState): StyleState {
   const x = s as SS;

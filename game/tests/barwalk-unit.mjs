@@ -49,8 +49,8 @@ const ok = (c, m) => {
 
 const BODY = 0.3;
 const STEP = 0.05;
-/** metres per game minute: a jog is about 3; a member easing out of the ring into the file may hurry a little */
-const FASTEST = 6;
+/** metres per game minute (a game minute is two real seconds): a jog is about 3; a member easing out of the ring into the file may hurry a little */
+const FASTEST = 6 / 0.5; // 6 m per real second, at TIME_SCALE 0.5 (src/sim/timeScale.ts)
 
 const GROUPS = [
   ["the polttarit", "STAG"],

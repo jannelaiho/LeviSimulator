@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import { iceOf, SWIM_LIMIT, type SimState } from "../sim";
+import { TIME_SCALE } from "../sim/timeScale";
 import { iceField } from "../sim/iceField";
 import type { IceHole, IceWreck } from "../sim/ice";
 import { makeVehicleModel, disposeModel, type VehicleModel } from "../drive/models";
@@ -499,7 +500,7 @@ export class IceView {
         v = { wreck: w, model };
         this.wrecks.push(v);
       }
-      const t = Math.max(0, s.time - w.t0); // game minutes ~ real seconds
+      const t = Math.max(0, s.time - w.t0) / TIME_SCALE; // real seconds
       const k = Math.min(1, t / 7);
       const e = k * k * (3 - 2 * k);
       const small = w.kind === "snowmobile" || w.kind === "kicksled";

@@ -801,7 +801,7 @@ export class RemotePlayer {
       fz = -Math.cos(s.yaw);
     const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
     if (flags & F.board) boardPose(tp, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, pitch, time, this.seed);
-    else skiPose(tp, this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
+    else skiPose(tp, -this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
     if (!(flags & F.board) && flags & F.pole && grounded) {
       // double-poling: the stroke runs on our own clock (only the on/off flag is on the wire)
       this.polePhase = (this.polePhase + dt * 1.45) % 1;

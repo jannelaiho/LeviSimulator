@@ -91,11 +91,17 @@ const DRIVE_ACCEL = 1.4;
 const DRIVE_TOP = 8;
 
 /** Metres the leader has been driven on `u` seconds after the musher took the team, and its speed. */
-export function driveAway(u: number): { dist: number; speed: number } {
+export function driveAway(u: number, out = { dist: 0, speed: 0 }): { dist: number; speed: number } {
   u = Math.max(0, u);
   const ramp = DRIVE_TOP / DRIVE_ACCEL;
-  if (u < ramp) return { dist: 0.5 * DRIVE_ACCEL * u * u, speed: DRIVE_ACCEL * u };
-  return { dist: 0.5 * DRIVE_ACCEL * ramp * ramp + DRIVE_TOP * (u - ramp), speed: DRIVE_TOP };
+  if (u < ramp) {
+    out.dist = 0.5 * DRIVE_ACCEL * u * u;
+    out.speed = DRIVE_ACCEL * u;
+  } else {
+    out.dist = 0.5 * DRIVE_ACCEL * ramp * ramp + DRIVE_TOP * (u - ramp);
+    out.speed = DRIVE_TOP;
+  }
+  return out;
 }
 
 /** Metres the musher still has to jog to reach the sled, `c` seconds after the calm (eased: she slows as she arrives). */

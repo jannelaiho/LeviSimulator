@@ -31,6 +31,7 @@ export class HuskyRunView {
   private readonly col = new THREE.Color();
   private readonly at = [0, 0, 0, 0];
   private readonly tail = [0, 0, 0, 0];
+  private readonly mats: THREE.Material[];
   /** where the leader is, for the prompt and the beacon (x, z) */
   readonly lead = { x: 0, z: 0, near: Infinity };
 
@@ -48,6 +49,7 @@ export class HuskyRunView {
     this.sled.frustumCulled = false;
     this.o.rotation.order = "YXZ";
     this.group.add(this.dogs, this.legs, this.sled);
+    this.mats = [this.dogs.material, this.legs.material, this.sled.material] as THREE.Material[];
     this.group.visible = false;
   }
 
@@ -113,8 +115,13 @@ export class HuskyRunView {
   }
 
   private fade(f: number): void {
-    for (const m of [this.dogs.material, this.legs.material, this.sled.material] as THREE.Material[]) {
-      m.transparent = f < 1;
+    const t = f < 1;
+    for (const m of this.mats) {
+      // the shader is built opaque (alpha forced to 1), so a change of mode needs a rebuild; opacity alone does not
+      if (m.transparent !== t) {
+        m.transparent = t;
+        m.needsUpdate = true;
+      }
       m.opacity = f;
     }
   }

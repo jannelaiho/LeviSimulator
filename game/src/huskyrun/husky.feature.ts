@@ -40,6 +40,10 @@ export const REWARD = 40;
 const CLAIMED_KEY = "levi.husky.calmed";
 export const LINE = `🐕 The dogs flop down panting at your feet. A musher jogs up, out of breath, and drives the team home. She presses €${REWARD} into your hand.`;
 
+const FUR_HAT = (l: { hatType: number }): void => {
+  l.hatType = 2;
+};
+
 export class HuskyRunGlue {
   live: Happening | null = null;
   /** game minutes into the happening when the player calmed it, or -1 */
@@ -54,6 +58,7 @@ export class HuskyRunGlue {
   })();
   private forced: Happening | null = null;
   private readonly a = [0, 0, 0, 0];
+  private readonly drv = { dist: 0, speed: 0 };
   /** the musher for the actor system to place this frame, or null while she is not about */
   readonly musher = { on: false, x: 0, z: 0, yaw: 0, act: "idle" as Act, speed: 0 };
 
@@ -64,7 +69,8 @@ export class HuskyRunGlue {
 
   update(time: number, camX: number, camZ: number): void {
     if (this.forced && time >= this.forced.end) this.forced = null;
-    const h = this.forced ?? this.o.active();
+    // a calm in the last seconds still plays out the handover after the happening itself has ended
+    const h = this.forced ?? this.o.active() ?? (this.calmedAt >= 0 ? this.live : null);
     if (!h || h.id === this.claimed) {
       // a reload after calming it: the team is gone, so its beacon and marker are too
       if (h) doneEncounters.add(h.id);
@@ -95,14 +101,14 @@ export class HuskyRunGlue {
       speed = 0,
       fade = 1;
     if (drive > 0) {
-      const d = driveAway(drive);
+      const d = driveAway(drive, this.drv);
       dist += d.dist;
       speed = d.speed;
       fade = Math.min(1, (MUSHER_TOTAL_SECS - c) / MUSHER_FADE_SECS);
     }
     this.view.show(road, stop, dist, speed, drive > 0 ? 0 : 1, camX, camZ, fade);
     dogAtDist(road, stop, dist - (drive > 0 ? MUSHER_HOLD : musherGap(c)), 0, this.a);
-    m.on = this.view.group.visible && fade > 0.5;
+    m.on = this.view.group.visible && fade > 0.2;
     m.x = this.a[0];
     m.z = this.a[1];
     m.yaw = Math.atan2(-this.a[2], -this.a[3]);
@@ -190,7 +196,7 @@ export default defineFeature("huskyrun", {
       actors.begin();
       const m = glue.musher;
       if (m.on) {
-        const a = actors.get("husky:musher", "local", "local", (l) => (l.hatType = 2));
+        const a = actors.get("husky:musher", "local", "local", FUR_HAT);
         actors.set(a, m.x, ctx.world.heightAt(m.x, m.z), m.z, m.yaw, m.act, m.speed);
       } else actors.remove("husky:musher");
       actors.end();

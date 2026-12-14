@@ -61,6 +61,10 @@ export class Controls {
     canvas.addEventListener("mousedown", (e) => {
       if (this.locked && this.enabled) this.onMouse(e.button, e);
     });
+    // a lock request still pending when an overlay opened is granted afterwards: hand it straight back
+    document.addEventListener("pointerlockchange", () => {
+      if (document.pointerLockElement === this.canvas && !this.wantLock) document.exitPointerLock?.();
+    });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener(
       "wheel",
@@ -77,7 +81,10 @@ export class Controls {
     return document.pointerLockElement === this.canvas;
   }
 
+  private wantLock = false;
+
   lock(): void {
+    this.wantLock = true;
     if (TOUCH) return void (this.touchLock = true);
     if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = true);
     if (!this.locked) {
@@ -92,6 +99,7 @@ export class Controls {
   unlockAskedAt = -Infinity;
 
   unlock(): void {
+    this.wantLock = false;
     this.unlockAskedAt = performance.now();
     if (TOUCH) return void (this.touchLock = false);
     if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = false);

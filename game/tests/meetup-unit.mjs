@@ -117,7 +117,13 @@ ok(!taxiDropOpen({ phase: "leaving", t: 0 }), "a leaving taxi takes no new drop"
   const s = newState(0, 0, 1);
   const d = driveOf(s);
   d.seeded = true;
-  const w = { collide: (p) => (Math.hypot(p.x - 100, p.z) > 12 ? true : false), heightAt: () => 0, isOnRoad: () => false, pisteAt: () => null, features: { spawns: [] } };
+  const w = {
+    collide: (p) => (Math.hypot(p.x - 100, p.z) > 12 ? true : false),
+    heightAt: () => 0,
+    isOnRoad: () => false,
+    pisteAt: () => null,
+    features: { spawns: [] },
+  };
   d.taxi = { phase: "riding", arrive: true, x: 100, z: 60, yaw: Math.PI, speed: 11, t: 0, dest: { name: "Aino", x: 100, z: 0 }, fee: 0 };
   s.player.mode = "drive";
   s.player.x = 100;

@@ -12,7 +12,7 @@ import { Rng } from "../npc/rng";
 import type { Role } from "../npc/talk";
 import { OUT as WALL, wallsOf } from "../npc/walls"; // actors never stand / walk inside a building
 
-export type Act = "idle" | "walk" | "ski" | "sit" | "cheer" | "point" | "dance" | "shovel" | "torch" | "phone" | "wave" | "lie";
+export type Act = "idle" | "walk" | "ski" | "sit" | "cheer" | "point" | "dance" | "shovel" | "torch" | "phone" | "wave" | "lie" | "hurt" | "kneel" | "ride";
 
 export interface Actor extends Body {
   look: Look;
@@ -138,7 +138,7 @@ export class Actors {
         a.z = WALL.z;
         a.y = c.world.heightAt(a.x, a.z);
       }
-      if (!a.soft && a.act !== "ski" && a.act !== "lie") c.bodies.push(a);
+      if (!a.soft && a.act !== "ski" && a.act !== "lie" && a.act !== "hurt" && a.act !== "ride") c.bodies.push(a);
       const lod = lodFor(c, a.x, a.y, a.z);
       if (lod < 0) continue;
       if (this.brawl && this.brawl.pose(a, pose, c.time)) {
@@ -232,6 +232,50 @@ export class Actors {
           break;
         case "lie":
           crashPose(pose, 0, t, 0);
+          break;
+        case "hurt": {
+          // on the back, one knee drawn up, one hand on it, the other raised in a weak wave
+          crashPose(pose, 0, t, 0);
+          const w = Math.sin(t * 2.4 + a.seed);
+          pose.shR = 2.6;
+          pose.armOutR = 0.35 + w * 0.28;
+          pose.elbowR = 0.5 + w * 0.2;
+          pose.shL = 0.7;
+          pose.armOutL = 0.25;
+          pose.elbowL = 1.1;
+          pose.hipR = 1.0;
+          pose.kneeR = 1.35;
+          pose.hipL = 0.1;
+          pose.kneeL = 0.15;
+          pose.headYaw = 0.5 + Math.sin(t * 0.7 + a.seed) * 0.25;
+          pose.headPitch = 0.15;
+          pose.expr = 1;
+          break;
+        }
+        case "kneel":
+          // down on one knee, leaning over a casualty with both hands out
+          idlePose(pose, t, 0, a.seed);
+          pose.crouch = 0.55;
+          pose.hipL = 1.5;
+          pose.kneeL = 1.5;
+          pose.hipR = 0.25;
+          pose.kneeR = 1.75;
+          pose.torsoPitch = 0.55;
+          pose.shL = pose.shR = 1.25;
+          pose.elbowL = pose.elbowR = 0.5;
+          pose.headPitch = 0.35;
+          break;
+        case "ride":
+          // astride a snowmobile, hands on the bars
+          seatedPose(pose, t, a.seed, false);
+          pose.crouch = 0.14;
+          pose.torsoPitch = 0.28;
+          pose.shL = pose.shR = 1.15;
+          pose.elbowL = pose.elbowR = 0.45;
+          pose.armOutL = pose.armOutR = 0.2;
+          pose.legOutL = pose.legOutR = 0.2;
+          pose.headYaw = 0;
+          pose.headPitch = -0.1;
           break;
         default:
           idlePose(pose, t, a.variant, a.seed);

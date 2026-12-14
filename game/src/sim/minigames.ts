@@ -5,7 +5,7 @@
  * The games themselves (jigging rhythm, reeling, pin physics, turn order) run render-side in src/minigames;
  * every change to money / fun / items / records comes through { type: "minigame", cmd } commands here.
  */
-import { clamp, pick, toast } from "./state";
+import { clamp, pick, toast, TIME_SCALE } from "./state";
 import type { SimState } from "./types";
 import { reportScore } from "../scores/report";
 
@@ -119,7 +119,7 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
     }
     case "showOff": {
       if (!m.cooler.length) return;
-      if (s.time - m.showT < 3) return;
+      if (s.time - m.showT < 3 * TIME_SCALE) return;
       m.showT = s.time;
       const best = m.cooler.reduce((a, f) => (f.kg * FISH[f.sp].price > a.kg * FISH[a.sp].price ? f : a));
       st.fun += Math.min(8, 1 + best.kg * 1.2 + c.audience);

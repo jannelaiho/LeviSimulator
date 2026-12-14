@@ -7,7 +7,7 @@
  * short "moocher" counter that decays, so asking the same person twice or everyone in a row goes worse.
  */
 import { BURN_S, carryOf, DRAGS } from "./carryState";
-import { clamp, pick, rand, toast } from "./state";
+import { clamp, pick, rand, toast, TIME_SCALE } from "./state";
 import type { SimState } from "./types";
 
 export type BumCommand =
@@ -25,8 +25,8 @@ export interface BumState {
   ok: boolean;
 }
 
-export const BUM_ASK_AGAIN = 45;
-const MOOCH_DECAY = 20;
+export const BUM_ASK_AGAIN = 45 * TIME_SCALE; // 45 real seconds, in game minutes
+const MOOCH_DECAY = 20 * TIME_SCALE;
 /** roles that never hand one over (they are asked all the same, and say no in their own way) */
 const NEVER: Record<string, string[]> = {
   police: ['"Sir. We are the poliisi. We are not a kiosk."', '"No. And put that lighter away, there are children on this street."'],

@@ -122,6 +122,9 @@ function addHeat(s: SimState, n: number, reason = "theft"): void {
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 const TAXI_FADE_S = 2;
+/** the joining player's taxi gives up and drops them at the spot after this many seconds in all, or pressed against something for this long */
+const ARRIVE_MAX_S = 14;
+const ARRIVE_STUCK_S = 1.2;
 let LOS_W: SimWorld | null = null;
 const LOS_P: Vec3 = { x: 0, y: 0, z: 0 };
 const losBlocked = (x: number, z: number): boolean => {
@@ -1914,9 +1917,20 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
         if (!w.collide(POS, 1.1)) {
           t.x = POS.x;
           t.z = POS.z;
-        } else t.speed *= 0.5;
-        if ((dist < 4.5 && t.speed < 0.6) || t.t > 16) {
+          t.stuck = 0;
+        } else {
+          t.speed *= 0.5;
+          t.stuck = (t.stuck ?? 0) + dt;
+        }
+        if ((dist < 4.5 && t.speed < 0.6) || t.t > ARRIVE_MAX_S || (t.stuck ?? 0) > ARRIVE_STUCK_S) {
+          // a taxi that cannot get through (a parked car, a bank, a fence) puts you down at the spot instead of grinding on
+          if (dist >= 4.5) {
+            const at = freeSpot(w, t.dest.x, t.dest.z, 2.6, 0, 40) ?? [t.dest.x, t.dest.z];
+            t.x = at[0];
+            t.z = at[1];
+          }
           t.arrive = false;
+          t.speed = 0;
           t.dest.x = t.x;
           t.dest.z = t.z;
           t.t = 3.61;

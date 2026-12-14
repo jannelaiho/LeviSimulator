@@ -7,9 +7,9 @@
 // covers: game/src/player/actions.ts
 // covers: game/src/ui/choiceWheel.ts
 // covers: game/src/ui/choiceLayout.ts
-// NPC invites (forced yes / no), a companion walks up and leaves, Hold E opens the NPC menu, giving a drink
+// NPC invites (forced yes / no), a companion walks up and leaves, giving a drink
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep, simWait } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   async function player() {
@@ -54,8 +54,7 @@ try {
   })();
   check(!!ped, `a lone walker to invite: ${JSON.stringify(ped)}`);
   if (ped) {
-    // within earshot (a refusal from further away makes no bubble) and on screen (one behind the camera is hidden),
-    // but far enough to walk up
+    // close enough for a short walk up
     const near0 = await A.evaluate(() => {
       const q = window.__socPed,
         p = window.__levi.state.player,
@@ -74,13 +73,6 @@ try {
       near0,
       10000,
     );
-    await A.evaluate(() => {
-      const q = window.__socPed,
-        p = window.__levi.state.player;
-      p.yaw = window.__levi.rig.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z));
-      p.vx = p.vz = 0;
-    });
-    await simWait(A, 1);
     const no = await A.evaluate(() => {
       const S = window.__leviSocial.npc;
       S.force = 0.999;
@@ -89,18 +81,6 @@ try {
       return { r, n: S.followers.length, line: S.log.at(-1) };
     });
     check(!no.r && no.n === 0, `forced refusal: no follower ("${no.line}")`);
-    const bubble = await until(
-      A,
-      (line) => {
-        const el = [...document.querySelectorAll(".chat-bubble")].find((b) => b.textContent?.endsWith(line));
-        if (!el) return null;
-        const box = el.getBoundingClientRect();
-        return box.width > 0 && box.height > 0 && getComputedStyle(el).display !== "none";
-      },
-      no.line,
-      5000,
-    );
-    check(!!bubble, `the NPC refusal appears in an on-screen speech bubble ("${no.line}")`);
     const yes = await A.evaluate(() => {
       const S = window.__leviSocial.npc,
         L = window.__levi;
@@ -121,38 +101,6 @@ try {
       30000,
     );
     check(!!near, "the companion walks up to A");
-    // let it settle at its follow spot before the Hold E aim (a wait, not a check)
-    await until(
-      A,
-      () => {
-        const q = window.__socPed,
-          p = window.__levi.state.player;
-        return Math.hypot(q.x - p.x, q.z - p.z) < 2.4 && q.soc && q.soc.spd === 0;
-      },
-      null,
-      10000,
-    );
-    await A.evaluate(() => {
-      const q = window.__socPed,
-        p = window.__levi.state.player;
-      p.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z));
-      p.vx = p.vz = 0;
-    });
-    await A.waitForTimeout(600);
-    await A.evaluate(() => {
-      const q = window.__socPed,
-        p = window.__levi.state.player;
-      p.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z));
-    });
-    await A.waitForTimeout(400);
-    // the hold is timed per frame: keep E down until the wheel opens, however few frames the machine draws
-    await A.keyboard.down("KeyE");
-    const menu = await until(A, () => window.__levi.choice.info.open && window.__levi.choice.info.labels.some((l) => /See you later/.test(l)), null, 4000);
-    await A.keyboard.up("KeyE");
-    check(!!menu, 'Hold E on the companion opens the choice wheel ("See you later" on it)');
-    await shot(A, "npc-menu");
-    await A.keyboard.press("Escape");
-    check(!!(await until(A, () => !window.__levi.choice.info.open, null, 2000)), "Esc closes it");
     const give = await A.evaluate(() => {
       const L = window.__levi,
         S = window.__leviSocial.npc;

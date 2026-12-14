@@ -239,14 +239,15 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   p.legOutR = out0 + (R.st ? R.x : xO + (xT - xO) * smooth(R.v)) * LN.sy * 1.2 * k;
   const fR = 0.5 + 0.5 * a,
     fL = 0.5 - 0.5 * a;
-  const Aw = (0.16 + 0.1 * Math.min(2.4, sp)) * k;
+  // Keep the arms visibly loose at walking pace; amplitude rises continuously with speed and fades at a stop.
+  const Aw = (0.2 + 0.11 * Math.min(2.4, sp)) * k;
   let shL = 0.04 - Aw * a,
     shR = 0.04 + Aw * a;
-  let elL = 0.22 + 0.35 * fL * k,
-    elR = 0.22 + 0.35 * fR * k;
+  let elL = 0.2 + 0.42 * fL * k,
+    elR = 0.2 + 0.42 * fR * k;
   let twL = 0.12,
     twR = 0.12;
-  let torY = -pelY * 2.1;
+  let torY = -pelY * 2.25;
   if (run > 0) {
     // than forward; the forearm comes in a little in front, but the hands don't cross the midline
     const A = (0.3 + 0.08 * jr + 0.12 * sprint) * k;
@@ -260,7 +261,7 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
     elR += (eB + eF * fR - elR) * run;
     twL += (0.08 + 0.22 * fL - twL) * run;
     twR += (0.08 + 0.22 * fR - twR) * run;
-    torY += (-pelY * 2.0 - torY) * run;
+    torY += (-pelY * 2.15 - torY) * run;
   }
   p.shL = shL;
   p.shR = shR;
@@ -273,8 +274,8 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   p.torsoYaw = torY;
   p.skiYawL = p.skiYawR = -pelY;
   p.headYaw = -(pelY + torY) * 0.9;
-  p.rootRoll = Math.cos(2 * Math.PI * (u0 - duty / 2)) * 0.022 * k * (1 - 0.6 * run);
-  p.torsoRoll = -p.rootRoll * 0.7;
+  p.rootRoll = Math.cos(2 * Math.PI * (u0 - duty / 2)) * 0.034 * k * (1 - 0.45 * run);
+  p.torsoRoll = -p.rootRoll * 0.82;
   const turn = Math.max(-4, Math.min(4, o?.turn ?? 0));
   p.torsoPitch = 0.03 + (0.04 + 0.02 * jr) * run + 0.04 * sprint + 0.02 * acc + 0.07 * soft * k;
   p.rootRoll += Math.max(-0.12, Math.min(0.12, 0.35 * Math.atan((sp * turn) / 9.81)));

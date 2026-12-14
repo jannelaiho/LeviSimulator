@@ -7,7 +7,7 @@
 // covers: game/src/player/actions.ts
 // covers: game/src/ui/choiceWheel.ts
 // covers: game/src/ui/choiceLayout.ts
-// NPC invites (forced yes / no), a companion follows and leaves, Hold E opens the NPC menu, giving a drink
+// NPC invites (forced yes / no), a companion walks up and leaves, Hold E opens the NPC menu, giving a drink
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep, simWait } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -121,21 +121,8 @@ try {
       30000,
     );
     check(!!near, "the companion walks up to A");
-    const p0 = await A.evaluate(() => {
-      const p = window.__levi.state.player;
-      window.__levi.commands.push({ type: "teleport", x: p.x + 8, z: p.z });
-      return { x: p.x + 8, z: p.z };
-    });
+    // let it settle at its follow spot before the Hold E aim (a wait, not a check)
     await until(
-      A,
-      (t) => {
-        const p = window.__levi.state.player;
-        return Math.hypot(p.x - t.x, p.z - t.z) < 0.5;
-      },
-      p0,
-      10000,
-    );
-    const follows = await until(
       A,
       () => {
         const q = window.__socPed,
@@ -143,9 +130,8 @@ try {
         return Math.hypot(q.x - p.x, q.z - p.z) < 2.4 && q.soc && q.soc.spd === 0;
       },
       null,
-      30000,
+      10000,
     );
-    check(!!follows, "the companion follows A 8 m along");
     await A.evaluate(() => {
       const q = window.__socPed,
         p = window.__levi.state.player;

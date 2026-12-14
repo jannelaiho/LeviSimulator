@@ -5,7 +5,8 @@ name: Deploy branch preview
 # Run it by hand: Actions > Deploy branch preview > Run workflow. Each preview has its own Durable Object namespaces
 # (see "previews" in game/wrangler.jsonc), so it never touches production or the main preview. Free: Worker Previews
 # and GitHub-hosted runners cost nothing on the free plans.
-# Previews are removed by the "delete" action, and by the daily sweep once their branch is gone or they are a week old.
+# Previews are removed by the "delete" action, and by the hourly sweep once their branch is gone or their last deploy
+# is over two hours old (redeploy to bring one back).
 # Branch code never sees the Cloudflare token: the branch is built in a job with no secrets, and the deploy job runs
 # wrangler from a checkout of main (installed with --ignore-scripts), copies in only dist/, worker/ and src/ from the
 # branch, and uses main's wrangler.jsonc (a branch that adds a Durable Object or binding needs that config merged to
@@ -24,7 +25,7 @@ on:
         options: [deploy, delete]
         default: deploy
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 * * * *"
 
 permissions:
   contents: read
@@ -193,7 +194,7 @@ jobs:
     environment: preview
     steps:
       - uses: actions/checkout@v7
-      - name: Delete previews whose branch is gone or that are over a week old
+      - name: Delete previews whose branch is gone or whose last deploy is over two hours old
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -207,7 +208,7 @@ jobs:
           # A short or empty branch list (rate limit, permissions) would delete every preview: insist main is in it.
           grep -qx main <<<"$branches" || { echo "::error::branch list looks wrong, not deleting anything"; exit 1; }
           live=$(while read -r b; do tools/preview-name.sh "$b"; done <<<"$branches")
-          cutoff=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          cutoff=$(date -u -d '2 hours ago' +%s)
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/workers/levi-simulator/previews"
           list=$(curl -fsS --fail-with-body --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api?per_page=100")
           echo "$list" | jq -e '.success == true and (.result | type == "array")' >/dev/null ||
@@ -216,13 +217,25 @@ jobs:
           have=$(echo "$list" | jq '.result | length')
           if [ -n "$total" ] && [ "$total" -gt "$have" ]; then echo "::warning::only $have of $total previews seen; the rest wait for a later sweep"; fi
           failed=0
-          while IFS=$'\t' read -r name created; do
+          while read -r name; do
             [ -n "$name" ] || continue
-            if [ -z "$created" ]; then echo "::warning::$name has no created_on; age rule skipped"; fi
-            if ! grep -qx "$name" <<<"$live" || { [ -n "$created" ] && [[ "$created" < "$cutoff" ]]; }; then
+            # Age is the newest timestamp on the preview or its latest deployment, so a redeploy restarts the two hours
+            # even if the preview's own stamps do not change. The field names are not documented: log them.
+            dep=$(curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$name/deployments/latest" || echo '{}')
+            stamps=$( { echo "$list" | jq -r --arg n "$name" '.result[] | select(.name == $n) | [.updated_on, .modified_on, .created_on] | .[] | strings'
+                        echo "$dep" | jq -r '.result | [.updated_on, .modified_on, .created_on] | .[]? | strings'; } || true)
+            echo "$name stamps: $(echo $stamps)"
+            newest=0
+            while read -r t; do
+              [ -n "$t" ] || continue
+              e=$(date -u -d "$t" +%s 2>/dev/null) || { echo "::warning::$name: unreadable time $t"; continue; }
+              [ "$e" -gt "$newest" ] && newest=$e
+            done <<<"$stamps"
+            if [ "$newest" -eq 0 ]; then echo "::warning::$name has no usable timestamp; age rule skipped"; fi
+            if ! grep -qx "$name" <<<"$live" || { [ "$newest" -gt 0 ] && [ "$newest" -lt "$cutoff" ]; }; then
               echo "deleting $name"
               curl -fsS --fail-with-body --max-time 30 -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$name" >/dev/null ||
                 { echo "::error::could not delete $name"; failed=1; }
             fi
-          done < <(echo "$list" | jq -r '.result[] | select(.name | startswith("b-")) | [.name, (.created_on // "")] | @tsv')
+          done < <(echo "$list" | jq -r '.result[] | select(.name | startswith("b-")) | .name')
           exit $failed

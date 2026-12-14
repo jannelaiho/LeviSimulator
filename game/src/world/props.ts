@@ -2143,7 +2143,7 @@ export class Props {
           run++;
           this.parkingBays.push({ x: cx, z: cz, dx, dz, nx, nz });
           const yaw = Math.atan2(nx, nz);
-          const occupied = r() < 0.72;
+          const occupied = r() < 0.3;
           if (run % 2 === 0) {
             const px = cx + nx * 2.75 + dx * 1.35,
               pz = cz + nz * 2.75 + dz * 1.35;
@@ -2194,7 +2194,7 @@ export class Props {
       for (const b of spare) {
         if (used.has(b)) continue;
         const d = (b.cx - m.bay.cx) ** 2 + (b.cz - m.bay.cz) ** 2;
-        if (d < bd && fits(b.cx, b.cz, Math.atan2(b.nx, b.nz))) {
+        if (d < bd && !this.carBlocksDoor(m.car, b) && fits(b.cx, b.cz, Math.atan2(b.nx, b.nz))) {
           bd = d;
           best = b;
         }
@@ -2218,7 +2218,7 @@ export class Props {
 
   private carBlocksDoor(car: ParkedCar, bay: Bay): boolean {
     const ft = this.carFoot(car);
-    return this.keep.hitBox(bay.cx + bay.nx * ft.back, bay.cz + bay.nz * ft.back, Math.atan2(bay.nx, bay.nz), ft.hw, ft.reach);
+    return this.keep.hitBox(bay.cx + bay.nx * ft.back, bay.cz + bay.nz * ft.back, Math.atan2(bay.nx, bay.nz), ft.hw + 0.1, ft.reach + 0.15);
   }
 
   private parkCar(car: ParkedCar, bay: Bay, id: number, cable: boolean): void {
@@ -2403,12 +2403,6 @@ export class Props {
           this.kEnd("bin", 0.3);
           this.occ.add(px, pz, 0.4);
           this.count("bins");
-        } else if (what < 0.72 && road.kind !== "path" && dc < 600) {
-          if (!this.free(px, pz, 1.8, 0.4)) return;
-          this.put(P.bikeRack, px, pz, yaw);
-          this.q.addBox(px, pz, 1.45, 0.28, yaw, 0.7);
-          this.occ.add(px, pz, 2.0);
-          this.count("bikeRacksBuried");
         } else if (what < 0.86 && dc < 550) {
           const tx = x + nx * (off + 1.5),
             tz = z + nz * (off + 1.5);

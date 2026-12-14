@@ -18,20 +18,20 @@ export { pitchGround } from "./src/minigames/molkkyGround.ts";
 `);
 const { KeepClear } = M;
 
-const TAKEABLES = 2001;
-const TAKEABLE_FP = "ceb2782b";
-const KNOCKABLES = 3767;
-const KNOCKABLE_FP = "bf4177c3";
+const TAKEABLES = 1173;
+const TAKEABLE_FP = "a7d45262";
+const KNOCKABLES = 3777;
+const KNOCKABLE_FP = "fccfdf8d";
 /** The open-area dressing's own, after those: count and the same hash of its ids. Saves and the room's parked-car
  * memory name them too, so a change to the dressing that renumbers them must update these and say so. */
-const YARD_TAKEABLES = 2589;
-const YARD_TAKEABLE_FP = "d9393646";
-const YARD_KNOCKABLES = 1113;
-const YARD_KNOCKABLE_FP = "f4ddf97e";
+const YARD_TAKEABLES = 2816;
+const YARD_TAKEABLE_FP = "5de2f44e";
+const YARD_KNOCKABLES = 1171;
+const YARD_KNOCKABLE_FP = "f7273c5e";
 const FELL_TAKEABLES = 265;
-const FELL_TAKEABLE_FP = "7b2c9316";
+const FELL_TAKEABLE_FP = "1b81d7da";
 const FELL_KNOCKABLES = 30;
-const FELL_KNOCKABLE_FP = "cf3a5dce";
+const FELL_KNOCKABLE_FP = "fbcdbca2";
 const fnv = (str) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {

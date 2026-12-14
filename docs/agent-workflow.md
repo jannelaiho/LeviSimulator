@@ -22,9 +22,10 @@ Every model call re-reads the whole context, so the number of calls drives cost 
 
 - Every piece of work has an issue before it starts, including work asked for in a chat message and work that never
   becomes a pull request (a release, a plan). Search for an open one first; otherwise file it yourself, unasked.
-- File with `tools/create_issue.sh --assignee @me`. It requires a type (Bug, Feature or Task) and a Priority (urgent,
+- File with `tools/create_issue.sh`, adding `--assignee @me` only when you start on the issue now (assigning moves it to
+  In Progress on the board; an issue you only file, such as a workflow note, is left unassigned and stays in Todo). It requires a type (Bug, Feature or Task) and a Priority (urgent,
   high, medium or low), sets the issue's Priority field (not a label; change it later with `tools/set_priority.sh`)
-  and assigns it.
+  and assigns it when asked.
 - Close the issue with the pull request (`Closes #N`) or a comment naming the result. A pull request that is only one
   slice of an epic uses `--relation related` (`Related to #N`) so the epic stays open. A pull request without a linked
   issue is never opened; Dependabot's are the exception.

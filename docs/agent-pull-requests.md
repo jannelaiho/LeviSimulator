@@ -60,7 +60,7 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 - **What you did not verify.** Typecheck-only paths, untested devices, multiplayer cases not tried.
 - **Workflow notes.** Friction you hit in the tools, docs or rules, each with a suggested fix, or `Nothing`.
   A weekly sweep (`tools/workflow-notes.sh`, Monday 08:00 Helsinki) reads the section from the week's merged pull requests,
-  skips what an open issue already covers and files a Task with a priority for each concrete note.
+  skips what an open issue already covers and files a Task with a priority for each concrete note, unassigned so it stays in Todo.
 - Release-note lines, one per player-visible change, under the heading they belong to:
   **Features**, **Fixes**, **Technical improvements**, **Known issues**.
 

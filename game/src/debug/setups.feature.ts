@@ -37,12 +37,13 @@ function ahead(ctx: AppContext, dist: number, side = 0): { x: number; z: number;
 }
 
 export default defineFeature("setups", {
-  after: ["net", "phone", "quests"],
+  after: ["net", "phone", "quests", "interiors"],
   mount(ctx) {
     if (!ctx.debugOn) return;
     const net = ctx.get("net");
     const phone = ctx.get("phone");
     const quests = ctx.get("quests");
+    const interiors = ctx.get("interiors");
     const fakes = new Map<number, { x: number; z: number; yaw: number }>();
     const fakeId = (n: number) => 9000 + n;
 
@@ -149,6 +150,35 @@ export default defineFeature("setups", {
         const p = ahead(ctx, dist);
         ctx.push({ type: "drive", cmd: { a: "enterNpc", kind, x: p.x, z: p.z, yaw: p.yaw, color: "#b02a2a" } });
         return true;
+      },
+      /**
+       * Walk through a venue's door at once and, with `pointKind` (bar, bed, stage, …), stand on that interaction point
+       * so E starts its action. Resolves true, or a reason (unknown venue, no such point, the build never finished).
+       */
+      async interior(venueId: string, pointKind = ""): Promise<Result> {
+        const door = ctx.simWorld.features.venues.find((v) => v.id === venueId)?.door ?? null;
+        if (!door) return `unknown venue ${venueId}`;
+        const until = async (ok: () => boolean, ms: number) => {
+          for (const t0 = performance.now(); !ok(); await new Promise((r) => setTimeout(r, 50))) if (performance.now() - t0 > ms) return false;
+          return true;
+        };
+        const inside = ctx.state().interior?.id;
+        if (inside && inside !== venueId) return `already inside ${inside}; leave first`;
+        if (!inside) {
+          ctx.push({ type: "teleport", x: door[0], z: door[1] });
+          if (!(await until(() => Math.hypot(ctx.state().player.x - door[0], ctx.state().player.z - door[1]) < 3, 10000))) return "never reached the door";
+          interiors.requestEnter(venueId);
+          if (!(await until(() => ctx.state().interior?.id === venueId, 15000))) return "the door would not open (thrown out, or the room never built)";
+        }
+        if (!pointKind) return true;
+        const point = interiors.layout(venueId)?.points.find((q) => q.kind === pointKind);
+        if (!point) return `no ${pointKind} point in ${venueId}`;
+        ctx.push({ type: "interiorWarp", x: point.x, z: point.z, yaw: 0 });
+        const near = () => {
+          const it = ctx.state().interior;
+          return !!it && Math.hypot(it.x - point.x, it.z - point.z) < 0.5;
+        };
+        return (await until(near, 5000)) || "never reached the point";
       },
     };
     ctx.debug("setup", setup);

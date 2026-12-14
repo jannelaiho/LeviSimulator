@@ -50,12 +50,24 @@ const handles = {
     },
   },
 };
+const entered = [];
+handles.interiors = {
+  requestEnter: (id) => {
+    entered.push(id);
+    state.interior = { id, x: 0, z: 0 };
+  },
+  layout: () => ({ points: [{ kind: "bar", x: 3, z: 4 }] }),
+};
 const mk = (debugOn) => ({
   debugOn,
   state: () => state,
-  simWorld: { heightAt: () => 0 },
+  simWorld: { heightAt: () => 0, features: { venues: [{ id: "v1", door: [10, 20] }] } },
   npcs: { spawnBear: () => ({}), spawnMoose: () => null },
-  push: (c) => pushed.push(c),
+  push: (c) => {
+    pushed.push(c);
+    if (c.type === "teleport") Object.assign(state.player, { x: c.x, z: c.z });
+    if (c.type === "interiorWarp") Object.assign(state.interior, { x: c.x, z: c.z });
+  },
   get: (k) => handles[k],
   onFrame() {},
   debug: (k, v) => (debug[k] = v),
@@ -89,4 +101,9 @@ ok(added.size === 0, "clearRemotes removes them");
 
 ok(S.bear(30) === true && typeof S.moose(30) === "string", "bear / moose report whether they fit");
 ok(S.postSheet() === true, "postSheet asks the feed to offer");
+pushed.length = 0;
+ok(typeof (await S.interior("nope")) === "string", "interior: an unknown venue is refused");
+ok((await S.interior("v1", "bar")) === true && entered[0] === "v1", "interior: walks in and stands on the point");
+ok(pushed[0].type === "teleport" && pushed.at(-1).type === "interiorWarp" && pushed.at(-1).x === 3, "interior: teleports to the door, then warps to the point");
+ok(typeof (await S.interior("v1", "bed")) === "string", "interior: a missing point kind is refused");
 process.exit(bad ? 1 : 0);

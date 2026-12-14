@@ -778,7 +778,11 @@ export class BigMap {
       c.lineWidth = 1.5 * pr;
       c.strokeStyle = PAL.ink;
       c.stroke();
-      if (v.mpp > 1.4) continue;
+      // zoomed out the label is dropped, so a live event keeps its icon and stays findable
+      if (v.mpp > 1.4) {
+        if (m.active && m.kind === "event") c.fillText(m.icon, x + 8 * pr, y);
+        continue;
+      }
       const sx = x / pr,
         sy = y / pr;
       let w = this.eventW.get(m.label);

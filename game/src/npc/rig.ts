@@ -480,11 +480,11 @@ const TORSO_C: [number, number, number, number][] = [
   [-0.04, 0.163, 0.123, 2.4],
   [0.04, 0.164, 0.124, 2.4],
   [0.12, 0.169, 0.128, 2.4],
-  [0.2, 0.177, 0.132, 2.5],
-  [0.28, 0.185, 0.135, 2.5],
-  [0.35, 0.191, 0.136, 2.6],
-  [0.41, 0.195, 0.132, 2.8],
-  [0.46, 0.193, 0.124, 2.7],
+  [0.2, 0.184, 0.139, 2.5],
+  [0.28, 0.195, 0.145, 2.5],
+  [0.35, 0.205, 0.148, 2.6],
+  [0.41, 0.21, 0.144, 2.8],
+  [0.46, 0.205, 0.132, 2.7],
   [0.5, 0.18, 0.112, 2.5],
   [0.535, 0.152, 0.097, 2.3],
   [0.565, 0.115, 0.083, 2.2],
@@ -1317,7 +1317,11 @@ function uArmGeo(): THREE.BufferGeometry {
   const band = rough(fixed(new THREE.CylinderGeometry(0.074, 0.074, 0.028, 12, 1, true), 0xdde4ec, FEAT.REFLECT), 0.35).translate(0, -0.2, 0);
   const sleeve = fixed(new THREE.CylinderGeometry(0.081, 0.066, UARM - 0.02, 12, 1, true), 0x16110f, FEAT.FLAMES).translate(0, -UARM / 2, 0);
   const sleeveFlames = flameRow([0], [0.2], 0.06, (g) => g.rotateY(Math.PI).translate(0, -UARM + 0.03, -0.084));
-  return rough(merge(arm, band, sleeve, ...sleeveFlames), 0.55);
+  // A soft shoulder cap overlaps the torso slightly, so the padded sleeve grows out of the parka instead of hinging from a pinched seam.
+  const cap = prep(new THREE.SphereGeometry(1, 10, 7), WHITE, INST, CLOTH)
+    .scale(0.082, 0.088, 0.074)
+    .translate(0, -0.012, 0.004);
+  return rough(merge(arm, cap, band, sleeve, ...sleeveFlames), 0.55);
 }
 function fArmGeo(): THREE.BufferGeometry {
   const arm = clothLimb(

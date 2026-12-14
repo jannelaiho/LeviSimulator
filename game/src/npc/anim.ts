@@ -496,7 +496,10 @@ export function jumpPose(p: Pose, g: Gait): void {
 export function idlePose(p: Pose, t: number, variant: number, seed: number): Pose {
   resetPose(p);
   const b = Math.sin(t * 1.7 + seed) * 0.5 + 0.5;
+  const breath = Math.sin(t * 1.25 + seed * 2.7);
   p.crouch = b * 0.008;
+  p.torsoPitch = breath * 0.006;
+  p.shL = p.shR = 0.018 + breath * 0.012;
   const shift = Math.sin(t * 0.37 + seed * 3);
   p.rootRoll = shift * 0.025;
   p.torsoRoll = -shift * 0.02;

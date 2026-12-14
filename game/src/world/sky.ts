@@ -170,7 +170,8 @@ export class Sky {
           if (d.y > 0.02) {
             vec2 cp = d.xz / (d.y + 0.14) * 0.85 + uCloudOff;
             float cd = cloudDens(cp);
-            float th = mix(0.66, 0.34, uCover);
+            // no cover at all means a cloudless sky: stars and aurora are drawn over the dome and must not show through patches
+            float th = mix(1.0, mix(0.66, 0.34, uCover), smoothstep(0.0, 0.1, uCover));
             float thick = smoothstep(th, th + 0.3, cd);
             cloudA = smoothstep(th, th + 0.14, cd) * smoothstep(0.02, 0.16, d.y);
             vec2 toLight = normalize(uSunAmt > 0.01 ? uSunDir.xz + vec2(1e-4) : uMoonDir.xz);
@@ -379,10 +380,10 @@ export class Sky {
     }
     SUN_DISC.amount = S;
     // The disc is hidden by overcast and blizzard, and stays down while the real sun is below the horizon (the light's height is clamped).
-    u.uSunAmt.value = S * (1 - 0.9 * cl) * (1 - bz) * (SUN_CURVE_ENABLED ? THREE.MathUtils.smoothstep(_pos.alt / DEG, 0, 1.5) : 1);
+    u.uSunAmt.value = S * (1 - cl) * (1 - cl) * (1 - bz) * (SUN_CURVE_ENABLED ? THREE.MathUtils.smoothstep(_pos.alt / DEG, 0, 1.5) : 1);
     if (S > 0.001) this.sunDir.copy(_sunDir).normalize();
     this.setClouds(t, S, cl, bz);
-    this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl) * (1 - 0.5 * (0.18 + 0.74 * cl));
+    this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
     this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
   }
@@ -400,7 +401,8 @@ export class Sky {
       .copy(u.uMid.value as THREE.Color)
       .multiplyScalar(0.8)
       .lerp(lit, 0.12);
-    u.uCover.value = 0.18 + 0.74 * cl;
+    // wisps only by day: at night a clear sky stays cloudless, so the stars and aurora drawn over the dome are not covered
+    u.uCover.value = 0.92 * cl + 0.18 * (1 - cl) * Math.max(t, s);
     u.uOct.value = quality.tier === "low" ? 3 : 5;
   }
 

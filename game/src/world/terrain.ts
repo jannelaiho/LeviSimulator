@@ -385,7 +385,7 @@ if (uHiDetail > 0.5) {
   // High tier: each crystal is a tiny mirror with its own tilt, so it flashes only when the sun's half-vector
   // lines up with it: glints move as the camera moves and vanish with the sun.
 #if NUM_DIR_LIGHTS > 0
-  vec3 Lw = inverseTransformDirection(directionalLights[0].direction, viewMatrix);
+  vec3 Lw = transformDirectionByInverseViewMatrix(directionalLights[0].direction, viewMatrix);
   vec3 Hw = normalize(Lw + normalize(cameraPosition - vWPos));
   vec2 gp = mat2(0.8, 0.6, -0.6, 0.8) * wp * 16.0;
   vec2 gc = floor(gp);
@@ -397,7 +397,7 @@ if (uHiDetail > 0.5) {
   float rad = max(0.16, pxC * 0.9);
   float gl = lobe * (1.0 - smoothstep(rad * 0.4, rad, length(gf))) * min(1.0, 0.0256 / (rad * rad));
   float lit = clamp(dot(directionalLights[0].color, vec3(0.333)), 0.0, 1.0);
-  gl *= (1.0 - smoothstep(10.0, 45.0, dist)) * off * lit * (1.0 - smoothstep(0.3, 0.6, slope));
+  gl *= (1.0 - smoothstep(10.0, 45.0, dist)) * (1.0 - rmask) * (1.0 - lake) * lit * (1.0 - smoothstep(0.3, 0.6, slope));
   vec3 gcol = mix(vec3(1.0, 0.97, 0.92), vec3(0.75, 0.9, 1.0), hsh(gc + 11.3));
   totalEmissiveRadiance += gcol * gl * (1.2 + glow * 1.6);
 #endif

@@ -10,6 +10,7 @@ import { defineFeature } from "../features/context";
 import { MEET_ID, MEET_SITES } from "../interiors/meetroom";
 import { weather } from "../render/weather";
 import { HOP_BLOCK_TEXT, hopBlock, hopWait } from "../sim/hop";
+import { TIME_SCALE } from "../sim/timeScale";
 import { hopSpots, landingFree } from "../sim/hopSpots";
 import { mapNight, waitText } from "./mapMath";
 import { mapTiles } from "./tiles";
@@ -153,8 +154,8 @@ export default defineFeature("mapWiring", {
       const s = ctx.state();
       const b = hopBlock(s);
       if (!b) return null;
-      // the game clock runs a minute a second, so the wait in game minutes is the wait in seconds
-      return b === "cooldown" ? `recharging, ready in ${waitText(hopWait(s))}` : HOP_BLOCK_TEXT[b];
+      // the wait is in game minutes: show it in real seconds
+      return b === "cooldown" ? `recharging, ready in ${waitText(hopWait(s) / TIME_SCALE)}` : HOP_BLOCK_TEXT[b];
     };
     big.onHop = (h) => {
       ctx.push({ type: "hop", id: h.id });

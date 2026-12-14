@@ -180,7 +180,7 @@ export interface StyleState {
   today: number;
   day: number;
 }
-const COMBO_WINDOW = 12 / TIME_SCALE; // 12 real seconds
+const COMBO_WINDOW = 12 * TIME_SCALE; // 12 real seconds, in game minutes
 type SS = SimState & { style?: StyleState };
 export function styleOf(s: SimState): StyleState {
   const x = s as SS;

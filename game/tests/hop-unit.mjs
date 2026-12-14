@@ -139,7 +139,7 @@ ok(
 
 const c = st((s) => (s.cooldown.hop = s.time - 5));
 ok(hopBlock(c) === "cooldown" && hopWait(c) === HOP_COOLDOWN - 5, `recharging: ${HOP_COOLDOWN - 5} seconds to go`);
-ok(HOP_COOLDOWN === 15, "free, and 15 seconds to recharge");
+ok(HOP_COOLDOWN === 7.5, "free, and 15 seconds to recharge");
 ok(hopBlock(st((s) => (s.cooldown.hop = s.time - HOP_COOLDOWN))) === null, "ready again once it has recharged");
 ok(hopWait(st((s) => (s.cooldown.hop = s.time + 500))) === 0, "a clock that went back (a new world clock) does not lock it");
 

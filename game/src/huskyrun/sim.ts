@@ -55,11 +55,16 @@ export function runSpeed(t: number, len: number): number {
  * bus stop heading up the road and bounces off both ends of its stretch.
  */
 export function dogAt(road: Path, stop: number, t: number, len: number, i: number, out: number[]): number[] {
+  return dogAtDist(road, stop, runDistance(t, len), i, out);
+}
+
+/** Like dogAt, for a leader that has run `dist` metres (the calmed team is driven on past where it stopped). */
+export function dogAtDist(road: Path, stop: number, dist: number, i: number, out: number[]): number[] {
   const lo = Math.max(0, stop - RUN_REACH);
   const hi = Math.min(road.total, stop + RUN_REACH);
   const span = Math.max(1, hi - lo);
   const row = Math.floor(i / 2);
-  const d = Math.max(0, runDistance(t, len) - row * ROW_GAP) + (stop - lo);
+  const d = Math.max(0, dist - row * ROW_GAP) + (stop - lo);
   const m = ((d % (2 * span)) + 2 * span) % (2 * span);
   const fwd = m < span;
   road.at(lo + (fwd ? m : 2 * span - m), out);
@@ -70,4 +75,31 @@ export function dogAt(road: Path, stop: number, t: number, len: number, i: numbe
   out[0] += -out[3] * side;
   out[1] += out[2] * side;
   return out;
+}
+
+/** The handover after the player calms the team (real seconds): the musher jogs up, greets, then drives the team off. */
+export const MUSHER_ARRIVE_SECS = 7;
+export const MUSHER_GREET_SECS = 2.5;
+export const MUSHER_DRIVE_SECS = 11;
+/** the last seconds of the drive-off the team and musher fade out in */
+export const MUSHER_FADE_SECS = 2;
+export const MUSHER_TOTAL_SECS = MUSHER_ARRIVE_SECS + MUSHER_GREET_SECS + MUSHER_DRIVE_SECS;
+/** where the musher stands behind the leader (just behind the sled) and where she starts her jog, in metres */
+export const MUSHER_HOLD = 9.5;
+export const MUSHER_START = 42;
+const DRIVE_ACCEL = 1.4;
+const DRIVE_TOP = 8;
+
+/** Metres the leader has been driven on `u` seconds after the musher took the team, and its speed. */
+export function driveAway(u: number): { dist: number; speed: number } {
+  u = Math.max(0, u);
+  const ramp = DRIVE_TOP / DRIVE_ACCEL;
+  if (u < ramp) return { dist: 0.5 * DRIVE_ACCEL * u * u, speed: DRIVE_ACCEL * u };
+  return { dist: 0.5 * DRIVE_ACCEL * ramp * ramp + DRIVE_TOP * (u - ramp), speed: DRIVE_TOP };
+}
+
+/** Metres the musher still has to jog to reach the sled, `c` seconds after the calm (eased: she slows as she arrives). */
+export function musherGap(c: number): number {
+  const k = Math.min(1, Math.max(0, c / MUSHER_ARRIVE_SECS));
+  return MUSHER_HOLD + (MUSHER_START - MUSHER_HOLD) * (1 - k) * (1 - 0.35 * k);
 }

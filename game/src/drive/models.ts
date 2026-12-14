@@ -42,6 +42,8 @@ const MAT = {
   orange: new THREE.MeshLambertMaterial({ color: 0xe8701a }),
   screenSnow: new THREE.MeshLambertMaterial({ color: 0xeef3fa }),
 };
+const KIT_MAT = VMAT.matte.clone();
+KIT_MAT.side = THREE.DoubleSide;
 
 // One tier listener for all active vehicles. Swaps preserve steering, spin and paint.
 const updates = new Map<VehicleModel, (() => void)[]>();
@@ -195,7 +197,7 @@ function buildShape(shape: VShape) {
 }
 
 let modelSeed = 1;
-function fromShape(m: VehicleModel, shape: VShape): void {
+function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
   const g = m.body;
   m.shape = shape;
   const built = buildShape(shape);
@@ -231,6 +233,18 @@ function fromShape(m: VehicleModel, shape: VShape): void {
       mesh.position.set(0, 0, 0);
       gr.add(mesh);
     } else g.add(mesh);
+  }
+  if (kind === "snowmobile" || kind === "snowcat") {
+    const kit = new THREE.Group();
+    kit.name = `${kind}-blender-kit`;
+    kit.visible = false;
+    g.add(kit);
+    detail(m, () => {
+      const meshName = kind === "snowmobile" ? "SnowmobileKit" : "SnowcatKit";
+      const geometry = alpineModel(meshName);
+      if (geometry && !kit.children.length) kit.add(new THREE.Mesh(geometry, KIT_MAT));
+      kit.visible = hiDetail() && kit.children.length > 0;
+    });
   }
   for (const w of shape.wheels) {
     const geos = wheelGeos(w.r, w.w, 1, shape.rim);
@@ -347,7 +361,7 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
     wheelR: 0.33,
   };
   if (kind === "kicksled") kicksled(m);
-  else fromShape(m, vehicleShape(kind, carVariant(color)));
+  else fromShape(m, vehicleShape(kind, carVariant(color)), kind);
   if (updates.has(m)) requestDetails();
   body.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material === MAT.snow) {

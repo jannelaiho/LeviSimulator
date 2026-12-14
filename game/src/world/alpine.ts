@@ -1,6 +1,6 @@
 import type { BufferGeometry, Mesh } from "three";
 
-const parts = ["Spruce", "Spire", "Tykky", "Pine", "Birch", "Sled", "Backrest", "Alloy"] as const;
+const parts = ["Spruce", "Spire", "Tykky", "Pine", "Birch", "Sled", "Backrest", "Alloy", "SnowmobileKit", "SnowcatKit"] as const;
 type Part = (typeof parts)[number];
 let pending: Promise<void> | undefined;
 let models: Map<Part, BufferGeometry> | undefined;

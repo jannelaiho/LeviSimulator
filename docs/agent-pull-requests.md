@@ -72,7 +72,10 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 `main` is released by publishing a GitHub Release tagged `vMAJOR.MINOR.PATCH`, which triggers the deploy workflow.
 Checks run locally on the pull request head and never deploy to production. Each merge to `main` deploys a preview
 (https://main-levi-simulator.rotsi.workers.dev, its own data) with `.github/workflows/preview.yml`, which builds but runs no tests:
-the release runs the checks locally on the commit it releases. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
+the release runs the checks locally on the commit it releases.
+Any branch can be tried the same way: run the `Deploy branch preview` workflow with the branch name (Actions tab, or
+`gh workflow run preview-branch.yml -f branch=<name>`). It deploys to `https://b-<branch-slug>-<hash>-levi-simulator.rotsi.workers.dev` (the run summary shows it; `tools/preview-name.sh <branch>` prints the name)
+with its own data; run it again with `-f action=delete` to remove it. A daily sweep removes previews of deleted branches and any older than a week. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
 
 ## Opening, reviewing and merging (the full steps)
 

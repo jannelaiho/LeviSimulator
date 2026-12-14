@@ -1,0 +1,228 @@
+name: Deploy branch preview
+
+# Deploys any branch of this repository to its own Worker Preview for testing, at
+# https://<name>-levi-simulator.rotsi.workers.dev where <name> is printed by tools/preview-name.sh (b-<slug>-<hash>).
+# Run it by hand: Actions > Deploy branch preview > Run workflow. Each preview has its own Durable Object namespaces
+# (see "previews" in game/wrangler.jsonc), so it never touches production or the main preview. Free: Worker Previews
+# and GitHub-hosted runners cost nothing on the free plans.
+# Previews are removed by the "delete" action, and by the daily sweep once their branch is gone or they are a week old.
+# Branch code never sees the Cloudflare token: the branch is built in a job with no secrets, and the deploy job runs
+# wrangler from a checkout of main (installed with --ignore-scripts), copies in only dist/, worker/ and src/ from the
+# branch, and uses main's wrangler.jsonc (a branch that adds a Durable Object or binding needs that config merged to
+# main first). Only branches of this repository can be named (refs/heads/...), never a
+# fork's pull request. Needs the CLOUDFLARE_API_TOKEN secret and the CLOUDFLARE_ACCOUNT_ID variable in the
+# "preview" environment.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to deploy or delete
+        required: true
+      action:
+        description: deploy or delete
+        type: choice
+        options: [deploy, delete]
+        default: deploy
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  name:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      preview: ${{ steps.name.outputs.preview }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: name
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: echo "preview=$(tools/preview-name.sh "$BRANCH")" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: name
+    if: inputs.action == 'deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # No environment and no secrets: this job runs the branch's own code.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/${{ inputs.branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+        working-directory: game
+      - name: Type-check the Worker
+        run: npx tsc -p worker
+        working-directory: game
+      - name: Type-check and build the game
+        run: VITE_RELEASE_VERSION="branch $(git rev-parse --short HEAD)" npm run build
+        working-directory: game
+      - name: Pack the built files
+        run: |
+          git rev-parse --short HEAD > game/.branch-sha
+          tar -czf built.tgz --exclude=node_modules -C game . -C .. places
+      - uses: actions/upload-artifact@v7
+        with:
+          name: built
+          path: built.tgz
+          retention-days: 1
+
+  deploy:
+    needs: [name, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: preview
+    concurrency:
+      group: preview-${{ needs.name.outputs.preview }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: game
+    env:
+      PREVIEW: ${{ needs.name.outputs.preview }}
+    steps:
+      # main, not the branch: wrangler and its dependencies are trusted code here.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v7
+        with:
+          name: built
+          path: ${{ runner.temp }}
+      - name: Copy the branch's built files in (an allow-list, nothing else)
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/branch"
+          tar -xzf "$RUNNER_TEMP/built.tgz" -C "$RUNNER_TEMP/branch"
+          cd "$RUNNER_TEMP/branch"
+          # A link could point outside the allow-list.
+          [ -z "$(find . \( -type l -o -type b -o -type c -o -type p \) | head -1)" ] || { echo "archive holds links or devices"; exit 1; }
+          cd "$GITHUB_WORKSPACE/game"
+          rm -rf dist worker src
+          cp -r "$RUNNER_TEMP/branch/dist" "$RUNNER_TEMP/branch/worker" "$RUNNER_TEMP/branch/src" .
+          # The Worker imports ../places/levi/place.json: it must match the client built from the branch.
+          rm -rf ../places && cp -r "$RUNNER_TEMP/branch/places" ../places
+          cp "$RUNNER_TEMP/branch/.branch-sha" .branch-sha
+          rm -rf .wrangler .env .dev.vars
+      # Bundling reads the branch's worker code (an import can pull in any file, such as /proc/self/environ), so it runs in
+      # a step without the token. The upload step gets a config with no_bundle, so esbuild never runs with the token.
+      - name: Bundle the Worker without the token
+        run: |
+          set -euo pipefail
+          npx wrangler deploy --dry-run --env-file /dev/null --outdir "$RUNNER_TEMP/bundle"
+          # Nothing of the branch's should be left on the runner for the token step to find.
+          rm -rf "$RUNNER_TEMP/branch" "$RUNNER_TEMP/built.tgz"
+          # A source-map comment in a module makes wrangler read an arbitrary path while it holds the token.
+          if grep -rl --exclude=index.js.map sourceMappingURL "$RUNNER_TEMP/bundle" | grep -v '/index.js$' | grep -q .; then echo "bundle module names a source map"; exit 1; fi
+          sed "s|\"main\": \"worker/index.ts\",|\"main\": \"$RUNNER_TEMP/bundle/index.js\", \"no_bundle\": true, \"find_additional_modules\": true,|" wrangler.jsonc > wrangler.nobundle.jsonc
+          grep -q no_bundle wrangler.nobundle.jsonc
+        env:
+          WRANGLER_SEND_METRICS: "false"
+      - name: Deploy the preview
+        run: npx wrangler preview -c wrangler.nobundle.jsonc --env-file /dev/null --name "$PREVIEW" --message "$BRANCH $(cat .branch-sha)"
+        env:
+          PREVIEW: ${{ needs.name.outputs.preview }}
+          BRANCH: ${{ inputs.branch }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+      - name: Smoke test
+        run: |
+          url="https://$PREVIEW-levi-simulator.rotsi.workers.dev"
+          for i in $(seq 1 12); do
+            if [ "$(curl -fsS --max-time 10 "$url/api/health" || true)" = ok ]; then
+              echo "live: $url"; echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"; exit 0
+            fi
+            sleep 5
+          done
+          echo "health check failed: $url"; exit 1
+
+  delete:
+    needs: name
+    if: inputs.action == 'delete'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: preview
+    concurrency:
+      group: preview-${{ needs.name.outputs.preview }}
+      cancel-in-progress: false
+    steps:
+      # main: deleting needs only its config, and the branch may already be gone.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: game
+      - name: Delete the preview
+        working-directory: game
+        env:
+          PREVIEW: ${{ needs.name.outputs.preview }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: npx wrangler preview delete --env-file /dev/null --name "$PREVIEW" -y
+
+  sweep:
+    # Only names starting with b- are considered, so the "main" preview is never touched.
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: preview
+    steps:
+      - uses: actions/checkout@v7
+      - name: Delete previews whose branch is gone or that are over a week old
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID is not set}"
+          : "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN is not set}"
+          branches=$(gh api --paginate "repos/$REPO/branches?per_page=100" --jq '.[].name')
+          # A short or empty branch list (rate limit, permissions) would delete every preview: insist main is in it.
+          grep -qx main <<<"$branches" || { echo "::error::branch list looks wrong, not deleting anything"; exit 1; }
+          live=$(while read -r b; do tools/preview-name.sh "$b"; done <<<"$branches")
+          cutoff=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/workers/levi-simulator/previews"
+          list=$(curl -fsS --fail-with-body --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api?per_page=100")
+          echo "$list" | jq -e '.success == true and (.result | type == "array")' >/dev/null ||
+            { echo "::error::unexpected previews list: $(echo "$list" | head -c 1500)"; exit 1; }
+          total=$(echo "$list" | jq -r '.result_info.total_count // empty')
+          have=$(echo "$list" | jq '.result | length')
+          if [ -n "$total" ] && [ "$total" -gt "$have" ]; then echo "::warning::only $have of $total previews seen; the rest wait for a later sweep"; fi
+          failed=0
+          while IFS=$'\t' read -r name created; do
+            [ -n "$name" ] || continue
+            if [ -z "$created" ]; then echo "::warning::$name has no created_on; age rule skipped"; fi
+            if ! grep -qx "$name" <<<"$live" || { [ -n "$created" ] && [[ "$created" < "$cutoff" ]]; }; then
+              echo "deleting $name"
+              curl -fsS --fail-with-body --max-time 30 -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$name" >/dev/null ||
+                { echo "::error::could not delete $name"; failed=1; }
+            fi
+          done < <(echo "$list" | jq -r '.result[] | select(.name | startswith("b-")) | [.name, (.created_on // "")] | @tsv')
+          exit $failed

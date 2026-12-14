@@ -54,7 +54,10 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 - What you ran: the T0 checks, which e2e tests, and their results.
 - Screenshots for anything visible, embedded in the summary: before and after for a visual change. Commit the
   images to the `pr-assets` branch under `pr/<branch>/` and link them with
-  `https://github.com/<owner>/<repo>/blob/pr-assets/pr/<branch>/<file>?raw=true`. Never add them to the code branch.
+  `https://github.com/<owner>/<repo>/blob/pr-assets/pr/<branch>/<file>?raw=true`, written as a Markdown image
+  (`![what it shows](url)`) so the pull request displays it. Run `tools/pr-assets.sh --confirm <branch> <file>` to push
+  them; a file path (such as one under `/mnt/project-files`), a bare link or "attached to the thread" is not embedding.
+  Never add them to the code branch.
 - Code you point to is a link that opens it: `https://github.com/<owner>/<repo>/blob/<full commit hash>/<path>#L10-L20`,
   with the function or file name as the link text. The same goes for review comments and issues.
 - **What you did not verify.** Typecheck-only paths, untested devices, multiplayer cases not tried.

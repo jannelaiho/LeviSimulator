@@ -13,7 +13,7 @@ const check = (ok, message) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${message}`);
   if (!ok) fails++;
 };
-const expected = ["Alloy", "Backrest", "Birch", "Pine", "Sled", "Spire", "Spruce", "Tykky"];
+const expected = ["Alloy", "Backrest", "Birch", "Pine", "Sled", "SnowcatKit", "SnowmobileKit", "Spire", "Spruce", "Tykky"];
 const meshes = [];
 scene.traverse((object) => {
   if (object.isMesh) meshes.push(object);
@@ -49,9 +49,12 @@ for (const name of expected) {
     check(Math.abs(size.y - 1) < 0.05 && Math.abs(bounds.min.y) < 0.05, name + " is unit height and rooted at the origin");
   if (name === "Sled") check(size.z > 1.9 && size.y > 0.95 && size.x < 0.7, "sled faces along Z with full-height handles");
   if (name === "Alloy") check(size.x < 0.3 && size.y === 2 && size.z === 2, "wheel is a unit disk facing X");
+  if (name === "SnowmobileKit") check(size.x < 1.1 && size.y < 1.3 && size.z < 3, "snowmobile touring kit fits the sled footprint");
+  if (name === "SnowcatKit") check(size.x < 4.3 && size.y < 3.6 && size.z < 7.1, "snowcat groomer kit stays within the machine envelope");
   check(geometry.getAttribute("normal")?.count === position.count, name + " includes vertex normals");
   const dims = [size?.x, size?.y, size?.z];
-  if (dims.some((n) => !Number.isFinite(n) || n <= 0 || n > 3)) saneBounds = false;
+  const maxDimension = name === "SnowcatKit" ? 7.1 : 3;
+  if (dims.some((n) => !Number.isFinite(n) || n <= 0 || n > maxDimension)) saneBounds = false;
   if (color) {
     let nonNeutral = false;
     for (let i = 0; i < color.count; i++) {

@@ -14,6 +14,12 @@ BARK = (0.105, 0.051, 0.024)
 STEEL = (0.27, 0.32, 0.38)
 DARK = (0.026, 0.033, 0.042)
 CEDAR = (0.5, 0.19, 0.052)
+RED = (0.72, 0.045, 0.025)
+ORANGE = (1.0, 0.26, 0.025)
+GLASS = (0.12, 0.28, 0.39)
+RUBBER = (0.035, 0.045, 0.052)
+WHITE = (0.88, 0.91, 0.94)
+YELLOW = (1.0, 0.68, 0.08)
 
 
 class Model:
@@ -137,6 +143,72 @@ def wheel():
     rim.save("Alloy")
 
 
+def colored_box(model, center, size, color):
+    """A low-poly box authored in game axes (X lateral, Y up, -Z front)."""
+    x, y, z = center
+    w, h, d = (v / 2 for v in size)
+    corners = [
+        (x-w,y-h,z-d),(x+w,y-h,z-d),(x+w,y+h,z-d),(x-w,y+h,z-d),
+        (x-w,y-h,z+d),(x+w,y-h,z+d),(x+w,y+h,z+d),(x-w,y+h,z+d),
+    ]
+    for face in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (3, 7, 6, 2), (0, 4, 7, 3), (1, 2, 6, 5)):
+        game_face(model, [corners[i] for i in face], [color] * len(face))
+
+
+def game_face(model, points, colors):
+    model.face([(x, -z, y) for x, y, z in points], colors)
+
+
+def game_rod(model, a, b, radius, color, sides=6):
+    """Rod helper with endpoints expressed in game axes; Model.rod uses Blender axes."""
+    # Game -> Blender: (x, y-up, z-forward) to (x, -z, y); export_yup reverses it.
+    convert = lambda p: (p[0], -p[2], p[1])
+    model.rod(convert(a), convert(b), radius, color, sides)
+
+
+def snowmobile_kit():
+    kit = Model()
+    # A molded rally-touring nose with a smoked, swept screen and a two-piece pannier.
+    game_face(kit,[(-0.31,0.68,-0.65),(0.31,0.68,-0.65),(0.23,0.91,-0.38),(-0.23,0.91,-0.38)], [RED,RED,ORANGE,ORANGE])
+    game_face(kit,[(-0.23,0.91,-0.38),(0.23,0.91,-0.38),(0.14,1.15,-0.28),(-0.14,1.15,-0.28)], [GLASS]*4)
+    game_face(kit,[(-0.14,1.15,-0.28),(0.14,1.15,-0.28),(0.19,1.2,-0.12),(-0.19,1.2,-0.12)], [GLASS]*4)
+    colored_box(kit,(0,0.89,0.99),(0.48,0.25,0.36),DARK)
+    colored_box(kit,(0,1.035,0.99),(0.51,0.035,0.39),STEEL)
+    for side in (-1,1):
+        game_face(kit,[(side*.29,.49,-.13),(side*.46,.55,-.17),(side*.46,.72,.18),(side*.29,.69,.22)], [ORANGE,RED,RED,ORANGE])
+        for i in range(3):
+            game_rod(kit,(side*.38,.57+i*.055,-.02),(side*.43,.57+i*.055,.12),.012,RUBBER,4)
+        game_rod(kit,(side*.39,.3,-.88),(side*.39,.3,-1.13),.022,STEEL)
+        game_rod(kit,(side*.39,.3,-1.13),(side*.39,.3,-1.4),.018,WHITE)
+    for i in range(8):
+        colored_box(kit,(0,.02,.48+i*.13),(.36,.035,.055),RUBBER)
+    kit.save("SnowmobileKit")
+
+
+def snowcat_kit():
+    kit = Model()
+    # Cab glazing, protective rails and working lights, placed over the stock groomer cab.
+    game_face(kit,[(-.94,2.0,-2.13),(.94,2.0,-2.13),(.86,3.04,-1.94),(-.86,3.04,-1.94)], [GLASS]*4)
+    for side in (-1,1):
+        game_rod(kit,(side*1.12,1.95,-1.9),(side*1.12,3.12,-1.72),.035,WHITE)
+        game_rod(kit,(side*1.12,3.12,-1.72),(side*1.12,3.15,.28),.035,WHITE)
+        colored_box(kit,(side*.68,3.36,-1.76),(.35,.15,.09),YELLOW)
+        colored_box(kit,(side*1.0,1.23,-3.22),(.16,.42,.055),ORANGE)
+    # Alternating high-visibility blade markers and a deeper steel cutting edge.
+    for i in range(10):
+        x=-1.85+i*.41
+        color=ORANGE if i%2==0 else WHITE
+        game_face(kit,[(x,.35,-3.27),(x+.19,.35,-3.27),(x+.25,1.1,-3.25),(x+.06,1.1,-3.25)], [color]*4)
+    colored_box(kit,(0,.05,-3.0),(4.18,.075,.09),STEEL)
+    # Separate comb fingers, scaled to stay inside the groomer's nominal rear envelope.
+    for i in range(15):
+        x=-1.35+i*.193
+        game_rod(kit,(x,.35,3.42),(x,.08,3.63),.025,RUBBER,5)
+    colored_box(kit,(0,3.4,-.17),(1.85,.08,.28),DARK)
+    for x in (-.72,-.24,.24,.72): colored_box(kit,(x,3.42,-.19),(.17,.13,.12),YELLOW)
+    kit.save("SnowcatKit")
+
+
 conifer("Spruce", 42, 0.19, 0.13, 9)
 conifer("Spire", 76, 0.155, 0.08, 10)
 conifer("Tykky", 8, 0.21, 0.12, 10, True)
@@ -144,5 +216,7 @@ conifer("Pine", 15, 0.21, 0.48, 6)
 birch()
 sled()
 wheel()
+snowmobile_kit()
+snowcat_kit()
 target = Path(__file__).resolve().parents[1] / "game/src/world/alpine.glb"
 bpy.ops.export_scene.gltf(filepath=str(target), export_format="GLB", export_vertex_color="ACTIVE", export_yup=True)

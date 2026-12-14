@@ -9,7 +9,7 @@ import { doneEncounters } from "../events/done";
 import { defineFeature } from "../features/context";
 import { registerAction, PRIORITY } from "../player/actions";
 import type { Happening } from "../events/schedule";
-import { dogAt, TEAM_SIZE } from "./sim";
+import { dogAt, realSecs, TEAM_SIZE } from "./sim";
 import { HuskyRunView } from "./view";
 
 declare module "../features/context" {
@@ -28,7 +28,7 @@ export const LINE = `🐕 The dogs flop down panting at your feet. A musher jogs
 
 export class HuskyRunGlue {
   live: Happening | null = null;
-  /** seconds into the happening when the player calmed it, or -1 */
+  /** game minutes into the happening when the player calmed it, or -1 */
   calmedAt = -1;
   private calmTime = 0;
   private claimed = ((): string => {
@@ -56,20 +56,20 @@ export class HuskyRunGlue {
     }
     if (this.live?.id !== h.id) this.calmedAt = -1;
     this.live = h;
-    const len = h.end - h.start;
+    const len = realSecs(h.end - h.start);
     if (this.calmedAt >= 0) {
-      if (time - this.calmTime > SIT_SECS) return this.finish(h);
-      this.view.show(this.o.road(), this.o.stop(), this.calmedAt, len, 1, camX, camZ);
-    } else this.view.show(this.o.road(), this.o.stop(), time - h.start, len, 0, camX, camZ);
+      if (realSecs(time - this.calmTime) > SIT_SECS) return this.finish(h);
+      this.view.show(this.o.road(), this.o.stop(), realSecs(this.calmedAt), len, 1, camX, camZ);
+    } else this.view.show(this.o.road(), this.o.stop(), realSecs(time - h.start), len, 0, camX, camZ);
   }
 
   /** Whether the player stands within reach of a dog of the running team. */
   canCalm(px: number, pz: number): boolean {
     const h = this.live;
     if (!h || this.calmedAt >= 0 || !this.view.group.visible) return false;
-    const t = this.o.time() - h.start;
+    const t = realSecs(this.o.time() - h.start);
     for (let i = 0; i < TEAM_SIZE; i++) {
-      dogAt(this.o.road(), this.o.stop(), t, h.end - h.start, i, this.a);
+      dogAt(this.o.road(), this.o.stop(), t, realSecs(h.end - h.start), i, this.a);
       if (Math.hypot(this.a[0] - px, this.a[1] - pz) < CALM_R) return true;
     }
     return false;
@@ -101,7 +101,7 @@ export class HuskyRunGlue {
     } catch {}
   }
 
-  /** Debug: start a runaway team now, ending `secs` seconds later. */
+  /** Debug: start a runaway team now, ending `secs` game minutes later. */
   force(time: number, secs = 180): void {
     this.claimed = "";
     this.calmedAt = -1;

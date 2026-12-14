@@ -26,7 +26,7 @@ export { barWalk, barMember, barExit, exitTime, planExits, roundTime, STAG, ENTO
 export { livePos, polttaritAt, entourageAt, herdAt } from "./src/events/rules.ts";
 export { dayPlan, blackoutLevel } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";
-export { dogAt, TEAM_SIZE } from "./src/huskyrun/sim.ts";
+export { dogAt, realSecs, TEAM_SIZE } from "./src/huskyrun/sim.ts";
 
 `,
     resolveDir: ROOT,
@@ -379,10 +379,10 @@ const where = (l) =>
       if (Math.hypot(o[0] - h.x, o[1] - h.z) > 1) teamStart++;
       for (let t = h.start; t < h.end; t += 0.5) {
         M.livePos(places, h, t, p);
-        M.dogAt(places.bus.path, places.bus.stop, t - h.start, h.end - h.start, 0, o);
+        M.dogAt(places.bus.path, places.bus.stop, M.realSecs(t - h.start), M.realSecs(h.end - h.start), 0, o);
         if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 1e-9) teamOff++;
         for (let i = 0; i < M.TEAM_SIZE; i++) {
-          M.dogAt(places.bus.path, places.bus.stop, t - h.start, h.end - h.start, i, o);
+          M.dogAt(places.bus.path, places.bus.stop, M.realSecs(t - h.start), M.realSecs(h.end - h.start), i, o);
           if (walls.blocked(o[0], o[1], 0.4) >= 0) teamWalled++;
         }
       }

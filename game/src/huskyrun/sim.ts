@@ -4,6 +4,7 @@
  * down a stretch of the village main road, tiring as it goes, and is only catchable late. No three.js.
  */
 import type { Path } from "../events/path";
+import { TIME_SCALE } from "../sim/timeScale";
 
 export const TEAM_SIZE = 6;
 /** The team runs this far either side of the bus stop, turning at both ends. */
@@ -17,6 +18,9 @@ export const SETTLE_SECS = 10;
 /** metres between rows of dogs along the gangline, and between the two dogs of a row */
 const ROW_GAP = 2.3;
 const ROW_SIDE = 0.55;
+
+/** Game minutes (what happenings are timed in) as the real seconds the team runs on, so its pace ignores the day length. */
+export const realSecs = (gameMinutes: number): number => gameMinutes / TIME_SCALE;
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 

@@ -19,6 +19,7 @@ import { SnowBankField } from "./snowBanks";
 import { Sky } from "./sky";
 import { Forest, setForestNight } from "./trees";
 import { ForestDressing } from "./forestDressing";
+import { applyRoofSnow } from "./roofSnow";
 import { Town, type DoorInfo } from "./town";
 import { Lifts, stationBuildingIds } from "./lifts";
 import { PisteExtras } from "./pistes";
@@ -187,6 +188,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const lightSources: LightSource[] = [];
   await reportLoad("Building Sirkka…", onProgress);
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
+  applyRoofSnow(town.roofMat, terrain.detailTex);
   const tuikku = TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group);
   let liftClock: number | null = null;
   const lifts = new Lifts(hf, features, glow, lightSources);

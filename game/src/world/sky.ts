@@ -59,12 +59,12 @@ const _aur = new THREE.Color("#5dffa0");
 const MID_NIGHT = new THREE.Color("#081232");
 const MID_TWI = new THREE.Color("#6a88b6");
 const GLOW_AM = new THREE.Color("#f0bc98");
+const GLOW_PM = new THREE.Color("#f8c898");
 // Cloud tops catch the light of whatever lights the sky: moon, low winter sun, high sun.
 const CLOUD_LIT_NIGHT = new THREE.Color("#2c4068");
 const CLOUD_LIT_TWI = new THREE.Color("#f0c8b0");
 const CLOUD_LIT_SUN = new THREE.Color("#fff4e4");
 const CLOUD_LIT_GREY = new THREE.Color("#8c94a4");
-const GLOW_PM = new THREE.Color("#f8c898");
 
 export class Sky {
   readonly group = new THREE.Group();
@@ -174,7 +174,7 @@ export class Sky {
             float thick = smoothstep(th, th + 0.3, cd);
             cloudA = smoothstep(th, th + 0.14, cd) * smoothstep(0.02, 0.16, d.y);
             vec2 toLight = normalize(uSunAmt > 0.01 ? uSunDir.xz + vec2(1e-4) : uMoonDir.xz);
-            float lit = clamp((cd - cloudDens(cp + toLight * 0.1)) * 6.0 + 0.5, 0.0, 1.0);
+            float lit = uOct > 4.0 ? clamp((cd - cloudDens(cp + toLight * 0.1)) * 6.0 + 0.5, 0.0, 1.0) : 0.5;
             vec3 cc = mix(uCloudLit, uCloudDark, clamp(0.55 * thick + 0.45 * (1.0 - lit), 0.0, 1.0));
             // silver edges around the sun
             cc += vec3(1.0, 0.9, 0.72) * uSunAmt * pow(max(dot(d, uSunDir), 0.0), 8.0) * (1.0 - thick) * 0.7;
@@ -183,7 +183,7 @@ export class Sky {
           // the sun: a hard bright disc with a tight halo, hidden behind thick cloud
           float sm = dot(d, uSunDir);
           float sunVis = uSunAmt * step(0.0, d.y) * (1.0 - cloudA * 0.9);
-          col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.999712, 0.9998, sm) * 7.0 + pow(max(sm, 0.0), 120.0) * 0.8 + pow(max(sm, 0.0), 14.0) * 0.12);
+          col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.99994, 0.999958, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.25 + pow(max(sm, 0.0), 14.0) * 0.1);
           // layered fells fading into the blue haze: nearer layers darker and bluer, far ones paler
           if (uRidge > 0.0) {
             float az = atan(d.z, d.x);
@@ -204,7 +204,7 @@ export class Sky {
             }
           }
           float m = dot(d, uMoonDir);
-          col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
+          col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (1.0 - cloudA) * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -378,27 +378,29 @@ export class Sky {
       }
     }
     SUN_DISC.amount = S;
-    u.uSunAmt.value = S;
+    // The disc is hidden by overcast and blizzard, and stays down while the real sun is below the horizon (the light's height is clamped).
+    u.uSunAmt.value = S * (1 - 0.9 * cl) * (1 - bz) * (SUN_CURVE_ENABLED ? THREE.MathUtils.smoothstep(_pos.alt / DEG, 0, 1.5) : 1);
     if (S > 0.001) this.sunDir.copy(_sunDir).normalize();
-    this.setClouds(t, S, cl);
-    this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
+    this.setClouds(t, S, cl, bz);
+    this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl) * (1 - 0.5 * (0.18 + 0.74 * cl));
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
     this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
   }
 
-  private setClouds(t: number, s: number, cl: number): void {
+  private setClouds(t: number, s: number, cl: number, bz: number): void {
     const u = this.domeMat.uniforms;
     const lit = u.uCloudLit.value as THREE.Color;
     lit
       .copy(CLOUD_LIT_NIGHT)
       .lerp(CLOUD_LIT_TWI, t)
       .lerp(CLOUD_LIT_SUN, s)
-      .lerp(CLOUD_LIT_GREY, cl * 0.6);
+      .lerp(CLOUD_LIT_GREY, cl * 0.6)
+      .lerp(_oc.set(0x9aa3b4), bz);
     (u.uCloudDark.value as THREE.Color)
       .copy(u.uMid.value as THREE.Color)
       .multiplyScalar(0.8)
       .lerp(lit, 0.12);
-    u.uCover.value = 0.3 + 0.62 * cl;
+    u.uCover.value = 0.18 + 0.74 * cl;
     u.uOct.value = quality.tier === "low" ? 3 : 5;
   }
 

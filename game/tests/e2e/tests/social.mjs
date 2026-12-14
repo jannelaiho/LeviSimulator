@@ -121,6 +121,17 @@ try {
       30000,
     );
     check(!!near, "the companion walks up to A");
+    // let it settle at its follow spot before the Hold E aim (a wait, not a check)
+    await until(
+      A,
+      () => {
+        const q = window.__socPed,
+          p = window.__levi.state.player;
+        return Math.hypot(q.x - p.x, q.z - p.z) < 2.4 && q.soc && q.soc.spd === 0;
+      },
+      null,
+      10000,
+    );
     await A.evaluate(() => {
       const q = window.__socPed,
         p = window.__levi.state.player;

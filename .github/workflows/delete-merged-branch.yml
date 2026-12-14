@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
   pull-requests: read
 
@@ -49,6 +50,9 @@ jobs:
             fi
             gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" --silent
             echo "$branch: deleted"
+            # Deleting with GITHUB_TOKEN starts no "delete" event workflow, so ask for the branch preview's removal.
+            gh workflow run preview-branch.yml --repo "$REPO" --ref main -f branch="$branch" -f action=delete ||
+              echo "::warning::could not dispatch the preview delete for $branch"
           }
 
           if [ -n "$HEAD_REF" ]; then

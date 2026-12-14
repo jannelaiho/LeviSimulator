@@ -5,8 +5,8 @@ name: Deploy branch preview
 # Run it by hand: Actions > Deploy branch preview > Run workflow. Each preview has its own Durable Object namespaces
 # (see "previews" in game/wrangler.jsonc), so it never touches production or the main preview. Free: Worker Previews
 # and GitHub-hosted runners cost nothing on the free plans.
-# A preview is removed by the "delete" action and automatically when its branch is deleted (the "delete" event, or
-# delete-merged-branch.yml, which dispatches this workflow because events made with GITHUB_TOKEN start no workflows).
+# A preview is removed by the "delete" action, which delete-merged-branch.yml runs when a pull request is merged (the
+# repository's Actions policy does not allow the "delete" event, so that is the only automatic route).
 # Branch code never sees the Cloudflare token: the branch is built in a job with no secrets, and the deploy job runs
 # wrangler from a checkout of main (installed with --ignore-scripts), copies in only dist/, worker/ and src/ from the
 # branch, and uses main's wrangler.jsonc (a branch that adds a Durable Object or binding needs that config merged to
@@ -24,15 +24,12 @@ on:
         type: choice
         options: [deploy, delete]
         default: deploy
-  delete:
 
 permissions:
   contents: read
 
 jobs:
   name:
-    # A deleted tag has no preview; only branch deletions count.
-    if: github.event_name == 'workflow_dispatch' || github.event.ref_type == 'branch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -41,7 +38,7 @@ jobs:
       - uses: actions/checkout@v7
       - id: name
         env:
-          BRANCH: ${{ inputs.branch || github.event.ref }}
+          BRANCH: ${{ inputs.branch }}
         run: echo "preview=$(tools/preview-name.sh "$BRANCH")" >> "$GITHUB_OUTPUT"
 
   build:
@@ -157,7 +154,7 @@ jobs:
 
   delete:
     needs: name
-    if: inputs.action == 'delete' || github.event_name == 'delete'
+    if: inputs.action == 'delete'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: preview

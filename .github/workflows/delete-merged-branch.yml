@@ -25,6 +25,12 @@ jobs:
         run: |
           set -euo pipefail
 
+          drop_preview() {
+            # The repository deletes merged branches itself, so this runs whether or not the branch is still there.
+            gh workflow run preview-branch.yml --repo "$REPO" --ref main -f branch="$1" -f action=delete ||
+              echo "::warning::could not dispatch the preview delete for $1"
+          }
+
           delete_if_merged() {
             branch=$1
             case "$branch" in
@@ -32,6 +38,7 @@ jobs:
             esac
             tip=$(gh api "repos/$REPO/git/ref/heads/$branch" --jq .object.sha 2>/dev/null) || {
               echo "$branch: already gone"
+              drop_preview "$branch"
               return 0
             }
             # Deleting a branch closes the open pull requests that come from it or target it.
@@ -50,9 +57,7 @@ jobs:
             fi
             gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" --silent
             echo "$branch: deleted"
-            # Deleting with GITHUB_TOKEN starts no "delete" event workflow, so ask for the branch preview's removal.
-            gh workflow run preview-branch.yml --repo "$REPO" --ref main -f branch="$branch" -f action=delete ||
-              echo "::warning::could not dispatch the preview delete for $branch"
+            drop_preview "$branch"
           }
 
           if [ -n "$HEAD_REF" ]; then

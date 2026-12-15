@@ -471,7 +471,8 @@ export class Town {
         hz = z + lampDir[i * 2 + 1] * 0.95;
       halo.push(hx, y + 6.2, hz);
       glow.add(hx, hz, 14, 0.78);
-      lights.push({ x: hx, y: y + 5.8, z: hz, color: warm, intensity: 70, distance: 22 });
+      glow.village?.add(x, z, lampDir[i * 2], lampDir[i * 2 + 1], 17, 7.5, 0.73, true);
+      lights.push({ x: hx, y: y + 5.8, z: hz, color: warm, intensity: 70, distance: 22, highNightScale: glow.village?.contains(hx, hz) ? 0.72 : 1 });
     }
     poles.computeBoundingSphere();
     heads.computeBoundingSphere();
@@ -496,8 +497,17 @@ export class Town {
       this.group.add(sign);
       this.signs.push(sign);
       const c = new THREE.Color(SIGN_COLORS[v.kind] ?? "#ffffff").lerp(warm, 0.5);
-      lights.push({ x: gx + dx * 1.5, y: gy + 3, z: gz + dz * 1.5, color: c, intensity: 90, distance: 18 });
+      lights.push({
+        x: gx + dx * 1.5,
+        y: gy + 3,
+        z: gz + dz * 1.5,
+        color: c,
+        intensity: 90,
+        distance: 18,
+        highNightScale: glow.village?.contains(gx, gz) ? 0.66 : 1,
+      });
       glow.add(gx + dx * 2, gz + dz * 2, 9, 0.8);
+      glow.village?.add(gx, gz, dx, dz, 8, 3.7, 0.55);
       signHalo.push(gx + dx * 0.6, gy + 3.0, gz + dz * 0.6);
     }
     this.group.add(haloPoints(signHalo, "#ffb070", 5));
@@ -767,6 +777,7 @@ export class Town {
         G.add(P.lampBox, place(x - ux * 1.2, y + 2.55, z - uz * 1.2, yaw, 1, 1, 1, m));
         G.add(P.lampBox, place(x + ux * 1.2, y + 2.55, z + uz * 1.2, yaw, 1, 1, 1, m));
         glow.add(x + nx * 2.5, z + nz * 2.5, 6, 0.35);
+        glow.village?.add(x, z, nx, nz, 7.5, 3.2, 0.68);
       } else {
         D.add(P.door(leaf), place(x, y, z, yaw, 1, 1, 1, m));
         if (bd.kind === "cabin" || bd.kind === "house") D.add(P.porch, place(x, y, z, yaw, 1, 1, 1, m));
@@ -902,6 +913,7 @@ export class Town {
           if (!lit[cxIdx]) continue;
           const s = (k + 0.5) * CELL_M;
           glow.add(ax + ux * s + nx * 1.8, az + uz * s + nz * 1.8, 3.2, 0.3);
+          glow.village?.add(ax + ux * s, az + uz * s, nx, nz, 6, 2.5, 0.64);
         }
     }
   }
@@ -1213,7 +1225,12 @@ export class Town {
       for (let y = y0; y <= y1 + 0.01; y += Math.max(1, (y1 - y0) / Math.max(1, Math.round((y1 - y0) / 3.1))))
         board(D, F, s0, s1, y - 0.05, y + 0.05, 0.085, mull, 0);
       board(D, F, s0, s1, y1 - 0.05, y1 + 0.06, 0.085, mull, 0);
-      for (let s = s0 + 2; s < s1 - 1; s += 4) glow.add(ax + F.ux * s + F.nx * 2, az + F.uz * s + F.nz * 2, 5, 0.3);
+      for (let s = s0 + 2; s < s1 - 1; s += 4) {
+        const x = ax + F.ux * s,
+          z = az + F.uz * s;
+        glow.add(x + F.nx * 2, z + F.nz * 2, 5, 0.3);
+        glow.village?.add(x, z, F.nx, F.nz, 9, 3.6, 0.74);
+      }
     }
   }
 

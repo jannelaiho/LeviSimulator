@@ -1,3 +1,4 @@
+import { VILLAGE_LIGHT_GLSL } from "./villageLight";
 // Road surfaces as real geometry: OSM road polylines draped on the terrain as ribbons with crisp edges,
 // the near-field detail patch, max(bilinear, coarse mesh) elsewhere) so the ribbons never sink into either.
 import * as THREE from "three";
@@ -122,6 +123,7 @@ export class RoadSurface {
           uGlowStrength: tu.uGlowStrength,
           uHiDetail: tu.uHiDetail,
           ...streetUniforms,
+          ...tu.villageLight,
         });
         sh.vertexShader = sh.vertexShader
           .replace(
@@ -163,7 +165,8 @@ varying vec4 vR;
 varying vec3 vRW;
 varying vec2 vDir;
 float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float nz(vec2 p) { return texture2D(uDetail, p).r; }${STREET_GLSL.common}`,
+float nz(vec2 p) { return texture2D(uDetail, p).r; }${STREET_GLSL.common}
+${VILLAGE_LIGHT_GLSL}`,
           )
           .replace("#include <map_fragment>", ROAD_F + STREET_GLSL.frag)
           .replace(
@@ -176,6 +179,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
             `#include <emissivemap_fragment>
 {
   float gl = texture2D(uGlowMap, (vRW.xz + uHalf) / (2.0 * uHalf)).r;
+  totalEmissiveRadiance += diffuseColor.rgb * villageLight(vRW.xz, uGlowStrength);
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength;
 }${STREET_GLSL.emis}`,
           );

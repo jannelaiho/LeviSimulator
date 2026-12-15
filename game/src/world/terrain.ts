@@ -1,3 +1,4 @@
+import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 // Height field queries + the terrain mesh.
 import { VILLAGE_WINTER_ENABLED } from "../flags";
 import { wxPowderU } from "../weather/state";
@@ -99,6 +100,7 @@ function makeDetailTexture(): THREE.DataTexture {
 }
 
 export interface TerrainUniforms {
+  villageLight: VillageLightUniforms;
   uGlowMap: { value: THREE.Texture | null };
   uGlowStrength: { value: number };
   uSurf: { value: THREE.Texture | null };
@@ -145,6 +147,7 @@ uniform float uHiDetail;
 uniform vec3 uHiSquare, uIceHorizon, uIceZenith;
 float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float nz(vec2 p) { return texture2D(uDetail, p).r; }
+${VILLAGE_LIGHT_GLSL}
 `;
 
 const HI_GROUND_F = `
@@ -423,6 +426,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(surfN.x, 0.0, surfN.z) * 0.5
 
 const EMISSIVE_F = `
 float glow = texture2D(uGlowMap, suv).r;
+totalEmissiveRadiance += diffuseColor.rgb * villageLight(wp, uGlowStrength) * (1.0 - lake);
 totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * glow * glow * uGlowStrength;
 // Polished ice reflects the sky softly, with stronger reflection at grazing angles.
 if (polishedIce > 0.001) {
@@ -480,6 +484,7 @@ function terrainMaterial(
   const isDetail = !!hf;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
+      ...u.villageLight,
       uGlowMap: u.uGlowMap,
       uGlowStrength: u.uGlowStrength,
       uSurf: u.uSurf,
@@ -601,7 +606,9 @@ export function buildTerrain(
   geo.computeBoundingSphere();
   geo.computeBoundingBox();
 
+  const hiDetailU = { value: hiDetail() ? 1 : 0 };
   const uniforms: TerrainUniforms = {
+    villageLight: makeVillageLightUniforms(hiDetailU),
     uGlowMap: { value: null },
     uGlowStrength: { value: 1 },
     uSurf: { value: null },
@@ -613,7 +620,7 @@ export function buildTerrain(
     uYard: { value: null },
     uOff: { value: new THREE.Vector2() },
     uDetailR: { value: 0 },
-    uHiDetail: { value: hiDetail() ? 1 : 0 },
+    uHiDetail: hiDetailU,
     uHiSquare: { value: new THREE.Vector3() },
   };
   quality.onChange(() => (uniforms.uHiDetail.value = hiDetail() ? 1 : 0));

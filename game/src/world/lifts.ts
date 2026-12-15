@@ -339,9 +339,7 @@ function chairGeo(): THREE.BufferGeometry {
   ]);
 }
 function gondolaGeo(high = hiDetail()): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [
-    colored(new THREE.BoxGeometry(0.1, 1.6, 0.1).translate(0, -0.8, 0), "#333"),
-  ];
+  const parts: THREE.BufferGeometry[] = [colored(new THREE.BoxGeometry(0.1, 1.6, 0.1).translate(0, -0.8, 0), "#333")];
   if (!high) {
     parts.push(
       colored(new THREE.BoxGeometry(1.9, 1.9, 1.9).translate(0, -2.7, 0), "#1c1e22"),
@@ -460,7 +458,7 @@ function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeomet
     parts.push(colored(new THREE.CylinderGeometry(gap + 0.18, gap + 0.18, 0.28, 32, 1, true).translate(0, low + 0.15, 0), "#c0392b"));
     parts.push(colored(new THREE.CylinderGeometry(0.28, 0.28, 0.32, 16).translate(0, low + 0.15, 0), "#e4b74c"));
     for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4;
+      const a = (i * Math.PI) / 4;
       const spoke = new THREE.BoxGeometry((gap - 0.45) * 2, 0.07, 0.14);
       spoke.rotateY(-a);
       spoke.translate(0, low + 0.25, 0);

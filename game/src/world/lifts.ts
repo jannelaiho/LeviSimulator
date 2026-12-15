@@ -339,7 +339,8 @@ function chairGeo(): THREE.BufferGeometry {
   ]);
 }
 function gondolaGeo(high = hiDetail()): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [colored(new THREE.BoxGeometry(0.1, 1.6, 0.1).translate(0, -0.8, 0), "#333")];
+  const hanger = high ? 1.82 : 1.6;
+  const parts = [colored(new THREE.BoxGeometry(0.1, hanger, 0.1).translate(0, -hanger / 2, 0), "#333")];
   if (!high) {
     parts.push(
       colored(new THREE.BoxGeometry(1.9, 1.9, 1.9).translate(0, -2.7, 0), "#1c1e22"),

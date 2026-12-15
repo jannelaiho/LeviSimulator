@@ -5,6 +5,7 @@ import type { Heightfield } from "./terrain";
 import type { GlowMap, LightSource } from "./lights";
 import { liftStation } from "./spots";
 import { addThinPole } from "./thinSolids";
+import { hiDetail, quality } from "../render/quality";
 
 const STEP = 2;
 
@@ -337,13 +338,56 @@ function chairGeo(): THREE.BufferGeometry {
     colored(new THREE.BoxGeometry(2.6, 0.06, 0.06).translate(0, -1.75, 0.55), "#555"),
   ]);
 }
-function gondolaGeo(): THREE.BufferGeometry {
-  return merge([
-    colored(new THREE.BoxGeometry(0.1, 1.6, 0.1).translate(0, -0.8, 0), "#333"),
-    colored(new THREE.BoxGeometry(1.9, 1.9, 1.9).translate(0, -2.7, 0), "#1c1e22"),
-    colored(new THREE.BoxGeometry(1.95, 0.7, 1.95).translate(0, -2.5, 0), "#5d6b78"),
-    colored(new THREE.BoxGeometry(2.0, 0.15, 2.0).translate(0, -1.65, 0), "#2a2c30"),
-  ]);
+function gondolaGeo(high = hiDetail()): THREE.BufferGeometry {
+  const hanger = high ? 1.82 : 1.6;
+  const parts = [colored(new THREE.BoxGeometry(0.1, hanger, 0.1).translate(0, -hanger / 2, 0), "#333")];
+  if (!high) {
+    parts.push(
+      colored(new THREE.BoxGeometry(1.9, 1.9, 1.9).translate(0, -2.7, 0), "#1c1e22"),
+      colored(new THREE.BoxGeometry(1.95, 0.7, 1.95).translate(0, -2.5, 0), "#5d6b78"),
+      colored(new THREE.BoxGeometry(2.0, 0.15, 2.0).translate(0, -1.65, 0), "#2a2c30"),
+    );
+    return merge(parts);
+  }
+  // Chamfered cabin shell and four distinct smoked panes on each side. All cabin parts
+  // remain one merged geometry under the existing carrier instance matrices.
+  const outline = new THREE.Shape();
+  outline.moveTo(-0.75, -3.55);
+  outline.lineTo(0.75, -3.55);
+  outline.lineTo(0.95, -3.3);
+  outline.lineTo(0.95, -2.15);
+  outline.lineTo(0.72, -1.92);
+  outline.lineTo(-0.72, -1.92);
+  outline.lineTo(-0.95, -2.15);
+  outline.lineTo(-0.95, -3.3);
+  outline.closePath();
+  const shell = new THREE.ExtrudeGeometry(outline, { depth: 1.75, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 0.06, bevelThickness: 0.06 });
+  shell.translate(0, 0, -0.875);
+  parts.push(colored(shell, "#27343d"));
+  // broad front and rear glazing, split by substantial mullions into smoked panes
+  for (const z of [-0.949, 0.949]) {
+    for (const x of [-0.48, 0.48]) {
+      parts.push(colored(new THREE.BoxGeometry(0.72, 0.92, 0.035).translate(x, -2.72, z), "#567684"));
+      parts.push(colored(new THREE.BoxGeometry(0.69, 0.11, 0.006).translate(x, -2.33, z * 1.022), "#839ca8"));
+    }
+    parts.push(colored(new THREE.BoxGeometry(0.07, 1.12, 0.08).translate(0, -2.69, z), "#1b252c"));
+    parts.push(colored(new THREE.BoxGeometry(1.55, 0.09, 0.08).translate(0, -2.15, z), "#bcc8cc"));
+  }
+  // narrow side windows, roof cap, lower rub rail, and a warm door marker
+  for (const x of [-1.025, 1.025]) {
+    for (const z of [-0.43, 0.43]) {
+      parts.push(colored(new THREE.BoxGeometry(0.035, 0.92, 0.62).translate(x, -2.72, z), "#567684"));
+      parts.push(colored(new THREE.BoxGeometry(0.006, 0.11, 0.59).translate(x * 1.02, -2.33, z), "#839ca8"));
+    }
+    parts.push(colored(new THREE.BoxGeometry(0.08, 1.12, 0.07).translate(x, -2.69, 0), "#1b252c"));
+  }
+  parts.push(
+    colored(new THREE.BoxGeometry(1.84, 0.16, 1.9).translate(0, -1.91, 0), "#d8e0e2"),
+    colored(new THREE.BoxGeometry(1.96, 0.13, 1.96).translate(0, -3.54, 0), "#bd3329"),
+    colored(new THREE.BoxGeometry(0.1, 0.38, 0.06).translate(0.78, -2.8, 0.977), "#ffc65a"),
+    colored(new THREE.BoxGeometry(2.05, 0.13, 2.05).translate(0, -1.81, 0), "#27343d"),
+  );
+  return merge(parts);
 }
 function tbarGeo(): THREE.BufferGeometry {
   return merge([
@@ -374,7 +418,7 @@ function turnYaw(t: Turn, s: number): number {
  * the middle. A roof on six posts, the drive house on the roof above the wheel, nothing at the sides or the ends,
  * so the queue, the wheel and the carriers coming round it are all in sight. About 560 triangles.
  */
-function stationGeo(st: StationShape): THREE.BufferGeometry {
+function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeometry {
   const { half, low, width: W, roof, gap } = st;
   const L = half * 2;
   const steel = "#5d6b78",
@@ -397,12 +441,39 @@ function stationGeo(st: StationShape): THREE.BufferGeometry {
     colored(new THREE.BoxGeometry(W + 1.2, 0.45, L + 1.2).translate(0, roof + 0.25, 0), timber),
     colored(new THREE.BoxGeometry(W + 1.25, 0.12, L + 1.25).translate(0, roof + 0.52, 0), snow),
   );
+  if (gondoliDetail) {
+    // Visible drive hardware above the wheel and a large, clean roof fascia at the
+    // signature station. Kept in the same merged station mesh and instance batch.
+    parts.push(
+      colored(new THREE.CylinderGeometry(0.12, 0.12, roof - low + 0.7, 10).translate(0, (roof + low) / 2, 0), "#313b43"),
+      colored(new THREE.BoxGeometry(W + 0.9, 0.34, 0.3).translate(0, roof + 0.42, -L / 2 - 0.52), "#bd3329"),
+      colored(new THREE.BoxGeometry(W + 0.55, 0.1, 0.18).translate(0, roof + 0.62, -L / 2 - 0.52), "#f1d178"),
+      colored(new THREE.BoxGeometry(W + 1.12, 0.16, L + 1.12).translate(0, roof + 0.7, 0), "#52616b"),
+    );
+    // An open annular wheel with its spokes above the annulus. The legacy solid discs
+    // below are intentionally omitted here so the new machinery remains visible.
+    const rim = new THREE.RingGeometry(gap - 0.34, gap + 0.18, 32);
+    rim.rotateX(-Math.PI / 2);
+    rim.translate(0, low + 0.17, 0);
+    parts.push(colored(rim, "#9aa1a9"));
+    parts.push(colored(new THREE.CylinderGeometry(gap + 0.18, gap + 0.18, 0.28, 32, 1, true).translate(0, low + 0.15, 0), "#c0392b"));
+    parts.push(colored(new THREE.CylinderGeometry(0.28, 0.28, 0.32, 16).translate(0, low + 0.15, 0), "#e4b74c"));
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const spoke = new THREE.BoxGeometry((gap - 0.45) * 2, 0.07, 0.14);
+      spoke.rotateY(-a);
+      spoke.translate(0, low + 0.25, 0);
+      parts.push(colored(spoke, "#414a50"));
+    }
+  }
   // the bull wheel: a red rim round a grey spoke disc, hung from the drive shaft
-  parts.push(
-    colored(new THREE.CylinderGeometry(gap + 0.1, gap + 0.1, 0.3, 24).translate(0, low + 0.15, 0), "#c0392b"),
-    colored(new THREE.CylinderGeometry(gap - 0.35, gap - 0.35, 0.36, 24).translate(0, low + 0.15, 0), "#9aa1a9"),
-    colored(new THREE.BoxGeometry(0.5, roof - low, 0.5).translate(0, (roof + low) / 2, 0), dark),
-  );
+  if (!gondoliDetail)
+    parts.push(
+      colored(new THREE.CylinderGeometry(gap + 0.1, gap + 0.1, 0.3, 24).translate(0, low + 0.15, 0), "#c0392b"),
+      colored(new THREE.CylinderGeometry(gap - 0.35, gap - 0.35, 0.36, 24).translate(0, low + 0.15, 0), "#9aa1a9"),
+      colored(new THREE.BoxGeometry(0.5, roof - low, 0.5).translate(0, (roof + low) / 2, 0), dark),
+    );
+  else parts.push(colored(new THREE.BoxGeometry(0.5, roof - low, 0.5).translate(0, (roof + low) / 2, 0), dark));
   const hw = gap + 0.6,
     hy = roof + 0.58;
   parts.push(
@@ -505,7 +576,8 @@ export class Lifts {
     const barMats: THREE.Matrix4[] = [];
     const padMats: THREE.Matrix4[] = [];
     const cablePts: number[] = [];
-    const stationKinds = new Map<string, { shape: StationShape; mats: THREE.Matrix4[] }>();
+    const stationKinds = new Map<string, { shape: StationShape; gondoliDetail: boolean; mats: THREE.Matrix4[] }>();
+    const stationLods: { mesh: THREE.InstancedMesh; low: THREE.BufferGeometry; high: THREE.BufferGeometry }[] = [];
     const gateMats: THREE.Matrix4[] = [];
     const huts: THREE.Matrix4[] = [];
     const carpetPts: number[] = [];
@@ -633,9 +705,10 @@ export class Lifts {
           huts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, g, z), rot, new THREE.Vector3(3, 2.6, 3)));
           continue;
         }
-        const key = `${shape.gap}|${shape.half}|${shape.low}`;
+        const gondoliDetail = data.id === "lift23480535" && spec.carrier === "gondola";
+        const key = `${shape.gap}|${shape.half}|${shape.low}|${gondoliDetail ? 1 : 0}`;
         let kind = stationKinds.get(key);
-        if (!kind) stationKinds.set(key, (kind = { shape, mats: [] }));
+        if (!kind) stationKinds.set(key, (kind = { shape, gondoliDetail, mats: [] }));
         kind.mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x, g, z), rot, this.one));
         if (end === 0) gateMats.push(new THREE.Matrix4().compose(new THREE.Vector3(x - dir.x * shape.half, g, z - dir.z * shape.half), rot, this.one));
         // the roof's posts stand beside the queue maze's outer ropes; people and cars go round them
@@ -681,13 +754,14 @@ export class Lifts {
 
     const stationMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: "#ffb050", emissiveIntensity: 0 });
     this.stationMat = stationMat;
-    const instanced = (geo: THREE.BufferGeometry, mats: THREE.Matrix4[], name: string) => {
-      if (!mats.length) return;
+    const instanced = (geo: THREE.BufferGeometry, mats: THREE.Matrix4[], name: string): THREE.InstancedMesh | undefined => {
+      if (!mats.length) return undefined;
       const im = new THREE.InstancedMesh(geo, stationMat, mats.length);
       mats.forEach((mm, i) => im.setMatrixAt(i, mm));
       im.computeBoundingSphere();
       im.name = name;
       this.group.add(im);
+      return im;
     };
     // the drag lifts' drive hut stays a small closed box beside the track
     instanced(
@@ -699,7 +773,12 @@ export class Lifts {
       huts,
       "lift-huts",
     );
-    for (const { shape, mats } of stationKinds.values()) instanced(stationGeo(shape), mats, "lift-stations");
+    for (const { shape, gondoliDetail, mats } of stationKinds.values()) {
+      const low = stationGeo(shape);
+      const high = gondoliDetail ? stationGeo(shape, true) : low;
+      const mesh = instanced(hiDetail() && gondoliDetail ? high : low, mats, gondoliDetail ? "gondoli-stations" : "lift-stations");
+      if (mesh && gondoliDetail) stationLods.push({ mesh, low, high });
+    }
     instanced(gateGeo(), gateMats, "lift-gates");
 
     const cg = new THREE.BufferGeometry();
@@ -739,15 +818,31 @@ export class Lifts {
       platter: platterGeo,
       bubble: chairGeo,
     };
+    let gondolaLod: { mesh: THREE.InstancedMesh; low: THREE.BufferGeometry; high: THREE.BufferGeometry } | undefined;
     for (const k of Object.keys(counts)) {
       if (!counts[k]) continue;
-      const im = new THREE.InstancedMesh(geos[k](), lambertVC, counts[k]);
+      const lowGondola = k === "gondola" ? gondolaGeo(false) : undefined;
+      const highGondola = k === "gondola" ? gondolaGeo(true) : undefined;
+      const im = new THREE.InstancedMesh(k === "gondola" ? (hiDetail() ? highGondola! : lowGondola!) : geos[k](), lambertVC, counts[k]);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.frustumCulled = false;
       im.userData.up = new Uint8Array(counts[k]);
+      im.name = `lift-carrier-${k}`;
       this.carriers.set(k, im);
       this.group.add(im);
+      if (k === "gondola") gondolaLod = { mesh: im, low: lowGondola!, high: highGondola! };
     }
+    quality.onChange(() => {
+      const high = hiDetail();
+      for (const lod of stationLods) {
+        lod.mesh.geometry = high ? lod.high : lod.low;
+        lod.mesh.computeBoundingSphere();
+      }
+      if (gondolaLod) {
+        gondolaLod.mesh.geometry = high ? gondolaLod.high : gondolaLod.low;
+        gondolaLod.mesh.computeBoundingSphere();
+      }
+    });
     if (counts.bubble) {
       const shellGeo = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
       shellGeo.rotateX(-Math.PI / 2 + 0.35);

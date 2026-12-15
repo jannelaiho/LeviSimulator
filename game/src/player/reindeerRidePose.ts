@@ -7,6 +7,7 @@
  * SADDLE (just behind the withers, where Sámi riders sit: a reindeer's back is weak further back).
  */
 import * as THREE from "three";
+import { gaitW, sampleDeerLeg, strideHz } from "../npc/deerGait";
 import { reindeerGeometries } from "../npc/reindeer";
 import { resetPose, HIP_H, type Pose } from "../npc/rig";
 import { rideArmIK, rideLegIK } from "./ridePose";
@@ -41,17 +42,6 @@ export const jumpHeight = (v: number): number => Math.min(1.2, Math.max(0.25, 0.
 /** seconds in the air for a jump of height h (a reindeer's floaty g ~12) */
 export const jumpTime = (h: number): number => 2 * Math.sqrt((2 * h) / 12);
 
-export function strideHz(v: number): number {
-  v = Math.abs(v);
-  return v <= 2 ? 0.45 + 0.35 * v : v <= 7 ? 1.15 + 0.1 * (v - 2) : 1.65 + 0.06 * (v - 7);
-}
-export function gaitW(v: number): [number, number, number] {
-  v = Math.abs(v);
-  const w = 1 - smooth(1.8, 2.8, v),
-    g = smooth(6.5, 8.5, v);
-  return [w, Math.max(0, 1 - w - g), g];
-}
-
 export function advanceGait(g: DeerGait, v: number, bucking: boolean, graze: boolean, turn: number, dt: number): void {
   g.v += (v - g.v) * (1 - Math.exp(-6 * dt));
   g.phase = (g.phase + strideHz(g.v) * Math.sign(g.v || 1) * dt) % 1;
@@ -60,25 +50,6 @@ export function advanceGait(g: DeerGait, v: number, bucking: boolean, graze: boo
   g.bt = g.buck > 0.01 ? g.bt + dt * TAU * 1.7 : 0;
   g.graze += ((graze ? 1 : 0) - g.graze) * (1 - Math.exp(-1.5 * dt));
   g.turn += (turn - g.turn) * (1 - Math.exp(-5 * dt));
-}
-
-const OFF = [
-  [0.25, 0.75, 0, 0.5],
-  [0, 0.5, 0.5, 0],
-  [0.57, 0.45, 0, 0.12],
-];
-const DUTY = [0.62, 0.45, 0.36];
-const AMP = [0.28, 0.42, 0.6];
-/** one leg's swing angle (+ = hoof forward) and lift (0..1) at its cycle position u */
-function leg(u: number, d: number, a: number, out: { a: number; l: number }): void {
-  if (u < d) {
-    out.a = a * (1 - (2 * u) / d);
-    out.l = 0;
-  } else {
-    const w = (u - d) / (1 - d);
-    out.a = -a + 2 * a * (0.5 - 0.5 * Math.cos(Math.PI * w));
-    out.l = Math.sin(Math.PI * w);
-  }
 }
 
 let GEO: ReturnType<typeof reindeerGeometries> | null = null;
@@ -134,7 +105,8 @@ export class DeerFigure {
 
   place(x: number, y: number, z: number, yaw: number, slope: number, g: DeerGait, time: number, ridden: boolean): void {
     const s = this.scale;
-    const [ww, tw, gw] = gaitW(g.v);
+    const weights = gaitW(g.v);
+    const [ww, tw, gw] = weights;
     const mv = Math.min(1, Math.abs(g.v) / 1.2);
     const ph = g.phase * TAU;
     let bob = (ww * 0.012 + tw * 0.035) * Math.cos(2 * ph) * mv + gw * 0.07 * Math.sin(ph);
@@ -182,17 +154,9 @@ export class DeerFigure {
     for (let k = 0; k < 4; k++) {
       const front = k < 2,
         side = k % 2 ? 1 : -1;
-      let a = 0,
-        l = 0;
-      const ws = [ww, tw, gw];
-      for (let i = 0; i < 3; i++) {
-        if (ws[i] < 1e-3) continue;
-        leg((g.phase + OFF[i][k]) % 1, DUTY[i], AMP[i] * (front ? 1 : 0.92), LG);
-        a += ws[i] * LG.a;
-        l += ws[i] * LG.l;
-      }
-      a *= mv;
-      l *= mv;
+      sampleDeerLeg(g.phase, k, weights, LG);
+      let a = LG.a * mv;
+      let l = LG.l * mv;
       if (b > 0.01) {
         if (front) a = a * (1 - b) + b * (sb > 0 ? -1.1 * sb : 0.25);
         else a = a * (1 - b) + b * (sb > 0 ? 0.35 * sb : -0.9 * -sb);

@@ -86,7 +86,7 @@ const NUM_KEYS = [
   "xcSkiR",
 ] as const;
 const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
-const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1, roll: false, nx: 0, ny: 1, nz: 0 };
+const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1, roll: false, skiFall: false, nx: 0, ny: 1, nz: 0 };
 const _fq = new THREE.Quaternion();
 const _fq2 = new THREE.Quaternion();
 const _UP = new THREE.Vector3(0, 1, 0);
@@ -559,12 +559,14 @@ export class Avatar {
     if (crashed) {
       FIN.back = f ? f.back : null;
       FIN.hands = false;
+      FIN.skiFall = !!p.fallWearingSkis && !this.board;
       FIN.roll = f?.roll ?? false;
       FIN.getUp = f ? (f.phase === 2 ? f.pt / Math.max(0.1, f.up) : -1) : p.crashT < 0.9 ? 1 - p.crashT / 0.9 : -1;
     } else {
       const up = downGetUp(b!.downTotal);
       FIN.back = b!.downBack ?? true;
       FIN.hands = !!b!.downHands;
+      FIN.skiFall = false;
       FIN.roll = false;
       FIN.getUp = b!.downT < up ? 1 - b!.downT / up : -1;
     }

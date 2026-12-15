@@ -631,7 +631,7 @@ function torsoGeo(): THREE.BufferGeometry {
   zys.forEach((y, i) => {
     const z = torsoZ(y, 0, -1, 0.002);
     zipPos.push(-0.008, y, z, 0.008, y, z);
-    if (i) zipIdx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+    if (i) zipIdx.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1);
   });
   const zipG = new THREE.BufferGeometry();
   zipG.setAttribute("position", new THREE.Float32BufferAttribute(zipPos, 3));

@@ -1138,9 +1138,32 @@ function skiGeo(): THREE.BufferGeometry {
 }
 function poleGeo(): THREE.BufferGeometry {
   const shaft = prep(new THREE.CylinderGeometry(0.009, 0.007, 1.12, 5), 0xb8bcc4).translate(0, -0.56, 0);
-  const grip = prep(new THREE.CylinderGeometry(0.017, 0.015, 0.13, 6), 0x1a1a1a).translate(0, -0.02, 0);
+  const grip = prep(new THREE.CylinderGeometry(0.018, 0.014, 0.13, 8), 0x1a1a1a).translate(0, -0.02, 0);
+  const pommel = prep(new THREE.SphereGeometry(0.019, 6, 4), 0x262626)
+    .scale(1, 0.65, 1)
+    .translate(0, 0.05, 0);
+  const strap = prep(new THREE.TorusGeometry(0.023, 0.0035, 4, 8, Math.PI * 1.65), 0x242424)
+    .rotateZ(-Math.PI * 0.15)
+    .translate(0, 0.069, 0);
+  const gripRibs = [-0.047, -0.02, 0.007].map((y) =>
+    prep(new THREE.TorusGeometry(0.0155, 0.0015, 3, 8), 0x515151)
+      .rotateX(Math.PI / 2)
+      .translate(0, y, 0),
+  );
   const basket = prep(new THREE.CylinderGeometry(0.045, 0.045, 0.01, 8), 0x222222).translate(0, -1.02, 0);
-  return merge(shaft, grip, basket);
+  const basketRim = prep(new THREE.TorusGeometry(0.044, 0.003, 4, 12), 0x303030)
+    .rotateX(Math.PI / 2)
+    .translate(0, -1.02, 0);
+  const basketSpokes = [
+    prep(roundBox(0.006, 0.008, 0.072), 0x303030).translate(0, -1.021, 0),
+    prep(roundBox(0.006, 0.008, 0.072), 0x303030)
+      .rotateY(Math.PI / 2)
+      .translate(0, -1.021, 0),
+  ];
+  const tip = prep(new THREE.ConeGeometry(0.01, 0.045, 5), 0x333333)
+    .rotateX(Math.PI)
+    .translate(0, -1.09, 0);
+  return merge(shaft, grip, pommel, strap, ...gripRibs, basket, basketRim, ...basketSpokes, tip);
 }
 function boardGeo(): THREE.BufferGeometry {
   const deck = prep(roundBox(1.22, 0.025, 0.27)).translate(0, 0.0125, 0);

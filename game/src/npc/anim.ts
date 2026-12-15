@@ -547,6 +547,21 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.elbowL = p.elbowR = 1.7;
       p.twistL = p.twistR = 1.3;
       break;
+    case 4: {
+      // Cold idle: shoulders hunch while gloved hands rub together, with the rhythm kept subtle enough to loop unnoticed.
+      const rub = Math.sin(t * 7.5 + seed * 4) * 0.15;
+      p.torsoPitch = 0.07 + breath * 0.008;
+      p.shL = 0.58 + rub;
+      p.shR = 0.58 - rub;
+      p.elbowL = 1.25 + rub * 0.45;
+      p.elbowR = 1.25 - rub * 0.45;
+      p.armOutL = p.armOutR = 0.12;
+      p.twistL = 0.72 + rub;
+      p.twistR = 0.72 - rub;
+      p.headPitch = 0.16 + breath * 0.035;
+      p.headYaw *= 0.45;
+      break;
+    }
     case 5: {
       const br = Math.sin(t * 1.5 + seed * 2);
       p.torsoPitch = -0.012 * br;

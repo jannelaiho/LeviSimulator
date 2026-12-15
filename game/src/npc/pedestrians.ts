@@ -1777,7 +1777,7 @@ export class Pedestrians {
             pose.shR = 0.9 + Math.max(0, Math.sin(c.time * 0.6 + s.seed)) * 0.4;
             pose.elbowR = 1.0;
             break;
-          default:
+          default: {
             const warmingWithGear = s.variant === IDLE_WARM_HANDS && (s.skis || s.look.bare);
             idlePose(pose, c.time, s.talkT > 0 || warmingWithGear ? 0 : s.variant, s.seed);
             if (s.drunk > 0) drunkOverlay(pose, s.drunk * 0.8, c.time, s.seed);
@@ -1788,6 +1788,7 @@ export class Pedestrians {
               pose.armOutR = 0.25;
               pose.cup = false;
             } else if (s.sk === "chat" || s.sk === "queue") smokeOverlay(s, pose, c, lod);
+          }
         }
         const hand = npcHandPose(s, pose);
         c.batch.add(s.x, s.y, s.z, yaw, pose, s.look, lod);

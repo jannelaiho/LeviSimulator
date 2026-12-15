@@ -631,13 +631,24 @@ function torsoGeo(): THREE.BufferGeometry {
   zys.forEach((y, i) => {
     const z = torsoZ(y, 0, -1, 0.002);
     zipPos.push(-0.008, y, z, 0.008, y, z);
-    if (i) zipIdx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+    if (i) zipIdx.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1);
   });
   const zipG = new THREE.BufferGeometry();
   zipG.setAttribute("position", new THREE.Float32BufferAttribute(zipPos, 3));
   zipG.setIndex(zipIdx);
   zipG.computeVertexNormals();
   const zip = fixed(zipG, 0x262626, CLOTH);
+  const zipTeeth: THREE.BufferGeometry[] = [];
+  for (let y = -0.13; y < 0.53; y += 0.007) {
+    const tooth = new THREE.BufferGeometry();
+    tooth.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute([-0.003, y, torsoZ(y, 0, -1, 0.004), 0.003, y, torsoZ(y, 0, -1, 0.004), 0, y + 0.003, torsoZ(y, 0, -1, 0.004)], 3),
+    );
+    tooth.setIndex([0, 2, 1]);
+    tooth.computeVertexNormals();
+    zipTeeth.push(fixed(tooth, 0x777777, CLOTH));
+  }
   const pull = fixed(roundBox(0.016, 0.03, 0.01), 0xb8b8b8, CLOTH).translate(0, 0.49, torsoZ(0.49, 0, -1, 0.008));
   const hemRings: Ring[] = [-0.17, -0.155, -0.14].map((y) => {
     const [w, d, p] = torsoAt(TORSO_C, y);
@@ -703,6 +714,7 @@ function torsoGeo(): THREE.BufferGeometry {
     hood,
     piping,
     zip,
+    ...zipTeeth,
     pull,
     hem,
     chest,
@@ -733,7 +745,7 @@ function torsoGeo(): THREE.BufferGeometry {
 
 function headGeo(): THREE.BufferGeometry {
   // Adult proportions (about 15.5 cm wide, 19.5 cm deep, 23 cm chin to crown); skin = instance colour,
-  const skull = prep(new THREE.SphereGeometry(1, 16, 12))
+  const skull = shade(prep(new THREE.SphereGeometry(1, 16, 12)), (x, y) => 0.985 + 0.015 * Math.sin(x * 30 + y * 18))
     .scale(0.08, 0.1, 0.096)
     .translate(0, 0.132, 0.006);
   const jaw = prep(new THREE.SphereGeometry(1, 12, 8))
@@ -742,16 +754,12 @@ function headGeo(): THREE.BufferGeometry {
   const chin = prep(new THREE.SphereGeometry(0.026, 8, 6))
     .scale(1.15, 0.9, 0.9)
     .translate(0, 0.05, -0.062);
-  const cheekL = prep(new THREE.SphereGeometry(0.023, 8, 6), 0xffc7ba)
-    .scale(1, 0.85, 0.75)
-    .translate(-0.04, 0.104, -0.064);
-  const cheekR = cheekL.clone().translate(0.08, 0, 0);
   const bridge = prep(new THREE.CylinderGeometry(0.008, 0.013, 0.042, 6), 0xfff0ea)
     .rotateX(-0.38)
     .translate(0, 0.118, -0.091);
-  const tip = prep(new THREE.SphereGeometry(0.0125, 8, 6), 0xffe6de)
-    .scale(1.1, 0.95, 1)
-    .translate(0, 0.099, -0.1);
+  const tip = prep(new THREE.SphereGeometry(0.009, 8, 5), 0xffe6de)
+    .scale(1.05, 0.9, 0.85)
+    .translate(0, 0.101, -0.095);
   const wingL = prep(new THREE.SphereGeometry(0.008, 6, 4), 0xf6dcd4).translate(-0.011, 0.096, -0.093);
   const wingR = wingL.clone().translate(0.022, 0, 0);
   const earL = prep(new THREE.SphereGeometry(1, 8, 6), 0xf6e2dc)
@@ -778,15 +786,15 @@ function headGeo(): THREE.BufferGeometry {
       fixed(new THREE.SphereGeometry(0.00145, 5, 3), WHITE, 0, BLINK).translate(sx * 0.03 - 0.0016, 0.13, -0.093),
     );
     eyes.push(
-      prep(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.42), 0xe8d0c8)
-        .scale(0.0125, 0.008, 0.0075)
-        .translate(sx * 0.03, 0.1295, -0.083),
+      prep(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.42), 0xb98f83)
+        .scale(0.013, 0.0032, 0.004)
+        .translate(sx * 0.03, 0.136, -0.086),
     );
   }
-  const browL = prep(new THREE.CapsuleGeometry(0.0042, 0.026, 2, 5), WHITE, ACC)
+  const browL = prep(new THREE.CapsuleGeometry(0.003, 0.024, 2, 5), WHITE, ACC)
     .rotateZ(Math.PI / 2 - 0.12)
     .translate(-0.031, 0.1445, -0.088);
-  const browR = prep(new THREE.CapsuleGeometry(0.0042, 0.026, 2, 5), WHITE, ACC)
+  const browR = prep(new THREE.CapsuleGeometry(0.003, 0.024, 2, 5), WHITE, ACC)
     .rotateZ(Math.PI / 2 + 0.12)
     .translate(0.031, 0.1445, -0.088);
   const neck = prep(new THREE.CylinderGeometry(0.05, 0.056, 0.11, 10)).translate(0, 0.01, 0.008);
@@ -813,11 +821,21 @@ function headGeo(): THREE.BufferGeometry {
       .rotateZ(-0.28)
       .translate(0.016, 0.089, -0.093),
   );
-  const hair = shade(prep(new THREE.CylinderGeometry(0.1, 0.092, 0.11, 16, 2, true, -0.68 * Math.PI, 1.36 * Math.PI), WHITE, ACC, FEAT.HAIR), (_x, y) =>
-    y < -0.02 ? 0.85 : 1,
-  )
-    .scale(0.86, 1, 1.04)
-    .translate(0, 0.128, 0.008);
+  const hair = merge(
+    shade(prep(new THREE.SphereGeometry(0.084, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), WHITE, ACC, FEAT.HAIR), (_x, y) => (y < 0.02 ? 0.84 : 1))
+      .scale(1, 0.84, 1.08)
+      .translate(0, 0.168, 0.008),
+    ...[-1, 1].map((sx) =>
+      prep(new THREE.SphereGeometry(1, 8, 5), WHITE, ACC, FEAT.HAIR)
+        .scale(0.013, 0.032, 0.016)
+        .rotateZ(sx * -0.12)
+        .translate(sx * 0.072, 0.12, -0.002),
+    ),
+    prep(new THREE.SphereGeometry(1, 9, 5), WHITE, ACC, FEAT.HAIR)
+      .scale(0.046, 0.013, 0.018)
+      .rotateZ(0.08)
+      .translate(-0.018, 0.157, -0.058),
+  );
   const burnL = prep(new THREE.SphereGeometry(1, 6, 4), WHITE, ACC, FEAT.HAIR)
     .scale(0.008, 0.022, 0.012)
     .translate(-0.075, 0.13, -0.022);
@@ -846,8 +864,6 @@ function headGeo(): THREE.BufferGeometry {
     skull,
     jaw,
     chin,
-    cheekL,
-    cheekR,
     bridge,
     tip,
     wingL,
@@ -1509,7 +1525,7 @@ attribute float npcMat;
 varying float vNpcRough;
 varying vec3 vNpcP;
 uniform float uNpcTime;
-float npcBit(float m, float b) { return mod(floor(m / exp2(b) + 0.001), 2.0); }
+float npcBit(float m, float b) { return float((int(m) >> int(b)) & 1); }
 uniform vec2 uFlagPh;
 ${FLAG_GLSL}`,
       )
@@ -1566,13 +1582,14 @@ vNpcP = position;
 if (iParams.w > 0.99) transformed += npcBare.xyz;
 {
   float fid = npcTone.y;
-  if (fid > 30.5) { if (iParams.w > 0.99) transformed = vec3(0.0); }
+  float featureHidden = 0.0;
+  if (fid > 30.5) { if (iParams.w > 0.99) { transformed = vec3(0.0); featureHidden = 1.0; } }
   else if (fid > 23.5 && fid < 26.5) { // bits 24..26 (GLASS, FLAMES, GEAR_FLAMES) ride in the fraction of iParams.w as 4/8, 1/8 and 2/8
     float k = floor(fract(iParams.w) * 8.0 + 0.5);
     float sel = fid < 24.5 ? 4.0 : fid < 25.5 ? 1.0 : 2.0;
-    if (mod(floor(k / sel), 2.0) < 0.5) transformed = vec3(0.0);
+    if (mod(floor(k / sel), 2.0) < 0.5) { transformed = vec3(0.0); featureHidden = 1.0; }
   }
-  else if (fid > 0.5 && npcBit(iParams.x, fid) < 0.5) transformed = vec3(0.0);
+  else if (fid > 0.5 && npcBit(iParams.x, fid) < 0.5) { transformed = vec3(0.0); featureHidden = 1.0; }
   float an = npcTone.z;
   if (an > 0.5 && an < 1.5) {
     float bl = step(0.955, fract(uNpcTime * 0.29 + iParams.y * 7.0));
@@ -1584,6 +1601,8 @@ if (iParams.w > 0.99) transformed += npcBare.xyz;
     transformed.x += sin(ph) * amp;
     transformed.z += (cos(ph * 0.83) * 0.6 + 0.4) * amp;
   }
+  // Feature masks must win after sway/blink; otherwise a hidden braid is moved back into view.
+  if (featureHidden > 0.5) transformed = vec3(0.0);
 }`,
       );
     sh.fragmentShader = sh.fragmentShader
@@ -1670,7 +1689,6 @@ const Km = new THREE.Matrix4();
 const Am = new THREE.Matrix4();
 const Bm = new THREE.Matrix4();
 const Ym = new THREE.Matrix4();
-const _hairM = new THREE.Matrix4().makeScale(1.0, 0.78, 1.0).setPosition(0, 0.012, 0.004);
 
 function loc(
   out: THREE.Matrix4,
@@ -1958,11 +1976,6 @@ export class CharacterBatch {
     this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
     if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
     if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
-    else if ((look.feat ?? DEFAULT_FEAT) & FEAT.HAIR) {
-      const hc = look.hair ?? DEFAULT_HAIR;
-      Ym.copy(Hm).multiply(_hairM);
-      this.put(PART.Beanie, Ym, hc, hc);
-    }
 
     {
       for (let s = -1; s <= 1; s += 2) {

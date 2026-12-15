@@ -307,6 +307,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
   const setTimeOfDay = (hours: number) => {
     sky.setTimeOfDay(hours);
+    pistes.updateWeather();
     const night = 1 - sky.twilight;
     // a power cut darkens the buildings, signs and lamp glow only; the sky and the forest keep their light
     const lit = night * (1 - power.cut);

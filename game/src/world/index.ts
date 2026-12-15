@@ -1,3 +1,4 @@
+import { VillageLightMap } from "./villageLight";
 // World module entry: loads /world/* data and builds terrain, sky, forest, town, lifts and piste extras.
 import { power } from "./power";
 import { SlopeJumps } from "./slopeJumps";
@@ -185,7 +186,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const queries = new WorldQueries(features, half);
   queries.groundAt = (x, z) => hf.heightAt(x, z);
   setSolidSink((x, z, r) => queries.addCircle(x, z, r));
-  const glow = new GlowMap(half);
+  const hotel = features.spawns.find((spawn) => spawn.id === "village");
+  const slopeBase = features.spawns.find((spawn) => spawn.id === "frontslope");
+  const villageLight = !TOUCH && hotel && slopeBase ? new VillageLightMap((hotel.x + slopeBase.x) / 2, (hotel.z + slopeBase.z) / 2) : undefined;
+  const glow = new GlowMap(half, undefined, villageLight);
   const lightSources: LightSource[] = [];
   await reportLoad("Building Sirkka…", onProgress);
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
@@ -259,6 +263,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const plumes = new Plumes(town.chimneys, props.sprays);
   root.add(town.group, lifts.group, pistes.group, props.group, yards.group, forest.group, nature.group, roads.group, snowfall.points, plumes.group);
   terrain.uniforms.uGlowMap.value = glow.build();
+  villageLight?.build(terrain.uniforms.villageLight);
 
   await reportLoad("Finishing the trip…", onProgress);
   const sky = new Sky(scene);
@@ -320,6 +325,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     setForestNight(forest, night);
     terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * lit;
     pool.strength = 0.5 + 0.5 * lit;
+    pool.villageNight = lit;
   };
   setTimeOfDay(20);
 

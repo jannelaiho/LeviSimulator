@@ -1,3 +1,5 @@
+import { hiDetail } from "../render/quality";
+import { VILLAGE_LIGHT_GLSL, type VillageLightMap, type VillageLightUniforms } from "./villageLight";
 // Cheap night lighting: a baked "glow map" for light pools on the terrain,
 import * as THREE from "three";
 
@@ -9,9 +11,11 @@ export interface LightSource {
   intensity: number;
   distance: number;
   flicker?: boolean;
+  highNightScale?: number;
 }
 
 export interface GlowUniforms {
+  villageLight?: VillageLightUniforms;
   uGlowMap: { value: THREE.Texture | null };
   uGlowStrength: { value: number };
 }
@@ -24,7 +28,9 @@ export interface GlowUniforms {
 export function applyGlow(mat: THREE.Material, u: GlowUniforms, half: number, opts: { groundAttr?: boolean; scale?: number; fade?: number } = {}): void {
   const scale = (opts.scale ?? 1).toFixed(3);
   const fade = (opts.fade ?? 9).toFixed(2);
+  const spill = opts.groundAttr ? u.villageLight : undefined;
   mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, spill);
     shader.uniforms.uGlowMap = u.uGlowMap;
     shader.uniforms.uGlowStrength = u.uGlowStrength;
     shader.vertexShader = shader.vertexShader
@@ -55,7 +61,8 @@ ${opts.groundAttr ? "attribute float aGround;" : ""}`,
 varying vec3 vGWPos;
 varying float vGH;
 uniform sampler2D uGlowMap;
-uniform float uGlowStrength;`,
+uniform float uGlowStrength;
+${spill ? VILLAGE_LIGHT_GLSL : ""}`,
       )
       .replace(
         "#include <emissivemap_fragment>",
@@ -63,11 +70,12 @@ uniform float uGlowStrength;`,
 {
   float gl = texture2D(uGlowMap, (vGWPos.xz + ${half.toFixed(1)}) / ${(half * 2).toFixed(1)}).r;
   float fall = clamp(1.0 - vGH / ${fade}, 0.0, 1.0);
+  ${spill ? "totalEmissiveRadiance += diffuseColor.rgb * villageLight(vGWPos.xz, uGlowStrength) * (1.0 - smoothstep(0.1, 2.8, vGH));" : ""}
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength * ${scale} * fall;
 }`,
       );
   };
-  mat.customProgramCacheKey = () => `glow-${scale}-${fade}-${opts.groundAttr ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `glow-${scale}-${fade}-${opts.groundAttr ? 1 : 0}-${spill ? 1 : 0}`;
 }
 
 export class GlowMap {
@@ -77,6 +85,7 @@ export class GlowMap {
   constructor(
     private half: number,
     private res = 4096,
+    readonly village?: VillageLightMap,
   ) {
     this.canvas = document.createElement("canvas");
     this.canvas.width = this.canvas.height = res;
@@ -121,6 +130,7 @@ export class LightPool {
   private active: (LightSource | null)[] = [];
   private time = 0;
   strength = 1;
+  villageNight = 0;
   constructor(
     scene: THREE.Scene,
     private sources: LightSource[],
@@ -153,6 +163,7 @@ export class LightPool {
     const dist = new Float32Array(this.sources.length);
     for (let i = 0; i < dist.length; i++) dist[i] = d(i);
     this.order.sort((a, b) => dist[a] - dist[b]);
+    const villageNight = hiDetail() ? this.villageNight : 0;
     this.lights.forEach((l, k) => {
       const i = this.order[k];
       if (i === undefined || dist[i] > 300 * 300) {
@@ -165,7 +176,7 @@ export class LightPool {
       l.position.set(s.x, s.y, s.z);
       l.color.copy(s.color);
       l.distance = s.distance;
-      l.intensity = s.intensity * this.strength;
+      l.intensity = s.intensity * this.strength * (1 - (1 - (s.highNightScale ?? 1)) * villageNight);
     });
   }
 }

@@ -366,21 +366,26 @@ function gondolaGeo(high = hiDetail()): THREE.BufferGeometry {
   shell.translate(0, 0, -0.875);
   parts.push(colored(shell, "#27343d"));
   // broad front and rear glazing, split by substantial mullions into smoked panes
-  for (const z of [-0.89, 0.89]) {
-    for (const x of [-0.48, 0.48])
-      parts.push(colored(new THREE.BoxGeometry(0.72, 0.92, 0.035).translate(x, -2.72, z), "#48616d"));
+  for (const z of [-0.949, 0.949]) {
+    for (const x of [-0.48, 0.48]) {
+      parts.push(colored(new THREE.BoxGeometry(0.72, 0.92, 0.035).translate(x, -2.72, z), "#567684"));
+      parts.push(colored(new THREE.BoxGeometry(0.69, 0.11, 0.006).translate(x, -2.33, z * 1.022), "#839ca8"));
+    }
     parts.push(colored(new THREE.BoxGeometry(0.07, 1.12, 0.08).translate(0, -2.69, z), "#1b252c"));
     parts.push(colored(new THREE.BoxGeometry(1.55, 0.09, 0.08).translate(0, -2.15, z), "#bcc8cc"));
   }
   // narrow side windows, roof cap, lower rub rail, and a warm door marker
-  for (const x of [-0.96, 0.96]) {
-    for (const z of [-0.43, 0.43]) parts.push(colored(new THREE.BoxGeometry(0.035, 0.92, 0.62).translate(x, -2.72, z), "#48616d"));
+  for (const x of [-1.025, 1.025]) {
+    for (const z of [-0.43, 0.43]) {
+      parts.push(colored(new THREE.BoxGeometry(0.035, 0.92, 0.62).translate(x, -2.72, z), "#567684"));
+      parts.push(colored(new THREE.BoxGeometry(0.006, 0.11, 0.59).translate(x * 1.02, -2.33, z), "#839ca8"));
+    }
     parts.push(colored(new THREE.BoxGeometry(0.08, 1.12, 0.07).translate(x, -2.69, 0), "#1b252c"));
   }
   parts.push(
     colored(new THREE.BoxGeometry(1.84, 0.16, 1.9).translate(0, -1.91, 0), "#d8e0e2"),
     colored(new THREE.BoxGeometry(1.96, 0.13, 1.96).translate(0, -3.54, 0), "#bd3329"),
-    colored(new THREE.BoxGeometry(0.1, 0.38, 0.06).translate(0.78, -2.8, 0.93), "#ffc65a"),
+    colored(new THREE.BoxGeometry(0.1, 0.38, 0.06).translate(0.78, -2.8, 0.977), "#ffc65a"),
     colored(new THREE.BoxGeometry(2.05, 0.13, 2.05).translate(0, -1.81, 0), "#27343d"),
   );
   return merge(parts);

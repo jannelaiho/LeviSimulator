@@ -262,6 +262,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
   await reportLoad("Finishing the trip…", onProgress);
   const sky = new Sky(scene);
+  terrain.uniforms.uIceHorizon.value = sky.fog.color;
+  terrain.uniforms.uIceZenith.value = sky.zenithColor;
   applyTimberGlass(town.wallMat, terrain.detailTex, sky.fog.color, false);
   applyTimberGlass(town.logMat, terrain.detailTex, sky.fog.color, true);
   lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z)));

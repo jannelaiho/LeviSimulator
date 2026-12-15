@@ -60,7 +60,7 @@ for (let i = 0; i < 40; i++) {
 }
 sample(left, leftPose, 2 / 3);
 sample(right, rightPose, 2 / 3);
-check((leftPose.armOutL - leftPose.armOutR) * (rightPose.armOutL - rightPose.armOutR) < 0, "slide arm response mirrors with the direction of travel");
+check(leftPose.torsoRoll * rightPose.torsoRoll < 0, "slide body response mirrors with the direction of travel");
 
 const landing = new FallAnim(0, 0.2);
 const landedPose = newPose();
@@ -80,6 +80,7 @@ for (let i = 0; i < 90; i++) {
   if (i === 89) Object.assign(landedPose, current);
 }
 check(finite, "fall pose and root offsets stay finite through impact and slide");
+check(landedPose.elbowR > 0.7 && landedPose.armOutR > 0.5, "settled ski slide keeps the right arm bent and clear of the snow");
 check(maxStep < 0.55, `impact transitions stay continuous (largest joint step ${maxStep.toFixed(3)})`);
 
 landing.update(1 / 60, input({ vx: 2, vz: -1, getUp: 0, skiFall: true }));

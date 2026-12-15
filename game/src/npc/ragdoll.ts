@@ -588,8 +588,10 @@ export class FallAnim {
       p.torsoYaw -= this.slideSide * slide * 0.16;
       p.shL += this.slideSide * slide * 0.16;
       p.shR -= this.slideSide * slide * 0.16;
-      p.armOutL += slide * (0.22 - this.slideSide * 0.12);
-      p.armOutR += slide * (0.22 + this.slideSide * 0.12);
+      p.armOutL += (0.82 - this.slideSide * 0.12 - p.armOutL) * slide * 0.7;
+      p.armOutR += (0.86 + this.slideSide * 0.12 - p.armOutR) * slide * 0.7;
+      p.elbowL += (1.0 - p.elbowL) * slide * 0.75;
+      p.elbowR += (1.08 - p.elbowR) * slide * 0.75;
       p.hipL += slide * (0.08 + Math.max(0, this.slideForward) * 0.08);
       p.hipR += slide * (0.1 + Math.max(0, -this.slideForward) * 0.08);
     }

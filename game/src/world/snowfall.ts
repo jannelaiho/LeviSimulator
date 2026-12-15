@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { rng } from "./util";
 import { weather } from "../render/weather";
 import { quality } from "../render/quality";
+import { fallingSnowVisual, stormVisual } from "./stormVisual";
 
 const FOG_PARS_V = "#include <fog_pars_vertex>";
 const FOG_V = "#include <fog_vertex>";
@@ -12,7 +13,7 @@ const FOG_F = "#include <fog_fragment>";
 function softDot(): string {
   return `
     vec2 c = gl_PointCoord - 0.5;
-    float a = smoothstep(0.5, 0.15, length(c));`;
+    float a = 1.0 - smoothstep(0.15, 0.5, length(c));`;
 }
 
 export class Snowfall {
@@ -42,14 +43,19 @@ export class Snowfall {
         uCam: { value: new THREE.Vector3() },
         uWind: { value: new THREE.Vector3() },
         uBright: { value: 1 },
-        uDensity: { value: 0.6 },
+        uDensity: { value: 1 },
+        uSnowStyle: { value: new THREE.Vector2() },
+        uVelocity: { value: new THREE.Vector2() },
         uScale: { value: 400 },
       },
       vertexShader: `
         attribute float seed;
         uniform float uTime, uScale, uDensity;
         uniform vec3 uCam, uWind;
+        uniform vec2 uSnowStyle, uVelocity;
         varying float vA;
+        varying vec2 vFlakeAxis;
+        varying float vStretch;
         void main() {
           float B = ${box.toFixed(1)};
           vec3 size = vec3(B, B * 0.5, B);
@@ -61,17 +67,38 @@ export class Snowfall {
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
           float d = -mv.z;
-          gl_PointSize = clamp(uScale * (0.035 + seed * 0.03) / max(d, 0.5), 1.0, 12.0);
-          // fade near the box edge and very close to the lens; thin out by density
           float edge = 1.0 - smoothstep(B * 0.3, B * 0.5, length(p.xz - uCam.xz));
+          float flakeSize = uScale * (0.035 + seed * 0.03) / max(d, 0.5);
           vA = edge * smoothstep(0.4, 2.0, d) * step(seed, uDensity);
+          vStretch = 1.0;
+          vFlakeAxis = vec2(0.0, 1.0);
+          if (uSnowStyle.x > 0.0 || uSnowStyle.y > 0.0) {
+            vec3 windView = mat3(viewMatrix) * vec3(uVelocity.x, -1.6, uVelocity.y);
+            vec2 screenWind = vec2(windView.x, -windView.y) + vec2(0.0001, 0.0001);
+            vFlakeAxis = normalize(screenWind);
+            float windSnow = max(uSnowStyle.y, smoothstep(0.28, 0.75, uSnowStyle.x) * 0.42);
+            float streak = windSnow * smoothstep(0.8, 6.0, length(screenWind)) * (0.35 + seed * 0.65);
+            vStretch += streak * 1.7;
+            flakeSize *= mix(1.05, 0.72, uSnowStyle.y) * (0.76 + seed * 0.43);
+            // Low, wind-aligned ribbons break up the even particle density during gusts.
+            vec2 crossWind = normalize(vec2(-uVelocity.y, uVelocity.x) + vec2(0.001));
+            float band = sin(dot(p.xz - uWind.xz, crossWind) * 0.29 + p.y * 0.61 + uTime * 0.8);
+            float stream = smoothstep(-0.15, 0.85, band);
+            vA *= mix(1.0, 0.35 + 0.52 * stream, uSnowStyle.y) * mix(0.92, 0.45, smoothstep(8.0, 27.0, d));
+          }
+          gl_PointSize = clamp(flakeSize * vStretch, 1.0, 12.0);
 
         }`,
       fragmentShader: `
         uniform float uBright;
         varying float vA;
+        varying vec2 vFlakeAxis;
+        varying float vStretch;
         void main() {
-          ${softDot()}
+          vec2 offset = gl_PointCoord - 0.5;
+          float across = dot(offset, vec2(-vFlakeAxis.y, vFlakeAxis.x)) * vStretch;
+          float along = dot(offset, vFlakeAxis);
+          float a = 1.0 - smoothstep(0.15, 0.5, length(vec2(across, along)));
           gl_FragColor = vec4(vec3(0.92, 0.95, 1.0) * uBright, a * vA * 0.85);
         }`,
       transparent: true,
@@ -171,6 +198,9 @@ export class Snowfall {
     this.points.geometry.setDrawRange(0, n);
     this.points.visible = n > 0;
     u.uDensity.value = 1;
+    const storm = stormVisual();
+    (u.uSnowStyle.value as THREE.Vector2).set(fallingSnowVisual(), storm);
+    (u.uVelocity.value as THREE.Vector2).set(weather.windX + w * 0.85, weather.windZ + w * 0.5);
     u.uScale.value = viewportH * 0.5 * (1 + 0.9 * weather.snow);
     const nu = this.near.mat.uniforms;
     const on = quality.spec.nearSnow && n > 0;
@@ -179,7 +209,7 @@ export class Snowfall {
       nu.uTime.value = this.time;
       (nu.uCam.value as THREE.Vector3).copy(camera.position);
       (nu.uWind.value as THREE.Vector3).copy(drift);
-      nu.uAmt.value = Math.min(1, amt * 1.4);
+      nu.uAmt.value = Math.min(1, amt * (1.4 - storm * 0.95));
       nu.uScale.value = viewportH * 0.5;
     }
   }

@@ -1,3 +1,4 @@
+import { highWeather } from "../world/stormVisual";
 /**
  * Spectacle for happenings: fireworks (GPU particles), a strong aurora curtain, the whiteout, and a
  * small CPU-filled sprite pool for torch flames / phone flashes / steam / foam bubbles.
@@ -354,13 +355,15 @@ export class Storm {
     const fog = this.scene.fog as THREE.Fog | null;
     this.col.set("#c8d2e0").multiplyScalar(1 - 0.72 * night);
     if (fog && "far" in fog) {
-      fog.far = THREE.MathUtils.lerp(fog.far, 150, a);
-      fog.near = THREE.MathUtils.lerp(fog.near, 1, a);
+      // On High the sky may already have set a denser whiteout. Never widen that range.
+      const far = highWeather() ? Math.min(fog.far, 115) : 150;
+      fog.far = THREE.MathUtils.lerp(fog.far, far, a);
+      fog.near = THREE.MathUtils.lerp(fog.near, highWeather() ? Math.min(fog.near, 6) : 1, a);
       fog.color.lerp(this.col, a);
     }
     this.veil.position.copy(cam);
     this.veilMat.color.copy(this.col);
-    this.veilMat.opacity = Math.min(0.97, a * 1.1);
+    this.veilMat.opacity = highWeather() ? a * 0.32 : Math.min(0.97, a * 1.1);
     if (!this.snow) this.snow = (this.scene.getObjectByName("snowfall") as THREE.Points) ?? null;
     const m = this.snow?.material as THREE.ShaderMaterial | undefined;
     if (m?.uniforms?.uDensity) {

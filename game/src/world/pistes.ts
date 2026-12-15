@@ -3,12 +3,14 @@ import * as THREE from "three";
 import { DIFFICULTY_COLOR, type WorldFeatures } from "../types";
 import { type GlowMap, type LightSource, haloPoints } from "./lights";
 import { polylineLength, walkPolyline } from "./util";
+import { stormVisual } from "./stormVisual";
 
 const BRIGHT_REFS = new Set(["G.2", "W.2", "W.3", "ICE.1", "ICE.2", "N.1", "E.1"]);
 
 export class PisteExtras {
   readonly group = new THREE.Group();
   readonly floodHeadMat: THREE.MeshBasicMaterial;
+  private markerStorm = { value: 0 };
   markerCount = 0;
   floodCount = 0;
 
@@ -53,7 +55,28 @@ export class PisteExtras {
     }
 
     const mGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.7, 5, 1, true).translate(0, 0.75, 0);
-    const mMesh = new THREE.InstancedMesh(mGeo, new THREE.MeshLambertMaterial({ emissive: "#222222" }), markers.length);
+    const markerMat = new THREE.MeshLambertMaterial({ emissive: "#222222" });
+    markerMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uMarkerStorm = this.markerStorm;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uMarkerStorm; varying float vMarkerHeight;")
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+vMarkerHeight = position.y;
+transformed.xz *= 1.0 + smoothstep(1.02, 1.20, position.y) * uMarkerStorm * 0.95;`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float uMarkerStorm; varying float vMarkerHeight;")
+        .replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+totalEmissiveRadiance += mix(vec3(0.74), diffuseColor.rgb, 0.44) * smoothstep(1.02, 1.20, vMarkerHeight) * uMarkerStorm * 0.42;`,
+        );
+    };
+    markerMat.customProgramCacheKey = () => "piste-marker-storm";
+    const mMesh = new THREE.InstancedMesh(mGeo, markerMat, markers.length);
+    mMesh.name = "piste-markers";
     const m = new THREE.Matrix4();
     const c = new THREE.Color();
     markers.forEach((k, i) => {
@@ -84,5 +107,9 @@ export class PisteExtras {
     heads.computeBoundingSphere();
     this.floodCount = floods.length;
     this.group.add(mMesh, poles, heads, haloPoints(halo, "#eef3ff", 9));
+  }
+
+  updateWeather(): void {
+    this.markerStorm.value = stormVisual();
   }
 }

@@ -4,6 +4,7 @@ import { rng } from "./util";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
 import { Aurora } from "../render/aurora";
 import { weather } from "../render/weather";
+import { fallingSnowVisual, stormVisual } from "./stormVisual";
 import { quality } from "../render/quality";
 import { SUN_CURVE_ENABLED } from "../flags";
 import { place } from "../place";
@@ -377,6 +378,23 @@ export class Sky {
         this.dir.position.lerp(_sunDir.multiplyScalar(1000), S);
         this.twilight = Math.max(this.twilight, S);
       }
+    }
+    // Apply snow visibility after the sun has chosen the sky palette and clear-air range.
+    const snow = THREE.MathUtils.smoothstep(fallingSnowVisual(), 0.26, 0.83);
+    const storm = stormVisual(bz);
+    if (snow > 0 || storm > 0) {
+      this.fog.far *= 1 - snow * 0.38;
+      this.fog.far = THREE.MathUtils.lerp(this.fog.far, Math.min(this.fog.far, 102), storm);
+      this.fog.near = THREE.MathUtils.lerp(this.fog.far * 0.08, 7, storm);
+      const veil = Math.max(snow * 0.25, storm * 0.9);
+      _oc.set(0x2d394e).lerp(_bz.set(0xb7c4d2), t);
+      this.fog.color.lerp(_oc, veil);
+      (u.uHorizon.value as THREE.Color).copy(this.fog.color);
+      (u.uMid.value as THREE.Color).lerp(this.fog.color, veil * 0.74);
+      (u.uZenith.value as THREE.Color).lerp(this.fog.color, veil * 0.78);
+      u.uRidge.value *= 1 - storm;
+      u.uGlowAmt.value *= 1 - veil;
+      for (let i = 0; i < 3; i++) FOG_A[i] *= 1 - veil;
     }
     SUN_DISC.amount = S;
     // The disc is hidden by overcast and blizzard, and stays down while the real sun is below the horizon (the light's height is clamped).

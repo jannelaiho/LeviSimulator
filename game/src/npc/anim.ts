@@ -494,6 +494,8 @@ export function jumpPose(p: Pose, g: Gait): void {
   }
 }
 
+export const IDLE_WARM_HANDS = 6;
+
 export function idlePose(p: Pose, t: number, variant: number, seed: number): Pose {
   resetPose(p);
   const b = Math.sin(t * 1.7 + seed) * 0.5 + 0.5;
@@ -547,7 +549,7 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.elbowL = p.elbowR = 1.7;
       p.twistL = p.twistR = 1.3;
       break;
-    case 4: {
+    case IDLE_WARM_HANDS: {
       // Cold idle: shoulders hunch while gloved hands rub together, with the rhythm kept subtle enough to loop unnoticed.
       const rub = Math.sin(t * 7.5 + seed * 4) * 0.15;
       p.torsoPitch = 0.07 + breath * 0.008;

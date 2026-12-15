@@ -214,6 +214,7 @@ const FIN: FallInput = {
   back: null,
   getUp: -1,
   roll: true,
+  skiFall: false,
   nx: 0,
   ny: 1,
   nz: 0,
@@ -942,6 +943,7 @@ export class RemotePlayer {
     FIN.lieYaw = s.yaw;
     FIN.back = !(flags & F.tuck);
     FIN.hands = down && (flags & F.plough) !== 0;
+    FIN.skiFall = mode === "crashed" && hasSkis && !(flags & F.board);
     FIN.roll = mode === "crashed";
     FIN.getUp = flags & F.gettingUp ? Math.min(1, this.upT / (mode === "crashed" ? 1.5 : 0.9)) : -1;
     if (mode === "crashed" && climbFromWire(s.vcol)?.on) {

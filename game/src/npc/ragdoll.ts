@@ -41,6 +41,8 @@ export interface FallInput {
   getUp: number;
   roll: boolean;
   hands?: boolean;
+  /** True only when the fall began on downhill skis; remote clients infer this from existing gear flags. */
+  skiFall?: boolean;
   nx?: number;
   ny?: number;
   nz?: number;
@@ -265,6 +267,11 @@ export class FallAnim {
   private last: Record<string, number> = {};
   private lieYaw = 0;
   private hands = false;
+  private skiFall = false;
+  private slideForward = 0;
+  private slideSide = 0;
+  private impactPulse = 0;
+  private phaseBlendT = 1;
   private ny = 1;
   private nVec = new THREE.Vector3(0, 1, 0);
   impact = 0;
@@ -291,6 +298,10 @@ export class FallAnim {
     this.rollDir = this.seed * 7.3 - Math.floor(this.seed * 7.3) > 0.5 ? 1 : -1;
     this.airSpin = 0;
     this.lastAir = 0;
+    this.skiFall = false;
+    this.slideForward = this.slideSide = this.impactPulse = 0;
+    this.phaseBlendT = 1;
+    this.last = {};
   }
 
   kick(w: number): void {
@@ -301,6 +312,7 @@ export class FallAnim {
     if (!(dt > 0)) return;
     dt = Math.min(dt, 0.1);
     this.t += dt;
+    const previousPhase = this.phase;
     this.impact = 0;
     const vx = fin(inp.vx),
       vz = fin(inp.vz);
@@ -309,6 +321,15 @@ export class FallAnim {
     this.dist += speed * dt;
     this.lieYaw = fin(inp.lieYaw, this.lieYaw);
     this.hands = !!inp.hands;
+    this.skiFall = !!inp.skiFall;
+    if (speed > 1e-3) {
+      const fx = -Math.sin(this.lieYaw),
+        fz = -Math.cos(this.lieYaw),
+        rx = Math.cos(this.lieYaw),
+        rz = -Math.sin(this.lieYaw);
+      this.slideForward = (vx * fx + vz * fz) / speed;
+      this.slideSide = (vx * rx + vz * rz) / speed;
+    } else this.slideForward = this.slideSide = 0;
     const nx = fin(inp.nx ?? 0),
       ny = fin(inp.ny ?? 1, 1),
       nz = fin(inp.nz ?? 0);
@@ -326,6 +347,7 @@ export class FallAnim {
       this.w = Math.max(this.w, 3.2 + Math.min(2.5, this.lastAir + speed * 0.15));
       this.lagVP += impact * (inp.back === false ? 0.35 : -0.35);
     }
+    this.impactPulse = Math.max(this.impactPulse * Math.exp(-dt * 10), landed ? Math.min(1, this.impact / 8) : 0);
     this.lastAir = Math.max(0, inp.air);
 
     if (inp.getUp >= 0) this.getUp(Math.min(1, inp.getUp));
@@ -377,6 +399,8 @@ export class FallAnim {
       this.align += (1 - Math.max(0, ly) ** 2 - this.align) * Math.min(1, dt * 8);
     }
 
+    if (this.skiFall && previousPhase === "air" && this.phase !== "air") this.phaseBlendT = 0;
+    else this.phaseBlendT = Math.min(1, this.phaseBlendT + dt / 0.18);
     _q2.copy(this.q).multiply(_qa.copy(this.prevQ).invert());
     if (_q2.w < 0) _q2.set(-_q2.x, -_q2.y, -_q2.z, -_q2.w);
     const ang = 2 * Math.acos(Math.min(1, _q2.w));
@@ -536,10 +560,52 @@ export class FallAnim {
       }
       p.expr = this.phase === "rest" ? 0 : 1;
     }
+    if (this.skiFall && this.phase !== "up") {
+      const brace = 1 - smooth((this.t - 0.04) / 0.3);
+      const impact = this.impactPulse;
+      const slide = Math.min(1, this.speed / 7) * lying;
+      // Skis keep a skier's legs together; the hands reach forward before impact, then one arm trails as they slide.
+      const braceWeight = brace * (this.phase === "air" ? 0.7 : 1);
+      p.shL += (1.15 - p.shL) * braceWeight;
+      p.shR += (1.22 - p.shR) * braceWeight;
+      p.armOutL += (0.62 - p.armOutL) * braceWeight;
+      p.armOutR += (0.68 - p.armOutR) * braceWeight;
+      p.elbowL += (0.72 - p.elbowL) * braceWeight;
+      p.elbowR += (0.78 - p.elbowR) * braceWeight;
+      p.kneeL += (0.72 - p.kneeL) * braceWeight;
+      p.kneeR += (0.82 - p.kneeR) * braceWeight;
+      p.torsoPitch += 0.2 * braceWeight;
+      p.headPitch += 0.12 * braceWeight;
+      p.shL += (0.62 - p.shL) * impact * 0.42;
+      p.shR += (0.7 - p.shR) * impact * 0.38;
+      p.elbowL += (1.12 - p.elbowL) * impact * 0.36;
+      p.elbowR += (1.05 - p.elbowR) * impact * 0.36;
+      p.kneeL += 0.26 * impact;
+      p.kneeR += 0.3 * impact;
+      p.torsoPitch += 0.16 * impact;
+      p.headPitch += 0.12 * impact;
+      p.torsoRoll += this.slideSide * slide * 0.1;
+      p.torsoYaw -= this.slideSide * slide * 0.16;
+      p.shL += this.slideSide * slide * 0.16;
+      p.shR -= this.slideSide * slide * 0.16;
+      p.armOutL += (0.82 - this.slideSide * 0.12 - p.armOutL) * slide * 0.7;
+      p.armOutR += (0.86 + this.slideSide * 0.12 - p.armOutR) * slide * 0.7;
+      p.elbowL += (1.0 - p.elbowL) * slide * 0.75;
+      p.elbowR += (1.08 - p.elbowR) * slide * 0.75;
+      p.hipL += slide * (0.08 + Math.max(0, this.slideForward) * 0.08);
+      p.hipR += slide * (0.1 + Math.max(0, -this.slideForward) * 0.08);
+    }
     p.headPitch += this.lagP;
     p.torsoPitch += this.lagP * 0.35;
     p.torsoRoll += this.lagR * 0.5;
     p.headYaw += this.lagR * 0.4;
+    if (this.skiFall && this.phaseBlendT < 1) {
+      const blend = smooth(this.phaseBlendT);
+      for (const k of KEYS) {
+        const previous = this.last[k] ?? p[k];
+        p[k] = previous + (p[k] - previous) * blend;
+      }
+    }
     for (const k of KEYS) this.last[k] = p[k];
 
     _qa.setFromUnitVectors(Y, this.nVec);

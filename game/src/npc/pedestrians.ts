@@ -7,7 +7,7 @@
 import { wxCrowd } from "../weather/runtime";
 import * as THREE from "three";
 import type { RoadKind, VenueData, World } from "../types";
-import { crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
+import { IDLE_WARM_HANDS, crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
 import { isApres, isNightlife, lodFor, spawnHidden, streetLife, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
 import type { Brawl } from "./fight";
 import { bareLook, makeLook, type Outfit } from "./look";
@@ -1010,7 +1010,7 @@ export class Pedestrians {
           if (club === "techno" && r.chance(0.85)) look.jacket = look.pants = look.hat = C("#0e0e10");
           out.push(
             this.stander(r, p.x + r.range(-0.1, 0.1), p.z, Math.atan2(tx, tz) + r.range(-0.4, 0.4), look, "queue", r.chance(0.4) ? "drunk" : "partier", {
-              variant: r.pick([0, 2, 4, 1]),
+              variant: r.pick([0, 2, IDLE_WARM_HANDS, 1]),
               drunk: r.chance(0.5) ? r.range(0.2, 0.8) : 0,
             }),
           );
@@ -1053,7 +1053,7 @@ export class Pedestrians {
       const look = makeLook(r, ski ? "ski" : role === "local" ? "local" : "street");
       out.push(
         this.stander(r, x, z, yaw, look, "chat", role, {
-          variant: party ? (r.chance(0.65) ? 1 : 0) : r.pick([0, 0, 2, 3, 4]),
+          variant: party ? (r.chance(0.65) ? 1 : 0) : r.pick([0, 0, 2, 3, IDLE_WARM_HANDS]),
           drunk,
           skis: v.kind === "rental" || (ski && r.chance(0.5)),
         }),
@@ -1778,7 +1778,8 @@ export class Pedestrians {
             pose.elbowR = 1.0;
             break;
           default:
-            idlePose(pose, c.time, s.talkT > 0 ? 0 : s.variant, s.seed);
+            const warmingWithGear = s.variant === IDLE_WARM_HANDS && (s.skis || s.look.bare);
+            idlePose(pose, c.time, s.talkT > 0 || warmingWithGear ? 0 : s.variant, s.seed);
             if (s.drunk > 0) drunkOverlay(pose, s.drunk * 0.8, c.time, s.seed);
             if (s.skis) {
               pose.skis = 2;

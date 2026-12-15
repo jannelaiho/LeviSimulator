@@ -103,6 +103,8 @@ export interface TerrainUniforms {
   uGlowStrength: { value: number };
   uSurf: { value: THREE.Texture | null };
   uLake: { value: THREE.Texture | null };
+  uIceHorizon: { value: THREE.Color };
+  uIceZenith: { value: THREE.Color };
   uForest: { value: THREE.Texture | null };
   uForestGain: { value: number };
   uYard: { value: THREE.Texture | null };
@@ -140,7 +142,7 @@ uniform float uGlowStrength, uHalf, uDetailR, uIsBase, uForestGain;
 uniform float uPowder; // fresh snow over the groomed pistes 0..1
 uniform vec2 uOff;
 uniform float uHiDetail;
-uniform vec3 uHiSquare;
+uniform vec3 uHiSquare, uIceHorizon, uIceZenith;
 float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float nz(vec2 p) { return texture2D(uDetail, p).r; }
 `;
@@ -369,13 +371,39 @@ float pm = smoothstep(0.0, 0.3, fpath) * (1.0 - rmask) * (1.0 - pcov);
 if (pm > 0.0) {
   col = mix(col, col * vec3(0.92, 0.93, 0.96), pm * 0.6);
 }
-${HI_GROUND_F}// ---- frozen lakes: snow over ice, wind-swept blue ice with cracks, kick-sled tracks
+${HI_GROUND_F}// ---- frozen lakes
+float polishedIce = 0.0;
+vec2 iceGrain = vec2(0.0);
 if (lake > 0.0) {
   col = mix(col, vec3(0.85, 0.89, 0.95) * (0.95 + 0.1 * n1), lake * 0.7);
   float ice = smoothstep(0.6, 0.66, nz(wp / 40.0) * 0.65 + nz(wp / 7.0) * 0.35);
   col = mix(col, vec3(0.26, 0.4, 0.55) * (0.85 + 0.3 * n3), ice * lake * 0.75);
   float cr = 1.0 - smoothstep(0.0, 0.025, abs(nz(wp / 3.1) - 0.5));
-  col = mix(col, vec3(0.7, 0.82, 0.93), cr * ice * lake * 0.5);
+  vec3 iceLayer = mix(col, vec3(0.7, 0.82, 0.93), cr * ice * lake * 0.5);
+  if (uHiDetail > 0.5 && dist < 240.0) {
+    // Stretch the snow field along the wind. The coarse field keeps the exposed ice patchy,
+    // with an intermediate band of white frost before the lake returns to its snow cover.
+    vec2 wind = mat2(0.8, 0.6, -0.6, 0.8) * wp;
+    float windSnow = nz(wind / vec2(16.0, 3.8));
+    float exposure = nz(wind / vec2(77.0, 38.0)) * 0.64 + windSnow * 0.36;
+    float exposed = smoothstep(0.535, 0.645, exposure);
+    float frost = smoothstep(0.48, 0.565, exposure) * (1.0 - exposed);
+    float detailFade = 1.0 - smoothstep(145.0, 240.0, dist);
+    vec3 snowyIce = vec3(0.78, 0.84, 0.91) * (0.9 + 0.17 * windSnow);
+    snowyIce = mix(snowyIce, vec3(0.91, 0.95, 0.99), frost * 0.55);
+    vec3 blueIce = mix(vec3(0.115, 0.225, 0.32), vec3(0.30, 0.46, 0.58), n3);
+    if (dist < 85.0) {
+      // Soft subsurface veins are shorter and less regular than the distant contour lines.
+      float veins = abs(nz(wind / vec2(6.5, 2.4) + (n1 - 0.5) * 0.52) - 0.5);
+      float veinEdge = 1.0 - smoothstep(0.008, 0.03, veins);
+      blueIce = mix(blueIce, vec3(0.54, 0.69, 0.80), veinEdge * (1.0 - smoothstep(26.0, 85.0, dist)) * 0.36);
+    }
+    iceLayer = mix(iceLayer, mix(snowyIce, blueIce, exposed), lake * detailFade);
+    polishedIce = exposed * lake * detailFade;
+    iceGrain = vec2(nz(wind / vec2(3.1, 0.72)) - 0.5, n3 - 0.5);
+    ice = mix(ice, exposed, detailFade);
+  }
+  col = iceLayer;
   float s1 = wp.x * 0.6 + wp.y * 0.8 + 14.0 * sin(wp.x / 37.0) + 6.0 * sin(wp.y / 23.0);
   float d1 = abs(fract(s1 / 31.0) - 0.5) * 31.0;
   float tk = (1.0 - smoothstep(0.02, 0.06, abs(d1 - 0.25))) * step(0.5, hsh(vec2(floor(s1 / 31.0), 3.0))) * (1.0 - smoothstep(0.02, 0.06, fwidth(s1)));
@@ -396,6 +424,22 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(surfN.x, 0.0, surfN.z) * 0.5
 const EMISSIVE_F = `
 float glow = texture2D(uGlowMap, suv).r;
 totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * glow * glow * uGlowStrength;
+// Polished ice reflects the sky softly, with stronger reflection at grazing angles.
+if (polishedIce > 0.001) {
+  vec3 iceView = normalize(cameraPosition - vWPos);
+  vec3 iceNormal = normalize(vec3(iceGrain.x * 0.10, 1.0, iceGrain.y * 0.08));
+  vec3 reflected = reflect(-iceView, iceNormal);
+  float grazing = 1.0 - clamp(dot(iceView, iceNormal), 0.0, 1.0);
+  float fresnel = 0.075 + 0.42 * grazing * grazing * grazing;
+  vec3 iceSky = mix(uIceHorizon, uIceZenith, smoothstep(0.03, 0.58, reflected.y));
+  totalEmissiveRadiance += iceSky * polishedIce * fresnel;
+#if NUM_DIR_LIGHTS > 0
+  vec3 lightDir = transformDirectionByInverseViewMatrix(directionalLights[0].direction, viewMatrix);
+  vec3 iceHalf = normalize(lightDir + iceView + vec3(0.0, 0.0001, 0.0));
+  float highlight = pow(clamp(dot(iceNormal, iceHalf), 0.0, 1.0), 92.0);
+  totalEmissiveRadiance += min(directionalLights[0].color, vec3(1.0)) * polishedIce * highlight * 0.30;
+#endif
+}
 // sparkling snow crystals near the viewer, twinkling as the camera moves
 if (uHiDetail > 0.5) {
   // High tier: each crystal is a tiny mirror with its own tilt, so it flashes only when the sun's half-vector
@@ -440,6 +484,8 @@ function terrainMaterial(
       uGlowStrength: u.uGlowStrength,
       uSurf: u.uSurf,
       uLake: u.uLake,
+      uIceHorizon: u.uIceHorizon,
+      uIceZenith: u.uIceZenith,
       uForest: u.uForest,
       uForestGain: u.uForestGain,
       uYard: u.uYard,
@@ -560,6 +606,8 @@ export function buildTerrain(
     uGlowStrength: { value: 1 },
     uSurf: { value: null },
     uLake: { value: null },
+    uIceHorizon: { value: new THREE.Color() },
+    uIceZenith: { value: new THREE.Color() },
     uForest: { value: null },
     uForestGain: { value: 1 },
     uYard: { value: null },

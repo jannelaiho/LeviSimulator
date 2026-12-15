@@ -388,6 +388,10 @@ export class Sky {
     this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
   }
 
+  get zenithColor(): THREE.Color {
+    return this.domeMat.uniforms.uZenith.value;
+  }
+
   private setClouds(t: number, s: number, cl: number, bz: number): void {
     const u = this.domeMat.uniforms;
     const lit = u.uCloudLit.value as THREE.Color;

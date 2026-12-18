@@ -1,6 +1,7 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
 import { pruneChat } from "./chatKeep";
 import { HeldSlots, keepsSlot, type Held } from "../src/net/resume";
+import { LOCAL_TEST_RESUME_GRACE_MS, feedDebug } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto";
@@ -249,11 +250,12 @@ export class Room extends DurableObject<Env> {
   private reapT = 0;
   private drops = new DropTable();
   private dpHolder: WebSocket | null = null;
-  private held = new HeldSlots();
+  private held: HeldSlots;
   private heldTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.held = new HeldSlots(feedDebug(env as { FEED_DEBUG?: unknown }) ? LOCAL_TEST_RESUME_GRACE_MS : undefined);
     this.st = new StatsPend(env as StatsEnv, ctx);
     this.st.onChange = () => this.stStash();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));

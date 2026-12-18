@@ -95,6 +95,7 @@ export default defineFeature("gameMenu", {
       mark();
       root.classList.add("show");
       ctx.controls.enabled = false;
+      // the mouse can still be captured when a menu opens by key
       ctx.controls.unlock();
       return true;
     }
@@ -125,6 +126,7 @@ export default defineFeature("gameMenu", {
     // the browser drops the mouse capture when the window loses focus too, and that must not open the menu
     let blurAt = -Infinity;
     addEventListener("blur", () => (blurAt = performance.now()));
+    // Esc closing an overlay frees the mouse capture too
     let overlayEscAt = -Infinity;
     addEventListener(
       "keydown",

@@ -16,6 +16,7 @@ const PUSH_EVERY_MS = 4 * 60_000;
 const PUSH_HIDDEN_MS = 30_000;
 /** after a failed write, the next try waits this long (ms) */
 const RETRY_MS = 2 * 60_000;
+// browsers cap a keepalive body near 64 kB
 const KEEPALIVE_MAX = 60_000;
 const HEAD_TIMEOUT_MS = 3_000;
 const GET_TIMEOUT_MS = 10_000;

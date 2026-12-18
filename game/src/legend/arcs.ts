@@ -5,6 +5,7 @@
  */
 import type { GiverId } from "../quests/defs";
 
+// saves key arcs by these ids
 export const LOCALS: readonly GiverId[] = ["bartender", "instructor", "teemu", "reception", "tourist", "sculptor", "herder", "guide"];
 
 export const ARC_STEPS = 3;

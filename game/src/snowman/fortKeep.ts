@@ -201,6 +201,7 @@ export class FortKeep {
       }
       if (this.list.length >= FORT_ROOM_CAP) {
         const old = this.list.find((o) => o.owner === FORT_ROOM_ID);
+        // a room full of builders: shown live, not kept
         if (!old) return { relay: true, out };
         out.push([FORT_ROOM_ID, [9, old.fid]]);
         this.remove(old);

@@ -30,6 +30,7 @@ export function hash32(s: string): string {
   return h.toString(16).padStart(8, "0");
 }
 
+// drops personal and place data, keeps what broke
 export function cleanMsg(m: unknown): string {
   const s = typeof m === "string" ? m : m instanceof Error ? m.message : "";
   return s

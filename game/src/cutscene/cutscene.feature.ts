@@ -69,6 +69,7 @@ export default defineFeature("cutscene", {
     const safe = (s: SimState): boolean => {
       const p = s.player;
       if (p.mode !== "walk" || s.interior || hurt(s) || p.clm || p.perch || Math.hypot(p.vx, p.vz) >= STILL) return false;
+      // not while aiming: the saved field of view would bring the aim zoom back
       return now() - brawl.fightAt > CALM_S && ctx.rig.aim <= 0.001;
     };
     /** any blow taken counts, not only a fist fight: snowballs, shots and shoves raise the hit counter too */

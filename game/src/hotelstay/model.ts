@@ -6,6 +6,7 @@
 
 export type StayStep = "ski" | "desk" | "room" | "done";
 
+// saved in the trip under `stay`
 export interface StayState {
   v: 1;
   step: StayStep;

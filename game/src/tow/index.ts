@@ -182,6 +182,7 @@ export class Tow {
       const drive = p.mode === "drive";
       for (const r of this.net.remotes.map.values()) {
         const cur = r.cur;
+        // vcol is a paint colour in other modes
         if (n >= MAX_ROPES || !r.visible || !cur || cur.mode !== "ski") continue;
         const d = towerOf(cur.vcol);
         if (d < 0) continue;

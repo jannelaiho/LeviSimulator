@@ -205,6 +205,7 @@ export class RaceBook {
     }
   }
 
+  // the same array every call
   ranking(): Racer[] {
     if (!this.race) this.ranked.length = 0;
     else rank(this.race.racers, this.ranked);
@@ -257,6 +258,7 @@ export class RaceBook {
           this.race = null;
           return;
         }
+        // an old host sends no countdown remainder
         this.go(r, now, num(data[2], 0, COUNT_S * 1000) ? data[2] / 1000 : COUNT_S);
         return;
       case "mark":

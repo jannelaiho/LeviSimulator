@@ -179,6 +179,7 @@ export class SnowKeep {
       }
       if (this.list.length >= SNOW_ROOM_CAP) {
         const old = this.list.find((o) => o.owner === SNOW_ROOM_ID);
+        // a room full of builders: shown live, not kept
         if (!old) return { relay: true, out };
         out.push([SNOW_ROOM_ID, [4, old.sid]]);
         this.remove(old);

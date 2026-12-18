@@ -70,6 +70,9 @@ function idOf(mo: number, d: number): { id: SeasonId; off: boolean } {
   return { id: "kaamos", off: true };
 }
 
+const REGROW = 0.1;
+const EARLY_START = 0.3;
+
 const MELT: [number, number][] = [
   [5.8, 1],
   [6.3, 0.85],
@@ -81,7 +84,8 @@ const MELT: [number, number][] = [
 
 export function meltCover(mo: number, d: number): number {
   const t = ((mo + 2) % 12) + (d - 1) / 31;
-  if (t <= MELT[0][0] || t > 8) return 1;
+  if (t > 8) return t >= 11 ? REGROW + (EARLY_START - REGROW) * (t - 11) : REGROW;
+  if (t <= MELT[0][0]) return 1;
   for (let i = 1; i < MELT.length; i++) {
     const [t1, v1] = MELT[i];
     if (t <= t1) {
@@ -103,7 +107,7 @@ export function seasonAt(ms: number): Season {
   const sun = sunOn(p.y, p.mo, p.d, summerTime(p.y, p.mo, p.d), place.latitude);
   const daylight = off ? 0 : dayStrength(sun);
   const crowd = { early: 0.6, kaamos: 0.9, advent: 1.0, xmas: 1.25, nye: 1.35, skiweek: 1.4, spring: 1.05, vappu: 1.1 }[id];
-  const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : SNOW_SEASON_ENABLED && !off ? meltCover(p.mo, p.d) : 1;
+  const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : SNOW_SEASON_ENABLED ? meltCover(p.mo, p.d) : 1;
   const xmas = id === "xmas" ? 1 : id === "advent" ? 0.75 : id === "nye" ? 0.6 : id === "early" && p.mo === 11 && p.d >= 23 ? 0.3 : 0;
   const pad = (n: number) => String(n).padStart(2, "0");
   return {

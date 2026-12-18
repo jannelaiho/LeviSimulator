@@ -28,6 +28,8 @@ Moved out of [CLAUDE.md](../CLAUDE.md) so it loads only for code work. Read it b
 - **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).
 - **Debug handles** for tests live on `window.__levi` (state, commands, world, npcs and most systems),
   `window.__leviNet` and `window.__leviQuests`. They exist in dev builds and with `?debug` in the address.
+  `__levi.impacts.lastHits` is a ring of the last 8 traffic hits (time, vehicle type, source, distance, height
+  difference, player mode; oldest overwritten, so sort by `t`), for diagnosing "hit by something I couldn't see".
 - **Features register themselves.** A new feature is a `*.feature.ts` file in its own folder, found
   automatically ([game/src/features/README.md](../game/src/features/README.md)). It gets the shared services
   through `AppContext`, lists what it must come after, and hooks into the frame, the prompt line and the debug

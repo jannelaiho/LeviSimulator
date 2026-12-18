@@ -26,31 +26,94 @@ function pole(ax: number, ay: number, az: number, bx: number, by: number, bz: nu
 
 export const DOG_LEG = { x: 0.075, y: 0.4, zf: -0.2, zh: 0.22, len: 0.4, r: 0.034 };
 
+type Ring = readonly [z: number, y: number, rx: number, ry: number];
+
+export function loft(rings: readonly Ring[], seg: number, a0: number, a1: number, grow = 0): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const cols = seg + 1;
+  for (const [z, y, rx, ry] of rings)
+    for (let j = 0; j <= seg; j++) {
+      const t = a0 + ((a1 - a0) * j) / seg;
+      pos.push(Math.sin(t) * (rx + grow), y + Math.cos(t) * (ry + grow), z);
+    }
+  for (let i = 0; i + 1 < rings.length; i++)
+    for (let j = 0; j < seg; j++) {
+      const a = i * cols + j,
+        b = a + 1,
+        c = a + cols,
+        d = c + 1;
+      idx.push(a, b, c, b, d, c);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+export const HUSKY_TORSO: readonly Ring[] = [
+  [0.35, 0.56, 0.012, 0.012],
+  [0.31, 0.56, 0.07, 0.08],
+  [0.2, 0.55, 0.1, 0.105],
+  [0.05, 0.54, 0.098, 0.09],
+  [-0.1, 0.53, 0.108, 0.135],
+  [-0.22, 0.535, 0.106, 0.15],
+  [-0.3, 0.57, 0.088, 0.115],
+  [-0.34, 0.615, 0.07, 0.09],
+];
+const HUSKY_HEAD: readonly Ring[] = [
+  [-0.29, 0.64, 0.068, 0.082],
+  [-0.35, 0.69, 0.074, 0.08],
+  [-0.41, 0.7, 0.072, 0.072],
+  [-0.46, 0.68, 0.048, 0.048],
+  [-0.52, 0.67, 0.036, 0.036],
+  [-0.555, 0.665, 0.02, 0.02],
+];
+
+function ringAt(rings: readonly Ring[], z: number): Ring {
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const a = rings[i],
+      b = rings[i + 1];
+    if (z <= a[0] && z >= b[0]) {
+      const k = (a[0] - z) / (a[0] - b[0]);
+      return [z, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k];
+    }
+  }
+  return rings[0];
+}
+
+function strap([z, y, rx, ry]: Ring, tube: number, c: THREE.Color): Part {
+  const g = new THREE.TorusGeometry(1, tube, 3, 10);
+  return part(deform(g, (v) => v.set(v.x * (rx + 0.008), v.y * (ry + 0.008), v.z)).translate(0, y, z), c);
+}
+
 export function huskyGeo(): THREE.BufferGeometry {
   const G = C("#6f7278"),
     D = C("#3c3e44"),
     W = C("#e9e6df"),
     K = C("#141212"),
     HAR = C("#b3262b");
+  const saddle = C("#4b4e55"),
+    inner = C("#c6a39b");
   const parts: Part[] = [
-    ell(0.115, 0.125, 0.3, G, 0, 0.5, 0.02),
-    ell(0.1, 0.1, 0.25, W, 0, 0.45, 0.0),
-    ell(0.1, 0.115, 0.13, W, 0, 0.47, -0.2),
-    ell(0.105, 0.09, 0.2, D, 0, 0.575, 0.05),
-    ell(0.08, 0.11, 0.11, G, 0, 0.6, -0.29),
-    ell(0.078, 0.076, 0.09, D, 0, 0.7, -0.37),
-    ell(0.062, 0.055, 0.07, W, 0, 0.682, -0.41),
-    part(new THREE.ConeGeometry(0.04, 0.12, 6).rotateX(-Math.PI / 2 - 0.08).translate(0, 0.675, -0.49), W),
-    ell(0.016, 0.014, 0.016, K, 0, 0.67, -0.55, 5),
-    part(new THREE.TorusGeometry(0.075, 0.034, 5, 8, Math.PI * 1.35).rotateY(Math.PI / 2).translate(0, 0.63, 0.31), G),
-    ell(0.03, 0.03, 0.03, W, 0, 0.7, 0.27, 5),
-    part(new THREE.TorusGeometry(0.1, 0.014, 4, 10).rotateX(0.35).translate(0, 0.57, -0.24), HAR),
-    part(box(0.03, 0.012, 0.5, 0, 0.632, 0.03), HAR),
-    part(new THREE.TorusGeometry(0.125, 0.012, 4, 10).translate(0, 0.5, -0.05), HAR),
+    part(loft(HUSKY_TORSO, 10, -2.05, 2.05), G),
+    part(loft(HUSKY_TORSO.slice(1, 5), 4, -0.8, 0.8, 0.004), saddle),
+    part(loft(HUSKY_TORSO, 6, 2.05, Math.PI * 2 - 2.05), W),
+    part(loft(HUSKY_HEAD, 8, -2.3, 2.3), D),
+    part(loft(HUSKY_HEAD.slice(1), 6, 1.5, Math.PI * 2 - 1.5, 0.004), W),
+    part(loft(HUSKY_HEAD.slice(2, 5), 4, 2.6, Math.PI * 2 - 2.6, 0.003), W),
+    part(new THREE.TorusGeometry(0.075, 0.034, 5, 8, Math.PI * 1.35).rotateY(Math.PI / 2).translate(0, 0.62, 0.32), G),
+    ell(0.03, 0.03, 0.03, W, 0, 0.69, 0.27, 5),
+    ell(0.02, 0.016, 0.02, K, 0, 0.665, -0.555, 5),
+    strap([-0.315, 0.625, 0.074, 0.092], 0.013, HAR),
+    strap(ringAt(HUSKY_TORSO, -0.2), 0.012, HAR),
   ];
   for (const s of [-1, 1]) {
-    parts.push(part(new THREE.ConeGeometry(0.034, 0.09, 4).rotateZ(-s * 0.12).translate(s * 0.045, 0.79, -0.35), D));
-    parts.push(ell(0.011, 0.011, 0.008, C("#9fc4dc"), s * 0.036, 0.715, -0.44, 4));
+    parts.push(part(new THREE.ConeGeometry(0.036, 0.1, 4).rotateZ(-s * 0.1).translate(s * 0.05, 0.79, -0.37), D));
+    parts.push(part(new THREE.ConeGeometry(0.02, 0.07, 4).rotateZ(-s * 0.1).translate(s * 0.05, 0.785, -0.395), inner));
+    parts.push(ell(0.014, 0.014, 0.012, C("#9fc4dc"), s * 0.06, 0.71, -0.435, 5));
+    parts.push(ell(0.007, 0.007, 0.006, K, s * 0.06, 0.71, -0.446, 4));
   }
   return protoGeo(parts);
 }

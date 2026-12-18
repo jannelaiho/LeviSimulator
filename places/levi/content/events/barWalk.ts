@@ -1,8 +1,8 @@
-import { TIME_SCALE } from "../sim/timeScale";
-import { type Walls, wallsOf } from "../npc/walls";
-import type { Pt, World } from "../types";
-import { attach, dijkstra, roadGraph, trace } from "./busRoute";
-import { Path } from "./path";
+import { TIME_SCALE } from "../../../../game/src/sim/timeScale";
+import { type Walls, wallsOf } from "../../../../game/src/npc/walls";
+import type { Pt, World } from "../../../../game/src/types";
+import { attach, dijkstra, roadGraph, trace } from "../../../../game/src/events/busRoute";
+import { Path } from "../../../../game/src/events/path";
 
 const LAT = 0.6;
 const EASE = 3;

@@ -82,7 +82,6 @@ src/encounters/glue.ts exports: inHours
 src/encounters/sim.ts exports: FLASK_INTOX
 src/encounters/sim.ts exports: TIPSY
 src/encounters/sim.ts exports: encountersOf
-src/events/barWalk.ts exports: roundTime
 src/events/bus.ts exports: BUS_ARRIVE_T
 src/events/bus.ts exports: BUS_DEPART_T
 src/events/bus.ts types: BusNet
@@ -138,7 +137,6 @@ src/hands/timing.ts exports: TAKE_S
 src/hands/timing.ts exports: WALK_MAX
 src/hands/timing.ts exports: actDur
 src/interiors/arena.ts exports: STAGE_H
-src/interiors/band.ts exports: SETLIST
 src/interiors/build.ts exports: mats
 src/interiors/build.ts exports: plane
 src/interiors/build.ts exports: shade

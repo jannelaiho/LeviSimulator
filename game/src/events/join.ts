@@ -7,7 +7,7 @@ import type { Pose, Look } from "../npc/rig";
 import { registerAction, PRIORITY } from "../player/actions";
 import { reportScore } from "../scores/report";
 import { weather } from "../render/weather";
-import { bandNow, gigOn } from "../interiors/band";
+import { bandNow, gigOn } from "../../../places/levi/content/interiors/band";
 import { hourOfDay } from "../sim";
 import { torchS, type Rules } from "./rules";
 import type { Happening } from "./schedule";

@@ -12,7 +12,7 @@ import { bandSong, paletteFor, Playlist, STYLE_GENRE, type Palette } from "./pla
 import { venueStyle } from "../sim/venueStyle";
 import { occupancy } from "../interiors/life";
 import { TOUCH } from "../ui/device";
-import { bandNow, gigOn } from "../interiors/band";
+import { bandNow, gigOn } from "../../../places/levi/content/interiors/band";
 import type { InteriorKind } from "../interiors/layout";
 import { hasSfx, playRecipe, SFX_NAMES, type SfxOpts } from "./sfx";
 import { CongaMusic, type CongaLine } from "./congaMusic";

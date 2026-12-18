@@ -79,7 +79,7 @@ the song you hear outside continues when you walk in, and every player hears the
 | pub | rock pub, boogie, polka, "Lapland metal" |
 | karaoke | karaoke backing tracks (with the last-chorus key change), schlager, tango |
 | club | eurodance, techno, house (a club with "après" in its name adds schlager / humppa) |
-| arena | house music: schlager, rock, boogie; 21–01 the live band (interiors/band.ts setlist, synced) |
+| arena | house music: schlager, rock, boogie; 21–01 the live band (places/levi/content/interiors/band.ts setlist, synced) |
 | lappish / seafood | tango, polka, jazz / lounge, jazz, tango |
 | asian (fusion) | reggae, latin, lounge |
 | fastfood | pop backing, eurodance, reggae, rock |

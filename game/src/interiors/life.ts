@@ -10,7 +10,7 @@ import { Rng } from "../npc/rng";
 import { lateHour } from "./arrival";
 import { quality } from "../render/quality";
 import type { Collider, InteriorKind, InteriorLayout, Rect, Spot } from "./layout";
-import { BAND_ROLES, gigOn } from "./band";
+import { BAND_ROLES, gigOn } from "../../../places/levi/content/interiors/band";
 import { FEAT } from "../npc/rig";
 import type { ClubConcept } from "../sim/clubs";
 

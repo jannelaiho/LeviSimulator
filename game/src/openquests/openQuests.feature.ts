@@ -1,4 +1,5 @@
 import { type AppContext, defineFeature } from "../features/context";
+import { findTagged } from "../place/venues";
 import { ARC_STEPS, ARCS } from "../legend/arcs";
 import { legendOf, openStepFor, stepOf } from "../legend/state";
 import { GIVERS, QUEST_BY_ID, type GiverId } from "../quests/defs";
@@ -17,7 +18,7 @@ type Sim = ReturnType<AppContext["state"]>;
 type QSt = ReturnType<typeof createState>;
 
 function createState(ctx: AppContext) {
-  const hotel = ctx.world.features.venues.find((v) => /your hotel/i.test(v.name));
+  const hotel = findTagged(ctx.world.features.venues, "playerHotel");
   return {
     ctx,
     big: ctx.get("maps").big,

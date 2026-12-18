@@ -1,4 +1,5 @@
 import { wx } from "../weather/state";
+import { venueHasTag } from "../place/venues";
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";
 import { fellY } from "../world/fell";
@@ -614,7 +615,7 @@ export class GameAudio {
         z: v.door[1],
         y: world.heightAt(v.door[0], v.door[1]) + 1.6,
         pal,
-        arena: /areena|arena/i.test(v.name),
+        arena: venueHasTag(v.id, "arena"),
         leak: pal?.leak ?? 0,
         open: pal?.open ?? [0, 0],
         fire: v.kind === "bar" || v.kind === "club",

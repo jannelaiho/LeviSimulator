@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { findTagged } from "../place/venues";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
 import type { MenuEntry } from "../sim/items";
@@ -215,7 +216,7 @@ export class ThingsGlue {
         if (done) break;
       }
     }
-    const home = f.venues.find((v) => /your hotel/i.test(v.name));
+    const home = findTagged(f.venues, "playerHotel");
     if (home) {
       const name = `Rahaa ATM · ${home.name.replace(/\s*\(your hotel\)/i, "")}`;
       if (!byDoor("atm", name, home.door, home.x, home.z)) ring("atm", name, home.door[0], home.door[1], [12, 15, 18, 22, 26, 30]);

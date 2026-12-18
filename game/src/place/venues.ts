@@ -11,6 +11,12 @@ export function venueHasTag(venueId: string, tag: string): boolean {
   return file.tags[venueId]?.includes(tag) ?? false;
 }
 
+export function taggedVenueId(tag: string): string {
+  const id = Object.keys(file.tags).find((k) => file.tags[k].includes(tag));
+  if (id === undefined) throw new Error(`place has no venue tagged "${tag}"`);
+  return id;
+}
+
 export function findTagged<T extends { id: string }>(list: readonly T[], tag: string): T | undefined {
   return list.find((v) => venueHasTag(v.id, tag));
 }

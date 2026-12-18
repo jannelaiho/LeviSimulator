@@ -34,7 +34,7 @@ The rules agents break most often:
 - **Ids are stable.** Venue, lift, piste, road and spawn ids are referenced by saves and other players: append, never renumber.
 - **A new feature is a `*.feature.ts` file** found automatically; do not add construction or per-frame calls to `main.ts` or `boot/`.
   Keep edits to the shared files (`main.ts`, `net/index.ts`, `ui/screens.ts`, `sim/types.ts`) small and additive.
-- Comments explain why and carry **no feature tags** such as `(loot)`; nothing is allocated in code that runs every frame.
+- **Do not add comments unless absolutely necessary.** Names and structure carry the meaning; a comment is only for a non-obvious why (a trap, a unit, a workaround) that the code cannot say. Comments carry **no feature tags** such as `(loot)`; nothing is allocated in code that runs every frame.
 - **Timers are real seconds.** `s.time` is game minutes and runs at `TIME_SCALE` (0.5) per real second: tune stat rates, cooldowns and effect lengths in real seconds (`dt`), and multiply by `TIME_SCALE` only when comparing with `s.time`. Time of day, schedules and opening hours stay in game time.
 
 ## Never do these

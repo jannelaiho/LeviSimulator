@@ -165,6 +165,9 @@ export interface SimState {
   };
   record: { topSpeed: number; distanceSkied: number; drinks: number; crashes: number };
   drive?: import("./driveTypes").DriveState;
+  liftDoor?: { liftId: string; n: number };
+  coldCrank?: number;
+  snowAx?: { id: number; ax: number };
   brawl?: import("./brawl").BrawlState;
   carry?: import("./carry").CarryState;
   loot?: import("../loot/sim").LootState;

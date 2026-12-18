@@ -116,7 +116,7 @@ export class Tow {
         priority,
         focus: "mobile",
         label: (s) => {
-          if (this.towing >= 0 || !this.canSki(s) || s.player.butt !== sled) return null;
+          if (this.towing >= 0 || !this.canSki(s) || !!s.player.butt !== sled) return null;
           const c = this.find(s);
           return c ? `Grab ${c.nick}'s tow rope` : null;
         },
@@ -125,7 +125,7 @@ export class Tow {
           return c ? aimAt(s.player.x, s.player.z, s.player.yaw, c.x, c.z) : 0;
         },
         run: (s) => {
-          if (s.player.butt !== sled) return false;
+          if (!!s.player.butt !== sled) return false;
           const c = this.find(s);
           if (!c) return false;
           this.towing = c.id;

@@ -66,6 +66,8 @@ export interface Body {
    * car / skier launches call launch(), shoves / scares / chain bumps are ignored.
    */
   react?: BodyReact | null;
+  /** src/npcshare: a copy of another player's villager; this makes it one of mine and returns it */
+  adopt?: () => Body | null;
 }
 
 export interface BodyReact {

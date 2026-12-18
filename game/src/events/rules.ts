@@ -1036,166 +1036,200 @@ export class Rules {
     if (!a) return false;
     const { h } = a;
     const hs = this.state(s);
-    const st = s.stats;
     switch (h.kind) {
-      case "reindeer": {
-        const b = hs.bet && hs.bet.id === h.id ? hs.bet : null;
-        if (b) {
-          b.deer = (b.deer + 1) % REINDEER.length;
-          this.toast(s, `Bet moved to ${REINDEER[b.deer]} (${REINDEER_ODDS[b.deer]}:1). The bookie (a herder named Aslak) sighs.`);
-        } else {
-          if (st.money < 20) {
-            this.toast(s, "You need €20 to bet. Aslak accepts no IOUs, and no reindeer.", "bad");
-            return true;
-          }
-          st.money -= 20;
-          hs.bet = { id: h.id, deer: 0, amount: 20 };
-          this.toast(s, `€20 on ${REINDEER[0]} (${REINDEER_ODDS[0]}:1). Press E again to switch reindeer before the start.`, "good");
-        }
-        return true;
-      }
-      case "bigair": {
-        if (!st.hasSkis) {
-          this.toast(
-            s,
-            "Judge Kaarina looks at your boots: 'Skis. This is a SKI jump. The sauna marathon is that way.' (Rent skis first: phone → SkiBuddy, or a hut at the lift.)",
-            "bad",
-          );
-          return true;
-        }
-        let a = hs.air && hs.air.id === h.id ? hs.air : null;
-        if (!a) a = hs.air = { id: h.id, phase: "ready", tries: 0, t: 0, airT: 0, flip: 0, spin: 0, prevD: -99, best: 0, paid: false, last: null };
-        a.phase = "ready";
-        a.t = 0;
-        a.prevD = -99;
-        const K = this.P.kicker;
-        commands.push({ type: "teleport", x: K.start[0], z: K.start[1], yaw: Math.atan2(-K.dir[0], -K.dir[1]) });
-        if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
-        if (st.intox > 40) this.toast(s, "Judge Hansi sniffs. 'Liquid courage, ja? Very traditional. Go.'", "drunk");
-        this.toast(
-          s,
-          `🎿 Jump ${a.tries + 1}/${AIR_TRIES}: you're on the in-run. Push off (W) and ride straight at the kicker under the green pillar. In the air: let go of W, then hold S = backflip, W = frontflip, A/D = spin. Land on your skis! Judges score air time + rotation.`,
-          "good",
-        );
-        return true;
-      }
-      case "derby": {
-        const D = this.P.derby;
-        const now = this.clock();
-        let heat = Math.floor(now / DERBY_HEAT);
-        if (now - heat * DERBY_HEAT > DERBY_LINEUP - 4) heat++;
-        const [gx, gz] = this.derbyGrid(0);
-        hs.sled = {
-          id: h.id,
-          heat,
-          x: gx,
-          z: gz,
-          yaw: Math.atan2(-D.dir[0], -D.dir[1]),
-          vx: 0,
-          vz: 0,
-          stam: 100,
-          stop: 0,
-          next: 0,
-          missed: 0,
-          t: 0,
-          done: false,
-          doneT: 0,
-          place: 0,
-        };
-        if (s.player.mode === "ski") commands.push({ type: "toggleSkis" });
-        const wait = Math.max(0, Math.round(heat * DERBY_HEAT + DERBY_LINEUP - now));
-        this.toast(
-          s,
-          `🛷 A herder hands you the reins. Heat starts in ${wait} s. W = "Hyvä poro!" (faster, but it tires), S = brake, A/D = steer. ${DERBY_LAPS} laps through the green pillars; it's ice, so steer early!`,
-          "good",
-        );
-        return true;
-      }
-      case "slalom": {
-        if (!st.hasSkis) {
-          this.toast(s, "Race office: 'Skis? No? This is a SKI race.' (Rent skis first: phone → SkiBuddy, or a hut at the lift.)", "bad");
-          return true;
-        }
-        if (st.intox > 40) this.toast(s, "Race official squints at you: 'Fine. But if you sing in the start gate, you're out.'", "drunk");
-        const [x, z] = this.P.slalom.start;
-        const sp = this.P.slalom.path;
-        const o = sp.at(3);
-        commands.push({ type: "teleport", x: o[0], z: o[1], yaw: Math.atan2(-o[2], -o[3]) });
-        if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
-        hs.run = { id: h.id, t: 0, next: 0, missed: 0, still: 0 };
-        this.toast(
-          s,
-          `A snowmobile drops you at the start hut. Ski DOWNHILL through the ${this.P.slalom.gates.length} gates: follow the glowing green pillar and pass close to each flag. Missed gate = +2 s. The clock starts when you push off (W). Finish under the banner at the bottom!`,
-          "good",
-        );
-        void x;
-        void z;
-        return true;
-      }
-      case "sculpture": {
-        const i = this.nearestSculpture(s, 8);
-        hs.vote = { id: h.id, pick: i };
-        this.toast(s, `You voted for "${SCULPTURES[i % SCULPTURES.length]}". Results at 17:00.`, "good");
-        st.fun += 3;
-        this.attend(s, h);
-        return true;
-      }
-      case "santa": {
-        hs.done.push(h.id + ":santa");
-        this.attend(s, h);
-        const naughty = st.intox > 30 || (s.brawl?.heat ?? 0) > 10 || s.record.drinks > 12;
-        if (naughty) {
-          st.fun += 12;
-          this.toast(s, `Joulupukki looks at you for a long time. "${s.record.drinks} drinks, hmm?" He hands you a lump of coal. The kids applaud.`, "drunk");
-          this.achieve(s, "coal");
-        } else {
-          st.fun += 15;
-          st.money += 5;
-          this.toast(s, '"Ho ho hoo! Have you been nice?" You get woollen socks and a €5 gift card for… a sock shop.', "good");
-        }
-        return true;
-      }
-      case "sauna": {
-        hs.done.push(h.id + ":sauna");
-        this.attend(s, h);
-        const mins = Math.round(8 + rnd() * 10 + st.intox * 0.08);
-        const rivals = [14, 11, 9].map((m, i) => m + Math.floor(hash01(seedT(h), i) * 5));
-        const place = rivals.filter((m) => m > mins).length + 1;
-        st.fun += 15;
-        let msg = `🧖 You lasted ${mins} min at 105 °C, then sprinted into the avanto. SCREAM. Place ${place}/4.`;
-        if (place === 1) {
-          st.money += 100;
-          st.fun += 15;
-          msg += " WINNER: €100 and a birch-whisk trophy!";
-          this.achieve(s, "sauna");
-        } else msg += ` The winner, an 80-year-old local called Veikko, lasted ${Math.max(...rivals)} min and is not even sweating.`;
-        this.toast(s, msg, place === 1 ? "good" : "info");
-        return true;
-      }
-      case "polttarit": {
-        if (!hs.dares || hs.dares.id !== h.id) hs.dares = { id: h.id, n: 0, cd: 0 };
-        const d = DARES[hs.dares.n % DARES.length];
-        hs.dares.n++;
-        hs.dares.cd = 20;
-        st.fun += d.fun;
-        st.intox = clamp(st.intox + d.intox, 0, 100);
-        if (d.intox) s.record.drinks++;
-        this.attend(s, h);
-        this.toast(s, `${d.text} … ${d.done}`, d.intox ? "drunk" : "good");
-        if (hs.dares.n === 3) this.achieve(s, "groom");
-        return true;
-      }
-      case "celeb": {
-        hs.done.push(h.id + ":selfie");
-        st.fun += 25;
-        this.attend(s, h);
-        const c = celebOf(seedDay(h));
-        this.toast(s, `📸 Selfie with ${c.name}! They signed your ski helmet. Your blurry thumb is in the photo, but it counts.`, "good");
-        this.achieve(s, "selfie");
-        return true;
-      }
+      case "reindeer":
+        return this.actReindeer(s, h, hs);
+      case "bigair":
+        return this.actBigair(s, h, hs, commands);
+      case "derby":
+        return this.actDerby(s, h, hs, commands);
+      case "slalom":
+        return this.actSlalom(s, h, hs, commands);
+      case "sculpture":
+        return this.actSculpture(s, h, hs);
+      case "santa":
+        return this.actSanta(s, h, hs);
+      case "sauna":
+        return this.actSauna(s, h, hs, rnd);
+      case "polttarit":
+        return this.actPolttarit(s, h, hs);
+      case "celeb":
+        return this.actCeleb(s, h, hs);
     }
     return false;
+  }
+
+  private actReindeer(s: S, h: Happening, hs: HappState): boolean {
+    const st = s.stats;
+    const b = hs.bet && hs.bet.id === h.id ? hs.bet : null;
+    if (b) {
+      b.deer = (b.deer + 1) % REINDEER.length;
+      this.toast(s, `Bet moved to ${REINDEER[b.deer]} (${REINDEER_ODDS[b.deer]}:1). The bookie (a herder named Aslak) sighs.`);
+    } else {
+      if (st.money < 20) {
+        this.toast(s, "You need €20 to bet. Aslak accepts no IOUs, and no reindeer.", "bad");
+        return true;
+      }
+      st.money -= 20;
+      hs.bet = { id: h.id, deer: 0, amount: 20 };
+      this.toast(s, `€20 on ${REINDEER[0]} (${REINDEER_ODDS[0]}:1). Press E again to switch reindeer before the start.`, "good");
+    }
+    return true;
+  }
+
+  private actBigair(s: S, h: Happening, hs: HappState, commands: Command[]): boolean {
+    const st = s.stats;
+    if (!st.hasSkis) {
+      this.toast(
+        s,
+        "Judge Kaarina looks at your boots: 'Skis. This is a SKI jump. The sauna marathon is that way.' (Rent skis first: phone → SkiBuddy, or a hut at the lift.)",
+        "bad",
+      );
+      return true;
+    }
+    let a = hs.air && hs.air.id === h.id ? hs.air : null;
+    if (!a) a = hs.air = { id: h.id, phase: "ready", tries: 0, t: 0, airT: 0, flip: 0, spin: 0, prevD: -99, best: 0, paid: false, last: null };
+    a.phase = "ready";
+    a.t = 0;
+    a.prevD = -99;
+    const K = this.P.kicker;
+    commands.push({ type: "teleport", x: K.start[0], z: K.start[1], yaw: Math.atan2(-K.dir[0], -K.dir[1]) });
+    if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
+    if (st.intox > 40) this.toast(s, "Judge Hansi sniffs. 'Liquid courage, ja? Very traditional. Go.'", "drunk");
+    this.toast(
+      s,
+      `🎿 Jump ${a.tries + 1}/${AIR_TRIES}: you're on the in-run. Push off (W) and ride straight at the kicker under the green pillar. In the air: let go of W, then hold S = backflip, W = frontflip, A/D = spin. Land on your skis! Judges score air time + rotation.`,
+      "good",
+    );
+    return true;
+  }
+
+  private actDerby(s: S, h: Happening, hs: HappState, commands: Command[]): boolean {
+    const D = this.P.derby;
+    const now = this.clock();
+    let heat = Math.floor(now / DERBY_HEAT);
+    if (now - heat * DERBY_HEAT > DERBY_LINEUP - 4) heat++;
+    const [gx, gz] = this.derbyGrid(0);
+    hs.sled = {
+      id: h.id,
+      heat,
+      x: gx,
+      z: gz,
+      yaw: Math.atan2(-D.dir[0], -D.dir[1]),
+      vx: 0,
+      vz: 0,
+      stam: 100,
+      stop: 0,
+      next: 0,
+      missed: 0,
+      t: 0,
+      done: false,
+      doneT: 0,
+      place: 0,
+    };
+    if (s.player.mode === "ski") commands.push({ type: "toggleSkis" });
+    const wait = Math.max(0, Math.round(heat * DERBY_HEAT + DERBY_LINEUP - now));
+    this.toast(
+      s,
+      `🛷 A herder hands you the reins. Heat starts in ${wait} s. W = "Hyvä poro!" (faster, but it tires), S = brake, A/D = steer. ${DERBY_LAPS} laps through the green pillars; it's ice, so steer early!`,
+      "good",
+    );
+    return true;
+  }
+
+  private actSlalom(s: S, h: Happening, hs: HappState, commands: Command[]): boolean {
+    const st = s.stats;
+    if (!st.hasSkis) {
+      this.toast(s, "Race office: 'Skis? No? This is a SKI race.' (Rent skis first: phone → SkiBuddy, or a hut at the lift.)", "bad");
+      return true;
+    }
+    if (st.intox > 40) this.toast(s, "Race official squints at you: 'Fine. But if you sing in the start gate, you're out.'", "drunk");
+    const [x, z] = this.P.slalom.start;
+    const sp = this.P.slalom.path;
+    const o = sp.at(3);
+    commands.push({ type: "teleport", x: o[0], z: o[1], yaw: Math.atan2(-o[2], -o[3]) });
+    if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
+    hs.run = { id: h.id, t: 0, next: 0, missed: 0, still: 0 };
+    this.toast(
+      s,
+      `A snowmobile drops you at the start hut. Ski DOWNHILL through the ${this.P.slalom.gates.length} gates: follow the glowing green pillar and pass close to each flag. Missed gate = +2 s. The clock starts when you push off (W). Finish under the banner at the bottom!`,
+      "good",
+    );
+    void x;
+    void z;
+    return true;
+  }
+
+  private actSculpture(s: S, h: Happening, hs: HappState): boolean {
+    const st = s.stats;
+    const i = this.nearestSculpture(s, 8);
+    hs.vote = { id: h.id, pick: i };
+    this.toast(s, `You voted for "${SCULPTURES[i % SCULPTURES.length]}". Results at 17:00.`, "good");
+    st.fun += 3;
+    this.attend(s, h);
+    return true;
+  }
+
+  private actSanta(s: S, h: Happening, hs: HappState): boolean {
+    const st = s.stats;
+    hs.done.push(h.id + ":santa");
+    this.attend(s, h);
+    const naughty = st.intox > 30 || (s.brawl?.heat ?? 0) > 10 || s.record.drinks > 12;
+    if (naughty) {
+      st.fun += 12;
+      this.toast(s, `Joulupukki looks at you for a long time. "${s.record.drinks} drinks, hmm?" He hands you a lump of coal. The kids applaud.`, "drunk");
+      this.achieve(s, "coal");
+    } else {
+      st.fun += 15;
+      st.money += 5;
+      this.toast(s, '"Ho ho hoo! Have you been nice?" You get woollen socks and a €5 gift card for… a sock shop.', "good");
+    }
+    return true;
+  }
+
+  private actSauna(s: S, h: Happening, hs: HappState, rnd: () => number): boolean {
+    const st = s.stats;
+    hs.done.push(h.id + ":sauna");
+    this.attend(s, h);
+    const mins = Math.round(8 + rnd() * 10 + st.intox * 0.08);
+    const rivals = [14, 11, 9].map((m, i) => m + Math.floor(hash01(seedT(h), i) * 5));
+    const place = rivals.filter((m) => m > mins).length + 1;
+    st.fun += 15;
+    let msg = `🧖 You lasted ${mins} min at 105 °C, then sprinted into the avanto. SCREAM. Place ${place}/4.`;
+    if (place === 1) {
+      st.money += 100;
+      st.fun += 15;
+      msg += " WINNER: €100 and a birch-whisk trophy!";
+      this.achieve(s, "sauna");
+    } else msg += ` The winner, an 80-year-old local called Veikko, lasted ${Math.max(...rivals)} min and is not even sweating.`;
+    this.toast(s, msg, place === 1 ? "good" : "info");
+    return true;
+  }
+
+  private actPolttarit(s: S, h: Happening, hs: HappState): boolean {
+    const st = s.stats;
+    if (!hs.dares || hs.dares.id !== h.id) hs.dares = { id: h.id, n: 0, cd: 0 };
+    const d = DARES[hs.dares.n % DARES.length];
+    hs.dares.n++;
+    hs.dares.cd = 20;
+    st.fun += d.fun;
+    st.intox = clamp(st.intox + d.intox, 0, 100);
+    if (d.intox) s.record.drinks++;
+    this.attend(s, h);
+    this.toast(s, `${d.text} … ${d.done}`, d.intox ? "drunk" : "good");
+    if (hs.dares.n === 3) this.achieve(s, "groom");
+    return true;
+  }
+
+  private actCeleb(s: S, h: Happening, hs: HappState): boolean {
+    const st = s.stats;
+    hs.done.push(h.id + ":selfie");
+    st.fun += 25;
+    this.attend(s, h);
+    const c = celebOf(seedDay(h));
+    this.toast(s, `📸 Selfie with ${c.name}! They signed your ski helmet. Your blurry thumb is in the photo, but it counts.`, "good");
+    this.achieve(s, "selfie");
+    return true;
   }
 }
 

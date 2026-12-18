@@ -89,9 +89,11 @@ ok(race(2) < race(1) && race(4) < race(2), "two players clear it faster than one
 
 const rs = new TreeJob(10);
 rs.restore(7);
-ok(rs.mine === 7 && rs.outgoing(1) === 7, "a reload restores my strokes and tells the others");
+ok(rs.mine === 0 && rs.credit === 7 && rs.outgoing(1) === -1, "a reload keeps credit for my strokes without telling the others again");
+rs.receive(3, 10, WORK);
+ok(rs.due(), "credited strokes still earn the thanks");
 rs.restore(2);
-ok(rs.mine === 7, "restoring twice changes nothing");
+ok(rs.credit === 7, "restoring twice changes nothing");
 
 const k = new TreeJob(700);
 let t = 0;

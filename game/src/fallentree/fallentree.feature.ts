@@ -46,6 +46,7 @@ export class FallenTree {
   private readonly blade = new THREE.Group();
   private readonly sawMat = new THREE.MeshLambertMaterial({ color: 0xc9ced4, flatShading: true });
   private shown = -1;
+  private pressedAt = -1;
   private forced: Happening | null = null;
   private lastMinute = -1;
   private current: Happening | null = null;
@@ -74,8 +75,9 @@ export class FallenTree {
         const j = this.near(s);
         if (!j) return null;
         const pct = Math.round(j.progress * 100);
-        return j.jamLeft(performance.now() / 1000) > 0 ? `The saw is stuck (${pct}%)` : `Saw the fallen tree (${pct}%): E at the end of each stroke`;
+        return j.jamLeft(performance.now() / 1000) > 0 ? `The saw is stuck (${pct}%)` : `Saw the fallen tree (${pct}%): at the end of each stroke`;
       },
+      pressed: () => (this.pressedAt = performance.now() / 1000),
       run: (s) => this.saw(s),
       aim: (s) => (this.spot && this.near(s) ? aimAt(s.player.x, s.player.z, s.player.yaw, this.spot.x, this.spot.z) : 0),
       at: () => (this.spot ? { x: this.spot.x, y: this.o.height(this.spot.x, this.spot.z) + 1.4, z: this.spot.z } : null),
@@ -139,7 +141,8 @@ export class FallenTree {
   private saw(s: SimState): boolean {
     const j = this.near(s);
     if (!j) return false;
-    const r = j.press(performance.now() / 1000);
+    const r = j.press(this.pressedAt >= 0 ? this.pressedAt : performance.now() / 1000);
+    this.pressedAt = -1;
     if (r === "hit") {
       this.remember(j);
       this.refresh();
@@ -171,7 +174,6 @@ export class FallenTree {
     const stuck = j.jamLeft(t) > 0;
     this.blade.position.z = stuck ? 0.5 : (sawPhase(t) * 2 - 1) * 1.1;
     this.blade.rotation.x = stuck ? 0.4 : 0;
-    this.sawMat.color.setHex(stuck ? 0xb04030 : 0xc9ced4);
   }
 
   receive(from: number, op: string, data: unknown[]): void {
@@ -252,7 +254,7 @@ export class FallenTree {
       try {
         localStorage.setItem(CLAIMED_KEY, h.id);
       } catch {}
-      const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine);
+      const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine + j.credit);
       this.o.pay(eur, TREE_LINE(eur));
       const sp = this.spot!;
       this.o.say(

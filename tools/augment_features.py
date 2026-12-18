@@ -25,7 +25,7 @@ LIFT_LABEL = {
     "Gondoli 2000": "Gondoli2000", "Express gondoli": "Express", "North tuolihissi": "North",
     "South tuolihissi": "South", "Levi West": "West",
 }
-LIFT_REF = {"Etelä": "8"}  # official map ref where OSM has none
+LIFT_REF = {"Etelä": "8"}
 
 # ---- EPSG:4326 -> EPSG:3067 (ETRS-TM35FIN: GRS80, lon0 27 E, k0 0.9996, FE 500000), Krueger series
 _a = 6378137.0

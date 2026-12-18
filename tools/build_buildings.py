@@ -27,18 +27,15 @@ OUT = ROOT / "game" / "public" / "world"
 RAW_HALF = 3200.0   # raw orthophoto covers -3200..3200 m in game x/z at 2 m per pixel
 ORTHO_RES = 2.0
 
-# Orthophoto haze (dark-object, per channel) and the white point of asphalt/gravel roads (sampled once).
 HAZE = np.array([20.0, 38.0, 52.0])
 WHITE = np.array([208.0, 206.0, 205.0])
 
-# Plausible Lapland roof colours (painted steel sheet / felt / membrane).
 ROOF_PAL = {
     "black": (0.15, 0.155, 0.165), "charcoal": (0.23, 0.24, 0.25), "grey": (0.36, 0.37, 0.38),
     "lightgrey": (0.48, 0.49, 0.50), "brown": (0.30, 0.20, 0.15), "red": (0.45, 0.17, 0.13),
     "green": (0.22, 0.30, 0.22), "bluegrey": (0.24, 0.28, 0.33),
 }
 
-# Wall colours by type: (weight, hex). Dark stained logs and boards dominate in Levi; render on some hotels.
 WALLS = {
     "log": [(5, "#4a3322"), (4, "#5b3d27"), (3, "#3d2a1c"), (2, "#7a6650"), (2, "#8a6d4a"), (1, "#2b2522"), (1, "#5e2e20")],
     "house": [(4, "#33302e"), (4, "#4a3527"), (2, "#6b2a20"), (2, "#55585a"), (2, "#6e5640"), (1, "#c8b48a"), (1, "#d9d3c6")],
@@ -52,31 +49,23 @@ WALLS = {
 # Hand-tuned landmarks (OSM way id -> overrides). Looks from general public knowledge only; the game shows
 # parody venue names, never these real names.
 LANDMARKS = {
-    # Marian kappeli: white rendered walls, dark standing-seam roof planes sweeping almost to the ground, no ridge
-    # belfry (a free-standing white lattice bell tower is drawn by town.ts), big glazed gable towards the fell  # (looks)
     392939441: dict(landmark="chapel", kind="other", levels=1, roofLevels=0, height=2.4, roof="gabled", pitch=60,
                     wallColor="#e9e7e1", roofColor="#3a3d41", logs=False,
                     was=dict(levels=1, roofLevels=1, height=4.6, roof="gabled", pitch=52, logs=True, landmark="chapel")),
-    # big village hotels: 3-5 storeys, pitched roofs, light render or dark timber
-    392937989: dict(landmark="hulluporo", levels=3, roofLevels=1, roof="gabled", pitch=20, wallColor="#e6e2da", roofColor="#34363a",  # (looks) white, red bands
+    392937989: dict(landmark="hulluporo", levels=3, roofLevels=1, roof="gabled", pitch=20, wallColor="#e6e2da", roofColor="#34363a",
                 was=dict(levels=3, roofLevels=1, roof="gabled", pitch=28, landmark="hotel")),
-    392938036: dict(landmark="hulluporo", levels=3, roofLevels=1, roof="gabled", pitch=20, wallColor="#e6e2da", roofColor="#34363a",  # (looks) white, red bands
+    392938036: dict(landmark="hulluporo", levels=3, roofLevels=1, roof="gabled", pitch=20, wallColor="#e6e2da", roofColor="#34363a",
                 was=dict(levels=3, roofLevels=1, roof="gabled", pitch=28, landmark="hotel")),
     392938018: dict(landmark="hotel", levels=2, roofLevels=1, roof="gabled", pitch=30, wallColor="#4e3020", roofColor="#2d2f33", logs=True),
     392972631: dict(landmark="glass", levels=4, roof="flat", wallColor="#2e2c2b", roofColor="#3a3d42"),
     385245596: dict(landmark="hotel", levels=3, roofLevels=1, roof="hipped", pitch=24, wallColor="#d8cfbd", roofColor="#3c4046"),
     257182597: dict(landmark="hotel", levels=3, roof="hipped", pitch=20, wallColor="#c9b997", roofColor="#3b3e43"),
-    # Hotel Levi Panorama on the front-slope ridge: 6 storeys, flat roof, dark timber, glazed stair core (town.ts)  # (looks)
     170492640: dict(landmark="panorama", levels=6, roofLevels=0, roof="flat", wallColor="#2d2925", roofColor="#2e3034",
                     was=dict(levels=3, roofLevels=1, height=9.9, roof="gabled", pitch=24, landmark="glass")),
     321501896: dict(landmark="hotel", levels=3, roofLevels=1, roof="gabled", pitch=27, wallColor="#6a4a34", roofColor="#34373b"),
     392937991: dict(landmark="hotel", levels=3, roofLevels=1, roof="gabled", pitch=27, wallColor="#6a4a34", roofColor="#34373b"),
-    # Myllyn Pappa (parody venue): dark shingle roof, square sign cupola with a weather vane, red door columns (town.ts)  # (looks)
     385245602: dict(landmark="myllyn", levels=3, roofLevels=1, roof="hipped", pitch=25, wallColor="#bfb39a", roofColor="#2a2421"),
     1297324615: dict(landmark="hotel", levels=3, roof="gabled", pitch=22, wallColor="#3c3c3e", roofColor="#2b2d30"),
-    # shopping / après-ski centre blocks on the main street: 2 storeys, glazed ground floor, low roofs
-    # Zero Point (parody venue "Cafe Nolla"): dark vertical boards, three parallel gables facing the lift street, red
-    # accents, lit name sign and the balcony (town.ts)  # (looks)
     385245599: dict(landmark="zeropoint", levels=2, roof="flat", wallColor="#2e2e30", roofColor="#2a2c2f",
                     was=dict(levels=2, roofLevels=0, height=7.4, roof="hipped", pitch=14, landmark="glass")),
     392939495: dict(landmark="glass", levels=2, roofLevels=1, roof="gabled", pitch=26, wallColor="#5b4636"),
@@ -84,7 +73,6 @@ LANDMARKS = {
     299638522: dict(landmark="glass", levels=1, height=5.4, roof="flat", wallColor="#b8b2a6", roofColor="#9a9c9e"),
     400419464: dict(levels=1, height=6.0, roof="flat", wallColor="#8f8a82"),
     385245598: dict(landmark="hall", levels=2, height=8.5, roof="gabled", pitch=12, wallColor="#3a2c24", roofColor="#2b2d30"),
-    # gondola stations (big glazed halls; the base station building has a restaurant on top)
     394316246: dict(landmark="station", kind="commercial", levels=2, height=8.0, roof="gabled", pitch=16, wallColor="#5a5c5f", roofColor="#3b3e42"),
     27617502: dict(landmark="station", levels=3, roof="hipped", pitch=14, wallColor="#4a4038", roofColor="#34373b"),
     394316225: dict(landmark="station", levels=1, height=6.5, roof="gabled", pitch=14, wallColor="#5a5c5f", roofColor="#3b3e42"),
@@ -92,9 +80,6 @@ LANDMARKS = {
     170492646: dict(landmark="station", kind="commercial", levels=2, height=7.0, roof="gabled", pitch=18, wallColor="#5a5c5f", roofColor="#3b3e42"),
     394316248: dict(landmark="station", levels=1, height=6.5, roof="gabled", pitch=14, wallColor="#5a5c5f", roofColor="#3b3e42"),
     378960979: dict(landmark="glass", levels=2, roof="gabled", pitch=18, wallColor="#4a3a2e"),
-    # Levin tori (the square in front of the spawn hotel, user reference photo 2019): 4-5 storeys, low-pitched gables
-    # with deep eaves and dark fascias, facades banded in warm brown timber / white panel / dark slate over a split-stone
-    # ground floor, glass-panel balconies (town.ts `levintori`)  # (looks)
     262829640: dict(landmark="levintori", levels=5, roofLevels=0, height=16.1, roof="gabled", pitch=16, wallColor="#7a4a2a", roofColor="#2c2e31",
                     was=dict(levels=4, roofLevels=1, height=13.0, roof="hipped", pitch=26, landmark="hotel")),
     262829638: dict(landmark="levintori", levels=4, roofLevels=0, height=12.2, roof="gabled", pitch=16, wallColor="#7d4c2b", roofColor="#2c2e31",
@@ -103,16 +88,12 @@ LANDMARKS = {
                     was=dict(levels=2, roofLevels=0, height=7.4, roof="hipped", pitch=14.0, landmark=None)),
     262829631: dict(landmark="levintori", levels=4, roofLevels=0, height=12.2, roof="gabled", pitch=16, wallColor="#7a4a2a", roofColor="#2c2e31",
                     was=dict(levels=2, roofLevels=0, height=6.4, roof="gabled", pitch=22.0, landmark=None)),
-    # Old Pals (parody pub, corner of Keskuskuja; user reference photo 2023): 2.5 storeys, dark brown logs, wide steep gable
-    # with deep white eaves, black-and-gold pub front, slate corner pier, white balconies (town.ts `oldpals`)  # (looks)
     392939477: dict(landmark="oldpals", levels=2, roofLevels=1, height=6.6, roof="gabled", pitch=40, wallColor="#4b3121", roofColor="#3a3c40", logs=True,
                     was=dict(levels=2, roofLevels=0, height=7.4, roof="gabled", pitch=15.5, logs=False, landmark=None)),
-    # Bar Iihku (parody of the corner bar at the start of the pedestrian street; user reference photo 2023): 3 storeys,
-    # steep gable with deep white eaves, falu-red timber over a stone-speckled white ground floor (town.ts `iihku`)  # (looks)
     392939450: dict(landmark="iihku", levels=3, roofLevels=0, height=8.9, roof="gabled", pitch=38, wallColor="#7a2620", roofColor="#3a3c40",
                     was=dict(levels=2, roofLevels=0, height=7.4, roof="gabled", pitch=15.6, landmark=None)),
 }
-# (looks) `was`: the appearance fields a landmark had before its (looks) rebuild. town.ts draws that old shape into a
+# `was`: the appearance fields a landmark had before its rebuild. town.ts draws that old shape into a
 # throwaway sink first so the village's shared random sequence (doors, icicles, trim, props) stays exactly as it was.
 
 
@@ -167,12 +148,12 @@ def sample_roof(ortho, pts):
         return None
     m = Image.new("L", ((x1 - x0) * 4, (y1 - y0) * 4), 0)
     ImageDraw.Draw(m).polygon([((x - x0) * 4, (y - y0) * 4) for x, y in pp], fill=255)
-    m = np.asarray(m.resize((x1 - x0, y1 - y0), Image.BOX)) > 190   # pixels fully inside
+    m = np.asarray(m.resize((x1 - x0, y1 - y0), Image.BOX)) > 190
     px = ortho[y0:y1, x0:x1][m].astype(np.float32)
     if len(px) < 3:
         return None
     lum = px.mean(1)
-    veg = (px[:, 1] > px[:, 0] + 8) & (px[:, 1] > px[:, 2] + 2)      # trees overhanging the roof
+    veg = (px[:, 1] > px[:, 0] + 8) & (px[:, 1] > px[:, 2] + 2)
     keep = px[(~veg) & (lum > 28)]
     if len(keep) < 3:
         return None
@@ -189,7 +170,6 @@ def sample_roof(ortho, pts):
     else:
         name = "black" if L < 0.3 else "charcoal" if L < 0.46 else "grey" if L < 0.66 else "lightgrey"
     base = np.array(ROOF_PAL[name])
-    # keep a little of the measured brightness so neighbouring roofs differ
     k = np.clip((0.35 + L * 0.6) / (base.mean() + 0.2), 0.8, 1.25)
     return hexc(base * k), name
 
@@ -216,7 +196,6 @@ def enrich_one(b, tags, ortho):
     if "kind" in lm:
         kind = b["kind"] = lm["kind"]
 
-    # ---- storeys and loft
     lv = num(t, "building:levels")
     rl = num(t, "roof:levels")
     shed = btag in ("shed", "garage", "garages", "carport", "roof", "hut") or area < 22
@@ -253,7 +232,6 @@ def enrich_one(b, tags, ortho):
         height = max(2.4, tag_h - (2.5 if roof_levels else 0.5))
     height = float(lm.get("height", height))
 
-    # ---- roof form and pitch
     shape_tag = t.get("roof:shape", "")
     big = area > 1400
     if btag in ("carport", "roof"):
@@ -292,7 +270,6 @@ def enrich_one(b, tags, ortho):
     roof = lm.get("roof", roof)
     pitch = float(lm.get("pitch", pitch if roof != "flat" else 0))
 
-    # ---- colours
     logs = kind == "cabin" and not shed and u("log") < 0.8
     if kind == "house" and area < 160 and u("log2") < 0.3:
         logs = True
@@ -318,7 +295,6 @@ def enrich_one(b, tags, ortho):
         roof_col = pick([(4, "#2b2d30"), (3, "#3a3d42"), (1, "#4a3328"), (1, "#6e2a22")], u("roof"))
     roof_col = lm.get("roofColor", roof_col)
 
-    # terraced holiday houses ("rivitalo"): a long, narrow block gets one small gable per unit
     terrace = (kind in ("apartments", "house", "cabin") and roof == "gabled" and not lm and length >= 16
                and 6 <= width <= 13 and length / width >= 2.0 and levels <= 2)
 
@@ -341,7 +317,7 @@ def enrich_one(b, tags, ortho):
         b["landmark"] = lm["landmark"]
     else:
         b.pop("landmark", None)
-    if lm.get("was"):  # (looks)
+    if lm.get("was"):
         b["was"] = lm["was"]
     else:
         b.pop("was", None)

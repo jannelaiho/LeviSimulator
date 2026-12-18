@@ -80,7 +80,6 @@ export function transformFlags(
     );
   if (!serve && !envList) {
     if (!known.some((k) => preview.includes(k))) return null;
-    // A plain build: only the preview flags read ?flags= at run time; everything else stays as written.
     const out = code.replace(FLAG_LINE, (line, name: string, def: string) =>
       preview.includes(name.toLowerCase()) ? `export const ${name}_ENABLED: boolean = __flagOverride(${JSON.stringify(name.toLowerCase())}, ${def});` : line,
     );
@@ -101,7 +100,6 @@ export function transformFlags(
   return out + overrideHelper(known, preview);
 }
 
-/** The runtime half of ?flags=; on the dev server any flag, in a plain build only PREVIEW_FLAGS (and only to turn them on). */
 function overrideHelper(known: string[], preview: readonly string[]): string {
   return `
 var __flagUrl;

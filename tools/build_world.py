@@ -22,24 +22,22 @@ RAW = ROOT / "data" / "raw"
 OUT = ROOT / "game" / "public" / "world"
 
 RAW_SIZE = E1 - E0           # 6400 m: area of the raw NLS download
-CE, CN = E0 + RAW_SIZE / 2, N0 + RAW_SIZE / 2  # centre in EPSG:3067 (game origin)
-SIZE = PLACE["area"]["playSize"]  # playable area: central village + slopes + surroundings
+CE, CN = E0 + RAW_SIZE / 2, N0 + RAW_SIZE / 2
+SIZE = PLACE["area"]["playSize"]
 HALF = SIZE / 2
-CROP = int((RAW_SIZE - SIZE) / 2 / 2.0)  # raw pixels to crop from each side
+CROP = int((RAW_SIZE - SIZE) / 2 / 2.0)
 
-# Buildings are kept only in the central village or close to the slopes and lifts.
 VILLAGE_CENTRE = (-1450.0, -1800.0)
 VILLAGE_RADIUS = 750.0
 SLOPE_RADIUS = 180.0
-GRID = PLACE["area"]["heightGrid"]  # height samples per side
-TEX = 4096                   # terrain texture size
-PAINT = 8192                 # paint masks at 2x, downsample for soft edges
+GRID = PLACE["area"]["heightGrid"]
+TEX = 4096
+PAINT = 8192
 DEM_RES = 2.0
 
 rng = random.Random(42)
 
 
-# ---------------------------------------------------------------- helpers
 def to_xz(e: float, n: float) -> tuple[float, float]:
     return e - CE, CN - n
 
@@ -101,7 +99,6 @@ def r1(v: float) -> float:
     return round(v, 1)
 
 
-# ---------------------------------------------------------------- terrain height
 def build_height(dem: np.ndarray) -> tuple[float, float]:
     m = np.arange(GRID) * (SIZE / (GRID - 1))
     p = m / DEM_RES - 0.5
@@ -113,7 +110,6 @@ def build_height(dem: np.ndarray) -> tuple[float, float]:
     return hmin, hmax
 
 
-# ---------------------------------------------------------------- OSM parsing
 def load_osm():
     d = json.load(open(RAW / "levi_osm.json"))
     t = Transformer.from_crs(4326, 3067, always_xy=True)
@@ -180,7 +176,6 @@ OSM_VENUE = {("amenity", "bar"): "bar", ("amenity", "pub"): "bar", ("amenity", "
 
 
 def build_features(nodes, ways, rels, tagged_nodes, heightfn):
-    # Names from piste route relations, applied to member ways without names.
     rel_name = {}
     for r in rels:
         t = r.get("tags", {})
@@ -347,7 +342,6 @@ def build_venues(tagged_nodes, nodes, buildings, roads, pistes, lifts):
         venues.append({"id": vid, "name": PARODY.get(real) or GENERIC_NAME[kind], "kind": kind, "x": r1(x), "z": r1(z),
                        "door": [float(c) for c in make_door(b, x, z)]})
 
-    # Front Slope base (Zero Point) = bottom station of the gondola/chairlift closest to the village bars.
     bars = [v for v in venues if v["kind"] in ("bar", "club")] or venues
     vx = sum(v["x"] for v in bars) / len(bars); vz = sum(v["z"] for v in bars) / len(bars)
     big = [l for l in lifts if l["type"] in ("gondola", "chair_lift")]
@@ -363,7 +357,6 @@ def build_venues(tagged_nodes, nodes, buildings, roads, pistes, lifts):
         venues.append({"id": vid, "name": name, "kind": kind, "x": r1(x), "z": r1(z), "door": [float(c) for c in make_door(b, x, z)]})
         return venues[-1]
 
-    # Prefer a real named hotel as the player's hotel (fallback: synthetic).
 
     rental = add_synthetic("rental", "Ski Rental", base)
     hotels = [v for v in venues if v["kind"] == "hotel"]
@@ -376,7 +369,6 @@ def build_venues(tagged_nodes, nodes, buildings, roads, pistes, lifts):
     return venues, base, rental, home, sauna
 
 
-# ---------------------------------------------------------------- texture
 def m2p(x, z, res):
     return ((x + HALF) / SIZE * res, (z + HALF) / SIZE * res)
 
@@ -407,21 +399,20 @@ def build_texture(dem, ortho, pistes, roads, buildings):
     forest = np.clip((0.42 - lum) / 0.2, 0, 1) * (~water)
     forest = np.asarray(Image.fromarray((forest * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2))).astype(np.float32) / 255
 
-    # Hillshade from DEM, light from the south-south-west, low (polar sun / twilight).
     d = np.asarray(Image.fromarray(dem).resize((TEX, TEX), Image.BILINEAR))
     px = SIZE / TEX
     gy, gx = np.gradient(d, px)
     nx, ny, nz = -gx, gy, np.ones_like(d)  # image y grows southward
     ln = np.sqrt(nx * nx + ny * ny + nz * nz)
-    L = np.array([-0.35, -0.75, 0.55]); L /= np.linalg.norm(L)  # from SSW
+    L = np.array([-0.35, -0.75, 0.55]); L /= np.linalg.norm(L)
     shade = np.clip((nx * L[0] - ny * L[1] + nz * L[2]) / ln, 0, 1)
     shade = 0.82 + 0.25 * (shade - shade.mean())
 
     snow = np.array([0.93, 0.95, 0.98])
-    detail = (lum - lum.mean())[..., None] * 0.25           # keep a hint of the photo texture
+    detail = (lum - lum.mean())[..., None] * 0.25
     open_snow = snow + detail
-    spruce = o * 0.55 + np.array([0.02, 0.05, 0.04])           # darkened conifers
-    forest_col = spruce * 0.7 + snow * 0.3                   # snow-loaded trees (tykky)
+    spruce = o * 0.55 + np.array([0.02, 0.05, 0.04])
+    forest_col = spruce * 0.7 + snow * 0.3
     f = forest[..., None]
     col = open_snow * (1 - f) + forest_col * f
 
@@ -455,7 +446,6 @@ def build_texture(dem, ortho, pistes, roads, buildings):
     fimg.save(OUT / "forest.png")
 
 
-# ---------------------------------------------------------------- main
 HEIGHT = None
 
 
@@ -477,7 +467,6 @@ def main():
     lifts, pistes, buildings, roads = build_features(nodes, ways, rels, tagged, heightfn)
     buildings = filter_buildings(buildings, pistes, lifts)
     building_index(buildings)
-    # appearance: storeys, roof form/pitch, roof colour from the orthophoto, landmarks (tools/build_buildings.py)
     from build_buildings import enrich as enrich_buildings
     enrich_buildings(buildings, ortho=np.load(RAW / "ortho_2m.npy"))
     venues, base, rental, home, sauna = build_venues(tagged, nodes, buildings, roads, pistes, lifts)
@@ -503,9 +492,9 @@ def main():
         for k in [k for k in b if k.startswith("_")]:
             del b[k]
     feats = {"lifts": lifts, "pistes": pistes, "buildings": buildings, "roads": roads, "venues": venues, "spawns": spawns}
-    from build_lakes import lakes_from_osm  # frozen lakes (uses the height.bin written above)
+    from build_lakes import lakes_from_osm
     feats["lakes"] = lakes_from_osm(nodes, ways)
-    from augment_features import augment  # (audit) piste ref/lit, street names, lift refs, bus stops (keyed by id)
+    from augment_features import augment
     feats = augment(feats)
     (OUT / "features.json").write_text(json.dumps(feats, ensure_ascii=False, separators=(",", ":")))
     # the worker ships only this short piste id list, cut from the file above

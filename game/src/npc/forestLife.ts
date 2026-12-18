@@ -1871,7 +1871,10 @@ export class ForestLife {
     else this.stepByKind(c, a, mv);
     this.retireAmbient(c, a);
     if (!a.active) return;
-    if ((d > 200 || (a.amb && a.life > 25 && d > 110) || (a.amb && !a.scene && this.suppress?.(a.x, a.z))) && unseen(c, a.x, a.y + a.alt, a.z, 400)) {
+    if (
+      (d > 200 || (a.amb && a.life > 25 && d > 110) || (a.amb && !a.scene && a.life > 8 && this.suppress?.(a.x, a.z))) &&
+      unseen(c, a.x, a.y + a.alt, a.z, 400)
+    ) {
       a.active = false;
       return;
     }

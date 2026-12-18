@@ -35,7 +35,7 @@ const TWILIGHT = {
 const SUNNY = {
   zenith: new THREE.Color("#2f63b8"),
   horizon: new THREE.Color("#e6e0cc"),
-  mid: new THREE.Color("#86b0dc"),
+  mid: new THREE.Color("#4f86cf"),
   hemiSky: new THREE.Color("#c2d8f4"),
   hemiGround: new THREE.Color("#a4b8c8"),
   hemiI: 1.9,
@@ -58,8 +58,8 @@ const _oc = new THREE.Color();
 const _aur = new THREE.Color("#5dffa0");
 const MID_NIGHT = new THREE.Color("#081232");
 const MID_TWI = new THREE.Color("#6a88b6");
-const GLOW_AM = new THREE.Color("#f0bc98");
-const GLOW_PM = new THREE.Color("#f8c898");
+const GLOW_AM = new THREE.Color("#f0d2a8");
+const GLOW_PM = new THREE.Color("#f6e6b8");
 // Cloud tops catch the light of whatever lights the sky: moon, low winter sun, high sun.
 const CLOUD_LIT_NIGHT = new THREE.Color("#2c4068");
 const CLOUD_LIT_TWI = new THREE.Color("#f0c8b0");
@@ -156,12 +156,12 @@ export class Sky {
             float e2 = pow(el, 0.45);
             float st = (floor(e2 * 9.0) + smoothstep(0.2, 0.8, fract(e2 * 9.0))) / 9.0;
             e2 = mix(e2, st, 0.35);
-            vec3 painted = e2 < 0.42 ? mix(uHorizon, uMid, smoothstep(0.0, 0.42, e2)) : mix(uMid, uZenith, smoothstep(0.42, 1.0, e2));
+            vec3 painted = e2 < 0.3 ? mix(uHorizon, uMid, smoothstep(0.0, 0.3, e2)) : mix(uMid, uZenith, smoothstep(0.3, 1.0, e2));
             col = mix(col, painted, uPaint);
           }
           vec3 flat_ = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-4));
           float south = max(dot(flat_, vec3(0.0, 0.0, 1.0)), 0.0);
-          col += uGlow * uGlowAmt * (0.35 + 0.65 * pow(south, 3.0)) * exp(-el * 7.0);
+          col += uGlow * uGlowAmt * (0.15 + 0.65 * pow(south, 3.0)) * exp(-el * 7.0);
           // the hidden sun: a warm, wide hotspot just under the southern horizon
           col += vec3(1.0, 0.62, 0.38) * uGlowAmt * 0.55 * pow(south, 10.0) * exp(-el * 12.0);
           // faint high-altitude veil so the zenith isn't a flat fill
@@ -193,8 +193,8 @@ export class Sky {
           // the sun: a hard bright disc with a tight halo, hidden behind thick cloud
           float sm = dot(d, uSunDir);
           float sunVis = uSunAmt * step(0.0, d.y) * (1.0 - cloudA * 0.9);
-          col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.99994, 0.999958, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.25 + pow(max(sm, 0.0), 14.0) * 0.1)
-            + vec3(1.0, 0.72, 0.45) * uSunAmt * (1.0 - cloudA * 0.6) * pow(max(sm, 0.0), 5.0) * 0.16;
+          col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.99994, 0.999958, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.1 + pow(max(sm, 0.0), 14.0) * 0.03)
+            + vec3(1.0, 0.72, 0.45) * uSunAmt * (1.0 - cloudA * 0.6) * pow(max(sm, 0.0), 5.0) * 0.05;
           // layered fells fading into the blue haze: nearer layers darker and bluer, far ones paler
           if (uRidge > 0.0) {
             float az = atan(d.z, d.x);
@@ -368,7 +368,7 @@ export class Sky {
         (u.uZenith.value as THREE.Color).lerp(SUNNY.zenith, S);
         (u.uHorizon.value as THREE.Color).lerp(SUNNY.horizon, S * (1 - 0.4 * Math.max(0, D - 0.6)));
         (u.uMid.value as THREE.Color).lerp(SUNNY.mid, S);
-        u.uGlowAmt.value = Math.max(u.uGlowAmt.value, 1.1 * S);
+        u.uGlowAmt.value = Math.max(u.uGlowAmt.value, 0.75 * S);
         u.uMoonAmt.value *= 1 - 0.85 * S;
         this.fog.color.copy(u.uHorizon.value as THREE.Color);
         this.fog.far = THREE.MathUtils.lerp(this.fog.far, SUNNY.fogFar * weather.visibility, S);

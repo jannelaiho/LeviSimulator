@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { defineFeature } from "../features/context";
+import { defineFeature, type AppContext, type FrameInfo, type Handles } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
@@ -57,303 +57,391 @@ function buildDrone(): THREE.Group {
   return g;
 }
 
+type S = ReturnType<AppContext["state"]>;
+type Vec3 = [number, number, number];
+
+interface Show {
+  ctx: AppContext;
+  events: Handles["events"];
+  sq: readonly number[];
+  crew: THREE.Group;
+  collector: THREE.Group;
+  drone: THREE.Group;
+  pos: Float32Array;
+  col: Float32Array;
+  geo: THREE.BufferGeometry;
+  points: THREE.Points;
+  claimed: string;
+  forced: Happening | null;
+  today: Happening | null;
+  lastMinute: number;
+  lastState: S | null;
+  tR: number | null;
+  phase: Phase | null;
+  held: "whole" | "wreck" | null;
+  taken: Take | null;
+  startedId: string;
+  said: number;
+  drop: Drop;
+  rogue: Vec3;
+  slot: [number, number];
+  crewAt: [number, number];
+  collectorAt: [number, number];
+  at: THREE.Vector3;
+  target: { x: number; z: number; label: string; icon: string };
+  tmp: Vec3;
+}
+
+const live = (k: Show): Happening | null => (k.today && k.claimed !== k.today.id ? k.today : null);
+const onFoot = (s: S): boolean => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
+const dist = (s: S, x: number, z: number): number => Math.hypot(s.player.x - x, s.player.z - z);
+
+const open = (k: Show, x: number, z: number, near: number): boolean => {
+  const world = k.ctx.world;
+  k.at.set(x, 0, z);
+  return Number.isFinite(world.heightAt(x, z)) && Math.abs(world.heightAt(x, z) - near) < 8 && !world.collide(k.at, 1.2) && !world.isOnRoad(x, z);
+};
+
+const pick = (k: Show, cx: number, cz: number, a0: number, r0: number, r1: number, seed: number): [number, number] => {
+  const base = k.ctx.world.heightAt(cx, cz);
+  for (let i = 0; i < 24; i++) {
+    const a = a0 + i * 0.26 * (i % 2 ? 1 : -1);
+    const r = r0 + (r1 - r0) * hash01(seed, i, 0x6472);
+    const x = cx + Math.cos(a) * r;
+    const z = cz + Math.sin(a) * r;
+    if (open(k, x, z, base)) return [x, z];
+  }
+  return [cx + Math.cos(a0) * r0, cz + Math.sin(a0) * r0];
+};
+
+const reset = (k: Show): void => {
+  k.tR = null;
+  k.phase = null;
+  k.held = null;
+  k.taken = null;
+  k.startedId = "";
+  k.events.setErrand("drone", null);
+};
+
+const slotPos = (k: Show, i: number, t: number, px: number, pz: number, out: Vec3): void => {
+  const { sq, slot } = k;
+  formation(t, i, DRONES, slot);
+  const a = Math.atan2(pz - sq[1], px - sq[0]) + Math.PI / 2;
+  out[0] = sq[0] + Math.cos(a) * slot[0] * SPAN;
+  out[2] = sq[1] + Math.sin(a) * slot[0] * SPAN;
+  out[1] = k.ctx.world.heightAt(sq[0], sq[1]) + SHOW_ALT + slot[1] * SPAN * 0.8;
+};
+
+const begin = (k: Show, h: Happening): void => {
+  const { sq, drop, collectorAt } = k;
+  k.tR = 0;
+  k.startedId = h.id;
+  const a0 = hash01(seedT(h), 91, 0x6472) * Math.PI * 2;
+  const l = pick(k, sq[0], sq[1], a0, LAND_MIN, LAND_MAX, seedT(h));
+  drop.lx = l[0];
+  drop.lz = l[1];
+  drop.ground = k.ctx.world.heightAt(l[0], l[1]);
+  const c = pick(k, sq[0], sq[1], Math.atan2(l[1] - sq[1], l[0] - sq[0]) + Math.PI, 45, 60, seedT(h) + 1);
+  collectorAt[0] = c[0];
+  collectorAt[1] = c[1];
+};
+
+const updateSchedule = (k: Show, s: S): void => {
+  if (s !== k.lastState) {
+    k.lastState = s;
+    reset(k);
+    k.forced = null;
+    k.lastMinute = -1;
+  }
+  const minute = Math.floor(s.time);
+  if (minute !== k.lastMinute) {
+    k.lastMinute = minute;
+    k.today = k.forced && s.time < k.forced.end ? k.forced : k.events.rules.active(s.time, "drone");
+    if (k.startedId && (!k.today || k.today.id !== k.startedId)) reset(k);
+  }
+};
+
+const placeActors = (k: Show, p: S["player"]): void => {
+  const { ctx, crew, collector, crewAt, collectorAt } = k;
+  const ground = ctx.world.heightAt(crewAt[0], crewAt[1]);
+  crew.position.set(crewAt[0], Number.isFinite(ground) ? ground : 0, crewAt[1]);
+  crew.rotation.y = Math.atan2(p.x - crewAt[0], p.z - crewAt[1]);
+  collector.position.set(collectorAt[0], ctx.world.heightAt(collectorAt[0], collectorAt[1]), collectorAt[1]);
+  collector.rotation.y = Math.atan2(p.x - collectorAt[0], p.z - collectorAt[1]);
+};
+
+const fillFormation = (k: Show, showT: number, p: S["player"]): void => {
+  const { pos, col, tmp, slot } = k;
+  for (let i = 0; i < DRONES; i++) {
+    const shape = formation(showT, i, DRONES, slot);
+    slotPos(k, i, showT, p.x, p.z, tmp);
+    const c = COLORS[shape];
+    pos[i * 3] = tmp[0];
+    pos[i * 3 + 1] = tmp[1];
+    pos[i * 3 + 2] = tmp[2];
+    col[i * 3] = c[0];
+    col[i * 3 + 1] = c[1];
+    col[i * 3 + 2] = c[2];
+  }
+};
+
+const stepRogue = (k: Show, tR: number, clock: number, p: S["player"]): void => {
+  const { pos, col, drop, rogue, drone, ctx } = k;
+  if (tR < GLITCH_S) {
+    slotPos(k, 0, clock, p.x, p.z, rogue);
+    drop.sx = rogue[0];
+    drop.sy = rogue[1];
+    drop.sz = rogue[2];
+    const flick = glitching(tR) && Math.sin(clock * 22) > 0;
+    col[0] = 1;
+    col[1] = flick ? 0.1 : col[1];
+    col[2] = flick ? 0.1 : col[2];
+    k.phase = "formation";
+    return;
+  }
+  const prev = k.phase;
+  k.phase = rogueAt(tR, drop, rogue);
+  if (prev === "formation") ctx.toast(LINES.glitch, "info");
+  if (prev !== "wreck" && k.phase === "wreck" && !k.held) ctx.toast(LINES.wreck, "info");
+  const gone = k.held !== null || k.taken === "sell";
+  const blink = k.phase === "wreck" ? 0.25 : Math.sin(clock * 14) > 0 ? 1 : 0.25;
+  pos[0] = gone ? 0 : rogue[0];
+  pos[1] = gone ? -500 : rogue[1];
+  pos[2] = gone ? 0 : rogue[2];
+  col[0] = blink;
+  col[1] = 0.05;
+  col[2] = 0.05;
+  if (!gone) {
+    drone.visible = true;
+    drone.position.set(rogue[0], rogue[1], rogue[2]);
+    drone.rotation.set(k.phase === "wreck" ? 0.5 : Math.sin(clock * 5) * 0.2, clock * (k.phase === "wreck" ? 0 : 6), k.phase === "wreck" ? 0.4 : 0);
+  }
+};
+
+const chatter = (k: Show, f: FrameInfo, s: S): void => {
+  const { ctx, crewAt, collectorAt } = k;
+  if (k.said > 0) k.said -= f.dt;
+  else if (live(k) && onFoot(s) && k.tR !== null) {
+    const nearCrew = dist(s, crewAt[0], crewAt[1]) < 10;
+    const nearCol = dist(s, collectorAt[0], collectorAt[1]) < 10;
+    if (nearCrew || nearCol) {
+      k.said = 20;
+      const lines = nearCrew ? LINES.crew : LINES.collector;
+      const [x, z] = nearCrew ? crewAt : collectorAt;
+      ctx.npcs.bubbles.say(lines[Math.floor(Math.random() * lines.length)], k.at.set(x, ctx.world.heightAt(x, z) + 2.1, z), {
+        who: nearCrew ? "Crew chief" : "Collector",
+      });
+    }
+  }
+};
+
+const onFrame = (k: Show, f: FrameInfo): void => {
+  const s = f.state;
+  updateSchedule(k, s);
+  const shown = !!k.today;
+  k.points.visible = shown;
+  const h = live(k);
+  k.crew.visible = !!h;
+  k.collector.visible = !!h && k.tR !== null;
+  if (!shown) {
+    k.drone.visible = false;
+    return;
+  }
+  const p = s.player;
+  placeActors(k, p);
+
+  if (!f.paused && f.playing) {
+    if (h && k.tR === null && onFoot(s) && dist(s, k.sq[0], k.sq[1]) < TRIGGER_R) begin(k, h);
+    if (k.tR !== null) k.tR += f.dt;
+  }
+
+  fillFormation(k, f.clock, p);
+  k.drone.visible = false;
+  if (k.tR !== null && k.taken !== "return") stepRogue(k, k.tR, f.clock, p);
+  k.geo.attributes.position.needsUpdate = true;
+  k.geo.attributes.color.needsUpdate = true;
+  chatter(k, f, s);
+};
+
+const catchable = (k: Show, s: S): boolean =>
+  !!live(k) &&
+  onFoot(s) &&
+  k.held === null &&
+  (k.phase === "limp" || k.phase === "wreck") &&
+  Math.hypot(s.player.x - k.rogue[0], s.player.z - k.rogue[2]) < CATCH_R;
+const atCrew = (k: Show, s: S): boolean => !!live(k) && k.held !== null && onFoot(s) && dist(s, k.crewAt[0], k.crewAt[1]) < 4;
+const atCollector = (k: Show, s: S): boolean => !!live(k) && k.held !== null && onFoot(s) && dist(s, k.collectorAt[0], k.collectorAt[1]) < 4;
+
+const settle = (k: Show, take: Take): void => {
+  const h = live(k);
+  if (!h || k.held === null) return;
+  const wreck = k.held === "wreck";
+  const eur = payout(take, wreck);
+  k.claimed = h.id;
+  doneEncounters.add(h.id);
+  saveClaimed(CLAIMED_KEY, h.id);
+  k.taken = take;
+  const text = take === "return" ? (wreck ? LINES.returnedWreck(eur) : LINES.returned(eur)) : wreck ? LINES.soldWreck(eur) : LINES.sold(eur);
+  k.held = null;
+  k.events.setErrand("drone", null);
+  k.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } });
+};
+
+function registerActions(k: Show): void {
+  const { ctx } = k;
+  ctx.onDispose(
+    registerAction({
+      id: "droneShow.catch",
+      key: "E",
+      priority: PRIORITY.event - 10,
+      label: (s) => (catchable(k, s) ? (k.phase === "limp" ? "Catch the drone" : "Pick up the wrecked drone") : null),
+      run: (s) => {
+        if (!catchable(k, s)) return false;
+        k.held = k.phase === "limp" ? "whole" : "wreck";
+        ctx.toast(k.held === "whole" ? LINES.caught : LINES.pickWreck, "info");
+        k.events.setErrand("drone", k.target);
+      },
+      at: () => (live(k) && k.held === null && (k.phase === "limp" || k.phase === "wreck") ? { x: k.rogue[0], y: k.rogue[1], z: k.rogue[2] } : null),
+    }),
+  );
+  ctx.onDispose(
+    registerAction({
+      id: "droneShow.return",
+      key: "E",
+      priority: PRIORITY.event - 10,
+      label: (s) => (atCrew(k, s) ? `Hand it back to the crew (€${payout("return", k.held === "wreck")})` : null),
+      run: (s) => {
+        if (!atCrew(k, s)) return false;
+        settle(k, "return");
+      },
+      at: () => (live(k) && k.held ? { x: k.crewAt[0], y: ctx.world.heightAt(k.crewAt[0], k.crewAt[1]), z: k.crewAt[1] } : null),
+    }),
+  );
+  ctx.onDispose(
+    registerAction({
+      id: "droneShow.sell",
+      key: "E",
+      priority: PRIORITY.event - 10,
+      label: (s) => (atCollector(k, s) ? `Sell it to the collector (€${payout("sell", k.held === "wreck")})` : null),
+      run: (s) => {
+        if (!atCollector(k, s)) return false;
+        settle(k, "sell");
+      },
+      at: () => (live(k) && k.held ? { x: k.collectorAt[0], y: ctx.world.heightAt(k.collectorAt[0], k.collectorAt[1]), z: k.collectorAt[1] } : null),
+    }),
+  );
+}
+
+const forceShow = (k: Show): void => {
+  const now = k.ctx.state().time;
+  k.claimed = "";
+  reset(k);
+  k.forced = {
+    id: `debug:drone:${Math.round(now)}`,
+    kind: "drone",
+    icon: "🛸",
+    title: "",
+    place: "",
+    blurb: "",
+    x: k.sq[0],
+    z: k.sq[1],
+    start: now - 1,
+    end: now + 180,
+    announce: -1,
+    surprise: true,
+  };
+  k.lastMinute = -1;
+};
+
+function createShow(ctx: AppContext): Show {
+  const events = ctx.get("events");
+  const sq = events.places.square;
+  const crew = buildTourist();
+  const collector = buildTourist();
+  const drone = buildDrone();
+  crew.visible = collector.visible = drone.visible = false;
+
+  const pos = new Float32Array(DRONES * 3);
+  const col = new Float32Array(DRONES * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const points = new THREE.Points(
+    geo,
+    new THREE.PointsMaterial({ size: 3.2, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  );
+  points.frustumCulled = false;
+  points.visible = false;
+  ctx.scene.add(points, crew, collector, drone);
+
+  const crewAt: [number, number] = [sq[0] + 6, sq[1] + 3];
+  return {
+    ctx,
+    events,
+    sq,
+    crew,
+    collector,
+    drone,
+    pos,
+    col,
+    geo,
+    points,
+    claimed: loadClaimed(CLAIMED_KEY),
+    forced: null,
+    today: null,
+    lastMinute: -1,
+    lastState: null,
+    tR: null,
+    phase: null,
+    held: null,
+    taken: null,
+    startedId: "",
+    said: 0,
+    drop: { sx: 0, sy: 0, sz: 0, lx: 0, lz: 0, ground: 0 },
+    rogue: [0, 0, 0],
+    slot: [0, 0],
+    crewAt,
+    collectorAt: [sq[0], sq[1]],
+    at: new THREE.Vector3(),
+    target: { x: crewAt[0], z: crewAt[1], label: "Crew chief with the show", icon: "🛸" },
+    tmp: [0, 0, 0],
+  };
+}
+
 export default defineFeature("droneShow", {
   after: ["events"],
   mount(ctx) {
-    const events = ctx.get("events");
-    const sq = events.places.square;
-    const crew = buildTourist();
-    const collector = buildTourist();
-    const drone = buildDrone();
-    crew.visible = collector.visible = drone.visible = false;
-
-    const pos = new Float32Array(DRONES * 3);
-    const col = new Float32Array(DRONES * 3);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    const points = new THREE.Points(
-      geo,
-      new THREE.PointsMaterial({ size: 3.2, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
-    );
-    points.frustumCulled = false;
-    points.visible = false;
-    ctx.scene.add(points, crew, collector, drone);
-
-    let claimed = loadClaimed(CLAIMED_KEY);
-    let forced: Happening | null = null;
-    let today: Happening | null = null;
-    let lastMinute = -1;
-    let lastState: ReturnType<typeof ctx.state> | null = null;
-    let tR: number | null = null;
-    let phase: Phase | null = null;
-    let held: "whole" | "wreck" | null = null;
-    let taken: Take | null = null;
-    let startedId = "";
-    let said = 0;
-    const drop: Drop = { sx: 0, sy: 0, sz: 0, lx: 0, lz: 0, ground: 0 };
-    const rogue: [number, number, number] = [0, 0, 0];
-    const slot: [number, number] = [0, 0];
-    const crewAt: [number, number] = [sq[0] + 6, sq[1] + 3];
-    const collectorAt: [number, number] = [sq[0], sq[1]];
-    const at = new THREE.Vector3();
-    const target = { x: crewAt[0], z: crewAt[1], label: "Crew chief with the show", icon: "🛸" };
-    const live = () => (today && claimed !== today.id ? today : null);
-    const onFoot = (s: ReturnType<typeof ctx.state>) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
-    const dist = (s: ReturnType<typeof ctx.state>, x: number, z: number) => Math.hypot(s.player.x - x, s.player.z - z);
-    const open = (x: number, z: number, near: number) => {
-      at.set(x, 0, z);
-      return (
-        Number.isFinite(ctx.world.heightAt(x, z)) && Math.abs(ctx.world.heightAt(x, z) - near) < 8 && !ctx.world.collide(at, 1.2) && !ctx.world.isOnRoad(x, z)
-      );
-    };
-    const pick = (cx: number, cz: number, a0: number, r0: number, r1: number, seed: number): [number, number] => {
-      const base = ctx.world.heightAt(cx, cz);
-      for (let i = 0; i < 24; i++) {
-        const a = a0 + i * 0.26 * (i % 2 ? 1 : -1);
-        const r = r0 + (r1 - r0) * hash01(seed, i, 0x6472);
-        const x = cx + Math.cos(a) * r;
-        const z = cz + Math.sin(a) * r;
-        if (open(x, z, base)) return [x, z];
-      }
-      return [cx + Math.cos(a0) * r0, cz + Math.sin(a0) * r0];
-    };
-    const reset = () => {
-      tR = null;
-      phase = null;
-      held = null;
-      taken = null;
-      startedId = "";
-      events.setErrand("drone", null);
-    };
-    const slotPos = (k: number, t: number, px: number, pz: number, out: [number, number, number]) => {
-      formation(t, k, DRONES, slot);
-      const a = Math.atan2(pz - sq[1], px - sq[0]) + Math.PI / 2;
-      out[0] = sq[0] + Math.cos(a) * slot[0] * SPAN;
-      out[2] = sq[1] + Math.sin(a) * slot[0] * SPAN;
-      out[1] = ctx.world.heightAt(sq[0], sq[1]) + SHOW_ALT + slot[1] * SPAN * 0.8;
-    };
-    const tmp: [number, number, number] = [0, 0, 0];
-
-    const begin = (h: Happening) => {
-      tR = 0;
-      startedId = h.id;
-      const a0 = hash01(seedT(h), 91, 0x6472) * Math.PI * 2;
-      const l = pick(sq[0], sq[1], a0, LAND_MIN, LAND_MAX, seedT(h));
-      drop.lx = l[0];
-      drop.lz = l[1];
-      drop.ground = ctx.world.heightAt(l[0], l[1]);
-      const c = pick(sq[0], sq[1], Math.atan2(l[1] - sq[1], l[0] - sq[0]) + Math.PI, 45, 60, seedT(h) + 1);
-      collectorAt[0] = c[0];
-      collectorAt[1] = c[1];
-    };
-
-    ctx.onFrame("afterNpcs", (f) => {
-      const s = f.state;
-      if (s !== lastState) {
-        lastState = s;
-        reset();
-        forced = null;
-        lastMinute = -1;
-      }
-      const minute = Math.floor(s.time);
-      if (minute !== lastMinute) {
-        lastMinute = minute;
-        today = forced && s.time < forced.end ? forced : events.rules.active(s.time, "drone");
-        if (startedId && (!today || today.id !== startedId)) reset();
-      }
-      const shown = !!today;
-      points.visible = shown;
-      const h = live();
-      crew.visible = !!h;
-      collector.visible = !!h && tR !== null;
-      if (!shown) {
-        drone.visible = false;
-        return;
-      }
-      const p = s.player;
-      const ground = ctx.world.heightAt(crewAt[0], crewAt[1]);
-      crew.position.set(crewAt[0], Number.isFinite(ground) ? ground : 0, crewAt[1]);
-      crew.rotation.y = Math.atan2(p.x - crewAt[0], p.z - crewAt[1]);
-      collector.position.set(collectorAt[0], ctx.world.heightAt(collectorAt[0], collectorAt[1]), collectorAt[1]);
-      collector.rotation.y = Math.atan2(p.x - collectorAt[0], p.z - collectorAt[1]);
-
-      if (!f.paused && f.playing) {
-        if (h && tR === null && onFoot(s) && dist(s, sq[0], sq[1]) < TRIGGER_R) begin(h);
-        if (tR !== null) tR += f.dt;
-      }
-
-      const showT = f.clock;
-      let shape = 0;
-      for (let k = 0; k < DRONES; k++) {
-        shape = formation(showT, k, DRONES, slot);
-        slotPos(k, showT, p.x, p.z, tmp);
-        const c = COLORS[shape];
-        pos[k * 3] = tmp[0];
-        pos[k * 3 + 1] = tmp[1];
-        pos[k * 3 + 2] = tmp[2];
-        col[k * 3] = c[0];
-        col[k * 3 + 1] = c[1];
-        col[k * 3 + 2] = c[2];
-      }
-      drone.visible = false;
-      if (tR !== null && taken !== "return") {
-        if (tR < GLITCH_S) {
-          slotPos(0, showT, p.x, p.z, rogue);
-          drop.sx = rogue[0];
-          drop.sy = rogue[1];
-          drop.sz = rogue[2];
-          const flick = glitching(tR) && Math.sin(f.clock * 22) > 0;
-          col[0] = 1;
-          col[1] = flick ? 0.1 : col[1];
-          col[2] = flick ? 0.1 : col[2];
-          phase = "formation";
-        } else {
-          const prev = phase;
-          phase = rogueAt(tR, drop, rogue);
-          if (prev === "formation") ctx.toast(LINES.glitch, "info");
-          if (prev !== "wreck" && phase === "wreck" && !held) ctx.toast(LINES.wreck, "info");
-          const gone = held !== null || taken === "sell";
-          const blink = phase === "wreck" ? 0.25 : Math.sin(f.clock * 14) > 0 ? 1 : 0.25;
-          pos[0] = gone ? 0 : rogue[0];
-          pos[1] = gone ? -500 : rogue[1];
-          pos[2] = gone ? 0 : rogue[2];
-          col[0] = blink;
-          col[1] = 0.05;
-          col[2] = 0.05;
-          if (!gone) {
-            drone.visible = true;
-            drone.position.set(rogue[0], rogue[1], rogue[2]);
-            drone.rotation.set(phase === "wreck" ? 0.5 : Math.sin(f.clock * 5) * 0.2, f.clock * (phase === "wreck" ? 0 : 6), phase === "wreck" ? 0.4 : 0);
-          }
-        }
-      }
-      geo.attributes.position.needsUpdate = true;
-      geo.attributes.color.needsUpdate = true;
-
-      if (said > 0) said -= f.dt;
-      else if (h && onFoot(s) && tR !== null) {
-        const nearCrew = dist(s, crewAt[0], crewAt[1]) < 10;
-        const nearCol = dist(s, collectorAt[0], collectorAt[1]) < 10;
-        if (nearCrew || nearCol) {
-          said = 20;
-          const lines = nearCrew ? LINES.crew : LINES.collector;
-          const [x, z] = nearCrew ? crewAt : collectorAt;
-          ctx.npcs.bubbles.say(lines[Math.floor(Math.random() * lines.length)], at.set(x, ctx.world.heightAt(x, z) + 2.1, z), {
-            who: nearCrew ? "Crew chief" : "Collector",
-          });
-        }
-      }
-    });
-
-    const catchable = (s: ReturnType<typeof ctx.state>) =>
-      !!live() && onFoot(s) && held === null && (phase === "limp" || phase === "wreck") && Math.hypot(s.player.x - rogue[0], s.player.z - rogue[2]) < CATCH_R;
-    const atCrew = (s: ReturnType<typeof ctx.state>) => !!live() && held !== null && onFoot(s) && dist(s, crewAt[0], crewAt[1]) < 4;
-    const atCollector = (s: ReturnType<typeof ctx.state>) => !!live() && held !== null && onFoot(s) && dist(s, collectorAt[0], collectorAt[1]) < 4;
-
-    const settle = (take: Take) => {
-      const h = live();
-      if (!h || held === null) return;
-      const wreck = held === "wreck";
-      const eur = payout(take, wreck);
-      claimed = h.id;
-      doneEncounters.add(h.id);
-      saveClaimed(CLAIMED_KEY, h.id);
-      taken = take;
-      const text = take === "return" ? (wreck ? LINES.returnedWreck(eur) : LINES.returned(eur)) : wreck ? LINES.soldWreck(eur) : LINES.sold(eur);
-      held = null;
-      events.setErrand("drone", null);
-      ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } });
-    };
-
-    ctx.onDispose(
-      registerAction({
-        id: "droneShow.catch",
-        key: "E",
-        priority: PRIORITY.event - 10,
-        label: (s) => (catchable(s) ? (phase === "limp" ? "Catch the drone" : "Pick up the wrecked drone") : null),
-        run: (s) => {
-          if (!catchable(s)) return false;
-          held = phase === "limp" ? "whole" : "wreck";
-          ctx.toast(held === "whole" ? LINES.caught : LINES.pickWreck, "info");
-          events.setErrand("drone", target);
-        },
-        at: () => (live() && held === null && (phase === "limp" || phase === "wreck") ? { x: rogue[0], y: rogue[1], z: rogue[2] } : null),
-      }),
-    );
-    ctx.onDispose(
-      registerAction({
-        id: "droneShow.return",
-        key: "E",
-        priority: PRIORITY.event - 10,
-        label: (s) => (atCrew(s) ? `Hand it back to the crew (€${payout("return", held === "wreck")})` : null),
-        run: (s) => {
-          if (!atCrew(s)) return false;
-          settle("return");
-        },
-        at: () => (live() && held ? { x: crewAt[0], y: ctx.world.heightAt(crewAt[0], crewAt[1]), z: crewAt[1] } : null),
-      }),
-    );
-    ctx.onDispose(
-      registerAction({
-        id: "droneShow.sell",
-        key: "E",
-        priority: PRIORITY.event - 10,
-        label: (s) => (atCollector(s) ? `Sell it to the collector (€${payout("sell", held === "wreck")})` : null),
-        run: (s) => {
-          if (!atCollector(s)) return false;
-          settle("sell");
-        },
-        at: () => (live() && held ? { x: collectorAt[0], y: ctx.world.heightAt(collectorAt[0], collectorAt[1]), z: collectorAt[1] } : null),
-      }),
-    );
+    const k = createShow(ctx);
+    ctx.onFrame("afterNpcs", (f) => onFrame(k, f));
+    registerActions(k);
 
     const handle = {
       get phase() {
-        return phase;
+        return k.phase;
       },
       get held() {
-        return held;
+        return k.held;
       },
       get rogue() {
-        return rogue;
+        return k.rogue;
       },
       get collector() {
-        return { x: collectorAt[0], z: collectorAt[1] };
+        return { x: k.collectorAt[0], z: k.collectorAt[1] };
       },
       get time() {
-        return tR;
+        return k.tR;
       },
-      force() {
-        const now = ctx.state().time;
-        claimed = "";
-        reset();
-        forced = {
-          id: `debug:drone:${Math.round(now)}`,
-          kind: "drone",
-          icon: "🛸",
-          title: "",
-          place: "",
-          blurb: "",
-          x: sq[0],
-          z: sq[1],
-          start: now - 1,
-          end: now + 180,
-          announce: -1,
-          surprise: true,
-        };
-        lastMinute = -1;
-      },
+      force: () => forceShow(k),
       skip(t: number) {
-        if (tR !== null) tR += t;
+        if (k.tR !== null) k.tR += t;
       },
     };
     ctx.debug("droneShow", handle);
     ctx.onDispose(() => {
-      reset();
-      ctx.scene.remove(points, crew, collector, drone);
-      geo.dispose();
-      for (const o of [crew, collector, drone]) o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
+      reset(k);
+      ctx.scene.remove(k.points, k.crew, k.collector, k.drone);
+      k.geo.dispose();
+      for (const o of [k.crew, k.collector, k.drone]) o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     });
     return handle;
   },

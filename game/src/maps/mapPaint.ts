@@ -334,30 +334,27 @@ export function paintTile(
   if (z1 > data.half) c.fillRect(0, (data.half - z0) * k, px, px);
 }
 
-export function drawPlaceIcon(c: CanvasRenderingContext2D, kind: PlaceKind, x: number, y: number, r: number, selected = false): void {
-  const lw = Math.max(1, r * 0.2);
-  c.lineCap = "round";
-  c.lineJoin = "round";
-  if (kind === "home") {
-    const R = r * 1.25;
-    c.beginPath();
-    c.moveTo(x, y - R * 1.05);
-    c.lineTo(x + R, y - R * 0.15);
-    c.lineTo(x + R * 0.8, y - R * 0.15);
-    c.lineTo(x + R * 0.8, y + R * 0.9);
-    c.lineTo(x - R * 0.8, y + R * 0.9);
-    c.lineTo(x - R * 0.8, y - R * 0.15);
-    c.lineTo(x - R, y - R * 0.15);
-    c.closePath();
-    c.fillStyle = PLACE_COLOR.home;
-    c.strokeStyle = PAL.ink;
-    c.lineWidth = lw * 1.2;
-    c.fill();
-    c.stroke();
-    c.fillStyle = PAL.ink;
-    c.fillRect(x - R * 0.2, y + R * 0.25, R * 0.4, R * 0.65);
-    return;
-  }
+function drawHomeIcon(c: CanvasRenderingContext2D, x: number, y: number, r: number, lw: number): void {
+  const R = r * 1.25;
+  c.beginPath();
+  c.moveTo(x, y - R * 1.05);
+  c.lineTo(x + R, y - R * 0.15);
+  c.lineTo(x + R * 0.8, y - R * 0.15);
+  c.lineTo(x + R * 0.8, y + R * 0.9);
+  c.lineTo(x - R * 0.8, y + R * 0.9);
+  c.lineTo(x - R * 0.8, y - R * 0.15);
+  c.lineTo(x - R, y - R * 0.15);
+  c.closePath();
+  c.fillStyle = PLACE_COLOR.home;
+  c.strokeStyle = PAL.ink;
+  c.lineWidth = lw * 1.2;
+  c.fill();
+  c.stroke();
+  c.fillStyle = PAL.ink;
+  c.fillRect(x - R * 0.2, y + R * 0.25, R * 0.4, R * 0.65);
+}
+
+function drawPlaceDisc(c: CanvasRenderingContext2D, kind: PlaceKind, x: number, y: number, r: number, lw: number, selected: boolean): void {
   c.beginPath();
   if (kind === "taxi" || kind === "bus") c.rect(x - r * 0.95, y - r * 0.95, r * 1.9, r * 1.9);
   else if (kind === "hop") {
@@ -380,6 +377,9 @@ export function drawPlaceIcon(c: CanvasRenderingContext2D, kind: PlaceKind, x: n
     c.lineWidth = lw;
     c.stroke();
   }
+}
+
+function drawPlaceGlyph(c: CanvasRenderingContext2D, kind: PlaceKind, x: number, y: number, r: number): void {
   const g = r * 0.55;
   c.strokeStyle = "#fff";
   c.fillStyle = "#fff";
@@ -513,6 +513,18 @@ export function drawPlaceIcon(c: CanvasRenderingContext2D, kind: PlaceKind, x: n
       break;
     }
   }
+}
+
+export function drawPlaceIcon(c: CanvasRenderingContext2D, kind: PlaceKind, x: number, y: number, r: number, selected = false): void {
+  const lw = Math.max(1, r * 0.2);
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  if (kind === "home") {
+    drawHomeIcon(c, x, y, r, lw);
+    return;
+  }
+  drawPlaceDisc(c, kind, x, y, r, lw, selected);
+  drawPlaceGlyph(c, kind, x, y, r);
 }
 
 export function drawMe(c: CanvasRenderingContext2D, x: number, y: number, yaw: number, size: number): void {

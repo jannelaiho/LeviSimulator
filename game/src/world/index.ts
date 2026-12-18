@@ -123,26 +123,24 @@ async function reportLoad(message: string, onProgress?: WorldLoadProgress): Prom
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
-export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, onProgress?: WorldLoadProgress): Promise<World & WorldInternals> {
-  const t0 = performance.now();
-  deferredMeshes.drawRange = BUDGET.on ? BUDGET.range : Infinity;
-  await reportLoad("Downloading the map and terrain…", onProgress);
+async function fetchBuffer(file: string): Promise<ArrayBuffer> {
+  const r = await fetch(BASE + file);
+  if (!r.ok) throw new Error("Failed to load " + file);
+  return r.arrayBuffer();
+}
+
+async function fetchWorldAssets() {
   const meta = await fetchJson<WorldMeta>("meta.json");
   const [features, heightBuf, terrainImg, forestBuf] = await Promise.all([
     fetchJson<WorldFeatures>("features.json"),
-    fetch(BASE + meta.heightFile).then((r) => {
-      if (!r.ok) throw new Error("Failed to load " + meta.heightFile);
-      return r.arrayBuffer();
-    }),
+    fetchBuffer(meta.heightFile),
     loadImage(BASE + meta.terrainTexture),
-    fetch(BASE + meta.forestMask).then((r) => {
-      if (!r.ok) throw new Error("Failed to load " + meta.forestMask);
-      return r.arrayBuffer();
-    }),
+    fetchBuffer(meta.forestMask),
   ]);
-  const stationBuildings = stationBuildingIds(features);
-  features.buildings = features.buildings.filter((b) => !stationBuildings.has(b.id));
-  await reportLoad("Preparing the forest…", onProgress);
+  return { meta, features, heightBuf, terrainImg, forestBuf };
+}
+
+async function decodeForest(forestBuf: ArrayBuffer) {
   const forestUrl = URL.createObjectURL(new Blob([forestBuf], { type: "image/png" }));
   const forestImg = await loadImage(forestUrl).finally(() => URL.revokeObjectURL(forestUrl));
   const forestGray = await readGrayPng(new Uint8Array(forestBuf), () => {
@@ -153,10 +151,331 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     for (let i = 0; i < px.length; i++) px[i] = rgba[i * 4];
     return { width: w, height: h, px };
   });
+  return { forestImg, forestGray };
+}
 
+function addSledLighting(hf: Heightfield, glow: GlowMap, lightSources: LightSource[]): void {
+  for (const l of sledLights((x, z) => hf.heightAt(x, z))) {
+    glow.add(l.tx, l.tz, 22, 0.55);
+    lightSources.push({ x: l.x, y: l.y, z: l.z, color: new THREE.Color("#fff1d6"), intensity: 120, distance: 34 });
+  }
+  const f = sledAt(SLED_FIRE.s, SLED_FIRE.u);
+  glow.add(f.x, f.z, 9, 0.6);
+  lightSources.push({ x: f.x, y: hf.heightAt(f.x, f.z) + 0.9, z: f.z, color: new THREE.Color("#ff9a40"), intensity: 90, distance: 14, flicker: true });
+}
+
+function venueNear(features: WorldFeatures, x: number, z: number, maxDist: number): VenueData | null {
+  let best: VenueData | null = null,
+    bd = maxDist * maxDist;
+  for (const v of features.venues) {
+    const d = (v.door[0] - x) ** 2 + (v.door[1] - z) ** 2;
+    if (d <= bd) {
+      bd = d;
+      best = v;
+    }
+  }
+  return best;
+}
+
+function liftNear(features: WorldFeatures, x: number, z: number, maxDist: number): LiftData | null {
+  let best: LiftData | null = null,
+    bd = maxDist * maxDist;
+  for (const l of features.lifts) {
+    const [bx, bz] = l.points[0];
+    const d = (bx - x) ** 2 + (bz - z) ** 2;
+    if (d <= bd) {
+      bd = d;
+      best = l;
+    }
+  }
+  return best;
+}
+
+function worldNormalAt(hf: Heightfield, lifts: Lifts, jumps: SlopeJumps, shapes: SlopeShapes, x: number, z: number, out: THREE.Vector3): THREE.Vector3 {
+  // a station deck is level, so nobody standing on it is pulled down the snow's slope beneath
+  const deck = lifts.deckAt(x, z);
+  if (deck > -Infinity && deck >= hf.heightAt(x, z)) return out.set(0, 1, 0);
+  if (!jumps.near(x, z) && !shapes.near(x, z)) return hf.normalAt(x, z, out);
+  const e = 0.35,
+    H = (a: number, b: number) => hf.heightAt(a, b) + jumps.bump(a, b, true) + shapes.bump(a, b);
+  return out.set(H(x - e, z) - H(x + e, z), 2 * e, H(x, z - e) - H(x, z + e)).normalize();
+}
+
+function worldCollide(queries: WorldQueries, extras: ExtraSolids[], pos: THREE.Vector3, radius: number, feetY?: number, minPost?: number): boolean {
+  let hit = queries.collide(pos, radius, feetY);
+  if (radius <= 3 && collideDyn(pos, radius, feetY, minPost)) {
+    queries.collide(pos, radius, feetY);
+    hit = true;
+  }
+  for (let i = 0; i < extras.length && radius <= 3; i++)
+    if (extras[i].collide(pos, radius, feetY, minPost ?? 0)) {
+      queries.collide(pos, radius, feetY);
+      hit = true;
+    }
+  return hit;
+}
+
+interface StatsParts {
+  forest: Forest;
+  town: Town;
+  pistes: PisteExtras;
+  props: Props;
+  nature: Nature;
+  roadside: Roadside;
+  wallDrifts: WallDrifts;
+  roads: RoadSurface;
+  queries: WorldQueries;
+  features: WorldFeatures;
+  t0: number;
+}
+
+function buildStats(p: StatsParts): WorldStats {
+  return {
+    trees: p.forest.count,
+    buildings: p.features.buildings.length,
+    lamps: p.town.lampCount,
+    floodlights: p.pistes.floodCount,
+    markers: p.pistes.markerCount,
+    loadMs: Math.round(performance.now() - p.t0),
+    treeTypes: { spruce: p.forest.counts[0], tykky: p.forest.counts[1], pine: p.forest.counts[2], birch: p.forest.counts[3] },
+    props: p.props.counts,
+    nature: { ...p.nature.counts, ...p.roadside.counts, wallDrifts: p.wallDrifts.count },
+    roads: p.roads.counts,
+    obstacles: p.queries.obstacleCount,
+    square: p.props.square,
+  };
+}
+
+function buildGround(
+  hf: Heightfield,
+  features: WorldFeatures,
+  renderer: THREE.WebGLRenderer,
+  terrainImg: HTMLImageElement | ImageBitmap,
+  forestImg: HTMLImageElement,
+  half: number,
+) {
+  const tex = new THREE.Texture(TOUCH ? downscale(terrainImg, 2048) : terrainImg);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(quality.tier === "high" ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
+  tex.needsUpdate = true;
+  const terrain = buildTerrain(hf, tex, BUDGET.on ? BUDGET.terrainStep : 2);
+  terrain.uniforms.uSurf.value = buildSurfaceMask(features, half);
+  terrain.uniforms.uLake.value = buildLakeMask(hf);
+  terrain.uniforms.uYard.value = buildYardMask(features, half);
+  const forestTex = new THREE.Texture(forestImg);
+  forestTex.flipY = false;
+  forestTex.needsUpdate = true;
+  terrain.uniforms.uForest.value = forestTex;
+  return terrain;
+}
+
+function buildSlopeFeatures(
+  root: THREE.Group,
+  hf: Heightfield,
+  features: WorldFeatures,
+  queries: WorldQueries,
+  glow: GlowMap,
+  lightSources: LightSource[],
+  lifts: Lifts,
+) {
+  const megas = findMegaJumps(hf, features, (x, z) => !queries.obstacleNear(x, z, 1.5) && !queries.isOnRoad(x, z) && !queries.isOnPath(x, z));
+  const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r), megas);
+  root.add(jumps.group);
+  const shapes = new SlopeShapes(hf, features, jumps, (x, z, r) => queries.obstacleNear(x, z, r) || queries.isOnRoad(x, z) || queries.isOnPath(x, z));
+  root.add(shapes.group);
+  // after the shapes: a pole on a banked turn stands on the bank, not buried in it
+  const pistes = new PisteExtras(
+    (x, z) => hf.heightAt(x, z) + shapes.bump(x, z),
+    features,
+    glow,
+    lightSources,
+    (x, z, r) => lifts.nearDeck(x, z, r),
+  );
+  return { jumps, shapes, pistes };
+}
+
+function addXcSolids(l: ArrayLike<number>, queries: WorldQueries): void {
+  for (let i = 0; i + 4 < l.length; i += 5)
+    l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]);
+}
+
+interface TimeOfDayParts {
+  sky: Sky;
+  pistes: PisteExtras;
+  terrain: ReturnType<typeof buildGround>;
+  town: Town;
+  props: Props;
+  yards: Yards;
+  venueWindows: VenueWindows;
+  tuikku: ReturnType<typeof TuikkuSite.create>;
+  nature: Nature;
+  roadside: Roadside;
+  wallDrifts: WallDrifts;
+  snowfall: Snowfall;
+  plumes: Plumes;
+  lifts: Lifts;
+  xcTracks: XcTracks;
+  forest: Forest;
+  pool: LightPool;
+}
+
+function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
+  return (hours) => {
+    p.sky.setTimeOfDay(hours);
+    p.pistes.updateWeather();
+    const night = 1 - p.sky.twilight;
+    p.terrain.uniforms.uSnowDay.value = p.sky.twilight;
+    // a power cut darkens the buildings, signs and lamp glow only; the sky and the forest keep their light
+    const lit = night * (1 - power.cut);
+    p.town.setNight(lit);
+    p.props.setNight(lit);
+    p.yards.setNight(night);
+    p.venueWindows.setNight(lit);
+    p.tuikku?.setNight(lit);
+    p.nature.setNight(night);
+    p.roadside.setNight(night);
+    p.wallDrifts.setNight(night);
+    p.snowfall.setNight(night);
+    p.plumes.setNight(night);
+    p.lifts.setNight(night);
+    p.xcTracks.setNight(night);
+    setForestNight(p.forest, night);
+    p.terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * lit;
+    p.pool.strength = 0.5 + 0.5 * lit;
+    p.pool.villageNight = lit;
+  };
+}
+
+interface UpdateParts extends TimeOfDayParts {
+  dressing: ForestDressing;
+  roads: RoadSurface;
+  hf: Heightfield;
+  renderer: THREE.WebGLRenderer;
+}
+
+function updateWorld(p: UpdateParts, dt: number, camera: THREE.Camera, liftClock: number | null): void {
+  deferredMeshes.look(camera);
+  p.sky.update(dt, camera);
+  p.lifts.update(dt, liftClock);
+  p.pool.update(dt, camera);
+  p.forest.update(camera, p.sky.fog.far + 300);
+  p.town.update(camera);
+  p.tuikku?.update(camera);
+  p.nature.update(camera);
+  p.dressing.update(camera);
+  p.roadside.update(camera);
+  p.wallDrifts.update(camera);
+  p.roads.update(camera, dt);
+  p.xcTracks.update(dt, camera);
+  updateTerrainDetail(p.terrain.uniforms, p.terrain.detail, p.hf, camera);
+  p.props.update(dt, camera);
+  p.yards.update(camera);
+  const vh = p.renderer.domElement.height;
+  const exposure = THREE.MathUtils.smoothstep(camera.position.y, EXPOSED_FROM, EXPOSED_AT);
+  p.snowfall.update(dt, camera, exposure, vh);
+  p.plumes.update(dt, vh);
+  deferredMeshes.update(camera.position.x, camera.position.z);
+}
+
+function makePlacement(props: Props, queries: WorldQueries, extras: ExtraSolids[]): NonNullable<WorldInternals["placement"]> {
+  const extrasNear = (x: number, z: number, r: number): boolean => {
+    for (let i = 0; i < extras.length; i++) if (extras[i].near(x, z, r)) return true;
+    return false;
+  };
+  return {
+    occHit: (x, z, r) => props.occ.hit(x, z, r) || extrasNear(x, z, r),
+    obstacleNear: (x, z, r) => queries.obstacleNear(x, z, r) || extrasNear(x, z, r),
+    nearBuilding: (x, z, m) => queries.nearBuilding(x, z, m),
+    roadEdge: (x, z) => queries.nearestRoad(x, z)?.edge ?? Infinity,
+    addBox: (x, z, hw, hd, yaw, h, ck) => queries.addBox(x, z, hw, hd, yaw, h, ck),
+  };
+}
+
+function scheduleSnowBanks(hf: Heightfield, groups: THREE.Object3D[]): SnowBankField {
+  const bankField = new SnowBankField(hf, groups);
+  runIdle(() => {
+    if (!bankField.build(performance.now() + 3)) return false;
+    console.info("[world] snowbanks", { tiles: bankField.tileCount, tris: bankField.tris, ms: Math.round(bankField.buildMs) });
+  });
+  return bankField;
+}
+
+function addSiteAvoidance(root: THREE.Group, features: WorldFeatures, props: Props, tuikku: ReturnType<typeof TuikkuSite.create>): void {
+  props.avoid.push(...tourSites(features).clear);
+  if (tuikku) {
+    props.avoid.push(...tuikku.clear);
+    root.add(tuikku.group);
+  }
+  props.avoid.push(...sledClear());
+}
+
+function buildForestLayer(
+  root: THREE.Group,
+  hf: Heightfield,
+  features: WorldFeatures,
+  queries: WorldQueries,
+  forestImg: HTMLImageElement,
+  town: Town,
+  props: Props,
+  tuikku: ReturnType<typeof TuikkuSite.create>,
+  terrain: ReturnType<typeof buildGround>,
+) {
+  const forest = new Forest(hf, features, forestImg, props.avoid);
+  props.drawSlopeMap(forest.densityAt);
+  tuikku?.setForest(forest.densityAt, hf, features);
+  terrain.uniforms.uForestGain.value = forest.maskGain;
+  const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
+  const dressing = new ForestDressing(hf, queries, forest, features);
+  root.add(dressing.group);
+  const roadside = new Roadside(hf, features, queries);
+  const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms);
+  root.add(wallDrifts.group);
+  const bankField = scheduleSnowBanks(hf, [props.group, wallDrifts.group]);
+  root.add(roadside.group);
+  forest.isBlocked = () => false;
+  return { forest, nature, dressing, roadside, wallDrifts, bankField };
+}
+
+function configureRenderer(renderer: THREE.WebGLRenderer): void {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+}
+
+function buildVillageLayer(
+  hf: Heightfield,
+  features: WorldFeatures,
+  queries: WorldQueries,
+  town: Town,
+  glow: GlowMap,
+  lightSources: LightSource[],
+  terrain: ReturnType<typeof buildGround>,
+  keepClear: KeepClear,
+  tuikku: ReturnType<typeof TuikkuSite.create>,
+  xcTracks: XcTracks,
+) {
+  const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms, keepClear);
+  terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26);
+  // the cabin yards are dressed first: without this a prop can land on a terrace chair at the Tuikku site
+  if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
+  const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
+  props.finishOpenYards();
+  const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+  for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT);
+  return { props, yards, roads };
+}
+
+export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, onProgress?: WorldLoadProgress): Promise<World & WorldInternals> {
+  const t0 = performance.now();
+  deferredMeshes.drawRange = BUDGET.on ? BUDGET.range : Infinity;
+  await reportLoad("Downloading the map and terrain…", onProgress);
+  const { meta, features, heightBuf, terrainImg, forestBuf } = await fetchWorldAssets();
+  const stationBuildings = stationBuildingIds(features);
+  features.buildings = features.buildings.filter((b) => !stationBuildings.has(b.id));
+  await reportLoad("Preparing the forest…", onProgress);
+  const { forestImg, forestGray } = await decodeForest(forestBuf);
+
+  configureRenderer(renderer);
 
   await reportLoad("Building the fell…", onProgress);
   const root = new THREE.Group();
@@ -166,19 +485,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const hf = new Heightfield(meta, heightBuf);
   const half = meta.size / 2;
 
-  const tex = new THREE.Texture(TOUCH ? downscale(terrainImg, 2048) : terrainImg);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(quality.tier === "high" ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
-  tex.needsUpdate = true;
-  const terrain = buildTerrain(hf, tex, BUDGET.on ? BUDGET.terrainStep : 2);
+  const terrain = buildGround(hf, features, renderer, terrainImg, forestImg, half);
   root.add(terrain.mesh, terrain.detail);
-  terrain.uniforms.uSurf.value = buildSurfaceMask(features, half);
-  terrain.uniforms.uLake.value = buildLakeMask(hf);
-  terrain.uniforms.uYard.value = buildYardMask(features, half);
-  const forestTex = new THREE.Texture(forestImg);
-  forestTex.flipY = false;
-  forestTex.needsUpdate = true;
-  terrain.uniforms.uForest.value = forestTex;
 
   const queries = new WorldQueries(features, half);
   queries.groundAt = (x, z) => hf.heightAt(x, z);
@@ -196,66 +504,19 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const lifts = new Lifts(hf, features, glow, lightSources);
   const xcTracks = new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   root.add(xcTracks.group);
-  for (let i = 0, l = xcTracks.solids; i + 4 < l.length; i += 5)
-    l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]);
+  addXcSolids(xcTracks.solids, queries);
   setOpenYardForest(forestGray, half);
   const keepClear = new KeepClear();
   keepClear.doors(town.doors, features.venues);
   await reportLoad("Placing village details…", onProgress);
-  const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms, keepClear);
-  terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26);
-  // the cabin yards are dressed first: without this a prop can land on a terrace chair at the Tuikku site
-  if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
-  const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
-  props.finishOpenYards();
-  const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT);
+  const { props, yards, roads } = buildVillageLayer(hf, features, queries, town, glow, lightSources, terrain, keepClear, tuikku, xcTracks);
   const venueWindows = new VenueWindows(town, features.venues);
-  const megas = findMegaJumps(hf, features, (x, z) => !queries.obstacleNear(x, z, 1.5) && !queries.isOnRoad(x, z) && !queries.isOnPath(x, z));
-  const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r), megas);
-  root.add(jumps.group);
-  const shapes = new SlopeShapes(hf, features, jumps, (x, z, r) => queries.obstacleNear(x, z, r) || queries.isOnRoad(x, z) || queries.isOnPath(x, z));
-  root.add(shapes.group);
-  // after the shapes: a pole on a banked turn stands on the bank, not buried in it
-  const pistes = new PisteExtras(
-    (x, z) => hf.heightAt(x, z) + shapes.bump(x, z),
-    features,
-    glow,
-    lightSources,
-    (x, z, r) => lifts.nearDeck(x, z, r),
-  );
+  const { jumps, shapes, pistes } = buildSlopeFeatures(root, hf, features, queries, glow, lightSources, lifts);
   root.add(venueWindows.group);
-  props.avoid.push(...tourSites(features).clear);
-  if (tuikku) {
-    props.avoid.push(...tuikku.clear);
-    root.add(tuikku.group);
-  }
-  props.avoid.push(...sledClear());
-  for (const l of sledLights((x, z) => hf.heightAt(x, z))) {
-    glow.add(l.tx, l.tz, 22, 0.55);
-    lightSources.push({ x: l.x, y: l.y, z: l.z, color: new THREE.Color("#fff1d6"), intensity: 120, distance: 34 });
-  }
-  const f = sledAt(SLED_FIRE.s, SLED_FIRE.u);
-  glow.add(f.x, f.z, 9, 0.6);
-  lightSources.push({ x: f.x, y: hf.heightAt(f.x, f.z) + 0.9, z: f.z, color: new THREE.Color("#ff9a40"), intensity: 90, distance: 14, flicker: true });
+  addSiteAvoidance(root, features, props, tuikku);
+  addSledLighting(hf, glow, lightSources);
   await reportLoad("Planting the forest…", onProgress);
-  const forest = new Forest(hf, features, forestImg, props.avoid);
-  props.drawSlopeMap(forest.densityAt);
-  tuikku?.setForest(forest.densityAt, hf, features);
-  terrain.uniforms.uForestGain.value = forest.maskGain;
-  const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
-  const dressing = new ForestDressing(hf, queries, forest, features);
-  root.add(dressing.group);
-  const roadside = new Roadside(hf, features, queries);
-  const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms);
-  root.add(wallDrifts.group);
-  const bankField = new SnowBankField(hf, [props.group, wallDrifts.group]);
-  runIdle(() => {
-    if (!bankField.build(performance.now() + 3)) return false;
-    console.info("[world] snowbanks", { tiles: bankField.tileCount, tris: bankField.tris, ms: Math.round(bankField.buildMs) });
-  });
-  root.add(roadside.group);
-  forest.isBlocked = () => false;
+  const { forest, nature, dressing, roadside, wallDrifts, bankField } = buildForestLayer(root, hf, features, queries, forestImg, town, props, tuikku, terrain);
   const snowfall = new Snowfall();
   const plumes = new Plumes(town.chimneys, props.sprays);
   root.add(town.group, lifts.group, pistes.group, props.group, yards.group, forest.group, nature.group, roads.group, snowfall.points, plumes.group);
@@ -271,77 +532,34 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z)));
   const pool = new LightPool(scene, lightSources, 8);
   const extras: ExtraSolids[] = [];
-  const extrasNear = (x: number, z: number, r: number): boolean => {
-    for (let i = 0; i < extras.length; i++) if (extras[i].near(x, z, r)) return true;
-    return false;
-  };
 
-  const venueNear = (x: number, z: number, maxDist: number): VenueData | null => {
-    let best: VenueData | null = null,
-      bd = maxDist * maxDist;
-    for (const v of features.venues) {
-      const d = (v.door[0] - x) ** 2 + (v.door[1] - z) ** 2;
-      if (d <= bd) {
-        bd = d;
-        best = v;
-      }
-    }
-    return best;
+  const parts: UpdateParts = {
+    pistes,
+    venueWindows,
+    sky,
+    lifts,
+    pool,
+    forest,
+    town,
+    tuikku,
+    nature,
+    dressing,
+    roadside,
+    wallDrifts,
+    roads,
+    xcTracks,
+    terrain,
+    hf,
+    props,
+    yards,
+    renderer,
+    snowfall,
+    plumes,
   };
-  const liftNear = (x: number, z: number, maxDist: number): LiftData | null => {
-    let best: LiftData | null = null,
-      bd = maxDist * maxDist;
-    for (const l of features.lifts) {
-      const [bx, bz] = l.points[0];
-      const d = (bx - x) ** 2 + (bz - z) ** 2;
-      if (d <= bd) {
-        bd = d;
-        best = l;
-      }
-    }
-    return best;
-  };
-
-  const setTimeOfDay = (hours: number) => {
-    sky.setTimeOfDay(hours);
-    pistes.updateWeather();
-    const night = 1 - sky.twilight;
-    terrain.uniforms.uSnowDay.value = sky.twilight;
-    // a power cut darkens the buildings, signs and lamp glow only; the sky and the forest keep their light
-    const lit = night * (1 - power.cut);
-    town.setNight(lit);
-    props.setNight(lit);
-    yards.setNight(night);
-    venueWindows.setNight(lit);
-    tuikku?.setNight(lit);
-    nature.setNight(night);
-    roadside.setNight(night);
-    wallDrifts.setNight(night);
-    snowfall.setNight(night);
-    plumes.setNight(night);
-    lifts.setNight(night);
-    xcTracks.setNight(night);
-    setForestNight(forest, night);
-    terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * lit;
-    pool.strength = 0.5 + 0.5 * lit;
-    pool.villageNight = lit;
-  };
+  const setTimeOfDay = makeSetTimeOfDay(parts);
   setTimeOfDay(20);
 
-  const stats: WorldStats = {
-    trees: forest.count,
-    buildings: features.buildings.length,
-    lamps: town.lampCount,
-    floodlights: pistes.floodCount,
-    markers: pistes.markerCount,
-    loadMs: Math.round(performance.now() - t0),
-    treeTypes: { spruce: forest.counts[0], tykky: forest.counts[1], pine: forest.counts[2], birch: forest.counts[3] },
-    props: props.counts,
-    nature: { ...nature.counts, ...roadside.counts, wallDrifts: wallDrifts.count },
-    roads: roads.counts,
-    obstacles: queries.obstacleCount,
-    square: props.square,
-  };
+  const stats = buildStats({ forest, town, pistes, props, nature, roadside, wallDrifts, roads, queries, features, t0 });
   console.info("[world] loaded", stats);
 
   return {
@@ -354,31 +572,11 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     heightAt: (x, z) => Math.max(hf.heightAt(x, z) + jumps.bump(x, z) + shapes.bump(x, z) + roads.deck.at(x, z), lifts.deckAt(x, z)),
     roadDeckAt: (x, z) => roads.deck.at(x, z),
     forestDensityAt: (x, z) => forest.densityAt(x, z),
-    normalAt: (x, z, out) => {
-      // a station deck is level, so nobody standing on it is pulled down the snow's slope beneath
-      const deck = lifts.deckAt(x, z);
-      if (deck > -Infinity && deck >= hf.heightAt(x, z)) return out.set(0, 1, 0);
-      if (!jumps.near(x, z) && !shapes.near(x, z)) return hf.normalAt(x, z, out);
-      const e = 0.35,
-        H = (a: number, b: number) => hf.heightAt(a, b) + jumps.bump(a, b, true) + shapes.bump(a, b);
-      return out.set(H(x - e, z) - H(x + e, z), 2 * e, H(x, z - e) - H(x, z + e)).normalize();
-    },
+    normalAt: (x, z, out) => worldNormalAt(hf, lifts, jumps, shapes, x, z, out),
     pisteAt: (x, z) => queries.pisteAt(x, z),
     isOnRoad: (x, z) => queries.isOnRoad(x, z),
     isOnPath: (x, z) => queries.isOnPath(x, z),
-    collide: (pos, radius, feetY?: number, minPost?: number) => {
-      let hit = queries.collide(pos, radius, feetY);
-      if (radius <= 3 && collideDyn(pos, radius, feetY, minPost)) {
-        queries.collide(pos, radius, feetY);
-        hit = true;
-      }
-      for (let i = 0; i < extras.length && radius <= 3; i++)
-        if (extras[i].collide(pos, radius, feetY, minPost ?? 0)) {
-          queries.collide(pos, radius, feetY);
-          hit = true;
-        }
-      return hit;
-    },
+    collide: (pos, radius, feetY?: number, minPost?: number) => worldCollide(queries, extras, pos, radius, feetY, minPost),
     snowBankAt: (x, z) => {
       const d = bankField.depthAt(x, z);
       return d > 0 ? Math.max(0, d - roads.deck.at(x, z)) : 0;
@@ -395,16 +593,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     addSolids: (solids) => void extras.push(solids),
     snowBanks: bankField,
     xcTracks,
-    placement: {
-      occHit: (x, z, r) => props.occ.hit(x, z, r) || extrasNear(x, z, r),
-      obstacleNear: (x, z, r) => queries.obstacleNear(x, z, r) || extrasNear(x, z, r),
-      nearBuilding: (x, z, m) => queries.nearBuilding(x, z, m),
-      roadEdge: (x, z) => queries.nearestRoad(x, z)?.edge ?? Infinity,
-      addBox: (x, z, hw, hd, yaw, h, ck) => queries.addBox(x, z, hw, hd, yaw, h, ck),
-    },
+    placement: makePlacement(props, queries, extras),
     shotBlocked: (x, z, h) => queries.shotBlocked(x, z, h),
-    venueNear,
-    liftNear,
+    venueNear: (x, z, maxDist) => venueNear(features, x, z, maxDist),
+    liftNear: (x, z, maxDist) => liftNear(features, x, z, maxDist),
     liftPath: (lift) => lifts.path(lift),
     setTimeOfDay,
     buildDeferred: () => {
@@ -416,27 +608,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     },
     stallLift: (id) => lifts.stall(id),
     update(dt, camera) {
-      deferredMeshes.look(camera);
-      sky.update(dt, camera);
-      lifts.update(dt, liftClock);
-      pool.update(dt, camera);
-      forest.update(camera, sky.fog.far + 300);
-      town.update(camera);
-      tuikku?.update(camera);
-      nature.update(camera);
-      dressing.update(camera);
-      roadside.update(camera);
-      wallDrifts.update(camera);
-      roads.update(camera, dt);
-      xcTracks.update(dt, camera);
-      updateTerrainDetail(terrain.uniforms, terrain.detail, hf, camera);
-      props.update(dt, camera);
-      yards.update(camera);
-      const vh = renderer.domElement.height;
-      const exposure = THREE.MathUtils.smoothstep(camera.position.y, EXPOSED_FROM, EXPOSED_AT);
-      snowfall.update(dt, camera, exposure, vh);
-      plumes.update(dt, vh);
-      deferredMeshes.update(camera.position.x, camera.position.z);
+      updateWorld(parts, dt, camera, liftClock);
     },
   };
 }

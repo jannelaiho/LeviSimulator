@@ -42,51 +42,51 @@ export interface StreetStats {
   hash: number;
 }
 
-export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorInfo[], bays: { x: number; z: number }[] = []): StreetStats {
-  const t0 = performance.now();
-  const stats: StreetStats = { res: 0, junctions: 0, crossings: 0, busBays: 0, doors: 0, ms: 0, hash: 0 };
-  if (typeof document === "undefined") return stats;
-  const RES = quality.tier === "low" || LOW_END ? WEAR_RES_LOW : WEAR_RES;
-  const s = RES / WEAR_SIZE;
-  const X = (x: number) => (x - WEAR_X0) * s,
-    Z = (z: number) => (z - WEAR_Z0) * s;
-  const inBox = inWearBox;
-  const mk = () => {
-    const c = document.createElement("canvas");
-    c.width = c.height = RES;
-    const x = c.getContext("2d", { willReadFrequently: true })!;
-    x.fillStyle = "#000";
-    x.fillRect(0, 0, RES, RES);
-    x.lineCap = x.lineJoin = "round";
-    return { c, x };
-  };
-  const A = mk(),
-    T = mk();
-  const a = A.x,
-    t = T.x;
-  const roadKinds = new Set(["main", "street", "service"]);
-  const isRoad = (k: string) => roadKinds.has(k);
-  const deg = new Float32Array(f.roads.length);
-  const junc: { x: number; z: number; w: number; owner: number; end: 0 | 1 }[] = [];
+interface WearPainter {
+  a: CanvasRenderingContext2D;
+  t: CanvasRenderingContext2D;
+  s: number;
+  X: (x: number) => number;
+  Z: (z: number) => number;
+}
 
+type Junction = { x: number; z: number; w: number; owner: number; end: 0 | 1 };
+
+const ROAD_KINDS = new Set(["main", "street", "service"]);
+
+function makeWearCanvas(RES: number) {
+  const c = document.createElement("canvas");
+  c.width = c.height = RES;
+  const x = c.getContext("2d", { willReadFrequently: true })!;
+  x.fillStyle = "#000";
+  x.fillRect(0, 0, RES, RES);
+  x.lineCap = x.lineJoin = "round";
+  return { c, x };
+}
+
+function findJunctions(f: WorldFeatures, q: WorldQueries, deg: Float32Array): Junction[] {
+  const junc: Junction[] = [];
   f.roads.forEach((r, i) => {
-    if (!isRoad(r.kind) || r.points.length < 2) return;
+    if (!ROAD_KINDS.has(r.kind) || r.points.length < 2) return;
     for (const end of [0, 1] as const) {
       const p = end ? r.points[r.points.length - 1] : r.points[0];
-      if (!inBox(p[0], p[1], 40)) continue;
-      const hit = q.nearestRoad(p[0], p[1], i, roadKinds);
+      if (!inWearBox(p[0], p[1], 40)) continue;
+      const hit = q.nearestRoad(p[0], p[1], i, ROAD_KINDS);
       if (!hit || hit.edge > 1.5) continue;
       deg[i]++;
       deg[hit.owner]++;
       junc.push({ x: p[0], z: p[1], w: Math.max(r.width, hit.width), owner: i, end });
     }
   });
-  stats.junctions = junc.length;
+  return junc;
+}
 
+function paintTraffic(w: WearPainter, f: WorldFeatures, deg: Float32Array): void {
+  const { t, s, X, Z } = w;
   t.globalCompositeOperation = "lighten";
   f.roads.forEach((r, i) => {
-    if (!isRoad(r.kind) || r.points.length < 2) return;
-    if (!r.points.some(([x, z]) => inBox(x, z, 20))) return;
+    if (!ROAD_KINDS.has(r.kind) || r.points.length < 2) return;
+    if (!r.points.some(([x, z]) => inWearBox(x, z, 20))) return;
     let d = 1e9;
     for (const [x, z] of r.points) d = Math.min(d, Math.hypot(x - VILLAGE_X, z - VILLAGE_Z));
     const tr = roadTraffic(r.kind, d, deg[i], r.id);
@@ -97,21 +97,26 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
     r.points.forEach(([x, z], k) => (k ? t.lineTo(X(x), Z(z)) : t.moveTo(X(x), Z(z))));
     t.stroke();
   });
+}
 
+function wearBlob(w: WearPainter, x: number, z: number, r: number, rv: number, bv: number): void {
+  const { a, s, X, Z } = w;
+  const px = X(x),
+    pz = Z(z),
+    rr = Math.max(1.5, r * s);
+  const g = a.createRadialGradient(px, pz, 0, px, pz, rr);
+  g.addColorStop(0, `rgb(${rv},0,${bv})`);
+  g.addColorStop(0.5, `rgb(${Math.round(rv * 0.6)},0,${Math.round(bv * 0.6)})`);
+  g.addColorStop(1, "rgb(0,0,0)");
+  a.fillStyle = g;
+  a.fillRect(px - rr, pz - rr, rr * 2, rr * 2);
+}
+
+function paintStops(w: WearPainter, f: WorldFeatures, q: WorldQueries, doors: DoorInfo[], junc: Junction[], stats: StreetStats): void {
+  const { a, s, X, Z } = w;
   a.globalCompositeOperation = "lighter";
-  const blob = (x: number, z: number, r: number, rv: number, bv: number) => {
-    const px = X(x),
-      pz = Z(z),
-      rr = Math.max(1.5, r * s);
-    const g = a.createRadialGradient(px, pz, 0, px, pz, rr);
-    g.addColorStop(0, `rgb(${rv},0,${bv})`);
-    g.addColorStop(0.5, `rgb(${Math.round(rv * 0.6)},0,${Math.round(bv * 0.6)})`);
-    g.addColorStop(1, "rgb(0,0,0)");
-    a.fillStyle = g;
-    a.fillRect(px - rr, pz - rr, rr * 2, rr * 2);
-  };
   for (const j of junc) {
-    blob(j.x, j.z, j.w + 7, 190, 0);
+    wearBlob(w, j.x, j.z, j.w + 7, 190, 0);
     const seq = f.roads[j.owner].points;
     const line = brakingLine(seq, j.end);
     const p0 = line[0];
@@ -126,18 +131,21 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
     a.stroke();
   }
   for (const st of f.busStops ?? []) {
-    if (!inBox(st.x, st.z)) continue;
-    const bay = roadBeside(q, st.x, st.z, roadKinds);
+    if (!inWearBox(st.x, st.z)) continue;
+    const bay = roadBeside(q, st.x, st.z, ROAD_KINDS);
     if (!bay) continue;
-    blob(bay[0], bay[1], 10, 170, 70);
+    wearBlob(w, bay[0], bay[1], 10, 170, 70);
     stats.busBays++;
   }
   for (const d of doors) {
-    if (!d.venue || !inBox(d.x, d.z)) continue;
-    blob(d.x + d.nx * 1.5, d.z + d.nz * 1.5, 4.5, 60, 170);
+    if (!d.venue || !inWearBox(d.x, d.z)) continue;
+    wearBlob(w, d.x + d.nx * 1.5, d.z + d.nz * 1.5, 4.5, 60, 170);
     stats.doors++;
   }
+}
 
+function paintCrossings(w: WearPainter, f: WorldFeatures, q: WorldQueries): [number, number][] {
+  const { a, X, Z } = w;
   a.globalCompositeOperation = "lighten";
   const crossKinds = new Set(["main", "street"]);
   const cross: [number, number][] = [];
@@ -147,7 +155,7 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
       const [ax, az] = r.points[k - 1],
         [bx, bz] = r.points[k];
       const l = Math.hypot(bx - ax, bz - az);
-      if (l < 0.5 || !inBox(ax, az, 10)) continue;
+      if (l < 0.5 || !inWearBox(ax, az, 10)) continue;
       const dx = (bx - ax) / l,
         dz = (bz - az) / l;
       for (let m = 0; m <= l; m += 1) {
@@ -183,8 +191,10 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
       }
     }
   });
-  stats.crossings = cross.length;
+  return cross;
+}
 
+function packWear(a: CanvasRenderingContext2D, t: CanvasRenderingContext2D, RES: number): Uint8Array {
   const ad = a.getImageData(0, 0, RES, RES).data,
     td = t.getImageData(0, 0, RES, RES).data;
   const out = new Uint8Array(RES * RES * 4);
@@ -194,10 +204,10 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
     out[i * 4 + 2] = ad[i * 4 + 2];
     out[i * 4 + 3] = td[i * 4];
   }
-  A.c.width = A.c.height = T.c.width = T.c.height = 1;
-  let h = 2166136261;
-  for (let i = 0; i < out.length; i += 7) h = Math.imul(h ^ out[i], 16777619);
-  stats.hash = h >>> 0;
+  return out;
+}
+
+function installWearTexture(out: Uint8Array, RES: number): void {
   const tex = new THREE.DataTexture(out, RES, RES, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -206,6 +216,31 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   tex.needsUpdate = true;
   streetUniforms.uStreetWear.value = tex;
   streetUniforms.uStreetBox.value.w = 1;
+}
+
+export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorInfo[], bays: { x: number; z: number }[] = []): StreetStats {
+  const t0 = performance.now();
+  const stats: StreetStats = { res: 0, junctions: 0, crossings: 0, busBays: 0, doors: 0, ms: 0, hash: 0 };
+  if (typeof document === "undefined") return stats;
+  const RES = quality.tier === "low" || LOW_END ? WEAR_RES_LOW : WEAR_RES;
+  const s = RES / WEAR_SIZE;
+  const A = makeWearCanvas(RES),
+    T = makeWearCanvas(RES);
+  const w: WearPainter = { a: A.x, t: T.x, s, X: (x) => (x - WEAR_X0) * s, Z: (z) => (z - WEAR_Z0) * s };
+  const deg = new Float32Array(f.roads.length);
+  const junc = findJunctions(f, q, deg);
+  stats.junctions = junc.length;
+  paintTraffic(w, f, deg);
+  paintStops(w, f, q, doors, junc, stats);
+  const cross = paintCrossings(w, f, q);
+  stats.crossings = cross.length;
+
+  const out = packWear(w.a, w.t, RES);
+  A.c.width = A.c.height = T.c.width = T.c.height = 1;
+  let h = 2166136261;
+  for (let i = 0; i < out.length; i += 7) h = Math.imul(h ^ out[i], 16777619);
+  stats.hash = h >>> 0;
+  installWearTexture(out, RES);
   stats.ms = Math.round(performance.now() - t0);
   stats.res = RES;
   const debug = import.meta.env?.DEV || (typeof location !== "undefined" && location.search.includes("debug"));
@@ -215,8 +250,8 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
       uniforms: streetUniforms,
       crossings: cross,
       junctions: junc.map((j) => [j.x, j.z]),
-      bus: (f.busStops ?? []).filter((st) => inBox(st.x, st.z)).map((st) => [st.x, st.z]),
-      bays: bays.filter((b) => inBox(b.x, b.z)).map((b) => [b.x, b.z]),
+      bus: (f.busStops ?? []).filter((st) => inWearBox(st.x, st.z)).map((st) => [st.x, st.z]),
+      bays: bays.filter((b) => inWearBox(b.x, b.z)).map((b) => [b.x, b.z]),
     };
   return stats;
 }

@@ -708,9 +708,7 @@ function yardPosts(name: string, proto: Proto, x: number, z: number, yaw: number
 const SHED_PAINT = ["#8a2a1e", "#7a2c20", "#5b3a24", "#c9a24a", "#6d6f73", "#4f5d6e", "#8a2a1e"];
 const BRIGHT = ["#d12a2a", "#1f5fd1", "#2bb673", "#ff8a00", "#e83a8a", "#f2c200"];
 
-function buildItems() {
-  const bushLights = [1, 2, 3, 4].map((s) => bushLightsProto(s, s % 2 === 0));
-  const it = (o: Item) => o;
+function fixtureItems(it: (o: Item) => Item) {
   return {
     woodpile: it({
       name: "woodpiles",
@@ -760,6 +758,12 @@ function buildItems() {
       align: true,
       far: true,
     }),
+  };
+}
+
+function freeItems(it: (o: Item) => Item) {
+  const bushLights = [1, 2, 3, 4].map((s) => bushLightsProto(s, s % 2 === 0));
+  return {
     tarpSled: it({
       name: "tarpedSnowmobiles",
       mode: "free",
@@ -812,6 +816,11 @@ function buildItems() {
     snowman: it({ name: "snowmen", mode: "free", r: 0.8, protos: [snowmanProto()], paints: BRIGHT, solid: 0.45, ch: 1.6 }),
     snowFort: it({ name: "snowForts", mode: "free", r: 1.6, protos: [snowFortProto()] }),
     grill: it({ name: "grills", mode: "free", r: 0.6, protos: [grillProto()], solid: 0.35 }),
+  };
+}
+
+function streetItems(it: (o: Item) => Item) {
+  return {
     mailbox: it({ name: "mailboxes", mode: "road", r: 0.4, protos: [mailboxProto(1)], paints: ["#2f6b3a", "#a32a22", "#8a9096", "#1f3f6e"] }),
     mailboxes: it({ name: "mailboxRacks", mode: "road", r: 1.2, protos: [mailboxProto(3), mailboxProto(4), mailboxProto(5)] }),
     laundry: it({ name: "clotheslines", mode: "back", r: 2.3, protos: [laundryProto(1), laundryProto(2), laundryProto(3)], align: true }),
@@ -866,7 +875,45 @@ function buildItems() {
     pallets: it({ name: "palletStacks", mode: "free", r: 0.9, protos: [palletsProto()], solid: 0.7, ch: 1.0 }),
   };
 }
+
+function buildItems() {
+  const it = (o: Item) => o;
+  return { ...fixtureItems(it), ...freeItems(it), ...streetItems(it) };
+}
 type Items = ReturnType<typeof buildItems>;
+type DressEdge = { ax: number; az: number; ux: number; uz: number; nx: number; nz: number; len: number };
+
+interface DressRoll {
+  proto: Proto;
+  paint: THREE.Color | null;
+  gi: number;
+  jitter: number;
+}
+
+interface DressSite {
+  kind: BuildingKind;
+  ground: number;
+  height: number;
+  doorAt: DoorInfo | null;
+  pickEdge(minLen: number, back: boolean): DressEdge | null;
+}
+
+function dressEdges(pts: Pt[]): { edges: DressEdge[]; total: number } {
+  const edges: DressEdge[] = [];
+  let total = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, az] = pts[i],
+      [bx0, bz0] = pts[(i + 1) % pts.length];
+    const len = Math.hypot(bx0 - ax, bz0 - az);
+    if (len < 1.5) continue;
+    const ux = (bx0 - ax) / len,
+      uz = (bz0 - az) / len;
+    edges.push({ ax, az, ux, uz, nx: -uz, nz: ux, len });
+    total += len;
+  }
+  return { edges, total };
+}
+
 type ItemKey = keyof Items;
 
 const TABLE: Record<BuildingKind, [ItemKey, number, number][]> = {
@@ -1115,21 +1162,44 @@ export class Yards {
     const fr = footprintRange(pts, this.hf);
     const ground = Math.min(fr.high, fr.low + 2.5) + 0.45;
     const height = Math.max(2.6, b.height || b.levels * 3 || 3);
-    const edges: { ax: number; az: number; ux: number; uz: number; nx: number; nz: number; len: number }[] = [];
-    let total = 0;
-    for (let i = 0; i < pts.length; i++) {
-      const [ax, az] = pts[i],
-        [bx0, bz0] = pts[(i + 1) % pts.length];
-      const len = Math.hypot(bx0 - ax, bz0 - az);
-      if (len < 1.5) continue;
-      const ux = (bx0 - ax) / len,
-        uz = (bz0 - az) / len;
-      edges.push({ ax, az, ux, uz, nx: -uz, nz: ux, len });
-      total += len;
-    }
+    const { edges, total } = dressEdges(pts);
     if (!edges.length) return;
-    let dnx = 0,
-      dnz = 0;
+    const doorAt = this.doorFor(pts);
+    const dnx = doorAt ? doorAt.nx : 0,
+      dnz = doorAt ? doorAt.nz : 0;
+    const pickEdge = (minLen: number, back: boolean) => {
+      for (let tries = 0; tries < 4; tries++) {
+        let t = r() * total;
+        for (const e of edges) {
+          if ((t -= e.len) > 0) continue;
+          if (e.len < minLen) break;
+          if (back && doorAt && e.nx * dnx + e.nz * dnz > 0.6) break;
+          return e;
+        }
+      }
+      return null;
+    };
+    const site: DressSite = { kind, ground, height, doorAt, pickEdge };
+
+    for (const [key, p, max] of TABLE[kind]) {
+      const item = items[key];
+      for (let n = 0; n < max; n++) {
+        if (r() >= p) continue;
+        const pi = Math.floor(r() * item.protos.length);
+        const proto = item.protos[pi];
+        const paint = item.paints ? this.col.set(item.paints[Math.floor(r() * item.paints.length)]).clone() : null;
+        let gi = item.glow ? Math.floor(r() * item.glow.length) : 0;
+        if (item.glowMatch) gi = pi;
+        if (item.glowOnly !== undefined && pi !== item.glowOnly) gi = -1;
+        const roll: DressRoll = { proto, paint, gi, jitter: r() };
+        if (item.mode === "door") this.dressDoor(item, roll, site);
+        else if (item.mode === "road") this.dressRoad(item, roll, site);
+        else this.dressEdge(item, roll, site, r);
+      }
+    }
+  }
+
+  private doorFor(pts: Pt[]): DoorInfo | null {
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length,
       cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
     let doorAt: DoorInfo | null = null,
@@ -1147,123 +1217,102 @@ export class Yards {
             }
           }
       }
-    if (doorAt) {
-      dnx = doorAt.nx;
-      dnz = doorAt.nz;
+    return doorAt;
+  }
+
+  private dressDoor(item: Item, roll: DressRoll, site: DressSite): void {
+    const { proto, paint, gi, jitter } = roll;
+    const { doorAt, kind } = site;
+    if (!doorAt || (doorAt.venue && kind !== "hotel")) return;
+    const d = doorAt;
+    const tx = -d.nz,
+      tz = d.nx;
+    const out = 2.3 + jitter * 0.8;
+    let ok = false;
+    for (const s of [-1.5, 1.5]) {
+      const x = d.x + tx * s * (d.venue ? 1.6 : 1) + d.nx * out,
+        z = d.z + tz * s * (d.venue ? 1.6 : 1) + d.nz * out;
+      if (this.q.nearBuilding(x, z, 0.4) || this.q.isOnRoad(x, z) || this.occ.hit(x, z, 0.2)) continue;
+      this.put(item, proto, x, z, jitter * 6, paint, gi);
+      ok = true;
     }
+    if (ok) this.count(item.name, 2);
+  }
 
-    const pickEdge = (minLen: number, back: boolean) => {
-      for (let tries = 0; tries < 4; tries++) {
-        let t = r() * total;
-        for (const e of edges) {
-          if ((t -= e.len) > 0) continue;
-          if (e.len < minLen) break;
-          if (back && doorAt && e.nx * dnx + e.nz * dnz > 0.6) break;
-          return e;
-        }
-      }
-      return null;
-    };
+  private dressRoad(item: Item, roll: DressRoll, site: DressSite): void {
+    const { proto, paint, gi, jitter } = roll;
+    const { doorAt } = site;
+    if (!doorAt) return;
+    const d = doorAt;
+    const tx = -d.nz,
+      tz = d.nx;
+    const side = jitter < 0.5 ? -1 : 1;
+    for (let k = 3; k < 26; k += 0.75) {
+      const x = d.x + d.nx * k + tx * side * (1.6 + item.r),
+        z = d.z + d.nz * k + tz * side * (1.6 + item.r);
+      const rd = this.q.nearestRoad(x, z);
+      if (!rd || rd.edge > 2.2) continue;
+      if (rd.edge < 0.6 || this.q.nearBuilding(x, z, 1) || this.occ.hit(x, z, item.r) || this.q.obstacleNear(x, z, item.r)) break;
+      this.put(item, proto, x, z, Math.atan2(-d.nx, -d.nz), paint, gi);
+      this.q.addCircle(x, z, 0.12);
+      yardPosts(item.name, proto, x, z, Math.atan2(-d.nx, -d.nz));
+      this.count(item.name);
+      break;
+    }
+  }
 
-    for (const [key, p, max] of TABLE[kind]) {
-      const item = items[key];
-      for (let n = 0; n < max; n++) {
-        if (r() >= p) continue;
-        const pi = Math.floor(r() * item.protos.length);
-        const proto = item.protos[pi];
-        const paint = item.paints ? this.col.set(item.paints[Math.floor(r() * item.paints.length)]).clone() : null;
-        let gi = item.glow ? Math.floor(r() * item.glow.length) : 0;
-        if (item.glowMatch) gi = pi;
-        if (item.glowOnly !== undefined && pi !== item.glowOnly) gi = -1;
-        const jitter = r();
-        if (item.mode === "door") {
-          if (!doorAt || (doorAt.venue && kind !== "hotel")) continue;
-          const d = doorAt;
-          const tx = -d.nz,
-            tz = d.nx;
-          const out = 2.3 + jitter * 0.8;
-          let ok = false;
-          for (const s of [-1.5, 1.5]) {
-            const x = d.x + tx * s * (d.venue ? 1.6 : 1) + d.nx * out,
-              z = d.z + tz * s * (d.venue ? 1.6 : 1) + d.nz * out;
-            if (this.q.nearBuilding(x, z, 0.4) || this.q.isOnRoad(x, z) || this.occ.hit(x, z, 0.2)) continue;
-            this.put(item, proto, x, z, jitter * 6, paint, gi);
-            ok = true;
-          }
-          if (ok) this.count(item.name, 2);
-          continue;
+  private dressEdge(item: Item, roll: DressRoll, site: DressSite, r: () => number): void {
+    const { proto, paint, gi, jitter } = roll;
+    const { kind, ground, height, pickEdge } = site;
+    for (let attempt = 0; attempt < 7; attempt++) {
+      const wallish = item.mode === "wall" || item.mode === "onwall";
+      const e = pickEdge(wallish ? item.r * 2 + 0.8 : 1.5, item.mode === "back");
+      if (!e) continue;
+      const yawOut = Math.atan2(e.nx, e.nz);
+      if (wallish) {
+        const s = item.r + 0.3 + r() * (e.len - 2 * item.r - 0.6);
+        const dd = item.mode === "wall" ? (item.d ?? 0.5) / 2 + 0.3 : 0;
+        const x = e.ax + e.ux * s + e.nx * dd,
+          z = e.az + e.uz * s + e.nz * dd;
+        if (this.blocksDoor(x, z, item.r)) continue;
+        if (item.mode === "wall") {
+          const ok = [-item.r, 0, item.r].every((o) => {
+            const px = x + e.ux * o,
+              pz = z + e.uz * o;
+            return !this.q.nearBuilding(px, pz, dd - 0.12) && !this.occ.hit(px, pz, 0.35) && !this.q.isOnRoad(px, pz);
+          });
+          if (!ok || this.q.pisteAt(x, z) || this.q.onXc(x, z, 1.5)) continue;
+          const rd = this.q.nearestRoad(x, z);
+          if (rd && rd.edge < 0.8) continue;
+          this.put(item, proto, x, z, yawOut, paint, gi);
+          if (Array.isArray(item.solid)) this.q.addBox(x, z, item.solid[0], item.solid[1], yawOut, item.ch);
+          yardSeats(item.name, x, z, this.hf.heightAt(x, z), yawOut);
+          this.occ.add(x, z, item.r * 0.8);
+        } else {
+          const y = item.d! > 0 ? this.hf.heightAt(x, z) + item.d! : ground + Math.min(height - 0.7, 2.6 + jitter * 3);
+          if (y < this.hf.heightAt(x, z) + 1.2) continue;
+          this.put(item, proto, x + e.nx * 0.01, z + e.nz * 0.01, yawOut, paint, gi, y);
         }
-        if (item.mode === "road") {
-          if (!doorAt) continue;
-          const d = doorAt;
-          const tx = -d.nz,
-            tz = d.nx;
-          const side = jitter < 0.5 ? -1 : 1;
-          for (let k = 3; k < 26; k += 0.75) {
-            const x = d.x + d.nx * k + tx * side * (1.6 + item.r),
-              z = d.z + d.nz * k + tz * side * (1.6 + item.r);
-            const rd = this.q.nearestRoad(x, z);
-            if (!rd || rd.edge > 2.2) continue;
-            if (rd.edge < 0.6 || this.q.nearBuilding(x, z, 1) || this.occ.hit(x, z, item.r) || this.q.obstacleNear(x, z, item.r)) break;
-            this.put(item, proto, x, z, Math.atan2(-d.nx, -d.nz), paint, gi);
-            this.q.addCircle(x, z, 0.12);
-            yardPosts(item.name, proto, x, z, Math.atan2(-d.nx, -d.nz));
-            this.count(item.name);
-            break;
-          }
-          continue;
-        }
-        for (let attempt = 0; attempt < 7; attempt++) {
-          const wallish = item.mode === "wall" || item.mode === "onwall";
-          const e = pickEdge(wallish ? item.r * 2 + 0.8 : 1.5, item.mode === "back");
-          if (!e) continue;
-          const yawOut = Math.atan2(e.nx, e.nz);
-          if (wallish) {
-            const s = item.r + 0.3 + r() * (e.len - 2 * item.r - 0.6);
-            const dd = item.mode === "wall" ? (item.d ?? 0.5) / 2 + 0.3 : 0;
-            const x = e.ax + e.ux * s + e.nx * dd,
-              z = e.az + e.uz * s + e.nz * dd;
-            if (this.blocksDoor(x, z, item.r)) continue;
-            if (item.mode === "wall") {
-              const ok = [-item.r, 0, item.r].every((o) => {
-                const px = x + e.ux * o,
-                  pz = z + e.uz * o;
-                return !this.q.nearBuilding(px, pz, dd - 0.12) && !this.occ.hit(px, pz, 0.35) && !this.q.isOnRoad(px, pz);
-              });
-              if (!ok || this.q.pisteAt(x, z) || this.q.onXc(x, z, 1.5)) continue;
-              const rd = this.q.nearestRoad(x, z);
-              if (rd && rd.edge < 0.8) continue;
-              this.put(item, proto, x, z, yawOut, paint, gi);
-              if (Array.isArray(item.solid)) this.q.addBox(x, z, item.solid[0], item.solid[1], yawOut, item.ch);
-              yardSeats(item.name, x, z, this.hf.heightAt(x, z), yawOut);
-              this.occ.add(x, z, item.r * 0.8);
-            } else {
-              const y = item.d! > 0 ? this.hf.heightAt(x, z) + item.d! : ground + Math.min(height - 0.7, 2.6 + jitter * 3);
-              if (y < this.hf.heightAt(x, z) + 1.2) continue;
-              this.put(item, proto, x + e.nx * 0.01, z + e.nz * 0.01, yawOut, paint, gi, y);
-            }
-            this.count(item.name);
-            break;
-          }
-          const s = r() * e.len;
-          const out = item.r + 1.0 + r() * SPREAD[kind];
-          const x = e.ax + e.ux * s + e.nx * out,
-            z = e.az + e.uz * s + e.nz * out;
-          if (!this.groundOk(x, z, item.r, item.r + 0.6, item.r + 0.9)) continue;
-          if (this.blocksDoor(x, z, item.r)) continue;
-          if (!this.flatEnough(x, z, Math.max(0.5, item.r))) continue;
-          const yaw = item.align ? yawOut + Math.round(jitter * 3) * (Math.PI / 2) + (r() - 0.5) * 0.15 : jitter * Math.PI * 2;
-          this.put(item, proto, x, z, yaw, paint, gi);
-          if (typeof item.solid === "number") this.q.addCircle(x, z, item.solid, item.ch);
-          else if (item.solid) this.q.addBox(x, z, item.solid[0], item.solid[1], yaw, item.ch);
-          yardSeats(item.name, x, z, this.hf.heightAt(x, z), yaw);
-          yardPosts(item.name, proto, x, z, yaw);
-          this.occ.add(x, z, item.r);
-          this.avoid.push(x, z, item.r + 0.8);
-          this.count(item.name);
-          break;
-        }
+        this.count(item.name);
+        break;
       }
+      const s = r() * e.len;
+      const out = item.r + 1.0 + r() * SPREAD[kind];
+      const x = e.ax + e.ux * s + e.nx * out,
+        z = e.az + e.uz * s + e.nz * out;
+      if (!this.groundOk(x, z, item.r, item.r + 0.6, item.r + 0.9)) continue;
+      if (this.blocksDoor(x, z, item.r)) continue;
+      if (!this.flatEnough(x, z, Math.max(0.5, item.r))) continue;
+      const yaw = item.align ? yawOut + Math.round(jitter * 3) * (Math.PI / 2) + (r() - 0.5) * 0.15 : jitter * Math.PI * 2;
+      this.put(item, proto, x, z, yaw, paint, gi);
+      if (typeof item.solid === "number") this.q.addCircle(x, z, item.solid, item.ch);
+      else if (item.solid) this.q.addBox(x, z, item.solid[0], item.solid[1], yaw, item.ch);
+      yardSeats(item.name, x, z, this.hf.heightAt(x, z), yaw);
+      yardPosts(item.name, proto, x, z, yaw);
+      this.occ.add(x, z, item.r);
+      this.avoid.push(x, z, item.r + 0.8);
+      this.count(item.name);
+      break;
     }
   }
 

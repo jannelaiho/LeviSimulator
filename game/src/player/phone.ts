@@ -41,6 +41,7 @@ const CSS = `
   border-radius:28px;padding:10px 10px 18px;background:#0c0e11;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.4);
   font:500 13px/1.35 var(--f-body);color:#232a33;pointer-events:auto;z-index:30}
 .ph.show{display:flex}
+/* bigger phone off touch phones: Phone.fit() sets zoom, width and height inline; .short = a squatter phone on low windows (home grid in 4 columns) */
 .ph.short .ph-home.many{grid-template-columns:repeat(4,minmax(0,1fr))}
 .ph-top{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 8px;font:600 13px/1 var(--f-display);color:var(--muted)}
 .ph-top .brand{color:var(--paper)}
@@ -58,17 +59,21 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph-home.many .ph-app i{width:48px;height:48px;font-size:31px}
 .ph-home.many .ph-app b{font-size:13px}
 .ph-home.many .ph-app small{font-size:10px}
+/* short screens (landscape phones): name only. (fix3) moved below the 48 px rules: above them the same selectors
+   lost (later wins) and the icons stayed 48 px, so on a 269 px phone screen the 4th row was cut; 9-12 apps now fit */
 @media (max-height:640px){.ph-home.many{padding:6px}.ph-home.many .ph-app{padding:4px 1px;gap:3px}.ph-home.many .ph-app small{display:none}.ph-home.many .ph-app b{font-size:12px;white-space:nowrap}.ph-home.many .ph-app i{width:36px;height:36px;font-size:24px;padding-top:4px}}
 .ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;text-align:center}
 .ph-app:hover,.ph-app:focus-visible{background:rgba(35,42,51,.08);border-radius:12px}
 .ph-app i{font-style:normal;width:56px;height:56px;display:grid;place-items:center;color:#fff;font:600 36px/1 var(--f-display);padding-top:5px;box-sizing:border-box}
 .ph-app i::after{content:attr(data-l)}
+/* SVG icon tiles (src/player/phoneIcons.ts): no letter, no padding; small in the app header */
 .ph-app i.pi{padding:0}.ph-app i.pi::after{content:none}
 .ph-head .pi{width:24px;height:24px;margin:-2px 0 -1px}
 .ph .ph-home .ph-app>.cn-badge{right:auto;top:1px;left:calc(50% + 19px)}
 .ph .ph-home.many .ph-app>.cn-badge{top:-3px;left:calc(50% + 15px)}
 @media (max-height:640px){.ph .ph-home.many .ph-app>.cn-badge{top:-5px;left:calc(50% + 9px)}}
 .ph-app b{font:600 16px/1 var(--f-display)}
+/* beside the icon, clear of the unread and count badges that sit on its top corners */
 .ph-k{position:absolute;top:26px;left:6px;min-width:14px;padding:2px 3px;border-radius:4px;background:rgba(35,42,51,.1);color:#4a5360;font:600 10px/1 var(--f-display);text-align:center;box-sizing:border-box}
 .ph .ph-home .ph-app{position:relative}
 .ph-app small{font:500 10.5px/1.2 var(--f-body);opacity:.75}

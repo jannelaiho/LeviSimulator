@@ -11,6 +11,7 @@ import { equipShown, skisHint, slotIcon, slotName, slotVerb } from "./slot";
 
 const CSS = `
 .hud-equip{position:absolute;right:206px;bottom:76px;display:flex;align-items:center;gap:10px;min-width:150px;max-width:260px;box-sizing:border-box;padding:8px 12px 8px 10px;box-shadow:var(--mis);color:var(--paper)}
+/* the centred prompt stops short of the slot on both sides, wrapping to two lines instead of running under it; below ~1100px wide it keeps a readable minimum and may reach the slot */
 html:not(.touch) .ui:has(.hud-equip) .hud-prompt{max-width:min(880px,max(320px,calc(100vw - 780px)))}
 .hud-equip .ic{display:grid;place-items:center;flex:none;width:34px;height:34px}
 .hud-equip .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

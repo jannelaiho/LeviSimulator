@@ -157,6 +157,9 @@ interface Copy {
   proxy: Body | null;
   /** a skier copy's last pose (x, y, z, yaw, speed), for coasting on when the poses stop */
   last: number[] | null;
+  /** server time (ms) of that pose, and seconds since a coast sample was pushed */
+  lastMs: number;
+  coastT: number;
 }
 
 interface VanCopy {
@@ -625,12 +628,15 @@ export class NpcShare {
         const r = new RemotePlayer(MIRROR_ID0 + key, "", PLACEHOLDER);
         r.noTag = true;
         this.root.add(r.group);
-        c = { r, age: 0, kind, owner: id, slot: e[0] & 255, proxy: null, last: null };
+        c = { r, age: 0, kind, owner: id, slot: e[0] & 255, proxy: null, last: null, lastMs: 0, coastT: 0 };
         this.copies.set(key, c);
       }
       if (look) c.r.look = look;
+      c.last = null;
       if (kind === NPC_KIND.skier) {
         this.skiSenders.set(id, performance.now());
+        c.lastMs = ms;
+        c.coastT = 0;
         c.last = [e[2] / 100, e[3] / 100, e[4] / 100, wireToYaw(e[5]), e[6] / 100];
       }
       c.age = 0;
@@ -741,7 +747,8 @@ export class NpcShare {
       0,
       "",
     ];
-    c.r.push(sampleFrom(now, ws), now);
+    // in the sender's clock, where its next pose would have been: a real pose after the gap then lands after it
+    c.r.push(sampleFrom(c.lastMs + c.age * 1000, ws), now);
   }
 
   private drawCopies(dt: number, hidden: boolean): void {
@@ -778,7 +785,13 @@ export class NpcShare {
         this.dropCopy(key, c);
         continue;
       }
-      if (c.last && c.age > 0.5 && c.age < SKI_STALE_S) this.coast(c, now);
+      if (c.last && c.age > 0.5 && c.age < SKI_STALE_S) {
+        c.coastT += dt;
+        if (c.coastT >= 0.1) {
+          c.coastT = 0;
+          this.coast(c, now);
+        }
+      }
       c.r.update(c.r.renderTime(now, dt), dt, this.time, this.d.world, this.sight.cam, this.batch, hidden);
     }
     this.batch.end();

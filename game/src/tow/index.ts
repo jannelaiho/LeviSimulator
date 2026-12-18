@@ -3,7 +3,7 @@ import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { canGrab, hookBack, hookOf, mustRelease, ropePull, smoothVelocity, towedRiders, type RopePull } from "./rope";
-import { TOW_SNOWCAT_ENABLED, TOW_TANDEM_ENABLED } from "../flags";
+import { TOW_TANDEM_ENABLED } from "../flags";
 import { currentVehicle } from "../sim/vehicle";
 import { towToWire, towerOf } from "./wire";
 import { towLoad } from "../sim/towLoad";
@@ -78,7 +78,7 @@ export class Tow {
       const d = Math.hypot(this.hook.x - s.player.x, this.hook.z - s.player.z);
       // only from behind: beside or in front of the machine E still hops in as a passenger
       const behind = (s.player.x - c.x) * -Math.sin(c.yaw) + (s.player.z - c.z) * -Math.cos(c.yaw);
-      if (d >= best || !canGrab(c.kind, TOW_SNOWCAT_ENABLED, c.speed, d, behind, this.towedBy(id))) continue;
+      if (d >= best || !canGrab(c.kind, c.speed, d, behind, this.towedBy(id))) continue;
       best = d;
       found = true;
       this.cand.id = id;
@@ -137,7 +137,7 @@ export class Tow {
     const p = s.player;
     const r = this.net.remotes.map.get(this.towing);
     const c = r?.visible ? r.car : null;
-    if (!c || mustRelease(c.kind, TOW_SNOWCAT_ENABLED, c.speed, 0) || !this.canSki(s) || !this.net.client.isOnline) {
+    if (!c || mustRelease(c.kind, c.speed, 0) || !this.canSki(s) || !this.net.client.isOnline) {
       this.towing = -1;
       return;
     }
@@ -151,7 +151,7 @@ export class Tow {
       hvz = this.hookV.z;
     }
     ropePull(p.x, p.z, p.vx, p.vz, this.hook.x, this.hook.z, hvx, hvz, this.pull);
-    if (mustRelease(c.kind, TOW_SNOWCAT_ENABLED, 0, this.pull.dist)) {
+    if (mustRelease(c.kind, 0, this.pull.dist)) {
       this.towing = -1;
       return;
     }

@@ -1,5 +1,4 @@
 // Periods are real-date windows in Europe/Helsinki; offSeason (Jun 1 - Sep 30) falls back to the default kaamos look.
-import { SNOW_SEASON_ENABLED } from "../flags.ts";
 import { place } from "../place/index.ts";
 import { dayStrength, summerTime, sunOn, type Sun } from "./solar";
 
@@ -107,7 +106,7 @@ export function seasonAt(ms: number): Season {
   const sun = sunOn(p.y, p.mo, p.d, summerTime(p.y, p.mo, p.d), place.latitude, place.longitude, place.zoneMeridian);
   const daylight = off ? 0 : dayStrength(sun);
   const crowd = { early: 0.6, kaamos: 0.9, advent: 1.0, xmas: 1.25, nye: 1.35, skiweek: 1.4, spring: 1.05, vappu: 1.1 }[id];
-  const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : SNOW_SEASON_ENABLED ? meltCover(p.mo, p.d) : 1;
+  const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : meltCover(p.mo, p.d);
   const xmas = id === "xmas" ? 1 : id === "advent" ? 0.75 : id === "nye" ? 0.6 : id === "early" && p.mo === 11 && p.d >= 23 ? 0.3 : 0;
   const pad = (n: number) => String(n).padStart(2, "0");
   return {

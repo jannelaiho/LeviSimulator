@@ -88,31 +88,10 @@ function quality(dt: number, ideal: number): number {
   return 0.14 + 0.86 * a * a * (3 - 2 * a);
 }
 
-export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
+const DIR = { fx: 0, fz: 0, dx: 0, dy: 0, dz: 0, rise: 0 };
+
+function steerAndLine(s: SimState, inp: SimInput, hit: XcHit | null, lane: number, style: XcStyle, drunk: number, v: number, dt: number): void {
   const p = s.player;
-  const st = s.stats;
-  const x = xcOf(s);
-  const drunk = st.intox / 100;
-  const style: XcStyle = st.xcSkis === "skate" ? "skate" : "classic";
-  if (p.fall) p.fall = null;
-  if (p.trip) p.trip = null;
-  if (p.wobble) p.wobble = Math.max(0, p.wobble - dt * 0.7);
-  p.pisteId = w.pisteAt(p.x, p.z)?.id ?? null;
-  p.onRoad = w.isOnRoad(p.x, p.z);
-  p.onPath = p.onRoad && !!w.isOnPath?.(p.x, p.z);
-  p.butt = false;
-
-  const net = xcNet(w.features);
-  const hit = net.at(p.x, p.z, HIT, 0.4);
-  const lane = hit ? hit.lane : 0;
-  x.lane = lane;
-  x.lit = !!hit?.lit;
-  const groomed = lane > 0 || !!p.pisteId || p.onRoad;
-  const deep = !groomed;
-
-  w.normalAt(p.x, p.z, N);
-  let v = Math.hypot(p.vx, p.vy, p.vz);
-
   const fx0 = -Math.sin(p.yaw),
     fz0 = -Math.cos(p.yaw);
   p.steer += (inp.right - p.steer) * (1 - Math.exp(-(12 * (1 - 0.8 * drunk) + 0.8) * dt));
@@ -135,7 +114,9 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     }
   }
   if (drunk > 0.3) p.yaw += (drunk - 0.3) * 0.5 * Math.sin(s.time * 2.1) * dt;
+}
 
+function slopeDirection(p: SimState["player"]): void {
   const fx = -Math.sin(p.yaw),
     fz = -Math.cos(p.yaw);
   const fn = fx * N.x + fz * N.z;
@@ -146,22 +127,22 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   dx /= dl;
   dy /= dl;
   dz /= dl;
-  const rise = dy / Math.max(0.2, Math.hypot(dx, dz));
+  DIR.fx = fx;
+  DIR.fz = fz;
+  DIR.dx = dx;
+  DIR.dy = dy;
+  DIR.dz = dz;
+  DIR.rise = dy / Math.max(0.2, Math.hypot(dx, dz));
+}
 
-  const wDown = inp.forward > 0.5;
-  const wTap = wDown && x.prevF <= 0.5;
-  x.prevF = inp.forward;
-  x.hold = wDown ? x.hold + dt : 0;
-  const poleTap = inp.jump && !x.prevJ;
-  x.prevJ = false;
-  x.sinceKick += dt;
-  x.sincePole += dt;
-  x.flash *= Math.exp(-3 * dt);
-
-  const hx = p.x + fx * 2.5,
-    hz = p.z + fz * 2.5,
-    rbx = p.x - fx,
-    rbz = p.z - fz;
+function pickTech(s: SimState, w: SimWorld, inp: SimInput, style: XcStyle, deep: boolean, wDown: boolean, v: number): number {
+  const p = s.player;
+  const x = xcOf(s);
+  const rise = DIR.rise;
+  const hx = p.x + DIR.fx * 2.5,
+    hz = p.z + DIR.fz * 2.5,
+    rbx = p.x - DIR.fx,
+    rbz = p.z - DIR.fz;
   const riseAhead = (w.heightAt(hx, hz) - w.heightAt(rbx, rbz)) / 3.5;
   const stalled = v < 1 && x.q < 0.6;
   const climbAt = (style === "skate" ? 0.14 : 0.115) - (x.tech === XT.herring ? (x.q < 0.6 ? 0.02 : 0.01) : 0) - (stalled ? 0.045 : 0);
@@ -178,7 +159,25 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   else if (x.sincePole < 1.3) tech = XT.dpole;
   x.tech = tech;
   p.tuck = tech === XT.tuck;
+  return tech;
+}
 
+function kickAndPole(
+  s: SimState,
+  inp: SimInput,
+  hit: XcHit | null,
+  lane: number,
+  style: XcStyle,
+  deep: boolean,
+  tech: number,
+  wDown: boolean,
+  wTap: boolean,
+  poleTap: boolean,
+  v: number,
+): number {
+  const x = xcOf(s);
+  const rise = DIR.rise;
+  const fastDown = v > 6 && rise < -0.02;
   const kt = tech === XT.glide || tech === XT.dpole || tech === XT.tuck || tech === XT.plough ? (style === "skate" ? XT.skate : XT.stride) : tech;
   const holdKick = wDown && !wTap && !fastDown && x.sinceKick > IDEAL[kt];
   if ((wTap && !fastDown) || holdKick) {
@@ -202,6 +201,10 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       x.sincePole = 0;
     }
   }
+  return tech;
+}
+
+function advancePhase(x: XcState, tech: number, dt: number): void {
   const per = clamp(x.period, 0.42, 1.4);
   if (tech === XT.dpole) x.phase = Math.min(0.98, x.phase + dt / Math.max(0.6, per));
   else if (tech === XT.stride || tech === XT.skate || tech === XT.herring || tech === XT.deep) {
@@ -211,117 +214,133 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     if (ph < start - 1e-3 || ph > end) ph = start;
     x.phase = Math.min(end - 0.02, ph + dt * (0.5 / per)) % 1;
   }
+}
 
-  if (p.grounded) {
-    const vn = p.vx * N.x + p.vy * N.y + p.vz * N.z;
-    p.vx -= vn * N.x;
-    p.vy -= vn * N.y;
-    p.vz -= vn * N.z;
-    let ax = G * N.y * N.x,
-      ay = -G + G * N.y * N.y,
-      az = G * N.y * N.z;
-    const stepping = tech === XT.herring || tech === XT.deep;
-    if (stepping) {
-      ax = G * N.y * N.x * 0.15;
-      ay = (-G + G * N.y * N.y) * 0.15;
-      az = G * N.y * N.z * 0.15;
-    }
-    if (x.push > 0) {
-      const a = x.pushA * Math.min(1, x.push / dt);
-      ax += dx * a;
-      ay += dy * a;
-      az += dz * a;
-      x.push = Math.max(0, x.push - dt);
-    }
-    p.vx += ax * dt;
-    p.vy += ay * dt;
-    p.vz += az * dt;
-
-    if (stepping) {
-      const tired = x.stam < 30 ? 0.45 + 0.55 * (x.stam / 30) : 1;
-      const working = x.sinceKick < 1.0;
-      const deepW = tech === XT.deep;
-      const base = tech === XT.herring ? 2.9 : deepW ? (inp.run ? 7.6 : 4.2) * (1 - 0.12 * x.sink) : 1.55 * (1 - 0.35 * x.sink);
-      const vtRaw = working
-        ? base * (deepW ? 0.9 + 0.1 * x.q : x.q) * tired * clamp(1 - Math.max(0, rise - (tech === XT.herring ? 0.12 : 0)) * 2.2, 0.3, 1)
-        : 0;
-      const vt = tech === XT.herring ? Math.min(vtRaw, 2.35) : vtRaw;
-      const al = p.vx * dx + p.vy * dy + p.vz * dz;
-      const na = al + (vt - al) * (1 - Math.exp(-(vt > al ? 4 : 2.5) * dt));
-      p.vx = dx * na;
-      p.vy = dy * na;
-      p.vz = dz * na;
-    }
-    // herringbone / standing on classic wax: the skis grip, you don't slide back
-    const along0 = p.vx * dx + p.vy * dy + p.vz * dz;
-    if ((tech === XT.herring || (style === "classic" && Math.abs(along0) < 0.8 && x.push <= 0)) && along0 < 0 && !p.plough) {
-      const k = Math.exp(-14 * dt);
-      p.vx = p.vx - dx * along0 * (1 - k);
-      p.vy = p.vy - dy * along0 * (1 - k);
-      p.vz = p.vz - dz * along0 * (1 - k);
-    }
-
-    v = Math.hypot(p.vx, p.vy, p.vz);
-    if (v > 0.01) {
-      const along = p.vx * dx + p.vy * dy + p.vz * dz;
-      const lx = p.vx - along * dx,
-        ly = p.vy - along * dy,
-        lz = p.vz - along * dz;
-      const grip = lane === 1 ? 12 : deep ? 9 : tech === XT.plough ? 7 : 5;
-      const keep = Math.exp(-grip * dt);
-      p.vx = along * dx + lx * keep;
-      p.vy = along * dy + ly * keep;
-      p.vz = along * dz + lz * keep;
-      const nv = Math.hypot(p.vx, p.vy, p.vz);
-      const target = nv + (v - nv) * 0.5 * (Math.abs(along) / v);
-      if (nv > 1e-4) {
-        const sc = target / nv;
-        p.vx *= sc;
-        p.vy *= sc;
-        p.vz *= sc;
-      }
-    }
-
-    v = Math.hypot(p.vx, p.vy, p.vz);
-    const T = tempC(s);
-    let mu = glideMu(T) * (lane === 1 ? 0.92 : 1);
-    x.sink += ((deep ? clamp(0.55 + 0.1 * Math.sin(p.x * 0.7 + p.z * 0.5), 0, 1) : 0) - x.sink) * Math.min(1, 4 * dt);
-    if (deep) mu = stepping ? 0.03 : 0.14 + 0.1 * x.sink;
-    else if (p.onRoad && !p.onPath && lane === 0 && !p.pisteId) mu = 0.4;
-    if (p.plough) mu += 0.32;
-    const drag = tech === XT.tuck ? 0.0034 : tech === XT.dpole ? 0.0052 : 0.0062;
-    let nm = v - (mu * G * N.y + drag * v * v) * dt;
-    if (nm < 0.04 && x.push <= 0) nm = 0;
-    nm = clamp(nm, 0, 26);
-    if (v > 1e-5) {
-      const sc = nm / v;
-      p.vx *= sc;
-      p.vy *= sc;
-      p.vz *= sc;
-    }
-    v = nm;
-    if (inp.jump && tech === XT.tuck && v > 7) {
-      p.vx += N.x * 2.6;
-      p.vy += N.y * 2.6;
-      p.vz += N.z * 2.6;
-      p.grounded = false;
-      p.airTime = 0;
-    }
-  } else {
-    p.vy -= G * dt;
-    p.airTime += dt;
+function slopePush(p: SimState["player"], x: XcState, stepping: boolean, dt: number): void {
+  const vn = p.vx * N.x + p.vy * N.y + p.vz * N.z;
+  p.vx -= vn * N.x;
+  p.vy -= vn * N.y;
+  p.vz -= vn * N.z;
+  let ax = G * N.y * N.x,
+    ay = -G + G * N.y * N.y,
+    az = G * N.y * N.z;
+  if (stepping) {
+    ax = G * N.y * N.x * 0.15;
+    ay = (-G + G * N.y * N.y) * 0.15;
+    az = G * N.y * N.z * 0.15;
   }
+  if (x.push > 0) {
+    const a = x.pushA * Math.min(1, x.push / dt);
+    ax += DIR.dx * a;
+    ay += DIR.dy * a;
+    az += DIR.dz * a;
+    x.push = Math.max(0, x.push - dt);
+  }
+  p.vx += ax * dt;
+  p.vy += ay * dt;
+  p.vz += az * dt;
+}
 
+function steppingSpeed(p: SimState["player"], x: XcState, inp: SimInput, tech: number, dt: number): void {
+  const { dx, dy, dz, rise } = DIR;
+  const tired = x.stam < 30 ? 0.45 + 0.55 * (x.stam / 30) : 1;
+  const working = x.sinceKick < 1.0;
+  const deepW = tech === XT.deep;
+  const base = tech === XT.herring ? 2.9 : deepW ? (inp.run ? 7.6 : 4.2) * (1 - 0.12 * x.sink) : 1.55 * (1 - 0.35 * x.sink);
+  const vtRaw = working ? base * (deepW ? 0.9 + 0.1 * x.q : x.q) * tired * clamp(1 - Math.max(0, rise - (tech === XT.herring ? 0.12 : 0)) * 2.2, 0.3, 1) : 0;
+  const vt = tech === XT.herring ? Math.min(vtRaw, 2.35) : vtRaw;
+  const al = p.vx * dx + p.vy * dy + p.vz * dz;
+  const na = al + (vt - al) * (1 - Math.exp(-(vt > al ? 4 : 2.5) * dt));
+  p.vx = dx * na;
+  p.vy = dy * na;
+  p.vz = dz * na;
+}
+
+function waxGrip(p: SimState["player"], x: XcState, tech: number, style: XcStyle, dt: number): void {
+  const { dx, dy, dz } = DIR;
+  // herringbone / standing on classic wax: the skis grip, you don't slide back
+  const along0 = p.vx * dx + p.vy * dy + p.vz * dz;
+  if ((tech === XT.herring || (style === "classic" && Math.abs(along0) < 0.8 && x.push <= 0)) && along0 < 0 && !p.plough) {
+    const k = Math.exp(-14 * dt);
+    p.vx = p.vx - dx * along0 * (1 - k);
+    p.vy = p.vy - dy * along0 * (1 - k);
+    p.vz = p.vz - dz * along0 * (1 - k);
+  }
+}
+
+function edgeGrip(p: SimState["player"], tech: number, lane: number, deep: boolean, v: number, dt: number): void {
+  const { dx, dy, dz } = DIR;
+  const along = p.vx * dx + p.vy * dy + p.vz * dz;
+  const lx = p.vx - along * dx,
+    ly = p.vy - along * dy,
+    lz = p.vz - along * dz;
+  const grip = lane === 1 ? 12 : deep ? 9 : tech === XT.plough ? 7 : 5;
+  const keep = Math.exp(-grip * dt);
+  p.vx = along * dx + lx * keep;
+  p.vy = along * dy + ly * keep;
+  p.vz = along * dz + lz * keep;
+  const nv = Math.hypot(p.vx, p.vy, p.vz);
+  const target = nv + (v - nv) * 0.5 * (Math.abs(along) / v);
+  if (nv > 1e-4) {
+    const sc = target / nv;
+    p.vx *= sc;
+    p.vy *= sc;
+    p.vz *= sc;
+  }
+}
+
+function glideDrag(s: SimState, inp: SimInput, tech: number, lane: number, deep: boolean, stepping: boolean, v: number, dt: number): number {
+  const p = s.player;
+  const x = xcOf(s);
+  const T = tempC(s);
+  let mu = glideMu(T) * (lane === 1 ? 0.92 : 1);
+  x.sink += ((deep ? clamp(0.55 + 0.1 * Math.sin(p.x * 0.7 + p.z * 0.5), 0, 1) : 0) - x.sink) * Math.min(1, 4 * dt);
+  if (deep) mu = stepping ? 0.03 : 0.14 + 0.1 * x.sink;
+  else if (p.onRoad && !p.onPath && lane === 0 && !p.pisteId) mu = 0.4;
+  if (p.plough) mu += 0.32;
+  const drag = tech === XT.tuck ? 0.0034 : tech === XT.dpole ? 0.0052 : 0.0062;
+  let nm = v - (mu * G * N.y + drag * v * v) * dt;
+  if (nm < 0.04 && x.push <= 0) nm = 0;
+  nm = clamp(nm, 0, 26);
+  if (v > 1e-5) {
+    const sc = nm / v;
+    p.vx *= sc;
+    p.vy *= sc;
+    p.vz *= sc;
+  }
+  if (inp.jump && tech === XT.tuck && nm > 7) {
+    p.vx += N.x * 2.6;
+    p.vy += N.y * 2.6;
+    p.vz += N.z * 2.6;
+    p.grounded = false;
+    p.airTime = 0;
+  }
+  return nm;
+}
+
+function groundedMotion(s: SimState, inp: SimInput, tech: number, lane: number, style: XcStyle, deep: boolean, dt: number): number {
+  const p = s.player;
+  const x = xcOf(s);
+  const stepping = tech === XT.herring || tech === XT.deep;
+  slopePush(p, x, stepping, dt);
+  if (stepping) steppingSpeed(p, x, inp, tech, dt);
+  waxGrip(p, x, tech, style, dt);
+  let v = Math.hypot(p.vx, p.vy, p.vz);
+  if (v > 0.01) edgeGrip(p, tech, lane, deep, v, dt);
+  v = Math.hypot(p.vx, p.vy, p.vz);
+  return glideDrag(s, inp, tech, lane, deep, stepping, v, dt);
+}
+
+function moveAndLand(s: SimState, w: SimWorld, v: number, dt: number): boolean {
+  const p = s.player;
   const bankK = bankSki(s, w, dt, p.x, p.z, p.x + p.vx * dt, p.z + p.vz * dt);
   if (Number.isNaN(bankK)) {
     p.vx *= 0.35;
     p.vz *= 0.35;
     p.vy = 0;
     crash(s, "Skinny skis meet plough bank.");
-    return;
+    return true;
   }
-  const ox = p.x,
-    oz = p.z;
   p.x += p.vx * dt;
   p.z += p.vz * dt;
   const ny = p.y + p.vy * dt;
@@ -335,11 +354,14 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     } else p.y = h;
   } else if (ny <= h) {
     p.y = h;
-    if (p.perch?.air !== undefined && climbLand(s, h)) return;
+    if (p.perch?.air !== undefined && climbLand(s, h)) return true;
     p.grounded = true;
     const hard = -p.vy;
     p.vy = 0;
-    if (hard > 9) return crash(s, "XC skis are not made for air. Noted.");
+    if (hard > 9) {
+      crash(s, "XC skis are not made for air. Noted.");
+      return true;
+    }
     if (hard > 5) p.wobble = 0.6;
     p.airTime = 0;
   } else p.y = ny;
@@ -356,32 +378,92 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       nl = Math.hypot(nx, nz);
     if (nl > 1e-6) {
       const into = -(p.vx * nx + p.vz * nz) / nl;
-      if (into > 8) return crash(s, "Hiihto into a wall.");
+      if (into > 8) {
+        crash(s, "Hiihto into a wall.");
+        return true;
+      }
       if (into > 0) {
         p.vx += (nx / nl) * into;
         p.vz += (nz / nl) * into;
       }
     }
   }
-  void ox;
-  void oz;
+  return false;
+}
 
+function balanceAndPowder(s: SimState, deep: boolean, drunk: number, dt: number): boolean {
+  const p = s.player;
+  const x = xcOf(s);
   const sp = Math.hypot(p.vx, p.vz);
-  if (p.grounded) {
-    const lat = sp * Math.abs(p.steer) * clamp(sp / (5 + 0.8 * sp), 0.6, 1.5);
-    const lim = xcBalanceLimit(p.plough, drunk, rise);
-    x.wob = clamp(x.wob + (lat > lim ? (lat - lim) * 0.55 : -0.8) * dt, 0, 1.2);
-    if (x.wob > 0.35) p.wobble = Math.max(p.wobble ?? 0, x.wob);
-    if (x.wob >= 1) {
-      x.wob = 0;
-      quip(s, "The latu turned. You didn't.", "bad", 60);
-      return crash(s, "The latu turned. You didn't.");
-    }
-    if (deep && sp > 7.6 && x.sink > 0.3) {
-      quip(s, "Tips into the powder. A perfect lawn dart.", "bad", 60);
-      return crash(s, "Lawn dart.");
-    }
+  if (!p.grounded) return false;
+  const lat = sp * Math.abs(p.steer) * clamp(sp / (5 + 0.8 * sp), 0.6, 1.5);
+  const lim = xcBalanceLimit(p.plough, drunk, DIR.rise);
+  x.wob = clamp(x.wob + (lat > lim ? (lat - lim) * 0.55 : -0.8) * dt, 0, 1.2);
+  if (x.wob > 0.35) p.wobble = Math.max(p.wobble ?? 0, x.wob);
+  if (x.wob >= 1) {
+    x.wob = 0;
+    quip(s, "The latu turned. You didn't.", "bad", 60);
+    crash(s, "The latu turned. You didn't.");
+    return true;
   }
+  if (deep && sp > 7.6 && x.sink > 0.3) {
+    quip(s, "Tips into the powder. A perfect lawn dart.", "bad", 60);
+    crash(s, "Lawn dart.");
+    return true;
+  }
+  return false;
+}
+
+export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
+  const p = s.player;
+  const st = s.stats;
+  const x = xcOf(s);
+  const drunk = st.intox / 100;
+  const style: XcStyle = st.xcSkis === "skate" ? "skate" : "classic";
+  if (p.fall) p.fall = null;
+  if (p.trip) p.trip = null;
+  if (p.wobble) p.wobble = Math.max(0, p.wobble - dt * 0.7);
+  p.pisteId = w.pisteAt(p.x, p.z)?.id ?? null;
+  p.onRoad = w.isOnRoad(p.x, p.z);
+  p.onPath = p.onRoad && !!w.isOnPath?.(p.x, p.z);
+  p.butt = false;
+
+  const net = xcNet(w.features);
+  const hit = net.at(p.x, p.z, HIT, 0.4);
+  const lane = hit ? hit.lane : 0;
+  x.lane = lane;
+  x.lit = !!hit?.lit;
+  const groomed = lane > 0 || !!p.pisteId || p.onRoad;
+  const deep = !groomed;
+
+  w.normalAt(p.x, p.z, N);
+  const v = Math.hypot(p.vx, p.vy, p.vz);
+  steerAndLine(s, inp, hit, lane, style, drunk, v, dt);
+  slopeDirection(p);
+
+  const wDown = inp.forward > 0.5;
+  const wTap = wDown && x.prevF <= 0.5;
+  x.prevF = inp.forward;
+  x.hold = wDown ? x.hold + dt : 0;
+  const poleTap = inp.jump && !x.prevJ;
+  x.prevJ = false;
+  x.sinceKick += dt;
+  x.sincePole += dt;
+  x.flash *= Math.exp(-3 * dt);
+
+  let tech = pickTech(s, w, inp, style, deep, wDown, v);
+  tech = kickAndPole(s, inp, hit, lane, style, deep, tech, wDown, wTap, poleTap, v);
+  advancePhase(x, tech, dt);
+
+  let vNow = v;
+  if (p.grounded) vNow = groundedMotion(s, inp, tech, lane, style, deep, dt);
+  else {
+    p.vy -= G * dt;
+    p.airTime += dt;
+  }
+
+  if (moveAndLand(s, w, vNow, dt)) return;
+  if (balanceAndPowder(s, deep, drunk, dt)) return;
 
   p.speed = Math.hypot(p.vx, p.vy, p.vz);
   s.record.topSpeed = Math.max(s.record.topSpeed, p.speed);

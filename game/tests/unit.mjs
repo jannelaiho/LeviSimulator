@@ -59,5 +59,5 @@ try {
 for (const r of [...results].sort((a, b) => (a.f < b.f ? -1 : 1)))
   process.stdout.write(`--- ${r.f} (${r.s.toFixed(1)} s${r.code ? `, exit ${r.code}` : ""})\n${r.out}`);
 console.log(`unit: ${files.length - failed.length} of ${files.length} passed in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${jobs} at once`);
-if (failed.length) console.log(`FAILED: ${failed.map((r) => r.f).join(" ")}`);
+for (const r of failed) console.log(`UNIT FAILED: ${r.f}`);
 process.exit(failed.length ? 1 : 0);

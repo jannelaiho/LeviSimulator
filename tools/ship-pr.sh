@@ -10,7 +10,7 @@ Usage:
 
 It marks the pull request ready for review, adds the `ready to merge` label once (taking an old one off first,
 since only a new label starts the workflow), waits for the workflow's answer and prints it with the pull
-request's newest test:pr record. It warns up front when a pull request that changes more than documents has no
+request's newest test:pr record. It warns up front when a pull request that changes more than documents or comments has no
 test:pr record yet (a tools-only change needs one too). It exits 0 once the pull request is merged and 1 with the workflow's reason when
 it is refused or nothing happens within the timeout (default 900 s). When the refusal says the branch is behind
 main or its head moved, and the checked-out branch is the pull request's with a clean tree, it rebases once with
@@ -94,12 +94,12 @@ fi
 # A pull request of comments alone is exempt from the record too (tools/comment-only-check.mjs); a fetch or check that fails means "not proven".
 comment_only_change() {
   base_ref=$(printf '%s\n' "$pr_json" | jq -r .base.ref)
-  git fetch -q "https://github.com/$repo.git" "$base_ref:refs/ship-pr/base" "pull/$pr/head:refs/ship-pr/head" 2>/dev/null || return 1
+  git fetch -q "https://github.com/$repo.git" "+$base_ref:refs/ship-pr/base" "+pull/$pr/head:refs/ship-pr/head" 2>/dev/null || return 1
   merge_base=$(git merge-base refs/ship-pr/base refs/ship-pr/head 2>/dev/null) || return 1
   node "$(dirname "$0")/comment-only-check.mjs" "$(git rev-parse --show-toplevel)" "$merge_base" refs/ship-pr/head >/dev/null 2>&1
 }
 
-# Say up front what the gate will want: only a pull request of documents alone is exempt from the test:pr record,
+# Say up front what the gate will want: only a pull request of documents or comments alone is exempt from the test:pr record,
 # a tools-only change included (that run takes seconds). A warning only; the workflow decides.
 if ! gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" 2>/dev/null |
   jq -e 'any(.[][]; (.body // "") | startswith("<!-- test:pr record -->"))' >/dev/null 2>&1; then

@@ -2,7 +2,9 @@
 
 > **Whose rules:** these agent rules describe the maintainers' pipeline. Check your role with `tools/role.sh`: a
 > contributor's agent (a fork, no write access) follows [CONTRIBUTING.md](CONTRIBUTING.md) and stops at a ready pull
-> request; the merge, release and board steps below are for maintainers.
+> request; the merge, release and board steps below are for maintainers. "Owner" below means the repository owner
+> (releases, fork pull-request approval, workflow-file merges, product calls); "maintainer" is anyone with maintain or
+> admin permission.
 
 These rules apply to every AI coding agent working in this repository, whoever runs it (`AGENTS.md` is this
 file). The owner's own hand-made commits are not held to them. Change them with a pull request. A task is done only
@@ -70,7 +72,7 @@ The rules agents break most often:
    merged by the owner in a daily batch.
 5. **An open pull request always has active work or a named blocker written in it;** before ending a session act on
    any that has none. Do not delete remote branches (a workflow does); remove your local worktree.
-6. **Decide and keep going.** When fairly sure which option is right, take it and say why. Ask the owner only about
+6. **Decide and keep going.** When fairly sure which option is right, take it and say why. Ask the person you work for only about
    an irreversible or outside-the-repository step, or a choice that changes the task's purpose; ask once, with your
    recommendation.
 

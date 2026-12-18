@@ -15,6 +15,9 @@ the arguments for tools/merge-pr.sh from the pull request itself:
 - a pull request that changes .github/workflows/ is refused;
 - a description that links no issue (Closes/Fixes/Resolves/Related to/Refs #N) is refused, except Dependabot's;
 - Markdown, .claude/skills/ and docs/ changes merge as documentation;
+- a title that is not a "type: summary" commit subject (feat, fix, refactor, perf, test, docs, chore, build, ci), or
+  that credits Claude, Copilot or another AI as author ("written by Claude", "generated with"), is refused: main gets
+  the title as its commit subject;
 - a commit with a Co-authored-by trailer, a "generated with" line or an agent as its author is refused;
 - a change of comments alone in .ts, .mjs, .js and .py files, proved by tools/comment-only-check.mjs, merges once its
   T0 check has passed, with no review or test:pr record;
@@ -94,6 +97,12 @@ if [ "$(printf '%s\n' "$pr_json" | jq -r '.user.login // ""')" != 'dependabot[bo
     grep -Eiq '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?|related to|refs):?[[:space:]]+#[0-9]+' ||
     unmet "the description links no issue; add a \`Closes #N\` (or \`Related to #N\`) line for its issue"
 fi
+
+title=$(printf '%s\n' "$pr_json" | jq -r '.title // ""')
+printf '%s\n' "$title" | grep -Eq '^(feat|fix|refactor|perf|test|docs|chore|build|ci): [^[:space:]]' ||
+  unmet "the title \"$title\" is not a \"type: summary\" commit subject; type is feat, fix, refactor, perf, test, docs, chore, build or ci, and the title becomes the squash commit on main"
+printf '%s\n' "$title" | grep -Eiq 'generated (with|by)|co-authored|anthropic|claude code|(written|made|authored|co-?developed) (by|with) |(by|with|via) (claude|copilot|chatgpt|codex|an? (ai|llm|agent))([^[:alnum:]]|$)' &&
+  unmet "the title credits an AI as author; reword it, since it becomes the commit subject on main"
 
 docs_only=true
 code_files_only=true

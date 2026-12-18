@@ -708,9 +708,7 @@ function yardPosts(name: string, proto: Proto, x: number, z: number, yaw: number
 const SHED_PAINT = ["#8a2a1e", "#7a2c20", "#5b3a24", "#c9a24a", "#6d6f73", "#4f5d6e", "#8a2a1e"];
 const BRIGHT = ["#d12a2a", "#1f5fd1", "#2bb673", "#ff8a00", "#e83a8a", "#f2c200"];
 
-function buildItems() {
-  const bushLights = [1, 2, 3, 4].map((s) => bushLightsProto(s, s % 2 === 0));
-  const it = (o: Item) => o;
+function fixtureItems(it: (o: Item) => Item) {
   return {
     woodpile: it({
       name: "woodpiles",
@@ -760,6 +758,12 @@ function buildItems() {
       align: true,
       far: true,
     }),
+  };
+}
+
+function freeItems(it: (o: Item) => Item) {
+  const bushLights = [1, 2, 3, 4].map((s) => bushLightsProto(s, s % 2 === 0));
+  return {
     tarpSled: it({
       name: "tarpedSnowmobiles",
       mode: "free",
@@ -812,6 +816,11 @@ function buildItems() {
     snowman: it({ name: "snowmen", mode: "free", r: 0.8, protos: [snowmanProto()], paints: BRIGHT, solid: 0.45, ch: 1.6 }),
     snowFort: it({ name: "snowForts", mode: "free", r: 1.6, protos: [snowFortProto()] }),
     grill: it({ name: "grills", mode: "free", r: 0.6, protos: [grillProto()], solid: 0.35 }),
+  };
+}
+
+function streetItems(it: (o: Item) => Item) {
+  return {
     mailbox: it({ name: "mailboxes", mode: "road", r: 0.4, protos: [mailboxProto(1)], paints: ["#2f6b3a", "#a32a22", "#8a9096", "#1f3f6e"] }),
     mailboxes: it({ name: "mailboxRacks", mode: "road", r: 1.2, protos: [mailboxProto(3), mailboxProto(4), mailboxProto(5)] }),
     laundry: it({ name: "clotheslines", mode: "back", r: 2.3, protos: [laundryProto(1), laundryProto(2), laundryProto(3)], align: true }),
@@ -865,6 +874,11 @@ function buildItems() {
     }),
     pallets: it({ name: "palletStacks", mode: "free", r: 0.9, protos: [palletsProto()], solid: 0.7, ch: 1.0 }),
   };
+}
+
+function buildItems() {
+  const it = (o: Item) => o;
+  return { ...fixtureItems(it), ...freeItems(it), ...streetItems(it) };
 }
 type Items = ReturnType<typeof buildItems>;
 type ItemKey = keyof Items;

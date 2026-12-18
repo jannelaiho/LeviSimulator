@@ -72,11 +72,11 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph .ph-home .ph-app>.cn-badge{right:auto;top:1px;left:calc(50% + 19px)}
 .ph .ph-home.many .ph-app>.cn-badge{top:-3px;left:calc(50% + 15px)}
 @media (max-height:640px){.ph .ph-home.many .ph-app>.cn-badge{top:-5px;left:calc(50% + 9px)}}
-.ph-app b{font:600 16px/1 var(--f-display)}
+.ph-app b{font:600 16px/1.1 var(--f-display);white-space:nowrap}
 /* beside the icon, clear of the unread and count badges that sit on its top corners */
 .ph-k{position:absolute;top:26px;left:6px;min-width:14px;padding:2px 3px;border-radius:4px;background:rgba(35,42,51,.1);color:#4a5360;font:600 10px/1 var(--f-display);text-align:center;box-sizing:border-box}
 .ph .ph-home .ph-app{position:relative}
-.ph-app small{font:500 10.5px/1.2 var(--f-body);opacity:.75}
+.ph-app small{font:500 10.5px/1.25 var(--f-body);opacity:.75;text-wrap:balance}
 .ph-card{padding:8px 10px;border-radius:8px;background:#fff;border:1px solid rgba(35,42,51,.1);line-height:1.35}
 .ph-card.hi{background:#232a33;color:#f2f4f6;border-color:#232a33}
 .ph-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:8px;padding:6px 6px;border-bottom:1px solid rgba(35,42,51,.1)}

@@ -17,6 +17,19 @@ case "${1:-}" in
     ;;
 esac
 
+finish() {
+  status=$?
+  stage=
+  [ "$only" = all ] || stage=" ($only stage only)"
+  [ "$game" = true ] || stage="$stage (no game)"
+  if [ "$status" -eq 0 ]; then
+    printf 'check.sh: PASS%s\n' "$stage"
+  else
+    printf 'check.sh: FAIL (exit %s)\n' "$status" >&2
+  fi
+}
+trap finish EXIT
+
 root=$(git rev-parse --show-toplevel)
 sh "$root/tools/ensure-game-deps.sh"
 cd "$root/game"

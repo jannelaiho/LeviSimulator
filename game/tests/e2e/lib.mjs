@@ -363,6 +363,48 @@ export async function leaveAirport(page) {
   await skipRideFilm(page);
   return out;
 }
+/** Software WebGL spends ~90% of a frame drawing, which starves clicks: draws only the frames asked for with window.__e2eDraw. */
+export async function suppressDraws(page) {
+  if (!SOFTWARE) return;
+  await page.addInitScript(() => {
+    let gfx;
+    window.__e2eDraw = 0;
+    Object.defineProperty(window, "__gfx", {
+      configurable: true,
+      get: () => gfx,
+      set(v) {
+        gfx = v;
+        if (v.renderer) v.renderer.compileAsync = undefined;
+        const render = v.render.bind(v);
+        v.render = (scene, camera, outdoor) => {
+          if (window.__e2eDraw > 0) {
+            window.__e2eDraw--;
+            return render(scene, camera, outdoor);
+          }
+          if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
+          if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
+        };
+      },
+    });
+  });
+}
+/** Like boot() for ad-hoc flow checks on software WebGL: no chunk build, only shot() frames drawn, so clicks do not time out. */
+export async function startQuiet(page, { query = "", online = false, airport = false } = {}) {
+  query = debugQuery(query);
+  page.setDefaultTimeout(120000 * SLOW);
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("levi.airport.played", "1");
+    } catch {}
+  });
+  await suppressDraws(page);
+  await page.goto(`${BASE}/?debug${query}${neutralQuery(query)}`);
+  await waitTitle(page);
+  await enterGame(page);
+  if (!airport && (await inAirport(page)) && !(await leaveAirport(page))) throw new Error("startQuiet: could not leave the airport hall");
+  if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
+  return page;
+}
 export async function boot(page, { query = "", online = false, seed = false, airport = false } = {}) {
   query = debugQuery(query);
   await page.addInitScript(() => {

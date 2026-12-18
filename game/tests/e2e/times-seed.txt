@@ -1,0 +1,4 @@
+touch 116
+social 86
+sanity 61
+ios 30

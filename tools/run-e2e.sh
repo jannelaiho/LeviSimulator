@@ -10,10 +10,15 @@ Run browser tests against a fresh local Worker through the shared browser gate.
 
 Usage:
   tools/run-e2e.sh --tests REGEX [--workers N] [--port PORT] [--out DIR]
+  tools/run-e2e.sh --script PATH [--gfx low|full] [--workers N] [--port PORT] [--out DIR]
   tools/run-e2e.sh --affected [--base REF] [--full-selection REGEX] [--no-smoke] [--workers N] [--port PORT] [--out DIR]
 
 --tests runs the feature tests selected by the contributor.
   The regex is matched against test names; a leading ^ or trailing $ is accepted ('^legend$').
+--script runs one uncommitted script (it imports lib.mjs as '../lib.mjs', like the scripts in tests/) through the same
+  build, Worker, lock and gate, without a header or a change to the job list. --gfx defaults to low.
+--turn starts a local TURN relay (game/tests/e2e/turn.mjs) and gives the Worker VOICE_DEV_TURN, so the voice test
+  checks signalling and media instead of skipping them. It works with --tests and --script.
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
   --full-selection must name the tests for changed files; the smoke set is added. When no game code
   changed (NONE), it runs nothing.
@@ -30,6 +35,7 @@ fail() {
 
 flag_list=
 flag_tests=
+start_dir=$PWD
 mode=
 selection=
 base=
@@ -38,6 +44,9 @@ smoke=true
 workers=${E2E_WORKERS:-}
 port=8798
 output=
+script=
+script_gfx=low
+turn=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --tests)
@@ -45,6 +54,22 @@ while [ "$#" -gt 0 ]; do
       [ -z "$mode" ] || fail "choose either --tests or --affected"
       mode=tests
       selection=$2
+      shift 2
+      ;;
+    --script)
+      [ "$#" -ge 2 ] || fail "--script requires a file"
+      [ -z "$mode" ] || fail "choose one of --tests, --script or --affected"
+      mode=script
+      script=$2
+      shift 2
+      ;;
+    --turn)
+      turn=true
+      shift
+      ;;
+    --gfx)
+      [ "$#" -ge 2 ] || fail "--gfx requires low or full"
+      script_gfx=$2
       shift 2
       ;;
     --affected)
@@ -91,8 +116,17 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-[ -n "$mode" ] || fail "choose --tests or --affected"
-[ -n "$selection" ] || [ "$mode" = affected ] || fail "--tests requires a regular expression"
+[ -n "$mode" ] || fail "choose --tests, --script or --affected"
+[ -n "$selection" ] || [ "$mode" != tests ] || fail "--tests requires a regular expression"
+[ "$turn" = false ] || [ "$mode" != affected ] || fail "--turn works with --tests or --script"
+[ "$mode" = script ] || [ "$script_gfx" = low ] || fail "--gfx requires --script"
+case "$script_gfx" in low|full) ;; *) fail "--gfx is low or full" ;; esac
+if [ "$mode" = script ]; then
+  [ -f "$script" ] || fail "--script: no such file: $script"
+  case "$script" in /*) ;; *) script="$start_dir/$script" ;; esac
+  selection=oneoff
+  export E2E_ONEOFF=$script E2E_ONEOFF_GFX=$script_gfx
+fi
 [ -z "$base" ] || [ "$mode" = affected ] || fail "--base requires --affected"
 [ -z "$full_selection" ] || [ "$mode" = affected ] || fail "--full-selection requires --affected"
 [ "$smoke" = true ] || [ "$mode" = affected ] || fail "--no-smoke requires --affected"
@@ -112,7 +146,6 @@ case "$port" in
 esac
 [ "$port" -gt 0 ] && [ "$port" -le 65535 ] || fail "--port must be between 1 and 65535"
 
-start_dir=$PWD
 if [ -n "$output" ] && [ "${output#/}" = "$output" ]; then
   output="$start_dir/$output"
 fi
@@ -177,6 +210,7 @@ if [ "${LEVI_E2E_RUNNER_HELD:-}" != 1 ]; then
     export LEVI_E2E_RUNNERS
   fi
   set -- --tests "$selection" --workers "$workers" --port "$port"
+  [ "$turn" = false ] || set -- "$@" --turn
   [ -z "$output" ] || set -- "$@" --out "$output"
   export LEVI_E2E_RUNNER_HELD=1
   rc=0
@@ -209,6 +243,7 @@ if [ -n "${E2E_FLAGS:-}" ]; then
   assets="$tmp/dist"
 fi
 pid=
+turn_pid=
 # npx starts wrangler, which starts workerd: stopping only npx leaves the Worker listening on the port.
 kill_tree() {
   for child in $(pgrep -P "$1" 2>/dev/null || true); do
@@ -217,6 +252,10 @@ kill_tree() {
   kill "$1" 2>/dev/null || true
 }
 cleanup() {
+  if [ -n "$turn_pid" ] && kill -0 "$turn_pid" 2>/dev/null; then
+    kill "$turn_pid" 2>/dev/null || true
+    wait "$turn_pid" 2>/dev/null || true
+  fi
   if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
     kill_tree "$pid"
     wait "$pid" 2>/dev/null || true
@@ -228,10 +267,19 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+turn_var=
+if [ "$turn" = true ]; then
+  turn_port=$((port + 1000))
+  node tests/e2e/turn.mjs "$turn_port" > "$tmp/turn.log" 2>&1 &
+  turn_pid=$!
+  sleep 1
+  kill -0 "$turn_pid" 2>/dev/null || fail "the local TURN relay did not start: $(cat "$tmp/turn.log")"
+  turn_var="turn:127.0.0.1:$turn_port|levi|levi"
+fi
 if [ -n "$assets" ]; then
-  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 --assets "$assets" &
+  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 --assets "$assets" ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
 else
-  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 &
+  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &
 fi
 pid=$!
 ready=false

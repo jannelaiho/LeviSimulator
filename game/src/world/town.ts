@@ -35,6 +35,13 @@ const _lo = new THREE.Color(),
   _hi = new THREE.Color();
 const FLOOR_RAISE = 0.45;
 
+const APRON: [number, number][] = [
+  [0, 0.5],
+  [0.3, 0.42],
+  [0.65, 0.22],
+  [1, -0.08],
+];
+
 function snowPillow(w: number, d: number, h: number, x: number, y: number, z: number): { geo: THREE.BufferGeometry; color: THREE.Color }[] {
   const foot = h * 0.4;
   const cap = new THREE.CylinderGeometry(0.7, 1, h - foot, 4, 1)
@@ -966,15 +973,28 @@ export class Town {
           p0z = az + uz * s0,
           p1x = ax + ux * s1,
           p1z = az + uz * s1;
-        const h0 = hf.heightAt(p0x, p0z),
-          h1 = hf.heightAt(p1x, p1z);
-        const w = 0.9;
-        const o0x = p0x + nx * w,
-          o0z = p0z + nz * w,
-          o1x = p1x + nx * w,
-          o1z = p1z + nz * w;
-        D.tri([p0x, h0 + 0.45, p0z], [o0x, hf.heightAt(o0x, o0z) - 0.05, o0z], [o1x, hf.heightAt(o1x, o1z) - 0.05, o1z], SNOW);
-        D.tri([p0x, h0 + 0.45, p0z], [o1x, hf.heightAt(o1x, o1z) - 0.05, o1z], [p1x, h1 + 0.45, p1z], SNOW);
+        const n = Math.max(2, Math.ceil((s1 - s0) / 4));
+        let prev: [number, number, number][] | null = null;
+        for (let k = 0; k <= n; k++) {
+          const u = k / n;
+          const end = k === 0 || k === n ? 0.35 : 1;
+          const wob = 1 + 0.18 * Math.sin(p0x * 0.9 + p0z * 0.7 + k * 1.9);
+          const px = p0x + (p1x - p0x) * u,
+            pz = p0z + (p1z - p0z) * u;
+          const row: [number, number, number][] = [];
+          for (const [fd, fh] of APRON) {
+            const x = px + nx * 1.0 * wob * end * fd,
+              z = pz + nz * 1.0 * wob * end * fd;
+            row.push([x, hf.heightAt(x, z) + fh * end * wob, z]);
+          }
+          if (prev) {
+            for (let j = 0; j < APRON.length - 1; j++) {
+              D.tri(prev[j], prev[j + 1], row[j + 1], SNOW);
+              D.tri(prev[j], row[j + 1], row[j], SNOW);
+            }
+          }
+          prev = row;
+        }
       }
       if (bd.kind !== "industrial")
         for (let k = 0; (k + 1) * CELL_M <= len; k++) {

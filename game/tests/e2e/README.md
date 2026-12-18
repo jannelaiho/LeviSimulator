@@ -278,3 +278,10 @@ the matching and that every entry names a test with an `// e2e:` header.
   them all, and put the shared setup in `helpers/<test>.mjs`. A check the old test made once stays a PASS line in
   exactly one part; the other parts guard what they rely on with `need()` (`helpers/part.mjs`: a FAIL line only when
   it does not hold), so the number of checks stays the same.
+
+## Measuring performance and the built world
+
+- `power-bench.mjs <url> <label> --vs <url B> [--rounds 2]` compares two builds fairly: both stay open in tabs and every scene is measured on A and B in turn, with the load average beside each row. Run it on a real GPU.
+- `render-bench.mjs` prints the load average beside each stop's frame times.
+- `tools/profile-load.sh` builds the game unminified, loads it up to the title screen and prints inclusive and self times under `loadWorld`.
+- `world-hash.mjs <url A> <url B>` (or `<url> out.json`, then `--diff a.json b.json`) proves a world-pipeline or world-build change left the finished world identical, ignoring the lift carriers and chair bubbles, window people, tree impostors, kota fire and snowfall that move between any two loads. Serve two builds (`npx vite build --outDir`, then a static server on each) and expect `WORLD UNCHANGED`.

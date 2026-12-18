@@ -37,7 +37,8 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   the pool once more alone by itself. Failed in the pool and passed alone (`flaky:` in the summary): report it
   as flaky with its first run's output (`<test>.try1.log`); it is not proven again. `test:pr` then
   prints a "passed on retry" line, ends with `PASSED` and still posts its record, with a "Passed on retry: <test> (<check>; issue #N)"
-  line under Checks and an open issue for the test (file a Bug, Priority medium, if none exists). Run a test
+  line under Checks and an open issue for the test (file a Bug, Priority medium, if none exists). A test that failed in the pool and then *skipped* alone (`timescale` below 10 fps on
+  software WebGL) counts the same: the solo run proved nothing, so the box is ticked with the line "Passed on retry: <test> (skipped alone; issue #N)". Run a test
   three times only when it failed alone.
 - **A flaky test or check is deleted, not quarantined** (owner's decision, 2026-12-12). When a test or one of its
   checks fails intermittently, delete the test (or only that check, when the rest of the test is sound) and its

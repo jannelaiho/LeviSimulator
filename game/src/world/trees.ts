@@ -839,7 +839,7 @@ export class Forest {
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <common>",
-          "#include <common>\nuniform float uWind; uniform float uSnowCover;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
+          "#include <common>\nuniform float uWind; uniform float uSnowCover; uniform float uFill;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
         )
         .replace(
           "#include <color_vertex>",
@@ -857,7 +857,7 @@ export class Forest {
   cc = mix(cc, vec3(0.06, 0.12, 0.08), bare * 0.75);
   float snowTone = 0.96 + 0.12 * smoothstep(0.18, 0.9, patchy);
   cc = mix(cc, cc * vec3(0.94, 1.0, 1.06) * snowTone, snowy * (1.0 - bare));
-  cc *= mix(vec3(1.0), vec3(1.2, 1.75, 1.3), (1.0 - snowy) * step(color.b, 0.2));
+  cc *= mix(vec3(1.0), vec3(1.2, 1.75, 1.3), uFill * (1.0 - snowy) * step(color.b, 0.2) * step(color.r * 1.1, color.g));
   vColor.rgb = cc * mix(ic, vec3(il), snowy * (1.0 - bare));
 }
 #endif`,

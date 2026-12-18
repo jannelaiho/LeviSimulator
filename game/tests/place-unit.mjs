@@ -62,3 +62,6 @@ console.log("place unit ok");
 
 for (const name of ["signs", "webcams"]) JSON.parse(fs.readFileSync(new URL(`../../places/levi/${name}.json`, import.meta.url), "utf8"));
 if (p.shortName !== "Levi") fail("short name");
+
+const wrangler = fs.readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+if (!wrangler.includes(`"name": "${p.workerName}"`)) fail("levi workerName differs from wrangler.jsonc name");

@@ -482,9 +482,10 @@ function carLike(b: B, s: CarSpec, kind: ShapeKind, variant: number): void {
     );
   plateParts(b, 0, s.bumperY, fz - 0.06, -1);
   plateParts(b, 0, s.plateR[0], s.plateR[1], 1);
+  if (!lowDetail) bodyDetails(b, s, kind, variant, fz, rz);
   const extra = Math.floor(variant / N_CAR_STYLES) % 3;
   const style = variant % N_CAR_STYLES;
-  if (kind === "car" && !lowDetail)
+  if (kind !== "police" && !lowDetail)
     for (const sx of [-1, 1])
       for (const wz of [s.wzF, s.wzR]) b.add("rubber", new THREE.BoxGeometry(0.2, 0.2, 0.012).translate(sx * (W / 2 - 0.2), s.yb + 0.02, wz + s.r + 0.1));
   if (kind === "car" && extra >= 1)
@@ -505,6 +506,45 @@ function carLike(b: B, s: CarSpec, kind: ShapeKind, variant: number): void {
       b.add(variant % 2 ? "black" : "white", box2.translate(variant % 4 === 0 ? 0 : 0.28, ry + 0.27, (rz0 + rz1) / 2 + 0.05));
     }
   }
+}
+
+function bodyDetails(b: B, s: CarSpec, kind: ShapeKind, variant: number, fz: number, rz: number): void {
+  const W = s.W;
+  const [A, Bp] = s.screen;
+  const on = (a: P2, c: P2, t: number): P2 => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
+  for (const x of [-0.3, 0.2]) b.add("black", slab(on(A, Bp, 0.03), on(A, Bp, 0.06), 0.46, 0.012, 0.022).translate(x, 0, 0));
+  for (const sx of [-1, 1]) {
+    b.add("trim", bx(0.12, 0.06, 0.34, sx * (W / 2 - 0.12), s.bumperY - 0.12, fz + 0.12));
+    b.add("amber", new THREE.BoxGeometry(0.012, 0.04, 0.06).translate(sx * (W / 2 + 0.004), s.bumperY + 0.32, rz - 0.3));
+  }
+  b.add("steel", new THREE.CylinderGeometry(0.035, 0.035, 0.1, 8).rotateX(Math.PI / 2).translate(-0.55, s.bumperY - 0.15, rz - 0.01));
+  if (kind !== "pickup")
+    b.add("steel", new THREE.CylinderGeometry(0.05, 0.05, 0.02, 8).rotateZ(Math.PI / 2).translate(W / 2 + 0.004, s.handleY - 0.05, s.wzR + 0.55));
+  const [rz0, rz1, ry] = s.roof;
+  if (kind === "car" || kind === "taxi") {
+    b.add("black", rod(-0.62, ry - 0.02, rz1 - 0.15, -0.62, ry + 0.4, rz1 - 0.2, 0.011, 4));
+  }
+  if (kind === "pickup") {
+    b.add("black", bx(0.56, 0.05, 0.05, 0, s.bumperY + 0.1, rz - 0.02));
+  }
+  if (kind === "van") {
+    for (const sx of [-1, 1]) {
+      b.add("black", bx(0.1, 0.05, 0.1, sx * (W / 2 - 0.24), s.bumperY - 0.14, rz - 0.04));
+    }
+    b.add("white", bx(0.5, 0.06, 0.7, 0.4, ry + 0.05, (rz0 + rz1) / 2));
+  }
+  if (kind === "police") {
+    for (const sx of [-1, 1]) {
+      b.add("black", bx(0.05, 0.38, 0.05, sx * 0.5, s.bumperY + 0.12, fz - 0.02));
+      b.add("blue", bx(0.3, 0.07, 0.06, sx * 0.62, ry - 0.2, rz - 0.01));
+    }
+    b.add("black", bx(1.2, 0.07, 0.05, 0, s.bumperY + 0.31, fz - 0.02));
+    b.add("black", rod(0.7, ry, rz - 0.6, 0.76, ry + 0.35, rz - 0.62, 0.012, 4));
+  }
+  if (kind === "taxi")
+    for (const sx of [-1, 1])
+      for (let i = 0; i < 10; i++)
+        b.add("black", new THREE.BoxGeometry(0.008, 0.06, 0.12).translate(sx * (W / 2 + 0.005), s.handleY - 0.02 + (i % 2) * 0.06, -0.75 + i * 0.12));
 }
 
 function hollowCabin(b: B, s: CarSpec, kind: ShapeKind): void {

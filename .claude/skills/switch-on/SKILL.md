@@ -5,8 +5,8 @@ description: Prepare a feature that sits behind an off flag to ship, and end its
 
 # Turning a flagged feature on
 
-A finished feature ships switched on. This is the checklist for the branch that does it. The flip is the last
-commit and changes only `game/src/flags.ts`. If something concrete makes the feature unfit, stop before the
+A finished feature ships switched on. This is the checklist for the branch that does it. The flip is a commit
+that changes only `game/src/flags.ts`. If something concrete makes the feature unfit, stop before the
 flip and say what is missing.
 
 All commands run from `game/` in a worktree of the branch.
@@ -17,7 +17,7 @@ All commands run from `game/` in a worktree of the branch.
 VITE_FLAGS=<name> npx vite build --outDir <your own directory>      # <name>: the constant without _ENABLED, lower case
 ```
 
-On the dev server, `?flags=<name>` does the same. Do not edit `src/flags.ts` until the last commit. The local
+On the dev server, `?flags=<name>` does the same. Do not edit `src/flags.ts` until the flip commit. The local
 Worker keeps the defaults, so the server half of `join`, `achievements`, `daily` and `voice` is not covered by
 an override build; say so when it matters.
 
@@ -66,7 +66,9 @@ Before and after, flag off and on, on normal graphics and on low graphics, from 
 
 ## 7. The flip
 
-Last commit, `feat: turn on <the feature>`, changing only `game/src/flags.ts`. Check:
+`feat: turn on <the feature>`, changing only `game/src/flags.ts`. Make it after the review if you like: `merge-pr.sh`
+keeps the review when the flip is the only change since it, but `test:pr` must still pass on the final head. A review
+fix that comes after the flip stays where it is; the squash merge hides the order, so never force-push to reorder. Check:
 
 ```sh
 git diff --stat HEAD~1       # one file

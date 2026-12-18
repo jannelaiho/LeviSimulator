@@ -21,9 +21,11 @@ import pathlib
 import numpy as np
 from PIL import Image, ImageDraw
 
+from place import PLACE
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "game" / "public" / "world"
+OUT = ROOT / "game" / "public" / PLACE["world"]
 RAW_HALF = 3200.0   # raw orthophoto covers -3200..3200 m in game x/z at 2 m per pixel
 ORTHO_RES = 2.0
 

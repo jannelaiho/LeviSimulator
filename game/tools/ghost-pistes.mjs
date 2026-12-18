@@ -1,10 +1,11 @@
 // tests/ghost-pistes-unit.mjs fails when worker/ghost-pistes.json is stale: rerun this after anything rewrites public/world/features.json.
 import fs from "node:fs";
+import { placeJson } from "../placeConfig.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 
 export function ghostPisteIds() {
-  const f = JSON.parse(fs.readFileSync(`${ROOT}public/world/features.json`, "utf8"));
+  const f = JSON.parse(fs.readFileSync(`${ROOT}public/${placeJson.world}/features.json`, "utf8"));
   return f.pistes.filter((p) => p.type === "downhill" && !p.area).map((p) => p.id);
 }
 

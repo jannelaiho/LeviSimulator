@@ -1663,6 +1663,20 @@ function busShape(): { b: B; L: number; W: number } {
   plateParts(b, 0, 0.8, h + 0.04, 1);
   b.add("white", bevelBox(1.7, 0.22, 2.4, 0.1).translate(0, 3.47, 1.6));
   for (const z of [-2.5, 0.2]) b.add("trim", new THREE.BoxGeometry(0.6, 0.05, 0.6).translate(0, 3.39, z));
+  for (const z of [-0.6, 3.0]) b.add("trim", bx(1.2, 0.05, 0.8, 0, 3.4, z));
+  b.add("black", rod(0.5, 3.4, 5.2, 0.5, 3.85, 5.0, 0.015));
+  for (const sx of [-1, 1]) {
+    const x = sx * (W / 2 + 0.008);
+    b.add("blue", new THREE.BoxGeometry(0.012, 0.1, 5.8).translate(x, 0.95, -0.2));
+    b.add("white", new THREE.BoxGeometry(0.012, 0.04, 5.8).translate(x, 0.87, -0.2));
+    b.add("led", new THREE.BoxGeometry(0.012, 0.14, 0.6).translate(x, 3.0, -4.9));
+    b.add("black", new THREE.BoxGeometry(0.03, 0.05, 0.14).translate(sx * (W / 2 + 0.02), 1.3, -4.45));
+    b.add("black", new THREE.BoxGeometry(0.02, 0.5, 0.3).translate(x, 0.8, 2.0));
+    b.add("amber", bx(0.05, 0.12, 0.1, sx * (W / 2 - 0.02), 1.55, -h - 0.04));
+    b.add("black", rod(sx * 0.55, 2.55, -h - 0.075, sx * 0.55, 1.25, -h - 0.075, 0.012));
+  }
+  for (let i = 0; i < 5; i++) b.add("black", new THREE.BoxGeometry(1.0, 0.03, 0.02).translate(0, 0.95 + i * 0.07, -h - 0.05));
+  b.add("blue", new THREE.BoxGeometry(W - 0.04, 0.1, 0.02).translate(0, 1.0, h + 0.03));
   b.add("snow", bevelBox(2.2, 0.08, 10.5, 0.04).translate(0, 3.4, 0));
   return { b, L, W };
 }

@@ -1,6 +1,7 @@
 // The film's own props: shot glasses and a shot ski, a rifle / pistol / flare gun with a muzzle flash,
 import { loc } from "../npc/localMatrix";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { HIP_H, type Look, type Pose } from "../npc/rig";
 
 const UARM = 0.29,
@@ -459,7 +460,7 @@ export class Jet {
     };
     add(new THREE.CylinderGeometry(2, 2, 26, 14, 1, true), white, 0, 0, 0, Math.PI / 2);
     add(new THREE.SphereGeometry(2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2.6, 1), white, 0, 0, -13, -Math.PI / 2);
-    add(new THREE.CylinderGeometry(2, 0.45, 9, 14, 1, true), white, 0, 0.6, 17.4, Math.PI / 2 - 0.12);
+    add(new THREE.CylinderGeometry(0.45, 2, 9, 14, 1, true), white, 0, 0.6, 17.4, Math.PI / 2 - 0.12);
     for (const s of [-1, 1]) {
       add(new THREE.BoxGeometry(0.05, 0.32, 23), win, s * 1.975, 0.55, -1);
       add(new THREE.BoxGeometry(0.05, 0.22, 27), blue, s * 1.96, -0.1, 0);
@@ -472,6 +473,14 @@ export class Jet {
       this.root.add(q);
     }
     add(new THREE.BoxGeometry(2.2, 0.45, 0.9), win, 0, 0.9, -14.2, -0.5);
+    const rows: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 26; i++) rows.push(new THREE.BoxGeometry(0.06, 0.28, 0.4).translate(0, 0.7, -9 + i * 0.85));
+    for (const s of [-1, 1]) add(mergeGeometries(rows)!, win, s * 1.99, 0, 0);
+    add(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.8, 2.2), grey, 0, -1.95, -2.5);
+    for (const s of [-1, 1]) {
+      add(new THREE.CylinderGeometry(0.2, 0.5, 2.4, 10), grey, s * 6.2, -2.1, 0.6, Math.PI / 2);
+      add(new THREE.BoxGeometry(0.5, 0.06, 2.6), blue, s * 17.5, -0.1, 6.0, 0, -s * 0.42, 0);
+    }
     for (const s of [-1, 1]) {
       add(new THREE.BoxGeometry(16, 0.38, 4.6), grey, s * 9.5, -0.9, 1.6, 0, -s * 0.42, s * 0.08);
       add(new THREE.BoxGeometry(0.4, 1.6, 1.4), grey, s * 17.4, -0.2, 5.0, 0, -s * 0.42, 0);

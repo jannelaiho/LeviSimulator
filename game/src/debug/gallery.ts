@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
+import { buildHelicopter } from "../heli/model";
+import { Jet } from "../intro/props";
 import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
 
 const q = new URLSearchParams(location.search);
@@ -44,6 +46,13 @@ if (set === "reindeer") {
   const kinds = (q.get("kinds") ?? "car,taxi,van,pickup,police,snowmobile,snowcat,bus,plow").split(",");
   const colors = (q.get("colors") ?? "").split(",");
   kinds.forEach((k, i) => items.push(makeVehicleModel(k as never, colors[i] || "#b02a2a").root));
+} else if (set === "heli") {
+  items.push(buildHelicopter().group);
+} else if (set === "jet") {
+  const holder = new THREE.Group();
+  const jet = new Jet(holder);
+  jet.place(0, 0, 0, 0, 0, 0, 0, 0);
+  items.push(holder);
 } else {
   for (const geo of [hareGeo, foxGeo, wolverineGeo, dogGeo]) items.push(new THREE.Mesh(geo(), mat));
 }

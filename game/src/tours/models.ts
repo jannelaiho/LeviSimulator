@@ -86,6 +86,13 @@ export function dogSledGeo(): THREE.BufferGeometry {
     ),
   );
   parts.push(part(box(0.41, 0.03, 1.0, 0, 0.5, -0.3), C("#2b2f38")));
+  for (const s of [-1, 1]) {
+    parts.push(pole(s * 0.2, 0.5, -0.8, s * 0.2, 0.5, 0.2, 0.01, C("#d9d2c0")));
+    parts.push(part(box(0.05, 0.03, 0.22, s * 0.22, 1.04, 0.52), IRON));
+  }
+  parts.push(part(box(0.3, 0.14, 0.26, 0, 0.58, 0.2), C("#3f5f3a")));
+  parts.push(part(box(0.1, 0.1, 0.06, 0, 0.12, 1.1), IRON));
+  parts.push(pole(0, 0.18, 1.1, 0, 0.12, 1.4, 0.014, C("#d9d2c0")));
   return protoGeo(parts);
 }
 

@@ -412,6 +412,240 @@ function setPerch(s: SimState, w: SimWorld): void {
   };
 }
 
+function actVault(s: SimState, a: NonNullable<SimState["player"]["clm"]>, w: SimWorld, u: number): void {
+  const p = s.player;
+  const e = ease(u);
+  p.x = a.x0 + (a.x1 - a.x0) * e;
+  p.z = a.z0 + (a.z1 - a.z0) * e;
+  const base = a.y0 + (a.y1 - a.y0) * u;
+  const mid = a.y0 + (a.y1 - a.y0) * 0.5;
+  p.y = base + Math.max(0, a.ey + 0.08 - mid) * Math.sin(Math.PI * Math.min(1, u * 1.15));
+  if (u >= 1) {
+    p.y = a.y1;
+    p.grounded = true;
+    const dx = a.x1 - a.x0,
+      dz = a.z1 - a.z0,
+      dl = Math.hypot(dx, dz) || 1;
+    p.vx = (dx / dl) * (a.sv ?? 2.5);
+    p.vz = (dz / dl) * (a.sv ?? 2.5);
+    end(s);
+    setPerch(s, w);
+    if (a.fail) {
+      const b = brawlState(s);
+      if (b.downT <= 0) {
+        b.downT = b.downTotal = 1.5;
+        b.downBack = false;
+        b.downHands = true;
+        p.vx *= 0.5;
+        p.vz *= 0.5;
+        s.stats.fun += 2;
+      }
+    }
+  }
+  return;
+}
+
+function actClimbOnto(s: SimState, a: NonNullable<SimState["player"]["clm"]>, w: SimWorld, u: number): void {
+  const p = s.player;
+  const split = a.k === CA.pull ? 0.55 : 0.45;
+  const sy = Math.max(a.y0, a.ey - (a.k === CA.pull ? 1.05 : 0.7));
+  if (u < split) {
+    const k = ease(u / split);
+    p.x = a.x0 + (a.fx - a.x0) * k;
+    p.z = a.z0 + (a.fz - a.z0) * k;
+    p.y = a.y0 + (sy - a.y0) * k;
+  } else {
+    const k = ease((u - split) / (1 - split));
+    p.x = a.fx + (a.x1 - a.fx) * k;
+    p.z = a.fz + (a.z1 - a.fz) * k;
+    p.y = sy + (a.y1 - sy) * Math.min(1, k * 1.4);
+  }
+  if (u >= 1) {
+    if (a.fail) {
+      start(s, CA.slip, 0.5, a.x1 + a.nx * 0.8, a.y1 - 0.4, a.z1 + a.nz * 0.8, { ...HIT, top: a.ey, nx: a.nx, nz: a.nz, id: a.id });
+      return;
+    }
+    landOnTop(s, w, a);
+  }
+  return;
+}
+
+function actLeap(s: SimState, a: NonNullable<SimState["player"]["clm"]>, u: number): void {
+  const p = s.player;
+  const k = ease(u);
+  p.x = a.x0 + (a.x1 - a.x0) * k;
+  p.z = a.z0 + (a.z1 - a.z0) * k;
+  p.y = a.y0 + (a.y1 - a.y0) * Math.sin((Math.PI / 2) * u) + 0.25 * Math.sin(Math.PI * u);
+  if (u >= 1) {
+    a.k = CA.hang;
+    a.t = 0;
+    a.dur = 6.5 * (1 - 0.4 * Math.max(0, s.stats.intox / 100 - 0.3));
+    a.x0 = a.x1;
+    a.y0 = a.y1;
+    a.z0 = a.z1;
+  }
+  return;
+}
+
+function actHang(s: SimState, a: NonNullable<SimState["player"]["clm"]>, inp: SimInput, w: SimWorld, u: number): void {
+  const p = s.player;
+  p.x = a.x0;
+  p.z = a.z0;
+  p.y = a.y0;
+  const len = Math.hypot(inp.forward, inp.right);
+  let into = 0;
+  if (len > 0.1) {
+    const f = inp.forward / len,
+      r = inp.right / len,
+      cy = inp.camYaw;
+    const dx = -Math.sin(cy) * f + Math.cos(cy) * r,
+      dz = -Math.cos(cy) * f - Math.sin(cy) * r;
+    into = -(dx * a.nx + dz * a.nz);
+  }
+  if (into > 0.4 || inp.jump) {
+    const drunk = s.stats.intox / 100;
+    const inn = 0.5;
+    const tx = a.x0 - a.nx * (0.33 + inn),
+      tz = a.z0 - a.nz * (0.33 + inn);
+    gather(s, w, tx, tz, 0.5);
+    const on = topUnder(tx, tz, a.ey + 0.8);
+    const ty = on.sh ? on.y : groundAt(s, w, tx, tz, a.ey + 0.8);
+    const slick = on.sh ? (on.sh.slick ?? 0) : 0.5;
+    const fail = rand(s) < slick * 0.3 + Math.max(0, drunk - 0.35) * 0.5;
+    p.clm = {
+      k: CA.pull,
+      t: 0,
+      dur: 0.95 * (1 + 0.9 * Math.max(0, drunk - 0.2)),
+      x0: a.x0,
+      y0: a.y0,
+      z0: a.z0,
+      x1: tx,
+      y1: ty,
+      z1: tz,
+      ey: a.ey,
+      nx: a.nx,
+      nz: a.nz,
+      fx: a.x0,
+      fz: a.z0,
+      id: a.id,
+      fail,
+    };
+    s.stats.fun += 1;
+    return;
+  }
+  if (into < -0.4 || u >= 1) {
+    p.clm = null;
+    p.grounded = false;
+    p.vy = 0;
+    p.vx = a.nx * 0.8;
+    p.vz = a.nz * 0.8;
+    p.x += a.nx * 0.08;
+    p.z += a.nz * 0.08;
+  }
+  return;
+}
+
+function actSlap(s: SimState, a: NonNullable<SimState["player"]["clm"]>, w: SimWorld, dt: number): void {
+  const p = s.player;
+  a.vy = (a.vy ?? 0) - G * dt;
+  p.y += a.vy * dt;
+  p.x = a.x1;
+  p.z = a.z1;
+  const g = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z));
+  gather(s, w, p.x, p.z, 0.6);
+  const gy = Math.max(g, topUnder(p.x, p.z, p.y + 0.1).y);
+  if (p.y <= gy) {
+    p.y = gy;
+    p.grounded = true;
+    p.vx = a.nx * 1.3;
+    p.vz = a.nz * 1.3;
+    p.wobble = 0.6;
+    p.clm = null;
+    s.stats.fun += 1;
+    setPerch(s, w);
+  }
+  return;
+}
+
+function actLadder(s: SimState, a: NonNullable<SimState["player"]["clm"]>, inp: SimInput, w: SimWorld, u: number): void {
+  const p = s.player;
+  const foot = w.heightAt(a.x1, a.z1);
+  if (a.t > LADDER_GRIP) {
+    if (inp.jump && p.y - foot < LADDER_DROP) {
+      p.x = a.x1;
+      p.z = a.z1;
+      p.vx = a.nx * 0.8;
+      p.vz = a.nz * 0.8;
+      p.perch = null;
+      end(s);
+      return;
+    }
+    if (inp.forward < -0.5 && a.y1 > a.y0 && p.y - foot > 0.05) {
+      a.x0 = p.x;
+      a.y0 = p.y;
+      a.z0 = p.z;
+      a.y1 = foot;
+      a.t = 0;
+      a.dur = ((p.y - foot) / (LADDER_SPEED * 1.25)) * (1 + 0.8 * Math.max(0, s.stats.intox / 100 - 0.2)) + 0.05;
+      return;
+    }
+  }
+  const k = ease(Math.min(1, u * 4));
+  p.x = a.x0 + (a.x1 - a.x0) * k;
+  p.z = a.z0 + (a.z1 - a.z0) * k;
+  p.y = a.y0 + (a.y1 - a.y0) * u;
+  if (u < 1) return;
+  if (a.y1 < a.y0 - 0.01 || a.y1 < a.ey - 1.2) {
+    p.y = a.y1;
+    p.grounded = true;
+    p.vx = a.nx * 0.6;
+    p.vz = a.nz * 0.6;
+    p.perch = null;
+    end(s);
+    return;
+  }
+  const tx = a.x1 - a.nx * (LADDER_STAND + 0.75),
+    tz = a.z1 - a.nz * (LADDER_STAND + 0.75);
+  gather(s, w, tx, tz, 0.5);
+  const on = topUnder(tx, tz, a.ey + 0.8);
+  p.clm = {
+    k: CA.onto,
+    t: 0,
+    dur: 0.8 * (1 + 0.8 * Math.max(0, s.stats.intox / 100 - 0.2)),
+    x0: p.x,
+    y0: p.y,
+    z0: p.z,
+    x1: tx,
+    y1: on.sh ? on.y : a.ey,
+    z1: tz,
+    ey: a.ey,
+    nx: a.nx,
+    nz: a.nz,
+    fx: a.x1 - a.nx * 0.3,
+    fz: a.z1 - a.nz * 0.3,
+    id: a.id,
+  };
+  return;
+}
+
+function actSlip(s: SimState, a: NonNullable<SimState["player"]["clm"]>, u: number): void {
+  const p = s.player;
+  const k = ease(u);
+  p.x = a.x0 + (a.x1 - a.x0) * k;
+  p.z = a.z0 + (a.z1 - a.z0) * k;
+  p.y = a.y0 + (a.y1 - a.y0) * k;
+  if (u >= 1) {
+    p.clm = null;
+    p.grounded = false;
+    p.vy = 0.5;
+    p.vx = a.nx * 2;
+    p.vz = a.nz * 2;
+    p.perch = { id: a.id, px: 0, pz: 0, pyaw: 0, vx: 0, vz: 0, car: false, roof: false, cop: false, slick: 1, air: a.ey + 1.5 };
+    s.stats.fun += 3;
+  }
+  return;
+}
+
 function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   const p = s.player;
   const a = p.clm!;
@@ -421,227 +655,21 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   p.vy = 0;
   p.grounded = false;
   switch (a.k) {
-    case CA.vault: {
-      const e = ease(u);
-      p.x = a.x0 + (a.x1 - a.x0) * e;
-      p.z = a.z0 + (a.z1 - a.z0) * e;
-      const base = a.y0 + (a.y1 - a.y0) * u;
-      const mid = a.y0 + (a.y1 - a.y0) * 0.5;
-      p.y = base + Math.max(0, a.ey + 0.08 - mid) * Math.sin(Math.PI * Math.min(1, u * 1.15));
-      if (u >= 1) {
-        p.y = a.y1;
-        p.grounded = true;
-        const dx = a.x1 - a.x0,
-          dz = a.z1 - a.z0,
-          dl = Math.hypot(dx, dz) || 1;
-        p.vx = (dx / dl) * (a.sv ?? 2.5);
-        p.vz = (dz / dl) * (a.sv ?? 2.5);
-        end(s);
-        setPerch(s, w);
-        if (a.fail) {
-          const b = brawlState(s);
-          if (b.downT <= 0) {
-            b.downT = b.downTotal = 1.5;
-            b.downBack = false;
-            b.downHands = true;
-            p.vx *= 0.5;
-            p.vz *= 0.5;
-            s.stats.fun += 2;
-          }
-        }
-      }
-      return;
-    }
+    case CA.vault:
+      return actVault(s, a, w, u);
     case CA.onto:
-    case CA.pull: {
-      const split = a.k === CA.pull ? 0.55 : 0.45;
-      const sy = Math.max(a.y0, a.ey - (a.k === CA.pull ? 1.05 : 0.7));
-      if (u < split) {
-        const k = ease(u / split);
-        p.x = a.x0 + (a.fx - a.x0) * k;
-        p.z = a.z0 + (a.fz - a.z0) * k;
-        p.y = a.y0 + (sy - a.y0) * k;
-      } else {
-        const k = ease((u - split) / (1 - split));
-        p.x = a.fx + (a.x1 - a.fx) * k;
-        p.z = a.fz + (a.z1 - a.fz) * k;
-        p.y = sy + (a.y1 - sy) * Math.min(1, k * 1.4);
-      }
-      if (u >= 1) {
-        if (a.fail) {
-          start(s, CA.slip, 0.5, a.x1 + a.nx * 0.8, a.y1 - 0.4, a.z1 + a.nz * 0.8, { ...HIT, top: a.ey, nx: a.nx, nz: a.nz, id: a.id });
-          return;
-        }
-        landOnTop(s, w, a);
-      }
-      return;
-    }
-    case CA.leap: {
-      const k = ease(u);
-      p.x = a.x0 + (a.x1 - a.x0) * k;
-      p.z = a.z0 + (a.z1 - a.z0) * k;
-      p.y = a.y0 + (a.y1 - a.y0) * Math.sin((Math.PI / 2) * u) + 0.25 * Math.sin(Math.PI * u);
-      if (u >= 1) {
-        a.k = CA.hang;
-        a.t = 0;
-        a.dur = 6.5 * (1 - 0.4 * Math.max(0, s.stats.intox / 100 - 0.3));
-        a.x0 = a.x1;
-        a.y0 = a.y1;
-        a.z0 = a.z1;
-      }
-      return;
-    }
-    case CA.hang: {
-      p.x = a.x0;
-      p.z = a.z0;
-      p.y = a.y0;
-      const len = Math.hypot(inp.forward, inp.right);
-      let into = 0;
-      if (len > 0.1) {
-        const f = inp.forward / len,
-          r = inp.right / len,
-          cy = inp.camYaw;
-        const dx = -Math.sin(cy) * f + Math.cos(cy) * r,
-          dz = -Math.cos(cy) * f - Math.sin(cy) * r;
-        into = -(dx * a.nx + dz * a.nz);
-      }
-      if (into > 0.4 || inp.jump) {
-        const drunk = s.stats.intox / 100;
-        const inn = 0.5;
-        const tx = a.x0 - a.nx * (0.33 + inn),
-          tz = a.z0 - a.nz * (0.33 + inn);
-        gather(s, w, tx, tz, 0.5);
-        const on = topUnder(tx, tz, a.ey + 0.8);
-        const ty = on.sh ? on.y : groundAt(s, w, tx, tz, a.ey + 0.8);
-        const slick = on.sh ? (on.sh.slick ?? 0) : 0.5;
-        const fail = rand(s) < slick * 0.3 + Math.max(0, drunk - 0.35) * 0.5;
-        p.clm = {
-          k: CA.pull,
-          t: 0,
-          dur: 0.95 * (1 + 0.9 * Math.max(0, drunk - 0.2)),
-          x0: a.x0,
-          y0: a.y0,
-          z0: a.z0,
-          x1: tx,
-          y1: ty,
-          z1: tz,
-          ey: a.ey,
-          nx: a.nx,
-          nz: a.nz,
-          fx: a.x0,
-          fz: a.z0,
-          id: a.id,
-          fail,
-        };
-        s.stats.fun += 1;
-        return;
-      }
-      if (into < -0.4 || u >= 1) {
-        p.clm = null;
-        p.grounded = false;
-        p.vy = 0;
-        p.vx = a.nx * 0.8;
-        p.vz = a.nz * 0.8;
-        p.x += a.nx * 0.08;
-        p.z += a.nz * 0.08;
-      }
-      return;
-    }
-    case CA.slap: {
-      a.vy = (a.vy ?? 0) - G * dt;
-      p.y += a.vy * dt;
-      p.x = a.x1;
-      p.z = a.z1;
-      const g = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z));
-      gather(s, w, p.x, p.z, 0.6);
-      const gy = Math.max(g, topUnder(p.x, p.z, p.y + 0.1).y);
-      if (p.y <= gy) {
-        p.y = gy;
-        p.grounded = true;
-        p.vx = a.nx * 1.3;
-        p.vz = a.nz * 1.3;
-        p.wobble = 0.6;
-        p.clm = null;
-        s.stats.fun += 1;
-        setPerch(s, w);
-      }
-      return;
-    }
-    case CA.ladder: {
-      const foot = w.heightAt(a.x1, a.z1);
-      if (a.t > LADDER_GRIP) {
-        if (inp.jump && p.y - foot < LADDER_DROP) {
-          p.x = a.x1;
-          p.z = a.z1;
-          p.vx = a.nx * 0.8;
-          p.vz = a.nz * 0.8;
-          p.perch = null;
-          end(s);
-          return;
-        }
-        if (inp.forward < -0.5 && a.y1 > a.y0 && p.y - foot > 0.05) {
-          a.x0 = p.x;
-          a.y0 = p.y;
-          a.z0 = p.z;
-          a.y1 = foot;
-          a.t = 0;
-          a.dur = ((p.y - foot) / (LADDER_SPEED * 1.25)) * (1 + 0.8 * Math.max(0, s.stats.intox / 100 - 0.2)) + 0.05;
-          return;
-        }
-      }
-      const k = ease(Math.min(1, u * 4));
-      p.x = a.x0 + (a.x1 - a.x0) * k;
-      p.z = a.z0 + (a.z1 - a.z0) * k;
-      p.y = a.y0 + (a.y1 - a.y0) * u;
-      if (u < 1) return;
-      if (a.y1 < a.y0 - 0.01 || a.y1 < a.ey - 1.2) {
-        p.y = a.y1;
-        p.grounded = true;
-        p.vx = a.nx * 0.6;
-        p.vz = a.nz * 0.6;
-        p.perch = null;
-        end(s);
-        return;
-      }
-      const tx = a.x1 - a.nx * (LADDER_STAND + 0.75),
-        tz = a.z1 - a.nz * (LADDER_STAND + 0.75);
-      gather(s, w, tx, tz, 0.5);
-      const on = topUnder(tx, tz, a.ey + 0.8);
-      p.clm = {
-        k: CA.onto,
-        t: 0,
-        dur: 0.8 * (1 + 0.8 * Math.max(0, s.stats.intox / 100 - 0.2)),
-        x0: p.x,
-        y0: p.y,
-        z0: p.z,
-        x1: tx,
-        y1: on.sh ? on.y : a.ey,
-        z1: tz,
-        ey: a.ey,
-        nx: a.nx,
-        nz: a.nz,
-        fx: a.x1 - a.nx * 0.3,
-        fz: a.z1 - a.nz * 0.3,
-        id: a.id,
-      };
-      return;
-    }
-    case CA.slip: {
-      const k = ease(u);
-      p.x = a.x0 + (a.x1 - a.x0) * k;
-      p.z = a.z0 + (a.z1 - a.z0) * k;
-      p.y = a.y0 + (a.y1 - a.y0) * k;
-      if (u >= 1) {
-        p.clm = null;
-        p.grounded = false;
-        p.vy = 0.5;
-        p.vx = a.nx * 2;
-        p.vz = a.nz * 2;
-        p.perch = { id: a.id, px: 0, pz: 0, pyaw: 0, vx: 0, vz: 0, car: false, roof: false, cop: false, slick: 1, air: a.ey + 1.5 };
-        s.stats.fun += 3;
-      }
-      return;
-    }
+    case CA.pull:
+      return actClimbOnto(s, a, w, u);
+    case CA.leap:
+      return actLeap(s, a, u);
+    case CA.hang:
+      return actHang(s, a, inp, w, u);
+    case CA.slap:
+      return actSlap(s, a, w, dt);
+    case CA.ladder:
+      return actLadder(s, a, inp, w, u);
+    case CA.slip:
+      return actSlip(s, a, u);
   }
   p.clm = null;
 }

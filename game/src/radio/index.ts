@@ -75,6 +75,7 @@ export class RadioSystem {
   private rem!: { g: Smooth; pan: PannerNode };
   private built = false;
   private idle = 0;
+  private readonly mix = { car: 0, ven: 0, hut: 0, rem: 0, hear: 0 };
   private heardOff: number | null = null;
   private q = 1;
   private qT = 0;
@@ -294,88 +295,26 @@ export class RadioSystem {
     if (!this.built) this.build(e);
     if (this.world !== world) this.cacheWorld(world);
     watch(this.w, s);
-    const c = e.ctx;
-    const now = c.currentTime;
-    const cam = audio.listenerPos;
+    const now = e.ctx.currentTime;
     const p = s.player;
 
     const cab = this.inCab(s);
     const vol = this.pref.vol;
-    let carT = cab && !s.blackout ? CAR_LEVEL[vol] : 0;
-    let venT = 0,
-      hutT = 0,
-      remT = 0;
-    let hear = 0;
-    const cr = s.record?.crashes ?? 0;
-    if (this.crashes >= 0 && cr > this.crashes && cab) {
-      this.cutT = 1.3;
-      this.car.cut.gain.cancelScheduledValues(now);
-      this.car.cut.gain.setTargetAtTime(0, now, 0.008);
-      this.w.onCrash?.();
+    const m = this.mix;
+    m.car = cab && !s.blackout ? CAR_LEVEL[vol] : 0;
+    m.ven = 0;
+    m.hut = 0;
+    m.rem = 0;
+    m.hear = 0;
+    this.crashCut(dt, now, s, cab);
+    if (inside) this.mixInside(s, hour);
+    else if (!cab) {
+      this.mixVenueOutside(p, hour);
+      if (hour >= 9 && hour < 17 && p.mode !== "lift") this.mixHut(p);
+      this.mixRemote(p);
     }
-    this.crashes = cr;
-    if (this.cutT > 0) {
-      this.cutT -= dt;
-      if (this.cutT <= 0) this.car.cut.gain.setTargetAtTime(1, now, 0.35);
-    }
-    // inside a radio venue (unless a jukebox / DJ / band / karaoke override plays)
-    if (inside) {
-      const id = p.venueId ?? s.interior?.id;
-      const v = id ? this.venues.find((q) => q.v.id === id) : undefined;
-      if (v && this.takesVenue(v.v, hour) && !audio.interiorMusicOn) {
-        venT = 0.75 * v.level + 0.08;
-        this.ven.lp.set(7000);
-        setPos(this.ven.pan, cam[0], cam[1], cam[2]);
-        hear = 1;
-      }
-    } else if (!cab) {
-      let best: (typeof this.venues)[number] | null = null,
-        bd = 40;
-      for (const v of this.venues) {
-        const d = Math.hypot(v.x - p.x, v.z - p.z);
-        if (d < bd && this.takesVenue(v.v, hour)) (bd = d), (best = v);
-      }
-      if (best) {
-        const near = clamp01(1 - bd / 30),
-          door = clamp01(1 - bd / 6);
-        venT = (0.18 + 0.2 * best.level) * (1 - clamp01((bd - 25) / 15));
-        this.ven.lp.set(160 + 1500 * near * near + 2500 * door * door);
-        setPos(this.ven.pan, best.x, best.y, best.z);
-        if (bd < 5) hear = 0.6;
-      }
-      if (hour >= 9 && hour < 17 && p.mode !== "lift") {
-        let hb: { x: number; z: number; y: number } | null = null,
-          hd = 22;
-        for (const st of this.stations) {
-          const d = Math.hypot(st.x - p.x, st.z - p.z);
-          if (d < hd) (hd = d), (hb = st);
-        }
-        if (hb) {
-          hutT = 0.22 * (1 - clamp01((hd - 14) / 8));
-          setPos(this.hut.pan, hb.x + 3, hb.y, hb.z + 2);
-          if (hd < 7) hear = Math.max(hear, 0.5);
-        }
-      }
-      const rm = this.w.net?.remotes?.map;
-      if (rm) {
-        let rb: { x: number; y: number; z: number } | null = null,
-          rd = 28;
-        for (const rp of rm.values()) {
-          const cur = rp.cur;
-          if (!cur || cur.mode !== "drive" || !(cur.veh > 0) || cur.interior) continue;
-          const kind = VKINDS[cur.veh - 1] as VehicleKind | undefined;
-          if (!kind || !VEHICLE_SPECS[kind]?.enclosed) continue;
-          const d = Math.hypot(cur.x - p.x, cur.z - p.z);
-          if (d < rd) (rd = d), (rb = cur);
-        }
-        if (rb) {
-          remT = 0.35 * (1 - clamp01((rd - 8) / 20));
-          setPos(this.rem.pan, rb.x, rb.y + 1, rb.z);
-        }
-      }
-    }
-    if (carT > 0) hear = 1;
-    const any = carT + venT + hutT + remT > 0.001;
+    if (m.car > 0) m.hear = 1;
+    const any = m.car + m.ven + m.hut + m.rem > 0.001;
     if (any) this.idle = 0;
     else this.idle += dt;
     if (!any && this.idle > 2) {
@@ -395,13 +334,105 @@ export class RadioSystem {
       this.q = cab ? this.reception(world, p.x, p.z, p.y) : 1;
     }
     const q = this.q;
-    if (carT > 0) {
+    this.tuneCar(now, q, vol);
+    this.car.g.set(m.car, 0.25);
+    this.ven.g.set(m.ven, 0.35);
+    this.hut.g.set(m.hut, 0.4);
+    this.rem.g.set(m.rem, 0.3);
+
+    const f = this.feed ?? this.startFeed();
+    const prog = this.progNow();
+    const heard = this.heardNow();
+    f.setOffset(heard - prog);
+    f.tick(now);
+    this.hearing = this.forceHear ? 1 : m.hear * (m.car > 0 ? q : 1);
+    this.subtitlesFor(dt, s, prog, hour);
+    this.publishInfo(f, now, heard, prog, q);
+    this.info.updateMs = performance.now() - t0;
+  }
+
+  private crashCut(dt: number, now: number, s: SimState, cab: boolean): void {
+    const cr = s.record?.crashes ?? 0;
+    if (this.crashes >= 0 && cr > this.crashes && cab) {
+      this.cutT = 1.3;
+      this.car.cut.gain.cancelScheduledValues(now);
+      this.car.cut.gain.setTargetAtTime(0, now, 0.008);
+      this.w.onCrash?.();
+    }
+    this.crashes = cr;
+    if (this.cutT > 0) {
+      this.cutT -= dt;
+      if (this.cutT <= 0) this.car.cut.gain.setTargetAtTime(1, now, 0.35);
+    }
+  }
+
+  private mixInside(s: SimState, hour: number): void {
+    const id = s.player.venueId ?? s.interior?.id;
+    const v = id ? this.venues.find((q) => q.v.id === id) : undefined;
+    if (v && this.takesVenue(v.v, hour) && !audio.interiorMusicOn) {
+      const cam = audio.listenerPos;
+      this.mix.ven = 0.75 * v.level + 0.08;
+      this.ven.lp.set(7000);
+      setPos(this.ven.pan, cam[0], cam[1], cam[2]);
+      this.mix.hear = 1;
+    }
+  }
+
+  private mixVenueOutside(p: SimState["player"], hour: number): void {
+    let best: (typeof this.venues)[number] | null = null,
+      bd = 40;
+    for (const v of this.venues) {
+      const d = Math.hypot(v.x - p.x, v.z - p.z);
+      if (d < bd && this.takesVenue(v.v, hour)) (bd = d), (best = v);
+    }
+    if (!best) return;
+    const near = clamp01(1 - bd / 30),
+      door = clamp01(1 - bd / 6);
+    this.mix.ven = (0.18 + 0.2 * best.level) * (1 - clamp01((bd - 25) / 15));
+    this.ven.lp.set(160 + 1500 * near * near + 2500 * door * door);
+    setPos(this.ven.pan, best.x, best.y, best.z);
+    if (bd < 5) this.mix.hear = 0.6;
+  }
+
+  private mixHut(p: SimState["player"]): void {
+    let hb: { x: number; z: number; y: number } | null = null,
+      hd = 22;
+    for (const st of this.stations) {
+      const d = Math.hypot(st.x - p.x, st.z - p.z);
+      if (d < hd) (hd = d), (hb = st);
+    }
+    if (!hb) return;
+    this.mix.hut = 0.22 * (1 - clamp01((hd - 14) / 8));
+    setPos(this.hut.pan, hb.x + 3, hb.y, hb.z + 2);
+    if (hd < 7) this.mix.hear = Math.max(this.mix.hear, 0.5);
+  }
+
+  private mixRemote(p: SimState["player"]): void {
+    const rm = this.w.net?.remotes?.map;
+    if (!rm) return;
+    let rb: { x: number; y: number; z: number } | null = null,
+      rd = 28;
+    for (const rp of rm.values()) {
+      const cur = rp.cur;
+      if (!cur || cur.mode !== "drive" || !(cur.veh > 0) || cur.interior) continue;
+      const kind = VKINDS[cur.veh - 1] as VehicleKind | undefined;
+      if (!kind || !VEHICLE_SPECS[kind]?.enclosed) continue;
+      const d = Math.hypot(cur.x - p.x, cur.z - p.z);
+      if (d < rd) (rd = d), (rb = cur);
+    }
+    if (!rb) return;
+    this.mix.rem = 0.35 * (1 - clamp01((rd - 8) / 20));
+    setPos(this.rem.pan, rb.x, rb.y + 1, rb.z);
+  }
+
+  private tuneCar(now: number, q: number, vol: number): void {
+    if (this.mix.car > 0) {
       if (!this.pref.hinted && vol > 0) {
         this.pref.hinted = true;
         this.save();
         this.toastFn?.(`${STATION.name} ${STATION.freq} is on. ${TOUCH ? "Tap RADIO" : "K"}: louder / off.`);
       }
-      carT *= 0.25 + 0.75 * q;
+      this.mix.car *= 0.25 + 0.75 * q;
       const st = (1 - q) * (1 - q) * 0.5 + (this.cutT > 0.6 ? 0.25 : 0);
       if (st > 0.01) {
         this.startStatic();
@@ -419,24 +450,15 @@ export class RadioSystem {
       if (this.car.statSrc) this.stopStatic();
       if (this.car.bleed.busy) this.car.bleed.hush(now);
     }
-    this.car.g.set(carT, 0.25);
-    this.ven.g.set(venT, 0.35);
-    this.hut.g.set(hutT, 0.4);
-    this.rem.g.set(remT, 0.3);
+  }
 
-    const f = this.feed ?? this.startFeed();
-    const prog = this.progNow();
-    const heard = this.heardNow();
-    f.setOffset(heard - prog);
-    f.tick(now);
-    this.hearing = this.forceHear ? 1 : hear * (carT > 0 ? q : 1);
-    this.subtitlesFor(dt, s, prog, hour);
+  private publishInfo(f: RadioFeed, now: number, heard: number, prog: number, q: number): void {
     const it = f.item;
     Object.assign(this.info, {
-      car: +carT.toFixed(3),
-      venue: +venT.toFixed(3),
-      hut: +hutT.toFixed(3),
-      remote: +remT.toFixed(3),
+      car: +this.mix.car.toFixed(3),
+      venue: +this.mix.ven.toFixed(3),
+      hut: +this.mix.hut.toFixed(3),
+      remote: +this.mix.rem.toFixed(3),
       q: +q.toFixed(2),
       active: true,
       item: it ? `${it.kind}${it.ad ? ":" + it.ad : ""}${it.special ? ":" + it.special : ""}@${it.block}:${it.idx}` : "",
@@ -447,7 +469,6 @@ export class RadioSystem {
       lagMs: Math.round((now - heard) * 1000),
       hearing: +this.hearing.toFixed(2),
     });
-    this.info.updateMs = performance.now() - t0;
   }
 
   reception(world: World, x: number, z: number, y: number): number {

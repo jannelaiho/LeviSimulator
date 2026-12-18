@@ -29,7 +29,14 @@ const MOVING = new Set(["polttarit", "celeb", "santa", "torch"]);
 const onFoot = (s: SimState) => s.player.mode === "walk" || s.player.mode === "ski";
 
 export function registerBuiltinActions(d: BuiltinDeps): void {
-  const { world, npcs, drive, events, interiors } = d;
+  registerEntryActions(d);
+  registerPeopleActions(d);
+  registerLiftActions(d);
+  registerRideKeyActions(d);
+}
+
+function registerEntryActions(d: BuiltinDeps): void {
+  const { drive, interiors } = d;
 
   registerAction({
     id: "interior",
@@ -74,6 +81,10 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     at: (s) => drive.targetAt(s),
     hold: (s, c) => drive.startBrush(s, c),
   });
+}
+
+function registerPeopleActions(d: BuiltinDeps): void {
+  const { world, npcs, events, interiors } = d;
 
   registerAction({
     id: "event",
@@ -132,6 +143,10 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       interiors.requestEnter(v.id);
     },
   });
+}
+
+function registerLiftActions(d: BuiltinDeps): void {
+  const { world, events } = d;
 
   const liftById = new Map<string, LiftData>();
   const building = world.placement?.nearBuilding;
@@ -186,6 +201,10 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       d.openBooth(sp.name);
     },
   });
+}
+
+function registerRideKeyActions(d: BuiltinDeps): void {
+  const { world, drive } = d;
 
   registerAction({
     id: "drive",

@@ -248,6 +248,7 @@ try {
     return !!p && performance.now() - p.speaking > 1000;
   }, ids.a);
   check(silent, "connected, push-to-talk not held: B hears nothing from A's (live, beeping) fake microphone");
+  if (await A.evaluate(() => !!document.querySelector(".gm.show"))) await A.keyboard.press("Escape"); // the game menu swallows keys while it is up
   await A.keyboard.down("KeyT");
   const live = await until(A, () => document.querySelector(".vc-chip.show.live") !== null && window.__leviVoice.transmitting, null, 3000);
   check(!!live, "holding T = mic live chip on");

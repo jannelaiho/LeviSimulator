@@ -13,6 +13,15 @@ export function mats(): Record<MatClass, THREE.Material> {
       solid: new THREE.MeshLambertMaterial({ vertexColors: true }),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
       glass: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false }),
+      shade: new THREE.MeshBasicMaterial({
+        color: "#000000",
+        transparent: true,
+        opacity: 0.13,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
       additive: new THREE.MeshBasicMaterial({
         vertexColors: true,
         transparent: true,

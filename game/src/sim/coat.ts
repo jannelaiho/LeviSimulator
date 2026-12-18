@@ -1,23 +1,10 @@
 import { clamp, day, pick, rand, toast } from "./state";
 import { tempC } from "./pee";
 import type { SimState, SimWorld } from "./types";
+import type { CoatCommand, CoatState } from "./coatTypes";
+export type { CoatCommand, CoatState } from "./coatTypes";
 
 export const COAT_FEE = 3;
-
-export interface CoatState {
-  at: string | null;
-  name: string;
-  ticket: number;
-  day: number;
-  chill: number;
-  sweat: number;
-  warned: boolean;
-  was: string | null;
-  stage: number;
-  cd: number;
-}
-
-export type CoatCommand = "check" | "collect";
 
 export function coatOf(s: SimState): CoatState {
   return (s.coat ??= { at: null, name: "", ticket: 0, day: 0, chill: 0, sweat: 0, warned: false, was: null, stage: 0, cd: 0 });

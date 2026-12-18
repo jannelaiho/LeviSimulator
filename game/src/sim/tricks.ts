@@ -1,24 +1,9 @@
 import { clamp, pick, rand, toast, TIME_SCALE } from "./state";
 import type { SimInput, SimState } from "./types";
 import { onBoard } from "./board";
+import type { GrabKind, TrickState } from "./tricksTypes";
+export type { GrabKind, TrickState } from "./tricksTypes";
 
-export interface TrickState {
-  flip: number;
-  spin: number;
-  fv: number;
-  sv: number;
-  armF: boolean;
-  armR: boolean;
-  holdF?: number;
-  holdR?: number;
-  armG?: boolean;
-  holdG?: number;
-  grab?: number;
-  grabbing?: boolean;
-  grabKind?: GrabKind;
-}
-
-export type GrabKind = "mute" | "japan" | "safety" | "truck";
 const GRAB_NAMES: Record<GrabKind, string> = { mute: "Mute grab", japan: "Japan grab", safety: "Safety grab", truck: "Truck driver" };
 export const GRAB_HOLD = 0.12;
 export const GRAB_MIN = 0.3;

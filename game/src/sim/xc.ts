@@ -6,47 +6,10 @@ import { tempC } from "./pee";
 import { xcNet, type XcHit } from "./xcTrack";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { SKIS_KEY } from "./keyNames";
+import type { XcCommand, XcState, XcStyle } from "./xcTypes";
+export type { XcCommand, XcRace, XcState, XcStyle } from "./xcTypes";
 
-export type XcStyle = "classic" | "skate";
 export const XT = { glide: 0, stride: 1, dpole: 2, skate: 3, herring: 4, tuck: 5, plough: 6, deep: 7 } as const;
-
-export interface XcRace {
-  t: number;
-  next: number;
-  pappa: boolean;
-  away: number;
-}
-
-export interface XcState {
-  tech: number;
-  phase: number;
-  leg: number;
-  sinceKick: number;
-  sincePole: number;
-  period: number;
-  push: number;
-  pushA: number;
-  q: number;
-  flow: number;
-  flash: number;
-  prevF: number;
-  prevJ: boolean;
-  hold: number;
-  stam: number;
-  heat: number;
-  sweat: number;
-  chill: number;
-  lane: number;
-  lit: boolean;
-  sink: number;
-  wob: number;
-  pb?: number;
-  beatPappa?: number;
-  race?: XcRace | null;
-  last?: { t: number; pappa: boolean | null; pb: boolean } | null;
-}
-
-export type XcCommand = { op: "start"; pappa?: boolean } | { op: "abort" } | { op: "drink" } | { op: "style"; style: XcStyle };
 
 export const PAPPA_PACE = 4.35;
 export const KOTA_PRICE = 4;

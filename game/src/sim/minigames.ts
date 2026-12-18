@@ -1,8 +1,8 @@
 import { clamp, pick, toast, TIME_SCALE } from "./state";
 import type { SimState } from "./types";
 import { reportScore } from "../scores/report";
-
-export type FishSpecies = "ahven" | "hauki" | "siika" | "made" | "harjus" | "nieria" | "kultaahven";
+import type { Fish, FishSpecies, MinigameCommand, MinigameState } from "./minigamesTypes";
+export type { Fish, FishSpecies, MinigameCommand, MinigameState } from "./minigamesTypes";
 
 export interface FishDef {
   fi: string;
@@ -25,29 +25,6 @@ export const FISH: Record<FishSpecies, FishDef> = {
 };
 
 export const GEAR_PRICE = 12;
-
-export interface Fish {
-  sp: FishSpecies;
-  kg: number;
-}
-
-export interface MinigameState {
-  pilkki: boolean;
-  auger: boolean;
-  cooler: Fish[];
-  best: Partial<Record<FishSpecies, number>>;
-  caught: number;
-  showT: number;
-  molkky: { played: number; won: number };
-}
-
-export type MinigameCommand =
-  | { a: "buyGear" }
-  | { a: "catch"; sp: FishSpecies; kg: number }
-  | { a: "sell"; where: "hut" | "kitchen" }
-  | { a: "showOff"; audience: number }
-  | { a: "molkkyStake"; bet: number }
-  | { a: "molkkyEnd"; won: boolean; bet: number; pot: number; quit?: boolean; refund?: boolean };
 
 export function minigamesOf(s: SimState): MinigameState {
   return (s.minigames ??= { pilkki: false, auger: false, cooler: [], best: {}, caught: 0, showT: -999, molkky: { played: 0, won: 0 } });

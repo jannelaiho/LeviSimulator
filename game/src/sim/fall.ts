@@ -2,6 +2,8 @@ import { clamp, rand } from "./state";
 import { CK, type ClimbShape, onStairs, STAIR_ID, surfaceAt } from "./climbShape";
 import type { SimState, SimWorld, Vec3 } from "./types";
 import { bankAt, bankSupport } from "./snowBank";
+import type { FallState } from "./fallTypes";
+export type { FallState } from "./fallTypes";
 
 const G = 9.81;
 const STAIR_STEP = 0.45;
@@ -15,20 +17,6 @@ const MAJOR_GET_UP_S = 0.65;
 
 export function wearingSkis(s: SimState): boolean {
   return s.stats.hasSkis && (s.player.fallWearingSkis ?? false);
-}
-
-export interface FallState {
-  t: number;
-  sev: number;
-  phase: 0 | 1 | 2;
-  pt: number;
-  lie: number;
-  up: number;
-  back: boolean;
-  feet: boolean;
-  roll: boolean;
-  h: number;
-  ct: number;
 }
 
 export function lieYaw(h: number, back: boolean, feet: boolean): number {

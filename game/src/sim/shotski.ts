@@ -2,6 +2,8 @@ import { countDrink, priceOf, sweet } from "./party";
 import { bannedAt } from "./brawl";
 import { clamp, rand, toast } from "./state";
 import type { SimInput, SimState, SimWorld } from "./types";
+import type { ShotRun, ShotSkiCommand, ShotSkiState, SkiOutcome } from "./shotskiTypes";
+export type { ShotRun, ShotSkiCommand, ShotSkiState, SkiOutcome } from "./shotskiTypes";
 
 export const SKI_MIN = 4;
 export const SKI_MAX = 6;
@@ -19,51 +21,6 @@ const MP_WAIT = SKI_FILL_MP + 2.6;
 const JOIN_WAIT = 24;
 const GLASS = "kossu" as const;
 const GLASS_INTOX = 13;
-
-export type SkiOutcome = 0 | 1 | 2 | 3;
-
-export interface ShotRun {
-  id: number;
-  host: number;
-  buyer: boolean;
-  invited: boolean;
-  slots: number;
-  me: number;
-  who: number[];
-  x: number;
-  z: number;
-  yaw: number;
-  inside: string;
-  phase: "gather" | "count" | "after";
-  t: number;
-  fillAt: number;
-  wait: number;
-  res: SkiOutcome[];
-  off: number | null;
-  away: number;
-}
-
-export interface ShotSkiState {
-  run: ShotRun | null;
-  seq: number;
-  nearT: number;
-  near: boolean;
-  cd: number;
-  rollT: number;
-  inv: { t: number; n: number; slots: number } | null;
-  rounds: number;
-}
-
-export type ShotSkiCommand =
-  | { a: "order"; slots: number; me: number; x: number; z: number; yaw: number; inside: string; mp: boolean }
-  | { a: "accept"; me: number; x: number; z: number; yaw: number; inside: string; mp: boolean }
-  | { a: "join"; host: number; id: number; slots: number; slot: number; x: number; z: number; yaw: number; inside: string }
-  | { a: "roster"; host: number; id: number; who: number[] }
-  | { a: "start"; host: number; id: number; npc: number }
-  | { a: "slot"; slot: number; who: number }
-  | { a: "press" }
-  | { a: "leave" }
-  | { a: "near"; on: boolean };
 
 export function shotskiOf(s: SimState): ShotSkiState {
   if (!s.shotski) s.shotski = { run: null, seq: 0, nearT: 0, near: false, cd: 60, rollT: 5, inv: null, rounds: 0 };

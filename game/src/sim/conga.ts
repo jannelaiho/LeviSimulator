@@ -2,8 +2,8 @@ import { clamp, toast } from "./state";
 import { brawlState } from "./brawl";
 import type { SimState } from "./types";
 import { reportScore } from "../scores/report";
-
-export type CongaCommand = { type: "conga"; a: "kick"; combo: number; great?: boolean } | { type: "conga"; a: "end"; led: boolean; len: number; secs: number };
+import type { CongaCommand } from "./congaTypes";
+export type { CongaCommand } from "./congaTypes";
 
 export function applyCongaCommand(s: SimState, c: CongaCommand): void {
   if (s.player.mode !== "walk" && s.player.mode !== "inside" && c.a === "kick") return;

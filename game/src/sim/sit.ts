@@ -1,14 +1,6 @@
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
-
-export interface BenchSeat {
-  x: number;
-  z: number;
-  yaw: number;
-  h: number;
-  key: string;
-}
-
-export type SitCommand = { type: "benchSit"; seat: BenchSeat | null };
+import type { SitCommand } from "./sitTypes";
+export type { BenchSeat, SitCommand } from "./sitTypes";
 
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 

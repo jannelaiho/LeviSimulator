@@ -1,12 +1,9 @@
+import type { JumpCharge } from "./jumpChargeTypes";
+export type { JumpCharge } from "./jumpChargeTypes";
 export const JUMP_TAP_S = 0.12;
 export const JUMP_FULL_S = 0.9;
 export const JUMP_CAP_WALK = 1.78;
 export const JUMP_CAP_SKI = 1.7;
-
-export interface JumpCharge {
-  t: number;
-  mode: "walk" | "ski";
-}
 
 export function jumpLevel(heldS: number): number {
   if (!(heldS > JUMP_TAP_S)) return 0;

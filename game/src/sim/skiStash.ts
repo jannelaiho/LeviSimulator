@@ -2,6 +2,8 @@ import type { SimState } from "./types";
 import type { StolenSkis } from "./driveTypes";
 import { toast } from "./state";
 import { SKIS_KEY } from "./keyNames";
+import type { SkiStashCommand } from "./skiStashTypes";
+export type { SkiStashCommand } from "./skiStashTypes";
 
 export interface SkiStash {
   x: number;
@@ -12,12 +14,6 @@ export interface SkiStash {
   board?: boolean;
   stolen?: StolenSkis | null;
 }
-
-export type SkiStashCommand =
-  | { type: "skiHire"; a: "stash"; x: number; z: number; yaw: number; rack: boolean }
-  | { type: "skiHire"; a: "fetchStash" }
-  | { type: "skiHire"; a: "shopStash" }
-  | { type: "skiHire"; a: "away"; on: boolean };
 
 export const STASH_FETCH_FEE = 5;
 export const STASH_REACH = 2.2;

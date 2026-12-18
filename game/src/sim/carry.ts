@@ -1,6 +1,5 @@
 import { ITEMS } from "./items";
 import { BURN_S, carryOf, DRAGS, HAND_RING, noteHand } from "./carryState";
-import type { HandHints } from "./carryState";
 export { BURN_S, carryOf, DRAGS, HAND_RING, noteHand };
 export type { HandHintKind, HandHints } from "./carryState";
 import { brawlState } from "./brawl";
@@ -8,9 +7,10 @@ import { applyCrimeCommand } from "./crime";
 import { clamp, day, pick, rand, toast, TIME_SCALE } from "./state";
 import { applyBumCommand } from "./bum";
 import { wx } from "../weather/state";
-import type { StolenSkis } from "./driveTypes";
 import type { ItemId, SimState, SimWorld } from "./types";
 import { SKIS_KEY } from "./keyNames";
+import type { CarryCommand, GroundItem } from "./carryTypes";
+export type { CarryCommand, CarryState, GroundItem, HeldDrink } from "./carryTypes";
 
 const HOLD_DRINK = "throw it";
 
@@ -42,55 +42,6 @@ export const CIGS_PER_PACK = 10;
 const SIP_T = 1.3;
 const DRAG_T = 1.6;
 export const REACH = 2.2;
-
-export interface HeldDrink {
-  item: ItemId;
-  sips: number;
-  total: number;
-}
-
-export interface GroundItem {
-  id: number;
-  kind: "skis" | "drink";
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  t: number;
-  day: number;
-  item?: ItemId;
-  sips?: number;
-  total?: number;
-  stolen?: StolenSkis | null;
-}
-
-export interface CarryState {
-  hand: HeldDrink | null;
-  smoke: { drags: number; burn: number } | null;
-  cigs: number;
-  ground: GroundItem[];
-  nextId: number;
-  sipT: number;
-  dragT: number;
-  sipSeq: number;
-  dragSeq: number;
-  lightSeq: number;
-  litSeq: number;
-  coughSeq: number;
-  spillSeq: number;
-  fly: { seq: number; id: number; x: number; y: number; z: number } | null;
-  spillCd: number;
-  emptyT: number;
-  bum?: import("./bum").BumState;
-  act?: HandHints;
-}
-
-export type CarryCommand =
-  | { a: "use"; smoke?: boolean }
-  | { a: "drop"; put?: boolean }
-  | { a: "toss" }
-  | { a: "tossLand"; item: ItemId; x: number; y: number; z: number; yaw: number; total: number }
-  | import("./bum").BumCommand;
 
 export function drinkName(id: ItemId): string {
   switch (id) {

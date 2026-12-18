@@ -1,15 +1,11 @@
 // three modules do not import each other. carry.ts re-exports all of it.
-import type { CarryState } from "./carry";
+import type { CarryState, HandHintKind } from "./carryTypes";
 import type { SimState } from "./types";
 
 export const DRAGS = 7;
 export const BURN_S = 150;
 
-export type HandHintKind = "eat" | "drink" | "give" | "take";
-export interface HandHints {
-  seq: number;
-  ring: string[];
-}
+export type { HandHintKind, HandHints } from "./carryTypes";
 export const HAND_RING = 4;
 
 export function noteHand(s: SimState, kind: HandHintKind, item: string): void {

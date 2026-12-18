@@ -1,19 +1,8 @@
 import { stepWalk } from "./physics";
 import { rand } from "./state";
 import type { SimInput, SimState, SimWorld } from "./types";
-
-export type DreamEnd = "home" | "caught" | "time";
-
-export interface Dream {
-  t: number;
-  lx: number;
-  lz: number;
-  home: string;
-  rx: number;
-  rz: number;
-  look: number;
-  end: DreamEnd | null;
-}
+import type { Dream } from "./dreamTypes";
+export type { Dream, DreamEnd } from "./dreamTypes";
 
 export const DREAM_CHANCE = 0.5;
 export const DREAM_LEN = 75;

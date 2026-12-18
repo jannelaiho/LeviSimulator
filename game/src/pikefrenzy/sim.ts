@@ -1,7 +1,7 @@
 import type { SimState } from "../sim/types";
 import { PRIZE_EURO, PRIZE_FUN } from "./rules";
-
-export type PikeCommand = { type: "pike"; kg: number };
+import type { PikeCommand } from "./simTypes";
+export type { PikeCommand } from "./simTypes";
 
 export function applyPikeCommand(s: SimState, _cmd: PikeCommand): void {
   s.stats.money += PRIZE_EURO;

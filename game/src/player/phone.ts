@@ -1,19 +1,3 @@
-/**
- * The phone (P or O, or the 📱 slot of the equipment wheel). A "Nokkia" with four apps:
- *
- *   1 Ruber        taxi to your location → ride to a chosen place / venue / friend (sim "callTaxi"); cancel while it comes / waits (taxiphone: the only way to call one, C is gone)
- *   2 WhatsSnow    online friends with distance + direction, chat (the normal net chat), "meet me here" ping
- *   3 Frostagram   (frosta) opens on the shared feed when online (Camera tab / C = selfie), straight into the camera offline;
- *                  camera: front lens (swings round in front of you) or back lens (first person), V flips; you walk (WASD / stick)
- *                  and turn (mouse, drag, ←/→) while it is up; emotes 1–8, Space = snap a PNG postcard
- *   4 Moogle Maps  the trail map (M)
- *
- * The sim keeps running while the phone is out (the taxi has to drive in); the player just stands still.
- * Keys: 1–4 open an app · ↑/↓ + Enter or the mouse · Esc = back / close · P or O = close (P snaps in the selfie camera).
- *
- * main.ts wiring: onPress() right after the wheels in controls.onPress, update() before the camera rig,
- * afterRender() right after gfx.render() (the GL canvas can only be copied in the same frame).
- */
 import { wx } from "../weather/state";
 import { wxPhoneLine } from "../weather/runtime";
 const escapeWx = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -57,7 +41,6 @@ const CSS = `
   border-radius:28px;padding:10px 10px 18px;background:#0c0e11;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.4);
   font:500 13px/1.35 var(--f-body);color:#232a33;pointer-events:auto;z-index:30}
 .ph.show{display:flex}
-/* bigger phone off touch phones: Phone.fit() sets zoom, width and height inline; .short = a squatter phone on low windows (home grid in 4 columns) */
 .ph.short .ph-home.many{grid-template-columns:repeat(4,minmax(0,1fr))}
 .ph-top{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 8px;font:600 13px/1 var(--f-display);color:var(--muted)}
 .ph-top .brand{color:var(--paper)}
@@ -75,21 +58,17 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph-home.many .ph-app i{width:48px;height:48px;font-size:31px}
 .ph-home.many .ph-app b{font-size:13px}
 .ph-home.many .ph-app small{font-size:10px}
-/* short screens (landscape phones): name only. (fix3) moved below the 48 px rules: above them the same selectors
-   lost (later wins) and the icons stayed 48 px, so on a 269 px phone screen the 4th row was cut; 9-12 apps now fit */
 @media (max-height:640px){.ph-home.many{padding:6px}.ph-home.many .ph-app{padding:4px 1px;gap:3px}.ph-home.many .ph-app small{display:none}.ph-home.many .ph-app b{font-size:12px;white-space:nowrap}.ph-home.many .ph-app i{width:36px;height:36px;font-size:24px;padding-top:4px}}
 .ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;text-align:center}
 .ph-app:hover,.ph-app:focus-visible{background:rgba(35,42,51,.08);border-radius:12px}
 .ph-app i{font-style:normal;width:56px;height:56px;display:grid;place-items:center;color:#fff;font:600 36px/1 var(--f-display);padding-top:5px;box-sizing:border-box}
 .ph-app i::after{content:attr(data-l)}
-/* SVG icon tiles (src/player/phoneIcons.ts): no letter, no padding; small in the app header */
 .ph-app i.pi{padding:0}.ph-app i.pi::after{content:none}
 .ph-head .pi{width:24px;height:24px;margin:-2px 0 -1px}
 .ph .ph-home .ph-app>.cn-badge{right:auto;top:1px;left:calc(50% + 19px)}
 .ph .ph-home.many .ph-app>.cn-badge{top:-3px;left:calc(50% + 15px)}
 @media (max-height:640px){.ph .ph-home.many .ph-app>.cn-badge{top:-5px;left:calc(50% + 9px)}}
 .ph-app b{font:600 16px/1 var(--f-display)}
-/* beside the icon, clear of the unread and count badges that sit on its top corners */
 .ph-k{position:absolute;top:26px;left:6px;min-width:14px;padding:2px 3px;border-radius:4px;background:rgba(35,42,51,.1);color:#4a5360;font:600 10px/1 var(--f-display);text-align:center;box-sizing:border-box}
 .ph .ph-home .ph-app{position:relative}
 .ph-app small{font:500 10.5px/1.2 var(--f-body);opacity:.75}
@@ -217,9 +196,7 @@ export class Phone {
   private lensOff = Math.PI;
   private zoomK = 1;
   private sideWas = 1;
-  /** why the camera can't open right now (a drawn gun, say), or null */
   camBlocked: (() => string | null) | null = null;
-  /** while the camera is up, the yaw that W walks along (the way you face); null otherwise */
   moveYaw: number | null = null;
   private filter = 0;
   private wantShot = false;
@@ -227,7 +204,6 @@ export class Phone {
   lastShot: string | null = null;
   download = true;
   together?: (el: HTMLElement) => void;
-  /** the Calls section of WhatsSnow (src/voice/calls.ts fills it: players to call, Do not disturb) */
   calls?: (el: HTMLElement) => void;
   meetupTaxi?: (id: number, nick: string) => boolean;
   homeExtra?: (scr: HTMLElement) => void;
@@ -236,7 +212,6 @@ export class Phone {
   inFrame?: () => string | null;
   momentsInFrame?: () => readonly string[];
   readonly feed: FrostaFeed;
-  /** open() is dropping a photo's sheet: do not give the mouse back to the game just before the phone takes it */
   private opening = false;
   lastFeedShot: string | null = null;
 
@@ -424,7 +399,6 @@ export class Phone {
     this.el.classList.toggle("short", short);
   }
 
-  /** Key down (controls.onPress). True = consumed. blocked = another overlay is open (don't open the phone). */
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     if (!this.app && this.sf.classList.contains("sheetonly") && this.feed.sheetOpen && code === "Escape" && !blocked) return (this.feed.sheetKey(code), true);
     if (!this.app) {
@@ -935,7 +909,6 @@ export class Phone {
     r.side = this.sideWas;
   }
 
-  /** Every frame the camera is up: turn with the keys, keep the rig on this lens, walk the way you face. */
   private driveCamera(dt: number): void {
     const s = this.o.getState();
     const r = this.o.rig;

@@ -1,9 +1,3 @@
-/**
- * Render-side glue for leaving a lift mid-ride (sim/liftExit.ts):
- *  - the E action "Let go" / "Jump off" / "Open the door" while riding (touch: the E button shows it)
- *  - a snow puff + thump where you land
- *  - the chair you jumped off carries on up the line without you (a stand-in, until the top)
- */
 import * as THREE from "three";
 import { registerAction, PRIORITY } from "./actions";
 import { liftExitLabel } from "../sim/liftExit";

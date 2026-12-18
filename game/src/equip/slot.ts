@@ -1,7 +1,3 @@
-/**
- * What the one-slot hotbar and the touch HANDS button show for the equipped thing: an icon from the touch icon
- * set and a short verb for Q. Pure, so the choice is unit-tested; the hotbar feature draws it.
- */
 import type { Equipped } from "../sim/equipped";
 
 export const equipShown: { icon: SlotIcon; verb: string } = { icon: "hand", verb: "" };
@@ -29,11 +25,6 @@ export function slotIcon(e: Equipped): SlotIcon {
   }
 }
 
-/**
- * The Q verb for the slot. `qId`/`qLabel` are the Q action that ranks first now (null: none), so the slot never
- * promises what Q will not do: a use:* action gets the item's short verb, anything else (horn, pat, skis on, stop
- * the conga) its own label. Empty hands with nothing on Q read "Punch" only where a punch can happen (`fists`).
- */
 export function slotVerb(e: Equipped, qId: string | null, qLabel: string | null): string {
   if (qId && qId.startsWith("use:")) {
     switch (e.kind) {
@@ -55,10 +46,6 @@ export function slotVerb(e: Equipped, qId: string | null, qLabel: string | null)
   return "";
 }
 
-/**
- * The C hint under the slot: what C does now ("Skis on", "Snowboard off", "Butt-slide"), or "" when C has nothing to
- * say. A silent C (the skis' "" on a road) shows nothing, so the hint never promises what C will not do.
- */
 export function skisHint(cLabel: string | null): string {
   return cLabel ? shortLabel(cLabel) : "";
 }

@@ -1,13 +1,4 @@
-/**
- * Delivery runs, the rules: which venue a run goes to, what it pays and how long it may take. Plain data and pure
- * functions so the unit test can check the pay without a browser; jobs.feature.ts is the glue.
- *
- * Pay is tuned so steady deliveries earn roughly €1000 an hour on foot and more with a car or a snowmobile: a cabin
- * (€3000) is a long evening of work, not a week. Every other income in the game is one-off or capped per day.
- */
-
 export interface JobBoard {
-  /** venue id the board stands beside (stable ids in features.json) */
   venue: string;
   what: string;
   icon: string;
@@ -25,12 +16,10 @@ const TO_KINDS: ReadonlySet<string> = new Set(["hotel", "restaurant", "cafe", "b
 
 export const MIN_RUN_M = 200;
 export const MAX_RUN_M = 2200;
-/** a run's straight-line pay: a flat call-out plus a rate per kilometre */
 export const BASE_PAY = 15;
 export const PAY_PER_KM = 50;
 export const MAX_TIP = 0.5;
 export const LATE_PAY = 0.5;
-/** seconds allowed: a minute to get going, then a jog of this many metres a second */
 export const LIMIT_BASE_S = 60;
 export const LIMIT_SPEED = 4.2;
 
@@ -50,7 +39,6 @@ export interface Run {
   dist: number;
   pay: number;
   limit: number;
-  /** seconds since the run was taken */
   t: number;
 }
 
@@ -61,10 +49,6 @@ export function boardOf(venue: string): JobBoard | undefined {
 export const runPay = (dist: number): number => Math.round(BASE_PAY + (PAY_PER_KM * dist) / 1000);
 export const runLimit = (dist: number): number => Math.round(LIMIT_BASE_S + dist / LIMIT_SPEED);
 
-/**
- * A run from the board's venue to another venue between MIN_RUN_M and MAX_RUN_M away, chosen by rand (0..1), and
- * not the last destination. Null when no venue fits.
- */
 export function pickRun(from: Venue, venues: readonly Venue[], rand: number, last = ""): Run | null {
   const fits: { v: Venue; d: number }[] = [];
   for (const v of venues) {
@@ -89,7 +73,6 @@ export function settle(r: Run): Settled {
   return { paid: r.pay, tip: Math.round(r.pay * MAX_TIP * left), late: false };
 }
 
-/** "1:05" for the seconds left, "late" past the limit */
 export function timeLeft(r: Run): string {
   const s = Math.ceil(r.limit - r.t);
   if (s < 0) return "late";

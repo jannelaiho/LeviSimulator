@@ -1,7 +1,3 @@
-/**
- * Cross-country skiing (src/player/xc.ts): the poling pose, the course HUD, the kota, NPC XC skiers, and the
- * trail name on the HUD when off the downhill pistes.
- */
 import { defineFeature } from "../features/context";
 import { XcGlue } from "./xc";
 

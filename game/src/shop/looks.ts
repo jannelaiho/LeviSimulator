@@ -1,17 +1,11 @@
-/**
- * The wardrobe pieces sold at the ski rental counters (src/shop/catalogue.ts). No imports, so the wardrobe list in
- * src/sim/progress.ts can read it without an import cycle.
- */
 export interface ShopLook {
   id: string;
   name: string;
-  /** the wheel's short label */
   short: string;
   price: number;
   line: string;
 }
 
-/** Ordered cheapest first; ids are saved in the wardrobe, so never rename one. */
 export const SHOP_LOOKS: readonly ShopLook[] = [
   { id: "shop_knit_scarf", name: "Reindeer-knit scarf", short: "Knit scarf", price: 35, line: "Hand-knitted, says the tag. By a machine called Hand." },
   {

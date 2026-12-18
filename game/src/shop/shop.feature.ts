@@ -1,7 +1,3 @@
-/**
- * The "Gear to keep" shelf at the ski rental counters: wardrobe pieces worn straight after paying, and a season lift
- * pass that leaves a day pass in the pocket every morning (src/shop/catalogue.ts).
- */
 import { phoneRoute } from "../ui/hints";
 import { audio } from "../audio";
 import { defineFeature } from "../features/context";

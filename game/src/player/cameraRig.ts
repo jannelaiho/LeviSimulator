@@ -1,4 +1,3 @@
-/** Third-person orbit camera with drunk sway. */
 import { prefs } from "../ui/prefs";
 import * as THREE from "three";
 import type { PlayerState } from "../sim";
@@ -8,8 +7,6 @@ const SPEED_PITCH = 0.16;
 const SPEED_CLOSE = 0.2;
 const SPEED_FOV = 14;
 
-// A big air (high enough over the snow for long enough) swings the camera out to the side and back a little so
-// the whole flight shows, and eases it home after the landing. Camera only: the world keeps its speed.
 const BIG_AIR_H = 3;
 const BIG_AIR_T = 0.35;
 const BIG_AIR_SWING = 0.85;
@@ -87,7 +84,6 @@ export class CameraRig {
     this.yaw += d * Math.min(1, dt * rate);
   }
 
-  /** How far the camera can sit along the orbit before a wall or hill; sets `hitWall` when a wall ended it. */
   private march(
     ox: number,
     oz: number,
@@ -187,14 +183,10 @@ export class CameraRig {
     this.bigK += ((big ? 1 : 0) - this.bigK) * (1 - Math.exp(-(big ? 2.2 : 3) * dt));
     if (this.bigK < 1e-3) this.bigK = 0;
     dist *= 1 + BIG_AIR_BACK * this.bigK;
-    // Don't put the camera inside a building or behind a hill: march out from the player (~0.35 m
-    // the orbit direction, swung out on a big air; the wall and hill march below must look the same way
     const oy = this.yaw + BIG_AIR_SWING * this.bigSide * this.bigK;
     {
       const y0 = py + this.lookH;
       let free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
-      // Backed against a wall the camera would sit a hand's width from it and the wall fills the screen. Instead tip
-      // it up over the player's shoulder: a steeper orbit needs less room behind, so it stays further from the wall.
       const want = this.hitWall && aim <= 0 ? THREE.MathUtils.clamp((TIGHT_FREE - free) / (TIGHT_FREE - 0.45), 0, 1) : 0;
       this.tightK += (want - this.tightK) * (1 - Math.exp(-(want > this.tightK ? 10 : 2.5) * dt));
       // aiming fires along the camera, so it never tips up

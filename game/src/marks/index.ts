@@ -1,8 +1,3 @@
-/**
- * Interaction marks: a small quiet sign over the places near the player where E does something (a counter, a
- * machine, a lift gate, a game, a board, a door), so they are easy to find. Purely local and purely visual; it
- * never decides what E does. Hidden while anything covers the game or the player is carried or skis fast.
- */
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import { heatSources, type HeatKind } from "../world/heat";
@@ -14,7 +9,6 @@ import { interactionPoints, roomPoints, type InteractionPoint, type PointSources
 import { MARKS, riding, selectMarks, tooFast, type MarkPick, type MarkView as SelView } from "./select";
 import { MarkView, cellOf } from "./view";
 
-/** metres above the ground (outdoors) or the floor (indoors) the mark floats: just over a head */
 const HEIGHT_OUT = 2.4;
 const HEIGHT_IN = 2.05;
 const ROOM_EYE_BACK = 1.7;

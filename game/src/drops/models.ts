@@ -1,9 +1,3 @@
-/**
- * What a dropped thing looks like lying in the snow: the same models the game already draws for held weapons and
- * guns (src/player/weaponView.ts), found pocket things (src/loot/models.ts), drinks and skis (src/player/propModels.ts),
- * plus a cigarette pack. One template per kind, made on first sight; each item on the ground is a clone, which shares
- * the template's geometries and materials. Nothing here runs per frame; templates are never disposed (they are few).
- */
 import * as THREE from "three";
 import { GUN_IDS, weaponAt } from "../combat/weapons";
 import { POCKET_IDS } from "../loot/defs";
@@ -60,7 +54,6 @@ function template(code: number): THREE.Object3D {
   return t;
 }
 
-/** small things are drawn a little larger than life so they read on the snow at a few metres, not huge */
 const SCALE = 1.3;
 
 let patchGeo: THREE.PlaneGeometry | null = null;

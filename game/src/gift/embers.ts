@@ -3,7 +3,6 @@ import { LOW_END } from "../ui/device";
 
 const N = LOW_END ? 48 : 180;
 
-/** Glowing embers left behind fire skis: a fixed pool of additive points, nothing allocated per frame. */
 export class Embers {
   readonly points: THREE.Points;
   private pos = new Float32Array(N * 3);

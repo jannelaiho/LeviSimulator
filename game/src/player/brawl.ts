@@ -1,17 +1,3 @@
-/**
- * Glue between the sim's brawl state (src/sim/brawl.ts) and the NPC brawl system (src/npc/fight.ts):
- * input -> swing commands, swing impact -> NPC hit resolution -> "landed" command, NPC hits -> "getHit",
- * officers catching you -> arrest (the pursuit itself: src/player/police.ts). Keeps main.ts down to a few calls.
- *
- * Inputs (desktop; touch and others call press / release with the same actions):
- *   F tap = jab, cross, hook (a 3-hit string while you keep tapping), hold F = haymaker (main.ts times the hold)
- *   G tap = shove, hold G = guard; Space while guarding = dodge / step back (main.ts asks `guarding`)
- *   V tap = low kick, hold V = front push kick; running or in the air = dropkick; someone on the ground in
- *   front = a boot-prod (stomp)
- * Hits on NPCs and other players are found by sweeping the fist / boot along its drawn path (src/combat/hit.ts).
- * PvP: the attacker's client decides the hit (as before); the victim's client lines the impact up with the
- * wind-up it saw (bounded delay), then applies its own guard / dodge / distance (src/sim/brawl.ts getHit).
- */
 import * as THREE from "three";
 import { playFx } from "../npc/fightfx";
 import type { Command, SimState, SwingKind } from "../sim";
@@ -46,7 +32,6 @@ export interface StrikeInfo {
 
 export interface StrikeHooks {
   swing(kind: SwingKind): boolean;
-  /** the weapon for this strike: NPC modifier, wire index, reach */
   weapon(kind: SwingKind): { mod: AttackMod | null; wi: number; reach: number };
   attackYaw(): number;
   struck(info: StrikeInfo): void;
@@ -55,9 +40,7 @@ export interface StrikeHooks {
 
 export type CombatAction = "punch" | "haymaker" | "kick" | "guard" | "dodge" | "shove";
 
-/** seconds a key must be held to become the hold action (guard / push kick) rather than the tap one */
 const HOLD_T = 0.2;
-/** max ms a victim holds an incoming PvP hit to line it up with the wind-up it saw */
 const SYNC_MAX_MS = 320;
 const BUFFER_T = 0.22;
 const PVP_REACH: Record<MoveId, number> = {
@@ -74,7 +57,6 @@ const PVP_REACH: Record<MoveId, number> = {
 
 interface PendingHit {
   due: number;
-  /** wall ms it arrived; still waiting for the attacker's wind-up to show on our screen */
   at: number;
   waiting: boolean;
   kind: "punch" | "haymaker" | "shove";
@@ -97,13 +79,11 @@ export class BrawlGlue {
   net: Net | null = null;
   hooks: StrikeHooks | null = null;
   indoor: IndoorBrawl | null = null;
-  /** a small info toast (weapons that don't knock you down still deserve a mention) */
   toast: ((text: string) => void) | null = null;
   gunDrawn: () => boolean = () => false;
   busy: () => boolean = () => false;
   fightAt = -1e9;
   rig: { yaw: number; pitch: number } | null = null;
-  /** held keys: seconds held (-1 = not held / already fired) */
   private kickHold = -1;
   private buffered: { kind: SwingKind; move?: MoveId; t: number } | null = null;
   private guardHold = -1;
@@ -111,9 +91,7 @@ export class BrawlGlue {
   private pending: PendingHit[] = [];
   private hitTok = 3;
   private soft = false;
-  /** other players warned with such a shove: id -> performance.now() ms until which the next hit is real */
   private warnedRemote = new Map<number, number>();
-  /** other players whose guard met our last blow: id -> performance.now() ms until which their hit is a counter */
   private exposedTo = new Map<number, number>();
   private hitSeen = -1;
   private swingRef: object | null = null;
@@ -513,7 +491,6 @@ export class BrawlGlue {
     this.commands.push({ type: "brawl", cmd: { a: "swing", kind, move, step: t ? this.closeGap(t.d, kind, move) : 0 } });
   }
 
-  /** Metres to step in during the wind-up so the limb reaches someone just out of range (hit magnetism). */
   private closeGap(d: number, kind: SwingKind, move?: MoveId): number {
     const m = move ?? DEFAULT_MOVE[kind];
     const ideal =
@@ -664,8 +641,6 @@ export class BrawlGlue {
     const facing = !!r?.cur && fx * Math.sin(r.cur.yaw) + fz * Math.cos(r.cur.yaw) > 0.2;
     const guarded = stance === STANCE.guard && !MOVES[move].breaksGuard;
     if (!this.sendPvp(id, kind, wi)) return;
-    // only a guard counts: a dodge shows on the wire for longer than it slips blows, so seeing one proves nothing
-    // their guard only blocks what comes from in front (src/sim/brawl.ts getHit)
     if (guarded && facing) this.exposedTo.set(id, performance.now() + COUNTER_PVP_MS);
     else this.exposedTo.delete(id);
     if (guarded) impactSfx(h, h.zone, MOVES[move].strength, true);

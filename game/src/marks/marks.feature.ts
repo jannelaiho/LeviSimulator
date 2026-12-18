@@ -1,7 +1,3 @@
-/**
- * Interaction marks (src/marks): a small sign over the counters, machines, lift gates, games, boards and doors
- * near the player. Reads the places other systems hold; adds no key, no HUD row and nothing on the wire.
- */
 import { defineFeature } from "../features/context";
 import { interactionSpots } from "../world/spots";
 import { Marks } from "./index";

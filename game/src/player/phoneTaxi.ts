@@ -1,6 +1,3 @@
-/**
- * Selects venues for the phone's taxi destination list without touching UI state.
- */
 import type { VenueData } from "../types";
 
 const GENERIC_VENUE_NAME = /^(bar|club|restaurant|cafe|hotel|shop|sauna|rental)$/i;

@@ -1,16 +1,3 @@
-/**
- * Render / input side of petty crime and odd jobs (sim side: src/sim/crime.ts):
- *  - improvised weapons: picking them up (E), swinging (LMB through BrawlGlue's StrikeHooks), throwing
- *    snowballs / bottles, durability, PvP weapon hits;
- *  - blood (src/fx/blood.ts) on hits, knockdowns and car hits;
- *  - robbery: knocked-down NPCs (E: Rob), pickpocketing from behind, knocked-down players (server-relayed),
- *    holding up the shop till (checkout menu, weapon in hand);
- *  - jobs: shovelling marked driveways, busking, bartending shifts (bar menu), pantti empties (shop menu),
- *    selling stolen skis to the guy behind the shop;
- *  - the poliisi walking up for a chat (dialog card through the venue menu UI).
- * E / Q go through the context-action registry (src/player/actions.ts): rob / pick up / pickpocket / busk /
- * fence / scoop a snowball on E, put the weapon down on Q. main.ts calls extendMenu / onPick (menus) and update.
- */
 import { bribeAmounts, nearestOfficerSeed } from "../social/bribe";
 import * as THREE from "three";
 import {

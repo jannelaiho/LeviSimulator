@@ -1,11 +1,3 @@
-/**
- * Narikka glue: the client side of sim/coat.ts.
- *  - E at a coat check counter (interiors "coat" point): hand in / collect the jacket.
- *  - Jacket off: the avatar and the indoor figure wear the under-layer (src/npc/shirt.ts shirtLook), and the
- *    look on the wire carries SHIRT_BIT so other players see it too (net/identity.ts toLook).
- *  - Your jacket (and other jacketless players' in the same room) hangs on the coat rack, with a ticket.
- *  - HUD: a ticket line ("Narikka #47 · Hullu Poro") and a "Freezing" bar when you're out without it.
- */
 import * as THREE from "three";
 import type { Command, SimState } from "../sim/types";
 import { jacketOff, COAT_FEE } from "../sim/coat";
@@ -21,7 +13,6 @@ export function coatLook(l: Look | undefined): Look | undefined {
   return l && playerShirt.on ? shirtLook(l) : l;
 }
 
-/** Outgoing wire look with the jacket-off bit (7-number looks get default extras so the bit fits). */
 export function wireWithShirt(w: WireLook): WireLook {
   const x = w.slice() as WireLook;
   if (x.length < 12) x.push(0x4a3426, FEAT.HAIR | FEAT.POCKETS | FEAT.MITTEN | FEAT.SMILE | FEAT.LACES, 128, 111, x[0]);

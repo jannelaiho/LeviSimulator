@@ -1,9 +1,3 @@
-/**
- * The local player's hand actions: reads the sim's hints (sim/carry.ts noteHand: ate, drank, was handed, handed
- * over), cues from other code (./cue.ts) and the player-to-player hand-over relay, and plays them on the avatar
- * outdoors and on the room figure indoors, with the NPC on the other side doing its half. Each action that starts is
- * announced to the room (./proto.ts) so other players see it. Changes no game state: the item has already moved.
- */
 import type { SimState } from "../sim";
 import type { Body } from "../npc/common";
 import type { Pose } from "../npc/rig";
@@ -26,14 +20,12 @@ export interface FightNow {
 export interface LocalHandsDeps {
   getState(): SimState;
   bodies(): readonly Body[];
-  /** right hand busy: a carried drink / an improvised weapon in it (called every frame: fill `out`, do not allocate) */
   rightHand(out: RightHand): RightHand;
   fight(out: FightNow): FightNow;
   roomAnim(): string;
   send(data: number[]): boolean;
 }
 
-/** how near (m) an NPC must be to count as the one you hand something to / take it from */
 const PARTNER_R = 3.2;
 const CUP = VESSEL.glass;
 
@@ -159,7 +151,6 @@ export class LocalHands {
     if (started) this.announce(started);
   }
 
-  /** The hand to use: the right one unless it already holds something else (a carried drink, a weapon). */
   private sideFor(carried: boolean): number {
     if (carried) return 1;
     const r = this.d.rightHand(RIGHT);

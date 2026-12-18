@@ -1,6 +1,3 @@
-/**
- * Moose encounters (src/npc/moose.ts, src/player/mooseGlue.ts). Hears the horn after the bears do.
- */
 import { defineFeature } from "../features/context";
 import { MooseGlue } from "./mooseGlue";
 

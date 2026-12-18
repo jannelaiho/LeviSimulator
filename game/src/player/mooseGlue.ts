@@ -1,8 +1,3 @@
-/**
- * Game-side glue for the moose (src/npc/moose.ts): tells them how the player is moving (on foot / skis /
- * in which vehicle), hears the horn and loud emotes, turns the story beats into one short toast each, and does
- * the car's side of a moose strike (mooseCarHit, called from src/drive/impacts.ts). Debug: window.__levi.moose.
- */
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
 import type { Moose, MooseEvent, MooseSense } from "../npc/moose";
@@ -76,7 +71,6 @@ export class MooseGlue {
     return o;
   }
 
-  /** One short line per beat, once per moose, never two within a few seconds. */
   private event(e: MooseEvent, m: Moose): void {
     let line = LINES[e];
     if (!line) return;

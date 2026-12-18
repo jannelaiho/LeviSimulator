@@ -1,8 +1,3 @@
-/**
- * Throw preview: while a throwable (snowball, bottle, …) is in hand, a dotted arc shows where it would fly
- * and a ring marks where it lands. Uses the same launch (throwVelocity) and the same integrator (implicit
- * quadratic drag + gravity, fixed sub-steps) as the real projectile in src/player/weaponView.ts.
- */
 import * as THREE from "three";
 import type { WeaponId } from "../combat/weapons";
 import type { World } from "../types";

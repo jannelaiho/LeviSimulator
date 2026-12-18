@@ -1,8 +1,3 @@
-/**
- * Player model: the same jointed procedural character the NPCs use (src/npc/rig.ts), posed from the
- * sim's PlayerState every render frame. Walk/run cycle, drunk stumble, ski stance with tuck and lean,
- * snowplough, flailing in the air, yard-sale crash, seated on chairlifts / gondolas, towed on T-bars.
- */
 import { localFightPose } from "../combat/localPose";
 import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
@@ -162,7 +157,6 @@ export class Avatar {
   private absorbT = 9;
   private gt: Gait = newGait();
   heightAt: ((x: number, z: number) => number) | null = null;
-  /** set by src/player/yardSale.ts: skis are scattered on the snow (don't draw them on the body) */
   gearOff = false;
   skisAway = false;
   board = false;
@@ -215,14 +209,10 @@ export class Avatar {
     return this.bathing ? bareLook(look) : look;
   }
 
-  /** Raise in the dark so the player stays readable (0..1). */
   setNight(n: number): void {
     this.batch.glow.value = 0.1 + 0.25 * n;
   }
 
-  /**
-   * @param slopePitch pitch of the terrain along the facing direction (radians, + = uphill)
-   */
   rideKind: string | null = null;
   rideRole = 0;
   rideSteer = 0;
@@ -577,10 +567,6 @@ export class Avatar {
     return true;
   }
 
-  /**
-   * Walk-cycle inputs from the player's actual ground motion (not the requested speed: walking into a
-   * wall doesn't run on the spot): phase advances by distance covered, so planted feet don't slide.
-   */
   private gait(p: PlayerState, dt: number): void {
     if (dt <= 0) return;
     // 120 / 144 Hz display the sim steps 0 or 1 times per frame, which made the stride phase stutter and feet slide
@@ -656,10 +642,6 @@ function reachArm(t: Pose, g: number, left: boolean, sh: number, out: number, el
   }
 }
 
-/**
- * A drunk trip on foot (PlayerState.trip): the body pitches the way it tripped, one leg shoots out to
- * catch it, arms reach out; u = 0..1 through the stumble, (sf, sr) = trip direction in body space.
- */
 export function tripStep(t: Pose, _p: PlayerState, u: number, sf: number, sr: number): void {
   const k = Math.sin(Math.min(1, u) * Math.PI);
   const lean = 0.3 * k;
@@ -688,8 +670,6 @@ export function tripStep(t: Pose, _p: PlayerState, u: number, sf: number, sr: nu
   t.headPitch -= 0.2 * k;
 }
 
-/** Clambering up a high snowbank (PlayerState.climb 0..1): bent forward, a knee driven high to kick a
- *  step, hands down on the bank in front. */
 export function bankClimb(t: Pose, k: number, time: number): void {
   const c = Math.min(1, k);
   const ph = Math.sin(time * 7);

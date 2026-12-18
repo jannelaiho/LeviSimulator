@@ -1,7 +1,3 @@
-/**
- * Forest life (src/npc/forestLife.ts, src/player/forestGlue.ts): animals, their prints in the snow, animals
- * in a Frostagram selfie. Hears the horn after the bears and the moose.
- */
 import { defineFeature } from "../features/context";
 import { ForestGlue } from "./forestGlue";
 

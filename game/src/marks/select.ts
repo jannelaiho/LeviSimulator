@@ -1,16 +1,9 @@
-/**
- * Which interaction points get a mark this moment, and how strongly: within range and in view, nearest and
- * most in front first, capped, faded out as the player comes within reach (where the E prompt takes over) and
- * dropped where a quest giver already shows its own mark. Pure: no three.js, no DOM, nothing allocated.
- */
 import { spotGap, type InteractionSpot } from "../world/spots";
 import type { InteractionKind } from "./points";
 
-/** Tunables (metres unless said otherwise). */
 export const MARKS = {
   max: 4,
   far: 26,
-  /** venue doors only within this (a street of doors would otherwise fill the cap) */
   doorFar: 16,
   fadeFar: 6,
   fadeIn: 3,
@@ -47,7 +40,6 @@ export interface MarkView {
 export interface MarkPick {
   i: number;
   alpha: number;
-  /** 0..1: how much of the kind glyph shows instead of the plain dot */
   glyph: number;
   dist: number;
 }
@@ -64,31 +56,18 @@ export function riding(mode: string, onTour: boolean): boolean {
 const FAST = 5.5;
 const FAST_CAR = 3;
 
-/**
- * Whether the player moves too fast for marks. On foot never, a sprint included: the player chose to run past.
- * `carried` is a ride that keeps mode "walk" and sets the speed (a ridden reindeer, a sled hill sled).
- */
 export function tooFast(mode: string, speed: number, carried: boolean): boolean {
   const v = Math.abs(speed);
   if (mode === "drive") return v > FAST_CAR;
   return (carried || mode === "ski") && v > FAST;
 }
 
-/**
- * Strength by distance: 0 within E reach (`fromReach` = metres from where the action measures, less its reach,
- * so 0 or below is in reach), 1 from `fadeIn` beyond it, back to 0 at `far` metres from the mark.
- */
 export function markStrength(d: number, fromReach: number, far: number = MARKS.far): number {
   return smooth(0, MARKS.fadeIn, fromReach) * (1 - smooth(far - MARKS.fadeFar, far, d));
 }
 
 const _score = new Float64Array(MARKS.max);
 
-/**
- * Fill `out[0..n)` with the marks to show, best first; returns n. `levelOf(i)` is 1 for usable, between 0 and 1
- * for usable but no help now (drawn dimmer), 0 for not usable (no mark); it is only asked for points in range
- * and in view. `quest` holds x, z pairs of the quest marks showing now.
- */
 export function selectMarks(
   pts: readonly SelectablePoint[],
   v: MarkView,

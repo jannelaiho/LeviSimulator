@@ -1,15 +1,3 @@
-/**
- * Frostagram feed: post a snap, scroll everyone's snaps in the phone, like / report / hide / delete.
- *
- * Server: worker/feed.ts (one global Feed Durable Object, HTTP under /api/feed, images as cacheable GETs).
- * Live: the room relays ["F", "p", id, nick] (new post → "New posts" pill), ["F", "l", id, nick, likes]
- * (a like → quiet toast if it's one of my posts) and ["F", "c", id, nick, count] (a comment → the count, and a
- * banner on my own posts) over the game socket (net.onFeed).
- *
- * Phone wiring (src/player/phone.ts): feedJpeg() in afterRender, offer() shows the post sheet in the selfie
- * overlay, render() fills the "feed" phone screen, teardown() when leaving it.
- * Only canvas captures of the game are ever posted (there is no file picker); the server checks JPEG + size.
- */
 import type { Net } from "../net";
 import { FEED_CAPTION_MAX, FEED_COMMENT_MAX, FEED_KEY_RE, FEED_PAGE, type FeedComment, type FeedPost, readCommentPush } from "../net/feedProto";
 import { addSettingToggle } from "../ui/audioSettings";
@@ -115,7 +103,6 @@ interface Store {
   noted: boolean;
   mine: number[];
   key: string;
-  /** when the last post was counted for achievements (ms) · my posts I liked myself · newest post id seen in the feed */
   counted: number;
   selfLiked: number[];
   seen: number;
@@ -298,7 +285,6 @@ export class FrostaFeed {
     return this.sheet.classList.contains("show");
   }
 
-  /** After a snap: show "Post to Frostagram / Keep private" (unless switched off in Settings or offline). */
   offer(jpeg: string, meta: PostMeta, subject: string | null = null, moments: readonly string[] = [], suggestion = "", focus = true): boolean {
     if (!this.st.prompt || !this.o.net.client.isOnline) return false;
     this.pending = { jpeg, meta, subject, moments };
@@ -742,7 +728,6 @@ export class FrostaFeed {
     this.setCount(el, r.count);
   }
 
-  /** One comment; its button deletes it when it's mine or under my post, and reports it otherwise (two taps either way). */
   private commentRow(c: FeedComment, post: number, el: HTMLElement, owner: boolean): HTMLElement {
     const row = document.createElement("div");
     row.className = "fg-c";

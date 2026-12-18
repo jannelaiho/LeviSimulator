@@ -1,9 +1,3 @@
-/**
- * Things to keep, sold at the ski rental counters: wardrobe pieces and a season lift pass. Money otherwise only buys
- * what is used up the same day, so this is what a full wallet is for. Every piece is new; nothing that is free today
- * costs money. The looks are in REWARD_LOOKS (src/profiles/look.ts) and travel to other players in the wire look.
- * Plain state only, so tests/shop-unit.mjs runs it in Node.
- */
 import { day, toast } from "../sim/state";
 import { progOf } from "../sim/progress";
 import type { SimState } from "../sim/types";
@@ -53,10 +47,6 @@ export function buyFromShop(s: SimState, id: string): BuyResult {
   return { ok: true, look };
 }
 
-/**
- * Each new day the season pass puts a day pass in the pocket. A pass the ski patrol took stays taken until the
- * next morning, so the season pass is no shield against being caught drunk on a lift.
- */
 export function renewSeasonPass(s: SimState): void {
   const sh = (s as WithShop).shop;
   if (!sh?.season || s.stats.hasLiftPass) return;

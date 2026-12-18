@@ -1,7 +1,3 @@
-/**
- * Throwing what is in the hand (src/player/throwables.ts): the wind-up on R, the arc, and other players' throws.
- * Published as "throws" for the key handler, the touch controls and the snowball fight.
- */
 import { defineFeature } from "../features/context";
 import { ThrowGlue } from "./throwables";
 

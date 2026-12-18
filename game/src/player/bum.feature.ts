@@ -1,7 +1,3 @@
-/**
- * Cigarettes: bumming one off a smoker (src/player/bum.ts, sim/bum.ts) and the NPC smokers' glowing tips and
- * puffs (src/npc/smoking.ts). Published as "bum" for the social extras, which give cigarettes through it.
- */
 import { defineFeature } from "../features/context";
 import { isSmoker, SmokeFx, smokeBudget, smokeClock, smokeForce, smokingPose } from "../npc/smoking";
 import { quality } from "../render/quality";

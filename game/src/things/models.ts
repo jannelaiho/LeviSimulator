@@ -1,9 +1,3 @@
-/**
- * Low-poly street machines: the Rahaa ATM (a free-standing kiosk) and the Automaatti vending machine.
- * All machines are baked into two meshes in world space: the bodies (Lambert, vertex colours) and the lit faces
- * (one canvas atlas, MeshBasicMaterial whose colour main.ts / index.ts dims by day and brightens at night: the glow
- * without a real light).
- */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 

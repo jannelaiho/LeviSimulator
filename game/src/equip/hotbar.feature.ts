@@ -1,9 +1,3 @@
-/**
- * The equipped item, always in view: a one-slot hotbar left of the minimap with the item's icon,
- * the Q keycap and what Q does with it, and the same icon on the touch HANDS button (equipShown). Janne asked
- * for this slot to be permanent and fully visible (10 Dec), unlike the prompt line, which fades. Under it, two small
- * keys teach what players kept missing (11 Dec): Tab opens the inventory, and what C does with the skis right now.
- */
 import { defineFeature } from "../features/context";
 import { WEAPONS, type WeaponId } from "../combat/weapons";
 import { current } from "../player/actions";
@@ -17,7 +11,6 @@ import { equipShown, skisHint, slotIcon, slotName, slotVerb } from "./slot";
 
 const CSS = `
 .hud-equip{position:absolute;right:206px;bottom:76px;display:flex;align-items:center;gap:10px;min-width:150px;max-width:260px;box-sizing:border-box;padding:8px 12px 8px 10px;box-shadow:var(--mis);color:var(--paper)}
-/* the centred prompt stops short of the slot on both sides, wrapping to two lines instead of running under it; below ~1100px wide it keeps a readable minimum and may reach the slot */
 html:not(.touch) .ui:has(.hud-equip) .hud-prompt{max-width:min(880px,max(320px,calc(100vw - 780px)))}
 .hud-equip .ic{display:grid;place-items:center;flex:none;width:34px;height:34px}
 .hud-equip .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

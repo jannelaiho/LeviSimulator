@@ -1,14 +1,9 @@
 import { BLACKOUT_FADE, BLACKOUT_TOTAL, type SimState } from "../sim";
 import { dreaming } from "../sim/dream";
 
-/** the dream fades in from black over this many seconds, drained of colour */
 const DREAM_IN = 1.2;
 const DREAM_FILTER = "saturate(0.45) contrast(1.2) brightness(0.65)";
 
-/**
- * Extra blur (CSS px) and colour loss (0..1) asked for by other features, such as the cold in the avanto, folded
- * into the one canvas filter here so they add to the drunk blur instead of overwriting it.
- */
 export const screenExtra = { blur: 0, drain: 0 };
 
 export class ScreenEffects {

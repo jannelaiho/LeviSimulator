@@ -1,6 +1,3 @@
-/**
- * Q uses whatever you hold, fists when the hands are empty (useItem.ts).
- */
 import { WEAPONS, type WeaponId } from "../combat/weapons";
 import { defineFeature } from "../features/context";
 import { drinkName } from "../sim";

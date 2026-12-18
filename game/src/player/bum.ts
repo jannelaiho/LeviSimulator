@@ -1,13 +1,3 @@
-/**
- * Bumming a cigarette, client side. The outcome is rolled in the sim (src/sim/bum.ts); this module decides who
- * is a smoker, offers the E prompt, and shows the person's answer as their subtitle.
- *
- *   - out of cigarettes next to a smoker (people outside bars smoke more): E "Bum a cigarette"
- *   - bumFrom(body): ask anyone (src/social's talk menu calls it for non-smokers too); kids are never asked
- *   - smoking outside a bar: now and then someone asks YOU for one (E give · Hold E say no), rare
- *   - player to player: src/social/give.ts (the general transfer) moves the cigarette with the sim commands
- *     { a: "giveCig", player } / { a: "gotCig", player } (sim/bum.ts)
- */
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import type { World } from "../types";
@@ -18,7 +8,6 @@ import { actionById, aimAt, PRIORITY, registerAction } from "./actions";
 import { isSmoker, smokeClock, smokingPose } from "../npc/smoking";
 import { cueHand } from "../hands/cue";
 
-/** roles you can ask at all (kids, animals, drivers, a shot animal: never) */
 const ASKABLE = new Set<Role>([
   "local",
   "tourist",
@@ -40,9 +29,7 @@ const ASKABLE = new Set<Role>([
   "patrol",
   "bouncer",
 ]);
-/** roles that are never smokers here (they refuse in their own words, sim/bum.ts) */
 const NEVER_SMOKE = new Set<Role>(["police", "patrol", "bouncer", "instructor", "liftop"]);
-/** real seconds between two "can I bum one?" asks from NPCs (plus a random wait) */
 const ASK_CD = 240;
 
 export interface BumDeps {
@@ -147,7 +134,6 @@ export class Bum {
     return this.smoker(b) && smokingPose(b, smokeClock.t) > 0;
   }
 
-  /** Ask this person for a cigarette (E on a smoker; src/social's talk menu calls it for anyone). Kids: never. */
   bumFrom(b: Body, s: SimState, commands: Command[]): boolean {
     if (!b.role || !ASKABLE.has(b.role) || b.kind === "kid" || s.interior) return false;
     this.asked = b;

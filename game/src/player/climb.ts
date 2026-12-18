@@ -1,11 +1,3 @@
-/**
- * Render-side glue for climbing (the rules live in src/sim/climb.ts):
- *  - feeds the sim the climbable things it does not own: the tour bus (a scripted NPC vehicle) and the NPC poliisi
- *    vans (sim/climb.ts climbExtra), so you can climb onto them and ride along;
- *  - an officer within sight while you stand on a car / roof: a little heat (command "climbSeen", once per top);
- *  - debug / test handle window.__climb.
- * Controls are the existing ones (Space = the touch jump button, W / S): nothing to register.
- */
 import type { Command, SimState } from "../sim";
 import type { NpcSystem } from "../npc";
 import { npcBodies, npcCars, type NpcCar } from "../drive/npcBridge";

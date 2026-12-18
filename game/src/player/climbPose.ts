@@ -1,14 +1,3 @@
-/**
- * Procedural poses for climbing on the shared rig (local avatar and remote players), plus the wire code.
- *
- * The body root is at the feet (the sim moves it along the climb path: src/sim/climb.ts), the pose bends the
- * joints so the hands sit on the edge (rel = edge height above the feet) and the feet on the face / the top.
- *
- * Wire (no worker change, no protocol bump): mode "walk", veh 0, outdoors: WireState.vcol = CLIMB_TAG (bits 20..23 =
- * 0111, never bit 23 so today's server passes it unchanged like MOUNT_TAG / SLED_TAG) | act kind + 1 (bits 0..2, 0 =
- * just standing up on something) | progress 0..63 (bits 3..8) | edge height above the feet in dm (bits 9..15) |
- * up on a top (bit 16) | going wrong (bit 17). Old clients ignore it (they draw a walker at the sent height).
- */
 import type { Pose } from "../npc/rig";
 import type { PlayerState } from "../sim";
 import { CA, type ClimbAct } from "../sim/climb";
@@ -51,11 +40,6 @@ const LADDER_CYCLE = Math.PI / 0.3;
 const sm = (u: number): number => u * u * (3 - 2 * u);
 const cl = (u: number): number => (u < 0 ? 0 : u > 1 ? 1 : u);
 
-/**
- * Pose for act k at progress u (0..1), the edge rel m above the feet. Writes the joints it owns over whatever
- * the walk / jump pose set. On a ladder the limbs follow the feet's height y, so they stop when the climber does.
- * Returns the smoothing rate.
- */
 export function climbPose(t: Pose, k: number, u: number, rel: number, time: number, drunk: number, fail: boolean, y = 0): number {
   t.rootX = t.rootZ = 0;
   t.rootYaw = 0;
@@ -202,10 +186,6 @@ export interface LadderLookup {
 }
 const near: ClimbShape[] = [];
 
-/**
- * Is a hang at feet (x, y, z) on a wall ladder? The wire sends a ladder climb as a hang (no room for its own act
- * kind), and every client places the ladders the same way, so the shapes here say which hangs are ladders.
- */
 export function hangOnLadder(w: LadderLookup, x: number, y: number, z: number): boolean {
   const n = w.climbShapes ? w.climbShapes(x, z, 1, near) : 0;
   for (let i = 0; i < n; i++) {
@@ -223,10 +203,6 @@ export function hangOnLadder(w: LadderLookup, x: number, y: number, z: number): 
 const DUR = [0.5, 0.75, 1, 0.95, 0.6, 0.3, 0.5];
 const rem = new Map<number, { k: number; u: number; ladder: boolean }>();
 
-/**
- * Remote player: pose from the wire code (vcol), the feet at (x, y, z). A hang on a wall ladder is drawn climbing
- * it. Returns the smoothing rate, or null when not climbing.
- */
 export function remoteClimbPose(
   id: number,
   vcol: number,

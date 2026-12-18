@@ -1,19 +1,3 @@
-/**
- * Riding poses for open vehicles, shared by the local player (src/player/avatar.ts), remote players
- * (src/net/remotes.ts) and NPC traffic riders (src/npc/vehicles.ts).
- *
- * Snowmobile: straddling the seat facing forward, feet on the running boards, torso forward, both hands on the
- * handlebar grips (which turn with the steering), leaning into turns and bouncing a little with speed. The
- * passenger sits behind with both hands on the driver's waist. Arms and legs are placed with two-bone IK
- * against the snowmobile model (src/drive/vehicleLook.ts snowmobileShape) using the rig's own joint layout
- * (src/npc/rig.ts: HIP_H, THIGH / SHIN, UARM / FARM, shoulder and hip offsets, Euler orders), so the hands land
- * on the grips whatever the rider's size.
- *
- * Kick sled: standing on the runners with both hands on the handlebar, a kick now and then.
- *
- * Placement: callers put the character root at SLED_ANCHOR[role] in the sled's frame (x right, y up, forward = -z,
- * same yaw as the sled), or pass wherever they did put it (rootY / rootZ): the pose adapts to that.
- */
 import * as THREE from "three";
 import { seatedPose, idlePose } from "../npc/anim";
 import { HIP_H, type Pose } from "../npc/rig";

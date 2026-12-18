@@ -1,44 +1,3 @@
-/**
- * Riding a reindeer. Walk up to one of the roadside herds (src/npc/reindeer.ts) and press E (touch: the
- * action button). Whether it lets you on depends on the animal and on you: the herder's herd is used to people,
- * a wild-ish one may bolt or let you on just to buck you off; running up to it, being drunk or a jumpy animal
- * (limping after a car, just bolted) all make it worse.
- *
- * On its back the keys ask, the reindeer decides: W walk on / trot, Shift (touch: stick right forward) gallop,
- * A / D turn (it turns slowly, slower still at the gallop), S whoa / back up, Q pat it (calms it), E get off
- * (at speed that is a jump). It won't climb anything steep, picks its way down steep slopes, tires at the gallop
- * and slows to a trot / walk until it has its breath back, stops to graze when left alone, collides with the world
- * like the herd does, and now and then decides it has had enough and bucks: hang on or get thrown (the normal fall,
- * src/sim/fall.ts, after a real flight through the air). Riding into something solid at speed throws you too.
- *
- * Glue like the tours (src/tours/index.ts): the player stays in mode "walk" and is pinned to the reindeer every
- * tick, steer() takes the keys before step(), tick() runs the animal after it, frame() draws it under the rider,
- * the avatar wears the astride pose through the emote hook. The ridden animal is taken out of its herd meanwhile
- * (no one can shoot or crash into it twice) and handed back where the ride ends.
- *
- * Multiplayer: no new message and no worker change. In mode "walk" WireState.vcol is free, so it carries the
- * reindeer's size / tint / bucking (protocol.ts mountToWire); speed / steer / yaw are the animal's. Other clients
- * draw a reindeer under the rider with the same gait (remotes.ts remoteMount) and, when the ride ends (dismount,
- * bucked off), let it run off riderless for a few seconds. Old clients see a fast runner.
- *
- * Four herds to ride (MountSource): the roadside herds (wild-ish, or the herder's tame one), the forest herder's
- * herd (src/npc/forestLife.ts; tame, but he shouts and it is heat), and the safari farm's paddock herd
- * (src/tours; very tame). Ride a paddock reindeer out of the paddock (through the gate, or jump the fence at a
- * canter) and Antti charges you for an "unofficial tour"; the further from the farm, the harder it pulls for home,
- * and once you are off it walks back in through the gate by itself. The sleigh reindeer of a running safari is not
- * in the herd, so it can't be ridden.
- *
- * The animal looks where it goes: unless you force it on at the gallop it slows and swerves round what is ahead
- * (props, fences, buildings, trunks), jumps a snowbank or the paddock fence at a canter, and only slams into
- * something (and throws you) when you gallop it straight at it. `smart = false` = the old dumb animal (tests).
- *
- * Anything else that takes the player (a car, a punch, the police, a teleport, a minigame, a conga, the ice, a
- * lift, a door) ends the ride cleanly: the reindeer goes back to its herd, the rider lands on their feet beside it
- * (or on the ground, knocked down) and nothing stays pinned.
- *
- * Touch (src/ui/touch.ts can use it): `mounted`, `setGait(0..3 | null)` (stand / walk / trot / gallop held without
- * the stick; null = the stick decides), `gaitState()`.
- */
 import * as THREE from "three";
 import type { Command, SimInput, SimState } from "../sim";
 import { crash } from "../sim/physics";
@@ -66,7 +25,6 @@ import { audio } from "../audio";
 export const WALK_V = 1.6;
 export const TROT_V = 4.5;
 export const GALLOP_V = 11;
-/** how close you must be to try (m) */
 const REACH = 2.6;
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -127,11 +85,9 @@ interface Ride {
   yawRate: number;
   stam: number;
   temper: number;
-  /** > 0 bucking, seconds left; scheduled buck in buckAt seconds (rodeo mount), -1 = none */
   buckT: number;
   buckAt: number;
   rodeo: boolean;
-  /** seconds riding, metres ridden, seconds without input */
   t: number;
   dist: number;
   idle: number;
@@ -144,7 +100,6 @@ interface Ride {
   hopKind: "fence" | "bank" | "jump";
   hopH: number;
   landT: number;
-  /** paddock reindeer: out of the paddock (Antti has charged you), shouts given, seconds pulling for home */
   out: boolean;
   outFar: boolean;
   homeT: number;
@@ -157,7 +112,6 @@ interface Remote {
   fig: DeerFigure;
   gait: DeerGait;
   seen: number;
-  /** last wire position: direction of travel (backing up), hoof prints */
   px: number;
   pz: number;
   dir: number;
@@ -978,12 +932,6 @@ export class ReindeerRide {
     audio.play("thump", { x: r.x, y: this.o.world.heightAt(r.x, r.z), z: r.z }, { gain: 0.25, pitch: 1.5 });
   }
 
-  /**
-   * One step of the rider's jump. Only what is lower than its hooves right now is cleared (world.collide's
-   * feetY, as the climb / vault system stands on things): fences, benches, snow walls at the top of a gallop leap. A
-   * wall, a trunk or a building is not: a mid-air smack. Something it could never have cleared at speed = the slam
-   * (thrown, as galloping into it); a clipped low thing = a stumble that may spook it. True = the rider is off.
-   */
   private jumpTick(s: SimState, r: Ride, ox: number, oz: number): boolean {
     const w = this.o.world;
     const u = Math.min(1, r.hop / r.hopLen);

@@ -1,7 +1,3 @@
-/**
- * Hands: handing things over, taking them, eating and drinking are shown, on the avatar, on other players and on
- * the NPC on the other side of a hand-over. The game state is untouched; see ./local.ts, ./remote.ts, ./pose.ts.
- */
 import { defineFeature } from "../features/context";
 import { remoteHands } from "../net/remotes";
 import { GIVE_QID } from "../social/give";

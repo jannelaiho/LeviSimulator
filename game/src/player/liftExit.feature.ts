@@ -1,7 +1,3 @@
-/**
- * Leaving a chairlift mid-ride (src/player/liftExit.ts): the E action, the landing puff, the empty chair
- * carrying on.
- */
 import { defineFeature } from "../features/context";
 import { LiftExitGlue } from "./liftExit";
 

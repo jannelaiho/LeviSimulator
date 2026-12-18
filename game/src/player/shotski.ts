@@ -1,17 +1,3 @@
-/**
- * Shot ski glue: an old downhill ski with 4–6 shot glasses screwed on top, ordered at the bar
- * (outdoor après-ski bar counters: E "Order at the bar"; inside bars / clubs: appended to the bar menu),
- * held at chest height by a row of people and tipped together on "now". The sim side (money, slots,
- * countdown, timing, intox, NPC invitations) is src/sim/shotski.ts; this file draws the ski, the NPC
- * guests who fill empty slots, the arm / head poses, the speech bubbles and the small HUD line, and
- * syncs rounds over the quest relay (qid "shotski", src/net/protocol.ts validShotski).
- *
- *   const shotski = new ShotSkiGlue({ ... });   // main.ts, after quests (chains net.onQuest)
- *   shotski.update(dt, clock)                   // each frame, before npcs.update / interiors.frame
- *   shotski.onKey(code)                         // Space = drink on "KIPPIS"
- *   shotski.extendMenu(sub, entries) / onPick(e)  // indoor bar menu
- *   shotski.onOpenSlots = (x, z, interior, free) => …  // a ski with free slots is out (for social.offer)
- */
 import * as THREE from "three";
 import type { Command, SimState, SimWorld } from "../sim";
 import type { MenuEntry } from "../sim/items";
@@ -143,7 +129,6 @@ const JOIN_ON = true;
 const WALK = 1.35;
 const SKI_FWD = 0.32;
 const SKI_Y = 1.2;
-/** roles in a room that never leave their post for a shot ski */
 const STAFF_ROLE = /bartender|DJ|bouncer|singer|guitar|bass|drum|keyboard|chef|waiter|barista|reception|cashier|clerk|arm wrestler|darts|band|toilet/i;
 
 export class ShotSkiGlue {
@@ -428,7 +413,6 @@ export class ShotSkiGlue {
     return s.interior ? { x: s.interior.x, z: s.interior.z } : { x: s.player.x, z: s.player.z };
   }
 
-  /** other players close enough to join (then the host waits a few seconds before NPCs fill the slots) */
   private othersNear(s: SimState, x: number, z: number): boolean {
     if (!this.o.net.selfId) return false;
     const inside = s.interior?.id ?? "";
@@ -469,7 +453,6 @@ export class ShotSkiGlue {
     return null;
   }
 
-  /** "Toinen kierros?" is on offer: a few seconds after your round, still standing in the row */
   private againHere(s: SimState): NonNullable<ShotSkiGlue["again"]> | null {
     const a = this.again;
     if (!a || s.shotski?.run || now() > a.until || (s.interior?.id ?? "") !== a.inside) return null;

@@ -1,24 +1,3 @@
-/**
- * Things players drop on the ground for anyone to pick up: the wire format and the room's table of them. Pure TS
- * (no DOM, no three.js, no game data imports), shared by the client (src/drops) and the Worker (worker/room.ts),
- * which is the authority on who gets a dropped thing. Nothing here is stored: the table lives in the room's memory.
- *
- * Only for clients and servers that both announce FX_DROPS (src/net/protocol.ts): an older server never sees these
- * tags, an older client is never sent them.
- *
- * Client -> server
- *   ["m", 0, nonce, code, x, y, z, yaw, a, b]   I dropped this here (cm, yaw 0..4095; code / a / b: dropCodeOk, dataOk)
- *   ["m", 1, id]                                 I pick up item id
- * Server -> client
- *   ["M", 0, nonce, ...WireDrop]                 an item lies there (nonce: the dropper's own, 0 to everyone else)
- *   ["M", 1, id, taker]                          item id is gone: taker = the player who got it, 0 = cleared away
- *   ["M", 2, nonce]                              (to the dropper only) your drop was refused: keep it
- *   ["M", 3, id]                                 (to the grabber only) you cannot take it from there: it stays
- *   Welcome.drops                                the items lying about when you join
- *   Welcome.dv                                   [lo, hi, ...taken]: what the room vouches for about your page's drops
- *                                                (DropTable.vouch); absent = it cannot say, and a drop in doubt is lost
- */
-
 export type WireDrop = [number, number, number, number, number, number, number, number, number, number];
 export const DROP_TAG = "m";
 export const DROP_TAG_S = "M";
@@ -30,11 +9,8 @@ export const OP_NOGRAB = 3;
 
 export const DROP_CAP = 24;
 export const DROP_PER_PLAYER = 8;
-/** clients clear an item away out of sight after this (ms) */
 export const DROP_LIFE_MS = 15 * 60_000;
-/** the room forgets an item after this whatever the clients see (ms) */
 export const DROP_HARD_MS = 20 * 60_000;
-/** a drop lies within this of the dropper's last state (cm); a grab reaches this far (lag slack) */
 export const DROP_RANGE_CM = 400;
 export const GRAB_RANGE_CM = 600;
 export const DROP_RATE = 1;
@@ -42,7 +18,6 @@ export const DROP_BURST = 3;
 export const GRAB_RATE = 4;
 export const GRAB_BURST = 4;
 
-/** code = category base + index. Weapons: 100 + the weapon's wire-table index (src/combat/weapons.ts weaponIndex). */
 export const CODE_WEAPON = 100;
 export const CODE_GUN = 200;
 export const CODE_DRINK = 300;
@@ -51,7 +26,6 @@ export const CODE_POCKET = 500;
 export const CODE_SKIS = 600;
 
 export const WEAPON_N = 24;
-/** weapon indices that never lie about: the snowball (snow again), the four guns (CODE_GUN) and the pebble */
 export const NO_WEAPON: readonly number[] = [8, 11, 12, 13, 14, 24];
 export const GUN_N = 4;
 export const POCKET_N = 10;
@@ -81,13 +55,11 @@ export const DROP_DRINKS: readonly string[] = [
 ];
 export const SKI_MODEL_N = 10;
 
-/** most wear left on each weapon (by wire index): a new one's durability (src/combat/weapons.ts) */
 export const WEAPON_DUR: readonly number[] = [0, 8, 6, 10, 1, 12, 99, 4, 1, 3, 5, 0, 0, 0, 0, 9, 20, 10, 6, 15, 8, 1, 1, 15, 0];
 export const GUN_ROUNDS: readonly number[] = [30, 30, 9, 45];
 export const GUN_MAG: readonly number[] = [5, 5, 0, 8];
 export const DROP_SIPS: readonly number[] = [5, 4, 4, 4, 3, 5, 4, 4, 4, 4, 6, 8, 5, 5, 4, 4, 4, 4, 4, 4, 3, 4];
 export const POCKET_USES: readonly number[] = [2, 1, 1, 1, 1, 3, 1, 1, 2, 1];
-/** the wallet's POCKET_IDS index: it never lies about (dropCodeOk) */
 export const WALLET_INDEX = 6;
 export const DROP_CIGS = 20;
 export const CIGS_MAX = 60;
@@ -135,10 +107,6 @@ export function dataOk(code: number, a: unknown, b: unknown): boolean {
   return false;
 }
 
-/**
- * The room's clamp: whole numbers past a cap come down to it (an honest client never sends more; a modified one
- * gets no more than the game would give). Null when they are not numbers that make sense for the code at all.
- */
 export function clampData(code: number, a: unknown, b: unknown): [number, number] | null {
   if (!dropCodeOk(code) || !int(a, -1e9, 1e9) || !int(b, -1e9, 1e9)) return null;
   const cat = Math.floor(code / 100) * 100,
@@ -194,7 +162,6 @@ export function validDrop(m: readonly unknown[]): DropIn | null {
   return { nonce, code, x, y, z, yaw, a: ab[0], b: ab[1] };
 }
 
-/** Validate a WireDrop as a client receives it (Welcome.drops, ["M", 0, nonce, ...]). Null if malformed. */
 export function validWireDrop(v: readonly unknown[], from = 0): WireDrop | null {
   if (v.length - from !== 10) return null;
   const d = v.slice(from) as unknown[];
@@ -225,16 +192,11 @@ interface Stored {
   yaw: number;
   a: number;
   b: number;
-  /** server ms when dropped */
   t: number;
 }
 
 export type GrabResult = { ok: true; item: WireDrop } | { ok: false; why: "gone" | "far" };
 
-/**
- * The items lying about in one room. The server takes messages one at a time, so the first grab of an item wins
- * and every later one finds it gone: a thing is never handed out twice and never removed without a reason.
- */
 export class DropTable {
   items: Stored[] = [];
   nextId = 1;
@@ -259,11 +221,6 @@ export class DropTable {
     this.ver++;
   }
 
-  /**
-   * What the room can vouch for about page token `tok`'s drops (Welcome.dv): [lo, hi, ...taken]. Every nonce from
-   * lo on was either taken (listed) or never reached the ground here; nothing below lo, and nothing at all without
-   * a record (another room, a new token, a room that lost its memory): null.
-   */
   vouch(tok: string | undefined): number[] | null {
     const r = tok ? this.recs.get(tok) : undefined;
     return r ? [r.lo, r.hi, ...r.acc] : null;
@@ -288,7 +245,6 @@ export class DropTable {
     return { item: wire(s, now), removed };
   }
 
-  /** Player `by` standing at (x, z) cm (outdoors) picks up `id`. */
   grab(id: number, x: number, z: number, now: number): GrabResult {
     const i = this.items.findIndex((q) => q.id === id);
     if (i < 0 || now - this.items[i].t > DROP_HARD_MS) return { ok: false, why: "gone" };
@@ -347,11 +303,6 @@ export class DropTable {
       }
   }
 
-  /**
-   * A room waking from hibernation: restore the newest stashed copy among the live (joined) sockets' attachments.
-   * A replaced or reaped socket (id 0) may still be listed with an old copy; it never counts. Returns the index of the
-   * attachment restored from (the holder), or -1.
-   */
   wake(atts: readonly ({ id?: number; dp?: unknown } | null | undefined)[]): number {
     let best = -1,
       bv = -1;

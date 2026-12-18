@@ -1,22 +1,3 @@
-/**
- * Render / input side of sim/pee.ts: the E "Pee" action (lowest priority: doors, NPCs, vehicles win),
- * witnesses for the command (people within ~10 m, an officer within ~16 m, other players), a little steam
- * and a yellow patch in the snow (a small capped pool that fades after a while), and the wire emote
- * (PEE_EMOTE in flags bits 20..23) so other players see the pose and leave their own patch.
- *
- * More fun:
- *  - snow writing: a thin stream arc to the aim point (PeeAct.ax / az, steered with WASD in the sim) and a
- *    trail of small yellow marks that fades after PATCH_LIFE. Other players' strokes arrive over the quest
- *    relay (protocol.ts PEE_QID: "mark" batches of points, "done" with the reach) and are drawn the same way.
- *  - distance contest: two players finishing close together within CONTEST_S get a result each (sim cmd vs).
- *  - lamp posts: hitting one with the stream -> sim cmd lamp; below -20 °C a little amber icicle.
- *  - NPC reactions (Finnish one-liners) to a pee in sight, and to you bursting (bladder >= PEE_BURST).
- *  - the pee dance (avatar emote chain) while bursting and standing still, or queueing for a WC.
- *  - fresh yellow snow keeps steaming for a little while.
- *
- * main.ts: construct after Wheels (it chains net.emoteBits / avatar.emote) and after the quests (it chains
- * net.onQuest), call update() each frame.
- */
 import * as THREE from "three";
 import { bladderOf, canPee, PEE_BURST, PEE_DUR, PEE_URGENT, tempC, type SimState } from "../sim";
 import type { World } from "../types";
@@ -49,14 +30,12 @@ export interface PeeOptions {
 const SEEN_R = 10;
 const POLICE_R = 16;
 const MAX_PATCHES = 24;
-/** seconds a patch stays before fading out (real time) */
 const PATCH_LIFE = 600;
 const STEAM = 32;
 const MAX_DOTS = 3000;
 const DOT_STEP = 0.025;
 const DOT_SIZE = 0.11;
 const SEND_EVERY = 0.6;
-/** distance contest: finish within this many seconds and metres of each other */
 const CONTEST_S = 12;
 const CONTEST_R = 9;
 const WARM_S = 40;
@@ -163,7 +142,6 @@ export class PeeGlue {
   private geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private patchMat: THREE.MeshLambertMaterial;
   private lastAct: PeeAct | null = null;
-  /** remote id -> seconds into its pee (-1 = not peeing) */
   private remote = new Map<number, number>();
 
   private dots: THREE.InstancedMesh;
@@ -543,7 +521,6 @@ export class PeeGlue {
     if (this.sendT >= SEND_EVERY || this.outPts.length >= PEE_PTS_PER_STR * 12) this.flush(x, z);
   }
 
-  /** drop marks along the stream's landing point (s: stream, mine: queue them for the wire) */
   private trail(st: Stream, gx: number, gz: number, dt: number, mine: boolean): void {
     st.lt += dt;
     if (Number.isFinite(st.lx)) {

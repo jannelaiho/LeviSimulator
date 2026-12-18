@@ -1,9 +1,3 @@
-/**
- * Render side of the improvised weapons (src/combat/weapons.ts, src/sim/crime.ts): little procedural
- * meshes for every weapon, the one in the local avatar's right hand (forward kinematics over the
- * avatar's smoothed pose, same chain as src/player/carry.ts), weapons lying about in the world, empty
- * cans, shovelling driveways, busking spots, and thrown snowballs / bottles (simple ballistic arcs).
- */
 import * as THREE from "three";
 import { WEAPONS, type WeaponId } from "../combat/weapons";
 import { lootWeaponModel } from "../loot/models";

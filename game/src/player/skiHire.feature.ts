@@ -1,7 +1,3 @@
-/**
- * Ski hire and the ski stash: renting and returning skis at the counters, the rack, and the phone's ski app
- * (src/player/skiHire.ts). Its counter picks join the shop menu through counterExtras.
- */
 import { defineFeature } from "../features/context";
 import { addCounterExtra } from "../ui/counterExtras";
 import { SkiHire } from "./skiHire";

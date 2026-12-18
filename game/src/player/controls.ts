@@ -19,7 +19,6 @@ export class Controls {
     this.on = v;
     if (!v) this.jumpArmed = false;
   }
-  /** The arrow keys turn instead of walk (the phone camera), so they stay out of sample(). */
   arrowLook = false;
   onPress: (code: string, e: KeyboardEvent) => void = () => {};
   onRelease: (code: string) => void = () => {};

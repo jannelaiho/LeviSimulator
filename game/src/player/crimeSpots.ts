@@ -1,10 +1,3 @@
-/**
- * Where the crime / odd-job things are (deterministic from the world data, no saving needed):
- * improvised weapons lying about (shovels by doors, terrace chairs by bars, ski poles and a lost ski at
- * lift bottoms, frozen fish at the ice-fishing camps, day-old baguettes by cafés, rubber chickens in
- * the shop's bargain bin), empty cans for the pantti, driveways that need shovelling, busking spots and
- * the shady ski fence behind the shop.
- */
 import * as THREE from "three";
 import type { WeaponId } from "../combat/weapons";
 import { iceField } from "../sim/iceField";

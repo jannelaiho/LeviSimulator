@@ -1,11 +1,4 @@
-/**
- * Gun aim assist, pure so it can be tested: the body nearest the reticle (by angle from the camera ray) within a
- * cone that is wide from the hip and narrows as the gun is shouldered, so one press of fire is enough on a
- * touchpad or a phone. An animal in the cone beats a person, so a stray shot never picks the person behind a deer.
- */
-
 export const ASSIST_HIP = 0.14;
-/** Cone half-angle fully shouldered: a nudge, never a snap. */
 export const ASSIST_AIMED = 0.03;
 export const ASSIST_RANGE = 60;
 export const ASSIST_SPREAD = 0.4;

@@ -1,8 +1,3 @@
-/**
- * Render side of sim/ice.ts: thin-ice tint on the lakes, ice-fishing camps (a fisherman on a bucket and his
- * pilkki holes), cracks spreading under you, holes of black water with floating ice chunks, splashes,
- * steam off soaked clothes, sinking vehicles (whose roofs stay frozen in), sounds and the HUD prompt.
- */
 import * as THREE from "three";
 import { iceOf, SWIM_LIMIT, type SimState } from "../sim";
 import { TIME_SCALE } from "../sim/timeScale";

@@ -1,12 +1,3 @@
-/**
- * Where things can turn up: a fixed list of candidate spots derived from the world data only (fire sites,
- * cabins' woodpiles, the back of bars, lift huts top and bottom, the ice-fishing camps and lakes, the roadside,
- * rental shops, a few flat roofs and spots in the forest). Every client builds the same list in the same order
- * (indices are the room relay's spot ids, src/loot/net.ts), so nothing here may depend on runtime state: a spot
- * that would end up inside something is nudged with world.collide but never dropped.
- *
- * Which spots are stocked today and with what is decided per room + world day (stock()).
- */
 import * as THREE from "three";
 import { hashStr } from "../seeded";
 import type { World } from "../types";
@@ -26,7 +17,6 @@ export interface LootSpot {
   z: number;
   yaw: number;
   roof?: boolean;
-  /** no clear room around it: never stocked (kept so every client numbers the spots the same) */
   dead?: boolean;
 }
 
@@ -54,8 +44,6 @@ export function lootSpots(world: World): LootSpot[] {
     return seed / 2147483647;
   };
   const probe = new THREE.Vector3();
-  // a spot must have room around it (CLEAR m: nothing pushes a circle that size, so you can walk up to it):
-  // (kept in the list so the indices stay the same for everyone, never stocked)
   const CLEAR = 0.6;
   const clear = (x: number, z: number): boolean => {
     probe.set(x, 0, z);

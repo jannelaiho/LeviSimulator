@@ -207,6 +207,7 @@ function contactShade(c: Ctx): void {
     const cx = (s.x0 + s.x1) / 2;
     const cz = (s.z0 + s.z1) / 2;
     if (!rooms.some((r) => cx > r.x0 && cx < r.x1 && cz > r.z0 && cz < r.z1)) continue;
+    if (!c.lay.props.some((q) => q.t !== "rug" && q.x > s.x0 - 0.3 && q.x < s.x1 + 0.3 && q.z > s.z0 - 0.3 && q.z < s.z1 + 0.3)) continue;
     for (const k of SHADE_LAYERS) b.box(cx, 0.006, cz, w + k * 2, 0.004, d + k * 2, "#000", "shade");
   }
 }

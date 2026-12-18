@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { defineFeature } from "../features/context";
+import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import type { Happening } from "../events/schedule";
@@ -15,177 +15,217 @@ declare module "../features/context" {
 }
 
 const CLAIMED_KEY = "levi.flightrun.claimed";
+type Sim = ReturnType<AppContext["state"]>;
+type ErrSt = ReturnType<typeof createState>;
+
+function createState(ctx: AppContext) {
+  const events = ctx.get("events");
+  const P = events.places;
+  const [gx, gz] = P.airport;
+  const tourist = buildTourist();
+  tourist.visible = false;
+  ctx.scene.add(tourist);
+  return {
+    ctx,
+    events,
+    interiors: ctx.get("interiors"),
+    profiles: ctx.get("profiles"),
+    P,
+    gx,
+    gz,
+    tourist,
+    claimed: loadClaimed(CLAIMED_KEY),
+    forced: null as Happening | null,
+    flight: null as Happening | null,
+    luggage: null as Happening | null,
+    lastMinute: -1,
+    lastState: null as Sim | null,
+    run: null as { id: string; left: number; limit: number; x: number; z: number; warned: boolean } | null,
+  };
+}
+
+const stateOf = (s: Sim) => (s as WithAirport).airport;
+
+function owed(st: ErrSt, s: Sim) {
+  const a = stateOf(s);
+  return !!a?.called && a.bag !== "found";
+}
+
+const onFoot = (s: Sim) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
+
+function enterHall(st: ErrSt) {
+  return st.interiors.requestEnter(AIRPORT_ID);
+}
+
+function claim(st: ErrSt, id: string) {
+  st.claimed = id;
+  doneEncounters.add(id);
+  saveClaimed(CLAIMED_KEY, id);
+}
+
+function nearTourist(st: ErrSt, s: Sim) {
+  const h = st.flight;
+  if (!h || st.run || st.claimed === h.id || !onFoot(s)) return false;
+  return Math.hypot(s.player.x - h.x, s.player.z - h.z) < TOURIST_REACH;
+}
+
+function nearDoor(st: ErrSt, s: Sim) {
+  return onFoot(s) && Math.hypot(s.player.x - st.gx, s.player.z - st.gz) < DOOR_REACH;
+}
+
+/** the tourist has kept up: a player who drove or sprinted ahead has not delivered anybody */
+function touristAtDoor(st: ErrSt) {
+  return !!st.run && Math.hypot(st.run.x - st.gx, st.run.z - st.gz) < DOOR_REACH + 3;
+}
+
+function end(st: ErrSt, win: boolean, s: Sim): void {
+  const r = st.run!;
+  st.run = null;
+  claim(st, r.id);
+  if (!win) {
+    st.ctx.toast(LINES.late, "bad");
+    return;
+  }
+  const eur = FLIGHT_FEE + tip(r.left, r.limit);
+  st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.win(eur), kind: "good" } });
+  // somebody without a trip to the airport has no bag to ask about; a hall visit still needs its state
+  const w = s as WithAirport;
+  if (!w.airport) w.airport = { ...newAirport(Date.now()), bag: "found" };
+  enterHall(st);
+}
+
+function installFrame(st: ErrSt): void {
+  st.ctx.onFrame("afterNpcs", (f) => {
+    if (f.paused || !f.playing) return;
+    const s = f.state;
+    if (s !== st.lastState) {
+      // a new trip or another character: an unfinished run belonged to the one that has gone
+      st.lastState = s;
+      st.run = null;
+      st.forced = null;
+      st.lastMinute = -1;
+    }
+    const now = s.time;
+    const minute = Math.floor(now);
+    if (minute !== st.lastMinute) {
+      st.lastMinute = minute;
+      st.flight = st.forced && now < st.forced.end ? st.forced : st.events.rules.active(now, "flight");
+      st.luggage = st.events.rules.active(now, "luggage");
+      const a = stateOf(s);
+      if (st.luggage && a && !a.called && callBack(a)) {
+        st.ctx.toast(LINES.call, "info");
+        st.profiles.save(s);
+      }
+    }
+    if (st.run) {
+      st.run.left -= f.dt;
+      if (!st.run.warned && st.run.left < 10) {
+        st.run.warned = true;
+        st.ctx.toast(LINES.hurry, "bad");
+      }
+      if (inAirport(s)) end(st, touristAtDoor(st), s);
+      else if (st.run.left <= 0) end(st, false, s);
+      else {
+        const dx = s.player.x - st.run.x,
+          dz = s.player.z - st.run.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const step = Math.min(Math.max(0, d - TRAIL_M), 9 * f.dt);
+        st.run.x += (dx / d) * step;
+        st.run.z += (dz / d) * step;
+      }
+    }
+    const h = st.flight && st.claimed !== st.flight.id ? st.flight : null;
+    st.tourist.visible = !!h;
+    if (h) {
+      const tx = st.run && st.run.id === h.id ? st.run.x : h.x,
+        tz = st.run && st.run.id === h.id ? st.run.z : h.z;
+      st.tourist.position.set(tx, st.ctx.world.heightAt(tx, tz), tz);
+      st.tourist.rotation.y = Math.atan2(s.player.x - tx, s.player.z - tz);
+    }
+  });
+}
+
+function installDoorAction(st: ErrSt): void {
+  st.ctx.onDispose(
+    registerAction({
+      id: "airporterrands.door",
+      key: "E",
+      priority: PRIORITY.event - 10,
+      label: (s) => {
+        if (!nearDoor(st, s)) return null;
+        if (st.run) return touristAtDoor(st) ? "Rush the tourist into the airport" : null;
+        return owed(st, s) ? "Go in to the airport for your bag" : null;
+      },
+      run: (s) => {
+        if (!nearDoor(st, s)) return false;
+        if (st.run) return touristAtDoor(st) ? end(st, true, s) : false;
+        if (!owed(st, s)) return false;
+        enterHall(st);
+      },
+      at: () => (st.run || owed(st, st.ctx.state()) ? { x: st.gx, z: st.gz, y: st.ctx.world.heightAt(st.gx, st.gz) } : null),
+    }),
+  );
+}
+
+function installTouristAction(st: ErrSt): void {
+  st.ctx.onDispose(
+    registerAction({
+      id: "airporterrands.tourist",
+      key: "E",
+      priority: PRIORITY.event - 10,
+      label: (s) => (nearTourist(st, s) ? "Help the tourist reach their flight" : null),
+      run: (s) => {
+        const h = st.flight;
+        if (!h || !nearTourist(st, s)) return false;
+        const limit = runLimit(Math.hypot(h.x - st.gx, h.z - st.gz));
+        st.run = { id: h.id, left: limit, limit, x: h.x, z: h.z, warned: false };
+        st.ctx.toast(LINES.start(limit), "info");
+      },
+      at: () =>
+        st.flight && !st.run && st.claimed !== st.flight.id ? { x: st.flight.x, z: st.flight.z, y: st.ctx.world.heightAt(st.flight.x, st.flight.z) } : null,
+    }),
+  );
+}
+
+function installCollectAction(st: ErrSt): void {
+  st.ctx.onDispose(
+    registerAction({
+      id: "airporterrands.collect",
+      key: "E",
+      priority: PRIORITY.interior + 6,
+      where: "indoors",
+      label: (s) => {
+        const it = s.interior;
+        return it && it.id === AIRPORT_ID && owed(st, s) && Math.hypot(it.x - DESK_AT.x, it.z - DESK_AT.z) < DESK_AT.r ? "Collect your bag" : null;
+      },
+      run: (s) => {
+        const a = stateOf(s);
+        if (!a || !collect(a)) return false;
+        st.ctx.push({ type: "crime", cmd: { a: "gain", amount: BAG_FEE, text: LINES.collect(BAG_FEE), kind: "good" } });
+        if (st.luggage) doneEncounters.add(st.luggage.id);
+        st.profiles.save(s);
+      },
+    }),
+  );
+}
+
 export default defineFeature("airporterrands", {
   after: ["events", "airport", "interiors", "profiles"],
   mount(ctx) {
-    const events = ctx.get("events");
-    const interiors = ctx.get("interiors");
-    const profiles = ctx.get("profiles");
-    const P = events.places;
-    const [gx, gz] = P.airport;
-
-    const tourist = buildTourist();
-    tourist.visible = false;
-    ctx.scene.add(tourist);
-    let claimed = loadClaimed(CLAIMED_KEY);
-    let forced: Happening | null = null;
-    let flight: Happening | null = null;
-    let luggage: Happening | null = null;
-    let lastMinute = -1;
-    let lastState: ReturnType<typeof ctx.state> | null = null;
-    let run: { id: string; left: number; limit: number; x: number; z: number; warned: boolean } | null = null;
-    const stateOf = (s: ReturnType<typeof ctx.state>) => (s as WithAirport).airport;
-    const owed = (s: ReturnType<typeof ctx.state>) => {
-      const a = stateOf(s);
-      return !!a?.called && a.bag !== "found";
-    };
-    const enterHall = () => interiors.requestEnter(AIRPORT_ID);
-    const onFoot = (s: ReturnType<typeof ctx.state>) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
-    const claim = (id: string) => {
-      claimed = id;
-      doneEncounters.add(id);
-      saveClaimed(CLAIMED_KEY, id);
-    };
-
-    const nearTourist = (s: ReturnType<typeof ctx.state>) => {
-      const h = flight;
-      if (!h || run || claimed === h.id || !onFoot(s)) return false;
-      return Math.hypot(s.player.x - h.x, s.player.z - h.z) < TOURIST_REACH;
-    };
-    const nearDoor = (s: ReturnType<typeof ctx.state>) => onFoot(s) && Math.hypot(s.player.x - gx, s.player.z - gz) < DOOR_REACH;
-
-    /** the tourist has kept up: a player who drove or sprinted ahead has not delivered anybody */
-    const touristAtDoor = () => !!run && Math.hypot(run.x - gx, run.z - gz) < DOOR_REACH + 3;
-
-    function end(win: boolean, s: ReturnType<typeof ctx.state>): void {
-      const r = run!;
-      run = null;
-      claim(r.id);
-      if (!win) {
-        ctx.toast(LINES.late, "bad");
-        return;
-      }
-      const eur = FLIGHT_FEE + tip(r.left, r.limit);
-      ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.win(eur), kind: "good" } });
-      // somebody without a trip to the airport has no bag to ask about; a hall visit still needs its state
-      const w = s as WithAirport;
-      if (!w.airport) w.airport = { ...newAirport(Date.now()), bag: "found" };
-      enterHall();
-    }
-
-    ctx.onFrame("afterNpcs", (f) => {
-      if (f.paused || !f.playing) return;
-      const s = f.state;
-      if (s !== lastState) {
-        // a new trip or another character: an unfinished run belonged to the one that has gone
-        lastState = s;
-        run = null;
-        forced = null;
-        lastMinute = -1;
-      }
-      const now = s.time;
-      const minute = Math.floor(now);
-      if (minute !== lastMinute) {
-        lastMinute = minute;
-        flight = forced && now < forced.end ? forced : events.rules.active(now, "flight");
-        luggage = events.rules.active(now, "luggage");
-        const a = stateOf(s);
-        if (luggage && a && !a.called && callBack(a)) {
-          ctx.toast(LINES.call, "info");
-          profiles.save(s);
-        }
-      }
-      if (run) {
-        run.left -= f.dt;
-        if (!run.warned && run.left < 10) {
-          run.warned = true;
-          ctx.toast(LINES.hurry, "bad");
-        }
-        if (inAirport(s)) end(touristAtDoor(), s);
-        else if (run.left <= 0) end(false, s);
-        else {
-          const dx = s.player.x - run.x,
-            dz = s.player.z - run.z;
-          const d = Math.hypot(dx, dz) || 1;
-          const step = Math.min(Math.max(0, d - TRAIL_M), 9 * f.dt);
-          run.x += (dx / d) * step;
-          run.z += (dz / d) * step;
-        }
-      }
-      const h = flight && claimed !== flight.id ? flight : null;
-      tourist.visible = !!h;
-      if (h) {
-        const tx = run && run.id === h.id ? run.x : h.x,
-          tz = run && run.id === h.id ? run.z : h.z;
-        tourist.position.set(tx, ctx.world.heightAt(tx, tz), tz);
-        tourist.rotation.y = Math.atan2(s.player.x - tx, s.player.z - tz);
-      }
-    });
-
-    ctx.onDispose(
-      registerAction({
-        id: "airporterrands.door",
-        key: "E",
-        priority: PRIORITY.event - 10,
-        label: (s) => {
-          if (!nearDoor(s)) return null;
-          if (run) return touristAtDoor() ? "Rush the tourist into the airport" : null;
-          return owed(s) ? "Go in to the airport for your bag" : null;
-        },
-        run: (s) => {
-          if (!nearDoor(s)) return false;
-          if (run) return touristAtDoor() ? end(true, s) : false;
-          if (!owed(s)) return false;
-          enterHall();
-        },
-        at: () => (run || owed(ctx.state()) ? { x: gx, z: gz, y: ctx.world.heightAt(gx, gz) } : null),
-      }),
-    );
-    ctx.onDispose(
-      registerAction({
-        id: "airporterrands.tourist",
-        key: "E",
-        priority: PRIORITY.event - 10,
-        label: (s) => (nearTourist(s) ? "Help the tourist reach their flight" : null),
-        run: (s) => {
-          const h = flight;
-          if (!h || !nearTourist(s)) return false;
-          const limit = runLimit(Math.hypot(h.x - gx, h.z - gz));
-          run = { id: h.id, left: limit, limit, x: h.x, z: h.z, warned: false };
-          ctx.toast(LINES.start(limit), "info");
-        },
-        at: () => (flight && !run && claimed !== flight.id ? { x: flight.x, z: flight.z, y: ctx.world.heightAt(flight.x, flight.z) } : null),
-      }),
-    );
-    ctx.onDispose(
-      registerAction({
-        id: "airporterrands.collect",
-        key: "E",
-        priority: PRIORITY.interior + 6,
-        where: "indoors",
-        label: (s) => {
-          const it = s.interior;
-          return it && it.id === AIRPORT_ID && owed(s) && Math.hypot(it.x - DESK_AT.x, it.z - DESK_AT.z) < DESK_AT.r ? "Collect your bag" : null;
-        },
-        run: (s) => {
-          const a = stateOf(s);
-          if (!a || !collect(a)) return false;
-          ctx.push({ type: "crime", cmd: { a: "gain", amount: BAG_FEE, text: LINES.collect(BAG_FEE), kind: "good" } });
-          if (luggage) doneEncounters.add(luggage.id);
-          profiles.save(s);
-        },
-      }),
-    );
-
+    const st = createState(ctx);
+    installFrame(st);
+    installDoorAction(st);
+    installTouristAction(st);
+    installCollectAction(st);
     const handle = {
-      tourist,
+      tourist: st.tourist,
       get run() {
-        return run;
+        return st.run;
       },
       forceFlight(x: number, z: number) {
-        const now = ctx.state().time;
-        claimed = "";
-        forced = {
+        const now = st.ctx.state().time;
+        st.claimed = "";
+        st.forced = {
           id: `debug:flight:${Math.round(now)}`,
           kind: "flight",
           icon: "✈️",
@@ -199,13 +239,13 @@ export default defineFeature("airporterrands", {
           announce: -1,
           surprise: true,
         };
-        lastMinute = -1;
+        st.lastMinute = -1;
       },
     };
     ctx.debug("airporterrands", handle);
     ctx.onDispose(() => {
-      ctx.scene.remove(tourist);
-      tourist.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      ctx.scene.remove(st.tourist);
+      st.tourist.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     });
     return handle;
   },

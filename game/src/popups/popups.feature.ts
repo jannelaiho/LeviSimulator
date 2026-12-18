@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { registerAction } from "../player/actions";
 import { hash01 } from "../npc/rng";
+import { POCKET_MAX, WALLET_OWNERS } from "../loot/defs";
 import { pocketModel, sparkle } from "../loot/models";
 import { power } from "../world/power";
 import { blackoutLevel, seedT, type Happening } from "../events/schedule";
@@ -18,6 +19,7 @@ const SCALE = 3;
 const CLAIMED_KEY = "levi.wallet.claimed";
 
 export const walletReward = (h: Happening): number => 30 + Math.floor(hash01(seedT(h), 91, 0x77a) * 7) * 10;
+export const walletOwner = (h: Happening): number => Math.floor(hash01(seedT(h), 93, 0x77b) * WALLET_OWNERS.length);
 export const WALLET_LINE = (eur: number) => `👛 A wallet on the street. You hand in the ID and keep the finder's fee: €${eur}.`;
 
 export class PopupsGlue {
@@ -84,9 +86,9 @@ export class PopupsGlue {
     return !!this.live && Math.hypot(px - this.live.x, pz - this.live.z) < PICK_RANGE;
   }
 
-  take(): number {
+  take(): { eur: number; owner: number } | null {
     const h = this.live;
-    if (!h) return 0;
+    if (!h) return null;
     this.claimed = h.id;
     doneEncounters.add(h.id);
     this.forcedWallet = null;
@@ -95,7 +97,7 @@ export class PopupsGlue {
     try {
       localStorage.setItem(CLAIMED_KEY, h.id);
     } catch {}
-    return walletReward(h);
+    return { eur: walletReward(h), owner: walletOwner(h) };
   }
 }
 
@@ -113,9 +115,11 @@ export default defineFeature("popups", {
       label: (s) => (!s.interior && s.player.mode !== "drive" && popups.canPick(s.player.x, s.player.z) ? "Pick up the wallet" : null),
       run: (s) => {
         if (!popups.canPick(s.player.x, s.player.z)) return false;
-        const eur = popups.take();
-        if (!eur) return false;
-        ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: WALLET_LINE(eur), kind: "good" } });
+        const pocketsFull = (s.loot?.pocket.length ?? 0) >= POCKET_MAX;
+        const found = popups.take();
+        if (!found) return false;
+        if (pocketsFull) ctx.push({ type: "crime", cmd: { a: "gain", amount: found.eur, text: WALLET_LINE(found.eur), kind: "good" } });
+        else ctx.push({ type: "loot", cmd: { a: "pocket", id: "wallet", owner: found.owner } });
       },
       at: () => (popups.wallet.visible ? { x: popups.wallet.position.x, z: popups.wallet.position.z, y: popups.wallet.position.y } : null),
     });

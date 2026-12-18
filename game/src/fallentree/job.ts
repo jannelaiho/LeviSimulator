@@ -6,7 +6,7 @@ export class TreeJob {
   mine = 0;
   credit = 0;
   paid = false;
-  private others = new Map<number, number>();
+  private others = new Map<string, number>();
   private theirs = 0;
   private lastBeat = -1e9;
   private jamUntil = -1e9;
@@ -50,7 +50,7 @@ export class TreeJob {
     this.credit = Math.min(WORK, Math.floor(mine));
   }
 
-  receive(from: number, id: number, theirMine: number): boolean {
+  receive(from: string, id: number, theirMine: number): boolean {
     if (id !== this.id || !Number.isFinite(theirMine)) return false;
     const n = Math.max(0, Math.min(WORK, Math.round(theirMine)));
     const had = this.others.get(from) ?? 0;

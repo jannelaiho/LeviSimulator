@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { TreeJob } from "./src/fallentree/job.ts"; export * from "./src/fallentree/rules.ts";`,
+    contents: `export { TreeJob } from "./src/fallentree/job.ts"; export * from "./src/fallentree/rules.ts"; export { validTree, TREE_QID } from "./src/fallentree/proto.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -26,7 +26,7 @@ const glue = await build({
   logLevel: "silent",
 });
 const R = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
-const { TreeJob, WORK, STROKE, WINDOW, JAM, bonus, sawPhase, HELPED, trunkDistance, trunkEnds, blockers, fee, REACH, TRUNK } = R;
+const { validTree, TreeJob, WORK, STROKE, WINDOW, JAM, bonus, sawPhase, HELPED, trunkDistance, trunkEnds, blockers, fee, REACH, TRUNK } = R;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -47,12 +47,12 @@ ok(early.press(beat(3) + STROKE / 2) === "jam" && early.mine === 0, "a press bet
 const edge = new TreeJob(3);
 ok(edge.press(beat(3) + WINDOW - 0.01) === "hit" && edge.press(beat(4) - WINDOW + 0.01) === "hit", "the window is generous at both sides of a turnaround");
 ok(j.press(beat(11)) === "hit" && j.work === 2 && j.mine === 2, "the next beat counts");
-ok(j.receive(7, 600, 5) && j.work === 7 && j.mine === 2, "a friend's presses add to mine");
-ok(!j.receive(7, 600, 3) && j.work === 7, "a friend's lower count changes nothing");
-ok(j.receive(8, 600, 4) && j.work === 11, "a second friend adds again");
-ok(!j.receive(9, 601, 15) && j.work === 11, "a message for another tree is ignored");
-ok(!j.receive(9, 600, Number.NaN), "NaN is ignored");
-ok(j.receive(9, 600, 1e9) && j.work === WORK, "the total is capped at the work needed");
+ok(j.receive("p7", 600, 5) && j.work === 7 && j.mine === 2, "a friend's presses add to mine");
+ok(!j.receive("p7", 600, 3) && j.work === 7, "a friend's lower count changes nothing");
+ok(j.receive("p8", 600, 4) && j.work === 11, "a second friend adds again");
+ok(!j.receive("p9", 601, 15) && j.work === 11, "a message for another tree is ignored");
+ok(!j.receive("p9", 600, Number.NaN), "NaN is ignored");
+ok(j.receive("p9", 600, 1e9) && j.work === WORK, "the total is capped at the work needed");
 ok(j.cleared && j.progress === 1, "friends can clear it");
 ok(!j.due(), "two strokes are not enough to be thanked");
 ok(j.press(beat(50)) === "none", "a cleared tree cannot be sawn");
@@ -80,7 +80,7 @@ const race = (n) => {
     jobs.forEach((x) => x.press(t));
     jobs.forEach((x, i) => {
       const m = x.outgoing(1);
-      if (m >= 0) jobs.forEach((y, k) => k !== i && y.receive(i + 1, 5, m));
+      if (m >= 0) jobs.forEach((y, k) => k !== i && y.receive(`p${i + 1}`, 5, m));
     });
   }
   return t;
@@ -90,7 +90,7 @@ ok(race(2) < race(1) && race(4) < race(2), "two players clear it faster than one
 const rs = new TreeJob(10);
 rs.restore(7);
 ok(rs.mine === 0 && rs.credit === 7 && rs.outgoing(1) === -1, "a reload keeps credit for my strokes without telling the others again");
-rs.receive(3, 10, WORK);
+rs.receive("p3", 10, WORK);
 ok(rs.due(), "credited strokes still earn the thanks");
 rs.restore(2);
 ok(rs.credit === 7, "restoring twice changes nothing");
@@ -99,12 +99,12 @@ const k = new TreeJob(700);
 let t = 0;
 for (let i = 0; i < HELPED; i++) k.press(beat((t += 1)));
 ok(!k.due(), "three presses alone do not clear it");
-k.receive(3, 700, WORK);
+k.receive("p3", 700, WORK);
 ok(k.due(), "enough presses and the road clear earns the thanks");
 k.paid = true;
 ok(!k.due(), "paid once");
 const idle = new TreeJob(701);
-idle.receive(3, 701, WORK);
+idle.receive("p3", 701, WORK);
 ok(idle.cleared && !idle.due(), "a bystander is not paid");
 
 const m = new TreeJob(800);
@@ -120,7 +120,7 @@ ok(m.outgoing(0.016) === -1, "but not on the very next frame");
 ok(m.outgoing(1) === 2, "a refused send is tried again a little later");
 ok(m.outgoing(5) === -1 && m.outgoing(20) === 2, "my count is repeated every so often");
 const q = new TreeJob(900);
-q.receive(4, 900, 3);
+q.receive("p4", 900, 3);
 ok(q.outgoing(1) === -1 && q.outgoing(60) === -1, "what I hear is never echoed or repeated");
 
 const [ax, az, bx, bz] = trunkEnds(100, 50, 1, 0);
@@ -161,7 +161,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   ok(rec.fixed.length === 0 && !tree.job, "no tree, no block");
   tree.update(1, h, 610);
   ok(rec.fixed.length === 14 && tree.job.id === 600, "a live tree blocks the road");
-  tree.receive(5, "prog", [600, 99]);
+  tree.receive("p5", "prog", [600, 99]);
   ok(rec.fixed.length === 0 && tree.job.cleared, "friends clearing it frees the road");
   tree.update(1, h, 611);
   ok(rec.paid.length === 0, "a bystander is not paid");
@@ -169,11 +169,11 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   ok(!tree.job && rec.fixed.length === 0, "the event's end removes it");
   const b = mk();
   b.tree.update(1, h, 610);
-  b.tree.receive(5, "nope", [600, 20]);
-  b.tree.receive(5, "prog", [600]);
+  b.tree.receive("p5", "nope", [600, 20]);
+  b.tree.receive("p5", "prog", [600]);
   ok(!b.tree.job.cleared, "other ops and short data are ignored");
   for (let i = 1; i <= 3; i++) b.tree.job.press(beat(i));
-  b.tree.receive(5, "prog", [600, 99]);
+  b.tree.receive("p5", "prog", [600, 99]);
   b.tree.update(1, h, 612);
   b.tree.update(1, h, 613);
   ok(b.rec.paid.length === 1, "a helper is paid exactly once");
@@ -185,6 +185,41 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   c.rec.ok = true;
   c.tree.update(1.1, h, 612.1);
   ok(c.rec.sent.length === 2 && c.rec.sent[1][1] === 1, "a count the relay refused is sent again");
+}
+
+{
+  const re = new TreeJob(5);
+  re.receive("anna", 5, 10);
+  re.receive("anna", 5, 10);
+  ok(re.work === 10, "a repeat of the same count adds nothing");
+  ok(!re.receive("anna", 5, 8) && re.work === 10, "a friend reconnecting under a new id is still one friend when keyed by nick");
+}
+ok(validTree("prog", [600, 3], 5000), "a plausible stroke count is relayed");
+ok(!validTree("prog", [600, 25], 1e9), "more than the work needed is refused");
+ok(!validTree("prog", [600, 24], 1000), "clearing the tree seconds after connecting is refused");
+ok(validTree("prog", [600, 24], 24 * STROKE * 1000 + 1500), "a full tree sawn in time is accepted");
+ok(
+  !validTree("prog", [600, 1.5], 9e5) && !validTree("prog", [600, -1], 9e5) && !validTree("prog", ["a", 1], 9e5),
+  "fractions, negatives and strings are refused",
+);
+ok(!validTree("nope", [600, 1], 9e5) && !validTree("prog", [600], 9e5) && !validTree("prog", [600, 1, 2], 9e5), "other ops and wrong lengths are refused");
+
+{
+  const co = await build({
+    stdin: { contents: `export { Coop } from "./src/quests/coop.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    mainFields: ["module", "main"],
+    write: false,
+    logLevel: "silent",
+  });
+  const { Coop } = await import(`data:text/javascript;base64,${Buffer.from(co.outputFiles[0].text).toString("base64")}`);
+  const seen = [];
+  const net = { client: { isOnline: false }, selfId: 1, onQuest: (...a) => seen.push(a) };
+  new Coop(net, { toast() {} });
+  net.onQuest(2, "Anna", "prog", "treefall", [1, 2]);
+  ok(seen.length === 1 && seen[0][3] === "treefall", "the quest system passes messages on to a handler mounted before it");
 }
 
 process.exit(bad ? 1 : 0);

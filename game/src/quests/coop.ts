@@ -85,7 +85,13 @@ export class Coop {
     private net: CoopNet | null,
     private h: CoopHooks,
   ) {
-    if (net) net.onQuest = (id, nick, op, qid, data) => this.receive(id, nick, op, qid, data);
+    if (net) {
+      const prev = net.onQuest;
+      net.onQuest = (id, nick, op, qid, data) => {
+        this.receive(id, nick, op, qid, data);
+        prev?.(id, nick, op, qid, data);
+      };
+    }
   }
 
   get online(): boolean {

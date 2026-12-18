@@ -41,6 +41,24 @@ export interface MooseSense {
 
 export type MooseEvent = "sight" | "road" | "agitated" | "charge" | "bluff" | "outran" | "kick" | "calmLeave" | "scared" | "hurt" | "carHit" | "killed";
 
+interface StepView {
+  c: Ctx;
+  s: MooseSense | null;
+  r: Rng;
+  dt: number;
+  d: number;
+  dx: number;
+  dz: number;
+  toYaw: number;
+  vr: number;
+  pspeed: number;
+  veh: MooseSense["vehicle"];
+  onFoot: boolean;
+  dThreat: number;
+  thr: number;
+  calf: Moose | null;
+}
+
 type State = "browse" | "walk" | "stand" | "alert" | "agitated" | "charge" | "kick" | "leave" | "flee" | "down" | "stumble" | "killed";
 /** state codes on the wire (src/npcshare): append only */
 export const MOOSE_STATES: readonly State[] = ["browse", "walk", "stand", "alert", "agitated", "charge", "kick", "leave", "flee", "down", "stumble", "killed"];
@@ -395,6 +413,8 @@ export class MooseHerd {
   private noises: { x: number; z: number; r: number }[] = [];
   private noiseN = 0;
   private panicT = 0;
+  private readonly q = {} as StepView;
+  private readonly g = { want: 0, face: 0, turn: 0, hp: 0, hy: 0, ear: 0, hack: 0 };
   private px = 0;
   private pz = 0;
   readonly signs: number[] = [];
@@ -995,283 +1015,40 @@ export class MooseHerd {
       this.panic(m.x, m.z, 30, m);
     }
 
-    let want = 0;
-    let face = m.yaw;
-    let turn = 2.5;
-    let hp = 0,
-      hy = 0,
-      ear = 0,
-      hack = 0;
+    const q = this.q;
+    q.c = c;
+    q.s = s;
+    q.r = r;
+    q.dt = dt;
+    q.d = d;
+    q.dx = dx;
+    q.dz = dz;
+    q.toYaw = toYaw;
+    q.vr = vr;
+    q.pspeed = pspeed;
+    q.veh = veh;
+    q.onFoot = onFoot;
+    q.dThreat = dThreat;
+    q.thr = thr;
+    q.calf = calf;
+    const g = this.g;
+    g.want = 0;
+    g.face = m.yaw;
+    g.turn = 2.5;
+    g.hp = 0;
+    g.hy = 0;
+    g.ear = 0;
+    g.hack = 0;
 
     const lead = m.lead && m.lead.active ? m.lead : null;
     if (m.calf && !lead && m.state !== "down" && m.state !== "stumble" && m.state !== "flee" && m.state !== "leave") this.setState(m, "leave");
-    if (m.calf && lead && m.state !== "down" && m.state !== "stumble") {
-      const lf = -Math.sin(lead.yaw),
-        lz = -Math.cos(lead.yaw);
-      const tx = lead.x - lf * 3.5 + lz * 1.3,
-        tz = lead.z - lz * 3.5 - lf * 1.3;
-      const gx = tx - m.x,
-        gz = tz - m.z,
-        gd = Math.hypot(gx, gz);
-      const ls = lead.state;
-      m.state =
-        ls === "flee" || ls === "leave" || ls === "stumble"
-          ? "leave"
-          : ls === "charge" || ls === "kick" || ls === "agitated" || ls === "alert"
-            ? "alert"
-            : "browse";
-      if (ls === "charge" || ls === "kick") {
-        face = toYaw;
-        hp = -0.2;
-      } else {
-        if (gd > 1.2) {
-          face = Math.atan2(-gx, -gz);
-          want = clamp(gd * 0.9, 0, Math.max(1.6, lead.v * 1.25 + 0.6));
-        } else face = lead.yaw;
-        hp = ls === "browse" ? lead.headPitch : ls === "alert" ? -0.2 : 0.1;
-        hy = lead.headYaw * 0.6;
-        ear = ls === "agitated" ? 0.4 : 0;
-      }
-      turn = 3;
-    } else {
-      switch (m.state) {
-        case "killed": {
-          if (m.st > 900 || (m.st > 150 && d > 130 && unseen(c, m.x, m.y, m.z))) this.retire(m);
-          break;
-        }
-        case "browse": {
-          m.t -= dt;
-          const feeding = Math.sin(m.life * 0.35) > -0.3;
-          if (Math.hypot(m.tx - m.x, m.tz - m.z) < 4 || m.t < -40) {
-            const a = m.yaw + r.range(-1.4, 1.4);
-            m.tx = m.x - Math.sin(a) * 25;
-            m.tz = m.z - Math.cos(a) * 25;
-            m.t = 0;
-          }
-          face = Math.atan2(-(m.tx - m.x), -(m.tz - m.z));
-          turn = 0.8;
-          want = feeding ? 0 : 0.7;
-          const up = Math.sin(m.life * 0.9) > 0.75;
-          hp = feeding ? (up ? -0.35 : 0.85 + Math.sin(m.life * 5) * 0.06) : 0.25;
-          hy = Math.sin(m.life * 0.6) * 0.35;
-          if (onFoot && (d < NOTICE * (pspeed > 3 ? 1 : 0.6) || dThreat < thr)) this.setState(m, "alert");
-          else if (veh && d < 25 && Math.abs(veh.speed) > 3 && vr < -2) this.setState(m, "alert");
-          break;
-        }
-        case "walk": {
-          const tdx = m.tx - m.x,
-            tdz = m.tz - m.z;
-          face = Math.atan2(-tdx, -tdz);
-          turn = 1.6;
-          want = 1.6;
-          hp = 0.1;
-          hy = Math.sin(m.life * 0.4) * 0.15;
-          if (m.pauseOnRoad && c.world.isOnRoad(m.x, m.z) && m.st > 2) {
-            m.pauseOnRoad = false;
-            m.t = r.range(3, 7);
-            this.setState(m, "stand");
-            break;
-          }
-          if (Math.hypot(tdx, tdz) < 3) {
-            m.t = 0;
-            this.setState(m, "browse");
-          }
-          if (onFoot && dThreat < thr * 0.8) this.setState(m, "alert");
-          break;
-        }
-        case "stand": {
-          m.t -= dt;
-          face = m.yaw;
-          hy = clamp(angDiff(m.yaw, toYaw), -0.9, 0.9) * (d < 80 ? 1 : 0.3);
-          hp = -0.15;
-          if (m.held) m.t = Math.max(m.t, 1);
-          else if (m.t <= 0) this.setState(m, "walk");
-          if (onFoot && dThreat < thr) this.setState(m, "alert");
-          break;
-        }
-        case "alert": {
-          face = toYaw;
-          turn = 1.5;
-          hp = -0.3;
-          ear = -0.3;
-          if (!onFoot) {
-            m.agit = Math.max(0, m.agit - dt * 0.4);
-            if (m.st > 5) this.setState(m, d < 60 ? "leave" : "browse");
-            break;
-          }
-          if (dThreat < thr) {
-            const close = (thr - dThreat) / thr;
-            m.agit += dt * (0.25 + close * 0.9 + Math.max(0, -vr) * 0.25 + (pspeed > 4 && vr < 0 ? 0.4 : 0));
-          } else m.agit = Math.max(0, m.agit - dt * 0.35);
-          if (m.held && pspeed < CALM_SPEED) {
-            m.agit = Math.min(m.agit, 0.5);
-            if (dThreat < CALM_R && m.st > CALM_WAIT) {
-              this.setState(m, "leave");
-              this.onEvent?.("calmLeave", m);
-              break;
-            }
-          }
-          hack = clamp(m.agit - 0.4, 0, 1) * 0.6;
-          ear = -0.3 + clamp(m.agit - 0.3, 0, 1) * 1.1;
-          if (m.agit >= 1) {
-            m.t = r.range(1.4, 2.4);
-            this.setState(m, "agitated");
-            break;
-          }
-          if ((m.st > 7 && m.agit < 0.15) || d > NOTICE + 15) {
-            const next: State = d > NOTICE + 15 && r.chance(0.5) ? "browse" : "leave";
-            this.setState(m, next);
-            if (next === "leave") this.onEvent?.("calmLeave", m);
-          }
-          break;
-        }
-        case "agitated": {
-          face = toYaw;
-          turn = 3;
-          hp = 0.25;
-          ear = 1;
-          hack = 1;
-          m.t -= dt;
-          m.stampT += dt;
-          if (m.stampT > 0.9) {
-            m.stampT = 0;
-            audio.play("thump", m, { gain: 0.35, pitch: 0.7 });
-            if (r.chance(0.5)) audio.play("breath", m, { gain: 1, pitch: 0.42 });
-          }
-          if (!onFoot) {
-            m.agit = Math.max(0, m.agit - dt * 0.5);
-          } else if (dThreat > thr + 4 || (vr > 0.8 && dThreat > thr * 0.7)) m.agit = Math.max(0, m.agit - dt * 0.6);
-          else m.agit += dt * 0.2;
-          if (m.agit < 0.5) {
-            this.setState(m, "leave");
-            this.onEvent?.("calmLeave", m);
-            break;
-          }
-          if (m.t <= 0 && onFoot && dThreat < thr) {
-            m.bluff = d > 5 && m.kicks + m.bluffs < 2 && r.chance(calf ? 0.45 : 0.65);
-            if (!m.bluff) m.agit = 1.5;
-            this.setState(m, "charge");
-          }
-          break;
-        }
-        case "charge": {
-          face = toYaw;
-          turn = 4.5;
-          hp = 0.35;
-          ear = 1;
-          hack = 1;
-          want = m.bluff ? BLUFF_SPEED : CHARGE_SPEED;
-          if (!onFoot) {
-            this.setState(m, "leave");
-            break;
-          }
-          const away = s ? (s.vx * dx + s.vz * dz) / d : 0;
-          if ((away > 3 && m.st > 0.6 && d > 3.5) || m.st > 2.6 || d > thr + 12) {
-            this.stats.outran++;
-            this.setState(m, "leave");
-            m.agit = 0.6;
-            this.onEvent?.("outran", m);
-            break;
-          }
-          if (m.bluff && (d < 4.5 + m.v * 0.35 || m.st > 2)) {
-            m.bluffs++;
-            this.stats.bluffs++;
-            audio.play("breath", m, { gain: 1.3, pitch: 0.4 });
-            m.agit = 0.8;
-            m.t = r.range(1.5, 3);
-            this.setState(m, "agitated");
-            this.onEvent?.("bluff", m);
-            break;
-          }
-          if (!m.bluff && d < 2.4 && !(s && s.down)) this.startKick(m);
-          else if (s && s.down && d < 3) {
-            this.setState(m, "leave");
-            this.onEvent?.("calmLeave", m);
-          }
-          break;
-        }
-        case "kick": {
-          face = toYaw;
-          turn = 3;
-          ear = 1;
-          hack = 1;
-          want = d > 2 ? 1.5 : 0;
-          m.kickT += dt / 0.85;
-          if (!m.kickHit && m.kickT > 0.5) {
-            m.kickHit = true;
-            if (d < 3 && onFoot && !(s && s.down)) {
-              m.kicks++;
-              this.stats.kicks++;
-              audio.play("punch", c.cam, { gain: 1, pitch: 0.5 });
-              this.hitPlayer?.({ strength: 3, dx: dx / d, dz: dz / d, by: "moose", text: KICK_LINES[Math.min(KICK_LINES.length - 1, m.kicks - 1)] });
-              this.onEvent?.("kick", m);
-            }
-          }
-          if (m.kickT >= 1) {
-            m.kickT = -1;
-            m.agit = 0.4;
-            this.setState(m, m.kickHit && d < 4 ? "leave" : "agitated");
-            m.t = 1.5;
-          }
-          break;
-        }
-        case "leave": {
-          face = Math.atan2(dx, dz) + Math.sin(m.life * 0.3) * 0.4;
-          turn = 1.2;
-          want = m.agit > 0.3 ? 3.2 : 1.5;
-          m.agit = Math.max(0, m.agit - dt * 0.1);
-          hp = 0.05;
-          ear = m.agit > 0.3 ? 0.5 : 0;
-          if (m.st > 20 && d > 70 && unseen(c, m.x, m.y, m.z)) this.retire(m);
-          if (m.st > 3 && onFoot && dThreat < thr * 0.6 && vr < -0.8) {
-            m.agit = Math.max(m.agit, 0.7);
-            this.setState(m, "alert");
-          }
-          break;
-        }
-        case "flee": {
-          face = Math.atan2(dx, dz);
-          turn = 2.5;
-          want = 7.5;
-          hp = -0.1;
-          ear = 0.6;
-          if (m.wound >= 3) {
-            want = m.st < 3 ? 5 : m.st < 6 ? 2 : 0;
-            hp = 0.3;
-            if (m.st > 40) this.setState(m, "leave");
-            break;
-          }
-          if (m.st > 6 && d > 80 && unseen(c, m.x, m.y, m.z)) this.retire(m);
-          if (m.st > 15) this.setState(m, "leave");
-          break;
-        }
-        case "down": {
-          const v = Math.hypot(m.lvx, m.lvz);
-          if (v > 1e-3) {
-            const nv = Math.max(0, v - 7 * dt);
-            m.lvx *= nv / v;
-            m.lvz *= nv / v;
-          }
-          this.move(c, m, m.lvx * dt, m.lvz * dt);
-          if (m.st > 2.6) {
-            m.v = 0;
-            this.setState(m, "stumble");
-          }
-          break;
-        }
-        case "stumble": {
-          face = Math.atan2(dx, dz) + Math.sin(m.life * 1.7) * 0.6;
-          turn = 1.5;
-          want = m.st < 1 ? 0 : 1.6;
-          hp = 0.2 + Math.sin(m.life * 2.2) * 0.2;
-          hy = Math.sin(m.life * 1.3) * 0.5;
-          ear = 0.3;
-          if (m.st > 9) this.setState(m, "leave");
-          break;
-        }
-      }
-    }
+    if (m.calf && lead && m.state !== "down" && m.state !== "stumble") this.stepCalf(m, lead);
+    else this.stepState(m);
     if (!m.active) return;
+    let want = g.want;
+    let face = g.face;
+    let turn = g.turn;
+    const { hp, hy, ear, hack } = g;
     if (d > 450 && unseen(c, m.x, m.y, m.z)) {
       this.retire(m);
       return;
@@ -1307,6 +1084,347 @@ export class MooseHerd {
     this.move(c, m, -Math.sin(m.yaw) * m.v * dt, -Math.cos(m.yaw) * m.v * dt);
     const stride = m.v > 2.6 ? 3.6 : 2.2;
     m.phase = (m.phase + (m.v * dt * Math.PI * 2) / (stride * m.scale)) % (Math.PI * 200);
+  }
+
+  private stepState(m: Moose): void {
+    switch (m.state) {
+      case "killed":
+        this.stepKilled(m);
+        break;
+      case "browse":
+        this.stepBrowse(m);
+        break;
+      case "walk":
+        this.stepWalk(m);
+        break;
+      case "stand":
+        this.stepStand(m);
+        break;
+      case "alert":
+        this.stepAlert(m);
+        break;
+      case "agitated":
+        this.stepAgitated(m);
+        break;
+      case "charge":
+        this.stepCharge(m);
+        break;
+      case "kick":
+        this.stepKick(m);
+        break;
+      case "leave":
+        this.stepLeave(m);
+        break;
+      case "flee":
+        this.stepFlee(m);
+        break;
+      case "down":
+        this.stepDown(m);
+        break;
+      case "stumble":
+        this.stepStumble(m);
+        break;
+    }
+  }
+
+  private stepCalf(m: Moose, lead: Moose): void {
+    const { toYaw } = this.q;
+    const g = this.g;
+    const lf = -Math.sin(lead.yaw),
+      lz = -Math.cos(lead.yaw);
+    const tx = lead.x - lf * 3.5 + lz * 1.3,
+      tz = lead.z - lz * 3.5 - lf * 1.3;
+    const gx = tx - m.x,
+      gz = tz - m.z,
+      gd = Math.hypot(gx, gz);
+    const ls = lead.state;
+    m.state =
+      ls === "flee" || ls === "leave" || ls === "stumble"
+        ? "leave"
+        : ls === "charge" || ls === "kick" || ls === "agitated" || ls === "alert"
+          ? "alert"
+          : "browse";
+    if (ls === "charge" || ls === "kick") {
+      g.face = toYaw;
+      g.hp = -0.2;
+    } else {
+      if (gd > 1.2) {
+        g.face = Math.atan2(-gx, -gz);
+        g.want = clamp(gd * 0.9, 0, Math.max(1.6, lead.v * 1.25 + 0.6));
+      } else g.face = lead.yaw;
+      g.hp = ls === "browse" ? lead.headPitch : ls === "alert" ? -0.2 : 0.1;
+      g.hy = lead.headYaw * 0.6;
+      g.ear = ls === "agitated" ? 0.4 : 0;
+    }
+    g.turn = 3;
+  }
+
+  private stepKilled(m: Moose): void {
+    const { d, c } = this.q;
+    if (m.st > 900 || (m.st > 150 && d > 130 && unseen(c, m.x, m.y, m.z))) this.retire(m);
+    return;
+  }
+
+  private stepBrowse(m: Moose): void {
+    const { d, vr, pspeed, veh, onFoot, dThreat, thr, r, dt } = this.q;
+    const g = this.g;
+    m.t -= dt;
+    const feeding = Math.sin(m.life * 0.35) > -0.3;
+    if (Math.hypot(m.tx - m.x, m.tz - m.z) < 4 || m.t < -40) {
+      const a = m.yaw + r.range(-1.4, 1.4);
+      m.tx = m.x - Math.sin(a) * 25;
+      m.tz = m.z - Math.cos(a) * 25;
+      m.t = 0;
+    }
+    g.face = Math.atan2(-(m.tx - m.x), -(m.tz - m.z));
+    g.turn = 0.8;
+    g.want = feeding ? 0 : 0.7;
+    const up = Math.sin(m.life * 0.9) > 0.75;
+    g.hp = feeding ? (up ? -0.35 : 0.85 + Math.sin(m.life * 5) * 0.06) : 0.25;
+    g.hy = Math.sin(m.life * 0.6) * 0.35;
+    if (onFoot && (d < NOTICE * (pspeed > 3 ? 1 : 0.6) || dThreat < thr)) this.setState(m, "alert");
+    else if (veh && d < 25 && Math.abs(veh.speed) > 3 && vr < -2) this.setState(m, "alert");
+    return;
+  }
+
+  private stepWalk(m: Moose): void {
+    const { onFoot, dThreat, thr, r, c } = this.q;
+    const g = this.g;
+    const tdx = m.tx - m.x,
+      tdz = m.tz - m.z;
+    g.face = Math.atan2(-tdx, -tdz);
+    g.turn = 1.6;
+    g.want = 1.6;
+    g.hp = 0.1;
+    g.hy = Math.sin(m.life * 0.4) * 0.15;
+    if (m.pauseOnRoad && c.world.isOnRoad(m.x, m.z) && m.st > 2) {
+      m.pauseOnRoad = false;
+      m.t = r.range(3, 7);
+      this.setState(m, "stand");
+      return;
+    }
+    if (Math.hypot(tdx, tdz) < 3) {
+      m.t = 0;
+      this.setState(m, "browse");
+    }
+    if (onFoot && dThreat < thr * 0.8) this.setState(m, "alert");
+    return;
+  }
+
+  private stepStand(m: Moose): void {
+    const { d, toYaw, onFoot, dThreat, thr, dt } = this.q;
+    const g = this.g;
+    m.t -= dt;
+    g.face = m.yaw;
+    g.hy = clamp(angDiff(m.yaw, toYaw), -0.9, 0.9) * (d < 80 ? 1 : 0.3);
+    g.hp = -0.15;
+    if (m.held) m.t = Math.max(m.t, 1);
+    else if (m.t <= 0) this.setState(m, "walk");
+    if (onFoot && dThreat < thr) this.setState(m, "alert");
+    return;
+  }
+
+  private stepAlert(m: Moose): void {
+    const { d, toYaw, vr, pspeed, onFoot, dThreat, thr, r, dt } = this.q;
+    const g = this.g;
+    g.face = toYaw;
+    g.turn = 1.5;
+    g.hp = -0.3;
+    g.ear = -0.3;
+    if (!onFoot) {
+      m.agit = Math.max(0, m.agit - dt * 0.4);
+      if (m.st > 5) this.setState(m, d < 60 ? "leave" : "browse");
+      return;
+    }
+    if (dThreat < thr) {
+      const close = (thr - dThreat) / thr;
+      m.agit += dt * (0.25 + close * 0.9 + Math.max(0, -vr) * 0.25 + (pspeed > 4 && vr < 0 ? 0.4 : 0));
+    } else m.agit = Math.max(0, m.agit - dt * 0.35);
+    if (m.held && pspeed < CALM_SPEED) {
+      m.agit = Math.min(m.agit, 0.5);
+      if (dThreat < CALM_R && m.st > CALM_WAIT) {
+        this.setState(m, "leave");
+        this.onEvent?.("calmLeave", m);
+        return;
+      }
+    }
+    g.hack = clamp(m.agit - 0.4, 0, 1) * 0.6;
+    g.ear = -0.3 + clamp(m.agit - 0.3, 0, 1) * 1.1;
+    if (m.agit >= 1) {
+      m.t = r.range(1.4, 2.4);
+      this.setState(m, "agitated");
+      return;
+    }
+    if ((m.st > 7 && m.agit < 0.15) || d > NOTICE + 15) {
+      const next: State = d > NOTICE + 15 && r.chance(0.5) ? "browse" : "leave";
+      this.setState(m, next);
+      if (next === "leave") this.onEvent?.("calmLeave", m);
+    }
+    return;
+  }
+
+  private stepAgitated(m: Moose): void {
+    const { d, toYaw, vr, onFoot, dThreat, thr, calf, r, dt } = this.q;
+    const g = this.g;
+    g.face = toYaw;
+    g.turn = 3;
+    g.hp = 0.25;
+    g.ear = 1;
+    g.hack = 1;
+    m.t -= dt;
+    m.stampT += dt;
+    if (m.stampT > 0.9) {
+      m.stampT = 0;
+      audio.play("thump", m, { gain: 0.35, pitch: 0.7 });
+      if (r.chance(0.5)) audio.play("breath", m, { gain: 1, pitch: 0.42 });
+    }
+    if (!onFoot) {
+      m.agit = Math.max(0, m.agit - dt * 0.5);
+    } else if (dThreat > thr + 4 || (vr > 0.8 && dThreat > thr * 0.7)) m.agit = Math.max(0, m.agit - dt * 0.6);
+    else m.agit += dt * 0.2;
+    if (m.agit < 0.5) {
+      this.setState(m, "leave");
+      this.onEvent?.("calmLeave", m);
+      return;
+    }
+    if (m.t <= 0 && onFoot && dThreat < thr) {
+      m.bluff = d > 5 && m.kicks + m.bluffs < 2 && r.chance(calf ? 0.45 : 0.65);
+      if (!m.bluff) m.agit = 1.5;
+      this.setState(m, "charge");
+    }
+    return;
+  }
+
+  private stepCharge(m: Moose): void {
+    const { d, dx, dz, toYaw, onFoot, thr, s, r } = this.q;
+    const g = this.g;
+    g.face = toYaw;
+    g.turn = 4.5;
+    g.hp = 0.35;
+    g.ear = 1;
+    g.hack = 1;
+    g.want = m.bluff ? BLUFF_SPEED : CHARGE_SPEED;
+    if (!onFoot) {
+      this.setState(m, "leave");
+      return;
+    }
+    const away = s ? (s.vx * dx + s.vz * dz) / d : 0;
+    if ((away > 3 && m.st > 0.6 && d > 3.5) || m.st > 2.6 || d > thr + 12) {
+      this.stats.outran++;
+      this.setState(m, "leave");
+      m.agit = 0.6;
+      this.onEvent?.("outran", m);
+      return;
+    }
+    if (m.bluff && (d < 4.5 + m.v * 0.35 || m.st > 2)) {
+      m.bluffs++;
+      this.stats.bluffs++;
+      audio.play("breath", m, { gain: 1.3, pitch: 0.4 });
+      m.agit = 0.8;
+      m.t = r.range(1.5, 3);
+      this.setState(m, "agitated");
+      this.onEvent?.("bluff", m);
+      return;
+    }
+    if (!m.bluff && d < 2.4 && !(s && s.down)) this.startKick(m);
+    else if (s && s.down && d < 3) {
+      this.setState(m, "leave");
+      this.onEvent?.("calmLeave", m);
+    }
+    return;
+  }
+
+  private stepKick(m: Moose): void {
+    const { d, dx, dz, toYaw, onFoot, s, dt, c } = this.q;
+    const g = this.g;
+    g.face = toYaw;
+    g.turn = 3;
+    g.ear = 1;
+    g.hack = 1;
+    g.want = d > 2 ? 1.5 : 0;
+    m.kickT += dt / 0.85;
+    if (!m.kickHit && m.kickT > 0.5) {
+      m.kickHit = true;
+      if (d < 3 && onFoot && !(s && s.down)) {
+        m.kicks++;
+        this.stats.kicks++;
+        audio.play("punch", c.cam, { gain: 1, pitch: 0.5 });
+        this.hitPlayer?.({ strength: 3, dx: dx / d, dz: dz / d, by: "moose", text: KICK_LINES[Math.min(KICK_LINES.length - 1, m.kicks - 1)] });
+        this.onEvent?.("kick", m);
+      }
+    }
+    if (m.kickT >= 1) {
+      m.kickT = -1;
+      m.agit = 0.4;
+      this.setState(m, m.kickHit && d < 4 ? "leave" : "agitated");
+      m.t = 1.5;
+    }
+    return;
+  }
+
+  private stepLeave(m: Moose): void {
+    const { d, dx, dz, vr, onFoot, dThreat, thr, dt, c } = this.q;
+    const g = this.g;
+    g.face = Math.atan2(dx, dz) + Math.sin(m.life * 0.3) * 0.4;
+    g.turn = 1.2;
+    g.want = m.agit > 0.3 ? 3.2 : 1.5;
+    m.agit = Math.max(0, m.agit - dt * 0.1);
+    g.hp = 0.05;
+    g.ear = m.agit > 0.3 ? 0.5 : 0;
+    if (m.st > 20 && d > 70 && unseen(c, m.x, m.y, m.z)) this.retire(m);
+    if (m.st > 3 && onFoot && dThreat < thr * 0.6 && vr < -0.8) {
+      m.agit = Math.max(m.agit, 0.7);
+      this.setState(m, "alert");
+    }
+    return;
+  }
+
+  private stepFlee(m: Moose): void {
+    const { d, dx, dz, c } = this.q;
+    const g = this.g;
+    g.face = Math.atan2(dx, dz);
+    g.turn = 2.5;
+    g.want = 7.5;
+    g.hp = -0.1;
+    g.ear = 0.6;
+    if (m.wound >= 3) {
+      g.want = m.st < 3 ? 5 : m.st < 6 ? 2 : 0;
+      g.hp = 0.3;
+      if (m.st > 40) this.setState(m, "leave");
+      return;
+    }
+    if (m.st > 6 && d > 80 && unseen(c, m.x, m.y, m.z)) this.retire(m);
+    if (m.st > 15) this.setState(m, "leave");
+    return;
+  }
+
+  private stepDown(m: Moose): void {
+    const { dt, c } = this.q;
+    const v = Math.hypot(m.lvx, m.lvz);
+    if (v > 1e-3) {
+      const nv = Math.max(0, v - 7 * dt);
+      m.lvx *= nv / v;
+      m.lvz *= nv / v;
+    }
+    this.move(c, m, m.lvx * dt, m.lvz * dt);
+    if (m.st > 2.6) {
+      m.v = 0;
+      this.setState(m, "stumble");
+    }
+    return;
+  }
+
+  private stepStumble(m: Moose): void {
+    const { dx, dz } = this.q;
+    const g = this.g;
+    g.face = Math.atan2(dx, dz) + Math.sin(m.life * 1.7) * 0.6;
+    g.turn = 1.5;
+    g.want = m.st < 1 ? 0 : 1.6;
+    g.hp = 0.2 + Math.sin(m.life * 2.2) * 0.2;
+    g.hy = Math.sin(m.life * 1.3) * 0.5;
+    g.ear = 0.3;
+    if (m.st > 9) this.setState(m, "leave");
+    return;
   }
 
   release(m: Moose): void {

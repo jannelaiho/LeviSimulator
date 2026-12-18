@@ -22,6 +22,7 @@ declare module "../features/context" {
 }
 
 const BOARD = "town.iceslalom";
+const PAID_KEY = "levi.iceslalom.paid";
 const LINE_S = 7;
 const NEAR_M = 90;
 
@@ -54,7 +55,13 @@ export default defineFeature(
       let nowT = 0;
       let laidDay = 0;
       let alerted = 0;
-      let paidDay = 0;
+      let paidDay = ((): number => {
+        try {
+          return Number(localStorage.getItem(PAID_KEY)) || 0;
+        } catch {
+          return 0;
+        }
+      })();
       let shown = -1;
       let runText = "";
       let line: { text: string; until: number } | null = null;
@@ -95,7 +102,12 @@ export default defineFeature(
         reportScore(BOARD, tt, "ice slalom");
         // one prize a day: the course can be driven again and again, the money only once
         const pay = paidDay === sl.win?.day ? 0 : prizeFor(t);
-        if (pay) paidDay = sl.win?.day ?? 0;
+        if (pay) {
+          paidDay = sl.win?.day ?? 0;
+          try {
+            localStorage.setItem(PAID_KEY, String(paidDay));
+          } catch {}
+        }
         if (pay) {
           s.stats.money += pay;
           s.stats.fun += PRIZE_FUN;

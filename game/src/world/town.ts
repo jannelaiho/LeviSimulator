@@ -12,6 +12,7 @@ import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
 import { ParkingGroup } from "../render/parking";
+import { LOW_END, TOUCH } from "../ui/device";
 import { roofColorFor, wallColorFor } from "./buildingLook";
 import type { DoorInfo } from "./townTypes";
 export type { DoorInfo } from "./townTypes";
@@ -41,6 +42,12 @@ const APRON: [number, number][] = [
   [0.65, 0.22],
   [1, -0.08],
 ];
+const APRON_LEAN: [number, number][] = [
+  [0, 0.5],
+  [0.45, 0.32],
+  [1, -0.08],
+];
+const APRON_COARSE = TOUCH || LOW_END;
 
 function snowPillow(w: number, d: number, h: number, x: number, y: number, z: number): { geo: THREE.BufferGeometry; color: THREE.Color }[] {
   const foot = h * 0.4;
@@ -973,22 +980,34 @@ export class Town {
           p0z = az + uz * s0,
           p1x = ax + ux * s1,
           p1z = az + uz * s1;
-        const n = Math.max(2, Math.ceil((s1 - s0) / 4));
+        const h0 = hf.heightAt(p0x, p0z),
+          h1 = hf.heightAt(p1x, p1z);
+        const profile = APRON_COARSE ? APRON_LEAN : APRON;
+        let n = Math.max(1, Math.ceil((s1 - s0) / (APRON_COARSE ? 8 : 6)));
+        if (n > 1) {
+          let flat = true;
+          for (let k = 1; k < n && flat; k++) {
+            const u = k / n;
+            const lerp = h0 + (h1 - h0) * u;
+            flat = Math.abs(hf.heightAt(p0x + (p1x - p0x) * u, p0z + (p1z - p0z) * u) - lerp) < 0.1;
+          }
+          if (flat) n = 1;
+        }
         let prev: [number, number, number][] | null = null;
         for (let k = 0; k <= n; k++) {
           const u = k / n;
-          const end = k === 0 || k === n ? 0.35 : 1;
+          const end = k === 0 || k === n ? (n === 1 ? 0.85 : 0.35) : 1;
           const wob = 1 + 0.18 * Math.sin(p0x * 0.9 + p0z * 0.7 + k * 1.9);
           const px = p0x + (p1x - p0x) * u,
             pz = p0z + (p1z - p0z) * u;
           const row: [number, number, number][] = [];
-          for (const [fd, fh] of APRON) {
+          for (const [fd, fh] of profile) {
             const x = px + nx * 1.0 * wob * end * fd,
               z = pz + nz * 1.0 * wob * end * fd;
             row.push([x, hf.heightAt(x, z) + fh * end * wob, z]);
           }
           if (prev) {
-            for (let j = 0; j < APRON.length - 1; j++) {
+            for (let j = 0; j < profile.length - 1; j++) {
               D.tri(prev[j], prev[j + 1], row[j + 1], SNOW);
               D.tri(prev[j], row[j + 1], row[j], SNOW);
             }

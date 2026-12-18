@@ -144,19 +144,13 @@ const sc = new m.ForestLife(world, 24);
 sc.lastCtx = { pyaw: 0, px: 0, pz: 0, dt: 0.016, cam: { x: 0, y: 0, z: 0 }, bodies: [], hour: 10, frustum: null, say: noop };
 const other = sc.startScene(sc.lastCtx, "photographers", true) || sc.startScene(sc.lastCtx, "herder", true);
 const seen = { people: 0, hunters: 0 };
-sc.shareableScenes(
-  (b) => {
-    seen.people++;
-    if (!sc.isSceneBody(b)) seen.hunters++;
-  },
-  () => {},
-);
+sc.shareableScenes((b) => {
+  seen.people++;
+  if (!sc.isSceneBody(b)) seen.hunters++;
+});
 check(other && seen.people >= 1 && seen.hunters === 0, "a non-hunting forest scene shares its people, flagged as scene bodies");
 let huntSeen = 0;
-hu.shareableScenes(
-  () => huntSeen++,
-  () => huntSeen++,
-);
+hu.shareableScenes(() => huntSeen++);
 check(huntSeen === 0, "a hunting party is not shared as a scene");
 
 if (failures) {

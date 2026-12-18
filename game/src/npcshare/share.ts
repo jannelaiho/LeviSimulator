@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Body } from "../npc/common";
 import type { NpcSystem } from "../npc";
 import type { Ped } from "../npc/pedestrians";
-import type { SharedSkier } from "../npc/skiers";
+import { FALL_UP, type SharedSkier } from "../npc/skiers";
 import { ANIMAL_KINDS, animalPosture, type SharedAnimal } from "../npc/forestLife";
 import { THROW_BIT, weaponToBits } from "../combat/weapons";
 import { BEAR_STATES, type Bear } from "../npc/bear";
@@ -603,16 +603,10 @@ export class NpcShare {
         if (this.animalsOn && d < HUNT_SEE && fresh(b)) this.pick(b, null, NPC_KIND.animal, 2800 + d, false, 0, a);
       },
     );
-    this.d.npcs.forest.shareableScenes(
-      (b, look) => {
-        const d = dist(b.x, b.z);
-        if (d < HUNT_SEE && fresh(b)) this.pick(b, look, NPC_KIND.hunter, 2900 + d);
-      },
-      (a, b) => {
-        const d = dist(a.x, a.z);
-        if (this.animalsOn && d < HUNT_SEE && fresh(b)) this.pick(b, null, NPC_KIND.animal, 2900 + d, false, 0, a);
-      },
-    );
+    this.d.npcs.forest.shareableScenes((b, look) => {
+      const d = dist(b.x, b.z);
+      if (d < HUNT_SEE && fresh(b)) this.pick(b, look, NPC_KIND.hunter, 2900 + d);
+    });
   }
 
   private freeSlot(): number {
@@ -656,7 +650,13 @@ export class NpcShare {
     }
     if (p.kind === NPC_KIND.skier) {
       const k = b as SharedSkier;
-      const flags = F.grounded | F.hasSkis | (k.board ? F.board : 0) | (k.plough ? F.plough : 0) | (k.fallT > 0 ? F.down : 0);
+      const flags =
+        F.grounded |
+        F.hasSkis |
+        (k.board ? F.board : 0) |
+        (k.plough ? F.plough : 0) |
+        (k.fallT > 0 ? F.down : 0) |
+        (k.fallT > 0 && k.fallT < FALL_UP ? F.gettingUp : 0);
       return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(Math.max(0, k.v))), flags];
     }
     const sp = o.t > 0 && o.t < 1 ? Math.hypot(b.x - o.x, b.z - o.z) / o.t : 0;
@@ -800,7 +800,7 @@ export class NpcShare {
       this.d.npcs.forest.dropDogMirrors(owner, e[2] / 100, e[4] / 100, PARTY_R);
       for (const [k, q] of this.copies) {
         const qs = q.r.cur;
-        if (q.kind !== NPC_KIND.hunter || q.owner !== owner || !qs || Math.hypot(qs.x - e[2] / 100, qs.z - e[4] / 100) > PARTY_R) continue;
+        if (q.kind !== NPC_KIND.hunter || q.locked || q.owner !== owner || !qs || Math.hypot(qs.x - e[2] / 100, qs.z - e[4] / 100) > PARTY_R) continue;
         this.dropCopy(k, q);
         this.taken.set(k, this.time);
       }

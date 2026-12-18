@@ -37,7 +37,7 @@ const CELL = 6;
 const cellOf = (x: number, z: number) => ((Math.floor(x / CELL) * 73856093) ^ (Math.floor(z / CELL) * 19349663)) & (GRID - 1);
 
 const STEP = 4;
-const FALL_UP = 1.4;
+export const FALL_UP = 1.4;
 const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: true, getUp: -1, roll: true, nx: 0, ny: 1, nz: 0 };
 const MAX_SKIERS = 160;
 const SPAWN_R = 700;

@@ -992,17 +992,18 @@ export class ForestLife {
     }
   }
 
-  /** src/npcshare: the people and animals of every other forest scene (herder, photographers, a chase…), shown to other players but never taken over */
-  shareableScenes(person: (b: Body, look: Look) => void, animal: (a: SharedAnimal, key: Body) => void): void {
+  shareableScenes(person: (b: Body, look: Look) => void): void {
     for (const s of this.scenes) {
-      if (!s.active || s.kind === "hunters") continue;
-      for (const p of s.people) if (p.active) person(p.body, p.look);
-      for (const a of s.animals) if (a.active && a.body && a.state !== "dead" && a.state !== "perch") animal(a, a.body);
+      if (!s.active || s.kind === "hunters" || s.kind === "laavu" || s.kind === "herder") continue;
+      for (const p of s.people) if (p.active && (p.mode === "walk" || p.mode === "stand")) person(p.body, p.look);
     }
   }
 
   isSceneBody(b: Body): boolean {
-    for (const s of this.scenes) if (s.active && s.kind !== "hunters" && s.people.some((p) => p.body === b)) return true;
+    for (const s of this.scenes) {
+      if (!s.active || s.kind === "hunters") continue;
+      for (const p of s.people) if (p.body === b) return true;
+    }
     return false;
   }
 

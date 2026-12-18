@@ -86,8 +86,8 @@ function buildSanta(fake: boolean, bulk: number): SantaMesh {
     a.rotation.z = s * 0.25;
   }
   add(geo.head, mats.skin, 0, 1.78, 0);
-  const beard = add(geo.beard, mats.fur, 0, fake ? 1.58 : 1.66, -0.1);
-  beard.rotation.x = Math.PI + (fake ? 0.5 : 0.25);
+  const beard = add(geo.beard, mats.fur, 0, fake ? 1.5 : 1.66, -0.12);
+  beard.rotation.x = Math.PI + (fake ? 0.9 : 0.25);
   add(geo.brim, mats.fur, 0, 1.92, 0);
   add(geo.hat, mats.coat, 0, 2.12, 0).rotation.z = 0.15;
   add(geo.pom, mats.fur, 0.07, 2.34, 0);
@@ -159,7 +159,22 @@ export class Impostor {
     this.mesh.forEach((m) => (m.group.visible = false));
   }
 
+  private nearestIn(px: number, pz: number, range: number): number {
+    let best = -1;
+    let bd = range;
+    for (let i = 0; i < this.santas.length; i++) {
+      const s = this.santas[i];
+      const d = Math.hypot(px - s.x, pz - s.z);
+      if (!s.gone && d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
   update(dt: number, clock: number, px: number, pz: number): void {
+    const near = this.flee > 0 ? -1 : this.nearestIn(px, pz, TALK_M);
     for (let i = 0; i < this.santas.length; i++) {
       const s = this.santas[i];
       const m = this.mesh[i].group;
@@ -180,11 +195,10 @@ export class Impostor {
       const g = this.o.heightAt(s.x, s.z);
       m.visible = true;
       m.position.set(s.x, Number.isFinite(g) ? g : 0, s.z);
-      // face the player once close, otherwise sway a little
       const toP = Math.atan2(-(px - s.x), -(pz - s.z));
-      m.rotation.y = Math.hypot(px - s.x, pz - s.z) < TALK_M ? toP : s.x * 0.37;
+      m.rotation.y = i === near ? toP : s.x * 0.37;
       m.rotation.z = Math.sin(clock * 1.7 + i) * 0.025;
-      if (!s.talked && Math.hypot(px - s.x, pz - s.z) < TALK_M) {
+      if (i === near && !s.talked) {
         s.talked = true;
         this.o.say(lineFor(s.fake, i), "info");
       }

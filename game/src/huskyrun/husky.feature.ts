@@ -33,7 +33,7 @@ const CLAIMED_KEY = "levi.husky.calmed";
 export const line = (eur: number): string =>
   `🐕 The dogs flop down panting at your feet. A musher jogs up, out of breath, and drives the team home. She presses €${eur} into your hand.`;
 const CHASE_NEAR = 150;
-const CHASE_STEP_MAX = 25;
+const CHASE_SPEED_MAX = 20;
 
 const FUR_HAT = (l: { hatType: number }): void => {
   l.hatType = 2;
@@ -63,7 +63,7 @@ export class HuskyRunGlue {
     private o: { active: () => Happening | null; road: () => import("../events/path").Path; stop: () => number; time: () => number },
   ) {}
 
-  update(time: number, camX: number, camZ: number): void {
+  update(time: number, camX: number, camZ: number, onFoot = true): void {
     if (this.forced && time >= this.forced.end) this.forced = null;
     // a calm in the last seconds still plays out the handover after the happening itself has ended
     const h = this.forced ?? this.o.active() ?? (this.calmedAt >= 0 ? this.live : null);
@@ -90,7 +90,7 @@ export class HuskyRunGlue {
       const t = realSecs(time - h.start);
       this.musher.on = false;
       this.view.show(road, stop, runDistance(t, len), runSpeed(t, len), 0, camX, camZ);
-      this.track(time, camX, camZ);
+      this.track(time, camX, camZ, onFoot);
       return;
     }
     const c = realSecs(time - this.calmTime);
@@ -118,12 +118,13 @@ export class HuskyRunGlue {
     m.act = drive > 0 ? "ski" : c < MUSHER_ARRIVE_SECS ? "walk" : "wave";
   }
 
-  private track(time: number, x: number, z: number): void {
+  private track(time: number, x: number, z: number, onFoot: boolean): void {
     const l = this.last;
     const dt = realSecs(time - l.t);
-    if (l.t >= 0 && dt > 0) {
+    if (l.t >= 0 && dt <= 0) return;
+    if (l.t >= 0 && onFoot) {
       const step = Math.hypot(x - l.x, z - l.z);
-      if (step < CHASE_STEP_MAX) {
+      if (step / dt < CHASE_SPEED_MAX) {
         if (Math.hypot(this.view.lead.x - x, this.view.lead.z - z) < CHASE_NEAR) this.chased += step;
         this.approach += (step / dt - this.approach) * Math.min(1, dt * 3);
       }
@@ -205,7 +206,7 @@ export default defineFeature("huskyrun", {
     const glue = new HuskyRunGlue(view, { active: () => events.rules.active(time, "husky"), road: () => bus.path, stop: () => bus.stop, time: () => time });
     ctx.onFrame("afterNpcs", (f) => {
       time = f.state.time;
-      glue.update(time, f.pos.x, f.pos.z);
+      glue.update(time, f.pos.x, f.pos.z, f.state.player.mode === "walk" || f.state.player.mode === "ski");
       actors.begin();
       const m = glue.musher;
       if (m.on) {

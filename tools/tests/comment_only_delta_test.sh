@@ -67,6 +67,10 @@ check 'agent rules' 1 sed_i 's/rules/other rules/' CLAUDE.md
 check 'new file' 1 sh -c 'printf "// c\n" >new.ts'
 check 'deleted file' 1 git rm -q a.ts
 check 'mode change' 1 chmod +x a.ts
+check 'markdown mode change' 1 chmod +x d.md
+check 'markdown symlink swap' 1 sh -c 'rm d.md && ln -s a.ts d.md'
+check 'no-side-effects directive' 1 sed_i '3a\
+// __NO_SIDE_EFFECTS__' a.ts
 check 'no change at all' 1 true
 status=0
 sh "$root/tools/comment-only-delta.sh" "$r" "$base^{tree}" 0123456789abcdef0123456789abcdef01234567 || status=$?

@@ -12,7 +12,7 @@ registerKind({
   hash: 24,
   inToday: false,
   alert: { title: "Fallen tree on the road", text: "A storm felled a tree across the main road and the cars are queuing", at: true },
-  plan: ({ day, P, storm, add, rnd, has }) => {
+  plan: ({ day, P, storm, add, rnd }) => {
     if (storm || (day >= 2 && rnd("tree") < 0.08)) {
       // a storm leaves a tree across the main road once it has blown over; otherwise the odd windy night does
       const t0 = storm ? Math.ceil(storm[1] / 15) / 4 + 0.25 : 8 + Math.floor(rnd("tree", 1) * 20) * 0.5;

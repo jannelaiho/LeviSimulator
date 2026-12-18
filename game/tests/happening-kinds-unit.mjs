@@ -37,10 +37,7 @@ ok(
   files.every((f) => index.includes(`import "./${f}";`)),
   "every file in events/kinds is imported by kinds/index.ts",
 );
-ok(
-  files.length === defs.length && files.every((f) => M.kindDef(f)),
-  "each kinds file registers the kind named after it",
-);
+ok(files.length === defs.length && files.every((f) => M.kindDef(f)), "each kinds file registers the kind named after it");
 ok(new Set(defs.map((d) => d.hash)).size === defs.length, "hash indices are unique");
 ok(
   defs.every((d) => d.hash >= 19),

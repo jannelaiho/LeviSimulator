@@ -26,5 +26,7 @@ file in `game/src/events/kinds/`, so two threads adding kinds touch different fi
 6. **Timers in real seconds** (`realSecs` in `huskyrun/sim.ts` converts a happening's game minutes).
 7. **Unit test** the rules in `game/tests/<name>-unit.mjs`; E2E is not needed.
 
-Core scheduled kinds (torch, fireworks, bus, ...) still live in `schedule.ts`; append a new core kind to `CORE_KINDS` only
-at the end.
+Core scheduled kinds (torch, fireworks, bus, ...) still live in `schedule.ts`. Do not add one there: slots 0 to 18 are taken and a
+new kind belongs in `kinds/` with the next free hash.
+
+Two errands can show markers at once; give each a distinct owner key.

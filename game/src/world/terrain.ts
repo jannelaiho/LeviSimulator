@@ -357,7 +357,7 @@ if (pcov > 0.0) {
     float aa = 1.0 - smoothstep(0.03, 0.08, fwidth(s));
     tr = max(tr, on * (1.0 - smoothstep(w * 0.5, w, dd)) * aa);
     rim = max(rim, on * smoothstep(w * 0.7, w * 1.4, dd) * (1.0 - smoothstep(w * 1.4, w * 2.8, dd)) * aa);
-    side = k == 2 ? side : side + on * aa * sign(fract(u) - 0.5) * (1.0 - smoothstep(w, w * 2.6, dd)) * 0.5;
+    side = k == 2 ? side : side + on * aa * sign(fract(u) - 0.5) * sign(d - 0.09) * (1.0 - smoothstep(w, w * 2.6, dd)) * 0.5;
   }
   surfN.xz += perp * side * 0.6 * pcov;
   col *= 1.0 - tr * 0.2 * pcov;

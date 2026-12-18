@@ -68,6 +68,173 @@ export interface WheelsInfo {
   keys?: string[];
 }
 
+interface EquipCtx {
+  s: SimState;
+  o: WheelsOptions;
+  push: (c: Command) => () => void;
+  p: SimState["player"];
+  inside: boolean;
+  walk: boolean;
+  ski: boolean;
+  hand: NonNullable<SimState["carry"]>["hand"] | null;
+  smoke: NonNullable<SimState["carry"]>["smoke"] | null;
+  cigs: number;
+  wp: NonNullable<SimState["crime"]>["weapon"] | null;
+  wdef: (typeof WEAPONS)[keyof typeof WEAPONS] | null;
+  hasSkis: boolean;
+  busy: boolean;
+  handsFull: boolean;
+}
+
+function drinkSlot(q: EquipCtx): EquipSlot {
+  const { push, hand, busy } = q;
+  const drink: EquipSlot = hand
+    ? hand.sips > 0
+      ? {
+          icon: "🍺",
+          label: `Sip ${drinkName(hand.item)}`,
+          sub: `${hand.sips}/${hand.total} sips`,
+          disabled: busy,
+          run: push({ type: "carry", cmd: { a: "use" } }),
+          what: "drink",
+        }
+      : { icon: "🥛", label: "Empty glass", sub: "put it down", disabled: busy, run: push({ type: "carry", cmd: { a: "drop", put: true } }) }
+    : { icon: "🍺", label: "No drink", sub: "bars sell drinks to go", disabled: true };
+  return drink;
+}
+
+function cigSlot(q: EquipCtx): EquipSlot {
+  const { push, inside, smoke, cigs, busy } = q;
+  const cig: EquipSlot = smoke
+    ? { icon: "🚬", label: "Take a drag", sub: `${smoke.drags} left`, disabled: busy, run: push({ type: "carry", cmd: { a: "use", smoke: true } }) }
+    : cigs > 0
+      ? {
+          icon: "🚬",
+          label: "Light up",
+          sub: inside ? "…indoors? bold." : `${cigs} in the pack`,
+          disabled: busy,
+          run: push({ type: "carry", cmd: { a: "use", smoke: true } }),
+        }
+      : { icon: "🚬", label: "No smokes", sub: "the shop sells them", disabled: true };
+  if (cigs > 0) cig.what = "cigs";
+  return cig;
+}
+
+function weaponSlot(q: EquipCtx): EquipSlot {
+  const { s, o, push, inside, walk, ski, wp, wdef, busy } = q;
+  let weapon: EquipSlot =
+    wp && wdef
+      ? wdef.throwable && (walk || ski)
+        ? { icon: "🎯", label: `Throw the ${wdef.name.toLowerCase()}`, sub: `${wdef.name} in hand`, run: () => o.brawl.swing("haymaker") }
+        : { icon: "🏏", label: `Put the ${wdef.name.toLowerCase()} down`, sub: `${wdef.name} in hand`, run: push({ type: "crime", cmd: { a: "drop" } }) }
+      : { icon: "🏏", label: "No weapon", sub: "find something to swing", disabled: true };
+  if (wp && !isGun(wp.id)) weapon.what = "weapon";
+  const scoop = !wp ? actionById("crime:snowball") : null;
+  if (scoop && scoop.label(s) !== null)
+    weapon = { icon: "", label: "Snowball", sub: "scoop one up", disabled: busy, run: () => scoopOnce(scoop, o.getState(), o.commands) };
+  const guns = ownedGuns(s);
+  if (guns.length && (!wp || isGun(wp.id))) {
+    const cur = wp && isGun(wp.id) ? guns.indexOf(wp.id) : -1;
+    const next = guns[(cur + 1) % guns.length];
+    const rounds = (id: typeof next) => `${s.crime?.guns?.[id] ?? 0} ${GUNS[id].ammoName}`;
+    if (cur >= 0 && guns.length === 1)
+      weapon = {
+        icon: "🎯",
+        label: `Sling the ${WEAPONS[next].name.toLowerCase()}`,
+        sub: rounds(next),
+        run: push({ type: "crime", cmd: { a: "gun", op: "holster", w: next } }),
+      };
+    else if (!(walk || ski)) weapon = { icon: "🎯", label: WEAPONS[next].name, sub: inside ? "not indoors" : "not now", disabled: true };
+    else
+      weapon = {
+        icon: "🎯",
+        label: `${cur >= 0 ? "Swap to" : "Draw"} the ${WEAPONS[next].name.toLowerCase()}`,
+        sub: `${rounds(next)} · RMB aim`,
+        run: push({ type: "crime", cmd: { a: "gun", op: "draw", w: next } }),
+      };
+    weapon.what = `gun:${cur >= 0 ? guns[cur] : next}`;
+  }
+  return weapon;
+}
+
+function handsFreeSlot(q: EquipCtx): EquipSlot {
+  const { push, hand, wp, handsFull } = q;
+  const free: EquipSlot = handsFull
+    ? {
+        icon: "🖐️",
+        label: "Hands free",
+        sub: wp ? "put the weapon down" : hand ? "put the drink down" : "stub it out",
+        run: wp ? push({ type: "crime", cmd: { a: "drop" } }) : push({ type: "carry", cmd: { a: "drop", put: true } }),
+      }
+    : { icon: "🖐️", label: "Hands free", sub: "already empty", disabled: true };
+  return free;
+}
+
+function skisDownSlot(q: EquipCtx): EquipSlot {
+  const { s, push, walk, hasSkis, handsFull } = q;
+  const ground = !hasSkis && walk ? reachable(s) : null;
+  const stash = stashCommand(s);
+  const board = onBoard(s);
+  const gear = board ? "Snowboard" : "Skis";
+  const gearIcon = board ? "🏂" : "🎿";
+  const skisDown: EquipSlot =
+    ground && ground.kind === "skis"
+      ? {
+          icon: ground.stolen?.kind === "board" ? "🏂" : "⛷️",
+          label: ground.stolen?.kind === "board" ? "Pick up snowboard" : "Pick up skis",
+          sub: "right here",
+          run: push({ type: "carry", cmd: { a: "drop" } }),
+        }
+      : stash && stash.type === "skiHire" && stash.a === "stash"
+        ? { icon: gearIcon, label: stash.rack ? `${gear} in the rack` : `${gear} in the snow`, sub: "stash it", run: push(stash) }
+        : walk && hasSkis && !s.drive?.skis
+          ? { icon: gearIcon, label: `${gear} in the snow`, sub: "not here (road / indoors)", disabled: true }
+          : walk && hasSkis
+            ? handsFull
+              ? { icon: gearIcon, label: `${gear} in the snow`, sub: "hands full", disabled: true }
+              : { icon: gearIcon, label: `${gear} in the snow`, sub: "put it down", run: push({ type: "carry", cmd: { a: "drop", put: true } }) }
+            : { icon: gearIcon, label: `${gear} in the snow`, sub: hasSkis ? "not now" : "no equipment", disabled: true };
+
+  if (hasSkis) skisDown.what = s.drive?.skis ? "skis" : "skis:own";
+  return skisDown;
+}
+
+function skisSlot(q: EquipCtx): EquipSlot {
+  const { push, p, inside, walk, ski, hasSkis } = q;
+  const board = onBoard(q.s);
+  const gear = board ? "Snowboard" : "Skis";
+  const gearIcon = board ? "🏂" : "🎿";
+  const skis: EquipSlot = ski
+    ? p.butt
+      ? { icon: gearIcon, label: gear, sub: "get up first", disabled: true }
+      : { icon: gearIcon, label: `${gear} off`, sub: p.speed > 0.5 ? "stop first" : "clip out", disabled: p.speed > 0.5, run: push({ type: "toggleSkis" }) }
+    : walk && hasSkis
+      ? { icon: gearIcon, label: `${gear} on`, sub: p.onRoad ? "on the road? sure." : "clip in", run: push({ type: "toggleSkis" }) }
+      : { icon: gearIcon, label: hasSkis ? gear : "No skis", sub: hasSkis ? (inside ? "cloakroom has it" : "not now") : "phone → SkiBuddy", disabled: true };
+  return skis;
+}
+
+function skisAwaySlot(q: EquipCtx): EquipSlot {
+  const { s, push } = q;
+  const board = onBoard(q.s);
+  const gear = board ? "Snowboard" : "Skis";
+  const away = skisAwayPref(s);
+  const skisAway: EquipSlot = canPutAway(s)
+    ? {
+        icon: "🎒",
+        label: away ? `Carry ${gear.toLowerCase()}` : `Put ${gear.toLowerCase()} away`,
+        sub: away ? "back on your shoulder" : `${SKIS_KEY} still puts them on`,
+        run: push({ type: "skiHire", a: "away", on: !away }),
+      }
+    : {
+        icon: "🎒",
+        label: away ? `Carry ${gear.toLowerCase()}` : `Put ${gear.toLowerCase()} away`,
+        sub: s.drive?.skis ? "not the borrowed gear" : "no skis",
+        disabled: true,
+      };
+  return skisAway;
+}
+
 export class Wheels {
   private one: TabWheel;
   readonly emoteExtras: { slot: (s: SimState) => WheelSlot; run: () => void }[] = [];
@@ -368,82 +535,25 @@ export class Wheels {
     const c = s.carry;
     const hand = c?.hand ?? null;
     const smoke = c?.smoke ?? null;
-    const cigs = c?.cigs ?? 0;
     const wp = s.crime?.weapon ?? null;
-    const wdef = wp ? WEAPONS[wp.id] : null;
-    const hasSkis = s.stats.hasSkis;
     const onLadder = ladderClimbing(s);
-    const busy = p.mode === "crashed" || onLadder;
-
-    const drink: EquipSlot = hand
-      ? hand.sips > 0
-        ? {
-            icon: "🍺",
-            label: `Sip ${drinkName(hand.item)}`,
-            sub: `${hand.sips}/${hand.total} sips`,
-            disabled: busy,
-            run: push({ type: "carry", cmd: { a: "use" } }),
-            what: "drink",
-          }
-        : { icon: "🥛", label: "Empty glass", sub: "put it down", disabled: busy, run: push({ type: "carry", cmd: { a: "drop", put: true } }) }
-      : { icon: "🍺", label: "No drink", sub: "bars sell drinks to go", disabled: true };
-
-    const cig: EquipSlot = smoke
-      ? { icon: "🚬", label: "Take a drag", sub: `${smoke.drags} left`, disabled: busy, run: push({ type: "carry", cmd: { a: "use", smoke: true } }) }
-      : cigs > 0
-        ? {
-            icon: "🚬",
-            label: "Light up",
-            sub: inside ? "…indoors? bold." : `${cigs} in the pack`,
-            disabled: busy,
-            run: push({ type: "carry", cmd: { a: "use", smoke: true } }),
-          }
-        : { icon: "🚬", label: "No smokes", sub: "the shop sells them", disabled: true };
-    if (cigs > 0) cig.what = "cigs";
-
-    let weapon: EquipSlot =
-      wp && wdef
-        ? wdef.throwable && (walk || ski)
-          ? { icon: "🎯", label: `Throw the ${wdef.name.toLowerCase()}`, sub: `${wdef.name} in hand`, run: () => o.brawl.swing("haymaker") }
-          : { icon: "🏏", label: `Put the ${wdef.name.toLowerCase()} down`, sub: `${wdef.name} in hand`, run: push({ type: "crime", cmd: { a: "drop" } }) }
-        : { icon: "🏏", label: "No weapon", sub: "find something to swing", disabled: true };
-    if (wp && !isGun(wp.id)) weapon.what = "weapon";
-    const scoop = !wp ? actionById("crime:snowball") : null;
-    if (scoop && scoop.label(s) !== null)
-      weapon = { icon: "", label: "Snowball", sub: "scoop one up", disabled: busy, run: () => scoopOnce(scoop, o.getState(), o.commands) };
-    const guns = ownedGuns(s);
-    if (guns.length && (!wp || isGun(wp.id))) {
-      const cur = wp && isGun(wp.id) ? guns.indexOf(wp.id) : -1;
-      const next = guns[(cur + 1) % guns.length];
-      const rounds = (id: typeof next) => `${s.crime?.guns?.[id] ?? 0} ${GUNS[id].ammoName}`;
-      if (cur >= 0 && guns.length === 1)
-        weapon = {
-          icon: "🎯",
-          label: `Sling the ${WEAPONS[next].name.toLowerCase()}`,
-          sub: rounds(next),
-          run: push({ type: "crime", cmd: { a: "gun", op: "holster", w: next } }),
-        };
-      else if (!(walk || ski)) weapon = { icon: "🎯", label: WEAPONS[next].name, sub: inside ? "not indoors" : "not now", disabled: true };
-      else
-        weapon = {
-          icon: "🎯",
-          label: `${cur >= 0 ? "Swap to" : "Draw"} the ${WEAPONS[next].name.toLowerCase()}`,
-          sub: `${rounds(next)} · RMB aim`,
-          run: push({ type: "crime", cmd: { a: "gun", op: "draw", w: next } }),
-        };
-      weapon.what = `gun:${cur >= 0 ? guns[cur] : next}`;
-    }
-
-    const handsFull = !!(wp || hand || smoke);
-    const free: EquipSlot = handsFull
-      ? {
-          icon: "🖐️",
-          label: "Hands free",
-          sub: wp ? "put the weapon down" : hand ? "put the drink down" : "stub it out",
-          run: wp ? push({ type: "crime", cmd: { a: "drop" } }) : push({ type: "carry", cmd: { a: "drop", put: true } }),
-        }
-      : { icon: "🖐️", label: "Hands free", sub: "already empty", disabled: true };
-
+    const q: EquipCtx = {
+      s,
+      o,
+      push,
+      p,
+      inside,
+      walk,
+      ski,
+      hand,
+      smoke,
+      cigs: c?.cigs ?? 0,
+      wp,
+      wdef: wp ? WEAPONS[wp.id] : null,
+      hasSkis: s.stats.hasSkis,
+      busy: p.mode === "crashed" || onLadder,
+      handsFull: !!(wp || hand || smoke),
+    };
     const phone: EquipSlot = { icon: "📱", label: "Phone", sub: "taxi · friends · selfie · map", run: () => (o.openPhone ? o.openPhone() : o.toggleMap(true)) };
 
     const butt: EquipSlot =
@@ -453,54 +563,7 @@ export class Wheels {
           ? { icon: "🛷", label: "Get up", run: push({ type: "toggleSkis" }) }
           : { icon: "🛷", label: "Butt-slide", sub: inside ? "not on this floor" : "not now", disabled: true };
 
-    const ground = !hasSkis && walk ? reachable(s) : null;
-    const stash = stashCommand(s);
-    const board = onBoard(s);
-    const gear = board ? "Snowboard" : "Skis";
-    const gearIcon = board ? "🏂" : "🎿";
-    const skisDown: EquipSlot =
-      ground && ground.kind === "skis"
-        ? {
-            icon: ground.stolen?.kind === "board" ? "🏂" : "⛷️",
-            label: ground.stolen?.kind === "board" ? "Pick up snowboard" : "Pick up skis",
-            sub: "right here",
-            run: push({ type: "carry", cmd: { a: "drop" } }),
-          }
-        : stash && stash.type === "skiHire" && stash.a === "stash"
-          ? { icon: gearIcon, label: stash.rack ? `${gear} in the rack` : `${gear} in the snow`, sub: "stash it", run: push(stash) }
-          : walk && hasSkis && !s.drive?.skis
-            ? { icon: gearIcon, label: `${gear} in the snow`, sub: "not here (road / indoors)", disabled: true }
-            : walk && hasSkis
-              ? handsFull
-                ? { icon: gearIcon, label: `${gear} in the snow`, sub: "hands full", disabled: true }
-                : { icon: gearIcon, label: `${gear} in the snow`, sub: "put it down", run: push({ type: "carry", cmd: { a: "drop", put: true } }) }
-              : { icon: gearIcon, label: `${gear} in the snow`, sub: hasSkis ? "not now" : "no equipment", disabled: true };
-
-    if (hasSkis) skisDown.what = s.drive?.skis ? "skis" : "skis:own";
-    const skis: EquipSlot = ski
-      ? p.butt
-        ? { icon: gearIcon, label: gear, sub: "get up first", disabled: true }
-        : { icon: gearIcon, label: `${gear} off`, sub: p.speed > 0.5 ? "stop first" : "clip out", disabled: p.speed > 0.5, run: push({ type: "toggleSkis" }) }
-      : walk && hasSkis
-        ? { icon: gearIcon, label: `${gear} on`, sub: p.onRoad ? "on the road? sure." : "clip in", run: push({ type: "toggleSkis" }) }
-        : { icon: gearIcon, label: hasSkis ? gear : "No skis", sub: hasSkis ? (inside ? "cloakroom has it" : "not now") : "phone → SkiBuddy", disabled: true };
-
-    const away = skisAwayPref(s);
-    const skisAway: EquipSlot = canPutAway(s)
-      ? {
-          icon: "🎒",
-          label: away ? `Carry ${gear.toLowerCase()}` : `Put ${gear.toLowerCase()} away`,
-          sub: away ? "back on your shoulder" : `${SKIS_KEY} still puts them on`,
-          run: push({ type: "skiHire", a: "away", on: !away }),
-        }
-      : {
-          icon: "🎒",
-          label: away ? `Carry ${gear.toLowerCase()}` : `Put ${gear.toLowerCase()} away`,
-          sub: s.drive?.skis ? "not the borrowed gear" : "no skis",
-          disabled: true,
-        };
-
-    const all: EquipSlot[] = [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway];
+    const all: EquipSlot[] = [drinkSlot(q), cigSlot(q), weaponSlot(q), handsFreeSlot(q), phone, butt, skisDownSlot(q), skisSlot(q), skisAwaySlot(q)];
     all.forEach((x, i) => (x.group ??= FIXED_GROUPS[i]));
     for (const x of this.equipExtras) all.push(...x(s));
     const entries = this.markDrops(s, all);

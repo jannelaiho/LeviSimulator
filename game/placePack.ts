@@ -7,9 +7,14 @@ export function packTarget(resolved: string, root: string, placeId: string): str
   const levi = `${posix(root)}/places/levi/`;
   const id = posix(resolved);
   if (placeId === "levi" || !id.startsWith(levi)) return null;
-  const target = `${posix(root)}/places/${placeId}/${id.slice(levi.length)}`;
-  if (!fs.existsSync(target)) throw new Error(`place pack "${placeId}" has no ${path.relative(root, target)}`);
-  return target;
+  const rel = id.slice(levi.length);
+  const target = `${posix(root)}/places/${placeId}/${rel}`;
+  if (fs.existsSync(target)) return target;
+  if (rel.startsWith("content/")) {
+    const empty = `${posix(root)}/game/src/place/emptyContent/${rel.slice("content/".length)}`;
+    if (fs.existsSync(empty)) return empty;
+  }
+  throw new Error(`place pack "${placeId}" has no ${path.relative(root, target)}`);
 }
 
 const CONTENT_GLOB = "places/levi/content/";

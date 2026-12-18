@@ -82,22 +82,39 @@ const kindNear = (c: GuideCtx, kind: string): Pos | null => {
 const pt = (p: readonly number[] | null | undefined): Pos | null => (p ? { x: p[0], z: p[1] } : null);
 const rental = (c: GuideCtx) => venue(c.world, /./, "rental");
 const between = (h: number, a: number, b: number) => (a <= b ? h >= a && h < b : h >= a || h < b);
-const tour = (id: TourId, icon: string, pitch: string): GuideEntry => ({
-  id: `tour.${id}`,
-  group: "wild",
-  icon,
-  name: TOURS[id].name,
-  pitch,
-  where: "Safari base, 1 km west of the square. Free shuttle from the kiosk by the square.",
-  when: hoursText(TOURS[id]),
-  price: `€${TOURS[id].price}`,
-  how: "Book in the Safaris app or at the kiosk, then follow the arrow.",
-  at: (c) => c.tourSpot(id),
-  open: (c) => hourOpen(TOURS[id], c.hour),
-  done: (c) => !!c.s.tours?.done?.[id] || c.ach(`tour_${id}`),
-  app: { id: "tours", label: "Book (Safaris)" },
-  tip: (c, d) => `${TOURS[id].name} runs until ${String(TOURS[id].to).padStart(2, "0")}:00. The base is ${d}.`,
-});
+const tour = (id: TourId, icon: string, pitch: string): GuideEntry =>
+  !TOURS[id]
+    ? {
+        id: `tour.${id}`,
+        group: "wild",
+        icon,
+        name: id,
+        pitch,
+        where: "",
+        when: "",
+        price: "",
+        how: "",
+        at: () => null,
+        open: () => false,
+        done: () => false,
+        on: false,
+      }
+    : {
+        id: `tour.${id}`,
+        group: "wild",
+        icon,
+        name: TOURS[id].name,
+        pitch,
+        where: "Safari base, 1 km west of the square. Free shuttle from the kiosk by the square.",
+        when: hoursText(TOURS[id]),
+        price: `€${TOURS[id].price}`,
+        how: "Book in the Safaris app or at the kiosk, then follow the arrow.",
+        at: (c) => c.tourSpot(id),
+        open: (c) => hourOpen(TOURS[id], c.hour),
+        done: (c) => !!c.s.tours?.done?.[id] || c.ach(`tour_${id}`),
+        app: { id: "tours", label: "Book (Safaris)" },
+        tip: (c, d) => `${TOURS[id].name} runs until ${String(TOURS[id].to).padStart(2, "0")}:00. The base is ${d}.`,
+      };
 
 export const ENTRIES: GuideEntry[] = [
   {

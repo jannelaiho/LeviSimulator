@@ -165,6 +165,84 @@ const km = (d: number) => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1
 const names = (ns: string[]) => (ns.length <= 2 ? ns.join(" and ") : `${ns.slice(0, 2).join(", ")} and ${ns.length - 2} more`);
 const are = (n: number) => (n > 1 ? "are" : "is");
 
+type GroupDesc = { text: string; score: number; icon: string; label: string; follow: number };
+
+function describeGroup(d0: Doing, n: number, who: string, dist: number, evening: boolean, interior: boolean): GroupDesc | null {
+  let text = "",
+    score = 0,
+    icon = ACTS[d0.act]?.icon ?? "👥",
+    label = d0.nick,
+    follow = 0;
+  switch (d0.act) {
+    case "sauna":
+      text = `${who} ${are(n)} in the sauna at ${d0.venueName}: löyly for ${n + 1}?`;
+      score = evening ? 2.6 : 1.8;
+      label = `Sauna at ${d0.venueName}`;
+      break;
+    case "darts":
+      text = `${who} ${are(n)} at the dartboard in ${d0.venueName}: challenge ${n > 1 ? "them" : "them to a leg"}`;
+      score = 2.5;
+      label = `Darts at ${d0.venueName}`;
+      break;
+    case "arm":
+      text = `${who} ${are(n)} arm wrestling in ${d0.venueName}: you're next`;
+      score = 2.4;
+      label = `Arm wrestling at ${d0.venueName}`;
+      break;
+    case "karaoke":
+    case "dance":
+      text = `${who} ${are(n)} ${d0.act === "dance" ? "dancing" : "singing"} at ${d0.venueName}`;
+      score = evening ? 2.4 : 1.4;
+      label = d0.venueName;
+      break;
+    case "molkky":
+    case "icefish":
+      text = d0.act === "molkky" ? `Mölkky at the village green: ${who} ${are(n)} playing, join in` : `${who} ${are(n)} ice fishing at the hut: bring snacks`;
+      score = 2.5;
+      label = d0.act === "molkky" ? "Mölkky" : "Ice fishing hut";
+      break;
+    case "event":
+      text = `${d0.what.replace(/^at the /, "The ")} is on: ${who} ${are(n)} there`;
+      score = 2.8;
+      label = d0.what.replace(/^at the /, "");
+      break;
+    case "gondola":
+    case "race":
+      text = n > 1 || d0.act === "race" ? `${who} ${are(n)} ${d0.what}: meet at the top and race down` : `Join ${who} ${d0.what}: meet at the top`;
+      score = evening ? 1.2 : 2.1;
+      label = d0.meet?.label ?? d0.what;
+      break;
+    case "ski":
+      if (n > 1) {
+        text = `${n} players are ${d0.what}: race them to the bottom`;
+        score = evening ? 1.4 : 2.3;
+        label = d0.meet?.label ?? d0.what;
+      } else {
+        text = `${who} is ${d0.what}: catch them up`;
+        score = evening ? 0.8 : 1.4;
+        follow = d0.id;
+      }
+      break;
+    default:
+      if (d0.interior && (d0.venueKind === "bar" || d0.venueKind === "club" || d0.venueKind === "restaurant" || d0.venueKind === "cafe")) {
+        text = `${who} ${are(n)} at ${d0.venueName}`;
+        score = (evening ? 2 : 1.1) + (n - 1) * 0.4;
+        label = d0.venueName;
+      } else if (d0.what === "lying in the snow") {
+        if (dist > 400) return null;
+        text = `${who} wiped out nearby: help them up (or film it)`;
+        score = 1;
+        follow = d0.id;
+      } else if (n > 1 && !d0.group.startsWith("car:")) {
+        text = `${who} are hanging out ${d0.venueName ? `outside ${d0.venueName}` : "together"}`;
+        score = 1.2;
+      } else return null;
+  }
+  return { text, score, icon, label, follow };
+}
+
+type Suggestion = { score: number; line: Line; text: string };
+
 export class SocialSystem {
   private el: HTMLDivElement;
   private line: Line | null = null;
@@ -635,7 +713,18 @@ export class SocialSystem {
     for (const d of ds) groups.set(d.group, [...(groups.get(d.group) ?? []), d]);
     const hod = hourOfDay(s);
     const evening = hod >= 16 || hod < 4;
-    let best: { score: number; line: Line; text: string } | null = null;
+    const best = this.eventSuggestion(s, t, ds, this.groupSuggestion(s, t, groups, evening));
+    if (!best) return;
+    this.keyT.set(best.line.key, t);
+    for (const id of best.line.ids) this.personT.set(id, t);
+    this.log.push(best.text);
+    if (this.log.length > 20) this.log.shift();
+    this.show(best.line);
+  }
+
+  private groupSuggestion(s: SimState, t: number, groups: Map<string, Doing[]>, evening: boolean): Suggestion | null {
+    const p = s.player;
+    let best: Suggestion | null = null;
     for (const [g, list] of groups) {
       const d0 = list[0];
       if (list.every((d) => (this.personT.get(d.id) ?? -1e9) > t - T.personCool)) continue;
@@ -647,77 +736,10 @@ export class SocialSystem {
         mz = d0.meet?.z ?? d0.z;
       const dist = Math.hypot(mx - p.x, mz - p.z);
       if (dist > 6000 || (dist < 40 && !s.interior)) continue;
-      let text = "",
-        score = 0,
-        icon = ACTS[d0.act]?.icon ?? "👥",
-        label = d0.nick,
-        follow = 0;
-      switch (d0.act) {
-        case "sauna":
-          text = `${who} ${are(n)} in the sauna at ${d0.venueName}: löyly for ${n + 1}?`;
-          score = evening ? 2.6 : 1.8;
-          label = `Sauna at ${d0.venueName}`;
-          break;
-        case "darts":
-          text = `${who} ${are(n)} at the dartboard in ${d0.venueName}: challenge ${n > 1 ? "them" : "them to a leg"}`;
-          score = 2.5;
-          label = `Darts at ${d0.venueName}`;
-          break;
-        case "arm":
-          text = `${who} ${are(n)} arm wrestling in ${d0.venueName}: you're next`;
-          score = 2.4;
-          label = `Arm wrestling at ${d0.venueName}`;
-          break;
-        case "karaoke":
-        case "dance":
-          text = `${who} ${are(n)} ${d0.act === "dance" ? "dancing" : "singing"} at ${d0.venueName}`;
-          score = evening ? 2.4 : 1.4;
-          label = d0.venueName;
-          break;
-        case "molkky":
-        case "icefish":
-          text =
-            d0.act === "molkky" ? `Mölkky at the village green: ${who} ${are(n)} playing, join in` : `${who} ${are(n)} ice fishing at the hut: bring snacks`;
-          score = 2.5;
-          label = d0.act === "molkky" ? "Mölkky" : "Ice fishing hut";
-          break;
-        case "event":
-          text = `${d0.what.replace(/^at the /, "The ")} is on: ${who} ${are(n)} there`;
-          score = 2.8;
-          label = d0.what.replace(/^at the /, "");
-          break;
-        case "gondola":
-        case "race":
-          text = n > 1 || d0.act === "race" ? `${who} ${are(n)} ${d0.what}: meet at the top and race down` : `Join ${who} ${d0.what}: meet at the top`;
-          score = evening ? 1.2 : 2.1;
-          label = d0.meet?.label ?? d0.what;
-          break;
-        case "ski":
-          if (n > 1) {
-            text = `${n} players are ${d0.what}: race them to the bottom`;
-            score = evening ? 1.4 : 2.3;
-            label = d0.meet?.label ?? d0.what;
-          } else {
-            text = `${who} is ${d0.what}: catch them up`;
-            score = evening ? 0.8 : 1.4;
-            follow = d0.id;
-          }
-          break;
-        default:
-          if (d0.interior && (d0.venueKind === "bar" || d0.venueKind === "club" || d0.venueKind === "restaurant" || d0.venueKind === "cafe")) {
-            text = `${who} ${are(n)} at ${d0.venueName}`;
-            score = (evening ? 2 : 1.1) + (n - 1) * 0.4;
-            label = d0.venueName;
-          } else if (d0.what === "lying in the snow") {
-            if (dist > 400) continue;
-            text = `${who} wiped out nearby: help them up (or film it)`;
-            score = 1;
-            follow = d0.id;
-          } else if (n > 1 && !d0.group.startsWith("car:")) {
-            text = `${who} are hanging out ${d0.venueName ? `outside ${d0.venueName}` : "together"}`;
-            score = 1.2;
-          } else continue;
-      }
+      const desc = describeGroup(d0, n, who, dist, evening, !!s.interior);
+      if (!desc) continue;
+      let { text, score } = desc;
+      const { icon, label, follow } = desc;
       let act = d0.act;
       for (const h of this.hints) {
         const r = h(d0);
@@ -744,6 +766,11 @@ export class SocialSystem {
         };
       }
     }
+    return best;
+  }
+
+  private eventSuggestion(s: SimState, t: number, ds: Doing[], best: Suggestion | null): Suggestion | null {
+    const p = s.player;
     for (const h of this.o.events.rules.around(s.time)) {
       if (h.start <= s.time || h.start - s.time > 60 || h.kind === "storm" || h.kind === "bus" || h.kind === "aurora" || h.surprise) continue;
       const key = `soon:${h.id}`;
@@ -770,12 +797,7 @@ export class SocialSystem {
         };
       }
     }
-    if (!best) return;
-    this.keyT.set(best.line.key, t);
-    for (const id of best.line.ids) this.personT.set(id, t);
-    this.log.push(best.text);
-    if (this.log.length > 20) this.log.shift();
-    this.show(best.line);
+    return best;
   }
 
   private context(s: SimState, any = false): SocialPlace | null {

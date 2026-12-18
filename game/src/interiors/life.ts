@@ -1,8 +1,3 @@
-/**
- * Interior life: NPCs placed on the layout's spots (bartenders, patrons on stools, dancers, the DJ,
- * the toilet queue...), more of them at peak hours, plus the player's own indoor character. Uses the
- * shared character rig (CharacterBatch) read-only; poses are built here from the Pose fields.
- */
 import { wx } from "../weather/state";
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, NUMERIC_POSE_KEYS, type BlendPose, type Look, type Pose } from "../npc/rig";
@@ -599,11 +594,6 @@ export class InteriorLife {
     }
   }
 
-  /**
-   * Occupancy as this patron sees it: the venue's curve a little later, by a delay fixed by the patron's place in the
-   * layout. People arrive and leave one by one, and every client with the same world hour picks the same ones at
-   * the same moment (no camera or local timer in it).
-   */
   private occAtLate(occAt: (hour: number) => number, hour: number, n: Npc): number {
     return occAt(lateHour(this.lay!.seed, this.npcs.indexOf(n), hour));
   }
@@ -621,13 +611,6 @@ export class InteriorLife {
     for (const n of this.active) if (n.spot.seat !== undefined && !n.walk?.out) this.seatsTaken.add(n.spot.seat);
   }
 
-  /**
-   * Keep seats free for players: per room, NPCs sit on at most n - reserve of its n seats (beds don't
-   * count), reserve = 1 in a room with 1-2 seats, else max(2, a third of the seats in a small room (<= 10), players
-   * in the venue + 1). The ones that would come in last (highest p, then spot order) stay away; always-on spots
-   * (p <= 0: arm wrestler, staff...) are never dropped. Nobody takes a seat a player sits on. Same layout, hour and
-   * players on the wire = the same crowd on every client (no local randomness).
-   */
   private reserveSeats(want: Npc[]): void {
     const lay = this.lay;
     if (!lay) return;
@@ -689,11 +672,6 @@ export class InteriorLife {
     return { x: s.x, z: s.z, role: s.role };
   }
 
-  /**
-   * People in or out of the room. Preferred: walk through the entrance door (every one whose turn has come, any
-   * time, in view or not: setHour spreads the turns out, so the crowd is the same on every client). Fallback (no clear straight line to the door, a stage spot, or the walk slots
-   * are full): pop in / out while the camera isn't looking (after CHURN_FORCE s even when it is, only if no walk).
-   */
   private churn(t: number): void {
     const dt = Math.max(0, Math.min(0.25, t - this.lastT));
     this.lastT = t;

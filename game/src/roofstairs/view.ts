@@ -1,8 +1,3 @@
-/**
- * The roof stairs and ladders as drawn: galvanised steel and snowy gratings, merged into one mesh per 250 m chunk
- * (one draw call each, one material), hidden beyond a distance. Built once at load; nothing here runs per frame
- * except the chunk visibility check. It draws only; what is solid is src/roofstairs/solids.ts.
- */
 import * as THREE from "three";
 import { LOW_END } from "../ui/device";
 import { Chunked, type MeshBuilder, Proto } from "../world/mesh";

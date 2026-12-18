@@ -1,7 +1,3 @@
-/**
- * Village NPCs shared between players (share.ts): the fights, police officers and moose around one player show on
- * the screens of the players near them.
- */
 import { defineFeature } from "../features/context";
 import { NPC_SHARE_ENABLED } from "../flags";
 import { npcHook } from "../net/client";

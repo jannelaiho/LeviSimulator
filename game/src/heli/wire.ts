@@ -1,23 +1,4 @@
-/**
- * A player flying the helicopter, on the wire. They stay in mode "walk" (veh 0, outdoors, not grounded) and
- * WireState.vcol carries HELI_TAG = 0x200000 (bits 20..23 = 0010: never an XC code, so today's server passes it
- * through, and old clients ignore it and draw a player in the air). x / y / z / yaw are the pilot's seat:
- *
- *   bits 0..3   pitch, 4-bit two's complement x TILT_STEP rad (nose down negative)
- *   bits 4..7   roll, the same (right side down positive)
- *   bits 8..10  rotor speed 0..7 (/ 7 of full)
- *   bit  11     standing on its skids (passengers may get in and out); clients before it never set it
- *   bit  12     flips every second while flown: states are only sent when they change, and the server holds a dropped
- *               player's slot for 30 s without telling anyone, so this keeps a hovering pilot sending and lets a
- *               passenger tell a lost pilot from a still one
- *
- * A passenger (ride.feature.ts) is in mode "walk" too and sends PAX_TAG = 0x300000 (bits 20..23 = 0011, never bit 23):
- *
- *   bits 0..1   seat 0..PAX_SEATS - 1 (seats.ts)
- *   bits 8..19  the pilot's player id
- *
- * x / y / z are the seat. Old clients ignore the tag and draw a person in the air near the helicopter. No worker change.
- */
+/** vcol HELI_TAG 0x200000 / PAX_TAG 0x300000 (bits 20..23, never bit 23); bit 12 flips each second so an idle pilot keeps sending. */
 export const HELI_TAG = 0x200000;
 export const HELI_TAG_MASK = 0xf00000;
 /** radians per step of pitch and roll on the wire (seven steps cover the model's MAX_TILT) */

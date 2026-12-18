@@ -1,7 +1,3 @@
-/**
- * What vehicles do to people and things they hit (src/drive/impacts.ts), and the hits other players report.
- * Runs right after the vehicles move.
- */
 import { defineFeature } from "../features/context";
 import { Impacts } from "./impacts";
 

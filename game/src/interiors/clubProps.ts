@@ -1,10 +1,3 @@
-/**
- * Props for the per-concept nightclubs (interiors/clubs.ts). Static geometry goes into the room's
- * merged GeoBag (no extra draw calls); every animated effect is ONE mesh: the lit tile floor and the moving
- * heads are InstancedMeshes, the mirror-ball specks one Points cloud, the haze one billboard shader mesh, the
- * strobe heads one mesh, the LED wall / karaoke screen one canvas plane. Phones (LOW_END) get fewer of each.
- * All light shows run on the real music beat / bar (audio.musicBeat / musicBar via AnimCtx).
- */
 import * as THREE from "three";
 import { GeoBag } from "./geo";
 import type { Prop } from "./layout";

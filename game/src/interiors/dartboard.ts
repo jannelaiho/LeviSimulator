@@ -1,7 +1,3 @@
-/**
- * Standard dartboard geometry + scoring + a canvas texture that matches it exactly.
- * Board-local coordinates in metres: u = right, v = up, origin at the bull (as the thrower sees it).
- */
 import * as THREE from "three";
 
 export const SECTORS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];

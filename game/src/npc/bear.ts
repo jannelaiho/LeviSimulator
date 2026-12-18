@@ -1,19 +1,3 @@
-/**
- * Brown bears (karhu). They should be asleep until April, so an encounter is rare: a bear woken from its
- * den by snowmobiles or bad luck, wandering grumpily through the forest away from the village.
- *
- * Behaviour follows the real advice:
- *  - it notices you at ~40 m, stands up and huffs (it is trying to work out what you are)
- *  - stay calm / back away slowly / talk to it calmly -> it loses interest and leaves
- *  - run -> it chases (~9 m/s: faster than you on foot, slower than a snowmobile)
- *  - if it reaches you: one swipe knocks you down (sim getHit, by "bear"; no gore). Playing dead
- *    (staying down / not moving / The Worm emote) makes it sniff you and wander off
- *  - a loud noise (car horn, shouting, an engine coming at it) scares it off
- *  - punches are useless; weapons / projectiles (AttackMod.dmg via npcs.hitBody) wear down hp + fear
- *  - a car hit sends it rolling (a ~250 kg animal), then it leaves at speed
- * Bears are local NPCs (no network state), drawn as a few vertex-coloured meshes like the reindeer.
- * The game-side glue (player speed, vehicle, horn, emotes, toasts) is src/player/bearGlue.ts.
- */
 import * as THREE from "three";
 import { rollWeight } from "./gameWeight";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";

@@ -1,7 +1,3 @@
-/**
- * The venue interiors (src/interiors): rooms built on demand, their people and the wire flags. Published for the many
- * features that add things to rooms; the room builder itself is a lazy chunk the system prefetches.
- */
 import { defineFeature } from "../features/context";
 import { InteriorSystem } from "./index";
 import { coatLook } from "../player/coatCheck";

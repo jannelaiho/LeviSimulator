@@ -1,10 +1,3 @@
-/**
- * The film of the airport bus and taxi rides: after the black screen the player is at the hotel door, and a short film
- * follows the bus or taxi in along the Kittilä road to the village. Holding any key or a finger skips it
- * (src/cutscene/holdSkip.ts). The helicopter ride has its own film (src/heli).
- *
- * Debug: window.__levi.roadride.play("bus" | "taxi").
- */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { TOUCH } from "../ui/device";

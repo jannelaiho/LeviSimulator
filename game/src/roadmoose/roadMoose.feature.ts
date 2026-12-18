@@ -1,10 +1,3 @@
-/**
- * The moose on the road (events/schedule.ts: kind "moose"). On some days a moose stands across the village main road
- * for a few hours; the cars queue behind it as they do for any moose on a road. The schedule is a pure function of the
- * day, so every client agrees on when and where without network traffic. The moose is a real moose (npc/moose.ts):
- * only the keeper of the area spawns it (npcshare), everyone else sees the keeper's copy, and it stands until a
- * calm approach makes it lose interest. Whoever is near when that happens is paid once per event, on their own client.
- */
 import { doneEncounters } from "../events/done";
 import { defineFeature } from "../features/context";
 import type { Moose } from "../npc/moose";

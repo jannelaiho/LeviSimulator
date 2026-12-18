@@ -1,36 +1,3 @@
-/**
- * Village pedestrians sit down on the outdoor seats the player can use (src/world/seats.ts: street /
- * square / venue benches, bus-shelter benches, yard picnic tables, hide benches and swings, hot tubs, the XC kota
- * and aurora logs) and on the terrace chairs outside the bars (src/player/crimeSpots.ts).
- *
- * Choosing (npcsit2): nobody decides on their own. Who sits on which slot, when, looking like whom and doing what
- * comes from the shared schedule (src/npc/sitSchedule.ts: seat key + slot + time window + the shared world clock +
- * the weather at that time), the same for every player online. Twice a second the seats within ~150 m are checked: a
- * visit about to start gets a walker with its looks (Pedestrians.spawnSitter) appearing out of sight and paced to
- * sit down at the scheduled start; one already under way is placed seated if nobody sees the seat (or after a
- * teleport), else walks in late. It gets up at the scheduled end and is an ordinary walker from then on. Low tier
- * shows only the visits with the lowest priority numbers (a subset of what High shows), and at most cap() at once.
- *
- * Using: walk to the seat's stand-up spot (the same placement the player stands up to: src/sim/sit.ts standSpot),
- * turn, lower onto the seat (pose blended into the player's seated pose, src/player/sit.ts benchPose), stay a while
- * doing something (resting, phone, a hot drink / a bite, watching the slopes, talking, slumped, waiting for the bus)
- * with held head turns and weight shifts instead of a loop, then get up to the stand-up spot and walk back to the
- * street. A bus-shelter wait ends when a bus comes (a stopped coach is boarded; a ski bus that drives past gets a
- * complaint).
- *
- * Sharing: slots are claimed in seats.ts (soft while walking there, hard once sitting). The player's "Sit down"
- * skips hard claims; a visit whose slot a player sits on is not shown (every client sees that player there) and a
- * sitter gets up when a player sits down on its slot. A visit cut short here (scared, knocked off, chair taken, gone
- * for this client's bus) is relayed (src/player/npcSitSync.ts) and the others get that sitter up too.
- *
- * Still a full NPC: talking turns its head; any fight state (punched, shot at, scared by a gunshot / a crash, caught
- * pickpocketing, launched) lifts it off the seat to the stand-up spot (drawn blending out of the seated pose) and the
- * brawl code takes over; a knocked-over bench tips its sitters into the snow; picking up a terrace chair under
- * somebody gets them up and cross; the player's conga can recruit them.
- *
- * Cost: one seat query (spatial grid, ~150 m) twice a second, the schedule memoised per seat and window; sitters
- * themselves are O(1) a frame (a player-seat check twice a second). Fewer sitters and a plain seated pose on the Low tier / far LODs.
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Ctx } from "./common";

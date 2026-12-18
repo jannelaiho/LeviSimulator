@@ -1,9 +1,3 @@
-/**
- * Other players' helicopters: one model per pilot, placed from their wire state (wire.ts) as remotes.ts poses
- * them. When a pilot climbs out the helicopter stays parked where it landed, rotors winding down, until the camera
- * is far enough away that nobody sees it go; one that vanishes in the air (a lost connection) goes at once.
- * It draws only; flying is fly.feature.ts.
- */
 import * as THREE from "three";
 import { buildHelicopter, type Helicopter } from "./model";
 import { SPOOL_DOWN_S } from "./pilot";

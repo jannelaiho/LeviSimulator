@@ -1,8 +1,3 @@
-/**
- * Live band at the arena ("… Areena"): gig schedule, setlist, stage banter and the "Live tonight"
- * poster by the door. Gigs run 21:00–01:00 game time; which song is playing comes from the real
- * clock, so everyone in the hall (multiplayer) hears and sees the same song at the same moment.
- */
 import * as THREE from "three";
 import type { World } from "../types";
 

@@ -1,14 +1,3 @@
-/**
- * Other players' vehicles drawn with the same detailed models as our own (src/drive/models.ts): kind and paint
- * come off the wire (WireState veh / vcol: the paint colour, which also picks the car body style via carVariant, exactly as
- * on the driver's screen). src/net/remotes.ts calls draw() for remote drivers closer than ~150 m and uses its boxy stand-in
- * beyond that.
- *
- * Synced: kind, colour (+ body style), position / yaw / speed, damage tier (F.carDmgA / B) and rollover (F.carFlip).
- * Derived here: wheel spin from the speed, front-wheel steer from the yaw rate, brake lights from slowing down, headlights
- * at night, off-road sinking (as the old prop styling did). Not synced, so left clean: roof snow / frost / windscreen snow,
- * which side was dented (the tier is drawn as front-end damage).
- */
 import * as THREE from "three";
 import type { VehicleKind, VehicleState } from "../sim/driveTypes";
 import { VEHICLE_SPECS } from "../sim/vehicle";

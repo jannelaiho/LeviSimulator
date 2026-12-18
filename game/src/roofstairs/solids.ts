@@ -1,12 +1,3 @@
-/**
- * What the roof stairs and ladders are to everything that moves (plain data, no three.js):
- *  - to someone on foot (World.collide with the feet's height): rails, landing edges and the undersides of the
- *    flights, each solid only between two heights, so the flights above and below do not get in the way;
- *  - to NPCs, vehicles and placement probes (no feet height): the tower's or ladder's whole footprint;
- *  - to the camera's probe (minPost > 0): nothing, the steelwork is open;
- *  - to the sim's climbing (World.climbShapes): the flights as ramps, landings and the roof walkway as tops (CK.stair),
- *    a ladder as a CK.ladder shape.
- */
 import { CK, type ClimbShape, STAIR_ID, type TopGrid } from "../sim/climbShape";
 import { LADDER, type LadderPlan, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
 

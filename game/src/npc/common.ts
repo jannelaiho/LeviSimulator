@@ -26,8 +26,6 @@ export interface FightState {
   landed?: boolean;
   wph?: number;
   wsp?: number;
-  /** last hit: zone, side it came from (-1..1), seconds since (reaction pose); guard up (s left); the
-   *  move being thrown at the player and seconds into it; the player swing this body last reacted to */
   zone?: "head" | "body" | "leg";
   side?: number;
   hitT?: number;
@@ -35,8 +33,6 @@ export interface FightState {
   nmove?: import("../combat/moves").MoveId | null;
   mt?: number;
   seenSwing?: number;
-  /** pressing the attack (else waiting at the ring, src/combat/tactics.ts); swings left in this flurry;
-   *  seconds before it may press in again; seconds this turn has gone without a swing; which way it sidesteps */
   engaged?: boolean;
   flurry?: number;
   rest?: number;
@@ -60,11 +56,6 @@ export interface Body {
   onTalk?: (px: number, pz: number) => void;
   holdTalk?: (seconds: number) => void;
   /** pushable bodies yield to the player (pedestrians), static ones don't move */
-  /**
-   * Bodies with their own hit reactions (src/npc/bear.ts). When set, the brawl system never gives
-   * the body a `fight` state: strikes (punches, weapons, projectiles via npcs.hitBody) call strike(),
-   * car / skier launches call launch(), shoves / scares / chain bumps are ignored.
-   */
   react?: BodyReact | null;
   /** src/npcshare: a copy of another player's villager; this makes it one of mine and returns it */
   adopt?: () => Body | null;
@@ -92,11 +83,6 @@ export interface Ctx {
   bodies: Body[];
   obstacles: number[];
   budget: number;
-  /**
-   * true for a moment after the first frame / a camera cut (teleport, respawn): the crowd may then be
-   * filled anywhere at once. Otherwise systems only spawn out of sight (spawnHidden), so a crowd that ran down to
-   * zero (left the village, night on the slopes, low budget) refills from the edges instead of in plain view.
-   */
   fill?: boolean;
   camVX?: number;
   camVZ?: number;
@@ -119,13 +105,6 @@ const sph2 = new THREE.Sphere();
 export { unseen } from "./sight";
 
 export const SPAWN_LOOKAHEAD = 4;
-/**
- * Spawn test: unseen() now AND from where the camera will be over the next SPAWN_LOOKAHEAD seconds
- * at its current velocity (checked at 1/3, 2/3 and 3/3 of the way; moving the camera by d = moving the point by -d),
- * and never within minCam m of the camera. A walker barely moves, so this is the old test plus the minimum
- * distance; in a fast car it stops spawns just off the screen edge ahead that would slide into view a second later.
- * r = radius of the spot (a group, a herd) on top of the usual 4 m.
- */
 export function spawnHidden(c: Ctx, x: number, y: number, z: number, far = 380, minCam = 45, r = 0): boolean {
   const dx = x - c.cam.x,
     dz = z - c.cam.z;

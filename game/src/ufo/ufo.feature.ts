@@ -1,8 +1,3 @@
-/**
- * Some nights a UFO hovers over the fells for a few minutes (rules.ts: seeded by the game day, so everyone agrees).
- * A phone notice and a map circle say roughly where; the circle narrows as you close in. Press E while it is in
- * view to photograph it for a small reward. It leaves when its time is up. Local rendering only.
- */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { notify } from "../ui/notif";

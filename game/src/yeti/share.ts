@@ -1,23 +1,3 @@
-/**
- * One Yeti for the whole room: the same rumour, the same search circle and the same creature at the same time for
- * everyone. Plain numbers, no three.js, so a Node test can run it.
- *
- * One player owns the event and runs the creature (rules.ts) on their own screen; everyone else draws a copy from what
- * the owner sends. The owner is whoever heard the rumour first. It hands the creature to a player who is clearly
- * nearer, so the player it is curious about is the one whose moves it reacts to; the owner keeps running it until the
- * heir answers as owner, and skips a player who does not (an older client). When the owner leaves or falls
- * silent, the others take it over from their copy; two claims on one room settle on the lower player id.
- *
- * It rides the room's quest relay (["q", op, "yeti", ints], validQuest), so the worker needs no change and clients
- * that do not know "yeti" ignore it and keep their own private Yeti:
- *   open [ev, lairXcm, lairZcm, offMrad, leftS, bits]   the event: where it waits, the circle's offset, seconds the
- *                                                        rumour still runs, bit 1 = waiting hidden at its lair
- *   prog [ev, xCm, zCm, yawMrad, state, vCm]            where it is and what it is doing while it is out (each second
- *                                                        while another player is near it, and on every change)
- *   pass [ev, newOwner]                                  the sender hands the event to that player
- *   done [ev]                                            it is over for everyone
- * `ev` is a random event number; it tells one sighting from the next.
- */
 import type { YetiState } from "./rules";
 
 export const YETI_QID = "yeti";
@@ -134,10 +114,6 @@ export class YetiShare {
     private rnd: () => number = Math.random,
   ) {}
 
-  /**
-   * Once a frame, before the creature moves. `now` seconds. `mine` = my distance to it (Infinity when I cannot meet
-   * it, e.g. indoors); `heir` = the nearest other player outdoors and their distance to it.
-   */
   tick(now: number, mine: number, heir: { id: number; d: number } | null): void {
     const self = this.io.self();
     if (this.doneEv) {
@@ -213,8 +189,6 @@ export class YetiShare {
     this.stats.recv++;
     if (op === "done") {
       const v = ints(data, 1);
-      // every copy obeys it, so an owner must too: the player who just handed it to us may have ended it before our
-      // first word reached them (they went indoors), or a rival claimant before it heard that we claimed it too
       if (v && v[0] === this.ev && this.role !== "idle") {
         // An heir tells the room too: a player who heard its first word before the passer's "done" would keep the event.
         if (this.role === "owner") this.ended(this.ev, now, true);
@@ -263,8 +237,7 @@ export class YetiShare {
       return;
     }
     if (this.role === "owner") {
-      // the heir answering a handover with its first word as owner; otherwise two of us claimed the same event
-      // (the owner left and we both took over)
+      // the heir answers a handover with its first word as owner; otherwise two of us claim the same event
       if (from !== this.handTo && from > self) {
         this.beatAt = 0;
         return;

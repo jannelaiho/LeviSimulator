@@ -1,7 +1,3 @@
-/**
- * Rules of the two errands that send players to Kittilä airport: the bag that turns up, and the tourist who has a
- * flight to catch. Plain numbers and sentences, no three.js, so a test can check them.
- */
 /** the compensation at the desk, and what the bag held, in whole euros */
 export const BAG_FEE = 45;
 /** the fare and the most a quick run adds to it */

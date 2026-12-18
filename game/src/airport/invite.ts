@@ -1,8 +1,3 @@
-/**
- * The airport arrival for players who already have a trip: one big invite on the title screen, and if they say not
- * now, a smaller "Fly in to Kittilä" link beside "Watch the intro" until they have flown in once. Both are remembered
- * on the device, so a second character on the same device is not asked again.
- */
 const PLAYED = "levi.airport.played";
 const ASKED = "levi.airport.invited";
 

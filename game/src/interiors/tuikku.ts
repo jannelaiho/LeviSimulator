@@ -1,17 +1,3 @@
-/**
- * Inside Tuikkuu, laid out like the real fell restaurant: you come up into the panorama hall (upper
- * floor) under the octagon's timber rafters converging on a round centre post. The far wall is glass from sill to
- * ceiling with the actual view out (world/tuikkuView.ts: the fells to the west and north-west, Pallas on the
- * horizon, the village lights below at night); a window bar with stools runs along it. The self-service food line
- * (doughnuts, soup, burgers, coffee) is on the left, the après-ski bar with the DJ corner on the right, a fieldstone
- * fireplace in the corner where the chimney is outside. Stairs by the door go down to the quieter fell buffet on the
- * stone ground floor. Menus: generic names for what the place is known for (munkki, soup lunch, burgers, hot
- * chocolate, glögi), see tuikkuMenu().
- *
- * Local frame as every interior (layout.ts): the door is in the south wall, walking in faces north (-z); the
- * window wall therefore looks the way you walk into the real building from its road-side door (WNW, the Pallas
- * side), and the panorama cylinder is turned by the same yaw so every window shows its real direction.
- */
 import * as THREE from "three";
 import { L, FACE, exitDoor, STOOL_Y } from "./layoutKit";
 import type { Rand, InteriorLayout, LayoutInput, Prop } from "./layout";

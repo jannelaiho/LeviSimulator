@@ -1,20 +1,3 @@
-/**
- * Moose (hirvi). Far more common than bears: a cow with her calf, or a lone animal, browsing birch
- * and willow along forest edges and river valleys, and crossing roads (mostly at dusk / dawn) in front of
- * whoever is driving. Modelled on src/npc/bear.ts (behaviour, spawning, mesh, minimap blips); the game glue
- * (player speed, vehicle, horn, loud emotes, toasts, the car-crash side of a collision) is src/player/mooseGlue.ts.
- *
- * Behaviour, as the real advice goes:
- *  - mostly calm and indifferent: browses (head down at the shrubs), looks at you, walks off slowly
- *  - get closer than ~15 m (or anywhere near her calf) and it gets agitated: ears back, hackles up, stamping
- *  - keep coming and it charges: usually a bluff that stops short, sometimes a real one that ends in a front-hoof
- *    kick (sim getHit by "moose": you go down, no gore)
- *  - running away works (unlike with the bear): a moose gives up after a few seconds
- *  - loud noise (horn, shouting) and it lopes off
- *  - on a road it is an obstacle for traffic (NPC cars brake via c.obstacles); a car hitting one (~450 kg) is a big
- *    crash for the car, while the moose goes down, gets up and stumbles off (comedy: it never dies)
- * Local NPCs only (no network state). No per-frame allocations.
- */
 import * as THREE from "three";
 import { rollWeight } from "./gameWeight";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -498,10 +481,6 @@ export class MooseHerd {
     this.placeSigns();
   }
 
-  /**
-   * Another player's moose `key` is at x/y/z (m), facing yaw, at v m/s, in a MOOSE_STATES code; scale 0.5..1.5,
-   * calf, antlers 0..2. False when every copy is taken.
-   */
   mirror(key: number, x: number, y: number, z: number, yaw: number, v: number, code: number, scale: number, calf: boolean, antlers: number): boolean {
     let i = this.aims.findIndex((a) => a.key === key);
     if (i < 0) {

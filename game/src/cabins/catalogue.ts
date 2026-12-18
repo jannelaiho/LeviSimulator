@@ -1,9 +1,3 @@
-/**
- * Player cabins as plain state: which log cabins near Sirkka can be rented or bought, what that costs, the
- * decorations sold for them and what the player holds. The cabins were scenery with no inside, so nothing that is
- * free today costs money. Kept in the character save, so it travels with recovery codes and backups.
- * No three.js or DOM here: tests/cabins-unit.mjs runs it in Node.
- */
 import { day, toast } from "../sim/state";
 import type { SimState } from "../sim/types";
 
@@ -79,10 +73,6 @@ export function cabinOf(s: SimState): CabinState {
   return c;
 }
 
-/**
- * Makes a loaded save's cabin state valid in place, once per loaded state: a save from another version or a
- * hand-edited code may carry anything.
- */
 export function cleanCabins(s: SimState): CabinState {
   const c = cabinOf(s);
   c.owned = Array.isArray(c.owned) ? c.owned.filter(isCabin) : [];

@@ -1,8 +1,3 @@
-/**
- * The customer side of a room's counters and machines, found from the room's own solids: the side of the nearest
- * solid that the point stands in front of. A point gets a spot (src/world/spots.ts) only when such a side is found;
- * the others keep their circle. Pure: layout.ts runs it on every room it builds.
- */
 import { COUNTER_LEAN_M, COUNTER_REACH_M, makeSpot, inSpot, type InteractionSpot, ANY_FACING } from "../world/spots";
 import type { InteriorLayout, Point, PointKind, Rect } from "./layout";
 

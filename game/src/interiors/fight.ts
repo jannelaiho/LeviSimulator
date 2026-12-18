@@ -1,18 +1,3 @@
-/**
- * Bar fights in walkable interiors (bars, clubs, restaurants).
- *
- * The interior NPCs (life.ts, drawn from layout spots) get Body proxies so the outdoor brawl engine
- * (src/npc/fight.ts: momentum knockback, staggers, ragdoll falls, getting up, fighting back, friends
- * joining in) runs unchanged on them inside the room's collider. On top of that, the room reacts:
- * bystanders back off or cheer ("Tappelu!"), the bartender shouts, and after a few seconds the bouncer
- * (or the bartender where there is none) marches over, grabs you and carries you out (the sim does the
- * carrying and the throw: sim/brawl.ts eject / stepEject / throwOut). Glasses on nearby tables fly and
- * shatter when someone goes down next to them.
- *
- * Plumbing: InteriorSystem owns one BarFight (reset on every room change, update() each frame before
- * the NPCs are posed); life.ts calls npcHook / playerHook for the last word on poses; the player's
- * swings reach attack() through src/player/brawl.ts (IndoorBrawl).
- */
 import * as THREE from "three";
 import { Brawl, type AttackKind, type AttackResult, type FightCtx, type PlayerHit } from "../npc/fight";
 import { FallAnim, type FallInput } from "../npc/ragdoll";

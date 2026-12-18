@@ -1,11 +1,3 @@
-/**
- * Helicopter rides to the top of the fell. A helipad in the village (a marker on the map, E on the pad) and a third
- * way out of the airport doors both fly the same short film: the player is set down at the Glacier Express top at once, then a
- * chase camera follows the helicopter from the pad (or in from the south, for the airport) and lands it beside them.
- * Holding any key or a finger on the screen skips the film. Only the player's own screen sees the helicopter; others see them at the top.
- *
- * Debug: window.__levi.heli. `buildHelicopter()` (model.ts) is the reusable model.
- */
 import { FlatRotor } from "./rotorSound";
 import { heliLanding } from "./landing";
 import * as THREE from "three";

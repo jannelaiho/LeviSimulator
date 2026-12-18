@@ -1,8 +1,3 @@
-/**
- * Cabin guests as plain data: the room id each key holder gets, the decorations a room is laid out with, and the
- * invitations that let a player through someone else's cabin door. No three.js, DOM or network here:
- * tests/cabins-unit.mjs runs it in Node. A pass is only for this session; it is never saved.
- */
 import { CABINS, DECOR, ROOM_TOKEN, type DecorId } from "./catalogue";
 
 /** Quest-relay id for decoration messages between a host and their guests (see net/protocol.ts). */
@@ -98,10 +93,6 @@ export class Guests {
     for (let i = this.passes.length - 1; i >= 0; i--) if (!online(this.passes[i].host)) this.drop(i);
   }
 
-  /**
-   * A host's decorations for their room. Taken from the host who invited us; only for a room no pass leads to (a
-   * guest who reloaded inside), from a player standing in it. True when the room must be laid out again.
-   */
   decorFrom(sender: number, room: unknown, mask: unknown, senderInRoom: boolean): boolean {
     if (!parseRoom(room) || typeof mask !== "number" || !Number.isInteger(mask) || mask < 0 || mask >= 1 << DECOR.length) return false;
     const id = room as string;

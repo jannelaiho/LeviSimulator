@@ -1,13 +1,3 @@
-/**
- * Arm wrestling at the games-room table (layout.ts gamesRoom: prop "armTable", NPC role "arm wrestler").
- *
- * Stand next to the free chair, E: pick a bet, you sit down, hands lock. A pulse ring beats; press
- * Space / F / click ON the beat for a strong push, mashing between beats only twitches. The local pushes back
- * all the time with a strength that comes from his size (look.scale / bulk / limb) and now and then he
- * surges ("leans in"); your pushes get weaker and the beat window narrower the drunker you are.
- * The knob reaches the right end = his knuckles touch the table (win), the left end = yours (lose).
- * The result goes to the sim as one { type: "bargame", game: "arm" } command (sim/bargames.ts).
- */
 import * as THREE from "three";
 import type { SimState } from "../sim/types";
 import { audio } from "../audio";

@@ -1,12 +1,3 @@
-/**
- * Interior layouts as plain data (no three.js): rooms, doors, furniture props, collision, seats,
- * interaction points, NPC spots and lights. Deterministic from (kind, id, footprint), so the sim
- * and the renderer (meshes) agree and saves / multiplayer stay reproducible.
- *
- * Local frame: metres, y up, the main room is centred on the origin, the street door is on the
- * south wall (+z) and the player spawns just inside facing north (-z, yaw 0).
- * Prop yaw: rotation about +y of an object whose front faces -z (yaw PI = faces south, -PI/2 = east).
- */
 import { hashStr, Rand, FACE, L, STOOL_Y, exitDoor } from "./layoutKit";
 export { hashStr, Rand, FACE, L, STOOL_Y, exitDoor };
 const PI = Math.PI;

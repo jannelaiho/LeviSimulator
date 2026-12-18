@@ -1,7 +1,3 @@
-/**
- * The cabin shop on the phone: the same rent and buy deals as the sign by each cabin's door, from the phone. The
- * rules and prices are in catalogue.ts; this only draws them and does the toast and the save.
- */
 import { audio } from "../audio";
 import { defineFeature } from "../features/context";
 import { buyCabin, cabinDef, CABINS, BUY_PRICE, rentCabin, rentLeftText, RENT_PRICE } from "./catalogue";

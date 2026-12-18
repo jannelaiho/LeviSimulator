@@ -1,14 +1,3 @@
-/**
- * Life outside Tuikkuu, from the shared world clock (wx.now) so every player sees the same people:
- *  - skiers glide in off the piste on the east side, click out at the rack and walk in; others come out, click
- *    in and ski off (opening hours, not in a blizzard);
- *  - a few people at the deck railing looking at the view, with a drink or a phone (opening hours);
- *  - on bluebird / spring days (the season terrace rule, src/season/mount.ts): the deckchairs and the picnic
- *    tables fill up. Sitters take a hard claim on their seat slot (src/world/seats.ts), so you can't sit in a lap.
- * Drawn through the NPC system's character batch (events/actors.ts), so they can be talked to / punched like any
- * scripted actor and cost no extra draw calls. Somebody new is only placed where the camera cannot see them (unseen());
- * those no longer placed walk off and vanish out of sight (Actors.end).
- */
 import type { World } from "../types";
 import type { SimState } from "../sim/types";
 import { Actors } from "../events/actors";

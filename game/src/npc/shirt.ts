@@ -1,16 +1,3 @@
-/**
- * The under-layer: what a character looks like with the jacket in the narikka (coat check).
- *
- * The rig has no separate sweater geometry, so the jacket parts are re-dressed: torso and sleeves in their fitted
- * shape (Look.knit), the
- * jacket colour swapped for a knit / hoodie colour picked to sit well with the pants, the puffer details
- * (pockets, reflective band, fur hood, lift-pass holder, backpack) dropped, bare hands (mittens go in the
- * sleeve), no scarf (in the sleeve as well). The hat goes in the sleeve too
- * ("hattu hihaan", a Finnish custom): Look.hatless (src/npc/rig.ts).
- *
- * Deterministic from the source look (same function on every client), so the wire only needs one bit:
- * SHIRT_BIT in the look's feat (FEAT.GLOVE: a runtime-only bit the rig sets itself, never sent by featOf()).
- */
 import * as THREE from "three";
 import { FEAT, type Look } from "./rig";
 

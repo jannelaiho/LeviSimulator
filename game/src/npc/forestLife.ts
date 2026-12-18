@@ -1,29 +1,3 @@
-/**
- * Forest life: small animals, animal-to-animal scenes and people in the woods outside the village.
- *
- *  - small animals (a pool, instanced: one draw call per kind on screen + shared legs / wings):
- *      mountain hare (sits, freezes, bolts in zig-zags), red fox (trots, "mousing" pounce head-first into the snow,
- *      stares at you, trots off), willow ptarmigan flocks (burst up with a wing whirr, glide away), Siberian jays
- *      (curious, come close to people and campfires), red squirrels (bound between trees, sit up and chatter, climb
- *      out of sight), an owl perched on a spruce top at night (hoots), a wolverine loping across (rare), ravens,
- *      a capercaillie bursting from under a spruce, the hunters' spitz.
- *  - scenes: a fox stalks and chases a hare (the hare escapes), a fox and ravens squabble over scraps, jays mob an
- *      owl, ravens follow a wolverine; hunters in orange with a barking spitz (walking or standing at a passi; distant
- *      shots echo, never at anything visible), a reindeer herder on a snowmobile driving a small herd, snowshoe
- *      walkers with a guide, aurora photographers at night with tripods, a lost tourist (lead them to the village),
- *      and a couple of laavu (lean-to) sites with a campfire, makkara and jays.
- *
- * Pacing (v2, "I went to the woods and saw no animals"): a player who is outside always has a few animals around
- * them, by zone (AMBIENT): 3-5 in the woods (a new one every ~6-14 s while below that), 2-3 at the forest edges /
- * lake shores, 1-2 out on the open pistes / fell, and now and then one in the village itself (a hare in a yard, a
- * fox crossing a street at night, ravens and jays, a squirrel by the cabins). They are spawned just off-screen to a
- * side (spawnHidden) and then MOVE into view: hares bound in and sit, foxes lope in and listen for voles, ptarmigan
- * and owls glide in and land, ravens circle overhead, squirrels dash in and sit up to scold you. Bigger scenes every
- * ~3-6 min of play in the woods (outside the dense village core, in forest / on the fell), weighted by time of day. Budget: <= MAX_ANIMALS animals and <= MAX_SCENES scenes
- * near the player (fewer on LOW_END), distance LOD, despawn out of view. Local only (no network state), no per-frame
- * allocations in the steady state. Game glue (player sense, noise, toasts, rewards, selfies, tracks, debug):
- * src/player/forestGlue.ts. Debug: window.__levi.forest.
- */
 import * as THREE from "three";
 import { rollWeight } from "./gameWeight";
 import type { World } from "../types";
@@ -1167,11 +1141,6 @@ export class ForestLife {
     this.onEvent?.("dogFound", a.tx, a.tz);
   }
 
-  /**
-   * (forest v2) An ambient animal that the player actually SEES: pick a spot in view ahead (14-42 m), spawn the animal
-   * just off-screen to one side (never in view: spawnHidden, incl. the camera's look-ahead) and send it there. Ground
-   * animals run in ("enter"), birds glide in and land ("glide"), ravens circle overhead. Null if no spot.
-   */
   spawnAmbient(c: Ctx, kind: AnimalKind, zone: Zone): Animal | null {
     const r = this.rng,
       w = this.world;

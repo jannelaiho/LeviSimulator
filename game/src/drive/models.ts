@@ -1,7 +1,3 @@
-/**
- * Low-poly drivable vehicle models (front = -z, like everything that uses yaw in the sim),
- * plus a tiny running-person figure for angry owners and evicted drivers.
- */
 import * as THREE from "three";
 import { hiDetail, quality } from "../render/quality";
 import { alpineModel, loadAlpine } from "../world/alpine";

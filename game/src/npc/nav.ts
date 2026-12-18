@@ -1,9 +1,3 @@
-/**
- * Cheap on-foot navigation around building footprints: a lazily sampled 2 m occupancy grid (World.collide
- * probes, cached forever: buildings don't move) + bounded A*, plus a straight-line "clear?" test for
- * string pulling. Used by the poliisi officers (src/npc/police.ts) so they stop getting stuck in the
- * pocket behind their van.
- */
 import * as THREE from "three";
 import type { World } from "../types";
 

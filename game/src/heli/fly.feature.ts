@@ -1,12 +1,3 @@
-/**
- * Flying the helicopter yourself. "Fly it yourself" at the village helipad counter rents it; the player sits in the
- * pilot's seat (hidden inside the cabin), stays in mode "walk" and is pinned to the helicopter every tick, the way the
- * reindeer ride pins its rider. Keys: W / S speed, A / D turn, Space climb, Shift sink, E get out once landed; touch:
- * the stick, and a pad with Up / Down / Get out. Others in the room see it through a WireState.vcol code (wire.ts).
- * A landed helicopter waits where it was left until the player is far away, then goes back to the pad unseen.
- *
- * Debug: window.__levi.heliFly. The flight itself is pilot.ts.
- */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { remoteMount } from "../net/remotes";

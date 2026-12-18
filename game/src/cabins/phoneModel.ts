@@ -1,7 +1,3 @@
-/**
- * What the phone's cabin shop shows, as plain data: one card per cabin with its state, how far it is and what a
- * tap would do. No DOM or three.js here: tests/cabinsphone-unit.mjs runs it in Node.
- */
 import type { SimState } from "../sim/types";
 import { BUY_PRICE, CABINS, cabinDef, cabinOf, hasKey, owns, RENT_NIGHTS, RENT_PRICE, rentLeftText, rents } from "./catalogue";
 
@@ -29,10 +25,6 @@ export function arrowTo(px: number, pz: number, x: number, z: number): string {
   return ARROWS[((Math.round(brg / (Math.PI / 4)) % 8) + 8) % 8];
 }
 
-/**
- * One card per cabin, in catalogue order. `at` gives where a cabin stands (null when its building is missing from
- * this world), so a cabin the town does not have is left out rather than shown with no place.
- */
 export function cabinCards(s: SimState, at: (id: string) => { x: number; z: number } | null): CabinCard[] {
   const out: CabinCard[] = [];
   const money = s.stats.money;

@@ -1,10 +1,3 @@
-/**
- * NPC system: village pedestrians, door crowds and club queues, bouncers, bar staff, workers,
- * skiers & snowboarders, ski patrol, lift riders and queues, selfie-takers, traffic (incl. snowplough,
- * groomers, police), reindeer and their herder. Purely visual as far as the sim is concerned; the
- * feedback into the game goes through small hooks: pushPlayer, talk, attack (brawls) and the
- * onPlayerHit / onArrest callbacks.
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import { LOD, type Body, type Ctx } from "./common";

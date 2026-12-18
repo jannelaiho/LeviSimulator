@@ -1,9 +1,3 @@
-/**
- * Low-poly, vertex-coloured models for the small woodland animals and props of src/npc/forestLife.ts.
- * Every model faces -z with its origin on the ground (birds: the feet). Bodies include the head; legs and wings
- * are shared unit meshes (one InstancedMesh each, tinted per instance), so a whole kind is one draw call.
- * Sizes are real: a mountain hare is ~55 cm, a red fox ~1 m with its tail, a willow ptarmigan ~38 cm.
- */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 

@@ -1,7 +1,3 @@
-/**
- * Darts, arm wrestling and karaoke seen by the other players in the same bar (messages in barWire.ts): your darts show
- * on their board, and how a game or a song went shows over your head. Wraps net.onQuest, so it comes after the quests.
- */
 import { defineFeature } from "../features/context";
 import { MINIGAME_SHARE_ENABLED } from "../flags";
 import { BARGAME_QID, boardMm, GAME_KARAOKE, resultLine } from "./barWire";

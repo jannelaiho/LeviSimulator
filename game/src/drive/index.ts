@@ -1,18 +1,3 @@
-/**
- * Drivable vehicles — render/input side. The sim side (state, physics, poliisi, taxi, stolen skis) is in
- * src/sim/vehicle.ts; this module draws vehicles, finds things to enter/steal, runs the vehicle camera,
- * pushes NPCs around and shows the driving HUD.
- *
- * main.ts hooks:
- *   const drive = new DriveSystem({ scene, world, npcs, hudRoot: hud.root, camera, rig });
- *   E / Q (src/player/actions.ts, registered in main.ts): eLabel / eRun, brushLabel / startBrush (hold E),
- *                       driving / hornNow (Q at the wheel; hold Q = SimInput.brush = wipers + lean out)
- *   controls.onPress:   if (drive.onKey(code, state, commands)) return;   (old-key aliases)
- *   promptText():       drive.info(state) (handbrake hint, police chase, riding with …)
- *   frame (render):     drive.update(state, pos, dt, clock, paused, avatar.root) after avatar.update()
- *                       if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(...)
- *   online:             drive.connectNet(net, commands)   (hop in as a passenger with other players)
- */
 import * as THREE from "three";
 import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";

@@ -1,29 +1,3 @@
-/**
- * Taking skis from people (NPCs only).
- *
- * Who has skis: pedestrians carrying them on the shoulder (Ped.carry), people standing outside a bar / in a door queue
- * with skis (Stander.skis), the lift queue (QueueMember act 0), and slope skiers / boarders (stopped, fallen or knocked
- * down; moving skiers are not in npcs.bodies). The NPC structs are private to their modules, so they are told apart by
- * their own fields (see ownerOf); nothing in src/npc changes except the one draw line in rig.ts (skiless looks).
- *
- * Three ways, all on E through the existing action registry (no new keys, no permanent prompt):
- *   - knocked down (fight "down") or wiped out in the snow: E "Take the skier's skis" (priority just above crime:rob,
- *     same at() spot; their wallet is the next E). Kids allowed (crime.ts robs knocked-down kids too) at heat 26.
- *   - snatch and run: Hold E on the pickpocket prompt (crime:pickpocket's own target) when that person carries skis.
- *     Kids / patrol / poliisi / bouncers are never pickpocket targets, so never snatch targets.
- *   - threat: Hold E on the Talk prompt with a weapon in hand, or at someone you knocked down in the last 90 s.
- * The hold variants exist only while such a target is in front of you (getters on the decorated actions), so the
- * pickpocket tap and the social Hold E menu behave exactly as before everywhere else.
- *
- * Result: without skis of your own, the same stolen pair a rack gives (DriveState.skis + stats.hasSkis; Q puts them on).
- * With your own pair (rental / bought), the stolen one is carried beside it (SimState.skirob.carried, one at a time, the
- * prompts hide while you carry one): crime:fence sells it first, Hold Q (the skis action's quiet put-down) or its slot
- * on the equipment wheel (the touch route) ditches it in the snow, E (skirob:pickup) carries it again. "Take" also works stopped on skis; snatch / threat only on foot. Consequences: poliisi heat through
- * the crime "heat" command (+2 per witness, max +6), bystanders panic (npcs.panic), the victim shouts and fights back or
- * flees (npcs.provoke / brawl.scare, fight2 entry points); if they knock you down while you hold their skis they take
- * them back. The victim is drawn without skis from then on; robbed slope skiers walk off on foot (their run-out walk).
- * NPC crowds are per client: all of this is local, like pickpocketing.
- */
 import type { NpcSystem } from "../npc";
 import type { Body, Ctx } from "../npc/common";
 import type { Look } from "../npc/rig";
@@ -99,10 +73,6 @@ const DOWN_SAD = ["…my skis…", "Not the skis…", "Ow. And now no skis.", "*
 const SILLY: WeaponId[] = ["chicken", "baguette", "fish", "snowball"];
 const BEATEN_S = 90;
 const GRUDGE_S = 60;
-/**
- * A snatch or threat started on someone still goes through if they step away during the hold (m from the player):
- * a walker covers about half a metre in the HOLD_S it takes, which carries them out of the 1.8 m pickpocket reach.
- */
 const LUNGE_M = 2.6;
 
 let seq = 0;

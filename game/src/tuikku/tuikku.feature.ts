@@ -1,7 +1,3 @@
-/**
- * People around the Tuikku panorama restaurant: skiers at the rack, the deck, the terrace (src/tuikku/life.ts).
- * Drawn through the NPC extras after the season's actors.
- */
 import { defineFeature } from "../features/context";
 import { mountTuikkuLife } from "./life";
 

@@ -1,12 +1,3 @@
-/**
- * Shared vehicle shapes for the drivable models (src/drive/models.ts), traffic (src/npc/vehicles.ts) and
- * parked props (src/world/props.ts): bevelled extruded side profiles with wheel arches and tumblehome, glass panes,
- * pillars, door seams, lights, mirrors, Finnish-style plates, roof rails / ski boxes, snow and road slush.
- * All procedural (no external assets). Front = -z, ground at y = 0, metres. Dimensions follow sim/vehicle.ts VEHICLE_SPECS.
- *
- * Every part comes out non-indexed with position + normal + color (role colour; paint parts carry a white -> slush
- * gradient that multiplies the paint colour) + dirt (0..1, paint only).
- */
 import * as THREE from "three";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bevelBox } from "../world/mesh";

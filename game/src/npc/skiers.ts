@@ -1,7 +1,3 @@
-/**
- * Slope life: skiers and snowboarders carving S-turns down the real downhill pistes, ski-school
- * trains of kids in snowplough, the odd comedic wipe-out, and short queues at the busy lift bottoms.
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Brawl } from "./fight";
@@ -893,12 +889,6 @@ export class Skiers {
     return (this.wallsC ??= wallsOf(this.world));
   }
 
-  /**
-   * Rendered carving lean = centripetal angle atan(v * yawRate / g), but: the turn rate is clamped (a
-   * jittering / shoved / blocked skier can show a huge measured rate), the lean fades to 0 below ~2 m/s (nobody
-   * carves at walking pace), it is clamped to ±0.6 rad, and low-passed so it never flips from one side to the other
-   * within a frame. Was: clamp(yawRate * v / 9.8, ±0.75) unfiltered.
-   */
   private lean(sk: Skier, dt: number, extra = 0): void {
     const rate = clamp(sk.yawRate, -1.6, 1.6);
     const fade = clamp((sk.v - 1.5) / 3.5, 0, 1);
@@ -1246,11 +1236,6 @@ export class Skiers {
   private primed = false;
   private pending = new Map<string, QueueMember[]>();
 
-  /**
-   * Bring a set of keyed groups in line with `want`, but only add or remove a group while all of its members
-   * are unseen (the first frame after start may place them freely). A group never shares its spot with its
-   * replacement: same prefix (lift / viewpoint) = same spot, so the new one waits for the old one to go.
-   */
   private syncGroups(c: Ctx, groups: Map<string, QueueMember[]>, want: Set<string>, make: (k: string) => QueueMember[]): void {
     const hidden = (g: QueueMember[]) => g.every((m) => unseen(c, m.x, m.y, m.z));
     const spot = (k: string) => k.slice(0, k.indexOf("|"));
@@ -1359,10 +1344,6 @@ export class Skiers {
     return out;
   }
 
-  /**
-   * The front of a chairlift's queue walks off to board a chair (boarding.ts): the n members nearest the gate leave
-   * the queue and everyone behind shuffles up into the gap.
-   */
   takeQueueFront(liftId: string, n: number): QueueLeaver[] {
     const out: QueueLeaver[] = [];
     const lift = this.world.features.lifts.find((l) => l.id === liftId);

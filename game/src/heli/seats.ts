@@ -1,7 +1,3 @@
-/**
- * Where passengers sit in the helicopter (model.ts): behind the pilot, who stands at the origin, low enough that a
- * standing avatar stays hidden inside the cabin. Pure, so the unit tests can check the seats against the cabin.
- */
 import { PAX_SEATS } from "./wire";
 
 /** metres: the seats above the skids (the pilot's too; an avatar standing there is hidden inside the cabin) */
@@ -19,10 +15,6 @@ export function freeSeat(taken: number): number {
   return -1;
 }
 
-/**
- * The seat's world position in a helicopter standing at x, z turned to `yaw` (three.js rotation about y; the
- * cabin's tilt is left out), written into `out`. Allocates nothing.
- */
 export function seatAt(x: number, z: number, yaw: number, seat: number, out: { x: number; z: number }): void {
   const [sx, sz] = SEATS[seat] ?? SEATS[0];
   const c = Math.cos(yaw);

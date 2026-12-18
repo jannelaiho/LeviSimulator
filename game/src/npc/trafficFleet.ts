@@ -1,19 +1,3 @@
-/**
- * The road traffic fleet every client shares: a fixed set of slots, each driving
- * back-to-back trips timetabled on the shared clock, like the ski bus (src/bus/line.ts). Nothing is sent over
- * the wire: a trip is a pure function of (fleet seed, slot, trip number) and the clock, so every client that
- * steps the same slot to the same moment has the car at the same spot.
- *
- * A trip fixes its start (a road segment picked by length, main roads twice as likely), direction, vehicle type,
- * look seed and speed, and seeds its own Rng, which RoadNet.advance draws from once per junction in path order.
- * Two cursors walked with equal seeds therefore turn the same way however their steps are cut. Whether a trip
- * runs at all (the hour's and the weather's traffic level) and its timetable speed (snow slows it) are read at
- * the trip's start from the shared game time, so a car never pops in or out mid-trip.
- *
- * Vehicles (src/npc/vehicles.ts) draws the slots near the player with the ordinary driving: a car held up by
- * someone on the road falls behind its timetable and makes the time up. While a slot is drawn the drawing owns
- * its distance (`s`); tick() only moves the slots nobody here is watching.
- */
 import type { RoadKind } from "../types";
 import type { Cursor, RoadNet } from "./roads";
 import { hash01, Rng } from "./rng";
@@ -198,10 +182,6 @@ export class Fleet {
     sl.on = runs;
   }
 
-  /**
-   * Bring every slot to clock t: start the trip it is on and move the ones no Vehicle draws to their timetable.
-   * Returns nothing; Vehicles reads `slots`. `onEnd` is called for a held slot whose trip ended (before it restarts).
-   */
   tick(t: number, env: FleetEnv, onEnd: (sl: Slot) => void): void {
     for (const sl of this.slots) {
       const j = this.tripAt(sl.k, t);

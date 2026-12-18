@@ -1,8 +1,3 @@
-/**
- * Traffic: cars, taxis, the ski bus and snowmobiles driving the road network on the right-hand lane,
- * with always-on headlights (and light pools on the snow at night). They brake for pedestrians,
- * the player, reindeer and each other.
- */
 import * as THREE from "three";
 import { quality } from "../render/quality";
 import {
@@ -63,11 +58,6 @@ export interface SolidCar {
 }
 const rowOf = (v: Vehicle): number => (v.type === 0 && v.style !== undefined ? STYLE_ROW[v.style] : v.type);
 const footOf = (v: Vehicle): [number, number, number] => FOOT[rowOf(v)];
-/**
- * Distance (m, 0..40, 40 = never) box A can move along its heading before it overlaps box B - an exact
- * separating-axis test on the swept interval. Boxes: position, yaw (forward (-sin, -cos)), footprint [hw, front, rear];
- * A gets `side` extra half width. 0 = touching now. B behind A (moving away) = 40.
- */
 function sweep(
   ax: number,
   az: number,
@@ -165,10 +155,6 @@ const ROWS: [ShapeKind, number][] = [
 const STYLE_ROW = [7, 8, 0, 9, 10, 11, 12, 13, 14, 15];
 const STYLE_SPAWN = [0.14, 0.26, 0.43, 0.58, 0.68, 0.76, 0.82, 0.86, 0.93, 1];
 const NROWS = ROWS.length;
-/**
- * Buses also come from the bus line and the tour coach (scripted props), so the bus row holds every bus that can
- * exist at once: a bus left out by the cap would be invisible and still run people over.
- */
 const BUS_ROW_CAP = 6;
 const ROW_CAP = [...CAP.map((n, t) => (t === 2 ? BUS_ROW_CAP : n)), 12, 12, 12, 12, 12, 12, 12, 12, 12];
 let TSHAPES: ReturnType<typeof vehicleShape>[] = [];
@@ -352,10 +338,6 @@ export class Vehicles {
   private sirenT = 0;
   onArrest: (() => void) | null = null;
   onHonk: ((x: number, y: number, z: number, text: string) => void) | null = null;
-  /**
-   * The shared clock (seconds) when traffic is the room's shared fleet (src/npc/trafficFleet.ts); null = each
-   * client spawns its own traffic around the player.
-   */
   clock: (() => number) | null = null;
   /** game time (minutes) at fleet clock t0, the same on every client; null = from the local world time */
   gameAt: ((t0: number) => number) | null = null;
@@ -476,10 +458,6 @@ export class Vehicles {
     return m;
   }
 
-  /**
-   * The player hit this traffic car: it gets velocity (vx, vz) and a spin, slides to a stop, sits there
-   * with hazards for `hold` seconds, then drives on — or, if `towed`, stays until nobody is looking and vanishes.
-   */
   crashCar(v: Vehicle, vx: number, vz: number, spin: number, hold: number, towed: boolean, dmg: number): void {
     if (v.slot! >= 0 && this.fleet) {
       const sl = this.fleet.slots[v.slot!];
@@ -746,13 +724,6 @@ export class Vehicles {
     return true;
   }
 
-  /**
-   * Free road (m) ahead of v: how far it can move along its heading before its footprint (plus a little
-   * side clearance) touches another vehicle's (exact swept-box test, see sweep()). Pairs that would hit each other
-   * (crossing, merging, side by side, already touching) don't both wait: the one nearer the conflict - or, when
-   * they already touch, the one in front - goes first. Oncoming traffic only counts when it has stopped (wrecks,
-   * jams); it has its own lane (lane()).
-   */
   private gapAhead(v: Vehicle): number {
     const F = footOf(v);
     let free = 40;
@@ -961,11 +932,6 @@ export class Vehicles {
     c.bodies.push(v);
   }
 
-  /**
-   * Traffic as the room's shared fleet: tick the fleet to the clock, drive the slots drawn here (a car held up
-   * makes up its timetable, at most 50 % faster, or jumps to it once out of sight), and draw slots that come
-   * near while out of sight. A car whose trip ends while drawn drives on, unshared, until nobody here sees it.
-   */
   private updateShared(c: Ctx, t: number): void {
     const f = (this.fleet ??= new Fleet(this.net, this.snowNet, FLEET_SEED));
     this.fleetT = t;

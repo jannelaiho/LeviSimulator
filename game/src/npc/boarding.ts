@@ -1,8 +1,3 @@
-/**
- * The front of a chairlift queue stepping through the boarding gate and onto the next chair, in plain sight.
- * Skiers owns the queue and hands out its front members; LiftRiders owns the chairs and claims the people waiting
- * at the loading point when a chair swings past, so they sit down on it instead of the chair leaving empty.
- */
 import { npcLiftClosedAt } from "../weather/runtime";
 import type { LiftData, World } from "../types";
 import { boardOnShoulder, idlePose, walkPose } from "./anim";

@@ -1,21 +1,3 @@
-/**
- * Walkable building interiors.
- *
- * Every venue (and a few non-venue places: your friend's mökki) gets a procedural interior built from a
- * deterministic layout (layout.ts) in its own THREE.Scene. The sim keeps plain-data state
- * (SimState.interior: id + local x/z/yaw + seat); this module provides the collision (InteriorWorld)
- * to the sim, renders the room, its NPCs and remote players who are in the same room, runs the indoor
- * camera and turns E at points of interest into the existing commands / menus.
- *
- * main.ts wiring:
- *   const interiors = new InteriorSystem({ world, outdoor: scene, parent: app, hooks });
- *   simWorld.interior = (id) => interiors.interiorWorld(id);
- *   outdoors E:   const d = interiors.doorNear(x, z, 4); if (d) interiors.requestEnter(d.id);
- *   indoors E:    interiors.interact(state)
- *   prompt:       interiors.prompt(state)
- *   each frame (after net.update): const indoors = interiors.frame(dt, state, rig, clock, camera);
- *                 renderer.render(indoors ? interiors.scene : scene, camera);
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Command, InteriorWorld, SimState, ToastKind } from "../sim/types";
@@ -103,10 +85,6 @@ interface ExtraDoor {
   yaw: number;
 }
 
-/**
- * A room only some players may go into, such as a rented cabin. Its door is left out of doorNear, so the feature
- * that owns it decides who gets in; its layout comes from that feature and can change (refreshRoom).
- */
 export interface PrivateRoom {
   id: string;
   door: [number, number];
@@ -400,10 +378,6 @@ export class InteriorSystem {
     return this.remotePoses.get(id)?.tag ?? null;
   }
 
-  /**
-   * A room this player cannot build (another player's own room in a cabin, "cabin1:k3x9q2") still has its
-   * building's door, so callers that only want the door use the plain id's room.
-   */
   interiorWorld(id: string): InteriorWorld | null {
     const iw = this.entry(id)?.iw;
     if (iw) return iw;
@@ -440,10 +414,6 @@ export class InteriorSystem {
     this.rooms.set(r.id, r);
   }
 
-  /**
-   * Makes private rooms whose ids are not known ahead, such as each key holder's own room in a cabin. Asked for an
-   * unknown id each time it is needed, so it must be cheap to refuse; a room it returns is kept like one from addRoom.
-   */
   roomResolver: ((id: string) => PrivateRoom | null) | null = null;
 
   removeRoom(id: string): void {
@@ -1462,10 +1432,6 @@ export class InteriorSystem {
     if (dr > 0.1) camera.rotateZ((Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4) * (dr - 0.1) * 0.25);
   }
 
-  /**
-   * Players in this venue and the seats they sit on, from the wire (interior id, seated flag + position:
-   * layouts are the same for everyone), so every client keeps the same seats free (InteriorLife.reserveSeats).
-   */
   private syncPlayers(s: SimState, lay: InteriorLayout): void {
     const L = this.life;
     L.playerSeats.clear();
@@ -1504,11 +1470,6 @@ export class InteriorSystem {
     }, 1000);
   }
 
-  /**
-   * Hinged doors (the sauna door): shut unless somebody (you, a remote player, a walking NPC) is in the
-   * doorway; they swing open quickly and fall shut behind with a wooden thunk. Held open for long, a sitter in the
-   * room complains. Purely visual (no collision), the same rule on every client.
-   */
   private swingDoors(dt: number, b: BuiltInterior, lay: InteriorLayout): void {
     if (!b.doors.length) return;
     for (const d of b.doors) {
@@ -1750,10 +1711,6 @@ function polyArea(pts: [number, number][]): number {
   }
   return Math.abs(a) / 2;
 }
-/**
- * A street door for a building that has none: on the middle of the wall nearest `toward`, stepped out until a
- * player standing there is clear of the building. yaw faces away from the wall.
- */
 export function doorOnWall(
   pts: [number, number][],
   toward: [number, number],

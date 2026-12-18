@@ -1,9 +1,3 @@
-/**
- * Brawling. The player's punches/shoves are resolved here against NPC bodies; victims
- * stagger back, get knocked down (src/npc/ragdoll.ts falls), get up, then fight back, flee, or call their friends. Bouncers and
- * ski patrol step in; reindeer charge. While body.fight is set the owning subsystem skips its own
- * movement and renders fightPose() instead.
- */
 import { roleName } from "./talk";
 import * as THREE from "three";
 import { drunkOverlay, stridePhase, walkPose } from "./anim";
@@ -148,10 +142,6 @@ export class Brawl {
     c.say(text, b.x, b.y + b.h + 0.3, b.z, true, b.role === "police" ? "Poliisi" : roleName(b.role), b);
   }
 
-  /**
-   * Launch a body (hit by a car / a skier): it flies along (vx, vy, vz) m/s tumbling, lands, lies down
-   * with stars for `downFor` seconds, then gets up angry or flees. Returns false if it is already flying.
-   */
   launch(c: FightCtx, b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
     if (b.react) return b.react.launch(vx, vy, vz);
     if (b.fight && b.fight.mode === "air") return false;

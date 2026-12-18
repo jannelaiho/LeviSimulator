@@ -1,7 +1,3 @@
-/**
- * Rules of the fake Santa (src/impostor/impostor.feature.ts draws and runs it): how many Santas stand in the village,
- * which one is the impostor, where they stand, and what an accusation pays. Pure numbers, no three.js, so unit tests can run them.
- */
 import { hash01 } from "../npc/rng";
 
 export const SANTA_COUNT = 4;
@@ -21,10 +17,6 @@ export interface Spot {
   z: number;
 }
 
-/**
- * Where the Santas stand: spread over a ring about the village square, on free ground only (`ok`), at least `gap` apart.
- * Falls back to fixed offsets from the square when the ring is crowded, so there are always SANTA_COUNT spots.
- */
 export function layout(seed: number, sq: readonly [number, number], ok: (x: number, z: number) => boolean, gap = 7): Spot[] {
   const out: Spot[] = [];
   const a0 = hash01(seed, 5, 0x5a7) * Math.PI * 2;

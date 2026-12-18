@@ -1,18 +1,3 @@
-/**
- * Kokoustila Poro: the conference room in the conference wing of your hotel (the default spawn
- * building), with its own street door a few steps along the facade from the hotel entrance. Built for a real team's
- * daily stand-up over proximity voice: a long table with 12 chairs (the normal sit system), a wall screen running a
- * synced meeting board, a whiteboard, a flip chart whose burndown only goes up, a coffee corner with pulla, a
- * window with the fell, and the obligatory tangled conference speakerphone. No NPCs.
- *
- * Meeting board sync: rides on the existing quest relay ("q" / "Q", questId "standup"; no worker change).
- * E at the screen starts a meeting: open [startedBy, run, 0]; E again (anyone) ends it: done [startedBy, run, msTotal].
- * Clients run the clock from the arrival time; who is in the room is read live from the remote players. Someone
- * walking in asks with "join"; anyone with a running meeting answers prog [startedBy, run, msElapsed] after a random
- * short delay (cancelled if someone else answered first). Messages are only acted on inside the room.
- *
- * Local frame as every interior (layout.ts): street door in the south wall (+z), walking in faces north (-z).
- */
 import * as THREE from "three";
 import { L, FACE, exitDoor } from "./layoutKit";
 import type { InteriorLayout, LayoutInput, Point, Prop } from "./layout";
@@ -30,11 +15,7 @@ const PI = Math.PI,
 export const MEET_ID = "meetroom";
 export const MEET_NAME = "Kokoustila Poro (meeting room)";
 
-/**
- * Every meeting room: the same room built behind a street door next to a hotel's. Ids are stable (saves and other
- * players name them) and must start with "meetroom" (voice/proto.ts isMeetRoom): append, never renumber.
- * Each room is its own meeting: the clock, the wall screen and the open mic are shared only with players inside it.
- */
+/** ids are stable and must start with "meetroom" (voice/proto.ts isMeetRoom): append, never renumber */
 export interface MeetSite {
   id: string;
   name: string;
@@ -629,8 +610,6 @@ export class Standup {
 
   private onMsg(from: number, _nick: string, op: string, data: unknown[]): void {
     if (!this.inRoom()) return;
-    // another meeting room's clock is not ours
-    // (a join is always answered: the sender's snapshot lags behind their message, so its room is not known yet)
     if (from !== this.self() && op !== "join") {
       const r = this.o.net.remotes.map.get(from);
       if (r && r.cur?.interior !== this.o.getState().interior?.id) return;

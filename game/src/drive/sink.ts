@@ -1,8 +1,3 @@
-/**
- * Vehicles sinking into deep snow (render side): the model drops by sim vehicleSink(v), snow berms build up
- * around the wheels and in front of the bumper, and spinning wheels throw snow while stuck.
- * Remote players' cars get the same look from the terrain under them (src/drive/crash.ts styleRemote).
- */
 import * as THREE from "three";
 import type { VehicleState } from "../sim/driveTypes";
 import { vehicleSink, VEHICLE_SPECS, wheelPositions } from "../sim/vehicle";

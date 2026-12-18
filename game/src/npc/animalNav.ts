@@ -1,17 +1,3 @@
-/**
- * Ground movement for animals that respects the world: building footprints, props, fences, parked cars
- * and the map edge (all through World.collide, the player's own collision), tree trunks (forestRegistry) and,
- * for species that have no business out on the ice, the lakes.
- *
- * Steering, not just a push-out: when a step runs into something the animal remembers the obstacle's normal and
- * a side for about a second and heads along it (navFace() overrides the yaw its behaviour asked for), so a hare
- * fleeing into a cabin wall turns and runs along the wall and round the corner instead of grinding its nose into
- * the logs or sliding sideways while facing the wall. The side is kept while it keeps hitting things, so it goes
- * round a building one way rather than flipping back and forth.
- *
- * Cost: one World.collide (two grid lookups in open country) + one trunk query per MOVING ground animal per
- * frame; nothing for an animal that stands still or flies. No allocations.
- */
 import * as THREE from "three";
 import type { LakeData, World } from "../types";
 import { forestRegistry } from "../world/trees";

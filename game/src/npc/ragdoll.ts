@@ -1,18 +1,3 @@
-/**
- * Procedural "ragdoll" for falls, shared by the player (src/player/avatar.ts), remote players
- * (src/net/remotes.ts) and NPCs (src/npc/fight.ts, src/npc/skiers.ts).
- *
- * Not a physics ragdoll: the caller owns the body's position and velocity (the sim for the player, the
- * brawl system for NPCs). This turns that motion into a body orientation and limb pose:
- *  - topple: the body tips over from standing like a falling rod (gravity-driven angular acceleration)
- *  - tumble: fast slides roll head-over-heels or sideways, at a rate set by the ground speed
- *  - slide: lying on the back / front, arms trailing, limbs jolted by bumps
- *  - rest: sprawled, breathing
- *  - get up: from the back (sit up, kneel, stand) or the front (hands and knees, kneel, stand)
- * Head and torso lag behind the body's rotation through a damped spring, and the body follows the
- * slope it lies on. The output is written into a Pose, including the ragdoll root fields
- * (rootYaw / rootX / rootZ / rootY / rootPitch / rootRoll) so it works with any CharacterBatch.add().
- */
 import * as THREE from "three";
 import { HIP_H, resetPose, type Pose } from "./rig";
 

@@ -1,9 +1,4 @@
-/**
- * A Hold E variant laid over an existing action while there is someone it applies to, leaving the action's tap and
- * its own hold alone everywhere else. Who the hold is for is fixed when the key goes down (ContextAction.pressed):
- * a hold that fires after they stepped away lands on them or on nobody, never on whoever is nearest by then.
- * No scene, DOM or NPC imports: unit-tested in Node (tests/holdvariant-unit.mjs).
- */
+/** Hold E variant over an existing action; its target is fixed at key down, so a late hold never lands on whoever is nearest by then. */
 import type { ContextAction } from "../player/actions";
 import type { Command, SimState } from "../sim";
 

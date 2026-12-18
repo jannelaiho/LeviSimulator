@@ -1,15 +1,3 @@
-/**
- * NPCs who smoke, visibly. Render-side only (NPC crowds are per-client, so who is smoking right now can
- * differ between players; the smoker trait itself is fixed per person seed).
- *
- *   isSmoker(body)            fixed per person: ~22 % of adults, more of the party crowd and the forest folk; never kids,
- *                             poliisi, patrol, bouncers, staff (bartenders, lift staff, instructors), animals
- *   smokingPose(body, t)      0 = not smoking now, else 1 / ~2 (mid-drag): sessions of 2.5–5 min with pauses, from the
- *                             person's seed and the render clock (no flicker). (npcsit) can read it for seated people.
- *   smokeOverlay(...)         pedestrians.ts: the left arm (hold / drag to the mouth / ash flick / lower), pose.cig
- *   SmokeFx                   main.ts: glowing tips (additive sprites, bright at night) + pooled exhale / wisp puffs that
- *                             drift with the wind (render/wind.ts sampleWind); capped per quality tier
- */
 import * as THREE from "three";
 import type { Body, Ctx } from "./common";
 import type { Pose, SmokePose } from "./rig";
@@ -47,10 +35,6 @@ interface Sess {
   seed: number;
 }
 const _s: Sess = { u: 0, D: 0, I: 0, seed: 0 };
-/**
- * Debug / screenshots (window.__leviSmoke.force): this body smokes now, at session time u (lighting up: u < 1.5) or,
- * with w >= 0, at w seconds into a drag cycle (0.6–1.8 hand at the mouth, ~3 exhale, > 4 holding); flick = ash flick.
- */
 export const smokeForce: { b: Body | null; u: number; w: number; flick: boolean } = { b: null, u: 0, w: -1, flick: false };
 const dropped = new WeakMap<Body, number>();
 function session(b: Body, t: number): Sess | null {
@@ -90,10 +74,6 @@ export const smokeClock = { t: 0 };
 export const smokeBudget = { cap: 8, used: 0 };
 const ss = (k: number) => k * k * (3 - 2 * k);
 
-/**
- * pedestrians.ts, after the body pose: a smoker in a session holds a cigarette in the left hand and smokes it.
- * Only near the camera (full detail) and within the tier's cap. Returns true when it changed the pose.
- */
 export function smokeOverlay(b: Body, pose: Pose, c: Ctx, lod: number): boolean {
   smokeClock.t = c.time;
   if (lod > 0) return false;

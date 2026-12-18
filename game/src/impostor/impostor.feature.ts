@@ -1,10 +1,3 @@
-/**
- * Fake Santa (a seeded "impostor" happening, events/schedule.ts): a few Santas stand about the village square and one
- * of them is a fraud. His beard has slipped, his boots are wrong, his "ho ho" cracks. The player accuses with E; a right
- * guess pays, a wrong one is an embarrassment, and two wrong ones let him walk. What a player does is local, like the
- * lost wallet, and is remembered per happening so it is not paid twice. Every client sees the same Santas.
- * Debug: window.__levi.impostor (force(x, z) lays the Santas there, state, accuse(i)).
- */
 import { doneEncounters } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";

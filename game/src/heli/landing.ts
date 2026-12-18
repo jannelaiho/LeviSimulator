@@ -5,11 +5,6 @@ interface LiftLike {
   points: Pt[];
 }
 
-/**
- * Where the helicopter sets players down: beside the top station of the Glacier Express, 28 m off the lift line so
- * the chairs pass clear of it. The ski hire hut is placed around the same point (player/skiHire.ts), so a new
- * player flying up finds skis and a pass at once. Null when the lift is missing from the world data.
- */
 export function heliLanding(lifts: readonly LiftLike[]): Pt | null {
   const l = lifts.find((q) => /glacier express/i.test(q.name) && q.points.length >= 2);
   if (!l) return null;

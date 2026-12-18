@@ -12,10 +12,6 @@ export interface RotorLevels {
   whine: number;
 }
 
-/**
- * What the ear gets from rotor speed `rpm` (0..1), ground speed `speed` (m/s) and climb rate `climb` (m/s, up
- * positive). Flying fast thins the chop into a rush; climbing strains the turbine up.
- */
 export function rotorLevels(rpm: number, speed: number, climb: number, out: RotorLevels): RotorLevels {
   const r = rpm < 0 ? 0 : rpm > 1 ? 1 : rpm;
   const v = Math.min(1, Math.max(0, speed) / 55);

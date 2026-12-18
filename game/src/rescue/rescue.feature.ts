@@ -1,11 +1,3 @@
-/**
- * Injured skier (a seeded "injured" happening, events/schedule.ts): somebody lies on the Front Slope. Every client shows
- * the same skier at the same time; what a player does with them (call ski patrol, or tow them down on a sled to the
- * base) is local, like the lost wallet, and is remembered per skier so it is not paid twice. A called patrol is drawn
- * here too: a snowmobile with a rescue sled drives up from the base, a medic kneels by the skier, loads them and they
- * drive off; the skier and the medics are characters from the event actors, so they cost no draw calls of their own.
- * Debug: window.__levi.rescue (force(x, z) lays a skier there, state, claimed).
- */
 import * as THREE from "three";
 import { doneEncounters } from "../events/done";
 import { Actors, type Actor } from "../events/actors";

@@ -1,16 +1,8 @@
-/**
- * Kittilä airport, where a new trip starts: the arrivals hall's rules as plain data, so they can be tested without a
- * browser. airport.feature.ts runs them; the room is laid out in layout.ts and drawn by props.ts.
- */
 import type { SimState } from "../sim";
 
 /** the airport room's interior id; it is on the wire, so it never changes */
 export const AIRPORT_ID = "airport";
 
-/**
- * Your suitcase. It never comes out: "waiting" until you watch the belt stop or walk out, then "lost", and
- * "reported" once the lost-luggage form is filled. "found" is for whatever later brings it back.
- */
 export type BagState = "waiting" | "lost" | "reported" | "found";
 
 /** lives in the saved trip as `airport`; absent on trips that did not start at the airport */

@@ -219,5 +219,17 @@ ok(
   `every \`after\` in ${files.length} feature files names a feature or a published system${unknown.length ? ": " + unknown.map(([f, a]) => `${f} → ${a}`).join(", ") : ""}`,
 );
 
+const unchained = [];
+for (const f of files) {
+  const src = fs.readFileSync(f, "utf8");
+  if (!/\bnet\.onQuest\s*=/.test(src)) continue;
+  const spec = /after:\s*\[([^\]]*)\]/.exec(src);
+  if (!spec || !/"quests"/.test(spec[1])) unchained.push(path.relative(ROOT, f));
+}
+ok(
+  unchained.length === 0,
+  `every feature that wraps net.onQuest lists "quests" in \`after\`, or the quest system overwrites it${unchained.length ? ": " + unchained.join(", ") : ""}`,
+);
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

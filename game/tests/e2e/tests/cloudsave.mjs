@@ -48,6 +48,7 @@ try {
   const shown = "LEVI-" + K.match(/.{5}/g).join("-");
 
   const B = await fresh();
+  await B.addInitScript(() => localStorage.setItem("levi.airport.played", "1"));
   await B.goto(`${BASE}/?debug${debugQuery("")}${neutralQuery("")}`);
   await waitTitle(B);
   await B.evaluate(() => {

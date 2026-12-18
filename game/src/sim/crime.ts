@@ -54,47 +54,221 @@ function money(s: SimState, amount: number): void {
   c.pop = { seq: c.pop.seq + 1, amount };
 }
 
+function takeWeapon(s: SimState, cmd: Extract<CrimeCommand, { a: "take" }>): void {
+  const c = crimeOf(s);
+  const p = s.player;
+  const st = s.stats;
+  if (!isWeaponId(cmd.w)) return;
+  if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "inside") return;
+  if (cmd.fromHand) {
+    const h = s.carry?.hand;
+    if (!h || h.sips > 0 || c.weapon) return;
+    carryOf(s).hand = null;
+    c.weapon = { id: "bottle", dur: 1 };
+    return;
+  }
+  if (handsFull(s)) return toast(s, "Your hands are full of drink. Finish it (or put it down) first.", "info");
+  const price = cmd.price ?? 0;
+  if (price > 0 && st.money < price) return toast(s, `That costs €${price}. Your wallet disagrees.`, "bad");
+  if (c.weapon && isGun(c.weapon.id)) c.weapon = null;
+  else if (c.weapon) drop(s);
+  if (s.carry?.hand) {
+    s.carry.hand = null;
+  }
+  let dur = WEAPONS[cmd.w].dur;
+  if (cmd.ground !== undefined) {
+    const g = c.ground.find((q) => q.id === cmd.ground);
+    if (!g) return;
+    dur = g.dur;
+    c.ground = c.ground.filter((q) => q !== g);
+  }
+  if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 240) * TIME_SCALE;
+  if (price > 0) money(s, -price);
+  c.weapon = { id: cmd.w, dur };
+  toast(
+    s,
+    cmd.text ??
+      `You pick up ${WEAPONS[cmd.w].a}. ${WEAPONS[cmd.w].throwOnly ? "LMB: throw." : WEAPONS[cmd.w].throwable ? "LMB: swing · Shift+LMB: throw." : "LMB: swing it."} (Put it down like a drink.)`,
+    "good",
+  );
+  return;
+}
+
+function tossLand(s: SimState, cmd: Extract<CrimeCommand, { a: "tossLand" }>, w: SimWorld | null): void {
+  const c = crimeOf(s);
+  if (!isWeaponId(cmd.w) || isGun(cmd.w) || cmd.w === "snowball") return;
+  if (![cmd.x, cmd.y, cmd.z].every(Number.isFinite) || !Array.isArray(cmd.q) || cmd.q.length !== 4 || !cmd.q.every(Number.isFinite)) return;
+  const dur = Math.max(1, Math.min(WEAPONS[cmd.w].dur, Math.round(cmd.dur) || 1));
+  c.ground.push({
+    id: c.nextId++,
+    w: cmd.w,
+    x: cmd.x,
+    z: cmd.z,
+    yaw: 0,
+    dur,
+    t: s.time,
+    y: cmd.y,
+    q: cmd.q.slice(0, 4),
+    ...(cmd.interior ? { interior: cmd.interior } : {}),
+  });
+  if (c.ground.length > 16) c.ground.shift();
+  return;
+}
+
+function gainMoney(s: SimState, cmd: Extract<CrimeCommand, { a: "gain" }>): void {
+  const c = crimeOf(s);
+  const st = s.stats;
+  const amt = Math.max(0, Math.round(cmd.amount * 100) / 100);
+  money(s, amt);
+  if (cmd.crime) {
+    c.loot += amt;
+    st.fun += 2;
+  } else {
+    c.earned += amt;
+    st.fun += 1;
+  }
+  if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 120) * TIME_SCALE;
+  if (cmd.text) toast(s, cmd.text, cmd.kind ?? (cmd.crime ? "drunk" : "good"));
+  if (cmd.heat) addHeat(s, cmd.heat, cmd.reason);
+  return;
+}
+
+function pickEmpties(s: SimState, cmd: Extract<CrimeCommand, { a: "empties" }>): void {
+  const c = crimeOf(s);
+  c.empties = Math.min(99, c.empties + cmd.n);
+  if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 180) * TIME_SCALE;
+  if (c.empties === 1 || c.empties % 5 === 0)
+    toast(
+      s,
+      `Pantti! ${c.empties} empt${c.empties === 1 ? "y" : "ies"} in your pockets, clinking. The return machine at the shop pays €0.15–0.40 each.`,
+      "info",
+    );
+  return;
+}
+
+function returnEmpties(s: SimState, cmd: Extract<CrimeCommand, { a: "pantti" }>): void {
+  const c = crimeOf(s);
+  const st = s.stats;
+  if (c.empties <= 0) return toast(s, "You have no empties. The machine blinks at you, disappointed.", "info");
+  let sum = 0;
+  for (let i = 0; i < c.empties; i++) sum += [0.15, 0.15, 0.2, 0.4][Math.floor(rand(s) * 4)];
+  sum = Math.round(sum * 100) / 100;
+  const n = c.empties;
+  c.empties = 0;
+  money(s, sum);
+  c.earned += sum;
+  st.fun += 1;
+  toast(
+    s,
+    `The pantti machine swallows ${n} empt${n === 1 ? "y" : "ies"} with a satisfying *KRRT-KRRT*. Receipt: €${sum.toFixed(2)}. ${pick(s, PANTTI)}`,
+    "good",
+  );
+  return;
+}
+
+function fenceSkis(s: SimState, cmd: Extract<CrimeCommand, { a: "fence" }>): void {
+  const c = crimeOf(s);
+  const p = s.player;
+  const st = s.stats;
+  const d = s.drive;
+  const sk = d?.skis;
+  if (!d || !sk || !st.hasSkis) return toast(s, '"No skis, no deal." The guy behind the bus shelter goes back to his energy drink.', "info");
+  const price = Math.round((sk.kind === "race" ? 90 : sk.kind === "board" ? 70 : sk.kind === "kids" ? 25 : 55) * (0.8 + rand(s) * 0.4));
+  d.taken = d.taken.filter((q) => q !== sk.itemId);
+  d.skis = null;
+  d.chaser = null;
+  st.hasSkis = false;
+  if (p.mode === "ski") p.mode = "walk";
+  money(s, price);
+  c.loot += price;
+  st.fun += 3;
+  toast(s, `"${pick(s, FENCE)}" He hands you €${price} for the ${sk.label}. Nobody saw anything. Especially not you.`, "drunk");
+  addHeat(s, 6, "fencing stolen skis");
+  return;
+}
+
+function robTill(s: SimState, cmd: Extract<CrimeCommand, { a: "till" }>): void {
+  const c = crimeOf(s);
+  const st = s.stats;
+  if (!c.weapon) return toast(s, "You make a finger gun at the cashier. She laughs. You leave.", "info");
+  const until = c.tills[cmd.venueId];
+  const wp = WEAPONS[c.weapon.id];
+  if (until !== undefined && s.time < until) {
+    toast(s, `"Again?! The till is EMPTY, you took it all!" The cashier at ${cmd.name} hits the alarm anyway, out of principle.`, "bad");
+    addHeat(s, 20, "a second hold-up at the same shop");
+    return;
+  }
+  const silly = c.weapon.id === "chicken" || c.weapon.id === "baguette" || c.weapon.id === "fish" || c.weapon.id === "snowball";
+  const amt = Math.round(silly ? 25 + rand(s) * 50 : 80 + rand(s) * 170);
+  c.tills[cmd.venueId] = s.time + 24 * 60;
+  money(s, amt);
+  c.loot += amt;
+  st.fun += 6;
+  brawlState(s).bans[cmd.venueId] = s.time + 240;
+  toast(
+    s,
+    silly
+      ? `You wave ${wp.a} at the cashier. She is laughing too hard to resist and hands over €${amt} from the till "for the performance". Then she presses the alarm.`
+      : `"HANDS UP! Er… KÄDET YLÖS!" The cashier sighs, hands over €${amt} from the till and presses the silent alarm, which is not silent at all.`,
+    "bad",
+  );
+  addHeat(s, 70, "armed robbery of a till");
+  return;
+}
+
+function busk(s: SimState, cmd: Extract<CrimeCommand, { a: "busk" }>): void {
+  const c = crimeOf(s);
+  const p = s.player;
+  const st = s.stats;
+  if (cmd.on) {
+    if (p.mode !== "walk") return;
+    c.busk = { t: 0, coins: 0, x: p.x, z: p.z };
+    toast(
+      s,
+      st.intox < 15
+        ? "You start singing. Sober. Quietly. In tune. A very Finnish performance. (Stand still; walk away to stop.)"
+        : st.intox > 70
+          ? "You start singing. Loudly. The lyrics are about reindeer and they don't rhyme. (Stand still; walk away to stop.)"
+          : "You start busking: a heartfelt Finnish tango with ski-boot percussion. (Stand still; walk away to stop.)",
+      "drunk",
+    );
+  } else if (c.busk) {
+    const got = c.busk.coins;
+    c.busk = null;
+    toast(
+      s,
+      got > 0 ? `Set over. You made €${got.toFixed(2)} in coins and one button.` : "Set over. Tough crowd. It's −22 °C, to be fair.",
+      got > 0 ? "good" : "info",
+    );
+  }
+  return;
+}
+
+function gunFired(s: SimState, cmd: Extract<CrimeCommand, { a: "fired" }>): void {
+  const c = crimeOf(s);
+  const g = c.guns;
+  if (!isGun(cmd.w) || !g || g[cmd.w] === undefined) return;
+  if (!cmd.hitOnly) {
+    if (!(g[cmd.w]! > 0)) return;
+    g[cmd.w] = g[cmd.w]! - 1;
+    if (GUNS[cmd.w].mag) (c.loaded ??= {})[cmd.w] = Math.max(0, loadedRounds(s, cmd.w, g[cmd.w]! + 1) - 1);
+    c.shotSeq = (c.shotSeq ?? 0) + 1;
+  }
+  if (cmd.heat === "escalate") escalate(s, cmd.reason ?? "Firing a gun in the village", cmd.text);
+  else {
+    if (typeof cmd.heat === "number" && cmd.heat > 0) addHeat(s, cmd.heat, cmd.reason);
+    if (cmd.text) toast(s, cmd.text, "info");
+  }
+  return;
+}
+
 export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | null): void {
   const c = crimeOf(s);
   const p = s.player;
   const st = s.stats;
   switch (cmd.a) {
-    case "take": {
-      if (!isWeaponId(cmd.w)) return;
-      if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "inside") return;
-      if (cmd.fromHand) {
-        const h = s.carry?.hand;
-        if (!h || h.sips > 0 || c.weapon) return;
-        carryOf(s).hand = null;
-        c.weapon = { id: "bottle", dur: 1 };
-        return;
-      }
-      if (handsFull(s)) return toast(s, "Your hands are full of drink. Finish it (or put it down) first.", "info");
-      const price = cmd.price ?? 0;
-      if (price > 0 && st.money < price) return toast(s, `That costs €${price}. Your wallet disagrees.`, "bad");
-      if (c.weapon && isGun(c.weapon.id)) c.weapon = null;
-      else if (c.weapon) drop(s);
-      if (s.carry?.hand) {
-        s.carry.hand = null;
-      }
-      let dur = WEAPONS[cmd.w].dur;
-      if (cmd.ground !== undefined) {
-        const g = c.ground.find((q) => q.id === cmd.ground);
-        if (!g) return;
-        dur = g.dur;
-        c.ground = c.ground.filter((q) => q !== g);
-      }
-      if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 240) * TIME_SCALE;
-      if (price > 0) money(s, -price);
-      c.weapon = { id: cmd.w, dur };
-      toast(
-        s,
-        cmd.text ??
-          `You pick up ${WEAPONS[cmd.w].a}. ${WEAPONS[cmd.w].throwOnly ? "LMB: throw." : WEAPONS[cmd.w].throwable ? "LMB: swing · Shift+LMB: throw." : "LMB: swing it."} (Put it down like a drink.)`,
-        "good",
-      );
-      return;
-    }
+    case "take":
+      return takeWeapon(s, cmd);
     case "drop":
       drop(s);
       return;
@@ -129,40 +303,10 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | 
       c.weapon = null;
       return;
     }
-    case "tossLand": {
-      if (!isWeaponId(cmd.w) || isGun(cmd.w) || cmd.w === "snowball") return;
-      if (![cmd.x, cmd.y, cmd.z].every(Number.isFinite) || !Array.isArray(cmd.q) || cmd.q.length !== 4 || !cmd.q.every(Number.isFinite)) return;
-      const dur = Math.max(1, Math.min(WEAPONS[cmd.w].dur, Math.round(cmd.dur) || 1));
-      c.ground.push({
-        id: c.nextId++,
-        w: cmd.w,
-        x: cmd.x,
-        z: cmd.z,
-        yaw: 0,
-        dur,
-        t: s.time,
-        y: cmd.y,
-        q: cmd.q.slice(0, 4),
-        ...(cmd.interior ? { interior: cmd.interior } : {}),
-      });
-      if (c.ground.length > 16) c.ground.shift();
-      return;
-    }
-    case "gain": {
-      const amt = Math.max(0, Math.round(cmd.amount * 100) / 100);
-      money(s, amt);
-      if (cmd.crime) {
-        c.loot += amt;
-        st.fun += 2;
-      } else {
-        c.earned += amt;
-        st.fun += 1;
-      }
-      if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 120) * TIME_SCALE;
-      if (cmd.text) toast(s, cmd.text, cmd.kind ?? (cmd.crime ? "drunk" : "good"));
-      if (cmd.heat) addHeat(s, cmd.heat, cmd.reason);
-      return;
-    }
+    case "tossLand":
+      return tossLand(s, cmd, w);
+    case "gain":
+      return gainMoney(s, cmd);
     case "pay": {
       const amt = Math.min(st.money, Math.max(0, cmd.amount));
       money(s, -amt);
@@ -172,101 +316,16 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | 
     case "heat":
       addHeat(s, cmd.amount, cmd.reason);
       return;
-    case "empties": {
-      c.empties = Math.min(99, c.empties + cmd.n);
-      if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 180) * TIME_SCALE;
-      if (c.empties === 1 || c.empties % 5 === 0)
-        toast(
-          s,
-          `Pantti! ${c.empties} empt${c.empties === 1 ? "y" : "ies"} in your pockets, clinking. The return machine at the shop pays €0.15–0.40 each.`,
-          "info",
-        );
-      return;
-    }
-    case "pantti": {
-      if (c.empties <= 0) return toast(s, "You have no empties. The machine blinks at you, disappointed.", "info");
-      let sum = 0;
-      for (let i = 0; i < c.empties; i++) sum += [0.15, 0.15, 0.2, 0.4][Math.floor(rand(s) * 4)];
-      sum = Math.round(sum * 100) / 100;
-      const n = c.empties;
-      c.empties = 0;
-      money(s, sum);
-      c.earned += sum;
-      st.fun += 1;
-      toast(
-        s,
-        `The pantti machine swallows ${n} empt${n === 1 ? "y" : "ies"} with a satisfying *KRRT-KRRT*. Receipt: €${sum.toFixed(2)}. ${pick(s, PANTTI)}`,
-        "good",
-      );
-      return;
-    }
-    case "fence": {
-      const d = s.drive;
-      const sk = d?.skis;
-      if (!d || !sk || !st.hasSkis) return toast(s, '"No skis, no deal." The guy behind the bus shelter goes back to his energy drink.', "info");
-      const price = Math.round((sk.kind === "race" ? 90 : sk.kind === "board" ? 70 : sk.kind === "kids" ? 25 : 55) * (0.8 + rand(s) * 0.4));
-      d.taken = d.taken.filter((q) => q !== sk.itemId);
-      d.skis = null;
-      d.chaser = null;
-      st.hasSkis = false;
-      if (p.mode === "ski") p.mode = "walk";
-      money(s, price);
-      c.loot += price;
-      st.fun += 3;
-      toast(s, `"${pick(s, FENCE)}" He hands you €${price} for the ${sk.label}. Nobody saw anything. Especially not you.`, "drunk");
-      addHeat(s, 6, "fencing stolen skis");
-      return;
-    }
-    case "till": {
-      if (!c.weapon) return toast(s, "You make a finger gun at the cashier. She laughs. You leave.", "info");
-      const until = c.tills[cmd.venueId];
-      const wp = WEAPONS[c.weapon.id];
-      if (until !== undefined && s.time < until) {
-        toast(s, `"Again?! The till is EMPTY, you took it all!" The cashier at ${cmd.name} hits the alarm anyway, out of principle.`, "bad");
-        addHeat(s, 20, "a second hold-up at the same shop");
-        return;
-      }
-      const silly = c.weapon.id === "chicken" || c.weapon.id === "baguette" || c.weapon.id === "fish" || c.weapon.id === "snowball";
-      const amt = Math.round(silly ? 25 + rand(s) * 50 : 80 + rand(s) * 170);
-      c.tills[cmd.venueId] = s.time + 24 * 60;
-      money(s, amt);
-      c.loot += amt;
-      st.fun += 6;
-      brawlState(s).bans[cmd.venueId] = s.time + 240;
-      toast(
-        s,
-        silly
-          ? `You wave ${wp.a} at the cashier. She is laughing too hard to resist and hands over €${amt} from the till "for the performance". Then she presses the alarm.`
-          : `"HANDS UP! Er… KÄDET YLÖS!" The cashier sighs, hands over €${amt} from the till and presses the silent alarm, which is not silent at all.`,
-        "bad",
-      );
-      addHeat(s, 70, "armed robbery of a till");
-      return;
-    }
-    case "busk": {
-      if (cmd.on) {
-        if (p.mode !== "walk") return;
-        c.busk = { t: 0, coins: 0, x: p.x, z: p.z };
-        toast(
-          s,
-          st.intox < 15
-            ? "You start singing. Sober. Quietly. In tune. A very Finnish performance. (Stand still; walk away to stop.)"
-            : st.intox > 70
-              ? "You start singing. Loudly. The lyrics are about reindeer and they don't rhyme. (Stand still; walk away to stop.)"
-              : "You start busking: a heartfelt Finnish tango with ski-boot percussion. (Stand still; walk away to stop.)",
-          "drunk",
-        );
-      } else if (c.busk) {
-        const got = c.busk.coins;
-        c.busk = null;
-        toast(
-          s,
-          got > 0 ? `Set over. You made €${got.toFixed(2)} in coins and one button.` : "Set over. Tough crowd. It's −22 °C, to be fair.",
-          got > 0 ? "good" : "info",
-        );
-      }
-      return;
-    }
+    case "empties":
+      return pickEmpties(s, cmd);
+    case "pantti":
+      return returnEmpties(s, cmd);
+    case "fence":
+      return fenceSkis(s, cmd);
+    case "till":
+      return robTill(s, cmd);
+    case "busk":
+      return busk(s, cmd);
     case "coin":
       buskCoin(s, cmd.generous);
       return;
@@ -278,22 +337,8 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | 
     case "gun":
       gunCommand(s, cmd.op, cmd.w);
       return;
-    case "fired": {
-      const g = c.guns;
-      if (!isGun(cmd.w) || !g || g[cmd.w] === undefined) return;
-      if (!cmd.hitOnly) {
-        if (!(g[cmd.w]! > 0)) return;
-        g[cmd.w] = g[cmd.w]! - 1;
-        if (GUNS[cmd.w].mag) (c.loaded ??= {})[cmd.w] = Math.max(0, loadedRounds(s, cmd.w, g[cmd.w]! + 1) - 1);
-        c.shotSeq = (c.shotSeq ?? 0) + 1;
-      }
-      if (cmd.heat === "escalate") escalate(s, cmd.reason ?? "Firing a gun in the village", cmd.text);
-      else {
-        if (typeof cmd.heat === "number" && cmd.heat > 0) addHeat(s, cmd.heat, cmd.reason);
-        if (cmd.text) toast(s, cmd.text, "info");
-      }
-      return;
-    }
+    case "fired":
+      return gunFired(s, cmd);
   }
 }
 

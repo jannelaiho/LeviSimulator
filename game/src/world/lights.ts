@@ -65,6 +65,7 @@ ${spill ? VILLAGE_LIGHT_GLSL : ""}`,
 {
   float gl = texture2D(uGlowMap, (vGWPos.xz + ${half.toFixed(1)}) / ${(half * 2).toFixed(1)}).r;
   float fall = clamp(1.0 - vGH / ${fade}, 0.0, 1.0);
+  ${opts.groundAttr ? "diffuseColor.rgb *= mix(0.8, 1.0, smoothstep(0.0, 0.45, vGH));\n  totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 2.2 * (1.0 - 0.6 * smoothstep(0.3, 9.0, vGH));" : ""}
   ${spill ? "totalEmissiveRadiance += diffuseColor.rgb * villageLight(vGWPos.xz, uGlowStrength) * (1.0 - smoothstep(0.1, 2.8, vGH));" : ""}
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength * ${scale} * fall;
 }`,

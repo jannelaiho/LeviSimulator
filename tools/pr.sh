@@ -14,7 +14,8 @@ Usage:
 
 The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; --force runs it) and the affected E2E tests plus smoke once for the pull request.
 A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
---fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke.
+--fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke. When a rebase left REVIEWED_SHA
+  outside the history, the commit on the branch with the same patch stands in for it; with none, the run stops.
 --full-selection REGEX is needed only when test:affected answers FULL (the change touches something wide, such as the
   harness, the sim step or the world pipeline, so no test list can be derived). REGEX matches E2E test names (for
   example 'sanity|touch'); name the tests for the files you changed. The smoke and two-player tests are added, except under --fix.
@@ -98,6 +99,20 @@ say() {
 root=$(git rev-parse --show-toplevel)
 if [ "$fix" = true ]; then
   git -C "$root" cat-file -e "$reviewed_sha^{commit}"
+  if ! git -C "$root" merge-base --is-ancestor "$reviewed_sha" HEAD; then
+    want=$(git -C "$root" show --binary "$reviewed_sha" | git -C "$root" patch-id --verbatim | cut -d' ' -f1)
+    twin=
+    for candidate in $(git -C "$root" rev-list --no-merges origin/main..HEAD); do
+      id=$(git -C "$root" show --binary "$candidate" | git -C "$root" patch-id --verbatim | cut -d' ' -f1)
+      [ "$id" = "$want" ] && twin=$candidate && break
+    done
+    if [ -z "$twin" ]; then
+      say "test:fix: $reviewed_sha is not in HEAD's history and no commit on this branch has its patch (amended, changed in a rebase or dropped); run a full npm run test:pr" >&2
+      exit 2
+    fi
+    say "test:fix: $reviewed_sha was rebased; following its twin $twin"
+    reviewed_sha=$twin
+  fi
   base=$reviewed_sha
 else
   base=origin/main
@@ -105,24 +120,17 @@ fi
 tested_sha=$(git -C "$root" rev-parse HEAD)
 record_note='not posted (--no-record)'
 fixed_selection=
-# The fix's E2E selection comes from the changes since REVIEWED_SHA through their merge base, so a head that no
-# longer contains that commit (an amend, a dropped commit) can undo tested code unseen: only a descendant chains.
 if [ "$record" = true ] && [ "$fix" = true ]; then
-  if ! git -C "$root" merge-base --is-ancestor "$reviewed_sha" HEAD; then
+  # Exit 1 means no matching record; any other failure (dirty tree, no pull request) says why on stderr.
+  err=$(mktemp)
+  rc=0
+  fixed_selection=$(sh "$root/tools/test-record.sh" selection-of "$reviewed_sha" 2>"$err") || rc=$?
+  if [ "$rc" != 0 ]; then
     record=false
-    record_note="not posted: HEAD does not contain $reviewed_sha (amended or rebased), so a full npm run test:pr is needed"
-  else
-    # Exit 1 means no matching record; any other failure (dirty tree, no pull request) says why on stderr.
-    err=$(mktemp)
-    rc=0
-    fixed_selection=$(sh "$root/tools/test-record.sh" selection-of "$reviewed_sha" 2>"$err") || rc=$?
-    if [ "$rc" != 0 ]; then
-      record=false
-      record_note="not posted: the newest test:pr record is not for $reviewed_sha's patch, so a full npm run test:pr is needed"
-      [ "$rc" = 1 ] || record_note="not posted: $(sed 's/^test-record: //' "$err")"
-    fi
-    rm -f "$err"
+    record_note="not posted: the newest test:pr record is not for $reviewed_sha's patch, so a full npm run test:pr is needed"
+    [ "$rc" = 1 ] || record_note="not posted: $(sed 's/^test-record: //' "$err")"
   fi
+  rm -f "$err"
 fi
 if [ "$record" = true ] && ! record_note=$(sh "$root/tools/test-record.sh" patch 2>&1 >/dev/null); then
   record=false

@@ -89,6 +89,7 @@ run 0 'record: not posted (--no-record)' --no-record --force
 
 # A blocking-review fix: test:fix posts on top of the full run's record, and only then.
 reviewed=$(git -C "$repo" rev-parse HEAD)
+cp "$POSTED" "$tmp/reviewed-record"
 printf 'three\n' >>"$repo/game/a.ts" && git -C "$repo" commit -q -am fix
 FLAKY=lift-ride SELECTION=lift run 0 'test:pr: PASSED' --fix "$reviewed"
 posted
@@ -97,11 +98,25 @@ grep -Fxq -- '- Passed on retry: lift-ride' "$POSTED"
 ! grep -q '^test:pr: PASSED ON RETRY' "$tmp/out"
 SELECTION=lift run 0 "the newest test:pr record is not for $reviewed's patch" --fix "$reviewed"
 ! posted
-# An amend that drops the reviewed commit is not a delta on top of it.
+# An amend that changes the reviewed patch is not a delta on top of it, even with the reviewed patch's record newest.
 git -C "$repo" reset -q --hard "$reviewed"
-git -C "$repo" commit -q --amend -m amended --allow-empty
-SELECTION=lift run 0 "HEAD does not contain $reviewed (amended or rebased)" --fix "$reviewed"
+cp "$tmp/reviewed-record" "$POSTED"
+printf 'amended\n' >>"$repo/game/a.ts"
+git -C "$repo" commit -q --amend -am amended
+SELECTION=lift run 2 "$reviewed is not in HEAD's history and no commit on this branch has its patch" --fix "$reviewed"
 ! posted
+# A rebase onto a moved main keeps the patch: the rebased twin stands in for the reviewed commit.
+git -C "$repo" reset -q --hard "$reviewed"
+git -C "$repo" checkout -q main
+printf 'other\n' >"$repo/game/b.ts" && git -C "$repo" add game/b.ts && git -C "$repo" commit -q -m other
+git -C "$repo" update-ref refs/remotes/origin/main HEAD
+git -C "$repo" checkout -q feature
+git -C "$repo" rebase -q main
+twin=$(git -C "$repo" rev-parse HEAD)
+[ "$twin" != "$reviewed" ]
+printf 'four\n' >>"$repo/game/a.ts" && git -C "$repo" commit -q -am fix2
+cp "$tmp/reviewed-record" "$POSTED"
+SELECTION=lift run 0 "was rebased; following its twin $twin" --fix "$reviewed"
 
 touch "$repo/stray.txt"
 run 0 'record: not posted: the work tree has uncommitted or untracked files' --force

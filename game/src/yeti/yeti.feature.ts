@@ -77,6 +77,7 @@ export class YetiGlue implements ShareHost {
   photos = 0;
   sightings = 0;
   wait = rand(FIRST_GAP);
+  // Reused so no array is allocated per frame.
   readonly zones: { x: number; z: number; r: number; a: number }[] = [];
   private rumourLeft = 0;
   private offDir = 0;
@@ -91,6 +92,7 @@ export class YetiGlue implements ShareHost {
   private rx = 0;
   private rz = 0;
   private poseAge = 0;
+  // lair() and pose() fill these in place; the share reads them every frame.
   private readonly lairOut: Lair = { x: 0, z: 0, off: 0, left: 0, lurking: false };
   private readonly poseOut: Pose = { x: 0, z: 0, yaw: 0, state: "wander", v: 0 };
   /** counts the creatures started here, so the room hears of a new one even when it replaces the last at once */

@@ -52,7 +52,7 @@ const LANE_GLYPH = ["←", "↓", "↑", "→"];
 const BEATS_PER_LINE = 8;
 const COUNT_IN = 4;
 const WIN = 0.17;
-const FALL = 1.6;
+const FALL = 1.6; // seconds
 
 const CROWD = [
   { at: 0, face: "😴", line: "The crowd is waiting to be impressed." },

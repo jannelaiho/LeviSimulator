@@ -402,6 +402,7 @@ export class ForestLife {
     bumps: 0,
   };
   private inWoods = false;
+  // Reused every frame by stepAnimal and the per-kind steps, so nothing is allocated.
   private intent: Intent = { want: 0, face: 0, turn: 0, pitchT: 0, rollT: 0, d: 0, away: 0, toP: 0 };
   private sense0: ForestSense = { vx: 0, vz: 0, vehicle: false, sprint: false };
   private frustum: THREE.Frustum | null = null;

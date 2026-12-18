@@ -36,6 +36,7 @@ export default defineFeature(
         if (qid === YETI_QID) share.onMsg(id, op, data, now());
         else prevQ?.(id, nick, op, qid, data);
       };
+      // Bound once so walking the remotes every frame makes no iterator or closure.
       const heir = { id: 0, d: 0 };
       const nearer = (r: { cur: { x: number; z: number; interior: string; mode: string } | null }, id: number): void => {
         const c = r.cur;

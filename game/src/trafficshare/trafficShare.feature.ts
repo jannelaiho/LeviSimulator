@@ -21,6 +21,7 @@ export default defineFeature("trafficShare", {
       cars: () => traffic.sharedCars(),
     };
     traffic.clock = handle.clock;
+    // A trip's hour and weather come from world time at its start; t0 is clock seconds, not game time.
     traffic.gameAt = (t0) => {
       const s = ctx.state();
       return s.clockShared ? worldNow(s, (t0 - handle.offset) * 1000) : s.time - (handle.clock() - t0) * TIME_SCALE;

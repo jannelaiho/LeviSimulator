@@ -127,7 +127,7 @@ function base(p: Pose, a: XcPoseIn): void {
   p.skis = 1;
   p.poles = true;
   p.xc = true;
-  p.rootY = ROOT_Y - 0.05 * a.sink;
+  p.rootY = ROOT_Y - 0.05 * a.sink; // was 0.22, which on top of the world sink buried the skis
   p.footPitch = a.slopePitch;
   p.headPitch = -0.2;
 }

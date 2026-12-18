@@ -97,6 +97,7 @@ export class LiftBoarding {
         uz,
         rx: uz,
         rz: -ux,
+        // The path's gate point is 3 m above the deck top minus the rope's 0.15.
         deckY: path[0].y - 3 + 0.15,
         boarders: [],
         go: -1,

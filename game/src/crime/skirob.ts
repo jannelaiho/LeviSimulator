@@ -382,6 +382,7 @@ function decorate(
   addHoldVariant<Body>(a, { target, stillThere, label, act, missed }, r.getState);
 }
 
+// The actions decorated here are registered by other modules, so this waits for the first frame.
 function decorateAll(r: Rob): void {
   r.decorated = true;
   const pp = actionById("crime:pickpocket");

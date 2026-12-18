@@ -280,6 +280,7 @@ export class NpcShare {
     cam.getWorldPosition(this.sight.cam);
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     this.sight.frustum.setFromProjectionMatrix(this.pm);
+    // A reconnect usually gets the same low id back, so reset on the way down too.
     if (this.self !== this.d.net.selfId || this.wasOn !== this.on) {
       this.self = this.d.net.selfId;
       this.wasOn = this.on;
@@ -684,6 +685,7 @@ export class NpcShare {
       0,
       "",
     ];
+    // In the sender's clock, where its next pose would have been, so a real pose after the gap lands after it.
     c.r.push(sampleFrom(c.lastMs + c.age * 1000, ws), now);
   }
 

@@ -396,6 +396,8 @@ const isSoftMode = (m: string): boolean => m === "walk" || m === "ski" || m === 
 export class RemotePlayer {
   look: Look;
   noTag = false;
+  badge = false;
+  akja = false;
   samples: Sample[] = [];
   cur: Sample | null = null;
   visible = false;
@@ -1049,6 +1051,8 @@ export class RemotePlayer {
       if (fr.equipmentActive) poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
       else if (boardRiding) poseYaw += BOARD_STANCE_YAW + this.skid * BOARD_SKID_YAW;
     }
+    this.pose.badge = this.badge;
+    this.pose.akja = this.akja;
     if (!fr.far && !(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
     else this.head.set(bx, cy + 1.5, bz);
     this.held.far = lod > 0;

@@ -135,6 +135,10 @@ interface Puff {
   vz: number;
 }
 
+type DriveState = ReturnType<typeof driveOf>;
+type Vehicle = NonNullable<ReturnType<typeof currentVehicle>>;
+type Player = SimState["player"];
+
 export class DriveSystem {
   readonly group = new THREE.Group();
   readonly remoteCars: RemoteCars;
@@ -624,7 +628,6 @@ export class DriveSystem {
     this.time = time;
     const d = driveOf(s);
     const p = s.player;
-    const w = this.d.world;
     const h = ((hourOfDay(s) % 24) + 24) % 24;
     const dark = skyNight(h);
     vehicleLighting(dark);
@@ -633,6 +636,28 @@ export class DriveSystem {
     this.remoteCars.sweep();
     setNpcSolids(this.d.npcs, d.vehicles);
 
+    this.syncTakeables(d);
+
+    this.updateRide(s, dt, paused);
+
+    const cur = p.mode === "drive" ? currentVehicle(s) : null;
+    this.updateVehicles(d, cur, pos, dt, time, paused, dark);
+    this.updatePolice(d, p, dt, time, paused, dark);
+    this.updateTaxi(d, p, pos, dt, dark);
+    this.updateChaser(d, p, dt, time, paused);
+    this.updateFleers(dt, paused);
+    this.roost.update(paused ? 0 : dt);
+    this.updatePuffs(dt);
+    this.placeAvatar(d, p, cur, pos, avatar);
+    this.updateBrushing(d, p, pos, dt, time, paused, avatar);
+    const vis = cur && VEHICLE_SPECS[cur.kind].enclosed ? cur : null;
+    this.hud.setVisibility(!!cur, this.hood, cur?.screen ?? 0, vis ? (vis.frost ?? 0) : 0, time, driveOf(s).leanOut ?? 0);
+
+    if (!paused && cur) this.pushNpcs(s, cur, dt);
+    this.hud.update(s);
+  }
+
+  private syncTakeables(d: DriveState): void {
     const props = propsRegistry.current;
     if (props) {
       const want = new Set([...d.taken, ...this.netTaken]);
@@ -640,11 +665,11 @@ export class DriveSystem {
       for (const id of this.hidden) if (!want.has(id)) props.setTakeableHidden(id, false);
       this.hidden = want;
     }
+  }
 
-    this.updateRide(s, dt, paused);
-
+  private updateVehicles(d: DriveState, cur: Vehicle | null, pos: THREE.Vector3, dt: number, time: number, paused: boolean, dark: number): void {
+    const w = this.d.world;
     const live = new Set<number>();
-    const cur = p.mode === "drive" ? currentVehicle(s) : null;
     for (const v of d.vehicles) {
       live.add(v.id);
       let m = this.models.get(v.id);
@@ -694,7 +719,10 @@ export class DriveSystem {
         disposeModel(m);
         this.models.delete(id);
       }
+  }
 
+  private updatePolice(d: DriveState, p: Player, dt: number, time: number, paused: boolean, dark: number): void {
+    const w = this.d.world;
     if (d.police) {
       if (!this.police) {
         this.police = makeVehicleModel("police", "#f4f6f8");
@@ -727,7 +755,9 @@ export class DriveSystem {
       disposeModel(this.police);
       this.police = null;
     }
+  }
 
+  private updateTaxi(d: DriveState, p: Player, pos: THREE.Vector3, dt: number, dark: number): void {
     if (d.taxi) {
       if (!this.taxi) {
         this.taxi = makeVehicleModel("taxi", "#111214");
@@ -745,7 +775,10 @@ export class DriveSystem {
       disposeModel(this.taxi);
       this.taxi = null;
     }
+  }
 
+  private updateChaser(d: DriveState, p: Player, dt: number, time: number, paused: boolean): void {
+    const w = this.d.world;
     if (d.chaser) {
       const c = d.chaser;
       if (!this.chaser || this.chaserKey !== c.itemId) {
@@ -770,7 +803,10 @@ export class DriveSystem {
       this.chaser = null;
       this.chaserKey = -1;
     }
+  }
 
+  private updateFleers(dt: number, paused: boolean): void {
+    const w = this.d.world;
     for (let i = this.fleers.length - 1; i >= 0; i--) {
       const f = this.fleers[i];
       if (!paused) f.t += dt;
@@ -785,8 +821,9 @@ export class DriveSystem {
         this.fleers.splice(i, 1);
       }
     }
+  }
 
-    this.roost.update(paused ? 0 : dt);
+  private updatePuffs(dt: number): void {
     for (const pf of this.puffs) {
       if (!pf.s.visible) continue;
       pf.t += dt;
@@ -801,7 +838,9 @@ export class DriveSystem {
       pf.s.scale.setScalar(0.6 + k * 2.8);
       (pf.s.material as THREE.SpriteMaterial).opacity = 0.55 * (1 - k);
     }
+  }
 
+  private placeAvatar(d: DriveState, p: Player, cur: Vehicle | null, pos: THREE.Vector3, avatar: THREE.Object3D): void {
     const om = cur ? this.models.get(cur.id) : undefined;
     const seatY = om?.shape?.seatY;
     this.ownPose =
@@ -845,7 +884,9 @@ export class DriveSystem {
         }
       }
     }
+  }
 
+  private updateBrushing(d: DriveState, p: Player, pos: THREE.Vector3, dt: number, time: number, paused: boolean, avatar: THREE.Object3D): void {
     const bv = (d.brushing ?? -1) >= 0 ? d.vehicles.find((q) => q.id === d.brushing) : undefined;
     const bm = bv ? this.models.get(bv.id) : undefined;
     if (bv && bm && p.mode !== "drive") {
@@ -877,11 +918,6 @@ export class DriveSystem {
       if (this.brush?.parent) this.brush.removeFromParent();
       this.hud.setBrush(null);
     }
-    const vis = cur && VEHICLE_SPECS[cur.kind].enclosed ? cur : null;
-    this.hud.setVisibility(!!cur, this.hood, cur?.screen ?? 0, vis ? (vis.frost ?? 0) : 0, time, driveOf(s).leanOut ?? 0);
-
-    if (!paused && cur) this.pushNpcs(s, cur, dt);
-    this.hud.update(s);
   }
 
   private seatRider(): void {

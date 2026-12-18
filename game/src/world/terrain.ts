@@ -1,3 +1,4 @@
+import { FLOOD_TINT_GLSL } from "./lights";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { VILLAGE_WINTER_ENABLED } from "../flags";
 import { wxBareU, wxPowderU } from "../weather/state";
@@ -448,9 +449,11 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(surfN.x, 0.0, surfN.z) * 0.5
 `;
 
 const EMISSIVE_F = `
-float glow = texture2D(uGlowMap, suv).r;
+vec2 glow2 = texture2D(uGlowMap, suv).rg;
+float glow = max(glow2.r, glow2.g);
 totalEmissiveRadiance += diffuseColor.rgb * villageLight(wp, uGlowStrength) * (1.0 - lake);
-totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * glow * glow * uGlowStrength;
+totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * glow2.r * glow2.r * uGlowStrength;
+totalEmissiveRadiance += diffuseColor.rgb * ${FLOOD_TINT_GLSL} * glow2.g * glow2.g * uGlowStrength * (1.0 - lake);
 // Polished ice reflects the sky softly, with stronger reflection at grazing angles.
 if (polishedIce > 0.001) {
   vec3 iceView = normalize(cameraPosition - vWPos);

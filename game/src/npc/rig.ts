@@ -529,8 +529,7 @@ function flameRow(
   return out;
 }
 
-function torsoGeo(): THREE.BufferGeometry {
-  const ys = torsoYs();
+function torsoBody(ys: number[]): THREE.BufferGeometry {
   const ringsC: Ring[] = [];
   const ringsB: Ring[] = [];
   for (const y of ys) {
@@ -548,6 +547,10 @@ function torsoGeo(): THREE.BufferGeometry {
     for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0.43) tone.setX(i, TWO);
   }
   setBare(body, loft(ringsB, 22, 0.01, 0.004));
+  return body;
+}
+
+function torsoCollar(): THREE.BufferGeometry[] {
   const collar = prep(
     loft(
       [
@@ -581,6 +584,10 @@ function torsoGeo(): THREE.BufferGeometry {
     0xd6e0e6,
     CLOTH,
   );
+  return [collar, hood, piping];
+}
+
+function torsoZip(ys: number[]): THREE.BufferGeometry[] {
   const zipPos: number[] = [];
   const zipIdx: number[] = [];
   const zys = ys.filter((y) => y > -0.16 && y < 0.56);
@@ -606,6 +613,10 @@ function torsoGeo(): THREE.BufferGeometry {
     zipTeeth.push(fixed(tooth, 0x777777, CLOTH));
   }
   const pull = fixed(roundBox(0.016, 0.03, 0.01), 0xb8b8b8, CLOTH).translate(0, 0.49, torsoZ(0.49, 0, -1, 0.008));
+  return [zip, ...zipTeeth, pull];
+}
+
+function torsoPockets(): THREE.BufferGeometry[] {
   const hemRings: Ring[] = [-0.17, -0.155, -0.14].map((y) => {
     const [w, d, p] = torsoAt(TORSO_C, y);
     return { y, w: w + 0.004, d: d + 0.004, p };
@@ -628,6 +639,10 @@ function torsoGeo(): THREE.BufferGeometry {
       .translate(0, 0.58, 0.03),
     1,
   );
+  return [hem, chest, chestZip, pocketL, pocketR, flapL, flapR, refl, fur];
+}
+
+function torsoBackpack(): THREE.BufferGeometry[] {
   const bz = torsoZ(0.27, 0, 1);
   const pack = prep(roundBox(0.26, 0.34, 0.12), WHITE, ACC, FEAT.BACKPACK).translate(0, 0.27, bz + 0.06);
   const lid = prep(roundBox(0.265, 0.06, 0.135), 0xa8a8a8, ACC, FEAT.BACKPACK).translate(0, 0.45, bz + 0.055);
@@ -640,6 +655,10 @@ function torsoGeo(): THREE.BufferGeometry {
     .translate(0.085, 0.5, 0.0);
   const strapFL = onJacket(fixed(roundBox(0.035, 0.3, 0.012), 0x1c1c1c, FEAT.BACKPACK), -0.085, 0.33, -1, 0.006);
   const strapFR = onJacket(fixed(roundBox(0.035, 0.3, 0.012), 0x1c1c1c, FEAT.BACKPACK), 0.085, 0.33, -1, 0.006);
+  return [pack, lid, packPocket, strapL, strapR, strapFL, strapFR];
+}
+
+function torsoOveralls(ys: number[]): THREE.BufferGeometry[] {
   const fxs = [-0.175, -0.125, -0.075, -0.025, 0.025, 0.075, 0.125, 0.175];
   const fhs = [0.3, 0.46, 0.36, 0.56, 0.56, 0.36, 0.46, 0.3];
   const flamesF = flameRow(fxs, fhs, 0.066, (g, x) => onJacket(g.rotateY(Math.PI), x, -0.14, -1, 0.004));
@@ -657,6 +676,10 @@ function torsoGeo(): THREE.BufferGeometry {
     onJacket(g.rotateY(Math.PI), x, 0.08, -1, 0.006),
   );
   const flamesBB = flameRow([-0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15], [0.26, 0.34, 0.3, 0.38, 0.3, 0.34, 0.26], 0.05, (g, x) => onJacket(g, x, 0.08, 1, 0.006));
+  return [overallShell, ...flamesF, ...flamesB, ...flamesB2, ...flamesBB];
+}
+
+function torsoPass(): THREE.BufferGeometry[] {
   const holder = fixed(roundBox(0.06, 0.08, 0.008), 0x2a5a9a, FEAT.PASS)
     .rotateY(-0.95)
     .translate(-0.17, 0.04, -0.075);
@@ -664,39 +687,12 @@ function torsoGeo(): THREE.BufferGeometry {
     .rotateY(-0.95)
     .translate(-0.173, 0.04, -0.078);
   const cord = fixed(roundBox(0.006, 0.08, 0.006), 0x202020, FEAT.PASS).translate(-0.17, 0.11, -0.07);
-  return merge(
-    body,
-    collar,
-    hood,
-    piping,
-    zip,
-    ...zipTeeth,
-    pull,
-    hem,
-    chest,
-    chestZip,
-    pocketL,
-    pocketR,
-    flapL,
-    flapR,
-    refl,
-    fur,
-    pack,
-    lid,
-    packPocket,
-    strapL,
-    strapR,
-    strapFL,
-    strapFR,
-    holder,
-    card,
-    cord,
-    overallShell,
-    ...flamesF,
-    ...flamesB,
-    ...flamesB2,
-    ...flamesBB,
-  );
+  return [holder, card, cord];
+}
+
+function torsoGeo(): THREE.BufferGeometry {
+  const ys = torsoYs();
+  return merge(torsoBody(ys), ...torsoCollar(), ...torsoZip(ys), ...torsoPockets(), ...torsoBackpack(), ...torsoPass(), ...torsoOveralls(ys));
 }
 
 function headGeo(): THREE.BufferGeometry {
@@ -1839,8 +1835,19 @@ export class CharacterBatch {
     this.sway = Math.min(1, Math.abs(pose.hipL - pose.hipR) * 0.8 + Math.abs(pose.rootRoll) + 0.15);
     this.c2 = look.accent ?? look.jacket;
     this.bare = look.bare ? 1 : 0;
-    const stoop = look.stoop ?? 0;
-    const lk = look.limb ?? 1;
+    this.setRoot(x, y, z, yaw, pose, sc);
+    if (lod >= 2) {
+      this.addFar(pose, look, head);
+      return;
+    }
+    if (lod === 1) {
+      this.addMid(x, ground, z, yaw, pose, look, head);
+      return;
+    }
+    this.addNear(x, y, z, yaw, ground, pose, look, head);
+  }
+
+  private setRoot(x: number, y: number, z: number, yaw: number, pose: Pose, sc: number): void {
     _e.set(0, yaw, 0, "YXZ");
     R0.makeRotationFromEuler(_e);
     R0.scale(_s.set(sc, sc, sc));
@@ -1857,44 +1864,49 @@ export class CharacterBatch {
       R1.elements[14] = z + pose.rootZ;
       loc(R, R1, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
     } else loc(R, R0, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
+  }
 
-    if (lod >= 2) {
-      loc(Xm, R, 0, Math.min(0, HIP_H * 0.4 - pose.crouch * 0.6), 0, -pose.torsoPitch * 0.5, 0, 0, "XYZ");
-      this.put(PART.LowFull, Xm, look.jacket);
-      if (head) head.set(0, 1.87, 0).applyMatrix4(Xm);
-      if (pose.akja) {
-        loc(Xm, R0, 0, 0, 2.7, 0, 0, 0, "XYZ");
-        this.put(PART.Akja, Xm, look.gear);
-      }
-      return;
+  private addFar(pose: Pose, look: Look, head?: THREE.Vector3): void {
+    loc(Xm, R, 0, Math.min(0, HIP_H * 0.4 - pose.crouch * 0.6), 0, -pose.torsoPitch * 0.5, 0, 0, "XYZ");
+    this.put(PART.LowFull, Xm, look.jacket);
+    if (head) head.set(0, 1.87, 0).applyMatrix4(Xm);
+    if (pose.akja) {
+      loc(Xm, R0, 0, 0, 2.7, 0, 0, 0, "XYZ");
+      this.put(PART.Akja, Xm, look.gear);
     }
-    if (lod === 1) {
-      loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
-      this.blob(x, ground, z, yaw, pose, sc);
-      loc(Tm, Pm, 0, 0.05, 0, -pose.torsoPitch, pose.torsoYaw, pose.torsoRoll, "XZY");
-      Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
-      this.put(PART.LowBody, Xm, look.jacket);
-      loc(Hm, Tm, 0, NECK_Y, 0, -pose.headPitch, pose.headYaw, 0, "YXZ");
-      this.put(PART.LowHead, Hm, look.skin, look.hat);
-      if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
-      for (let s = -1; s <= 1; s += 2) {
-        const L = s < 0;
-        const hip = (L ? pose.hipL : pose.hipR) - (L ? pose.kneeL : pose.kneeR) * 0.4;
-        loc(Lm, Pm, s * HIP_X, 0.02, 0, hip, 0, s * (L ? pose.legOutL : pose.legOutR), "ZXY");
-        this.put(PART.LowLeg, Lm, look.pants);
-      }
-      if (pose.akja) {
-        loc(Xm, R0, 0, 0, 2.7, 0, 0, 0, "XYZ");
-        this.put(PART.Akja, Xm, look.gear);
-      }
-      if (pose.board) this.put(PART.Board, R, look.gear);
-      else if (pose.boardCarry) {
-        loc(Xm, R, 0.2, 0.9, 0.05, 0, 0, 1.25, "XYZ");
-        this.put(PART.Board, Xm, look.gear);
-      }
-      return;
-    }
+  }
 
+  private addMid(x: number, ground: number, z: number, yaw: number, pose: Pose, look: Look, head?: THREE.Vector3): void {
+    const sc = look.scale;
+    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
+    this.blob(x, ground, z, yaw, pose, sc);
+    loc(Tm, Pm, 0, 0.05, 0, -pose.torsoPitch, pose.torsoYaw, pose.torsoRoll, "XZY");
+    Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
+    this.put(PART.LowBody, Xm, look.jacket);
+    loc(Hm, Tm, 0, NECK_Y, 0, -pose.headPitch, pose.headYaw, 0, "YXZ");
+    this.put(PART.LowHead, Hm, look.skin, look.hat);
+    if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
+    for (let s = -1; s <= 1; s += 2) {
+      const L = s < 0;
+      const hip = (L ? pose.hipL : pose.hipR) - (L ? pose.kneeL : pose.kneeR) * 0.4;
+      loc(Lm, Pm, s * HIP_X, 0.02, 0, hip, 0, s * (L ? pose.legOutL : pose.legOutR), "ZXY");
+      this.put(PART.LowLeg, Lm, look.pants);
+    }
+    if (pose.akja) {
+      loc(Xm, R0, 0, 0, 2.7, 0, 0, 0, "XYZ");
+      this.put(PART.Akja, Xm, look.gear);
+    }
+    if (pose.board) this.put(PART.Board, R, look.gear);
+    else if (pose.boardCarry) {
+      loc(Xm, R, 0.2, 0.9, 0.05, 0, 0, 1.25, "XYZ");
+      this.put(PART.Board, Xm, look.gear);
+    }
+  }
+
+  private addNear(x: number, y: number, z: number, yaw: number, ground: number, pose: Pose, look: Look, head?: THREE.Vector3): void {
+    const sc = look.scale;
+    const stoop = look.stoop ?? 0;
+    const lk = look.limb ?? 1;
     loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
     this.blob(x, ground, z, yaw, pose, sc);
     this.put(PART.Pelvis, Pm, look.pants);
@@ -1911,63 +1923,69 @@ export class CharacterBatch {
     if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
     if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
 
-    {
-      for (let s = -1; s <= 1; s += 2) {
-        const L = s < 0;
-        loc(
-          Sm,
-          Tm,
-          s * SHOULDER_X * look.bulk,
-          0.48,
-          0,
-          L ? pose.shL : pose.shR,
-          s * (L ? pose.twistL : pose.twistR),
-          s * (L ? pose.armOutL : pose.armOutR),
-          "ZXY",
-        );
-        if (knit) this.bare = 1;
-        this.putLimb(PART.UArm, Sm, look.jacket, lk);
-        const elbow = L ? pose.elbowL : pose.elbowR;
-        loc(Em, Sm, 0, -UARM, 0, elbow, 0, 0, "XYZ");
-        this.putLimb(PART.FArm, Em, look.jacket, lk);
-        if (knit) this.bare = 0;
-        this.put(PART.Glove, Em, look.glove);
-        if (pose.poles) {
-          loc(Xm, Em, 0, -FARM - 0.02, 0, L ? pose.poleL : pose.poleR, 0, 0, "XYZ");
-          if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1));
-          this.put(PART.Pole, Xm, look.gear);
-        }
-        if (!L && pose.shovel) {
-          loc(Xm, Em, 0, -FARM - 0.02, 0, pose.poleR, 0, 0, "XYZ");
-          this.put(PART.Shovel, Xm, look.gear);
-        }
-        if (!L && pose.phone) {
-          loc(Xm, Em, 0, -FARM - 0.04, -0.03, 0, 0, 0, "XYZ");
-          this.put(PART.Phone, Xm, WHITE);
-        }
-        if (!L && pose.flag) {
-          loc(Xm, Em, 0, -FARM - 0.02, 0, 0, 0, 0, "XYZ");
-          const sw = this.sway;
-          this.sway = carriedFlag(this.group, Xm, x, y, z, this.seed, look.gear);
-          this.put(PART.Flag, Xm, look.gear);
-          this.sway = sw;
-        }
-        if (L && (pose as SmokePose).cig) {
-          loc(Xm, Em, 0, -FARM - 0.03, -0.015, 0, 0, 0, "XYZ");
-          this.put(PART.Cig, Xm, WHITE);
-          _cigTip.set(0, 0, -0.08).applyMatrix4(Xm);
-          _cigMouth.set(0, 0.1, -0.12).applyMatrix4(Hm);
-          pushCigTip(_cigTip.x, _cigTip.y, _cigTip.z, (pose as SmokePose).cig!, _cigMouth.x, _cigMouth.y, _cigMouth.z, (pose as SmokePose).cigPuff ?? 0);
-        }
-        if (!L && pose.cup) {
-          loc(Xm, Em, 0, -FARM - 0.03, -0.04, pose.torsoPitch - pose.shR - elbow, 0, 0, "XYZ");
-          this.put(PART.Cup, Xm, WHITE);
-        }
-        const hp = pose as HandPose;
-        if (hp.held && !!hp.heldL === L) this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0));
-      }
-    }
+    this.addArms(x, y, z, pose, look, knit, lk);
+    this.addLegs(pose, look, lk);
+    this.addGear(pose, look);
+  }
 
+  private addArms(x: number, y: number, z: number, pose: Pose, look: Look, knit: number, lk: number): void {
+    for (let s = -1; s <= 1; s += 2) {
+      const L = s < 0;
+      loc(
+        Sm,
+        Tm,
+        s * SHOULDER_X * look.bulk,
+        0.48,
+        0,
+        L ? pose.shL : pose.shR,
+        s * (L ? pose.twistL : pose.twistR),
+        s * (L ? pose.armOutL : pose.armOutR),
+        "ZXY",
+      );
+      if (knit) this.bare = 1;
+      this.putLimb(PART.UArm, Sm, look.jacket, lk);
+      const elbow = L ? pose.elbowL : pose.elbowR;
+      loc(Em, Sm, 0, -UARM, 0, elbow, 0, 0, "XYZ");
+      this.putLimb(PART.FArm, Em, look.jacket, lk);
+      if (knit) this.bare = 0;
+      this.put(PART.Glove, Em, look.glove);
+      if (pose.poles) {
+        loc(Xm, Em, 0, -FARM - 0.02, 0, L ? pose.poleL : pose.poleR, 0, 0, "XYZ");
+        if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1));
+        this.put(PART.Pole, Xm, look.gear);
+      }
+      if (!L && pose.shovel) {
+        loc(Xm, Em, 0, -FARM - 0.02, 0, pose.poleR, 0, 0, "XYZ");
+        this.put(PART.Shovel, Xm, look.gear);
+      }
+      if (!L && pose.phone) {
+        loc(Xm, Em, 0, -FARM - 0.04, -0.03, 0, 0, 0, "XYZ");
+        this.put(PART.Phone, Xm, WHITE);
+      }
+      if (!L && pose.flag) {
+        loc(Xm, Em, 0, -FARM - 0.02, 0, 0, 0, 0, "XYZ");
+        const sw = this.sway;
+        this.sway = carriedFlag(this.group, Xm, x, y, z, this.seed, look.gear);
+        this.put(PART.Flag, Xm, look.gear);
+        this.sway = sw;
+      }
+      if (L && (pose as SmokePose).cig) {
+        loc(Xm, Em, 0, -FARM - 0.03, -0.015, 0, 0, 0, "XYZ");
+        this.put(PART.Cig, Xm, WHITE);
+        _cigTip.set(0, 0, -0.08).applyMatrix4(Xm);
+        _cigMouth.set(0, 0.1, -0.12).applyMatrix4(Hm);
+        pushCigTip(_cigTip.x, _cigTip.y, _cigTip.z, (pose as SmokePose).cig!, _cigMouth.x, _cigMouth.y, _cigMouth.z, (pose as SmokePose).cigPuff ?? 0);
+      }
+      if (!L && pose.cup) {
+        loc(Xm, Em, 0, -FARM - 0.03, -0.04, pose.torsoPitch - pose.shR - elbow, 0, 0, "XYZ");
+        this.put(PART.Cup, Xm, WHITE);
+      }
+      const hp = pose as HandPose;
+      if (hp.held && !!hp.heldL === L) this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0));
+    }
+  }
+
+  private addLegs(pose: Pose, look: Look, lk: number): void {
     for (let s = -1; s <= 1; s += 2) {
       const L = s < 0;
       const hip = L ? pose.hipL : pose.hipR;
@@ -1984,7 +2002,9 @@ export class CharacterBatch {
         else if (pose.skis === 1) this.put(PART.Ski, Am, look.gear);
       }
     }
+  }
 
+  private addGear(pose: Pose, look: Look): void {
     if (pose.skis === 2) {
       loc(Bm, Tm, 0.15 * look.bulk, 0.66, 0.02, 0.3, 0.1, 0.25, "XYZ");
       this.put(PART.Ski, Bm, look.gear);

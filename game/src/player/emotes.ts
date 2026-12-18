@@ -180,6 +180,190 @@ export function gamePose(p: Pose, at: number): number {
   return 8;
 }
 
+function wavePose(p: Pose, at: number): number {
+  p.shR = 2.55;
+  p.armOutR = 0.45 + 0.18 * Math.sin(at * 9);
+  p.elbowR = 0.55 + 0.4 * Math.sin(at * 9 + 0.6);
+  p.twistR = 0.2;
+  p.headYaw = 0;
+  p.headPitch = -0.08;
+  p.torsoRoll = -0.06;
+  p.expr = at < 0.9 ? 1 : 2;
+  return 16;
+}
+
+function pointPose(p: Pose, at: number, aimPitch: number): number {
+  const k = smooth(clamp(at * 3, 0, 1));
+  p.shR = 1.55 - clamp(aimPitch * 0.7, -0.5, 0.8) * k;
+  p.elbowR = 0.04;
+  p.armOutR = 0.04;
+  p.twistR = 0;
+  p.torsoYaw = -0.15 * k;
+  p.torsoPitch = 0.06;
+  p.headPitch = clamp(aimPitch * 0.4, -0.3, 0.4);
+  p.headYaw = 0;
+  p.shL = -0.3;
+  p.armOutL = 0.6;
+  p.elbowL = 1.7;
+  p.twistL = 1.3;
+  p.expr = 1;
+  return 14;
+}
+
+function humppaPose(p: Pose, at: number): number {
+  const ph = at * Math.PI * 2 * 1.15;
+  const s = Math.sin(ph),
+    b = Math.abs(Math.sin(ph));
+  p.crouch = 0.05 + b * 0.09;
+  p.hipL = 0.15 + Math.max(0, s) * 0.55;
+  p.hipR = 0.15 + Math.max(0, -s) * 0.55;
+  p.kneeL = 0.2 + Math.max(0, s) * 0.8;
+  p.kneeR = 0.2 + Math.max(0, -s) * 0.8;
+  p.legOutL = p.legOutR = 0.08;
+  p.pelvisYaw = Math.sin(ph * 0.5) * 0.45;
+  p.torsoYaw = -Math.sin(ph * 0.5) * 0.25;
+  p.torsoRoll = s * 0.1;
+  p.torsoPitch = 0.05;
+  p.shL = 1.25 + 0.1 * s;
+  p.armOutL = 0.85;
+  p.elbowL = 1.3;
+  p.twistL = -0.2;
+  p.shR = 0.95;
+  p.armOutR = 0.35;
+  p.elbowR = 1.9;
+  p.twistR = 1.1;
+  p.headYaw = Math.sin(ph * 0.25) * 0.5;
+  p.headPitch = -0.12 + b * 0.1;
+  p.rootRoll = s * 0.05;
+  p.expr = Math.sin(at * 0.9) > 0.3 ? 1 : 2;
+  return 18;
+}
+
+function cheerPose(p: Pose, at: number): number {
+  if (at < 1.5) {
+    const pump = Math.max(0, Math.sin(at * Math.PI * 4));
+    p.shR = 1.7 + pump * 1.0;
+    p.elbowR = 2.0 - pump * 1.6;
+    p.armOutR = 0.25;
+    p.shL = 0.4;
+    p.elbowL = 1.6;
+    p.crouch = 0.04 + (1 - pump) * 0.06;
+    p.kneeL = p.kneeR = 0.15 + (1 - pump) * 0.2;
+  } else {
+    p.shL = p.shR = 2.75;
+    p.armOutL = p.armOutR = 0.55;
+    p.elbowL = p.elbowR = 0.15;
+    p.headPitch = -0.35;
+    p.crouch = -0.01;
+  }
+  p.expr = 1;
+  return 24;
+}
+
+function facepalmPose(p: Pose, at: number): number {
+  const k = smooth(clamp(at * 3, 0, 1));
+  p.shR = 1.45 * k;
+  p.elbowR = 0.2 + 2.15 * k;
+  p.armOutR = 0.12;
+  p.twistR = 0.35 * k;
+  p.headPitch = 0.35 * k;
+  p.headYaw = Math.sin(at * 5) * 0.18 * k;
+  p.torsoPitch = 0.18 * k;
+  p.shL = 0.02;
+  p.armOutL = 0.06;
+  p.elbowL = 0.1;
+  p.crouch = 0.03;
+  return 12;
+}
+
+function shrugPose(p: Pose, at: number): number {
+  const k = smooth(clamp(at * 4, 0, 1));
+  const bounce = Math.max(0, Math.sin(at * 6)) * (at < 1.2 ? 1 : 0);
+  p.shL = p.shR = 0.3 * k;
+  p.elbowL = p.elbowR = 1.45 * k;
+  p.armOutL = p.armOutR = 0.25 + 0.45 * k + bounce * 0.12;
+  p.twistL = p.twistR = -0.7 * k;
+  p.torsoRoll = 0.1 * k;
+  p.headPitch = -0.05;
+  p.headYaw = 0.15 * k;
+  p.crouch = -0.015 * bounce;
+  p.expr = 2;
+  return 16;
+}
+
+function toastPose(p: Pose, at: number, cup: boolean): number {
+  p.cup = cup;
+  if (at < 1.7) {
+    const k = smooth(clamp(at * 3, 0, 1));
+    p.shR = 0.35 + 2.0 * k;
+    p.elbowR = 1.5 - 1.0 * k;
+    p.armOutR = 0.25;
+    p.twistR = 0;
+    p.headPitch = -0.2 * k;
+    p.expr = at > 0.3 && at < 1.2 ? 1 : 2;
+  } else {
+    p.shR = 1.3;
+    p.elbowR = 2.3;
+    p.armOutR = 0.1;
+    p.headPitch = -0.45;
+    p.expr = 0;
+  }
+  p.shL = -0.3;
+  p.armOutL = 0.6;
+  p.elbowL = 1.7;
+  p.twistL = 1.3;
+  return 14;
+}
+
+function sixSevenPose(p: Pose, at: number): number {
+  const k = smooth(clamp(at * 4, 0, 1));
+  const w = Math.sin(at * 8.5) * k;
+  p.shL = 1.0 + 0.32 * w;
+  p.shR = 1.0 - 0.32 * w;
+  p.elbowL = p.elbowR = 1.15;
+  p.armOutL = p.armOutR = 0.3;
+  p.twistL = p.twistR = 1.35 * k;
+  p.torsoPitch = 0.04;
+  p.torsoRoll = 0.04 * w;
+  p.headPitch = 0.06;
+  p.headYaw = 0.12 * Math.sin(at * 4.25);
+  p.crouch = 0.02 + 0.015 * Math.abs(w);
+  p.expr = 2;
+  return 16;
+}
+
+function wormPose(p: Pose, at: number, dur: number): number {
+  if (at < 0.45) {
+    const k = at / 0.45;
+    p.rootPitch = (-Math.PI / 2) * smooth(k);
+    p.rootY = 0.16 * k;
+    p.shL = p.shR = 2.6 * k;
+    p.armOutL = p.armOutR = 0.3;
+    p.expr = 1;
+    return 20;
+  }
+  const w = (at - 0.45) * 7;
+  p.rootPitch = -Math.PI / 2 + Math.sin(w) * 0.12;
+  p.rootY = 0.17 + Math.max(0, Math.sin(w)) * 0.16;
+  p.torsoPitch = -0.35 * Math.sin(w + 0.9);
+  p.hipL = p.hipR = -0.35 * Math.sin(w - 1.1);
+  p.kneeL = p.kneeR = 0.5 + 0.5 * Math.sin(w - 2.2);
+  p.legOutL = p.legOutR = 0.05;
+  p.shL = p.shR = 0.5 + 0.35 * Math.sin(w + 1.6);
+  p.armOutL = p.armOutR = 0.35;
+  p.elbowL = p.elbowR = 1.3;
+  p.headPitch = -0.6;
+  p.headYaw = 0;
+  p.crouch = 0;
+  p.expr = 2;
+  if (at > dur - 0.5) {
+    const k = clamp((dur - at) / 0.5, 0, 1);
+    p.rootPitch *= k;
+    p.rootY *= k;
+  }
+  return 14;
+}
+
 export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0): number {
   if (id === GAME_EMOTE) return gamePose(p, at);
   if (id === PEE_EMOTE) return peePose(p, at);
@@ -189,181 +373,24 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
   const def = emoteDef(id);
   if (!def) return 14;
   switch (id) {
-    case 1: {
-      p.shR = 2.55;
-      p.armOutR = 0.45 + 0.18 * Math.sin(at * 9);
-      p.elbowR = 0.55 + 0.4 * Math.sin(at * 9 + 0.6);
-      p.twistR = 0.2;
-      p.headYaw = 0;
-      p.headPitch = -0.08;
-      p.torsoRoll = -0.06;
-      p.expr = at < 0.9 ? 1 : 2;
-      return 16;
-    }
-    case 2: {
-      const k = smooth(clamp(at * 3, 0, 1));
-      p.shR = 1.55 - clamp(aimPitch * 0.7, -0.5, 0.8) * k;
-      p.elbowR = 0.04;
-      p.armOutR = 0.04;
-      p.twistR = 0;
-      p.torsoYaw = -0.15 * k;
-      p.torsoPitch = 0.06;
-      p.headPitch = clamp(aimPitch * 0.4, -0.3, 0.4);
-      p.headYaw = 0;
-      p.shL = -0.3;
-      p.armOutL = 0.6;
-      p.elbowL = 1.7;
-      p.twistL = 1.3;
-      p.expr = 1;
-      return 14;
-    }
-    case 3: {
-      const ph = at * Math.PI * 2 * 1.15;
-      const s = Math.sin(ph),
-        b = Math.abs(Math.sin(ph));
-      p.crouch = 0.05 + b * 0.09;
-      p.hipL = 0.15 + Math.max(0, s) * 0.55;
-      p.hipR = 0.15 + Math.max(0, -s) * 0.55;
-      p.kneeL = 0.2 + Math.max(0, s) * 0.8;
-      p.kneeR = 0.2 + Math.max(0, -s) * 0.8;
-      p.legOutL = p.legOutR = 0.08;
-      p.pelvisYaw = Math.sin(ph * 0.5) * 0.45;
-      p.torsoYaw = -Math.sin(ph * 0.5) * 0.25;
-      p.torsoRoll = s * 0.1;
-      p.torsoPitch = 0.05;
-      p.shL = 1.25 + 0.1 * s;
-      p.armOutL = 0.85;
-      p.elbowL = 1.3;
-      p.twistL = -0.2;
-      p.shR = 0.95;
-      p.armOutR = 0.35;
-      p.elbowR = 1.9;
-      p.twistR = 1.1;
-      p.headYaw = Math.sin(ph * 0.25) * 0.5;
-      p.headPitch = -0.12 + b * 0.1;
-      p.rootRoll = s * 0.05;
-      p.expr = Math.sin(at * 0.9) > 0.3 ? 1 : 2;
-      return 18;
-    }
-    case 4: {
-      if (at < 1.5) {
-        const pump = Math.max(0, Math.sin(at * Math.PI * 4));
-        p.shR = 1.7 + pump * 1.0;
-        p.elbowR = 2.0 - pump * 1.6;
-        p.armOutR = 0.25;
-        p.shL = 0.4;
-        p.elbowL = 1.6;
-        p.crouch = 0.04 + (1 - pump) * 0.06;
-        p.kneeL = p.kneeR = 0.15 + (1 - pump) * 0.2;
-      } else {
-        p.shL = p.shR = 2.75;
-        p.armOutL = p.armOutR = 0.55;
-        p.elbowL = p.elbowR = 0.15;
-        p.headPitch = -0.35;
-        p.crouch = -0.01;
-      }
-      p.expr = 1;
-      return 24;
-    }
-    case 5: {
-      const k = smooth(clamp(at * 3, 0, 1));
-      p.shR = 1.45 * k;
-      p.elbowR = 0.2 + 2.15 * k;
-      p.armOutR = 0.12;
-      p.twistR = 0.35 * k;
-      p.headPitch = 0.35 * k;
-      p.headYaw = Math.sin(at * 5) * 0.18 * k;
-      p.torsoPitch = 0.18 * k;
-      p.shL = 0.02;
-      p.armOutL = 0.06;
-      p.elbowL = 0.1;
-      p.crouch = 0.03;
-      return 12;
-    }
-    case 6: {
-      const k = smooth(clamp(at * 4, 0, 1));
-      const bounce = Math.max(0, Math.sin(at * 6)) * (at < 1.2 ? 1 : 0);
-      p.shL = p.shR = 0.3 * k;
-      p.elbowL = p.elbowR = 1.45 * k;
-      p.armOutL = p.armOutR = 0.25 + 0.45 * k + bounce * 0.12;
-      p.twistL = p.twistR = -0.7 * k;
-      p.torsoRoll = 0.1 * k;
-      p.headPitch = -0.05;
-      p.headYaw = 0.15 * k;
-      p.crouch = -0.015 * bounce;
-      p.expr = 2;
-      return 16;
-    }
-    case 7: {
-      p.cup = cup;
-      if (at < 1.7) {
-        const k = smooth(clamp(at * 3, 0, 1));
-        p.shR = 0.35 + 2.0 * k;
-        p.elbowR = 1.5 - 1.0 * k;
-        p.armOutR = 0.25;
-        p.twistR = 0;
-        p.headPitch = -0.2 * k;
-        p.expr = at > 0.3 && at < 1.2 ? 1 : 2;
-      } else {
-        p.shR = 1.3;
-        p.elbowR = 2.3;
-        p.armOutR = 0.1;
-        p.headPitch = -0.45;
-        p.expr = 0;
-      }
-      p.shL = -0.3;
-      p.armOutL = 0.6;
-      p.elbowL = 1.7;
-      p.twistL = 1.3;
-      return 14;
-    }
-    case SIX_SEVEN_EMOTE: {
-      const k = smooth(clamp(at * 4, 0, 1));
-      const w = Math.sin(at * 8.5) * k;
-      p.shL = 1.0 + 0.32 * w;
-      p.shR = 1.0 - 0.32 * w;
-      p.elbowL = p.elbowR = 1.15;
-      p.armOutL = p.armOutR = 0.3;
-      p.twistL = p.twistR = 1.35 * k;
-      p.torsoPitch = 0.04;
-      p.torsoRoll = 0.04 * w;
-      p.headPitch = 0.06;
-      p.headYaw = 0.12 * Math.sin(at * 4.25);
-      p.crouch = 0.02 + 0.015 * Math.abs(w);
-      p.expr = 2;
-      return 16;
-    }
-    case 8: {
-      if (at < 0.45) {
-        const k = at / 0.45;
-        p.rootPitch = (-Math.PI / 2) * smooth(k);
-        p.rootY = 0.16 * k;
-        p.shL = p.shR = 2.6 * k;
-        p.armOutL = p.armOutR = 0.3;
-        p.expr = 1;
-        return 20;
-      }
-      const w = (at - 0.45) * 7;
-      p.rootPitch = -Math.PI / 2 + Math.sin(w) * 0.12;
-      p.rootY = 0.17 + Math.max(0, Math.sin(w)) * 0.16;
-      p.torsoPitch = -0.35 * Math.sin(w + 0.9);
-      p.hipL = p.hipR = -0.35 * Math.sin(w - 1.1);
-      p.kneeL = p.kneeR = 0.5 + 0.5 * Math.sin(w - 2.2);
-      p.legOutL = p.legOutR = 0.05;
-      p.shL = p.shR = 0.5 + 0.35 * Math.sin(w + 1.6);
-      p.armOutL = p.armOutR = 0.35;
-      p.elbowL = p.elbowR = 1.3;
-      p.headPitch = -0.6;
-      p.headYaw = 0;
-      p.crouch = 0;
-      p.expr = 2;
-      if (at > def.dur - 0.5) {
-        const k = clamp((def.dur - at) / 0.5, 0, 1);
-        p.rootPitch *= k;
-        p.rootY *= k;
-      }
-      return 14;
-    }
+    case 1:
+      return wavePose(p, at);
+    case 2:
+      return pointPose(p, at, aimPitch);
+    case 3:
+      return humppaPose(p, at);
+    case 4:
+      return cheerPose(p, at);
+    case 5:
+      return facepalmPose(p, at);
+    case 6:
+      return shrugPose(p, at);
+    case 7:
+      return toastPose(p, at, cup);
+    case SIX_SEVEN_EMOTE:
+      return sixSevenPose(p, at);
+    case 8:
+      return wormPose(p, at, def.dur);
   }
   return 14;
 }

@@ -132,6 +132,52 @@ export class CameraRig {
     blocked?: (x: number, z: number, y?: number) => boolean,
   ): void {
     const aim = this.aim;
+    this.readMouse(p, px, pz, mouse, dt);
+
+    let dist = p.mode === "lift" ? Math.max(this.dist, 9) : this.dist;
+    const shA = this.shoulderOffset(px, py, pz, dt, blocked);
+    const ox = px + Math.cos(this.yaw) * shA,
+      oz = pz - Math.sin(this.yaw) * shA;
+    const skiing = p.mode === "ski" && !p.butt && !this.indoors;
+    {
+      const u = THREE.MathUtils.clamp(((skiing ? p.speed : 0) - 6) / 15, 0, 1);
+      this.spdK += (u * u * (3 - 2 * u) - this.spdK) * (1 - Math.exp(-1.6 * dt));
+    }
+    const sk = this.spdK;
+    let pitch = Math.max(Math.min(this.pitch, 0.1), this.pitch - SPEED_PITCH * sk);
+    dist *= 1 - SPEED_CLOSE * sk;
+    if (aim > 0) dist += (2.1 - dist) * aim;
+    this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
+    const big = skiing && !p.grounded && aim <= 0 && this.idle > 0.8 && p.airTime > BIG_AIR_T && py - heightAt(px, pz) > BIG_AIR_H;
+    if (big && this.bigK < 0.02) this.bigSide = (p.trick?.sv ?? 0) < 0 ? -1 : 1;
+    this.bigK += ((big ? 1 : 0) - this.bigK) * (1 - Math.exp(-(big ? 2.2 : 3) * dt));
+    if (this.bigK < 1e-3) this.bigK = 0;
+    dist *= 1 + BIG_AIR_BACK * this.bigK;
+    const oy = this.yaw + BIG_AIR_SWING * this.bigSide * this.bigK;
+    pitch = this.avoidWall(ox, oz, px, py, pz, oy, pitch, dist, dt, heightAt, blocked);
+    dist = Math.min(dist, this.freeDist);
+    const fk = this.aimTarget(px, py, pz, ox, oz, p, sk, skiing, dt);
+    if (fk && this.focus) dist += (3.2 - dist) * fk;
+    const sh = 1.1 * fk;
+    this.settleCamera(ox, oz, py, pitch, oy, dist, fk, heightAt, intox, time, dt);
+    this.airDip(p, skiing, dt);
+    this.scopeView(px, py, pz, pitch);
+    if (sh > 0) {
+      this.camera.position.x += Math.cos(this.yaw) * sh;
+      this.camera.position.z -= Math.sin(this.yaw) * sh;
+    }
+    this.camera.lookAt(this.target);
+    this.rollAndShake(p, skiing, sk, dt, time);
+    this.updateFov(sk, dt);
+    const d = intox / 100;
+    if (d > 0.1) {
+      const roll = Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4;
+      this.camera.rotateZ(roll * (d - 0.1) * 0.25);
+    }
+  }
+
+  private readMouse(p: PlayerState, px: number, pz: number, mouse: { dx: number; dy: number; wheel: number }, dt: number): void {
+    const aim = this.aim;
     let sm = 1;
     if (aim > 0) {
       const base = this.fovBase || this.camera.fov;
@@ -145,8 +191,10 @@ export class CameraRig {
 
     this.idle = mouse.dx !== 0 || mouse.dy !== 0 ? 0 : this.idle + dt;
     if (!this.indoors && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift")) this.follow(p.yaw, px, pz, dt, p.mode === "lift");
+  }
 
-    let dist = p.mode === "lift" ? Math.max(this.dist, 9) : this.dist;
+  private shoulderOffset(px: number, py: number, pz: number, dt: number, blocked?: (x: number, z: number, y?: number) => boolean): number {
+    const aim = this.aim;
     this.sideK += (this.side - this.sideK) * (1 - Math.exp(-dt / 0.05));
     this.gunK += (this.gunOut - this.gunK) * (1 - Math.exp(-dt / 0.12));
     if (this.gunK < 1e-3 && !this.gunOut) this.gunK = 0;
@@ -166,39 +214,41 @@ export class CameraRig {
       }
     }
     this.shoulder = shA;
-    const ox = px + Math.cos(this.yaw) * shA,
-      oz = pz - Math.sin(this.yaw) * shA;
-    const skiing = p.mode === "ski" && !p.butt && !this.indoors;
-    {
-      const u = THREE.MathUtils.clamp(((skiing ? p.speed : 0) - 6) / 15, 0, 1);
-      this.spdK += (u * u * (3 - 2 * u) - this.spdK) * (1 - Math.exp(-1.6 * dt));
+    return shA;
+  }
+
+  private avoidWall(
+    ox: number,
+    oz: number,
+    px: number,
+    py: number,
+    pz: number,
+    oy: number,
+    pitchIn: number,
+    dist: number,
+    dt: number,
+    heightAt: (x: number, z: number) => number,
+    blocked?: (x: number, z: number, y?: number) => boolean,
+  ): number {
+    const aim = this.aim;
+    let pitch = pitchIn;
+    const y0 = py + this.lookH;
+    let free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
+    const want = this.hitWall && aim <= 0 ? THREE.MathUtils.clamp((TIGHT_FREE - free) / (TIGHT_FREE - 0.45), 0, 1) : 0;
+    this.tightK += (want - this.tightK) * (1 - Math.exp(-(want > this.tightK ? 10 : 2.5) * dt));
+    // aiming fires along the camera, so it never tips up
+    if (aim > 0 || this.tightK < 1e-3) this.tightK = 0;
+    if (this.tightK > 0) {
+      pitch = Math.min(1.3, pitch + TIGHT_PITCH * this.tightK);
+      free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
     }
-    const sk = this.spdK;
-    let pitch = Math.max(Math.min(this.pitch, 0.1), this.pitch - SPEED_PITCH * sk);
-    dist *= 1 - SPEED_CLOSE * sk;
-    if (aim > 0) dist += (2.1 - dist) * aim;
-    this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
-    const big = skiing && !p.grounded && aim <= 0 && this.idle > 0.8 && p.airTime > BIG_AIR_T && py - heightAt(px, pz) > BIG_AIR_H;
-    if (big && this.bigK < 0.02) this.bigSide = (p.trick?.sv ?? 0) < 0 ? -1 : 1;
-    this.bigK += ((big ? 1 : 0) - this.bigK) * (1 - Math.exp(-(big ? 2.2 : 3) * dt));
-    if (this.bigK < 1e-3) this.bigK = 0;
-    dist *= 1 + BIG_AIR_BACK * this.bigK;
-    const oy = this.yaw + BIG_AIR_SWING * this.bigSide * this.bigK;
-    {
-      const y0 = py + this.lookH;
-      let free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
-      const want = this.hitWall && aim <= 0 ? THREE.MathUtils.clamp((TIGHT_FREE - free) / (TIGHT_FREE - 0.45), 0, 1) : 0;
-      this.tightK += (want - this.tightK) * (1 - Math.exp(-(want > this.tightK ? 10 : 2.5) * dt));
-      // aiming fires along the camera, so it never tips up
-      if (aim > 0 || this.tightK < 1e-3) this.tightK = 0;
-      if (this.tightK > 0) {
-        pitch = Math.min(1.3, pitch + TIGHT_PITCH * this.tightK);
-        free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
-      }
-      if (!Number.isFinite(this.freeDist)) this.freeDist = free;
-      this.freeDist = free < this.freeDist ? free : this.freeDist + (free - this.freeDist) * (1 - Math.exp(-2.5 * dt));
-      dist = Math.min(dist, this.freeDist);
-    }
+    if (!Number.isFinite(this.freeDist)) this.freeDist = free;
+    this.freeDist = free < this.freeDist ? free : this.freeDist + (free - this.freeDist) * (1 - Math.exp(-2.5 * dt));
+    return pitch;
+  }
+
+  private aimTarget(px: number, py: number, pz: number, ox: number, oz: number, p: PlayerState, sk: number, skiing: boolean, dt: number): number {
+    const aim = this.aim;
     this.target.set(px, py + this.lookH, pz);
     this.lead += ((skiing ? p.steer : 0) * sk - this.lead) * (1 - Math.exp(-3 * dt));
     if (sk > 0.001 || Math.abs(this.lead) > 0.001) {
@@ -214,9 +264,7 @@ export class CameraRig {
       this.target.x += (this.focus.x - px) * 0.8 * fk;
       this.target.z += (this.focus.z - pz) * 0.8 * fk;
       this.target.y += (this.focus.y + 0.15 - this.target.y) * 0.85 * fk;
-      dist += (3.2 - dist) * fk;
     }
-    const sh = 1.1 * fk;
     if (fk) {
       this.target.x += Math.cos(this.yaw) * 1.1 * fk;
       this.target.z -= Math.sin(this.yaw) * 1.1 * fk;
@@ -226,6 +274,23 @@ export class CameraRig {
       this.target.z += oz - pz;
       this.target.y += 0.1 * aim;
     }
+    return fk;
+  }
+
+  private settleCamera(
+    ox: number,
+    oz: number,
+    py: number,
+    pitch: number,
+    oy: number,
+    dist: number,
+    fk: number,
+    heightAt: (x: number, z: number) => number,
+    intox: number,
+    time: number,
+    dt: number,
+  ): void {
+    const aim = this.aim;
     const cp = Math.cos(pitch);
     let cx = ox + Math.sin(oy) * cp * dist;
     let cz = oz + Math.cos(oy) * cp * dist;
@@ -263,6 +328,9 @@ export class CameraRig {
       if (this.pos.y < g2) this.pos.y = g2;
     }
     this.camera.position.copy(this.pos);
+  }
+
+  private airDip(p: PlayerState, skiing: boolean, dt: number): void {
     if (skiing && !p.grounded) {
       this.airT += dt;
       this.airVy = Math.min(this.airVy, p.vy);
@@ -279,6 +347,10 @@ export class CameraRig {
       this.camera.position.y += this.dip;
       this.target.y += this.dip * 0.6;
     }
+  }
+
+  private scopeView(px: number, py: number, pz: number, pitch: number): void {
+    const aim = this.aim;
     if (this.scope > 0 && aim > 0) {
       const k = Math.min(1, this.scope);
       const cp2 = Math.cos(pitch);
@@ -289,11 +361,9 @@ export class CameraRig {
         this.camera.position.z - Math.cos(this.yaw) * cp2 * 50,
       );
     }
-    if (sh > 0) {
-      this.camera.position.x += Math.cos(this.yaw) * sh;
-      this.camera.position.z -= Math.sin(this.yaw) * sh;
-    }
-    this.camera.lookAt(this.target);
+  }
+
+  private rollAndShake(p: PlayerState, skiing: boolean, sk: number, dt: number, time: number): void {
     this.roll += ((skiing && p.grounded ? -p.steer * sk * 0.045 : 0) - this.roll) * (1 - Math.exp(-4 * dt));
     if (Math.abs(this.roll) > 1e-4) this.camera.rotateZ(this.roll);
     if (skiing && p.grounded && sk > 0.01 && prefs.shake) {
@@ -305,6 +375,10 @@ export class CameraRig {
       this.camera.rotateX(a * (Math.sin(time * 71) * 0.6 + Math.sin(time * 113 + 1.3) * 0.4));
       this.camera.rotateY(a * 0.6 * (Math.sin(time * 89 + 0.7) * 0.6 + Math.sin(time * 131 + 2.1) * 0.4));
     }
+  }
+
+  private updateFov(sk: number, dt: number): void {
+    const aim = this.aim;
     if (aim > 0.001) {
       if (!this.fovBase) this.fovBase = this.camera.fov - this.fovSet;
       this.fovAdd = this.fovSet = 0;
@@ -330,10 +404,6 @@ export class CameraRig {
         this.camera.updateProjectionMatrix();
         this.fovSet = add;
       }
-    }
-    if (d > 0.1) {
-      const roll = Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4;
-      this.camera.rotateZ(roll * (d - 0.1) * 0.25);
     }
   }
 }

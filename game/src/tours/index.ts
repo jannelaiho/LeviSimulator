@@ -468,8 +468,14 @@ export class ToursGlue {
   }
 
   private registerActions(): void {
-    const t = this.sites;
-    const gs = () => this.o.getState();
+    this.registerDeskActions();
+    this.registerHuskyActions();
+    this.registerSafariActions();
+    this.registerReindeerActions();
+    this.registerAuroraActions();
+  }
+
+  private registerDeskActions(): void {
     registerAction({
       id: "tours:desk",
       priority: PRIORITY.door + 20,
@@ -494,6 +500,10 @@ export class ToursGlue {
         run: (s) => this.startHere(s, id),
       });
     }
+  }
+
+  private registerHuskyActions(): void {
+    const gs = () => this.o.getState();
     registerAction({
       id: "tours:husky",
       priority: PRIORITY.seat,
@@ -534,6 +544,10 @@ export class ToursGlue {
       },
       run: () => {},
     });
+  }
+
+  private registerSafariActions(): void {
+    const t = this.sites;
     registerAction({
       id: "tours:makkara",
       priority: PRIORITY.event,
@@ -556,6 +570,10 @@ export class ToursGlue {
         if (m) this.o.toast(`Trip memory: ${m}`, "good");
       },
     });
+  }
+
+  private registerReindeerActions(): void {
+    const t = this.sites;
     registerAction({
       id: "tours:lichen",
       priority: PRIORITY.event,
@@ -619,6 +637,10 @@ export class ToursGlue {
         this.o.toast(`Hot blackcurrant juice by the fire. Your toes report back for duty.${m ? ` Memory: ${tag(m)}.` : ""}`, "good");
       },
     });
+  }
+
+  private registerAuroraActions(): void {
+    const t = this.sites;
     registerAction({
       id: "tours:aurora:end",
       priority: PRIORITY.event,

@@ -98,6 +98,8 @@ export class AchEngine {
   private dirty = new Set<string>();
   private st: SimState | null = null;
   private on = true;
+  private seen: Record<string, number> = {};
+  private counting = true;
   private prev = { mode: "", blackout: false, liftDrop: false, patrol: 0, plungeSeq: 0, air: 0 };
   private keys: ReadonlySet<string> = METRICS;
   private stampKey: "achv" | "daily" = "achv";
@@ -146,14 +148,9 @@ export class AchEngine {
     const stamp: Stamp = st0 && st0.v === 1 && st0.seen ? st0 : (sx[this.stampKey] = { v: 1, seen: {} });
     const seen = stamp.seen;
     const p = s.player;
-    const st = s.stats;
     const a: ExtendedState = s;
-    const delta = (k: string, cur: unknown): number => {
-      const v = typeof cur === "number" && Number.isFinite(cur) ? cur : 0;
-      const was = seen[k] ?? 0;
-      seen[k] = v;
-      return count && v > was ? v - was : 0;
-    };
+    this.seen = seen;
+    this.counting = count;
     if (fresh) {
       this.st = s;
       this.prev = {
@@ -165,11 +162,23 @@ export class AchEngine {
         air: 0,
       };
     }
-    const pv = this.prev;
-    const outdoors = !s.interior && p.mode !== "inside";
+    this.observeMotion(s, env, fresh);
+    this.observeNight(s, stamp, env);
+    this.observeProgress(a, s, env);
+    this.observeActivities(a, env);
+    this.observeDrive(a, s.player, dt);
+    this.observeWorld(s, env, dt);
+    this.on = true;
+  }
 
+  private observeMotion(s: SimState, env: Env, fresh: boolean): void {
+    const p = s.player;
+    const st = s.stats;
+    const a: ExtendedState = s;
+    const seen = this.seen;
+    const pv = this.prev;
     const old = "dist" in seen;
-    const dist = delta("dist", s.record.distanceSkied);
+    const dist = this.delta("dist", s.record.distanceSkied);
     if (dist > 0 && !old) this.add(st.xcSkis ? "km_xc" : "km_down", dist);
     else if (dist > 0 && dist < 2000) {
       if (p.butt) this.add("butt_m", dist);
@@ -181,7 +190,6 @@ export class AchEngine {
     }
     if (p.mode === "ski" && st.hasSkis && !st.xcSkis && !p.butt && p.speed > 3 && p.pisteId && env.pistes.has(p.pisteId)) this.put("pistes", p.pisteId);
     if (p.mode === "lift" && p.liftId) this.put("lifts", p.liftId);
-
     if (!fresh) {
       if (p.mode === "crashed" && pv.mode !== "crashed") this.add("crashes", 1);
       if (s.blackout && !pv.blackout) this.add("blackout", 1);
@@ -196,8 +204,11 @@ export class AchEngine {
     pv.liftDrop = !!p.liftDrop;
     pv.patrol = s.cooldown.patrol;
     pv.plungeSeq = a.ice?.plungeSeq ?? 0;
+  }
 
-    const dr = delta("drinks", s.record.drinks);
+  private observeNight(s: SimState, stamp: Stamp, env: Env): void {
+    const p = s.player;
+    const dr = this.delta("drinks", s.record.drinks);
     this.add("drinks", dr);
     const g = Math.floor((s.time - 360) / 1440);
     if (!stamp.night || stamp.night.g !== g) stamp.night = { g, bars: [] };
@@ -209,7 +220,10 @@ export class AchEngine {
 
     const vid = s.interior ? s.interior.id.split(":")[0] : p.mode === "inside" ? p.venueId : null;
     if (vid && env.venues.has(vid)) this.put("venues", vid);
+  }
 
+  private observeProgress(a: ExtendedState, s: SimState, env: Env): void {
+    const st = s.stats;
     this.max("money", st.money);
     if (st.money < 1) this.flag("broke");
     this.max("day", Math.floor(s.time / 1440) + 1);
@@ -234,44 +248,46 @@ export class AchEngine {
     }
     const q = a.quests;
     if (q) {
-      this.add("quests", delta("quests", q.total));
+      this.add("quests", this.delta("quests", q.total));
       if (q.done?.["__all"] !== undefined) this.flag("quest:__all");
       for (const id of Object.keys(q.done ?? {})) if (env.coop.has(id)) this.flag("coop");
     }
+  }
 
-    this.add("shotski", delta("shotski", a.shotski?.rounds));
+  private observeActivities(a: ExtendedState, env: Env): void {
+    this.add("shotski", this.delta("shotski", a.shotski?.rounds));
     const mg = a.minigames;
     if (mg) {
-      this.add("fish", delta("fish", mg.caught));
-      this.add("molkky", delta("molkky", mg.molkky?.won));
+      this.add("fish", this.delta("fish", mg.caught));
+      this.add("molkky", this.delta("molkky", mg.molkky?.won));
       for (const [sp, kg] of Object.entries((mg.best ?? {}) as Record<string, number>)) this.fishCaught(sp, kg);
       if (mg.pilkki && mg.auger) this.flag("fish_gear");
     }
     const b = a.brawl;
     if (b) {
-      this.add("knockdowns", delta("kd", b.knockdowns));
+      this.add("knockdowns", this.delta("kd", b.knockdowns));
       if (b.putka) this.flag("putka");
       if (b.eject) this.flag("eject");
       if (Object.keys(b.bans ?? {}).length || Object.keys(b.barOut ?? {}).length) this.flag("banned");
     }
     const w = a.wanted;
     if (w) {
-      this.add("arrests", delta("arrests", w.arrests));
+      this.add("arrests", this.delta("arrests", w.arrests));
       this.max("wanted", w.level);
       if (w.phase === "lost") this.flag("escaped");
     }
     const ice = a.ice;
     if (ice) {
-      this.add("plunges", delta("plunges", ice.plunges));
+      this.add("plunges", this.delta("plunges", ice.plunges));
       if (ice.rescue) this.flag("rescued");
     }
     const cr = a.crime;
     if (cr) {
-      this.add("wallets", delta("wallets", cr.wallets));
+      this.add("wallets", this.delta("wallets", cr.wallets));
       if ((cr.busk?.coins ?? 0) >= 1) this.flag("busk");
     }
     if ((a.pee?.lamps ?? 0) > 0) this.flag("pee_lamp");
-    this.add("pee_n", delta("pee", a.pee?.n));
+    this.add("pee_n", this.delta("pee", a.pee?.n));
     const xc = a.xc;
     if (xc) {
       if (xc.pb) this.flag("xc_done");
@@ -280,7 +296,7 @@ export class AchEngine {
     const tours = a.tours;
     if (tours) {
       for (const [k, n] of Object.entries((tours.done ?? {}) as Record<string, number>)) {
-        const d = delta(`tour:${k}`, n);
+        const d = this.delta(`tour:${k}`, n);
         if (d > 0 || n > 0) {
           this.add(`tour:${k}`, d);
           this.put("tour_kinds", k);
@@ -288,7 +304,10 @@ export class AchEngine {
       }
       for (const m of (tours.memories ?? []) as string[]) this.flag(`mem:${m}`);
     }
+  }
 
+  private observeDrive(a: ExtendedState, p: SimState["player"], dt: number): void {
+    const pv = this.prev;
     const dv = a.drive;
     if (dv) {
       if (dv.licenceBanDay > 0) this.flag("licence");
@@ -305,7 +324,11 @@ export class AchEngine {
         if (pv.air >= 1) this.flag("v_air");
       } else pv.air = 0;
     }
+  }
 
+  private observeWorld(s: SimState, env: Env, dt: number): void {
+    const p = s.player;
+    const outdoors = !s.interior && p.mode !== "inside";
     if (outdoors && !s.blackout) {
       if (env.aurora >= 0.35) this.add("aurora_s", dt);
       const h = (((s.time % 1440) + 1440) % 1440) / 60;
@@ -313,7 +336,13 @@ export class AchEngine {
     }
 
     if (env.remotes > 0) this.flag("mp");
-    this.on = true;
+  }
+
+  private delta(k: string, cur: unknown): number {
+    const v = typeof cur === "number" && Number.isFinite(cur) ? cur : 0;
+    const was = this.seen[k] ?? 0;
+    this.seen[k] = v;
+    return this.counting && v > was ? v - was : 0;
   }
 
   seed(s: SimState, env: Env): void {

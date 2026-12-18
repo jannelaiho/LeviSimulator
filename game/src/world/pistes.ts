@@ -46,7 +46,7 @@ export class PisteExtras {
         if (keepOff(fx, fz, 1.5)) return;
         const y = ground(fx, fz);
         floods.push({ x: fx, y, z: fz, yaw: Math.atan2(x - fx, z - fz) });
-        glow.add(x - dz * side * 0.3, z + dx * side * 0.3, 38, 0.5);
+        glow.add(x - dz * side * 0.3, z + dx * side * 0.3, 42, 0.85, true);
       });
     }
 
@@ -84,9 +84,9 @@ totalEmissiveRadiance += mix(vec3(0.74), diffuseColor.rgb, 0.44) * smoothstep(1.
     this.markerCount = markers.length;
 
     const poleGeo = new THREE.CylinderGeometry(0.12, 0.2, 13, 6, 1, true).translate(0, 6.5, 0);
-    const headGeo = new THREE.BoxGeometry(1.4, 0.5, 0.35).rotateX(-0.6).translate(0, 13, 0.3);
+    const headGeo = new THREE.BoxGeometry(2.0, 0.6, 0.4).rotateX(-0.6).translate(0, 13, 0.3);
     const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshLambertMaterial({ color: "#5d636b" }), floods.length);
-    this.floodHeadMat = new THREE.MeshBasicMaterial({ color: "#f2f6ff", toneMapped: false });
+    this.floodHeadMat = new THREE.MeshBasicMaterial({ color: "#fff8e8", toneMapped: false });
     const heads = new THREE.InstancedMesh(headGeo, this.floodHeadMat, floods.length);
     const halo: number[] = [];
     const flColor = new THREE.Color("#e9f0ff");
@@ -102,7 +102,7 @@ totalEmissiveRadiance += mix(vec3(0.74), diffuseColor.rgb, 0.44) * smoothstep(1.
     poles.computeBoundingSphere();
     heads.computeBoundingSphere();
     this.floodCount = floods.length;
-    this.group.add(mMesh, poles, heads, haloPoints(halo, "#eef3ff", 9));
+    this.group.add(mMesh, poles, heads, haloPoints(halo, "#f4f1e6", 13));
   }
 
   updateWeather(): void {

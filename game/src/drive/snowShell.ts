@@ -192,20 +192,57 @@ const bareAt = (b: Bare | null, side: number, z: number, lower: boolean): number
 };
 
 /** car: a passenger car or taxi (rear side windows, a roof aerial); otherwise a van or pickup cab */
-function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): SnowShell {
-  const r = rand(look);
-  let zf = Infinity,
-    zr = -Infinity;
-  for (const p of b.top) {
-    zf = Math.min(zf, p[0]);
-    zr = Math.max(zr, p[0]);
-  }
-  const zMid = (zf + zr) / 2,
-    halfLen = (zr - zf) / 2;
-  const roofY = b.roof[2];
-  const cabHalfAt = (y: number, planK: number) => (b.cabinW / 2) * (1 - b.tumble[2] * sstep(b.tumble[0], b.tumble[1], y)) * planK;
-  const planAt = (z: number) => 1 - 0.5 * b.plan * Math.min(1, Math.abs(z - zMid) / halfLen) ** 6;
+interface ShellRoll {
+  windSide: number;
+  lee: number;
+  plateEnd: number;
+  phase: number;
+  side: Map<number, { out: number; top: number; lip: number }>;
+  zScreenTop: number;
+  win: Bare | null;
+  door: Bare | null;
+  aerial: boolean;
+  wipers: boolean;
+  capWobble: number;
+}
 
+interface ShellCtx extends ShellRoll {
+  b: BodyProfile;
+  zf: number;
+  zr: number;
+  zMid: number;
+  halfLen: number;
+  roofY: number;
+  carTop: Float32Array;
+  top: Float32Array;
+  marginF: number;
+  marginR: number;
+  za: number;
+  zb: number;
+  cabHalfAt: (y: number, planK: number) => number;
+  planAt: (z: number) => number;
+  sample: (arr: Float32Array, z: number) => number;
+}
+
+interface ShellMesh {
+  geo: THREE.BufferGeometry;
+  maxY: number;
+  midZ: Float32Array;
+  midY: Float32Array;
+  N: number;
+}
+
+interface SnowHeights {
+  carTop: Float32Array;
+  top: Float32Array;
+  marginF: number;
+  marginR: number;
+  za: number;
+  zb: number;
+  sample: (arr: Float32Array, z: number) => number;
+}
+
+function rollShell(r: () => number, b: BodyProfile, car: boolean): ShellRoll {
   const windSide = r() < 0.5 ? -1 : 1;
   const lee = -windSide;
   const plateEnd = r() < 0.5 ? 0 : r() < 0.5 ? -1 : 1;
@@ -233,7 +270,12 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
   const aerial = car && r() < 0.35;
   const wipers = r() < 0.45;
   const capWobble = 0.02 + 0.02 * r();
+  return { windSide, lee, plateEnd, phase, side, zScreenTop, win, door, aerial, wipers, capWobble };
+}
 
+function snowHeights(b: BodyProfile, r: () => number, roll: ShellRoll, zf: number, zr: number): SnowHeights {
+  const { plateEnd, phase, capWobble } = roll;
+  const roofY = b.roof[2];
   const g0 = zf - 1.2;
   const n = Math.ceil((zr - zf + 2.4) / STEP) + 1;
   const carTop = new Float32Array(n);
@@ -292,80 +334,91 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
   while (i1 > 0 && top[i1] < 0.03) i1--;
   const za = Math.max(-reachF, g0 + Math.max(0, i0 - 1) * STEP),
     zb = Math.min(reachR, g0 + Math.min(n - 1, i1 + 1) * STEP);
-  const rb = b.roofBox;
-  const humpAt = (z: number, S: number): number =>
-    rb
-      ? Math.max(0, rb.top + CAP_BOX - S) *
+  return { carTop, top, marginF, marginR, za, zb, sample };
+}
+
+function humpAt(rb: BodyProfile["roofBox"], z: number, S: number): number {
+  return rb
+    ? Math.max(0, rb.top + CAP_BOX - S) *
         sstep(rb.z - rb.len / 2 - 0.3, rb.z - rb.len / 2 + 0.05, z) *
         (1 - sstep(rb.z + rb.len / 2 - 0.05, rb.z + rb.len / 2 + 0.3, z))
-      : 0;
-  const humpX = (x: number): number => (rb ? 1 - sstep(rb.w / 2 + 0.05, rb.w / 2 + 0.45, Math.abs(x - rb.x)) : 0);
-  // points in the same roles (cap, lip, window, sill, door, drift), so the lines they make run cleanly along the car.
-  const half = (z: number, s: number, S0: number): [number, number][] => {
-    let S = S0;
-    const sd = side.get(s)!;
-    // the sides carry on a little past the bumpers, so the bank never cuts a bumper's corner
-    const inBody = z >= zf - marginF && z <= zr + marginR;
-    const zc = Math.min(zr - 0.08, Math.max(zf + 0.08, z));
-    const planK = planAt(zc);
-    let halfBody = (b.W / 2) * planK;
-    if (!inBody) {
-      const d = (z < zf ? zf - marginF - z : z - zr - marginR) / 0.6;
-      halfBody *= Math.max(0.45, 1 - 0.55 * d * d);
-    }
-    const ct = inBody ? sample(carTop, zc) : 0;
-    // the smoothing must not thin the cap over the body's top corners
-    if (z >= zf && z <= zr) S = Math.max(S, ct + MIN_COVER);
-    const cap = Math.max(0.04, S - ct);
-    const dOut = sd.out * (0.85 + 0.15 * Math.sin(z * 1.3 + phase + s));
-    const foot: [number, number] = [halfBody + dOut, FOOT_Y];
-    const pts: [number, number][] = [];
-    if (!inBody) {
-      const th = Math.max(0.15, halfBody - 0.1);
-      pts.push([0, S], [th * 0.5, S - 0.01], [th - 0.03, S - cap * 0.3]);
-      const dx = th + sd.lip * 0.4,
-        dy = S - cap * 0.6;
-      for (let i = 0; i <= 8; i++) {
-        const t = ((i + 1) / 9) * (Math.PI / 2);
-        pts.push([dx + (foot[0] - dx) * Math.sin(t), FOOT_Y + (dy - FOOT_Y) * Math.cos(t)]);
-      }
-      pts[pts.length - 1] = foot;
-      return pts;
-    }
-    const belt = Math.max(0, yAt(b.top, zc));
-    const inCab = yAt(b.cabin, zc) > belt + 0.03;
-    const topHalf = inCab ? cabHalfAt(ct, planK) : Math.max(0.15, halfBody - 0.08);
-    const ewHi = inCab ? bareAt(win, s, z, false) : 0,
-      ewLo = inCab ? bareAt(win, s, z, true) : 0;
-    const edHi = bareAt(door, s, z, false),
-      edLo = bareAt(door, s, z, true);
-    const dTop = Math.min(sd.top * (1 + 0.12 * Math.sin(z * 1.9 + phase * s)) * (1 - 0.25 * edLo), S * 0.75);
-    const under = ct - 0.05;
-    const bodyThere = under > belt ? cabHalfAt(under, planK) : halfBody;
-    const hump = humpAt(z, S);
-    pts.push(
-      [0, S + hump * humpX(0)],
-      [topHalf * 0.5, S - 0.01 + hump * humpX(s * topHalf * 0.5)],
-      [topHalf - 0.03, S - cap * 0.3 + hump * humpX(s * (topHalf - 0.03))],
-      [topHalf + sd.lip, S - cap * 0.72],
-    );
-    const E: [number, number] = [Math.max(topHalf + sd.lip * 0.3, bodyThere + 0.02), under];
-    const I: [number, number] = [halfBody + SIDE_SNOW - 0.09 * edHi, belt - 0.12];
-    pts.push(E);
-    const yHi = ct - 0.14,
-      yLo = belt + 0.1;
-    if (inCab && yHi > yLo + 0.02)
-      pts.push(
-        [cabHalfAt(yHi, planK) + GLASS_SNOW - 0.085 * ewHi, yHi],
-        [cabHalfAt(yLo, planK) + GLASS_SNOW - 0.085 * ewLo, yLo],
-        [halfBody + SIDE_SNOW - 0.09 * Math.min(ewLo, edHi), belt + 0.035],
-      );
-    else for (const t of [0.25, 0.5, 0.75]) pts.push([E[0] + (I[0] - E[0]) * t, E[1] + (I[1] - E[1]) * t]);
-    pts.push(I, [halfBody + SIDE_SNOW - 0.09 * edLo, dTop + 0.08], [halfBody + 0.05 + dOut * 0.35, dTop * 0.75], foot);
-    for (let i = 1; i < pts.length; i++) if (pts[i][1] > pts[i - 1][1] - 0.004) pts[i][1] = pts[i - 1][1] - 0.004;
-    return pts;
-  };
+    : 0;
+}
 
+function humpX(rb: BodyProfile["roofBox"], x: number): number {
+  return rb ? 1 - sstep(rb.w / 2 + 0.05, rb.w / 2 + 0.45, Math.abs(x - rb.x)) : 0;
+}
+
+// points in the same roles (cap, lip, window, sill, door, drift), so the lines they make run cleanly along the car.
+function sectionPoints(c: ShellCtx, z: number, s: number, S0: number): [number, number][] {
+  const { b, zf, zr, marginF, marginR, phase, side, win, door, carTop, cabHalfAt, planAt, sample } = c;
+  const rb = b.roofBox;
+  let S = S0;
+  const sd = side.get(s)!;
+  // the sides carry on a little past the bumpers, so the bank never cuts a bumper's corner
+  const inBody = z >= zf - marginF && z <= zr + marginR;
+  const zc = Math.min(zr - 0.08, Math.max(zf + 0.08, z));
+  const planK = planAt(zc);
+  let halfBody = (b.W / 2) * planK;
+  if (!inBody) {
+    const d = (z < zf ? zf - marginF - z : z - zr - marginR) / 0.6;
+    halfBody *= Math.max(0.45, 1 - 0.55 * d * d);
+  }
+  const ct = inBody ? sample(carTop, zc) : 0;
+  // the smoothing must not thin the cap over the body's top corners
+  if (z >= zf && z <= zr) S = Math.max(S, ct + MIN_COVER);
+  const cap = Math.max(0.04, S - ct);
+  const dOut = sd.out * (0.85 + 0.15 * Math.sin(z * 1.3 + phase + s));
+  const foot: [number, number] = [halfBody + dOut, FOOT_Y];
+  const pts: [number, number][] = [];
+  if (!inBody) {
+    const th = Math.max(0.15, halfBody - 0.1);
+    pts.push([0, S], [th * 0.5, S - 0.01], [th - 0.03, S - cap * 0.3]);
+    const dx = th + sd.lip * 0.4,
+      dy = S - cap * 0.6;
+    for (let i = 0; i <= 8; i++) {
+      const t = ((i + 1) / 9) * (Math.PI / 2);
+      pts.push([dx + (foot[0] - dx) * Math.sin(t), FOOT_Y + (dy - FOOT_Y) * Math.cos(t)]);
+    }
+    pts[pts.length - 1] = foot;
+    return pts;
+  }
+  const belt = Math.max(0, yAt(b.top, zc));
+  const inCab = yAt(b.cabin, zc) > belt + 0.03;
+  const topHalf = inCab ? cabHalfAt(ct, planK) : Math.max(0.15, halfBody - 0.08);
+  const ewHi = inCab ? bareAt(win, s, z, false) : 0,
+    ewLo = inCab ? bareAt(win, s, z, true) : 0;
+  const edHi = bareAt(door, s, z, false),
+    edLo = bareAt(door, s, z, true);
+  const dTop = Math.min(sd.top * (1 + 0.12 * Math.sin(z * 1.9 + phase * s)) * (1 - 0.25 * edLo), S * 0.75);
+  const under = ct - 0.05;
+  const bodyThere = under > belt ? cabHalfAt(under, planK) : halfBody;
+  const hump = humpAt(rb, z, S);
+  pts.push(
+    [0, S + hump * humpX(rb, 0)],
+    [topHalf * 0.5, S - 0.01 + hump * humpX(rb, s * topHalf * 0.5)],
+    [topHalf - 0.03, S - cap * 0.3 + hump * humpX(rb, s * (topHalf - 0.03))],
+    [topHalf + sd.lip, S - cap * 0.72],
+  );
+  const E: [number, number] = [Math.max(topHalf + sd.lip * 0.3, bodyThere + 0.02), under];
+  const I: [number, number] = [halfBody + SIDE_SNOW - 0.09 * edHi, belt - 0.12];
+  pts.push(E);
+  const yHi = ct - 0.14,
+    yLo = belt + 0.1;
+  if (inCab && yHi > yLo + 0.02)
+    pts.push(
+      [cabHalfAt(yHi, planK) + GLASS_SNOW - 0.085 * ewHi, yHi],
+      [cabHalfAt(yLo, planK) + GLASS_SNOW - 0.085 * ewLo, yLo],
+      [halfBody + SIDE_SNOW - 0.09 * Math.min(ewLo, edHi), belt + 0.035],
+    );
+  else for (const t of [0.25, 0.5, 0.75]) pts.push([E[0] + (I[0] - E[0]) * t, E[1] + (I[1] - E[1]) * t]);
+  pts.push(I, [halfBody + SIDE_SNOW - 0.09 * edLo, dTop + 0.08], [halfBody + 0.05 + dOut * 0.35, dTop * 0.75], foot);
+  for (let i = 1; i < pts.length; i++) if (pts[i][1] > pts[i - 1][1] - 0.004) pts[i][1] = pts[i - 1][1] - 0.004;
+  return pts;
+}
+
+function shellMesh(c: ShellCtx, low: boolean, look: number): ShellMesh {
+  const { zf, zr, za, zb, marginF, marginR, top, sample } = c;
   const pick = low ? LOW_POINTS : null;
   const M = pick ? pick.length : HALF_POINTS;
   const N = low ? SECTIONS.low : SECTIONS.full;
@@ -391,7 +444,7 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
     if (z > zBody1 + 1e-6) S = Math.max(0.02, sR + ((FOOT_Y - sR) * (z - zBody1)) / Math.max(1e-6, zb - zBody1));
     else if (z < zBody0 - 1e-6) S = Math.max(0.02, sF + ((FOOT_Y - sF) * (zBody0 - z)) / Math.max(1e-6, zBody0 - za));
     for (const s of [-1, 1]) {
-      const full = half(z, s, S);
+      const full = sectionPoints(c, z, s, S);
       for (let j = 0; j < M; j++) {
         const role = pick ? pick[j] : j;
         const q = full[role];
@@ -423,11 +476,6 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
         c = a + R;
       idx.push(a, c, a + 1, a + 1, c, c + 1);
     }
-  const midAt = (z: number): number => {
-    if (z <= midZ[0]) return midY[0];
-    for (let k = 1; k < N; k++) if (z <= midZ[k]) return midY[k - 1] + ((z - midZ[k - 1]) / Math.max(1e-6, midZ[k] - midZ[k - 1])) * (midY[k] - midY[k - 1]);
-    return midY[N - 1];
-  };
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
@@ -435,7 +483,76 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
   geo.computeVertexNormals();
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
+  return { geo, maxY, midZ, midY, N };
+}
 
+function meshMidAt(m: ShellMesh, z: number): number {
+  const { midZ, midY, N } = m;
+  if (z <= midZ[0]) return midY[0];
+  for (let k = 1; k < N; k++) if (z <= midZ[k]) return midY[k - 1] + ((z - midZ[k - 1]) / Math.max(1e-6, midZ[k] - midZ[k - 1])) * (midY[k] - midY[k - 1]);
+  return midY[N - 1];
+}
+
+function fixtureHints(c: ShellCtx, hints: VPart[], details: SnowDetail[]): void {
+  const { b, roofY, aerial, wipers } = c;
+  for (const s of [-1, 1]) {
+    const mx = s * (b.W / 2 + 0.1),
+      my = b.mirror[1] + 0.06,
+      mz = b.mirror[0];
+    hints.push({ geo: new THREE.BoxGeometry(0.1, 0.13, 0.17).translate(mx, my, mz), role: "black" });
+    hints.push({ geo: new THREE.BoxGeometry(0.12, 0.03, 0.05).translate(s * (b.W / 2 + 0.02), b.mirror[1], mz + 0.03), role: "black" });
+    hints.push({ geo: new THREE.BoxGeometry(0.12, 0.05, 0.19).translate(mx, my + 0.085, mz), role: "snow" });
+    details.push({ name: "mirror", root: [s * (b.W / 2 - 0.04), b.mirror[1], mz + 0.03], tip: [s * (b.W / 2 + 0.15), my, mz], onSurface: false });
+  }
+  if (aerial) {
+    const az = b.roof[1] - 0.2;
+    hints.push({ geo: stick(0, roofY, az, 0, roofY + CAP_ROOF + 0.4, az + 0.12, 0.009), role: "black" });
+    details.push({ name: "aerial", root: [0, roofY, az], tip: [0, roofY + CAP_ROOF + 0.4, az + 0.12], onSurface: false });
+  }
+  if (wipers) {
+    // lifted off the glass, as people up here leave them so they do not freeze to it
+    const [sz, sy] = b.screen[0];
+    for (const wx of [-0.38, 0.12]) {
+      hints.push({ geo: stick(wx, sy + 0.04, sz + 0.06, wx + 0.06, sy + 0.5, sz - 0.2, 0.012), role: "black" });
+      details.push({ name: "wiper", root: [wx, sy + 0.04, sz + 0.06], tip: [wx + 0.06, sy + 0.5, sz - 0.2], onSurface: false });
+    }
+  }
+}
+
+function plateHints(c: ShellCtx, mesh: ShellMesh, hints: VPart[], details: SnowDetail[]): void {
+  const { b, zf, zr, plateEnd } = c;
+  const { midZ, N } = mesh;
+  const py = plateEnd < 0 ? b.bumperY : b.plateR[0];
+  const zEnd = plateEnd < 0 ? zf : zr;
+  const zOut = plateEnd < 0 ? midZ[0] : midZ[N - 1];
+  let pz = zEnd;
+  for (let d = 0; d <= 1; d += 0.01) {
+    const z = zEnd + plateEnd * d;
+    if (plateEnd * (z - zOut) >= 0) break;
+    if (meshMidAt(mesh, z) <= py + 0.005) {
+      let a = pz,
+        c = z;
+      for (let i = 0; i < 12; i++) {
+        const m = (a + c) / 2;
+        if (meshMidAt(mesh, m) > py + 0.005) a = m;
+        else c = m;
+      }
+      pz = c;
+      break;
+    }
+    pz = z;
+  }
+  const face = plateEnd;
+  hints.push({ geo: new THREE.BoxGeometry(0.46, 0.12, 0.014).translate(0, py, pz), role: "plate" });
+  const read = face < 0 ? -1 : 1;
+  hints.push({ geo: new THREE.BoxGeometry(0.05, 0.11, 0.004).translate(-read * 0.2, py, pz + face * 0.008), role: "plateBlue" });
+  for (let i = 0; i < 3; i++)
+    hints.push({ geo: new THREE.BoxGeometry(0.04, 0.07, 0.004).translate(read * (-0.1 + i * 0.06), py, pz + face * 0.008), role: "plateText" });
+  details.push({ name: "plate", root: [0, py, pz], tip: [0, py + 0.06, pz], onSurface: true });
+}
+
+function shellHints(c: ShellCtx, low: boolean, mesh: ShellMesh): { hints: VPart[]; details: SnowDetail[] } {
+  const { b, zf, zr, zMid, halfLen, roofY, zScreenTop, win, door, cabHalfAt, planAt, plateEnd } = c;
   const hints: VPart[] = [];
   const details: SnowDetail[] = [];
   // a core in the car's colours, so a gap at the edge of a bare patch never shows the sky through the shell
@@ -465,59 +582,32 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
     });
   }
   if (!low) {
-    for (const s of [-1, 1]) {
-      const mx = s * (b.W / 2 + 0.1),
-        my = b.mirror[1] + 0.06,
-        mz = b.mirror[0];
-      hints.push({ geo: new THREE.BoxGeometry(0.1, 0.13, 0.17).translate(mx, my, mz), role: "black" });
-      hints.push({ geo: new THREE.BoxGeometry(0.12, 0.03, 0.05).translate(s * (b.W / 2 + 0.02), b.mirror[1], mz + 0.03), role: "black" });
-      hints.push({ geo: new THREE.BoxGeometry(0.12, 0.05, 0.19).translate(mx, my + 0.085, mz), role: "snow" });
-      details.push({ name: "mirror", root: [s * (b.W / 2 - 0.04), b.mirror[1], mz + 0.03], tip: [s * (b.W / 2 + 0.15), my, mz], onSurface: false });
-    }
-    if (aerial) {
-      const az = b.roof[1] - 0.2;
-      hints.push({ geo: stick(0, roofY, az, 0, roofY + CAP_ROOF + 0.4, az + 0.12, 0.009), role: "black" });
-      details.push({ name: "aerial", root: [0, roofY, az], tip: [0, roofY + CAP_ROOF + 0.4, az + 0.12], onSurface: false });
-    }
-    if (wipers) {
-      // lifted off the glass, as people up here leave them so they do not freeze to it
-      const [sz, sy] = b.screen[0];
-      for (const wx of [-0.38, 0.12]) {
-        hints.push({ geo: stick(wx, sy + 0.04, sz + 0.06, wx + 0.06, sy + 0.5, sz - 0.2, 0.012), role: "black" });
-        details.push({ name: "wiper", root: [wx, sy + 0.04, sz + 0.06], tip: [wx + 0.06, sy + 0.5, sz - 0.2], onSurface: false });
-      }
-    }
-    if (plateEnd !== 0) {
-      const py = plateEnd < 0 ? b.bumperY : b.plateR[0];
-      const zEnd = plateEnd < 0 ? zf : zr;
-      const zOut = plateEnd < 0 ? midZ[0] : midZ[N - 1];
-      let pz = zEnd;
-      for (let d = 0; d <= 1; d += 0.01) {
-        const z = zEnd + plateEnd * d;
-        if (plateEnd * (z - zOut) >= 0) break;
-        if (midAt(z) <= py + 0.005) {
-          let a = pz,
-            c = z;
-          for (let i = 0; i < 12; i++) {
-            const m = (a + c) / 2;
-            if (midAt(m) > py + 0.005) a = m;
-            else c = m;
-          }
-          pz = c;
-          break;
-        }
-        pz = z;
-      }
-      const face = plateEnd;
-      hints.push({ geo: new THREE.BoxGeometry(0.46, 0.12, 0.014).translate(0, py, pz), role: "plate" });
-      const read = face < 0 ? -1 : 1;
-      hints.push({ geo: new THREE.BoxGeometry(0.05, 0.11, 0.004).translate(-read * 0.2, py, pz + face * 0.008), role: "plateBlue" });
-      for (let i = 0; i < 3; i++)
-        hints.push({ geo: new THREE.BoxGeometry(0.04, 0.07, 0.004).translate(read * (-0.1 + i * 0.06), py, pz + face * 0.008), role: "plateText" });
-      details.push({ name: "plate", root: [0, py, pz], tip: [0, py + 0.06, pz], onSurface: true });
-    }
+    fixtureHints(c, hints, details);
+    if (plateEnd !== 0) plateHints(c, mesh, hints, details);
   }
-  return { geo, hints, top: maxY, details };
+  return { hints, details };
+}
+
+function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): SnowShell {
+  const r = rand(look);
+  let zf = Infinity,
+    zr = -Infinity;
+  for (const p of b.top) {
+    zf = Math.min(zf, p[0]);
+    zr = Math.max(zr, p[0]);
+  }
+  const zMid = (zf + zr) / 2,
+    halfLen = (zr - zf) / 2;
+  const roofY = b.roof[2];
+  const cabHalfAt = (y: number, planK: number) => (b.cabinW / 2) * (1 - b.tumble[2] * sstep(b.tumble[0], b.tumble[1], y)) * planK;
+  const planAt = (z: number) => 1 - 0.5 * b.plan * Math.min(1, Math.abs(z - zMid) / halfLen) ** 6;
+
+  const roll = rollShell(r, b, car);
+  const heights = snowHeights(b, r, roll, zf, zr);
+  const c: ShellCtx = { ...roll, ...heights, b, zf, zr, zMid, halfLen, roofY, cabHalfAt, planAt };
+  const mesh = shellMesh(c, low, look);
+  const { hints, details } = shellHints(c, low, mesh);
+  return { geo: mesh.geo, hints, top: mesh.maxY, details };
 }
 
 function lump(k: number, j: number, s: number, look: number): number {

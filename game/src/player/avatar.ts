@@ -205,189 +205,17 @@ export class Avatar {
     const soft = (m: string) => m === "walk" || m === "ski" || m === "crashed";
     const previousMode = this.prevMode;
     const snap = mode !== previousMode && !(soft(mode) && soft(previousMode));
-    const equipmentChange =
-      st.hasSkis && ((mode === "ski" && !p.butt && previousMode === "walk") || (mode === "walk" && previousMode === "ski" && !this.prevButt));
-    if (equipmentChange) {
-      this.equipmentT = 0;
-      this.equipmentOn = mode === "ski";
-    }
-    if (!st.hasSkis || (mode !== "walk" && mode !== "ski")) this.equipmentT = 1;
-    this.prevMode = mode;
-    // a grab held into a crash must not flash on again when the skier is back up
-    if (mode !== "ski") this.grabAmt = 0;
-    this.prevButt = !!p.butt;
-    if (!p.grounded) this.airVy = Math.min(this.airVy, p.vy);
-    else if (!this.wasGrounded && (mode === "walk" || mode === "ski")) {
-      this.absorbA = Math.min(1.2, Math.max(0, -this.airVy - 1.5) / 7);
-      this.absorbT = 0;
-    }
-    if (p.grounded) this.airVy = 0;
-    this.wasGrounded = p.grounded;
-    this.absorbT += dt;
+    this.trackMotion(p, st, mode, previousMode, dt);
     const fallen = this.fallFrame(p, dt, trickQ);
     if (!fallen) this.lastYaw = p.yaw;
 
     const t = this.target;
-    let rate = 14;
     this.chair.visible = liftType === "chair_lift";
     this.gondola.visible = liftType === "gondola";
     if (mode !== "walk") gaitReset(this.gt);
-    if (mode === "walk") {
-      this.gait(p, dt);
-      locoPose(t, this.gt, time, drunk > 0.4 ? 3 : st.warmth < 30 ? 2 : 5, 1.3);
-      const charge = p.jumpCharge && p.grounded ? 0.4 + 0.6 * jumpLevel(p.jumpCharge.t) : 0;
-      gaitAir(this.gt, p.grounded, p.vy, dt, p.jumpWind ? 1 : charge);
-      jumpPose(t, this.gt);
-      rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
-      if (st.hasSkis && !this.skisAway) {
-        if (this.board) boardOnShoulder(t);
-        else skisOnShoulder(t);
-      }
-      drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);
-      const fx = -Math.sin(p.yaw),
-        fz = -Math.cos(p.yaw);
-      const rx = Math.cos(p.yaw),
-        rz = -Math.sin(p.yaw);
-      const sf = p.stumbleX * fx + p.stumbleZ * fz;
-      const sr = p.stumbleX * rx + p.stumbleZ * rz;
-      t.rootPitch += -sf * 0.06;
-      t.rootRoll += -sr * 0.06;
-      const flail = Math.min(1, Math.hypot(p.stumbleX, p.stumbleZ) / 3);
-      t.armOutL += flail * 0.8;
-      t.armOutR += flail * 0.8;
-      t.shL += flail * 0.45;
-      t.shR += flail * 0.35;
-      if (p.climb) bankClimb(t, p.climb, time);
-      if (p.trip)
-        tripStep(
-          t,
-          p,
-          Math.min(1, p.trip.t / p.trip.dur),
-          Math.cos(p.trip.ang) * fx + Math.sin(p.trip.ang) * fz,
-          Math.cos(p.trip.ang) * rx + Math.sin(p.trip.ang) * rz,
-        );
-    } else if (mode === "ski" && p.butt) {
-      buttPose(t, p.speed, p.steer, time);
-      rate = 12;
-    } else if (mode === "ski" && this.xc && st.xcSkis) {
-      const x = this.xc;
-      xcPose(
-        t,
-        this.xcAnim,
-        { tech: x.tech, phase: x.phase, lean: this.lean * 0.6, slopePitch, speed: p.speed, time, seed: 0.3, sink: x.sink, tired: x.tired },
-        dt,
-      );
-      if (p.wobble) {
-        t.armOutL += 0.6 * Math.min(1, p.wobble);
-        t.armOutR += 0.6 * Math.min(1, p.wobble);
-      }
-      drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
-      rate = 40;
-    } else if (mode === "ski") {
-      if (this.board) boardPose(t, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, slopePitch, time, 0.3, this.tuckAmt, p.speed);
-      else skiPose(t, -this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
-      if (!this.board && p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
-      if (!p.grounded) airPose(t, p.airTime, time);
-      this.grabAmt += ((p.trick?.grabbing && !p.grounded ? 1 : 0) - this.grabAmt) * (1 - Math.exp(-14 * dt));
-      if (this.grabAmt > 0.01) grabPose(t, this.grabAmt, p.trick?.grabKind ?? "mute");
-      drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
-      rate = 12;
-    } else if (mode === "crashed") {
-      if (fallen) rate = 16;
-      else crashPose(t, 0, time, 0.15);
-      const worn = st.hasSkis && !!p.fallWearingSkis;
-      t.skis = this.gearOff || !worn || this.board ? 0 : 3;
-      t.board = !this.gearOff && worn && this.board;
-      t.boardCarry = false;
-      t.poles = false;
-    } else if (mode === "lift") {
-      if (liftType === "chair_lift" || liftType === "gondola" || liftType === "other" || liftType === "") {
-        seatedPose(t, time, 0.9, st.hasSkis && !this.board);
-        if (st.hasSkis && this.board && !this.gearOff && liftType !== "gondola") t.board = true;
-        t.crouch = 0.85;
-        if (liftType === "gondola") {
-          t.crouch = 1.15;
-          t.skis = 0;
-          t.poles = false;
-        }
-      } else {
-        if (this.board && st.hasSkis) boardPose(t, 0, slopePitch, time, 0.5);
-        else skiPose(t, 0, 0, 0, slopePitch, time, 0.5);
-        if (!st.hasSkis || this.gearOff) {
-          t.skis = 0;
-          t.poles = false;
-          t.board = false;
-        }
-        t.rootPitch = 0.12;
-        t.shR = 2.6;
-        t.elbowR = 0.5;
-        t.torsoPitch = 0.1;
-      }
-      rate = 10;
-    } else if (mode === "drive" && this.rideRole === 1 && this.rideKind !== "snowmobile") {
-      seatedPose(t, time, 0.9, false);
-      t.crouch = 0.5;
-      rate = 10;
-    } else if (mode === "drive" && this.rideRole === 0 && (this.rideKind === "car" || this.rideKind === "taxi" || this.rideKind === "pickup")) {
-      seatedPose(t, time, 0.9, false);
-      t.crouch = 0.5;
-      t.shL = t.shR = 0.45;
-      t.elbowL = t.elbowR = 1.7;
-      rate = 10;
-    } else if (mode === "drive" && this.rideKind === "kicksled") {
-      kickSledPose(t, this.rideSpeed || p.speed, time);
-      rate = 10;
-    } else if (mode === "drive") {
-      sledRidePose(t, { role: this.rideRole, scale: this.look.scale, bulk: this.look.bulk, speed: this.rideSpeed, steer: this.rideSteer, time });
-      rate = 14;
-    } else {
-      idlePose(t, time, 5, 0);
-    }
-    if (mode === "walk" && p.bench) {
-      benchPose(t, time, 0.3, p.bench.h, this.look.scale);
-      rate = 9;
-    }
-    if (mode === "walk" && p.clm) rate = climbPoseLocal(t, p.clm, p.y, time, drunk);
-
+    let rate = this.modePose(t, p, st, mode, liftType, drunk, fallen, slopePitch, dt, time);
     const h = this.hold;
-    if ((h.cup || h.smoke) && (mode === "walk" || mode === "ski" || mode === "lift")) {
-      if (h.cup) {
-        t.cup = true;
-        t.shR = 0.35;
-        t.elbowR = 1.5;
-        t.armOutR = 0.22;
-        if (mode === "ski") t.poleR = 2.9;
-      }
-      if (h.smoke) {
-        t.shL = 0.25 + h.drag * 0.75;
-        t.elbowL = 1.6 + h.drag * 0.95;
-        t.armOutL = 0.18 - h.drag * 0.12;
-        if (!h.cup) t.headPitch -= h.drag * 0.1;
-      }
-    }
-    if (h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
-      t.shR = 0.45;
-      t.elbowR = 1.15;
-      t.armOutR = 0.25;
-      if (mode === "ski") t.poleR = 2.9;
-    }
-    if (h.gun && h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
-      gunPose(t, h.gun, h.aim, h.aimPitch + h.pitchAdj);
-      t.pelvisYaw += h.legYaw;
-      t.torsoYaw += h.twist - h.legYaw;
-    }
-    if (h.throwAt >= 0 && (mode === "walk" || mode === "ski")) {
-      throwPose(t, h.throwAt);
-      rate = 24;
-    }
-    if (h.busk > 0 && mode === "walk") {
-      t.shL = t.shR = 1.0 + 0.25 * Math.sin(time * 3);
-      t.armOutL = t.armOutR = 0.7;
-      t.elbowL = t.elbowR = 0.5;
-      t.headPitch -= 0.25;
-      t.expr = 1;
-      t.rootRoll += Math.sin(time * 2.2) * 0.06;
-    }
+    rate = this.holdPose(t, p, mode, time, rate);
     const fr = this.fight;
     if (fr && (mode === "walk" || mode === "ski") && !fallen) rate = this.fightPose(t, fr, time, rate);
     if (fallen && this.fall) {
@@ -399,31 +227,7 @@ export class Avatar {
       t.poles = false;
       rate = 16;
     }
-    if (!fallen && (mode === "walk" || mode === "ski")) {
-      if (mode === "ski" && this.absorbA > 0.02 && this.absorbT < 1) {
-        const c = this.absorbA * Math.min(1, this.absorbT / 0.07) * Math.exp(-Math.max(0, this.absorbT - 0.07) * 5);
-        t.crouch += 0.16 * c;
-        t.kneeL += 0.55 * c;
-        t.kneeR += 0.55 * c;
-        t.hipL += 0.35 * c;
-        t.hipR += 0.35 * c;
-        t.torsoPitch += 0.3 * c;
-        t.shL += 0.35 * c;
-        t.shR += 0.35 * c;
-        rate = Math.max(rate, 26);
-      }
-      const wb = Math.min(1, p.wobble ?? 0);
-      if (wb > 0 && p.grounded) {
-        t.armOutL += 0.9 * wb;
-        t.armOutR += 0.9 * wb;
-        t.shL += (0.5 + Math.sin(time * 7.5) * 0.6) * wb;
-        t.shR += (0.5 + Math.sin(time * 7.5 + Math.PI) * 0.6) * wb;
-        t.torsoRoll += Math.sin(time * 5.2) * 0.18 * wb;
-        t.rootRoll += Math.sin(time * 4.1 + 1) * 0.05 * wb;
-        t.torsoPitch -= 0.1 * wb;
-        rate = Math.max(rate, 18);
-      }
-    }
+    if (!fallen && (mode === "walk" || mode === "ski")) rate = this.landingAndWobble(t, p, mode, time, rate);
     if (!fallen) {
       const tr = this.toss?.(t, mode);
       if (tr != null) rate = tr;
@@ -477,6 +281,242 @@ export class Avatar {
     this.batch.end();
   }
 
+  private trackMotion(p: PlayerState, st: Stats, mode: string, previousMode: string, dt: number): void {
+    const equipmentChange =
+      st.hasSkis && ((mode === "ski" && !p.butt && previousMode === "walk") || (mode === "walk" && previousMode === "ski" && !this.prevButt));
+    if (equipmentChange) {
+      this.equipmentT = 0;
+      this.equipmentOn = mode === "ski";
+    }
+    if (!st.hasSkis || (mode !== "walk" && mode !== "ski")) this.equipmentT = 1;
+    this.prevMode = mode;
+    // a grab held into a crash must not flash on again when the skier is back up
+    if (mode !== "ski") this.grabAmt = 0;
+    this.prevButt = !!p.butt;
+    if (!p.grounded) this.airVy = Math.min(this.airVy, p.vy);
+    else if (!this.wasGrounded && (mode === "walk" || mode === "ski")) {
+      this.absorbA = Math.min(1.2, Math.max(0, -this.airVy - 1.5) / 7);
+      this.absorbT = 0;
+    }
+    if (p.grounded) this.airVy = 0;
+    this.wasGrounded = p.grounded;
+    this.absorbT += dt;
+  }
+
+  private modePose(
+    t: Pose,
+    p: PlayerState,
+    st: Stats,
+    mode: string,
+    liftType: string,
+    drunk: number,
+    fallen: boolean,
+    slopePitch: number,
+    dt: number,
+    time: number,
+  ): number {
+    let rate = 14;
+    if (mode === "walk") {
+      rate = this.walkPose(t, p, st, dt, time, drunk);
+    } else if (mode === "ski" && p.butt) {
+      buttPose(t, p.speed, p.steer, time);
+      rate = 12;
+    } else if (mode === "ski" && this.xc && st.xcSkis) {
+      const x = this.xc;
+      xcPose(
+        t,
+        this.xcAnim,
+        { tech: x.tech, phase: x.phase, lean: this.lean * 0.6, slopePitch, speed: p.speed, time, seed: 0.3, sink: x.sink, tired: x.tired },
+        dt,
+      );
+      if (p.wobble) {
+        t.armOutL += 0.6 * Math.min(1, p.wobble);
+        t.armOutR += 0.6 * Math.min(1, p.wobble);
+      }
+      drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
+      rate = 40;
+    } else if (mode === "ski") {
+      if (this.board) boardPose(t, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, slopePitch, time, 0.3, this.tuckAmt, p.speed);
+      else skiPose(t, -this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
+      if (!this.board && p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
+      if (!p.grounded) airPose(t, p.airTime, time);
+      this.grabAmt += ((p.trick?.grabbing && !p.grounded ? 1 : 0) - this.grabAmt) * (1 - Math.exp(-14 * dt));
+      if (this.grabAmt > 0.01) grabPose(t, this.grabAmt, p.trick?.grabKind ?? "mute");
+      drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
+      rate = 12;
+    } else if (mode === "crashed") {
+      if (fallen) rate = 16;
+      else crashPose(t, 0, time, 0.15);
+      const worn = st.hasSkis && !!p.fallWearingSkis;
+      t.skis = this.gearOff || !worn || this.board ? 0 : 3;
+      t.board = !this.gearOff && worn && this.board;
+      t.boardCarry = false;
+      t.poles = false;
+    } else if (mode === "lift") {
+      this.liftPose(t, st, liftType, slopePitch, time);
+      rate = 10;
+    } else if (mode === "drive" && this.rideRole === 1 && this.rideKind !== "snowmobile") {
+      seatedPose(t, time, 0.9, false);
+      t.crouch = 0.5;
+      rate = 10;
+    } else if (mode === "drive" && this.rideRole === 0 && (this.rideKind === "car" || this.rideKind === "taxi" || this.rideKind === "pickup")) {
+      seatedPose(t, time, 0.9, false);
+      t.crouch = 0.5;
+      t.shL = t.shR = 0.45;
+      t.elbowL = t.elbowR = 1.7;
+      rate = 10;
+    } else if (mode === "drive" && this.rideKind === "kicksled") {
+      kickSledPose(t, this.rideSpeed || p.speed, time);
+      rate = 10;
+    } else if (mode === "drive") {
+      sledRidePose(t, { role: this.rideRole, scale: this.look.scale, bulk: this.look.bulk, speed: this.rideSpeed, steer: this.rideSteer, time });
+      rate = 14;
+    } else {
+      idlePose(t, time, 5, 0);
+    }
+    if (mode === "walk" && p.bench) {
+      benchPose(t, time, 0.3, p.bench.h, this.look.scale);
+      rate = 9;
+    }
+    if (mode === "walk" && p.clm) rate = climbPoseLocal(t, p.clm, p.y, time, drunk);
+
+    return rate;
+  }
+
+  private walkPose(t: Pose, p: PlayerState, st: Stats, dt: number, time: number, drunk: number): number {
+    let rate = 14;
+    this.gait(p, dt);
+    locoPose(t, this.gt, time, drunk > 0.4 ? 3 : st.warmth < 30 ? 2 : 5, 1.3);
+    const charge = p.jumpCharge && p.grounded ? 0.4 + 0.6 * jumpLevel(p.jumpCharge.t) : 0;
+    gaitAir(this.gt, p.grounded, p.vy, dt, p.jumpWind ? 1 : charge);
+    jumpPose(t, this.gt);
+    rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
+    if (st.hasSkis && !this.skisAway) {
+      if (this.board) boardOnShoulder(t);
+      else skisOnShoulder(t);
+    }
+    drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);
+    const fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
+    const rx = Math.cos(p.yaw),
+      rz = -Math.sin(p.yaw);
+    const sf = p.stumbleX * fx + p.stumbleZ * fz;
+    const sr = p.stumbleX * rx + p.stumbleZ * rz;
+    t.rootPitch += -sf * 0.06;
+    t.rootRoll += -sr * 0.06;
+    const flail = Math.min(1, Math.hypot(p.stumbleX, p.stumbleZ) / 3);
+    t.armOutL += flail * 0.8;
+    t.armOutR += flail * 0.8;
+    t.shL += flail * 0.45;
+    t.shR += flail * 0.35;
+    if (p.climb) bankClimb(t, p.climb, time);
+    if (p.trip)
+      tripStep(
+        t,
+        p,
+        Math.min(1, p.trip.t / p.trip.dur),
+        Math.cos(p.trip.ang) * fx + Math.sin(p.trip.ang) * fz,
+        Math.cos(p.trip.ang) * rx + Math.sin(p.trip.ang) * rz,
+      );
+    return rate;
+  }
+
+  private liftPose(t: Pose, st: Stats, liftType: string, slopePitch: number, time: number): void {
+    if (liftType === "chair_lift" || liftType === "gondola" || liftType === "other" || liftType === "") {
+      seatedPose(t, time, 0.9, st.hasSkis && !this.board);
+      if (st.hasSkis && this.board && !this.gearOff && liftType !== "gondola") t.board = true;
+      t.crouch = 0.85;
+      if (liftType === "gondola") {
+        t.crouch = 1.15;
+        t.skis = 0;
+        t.poles = false;
+      }
+    } else {
+      if (this.board && st.hasSkis) boardPose(t, 0, slopePitch, time, 0.5);
+      else skiPose(t, 0, 0, 0, slopePitch, time, 0.5);
+      if (!st.hasSkis || this.gearOff) {
+        t.skis = 0;
+        t.poles = false;
+        t.board = false;
+      }
+      t.rootPitch = 0.12;
+      t.shR = 2.6;
+      t.elbowR = 0.5;
+      t.torsoPitch = 0.1;
+    }
+  }
+
+  private holdPose(t: Pose, p: PlayerState, mode: string, time: number, rateIn: number): number {
+    let rate = rateIn;
+    const h = this.hold;
+    if ((h.cup || h.smoke) && (mode === "walk" || mode === "ski" || mode === "lift")) {
+      if (h.cup) {
+        t.cup = true;
+        t.shR = 0.35;
+        t.elbowR = 1.5;
+        t.armOutR = 0.22;
+        if (mode === "ski") t.poleR = 2.9;
+      }
+      if (h.smoke) {
+        t.shL = 0.25 + h.drag * 0.75;
+        t.elbowL = 1.6 + h.drag * 0.95;
+        t.armOutL = 0.18 - h.drag * 0.12;
+        if (!h.cup) t.headPitch -= h.drag * 0.1;
+      }
+    }
+    if (h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
+      t.shR = 0.45;
+      t.elbowR = 1.15;
+      t.armOutR = 0.25;
+      if (mode === "ski") t.poleR = 2.9;
+    }
+    if (h.gun && h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
+      gunPose(t, h.gun, h.aim, h.aimPitch + h.pitchAdj);
+      t.pelvisYaw += h.legYaw;
+      t.torsoYaw += h.twist - h.legYaw;
+    }
+    if (h.throwAt >= 0 && (mode === "walk" || mode === "ski")) {
+      throwPose(t, h.throwAt);
+      rate = 24;
+    }
+    if (h.busk > 0 && mode === "walk") {
+      t.shL = t.shR = 1.0 + 0.25 * Math.sin(time * 3);
+      t.armOutL = t.armOutR = 0.7;
+      t.elbowL = t.elbowR = 0.5;
+      t.headPitch -= 0.25;
+      t.expr = 1;
+      t.rootRoll += Math.sin(time * 2.2) * 0.06;
+    }
+    return rate;
+  }
+
+  private landingAndWobble(t: Pose, p: PlayerState, mode: string, time: number, rateIn: number): number {
+    let rate = rateIn;
+    if (mode === "ski" && this.absorbA > 0.02 && this.absorbT < 1) {
+      const c = this.absorbA * Math.min(1, this.absorbT / 0.07) * Math.exp(-Math.max(0, this.absorbT - 0.07) * 5);
+      t.crouch += 0.16 * c;
+      t.kneeL += 0.55 * c;
+      t.kneeR += 0.55 * c;
+      t.hipL += 0.35 * c;
+      t.hipR += 0.35 * c;
+      t.torsoPitch += 0.3 * c;
+      t.shL += 0.35 * c;
+      t.shR += 0.35 * c;
+      rate = Math.max(rate, 26);
+    }
+    const wb = Math.min(1, p.wobble ?? 0);
+    if (wb > 0 && p.grounded) {
+      t.armOutL += 0.9 * wb;
+      t.armOutR += 0.9 * wb;
+      t.shL += (0.5 + Math.sin(time * 7.5) * 0.6) * wb;
+      t.shR += (0.5 + Math.sin(time * 7.5 + Math.PI) * 0.6) * wb;
+      t.torsoRoll += Math.sin(time * 5.2) * 0.18 * wb;
+      t.rootRoll += Math.sin(time * 4.1 + 1) * 0.05 * wb;
+      t.torsoPitch -= 0.1 * wb;
+      rate = Math.max(rate, 18);
+    }
+    return rate;
+  }
   private fallFrame(p: PlayerState, dt: number, trickQ: THREE.Quaternion): boolean {
     const b = this.fight;
     const crashed = p.mode === "crashed";

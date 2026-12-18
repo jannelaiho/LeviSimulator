@@ -647,110 +647,14 @@ class Dresser {
       Q = this.P2;
     switch (v) {
       case "fire":
-      case "barFire": {
-        k.fire(x, z, r());
-        this.mark(x, z, 1.0);
-        const nS = v === "fire" ? 4 + Math.floor(r() * 2) : 0;
-        for (let i = 0; i < nS; i++) {
-          const ang = yaw + (i / nS) * Math.PI * 2 + 0.3;
-          const sx = x + Math.sin(ang) * 1.9,
-            sz = z + Math.cos(ang) * 1.9;
-          const face = Math.atan2(sx - x, sz - z);
-          const stool = i % 2 ? Q.stool1 : Q.stool0;
-          k.put(stool, sx, sz, face + r());
-          this.circle(sx, sz, 0.26, 0.5);
-          this.seat("stool", sx, sz, face, 0.47, 0.5, stool);
-        }
-        if (v === "barFire") {
-          for (let i = 0; i < 3; i++) {
-            const ang = yaw + (i / 3) * Math.PI * 2 + 0.5;
-            const bx = x + Math.sin(ang) * 2.4,
-              bz = z + Math.cos(ang) * 2.4;
-            k.put(Q.barrel, bx, bz, r() * 6);
-            this.circle(bx, bz, 0.4, 1.05);
-          }
-          this.lightPair(x, z, yaw + Math.PI / 2, 9, true);
-        } else if (r() < (theme === "cabin" ? 0.3 : 0.6)) {
-          const [wx, wz] = this.at(x, z, yaw, 0, -3.3);
-          if (this.ok(wx, wz, 1.1, ROAD_GAP, WALL_BAND - 1)) {
-            k.put(Q.logs, wx, wz, yaw);
-            this.box(wx, wz, 1.05, 0.3, yaw, 1.2);
-          }
-        }
-        this.mark(x, z, NEED[v] - 0.4);
-        this.count(v === "fire" ? "fireCircles" : "barFires");
-        return true;
-      }
-      case "tub": {
-        k.put(Q.tub, x, z, yaw);
-        this.circle(x, z, 1.12, 0.95);
-        this.box(...this.at(x, z, yaw, 0, 1.35), 0.45, 0.25, yaw, 0.3);
-        for (let i = 0; i < 3; i++) {
-          const a = Math.PI / 3 + (i / 3) * Math.PI * 2;
-          const [sx, sz] = this.at(x, z, yaw, Math.sin(a) * 0.62, Math.cos(a) * 0.62);
-          this.seat("tub", sx, sz, yaw + a, 0.55, 0.5, Q.tub, x, z);
-        }
-        const gy = this.y(x, z);
-        k.chimneys.push(x, gy + 0.9, z);
-        k.glow.add(x, z, 3, 0.18);
-        const [lx, lz] = this.at(x, z, yaw, 1.6, 1.6);
-        k.put(Q.lantern, lx, lz, r() * 6);
-        this.circle(lx, lz, 0.4, 0.6);
-        k.glow.add(lx, lz, 2.2, 0.3);
-        const [sx, sz] = this.at(x, z, yaw, -1.5, 1.5);
-        k.put(Q.stool0, sx, sz, yaw);
-        this.circle(sx, sz, 0.26, 0.5);
-        this.seat("tubstool", sx, sz, yaw + Math.PI, 0.47, 0.5, Q.stool0);
-        this.mark(x, z, NEED.tub - 0.3);
-        this.count("hotTubs");
-        return true;
-      }
-      case "playground": {
-        const [sx, sz] = this.at(x, z, yaw, -2.6, 0);
-        const [lx, lz] = this.at(x, z, yaw, 2.4, -0.6);
-        const swingPaint = C(["#3b6fb0", "#d12a2a", "#2a8a3a", "#e0b020"][Math.floor(r() * 4)]);
-        k.put(Q.swing, sx, sz, yaw, { paint: swingPaint });
-        this.box(sx, sz, 1.7, 0.2, yaw, 2.3);
-        for (const px of [-1.62, 1.62])
-          for (const pz of [-0.85, 0.85]) {
-            const [qx, qz] = this.at(sx, sz, yaw, px, pz);
-            addThinPole(qx, qz, 0.05);
-          }
-        for (const px of [-0.6, 0.6]) {
-          const [qx, qz] = this.at(sx, sz, yaw, px, 0);
-          this.seat("swing", qx, qz, yaw + Math.PI, 0.5, 0.46, Q.swing, sx, sz);
-        }
-        const slidePaint = C(["#e83a3a", "#f2c200", "#1f8fd1", "#2bb673"][Math.floor(r() * 4)]);
-        k.put(N.slideProto(slidePaint), lx, lz, yaw + Math.PI / 2);
-        this.box(lx, lz, 0.4, 1.6, yaw + Math.PI / 2, 1.6);
-        const [fx, fz] = this.at(x, z, yaw, 0.5, 3.4);
-        if (this.ok(fx, fz, 1.5, 1.5, 2)) {
-          k.put(Q.fort, fx, fz, yaw + Math.PI);
-          this.circle(fx, fz, 1.45, 0.7);
-          this.mark(fx, fz, 1.6);
-        }
-        const [px, pz] = this.at(x, z, yaw, -0.6, -2.4);
-        k.put(Q.pulkka, px, pz, r() * 6, { paint: C(["#d12a2a", "#1f5fd1", "#2bb673", "#ff8a00"][Math.floor(r() * 4)]) });
-        this.mark(x, z, NEED.playground - 0.5);
-        this.count("playgrounds");
-        return true;
-      }
-      case "snowman": {
-        k.kBegin(x, z);
-        k.put(P.snowman[Math.floor(r() * P.snowman.length)], x, z, yaw + (r() - 0.5));
-        this.circle(x, z, 0.45, 1.6);
-        k.kEnd("snowman", 0.5);
-        const [wx, wz] = this.at(x, z, yaw, 0.4, -1.8);
-        k.put(Q.wall, wx, wz, yaw + (r() - 0.5) * 0.4);
-        this.box(wx, wz, 1.65, 0.28, yaw, 0.7);
-        const [sx, sz] = this.at(x, z, yaw, 1.6, 0.6);
-        k.kBegin(sx, sz);
-        k.put(P.sledge, sx, sz, r() * 6, { paint: C(["#d12a2a", "#1f5fd1", "#2bb673", "#ff8a00"][Math.floor(r() * 4)]) });
-        k.kEnd("sledge", 0.5);
-        this.mark(x, z, NEED.snowman - 0.3);
-        this.count("snowmen");
-        return true;
-      }
+      case "barFire":
+        return this.fireVignette(v, x, z, yaw, theme);
+      case "tub":
+        return this.tubVignette(x, z, yaw);
+      case "playground":
+        return this.playgroundVignette(x, z, yaw);
+      case "snowman":
+        return this.snowmanVignette(x, z, yaw);
       case "picnic": {
         k.put(Q.picnic, x, z, yaw);
         this.box(x, z, 0.95, 0.85, yaw, 0.75);
@@ -780,24 +684,8 @@ class Dresser {
         this.count("recyclingPoints");
         return true;
       }
-      case "benches": {
-        for (const s of [-1, 1]) {
-          const [bx, bz] = this.at(x, z, yaw, s * 1.15, 0);
-          const by = yaw + (s < 0 ? Math.PI / 2 : -Math.PI / 2);
-          k.kBegin(bx, bz);
-          k.put(theme === "square" || theme === "bar" ? P.benchFur : P.bench, bx, bz, by);
-          this.box(bx, bz, 0.9, 0.3, by, 0.5);
-          k.kEnd("bench", 0.35, by, 0.85);
-        }
-        const [ix, iz] = this.at(x, z, yaw, 0, 1.4);
-        k.kBegin(ix, iz);
-        k.put(P.bin, ix, iz, yaw);
-        this.circle(ix, iz, 0.3, 1.0);
-        k.kEnd("bin", 0.3);
-        this.mark(x, z, NEED.benches);
-        this.count("benchPairs");
-        return true;
-      }
+      case "benches":
+        return this.benchesVignette(x, z, yaw, theme);
       case "wood": {
         k.put(r() < 0.5 ? Q.logs : Q.woodpile, x, z, yaw);
         this.box(x, z, 1.2, 0.35, yaw, 1.3);
@@ -805,21 +693,8 @@ class Dresser {
         this.count("woodStacks");
         return true;
       }
-      case "skiRack": {
-        k.kBegin(x, z);
-        k.put(P.skiRack[Math.floor(r() * P.skiRack.length)], x, z, yaw);
-        k.takeRack();
-        this.box(x, z, 1.6, 0.35, yaw, 1.25);
-        k.kEnd("rack", 0.4, yaw, 1.5);
-        const [sx, sz] = this.at(x, z, yaw, 2.1, 0.8);
-        if (this.ok(sx, sz, 0.5, 1.2, 1.5)) {
-          k.put(P.kickSled, sx, sz, yaw + Math.PI / 2 + (r() - 0.5) * 0.4);
-          k.takeable("kicksled", false);
-        }
-        this.mark(x, z, NEED.skiRack);
-        this.count("skiRacks");
-        return true;
-      }
+      case "skiRack":
+        return this.skiRackVignette(x, z, yaw);
       case "sleds": {
         for (const lx of [-0.45, 0.45]) {
           const [sx, sz] = this.at(x, z, yaw, lx, 0);
@@ -859,50 +734,217 @@ class Dresser {
         this.count("sledHills");
         return true;
       }
-      case "rink": {
-        if (!a) return false;
-        const ry = Math.atan2(a.ax, a.az) + Math.PI / 2;
-        // every board corner must be on free ground
-        for (const [lx, lz] of [
-          [-RINK_W / 2 - 0.8, -RINK_D / 2 - 0.8],
-          [RINK_W / 2 + 0.8, -RINK_D / 2 - 0.8],
-          [-RINK_W / 2 - 0.8, RINK_D / 2 + 0.8],
-          [RINK_W / 2 + 0.8, RINK_D / 2 + 0.8],
-          [0, RINK_D / 2 + 2],
-        ]) {
-          const [cx, cz] = this.at(x, z, ry, lx, lz);
-          if (!this.ok(cx, cz, 0.8)) return false;
-        }
-        k.put(Q.rink, x, z, ry, { dy: 0.01 });
-        for (const [lx, lz, hw, hd] of N.rinkBoards(RINK_W, RINK_D, RINK_GATE)) {
-          const [bx, bz] = this.at(x, z, ry, lx, lz);
-          this.box(bx, bz, hw, hd, ry, 0.6);
-        }
-        const [p0x, p0z] = this.at(x, z, ry, -RINK_W / 2 - 0.6, -RINK_D / 2 - 0.6);
-        const [p1x, p1z] = this.at(x, z, ry, RINK_W / 2 + 0.6, RINK_D / 2 + 0.6);
-        this.posts(
-          [
-            [p0x, p0z],
-            [p1x, p1z],
-          ],
-          true,
-        );
-        for (const s of [-1, 1]) {
-          const [bx, bz] = this.at(x, z, ry, s * 3.2, RINK_D / 2 + 1.6);
-          if (!this.ok(bx, bz, 1.0, 1.2, 1.5)) continue;
-          k.kBegin(bx, bz);
-          k.put(P.benchFur, bx, bz, ry + Math.PI);
-          this.box(bx, bz, 0.9, 0.3, ry + Math.PI, 0.5);
-          k.kEnd("bench", 0.35, ry + Math.PI, 0.85);
-        }
-        k.glow.add(x, z, 10, 0.22);
-        this.mark(x, z, NEED.rink);
-        this.count("rinks");
-        return true;
-      }
+      case "rink":
+        return this.rinkVignette(x, z, a);
       default:
         return this.vignette2(v, x, z, yaw, theme);
     }
+  }
+
+  private fireVignette(v: Vig, x: number, z: number, yaw: number, theme: Theme): boolean {
+    const k = this.k,
+      r = this.r,
+      Q = this.P2;
+    k.fire(x, z, r());
+    this.mark(x, z, 1.0);
+    const nS = v === "fire" ? 4 + Math.floor(r() * 2) : 0;
+    for (let i = 0; i < nS; i++) {
+      const ang = yaw + (i / nS) * Math.PI * 2 + 0.3;
+      const sx = x + Math.sin(ang) * 1.9,
+        sz = z + Math.cos(ang) * 1.9;
+      const face = Math.atan2(sx - x, sz - z);
+      const stool = i % 2 ? Q.stool1 : Q.stool0;
+      k.put(stool, sx, sz, face + r());
+      this.circle(sx, sz, 0.26, 0.5);
+      this.seat("stool", sx, sz, face, 0.47, 0.5, stool);
+    }
+    if (v === "barFire") {
+      for (let i = 0; i < 3; i++) {
+        const ang = yaw + (i / 3) * Math.PI * 2 + 0.5;
+        const bx = x + Math.sin(ang) * 2.4,
+          bz = z + Math.cos(ang) * 2.4;
+        k.put(Q.barrel, bx, bz, r() * 6);
+        this.circle(bx, bz, 0.4, 1.05);
+      }
+      this.lightPair(x, z, yaw + Math.PI / 2, 9, true);
+    } else if (r() < (theme === "cabin" ? 0.3 : 0.6)) {
+      const [wx, wz] = this.at(x, z, yaw, 0, -3.3);
+      if (this.ok(wx, wz, 1.1, ROAD_GAP, WALL_BAND - 1)) {
+        k.put(Q.logs, wx, wz, yaw);
+        this.box(wx, wz, 1.05, 0.3, yaw, 1.2);
+      }
+    }
+    this.mark(x, z, NEED[v] - 0.4);
+    this.count(v === "fire" ? "fireCircles" : "barFires");
+    return true;
+  }
+
+  private tubVignette(x: number, z: number, yaw: number): boolean {
+    const k = this.k,
+      r = this.r,
+      Q = this.P2;
+    k.put(Q.tub, x, z, yaw);
+    this.circle(x, z, 1.12, 0.95);
+    this.box(...this.at(x, z, yaw, 0, 1.35), 0.45, 0.25, yaw, 0.3);
+    for (let i = 0; i < 3; i++) {
+      const a = Math.PI / 3 + (i / 3) * Math.PI * 2;
+      const [sx, sz] = this.at(x, z, yaw, Math.sin(a) * 0.62, Math.cos(a) * 0.62);
+      this.seat("tub", sx, sz, yaw + a, 0.55, 0.5, Q.tub, x, z);
+    }
+    const gy = this.y(x, z);
+    k.chimneys.push(x, gy + 0.9, z);
+    k.glow.add(x, z, 3, 0.18);
+    const [lx, lz] = this.at(x, z, yaw, 1.6, 1.6);
+    k.put(Q.lantern, lx, lz, r() * 6);
+    this.circle(lx, lz, 0.4, 0.6);
+    k.glow.add(lx, lz, 2.2, 0.3);
+    const [sx, sz] = this.at(x, z, yaw, -1.5, 1.5);
+    k.put(Q.stool0, sx, sz, yaw);
+    this.circle(sx, sz, 0.26, 0.5);
+    this.seat("tubstool", sx, sz, yaw + Math.PI, 0.47, 0.5, Q.stool0);
+    this.mark(x, z, NEED.tub - 0.3);
+    this.count("hotTubs");
+    return true;
+  }
+
+  private playgroundVignette(x: number, z: number, yaw: number): boolean {
+    const k = this.k,
+      r = this.r,
+      Q = this.P2;
+    const [sx, sz] = this.at(x, z, yaw, -2.6, 0);
+    const [lx, lz] = this.at(x, z, yaw, 2.4, -0.6);
+    const swingPaint = C(["#3b6fb0", "#d12a2a", "#2a8a3a", "#e0b020"][Math.floor(r() * 4)]);
+    k.put(Q.swing, sx, sz, yaw, { paint: swingPaint });
+    this.box(sx, sz, 1.7, 0.2, yaw, 2.3);
+    for (const px of [-1.62, 1.62])
+      for (const pz of [-0.85, 0.85]) {
+        const [qx, qz] = this.at(sx, sz, yaw, px, pz);
+        addThinPole(qx, qz, 0.05);
+      }
+    for (const px of [-0.6, 0.6]) {
+      const [qx, qz] = this.at(sx, sz, yaw, px, 0);
+      this.seat("swing", qx, qz, yaw + Math.PI, 0.5, 0.46, Q.swing, sx, sz);
+    }
+    const slidePaint = C(["#e83a3a", "#f2c200", "#1f8fd1", "#2bb673"][Math.floor(r() * 4)]);
+    k.put(N.slideProto(slidePaint), lx, lz, yaw + Math.PI / 2);
+    this.box(lx, lz, 0.4, 1.6, yaw + Math.PI / 2, 1.6);
+    const [fx, fz] = this.at(x, z, yaw, 0.5, 3.4);
+    if (this.ok(fx, fz, 1.5, 1.5, 2)) {
+      k.put(Q.fort, fx, fz, yaw + Math.PI);
+      this.circle(fx, fz, 1.45, 0.7);
+      this.mark(fx, fz, 1.6);
+    }
+    const [px, pz] = this.at(x, z, yaw, -0.6, -2.4);
+    k.put(Q.pulkka, px, pz, r() * 6, { paint: C(["#d12a2a", "#1f5fd1", "#2bb673", "#ff8a00"][Math.floor(r() * 4)]) });
+    this.mark(x, z, NEED.playground - 0.5);
+    this.count("playgrounds");
+    return true;
+  }
+
+  private snowmanVignette(x: number, z: number, yaw: number): boolean {
+    const k = this.k,
+      r = this.r,
+      P = this.k.P,
+      Q = this.P2;
+    k.kBegin(x, z);
+    k.put(P.snowman[Math.floor(r() * P.snowman.length)], x, z, yaw + (r() - 0.5));
+    this.circle(x, z, 0.45, 1.6);
+    k.kEnd("snowman", 0.5);
+    const [wx, wz] = this.at(x, z, yaw, 0.4, -1.8);
+    k.put(Q.wall, wx, wz, yaw + (r() - 0.5) * 0.4);
+    this.box(wx, wz, 1.65, 0.28, yaw, 0.7);
+    const [sx, sz] = this.at(x, z, yaw, 1.6, 0.6);
+    k.kBegin(sx, sz);
+    k.put(P.sledge, sx, sz, r() * 6, { paint: C(["#d12a2a", "#1f5fd1", "#2bb673", "#ff8a00"][Math.floor(r() * 4)]) });
+    k.kEnd("sledge", 0.5);
+    this.mark(x, z, NEED.snowman - 0.3);
+    this.count("snowmen");
+    return true;
+  }
+
+  private benchesVignette(x: number, z: number, yaw: number, theme: Theme): boolean {
+    const k = this.k,
+      P = this.k.P;
+    for (const s of [-1, 1]) {
+      const [bx, bz] = this.at(x, z, yaw, s * 1.15, 0);
+      const by = yaw + (s < 0 ? Math.PI / 2 : -Math.PI / 2);
+      k.kBegin(bx, bz);
+      k.put(theme === "square" || theme === "bar" ? P.benchFur : P.bench, bx, bz, by);
+      this.box(bx, bz, 0.9, 0.3, by, 0.5);
+      k.kEnd("bench", 0.35, by, 0.85);
+    }
+    const [ix, iz] = this.at(x, z, yaw, 0, 1.4);
+    k.kBegin(ix, iz);
+    k.put(P.bin, ix, iz, yaw);
+    this.circle(ix, iz, 0.3, 1.0);
+    k.kEnd("bin", 0.3);
+    this.mark(x, z, NEED.benches);
+    this.count("benchPairs");
+    return true;
+  }
+
+  private skiRackVignette(x: number, z: number, yaw: number): boolean {
+    const k = this.k,
+      r = this.r,
+      P = this.k.P;
+    k.kBegin(x, z);
+    k.put(P.skiRack[Math.floor(r() * P.skiRack.length)], x, z, yaw);
+    k.takeRack();
+    this.box(x, z, 1.6, 0.35, yaw, 1.25);
+    k.kEnd("rack", 0.4, yaw, 1.5);
+    const [sx, sz] = this.at(x, z, yaw, 2.1, 0.8);
+    if (this.ok(sx, sz, 0.5, 1.2, 1.5)) {
+      k.put(P.kickSled, sx, sz, yaw + Math.PI / 2 + (r() - 0.5) * 0.4);
+      k.takeable("kicksled", false);
+    }
+    this.mark(x, z, NEED.skiRack);
+    this.count("skiRacks");
+    return true;
+  }
+
+  private rinkVignette(x: number, z: number, a: Area | null): boolean {
+    const k = this.k,
+      P = this.k.P,
+      Q = this.P2;
+    if (!a) return false;
+    const ry = Math.atan2(a.ax, a.az) + Math.PI / 2;
+    // every board corner must be on free ground
+    for (const [lx, lz] of [
+      [-RINK_W / 2 - 0.8, -RINK_D / 2 - 0.8],
+      [RINK_W / 2 + 0.8, -RINK_D / 2 - 0.8],
+      [-RINK_W / 2 - 0.8, RINK_D / 2 + 0.8],
+      [RINK_W / 2 + 0.8, RINK_D / 2 + 0.8],
+      [0, RINK_D / 2 + 2],
+    ]) {
+      const [cx, cz] = this.at(x, z, ry, lx, lz);
+      if (!this.ok(cx, cz, 0.8)) return false;
+    }
+    k.put(Q.rink, x, z, ry, { dy: 0.01 });
+    for (const [lx, lz, hw, hd] of N.rinkBoards(RINK_W, RINK_D, RINK_GATE)) {
+      const [bx, bz] = this.at(x, z, ry, lx, lz);
+      this.box(bx, bz, hw, hd, ry, 0.6);
+    }
+    const [p0x, p0z] = this.at(x, z, ry, -RINK_W / 2 - 0.6, -RINK_D / 2 - 0.6);
+    const [p1x, p1z] = this.at(x, z, ry, RINK_W / 2 + 0.6, RINK_D / 2 + 0.6);
+    this.posts(
+      [
+        [p0x, p0z],
+        [p1x, p1z],
+      ],
+      true,
+    );
+    for (const s of [-1, 1]) {
+      const [bx, bz] = this.at(x, z, ry, s * 3.2, RINK_D / 2 + 1.6);
+      if (!this.ok(bx, bz, 1.0, 1.2, 1.5)) continue;
+      k.kBegin(bx, bz);
+      k.put(P.benchFur, bx, bz, ry + Math.PI);
+      this.box(bx, bz, 0.9, 0.3, ry + Math.PI, 0.5);
+      k.kEnd("bench", 0.35, ry + Math.PI, 0.85);
+    }
+    k.glow.add(x, z, 10, 0.22);
+    this.mark(x, z, NEED.rink);
+    this.count("rinks");
+    return true;
   }
 
   private boardFacing(x: number, z: number, open: number): number {
@@ -1023,32 +1065,8 @@ class Dresser {
         this.count("clothesDryers");
         return true;
       }
-      case "shovel": {
-        k.put(P.snowPile, x, z, r() * 6, { s: 1.0, dy: -0.1, layer: "bank" });
-        const [sx, sz] = this.at(x, z, yaw, 0.2, 1.3);
-        k.put(N.shovelProto(Math.floor(r() * 4)), sx, sz, yaw + Math.PI + (r() - 0.5) * 0.5);
-        this.mark(x, z, 1.9);
-        const d = this.nearestDoor(x, z, 18);
-        if (d) {
-          const tx = d.x + d.nx * 1.5,
-            tz = d.z + d.nz * 1.5,
-            len = Math.hypot(tx - x, tz - z);
-          const ux = (tx - x) / len,
-            uz = (tz - z) / len;
-          let n = 0;
-          for (let s = 2.4; s < len - 1 && n < 10; s += 2.2)
-            for (const side of [-1, 1]) {
-              const px = x + ux * s - uz * side * 0.95,
-                pz = z + uz * s + ux * side * 0.95;
-              if (!this.ok(px, pz, 0.3, PATH_GAP, 1.0)) continue;
-              k.put(this.P2.bank0, px, pz, Math.atan2(uz, -ux), { s: 0.6, dy: -0.04, layer: "bank" });
-              this.mark(px, pz, 0.5);
-              n++;
-            }
-        }
-        this.count("shovelHeaps");
-        return true;
-      }
+      case "shovel":
+        return this.shovelVignette(x, z, yaw);
       case "igloo": {
         k.put(Q.igloo, x, z, yaw);
         this.circle(x, z, 1.35, 1.3);
@@ -1110,52 +1128,12 @@ class Dresser {
         this.count("heaps");
         return true;
       }
-      case "snowFamily": {
-        for (const [lx, lz, s] of [
-          [-0.95, 0, 1],
-          [0.35, 0.25, 0.8],
-          [1.25, 0.5, 0.55],
-        ] as const) {
-          const [sx, sz] = this.at(x, z, yaw, lx, lz);
-          k.kBegin(sx, sz);
-          k.put(P.snowman[Math.floor(r() * P.snowman.length)], sx, sz, yaw + (r() - 0.5) * 0.6, { s });
-          this.circle(sx, sz, 0.45 * s, 1.6 * s);
-          k.kEnd("snowman", 0.5 * s);
-        }
-        const [px, pz] = this.at(x, z, yaw, 0.2, -1.4);
-        k.put(Q.pulkka, px, pz, yaw + 1.2, { paint: this.paintPick() });
-        this.mark(x, z, NEED.snowFamily - 0.3);
-        this.count("snowFamilies");
-        return true;
-      }
-      case "kiosk": {
-        for (let i = 0; i + 1 < this.kiosks.length; i += 2) if (Math.hypot(this.kiosks[i] - x, this.kiosks[i + 1] - z) < 90) return false;
-        if (this.kiosks.length >= 16) return false;
-        const id = (this.kiosks.length / 2) % KIOSK_SIGNS.length;
-        k.put(N.kioskProto(id + 11), x, z, yaw);
-        const sunk = this.lastSink;
-        this.box(x, z, 1.25, 1.05, yaw, 2.7);
-        const [sx, sz] = this.at(x, z, yaw, 0, 1.06);
-        k.sign("kiosk" + id, 1.9, 0.4, sx, sz, this.y(x, z) + sunk + 2.3, yaw);
-        k.glow.add(...this.at(x, z, yaw, 0, 1.6), 3, 0.12);
-        this.kiosks.push(x, z);
-        this.mark(x, z, NEED.kiosk - 0.2);
-        this.count("kiosks");
-        return true;
-      }
-      case "sledgePile": {
-        for (let i = 0; i < 3; i++) k.put(Q.pulkka, ...this.at(x, z, yaw, -0.4, 0), yaw + (r() - 0.5) * 0.3, { dy: i * 0.15, paint: this.paintPick() });
-        for (const lx of [0.45, 0.95]) {
-          const [sx, sz] = this.at(x, z, yaw, lx, 0.1);
-          k.kBegin(sx, sz);
-          k.put(P.sledge, sx, sz, yaw + (r() - 0.5) * 0.3, { paint: this.paintPick() });
-          k.kEnd("sledge", 0.5);
-        }
-        this.circle(...this.at(x, z, yaw, -0.4, 0), 0.5, 0.5);
-        this.mark(x, z, NEED.sledgePile - 0.2);
-        this.count("sledgePiles");
-        return true;
-      }
+      case "snowFamily":
+        return this.snowFamilyVignette(x, z, yaw);
+      case "kiosk":
+        return this.kioskVignette(x, z, yaw);
+      case "sledgePile":
+        return this.sledgePileVignette(x, z, yaw);
       case "mound": {
         k.put(P.snowPile, x, z, r() * 6, { s: 2.1, dy: -0.15, layer: "bank" });
         const [px, pz] = this.at(x, z, yaw, 0, 3.6);
@@ -1164,28 +1142,8 @@ class Dresser {
         this.count("slideMounds");
         return true;
       }
-      case "picnicZone": {
-        for (const lx of [-1.4, 1.4]) {
-          const [tx, tz] = this.at(x, z, yaw, lx, 0);
-          k.put(Q.picnic, tx, tz, yaw);
-          this.box(tx, tz, 0.95, 0.85, yaw, 0.75);
-          for (const [lz, f] of [
-            [0.66, 0],
-            [-0.66, Math.PI],
-          ] as const) {
-            const [sx, sz] = this.at(tx, tz, yaw, 0, lz);
-            this.seat("picnic", sx, sz, yaw + f, 0.55, 1.8, Q.picnic, tx, tz);
-          }
-        }
-        const [ix, iz] = this.at(x, z, yaw, 0, 1.8);
-        k.kBegin(ix, iz);
-        k.put(P.bin, ix, iz, yaw);
-        this.circle(ix, iz, 0.3, 1.0);
-        k.kEnd("bin", 0.3);
-        this.mark(x, z, NEED.picnicZone - 0.3);
-        this.count("picnicZones");
-        return true;
-      }
+      case "picnicZone":
+        return this.picnicZoneVignette(x, z, yaw);
       case "sculpture": {
         k.put(r() < 0.5 ? Q.bear : Q.deer, x, z, yaw);
         this.circle(x, z, 0.8, 2.0);
@@ -1196,6 +1154,120 @@ class Dresser {
     }
     void theme;
     return false;
+  }
+
+  private shovelVignette(x: number, z: number, yaw: number): boolean {
+    const k = this.k,
+      r = this.r,
+      P = this.k.P;
+    k.put(P.snowPile, x, z, r() * 6, { s: 1.0, dy: -0.1, layer: "bank" });
+    const [sx, sz] = this.at(x, z, yaw, 0.2, 1.3);
+    k.put(N.shovelProto(Math.floor(r() * 4)), sx, sz, yaw + Math.PI + (r() - 0.5) * 0.5);
+    this.mark(x, z, 1.9);
+    const d = this.nearestDoor(x, z, 18);
+    if (d) {
+      const tx = d.x + d.nx * 1.5,
+        tz = d.z + d.nz * 1.5,
+        len = Math.hypot(tx - x, tz - z);
+      const ux = (tx - x) / len,
+        uz = (tz - z) / len;
+      let n = 0;
+      for (let s = 2.4; s < len - 1 && n < 10; s += 2.2)
+        for (const side of [-1, 1]) {
+          const px = x + ux * s - uz * side * 0.95,
+            pz = z + uz * s + ux * side * 0.95;
+          if (!this.ok(px, pz, 0.3, PATH_GAP, 1.0)) continue;
+          k.put(this.P2.bank0, px, pz, Math.atan2(uz, -ux), { s: 0.6, dy: -0.04, layer: "bank" });
+          this.mark(px, pz, 0.5);
+          n++;
+        }
+    }
+    this.count("shovelHeaps");
+    return true;
+  }
+
+  private snowFamilyVignette(x: number, z: number, yaw: number): boolean {
+    const k = this.k,
+      r = this.r,
+      P = this.k.P,
+      Q = this.P2;
+    for (const [lx, lz, s] of [
+      [-0.95, 0, 1],
+      [0.35, 0.25, 0.8],
+      [1.25, 0.5, 0.55],
+    ] as const) {
+      const [sx, sz] = this.at(x, z, yaw, lx, lz);
+      k.kBegin(sx, sz);
+      k.put(P.snowman[Math.floor(r() * P.snowman.length)], sx, sz, yaw + (r() - 0.5) * 0.6, { s });
+      this.circle(sx, sz, 0.45 * s, 1.6 * s);
+      k.kEnd("snowman", 0.5 * s);
+    }
+    const [px, pz] = this.at(x, z, yaw, 0.2, -1.4);
+    k.put(Q.pulkka, px, pz, yaw + 1.2, { paint: this.paintPick() });
+    this.mark(x, z, NEED.snowFamily - 0.3);
+    this.count("snowFamilies");
+    return true;
+  }
+
+  private kioskVignette(x: number, z: number, yaw: number): boolean {
+    const k = this.k;
+    for (let i = 0; i + 1 < this.kiosks.length; i += 2) if (Math.hypot(this.kiosks[i] - x, this.kiosks[i + 1] - z) < 90) return false;
+    if (this.kiosks.length >= 16) return false;
+    const id = (this.kiosks.length / 2) % KIOSK_SIGNS.length;
+    k.put(N.kioskProto(id + 11), x, z, yaw);
+    const sunk = this.lastSink;
+    this.box(x, z, 1.25, 1.05, yaw, 2.7);
+    const [sx, sz] = this.at(x, z, yaw, 0, 1.06);
+    k.sign("kiosk" + id, 1.9, 0.4, sx, sz, this.y(x, z) + sunk + 2.3, yaw);
+    k.glow.add(...this.at(x, z, yaw, 0, 1.6), 3, 0.12);
+    this.kiosks.push(x, z);
+    this.mark(x, z, NEED.kiosk - 0.2);
+    this.count("kiosks");
+    return true;
+  }
+
+  private sledgePileVignette(x: number, z: number, yaw: number): boolean {
+    const k = this.k,
+      r = this.r,
+      P = this.k.P,
+      Q = this.P2;
+    for (let i = 0; i < 3; i++) k.put(Q.pulkka, ...this.at(x, z, yaw, -0.4, 0), yaw + (r() - 0.5) * 0.3, { dy: i * 0.15, paint: this.paintPick() });
+    for (const lx of [0.45, 0.95]) {
+      const [sx, sz] = this.at(x, z, yaw, lx, 0.1);
+      k.kBegin(sx, sz);
+      k.put(P.sledge, sx, sz, yaw + (r() - 0.5) * 0.3, { paint: this.paintPick() });
+      k.kEnd("sledge", 0.5);
+    }
+    this.circle(...this.at(x, z, yaw, -0.4, 0), 0.5, 0.5);
+    this.mark(x, z, NEED.sledgePile - 0.2);
+    this.count("sledgePiles");
+    return true;
+  }
+
+  private picnicZoneVignette(x: number, z: number, yaw: number): boolean {
+    const k = this.k,
+      P = this.k.P,
+      Q = this.P2;
+    for (const lx of [-1.4, 1.4]) {
+      const [tx, tz] = this.at(x, z, yaw, lx, 0);
+      k.put(Q.picnic, tx, tz, yaw);
+      this.box(tx, tz, 0.95, 0.85, yaw, 0.75);
+      for (const [lz, f] of [
+        [0.66, 0],
+        [-0.66, Math.PI],
+      ] as const) {
+        const [sx, sz] = this.at(tx, tz, yaw, 0, lz);
+        this.seat("picnic", sx, sz, yaw + f, 0.55, 1.8, Q.picnic, tx, tz);
+      }
+    }
+    const [ix, iz] = this.at(x, z, yaw, 0, 1.8);
+    k.kBegin(ix, iz);
+    k.put(P.bin, ix, iz, yaw);
+    this.circle(ix, iz, 0.3, 1.0);
+    k.kEnd("bin", 0.3);
+    this.mark(x, z, NEED.picnicZone - 0.3);
+    this.count("picnicZones");
+    return true;
   }
 
   private inCentre(x: number, z: number): boolean {
@@ -1632,13 +1704,48 @@ class Dresser {
       r = this.r,
       g = a.grid;
     const inArea = new Set(a.cells);
-    const cellOf = (x: number, z: number) => {
-      const i = Math.floor((x - g.x0) / CELL),
-        j = Math.floor((z - g.z0) / CELL);
-      return i < 0 || j < 0 || i >= g.nx || j >= g.nz ? -1 : j * g.nx + i;
-    };
+    const cand = this.carCandidates(a);
+    if (cand.length < 4) return 0;
+    const isHotel = theme === "hotel";
+    const parked: [number, number][] = [];
+    let n = 0,
+      run = 0;
+    const max = 4;
+    const d0 = cand[0];
+    cand.sort((p, q) => p.x * d0.dx + p.z * d0.dz - (q.x * d0.dx + q.z * d0.dz));
+    for (const c of cand) {
+      if (n >= max) break;
+      if (parked.some(([px, pz]) => Math.hypot(px - c.x, pz - c.z) < 2.75)) continue;
+      const yaw = Math.atan2(c.nx, c.nz);
+      const fit = this.carSlotFits(c, g, inArea, yaw);
+      if (!fit) {
+        run = 0;
+        continue;
+      }
+      run++;
+      k.parkingBays.push({ x: c.x, z: c.z, dx: c.dx, dz: c.dz, nx: c.nx, nz: c.nz });
+      this.addPad(c);
+      takeSpot(c.x, c.z, Math.hypot(PAD_HW, PAD_HL));
+      parked.push([c.x, c.z]);
+      if (run % 2 === 0) this.carHeater(c, yaw);
+      if (r() < 0.4) {
+        this.parkCar(c, yaw, isHotel);
+        n++;
+      }
+      k.occ.add(c.x, c.z, 1.5);
+    }
+    if (!n) return 0;
+    this.carRowPile(parked, cand);
+    this.count("carParks");
+    this.count("carParkCars", n);
+    return n;
+  }
+
+  private carCandidates(a: Area): CarCand[] {
+    const k = this.k,
+      g = a.grid;
     const roads = k.f.roads;
-    const cand: { x: number; z: number; owner: number; dx: number; dz: number; nx: number; nz: number }[] = [];
+    const cand: CarCand[] = [];
     for (const c of a.cells) {
       const e = g.dR[c];
       if (e < 2.0 || e > 3.6) continue;
@@ -1658,113 +1765,109 @@ class Dresser {
         bz = z + nz * (2.7 - rd.edge);
       cand.push({ x: bx, z: bz, owner: rd.owner, dx: rd.dx, dz: rd.dz, nx, nz });
     }
-    if (cand.length < 4) return 0;
-    const isHotel = theme === "hotel";
-    const C2 = k.cars;
-    const parked: [number, number][] = [];
-    let n = 0,
-      run = 0;
-    const max = 4;
-    const d0 = cand[0];
-    cand.sort((p, q) => p.x * d0.dx + p.z * d0.dz - (q.x * d0.dx + q.z * d0.dz));
-    for (const c of cand) {
-      if (n >= max) break;
-      if (parked.some(([px, pz]) => Math.hypot(px - c.x, pz - c.z) < 2.75)) continue;
-      // the whole footprint must be in this empty area, off roads, clear of doors and buildings
-      let fit =
-        !k.occ.hit(c.x, c.z, 1.4) &&
-        !k.q.obstacleNear(c.x, c.z, 1.3) &&
-        !k.q.pisteAt(c.x, c.z) &&
-        !k.q.onXc(c.x, c.z, 3) &&
-        !this.onDoorLine(c.x, c.z, 1.2, 1.5) &&
-        !this.ko.hit(c.x, c.z, 1.4);
-      for (const [lx, lz] of [
-        [-1.05, -2.3],
-        [1.05, -2.3],
-        [-1.05, 2.3],
-        [1.05, 2.3],
-        [0, 0],
-      ]) {
-        if (!fit) break;
-        const px = c.x + c.dx * lx + c.nx * lz,
-          pz = c.z + c.dz * lx + c.nz * lz;
-        const cc = cellOf(px, pz);
-        if (lz > -2 && (cc < 0 || !inArea.has(cc))) fit = false;
-        else if (k.q.nearBuilding(px, pz, 0.8)) fit = false;
-        else {
-          const rd = k.q.nearestRoad(px, pz, c.owner);
-          if (rd && rd.edge < 1.2) fit = false;
-          if (k.q.isOnRoad(px, pz) && lz > -2) fit = false;
-        }
+    return cand;
+  }
+
+  private carSlotFits(c: CarCand, g: Grid, inArea: Set<number>, yaw: number): boolean {
+    const k = this.k;
+    const cellOf = (x: number, z: number) => {
+      const i = Math.floor((x - g.x0) / CELL),
+        j = Math.floor((z - g.z0) / CELL);
+      return i < 0 || j < 0 || i >= g.nx || j >= g.nz ? -1 : j * g.nx + i;
+    };
+    // the whole footprint must be in this empty area, off roads, clear of doors and buildings
+    let fit =
+      !k.occ.hit(c.x, c.z, 1.4) &&
+      !k.q.obstacleNear(c.x, c.z, 1.3) &&
+      !k.q.pisteAt(c.x, c.z) &&
+      !k.q.onXc(c.x, c.z, 3) &&
+      !this.onDoorLine(c.x, c.z, 1.2, 1.5) &&
+      !this.ko.hit(c.x, c.z, 1.4);
+    for (const [lx, lz] of [
+      [-1.05, -2.3],
+      [1.05, -2.3],
+      [-1.05, 2.3],
+      [1.05, 2.3],
+      [0, 0],
+    ]) {
+      if (!fit) break;
+      const px = c.x + c.dx * lx + c.nx * lz,
+        pz = c.z + c.dz * lx + c.nz * lz;
+      const cc = cellOf(px, pz);
+      if (lz > -2 && (cc < 0 || !inArea.has(cc))) fit = false;
+      else if (k.q.nearBuilding(px, pz, 0.8)) fit = false;
+      else {
+        const rd = k.q.nearestRoad(px, pz, c.owner);
+        if (rd && rd.edge < 1.2) fit = false;
+        if (k.q.isOnRoad(px, pz) && lz > -2) fit = false;
       }
-      const yaw = Math.atan2(c.nx, c.nz);
-      if (fit && k.keep.hitBox(c.x, c.z, yaw, PAD_HW, PAD_HL)) fit = false;
-      if (fit) {
-        let lo = Infinity,
-          hi = -Infinity;
-        for (const [lx, lz] of [
-          [-PAD_HW, -PAD_HL],
-          [PAD_HW, -PAD_HL],
-          [-PAD_HW, PAD_HL],
-          [PAD_HW, PAD_HL],
-        ]) {
-          const h = this.y(c.x + c.dx * lx + c.nx * lz, c.z + c.dz * lx + c.nz * lz);
-          lo = Math.min(lo, h);
-          hi = Math.max(hi, h);
-        }
-        if (hi - lo > PAD_MAX_DROP) fit = false;
-      }
-      if (!fit) {
-        run = 0;
-        continue;
-      }
-      run++;
-      k.parkingBays.push({ x: c.x, z: c.z, dx: c.dx, dz: c.dz, nx: c.nx, nz: c.nz });
-      this.addPad(c);
-      takeSpot(c.x, c.z, Math.hypot(PAD_HW, PAD_HL));
-      parked.push([c.x, c.z]);
-      if (run % 2 === 0) {
-        const px = c.x + c.nx * 2.75 + c.dx * 1.35,
-          pz = c.z + c.nz * 2.75 + c.dz * 1.35;
-        if (!k.q.nearBuilding(px, pz, 0.3) && !k.occ.hit(px, pz, 0.2)) {
-          k.kBegin(px, pz);
-          k.put(k.P.heaterPost, px, pz, yaw + Math.PI);
-          k.kEnd("heater", 0.15);
-        }
-      }
-      if (r() < 0.4) {
-        const paint = C(C2.colors[Math.floor(r() * C2.colors.length)]);
-        const kr = r();
-        const kind = kr < 0.1 ? "van" : kr < 0.17 ? "pickup" : "car";
-        let pc = paint;
-        if (kind === "car") {
-          const w = isHotel ? C2.styleWHotel : C2.styleW;
-          const u = r();
-          const style = Math.max(
-            0,
-            w.findIndex((q) => u < q),
-          );
-          const er = r();
-          const extra = er < (isHotel ? 0.6 : 0.35) ? 0 : er < 0.8 ? 1 : 2;
-          const base = isHotel && style === 3 ? C2.rental[Math.floor(r() * C2.rental.length)] : "#" + paint.getHexString();
-          pc = C(paintForVariant(base, style + N_CAR_STYLES * extra));
-        }
-        const sh = kind === "car" ? vehicleShape("car", carVariant("#" + pc.getHexString())) : vehicleShape(kind, 1);
-        const back = Math.max(0, sh.foot![2] - 2.35);
-        const px = c.x + c.nx * back,
-          pz = c.z + c.nz * back;
-        k.put(k.P.car(kind, pc), px, pz, yaw + (r() - 0.5) * 0.1, { paint: pc, dy: C2.padDeck });
-        k.takeable(kind, true);
-        const parkH = kind === "van" ? 2.0 : kind === "pickup" ? 1.85 : 1.45;
-        const parkCk = kind === "van" ? 2 : kind === "pickup" ? 3 : 1;
-        k.q.addBox(px, pz, 0.95, 2.3, yaw, parkH, parkCk);
-        k.avoid.push(c.x, c.z, 3);
-        k.count(kind === "van" ? "vans" : kind === "pickup" ? "pickups" : "cars");
-        n++;
-      }
-      k.occ.add(c.x, c.z, 1.5);
     }
-    if (!n) return 0;
+    if (fit && k.keep.hitBox(c.x, c.z, yaw, PAD_HW, PAD_HL)) fit = false;
+    if (fit) {
+      let lo = Infinity,
+        hi = -Infinity;
+      for (const [lx, lz] of [
+        [-PAD_HW, -PAD_HL],
+        [PAD_HW, -PAD_HL],
+        [-PAD_HW, PAD_HL],
+        [PAD_HW, PAD_HL],
+      ]) {
+        const h = this.y(c.x + c.dx * lx + c.nx * lz, c.z + c.dz * lx + c.nz * lz);
+        lo = Math.min(lo, h);
+        hi = Math.max(hi, h);
+      }
+      if (hi - lo > PAD_MAX_DROP) fit = false;
+    }
+    return fit;
+  }
+
+  private carHeater(c: CarCand, yaw: number): void {
+    const k = this.k;
+    const px = c.x + c.nx * 2.75 + c.dx * 1.35,
+      pz = c.z + c.nz * 2.75 + c.dz * 1.35;
+    if (!k.q.nearBuilding(px, pz, 0.3) && !k.occ.hit(px, pz, 0.2)) {
+      k.kBegin(px, pz);
+      k.put(k.P.heaterPost, px, pz, yaw + Math.PI);
+      k.kEnd("heater", 0.15);
+    }
+  }
+
+  private parkCar(c: CarCand, yaw: number, isHotel: boolean): void {
+    const k = this.k,
+      r = this.r,
+      C2 = k.cars;
+    const paint = C(C2.colors[Math.floor(r() * C2.colors.length)]);
+    const kr = r();
+    const kind = kr < 0.1 ? "van" : kr < 0.17 ? "pickup" : "car";
+    let pc = paint;
+    if (kind === "car") {
+      const w = isHotel ? C2.styleWHotel : C2.styleW;
+      const u = r();
+      const style = Math.max(
+        0,
+        w.findIndex((q) => u < q),
+      );
+      const er = r();
+      const extra = er < (isHotel ? 0.6 : 0.35) ? 0 : er < 0.8 ? 1 : 2;
+      const base = isHotel && style === 3 ? C2.rental[Math.floor(r() * C2.rental.length)] : "#" + paint.getHexString();
+      pc = C(paintForVariant(base, style + N_CAR_STYLES * extra));
+    }
+    const sh = kind === "car" ? vehicleShape("car", carVariant("#" + pc.getHexString())) : vehicleShape(kind, 1);
+    const back = Math.max(0, sh.foot![2] - 2.35);
+    const px = c.x + c.nx * back,
+      pz = c.z + c.nz * back;
+    k.put(k.P.car(kind, pc), px, pz, yaw + (r() - 0.5) * 0.1, { paint: pc, dy: C2.padDeck });
+    k.takeable(kind, true);
+    const parkH = kind === "van" ? 2.0 : kind === "pickup" ? 1.85 : 1.45;
+    const parkCk = kind === "van" ? 2 : kind === "pickup" ? 3 : 1;
+    k.q.addBox(px, pz, 0.95, 2.3, yaw, parkH, parkCk);
+    k.avoid.push(c.x, c.z, 3);
+    k.count(kind === "van" ? "vans" : kind === "pickup" ? "pickups" : "cars");
+  }
+
+  private carRowPile(parked: [number, number][], cand: CarCand[]): void {
+    const k = this.k,
+      r = this.r;
     const [ex, ez] = parked[parked.length - 1];
     const e = cand.find((c) => c.x === ex && c.z === ez)!;
     const px = ex + e.dx * 4.2 + e.nx * 1.0,
@@ -1775,11 +1878,10 @@ class Dresser {
       this.mark(px, pz, 1.9 * s);
       this.count("ploughPiles");
     }
-    this.count("carParks");
-    this.count("carParkCars", n);
-    return n;
   }
 }
+
+type CarCand = { x: number; z: number; owner: number; dx: number; dz: number; nx: number; nz: number };
 
 const RINK_W = 16,
   RINK_D = 10,

@@ -51,11 +51,10 @@ interface AmbientIn {
   windZ: number;
 }
 
-export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, active: boolean): void {
-  const sea = seasonFrame(wallMs, dt);
-  wx.season = sea;
-  const now = worldNow(s, wallMs);
-  wx.now = now;
+type LiveWx = ReturnType<typeof eventAt>;
+type SeasonFrame = ReturnType<typeof seasonFrame>;
+
+function applyUrlForce(now: number): void {
   if (!urlChecked && typeof location !== "undefined") {
     urlChecked = true;
     const q = new URLSearchParams(location.search);
@@ -63,6 +62,9 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
     if (k === "calm") calm = true;
     else if (k === "blizzard" || k === "cold" || k === "bluebird" || k === "powder") forceWx(k, now, q.has("wxlead") ? Number(q.get("wxlead")) : undefined);
   }
+}
+
+function mountDebug(): void {
   if (!debugMounted && typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug"))) {
     debugMounted = true;
     Object.assign(window, {
@@ -91,28 +93,9 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
       },
     });
   }
-  const day = Math.floor(now / 1440) + 1;
-  if (day !== lastDay) {
-    lastDay = day;
-    wx.today = forecastLine(day, sea.id);
-    wx.tomorrow = forecastLine(day + 1, sea.id);
-  }
-  const live = !calm ? eventAt(now, sea.id, forced) : null;
-  const kind = live ? (live.phase === "powder" ? "powder" : live.phase === "warning" ? null : live.ev.kind) : null;
-  wx.ev = live?.ev ?? null;
-  wx.phase = live?.phase ?? null;
-  wx.kind = kind;
-  wx.k = live ? (live.phase === "powder" ? live.k : live.k) : 0;
-  const k = kind && kind !== "powder" ? wx.k : 0;
-  const hour = (((now % 1440) + 1440) % 1440) / 60;
+}
 
-  let temp = baseTemp(now, sea.id);
-  if (liveWx.data && liveWx.blend > 0) temp = lerp(temp, liveWx.data.tempC, liveWx.blend);
-  if (kind === "cold") temp = lerp(temp, -30 - 3 * Math.cos(((hour - 14) / 24) * Math.PI * 2), k);
-  if (kind === "blizzard") temp = lerp(temp, -7, k);
-  if (kind === "bluebird") temp = lerp(temp, -11 + 3 * sm((hour - 10) / 4), k);
-  wx.tempC = temp;
-
+function blendAmbient(w: AmbientIn, kind: WxKind | "powder" | null, k: number, live: LiveWx, now: number): void {
   if (kind === "blizzard") {
     w.snow = lerp(w.snow, 1, k);
     w.cloud = lerp(w.cloud, 1, k);
@@ -140,9 +123,9 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
     w.cloud = lerp(w.cloud, 0.9, t);
     w.snow = lerp(w.snow, 0.35, t * t);
   }
-  wx.windMs = Math.hypot(w.windX, w.windZ);
-  if (wx.windMs > 1e-3) (wx.windX = w.windX / wx.windMs), (wx.windZ = w.windZ / wx.windMs);
+}
 
+function setDerived(sea: SeasonFrame, w: AmbientIn, live: LiveWx, kind: WxKind | "powder" | null, k: number, now: number, hour: number, temp: number): void {
   wx.daylight = Math.max(kind === "bluebird" ? k : 0, Math.min(1, sea.daylight * 1.6) * (1 - w.cloud * 0.55));
   wx.dayLen = sea.daylight;
   wx.sunNoon = sea.sun.noon;
@@ -173,15 +156,16 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   wx.carFrost = kind === "cold" ? 1 + 4 * k : 1;
   wx.windGain = 1 + 3.2 * (kind === "blizzard" ? k : 0) - 0.7 * (kind === "cold" ? k : 0);
   wx.squeak = kind === "cold" ? k > 0.3 : temp < -22;
+}
 
+function tickBattery(s: SimState, dt: number, temp: number): void {
   const outside = !s.interior && s.player.mode !== "inside";
-  if (active) {
-    if (outside && temp < -20) wx.battery = Math.max(0, wx.battery - dt * (-temp - 18) * 0.012);
-    else if (!outside) wx.battery = Math.min(100, wx.battery + dt * 0.6);
-    else if (wx.battery < 5) wx.battery += dt * 0.05;
-  }
+  if (outside && temp < -20) wx.battery = Math.max(0, wx.battery - dt * (-temp - 18) * 0.012);
+  else if (!outside) wx.battery = Math.min(100, wx.battery + dt * 0.6);
+  else if (wx.battery < 5) wx.battery += dt * 0.05;
+}
 
-  if (!active) return;
+function announce(s: SimState, live: LiveWx, kind: WxKind | "powder" | null, now: number): void {
   if (live && live.phase === "warning" && live.ev.kind === "blizzard") {
     const left = live.ev.start - now;
     const step = left <= 10 ? "10" : left <= WARN_LEAD ? "30" : "";
@@ -210,6 +194,46 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
       s.events.push({ text: t, kind: kind === "blizzard" ? "bad" : "good" });
     }
   }
+}
+
+export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, active: boolean): void {
+  const sea = seasonFrame(wallMs, dt);
+  wx.season = sea;
+  const now = worldNow(s, wallMs);
+  wx.now = now;
+  applyUrlForce(now);
+  mountDebug();
+  const day = Math.floor(now / 1440) + 1;
+  if (day !== lastDay) {
+    lastDay = day;
+    wx.today = forecastLine(day, sea.id);
+    wx.tomorrow = forecastLine(day + 1, sea.id);
+  }
+  const live = !calm ? eventAt(now, sea.id, forced) : null;
+  const kind = live ? (live.phase === "powder" ? "powder" : live.phase === "warning" ? null : live.ev.kind) : null;
+  wx.ev = live?.ev ?? null;
+  wx.phase = live?.phase ?? null;
+  wx.kind = kind;
+  wx.k = live ? (live.phase === "powder" ? live.k : live.k) : 0;
+  const k = kind && kind !== "powder" ? wx.k : 0;
+  const hour = (((now % 1440) + 1440) % 1440) / 60;
+
+  let temp = baseTemp(now, sea.id);
+  if (liveWx.data && liveWx.blend > 0) temp = lerp(temp, liveWx.data.tempC, liveWx.blend);
+  if (kind === "cold") temp = lerp(temp, -30 - 3 * Math.cos(((hour - 14) / 24) * Math.PI * 2), k);
+  if (kind === "blizzard") temp = lerp(temp, -7, k);
+  if (kind === "bluebird") temp = lerp(temp, -11 + 3 * sm((hour - 10) / 4), k);
+  wx.tempC = temp;
+
+  blendAmbient(w, kind, k, live, now);
+  wx.windMs = Math.hypot(w.windX, w.windZ);
+  if (wx.windMs > 1e-3) (wx.windX = w.windX / wx.windMs), (wx.windZ = w.windZ / wx.windMs);
+
+  setDerived(sea, w, live, kind, k, now, hour, temp);
+
+  if (!active) return;
+  tickBattery(s, dt, temp);
+  announce(s, live, kind, now);
 }
 
 export function trafficSpeedAt(now: number): number {

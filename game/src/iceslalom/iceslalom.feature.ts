@@ -5,7 +5,7 @@ import { currentVehicle } from "../sim/vehicle";
 import { iceField, lakeAt } from "../sim/iceField";
 import { reportScore } from "../scores/report";
 import { notify } from "../ui/notif";
-import { atGate, CONE_OFF, fmt, GATES, layout, lightEnough, PAR_S, prizeFor, PRIZE_FUN, stepRun, windowAt, type Course, type Run, type Window } from "./rules";
+import { atGate, CONE_OFF, fmt, GATES, layout, lightEnough, parFor, prizeFor, PRIZE_FUN, stepRun, windowAt, type Course, type Run, type Window } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -32,9 +32,12 @@ class IceSlalom {
 export default defineFeature(
   "iceslalom",
   ICE_SLALOM_ENABLED && {
-    after: ["minigames", "worldClock", "net"],
+    after: ["minigames", "worldClock", "net", "events"],
     mount(ctx) {
       const net = ctx.get("net");
+      const events = ctx.get("events");
+      const marker = { x: 0, z: 0, label: "Ice slalom", icon: "🏁" };
+      let marked = false;
       const worldClock = ctx.get("worldClock");
       const sl = new IceSlalom();
       const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(0.45, 1.1, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), GATES * 2);
@@ -86,12 +89,12 @@ export default defineFeature(
         if (sl.course) place(sl.course);
       };
 
-      const finish = (s: import("../sim").SimState, t: number): void => {
+      const finish = (s: import("../sim").SimState, t: number, kind: string): void => {
         const tt = Math.round(t * 100) / 100;
         reportScore(BOARD, tt, "ice slalom");
         // one prize a day: the course can be driven again and again, the money only once
         const day = sl.win?.day ?? 0;
-        const pay = paidDay === day || (net.client.isOnline && storedDay() === day) ? 0 : prizeFor(t);
+        const pay = paidDay === day || (net.client.isOnline && storedDay() === day) ? 0 : prizeFor(t, kind);
         if (pay) {
           s.stats.money += pay;
           s.stats.fun += PRIZE_FUN;
@@ -104,7 +107,7 @@ export default defineFeature(
         }
         sl.best = sl.best ? Math.min(sl.best, tt) : tt;
         line = {
-          text: `Ice slalom ${fmt(tt)}${pay ? ` · under par, +€${pay}` : ` · par is ${fmt(PAR_S)}`}${sl.best === tt ? " · your best" : ` · best ${fmt(sl.best)}`}`,
+          text: `Ice slalom ${fmt(tt)}${pay ? ` · under par, +€${pay}` : ` · par is ${fmt(parFor(kind))}`}${sl.best === tt ? " · your best" : ` · best ${fmt(sl.best)}`}`,
           until: now() + LINE_S,
         };
       };
@@ -126,8 +129,18 @@ export default defineFeature(
         cones.visible = open;
         const c = sl.course;
         if (!open || !c || !w) {
+          if (marked) {
+            marked = false;
+            events.setErrand("iceslalom", null);
+          }
           sl.run = null;
           return;
+        }
+        if (!marked) {
+          marked = true;
+          marker.x = c.gates[0][0];
+          marker.z = c.gates[0][1];
+          events.setErrand("iceslalom", marker);
         }
         if (alerted !== w.day && t - w.start < 30) {
           alerted = w.day;
@@ -150,7 +163,7 @@ export default defineFeature(
         if (f.paused) return;
         const r = stepRun(c, sl.run, v.x, v.z, f.dt);
         if (r === "done") {
-          finish(s, sl.run.t);
+          finish(s, sl.run.t, v.kind);
           sl.run = null;
         } else if (r === "lost") {
           line = { text: "Ice slalom dropped. Back through the red cones to start again.", until: now() + 4 };
@@ -185,6 +198,7 @@ export default defineFeature(
 
       ctx.debug("iceslalom", { sl, cones, force: () => sl.force(nowT) });
       ctx.onDispose(() => {
+        events.setErrand("iceslalom", null);
         ctx.scene.remove(cones);
         cones.geometry.dispose();
         (cones.material as THREE.Material).dispose();

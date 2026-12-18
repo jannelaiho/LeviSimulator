@@ -18,6 +18,7 @@ export const SHORE_M = 14;
 export const MAX_S = 90;
 export const LOST_M = 70;
 export const PAR_S = 24;
+export const KICKSLED_PAR_S = 46;
 export const PRIZE_EURO = 30;
 export const PRIZE_FUN = 5;
 
@@ -113,6 +114,8 @@ export function stepRun(c: Course, run: Run, x: number, z: number, dt: number): 
   return far ? "lost" : null;
 }
 
-export const prizeFor = (t: number): number => (t <= PAR_S ? PRIZE_EURO : 0);
+export const parFor = (kind: string): number => (kind === "kicksled" ? KICKSLED_PAR_S : PAR_S);
+
+export const prizeFor = (t: number, kind: string): number => (t <= parFor(kind) ? PRIZE_EURO : 0);
 
 export const fmt = (t: number): string => t.toFixed(1) + " s";

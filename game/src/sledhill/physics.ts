@@ -75,82 +75,73 @@ export function surfaceMu(w: SledWorld, x: number, z: number, kind: SledKind): n
   return kind === TUBE ? 0.17 : 0.2;
 }
 
-export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: SledEvents, rand: () => number = Math.random): void {
-  ev.spill = 0;
-  ev.spillWhy = "";
-  ev.hit = 0;
-  ev.hitNx = ev.hitNz = 0;
-  ev.took = false;
-  ev.landed = 0;
-  const tube = b.kind === TUBE;
-  let v = Math.hypot(b.vx, b.vz);
-  if (b.grounded) {
-    w.normalAt(b.x, b.z, N);
-    b.vx += G * N.x * N.y * dt;
-    b.vz += G * N.z * N.y * dt;
-    v = Math.hypot(b.vx, b.vz);
-    if (!tube) {
-      const fx = -Math.sin(b.heading),
-        fz = -Math.cos(b.heading);
-      const rx = Math.cos(b.heading),
-        rz = -Math.sin(b.heading);
-      let along = b.vx * fx + b.vz * fz;
-      let lat = b.vx * rx + b.vz * rz;
-      const cut = Math.min(Math.abs(lat), (0.5 * G * N.y + 1.1 * Math.abs(lat)) * dt);
-      lat -= Math.sign(lat) * cut;
-      along += Math.sign(along || 1) * cut * 0.45;
-      b.vx = fx * along + rx * lat;
-      b.vz = fz * along + rz * lat;
-      const auth = (c.flat ? 0.45 : 1) * (v < 0.6 ? 0.6 : Math.min(1, 0.35 + v / 6) * (v > 12 ? 12 / v : 1));
-      b.heading -= c.lean * 0.6 * auth * dt;
-      if (v > 0.8) {
-        const velYaw = Math.atan2(-b.vx, -b.vz);
-        const d = angDiff(b.heading, velYaw);
-        if (Math.abs(d) < Math.PI * 0.75) b.heading += d * Math.min(1, dt * (0.5 + v * 0.07));
-        else b.heading += angDiff(b.heading, velYaw + Math.PI) * Math.min(1, dt * 0.3);
-      }
-      const slip = Math.abs(lat);
-      if (slip > 4.6 && v > 5 && rand() < dt * (slip - 4.2) * 2.2) {
-        ev.spill = slip;
-        ev.spillWhy = "slide";
-      }
-    } else {
-      b.spinRate *= Math.exp(-0.28 * dt);
-      b.spinRate += (rand() - 0.5) * Math.min(1, v / 8) * 1.4 * dt;
-      b.spinRate += c.lean * 0.6 * dt;
-      if (v > 0.8) b.heading += angDiff(b.heading, Math.atan2(-b.vx, -b.vz)) * Math.min(1, dt * 3);
+function sledSteer(b: Sled, c: SledCtl, ev: SledEvents, rand: () => number, tube: boolean, v: number, dt: number): void {
+  if (!tube) {
+    const fx = -Math.sin(b.heading),
+      fz = -Math.cos(b.heading);
+    const rx = Math.cos(b.heading),
+      rz = -Math.sin(b.heading);
+    let along = b.vx * fx + b.vz * fz;
+    let lat = b.vx * rx + b.vz * rz;
+    const cut = Math.min(Math.abs(lat), (0.5 * G * N.y + 1.1 * Math.abs(lat)) * dt);
+    lat -= Math.sign(lat) * cut;
+    along += Math.sign(along || 1) * cut * 0.45;
+    b.vx = fx * along + rx * lat;
+    b.vz = fz * along + rz * lat;
+    const auth = (c.flat ? 0.45 : 1) * (v < 0.6 ? 0.6 : Math.min(1, 0.35 + v / 6) * (v > 12 ? 12 / v : 1));
+    b.heading -= c.lean * 0.6 * auth * dt;
+    if (v > 0.8) {
+      const velYaw = Math.atan2(-b.vx, -b.vz);
+      const d = angDiff(b.heading, velYaw);
+      if (Math.abs(d) < Math.PI * 0.75) b.heading += d * Math.min(1, dt * (0.5 + v * 0.07));
+      else b.heading += angDiff(b.heading, velYaw + Math.PI) * Math.min(1, dt * 0.3);
     }
-    v = Math.hypot(b.vx, b.vz);
-    if (v > 1e-4) {
-      let mu = surfaceMu(w, b.x, b.z, b.kind);
-      if (!tube) mu += c.brake * 0.11 + Math.abs(c.lean) * 0.025;
-      else mu += c.brake * 0.06;
-      const drag = (tube ? 0.0062 : c.flat ? 0.0036 : 0.0052) / Math.max(0.45, Math.min(2, c.load)) ** 0.33;
-      let nv = v - (mu * G * N.y + drag * v * v) * dt;
-      if (nv < 0.04 && G * N.y * Math.sqrt(Math.max(0, 1 - N.y * N.y)) <= mu * G * N.y * 1.05) nv = 0;
-      else if (nv < 0) nv = 0;
-      b.vx *= nv / v;
-      b.vz *= nv / v;
-      v = nv;
-    }
-    if (c.push > 0 && v < 2.2) {
-      const fx = tube ? -Math.sin(b.heading) : -Math.sin(b.heading),
-        fz = -Math.cos(b.heading);
-      b.vx += fx * 1.6 * c.push * dt;
-      b.vz += fz * 1.6 * c.push * dt;
-      v = Math.hypot(b.vx, b.vz);
+    const slip = Math.abs(lat);
+    if (slip > 4.6 && v > 5 && rand() < dt * (slip - 4.2) * 2.2) {
+      ev.spill = slip;
+      ev.spillWhy = "slide";
     }
   } else {
-    b.vy -= G * dt;
-    b.air += dt;
-    b.vx *= 1 - 0.002 * v * dt;
-    b.vz *= 1 - 0.002 * v * dt;
+    b.spinRate *= Math.exp(-0.28 * dt);
+    b.spinRate += (rand() - 0.5) * Math.min(1, v / 8) * 1.4 * dt;
+    b.spinRate += c.lean * 0.6 * dt;
+    if (v > 0.8) b.heading += angDiff(b.heading, Math.atan2(-b.vx, -b.vz)) * Math.min(1, dt * 3);
   }
-  b.spin += b.spinRate * dt;
+}
 
-  const ox = b.x,
-    oz = b.z;
-  const h0 = groundAt(w, ox, oz);
+function sledFriction(b: Sled, c: SledCtl, w: SledWorld, tube: boolean, dt: number): number {
+  let v = Math.hypot(b.vx, b.vz);
+  if (v > 1e-4) {
+    let mu = surfaceMu(w, b.x, b.z, b.kind);
+    if (!tube) mu += c.brake * 0.11 + Math.abs(c.lean) * 0.025;
+    else mu += c.brake * 0.06;
+    const drag = (tube ? 0.0062 : c.flat ? 0.0036 : 0.0052) / Math.max(0.45, Math.min(2, c.load)) ** 0.33;
+    let nv = v - (mu * G * N.y + drag * v * v) * dt;
+    if (nv < 0.04 && G * N.y * Math.sqrt(Math.max(0, 1 - N.y * N.y)) <= mu * G * N.y * 1.05) nv = 0;
+    else if (nv < 0) nv = 0;
+    b.vx *= nv / v;
+    b.vz *= nv / v;
+    v = nv;
+  }
+  if (c.push > 0 && v < 2.2) {
+    const fx = tube ? -Math.sin(b.heading) : -Math.sin(b.heading),
+      fz = -Math.cos(b.heading);
+    b.vx += fx * 1.6 * c.push * dt;
+    b.vz += fz * 1.6 * c.push * dt;
+    v = Math.hypot(b.vx, b.vz);
+  }
+  return v;
+}
+
+function sledGrounded(b: Sled, c: SledCtl, w: SledWorld, ev: SledEvents, rand: () => number, tube: boolean, dt: number): number {
+  w.normalAt(b.x, b.z, N);
+  b.vx += G * N.x * N.y * dt;
+  b.vz += G * N.z * N.y * dt;
+  sledSteer(b, c, ev, rand, tube, Math.hypot(b.vx, b.vz), dt);
+  return sledFriction(b, c, w, tube, dt);
+}
+
+function sledMove(b: Sled, w: SledWorld, ev: SledEvents, rand: () => number, tube: boolean, v: number, h0: number, dt: number): void {
   b.x += b.vx * dt;
   b.z += b.vz * dt;
   const h1 = groundAt(w, b.x, b.z);
@@ -188,7 +179,9 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
       } else if (-vn > 2) b.spinRate += (rand() - 0.5) * 3;
     }
   }
+}
 
+function sledCollide(b: Sled, w: SledWorld, ev: SledEvents, rand: () => number, tube: boolean): void {
   P.x = b.x;
   P.y = b.y;
   P.z = b.z;
@@ -242,6 +235,31 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
       }
     }
   }
+}
+
+export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: SledEvents, rand: () => number = Math.random): void {
+  ev.spill = 0;
+  ev.spillWhy = "";
+  ev.hit = 0;
+  ev.hitNx = ev.hitNz = 0;
+  ev.took = false;
+  ev.landed = 0;
+  const tube = b.kind === TUBE;
+  let v = Math.hypot(b.vx, b.vz);
+  if (b.grounded) v = sledGrounded(b, c, w, ev, rand, tube, dt);
+  else {
+    b.vy -= G * dt;
+    b.air += dt;
+    b.vx *= 1 - 0.002 * v * dt;
+    b.vz *= 1 - 0.002 * v * dt;
+  }
+  b.spin += b.spinRate * dt;
+
+  const ox = b.x,
+    oz = b.z;
+  const h0 = groundAt(w, ox, oz);
+  sledMove(b, w, ev, rand, tube, v, h0, dt);
+  sledCollide(b, w, ev, rand, tube);
   const s = sOf(b.x, b.z),
     u = uOf(b.x, b.z);
   if (s > BANK_S - 0.5 && s < BANK_S + 6 && u > RUNOUT_U0 - 1 && u < RUNOUT_U1 + 1) {

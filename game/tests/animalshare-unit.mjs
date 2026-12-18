@@ -81,6 +81,10 @@ hu.shareableHunters(
   },
 );
 check(scene && sent.people >= 2 && sent.dogs === 1, "a hunting party shares its hunters and its dog");
+const partyDog = hu.animals.find((q) => q.active && q.kind === "dog");
+partyDog.amb = true;
+hu.spook(partyDog.body);
+check(partyDog.amb, "a take of a party dog does not spook it");
 const beforeScene = new m.ForestLife(world, 22);
 let none = 0;
 beforeScene.shareableHunters(

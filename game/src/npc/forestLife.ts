@@ -938,7 +938,7 @@ export class ForestLife {
   /** src/npcshare: the player who took my shared animal over shot at it, so mine runs or flies off */
   spook(b: Body): void {
     const a = this.animals.find((q) => q.body === b);
-    if (!a?.active || a.state === "dead") return;
+    if (!a?.active || a.state === "dead" || a.scene) return;
     a.amb = false;
     if (this.lastCtx) this.scare(a);
   }

@@ -498,7 +498,7 @@ export class NpcShare {
       msg.push(e);
       if (p.kind === NPC_KIND.walker) this.stats.walkers++;
     }
-    for (const o of this.owned.values()) if (!o.seen && (o.kind !== NPC_KIND.walker || o.t > CROWD_S * 2)) o.lookT = Infinity;
+    for (const o of this.owned.values()) if (!o.seen && ((o.kind !== NPC_KIND.walker && o.kind !== NPC_KIND.hunter) || o.t > CROWD_S * 2)) o.lookT = Infinity;
     if (n + took === 0 && this.beatT < BEAT_S) return;
     this.beatT = 0;
     if (this.d.send(msg)) {

@@ -16,6 +16,8 @@ the arguments for tools/merge-pr.sh from the pull request itself:
 - a description that links no issue (Closes/Fixes/Resolves/Related to/Refs #N) is refused, except Dependabot's;
 - Markdown, .claude/skills/ and docs/ changes merge as documentation;
 - a commit with a Co-authored-by trailer, a "generated with" line or an agent as its author is refused;
+- a change of comments alone in .ts, .mjs, .js and .py files, proved by tools/comment-only-check.mjs, merges once its
+  T0 check has passed, with no review or test:pr record;
 - any other change needs a passing test:pr record (the comment `npm run test:pr` posts) and a posted
   review whose verdict is "no blocking findings", each on the head or on a commit with the same patch.
 EOF2
@@ -94,11 +96,13 @@ if [ "$(printf '%s\n' "$pr_json" | jq -r '.user.login // ""')" != 'dependabot[bo
 fi
 
 docs_only=true
+code_files_only=true
 for file in $(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" | jq -r '.[][].filename'); do
   case "$file" in
     *.md|.claude/skills/*|docs/*) ;;
-    .github/workflows/*) unmet "the workflow token may not change workflows; the owner merges this one with tools/merge-pr.sh"; docs_only=false ;;
-    *) docs_only=false ;;
+    .github/workflows/*) unmet "the workflow token may not change workflows; the owner merges this one with tools/merge-pr.sh"; docs_only=false; code_files_only=false ;;
+    *.ts|*.mjs|*.js|*.py) docs_only=false ;;
+    *) docs_only=false; code_files_only=false ;;
   esac
 done
 
@@ -121,6 +125,25 @@ if [ "$docs_only" = true ]; then
   git -C "$root" worktree add -q "$worktree" "$branch"
   exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" \
     --reviewed-sha "$head_sha" --docs-only --confirm
+fi
+
+# A change of comments alone (code tokens identical to the merge base, proved by tools/comment-only-check.mjs, which
+# runs from this checkout of main and only parses the pull request's files) needs no review or test:pr record, but
+# its T0 check must have passed on the head.
+if [ "$code_files_only" = true ] && [ -z "$unmet" ]; then
+  if gh api "repos/$repo/commits/$head_sha/check-runs?per_page=100" |
+    jq -e '[.check_runs[] | select(.name == "T0")] | length > 0 and all(.conclusion == "success")' >/dev/null; then
+    [ -e "$root/game/node_modules/typescript/lib/typescript.js" ] ||
+      npm ci --prefix "$root/game" --ignore-scripts --no-audit --no-fund >/dev/null 2>&1 || true
+    git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch"
+    git -C "$root" worktree add -q "$worktree" "$branch"
+    base_sha=$(git -C "$root" merge-base origin/main "$head_sha")
+    if node "$root/tools/comment-only-check.mjs" "$worktree" "$base_sha" "$head_sha" >/dev/null 2>&1; then
+      exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" \
+        --reviewed-sha "$head_sha" --comment-only --confirm
+    fi
+    git -C "$root" worktree remove --force "$worktree"
+  fi
 fi
 
 # tools/pr.sh posts this record when test:pr passes on a clean, committed head. The newest one counts; merge-pr.sh

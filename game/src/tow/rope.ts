@@ -45,3 +45,28 @@ export function ropePull(px: number, pz: number, pvx: number, pvz: number, hx: n
   out.az = uz * a;
   return out;
 }
+
+export interface Planar {
+  x: number;
+  z: number;
+}
+
+export function smoothVelocity(prev: Planar, cur: Planar, dt: number, v: Planar, tracked: boolean): void {
+  if (!tracked || dt <= 0) {
+    v.x = v.z = 0;
+  } else {
+    const k = Math.min(1, dt * 8);
+    v.x += ((cur.x - prev.x) / dt - v.x) * k;
+    v.z += ((cur.z - prev.z) / dt - v.z) * k;
+  }
+  prev.x = cur.x;
+  prev.z = cur.z;
+}
+
+export function canGrab(kind: string, snowcat: boolean, speed: number, dist: number, behind: number, towed: number): boolean {
+  return towableKind(kind, snowcat) && speed <= grabMaxSpeed(kind) && dist < GRAB_R && behind <= -1 && towed < MAX_TOWED;
+}
+
+export function mustRelease(kind: string, snowcat: boolean, speed: number, dist: number): boolean {
+  return !towableKind(kind, snowcat) || speed > towMaxSpeed(kind) || dist > ROPE_SNAP;
+}

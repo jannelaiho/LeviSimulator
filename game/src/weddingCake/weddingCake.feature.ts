@@ -83,7 +83,7 @@ export default defineFeature("weddingCake", {
       stage = null;
       stageId = "";
       started = false;
-      events.errandTarget = null;
+      if (events.errandTarget === target) events.errandTarget = null;
     };
     const atCouple = (s: ReturnType<typeof ctx.state>) => {
       const h = live();

@@ -44,6 +44,7 @@ export class FrozenCar {
       say: (text: string, at: THREE.Vector3) => void;
       target: (t: { x: number; z: number; label: string; icon: string } | null) => void;
       toast: (t: string) => void;
+      pay: (eur: number, text: string) => void;
       height: (x: number, z: number) => number;
     },
   ) {
@@ -92,8 +93,9 @@ export class FrozenCar {
       if (++this.pushes < PUSHES) return true;
     } else this.o.toast(CABLES);
     const r = Math.random();
-    s.stats.money += thanks(jump, r);
-    s.stats.fun += jump ? 4 : 3;
+    const eur = thanks(jump, r);
+    this.o.pay(eur, `The tourist presses €${eur} into your hand. Kiitos!`);
+    s.stats.fun += jump ? 3 : 2;
     this.o.say(pickOne(jump ? JUMP : PUSH), this.at(c, 2.2));
     this.release(c);
     return true;
@@ -186,6 +188,7 @@ export default defineFeature("frozencar", {
       say: (text, at) => npcs.bubbles.say(text, at, { who: "Tourist" }),
       target: (t) => (events.carTarget = t),
       toast: (t) => ctx.toast(t, "info"),
+      pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),
       height: (x, z) => ctx.world.heightAt(x, z),
     });
     ctx.onFrame("player", (f) => fc.update(f.dt, f.state, f.paused || !f.playing));

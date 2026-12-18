@@ -64,7 +64,7 @@ export class RoadMooseGlue {
     }
   }
 
-  update(now: number, px: number, pz: number, h: Happening | null): number {
+  update(now: number, px: number, pz: number, h: Happening | null, onFoot = true): number {
     if (this.mine && (!h || now >= h.end - 0.2)) {
       if (this.mine.held) this.o.herd.release(this.mine);
       this.mine = null;
@@ -88,7 +88,7 @@ export class RoadMooseGlue {
     }
     if (m.state === "charge" || m.state === "kick") this.charged = true;
     let fee = 0;
-    if (m.state === "leave" && WAITING.has(this.lastState) && !this.charged && near < PAY_R && this.claimed !== h.id) {
+    if (m.state === "leave" && WAITING.has(this.lastState) && !this.charged && onFoot && near < PAY_R && this.claimed !== h.id) {
       this.claimed = h.id;
       doneEncounters.add(h.id);
       try {
@@ -155,7 +155,7 @@ export default defineFeature("roadMoose", {
         lastMinute = minute;
         today = events.rules.active(s.time, "moose");
       }
-      const fee = glue.update(s.time, s.player.x, s.player.z, today && s.time < today.end ? today : null);
+      const fee = glue.update(s.time, s.player.x, s.player.z, today && s.time < today.end ? today : null, s.player.mode === "walk" || s.player.mode === "ski");
       if (fee) ctx.push({ type: "crime", cmd: { a: "gain", amount: fee, text: MOOSE_LINE(fee), kind: "good" } });
     });
     ctx.debug("roadMoose", glue);

@@ -25,6 +25,7 @@ import { worldMinutes } from "../net/worldClock";
 import type { SimState } from "../sim/types";
 import type { LiftData } from "../types";
 import { wx, wxPowderU } from "./state";
+import { liveNow, liveWx } from "./live";
 export { wx } from "./state";
 
 const NAMES: Record<WxKind | "powder", string> = { blizzard: "Blizzard", cold: "Cold snap", bluebird: "Bluebird day", powder: "Fresh powder" };
@@ -131,6 +132,8 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   const hour = (((now % 1440) + 1440) % 1440) / 60;
 
   let temp = baseTemp(now, sea.id);
+  const liveT = liveNow(wallMs);
+  if (liveT) temp = lerp(temp, liveT.tempC, liveWx.blend);
   if (kind === "cold") temp = lerp(temp, -30 - 3 * Math.cos(((hour - 14) / 24) * Math.PI * 2), k);
   if (kind === "blizzard") temp = lerp(temp, -7, k);
   if (kind === "bluebird") temp = lerp(temp, -11 + 3 * sm((hour - 10) / 4), k);
@@ -356,7 +359,7 @@ export function wxPhoneLine(): string {
             : wx.closingIn !== null
               ? `⚠️ Blizzard in ${wx.closingIn} min`
               : "";
-  return `${now ? now + " · " : ""}${t} · Tomorrow: ${wx.tomorrow}`;
+  return `${now ? now + " · " : ""}${t}${liveWx.blend > 0.5 ? " (live)" : ""} · Tomorrow: ${wx.tomorrow}`;
 }
 
 export function wxPanelLines(): string[] {

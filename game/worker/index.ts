@@ -9,6 +9,7 @@
  *   /api/scores…                (scores) leaderboards -> Durable Object `Scores` (one global instance, worker/scores.ts)
  *   /api/save                   character backups under recovery codes -> Durable Object `Saves` (one global instance, worker/saves.ts)
  *   GET /stats, /api/stats      (stats) private owner dashboard (worker/stats.ts); 404 unless the STATS_KEY secret is set
+ *   GET /api/weather            current weather at Levi for the live-weather flag, cached ten minutes (worker/liveWeather.ts)
  *   GET /cam/<id>               the game page opened on one webcam, with a link preview for chat apps (worker/camLink.ts)
  */
 import { cleanRoom, DEFAULT_ROOM } from "../src/net/protocol";
@@ -19,6 +20,7 @@ export { Scores } from "./scores";
 export { Saves } from "./saves";
 import { statsRoute, statsEvent, statsFeedback, type StatsEnv } from "./stats";
 import { camLink } from "./camLink";
+import { liveWeather } from "./liveWeather";
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -114,6 +116,7 @@ export default {
     }
     const cam = await camLink(req, env.ASSETS);
     if (cam) return cam;
+    if (url.pathname === "/api/weather" && req.method === "GET") return liveWeather(ctx);
     if (url.pathname === "/api/health") return new Response("ok", { headers: { "cache-control": "no-store" } });
     if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
     // a missing build file: plain 404 that is never cached (assets are only reached here when no file matched)

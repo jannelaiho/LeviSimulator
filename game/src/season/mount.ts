@@ -23,6 +23,7 @@ import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach,
 import type { Wheels } from "../player/wheels";
 import type { LocalHands } from "../hands/local";
 import type { Net } from "../net";
+import { buildTreeGeometry, TREE_LIGHTS, treeLightLocal } from "./treeGeo";
 import { rocketActionLabel, rocketCount, rocketWheelSlots } from "./rockets";
 
 export interface SeasonDeps {
@@ -38,6 +39,7 @@ export interface SeasonDeps {
 }
 
 const C = (h: string) => new THREE.Color(h);
+const STAR_LIGHT = C("#fff0b0");
 const RED = C("#c8141c"),
   WHITE = C("#f4f2ec"),
   ELF = C("#2f7d3a"),
@@ -225,34 +227,27 @@ export class SeasonWx {
     }
     const [sx, sz] = P.square;
 
-    const tg = new THREE.ConeGeometry(1.5, 2.6, 8);
-    tg.translate(0, 1.3, 0);
-    const parts = [
-      tg.clone().scale(1, 1, 1).translate(0, 0.4, 0),
-      tg.clone().scale(0.78, 0.8, 0.78).translate(0, 1.9, 0),
-      tg.clone().scale(0.52, 0.65, 0.52).translate(0, 3.1, 0),
-    ];
-    const treeG = mergeGeos(parts);
-    this.trees = new THREE.InstancedMesh(treeG, new THREE.MeshLambertMaterial({ color: "#1f4a2e" }), Math.max(1, this.treeSpots.length));
+    this.trees = new THREE.InstancedMesh(buildTreeGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, this.treeSpots.length));
     this.trees.name = "season-trees";
     const lp: number[] = [],
       lc: number[] = [],
-      lph: number[] = [];
+      lph: number[] = [],
+      lsz: number[] = [];
+    const lv = new THREE.Vector3();
     const tm = new THREE.Matrix4();
     const pal = [C("#ffd27a"), C("#ff4a3a"), C("#4ab0ff"), C("#ffffff"), C("#7aff8a")];
     this.treeSpots.forEach(([x, z, yaw], i) => {
       const y = W.heightAt(x, z);
       tm.makeRotationY(yaw).setPosition(x, y, z);
       this.trees.setMatrixAt(i, tm);
-      for (let k = 0; k < 46; k++) {
-        const t = k / 46,
-          hgt = 0.6 + t * 3.9,
-          r = 1.45 * (1 - t * 0.88),
-          a = k * 2.3 + i;
-        lp.push(x + Math.cos(a) * r, y + hgt, z + Math.sin(a) * r);
-        const c = pal[(k + i) % (i % 3 === 0 ? 1 : pal.length)];
+      for (let k = 0; k < TREE_LIGHTS; k++) {
+        lv.copy(treeLightLocal(k, lv)).applyMatrix4(tm);
+        lp.push(lv.x, lv.y, lv.z);
+        const star = k === TREE_LIGHTS - 1;
+        const c = star ? STAR_LIGHT : pal[(k + i) % (i % 3 === 0 ? 1 : pal.length)];
         lc.push(c.r, c.g, c.b);
         lph.push(hash01(i, k, 3) * 6.28);
+        lsz.push(star ? 2.4 : 1);
       }
     });
     this.trees.count = this.treeSpots.length;
@@ -261,14 +256,15 @@ export class SeasonWx {
     lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3));
     lg.setAttribute("aCol", new THREE.Float32BufferAttribute(lc, 3));
     lg.setAttribute("aPh", new THREE.Float32BufferAttribute(lph, 1));
+    lg.setAttribute("aSz", new THREE.Float32BufferAttribute(lsz, 1));
     this.treeLights = new THREE.Points(
       lg,
       new THREE.ShaderMaterial({
         uniforms: { uTime: { value: 0 }, uScale: { value: 400 }, uOn: { value: 1 } },
-        vertexShader: `attribute vec3 aCol; attribute float aPh; uniform float uTime, uScale, uOn; varying vec3 vC;
+        vertexShader: `attribute vec3 aCol; attribute float aPh, aSz; uniform float uTime, uScale, uOn; varying vec3 vC;
         void main() { float tw = 0.65 + 0.35 * sin(uTime * 2.1 + aPh * 3.0); vC = aCol * tw * 2.4 * uOn;
           vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp(uScale * 0.16 / max(-mv.z, 1.0), 1.0, 14.0); }`,
+          gl_PointSize = clamp(uScale * 0.16 * aSz / max(-mv.z, 1.0), 1.0, 14.0 * aSz); }`,
         fragmentShader: `varying vec3 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC * exp(-d * d * 3.5), 1.0); }`,
         transparent: true,
         depthWrite: false,
@@ -603,7 +599,7 @@ export class SeasonWx {
     const nTrees = xm >= 1 ? this.treeSpots.length : xm >= 0.6 ? Math.ceil(this.treeSpots.length * 0.6) : 0;
     this.trees.count = nTrees;
     this.trees.visible = this.treeLights.visible = nTrees > 0 && !indoors;
-    (this.treeLights.geometry as THREE.BufferGeometry).setDrawRange(0, nTrees * 46);
+    (this.treeLights.geometry as THREE.BufferGeometry).setDrawRange(0, nTrees * TREE_LIGHTS);
     const tlm = this.treeLights.material as THREE.ShaderMaterial;
     tlm.uniforms.uTime.value = this.time;
     tlm.uniforms.uScale.value = viewportH * 0.9;

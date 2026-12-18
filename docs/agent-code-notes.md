@@ -13,6 +13,9 @@ Moved out of [CLAUDE.md](../CLAUDE.md) so it loads only for code work. Read it b
   coordinate: use `place.core` (`game/src/place`) and `featureAnchor(name)` / `pointAnchor(name)`
   (`game/src/place/anchors.ts`). A new set of anchors is its own `places/levi/anchors/<area>.json` plus one import
   in `anchors.ts`; `place-unit` checks every feature anchor exists in the world data.
+  Code imports pack files from `places/levi/`; a `PLACE=<id>` client build redirects those imports to
+  `places/<id>/` (`game/placePack.ts`), so every pack needs each file the game imports. Unit tests and the type
+  check always use Levi; the Worker gets only `place.json`, through `__PLACE__` (`game/wranglerPlace.mjs`).
 - **Ground height.** `World.heightAt` includes the drawn road surface. Stand things on it; do not add your own offset.
 - **Controls** are registered in `game/src/player/actions.ts`. Three rules pick the key: E acts on the world
   (talk, sit, open, ride, get off), Q uses what is in the hand (`game/src/sim/equipped.ts`), C is the skis. Every wheel slot, phone tile and menu entry has

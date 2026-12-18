@@ -95,6 +95,7 @@ export class FrozenCar {
     const r = Math.random();
     const eur = thanks(jump, r);
     this.o.pay(eur, `The tourist presses €${eur} into your hand. Kiitos!`);
+    s.stats.fun += jump ? 3 : 2;
     this.o.say(pickOne(jump ? JUMP : PUSH), this.at(c, 2.2));
     this.release(c);
     return true;

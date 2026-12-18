@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-export type MatClass = "solid" | "glow" | "glass" | "additive";
+export type MatClass = "solid" | "glow" | "glass" | "additive" | "shade";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -21,7 +21,7 @@ function cylBase(seg: number, rTop: number): THREE.BufferGeometry {
 }
 
 export class GeoBag {
-  private lists: Record<MatClass, THREE.BufferGeometry[]> = { solid: [], glow: [], glass: [], additive: [] };
+  private lists: Record<MatClass, THREE.BufferGeometry[]> = { solid: [], glow: [], glass: [], additive: [], shade: [] };
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
 
   get top(): THREE.Matrix4 {
@@ -144,9 +144,10 @@ export class GeoBag {
       m.name = "interior-" + k;
       m.matrixAutoUpdate = false;
       if (k === "glass" || k === "additive") m.renderOrder = 2;
+      else if (k === "shade") m.renderOrder = 1;
       out.add(m);
     }
-    this.lists = { solid: [], glow: [], glass: [], additive: [] };
+    this.lists = { solid: [], glow: [], glass: [], additive: [], shade: [] };
     return out;
   }
 }

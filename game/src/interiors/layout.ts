@@ -307,7 +307,7 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
     hemi: kara
       ? { sky: "#c08ae8", ground: "#2a1838", i: 0.85 }
       : pub
-        ? { sky: "#e8b07a", ground: "#2a160c", i: 0.6 }
+        ? { sky: "#f0b880", ground: "#3a2212", i: 0.8 }
         : { sky: "#ffcf9a", ground: "#3a2416", i: 0.75 },
     background: kara ? "#08040c" : "#120a06",
     spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
@@ -913,6 +913,8 @@ function rental(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): 
   l.prop("sign", W / 2 - 0.07, -0.6, { y: 2.75, w: 2.6, h: 0.42, s: "ERÄ-PÖLLÖ · HUNTING & FISHING", c: "#f2e6c8", c2: "#3d4a2a", yaw: FACE.west });
   l.light(-1.5, h - 0.2, 0, "#f4f8ff", 5, 12);
   l.light(2.5, h - 0.2, 0.5, "#f4f8ff", 4, 12);
+  l.light(-W / 2 + 2.5, h - 1.0, -D / 2 + 1.5, "#fff4e0", 2.2, 9);
+  l.light(1.5, h - 1.0, D / 2 - 2.4, "#f4f8ff", 2.2, 9);
   l.prop("tubeLights", 0, 0, { y: h - 0.05, w: W - 2, d: D - 2, n: 3 });
   return l.build("rental", inp.id, inp.name, "Rows of skis. A bored teenager asks your boot size without looking up.", seed, {
     hemi: { sky: "#e8f0ff", ground: "#40444a", i: 1.1 },
@@ -970,6 +972,8 @@ function shop(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   l.prop("tubeLights", 0, 0, { y: h - 0.05, w: W - 2, d: D - 2, n: 4 });
   l.light(-2, h - 0.2, 0, "#f0fff4", 6, 14);
   l.light(3, h - 0.2, 0, "#f0fff4", 6, 14);
+  l.light(-W / 2 + 2, h - 1.0, D / 2 - 2, "#fff4e0", 2.2, 10);
+  l.light(W / 2 - 2, h - 1.0, -D / 2 + 2.5, "#fff4e0", 2.2, 10);
   return l.build("shop", inp.id, inp.name, "Fluorescent lights, overpriced hand warmers and a whole aisle of salmiakki.", seed, {
     hemi: { sky: "#f4fff8", ground: "#606660", i: 1.25 },
     background: "#0a0c10",

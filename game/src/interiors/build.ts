@@ -176,6 +176,42 @@ function roomOwning(lay: InteriorLayout, o: { x: number; z: number }): Room | un
   return lay.rooms.find((r) => !r.outdoor && o.x >= r.x0 - 0.05 && o.x <= r.x1 + 0.05 && o.z >= r.z0 - 0.05 && o.z <= r.z1 + 0.05);
 }
 
+const SHADE_LAYERS = [0.04, 0.12, 0.24];
+
+function contactShade(c: Ctx): void {
+  const b = c.b;
+  const rooms = c.lay.rooms.filter((r) => !r.outdoor);
+  for (const rm of rooms) {
+    const w = rm.x1 - rm.x0;
+    const d = rm.z1 - rm.z0;
+    const cx = (rm.x0 + rm.x1) / 2;
+    const cz = (rm.z0 + rm.z1) / 2;
+    SHADE_LAYERS.forEach((k, i) => {
+      const t = 0.12 + k * 1.3;
+      for (const [y, ceil] of [
+        [0.004, false],
+        [rm.h - 0.012, true],
+      ] as const) {
+        if (ceil && i > 1) continue;
+        b.box(cx, y, rm.z0 + t / 2, w, 0.004, t, "#000", "shade");
+        b.box(cx, y, rm.z1 - t / 2, w, 0.004, t, "#000", "shade");
+        b.box(rm.x0 + t / 2, y, cz, t, 0.004, d - 2 * t, "#000", "shade");
+        b.box(rm.x1 - t / 2, y, cz, t, 0.004, d - 2 * t, "#000", "shade");
+      }
+    });
+  }
+  for (const s of c.lay.solids) {
+    const w = s.x1 - s.x0;
+    const d = s.z1 - s.z0;
+    if (w > 6 || d > 6 || w * d > 14) continue;
+    const cx = (s.x0 + s.x1) / 2;
+    const cz = (s.z0 + s.z1) / 2;
+    if (!rooms.some((r) => cx > r.x0 && cx < r.x1 && cz > r.z0 && cz < r.z1)) continue;
+    if (!c.lay.props.some((q) => q.t !== "rug" && q.x > s.x0 - 0.3 && q.x < s.x1 + 0.3 && q.z > s.z0 - 0.3 && q.z < s.z1 + 0.3)) continue;
+    for (const k of SHADE_LAYERS) b.box(cx, 0.006, cz, w + k * 2, 0.004, d + k * 2, "#000", "shade");
+  }
+}
+
 type PropFn = (c: Ctx, p: Prop) => void;
 const BOTTLES = ["#2f6b2a", "#8a5a1a", "#c8d8e0", "#6a1a1a", "#1a3a6a", "#d8b040", "#3a3a3a"];
 const BRIGHT = ["#e8412c", "#ff7a1a", "#ffd23a", "#2fb3e8", "#1d5fd6", "#3ac46a", "#c42a7a", "#7a3ad6", "#f2f2f2", "#16a6a0", "#ff4f8b"];
@@ -1580,6 +1616,7 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
     c.b.box(cx, top, (z0 + z1) / 2, w, 0.25, d, "#3a2416");
     for (const s of [-1, 1]) c.b.box(cx + s * w * 0.25, top + 0.2 + w * 0.12, (z0 + z1) / 2, w * 0.58, 0.18, d + 0.3, "#f4f8ff", "solid", 0, 0, -s * 0.45);
   }
+  contactShade(c);
   for (const p of lay.props) {
     const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t] ?? MEET_PROPS[p.t] ?? AIRPORT_PROPS[p.t];
     if (fn) fn(c, p);

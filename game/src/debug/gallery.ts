@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { reindeerBody, reindeerLeg } from "../events/props";
+import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
 import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
 
 const q = new URLSearchParams(location.search);
@@ -37,6 +37,8 @@ const items: THREE.Object3D[] = [];
 const set = q.get("set") ?? "reindeer";
 if (set === "reindeer") {
   items.push(reindeer(false, phase, run), reindeer(true, phase, run));
+} else if (set === "sleigh") {
+  items.push(new THREE.Mesh(sleigh(), mat));
 } else {
   for (const geo of [hareGeo, foxGeo, wolverineGeo, dogGeo]) items.push(new THREE.Mesh(geo(), mat));
 }
@@ -46,8 +48,9 @@ items.forEach((o, i) => {
   scene.add(o);
 });
 const camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 80);
-camera.position.set(0, 1.6, Number(q.get("dist")) || 12);
-camera.lookAt(0, 1.3, 0);
+const eye = Number(q.get("eye")) || 1.6;
+camera.position.set(0, eye, Number(q.get("dist")) || 12);
+camera.lookAt(0, Number(q.get("look")) || 1.3, 0);
 renderer.render(scene, camera);
 const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute("position").count) / 3;
 document.body.dataset.tris = JSON.stringify(

@@ -157,6 +157,7 @@ export class EventSystem {
   private time = 0;
   private targetIdx = -1;
   private targets: ArrowTarget[] = [];
+  private fxOn = { fireworks: false, aurora: 0, storm: 0 };
   private pings: Ping[] = [];
   private pingSentAt = -1e9;
   private lastClock = 0;
@@ -458,7 +459,6 @@ export class EventSystem {
     this.at = at ?? null;
     if (!paused) this.time += dt;
     const now = s.time;
-    const w = this.o.world;
     camera.getWorldPosition(this.camPos);
     const cam = this.camPos;
     this.frame++;
@@ -489,29 +489,53 @@ export class EventSystem {
     if (!race) this.contestHud(s, cam);
     this.karaoke.frame();
     if (this.karaoke.active && !(s.interior && this.P.karaoke && s.interior.id.split(":")[0] === this.P.karaoke.id)) this.karaoke.hide();
-    if (race) {
-      const sl = this.P.slalom;
-      const g = race.next < sl.gates.length ? sl.gates[race.next] : null;
-      const side = race.next % 2 ? 1 : -1;
-      const tx = g ? g.x + g.ox * side * 0.5 : sl.finish[0];
-      const tz = g ? g.z + g.oz * side * 0.5 : sl.finish[1];
-      const gy = w.heightAt(tx, tz);
-      this.beacons.add(tx, gy, tz, g ? "🚩" : "🏁", "quest", cam, true);
-      this.targets.push({ key: "race", x: tx, y: gy, z: tz, label: g ? `🚩 Gate ${race.next + 1}/${race.total}` : "🏁 FINISH", kind: "quest" });
-    }
+    this.markRace(race, cam);
+    if (this.questTarget) this.pinTarget(this.questTarget, this.questTarget.key, "quest", false);
+    const list = this.rules.around(now);
+    this.scanHappenings(list, s, camera, now, indoors);
+    this.tour.update(dt, now, s, camera, list);
+    this.windDown(s, now, camera, dt);
+    this.markPersonalTargets(cam);
+    this.finishFrame(dt, s, camera, paused, vh, indoors, now);
+    const ms = performance.now() - t0;
+    this.ms += (ms - this.ms) * 0.05;
+  }
 
-    const qt = this.questTarget;
-    if (qt) {
-      const gy = w.heightAt(qt.x, qt.z);
-      eventMarkers.push({ x: qt.x, z: qt.z, icon: qt.icon, label: qt.label, active: true, kind: "quest" });
-      this.beacons.add(qt.x, gy, qt.z, qt.icon, "quest", cam, true);
-      this.targets.push({ key: qt.key, x: qt.x, y: gy, z: qt.z, label: `${qt.icon} ${qt.label}`, kind: "quest" });
-    }
+  private markRace(race: { next: number; total: number } | null, cam: THREE.Vector3): void {
+    if (!race) return;
+    const w = this.o.world;
+    const sl = this.P.slalom;
+    const g = race.next < sl.gates.length ? sl.gates[race.next] : null;
+    const side = race.next % 2 ? 1 : -1;
+    const tx = g ? g.x + g.ox * side * 0.5 : sl.finish[0];
+    const tz = g ? g.z + g.oz * side * 0.5 : sl.finish[1];
+    const gy = w.heightAt(tx, tz);
+    this.beacons.add(tx, gy, tz, g ? "🚩" : "🏁", "quest", cam, true);
+    this.targets.push({ key: "race", x: tx, y: gy, z: tz, label: g ? `🚩 Gate ${race.next + 1}/${race.total}` : "🏁 FINISH", kind: "quest" });
+  }
+
+  private pinTarget(
+    t: { x: number; z: number; icon: string; label: string },
+    key: string,
+    kind: "quest" | "ping",
+    front: boolean,
+    label: string = `${t.icon} ${t.label}`,
+  ): void {
+    const gy = this.o.world.heightAt(t.x, t.z);
+    eventMarkers.push({ x: t.x, z: t.z, icon: t.icon, label: t.label, active: true, kind });
+    this.beacons.add(t.x, gy, t.z, t.icon, kind, this.camPos, true);
+    const arrow: ArrowTarget = { key, x: t.x, y: gy, z: t.z, label, kind };
+    if (front) this.targets.unshift(arrow);
+    else this.targets.push(arrow);
+  }
+
+  private scanHappenings(list: Happening[], s: SimState, camera: THREE.Camera, now: number, indoors: boolean): void {
+    const cam = this.camPos;
+    const w = this.o.world;
+    const p = s.player;
     let fireworksOn = false,
       auroraOn = 0,
       stormOn = 0;
-    const list = this.rules.around(now);
-    const p = s.player;
     for (const h of list) {
       const live = now >= h.start && now < h.end;
       // only within the first game minutes of it, so a reload or a clock jump into the middle of one stays quiet
@@ -570,8 +594,13 @@ export class EventSystem {
           if (this.scene(h, now, live, pos, d, indoors)) this.drawn.set(h.id, { h, t: now, x: px, z: pz });
       }
     }
-    this.tour.update(dt, now, s, camera, list);
-    this.windDown(s, now, camera, dt);
+    this.fxOn.fireworks = fireworksOn;
+    this.fxOn.aurora = auroraOn;
+    this.fxOn.storm = stormOn;
+  }
+
+  private markPersonalTargets(cam: THREE.Vector3): void {
+    const w = this.o.world;
     this.pings = this.pings.filter((q) => q.until > this.time);
     for (const q of this.pings) {
       const gy = w.heightAt(q.x, q.z);
@@ -579,70 +608,24 @@ export class EventSystem {
       this.beacons.add(q.x, gy, q.z, "📍", "ping", cam, true);
       this.targets.unshift({ key: `ping:${q.id}`, x: q.x, y: gy, z: q.z, label: `📍 ${q.nick} @ ${q.label}`, kind: "ping" });
     }
-    const so = this.socialTarget;
-    if (so) {
-      const gy = w.heightAt(so.x, so.z);
-      eventMarkers.push({ x: so.x, z: so.z, icon: so.icon, label: so.label, active: true, kind: "ping" });
-      this.beacons.add(so.x, gy, so.z, so.icon, "ping", cam, true);
-      this.targets.unshift({ key: "social", x: so.x, y: gy, z: so.z, label: `${so.icon} ${so.label}`, kind: "ping" });
-    }
-    const sk = this.skiTarget;
-    if (sk) {
-      const gy = w.heightAt(sk.x, sk.z);
-      eventMarkers.push({ x: sk.x, z: sk.z, icon: sk.icon, label: sk.label, active: true, kind: "ping" });
-      this.beacons.add(sk.x, gy, sk.z, sk.icon, "ping", cam, true);
-      this.targets.unshift({ key: "skis", x: sk.x, y: gy, z: sk.z, label: `${sk.icon} ${sk.label}`, kind: "ping" });
-    }
-    const tt = this.tourTarget;
-    if (tt) {
-      const gy = w.heightAt(tt.x, tt.z);
-      eventMarkers.push({ x: tt.x, z: tt.z, icon: tt.icon, label: tt.label, active: true, kind: "ping" });
-      this.beacons.add(tt.x, gy, tt.z, tt.icon, "ping", cam, true);
-      this.targets.unshift({ key: "tour", x: tt.x, y: gy, z: tt.z, label: `${tt.icon} ${tt.label}`, kind: "ping" });
-    }
-    const gt = this.guideTarget;
-    if (gt) {
-      const gy = w.heightAt(gt.x, gt.z);
-      eventMarkers.push({ x: gt.x, z: gt.z, icon: gt.icon, label: gt.label, active: true, kind: "ping" });
-      this.beacons.add(gt.x, gy, gt.z, gt.icon, "ping", cam, true);
-      this.targets.unshift({ key: "guide", x: gt.x, y: gy, z: gt.z, label: `${gt.icon} ${gt.label}`, kind: "ping" });
-    }
-    const jt = this.jobTarget;
-    if (jt) {
-      const gy = w.heightAt(jt.x, jt.z);
-      eventMarkers.push({ x: jt.x, z: jt.z, icon: jt.icon, label: jt.label, active: true, kind: "quest" });
-      this.beacons.add(jt.x, gy, jt.z, jt.icon, "quest", cam, true);
-      this.targets.unshift({ key: "job", x: jt.x, y: gy, z: jt.z, label: `${jt.icon} ${jt.label}`, kind: "quest" });
-    }
+    if (this.socialTarget) this.pinTarget(this.socialTarget, "social", "ping", true);
+    if (this.skiTarget) this.pinTarget(this.skiTarget, "skis", "ping", true);
+    if (this.tourTarget) this.pinTarget(this.tourTarget, "tour", "ping", true);
+    if (this.guideTarget) this.pinTarget(this.guideTarget, "guide", "ping", true);
+    if (this.jobTarget) this.pinTarget(this.jobTarget, "job", "quest", true);
     const ct = this.carTarget;
     if (ct) {
-      const gy = w.heightAt(ct.x, ct.z);
-      eventMarkers.push({ x: ct.x, z: ct.z, icon: ct.icon, label: ct.label, active: true, kind: "ping" });
-      this.beacons.add(ct.x, gy, ct.z, ct.icon, "ping", cam, true);
+      this.pinTarget(ct, "frozencar", "ping", true);
       this.addEncounter("frozencar", ct.label, ct.icon, ct.x, ct.z, NaN);
-      this.targets.unshift({ key: "frozencar", x: ct.x, y: gy, z: ct.z, label: `${ct.icon} ${ct.label}`, kind: "ping" });
     }
-    for (const et of this.errands.values()) {
-      const gy = w.heightAt(et.x, et.z);
-      eventMarkers.push({ x: et.x, z: et.z, icon: et.icon, label: et.label, active: true, kind: "ping" });
-      this.beacons.add(et.x, gy, et.z, et.icon, "ping", cam, true);
-      this.targets.unshift({ key: "errand", x: et.x, y: gy, z: et.z, label: `${et.icon} ${et.label}`, kind: "ping" });
-    }
+    for (const et of this.errands.values()) this.pinTarget(et, "errand", "ping", true);
     const pt = this.pikeTarget;
     if (pt) {
-      const gy = w.heightAt(pt.x, pt.z);
-      eventMarkers.push({ x: pt.x, z: pt.z, icon: pt.icon, label: pt.label, active: true, kind: "ping" });
-      this.beacons.add(pt.x, gy, pt.z, pt.icon, "ping", cam, true);
+      this.pinTarget(pt, "pikefrenzy", "ping", true);
       this.addEncounter("pikefrenzy", pt.label, pt.icon, pt.x, pt.z, NaN);
-      this.targets.unshift({ key: "pikefrenzy", x: pt.x, y: gy, z: pt.z, label: `${pt.icon} ${pt.label}`, kind: "ping" });
     }
     const rt = this.raceTarget;
-    if (rt) {
-      const gy = w.heightAt(rt.x, rt.z);
-      eventMarkers.push({ x: rt.x, z: rt.z, icon: rt.icon, label: rt.label, active: true, kind: "quest" });
-      this.beacons.add(rt.x, gy, rt.z, rt.icon, "quest", cam, true);
-      this.targets.unshift({ key: "race", x: rt.x, y: gy, z: rt.z, label: rt.text, kind: "quest" });
-    }
+    if (rt) this.pinTarget(rt, "race", "quest", true, rt.text);
     for (const hs of this.hotspots()) {
       if (hs.names.includes("you")) continue;
       const gy = w.heightAt(hs.x, hs.z);
@@ -650,7 +633,13 @@ export class EventSystem {
       this.beacons.add(hs.x, gy, hs.z, "👥", "hotspot", cam, false);
       this.targets.push({ key: `hot:${Math.round(hs.x)}:${Math.round(hs.z)}`, x: hs.x, y: gy, z: hs.z, label: `👥 ${hs.n} players here`, kind: "hotspot" });
     }
+  }
 
+  private finishFrame(dt: number, s: SimState, camera: THREE.Camera, paused: boolean, vh: number, indoors: boolean, now: number): void {
+    const w = this.o.world;
+    const cam = this.camPos;
+    const p = s.player;
+    const { fireworks: fireworksOn, aurora: auroraOn, storm: stormOn } = this.fxOn;
     this.fireworks.update(
       paused ? 0 : dt,
       fireworksOn,
@@ -691,8 +680,6 @@ export class EventSystem {
       extra.push(...wxPanelLines());
       this.ui.renderPanel(day, now, plan, auroraForecast(plan), extra, pick?.key ?? null, day + this.rules.shift);
     }
-    const ms = performance.now() - t0;
-    this.ms += (ms - this.ms) * 0.05;
   }
 
   showScheduleIn(el: HTMLElement | null): void {

@@ -1,11 +1,5 @@
-// Renderer comparison: load time, memory, frame time, draw calls and a screenshot per stop, for one build and one
-// setup per run. Compare builds of different commits with it.
 // Frame times only mean something on a real GPU (macOS); on software WebGL use it for memory and pictures.
-//
-//   node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier high|medium|low] [--phone]
-//        [--date MM-DD] [--time HH:MM] [--seconds 5] [--at "square;front;summit;x/z"] [--headed]
-//
-// Prints one line of JSON. --phone is iPhone 13 in landscape (its screen size, pixel ratio and touch).
+// node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier high|medium|low] [--phone] [--date MM-DD] [--time HH:MM] [--seconds 5] [--at "square;front;summit;x/z"] [--headed]
 import fs from "node:fs";
 import path from "node:path";
 import { chromium, devices } from "playwright";
@@ -42,8 +36,7 @@ try {
   page.on("pageerror", (e) => consoleLines.push(`pageerror: ${String(e).slice(0, 300)}`));
   page.setDefaultTimeout(180000);
   const date = opt("date", "");
-  // with --date the season runs live and the date is set after loading, through the season's debug handle;
-  // without it the neutral season keeps runs on different days comparable
+  // with --date the season runs live; without it the neutral season keeps runs comparable
   const q = date ? "&season=live" : "";
   const t0 = Date.now();
   await page.goto(`${base.replace(/\/$/, "")}/?debug${q}${neutralQuery(q)}`);

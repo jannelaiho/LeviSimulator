@@ -1,6 +1,4 @@
-// Builds the real world from public/world the way the game does, for unit tests that check placement. Props, yards,
-// roads and the places on top are placed in the game's order, so a change to that order or to what a step needs is
-// made here once instead of in every test. Install the browser stubs (helpers/browser.mjs) first.
+// Builds the real world from public/world in the game's order. Install the browser stubs (helpers/browser.mjs) first.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 import { noop } from "./browser.mjs";
@@ -38,8 +36,7 @@ export const bundleWorld = async (extraExports = "") => {
   return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 };
 
-/** Builds terrain, town, tuikku, cross-country tracks, props, yards, roads, jumps and the places, huts and season on
- * top. `forest` is a decoded forest mask for the open-area dressing (M.setOpenYardForest) when the test needs it. */
+/** `forest` is a decoded forest mask for the open-area dressing (M.setOpenYardForest). */
 export const buildWorld = (M, { forest = null } = {}) => {
   const meta = JSON.parse(readFileSync(`${WORLD_DIR}meta.json`, "utf8"));
   const f = JSON.parse(readFileSync(`${WORLD_DIR}features.json`, "utf8"));

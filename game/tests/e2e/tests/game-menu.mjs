@@ -1,8 +1,6 @@
 // e2e: game-menu low
 // covers: game/src/menu/
 // covers: game/src/ui/audioSettings.ts
-// The game menu (src/menu): Esc opens it when nothing else took the key, Esc again or Resume closes it, its entries
-// open the map and the controls card, and a panel that is already open still gets the first Esc.
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, until, watchErrors } from "../lib.mjs";
 

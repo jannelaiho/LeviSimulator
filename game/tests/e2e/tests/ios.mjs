@@ -6,8 +6,6 @@
 // covers: game/src/render/atmosphere.ts
 // covers: game/src/render/next/
 // covers: game/src/world/sky.ts
-// iOS smoke test: WebKit with an iPhone 13 landscape profile: the game boots, a character can be made, the intro skips,
-// the game runs for a few seconds on the phone render budget without errors / a page crash.
 import { webkit, devices } from "playwright";
 import { BASE, SLOW, check, exception, finish, skip, until, shot, skipIntro } from "../lib.mjs";
 const browser = await webkit.launch();

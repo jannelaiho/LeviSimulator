@@ -1,5 +1,4 @@
-// Opt-in tool (not in the suite): visits every phone touch mode at several sizes, dumps visible buttons and flags blank, off-screen and overlapping ones.
-// Run: sh tests/e2e/gate.sh node tests/e2e/touch-audit.mjs   (WK=1 for WebKit full-size shots; E2E_SCALE=2 is slow on software WebGL; AUDIT_DEST sets the output dir)
+// Opt-in tool, not in the suite. Run: sh tests/e2e/gate.sh node tests/e2e/touch-audit.mjs   (WK=1 for WebKit; AUDIT_DEST sets the output dir)
 import { chromium, webkit, devices } from "playwright";
 import fs from "node:fs";
 import { BASE, GPU_ARGS, OUT, shot, startNew, waitTitle, skipIntro, watchErrors, until, sleep, buildChunks, seedCharacter } from "./lib.mjs";

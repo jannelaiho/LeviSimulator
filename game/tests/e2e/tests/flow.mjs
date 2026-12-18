@@ -11,7 +11,6 @@
 // shared: game/src/main.ts
 // shared: game/src/boot/
 // shared: game/src/ui/screens.ts
-// New-player flow: title → character → the intro cinematic plays (watched for
 import { chromium } from "playwright";
 import { BASE, GPU_ARGS, check, finish, until, shot, startNew, waitTitle, watchErrors, checkNoErrors, leaveAirport } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });

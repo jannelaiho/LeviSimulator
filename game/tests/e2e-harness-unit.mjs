@@ -1,5 +1,3 @@
-// Node unit checks for the e2e harness (tests/e2e/lib.mjs), no browser: a test that throws or leaves a promise
-// rejected ends with a FAIL line and a non-zero exit, never "ALL OK"; every e2e test routes a top-level catch to the
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

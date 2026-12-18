@@ -3,9 +3,6 @@
 // covers: game/src/ui/counterExtras.ts
 // covers: game/src/ui/choiceWheel.ts
 // covers: game/src/ui/choiceLayout.ts
-// The rental counter's "Gear to keep" shelf, one player offline (src/shop): the wheel offers the pieces and the season
-// pass in their own group, a piece bought there costs its price, is worn at once (the skis turn carbon black) and
-// leaves the shelf; the season pass gives today's lift pass; a reload keeps both.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, watchErrors, checkNoErrors, boot, shot, waitTitle, hudLive } from "../lib.mjs";
 

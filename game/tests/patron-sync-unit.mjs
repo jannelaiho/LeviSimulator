@@ -1,5 +1,3 @@
-// Bar and restaurant patrons must come and go on the shared world hour, not on a camera or a local timer: the delay each
-// one waits is a pure function of the layout seed and their index, so every client in the venue agrees.
 import { build } from "esbuild";
 
 const out = await build({

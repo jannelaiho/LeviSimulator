@@ -1,7 +1,6 @@
 export const noop = () => {};
 
-/** A canvas 2D context that records nothing and answers every call. `noisyPixels` makes getImageData return random
- * bytes, as browsers that resist fingerprinting do. */
+/** A canvas 2D context that records nothing. `noisyPixels` makes getImageData return random bytes, as fingerprint-resistant browsers do. */
 export const ctx2d = ({ noisyPixels = false } = {}) => {
   const target = {};
   return new Proxy(target, {

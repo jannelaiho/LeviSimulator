@@ -1,6 +1,4 @@
-// A source file with comments and all whitespace removed, trailing commas and TypeScript non-null "!" dropped: for the
-// few unit checks about wiring inside code that cannot run in Node (the Durable Object room, the browser socket), so
-// a re-wrap, a renamed local or a moved comment does not change what they match.
+// Source with comments and whitespace removed, for wiring checks on code that cannot run in Node.
 import { readFileSync } from "node:fs";
 
 export function flatSource(url) {

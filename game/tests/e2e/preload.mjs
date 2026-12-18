@@ -1,6 +1,4 @@
-// Suite preload (node --import ./preload.mjs): applied to every test without touching the test's own code.
-//  1. room:     every page.goto() gets &room=$E2E_ROOM so parallel tests never share a multiplayer room.
-//  5. timing:   every console.log line is prefixed with the seconds since the test started.
+// Suite preload (node --import ./preload.mjs): every page.goto() gets &room=$E2E_ROOM; every console.log line is prefixed with seconds since start.
 import { chromium, webkit } from "playwright";
 const room = process.env.E2E_ROOM;
 const LOW = process.env.E2E_GFX === "low";
@@ -9,10 +7,7 @@ const AUDIO_ARGS = process.env.E2E_AUDIO === "null" ? ["--mute-audio", "--disabl
 const SOFTWARE = (process.env.E2E_RENDER ?? (process.platform === "darwin" ? "gpu" : "software")) === "software";
 const SCALE = SOFTWARE ? Number(process.env.E2E_SCALE ?? 0.5) : 0;
 const scaled = (isChromium, x) => (isChromium && SCALE > 0 ? [{ ...(x[0] ?? {}), deviceScaleFactor: SCALE }, ...x.slice(1)] : x);
-// Software WebGL spends ~90% of a frame drawing (about 0.3 frames a second with two pages on 4 cores), so a logic test
-// there draws only what it looks at: a frame the test asks for (window.__e2eDraw, set by shot() in lib.mjs) and the
-// frame a phone photo copies. Not even the title screen is drawn: compiling the shaders for a first frame took ~10 s of
-// every start, and the first screenshot compiles them anyway. E2E_DRAW=all draws every frame.
+// Software WebGL spends ~90% of a frame drawing: a logic test draws only frames it asks for (window.__e2eDraw). E2E_DRAW=all draws every frame.
 const DRAW_LESS = LOW && SOFTWARE && process.env.E2E_DRAW !== "all";
 const FRAME_SKIP = Number(process.env.E2E_FRAME_SKIP ?? (DRAW_LESS ? 1 : 3));
 
@@ -43,9 +38,7 @@ const capFrames = (skip) => {
   };
 };
 
-// Software raster paints every blurred box-shadow and text-shadow of the HUD again whenever it changes, which kept the
-// page at 8-14 simulation ticks a second of 60 on 4 cores (47 without them): a logic test has no use for the shadows.
-// shot() in lib.mjs switches this sheet off for the frame it photographs.
+// Software raster repaints blurred shadows on every HUD change (8-14 of 60 ticks a second on 4 cores); shot() switches this sheet off for its frame.
 const noShadows = () => {
   document.addEventListener("DOMContentLoaded", () => {
     const s = document.createElement("style");

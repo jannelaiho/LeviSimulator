@@ -1,5 +1,3 @@
-// Node unit checks for the idle queue and the snowbank raster that runs in slices: a sliced build must end up
-// identical to one built in a single go, and flushIdle must finish whatever is waiting.
 import { build } from "esbuild";
 
 const out = await build({

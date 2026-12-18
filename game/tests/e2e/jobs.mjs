@@ -1,11 +1,4 @@
-// The E2E job list, read from the test scripts instead of a shared file, so two branches that each add a test touch
-// different files and never conflict. A script declares itself in its leading `//` comment block, one fact per line:
-//   // e2e: <job name> <low|full>      required; low = logic test (low graphics), full = visual test
-//   // covers: <path>                  a file (or a folder ending in /) the test covers; repeat the line per path
-//   // flag: <name>                    runs when src/flags.ts gains <NAME>_ENABLED
-//   // shared: <path>                  runs (with the smoke set) when this shared file changes
-// Order is the measured time, longest first, from a cache file written after a run (never committed); a test with no
-// measurement yet comes after the measured ones, by name.
+// Reads each test script's leading `//` lines: e2e:, covers:, flag:, shared:. Order is measured time, longest first, from an uncommitted cache.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

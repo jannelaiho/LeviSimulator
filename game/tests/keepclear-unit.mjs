@@ -1,5 +1,3 @@
-// Node unit checks for the ground kept clear in front of doors and counters (src/world/keepClear.ts): the zone
-// getImageData returns noise, as browsers that resist fingerprinting do: placement must not read pixels back from a
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { WORLD_DIR, bundleWorld, buildWorld } from "./helpers/world.mjs";
 import { readFileSync } from "node:fs";
@@ -22,8 +20,7 @@ const TAKEABLES = 1177;
 const TAKEABLE_FP = "373cc8a1";
 const KNOCKABLES = 3772;
 const KNOCKABLE_FP = "29713ed7";
-/** The open-area dressing's own, after those: count and the same hash of its ids. Saves and the room's parked-car
- * memory name them too, so a change to the dressing that renumbers them must update these and say so. */
+/** Saves and the room's parked-car memory name these ids, so a change that renumbers them must update these. */
 const YARD_TAKEABLES = 2818;
 const YARD_TAKEABLE_FP = "d1deb70b";
 const YARD_KNOCKABLES = 1166;

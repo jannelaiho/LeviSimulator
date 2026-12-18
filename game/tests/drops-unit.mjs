@@ -1,5 +1,3 @@
-// Node unit checks for dropping things for anyone to pick up (src/drops): the wire codes agree with the game's
-// grabber only, caps and lifetime, capability bits old and new both ways, and the pick-up never takes Hold E from a
 import { flatSource } from "./flat-source.mjs";
 import { build } from "esbuild";
 

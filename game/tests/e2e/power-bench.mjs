@@ -1,10 +1,5 @@
-// What the game costs the machine as a player sees it: frames drawn a second, main-thread busy time, and CPU time
-// of the browser's renderer and GPU processes, per scene, with vsync on in a visible window. Run it on a real GPU
-// (macOS) against two builds to compare; on software WebGL the numbers say little.
-//
-//   node tests/e2e/power-bench.mjs <base url> <label> [--tier high|medium|low] [--seconds 15] [--fps 30|60|0] [--profile "village square"]
-//
-// Prints one JSON line per scene and a summary table. --fps sets the frame-rate setting (default: the game's own).
+// Frames a second, main-thread busy time and renderer/GPU CPU time per scene. Run on a real GPU (macOS); on software WebGL the numbers say little.
+// node tests/e2e/power-bench.mjs <base url> <label> [--tier high|medium|low] [--seconds 15] [--fps 30|60|0] [--profile "village square"]
 import { chromium } from "playwright";
 import { GPU_ARGS, enterGame, neutralQuery, waitTitle, until } from "./lib.mjs";
 

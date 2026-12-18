@@ -1,5 +1,3 @@
-// Node unit checks for the road moose (src/roadmoose): spawned once per event by the area keeper, held until it
-// leaves, paid once to a nearby player who did not get charged, never paid at the event's end.
 import { build } from "esbuild";
 
 const out = await build({

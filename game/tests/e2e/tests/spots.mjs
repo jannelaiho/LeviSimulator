@@ -10,7 +10,6 @@
 // covers: game/src/tours/tours.feature.ts
 // covers: game/src/season/mount.ts
 // covers: game/src/minigames/iceFishing.ts
-// Where things are used: a lift is boarded from its entrance zone in front of the bottom station and not
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 

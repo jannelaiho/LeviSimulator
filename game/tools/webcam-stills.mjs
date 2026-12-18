@@ -1,8 +1,5 @@
-// Renders the still picture of every slope webcam that a /cam/<id> link shows in its preview (worker/camLink.ts):
-// game/public/webcams/<id>.jpg, 1200 x 630, around noon, with the webcam's caption and without its buttons.
-// Run it after a camera is added or moved, against a local server that serves a fresh build:
-//   cd game && npm run build && npx wrangler dev --port 8787 &
-//   npm run webcam-stills -- http://127.0.0.1:8787 [camera id …]   (no ids: every camera)
+// Run against a local server serving a fresh build: cd game && npm run build && npx wrangler dev --port 8787 &
+// npm run webcam-stills -- http://127.0.0.1:8787 [camera id …]
 import fs from "node:fs";
 import { createRequire } from "node:module";
 
@@ -32,8 +29,7 @@ try {
       w.choose(w.d.cams.findIndex((c) => c.id === id));
     }, id);
     await page.waitForTimeout(4000); // the NPCs fill in around a new camera
-    // noon in the shared world clock (it runs a game minute a second): the best light of a December day
-    // (set it again until the caption shows it: the clock can still be settling on the server's time)
+    // noon in the shared world clock; set it again until the caption shows it, the clock can still be settling
     for (let i = 0; i < 5; i++) {
       await page.evaluate(() => {
         const s = window.__levi.state;

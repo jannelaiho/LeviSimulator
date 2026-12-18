@@ -3,7 +3,6 @@
 // covers: game/src/ui/touchModes.ts
 // covers: game/src/ui/touchArc.ts
 // covers: game/src/ui/device.ts
-// Touch smoke test: Chromium with an iPhone 13 landscape profile: touch UI comes up (html.touch.phone, on-screen buttons),
 import { chromium, devices } from "playwright";
 import {
   BASE,

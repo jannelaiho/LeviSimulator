@@ -1,5 +1,3 @@
-// Node unit checks for a charged jump taken at a sprint (src/sim/physics.ts stepWalk with src/sim/jumpCharge.ts):
-// charging never slows you, so a tap and a full charge leave the ground at the sprint speed a jump on press did.
 import { build } from "esbuild";
 
 const out = await build({

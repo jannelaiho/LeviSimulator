@@ -1,5 +1,3 @@
-// Node unit checks for the nameplate title ladder (src/titles/ladder.ts): the rung survives the hair colour on the
-// wire, a creator hair colour never reads as a title, and a short or unmarked look shows none.
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

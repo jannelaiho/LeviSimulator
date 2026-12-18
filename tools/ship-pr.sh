@@ -14,10 +14,15 @@ request's newest test:pr record. It warns up front when a pull request that chan
 test:pr record yet (a tools-only change needs one too). It exits 0 once the pull request is merged and 1 with the workflow's reason when
 it is refused or nothing happens within the timeout (default 900 s). When the refusal says the branch is behind
 main or its head moved, and the checked-out branch is the pull request's with a clean tree, it rebases once with
-tools/open-pr.sh (a conflict aborts and is reported, a changed patch is never kept silently: the review and test:pr
+tools/open-pr.sh (merges main in instead on a claude/… branch, which may not be force-pushed; a conflict aborts and is reported, a changed patch is never kept silently: the review and test:pr
 record are matched by patch) and adds the label again; set SHIP_PR_NO_RETRY=1 to turn that off. The workflow does the checking:
 tools/merge-ready-pr.sh. A pull request that changes .github/workflows/ is merged by the owner instead.
 EOF
+}
+
+patch_id() {
+  base=$(git merge-base origin/main "$1") || return 1
+  git diff --binary "$base" "$1" | git patch-id --verbatim | cut -d' ' -f1
 }
 
 fail() {
@@ -141,14 +146,27 @@ while :; do
       retried=1
       branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
       if [ "$(git branch --show-current 2>/dev/null)" = "$branch" ] && [ -z "$(git status --short)" ]; then
-        printf 'ship-pr: main moved; rebasing once with tools/open-pr.sh and trying again\n'
+        update=
+        how=rebasing
+        case "$branch" in claude/*) update=--merge-main; how='merging main in' ;; esac
+        printf 'ship-pr: main moved; %s once with tools/open-pr.sh and trying again\n' "$how"
         before=$(git rev-parse HEAD)
-        if sh "$(dirname "$0")/open-pr.sh" --confirm --repo "$repo" >/dev/null; then
+        if sh "$(dirname "$0")/open-pr.sh" --confirm --repo "$repo" $update >/dev/null; then
           pr_json=$(gh api "repos/$repo/pulls/$pr")
           last_comment=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq '[.[][].id] | max // 0')
           gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$label" >/dev/null || fail "could not add the label again after the rebase"
           waited=0
-          [ "$before" = "$(git rev-parse HEAD)" ] || printf 'ship-pr: rebased; the review and test:pr record still count only if the patch is unchanged\n'
+          if [ "$before" != "$(git rev-parse HEAD)" ]; then
+            before_patch=$(patch_id "$before") || before_patch=
+            after_patch=$(patch_id HEAD) || after_patch=
+            if [ -z "$before_patch" ] || [ -z "$after_patch" ]; then
+              printf 'ship-pr: branch updated; could not compare the patch, so check the review and test:pr record\n'
+            elif [ "$before_patch" = "$after_patch" ]; then
+              printf 'ship-pr: branch updated; the patch is unchanged, so the review and test:pr record should still count\n'
+            else
+              printf 'ship-pr: branch updated and the patch changed (main touched the same files); the review and test:pr record may need redoing\n'
+            fi
+          fi
           continue
         fi
       fi

@@ -98,6 +98,20 @@ run 0
 run 0 --no-rebase --issue 9
 grep -Fq -- '--issue is ignored without --body-file' "$tmp/out"
 
+# --merge-main merges the base in with a plain push and never rewrites the branch; a conflict aborts and names the file.
+(cd "$tmp/other" && printf 'x\n' >other.txt && g add other.txt && g commit -qm 'chore: other' && g push -q -f origin m:main)
+before=$(git rev-parse HEAD)
+GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid run 0 --merge-main
+[[ $(git rev-parse HEAD^1) = $before && $(git cat-file -p HEAD | grep -c '^parent') = 2 && -f other.txt ]] ||
+  { cat "$tmp/out" >&2; echo 'FAIL --merge-main did not merge the base in' >&2; exit 1; }
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]]
+(cd "$tmp/other" && sed -i.bak 's/l4/clash/' ctx.txt && rm ctx.txt.bak && g commit -qam 'fix: l4' && g push -q -f origin m:main)
+before=$(git rev-parse HEAD)
+GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid run 2 --merge-main
+grep -Fq 'ctx.txt' "$tmp/out"
+[[ $(git rev-parse HEAD) = "$before" && ! -f .git/MERGE_HEAD && -z $(git status --porcelain) ]] ||
+  { echo 'FAIL a conflicting --merge-main was left behind' >&2; exit 1; }
+
 # A detached HEAD that sits at exactly one local branch is published as that branch; with none, the error names --branch.
 g checkout -q --detach
 run 0 --no-rebase

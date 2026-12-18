@@ -992,6 +992,76 @@ export class ForestLife {
     }
   }
 
+  shareableScenes(person: (b: Body, look: Look) => void): void {
+    for (const s of this.scenes) {
+      if (!s.active || s.kind === "hunters" || s.kind === "laavu" || s.kind === "herder") continue;
+      for (const p of s.people) if (p.active && (p.mode === "walk" || p.mode === "stand")) person(p.body, p.look);
+    }
+  }
+
+  isSceneBody(b: Body): boolean {
+    for (const s of this.scenes) {
+      if (!s.active || s.kind === "hunters") continue;
+      for (const p of s.people) if (p.body === b) return true;
+    }
+    return false;
+  }
+
+  isJoinedHunter(b: Body): boolean {
+    for (const s of this.scenes) if (s.active && s.joined && s.kind === "hunters" && s.people.some((p) => p.body === b)) return true;
+    return false;
+  }
+
+  /** src/npcshare: another player took my hunting party over; it ends here and the bodies it was sent under are returned */
+  releaseHunt(b: Body): Body[] | null {
+    for (const s of this.scenes) {
+      if (!s.active || s.kind !== "hunters" || s.joined || !s.people.some((p) => p.body === b)) continue;
+      const out = s.people.map((p) => p.body);
+      for (const a of s.animals) if (a.kind === "dog" && a.body) out.push(a.body);
+      this.endScene(s);
+      return out;
+    }
+    return null;
+  }
+
+  /** src/npcshare: the dog copies of another player's party near (x, z) go with the party */
+  dropDogMirrors(owner: number, x: number, z: number, r: number): void {
+    for (let i = 0; i < this.aims.length; i++) {
+      const q = this.aims[i];
+      if (q.key >= 0 && Math.floor(q.key / 256) === owner && this.mirrors[i].kind === "dog" && Math.hypot(q.x - x, q.z - z) < r) this.unmirror(q.key);
+    }
+  }
+
+  /** src/npcshare: a hunting party that was another player's becomes mine: these people (and a dog), walking on; the one nearest (x, z) is returned */
+  adoptHunt(members: readonly { x: number; z: number; yaw: number; look: Look }[], x: number, z: number): Body | null {
+    if (!members.length || this.randomScenes() >= MAX_SCENES) return null;
+    let fx = 0,
+      fz = 0;
+    for (const m of members) (fx -= Math.sin(m.yaw)), (fz -= Math.cos(m.yaw));
+    const s = this.newScene("hunters", members[0].x, members[0].z, fx, fz);
+    if (!s) return null;
+    let best: Person | null = null,
+      bd = Infinity;
+    for (const m of members) {
+      const p = this.newPerson(s, "hunter", m.x, m.z, "hunter");
+      if (!p) break;
+      p.look = m.look;
+      p.prop = 1;
+      p.mode = "walk";
+      p.yaw = m.yaw;
+      const d = Math.hypot(m.x - x, m.z - z);
+      if (d < bd) (bd = d), (best = p);
+    }
+    if (!best) {
+      this.endScene(s);
+      return null;
+    }
+    const dog = this.newAnimal("dog", members[0].x + s.dx * 8, members[0].z + s.dz * 8, "range", s);
+    if (dog) (dog.ax = members[0].x), (dog.az = members[0].z);
+    s.a = this.rng.range(35, 70);
+    return best.body;
+  }
+
   /** Another player's animal `key` is here (m, radians): species in ANIMAL_KINDS, posture 0 plain / 1 owl in flight / 3 fox buried. False when it was not drawn. */
   mirror(
     key: number,

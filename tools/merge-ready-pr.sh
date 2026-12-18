@@ -23,12 +23,18 @@ the arguments for tools/merge-pr.sh from the pull request itself:
   T0 check has passed, with no review or test:pr record;
 - any other change needs a passing test:pr record (the comment `npm run test:pr` posts) and a posted
   review whose verdict is "no blocking findings", each on the head or on a commit with the same patch.
+Exit codes: 0 merged, 3 refused (the pull request does not meet a requirement), 2 any other error.
 EOF2
 }
 
 fail() {
   printf 'merge-ready: %s\n' "$*" >&2
   exit 2
+}
+
+refuse() {
+  printf 'merge-ready: %s\n' "$*" >&2
+  exit 3
 }
 
 # Requirements that are not met are collected, so one refusal names all of them instead of one per label.
@@ -40,7 +46,7 @@ unmet() {
 finish_unmet() {
   [ -z "$unmet" ] && return 0
   printf 'merge-ready: not merged; unmet requirements:%s\n' "$unmet" >&2
-  exit 2
+  exit 3
 }
 
 pr=
@@ -85,11 +91,11 @@ if [ "$(printf '%s\n' "$pr_json" | jq -r .merged)" = true ]; then
   printf 'merge-ready: pull request %s is already merged; nothing to do\n' "$pr"
   exit 0
 fi
-[ "$(printf '%s\n' "$pr_json" | jq -r .draft)" = false ] || fail "pull request is a draft; mark it ready for review first"
+[ "$(printf '%s\n' "$pr_json" | jq -r .draft)" = false ] || refuse "pull request is a draft; mark it ready for review first"
 branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
 head_sha=$(printf '%s\n' "$pr_json" | jq -r .head.sha)
 head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
-[ "$head_repo" = "$repo" ] || fail "only branches of $repo can be merged here"
+[ "$head_repo" = "$repo" ] || refuse "only branches of $repo can be merged here"
 # Every pull request but Dependabot's links its issue, with the words tools/open-pr.sh writes: Closes #N, or
 # Related to #N when it does not complete it. merge-pr.sh closes the Closes/Fixes/Resolves ones.
 if [ "$(printf '%s\n' "$pr_json" | jq -r '.user.login // ""')" != 'dependabot[bot]' ]; then

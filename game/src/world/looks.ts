@@ -88,6 +88,19 @@ export interface LookStyle {
   r: () => number;
 }
 
+export function* wallRuns(pts: Pt[]): Generator<{ i: number; ax: number; az: number; bx: number; bz: number; len: number; u0: number }> {
+  let along = 0;
+  const vs = 1 / (CELL_M * ATLAS);
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, az] = pts[i];
+    const [bx, bz] = pts[(i + 1) % pts.length];
+    const len = Math.hypot(bx - ax, bz - az);
+    const u0 = Math.round(along / CELL_M) * CELL_M * vs;
+    yield { i, ax, az, bx, bz, len, u0 };
+    along += len + CELL_M;
+  }
+}
+
 export function bandedWalls(
   b: Builder,
   pts: Pt[],
@@ -98,14 +111,8 @@ export function bandedWalls(
   colW: number,
   colorAt: (edge: number, col: number, low: boolean, len: number) => THREE.Color,
 ): void {
-  let along = 0;
   const vs = 1 / (CELL_M * ATLAS);
-  for (let i = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i];
-    const [bx, bz] = pts[(i + 1) % pts.length];
-    const len = Math.hypot(bx - ax, bz - az);
-    const u0 = Math.round(along / CELL_M) * CELL_M * vs;
-    along += len + CELL_M;
+  for (const { i, ax, az, bx, bz, len, u0 } of wallRuns(pts)) {
     if (len < 1e-3) continue;
     const ux = (bx - ax) / len,
       uz = (bz - az) / len;

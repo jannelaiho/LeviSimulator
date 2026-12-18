@@ -1,4 +1,4 @@
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { aimAt, PRIORITY, registerAction } from "../player/actions";
@@ -32,13 +32,7 @@ interface Spot {
 export class FallenTree {
   job: TreeJob | null = null;
   private spot: Spot | null = null;
-  private claimed = ((): string => {
-    try {
-      return localStorage.getItem(CLAIMED_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  })();
+  private claimed = loadClaimed(CLAIMED_KEY);
   private readonly group = new THREE.Group();
   private readonly branches: THREE.Object3D[] = [];
   private readonly standing = new THREE.Group();
@@ -251,9 +245,7 @@ export class FallenTree {
       this.claimed = h.id;
       doneEncounters.add(h.id);
       j.paid = true;
-      try {
-        localStorage.setItem(CLAIMED_KEY, h.id);
-      } catch {}
+      saveClaimed(CLAIMED_KEY, h.id);
       const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine + j.credit);
       this.o.pay(eur, TREE_LINE(eur));
       const sp = this.spot!;
@@ -275,7 +267,7 @@ export class FallenTree {
 }
 
 export default defineFeature("fallenTree", {
-  after: ["events", "net"],
+  after: ["events", "net", "quests"],
   mount(ctx) {
     const events = ctx.get("events");
     const net = ctx.get("net");

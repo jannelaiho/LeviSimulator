@@ -242,7 +242,7 @@ const out1 = (s, what) => {
 {
   ok((M.helloFx(M.FX_LOOT) & M.FX_DROPS) === 0, "an old client (FX_LOOT only) is never sent dropped things");
   ok(M.helloFx(undefined) === 0 && M.helloFx("2") === 0, "a hello without bits: none");
-  ok(M.helloFx(M.FX_LOOT | M.FX_DROPS | 4096) === (M.FX_LOOT | M.FX_DROPS), "a new client keeps both bits, unknown bits are dropped");
+  ok(M.helloFx(M.FX_LOOT | M.FX_DROPS | 8192) === (M.FX_LOOT | M.FX_DROPS), "a new client keeps both bits, unknown bits are dropped");
   ok((M.SERVER_FX & M.FX_DROPS) !== 0, "this server announces FX_DROPS");
   const oldServer = { fx: M.FX_LOOT },
     olderServer = {};

@@ -28,6 +28,7 @@ export interface SharedSkier extends Body {
   v: number;
   board: boolean;
   plough: boolean;
+  fallT: number;
 }
 const SKICOL_CRASH = 7;
 const AV_MAX = 9;
@@ -36,7 +37,7 @@ const CELL = 6;
 const cellOf = (x: number, z: number) => ((Math.floor(x / CELL) * 73856093) ^ (Math.floor(z / CELL) * 19349663)) & (GRID - 1);
 
 const STEP = 4;
-const FALL_UP = 1.4;
+export const FALL_UP = 1.4;
 const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: true, getUp: -1, roll: true, nx: 0, ny: 1, nz: 0 };
 const MAX_SKIERS = 160;
 const SPAWN_R = 700;
@@ -1436,7 +1437,7 @@ export class Skiers {
   }
 
   shareable(fn: (sk: SharedSkier) => void): void {
-    for (const sk of this.skiers) if (sk.active && !sk.fight && !sk.akja && !sk.patrol && !sk.leader && sk.out <= 0 && sk.fallT <= 0 && sk.v >= 0.5) fn(sk);
+    for (const sk of this.skiers) if (sk.active && !sk.fight && !sk.akja && !sk.patrol && !sk.leader && sk.out <= 0 && (sk.fallT > 0 || sk.v >= 0.5)) fn(sk);
   }
 
   moving(out: Body[]): void {

@@ -1,4 +1,4 @@
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { defineFeature } from "../features/context";
 import type { Moose } from "../npc/moose";
 import { hash01 } from "../npc/rng";
@@ -24,13 +24,7 @@ const WAITING = new Set(["stand", "alert", "browse"]);
 export class RoadMooseGlue {
   /** the event whose moose has already moved on, so a scared or paid-off moose is not replaced */
   private ended = "";
-  private claimed = ((): string => {
-    try {
-      return localStorage.getItem(CLAIMED_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  })();
+  private claimed = loadClaimed(CLAIMED_KEY);
   private lastState = "";
   private charged = false;
 
@@ -91,9 +85,7 @@ export class RoadMooseGlue {
     if (m.state === "leave" && WAITING.has(this.lastState) && !this.charged && onFoot && near < PAY_R && this.claimed !== h.id) {
       this.claimed = h.id;
       doneEncounters.add(h.id);
-      try {
-        localStorage.setItem(CLAIMED_KEY, h.id);
-      } catch {}
+      saveClaimed(CLAIMED_KEY, h.id);
       fee = mooseFee(h);
     }
     this.lastState = m.state;

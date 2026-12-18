@@ -54,7 +54,7 @@ case "$*" in
     jq -n --arg sha "$head" \
       '{state:"open",title:"fix: add the feature",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"},body:""}' ;;
   'api -X PUT repos/upstream/project/pulls/42/merge -f merge_method=squash -f sha='*' -f commit_title=fix: add the feature (#42) -f commit_message=')
-    tree=$($origin merge-tree --write-tree main feature) || exit 1
+    tree=$($origin merge-tree --write-tree main feature) || { echo "gh: Merge conflict (HTTP 405)" >&2; exit 1; }
     commit=$(GIT_AUTHOR_NAME=Person GIT_AUTHOR_EMAIL=1+person@users.noreply.github.com \
       GIT_COMMITTER_NAME=Web GIT_COMMITTER_EMAIL=noreply@github.com \
       $origin commit-tree "$tree" -p main -m 'fix: add the feature (#42)')
@@ -98,7 +98,7 @@ setup feature_conflict
 main_before=$(git --git-dir="$tmp/origin.git" rev-parse main)
 feature_before=$(git --git-dir="$tmp/origin.git" rev-parse feature)
 status=$(run_merge)
-[[ $status == 2 ]] && grep -Fq 'GitHub refused the squash merge' "$tmp/output" || {
+[[ $status == 3 ]] && grep -Fq 'GitHub refused the squash merge' "$tmp/output" || {
   cat "$tmp/output" >&2
   echo 'FAIL a conflicting branch was not refused' >&2
   exit 1

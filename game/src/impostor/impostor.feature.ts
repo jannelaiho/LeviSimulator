@@ -1,4 +1,4 @@
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -107,13 +107,7 @@ export class Impostor {
   private flee = 0;
   private fleeFrom = -1;
   private forced = false;
-  private claimed = ((): string => {
-    try {
-      return localStorage.getItem(CLAIMED_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  })();
+  private claimed = loadClaimed(CLAIMED_KEY);
 
   constructor(
     private o: {
@@ -208,9 +202,7 @@ export class Impostor {
   private remember(): void {
     this.claimed = this.id;
     doneEncounters.add(this.id);
-    try {
-      localStorage.setItem(CLAIMED_KEY, this.id);
-    } catch {}
+    saveClaimed(CLAIMED_KEY, this.id);
   }
 
   private afterCaught(): void {

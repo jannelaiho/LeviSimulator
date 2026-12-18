@@ -40,7 +40,7 @@ case "$*" in
 Related to #8, fixes #9, still unresolved #10}" \
       '{state:"open",body:$body,base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"}}' ;;
   'api -X PUT repos/upstream/project/pulls/42/merge -f merge_method=squash -f sha='*' -f commit_title=null (#42) -f commit_message=')
-    if [ "${ALLOW_PUSH:-false}" = true ]; then : >"$PUSH_MARKER"; else echo 'unexpected merge' >&2; exit 1; fi ;;
+    if [ "${ALLOW_PUSH:-false}" = true ]; then : >"$PUSH_MARKER"; else echo 'gh: unexpected merge (HTTP 405)' >&2; exit 1; fi ;;
   'api repos/upstream/project/issues/7 --jq if .pull_request then "pr" else .state end') echo open ;;
   'api repos/upstream/project/issues/9 --jq if .pull_request then "pr" else .state end') echo closed ;;
   'api repos/upstream/project/issues/10 --jq if .pull_request then "pr" else .state end') echo open ;;
@@ -65,11 +65,13 @@ chmod +x "$tmp/bin/git" "$tmp/bin/gh"
 printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/sleep"
 chmod +x "$tmp/bin/sleep"
 export CLOSED="$tmp/closed" ASSOCIATION=OWNER PATH="$tmp/bin:$PATH" COMMIT_AUTHOR=author REVIEWER=author REVIEW_BODY='Verdict: no blocking findings'
+export STATE_COUNT="$tmp/state-count" OPEN_CHECKS=30
+echo 0 >"$STATE_COUNT"
 
 check_gate() {
-  # 1 means the gate passed and the squash merge itself was attempted, which the mock refuses unless allowed.
+  # REACHED=true means the gate passed and the squash merge itself was attempted, which the mock refuses unless allowed.
   local expected=$1 reached=false
-  [[ $expected -eq 1 ]] && { expected=2; reached=true; }
+  [[ ${REACHED:-false} == true ]] && reached=true
   shift
   local status=0
   (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree" --reviewed-sha "$sha" --checks-passed --confirm "$@") >"$tmp/output" 2>&1 || status=$?
@@ -85,18 +87,18 @@ check_gate() {
   fi
 }
 
-check_gate 2
-check_gate 2 --same-account-agent-review
-REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 1 --same-account-agent-review
+check_gate 3
+check_gate 3 --same-account-agent-review
+REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' REACHED=true check_gate 3 --same-account-agent-review
 REVIEW_BODY='**Verdict:** no blocking findings
-**Independent agent review:** a separate agent.' check_gate 1 --same-account-agent-review
-check_gate 2 --same-account-agent-review
+**Independent agent review:** a separate agent.' REACHED=true check_gate 3 --same-account-agent-review
+check_gate 3 --same-account-agent-review
 grep -Fq 'lacks the "Independent agent review: <who>" line' "$tmp/output"
-REVIEW_BODY='Verdict: blocking findings' check_gate 2
+REVIEW_BODY='Verdict: blocking findings' check_gate 3
 grep -Fq 'post a delta review on the head' "$tmp/output"
-ASSOCIATION=NONE REVIEWER=outsider REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 2 --same-account-agent-review
-REVIEWER=other check_gate 1
-COMMIT_AUTHOR='' REVIEWER=other check_gate 2
+ASSOCIATION=NONE REVIEWER=outsider REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 3 --same-account-agent-review
+REVIEWER=other REACHED=true check_gate 3
+COMMIT_AUTHOR='' REVIEWER=other check_gate 3
 mkdir "$tmp/worktree/subdir"
 if (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree/subdir" --reviewed-sha "$sha" --checks-passed --confirm) >"$tmp/output" 2>&1; then
   printf '%s\n' 'FAIL merge accepted a subdirectory instead of a worktree root' >&2

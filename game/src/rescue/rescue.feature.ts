@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { Actors, type Actor } from "../events/actors";
 import { makeVehicleModel, disposeModel, type VehicleModel } from "../drive/models";
 import { defineFeature } from "../features/context";
@@ -120,13 +120,7 @@ export class Rescue {
   id = "";
   private patrol: Patrol | null = null;
   private forced = false;
-  private claimed = ((): string => {
-    try {
-      return localStorage.getItem(CLAIMED_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  })();
+  private claimed = loadClaimed(CLAIMED_KEY);
   private fr = newFrame();
   private sp = { x: 0, z: 0 };
 
@@ -288,9 +282,7 @@ export class Rescue {
     this.claimed = this.id;
     doneEncounters.add(this.id);
     this.cas = null;
-    try {
-      localStorage.setItem(CLAIMED_KEY, this.id);
-    } catch {}
+    saveClaimed(CLAIMED_KEY, this.id);
   }
 
   canCall(px: number, pz: number): boolean {

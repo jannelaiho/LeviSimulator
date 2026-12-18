@@ -13,6 +13,7 @@ import { chaseCamera, flightSeconds, heliAt, headingTo, LIFT_U, type Pose, type 
 import { buildHelicopter, SKID_Y } from "./model";
 import { xcNet, type XcHit } from "../sim/xcTrack";
 import { findSite, PAD_R, type Site } from "./site";
+import { freezeInput } from "../player/freezeInput";
 
 export interface Heli {
   pad: { x: number; z: number } | null;
@@ -247,14 +248,7 @@ export default defineFeature("heli", {
     ctx.onTick("beforeStep", (t) => {
       if (!run) return;
       const i = t.input;
-      i.forward = 0;
-      i.right = 0;
-      i.run = false;
-      i.jump = false;
-      i.jumpHeld = false;
-      i.jumpCharge = false;
-      i.jumpRelease = false;
-      i.aim = false;
+      freezeInput(i);
     });
 
     // the camera moves before the world reads it (sky dome, chunk and forest culling follow the camera, not the player)

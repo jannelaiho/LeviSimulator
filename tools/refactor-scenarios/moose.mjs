@@ -34,5 +34,22 @@ export default (M, seed, THREE) => {
     const m = h.list[0];
     log.push([m.state, m.x.toFixed(4), m.z.toFixed(4), m.yaw.toFixed(4), m.agit.toFixed(4), m.headPitch.toFixed(4), m.active].join(","));
   }
+  const sum = [];
+  h.group.traverse((o) => {
+    if (o.geometry)
+      for (const k of ["position", "color"])
+        sum.push(
+          o.geometry
+            .getAttribute(k)
+            ?.array.reduce((a, v, i) => a + v * ((i % 7) + 1), 0)
+            .toFixed(3),
+        );
+  });
+  log.push(sum.join(";"));
+  for (const mode of ["foot", "drive"]) {
+    const c = { px: 5, pz: -3, pyaw: 0.7, pmode: mode, cam: new THREE.Vector3(1, 0, 1) };
+    const m = h.spawnNear(c, 25);
+    log.push([mode, m && m.x.toFixed(4), m && m.z.toFixed(4), m && m.yaw.toFixed(4), h.list.filter((x) => x.active).length].join(","));
+  }
   return log;
 };

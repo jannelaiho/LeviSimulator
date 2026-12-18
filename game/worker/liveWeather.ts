@@ -1,5 +1,6 @@
-const URL_ =
-  "https://api.open-meteo.com/v1/forecast?latitude=67.8&longitude=24.8&current=temperature_2m,wind_speed_10m,wind_direction_10m,snowfall,cloud_cover,weather_code&wind_speed_unit=ms&timezone=GMT";
+import { place } from "../src/place/index.ts";
+
+const URL_ = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,wind_speed_10m,wind_direction_10m,snowfall,cloud_cover,weather_code&wind_speed_unit=ms&timezone=GMT`;
 const TTL_S = 600;
 
 let memo: { body: string; until: number } | null = null;

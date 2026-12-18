@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { pickFar } from "../lostTourist/rules";
@@ -37,13 +37,7 @@ export default defineFeature("strandedGuide", {
     const sled = buildSnowmobile();
     guide.visible = sled.visible = false;
     ctx.scene.add(guide, sled);
-    let claimed = ((): string => {
-      try {
-        return localStorage.getItem(CLAIMED_KEY) ?? "";
-      } catch {
-        return "";
-      }
-    })();
+    let claimed = loadClaimed(CLAIMED_KEY);
     let forced: Happening | null = null;
     let today: Happening | null = null;
     let stage: Stage | null = null;
@@ -128,9 +122,7 @@ export default defineFeature("strandedGuide", {
           if (stage !== "fit") return false;
           claimed = h.id;
           doneEncounters.add(h.id);
-          try {
-            localStorage.setItem(CLAIMED_KEY, h.id);
-          } catch {}
+          saveClaimed(CLAIMED_KEY, h.id);
           reset();
           ctx.push({ type: "crime", cmd: { a: "gain", amount: FEE, text: LINES.fit(FEE), kind: "good" } });
         },

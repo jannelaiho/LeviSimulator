@@ -12,6 +12,7 @@ import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
 import { ParkingGroup } from "../render/parking";
+import { LOW_END, TOUCH } from "../ui/device";
 import { roofColorFor, wallColorFor } from "./buildingLook";
 import type { DoorInfo } from "./townTypes";
 export type { DoorInfo } from "./townTypes";
@@ -34,6 +35,19 @@ const GLASS_LIT = new THREE.Color("#e0a868");
 const _lo = new THREE.Color(),
   _hi = new THREE.Color();
 const FLOOR_RAISE = 0.45;
+
+const APRON: [number, number][] = [
+  [0, 0.5],
+  [0.3, 0.42],
+  [0.65, 0.22],
+  [1, -0.08],
+];
+const APRON_LEAN: [number, number][] = [
+  [0, 0.5],
+  [0.45, 0.32],
+  [1, -0.08],
+];
+const APRON_COARSE = TOUCH || LOW_END;
 
 function snowPillow(w: number, d: number, h: number, x: number, y: number, z: number): { geo: THREE.BufferGeometry; color: THREE.Color }[] {
   const foot = h * 0.4;
@@ -230,16 +244,9 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
 }
 
 function addWalls(b: Builder, pts: Pt[], y0: number, y1: number, ground: number, color: THREE.Color): void {
-  let along = 0;
   const vs = 1 / (CELL_M * ATLAS);
-  for (let i = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i];
-    const [bx, bz] = pts[(i + 1) % pts.length];
-    const len = Math.hypot(bx - ax, bz - az);
-    // snap texture so each wall starts on a cell boundary (windows don't get cut at corners)
-    const u0 = Math.round(along / CELL_M) * CELL_M * vs;
+  for (const { ax, az, bx, bz, len, u0 } of LK.wallRuns(pts)) {
     const u1 = u0 + len * vs;
-    along += len + CELL_M;
     const v0 = (y0 - ground) * vs,
       v1 = (y1 - ground) * vs;
     b.quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], color, [
@@ -968,13 +975,38 @@ export class Town {
           p1z = az + uz * s1;
         const h0 = hf.heightAt(p0x, p0z),
           h1 = hf.heightAt(p1x, p1z);
-        const w = 0.9;
-        const o0x = p0x + nx * w,
-          o0z = p0z + nz * w,
-          o1x = p1x + nx * w,
-          o1z = p1z + nz * w;
-        D.tri([p0x, h0 + 0.45, p0z], [o0x, hf.heightAt(o0x, o0z) - 0.05, o0z], [o1x, hf.heightAt(o1x, o1z) - 0.05, o1z], SNOW);
-        D.tri([p0x, h0 + 0.45, p0z], [o1x, hf.heightAt(o1x, o1z) - 0.05, o1z], [p1x, h1 + 0.45, p1z], SNOW);
+        const profile = APRON_COARSE ? APRON_LEAN : APRON;
+        let n = Math.max(1, Math.ceil((s1 - s0) / (APRON_COARSE ? 8 : 6)));
+        if (n > 1) {
+          let flat = true;
+          for (let k = 1; k < n && flat; k++) {
+            const u = k / n;
+            const lerp = h0 + (h1 - h0) * u;
+            flat = Math.abs(hf.heightAt(p0x + (p1x - p0x) * u, p0z + (p1z - p0z) * u) - lerp) < 0.1;
+          }
+          if (flat) n = 1;
+        }
+        let prev: [number, number, number][] | null = null;
+        for (let k = 0; k <= n; k++) {
+          const u = k / n;
+          const end = k === 0 || k === n ? (n === 1 ? 1 : 0.35) : 1;
+          const wob = 1 + 0.18 * Math.sin(p0x * 0.9 + p0z * 0.7 + k * 1.9);
+          const px = p0x + (p1x - p0x) * u,
+            pz = p0z + (p1z - p0z) * u;
+          const row: [number, number, number][] = [];
+          for (const [fd, fh] of profile) {
+            const x = px + nx * 1.0 * wob * end * fd,
+              z = pz + nz * 1.0 * wob * end * fd;
+            row.push([x, hf.heightAt(x, z) + fh * end * wob, z]);
+          }
+          if (prev) {
+            for (let j = 0; j < profile.length - 1; j++) {
+              D.tri(prev[j], prev[j + 1], row[j + 1], SNOW);
+              D.tri(prev[j], row[j + 1], row[j], SNOW);
+            }
+          }
+          prev = row;
+        }
       }
       if (bd.kind !== "industrial")
         for (let k = 0; (k + 1) * CELL_M <= len; k++) {

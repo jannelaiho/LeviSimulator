@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
@@ -80,13 +80,7 @@ export default defineFeature("droneShow", {
     points.visible = false;
     ctx.scene.add(points, crew, collector, drone);
 
-    let claimed = ((): string => {
-      try {
-        return localStorage.getItem(CLAIMED_KEY) ?? "";
-      } catch {
-        return "";
-      }
-    })();
+    let claimed = loadClaimed(CLAIMED_KEY);
     let forced: Happening | null = null;
     let today: Happening | null = null;
     let lastMinute = -1;
@@ -264,9 +258,7 @@ export default defineFeature("droneShow", {
       const eur = payout(take, wreck);
       claimed = h.id;
       doneEncounters.add(h.id);
-      try {
-        localStorage.setItem(CLAIMED_KEY, h.id);
-      } catch {}
+      saveClaimed(CLAIMED_KEY, h.id);
       taken = take;
       const text = take === "return" ? (wreck ? LINES.returnedWreck(eur) : LINES.returned(eur)) : wreck ? LINES.soldWreck(eur) : LINES.sold(eur);
       held = null;

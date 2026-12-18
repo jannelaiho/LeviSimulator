@@ -20,6 +20,8 @@
   },
   "climate": {
     "latitude": 67.8,
+    "longitude": 24.8,
+    "zoneMeridian": 30,
     "polar": true
   },
   "osm": {

@@ -5,7 +5,7 @@ import { doneEncounters } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { hash01 } from "../npc/rng";
 import { power } from "../world/power";
-import { blownFuse, FUSES, LINES, LOCKOUT_SECS, payFor, REACH } from "./rules";
+import { blownFuse, decodeFixed, encodeFixed, FUSEBOX_QID, FUSES, LINES, LOCKOUT_SECS, payFor, REACH } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -31,8 +31,9 @@ function buildCabinet(): { group: THREE.Group; lamp: THREE.MeshBasicMaterial } {
 }
 
 export default defineFeature("fusebox", {
-  after: ["events", "popups"],
+  after: ["events", "popups", "net", "quests"],
   mount(ctx) {
+    const net = ctx.get("net");
     const events = ctx.get("events");
     const { group, lamp } = buildCabinet();
     group.visible = false;
@@ -48,6 +49,8 @@ export default defineFeature("fusebox", {
       })(),
       wrong: 0,
     };
+    let remoteFixed = "";
+    let unsent = "";
     let boxX = 0;
     let boxZ = 0;
     let wrongId = "";
@@ -87,6 +90,7 @@ export default defineFeature("fusebox", {
           forced = null;
           state.wrong = 0;
           lockUntil = 0;
+          unsent = "";
           hide();
         }
         const minute = Math.floor(s.time);
@@ -96,7 +100,8 @@ export default defineFeature("fusebox", {
           if (h?.id !== wrongId) state.wrong = 0;
           wrongId = h?.id ?? "";
         }
-        if (h && state.fixed === h.id) {
+        if (unsent && (!net.client.isOnline || net.sendQuest("done", FUSEBOX_QID, encodeFixed(unsent)))) unsent = "";
+        if (h && (state.fixed === h.id || remoteFixed === h.id)) {
           power.cut = 0;
           hide();
           return;
@@ -129,6 +134,7 @@ export default defineFeature("fusebox", {
         title: "Fuse box",
         line: LINES.clue(blown),
         key: "fusebox",
+        keep: () => live?.id === h.id,
         choices: order(h).map((i) => ({ id: String(i), label: FUSES[i] })),
         onPick: (c) => {
           const cur = live;
@@ -140,6 +146,7 @@ export default defineFeature("fusebox", {
               localStorage.setItem(FIXED_KEY, cur.id);
             } catch {}
             doneEncounters.add(cur.id);
+            unsent = cur.id;
             power.cut = 0;
             hide();
             ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.fixed(eur), kind: "good" } });
@@ -151,6 +158,22 @@ export default defineFeature("fusebox", {
         },
       });
     };
+
+    const prevQ = net.onQuest;
+    net.onQuest = (id, nick, op, qid, data) => {
+      if (qid !== FUSEBOX_QID) {
+        prevQ?.(id, nick, op, qid, data);
+        return;
+      }
+      const fixedId = decodeFixed(op, data);
+      if (!fixedId || fixedId === remoteFixed) return;
+      remoteFixed = fixedId;
+      doneEncounters.add(fixedId);
+      if (live?.id === fixedId) ctx.toast(LINES.fixedByOther(nick), "good");
+    };
+    ctx.onDispose(() => {
+      net.onQuest = prevQ;
+    });
 
     ctx.onDispose(
       registerAction({

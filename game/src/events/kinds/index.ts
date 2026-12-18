@@ -11,3 +11,4 @@ import "./stranded";
 import "./tree";
 import "./wallet";
 import "./wedding";
+import "./whiteout";

@@ -1,6 +1,6 @@
 ---
 name: release
-description: Merge a finished pull request into main, or publish a release of main to production. Publishing requires an explicit request in the current session.
+description: Publish a release of main to production and run its preflight and live checks. Publishing requires an explicit request in the current session. Merging a pull request is the integrate skill.
 ---
 
 # Merging and releasing
@@ -53,8 +53,8 @@ update workflow succeeds, click **Publish release** in GitHub; that triggers the
    `npm run test:unit`. Then run the e2e tests that `npm run test:affected -- <last release tag>` picks (the
    `e2e` skill); they must pass. It picks the affected tests since the last release plus the smoke set; turning on a
    flag adds that feature's own tests. A release that turns on flagged features gets those tests, the affected
-   tests since the last tag and the smoke set, not the full suite. The full suite is not run for a release, not
-   daily and not for the first release of the day; it runs only when the owner asks for it. When it prints `FULL`,
+   tests since the last tag and the smoke set, not the full suite. The full suite runs only
+   when the owner asks for it. When it prints `FULL`,
    run the tests whose files changed plus the smoke set. A test that failed in the
    pool and passed when the runner ran it again alone is listed as `flaky:`: tell the person, with its first
    run's output (`<test>.try1.log`), and do not run it again.

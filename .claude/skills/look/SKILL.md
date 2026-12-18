@@ -47,7 +47,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 
 On software WebGL (cloud containers) it draws only the frames a picture needs (about a minute a stop); `--perf` and
 `--roots` need every frame and are slow there. Don't write a `run.sh --one` script just to get past the character
-creator: look.mjs does it (issue 369). Needs a built `dist` served on a free port (`wrangler dev`, or `npx vite preview --port <free port>`).
+creator: look.mjs does it. Needs a built `dist` served on a free port (`wrangler dev`, or `npx vite preview --port <free port>`).
 
 ## Output
 

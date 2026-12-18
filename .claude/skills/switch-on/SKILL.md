@@ -18,8 +18,7 @@ VITE_FLAGS=<name> npx vite build --outDir <your own directory>      # <name>: th
 ```
 
 On the dev server, `?flags=<name>` does the same. Do not edit `src/flags.ts` until the flip commit. The local
-Worker keeps the defaults, so the server half of `join`, `achievements`, `daily` and `voice` is not covered by
-an override build; say so when it matters.
+Worker keeps the defaults, so an override build does not cover a flag's server half; say so when it matters.
 
 ## 2. Play it end to end
 

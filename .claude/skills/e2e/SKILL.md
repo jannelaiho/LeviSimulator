@@ -35,9 +35,9 @@ set: `sanity`, `ios`, `touch`, plus `social` and `reconnect` for network changes
   files changed since that review, without smoke. If selection is `NONE`, no browser run is needed.
 - **A release candidate (T2):** its `ONLY=` value against the last release tag, then the live sanity check
   after the deploy (the `release` skill).
-- **Full suite (T3):** only when the owner asks for it; never routinely, not daily and not with the first
-  release of the day. When it prints `FULL` (the harness, the sim step or the world pipeline changed), run the
-  tests whose files changed plus the smoke set, and say in the pull request that the full suite was not run.
+- **Full suite (T3):** only when the owner asks for it. When it prints `FULL` (the harness, the sim step or
+  the world pipeline changed), run the tests whose files changed plus the smoke set, and say in the pull request
+  that the full suite was not run.
   Shared files such as `main.ts` or `net/protocol.ts` get the smoke set plus a few fixed tests, a new test script
   gets that job, and turning on a flag gets that feature's tests.
 - **After a rebase:** do not run e2e again when the patch is unchanged. A code-changing conflict resolution

@@ -371,7 +371,7 @@ export async function boot(page, { query = "", online = false, seed = false, air
     } catch {}
   });
   if (seed) await seedCharacter(page);
-  await page.goto(`${BASE}/?debug${query}${neutralQuery(query)}`);
+  await page.goto(`${BASE}/?debug${airport ? "" : "&noairport"}${query}${neutralQuery(query)}`);
   await waitTitle(page);
   await buildChunks(page);
   if (!said) {

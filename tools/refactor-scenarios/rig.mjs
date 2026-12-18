@@ -7,7 +7,7 @@ const hash = (arr, n) => {
 
 export default (M, seed, THREE) => {
   let s = seed * 7919 + 13;
-  const rnd = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);
+  const rnd = () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296;
   const col = () => new THREE.Color(rnd(), rnd(), rnd());
   const batch = new M.CharacterBatch(64);
   const log = [];
@@ -25,10 +25,24 @@ export default (M, seed, THREE) => {
       pose.expr = Math.floor(rnd() * 3);
       if (rnd() < 0.3) pose.cig = 1 + Math.floor(rnd() * 3);
       const look = {
-        jacket: col(), pants: col(), hat: col(), glove: col(), boot: col(), scarf: col(), skin: col(), gear: col(),
-        hatType: Math.floor(rnd() * 3), scale: 0.9 + rnd() * 0.2, bulk: 0.9 + rnd() * 0.3,
-        feat: Math.floor(rnd() * 0xffffff), seed: rnd(),
-        bare: rnd() < 0.15, hatless: rnd() < 0.2, knit: rnd() < 0.2, stoop: rnd() < 0.3 ? rnd() * 0.3 : 0, limb: rnd() < 0.3 ? 1.1 : 1,
+        jacket: col(),
+        pants: col(),
+        hat: col(),
+        glove: col(),
+        boot: col(),
+        scarf: col(),
+        skin: col(),
+        gear: col(),
+        hatType: Math.floor(rnd() * 3),
+        scale: 0.9 + rnd() * 0.2,
+        bulk: 0.9 + rnd() * 0.3,
+        feat: Math.floor(rnd() * 0xffffff),
+        seed: rnd(),
+        bare: rnd() < 0.15,
+        hatless: rnd() < 0.2,
+        knit: rnd() < 0.2,
+        stoop: rnd() < 0.3 ? rnd() * 0.3 : 0,
+        limb: rnd() < 0.3 ? 1.1 : 1,
       };
       if (rnd() < 0.5) look.accent = col();
       const head = new THREE.Vector3();
@@ -37,7 +51,9 @@ export default (M, seed, THREE) => {
     }
     batch.meshes.forEach((m, p) => {
       const n = batch.counts[p];
-      log.push(`mesh,${round},${p},${n},${hash(m.instanceMatrix.array, n * 16)},${hash(m.instanceColor.array, n * 3)},${hash(batch.col2[p].array, n * 3)},${hash(batch.params[p].array, n * 4)}`);
+      log.push(
+        `mesh,${round},${p},${n},${hash(m.instanceMatrix.array, n * 16)},${hash(m.instanceColor.array, n * 3)},${hash(batch.col2[p].array, n * 3)},${hash(batch.params[p].array, n * 4)}`,
+      );
     });
     log.push(`blobs,${round},${batch.nBlob},${hash(batch.blobs.instanceMatrix.array, batch.nBlob * 16)}`);
   }

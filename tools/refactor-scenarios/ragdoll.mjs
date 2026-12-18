@@ -1,6 +1,6 @@
 export default (M, seed, THREE) => {
   let s = seed * 131 + 5;
-  const rnd = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);
+  const rnd = () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296;
   const phases = ["air", "tumble", "fall", "rest", "up"];
   const log = [];
   const pose = {};
@@ -29,7 +29,12 @@ export default (M, seed, THREE) => {
     }
     f.apply(pose, rnd() * 6, 0.9 + rnd() * 0.2, rnd() * 50);
     f.apply(pose, rnd() * 6, 1, rnd() * 50);
-    log.push(`g,${i},${Object.keys(pose).sort().map((k) => (typeof pose[k] === "number" ? pose[k].toFixed(6) : String(pose[k]))).join(",")}`);
+    log.push(
+      `g,${i},${Object.keys(pose)
+        .sort()
+        .map((k) => (typeof pose[k] === "number" ? pose[k].toFixed(6) : String(pose[k])))
+        .join(",")}`,
+    );
   }
   return log;
 };

@@ -9,19 +9,14 @@ export const BASE = 10;
 export const COND_PAY = 55;
 export const PUNCT_PAY = 55;
 export const REDO_CUT = 10;
-export const FAST_MPS = 6.5;
-export const SLOW_MPS = 2.9;
+export const WALK_MPS = 3;
+export const WINDOW_S = 24;
 export const ROUTE_FACTOR = 1.3;
 export const DRIVE_WOBBLE_CAP = 3;
 
 export const wobbleRate = (mps: number): number => Math.max(0, mps - SAFE_MPS) * WOBBLE_PER_MPS;
 
-export const punctuality = (secs: number, metres: number): number => {
-  const route = metres * ROUTE_FACTOR;
-  const fast = route / FAST_MPS;
-  const slow = route / SLOW_MPS;
-  return Math.min(1, Math.max(0, (slow - secs) / (slow - fast)));
-};
+export const punctuality = (secs: number, metres: number): number => Math.min(1, Math.max(0, ((metres * ROUTE_FACTOR) / WALK_MPS - secs) / WINDOW_S));
 
 export const payout = (cond: number, secs: number, metres: number, ruined: number): number => {
   const c = Math.min(1, Math.max(0, cond / 100));

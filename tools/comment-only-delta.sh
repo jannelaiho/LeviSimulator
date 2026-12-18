@@ -42,6 +42,10 @@ while IFS= read -r file; do
     *) exit 1 ;;
   esac
   g cat-file -e "$a:$file" 2>/dev/null && g cat-file -e "$b:$file" 2>/dev/null || exit 1
+  g --literal-pathspecs diff --no-ext-diff --no-textconv --no-renames -U0 "$a" "$b" -- "$file" >"$tmp/diff" || exit 1
+  hdr_status=0
+  grep -Eq '^(new file|deleted file|old mode|new mode|similarity|rename|Binary files|GIT binary)' "$tmp/diff" || hdr_status=$?
+  [ "$hdr_status" -eq 1 ] || exit 1
   case "$file" in *.md) continue ;; esac
   g show "$a:$file" >"$tmp/old" || exit 1
   g show "$b:$file" >"$tmp/new" || exit 1
@@ -52,8 +56,6 @@ while IFS= read -r file; do
   ls_status=0
   LC_ALL=C grep -q "$ls_re" "$tmp/old" "$tmp/new" || ls_status=$?
   [ "$ls_status" -eq 1 ] || exit 1
-  g --literal-pathspecs diff --no-ext-diff --no-textconv --no-renames -U0 "$a" "$b" -- "$file" >"$tmp/diff" || exit 1
-  grep -Eq '^(new file|deleted file|old mode|new mode|similarity|rename|Binary files|GIT binary)' "$tmp/diff" && exit 1
   awk '
     /^@@ / { next }
     !seen && /^\+\+\+ / { seen = 1; next }

@@ -1,5 +1,5 @@
 import { spotTaken } from "../world/takenSpots";
-import { TUIKKU_NAME } from "../world/tuikkuPlan";
+import { findTagged } from "../place/venues";
 import type { WorldFeatures } from "../types";
 import type { SimWorld, Vec3 } from "./types";
 import { xcNet } from "./xcTrack";
@@ -78,7 +78,7 @@ export function hotspotsOf(
       next = pts[Math.min(3, pts.length - 1)];
     add(id, name, what, { x: top[0], z: top[1] }, Math.atan2(top[0] - next[0], top[1] - next[1]));
   }
-  const fell = f.venues.find((v) => v.name === TUIKKU_NAME);
+  const fell = findTagged(f.venues, "tuikku");
   if (fell) add("tuikku", fell.name, "The fell restaurant and its sun terrace", { x: fell.door[0], z: fell.door[1] });
   const wc = f.pistes.find((p) => p.id === WORLD_CUP)?.points;
   if (wc && wc.length >= 2) {

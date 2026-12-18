@@ -1,0 +1,15 @@
+{
+  "tags": {
+    "v3": ["fallbackBar"],
+    "v10": ["playerHotel", "meet:poro"],
+    "v14": ["meet:sirkkatahti"],
+    "v15": ["meet:k6"],
+    "v22": ["tuikku"],
+    "v37": ["meet:panodraama"],
+    "v40": ["arena"]
+  },
+  "streets": {
+    "wide": ["Keskuskuja", "Torikuja", "Mariankuja", "Hiihtäjänkuja"],
+    "square": "Levin tori"
+  }
+}

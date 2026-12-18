@@ -1,4 +1,5 @@
 import { VILLAGE_LIGHT_GLSL } from "./villageLight";
+import { WIDE_STREETS } from "../place/venues";
 import * as THREE from "three";
 import type { Pt, RoadKind, WorldFeatures } from "../types";
 import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
@@ -61,10 +62,7 @@ export class RoadSurface {
     f.roads.forEach((r, i) => {
       if (r.points.length < 2) return;
       const k = KIND[r.kind] ?? 2;
-      const wide =
-        k === 3 &&
-        (r.name === "Keskuskuja" || r.name === "Torikuja" || r.name === "Mariankuja" || r.name === "Hiihtäjänkuja") &&
-        Math.hypot(r.points[0][0] + 1460, r.points[0][1] + 1770) < 330;
+      const wide = k === 3 && r.name !== undefined && WIDE_STREETS.has(r.name) && Math.hypot(r.points[0][0] + 1460, r.points[0][1] + 1770) < 330;
       const km = this.ribbon(r.points, k, (wide ? Math.max(r.width, 8) : r.width) / 2 + (k <= 2 ? 0.25 : 0), i) / 1000;
       if (k <= 2) this.counts.roadKm += km;
       else this.counts.pathKm += km;

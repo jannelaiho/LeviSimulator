@@ -7,6 +7,7 @@ import { arena } from "./arena";
 import { venueStyle } from "../sim/venueStyle";
 import { clubConcept } from "../sim/clubs";
 import { CLUB_BUILDERS } from "./clubs";
+import { venueHasTag } from "../place/venues";
 import { isTuikku, tuikkuLayout } from "./tuikku";
 import { meetLayout, meetSite } from "./meetroom";
 import type { InteriorKind, InteriorLayout, LayoutInput, Rect } from "./layoutTypes";
@@ -39,13 +40,13 @@ function makeLayoutKind(inp: LayoutInput): InteriorLayout {
   const seed = hashStr(inp.id + ":" + inp.kind);
   const r = new Rand(seed);
   const sz = (lo: number, hi: number, k: number) => Math.round(Math.min(hi, Math.max(lo, inp.area > 0 ? Math.sqrt(inp.area) * k : (lo + hi) / 2)) * 2) / 2;
-  if (inp.kind === "restaurant" && isTuikku(inp.name)) return tuikkuLayout(inp, r, seed);
+  if (inp.kind === "restaurant" && isTuikku(inp.id)) return tuikkuLayout(inp, r, seed);
   if (meetSite(inp.id)) return meetLayout(inp, r, seed);
   switch (inp.kind) {
     case "bar":
       return bar(inp, r, seed, sz(12, 17, 0.6), sz(9.5, 12.5, 0.45));
     case "club":
-      if (/areena|arena/i.test(inp.name)) return arena(inp, r, seed);
+      if (venueHasTag(inp.id, "arena")) return arena(inp, r, seed);
       if (CLUB_BUILDERS) {
         const concept = clubConcept(inp.name);
         const lay = CLUB_BUILDERS[concept](inp, r, seed);

@@ -1,4 +1,5 @@
 import type { SimState } from "../sim/types";
+import { findTagged } from "../place/venues";
 import type { World } from "../types";
 import { fellY } from "../world/fell";
 import { weather } from "../render/weather";
@@ -231,7 +232,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
     deerHits: w.npcs?.deerCrash?.hits ?? 0,
     results: resultLog.slice(),
     lost: lostLog.slice(),
-    bars: bars.length ? bars : [{ name: "Hullu Porsas", style: "apres", open: "12:00" }],
+    bars: bars.length ? bars : [{ name: findTagged(world?.features.venues ?? [], "fallbackBar")?.name ?? "Hullu Porsas", style: "apres", open: "12:00" }],
     tours: Object.values(TOURS).map((t) => ({ name: t.name, price: t.price, hours: hoursText(t) })),
     company: COMPANY,
     slogan: COMPANY_SLOGAN.replace(/^"|"$/g, ""),

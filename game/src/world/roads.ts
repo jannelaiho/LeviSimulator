@@ -340,13 +340,13 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       mit[i] = 1 / cosHalf;
       sharp.push(i > 0 && i < n - 1 && a[0] * c[0] + a[1] * c[1] < 0.8);
     }
-    const across = kind <= 2 ? [-1, 0, 1] : [-1, 1];
+    const across = kind <= 2 ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1];
     const H = (i: number, s: number) => hf.heightAt(xs[i] - tz[i] * hw * mit[i] * s, zs[i] + tx[i] * hw * mit[i] * s);
     const keep: number[] = [0];
     let k = 0;
     while (k < n - 1) {
       let best = k + 1;
-      for (let j = k + 2; j < n && vs[j] - vs[k] < 30; j++) {
+      for (let j = k + 2; j < n && vs[j] - vs[k] < 12; j++) {
         let ok = true;
         for (let m = k + 1; m < j && ok; m++) {
           if (corner[m] && Math.abs(tx[m] * tx[k] + tz[m] * tz[k]) < 0.9995) {
@@ -356,7 +356,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
           const t = (vs[m] - vs[k]) / (vs[j] - vs[k]);
           for (const s of across) {
             const e = H(m, s) - (H(k, s) + (H(j, s) - H(k, s)) * t);
-            if (Math.abs(e) > 0.03) {
+            if (Math.abs(e) > 0.015) {
               ok = false;
               break;
             }

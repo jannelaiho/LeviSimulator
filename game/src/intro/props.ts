@@ -478,8 +478,7 @@ export class Jet {
     for (const s of [-1, 1]) add(mergeGeometries(rows)!, win, s * 1.99, 0, 0);
     add(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.8, 2.2), grey, 0, -1.95, -2.5);
     for (const s of [-1, 1]) {
-      add(new THREE.BoxGeometry(0.4, 0.5, 1.3), grey, s * 6.2, 0.1, 0.4, 0, 0, 0);
-      add(new THREE.CylinderGeometry(0.5, 0.2, 2.4, 10), grey, s * 6.2, -2.1, 0.6, Math.PI / 2);
+      add(new THREE.CylinderGeometry(0.2, 0.5, 2.4, 10), grey, s * 6.2, -2.1, 0.6, Math.PI / 2);
       add(new THREE.BoxGeometry(0.5, 0.06, 2.6), blue, s * 17.5, -0.1, 6.0, 0, -s * 0.42, 0);
     }
     for (const s of [-1, 1]) {

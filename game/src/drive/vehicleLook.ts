@@ -1656,7 +1656,7 @@ function busShape(): { b: B; L: number; W: number } {
   for (const sx of [-1, 1]) {
     const x = sx * (W / 2 + 0.008);
     b.add("blue", new THREE.BoxGeometry(0.012, 0.1, 5.8).translate(x, 0.95, -0.2));
-    b.add("white", new THREE.BoxGeometry(0.012, 0.06, 5.8).translate(x, 0.84, -0.2));
+    b.add("white", new THREE.BoxGeometry(0.012, 0.04, 5.8).translate(x, 0.87, -0.2));
     b.add("led", new THREE.BoxGeometry(0.012, 0.14, 0.6).translate(x, 3.0, -4.9));
     b.add("black", new THREE.BoxGeometry(0.03, 0.05, 0.14).translate(sx * (W / 2 + 0.02), 1.3, -4.45));
     b.add("black", new THREE.BoxGeometry(0.02, 0.5, 0.3).translate(x, 0.8, 2.0));

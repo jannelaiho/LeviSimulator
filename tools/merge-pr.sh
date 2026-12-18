@@ -17,8 +17,8 @@ Use only after the pull request's local checks and an independent no-blocking-fi
 --rebased-after-review permits a rebase after review when the old reviewed patch and the
 current PR patch have the same stable patch id, or when the reviewed patch applies to the
 new base without a conflict and gives exactly the head's files (main changed lines next to
-the branch's own). A conflict resolved by hand in the shared e2e test lists (run.sh, covers.json,
-known-failures.txt) or in Markdown (not CLAUDE.md, AGENTS.md or .claude/), or a Markdown-only difference, keeps the review
+the branch's own). A conflict resolved by hand in Markdown (not CLAUDE.md, AGENTS.md or .claude/) or in a shared e2e test list
+(run.sh, covers.json, known-failures.txt) whose every line comes from one side, or a Markdown-only difference, keeps the review
 too; any other hand-resolved conflict or change still requires a review of the current head.
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
 the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above
@@ -194,29 +194,65 @@ current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
 # ids match (a plain patch id ignores whitespace, which can change what code does), or when git, applying OLD's patch to the head's base with no conflict, builds exactly the head's tree
 # (main changed lines next to the branch's own); 1 when that replay conflicts; 2 when the head differs. A conflict
 # resolved by hand can place or change lines in ways a patch comparison does not see, so it does not count, except in
-# the paths delta_paths_ok names.
+# Markdown, or a shared e2e test list whose lines all come from the two sides (delta_in_conflicts).
 comment_fix_ok=false
 delta_kind=lists
-# delta_paths_ok PATHS KIND: whether every path is one a hand edit may change without a new review. Documents (not agent
-# rules) always; the shared test lists, which only name tests, when KIND is "lists" (the review, not the test:pr record).
-delta_paths_ok() {
-  [ -n "$1" ] || return 1
-  printf '%s\n' "$1" | while IFS= read -r path; do
-    case "$path" in
-      CLAUDE.md|AGENTS.md|*/CLAUDE.md|*/AGENTS.md|.claude/*) exit 1 ;;
-      *.md) ;;
-      game/tests/e2e/run.sh|game/tests/e2e/covers.json|game/tests/e2e/known-failures.txt)
-        [ "$2" = lists ] || exit 1 ;;
+# Hand edits that keep a review: Markdown that is not an agent rule, and, in a conflict resolution only, the shared e2e test
+# lists when each resolved line comes from one side of the conflict.
+doc_path() {
+  case "$1" in
+    CLAUDE.md|AGENTS.md|*/CLAUDE.md|*/AGENTS.md|.claude/*|*/.claude/*) return 1 ;;
+    *.md) return 0 ;;
+  esac
+  return 1
+}
+list_path() {
+  case "$1" in
+    game/tests/e2e/run.sh|game/tests/e2e/covers.json|game/tests/e2e/known-failures.txt) return 0 ;;
+  esac
+  return 1
+}
+# docs_delta TREE_A TREE_B: the trees differ only in plain, modified Markdown documents.
+docs_delta() {
+  raw=$(git -C "$worktree" diff-tree -r --raw --no-renames "$1" "$2") || return 1
+  [ -n "$raw" ] || return 1
+  printf '%s\n' "$raw" | while IFS="$(printf '\t')" read -r meta path; do
+    case "$meta" in
+      ':100644 100644 '*' M') ;;
       *) exit 1 ;;
     esac
+    doc_path "$path" || exit 1
   done
 }
-# delta_in_conflicts REPLAYED_TREE HEAD_TREE CONFLICTS: the replay conflicted, and only in paths delta_paths_ok allows; the
-# head must then differ from the conflicted replay in those same paths alone.
+# list_resolution_ok PATH THEIRS BASE: every line of the resolved list is a line of the reviewed file or of the base's.
+list_resolution_ok() {
+  mode=$(git -C "$worktree" ls-tree "$head_tree" -- "$1" | cut -d' ' -f1)
+  [ "$mode" = 100644 ] || [ "$mode" = 100755 ] || return 1
+  git -C "$worktree" show "$head_tree:$1" >"$resolved_tmp" || return 1
+  { git -C "$worktree" show "$2:$1" 2>/dev/null; git -C "$worktree" show "$3:$1" 2>/dev/null; } >"$sides_tmp" || true
+  [ -s "$sides_tmp" ] || return 1
+  [ -z "$(grep -vxFf "$sides_tmp" "$resolved_tmp" || true)" ]
+}
+# delta_in_conflicts REPLAYED_TREE HEAD_TREE CONFLICTS REVIEWED: the replay conflicted only in paths a hand resolution may
+# touch, and the head differs from the conflicted replay only there.
 delta_in_conflicts() {
-  delta_paths_ok "$3" "$delta_kind" || return 1
+  resolved_tmp=$(mktemp "${TMPDIR:-/tmp}/resolved.XXXXXX")
+  sides_tmp=$(mktemp "${TMPDIR:-/tmp}/sides.XXXXXX")
+  ok=0
+  printf '%s\n' "$3" | while IFS= read -r path; do
+    if doc_path "$path"; then
+      mode=$(git -C "$worktree" ls-tree "$2" -- "$path" | cut -d' ' -f1)
+      [ "$mode" = 100644 ] || exit 1
+    elif [ "$delta_kind" = lists ] && list_path "$path"; then
+      list_resolution_ok "$path" "$4" "$head_base" || exit 1
+    else
+      exit 1
+    fi
+  done || ok=1
+  rm -f "$resolved_tmp" "$sides_tmp"
+  [ "$ok" = 0 ] || return 1
   changed=$(git -C "$worktree" diff-tree -r --name-only "$1" "$2") || return 1
-  [ -z "$changed" ] && return 0
+  [ -n "$changed" ] || return 1
   printf '%s\n' "$changed" | while IFS= read -r path; do
     printf '%s\n' "$3" | grep -Fxq -- "$path" || exit 1
   done
@@ -232,12 +268,12 @@ same_patch() {
   if [ "$replay_status" != 0 ]; then
     [ "$replay_status" = 1 ] || return 1
     # Hand-resolving a conflict in a test list or a document says nothing about the code that was reviewed.
-    conflicts=$(printf '%s\n' "$replayed" | sed -n '2,/^$/p' | sed '/^$/d')
-    [ -n "$conflicts" ] && delta_in_conflicts "${replayed%%"$NL"*}" "$head_tree" "$conflicts" && return 0
+    conflicts=$(printf '%s\n' "$replayed" | awk 'NR > 1 { if ($0 == "") exit; print }')
+    [ -n "$conflicts" ] && delta_in_conflicts "${replayed%%"$NL"*}" "$head_tree" "$conflicts" "$1" && return 0
     return 1
   fi
   [ "${replayed%%"$NL"*}" = "$head_tree" ] && return 0
-  delta_paths_ok "$(git -C "$worktree" diff-tree -r --name-only "${replayed%%"$NL"*}" "$head_tree")" "$delta_kind" && return 0
+  docs_delta "${replayed%%"$NL"*}" "$head_tree" && return 0
   # Only a review survives a comment-only fix: test:pr also checks formatting, which a comment can break.
   [ "$comment_fix_ok" = true ] && sh "$(dirname "$0")/comment-only-delta.sh" "$worktree" "${replayed%%"$NL"*}" "$head_tree" || return 2
 }
@@ -319,7 +355,7 @@ if ! put_error=$(gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squ
   if [ "$now_merged" != merged ]; then
     case "$put_error" in
       *'HTTP 405'*|*'HTTP 409'*|*'HTTP 422'*)
-        refuse "GitHub refused the squash merge; the branch may conflict with main or have moved, so rebase it, push and add the label again" ;;
+        refuse "GitHub refused the squash merge ($put_error); the branch may conflict with main or have moved, so rebase it, push and add the label again" ;;
     esac
     fail "the squash merge request failed: $put_error"
   fi

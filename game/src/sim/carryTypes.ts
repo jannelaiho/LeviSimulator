@@ -1,11 +1,11 @@
+import type { ItemId } from "./itemTypes";
+import type { StolenSkis } from "./driveTypes";
+
 export type HandHintKind = "eat" | "drink" | "give" | "take";
 export interface HandHints {
   seq: number;
   ring: string[];
 }
-
-import type { ItemId } from "./itemTypes";
-import type { StolenSkis } from "./driveTypes";
 
 export interface CarryState {
   hand: HeldDrink | null;

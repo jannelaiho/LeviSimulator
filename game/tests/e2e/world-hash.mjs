@@ -31,7 +31,8 @@ const ANIMATED = [
   /^Points:snowfall/,
   /^Points:.*plume|^Mesh:.*plume/,
 ];
-const isAnimated = (p) => ANIMATED.some((r) => r.test(p.split("/").pop().replace(/#\d+$/, "")));
+const extraRe = opt("ignore", "") ? new RegExp(opt("ignore", "")) : null;
+const isAnimated = (p) => extraRe?.test(p) || ANIMATED.some((r) => r.test(p.split("/").pop().replace(/#\d+$/, "")));
 
 async function record(base, tag) {
   const browser = await chromium.launch({ args: GPU_ARGS, channel: "chromium" });

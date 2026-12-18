@@ -1,6 +1,17 @@
 const ACTS = ["idle", "walk", "ski", "sit", "cheer", "point", "dance", "shovel", "torch", "phone", "wave", "lie", "hurt", "kneel", "ride"];
 const world = {
-  features: { buildings: [{ points: [[8, 8], [14, 8], [14, 14], [8, 14]] }] },
+  features: {
+    buildings: [
+      {
+        points: [
+          [8, 8],
+          [14, 8],
+          [14, 14],
+          [8, 14],
+        ],
+      },
+    ],
+  },
   heightAt: (x, z) => Math.sin(x * 0.1) + Math.cos(z * 0.1),
 };
 
@@ -13,10 +24,13 @@ export default (M, seed, THREE) => {
   const log = [];
   const batch = {
     add: (x, y, z, yaw, pose, look, lod) =>
-      log.push([x, y, z, yaw, lod, ...Object.values(pose).map((v) => (typeof v === "number" ? v : v ? 1 : 0))].map((v) => (typeof v === "number" ? v.toFixed(4) : v)).join(",")),
+      log.push(
+        [x, y, z, yaw, lod, ...Object.values(pose).map((v) => (typeof v === "number" ? v : v ? 1 : 0))]
+          .map((v) => (typeof v === "number" ? v.toFixed(4) : v))
+          .join(","),
+      ),
   };
   const bodies = [];
-  const tweak = null;
   for (let t = 0; t < 600; t++) {
     A.begin();
     for (let i = 0; i < 15; i++) {

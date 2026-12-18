@@ -222,6 +222,8 @@ function makeBoot(): THREE.Group {
   return g;
 }
 
+type QuestView = { title: string; step: string; prog: string; who: string; target: Target | null };
+
 export class QuestSystem {
   readonly places: QuestPlaces;
   readonly coop: Coop;
@@ -949,7 +951,7 @@ export class QuestSystem {
     };
   }
 
-  private views(s: SimState): { title: string; step: string; prog: string; who: string; target: Target | null }[] {
+  private views(s: SimState): QuestView[] {
     const out: { title: string; step: string; prog: string; who: string; target: Target | null }[] = [];
     const c = this.ctx;
     c.s = s;
@@ -1011,8 +1013,6 @@ export class QuestSystem {
     this.time += dt;
     const q = questsOf(s);
     camera.getWorldPosition(this.camPos);
-    const cam = this.camPos;
-    const w = this.o.world;
     const indoors = !!s.interior;
     const views = this.views(s);
     if (q.focus >= views.length) q.focus = 0;
@@ -1023,6 +1023,19 @@ export class QuestSystem {
         : null;
 
     this.actors.begin();
+    this.updateGivers(dt, s, camera, hidden);
+    this.updateCastActors(s, q);
+    this.actors.end();
+
+    this.updateBoot(q, indoors);
+    this.updateDeer(q, indoors);
+    this.updateTracker(dt, q, focus, views, hidden);
+  }
+
+  private updateGivers(dt: number, s: SimState, camera: THREE.Camera, hidden: boolean): void {
+    const cam = this.camPos;
+    const w = this.o.world;
+    const indoors = !!s.interior;
     const p = s.player;
     const mine = this.coop.mine();
     const offers = this.givers
@@ -1099,6 +1112,13 @@ export class QuestSystem {
           kind: "quest",
         });
     }
+  }
+
+  private updateCastActors(s: SimState, q: ReturnType<typeof questsOf>): void {
+    const cam = this.camPos;
+    const w = this.o.world;
+    const p = s.player;
+    const indoors = !!s.interior;
     if (!indoors) {
       this.ctx.s = s;
       for (const r of q.active) {
@@ -1114,8 +1134,10 @@ export class QuestSystem {
         this.actors.set(a, e.x, w.heightAt(e.x, e.z), e.z, e.yaw, e.act, 0);
       }
     }
-    this.actors.end();
+  }
 
+  private updateBoot(q: ReturnType<typeof questsOf>, indoors: boolean): void {
+    const w = this.o.world;
     let bootAt: Pt2 | null = null;
     for (const r of q.active) bootAt ??= QUEST_BY_ID.get(r.id)?.boot?.(r) ?? null;
     this.boot.visible = !!bootAt && !indoors;
@@ -1123,7 +1145,10 @@ export class QuestSystem {
       this.boot.position.set(bootAt.x, w.heightAt(bootAt.x, bootAt.z) + 0.12 + Math.abs(Math.sin(this.time * 2)) * 0.05, bootAt.z);
       this.boot.rotation.set(0.3, this.time * 0.8, 0.5);
     }
+  }
 
+  private updateDeer(q: ReturnType<typeof questsOf>, indoors: boolean): void {
+    const w = this.o.world;
     const deerRun = q.active.find((r) => QUEST_BY_ID.get(r.id)?.deer);
     this.deer.visible = !!deerRun && !indoors;
     if (deerRun) {
@@ -1137,7 +1162,9 @@ export class QuestSystem {
       const sw = m > 0.02 ? Math.sin(this.time * 14) * 0.5 : 0;
       legs.forEach((l, i) => (l.rotation.x = (i % 2 === (i < 2 ? 0 : 1) ? 1 : -1) * sw));
     }
+  }
 
+  private updateTracker(dt: number, q: ReturnType<typeof questsOf>, focus: QuestView | null, views: QuestView[], hidden: boolean): void {
     this.hudT += dt;
     if (this.hudT > 0.25 || dt === 0) {
       this.hudT = 0;

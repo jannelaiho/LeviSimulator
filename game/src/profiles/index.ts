@@ -269,6 +269,14 @@ export class Profiles {
       this.confirm = "";
     }
     const hasSave = !!(act && this.store.readSave(act.id));
+    this.renderMarkup(list, act, hasSave);
+    this.bindHandlers(act);
+    this.bindRename();
+    this.flipMenu();
+    this.applyFocus();
+  }
+
+  private renderMarkup(list: readonly CharMeta[], act: CharMeta | null, hasSave: boolean): void {
     const cards = list
       .map((c) => {
         const on = act?.id === c.id;
@@ -303,7 +311,9 @@ export class Profiles {
     const row = list.length ? `<div class="pf-row">${cards}${add}${side ? `<div class="pf-side">${side}</div>` : ""}</div>` : first;
     this.box.innerHTML = `${row}<div class="pf-acts">${acts}<span class="pf-online"></span>${list.length ? "" : intro + extra}</div>${migrated}`;
     if (this.online) this.box.querySelector(".pf-online")!.append(this.online);
+  }
 
+  private bindHandlers(act: CharMeta | null): void {
     this.box.querySelectorAll<HTMLButtonElement>("[data-c]").forEach((b) => {
       b.onclick = () => {
         if (this.renaming) return;
@@ -357,26 +367,7 @@ export class Profiles {
         void this.exportCode();
       }),
     );
-    on("import", () =>
-      this.codes.ask(!!this.cloud, async (code) => {
-        try {
-          let c: CharMeta;
-          if (this.cloud && !/^\s*LEVI1\./i.test(code)) c = await this.cloud.restore(code);
-          else {
-            const r = await this.store.importCode(code);
-            this.adopt(r.c.id, r.extra);
-            c = r.c;
-          }
-          this.store.setActive(c.id);
-          this.refreshSummary(c);
-          this.render();
-          this.o.hudRoot.dispatchEvent(new CustomEvent("profiles:imported", { detail: c.id }));
-          return null;
-        } catch (e) {
-          return e instanceof Error ? e.message : String(e);
-        }
-      }),
-    );
+    on("import", () => this.codes.ask(!!this.cloud, (code) => this.importFromCode(code)));
     on("del", () => {
       if (this.confirm !== "del") {
         this.confirm = "del";
@@ -388,6 +379,9 @@ export class Profiles {
         this.render();
       })();
     });
+  }
+
+  private bindRename(): void {
     const ren = this.box.querySelector<HTMLInputElement>("input[data-rename]");
     if (ren) {
       ren.focus();
@@ -405,6 +399,9 @@ export class Profiles {
       ren.addEventListener("blur", () => commit(true));
       ren.addEventListener("click", (e) => e.stopPropagation());
     }
+  }
+
+  private flipMenu(): void {
     const menu = this.box.querySelector<HTMLElement>(".pf-menu");
     // the menu column bounds it, so flip against its edge as well as the window's
     const frame = this.box.closest(".title-menu")?.getBoundingClientRect();
@@ -413,11 +410,33 @@ export class Profiles {
       // a lone card in a narrow menu has no room either side, so the menu drops below it
       if (menu.getBoundingClientRect().left < Math.max(0, frame?.left ?? 0) + 6) menu.classList.replace("flip", "below");
     }
+  }
+
+  private applyFocus(): void {
     const f = this.focusNext;
     this.focusNext = "";
     if (f === "card") this.box.querySelector<HTMLElement>(".pf-card.on")?.focus();
     else if (f === "more") this.box.querySelector<HTMLElement>(".pf-more")?.focus();
     else if (f === "menu") this.box.querySelector<HTMLElement>(".pf-menu button")?.focus();
+  }
+
+  private async importFromCode(code: string): Promise<string | null> {
+    try {
+      let c: CharMeta;
+      if (this.cloud && !/^\s*LEVI1\./i.test(code)) c = await this.cloud.restore(code);
+      else {
+        const r = await this.store.importCode(code);
+        this.adopt(r.c.id, r.extra);
+        c = r.c;
+      }
+      this.store.setActive(c.id);
+      this.refreshSummary(c);
+      this.render();
+      this.o.hudRoot.dispatchEvent(new CustomEvent("profiles:imported", { detail: c.id }));
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
   }
 
   private menuHtml(c: CharMeta, hasSave: boolean): string {

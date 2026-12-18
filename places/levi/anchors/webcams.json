@@ -1,10 +1,7 @@
 {
   "features": {
-    "lift.glacier": "lift1101784316",
     "lift.express": "lift50918631",
     "lift.frontNorth": "lift23483657",
-    "lift.south": "lift23480533",
-    "piste.worldCupTop": "piste1222956566",
     "piste.worldCupMid": "piste1222956565",
     "road.square": "r31763944",
     "road.hissitie": "r23447653"

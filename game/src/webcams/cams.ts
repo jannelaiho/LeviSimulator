@@ -92,7 +92,7 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   }
 
   if (glacier) add("slopes", "frontTop", along(glacier[1], glacier[0], 110, 30), 18, glacier[1], 3, 52, 0.1);
-  const wc = piste(featureAnchor("piste.worldCupTop"));
+  const wc = piste(featureAnchor("piste.worldCup"));
   const wcMid = piste(featureAnchor("piste.worldCupMid"));
   if (wc && wcMid) add("slopes", "worldcup", along(wc[0], wcMid[1], 95, 24), 14, wc[0], 2, 50, 0.08);
   const tuikku = venue(/^Tuikkuu$/);
@@ -104,7 +104,7 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   const g2000 = lift(featureAnchor("lift.gondola2000"));
   if (summit && g2000) add("slopes", "summit", along([summit.x, summit.z], g2000[1], -30, 12), 9, g2000[1], 2, 56, 0.14);
   if (g2000) add("slopes", "gondola", along(g2000[0], g2000[1], 70, 22), 12, g2000[0], 2, 54);
-  const south = lift(featureAnchor("lift.south"));
+  const south = lift(featureAnchor("lift.sunnyExpress"));
   if (south) add("slopes", "south", along(south[0], south[1], 80, 26), 12, south[0], 2, 56);
   return out;
 }

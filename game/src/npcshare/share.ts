@@ -341,6 +341,7 @@ export class NpcShare {
     this.owned.clear();
     this.taken.clear();
     this.takes.length = 0;
+    this.says.length = 0;
     this.handing.clear();
     this.cool.clear();
     this.keepers.length = 0;
@@ -410,24 +411,24 @@ export class NpcShare {
   }
 
   said(b: Body, code: number): void {
-    this.says.push({ b, code, t: this.time });
+    if (this.talkOn) this.says.push({ b, code, t: this.time });
   }
 
-  private flushSays(): void {
-    let w = 0;
+  private addSays(msg: unknown[], max: number): number {
+    let w = 0,
+      added = 0;
     for (const q of this.says) {
       const o = this.owned.get(q.b);
-      if (o && this.talkOn) {
-        this.d.send(["l", [o.slot, NPC_KIND.say, cm(q.b.x), cm(q.b.y), cm(q.b.z), yawToWire(q.b.yaw), 0, q.code]]);
-        continue;
-      }
-      if (this.time - q.t < TAKEN_S) this.says[w++] = q;
+      if (o?.seen && msg.length - 1 < max) {
+        msg.push([o.slot, NPC_KIND.say, cm(q.b.x), cm(q.b.y), cm(q.b.z), yawToWire(q.b.yaw), 0, q.code]);
+        added++;
+      } else if (this.time - q.t < TAKEN_S) this.says[w++] = q;
     }
     this.says.length = w;
+    return added;
   }
 
   private sendOwned(): void {
-    if (this.says.length) this.flushSays();
     const s = this.d.getState();
     const px = s.player.x,
       pz = s.player.z;
@@ -542,11 +543,12 @@ export class NpcShare {
       if (p.kind === NPC_KIND.walker) this.stats.walkers++;
     }
     for (const o of this.owned.values()) if (!o.seen && ((o.kind !== NPC_KIND.walker && o.kind !== NPC_KIND.hunter) || o.t > CROWD_S * 2)) o.lookT = Infinity;
-    if (n + took === 0 && this.beatT < BEAT_S) return;
+    const said = this.says.length ? this.addSays(msg, max) : 0;
+    if (n + took + said === 0 && this.beatT < BEAT_S) return;
     this.beatT = 0;
     if (this.d.send(msg)) {
       this.stats.sent++;
-      this.stats.entries += n + took;
+      this.stats.entries += n + took + said;
     }
   }
 
@@ -749,9 +751,8 @@ export class NpcShare {
         continue;
       }
       if (kind === NPC_KIND.say) {
-        const at = this.copies.get(key)?.r.cur;
-        const text = at ? this.d.openText(e[7]) : null;
-        if (at && text) this.d.npcs.bubbles.say(text, this.sayAt.set(at.x, at.y + 1.9, at.z), {});
+        const text = !this.hidden && this.copies.has(key) ? this.d.openText(e[7]) : null;
+        if (text) this.d.npcs.bubbles.say(text, this.sayAt.set(e[2] / 100, e[3] / 100 + 1.9, e[4] / 100), {});
         continue;
       }
       if (kind === NPC_KIND.van) {

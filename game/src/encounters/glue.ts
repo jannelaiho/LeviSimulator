@@ -185,10 +185,11 @@ export class Encounters {
   }
 
   openText(code: number): string | null {
+    if (!Number.isInteger(code) || code < 0) return null;
     const kind = ENCOUNTER_KINDS[Math.floor(code / 10000)];
-    if (!kind) return null;
-    const lines = ASKS[kind].open(this.places[code % 1000] ?? "");
-    return lines[Math.floor(code / 1000) % 10] ?? null;
+    const venue = code % 1000;
+    if (!kind || (venue > 0 && venue >= this.places.length)) return null;
+    return ASKS[kind].open(this.places[venue] ?? "")[Math.floor(code / 1000) % 10] ?? null;
   }
 
   private say(b: Body, text: string): void {

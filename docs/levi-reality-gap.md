@@ -15,7 +15,7 @@ Issue 274. Compared on 2026-12-18 with `look.mjs` pictures (low and normal tier,
 1. **Ordinary spruces carry too little snow in midwinter.** Measured: at 10 m on 10 Feb the nearest spruce is dark teal with only a few white tips, in both tiers. Real February forest on the Levi lower slopes is mostly white from the snow load. Trees fill the whole view off the pistes, so this has the widest effect.
 2. **The upper fell is a flat, empty plateau.** Unverified: the summit shot shows a smooth bowl with a few rocks. Real tops are wind-sculpted, with crusted drifts, rime on the last stunted trees and a visible ridge line.
 3. **Clear winter noon light is flat.** Unverified: at 11:00 on 10 Feb the sky is a uniform grey-lilac with no visible sun glow and weak warm and cool contrast on the snow. Real clear days at 67.8 N have a low sun of about 10 degrees, long blue shadows and a peach band on the southern horizon.
-4. **Slope floodlights look like the village lights.** Unverified: at night the piste is lit by a soft wash but the real floodlit corridors are bright white-yellow against black forest.
+4. **Slope floodlights look like the village lights.** Checked against Janne's blue-hour photo of the village with the lit front slope behind: the lit corridor is bright white, clearly brighter than the warm shop and window light in front of it. The game lit the corridor with the same warm-orange glow as the village. Fixed: the piste glow is its own neutral-white channel, with larger lamp heads and halos.
 
 Ground and snow-surface texture (corduroy, sastrugi) is already planned in the graphics plan and is not repeated here.
 

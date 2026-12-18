@@ -3,6 +3,8 @@ import { VILLAGE_LIGHT_GLSL, type VillageLightMap, type VillageLightUniforms } f
 // Cheap night lighting: a baked "glow map" for light pools on the terrain,
 import * as THREE from "three";
 
+export const FLOOD_TINT_GLSL = "vec3(1.0, 0.93, 0.78) * 1.8";
+
 export interface LightSource {
   x: number;
   y: number;
@@ -63,11 +65,13 @@ ${spill ? VILLAGE_LIGHT_GLSL : ""}`,
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
 {
-  float gl = texture2D(uGlowMap, (vGWPos.xz + ${half.toFixed(1)}) / ${(half * 2).toFixed(1)}).r;
+  vec2 gl2 = texture2D(uGlowMap, (vGWPos.xz + ${half.toFixed(1)}) / ${(half * 2).toFixed(1)}).rg;
+  float gl = gl2.r;
   float fall = clamp(1.0 - vGH / ${fade}, 0.0, 1.0);
   ${opts.groundAttr ? "diffuseColor.rgb *= mix(0.8, 1.0, smoothstep(0.0, 0.45, vGH));\n  totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 2.2 * (1.0 - 0.6 * smoothstep(0.3, 9.0, vGH));" : ""}
   ${spill ? "totalEmissiveRadiance += diffuseColor.rgb * villageLight(vGWPos.xz, uGlowStrength) * (1.0 - smoothstep(0.1, 2.8, vGH));" : ""}
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength * ${scale} * fall;
+  totalEmissiveRadiance += diffuseColor.rgb * ${FLOOD_TINT_GLSL} * gl2.g * gl2.g * uGlowStrength * ${scale} * fall;
 }`,
       );
   };
@@ -91,24 +95,28 @@ export class GlowMap {
     this.ctx.globalCompositeOperation = "lighter";
     this.s = res / (half * 2);
   }
-  add(x: number, z: number, radius: number, strength: number): void {
+  add(x: number, z: number, radius: number, strength: number, flood = false): void {
     const px = (x + this.half) * this.s,
       pz = (z + this.half) * this.s;
     const r = Math.max(1.5, radius * this.s);
     const g = this.ctx.createRadialGradient(px, pz, 0, px, pz, r);
     const v = Math.round(255 * strength);
-    g.addColorStop(0, `rgb(${v},${v},${v})`);
     const w = Math.round(v * 0.45);
-    g.addColorStop(0.4, `rgb(${w},${w},${w})`);
-    g.addColorStop(1, "rgb(0,0,0)");
+    const rgb = (n: number) => (flood ? `rgb(0,${n},0)` : `rgb(${n},${n},${n})`);
+    g.addColorStop(0, rgb(v));
+    g.addColorStop(0.4, rgb(w));
+    g.addColorStop(1, rgb(0));
     this.ctx.fillStyle = g;
     this.ctx.fillRect(px - r, pz - r, r * 2, r * 2);
   }
   build(): THREE.DataTexture {
     const img = this.ctx.getImageData(0, 0, this.res, this.res).data;
-    const red = new Uint8Array(this.res * this.res);
-    for (let i = 0; i < red.length; i++) red[i] = img[i * 4];
-    const t = new THREE.DataTexture(red, this.res, this.res, THREE.RedFormat, THREE.UnsignedByteType);
+    const rg = new Uint8Array(this.res * this.res * 2);
+    for (let i = 0; i < this.res * this.res; i++) {
+      rg[i * 2] = img[i * 4];
+      rg[i * 2 + 1] = img[i * 4 + 1];
+    }
+    const t = new THREE.DataTexture(rg, this.res, this.res, THREE.RGFormat, THREE.UnsignedByteType);
     t.magFilter = THREE.LinearFilter;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true;

@@ -10,7 +10,14 @@ import { arrived, compass, estimate, follow, FOUND_M, LINES, lostThem, pay, pick
 
 declare module "../features/context" {
   interface Handles {
-    whiteout: { stage: Stage | null; beacon: { x: number; z: number } | null; warm: number; ramp: number; shelters: Shelters | null };
+    whiteout: {
+      stage: Stage | null;
+      family: { x: number; z: number };
+      beacon: { x: number; z: number } | null;
+      warm: number;
+      ramp: number;
+      shelters: Shelters | null;
+    };
   }
 }
 
@@ -211,6 +218,9 @@ export default defineFeature("whiteout", {
       },
       get beacon() {
         return stage ? target : null;
+      },
+      get family() {
+        return fam;
       },
       get ramp() {
         return k;

@@ -145,8 +145,6 @@ export interface CarSpecLike {
   grip: number;
 }
 
-let lastV: VehicleState | null = null;
-let lastAx = 0;
 const SUB = 3;
 
 const sat = (f: number, cap: number): number => {
@@ -159,10 +157,8 @@ const sat = (f: number, cap: number): number => {
 export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: CarTraits, inp: SimInput, w: SimWorld, dt: number): void {
   const I = CAR_IN;
   const N = I.N;
-  if (v !== lastV) {
-    lastV = v;
-    lastAx = 0;
-  }
+  let carAx = s.snowAx;
+  if (!carAx || carAx.id !== v.id) carAx = s.snowAx = { id: v.id, ax: 0 };
   const m = MASS[v.kind] ?? 1500;
   const Iz = (m * (sp.len * sp.len + sp.wid * sp.wid)) / 12;
   const L = sp.wheelbase;
@@ -214,7 +210,7 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
     const spd = Math.hypot(vl, vs);
     const gl = gx * fx + gz * fz;
     const Wt = m * G * N.y;
-    let Nf = Wt * tr.front - (m * (lastAx - gl) * cgH) / L;
+    let Nf = Wt * tr.front - (m * (carAx.ax - gl) * cgH) / L;
     Nf = clamp(Nf, Wt * 0.2, Wt * 0.8);
     const Nr = Wt - Nf;
     const capF0 = mu * Nf,
@@ -292,7 +288,7 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
     }
     const dec = (res + bDec) * h;
     const vl1 = vl - Math.sign(vl) * Math.min(Math.abs(vl), dec);
-    lastAx = (vl1 - vl0) / h;
+    carAx.ax = (vl1 - vl0) / h;
     vl0 = vl1;
     vl = vl1;
     if (vl > maxV + 0.5) vl -= (vl - maxV) * Math.min(1, 2 * h);
@@ -322,7 +318,7 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
   if (depth > 0 && Math.abs(thr) > 0.1 && !braking) {
     const rev = thr < 0;
     const load = depth * (awd ? 0.35 : 1) * (1.2 - 2.5 * tr.clr) + I.uphill * (awd ? 1.2 : 2.4) - 0.6;
-    if (load > 0 && wantSpin > 0.2 && Math.abs(vl) < 2.5 && lastAx < 0.15) v.stuckT += dt * load * (rev ? 0.35 : 1.2);
+    if (load > 0 && wantSpin > 0.2 && Math.abs(vl) < 2.5 && carAx.ax < 0.15) v.stuckT += dt * load * (rev ? 0.35 : 1.2);
     else v.stuckT = Math.max(0, v.stuckT - dt * (rev ? 0.8 : 0.3));
     v.stuckT = Math.min(v.stuckT, 3.5);
     const d = driveOf(s);

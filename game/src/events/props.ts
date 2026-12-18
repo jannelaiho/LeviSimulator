@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { box, C, cyl, deform, Proto, sphere, type Part } from "../world/mesh";
 import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
+import { LOW_END } from "../ui/device";
 import { setThinSolids } from "../world/thinSolids";
 
 export function protoGeo(parts: Part[]): THREE.BufferGeometry {
@@ -87,18 +88,23 @@ const lambert = () => new THREE.MeshLambertMaterial({ vertexColors: true });
 const snowMat = () => new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#2a3550") });
 
 const UP = new THREE.Vector3(0, 1, 0);
-function taper(a: [number, number, number], b: [number, number, number], ra: number, rb: number, seg = 6): THREE.BufferGeometry {
+function fullTaper(a: [number, number, number], b: [number, number, number], ra: number, rb: number, seg = 6): THREE.BufferGeometry {
   const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const len = d.length();
   const g = new THREE.CylinderGeometry(rb, ra, len, seg, 1).translate(0, len / 2, 0);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()));
   return g.translate(a[0], a[1], a[2]);
 }
-function blob(r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, seg = 8): THREE.BufferGeometry {
+function fullBlob(r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, seg = 8): THREE.BufferGeometry {
   return deform(sphere(r, seg, Math.max(5, seg - 2)), (v) => v.set(v.x * sx, v.y * sy, v.z * sz)).translate(x, y, z);
 }
 
-function reindeerBody(): THREE.BufferGeometry {
+const lowTaper: typeof fullTaper = (a, b, ra, rb, seg = 6) => fullTaper(a, b, ra, rb, Math.max(3, seg - 2));
+const lowBlob: typeof fullBlob = (r, sx, sy, sz, x, y, z, seg = 8) => fullBlob(r, sx, sy, sz, x, y, z, Math.max(5, seg - 3));
+
+export function reindeerBody(low = false): THREE.BufferGeometry {
+  const blob = low ? lowBlob : fullBlob;
+  const taper = low ? lowTaper : fullTaper;
   const brown = C("#6b4a2e"),
     warm = C("#7a5636"),
     light = C("#e2d6bd"),
@@ -137,17 +143,20 @@ function reindeerBody(): THREE.BufferGeometry {
     for (let i = 0; i < 3; i++) parts.push({ geo: taper(beam[i], beam[i + 1], 0.06 - i * 0.01, 0.048 - i * 0.01, 5), color: antler });
     parts.push({ geo: taper(beam[0], [s * 0.2, 2.18, -1.32], 0.032, 0.018, 5), color: antlerTip });
     parts.push({ geo: taper(beam[1], [s * 0.36, 2.52, -1.12], 0.028, 0.016, 5), color: antlerTip });
+    if (low) continue;
     parts.push({ geo: taper(beam[2], [s * 0.58, 2.82, -0.92], 0.026, 0.014, 5), color: antlerTip });
     parts.push({ geo: taper(beam[3], [s * 0.42, 3.02, -0.5], 0.024, 0.012, 5), color: antlerTip });
   }
   return protoGeo(parts);
 }
-function reindeerLeg(): THREE.BufferGeometry {
+export function reindeerLeg(low = false): THREE.BufferGeometry {
+  const blob = low ? lowBlob : fullBlob;
+  const taper = low ? lowTaper : fullTaper;
   const hide = C("#5a3d26");
   return protoGeo([
     { geo: taper([0, 0, 0], [0, -0.46, 0.04], 0.095, 0.055, 6), color: hide },
     { geo: taper([0, -0.46, 0.04], [0, -0.86, 0], 0.05, 0.042, 5), color: hide },
-    { geo: blob(0.07, 1, 1.2, 1, 0, -0.86, 0.01, 6), color: C("#e8e0d0") },
+    ...(low ? [] : [{ geo: blob(0.07, 1, 1.2, 1, 0, -0.86, 0.01, 6), color: C("#e8e0d0") }]),
     { geo: cyl(0.045, 0.065, 0.1, 6, 0, -0.93, 0), color: C("#2a1d14") },
   ]);
 }
@@ -315,10 +324,15 @@ function kicker(len = 7, H = 1.9, W = 4.6): THREE.BufferGeometry {
   ]);
 }
 
+const DEER_FAR = 45;
+
 export class EventProps {
   readonly group = new THREE.Group();
   readonly deer: InstBatch;
   readonly legs: InstBatch;
+  readonly deerFar: InstBatch;
+  readonly legsFar: InstBatch;
+  private readonly viewer = new THREE.Vector3();
   readonly sleighs: InstBatch;
   readonly bus: InstBatch;
   readonly poles: InstBatch;
@@ -340,8 +354,10 @@ export class EventProps {
     const flagMat = new THREE.MeshLambertMaterial({ vertexColors: false, side: THREE.DoubleSide });
     const caseMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const snow = snowMat();
-    this.deer = new InstBatch(reindeerBody(), lam, 16, "ev-deer");
-    this.legs = new InstBatch(reindeerLeg(), lam, 64, "ev-deer-legs");
+    this.deer = new InstBatch(reindeerBody(LOW_END), lam, 16, "ev-deer");
+    this.legs = new InstBatch(reindeerLeg(LOW_END), lam, 64, "ev-deer-legs");
+    this.deerFar = new InstBatch(reindeerBody(true), lam, 16, "ev-deer-far");
+    this.legsFar = new InstBatch(reindeerLeg(true), lam, 64, "ev-deer-legs-far");
     this.sleighs = new InstBatch(sleigh(), lam, 10, "ev-sleigh");
     this.bus = new InstBatch(bus(), lam, 2, "ev-bus");
     this.poles = new InstBatch(pole(), lam, 80, "ev-poles");
@@ -375,6 +391,8 @@ export class EventProps {
     this.sculpt.forEach((b, i) => (b.solid = sculptSolid[i] ?? null));
     this.all = [
       this.deer,
+      this.deerFar,
+      this.legsFar,
       this.legs,
       this.sleighs,
       this.bus,
@@ -394,6 +412,9 @@ export class EventProps {
     for (const b of this.all) this.group.add(b.mesh);
   }
 
+  setViewer(p: THREE.Vector3): void {
+    this.viewer.copy(p);
+  }
   begin(): void {
     for (const b of this.all) b.begin();
   }
@@ -413,7 +434,12 @@ export class EventProps {
 
   reindeer(x: number, y: number, z: number, yaw: number, phase: number, run: number): void {
     const bob = run * Math.abs(Math.sin(phase)) * 0.12;
-    this.deer.add(x, y + bob, z, yaw, 1, 1, 1, run * Math.sin(phase) * 0.05);
+    const dx = x - this.viewer.x,
+      dz = z - this.viewer.z;
+    const far = !LOW_END && !this.deer.gate && dx * dx + dz * dz > DEER_FAR * DEER_FAR;
+    const deer = far ? this.deerFar : this.deer;
+    const legs = far ? this.legsFar : this.legs;
+    deer.add(x, y + bob, z, yaw, 1, 1, 1, run * Math.sin(phase) * 0.05);
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw),
       rx = Math.cos(yaw),
@@ -424,7 +450,7 @@ export class EventProps {
         const lx = x + fx * along + rx * side,
           lz = z + fz * along + rz * side;
         const sw = run * Math.sin(phase + (k++ % 2 ? Math.PI : 0) + (along > 0 ? 0.5 : 0)) * 0.7;
-        this.legs.add(lx, y + 0.95 + bob, lz, yaw, 1, 1, 1, sw);
+        legs.add(lx, y + 0.95 + bob, lz, yaw, 1, 1, 1, sw);
       }
   }
 }

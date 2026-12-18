@@ -475,6 +475,7 @@ export class EventSystem {
     }
 
     this.actors.begin();
+    this.props.setViewer(cam);
     this.props.begin();
     this.flames.begin();
     this.puffs.begin();

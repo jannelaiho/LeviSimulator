@@ -44,6 +44,7 @@ export function bump(m: Record<string, number>, k: string, n: number, cap: numbe
   m[k] = (m[k] ?? 0) + n;
 }
 
+/** src may come off the wire: everything is coerced and capped. */
 export function mergeAgg(dst: Agg, src: Partial<Agg> | null | undefined): Agg {
   if (!src || typeof src !== "object") return dst;
   dst.n += num(src.n);
@@ -116,6 +117,7 @@ export interface ErrRow {
   d: Record<string, number>;
 }
 
+/** a full day drops new hashes, never grows. */
 export function addErr(rows: Record<string, ErrRow>, r: ErrReport, n: number): void {
   let row = rows[r.h];
   if (!row) {
@@ -141,6 +143,7 @@ export function hllSlot(d: Uint8Array): number {
   return reg * 64 + (rest === 0 ? 33 : Math.clz32(rest) + 1);
 }
 
+/** slots are untrusted wire input. */
 export function hllAdd(regs: number[], slots: unknown): boolean {
   let grew = false;
   if (!Array.isArray(slots)) return false;

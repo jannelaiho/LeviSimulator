@@ -186,6 +186,7 @@ interface Conn {
   npcTok?: number;
   npcT?: number;
   sledT?: number;
+  /** last move direction, in cm */
   moveX?: number;
   moveZ?: number;
   shotT?: number;
@@ -1154,6 +1155,7 @@ export class Room extends DurableObject<Env> {
     }
   }
 
+  /** never throws */
   private statsTick(roomChanged = false): void {
     let on = 0;
     for (const o of this.conns.values()) if (o.a.id > 0 && !o.a.w) on++;
@@ -1205,6 +1207,7 @@ export class Room extends DurableObject<Env> {
     else this.saveSnow();
   }
 
+  /** builders gone while it slept hand their snowmen over */
   private snowSweep(now: number): void {
     this.snowSweepT = now;
     const live = new Set<number>();

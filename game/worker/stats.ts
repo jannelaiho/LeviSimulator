@@ -302,6 +302,7 @@ let evUniq: number[] = [];
 let evTimer = false;
 let evRate = new Map<string, { t: number; n: number }>();
 
+/** read with a cap, never the whole body */
 async function readCapped(req: Request, max = EV_BODY_MAX): Promise<string | null> {
   if (Number(req.headers.get("content-length") ?? 0) > max || !req.body) return null;
   const rd = req.body.getReader();

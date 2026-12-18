@@ -37,8 +37,10 @@ export function dropComments(exec: FeedExec, post: number, only: boolean): void 
   exec(`DELETE FROM comments WHERE post ${op} ?`, post);
 }
 
+/** one viewer's reports do not lower the count */
 export const COMMENT_COUNT_SQL = `SELECT COUNT(*) AS n FROM comments WHERE post = ? AND hidden = 0`;
 
+/** positional args: who, post, who */
 export const COMMENTS_SQL = `SELECT c.id, c.ts, c.nick, c.col, c.text, c.who = ? AS mine FROM comments c
          WHERE c.post = ? AND c.hidden = 0 AND NOT EXISTS(SELECT 1 FROM cflags f WHERE f.comment = c.id AND f.who = ?)
          ORDER BY c.id DESC LIMIT ${FEED_COMMENT_PAGE}`;

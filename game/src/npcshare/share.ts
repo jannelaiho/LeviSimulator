@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Body } from "../npc/common";
 import type { NpcSystem } from "../npc";
 import type { Ped } from "../npc/pedestrians";
-import type { SharedSkier } from "../npc/skiers";
+import { FALL_UP, type SharedSkier } from "../npc/skiers";
 import { ANIMAL_KINDS, animalPosture, type SharedAnimal } from "../npc/forestLife";
 import { THROW_BIT, weaponToBits } from "../combat/weapons";
 import { BEAR_STATES, type Bear } from "../npc/bear";
@@ -18,6 +18,7 @@ import {
   FX_CROWD,
   FX_NPCS,
   FX_SKIERS,
+  FX_TALK,
   MODES,
   NPC_ENTRIES,
   NPC_ENTRIES_MAX,
@@ -184,10 +185,12 @@ export interface ShareDeps {
   camera: THREE.Camera;
   getState: () => SimState;
   send: (m: unknown[]) => boolean;
+  openText: (code: number) => string | null;
 }
 
 export class NpcShare {
   private owned = new Map<Body, Owned>();
+  private says: { b: Body; code: number; t: number }[] = [];
   private nextSlot = 0;
   private sendT = 0;
   private beatT = 0;
@@ -226,6 +229,7 @@ export class NpcShare {
   private sight: Sight = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
   private pm = new THREE.Matrix4();
   private time = 0;
+  private sayAt = new THREE.Vector3();
   /** I am inside: copies are not drawn, and none stands in the crowd */
   private hidden = false;
   /** the player whose message is being read */
@@ -254,6 +258,10 @@ export class NpcShare {
   /** the server also takes the crowd, the vans and the bigger messages */
   get crowdOn(): boolean {
     return this.on && (this.d.net.serverFx & FX_CROWD) !== 0;
+  }
+
+  get talkOn(): boolean {
+    return this.crowdOn && (this.d.net.serverFx & FX_TALK) !== 0;
   }
 
   /** the server also takes bears */
@@ -333,6 +341,7 @@ export class NpcShare {
     this.owned.clear();
     this.taken.clear();
     this.takes.length = 0;
+    this.says.length = 0;
     this.handing.clear();
     this.cool.clear();
     this.keepers.length = 0;
@@ -399,6 +408,24 @@ export class NpcShare {
       o.idle = 0;
       o.look = look;
     }
+  }
+
+  said(b: Body, code: number): void {
+    if (this.talkOn) this.says.push({ b, code, t: this.time });
+  }
+
+  private addSays(msg: unknown[], max: number): number {
+    let w = 0,
+      added = 0;
+    for (const q of this.says) {
+      const o = this.owned.get(q.b);
+      if (o?.seen && msg.length - 1 < max) {
+        msg.push([o.slot, NPC_KIND.say, cm(q.b.x), cm(q.b.y), cm(q.b.z), yawToWire(q.b.yaw), 0, q.code]);
+        added++;
+      } else if (this.time - q.t < TAKEN_S) this.says[w++] = q;
+    }
+    this.says.length = w;
+    return added;
   }
 
   private sendOwned(): void {
@@ -516,11 +543,12 @@ export class NpcShare {
       if (p.kind === NPC_KIND.walker) this.stats.walkers++;
     }
     for (const o of this.owned.values()) if (!o.seen && ((o.kind !== NPC_KIND.walker && o.kind !== NPC_KIND.hunter) || o.t > CROWD_S * 2)) o.lookT = Infinity;
-    if (n + took === 0 && this.beatT < BEAT_S) return;
+    const said = this.says.length ? this.addSays(msg, max) : 0;
+    if (n + took + said === 0 && this.beatT < BEAT_S) return;
     this.beatT = 0;
     if (this.d.send(msg)) {
       this.stats.sent++;
-      this.stats.entries += n + took;
+      this.stats.entries += n + took + said;
     }
   }
 
@@ -603,6 +631,10 @@ export class NpcShare {
         if (this.animalsOn && d < HUNT_SEE && fresh(b)) this.pick(b, null, NPC_KIND.animal, 2800 + d, false, 0, a);
       },
     );
+    this.d.npcs.forest.shareableScenes((b, look) => {
+      const d = dist(b.x, b.z);
+      if (d < HUNT_SEE && fresh(b)) this.pick(b, look, NPC_KIND.hunter, 2900 + d);
+    });
   }
 
   private freeSlot(): number {
@@ -646,12 +678,21 @@ export class NpcShare {
     }
     if (p.kind === NPC_KIND.skier) {
       const k = b as SharedSkier;
-      const flags = F.grounded | F.hasSkis | (k.board ? F.board : 0) | (k.plough ? F.plough : 0);
+      const flags =
+        F.grounded |
+        F.hasSkis |
+        (k.board ? F.board : 0) |
+        (k.plough ? F.plough : 0) |
+        (k.fallT > 0 ? F.down : 0) |
+        (k.fallT > 0 && k.fallT < FALL_UP ? F.gettingUp : 0);
       return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(Math.max(0, k.v))), flags];
     }
     const sp = o.t > 0 && o.t < 1 ? Math.hypot(b.x - o.x, b.z - o.z) / o.t : 0;
     let flags = fightFlags(b.fight) | F.grounded;
-    if (p.kind === NPC_KIND.hunter) flags |= weaponToBits("rifle", false) | (this.d.npcs.forest.isJoinedHunter(b) ? HUNT_JOINED : 0);
+    if (p.kind === NPC_KIND.hunter) {
+      if (this.d.npcs.forest.isSceneBody(b)) flags |= HUNT_JOINED;
+      else flags |= weaponToBits("rifle", false) | (this.d.npcs.forest.isJoinedHunter(b) ? HUNT_JOINED : 0);
+    }
     return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(sp)), flags];
   }
 
@@ -709,6 +750,11 @@ export class NpcShare {
         this.d.npcs.forest.mirror(key, sp, x, y, z, wireToYaw(e[5]), e[6] / 100, ((f >> 16) & 255) / 10, ((f >> 8) & 255) / 100, (f >> 4) & 3, appear);
         continue;
       }
+      if (kind === NPC_KIND.say) {
+        const text = !this.hidden && this.copies.has(key) ? this.d.openText(e[7]) : null;
+        if (text) this.d.npcs.bubbles.say(text, this.sayAt.set(e[2] / 100, e[3] / 100 + 1.9, e[4] / 100), {});
+        continue;
+      }
       if (kind === NPC_KIND.van) {
         this.vanPose(key, e, ms);
         continue;
@@ -746,7 +792,7 @@ export class NpcShare {
         this.skiSenders.set(id, performance.now());
         c.lastMs = ms;
         c.coastT = 0;
-        c.last = [e[2] / 100, e[3] / 100, e[4] / 100, wireToYaw(e[5]), e[6] / 100];
+        c.last = (e[7] & F.down) !== 0 ? null : [e[2] / 100, e[3] / 100, e[4] / 100, wireToYaw(e[5]), e[6] / 100];
       }
       c.age = 0;
       c.kind = kind;
@@ -787,7 +833,7 @@ export class NpcShare {
       this.d.npcs.forest.dropDogMirrors(owner, e[2] / 100, e[4] / 100, PARTY_R);
       for (const [k, q] of this.copies) {
         const qs = q.r.cur;
-        if (q.kind !== NPC_KIND.hunter || q.owner !== owner || !qs || Math.hypot(qs.x - e[2] / 100, qs.z - e[4] / 100) > PARTY_R) continue;
+        if (q.kind !== NPC_KIND.hunter || q.locked || q.owner !== owner || !qs || Math.hypot(qs.x - e[2] / 100, qs.z - e[4] / 100) > PARTY_R) continue;
         this.dropCopy(k, q);
         this.taken.set(k, this.time);
       }

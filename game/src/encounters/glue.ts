@@ -59,6 +59,12 @@ const ASKS: Record<EncounterKind, Ask> = {
 };
 const PLACES = new Set(["bar", "club", "restaurant", "cafe", "hotel"]);
 
+const OPEN_LINES = 2;
+
+function openCode(kind: EncounterKind, line: number, venue: number): number {
+  return ENCOUNTER_KINDS.indexOf(kind) * 10000 + line * 1000 + venue;
+}
+
 export interface EncounterDeps {
   world: World;
   npcs: NpcSystem;
@@ -83,6 +89,7 @@ export class Encounters {
   private readonly v = new THREE.Vector3();
   private readonly places: string[];
   readonly dispose: () => void;
+  onOpen: ((b: Body, code: number) => void) | null = null;
 
   constructor(private o: EncounterDeps) {
     this.places = o.world.features.venues.filter((v) => PLACES.has(v.kind)).map((v) => v.name);
@@ -169,9 +176,20 @@ export class Encounters {
     }
     this.cur = { kind: bestKind, b: best, t: 0 };
     best.onTalk?.(p.x, p.z);
-    const venue = this.places.length ? pickOne(this.places) : "";
-    this.say(best, pickOne(ASKS[bestKind].open(venue)));
+    const vi = this.places.length ? Math.floor(Math.random() * this.places.length) : 0;
+    const li = Math.floor(Math.random() * OPEN_LINES);
+    const code = openCode(bestKind, li, vi);
+    this.say(best, this.openText(code) ?? "");
+    this.onOpen?.(best, code);
     return true;
+  }
+
+  openText(code: number): string | null {
+    if (!Number.isInteger(code) || code < 0) return null;
+    const kind = ENCOUNTER_KINDS[Math.floor(code / 10000)];
+    const venue = code % 1000;
+    if (!kind || (venue > 0 && venue >= this.places.length)) return null;
+    return ASKS[kind].open(this.places[venue] ?? "")[Math.floor(code / 1000) % 10] ?? null;
   }
 
   private say(b: Body, text: string): void {

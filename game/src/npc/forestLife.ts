@@ -992,6 +992,21 @@ export class ForestLife {
     }
   }
 
+  shareableScenes(person: (b: Body, look: Look) => void): void {
+    for (const s of this.scenes) {
+      if (!s.active || s.kind === "hunters" || s.kind === "laavu" || s.kind === "herder") continue;
+      for (const p of s.people) if (p.active && (p.mode === "walk" || p.mode === "stand")) person(p.body, p.look);
+    }
+  }
+
+  isSceneBody(b: Body): boolean {
+    for (const s of this.scenes) {
+      if (!s.active || s.kind === "hunters") continue;
+      for (const p of s.people) if (p.body === b) return true;
+    }
+    return false;
+  }
+
   isJoinedHunter(b: Body): boolean {
     for (const s of this.scenes) if (s.active && s.joined && s.kind === "hunters" && s.people.some((p) => p.body === b)) return true;
     return false;

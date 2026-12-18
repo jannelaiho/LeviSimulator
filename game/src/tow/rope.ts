@@ -1,3 +1,5 @@
+import { passengerHostOf, towerOf } from "./wire";
+
 export const ROPE_LEN = 4;
 export const ROPE_SNAP = 11;
 export const HOOK_BACK = 0.9;
@@ -71,4 +73,29 @@ export function canGrab(kind: string, snowcat: boolean, speed: number, dist: num
 
 export function mustRelease(kind: string, snowcat: boolean, speed: number, dist: number): boolean {
   return !towableKind(kind, snowcat) || speed > towMaxSpeed(kind) || dist > ROPE_SNAP;
+}
+
+interface Seen {
+  cur?: { mode: string; vcol: number } | null;
+}
+
+export function towedRiders(remotes: ReadonlyMap<number, Seen>, driver: number, selfId: number, selfTowing: number): number {
+  let n = selfTowing === driver ? 1 : 0;
+  for (const r of remotes.values()) {
+    const c = r.cur;
+    if (!c || c.mode !== "ski") continue;
+    if (towerOf(c.vcol) === driver) {
+      n++;
+      continue;
+    }
+    const host = passengerHostOf(c.vcol);
+    if (host < 0) continue;
+    if (host === selfId) {
+      if (selfTowing === driver) n++;
+      continue;
+    }
+    const h = remotes.get(host)?.cur;
+    if (h && h.mode === "ski" && towerOf(h.vcol) === driver) n++;
+  }
+  return n;
 }

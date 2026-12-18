@@ -1,4 +1,4 @@
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { registerAction } from "../player/actions";
@@ -28,13 +28,7 @@ export class PopupsGlue {
   private live: Happening | null = null;
   forceCut: number | null = null;
   private forcedWallet: Happening | null = null;
-  private claimed = ((): string => {
-    try {
-      return localStorage.getItem(CLAIMED_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  })();
+  private claimed = loadClaimed(CLAIMED_KEY);
 
   constructor(
     private o: {
@@ -94,9 +88,7 @@ export class PopupsGlue {
     this.forcedWallet = null;
     this.live = null;
     this.wallet.visible = false;
-    try {
-      localStorage.setItem(CLAIMED_KEY, h.id);
-    } catch {}
+    saveClaimed(CLAIMED_KEY, h.id);
     return { eur: walletReward(h), owner: walletOwner(h) };
   }
 }

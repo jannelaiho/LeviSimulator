@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
@@ -23,13 +23,7 @@ export default defineFeature("lostTourist", {
     const tourist = buildTourist();
     tourist.visible = false;
     ctx.scene.add(tourist);
-    let claimed = ((): string => {
-      try {
-        return localStorage.getItem(CLAIMED_KEY) ?? "";
-      } catch {
-        return "";
-      }
-    })();
+    let claimed = loadClaimed(CLAIMED_KEY);
     let forced: Happening | null = null;
     let today: Happening | null = null;
     let lastMinute = -1;
@@ -43,9 +37,7 @@ export default defineFeature("lostTourist", {
     const claim = (id: string) => {
       claimed = id;
       doneEncounters.add(id);
-      try {
-        localStorage.setItem(CLAIMED_KEY, id);
-      } catch {}
+      saveClaimed(CLAIMED_KEY, id);
     };
     const near = (s: ReturnType<typeof ctx.state>) => {
       const h = today;

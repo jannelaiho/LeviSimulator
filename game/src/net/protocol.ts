@@ -166,8 +166,10 @@ export const FX_SKIERS = 512;
 export const FX_ANIMALS = 1024;
 /** the server takes the hunter kind in "l" (needs FX_NPCS and FX_CROWD); a client sends hunting parties only after the server announced this bit */
 export const FX_HUNTERS = 2048;
+/** the server takes the say kind in "l" (needs FX_NPCS and FX_CROWD); a client sends street-encounter lines only after the server announced this bit */
+export const FX_TALK = 4096;
 export const SERVER_FX =
-  FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS | FX_EMOTE_EXT | FX_SKIERS | FX_ANIMALS | FX_HUNTERS;
+  FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS | FX_EMOTE_EXT | FX_SKIERS | FX_ANIMALS | FX_HUNTERS | FX_TALK;
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
 export const LOOT_EXT_SHIFT = 25;
@@ -807,20 +809,23 @@ export function validAvanto(op: string, data: QuestData, sender: number, s: Wire
  * With FX_ANIMALS: an animal is a forest animal of the sender's woods. Its flags: species (ANIMAL_KINDS index; 15 is a marker that says only "I send animals") in the low
  * 4 bits, posture from bit 4 (2 bits), scale in percent from bit 8 (8 bits), height above the ground in decimetres from bit 16.
  * With FX_HUNTERS: a hunter is a member of the sender's hunting party, shown like a walker (flags as a walker's, plus the held rifle in the weapon bits and the throw bit when the sender has joined the party: that party cannot be taken; older senders send neither, and their parties are never taken). A take entry with newSlot 256 names the whole party of that hunter slot within 25 m: the sender ends it; a hunting party's dog is an animal entry, which a client without FX_HUNTERS also receives.
+ * With FX_TALK: a say entry is a street encounter's opening line spoken by the sender's walker of that slot; its flags field is the line code (kind * 10000 + line * 1000 + venue index) and the receiver shows it as a speech bubble over that walker's copy.
  * A take entry with newSlot 255 names one of those animals: the sender shot at its copy, took it over, and its keeper's own one runs off.
  */
-export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5, bear: 6, skier: 7, animal: 8, hunter: 9 } as const;
-export const NPC_KINDS = 10;
+export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5, bear: 6, skier: 7, animal: 8, hunter: 9, say: 10 } as const;
+export const NPC_KINDS = 11;
 export const npcKindOk = (fx: number, kind: number): boolean =>
-  kind === NPC_KIND.hunter
-    ? !!(fx & FX_CROWD && fx & FX_HUNTERS)
-    : kind === NPC_KIND.animal
-      ? !!(fx & FX_CROWD && fx & FX_ANIMALS)
-      : kind === NPC_KIND.skier
-        ? !!(fx & FX_CROWD && fx & FX_SKIERS)
-        : kind === NPC_KIND.bear
-          ? !!(fx & FX_CROWD && fx & FX_BEARS)
-          : !!(fx & FX_CROWD) || kind < NPC_KIND.van;
+  kind === NPC_KIND.say
+    ? !!(fx & FX_CROWD && fx & FX_TALK)
+    : kind === NPC_KIND.hunter
+      ? !!(fx & FX_CROWD && fx & FX_HUNTERS)
+      : kind === NPC_KIND.animal
+        ? !!(fx & FX_CROWD && fx & FX_ANIMALS)
+        : kind === NPC_KIND.skier
+          ? !!(fx & FX_CROWD && fx & FX_SKIERS)
+          : kind === NPC_KIND.bear
+            ? !!(fx & FX_CROWD && fx & FX_BEARS)
+            : !!(fx & FX_CROWD) || kind < NPC_KIND.van;
 export const NPC_ENTRIES = 4;
 export const NPC_ENTRIES_MAX = 16;
 export const NPC_MSG_MAX = 2560;

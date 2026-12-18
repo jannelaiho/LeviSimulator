@@ -1,4 +1,4 @@
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { defineFeature } from "../features/context";
 import { registerAction, PRIORITY } from "../player/actions";
 import type { Happening } from "../events/schedule";
@@ -43,13 +43,7 @@ export class HuskyRunGlue {
   live: Happening | null = null;
   calmedAt = -1;
   private calmTime = 0;
-  private claimed = ((): string => {
-    try {
-      return localStorage.getItem(CLAIMED_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  })();
+  private claimed = loadClaimed(CLAIMED_KEY);
   private forced: Happening | null = null;
   private chased = 0;
   private approach = 0;
@@ -167,9 +161,7 @@ export class HuskyRunGlue {
   }
 
   private remember(id: string): void {
-    try {
-      localStorage.setItem(CLAIMED_KEY, id);
-    } catch {}
+    saveClaimed(CLAIMED_KEY, id);
   }
 
   force(time: number, secs = 180): void {

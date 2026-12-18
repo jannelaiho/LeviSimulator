@@ -34,6 +34,24 @@ const _a = [0, 0, 0],
   _c = [0, 0, 0],
   _d = [0, 0, 0];
 
+function padVerts(B: MeshBuilder, verts: number): void {
+  if (B.withUv) for (let i = 0; i < verts * 2; i++) B.uv.push(0);
+  if (B.withExtra) for (let i = 0; i < verts * 4; i++) B.extra.push(0);
+}
+
+function windsWith(a: number[], b: number[], c: number[], n: number[]): boolean {
+  const ux = b[0] - a[0],
+    uy = b[1] - a[1],
+    uz = b[2] - a[2];
+  const vx = c[0] - a[0],
+    vy = c[1] - a[1],
+    vz = c[2] - a[2];
+  const fx = uy * vz - uz * vy,
+    fy = uz * vx - ux * vz,
+    fz = ux * vy - uy * vx;
+  return fx * n[0] + fy * n[1] + fz * n[2] >= 0;
+}
+
 export function quadN(B: MeshBuilder, a: number[], b: number[], c: number[], d: number[], col: THREE.Color, n: number[]): void {
   quadCols(B, a, b, c, d, col, col, col, col, n);
 }
@@ -54,18 +72,8 @@ export function quadCols(
   B.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
   B.nor.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2]);
   B.col.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b, cd.r, cd.g, cd.b);
-  if (B.withUv) B.uv.push(0, 0, 0, 0, 0, 0, 0, 0);
-  if (B.withExtra) for (let i = 0; i < 16; i++) B.extra.push(0);
-  const ux = b[0] - a[0],
-    uy = b[1] - a[1],
-    uz = b[2] - a[2];
-  const vx = c[0] - a[0],
-    vy = c[1] - a[1],
-    vz = c[2] - a[2];
-  const fx = uy * vz - uz * vy,
-    fy = uz * vx - ux * vz,
-    fz = ux * vy - uy * vx;
-  if (fx * n[0] + fy * n[1] + fz * n[2] >= 0) B.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  padVerts(B, 4);
+  if (windsWith(a, b, c, n)) B.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   else B.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
 }
 
@@ -125,18 +133,8 @@ function triN(B: MeshBuilder, a: number[], b: number[], c: number[], col: THREE.
     B.nor.push(n[0], n[1], n[2]);
     B.col.push(col.r, col.g, col.b);
   }
-  if (B.withUv) B.uv.push(0, 0, 0, 0, 0, 0);
-  if (B.withExtra) for (let i = 0; i < 12; i++) B.extra.push(0);
-  const ux = b[0] - a[0],
-    uy = b[1] - a[1],
-    uz = b[2] - a[2];
-  const vx = c[0] - a[0],
-    vy = c[1] - a[1],
-    vz = c[2] - a[2];
-  const fx = uy * vz - uz * vy,
-    fy = uz * vx - ux * vz,
-    fz = ux * vy - uy * vx;
-  if (fx * n[0] + fy * n[1] + fz * n[2] >= 0) B.idx.push(base, base + 1, base + 2);
+  padVerts(B, 3);
+  if (windsWith(a, b, c, n)) B.idx.push(base, base + 1, base + 2);
   else B.idx.push(base, base + 2, base + 1);
 }
 

@@ -1,5 +1,7 @@
 // Frames a second, main-thread busy time and renderer/GPU CPU time per scene. Run on a real GPU (macOS); on software WebGL the numbers say little.
 // node tests/e2e/power-bench.mjs <base url> <label> [--tier high|medium|low] [--seconds 15] [--fps 30|60|0] [--profile "village square"]
+//   [--vs <base url B> [--vs-label <label B>] [--rounds 2]]  A/B: both builds open in tabs of one browser and each scene is measured on A and B in turn (order flips each round), so a run compares them under the same load; the table shows load average and the mean and difference per scene
+import os from "node:os";
 import { chromium } from "playwright";
 import { GPU_ARGS, enterGame, neutralQuery, waitTitle, until } from "./lib.mjs";
 
@@ -14,7 +16,11 @@ const tier = opt("tier", "high");
 const seconds = Number(opt("seconds", 15));
 const fps = opt("fps", "");
 const profile = opt("profile", "");
-let hot = [];
+const vs = opt("vs", "");
+const rounds = Math.max(1, Number(opt("rounds", vs ? 2 : 1)));
+const labels = vs ? [label, opt("vs-label", `${label}-vs`)] : [label];
+const bases = vs ? [base, vs] : [base];
+const hot = new Map();
 const topFunctions = (p) => {
   const per = (p.endTime - p.startTime) / 1000 / p.samples.length;
   const node = new Map(p.nodes.map((n) => [n.id, n.callFrame]));
@@ -53,18 +59,20 @@ try {
     },
     [tier, fps],
   );
-  const page = await ctx.newPage();
-  page.setDefaultTimeout(180000);
-  const cdp = await ctx.newCDPSession(page);
-  await cdp.send("Performance.enable");
-  if (profile) {
-    await cdp.send("Profiler.enable");
-    await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
+  ctx.setDefaultTimeout(180000);
+  const sessions = [];
+  for (const [i, b] of bases.entries()) {
+    const page = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send("Performance.enable");
+    if (profile) {
+      await cdp.send("Profiler.enable");
+      await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
+    }
+    sessions.push({ label: labels[i], base: b.replace(/\/$/, ""), page, cdp });
   }
-  await page.goto(`${base.replace(/\/$/, "")}/?debug${neutralQuery("")}`);
-  await waitTitle(page);
   // count draws to the screen: the last pass of a frame renders to the canvas, with or without post-processing
-  const hook = () =>
+  const hook = (page) =>
     page.evaluate(() => {
       const r = window.__levi?.renderer;
       if (!r || r.__benchHooked) return;
@@ -82,8 +90,10 @@ try {
     for (const p of processInfo) by[p.type] = (by[p.type] ?? 0) + p.cpuTime;
     return by;
   };
-  const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
-  const measure = async (scene) => {
+  const metrics = async (cdp) => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
+  const measure = async (se, scene, round) => {
+    const { page, cdp } = se;
+    await page.bringToFront();
     await page.waitForTimeout(3000);
     const raf = page.evaluate(
       (ms) =>
@@ -96,17 +106,20 @@ try {
       seconds * 1000,
     );
     const d0 = await page.evaluate(() => window.__benchDraws ?? 0);
-    const [c0, m0, t0] = [await cpu(), await metrics(), Date.now()];
+    const load0 = os.loadavg()[0];
+    const [c0, m0, t0] = [await cpu(), await metrics(cdp), Date.now()];
     if (profile === scene) await cdp.send("Profiler.start");
     await page.waitForTimeout(seconds * 1000);
-    if (profile === scene) hot = topFunctions((await cdp.send("Profiler.stop")).profile);
-    const [c1, m1, t1] = [await cpu(), await metrics(), Date.now()];
+    if (profile === scene) hot.set(se.label, topFunctions((await cdp.send("Profiler.stop")).profile));
+    const [c1, m1, t1] = [await cpu(), await metrics(cdp), Date.now()];
     const d1 = await page.evaluate(() => window.__benchDraws ?? 0);
     const s = (t1 - t0) / 1000;
     const pct = (k) => Math.round((100 * ((c1[k] ?? 0) - (c0[k] ?? 0))) / s);
     const row = {
-      label,
+      label: se.label,
       scene,
+      round,
+      loadAvg: +Math.max(load0, os.loadavg()[0]).toFixed(1),
       drawsPerS: +((d1 - d0) / s).toFixed(1),
       rafPerS: +((await raf) / seconds).toFixed(1),
       mainBusyPct: Math.round((100 * (m1.TaskDuration - m0.TaskDuration)) / s),
@@ -119,11 +132,26 @@ try {
     rows.push(row);
     console.log(JSON.stringify(row));
   };
-  await hook();
-  await measure("title");
-  await enterGame(page);
-  await hook();
-  const go = (where) =>
+  const measureAll = async (scene) => {
+    for (let r = 0; r < rounds; r++) for (const se of r % 2 ? [...sessions].reverse() : sessions) await measure(se, scene, r + 1);
+  };
+  const each = async (fn) => {
+    for (const se of sessions) {
+      await se.page.bringToFront();
+      await fn(se);
+    }
+  };
+  await each(async ({ page, base }) => {
+    await page.goto(`${base}/?debug${neutralQuery("")}`);
+    await waitTitle(page);
+    await hook(page);
+  });
+  await measureAll("title");
+  await each(async ({ page }) => {
+    await enterGame(page);
+    await hook(page);
+  });
+  const go = (page, where) =>
     page.evaluate((w) => {
       const W = window.__levi.world;
       const sp = (id) => W.features.spawns.find((s) => s.id === id);
@@ -131,24 +159,46 @@ try {
       window.__levi.commands.push({ type: "teleport", x, z: z + 8, yaw: 3.1 });
       return [x, z + 8];
     }, where);
-  const at = await go("square");
-  await until(page, ([x, z]) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, at, 15000);
-  await measure("village square");
-  const at2 = await go("frontslope");
-  await until(page, ([x, z]) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, at2, 15000);
-  await measure("front slope");
-  await page.keyboard.press("KeyM");
-  await measure("big map open");
-  await page.keyboard.press("Escape");
+  const scene = async (name, where) => {
+    await each(async ({ page }) => {
+      const at = await go(page, where);
+      await until(page, ([x, z]) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, at, 15000);
+    });
+    await measureAll(name);
+  };
+  await scene("village square", "square");
+  await scene("front slope", "frontslope");
+  await each(({ page }) => page.keyboard.press("KeyM"));
+  await measureAll("big map open");
+  await each(({ page }) => page.keyboard.press("Escape"));
 } catch (e) {
   console.log(JSON.stringify({ label, error: String(e).split("\n")[0].slice(0, 300) }));
 } finally {
   await browser.close();
 }
-console.log(`\n${label} (tier ${tier}${fps ? `, fps ${fps}` : ""}, ${seconds} s a scene)`);
-console.log("scene            draws/s  rAF/s  main%  script%  renderer%  gpu%  browser%  calls");
-for (const r of rows)
-  console.log(
-    `${r.scene.padEnd(16)} ${String(r.drawsPerS).padStart(7)} ${String(r.rafPerS).padStart(6)} ${String(r.mainBusyPct).padStart(6)} ${String(r.scriptPct).padStart(8)} ${String(r.rendererCpuPct).padStart(10)} ${String(r.gpuCpuPct).padStart(5)} ${String(r.browserCpuPct).padStart(9)} ${String(r.calls).padStart(6)}`,
-  );
-if (hot.length) console.log(`\nCPU profile of ${profile}\n${hot.join("\n")}`);
+const mean = (rs, k) => rs.reduce((t, r) => t + r[k], 0) / rs.length;
+const table = (rs) => {
+  console.log("scene            round  load  draws/s  rAF/s  main%  script%  renderer%  gpu%  browser%  calls");
+  for (const r of rs)
+    console.log(
+      `${r.scene.padEnd(16)} ${String(r.round).padStart(5)} ${String(r.loadAvg).padStart(5)} ${String(r.drawsPerS).padStart(8)} ${String(r.rafPerS).padStart(6)} ${String(r.mainBusyPct).padStart(6)} ${String(r.scriptPct).padStart(8)} ${String(r.rendererCpuPct).padStart(10)} ${String(r.gpuCpuPct).padStart(5)} ${String(r.browserCpuPct).padStart(9)} ${String(r.calls).padStart(6)}`,
+    );
+};
+for (const l of labels) {
+  console.log(`\n${l} (tier ${tier}${fps ? `, fps ${fps}` : ""}, ${seconds} s a scene${rounds > 1 ? `, ${rounds} rounds` : ""})`);
+  table(rows.filter((r) => r.label === l));
+}
+if (vs) {
+  console.log(`\n${labels[1]} against ${labels[0]}, mean of ${rounds} rounds (positive draws/s is faster; negative main% is less work)`);
+  console.log("scene            load A/B   draws/s A -> B          main% A -> B     script% A -> B");
+  for (const scene of new Set(rows.map((r) => r.scene))) {
+    const a = rows.filter((r) => r.label === labels[0] && r.scene === scene);
+    const b = rows.filter((r) => r.label === labels[1] && r.scene === scene);
+    if (!a.length || !b.length) continue;
+    const d = (k) => `${mean(a, k).toFixed(1)} -> ${mean(b, k).toFixed(1)} (${(((mean(b, k) - mean(a, k)) / (mean(a, k) || 1)) * 100).toFixed(0)}%)`;
+    console.log(
+      `${scene.padEnd(16)} ${mean(a, "loadAvg").toFixed(1)}/${mean(b, "loadAvg").toFixed(1)}   ${d("drawsPerS")}   ${d("mainBusyPct")}   ${d("scriptPct")}`,
+    );
+  }
+}
+for (const [l, lines] of hot) console.log(`\nCPU profile of ${profile}, ${l}\n${lines.join("\n")}`);

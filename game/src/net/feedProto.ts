@@ -35,6 +35,7 @@ export const FEED_KEY_RE = /^[a-z0-9]{24,48}$/;
 
 export interface FeedPost {
   id: number;
+  // server ms
   ts: number;
   nick: string;
   col: number;
@@ -57,6 +58,7 @@ export const FEED_COMMENTS_PER_HOUR = 60;
 
 export interface FeedComment {
   id: number;
+  // server ms
   ts: number;
   nick: string;
   col: number;

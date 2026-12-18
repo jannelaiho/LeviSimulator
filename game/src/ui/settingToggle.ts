@@ -1,3 +1,4 @@
+// Separate from audioSettings.ts, which imports the audio engine, to avoid an import cycle with render/quality.ts.
 export function addSettingToggle(label: string, get: () => boolean, set: (on: boolean) => void): void {
   const box = document.querySelector(".snd-panel .extra");
   if (!box) return;

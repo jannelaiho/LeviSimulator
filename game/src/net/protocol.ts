@@ -324,6 +324,7 @@ export interface Welcome {
   room: string;
   cap: number;
   players: { id: number; nick: string; look: WireLook; s: WireState | null }[];
+  // the time (server ms) may be missing in old stored history
   chat: [string, string, number?][];
   parked?: WireParked[];
   t?: number;

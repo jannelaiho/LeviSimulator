@@ -15,6 +15,7 @@ export class FrameCap {
   fps: FpsChoice = readFpsSetting();
   private next = 0;
   private prev = 0;
+  // ms
   private interval = 1000 / 60;
 
   private lastLimit = 0;

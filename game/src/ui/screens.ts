@@ -74,6 +74,7 @@ export class HelpScreen {
   private o: HTMLDivElement;
   isOpen = false;
   constructor(parent: HTMLElement) {
+    // Contextual help is explained by the prompt when it applies. Don't add contextual rows.
     const rules: [string, string, string][] = [
       ["E", "The world", "Talk, sit, open, ride, get off. Hold to grab, dig or pick up."],
       ["Q", "Your hand", "Use what you hold. Empty hands punch. Hold to throw it."],

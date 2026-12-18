@@ -51,6 +51,7 @@ const PONG_TIMEOUT_MS = 13_000;
 const WAKE_QUIET_MS = 5_000;
 const WAKE_PROBE_MS = 4_000;
 // replaces the old page's player (whose close may never have reached it) instead of leaving a clone of us standing there.
+// Never the nick: a different player with the same name has a different token.
 const TAB_KEY = "levisim.net.tab";
 function tabToken(fresh = false): string {
   let t = "";

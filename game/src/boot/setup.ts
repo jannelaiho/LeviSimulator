@@ -45,6 +45,7 @@ export const saveGame = (g: Game): void => {
 export async function bootCore(g: Game): Promise<void> {
   const app = document.getElementById("app")!;
   installStaticGroups();
+  // Mobile WebKit is sensitive to GPU memory spikes at game start: no multisampling, pixel ratio 1 on touch.
   const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH });
   renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1 : 1.5));
   renderer.debug.checkShaderErrors = import.meta.env.DEV || location.search.includes("shadercheck");

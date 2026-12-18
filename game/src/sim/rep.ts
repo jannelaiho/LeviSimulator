@@ -15,6 +15,7 @@ export interface RepMark {
 export interface RepState {
   venues: Record<string, RepMark>;
   police?: RepMark;
+  // saves from before this field existed have their arrests turned into marks
   adopted?: boolean;
 }
 

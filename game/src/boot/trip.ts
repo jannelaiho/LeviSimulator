@@ -56,6 +56,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   title.hide();
   run.playing = true;
   // Eagerly compiling the entire world can spike GPU memory on iOS during the
+  // menu-to-game transition; touch lets WebGL compile materials on first use instead.
   if (!TOUCH) setTimeout(() => void renderer.compileAsync?.(scene, camera).catch(() => {}), 1500);
   controls.lock();
   net.start();

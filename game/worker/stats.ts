@@ -256,7 +256,7 @@ export async function statsVoice(storage: DurableObjectStorage, env: StatsEnv): 
 
 const EV_FLUSH_MS = 15_000;
 const EV_BODY_MAX = 1024;
-const EV_PER_MIN = 20;
+const EV_PER_MIN = 240;
 const EV_ERR_KEYS = 40;
 const HLL_PEND_MAX = 256;
 let evPend: Record<string, number> = {};
@@ -318,8 +318,9 @@ async function flushEv(env: StatsEnv): Promise<void> {
   };
   try {
     const send = (path: string, body: unknown): Promise<void> => post(path, body).catch(() => {});
+    const extra = (errs.length ? 1 : 0) + (uniq.length ? 1 : 0);
     await Promise.all([
-      Object.keys(f).length ? send("/stats-add", { room: STATS_EV_ROOM, on: 0, pk: 0, a: { f } } satisfies Report) : null,
+      Object.keys(f).length || extra ? send("/stats-add", { room: STATS_EV_ROOM, on: 0, pk: 0, a: { f }, calls: extra } satisfies Report) : null,
       errs.length ? send("/stats-err", { errs }) : null,
       uniq.length ? send("/stats-uniq", { u: uniq }) : null,
     ]);

@@ -1,3 +1,4 @@
+import "./telemetry/errorsEarly";
 import "./ui/style.css";
 import { debugTargets } from "./player/actions";
 import { frameCap } from "./render/frameCap";

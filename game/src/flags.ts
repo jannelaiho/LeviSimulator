@@ -19,12 +19,6 @@
  * the server half of a flag.
  */
 
-/** On some days a cone slalom is marked out on the frozen lake for snowmobiles and kicksleds, timed against a shared board (src/iceslalom). */
-export const ICE_SLALOM_ENABLED: boolean = true;
-
-/** Snowfall, wind, cloud and temperature follow the real weather at Levi, fetched through the Worker (src/weather/live.feature.ts). */
-export const LIVE_WEATHER_ENABLED: boolean = true;
-
 /** Other players see mölkky throws and ice-fishing catches, and can take a seat in a friend's mölkky game (src/minigames/share.feature.ts). */
 export const MINIGAME_SHARE_ENABLED: boolean = true;
 
@@ -36,12 +30,6 @@ export const PIKE_FRENZY_ENABLED: boolean = true;
 
 /** Share a screen or tab onto the meeting room's wall screen, live and only to players in the room (src/voice/screen.ts). */
 export const SCREEN_SHARE_ENABLED: boolean = true;
-
-/** Snow cover follows the calendar: bare ground and shed trees as spring melts the snow (src/season/calendar.ts). */
-export const SNOW_SEASON_ENABLED: boolean = true;
-
-/** Skiers and sledders can also grab a tow rope behind a friend's piste groomer: a longer line, slower limits (src/tow). */
-export const TOW_SNOWCAT_ENABLED: boolean = true;
 
 /** The tow rope follows the machine's measured motion, so a reversing driver no longer drags the skier the wrong way (src/tow). */
 export const TOW_TANDEM_ENABLED: boolean = false;

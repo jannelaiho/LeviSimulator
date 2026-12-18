@@ -7,7 +7,7 @@ export const SNOWCAT_HOOK_BACK = 3.8;
 export const SNOWCAT_GRAB_MAX_SPEED = 4;
 export const SNOWCAT_TOW_MAX_SPEED = 7;
 
-export const towableKind = (kind: string, snowcat: boolean): boolean => kind === "snowmobile" || (snowcat && kind === "snowcat");
+export const towableKind = (kind: string): boolean => kind === "snowmobile" || kind === "snowcat";
 export const hookBack = (kind: string): number => (kind === "snowcat" ? SNOWCAT_HOOK_BACK : HOOK_BACK);
 export const grabMaxSpeed = (kind: string): number => (kind === "snowcat" ? SNOWCAT_GRAB_MAX_SPEED : GRAB_MAX_SPEED);
 export const towMaxSpeed = (kind: string): number => (kind === "snowcat" ? SNOWCAT_TOW_MAX_SPEED : TOW_MAX_SPEED);
@@ -67,12 +67,12 @@ export function smoothVelocity(prev: Planar, cur: Planar, dt: number, v: Planar,
   prev.z = cur.z;
 }
 
-export function canGrab(kind: string, snowcat: boolean, speed: number, dist: number, behind: number, towed: number): boolean {
-  return towableKind(kind, snowcat) && speed <= grabMaxSpeed(kind) && dist < GRAB_R && behind <= -1 && towed < MAX_TOWED;
+export function canGrab(kind: string, speed: number, dist: number, behind: number, towed: number): boolean {
+  return towableKind(kind) && speed <= grabMaxSpeed(kind) && dist < GRAB_R && behind <= -1 && towed < MAX_TOWED;
 }
 
-export function mustRelease(kind: string, snowcat: boolean, speed: number, dist: number): boolean {
-  return !towableKind(kind, snowcat) || speed > towMaxSpeed(kind) || dist > ROPE_SNAP;
+export function mustRelease(kind: string, speed: number, dist: number): boolean {
+  return !towableKind(kind) || speed > towMaxSpeed(kind) || dist > ROPE_SNAP;
 }
 
 interface Seen {

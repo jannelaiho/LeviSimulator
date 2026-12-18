@@ -110,6 +110,7 @@ const RIFLE_BITS = weaponToBits("rifle", false);
 const POP_R = 60;
 /** copies of people drawn at once */
 const MIRROR_CAP = 64;
+const VICTIM_CAP = 8;
 /** remote-player ids of copies start here, far above any room's player ids */
 const MIRROR_ID0 = 1_000_000;
 const WALK = MODES.indexOf("walk");
@@ -227,7 +228,7 @@ export class NpcShare {
   private handing = new Map<Body, number>();
   /** copy keys of walkers that changed hands lately, and when: walking up to them does not take them */
   private cool = new Map<number, number>();
-  private batch = new CharacterBatch(MIRROR_CAP, "npc-copies");
+  private batch = new CharacterBatch(MIRROR_CAP + VICTIM_CAP, "npc-copies");
   private readonly victimPose = newPose();
   private root = new THREE.Group();
   private sight: Sight = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
@@ -803,7 +804,7 @@ export class NpcShare {
         c.r.badge = (e[7] & SKI_PATROL) !== 0;
         c.r.akja = c.r.badge && (e[7] & SKI_AKJA) !== 0;
         if (!c.r.akja) c.victim = null;
-        else if (!c.victim) c.victim = victimLook(c.r.look);
+        else if (look || !c.victim) c.victim = victimLook(c.r.look);
       }
       c.age = 0;
       c.kind = kind;
@@ -999,6 +1000,7 @@ export class NpcShare {
   private drawCopies(dt: number, hidden: boolean): void {
     const now = this.d.net.remotes.serverNow();
     this.batch.begin();
+    let victims = 0;
     for (const [key, c] of this.copies) {
       c.age += dt;
       const s = c.r.cur;
@@ -1046,7 +1048,7 @@ export class NpcShare {
         }
       }
       c.r.update(c.r.renderTime(now, dt), dt, this.time, this.d.world, this.sight.cam, this.batch, hidden);
-      if (c.victim && c.r.visible && !hidden) this.drawVictim(c.r, c.victim);
+      if (c.victim && c.r.visible && !hidden && victims < VICTIM_CAP && this.drawVictim(c.r, c.victim)) victims++;
     }
     this.batch.end();
     this.mooseN = 0;
@@ -1057,15 +1059,16 @@ export class NpcShare {
     this.stats.moose = this.mooseN;
   }
 
-  private drawVictim(r: RemotePlayer, look: Look): void {
+  private drawVictim(r: RemotePlayer, look: Look): boolean {
     const h = r.held;
     const x = h.x + Math.sin(h.aimYaw) * AKJA_BACK,
       z = h.z + Math.cos(h.aimYaw) * AKJA_BACK;
     const cam = this.sight.cam;
     const d = Math.hypot(x - cam.x, z - cam.z);
-    if (d > 760) return;
+    if (d > 760) return false;
     victimPose(this.victimPose, this.time);
     this.batch.add(x, h.y, z, h.aimYaw + Math.PI, this.victimPose, look, d < 70 ? 0 : d < 260 ? 1 : 2);
+    return true;
   }
 
   private meets(x: number, z: number): boolean {

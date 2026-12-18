@@ -35,8 +35,12 @@ const check = (c, name) => {
 
 const world = { heightAt: () => 0, features: { pistes: [], lifts: [], spawns: [] } };
 const ski = new m.Skiers(world, 7);
-const [instructor, kid, patrol, rester, cruiser] = ski.skiers;
-for (const s of [instructor, kid, patrol, rester, cruiser]) s.active = true;
+const [instructor, kid, patrol, rester, cruiser, fighter, walker] = ski.skiers;
+for (const s of [instructor, kid, patrol, rester, cruiser, fighter, walker]) s.active = true;
+fighter.patrol = true;
+fighter.fight = { mode: "angry" };
+walker.role = "instructor";
+walker.out = 3;
 instructor.role = "instructor";
 instructor.v = 0;
 kid.leader = instructor;
@@ -52,6 +56,7 @@ ski.shareable((s) => sent.add(s));
 check(sent.has(instructor) && sent.has(kid), "a ski class is shared, instructor and kids, even while it stands");
 check(sent.has(patrol), "a ski patroller with a rescue sled is shared");
 check(sent.has(cruiser) && !sent.has(rester), "a resting ordinary skier is still left out; a moving one is shared");
+check(!sent.has(fighter) && !sent.has(walker), "a patroller in a fight and an instructor walking off the piste are not sent");
 
 const look = m.makeLook(new m.Rng(42), "ski");
 const wire = [];

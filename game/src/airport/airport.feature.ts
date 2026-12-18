@@ -223,6 +223,8 @@ export default defineFeature("airport", {
 
     // players with a trip already: one big invite on the title, then a small link until they have flown in once
     let flyNext = false;
+    const search = new URLSearchParams(location.search);
+    const skipHall = search.has("debug") && search.has("noairport");
     const FLY_KEY = "KeyF";
     const fly = () => {
       flyNext = true;
@@ -264,7 +266,7 @@ export default defineFeature("airport", {
       arrive(s, fresh) {
         const once = flyNext;
         flyNext = false;
-        if (fresh ? prefs.spawnNear : !once) return false;
+        if (skipHall || (fresh ? prefs.spawnNear : !once)) return false;
         // the jump to the village strands a vehicle, a chase or a swim, as it would for the title's hotel start
         if (!fresh && hotelStartBlock(s)) return false;
         if (!fresh) {

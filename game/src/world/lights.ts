@@ -102,7 +102,7 @@ export class GlowMap {
     const g = this.ctx.createRadialGradient(px, pz, 0, px, pz, r);
     const v = Math.round(255 * strength);
     const w = Math.round(v * 0.45);
-    const rgb = (n: number) => (flood ? `rgb(0,${n},0)` : `rgb(${n},${n},${n})`);
+    const rgb = (n: number) => (flood ? `rgb(0,${n},0)` : `rgb(${n},0,0)`);
     g.addColorStop(0, rgb(v));
     g.addColorStop(0.4, rgb(w));
     g.addColorStop(1, rgb(0));

@@ -22,10 +22,16 @@ if (pos.length !== 2) {
 const tier = opt("tier", "low");
 
 // Differs between two loads of the same build: lifts and their cabins move with the clock, window people and tree impostors face the camera, the kota fire flickers.
-const ANIMATED = [/lift/i, /cabin|chair|gondola/i, /window.?(people|person|silhouette)/i, /impostor/i, /kota.*fire|fire.*kota|flame/i, /snowfall|plume|smoke/i];
-const extra = opt("ignore", "");
-if (extra) ANIMATED.push(new RegExp(extra));
-const isAnimated = (p) => ANIMATED.some((r) => r.test(p));
+const ANIMATED = [
+  /^Mesh:lift-carrier/,
+  /^Mesh:chair-bubbles/,
+  /^Mesh:venue-window-people/,
+  /^Mesh:trees-impostor/,
+  /^Mesh:xc-kota-fire/,
+  /^Points:snowfall/,
+  /^Points:.*plume|^Mesh:.*plume/,
+];
+const isAnimated = (p) => ANIMATED.some((r) => r.test(p.split("/").pop().replace(/#\d+$/, "")));
 
 async function record(base, tag) {
   const browser = await chromium.launch({ args: GPU_ARGS, channel: "chromium" });

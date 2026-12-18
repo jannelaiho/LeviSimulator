@@ -7,8 +7,8 @@ import { chromium } from "playwright";
 import { GPU_ARGS, neutralQuery, waitTitle } from "./lib.mjs";
 
 const a = process.argv.slice(2);
-const dist = a[0];
-if (!dist || dist.startsWith("--")) {
+const dist = a[0] && !a[0].startsWith("--") ? path.resolve(a[0]) : "";
+if (!dist) {
   console.error("usage: node tests/e2e/profile-load.mjs <dist dir> [--tier t] [--root fn] [--top n] [--out file]");
   process.exit(2);
 }
@@ -28,7 +28,7 @@ const TYPES = {
 };
 const server = http.createServer((req, res) => {
   const file = path.join(dist, decodeURIComponent(new URL(req.url, "http://x").pathname));
-  const target = file.startsWith(path.resolve(dist)) && fs.existsSync(file) && fs.statSync(file).isFile() ? file : path.join(dist, "index.html");
+  const target = file.startsWith(dist + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile() ? file : path.join(dist, "index.html");
   res.writeHead(200, { "content-type": TYPES[path.extname(target)] ?? "application/octet-stream" });
   fs.createReadStream(target).pipe(res);
 });

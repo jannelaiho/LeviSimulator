@@ -113,7 +113,12 @@ const fresh = (money = 5000) => {
   ok(ids.size === g.CABINS.length, "cabin ids are unique");
   ok(
     JSON.stringify(g.CABINS.map((c) => [c.id, c.building])) ===
-      JSON.stringify([["cabin1", "b392940310"], ["cabin2", "b392940309"], ["cabin3", "b392940306"], ["cabin4", "b392980090"]]),
+      JSON.stringify([
+        ["cabin1", "b392940310"],
+        ["cabin2", "b392940309"],
+        ["cabin3", "b392940306"],
+        ["cabin4", "b392980090"],
+      ]),
     "saved cabin ids still map to the same buildings",
   );
   const world = JSON.parse(readFileSync(join(root, "public/world/features.json"), "utf8"));

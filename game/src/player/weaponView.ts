@@ -44,154 +44,196 @@ const mesh = (g: THREE.BufferGeometry, c: string, x = 0, y = 0, z = 0, o?: { opa
 
 const ALONG_FOREARM = new THREE.Vector3(0, -1, 0);
 
+function poleModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  g.add(mesh(new THREE.CylinderGeometry(0.011, 0.011, 1.25, 6), "#8a8f96", 0, 0.625));
+  g.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 6), "#1a1a1a", 0, 0.08));
+  g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.01, 10), "#e33", 0, 1.13));
+  return { obj: g, grip: new THREE.Vector3(0, 0.07, 0), axis: Y, rest: "lean" };
+}
+
+function skiModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  g.add(mesh(new THREE.BoxGeometry(0.08, 1.6, 0.022), "#d8262a", 0, 0.8));
+  const tip = mesh(new THREE.BoxGeometry(0.08, 0.16, 0.022), "#d8262a", 0, 1.66, 0.03);
+  tip.rotation.x = -0.5;
+  g.add(tip, mesh(new THREE.BoxGeometry(0.085, 0.3, 0.05), "#222", 0, 0.75, -0.03));
+  return { obj: g, grip: new THREE.Vector3(0, 0.12, 0), axis: Y, rest: "lean" };
+}
+
+function shovelModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  g.add(mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.05, 6), "#3b3b40", 0, 0.55));
+  g.add(mesh(new THREE.BoxGeometry(0.13, 0.03, 0.03), "#222", 0, 0.03));
+  g.add(mesh(new THREE.BoxGeometry(0.4, 0.44, 0.03), "#1f6fd8", 0, 1.28, 0.02));
+  return { obj: g, grip: new THREE.Vector3(0, 0.05, 0), axis: Y, rest: "lean" };
+}
+
+function bottleModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  g.add(mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.18, 10), "#3a6b2a", 0, 0.2, 0, { opacity: 0.75 }));
+  g.add(mesh(new THREE.CylinderGeometry(0.013, 0.02, 0.1, 8), "#3a6b2a", 0, 0.07, 0, { opacity: 0.75 }));
+  g.add(mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.07, 10), "#e9e2c8", 0, 0.2));
+  return { obj: g, grip: new THREE.Vector3(0, 0.05, 0), axis: Y, rest: "flat" };
+}
+
+function fishModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  const body = mesh(new THREE.SphereGeometry(1, 10, 8), "#8fa3ad", 0, 0.24);
+  body.scale.set(0.055, 0.2, 0.032);
+  const tail = mesh(new THREE.ConeGeometry(0.06, 0.08, 4), "#7d8f99", 0, 0.05);
+  tail.rotation.x = Math.PI;
+  tail.scale.z = 0.3;
+  g.add(body, tail, mesh(new THREE.SphereGeometry(0.008, 6, 4), "#111", 0.03, 0.38, 0.018));
+  return { obj: g, grip: new THREE.Vector3(0, 0.03, 0), axis: Y, rest: "flat" };
+}
+
+function chickenModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  const body = mesh(new THREE.SphereGeometry(1, 10, 8), "#f5d21a", 0, 0.24);
+  body.scale.set(0.07, 0.15, 0.07);
+  g.add(body, mesh(new THREE.SphereGeometry(0.05, 10, 8), "#f5d21a", 0, 0.42));
+  g.add(mesh(new THREE.BoxGeometry(0.012, 0.05, 0.06), "#e0201a", 0, 0.48));
+  const beak = mesh(new THREE.ConeGeometry(0.018, 0.05, 6), "#f08a10", 0, 0.42, -0.06);
+  beak.rotation.x = -Math.PI / 2;
+  g.add(beak, mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 5), "#f08a10", 0, 0.06));
+  return { obj: g, grip: new THREE.Vector3(0, 0.02, 0), axis: Y, rest: "flat" };
+}
+
+function baguetteModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  g.add(mesh(new THREE.CapsuleGeometry(0.035, 0.58, 4, 8), "#d9a45a", 0, 0.33));
+  for (let i = 0; i < 4; i++) {
+    const cut = mesh(new THREE.BoxGeometry(0.05, 0.012, 0.01), "#f2d7a0", 0, 0.16 + i * 0.12, -0.034);
+    cut.rotation.z = 0.5;
+    g.add(cut);
+  }
+  return { obj: g, grip: new THREE.Vector3(0, 0.06, 0), axis: Y, rest: "flat" };
+}
+
+function snowballModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  g.add(mesh(new THREE.IcosahedronGeometry(0.075, 1), "#f4f8ff"));
+  return { obj: g, grip: new THREE.Vector3(0, 0, 0), axis: Y, rest: "flat" };
+}
+
+function chairModel(g: THREE.Group): WeaponModel {
+  const wood = "#8a5a32";
+  g.add(mesh(new THREE.BoxGeometry(0.44, 0.04, 0.42), wood, 0, 0.45));
+  for (const [x, z] of [
+    [-0.19, -0.18],
+    [0.19, -0.18],
+    [-0.19, 0.18],
+    [0.19, 0.18],
+  ])
+    g.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.45, 5), "#333", x, 0.225, z));
+  g.add(mesh(new THREE.BoxGeometry(0.44, 0.42, 0.035), wood, 0, 0.7, 0.2));
+  return { obj: g, grip: new THREE.Vector3(0, 0.9, 0.2), axis: new THREE.Vector3(0, -1, -0.3).normalize(), rest: "stand" };
+}
+
+function rifleModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  const wood = "#6b4423",
+    steel = "#2b2d31";
+  const stock = mesh(new THREE.BoxGeometry(0.045, 0.36, 0.1), wood, 0, -0.2, 0.025);
+  const butt = mesh(new THREE.BoxGeometry(0.05, 0.04, 0.13), "#1c1c1c", 0, -0.39, 0.03);
+  const grip = mesh(new THREE.BoxGeometry(0.04, 0.08, 0.06), wood, 0, -0.03, 0.06);
+  const fore = mesh(new THREE.BoxGeometry(0.045, 0.42, 0.05), wood, 0, 0.24, 0.012);
+  const recv = mesh(new THREE.BoxGeometry(0.04, 0.22, 0.045), steel, 0, 0.08, -0.02);
+  const barrel = mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.56, 8), steel, 0, 0.63, -0.02);
+  const scope = mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.3, 10), "#141414", 0, 0.12, -0.075);
+  const bell = mesh(new THREE.CylinderGeometry(0.025, 0.019, 0.06, 10), "#141414", 0, 0.29, -0.075);
+  const bolt = mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.06, 6), steel, 0.04, 0.02, -0.02);
+  bolt.rotation.z = Math.PI / 2;
+  g.add(stock, butt, grip, fore, recv, barrel, scope, bell, bolt);
+  return {
+    obj: g,
+    grip: new THREE.Vector3(0, -0.03, 0.04),
+    axis: Y,
+    rest: "flat",
+    hold: ALONG_FOREARM,
+    muzzle: new THREE.Vector3(0, 0.91, -0.02),
+    twoHand: true,
+  };
+}
+
+function shotgunModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  const wood = "#4a3020",
+    steel = "#232427";
+  const stock = mesh(new THREE.BoxGeometry(0.045, 0.34, 0.1), wood, 0, -0.19, 0.03);
+  const grip = mesh(new THREE.BoxGeometry(0.04, 0.08, 0.06), wood, 0, -0.03, 0.06);
+  const recv = mesh(new THREE.BoxGeometry(0.045, 0.2, 0.06), steel, 0, 0.08, -0.005);
+  const barrel = mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 8), steel, 0, 0.44, -0.02);
+  const tube = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.4, 8), steel, 0, 0.38, 0.012);
+  const pump = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), "#3a2a1e", 0, 0.32, 0.012);
+  g.add(stock, grip, recv, barrel, tube, pump);
+  return {
+    obj: g,
+    grip: new THREE.Vector3(0, -0.03, 0.04),
+    axis: Y,
+    rest: "flat",
+    hold: ALONG_FOREARM,
+    muzzle: new THREE.Vector3(0, 0.7, -0.02),
+    twoHand: true,
+  };
+}
+
+function flaregunModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  const body = mesh(new THREE.BoxGeometry(0.035, 0.12, 0.05), "#ff6a10", 0, 0.05, -0.01);
+  const barrel = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 10), "#ff7a1a", 0, 0.13, -0.02);
+  const grip = mesh(new THREE.BoxGeometry(0.032, 0.05, 0.1), "#e85a08", 0, -0.0, 0.05);
+  grip.rotation.x = -0.25;
+  g.add(body, barrel, grip);
+  return { obj: g, grip: new THREE.Vector3(0, 0, 0.03), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.2, -0.02) };
+}
+
+function pistolModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  const slide = mesh(new THREE.BoxGeometry(0.03, 0.17, 0.045), "#1c1d20", 0, 0.08, -0.012);
+  const frame = mesh(new THREE.BoxGeometry(0.028, 0.12, 0.03), "#25272b", 0, 0.05, 0.012);
+  const grip = mesh(new THREE.BoxGeometry(0.03, 0.05, 0.11), "#2b2a28", 0, -0.0, 0.05);
+  grip.rotation.x = -0.25;
+  g.add(slide, frame, grip);
+  return {
+    obj: g,
+    grip: new THREE.Vector3(0, 0, 0.03),
+    axis: Y,
+    rest: "flat",
+    hold: new THREE.Vector3(0.174, -0.941, 0.291).normalize(),
+    muzzle: new THREE.Vector3(0, 0.17, -0.012),
+  };
+}
+
+function signModel(g: THREE.Group, Y: THREE.Vector3): WeaponModel {
+  g.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.45, 6), "#9aa0a6", 0, 0.72));
+  const plate = mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 8), "#d21a1a", 0, 1.55);
+  plate.rotation.x = Math.PI / 2;
+  g.add(plate, mesh(new THREE.BoxGeometry(0.3, 0.06, 0.005), "#fff", 0, 1.55, -0.012));
+  return { obj: g, grip: new THREE.Vector3(0, 0.12, 0), axis: Y, rest: "lean" };
+}
+
 export function weaponModel(id: WeaponId): WeaponModel {
   const g = new THREE.Group();
   const Y = new THREE.Vector3(0, 1, 0);
   switch (id) {
-    case "pole": {
-      g.add(mesh(new THREE.CylinderGeometry(0.011, 0.011, 1.25, 6), "#8a8f96", 0, 0.625));
-      g.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 6), "#1a1a1a", 0, 0.08));
-      g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.01, 10), "#e33", 0, 1.13));
-      return { obj: g, grip: new THREE.Vector3(0, 0.07, 0), axis: Y, rest: "lean" };
-    }
-    case "ski": {
-      g.add(mesh(new THREE.BoxGeometry(0.08, 1.6, 0.022), "#d8262a", 0, 0.8));
-      const tip = mesh(new THREE.BoxGeometry(0.08, 0.16, 0.022), "#d8262a", 0, 1.66, 0.03);
-      tip.rotation.x = -0.5;
-      g.add(tip, mesh(new THREE.BoxGeometry(0.085, 0.3, 0.05), "#222", 0, 0.75, -0.03));
-      return { obj: g, grip: new THREE.Vector3(0, 0.12, 0), axis: Y, rest: "lean" };
-    }
-    case "shovel": {
-      g.add(mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.05, 6), "#3b3b40", 0, 0.55));
-      g.add(mesh(new THREE.BoxGeometry(0.13, 0.03, 0.03), "#222", 0, 0.03));
-      g.add(mesh(new THREE.BoxGeometry(0.4, 0.44, 0.03), "#1f6fd8", 0, 1.28, 0.02));
-      return { obj: g, grip: new THREE.Vector3(0, 0.05, 0), axis: Y, rest: "lean" };
-    }
-    case "bottle": {
-      g.add(mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.18, 10), "#3a6b2a", 0, 0.2, 0, { opacity: 0.75 }));
-      g.add(mesh(new THREE.CylinderGeometry(0.013, 0.02, 0.1, 8), "#3a6b2a", 0, 0.07, 0, { opacity: 0.75 }));
-      g.add(mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.07, 10), "#e9e2c8", 0, 0.2));
-      return { obj: g, grip: new THREE.Vector3(0, 0.05, 0), axis: Y, rest: "flat" };
-    }
-    case "fish": {
-      const body = mesh(new THREE.SphereGeometry(1, 10, 8), "#8fa3ad", 0, 0.24);
-      body.scale.set(0.055, 0.2, 0.032);
-      const tail = mesh(new THREE.ConeGeometry(0.06, 0.08, 4), "#7d8f99", 0, 0.05);
-      tail.rotation.x = Math.PI;
-      tail.scale.z = 0.3;
-      g.add(body, tail, mesh(new THREE.SphereGeometry(0.008, 6, 4), "#111", 0.03, 0.38, 0.018));
-      return { obj: g, grip: new THREE.Vector3(0, 0.03, 0), axis: Y, rest: "flat" };
-    }
-    case "chicken": {
-      const body = mesh(new THREE.SphereGeometry(1, 10, 8), "#f5d21a", 0, 0.24);
-      body.scale.set(0.07, 0.15, 0.07);
-      g.add(body, mesh(new THREE.SphereGeometry(0.05, 10, 8), "#f5d21a", 0, 0.42));
-      g.add(mesh(new THREE.BoxGeometry(0.012, 0.05, 0.06), "#e0201a", 0, 0.48));
-      const beak = mesh(new THREE.ConeGeometry(0.018, 0.05, 6), "#f08a10", 0, 0.42, -0.06);
-      beak.rotation.x = -Math.PI / 2;
-      g.add(beak, mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 5), "#f08a10", 0, 0.06));
-      return { obj: g, grip: new THREE.Vector3(0, 0.02, 0), axis: Y, rest: "flat" };
-    }
-    case "baguette": {
-      g.add(mesh(new THREE.CapsuleGeometry(0.035, 0.58, 4, 8), "#d9a45a", 0, 0.33));
-      for (let i = 0; i < 4; i++) {
-        const cut = mesh(new THREE.BoxGeometry(0.05, 0.012, 0.01), "#f2d7a0", 0, 0.16 + i * 0.12, -0.034);
-        cut.rotation.z = 0.5;
-        g.add(cut);
-      }
-      return { obj: g, grip: new THREE.Vector3(0, 0.06, 0), axis: Y, rest: "flat" };
-    }
-    case "snowball": {
-      g.add(mesh(new THREE.IcosahedronGeometry(0.075, 1), "#f4f8ff"));
-      return { obj: g, grip: new THREE.Vector3(0, 0, 0), axis: Y, rest: "flat" };
-    }
-    case "chair": {
-      const wood = "#8a5a32";
-      g.add(mesh(new THREE.BoxGeometry(0.44, 0.04, 0.42), wood, 0, 0.45));
-      for (const [x, z] of [
-        [-0.19, -0.18],
-        [0.19, -0.18],
-        [-0.19, 0.18],
-        [0.19, 0.18],
-      ])
-        g.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.45, 5), "#333", x, 0.225, z));
-      g.add(mesh(new THREE.BoxGeometry(0.44, 0.42, 0.035), wood, 0, 0.7, 0.2));
-      return { obj: g, grip: new THREE.Vector3(0, 0.9, 0.2), axis: new THREE.Vector3(0, -1, -0.3).normalize(), rest: "stand" };
-    }
-    case "rifle": {
-      const wood = "#6b4423",
-        steel = "#2b2d31";
-      const stock = mesh(new THREE.BoxGeometry(0.045, 0.36, 0.1), wood, 0, -0.2, 0.025);
-      const butt = mesh(new THREE.BoxGeometry(0.05, 0.04, 0.13), "#1c1c1c", 0, -0.39, 0.03);
-      const grip = mesh(new THREE.BoxGeometry(0.04, 0.08, 0.06), wood, 0, -0.03, 0.06);
-      const fore = mesh(new THREE.BoxGeometry(0.045, 0.42, 0.05), wood, 0, 0.24, 0.012);
-      const recv = mesh(new THREE.BoxGeometry(0.04, 0.22, 0.045), steel, 0, 0.08, -0.02);
-      const barrel = mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.56, 8), steel, 0, 0.63, -0.02);
-      const scope = mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.3, 10), "#141414", 0, 0.12, -0.075);
-      const bell = mesh(new THREE.CylinderGeometry(0.025, 0.019, 0.06, 10), "#141414", 0, 0.29, -0.075);
-      const bolt = mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.06, 6), steel, 0.04, 0.02, -0.02);
-      bolt.rotation.z = Math.PI / 2;
-      g.add(stock, butt, grip, fore, recv, barrel, scope, bell, bolt);
-      return {
-        obj: g,
-        grip: new THREE.Vector3(0, -0.03, 0.04),
-        axis: Y,
-        rest: "flat",
-        hold: ALONG_FOREARM,
-        muzzle: new THREE.Vector3(0, 0.91, -0.02),
-        twoHand: true,
-      };
-    }
-    case "shotgun": {
-      const wood = "#4a3020",
-        steel = "#232427";
-      const stock = mesh(new THREE.BoxGeometry(0.045, 0.34, 0.1), wood, 0, -0.19, 0.03);
-      const grip = mesh(new THREE.BoxGeometry(0.04, 0.08, 0.06), wood, 0, -0.03, 0.06);
-      const recv = mesh(new THREE.BoxGeometry(0.045, 0.2, 0.06), steel, 0, 0.08, -0.005);
-      const barrel = mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 8), steel, 0, 0.44, -0.02);
-      const tube = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.4, 8), steel, 0, 0.38, 0.012);
-      const pump = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), "#3a2a1e", 0, 0.32, 0.012);
-      g.add(stock, grip, recv, barrel, tube, pump);
-      return {
-        obj: g,
-        grip: new THREE.Vector3(0, -0.03, 0.04),
-        axis: Y,
-        rest: "flat",
-        hold: ALONG_FOREARM,
-        muzzle: new THREE.Vector3(0, 0.7, -0.02),
-        twoHand: true,
-      };
-    }
-    case "flaregun": {
-      const body = mesh(new THREE.BoxGeometry(0.035, 0.12, 0.05), "#ff6a10", 0, 0.05, -0.01);
-      const barrel = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 10), "#ff7a1a", 0, 0.13, -0.02);
-      const grip = mesh(new THREE.BoxGeometry(0.032, 0.05, 0.1), "#e85a08", 0, -0.0, 0.05);
-      grip.rotation.x = -0.25;
-      g.add(body, barrel, grip);
-      return { obj: g, grip: new THREE.Vector3(0, 0, 0.03), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.2, -0.02) };
-    }
-    case "pistol": {
-      const slide = mesh(new THREE.BoxGeometry(0.03, 0.17, 0.045), "#1c1d20", 0, 0.08, -0.012);
-      const frame = mesh(new THREE.BoxGeometry(0.028, 0.12, 0.03), "#25272b", 0, 0.05, 0.012);
-      const grip = mesh(new THREE.BoxGeometry(0.03, 0.05, 0.11), "#2b2a28", 0, -0.0, 0.05);
-      grip.rotation.x = -0.25;
-      g.add(slide, frame, grip);
-      return {
-        obj: g,
-        grip: new THREE.Vector3(0, 0, 0.03),
-        axis: Y,
-        rest: "flat",
-        hold: new THREE.Vector3(0.174, -0.941, 0.291).normalize(),
-        muzzle: new THREE.Vector3(0, 0.17, -0.012),
-      };
-    }
-    case "sign": {
-      g.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.45, 6), "#9aa0a6", 0, 0.72));
-      const plate = mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 8), "#d21a1a", 0, 1.55);
-      plate.rotation.x = Math.PI / 2;
-      g.add(plate, mesh(new THREE.BoxGeometry(0.3, 0.06, 0.005), "#fff", 0, 1.55, -0.012));
-      return { obj: g, grip: new THREE.Vector3(0, 0.12, 0), axis: Y, rest: "lean" };
-    }
+    case "pole":
+      return poleModel(g, Y);
+    case "ski":
+      return skiModel(g, Y);
+    case "shovel":
+      return shovelModel(g, Y);
+    case "bottle":
+      return bottleModel(g, Y);
+    case "fish":
+      return fishModel(g, Y);
+    case "chicken":
+      return chickenModel(g, Y);
+    case "baguette":
+      return baguetteModel(g, Y);
+    case "snowball":
+      return snowballModel(g, Y);
+    case "chair":
+      return chairModel(g);
+    case "rifle":
+      return rifleModel(g, Y);
+    case "shotgun":
+      return shotgunModel(g, Y);
+    case "flaregun":
+      return flaregunModel(g, Y);
+    case "pistol":
+      return pistolModel(g, Y);
+    case "sign":
+      return signModel(g, Y);
     default:
       return lootWeaponModel(id);
   }

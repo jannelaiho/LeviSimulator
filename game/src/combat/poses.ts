@@ -35,6 +35,167 @@ function stance(p: Pose, k: number): void {
   p.crouch = Math.max(p.crouch, 0.05 * k);
 }
 
+function punchPose(p: Pose, m: MoveId, r: number, ext: number, back: number): number {
+  stance(p, 1 - r * 0.5);
+  const L = m !== "cross";
+  if (L) {
+    p.shR = 1.3;
+    p.elbowR = 2.4;
+    p.armOutR = 0.12;
+  } else {
+    p.shL = 1.35;
+    p.elbowL = 2.35;
+    p.armOutL = 0.12;
+  }
+  const sg = L ? -1 : 1;
+  if (m === "hook") {
+    const sh = 1.25 + 0.3 * back,
+      out = 0.95 - 0.5 * ext + 0.3 * back,
+      el = 1.55 - 0.2 * ext;
+    if (L) {
+      p.shL = sh;
+      p.armOutL = out;
+      p.elbowL = el;
+      p.twistL = 0.6 * ext;
+    } else {
+      p.shR = sh;
+      p.armOutR = out;
+      p.elbowR = el;
+      p.twistR = 0.6 * ext;
+    }
+    p.torsoYaw = sg * (-0.55 * back + 0.75 * ext);
+    p.pelvisYaw = sg * 0.25 * ext;
+  } else {
+    const sh = 1.3 + 0.27 * ext - 0.2 * back,
+      el = 2.3 - 2.18 * ext + 0.1 * back,
+      out = 0.12 - 0.22 * ext;
+    if (L) {
+      p.shL = sh;
+      p.elbowL = el;
+      p.armOutL = out;
+    } else {
+      p.shR = sh;
+      p.elbowR = el;
+      p.armOutR = out;
+    }
+    p.torsoYaw = sg * (-0.2 * back + (m === "cross" ? 0.55 : 0.3) * ext);
+    p.hipL += 0.15 * ext;
+    p.kneeR += 0.15 * ext;
+  }
+  p.torsoPitch += 0.2 * ext;
+  p.headPitch += 0.12;
+  return m === "jab" ? 38 : 32;
+}
+
+function haymakerPose(p: Pose, w: number, s: number, r: number, miss: boolean): number {
+  stance(p, 1);
+  p.shL = 1.1;
+  p.elbowL = 2.0;
+  p.armOutL = 0.2;
+  if (s <= 0) {
+    p.shR = -0.4 - 0.4 * w;
+    p.elbowR = 1.2;
+    p.armOutR = 1.3;
+    p.torsoYaw = -0.8 * w;
+    p.torsoPitch -= 0.15 * w;
+    p.kneeL += 0.25;
+    p.kneeR += 0.25;
+  } else {
+    const k = 1 - r;
+    p.shR = -0.8 + 2.45 * s;
+    p.elbowR = 0.35 + 0.4 * (1 - s);
+    p.armOutR = 1.3 - 1.2 * s + 0.15 * r;
+    p.torsoYaw = -0.8 + 1.5 * s + 0.25 * r;
+    p.torsoPitch += 0.3 * s * k;
+    p.hipL += 0.2 * s;
+    p.kneeL += 0.15 * s;
+    if (miss) p.rootRoll += 0.35 * Math.sin(Math.min(1, r * 1.5) * Math.PI);
+  }
+  return 26;
+}
+
+function shovePose(p: Pose, s: number, ext: number): number {
+  stance(p, 1);
+  if (s <= 0) {
+    p.shL = p.shR = 1.0;
+    p.elbowL = p.elbowR = 1.9;
+    p.armOutL = p.armOutR = 0.25;
+    p.torsoPitch -= 0.05;
+  } else {
+    const k = ext;
+    p.shL = p.shR = 1.0 + 0.5 * k;
+    p.elbowL = p.elbowR = 1.9 - 1.7 * k;
+    p.armOutL = p.armOutR = 0.12;
+    p.torsoPitch += 0.3 * k;
+    p.hipL += 0.4 * k;
+    p.kneeL += 0.3 * k;
+  }
+  return 30;
+}
+
+function lowKickPose(p: Pose, r: number, ext: number, back: number, miss: boolean): number {
+  guardArms(p, 0.8);
+  p.hipL = 0.05;
+  p.kneeL = 0.3;
+  p.hipR = -0.35 * back + 0.85 * ext;
+  p.kneeR = 0.9 * back + 0.25 * ext + 0.2 * (1 - ext);
+  p.legOutR = 0.08 * ext;
+  p.pelvisYaw = 0.5 * ext - 0.2 * back;
+  p.torsoYaw = -0.45 * ext;
+  p.torsoRoll = -0.12 * ext;
+  p.footR = -0.4 * ext;
+  if (miss) p.rootRoll -= 0.2 * Math.sin(Math.min(1, r * 1.4) * Math.PI);
+  return 30;
+}
+
+function pushKickPose(p: Pose, w: number, s: number, r: number, ext: number, miss: boolean): number {
+  guardArms(p, 0.7);
+  p.hipL = 0.05;
+  p.kneeL = 0.35 + 0.1 * ext;
+  const chamber = w * (1 - s * 0.6);
+  p.hipR = 1.25 * chamber + 1.45 * ext;
+  p.kneeR = 1.95 * chamber * (1 - s) + 0.15 * ext + 0.3 * r;
+  if (ext > 0.05) {
+    p.hipR = Math.max(p.hipR, 1.1 + 0.35 * ext);
+    p.kneeR = Math.min(p.kneeR + 0.2 * (1 - ext), 1.9);
+  }
+  p.torsoPitch -= 0.35 * (chamber + ext) * 0.7;
+  p.footR = 0.5 * ext;
+  p.shL += 0.15;
+  p.armOutL += 0.3 * ext;
+  p.armOutR += 0.3 * ext;
+  if (miss) p.rootPitch -= 0.12 * Math.sin(Math.min(1, r * 1.3) * Math.PI);
+  return 26;
+}
+
+function dropKickPose(p: Pose, t: number, slow: number, w: number, s: number, ext: number): number {
+  const air = Math.min(1, w + s);
+  p.rootY = 0.55 * Math.sin(Math.min(1, t / (MOVES.dropkick.hitAt * slow * 1.6)) * Math.PI);
+  p.rootPitch = 0.6 * air;
+  p.hipL = p.hipR = 0.5 + 1.05 * air;
+  p.kneeL = p.kneeR = 1.4 * (1 - s) * w + 0.08;
+  p.legOutL = p.legOutR = 0.05;
+  p.shL = p.shR = 0.6 + 1.6 * air;
+  p.armOutL = p.armOutR = 0.7 * air;
+  p.elbowL = p.elbowR = 0.4;
+  p.torsoPitch += 0.3 * air;
+  p.headPitch += 0.5 * air;
+  p.footL = p.footR = 0.4 * ext;
+  return 24;
+}
+
+function stompPose(p: Pose, ext: number, back: number): number {
+  guardArms(p, 0.4);
+  p.headPitch += 0.55;
+  p.torsoPitch += 0.2;
+  p.hipL = -0.05;
+  p.kneeL = 0.25;
+  p.hipR = 1.0 * back + 0.55 * ext;
+  p.kneeR = 1.4 * back + 0.25 * ext;
+  p.footR = 0.3 * ext;
+  return 26;
+}
+
 export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false): number {
   const { w, s, r } = phases(m, t, slow);
   const ext = s * (1 - r);
@@ -43,160 +204,20 @@ export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false):
   switch (m) {
     case "jab":
     case "cross":
-    case "hook": {
-      stance(p, 1 - r * 0.5);
-      const L = m !== "cross";
-      if (L) {
-        p.shR = 1.3;
-        p.elbowR = 2.4;
-        p.armOutR = 0.12;
-      } else {
-        p.shL = 1.35;
-        p.elbowL = 2.35;
-        p.armOutL = 0.12;
-      }
-      const sg = L ? -1 : 1;
-      if (m === "hook") {
-        const sh = 1.25 + 0.3 * back,
-          out = 0.95 - 0.5 * ext + 0.3 * back,
-          el = 1.55 - 0.2 * ext;
-        if (L) {
-          p.shL = sh;
-          p.armOutL = out;
-          p.elbowL = el;
-          p.twistL = 0.6 * ext;
-        } else {
-          p.shR = sh;
-          p.armOutR = out;
-          p.elbowR = el;
-          p.twistR = 0.6 * ext;
-        }
-        p.torsoYaw = sg * (-0.55 * back + 0.75 * ext);
-        p.pelvisYaw = sg * 0.25 * ext;
-      } else {
-        const sh = 1.3 + 0.27 * ext - 0.2 * back,
-          el = 2.3 - 2.18 * ext + 0.1 * back,
-          out = 0.12 - 0.22 * ext;
-        if (L) {
-          p.shL = sh;
-          p.elbowL = el;
-          p.armOutL = out;
-        } else {
-          p.shR = sh;
-          p.elbowR = el;
-          p.armOutR = out;
-        }
-        p.torsoYaw = sg * (-0.2 * back + (m === "cross" ? 0.55 : 0.3) * ext);
-        p.hipL += 0.15 * ext;
-        p.kneeR += 0.15 * ext;
-      }
-      p.torsoPitch += 0.2 * ext;
-      p.headPitch += 0.12;
-      return m === "jab" ? 38 : 32;
-    }
-    case "haymaker": {
-      stance(p, 1);
-      p.shL = 1.1;
-      p.elbowL = 2.0;
-      p.armOutL = 0.2;
-      if (s <= 0) {
-        p.shR = -0.4 - 0.4 * w;
-        p.elbowR = 1.2;
-        p.armOutR = 1.3;
-        p.torsoYaw = -0.8 * w;
-        p.torsoPitch -= 0.15 * w;
-        p.kneeL += 0.25;
-        p.kneeR += 0.25;
-      } else {
-        const k = 1 - r;
-        p.shR = -0.8 + 2.45 * s;
-        p.elbowR = 0.35 + 0.4 * (1 - s);
-        p.armOutR = 1.3 - 1.2 * s + 0.15 * r;
-        p.torsoYaw = -0.8 + 1.5 * s + 0.25 * r;
-        p.torsoPitch += 0.3 * s * k;
-        p.hipL += 0.2 * s;
-        p.kneeL += 0.15 * s;
-        if (miss) p.rootRoll += 0.35 * Math.sin(Math.min(1, r * 1.5) * Math.PI);
-      }
-      return 26;
-    }
-    case "shove": {
-      stance(p, 1);
-      if (s <= 0) {
-        p.shL = p.shR = 1.0;
-        p.elbowL = p.elbowR = 1.9;
-        p.armOutL = p.armOutR = 0.25;
-        p.torsoPitch -= 0.05;
-      } else {
-        const k = ext;
-        p.shL = p.shR = 1.0 + 0.5 * k;
-        p.elbowL = p.elbowR = 1.9 - 1.7 * k;
-        p.armOutL = p.armOutR = 0.12;
-        p.torsoPitch += 0.3 * k;
-        p.hipL += 0.4 * k;
-        p.kneeL += 0.3 * k;
-      }
-      return 30;
-    }
-    case "lowkick": {
-      guardArms(p, 0.8);
-      p.hipL = 0.05;
-      p.kneeL = 0.3;
-      p.hipR = -0.35 * back + 0.85 * ext;
-      p.kneeR = 0.9 * back + 0.25 * ext + 0.2 * (1 - ext);
-      p.legOutR = 0.08 * ext;
-      p.pelvisYaw = 0.5 * ext - 0.2 * back;
-      p.torsoYaw = -0.45 * ext;
-      p.torsoRoll = -0.12 * ext;
-      p.footR = -0.4 * ext;
-      if (miss) p.rootRoll -= 0.2 * Math.sin(Math.min(1, r * 1.4) * Math.PI);
-      return 30;
-    }
-    case "pushkick": {
-      guardArms(p, 0.7);
-      p.hipL = 0.05;
-      p.kneeL = 0.35 + 0.1 * ext;
-      const chamber = w * (1 - s * 0.6);
-      p.hipR = 1.25 * chamber + 1.45 * ext;
-      p.kneeR = 1.95 * chamber * (1 - s) + 0.15 * ext + 0.3 * r;
-      if (ext > 0.05) {
-        p.hipR = Math.max(p.hipR, 1.1 + 0.35 * ext);
-        p.kneeR = Math.min(p.kneeR + 0.2 * (1 - ext), 1.9);
-      }
-      p.torsoPitch -= 0.35 * (chamber + ext) * 0.7;
-      p.footR = 0.5 * ext;
-      p.shL += 0.15;
-      p.armOutL += 0.3 * ext;
-      p.armOutR += 0.3 * ext;
-      if (miss) p.rootPitch -= 0.12 * Math.sin(Math.min(1, r * 1.3) * Math.PI);
-      return 26;
-    }
-    case "dropkick": {
-      const air = Math.min(1, w + s);
-      p.rootY = 0.55 * Math.sin(Math.min(1, t / (MOVES.dropkick.hitAt * slow * 1.6)) * Math.PI);
-      p.rootPitch = 0.6 * air;
-      p.hipL = p.hipR = 0.5 + 1.05 * air;
-      p.kneeL = p.kneeR = 1.4 * (1 - s) * w + 0.08;
-      p.legOutL = p.legOutR = 0.05;
-      p.shL = p.shR = 0.6 + 1.6 * air;
-      p.armOutL = p.armOutR = 0.7 * air;
-      p.elbowL = p.elbowR = 0.4;
-      p.torsoPitch += 0.3 * air;
-      p.headPitch += 0.5 * air;
-      p.footL = p.footR = 0.4 * ext;
-      return 24;
-    }
-    case "stomp": {
-      guardArms(p, 0.4);
-      p.headPitch += 0.55;
-      p.torsoPitch += 0.2;
-      p.hipL = -0.05;
-      p.kneeL = 0.25;
-      p.hipR = 1.0 * back + 0.55 * ext;
-      p.kneeR = 1.4 * back + 0.25 * ext;
-      p.footR = 0.3 * ext;
-      return 26;
-    }
+    case "hook":
+      return punchPose(p, m, r, ext, back);
+    case "haymaker":
+      return haymakerPose(p, w, s, r, miss);
+    case "shove":
+      return shovePose(p, s, ext);
+    case "lowkick":
+      return lowKickPose(p, r, ext, back, miss);
+    case "pushkick":
+      return pushKickPose(p, w, s, r, ext, miss);
+    case "dropkick":
+      return dropKickPose(p, t, slow, w, s, ext);
+    case "stomp":
+      return stompPose(p, ext, back);
   }
   return 26;
 }

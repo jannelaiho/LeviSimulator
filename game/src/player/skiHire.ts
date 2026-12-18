@@ -219,6 +219,93 @@ const HUT_CLEAR_M = 4;
 const HIT: XcHit = { trail: 0, seg: 0, u: 0, s: 0, tx: 0, tz: 0, hw: 0, uc: 0, wide: false, lit: false, lane: 0, curv: 0 };
 const now = () => performance.now();
 
+function segD(x: number, z: number, a: Pt, b: Pt): number {
+  const ux = b[0] - a[0],
+    uz = b[1] - a[1];
+  const L = ux * ux + uz * uz || 1;
+  const t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / L));
+  return Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t);
+}
+
+function inPoly(x: number, z: number, pts: Pt[]): boolean {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, zi] = pts[i],
+      [xj, zj] = pts[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+}
+
+type Base = { x: number; z: number; names: string[]; gondola: boolean };
+
+function liftBases(lifts: GameWorld["features"]["lifts"]): Base[] {
+  const bases: Base[] = [];
+  for (const l of lifts) {
+    if (l.type !== "gondola" && l.type !== "chair_lift") continue;
+    const [x, z] = l.points[0];
+    const b = bases.find((q) => Math.hypot(q.x - x, q.z - z) < 160);
+    if (b) {
+      b.names.push(l.name);
+      if (l.type === "gondola") b.gondola = true;
+    } else bases.push({ x, z, names: [l.name], gondola: l.type === "gondola" });
+  }
+  return bases;
+}
+
+function baseLabel(b: Base, isFront: boolean): string {
+  return isFront
+    ? "Front Slope"
+    : b.names.some((n) => /south|sunny/i.test(n))
+      ? "Levi South"
+      : b.names.some((n) => /west/i.test(n))
+        ? "Levi West"
+        : (b.names.find((n) => /gondol/i.test(n)) ?? b.names[0]);
+}
+
+function hutFloorY(w: GameWorld, x: number, z: number, yaw: number): number {
+  let y = Infinity;
+  for (const [cx, cz] of [
+    [-3, -1.2],
+    [3, -1.2],
+    [-3, 1.2],
+    [3, 1.2],
+  ]) {
+    const wx = x + Math.cos(yaw) * cx + Math.sin(yaw) * cz,
+      wz = z - Math.sin(yaw) * cx + Math.cos(yaw) * cz;
+    y = Math.min(y, w.heightAt(wx, wz));
+  }
+  return y;
+}
+
+function registerHutSpots(w: GameWorld, huts: Hut[]): void {
+  const P = w.placement;
+  for (let i = 0; i < huts.length; i++) {
+    const h = huts[i];
+    P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4);
+    w.keepClear.counter(h.x, h.z, h.yaw, HUT_COUNTER_M, HUT_COUNTER_HALF);
+    const fx = Math.sin(h.yaw),
+      fz = Math.cos(h.yaw);
+    interactionSpots.add(
+      makeSpot({
+        kind: "hut",
+        ref: String(i),
+        name: h.name,
+        room: "",
+        x: h.x + fx * HUT_COUNTER_M,
+        z: h.z + fz * HUT_COUNTER_M,
+        y: h.y,
+        nx: fx,
+        nz: fz,
+        half: HUT_SERVE_HALF,
+        depth: COUNTER_REACH_M,
+        back: COUNTER_LEAN_M,
+        aim: ANY_FACING,
+      }),
+    );
+  }
+}
+
 export function placeHuts(w: GameWorld): Hut[] {
   const huts: Hut[] = [];
   const f = w.features;
@@ -227,22 +314,6 @@ export function placeHuts(w: GameWorld): Hut[] {
   const lifts = f.lifts.filter((l) => l.points.length >= 2);
   const downhill = f.pistes.filter((p) => (p.type === "downhill" || p.type === "snow_park" || p.type === "sled") && p.points.length >= 2);
   const net = xcNet(f);
-  const segD = (x: number, z: number, a: Pt, b: Pt): number => {
-    const ux = b[0] - a[0],
-      uz = b[1] - a[1];
-    const L = ux * ux + uz * uz || 1;
-    const t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / L));
-    return Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t);
-  };
-  const inPoly = (x: number, z: number, pts: Pt[]): boolean => {
-    let c = false;
-    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-      const [xi, zi] = pts[i],
-        [xj, zj] = pts[j];
-      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
-    }
-    return c;
-  };
   const used: Hut[] = [];
   const hard = (x: number, z: number): boolean => {
     if (Math.abs(x) > half || Math.abs(z) > half) return false;
@@ -302,43 +373,17 @@ export function placeHuts(w: GameWorld): Hut[] {
     const fx = face ? face[0] : bx,
       fz = face ? face[1] : bz;
     const yaw = Math.atan2(fx - best.x, fz - best.z);
-    let y = Infinity;
-    for (const [cx, cz] of [
-      [-3, -1.2],
-      [3, -1.2],
-      [-3, 1.2],
-      [3, 1.2],
-    ]) {
-      const wx = best.x + Math.cos(yaw) * cx + Math.sin(yaw) * cz,
-        wz = best.z - Math.sin(yaw) * cx + Math.cos(yaw) * cz;
-      y = Math.min(y, w.heightAt(wx, wz));
-    }
+    const y = hutFloorY(w, best.x, best.z, yaw);
     const hut: Hut = { x: best.x, z: best.z, yaw, y, name, xc };
     used.push(hut);
     huts.push(hut);
   };
 
-  type Base = { x: number; z: number; names: string[]; gondola: boolean };
-  const bases: Base[] = [];
-  for (const l of lifts) {
-    if (l.type !== "gondola" && l.type !== "chair_lift") continue;
-    const [x, z] = l.points[0];
-    const b = bases.find((q) => Math.hypot(q.x - x, q.z - z) < 160);
-    if (b) {
-      b.names.push(l.name);
-      if (l.type === "gondola") b.gondola = true;
-    } else bases.push({ x, z, names: [l.name], gondola: l.type === "gondola" });
-  }
+  const bases = liftBases(lifts);
   const front = f.spawns.find((s) => s.id === "frontslope");
   for (const b of bases) {
     const isFront = !!front && Math.hypot(front.x - b.x, front.z - b.z) < 160;
-    const label = isFront
-      ? "Front Slope"
-      : b.names.some((n) => /south|sunny/i.test(n))
-        ? "Levi South"
-        : b.names.some((n) => /west/i.test(n))
-          ? "Levi West"
-          : (b.names.find((n) => /gondol/i.test(n)) ?? b.names[0]);
+    const label = baseLabel(b, isFront);
     place(b.x, b.z, `SkiBuddy hut · ${label}`, isFront, [24, 30, 36, 44, 52, 62, 75, 90], 34);
   }
   const top = heliLanding(f.lifts);
@@ -347,30 +392,7 @@ export function placeHuts(w: GameWorld): Hut[] {
     const st = net.course?.start ?? net.kota ?? net.boards[0] ?? null;
     if (st) place(st.x, st.z, "SkiBuddy hut · XC start (latu)", true, [16, 22, 28, 36, 46, 58, 72], 24, [st.x, st.z]);
   }
-  for (let i = 0; i < huts.length; i++) {
-    const h = huts[i];
-    P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4);
-    w.keepClear.counter(h.x, h.z, h.yaw, HUT_COUNTER_M, HUT_COUNTER_HALF);
-    const fx = Math.sin(h.yaw),
-      fz = Math.cos(h.yaw);
-    interactionSpots.add(
-      makeSpot({
-        kind: "hut",
-        ref: String(i),
-        name: h.name,
-        room: "",
-        x: h.x + fx * HUT_COUNTER_M,
-        z: h.z + fz * HUT_COUNTER_M,
-        y: h.y,
-        nx: fx,
-        nz: fz,
-        half: HUT_SERVE_HALF,
-        depth: COUNTER_REACH_M,
-        back: COUNTER_LEAN_M,
-        aim: ANY_FACING,
-      }),
-    );
-  }
+  registerHutSpots(w, huts);
   console.info(
     "[skis] huts",
     huts.map((h) => `${h.name} @ ${h.x.toFixed(0)},${h.z.toFixed(0)}`),

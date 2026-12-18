@@ -65,6 +65,9 @@ const SHOUTS = ["AMPUU! (He's shooting!)", "Poliisi! POLIISI!", "Hullu turisti! 
 const HIT_LINES = ["Aaargh!", "Perkele!", "I'm hit!", "Ow! OW!"];
 const FLARE_LINES = ["HOT! HOT!", "My jacket!", "Aaah, it burns!", "Is that a flare?!"];
 
+type BodyHit = { n: number; x: number; y: number; z: number; d: number };
+type ShotTally = { hits: string[]; people: boolean; police: boolean; deer: boolean; bear: boolean; reach: number };
+
 const V = new THREE.Vector3();
 const D = new THREE.Vector3();
 const O = new THREE.Vector3();
@@ -360,21 +363,47 @@ export class GunGlue {
 
   private fire(s: SimState, id: GunId): void {
     const p = s.player;
-    if ((s.brawl?.downT ?? 0) > 0) return;
+    if (!this.readyToFire(s, id)) return;
+    const def = GUNS[id];
+    this.cd = def.cycle;
+    this.fired++;
+    const wi = weaponIndex(id);
+    const muzzle = this.o.view.muzzlePos(new THREE.Vector3()) ?? new THREE.Vector3(p.x - Math.sin(p.yaw) * 0.7, p.y + 1.35, p.z - Math.cos(p.yaw) * 0.7);
+    const sol = this.solve(s, id)!;
+    const origin = sol.o.clone();
+    const dir = sol.d.clone();
+    if (this.aim < 0.3) p.yaw = Math.atan2(-dir.x, -dir.z);
+    const spread = sol.spread;
+    const yawOut = Math.atan2(-dir.x, -dir.z),
+      pitchOut = Math.asin(Math.max(-1, Math.min(1, dir.y)));
+
+    this.fireEffects(p, id, def, muzzle, wi, yawOut, pitchOut);
+    const tally = { hits: [] as string[], people: false, police: false, deer: false, bear: false, reach: 0 };
+    if (def.flare) {
+      const fd = sol.dist > 3 ? V.copy(sol.at).sub(muzzle).normalize() : dir;
+      this.launchFlare(muzzle, fd, false);
+    } else {
+      this.fireBullets(s, id, def, dir, origin, spread, wi, tally);
+    }
+    this.heat(s, id, tally.people, tally.police, tally.deer, tally.bear, tally.hits, dir, tally.reach, spread);
+  }
+
+  private readyToFire(s: SimState, id: GunId): boolean {
+    if ((s.brawl?.downT ?? 0) > 0) return false;
     if (this.cd > 0) {
       if (id === "pistol" && this.cd < 0.1) this.queued = true;
-      return;
+      return false;
     }
     const def = GUNS[id];
     const ammo = s.crime?.guns?.[id] ?? 0;
     if (this.reload) {
       if (def.reloadEach && loadedRounds(s, id) > 0) (this.reload = null), (this.cd = 0);
-      else return;
+      else return false;
     }
     if (ammo > 0 && def.mag && loadedRounds(s, id) <= 0) {
       audio.play("gunAction", null, { gain: 0.6, variant: 2 });
       this.startReload(s, id);
-      return;
+      return false;
     }
     if (ammo <= 0) {
       this.cd = 0.35;
@@ -383,21 +412,12 @@ export class GunGlue {
         this.emptyT = performance.now();
         this.o.toast(`Click. Out of ${def.ammoName}. Erä-Pöllö (back counter of the Ski Rental) sells more.`, "info");
       }
-      return;
+      return false;
     }
-    this.cd = def.cycle;
-    this.fired++;
-    const wi = weaponIndex(id);
-    const muzzle = this.o.view.muzzlePos(new THREE.Vector3()) ?? new THREE.Vector3(p.x - Math.sin(p.yaw) * 0.7, p.y + 1.35, p.z - Math.cos(p.yaw) * 0.7);
-    const sol = this.solve(s, id)!;
-    const origin = sol.o.clone();
-    const dir = sol.d.clone();
-    const t0 = 0;
-    if (this.aim < 0.3) p.yaw = Math.atan2(-dir.x, -dir.z);
-    const spread = sol.spread;
-    const yawOut = Math.atan2(-dir.x, -dir.z),
-      pitchOut = Math.asin(Math.max(-1, Math.min(1, dir.y)));
+    return true;
+  }
 
+  private fireEffects(p: SimState["player"], id: GunId, def: (typeof GUNS)[GunId], muzzle: THREE.Vector3, wi: number, yawOut: number, pitchOut: number): void {
     this.muzzleFlash(muzzle, id === "flaregun" ? 0.5 : 0.9);
     audio.play("gunshot", { x: muzzle.x, y: muzzle.y, z: muzzle.z }, { gain: 0.9, variant: def.snd, ref: 6 });
     if (id !== "flaregun") {
@@ -415,114 +435,137 @@ export class GunGlue {
     }
     this.net?.sendShot(wi, yawOut, pitchOut);
     this.hunt?.shot(p.x, p.z, id, false);
+  }
 
-    const hits: string[] = [];
-    let people = false,
-      police = false,
-      deer = false,
-      bear = false;
-    let reach = 0;
-    if (def.flare) {
-      const fd = sol.dist > 3 ? V.copy(sol.at).sub(muzzle).normalize() : dir;
-      this.launchFlare(muzzle, fd, false);
-    } else {
-      const perBody = new Map<Body, { n: number; x: number; y: number; z: number; d: number }>();
-      const perRemote = new Map<number, number>();
-      for (let i = 0; i < def.pellets; i++) {
-        D.copy(dir);
-        if (spread > 0) {
-          const a = Math.random() * Math.PI * 2,
-            r = spread * Math.sqrt(Math.random());
-          const ux = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-          const uy = new THREE.Vector3().crossVectors(ux, dir).normalize();
-          D.addScaledVector(ux, Math.cos(a) * r)
-            .addScaledVector(uy, Math.sin(a) * r)
-            .normalize();
-        }
-        const { t, hit } = this.cast(origin, D, t0, def.range, s);
-        M.copy(origin).addScaledVector(D, t);
-        reach = Math.max(reach, Math.hypot(M.x - p.x, M.z - p.z));
-        switch (hit.k) {
-          case "body": {
-            const e = perBody.get(hit.b) ?? { n: 0, x: M.x, y: M.y, z: M.z, d: t - t0 };
-            e.n++;
-            perBody.set(hit.b, e);
-            break;
-          }
-          case "remote":
-            perRemote.set(hit.id, (perRemote.get(hit.id) ?? 0) + 1);
-            break;
-          case "vehicle":
-            this.hitVehicle(hit.v, M, D, i === 0);
-            if (i === 0) hits.push("vehicle");
-            break;
-          case "prop":
-            if (i === 0) hits.push("prop:" + hit.p.kind);
-            this.hitProp(hit.p, M, D, id === "rifle" ? 1 : 0.3);
-            break;
-          case "ground":
-          case "wall":
-          case "tree":
-            if (i < 3) this.puffs.spawn(M.x, M.z, (id === "rifle" ? 0.5 : 0.25) * this.nearScale(M, 12, 0.35), -D.x, -D.z, M.y);
-            if (i < 2 && hit.k === "wall") audio.play("clack", { x: M.x, y: M.y, z: M.z }, { gain: 0.4, pitch: 1.6 });
-            if (i < 2 && hit.k === "tree") audio.play("thump", { x: M.x, y: M.y, z: M.z }, { gain: 0.5, pitch: 1.5 });
-            if (i === 0) hits.push(hit.k);
-            break;
-        }
+  private fireBullets(
+    s: SimState,
+    id: GunId,
+    def: (typeof GUNS)[GunId],
+    dir: THREE.Vector3,
+    origin: THREE.Vector3,
+    spread: number,
+    wi: number,
+    tally: ShotTally,
+  ): void {
+    const perBody = new Map<Body, BodyHit>();
+    const perRemote = new Map<number, number>();
+    this.castPellets(s, id, def, dir, origin, spread, tally, perBody, perRemote);
+    if (perBody.size || perRemote.size) {
+      this.ret.hit(perRemote.size > 0);
+      audio.play("thump", null, { gain: 0.22, pitch: 2.3 });
+      this.watch = [...perBody.keys()];
+      this.watchT = 0.4;
+    }
+    this.applyBodyHits(id, def, perBody, tally);
+    this.applyRemoteHits(id, wi, perRemote, tally);
+  }
+
+  private castPellets(
+    s: SimState,
+    id: GunId,
+    def: (typeof GUNS)[GunId],
+    dir: THREE.Vector3,
+    origin: THREE.Vector3,
+    spread: number,
+    tally: ShotTally,
+    perBody: Map<Body, BodyHit>,
+    perRemote: Map<number, number>,
+  ): void {
+    const p = s.player;
+    const t0 = 0;
+    for (let i = 0; i < def.pellets; i++) {
+      D.copy(dir);
+      if (spread > 0) {
+        const a = Math.random() * Math.PI * 2,
+          r = spread * Math.sqrt(Math.random());
+        const ux = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+        const uy = new THREE.Vector3().crossVectors(ux, dir).normalize();
+        D.addScaledVector(ux, Math.cos(a) * r)
+          .addScaledVector(uy, Math.sin(a) * r)
+          .normalize();
       }
-      if (perBody.size || perRemote.size) {
-        this.ret.hit(perRemote.size > 0);
-        audio.play("thump", null, { gain: 0.22, pitch: 2.3 });
-        this.watch = [...perBody.keys()];
-        this.watchT = 0.4;
-      }
-      for (const [b, e] of perBody) {
-        const fall = Math.max(0.25, 1 - e.d / Math.min(def.range, 150));
-        const k = e.n * fall;
-        const kind = b.kind as string;
-        const fx = D.x,
-          fz = D.z,
-          fl = Math.hypot(fx, fz) || 1;
-        if (kind === "wild") {
-          hits.push(`wild:${b.role ?? "animal"}`);
-          this.o.npcs.hitBody(b, fx / fl, fz / fl, { range: 0, dmg: def.dmg * k, push: 0, burst: "" });
-          continue;
+      const { t, hit } = this.cast(origin, D, t0, def.range, s);
+      M.copy(origin).addScaledVector(D, t);
+      tally.reach = Math.max(tally.reach, Math.hypot(M.x - p.x, M.z - p.z));
+      switch (hit.k) {
+        case "body": {
+          const e = perBody.get(hit.b) ?? { n: 0, x: M.x, y: M.y, z: M.z, d: t - t0 };
+          e.n++;
+          perBody.set(hit.b, e);
+          break;
         }
-        if (kind === "deer" || b.role === "reindeer") {
-          deer = true;
-          hits.push("deer");
-          this.o.npcs.launch(b, (fx / fl) * (2 + 3 * Math.min(1, k)), 0.6, (fz / fl) * (2 + 3 * Math.min(1, k)), 2.5 + Math.random() * 2);
-          this.puffs.spawn(b.x, b.z, 0.6, fx / fl, fz / fl);
-          this.hunt?.deer(b, k, id, fx / fl, fz / fl);
-          continue;
-        }
-        const big = kind === "bear" || kind === "moose";
-        const mod: AttackMod = { range: 0, dmg: def.dmg * k * (big && id === "shotgun" ? 0.3 : 1), push: def.push * Math.min(1.6, k), burst: "" };
-        const r = this.o.npcs.hitBody(b, fx / fl, fz / fl, mod);
-        if (kind === "bear" || kind === "moose") {
-          bear = true;
-          hits.push(kind);
-          continue;
-        }
-        people = true;
-        if (b.role === "police") police = true;
-        if (r.knockedDown) this.ret.killed();
-        hits.push(`${b.role ?? "body"}${r.knockedDown ? ":down" : r.hit ? ":hit" : ""}`);
-        this.o.blood.burst(e.x, e.y, e.z, fx / fl, fz / fl, Math.min(1.6, 0.6 + k * 0.5));
-        if (r.hit) this.o.blood.bleed(this.o.follow(b), 20);
-        if (Math.random() < 0.6) this.o.npcs.say(HIT_LINES[Math.floor(Math.random() * HIT_LINES.length)], b.x, b.y + b.h + 0.3, b.z);
-      }
-      for (const [rid, n] of perRemote) {
-        if (id === "shotgun" && n < 2 && Math.random() < 0.5) continue;
-        this.net?.shotHit(rid, wi);
-        people = true;
-        hits.push("player");
-        const r = this.net?.remotes.map.get(rid);
-        if (r) this.o.blood.burst(r.held.x, r.held.y + 1.3, r.held.z, D.x, D.z, 1.2);
-        void n;
+        case "remote":
+          perRemote.set(hit.id, (perRemote.get(hit.id) ?? 0) + 1);
+          break;
+        case "vehicle":
+          this.hitVehicle(hit.v, M, D, i === 0);
+          if (i === 0) tally.hits.push("vehicle");
+          break;
+        case "prop":
+          if (i === 0) tally.hits.push("prop:" + hit.p.kind);
+          this.hitProp(hit.p, M, D, id === "rifle" ? 1 : 0.3);
+          break;
+        case "ground":
+        case "wall":
+        case "tree":
+          if (i < 3) this.puffs.spawn(M.x, M.z, (id === "rifle" ? 0.5 : 0.25) * this.nearScale(M, 12, 0.35), -D.x, -D.z, M.y);
+          if (i < 2 && hit.k === "wall") audio.play("clack", { x: M.x, y: M.y, z: M.z }, { gain: 0.4, pitch: 1.6 });
+          if (i < 2 && hit.k === "tree") audio.play("thump", { x: M.x, y: M.y, z: M.z }, { gain: 0.5, pitch: 1.5 });
+          if (i === 0) tally.hits.push(hit.k);
+          break;
       }
     }
-    this.heat(s, id, people, police, deer, bear, hits, dir, reach, spread);
+  }
+
+  private applyBodyHits(id: GunId, def: (typeof GUNS)[GunId], perBody: Map<Body, BodyHit>, tally: ShotTally): void {
+    for (const [b, e] of perBody) {
+      const fall = Math.max(0.25, 1 - e.d / Math.min(def.range, 150));
+      const k = e.n * fall;
+      const kind = b.kind as string;
+      const fx = D.x,
+        fz = D.z,
+        fl = Math.hypot(fx, fz) || 1;
+      if (kind === "wild") {
+        tally.hits.push(`wild:${b.role ?? "animal"}`);
+        this.o.npcs.hitBody(b, fx / fl, fz / fl, { range: 0, dmg: def.dmg * k, push: 0, burst: "" });
+        continue;
+      }
+      if (kind === "deer" || b.role === "reindeer") {
+        tally.deer = true;
+        tally.hits.push("deer");
+        this.o.npcs.launch(b, (fx / fl) * (2 + 3 * Math.min(1, k)), 0.6, (fz / fl) * (2 + 3 * Math.min(1, k)), 2.5 + Math.random() * 2);
+        this.puffs.spawn(b.x, b.z, 0.6, fx / fl, fz / fl);
+        this.hunt?.deer(b, k, id, fx / fl, fz / fl);
+        continue;
+      }
+      const big = kind === "bear" || kind === "moose";
+      const mod: AttackMod = { range: 0, dmg: def.dmg * k * (big && id === "shotgun" ? 0.3 : 1), push: def.push * Math.min(1.6, k), burst: "" };
+      const r = this.o.npcs.hitBody(b, fx / fl, fz / fl, mod);
+      if (kind === "bear" || kind === "moose") {
+        tally.bear = true;
+        tally.hits.push(kind);
+        continue;
+      }
+      tally.people = true;
+      if (b.role === "police") tally.police = true;
+      if (r.knockedDown) this.ret.killed();
+      tally.hits.push(`${b.role ?? "body"}${r.knockedDown ? ":down" : r.hit ? ":hit" : ""}`);
+      this.o.blood.burst(e.x, e.y, e.z, fx / fl, fz / fl, Math.min(1.6, 0.6 + k * 0.5));
+      if (r.hit) this.o.blood.bleed(this.o.follow(b), 20);
+      if (Math.random() < 0.6) this.o.npcs.say(HIT_LINES[Math.floor(Math.random() * HIT_LINES.length)], b.x, b.y + b.h + 0.3, b.z);
+    }
+  }
+
+  private applyRemoteHits(id: GunId, wi: number, perRemote: Map<number, number>, tally: ShotTally): void {
+    for (const [rid, n] of perRemote) {
+      if (id === "shotgun" && n < 2 && Math.random() < 0.5) continue;
+      this.net?.shotHit(rid, wi);
+      tally.people = true;
+      tally.hits.push("player");
+      const r = this.net?.remotes.map.get(rid);
+      if (r) this.o.blood.burst(r.held.x, r.held.y + 1.3, r.held.z, D.x, D.z, 1.2);
+      void n;
+    }
   }
 
   solve(s = this.o.getState(), id: GunId | null = this.drawn(s), out?: ShotSolve): ShotSolve | null {

@@ -1,7 +1,4 @@
-// Fails when src gains a runtime import cycle. Type-only imports and import() are ignored: they are erased or
-// lazy, so they cannot reorder module loading. Cycles are reported as strongly connected groups of modules.
-// tests/cycles-allowed.txt lists today's groups (one per line, members sorted); it may only shrink, so delete a
-// line when you break its cycle.
+// tests/cycles-allowed.txt lists today's cycle groups; it may only shrink, so delete a line when you break its cycle.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

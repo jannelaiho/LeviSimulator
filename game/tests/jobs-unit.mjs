@@ -1,7 +1,3 @@
-// Node unit checks for delivery runs (src/jobs/rules.ts): every board stands at a real venue and has runs to give,
-// a run goes to another venue in range and never to the same door twice in a row, the pay grows with the distance,
-// on time pays a tip that shrinks with the clock, late pays less, and a steady hour of runs is worth a good part of a
-// cabin without buying one in minutes.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 

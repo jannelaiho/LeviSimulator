@@ -153,11 +153,6 @@ check(
 );
 check(bonnetToRoof > 0, `from bonnet or boot to roof the snow rises less than a step per 20 cm (margin ${bonnetToRoof.toFixed(2)} m)`);
 const REACH = 2.45;
-/**
- * Styles whose bumpers end within 0.25 m of the bay's end (1.6 to 25 cm of room for a bank up to 1.9 m high): their
- * faces are steep, though never much steeper than one even slope down that room. Every other style (the short hatch,
- * car 0, with 0.43 m) keeps its faces under FACE_MAX.
- */
 const SHORT_ROOM = new Set(["car 1", "car 2", "car 3", "car 4", "car 5", "car 6", "car 7", "taxi 1", "van 1", "pickup 1"]);
 const FACE_MAX = 4;
 const EVEN_MAX = 1.6;

@@ -92,8 +92,7 @@ try {
   page.setDefaultTimeout(120000 * SLOW);
   // the quality setting, since automatic picks the low tier on software WebGL
   if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
-  // software WebGL spends ~90% of a frame drawing, which starves clicks (the stall at Create) and made a run take
-  // 7 minutes: draw only the frames the picture or the perf measure needs (window.__e2eDraw, as the suite's preload does)
+  // software WebGL spends ~90% of a frame drawing, which starves clicks: draw only the frames the picture or measure needs
   if (SOFTWARE && !opt.perf && !opt.roots)
     await page.addInitScript(() => {
       let gfx;
@@ -124,8 +123,7 @@ try {
 
   if (opt.time) {
     const [h, m = 0] = opt.time.split(":").map(Number);
-    // the shared world clock (and so worldTo) only runs online: a frozen build served without the Worker plays on the
-    // local clock, which the picture can be set on directly
+    // the shared world clock only runs online; a frozen build on the local clock is set directly
     const shared = await page.evaluate(() => !!window.__levi.state.clockShared);
     if (shared) {
       if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${opt.time}`);

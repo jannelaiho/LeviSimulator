@@ -1,5 +1,3 @@
-// Node unit checks for when NPC traffic runs the player over (src/drive/trafficHit.ts): never a body that is
-// already down, never the same vehicle twice in a row, never one far above or below the player.
 import { build } from "esbuild";
 
 const out = await build({

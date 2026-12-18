@@ -1,5 +1,3 @@
-// Node unit checks for the desktop bottom prompt: contextual actions take one strip and standing reminders take
-// another, never a line full of competing key groups.
 import { build } from "esbuild";
 
 const out = await build({

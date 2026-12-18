@@ -1,6 +1,4 @@
-// Writes worker/ghost-pistes.json: the ids of the real downhill pistes a ghost can be uploaded for.
-// The worker imports this short list instead of the whole world file, which is most of its size.
-// tools/build_world.py runs it after writing the world file; run it yourself after anything else rewrites public/world/features.json; tests/ghost-pistes-unit.mjs fails when it is stale.
+// tests/ghost-pistes-unit.mjs fails when worker/ghost-pistes.json is stale: rerun this after anything rewrites public/world/features.json.
 import fs from "node:fs";
 
 const ROOT = new URL("..", import.meta.url).pathname;

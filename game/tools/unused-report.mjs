@@ -1,7 +1,4 @@
-// Report-only unused-code check: runs knip and prints what is new since tests/unused-baseline.txt. It never fails
-// the run. Shrink the baseline when you delete code (`node tools/unused-report.mjs --update`); a new line in the
-// report is a new unused file, dependency, export or type. Most exports here are used only inside their own file,
-// so the fix is often just dropping the `export` keyword.
+// Report-only: prints what is new since tests/unused-baseline.txt; shrink it with --update when you delete code.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

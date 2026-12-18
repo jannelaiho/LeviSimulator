@@ -12,7 +12,6 @@
 // covers: tools/run-e2e.sh
 // covers: tools/e2e-runner-lock.sh
 // covers: tools/ensure-game-deps.sh
-// Sanity round: minimal HUD (clock is time only, the money plate always shows and rings on a change), skis are inventory,
 import { chromium } from "playwright";
 import { GPU_ARGS, SLOW, check, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });

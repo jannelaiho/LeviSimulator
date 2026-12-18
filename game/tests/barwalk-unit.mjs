@@ -48,7 +48,7 @@ const ok = (c, m) => {
 
 const BODY = 0.3;
 const STEP = 0.05;
-/** metres per game minute (a game minute is two real seconds): a jog is about 3; a member easing out of the ring into the file may hurry a little */
+/** metres per game minute (a game minute is two real seconds) */
 const FASTEST = 6 / 0.5; // 6 m per real second, at TIME_SCALE 0.5 (src/sim/timeScale.ts)
 
 const GROUPS = [
@@ -56,10 +56,6 @@ const GROUPS = [
   ["the celebrity and the fans", "ENTOURAGE"],
 ];
 
-/**
- * Walk troupe T's whole round once in STEP-minute steps. Returns the member samples that touch a footprint, the largest
- * step a member makes (metres per game minute) and the number of samples.
- */
 function walkRound(B, T, walls) {
   const o = [0, 0, 0, 0, 0, 0];
   const px = new Float64Array(T.n),

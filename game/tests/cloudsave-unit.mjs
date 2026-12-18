@@ -1,5 +1,3 @@
-// Node unit checks for the character backup's shared rules (src/cloudsave/proto.ts): the short recovery code's
-// format and forgiving input, the write decision that never overwrites progress unseen, and the write body checks.
 import { build } from "esbuild";
 
 const out = await build({

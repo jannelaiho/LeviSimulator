@@ -95,8 +95,7 @@ ok(night.hints === 1 && night.accident > 0 && night.accident < 520, `a drink a m
   registerAction({ id: "low", priority: 40, label: () => "Admire the view", run: () => {} });
   const topE = () => available("E", s)[0]?.a.id ?? null;
   let now = 0;
-  /** steps 0.1 s at a time with pee focused when it is the top E action, unless `held` (another target holds E);
-   *  returns [seconds on E, times it came onto E] */
+  /** steps 0.1 s at a time; returns [seconds on E, times it came onto E] */
   const walk = (secs, held = false) => {
     let on = 0,
       n = 0,

@@ -1,10 +1,4 @@
-// Known failures on main (known-failures.txt): run.sh asks this script whether a failed test failed only in checks
-// that are listed there, so that a pull request is not held up, and an agent does not run main again, for a failure
-// main already has. Anything not listed is still a failure.
-//   node known.mjs match <list> <test> <log>   prints the issues ("#336 #366") and exits 0 when the log has FAIL lines
-//                                              and every one of them is listed for that test; exits 1 otherwise
-//   node known.mjs unseen <list> <out> <test>… prints each listed check of these tests that did not fail this run
-//   node known.mjs check <list>                exits 2 with the reason when the list does not parse
+// Known failures on main (known-failures.txt): `match <list> <test> <log>`, `unseen <list> <out> <test>…`, `check <list>`.
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -12,10 +6,6 @@ const V = /^(\[[0-9.]+s\] )?/; // log lines carry an elapsed-time prefix
 // as tests/e2e/lib.mjs decides it: Chromium draws WebGL in software off macOS unless E2E_RENDER=gpu
 const SOFTWARE = (process.env.E2E_RENDER ?? (process.platform === "darwin" ? "gpu" : "software")) === "software";
 
-/**
- * Entries of the list: `<test> #<issue> [software] <regular expression over the text after "FAIL ">`. An entry marked
- * `software` was seen only where WebGL is drawn in software, and is left out (`software` false) on a GPU machine.
- */
 export function parseKnown(text, software = SOFTWARE) {
   const entries = [];
   for (const [i, raw] of text.split("\n").entries()) {

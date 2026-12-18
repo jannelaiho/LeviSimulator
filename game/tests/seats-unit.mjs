@@ -161,8 +161,7 @@ const topBetween = (x, z, y1, y0) => {
   return best;
 };
 
-/** metres the drawn surface may lie below / above the seat height a sitter is posed at: the slats under a snow or
- * fur cushion that the sitter sinks into */
+/** metres the drawn surface may lie below / above the seat height: slats under a cushion the sitter sinks into */
 const SURFACE_BELOW = 0.04;
 const SURFACE_ABOVE = 0.09;
 const seats = [...M.seatsNear(0, 0, 1e5)];

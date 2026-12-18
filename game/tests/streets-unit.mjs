@@ -1,6 +1,3 @@
-// Node unit checks for the worn streets: the wear map's placement, road traffic, the braking zone before a junction
-// and the street weather (src/world/streetWear.ts); then, on the real world data, what the wear map is built from
-// and the ground height at fixed road points, which the layer must never change (streets.ts, roads.ts, roadDeck.ts).
 import {
   BRAKE_LEN,
   TRAFFIC_DEFAULT,
@@ -164,8 +161,7 @@ export { streetUniforms } from "./src/world/streets.ts";
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
-/** World.heightAt (src/world/index.ts) at fixed road points, with the world built in the game's order: x, z, then
- * the ground and the road deck in metres. The two points on the fell are drawn taller by the steeper fell (fell.ts). */
+/** The two points on the fell are drawn taller by the steeper fell (fell.ts). */
 const GOLDEN = {
   "village main road": [-1680.7, -1804.7, 200.60194570225298, 0.124],
   "side street": [-1410.5, -1690.8, 203.12844268510483, 0.089],

@@ -5,10 +5,6 @@
 // covers: game/src/profiles/ui.ts
 // covers: game/src/achievements/store.ts
 // covers: game/src/scores/store.ts
-// Character backups under the short recovery code (src/cloudsave, worker/saves.ts): a character backed up on one
-// device is restored in a fresh browser with its money and carried data; an unchanged device loads newer progress
-// before playing; a device with progress of its own keeps it under a new code instead of overwriting; the server
-// refuses stale, malformed and oversized writes.
 import { chromium } from "playwright";
 import {
   BASE,
@@ -87,8 +83,6 @@ try {
   const a2 = await backup(A);
   check(a2.ok && a2.rev > a1.rev, `device A backed up again (rev ${a2.rev})`);
 
-  // A's next write reaches the server but its reply is lost (the page closed after a keepalive backup): A must know
-  // the write as its own, not move to a new code as if another device had written
   await setMoney(A, 6000);
   const lost = await A.evaluate(async () => {
     const P = window.__leviProfiles;

@@ -1,5 +1,3 @@
-// Node unit checks for the mölkky pitch (src/minigames/molkkyPitch.ts, molkkyGround.ts): a knocked pin or the mölkky
-// sliding into something stops short of it, a lob coming down into something lands beside it, a pin is never stood up
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";

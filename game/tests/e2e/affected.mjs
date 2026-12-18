@@ -84,9 +84,7 @@ export function affected(files, map, { flags = [], scripts = {}, smoke = true, c
 
 const git = (args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
-// Files a branch only carries because it merged main in: their content at HEAD is the same as on the merged main
-// commit, so they are not this branch's change. Without this a stale origin/main makes the merge base old and every
-// file main gained since looks changed (FULL for any merge of main).
+// Without this a stale origin/main makes every file main gained since look changed.
 export function mergedFromMain(from, files, dirty = new Set(), cwd = undefined) {
   const git = (args) => execFileSync("git", args, { encoding: "utf8", cwd, stdio: ["ignore", "pipe", "ignore"] }).trim();
   // only a merge of main counts: another merged branch already holds this branch's own work

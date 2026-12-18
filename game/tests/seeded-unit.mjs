@@ -1,5 +1,4 @@
-// Pins the shared string hash and seeded generators (src/seeded.ts, npc/rng.ts): saved and shared content is seeded
-// from them, so their outputs must stay bit-identical.
+// Saved and shared content is seeded from these, so their outputs must stay bit-identical.
 import { build } from "esbuild";
 
 const out = await build({

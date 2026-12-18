@@ -34,8 +34,7 @@ const info = console.info;
 console.info = () => {};
 const jumps = new M.SlopeJumps(hf, f);
 const t0 = performance.now();
-// without the game's obstacle, road and path check (WorldQueries needs the whole world built), so the game gets a
-// few shapes fewer than counted here
+// without the game's obstacle, road and path check the game gets a few shapes fewer than counted here
 const field = new M.SlopeShapes(hf, f, jumps);
 const ms = performance.now() - t0;
 console.info = info;

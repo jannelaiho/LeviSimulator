@@ -97,10 +97,6 @@ export async function finish(browser) {
   process.exit(failed ? 1 : 0);
 }
 
-/**
- * The test cannot mean anything on this machine (no WebGL 2 in this browser, no audio clock, ...): say so with a
- * "SKIP reason" line and stop. run.sh lists skipped tests; a skip is never counted as a pass.
- */
 export async function skip(browser, reason) {
   await closeAll(browser);
   console.log("SKIP " + reason);
@@ -136,21 +132,13 @@ export async function needRealTime(browser, pages, what) {
     );
 }
 
-/**
- * Poll `fn(arg)` in the page until it returns something truthy; returns that value (JSON), or null after
- * `timeout` ms. Never throws: the caller turns a null into a FAIL line.
- */
+/** Polls `fn(arg)` in the page until truthy; null after `timeout` ms. Never throws. */
 export const until = (page, fn, arg, timeout = 15000) =>
   page.waitForFunction(fn, arg, { timeout: timeout * SLACK, polling: 50 }).then(
     (h) => h.jsonValue(),
     () => null,
   );
-/**
- * Wait until the page's sim has run `seconds` of sim time (window.__levi.simClock, fixed steps), not wall time: on
- * a machine too busy to keep up with real time the wait gets longer instead of the test seeing too little happen.
- * Throws when the sim did not get there in a generous wall-clock limit (it is paused, or stalled): what the test
- * checks next would fail for a reason it cannot name.
- */
+/** Waits for `seconds` of sim time, not wall time, so a busy machine waits longer. Throws when the sim stalls. */
 export async function simWait(page, seconds) {
   const [t0, target] = await page.evaluate(
     (s) => [window.__levi.simClock.ticks, window.__levi.simClock.ticks + Math.ceil(s / window.__levi.simClock.dt - 1e-9)],
@@ -163,12 +151,7 @@ const stalled = async (page, t0, seconds) => {
   const ran = await page.evaluate((t0) => (window.__levi.simClock.ticks - t0) * window.__levi.simClock.dt, t0).catch(() => null);
   return `the sim stalled: ${ran === null ? "the page is gone" : `${ran.toFixed(2)} of ${seconds} sim s ran`} (paused, or the machine cannot keep up)`;
 };
-/**
- * until() with its limit in sim time: poll `fn(arg)` in the page until it returns something truthy (that value), or
- * null once the sim has run `seconds` without it. For what the game does in its own time (a taxi driving up, a ride),
- * so a slow machine is given the same game time as a quick one. The wall-clock limit is only a backstop: hitting it
- * means the sim stalled, which throws; so does a condition that throws in the page (a test bug, named as one).
- */
+/** until() with its limit in sim time; the wall-clock limit is only a backstop and throws. */
 export const untilSim = async (page, fn, arg, seconds) => {
   const t0 = await page.evaluate(() => window.__levi.simClock.ticks);
   const r = await until(
@@ -204,12 +187,7 @@ export async function untilNode(pred, timeout = 15000, every = 100) {
 const TAPPABLE = /^(Key[A-SU-Z]|Digit\d|Space|Tab|Escape|Enter|Arrow(Up|Down|Left|Right)|Backquote)$/;
 const KEY_NAMES = { Space: " ", Tab: "Tab", Escape: "Escape", Enter: "Enter" };
 
-/**
- * Makes a plain page.keyboard.press a tap that cannot be stretched into a hold. Playwright sends the key down, waits
- * for the page to answer it, and only then sends the key up, so on a slow software-WebGL frame the page sees a
- * press that lasted a whole frame and the game rightly reads a hold. Sending both events in one task keeps the
- * press short however slow the frame is.
- */
+/** Sends keydown and keyup in one task: Playwright's own press can stretch into a hold on a slow software-WebGL frame. */
 function tapInOneTask(page) {
   if (page.__tapInOneTask) return page;
   page.__tapInOneTask = true;
@@ -236,11 +214,7 @@ function tapInOneTask(page) {
   return page;
 }
 
-/**
- * While the pointer is locked on the canvas the browser sends every mouse event to the canvas, so Playwright finds
- * the canvas on top of any button it aims at and waits out its timeout. A player presses Esc before clicking a
- * button; page.click by selector does the same.
- */
+/** A locked pointer sends every mouse event to the canvas, so press Esc before clicking a button. */
 function releasePointerForClicks(page) {
   if (page.__releasePointer) return page;
   page.__releasePointer = true;
@@ -278,18 +252,9 @@ export const checkNoErrors = (name, page, allow) => {
 };
 
 export const waitTitle = (page) => page.waitForSelector(".title.show", { timeout: 45000 * SLACK });
-/**
- * Builds the chunk meshes the game would otherwise build in slices over the first ~20 s of play, during which the
- * sim runs at 6-18 of its 60 ticks a second on software WebGL and every wait in the test stretches. Building them at
- * the title costs about 1 s. Not for the measuring tools (look, render-bench, power-bench): they want the game's own
- * memory and cost, which this build inflates.
- */
+/** Builds the chunk meshes up front: building them over the first ~20 s starves the sim on software WebGL. Not for the measuring tools. */
 export const buildChunks = (page) => page.evaluate(() => window.__levi?.world?.buildDeferred?.()).catch(() => {});
-/**
- * Makes the page start with a saved character, as a returning player does, so the title offers "Play as" at once
- * instead of the character creator (about 3 s of every start). Only a browser with no saved characters is seeded; a
- * test about the creator (or a second page in one browser) does not call this; boot() does it with { seed: true }.
- */
+/** Seeds a saved character so the title offers "Play as" at once; a test about the creator does not call it. */
 export async function seedCharacter(page, name = "Tester" + Math.floor(Math.random() * 900 + 100)) {
   await page.addInitScript(() => {
     try {
@@ -341,7 +306,6 @@ export async function skipIntro(page, { timeoutMs = 45000 * SLACK, synthetic = f
   await page.waitForTimeout(300);
   return true;
 }
-/** startNew + skip the intro; throws when the HUD never comes up. */
 export async function enterGame(page, timeoutMs = 45000 * SLACK) {
   await startNew(page);
   if (!(await skipIntro(page, { timeoutMs }))) throw new Error("enterGame: HUD never came up");
@@ -355,10 +319,7 @@ export const webglRenderer = (page) =>
     })
     .catch(() => "unknown");
 let said = false;
-/**
- * Tests run with a neutral season and no weather events unless they opt in: a test that passes its own
- * date= / season= (e.g. season=live) or wx= (e.g. wx=live, wx=blizzard) keeps it.
- */
+/** Tests run with a neutral season and no weather unless they pass their own date=, season= or wx=. */
 export const neutralQuery = (query = "") => (/(^|[?&])(date|season)=/.test(query) ? "" : "&season=off") + (/(^|[?&])wx=/.test(query) ? "" : "&wx=calm");
 export const debugQuery = (query = "") => (query && !/^[?&]/.test(query) ? `&${query}` : query.replace(/^\?/, "&"));
 export async function inAirport(page) {
@@ -382,10 +343,6 @@ export async function skipRideFilm(page) {
   await page.keyboard.up("Space");
   await page.waitForTimeout(500);
 }
-/**
- * Leaves the airport hall the way a player does: stand at the doors, E, then 1 for the airport bus. Resolves true once
- * the player is on foot in Levi, false when they were not in the hall.
- */
 export async function leaveAirport(page) {
   if (!(await inAirport(page))) return false;
   await page.evaluate(() => {

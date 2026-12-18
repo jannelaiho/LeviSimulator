@@ -1,5 +1,5 @@
 /**
- * Tow rope: a skier takes hold of a rope behind another player's snowmobile and is pulled along, a social ride for
+ * Tow rope: a skier takes hold of a rope behind another player's snowmobile (or piste groomer, TOW_SNOWCAT_ENABLED) and is pulled along, a social ride for
  * friends online. Press E near the hook while skiing to grab it, E again (or a fall, a stop, a jump off the skis) to let go.
  *
  * Both sides learn of the tow from the skier's own state: mode "ski" + vcol TOW_TAG | driver id (wire.ts). The skier's
@@ -14,7 +14,9 @@ import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
-import { GRAB_MAX_SPEED, GRAB_R, MAX_TOWED, ROPE_SNAP, TOW_MAX_SPEED, hookOf, ropePull, type RopePull } from "./rope";
+import { GRAB_R, MAX_TOWED, ROPE_SNAP, grabMaxSpeed, hookBack, hookOf, ropePull, towMaxSpeed, towableKind, type RopePull } from "./rope";
+import { TOW_SNOWCAT_ENABLED } from "../flags";
+import { currentVehicle } from "../sim/vehicle";
 import { towToWire, towerOf } from "./wire";
 import { towLoad } from "../sim/towLoad";
 
@@ -84,8 +86,8 @@ export class Tow {
     let found = false;
     for (const [id, r] of this.net.remotes.map) {
       const c = r.visible ? r.car : null;
-      if (!c || c.kind !== "snowmobile" || c.speed > GRAB_MAX_SPEED) continue;
-      hookOf(c.x, c.z, c.yaw, this.hook);
+      if (!c || !towableKind(c.kind, TOW_SNOWCAT_ENABLED) || c.speed > grabMaxSpeed(c.kind)) continue;
+      hookOf(c.x, c.z, c.yaw, this.hook, hookBack(c.kind));
       const d = Math.hypot(this.hook.x - s.player.x, this.hook.z - s.player.z);
       // only from behind: beside or in front of the machine E still hops in as a passenger
       const behind = (s.player.x - c.x) * -Math.sin(c.yaw) + (s.player.z - c.z) * -Math.cos(c.yaw);
@@ -146,11 +148,11 @@ export class Tow {
     const p = s.player;
     const r = this.net.remotes.map.get(this.towing);
     const c = r?.visible ? r.car : null;
-    if (!c || c.kind !== "snowmobile" || !this.canSki(s) || !this.net.client.isOnline || c.speed > TOW_MAX_SPEED) {
+    if (!c || !towableKind(c.kind, TOW_SNOWCAT_ENABLED) || !this.canSki(s) || !this.net.client.isOnline || c.speed > towMaxSpeed(c.kind)) {
       this.towing = -1;
       return;
     }
-    hookOf(c.x, c.z, c.yaw, this.hook);
+    hookOf(c.x, c.z, c.yaw, this.hook, hookBack(c.kind));
     const hv = c.speed;
     ropePull(p.x, p.z, p.vx, p.vz, this.hook.x, this.hook.z, -Math.sin(c.yaw) * hv, -Math.cos(c.yaw) * hv, this.pull);
     if (this.pull.dist > ROPE_SNAP) {
@@ -187,14 +189,14 @@ export class Tow {
         const e = this.ends[n];
         if (d === self) {
           if (!drive) continue;
-          hookOf(p.x, p.z, p.yaw, this.hook);
+          hookOf(p.x, p.z, p.yaw, this.hook, hookBack(currentVehicle(s)?.kind ?? "snowmobile"));
           e[0] = this.hook.x;
           e[1] = p.y + 0.5;
           e[2] = this.hook.z;
         } else {
           const c = this.net.remotes.map.get(d)?.car;
           if (!c) continue;
-          hookOf(c.x, c.z, c.yaw, this.hook);
+          hookOf(c.x, c.z, c.yaw, this.hook, hookBack(c.kind));
           e[0] = this.hook.x;
           e[1] = c.y + 0.5;
           e[2] = this.hook.z;
@@ -209,7 +211,7 @@ export class Tow {
         const c = this.net.remotes.map.get(this.towing)?.car;
         if (c) {
           const e = this.ends[n];
-          hookOf(c.x, c.z, c.yaw, this.hook);
+          hookOf(c.x, c.z, c.yaw, this.hook, hookBack(c.kind));
           e[0] = this.hook.x;
           e[1] = c.y + 0.5;
           e[2] = this.hook.z;

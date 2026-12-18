@@ -7,6 +7,17 @@ export const ROPE_LEN = 4;
 export const ROPE_SNAP = 11;
 /** the hook sits this far behind the snowmobile's centre */
 export const HOOK_BACK = 0.9;
+/** the piste groomer is a much longer machine, its hitch is further back */
+export const SNOWCAT_HOOK_BACK = 3;
+/** a groomer crawls: rope slips and grabs are judged against these instead of the snowmobile's limits (m/s) */
+export const SNOWCAT_GRAB_MAX_SPEED = 4;
+export const SNOWCAT_TOW_MAX_SPEED = 9;
+
+/** vehicle kinds with a tow rope: the snowcat only while TOW_SNOWCAT_ENABLED */
+export const towableKind = (kind: string, snowcat: boolean): boolean => kind === "snowmobile" || (snowcat && kind === "snowcat");
+export const hookBack = (kind: string): number => (kind === "snowcat" ? SNOWCAT_HOOK_BACK : HOOK_BACK);
+export const grabMaxSpeed = (kind: string): number => (kind === "snowcat" ? SNOWCAT_GRAB_MAX_SPEED : GRAB_MAX_SPEED);
+export const towMaxSpeed = (kind: string): number => (kind === "snowcat" ? SNOWCAT_TOW_MAX_SPEED : TOW_MAX_SPEED);
 /** how close to the hook a skier must be to take the rope */
 export const GRAB_R = 3.2;
 /** the driver is going too fast to take hold of the rope (m/s) */
@@ -26,9 +37,9 @@ export interface RopePull {
 }
 
 /** Hook position behind a vehicle at (x, z) facing yaw (forward = (-sin yaw, -cos yaw)). */
-export function hookOf(x: number, z: number, yaw: number, out: { x: number; z: number }): { x: number; z: number } {
-  out.x = x + Math.sin(yaw) * HOOK_BACK;
-  out.z = z + Math.cos(yaw) * HOOK_BACK;
+export function hookOf(x: number, z: number, yaw: number, out: { x: number; z: number }, back: number = HOOK_BACK): { x: number; z: number } {
+  out.x = x + Math.sin(yaw) * back;
+  out.z = z + Math.cos(yaw) * back;
   return out;
 }
 

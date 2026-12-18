@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { findTagged } from "../place/venues";
-import type { World } from "../types";
+import { findTagged } from "../../../../game/src/place/venues";
+import type { World } from "../../../../game/src/types";
 
 export const BAND_NAME = "Pertti Pontikka & the Lumihanki Express";
 export const BAND_ROLES = new Set(["band singer", "guitarist", "bassist", "drummer", "keyboardist"]);

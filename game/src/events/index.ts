@@ -11,7 +11,7 @@ import { Beacons } from "./beacons";
 import { TourBus } from "./bus";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
-import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "./barWalk";
+import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/levi/content/events/barWalk";
 import { doneEncounters } from "./done";
 import { eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";

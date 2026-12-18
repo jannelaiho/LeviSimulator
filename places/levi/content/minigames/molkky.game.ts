@@ -1,4 +1,4 @@
 import { Molkky } from "./molkky";
-import { defineMinigame } from "./registry";
+import { defineMinigame } from "../../../../game/src/minigames/registry";
 
 export default defineMinigame("molkky", (c) => new Molkky(c));

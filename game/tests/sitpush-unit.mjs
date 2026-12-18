@@ -19,6 +19,7 @@ export { Vehicles } from "./src/npc/vehicles.ts";
   nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   format: "esm",
   platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });

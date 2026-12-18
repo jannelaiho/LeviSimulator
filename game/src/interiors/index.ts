@@ -34,7 +34,7 @@ const JUKE_QUIP = [
   'The bartender: "That machine has feelings, you know."',
   'The bartender: "If you change it again I\'m putting on the tango. Forever."',
 ];
-import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
+import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "../../../places/levi/content/interiors/band";
 import { BarGames } from "./bargames";
 import { BarFight } from "./fight";
 import { aimAt, AIM_STEAL, SWITCH_S } from "../player/actions";

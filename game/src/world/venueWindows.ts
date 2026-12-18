@@ -7,7 +7,7 @@ import { idlePose, stridePhase, walkPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { dancePose, occupancy, sitPose } from "../interiors/life";
-import { gigOn } from "../interiors/band";
+import { gigOn } from "../../../places/levi/content/interiors/band";
 import type { InteriorLayout } from "../interiors/layout";
 import type { RemoteLike } from "../interiors";
 import type { VenueData, VenueKind } from "../types";

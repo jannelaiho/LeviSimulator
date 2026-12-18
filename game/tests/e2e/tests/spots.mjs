@@ -9,7 +9,7 @@
 // covers: places/levi/content/tours/index.ts
 // covers: places/levi/content/tours/tours.feature.ts
 // covers: game/src/season/mount.ts
-// covers: game/src/minigames/iceFishing.ts
+// covers: places/levi/content/minigames/iceFishing.ts
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, untilSim, simWait, watchErrors, checkNoErrors, boot, chairLift } from "../lib.mjs";
 

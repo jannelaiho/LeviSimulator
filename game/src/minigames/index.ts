@@ -5,8 +5,8 @@ import { emoteToBits, GAME_EMOTE } from "../player/emotes";
 import type { Net } from "../net";
 import type { SimState } from "../sim";
 import type { MgCtx, Minigame } from "./common";
-import type { IceFishing } from "./iceFishing";
-import type { Molkky } from "./molkky";
+import type { IceFishing } from "../../../places/levi/content/minigames/iceFishing";
+import type { Molkky } from "../../../places/levi/content/minigames/molkky";
 
 export class Minigames {
   private byId = new Map<string, Minigame>();

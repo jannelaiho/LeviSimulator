@@ -4,7 +4,7 @@ import { apresVenue, VILLAGE_SQUARE } from "../sim/hopSpots";
 import type { Pt, VenueData, World } from "../types";
 import { iceField, pointInPoly, shoreDist, thicknessAt } from "../sim/iceField";
 import { busDrive } from "./busRoute";
-import { barWalk, type BarWalk } from "./barWalk";
+import { barWalk, type BarWalk } from "../../../places/levi/content/events/barWalk";
 import { Path } from "./path";
 import { squareSpots } from "../world/squareSpots";
 

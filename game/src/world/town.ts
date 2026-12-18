@@ -52,6 +52,52 @@ function gradQuad(B: MeshBuilder, a: number[], b: number[], c: number[], d: numb
 }
 const GLASS_DARK = new THREE.Color("#2b3c4d");
 
+const CURTAINS = ["#b8423a", "#d8c8a0", "#4f6f8f", "#e6e0d0", "#6f8a5a", "#c98a3a"];
+
+function curtainPanels(ctx: CanvasRenderingContext2D, wx: number, wy: number, ww: number, wh: number, fabric: string, kind: number, glow = false): void {
+  if (kind === 3) {
+    ctx.fillStyle = glow ? "rgba(70,36,10,0.55)" : "rgba(235,228,212,0.85)";
+    for (let y = wy; y < wy + wh * 0.5; y += 5) ctx.fillRect(wx, y, ww, 3);
+    return;
+  }
+  const side = kind === 4 ? 0.34 : 0.2;
+  ctx.fillStyle = glow ? "rgba(60,28,8,0.6)" : fabric;
+  for (const x0 of [wx, wx + ww * (1 - side)]) {
+    ctx.beginPath();
+    ctx.moveTo(x0, wy);
+    ctx.lineTo(x0 + ww * side, wy);
+    ctx.lineTo(x0 + ww * side * (x0 === wx ? 0.55 : 1), wy + wh);
+    ctx.lineTo(x0 + (x0 === wx ? 0 : ww * side * 0.45), wy + wh);
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (!glow) {
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.fillRect(wx, wy, ww, 3);
+  }
+}
+
+function candleBridge(e: CanvasRenderingContext2D, wx: number, wy: number, ww: number, wh: number): void {
+  const base = wy + wh - 4;
+  const glow = e.createRadialGradient(wx + ww / 2, base - 8, 1, wx + ww / 2, base - 8, ww * 0.55);
+  glow.addColorStop(0, "rgba(255,220,140,0.55)");
+  glow.addColorStop(1, "rgba(255,220,140,0)");
+  e.fillStyle = glow;
+  e.fillRect(wx, wy + wh * 0.3, ww, wh * 0.7);
+  e.fillStyle = "#7a5a2a";
+  e.fillRect(wx + ww * 0.12, base, ww * 0.76, 3);
+  for (let k = 0; k < 5; k++) {
+    const cx = wx + ww * (0.2 + k * 0.15);
+    const h = k === 2 ? 11 : 8 - Math.abs(2 - k);
+    e.fillStyle = "#fff4d6";
+    e.fillRect(cx - 1, base - h, 2.4, h);
+    e.fillStyle = "#ffd070";
+    e.beginPath();
+    e.ellipse(cx, base - h - 2.5, 1.6, 3, 0, 0, Math.PI * 2);
+    e.fill();
+  }
+}
+
 function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasTexture; emissive: THREE.CanvasTexture; lit: boolean[]; rects: number[][] } {
   const px = 128;
   const size = px * ATLAS;
@@ -115,44 +161,62 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
       for (const [wx, wy, ww, wh] of wins) rects[cy * ATLAS + cx].push((wx - x0) * m, (wx - x0 + ww) * m, CELL_M - (wy - y0 + wh) * m, CELL_M - (wy - y0) * m);
       const warm = ["#ffb85a", "#ffcf7a", "#ff9e48", "#ffe0a0", "#ffc36a"][Math.floor(r() * 5)];
       const alpha = 0.6 + r() * 0.4;
-      const curtains = r() < 0.45;
+      const interior = Math.floor(r() * 5);
+      const fabric = CURTAINS[Math.floor(r() * CURTAINS.length)];
+      const drawn = r() < 0.5;
       for (const [wx, wy, ww, wh] of wins)
         for (const ctx of [b, l]) {
           ctx.fillStyle = "#f2efe6";
-          ctx.fillRect(wx - 5, wy - 5, ww + 10, wh + 10);
-          ctx.fillStyle = "rgba(0,0,0,0.35)";
-          ctx.fillRect(wx - 7, wy + wh + 5, ww + 14, 4);
-          ctx.fillStyle = "#1b2433";
+          ctx.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
+          ctx.fillStyle = "rgba(0,0,0,0.3)";
+          ctx.fillRect(wx - 6, wy + wh + 4, ww + 12, 3);
+          const gl = ctx.createLinearGradient(0, wy, 0, wy + wh);
+          gl.addColorStop(0, "#6f89a3");
+          gl.addColorStop(0.55, "#3a4d63");
+          gl.addColorStop(1, "#1d2937");
+          ctx.fillStyle = gl;
           ctx.fillRect(wx, wy, ww, wh);
+          ctx.fillStyle = "rgba(255,255,255,0.12)";
+          ctx.beginPath();
+          ctx.moveTo(wx + ww * 0.15, wy);
+          ctx.lineTo(wx + ww * 0.55, wy);
+          ctx.lineTo(wx + ww * 0.2, wy + wh);
+          ctx.lineTo(wx, wy + wh);
+          ctx.lineTo(wx, wy + wh * 0.5);
+          ctx.closePath();
+          ctx.fill();
+          if (drawn || isLit) curtainPanels(ctx, wx, wy, ww, wh, fabric, interior);
           ctx.fillStyle = "#f2efe6";
-          ctx.fillRect(wx + ww / 2 - 2, wy, 4, wh);
-          ctx.fillRect(wx, wy + wh * 0.38, ww, 3);
+          ctx.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
+          ctx.fillRect(wx, wy + wh * 0.38, ww, 2.5);
         }
       for (const [wx, wy, ww, wh] of wins) {
         e.fillStyle = "#070b14";
         e.fillRect(wx, wy, ww, wh);
         if (!isLit) continue;
-        const g = e.createRadialGradient(wx + ww / 2, wy + wh * 0.7, 2, wx + ww / 2, wy + wh * 0.6, wh);
+        const g = e.createRadialGradient(wx + ww / 2, wy + wh * 0.45, 2, wx + ww / 2, wy + wh * 0.55, wh * 0.85);
         g.addColorStop(0, warm);
-        g.addColorStop(1, "#7a4a1a");
+        g.addColorStop(0.55, "#c98238");
+        g.addColorStop(1, "#6a3d16");
         e.fillStyle = g;
         e.globalAlpha = alpha;
         e.fillRect(wx, wy, ww, wh);
         e.globalAlpha = 1;
+        if (interior === 1) {
+          e.fillStyle = "rgba(255,236,190,0.75)";
+          e.beginPath();
+          e.arc(wx + ww / 2, wy + wh * 0.3, ww * 0.2, 0, Math.PI * 2);
+          e.fill();
+        }
+        if (interior === 2) {
+          e.fillStyle = "rgba(30,14,4,0.5)";
+          e.fillRect(wx + ww * 0.62, wy + wh * 0.5, ww * 0.3, wh * 0.5);
+        }
+        curtainPanels(e, wx, wy, ww, wh, fabric, interior, true);
         e.fillStyle = "#000";
-        e.fillRect(wx + ww / 2 - 2, wy, 4, wh);
-        e.fillRect(wx, wy + wh * 0.38, ww, 3);
-        if (curtains) {
-          e.fillStyle = "rgba(0,0,0,0.55)";
-          e.fillRect(wx, wy, ww * 0.2, wh);
-          e.fillRect(wx + ww * 0.8, wy, ww * 0.2, wh);
-        }
-        if (r() < 0.25) {
-          e.fillStyle = "rgba(0,0,0,0.6)";
-          e.fillRect(wx + ww * 0.15, wy + wh - 10, ww * 0.7, 8);
-          e.fillStyle = "#fff2c0";
-          for (let k = 0; k < 5; k++) e.fillRect(wx + ww * (0.22 + k * 0.14), wy + wh - 16 - Math.abs(2 - k) * -3, 3, 5);
-        }
+        e.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
+        e.fillRect(wx, wy + wh * 0.38, ww, 2.5);
+        if (r() < 0.25) candleBridge(e, wx, wy, ww, wh);
       }
     }
   const mkTex = (c: HTMLCanvasElement) => {
@@ -948,7 +1012,7 @@ export class Town {
       const c = opts[opts.length - 1][1];
       return typeof c === "string" ? new THREE.Color(c) : c.clone();
     };
-    const dark = color.clone().multiplyScalar(0.55);
+    const dark = color.clone().multiplyScalar(0.72);
     const light = color.clone().lerp(WHITE_TRIM, 0.45);
     const trimC =
       kind === "cabin"
@@ -969,7 +1033,7 @@ export class Town {
                 [0.2, dark],
               ])
             : pick([
-                [0.6, "#3a3d42"],
+                [0.6, "#5a5e65"],
                 [0.4, "#dcd8d0"],
               ]);
     const sillC = trimC.clone().multiplyScalar(0.92);
@@ -991,8 +1055,8 @@ export class Town {
       plinthC.copy(LK.LOOK.plinth);
     }
     if (st?.levintori) {
-      trimC.set("#2a2c30");
-      sillC.set("#2a2c30");
+      trimC.set("#555a62");
+      sillC.set("#555a62");
       plinthC.copy(LK.LOOK.stone);
     }
     if (bd.landmark === "hulluporo") beltC.set("#8e2a22");

@@ -237,8 +237,9 @@ export class YetiShare {
     this.stats.recv++;
     if (op === "done") {
       const v = ints(data, 1);
-      // the player who just handed it to us may have ended it before our first word reached them (they went indoors)
-      if (v && v[0] === this.ev && (this.role === "mirror" || (this.role === "owner" && from === this.passedBy))) {
+      // every copy obeys it, so an owner must too: the player who just handed it to us may have ended it before our
+      // first word reached them (they went indoors), or a rival claimant before it heard that we claimed it too
+      if (v && v[0] === this.ev && this.role !== "idle") {
         // an heir tells the room too: a player who heard its first word before the passer's "done" would keep the event
         if (this.role === "owner") this.ended(this.ev, now, true);
         this.end();

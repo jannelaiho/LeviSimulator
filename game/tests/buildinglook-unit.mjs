@@ -23,11 +23,11 @@ const ids = Array.from({ length: 300 }, (_, i) => `way${1000 + i}`);
 const walls = new Set(ids.map((id) => m.wallColorFor(id, "house")));
 check(walls.size >= 8, "houses get many different wall colours");
 check(
-  ids.every((id) => m.wallColorFor(id, "house") === m.wallColorFor(id, "house")),
+  ids.every((id) => m.wallColorFor(id, "house") === m.wallColorFor(`${id}`, "house")),
   "a building keeps its wall colour",
 );
 check(
-  ids.every((id) => m.roofColorFor(id, "house") === m.roofColorFor(id, "house")),
+  ids.every((id) => m.roofColorFor(id, "house") === m.roofColorFor(`${id}`, "house")),
   "a building keeps its roof colour",
 );
 check(new Set(ids.map((id) => m.roofColorFor(id, "house"))).size >= 6, "roofs vary in colour");

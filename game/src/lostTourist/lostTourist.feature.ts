@@ -53,7 +53,7 @@ export default defineFeature("lostTourist", {
     };
     const stop = () => {
       walk = null;
-      if (events.errandTarget === target) events.errandTarget = null;
+      events.setErrand("lost", null);
     };
 
     ctx.onFrame("afterNpcs", (f) => {
@@ -112,7 +112,7 @@ export default defineFeature("lostTourist", {
           secs = 0;
           target.x = hx;
           target.z = hz;
-          events.errandTarget = target;
+          events.setErrand("lost", target);
           ctx.toast(LINES.start, "info");
         },
         at: () => (today && !walk && claimed !== today.id ? { x: today.x, y: ctx.world.heightAt(today.x, today.z), z: today.z } : null),

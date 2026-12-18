@@ -1,4 +1,4 @@
-import { dogAt, realSecs } from "../huskyrun/sim";
+import { kindDef } from "./kinds/registry";
 import type { Command, SimState } from "../sim";
 import { clamp } from "../sim/state";
 import { hash01 } from "../npc/rng";
@@ -221,17 +221,17 @@ export function livePos(P: Places, h: Happening, now: number, out: number[] = [0
     case "herd":
       herdAt(P, h, now, 0, out);
       return out;
-    case "husky":
-      dogAt(P.bus.path, P.bus.stop, realSecs(now - h.start), realSecs(h.end - h.start), 0, out);
-      return out;
     case "torch":
       P.torch.path.at(torchS(P, h, now), out);
       return out;
-    default:
+    default: {
+      const pos = kindDef(h.kind)?.pos;
+      if (pos) return pos(P, h, now, out);
       out[0] = h.x;
       out[1] = h.z;
       out[2] = out[3] = 0;
       return out;
+    }
   }
 }
 

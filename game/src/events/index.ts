@@ -56,8 +56,8 @@ import {
   seedT,
   SONGS,
   type Happening,
-  type HappeningKind,
 } from "./schedule";
+import { kindDef } from "./kinds/registry";
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
 import { registerAction, PRIORITY } from "../player/actions";
 import { hash01 } from "../npc/rng";
@@ -110,25 +110,6 @@ export interface LiveEncounter {
 }
 const o4 = [0, 0, 0, 0];
 const o6 = [0, 0, 0, 0, 0, 0];
-const bagMissing = (s: SimState): boolean => {
-  const b = (s as { airport?: { bag: string } }).airport?.bag;
-  return b === "lost" || b === "reported";
-};
-const ALERTS: Partial<Record<HappeningKind, { title: string; text: string; at: boolean; only?: (s: SimState) => boolean }>> = {
-  blackout: { title: "Power cut in Sirkka", text: "Street lamps and windows are going dark", at: false },
-  wallet: { title: "Lost wallet on the street", text: "Somebody dropped it on the village main road", at: true },
-  injured: { title: "Injured skier on the slope", text: "Someone is down and can't get up. Call ski patrol or tow them down.", at: true },
-  moose: { title: "Moose on the road", text: "A moose is standing on the main road and the cars are queuing", at: true },
-  tree: { title: "Fallen tree on the road", text: "A storm felled a tree across the main road and the cars are queuing", at: true },
-  impostor: { title: "Fake Santa on the square", text: "Santas everywhere on the square, and one of them is a fraud", at: true },
-  husky: { title: "Runaway husky team", text: "A sled team has slipped its stake on the main road", at: true },
-  luggage: { title: "Your bag has turned up", text: "Kittilä airport called: the lost-luggage desk has it", at: true, only: bagMissing },
-  lost: { title: "Lost tourist", text: "Somebody on the main road cannot find their hotel", at: true },
-  stranded: { title: "Broken-down snowmobile", text: "A guide is stuck beside the main road and needs a spare part", at: true },
-  wedding: { title: "Wedding without a cake", text: "A hotel wedding is waiting for a cake that never arrived", at: true },
-  drone: { title: "Drone light show", text: "The evening drone show is on above the village square", at: true },
-  flight: { title: "Tourist about to miss a flight", text: "Somebody at the bus stop needs a lift to the airport, fast", at: true },
-};
 const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"];
 const o2 = [0, 0, 0, 0];
 const o2b = [0, 0, 0, 0];
@@ -201,7 +182,11 @@ export class EventSystem {
   guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
   jobTarget: { x: number; z: number; label: string; icon: string } | null = null;
   carTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  errandTarget: { x: number; z: number; label: string; icon: string } | null = null;
+  private readonly errands = new Map<string, { x: number; z: number; label: string; icon: string }>();
+  setErrand(owner: string, target: { x: number; z: number; label: string; icon: string } | null): void {
+    if (target) this.errands.set(owner, target);
+    else this.errands.delete(owner);
+  }
   pikeTarget: { x: number; z: number; label: string; icon: string } | null = null;
   readonly encounters: LiveEncounter[] = [];
   encounterN = 0;
@@ -529,20 +514,21 @@ export class EventSystem {
     for (const h of list) {
       const live = now >= h.start && now < h.end;
       // only within the first game minutes of it, so a reload or a clock jump into the middle of one stays quiet
-      if (live && now - h.start < 5 && ALERTS[h.kind] && !this.alerted.has(h.id) && (ALERTS[h.kind]!.only?.(s) ?? true)) {
+      const alert = kindDef(h.kind)?.alert;
+      const alertOn = !!alert && (alert.only?.(s) ?? true);
+      if (live && now - h.start < 5 && alertOn && !this.alerted.has(h.id)) {
         this.alerted.add(h.id);
-        const a = ALERTS[h.kind]!;
-        notify({ app: "maps", key: `pop.${h.kind}`, text: a.text, alert: { title: a.title, ...(a.at ? { x: h.x, z: h.z } : {}) } });
+        notify({ app: "maps", key: `pop.${h.kind}`, text: alert.text, alert: { title: alert.title, ...(alert.at ? { x: h.x, z: h.z } : {}) } });
       }
       const pos = livePos(this.P, h, now, o4);
-      if (live && ALERTS[h.kind] && !doneEncounters.has(h.id) && (ALERTS[h.kind]!.only?.(s) ?? true))
-        this.addEncounter(h.id, ALERTS[h.kind]!.title, h.icon, ALERTS[h.kind]!.at ? pos[0] : NaN, ALERTS[h.kind]!.at ? pos[1] : h.z, h.end - now);
+      if (live && alertOn && !doneEncounters.has(h.id))
+        this.addEncounter(h.id, alert.title, h.icon, alert.at ? pos[0] : NaN, alert.at ? pos[1] : h.z, h.end - now);
       const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
       const star = h.kind === "celeb" && live ? this.starAt(h, o2) : STAR_FAR;
       const drawnStar = star === STAR_COMING || star === STAR_HERE;
       const px = drawnStar ? o2[0] : pos[0],
         pz = drawnStar ? o2[1] : pos[1];
-      if ((live || soon) && isDestination(h.kind) && star !== STAR_AWAY && !((h.kind === "husky" || h.kind === "wedding") && doneEncounters.has(h.id))) {
+      if ((live || soon) && isDestination(h.kind) && star !== STAR_AWAY && !(kindDef(h.kind)?.hideBeaconWhenDone && doneEncounters.has(h.id))) {
         eventMarkers.push({ x: px, z: pz, icon: h.icon, label: `${live ? "" : mmToClock(h.start) + " "}${h.title}`, active: live, kind: "event" });
         const gy = w.heightAt(px, pz);
         this.beacons.add(px, gy, pz, h.icon, "event", cam, live);
@@ -635,8 +621,7 @@ export class EventSystem {
       this.addEncounter("frozencar", ct.label, ct.icon, ct.x, ct.z, NaN);
       this.targets.unshift({ key: "frozencar", x: ct.x, y: gy, z: ct.z, label: `${ct.icon} ${ct.label}`, kind: "ping" });
     }
-    const et = this.errandTarget;
-    if (et) {
+    for (const et of this.errands.values()) {
       const gy = w.heightAt(et.x, et.z);
       eventMarkers.push({ x: et.x, z: et.z, icon: et.icon, label: et.label, active: true, kind: "ping" });
       this.beacons.add(et.x, gy, et.z, et.icon, "ping", cam, true);

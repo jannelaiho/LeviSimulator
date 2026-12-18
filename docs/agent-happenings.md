@@ -1,0 +1,30 @@
+# Adding a happening
+
+> Maintainers' pipeline. Read before adding a surprise happening or encounter to the village day.
+
+A happening is one entry of `dayPlan` (`game/src/events/schedule.ts`). The surprise kinds each live in their own
+file in `game/src/events/kinds/`, so two threads adding kinds touch different files.
+
+## Checklist
+
+1. **Create `game/src/events/kinds/<kind>.ts`.** Copy a small one (`wedding.ts`, `drone.ts`). It declares the kind with
+   `declare module "./registry" { interface RegisteredKinds { <kind>: true } }` and calls `registerKind({...})`:
+   - `hash`: a unique number above every existing one. It seeds the day's random draw, so never change or reuse it.
+     The kinds' plans run in hash order, and `happening-kinds-unit.mjs` fails on a clash.
+   - `plan({ day, P, storm, add, rnd, has })`: push the happening with `add` when `rnd("<kind>") < odds`. `rnd(kind, salt)` is the
+     per-day hash; `has("lost", ...)` is true when an earlier kind in the plan is already on the day.
+   - `alert`: the phone pop-up and the encounter beacon (`at: true` points at the happening).
+   - `destination: false` when it is not a place to go to, `inToday: false` to keep it off the Today card,
+     `hideBeaconWhenDone: true` to drop the beacon once `doneEncounters` has it, `pos` for a moving happening.
+2. **Add one line to `game/src/events/kinds/index.ts`:** `import "./<kind>";`. The unit test fails if a file is missing there.
+3. **Put the behaviour in a feature,** `game/src/<folder>/<name>.feature.ts` (see `game/src/features/README.md`).
+   It finds today's happening with `events.rules.active(time, "<kind>")`.
+4. **Errand markers:** call `events.setErrand("<kind>", target)` and `events.setErrand("<kind>", null)`. Each owner has its own
+   slot, so clearing yours never wipes another errand's marker.
+5. **Errands that share the village main road** (lost, stranded, flight, wedding) must not land on the same day:
+   guard with `has(...)` in `plan`, and extend the clash checks in `barwalk-unit.mjs`.
+6. **Timers in real seconds** (`realSecs` in `huskyrun/sim.ts` converts a happening's game minutes).
+7. **Unit test** the rules in `game/tests/<name>-unit.mjs`; E2E is not needed.
+
+Core scheduled kinds (torch, fireworks, bus, ...) still live in `schedule.ts`; append a new core kind to `CORE_KINDS` only
+at the end.

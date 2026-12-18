@@ -130,7 +130,7 @@ export default defineFeature("droneShow", {
       held = null;
       taken = null;
       startedId = "";
-      if (events.errandTarget === target) events.errandTarget = null;
+      events.setErrand("drone", null);
     };
     const slotPos = (k: number, t: number, px: number, pz: number, out: [number, number, number]) => {
       formation(t, k, DRONES, slot);
@@ -270,7 +270,7 @@ export default defineFeature("droneShow", {
       taken = take;
       const text = take === "return" ? (wreck ? LINES.returnedWreck(eur) : LINES.returned(eur)) : wreck ? LINES.soldWreck(eur) : LINES.sold(eur);
       held = null;
-      if (events.errandTarget === target) events.errandTarget = null;
+      events.setErrand("drone", null);
       ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } });
     };
 
@@ -284,7 +284,7 @@ export default defineFeature("droneShow", {
           if (!catchable(s)) return false;
           held = phase === "limp" ? "whole" : "wreck";
           ctx.toast(held === "whole" ? LINES.caught : LINES.pickWreck, "info");
-          events.errandTarget = target;
+          events.setErrand("drone", target);
         },
         at: () => (live() && held === null && (phase === "limp" || phase === "wreck") ? { x: rogue[0], y: rogue[1], z: rogue[2] } : null),
       }),

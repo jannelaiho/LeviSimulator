@@ -1,4 +1,4 @@
-import type { Happening } from "../events/schedule";
+import { type Happening, inTodayList } from "../events/schedule";
 
 export interface GoalIn {
   name: string;
@@ -45,23 +45,7 @@ const clock = (m: number): string => {
 export function nextHappening(plan: readonly Happening[], now: number): TodayHappening | null {
   let best: Happening | null = null;
   for (const h of plan) {
-    if (
-      h.end <= now ||
-      h.kind === "storm" ||
-      h.kind === "aurora" ||
-      h.kind === "wallet" ||
-      h.kind === "injured" ||
-      h.kind === "moose" ||
-      h.kind === "tree" ||
-      h.kind === "impostor" ||
-      h.kind === "luggage" ||
-      h.kind === "flight" ||
-      h.kind === "lost" ||
-      h.kind === "stranded" ||
-      h.kind === "wedding" ||
-      h.kind === "drone"
-    )
-      continue;
+    if (h.end <= now || !inTodayList(h.kind)) continue;
     const live = h.start <= now;
     if (!live && (h.surprise || h.announce < 0 || h.announce > now)) continue;
     if (!best || h.start < best.start) best = h;

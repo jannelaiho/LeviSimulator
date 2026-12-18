@@ -15,6 +15,7 @@ after it has gone through this workflow and its changes are merged to `main`.
 | When you | Read |
 |---|---|
 | change code | [docs/agent-code-notes.md](docs/agent-code-notes.md), then [CONVENTIONS.md](CONVENTIONS.md) for the part you touch |
+| add a happening or village encounter | [docs/agent-happenings.md](docs/agent-happenings.md) |
 | file an issue, branch, commit, use flags | [docs/agent-workflow.md](docs/agent-workflow.md) |
 | choose which tests to run or write | [docs/agent-testing.md](docs/agent-testing.md) |
 | run `test:pr`, fix a review finding, meet a failing test | [docs/agent-testing-pr.md](docs/agent-testing-pr.md) |

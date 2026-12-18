@@ -77,13 +77,13 @@ export default defineFeature("weddingCake", {
       target.z = z;
       target.label = label;
       target.icon = icon;
-      events.errandTarget = target;
+      events.setErrand("wedding", target);
     };
     const reset = () => {
       stage = null;
       stageId = "";
       started = false;
-      if (events.errandTarget === target) events.errandTarget = null;
+      events.setErrand("wedding", null);
     };
     const atCouple = (s: ReturnType<typeof ctx.state>) => {
       const h = live();

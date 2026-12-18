@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { huskyGeo, HUSKY_TORSO, loft } from "./src/tours/models.ts";`,
+    contents: `export { huskyGeo, HUSKY_TORSO, loft, DOG_LEG } from "./src/tours/models.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -33,6 +33,13 @@ ok(tris <= 948, `husky stays under the old triangle count (948) (${tris})`);
 ok(p.array.every(Number.isFinite) && n.array.every(Number.isFinite), "positions and normals are finite");
 g.computeBoundingBox();
 const b = g.boundingBox;
+for (const z of [M.DOG_LEG.zf, M.DOG_LEG.zh]) {
+  const r = M.HUSKY_TORSO.find((_, i) => M.HUSKY_TORSO[i + 1] && z <= M.HUSKY_TORSO[i][0] && z >= M.HUSKY_TORSO[i + 1][0]);
+  const n2 = M.HUSKY_TORSO[M.HUSKY_TORSO.indexOf(r) + 1];
+  const k = (r[0] - z) / (r[0] - n2[0]);
+  const belly = r[1] - r[3] + k * (n2[1] - n2[3] - (r[1] - r[3]));
+  ok(belly <= M.DOG_LEG.y + 0.005 && belly > M.DOG_LEG.y - 0.05, `belly meets the leg top at z ${z} (${belly.toFixed(3)} vs ${M.DOG_LEG.y})`);
+}
 ok(b.min.y > 0.3 && b.max.y < 0.85, `body sits above the leg tops and under the ears (${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)})`);
 ok(b.max.z < 0.5 && b.min.z > -0.6, "nose and tail stay near the old extents");
 ok(Math.abs(b.min.x + b.max.x) < 1e-3 && b.max.x < 0.17, "symmetric and no wider than the leg stance");

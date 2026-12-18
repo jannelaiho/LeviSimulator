@@ -933,10 +933,12 @@ export class Forest {
                 const from = starts[c],
                   cnt = starts[c + 1] - from;
                 if (!cnt) continue;
+                const cellMatrices = new THREE.InstancedBufferAttribute(matrices.subarray(from * 16, (from + cnt) * 16), 16);
+                const cellColors = new THREE.InstancedBufferAttribute(colors.subarray(from * 3, (from + cnt) * 3), 3);
                 const view = (lod: 0 | 1, name: string) => {
                   const mesh = new THREE.InstancedMesh(geos[t][lod], mat, cnt);
-                  mesh.instanceMatrix = new THREE.InstancedBufferAttribute(matrices.subarray(from * 16, (from + cnt) * 16), 16);
-                  mesh.instanceColor = new THREE.InstancedBufferAttribute(colors.subarray(from * 3, (from + cnt) * 3), 3);
+                  mesh.instanceMatrix = cellMatrices;
+                  mesh.instanceColor = cellColors;
                   mesh.computeBoundingSphere();
                   mesh.visible = false;
                   mesh.name = name;

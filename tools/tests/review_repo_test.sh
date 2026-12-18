@@ -34,6 +34,8 @@ grep -Fq 'Follow-up review after old' <<<"$handoff"
 grep -Fq 'git diff old abcdef1234567' <<<"$handoff"
 grep -Fq '"## Independent review of abcdef1234567"' <<<"$handoff"
 grep -Fq 'Verdict: no blocking findings' <<<"$handoff"
+re=$("$root/tools/review-pr.sh" handoff 42 --repo upstream/project --re-review)
+grep -Fq 'Follow-up review after old' <<<"$re"
 defaulted=$("$root/tools/review-pr.sh" handoff 42)
 grep -Fq 'Follow-up review after old' <<<"$defaulted"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.json" --confirm >/dev/null
@@ -58,4 +60,6 @@ grep -Fq 'needs a heading' "$tmp/err"
 # A pull request with thousands of long file names must not overflow the argument limit.
 jq -n '[[range(0;4000) | {filename: ("game/src/" + ("d" * 80) + "/" + tostring + ".ts"), additions: 1, deletions: 0}]]' >"$tmp/big.json"
 "$root/tools/review-pr.sh" handoff 43 --repo upstream/project | grep -Fq 'Initial independent review of abcdef1234567'
+if "$root/tools/review-pr.sh" handoff 43 --repo upstream/project --re-review 2>"$tmp/re.err"; then exit 1; fi
+grep -Fq -- '--re-review needs an earlier review' "$tmp/re.err"
 printf '%s\n' 'PASS review handoff and submission target upstream explicitly, and a Markdown review is posted on the head'

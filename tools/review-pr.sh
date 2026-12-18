@@ -6,7 +6,7 @@ usage() {
 Prepare an independent-review handoff or post a review written by the reviewer.
 
 Usage:
-  tools/review-pr.sh handoff PR [--repo OWNER/REPO] [--previous-reviewed-sha SHA]
+  tools/review-pr.sh handoff PR [--repo OWNER/REPO] [--previous-reviewed-sha SHA] [--re-review]
   tools/review-pr.sh post PR [--repo OWNER/REPO] --review-file PATH --confirm [--force]
 
 --review-file is either the review as JSON ({"commit_id": "<head sha>", "event": "COMMENT", "body": "...",
@@ -19,6 +19,9 @@ post refuses a review written for an older commit, because the merge gate reads 
 skips that check, for a review that really covers the head although its heading names another commit.
 --repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork).
 Reviews are always posted as COMMENT events. This tool does not make review judgments.
+--re-review is for a fix delta: the handoff fails unless an earlier review exists, then scopes the review to the
+commits since it. Without the flag a follow-up is detected the same way.
+A review whose heading names a newer commit than GitHub shows yet is retried for a few seconds before it is refused.
 For a follow-up, the handoff identifies the previous reviewed commit and limits
 the review scope to that delta while requiring the old blocking findings to be rechecked.
 EOF
@@ -48,12 +51,17 @@ case "$mode" in
     shift
     repo=
     previous=
+    re_review=false
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --repo)
           [ "$#" -ge 2 ] || fail "--repo requires OWNER/REPO"
           repo=$2
           shift 2
+          ;;
+        --re-review)
+          re_review=true
+          shift
           ;;
         --previous-reviewed-sha)
           [ "$#" -ge 2 ] || fail "--previous-reviewed-sha requires a commit hash"
@@ -79,6 +87,8 @@ case "$mode" in
       previous=$(printf '%s\n' "$reviews" | jq -r \
         '[.[][] | select(.state == "COMMENTED" and ((.body // "") | contains("Verdict:")) and ((.commit_id // "") != ""))][-1].commit_id // ""')
     fi
+    [ "$re_review" != true ] || [ -n "$previous" ] ||
+      fail "--re-review needs an earlier review with a Verdict line on PR $pr; run without --re-review for an initial review"
     printf '%s\n' "$pr_json"
     printf '\nThe review file needs the heading "## Independent review of %s" and the lines "Verdict: no blocking findings" (or "Verdict: blocking findings") and "Independent agent review: <who>".\n' "$head_sha"
     if [ -n "$previous" ] && [ "$previous" != "$head_sha" ]; then
@@ -133,8 +143,8 @@ case "$mode" in
           ;;
       esac
     done
-    [ "$confirm" = true ] || fail "posting a review requires --confirm"
-    [ -n "$review_file" ] || fail "--review-file is required"
+    [ "$confirm" = true ] || fail "posting a review requires --confirm; run: tools/review-pr.sh post $pr --repo ${repo:-OWNER/REPO} --review-file ${review_file:-PATH} --confirm"
+    [ -n "$review_file" ] || fail "--review-file is required; run: tools/review-pr.sh post $pr --repo ${repo:-OWNER/REPO} --review-file PATH --confirm"
     default_repo
     if [ "${review_file#/}" = "$review_file" ]; then
       review_file="$PWD/$review_file"
@@ -155,6 +165,15 @@ case "$mode" in
       missing="$missing a line \"Independent agent review: <who reviewed>, with no part in writing this change.\";"
     [ -z "$missing" ] || fail "the review needs$missing see the template in the review skill"
     head_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
+    # A push can take a few seconds to show on the pull request; wait for the head the review names.
+    named=$(printf '%s\n' "$review_text" | sed -n 's/^[[:space:]]*#*[[:space:]]*Independent review of `\{0,1\}\([0-9a-fA-F]\{7,40\}\).*/\1/p' | head -n 1 | tr 'A-F' 'a-f')
+    tries=0
+    while [ -n "$named" ] && [ "$force" != true ] && [ "$tries" -lt 3 ]; do
+      case "$head_sha" in "$named"*) break ;; esac
+      tries=$((tries + 1))
+      sleep 4
+      head_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
+    done
     # The merge gate reads the latest review, so a review written for an older commit and posted late would override a newer one.
     if [ "$force" != true ]; then
       if [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" = '{' ]; then

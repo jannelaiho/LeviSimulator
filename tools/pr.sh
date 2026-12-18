@@ -15,7 +15,10 @@ Usage:
 The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; --force runs it) and the affected E2E tests plus smoke once for the pull request.
 A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke.
---full-selection names the tests for changed files when test:affected returns FULL.
+--full-selection REGEX is needed only when test:affected answers FULL (the change touches something wide, such as the
+  harness, the sim step or the world pipeline, so no test list can be derived). REGEX matches E2E test names (for
+  example 'sanity|touch'); name the tests for the files you changed. The smoke and two-player tests are added.
+  The run stops in seconds with this message when FULL is answered and the option is missing.
 
 On a clean, committed head whose branch has an open pull request, a passing run comments a test:pr record there
 (the commit, its stable patch id and the E2E selection): the merge gate needs it. When the pull request already
@@ -134,7 +137,7 @@ sh "$root/tools/ensure-game-deps.sh"
 sh "$root/tools/sync-main.sh"
 selection=$(cd "$root/game" && sh tests/e2e/affected.sh "$base" | tail -n 1)
 if [ "$selection" = FULL ] && [ -z "$full_selection" ]; then
-  say 'test:pr: test:affected answered FULL; pass --full-selection with the tests for the changed files' >&2
+  say 'test:pr: test:affected answered FULL; pass --full-selection REGEX naming the E2E tests for the changed files (see tools/pr.sh --help)' >&2
   smoke=$(jq -r '.smoke | join("|")' "$root/game/tests/e2e/covers.json" 2>/dev/null) || smoke=
   [ -z "$smoke" ] || say "test:pr: if the change is small, the smoke set is a fair choice: --full-selection '$smoke'" >&2
   exit 2

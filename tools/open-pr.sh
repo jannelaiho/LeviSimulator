@@ -13,8 +13,9 @@ Usage:
     [--issue NUMBER]... [--relation closes|related] [--draft] [--no-rebase]
     [--base main] [--branch NAME] [--head-owner OWNER]
 
-Opening: --title and --body-file are required, and so is the issue: --issue, or a "Closes #N" line in the
-  body file.
+Opening: --title and --body-file are required, and so is the issue: --issue N, or a "Closes #N" line in the
+  body file. Every pull request must link an issue ("Closes #N", or "Related to #N" with --relation related);
+  file one with tools/create_issue.sh first if none exists.
 --repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork). Updating (the branch already has an open pull request): every option but --confirm may be left out.
   The branch is pushed; --title and --body-file replace the title and the description. A new description keeps
   the pull request's "Closes #N" / "Related to #N" lines unless it brings its own or --issue names others.
@@ -170,7 +171,7 @@ if [ -n "$body_file" ]; then
     [ -n "$refs" ] || [ -z "$existing" ] ||
       refs=$(printf '%s\n' "$existing" | jq -r '.body // ""' | tr -d '\r' | grep -Ei "$REF" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
   fi
-  [ -n "$refs" ] || fail "name the issue with --issue NUMBER (or a \"Closes #N\" line in the body); every pull request links one"
+  [ -n "$refs" ] || fail "every pull request must link an issue with \"Closes #N\": pass --issue NUMBER (or put the line in the body file); file one with tools/create_issue.sh if none exists"
   for n in $(printf '%s\n' "$refs" | grep -Eo '[0-9]+$'); do
     gh api "repos/$repo/issues/$n" --jq .number >/dev/null || fail "issue #$n does not exist in $repo"
   done

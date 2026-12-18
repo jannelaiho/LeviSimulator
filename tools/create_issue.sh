@@ -15,7 +15,7 @@ Usage:
 
 --assignee assigns the new issue (@me: the signed-in GitHub user), which moves it to In Progress on the board.
 
---project adds the issue to that GitHub Project; its configured workflows manage Status.
+--project adds the issue to that GitHub Project (a user or an organization may own it; it needs GraphQL, so it fails in cloud sessions: leave it out there); its configured workflows manage Status.
 EOF
 }
 
@@ -118,7 +118,8 @@ login=$(gh api user --jq .login)
 [[ "$assignee" != "@me" ]] || assignee=$login
 
 if [[ -n "$project" ]]; then
-  project_id=$(gh project view "$project_number" --owner "$project_owner" --format json --jq .id)
+  project_id=$(gh project view "$project_number" --owner "$project_owner" --format json --jq .id 2>&1) ||
+    fail "could not read project $project (${project_id:-no output}). Project calls use GraphQL, which is blocked in cloud sessions; run without --project there, or from a machine where gh project works"
   [[ -n "$project_id" && "$project_id" != null ]] || fail "could not find project $project"
 fi
 

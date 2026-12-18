@@ -135,167 +135,176 @@ const sat = (f: number, cap: number): number => {
   return Math.sign(f) * cap * (1 - 0.15 * k);
 };
 
-export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: CarTraits, inp: SimInput, w: SimWorld, dt: number): void {
+interface CarStep {
+  m: number;
+  Iz: number;
+  L: number;
+  a: number;
+  b: number;
+  cgH: number;
+  depth: number;
+  belly: number;
+  bog: number;
+  mu: number;
+  thr: number;
+  drive: number;
+  brakeDec: number;
+  hb: boolean;
+  gx: number;
+  gz: number;
+  h: number;
+  maxV: number;
+  r: number;
+  spinSum: number;
+  vl0: number;
+}
+
+const ST: CarStep = {
+  m: 0,
+  Iz: 0,
+  L: 0,
+  a: 0,
+  b: 0,
+  cgH: 0,
+  depth: 0,
+  belly: 0,
+  bog: 0,
+  mu: 0,
+  thr: 0,
+  drive: 0,
+  brakeDec: 0,
+  hb: false,
+  gx: 0,
+  gz: 0,
+  h: 0,
+  maxV: 0,
+  r: 0,
+  spinSum: 0,
+  vl0: 0,
+};
+
+function carSubstep(v: VehicleState, sp: CarSpecLike, tr: CarTraits, carAx: { id: number; ax: number }): void {
   const I = CAR_IN;
   const N = I.N;
-  let carAx = s.snowAx;
-  if (!carAx || carAx.id !== v.id) carAx = s.snowAx = { id: v.id, ax: 0 };
-  const m = MASS[v.kind] ?? 1500;
-  const Iz = (m * (sp.len * sp.len + sp.wid * sp.wid)) / 12;
-  const L = sp.wheelbase;
-  const a = L * (1 - tr.front),
-    b = L * tr.front;
-  const cgH = 0.45 + tr.clr;
-  const depth = I.depth;
-  const awd = tr.drive === 2;
-
-  const thr = inp.forward;
-  let wantSpin = 0;
-  const bog = Math.min(1, v.stuckT / 3);
-  const mu = MU[I.surface] * (1 - 0.5 * bog);
-  const snowM = 0.1 + 0.45 * depth;
-  const belly = depth > 0 ? Math.max(0, snowM - tr.clr) : 0;
-
-  let braking = false;
-  let drive = 0;
-  let brakeDec = 0;
-  let vl0 = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
-  const maxV = I.maxV;
-  if (thr > 0.1) {
-    if (vl0 < -0.4) {
-      brakeDec = sp.brake * BRAKE_MUL;
-      braking = true;
-    } else drive = m * sp.accel * thr * clamp(1 - vl0 / maxV, -1, 1);
-  } else if (thr < -0.1) {
-    if (vl0 > 0.4) {
-      brakeDec = sp.brake * BRAKE_MUL;
-      braking = true;
-    } else drive = -m * sp.accel * 0.7 * -thr * clamp(1 + vl0 / sp.maxRev, -1, 1);
-  }
-  const hb = I.handbrake;
-  if (hb) braking = true;
-  v.braking = braking;
-
-  const gx = G * N.y * N.x,
-    gz = G * N.y * N.z;
-  const h = dt / SUB;
-  let spinSum = 0;
-  let r = -(v.yawV ?? 0);
-  for (let k = 0; k < SUB; k++) {
-    const fx = -Math.sin(v.yaw),
-      fz = -Math.cos(v.yaw);
-    const rx = Math.cos(v.yaw),
-      rz = -Math.sin(v.yaw);
-    let vl = v.vx * fx + v.vz * fz;
-    let vs = v.vx * rx + v.vz * rz;
-    const spd = Math.hypot(vl, vs);
-    const gl = gx * fx + gz * fz;
-    const Wt = m * G * N.y;
-    let Nf = Wt * tr.front - (m * (carAx.ax - gl) * cgH) / L;
-    Nf = clamp(Nf, Wt * 0.2, Wt * 0.8);
-    const Nr = Wt - Nf;
-    const capF0 = mu * Nf,
-      capR0 = mu * Nr;
-    const beta = Math.abs(vl) > 3 ? Math.atan2(vs, Math.abs(vl)) : 0;
-    const over = Math.abs(beta) - 0.1;
-    const cut = !hb && over > 0 ? 1 - tr.assist * Math.min(1, over * 3) : 1;
-    const shF = tr.drive === 0 ? 1 : tr.drive === 1 ? 0 : 0.45;
-    const tcs = 1 + 0.9 * (1 - tr.assist);
-    let reqF = drive * cut * shF,
-      reqR = drive * cut * (1 - shF);
-    if (hb && tr.drive !== 0) reqR = 0;
-    let spinF = 0,
-      spinR = 0;
-    reqF = clamp(reqF, -capF0 * tcs, capF0 * tcs);
-    reqR = clamp(reqR, -capR0 * tcs, capR0 * tcs);
-    let Fxf = reqF,
-      Fxr = reqR;
-    if (Math.abs(reqF) > capF0) {
-      spinF = Math.abs(reqF) / capF0 - 1;
-      Fxf = Math.sign(reqF) * capF0 * (1 - 0.1 * Math.min(1, spinF * 2));
-    }
-    if (Math.abs(reqR) > capR0) {
-      spinR = Math.abs(reqR) / capR0 - 1;
-      Fxr = Math.sign(reqR) * capR0 * (1 - 0.1 * Math.min(1, spinR * 2));
-    }
-    spinSum += spinF + spinR;
-    let latF = spinF > 0 ? capF0 * Math.max(0.3, 0.75 - spinF) : Math.sqrt(Math.max(0, capF0 * capF0 - Fxf * Fxf));
-    let latR = spinR > 0 ? capR0 * Math.max(0.25, 0.7 - spinR) : Math.sqrt(Math.max(0, capR0 * capR0 - Fxr * Fxr));
-    let bDec = 0;
-    if (brakeDec > 0) {
-      bDec = Math.min(brakeDec, mu * G * N.y * 0.95);
-      const u = bDec / Math.max(0.01, mu * G * N.y);
-      const keep = Math.max(0.55, Math.sqrt(Math.max(0, 1 - u * u)));
-      latF *= keep;
-      latR *= keep;
-    }
-    if (hb) {
-      bDec += (mu * 0.8 * Nr) / m;
-      latR = capR0 * 0.22;
-    }
-    const delta = (I.steer * sp.steer) / (1 + Math.abs(vl) / 20);
-    const cd = Math.cos(delta),
-      sd = Math.sin(delta);
-    const vden = Math.max(spd, 4);
-    const cs = 9 * (sp.grip / 3.2);
-    const vyf = (vs + r * a) * cd - vl * sd;
-    const vyr = vs - r * b;
-    const Fyf = sat((-cs * Nf * vyf) / vden, latF);
-    const Fyr = sat((-cs * Nr * vyr) / vden, latR);
-    const Ffwd = Fxf * cd - Fyf * sd + Fxr;
-    let Frt = Fxf * sd + Fyf * cd + Fyr;
-    if (depth > 0) Frt -= m * (1.2 + 3 * belly) * depth * vs;
-    let Mz = a * (Fxf * sd + Fyf * cd) - b * Fyr;
-    if (!hb && tr.assist > 0 && over > 0) {
-      const rLim = (mu * G * 1.1) / Math.abs(vl);
-      const rT = clamp((vl * Math.tan(delta)) / L, -rLim, rLim);
-      Mz -= tr.assist * Math.min(1, over * 4) * 4 * Iz * (r - rT);
-    }
-    const ax = Ffwd / m,
-      ay = Frt / m;
-    let nvx = v.vx + (ax * fx + ay * rx) * h;
-    let nvz = v.vz + (ax * fz + ay * rz) * h;
-    const idle = spd < 0.3 && Math.abs(thr) < 0.1;
-    if (!(idle && Math.hypot(gx, gz) < mu * G * 0.8)) {
-      nvx += gx * h;
-      nvz += gz * h;
-    }
-    vl = nvx * fx + nvz * fz;
-    vs = nvx * rx + nvz * rz;
-    let res = 0.12 + 0.0009 * vl * vl + I.extraResist;
-    if (depth > 0) {
-      res += Math.sqrt(depth) * tr.plough * (0.65 + 0.04 * Math.abs(vl) + belly * (1.2 + 0.35 * Math.abs(vl))) + 0.9 * bog * depth;
-      if (thr < -0.1 && vl < 0) res *= 0.6;
-    }
-    const dec = (res + bDec) * h;
-    const vl1 = vl - Math.sign(vl) * Math.min(Math.abs(vl), dec);
-    carAx.ax = (vl1 - vl0) / h;
-    vl0 = vl1;
-    vl = vl1;
-    if (vl > maxV + 0.5) vl -= (vl - maxV) * Math.min(1, 2 * h);
-    r += (Mz / Iz) * h;
-    r = clamp(r, -5, 5);
-    if (spd < 0.05 && Math.abs(drive) < 1) r *= 0.5;
-    v.yaw -= r * h;
-    v.vx = fx * vl + rx * vs;
-    v.vz = fz * vl + rz * vs;
-    v.x += v.vx * h;
-    v.z += v.vz * h;
-  }
-  v.yawV = -r;
+  const { m, Iz, L, a, b, cgH, depth, belly, bog, mu, thr, drive, brakeDec, hb, gx, gz, h, maxV } = ST;
+  let r = ST.r;
+  let vl0 = ST.vl0;
   const fx = -Math.sin(v.yaw),
     fz = -Math.cos(v.yaw);
   const rx = Math.cos(v.yaw),
     rz = -Math.sin(v.yaw);
-  const vl = v.vx * fx + v.vz * fz,
-    vs = v.vx * rx + v.vz * rz;
-  v.drift = Math.abs(vs);
-  v.slip = Math.hypot(vl, vs) > 2 ? Math.atan2(vs, Math.abs(vl)) : 0;
-  wantSpin = spinSum / SUB;
-  const spinTarget = wantSpin > 0.02 ? Math.min(14, 2.5 + 9 * wantSpin) : 0;
-  v.wspin = (v.wspin ?? 0) + (spinTarget - (v.wspin ?? 0)) * Math.min(1, dt * (spinTarget > (v.wspin ?? 0) ? 10 : 4));
-  if (v.wspin < 0.05) v.wspin = 0;
+  let vl = v.vx * fx + v.vz * fz;
+  let vs = v.vx * rx + v.vz * rz;
+  const spd = Math.hypot(vl, vs);
+  const gl = gx * fx + gz * fz;
+  const Wt = m * G * N.y;
+  let Nf = Wt * tr.front - (m * (carAx.ax - gl) * cgH) / L;
+  Nf = clamp(Nf, Wt * 0.2, Wt * 0.8);
+  const Nr = Wt - Nf;
+  const capF0 = mu * Nf,
+    capR0 = mu * Nr;
+  const beta = Math.abs(vl) > 3 ? Math.atan2(vs, Math.abs(vl)) : 0;
+  const over = Math.abs(beta) - 0.1;
+  const cut = !hb && over > 0 ? 1 - tr.assist * Math.min(1, over * 3) : 1;
+  const shF = tr.drive === 0 ? 1 : tr.drive === 1 ? 0 : 0.45;
+  const tcs = 1 + 0.9 * (1 - tr.assist);
+  let reqF = drive * cut * shF,
+    reqR = drive * cut * (1 - shF);
+  if (hb && tr.drive !== 0) reqR = 0;
+  let spinF = 0,
+    spinR = 0;
+  reqF = clamp(reqF, -capF0 * tcs, capF0 * tcs);
+  reqR = clamp(reqR, -capR0 * tcs, capR0 * tcs);
+  let Fxf = reqF,
+    Fxr = reqR;
+  if (Math.abs(reqF) > capF0) {
+    spinF = Math.abs(reqF) / capF0 - 1;
+    Fxf = Math.sign(reqF) * capF0 * (1 - 0.1 * Math.min(1, spinF * 2));
+  }
+  if (Math.abs(reqR) > capR0) {
+    spinR = Math.abs(reqR) / capR0 - 1;
+    Fxr = Math.sign(reqR) * capR0 * (1 - 0.1 * Math.min(1, spinR * 2));
+  }
+  ST.spinSum += spinF + spinR;
+  let latF = spinF > 0 ? capF0 * Math.max(0.3, 0.75 - spinF) : Math.sqrt(Math.max(0, capF0 * capF0 - Fxf * Fxf));
+  let latR = spinR > 0 ? capR0 * Math.max(0.25, 0.7 - spinR) : Math.sqrt(Math.max(0, capR0 * capR0 - Fxr * Fxr));
+  let bDec = 0;
+  if (brakeDec > 0) {
+    bDec = Math.min(brakeDec, mu * G * N.y * 0.95);
+    const u = bDec / Math.max(0.01, mu * G * N.y);
+    const keep = Math.max(0.55, Math.sqrt(Math.max(0, 1 - u * u)));
+    latF *= keep;
+    latR *= keep;
+  }
+  if (hb) {
+    bDec += (mu * 0.8 * Nr) / m;
+    latR = capR0 * 0.22;
+  }
+  const delta = (I.steer * sp.steer) / (1 + Math.abs(vl) / 20);
+  const cd = Math.cos(delta),
+    sd = Math.sin(delta);
+  const vden = Math.max(spd, 4);
+  const cs = 9 * (sp.grip / 3.2);
+  const vyf = (vs + r * a) * cd - vl * sd;
+  const vyr = vs - r * b;
+  const Fyf = sat((-cs * Nf * vyf) / vden, latF);
+  const Fyr = sat((-cs * Nr * vyr) / vden, latR);
+  const Ffwd = Fxf * cd - Fyf * sd + Fxr;
+  let Frt = Fxf * sd + Fyf * cd + Fyr;
+  if (depth > 0) Frt -= m * (1.2 + 3 * belly) * depth * vs;
+  let Mz = a * (Fxf * sd + Fyf * cd) - b * Fyr;
+  if (!hb && tr.assist > 0 && over > 0) {
+    const rLim = (mu * G * 1.1) / Math.abs(vl);
+    const rT = clamp((vl * Math.tan(delta)) / L, -rLim, rLim);
+    Mz -= tr.assist * Math.min(1, over * 4) * 4 * Iz * (r - rT);
+  }
+  const ax = Ffwd / m,
+    ay = Frt / m;
+  let nvx = v.vx + (ax * fx + ay * rx) * h;
+  let nvz = v.vz + (ax * fz + ay * rz) * h;
+  const idle = spd < 0.3 && Math.abs(thr) < 0.1;
+  if (!(idle && Math.hypot(gx, gz) < mu * G * 0.8)) {
+    nvx += gx * h;
+    nvz += gz * h;
+  }
+  vl = nvx * fx + nvz * fz;
+  vs = nvx * rx + nvz * rz;
+  let res = 0.12 + 0.0009 * vl * vl + I.extraResist;
+  if (depth > 0) {
+    res += Math.sqrt(depth) * tr.plough * (0.65 + 0.04 * Math.abs(vl) + belly * (1.2 + 0.35 * Math.abs(vl))) + 0.9 * bog * depth;
+    if (thr < -0.1 && vl < 0) res *= 0.6;
+  }
+  const dec = (res + bDec) * h;
+  const vl1 = vl - Math.sign(vl) * Math.min(Math.abs(vl), dec);
+  carAx.ax = (vl1 - vl0) / h;
+  vl0 = vl1;
+  vl = vl1;
+  if (vl > maxV + 0.5) vl -= (vl - maxV) * Math.min(1, 2 * h);
+  r += (Mz / Iz) * h;
+  r = clamp(r, -5, 5);
+  if (spd < 0.05 && Math.abs(drive) < 1) r *= 0.5;
+  v.yaw -= r * h;
+  v.vx = fx * vl + rx * vs;
+  v.vz = fz * vl + rz * vs;
+  v.x += v.vx * h;
+  v.z += v.vz * h;
+  ST.r = r;
+  ST.vl0 = vl0;
+}
 
+function carStuck(
+  s: SimState,
+  v: VehicleState,
+  tr: CarTraits,
+  carAx: { id: number; ax: number },
+  braking: boolean,
+  wantSpin: number,
+  vl: number,
+  dt: number,
+): void {
+  const I = CAR_IN;
+  const { thr, depth } = ST;
+  const awd = tr.drive === 2;
   if (depth > 0 && Math.abs(thr) > 0.1 && !braking) {
     const rev = thr < 0;
     const load = depth * (awd ? 0.35 : 1) * (1.2 - 2.5 * tr.clr) + I.uphill * (awd ? 1.2 : 2.4) - 0.6;
@@ -332,4 +341,73 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
       v.rock = dir * dt;
     } else v.rock = rk + dir * dt;
   }
+}
+
+export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: CarTraits, inp: SimInput, w: SimWorld, dt: number): void {
+  const I = CAR_IN;
+  const N = I.N;
+  let carAx = s.snowAx;
+  if (!carAx || carAx.id !== v.id) carAx = s.snowAx = { id: v.id, ax: 0 };
+  const m = MASS[v.kind] ?? 1500;
+  const L = sp.wheelbase;
+  const depth = I.depth;
+  const thr = inp.forward;
+  const bog = Math.min(1, v.stuckT / 3);
+  const snowM = 0.1 + 0.45 * depth;
+  ST.m = m;
+  ST.Iz = (m * (sp.len * sp.len + sp.wid * sp.wid)) / 12;
+  ST.L = L;
+  ST.a = L * (1 - tr.front);
+  ST.b = L * tr.front;
+  ST.cgH = 0.45 + tr.clr;
+  ST.depth = depth;
+  ST.belly = depth > 0 ? Math.max(0, snowM - tr.clr) : 0;
+  ST.bog = bog;
+  ST.mu = MU[I.surface] * (1 - 0.5 * bog);
+  ST.thr = thr;
+  ST.maxV = I.maxV;
+  ST.hb = I.handbrake;
+  ST.gx = G * N.y * N.x;
+  ST.gz = G * N.y * N.z;
+  ST.h = dt / SUB;
+  ST.r = -(v.yawV ?? 0);
+  ST.spinSum = 0;
+  ST.vl0 = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
+  const braking = driveDemand(sp, I.maxV, thr) || I.handbrake;
+  v.braking = braking;
+  for (let k = 0; k < SUB; k++) carSubstep(v, sp, tr, carAx);
+  v.yawV = -ST.r;
+  const fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw);
+  const rx = Math.cos(v.yaw),
+    rz = -Math.sin(v.yaw);
+  const vl = v.vx * fx + v.vz * fz,
+    vs = v.vx * rx + v.vz * rz;
+  v.drift = Math.abs(vs);
+  v.slip = Math.hypot(vl, vs) > 2 ? Math.atan2(vs, Math.abs(vl)) : 0;
+  const wantSpin = ST.spinSum / SUB;
+  const spinTarget = wantSpin > 0.02 ? Math.min(14, 2.5 + 9 * wantSpin) : 0;
+  v.wspin = (v.wspin ?? 0) + (spinTarget - (v.wspin ?? 0)) * Math.min(1, dt * (spinTarget > (v.wspin ?? 0) ? 10 : 4));
+  if (v.wspin < 0.05) v.wspin = 0;
+  carStuck(s, v, tr, carAx, braking, wantSpin, vl, dt);
+}
+
+function driveDemand(sp: CarSpecLike, maxV: number, thr: number): boolean {
+  const m = ST.m;
+  const vl0 = ST.vl0;
+  let braking = false;
+  ST.drive = 0;
+  ST.brakeDec = 0;
+  if (thr > 0.1) {
+    if (vl0 < -0.4) {
+      ST.brakeDec = sp.brake * BRAKE_MUL;
+      braking = true;
+    } else ST.drive = m * sp.accel * thr * clamp(1 - vl0 / maxV, -1, 1);
+  } else if (thr < -0.1) {
+    if (vl0 > 0.4) {
+      ST.brakeDec = sp.brake * BRAKE_MUL;
+      braking = true;
+    } else ST.drive = -m * sp.accel * 0.7 * -thr * clamp(1 + vl0 / sp.maxRev, -1, 1);
+  }
+  return braking;
 }

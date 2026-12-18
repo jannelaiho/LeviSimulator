@@ -111,6 +111,16 @@ const fresh = (money = 5000) => {
 {
   const ids = new Set(g.CABINS.map((c) => c.id));
   ok(ids.size === g.CABINS.length, "cabin ids are unique");
+  ok(
+    JSON.stringify(g.CABINS.map((c) => [c.id, c.building])) ===
+      JSON.stringify([
+        ["cabin1", "b392940310"],
+        ["cabin2", "b392940309"],
+        ["cabin3", "b392940306"],
+        ["cabin4", "b392980090"],
+      ]),
+    "saved cabin ids still map to the same buildings",
+  );
   const world = JSON.parse(readFileSync(join(root, "public/world/features.json"), "utf8"));
   const cabins = new Set(world.buildings.filter((b) => b.kind === "cabin" && !b.venueId).map((b) => b.id));
   ok(

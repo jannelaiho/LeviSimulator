@@ -30,6 +30,56 @@ function buildCabinet(): { group: THREE.Group; lamp: THREE.MeshBasicMaterial } {
   return { group, lamp };
 }
 
+export default defineFeature("fusebox", {
+  after: ["events", "popups", "net", "quests"],
+  mount(ctx) {
+    const st = createState(ctx);
+    installFrame(st);
+    installNet(st);
+    installAction(st);
+    const handle = {
+      get fixed() {
+        return st.state.fixed;
+      },
+      get wrong() {
+        return st.state.wrong;
+      },
+      force(x: number, z: number) {
+        const now = st.ctx.state().time;
+        st.state.fixed = "";
+        st.state.wrong = 0;
+        st.lockUntil = 0;
+        st.forced = {
+          id: `debug:blackout:${Math.round(now)}`,
+          kind: "blackout",
+          icon: "🔌",
+          title: "",
+          place: "",
+          blurb: "",
+          x: x - OFFSET[0],
+          z: z - OFFSET[1],
+          start: now - 1,
+          end: now + 180,
+          announce: -1,
+          surprise: true,
+        };
+        st.lastMinute = -1;
+      },
+    };
+    ctx.debug("fusebox", handle);
+    ctx.onDispose(() => {
+      hide(st);
+      ctx.scene.remove(st.group);
+      st.group.traverse((m) => {
+        const mesh = m as THREE.Mesh;
+        mesh.geometry?.dispose();
+        (mesh.material as THREE.Material | undefined)?.dispose();
+      });
+    });
+    return handle;
+  },
+});
+
 type Sim = ReturnType<AppContext["state"]>;
 type FuseSt = ReturnType<typeof createState>;
 
@@ -203,53 +253,3 @@ function installAction(st: FuseSt): void {
     }),
   );
 }
-
-export default defineFeature("fusebox", {
-  after: ["events", "popups", "net", "quests"],
-  mount(ctx) {
-    const st = createState(ctx);
-    installFrame(st);
-    installNet(st);
-    installAction(st);
-    const handle = {
-      get fixed() {
-        return st.state.fixed;
-      },
-      get wrong() {
-        return st.state.wrong;
-      },
-      force(x: number, z: number) {
-        const now = st.ctx.state().time;
-        st.state.fixed = "";
-        st.state.wrong = 0;
-        st.lockUntil = 0;
-        st.forced = {
-          id: `debug:blackout:${Math.round(now)}`,
-          kind: "blackout",
-          icon: "🔌",
-          title: "",
-          place: "",
-          blurb: "",
-          x: x - OFFSET[0],
-          z: z - OFFSET[1],
-          start: now - 1,
-          end: now + 180,
-          announce: -1,
-          surprise: true,
-        };
-        st.lastMinute = -1;
-      },
-    };
-    ctx.debug("fusebox", handle);
-    ctx.onDispose(() => {
-      hide(st);
-      ctx.scene.remove(st.group);
-      st.group.traverse((m) => {
-        const mesh = m as THREE.Mesh;
-        mesh.geometry?.dispose();
-        (mesh.material as THREE.Material | undefined)?.dispose();
-      });
-    });
-    return handle;
-  },
-});

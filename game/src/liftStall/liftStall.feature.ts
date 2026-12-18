@@ -4,7 +4,7 @@ import { PRIORITY, registerAction } from "../player/actions";
 import { buildTourist } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
 import type { SimState } from "../sim";
-import { AHEAD_M, HOLD_S, LINES, PANIC_PER_S, START_PANIC, crossed, dayOf, stallAt, stalls, talk, tip } from "./rules";
+import { AHEAD_M, HOLD_S, MIN_GAP_S, LINES, PANIC_PER_S, START_PANIC, crossed, dayOf, stallAt, stalls, talk, tip } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -35,7 +35,8 @@ export default defineFeature("liftStall", {
     let lastState: SimState | null = null;
     const at = new THREE.Vector3();
 
-    const riderSpot = (s: SimState, ahead: number) => {
+    const spot = { x: 0, y: 0, z: 0, yaw: 0 };
+    const riderSpot = (s: SimState, ahead: number): typeof spot | null => {
       const path = s.player.liftId ? ctx.simWorld.liftPath(s.player.liftId) : null;
       if (!path) return null;
       const d = Math.min(path.total - 1, s.player.liftS + ahead);
@@ -45,7 +46,11 @@ export default defineFeature("liftStall", {
       const b = path.points[i + 1];
       const len = path.cum[i + 1] - path.cum[i] || 1;
       const f = Math.min(1, Math.max(0, (d - path.cum[i]) / len));
-      return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - 2.5, z: a.z + (b.z - a.z) * f, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+      spot.x = a.x + (b.x - a.x) * f;
+      spot.y = a.y + (b.y - a.y) * f - 2.5;
+      spot.z = a.z + (b.z - a.z) * f;
+      spot.yaw = Math.atan2(b.x - a.x, b.z - a.z);
+      return spot;
     };
 
     const stop = (s: SimState) => {
@@ -77,7 +82,7 @@ export default defineFeature("liftStall", {
         s.liftStall = true;
         panic = START_PANIC;
         left = HOLD_S;
-        lastTalk = clock;
+        lastTalk = clock - MIN_GAP_S;
         moan = 6;
         ctx.toast(LINES.stop, "info");
       }
@@ -88,8 +93,8 @@ export default defineFeature("liftStall", {
       }
       panic = Math.min(100, panic + PANIC_PER_S * f.dt);
       left -= f.dt;
-      const spot = riderSpot(s, AHEAD_M);
-      if (spot) {
+      const sp = riderSpot(s, AHEAD_M);
+      if (sp) {
         rider.visible = true;
         const shake = (panic / 100) * 0.12;
         rider.position.set(spot.x, spot.y, spot.z);
@@ -123,10 +128,10 @@ export default defineFeature("liftStall", {
           lastTalk = clock;
           const before = panic;
           panic = talk(panic, since);
-          const spot = riderSpot(s, AHEAD_M);
-          if (spot) {
+          const sp = riderSpot(s, AHEAD_M);
+          if (sp) {
             const line = panic > before ? LINES.rush : LINES.talk[Math.floor(Math.random() * LINES.talk.length)];
-            ctx.npcs.bubbles.say(line, at.set(spot.x, spot.y + 2.2, spot.z), { who: "You" });
+            ctx.npcs.bubbles.say(line, at.set(sp.x, sp.y + 2.2, sp.z), { who: "You" });
           }
           if (panic < 20 && before >= 20) ctx.toast(LINES.calmed, "info");
         },

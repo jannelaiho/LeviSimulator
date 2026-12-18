@@ -144,7 +144,7 @@ export class WallDrifts {
       const p = run[i];
       for (let j = 0; j < cols; j++) {
         const [fd, fh] = PROF[j];
-        const wob = j > 0 && j < cols - 1 ? 1 + 0.12 * Math.sin(i * 0.9 + j * 2.1 + p.x * 0.7) : 1;
+        const wob = j > 0 && j < cols - 1 ? 1 + 0.12 * Math.sin(i * 0.9 + p.x * 0.7) : 1;
         const x = p.x + nx * p.d * fd * wob,
           z = p.z + nz * p.d * fd * wob;
         pos.push(x, hf.heightAt(x, z) + p.h * fh * (1 + 0.1 * Math.sin(i * 0.53 + j * 1.3)) - 0.04, z);

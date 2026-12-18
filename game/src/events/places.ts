@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { featureAnchor } from "../place/anchors";
 import { apresVenue, VILLAGE_SQUARE } from "../sim/hopSpots";
 import type { Pt, VenueData, World } from "../types";
 import { iceField, pointInPoly, shoreDist, thicknessAt } from "../sim/iceField";
@@ -94,7 +95,7 @@ type Kicker = Places["kicker"];
 type Derby = Places["derby"];
 
 function buildSlalom(w: World, front: SpawnPt): Slalom {
-  const sp = nearPiste(w, "piste1378406777", front.x, front.z, 200);
+  const sp = nearPiste(w, featureAnchor("event.piste.start"), front.x, front.z, 200);
   const sPath = new Path(sp.pts);
   const gates: Gate[] = [];
   const o = [0, 0, 0, 0];
@@ -206,7 +207,7 @@ function nearVillageDoors(f: World["features"], village: SpawnPt, kinds: string[
 }
 
 function buildKicker(w: World, front: SpawnPt): Kicker {
-  const kp = nearPiste(w, "piste1378406771", front.x, front.z, 250);
+  const kp = nearPiste(w, featureAnchor("event.piste.kids"), front.x, front.z, 250);
   const kPath = new Path(kp.pts);
   const grade = (s0: number, s1: number) => {
     const a = kPath.at(s0),
@@ -339,7 +340,7 @@ export function buildPlaces(w: World): Places {
   const front = f.spawns.find((s) => s.id === "frontslope") ?? { x: -1415, z: -1593 };
   const venue = (re: RegExp, kind?: string) => f.venues.find((v) => re.test(v.name) && (!kind || v.kind === kind)) ?? null;
 
-  const tp = nearPiste(w, "piste33513164", front.x, front.z, 400);
+  const tp = nearPiste(w, featureAnchor("event.piste.top"), front.x, front.z, 400);
   const torchPath = new Path(tp.pts);
   const tb = tp.pts[tp.pts.length - 1];
   const slalom = buildSlalom(w, front);

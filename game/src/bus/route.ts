@@ -1,3 +1,4 @@
+import { featureAnchor } from "../place/anchors";
 import type { Pt, RoadData } from "../types";
 
 export interface BusStop {
@@ -43,22 +44,22 @@ interface Via {
 }
 
 const PLAN: Via[] = [
-  { road: "r23447653", x: -1410, z: -1687 },
-  { road: "r50918622", x: -1544, z: -1866 },
-  { road: "r10743837", x: -1419, z: -2448, turn: true },
-  { road: "r23447703", x: -1400, z: -2093 },
-  { road: "r396584953", x: -1200, z: -2021 },
-  { road: "r122085210", x: -623, z: -2393, turn: true },
-  { road: "r23447703", x: -1400, z: -2093 },
-  { road: "r50918622", x: -1544, z: -1866 },
-  { road: "r27705245", x: -1628, z: -1950 },
-  { road: "r121858445", x: -1872, z: -2718, turn: true },
-  { road: "r25444529", x: -1759, z: -2469 },
-  { road: "r25444529", x: -1835, z: -2300 },
-  { road: "r41423613", x: -1905, z: -1727, turn: true },
-  { road: "r119432522", x: -1884, z: -1355, turn: true },
-  { road: "r23447653", x: -1410, z: -1687 },
-  { road: "r122084741", x: -1239, z: -1747, turn: true },
+  { road: featureAnchor("bus.road1"), x: -1410, z: -1687 },
+  { road: featureAnchor("bus.road2"), x: -1544, z: -1866 },
+  { road: featureAnchor("bus.road3"), x: -1419, z: -2448, turn: true },
+  { road: featureAnchor("bus.road4"), x: -1400, z: -2093 },
+  { road: featureAnchor("bus.road5"), x: -1200, z: -2021 },
+  { road: featureAnchor("bus.road6"), x: -623, z: -2393, turn: true },
+  { road: featureAnchor("bus.road4"), x: -1400, z: -2093 },
+  { road: featureAnchor("bus.road2"), x: -1544, z: -1866 },
+  { road: featureAnchor("bus.road7"), x: -1628, z: -1950 },
+  { road: featureAnchor("bus.road8"), x: -1872, z: -2718, turn: true },
+  { road: featureAnchor("bus.road9"), x: -1759, z: -2469 },
+  { road: featureAnchor("bus.road9"), x: -1835, z: -2300 },
+  { road: featureAnchor("bus.road10"), x: -1905, z: -1727, turn: true },
+  { road: featureAnchor("bus.road11"), x: -1884, z: -1355, turn: true },
+  { road: featureAnchor("bus.road1"), x: -1410, z: -1687 },
+  { road: featureAnchor("bus.road12"), x: -1239, z: -1747, turn: true },
 ];
 
 interface G {

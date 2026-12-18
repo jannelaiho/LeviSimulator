@@ -13,7 +13,7 @@ const OUT_MODES = new Set(["walk", "ski", "drive"]);
 export default defineFeature(
   "yetiShare",
   YETI_SHARE_ENABLED && {
-    after: ["yeti", "net"],
+    after: ["yeti", "net", "quests"],
     mount(ctx) {
       const net = ctx.get("net");
       const yeti = ctx.get("yeti");

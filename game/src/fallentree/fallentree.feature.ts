@@ -6,6 +6,7 @@ import type { SimState } from "../sim";
 import { hash01 } from "../npc/rng";
 import { seedT, type Happening } from "../events/schedule";
 import { TreeJob } from "./job";
+import { TREE_QID } from "./proto";
 import { blockers, bonus, fee, REACH, sawPhase, TRUNK, trunkDistance, trunkEnds } from "./rules";
 
 declare module "../features/context" {
@@ -14,7 +15,6 @@ declare module "../features/context" {
   }
 }
 
-export const TREE_QID = "treefall";
 const CLAIMED_KEY = "levi.fallentree.claimed";
 const MINE_KEY = "levi.fallentree.mine";
 export const TREE_LINE = (eur: number) => `🌲 The road is open again. The drivers chip in €${eur} for the sawing.`;
@@ -176,7 +176,7 @@ export class FallenTree {
     this.blade.rotation.x = stuck ? 0.4 : 0;
   }
 
-  receive(from: number, op: string, data: unknown[]): void {
+  receive(from: string, op: string, data: unknown[]): void {
     if (op !== "prog" || !this.job || data.length < 2) return;
     if (this.job.receive(from, Number(data[0]), Number(data[1]))) this.refresh();
   }
@@ -308,7 +308,7 @@ export default defineFeature("fallenTree", {
     const prevQ = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
       if (qid !== TREE_QID) return prevQ?.(id, nick, op, qid, data);
-      if (id !== net.selfId) tree.receive(id, op, data);
+      if (id !== net.selfId) tree.receive(nick, op, data);
     };
     ctx.onFrame("afterNpcs", (f) => {
       if (f.paused || !f.playing) return;

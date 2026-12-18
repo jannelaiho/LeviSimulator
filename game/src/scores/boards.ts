@@ -171,6 +171,17 @@ export const BOARDS: BoardDef[] = [
     how: "Take the dare at the public sauna's ice hole. Breathe out on the cue.",
   },
   {
+    id: "town.iceslalom",
+    group: "Village",
+    title: "Ice slalom, fastest run",
+    unit: "s",
+    best: "min",
+    min: 6,
+    max: 90,
+    digits: 2,
+    how: "On a marked day, take a snowmobile or kicksled through every cone gate on the frozen lake, in order.",
+  },
+  {
     id: "town.crawl",
     group: "Village",
     title: "Bar crawl, bars in one night",

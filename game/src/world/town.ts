@@ -996,7 +996,7 @@ export class Town {
         let prev: [number, number, number][] | null = null;
         for (let k = 0; k <= n; k++) {
           const u = k / n;
-          const end = k === 0 || k === n ? (n === 1 ? 0.85 : 0.35) : 1;
+          const end = k === 0 || k === n ? (n === 1 ? 1 : 0.35) : 1;
           const wob = 1 + 0.18 * Math.sin(p0x * 0.9 + p0z * 0.7 + k * 1.9);
           const px = p0x + (p1x - p0x) * u,
             pz = p0z + (p1z - p0z) * u;

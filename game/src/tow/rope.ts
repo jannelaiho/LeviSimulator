@@ -8,10 +8,10 @@ export const ROPE_SNAP = 11;
 /** the hook sits this far behind the snowmobile's centre */
 export const HOOK_BACK = 0.9;
 /** the piste groomer is a much longer machine, its hitch is further back */
-export const SNOWCAT_HOOK_BACK = 3;
+export const SNOWCAT_HOOK_BACK = 3.8;
 /** a groomer crawls: rope slips and grabs are judged against these instead of the snowmobile's limits (m/s) */
 export const SNOWCAT_GRAB_MAX_SPEED = 4;
-export const SNOWCAT_TOW_MAX_SPEED = 9;
+export const SNOWCAT_TOW_MAX_SPEED = 7;
 
 /** vehicle kinds with a tow rope: the snowcat only while TOW_SNOWCAT_ENABLED */
 export const towableKind = (kind: string, snowcat: boolean): boolean => kind === "snowmobile" || (snowcat && kind === "snowcat");

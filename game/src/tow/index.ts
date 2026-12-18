@@ -41,6 +41,8 @@ export class Tow {
   private readonly ropes: THREE.Line[] = [];
   private readonly ends: Float32Array[] = [];
   private loadT = 0;
+  /** the driver's own vehicle kind, refreshed with the load count: a per-frame lookup would allocate */
+  private ownKind = "snowmobile";
 
   constructor(
     scene: THREE.Scene,
@@ -168,6 +170,7 @@ export class Tow {
     this.loadT -= dt;
     if (this.loadT > 0) return;
     this.loadT = 0.25;
+    this.ownKind = currentVehicle(this.getState())?.kind ?? "snowmobile";
     const self = this.net.selfId;
     towLoad.riders = self >= 0 && this.net.client.isOnline ? this.towedBy(self) : 0;
   }
@@ -189,7 +192,7 @@ export class Tow {
         const e = this.ends[n];
         if (d === self) {
           if (!drive) continue;
-          hookOf(p.x, p.z, p.yaw, this.hook, hookBack(currentVehicle(s)?.kind ?? "snowmobile"));
+          hookOf(p.x, p.z, p.yaw, this.hook, hookBack(this.ownKind));
           e[0] = this.hook.x;
           e[1] = p.y + 0.5;
           e[2] = this.hook.z;

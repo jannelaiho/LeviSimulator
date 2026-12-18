@@ -2,7 +2,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
-import { GPU_ARGS, SLACK, SOFTWARE, SLOW, neutralQuery, realErrors, skipIntro, startNew, until, waitTitle, watchErrors, worldTo } from "./lib.mjs";
+import {
+  GPU_ARGS,
+  SLACK,
+  SOFTWARE,
+  SLOW,
+  neutralQuery,
+  realErrors,
+  skipIntro,
+  startNew,
+  suppressDraws,
+  until,
+  waitTitle,
+  watchErrors,
+  worldTo,
+} from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const pos = [];
@@ -107,29 +121,7 @@ try {
   page.setDefaultTimeout(120000 * SLOW);
   // the quality setting, since automatic picks the low tier on software WebGL
   if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
-  // software WebGL spends ~90% of a frame drawing, which starves clicks: draw only the frames the picture or measure needs
-  if (SOFTWARE && !opt.perf && !opt.roots)
-    await page.addInitScript(() => {
-      let gfx;
-      window.__e2eDraw = 0;
-      Object.defineProperty(window, "__gfx", {
-        configurable: true,
-        get: () => gfx,
-        set(v) {
-          gfx = v;
-          if (v.renderer) v.renderer.compileAsync = undefined;
-          const render = v.render.bind(v);
-          v.render = (scene, camera, outdoor) => {
-            if (window.__e2eDraw > 0) {
-              window.__e2eDraw--;
-              return render(scene, camera, outdoor);
-            }
-            if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
-            if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
-          };
-        },
-      });
-    });
+  if (!opt.perf && !opt.roots) await suppressDraws(page);
   const query = `${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
   await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);

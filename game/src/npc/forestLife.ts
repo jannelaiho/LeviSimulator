@@ -936,7 +936,9 @@ export class ForestLife {
   /** src/npcshare: the player who took my shared animal over shot at it, so mine runs or flies off */
   spook(b: Body): void {
     const a = this.animals.find((q) => q.body === b);
-    if (a?.active && a.state !== "dead" && this.lastCtx) this.scare(a);
+    if (!a?.active || a.state === "dead") return;
+    a.amb = false;
+    if (this.lastCtx) this.scare(a);
   }
   /** a hit on the copy of another player's animal makes it mine here: it takes the strike, and its keeper is told */
   private adoptMirror(i: number): Animal | null {

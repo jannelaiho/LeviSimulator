@@ -700,6 +700,7 @@ export class NpcShare {
           if (Math.hypot(b.x - e[2] / 100, b.z - e[4] / 100) < ANIMAL_TAKE_R) this.d.npcs.forest.spook(b);
           return;
         }
+        if (e[6] === 255) continue;
         if (o.slot !== slot || (o.kind !== NPC_KIND.walker && o.held < 0)) continue;
         if (b.fight || (b as Ped).soc || Math.hypot(b.x - e[2] / 100, b.z - e[4] / 100) > TAKE_R) return;
         this.owned.delete(b);

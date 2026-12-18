@@ -849,7 +849,7 @@ function beanieGeo(): THREE.BufferGeometry {
   const dp = domeGeo.getAttribute("position");
   for (let i = 0; i < dp.count; i++) {
     const h = dp.getY(i) / 0.113;
-    dp.setZ(i, dp.getZ(i) + 0.03 * h * h);
+    dp.setZ(i, dp.getZ(i) + 0.012 * h * h);
     dp.setY(i, dp.getY(i) * (1 + 0.14 * h));
   }
   domeGeo.computeVertexNormals();

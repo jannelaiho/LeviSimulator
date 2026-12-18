@@ -6,8 +6,8 @@ usage() {
 Prepare an independent-review handoff or post a review written by the reviewer.
 
 Usage:
-  tools/review-pr.sh handoff PR --repo OWNER/REPO [--previous-reviewed-sha SHA]
-  tools/review-pr.sh post PR --repo OWNER/REPO --review-file PATH --confirm [--force]
+  tools/review-pr.sh handoff PR [--repo OWNER/REPO] [--previous-reviewed-sha SHA]
+  tools/review-pr.sh post PR [--repo OWNER/REPO] --review-file PATH --confirm [--force]
 
 --review-file is either the review as JSON ({"commit_id": "<head sha>", "event": "COMMENT", "body": "...",
 "comments": [...]}, for findings on lines) or just the summary as Markdown, which is posted as a COMMENT on the
@@ -17,6 +17,7 @@ The review must carry the lines "Verdict: no blocking findings" (or "Verdict: bl
 The heading "## Independent review of <hash>" must name the pull request's current head (7 or more hex digits);
 post refuses a review written for an older commit, because the merge gate reads the latest review. --force
 skips that check, for a review that really covers the head although its heading names another commit.
+--repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork).
 Reviews are always posted as COMMENT events. This tool does not make review judgments.
 For a follow-up, the handoff identifies the previous reviewed commit and limits
 the review scope to that delta while requiring the old blocking findings to be rechecked.
@@ -26,6 +27,11 @@ EOF
 fail() {
   printf 'review-pr: %s\n' "$*" >&2
   exit 2
+}
+
+default_repo() {
+  [ -n "$repo" ] || repo=$(sh "$(dirname "$0")/role.sh" --print-repo 2>/dev/null) || repo=
+  case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO (it could not be read from the git remotes)" ;; esac
 }
 
 mode=${1-}
@@ -59,7 +65,7 @@ case "$mode" in
           ;;
       esac
     done
-    case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
+    default_repo
     # The file list of a large pull request overflows the argument limit, so jq reads it from a file.
     files_file=$(mktemp)
     trap 'rm -f "$files_file"' EXIT
@@ -74,6 +80,7 @@ case "$mode" in
         '[.[][] | select(.state == "COMMENTED" and ((.body // "") | contains("Verdict:")) and ((.commit_id // "") != ""))][-1].commit_id // ""')
     fi
     printf '%s\n' "$pr_json"
+    printf '\nThe review file needs the heading "## Independent review of %s" and the lines "Verdict: no blocking findings" (or "Verdict: blocking findings") and "Independent agent review: <who>".\n' "$head_sha"
     if [ -n "$previous" ] && [ "$previous" != "$head_sha" ]; then
       printf '\nFollow-up review after %s.\n' "$previous"
       printf 'Review `git diff %s %s` and recheck every unresolved blocking finding.\n' \
@@ -128,7 +135,7 @@ case "$mode" in
     done
     [ "$confirm" = true ] || fail "posting a review requires --confirm"
     [ -n "$review_file" ] || fail "--review-file is required"
-    case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
+    default_repo
     if [ "${review_file#/}" = "$review_file" ]; then
       review_file="$PWD/$review_file"
     fi

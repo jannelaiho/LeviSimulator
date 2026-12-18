@@ -52,8 +52,9 @@ Every model call re-reads the whole context, so the number of calls drives cost 
   `claude/…` branch uses that branch; its commits and pull request title carry the type.
 - Use a git worktree when other work is going on in the same checkout. Finished work is committed and pushed, never
   left uncommitted in a working tree.
-- The pull request helpers take the canonical target repository explicitly (`--repo`, and `--head-owner` for a fork),
-  so a contributor can push from a fork without targeting the fork's `main`.
+- The pull request helpers (`open-pr.sh`, `review-pr.sh`) default `--repo` to the canonical repository
+  (`tools/role.sh --print-repo`: the upstream when the checkout is a fork); `--head-owner` names the fork owner, so a
+  contributor can push from a fork without targeting the fork's `main`.
 
 ## Commits
 

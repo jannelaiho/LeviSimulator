@@ -19,6 +19,7 @@ cat >"$tmp/bin/gh" <<'MOCK'
 case "$*" in
   'api user --jq .login') echo me ;;
   'api repos/o/r/pulls?state=open&head=me:feature&base=main --jq .[0] // empty') [ -z "${EXISTING:-}" ] || printf '%s\n' "$EXISTING" | sed "s/HEADSHA/$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)/" ;;
+  'api repos/{owner}/{repo} --jq '*) echo o/r ;;
   'api repos/o/r --jq .clone_url') echo "$REMOTE" ;;
   'api repos/o/r/issues/'*' --jq .number') echo 7 ;;
   'api repos/o/r/pulls -f title='*) for a; do case $a in body=@*) cp "${a#body=@}" "$POSTED" ;; esac; done; echo created ;;
@@ -41,6 +42,8 @@ run 2 --title 'feat: a change' --body-file "$tmp/body.md"
 grep -Fq -- '--issue NUMBER' "$tmp/out"
 
 run 0 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+"$root/tools/open-pr.sh" --confirm --title 'feat: a change' --body-file "$tmp/body.md" --issue 7 >"$tmp/out" 2>&1 ||
+  { cat "$tmp/out" >&2; echo 'FAIL open-pr without --repo' >&2; exit 1; }
 [[ $(sed -n 4p "$POSTED") = 'Closes #7' && $(sed -n 1p "$POSTED") = '<!-- claude-projects-attribution: {} -->' ]] ||
   { cat "$POSTED" >&2; echo 'FAIL the issue line is not right below the attribution' >&2; exit 1; }
 [[ $(git rev-parse origin/feature 2>/dev/null || git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]]

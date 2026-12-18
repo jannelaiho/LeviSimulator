@@ -2,7 +2,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
-import { GPU_ARGS, SLACK, SLOW, neutralQuery, realErrors, skipIntro, startNew, suppressDraws, until, waitTitle, watchErrors, worldTo } from "./lib.mjs";
+import {
+  GPU_ARGS,
+  SLACK,
+  SLOW,
+  SOFTWARE,
+  neutralQuery,
+  realErrors,
+  skipIntro,
+  startNew,
+  suppressDraws,
+  until,
+  waitTitle,
+  watchErrors,
+  worldTo,
+} from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const pos = [];

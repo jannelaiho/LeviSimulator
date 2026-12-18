@@ -865,8 +865,12 @@ export class Forest {
   cc = mix(cc, vec3(0.06, 0.12, 0.08), bare * 0.75);
   float snowTone = 0.96 + 0.12 * smoothstep(0.18, 0.9, patchy);
   cc = mix(cc, cc * vec3(0.94, 1.0, 1.06) * snowTone, snowy * (1.0 - bare));
-  cc *= mix(vec3(1.0), vec3(1.2, 1.75, 1.3), uFill * (1.0 - snowy) * step(color.b, 0.2) * step(color.r * 1.1, color.g));
-  vColor.rgb = cc * mix(ic, vec3(il), snowy * (1.0 - bare));
+  float cool = max(color.g, color.b);
+  float foliage = (1.0 - snowy) * step(color.r * 1.5, cool) * smoothstep(0.006, 0.02, cool);
+  float rime = foliage * uSnowCover * clamp((0.5 + 0.3 * smoothstep(250.0, 470.0, instanceMatrix[3].y)) * (0.85 + 0.3 * load) * (0.8 + 0.5 * position.y), 0.0, 0.96);
+  cc = mix(cc, vec3(0.76, 0.8, 0.95) * (0.86 + 0.14 * patchy), rime);
+  cc *= mix(vec3(1.0), vec3(1.2, 1.75, 1.3), uFill * (1.0 - snowy) * (1.0 - rime) * step(color.b, 0.2) * step(color.r * 1.1, color.g));
+  vColor.rgb = cc * mix(ic, vec3(il), max(snowy * (1.0 - bare), smoothstep(0.0, 0.3, rime)));
 }
 #endif`,
         )

@@ -597,24 +597,30 @@ export function skiPose(p: Pose, lean: number, tuck: number, plough: number, slo
   return p;
 }
 
-export function boardPose(p: Pose, edge: number, slopePitch: number, t: number, seed: number): Pose {
+export function boardPose(p: Pose, edge: number, slopePitch: number, t: number, seed: number, tuck = 0, speed = 0): Pose {
   resetPose(p);
+  edge = Number.isFinite(edge) ? Math.max(-0.7, Math.min(0.7, edge)) : 0;
+  tuck = Number.isFinite(tuck) ? clamp01(tuck) : 0;
+  speed = Number.isFinite(speed) ? clamp01(speed / 18) : 0;
+  const load = smooth(clamp01(Math.abs(edge) / 0.5));
+  const flex = 0.65 + speed * 0.1 + tuck * 0.5 + load * 0.12 + Math.sin(t * 2.1 + seed) * 0.025;
   p.board = true;
   p.rootY = 0.06;
   p.legOutL = p.legOutR = 0.24;
-  p.hipL = p.hipR = 0.35;
-  p.kneeL = p.kneeR = 0.65;
-  p.crouch = 0.12;
-  p.rootPitch = -edge * 0.28 + slopePitch * 0;
-  p.torsoPitch = 0.15 + Math.max(0, edge) * 0.25;
+  p.hipL = p.hipR = flex * 0.54;
+  p.kneeL = p.kneeR = flex;
+  p.crouch = 0.12 + tuck * 0.1 + load * 0.03;
+  p.rootPitch = -edge * 0.5 + slopePitch * 0;
+  p.torsoPitch = 0.15 + Math.max(0, edge) * 0.25 + tuck * 0.35 + speed * 0.08;
   p.torsoYaw = 0.5;
   p.headYaw = 0.95;
-  p.shL = 0.3;
-  p.armOutL = 0.6 + Math.sin(t * 1.3 + seed) * 0.1;
-  p.armOutR = 0.5;
-  p.shR = -0.2;
-  p.elbowL = 0.5;
-  p.elbowR = 0.4;
+  p.headPitch = -tuck * 0.3;
+  p.shL = 0.3 + tuck * 0.2;
+  p.armOutL = 0.6 + Math.sin(t * 1.3 + seed) * 0.1 + edge * 0.45 - tuck * 0.25;
+  p.armOutR = 0.5 - edge * 0.45 - tuck * 0.2;
+  p.shR = -0.2 + tuck * 0.5;
+  p.elbowL = 0.5 + tuck * 0.5;
+  p.elbowR = 0.4 + tuck * 0.5;
   return p;
 }
 

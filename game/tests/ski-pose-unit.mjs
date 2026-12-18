@@ -3,7 +3,7 @@ import { build } from "esbuild";
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {} };
 const out = await build({
   stdin: {
-    contents: [`export { skiPose } from "./src/npc/anim.ts";`, `export { newPose } from "./src/npc/rig.ts";`].join("\n"),
+    contents: [`export { boardPose, skiPose } from "./src/npc/anim.ts";`, `export { newPose } from "./src/npc/rig.ts";`].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -14,7 +14,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
-const { skiPose, newPose } = M;
+const { boardPose, skiPose, newPose } = M;
 let failed = 0;
 const check = (condition, name) => {
   console.log(`${condition ? "PASS" : "FAIL"} ${name}`);
@@ -38,5 +38,18 @@ check(tuck.torsoPitch > flat.torsoPitch && tuck.crouch > flat.crouch, "tuck lowe
 const before = pose(0.149),
   after = pose(0.151);
 check(Math.abs(before.shL - after.shL) < 0.002 && Math.abs(before.poleL - after.poleL) < 0.002, "arm and pole transitions stay smooth through shallow turns");
+
+const board = (edge, tuck = 0, speed = 0) => boardPose(newPose(), edge, 0, 0, 0, tuck, speed);
+const bFlat = board(0),
+  bCarve = board(0.5),
+  bBack = board(-0.5),
+  bTuck = board(0, 1),
+  bFast = board(0, 0, 18);
+check(Math.abs(bCarve.rootPitch) > 0.2 && bCarve.rootPitch === -bBack.rootPitch, "a carve leans the boarder well into the turn, mirrored both ways");
+check(bCarve.kneeL > bFlat.kneeL, "a hard carve loads the knees");
+check(bCarve.armOutL > bFlat.armOutL && bCarve.armOutR < bFlat.armOutR, "arms counter-balance the carve");
+check(bTuck.torsoPitch > bFlat.torsoPitch && bTuck.kneeL > bFlat.kneeL, "a boarder tucks and sinks like a skier");
+check(bFast.kneeL > bFlat.kneeL, "a boarder crouches lower at speed");
+check(Number.isFinite(boardPose(newPose(), NaN, 0, 0, 0, NaN, NaN).rootPitch), "bad inputs give a finite pose");
 
 if (failed) process.exitCode = 1;

@@ -1,14 +1,4 @@
-/**
- * Room Durable Object: one instance per room id ("sirkka-1", "sirkka-2", …), up to ROOM_CAP players.
- *
- * Uses the WebSocket Hibernation API (ctx.acceptWebSocket): when nobody sends anything for a few
- * seconds the object is evicted from memory while sockets stay open, so idle rooms cost no duration.
- * Per-connection data that must survive that lives in the socket attachment; chat history lives in
- * the object's SQLite storage (one row). Pings ("ping" -> "pong") are answered by the runtime's
- * auto-response without waking the object.
- *
- * The server is a relay with validation; the game sim stays authoritative on each client.
- */
+/** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
 import { pruneChat } from "./chatKeep";
 import { HeldSlots, keepsSlot, type Held } from "../src/net/resume";
 import { DurableObject } from "cloudflare:workers";
@@ -153,19 +143,15 @@ interface Attachment {
   /** client page-session token from the hello (never sent to others): a reconnect replaces its own stale socket */
   tok?: string;
   v?: 1;
-  /** the phone call (worker/voice.ts keepCall) */
   cl?: WireCall;
   fx?: number;
   ft?: string;
-  /** when this page session joined (ms), for the anonymous session-length buckets */
   jt?: number;
-  /** prop cars this connection currently owns on the wire */
   pk?: number[];
   sp?: StatsSnap;
   dp?: DropSnap;
   /** a webcam watcher (hello HELLO_WATCH): hears the room but is never shown, counted or reached as a player */
   w?: 1;
-  /** the camera that watcher is on ("v") */
   cam?: string;
 }
 
@@ -180,21 +166,20 @@ interface Conn {
   hitT: number;
   pingT?: number;
   robT?: number;
-  /** who is currently robbing this player, and since when (the victim must answer within ROB_ANSWER_MS) */
+  /** the victim must answer within ROB_ANSWER_MS */
   robBy?: { id: number; t: number } | null;
   questTok?: number;
   questT?: number;
   npcTok?: number;
   npcT?: number;
   sledT?: number;
-  /** last move direction, in cm */
+  /** cm */
   moveX?: number;
   moveZ?: number;
   shotT?: number;
   throwT?: number;
   parkTok?: number;
   parkT?: number;
-  /** last invite / room-wide invite sent (ms), when each invitee last got one from us, and who invited us (id -> ms) */
   invT?: number;
   invAllT?: number;
   invPair?: Map<number, number>;
@@ -205,7 +190,6 @@ interface Conn {
   dropT?: number;
   grabTok?: number;
   grabT?: number;
-  /** the last state has the pee pose; when the pose last ended (ms) */
   peeOn?: boolean;
   peeT?: number;
   camT?: number;
@@ -222,8 +206,7 @@ const CHAT_RATE = 1;
 const CHAT_BURST = 3;
 const NICK_COOLDOWN_MS = 10_000;
 const MAX_STRIKES = 300;
-/** a joined socket with no message and no auto-answered "ping" for this long is a ghost whose close never
- * reached us. Clients ping every 4 s; a hidden tab's timers can slow to one a minute, hence the margin. */
+/** a joined socket silent this long is a ghost whose close never reached us; hidden tabs can ping once a minute */
 const SILENT_MS = 90_000;
 const REAP_EVERY_MS = 10_000;
 const HIT_RATE = 3;
@@ -252,21 +235,18 @@ export class Room extends DurableObject<Env> {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private viewersTimer: ReturnType<typeof setTimeout> | null = null;
   private lastFlush = 0;
-  /** latest pose per knocked parked car (prop id -> [ms, ...WireParked]); resting ones persist */
   private parked = new Map<number, [number, ...WireParked]>();
   private parkedSaveTimer: ReturnType<typeof setTimeout> | null = null;
-  /** built snowmen that outlive their builders (src/snowman/keep.ts) */
   private snow = new SnowKeep();
   private snowSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private snowSweepT = 0;
-  /** anonymous counters for the owner dashboard (worker/stats.ts); a no-op unless STATS_KEY is set */
+  /** no-op unless STATS_KEY is set */
   private st: StatsPend;
   private roomName = "";
   private stHolder: WebSocket | null = null;
   private reapT = 0;
   private drops = new DropTable();
   private dpHolder: WebSocket | null = null;
-  /** slots of players whose connection dropped, waiting for them to reconnect (src/net/resume.ts) */
   private held = new HeldSlots();
   private heldTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -908,11 +888,7 @@ export class Room extends DurableObject<Env> {
     this.reap(ws);
   }
 
-  /**
-   * drop joined sockets that have gone silent (SILENT_MS without a message or an auto-answered ping): their
-   * page is gone but the close never reached us (reload / tab closed on a flaky link), so everyone kept seeing a frozen
-   * clone. Tell the others they left; the late close event must not announce it twice.
-   */
+  /** drop sockets silent for SILENT_MS: their close never reached us */
   private reap(self: WebSocket): void {
     const now = Date.now();
     this.reapT = now;
@@ -985,11 +961,7 @@ export class Room extends DurableObject<Env> {
     return nick;
   }
 
-  /**
-   * a socket closed. With `hold` (the connection dropped rather than the player leaving) a joined player with a
-   * page token keeps their slot for RESUME_GRACE_MS: nobody is told they left, their parked cars stay theirs,
-   * and a hello with the same token picks it up again. Otherwise, or when the wait runs out, they leave.
-   */
+  /** with `hold` the connection dropped rather than the player leaving: the slot is kept for RESUME_GRACE_MS */
   private leave(ws: WebSocket, hold = false): void {
     const c = this.conns.get(ws) ?? this.conn(ws);
     this.conns.delete(ws);
@@ -1030,11 +1002,7 @@ export class Room extends DurableObject<Env> {
       for (const parked of this.parked.values()) if (parked[9] & PK.taken) release(parked[1]);
   }
 
-  /**
-   * a timer for the next held slot to run out. While it is pending the object is not hibernated, which costs at
-   * most RESUME_GRACE_MS of wall time per drop; if the object is evicted anyway (a deploy), every socket closes
-   * with it and each client's fresh welcome replaces the roster, so a lost hold leaves no ghost behind.
-   */
+  /** a pending timer keeps the object from hibernating; a lost hold on eviction leaves no ghost, fresh welcome replaces the roster */
   private armHeld(): void {
     if (this.heldTimer) clearTimeout(this.heldTimer);
     this.heldTimer = null;
@@ -1151,12 +1119,9 @@ export class Room extends DurableObject<Env> {
       if (!h || !c) return;
       c.a.sp = this.st.snapshot();
       h.serializeAttachment(c.a);
-    } catch {
-      /* stats never break a room */
-    }
+    } catch {}
   }
 
-  /** never throws */
   private statsTick(roomChanged = false): void {
     let on = 0;
     for (const o of this.conns.values()) if (o.a.id > 0 && !o.a.w) on++;
@@ -1208,7 +1173,6 @@ export class Room extends DurableObject<Env> {
     else this.saveSnow();
   }
 
-  /** builders gone while it slept hand their snowmen over */
   private snowSweep(now: number): void {
     this.snowSweepT = now;
     const live = new Set<number>();

@@ -1,13 +1,3 @@
-/**
- * Air tricks: flips (W front / S back) and spins (A / D) while airborne, on skis or on foot, and on skis grabs
- * (Space held in the air: the touch JUMP button is the same key).
- * Plain TS over SimState. The renderer reads p.trick.flip / p.trick.spin to rotate the avatar.
- *
- * A key held at take-off doesn't count until it's released once (so tucking off a lip doesn't
- * auto-flip you). Rotation builds up while the key is held; when released it keeps a little momentum
- * and, once it is near a clean landing angle, is gently pulled onto it. Rotation let go far from one carries on
- * where its momentum takes it; land on your back, head or side and you fall.
- */
 import { clamp, pick, rand, toast, TIME_SCALE } from "./state";
 import type { SimInput, SimState } from "./types";
 import { onBoard } from "./board";
@@ -17,12 +7,10 @@ export interface TrickState {
   spin: number;
   fv: number;
   sv: number;
-  /** keys must be released once after take-off before they rotate you */
   armF: boolean;
   armR: boolean;
   holdF?: number;
   holdR?: number;
-  /** Space must be released once after take-off before it grabs (so the take-off's own jump key doesn't) */
   armG?: boolean;
   holdG?: number;
   grab?: number;
@@ -37,7 +25,6 @@ export const GRAB_MIN = 0.3;
 export const GRAB_TWEAK = 1.1;
 export const GRAB_AIR = 1.2;
 
-/** Seconds a key must be held in the air before it starts a flip / spin. */
 const HOLD = 0.22;
 
 const TAU = Math.PI * 2;
@@ -151,11 +138,6 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   return null;
 }
 
-/**
- * Style points: every clean trick scores points; landing another within COMBO_WINDOW game minutes
- * (≈ real seconds) chains a combo with a growing multiplier. Any crash (s.record.crashes moves) breaks
- * the chain. Saved as an optional loose `style` field on SimState (old saves simply lack it).
- */
 export interface StyleState {
   chain: number;
   combo: number;

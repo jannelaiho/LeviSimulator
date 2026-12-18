@@ -1,20 +1,3 @@
-/**
- * Climbing on foot: step up, vault, mantle, hang, pull up, stand on top, fall off. Plain TS over
- * SimState, fixed tick, deterministic (rand(s) only).
- *
- * What is climbable comes from one place per kind of thing (sim/climbShape.ts ClimbShape):
- *  - street furniture with a height (src/world/queries.ts obstacles: benches, fences, bins, racks, parked cars,
- *    sheds, booths, bus shelter roofs…) and buildings (wall top from the town.ts rule, pitched roof): SimWorld.climbShapes
- *  - vehicles in the sim (DriveState.vehicles: woken / left / remote-synced cars, the poliisi van)
- *  - extras the render glue feeds in each frame (climbExtra: the tour bus, NPC poliisi vans; src/player/climb.ts)
- *
- * Controls: Space next to something (or running into something waist high) = vault over it / climb onto it /
- * jump and grab its edge. Hanging: forward (or Space again) pulls you up, back lets go. Too high: your hands slap
- * the wall. Walking off a top is a fall (a long one knocks you down). Drunk: slower, and you may slip.
- *
- * Collision: World.collide skips what is below your feet (feetY, physics.ts), so standing on a top just works; the
- * render-side push-outs (NPC bodies, vans, cars) are skipped while you are up on something (climbBusy).
- */
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { CK, onShape, rayShape, STAIR_ID, slopeAt, surfaceAt, type ClimbShape } from "./climbShape";
 import { rand } from "./state";
@@ -226,7 +209,6 @@ function probe(s: SimState, w: SimWorld, dx: number, dz: number, maxD: number): 
   return null;
 }
 
-/** roofs: a building roof counts whenever its eaves are within maxY, however high its pitch rises above that */
 function topUnder(x: number, z: number, maxY: number, roofs = false): { y: number; sh: ClimbShape | null } {
   let y = -Infinity,
     best: ClimbShape | null = null;
@@ -934,7 +916,6 @@ export function ladderClimbing(s: SimState): boolean {
   return s.player.clm?.k === CA.ladder;
 }
 
-/** Feet above this vehicle's lowest top (a push-out from its box must not shove you off its roof). */
 export function aboveVehicle(s: SimState, vy: number, kind: string): boolean {
   const p = s.player;
   if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed") return false;

@@ -1,17 +1,3 @@
-/**
- * Leaderboard limits, validation and wire types shared by the client (src/scores) and the worker
- * (worker/scores.ts). Pure TS like src/net/protocol.ts: no DOM, no Workers APIs.
- *
- * HTTP (worker/index.ts forwards /api/scores* to the one global `Scores` Durable Object):
- *   POST /api/scores?room=<room>            { nick, c, s: [[board, value, detail?], ...] }  -> SubmitReply
- *   GET  /api/scores/board?b=<id>&p=d|w|a&c=<char>                                           -> BoardReply
- *   GET  /api/scores/summary?c=<char>&room=<room>                                            -> SummaryReply
- * Every request carries X-Score-Key (random per browser, never shown); the server stores only a hash of
- * key + character id. Periods are cut on the server's clock in Lapland time (Europe/Helsinki): a day ends at
- * midnight, a week on Sunday night.
- * Live: when a board's #1 changes hands the rooms get ["F", "s", board, nick, value, period] on the game socket
- * (the room's existing Frostagram relay; Net.onScores).
- */
 import { place } from "../place/index.ts";
 import { cleanChat, cleanNick } from "../net/protocol";
 import { boardOf, type BoardDef } from "./boards";
@@ -46,7 +32,6 @@ export function cleanDetail(raw: unknown): string {
   return [...cleanChat(raw)].slice(0, SCORES_DETAIL_MAX).join("");
 }
 
-/** "87.3 km/h", "412.5 kg", "2:07.4" (unit "time" = seconds shown as m:ss) */
 export function fmtScore(def: BoardDef, v: number, unit = true): string {
   if (def.unit === "time") {
     const m = Math.floor(v / 60),
@@ -59,7 +44,6 @@ export function fmtScore(def: BoardDef, v: number, unit = true): string {
 
 const TZ = place.timeZone;
 let fmt: Intl.DateTimeFormat | null = null;
-/** Wall clock in Levi for a UTC ms timestamp. */
 function local(ms: number): { y: number; mo: number; d: number; secs: number } {
   fmt ??= new Intl.DateTimeFormat("en-GB", {
     timeZone: TZ,
@@ -81,7 +65,6 @@ export interface PeriodInfo {
   d: string;
   w: string;
   a: "a";
-  /** ms until today / this week ends */
   dLeft: number;
   wLeft: number;
 }
@@ -97,7 +80,6 @@ export function periodsAt(ms: number): PeriodInfo {
   return { d: `d${t.y}-${p2(t.mo)}-${p2(t.d)}`, w: `w${wy}-${p2(week)}`, a: "a", dLeft, wLeft: dLeft + (6 - dow) * 86_400_000 };
 }
 
-/** One row of a table: rank, nickname, value, detail, server ms, mine */
 export type ScoreRow = [number, string, number, string, number, 0 | 1];
 
 export interface BoardReply {
@@ -106,13 +88,11 @@ export interface BoardReply {
   rows: ScoreRow[];
   me: { rank: number; value: number; detail: string } | null;
   total: number;
-  /** ms until the period ends (0 for all time) */
   left: number;
   prev: [string, number] | null;
 }
 
 export interface SummaryReply {
-  /** ms until today / this week ends */
   left: { d: number; w: number };
   boards: Record<string, { top: Partial<Record<Period, [string, number]>>; me: Partial<Record<Period, [number, number]>> }>;
 }

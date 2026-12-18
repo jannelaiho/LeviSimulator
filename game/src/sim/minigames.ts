@@ -1,10 +1,3 @@
-/**
- * Outdoor minigames, sim side: ice fishing (pilkkiminen) gear, the catch cooler, personal records,
- * selling / showing off the catch, and mölkky stakes. Plain serialisable data on SimState.minigames.
- *
- * The games themselves (jigging rhythm, reeling, pin physics, turn order) run render-side in src/minigames;
- * every change to money / fun / items / records comes through { type: "minigame", cmd } commands here.
- */
 import { clamp, pick, toast, TIME_SCALE } from "./state";
 import type { SimState } from "./types";
 import { reportScore } from "../scores/report";

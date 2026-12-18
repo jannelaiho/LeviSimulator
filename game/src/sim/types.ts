@@ -1,7 +1,3 @@
-/**
- * Simulation types. Plain serialisable data only — no three.js here.
- * The sim can later run on a server with the same commands.
- */
 import type { LiftType, PisteData, WorldFeatures } from "../types";
 
 export interface Vec3 {
@@ -16,7 +12,6 @@ export interface SimWorld {
   normalAt(x: number, z: number, out: Vec3): Vec3;
   pisteAt(x: number, z: number): PisteData | null;
   isOnRoad(x: number, z: number): boolean;
-  /** on a footway / pedestrian path, not a car road (packed snow, skis glide). Optional: absent = never. */
   isOnPath?(x: number, z: number): boolean;
   collide(pos: Vec3, radius: number, feetY?: number): boolean;
   climbShapes?(x: number, z: number, r: number, out: import("./climbShape").ClimbShape[]): number;
@@ -126,7 +121,6 @@ export interface Toast {
   kind: ToastKind;
   after?: boolean;
   life?: number;
-  /** UI-only (hud.toast direct, never from the sim): trusted markup instead of text (keycaps) */
   html?: string;
 }
 
@@ -138,11 +132,9 @@ export interface SimState {
   rng: number;
   player: PlayerState;
   stats: Stats;
-  /** Blackout sequence: t counts up in real seconds; null when not blacking out */
   blackout: { t: number; applied: boolean; dream?: import("./dream").Dream | null } | null;
   events: Toast[];
   venueLine: string;
-  /** Set while walking around inside a building (null/undefined otherwise; old saves lack it). */
   interior?: InteriorState | null;
   cooldown: {
     patrol: number;

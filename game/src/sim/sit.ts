@@ -1,11 +1,3 @@
-/**
- * Sitting on an outdoor seat (benches, chairs, log benches, picnic tables; src/player/sit.ts finds them).
- *
- * PlayerState.bench holds the seat while seated (mode "walk"). Each walking step stepSit() pins the player to the
- * seat (no walking physics, no collision: the seat's own solid box would push a sitter off it). Any movement or
- * jump input stands you up at a free spot next to the seat (in front first). Anything else that moves the player
- * (teleport, venue, vehicle, lift, ragdoll, police) drops the seat: it is only honoured while the player is still on it.
- */
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 
 export interface BenchSeat {

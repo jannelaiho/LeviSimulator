@@ -1,8 +1,3 @@
-/**
- * Remote players: drawn with the shared NPC character rig (one CharacterBatch for everybody),
- * interpolated ~INTERP_MS behind the server clock from buffered snapshots, with a floating
- * nametag, chair / gondola / vehicle props and a drunk wobble.
- */
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
@@ -87,7 +82,6 @@ export const remoteCarModel: {
 const CAR_DETAIL_M = 150;
 const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
 
-/** src/drive/crash.ts styles remote players' car props (damage tint, rollover) from their wire flags. */
 export const remoteCarLook: {
   fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null;
 } = { fn: null };
@@ -136,10 +130,6 @@ export const remoteMount: {
       ) => number | null)
     | null;
 } = { pose: null };
-/**
- * A remote who sits in another player's craft (src/heli/ride.feature.ts): `rides` says a state is one, so it is posed
- * after everyone else, and `at` then moves it onto its seat (in mode "walk", veh 0, outdoors).
- */
 export const remoteAboard: {
   rides: ((vcol: number) => boolean) | null;
   at: ((s: { x: number; y: number; z: number; yaw: number; vcol: number }) => void) | null;
@@ -389,7 +379,6 @@ function makeTitle(parent: THREE.Sprite): {
 export const remoteToss: {
   pose: ((id: number, p: Pose) => number | null) | null;
 } = { pose: null };
-/** What a remote player is doing, for its hand actions (one object, refilled per player per frame). */
 export interface RemoteHandGate extends GateIn {
   yaw: number;
   turn: boolean;
@@ -412,11 +401,6 @@ const HAND_GATE: RemoteHandGate = {
   cup: false,
 };
 
-/**
- * What one remote player's update works out once and the pose steps share. One instance is reused for every player
- * so a frame allocates nothing; that is safe because `update` runs to the end for one player before the next, and
- * every field is written before a later step reads it.
- */
 class UpdFrame {
   s!: Sample;
   time = 0;
@@ -467,7 +451,6 @@ export class RemotePlayer {
   private lean = 0;
   private tuck = 0;
   private skid = 0;
-  /** walk cycle driven by the interpolated (smoothed) positions actually shown, not the wire speed */
   private gt = newGait(Math.random() * 6);
   private gY = NaN;
   private gVy = 0;
@@ -475,7 +458,6 @@ export class RemotePlayer {
   private equipmentT = 1;
   private equipmentOn = false;
   private prevButt = false;
-  /** fall / knockdown ragdoll (same animation as the local player's), fed by the wire state */
   private fall: FallAnim | null = null;
   private fallKey = "";
   private upT = 0;
@@ -752,7 +734,6 @@ export class RemotePlayer {
     fr.rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
   }
 
-  /** Cross-country skier: technique and stroke pace from the wire, the cycle runs on our clock. */
   private poseCrossCountry(fr: UpdFrame): void {
     const { s, flags, time, dt, world, drunk } = fr;
     const xw = xcFromWire(s.vcol)!;

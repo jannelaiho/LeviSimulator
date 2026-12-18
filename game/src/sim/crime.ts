@@ -1,12 +1,3 @@
-/**
- * Petty crime and odd jobs (the money side of the brawling): the improvised weapon in your hand,
- * weapons lying in the snow, wallets, till hold-ups, the pantti bottle return, busking, shovelling,
- * bartending, the ski fence, and how a chat with the poliisi ends. Plain serialisable state on
- * SimState.crime (optional: old saves lack it). No three.js.
- *
- * The render / input side (src/player/crime.ts) finds the NPC, the till, the driveway… and sends
- * CrimeCommands; this module owns the money, heat and the toasts.
- */
 import { GUNS, WEAPONS, isGun, isWeaponId, type GunId, type WeaponId } from "../combat/weapons";
 import { confiscateGuns, loadedRounds } from "./guns";
 import { applyBrawlCommand, brawlState } from "./brawl";

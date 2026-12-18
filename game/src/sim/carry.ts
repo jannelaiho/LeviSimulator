@@ -1,9 +1,3 @@
-/**
- * Hands: a take-away drink you sip (Q), a cigarette you smoke (hold Q with empty hands lights one, Q drags),
- * and things you put down (hold Q) / pick up (E): the drink, your skis (stolen rack skis keep their identity),
- * empties. (Old keys X / Shift+X / Z still send the same commands.)
- * Plain serialisable state on SimState.carry (optional: old saves lack it). No three.js.
- */
 import { ITEMS } from "./items";
 import { BURN_S, carryOf, DRAGS, HAND_RING, noteHand } from "./carryState";
 import type { HandHints } from "./carryState";
@@ -91,7 +85,6 @@ export interface CarryState {
   act?: HandHints;
 }
 
-/** use: sip (or smoke when smoke / no drink) · drop: pick up what is in reach, else put down · put: put down only (never picks up; a cigarette before the skis) */
 export type CarryCommand =
   | { a: "use"; smoke?: boolean }
   | { a: "drop"; put?: boolean }

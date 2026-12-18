@@ -1,4 +1,3 @@
-/** Anonymous client error reports (src/telemetry/errors.ts): script errors, rejected promises, WebGL loss, reload loops. */
 import { defineFeature } from "../features/context";
 import { PHONE, TOUCH } from "../ui/device";
 import { statsOptOut } from "./optout";
@@ -18,9 +17,7 @@ export default defineFeature("errors", {
         if (seen.has(r.h) || seen.size >= ERR_PER_LOAD) return;
         seen.add(r.h);
         navigator.sendBeacon("/api/ev", new Blob([JSON.stringify({ x: [r] })], { type: "text/plain" }));
-      } catch {
-        /* reporting never matters to play */
-      }
+      } catch {}
     };
     window.addEventListener("error", (e) => {
       // a failed <img>/<script> load has no message, and a cross-origin script or extension says only "Script error.": nothing to report
@@ -36,8 +33,6 @@ export default defineFeature("errors", {
       const l = loadLoop(JSON.parse(localStorage.getItem(LOOP_KEY) ?? "[]") as number[], Date.now());
       localStorage.setItem(LOOP_KEY, JSON.stringify(l.times));
       if (l.loop) send("loop", "page reloaded 3 times within a minute");
-    } catch {
-      /* private mode: no loop detection */
-    }
+    } catch {}
   },
 });

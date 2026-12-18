@@ -1,22 +1,3 @@
-/**
- * Not lugging your skis around all day. Plain TS over SimState (no three.js); the render / prompt / relay
- * side is src/player/skiStash.ts.
- *
- * 1. Stash in the world: in a ski rack (bars, lift booths) or planted upright in the snow, crossed with the poles.
- *  - stash: on foot (or stopped on skis) outdoors with a pair: stats.hasSkis goes false, so you walk without them (no
- *    shoulder skis, no "Skis on", other players see you without them through the existing F.hasSkis bit). The pair's
- *    identity (XC kind, a "borrowed" rack pair) is kept in the stash and comes back with it.
- *  - fetch: E at the stash. Already carrying another pair? They swap places.
- *  - shop: any rental counter (Ski Rental, lift-base huts, hotel ski storage, ticket booths) fetches your own stashed
- *    pair for STASH_FETCH_FEE (a "borrowed" pair stays where you left it).
- *  - the stash is an optional SimState field (old saves lack it) and persists with the save as is. Stashed skis are
- *    never "borrowed" by strangers (unlike skis dropped in the snow, sim/carry.ts).
- *
- * 2. Put away (inventory): you still own them (stats.hasSkis stays true, Q puts them straight on), but on foot they
- *    are not carried on the shoulder (own avatar; other players: net/index.ts leaves F.hasSkis off while walking).
- *    A saved preference (SimState.skisAway): taking the skis off (Q), or fetching a stash, puts them away again.
- *    Only your own pair: a "borrowed" rack pair (drive.skis) is always carried.
- */
 import type { SimState } from "./types";
 import type { StolenSkis } from "./driveTypes";
 import { toast } from "./state";

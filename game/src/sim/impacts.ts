@@ -1,11 +1,3 @@
-/**
- * Consequences of crashing into people and things (slapstick: nobody dies). Plain TS over SimState.
- * The render side (src/drive/impacts.ts) detects the hits and calls these, the same way the vehicle
- * renderer calls registerImpact().
- *
- * Heat: in a vehicle it goes to the drive heat (makes the poliisi pull you over sooner); on foot / skis
- * it goes to the brawl heat (the poliisi van comes for you at POLICE_HEAT).
- */
 import { applyBrawlCommand, brawlState } from "./brawl";
 import { crash } from "./physics";
 import { clamp, pick, toast } from "./state";
@@ -107,10 +99,6 @@ export function smashProp(s: SimState, kind: string, kmh: number): void {
   }
 }
 
-/**
- * Speed (m/s) at which running into a person takes you down too: about 50 km/h sober, 36 km/h very drunk.
- * Below it the person you hit still goes flying, but you only stagger.
- */
 export function selfFallSpeed(drunk: number): number {
   return 14 - 4 * clamp(Number.isFinite(drunk) ? drunk : 0, 0, 1);
 }
@@ -220,11 +208,6 @@ const DEER_LINES: Record<DeerOutcome, string[]> = {
   kick: ["Poro! You kick-sled into a reindeer. It barely notices. You notice a lot."],
 };
 
-/**
- * The player's vehicle struck a reindeer at `kmh`: heat (a reindeer collision must be reported to the
- * poliisi in Lapland), fun, and exactly one toast. Sets the drive message cooldown so no other crash line
- * follows it.
- */
 export function hitDeer(s: SimState, kmh: number, outcome: DeerOutcome): void {
   const d = driveOf(s);
   d.heat = clamp(d.heat + 6 * (kmh > 30 ? 1.3 : 1), 0, 100);

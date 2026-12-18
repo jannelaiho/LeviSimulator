@@ -1,14 +1,7 @@
-/**
- * Reputation that lasts the holiday: how the venue staff and the poliisi remember what you did. A strike
- * is kept per venue (thrown out) and one for the poliisi (booked). Each fades by itself: a venue strike
- * 24 hours after the last one, a police mark 48 hours after, so every consequence has the same way back: stay
- * out of trouble. Stolen-car and drink-driving stops do not add police marks. Plain serialisable state on SimState.rep (optional: old saves lack it). No three.js.
- */
 import type { SimState } from "./types";
 
 export interface RepMark {
   n: number;
-  /** game minute of the last strike */
   t: number;
 }
 
@@ -62,10 +55,6 @@ export function markPolice(s: SimState): number {
   return prior;
 }
 
-/**
- * Once per save, at the first booking: arrests already on the record become marks as of now, so the fine does
- * not drop for a save from before this existed. A record made since then is never overridden.
- */
 export function adoptArrests(s: SimState, arrests: number): void {
   const r = repOf(s);
   if (r.adopted) return;

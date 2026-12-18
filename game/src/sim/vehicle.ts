@@ -1,13 +1,3 @@
-/**
- * Drivable vehicles, the poliisi, taxis and stolen skis. Plain TS over SimState; no three.js.
- *
- * Hooks: sim/index.ts calls stepDrive() for player mode "drive" and tickDrive() every step;
- * sim/commands.ts forwards { type: "drive" } commands to applyDriveCommand().
- *
- * Heat: theft & co go to the shared wanted level (sim/wanted.ts addHeat, which also bumps
- * DriveState.heat = how often the poliisi pull you over). While a pursuit is on, a poliisi car follows
- * your trail (stuck in deep snow off the roads), you bail out -> officers chase on foot (src/npc/police.ts).
- */
 import { aboveVehicle } from "./climb";
 import { driveOf, newDriveState, VEHICLE_SPECS } from "./vehicleBase";
 export { driveOf, newDriveState, VEHICLE_SPECS };
@@ -34,10 +24,6 @@ export type { DriveCommand, DriveState, VehicleKind, VehicleState } from "./driv
 
 const G = 9.81;
 
-/**
- * Seats for riding together online: [right, forward, up] in metres from the vehicle centre (sim yaw frame:
- * forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw)). Index 0 is the driver, 1.. the passengers.
- */
 export const RIDE_SEATS: Record<VehicleKind, readonly (readonly [number, number, number])[]> = {
   car: [
     [-0.42, 0.1, 0],
@@ -110,7 +96,6 @@ export function currentVehicle(s: SimState): VehicleState | null {
   return d.vehicles.find((v) => v.id === d.current) ?? null;
 }
 
-/** Licences don't matter in this Lapland: anyone can drive anything (the fines and the poliisi still care). */
 export function licenceBanned(_s: SimState): boolean {
   return false;
 }
@@ -1498,12 +1483,6 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   }
 }
 
-/**
- * The poliisi van as a rigid body: turn towards heading `ty` (look-ahead probes pick a free direction
- * round buildings), move along its heading plus any sideways slide from a knock, get pushed out of walls by
- * world.collide (sliding along them), and OBB-collide with every car — a ram is a normal crash for both.
- * Its height is the terrain's (the renderer places it on the ground), never another car's roof.
- */
 function movePolice(s: SimState, c: PoliceState, w: SimWorld, ty: number, dt: number): void {
   const d = driveOf(s);
   if (c.speed > 0.5) {

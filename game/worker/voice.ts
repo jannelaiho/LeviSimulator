@@ -1,20 +1,3 @@
-/**
- * Proximity voice chat, server side: a validated signalling relay + short-lived TURN credentials + a hard
- * zero-cost guard. The server never sees audio (media is DTLS-SRTP through Cloudflare's TURN relays, end to end),
- * nothing here is logged or stored except the byte budget ledger.
- *
- * Secrets (wrangler secret put …; none of them is ever sent to a client or kept in the repo):
- *   TURN_KEY_ID, TURN_KEY_API_TOKEN   Cloudflare Realtime TURN key (dashboard: Realtime → TURN Server → Create).
- *                                     Missing = voice answers "unavailable", the game is otherwise unaffected.
- *   CF_ACCOUNT_ID, CF_ANALYTICS_TOKEN optional: real TURN egress (GraphQL callsTurnUsageAdaptiveGroups, token with
- *                                     "Account Analytics" read) feeds the guard as well as our own estimate.
- * Vars (optional): VOICE_MONTH_GB (default 700, rolling 30 days), VOICE_DAY_GB (default 25).
- * Dev only: VOICE_DEV_TURN = "turn:127.0.0.1:3478|user|pass" hands out that static TURN server instead (local tests).
- *
- * Guard: every credential reserves its worst-case egress (proto.ts voiceReserveBytes) in a ledger kept by one
- * dedicated Room instance (name "~voice-budget", which cleanRoom() can never produce, so no player can join it).
- * When a cap would be crossed, no new credentials are minted ("resting") and existing ones expire within the TTL.
- */
 import {
   callLinked,
   callOp,
@@ -61,12 +44,10 @@ export interface VoiceConn extends CallSlot {
 }
 
 export interface VConn {
-  /** cl: the phone call, kept in the attachment so a room waking from hibernation still knows it (keepCall) */
   a: { id: number; s: WireState | null; v?: 1; vt?: 1; vk?: number; nick?: string; cl?: WireCall; fx?: number };
   voice?: VoiceConn;
 }
 
-/** [peer id, 0 out / 1 in / 2 live, start ms, the other live players besides the peer, 1 = invitation into a group call] */
 export type WireCall = [number, 0 | 1 | 2, number, number[]?, 1?];
 const CALL_STS = ["out", "in", "live"] as const;
 
@@ -87,7 +68,6 @@ const API_TIMEOUT_MS = 5000;
 let fellBack = false;
 const ROOM_MINT_BURST = 40;
 const ROOM_MINT_EVERY_MS = 2000;
-/** talker flag changes: at most one per this many ms per player (the client retries until echoed) */
 const TALK_MIN_MS = 500;
 const roomMints = new WeakMap<object, { tok: number; t: number }>();
 
@@ -271,10 +251,6 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
   return false;
 }
 
-/**
- * true = both outdoors (or in the same interior) and within range; false = too far / different interiors;
- * null = one indoors, one out (positions are in different frames: only an already approved pair may go on).
- */
 export function nearEnough(a: WireState | null, b: WireState | null): boolean | null {
   if (!a || !b) return false;
   if (a[11] !== b[11]) return a[11] && b[11] ? false : null;

@@ -46,12 +46,9 @@ export const dropsHook: { on: ((m: unknown[]) => void) | null; welcome: ((w: Wel
 const FX = FX_LOOT | FX_ROBBERY | FX_DROPS | FX_GROUPCALL | FX_EMOTE_EXT | (NPC_SHARE_ENABLED ? FX_NPCS | FX_CROWD | FX_BEARS | FX_SKIERS | FX_ANIMALS : 0);
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60];
-/** a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */
 const PONG_TIMEOUT_MS = 13_000;
 const WAKE_QUIET_MS = 5_000;
 const WAKE_PROBE_MS = 4_000;
-// replaces the old page's player (whose close may never have reached it) instead of leaving a clone of us standing there.
-// Never the nick: a different player with the same name has a different token.
 const TAB_KEY = "levisim.net.tab";
 function tabToken(fresh = false): string {
   let t = "";

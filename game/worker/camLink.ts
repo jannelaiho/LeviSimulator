@@ -1,9 +1,3 @@
-/**
- * A link to one webcam, /cam/<id>: the game's own page, with the camera named in its title and its Open Graph
- * tags, so a chat app (Slack, …) unfurls it with the camera's name and its still picture, /webcams/<id>.jpg (made
- * by tools/webcam-stills.mjs). The page itself opens straight on that camera (src/webcams). Not a camera we know:
- * the plain game page.
- */
 import { CAM_NAMES, camFromPath } from "../src/webcams/names";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

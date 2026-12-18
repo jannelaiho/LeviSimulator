@@ -1,11 +1,5 @@
-/**
- * Ordering rules for features and their hooks, as pure functions so a unit test can run them in Node.
- * Nothing here knows about the game; it only orders named nodes that say what they must come after.
- */
-
 export interface OrderNode {
   readonly id: string;
-  /** ids this node must come after */
   readonly after: readonly string[];
 }
 
@@ -38,10 +32,6 @@ export function nextReady<T extends OrderNode>(nodes: readonly T[], mounted: Rea
   return null;
 }
 
-/**
- * Why these nodes could never be placed: the ids they wait for that nothing provides, or the cycle among them.
- * `known` is every id that will ever be settled (feature ids and published names).
- */
 export function diagnose(stuck: readonly OrderNode[], known: ReadonlySet<string>): string {
   const missing: string[] = [];
   for (const n of stuck) for (const a of n.after) if (!known.has(a)) missing.push(`"${n.id}" needs "${a}", which no feature or main.ts provides`);

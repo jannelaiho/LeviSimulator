@@ -1,9 +1,3 @@
-/**
- * The teleport hotspots (src/sim/hop.ts): a short fixed list of the places people go most, made from the world data
- * and held by the sim, so a "hop" command names one by id and the sim looks the spot up. Each is put down on free
- * ground: clear of buildings, poles and the things placed after the world loaded (rental huts, the season's
- * decorations, src/world/takenSpots.ts). Ids are stable; the big map draws the same list.
- */
 import { spotTaken } from "../world/takenSpots";
 import { TUIKKU_NAME } from "../world/tuikkuPlan";
 import type { WorldFeatures } from "../types";

@@ -1,9 +1,3 @@
-/**
- * Sim side of conga lines (the line itself is render-side: src/player/conga.ts). Only the rewards live
- * here, so fun / dignity keep going through commands like everything else:
- *   kick  a Space press right on the kick beat (combo = kicks in a row on the beat)
- *   end   a conga line you were in is over (len = people in it at its longest, secs = how long you were in it)
- */
 import { clamp, toast } from "./state";
 import { brawlState } from "./brawl";
 import type { SimState } from "./types";

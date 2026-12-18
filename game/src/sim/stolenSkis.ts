@@ -1,8 +1,3 @@
-/**
- * Stolen skis on the player: the worn pair (DriveState.skis, from a rack or taken from someone; it is always
- * someone else's) and one carried beside your own pair (SimState.skirob, written by src/crime/skirob.ts; optional,
- * old saves lack it). The poliisi take both back at a booking. Plain sim code: no three.js, no DOM.
- */
 import type { StolenSkis } from "./driveTypes";
 import type { SimState } from "./types";
 

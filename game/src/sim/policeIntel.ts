@@ -1,18 +1,3 @@
-/**
- * What the poliisi KNOW about you, as opposed to where you are. A small, pure, deterministic
- * knowledge model used by the wanted level (sim/wanted.ts), the on-foot force (src/npc/police.ts) and the drive
- * pursuit van (sim/vehicle.ts). No imports beyond types: unit-tested in Node (tests/policeintel-unit.mjs).
- *
- * The police hold a "last known position" (LKP): where, when, how sure (confidence decays with age) and the way
- * the suspect was last seen moving. It only changes with information:
- *  - sight:   an officer / police vehicle with a clear line of sight within its view range (sighted)
- *  - crime:   the original crime scene when heat is first raised (crimeScene)
- *  - witness: a bystander phones it in after a short delay, a few metres off (report)
- *  - noise:   gunshots, firecrackers, the horn, a crash: a rough position (report)
- * Behaviour states derive from it (intelPhase): respond (driving to the LKP), pursue (they see you), search
- * (lost sight: LKP, then fan out over plausible spots, searchPoints), giveup.
- */
-
 export type IntelSource = "crime" | "sight" | "witness" | "noise";
 export type IntelPhase = "none" | "respond" | "pursue" | "search" | "giveup";
 
@@ -26,11 +11,9 @@ export interface Intel {
   src: IntelSource;
   vx: number;
   vz: number;
-  /** last sighting (intel clock; -1e9 = never) */
   seenAt: number;
   pend: number[];
   door: { x: number; z: number; id: string } | null;
-  /** bumps whenever the LKP moves by more than a few metres (consumers regenerate search plans) */
   gen: number;
 }
 
@@ -92,7 +75,6 @@ export function seeing(it: Intel): boolean {
   return it.now - it.seenAt < SEE_GRACE;
 }
 
-/** Seconds since the last sighting (large if never). */
 export function sinceSeen(it: Intel): number {
   return it.now - it.seenAt;
 }
@@ -134,19 +116,11 @@ export function crimeScene(it: Intel, x: number, z: number): void {
   it.pend.length = 0;
 }
 
-/**
- * Queue a report (witness phone call / a noise) at (x, z), `err` metres off in direction `ang`, arriving after
- * `delay` s. Bounded: the oldest is dropped when full.
- */
 export function report(it: Intel, src: "witness" | "noise", x: number, z: number, err: number, ang: number, delay: number): void {
   if (it.pend.length >= MAX_PEND * 5) it.pend.splice(0, 5);
   it.pend.push(it.now + delay, x + Math.cos(ang) * err, z + Math.sin(ang) * err, err, src === "witness" ? 1 : 2);
 }
 
-/**
- * Apply a report that has arrived: taken unless they can see the suspect, or what they have is better
- * (more confident) than this report. Returns true if the LKP changed.
- */
 export function applyReport(it: Intel, src: IntelSource, x: number, z: number, err: number): boolean {
   if (seeing(it)) return false;
   const c = CONF_OF[src];
@@ -173,10 +147,6 @@ export function tickIntel(it: Intel, dt: number): boolean {
   return changed;
 }
 
-/**
- * The suspect went in through a venue door (x, z). They know which one only if they saw it: a sighting within
- * DOOR_SEEN_S s, the last seen spot within DOOR_SEEN_M m of the door. Returns true if the door is now known.
- */
 export function enteredDoor(it: Intel, id: string, x: number, z: number): boolean {
   if (it.now - it.seenAt <= DOOR_SEEN_S && Math.hypot(x - it.x, z - it.z) <= DOOR_SEEN_M) {
     it.door = { x, z, id };
@@ -216,11 +186,6 @@ export function sightRange(c: ViewCond): number {
   return Math.max(VIEW_MIN, Math.min(VIEW_MAX, r));
 }
 
-/**
- * Can an observer at (ox, oz) facing `oyaw` (NaN = all round) see (px, pz) within `range`? Cheap checks first
- * (distance, view cone), then the line sampled every LOS_STEP m through `blocked(x, z)` (true = something solid
- * there): LOS_RUN blocked samples in a row or LOS_TOTAL in all = no line of sight. Bounded: at most range / LOS_STEP samples.
- */
 export function canSeeFrom(
   ox: number,
   oz: number,

@@ -1,7 +1,3 @@
-/**
- * The feedback form in the Profile sheet: a rating and a few words, sent anonymously to POST /api/feedback
- * (worker/stats.ts). Nothing identifying is sent: no name, character, room or save.
- */
 const MAX = 400;
 
 const build = (): string => /\/assets\/[a-z]+-([\w-]{6,16})\.js$/i.exec(new URL(import.meta.url).pathname)?.[1] ?? "dev";

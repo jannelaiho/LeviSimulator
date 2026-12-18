@@ -7,7 +7,6 @@ export const BLACKOUT_AT = 85;
 export const BLACKOUT_FADE = 1.5;
 export const BLACKOUT_TOTAL = 4.5;
 
-/** Advance clock and stats by dt real seconds. */
 export function tickStats(s: SimState, w: SimWorld, dt: number): void {
   // stat rates and cooldowns are tuned per real second; only the clock follows the longer game day
   const m = dt;

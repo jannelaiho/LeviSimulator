@@ -1,20 +1,3 @@
-/**
- * Tyre-grip driving model for the wheeled vehicles (car, van, taxi, pickup, poliisi van).
- * Plain TS, deterministic, no allocations per tick. Called from driveVehicle() in sim/vehicle.ts;
- * snowmobiles, kick sleds and the groomer keep their own (older) model there.
- *
- * - Per-vehicle traits: drivetrain (FWD / RWD / AWD), ground clearance, driver assist, weight split.
- *   Cars take them from their body style (the same paint hash as src/drive/vehicleLook.ts carVariant),
- *   so a car that looks like a 4x4 drives like one.
- * - Two axles with load transfer; each tyre's grip is limited by the surface (friction circle):
- *   ploughed road > packed piste > powder > lake ice. Lateral slip, oversteer / understeer, power slides
- *   in RWD, power understeer in FWD, handbrake locks the rear axle, countersteer catches a slide.
- * - Wheelspin when the engine asks for more than the driven tyres can give (worse uphill / for 2WD).
- * - Deep snow: ploughing drag grows with depth and the snow above the car's ground clearance;
- *   low cars still bog down (and dig in when the wheels spin), AWD + clearance ploughs on.
- * - Gentle assist (traction + yaw control), strongest for AWD, weaker for 2WD, off while the handbrake is held.
- * Render / audio hints written back: v.drift (sideways m/s), v.wspin (wheelspin m/s), v.slip (body slip rad).
- */
 import type { VehicleKind, VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { clamp, pick, toast } from "./state";

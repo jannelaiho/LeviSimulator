@@ -1,16 +1,3 @@
-/**
- * Every nightclub has its own identity. The map data only says "club"; the name picks the concept,
- * which then shapes the floor plan (interiors/clubs.ts), the props and light show (interiors/clubProps.ts,
- * clubFx.ts), the playlist (audio/playlist.ts), the menu (sim/items.ts), the crowd (interiors/life.ts) and the
- * door policy (sim/commands.ts). Pure and deterministic, no imports: safe for the sim, the renderer and audio.
- *
- *  - disco  Hullu Porsas: retro 80s/90s disco on student night: lit tile floor, a mirror ball, neon pigs, a
- *           karaoke stage, haalarit (student overalls), cheap drinks, a dance-off ring and a photo booth.
- *  - techno Taiga: concrete warehouse in a birch forest: a raised DJ booth on scaffolding, strobes, haze,
- *           lasers, an all-black crowd, a strict door, a VIP gallery with bottle service under a mirror ceiling.
- *  - lodge  Hissi Après Ski & Night Club: log-cabin après club: fire, antlers, chairlift seats, a gondola DJ
- *           booth, humppa-meets-house, a bell that rings a round for the house, and an ice bar with an ice luge.
- */
 export type ClubConcept = "disco" | "techno" | "lodge";
 
 export function clubConcept(name: string): ClubConcept {

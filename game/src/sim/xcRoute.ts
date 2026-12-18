@@ -1,29 +1,11 @@
-/**
- * Routing the cross-country trails around the village: the OSM ski-trail lines run straight through houses,
- * car parks, roads and downhill pistes (they were drawn on a summer map). This keeps every trail corridor clear of
- * them, with 3–5 m to spare:
- *
- *  - buildings (footprint polygons), downhill pistes (centrelines 34 m wide, as the terrain shader draws them, and
- *    piste areas), snow park / sled runs and lift stations are HARD: the trail is pushed out around them
- *    (an elastic band: push points out, smooth the pushed stretch, resample, repeat).
- *  - roads (main / street / service; service roads with their rows of parking bays) may be CROSSED, once and nearly square on:
- *    a trail running along a road is pushed off to the side; a shallow or wandering crossing is not allowed.
- *  - whatever still can't be made clear (a gap narrower than the trail, a detour more than ~30 m off the original
- *    line, a bad crossing) is cut out: the trail ends there instead of going through something.
- *
- * Pure data, deterministic (the sim's xcNet builds it once per world). Footpaths / tracks are fine to share.
- * The audit (`audit`) is what the tests count: hard-obstacle hits and bad road crossings along a trail.
- */
 import type { Pt, WorldFeatures } from "../types";
 
 const CLEAR = 4;
-/** minimum clearance the result must have (else the stretch is cut) */
 export const MIN_CLEAR = 3;
 const MAX_SHIFT = 32;
 const PISTE_HW = 17;
 const STATION_R = 10;
 const ROAD_KINDS = new Set(["main", "street", "service"]);
-/** a road crossing must be at least this steep (sin of the angle between trail and road) */
 const CROSS_SIN = 0.7;
 const CELL = 32;
 const REACH = PISTE_HW + 3.4 + CLEAR + 4;
@@ -165,10 +147,6 @@ export class Obstacles {
     return Math.hypot(x - Q.x, z - Q.z);
   }
 
-  /**
-   * Clearance of a trail point (centre x, z, half width hw, heading tx, tz) and the push that would give it `want`
-   * metres from the trail edge to every hard obstacle, and to roads it is running along (|cos| > 0.6).
-   */
   probe(x: number, z: number, hw: number, tx: number, tz: number, want: number, o: Probe): Probe {
     o.px = o.pz = 0;
     o.clr = Infinity;
@@ -314,10 +292,6 @@ export interface AuditResult {
   crossings: number;
 }
 
-/**
- * Check a trail centreline: hard obstacles within `minClear` of the corridor edge (sampled every metre), and the
- * road contacts: each must be a single, nearly square crossing from one side to the other.
- */
 export function audit(obs: Obstacles, xs: ArrayLike<number>, zs: ArrayLike<number>, hw: number, minClear = MIN_CLEAR): AuditResult {
   const n = xs.length;
   const res: AuditResult = { samples: [0, 0, 0, 0], hits: [0, 0, 0, 0], bad: new Uint8Array(n), crossings: 0 };

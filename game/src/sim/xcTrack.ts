@@ -1,13 +1,3 @@
-/**
- * Cross-country ski track network (latu): the OSM `type: "nordic"` pistes, smoothed and resampled, with a
- * spatial grid for "which track am I on" queries. Pure data, no three.js: the sim (sim/xc.ts), the track renderer
- * (world/xcTracks.ts), the NPC skiers (npc/xcSkiers.ts) and the maps all read the same layout, so the grooves you
- * see are the grooves that steer you.
- *
- * Cross-section (u = metres to the RIGHT of the trail's drawing direction, right = (-tz, tx)):
- *   wide trail:   |  skate lane  u -HW..UC-0.65  | classic pair centred on UC (two grooves at UC ± GAUGE) |
- *   narrow trail: classic pair centred on u = 0, no skate lane.
- */
 import { Obstacles, routeTrail } from "./xcRoute";
 import type { Pt, WorldFeatures } from "../types";
 

@@ -1,21 +1,3 @@
-/**
- * Private owner dashboard: anonymous aggregate counters, GET /api/stats (JSON) and GET /stats (page).
- *
- * Off unless the worker secret STATS_KEY is set (`npx wrangler secret put STATS_KEY`): without it rooms collect
- * nothing, send nothing, and both routes answer 404.
- *
- * Collection: each Room keeps a pending counter delta in memory (StatsPend) and sends it, fire-and-forget, to ONE
- * ledger Room instance named "~stats" (cleanRoom() can never produce it, so no player can join it; same trick as
- * "~voice-budget"), at most once a minute (plus when the room empties / its first player arrives, at least 5 s
- * apart). The ledger keeps one working row ("cur": this hour + per-room online counts), one row per finished UTC
- * hour (14 days) and one per Finnish day (90 days). Nothing here can break a room: every call is try/catch'd and
- * never awaited by game code.
- *
- * What is collected (counts only; no IPs, nicknames, chat text, tokens, cookies or per-player rows):
- *   connections, reconnects, peak concurrent players, finished-session seconds + length buckets,
- *   device class (desktop/tablet/phone), graphics tier, client build id, feature/error event counts,
- *   per-room online count (room names are the public ?room= names players typed).
- */
 import {
   emptyAgg,
   addErr,
@@ -83,7 +65,6 @@ export class StatsPend {
   private last = 0;
   private lastOn = 0;
   private pk = 0;
-  /** page-session tokens that left lately (tok -> ms), to tell a reconnect from a new session; memory only */
   private recent = new Map<string, number>();
   private retry: ReturnType<typeof setTimeout> | null = null;
   private env: StatsEnv;
@@ -121,9 +102,7 @@ export class StatsPend {
       bump(this.a.f, k, n, MAP_CAP.f);
       this.dirty = true;
       this.onChange();
-    } catch {
-      /* never matters */
-    }
+    } catch {}
   }
 
   join(info: unknown, tok: string | undefined, ghost: boolean): void {
@@ -142,9 +121,7 @@ export class StatsPend {
         bump(this.a.ver, i.ver, 1, MAP_CAP.ver);
       }
       this.onChange();
-    } catch {
-      /* never matters */
-    }
+    } catch {}
   }
 
   leave(jt: number | undefined, tok: string | undefined): void {
@@ -161,9 +138,7 @@ export class StatsPend {
       this.a.len[lenBucket(ms)]++;
       this.dirty = true;
       this.onChange();
-    } catch {
-      /* never matters */
-    }
+    } catch {}
   }
 
   tick(room: string, online: number, force = false): void {
@@ -193,9 +168,7 @@ export class StatsPend {
           () => {},
         ),
       );
-    } catch {
-      /* stats never break a room */
-    }
+    } catch {}
   }
 }
 
@@ -281,16 +254,6 @@ export async function statsVoice(storage: DurableObjectStorage, env: StatsEnv): 
   });
 }
 
-/**
- * POST /api/ev: the client's anonymous counters, either {"e":[names]} (first steps and returns, src/telemetry/engage.ts)
- * or {"x":[reports]} (client errors, src/telemetry/errors.ts). Only fixed names and re-cleaned short reports are
- * kept. Anyone can call it, so a request never costs a ledger write of its own: it is added up in this isolate and
- * flushed as ONE ledger call EV_FLUSH_MS later (a waitUntil timer, so a quiet spell doesn't strand the last events),
- * which bounds the cost whatever is sent. Each client address gets EV_PER_MIN requests a minute, counted in memory
- * only and never stored. Event names join the ledger under the report room "~ev", which holds no players and which
- * no player can pick (cleanRoom never makes a "~" name). Always answers 204 so the page never sees a difference when
- * stats are off.
- */
 const EV_FLUSH_MS = 15_000;
 const EV_BODY_MAX = 1024;
 const EV_PER_MIN = 20;
@@ -302,7 +265,6 @@ let evUniq: number[] = [];
 let evTimer = false;
 let evRate = new Map<string, { t: number; n: number }>();
 
-/** read with a cap, never the whole body */
 async function readCapped(req: Request, max = EV_BODY_MAX): Promise<string | null> {
   if (Number(req.headers.get("content-length") ?? 0) > max || !req.body) return null;
   const rd = req.body.getReader();
@@ -361,9 +323,7 @@ async function flushEv(env: StatsEnv): Promise<void> {
       errs.length ? send("/stats-err", { errs }) : null,
       uniq.length ? send("/stats-uniq", { u: uniq }) : null,
     ]);
-  } catch {
-    /* counters never matter to play */
-  }
+  } catch {}
 }
 
 export async function statsEvent(req: Request, env: StatsEnv, ctx: ExecutionContext): Promise<Response> {
@@ -390,9 +350,7 @@ export async function statsEvent(req: Request, env: StatsEnv, ctx: ExecutionCont
       evTimer = true;
       ctx.waitUntil(new Promise<void>((r) => setTimeout(r, EV_FLUSH_MS)).then(() => flushEv(env)));
     }
-  } catch {
-    /* counters never matter to play */
-  }
+  } catch {}
   return done;
 }
 
@@ -476,13 +434,6 @@ export async function errTop(storage: DurableObjectStorage): Promise<unknown[]> 
   return [...all.values()].sort((x, y) => y.n - x.n).slice(0, ERR_TOP);
 }
 
-/**
- * POST /api/feedback: the in-game feedback form, {"r": 1..5, "t": short text, "v": build id}. Anonymous: only the
- * rating, the cleaned text and the build are kept, with the time; no address, name, id or room. Spam is bounded
- * three ways: FB_PER_IP per client address per FB_WINDOW_MS (counted in memory only, never stored), FB_PER_HOUR in
- * all per isolate, and the ledger keeps only the last FB_KEEP entries. Always answers 204 so the page sees no
- * difference when stats are off.
- */
 const FB_BODY_MAX = 2048;
 const FB_TEXT_MAX = 400;
 const FB_PER_IP = 3;
@@ -545,9 +496,7 @@ export async function statsFeedback(req: Request, env: StatsEnv, ctx: ExecutionC
         () => {},
       ),
     );
-  } catch {
-    /* feedback never matters to play */
-  }
+  } catch {}
   return done;
 }
 

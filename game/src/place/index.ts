@@ -1,20 +1,12 @@
-/**
- * The place the game is set in, read from places/<id>/place.json (the same file the world-data tools read).
- * Pure data: no DOM, so the Worker bundles it too. A build for another place (PLACE=<id>, see vite.config.ts) defines
- * __PLACE__; without it the bundle holds Levi.
- */
 import { LAT_DEG } from "../season/solar.ts";
 import levi from "../../../places/levi/place.json" with { type: "json" };
 
 export interface Place {
   id: string;
-  /** the game's title, shown in the browser tab */
   title: string;
   defaultRoom: string;
   timeZone: string;
-  /** side of the square play area in metres */
   playSize: number;
-  /** degrees north: the sky's sun path follows it */
   latitude: number;
 }
 

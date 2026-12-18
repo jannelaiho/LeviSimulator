@@ -1,17 +1,3 @@
-/**
- * Character slots in localStorage: up to MAX_CHARS characters per browser, each with its own
- * look and its own save (the whole SimState: money, position, inventory, quests, stats, skills).
- *
- *   levisim.chars.v1          { v, active, list: CharMeta[] }
- *   levisim.char.<id>.save    serialize(SimState)
- *
- * Migration: the first time this runs, the old single save (levisim.save.v1) and the old net identity
- * (nickname + outfit, levisim.net.v1) become character 1. The old keys are left in place as a backup.
- *
- * Offline code: "LEVI1." + base64url(deflate-raw(JSON { v, name, look, save, extra })) + "." + checksum, where extra
- * holds what other systems keep per character outside the save (achievements, personal bests; Profiles.carry).
- * The same body is what the backup under a character's short recovery code stores (src/cloudsave).
- */
 import { cleanNick } from "../net/protocol";
 import { cleanCharLook, fromWire, randomCharLook, type CharLook } from "./look";
 import type { WireLook } from "../net/protocol";
@@ -28,25 +14,17 @@ export interface CharMeta {
   name: string;
   look: CharLook;
   created: number;
-  /** last time played (ms) */
   played: number;
   sum?: { day: number; money: number; levels: Record<string, number> };
-  /** the character's backup under its short recovery code (src/cloudsave) */
   cloud?: CloudLink;
 }
 
 export interface CloudLink {
-  /** the code's 20 characters */
   key: string;
-  /** the server revision this device last wrote or loaded; 0 before the first write */
   rev: number;
-  /** when that happened (ms) */
   at: number;
-  /** checksum of the save, name and look at that moment: a different one now means progress not backed up yet */
   sum: string;
-  /** the same checksum of each write sent since the last answered one: a server holding one holds this device's write */
   sent: string[];
-  /** checksum of everything last written, achievements and bests included (they load later than the save) */
   full: string;
 }
 
@@ -269,7 +247,6 @@ function cleanLink(x: unknown): CloudLink | undefined {
   };
 }
 
-/** the offline code's checksum (FNV-1a, base36): catches a mistyped or cut code */
 function sum(s: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);

@@ -1,12 +1,3 @@
-/**
- * Frozen lakes: cracking ice, falling through, swimming in an avanto you didn't pay for, climbing out,
- * soaking wet clothes, hypothermia rescue, cars going under, and water skimming on skis.
- * Plain TS over SimState; no three.js. The renderer (src/player/ice.ts) draws holes / cracks / wrecks
- * from `s.ice` and plays the sounds when `crackSeq` / `plungeSeq` change.
- *
- * Load model: every surface you put on the ice "needs" `load * 10` cm of ice. Where the ice is thinner
- * than that, stress builds (faster the bigger the shortfall); on thick enough ice it relaxes. Stress 1 = you're in.
- */
 import { BLACKOUT_FADE } from "./stats";
 import { brawlState } from "./brawl";
 import { currentVehicle, driveOf } from "./vehicle";
@@ -69,7 +60,6 @@ export interface IceState {
   wrecks: IceWreck[];
   nextId: number;
   rescue: { applied: boolean } | null;
-  /** seconds after climbing out during which the ice doesn't crack (optional: old saves) */
   grace?: number;
   air: boolean;
   spike: number;

@@ -1,8 +1,3 @@
-/**
- * Registry of leaderboards. One entry per board; any system may add its own boards here (mark the line
- * with your tag). The leaderboard system owns everything else in this folder.
- */
-
 export interface BoardDef {
   id: string;
   title: string;

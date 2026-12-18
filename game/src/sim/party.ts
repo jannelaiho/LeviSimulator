@@ -1,9 +1,3 @@
-/**
- * The party loop: happy hour and regulars' discounts, a daily drinks tracker with achievements, the
- * intox "sweet spot" fun bonus, DJ announcements, rounds for the house, shot roulette, drinking
- * contests against locals, and the arena gig actions (mosh, crowd-surf, song requests).
- * Plain serialisable state on SimState.party (optional: old saves lack it). No three.js.
- */
 import { HAPPY, happyHour, ITEMS } from "./items";
 import { noteHand, SIPS } from "./carry";
 import { venueStyle } from "./venueStyle";

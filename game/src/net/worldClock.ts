@@ -1,20 +1,3 @@
-/**
- * Shared world clock for online play.
- *
- * Everyone online is on the same time of day. Nothing is stored on the server: the world time is a fixed formula
- * of the server clock (RemotePlayers.serverNow, seeded from Welcome.t and every state batch):
- *
- *   world game-minutes = serverMs / 1000 * TIME_SCALE + WORLD_EPOCH_MIN      (game day = 48 real min)
- *
- * The character keeps its own s.time (trip progress: "Day N", quests, bans…). Online, s.time is locked to the
- * world's time of day: on connect it moves to the matching minute of the same trip day if there is one, else
- * forward to the next one (small drifts step back by at most MAX_BACK minutes), then follows it every frame. Because s.time keeps
- * running with the world, the character's day counter ticks over when the world passes midnight. Every skip
- * (sleep, blackout, dancing, taxi…) is a no-op online (sim/state.ts skipTime, s.clockShared).
- *
- * The sky / lighting hour blends over a few seconds after a jump (skyHour) so nothing pops.
- * Offline (no socket) nothing changes: s.clockShared = false, skips and sleep-to-09:00 as before.
- */
 import { TIME_SCALE } from "../sim/state";
 import type { SimState } from "../sim";
 
@@ -27,7 +10,6 @@ const wrap = (m: number, span: number) => ((m % span) + span) % span;
 
 export class WorldClock {
   debugOffsetMs = 0;
-  /** game minutes per real second, for test helpers that jump the clock */
   readonly timeScale = TIME_SCALE;
   private skyLag = 0;
   private shared = false;

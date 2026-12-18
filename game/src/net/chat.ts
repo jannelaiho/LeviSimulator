@@ -113,9 +113,6 @@ export class ChatUi {
     this.onClose();
   }
 
-  /** kind: chat (nick + text), sys (italic info), err.
-   * at: server epoch ms the message was sent (shown in the viewer's local time); omitted = now (local
-   *  sys/err lines); null or not a sane number (old history / old server) = no timestamp rather than a wrong one. */
   line(kind: "chat" | "sys" | "err", text: string, nick?: string, color?: string, at?: number | null): void {
     const ln = document.createElement("div");
     ln.className = `ln ${kind}`;

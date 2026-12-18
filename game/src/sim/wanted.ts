@@ -1,16 +1,3 @@
-/**
- * The "wanted" level: one GTA-lite poliisi interest shared by brawls, drunk driving, theft and
- * hit-and-runs. Plain TS over SimState; no three.js.
- *
- * Backing value: BrawlState.heat (0..100, sim/brawl.ts) so old saves and existing writers keep working.
- * DriveState.heat (sim/vehicle.ts, sim/impacts.ts) is bridged in: anything added to it also raises the
- * wanted heat. Stars: ★ disturbance (heat >= 25), ★★ the poliisi come (heat >= POLICE_HEAT),
- * ★★★ heat >= 90 or an escalation (ran from the poliisi, hit an officer, stole the poliisi van).
- *
- * Pursuers (on-foot officers rendered by src/npc/police.ts, the sim-side drive pursuit in vehicle.ts)
- * call seen() whenever they can see the player. Not seen for SEARCH_AT seconds -> "search", then they
- * give up ("lost"). Getting caught goes through the existing arrest (sim/brawl.ts) / resolveStop (vehicle.ts).
- */
 import { POLICE_HEAT, brawlState } from "./brawlState";
 import type { BrawlState } from "./brawl";
 import { clamp, hourOfDay, pick, rand, toast } from "./state";
@@ -79,10 +66,6 @@ export function policeSee(s: SimState): boolean {
   return !!w && !!w.intel && seeing(w.intel);
 }
 
-/**
- * A noise the poliisi may hear about (gunshot, firecracker, horn, crash) at (x, z): during a pursuit
- * they don't currently have eyes on, a rough position arrives a moment later. `err` = how vague (m).
- */
 export function policeNoise(s: SimState, x: number, z: number, err = 20): void {
   const w = (s as SimState & { wanted?: WantedState }).wanted;
   if (!w || (w.phase !== "chase" && w.phase !== "search")) return;
@@ -242,10 +225,6 @@ function startChase(s: SimState): void {
   b.policeComing = true;
 }
 
-/**
- * Heat cooling rate (per second), replaces the old brawl cooling: no cooling while they can see you,
- * slow while they search, the old rules otherwise (faster running away, much faster indoors).
- */
 export function coolRate(s: SimState, b: BrawlState): number {
   const w = (s as SimState & { wanted?: WantedState }).wanted;
   const p = s.player;

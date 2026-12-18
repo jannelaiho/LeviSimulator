@@ -1,10 +1,3 @@
-/**
- * The game menu: Esc opens a short list (Resume, Map, Phone, Controls, Settings, Back to the title) when nothing else
- * took the key. main.ts offers Esc to it only after every overlay, wheel, minigame and event handler has passed, so
- * it never competes with them. Each entry presses the key that already does the job; there is no second code path.
- * With the mouse captured, browsers spend the first Esc on releasing the capture and send no key at all, so a release
- * that the game did not ask for opens the menu too. Touch has the round Menu button instead.
- */
 import { defineFeature } from "../features/context";
 
 declare module "../features/context" {

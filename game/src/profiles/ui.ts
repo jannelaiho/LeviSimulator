@@ -1,7 +1,3 @@
-/**
- * Character creator (name, body, skin, hair, clothes, rewards) with a live rotating preview,
- * and the recovery-code dialog.
- */
 import "./profiles.css";
 import { cleanNick, NICK_MAX } from "../net/protocol";
 import { showCloudKey } from "../cloudsave/proto";
@@ -283,10 +279,6 @@ export class CodeDialog {
     guard(this.o);
   }
 
-  /**
-   * The character's codes. With a backup, the short code leads (it always restores the latest backed-up progress) and
-   * the long offline code, a snapshot of this moment that needs no server, sits under "Offline copy".
-   */
   show(name: string, code: string, cloud?: { key: string; backedUp: number }): void {
     const short = cloud ? showCloudKey(cloud.key) : "";
     this.o.innerHTML = cloud
@@ -341,7 +333,6 @@ export class CodeDialog {
     return this.o.classList.contains("show");
   }
 
-  /** the backup line under the short code: when it was last backed up (ms), 0 while checking, -1 when it failed, -2 too large */
   status(at: number): void {
     const el = this.o.querySelector(".pf-sync");
     if (!el) return;

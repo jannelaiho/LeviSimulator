@@ -1,13 +1,3 @@
-/**
- * Shared contract between modules. Change only with care: world/, player/, sim/, ui/ all depend on it.
- *
- * COORDINATES (game units = metres)
- *   x = east  (+x is east)
- *   y = up    (metres above sea level; the fell above 240 m is drawn steeper than surveyed, world/fell.ts)
- *   z = south (+z is south, so north is -z)
- *   Origin (0,0) is the centre of the play area (currently 5.4 x 5.4 km); x,z are in [-size/2, size/2].
- *   Real-world: x = E - 409000, z = 7521000 - N  (ETRS-TM35FIN / EPSG:3067)
- */
 import type * as THREE from "three";
 
 export interface WorldMeta {
@@ -109,32 +99,22 @@ export interface LakeData {
 export interface World {
   meta: WorldMeta;
   features: WorldFeatures;
-  /** Ground elevation (metres) at x,z: terrain, bilinear-interpolated, + slope kickers + the drawn road deck (roadfeet). Outside the area: clamps to edge. */
   heightAt(x: number, z: number): number;
   normalAt(x: number, z: number, out: THREE.Vector3): THREE.Vector3;
-  /** metres of drawn road / path / parking-pad deck above the bare terrain at x,z (already part of heightAt) */
   roadDeckAt?(x: number, z: number): number;
   pisteAt(x: number, z: number): PisteData | null;
   isOnRoad(x: number, z: number): boolean;
-  /** on a footway / pedestrian path and on no car road (packed snow: good skiing). Optional: absent = never. */
   isOnPath?(x: number, z: number): boolean;
-  // feetY (on foot): things whose top is below the feet don't block. minPost: event posts (banner, stall
-  // poles) thinner than this radius (m) don't block either
   collide(pos: THREE.Vector3, radius: number, feetY?: number, minPost?: number): boolean;
   climbShapes?(x: number, z: number, r: number, out: import("./sim/climbShape").ClimbShape[]): number;
   forestDensityAt?(x: number, z: number): number;
-  /** metres of ploughed bank / wall drift snow above the bare terrain at x,z (0 = none). src/world/snowBanks.ts */
   snowBankAt?(x: number, z: number): number;
   snowBanks?: { depthAt(x: number, z: number): number; tileCount: number; tris: number; buildMs: number };
   shotBlocked?(x: number, z: number, h: number): boolean;
-  /** Nearest venue whose door is within maxDist metres, else null. */
   venueNear(x: number, z: number, maxDist: number): VenueData | null;
-  /** Nearest lift BOTTOM station within maxDist metres, else null. */
   liftNear(x: number, z: number, maxDist: number): LiftData | null;
   liftPath(lift: LiftData): THREE.Vector3[];
-  /** server clock in seconds while online (chairs run on shared time), null offline */
   setLiftClock(sec: number | null): void;
-  /** Set lighting/sky for local time of day in hours (0-24). December polar night: sun never rises. */
   setTimeOfDay(hours: number): void;
   update(dt: number, camera: THREE.Camera): void;
 }

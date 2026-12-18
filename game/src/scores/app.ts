@@ -1,15 +1,3 @@
-/**
- * The Kunniataulu phone app (src/player/phone.ts scoresApp).
- * Simplified: one landing screen answers the three questions at a glance, from the one summary request:
- *   You        boards where you hold a rank (best rank first, #1 in gold) and your personal bests
- *   Records    the all-time #1 of a few headline boards (name + value)
- *   Up for grabs  up to three empty boards, with their one-line "how"
- *   All boards ›  every board by group, one line each
- * One tap on a board opens its table: Today / Week / All time as a segmented control (default: the period that has
- * data, this week first), your row always visible (sticky; pinned under the table when outside the top), values
- * with units. Mouse, keys (↑/↓ Enter, ←/→ period, Esc back) and fingers. Offline: your personal bests only.
- * All player text goes in escaped or through textContent.
- */
 import { BOARDS, boardOf, type BoardDef } from "./boards";
 import { fmtScore, PERIOD_NAME, PERIODS, type BoardReply, type Period, type SummaryReply } from "./proto";
 import type { Pb } from "./store";
@@ -26,7 +14,6 @@ export interface PhoneScoresApp {
   key: (code: string) => boolean;
 }
 
-/** one more page a feature hangs on the app's home screen (the ghost picker): it draws into the body and handles its own back steps */
 export interface PhoneExtra {
   label: string;
   render: (body: HTMLElement) => void;
@@ -113,7 +100,6 @@ export class ScoresApp {
   private gen = 0;
   private scroll: Record<"home" | "all", number> = { home: 0, all: 0 };
   private focusBoard = "";
-  /** which of the host's extra pages is open */
   private extraAt = 0;
   private sum: SummaryReply | null = null;
 

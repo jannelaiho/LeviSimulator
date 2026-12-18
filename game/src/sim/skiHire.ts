@@ -1,14 +1,3 @@
-/**
- * Skis for the whole trip: rental contracts, cheap re-issue of lost rental skis, and the SkiBuddy
- * courier's handover (the courier itself lives on the render side: src/player/skiHire.ts).
- *
- *  - Renting downhill / XC skis anywhere (Ski Rental, the lift-base huts, hotel ski storage, a lift ticket booth,
- *    SkiBuddy) puts a contract on stats.skiRental. The skis then stay with you for the trip: indoors, in cars, in saves,
- *    and over midnight (only the lift pass is a day pass, sim/stats.ts).
- *  - Lose them (dropped and nicked, sunk in the lake, an owner took "his" pair back…) and any rental point or the app
- *    hands you a fresh pair of the same kind for REISSUE_FEE.
- *  - Plain TS over SimState, no three.js (same rules as the rest of src/sim).
- */
 import { ITEMS } from "./items";
 import { toast } from "./state";
 import type { SimState, SimWorld } from "./types";

@@ -1,10 +1,3 @@
-/**
- * Anonymous client error reports: what broke, how often, on which build and device class. A report is a fixed shape
- * (kind, 8-hex hash, short cleaned message, build id, device class); URLs, long ids and numbers are removed from the
- * message so nothing a player typed or a room name in an address can travel with it. Plain TS with no DOM, so the
- * Node test loads it; the worker validates with the same parseErrors.
- */
-
 export const ERR_KINDS = ["error", "reject", "gl", "loop"] as const;
 export type ErrKind = (typeof ERR_KINDS)[number];
 export const ERR_DEVICES = ["desktop", "tablet", "phone", "unknown"] as const;
@@ -64,7 +57,6 @@ export function makeReport(kind: ErrKind, msg: unknown, stack: unknown, build: s
   };
 }
 
-/** worker side: keep only well-formed reports, at most ERR_PER_REQUEST, with everything re-cleaned */
 export function parseErrors(body: unknown): ErrReport[] {
   const x = (body as { x?: unknown } | null)?.x;
   if (!Array.isArray(x)) return [];

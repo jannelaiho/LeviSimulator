@@ -1,14 +1,3 @@
-/**
- * Shot ski: an old downhill ski with 4–6 shot glasses screwed on top, tipped by a row of people
- * at the same moment. Sim side: ordering (priced per glass), the slots, the 3-2-1 countdown, the Space
- * timing (clean drink / early / late spill), intox + fun, and the NPC guests who sometimes invite you.
- * Plain serialisable data on SimState.shotski (optional: old saves lack it). No three.js.
- *
- * Positions (x, z, yaw of the row) are world coordinates outdoors and interior-local coordinates when
- * `inside` is an interior id. The row stands side by side facing `yaw`; the ski is held in front of them.
- * Multiplayer is handled by the glue (src/player/shotski.ts): the host's sim owns the timeline, joiners get
- * "join" / "roster" / "start" commands when the host's messages arrive.
- */
 import { countDrink, priceOf, sweet } from "./party";
 import { bannedAt } from "./brawl";
 import { clamp, rand, toast } from "./state";
@@ -27,7 +16,6 @@ export const SKI_AFTER = 1.8;
 const SOLO_WAIT = 3.4;
 export const SKI_FILL_MP = 15;
 const MP_WAIT = SKI_FILL_MP + 2.6;
-/** a joiner gives up when the host never starts */
 const JOIN_WAIT = 24;
 const GLASS = "kossu" as const;
 const GLASS_INTOX = 13;
@@ -91,7 +79,6 @@ export function slotPos(x: number, z: number, yaw: number, slots: number, i: num
   return { x: x + Math.cos(yaw) * o, z: z - Math.sin(yaw) * o };
 }
 
-/** Row centre so that slot `me` is at (px, pz). */
 export function rowCentre(px: number, pz: number, yaw: number, slots: number, me: number): { x: number; z: number } {
   const o = (me - (slots - 1) / 2) * SKI_SPACING;
   return { x: px - Math.cos(yaw) * o, z: pz + Math.sin(yaw) * o };
@@ -102,7 +89,6 @@ export function outcomeOf(off: number | null): SkiOutcome {
   return Math.abs(off) <= SKI_GOOD ? 1 : off < 0 ? 2 : 3;
 }
 
-/** Pack / unpack NPC outcomes (2 bits per slot) for the wire. */
 export const packRes = (res: SkiOutcome[]): number => res.reduce<number>((a, r, i) => a | ((r & 3) << (i * 2)), 0);
 export const unpackRes = (n: number, i: number): SkiOutcome => ((n >> (i * 2)) & 3) as SkiOutcome;
 

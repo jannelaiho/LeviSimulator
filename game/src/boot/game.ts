@@ -37,10 +37,6 @@ export interface Run {
   guideFirst: (() => string | null) | null;
 }
 
-/**
- * Everything `main` builds. The setup stages fill it in order, so a callback may read a member that a later
- * stage creates, as long as it only runs after setup; a stage reads only what earlier stages made.
- */
 export interface Game {
   app: HTMLElement;
   renderer: THREE.WebGLRenderer;

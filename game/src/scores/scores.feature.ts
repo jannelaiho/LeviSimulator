@@ -1,7 +1,3 @@
-/**
- * Personal bests and the online score boards (src/scores): the Kunniataulu phone app, the "took your #1" nudges
- * and the records other systems read (the daily goals, the achievements).
- */
 import { defineFeature } from "../features/context";
 import { Scores } from "./index";
 

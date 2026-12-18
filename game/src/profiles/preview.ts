@@ -1,7 +1,3 @@
-/**
- * Live 3D preview of a character look: its own small WebGL renderer + one-character batch,
- * idling and slowly turning (drag to turn). Also renders still portraits for the title-screen cards.
- */
 import * as THREE from "three";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { idlePose } from "../npc/anim";
@@ -62,7 +58,6 @@ export class LookPreview {
     this.canvas.addEventListener("pointercancel", up);
   }
 
-  /** Recreate the secondary renderer when the title screen is shown again. */
   restore(): void {
     if (!this._renderer) this.createRenderer();
   }

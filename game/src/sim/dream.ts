@@ -1,13 +1,3 @@
-/**
- * The blackout dream: a drink blackout sometimes drops the player into a short playable nightmare before the wake-up.
- * It lives on the blackout (s.blackout.dream) so everything that waits out a blackout (commands, buses, encounters,
- * prompts, jumping) keeps waiting. While it runs the player walks the real village (others online see them
- * sleepwalking), a warm light glows at a hotel door ahead and something with antlers follows out of the fog, moving
- * only while the player's back is turned.
- * Reaching the light, being caught or running out of time ends it, and the blackout's wake-up takes over
- * (sim/stats.ts). step() leaves a blackout alone, so the feature (src/dream/dream.feature.ts) runs tickDream on each
- * fixed step before it; that keeps sim/index.ts, which every E2E test depends on, untouched. Plain state, no three.js.
- */
 import { stepWalk } from "./physics";
 import { rand } from "./state";
 import type { SimInput, SimState, SimWorld } from "./types";
@@ -15,7 +5,6 @@ import type { SimInput, SimState, SimWorld } from "./types";
 export type DreamEnd = "home" | "caught" | "time";
 
 export interface Dream {
-  /** real seconds since the dream began */
   t: number;
   lx: number;
   lz: number;
@@ -27,7 +16,6 @@ export interface Dream {
 }
 
 export const DREAM_CHANCE = 0.5;
-/** real seconds before the dream gives up on the player */
 export const DREAM_LEN = 75;
 export const HOME_R = 4;
 export const CAUGHT_R = 2.2;
@@ -36,7 +24,6 @@ const LIGHT_MAX = 160;
 const BEHIND = 32;
 const DOOR_OUT = 3;
 
-/** m/s the thing moves at while the player's back is turned: a walk at first, never quite a sprint on a road (7.8) */
 export const chaseSpeed = (t: number): number => 3 + 4 * Math.min(1, t / 40);
 
 export function watched(s: SimState, d: Dream): boolean {

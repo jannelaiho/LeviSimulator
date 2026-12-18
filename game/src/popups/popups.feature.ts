@@ -1,8 +1,3 @@
-/**
- * Unannounced pop-ups in the village, seeded by the game day (events/schedule.ts: kinds "blackout" and "wallet"),
- * so every client agrees without network traffic. A power cut darkens the village's windows, signs and lamp glow
- * for a while; a lost wallet lies on a street and pays the first finder on each client. Local rendering only.
- */
 import { doneEncounters } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
@@ -67,7 +62,6 @@ export class PopupsGlue {
     (this.spark.material as THREE.SpriteMaterial).opacity = 0.35 + 0.35 * Math.sin(clock * 3);
   }
 
-  /** Debug, `__levi.popups.spawnWallet(x, z)`: lay a wallet there until it is taken. */
   spawnWallet(x: number, z: number): void {
     this.claimed = "";
     this.forcedWallet = {
@@ -90,7 +84,6 @@ export class PopupsGlue {
     return !!this.live && Math.hypot(px - this.live.x, pz - this.live.z) < PICK_RANGE;
   }
 
-  /** Marks the wallet as handed in; returns the finder's fee, or 0 if there is none to take. */
   take(): number {
     const h = this.live;
     if (!h) return 0;

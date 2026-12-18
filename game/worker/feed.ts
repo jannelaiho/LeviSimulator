@@ -1,32 +1,3 @@
-/**
- * Frostagram feed: ONE global SQLite-backed Durable Object ("Feed", name "global") for all rooms.
- *
- * Why global: rooms are small (≤ 40) and usually just sirkka-1; a per-room feed would be empty most of the
- * time and would split when the room overflows. Uploads are HTTP (not the game socket: MAX_MSG_BYTES is 1 KB
- * and 60 KB frames would stall state batches), images are plain cacheable GETs. Live "new post" / "liked"
- * pushes go to the Room DOs that recently used the feed (rooms table), which broadcast ["F", …] on their sockets.
- *
- * Routes (worker/index.ts forwards /api/feed*):
- *   GET    /api/feed?before=<id>&n=<≤20>   newest first, JSON { posts: FeedPost[], more }
- *   GET    /api/feed/<id>.jpg              the JPEG, Cache-Control public 1 day
- *   POST   /api/feed?room=<room>           JSON { img: base64 JPEG, cap, nick, col, filter, place, gtime, tags?, ft? } -> { post }
- *                                         tags: nicks of players in the author's room right now, ft: the author's feed token
- *                                         (Welcome.ft); both checked with that Room DO
- *   POST   /api/feed/<id>/like?room=       toggle my like -> { liked, likes }
- *   POST   /api/feed/<id>/flag             JSON { kind: "hide" | "report" } -> { ok, hidden }
- *   GET    /api/feed/<id>/comments         the newest comments, oldest first -> { comments: FeedComment[], count, owner }
- *   POST   /api/feed/<id>/comments?room=   JSON { text, nick, col } -> { comment, count }; pushed as ["c", id, nick, count]
- *   DELETE /api/feed/<id>/comments/<cid>   my own comment, or any comment on my post -> { ok, count }
- *   POST   /api/feed/<id>/comments/<cid>/flag  report a comment: hidden for me at once, for all after FEED_REPORT_HIDE
- *   DELETE /api/feed/<id>                  my own post
- *   POST   /api/feed/debug/fill?n=         only with the FEED_DEBUG=1 var (wrangler dev --var FEED_DEBUG:1), which also
- *                                         lifts the per-network limits for local tests (feedLimits.ts)
- * Every request carries X-Feed-Key (random per browser); only SHA-256(key) is stored ("who").
- * A new post is pushed as ["p", id, nick, tags, quiet]: tags only to the author's room (a nick is unique within a room,
- * not across rooms), quiet when the author posted a moment ago, so a burst of posts rings one banner at most. "The
- * author" for these two limits is the key, the lower-case nick and the network (IP) alike: a fresh key per post must
- * not ring a banner each time.
- */
 import { DurableObject } from "cloudflare:workers";
 import { COMMENT_COUNT_SQL, COMMENTS_SQL, commentFromRow, dropComments, type FeedExec, LIST_SQL, migrateFeed, postFromRow } from "./feedDb";
 import { feedDebug, netLimits } from "./feedLimits";
@@ -359,11 +330,6 @@ export class Feed extends DurableObject<Env> {
     return json({ post }, 201);
   }
 
-  /**
-   * The asked tags that are players in the author's room now, spelled as the room has them. None unless `ft` is the
-   * feed token of the room's connection playing `author` (the Room answers [] otherwise), or when the room cannot say
-   * (an older Room without /feed-roster answers 426).
-   */
   private async inRoom(room: string, author: string, ft: string, asked: string[]): Promise<string[]> {
     let roster: unknown;
     try {
@@ -468,7 +434,6 @@ export class Feed extends DurableObject<Env> {
   }
 }
 
-/** a valid-looking JPEG header only (debug fill rows; never served as a real photo) */
 function tinyJpeg(): ArrayBuffer {
   return new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 1, 0, 1, 0, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]).buffer;
 }

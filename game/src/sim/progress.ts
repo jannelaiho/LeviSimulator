@@ -1,21 +1,3 @@
-/**
- * Character development: skills that level slowly with use, small capped bonuses, outfit
- * rewards. Plain serialisable data in an optional `prog` field on SimState (old saves simply lack it),
- * so it travels with the character's save and recovery code.
- *
- * Everything is observed from what the step already did (counters on SimState + the step's commands),
- * so no other sim module has to report to it:
- *   const pre = progressBefore(s);  ...step...  progressAfter(s, pre, commands, dt);
- *
- * Bonuses (t = level / 10, all deterministic, all small):
- *   Skiing      a touch less drag on skis (≤ +2 %/s of speed), +≤25 % trick points
- *   Party       ≤ 20 % of every intoxication rise shrugged off
- *   Brawling    ≤ +2 m/s "run-up" behind each blow (more knockback + damage; src/player/brawl.ts)
- *   Fishing     a longer strike window on a bite (src/minigames/iceFishing.ts)
- *   Darts       ≤ 20 % less aim scatter (src/interiors/darts.ts)
- *   Mölkky      ≤ 20 % less throw scatter (src/minigames/molkky.ts)
- *   Reputation  ≤ 10 % back on purchases; regulars greet you
- */
 import { styleOf } from "./tricks";
 import { toast } from "./state";
 import { SHOP_LOOKS } from "../shop/looks";

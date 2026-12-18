@@ -1,14 +1,3 @@
-/**
- * Online multiplayer + text chat (client side).
- *
- * main.ts wiring (all of it):
- *   const net = new Net({ scene, world, hudRoot: hud.root, bubbles: npcs.bubbles, controls, toast, titleSlot: title.slot, avatar });
- *   net.start()                                  once the player is in the game (after the intro)
- *   if (net.onKey(code, e, overlaysOpen)) return; first thing in controls.onPress
- *   net.update(dt, state, camera, clock)         every frame, before renderer.render
- *
- * The local sim stays authoritative; we only broadcast what remote clients need to draw us.
- */
 import { skisAway } from "../sim/skiStash";
 import * as THREE from "three";
 import type { World } from "../types";
@@ -25,7 +14,6 @@ import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identi
 import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
 import { EMOTE_EXT_BIT, FX_EMOTE_EXT, FX_LOOT, FX_WATCH_CHAT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire } from "./protocol";
 
-/** a weapon index for an "x" message: the wire-safe look-alike, plus the found weapon's own index after it */
 const xw = (weapon: number): number[] => (weapon > WEAPON_MAX ? [weaponWire(weapon), weapon] : [weapon]);
 import type { WireInvite } from "./protocol";
 import { xcToWire } from "./protocol";
@@ -90,7 +78,6 @@ export class Net {
   readonly remotes: RemotePlayers;
   readonly chat: ChatUi;
   selfId = 0;
-  /** true = joined but don't send our state yet (the "near players" start is still placing us) */
   holdSend = false;
   private started = false;
   private watchHeld = false;
@@ -116,14 +103,10 @@ export class Net {
   serverFx = 0;
   feedToken = "";
   crashBits?: () => number;
-  /** riding a reindeer: WireState.vcol code in mode "walk" (protocol.ts mountToWire; src/player/reindeerRide.ts), 0 = not riding */
   mountBits?: () => number;
-  /** on / carrying a sled: WireState.vcol code in mode "ski" (seated) / "walk" (src/sledhill/wire.ts, SLED_TAG 0x600000), 0 = none */
   sledBits?: () => number;
-  /** holding a snowmobile's tow rope: WireState.vcol code in mode "ski" (src/tow/wire.ts, TOW_TAG 0x400000), 0 = none */
   towBits?: () => number;
   towDriver?: () => number;
-  /** bus passenger / torch / sparkler / lying in the snow: JOIN_TAG 0x100000 code (src/bus/wire.ts), only when no other vcol code is set; 0 = none */
   joinBits?: () => number;
   onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw" | "shot", nick: string, ax: number, az: number, weapon: number, attacker?: number) => void;
   onRobbed?: (robber: number, nick: string) => void;
@@ -681,7 +664,6 @@ export class Net {
     this.passengers = now;
   }
 
-  /** Snapshot of the local player in wire format. */
   private localWire(s: SimState): WireState {
     const p = s.player;
     let x = p.x,

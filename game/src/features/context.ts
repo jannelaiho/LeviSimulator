@@ -1,8 +1,3 @@
-/**
- * What a feature gets from the game (AppContext) and what it declares (Feature). A feature lives in its own
- * folder as a `*.feature.ts` file and is found by src/features/registry.ts; main.ts does not name it.
- * Only types and defineFeature(): importing this costs a feature nothing at run time.
- */
 import type * as THREE from "three";
 import type { PisteData } from "../types";
 import type { loadWorld } from "../world";
@@ -38,7 +33,6 @@ import type { Daily } from "../daily";
 export interface Handles {
   title: TitleScreen;
   brawl: BrawlGlue;
-  /** published once attached to the avatar, the wire and the emote hooks */
   police: PoliceGlue;
   net: Net;
   worldClock: WorldClock;
@@ -54,48 +48,29 @@ export interface Handles {
   phone: Phone;
   footKnock: FootKnock;
   guide: Guide;
-  /** published once the daily module has loaded */
   daily: Daily;
 }
 
-/**
- * Where in the frame a hook runs. The loop in main.ts calls each phase at one fixed point.
- * Hooks in one phase run in feature mount order, adjusted by the `after` option of onFrame.
- */
 export type FramePhase =
-  /** before the riders and the avatar are posed (avatar pose inputs) */
   | "pose"
-  /** after riders, sleds and props set their poses, before the avatar is updated */
   | "beforeAvatar"
-  /** after weapons and the loot aim, before hunting and throwing */
   | "player"
-  /** after snowballs, before the vehicles */
   | "beforeDrive"
-  /** after vehicles, impacts and knocked props, before the camera reads the mouse */
   | "afterVehicles"
-  /** after the camera rig placed the camera, before the sky and the world read it: a film camera is set here */
   | "camera"
-  /** after the sky and the world chunks are set for this frame */
   | "sky"
-  /** after the NPCs were posed for this frame */
   | "afterNpcs"
-  /** after the ski couriers, before the network update */
   | "beforeNet"
-  /** after the remote players were posed */
   | "afterRemotes"
-  /** after the interiors drew, with the camera placed (speech bubbles, screen-space labels) */
   | "late";
 
 export type TickPhase = "steer" | "beforeStep" | "preStep" | "stepped" | "afterStep";
 
-/** One object, updated in place every frame: hooks must not keep it or allocate from it. */
 export interface FrameInfo {
-  /** seconds since the last frame (capped) */
   dt: number;
   playing: boolean;
   paused: boolean;
   active: boolean;
-  /** seconds since the page started, for animation */
   clock: number;
   bg: boolean;
   state: SimState;
@@ -103,14 +78,12 @@ export interface FrameInfo {
 }
 
 export interface TickInfo {
-  /** the fixed tick in seconds */
   dt: number;
   state: SimState;
   input: SimInput;
 }
 
 export interface FrameHookOptions {
-  /** ids of features whose hook in the same phase must run first */
   after?: readonly string[];
 }
 
@@ -118,7 +91,6 @@ export interface UiServices {
   overlayOpen(): boolean;
   readonly choice: ChoiceWheel;
   toggleMap(on: boolean): void;
-  /** the shop-counter menu: `rows` is read again on every rebuild, `keep` ends the menu when it returns false */
   openCounter(title: string, idle: string, line: string | undefined, rows: () => MenuEntry[], keep?: () => boolean): void;
 }
 
@@ -141,7 +113,6 @@ export interface AppContext {
   readonly commands: Command[];
   readonly ui: UiServices;
   readonly debugOn: boolean;
-  /** the current sim state (replaced when a trip starts or loads, so never keep the object) */
   state(): SimState;
   playing(): boolean;
   active(): boolean;
@@ -165,14 +136,12 @@ export interface AppContext {
 type HandleOf<K extends string> = K extends keyof Handles ? Handles[K] : void;
 
 export interface FeatureSpec<K extends string> {
-  /** ids (features or names main.ts publishes) that must be mounted / published first */
   after?: readonly string[];
   mount(ctx: AppContext): HandleOf<K>;
 }
 
 export interface Feature {
   readonly id: string;
-  /** false when the feature's flag is off: it never mounts, and features that come after it do not wait */
   readonly enabled: boolean;
   readonly after: readonly string[];
   readonly mount: ((ctx: AppContext) => unknown) | null;

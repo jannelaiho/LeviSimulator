@@ -42,49 +42,21 @@ function rnd(seed: number): () => number {
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
-function makeAtlas(): THREE.DataTexture {
-  const W = TILE * COLS,
-    H = TILE * ROWS;
-  const out = new Uint8Array(W * H * 4);
-  const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.flipY = false;
-  const pending: (() => void)[] = [];
-  const tile = (index: number, ch: number, tiled: boolean, blur: number, draw: Draw) => {
-    pending.push(() => drawTile(index, ch, tiled, blur, draw));
-  };
-  const drawTile = (index: number, ch: number, tiled: boolean, blur: number, draw: Draw) => {
-    const c = document.createElement("canvas");
-    c.width = TILE;
-    c.height = tiled ? TILE * 3 : TILE;
-    const x = c.getContext("2d", { willReadFrequently: true })!;
-    x.fillStyle = "#000";
-    x.fillRect(0, 0, c.width, c.height);
-    x.filter = blur > 0 ? `blur(${blur}px)` : "none";
-    if (tiled) for (let k = 0; k < 3; k++) draw(x, 0, k * TILE);
-    else draw(x, 0, 0);
-    const d = x.getImageData(0, tiled ? TILE : 0, TILE, TILE).data;
-    const tx = (index % COLS) * TILE,
-      ty = Math.floor(index / COLS) * TILE;
-    for (let y = 0; y < TILE; y++)
-      for (let xx = 0; xx < TILE; xx++) {
-        const v = d[(y * TILE + xx) * 4];
-        out[((ty + y) * W + tx + xx) * 4 + ch] = Math.max(out[((ty + y) * W + tx + xx) * 4 + ch], v);
-      }
-  };
-  const gray = (v: number) => `rgb(${v},${v},${v})`;
-  const ell = (c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, rot = 0) => {
-    c.beginPath();
-    c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
-    c.fill();
-  };
-  const sole = (c: CanvasRenderingContext2D, ox: number, oy: number, grow = 0) => {
-    ell(c, ox + 132, oy + 80, 46 + grow, 62 + grow, 0.08);
-    ell(c, ox + 122, oy + 186, 38 + grow, 50 + grow);
-    c.fillRect(ox + 92 - grow, oy + 90, 64 + grow * 2, 90);
-  };
+type TileAdd = (index: number, ch: number, tiled: boolean, blur: number, draw: Draw) => void;
+
+const gray = (v: number) => `rgb(${v},${v},${v})`;
+const ell = (c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, rot = 0) => {
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+  c.fill();
+};
+const sole = (c: CanvasRenderingContext2D, ox: number, oy: number, grow = 0) => {
+  ell(c, ox + 132, oy + 80, 46 + grow, 62 + grow, 0.08);
+  ell(c, ox + 122, oy + 186, 38 + grow, 50 + grow);
+  c.fillRect(ox + 92 - grow, oy + 90, 64 + grow * 2, 90);
+};
+
+function addBootTiles(tile: TileAdd): void {
   tile(T.Boot, 0, false, 3, (c, ox, oy) => {
     c.fillStyle = gray(200);
     sole(c, ox, oy);
@@ -107,6 +79,9 @@ function makeAtlas(): THREE.DataTexture {
     sole(c, ox, oy, 0);
     c.globalCompositeOperation = "source-over";
   });
+}
+
+function addPostholeTiles(tile: TileAdd): void {
   tile(T.Posthole, 0, false, 7, (c, ox, oy) => {
     c.fillStyle = gray(150);
     c.beginPath();
@@ -136,6 +111,9 @@ function makeAtlas(): THREE.DataTexture {
     c.fillRect(ox + 98, oy + 80, 60, 180);
     c.globalCompositeOperation = "source-over";
   });
+}
+
+function addRunnerTiles(tile: TileAdd): void {
   tile(T.Ski, 0, true, 2, (c, ox, oy) => {
     c.fillStyle = gray(235);
     c.fillRect(ox + 66, oy, 22, TILE);
@@ -179,6 +157,9 @@ function makeAtlas(): THREE.DataTexture {
     c.fillRect(ox + 70, oy, 12, TILE);
     c.fillRect(ox + 174, oy, 12, TILE);
   });
+}
+
+function addTrenchTiles(tile: TileAdd): void {
   tile(T.Trench, 0, true, 9, (c, ox, oy) => {
     const g = c.createLinearGradient(ox + 24, 0, ox + 232, 0);
     g.addColorStop(0, "#000");
@@ -204,6 +185,9 @@ function makeAtlas(): THREE.DataTexture {
       ell(c, ox + (side ? 16 + r() * 12 : 240 - r() * 12), oy + y, 6 + r() * 9, 6 + r() * 10);
     }
   });
+}
+
+function addSprayTiles(tile: TileAdd): void {
   tile(T.Spray, 0, false, 3, (c, ox, oy) => {
     c.strokeStyle = gray(150);
     c.lineWidth = 16;
@@ -221,6 +205,9 @@ function makeAtlas(): THREE.DataTexture {
       ell(c, ox + 20 + Math.cos(a) * d, oy + 128 + Math.sin(a) * d * 0.9, 2 + r() * 4, 2 + r() * 4);
     }
   });
+}
+
+function addLugTiles(tile: TileAdd): void {
   tile(T.Lugs, 0, true, 2, (c, ox, oy) => {
     c.fillStyle = gray(120);
     c.fillRect(ox + 14, oy, 228, TILE);
@@ -232,6 +219,46 @@ function makeAtlas(): THREE.DataTexture {
     c.fillRect(ox, oy, 12, TILE);
     c.fillRect(ox + 244, oy, 12, TILE);
   });
+}
+
+function makeAtlas(): THREE.DataTexture {
+  const W = TILE * COLS,
+    H = TILE * ROWS;
+  const out = new Uint8Array(W * H * 4);
+  const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.flipY = false;
+  const pending: (() => void)[] = [];
+  const tile = (index: number, ch: number, tiled: boolean, blur: number, draw: Draw) => {
+    pending.push(() => drawTile(index, ch, tiled, blur, draw));
+  };
+  const drawTile = (index: number, ch: number, tiled: boolean, blur: number, draw: Draw) => {
+    const c = document.createElement("canvas");
+    c.width = TILE;
+    c.height = tiled ? TILE * 3 : TILE;
+    const x = c.getContext("2d", { willReadFrequently: true })!;
+    x.fillStyle = "#000";
+    x.fillRect(0, 0, c.width, c.height);
+    x.filter = blur > 0 ? `blur(${blur}px)` : "none";
+    if (tiled) for (let k = 0; k < 3; k++) draw(x, 0, k * TILE);
+    else draw(x, 0, 0);
+    const d = x.getImageData(0, tiled ? TILE : 0, TILE, TILE).data;
+    const tx = (index % COLS) * TILE,
+      ty = Math.floor(index / COLS) * TILE;
+    for (let y = 0; y < TILE; y++)
+      for (let xx = 0; xx < TILE; xx++) {
+        const v = d[(y * TILE + xx) * 4];
+        out[((ty + y) * W + tx + xx) * 4 + ch] = Math.max(out[((ty + y) * W + tx + xx) * 4 + ch], v);
+      }
+  };
+  addBootTiles(tile);
+  addPostholeTiles(tile);
+  addRunnerTiles(tile);
+  addTrenchTiles(tile);
+  addSprayTiles(tile);
+  addLugTiles(tile);
   for (let i = 0; i < pending.length; i++) {
     const last = i === pending.length - 1;
     runIdle(() => {

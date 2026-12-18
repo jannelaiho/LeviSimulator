@@ -188,6 +188,7 @@ try {
   );
   check(!offline.linked, "an offline import starts without a backup code of its own");
 
+  // the refusals above are logged by the browser as failed loads
   checkNoErrors("cloudsave A", A, /Failed to load resource: the server responded with a status of (400|413)/);
   checkNoErrors("cloudsave B", B);
 } catch (e) {

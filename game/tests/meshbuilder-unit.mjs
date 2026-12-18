@@ -1,3 +1,4 @@
+// builders let go of their arrays once built: held, they were several hundred MB and got the page killed on iPhones
 import { build } from "esbuild";
 
 const ROOT = new URL("..", import.meta.url).pathname;

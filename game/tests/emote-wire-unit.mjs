@@ -13,6 +13,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
+// emotes.ts pulls in modules that read localStorage / navigator on load
 installStorageStub();
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 

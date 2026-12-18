@@ -5,6 +5,7 @@ const fail = (m) => {
   console.error("FAIL place:", m);
   process.exit(1);
 };
+// changing these values changes saves, rooms and rebuilt world data
 if (p.id !== "levi") fail("id");
 if (p.timeZone !== "Europe/Helsinki") fail("time zone");
 if (p.defaultRoom !== "sirkka-1") fail("default room");

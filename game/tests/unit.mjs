@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const LIMIT_MS = 120000;
 const TIMES = path.join(dir, "..", "node_modules", ".cache", "unit-times.json");
+// slowest tests start first so the pool does not end waiting on one long test
 let last = {};
 try {
   last = JSON.parse(fs.readFileSync(TIMES, "utf8"));
@@ -16,6 +17,7 @@ const files = fs
   .filter((f) => f.endsWith("-unit.mjs"))
   .sort()
   .sort((a, b) => (last[b] ?? Infinity) - (last[a] ?? Infinity));
+// UNIT_JOBS leaves cores free for the browser tests run beside, which time out when starved
 const jobs = Math.max(1, Number(process.argv[2]) || Math.min(8, Number(process.env.UNIT_JOBS) || os.availableParallelism()));
 
 const run = (f) =>

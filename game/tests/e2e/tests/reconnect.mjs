@@ -81,6 +81,7 @@ try {
   check(!!(await untilNode(() => sees(A, idB2), 10000)), "A sees B again");
   checkNoErrors("A", A);
   checkNoErrors("B", B);
+  // a closing tab runs its pagehide handler, which says goodbye
   await B.close({ runBeforeUnload: true });
   const t1 = Date.now();
   check(!!(await untilNode(async () => !(await sees(A, idB2)), 10000, 100)), `closing B's page removes B at once (${Date.now() - t1} ms)`);

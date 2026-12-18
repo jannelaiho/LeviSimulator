@@ -89,6 +89,7 @@ const git = (args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 // file main gained since looks changed (FULL for any merge of main).
 export function mergedFromMain(from, files, dirty = new Set(), cwd = undefined) {
   const git = (args) => execFileSync("git", args, { encoding: "utf8", cwd, stdio: ["ignore", "pipe", "ignore"] }).trim();
+  // only a merge of main counts: another merged branch already holds this branch's own work
   const mains = lines(git(["for-each-ref", "--format=%(refname)", "refs/remotes/*/main", "refs/heads/main"]));
   const isMain = (c) =>
     mains.some((m) => {

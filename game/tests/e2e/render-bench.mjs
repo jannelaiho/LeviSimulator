@@ -29,6 +29,7 @@ fs.mkdirSync(out, { recursive: true });
 
 // uncapped frames, so a frame's time is the work it took rather than the display's refresh
 const args = [...GPU_ARGS, "--enable-precise-memory-info", "--js-flags=--expose-gc", "--disable-gpu-vsync", "--disable-frame-rate-limit"];
+// --headed: some GPUs need a visible window to draw at full speed
 const browser = await chromium.launch({ args, channel: "chromium", headless: !has("headed") });
 const res = { label, tier, phone };
 // every console message of the page, for a run that never gets far enough to report anything else

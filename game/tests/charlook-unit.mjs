@@ -9,6 +9,7 @@ const outfile = join(dir, "bundle.mjs");
 await build({
   stdin: {
     contents: [
+      // flagSim first: entering the rig or the look module first meets an import cycle before FEAT exists
       `import "./src/render/flagSim.ts";`,
       `export { FEAT } from "./src/npc/rig.ts";`,
       `export { cleanCharLook, randomCharLook, featOf, toWire, effectiveLook, JACKET_STYLES, BOOT_STYLES, HAND_STYLES } from "./src/profiles/look.ts";`,

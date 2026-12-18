@@ -90,6 +90,7 @@ scene.updateMatrixWorld(true);
 scene.traverse((o) => {
   if (o.isMesh) meshes.push(o);
 });
+// rays point straight down: index triangles by 1 m ground cell, since three.js Raycaster takes ~30 s here
 const CELL = 1;
 const cells = new Map();
 const tris = [];

@@ -34,6 +34,7 @@ await page.keyboard.press("KeyH");
 await page.keyboard.press("Escape");
 check(!(await up()), "Esc with the controls card open closes the card, not the menu");
 
+// the browser drops mouse capture on Esc or lost focus
 const relock = async () => {
   await page.mouse.click(640, 360);
   return until(page, () => !!document.pointerLockElement, null, 3000);

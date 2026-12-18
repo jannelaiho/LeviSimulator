@@ -252,6 +252,7 @@ scene([lie, sparkler, rocket, door, feed], () => {
   ok(p === "E: Enter Bistro · Hold E: Throw the log on the fire", `lie-down + sparkler + rocket, door + fire: the log is Hold E (${p})`);
 });
 
+// the flag is read from the object literal, not a constructor, which needs three.js and the DOM
 function topLevelOf(file, id) {
   const src = readFileSync(file, "utf8");
   const at = src.indexOf(`id: "${id}"`);

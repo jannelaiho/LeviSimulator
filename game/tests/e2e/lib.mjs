@@ -200,6 +200,7 @@ export async function untilNode(pred, timeout = 15000, every = 100) {
   }
 }
 
+// KeyT needs a trusted event, so it and chords and text fields use Playwright's own press
 const TAPPABLE = /^(Key[A-SU-Z]|Digit\d|Space|Tab|Escape|Enter|Arrow(Up|Down|Left|Right)|Backquote)$/;
 const KEY_NAMES = { Space: " ", Tab: "Tab", Escape: "Escape", Enter: "Enter" };
 
@@ -219,6 +220,7 @@ function tapInOneTask(page) {
       .evaluate(
         ([code, name]) => {
           const a = document.activeElement;
+          // a focused button, link or field needs the browser's own key handling
           if (a && a !== document.body && a !== document.documentElement && a.tagName !== "CANVAS") return false;
           const k = /^Key/.test(code) ? code.slice(3).toLowerCase() : /^Digit/.test(code) ? code.slice(5) : name;
           const init = { code, key: k, bubbles: true, cancelable: true, composed: true };
@@ -329,6 +331,7 @@ export async function skipIntro(page, { timeoutMs = 45000 * SLACK, synthetic = f
   const t0 = Date.now();
   while (!(await page.evaluate(hudLive))) {
     if (Date.now() - t0 > timeoutMs) return false;
+    // the intro skips only while the key is held down
     if (synthetic) await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" })));
     else await page.keyboard.down("Space");
     await page.waitForFunction(hudLive, null, { timeout: 2500 * SLACK, polling: 50 }).catch(() => {});

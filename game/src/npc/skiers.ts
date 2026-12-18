@@ -465,9 +465,21 @@ export class Skiers {
     if (!this.runs.length) return;
     const life = slopeLife(c.hour);
     this.budget = c.budget;
+    const target = this.targetCount(c, life);
+    let active = this.topUp(c, target);
+    const dt = c.dt;
+    this.colPrep(c, dt);
+    for (const sk of this.skiers) if (sk.active && this.stepSkier(sk, c, dt, active, target)) active--;
+    this.updateQueues(c, life);
+  }
+
+  private targetCount(c: Ctx, life: number): number {
     let near = 0;
     for (const run of this.runs) if (Math.hypot(run.cx - c.px, run.cz - c.pz) < SPAWN_R + run.rad) near++;
-    const target = Math.min(MAX_SKIERS, Math.round(MAX_SKIERS * life * clamp(near / 25, 0, 1) * c.budget * wxCrowd("ski")));
+    return Math.min(MAX_SKIERS, Math.round(MAX_SKIERS * life * clamp(near / 25, 0, 1) * c.budget * wxCrowd("ski")));
+  }
+
+  private topUp(c: Ctx, target: number): number {
     let active = 0;
     for (const s of this.skiers) if (s.active) active++;
     const initial = !!c.fill && active < target;
@@ -476,148 +488,161 @@ export class Skiers {
       if (!s) break;
       if (this.spawn(s, c, initial)) active = this.activeCount;
     }
-    const dt = c.dt;
-    this.colPrep(c, dt);
-    for (const sk of this.skiers) {
-      if (!sk.active) continue;
-      const dPl = Math.hypot(sk.x - c.px, sk.z - c.pz);
-      const atEnd = !sk.leader && sk.s >= (this.runs[sk.run].n - 1) * STEP - 0.05 && !this.runs[sk.run].next.length;
-      const ceded = !sk.leader && !sk.fight && !!this.suppress?.(sk.x, sk.z);
-      if (dPl > DESPAWN_R || ((ceded || atEnd || sk.out > 0 || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
-        this.kill(sk, c);
-        active--;
-        continue;
-      }
-      if (sk.fight) continue;
-      sk.talkT -= dt;
-      if (sk.akja && dPl < 45) {
-        sk.groanT -= dt;
-        if (sk.groanT <= 0) {
-          sk.groanT = this.rng.range(4, 9);
-          const fx = Math.sin(sk.yaw),
-            fz = Math.cos(sk.yaw);
-          c.say(
-            this.rng.pick(["Owww… my knee…", "Is it broken? It feels broken.", "Tell my mother I did the black run!", "Not so fast!! OW!", "*groan*"]),
-            sk.x + fx * 2.7,
-            sk.y + 1,
-            sk.z + fz * 2.7,
-            true,
-            "Skier",
-          );
-        }
-      }
-      if (sk.out > 0) {
-        this.runOut(sk, c, dt);
-        continue;
-      }
-      const run = this.runs[sk.run];
-      if (sk.leader) {
-        if (!sk.leader.active || sk.leader.out > 0) {
-          sk.leader = null;
-        } else if (sk.leader.run === sk.run) {
-          const want = sk.leader.s - sk.lag;
-          sk.v = clamp((want - sk.s) * 1.5 + sk.leader.v, 0, 6);
-          if (sk.leader.fallT > 0 || sk.leader.restT > 0) sk.v = Math.max(0, sk.v * 0.5);
-          sk.phase = sk.leader.phase - (sk.lag / sk.leader.wave) * Math.PI * 2;
-          sk.amp = sk.leader.amp;
-          sk.base = sk.leader.base;
-        } else if (sk.s >= (run.n - 2) * STEP) {
-          sk.run = sk.leader.run;
-          sk.s = Math.max(0, sk.leader.s - sk.lag);
-        }
-      }
-      if (sk.fallT > 0) {
-        sk.fallT -= dt;
-        sk.v = Math.max(0, sk.v - (3.5 + 0.12 * sk.v) * dt);
-      } else if (sk.restT > 0 || sk.talkT > 0) {
-        sk.restT -= dt;
-        sk.v = Math.max(0, sk.v - 6 * dt);
-      } else if (!sk.leader) {
-        sk.v += (sk.vTarget - sk.v) * Math.min(1, dt * 0.8);
-        const pFall = sk.plough ? 0.012 : sk.board ? 0.006 : 0.0025;
-        if (!(!run.next.length && (run.n - 1) * STEP - sk.s < 60) && this.rng.chance(pFall * dt * 4)) {
-          sk.fallT = this.rng.range(2.5, 6);
-          sk.fallStyle = sk.board ? 2 : this.rng.int(3);
-        } else if (this.rng.chance(0.004 * dt * 4)) sk.restT = this.rng.range(4, 12);
-      } else if (sk.plough && this.rng.chance(0.006 * dt * 4)) {
-        sk.fallT = this.rng.range(2, 4);
-        sk.fallStyle = 2;
-      }
-      sk.s += sk.v * dt;
-      if (sk.v > 0.3) sk.phase += ((sk.v * dt) / sk.wave) * Math.PI * 2;
-      if (
-        !run.next.length &&
-        !sk.leader &&
-        sk.fallT <= 0 &&
-        (run.n - 1) * STEP - sk.s < clamp((sk.v * sk.v) / 6.4 - 6, 8, 30) &&
-        !unseen(c, sk.x, sk.y, sk.z, 760)
-      ) {
-        this.startRunOut(sk, run);
-        continue;
-      }
-      if (sk.s >= (run.n - 1) * STEP - 0.01) {
-        if (run.next.length && !sk.leader) {
-          const k = this.rng.int(run.next.length / 2) * 2;
-          sk.run = run.next[k];
-          sk.s = run.next[k + 1] * STEP;
-          for (const f of this.skiers)
-            if (f.active && f.leader === sk) {
-              f.run = sk.run;
-              f.s = Math.max(0, sk.s - f.lag);
-            }
-        } else if (!sk.leader && unseen(c, sk.x, sk.y, sk.z, 760)) {
-          this.kill(sk, c);
-          active--;
-          continue;
-        } else {
-          sk.s = (run.n - 1) * STEP - 0.02;
-          this.startRunOut(sk, run);
-          continue;
-        }
-      }
-      const R = this.runs[sk.run];
-      this.at(R, sk.s, pt);
-      const nx = -pt[3],
-        nz = pt[2];
-      if (dt > 0) this.avoid(sk, c, pt[0], pt[1], pt[2], pt[3], sk.base * 0.4 + sk.amp * Math.sin(sk.phase), dt);
-      const lat = sk.base * 0.4 + sk.amp * Math.sin(sk.phase) + sk.av;
-      const tx = pt[0] + nx * lat,
-        tz = pt[1] + nz * lat;
-      const ox = sk.x - (tx + sk.jx),
-        oz = sk.z - (tz + sk.jz);
-      if (Math.hypot(ox, oz) > Math.max(1.5, sk.v * dt * 2 + 0.5)) {
-        sk.jx += ox;
-        sk.jz += oz;
-      }
-      const ek = Math.exp(-2.5 * dt);
-      sk.jx *= ek;
-      sk.jz *= ek;
-      if (Math.abs(sk.jx) + Math.abs(sk.jz) < 0.01) sk.jx = sk.jz = 0;
-      const mx = tx + sk.jx - sk.x,
-        mz = tz + sk.jz - sk.z;
-      const m = Math.hypot(mx, mz);
-      sk.x = tx + sk.jx;
-      sk.z = tz + sk.jz;
-      if (this.walls.pushOut(sk.x, sk.z, 0.4) && Number.isFinite(WALL.x + WALL.z)) {
-        sk.x = WALL.x;
-        sk.z = WALL.z;
-      }
-      sk.y = this.world.heightAt(sk.x, sk.z);
-      if (m > 0.01 && sk.fallT <= 0) {
-        const want = Math.atan2(-mx, -mz);
-        const d = angDiff(sk.yaw, want);
-        const turn = d * Math.min(1, dt * 7);
-        sk.yaw += turn;
-        sk.yawRate += (turn / Math.max(dt, 1e-3) - sk.yawRate) * Math.min(1, dt * 6);
-      } else sk.yawRate *= 0.9;
-      if (dt > 0) this.resolve(sk, c, nx, nz, dt); // never inside a trunk / pylon / prop / other skier / you
-      this.lean(sk, dt);
-      const fx = -Math.sin(sk.yaw),
-        fz = -Math.cos(sk.yaw);
-      sk.slope = Math.atan2(this.world.heightAt(sk.x + fx, sk.z + fz) - this.world.heightAt(sk.x - fx, sk.z - fz), 2);
-      sk.edge = Math.sin(sk.phase);
+    return active;
+  }
+
+  private stepSkier(sk: Skier, c: Ctx, dt: number, active: number, target: number): boolean {
+    const dPl = Math.hypot(sk.x - c.px, sk.z - c.pz);
+    const atEnd = !sk.leader && sk.s >= (this.runs[sk.run].n - 1) * STEP - 0.05 && !this.runs[sk.run].next.length;
+    const ceded = !sk.leader && !sk.fight && !!this.suppress?.(sk.x, sk.z);
+    if (dPl > DESPAWN_R || ((ceded || atEnd || sk.out > 0 || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
+      this.kill(sk, c);
+      return true;
     }
-    this.updateQueues(c, life);
+    if (sk.fight) return false;
+    sk.talkT -= dt;
+    this.groan(sk, c, dPl, dt);
+    if (sk.out > 0) {
+      this.runOut(sk, c, dt);
+      return false;
+    }
+    const run = this.runs[sk.run];
+    this.followLeader(sk, run);
+    this.pace(sk, run, dt);
+    sk.s += sk.v * dt;
+    if (sk.v > 0.3) sk.phase += ((sk.v * dt) / sk.wave) * Math.PI * 2;
+    if (
+      !run.next.length &&
+      !sk.leader &&
+      sk.fallT <= 0 &&
+      (run.n - 1) * STEP - sk.s < clamp((sk.v * sk.v) / 6.4 - 6, 8, 30) &&
+      !unseen(c, sk.x, sk.y, sk.z, 760)
+    ) {
+      this.startRunOut(sk, run);
+      return false;
+    }
+    if (sk.s >= (run.n - 1) * STEP - 0.01) {
+      if (run.next.length && !sk.leader) {
+        const k = this.rng.int(run.next.length / 2) * 2;
+        sk.run = run.next[k];
+        sk.s = run.next[k + 1] * STEP;
+        for (const f of this.skiers)
+          if (f.active && f.leader === sk) {
+            f.run = sk.run;
+            f.s = Math.max(0, sk.s - f.lag);
+          }
+      } else if (!sk.leader && unseen(c, sk.x, sk.y, sk.z, 760)) {
+        this.kill(sk, c);
+        return true;
+      } else {
+        sk.s = (run.n - 1) * STEP - 0.02;
+        this.startRunOut(sk, run);
+        return false;
+      }
+    }
+    this.followTrack(sk, c, dt);
+    return false;
+  }
+
+  private groan(sk: Skier, c: Ctx, dPl: number, dt: number): void {
+    if (sk.akja && dPl < 45) {
+      sk.groanT -= dt;
+      if (sk.groanT <= 0) {
+        sk.groanT = this.rng.range(4, 9);
+        const fx = Math.sin(sk.yaw),
+          fz = Math.cos(sk.yaw);
+        c.say(
+          this.rng.pick(["Owww… my knee…", "Is it broken? It feels broken.", "Tell my mother I did the black run!", "Not so fast!! OW!", "*groan*"]),
+          sk.x + fx * 2.7,
+          sk.y + 1,
+          sk.z + fz * 2.7,
+          true,
+          "Skier",
+        );
+      }
+    }
+  }
+
+  private followLeader(sk: Skier, run: Run): void {
+    if (sk.leader) {
+      if (!sk.leader.active || sk.leader.out > 0) {
+        sk.leader = null;
+      } else if (sk.leader.run === sk.run) {
+        const want = sk.leader.s - sk.lag;
+        sk.v = clamp((want - sk.s) * 1.5 + sk.leader.v, 0, 6);
+        if (sk.leader.fallT > 0 || sk.leader.restT > 0) sk.v = Math.max(0, sk.v * 0.5);
+        sk.phase = sk.leader.phase - (sk.lag / sk.leader.wave) * Math.PI * 2;
+        sk.amp = sk.leader.amp;
+        sk.base = sk.leader.base;
+      } else if (sk.s >= (run.n - 2) * STEP) {
+        sk.run = sk.leader.run;
+        sk.s = Math.max(0, sk.leader.s - sk.lag);
+      }
+    }
+  }
+
+  private pace(sk: Skier, run: Run, dt: number): void {
+    if (sk.fallT > 0) {
+      sk.fallT -= dt;
+      sk.v = Math.max(0, sk.v - (3.5 + 0.12 * sk.v) * dt);
+    } else if (sk.restT > 0 || sk.talkT > 0) {
+      sk.restT -= dt;
+      sk.v = Math.max(0, sk.v - 6 * dt);
+    } else if (!sk.leader) {
+      sk.v += (sk.vTarget - sk.v) * Math.min(1, dt * 0.8);
+      const pFall = sk.plough ? 0.012 : sk.board ? 0.006 : 0.0025;
+      if (!(!run.next.length && (run.n - 1) * STEP - sk.s < 60) && this.rng.chance(pFall * dt * 4)) {
+        sk.fallT = this.rng.range(2.5, 6);
+        sk.fallStyle = sk.board ? 2 : this.rng.int(3);
+      } else if (this.rng.chance(0.004 * dt * 4)) sk.restT = this.rng.range(4, 12);
+    } else if (sk.plough && this.rng.chance(0.006 * dt * 4)) {
+      sk.fallT = this.rng.range(2, 4);
+      sk.fallStyle = 2;
+    }
+  }
+
+  private followTrack(sk: Skier, c: Ctx, dt: number): void {
+    const R = this.runs[sk.run];
+    this.at(R, sk.s, pt);
+    const nx = -pt[3],
+      nz = pt[2];
+    if (dt > 0) this.avoid(sk, c, pt[0], pt[1], pt[2], pt[3], sk.base * 0.4 + sk.amp * Math.sin(sk.phase), dt);
+    const lat = sk.base * 0.4 + sk.amp * Math.sin(sk.phase) + sk.av;
+    const tx = pt[0] + nx * lat,
+      tz = pt[1] + nz * lat;
+    const ox = sk.x - (tx + sk.jx),
+      oz = sk.z - (tz + sk.jz);
+    if (Math.hypot(ox, oz) > Math.max(1.5, sk.v * dt * 2 + 0.5)) {
+      sk.jx += ox;
+      sk.jz += oz;
+    }
+    const ek = Math.exp(-2.5 * dt);
+    sk.jx *= ek;
+    sk.jz *= ek;
+    if (Math.abs(sk.jx) + Math.abs(sk.jz) < 0.01) sk.jx = sk.jz = 0;
+    const mx = tx + sk.jx - sk.x,
+      mz = tz + sk.jz - sk.z;
+    const m = Math.hypot(mx, mz);
+    sk.x = tx + sk.jx;
+    sk.z = tz + sk.jz;
+    if (this.walls.pushOut(sk.x, sk.z, 0.4) && Number.isFinite(WALL.x + WALL.z)) {
+      sk.x = WALL.x;
+      sk.z = WALL.z;
+    }
+    sk.y = this.world.heightAt(sk.x, sk.z);
+    if (m > 0.01 && sk.fallT <= 0) {
+      const want = Math.atan2(-mx, -mz);
+      const d = angDiff(sk.yaw, want);
+      const turn = d * Math.min(1, dt * 7);
+      sk.yaw += turn;
+      sk.yawRate += (turn / Math.max(dt, 1e-3) - sk.yawRate) * Math.min(1, dt * 6);
+    } else sk.yawRate *= 0.9;
+    if (dt > 0) this.resolve(sk, c, nx, nz, dt); // never inside a trunk / pylon / prop / other skier / you
+    this.lean(sk, dt);
+    const fx = -Math.sin(sk.yaw),
+      fz = -Math.cos(sk.yaw);
+    sk.slope = Math.atan2(this.world.heightAt(sk.x + fx, sk.z + fz) - this.world.heightAt(sk.x - fx, sk.z - fz), 2);
+    sk.edge = Math.sin(sk.phase);
   }
 
   budget = 1;
@@ -961,96 +986,141 @@ export class Skiers {
   }
 
   private runOut(sk: Skier, c: Ctx, dt: number): void {
-    const r = this.rng;
     if (sk.fallT > 0) {
       sk.fallT -= dt;
       sk.v = Math.max(0, sk.v - (3.5 + 0.12 * sk.v) * dt);
     }
-    let mx = 0,
-      mz = 0,
-      extraLean = 0;
+    this.roX = 0;
+    this.roZ = 0;
+    this.roLean = 0;
     const yaw0 = sk.yaw;
-    if (sk.out === 1) {
-      const dx = sk.gx - sk.x,
-        dz = sk.gz - sk.z;
-      const d = Math.hypot(dx, dz);
-      // braking: never faster than what stops on the spot (~3 m/s²), plus snow friction
-      const a = sk.plough ? 2 : 3.2;
-      sk.v = Math.max(0, Math.min(sk.v - 0.6 * dt, Math.sqrt(2 * a * Math.max(0, d - 0.2)) + 0.2));
-      if (sk.fallT <= 0 && d > 0.05 && sk.v > 0.3) {
-        const hx = dx / d,
-          hz = dz / d;
-        const gap = this.gapAhead(sk, c, hx, hz, Math.min(6, 1.5 + sk.v * 0.9));
-        if (gap < 1e9) {
-          sk.v = Math.min(sk.v, Math.max(Math.sqrt(2 * a * Math.max(0, gap - 1.15)), sk.v - 10 * dt));
-          const sgn = Math.abs(this.bLat) > 0.1 ? -Math.sign(this.bLat) : sk.stopS;
-          const sh = Math.min(3, 1 + sk.v) * dt * sgn;
-          sk.gx += -hz * sh;
-          sk.gz += hx * sh;
-        }
-      }
-      if (sk.fallT <= 0 && d > 0.05) {
-        const step = Math.min(d, sk.v * dt);
-        mx = (dx / d) * step;
-        mz = (dz / d) * step;
-        const head = Math.atan2(-dx, -dz);
-        const across = sk.plough || sk.board ? 0 : clamp((sk.v - 1) / 3, 0, 1) * 1.2 * sk.stopS;
-        sk.yaw += angDiff(sk.yaw, head + across) * Math.min(1, dt * 4);
-        extraLean = across ? -0.12 * sk.stopS * clamp(sk.v / 6, 0, 1) : 0;
-      }
-      if (d < 0.3 || (sk.v < 0.15 && sk.fallT <= 0)) {
-        sk.out = 2;
-        sk.v = 0;
-        sk.outT = r.range(4, 14);
-      }
-    } else if (sk.out === 2 || sk.out === 4) {
-      sk.v = 0;
-      if (sk.talkT <= 0 && sk.fallT <= 0) sk.outT -= dt;
-      if (sk.out === 2 && sk.outT <= 0) {
-        this.pickWalk(sk);
-        if ((sk.out as number) === 3) sk.outT = 25 + Math.hypot(sk.gx - sk.x, sk.gz - sk.z) * 1.3;
-      } else if (sk.out === 4 && sk.dest === 2) sk.yaw += angDiff(sk.yaw, Math.atan2(-(sk.gx - sk.x), -(sk.gz - sk.z))) * Math.min(1, dt * 3);
-    } else if (sk.out === 3) {
-      const dx = sk.gx - sk.x,
-        dz = sk.gz - sk.z;
-      const d = Math.hypot(dx, dz);
-      sk.outT -= dt;
-      sk.v = sk.talkT > 0 || sk.fallT > 0 ? 0 : Math.min(1.25 * (sk.look.scale || 1), d * 2);
-      if (d > 0.05) {
-        const step = Math.min(d, sk.v * dt);
-        mx = (dx / d) * step;
-        mz = (dz / d) * step;
-      }
-      if (d < (sk.dest === 1 ? 1.2 : 0.6) || sk.outT <= 0) {
-        if (sk.dest === 1 && d < 1.2) {
-          this.kill(sk, c);
-          return;
-        }
-        if (sk.dest === 0 && sk.outT > 0 && sk.legs < 4) {
-          sk.legs++;
-          const m = Math.hypot(sk.gx - sk.wx, sk.gz - sk.wz) || 1;
-          const ux = (sk.gx - sk.wx) / m,
-            uz = (sk.gz - sk.wz) / m;
-          const a = r.range(-0.5, 0.5),
-            ca = Math.cos(a),
-            sa = Math.sin(a);
-          sk.wx = sk.x;
-          sk.wz = sk.z;
-          sk.gx = sk.x + (ux * ca - uz * sa) * 45;
-          sk.gz = sk.z + (uz * ca + ux * sa) * 45;
-          sk.outT = 60;
-          return;
-        }
-        sk.out = 4;
-        sk.v = 0;
-        sk.outT = 1e9;
-        const l = sk.dest === 2 ? this.world.liftNear(sk.x, sk.z, 150) : null;
-        if (l) {
-          sk.gx = l.points[0][0];
-          sk.gz = l.points[0][1];
-        } else sk.dest = 0;
+    if (sk.out === 1) this.brakeToStop(sk, c, dt);
+    else if (sk.out === 2 || sk.out === 4) this.waitAtStop(sk, dt);
+    else if (sk.out === 3 && this.walkOff(sk, c, dt)) return;
+    this.separate(sk, c);
+    const mx = this.roX,
+      mz = this.roZ,
+      extraLean = this.roLean;
+    let px = this.sepX,
+      pz = this.sepZ;
+    const pl = Math.hypot(px, pz),
+      pmax = 2.5 * dt;
+    if (pl > pmax) {
+      px *= pmax / pl;
+      pz *= pmax / pl;
+    }
+    const wall = slideMove(this.walls, sk, mx + px, mz + pz, 0.4, sk.out === 3 ? sk : null, dt);
+    if (wall && sk.out === 1) sk.v = Math.max(0, sk.v - 8 * dt);
+    if (sk.out === 1 && pl > 0.3) {
+      sk.gx += px;
+      sk.gz += pz;
+    }
+    sk.y = this.world.heightAt(sk.x, sk.z);
+    if (sk.out === 3 && sk.v > 0.1) {
+      const mv = Math.hypot(mx, mz);
+      if (mv > 1e-4) sk.yaw += angDiff(sk.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 6);
+      sk.wph = (sk.wph + stridePhase(sk.v * dt, Math.max(0.3, sk.v))) % (Math.PI * 200);
+    }
+    const turn = angDiff(yaw0, sk.yaw);
+    sk.yawRate += (turn / Math.max(dt, 1e-3) - sk.yawRate) * Math.min(1, dt * 6);
+    this.lean(sk, dt, extraLean);
+    const fx = -Math.sin(sk.yaw),
+      fz = -Math.cos(sk.yaw);
+    sk.slope = sk.out === 1 ? Math.atan2(this.world.heightAt(sk.x + fx, sk.z + fz) - this.world.heightAt(sk.x - fx, sk.z - fz), 2) : 0;
+  }
+
+  private brakeToStop(sk: Skier, c: Ctx, dt: number): void {
+    const r = this.rng;
+    const dx = sk.gx - sk.x,
+      dz = sk.gz - sk.z;
+    const d = Math.hypot(dx, dz);
+    // braking: never faster than what stops on the spot (~3 m/s²), plus snow friction
+    const a = sk.plough ? 2 : 3.2;
+    sk.v = Math.max(0, Math.min(sk.v - 0.6 * dt, Math.sqrt(2 * a * Math.max(0, d - 0.2)) + 0.2));
+    if (sk.fallT <= 0 && d > 0.05 && sk.v > 0.3) {
+      const hx = dx / d,
+        hz = dz / d;
+      const gap = this.gapAhead(sk, c, hx, hz, Math.min(6, 1.5 + sk.v * 0.9));
+      if (gap < 1e9) {
+        sk.v = Math.min(sk.v, Math.max(Math.sqrt(2 * a * Math.max(0, gap - 1.15)), sk.v - 10 * dt));
+        const sgn = Math.abs(this.bLat) > 0.1 ? -Math.sign(this.bLat) : sk.stopS;
+        const sh = Math.min(3, 1 + sk.v) * dt * sgn;
+        sk.gx += -hz * sh;
+        sk.gz += hx * sh;
       }
     }
+    if (sk.fallT <= 0 && d > 0.05) {
+      const step = Math.min(d, sk.v * dt);
+      this.roX = (dx / d) * step;
+      this.roZ = (dz / d) * step;
+      const head = Math.atan2(-dx, -dz);
+      const across = sk.plough || sk.board ? 0 : clamp((sk.v - 1) / 3, 0, 1) * 1.2 * sk.stopS;
+      sk.yaw += angDiff(sk.yaw, head + across) * Math.min(1, dt * 4);
+      this.roLean = across ? -0.12 * sk.stopS * clamp(sk.v / 6, 0, 1) : 0;
+    }
+    if (d < 0.3 || (sk.v < 0.15 && sk.fallT <= 0)) {
+      sk.out = 2;
+      sk.v = 0;
+      sk.outT = r.range(4, 14);
+    }
+  }
+
+  private waitAtStop(sk: Skier, dt: number): void {
+    sk.v = 0;
+    if (sk.talkT <= 0 && sk.fallT <= 0) sk.outT -= dt;
+    if (sk.out === 2 && sk.outT <= 0) {
+      this.pickWalk(sk);
+      if ((sk.out as number) === 3) sk.outT = 25 + Math.hypot(sk.gx - sk.x, sk.gz - sk.z) * 1.3;
+    } else if (sk.out === 4 && sk.dest === 2) sk.yaw += angDiff(sk.yaw, Math.atan2(-(sk.gx - sk.x), -(sk.gz - sk.z))) * Math.min(1, dt * 3);
+  }
+
+  private walkOff(sk: Skier, c: Ctx, dt: number): boolean {
+    const r = this.rng;
+    const dx = sk.gx - sk.x,
+      dz = sk.gz - sk.z;
+    const d = Math.hypot(dx, dz);
+    sk.outT -= dt;
+    sk.v = sk.talkT > 0 || sk.fallT > 0 ? 0 : Math.min(1.25 * (sk.look.scale || 1), d * 2);
+    if (d > 0.05) {
+      const step = Math.min(d, sk.v * dt);
+      this.roX = (dx / d) * step;
+      this.roZ = (dz / d) * step;
+    }
+    if (d < (sk.dest === 1 ? 1.2 : 0.6) || sk.outT <= 0) {
+      if (sk.dest === 1 && d < 1.2) {
+        this.kill(sk, c);
+        return true;
+      }
+      if (sk.dest === 0 && sk.outT > 0 && sk.legs < 4) {
+        sk.legs++;
+        const m = Math.hypot(sk.gx - sk.wx, sk.gz - sk.wz) || 1;
+        const ux = (sk.gx - sk.wx) / m,
+          uz = (sk.gz - sk.wz) / m;
+        const a = r.range(-0.5, 0.5),
+          ca = Math.cos(a),
+          sa = Math.sin(a);
+        sk.wx = sk.x;
+        sk.wz = sk.z;
+        sk.gx = sk.x + (ux * ca - uz * sa) * 45;
+        sk.gz = sk.z + (uz * ca + ux * sa) * 45;
+        sk.outT = 60;
+        return true;
+      }
+      sk.out = 4;
+      sk.v = 0;
+      sk.outT = 1e9;
+      const l = sk.dest === 2 ? this.world.liftNear(sk.x, sk.z, 150) : null;
+      if (l) {
+        sk.gx = l.points[0][0];
+        sk.gz = l.points[0][1];
+      } else sk.dest = 0;
+    }
+    return false;
+  }
+
+  private separate(sk: Skier, c: Ctx): void {
+    const mx = this.roX,
+      mz = this.roZ;
     let px = 0,
       pz = 0;
     const gcx = Math.floor(sk.x / CELL),
@@ -1091,33 +1161,16 @@ export class Skiers {
         pz += (oz / d) * (1 - d);
       }
     }
-    const pl = Math.hypot(px, pz),
-      pmax = 2.5 * dt;
-    if (pl > pmax) {
-      px *= pmax / pl;
-      pz *= pmax / pl;
-    }
-    const wall = slideMove(this.walls, sk, mx + px, mz + pz, 0.4, sk.out === 3 ? sk : null, dt);
-    if (wall && sk.out === 1) sk.v = Math.max(0, sk.v - 8 * dt);
-    if (sk.out === 1 && pl > 0.3) {
-      sk.gx += px;
-      sk.gz += pz;
-    }
-    sk.y = this.world.heightAt(sk.x, sk.z);
-    if (sk.out === 3 && sk.v > 0.1) {
-      const mv = Math.hypot(mx, mz);
-      if (mv > 1e-4) sk.yaw += angDiff(sk.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 6);
-      sk.wph = (sk.wph + stridePhase(sk.v * dt, Math.max(0.3, sk.v))) % (Math.PI * 200);
-    }
-    const turn = angDiff(yaw0, sk.yaw);
-    sk.yawRate += (turn / Math.max(dt, 1e-3) - sk.yawRate) * Math.min(1, dt * 6);
-    this.lean(sk, dt, extraLean);
-    const fx = -Math.sin(sk.yaw),
-      fz = -Math.cos(sk.yaw);
-    sk.slope = sk.out === 1 ? Math.atan2(this.world.heightAt(sk.x + fx, sk.z + fz) - this.world.heightAt(sk.x - fx, sk.z - fz), 2) : 0;
+    this.sepX = px;
+    this.sepZ = pz;
   }
 
   private bLat = 0;
+  private roX = 0;
+  private roZ = 0;
+  private roLean = 0;
+  private sepX = 0;
+  private sepZ = 0;
   private gapAhead(sk: Skier, c: Ctx, hx: number, hz: number, reach: number): number {
     let best = 1e9;
     this.bLat = 0;

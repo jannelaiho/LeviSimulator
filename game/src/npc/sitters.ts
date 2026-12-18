@@ -1129,142 +1129,174 @@ export class Sitters {
     o.legOutR = 0.08 + 0.05 * Math.max(0, -shift);
     o.torsoPitch += 0.012 * Math.sin(t * 1.55 + s * 2);
     switch (st.act) {
-      case "rest": {
-        const lean = Math.max(0, hold(t, s, 14, 6));
-        const fold = hold(t, s, 19, 9) > 0.45 ? 1 : 0;
-        o.torsoPitch += 0.38 * lean;
-        o.headPitch -= 0.3 * lean;
-        if (fold) {
-          o.shL = 0.36;
-          o.shR = 0.3;
-          o.armOutL = o.armOutR = 0.2;
-          o.elbowL = o.elbowR = 1.65;
-          o.twistL = o.twistR = 1.2;
-        } else {
-          o.shL = o.shR = 0.35 + 0.45 * lean;
-          o.elbowL = o.elbowR = 0.9 + 0.5 * lean;
-          const g = pulse(t, s, 13, 10, 1.8, 0.5);
-          o.shR += g * 0.5;
-          o.elbowR += g * 0.8;
-          o.headPitch += g * 0.35;
-          o.headYaw *= 1 - g;
-        }
+      case "rest":
+        this.seatRest(o, t, s);
         break;
-      }
-      case "phone": {
-        o.phone = true;
-        const up = pulse(t, s, 12, 11, 2.6, 0.6);
-        o.torsoPitch += 0.12 * (1 - up);
-        o.shR = 0.55;
-        o.elbowR = 1.7;
-        o.armOutR = 0.05;
-        o.twistR = 0.5;
-        o.shL = 0.5;
-        o.elbowL = 1.5;
-        o.twistL = 0.45;
-        o.headPitch = 0.5 * (1 - up) + 0.05;
-        o.headYaw *= up;
+      case "phone":
+        this.seatPhone(o, t, s);
         break;
-      }
       case "snack":
-      case "drink": {
-        o.cup = true;
-        const sip = pulse(t, s, 7, 12, 1.7, 0.7);
-        o.shR = 0.45 + sip * 0.85;
-        o.elbowR = 1.45 + sip * 0.75;
-        o.armOutR = 0.2 - sip * 0.12;
-        o.headPitch -= sip * 0.3;
-        if (st.act === "snack") {
-          const bite = pulse(t, s + 0.3, 9, 13, 1.3, 0.6);
-          o.shL = 0.4 + bite * 0.95;
-          o.elbowL = 1.3 + bite * 0.95;
-          o.armOutL = 0.1 - bite * 0.15;
-          o.headPitch += bite * 0.1;
-        }
+      case "drink":
+        this.seatDrink(st, o, t, s);
         break;
-      }
-      case "watch": {
-        const rel = clamp(angDiff(p.yaw, st.look), -1.4, 1.4);
-        o.torsoYaw = rel * 0.3;
-        o.headYaw = rel * 0.55 + 0.22 * hold(t, s, 4, 7);
-        o.headPitch = -0.12 + 0.05 * hold(t, s, 6, 8);
-        const pt = pulse(t, s, 16, 14, 1.8, 0.35);
-        if (pt > 0) {
-          o.shR = 0.4 + pt * 1.2;
-          o.elbowR = 0.9 - pt * 0.7;
-          o.armOutR = 0.1;
-          if (pt > 0.5) o.expr = 2;
-        }
+      case "watch":
+        this.seatWatch(p, st, o, t, s);
         break;
-      }
-      case "talk": {
-        const q = st.partner;
-        let side = st.lead ? 1 : -1;
-        if (q) side = (q.x - p.x) * Math.cos(p.yaw) - (q.z - p.z) * Math.sin(p.yaw) > 0 ? -1 : 1;
-        o.torsoYaw = side * 0.22;
-        o.headYaw = side * (0.75 + 0.15 * hold(t, s, 3, 15));
-        const talking = Math.sin(t * 0.42 + (st.lead ? 0 : Math.PI)) > 0;
-        if (talking) {
-          const g = Math.max(0, Math.sin(t * 0.8 + s * 5));
-          o.shR = 0.35 + g * (0.4 + 0.25 * Math.sin(t * 5.1 + s));
-          o.elbowR = 1.0 + g * 0.5;
-          o.armOutR = 0.2 + g * 0.15;
-          if (g > 0.2 && Math.sin(t * 9.3 + s * 3) > 0.1) o.expr = 1;
-        } else o.headPitch += 0.12 * pulse(t, s, 3, 16, 0.6, 0.6);
-        if (pulse(t, s, 11, 17, 1.4, 0.3) > 0.3) o.expr = 2;
+      case "talk":
+        this.seatTalk(p, st, o, t, s);
         break;
-      }
-      case "slump": {
-        const side = hash01(Math.floor(s * 100), 3) < 0.5 ? -1 : 1;
-        const jerk = pulse(t, s, 20, 18, 1.3, 0.5);
-        o.torsoPitch = 0.5 + 0.05 * Math.sin(t * 0.4 + s) - 0.3 * jerk;
-        o.torsoRoll = 0.18 * side;
-        o.rootRoll = 0.05 * side + 0.04 * Math.sin(t * 0.3 + s);
-        o.headPitch = 0.6 - 0.6 * jerk;
-        o.headYaw = 0.2 * side + 0.3 * jerk * Math.sin(t * 3);
-        o.shL = o.shR = -0.05;
-        o.armOutL = o.armOutR = 0.32;
-        o.elbowL = o.elbowR = 0.25;
-        o.legOutL = o.legOutR = 0.3;
-        o.kneeL = 0.85;
-        o.kneeR = 1.0;
+      case "slump":
+        this.seatSlump(o, t, s);
         break;
-      }
-      case "wait": {
-        const ph = pulse(t, s, 15, 19, 4, 0.5);
-        o.headYaw = 1.05 * hold(t, s, 6, 20);
-        if (ph > 0.2) {
-          o.phone = true;
-          o.shR = 0.55;
-          o.elbowR = 1.7;
-          o.twistR = 0.5;
-          o.shL = 0.36;
-          o.elbowL = 1.65;
-          o.twistL = 1.2;
-          o.armOutL = 0.2;
-          o.headPitch = 0.45;
-          o.headYaw *= 0.2;
-        } else {
-          o.shL = 0.36;
-          o.shR = 0.3;
-          o.armOutL = o.armOutR = 0.2;
-          o.elbowL = o.elbowR = 1.65;
-          o.twistL = o.twistR = 1.2;
-        }
+      case "wait":
+        this.seatWait(o, t, s);
         break;
-      }
-      case "swing": {
-        const w = Math.sin(t * 2.3 + s);
-        o.kneeL = o.kneeR = 0.85 + 0.45 * w;
-        o.hipL = o.hipR = 1.45 + 0.15 * w;
-        o.torsoPitch = -0.08 * w;
-        o.shL = o.shR = 1.25;
-        o.armOutL = o.armOutR = 0.22;
-        o.elbowL = o.elbowR = 1.2;
+      case "swing":
+        this.seatSwing(o, t, s);
         break;
-      }
     }
     this.talkHead(p, o, c);
+  }
+
+  private seatRest(o: Pose, t: number, s: number): void {
+    const lean = Math.max(0, hold(t, s, 14, 6));
+    const fold = hold(t, s, 19, 9) > 0.45 ? 1 : 0;
+    o.torsoPitch += 0.38 * lean;
+    o.headPitch -= 0.3 * lean;
+    if (fold) {
+      o.shL = 0.36;
+      o.shR = 0.3;
+      o.armOutL = o.armOutR = 0.2;
+      o.elbowL = o.elbowR = 1.65;
+      o.twistL = o.twistR = 1.2;
+    } else {
+      o.shL = o.shR = 0.35 + 0.45 * lean;
+      o.elbowL = o.elbowR = 0.9 + 0.5 * lean;
+      const g = pulse(t, s, 13, 10, 1.8, 0.5);
+      o.shR += g * 0.5;
+      o.elbowR += g * 0.8;
+      o.headPitch += g * 0.35;
+      o.headYaw *= 1 - g;
+    }
+    return;
+  }
+
+  private seatPhone(o: Pose, t: number, s: number): void {
+    o.phone = true;
+    const up = pulse(t, s, 12, 11, 2.6, 0.6);
+    o.torsoPitch += 0.12 * (1 - up);
+    o.shR = 0.55;
+    o.elbowR = 1.7;
+    o.armOutR = 0.05;
+    o.twistR = 0.5;
+    o.shL = 0.5;
+    o.elbowL = 1.5;
+    o.twistL = 0.45;
+    o.headPitch = 0.5 * (1 - up) + 0.05;
+    o.headYaw *= up;
+    return;
+  }
+
+  private seatDrink(st: SitState, o: Pose, t: number, s: number): void {
+    o.cup = true;
+    const sip = pulse(t, s, 7, 12, 1.7, 0.7);
+    o.shR = 0.45 + sip * 0.85;
+    o.elbowR = 1.45 + sip * 0.75;
+    o.armOutR = 0.2 - sip * 0.12;
+    o.headPitch -= sip * 0.3;
+    if (st.act === "snack") {
+      const bite = pulse(t, s + 0.3, 9, 13, 1.3, 0.6);
+      o.shL = 0.4 + bite * 0.95;
+      o.elbowL = 1.3 + bite * 0.95;
+      o.armOutL = 0.1 - bite * 0.15;
+      o.headPitch += bite * 0.1;
+    }
+    return;
+  }
+
+  private seatWatch(p: Ped, st: SitState, o: Pose, t: number, s: number): void {
+    const rel = clamp(angDiff(p.yaw, st.look), -1.4, 1.4);
+    o.torsoYaw = rel * 0.3;
+    o.headYaw = rel * 0.55 + 0.22 * hold(t, s, 4, 7);
+    o.headPitch = -0.12 + 0.05 * hold(t, s, 6, 8);
+    const pt = pulse(t, s, 16, 14, 1.8, 0.35);
+    if (pt > 0) {
+      o.shR = 0.4 + pt * 1.2;
+      o.elbowR = 0.9 - pt * 0.7;
+      o.armOutR = 0.1;
+      if (pt > 0.5) o.expr = 2;
+    }
+    return;
+  }
+
+  private seatTalk(p: Ped, st: SitState, o: Pose, t: number, s: number): void {
+    const q = st.partner;
+    let side = st.lead ? 1 : -1;
+    if (q) side = (q.x - p.x) * Math.cos(p.yaw) - (q.z - p.z) * Math.sin(p.yaw) > 0 ? -1 : 1;
+    o.torsoYaw = side * 0.22;
+    o.headYaw = side * (0.75 + 0.15 * hold(t, s, 3, 15));
+    const talking = Math.sin(t * 0.42 + (st.lead ? 0 : Math.PI)) > 0;
+    if (talking) {
+      const g = Math.max(0, Math.sin(t * 0.8 + s * 5));
+      o.shR = 0.35 + g * (0.4 + 0.25 * Math.sin(t * 5.1 + s));
+      o.elbowR = 1.0 + g * 0.5;
+      o.armOutR = 0.2 + g * 0.15;
+      if (g > 0.2 && Math.sin(t * 9.3 + s * 3) > 0.1) o.expr = 1;
+    } else o.headPitch += 0.12 * pulse(t, s, 3, 16, 0.6, 0.6);
+    if (pulse(t, s, 11, 17, 1.4, 0.3) > 0.3) o.expr = 2;
+    return;
+  }
+
+  private seatSlump(o: Pose, t: number, s: number): void {
+    const side = hash01(Math.floor(s * 100), 3) < 0.5 ? -1 : 1;
+    const jerk = pulse(t, s, 20, 18, 1.3, 0.5);
+    o.torsoPitch = 0.5 + 0.05 * Math.sin(t * 0.4 + s) - 0.3 * jerk;
+    o.torsoRoll = 0.18 * side;
+    o.rootRoll = 0.05 * side + 0.04 * Math.sin(t * 0.3 + s);
+    o.headPitch = 0.6 - 0.6 * jerk;
+    o.headYaw = 0.2 * side + 0.3 * jerk * Math.sin(t * 3);
+    o.shL = o.shR = -0.05;
+    o.armOutL = o.armOutR = 0.32;
+    o.elbowL = o.elbowR = 0.25;
+    o.legOutL = o.legOutR = 0.3;
+    o.kneeL = 0.85;
+    o.kneeR = 1.0;
+    return;
+  }
+
+  private seatWait(o: Pose, t: number, s: number): void {
+    const ph = pulse(t, s, 15, 19, 4, 0.5);
+    o.headYaw = 1.05 * hold(t, s, 6, 20);
+    if (ph > 0.2) {
+      o.phone = true;
+      o.shR = 0.55;
+      o.elbowR = 1.7;
+      o.twistR = 0.5;
+      o.shL = 0.36;
+      o.elbowL = 1.65;
+      o.twistL = 1.2;
+      o.armOutL = 0.2;
+      o.headPitch = 0.45;
+      o.headYaw *= 0.2;
+    } else {
+      o.shL = 0.36;
+      o.shR = 0.3;
+      o.armOutL = o.armOutR = 0.2;
+      o.elbowL = o.elbowR = 1.65;
+      o.twistL = o.twistR = 1.2;
+    }
+    return;
+  }
+
+  private seatSwing(o: Pose, t: number, s: number): void {
+    const w = Math.sin(t * 2.3 + s);
+    o.kneeL = o.kneeR = 0.85 + 0.45 * w;
+    o.hipL = o.hipR = 1.45 + 0.15 * w;
+    o.torsoPitch = -0.08 * w;
+    o.shL = o.shR = 1.25;
+    o.armOutL = o.armOutR = 0.22;
+    o.elbowL = o.elbowR = 1.2;
+    return;
   }
 
   private talkHead(p: Ped, o: Pose, c: Ctx): void {

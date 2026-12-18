@@ -1,4 +1,4 @@
-import { defineFeature } from "../features/context";
+import { type AppContext, defineFeature, type Handles } from "../features/context";
 import { MINIGAME_SHARE_ENABLED } from "../flags";
 import { PRIORITY, registerAction } from "../player/actions";
 import type { SimState } from "../sim";
@@ -23,6 +23,220 @@ import {
 const RETRY_MAX = 4;
 const ASK_S = 4;
 
+type Net = Handles["net"];
+type Link = ReturnType<typeof createLink>;
+
+const now = (): number => performance.now() / 1000;
+
+function createLink(ctx: AppContext, net: Net, molkky: Molkky, ice: IceFishing) {
+  const online = (): boolean => net.client.isOnline && net.selfId > 0;
+  return {
+    ctx,
+    net,
+    molkky,
+    ice,
+    follow: new MolkkyFollow(() => (online() ? net.selfId : 0)),
+    retry: [] as [string, string, (number | string)[]][],
+    run: 0,
+    lastOpen: -99,
+    askedHost: 0,
+    askedRun: 0,
+    askedT: -99,
+    opens: 0,
+  };
+}
+
+function online(w: Link): boolean {
+  return w.net.client.isOnline && w.net.selfId > 0;
+}
+
+function send(w: Link, op: string, qid: string, data: (number | string)[]): void {
+  if (!online(w)) return;
+  if (!w.net.sendQuest(op, qid, data) && w.retry.length < RETRY_MAX) w.retry.push([op, qid, data]);
+}
+
+function nickOf(w: Link, id: number): string {
+  return w.net.remotes.map.get(id)?.nick || "A friend";
+}
+
+function names(w: Link, g: HeardGame): string[] {
+  return [nickOf(w, g.host), "", "", ...g.friends.map((f) => (f ? nickOf(w, f) : ""))];
+}
+
+function distToPitch(w: Link, x: number, z: number): number {
+  const st = w.molkky.site;
+  return st ? Math.hypot(st.x - x, st.z - z) : Infinity;
+}
+
+function sendOpen(w: Link): void {
+  const g = w.molkky.seatsNow();
+  w.lastOpen = now();
+  send(w, "open", MOLKKY_QID, [w.net.selfId, w.run, g.bet, g.turn, packSeats(g.seats), g.friends[0], g.friends[1]]);
+  // someone who starts watching partway through sees the pins where they are, not freshly set up
+  if (w.opens++ % 3 === 1 && w.molkky.phase !== "fly" && w.molkky.phase !== "settle")
+    send(w, "prog", MOLKKY_QID, [w.net.selfId, w.run, ...packPins(w.molkky.pinsNow())]);
+}
+
+function installMolkkyShare(w: Link): void {
+  w.molkky.share = {
+    opened: () => {
+      w.lastOpen = -99;
+    },
+    threw: (seat, yaw, power, from) => {
+      const g = w.follow.game;
+      const head = w.molkky.guest && g ? [g.host, g.run] : w.run ? [w.net.selfId, w.run] : null;
+      if (head)
+        send(w, "mark", MOLKKY_QID, [...head, seat, Math.round(yaw * 1000), Math.round(power * 1000), Math.round(from.x * 100), Math.round(from.z * 100)]);
+    },
+    resolved: (seat, next, winner, pts) => {
+      if (!w.run) return;
+      const [a, b] = packPins(w.molkky.pinsNow());
+      send(w, "done", MOLKKY_QID, [w.net.selfId, w.run, seat, a, b, packSeats(w.molkky.seatsNow().seats), resultCode(next, winner), pts]);
+    },
+    ended: () => {
+      const g = w.follow.game;
+      if (w.molkky.guest && g) send(w, "leave", MOLKKY_QID, [g.host, g.run]);
+      else if (w.run) send(w, "leave", MOLKKY_QID, [w.net.selfId, w.run]);
+      w.run = 0;
+    },
+  };
+}
+
+function installIceShare(w: Link): void {
+  w.ice.share = {
+    sat: (x, z) => send(w, "mark", ICEFISH_QID, [Math.round(x * 100), Math.round(z * 100)]),
+    caught: (x, z, sp, kg) => send(w, "done", ICEFISH_QID, [Math.round(x * 100), Math.round(z * 100), FISH_ORDER.indexOf(sp), Math.round(kg * 1000)]),
+  };
+}
+
+function toMyGame(w: Link, id: number, nick: string, op: string, data: unknown[]): void {
+  if (!w.molkky.hosting) return;
+  const seat = 3 + w.molkky.seatsNow().friends.indexOf(id);
+  if (op === "join") {
+    const c = w.net.remotes.map.get(id)?.cur;
+    if (c && !c.interior && distToPitch(w, c.x, c.z) <= JOIN_M * 1.5) w.molkky.addFriend(id, nick || nickOf(w, id));
+  } else if (op === "mark" && seat >= 3 && data[2] === seat && data.length === 7) {
+    const [yaw, power, x, z] = data.slice(3) as number[];
+    w.molkky.remoteThrow(seat, yaw / 1000, Math.max(0, Math.min(1, power / 1000)), x / 100, z / 100);
+  } else if (op === "leave" && seat >= 3) w.molkky.friendGone(seat, true);
+}
+
+function onMolkky(w: Link, id: number, nick: string, op: string, data: unknown[]): void {
+  if (id === w.net.selfId) return;
+  if (data[0] === w.net.selfId) return w.run && data[1] === w.run ? toMyGame(w, id, nick, op, data) : undefined;
+  const before = w.follow.game;
+  // a game is announced by a host standing at the pitch, so nobody can fake one from across the map
+  const hc = op === "open" ? w.net.remotes.map.get(id)?.cur : null;
+  if (op === "open" && (!hc || hc.interior || distToPitch(w, hc.x, hc.z) > JOIN_M * 2)) return;
+  const m = w.follow.onMsg(id, op, data, now());
+  if (!m) return;
+  const p = w.ctx.state().player;
+  // a host plays only its own game; another game's throws and results are not for it
+  const near = distToPitch(w, p.x, p.z) <= WATCH_M && !w.molkky.hosting;
+  switch (m.op) {
+    case "open": {
+      const g = m.game;
+      w.molkky.othersGame(true, !before || before.host !== g.host || before.run !== g.run);
+      if (w.molkky.guest) w.molkky.guestRoster(g, names(w, g));
+      else if (w.askedHost === g.host && w.askedRun === g.run && w.follow.mySeat() >= 0) {
+        w.askedHost = w.askedRun = 0;
+        if (w.molkky.active || distToPitch(w, p.x, p.z) > JOIN_M * 1.5 || !w.molkky.joinGame(g, w.follow.mySeat(), names(w, g)))
+          send(w, "leave", MOLKKY_QID, [g.host, g.run]);
+      }
+      return;
+    }
+    case "prog":
+      if (near) w.molkky.remotePins(m.pins);
+      return;
+    case "mark":
+      if (near || w.molkky.guest) w.molkky.remoteThrow(m.seat, m.yaw, m.power, m.x, m.z);
+      return;
+    case "done":
+      if (near || w.molkky.guest) w.molkky.remoteResult(m);
+      return;
+    case "leave":
+      if (m.who !== before?.host) return;
+      w.molkky.hostGone();
+      w.molkky.othersGame(false, false);
+      return;
+  }
+}
+
+function onFish(w: Link, id: number, op: string, data: unknown[]): void {
+  const [xc, zc, sp, g] = data as number[];
+  if (id === w.net.selfId || typeof xc !== "number" || typeof zc !== "number") return;
+  const x = xc / 100,
+    z = zc / 100;
+  const s = w.ctx.state();
+  if (s.interior || Math.hypot(s.player.x - x, s.player.z - z) > FISH_SEE_M) return;
+  if (op === "mark" && data.length === 2) w.ice.remoteHole(x, z);
+  else if (op === "done" && data.length === 4 && FISH_ORDER[sp] && typeof g === "number" && g > 0)
+    w.ice.remoteCatch(x, z, FISH_ORDER[sp], g / 1000, w.net.remotes.map.get(id)?.cur?.yaw ?? 0);
+}
+
+function joinable(w: Link, s: SimState): HeardGame | null {
+  const g = w.follow.game;
+  const p = s.player;
+  if (!g || !online(w) || w.molkky.active || s.interior || p.mode !== "walk" || distToPitch(w, p.x, p.z) > JOIN_M) return null;
+  if (g.friends.includes(w.net.selfId) || !g.friends.includes(0) || s.stats.money < g.bet) return null;
+  return g;
+}
+
+function label(w: Link, s: SimState): string | null {
+  const g = joinable(w, s);
+  if (!g) return null;
+  if (w.askedHost === g.host && now() - w.askedT < ASK_S) return "Asking to join…";
+  return `Join ${escapeHtml(nickOf(w, g.host))}'s mölkky game${g.bet ? ` (€${g.bet} stake)` : ""}`;
+}
+
+function join(w: Link, s: SimState): void {
+  const g = joinable(w, s);
+  if (!g || (w.askedHost === g.host && now() - w.askedT < ASK_S)) return;
+  w.askedHost = g.host;
+  w.askedRun = g.run;
+  w.askedT = now();
+  send(w, "join", MOLKKY_QID, [g.host, g.run]);
+}
+
+function frame(w: Link): void {
+  while (w.retry.length && w.net.sendQuest(w.retry[0][0], w.retry[0][1], w.retry[0][2])) w.retry.shift();
+  if (!online(w)) {
+    // our own connection dropped: a friend's game is over for us, with the stake back
+    if (w.follow.game && w.follow.expire(Infinity)) {
+      w.molkky.hostGone();
+      w.molkky.othersGame(false, false);
+    }
+    return;
+  }
+  const t = now();
+  if (w.molkky.hosting) {
+    if (!w.run) w.run = 1 + Math.floor(Math.random() * 999_999);
+    if (t - w.lastOpen >= OPEN_EVERY_S) sendOpen(w);
+  } else if (w.run) w.run = 0;
+  if (w.follow.expire(t)) {
+    w.molkky.hostGone();
+    w.molkky.othersGame(false, false);
+  }
+}
+
+function wire(ctx: AppContext, net: Net, molkky: Molkky, ice: IceFishing) {
+  const w = createLink(ctx, net, molkky, ice);
+  installMolkkyShare(w);
+  installIceShare(w);
+  return {
+    onMolkky: (id: number, nick: string, op: string, data: unknown[]): void => onMolkky(w, id, nick, op, data),
+    onFish: (id: number, op: string, data: unknown[]): void => onFish(w, id, op, data),
+    label: (s: SimState): string | null => label(w, s),
+    join: (s: SimState): void => join(w, s),
+    frame: (): void => frame(w),
+    dispose: (): void => {
+      molkky.share = null;
+      ice.share = null;
+    },
+    follow: w.follow,
+  };
+}
+
 export default defineFeature(
   "minigameShare",
   MINIGAME_SHARE_ENABLED && {
@@ -32,7 +246,7 @@ export default defineFeature(
       const net = ctx.get("net");
       // the games load in their own chunk: until then nothing is played, so there is nothing to share
       let link: ReturnType<typeof wire> | null = null;
-      ctx.get("minigames").whenLoaded((molkky, ice) => (link = wire(molkky, ice)));
+      ctx.get("minigames").whenLoaded((molkky, ice) => (link = wire(ctx, net, molkky, ice)));
       const prevQ = net.onQuest;
       net.onQuest = (id, nick, op, qid, data) => {
         if (qid === MOLKKY_QID) link?.onMolkky(id, nick, op, data);
@@ -52,179 +266,6 @@ export default defineFeature(
         link?.dispose();
       });
       ctx.debug("minigameShare", { link: () => link });
-
-      function wire(molkky: Molkky, ice: IceFishing) {
-        const now = (): number => performance.now() / 1000;
-        const online = (): boolean => net.client.isOnline && net.selfId > 0;
-        const follow = new MolkkyFollow(() => (online() ? net.selfId : 0));
-        const retry: [string, string, (number | string)[]][] = [];
-        const send = (op: string, qid: string, data: (number | string)[]): void => {
-          if (!online()) return;
-          if (!net.sendQuest(op, qid, data) && retry.length < RETRY_MAX) retry.push([op, qid, data]);
-        };
-
-        let run = 0;
-        let lastOpen = -99;
-        let askedHost = 0;
-        let askedRun = 0;
-        let askedT = -99;
-        const nickOf = (id: number): string => net.remotes.map.get(id)?.nick || "A friend";
-        const names = (g: HeardGame): string[] => [nickOf(g.host), "", "", ...g.friends.map((f) => (f ? nickOf(f) : ""))];
-        const distToPitch = (x: number, z: number): number => {
-          const st = molkky.site;
-          return st ? Math.hypot(st.x - x, st.z - z) : Infinity;
-        };
-        let opens = 0;
-        const sendOpen = (): void => {
-          const g = molkky.seatsNow();
-          lastOpen = now();
-          send("open", MOLKKY_QID, [net.selfId, run, g.bet, g.turn, packSeats(g.seats), g.friends[0], g.friends[1]]);
-          // someone who starts watching partway through sees the pins where they are, not freshly set up
-          if (opens++ % 3 === 1 && molkky.phase !== "fly" && molkky.phase !== "settle")
-            send("prog", MOLKKY_QID, [net.selfId, run, ...packPins(molkky.pinsNow())]);
-        };
-
-        molkky.share = {
-          opened: () => {
-            lastOpen = -99;
-          },
-          threw: (seat, yaw, power, from) => {
-            const g = follow.game;
-            const head = molkky.guest && g ? [g.host, g.run] : run ? [net.selfId, run] : null;
-            if (head)
-              send("mark", MOLKKY_QID, [...head, seat, Math.round(yaw * 1000), Math.round(power * 1000), Math.round(from.x * 100), Math.round(from.z * 100)]);
-          },
-          resolved: (seat, next, winner, pts) => {
-            if (!run) return;
-            const [a, b] = packPins(molkky.pinsNow());
-            send("done", MOLKKY_QID, [net.selfId, run, seat, a, b, packSeats(molkky.seatsNow().seats), resultCode(next, winner), pts]);
-          },
-          ended: () => {
-            const g = follow.game;
-            if (molkky.guest && g) send("leave", MOLKKY_QID, [g.host, g.run]);
-            else if (run) send("leave", MOLKKY_QID, [net.selfId, run]);
-            run = 0;
-          },
-        };
-
-        ice.share = {
-          sat: (x, z) => send("mark", ICEFISH_QID, [Math.round(x * 100), Math.round(z * 100)]),
-          caught: (x, z, sp, kg) => send("done", ICEFISH_QID, [Math.round(x * 100), Math.round(z * 100), FISH_ORDER.indexOf(sp), Math.round(kg * 1000)]),
-        };
-
-        const toMyGame = (id: number, nick: string, op: string, data: unknown[]): void => {
-          if (!molkky.hosting) return;
-          const seat = 3 + molkky.seatsNow().friends.indexOf(id);
-          if (op === "join") {
-            const c = net.remotes.map.get(id)?.cur;
-            if (c && !c.interior && distToPitch(c.x, c.z) <= JOIN_M * 1.5) molkky.addFriend(id, nick || nickOf(id));
-          } else if (op === "mark" && seat >= 3 && data[2] === seat && data.length === 7) {
-            const [yaw, power, x, z] = data.slice(3) as number[];
-            molkky.remoteThrow(seat, yaw / 1000, Math.max(0, Math.min(1, power / 1000)), x / 100, z / 100);
-          } else if (op === "leave" && seat >= 3) molkky.friendGone(seat, true);
-        };
-
-        const onMolkky = (id: number, nick: string, op: string, data: unknown[]): void => {
-          if (id === net.selfId) return;
-          if (data[0] === net.selfId) return run && data[1] === run ? toMyGame(id, nick, op, data) : undefined;
-          const before = follow.game;
-          // a game is announced by a host standing at the pitch, so nobody can fake one from across the map
-          const hc = op === "open" ? net.remotes.map.get(id)?.cur : null;
-          if (op === "open" && (!hc || hc.interior || distToPitch(hc.x, hc.z) > JOIN_M * 2)) return;
-          const m = follow.onMsg(id, op, data, now());
-          if (!m) return;
-          const p = ctx.state().player;
-          // a host plays only its own game; another game's throws and results are not for it
-          const near = distToPitch(p.x, p.z) <= WATCH_M && !molkky.hosting;
-          switch (m.op) {
-            case "open": {
-              const g = m.game;
-              molkky.othersGame(true, !before || before.host !== g.host || before.run !== g.run);
-              if (molkky.guest) molkky.guestRoster(g, names(g));
-              else if (askedHost === g.host && askedRun === g.run && follow.mySeat() >= 0) {
-                askedHost = askedRun = 0;
-                if (molkky.active || distToPitch(p.x, p.z) > JOIN_M * 1.5 || !molkky.joinGame(g, follow.mySeat(), names(g)))
-                  send("leave", MOLKKY_QID, [g.host, g.run]);
-              }
-              return;
-            }
-            case "prog":
-              if (near) molkky.remotePins(m.pins);
-              return;
-            case "mark":
-              if (near || molkky.guest) molkky.remoteThrow(m.seat, m.yaw, m.power, m.x, m.z);
-              return;
-            case "done":
-              if (near || molkky.guest) molkky.remoteResult(m);
-              return;
-            case "leave":
-              if (m.who !== before?.host) return;
-              molkky.hostGone();
-              molkky.othersGame(false, false);
-              return;
-          }
-        };
-
-        const onFish = (id: number, op: string, data: unknown[]): void => {
-          const [xc, zc, sp, g] = data as number[];
-          if (id === net.selfId || typeof xc !== "number" || typeof zc !== "number") return;
-          const x = xc / 100,
-            z = zc / 100;
-          const s = ctx.state();
-          if (s.interior || Math.hypot(s.player.x - x, s.player.z - z) > FISH_SEE_M) return;
-          if (op === "mark" && data.length === 2) ice.remoteHole(x, z);
-          else if (op === "done" && data.length === 4 && FISH_ORDER[sp] && typeof g === "number" && g > 0)
-            ice.remoteCatch(x, z, FISH_ORDER[sp], g / 1000, net.remotes.map.get(id)?.cur?.yaw ?? 0);
-        };
-
-        const joinable = (s: SimState): HeardGame | null => {
-          const g = follow.game;
-          const p = s.player;
-          if (!g || !online() || molkky.active || s.interior || p.mode !== "walk" || distToPitch(p.x, p.z) > JOIN_M) return null;
-          if (g.friends.includes(net.selfId) || !g.friends.includes(0) || s.stats.money < g.bet) return null;
-          return g;
-        };
-        const label = (s: SimState): string | null => {
-          const g = joinable(s);
-          if (!g) return null;
-          if (askedHost === g.host && now() - askedT < ASK_S) return "Asking to join…";
-          return `Join ${escapeHtml(nickOf(g.host))}'s mölkky game${g.bet ? ` (€${g.bet} stake)` : ""}`;
-        };
-        const join = (s: SimState): void => {
-          const g = joinable(s);
-          if (!g || (askedHost === g.host && now() - askedT < ASK_S)) return;
-          askedHost = g.host;
-          askedRun = g.run;
-          askedT = now();
-          send("join", MOLKKY_QID, [g.host, g.run]);
-        };
-
-        const frame = (): void => {
-          while (retry.length && net.sendQuest(retry[0][0], retry[0][1], retry[0][2])) retry.shift();
-          if (!online()) {
-            // our own connection dropped: a friend's game is over for us, with the stake back
-            if (follow.game && follow.expire(Infinity)) {
-              molkky.hostGone();
-              molkky.othersGame(false, false);
-            }
-            return;
-          }
-          const t = now();
-          if (molkky.hosting) {
-            if (!run) run = 1 + Math.floor(Math.random() * 999_999);
-            if (t - lastOpen >= OPEN_EVERY_S) sendOpen();
-          } else if (run) run = 0;
-          if (follow.expire(t)) {
-            molkky.hostGone();
-            molkky.othersGame(false, false);
-          }
-        };
-        const dispose = (): void => {
-          molkky.share = null;
-          ice.share = null;
-        };
-        return { onMolkky, onFish, label, join, frame, dispose, follow };
-      }
     },
   },
 );

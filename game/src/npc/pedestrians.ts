@@ -1633,167 +1633,184 @@ export class Pedestrians {
   }
 
   render(c: Ctx): void {
+    for (const p of this.peds) if (p.active) this.renderPed(c, p);
+    for (const g of this.groups.values()) for (const s of g) this.renderGroupMember(c, s);
+  }
+
+  private bindTalk(p: Ped): void {
+    const pp = p;
+    p.onTalk = () => {
+      pp.talkT = 5;
+      if (pp.leader) pp.leader.talkT = 5;
+      for (const q of this.peds) if (q.leader === pp) q.talkT = 5;
+    };
+    p.holdTalk = (t) => {
+      pp.talkT = Math.max(pp.talkT, t);
+      if (pp.leader) pp.leader.talkT = Math.max(pp.leader.talkT, t);
+      for (const q of this.peds) if (q.leader === pp) q.talkT = Math.max(q.talkT, t);
+    };
+  }
+
+  private renderPed(c: Ctx, p: Ped): void {
     const pose = this.pose;
     const B = this.brawl;
-    for (const p of this.peds) {
-      if (!p.active) continue;
-      if (!p.onTalk) {
-        const pp = p;
-        p.onTalk = () => {
-          pp.talkT = 5;
-          if (pp.leader) pp.leader.talkT = 5;
-          for (const q of this.peds) if (q.leader === pp) q.talkT = 5;
-        };
-        p.holdTalk = (t) => {
-          pp.talkT = Math.max(pp.talkT, t);
-          if (pp.leader) pp.leader.talkT = Math.max(pp.leader.talkT, t);
-          for (const q of this.peds) if (q.leader === pp) q.talkT = Math.max(q.talkT, t);
-        };
-      }
-      c.bodies.push(p);
-      c.obstacles.push(p.x, p.z);
-      const lod = lodFor(c, p.x, p.y, p.z);
-      if (lod < 0) continue;
-      if (p.st && p.st.phase > 0) {
-        const gs = p.look?.scale ?? 1;
-        if (c.dt > 0) gaitTrack((p.gait ??= newGait(p.phase)), p.x / gs, p.z / gs, p.yaw, c.dt, 0, 2.2);
-        this.sit.pose(p, pose, c, lod);
-        const hand = npcHandPose(p, pose);
-        const look = this.sitterLook(p);
-        p.renderedLookBare = look.bare === true;
-        c.batch.add(p.x, p.y, p.z, p.yaw, pose, look, lod);
-        if (hand) clearHeld(pose);
-        continue;
-      }
-      if (B && B.pose(p, pose, c.time)) {
-        const k = p.stUp ? this.sit.upBlend(p, pose, c) : 0;
-        c.batch.add(p.x + (p.stUp?.ox ?? 0) * k, p.y, p.z + (p.stUp?.oz ?? 0) * k, p.yaw, pose, p.look, lod);
-        continue;
-      }
-      if (p.stUp) p.stUp = null;
-      const dr = p.drunk ?? 0;
-      const gsc = p.look?.scale ?? 1;
-      const g = (p.gait ??= newGait(p.phase));
-      // (shoves / separation make a few quick steps, never a sprint: speed capped)
-      if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, 0, 2.2);
-      if (lod >= 2) idlePose(pose, c.time, 0, p.seed);
-      else locoPose(pose, g, c.time, p.guide ? 0 : dr > 0 ? 1 : 0, p.seed);
-      if (dr > 0) drunkOverlay(pose, dr * (p.conga ? 0.4 : 1), c.time, p.seed);
-      if (p.conga) {
-        const beat = c.time * 2.2 + (p.trailD || 0) * 0.3;
-        pose.shL = pose.shR = 1.35;
-        pose.elbowL = pose.elbowR = 0.35;
-        pose.armOutL = pose.armOutR = -0.12;
-        pose.torsoRoll = Math.sin(beat * Math.PI) * 0.15;
-        pose.rootRoll += Math.sin(beat * Math.PI) * 0.06;
-        const kick = Math.max(0, Math.sin(beat * Math.PI * 0.5)) ** 8;
-        if (Math.floor(beat / 2) % 2 === 0) pose.legOutL += kick * 0.7;
-        else pose.legOutR += kick * 0.7;
-        if (!p.leader) {
-          pose.shL = 2.6 + Math.sin(c.time * 6) * 0.3;
-          pose.shR = 2.6 - Math.sin(c.time * 6) * 0.3;
-        }
-      } else if (p.guide) {
-        pose.flag = true;
-        pose.shR = 2.9 + (p.pauseT > 0 ? Math.sin(c.time * 4) * 0.25 : 0);
-        pose.elbowR = 0.15;
-        pose.armOutR = 0.1;
-      } else if (p.carry) {
-        pose.skis = 2;
-        pose.shR = 0.35;
-        pose.elbowR = 2.2;
-        pose.armOutR = 0.25;
-      } else if (p.sled) {
-        pose.sled = true;
-        pose.shR = 0.25;
-        pose.elbowR = 0.2;
-      } else smokeOverlay(p, pose, c, lod);
+    if (!p.onTalk) this.bindTalk(p);
+    c.bodies.push(p);
+    c.obstacles.push(p.x, p.z);
+    const lod = lodFor(c, p.x, p.y, p.z);
+    if (lod < 0) return;
+    if (p.st && p.st.phase > 0) {
+      const gs = p.look?.scale ?? 1;
+      if (c.dt > 0) gaitTrack((p.gait ??= newGait(p.phase)), p.x / gs, p.z / gs, p.yaw, c.dt, 0, 2.2);
+      this.sit.pose(p, pose, c, lod);
       const hand = npcHandPose(p, pose);
-      c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
+      const look = this.sitterLook(p);
+      p.renderedLookBare = look.bare === true;
+      c.batch.add(p.x, p.y, p.z, p.yaw, pose, look, lod);
       if (hand) clearHeld(pose);
+      return;
     }
-    for (const g of this.groups.values())
-      for (const s of g) {
-        c.bodies.push(s);
-        const lod = lodFor(c, s.x, s.y, s.z);
-        if (s.sk === "bartender" && lodFor(c, s.hx, s.y, s.hz) >= 0) c.batch.addCounter(s.hx, this.world.heightAt(s.hx, s.hz), s.hz, s.hyaw ?? s.yaw);
-        if (lod < 0) continue;
-        if (B && B.pose(s, pose, c.time)) {
-          c.batch.add(s.x, s.y, s.z, s.yaw, pose, s.look, lod);
-          continue;
-        }
-        let yaw = s.talkYaw;
-        switch (s.sk) {
-          case "angel": {
-            crashPose(pose, 0, c.time, 0);
-            const w = (1 + Math.sin(c.time * 3 + s.seed)) / 2;
-            pose.armOutL = pose.armOutR = 0.3 + w * 1.6;
-            pose.shL = pose.shR = 0.2;
-            pose.legOutL = pose.legOutR = 0.08 + w * 0.4;
-            pose.hipL = pose.hipR = 0;
-            pose.kneeL = pose.kneeR = 0.05;
-            pose.rootY = 0.12;
-            break;
-          }
-          case "hug": {
-            idlePose(pose, c.time, 0, s.seed);
-            drunkOverlay(pose, 0.6, c.time, s.seed);
-            pose.shL = pose.shR = 1.3;
-            pose.armOutL = pose.armOutR = -0.3;
-            pose.elbowL = pose.elbowR = 1.1;
-            pose.torsoPitch = 0.2;
-            pose.headYaw = 0.9;
-            pose.headPitch = 0.1;
-            pose.rootRoll = Math.sin(c.time * 0.8 + s.seed) * 0.1;
-            yaw = s.yaw + Math.sin(c.time * 0.5 + s.seed) * 0.4;
-            break;
-          }
-          case "shovel": {
-            idlePose(pose, c.time, 0, s.seed);
-            const ph = (c.time * 0.7 + s.seed) % 1;
-            const scoop = ph < 0.55 ? ph / 0.55 : 1 - (ph - 0.55) / 0.45;
-            pose.shovel = true;
-            pose.torsoPitch = 0.65 - scoop * 0.5;
-            pose.torsoYaw = scoop * 0.7;
-            pose.crouch = 0.12 - scoop * 0.08;
-            pose.kneeL = pose.kneeR = 0.45 - scoop * 0.3;
-            pose.hipL = pose.hipR = 0.35 - scoop * 0.2;
-            pose.shR = 0.7 + scoop * 0.5;
-            pose.elbowR = 0.5;
-            pose.poleR = -1.2 + scoop * 0.4;
-            pose.shL = 0.95 + scoop * 0.4;
-            pose.elbowL = 0.9;
-            pose.armOutL = -0.3;
-            break;
-          }
-          case "bouncer":
-            idlePose(pose, c.time, 2, s.seed);
-            pose.crouch = 0;
-            pose.headYaw *= 0.4;
-            break;
-          case "bartender":
-            idlePose(pose, c.time, 1, s.seed);
-            pose.counter = true;
-            pose.shR = 0.9 + Math.max(0, Math.sin(c.time * 0.6 + s.seed)) * 0.4;
-            pose.elbowR = 1.0;
-            break;
-          default: {
-            const warmingWithGear = s.variant === IDLE_WARM_HANDS && (s.skis || s.look.bare);
-            idlePose(pose, c.time, s.talkT > 0 || warmingWithGear ? 0 : s.variant, s.seed);
-            if (s.drunk > 0) drunkOverlay(pose, s.drunk * 0.8, c.time, s.seed);
-            if (s.skis) {
-              pose.skis = 2;
-              pose.shR = 0.35;
-              pose.elbowR = 2.2;
-              pose.armOutR = 0.25;
-              pose.cup = false;
-            } else if (s.sk === "chat" || s.sk === "queue") smokeOverlay(s, pose, c, lod);
-          }
-        }
-        const hand = npcHandPose(s, pose);
-        c.batch.add(s.x, s.y, s.z, yaw, pose, s.look, lod);
-        if (hand) clearHeld(pose);
+    if (B && B.pose(p, pose, c.time)) {
+      const k = p.stUp ? this.sit.upBlend(p, pose, c) : 0;
+      c.batch.add(p.x + (p.stUp?.ox ?? 0) * k, p.y, p.z + (p.stUp?.oz ?? 0) * k, p.yaw, pose, p.look, lod);
+      return;
+    }
+    if (p.stUp) p.stUp = null;
+    this.walkerPose(c, p, lod);
+  }
+
+  private walkerPose(c: Ctx, p: Ped, lod: number): void {
+    const pose = this.pose;
+    const dr = p.drunk ?? 0;
+    const gsc = p.look?.scale ?? 1;
+    const g = (p.gait ??= newGait(p.phase));
+    // (shoves / separation make a few quick steps, never a sprint: speed capped)
+    if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, 0, 2.2);
+    if (lod >= 2) idlePose(pose, c.time, 0, p.seed);
+    else locoPose(pose, g, c.time, p.guide ? 0 : dr > 0 ? 1 : 0, p.seed);
+    if (dr > 0) drunkOverlay(pose, dr * (p.conga ? 0.4 : 1), c.time, p.seed);
+    if (p.conga) {
+      const beat = c.time * 2.2 + (p.trailD || 0) * 0.3;
+      pose.shL = pose.shR = 1.35;
+      pose.elbowL = pose.elbowR = 0.35;
+      pose.armOutL = pose.armOutR = -0.12;
+      pose.torsoRoll = Math.sin(beat * Math.PI) * 0.15;
+      pose.rootRoll += Math.sin(beat * Math.PI) * 0.06;
+      const kick = Math.max(0, Math.sin(beat * Math.PI * 0.5)) ** 8;
+      if (Math.floor(beat / 2) % 2 === 0) pose.legOutL += kick * 0.7;
+      else pose.legOutR += kick * 0.7;
+      if (!p.leader) {
+        pose.shL = 2.6 + Math.sin(c.time * 6) * 0.3;
+        pose.shR = 2.6 - Math.sin(c.time * 6) * 0.3;
       }
+    } else if (p.guide) {
+      pose.flag = true;
+      pose.shR = 2.9 + (p.pauseT > 0 ? Math.sin(c.time * 4) * 0.25 : 0);
+      pose.elbowR = 0.15;
+      pose.armOutR = 0.1;
+    } else if (p.carry) {
+      pose.skis = 2;
+      pose.shR = 0.35;
+      pose.elbowR = 2.2;
+      pose.armOutR = 0.25;
+    } else if (p.sled) {
+      pose.sled = true;
+      pose.shR = 0.25;
+      pose.elbowR = 0.2;
+    } else smokeOverlay(p, pose, c, lod);
+    const hand = npcHandPose(p, pose);
+    c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
+    if (hand) clearHeld(pose);
+  }
+
+  private renderGroupMember(c: Ctx, s: Stander): void {
+    const pose = this.pose;
+    const B = this.brawl;
+    c.bodies.push(s);
+    const lod = lodFor(c, s.x, s.y, s.z);
+    if (s.sk === "bartender" && lodFor(c, s.hx, s.y, s.hz) >= 0) c.batch.addCounter(s.hx, this.world.heightAt(s.hx, s.hz), s.hz, s.hyaw ?? s.yaw);
+    if (lod < 0) return;
+    if (B && B.pose(s, pose, c.time)) {
+      c.batch.add(s.x, s.y, s.z, s.yaw, pose, s.look, lod);
+      return;
+    }
+    const yaw = this.groupPose(c, s, lod);
+    const hand = npcHandPose(s, pose);
+    c.batch.add(s.x, s.y, s.z, yaw, pose, s.look, lod);
+    if (hand) clearHeld(pose);
+  }
+
+  private groupPose(c: Ctx, s: Stander, lod: number): number {
+    const pose = this.pose;
+    let yaw = s.talkYaw;
+    switch (s.sk) {
+      case "angel": {
+        crashPose(pose, 0, c.time, 0);
+        const w = (1 + Math.sin(c.time * 3 + s.seed)) / 2;
+        pose.armOutL = pose.armOutR = 0.3 + w * 1.6;
+        pose.shL = pose.shR = 0.2;
+        pose.legOutL = pose.legOutR = 0.08 + w * 0.4;
+        pose.hipL = pose.hipR = 0;
+        pose.kneeL = pose.kneeR = 0.05;
+        pose.rootY = 0.12;
+        break;
+      }
+      case "hug": {
+        idlePose(pose, c.time, 0, s.seed);
+        drunkOverlay(pose, 0.6, c.time, s.seed);
+        pose.shL = pose.shR = 1.3;
+        pose.armOutL = pose.armOutR = -0.3;
+        pose.elbowL = pose.elbowR = 1.1;
+        pose.torsoPitch = 0.2;
+        pose.headYaw = 0.9;
+        pose.headPitch = 0.1;
+        pose.rootRoll = Math.sin(c.time * 0.8 + s.seed) * 0.1;
+        yaw = s.yaw + Math.sin(c.time * 0.5 + s.seed) * 0.4;
+        break;
+      }
+      case "shovel": {
+        idlePose(pose, c.time, 0, s.seed);
+        const ph = (c.time * 0.7 + s.seed) % 1;
+        const scoop = ph < 0.55 ? ph / 0.55 : 1 - (ph - 0.55) / 0.45;
+        pose.shovel = true;
+        pose.torsoPitch = 0.65 - scoop * 0.5;
+        pose.torsoYaw = scoop * 0.7;
+        pose.crouch = 0.12 - scoop * 0.08;
+        pose.kneeL = pose.kneeR = 0.45 - scoop * 0.3;
+        pose.hipL = pose.hipR = 0.35 - scoop * 0.2;
+        pose.shR = 0.7 + scoop * 0.5;
+        pose.elbowR = 0.5;
+        pose.poleR = -1.2 + scoop * 0.4;
+        pose.shL = 0.95 + scoop * 0.4;
+        pose.elbowL = 0.9;
+        pose.armOutL = -0.3;
+        break;
+      }
+      case "bouncer":
+        idlePose(pose, c.time, 2, s.seed);
+        pose.crouch = 0;
+        pose.headYaw *= 0.4;
+        break;
+      case "bartender":
+        idlePose(pose, c.time, 1, s.seed);
+        pose.counter = true;
+        pose.shR = 0.9 + Math.max(0, Math.sin(c.time * 0.6 + s.seed)) * 0.4;
+        pose.elbowR = 1.0;
+        break;
+      default: {
+        const warmingWithGear = s.variant === IDLE_WARM_HANDS && (s.skis || s.look.bare);
+        idlePose(pose, c.time, s.talkT > 0 || warmingWithGear ? 0 : s.variant, s.seed);
+        if (s.drunk > 0) drunkOverlay(pose, s.drunk * 0.8, c.time, s.seed);
+        if (s.skis) {
+          pose.skis = 2;
+          pose.shR = 0.35;
+          pose.elbowR = 2.2;
+          pose.armOutR = 0.25;
+          pose.cup = false;
+        } else if (s.sk === "chat" || s.sk === "queue") smokeOverlay(s, pose, c, lod);
+      }
+    }
+    return yaw;
   }
 }
 

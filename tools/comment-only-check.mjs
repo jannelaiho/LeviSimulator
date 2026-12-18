@@ -22,7 +22,8 @@ const utf8 = new TextDecoder("utf-8", { fatal: true });
 const esbuild = createRequire(new URL("../game/package.json", import.meta.url))("esbuild");
 
 // A comment that changes what the build, the linter or the type checker does is not just a comment.
-const DIRECTIVE = /^[+-][\s\S]*(@ts-|biome-ignore|eslint-|@vite-ignore|#__PURE__|@__PURE__|@__NO_SIDE_EFFECTS__|@jsx|\/\/\/\s*<|#!|# *(type|noqa|pylint|fmt)|-\*-)/;
+const DIRECTIVE =
+  /^[+-][\s\S]*(@ts-|biome-ignore|eslint-|@vite-ignore|#__PURE__|@__PURE__|@__NO_SIDE_EFFECTS__|@jsx|\/\/\/\s*<|#!|# *(type|noqa|pylint|fmt)|-\*-)/;
 
 function normalized(src, file) {
   return esbuild.transformSync(src, {
@@ -55,7 +56,7 @@ try {
       continue;
     }
     const modes = /^:(\d+) (\d+)/.exec(git("diff", "--raw", "--no-renames", base, head, "--", file));
-    if (!modes || modes[1] !== modes[2]) {
+    if (!modes || modes[1] !== modes[2] || !/^100(644|755)$/.test(modes[1])) {
       console.error(`mode changed: ${file}`);
       bad++;
       continue;

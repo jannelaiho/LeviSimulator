@@ -17,10 +17,12 @@ Use only after the pull request's local checks and an independent no-blocking-fi
 --rebased-after-review permits a rebase after review when the old reviewed patch and the
 current PR patch have the same stable patch id, or when the reviewed patch applies to the
 new base without a conflict and gives exactly the head's files (main changed lines next to
-the branch's own). A conflict resolved by hand, or any other change, still requires a
-review of the current head.
+the branch's own). A conflict resolved by hand in the shared e2e test lists (run.sh, covers.json,
+known-failures.txt) or in Markdown (not CLAUDE.md, AGENTS.md or .claude/), or a Markdown-only difference, keeps the review
+too; any other hand-resolved conflict or change still requires a review of the current head.
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
-the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above.
+the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above
+(a Markdown-only difference or conflict resolution also counts; test list changes do not).
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
 A head that adds only the switch-on commit (one flag, which the reviewed change mentions) after the reviewed commit (game/src/flags.ts, flags turned from false to
@@ -191,16 +193,51 @@ current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
 # same_patch OLD: whether the change OLD made to its base is the head's change. Answers 0 when the verbatim patch
 # ids match (a plain patch id ignores whitespace, which can change what code does), or when git, applying OLD's patch to the head's base with no conflict, builds exactly the head's tree
 # (main changed lines next to the branch's own); 1 when that replay conflicts; 2 when the head differs. A conflict
-# resolved by hand can place or change lines in ways a patch comparison does not see, so it does not count.
+# resolved by hand can place or change lines in ways a patch comparison does not see, so it does not count, except in
+# the paths delta_paths_ok names.
 comment_fix_ok=false
+delta_kind=lists
+# delta_paths_ok PATHS KIND: whether every path is one a hand edit may change without a new review. Documents (not agent
+# rules) always; the shared test lists, which only name tests, when KIND is "lists" (the review, not the test:pr record).
+delta_paths_ok() {
+  [ -n "$1" ] || return 1
+  printf '%s\n' "$1" | while IFS= read -r path; do
+    case "$path" in
+      CLAUDE.md|AGENTS.md|*/CLAUDE.md|*/AGENTS.md|.claude/*) exit 1 ;;
+      *.md) ;;
+      game/tests/e2e/run.sh|game/tests/e2e/covers.json|game/tests/e2e/known-failures.txt)
+        [ "$2" = lists ] || exit 1 ;;
+      *) exit 1 ;;
+    esac
+  done
+}
+# delta_in_conflicts REPLAYED_TREE HEAD_TREE CONFLICTS: the replay conflicted, and only in paths delta_paths_ok allows; the
+# head must then differ from the conflicted replay in those same paths alone.
+delta_in_conflicts() {
+  delta_paths_ok "$3" "$delta_kind" || return 1
+  changed=$(git -C "$worktree" diff-tree -r --name-only "$1" "$2") || return 1
+  [ -z "$changed" ] && return 0
+  printf '%s\n' "$changed" | while IFS= read -r path; do
+    printf '%s\n' "$3" | grep -Fxq -- "$path" || exit 1
+  done
+}
 same_patch() {
   old_base=$(git -C "$worktree" merge-base "$main_sha" "$1")
   old_patch=$(git -C "$worktree" diff --binary "$old_base" "$1" | git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
   [ -z "$old_patch" ] || [ "$old_patch" != "$current_patch" ] || return 0
-  replayed=$(git -C "$worktree" merge-tree --write-tree --merge-base="$old_base" "$head_base" "$1" 2>/dev/null) ||
-    return 1
   head_tree=$(git -C "$worktree" rev-parse "$head_sha^{tree}") || return 2
+  replay_status=0
+  replayed=$(git -C "$worktree" merge-tree --write-tree --name-only --merge-base="$old_base" "$head_base" "$1" 2>/dev/null) ||
+    replay_status=$?
+  if [ "$replay_status" != 0 ]; then
+    [ "$replay_status" = 1 ] || return 1
+    # Hand-resolving a conflict in a test list or a document says nothing about the code that was reviewed.
+    conflicts=$(printf '%s\n' "$replayed" | sed -n '2,/^$/p' | sed '/^$/d')
+    [ -n "$conflicts" ] && delta_in_conflicts "${replayed%%"$NL"*}" "$head_tree" "$conflicts" && return 0
+    return 1
+  fi
   [ "${replayed%%"$NL"*}" = "$head_tree" ] && return 0
+  delta_paths_ok "$(git -C "$worktree" diff-tree -r --name-only "${replayed%%"$NL"*}" "$head_tree")" "$delta_kind" && return 0
   # Only a review survives a comment-only fix: test:pr also checks formatting, which a comment can break.
   [ "$comment_fix_ok" = true ] && sh "$(dirname "$0")/comment-only-delta.sh" "$worktree" "${replayed%%"$NL"*}" "$head_tree" || return 2
 }
@@ -213,6 +250,7 @@ elif [ "$head_sha" != "$reviewed_sha" ]; then
     fail "reviewed commit is unavailable locally; fetch it before verifying the rebase"
   same=0
   comment_fix_ok=true
+  delta_kind=lists
   same_patch "$reviewed_sha" || same=$?
   [ "$same" != 1 ] ||
     refuse "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
@@ -227,6 +265,7 @@ if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head
   if git -C "$worktree" cat-file -e "$tested_sha^{commit}" 2>/dev/null; then
     same=0
     comment_fix_ok=false
+    delta_kind=docs
     same_patch "$tested_sha" || same=$?
   fi
   [ "$same" = 0 ] ||
@@ -279,10 +318,10 @@ if ! put_error=$(gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squ
   now_merged=$(gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end') || fail "the squash merge request failed and the PR state is unknown: $put_error"
   if [ "$now_merged" != merged ]; then
     case "$put_error" in
-      *'HTTP 401'*|*'HTTP 403'*|*'HTTP 429'*|*'HTTP 5'[0-9][0-9]*|*imeout*|*onnection*|*'no such host'*)
-        fail "the squash merge request failed: $put_error" ;;
+      *'HTTP 405'*|*'HTTP 409'*|*'HTTP 422'*)
+        refuse "GitHub refused the squash merge; the branch may conflict with main or have moved, so rebase it, push and add the label again" ;;
     esac
-    refuse "GitHub refused the squash merge; the branch may conflict with main or have moved, so rebase it, push and add the label again"
+    fail "the squash merge request failed: $put_error"
   fi
 fi
 attempt=0

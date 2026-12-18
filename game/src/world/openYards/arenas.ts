@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { Pt, WorldFeatures } from "../../types";
 import type { WorldQueries } from "../queries";
+import { squareSpots } from "../squareSpots";
 
 interface W {
   f: WorldFeatures;
@@ -16,33 +17,11 @@ export function reservedSpots(w: W): { circles: number[]; arenas: { x: number; z
   const { f, q } = w;
   const collide = (x: number, z: number, r: number) => (v.set(x, 0, z), q.collide(v, r));
   const sq = w.square;
-  const ring = (r0: number, count: number, spacing: number, ok?: (x: number, z: number) => boolean): Pt[] => {
-    const out: Pt[] = [];
-    for (let r = r0; r < r0 + 30 && out.length < count; r += 3)
-      for (let k = 0; k < 36 && out.length < count; k++) {
-        const a = (k / 36) * Math.PI * 2 + r * 0.1;
-        const x = sq[0] + Math.cos(a) * r,
-          z = sq[1] + Math.sin(a) * r;
-        if (collide(x, z, 2.6) || q.isOnRoad(x, z) || (ok && !ok(x, z))) continue;
-        if (out.some((p) => Math.hypot(p[0] - x, p[1] - z) < spacing)) continue;
-        out.push([x, z]);
-      }
-    return out;
-  };
-  const santa = ring(10, 1, 1)[0] ?? [sq[0] + 10, sq[1]];
-  const offRoad = (x: number, z: number) =>
-    [
-      [0, 0],
-      [2.2, 0],
-      [-2.2, 0],
-      [0, 2.2],
-      [0, -2.2],
-      [2.4, 1.2],
-      [3.2, 1.2],
-      [2.4, 2],
-      [3.2, 2],
-    ].every(([dx, dz]) => !q.isOnRoad(x + dx, z + dz));
-  const sculptures = ring(19, 4, 9, offRoad).filter((p) => Math.hypot(p[0] - santa[0], p[1] - santa[1]) > 8);
+  const { santa, sculptures } = squareSpots(
+    sq,
+    (x, z) => collide(x, z, 2.6) || q.isOnRoad(x, z),
+    (x, z) => q.isOnRoad(x, z),
+  );
   const village = f.spawns.find((s) => s.id === "village") ?? { x: sq[0], z: sq[1] };
   const anchors: Pt[] = [sq];
   const hv = f.venues.find((h) => h.kind === "hotel" && Math.hypot(h.door[0] - village.x, h.door[1] - village.z) < 500);

@@ -210,7 +210,7 @@ function protos() {
     chimney: new Proto([
       { geo: box(0.7, 1, 0.7, 0, 0.5, 0), color: c("#5a4a42") },
       { geo: box(0.84, 0.14, 0.84, 0, 1.0, 0), color: c("#3b3330") },
-      ...snowPillow(0.8, 0.8, 0.2, 0, 1.0, 0),
+      ...snowPillow(0.76, 0.76, 0.16, 0, 1.07, 0),
     ]),
     door: (leaf: THREE.Color) =>
       new Proto([

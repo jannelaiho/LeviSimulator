@@ -395,8 +395,8 @@ export class Sky {
     const storm = stormVisual(bz);
     if (snow > 0 || storm > 0) {
       this.fog.far *= 1 - snow * 0.38;
-      this.fog.far = THREE.MathUtils.lerp(this.fog.far, Math.min(this.fog.far, 102), storm);
-      this.fog.near = THREE.MathUtils.lerp(this.fog.far * 0.08, 7, storm);
+      this.fog.far = THREE.MathUtils.lerp(this.fog.far, Math.min(this.fog.far, 70), storm);
+      this.fog.near = THREE.MathUtils.lerp(this.fog.far * 0.08, 4, storm);
       const veil = Math.max(snow * 0.25, storm * 0.9);
       _oc.set(0x2d394e).lerp(_bz.set(0xb7c4d2), t);
       this.fog.color.lerp(_oc, veil);

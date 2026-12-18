@@ -59,7 +59,7 @@ export class Snowfall {
         void main() {
           float B = ${box.toFixed(1)};
           vec3 size = vec3(B, B * 0.5, B);
-          float fall = 0.7 + seed * 0.6;
+          float fall = (0.7 + seed * 0.6) * (1.0 - 0.45 * uSnowStyle.y);
           vec3 p = position + vec3(uWind.x, -fall * uTime, uWind.z); // uWind: integrated wind drift (m)
           p.x += sin(uTime * (0.7 + seed) + seed * 40.0) * 0.6;
           p.z += cos(uTime * (0.6 + seed) + seed * 30.0) * 0.6;
@@ -73,12 +73,12 @@ export class Snowfall {
           vStretch = 1.0;
           vFlakeAxis = vec2(0.0, 1.0);
           if (uSnowStyle.x > 0.0 || uSnowStyle.y > 0.0) {
-            vec3 windView = mat3(viewMatrix) * vec3(uVelocity.x, -1.6, uVelocity.y);
+            vec3 windView = mat3(viewMatrix) * vec3(uVelocity.x, -mix(1.6, 0.5, uSnowStyle.y), uVelocity.y);
             vec2 screenWind = vec2(windView.x, -windView.y) + vec2(0.0001, 0.0001);
             vFlakeAxis = normalize(screenWind);
             float windSnow = max(uSnowStyle.y, smoothstep(0.28, 0.75, uSnowStyle.x) * 0.42);
             float streak = windSnow * smoothstep(0.8, 6.0, length(screenWind)) * (0.35 + seed * 0.65);
-            vStretch += streak * 1.7;
+            vStretch += streak * (1.7 + 1.1 * uSnowStyle.y);
             flakeSize *= mix(1.05, 0.72, uSnowStyle.y) * (0.76 + seed * 0.43);
             // Low, wind-aligned ribbons break up the even particle density during gusts.
             vec2 crossWind = normalize(vec2(-uVelocity.y, uVelocity.x) + vec2(0.001));
@@ -86,7 +86,7 @@ export class Snowfall {
             float stream = smoothstep(-0.15, 0.85, band);
             vA *= mix(1.0, 0.35 + 0.52 * stream, uSnowStyle.y) * mix(0.92, 0.45, smoothstep(8.0, 27.0, d));
           }
-          gl_PointSize = clamp(flakeSize * vStretch, 1.0, 12.0);
+          gl_PointSize = clamp(flakeSize * vStretch, 1.0, 14.0);
 
         }`,
       fragmentShader: `

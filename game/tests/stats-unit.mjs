@@ -1,5 +1,5 @@
-import { cleanMsg, hash32, makeReport, parseErrors, loadLoop, topFrame } from "../src/telemetry/errors.ts";
-import { addErr } from "../worker/statsAgg.ts";
+import { cleanMsg, hash32, makeReport, parseErrors, loadLoop, topFile, isOwnFile, countLoad } from "../src/telemetry/errors.ts";
+import { addErr, mergeErrDays } from "../worker/statsAgg.ts";
 import { cohortOf, visitEvent, cleanData, parseEvents, parseUid, newSteps } from "../src/telemetry/engage.ts";
 import { helloOptOut } from "../worker/statsAgg.ts";
 import { hllSlot, hllAdd, hllEmpty, hllMerge, hllCount } from "../worker/statsAgg.ts";
@@ -115,7 +115,28 @@ ok(cleanMsg("x".repeat(500)).length === 100 && cleanMsg(undefined) === "" && cle
 ok(cleanMsg(`Unexpected token 'a' in JSON "my secret nick" `) === "Unexpected token <q> in JSON <q>", "quoted text (it may be player input) is removed");
 const hA = hash32("abc");
 ok(hA === hash32("ab" + "c") && hash32("a") !== hash32("b") && /^[0-9a-f]{8}$/.test(hash32("")), "hash is stable, 8 hex");
-ok(topFrame("Error\n at f (https://x/assets/main-abc.js?v=1:10:20)") === "main-abc.js:10:20" && topFrame(5) === "", "top stack frame is file:line:col only");
+ok(
+  topFile("Error\n at f (https://x/assets/main-abc12345.js?v=1:10:20)") === "main.js" &&
+    topFile(5) === "" &&
+    topFile("at x (https://a/assets/selfie-CGFjQs-8.js:1:2)") === "selfie.js",
+  "top stack frame is the file name without chunk hash, line or column",
+);
+ok(
+  makeReport("error", "x", "at https://a/assets/index-AAAAAA11.js:1:99", "b1", "phone").h ===
+    makeReport("error", "x", "at https://a/assets/index-BBBBBB22.js:7:3", "b2", "phone").h,
+  "one bug is one hash across releases",
+);
+ok(
+  isOwnFile("", "https://a.b") &&
+    isOwnFile("https://a.b/assets/x.js", "https://a.b") &&
+    !isOwnFile("chrome-extension://abc/x.js", "https://a.b") &&
+    !isOwnFile("https://a.bc/x.js", "https://a.b"),
+  "only own-origin script errors are reported",
+);
+ok(
+  !countLoad([1000, 2000], 3000, true).loop && countLoad([1000, 2000], 3000, false).loop,
+  "a reload after a finished load is no loop; reloads that never finished loading are",
+);
 const rep = makeReport("error", "boom 12345", "at a.js:1:2", "abc123", "phone");
 ok(rep.h === makeReport("error", "boom 99999", "at a.js:1:2", "abc123", "phone").h, "numbers don't split one error into many");
 ok(parseErrors({ x: [rep, { ...rep, k: "evil" }, { ...rep, h: "zz" }, null, rep] }).length === 1, "bad kinds, hashes and entries are dropped");
@@ -138,10 +159,25 @@ addErr(rows, rep, 1);
 ok(rows[rep.h].n === 3 && rows[rep.h].d.phone === 3, "error rows add up");
 for (let i = 0; i < 150; i++) addErr(rows, { ...rep, h: i.toString(16).padStart(8, "0") }, 1);
 ok(Object.keys(rows).length === 100, "a day keeps at most 100 error rows");
+addErr(rows, { ...rep, h: "ffffffff" }, 5);
+ok(rows.ffffffff.n === 5 && Object.keys(rows).length === 100 && rows[rep.h].n === 3, "a full day evicts the lowest-count row for a new hash");
 ok(
   helloOptOut([0, 0, 2, "abc", 1]) && !helloOptOut([0, 0, 2, "abc"]) && !helloOptOut(null) && !helloOptOut([0, 0, 2, "abc", 0]),
   "only the trailing 1 opts a hello out",
 );
 
+const mk = (n, b, d) => ({ k: "error", m: "x", n, b: { [b]: n }, d: { [d]: n } });
+const top = mergeErrDays(
+  [
+    ["e:2026-12-17", { aaaaaaaa: mk(5, "b1", "phone"), bbbbbbbb: mk(1, "b1", "phone") }],
+    ["e:2026-12-18", { aaaaaaaa: mk(2, "b2", "desktop"), cccccccc: mk(9, "b2", "desktop") }],
+  ],
+  "e:2026-12-18",
+  2,
+);
+ok(
+  top.length === 2 && top[0].h === "cccccccc" && top[1].h === "aaaaaaaa" && top[1].n === 7 && top[1].today === 2 && top[1].b.b1 === 5 && top[1].b.b2 === 2,
+  "top errors merge days, count today and sort by total",
+);
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

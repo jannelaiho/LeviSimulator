@@ -74,6 +74,7 @@ export interface Report {
   on: number;
   pk: number;
   a: Partial<Agg>;
+  calls?: number;
 }
 
 export interface Cur {
@@ -94,7 +95,7 @@ export function applyReport(cur: Cur, r: Report, now: number): { hk: string; h: 
   const others = onlineTotal(cur.rooms, now) - (cur.rooms[r.room]?.[0] ?? 0);
   if (on > 0) cur.rooms[r.room] = [on, now];
   else delete cur.rooms[r.room];
-  mergeAgg(cur.h, { ...r.a, pk: 0, rep: 1 });
+  mergeAgg(cur.h, { ...r.a, pk: 0, rep: 1 + Math.min(2, num(r.calls)) });
   cur.h.pk = Math.max(cur.h.pk, others + Math.max(on, Math.min(500, num(r.pk))));
   return done;
 }
@@ -112,7 +113,12 @@ export interface ErrRow {
 export function addErr(rows: Record<string, ErrRow>, r: ErrReport, n: number): void {
   let row = rows[r.h];
   if (!row) {
-    if (Object.keys(rows).length >= ERR_ROWS_PER_DAY) return;
+    const keys = Object.keys(rows);
+    if (keys.length >= ERR_ROWS_PER_DAY) {
+      let low = keys[0];
+      for (const k of keys) if (rows[k].n < rows[low].n) low = k;
+      delete rows[low];
+    }
     row = rows[r.h] = { k: r.k, m: r.m, n: 0, b: {}, d: {} };
   }
   row.n += n;
@@ -164,4 +170,20 @@ export function hllCount(regs: number[]): number {
 
 export function helloOptOut(v: unknown): boolean {
   return Array.isArray(v) && v[4] === 1;
+}
+
+export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, today: string, top: number): (ErrRow & { h: string; today: number })[] {
+  const all = new Map<string, ErrRow & { h: string; today: number }>();
+  for (const [k, rows] of days) {
+    for (const [h, r] of Object.entries(rows)) {
+      const a = all.get(h) ?? { ...r, h, n: 0, b: {}, d: {}, today: 0 };
+      a.n += r.n;
+      a.m = r.m;
+      if (k === today) a.today += r.n;
+      for (const [x, v] of Object.entries(r.b)) bump(a.b, x, v, 4);
+      for (const [x, v] of Object.entries(r.d)) bump(a.d, x, v, 4);
+      all.set(h, a);
+    }
+  }
+  return [...all.values()].sort((x, y) => y.n - x.n).slice(0, top);
 }

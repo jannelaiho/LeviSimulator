@@ -40,17 +40,21 @@ export function cleanMsg(m: unknown): string {
     .slice(0, ERR_MSG_MAX);
 }
 
-export function topFrame(stack: unknown): string {
+export function topFile(stack: unknown): string {
   if (typeof stack !== "string") return "";
-  const m = /([\w.-]+\.(?:js|ts|mjs))(?:\?[^:\s)]*)?:(\d+):(\d+)/.exec(stack);
-  return m ? `${m[1]}:${m[2]}:${m[3]}` : "";
+  const m = /([\w.-]+)\.(js|ts|mjs)(?:\?[^:\s)]*)?:\d+:\d+/.exec(stack);
+  return m ? `${m[1].replace(/-[\w-]{8}$/, "")}.${m[2]}` : "";
+}
+
+export function isOwnFile(filename: string, origin: string): boolean {
+  return !filename || filename.startsWith(`${origin}/`);
 }
 
 export function makeReport(kind: ErrKind, msg: unknown, stack: unknown, build: string, dev: string): ErrReport {
   const m = cleanMsg(msg);
   return {
     k: kind,
-    h: hash32(`${kind}|${m}|${topFrame(stack)}`),
+    h: hash32(`${kind}|${m}|${topFile(stack)}`),
     m,
     b: /^[\w.-]{1,16}$/.test(build) ? build : "unknown",
     d: (ERR_DEVICES as readonly string[]).includes(dev) ? dev : "unknown",
@@ -82,4 +86,8 @@ export const LOOP_MS = 60_000;
 export function loadLoop(times: number[], now: number): { times: number[]; loop: boolean } {
   const t = [...times.filter((x) => typeof x === "number" && now - x >= 0 && now - x < LOOP_MS), now];
   return t.length >= LOOP_COUNT ? { times: [], loop: true } : { times: t, loop: false };
+}
+
+export function countLoad(times: number[], now: number, prevFinished: boolean): { times: number[]; loop: boolean } {
+  return prevFinished ? { times: [], loop: false } : loadLoop(times, now);
 }

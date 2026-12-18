@@ -105,6 +105,7 @@ export interface IndoorFigure {
 }
 
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
+const PLUNGE_SPLASH_S = 0.8;
 const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096 };
 let BOUNCER_LOOK: Look | null = null;
 
@@ -1250,7 +1251,9 @@ export class InteriorSystem {
     const t = this.t;
     if (this.anim.kind) {
       // held in the water (the pose is submerged before 2.6 s), then it plays on out of the hole
+      const animBefore = this.anim.t;
       this.anim.t = this.plungeHold && this.anim.kind === "plunge" ? Math.min(this.anim.t + dt, 2.2) : this.anim.t + dt;
+      if (this.anim.kind === "plunge" && animBefore < PLUNGE_SPLASH_S && this.anim.t >= PLUNGE_SPLASH_S) this.avantoWater?.splash();
       if (this.anim.t > this.anim.dur) this.anim.kind = "";
     }
     if (this.hasCup > 0) this.hasCup -= dt;
@@ -1537,7 +1540,7 @@ export class InteriorSystem {
           z: 0,
           yaw: 0,
           look: r.look,
-          flags: 0,
+          flags: c.flags,
         };
         this.remotePoses.set(r.id, rp);
         this.scene.add(rp.tag);
@@ -1575,6 +1578,7 @@ export class InteriorSystem {
       if (c.flags & NF.plunge) {
         y -= 1.1;
         if (hole && Math.hypot(hole.x - c.x, hole.z - c.z) < 3.5) {
+          if (!(rp.flags & NF.plunge)) this.avantoWater?.splash();
           cx = hole.x;
           cz = hole.z;
           y = c.y - 1.25;

@@ -16,9 +16,10 @@ import type { Role } from "./talk";
 import { reindeerGeometries } from "./reindeer";
 import * as M from "./forestModels";
 import { animalMove, navBusy, navFace, NAV, type NavMem } from "./animalNav";
+import { place } from "../place/index.ts";
 
 export const FOREST_LIFE = true;
-export const FOREST_VILLAGE = { x: -1450, z: -1800, r: 300 };
+export const FOREST_VILLAGE = { ...place.core, r: 300 };
 const SCENE_GAP: [number, number] = [180, 360];
 const FIRST_SCENE: [number, number] = [70, 130];
 const LOW = BUDGET.on;

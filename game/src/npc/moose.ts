@@ -11,9 +11,10 @@ import { RoadNet } from "./roads";
 import type { Vehicles } from "./vehicles";
 import { audio } from "../audio";
 import { wx } from "../weather/state";
+import { place } from "../place/index.ts";
 
 export const MOOSE_INTERVAL_MIN: [number, number] = [4, 8];
-export const MOOSE_VILLAGE = { x: -1450, z: -1800, r: 400 };
+export const MOOSE_VILLAGE = { ...place.core, r: 400 };
 const EDGE_R = 260;
 const EDGE_RATE = 0.25;
 const TWILIGHT_RATE = 1.6;

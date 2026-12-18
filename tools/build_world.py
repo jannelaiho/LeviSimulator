@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from pyproj import Transformer
 
-from area import E0, E1, N0, N1
+from area import CE, CN, E0, E1, N0, N1
 from place import PLACE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -22,7 +22,6 @@ RAW = ROOT / "data" / "raw"
 OUT = ROOT / "game" / "public" / "world"
 
 RAW_SIZE = E1 - E0           # 6400 m: area of the raw NLS download
-CE, CN = E0 + RAW_SIZE / 2, N0 + RAW_SIZE / 2
 SIZE = PLACE["area"]["playSize"]
 HALF = SIZE / 2
 # raw pixels cropped from each side; 2.0 is DEM_RES in pixels

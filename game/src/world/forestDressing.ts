@@ -10,6 +10,7 @@ import { tourKeepClear } from "../tours/sites";
 import { onSite as sledOnSite } from "../sledhill/site";
 import { addThinPole } from "./thinSolids";
 import { openYardHit } from "./openYards/dress";
+import { place } from "../place/index.ts";
 
 export const FOREST_DRESSING = true;
 const LOW = BUDGET.on;
@@ -20,7 +21,7 @@ const FAR_CELL = 64;
 const FAR_R = LOW ? 192 : 320;
 const PRINT_R = LOW ? 70 : 150;
 const DENS = LOW ? 0.6 : 1;
-const VILLAGE = { x: -1450, z: -1800, r: 230 };
+const VILLAGE = { ...place.core, r: 230 };
 
 const enum K {
   Shrub,

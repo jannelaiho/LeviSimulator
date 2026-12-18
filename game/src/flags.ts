@@ -19,9 +19,6 @@
  * the server half of a flag.
  */
 
-/** A new trip starts in the Kittilä airport arrivals hall: belt 1, a lost bag, then a bus or taxi to Levi (src/airport). */
-export const AIRPORT_ENABLED: boolean = true;
-
 /** Other players see mölkky throws and ice-fishing catches, and can take a seat in a friend's mölkky game (src/minigames/share.feature.ts). */
 export const MINIGAME_SHARE_ENABLED: boolean = true;
 
@@ -33,12 +30,6 @@ export const PIKE_FRENZY_ENABLED: boolean = true;
 
 /** Share a screen or tab onto the meeting room's wall screen, live and only to players in the room (src/voice/screen.ts). */
 export const SCREEN_SHARE_ENABLED: boolean = true;
-
-/** Build a snow fort out of scooped snowballs, seen by every player and kept by the room like snowmen (src/snowfort). */
-export const SNOW_FORTS_ENABLED: boolean = true;
-
-/** Draw the sun's height, bearing and the twilight blend from the place's latitude instead of the hand-tuned curve (src/world/sky.ts). */
-export const SUN_CURVE_ENABLED: boolean = true;
 
 /** Snow-laden spruces, timber eaves and street details in central Sirkka. */
 export const VILLAGE_WINTER_ENABLED: boolean = true;

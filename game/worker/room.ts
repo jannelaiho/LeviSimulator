@@ -88,6 +88,7 @@ import {
   FX_CROWD,
   FX_SKIERS,
   FX_ANIMALS,
+  FX_HUNTERS,
   FX_NPCS,
   npcKindOk,
   NPC_MSG_MAX,
@@ -737,7 +738,7 @@ export class Room extends DurableObject<Env> {
       const b = o.a.s;
       const fx = o.a.fx ?? 0;
       if (o === c || !o.a.id || o.a.w || !(fx & FX_NPCS) || !b || !a || Math.hypot(a[0] - b[0], a[2] - b[2]) > NPC_RELAY_CM) continue;
-      const key = fx & (FX_CROWD | FX_BEARS | FX_SKIERS | FX_ANIMALS);
+      const key = fx & (FX_CROWD | FX_BEARS | FX_SKIERS | FX_ANIMALS | FX_HUNTERS);
       let msg = byFx.get(key);
       if (!msg) {
         msg = list.every((e) => npcKindOk(fx, e[1])) ? out : ["L", c.a.id, now, ...list.filter((e) => npcKindOk(fx, e[1]))];

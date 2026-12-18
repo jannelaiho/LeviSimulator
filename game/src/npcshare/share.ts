@@ -12,6 +12,7 @@ import type { Net } from "../net";
 import {
   F,
   FX_ANIMALS,
+  FX_HUNTERS,
   FX_BEARS,
   FX_CROWD,
   FX_NPCS,
@@ -61,6 +62,11 @@ const ANIMAL_S = 0.5;
 const ANIMAL_SENDER_S = 20;
 /** the species code of the entry that only says "I share animals" */
 const ANIMAL_MARK = 15;
+/** metres: my hunting parties are sent to every player within HUNT_SEE of them */
+const HUNT_SEE = 220;
+const HUNT_NEAR = 150;
+/** a hunting party's dog is an animal entry that does not make its sender an animal keeper */
+const DOG_CODE = ANIMAL_KINDS.indexOf("dog");
 /** seconds between poses of one walker (they walk steadily, so half the rate of a fight lets twice as many through) */
 const CROWD_S = 0.4;
 /** seconds I keep sending an NPC after it stops qualifying, so the copies see it walk off instead of freezing */
@@ -177,6 +183,7 @@ export class NpcShare {
   private skiSenders = new Map<number, number>();
   private animalSenders = new Map<number, number>();
   private animalKeepers: number[] = [];
+  private audience: number[] = [];
   /** x, z of each lower-id sharer heard lately and outdoors, refreshed every SEND_S (ceded() runs every frame) */
   private keepers: number[] = [];
   /** the keepers that also send skiers */
@@ -247,6 +254,11 @@ export class NpcShare {
     return this.crowdOn && (this.d.net.serverFx & FX_ANIMALS) !== 0;
   }
 
+  /** the server also takes hunters */
+  get huntersOn(): boolean {
+    return this.crowdOn && (this.d.net.serverFx & FX_HUNTERS) !== 0;
+  }
+
   /** a lower-id sharer that sends animals is within ANIMAL_R of (x, z), so the animals there are theirs */
   animalCeded(x: number, z: number): boolean {
     return this.animalsOn && near(this.animalKeepers, x, z, ANIMAL_R);
@@ -271,6 +283,7 @@ export class NpcShare {
     this.keepers.length = 0;
     this.skiKeepers.length = 0;
     this.animalKeepers.length = 0;
+    this.audience.length = 0;
     this.takers.length = 0;
     if (!this.on) return;
     const self = this.d.net.selfId;
@@ -280,6 +293,7 @@ export class NpcShare {
       if (now - t > HEARD_MS) continue;
       const s = this.d.net.remotes.map.get(id)?.cur;
       if (!s || s.interior) continue;
+      if (Math.hypot(s.x - me.x, s.z - me.z) < HUNT_SEE + HUNT_NEAR) this.audience.push(s.x, s.z);
       if (id > self) {
         if (Math.hypot(s.x - me.x, s.z - me.z) < Math.max(SKI_R + SKI_SEE, ANIMAL_R + ANIMAL_SEE)) this.takers.push(s.x, s.z);
         continue;
@@ -425,6 +439,7 @@ export class NpcShare {
         if (this.skiersOn) this.pickSkiers(px, pz);
       }
       if (this.animalsOn && this.takers.length && keeps(s.player.mode)) this.pickAnimals(px, pz);
+      if (this.huntersOn && this.audience.length) this.pickHunters();
       // ones that stopped qualifying a moment ago go on a while, after everything that qualifies now
       for (const [b, o] of this.owned) {
         // a pooled villager that left was handed to someone else: never send it under the old slot
@@ -438,7 +453,7 @@ export class NpcShare {
         )
           continue;
         // a walker that left my crowd area becomes the receiver's own when I stop sending it
-        if (o.kind === NPC_KIND.walker || o.kind === NPC_KIND.skier) continue;
+        if (o.kind === NPC_KIND.walker || o.kind === NPC_KIND.skier || o.kind === NPC_KIND.hunter) continue;
         // an officer back in the van rides along with it: not a walker to draw
         const mode = (b as { mode?: unknown }).mode;
         if (o.kind === NPC_KIND.officer && (mode === "ride" || mode === "board")) continue;
@@ -545,6 +560,34 @@ export class NpcShare {
     });
   }
 
+  /** the people and the dog of my hunting parties, to every sharer within HUNT_SEE of one of them, each at most every CROWD_S */
+  private pickHunters(): void {
+    const t = this.audience;
+    const dist = (x: number, z: number): number => {
+      let d = Infinity;
+      for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - x, t[i + 1] - z));
+      return d;
+    };
+    const fresh = (b: Body): boolean => {
+      const o = this.owned.get(b);
+      if (o && o.t < CROWD_S - 0.05) {
+        o.idle = 0;
+        return false;
+      }
+      return true;
+    };
+    this.d.npcs.forest.shareableHunters(
+      (b, look) => {
+        const d = dist(b.x, b.z);
+        if (d < HUNT_SEE && fresh(b)) this.pick(b, look, NPC_KIND.hunter, 2800 + d);
+      },
+      (a, b) => {
+        const d = dist(a.x, a.z);
+        if (this.animalsOn && d < HUNT_SEE && fresh(b)) this.pick(b, null, NPC_KIND.animal, 2800 + d, false, 0, a);
+      },
+    );
+  }
+
   private freeSlot(): number {
     for (let k = 0; k < 255; k++) {
       const s = (this.nextSlot + k) % 255;
@@ -628,7 +671,7 @@ export class NpcShare {
         continue;
       }
       if (kind === NPC_KIND.animal) {
-        this.animalSenders.set(id, performance.now());
+        if ((e[7] & 15) !== DOG_CODE) this.animalSenders.set(id, performance.now());
         const tk = this.taken.get(key);
         if (tk !== undefined) {
           if (this.time - tk < TAKEN_S) continue;
@@ -664,7 +707,7 @@ export class NpcShare {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
         // a walker appears only where nobody is looking (a fight, an officer: they come with their reason)
         if (
-          (kind === NPC_KIND.walker || kind === NPC_KIND.skier) &&
+          (kind === NPC_KIND.walker || kind === NPC_KIND.skier || kind === NPC_KIND.hunter) &&
           !unseen(this.sight, e[2] / 100, e[3] / 100, e[4] / 100) &&
           Math.hypot(e[2] / 100 - this.sight.cam.x, e[4] / 100 - this.sight.cam.z) < POP_R
         )

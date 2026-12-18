@@ -34,6 +34,6 @@ export async function liveWeather(ctx: ExecutionContext): Promise<Response> {
     ctx.waitUntil(cache.put(key, res.clone()));
     return res;
   } catch {
-    return new Response("Weather unavailable", { status: 502, headers: { "cache-control": "no-store" } });
+    return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   }
 }

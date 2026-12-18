@@ -444,6 +444,15 @@ if (polishedIce > 0.001) {
   totalEmissiveRadiance += min(directionalLights[0].color, vec3(1.0)) * polishedIce * highlight * 0.30;
 #endif
 }
+// snow scatters light into its own shade: a soft, slightly warm glow where the surface turns from the sun
+if (uHiDetail > 0.5 && lake < 0.5) {
+#if NUM_DIR_LIGHTS > 0
+  float snl = dot(normal, directionalLights[0].direction);
+  float scatter = smoothstep(-0.45, 0.0, snl) * (1.0 - smoothstep(0.0, 0.55, snl));
+  float sunLit = clamp(dot(directionalLights[0].color, vec3(0.333)), 0.0, 1.0);
+  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.76) * scatter * sunLit * (1.0 - rmask) * (1.0 - fr * 0.6) * 0.5;
+#endif
+}
 // sparkling snow crystals near the viewer, twinkling as the camera moves
 if (uHiDetail > 0.5) {
   // High tier: each crystal is a tiny mirror with its own tilt, so it flashes only when the sun's half-vector

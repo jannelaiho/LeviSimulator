@@ -14,7 +14,26 @@ export default (M, seed, THREE, world) => {
     const px = -1450 + 60 * Math.cos(t / 200);
     const pz = -1800 + 60 * Math.sin(t / 260);
     cam.set(px, 5, pz);
-    const c = { world, rng: peds.rng, batch: null, time: t * 0.1, dt: 0.1, hour: t < 700 ? 1 : 12, px, py: 0, pz, pyaw: 0, pmode: "walk", cam, frustum, bodies: [], obstacles: [], budget: 1, fill: t === 0, say: (s) => log.push(`say,${s}`) };
+    const c = {
+      world,
+      rng: peds.rng,
+      batch: null,
+      time: t * 0.1,
+      dt: 0.1,
+      hour: t < 700 ? 1 : 12,
+      px,
+      py: 0,
+      pz,
+      pyaw: 0,
+      pmode: "walk",
+      cam,
+      frustum,
+      bodies: [],
+      obstacles: [],
+      budget: 1,
+      fill: t === 0,
+      say: (s) => log.push(`say,${s}`),
+    };
     peds.update(c);
     let n = 0;
     let sx = 0;

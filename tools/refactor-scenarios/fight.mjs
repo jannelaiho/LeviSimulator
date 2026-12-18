@@ -8,7 +8,19 @@ export default (M, seed) => {
   const log = [];
   let s = seed * 9301 + 49297;
   const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-  const bodies = kinds.map((kind, i) => ({ kind, drunk: i === 0 ? 1 : 0, x: 3 + i * 1.5, y: 0, z: 2 - i, r: 0.4, h: 1.8, yaw: 0, role: null, friends: null, fight: null }));
+  const bodies = kinds.map((kind, i) => ({
+    kind,
+    drunk: i === 0 ? 1 : 0,
+    x: 3 + i * 1.5,
+    y: 0,
+    z: 2 - i,
+    r: 0.4,
+    h: 1.8,
+    yaw: 0,
+    role: null,
+    friends: null,
+    fight: null,
+  }));
   bodies[0].friends = [bodies[1]];
   const c = { world, bodies, dt: 0.05, hour: 12, pmode: "walk", px: 0, py: 0, pz: 0, pyaw: 0, say() {}, time: 0 };
   for (let t = 0; t < 2500; t++) {
@@ -25,7 +37,17 @@ export default (M, seed) => {
       else b.bump(c, k, (rnd() - 0.5) * 8, (rnd() - 0.5) * 8);
     }
     b.update(c);
-    for (const k of bodies) log.push([k.fight ? k.fight.mode : "none", k.x.toFixed(3), k.z.toFixed(3), k.yaw.toFixed(3), k.y.toFixed(3), k.fight ? `${k.fight.t.toFixed(2)},${k.fight.hp.toFixed(1)},${k.fight.swing.toFixed(2)}` : ""].join(","));
+    for (const k of bodies)
+      log.push(
+        [
+          k.fight ? k.fight.mode : "none",
+          k.x.toFixed(3),
+          k.z.toFixed(3),
+          k.yaw.toFixed(3),
+          k.y.toFixed(3),
+          k.fight ? `${k.fight.t.toFixed(2)},${k.fight.hp.toFixed(1)},${k.fight.swing.toFixed(2)}` : "",
+        ].join(","),
+      );
   }
   return log;
 };

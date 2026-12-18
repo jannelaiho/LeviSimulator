@@ -5,7 +5,7 @@
 // Make a recording: in a ?debug game, `__levi.replay.start()`, play, then `copy(JSON.stringify(__levi.replay.stop()))`.
 import fs from "node:fs";
 import { chromium } from "../game/node_modules/playwright/index.mjs";
-import { BASE, GPU_ARGS, boot } from "../game/tests/e2e/lib.mjs";
+import { GPU_ARGS, boot } from "../game/tests/e2e/lib.mjs";
 
 const file = process.argv[2];
 if (!file) {

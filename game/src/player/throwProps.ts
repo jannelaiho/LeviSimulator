@@ -1,24 +1,11 @@
 import * as THREE from "three";
 import { WEAPONS, isGun, weaponAt, weaponIndex, type WeaponId } from "../combat/weapons";
 import { LOOT_THROW } from "../loot/defs";
+import type { ThrowDef } from "./throwDef";
 import { weaponModel } from "./weaponView";
 
+export type { ThrowDef };
 export type ThrowKind = WeaponId | "glass" | "can";
-
-export interface ThrowDef {
-  mass: number;
-  vmin: number;
-  vmax: number;
-  drag: number;
-  bounce: number;
-  mu: number;
-  big: boolean;
-  elev: number;
-  spin: number;
-  charge: number;
-  breaks?: "glass" | "snow";
-  snd: "wood" | "metal" | "plastic" | "soft" | "glass" | "can" | "snow";
-}
 
 export const THROW: Record<ThrowKind, ThrowDef> = {
   chair: { mass: 5.5, vmin: 4.5, vmax: 9.5, drag: 0.025, bounce: 0.3, mu: 0.55, big: true, elev: 0.42, spin: 5, charge: 1.0, snd: "wood" },

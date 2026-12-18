@@ -142,7 +142,7 @@ check(copies(dogs) === 1, "a taken party's dog copy goes, another player's stays
 
 const sc = new m.ForestLife(world, 24);
 sc.lastCtx = { pyaw: 0, px: 0, pz: 0, dt: 0.016, cam: { x: 0, y: 0, z: 0 }, bodies: [], hour: 10, frustum: null, say: noop };
-const other = sc.startScene(sc.lastCtx, "photographers", true) || sc.startScene(sc.lastCtx, "herder", true);
+const other = sc.startScene(sc.lastCtx, "photographers", true) || sc.startScene(sc.lastCtx, "snowshoe", true);
 const seen = { people: 0, hunters: 0 };
 sc.shareableScenes((b) => {
   seen.people++;

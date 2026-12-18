@@ -24,8 +24,10 @@ export interface Held {
 export class HeldSlots {
   readonly map = new Map<string, Held>();
 
+  constructor(private readonly graceMs = RESUME_GRACE_MS) {}
+
   hold(h: Omit<Held, "until">, now: number): void {
-    this.map.set(h.tok, { ...h, until: now + RESUME_GRACE_MS });
+    this.map.set(h.tok, { ...h, until: now + this.graceMs });
   }
 
   take(tok: string | undefined, now: number): Held | null {

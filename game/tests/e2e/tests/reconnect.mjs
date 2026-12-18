@@ -4,7 +4,7 @@
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, sleep, untilNode, watchErrors } from "../lib.mjs";
 
-const GRACE_MS = 30_000;
+const GRACE_MS = 6000;
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const ctx = () => browser.newContext({ viewport: { width: 900, height: 560 } });

@@ -9,6 +9,7 @@ import { rng } from "./util";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hiDetail, quality } from "../render/quality";
 import { ParkingGroup } from "../render/parking";
+import { SPRUCE_HD, SPRUCE_LOW, SPRUCE_MID, spruceCrown, type SprucePalette } from "./spruce";
 
 const SMALL = 225;
 const GROUP = 3;
@@ -127,27 +128,7 @@ function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE
   const simple = lod === 1;
   if (type === 0) {
     if (!simple) g.tube(0.018, 0.012, 0, 0.14, 4, BARK);
-    const tiers = simple ? 4 : 8;
-    const rr = rng(17);
-    for (let t = 0; t < tiers; t++) {
-      const f = t / tiers;
-      const c = mix(GREEN, GREEN2, rr());
-      const w = 0.19 * (1 - Math.pow(f, 1.15) * 0.84) * (0.85 + rr() * 0.3);
-      const snow = t === 0 ? 0.5 : 0.7 + rr() * 0.15;
-      g.tier(
-        w,
-        0.06 + f * 0.82 + (rr() - 0.5) * 0.02,
-        (0.3 - f * 0.1) * (simple ? 1.15 : 1),
-        simple ? 6 : 9,
-        c,
-        mix(c, SNOW, snow),
-        t === 0 ? mix(c, SNOW, 0.85) : SNOW,
-        simple,
-        0.62,
-        t * 1.7 + rr(),
-        simple ? 0.06 : 0.1,
-      );
-    }
+    spruceCrown((x, y, z, ca, cb, cc) => g.tri(x, y, z, ca, cb, cc), simple ? SPRUCE_MID : SPRUCE_LOW, SPRUCE_PALETTE, simple);
   } else if (type === 1) {
     const rings = simple ? 5 : 10,
       segs = simple ? 6 : 10;
@@ -299,48 +280,15 @@ function hdClump(g: G, x: number, y: number, z: number, w: number, ht: number, r
   for (let i = 0; i < 5; i++) g.tri(ring[i], apex, ring[(i + 1) % 5], SNOW_SHADE, CLUMP, SNOW_SHADE);
 }
 
+const SPRUCE_PALETTE: SprucePalette = { mix, green: GREEN, green2: GREEN2, under: UNDER, snow: SNOW, shade: SNOW_SHADE, clump: CLUMP };
+
 function treeGeometryHd(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
   const g = new G();
   if (type === 0 && lod === 0) {
     g.tube(0.018, 0.012, 0, 0.14, 4, BARK);
-    const rr = rng(171);
-    const tiers = 7;
-    for (let t = 0; t < tiers; t++) {
-      const f = t / tiers;
-      const c = mix(GREEN, GREEN2, rr() * 0.7);
-      const R = 0.2 * (1 - Math.pow(f, 1.1) * 0.8) * (0.88 + rr() * 0.24);
-      const y0 = 0.07 + f * 0.8 + (rr() - 0.5) * 0.025;
-      const h = 0.3 - f * 0.12;
-      const rot = t * 1.9 + rr();
-      hdTier(g, R, y0, h, 8, c, rot, rr, t === 0 ? 0.6 : 0.92 + rr() * 0.08);
-      const nc = t < 5 ? 2 : t < 6 ? 1 : 0;
-      for (let k = 0; k < nc; k++) {
-        const a = rot + (((k * 2 + t) % 4) / 4) * Math.PI * 2 + (rr() - 0.5) * 0.2;
-        const rc = R * (0.6 + rr() * 0.08);
-        const yc = y0 + h * 0.06 + (1 - rc / (R * 0.78)) * h * 0.94;
-        hdClump(g, Math.cos(a) * rc, yc, Math.sin(a) * rc, R * (0.34 + rr() * 0.08), h * (0.15 + rr() * 0.05), a);
-      }
-    }
-    g.tier(0.035, 0.9, 0.1, 5, GREEN2, mix(GREEN2, SNOW, 0.7), SNOW, true);
+    spruceCrown((x, y, z, ca, cb, cc) => g.tri(x, y, z, ca, cb, cc), SPRUCE_HD, SPRUCE_PALETTE, false);
   } else if (type === 0) {
-    const rr = rng(172);
-    for (let t = 0; t < 5; t++) {
-      const f = t / 5;
-      const c = mix(GREEN, UNDER, 0.4);
-      const R = 0.2 * (1 - Math.pow(f, 1.1) * 0.82);
-      const y0 = 0.06 + f * 0.8,
-        h = 0.32 - f * 0.08,
-        rot = t * 1.9 + rr();
-      const A: number[][] = [];
-      for (let s = 0; s < 6; s++) {
-        const a = rot + (s / 6) * Math.PI * 2,
-          j = s % 2 ? 0.72 : 1.0;
-        A.push([Math.cos(a) * R * j, y0 - h * 0.18 * (j - 0.6), Math.sin(a) * R * j]);
-      }
-      const top = [0, y0 + h, 0],
-        tc = t === 0 ? mix(c, SNOW, 0.7) : SNOW;
-      for (let s = 0; s < 6; s++) g.tri(A[s], top, A[(s + 1) % 6], c, tc, c);
-    }
+    spruceCrown((x, y, z, ca, cb, cc) => g.tri(x, y, z, ca, cb, cc), SPRUCE_MID, SPRUCE_PALETTE, true);
   } else if (type === 2 && lod === 0) {
     const DARK_BARK = mix(BARK, PINE_BARK, 0.35);
     g.tube(0.024, 0.019, 0, 0.35, 5, DARK_BARK, mix(DARK_BARK, PINE_BARK, 0.6));
@@ -390,35 +338,31 @@ function impostorTexture(): THREE.CanvasTexture {
   const x = c.getContext("2d")!;
   const r = rng(8);
   const hex = (col: THREE.Color) => "#" + col.getHexString();
-  const tierTri = (cx: number, yb: number, w: number, h: number, base: string, snow: string) => {
-    const skew = (r() - 0.5) * w * 0.12;
-    const grad = x.createLinearGradient(0, yb - h, 0, yb);
-    grad.addColorStop(0, base);
-    grad.addColorStop(1, "#071a10");
-    x.fillStyle = grad;
-    x.beginPath();
-    x.moveTo(cx - w / 2, yb + h * 0.05);
-    x.quadraticCurveTo(cx - w * 0.18, yb - h * 0.1, cx, yb - h * 0.04);
-    x.quadraticCurveTo(cx + w * 0.2, yb - h * 0.12, cx + w / 2, yb + h * 0.05);
-    x.lineTo(cx + skew, yb - h);
-    x.closePath();
-    x.fill();
-    x.fillStyle = snow;
-    x.beginPath();
-    x.moveTo(cx - w * 0.38, yb - h * 0.14);
-    x.quadraticCurveTo(cx - w * 0.1, yb - h * 0.34, cx + w * 0.05, yb - h * 0.2);
-    x.quadraticCurveTo(cx + w * 0.2, yb - h * 0.36, cx + w * 0.38, yb - h * 0.14);
-    x.lineTo(cx + skew, yb - h);
-    x.closePath();
-    x.fill();
-  };
+  const k4 = (t: number) => (t % 3 === 0 ? "#cbd6e4" : "#e9eff7");
   {
     const cx = W / 2;
     x.fillStyle = hex(BARK);
     x.fillRect(cx - 3, H - 30, 6, 30);
-    for (let t = 0; t < 7; t++) {
+    for (let t = 0; t < 8; t++) {
       const f = t / 7;
-      tierTri(cx, H - 14 - f * 200, W * 0.92 * (1 - f * 0.8), 70 - f * 20, hex(t % 2 ? GREEN : GREEN2), "#dfe6ef");
+      const yb = H - 16 - f * 196,
+        w = W * 0.9 * (1 - f * 0.82),
+        h = 52 - f * 14;
+      x.fillStyle = hex(t % 2 ? GREEN : GREEN2);
+      x.beginPath();
+      x.moveTo(cx, yb - h);
+      x.lineTo(cx - w / 2, yb + h * 0.1);
+      for (let k = 0; k < 4; k++)
+        x.quadraticCurveTo(cx - w / 2 + (w * (k + 0.5)) / 4, yb - h * 0.12 + (r() - 0.5) * 6, cx - w / 2 + (w * (k + 1)) / 4, yb + h * (0.1 - 0.12 * (k % 2)));
+      x.closePath();
+      x.fill();
+      x.fillStyle = k4(t);
+      for (let k = 0; k < 4; k++) {
+        const ex = cx + (k - 1.5) * w * 0.22 + (r() - 0.5) * 5;
+        x.beginPath();
+        x.ellipse(ex, yb - h * 0.2 - Math.abs(k - 1.5) * 4, w * 0.14, h * 0.2, 0, 0, Math.PI * 2);
+        x.fill();
+      }
     }
   }
   {
@@ -889,6 +833,9 @@ export class Forest {
   k *= 1.0 + snowAmt * 0.3 * lump;
   transformed.y += snowAmt * 0.025 * lump;
   transformed.xz *= mix(1.0, k, smoothstep(0.025, 0.06, rxz));
+  float tw = (fract(th * 3.7) - 0.5) * 0.9 * position.y;
+  transformed.xz = mat2(cos(tw), sin(tw), -sin(tw), cos(tw)) * transformed.xz;
+  transformed.y -= fract(th * 5.3) * 0.8 * rxz * rxz;
   transformed.x += (fract(th * 13.7) - 0.5) * 0.06 * position.y * position.y;
   transformed.z += (fract(th * 7.1) - 0.5) * 0.06 * position.y * position.y;
 }
@@ -1000,11 +947,7 @@ export class Forest {
     const species = ["Spruce", "Tykky", "Pine", "Birch"] as const;
     for (const e of this.lodMeshes) {
       let geometry = set[e.t][e.lod];
-      if (on && e.lod === 0) {
-        const a = e.m.instanceMatrix.array;
-        const spire = e.t === 0 && hash2(Math.floor(a[12]), Math.floor(a[14]), 33) < 0.4;
-        geometry = alpineModel(spire ? "Spire" : species[e.t]) ?? geometry;
-      }
+      if (on && e.lod === 0 && e.t !== 0) geometry = alpineModel(species[e.t]) ?? geometry;
       e.m.geometry = geometry;
     }
   }

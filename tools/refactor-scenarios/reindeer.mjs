@@ -10,7 +10,7 @@ export const setup = async () => {
 
 export default (M, seed, THREE, world) => {
   let rs = seed * 977 + 1;
-  Math.random = () => ((rs = (Math.imul(rs, 1103515245) + 12345) >>> 0) / 4294967296);
+  Math.random = () => (rs = (Math.imul(rs, 1103515245) + 12345) >>> 0) / 4294967296;
   const r = new M.Reindeer(world, seed);
   const cam = new THREE.Vector3();
   const frustum = new THREE.Frustum();
@@ -62,7 +62,12 @@ export default (M, seed, THREE, world) => {
       sz += d.z;
       sv += d.yaw + d.v + d.phase + (d.crash ? d.crash.t + d.crash.p.y + d.crash.q.x : 0) + d.graze;
     }
-    log.push(`deer,${n},${sx.toFixed(3)},${sz.toFixed(3)},${sv.toFixed(3)},${c.bodies.length},${r.deer.filter((d) => d.crash).map((d) => d.crash.phase).join("/")}`);
+    log.push(
+      `deer,${n},${sx.toFixed(3)},${sz.toFixed(3)},${sv.toFixed(3)},${c.bodies.length},${r.deer
+        .filter((d) => d.crash)
+        .map((d) => d.crash.phase)
+        .join("/")}`,
+    );
   }
   return log;
 };

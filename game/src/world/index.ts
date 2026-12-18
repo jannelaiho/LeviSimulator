@@ -38,6 +38,7 @@ import { setOpenYardForest } from "./openYards/dress";
 import { readGrayPng } from "./grayPng";
 import { VenueWindows } from "./venueWindows";
 import { TuikkuSite } from "./tuikku";
+import { place } from "../place";
 import { Plumes, Snowfall } from "./snowfall";
 import { imagePixels, loadImage } from "./util";
 import { TOUCH } from "../ui/device";
@@ -335,7 +336,7 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
     p.nature.setNight(night);
     p.roadside.setNight(night);
     p.wallDrifts.setNight(night);
-    p.snowfall.setNight(night);
+    if (place.snow) p.snowfall.setNight(night);
     p.plumes.setNight(night);
     p.lifts.setNight(night);
     p.xcTracks.setNight(night);
@@ -372,7 +373,7 @@ function updateWorld(p: UpdateParts, dt: number, camera: THREE.Camera, liftClock
   p.yards.update(camera);
   const vh = p.renderer.domElement.height;
   const exposure = THREE.MathUtils.smoothstep(camera.position.y, EXPOSED_FROM, EXPOSED_AT);
-  p.snowfall.update(dt, camera, exposure, vh);
+  if (place.snow) p.snowfall.update(dt, camera, exposure, vh);
   p.plumes.update(dt, vh);
   deferredMeshes.update(camera.position.x, camera.position.z);
 }
@@ -393,6 +394,7 @@ function makePlacement(props: Props, queries: WorldQueries, extras: ExtraSolids[
 
 function scheduleSnowBanks(hf: Heightfield, groups: THREE.Object3D[]): SnowBankField {
   const bankField = new SnowBankField(hf, groups);
+  if (!place.snow) return bankField;
   runIdle(() => {
     if (!bankField.build(performance.now() + 3)) return false;
     console.info("[world] snowbanks", { tiles: bankField.tileCount, tris: bankField.tris, ms: Math.round(bankField.buildMs) });
@@ -428,7 +430,7 @@ function buildForestLayer(
   const dressing = new ForestDressing(hf, queries, forest, features);
   root.add(dressing.group);
   const roadside = new Roadside(hf, features, queries);
-  const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms);
+  const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms, place.snow);
   root.add(wallDrifts.group);
   const bankField = scheduleSnowBanks(hf, [props.group, wallDrifts.group]);
   root.add(roadside.group);
@@ -498,7 +500,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const lightSources: LightSource[] = [];
   await reportLoad("Building Sirkka…", onProgress);
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
-  applyRoofSnow(town.roofMat, terrain.detailTex);
+  if (place.snow) applyRoofSnow(town.roofMat, terrain.detailTex);
   const tuikku = TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group);
   let liftClock: number | null = null;
   const lifts = new Lifts(hf, features, glow, lightSources);
@@ -519,7 +521,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const { forest, nature, dressing, roadside, wallDrifts, bankField } = buildForestLayer(root, hf, features, queries, forestImg, town, props, tuikku, terrain);
   const snowfall = new Snowfall();
   const plumes = new Plumes(town.chimneys, props.sprays);
-  root.add(town.group, lifts.group, pistes.group, props.group, yards.group, forest.group, nature.group, roads.group, snowfall.points, plumes.group);
+  root.add(town.group, lifts.group, pistes.group, props.group, yards.group, forest.group, nature.group, roads.group, plumes.group);
+  if (place.snow) root.add(snowfall.points);
   terrain.uniforms.uGlowMap.value = glow.build();
   villageLight?.build(terrain.uniforms.villageLight);
 

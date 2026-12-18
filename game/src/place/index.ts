@@ -12,12 +12,13 @@ export interface Place {
   latitude: number;
   longitude: number;
   zoneMeridian: number;
+  snow: boolean;
 }
 
 declare const __PLACE__:
-  | (Omit<Place, "playSize" | "latitude" | "longitude" | "zoneMeridian"> & {
+  | (Omit<Place, "playSize" | "latitude" | "longitude" | "zoneMeridian" | "snow"> & {
       area: { playSize: number };
-      climate?: { latitude: number; longitude?: number; zoneMeridian?: number };
+      climate?: { latitude: number; longitude?: number; zoneMeridian?: number; snow?: boolean };
     })
   | undefined;
 
@@ -28,4 +29,5 @@ export const place: Place = {
   latitude: chosen.climate?.latitude ?? LAT_DEG,
   longitude: chosen.climate?.longitude ?? LON_DEG,
   zoneMeridian: chosen.climate?.zoneMeridian ?? ZONE_MERIDIAN_DEG,
+  snow: chosen.climate?.snow ?? true,
 };

@@ -37,6 +37,7 @@ export class WallDrifts {
     doors: DoorInfo[],
     occHit: (x: number, z: number, r: number) => boolean,
     glowU: GlowUniforms,
+    snowy: boolean,
   ) {
     this.group.name = "wall-drifts";
     applyGlow(this.material, glowU, hf.half, { scale: 1 });
@@ -59,7 +60,7 @@ export class WallDrifts {
     };
     const wind = WIND.clone().normalize();
     const r = rng(733);
-    for (const b of f.buildings) {
+    for (const b of snowy ? f.buildings : []) {
       const pts = b.points;
       if (pts.length < 3) continue;
       const seed = r() * 100;

@@ -1,3 +1,4 @@
+import { quality } from "../render/quality";
 import { VillageLightMap } from "./villageLight";
 import { power } from "./power";
 import { SlopeJumps } from "./slopeJumps";
@@ -167,7 +168,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
   const tex = new THREE.Texture(TOUCH ? downscale(terrainImg, 2048) : terrainImg);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.anisotropy = Math.min(quality.spec.aniso === 8 ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   tex.needsUpdate = true;
   const terrain = buildTerrain(hf, tex, BUDGET.on ? BUDGET.terrainStep : 2);
   root.add(terrain.mesh, terrain.detail);

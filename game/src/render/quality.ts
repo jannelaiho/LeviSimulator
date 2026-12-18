@@ -13,6 +13,8 @@ export interface TierSpec {
   msaa: number;
   shadow: number;
   shadowRange: number;
+  shadowRadius: number;
+  aniso: number;
   yardRange: number;
   ao: number;
   outlines: boolean;
@@ -21,7 +23,21 @@ export interface TierSpec {
 }
 
 export const TIERS: Record<Tier, TierSpec> = {
-  low: { dpr: 1, post: false, bloom: false, msaa: 0, shadow: 0, shadowRange: 0, yardRange: 0.5, ao: 0, outlines: false, styleLight: false, nearSnow: false },
+  low: {
+    dpr: 1,
+    post: false,
+    bloom: false,
+    msaa: 0,
+    shadow: 0,
+    shadowRange: 0,
+    shadowRadius: 0,
+    aniso: 1,
+    yardRange: 0.5,
+    ao: 0,
+    outlines: false,
+    styleLight: false,
+    nearSnow: false,
+  },
   medium: {
     dpr: 1.25,
     post: true,
@@ -29,13 +45,29 @@ export const TIERS: Record<Tier, TierSpec> = {
     msaa: 4,
     shadow: 1024,
     shadowRange: 45,
+    shadowRadius: 2.5,
+    aniso: 4,
     yardRange: 0.8,
     ao: 0,
     outlines: false,
     styleLight: false,
     nearSnow: false,
   },
-  high: { dpr: 1.5, post: true, bloom: true, msaa: 4, shadow: 2048, shadowRange: 70, yardRange: 1, ao: 0.5, outlines: true, styleLight: true, nearSnow: true },
+  high: {
+    dpr: 1.5,
+    post: true,
+    bloom: true,
+    msaa: 4,
+    shadow: TOUCH ? 2048 : 4096,
+    shadowRange: 70,
+    shadowRadius: TOUCH ? 2.5 : 4,
+    aniso: 8,
+    yardRange: 1,
+    ao: 0.5,
+    outlines: true,
+    styleLight: true,
+    nearSnow: true,
+  },
 };
 
 const KEY = "levisim.gfx";

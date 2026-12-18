@@ -13,7 +13,7 @@ const WATER_V = `
   varying vec3 vW;
   #include <fog_pars_vertex>
   void main() {
-    vUv = position.xy;
+    vUv = position.xz;
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vW = wp.xyz;
     vec4 mvPosition = viewMatrix * wp;
@@ -36,7 +36,7 @@ const WATER_F = `
     float h = sin(p.x * 7.0 + uTime * 0.9) * 0.5 + sin(p.y * 9.0 - uTime * 1.1) * 0.5 + sin((p.x + p.y) * 13.0 + uTime * 1.7) * 0.35;
     h += ring(p, vec2(0.3 * sin(uTime * 0.31), 0.25 * cos(uTime * 0.23)), uTime) * 1.2;
     h += ring(p, vec2(-0.35, 0.2 * sin(uTime * 0.17 + 1.0)), uTime * 0.8 + 2.0);
-    vec3 n = normalize(vec3(dFdx(h) * 14.0, 1.0, dFdy(h) * 14.0));
+    vec3 n = normalize(vec3(dFdx(h) * 6.0, 1.0, dFdy(h) * 6.0));
     vec3 v = normalize(cameraPosition - vW);
     float fres = 0.04 + 0.7 * pow(1.0 - clamp(dot(v, n), 0.0, 1.0), 4.0);
     vec3 deep = mix(vec3(0.015, 0.075, 0.1), vec3(0.04, 0.17, 0.2), 0.5 + 0.5 * h * 0.25);
@@ -104,7 +104,8 @@ export class AvantoWater {
     const cold = THREE.MathUtils.clamp((COLD_FROM_C - wx.tempC) / (COLD_FROM_C - COLD_FULL_C), 0, 1);
     (this.mist.material as THREE.PointsMaterial).opacity = 0.16 + 0.24 * cold;
     const pos = this.mist.geometry.getAttribute("position") as THREE.BufferAttribute;
-    this.wisps.forEach(([phase, a, b, speed], i) => {
+    for (let i = 0; i < this.wisps.length; i++) {
+      const [phase, a, b, speed] = this.wisps[i];
       const life = ((this.t / WISP_LIFE_S) * speed + phase) % 1;
       const ang = a * 6.283 + this.t * 0.15;
       const spread = Math.sqrt(b) * 0.85;
@@ -114,7 +115,7 @@ export class AvantoWater {
         WATER_Y + 0.05 + life * 1.5,
         this.z + Math.sin(ang) * this.rz * spread + Math.cos(this.t * 0.35 + b * 9) * 0.25 * life,
       );
-    });
+    }
     pos.needsUpdate = true;
   }
 

@@ -93,6 +93,12 @@ ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:87
 - In a cloud agent container (software WebGL, about 4 cores) run `npm run test:pr` with `E2E_WORKERS=1
   E2E_SLOW=2`; two workers run out of memory there. If WebKit is not installed, the `ios` smoke test cannot run:
   say so in the report rather than counting it as a failure of the change.
+- A cloud run with these defaults is a valid T1 gate. A test that fails there only for environment reasons is
+  listed in `tests/e2e/known-failures.txt` with its issue: report it with the link and do not rerun it.
+- Do not edit `game/src` or `game/worker` in the checkout while `test:pr` is going: it builds `dist` once at the start
+  and the Worker is served from the same checkout, so an edit mid-run can change what the run tests. Make review
+  fixes in a `git worktree add` of the branch (symlink `game/node_modules` from the main checkout), and bring them
+  over, as one commit, when the run has ended.
 - `tools/run-e2e.sh` (and so `test:pr` and `test:fix`) holds a machine-wide runner slot for its Worker and
   suite (T0's checks and the build of `test:pr` run before it; on machines with 8+ cores its unit tests run beside it, outside the slot; on smaller ones they run first, alone): one run at a time where Chromium renders in software, two
   on the GPU (`LEVI_E2E_RUNNERS` changes it).

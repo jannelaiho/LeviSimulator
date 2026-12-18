@@ -69,7 +69,8 @@ Every model call re-reads the whole context, so the number of calls drives cost 
   `<id>+<login>@users.noreply.github.com`. A cloud session defaults to `Claude <noreply@anthropic.com>`, and a
   rebase, cherry-pick or amend makes the configured identity the committer even after `git -c`. The SessionStart hook
   runs `tools/set-git-identity.sh` (from `gh api user`) once per checkout; if it printed an error, run it again or set
-  `git config user.name` and `user.email` yourself, and check them before a rebase.
+  `git config user.name` and `user.email` yourself, and check them before a rebase. A fresh cloud checkout has
+  `noreply@anthropic.com` until you do: check `git config user.email` before the first commit.
 
 ## Branch clean-up
 

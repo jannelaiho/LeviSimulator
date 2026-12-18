@@ -1,3 +1,4 @@
+import { NUM_KEYS, ROOT_KEYS } from "../player/poseKeys";
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
@@ -157,45 +158,6 @@ interface Sample {
   interior: string;
 }
 
-const NUM_KEYS = [
-  "rootPitch",
-  "rootRoll",
-  "rootY",
-  "crouch",
-  "pelvisYaw",
-  "torsoPitch",
-  "torsoRoll",
-  "torsoYaw",
-  "headPitch",
-  "headYaw",
-  "hipL",
-  "hipR",
-  "legOutL",
-  "legOutR",
-  "kneeL",
-  "kneeR",
-  "footPitch",
-  "footL",
-  "footR",
-  "shL",
-  "shR",
-  "armOutL",
-  "armOutR",
-  "elbowL",
-  "elbowR",
-  "twistL",
-  "twistR",
-  "poleL",
-  "poleR",
-  "skiYawL",
-  "skiYawR",
-  "rootYaw",
-  "rootX",
-  "rootZ",
-  "xcSkiL",
-  "xcSkiR",
-] as const;
-const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
 const FIN: FallInput = {
   vx: 0,
   vz: 0,

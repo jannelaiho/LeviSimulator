@@ -1,11 +1,10 @@
-/** Stats, clock, ski patrol, blackouts, sleeping. */
 import { dreaming, rollDream, type DreamEnd } from "./dream";
 import { PATROL_LINES } from "./items";
 import { clamp, day, hourOfDay, pick, rand, toast, TIME_SCALE, skipTime } from "./state";
 import type { SimState, SimWorld } from "./types";
 
 export const BLACKOUT_AT = 85;
-export const BLACKOUT_FADE = 1.5; // seconds to black
+export const BLACKOUT_FADE = 1.5;
 export const BLACKOUT_TOTAL = 4.5;
 
 /** Advance clock and stats by dt real seconds. */
@@ -84,7 +83,6 @@ function checkNewDay(s: SimState): void {
   s.lastDay = d;
   if (s.stats.hasLiftPass) {
     s.stats.hasLiftPass = false;
-    // a season pass (src/shop) hands out today's pass on the next step and says so itself
     if (!(s as { shop?: { season?: boolean } }).shop?.season)
       toast(s, `Day ${d}: your lift pass expired. Your rental skis didn't: they're yours for the trip.`);
   }
@@ -107,7 +105,6 @@ function skiPatrol(s: SimState): void {
 
 export function stepBlackout(s: SimState, w: SimWorld, dt: number): void {
   const b = s.blackout;
-  // a running dream holds the blackout where it is; tickDream walks the player meanwhile
   if (!b || dreaming(s)) return;
   b.t += dt;
   const p = s.player;
@@ -116,7 +113,6 @@ export function stepBlackout(s: SimState, w: SimWorld, dt: number): void {
   if (!b.applied && b.t >= BLACKOUT_FADE) {
     if (b.dream === undefined) {
       b.dream = rollDream(s, w);
-      // the dream runs until it ends, then the wake-up below takes over
       if (b.dream) return;
     }
     b.applied = true;
@@ -142,7 +138,6 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld, dream: DreamEnd | null = n
   let msg: string;
   const drinkingVenues = f.venues.filter((v) => (v.kind === "bar" || v.kind === "club" || v.kind === "restaurant") && (v.door[0] !== v.x || v.door[1] !== v.z));
   if (dream === "home") {
-    // the dream's light was a real door, and the body walked there: wake where it stands, wallet intact
     msg = `You wake up on the doorstep of ${home}, hugging the door handle. You made it home. It is not your home.`;
   } else if (drinkingVenues.length) {
     const v = pick(s, drinkingVenues);

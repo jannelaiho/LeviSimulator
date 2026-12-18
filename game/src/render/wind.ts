@@ -1,11 +1,9 @@
-// The one place where things that move in the wind (flag cloth: render/flagCloth.ts and
 import { weather } from "./weather";
 
 export interface Wind {
   dx: number;
   dz: number;
   speed: number;
-  /** gustiness 0..1: how much the speed swings (calm air 0.25, blizzard 0.8) */
   gusty: number;
 }
 
@@ -53,8 +51,7 @@ export function noise1(x: number): number {
     f = x - i;
   return hash(i) + (hash(i + 1) - hash(i)) * f * f * (3 - 2 * f);
 }
-/** Gust factor (multiplies the mean speed) at time t (s) for a flag with phase ph (0..1). Mean ~1. */
 export function gustAt(t: number, ph: number, gusty: number): number {
-  const g = noise1(t * 0.23 + ph * 17) * 0.65 + noise1(t * 0.71 + ph * 5) * 0.35; // 0..1, mean 0.5
+  const g = noise1(t * 0.23 + ph * 17) * 0.65 + noise1(t * 0.71 + ph * 5) * 0.35;
   return Math.max(0, 1 + (g - 0.5) * 2 * gusty);
 }

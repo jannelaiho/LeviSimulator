@@ -19,7 +19,6 @@ const DISC_MAX_OF_SCREEN = 0.085;
 const GAP_OF_DISC = 0.12;
 const FADE_IN = 14;
 const FADE_OUT = 7;
-/** how often players who left the room are cleared out (ms) */
 const SWEEP_MS = 1000;
 const SIGN = "#a6d0ec";
 const INK = "#232a33";
@@ -34,7 +33,6 @@ interface Mark {
 export interface TalkIconOptions {
   remotes: ReadonlyMap<number, RemotePlayer>;
   camera: THREE.PerspectiveCamera;
-  /** level heard from this player this frame (RMS 0..1), 0 when not heard */
   level: (id: number) => number;
   interiorTag: (id: number) => THREE.Sprite | null;
 }
@@ -154,7 +152,6 @@ export class TalkIcons {
     if (m.sprite.parent !== tag) tag.add(m.sprite);
     const map = this.tex[m.speak.arcs - 1];
     if (m.mat.map !== map) m.mat.map = map;
-    // size in world metres: twice the tag's plate, held between a floor and a ceiling on screen
     _tag.setFromMatrixPosition(tag.matrixWorld);
     const screenH = Math.max(0.1, _tag.distanceTo(_cam)) * this.screenPerM;
     const tagH = tag.scale.y;

@@ -1,4 +1,3 @@
-// Frame rendering: quality tiers, HDR post (bloom + colour grade + vignette + tone mapping + dither)
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -68,7 +67,6 @@ const FinalShader = {
 };
 
 type GradeKey = [number, [number, number, number], [number, number, number], number, [number, number, number]];
-// Shadow tints keep green close to red so snow in shade reads blue-white, not violet (violet is red and blue high with green low).
 const NIGHT_KEY: GradeKey = [0, [0.88, 0.97, 1.14], [1.07, 1.0, 0.91], 1.1, [0.002, 0.005, 0.009]];
 const GRADE: GradeKey[] = [
   [7.2, NIGHT_KEY[1], NIGHT_KEY[2], NIGHT_KEY[3], NIGHT_KEY[4]],
@@ -231,7 +229,6 @@ export class Graphics {
     this.bloom?.setSize(Math.round(innerWidth * pr * 0.5), Math.round(innerHeight * pr * 0.5));
   }
 
-  /** Shadow casters / receivers: re-scanned every couple of seconds (NPCs, events and props come and go). */
   private flagShadows(): void {
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -345,7 +342,7 @@ export class Graphics {
         1.1,
         [0, 0, 0],
       ];
-      const gk = !this.spec.styleLight ? old : outdoor ? this.grade : INDOOR_KEY; // old fixed day / night pair unless stylised
+      const gk = !this.spec.styleLight ? old : outdoor ? this.grade : INDOOR_KEY;
       (u.uLo.value as THREE.Vector3).fromArray(gk[1]);
       (u.uHi.value as THREE.Vector3).fromArray(gk[2]);
       u.uSat.value = gk[3];

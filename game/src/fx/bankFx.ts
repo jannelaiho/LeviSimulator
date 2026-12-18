@@ -1,4 +1,3 @@
-// Snow kicked up ploughing through snowbanks: puffs from boots wading / clambering, ski spray over a
 import type * as THREE from "three";
 import type { SimState } from "../sim";
 import type { World } from "../types";

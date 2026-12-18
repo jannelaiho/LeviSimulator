@@ -1,7 +1,4 @@
-// Flag cloth, near model: the few flags close to the camera are simulated as real cloth.
-//   long-range tethers to the hoist so a gale can't stretch it. Fixed 90 Hz substeps (frame-rate
 //   to point downwind and never wraps through it), carried flags from the pole in the carrier's hand.
-// updateFlagSims() once a frame. Cost: ~0.1 ms per simulated flag per 60 Hz frame (measured in the browser),
 import * as THREE from "three";
 import { quality } from "./quality";
 import { flagClothCPU, flagOmega, flagPhase, flagUniforms, FLAG_HIDE_MAX, updateFlagUniforms, worldFlagPh, worldPhase } from "./flagCloth";
@@ -411,7 +408,6 @@ export class Cloth {
       let ex = 0,
         ey = 0,
         ez = 0;
-      // long-range tethers to every hoist point (rest distance in the cloth + 2%): a gale can't stretch it
       const own = (k - (k % nu)) / nu,
         tj = this.tj;
       tj[3] = own;

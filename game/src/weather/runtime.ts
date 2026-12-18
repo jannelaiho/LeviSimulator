@@ -32,7 +32,6 @@ const NAMES: Record<WxKind | "powder", string> = { blizzard: "Blizzard", cold: "
 let forced: WxEvent | null = null;
 let forcedKind: WxKind | "powder" | null = null;
 let urlChecked = false;
-/** ?wx=calm / __leviWx.calm = true: no events at all (e2e tests run neutral unless they opt in) */
 let calm = false;
 let toastKey = "";
 let warnKey = "";

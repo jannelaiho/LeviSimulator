@@ -4,11 +4,9 @@ import { buttSlide } from "../player/builtinActions";
 import type { Game } from "./game";
 import { overlayOpen, toggleMap } from "./overlays";
 
-/** seconds F has been held (-1 = not held / already fired): tap = punch, hold = haymaker */
 let fHold = -1;
 const F_HAYMAKER = 0.3;
 
-/** Frame step of the F hold: a hold long enough turns the punch into a haymaker. */
 export const tickPunchHold = (g: Game, dt: number): void => {
   const { run, choice, map, help } = g;
   const brawl = g.host.get("brawl");
@@ -19,7 +17,6 @@ export const tickPunchHold = (g: Game, dt: number): void => {
   }
 };
 
-/** Wires the keyboard and mouse to the game: presses, releases and the hold-to-haymaker punch. */
 export const bindInput = (g: Game): void => {
   const { run, controls, choice, map, help, host, net, keys, promptFade, drive, commands } = g;
   const brawl = host.get("brawl");
@@ -58,7 +55,6 @@ export const bindInput = (g: Game): void => {
       if (!keys.press(code === "KeyE" ? "E" : "Q", state)) promptFade.poke();
       return;
     }
-    // skis on C (hold: stash, Shift: butt-slide); in a car C stays the car's
     if (code === "KeyC" && !state.interior && !onLadder) {
       if (shift ? buttSlide(state, commands) : keys.press("C", state)) return;
     }
@@ -82,8 +78,7 @@ export const bindInput = (g: Game): void => {
     if (code === "KeyF") {
       // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker), nothing with a gun drawn
       if (p.mode === "lift") commands.push({ type: "fastForward", on: true });
-      else if (host.get("crime").guns.drawn())
-        return; // Q fires, hold Q puts the gun away; F stays out of it
+      else if (host.get("crime").guns.drawn()) return;
       else if (shift) brawl.swing("haymaker");
       else fHold = 0;
     }
@@ -118,5 +113,4 @@ export const bindInput = (g: Game): void => {
   };
 };
 
-/** Jumping is held off while a menu, the phone or a wheel is up, or before the trip has started. */
 export const jumpBlocked = (g: Game): boolean => !g.run.playing || overlayOpen(g) || g.host.get("wheels").isOpen;

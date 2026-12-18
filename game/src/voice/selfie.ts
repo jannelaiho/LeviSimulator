@@ -3,22 +3,15 @@
  * unit test can check where the camera sits and where the backdrop trees stand.
  */
 
-/** the picture in pixels: 3:4 portrait, like a phone held upright */
 export const VIDEO_W = 144;
 export const VIDEO_H = 192;
 
-/** metres from the face to a phone held out at arm's length */
 export const SELFIE_REACH_M = 0.62;
-/** metres above the eyes: a phone held up a little, looking slightly down at the face */
 export const SELFIE_RISE_M = 0.1;
-/** metres to the side: held in the right hand, so the face is a little off the phone's centre line */
 export const SELFIE_SIDE_M = 0.1;
 
-/** backdrop trees stand on a grid of this many metres, one candidate per cell */
 export const TREE_CELL_M = 6;
-/** cells either side of the caller's cell (11 x 11 candidates) */
 export const TREE_REACH = 5;
-/** no tree closer than this to the caller (metres): it would fill the picture */
 export const TREE_CLEAR_M = 3.5;
 export const TREE_MAX = 48;
 
@@ -47,7 +40,6 @@ export function selfieView(hx: number, hy: number, hz: number, yaw: number, out:
   return out;
 }
 
-/** 0..1 from a cell's integer coordinates and a salt: the same cell always gives the same tree */
 export function cellHash(ix: number, iz: number, salt: number): number {
   let h = Math.imul(ix | 0, 374761393) ^ Math.imul(iz | 0, 668265263) ^ Math.imul(salt | 0, 2246822519);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -66,7 +58,6 @@ export function scatterTrees(x: number, z: number, densityAt: (x: number, z: num
     cz = Math.floor(z / TREE_CELL_M);
   const max = Math.min(TREE_MAX, Math.floor(out.length / 3));
   let n = 0;
-  // ring by ring from the caller's cell outwards, so a full list keeps the nearest trees on every side
   for (let ring = 0; ring <= TREE_REACH && n < max; ring++)
     for (let iz = cz - ring; iz <= cz + ring && n < max; iz++)
       for (let ix = cx - ring; ix <= cx + ring && n < max; ix += iz === cz - ring || iz === cz + ring ? 1 : 2 * ring || 1) {

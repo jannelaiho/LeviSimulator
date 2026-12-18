@@ -29,18 +29,16 @@ import {
   tickIntel,
   type Intel,
 } from "./policeIntel";
-import { wx } from "../weather/state"; // blizzard / daylight for the view range
+import { wx } from "../weather/state";
 
 export type WantedPhase = "none" | "chase" | "search" | "lost";
 
 export interface WantedState {
   phase: WantedPhase;
   level: number;
-  /** seconds since a pursuer last saw the player */
   unseen: number;
   lx: number;
   lz: number;
-  /** seconds in the current phase */
   t: number;
   reason: string;
   driveHeat: number;
@@ -52,7 +50,6 @@ export interface WantedState {
   talk?: boolean;
   bust?: BustState | null;
   intel?: Intel;
-  /** current view range (m) for spotting you, refreshed every ~0.5 s; seconds to the next refresh */
   seeR?: number;
   rangeT?: number;
   inDoor?: boolean;
@@ -60,7 +57,6 @@ export interface WantedState {
 
 export interface BustState {
   stage: "cuff" | "walk" | "talk" | "release";
-  /** seconds in the stage */
   t: number;
   tx: number | null;
   tz: number | null;
@@ -72,7 +68,6 @@ export interface BustState {
 
 export const STAR1_HEAT = 25;
 export const STAR3_HEAT = 90;
-/** unseen seconds before the chase turns into a search ((policeintel) was 12: they head for the LKP first, then sweep) */
 export const SEARCH_AT = 6;
 
 export function intelOf(w: WantedState): Intel {
@@ -149,7 +144,6 @@ function raise(s: SimState, amount: number, reason: string | undefined, bumpDriv
   const before = heatStars(b.heat);
   b.heat = clamp(b.heat + amount * HEAT_SCALE, 0, 100);
   if (reason) w.reason = reason;
-  // phones it in a few seconds later, a few metres off
   if (amount > 0) {
     const it = intelOf(w);
     if (w.phase === "chase" || w.phase === "search") {
@@ -282,7 +276,6 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
     } else w.driveHeat = d.heat;
   }
 
-  // knowledge: reports arriving, the LKP, the view range, seen going in through a door
   const it = intelOf(w);
   if (tickIntel(it, dt) && w.phase === "search") {
     w.unseen = Math.min(w.unseen, SEARCH_AT);
@@ -343,7 +336,6 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
     case "chase":
     case "search": {
       if (busy) break;
-      // can't be seen inside / on a lift; hiding indoors makes them give up faster, unless (policeintel) they saw you go in
       const rate = p.mode === "inside" ? (it.door ? 1 : 1.6) : 1;
       if (w.spotted || w.t > 20 || p.mode === "inside" || p.mode === "lift") w.unseen += dt * rate;
       if (p.mode === "lift" && !w.liftMsg) {

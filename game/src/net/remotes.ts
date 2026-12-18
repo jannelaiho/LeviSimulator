@@ -345,7 +345,6 @@ function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; red
   return { sprite, redraw };
 }
 
-/** A small line above a nameplate: the holiday title. A child of the tag, so the tag itself keeps its shape. */
 function makeTitle(parent: THREE.Sprite): {
   sprite: THREE.Sprite;
   set: (ladder: string) => void;
@@ -365,7 +364,7 @@ function makeTitle(parent: THREE.Sprite): {
   );
   sprite.renderOrder = 999;
   sprite.center.set(0.5, 0);
-  sprite.position.set(0, 1, 0); // local to the tag: one tag-height up
+  sprite.position.set(0, 1, 0);
   sprite.visible = false;
   parent.add(sprite);
   sprite.scale.set(1, 0.625, 1);
@@ -450,7 +449,6 @@ const isSoftMode = (m: string): boolean => m === "walk" || m === "ski" || m === 
 
 export class RemotePlayer {
   look: Look;
-  /** no nameplate (a villager drawn from another player's stream, src/npcshare) */
   noTag = false;
   samples: Sample[] = [];
   cur: Sample | null = null;
@@ -468,7 +466,6 @@ export class RemotePlayer {
   private pose: Pose = newPose();
   private lean = 0;
   private tuck = 0;
-  /** 0..1 how far into a heel-side braking skid a board is (player/avatar.ts does the same) */
   private skid = 0;
   /** walk cycle driven by the interpolated (smoothed) positions actually shown, not the wire speed */
   private gt = newGait(Math.random() * 6);
@@ -500,10 +497,8 @@ export class RemotePlayer {
   private detailed = false;
   private seed = Math.random() * 10;
   private sink = new SinkSmoother();
-  /** double-pole stroke phase 0..1 (F.pole), animated locally */
   private polePhase = 0;
   private xcAnim: XcAnim | null = null;
-  /** improvised weapon in the right hand (flags bits 16..19), where the body was drawn this frame; at = seconds into a throw (-1 = none) */
   readonly held = {
     id: null as WeaponId | null,
     at: -1,
@@ -517,7 +512,6 @@ export class RemotePlayer {
   get climbKind(): number {
     return remoteClimbKind(this.id);
   }
-  /** pose this player even beyond drawing range: the other side of a video call (voice/video.ts) */
   keepPosed = false;
   aimUntil = 0;
   aimPitch = 0;
@@ -547,7 +541,6 @@ export class RemotePlayer {
     this.group.name = `remote-${id}`;
   }
 
-  /** a new look arrived: the nameplate title follows the hair-carried rung */
   retitle(look: WireLook): void {
     this.title.set(titleOfLook(look) ?? "");
   }
@@ -561,7 +554,6 @@ export class RemotePlayer {
     return this.tag.sprite;
   }
 
-  /** current render delay (ms behind the server clock); running mean / mean deviation of the per-sample need */
   delay = INTERP_MS;
   private needM = -1;
   private needD = 25; // prior: a little slack until real samples say otherwise
@@ -576,8 +568,6 @@ export class RemotePlayer {
     if (idle) {
       this.samples.push({ ...last, t: s.t - 100 });
     } else if (last) {
-      // de-jitter the timestamp: t is when the server got the state, so uplink jitter skews it (a 40 ms
-      // wobble on a 100 ms step reads as a 40 % speed change). Senders send on a steady cadence: predict the
       // next time from the mean interval and only follow the measured time loosely (never later than it arrived).
       this.gapM += (Math.max(40, Math.min(220, raw - this.lastRaw)) - this.gapM) * 0.05;
       const pred = last.t + this.gapM;
@@ -651,7 +641,6 @@ export class RemotePlayer {
     return now - this.delay;
   }
 
-  /** A rider takes the position and heading of the car they sit in; returns that car's kind. */
   private seatInHost(s: Sample | null, carOf?: (id: number) => CarPose | null): VehicleKind | null {
     if (!s || s.mode !== "ride") return null;
     const c = carOf?.(rideDriver(s.vcol));
@@ -665,7 +654,6 @@ export class RemotePlayer {
     return c.kind;
   }
 
-  /** Where the feet are: snapped to the snow when on foot or skis, as sent when airborne or in a vehicle. */
   private groundY(s: Sample, world: World, grounded: boolean): number {
     let y = s.y;
     if ((s.mode === "walk" || s.mode === "crashed" || (s.mode === "ski" && grounded)) && s.veh === 0) {
@@ -680,7 +668,6 @@ export class RemotePlayer {
     return y;
   }
 
-  /** Smoothed lean, tuck, skid and ground velocity, and the equipment (skis or board) change animation. */
   private trackMotion(fr: UpdFrame): void {
     const { s, mode, flags, dt } = fr;
     const k = 1 - Math.exp(-8 * dt);
@@ -715,7 +702,6 @@ export class RemotePlayer {
     this.prevButt = butt;
   }
 
-  /** Writes the base pose for the player's mode into the target pose and sets the blend rate. */
   private poseByMode(fr: UpdFrame): void {
     const { s, mode, flags, time } = fr;
     const tp = this.target;
@@ -836,7 +822,6 @@ export class RemotePlayer {
     fr.rate = 10;
   }
 
-  /** Driving or riding along: snowmobile and kicksled have their own poses, cars a seated one. */
   private poseVehicle(fr: UpdFrame): void {
     const { s, mode, time, drunk, rideKind } = fr;
     const tp = this.target;
@@ -866,7 +851,6 @@ export class RemotePlayer {
     } else idlePose(tp, time, 5, this.seed);
   }
 
-  /** Held weapon, aiming and the throw animation timing. */
   private poseWeapon(fr: UpdFrame): void {
     const { s, mode, flags, butt } = fr;
     const tp = this.target;
@@ -900,7 +884,6 @@ export class RemotePlayer {
     }
   }
 
-  /** Poses other features own: emotes, ski tricks, mounts, climbing and sledding. */
   private poseFeatures(fr: UpdFrame): void {
     const { s, mode, flags, time, dt, world, y, drunk } = fr;
     const tp = this.target;
@@ -919,7 +902,6 @@ export class RemotePlayer {
     }
   }
 
-  /** The ragdoll-like fall and get-up animation when crashed or knocked down; sets `fr.fallen`. */
   private poseFall(fr: UpdFrame): void {
     const { s, mode, flags, time, dt, world, y, grounded, hasSkis } = fr;
     const tp = this.target;
@@ -959,7 +941,6 @@ export class RemotePlayer {
     fr.rate = 16;
   }
 
-  /** Punches, fight moves, throws and tosses; sets `fr.fightOn`. */
   private poseMelee(fr: UpdFrame): void {
     const { mode, flags, time } = fr;
     const tp = this.target;
@@ -997,7 +978,6 @@ export class RemotePlayer {
     if (tr != null) fr.rate = tr;
   }
 
-  /** What the hands hold (phone, drink, tools) and the equipment-change animation. */
   private poseHands(fr: UpdFrame): void {
     const { s, mode, flags, dt, grounded, hasSkis, butt } = fr;
     const tp = this.target;
@@ -1031,7 +1011,6 @@ export class RemotePlayer {
     }
   }
 
-  /** Eases the shown pose toward the target pose at the frame's rate. */
   private blendPose(fr: UpdFrame): void {
     const tp = this.target;
     const tph = tp as HandPose;
@@ -1052,7 +1031,6 @@ export class RemotePlayer {
     ph.heldTilt = tph.heldTilt;
   }
 
-  /** Chair, gondola cabin and vehicle props that travel with the player. */
   private syncProps(fr: UpdFrame): RemoteCarView | null {
     const { s, mode, dt, y, dist, seated, gondola } = fr;
     if (seated && !gondola && !this.chair) this.group.add((this.chair = chairProp()));
@@ -1082,7 +1060,6 @@ export class RemotePlayer {
     return det;
   }
 
-  /** Draws the character and places the held-item anchor and the name tag. */
   private placeBody(fr: UpdFrame, det: RemoteCarView | null, batch: CharacterBatch): void {
     const { s, mode, flags, dt, world, y, dist, grounded, butt, seated, rideKind, mounted } = fr;
     let cy = y;
@@ -1114,7 +1091,7 @@ export class RemotePlayer {
       s.veh === 0 &&
       !seated &&
       y > world.heightAt(s.x, s.z) - 0.3;
-    const onSkis = mode === "ski" && !(flags & F.seated); // skis float a few cm deep, on the visible snow relief
+    const onSkis = mode === "ski" && !(flags & F.seated);
     cy -= this.sink.update(
       onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05 ? (onSkis ? skiSinkAt(bx, bz, s.yaw, !!xcFromWire(s.vcol)) : snowSinkAt(bx, bz)) : 0,
       dt,
@@ -1186,7 +1163,6 @@ export class RemotePlayer {
     fr.far = hidden || fr.dist > 2500;
     if (fr.far) {
       this.group.visible = false;
-      // a video call's picture (voice/video.ts) still needs the pose of a caller out of sight or this far away
       if (!this.keepPosed) return;
     }
 
@@ -1250,7 +1226,6 @@ export class RemotePlayers {
     else this.offset += (off - this.offset) * 0.01;
   }
 
-  /** true once a server timestamp has arrived, so serverNow() is the server's clock */
   clockKnown(): boolean {
     return this.offset !== null;
   }

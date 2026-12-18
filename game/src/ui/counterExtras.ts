@@ -5,9 +5,7 @@
 import type { MenuEntry } from "../sim/items";
 
 export interface CounterExtra {
-  /** extra rows for the counter whose subtitle is `sub` (for example "rental counter") */
   rows(sub: string): MenuEntry[];
-  /** true when this extra handled the pick, so nothing else charges for it */
   pick(e: MenuEntry): boolean;
 }
 

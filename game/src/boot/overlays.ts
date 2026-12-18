@@ -9,7 +9,6 @@ import type { Game } from "./game";
 export const overlayOpen = (g: Game): boolean =>
   g.choice.isOpen || g.map.isOpen || g.help.isOpen || !!g.host.maybe("phone")?.isOpen || !!g.host.maybe("things")?.boardOpen;
 
-/** A menu, the map or the help screen is up (not the phone). */
 export const menuOpen = (g: Game): boolean => g.choice.isOpen || g.map.isOpen || g.help.isOpen;
 
 const pickEntry = (g: Game, e: MenuEntry): void => {
@@ -75,7 +74,6 @@ export const toggleMap = (g: Game, on: boolean): void => {
   }
 };
 
-/** The counter menu of the venue the player is standing in (outdoor shops), opened by the frame. */
 export const openVenueCounter = (g: Game, venueId: string): void => {
   const v = g.f.venues.find((q) => q.id === venueId);
   if (!v) return;

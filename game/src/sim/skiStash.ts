@@ -28,7 +28,6 @@ export interface SkiStash {
   yaw: number;
   rack: boolean;
   xc?: "classic" | "skate";
-  /** your own snowboard (sim/board.ts) */
   board?: boolean;
   stolen?: StolenSkis | null;
 }
@@ -61,7 +60,6 @@ export function stashName(st: SkiStash): string {
   return st.stolen ? `the ${st.stolen.label}` : st.xc ? "your XC skis" : st.board ? "your snowboard" : "your skis";
 }
 
-/** Whether a stashed pair is a snowboard, your own or a "borrowed" one. */
 export const stashIsBoard = (st: SkiStash): boolean => (st.stolen ? st.stolen.kind === "board" : !!st.board);
 
 function takeOff(s: SimState, x: number, z: number, yaw: number, rack: boolean): SkiStash {

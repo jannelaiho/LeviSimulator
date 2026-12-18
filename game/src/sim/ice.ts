@@ -40,9 +40,7 @@ export interface SwimState {
   x: number;
   z: number;
   level: number;
-  /** seconds in the water */
   t: number;
-  /** climb-out progress 0..1 (alternate A/D, or hold W) */
   grip: number;
   lastSide: number;
   attempts: number;
@@ -52,9 +50,7 @@ export interface SwimState {
 }
 
 export interface IceState {
-  /** 0..1, 1 = through */
   stress: number;
-  /** increments on every crack (renderer: sound + decal at crackX/Z, crackHard 0..1) */
   crackSeq: number;
   crackX: number;
   crackZ: number;
@@ -80,7 +76,6 @@ export interface IceState {
   metFisher: boolean;
   plunges: number;
   lakeId: string;
-  /** current thickness (cm) and need (cm) under the player (render / debug) */
   thick: number;
   need: number;
 }
@@ -119,7 +114,6 @@ export function iceOf(s: SimState): IceState {
   return s.ice;
 }
 
-/** Surface load (ice needed = load * 10 cm). */
 const VEHICLE_LOAD: Record<VehicleKind, number> = {
   kicksled: 1.1,
   snowmobile: 1.9,
@@ -142,7 +136,6 @@ const HOLE_R: Record<VehicleKind, number> = {
 };
 export const SKIM_SPEED = 8;
 const MAX_FAILS = 4;
-/** Seconds in the water before the lights go out (rescue + wake-up). */
 export const SWIM_LIMIT = 28;
 
 const SAMPLE: IceSample = { t: 0, why: "solid" };

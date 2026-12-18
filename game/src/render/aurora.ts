@@ -1,13 +1,10 @@
-// Northern lights: folded curtains low over the northern sky (towards -z), animated entirely in shaders.
 import * as THREE from "three";
 
 const R = 80;
 
 interface Curtain {
-  /** azimuth range (radians, 0 = north) */
   a0: number;
   a1: number;
-  /** base elevation (radians) and height (radians) */
   base: number;
   height: number;
   fold: number;
@@ -170,7 +167,6 @@ export class Aurora {
     this.mat.needsUpdate = true;
   }
 
-  /** strength: visible amount 0..1 (already includes darkness / clouds); activity 0..1 shapes the colours. */
   update(dt: number, strength: number, activity: number): void {
     this.time += dt * (0.6 + 0.9 * activity);
     const u = this.mat.uniforms;

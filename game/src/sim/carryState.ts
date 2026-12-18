@@ -1,4 +1,3 @@
-// The carried-items state accessor and the constants bum.ts and crime.ts share with carry.ts, kept apart so those
 // three modules do not import each other. carry.ts re-exports all of it.
 import type { CarryState } from "./carry";
 import type { SimState } from "./types";

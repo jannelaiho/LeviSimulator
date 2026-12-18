@@ -1,4 +1,3 @@
-/** Simulation entry point: fixed-timestep step function. No three.js. */
 import { applyCommand } from "./commands";
 import { stepCrashed, stepInside, stepJumpCharge, stepLift, stepSki, stepWalk } from "./physics";
 import { stepBlackout, tickStats } from "./stats";

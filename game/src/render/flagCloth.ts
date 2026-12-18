@@ -1,15 +1,11 @@
-// Flag cloth, far model: a vertex-shader flutter for every flag in the world (yard flagpoles, the ski-station
-// `sin(k*u - omega(S)*t)` with a gust-varying omega jumped by omega'*t radians a frame and made every flag
 import * as THREE from "three";
 import { sampleWind } from "./wind";
 
 export const FLAG_HIDE_MAX = 8;
 
 export const flagUniforms = {
-  /** seconds, wrapped (precision): only used by slow noise */
   uFlagTime: { value: 0 },
   uFlagWind: { value: new THREE.Vector3(1, 0, 0) },
-  /** gustiness 0..1 */
   uFlagGusty: { value: 0.35 },
   uFlagHide: { value: Array.from({ length: FLAG_HIDE_MAX }, () => new THREE.Vector4(0, -1e6, 0, 0)) },
 };

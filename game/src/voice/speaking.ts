@@ -5,34 +5,25 @@
  * itself and knows nothing about who is heard: the caller passes 0 for a player it does not hear.
  */
 
-/** RMS (0..1) of the received audio above which a reading counts as voice; the sender's gate already cut the hiss */
 export const SPEAK_LEVEL = 0.01;
 /** voice must run this long (ms) before the mark shows, so a click or a single loud packet does not flash it */
 export const SPEAK_ATTACK_MS = 60;
 /** before the mark shows, a quiet stretch longer than this (ms) restarts the attack, so separate clicks never add up */
 export const SPEAK_GAP_MS = 40;
 export const SPEAK_GAP_MAX_MS = 120;
-/** the mark stays this long (ms) after the last voiced reading, so it does not flicker between words */
 export const SPEAK_HOLD_MS = 500;
 export const SPEAK_ARC2_LEVEL = 0.025;
 export const SPEAK_ARC3_LEVEL = 0.06;
-/** the arcs change at most this often (ms): they step with the voice rather than flutter with every packet */
 export const SPEAK_ARC_STEP_MS = 120;
-/** the level envelope falls back with this time constant (ms) after a peak */
 const ENVELOPE_FALL_MS = 200;
 
-/** the open microphone keeps sending this long (ms) after the last voiced reading, so words are not cut apart */
 export const SEND_HOLD_MS = 450;
 
 export interface OnsetState {
-  /** when the current run of voice started (ms), -1 before any */
   since: number;
-  /** the last voiced reading (ms) */
   last: number;
   on: boolean;
-  /** the previous reading (ms), -1 before any: the frame time sets the gap */
   prev: number;
-  /** the time between the two readings before this one (ms), 0 before there were two */
   frame: number;
 }
 
@@ -44,7 +35,6 @@ export function onsetGap(frameMs: number): number {
   return Math.min(SPEAK_GAP_MAX_MS, Math.max(SPEAK_GAP_MS, 1.5 * frameMs));
 }
 
-/** Feed one reading (voiced or not at `now` ms); returns whether the run counts as voice, held for `holdMs`. */
 export function onsetStep(s: OnsetState, voiced: boolean, now: number, holdMs: number): boolean {
   if (voiced) {
     if (s.since < 0 || now - s.last >= holdMs) s.since = now;
@@ -63,11 +53,9 @@ export function openMicStep(s: OnsetState, level: number, gate: number, held: bo
 }
 
 export interface SpeakState extends OnsetState {
-  /** the previous reading (ms), -1 before any */
   t: number;
   env: number;
   arcs: 1 | 2 | 3;
-  /** when the arcs last changed (ms) */
   arcsT: number;
 }
 
@@ -75,7 +63,6 @@ export function newSpeakState(): SpeakState {
   return { since: -1, last: Number.NEGATIVE_INFINITY, on: false, prev: -1, frame: 0, t: -1, env: 0, arcs: 1, arcsT: Number.NEGATIVE_INFINITY };
 }
 
-/** Feed one reading (level RMS 0..1 at `now` ms); returns whether the player counts as speaking. */
 export function speakStep(s: SpeakState, level: number, now: number): boolean {
   onsetStep(s, level > SPEAK_LEVEL, now, SPEAK_HOLD_MS);
   const dt = s.t < 0 ? 0 : Math.max(0, now - s.t);

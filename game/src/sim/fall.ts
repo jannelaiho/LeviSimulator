@@ -28,14 +28,10 @@ export function wearingSkis(s: SimState): boolean {
 }
 
 export interface FallState {
-  /** seconds since the fall started */
   t: number;
-  /** 0..1 how bad it was */
   sev: number;
   phase: 0 | 1 | 2;
-  /** seconds in the current phase */
   pt: number;
-  /** seconds to lie still once stopped, seconds the get-up takes */
   lie: number;
   up: number;
   back: boolean;
@@ -49,12 +45,10 @@ export function lieYaw(h: number, back: boolean, feet: boolean): number {
   return h + (feet === back ? 0 : Math.PI);
 }
 
-/** Seconds of a brawl knockdown spent getting up (the end of BrawlState.downT). */
 export function downGetUp(total: number): number {
   return Math.min(1.5, Math.max(0.7, total * 0.45));
 }
 
-/** Recovery time scales with impact severity, so a toe-catch does not turn into a long animation. */
 export function fallRecovery(severity: number, drunk: number, skis: boolean): { lie: number; up: number } {
   const sev = clamp(severity, 0, 1);
   const intox = clamp(drunk, 0, 1);
@@ -98,8 +92,6 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   const bx = p.x,
     bz = p.z;
   const stairsY = onStairs(p) ? p.y : Number.NEGATIVE_INFINITY;
-  // knocked down on a roof or another fixed top: the body stays on it instead of dropping through to the ground
-  // (a crash up there is climbCrashed's, which lets the body slide off the edge and fall)
   const topY = p.mode !== "crashed" && p.perch?.id === -1 && p.perch.air === undefined ? p.y : Number.NEGATIVE_INFINITY;
   p.x += vx * dt;
   p.z += vz * dt;
@@ -130,11 +122,9 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   if (stairsY > p.y) p.y = Math.max(p.y, topFloor(w, p.x, p.z, stairsY + STAIR_STEP, true));
   else if (topY > p.y + STAIR_STEP) {
     const f = topFloor(w, p.x, p.z, topY + STAIR_STEP, false);
-    // a step down, or knocked down mid-air: come down onto the top below; only the edge of the top stops you
     if (f > topY - STAIR_STEP || (f > Number.NEGATIVE_INFINITY && Math.abs(f - topFloor(w, bx, bz, topY + STAIR_STEP, false)) < STAIR_STEP))
       p.y = Math.max(p.y, f);
     else {
-      // at the edge: stop there rather than drop off it lying down
       p.x = bx;
       p.z = bz;
       p.y = topY;
@@ -146,7 +136,6 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   return v;
 }
 
-/** Highest top at (x, z) no higher than maxY: roof stairs only, or any fixed top (roofs, sheds, parked cars, stairs). */
 function topFloor(w: SimWorld, x: number, z: number, maxY: number, stairsOnly: boolean): number {
   const n = w.climbShapes ? w.climbShapes(x, z, 0.5, TOPS) : 0;
   let y = Number.NEGATIVE_INFINITY;

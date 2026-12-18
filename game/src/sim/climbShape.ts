@@ -63,16 +63,13 @@ export interface ClimbShape {
   h: number;
   ck: number;
   poly?: number[] | null;
-  /** building roof: rise per metre in from the eaves, and the most it rises */
   pitch?: number;
   rise?: number;
-  /** 0..1 how slippery the top / its edge is (snow on a pitched roof, a snowed-in car) */
   slick?: number;
   cop?: boolean;
   grid?: TopGrid | null;
 }
 
-/** top height above base at a local position (|lz| / hd = u 0..1); beyond the ends and sides = the edge height */
 export function profileTop(h: number, ck: number, hd: number, lz: number, lx = 0, grid: TopGrid | null = null): number {
   return grid ? gridTop(grid, lx, lz) : profile({ h, ck, hd } as ClimbShape, 0, Math.min(hd, Math.abs(lz)));
 }
@@ -140,7 +137,6 @@ export function surfaceAt(sh: ClimbShape, x: number, z: number, margin = 0.1): n
   return sh.base + profile(sh, L.lx, sh.grid ? L.lz : Math.min(sh.hd, Math.abs(L.lz)));
 }
 
-/** Roof slope (rise per metre) under (x, z): 0 off a pitched roof's slope (the flat top / not a building) */
 export function slopeAt(sh: ClimbShape, x: number, z: number): number {
   if (!sh.poly || !sh.pitch) return 0;
   const inn = edgeDist(x, z, sh.poly);

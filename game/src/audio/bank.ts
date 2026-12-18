@@ -65,7 +65,6 @@ export type SampleId = DrumId | InstId;
 export interface Sample {
   buf: AudioBuffer;
   base: number;
-  /** sustain loop (seconds) or null for one-shots */
   loop: [number, number] | null;
   rel: number;
 }

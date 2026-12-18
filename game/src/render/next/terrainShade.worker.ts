@@ -1,6 +1,3 @@
-// Sun shade of the terrain: for each texel of a map over the whole world, how much of the sun the fell and the
-// hills leave visible. A ray is marched from the ground towards the light over the heightfield; the smallest
-// angle by which it clears the ground, against the size of a soft sun, gives a soft edge. Run off the main thread
 // because a full map is tens of millions of height samples; the light moves slowly, so it is redone rarely.
 import { shadeMap, type ShadeJob } from "./terrainShadeMath";
 

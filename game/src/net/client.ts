@@ -1,4 +1,3 @@
-/** WebSocket connection to the Room Durable Object: connect, room hopping, reconnect, ping. */
 import { cleanRoom, DEFAULT_ROOM, PROTO, validParked, type Welcome, type WireLook, type WireParked } from "./protocol";
 import { validInvite, type WireInvite } from "./protocol";
 import { validLook } from "./protocol";
@@ -23,30 +22,24 @@ export interface NetHandlers {
   rename(id: number, nick: string): void;
   look?(id: number, look: WireLook): void;
   notice(code: string, text: string): void;
-  /** a player hit another (ax/az: attacker position in metres) */
   hit(attacker: number, target: number, kind: number, ax: number, az: number, kmh?: number): void;
-  /** a player dropped a "meet here" ping (x/z in metres) */
   ping?(id: number, nick: string, x: number, z: number, label: string): void;
   quest?(id: number, nick: string, op: string, qid: string, data: unknown[]): void;
   robbed?(robber: number, nick: string): void;
   loot?(victim: number, nick: string, amount: number): void;
-  /** another player fired a gun (ax/az metres, yaw/pitch radians) */
   shot?(id: number, weapon: number, ax: number, az: number, yaw: number, pitch: number): void;
   thrown?(id: number, item: number, x: number, y: number, z: number, vx: number, vy: number, vz: number): void;
   parked?(id: number, p: WireParked): void;
-  /** another player invited us to an activity (x/z metres) */
   invite?(id: number, nick: string, inv: WireInvite): void;
   inviteAnswer?(id: number, nick: string, ok: boolean): void;
   inviteWithdrawn?(id: number, act: string): void;
   status(s: NetStatus, why: string): void;
   feed?(m: unknown[]): void;
-  /** (watchers) how many watchers each camera has */
   viewers?(counts: Record<string, number>): void;
 }
 
 export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 
-/** (npcshare) other players' NPC poses ("L"), set by src/npcshare */
 export const npcHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 export const dropsHook: { on: ((m: unknown[]) => void) | null; welcome: ((w: Welcome) => void) | null } = { on: null, welcome: null };
 
@@ -55,12 +48,9 @@ const FX = FX_LOOT | FX_ROBBERY | FX_DROPS | FX_GROUPCALL | FX_EMOTE_EXT | (NPC_
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60];
 /** a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */
 const PONG_TIMEOUT_MS = 13_000;
-/** back from a hidden tab or a network change with nothing heard for this long: ask the server right away */
 const WAKE_QUIET_MS = 5_000;
-/** and give up on the socket if that ping is not answered in this time */
 const WAKE_PROBE_MS = 4_000;
 // replaces the old page's player (whose close may never have reached it) instead of leaving a clone of us standing there.
-// Never the nick: a different player with the same name has a different token. Other tabs have their own token.
 const TAB_KEY = "levisim.net.tab";
 function tabToken(fresh = false): string {
   let t = "";
@@ -96,10 +86,8 @@ function serverUrl(room: string): string {
 
 export class NetClient {
   status: NetStatus = "idle";
-  /** the next hello only watches (src/webcams): the room shows us to nobody and we send nothing after it */
   watch = false;
   room = DEFAULT_ROOM;
-  /** round-trip time in ms (smoothed), -1 unknown */
   ping = -1;
   private ws: WebSocket | null = null;
   private hops = 0;
@@ -122,7 +110,6 @@ export class NetClient {
       window.addEventListener("pagehide", (e) => {
         if (!e.persisted) this.drop();
       });
-      // a phone that slept, a tab that was hidden or a laptop back on Wi-Fi: timers were paused, so a dead socket
       // or a pending retry would otherwise only be noticed seconds to a minute later
       const wake = () => this.wake();
       window.addEventListener("pageshow", wake);
@@ -131,7 +118,6 @@ export class NetClient {
     }
   }
 
-  /** check the connection now: reconnect at once if it is down, and probe it if it has been quiet */
   private wake(): void {
     if (this.stopped || this.fatal || document.visibilityState === "hidden") return;
     if (this.status === "offline") return this.open();
@@ -189,7 +175,6 @@ export class NetClient {
     this.h.status(s, why);
   }
 
-  /** close the socket; 1000 tells the room we left, CLOSE_RECONNECTING that we are coming back */
   private drop(code = 1000): void {
     clearInterval(this.pingTimer);
     clearTimeout(this.openTimer);
@@ -243,7 +228,6 @@ export class NetClient {
       clearInterval(this.pingTimer);
       if (ev.code === 4001) return;
       if (ev.code === 4003) (SESSION = tabToken(true)), (this.fails = 0);
-      // the room forgot us after a long silence (a hidden tab): we are back, so rejoin now
       if (ev.code === 4004) this.fails = 0;
       this.failed(ev.reason || `closed ${ev.code}`);
     };

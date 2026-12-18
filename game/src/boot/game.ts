@@ -25,19 +25,14 @@ import type { FeatureHost } from "../features/host";
 export type World = Awaited<ReturnType<typeof loadWorld>>;
 export type Features = World["features"];
 
-/** What changes while the game runs; the setup stages and the frame all read it through `Game.run`. */
 export interface Run {
   state: SimState;
   playing: boolean;
   introPlaying: boolean;
-  /** `performance.now()` at the start of the last frame, in ms. */
   last: number;
-  /** Left-over simulation time, seconds. */
   acc: number;
   hotelStart: boolean;
-  /** Debug fast-forward (`__levi.timeScale`). */
   timeScale: number;
-  /** Time skipped by the fast-forward, ms. */
   virtMs: number;
   guideFirst: (() => string | null) | null;
 }

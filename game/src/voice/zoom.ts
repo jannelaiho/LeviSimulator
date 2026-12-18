@@ -19,7 +19,6 @@ html.tc-cov .vc-zoomb,html.tc-menu-open .vc-zoomb{display:none}
 `;
 
 export interface ZoomView {
-  /** keep the button and the overlay in step with the share; call after any change */
   sync(): void;
   readonly open: boolean;
 }

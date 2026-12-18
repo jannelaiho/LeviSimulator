@@ -66,7 +66,6 @@ class Strip {
   private ui: Element | null = null;
   private prompt: HTMLElement | null = null;
   private photo: HTMLElement | null = null;
-  /** touch layout: last placement time (ms) */
   private placedAt = -1e9;
 
   private mount(): HTMLDivElement {
@@ -125,7 +124,6 @@ class Strip {
     el.append(document.createTextNode(text));
     for (const s of this.live) s.el.classList.add("old");
     root.append(el);
-    // GTA-ish reading time: 2 s + 60 ms per character, capped (a caller's longer duration wins)
     const ttl = Math.min(8, Math.max(seconds, Math.min(7, 2 + text.length * 0.06)));
     const sub: Sub = { el, key, prio, ttl, life: ttl, color, dying: false };
     this.live.push(sub);
@@ -138,7 +136,6 @@ class Strip {
     if (i >= 0) this.live.splice(i, 1);
   }
 
-  /** Per frame (cheap): hide on the title screen; keep to 2 lines while the interaction prompt shows. */
   tick(): void {
     const root = this.root;
     if (!root) return;

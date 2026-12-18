@@ -1,4 +1,3 @@
-// Downhill speed feel, airborne snow: spray thrown off the edges on hard carves, skids and stops, a puff on
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import { onBoard } from "../sim/board";
@@ -134,11 +133,9 @@ export class SkiSpray {
       const lat = sp > 0.5 ? (p.vx * rx + p.vz * rz) / sp : 0;
       const slip = Math.min(1, Math.max(0, (Math.abs(lat) - 0.12) / 0.3));
       const grounded = p.grounded;
-      // No deceleration gate: on a steep piste a plough barely slows the skier.
       const hardStop = grounded && p.plough && !onBoard(s) && !this.wasPlough && sp > 7.5 && this.stopCooldown <= 0;
       this.wasPlough = grounded && !!p.plough;
       if (hardStop) {
-        // A brief, outward fan from both ski edges when the plough bites hard.
         const n = LOW_END ? 8 : 24;
         const fx = -Math.sin(p.yaw),
           fz = -Math.cos(p.yaw);

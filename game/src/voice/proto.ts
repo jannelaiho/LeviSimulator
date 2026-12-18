@@ -21,19 +21,15 @@
 export const VOICE_CONNECT_M = 35;
 export const VOICE_DROP_M = 50;
 export const VOICE_MAX_PEERS = 6;
-/** server: signalling only between players this close (cm; drop range + lag slack) */
 export const VOICE_SERVER_RANGE_CM = 6500;
 export const VOICE_PAIR_KEEP_MS = 30 * 60_000;
 export const VOICE_SDP_MAX = 4000;
-/** longest raw "d" message the room accepts (the room's normal cap is MAX_MSG_BYTES = 1 KB) */
 export const VOICE_MSG_MAX = 4200;
 export const VOICE_TTL_S = 20 * 60;
-/** one credential request per this many ms per connection */
 export const VOICE_CRED_MIN_MS = 20_000;
 export const VOICE_DUTY = 0.15;
 export const VOICE_RESERVE_BYTES = Math.round(VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000 * VOICE_DUTY);
 export const VOICE_MEET_ROOM = "meetroom";
-/** the stand-up room or one of its sisters beside other hotels (interiors/meetroom.ts MEET_SITES) */
 export const isMeetRoom = (interior?: string | null): boolean => interior === VOICE_MEET_ROOM || (!!interior && interior.startsWith("meetroom-"));
 /**
  * Screen share limits. The picture rides the same relay-only links as the voices, so it costs relay egress that the
@@ -43,17 +39,11 @@ export const SCREEN_KBPS = 300;
 export const SCREEN_FPS = 5;
 export const SCREEN_MAX_W = 1280;
 export const SCREEN_MAX_MS = 10 * 60_000;
-// Capability bits a client announces with voice on ("a" and "A" carry them as the last field); an old client sends none.
-/** can show a shared screen on the wall: only these players are sent video */
 export const VOICE_CAP_SCREEN = 1;
-/** may share a screen (SCREEN_SHARE_ENABLED on its client): only these credentials reserve a share's relay egress */
 export const VOICE_CAP_SHARE = 2;
-/** relay bytes a screen stream costs per second on one link */
 export const SCREEN_BYTES_PER_S = SCREEN_KBPS * 125;
-/** share of a credential's life a share may run: one full-length share per credential */
 export const SCREEN_DUTY = SCREEN_MAX_MS / 1000 / VOICE_TTL_S;
 
-/** does this SDP offer a video line the sender sends on (a=sendonly in its m=video section)? */
 export function videoSendonly(sdp: string): boolean {
   let video = false;
   for (const line of sdp.split(/\r?\n/)) {
@@ -143,7 +133,6 @@ export function voicePeerLimit(interior?: string | null): number {
 }
 export function voiceReserveBytes(interior?: string | null, screen = false): number {
   const voice = VOICE_TTL_S * (voicePeerLimit(interior) + 1) * 2 * 7000 * VOICE_DUTY;
-  // only for a player whose client can share: their relay may carry one stream to every other player in the room
   const video = screen && isMeetRoom(interior) ? VOICE_TTL_S * VOICE_MEET_PEERS * SCREEN_BYTES_PER_S * SCREEN_DUTY : 0;
   return Math.round(voice + video);
 }
@@ -224,7 +213,6 @@ export function tuneOpus(sdp: string, maxKbps = 28): string {
   return sdp.replace(m[0], `${m[0]}\r\na=fmtp:${pt} ${want}`);
 }
 
-/** Validate a client "d" message (after the tag). */
 export function validSignal(m: unknown[], from = 1): { to: number; kind: SignalKind; sdp: string } | null {
   const to = m[from],
     kind = m[from + 1],
@@ -268,7 +256,6 @@ export function needsLink(meTalker: boolean, themTalker: boolean): boolean {
 
 export interface VoiceCand {
   id: number;
-  /** metres; Infinity = not hearable (different interiors) */
   d: number;
 }
 
@@ -286,11 +273,9 @@ export function voiceGain(d: number, muffled: boolean): number {
 
 export interface BudgetState {
   days: Record<string, number>;
-  /** real TURN egress from Cloudflare analytics: last 30 days, today (UTC), and when it was read (ms) */
   real?: number;
   realDay?: number;
   realT?: number;
-  /** recent reservations [ms, bytes]: with analytics, the ones its last read cannot have seen yet count on top */
   pend?: [number, number][];
 }
 
@@ -350,7 +335,6 @@ export function reserveBudget(st: BudgetState, now: number, bytes: number, month
 export const CALL_RING_MS = 25_000;
 export const CALL_RING_MIN_MS = 10_000;
 export const CALL_REDIAL_MS = 30_000;
-/** most players in one call, counting yourself */
 export const CALL_MAX = 6;
 export const CALL_INVITE_MIN_MS = 2000;
 export type CallOpName = "ring" | "cancel" | "accept" | "decline" | "hangup" | "invite";
@@ -359,9 +343,7 @@ export interface CallState {
   peer: number;
   st: "out" | "in" | "live";
   t: number;
-  /** live: the other players in the call besides peer */
   grp?: number[];
-  /** in: this ring is an invitation into peer's live call */
   g?: 1;
 }
 export interface CallSlot {
@@ -393,7 +375,6 @@ export function activeCall(s: CallSlot, now: number): CallState | null {
   return c && (c.st === "live" || now - c.t < CALL_RING_MS) ? c : null;
 }
 
-/** every other player in this call (a ringing call has just the one) */
 export function callOthers(c: CallState): number[] {
   return c.st === "live" && c.grp ? [c.peer, ...c.grp] : [c.peer];
 }
@@ -404,7 +385,6 @@ function setOthers(c: CallState, ids: number[]): void {
   else delete c.grp;
 }
 
-/** both sides agree they are in the same live call: only then may signalling skip the range check */
 export function callLinked(a: CallSide, b: CallSide, now: number): boolean {
   const ca = activeCall(a.s, now),
     cb = activeCall(b.s, now);
@@ -414,14 +394,11 @@ export function callLinked(a: CallSide, b: CallSide, now: number): boolean {
 export interface CallResult {
   toA?: unknown[];
   toB?: unknown[];
-  /** further messages, to other players in the call: [player id, message] */
   also?: [number, unknown[]][];
-  /** every player whose call state changed besides a and b (the room saves their connections) */
   touched?: number[];
 }
 export type CallFind = (id: number) => CallSide | null;
 
-/** a leaves its call: each other player drops a, and a call left with nobody ends */
 function leaveCall(a: CallSide, ca: CallState, find: CallFind, now: number): CallResult {
   const res: CallResult = { also: [], touched: [] };
   a.s.call = null;
@@ -512,7 +489,6 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
       if (b.s.noRing.size > 32) for (const [k, t] of b.s.noRing) if (now - t > CALL_REDIAL_MS) b.s.noRing.delete(k);
       return { toB: reason === "u" ? ["Z", "decline", a.id, "u"] : ["Z", "decline", a.id] };
     case "hangup": {
-      // a live call is left whoever the client named: its tile player may have just left
       if (!ca || (ca.st !== "live" && (!b || ca.peer !== bid))) return {};
       const r = leaveCall(a, ca, lookup, now);
       const mine = r.also!.find(([id]) => id === bid);

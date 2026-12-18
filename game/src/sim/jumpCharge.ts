@@ -5,7 +5,6 @@
  */
 
 export const JUMP_TAP_S = 0.12;
-/** held this long (s) the jump is at its cap; holding longer changes nothing */
 export const JUMP_FULL_S = 0.9;
 export const JUMP_CAP_WALK = 1.78;
 export const JUMP_CAP_SKI = 1.7;

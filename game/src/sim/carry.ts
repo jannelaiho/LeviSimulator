@@ -18,7 +18,6 @@ import type { StolenSkis } from "./driveTypes";
 import type { ItemId, SimState, SimWorld } from "./types";
 import { SKIS_KEY } from "./keyNames";
 
-/** what hold Q does to a drink: it throws it (the Gear wheel's Hands free puts it down) */
 const HOLD_DRINK = "throw it";
 
 export const SIPS: Partial<Record<ItemId, number>> = {
@@ -77,7 +76,6 @@ export interface CarryState {
   cigs: number;
   ground: GroundItem[];
   nextId: number;
-  /** render hints: seconds left of the sip / drag animation, and counters the renderer watches for sounds */
   sipT: number;
   dragT: number;
   sipSeq: number;
@@ -202,7 +200,6 @@ export function applyCarryCommand(s: SimState, cmd: CarryCommand, w: SimWorld): 
     if (!cmd.smoke && c.hand) return sip(s);
     return smoke(s, w);
   }
-  // an improvised weapon (sim/crime.ts) goes down first (unless this is a pick-up of something in reach)
   if (s.crime?.weapon && (cmd.put || !reachable(s))) return applyCrimeCommand(s, { a: "drop" }, w);
   drop(s, cmd.put);
 }

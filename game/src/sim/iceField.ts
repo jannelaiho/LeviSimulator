@@ -12,7 +12,6 @@ export interface ThinSpot {
   x: number;
   z: number;
   r: number;
-  /** thickness at the centre (cm) */
   t: number;
   why: "inlet" | "outlet" | "patch" | "spring";
 }
@@ -30,7 +29,6 @@ export interface LakeInfo {
   maxX: number;
   minZ: number;
   maxZ: number;
-  /** base thickness (cm) */
   base: number;
   spots: ThinSpot[];
   reeds: boolean[];
@@ -180,12 +178,10 @@ const smooth = (e0: number, e1: number, v: number) => {
 };
 
 export interface IceSample {
-  /** thickness, cm */
   t: number;
   why: ThinSpot["why"] | "reeds" | "solid";
 }
 
-/** Ice thickness at a point of a lake (cm), with the reason it is thin. */
 export function thicknessAt(L: LakeInfo, x: number, z: number, out: IceSample = { t: 0, why: "solid" }): IceSample {
   let t = L.base + 4 * Math.sin(x * 0.021 + z * 0.013) * Math.cos(z * 0.017 - x * 0.009);
   let why: IceSample["why"] = "solid";

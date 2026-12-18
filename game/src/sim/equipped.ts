@@ -12,7 +12,6 @@ import type { SimState } from "./types";
 export const EQUIP_KINDS = ["empty", "drink", "smoke", "snowball", "weapon", "gun", "sled", "ride"] as const;
 export type EquipKind = (typeof EQUIP_KINDS)[number];
 
-/** A ride that the client tracks outside the sim. */
 export type EquipMount = "reindeer" | "husky" | "sleigh";
 export type EquipSled = "toboggan" | "tube";
 
@@ -37,7 +36,6 @@ function set(out: Equipped, kind: EquipKind, id: string | null): Equipped {
   return out;
 }
 
-/** The ride the player sits on, or null when on foot or skis. */
 function rideOf(s: SimState, ctx: EquipCtx | null | undefined): string | null {
   const p = s.player;
   if (p.mode === "lift") return "lift";
@@ -47,7 +45,6 @@ function rideOf(s: SimState, ctx: EquipCtx | null | undefined): string | null {
       for (const v of d.vehicles) if (v.id === d.current) return v.kind;
     }
     if (d?.ride) return d.ride.kind;
-    // A taxi you are the passenger of is not in the vehicle list.
     if (d?.taxi?.phase === "riding") return "taxi";
     // Drive mode with no vehicle state yet (an old save, or the tick that seats you): still a ride.
     return "car";

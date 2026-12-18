@@ -61,7 +61,7 @@ export interface Probe {
 export class Obstacles {
   readonly polys: Poly[] = [];
   readonly caps: Cap[] = [];
-  private cells = new Map<number, number[]>(); // >= 0 poly index, < 0 -(cap index + 1)
+  private cells = new Map<number, number[]>();
   private dim = 0;
   private half = 0;
 
@@ -220,7 +220,6 @@ export class Obstacles {
     return o;
   }
 
-  /** the road a point's corridor touches (centre within road hw + trail hw + MIN_CLEAR): cap index or -1, + side */
   roadAt(x: number, z: number, hw: number): { cap: number; side: number; ux: number; uz: number } {
     const R = ROAD;
     R.cap = -1;
@@ -258,7 +257,6 @@ export class Obstacles {
     return best;
   }
 
-  /** which side of road cap `i`'s line a point is on (+1 / -1) */
   sideOf(i: number, x: number, z: number): number {
     const c = this.caps[i];
     return Math.sign((c.bx - c.ax) * (z - c.az) - (c.bz - c.az) * (x - c.ax)) || 1;
@@ -361,7 +359,7 @@ export function audit(obs: Obstacles, xs: ArrayLike<number>, zs: ArrayLike<numbe
     while (j + 1 < n) {
       const r = obs.roadAt(xs[j + 1], zs[j + 1], hw);
       if (r.cap < 0) break;
-      if (r.cap !== last && Math.abs(r.cap - last) > 1) roads++; // consecutive cap indices = the same road
+      if (r.cap !== last && Math.abs(r.cap - last) > 1) roads++;
       last = r.cap;
       j++;
     }

@@ -41,7 +41,6 @@ export type SwingKind = "punch" | "haymaker" | "shove";
 export interface BrawlState {
   heat: number;
   dignity: number;
-  /** seconds left lying in the snow (stunned) */
   downT: number;
   downTotal: number;
   downBack?: boolean;
@@ -52,7 +51,7 @@ export interface BrawlState {
     dur: number;
     hitAt: number;
     miss: boolean;
-    fell: boolean /** the detailed move (src/combat/moves.ts), time stretch, metres to step in during the wind-up, landed */;
+    fell: boolean;
     move?: MoveId;
     slow?: number;
     step?: number;
@@ -62,7 +61,6 @@ export interface BrawlState {
   strikeSeq: number;
   strikeKind: SwingKind;
   strikeMiss: boolean;
-  /** spam meter: rises per swing, decays; makes swings cost more energy */
   spam: number;
   /** real seconds since the player last landed / took a hit */
   calm: number;
@@ -71,25 +69,20 @@ export interface BrawlState {
   policeComing: boolean;
   msgCd: number;
   knockdowns: number;
-  /** being carried out of a bar by the bouncer: interior id + seconds carried */
   eject?: { id: string; t: number; why?: string } | null;
   barOut?: Record<string, number>;
   barBad?: boolean;
   strikeMove?: MoveId;
-  /** jab-cross-hook string: index of the next punch, seconds since the last swing ended */
   combo?: number;
   sinceSwing?: number;
-  /** guard: key held, how far up (0..1), seconds it stays broken */
   guardHeld?: boolean;
   guard?: number;
   guardBroken?: number;
   dodge?: { t: number; dx: number; dz: number } | null;
   dodgeCd?: number;
-  /** decaying count of recent hits taken (diminishing stun), get-up grace seconds, groggy 0..1 (1 = knocked out) */
   stunRecent?: number;
   grace?: number;
   groggy?: number;
-  /** last hit taken: zone, side, seconds ago (the avatar's reaction pose), and a counter (camera kick, sounds) */
   react?: { zone: Zone; side: number; t: number; k: number; blocked: boolean } | null;
   hitSeq?: number;
   blocks?: number;
@@ -189,7 +182,6 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
         b.combo = n + 1;
       } else if (c.kind === "punch") b.combo = 0;
       const counter = (b.counter ?? 0) > 0 && move !== "stomp";
-      // a counter opens with the rear hand, not a jab
       if (counter && move === "jab") {
         move = "cross";
         b.combo = 2;
@@ -341,7 +333,6 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       const down = !fight ? str >= 2 || rand(s) < 0.25 + drunk * 0.5 || st.energy < 10 : rand(s) < downP;
       b.groggy = clamp(groggy + (zone === "head" ? 0.16 : 0.05) * str * (fight ? 1 : 0.5), 0, 1);
       const out = fight && b.groggy >= 1;
-      // momentum from the blow (m/s): a punch rocks you back a step, a tackle / throw carries you metres;
       const push = (str === 3 ? 5 : str === 2 ? 3.2 : 1.7) * (skis ? 1.3 : ice ? 1.25 : 1) * (broke ? 0.7 : 1) * (c.move === "pushkick" ? 1.3 : 1);
       const along = p.vx * dx + p.vz * dz;
       const dv = clamp(push - along, push * 0.4, push * 1.4);
@@ -604,7 +595,6 @@ function throwOut(s: SimState, w: SimWorld, b: BrawlState, iw: InteriorWorld): v
     p.z = pos.z;
   }
   p.y = w.heightAt(p.x, p.z);
-  // thrown: a few metres of flying / sliding into the snow, face down, head first
   p.vx = fx * 4.2;
   p.vz = fz * 4.2;
   p.vy = 0;
@@ -667,7 +657,6 @@ function bookIt(s: SimState): void {
   if (st.intox >= 45) st.intox = Math.max(0, st.intox - 10);
 }
 
-/** seconds per bust stage (walk: until you're beside the van, at most BUST_WALK_MAX) */
 export const BUST_CUFF = 1.4;
 export const BUST_TALK = 5;
 export const BUST_RELEASE = 1.2;

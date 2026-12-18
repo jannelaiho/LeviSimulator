@@ -22,7 +22,6 @@ export default defineFeature("renderNext", {
     ctx.onFrame("sky", () => {
       const L = light as THREE.DirectionalLight | null;
       if (!L) return;
-      // the sky has just set the position to the direction of the light; the shadow box moves it later in the frame
       toLight.copy(L.position).normalize();
       shade.update(toLight, SUN_DISC.amount);
       setSunHaze(L, toLight, SUN_DISC.amount);

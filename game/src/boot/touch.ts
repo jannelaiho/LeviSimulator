@@ -5,7 +5,6 @@ import { TouchControls } from "../ui/touch";
 import type { Game } from "./game";
 import { overlayOpen } from "./overlays";
 
-/** The on-screen controls on touch devices; null on desktop. */
 export const mountTouch = (g: Game): TouchControls | null => {
   if (!TOUCH) return null;
   const { run, host, controls } = g;
@@ -13,7 +12,6 @@ export const mountTouch = (g: Game): TouchControls | null => {
   const brawl = host.get("brawl");
   const wheels = host.get("wheels");
   const phone = host.get("phone");
-  // compared only while a game runs: both are null until the games' chunk has loaded
   const mgOn = (k: "ice" | "molkky"): boolean => {
     const m = host.get("minigames");
     return !!m.current && m.current === m[k];

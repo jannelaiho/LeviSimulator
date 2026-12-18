@@ -15,14 +15,11 @@
  */
 
 export const MENU_ICON = `<span class="ic"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></span>`;
-/** The corner margin; JUMP's size and the size of every arc button. */
 const M = "16px";
 const J = 76;
 const B = 60;
-/** Arc radii from JUMP's centre to an arc button's centre. */
 const R_IN = 100;
 const R_OUT = 170;
-/** The right / bottom offsets that put an arc button's centre at `deg` (180 is left of JUMP, 90 straight above). */
 const at = (r: number, deg: number): string => {
   const a = (deg * Math.PI) / 180;
   const dx = Math.round(J / 2 - r * Math.cos(a) - B / 2);

@@ -16,10 +16,8 @@ import { serialize, TICK } from "./state";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
 export const REPLAY_VERSION = 1;
-/** ticks between state hashes in a recording (one a second at 60 ticks a second) */
 export const HASH_EVERY = 60;
 
-/** one step's input, stored only when it differs from the step before; commands only on steps that have any */
 export interface ReplayFrame {
   t: number;
   input?: SimInput;
@@ -28,22 +26,17 @@ export interface ReplayFrame {
 
 export interface Recording {
   v: number;
-  /** seconds per step the recording was made with */
   dt: number;
-  /** the state before the first recorded step, as JSON */
   start: string;
   ticks: number;
   hashEvery: number;
   frames: ReplayFrame[];
-  /** [tick, hash] of the state after that many steps */
   hashes: [number, string][];
 }
 
 export interface ReplayResult {
   ok: boolean;
-  /** steps replayed */
   ticks: number;
-  /** the first checkpoint tick whose hash differs, or null */
   divergedAt: number | null;
   expected: string | null;
   got: string | null;
@@ -58,7 +51,6 @@ export function hashState(s: SimState): string {
   return fnv1a(serialize(s));
 }
 
-/** Records steps; call `tick()` once per step, right after `step()`, with exactly the input and commands passed to it. */
 export class Recorder {
   private readonly rec: Recording;
   private last = "";
@@ -67,7 +59,6 @@ export class Recorder {
     this.rec = { v: REPLAY_VERSION, dt, start: serialize(s), ticks: 0, hashEvery, frames: [], hashes: [] };
   }
 
-  /** `s` is the state after the step this input and these commands drove. */
   tick(input: SimInput, commands: readonly Command[], s: SimState): void {
     const t = this.rec.ticks++;
     const json = JSON.stringify(input);
@@ -82,7 +73,6 @@ export class Recorder {
     if (this.rec.ticks % this.rec.hashEvery === 0) this.rec.hashes.push([this.rec.ticks, hashState(s)]);
   }
 
-  /** The recording so far, with a final hash of `s` when the last step was not a checkpoint. */
   finish(s: SimState): Recording {
     const h = this.rec.hashes;
     if (this.rec.ticks > 0 && h[h.length - 1]?.[0] !== this.rec.ticks) h.push([this.rec.ticks, hashState(s)]);
@@ -90,7 +80,6 @@ export class Recorder {
   }
 }
 
-/** Plays a recording back through `step()` and stops at the first checkpoint whose hash differs. */
 export function replay(rec: Recording, w: SimWorld): ReplayResult {
   if (rec.v !== REPLAY_VERSION) throw new Error(`replay: recording version ${rec.v}, expected ${REPLAY_VERSION}`);
   const s = JSON.parse(rec.start) as SimState;
@@ -102,7 +91,6 @@ export function replay(rec: Recording, w: SimWorld): ReplayResult {
     const f = rec.frames[fi]?.t === t ? rec.frames[fi++] : null;
     if (f?.input) input = f.input;
     if (!input) throw new Error("replay: recording has no input for its first step");
-    // step() may change the commands it is given; the recording keeps its own copy
     const commands = f?.commands ? (JSON.parse(JSON.stringify(f.commands)) as Command[]) : [];
     step(s, input, commands, w, rec.dt);
     s.events.length = 0;

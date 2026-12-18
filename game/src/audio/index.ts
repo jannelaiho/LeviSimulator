@@ -23,7 +23,6 @@ import { hasSfx, playRecipe, SFX_NAMES, type SfxOpts } from "./sfx";
 import { CongaMusic, type CongaLine } from "./congaMusic";
 import { rideNow } from "../player/rideNow";
 
-/** Heights (m) over which the open-fell wind fades in. */
 const FELL_WIND_FROM = fellY(300);
 const FELL_WIND_SPAN = fellY(500) - FELL_WIND_FROM;
 
@@ -37,11 +36,9 @@ export interface Vec3Like {
 }
 
 export interface PlayOpts extends SfxOpts {
-  /** seconds from now */
   delay?: number;
   bus?: "sfx" | "amb" | "ui" | "music";
   ref?: number;
-  /** extra reverb send 0..1 for positioned sounds (distant ravens, dogs) */
   reverb?: number;
 }
 
@@ -261,7 +258,6 @@ export class GameAudio {
   private toastObs: MutationObserver | null = null;
   private toastPending: number[] = [];
   private lastUiSound = 0;
-  /** last update cost (ms), for profiling */
   updateMs = 0;
 
   constructor() {
@@ -333,7 +329,6 @@ export class GameAudio {
 
   private analyser: AnalyserNode | null = null;
   private abuf: Float32Array<ArrayBuffer> | null = null;
-  /** Debug: RMS (linear, 0..1) of the master output over the last ~43 ms. */
   rms(): number {
     const e = this.e;
     if (!e) return 0;
@@ -1350,7 +1345,6 @@ export class GameAudio {
     });
   }
 
-  /** Wall-clock seconds on the audio timeline (playlists and the band are scheduled on the wall clock). */
   private wall(): number {
     const c = this.e!.ctx;
     const offline = typeof OfflineAudioContext !== "undefined" && c instanceof OfflineAudioContext;
@@ -1358,7 +1352,6 @@ export class GameAudio {
     if (Number.isNaN(this.wallBase) || (!offline && Math.abs(real - this.wallBase) > 1)) this.wallBase = real;
     return this.wallBase + c.currentTime + this.wallSkip;
   }
-  /** Debug: seconds added to the music wall clock (skip ahead in playlists). */
   wallSkip = 0;
 
   setInteriorMusic(style: string | null, vol = 1): void {
@@ -1407,7 +1400,6 @@ export class GameAudio {
     const s = this.music.find((q) => q.key && q.inside) ?? this.music.find((q) => q.key);
     return s ? s.player : null;
   }
-  /** 0..1 pulse on the music's kick drum (disco lights). */
   musicBeat(): number {
     const p = this.mainPlayer();
     return p ? p.beat() : 0;

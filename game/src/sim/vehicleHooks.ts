@@ -1,5 +1,4 @@
 // The two vehicle.ts steps that carCrash.ts must call back into. vehicle.ts imports carCrash.ts, so carCrash
-// reaches them through this table (filled once when vehicle.ts loads) instead of importing vehicle.ts.
 import type { VehicleState } from "./driveTypes";
 import type { SimState, SimWorld } from "./types";
 

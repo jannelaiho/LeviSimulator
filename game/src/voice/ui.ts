@@ -14,7 +14,6 @@ import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
 export interface VoiceUi {
   refresh(): void;
   live(show: boolean, on: boolean): void;
-  /** an overlay covers the game: hide the in-room buttons, even while voice is off and live() is not called */
   cover(on: boolean): void;
   hint(text: string, again?: boolean): void;
 }
@@ -77,7 +76,6 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
   });
   const chipText = chip.querySelector("span")!;
 
-  // the sharer's standing indicator: shown the whole time their screen goes out; a click stops it
   const badge = document.createElement("div");
   badge.className = "vc-share";
   badge.textContent = "Sharing your screen · stop";
@@ -97,7 +95,6 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     const done = () => badge.classList.toggle("show", shareBadge() !== "");
     sh.start().then(done, () => (done(), api.hint("Could not share your screen.", true)));
   });
-  /** the in-room button: stop while sharing, start when the meeting room is open for a share (nobody else presenting) */
   const shareBadge = (): "" | "stop" | "start" => {
     const sh = v.share;
     if (sh.sharing) return "stop";

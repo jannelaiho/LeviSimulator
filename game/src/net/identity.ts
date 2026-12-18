@@ -1,4 +1,3 @@
-/** Nickname, outfit and "play online" preference, persisted in localStorage. */
 import * as THREE from "three";
 import type { Look } from "../npc/rig";
 import { cleanNick, type WireLook } from "./protocol";

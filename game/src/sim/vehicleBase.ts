@@ -1,5 +1,3 @@
-// Vehicle specs and the drive-state accessor shared by vehicle, climb, carCrash and snowCar, kept apart so they need
-// not import vehicle.ts. vehicle.ts re-exports them.
 import type { DriveState, VehicleKind } from "./driveTypes";
 import type { SimState } from "./types";
 

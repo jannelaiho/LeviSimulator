@@ -1,4 +1,3 @@
-// Atmosphere: replaces three's linear fog chunks (globally, before anything compiles) with
 // write per frame reaches all materials (UniformsUtils.clone keeps typed arrays by reference).
 import * as THREE from "three";
 import { patchSunHaze } from "./next/sunHaze";
@@ -63,7 +62,6 @@ C.fog_fragment = `
 #endif
 `;
 
-/** How much of the directional light is the sun's disc (0 in twilight, by night and under cloud), set by the sky. */
 export const SUN_DISC = { amount: 0 };
 
 const extra = { fogA: { value: FOG_A }, fogB: { value: FOG_B } };

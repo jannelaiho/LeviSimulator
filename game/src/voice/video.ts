@@ -17,12 +17,9 @@ import { quality } from "../render/quality";
 import type { RemotePlayer } from "../net/remotes";
 import { scatterTrees, selfieView, TREE_MAX, VIDEO_H, VIDEO_W, type SelfieView } from "./selfie";
 
-/** pictures a second */
 const VIDEO_HZ = 12;
 const VIDEO_HZ_LOW = 8;
-/** front camera field of view (degrees, vertical) */
 const VIDEO_FOV = 64;
-/** a tree's base this far below the caller (metres) is out of the picture anyway */
 const TREE_DROP_M = 40;
 const INDOOR_TOP = new THREE.Color("#3a2a22");
 const INDOOR_HOR = new THREE.Color("#6b4a36");
@@ -32,7 +29,6 @@ const SNOW = new THREE.Color("#dfe6f0");
 
 export interface VideoDeps {
   renderer: THREE.WebGLRenderer;
-  /** the outdoor scene: its sky light, moon or sun and fog colour light the picture */
   scene: THREE.Scene;
   heightAt(x: number, z: number): number;
   forestDensityAt?(x: number, z: number): number;
@@ -72,12 +68,10 @@ export class CallVideo {
   private worldHemi: THREE.HemisphereLight | null = null;
   private worldSun: THREE.DirectionalLight | null = null;
   private indoorPose: Pose = newPose();
-  /** pictures drawn so far (for the tests) */
   frames = 0;
 
   constructor(private o: VideoDeps) {}
 
-  /** Start a new call: the first picture comes on the next frame. Builds the small scene on the first call. */
   reset(): void {
     this.acc = Infinity;
     this.build();
@@ -117,7 +111,6 @@ export class CallVideo {
     st.cam.position.set(_view.x, _view.y, _view.z);
     st.cam.lookAt(_view.tx, _view.ty, _view.tz);
     st.backdrop.position.copy(st.cam.position);
-    // the light of the phone's own screen on the face: what makes a selfie in the polar night show anything
     st.glow.position.copy(st.cam.position);
     st.glow.target.position.copy(_head);
     st.glow.target.updateMatrixWorld();
@@ -148,7 +141,6 @@ export class CallVideo {
         st.sun.intensity = ws.intensity;
         st.sun.position.copy(ws.position).sub(ws.target.position).normalize().multiplyScalar(20);
       } else st.sun.intensity = 0;
-      // brighter than the world's dark sky, the way a phone camera lifts a night picture
       st.snow
         .copy(SNOW)
         .multiplyScalar(0.25 + 0.6 * Math.min(1, wh ? wh.intensity : 1))
@@ -204,7 +196,6 @@ export class CallVideo {
     const g = out.getContext("2d");
     if (!g) return;
     const c = R.domElement;
-    // the drawing buffer is still there: the game draws its own frame over this corner later in the same task
     g.drawImage(c, 0, c.height - VIDEO_H, VIDEO_W, VIDEO_H, 0, 0, out.width, out.height);
   }
 
@@ -272,7 +263,6 @@ void main() {
       ready: false,
     };
     this.stage = st;
-    // compile the few new programs off the frame where the renderer can, so the first picture does not stall it
     const R = this.o.renderer;
     if (typeof R.compileAsync === "function")
       R.compileAsync(scene, cam).then(

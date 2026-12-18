@@ -28,7 +28,6 @@ interface Splat {
   rot: number;
   size: number;
   age: number;
-  /** 0..1 how deep the red is */
   tone: number;
 }
 interface Bleeder {
@@ -144,7 +143,6 @@ export class BloodFx {
     if (amount >= 2) this.splat(x + dx * 0.5, z + dz * 0.5, 0.14 + amount * 0.06);
   }
 
-  /** Nosebleed: drips from pos() for `seconds` (pos returns null when the victim is gone). */
   bleed(pos: () => THREE.Vector3 | null, seconds = 20): void {
     if (!this.enabled) return;
     if (this.bleeders.length > 12) this.bleeders.shift();

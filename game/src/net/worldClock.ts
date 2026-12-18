@@ -26,7 +26,6 @@ export const worldMinutes = (serverMs: number) => (serverMs / 1000) * TIME_SCALE
 const wrap = (m: number, span: number) => ((m % span) + span) % span;
 
 export class WorldClock {
-  /** debug: fast-forward the world (ms added to the server clock), see window.__leviClock */
   debugOffsetMs = 0;
   /** game minutes per real second, for test helpers that jump the clock */
   readonly timeScale = TIME_SCALE;

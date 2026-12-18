@@ -13,9 +13,7 @@ import type { SimInput, SimState } from "./types";
 import { onBoard } from "./board";
 
 export interface TrickState {
-  /** pitch rotation (radians, + = backwards) */
   flip: number;
-  /** extra visual yaw (radians, + = left) */
   spin: number;
   fv: number;
   sv: number;
@@ -27,7 +25,6 @@ export interface TrickState {
   /** Space must be released once after take-off before it grabs (so the take-off's own jump key doesn't) */
   armG?: boolean;
   holdG?: number;
-  /** seconds of the grab held so far this air (the renderer blends the grab pose in while `grabbing`) */
   grab?: number;
   grabbing?: boolean;
   grabKind?: GrabKind;
@@ -35,12 +32,9 @@ export interface TrickState {
 
 export type GrabKind = "mute" | "japan" | "safety" | "truck";
 const GRAB_NAMES: Record<GrabKind, string> = { mute: "Mute grab", japan: "Japan grab", safety: "Safety grab", truck: "Truck driver" };
-/** seconds Space is held in the air before the hands reach the skis */
 export const GRAB_HOLD = 0.12;
-/** a grab held at least this long (s) scores; one held from GRAB_TWEAK is "tweaked" */
 export const GRAB_MIN = 0.3;
 export const GRAB_TWEAK = 1.1;
-/** seconds of air an air needs for its grab to score (a charged standing hop is about 1 s) */
 export const GRAB_AIR = 1.2;
 
 /** Seconds a key must be held in the air before it starts a flip / spin. */
@@ -49,7 +43,6 @@ const HOLD = 0.22;
 const TAU = Math.PI * 2;
 const FLIP_MAX = 8.2;
 const SPIN_MAX = 9.5;
-/** How far off a clean landing angle (rad) a let-go flip or spin is still pulled onto it. */
 const SAVE_FLIP = 1.1;
 const SAVE_SPIN = 0.9;
 
@@ -61,7 +54,6 @@ export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean
   if (!t.armR && Math.abs(inp.right) < 0.1) t.armR = true;
   const drunk = s.stats.intox / 100;
   if (onSkis && !p.butt) grabAir(t, inp, dt, p);
-  // both hands on the skis leave less to throw a rotation with
   const ctl = (onSkis ? 1 : 0.8) * (1 - drunk * 0.35) * (t.grabbing ? 0.65 : 1);
   t.holdF = t.armF && Math.abs(inp.forward) > 0.1 ? (t.holdF ?? 0) + dt : 0;
   t.holdR = t.armR && Math.abs(inp.right) > 0.1 ? (t.holdR ?? 0) + dt : 0;
@@ -78,13 +70,11 @@ export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean
   const pull = 1 - Math.exp(-5 * dt);
   const flipRes = Math.round(t.flip / TAU) * TAU - t.flip;
   const spinRes = Math.round(t.spin / Math.PI) * Math.PI - t.spin;
-  // only a rotation already near a clean landing is saved; a half flip thrown and let go stays half a flip
   if (Math.abs(f) <= 0.1 && Math.abs(flipRes) < SAVE_FLIP) t.flip += flipRes * pull;
   if (Math.abs(r) <= 0.1 && Math.abs(spinRes) < SAVE_SPIN) t.spin += spinRes * pull;
 }
 
 function grabAir(t: TrickState, inp: SimInput, dt: number, p: SimState["player"]): void {
-  // the same gate as the jump: Space taken by a menu, a wheel or a dodge is not a grab
   const held = !!(inp.jumpCharge && inp.jumpHeld);
   if (t.armG === undefined) t.armG = !held;
   else if (!t.armG && !held) t.armG = true;
@@ -95,12 +85,9 @@ function grabAir(t: TrickState, inp: SimInput, dt: number, p: SimState["player"]
   if (!was) {
     const flipping = Math.abs(t.fv) > 2,
       spinning = Math.abs(t.sv) > 2;
-    // a fresh grab in the same air keeps the name of the first one
     t.grabKind ??= flipping && spinning ? "truck" : spinning ? "japan" : flipping ? "safety" : "mute";
   }
   t.grab = (t.grab ?? 0) + dt;
-  // a real grab owns the hold: no charged jump out of the landing. A brief press just before touchdown stays the
-  // buffered jump it always was
   if (t.grab >= GRAB_MIN) p.jumpCharge = undefined;
 }
 
@@ -121,7 +108,6 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   const flips = Math.round(Math.abs(t.flip) / TAU);
   const halfSpins = Math.round(Math.abs(t.spin) / Math.PI);
   const tried = Math.abs(t.flip) > 1.2 || Math.abs(t.spin) > 1.2;
-  // forgiving: only a landing about square on the back, the head or the side falls
   const flipTol = onSkis ? 1.5 : 1.8;
   const spinTol = onSkis ? 1.3 : 1.7;
   if (Math.abs(flipRes) > flipTol) {
@@ -131,7 +117,6 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   }
   if (Math.abs(spinRes) > spinTol)
     return pick(s, ["You landed sideways. Skis and knees disagree. YARD SALE!", "Spin not finished. Neither are you, apparently."]);
-  // a grab on a plain hop is too cheap to count: it scores only on an air long enough to show it off
   const grab = (t.grab ?? 0) >= GRAB_MIN && t.grabKind && p.airTime >= GRAB_AIR ? t.grab! : 0;
   if (!grab && (!tried || (flips === 0 && halfSpins === 0))) return null;
 

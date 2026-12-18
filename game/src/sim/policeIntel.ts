@@ -18,7 +18,6 @@ export type IntelPhase = "none" | "respond" | "pursue" | "search" | "giveup";
 
 export interface Intel {
   now: number;
-  /** last known position, when it was learned (intel clock), confidence when learned (0..1), error radius (m), source */
   x: number;
   z: number;
   at: number;
@@ -36,12 +35,9 @@ export interface Intel {
 }
 
 export const SEE_GRACE = 1.5;
-/** base view range (m), clear day, on foot in the village */
 export const VIEW_BASE = 110;
-/** view range limits (m) */
 export const VIEW_MIN = 30;
 export const VIEW_MAX = 190;
-/** within this range they notice you whichever way they face */
 export const NEAR_SENSE = 18;
 export const CONE_OFFICER = 1.9;
 export const CONE_VAN = 2.2;
@@ -50,7 +46,6 @@ export const LOS_RUN = 2;
 export const LOS_TOTAL = 3;
 export const CONF_TAU = 25;
 export const CONF_OF: Record<IntelSource, number> = { sight: 1, crime: 0.85, witness: 0.6, noise: 0.35 };
-/** witness phone-call delay range (s) and how far off the reported spot is (m) */
 export const WITNESS_DELAY: [number, number] = [2, 4.5];
 export const WITNESS_ERR: [number, number] = [5, 14];
 export const ROAD_CHECK_BASE = 0.0004;
@@ -61,7 +56,6 @@ export const ROAD_CHECK_SPEED = 0.01;
 export const ROAD_CHECK_DRUNK_BASE = 0.008;
 export const ROAD_CHECK_DRUNK_SCALE = 0.03;
 export const ROAD_CHECK_DRUNK_FROM = 15;
-/** seen going through a door within this many seconds / metres of the last sighting = they know where you went */
 export const DOOR_SEEN_S = 2.5;
 export const DOOR_SEEN_M = 25;
 export const SEARCH_FOR = [0, 10, 20, 36];
@@ -208,13 +202,11 @@ export function searchFor(level: number): number {
 
 export interface ViewCond {
   night: boolean;
-  /** blizzard intensity 0..1 */
   blizzard: number;
   driving: boolean;
   piste: boolean;
 }
 
-/** View range (m) for spotting the suspect. */
 export function sightRange(c: ViewCond): number {
   let r = VIEW_BASE;
   if (c.night) r *= 0.6;
@@ -268,7 +260,6 @@ export const SP_LKP = 0,
   SP_CAR = 3,
   SP_RING = 4;
 
-/** A tiny deterministic hash -> 0..1 (search ring angles; same LKP + seed = same plan). */
 function hash01(a: number, b: number): number {
   let h = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + 0x632be5ab, 0xc2b2ae35);
   h ^= h >>> 15;

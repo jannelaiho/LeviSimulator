@@ -36,7 +36,6 @@ export interface NotifIn {
   icon?: string;
   prio?: number;
   drops?: string;
-  /** an encounter: shown as a headline alert (what, where, which way), longer and with its own chime */
   alert?: NotifAlert;
 }
 type Item = NotifItem;
@@ -49,7 +48,6 @@ export const ALERT_MS = 7_000;
 export const MAX_WAIT_MS = 120_000;
 export const GATHER_MS = 1_500;
 export const LIST_MAX = 10;
-/** per-key banner cooldowns (ms); the prefix before the first "." also matches */
 export const COOLDOWN: Record<string, number> = {
   "feed.post": 45_000,
   "feed.like": 30_000,
@@ -277,7 +275,6 @@ export class Notifier {
     const touch = document.documentElement.classList.contains("touch");
     const alert = it.alert;
     this.ban.classList.toggle("nt-alert", !!alert);
-    // an alert with no spot (power cut) has no search area to show
     const area = it.app === "maps" && (!alert || alert.x !== undefined);
     const hint = touch
       ? it.app === "maps"

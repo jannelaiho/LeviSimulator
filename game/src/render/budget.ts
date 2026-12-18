@@ -22,9 +22,7 @@ try {
 export const BUDGET = {
   on: LOW_END,
   min: minGfx,
-  /** metres: merged world chunks whose bounding sphere is beyond this are skipped */
   range: minGfx ? 130 : 180,
-  /** fog far cap (m) */
   fogFar: minGfx ? 1100 : 1600,
   npc: minGfx ? 0.35 : 0.5,
   terrainStep: minGfx ? 8 : 4,
@@ -36,7 +34,6 @@ const ROOTS = new Set(["world"]);
  * sphere is huge and says little about what is near the camera.
  */
 const KEEP = /terrain|sky|snowfall|plumes|aurora|water|lake|^lifts$/i;
-/** Trees are the bulk of what a correct cull lets back in; the fog hides their far edge, so they get a shorter reach. */
 const TREE_REACH = 0.55;
 const tmpS = new THREE.Sphere();
 const hidden: THREE.Object3D[] = [];
@@ -44,7 +41,6 @@ let list: THREE.Mesh[] = [];
 let reach: number[] = [];
 let listT = 0;
 
-/** An instanced mesh stands where its instances do, so its own sphere is the one that says where it is. */
 function cullSphere(m: THREE.Mesh): THREE.Sphere | null {
   const im = m as THREE.InstancedMesh;
   if (im.isInstancedMesh) {

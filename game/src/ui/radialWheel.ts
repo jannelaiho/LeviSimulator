@@ -24,7 +24,6 @@ export interface WheelSlot {
   sub?: string;
   full?: string;
   disabled?: boolean;
-  /** the key cap shown on it, in place of the one its position gives ("" = none) */
   key?: string;
   held?: boolean;
   stack?: { at: number; of: number };
@@ -265,7 +264,6 @@ export class RadialWheel {
     return this.edgeDeg(k, this.slots.length || 1);
   }
 
-  /** Parametric angle (radians, 0 = up, clockwise) of the middle of slot i of n. */
   centreAngle(i: number, n: number): number {
     const e = this.edges;
     return e ? (e[i] + e[i + 1]) / 2 : (i / n) * Math.PI * 2;

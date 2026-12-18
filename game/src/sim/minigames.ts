@@ -139,11 +139,9 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
     }
     case "molkkyEnd": {
       const bet = clamp(Math.round(c.bet), 0, 20);
-      // a game another player hosted broke up: the stake comes back
       if (c.refund) st.money += bet;
       else if (c.won) {
         m.molkky.won++;
-        // the host, the two locals and up to two friends each staked the bet
         st.money += clamp(Math.round(c.pot), 0, bet * 5);
         st.fun += 15;
       } else st.fun += c.quit ? 0 : 5;

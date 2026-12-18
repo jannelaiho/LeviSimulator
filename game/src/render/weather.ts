@@ -1,4 +1,3 @@
-// Weather: snowfall intensity, cloud cover, wind and aurora activity, derived deterministically from
 // `weather` singleton; main.ts calls weatherFrame() once per frame.
 import { quality } from "./quality";
 import type { SimState } from "../sim/types";
@@ -7,9 +6,7 @@ import { wxFrame, wx } from "../weather/runtime";
 export interface WeatherState {
   snow: number;
   cloud: number;
-  /** geomagnetic activity 0..1 (independent of cloud / daylight) */
   activity: number;
-  /** what you actually see: activity * clear sky * darkness, 0..1 */
   aurora: number;
   windX: number;
   windZ: number;
@@ -17,13 +14,10 @@ export interface WeatherState {
   maxFlakes: number;
   detail: number;
   force: Partial<Pick<WeatherState, "snow" | "cloud" | "activity" | "windX" | "windZ">>;
-  /** debug: shift the weather clock (ms) */
   offsetMs: number;
   tempC?: number;
   wxKind?: "blizzard" | "cold" | "bluebird" | "powder" | null;
-  /** event intensity 0..1 */
   wxK?: number;
-  /** extra daylight 0..1: a low sun (bluebird day, spring) */
   daylight?: number;
   dayLen?: number;
   /** the real sun today (see Season.sun); unset on pages that never run weatherFrame */
@@ -50,7 +44,6 @@ export const weather: WeatherState = {
 const FLAKES = { low: 6000, medium: 16000, high: 30000 } as const;
 /** Snow regime slot length (real ms). 5 min real = 5 game hours at the default TIME_SCALE. */
 const SNOW_SLOT = 5 * 60_000;
-/** Aurora activity slot length (real ms). */
 const AURORA_SLOT = 7 * 60_000;
 const BLEND = 0.3;
 
@@ -97,7 +90,6 @@ function activityOf(slot: number): number {
   return 0.35 + 0.65 * hash(slot, 32);
 }
 
-/** Pure weather at a given wall-clock time (ms since epoch). */
 export function weatherAt(tMs: number): { snow: number; cloud: number; activity: number; windX: number; windZ: number } {
   const t = tMs;
   let snow = slotted(t, SNOW_SLOT, snowOf);

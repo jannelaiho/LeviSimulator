@@ -4,7 +4,6 @@
  * cooldown. No DOM and no clock of its own, so a unit test can drive it.
  */
 
-/** An encounter: shown as a headline alert instead of a plain line. x/z (metres) give the direction and distance. */
 export interface NotifAlert {
   title: string;
   x?: number;
@@ -23,7 +22,6 @@ export interface NotifItem {
   prio: number;
   drops?: string;
   alert?: NotifAlert;
-  /** first / last arrival (ms) */
   t0: number;
   t: number;
 }

@@ -912,54 +912,12 @@ export class InteriorSystem {
     switch (p.kind) {
       case "exit":
         return this.exit();
-      case "bar": {
-        const st = lay.style ?? (kind === "club" ? "club" : "apres");
-        const copy = lay.concept ? CLUB_COPY[lay.concept] : STYLE_COPY[st];
-        const sub = kind === "hotel" ? "lobby bar" : "at the bar";
-        return H.openCounter(
-          lay.name,
-          sub,
-          styleMenu(lay.concept ? "club:" + lay.concept : st, hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)),
-          this.pickLine(copy.line),
-        );
-      }
-      case "counter": {
-        if (kind === "hotel")
-          return H.openCounter(
-            lay.name,
-            "reception · ski storage",
-            [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })],
-            '"Welcome! Breakfast is 7–10, the sauna is on floor -1. Skis? The ski storage behind me rents them too."',
-          );
-        if (kind === "rental")
-          return H.openCounter(
-            lay.name,
-            "rental counter",
-            [...skiHireMenu(s).filter((m) => m.kind === "action"), ...venueMenu("rental")],
-            '"Boot size?" the teenager asks, without looking up from a phone.',
-          );
-        if (kind === "shop")
-          return H.openCounter(lay.name, "checkout", styleMenu("shop"), '"Bag? Points card? Salmiakki?" the cashier recites, in one breath.');
-        const st = lay.style ?? (kind === "cafe" ? "cafe" : "lappish");
-        const copy = STYLE_COPY[st];
-        return H.openCounter(
-          lay.name,
-          copy.sub,
-          styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item"),
-          this.pickLine(copy.line),
-        );
-      }
+      case "bar":
+        return this.barMenu(s, lay, kind);
+      case "counter":
+        return this.counterMenu(s, lay, kind);
       case "fridge":
-        if (kind === "sauna")
-          return H.openCounter(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), 'A sign: "SAUNAOLUT & MAKKARA. Pay in the box. Finland trusts you."');
-        if (lay.style === "fastfood" || lay.style === "kiosk")
-          return H.openCounter(
-            lay.name,
-            "drinks fridge",
-            this.itemsMenu(["patteri", "water", "beer", "lonkero", "cider"]),
-            'The fridge hums. A sticker says: "NO ALCOHOL AFTER 21 — (except, apparently, here)".',
-          );
-        return H.openCounter(lay.name, "fridges", this.itemsMenu(["beer", "lonkero", "water"]), "The fridge hums the song of its people.");
+        return this.fridgeMenu(lay, kind);
       case "minibar":
         return H.openCounter(
           lay.name,
@@ -981,26 +939,8 @@ export class InteriorSystem {
         this.startAnim("sing", 7);
         audio.play("cheer", null, { gain: 0.6 });
         return H.push({ type: "act", action: "karaoke" });
-      case "bed": {
-        const bi = lay.seats.findIndex((q) => q.type === "bed");
-        if (bi >= 0) H.push({ type: "sit", seat: bi });
-        this.startAnim("sleep", 2.5);
-        audio.play("snore", null, { gain: 0.7 });
-        this.busy = true;
-        this.fadeEl.style.transition = "opacity .6s ease";
-        this.fadeEl.style.opacity = "1";
-        window.setTimeout(() => {
-          H.push({ type: "act", action: "sleep" });
-          window.setTimeout(() => {
-            this.fadeEl.style.opacity = "0";
-            window.setTimeout(() => {
-              this.fadeEl.style.transition = "opacity .17s ease";
-              this.busy = false;
-            }, 650);
-          }, 900);
-        }, 700);
-        return;
-      }
+      case "bed":
+        return this.sleepInBed(lay);
       case "kiuas":
         if (kind === "cabin") return H.toast('Teemu: "Sauna\'s almost warm! Ten more minutes." He has said this for two hours.', "info");
         this.startAnim("loyly", 1.5);
@@ -1012,19 +952,8 @@ export class InteriorSystem {
         window.setTimeout(() => audio.play("splash", null, { gain: 1 }), 800);
         this.dareHook?.begin(s);
         return H.push({ type: "act", action: "avanto" });
-      case "jukebox": {
-        this.jukeIdx = (this.jukeIdx + 1) % JUKEBOX.length;
-        const id = JUKEBOX[this.jukeIdx];
-        audio.venueMusicGain = 0;
-        this.music.play(id, kind === "cabin" ? 0.9 : 0.8);
-        this.music.sfx("scratch");
-        const nowMs = performance.now();
-        this.jukeN = nowMs - this.jukeT < 20000 ? this.jukeN + 1 : 1;
-        this.jukeT = nowMs;
-        if (kind !== "cabin" && this.jukeN >= 4 && this.jukeN % 4 === 0)
-          return H.toast(`Now playing “${STYLES[id].name}”. ${JUKE_QUIP[(this.jukeN / 4 - 1) % JUKE_QUIP.length]}`, "info");
-        return H.toast(`${kind === "cabin" ? "Stereo" : "Jukebox"} (€0, the coin slot is broken): now playing “${STYLES[id].name}”.`, "good");
-      }
+      case "jukebox":
+        return this.useJukebox(kind);
       case "toilet":
         H.push({ type: "pee", indoors: true, busy: kind === "bar" || kind === "club" });
         if (kind === "club") {
@@ -1048,19 +977,8 @@ export class InteriorSystem {
         H.push({ type: "act", action: "request" });
         return H.toast(`Up next: "${bandNow().next.name}". Excellent choice. (They had no choice.)`, "info");
       }
-      case "mosh": {
-        if (!gigOn(hourOfDay(s))) {
-          this.startAnim("dance", 7);
-          return H.push({ type: "act", action: "dance" });
-        }
-        if (s.stats.intox >= 50) {
-          this.startAnim("surf", 4);
-          audio.play("cheer", null, { gain: 0.9 });
-          return H.push({ type: "act", action: "surf" });
-        }
-        this.startAnim("dance", 7);
-        return H.push({ type: "act", action: "mosh" });
-      }
+      case "mosh":
+        return this.useMosh(s);
       case "dj": {
         if (lay.concept) H.toast(this.pickLine(CLUB_DJ[lay.concept]), "info");
         else say("dj");
@@ -1082,6 +1000,112 @@ export class InteriorSystem {
         if (this.clubFx.interact(p, lay, s)) return;
         return say(p.kind);
     }
+  }
+
+  private barMenu(s: SimState, lay: InteriorLayout, kind: InteriorKind): void {
+    const H = this.o.hooks;
+    const st = lay.style ?? (kind === "club" ? "club" : "apres");
+    const copy = lay.concept ? CLUB_COPY[lay.concept] : STYLE_COPY[st];
+    const sub = kind === "hotel" ? "lobby bar" : "at the bar";
+    return H.openCounter(
+      lay.name,
+      sub,
+      styleMenu(lay.concept ? "club:" + lay.concept : st, hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)),
+      this.pickLine(copy.line),
+    );
+  }
+
+  private counterMenu(s: SimState, lay: InteriorLayout, kind: InteriorKind): void {
+    const H = this.o.hooks;
+    if (kind === "hotel")
+      return H.openCounter(
+        lay.name,
+        "reception · ski storage",
+        [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })],
+        '"Welcome! Breakfast is 7–10, the sauna is on floor -1. Skis? The ski storage behind me rents them too."',
+      );
+    if (kind === "rental")
+      return H.openCounter(
+        lay.name,
+        "rental counter",
+        [...skiHireMenu(s).filter((m) => m.kind === "action"), ...venueMenu("rental")],
+        '"Boot size?" the teenager asks, without looking up from a phone.',
+      );
+    if (kind === "shop") return H.openCounter(lay.name, "checkout", styleMenu("shop"), '"Bag? Points card? Salmiakki?" the cashier recites, in one breath.');
+    const st = lay.style ?? (kind === "cafe" ? "cafe" : "lappish");
+    const copy = STYLE_COPY[st];
+    return H.openCounter(
+      lay.name,
+      copy.sub,
+      styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item"),
+      this.pickLine(copy.line),
+    );
+  }
+
+  private fridgeMenu(lay: InteriorLayout, kind: InteriorKind): void {
+    const H = this.o.hooks;
+    if (kind === "sauna")
+      return H.openCounter(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), 'A sign: "SAUNAOLUT & MAKKARA. Pay in the box. Finland trusts you."');
+    if (lay.style === "fastfood" || lay.style === "kiosk")
+      return H.openCounter(
+        lay.name,
+        "drinks fridge",
+        this.itemsMenu(["patteri", "water", "beer", "lonkero", "cider"]),
+        'The fridge hums. A sticker says: "NO ALCOHOL AFTER 21 — (except, apparently, here)".',
+      );
+    return H.openCounter(lay.name, "fridges", this.itemsMenu(["beer", "lonkero", "water"]), "The fridge hums the song of its people.");
+  }
+
+  private sleepInBed(lay: InteriorLayout): void {
+    const H = this.o.hooks;
+    const bi = lay.seats.findIndex((q) => q.type === "bed");
+    if (bi >= 0) H.push({ type: "sit", seat: bi });
+    this.startAnim("sleep", 2.5);
+    audio.play("snore", null, { gain: 0.7 });
+    this.busy = true;
+    this.fadeEl.style.transition = "opacity .6s ease";
+    this.fadeEl.style.opacity = "1";
+    window.setTimeout(() => {
+      H.push({ type: "act", action: "sleep" });
+      window.setTimeout(() => {
+        this.fadeEl.style.opacity = "0";
+        window.setTimeout(() => {
+          this.fadeEl.style.transition = "opacity .17s ease";
+          this.busy = false;
+        }, 650);
+      }, 900);
+    }, 700);
+    return;
+  }
+
+  private useJukebox(kind: InteriorKind): void {
+    const H = this.o.hooks;
+    this.jukeIdx = (this.jukeIdx + 1) % JUKEBOX.length;
+    const id = JUKEBOX[this.jukeIdx];
+    audio.venueMusicGain = 0;
+    this.music.play(id, kind === "cabin" ? 0.9 : 0.8);
+    this.music.sfx("scratch");
+    const nowMs = performance.now();
+    this.jukeN = nowMs - this.jukeT < 20000 ? this.jukeN + 1 : 1;
+    this.jukeT = nowMs;
+    if (kind !== "cabin" && this.jukeN >= 4 && this.jukeN % 4 === 0)
+      return H.toast(`Now playing “${STYLES[id].name}”. ${JUKE_QUIP[(this.jukeN / 4 - 1) % JUKE_QUIP.length]}`, "info");
+    return H.toast(`${kind === "cabin" ? "Stereo" : "Jukebox"} (€0, the coin slot is broken): now playing “${STYLES[id].name}”.`, "good");
+  }
+
+  private useMosh(s: SimState): void {
+    const H = this.o.hooks;
+    if (!gigOn(hourOfDay(s))) {
+      this.startAnim("dance", 7);
+      return H.push({ type: "act", action: "dance" });
+    }
+    if (s.stats.intox >= 50) {
+      this.startAnim("surf", 4);
+      audio.play("cheer", null, { gain: 0.9 });
+      return H.push({ type: "act", action: "surf" });
+    }
+    this.startAnim("dance", 7);
+    return H.push({ type: "act", action: "mosh" });
   }
 
   private bandFrame(dt: number, s: SimState, e: Entry): void {

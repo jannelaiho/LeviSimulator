@@ -89,8 +89,8 @@ function stumpProto(seed: number): Proto {
   ]);
 }
 
-const TYKKY_MAX = BUDGET.on ? 220 : 380;
-const HUMP_MAX = BUDGET.on ? 90 : 150;
+const TYKKY_MAX = 380;
+const HUMP_MAX = 150;
 
 function rimeShade(p: Proto, r: () => number, hollow: THREE.Color): void {
   const c = new THREE.Color();

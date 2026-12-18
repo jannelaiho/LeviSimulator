@@ -1,0 +1,172 @@
+// Proves the finished world did not change: hashes every mesh under the world root (geometry attributes, index, world matrix, instance data, material look) and the ground textures after buildDeferred().
+//   node tests/e2e/world-hash.mjs <base url> <out.json>            record one build
+//   node tests/e2e/world-hash.mjs <base url A> <base url B>        record both and compare
+//   node tests/e2e/world-hash.mjs --diff <a.json> <b.json>        compare two recordings
+// Exit 0 when nothing but the known animated objects differ, 1 otherwise. Add --all to also list those, --ignore <regex> to skip more paths, --tier to set graphics (default low: on high the HD tree models load in the background and rewrite the tree instances, so two loads differ).
+// Run it on main twice first when in doubt: the two recordings of one build must match.
+import fs from "node:fs";
+import { chromium } from "playwright";
+import { GPU_ARGS, neutralQuery, waitTitle } from "./lib.mjs";
+
+const a = process.argv.slice(2);
+const opt = (k, d) => (a.includes(`--${k}`) ? a[a.indexOf(`--${k}`) + 1] : d);
+const flagged = new Set(["--all", "--diff"]);
+const valued = new Set(["--ignore", "--tier"]);
+const pos = a.filter((x, i) => !flagged.has(x) && !valued.has(x) && !valued.has(a[i - 1]));
+if (pos.length !== 2) {
+  console.error(
+    "usage: node tests/e2e/world-hash.mjs <base url> <out.json> | <base url A> <base url B> | --diff <a.json> <b.json>  [--all] [--ignore regex] [--tier t]",
+  );
+  process.exit(2);
+}
+const tier = opt("tier", "low");
+
+// Differs between two loads of the same build: lifts and their cabins move with the clock, window people and tree impostors face the camera, the kota fire flickers.
+const ANIMATED = [/lift/i, /cabin|chair|gondola/i, /window.?(people|person|silhouette)/i, /impostor/i, /kota.*fire|fire.*kota|flame/i, /snowfall|plume|smoke/i];
+const extra = opt("ignore", "");
+if (extra) ANIMATED.push(new RegExp(extra));
+const isAnimated = (p) => ANIMATED.some((r) => r.test(p));
+
+async function record(base, tag) {
+  const browser = await chromium.launch({ args: GPU_ARGS, channel: "chromium" });
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await ctx.addInitScript((t) => localStorage.setItem("levisim.gfx", t), tier);
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(180000);
+    await page.goto(`${base.replace(/\/$/, "")}/?debug${neutralQuery("")}`);
+    await waitTitle(page);
+    const result = await page.evaluate(() => {
+      const world = window.__levi.world;
+      world.buildDeferred();
+      const prime = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
+      const hashArray = (arr, h = 2166136261) => {
+        const u = new Uint32Array(arr.buffer, arr.byteOffset, arr.byteLength >> 2);
+        for (let i = 0; i < u.length; i++) h = prime(h, u[i]);
+        for (let i = u.length << 2; i < arr.byteLength; i++) h = prime(h, new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength)[i]);
+        return h;
+      };
+      const hashNums = (nums, h = 2166136261) => nums.reduce((acc, n) => hashArray(new Float64Array([n]), acc), h);
+      const attrData = (at) => at.array ?? at.data?.array;
+      const hashGeometry = (g, h) => {
+        for (const k of Object.keys(g.attributes).sort()) {
+          const at = g.attributes[k];
+          const arr = attrData(at);
+          h = hashArray(arr, prime(h, k.length));
+          h = hashNums([at.itemSize, at.normalized ? 1 : 0, at.count], h);
+        }
+        if (g.index) h = hashArray(g.index.array, h);
+        return hashNums([g.drawRange.start, Math.min(g.drawRange.count, 1e9), ...g.groups.flatMap((x) => [x.start, x.count, x.materialIndex])], h);
+      };
+      const hashMaterial = (m, h) => {
+        h = hashNums(
+          [
+            m.type.length,
+            m.transparent ? 1 : 0,
+            m.opacity,
+            m.side,
+            m.depthWrite ? 1 : 0,
+            m.color?.getHex() ?? -1,
+            m.emissive?.getHex() ?? -1,
+            m.roughness ?? -1,
+            m.metalness ?? -1,
+            m.map?.image?.width ?? -1,
+            m.map?.image?.height ?? -1,
+          ],
+          h,
+        );
+        return hashNums([...(m.type + (m.name ?? "")).split("").map((c) => c.charCodeAt(0))], h);
+      };
+      const hashObject = (o) => {
+        o.updateWorldMatrix(true, false);
+        let h = hashArray(new Float32Array(o.matrixWorld.elements));
+        h = hashNums([o.visible ? 1 : 0, o.renderOrder, o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0, o.layers.mask], h);
+        if (o.geometry) h = hashGeometry(o.geometry, h);
+        for (const m of [o.material].flat()) if (m) h = hashMaterial(m, h);
+        if (o.isInstancedMesh) {
+          h = hashNums([o.count], h);
+          h = hashArray(o.instanceMatrix.array, h);
+          if (o.instanceColor) h = hashArray(o.instanceColor.array, h);
+        }
+        return h.toString(16);
+      };
+      const objects = {};
+      const walk = (o, path) => {
+        const seen = new Map();
+        for (const c of o.children) {
+          const base = `${c.type}:${c.name}`;
+          const n = seen.get(base) ?? 0;
+          seen.set(base, n + 1);
+          const p = `${path}/${base}#${n}`;
+          if (c.geometry || c.isInstancedMesh) objects[p] = hashObject(c);
+          walk(c, p);
+        }
+      };
+      walk(world.root, "world");
+      const textures = {};
+      const tex = (name, t) => {
+        if (!t?.image) return;
+        const img = t.image;
+        if (img.data) textures[name] = hashArray(img.data).toString(16);
+        else if (img.getContext || img instanceof HTMLCanvasElement) {
+          const c = img.getContext("2d");
+          if (c) textures[name] = hashArray(new Uint8Array(c.getImageData(0, 0, img.width, img.height).data.buffer)).toString(16);
+        } else if (img.width) textures[name] = `${img.width}x${img.height}`;
+      };
+      tex("ground.heightTex", world.ground.heightTex);
+      tex("ground.detailTex", world.ground.detailTex);
+      world.root.traverse((o) => {
+        for (const m of [o.material].flat()) if (m?.map && (o.name === "terrain" || /terrain|ground/i.test(o.name))) tex(`${o.name}.map`, m.map);
+      });
+      return { objects, textures };
+    });
+    console.log(`${tag}: ${Object.keys(result.objects).length} objects, ${Object.keys(result.textures).length} ground textures`);
+    return result;
+  } finally {
+    await browser.close();
+  }
+}
+
+function compare(x, y) {
+  const lines = [];
+  let ignored = 0;
+  for (const [what, ma, mb] of [
+    ["object", x.objects, y.objects],
+    ["texture", x.textures, y.textures],
+  ]) {
+    for (const k of new Set([...Object.keys(ma), ...Object.keys(mb)])) {
+      const kind = !(k in mb) ? "removed" : !(k in ma) ? "added" : ma[k] !== mb[k] ? "changed" : "";
+      if (!kind) continue;
+      if (isAnimated(k)) {
+        ignored++;
+        if (a.includes("--all")) lines.push(`  (animated) ${what} ${kind}: ${k}`);
+        continue;
+      }
+      lines.push(`${what} ${kind}: ${k}`);
+    }
+  }
+  return { lines, ignored };
+}
+
+let ra;
+let rb;
+if (a.includes("--diff")) {
+  [ra, rb] = pos.map((f) => JSON.parse(fs.readFileSync(f, "utf8")));
+} else if (pos[1].endsWith(".json")) {
+  ra = await record(pos[0], "world");
+  fs.writeFileSync(pos[1], JSON.stringify(ra));
+  console.log(`wrote ${pos[1]}`);
+  process.exit(0);
+} else {
+  ra = await record(pos[0], "A");
+  rb = await record(pos[1], "B");
+}
+const { lines, ignored } = compare(ra, rb);
+for (const l of lines) console.log(l);
+const real = lines.filter((l) => !l.startsWith("  (animated)"));
+console.log(
+  real.length
+    ? `\nWORLD DIFFERS: ${real.length} differences (${ignored} animated ones ignored)`
+    : `\nWORLD UNCHANGED (${ignored} animated differences ignored)`,
+);
+process.exit(real.length ? 1 : 0);

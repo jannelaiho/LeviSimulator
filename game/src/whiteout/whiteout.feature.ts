@@ -37,6 +37,7 @@ export default defineFeature("whiteout", {
     let lastMinute = -1;
     let lastState: ReturnType<typeof ctx.state> | null = null;
     let k = 0;
+    const base = { snow: 0, wx: 0, wz: 0 };
     let stage: Stage | null = null;
     let jobId = "";
     const fam = { x: 0, z: 0 };
@@ -106,18 +107,21 @@ export default defineFeature("whiteout", {
         jobId = h.id;
         est = 0;
         shout = 0;
-        ctx.toast(LINES.alert, "info");
       }
       if (stage === "search" && !h) close(jobId);
       const wasOn = k > 0;
       k = ramp(k, !!h || stage !== null, f.dt);
+      if (k === 0) {
+        base.snow = weather.snow;
+        base.wx = weather.windX;
+        base.wz = weather.windZ;
+      }
       if (k > 0) {
-        weather.force.snow = k;
-        weather.force.windX = WIND[0] * k;
-        weather.force.windZ = WIND[1] * k;
+        weather.force.snow = base.snow + (1 - base.snow) * k;
+        weather.force.windX = base.wx + (WIND[0] - base.wx) * k;
+        weather.force.windZ = base.wz + (WIND[1] - base.wz) * k;
       } else if (wasOn) {
         releaseWeather();
-        ctx.toast(LINES.clear, "info");
       }
       for (const m of kin) m.visible = stage !== null;
       if (!stage) return;
@@ -128,9 +132,13 @@ export default defineFeature("whiteout", {
       if (stage === "walk" && shelters) {
         follow(s.player.x, s.player.z, fam, f.dt);
         warm -= f.dt;
-        const hit = (shelters.far ? [shelters.near, shelters.far] : [shelters.near]).find((d) => arrived(s.player.x, s.player.z, fam.x, fam.z, d));
+        const hit = arrived(s.player.x, s.player.z, fam.x, fam.z, shelters.near)
+          ? shelters.near
+          : shelters.far && arrived(s.player.x, s.player.z, fam.x, fam.z, shelters.far)
+            ? shelters.far
+            : null;
         if (hit) {
-          const eur = pay(Math.hypot(hit[0] - h0.x, hit[1] - h0.z), warm, shelters.warm);
+          const eur = pay(Math.hypot(hit[0] - h0.x, hit[1] - h0.z), warm, shelters.warm, hit === shelters.far);
           close(jobId);
           ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.win(eur), kind: "good" } });
         } else if (warm <= 0) {

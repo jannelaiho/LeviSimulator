@@ -12,7 +12,9 @@ registerKind({
   kind: "whiteout",
   hash: 32,
   inToday: false,
-  alert: { title: "Whiteout on the fell", text: "A family is lost off-piste in the storm. Follow their shouts.", at: true },
+  destination: false,
+  hideBeaconWhenDone: true,
+  alert: { title: "Whiteout on the fell", text: "A family is lost off-piste in the storm. Follow their shouts.", at: false },
   plan: ({ day, P, add, rnd }) => {
     if (day < 2 || rnd("whiteout") >= 0.2) return;
     const w0 = 10 + Math.floor(rnd("whiteout", 1) * 12) * 0.5;

@@ -64,9 +64,9 @@ ok(far / 20 > mid / 20 && mid / 20 > 0, "the estimate error shrinks as you close
 const at = { x: 0, z: 0 };
 M.follow(50, 0, at, 1);
 ok(Math.abs(at.x - M.FOLLOW_MPS) < 1e-9, "the family follows at their own pace, not instantly");
-const stay = { x: 48, z: 0 };
-M.follow(50, 0, stay, 1);
-ok(Math.abs(stay.x - (50 - M.FOLLOW_M)) < 1e-6 || stay.x === 48, "they stop close behind you");
+const stay = { x: 40, z: 0 };
+for (let i = 0; i < 5; i++) M.follow(50, 0, stay, 1);
+ok(Math.abs(stay.x - (50 - M.FOLLOW_M)) < 1e-6, "they stop close behind you");
 ok(M.lostThem(0, 0, 31, 0) && !M.lostThem(0, 0, 25, 0), "outrunning them by over 30 m loses them");
 
 ok(M.arrived(3, 0, 2, 0, [0, 0]) && !M.arrived(3, 0, 40, 0, [0, 0]), "arrival needs the family at the door too");

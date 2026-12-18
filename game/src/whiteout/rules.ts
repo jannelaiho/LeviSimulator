@@ -11,6 +11,7 @@ export const WARM_S = 60;
 export const FOUND_M = 18;
 export const BASE_PAY = 30;
 export const WARM_BONUS = 20;
+export const FAR_MUL = 1.6;
 export const RAMP_S = 18;
 
 export interface Shelters {
@@ -66,8 +67,8 @@ export const lostThem = (px: number, pz: number, tx: number, tz: number): boolea
 export const arrived = (px: number, pz: number, tx: number, tz: number, door: Pt): boolean =>
   Math.hypot(tx - door[0], tz - door[1]) <= DOOR_REACH && Math.hypot(px - door[0], pz - door[1]) <= DOOR_REACH + 4;
 
-export const pay = (metres: number, warmLeft: number, warm: number): number =>
-  BASE_PAY + Math.round(metres / 8) + Math.round((Math.max(0, Math.min(1, warmLeft / warm)) * WARM_BONUS) / 5) * 5;
+export const pay = (metres: number, warmLeft: number, warm: number, far = false): number =>
+  BASE_PAY + Math.round((metres / 8) * (far ? FAR_MUL : 1)) + Math.round((Math.max(0, Math.min(1, warmLeft / warm)) * WARM_BONUS) / 5) * 5;
 
 export const ramp = (cur: number, on: boolean, dt: number): number => Math.max(0, Math.min(1, cur + (on ? dt : -dt) / RAMP_S));
 
@@ -78,16 +79,14 @@ export const compass = (from: Pt, to: Pt): string => {
 };
 
 export const LINES = {
-  alert: "A whiteout has swallowed the fell. Somebody is out there off-piste. Follow the shouts.",
   found: (near: number, far: number | null, dir: string) =>
     far === null
       ? `"Thank God! We cannot feel our feet!" Shelter ${near} m away (marked). Get them there before they freeze.`
-      : `"Thank God! We cannot feel our feet!" Shelter ${near} m away (marked). A big hotel is ${far} m to the ${dir}: better thanks, but they are freezing.`,
+      : `"Thank God! We cannot feel our feet!" Shelter ${near} m away (marked). Another shelter is ${far} m to the ${dir}: better thanks, but they are freezing.`,
   cold: ['"My toes are gone."', '"Faster, please! Please!"', '"I cannot feel my face. Is it still there?"'],
   slow: ['"Wait for us!"', '"We cannot see you!"'],
   shout: ['"Hello?! Over here!"', '"Help! We are on the slope!"', '"Anyone? We are lost!"'],
   win: (eur: number) => `The family tumbles inside, steaming. The staff press €${eur} into your glove and put the kettle on.`,
   lost: "You look back. Nobody is behind you. The whiteout has swallowed the family again.",
   froze: "The family can go no further and huddles down. Ski patrol finds them on a sled a while later, safe but furious.",
-  clear: "The squall passes as fast as it came.",
 } as const;

@@ -352,6 +352,18 @@ export class IceView {
     if (this.tint) this.tint.visible = !drunk; // drunk: you don't notice the darker ice
     this.spray.update(dt);
     this.steam.update(dt);
+    this.fadeCracks(dt);
+    if (!ice) return;
+    const level = this.levelAt(s);
+
+    this.syncEvents(s, ice, level, drunk);
+    this.swimEffects(ice, p, level, dt, time, avatar);
+    this.creakAndSteam(ice, p, level, drunk, dt);
+    this.syncHoles(s, ice, time);
+    this.syncWrecks(s, ice, time, dt);
+  }
+
+  private fadeCracks(dt: number): void {
     for (const c of this.cracks) {
       if (!c.mesh.visible) continue;
       c.age += dt;
@@ -360,9 +372,10 @@ export class IceView {
       (c.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, k * 1.5) * Math.max(0, 1 - (c.age - 50) / 15);
       if (c.age > 65) c.mesh.visible = false;
     }
-    if (!ice) return;
-    const level = this.levelAt(s);
+  }
 
+  private syncEvents(s: SimState, ice: NonNullable<SimState["ice"]>, level: number, drunk: boolean): void {
+    const p = s.player;
     if (this.seen.crack < 0) {
       this.seen = {
         crack: ice.crackSeq,
@@ -414,6 +427,9 @@ export class IceView {
         gain: 0.7,
       });
     }
+  }
+
+  private swimEffects(ice: NonNullable<SimState["ice"]>, p: SimState["player"], level: number, dt: number, time: number, avatar: THREE.Object3D): void {
     this.steamRemainingS = Math.max(0, this.steamRemainingS - dt);
     if (ice.swim) {
       if (Math.random() < dt * 14) this.splash(p.x, level, p.z, 2, 1.2);
@@ -432,6 +448,9 @@ export class IceView {
         0.8,
       );
     }
+  }
+
+  private creakAndSteam(ice: NonNullable<SimState["ice"]>, p: SimState["player"], level: number, drunk: boolean, dt: number): void {
     this.creakT -= dt;
     if (ice.stress > 0.3 && this.creakT <= 0 && !ice.swim) {
       this.creakT = 1.2 + Math.random();
@@ -455,7 +474,9 @@ export class IceView {
         if (Math.random() < 0.5) this.spray.emit(p.x + (Math.random() - 0.5) * 0.3, p.y + 0.6, p.z + (Math.random() - 0.5) * 0.3, 0, -0.5, 0, 0.5);
       }
     }
+  }
 
+  private syncHoles(s: SimState, ice: NonNullable<SimState["ice"]>, time: number): void {
     const live = new Set<number>();
     for (const h of ice.holes) {
       live.add(h.id);
@@ -480,7 +501,9 @@ export class IceView {
         v.group.removeFromParent();
         this.holes.delete(id);
       }
+  }
 
+  private syncWrecks(s: SimState, ice: NonNullable<SimState["ice"]>, time: number, dt: number): void {
     for (let i = this.wrecks.length - 1; i >= 0; i--)
       if (!ice.wrecks.includes(this.wrecks[i].wreck)) {
         disposeModel(this.wrecks[i].model);

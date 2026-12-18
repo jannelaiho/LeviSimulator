@@ -23,6 +23,8 @@ review of the current head.
 the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above.
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
+A head that adds only the switch-on commit (one flag, which the reviewed change mentions) after the reviewed commit (game/src/flags.ts, flags turned from false to
+true, nothing else) keeps the review without --rebased-after-review, unless a rebase came after the review; test:pr must still pass on that head.
 --comment-only skips review and local checks for a change of comments and blank lines in .ts, .mjs, .js and .py files
 only, proved by tools/comment-only-check.mjs (code tokens identical to the merge base); the T0 check still runs.
 --docs-only is limited to Markdown, .claude/skills/ and docs/ changes; it skips code review and local checks.
@@ -196,7 +198,9 @@ same_patch() {
   # Only a review survives a comment-only fix: test:pr also checks formatting, which a comment can break.
   [ "$comment_fix_ok" = true ] && sh "$(dirname "$0")/comment-only-delta.sh" "$worktree" "${replayed%%"$NL"*}" "$head_tree" || return 2
 }
-if [ "$head_sha" != "$reviewed_sha" ]; then
+if [ "$head_sha" != "$reviewed_sha" ] && sh "$(dirname "$0")/flag-flip-delta.sh" "$worktree" "$reviewed_sha" "$head_sha" "$main_sha"; then
+  :
+elif [ "$head_sha" != "$reviewed_sha" ]; then
   [ "$rebased_after_review" = true ] ||
     fail "reviewed SHA does not match the current PR head; review the new head"
   git -C "$worktree" cat-file -e "$reviewed_sha^{commit}" 2>/dev/null ||

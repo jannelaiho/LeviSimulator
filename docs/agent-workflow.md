@@ -83,8 +83,10 @@ deleted; say which in the pull request or to its owner. `pr-assets` is the one p
   releasable.
 - Do not flip another feature's flag in your branch. To try one, override it for your build
   (`VITE_FLAGS=<name> npx vite build`, or `?flags=<name>` on the dev server) instead of editing the file.
-- A finished feature ships switched on. A feature branch ends with a commit that only flips its own flag, once the
-  branch is reviewed and its tests pass with the flag on (the `switch-on` skill). A flag stays off only when
+- A finished feature ships switched on. The commit that only flips its own flag comes once the branch's tests
+  pass with the flag on (the `switch-on` skill). It may follow the review: `merge-pr.sh` keeps the review when the
+  only change after it is that flip (one flag, one your reviewed change mentions, no rebase in between). A review fix may follow the flip too, since the squash merge hides the order;
+  never force-push to reorder. A flag stays off only when
   something concrete makes the feature unfit to ship, and the pull request says what is missing.
 
 ## Commits and decisions

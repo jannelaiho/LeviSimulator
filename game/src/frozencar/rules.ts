@@ -44,3 +44,35 @@ export function carClaimed(listed: boolean, hasVehicle: boolean, entered: boolea
   if (hasVehicle) return entered || movedM > MOVED;
   return listed;
 }
+
+export const CELLS = 9;
+export const SWEEP = 2.4;
+export const MAX_SPARKS = 3;
+export const SPARK_COST = 5;
+export const CLEAN_BONUS = 10;
+export const MIN_PAY = 15;
+
+export type Clamp = "spark" | "bolt" | "slip";
+
+export function gaugeCell(t: number): number {
+  const ph = (((t / (SWEEP / 2)) % 2) + 2) % 2;
+  const pos = ph < 1 ? ph : 2 - ph;
+  return Math.min(CELLS - 1, Math.floor(pos * CELLS));
+}
+
+export function clampAt(cell: number): Clamp {
+  if (cell === 0 || cell === CELLS - 1) return "spark";
+  return cell === (CELLS - 1) / 2 ? "bolt" : "slip";
+}
+
+export const jumpPay = (r: number, sparks: number): number => Math.max(MIN_PAY, thanks(true, r) - sparks * SPARK_COST + (sparks === 0 ? CLEAN_BONUS : 0));
+
+export function gaugeText(cell: number): string {
+  let out = "";
+  for (let i = 0; i < CELLS; i++) {
+    const c = clampAt(i);
+    const g = c === "spark" ? "⚡" : c === "bolt" ? "🔩" : "·";
+    out += i === cell ? `[${g}]` : g;
+  }
+  return out;
+}

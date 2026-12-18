@@ -1,5 +1,5 @@
 // e2e: flow low
-// covers: game/src/intro/
+// covers: places/levi/content/intro/
 // covers: game/src/airport/
 // covers: game/src/profiles/
 // covers: game/src/npc/pedestrians.ts

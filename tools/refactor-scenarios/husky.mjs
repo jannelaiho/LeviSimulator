@@ -57,7 +57,14 @@ export default (M, seed, THREE, shared) => {
 };
 export async function setup() {
   const { build } = await import("../../game/node_modules/esbuild/lib/main.js");
-  const out = await build({ entryPoints: ["game/src/tours/path.ts"], bundle: true, format: "esm", platform: "node", write: false, logLevel: "silent" });
+  const out = await build({
+    entryPoints: ["places/levi/content/tours/path.ts"],
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    write: false,
+    logLevel: "silent",
+  });
   const url = "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64");
   return await import(url);
 }

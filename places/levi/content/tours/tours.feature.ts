@@ -1,8 +1,8 @@
-import { defineFeature } from "../features/context";
+import { defineFeature } from "../../../../game/src/features/context";
 import { ToursGlue } from "./index";
 
 // "snowball" and "loot" are listed for registration order: the tours' context actions have always registered after theirs.
-declare module "../features/context" {
+declare module "../../../../game/src/features/context" {
   interface Handles {
     tours: ToursGlue;
   }

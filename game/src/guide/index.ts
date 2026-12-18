@@ -10,7 +10,7 @@ import { registerAction, PRIORITY, aimAt, currentViewYaw } from "../player/actio
 import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import { notify } from "../ui/notif";
 import type { PhoneScoresApp } from "../scores/app";
-import type { TourId } from "../tours/defs";
+import type { TourId } from "../../../places/levi/content/tours/defs";
 import { activeEntries, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type Pos } from "./catalogue";
 
 export interface GuideOptions {

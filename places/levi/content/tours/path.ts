@@ -1,4 +1,4 @@
-import type { Pt } from "../types";
+import type { Pt } from "../../../../game/src/types";
 
 export const STEP = 2;
 

@@ -1,8 +1,8 @@
 // Debug only (loaded by window.__introLevels with ?debug, never by the game): renders the intro's
-import { Engine, DEFAULT_SETTINGS } from "../audio/engine";
-import { Bank } from "../audio/bank";
-import { playRecipe } from "../audio/sfx";
-import { makeSong, SongPlayer } from "../audio/songs";
+import { Engine, DEFAULT_SETTINGS } from "../../../../game/src/audio/engine";
+import { Bank } from "../../../../game/src/audio/bank";
+import { playRecipe } from "../../../../game/src/audio/sfx";
+import { makeSong, SongPlayer } from "../../../../game/src/audio/songs";
 import { IntroAudio, type Cue, type MusicSeg, type Sfx } from "./audio";
 import type { Note, Sweep } from "./score";
 

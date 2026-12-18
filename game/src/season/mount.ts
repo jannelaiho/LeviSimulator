@@ -16,7 +16,7 @@ import { wx } from "../weather/state";
 import { TIME_SCALE } from "../sim/timeScale";
 import { liftClosedReason, UPPER_TOP_M } from "../weather/runtime";
 import { fmtTemp } from "../weather/events";
-import { toursOf } from "../tours/state";
+import { toursOf } from "../../../places/levi/content/tours/state";
 import { isRealNewYear, onSeasonChange, season, seasonWallMs } from "./index";
 import { FireworksShow, midnightShow, type Launch, type ShowSites } from "./fireworks";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";

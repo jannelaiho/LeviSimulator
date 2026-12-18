@@ -12,7 +12,7 @@ await build({
   stdin: {
     contents: [
       `export { ITEMS } from "./src/sim/items.ts";`,
-      `export { TOURS, TOUR_IDS, AURORA_SLED_EXTRA } from "./src/tours/defs.ts";`,
+      `export { TOURS, TOUR_IDS, AURORA_SLED_EXTRA } from "../places/levi/content/tours/defs.ts";`,
       `export { RENT_PRICE, BUY_PRICE } from "./src/cabins/catalogue.ts";`,
     ].join("\n"),
     resolveDir: root,

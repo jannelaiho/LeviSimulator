@@ -16,7 +16,7 @@ import { SEATS_DEBUG } from "../world/seats";
 import { openYardStats } from "../world/openYards/dress";
 import { FOREST_POIS } from "../npc/forestLife";
 import { xcNet } from "../sim/xcTrack";
-import { tourSites } from "../tours/sites";
+import { tourSites } from "../../../places/levi/content/tours/sites";
 import { wxReport } from "../weather/report";
 import { MachineView, type MachineSpot } from "./models";
 import { BoardOverlay, type BoardNotice } from "./board";

@@ -164,7 +164,7 @@ export interface SimState {
   shotski?: import("./shotskiTypes").ShotSkiState;
   xc?: import("./xcTypes").XcState;
   coat?: import("./coatTypes").CoatState;
-  tours?: import("../tours/stateTypes").ToursState;
+  tours?: import("../../../places/levi/content/tours/stateTypes").ToursState;
   things?: import("../things/simTypes").ThingsState;
   drops?: import("../drops/simTypes").DropsState;
   encounters?: import("../encounters/simTypes").EncounterState;

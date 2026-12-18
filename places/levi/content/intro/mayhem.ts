@@ -1,11 +1,11 @@
 // The new shots: coming in by plane, the drinking (shots at the bar counter, the shot ski, a round for
 import * as THREE from "three";
-import type { Pt } from "../types";
-import { crashPose, drunkOverlay, idlePose, stridePhase, walkPose } from "../npc/anim";
-import { resetPose, type Look } from "../npc/rig";
-import { applyEmote, cuffPose } from "../player/emotes";
-import { lakeAt } from "../sim/iceField";
-import { forestRegistry } from "../world/trees";
+import type { Pt } from "../../../../game/src/types";
+import { crashPose, drunkOverlay, idlePose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
+import { resetPose, type Look } from "../../../../game/src/npc/rig";
+import { applyEmote, cuffPose } from "../../../../game/src/player/emotes";
+import { lakeAt } from "../../../../game/src/sim/iceField";
+import { forestRegistry } from "../../../../game/src/world/trees";
 import { rand, yawOf } from "./cast";
 import { clamp01, easeInOut, easeOut, lerp, smooth } from "./camera";
 import type { Cue } from "./audio";

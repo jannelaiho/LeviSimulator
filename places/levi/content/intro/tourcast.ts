@@ -1,4 +1,4 @@
-// The tours' moving parts for the intro, built from the tours' own models (src/tours/models.ts) and drawn
+// The tours' moving parts for the intro, built from the tours' own models (places/levi/content/tours/models.ts) and drawn
 import * as THREE from "three";
 import * as MD from "../tours/models";
 import { pathAt, type PathPt, type TPath } from "../tours/path";

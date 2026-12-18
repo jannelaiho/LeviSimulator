@@ -6,8 +6,8 @@
 // covers: game/src/player/builtinActions.ts
 // covers: game/src/guide/index.ts
 // covers: game/src/guide/guide.feature.ts
-// covers: game/src/tours/index.ts
-// covers: game/src/tours/tours.feature.ts
+// covers: places/levi/content/tours/index.ts
+// covers: places/levi/content/tours/tours.feature.ts
 // covers: game/src/season/mount.ts
 // covers: game/src/minigames/iceFishing.ts
 import { chromium } from "playwright";

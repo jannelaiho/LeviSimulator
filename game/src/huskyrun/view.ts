@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Path } from "../events/path";
-import { DOG_LEG, dogSledGeo, huskyGeo, legGeo } from "../tours/models";
+import { DOG_LEG, dogSledGeo, huskyGeo, legGeo } from "../../../places/levi/content/tours/models";
 import { dogAtDist, TEAM_SIZE } from "./sim";
 
 const TINT = [

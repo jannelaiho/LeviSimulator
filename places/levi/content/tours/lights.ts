@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import type { WorldFeatures } from "../types";
-import type { LightSource } from "../world/lights";
+import type { WorldFeatures } from "../../../../game/src/types";
+import type { LightSource } from "../../../../game/src/world/lights";
 import { tourSites } from "./sites";
 
 export const LAMP_H = 2.62;

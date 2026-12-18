@@ -3,7 +3,7 @@ import { hashStr } from "../seeded";
 import type { World } from "../types";
 import { iceField } from "../sim/iceField";
 import { heatSources } from "../world/heat";
-import { tourSites } from "../tours/sites";
+import { tourSites } from "../../../places/levi/content/tours/sites";
 import { xcNet } from "../sim/xcTrack";
 import { FIRE as SLED_FIRE, toWorld as sledAt } from "../sledhill/site";
 import { CK, type ClimbShape } from "../sim/climbShape";

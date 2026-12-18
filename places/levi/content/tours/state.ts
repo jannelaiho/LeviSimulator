@@ -1,6 +1,6 @@
-import { tourWeatherBlock } from "../weather/runtime";
-import type { SimState } from "../sim/types";
-import { hourOfDay } from "../sim/state";
+import { tourWeatherBlock } from "../../../../game/src/weather/runtime";
+import type { SimState } from "../../../../game/src/sim/types";
+import { hourOfDay } from "../../../../game/src/sim/state";
 import { AURORA_SLED_EXTRA, hourOpen, TOURS, type TourId } from "./defs";
 import type { ToursState } from "./stateTypes";
 export type { ToursState } from "./stateTypes";

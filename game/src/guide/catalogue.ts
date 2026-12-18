@@ -3,7 +3,7 @@ import type { loadWorld } from "../world";
 type World = Awaited<ReturnType<typeof loadWorld>>;
 import type { Places } from "../events/places";
 import type { CrimeSpots } from "../player/crimeSpots";
-import { TOURS, hourOpen, hoursText, type TourId } from "../tours/defs";
+import { TOURS, hourOpen, hoursText, type TourId } from "../../../places/levi/content/tours/defs";
 import { xcNet } from "../sim/xcTrack";
 import { T as SLED_HILL } from "../sledhill/site";
 import { SKIS_KEY } from "../sim/keyNames";

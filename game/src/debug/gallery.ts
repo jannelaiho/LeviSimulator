@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
-import { Jet } from "../intro/props";
+import { Jet } from "../../../places/levi/content/intro/props";
 import { CharacterBatch, newPose } from "../npc/rig";
 import { makeLook, type Outfit } from "../npc/look";
 import { Rng } from "../npc/rng";

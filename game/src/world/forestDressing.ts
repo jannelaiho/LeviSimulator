@@ -6,7 +6,7 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { Forest } from "./trees";
 import { BUDGET } from "../render/budget";
-import { tourKeepClear } from "../tours/sites";
+import { tourKeepClear } from "../../../places/levi/content/tours/sites";
 import { onSite as sledOnSite } from "../sledhill/site";
 import { addThinPole } from "./thinSolids";
 import { openYardHit } from "./openYards/dress";

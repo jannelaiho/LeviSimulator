@@ -203,7 +203,7 @@ ok(flagsInDiff("+export const FOO_BAR_ENABLED = true;\n-export const BAZ_ENABLED
 r = pick(["game/tests/e2e/tests/jump.mjs", ...wide], { cap: 0 });
 ok(r.tests.has("jump"), "a changed test script always runs");
 r = affected(["game/src/sim/state.ts", "game/src/ghost/ghost.ts"], map, {});
-ok(r.full.length === 1 && map.smoke.every((n) => r.tests.has(n)), `a FULL change still computes the smoke set and mapped tests for the fallback (${names(r)})`);
+ok(r.full.length === 1 && map.smoke.every((n) => r.tests.has(n)), `a FULL change still picks the smoke set and mapped tests for the fallback (${names(r)})`);
 ok(Number.isInteger(map.cap) && map.cap > 0, "covers.json sets a cap");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

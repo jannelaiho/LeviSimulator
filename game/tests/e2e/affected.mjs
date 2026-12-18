@@ -159,7 +159,7 @@ function main() {
   for (const f of r.unmapped) console.log(`not in covers.json: ${f} (no e2e test maps it: smoke only)`);
   if (r.full.length) {
     console.log(`full suite, because of: ${r.full.join(" ")}`);
-    console.log(`FALLBACK="${[...new Set([...r.tests.keys(), ...map.smoke])].join("|")}"`);
+    console.log(`FALLBACK="${[...r.tests.keys()].join("|")}"`);
     console.log("FULL");
     return;
   }

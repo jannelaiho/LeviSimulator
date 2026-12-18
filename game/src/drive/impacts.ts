@@ -140,6 +140,16 @@ const RIDE_GALLOP = 7;
 const RIDE_POW = ["PORO!", "BOINK!", "TÖMPS!", "*SNORT*", "STRIKE!"];
 const DEER_SKIP = (b: Body): boolean => b.kind === "deer" || b.kind === "moose" || b.kind === "bear" || b.kind === "wild";
 
+const TRAFFIC_HITS = 8;
+export interface TrafficHit {
+  t: number;
+  type: number;
+  source: "traffic" | "line";
+  dist: number;
+  dy: number;
+  mode: string;
+}
+
 export class Impacts {
   readonly props: PropPhysics;
   readonly yard: YardSale;
@@ -172,6 +182,8 @@ export class Impacts {
   };
   ride: RideHitter | null = null;
   readonly debug = { forest: forestRegistry, towers: liftTowers };
+  readonly lastHits: TrafficHit[] = Array.from({ length: TRAFFIC_HITS }, () => ({ t: 0, type: 0, source: "traffic", dist: 0, dy: 0, mode: "" }));
+  private hitCount = 0;
 
   constructor(private d: ImpactDeps) {
     this.props = new PropPhysics(d.scene, d.world);
@@ -972,6 +984,13 @@ export class Impacts {
 
   private flattenedByTraffic(s: SimState, c: NpcCar, cfx: number, cfz: number, side: number): void {
     const p = s.player;
+    const h = this.lastHits[this.hitCount++ % TRAFFIC_HITS];
+    h.t = this.time;
+    h.type = c.type;
+    h.source = c.box ? "line" : "traffic";
+    h.dist = Math.hypot(c.x - p.x, c.z - p.z);
+    h.dy = p.y - c.y;
+    h.mode = p.mode;
     this.trafficT = 3;
     this.trafficHitT.set(c, this.time);
     const sgn = Math.sign(side) || 1;

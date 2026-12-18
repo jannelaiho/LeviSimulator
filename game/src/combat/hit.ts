@@ -1,3 +1,4 @@
+import { loc } from "../npc/localMatrix";
 import * as THREE from "three";
 import { NEUTRAL_POSE, type Pose } from "../npc/rig";
 import { MOVES, type Limb, type MoveId, type Zone } from "./moves";
@@ -13,7 +14,6 @@ const THIGH = 0.42,
   SHOULDER_X = 0.2,
   HIP_X = 0.1;
 const _e = new THREE.Euler(),
-  _t = new THREE.Matrix4(),
   _s = new THREE.Vector3();
 const R = new THREE.Matrix4(),
   R0 = new THREE.Matrix4(),
@@ -23,25 +23,6 @@ const R = new THREE.Matrix4(),
   Em = new THREE.Matrix4(),
   Lm = new THREE.Matrix4(),
   Km = new THREE.Matrix4();
-function loc(
-  out: THREE.Matrix4,
-  parent: THREE.Matrix4,
-  tx: number,
-  ty: number,
-  tz: number,
-  rx: number,
-  ry: number,
-  rz: number,
-  order: THREE.EulerOrder,
-): THREE.Matrix4 {
-  _e.set(rx, ry, rz, order);
-  _t.makeRotationFromEuler(_e);
-  _t.elements[12] = tx;
-  _t.elements[13] = ty;
-  _t.elements[14] = tz;
-  return out.multiplyMatrices(parent, _t);
-}
-
 export function limbTip(
   out: THREE.Vector3,
   p: Pose,

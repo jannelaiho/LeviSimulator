@@ -1,3 +1,4 @@
+import { loc } from "./localMatrix";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box as roundBox } from "../world/mesh";
@@ -1657,25 +1658,6 @@ const Km = new THREE.Matrix4();
 const Am = new THREE.Matrix4();
 const Bm = new THREE.Matrix4();
 const Ym = new THREE.Matrix4();
-
-function loc(
-  out: THREE.Matrix4,
-  parent: THREE.Matrix4,
-  tx: number,
-  ty: number,
-  tz: number,
-  rx: number,
-  ry: number,
-  rz: number,
-  order: THREE.EulerOrder,
-): THREE.Matrix4 {
-  _e.set(rx, ry, rz, order);
-  _t.makeRotationFromEuler(_e);
-  _t.elements[12] = tx;
-  _t.elements[13] = ty;
-  _t.elements[14] = tz;
-  return out.multiplyMatrices(parent, _t);
-}
 
 interface HeldLook {
   part: number;

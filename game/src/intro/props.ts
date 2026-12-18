@@ -1,4 +1,5 @@
 // The film's own props: shot glasses and a shot ski, a rifle / pistol / flare gun with a muzzle flash,
+import { loc } from "../npc/localMatrix";
 import * as THREE from "three";
 import { HIP_H, type Look, type Pose } from "../npc/rig";
 
@@ -6,7 +7,6 @@ const UARM = 0.29,
   FARM = 0.27,
   SHOULDER_X = 0.2;
 const _e = new THREE.Euler(),
-  _t = new THREE.Matrix4(),
   _s = new THREE.Vector3();
 const R0 = new THREE.Matrix4(),
   R = new THREE.Matrix4(),
@@ -16,25 +16,6 @@ const Sm = new THREE.Matrix4(),
   Em = new THREE.Matrix4(),
   LSm = new THREE.Matrix4(),
   LEm = new THREE.Matrix4();
-function loc(
-  out: THREE.Matrix4,
-  parent: THREE.Matrix4,
-  tx: number,
-  ty: number,
-  tz: number,
-  rx: number,
-  ry: number,
-  rz: number,
-  order: THREE.EulerOrder,
-): THREE.Matrix4 {
-  _e.set(rx, ry, rz, order);
-  _t.makeRotationFromEuler(_e);
-  _t.elements[12] = tx;
-  _t.elements[13] = ty;
-  _t.elements[14] = tz;
-  return out.multiplyMatrices(parent, _t);
-}
-
 export class Hands {
   readonly r = new THREE.Vector3();
   readonly l = new THREE.Vector3();

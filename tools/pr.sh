@@ -101,6 +101,7 @@ if [ "$fix" = true ]; then
   git -C "$root" cat-file -e "$reviewed_sha^{commit}"
   if ! git -C "$root" merge-base --is-ancestor "$reviewed_sha" HEAD; then
     want=$(git -C "$root" show --binary "$reviewed_sha" | git -C "$root" patch-id --verbatim | cut -d' ' -f1)
+    [ -n "$want" ] || { say "test:fix: $reviewed_sha has no patch of its own (a merge or empty commit); run a full npm run test:pr" >&2; exit 2; }
     twin=
     for candidate in $(git -C "$root" rev-list --no-merges origin/main..HEAD); do
       id=$(git -C "$root" show --binary "$candidate" | git -C "$root" patch-id --verbatim | cut -d' ' -f1)
@@ -314,8 +315,8 @@ if [ "$e2e_ok" = false ]; then
 fi
 if [ -n "$retried" ]; then
   # Passed on retry: counts as passed, but the pull request must say so (see "Passed on retry" in CLAUDE.md).
-  printf 'test:pr: passed on retry: %s failed in the pool and passed on the one rerun, alone.\n' "$retried"
-  printf 'test:pr: paste under Checks: "Passed on retry: %s (first run: <test>.try1.log; issue #N)"\n' "$retried"
+  printf 'test:pr: passed on retry: %s failed in the pool and passed or skipped on the one rerun, alone.\n' "$retried"
+  printf 'test:pr: paste under Checks: "Passed on retry: %s (first run: <test>.try1.log; issue #N)"; for a test that skipped alone write "(skipped alone; issue #N)"\n' "$retried"
 fi
 if [ "$record" = true ]; then
   # A fix run's record carries the full run's selection with the delta's, so it stays apart from a full run's.

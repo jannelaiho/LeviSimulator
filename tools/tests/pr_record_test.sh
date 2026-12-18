@@ -117,6 +117,7 @@ twin=$(git -C "$repo" rev-parse HEAD)
 printf 'four\n' >>"$repo/game/a.ts" && git -C "$repo" commit -q -am fix2
 cp "$tmp/reviewed-record" "$POSTED"
 SELECTION=lift run 0 "was rebased; following its twin $twin" --fix "$reviewed"
+posted
 
 touch "$repo/stray.txt"
 run 0 'record: not posted: the work tree has uncommitted or untracked files' --force

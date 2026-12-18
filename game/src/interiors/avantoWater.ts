@@ -3,6 +3,9 @@ import { wx } from "../weather/state";
 import { LOW_END } from "../ui/device";
 
 const WISPS = LOW_END ? 14 : 36;
+const DROPS = LOW_END ? 12 : 28;
+const SPLASH_S = 2.4;
+const GRAVITY = 9.81;
 const WATER_Y = 0.04;
 const WISP_LIFE_S = 5;
 const COLD_FROM_C = -2;
@@ -22,7 +25,7 @@ const WATER_V = `
   }`;
 
 const WATER_F = `
-  uniform float uTime;
+  uniform float uTime, uSplash;
   uniform vec3 uLamp;
   varying vec2 vUv;
   varying vec3 vW;
@@ -36,6 +39,7 @@ const WATER_F = `
     float h = sin(p.x * 7.0 + uTime * 0.9) * 0.5 + sin(p.y * 9.0 - uTime * 1.1) * 0.5 + sin((p.x + p.y) * 13.0 + uTime * 1.7) * 0.35;
     h += ring(p, vec2(0.3 * sin(uTime * 0.31), 0.25 * cos(uTime * 0.23)), uTime) * 1.2;
     h += ring(p, vec2(-0.35, 0.2 * sin(uTime * 0.17 + 1.0)), uTime * 0.8 + 2.0);
+    h += ring(p, vec2(0.0), uSplash * 3.0) * exp(-uSplash * 1.1) * 3.0 * step(0.0, uSplash);
     vec3 n = normalize(vec3(dFdx(h) * 6.0, 1.0, dFdy(h) * 6.0));
     vec3 v = normalize(cameraPosition - vW);
     float fres = 0.04 + 0.7 * pow(1.0 - clamp(dot(v, n), 0.0, 1.0), 4.0);
@@ -56,6 +60,9 @@ export class AvantoWater {
   private mist: THREE.Points;
   private wisps: number[][];
   private t = 0;
+  private splashT = SPLASH_S;
+  private drops: THREE.Points;
+  private dropVel = new Float32Array(DROPS * 3);
 
   constructor(
     private scene: THREE.Scene,
@@ -68,7 +75,7 @@ export class AvantoWater {
     const g = new THREE.CircleGeometry(1, 28);
     g.rotateX(-Math.PI / 2);
     const m = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uLamp: { value: lamp } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uSplash: { value: SPLASH_S }, uLamp: { value: lamp } }]),
       vertexShader: WATER_V,
       fragmentShader: WATER_F,
       fog: true,
@@ -96,10 +103,56 @@ export class AvantoWater {
     this.mist.name = "avanto-mist";
     this.wisps = Array.from({ length: n }, (_, i) => [i / n, Math.random(), Math.random(), 0.7 + Math.random() * 0.6]);
     scene.add(this.mist);
+
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(DROPS * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    this.drops = new THREE.Points(dg, new THREE.PointsMaterial({ map: mm.map, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false, color: "#e4f2fb" }));
+    this.drops.frustumCulled = false;
+    this.drops.visible = false;
+    this.drops.name = "avanto-splash";
+    scene.add(this.drops);
+  }
+
+  splash(): void {
+    this.splashT = 0;
+    const pos = this.drops.geometry.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < DROPS; i++) {
+      const a = Math.random() * 6.283;
+      const r = Math.random() * 0.5;
+      const out = 0.3 + Math.random() * 0.9;
+      pos.setXYZ(i, this.x + Math.cos(a) * this.rx * r, WATER_Y, this.z + Math.sin(a) * this.rz * r);
+      this.dropVel[i * 3] = Math.cos(a) * out;
+      this.dropVel[i * 3 + 1] = 2 + Math.random() * 2.2;
+      this.dropVel[i * 3 + 2] = Math.sin(a) * out;
+    }
+    pos.needsUpdate = true;
+    this.drops.visible = true;
+  }
+
+  private stepSplash(dt: number): void {
+    if (this.splashT >= SPLASH_S) return;
+    this.splashT += dt;
+    (this.water.material as THREE.ShaderMaterial).uniforms.uSplash.value = this.splashT;
+    if (this.splashT >= SPLASH_S) {
+      this.drops.visible = false;
+      return;
+    }
+    const pos = this.drops.geometry.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < DROPS; i++) {
+      this.dropVel[i * 3 + 1] -= GRAVITY * dt;
+      const y = pos.getY(i);
+      if (y <= WATER_Y && this.dropVel[i * 3 + 1] < 0) {
+        pos.setY(i, -10);
+        continue;
+      }
+      pos.setXYZ(i, pos.getX(i) + this.dropVel[i * 3] * dt, y + this.dropVel[i * 3 + 1] * dt, pos.getZ(i) + this.dropVel[i * 3 + 2] * dt);
+    }
+    pos.needsUpdate = true;
   }
 
   update(dt: number): void {
     this.t += dt;
+    this.stepSplash(dt);
     (this.water.material as THREE.ShaderMaterial).uniforms.uTime.value = this.t;
     const cold = THREE.MathUtils.clamp((COLD_FROM_C - wx.tempC) / (COLD_FROM_C - COLD_FULL_C), 0, 1);
     (this.mist.material as THREE.PointsMaterial).opacity = 0.16 + 0.24 * cold;
@@ -120,7 +173,7 @@ export class AvantoWater {
   }
 
   dispose(): void {
-    for (const o of [this.water, this.mist]) {
+    for (const o of [this.water, this.mist, this.drops]) {
       o.removeFromParent();
       o.geometry.dispose();
       const m = o.material as THREE.Material & { map?: THREE.Texture | null };

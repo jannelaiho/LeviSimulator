@@ -100,7 +100,7 @@ export default defineFeature("fusebox", {
           if (h?.id !== wrongId) state.wrong = 0;
           wrongId = h?.id ?? "";
         }
-        if (unsent && net.sendQuest("done", FUSEBOX_QID, encodeFixed(unsent))) unsent = "";
+        if (unsent && (!net.client.isOnline || net.sendQuest("done", FUSEBOX_QID, encodeFixed(unsent)))) unsent = "";
         if (h && (state.fixed === h.id || remoteFixed === h.id)) {
           power.cut = 0;
           hide();

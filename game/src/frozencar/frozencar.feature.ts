@@ -9,6 +9,7 @@ import type { SimState } from "../sim";
 import {
   cablesReach,
   carClaimed,
+  CELLS,
   clampAt,
   FIRST,
   gaugeCell,
@@ -43,9 +44,9 @@ const PUSH = [
 ];
 const CLAMPS = ["Red clamp on the dead battery's plus", "Red clamp on your battery's plus", "Black clamp on your battery's minus"];
 const ZAP = ['"Careful! Not the battery!" Sparks fly off the terminal.', '"AAH! That was the wrong one!" A fat blue spark jumps.'];
-const SLIP = "The clamp slips off the painted metal. Try again.";
 const BLOWN = '"Okay, okay, stop! We\'ll call a tow truck. Thanks anyway."';
 const PUSH_LABEL = Array.from({ length: PUSHES }, (_, i) => `Push the car (${i}/${PUSHES})`);
+const GAUGE = Array.from({ length: CELLS }, (_, i) => `Black clamp on bare engine metal ${gaugeText(i)}`);
 const GIVEN_UP = '"We called a tow truck. Thanks anyway!"';
 
 export class FrozenCar {
@@ -67,7 +68,6 @@ export class FrozenCar {
       cars: () => readonly StallCar[];
       say: (text: string, at: THREE.Vector3) => void;
       target: (t: { x: number; z: number; label: string; icon: string } | null) => void;
-      toast: (t: string) => void;
       pay: (eur: number, text: string) => void;
       height: (x: number, z: number) => number;
     },
@@ -82,7 +82,7 @@ export class FrozenCar {
       label: (s) => {
         if (!this.near(s)) return null;
         if (!this.cables(s)) return PUSH_LABEL[Math.min(this.pushes, PUSHES - 1)];
-        return this.clamps < CLAMPS.length ? CLAMPS[this.clamps] : `Black clamp on bare engine metal ${gaugeText(gaugeCell(this.clock))}`;
+        return this.clamps < CLAMPS.length ? CLAMPS[this.clamps] : GAUGE[gaugeCell(this.clock)];
       },
       run: (s) => this.help(s),
       aim: (s) => (this.car && this.near(s) ? aimAt(s.player.x, s.player.z, s.player.yaw, this.car.x, this.car.z) : 0),
@@ -133,12 +133,10 @@ export class FrozenCar {
     const hit = clampAt(gaugeCell(this.clock));
     if (hit === "bolt") return true;
     if (hit === "slip") {
-      this.o.toast(SLIP);
       return false;
     }
     this.sparks++;
     s.stats.fun = Math.max(0, s.stats.fun - 1);
-    this.o.toast("⚡ Spark! Wrong spot.");
     if (this.sparks >= MAX_SPARKS) {
       this.o.say(BLOWN, this.at(c, 2.2));
       this.release(c);
@@ -238,7 +236,6 @@ export default defineFeature("frozencar", {
       cars: () => propsRegistry.current?.takeables() ?? [],
       say: (text, at) => npcs.bubbles.say(text, at, { who: "Tourist" }),
       target: (t) => (events.carTarget = t),
-      toast: (t) => ctx.toast(t, "info"),
       pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),
       height: (x, z) => ctx.world.heightAt(x, z),
     });

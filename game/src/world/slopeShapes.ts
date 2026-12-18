@@ -4,6 +4,7 @@ import type { Heightfield } from "./terrain";
 import { at as pointAlong, distToPolyline, nearestDir } from "./polyline";
 import type { SlopeJumps } from "./slopeJumps";
 import { polylineLength } from "./util";
+import { featureAnchor } from "../place/anchors.ts";
 
 export interface Rollers {
   kind: "rollers";
@@ -37,7 +38,7 @@ export interface Berm {
 export type SlopeShape = Rollers | Berm;
 
 const CELL = 40;
-const EVENT_PISTE = "piste1378406771";
+const EVENT_PISTE = featureAnchor("piste.event");
 const STATION = 140;
 const SCAN = 15;
 const MAX_SHAPES = 220;

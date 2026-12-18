@@ -1,0 +1,26 @@
+{
+  "features": {
+    "bus.road1": "r23447653",
+    "bus.road2": "r50918622",
+    "bus.road3": "r10743837",
+    "bus.road4": "r23447703",
+    "bus.road5": "r396584953",
+    "bus.road6": "r122085210",
+    "bus.road7": "r27705245",
+    "bus.road8": "r121858445",
+    "bus.road9": "r25444529",
+    "bus.road10": "r41423613",
+    "bus.road11": "r119432522",
+    "bus.road12": "r122084741",
+    "bus.road13": "r1015672969",
+    "event.piste.start": "piste1378406777",
+    "event.piste.kids": "piste1378406771",
+    "event.piste.top": "piste33513164",
+    "cabin.kelo": "b392940310",
+    "cabin.riekko": "b392940309",
+    "cabin.kataja": "b392940306",
+    "cabin.pikkuLevi": "b392980090",
+    "tuikku.building": "b392977834",
+    "tuikku.pavilion": "b1230093264"
+  }
+}

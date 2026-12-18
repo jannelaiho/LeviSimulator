@@ -37,3 +37,6 @@ for (const name of fs.readdirSync(dir).filter((f) => f.endsWith(".json"))) {
   }
 }
 console.log("place unit ok");
+
+for (const name of ["signs", "webcams"]) JSON.parse(fs.readFileSync(new URL(`../../places/levi/${name}.json`, import.meta.url), "utf8"));
+if (p.shortName !== "Levi") fail("short name");

@@ -4,6 +4,7 @@ import levi from "../../../places/levi/place.json" with { type: "json" };
 export interface Place {
   id: string;
   title: string;
+  shortName: string;
   defaultRoom: string;
   timeZone: string;
   core: { x: number; z: number };

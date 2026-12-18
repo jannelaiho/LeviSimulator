@@ -14,6 +14,7 @@ import { keyIndex, slotKey } from "../ui/wheelKeys";
 import { insideView, panAngle, type Webcam } from "./cams";
 import type { InteriorLayout } from "../interiors/layout";
 import { camFromPath, camPath } from "./names";
+import { place } from "../place";
 import "./webcams.css";
 
 export const AUTO_SECONDS = 20;
@@ -186,7 +187,7 @@ export class Webcams {
       this.d.rig.yaw = p.yaw;
       this.d.rig.snap();
     }
-    this.place.textContent = `Levi, ${c.name}`;
+    this.place.textContent = `${place.shortName}, ${c.name}`;
     this.name.textContent = c.name;
     this.list.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k === this.index)));
     history.replaceState(null, "", `${camPath(c.id)}${location.search}${location.hash}`);
@@ -198,7 +199,7 @@ export class Webcams {
     const url = `${location.origin}${camPath(c.id)}`;
     const btn = this.root.querySelector<HTMLButtonElement>("[data-w=share]")!;
     try {
-      if (TOUCH && navigator.share) return void (await navigator.share({ title: `Levi webcam: ${c.name}`, url }));
+      if (TOUCH && navigator.share) return void (await navigator.share({ title: `${place.shortName} webcam: ${c.name}`, url }));
       await navigator.clipboard.writeText(url);
       this.shared = url;
       btn.firstChild!.textContent = "Link copied ";

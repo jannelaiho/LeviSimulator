@@ -9,6 +9,7 @@ import { CutscenePlayer } from "./player";
 import { PROMOTION, SCENE_BY_ID, SCENES } from "./scenes";
 import { LISTEN_BITS } from "./listen";
 import { frameOf, type Scene } from "./script";
+import { freezeInput } from "../player/freezeInput";
 
 const NEAR = 6;
 const STILL = 1.5;
@@ -109,14 +110,7 @@ export default defineFeature("cutscene", {
     ctx.onTick("beforeStep", (t) => {
       if (!player.playing) return;
       const i = t.input;
-      i.forward = 0;
-      i.right = 0;
-      i.run = false;
-      i.jump = false;
-      i.jumpHeld = false;
-      i.jumpCharge = false;
-      i.jumpRelease = false;
-      i.aim = false;
+      freezeInput(i);
     });
 
     // the camera moves before the world reads it (sky dome, culling and chunk builds follow the camera)

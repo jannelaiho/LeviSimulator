@@ -14,6 +14,7 @@ import { PAD_R } from "./site";
 import { RemoteHelis } from "./remoteHelis";
 import { FlatRotor } from "./rotorSound";
 import { heliFromWire, heliToWire, type HeliWire } from "./wire";
+import { freezeInput } from "../player/freezeInput";
 
 export interface HeliFly {
   readonly flight: Flight | null;
@@ -235,14 +236,7 @@ export default defineFeature("heliFly", {
       stick.fwd = held ? held.fwd : i.forward;
       stick.turn = held ? held.turn : i.right;
       stick.lift = held ? held.lift : (c.down("Space") ? 1 : 0) - (c.down("ShiftLeft") || c.down("ShiftRight") ? 1 : 0);
-      i.forward = 0;
-      i.right = 0;
-      i.run = false;
-      i.jump = false;
-      i.jumpHeld = false;
-      i.jumpCharge = false;
-      i.jumpRelease = false;
-      i.aim = false;
+      freezeInput(i);
     });
 
     ctx.onTick("afterStep", (t) => {

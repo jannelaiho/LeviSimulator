@@ -14,7 +14,12 @@ if (place.id !== "levi" && place.workerName === "levi-simulator") {
   console.error("wranglerPlace: only Levi may use the Worker name levi-simulator; give this place its own workerName");
   process.exit(2);
 }
-const define = place.id === "levi" ? [] : ["--define", `__PLACE__:${JSON.stringify(place)}`];
+const webcams = path.join(root, "places", placeId, "webcams.json");
+if (place.id !== "levi" && !fs.existsSync(webcams)) {
+  console.error(`wranglerPlace: places/${placeId}/webcams.json is missing (the Worker's /cam link previews read it)`);
+  process.exit(2);
+}
+const define = place.id === "levi" ? [] : ["--define", `__PLACE__:${JSON.stringify(place)}`, "--alias", `../../../places/levi/webcams.json:${webcams}`];
 
 // every command but `preview` takes --name so none touches another place's Worker; only commands that bundle the Worker take --define (`wrangler preview` has none, so a preview always holds Levi)
 const [cmd, sub] = process.argv.slice(2);

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { rollWeight } from "./gameWeight";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { hideRig, mergeOrThrow, playerHeading, prep } from "./animalRig";
 import type { World } from "../types";
 import { lodFor, unseen, type Body, type BodyReact, type Ctx } from "./common";
 import type { PlayerHit } from "./fight";
@@ -117,20 +117,7 @@ interface BearMeshes {
   legs: THREE.Object3D[];
 }
 
-function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation): THREE.BufferGeometry {
-  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
-  const col = new THREE.Color(c);
-  const n = g.getAttribute("position").count;
-  const a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([col.r, col.g, col.b], i * 3);
-  g.setAttribute("color", new THREE.BufferAttribute(a, 3));
-  return g.index ? g.toNonIndexed() : g;
-}
-function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const m = mergeGeometries(gs, false);
-  if (!m) throw new Error("bear merge failed");
-  return m;
-}
+const merge = (gs: THREE.BufferGeometry[]): THREE.BufferGeometry => mergeOrThrow(gs, "bear");
 const FUR = 0x6b4a30,
   FUR_D = 0x4d3322,
   FUR_L = 0x8c6644,
@@ -276,11 +263,7 @@ function makeMeshes(): BearMeshes {
     hip.add(l);
     legs.push(l);
   }
-  root.traverse((o) => {
-    o.frustumCulled = false;
-    (o as THREE.Mesh).castShadow = false;
-  });
-  root.visible = false;
+  hideRig(root);
   return { root, hip, torso, head, legs };
 }
 
@@ -526,15 +509,7 @@ export class Bears {
 
   spawnNear(c: Ctx, dist = 30): Bear | null {
     for (const b of this.list) if (b.active) b.active = false;
-    let fx = -Math.sin(c.pyaw),
-      fz = -Math.cos(c.pyaw);
-    if (c.pmode === "drive") {
-      fx = c.px - c.cam.x;
-      fz = c.pz - c.cam.z;
-      const l = Math.hypot(fx, fz) || 1;
-      fx /= l;
-      fz /= l;
-    }
+    const [fx, fz] = playerHeading(c);
     const x = c.px + fx * dist,
       z = c.pz + fz * dist;
     const b = this.spawnAt(x, z, c.px, c.pz);

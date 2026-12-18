@@ -70,10 +70,14 @@ const VAN_R = 140;
 const CROWD_R = 70;
 const CROWD_SEE = 90;
 /** metres: skiers go fast and spawn far off, so their area is wider; the same kind of keeper and taker as the crowd */
-const SKI_R = 140;
+const SKI_R = 120;
 const SKI_SEE = 160;
 /** seconds a skier copy may go without a pose: skiers move too fast to leave standing */
-const SKI_STALE_S = 2.5;
+const SKI_STALE_S = 4;
+/** seconds a skier copy coasts on along its last heading and speed (slowing) when its poses stop, before it holds still */
+const SKI_COAST_S = 3;
+/** seconds a sender counts as able to send skiers after one of its messages carried one */
+const SKI_SENDER_S = 120;
 /** seconds between poses of one walker (they walk steadily, so half the rate of a fight lets twice as many through) */
 const CROWD_S = 0.4;
 /** seconds I keep sending an NPC after it stops qualifying, so the copies see it walk off instead of freezing */
@@ -151,6 +155,8 @@ interface Copy {
   slot: number;
   /** a walker copy stands in the crowd as this body, so my punches, snowballs and car find it */
   proxy: Body | null;
+  /** a skier copy's last pose (x, y, z, yaw, speed), for coasting on when the poses stop */
+  last: number[] | null;
 }
 
 interface VanCopy {
@@ -185,8 +191,12 @@ export class NpcShare {
   private beatT = 0;
   private picks: Pick[] = [];
   private heard = new Map<number, number>();
+  /** when each sender last sent a skier: an older client keeps an area but sends none, so it must not be ceded to */
+  private skiSenders = new Map<number, number>();
   /** x, z of each lower-id sharer heard lately and outdoors, refreshed every SEND_S (ceded() runs every frame) */
   private keepers: number[] = [];
+  /** the keepers that also send skiers */
+  private skiKeepers: number[] = [];
   /** x, z of each higher-id sharer heard lately and outdoors near me: the players I show my crowd to */
   private takers: number[] = [];
   private keepT = 0;
@@ -253,7 +263,7 @@ export class NpcShare {
 
   /** a lower-id sharer is within SKI_R of (x, z), so the piste skiers there are theirs */
   skiCeded(x: number, z: number): boolean {
-    return this.skiersOn && near(this.keepers, x, z, SKI_R);
+    return this.skiersOn && near(this.skiKeepers, x, z, SKI_R);
   }
 
   /** a lower-id sharer is within CROWD_R of (x, z), so the walkers there are theirs */
@@ -263,6 +273,7 @@ export class NpcShare {
 
   private findKeepers(): void {
     this.keepers.length = 0;
+    this.skiKeepers.length = 0;
     this.takers.length = 0;
     if (!this.on) return;
     const self = this.d.net.selfId;
@@ -277,13 +288,17 @@ export class NpcShare {
         continue;
       }
       // a keeper on a lift, in a car seat or inside spawns no moose, so it keeps no area then
-      if (id < self && keeps(s.mode)) this.keepers.push(s.x, s.z);
+      if (id < self && keeps(s.mode)) {
+        this.keepers.push(s.x, s.z);
+        if (now - (this.skiSenders.get(id) ?? -Infinity) < SKI_SENDER_S * 1000) this.skiKeepers.push(s.x, s.z);
+      }
     }
   }
 
   /** a new connection (another room, a reconnect): what this one heard and sent means nothing there */
   private reset(): void {
     this.heard.clear();
+    this.skiSenders.clear();
     this.owned.clear();
     this.taken.clear();
     this.takes.length = 0;
@@ -494,9 +509,10 @@ export class NpcShare {
     const t = this.takers;
     this.d.npcs.pisteSkiers.shareable((sk) => {
       if (Math.hypot(sk.x - px, sk.z - pz) > SKI_R || this.skiCeded(sk.x, sk.z)) return;
+      // every taker in the list is shown the whole area it cedes to me; the nearest only orders the entries
       let d = Infinity;
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - sk.x, t[i + 1] - sk.z));
-      if (d > SKI_SEE) return;
+      if (d > SKI_R + SKI_SEE) return;
       const o = this.owned.get(sk);
       if (o && o.t < CROWD_S - 0.05) {
         o.idle = 0;
@@ -609,10 +625,14 @@ export class NpcShare {
         const r = new RemotePlayer(MIRROR_ID0 + key, "", PLACEHOLDER);
         r.noTag = true;
         this.root.add(r.group);
-        c = { r, age: 0, kind, owner: id, slot: e[0] & 255, proxy: null };
+        c = { r, age: 0, kind, owner: id, slot: e[0] & 255, proxy: null, last: null };
         this.copies.set(key, c);
       }
       if (look) c.r.look = look;
+      if (kind === NPC_KIND.skier) {
+        this.skiSenders.set(id, performance.now());
+        c.last = [e[2] / 100, e[3] / 100, e[4] / 100, wireToYaw(e[5]), e[6] / 100];
+      }
       c.age = 0;
       c.kind = kind;
       const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier ? SKI : WALK, e[6], 0, e[7], 0, 0, 0, ""];
@@ -700,6 +720,30 @@ export class NpcShare {
     return false;
   }
 
+  /** a skier whose poses stopped (its keeper left, it fell, it left the area) glides on and slows, then holds */
+  private coast(c: Copy, now: number): void {
+    const l = c.last as number[];
+    const t = Math.min(c.age, SKI_COAST_S);
+    const dist = l[4] * (t - (t * t) / (2 * SKI_COAST_S));
+    const x = l[0] - Math.sin(l[3]) * dist,
+      z = l[2] - Math.cos(l[3]) * dist;
+    const ws: WireState = [
+      Math.round(x * 100),
+      Math.round(this.d.world.heightAt(x, z) * 100),
+      Math.round(z * 100),
+      yawToWire(l[3]),
+      SKI,
+      Math.round(l[4] * 100 * (1 - t / SKI_COAST_S)),
+      0,
+      F.grounded | F.hasSkis,
+      0,
+      0,
+      0,
+      "",
+    ];
+    c.r.push(sampleFrom(now, ws), now);
+  }
+
   private drawCopies(dt: number, hidden: boolean): void {
     const now = this.d.net.remotes.serverNow();
     this.batch.begin();
@@ -734,6 +778,7 @@ export class NpcShare {
         this.dropCopy(key, c);
         continue;
       }
+      if (c.last && c.age > 0.5 && c.age < SKI_STALE_S) this.coast(c, now);
       c.r.update(c.r.renderTime(now, dt), dt, this.time, this.d.world, this.sight.cam, this.batch, hidden);
     }
     this.batch.end();

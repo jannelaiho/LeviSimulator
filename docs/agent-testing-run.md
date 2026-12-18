@@ -27,7 +27,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
 
 **Quiet start for flow checks.** On software WebGL (a cloud container) `lib.mjs boot()` builds every world chunk first, which can stall the page past a click's timeout in an ad-hoc script. `startQuiet(page, { query, online })` starts a new trip instead with draws suppressed (only `shot()` frames and frames asked for with `window.__e2eDraw` are drawn), as `look.mjs` does through `suppressDraws(page)`. For two players in vehicles, `helpers/pair.mjs openVehiclePair({ kind })` returns `{ browser, A, B, close }`.
 
-**Voice and screen share.** `tools/run-e2e.sh --tests '^voice$' --turn` starts a local TURN relay (`tests/e2e/turn.mjs`, the `node-turn` package) and passes `VOICE_DEV_TURN` to the Worker, so the voice test checks signalling and media instead of skipping them. With it the three audio checks (mic chip, B hears A, speaking mark) still fail in a cloud container while signalling and video pass (issue 1074). `tests/e2e/turn.mjs [port]` runs the relay alone.
+**Voice and screen share.** `tools/run-e2e.sh --tests '^voice$' --turn` starts a local TURN relay (`tests/e2e/turn.mjs`, the `node-turn` package) and passes `VOICE_DEV_TURN` to the Worker, so the voice test checks signalling and media instead of skipping them. With it the whole voice test passes in a cloud container, audio checks included. `tests/e2e/turn.mjs [port]` runs the relay alone.
 
 **Job order.** Jobs run longest first from `node_modules/.cache/e2e-times.txt`; a fresh checkout falls back to the committed `tests/e2e/times-seed.txt`. Refresh it with `node tests/e2e/jobs.mjs seed > tests/e2e/times-seed.txt` after a full run.
 

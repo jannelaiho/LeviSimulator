@@ -34,7 +34,8 @@ export type HappeningKind =
   | "luggage"
   | "flight"
   | "lost"
-  | "stranded";
+  | "stranded"
+  | "wedding";
 
 export interface Happening {
   id: string;
@@ -90,6 +91,7 @@ const KINDS: HappeningKind[] = [
   "flight",
   "lost",
   "stranded",
+  "wedding",
 ];
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
@@ -399,6 +401,21 @@ export function dayPlan(day: number, P: Places): Happening[] {
       [q[0] - q[3] * 7, q[1] + q[2] * 7],
       g0,
       g0 + 3,
+      0,
+      true,
+    );
+  }
+  if (day >= 2 && r(day, "wedding") < 0.25 && !out.some((h) => h.kind === "lost" || h.kind === "stranded" || h.kind === "flight")) {
+    const w0 = 10 + Math.floor(r(day, "wedding", 1) * 16) * 0.5;
+    add(
+      "wedding",
+      "💒",
+      "Wedding without a cake",
+      "at a village hotel",
+      "the cake never arrived: fetch one from the shop and carry it carefully (E)",
+      P.hotels[Math.min(P.hotels.length - 1, Math.floor(r(day, "wedding", 3) * P.hotels.length))],
+      w0,
+      w0 + 4,
       0,
       true,
     );

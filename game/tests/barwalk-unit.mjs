@@ -436,6 +436,21 @@ const where = (l) =>
   );
   ok(lostOnFlightDay === 0, "the lost tourist never shares a day with the flight tourist or the stranded guide");
 
+  let weddings = 0,
+    weddingClash = 0,
+    weddingBad = 0;
+  for (let day = 1; day <= 120; day++) {
+    const plan = M.dayPlan(day, places);
+    for (const h of plan) {
+      if (h.kind !== "wedding") continue;
+      weddings++;
+      if (plan.some((q) => q.kind === "lost" || q.kind === "stranded" || q.kind === "flight")) weddingClash++;
+      if (!h.surprise || h.announce >= 0 || !places.hotels.some((p) => p[0] === h.x && p[1] === h.z)) weddingBad++;
+    }
+  }
+  ok(weddings > 0 && weddingBad === 0, `the wedding turns up on some days, unannounced and at a hotel (${weddings} in 120 days)`);
+  ok(weddingClash === 0, "the wedding never shares a day with the other errands that use the beacon");
+
   let cuts = 0,
     cutBad = 0,
     wallets = 0,

@@ -1,0 +1,45 @@
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export * from "./src/weddingCake/rules.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const WALK = 3;
+const RUN = 7.8;
+const trip = (metres, runSecs) => {
+  const secs = runSecs + (metres - runSecs * RUN) / WALK;
+  const cond = Math.max(0, 100 - runSecs * M.wobbleRate(RUN));
+  return { secs, cond, eur: M.payout(cond, secs, metres, 0) };
+};
+
+ok(M.wobbleRate(WALK) === 0 && M.wobbleRate(RUN) > 0, "walking is safe for the cake and sprinting is not");
+const walk = trip(150, 0);
+const mixed = trip(150, 8);
+const wreck = trip(150, 16);
+ok(walk.cond === 100 && walk.eur >= 60, `a careful walk delivers a perfect cake and pays well (${walk.eur})`);
+ok(mixed.eur >= walk.eur, `a short burst of running pays at least as much as walking (${mixed.eur} vs ${walk.eur})`);
+ok(wreck.cond === 0, "sprinting the whole way ruins the cake");
+ok(M.payout(0, 20, 150, 1) < mixed.eur, "a ruined cake pays less than any delivered one");
+ok(M.payout(100, 10, 150, 0) <= M.BASE + M.COND_PAY + M.PUNCT_PAY, "the payout never exceeds its parts");
+ok(M.payout(100, 1000, 150, 5) >= M.BASE / 2, "the payout has a floor");
+ok(M.punctuality(0, 150) === 1 && M.punctuality(1000, 150) === 0, "punctuality is clamped between 0 and 1");
+ok(M.grade(100) !== M.grade(60) && M.grade(60) !== M.grade(10), "the cake has three grades");
+ok(M.LINES.done(60, 100).includes("60"), "the thank-you line names the payout");
+
+process.exit(bad ? 1 : 0);

@@ -125,6 +125,7 @@ const ALERTS: Partial<Record<HappeningKind, { title: string; text: string; at: b
   luggage: { title: "Your bag has turned up", text: "Kittilä airport called: the lost-luggage desk has it", at: true, only: bagMissing },
   lost: { title: "Lost tourist", text: "Somebody on the main road cannot find their hotel", at: true },
   stranded: { title: "Broken-down snowmobile", text: "A guide is stuck beside the main road and needs a spare part", at: true },
+  wedding: { title: "Wedding without a cake", text: "A hotel wedding is waiting for a cake that never arrived", at: true },
   flight: { title: "Tourist about to miss a flight", text: "Somebody at the bus stop needs a lift to the airport, fast", at: true },
 };
 const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"];
@@ -540,7 +541,7 @@ export class EventSystem {
       const drawnStar = star === STAR_COMING || star === STAR_HERE;
       const px = drawnStar ? o2[0] : pos[0],
         pz = drawnStar ? o2[1] : pos[1];
-      if ((live || soon) && isDestination(h.kind) && star !== STAR_AWAY && !(h.kind === "husky" && doneEncounters.has(h.id))) {
+      if ((live || soon) && isDestination(h.kind) && star !== STAR_AWAY && !((h.kind === "husky" || h.kind === "wedding") && doneEncounters.has(h.id))) {
         eventMarkers.push({ x: px, z: pz, icon: h.icon, label: `${live ? "" : mmToClock(h.start) + " "}${h.title}`, active: live, kind: "event" });
         const gy = w.heightAt(px, pz);
         this.beacons.add(px, gy, pz, h.icon, "event", cam, live);

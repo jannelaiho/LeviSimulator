@@ -122,9 +122,11 @@ function chaikin(pts: Pt[], iters: number): Pt[] {
   return a;
 }
 
-function build(f: WorldFeatures): XcNet {
-  const trails: XcTrail[] = [];
-  let total = 0;
+type PointOut = { x: number; z: number; tx: number; tz: number };
+type PointAt = (ti: number, s: number, o: PointOut) => PointOut;
+type At = (x: number, z: number, out: XcHit, margin?: number) => XcHit | null;
+
+function nordicRuns(f: WorldFeatures): { id: string; name: string; points: Pt[] }[] {
   const raw = f.pistes.filter((p) => p.type === "nordic" && !p.area && p.points.length >= 2);
   const runs: { id: string; name: string; points: Pt[] }[] = [];
   for (const p of raw) {
@@ -140,7 +142,12 @@ function build(f: WorldFeatures): XcNet {
     }
     flush();
   }
-  const obs = xcObstacles(f);
+  return runs;
+}
+
+function buildTrails(runs: { id: string; name: string; points: Pt[] }[], obs: Obstacles): { trails: XcTrail[]; total: number } {
+  const trails: XcTrail[] = [];
+  let total = 0;
   for (const p of runs) {
     const sm = chaikin(p.points, 3);
     const r0 = resampleTrail(sm);
@@ -169,7 +176,10 @@ function build(f: WorldFeatures): XcNet {
       total += acc;
     });
   }
+  return { trails, total };
+}
 
+function makeAt(trails: XcTrail[]): At {
   const half = 6000;
   const dim = Math.ceil((half * 2) / CELL);
   const cells = new Map<number, number[]>();
@@ -191,7 +201,7 @@ function build(f: WorldFeatures): XcNet {
     }
   });
 
-  const at = (x: number, z: number, out: XcHit, margin = 1.5): XcHit | null => {
+  return (x: number, z: number, out: XcHit, margin = 1.5): XcHit | null => {
     const l = cells.get(ci(z) * dim + ci(x));
     if (!l) return null;
     let best = -1,
@@ -274,8 +284,10 @@ function build(f: WorldFeatures): XcNet {
     else out.lane = 3;
     return out;
   };
+}
 
-  const pointAt = (ti: number, s: number, o: { x: number; z: number; tx: number; tz: number }) => {
+function makePointAt(trails: XcTrail[]): PointAt {
+  return (ti, s, o) => {
     const t = trails[ti];
     const c = t.cum;
     s = s < 0 ? 0 : s > t.len ? t.len : s;
@@ -297,7 +309,9 @@ function build(f: WorldFeatures): XcNet {
     o.tz = dz / dl;
     return o;
   };
+}
 
+function pickCourse(trails: XcTrail[], obs: Obstacles, pointAt: PointAt): XcCourse | null {
   let course: XcCourse | null = null;
   let ci0 = trails.findIndex((t) => /kuntorata|valaist/i.test(t.name));
   if (ci0 < 0) {
@@ -333,7 +347,11 @@ function build(f: WorldFeatures): XcNet {
     pointAt(ci0, s0 + dir * out, P);
     course = { trail: ci0, dir, s0, out, gates, start: { x: sx, z: sz, yaw: Math.atan2(-stx, -stz) }, turn: { x: P.x, z: P.z } };
   }
-  const coursePoint = (d: number, o: { x: number; z: number; tx: number; tz: number }) => {
+  return course;
+}
+
+function makeCoursePoint(course: XcCourse | null, pointAt: PointAt): (d: number, o: PointOut) => PointOut {
+  return (d, o) => {
     if (!course) {
       o.x = o.z = o.tx = 0;
       o.tz = 1;
@@ -347,7 +365,9 @@ function build(f: WorldFeatures): XcNet {
     o.tz *= k;
     return o;
   };
+}
 
+function placeKota(course: XcCourse | null, obs: Obstacles, at: At): XcNet["kota"] {
   let kota: XcNet["kota"] = null;
   if (course) {
     const { x, z, yaw } = course.start;
@@ -370,6 +390,10 @@ function build(f: WorldFeatures): XcNet {
           }
     }
   }
+  return kota;
+}
+
+function placeBoards(trails: XcTrail[], course: XcCourse | null, obs: Obstacles): XcNet["boards"] {
   const boards: XcNet["boards"] = [];
   if (course) {
     const { x, z, yaw } = course.start;
@@ -399,7 +423,19 @@ function build(f: WorldFeatures): XcNet {
     if (obs && !obs.spotClear(bx, bz, 1)) continue;
     boards.push({ x: bx, z: bz, yaw: Math.atan2(h.tx, h.tz) });
   }
+  return boards;
+}
 
+function build(f: WorldFeatures): XcNet {
+  const runs = nordicRuns(f);
+  const obs = xcObstacles(f);
+  const { trails, total } = buildTrails(runs, obs);
+  const at = makeAt(trails);
+  const pointAt = makePointAt(trails);
+  const course = pickCourse(trails, obs, pointAt);
+  const coursePoint = makeCoursePoint(course, pointAt);
+  const kota = placeKota(course, obs, at);
+  const boards = placeBoards(trails, course, obs);
   return { trails, total, at, pointAt, course, coursePoint, kota, boards };
 }
 

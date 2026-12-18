@@ -973,7 +973,7 @@ export class Town {
           p0z = az + uz * s0,
           p1x = ax + ux * s1,
           p1z = az + uz * s1;
-        const n = Math.max(1, Math.ceil((s1 - s0) / 4));
+        const n = Math.max(2, Math.ceil((s1 - s0) / 4));
         let prev: [number, number, number][] | null = null;
         for (let k = 0; k <= n; k++) {
           const u = k / n;

@@ -309,12 +309,8 @@ function plunge(s: SimState, w: SimWorld, L: LakeInfo, x: number, z: number, r: 
   toast(s, line, "bad");
 }
 
-export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
-  const f = w.features;
-  if (!f.lakes?.length && !s.ice) return;
+function tickWet(s: SimState, dt: number): void {
   const p = s.player;
-  const st = s.stats;
-
   if (s.ice && s.ice.wet > 0) {
     const ice = s.ice;
     if (p.mode === "inside") {
@@ -337,6 +333,75 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
       }
     }
   }
+}
+
+function tickSkim(s: SimState, w: SimWorld, L: LakeInfo, x: number, z: number, hole: IceHole | null, S: IceSample, need: number, dt: number): boolean {
+  const p = s.player;
+  const st = s.stats;
+  const ice = iceOf(s);
+  if (ice.skim) {
+    const sk = ice.skim;
+    sk.t += dt;
+    sk.dist += Math.hypot(x - sk.lastX, z - sk.lastZ);
+    const sp = p.speed;
+    if (p.mode !== "ski") ice.skim = null;
+    else if (S.t >= need && !hole) {
+      ice.skim = null;
+      if (sk.dist > 3) {
+        st.fun += 12 + Math.min(20, sk.dist);
+        toast(s, `WATER SKIMMING! ${Math.round(sk.dist)} m across open water and you're still dry. Somewhere, a terrace full of people goes wild.`, "good");
+      }
+    } else {
+      const k = Math.exp(-0.35 * dt);
+      p.vx *= k;
+      p.vz *= k;
+      if (sk.dist - sk.lead > 2.2) {
+        sk.lead = sk.dist;
+        if (!hole) addHole(s, x, z, 1.4, L.lake.level, "lead");
+      }
+      sk.lastX = x;
+      sk.lastZ = z;
+      if (sp < SKIM_SPEED * 0.6) {
+        plunge(s, w, L, x, z, 1.7, false, "Your skim runs out of speed. Physics catches up. SPLASH. Welcome to the avanto.", holeAt(ice, x, z, 0));
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+function tickStress(s: SimState, x: number, z: number, vehicle: boolean, S: IceSample, need: number, dt: number): void {
+  const p = s.player;
+  const ice = iceOf(s);
+  if (ice.grace && ice.grace > 0) {
+    ice.grace -= dt;
+    ice.stress = 0;
+  } else if (S.t < need) {
+    const short = (need - S.t) / need;
+    const fast = p.mode === "ski" ? 1 + p.speed * 0.5 : 1;
+    ice.stress += (0.08 + 0.6 * short) * fast * dt;
+    ice.crackCd -= dt;
+    if (ice.crackCd <= 0) {
+      ice.crackSeq++;
+      ice.crackX = x;
+      ice.crackZ = z;
+      ice.crackHard = clamp(ice.stress, 0, 1);
+      ice.crackCd = (0.18 + rand(s) * 0.4) / (0.6 + ice.stress);
+      if (ice.warned === 0 && ice.stress > 0.12) warn(s, vehicle, S.why);
+      else if (ice.warned === 1 && ice.stress > 0.6) warn(s, vehicle, S.why);
+    }
+  } else {
+    ice.stress = Math.max(0, ice.stress - 0.45 * dt);
+    if (ice.stress <= 0) ice.warned = 0;
+  }
+}
+
+export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
+  const f = w.features;
+  if (!f.lakes?.length && !s.ice) return;
+  const p = s.player;
+
+  if (s.ice && s.ice.wet > 0) tickWet(s, dt);
 
   if (!f.lakes?.length || s.blackout) return;
   const ice = iceOf(s);
@@ -401,34 +466,7 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
   ice.need = need;
   const hole = holeAt(ice, x, z, vehicle ? 0.8 : 0.35);
 
-  if (ice.skim) {
-    const sk = ice.skim;
-    sk.t += dt;
-    sk.dist += Math.hypot(x - sk.lastX, z - sk.lastZ);
-    const sp = p.speed;
-    if (p.mode !== "ski") ice.skim = null;
-    else if (S.t >= need && !hole) {
-      ice.skim = null;
-      if (sk.dist > 3) {
-        st.fun += 12 + Math.min(20, sk.dist);
-        toast(s, `WATER SKIMMING! ${Math.round(sk.dist)} m across open water and you're still dry. Somewhere, a terrace full of people goes wild.`, "good");
-      }
-    } else {
-      const k = Math.exp(-0.35 * dt);
-      p.vx *= k;
-      p.vz *= k;
-      if (sk.dist - sk.lead > 2.2) {
-        sk.lead = sk.dist;
-        if (!hole) addHole(s, x, z, 1.4, L.lake.level, "lead");
-      }
-      sk.lastX = x;
-      sk.lastZ = z;
-      if (sp < SKIM_SPEED * 0.6) {
-        plunge(s, w, L, x, z, 1.7, false, "Your skim runs out of speed. Physics catches up. SPLASH. Welcome to the avanto.", holeAt(ice, x, z, 0));
-      }
-      return;
-    }
-  }
+  if (ice.skim && tickSkim(s, w, L, x, z, hole, S, need, dt)) return;
 
   if (hole) {
     if (p.mode === "ski" && p.speed >= SKIM_SPEED) return startSkim(s, x, z);
@@ -449,27 +487,7 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
     return;
   }
 
-  if (ice.grace && ice.grace > 0) {
-    ice.grace -= dt;
-    ice.stress = 0;
-  } else if (S.t < need) {
-    const short = (need - S.t) / need;
-    const fast = p.mode === "ski" ? 1 + p.speed * 0.5 : 1;
-    ice.stress += (0.08 + 0.6 * short) * fast * dt;
-    ice.crackCd -= dt;
-    if (ice.crackCd <= 0) {
-      ice.crackSeq++;
-      ice.crackX = x;
-      ice.crackZ = z;
-      ice.crackHard = clamp(ice.stress, 0, 1);
-      ice.crackCd = (0.18 + rand(s) * 0.4) / (0.6 + ice.stress);
-      if (ice.warned === 0 && ice.stress > 0.12) warn(s, vehicle, S.why);
-      else if (ice.warned === 1 && ice.stress > 0.6) warn(s, vehicle, S.why);
-    }
-  } else {
-    ice.stress = Math.max(0, ice.stress - 0.45 * dt);
-    if (ice.stress <= 0) ice.warned = 0;
-  }
+  tickStress(s, x, z, vehicle, S, need, dt);
 
   if (ice.stress >= 1) {
     if (p.mode === "ski" && p.speed >= SKIM_SPEED) return startSkim(s, x, z);

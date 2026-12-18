@@ -76,7 +76,7 @@ export default defineFeature(
 
       const lay = (): void => {
         const f = ctx.world.features;
-        // the lake nearest the player that has room: only one course exists per room day, and every client picks alike
+        // the first lake with room, starting at the fishing camp: every client picks alike
         // because the choice depends on the world only, never on where anybody stands
         const lakes = iceField(f).lakes.filter((L) => L.lake.kind !== "river" && L.lake.area > 4000);
         sl.course = null;

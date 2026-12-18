@@ -44,7 +44,8 @@ export default defineFeature("whiteout", {
     let lastMinute = -1;
     let lastState: ReturnType<typeof ctx.state> | null = null;
     let k = 0;
-    const base = { snow: 0, wx: 0, wz: 0 };
+    let stale = false;
+    const base = { snow: 0, cloud: 0, wx: 0, wz: 0 };
     let stage: Stage | null = null;
     let jobId = "";
     const fam = { x: 0, z: 0 };
@@ -86,6 +87,7 @@ export default defineFeature("whiteout", {
     const say = (text: string, y: number) => ctx.npcs.bubbles.say(text, at.set(fam.x, y + 2.1, fam.z), { who: "Family" });
     const releaseWeather = () => {
       delete weather.force.snow;
+      delete weather.force.cloud;
       delete weather.force.windX;
       delete weather.force.windZ;
     };
@@ -99,6 +101,7 @@ export default defineFeature("whiteout", {
         forced = null;
         lastMinute = -1;
         k = 0;
+        stale = true;
         releaseWeather();
       }
       const minute = Math.floor(s.time);
@@ -116,15 +119,18 @@ export default defineFeature("whiteout", {
         shout = 0;
       }
       if (stage === "search" && !h) close(jobId);
-      const wasOn = k > 0;
-      k = ramp(k, !!h || stage !== null, f.dt);
-      if (k === 0) {
+      if (k === 0 && !stale) {
         base.snow = weather.snow;
+        base.cloud = weather.cloud;
         base.wx = weather.windX;
         base.wz = weather.windZ;
       }
+      stale = false;
+      const wasOn = k > 0;
+      k = ramp(k, !!h || stage !== null, f.dt);
       if (k > 0) {
         weather.force.snow = base.snow + (1 - base.snow) * k;
+        weather.force.cloud = base.cloud + (1 - base.cloud) * k;
         weather.force.windX = base.wx + (WIND[0] - base.wx) * k;
         weather.force.windZ = base.wz + (WIND[1] - base.wz) * k;
       } else if (wasOn) {

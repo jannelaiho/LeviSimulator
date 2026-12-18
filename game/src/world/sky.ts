@@ -15,10 +15,10 @@ const NIGHT = {
   zenith: new THREE.Color("#02050f"),
   horizon: new THREE.Color("#0c1830"),
   hemiSky: new THREE.Color("#3a60a0"),
-  hemiGround: new THREE.Color("#2f4670"),
-  hemiI: 1.05,
-  dir: new THREE.Color("#9fb6ff"),
-  dirI: 1.35,
+  hemiGround: new THREE.Color("#3a5688"),
+  hemiI: 1.25,
+  dir: new THREE.Color("#a8bdff"),
+  dirI: 1.5,
   fogFar: 2600,
 };
 const TWILIGHT = {
@@ -60,6 +60,7 @@ const MID_NIGHT = new THREE.Color("#081232");
 const MID_TWI = new THREE.Color("#6a88b6");
 const GLOW_AM = new THREE.Color("#f0d2a8");
 const GLOW_PM = new THREE.Color("#f6e6b8");
+const GLOW_DUSK = new THREE.Color("#f2967c");
 // Cloud tops catch the light of whatever lights the sky: moon, low winter sun, high sun.
 const CLOUD_LIT_NIGHT = new THREE.Color("#2c4068");
 const CLOUD_LIT_TWI = new THREE.Color("#f0c8b0");
@@ -295,17 +296,20 @@ export class Sky {
     const h = ((hours % 24) + 24) % 24;
     // Twilight is the sun between 13 and 3 degrees below the horizon, whatever the season's day length.
     const dh0 = ((((h - (weather.sunNoon ?? 12) + 12) % 24) + 24) % 24) - 12;
-    const x = (sunAltAz(place.latitude, weather.sunElev ?? -0.03, dh0, _pos).alt / DEG + 13) / 10;
+    const sunDeg = sunAltAz(place.latitude, weather.sunElev ?? -0.03, dh0, _pos).alt / DEG;
+    const x = (sunDeg + 13) / 10;
     const t = THREE.MathUtils.smoothstep(Math.min(Math.max(x, 0), 1), 0, 1);
     this.twilight = t;
     const u = this.domeMat.uniforms;
     (u.uZenith.value as THREE.Color).copy(NIGHT.zenith).lerp(TWILIGHT.zenith, t);
     (u.uHorizon.value as THREE.Color).copy(NIGHT.horizon).lerp(TWILIGHT.horizon, t);
-    u.uGlowAmt.value = t * 0.9;
+    u.uGlowAmt.value = t * 0.9 + 0.4 * (1 - THREE.MathUtils.smoothstep(Math.abs(sunDeg + 2), 0, 8));
     u.uMoonAmt.value = 1 - 0.6 * t;
     (u.uMid.value as THREE.Color).copy(MID_NIGHT).lerp(MID_TWI, t);
-    if (quality.spec.styleLight) (u.uGlow.value as THREE.Color).copy(GLOW_AM).lerp(GLOW_PM, THREE.MathUtils.smoothstep(h, 10.5, 13.5));
-    else (u.uGlow.value as THREE.Color).set("#f0aa98");
+    if (quality.spec.styleLight) {
+      (u.uGlow.value as THREE.Color).copy(GLOW_AM).lerp(GLOW_PM, THREE.MathUtils.smoothstep(h, 10.5, 13.5));
+      (u.uGlow.value as THREE.Color).lerp(GLOW_DUSK, 1 - THREE.MathUtils.smoothstep(sunDeg, 0, 12));
+    } else (u.uGlow.value as THREE.Color).set("#f0aa98");
     u.uPaint.value = quality.spec.styleLight ? 1 : 0;
     u.uRidge.value = (1 - 0.75 * weather.cloud) * (0.35 + 0.65 * weather.visibility);
     const cl = weather.cloud;

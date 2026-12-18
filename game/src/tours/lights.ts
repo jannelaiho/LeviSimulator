@@ -1,7 +1,3 @@
-/**
- * Real light sources for the safari base (world/lights.ts LightPool: the nearest few are lit): a lantern
- * on a post at each yard, and the fire at the lean-to. Added to the world's light list.
- */
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { LightSource } from "../world/lights";

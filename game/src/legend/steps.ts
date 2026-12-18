@@ -1,22 +1,13 @@
-/**
- * Middle steps of the later Local Legend arcs. They are ordinary quests the giver offers on their own, written so a
- * lone player can always finish them (the arcs' older middle steps lean on friends or on the weather), and
- * legend.feature.ts adds them only when the flag is on.
- */
 import { GIVERS, type GiverId, type Pt2, type QCtx, type QuestDef, type QuestExtra, type QuestRun, type Target } from "../quests/defs";
 
 const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
 const giverT = (c: QCtx, id: GiverId, icon: string): Target => ({ ...c.giver(id), label: `Talk to ${GIVERS[id].name}`, icon });
 
-/** metres from the summit that count as having seen the view */
 const SUMMIT_R = 40;
-/** seconds Veikko's model has to hold still, and metres from him the model may stand */
 const POSE_S = 12;
 const POSE_R = 10;
-/** fence posts Jouni wants checked, and metres from one that count as checking it */
 const POSTS = 3;
 const POST_R = 6;
-/** metres of travel Raimo wants to see */
 const RIDE_M = 400;
 
 export function ringSpot(c: QCtx, giver: GiverId, a0: number, frac: number, i: number, rMin: number, rSpan: number, dy: number): Pt2 {
@@ -161,7 +152,6 @@ const fenceCheck: QuestDef = {
   done: "The fence has been seen by a stranger. Jouni says it is the most attention it has had in years.",
 };
 
-/** Whether the player is on skis or in a snow vehicle: the ways Raimo's guests travel. */
 function onSnow(c: QCtx): boolean {
   const p = c.s.player;
   if (p.mode === "ski") return !p.butt;

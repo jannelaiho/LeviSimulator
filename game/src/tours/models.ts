@@ -1,8 +1,3 @@
-/**
- * Procedural models for the safari base: sled dog, dog sled, reindeer sleigh, cargo sled, kennel, kota,
- * snowmobile shelter, booking kiosk, trail stakes, fences, signs. Vertex-coloured, real sizes, every model faces -z
- * with its origin on the ground. No external assets.
- */
 import * as THREE from "three";
 import { REKI, SLED, SLEIGH } from "./dims";
 import { box, C, cyl, deform, sphere, type Part } from "../world/mesh";
@@ -31,10 +26,6 @@ function pole(ax: number, ay: number, az: number, bx: number, by: number, bz: nu
 
 export const DOG_LEG = { x: 0.075, y: 0.4, zf: -0.2, zh: 0.22, len: 0.4, r: 0.034 };
 
-/**
- * Alaskan-husky type sled dog, ~58 cm at the shoulder: grey saddle, pale chest / mask / legs, pricked ears, curled
- * tail, a coloured X-back harness. Legs are separate (legGeo), so it can trot, gallop, sit and lie down.
- */
 export function huskyGeo(): THREE.BufferGeometry {
   const G = C("#6f7278"),
     D = C("#3c3e44"),
@@ -184,10 +175,6 @@ export function stakeGeo(): THREE.BufferGeometry {
   ]);
 }
 
-/**
- * Kota: a six-sided log hut with a steep roof and a smoke cap, ~5 m across. The door faces -z. The window glass is
- * a separate unlit mesh (kotaGlowGeo) so it shines at night.
- */
 export function kotaGeo(): THREE.BufferGeometry {
   const R = 2.5,
     H = 1.7;

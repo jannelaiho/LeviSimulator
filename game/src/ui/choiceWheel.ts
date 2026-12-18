@@ -1,14 +1,3 @@
-/**
- * The choice wheel: conversations, counters, desks and machines as a radial wheel over the game, opened with a tap
- * of E and open until a choice ends it or the player leaves. It shows choices; what a choice does is the caller's
- * business (onPick pushes the commands). It knows nothing of game state: main.ts puts the
- * speaker's line on the prompt line and hands the wallet in through tick().
- *
- * Long lists (more than ten) become a ring of groups first, by each choice's `group` (src/ui/choiceLayout.ts). A
- * counter (`stay`) stays open after a purchase, on the same ring, so you can buy again. Keys: see choiceKey().
- * Touch: the wheel stretches into a wide ellipse on a landscape phone; tap a slot (or slide to it), tap the middle
- * to go back, × leaves.
- */
 import { RadialWheel, type WheelGeometry, type WheelSlot } from "./radialWheel";
 import { choiceKey, layoutChoices, stepSlot } from "./choiceLayout";
 import { keysHint, type WheelNode } from "./wheelKeys";
@@ -98,7 +87,6 @@ export class ChoiceWheel {
   private grp: string | null = null;
   private ring: Ring[] = [];
   private shownIds: string[] = [];
-  /** the highlight came from the keys (E chooses only that; a hovering mouse must not buy anything with E) */
   private keyed = false;
   private dirty = false;
   private money = Number.NaN;
@@ -173,7 +161,6 @@ export class ChoiceWheel {
     }
   }
 
-  /** A key while open. Always true: the open wheel takes every key (number keys never leak into the game). */
   key(code: string): boolean {
     const s = this.spec;
     if (!s) return false;

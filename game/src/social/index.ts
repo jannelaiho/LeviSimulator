@@ -1,25 +1,3 @@
-/**
- * "Do it together": nudges players who are online at the same time towards each other.
- *
- *   suggestions   one understated HUD line ("Kalle is at Hullu Poro · U go · K skip") built from real state:
- *                 the other players' mode / interior / activity, happenings, time of day. Long cooldowns, so
- *                 it never spams (one line every few minutes at most, each idea only once in a while).
- *   invitations   a player invites one player / everyone to an activity (server-validated "v" / "y" messages,
- *                 src/net/protocol.ts); the invitee gets the same line with accept / decline. Accepting points
- *                 the events arrow + a cyan beacon at the meeting point (EventSystem.socialTarget).
- *   phone         WhatsSnow shows a "Together" list: what everyone is doing, Go (arrow) / Invite buttons.
- *
- * Silent in single player / with nobody else online (NPC invitations live elsewhere).
- *
- * API for activities (keep it tiny):
- *   social.offer(act, x, z, interior?, { label, need, to })   invite now (to = player id, 0 / omitted = everyone)
- *   social.propose(act, x, z, interior?, opts)                 ask the local player first ("invite the others? U")
- *   social.addHint(fn)                                         extra text / score for a suggestion about a player,
- *                                                              e.g. "a shot ski needs 4" for someone in a bar
- *   social.addPlace(fn)                                        what to invite to from where the player is, before the
- *                                                              built-in places (any = also a plain "come here")
- * main.ts: construct after the phone; onKey() in controls.onPress; update() every frame.
- */
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
 import { driveOf, taxiFee } from "../sim/vehicle";
@@ -36,7 +14,6 @@ import { audio } from "../audio";
 import type { Meetup, MeetDest } from "./meetup";
 import { BEAM_FEE } from "./meetup";
 
-/** Activities on the wire (any [a-z]{2,12} is accepted; unknown ones show as a generic meet-up). */
 export const ACTS: Record<string, { icon: string; name: string; follow?: boolean }> = {
   meet: { icon: "📍", name: "meet up" },
   shotski: { icon: "🥃", name: "a shot ski" },
@@ -54,7 +31,6 @@ export const ACTS: Record<string, { icon: string; name: string; follow?: boolean
   dance: { icon: "🪩", name: "dancing" },
 };
 
-/** What a remote player is up to (as far as their wire state tells). */
 export interface Doing {
   id: number;
   nick: string;
@@ -102,13 +78,7 @@ export interface SocialOptions {
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
   spots?: () => { act: string; x: number; z: number; r: number; label: string; title: string }[];
-  /** a minigame has the keyboard (don't nag) */
   busy?: () => boolean;
-  /**
-   * Another part of the game uses this key here right now (B brushes the car you stand at, K is the car radio): a
-   * meet-up line then leaves the key alone, because it can appear at any moment, unasked, while the player is using
-   * it. Other lines keep K as they always had it, so an invite at the wheel can still be declined or muted.
-   */
   keyBusy?: (code: string) => boolean;
   closePhone?: () => void;
   activity?: (s: SimState) => { act: string; open: boolean } | null;
@@ -255,10 +225,6 @@ export class SocialSystem {
     return this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
   }
 
-  /**
-   * Invite everyone (or opts.to) to `act` at x/z (metres; interior = the venue's interior id, then x/z should be its
-   * door). False when offline / nobody else is here / rate-limited (a toast says why for the latter).
-   */
   offer(act: string, x: number, z: number, interior = "", opts: SocialOffer = {}): boolean {
     if (!this.others) return false;
     const a0 = /^[a-z]{2,12}$/.test(act) ? act : "meet";

@@ -1,8 +1,3 @@
-/**
- * Quest data: the quest givers and every quest (solo + co-op). Solo quest logic lives here as small
- * per-quest tick functions over SimState + a few per-frame observations (QCtx) that QuestSystem works
- * out once per frame (drinks bought, flips landed, crashes, ice dips…). Co-op logic: coop.ts.
- */
 import { hourOfDay, type SimState } from "../sim";
 import { rand } from "../sim/state";
 import type { Outfit } from "../npc/look";
@@ -93,7 +88,6 @@ export const GIVERS: Record<GiverId, GiverDef> = {
 export interface QuestRun {
   id: string;
   step: number;
-  /** counter (metres, drinks…) */
   n: number;
   t: number;
   x: number;
@@ -132,7 +126,6 @@ export interface QCtx {
   places: QuestPlaces;
   giver(id: GiverId): Pt2;
   drinks: number;
-  /** metres moved this frame (0 on teleports) */
   moved: number;
   crashed: boolean;
   landed: number;
@@ -185,7 +178,6 @@ export interface QuestDef {
   progress?(r: QuestRun, c: QCtx): string;
   onTurnIn?(r: QuestRun, c: QCtx): string;
   blocked?(c: QCtx): string | null;
-  /** Offered only while a story (QuestSystem.story) opens it for this player, never on its own. */
   story?: true;
   done: string;
 }
@@ -807,7 +799,6 @@ function isOn(s: SimState, kind: string): boolean {
 
 export const QUEST_BY_ID = new Map(QUESTS.map((q) => [q.id, q]));
 
-/** Adds quests that a feature owns, so a feature that is off ships none of its quest data. */
 export function addQuests(defs: readonly QuestDef[]): void {
   for (const d of defs) {
     if (QUEST_BY_ID.has(d.id)) continue;

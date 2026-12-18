@@ -1,17 +1,4 @@
-/**
- * One key per visible slot, for the radial wheels, the choice wheel and the phone home screen.
- *
- *   slotKey(i)        the key label of entry i: "1".."9", then "0" for the 10th; past ten a letter from `letters` (or "")
- *   keyIndex(code)    the inverse for a KeyboardEvent.code: Digit1 → 0 … Digit9 → 8, Digit0 → 9, letters → 10+
- *   stepSlot(...)     arrows / WASD: the next selectable slot round the ring, skipping disabled ones
- *   layoutWheel(...)  a wheel with more than FLAT_MAX entries becomes a ring of groups (each at most RING_MAX
- *                     entries), so any entry is at most two key presses away; FLAT_MAX or fewer stays one flat ring.
- *
- * Pure (no DOM): tests/wheelkeys-unit.mjs runs it in Node.
- */
-
 export const FLAT_MAX = 10;
-/** a ring in a grouped wheel never shows more than this */
 export const RING_MAX = 9;
 
 export function slotKey(i: number, letters = ""): string {
@@ -59,11 +46,6 @@ export function stepSlot(disabled: readonly boolean[], from: number, d: 1 | -1):
   return -1;
 }
 
-/**
- * Enter / E on an open wheel: whether the key chooses the highlighted slot. Enter takes any highlight; E only one
- * made with the arrows / WASD, because a locked mouse highlights a slot at the slightest movement and E is pressed
- * out of habit (to interact, or to leave a counter).
- */
 export function confirmsHighlight(code: string, o: { highlighted: boolean; keyHighlighted: boolean }): boolean {
   if (code === "Enter" || code === "NumpadEnter") return o.highlighted;
   return code === "KeyE" && o.keyHighlighted;

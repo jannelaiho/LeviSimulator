@@ -1,23 +1,3 @@
-/**
- * Shared, DOM-free rules for proximity voice chat: used by the client (src/voice) AND the worker
- * (worker/voice.ts), and unit-tested in Node (tests/voice-unit.mjs).
- *
- * Privacy model: media only ever flows through TURN relays (RTCPeerConnection iceTransportPolicy "relay"), and
- * every SDP that crosses the wire passes filterSdp() on the sender, again on the server and again on the receiver:
- * only `typ relay` candidates survive, their related address (raddr = the sender's public IP!) is blanked, and the
- * c= / o= / a=rtcp lines carry no address. No trickle ICE: candidates only travel inside the (filtered) SDP.
- *
- * Wire (client -> server):
- *   ["a", on]                 voice on (1) / off (0). Off = the server drops every pair and refuses signalling.
- *   ["i"]                     ask for short-lived TURN credentials (voice must be on)
- *   ["d", to, kind, sdp]      signalling to player `to`: kind "o" offer, "a" answer, "b" bye, "r" please restart ICE
- * Server -> client:
- *   ["A", id, on]             player id turned voice on / off (sent to everyone; the joiner gets the current list)
- *   ["I", ok, iceServers|reason, ttlS]   credentials (ok = 1) or why not (ok = 0: "unavailable" | "resting" | "rate" | "off")
- *   ["D", from, kind, sdp]    relayed signalling (only between two voice-on players near each other)
- * Old clients ignore A / I / D; old servers strike a / i / d (harmless) and never answer "I": voice says unavailable.
- */
-
 export const VOICE_CONNECT_M = 35;
 export const VOICE_DROP_M = 50;
 export const VOICE_MAX_PEERS = 6;
@@ -31,10 +11,6 @@ export const VOICE_DUTY = 0.15;
 export const VOICE_RESERVE_BYTES = Math.round(VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000 * VOICE_DUTY);
 export const VOICE_MEET_ROOM = "meetroom";
 export const isMeetRoom = (interior?: string | null): boolean => interior === VOICE_MEET_ROOM || (!!interior && interior.startsWith("meetroom-"));
-/**
- * Screen share limits. The picture rides the same relay-only links as the voices, so it costs relay egress that the
- * credential ledger does not count: it is kept tiny (a slide-deck frame rate; one stream per player in the room, so about 3.3 Mbit/s at the full 11 other players) and stops by itself.
- */
 export const SCREEN_KBPS = 300;
 export const SCREEN_FPS = 5;
 export const SCREEN_MAX_W = 1280;
@@ -53,10 +29,6 @@ export function videoSendonly(sdp: string): boolean {
   return false;
 }
 
-/**
- * Trim an SDP with a video section so it fits the signalling cap: header extensions and every feedback type but
- * nack / pli go (the browser needs none of them for one low-rate VP8 stream). Audio sections pass untouched.
- */
 export function shrinkVideoSdp(sdp: string): string {
   let video = false;
   const out: string[] = [];
@@ -80,11 +52,6 @@ export function openMuteOnLeave(mode: string, meetMuted: boolean, openMuted: boo
   return mode === "open" ? meetMuted : openMuted;
 }
 
-/**
- * A live call partner hears the microphone unless the call is muted or the player's own open-mic mute is on: in
- * the meeting room that mute is the room's (it carries through the door), outside it is the open mic's. Push-to-talk
- * has no such mute: a call hears it as before.
- */
 export function callHearsMic(hasMic: boolean, mode: string, callMuted: boolean, inMeet: boolean, meetMuted: boolean, openMuted: boolean): boolean {
   const ownMute = mode === "open" && (inMeet ? meetMuted : openMuted);
   return hasMic && mode !== "listen" && !callMuted && !ownMute;
@@ -238,18 +205,12 @@ export function cleanIceServers(list: unknown): { urls: string[]; username: stri
   return out.slice(0, 4);
 }
 
-/**
- * What a T press does. Feature off (or a synthetic key, e.g. the touch Chat button): "chat", as always.
- * Feature on: "talk" (the first press asks for the microphone) unless voice is off, the player chose listen only,
- * or the microphone was refused this session: then "none".
- */
 export function tKeyAction(featureOn: boolean, trusted: boolean, voiceOn: boolean, mode: string, micDenied: boolean): "chat" | "talk" | "none" {
   if (!featureOn || !trusted) return "chat";
   if (!voiceOn || mode === "listen" || micDenied) return "none";
   return "talk";
 }
 
-/** Two players connect only if at least one of them has a microphone open (two listeners never do). */
 export function needsLink(meTalker: boolean, themTalker: boolean): boolean {
   return meTalker || themTalker;
 }
@@ -289,15 +250,6 @@ export function budgetSource(st: BudgetState, now: number): "real" | "stale" | "
   return now - st.realT <= VOICE_REAL_FRESH_MS ? "real" : "stale";
 }
 
-/**
- * Reserve `bytes` for a new credential if the 30-day and today's totals stay under the caps. Mutates `st` only when
- * it succeeds.
- *  - With a real figure from Cloudflare analytics (realT set): used = real bytes + every reservation made since
- *    (realT - credential lifetime - 5 min), i.e. what the read cannot include yet. (voice2: default-on voice would
- *    otherwise run out of a pure worst-case estimate within ~80 player-hours a day.)
- *  - Without (no analytics configured, or no read yet): the sum of all reservations (the estimate) is the measure.
- *  - (voice3) With a real figure older than VOICE_REAL_FRESH_MS (reads failing): max(that + reservations since, estimate).
- */
 export function reserveBudget(st: BudgetState, now: number, bytes: number, monthGb = VOICE_MONTH_GB, dayGb = VOICE_DAY_GB): boolean {
   const cut = dayKey(now - 29 * 86_400_000);
   for (const k of Object.keys(st.days)) if (k < cut) delete st.days[k];
@@ -322,16 +274,6 @@ export function reserveBudget(st: BudgetState, now: number, bytes: number, month
   return true;
 }
 
-/**
- * Wire: client -> server ["z", op, to, reason?]  op: "ring" | "cancel" | "accept" | "decline" | "hangup" | "invite"
- *            server -> client ["Z", op, peer, extra?]   op: "ring" (extra = caller nick, then "g" for an invitation
- *            into a group call) | "ringing" | "cancel" | "accept" | "live" | "decline" (extra "u" = not available) |
- *            "hangup" (that player left the call) | "join" (that player joined the live call) | "fail" (extra = why).
- * An accepted call lets its players exchange signalling ("d" with a 5th element "c") at any distance in the room.
- * Group call: a player in a live call sends "invite" for another player in the room, who rings like for a normal call
- * and joins on "accept". The server then tells everyone with "join". Up to CALL_MAX players, every pair connected
- * (a mesh, like proximity voice). Only clients with FX_GROUPCALL are invited, and only into a call whose players all have it.
- */
 export const CALL_RING_MS = 25_000;
 export const CALL_RING_MIN_MS = 10_000;
 export const CALL_REDIAL_MS = 30_000;
@@ -355,7 +297,6 @@ export interface CallSlot {
 export interface CallSide {
   id: number;
   voice: boolean;
-  /** the client understands group calls (FX_GROUPCALL); an older one would end up stuck in one */
   group?: boolean;
   s: CallSlot;
 }
@@ -498,7 +439,6 @@ export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: num
   return {};
 }
 
-/** the player's call ended because they left the room or turned voice off: everyone else in it is told */
 export function dropCall(a: CallSide, find: CallFind, now: number): CallResult {
   const ca = activeCall(a.s, now);
   if (!ca) return {};

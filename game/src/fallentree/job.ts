@@ -1,8 +1,3 @@
-/**
- * The sawing job of one fallen tree on one client. Each player counts only their own presses and tells the room that
- * number; everybody's total is their own presses plus the latest number heard from each other player, so the sawing of
- * players at the same moment adds up. A number only ever rises, so a lost or late message costs nothing. No three.js.
- */
 import { CLEAR_REPEAT, HELPED, PRESS_GAP, RETRY_GAP, SEND_GAP, WORK } from "./rules";
 
 export class TreeJob {
@@ -15,10 +10,8 @@ export class TreeJob {
   private dirty = false;
   private repeatIn = 0;
 
-  /** @param id the happening's start (game minutes): messages for another tree are ignored */
   constructor(readonly id: number) {}
 
-  /** the room's sawing so far */
   get work(): number {
     return Math.min(WORK, this.mine + this.theirs);
   }
@@ -31,7 +24,6 @@ export class TreeJob {
     return this.work / WORK;
   }
 
-  /** One press of E at clock `t` (seconds); false when it came too soon after the last or the tree is down. */
   press(t: number): boolean {
     if (this.cleared || t - this.lastPress < PRESS_GAP) return false;
     this.lastPress = t;
@@ -63,13 +55,11 @@ export class TreeJob {
     return -1;
   }
 
-  /** The relay refused the last number (offline, out of budget): say it again at the next chance. */
   unsent(): void {
     this.dirty = true;
     this.sendIn = RETRY_GAP;
   }
 
-  /** Whether this player earned the thanks and has not had it yet. */
   due(): boolean {
     return this.cleared && !this.paid && this.mine >= HELPED;
   }

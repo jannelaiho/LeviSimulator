@@ -1,8 +1,3 @@
-/**
- * Scripted characters for happenings (spectators, instructors, racers, Santa, tourists, polttarit…),
- * drawn through the NPC system's character batch (NpcSystem.extras hook) so they cost no extra draw
- * calls. Actors are persistent per key so brawls / talking keep working on them.
- */
 import { crashPose, drunkOverlay, idlePose, seatedPose, skiPose, stridePhase, walkPose } from "../npc/anim";
 import { lodFor, unseen, type Body, type Ctx } from "../npc/common";
 import type { Brawl } from "../npc/fight";
@@ -23,7 +18,6 @@ export interface Actor extends Body {
   live: boolean;
   aim: number;
   variant: number;
-  /** never a body: a scripted figure that cannot step aside, on a line players ski along (the torchlight descent) */
   soft?: boolean;
   leaving?: number;
   lx?: number;

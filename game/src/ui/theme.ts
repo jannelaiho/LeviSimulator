@@ -1,9 +1,3 @@
-/**
- * UI theme helpers ("Tunturi signage": flat sign plates, DIN lettering, no emoji).
- * The colour / type tokens live in src/ui/style.css (:root); this file only holds the
- * text helpers the UI sinks share.
- */
-
 const KEEP = new Set("©®™‼⁉↔↕↖↗↘↙↩↪▪▫▶◀◻◼◽◾★☆♪✓✔✕✖✗➤⌫");
 
 const EMOJI = /(\p{Extended_Pictographic}|\p{Regional_Indicator})(️|︎|\p{Emoji_Modifier}|⃣|‍\p{Extended_Pictographic}️?)*[  ]?/gu;

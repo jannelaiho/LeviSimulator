@@ -1,10 +1,3 @@
-/**
- * Race routes for vehicles: snowmobile tracks, footpaths for kick sleds and village roads for cars, read from the
- * world's road data. Ways are joined through plain joints (a point where exactly two ways of the class meet) into
- * longer lines, so every client builds the same list from the same data. Each line is raced from either end, cut to a
- * race length. Racers are judged against the stretch of route just ahead of them (projectSpan), so a shortcut across a
- * bend or a loop leaves the route instead of skipping it, and the checkpoints along it lead the way.
- */
 import { OFF_M, OFF_S, type Course, type Hit } from "../ghost/model";
 import type { Pt, RoadData, RoadKind } from "../types";
 
@@ -12,7 +5,6 @@ export type RaceKind = "ski" | "snowmobile" | "kicksled" | "car";
 
 export interface RaceCourse extends Course {
   kind: RaceKind;
-  /** metres along the course of each checkpoint, the finish last; empty for a piste */
   gates: number[];
 }
 
@@ -21,7 +13,6 @@ interface Spec {
   roads: readonly RoadKind[];
   minM: number;
   maxM: number;
-  /** a line without a road name */
   name: string;
 }
 
@@ -31,7 +22,6 @@ export const ROUTES: Record<Exclude<RaceKind, "ski">, Spec> = {
   car: { prefix: "car", roads: ["main", "street"], minM: 800, maxM: 3000, name: "the road" },
 };
 
-/** how far from a vehicle route a racer may stray, and for how long, before they are out */
 export const OFF_ROUTE: Record<RaceKind, { m: number; s: number }> = {
   ski: { m: OFF_M, s: OFF_S },
   snowmobile: { m: 40, s: 6 },
@@ -39,7 +29,6 @@ export const OFF_ROUTE: Record<RaceKind, { m: number; s: number }> = {
   car: { m: 25, s: 5 },
 };
 
-/** metres between checkpoints */
 export const GATE_M = 200;
 export const BACK_M = 40;
 export const AHEAD_M = 200;
@@ -88,7 +77,6 @@ export function chains(roads: readonly RoadData[], kinds: readonly RoadKind[]): 
   return out;
 }
 
-/** the line from its start, cut at `max` metres; null when shorter than `min` */
 export function cut(id: string, name: string, kind: RaceKind, line: readonly Pt[], min: number, max: number): RaceCourse | null {
   const pts: Pt[] = [line[0]];
   const cum = [0];
@@ -131,14 +119,12 @@ export function buildRoutes(roads: readonly RoadData[]): RaceCourse[] {
   return out;
 }
 
-/** the race class of a vehicle kind, or null for one that does not race (the piste groomer) */
 export function raceKindOf(vehicle: string): RaceKind | null {
   if (vehicle === "snowmobile" || vehicle === "kicksled") return vehicle;
   if (vehicle === "car" || vehicle === "van" || vehicle === "taxi" || vehicle === "pickup" || vehicle === "police") return "car";
   return null;
 }
 
-/** closest point of the course line to (x, z) between `from` and `to` metres along it; fills and returns `out` */
 export function projectSpan(c: Course, x: number, z: number, from: number, to: number, out: Hit): Hit {
   let best = Infinity;
   let bs = 0;
@@ -164,7 +150,6 @@ export function projectSpan(c: Course, x: number, z: number, from: number, to: n
   return out;
 }
 
-/** where along the line `s` metres is; fills and returns `out` */
 export function pointAt(c: Course, s: number, out: Pt): Pt {
   let i = 0;
   while (i < c.cum.length - 2 && c.cum[i + 1] < s) i++;
@@ -175,7 +160,6 @@ export function pointAt(c: Course, s: number, out: Pt): Pt {
   return out;
 }
 
-/** the index of the next checkpoint not yet reached at `s` metres; gates.length when all are */
 export function nextGate(c: RaceCourse, s: number): number {
   let i = 0;
   while (i < c.gates.length && c.gates[i] <= s + 1) i++;

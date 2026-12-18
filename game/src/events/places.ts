@@ -1,7 +1,3 @@
-/**
- * Where happenings take place: resolved once from world features (venues, pistes, roads, square).
- * Deterministic: the same world gives the same places on every client.
- */
 import * as THREE from "three";
 import { apresVenue, VILLAGE_SQUARE } from "../sim/hopSpots";
 import type { Pt, VenueData, World } from "../types";

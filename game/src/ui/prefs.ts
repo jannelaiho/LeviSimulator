@@ -1,7 +1,3 @@
-/**
- * Player preferences (controls / view), saved in localStorage. The settings panel (src/ui/audioSettings.ts)
- * edits them; mouse users go through lookDelta() so every camera (outdoors, darts, minigames) agrees.
- */
 export interface Prefs {
   invertY: boolean;
   invertX: boolean;

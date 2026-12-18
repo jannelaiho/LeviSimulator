@@ -1,10 +1,3 @@
-/**
- * Cutscene glue for Local Legend: talking to a giver plays their first-meeting scene once, and the first talk after
- * their arc is done plays the finale; the giver's wheel opens when the scene ends or is skipped. A scene starts only
- * in a safe spot (on foot beside the giver, outdoors, not fighting or falling) and stops at once if the player is hit,
- * falls, goes inside or gets into a vehicle. Scenes the character has seen can be replayed from the Locals list.
- * Debug: window.__levi.cutscene.
- */
 import { defineFeature } from "../features/context";
 import { ARC_STEPS, LOCALS } from "../legend/arcs";
 import { arcsDoneOf, legendOf, stepOf } from "../legend/state";
@@ -17,18 +10,13 @@ import { PROMOTION, SCENE_BY_ID, SCENES } from "./scenes";
 import { LISTEN_BITS } from "./listen";
 import { frameOf, type Scene } from "./script";
 
-/** metres from the giver within which a scene may start; its shots stay close, inside the loaded world */
 const NEAR = 6;
-/** metres per second of drift that still counts as standing */
 const STILL = 1.5;
-/** seconds since the last blow before a scene may start */
 const CALM_S = 4;
-/** seconds the prompt line explains why a replay did not start */
 const NOTE_S = 3;
 
 const sceneFor = (giver: GiverId, kind: Scene["kind"]): Scene | undefined => SCENES.find((s) => s.giver === giver && s.kind === kind);
 
-/** The scene this talk should open with, if the character has not seen it yet. */
 function due(s: SimState, giver: GiverId): Scene | null {
   const seen = legendOf(s).seen ?? [];
   const finale = sceneFor(giver, "finale");
@@ -72,7 +60,6 @@ export default defineFeature("cutscene", {
       // not while aiming: the saved field of view would bring the aim zoom back
       return now() - brawl.fightAt > CALM_S && ctx.rig.aim <= 0.001;
     };
-    /** any blow taken counts, not only a fist fight: snowballs, shots and shoves raise the hit counter too */
     const hits = (s: SimState): number => s.brawl?.hitSeq ?? 0;
 
     const start = (s: SimState, sc: Scene, force: boolean, after?: () => void): boolean => {
@@ -162,7 +149,6 @@ export default defineFeature("cutscene", {
 
     ctx.debug("cutscene", {
       ids: SCENES.map((s) => s.id),
-      /** plays a scene by id beside its giver, ignoring the safe-spot rules; false if it cannot */
       play: (id: string) => {
         const sc = SCENE_BY_ID.get(id);
         return !!sc && start(ctx.state(), sc, true);

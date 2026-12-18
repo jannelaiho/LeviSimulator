@@ -1,7 +1,3 @@
-/**
- * The Today card's content: what is on today, worked out from plain inputs so it can be tested without a browser.
- * today.feature.ts gathers the inputs from the daily book, the event schedule and the quest givers.
- */
 import type { Happening } from "../events/schedule";
 
 export interface GoalIn {
@@ -22,7 +18,6 @@ export interface TodayHappening extends Spot {
   title: string;
   place: string;
   icon: string;
-  /** "on now until 21:30", "in 25 min" or "at 22:00" */
   when: string;
   live: boolean;
 }
@@ -35,7 +30,6 @@ export interface TodayQuest extends Spot {
 
 export interface TodayModel {
   goals: GoalIn[];
-  /** false when the daily book has nothing yet (before the player is out on the fell) */
   haveGoals: boolean;
   left: string;
   streak: number;
@@ -48,7 +42,6 @@ const clock = (m: number): string => {
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 };
 
-/** The happening to point at: the one on now, otherwise the soonest to start. Weather (a storm, the aurora) is no place to go, and a surprise stays secret until it runs. A lost wallet and an injured skier are left off: it would still point at the spot after it is taken. */
 export function nextHappening(plan: readonly Happening[], now: number): TodayHappening | null {
   let best: Happening | null = null;
   for (const h of plan) {
@@ -88,7 +81,6 @@ export function nextHappening(plan: readonly Happening[], now: number): TodayHap
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export interface Acts {
-  /** the game's taxi fare to a spot, or null when a taxi cannot be called right now */
   fare: (p: Spot) => number | null;
   dist: (p: Spot) => string;
   marked: (id: string) => boolean;

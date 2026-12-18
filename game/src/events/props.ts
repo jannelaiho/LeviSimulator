@@ -1,7 +1,3 @@
-/**
- * Cheap procedural props for happenings: one vertex-coloured InstancedMesh per prop type, filled each
- * frame only for events near the camera (count = 0 / invisible otherwise).
- */
 import * as THREE from "three";
 import { box, C, cyl, deform, Proto, sphere, type Part } from "../world/mesh";
 import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";

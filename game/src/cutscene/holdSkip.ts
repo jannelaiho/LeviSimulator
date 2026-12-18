@@ -1,10 +1,3 @@
-/**
- * Skipping a film takes a press and hold, so a stray tap or key does not end it: any key, click or touch starts a
- * short fill bar at the bottom of the screen, and letting go early empties it. The caller feeds it the events it
- * already swallows and the frame time; `onSkip` runs once when the bar is full.
- */
-
-/** seconds to hold */
 export const HOLD_SKIP_S = 0.9;
 export const RELEASE = ["keyup", "pointerup", "pointercancel", "mouseup", "touchend", "touchcancel"] as const;
 
@@ -23,14 +16,12 @@ export class HoldSkip {
     private onSkip: () => void,
   ) {}
 
-  /** a key, click or touch went down: starts the hold unless one is under way */
   down(): void {
     if (this.t >= 0) return;
     this.t = 0;
     this.show(true);
   }
 
-  /** the key or finger came up before the bar filled */
   up(): void {
     if (this.t < 0) return;
     this.t = -1;
@@ -41,7 +32,6 @@ export class HoldSkip {
     return this.t >= 0;
   }
 
-  /** Per frame while the film plays. */
   frame(dt: number): void {
     if (this.t < 0) return;
     this.t += dt;
@@ -78,11 +68,8 @@ export class HoldSkip {
   }
 }
 
-/** the events a film swallows so they do not reach the game underneath */
 export const TAKEN = ["keydown", "pointerdown", "mousedown", "click", "touchstart"] as const;
-/** ms a held skip swallows clicks at most while the key or finger is still down */
 const HELD_SWALLOW_MS = 4000;
-/** ms after a skip in which a click or tap still to come is swallowed */
 const SWALLOW_MS = 450;
 
 export interface BoundHold {
@@ -90,11 +77,6 @@ export interface BoundHold {
   dispose(): void;
 }
 
-/**
- * Wires a HoldSkip to the window for a film that runs only while `active()` is true: every key, click or touch is
- * kept from the game and starts the hold once `ready()` (so the key that began the film cannot end it); the click
- * or tap when the finger lifts after a skip is swallowed too. The film calls `hold.frame(dt)` each frame.
- */
 export function bindHoldSkip(app: HTMLElement, active: () => boolean, ready: () => boolean, onSkip: () => void): BoundHold {
   let swallowUntil = 0;
   const hold = new HoldSkip(app, () => {

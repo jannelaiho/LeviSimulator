@@ -1,10 +1,3 @@
-/**
- * What the map's Open quests tab lists, as plain data: the player's open quests sorted into Main (Local Legend arcs,
- * Arrival day), Side and errands (everything else they have taken on) and Happening now (live encounters). The feature
- * (openQuests.feature.ts) gathers the inputs from the quest log, the legend, arrival, hotel stay and the events system;
- * nothing here touches the game, so it is unit tested alone.
- */
-
 export interface Place {
   x: number;
   z: number;
@@ -20,7 +13,6 @@ export interface QuestIn {
   step: number;
   steps: number;
   place: Place | null;
-  /** the legend arc this quest would advance, as the giver's name */
   arc: string | null;
 }
 
@@ -36,11 +28,9 @@ export interface Input {
 }
 
 export interface Row {
-  /** also the waypoint id, so the marker toggles on the same row */
   id: string;
   title: string;
   sub: string;
-  /** a second, fainter line: the quest's own progress such as "2 of 5 drinks" */
   detail: string;
   prog: string;
   place: Place | null;
@@ -55,7 +45,6 @@ export interface Job {
 }
 
 export interface Giver {
-  /** also the waypoint id, so the marker toggles on the same row */
   id: string;
   name: string;
   role: string;
@@ -70,7 +59,6 @@ export interface Sections {
   live: Row[];
 }
 
-/** minutes left in an encounter's window, as "12 min left"; NaN has no known end */
 export const leftText = (m: number): string => (Number.isFinite(m) && m > 0 ? `${Math.ceil(m)} min left` : "");
 
 export function group(i: Input): Sections {
@@ -102,7 +90,6 @@ export function group(i: Input): Sections {
   return { main, side, live };
 }
 
-/** A giver's pitch is a quoted speech; the panel shows its first sentence, without the quotes, cut at a word. */
 export function hook(pitch: string, max = 72): string {
   const t = pitch.replace(/^["\s]+|["\s]+$/g, "").replace(/\s+\([^)]*\)\s*$/, "");
   const first = /^.+?[.!?](?=\s|$)/.exec(t)?.[0] ?? t;
@@ -111,7 +98,6 @@ export function hook(pitch: string, max = 72): string {
   return `${cut}…`;
 }
 
-/** The Available tab: the jobs nobody has taken yet, grouped under the giver who offers them, in the order offered. */
 export function givers(i: Input): Giver[] {
   const out = new Map<string, Giver>();
   for (const o of i.offers) {

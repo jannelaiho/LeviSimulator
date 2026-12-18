@@ -1,10 +1,3 @@
-/**
- * Snow forts for the Lumisota arena: two low walls of packed-snow blocks facing each other, a flag
- * behind each and a snow pile for ammo. Drawn through the happenings' instanced prop batches (src/events/props.ts
- * InstBatch); the bottom row is solid for walkers (src/world/thinSolids.ts setThinSolids, merged per wall run).
- * Snowballs knock chunks off: a block that's hit hard enough breaks, the blocks above it lose their support and
- * tumble off too. Everything is rebuilt between rounds.
- */
 import * as THREE from "three";
 import { InstBatch, protoGeo } from "../events/props";
 import { box, C, sphere, cyl, deform } from "../world/mesh";
@@ -30,7 +23,6 @@ export interface Block {
   z: number;
   yaw: number;
   hp: number;
-  /** falling / fallen chunk: seconds since it broke (-1 = standing) */
   fall: number;
   vx: number;
   vy: number;
@@ -64,12 +56,10 @@ export function fortChunkGeo(): THREE.BufferGeometry {
   return protoGeo([{ geo: deform(sphere(0.2, 6, 4), (v) => v.set(v.x * 1.3, v.y * 0.8, v.z)), color: C("#e8eef7") }]);
 }
 
-/** the forts' snow: a cool emissive so the blocks read in the polar night */
 export function fortSnowMat(): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#2a3550") });
 }
 
-/** seconds the forts take to slump into the snow after a match */
 const SINK_S = 3;
 
 export class Forts {
@@ -80,7 +70,6 @@ export class Forts {
   private extras: THREE.Group = new THREE.Group();
   private flags: THREE.Group[] = [];
   private solidsKey = "";
-  /** match over: seconds the forts have been sinking into the snow (-1 = standing) */
   private sinkT = -1;
   readonly stats = { hits: 0, broke: 0 };
 
@@ -284,7 +273,6 @@ export class Forts {
     if (this.site) this.build(this.site);
   }
 
-  /** per frame: falling chunks, the instanced draw (only near), solids */
   update(dt: number, camX: number, camZ: number): void {
     let drop = 0;
     if (this.sinkT >= 0) {

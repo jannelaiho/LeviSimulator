@@ -1,9 +1,4 @@
 import { highWeather } from "../world/stormVisual";
-/**
- * Spectacle for happenings: fireworks (GPU particles), a strong aurora curtain, the whiteout, and a
- * small CPU-filled sprite pool for torch flames / phone flashes / steam / foam bubbles.
- * No real lights are added (adding lights recompiles every material); glows are additive sprites.
- */
 import * as THREE from "three";
 import { audio } from "../audio";
 import { Rng } from "../npc/rng";
@@ -166,7 +161,6 @@ export class Fireworks {
     this.points.name = "ev-fireworks";
   }
 
-  /** `clock` is the shared minute of the day, so everyone online sees the same bursts at the same time. */
   update(dt: number, active: boolean, x: number, ground: number, z: number, cam: THREE.Vector3, viewportH: number, clock: number): void {
     this.time += dt;
     this.mat.uniforms.uTime.value = this.time;

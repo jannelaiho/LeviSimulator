@@ -1,7 +1,3 @@
-/**
- * Saved tour state (plain data on SimState.tours): the paid booking, personal bests, trip memories.
- * A run in progress is not saved: after a reload the booking is still there and the tour starts again.
- */
 import { tourWeatherBlock } from "../weather/runtime";
 import type { SimState } from "../sim/types";
 import { hourOfDay } from "../sim/state";

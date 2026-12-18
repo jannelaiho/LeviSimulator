@@ -1,7 +1,3 @@
-/**
- * The Quests app on the phone: the one place that lists active quests, what the givers offer and the story
- * sections (Locals, today's goals) other features add to QuestSystem.sections.
- */
 import { defineFeature } from "../features/context";
 import { hopBlock, hopWait, HOP_BLOCK_TEXT } from "../sim/hop";
 import { hopSpots } from "../sim/hopSpots";

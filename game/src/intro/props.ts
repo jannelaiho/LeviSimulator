@@ -144,10 +144,6 @@ export function flarePose(p: Pose, up: number): void {
   p.cup = false;
 }
 
-/**
- * Fist fights, from src/interiors/fight.ts swingPose: guard, then a windup (u 0..1) and the follow-through
- * (after 0..1). kind 0 punch, 1 haymaker, 2 shove.
- */
 export function swingPose(p: Pose, kind: number, u: number, after: number): void {
   p.crouch = Math.max(p.crouch, 0.1);
   if (kind < 0) {
@@ -317,7 +313,6 @@ export class Guns {
   readonly rifle = new THREE.Group();
   readonly pistol = new THREE.Group();
   readonly flare = new THREE.Group();
-  /** muzzle flash (world space, placed per frame) */
   readonly flash: THREE.Sprite;
   readonly flareBall: THREE.Sprite;
   readonly flareCore: THREE.Sprite;
@@ -531,7 +526,6 @@ export class Jet {
     this.root.visible = false;
     parent.add(this.root);
   }
-  /** nose-down pitch (rad, + = nose up), t = for the beacon blink; lights 0..1 */
   place(x: number, y: number, z: number, yaw: number, pitch: number, roll: number, t: number, lights: number): void {
     const r = this.root;
     r.visible = true;

@@ -1,13 +1,3 @@
-/**
- * Live races between players: down a piste on skis or a snowboard, or along a route on a snowmobile, a kick sled or in a
- * car. At the top of a race course (the ghost races' downhill pistes) or at either end of a vehicle route (routes.ts) E
- * hosts a race when other players are online; players at the same start on the same kind of ride join it with E, and the
- * host starts the 3-2-1 with E once someone is in. Each racer is timed from their own GO to the finish line; leaving the
- * course, getting off what they race on or a teleport is out, and moving off before GO costs a few seconds. On a route
- * the waypoint arrow leads from checkpoint to checkpoint. A small plate where the ghost readout sits shows the
- * countdown, your place and time, and the standings at the end; the ghost stays away meanwhile. The wire and the
- * bookkeeping are in model.ts.
- */
 import { defineFeature } from "../features/context";
 import { buildCourse, fmtTime, project, type Hit } from "../ghost/model";
 import { RACE_MAX, RACE_QID } from "../net/protocol";
@@ -28,7 +18,6 @@ declare module "../features/context" {
     race: {
       book: RaceBook;
       courses: readonly RaceCourse[];
-      /** a race is gathering, counting down, on or showing its result */
       busy: () => boolean;
       label: () => string | null;
       act: () => boolean;
@@ -36,13 +25,10 @@ declare module "../features/context" {
   }
 }
 
-/** metres from a course's top where a race can be hosted or joined; walking further than LEAVE_R off the start drops out */
 const START_R = 25;
 const LEAVE_R = 60;
 const SAME_START_M = 3;
-/** a host only takes joiners this close to the start (their last known position) */
 const NEAR_R = START_R + 15;
-/** seconds between position checks while racing, as the ghost races do */
 const SAMPLE_S = 0.25;
 
 const CSS = `
@@ -232,8 +218,6 @@ export default defineFeature("race", {
         id: "race.drive",
         key: "E",
         priority: PRIORITY.seat + 5,
-        // on touch the tap's own label (the seat's "Get out") keeps this first on the E button, which drops empty-labelled
-        // holds behind labelled actions; on desktop it stays empty, so the line's offer is not faded as a standing exit
         label: (s) => (s.player.mode === "drive" && pick(s) !== null && !leaving() ? (TOUCH ? (ctx.drive.eLabel(s) ?? "") : "") : null),
         holdLabel: (s) => (s.player.mode === "drive" && !leaving() ? pick(s) : null),
         run: () => false,
@@ -251,7 +235,6 @@ export default defineFeature("race", {
     const target = { x: 0, z: 0, label: "", icon: "", text: "" };
     const gateAt: Pt = [0, 0];
     let shownGate = -1;
-    /** where the racer is along the course: a piste anywhere on its line, a route only near where they have got to */
     const follow = (c: RaceCourse, x: number, z: number, s: number): Hit =>
       c.kind === "ski" ? project(c, x, z, hit) : projectSpan(c, x, z, s - BACK_M, s + AHEAD_M, hit);
     const aim = (c: RaceCourse | null, s: number): void => {

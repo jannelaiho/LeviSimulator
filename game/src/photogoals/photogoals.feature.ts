@@ -1,7 +1,3 @@
-/**
- * Photo goals: the phone camera notes what a snap caught (the northern lights, a blizzard, a bluebird day, a bear, a friend
- * in frame) for the Frostagram achievements and daily challenges. Reads the camera at the moment of the shot only.
- */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { weather } from "../render/weather";

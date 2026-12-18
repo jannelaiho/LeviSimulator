@@ -128,7 +128,6 @@ function mayhemSetup(S: Stage, k: MayhemCtx) {
   };
 }
 
-/** The bar, the forest spot and the police position, which the later scenes share. */
 function mayhemScope(S: Stage, k: MayhemCtx, m: Setup) {
   const { world, f, cast, p, ox, oz, cx, cz, cl, gy } = m;
 
@@ -503,7 +502,6 @@ function sceneKippis(S: Stage, k: MayhemCtx, m: Scope): void {
   k.game(s0 + 3.2 * B, "gulp", 0.8);
 }
 
-/** Where the hunter stands, which way they face and the tree they shoot at. */
 interface RifleGeo {
   hx: number;
   hy: number;
@@ -742,7 +740,6 @@ function sceneFlare(S: Stage, k: MayhemCtx, m: Scope): void {
   k.cue(s0 + ts + 0.05, "whoosh", 1.1, 0.7);
 }
 
-/** The pub-door fight's cast, places and beat times. */
 interface BrawlRig {
   M: number[];
   ax: number;
@@ -763,7 +760,6 @@ interface BrawlRig {
   bHit: number;
 }
 
-/** Poses the hero or the opponent into a punch that winds up before `t0`. */
 function punchAt(p: Scope["p"], t: number, t0: number, kind: number, wind: number): void {
   if (t > t0 - wind && t < t0 + 0.32) swingPose(p, kind, clamp01((t - (t0 - wind)) / wind), t > t0 ? clamp01((t - t0) / 0.25) : 0);
 }
@@ -823,7 +819,6 @@ function sceneBrawl(S: Stage, k: MayhemCtx, m: Scope): void {
   k.game(s0 + 0.2, "laugh", 0.5);
 }
 
-/** The hero and the brawler trade punches until the brawler goes down. */
 function brawlFighters(m: Scope, r: BrawlRig, t: number): void {
   const { cast, hero, p, gy } = m;
   const { M, ax, az, yawH, yawO, opp, tP1, tP2, tH } = r;
@@ -861,7 +856,6 @@ function brawlFighters(m: Scope, r: BrawlRig, t: number): void {
   }
 }
 
-/** The second scuffle behind them and the onlookers. */
 function brawlCrowd(m: Scope, r: BrawlRig, t: number): void {
   const { cast, p, gy, cl } = m;
   const { M, ax, az, yawH, yawO, pair2, watchers } = r;

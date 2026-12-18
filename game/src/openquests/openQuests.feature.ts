@@ -1,9 +1,3 @@
-/**
- * The Open quests tab of the map's side panel: what the player has on now, sorted into Main, Side and errands and
- * Happening now, each row with its progress and a Show on map toggle (the same marker the Quests phone app sets).
- * The event schedule sits on the panel's other tab. Redrawn twice a second while the map is open; reads the quest log,
- * the legend arcs, Arrival day, the hotel stay and the live encounters, and keeps no state of its own.
- */
 import { defineFeature } from "../features/context";
 import { ARC_STEPS, ARCS } from "../legend/arcs";
 import { legendOf, openStepFor, stepOf } from "../legend/state";
@@ -30,13 +24,11 @@ export default defineFeature("openQuests", {
     const hotel = ctx.world.features.venues.find((v) => /your hotel/i.test(v.name));
     const door: Place | null = hotel ? { x: hotel.door[0], z: hotel.door[1], name: hotel.name.replace(/\s*\(your hotel\)/i, ""), icon: "★" } : null;
 
-    /** the waypoint id a row toggles: the Quests app's own ids, so both places show the same marker */
     const markOf = new Map<string, string>();
     const placeOf = new Map<string, Place>();
     let shown = "";
     let since = REFRESH_S;
 
-    /** a giver is met once the player has seen their first-meeting scene or taken or finished one of their jobs */
     const metOf = (s: ReturnType<typeof ctx.state>): string[] => {
       const seen = legendOf(s).seen ?? [];
       const met = new Set<string>();

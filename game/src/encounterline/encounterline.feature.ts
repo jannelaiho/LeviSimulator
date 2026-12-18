@@ -1,8 +1,3 @@
-/**
- * A discreet line under the clock plate that names the encounter happening right now (a stranded moose, a runaway
- * husky team, the giant pike) with the time left when it is known, until it ends. Click or tap it to put the map
- * waypoint on it. With several live it names the nearest and counts the rest.
- */
 import { defineFeature } from "../features/context";
 import { lineText, pickNearest } from "./pick";
 

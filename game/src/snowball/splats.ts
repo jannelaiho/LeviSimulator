@@ -1,11 +1,6 @@
-/**
- * What a snowball leaves behind: a white splat on walls, windows, cars and clothing that fades over
- * time (pooled decal quads, some following a moving body), and a little snow on the camera after a head hit.
- */
 import * as THREE from "three";
 
 const POOL = 72;
-/** seconds a splat stays (then fades over the last FADE s) */
 const LIFE_WALL = 60,
   LIFE_BODY = 22,
   FADE = 6;
@@ -96,7 +91,6 @@ export class Splats {
     return sp;
   }
 
-  /** A splat stuck on a static surface at (x, y, z) facing normal n (walls, cars, a road). size in metres. */
   surface(x: number, y: number, z: number, n: THREE.Vector3, size: number, kind: "wall" | "car" | "ground"): void {
     const sp = this.take();
     _n.copy(n).normalize();

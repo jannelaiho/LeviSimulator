@@ -1,14 +1,7 @@
-/**
- * The ground a mölkky game needs: where the pitch may go (a rectangle round the lane that nothing stands in), and
- * how far a knocked pin or a sliding mölkky gets before something solid or the pitch's edge stops it. Plain
- * functions of the world as the caller hands it over, so a unit test can run them; nothing here draws.
- */
-
 export const LINE_DIST = 3.5;
 export const PITCH_BACK = 2.5;
 export const PITCH_FRONT = 9;
 export const PITCH_HALF = 3.2;
-/** Where a pin may stand: past this much of the lane (pins do not come back to the line) and this far in from the edges (m). */
 export const FIELD_NEAR = 1;
 export const FIELD_INSET = 0.4;
 const SIGN_OUT_M = 0.6;
@@ -43,11 +36,6 @@ export function inField(f: PitchFrame, x: number, z: number): boolean {
   return a >= FIELD_NEAR && a <= PITCH_FRONT - FIELD_INSET && Math.abs(acrossOf(f, x, z)) <= PITCH_HALF - FIELD_INSET;
 }
 
-/**
- * How much of `want` metres something sliding from (x, z) along the unit direction (ux, uz) gets: it stops where the
- * next step would leave the allowed ground (`inside`) or touch something (`blocked`), the way a pin skidding into a
- * wall stops against it. Never more than `want`, never negative; 0 when the first step is already blocked.
- */
 export function slideDistance(
   x: number,
   z: number,
@@ -94,10 +82,6 @@ export function restSpot(x: number, z: number, ok: (x: number, z: number) => boo
   return false;
 }
 
-/**
- * Where a mölkky that came down into something at (x, z) rests: the nearest free spot, else (the middle of a big roof,
- * further in than restSpot looks) the last point it was free at, so it never stays inside. Writes out.x / out.z.
- */
 export function settleSpot(
   x: number,
   z: number,
@@ -158,10 +142,6 @@ export function findPitch(g: PitchGround, cx: number, cz: number): PitchFrame | 
 const SIGN_ALONG = [0.5, -1, 2, -2];
 const SIGN_R = 0.3;
 
-/**
- * Where the scoreboard sign stands: beside the pitch near the line, on the first free spot of a fixed few (outside
- * the pitch, so it is never in the way of a pin); the first spot if none is free. Writes out.x / out.z.
- */
 export function signSpot(g: PitchGround, f: PitchFrame, out: { x: number; z: number }): void {
   const rx = -f.dz,
     rz = f.dx;

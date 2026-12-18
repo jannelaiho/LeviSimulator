@@ -1,16 +1,3 @@
-/**
- * Mölkky on a snowy pitch near the village square, against two locals who are always there.
- *
- * Real rules (simplified to one game): 12 numbered birch pins in the standard formation 3.5 m from the
- * throwing line (molkkaari). Throw the mölkky underarm: one pin down = its number, several = how many fell.
- * Fallen pins are stood up again where they lie, so the pins spread out over the game. First to EXACTLY 50
- * wins; going over drops you back to 25; three misses in a row and you're out.
- *
- * Controls while playing: mouse / A D aim, W S throw power (the dotted arc + ring show where the mölkky
- * lands, same look as the snowball arc in player/throwArc.ts), Space / click throws, Esc quits.
- * Drunk: the arc wobbles and the release gets sloppy. Stakes go through sim/minigames.ts (molkkyStake /
- * molkkyEnd); everything else (physics, turns, scores) is render-side.
- */
 import * as THREE from "three";
 import { audio } from "../audio";
 import type { SimState } from "../sim";
@@ -72,9 +59,7 @@ const P_MIN = 4.2,
   P_MAX = 9.5;
 const AIM_MAX = 0.6;
 const DOTS = 40;
-/** a friend who does not throw within this on their turn has walked off: they are out */
 const FRIEND_WAIT_S = 40;
-/** a result that arrives while the throw still flies here is applied after this much at the latest */
 const PENDING_MAX_S = 4;
 
 type Phase = "idle" | "pick" | "aim" | "fly" | "settle" | "next" | "remote" | "wait" | "end";

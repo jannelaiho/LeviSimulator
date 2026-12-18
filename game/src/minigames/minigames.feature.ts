@@ -1,7 +1,3 @@
-/**
- * The village mini-games (src/minigames): mölkky on the green and ice fishing at the hut. Published as
- * "minigames" for the busy checks, the phone's invitations and the prompts.
- */
 import { defineFeature } from "../features/context";
 import { Minigames } from "./index";
 

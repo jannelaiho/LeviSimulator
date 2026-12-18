@@ -1,7 +1,3 @@
-/**
- * Proximity voice chat and phone calls (src/voice), loaded as its own chunk. Off until the player opts in, and
- * only during a trip, never on the title screen or in the arrival cinematic.
- */
 import { defineFeature } from "../features/context";
 import { TOUCH } from "../ui/device";
 import type { EquipSlot } from "../player/wheels";

@@ -1,8 +1,3 @@
-/**
- * The zoomed view of a shared screen: a full-window 2D overlay with its own video element on the same stream, so
- * the picture is as sharp as the stream itself instead of a texture seen from across the room. Anyone in the room
- * can open it, the sharer included; Esc, the close button or a tap on the backdrop closes it.
- */
 import type { ScreenShare } from "./screen";
 
 export const ZOOM_CSS = `

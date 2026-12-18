@@ -1,9 +1,3 @@
-/**
- * The village minigames seen and joined by other players (messages in molkkyWire.ts). Mölkky: whoever starts a game
- * hosts it and tells the room about it; players near the pitch see the throws and where the pins end up, and one at
- * the pitch can take a friend's seat (E). Ice fishing: a player's hole appears on others' ice when they sit down,
- * and a fish they land flops beside it while they call out what it is.
- */
 import { defineFeature } from "../features/context";
 import { MINIGAME_SHARE_ENABLED } from "../flags";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -26,7 +20,6 @@ import {
   type HeardGame,
 } from "./molkkyWire";
 
-/** messages the relay budget turned away wait this many at most for the next frame */
 const RETRY_MAX = 4;
 const ASK_S = 4;
 

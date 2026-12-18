@@ -1,14 +1,3 @@
-/**
- * "A voluntary administrative fee": offering the poliisi money during the friendly chat (src/player/crime.ts
- * talk card → sim/crime.ts policeTalk). Pure: the sim applies the result.
- *
- * The joke: Finnish poliisi are incorruptible. It almost never works and it makes things worse: an attempted-bribery
- * charge (BRIBE_CHARGE + the amount on top of the usual fine) and a deadpan line. Very rarely a tired officer
- * (TIRED_PCT % of officers, deterministic per officer) at 03–05 lets a minor thing go for the smallest amount,
- * "for the coffee fund". Serious offences (guns, shots, robbery, hit-and-run, ★★★) never: you are arrested
- * (the normal arrest, played out on the spot). The pulla stays the reliable soft option.
- */
-
 export type BribeOutcome = "coffee" | "refused" | "arrest";
 
 export const BRIBE_CHARGE = 50;

@@ -1,7 +1,3 @@
-/**
- * Rows a feature adds to a counter's menu, and the picks it handles itself, so a feature file can sell at a counter
- * without main.ts constructing or calling it. main.ts runs these after its own systems' rows and before the till.
- */
 import type { MenuEntry } from "../sim/items";
 
 export interface CounterExtra {

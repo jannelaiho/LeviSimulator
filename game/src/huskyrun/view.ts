@@ -1,8 +1,3 @@
-/**
- * Draws the runaway husky team: six sled dogs (the tours' model) galloping up the village main road with the empty
- * sled bouncing along behind. Two instanced meshes for the dogs and their legs plus one for the sled, hidden unless
- * the team is within sight. Reads the pure positions in sim.ts, owns no state of its own beyond the pose it is told.
- */
 import * as THREE from "three";
 import type { Path } from "../events/path";
 import { DOG_LEG, dogSledGeo, huskyGeo, legGeo } from "../tours/models";
@@ -16,7 +11,6 @@ const TINT = [
   [0.95, 0.86, 0.74],
   [0.86, 0.9, 0.96],
 ];
-/** drawn only when the camera is this near the team */
 const SEE = 450;
 
 export class HuskyRunView {
@@ -52,10 +46,6 @@ export class HuskyRunView {
     this.group.visible = false;
   }
 
-  /**
-   * Pose the team with its leader `dist` metres along its run, going `speed` m/s. `sit` > 0 freezes it where it was
-   * calmed: the dogs sit and pant instead of running. `fade` (0..1) is how opaque the whole team is.
-   */
   show(road: Path, stop: number, dist: number, speed: number, sit: number, camX: number, camZ: number, fade = 1): void {
     const a = this.at;
     dogAtDist(road, stop, dist, 0, a);

@@ -1,60 +1,27 @@
-/**
- * The room's memory of built snowmen, shared by the worker (worker/room.ts) and the unit tests. Pure: no DOM, no
- * three.js.
- *
- * Snowmen travel on the knock relay (src/props/knockNet.ts). The room reads those messages as they pass so a
- * snowman outlives its builder: when the builder leaves, a finished snowman becomes the room's (owner SNOW_ROOM_ID,
- * its sid replaced by a room id) and stays until the weather melts it or a passer-by knocks it flat. A joiner hears
- * every stored snowman as the relay message its builder would have sent; the room's own speak as SNOW_ROOM_ID. That
- * is negative, never a player, so a client from before the room kept snowmen takes them for another player's: it
- * neither claims them as its own (owner 0 there means "mine") nor re-announces them.
- *
- * Bounds: SNOW_ROOM_CAP stored per room (a new one pushes out the oldest of the room's own), SNOW_OWNER_CAP per
- * builder. A room-owned snowman wears down by meltPerHour of the shared world weather (baseTemp on the shared clock),
- * so it lasts about two days in the cold and a few hours in a thaw.
- *
- * Player-built snow forts ride the same relay and storage key: SnowKeep hands their messages to its FortKeep
- * (src/snowman/fortKeep.ts), so the room needs no wiring of its own for them.
- */
 import { TIME_SCALE } from "../sim/timeScale";
 import { baseTemp } from "../weather/events";
 import { seasonAt } from "../season/calendar";
 import { FortKeep, type FortKeepSave } from "./fortKeep";
 
-/** the knock relay's quest id (src/props/knockNet.ts sends on it) */
 export const KNOCK_QID = "knock";
-/** the room's own sender id and owner on the knock relay */
 export const SNOW_ROOM_ID = -1;
 export const SNOW_ROOM_CAP = 30;
-/**
- * the builder's three plus the one being rolled (the client melts the oldest only once its builder walks away). The
- * room's snowmen left by the same page token count too, so leaving and coming back cannot fill the room.
- */
 export const SNOW_OWNER_CAP = 4;
-/** a new snowman must be this close to its builder (cm) */
 export const SNOW_BUILD_RANGE_CM = 6000;
-/** a knock must come from this close (cm): a car or a skier carries a little past the snowman */
 export const SNOW_KNOCK_RANGE_CM = 4000;
-/** an owner's re-announcement may not move a standing snowman further than this (cm) */
 export const SNOW_MOVE_CM = 300;
-/** sample a game day's weather six times */
 const WEAR_STEP_MS = (4 * 60_000) / TIME_SCALE;
 
 export interface KeptSnowman {
-  /** builder's player id, or SNOW_ROOM_ID once the room owns it */
   owner: number;
-  /** builder's snowman id, or the room's id once the room owns it */
   sid: number;
   x: number;
   z: number;
-  /** stage + decor*4 + (lean+50)*64, as on the wire */
   p: number;
   size: number;
   born: number;
   wear: number;
-  /** wear counted up to this time (ms) */
   at: number;
-  /** the builder's page token and sid, so a builder back on a fresh socket takes their snowman back */
   tok?: string;
   osid?: number;
 }
@@ -75,14 +42,8 @@ export function meltPerHour(tempC: number): number {
   return lerp(1 / 48, 1 / 4, t * t);
 }
 
-/** the season changes by real date: looked up once per real hour, not for every melt step */
 const seasonCache = { hour: Number.NaN, id: null as ReturnType<typeof seasonAt>["id"] | null };
 
-/**
- * the shared world's base temperature at a wall-clock time (what every client in the room shows). The world minute
- * is net/worldClock.ts worldMinutes (TIME_SCALE game minutes per real second), written out here because that module pulls the
- * client's types into the worker; tests/snowkeep-unit.mjs checks the two agree.
- */
 export function snowTempAt(ms: number): number {
   const hour = Math.floor(ms / 3_600_000);
   if (hour !== seasonCache.hour) {
@@ -92,7 +53,6 @@ export function snowTempAt(ms: number): number {
   return baseTemp((ms / 1000) * TIME_SCALE + 11 * 60, seasonCache.id);
 }
 
-/** the same sizes and packing the client sends (src/snowman/snowmen.ts announce) */
 export function validSnowmanPose(d: readonly unknown[]): boolean {
   return (
     d.length === 6 &&
@@ -108,7 +68,6 @@ export function validSnowmanPose(d: readonly unknown[]): boolean {
 export class SnowKeep {
   list: KeptSnowman[] = [];
   next = 1;
-  /** snow forts ride the same relay and storage, so the room needs no wiring of its own for them */
   readonly forts: FortKeep;
   private changed = false;
 
@@ -146,10 +105,6 @@ export class SnowKeep {
     this.dirty = true;
   }
 
-  /**
-   * a knock relay message from player `id` standing at (sx, sz) cm (null: position unknown). Records what it says
-   * and returns whether to relay it, with any messages the room sends because of it.
-   */
   message(id: number, tok: string | undefined, d: readonly unknown[], sx: number | null, sz: number | null, now: number): { relay: boolean; out: SnowOut[] } {
     if (typeof d[0] === "number" && d[0] >= 7 && d[0] <= 10) return this.forts.message(id, tok, d, sx, sz, now);
     const out: SnowOut[] = [];
@@ -166,8 +121,6 @@ export class SnowKeep {
       }
       const back = tok ? this.list.find((o) => o.owner === SNOW_ROOM_ID && o.tok === tok && o.osid === sid) : undefined;
       if (back) {
-        // the builder is back on a new socket and still has it (from wherever they are now): theirs again, and the
-        // room's copy goes
         out.push([SNOW_ROOM_ID, [4, back.sid]]);
         this.remove(back);
       } else if (far(x, z, SNOW_BUILD_RANGE_CM)) return { relay: false, out };
@@ -209,7 +162,6 @@ export class SnowKeep {
     return { relay: true, out };
   }
 
-  /** player `id` has left the room: a finished snowman becomes the room's, a half-built one goes */
   leave(id: number, now: number): SnowOut[] {
     const out: SnowOut[] = this.forts.leave(id, now);
     if (id <= 0) return out;
@@ -230,7 +182,6 @@ export class SnowKeep {
     return out;
   }
 
-  /** builders not in `live` are gone (the room woke from storage); then melt the room's own by the weather */
   sweep(live: ReadonlySet<number>, now: number): SnowOut[] {
     const out: SnowOut[] = this.forts.sweep(live, now);
     for (const id of new Set(this.list.map((e) => e.owner))) if (id > 0 && !live.has(id)) out.push(...this.leave(id, now));
@@ -249,7 +200,6 @@ export class SnowKeep {
     return out;
   }
 
-  /** what a joiner hears: each snowman as its builder's (or the room's) relay message */
   joinMessages(): SnowOut[] {
     const out: SnowOut[] = this.list.map((e) => [e.owner, [2, e.sid, e.x, e.z, e.p, e.size]]);
     return out.concat(this.forts.joinMessages());

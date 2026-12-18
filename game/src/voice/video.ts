@@ -1,15 +1,3 @@
-/**
- * The picture on a video call: the other player as their own phone's front camera would see them, held at arm's
- * length. Nothing is filmed or sent: each side draws the other's character from the pose that already arrives
- * for them over the room (net/remotes.ts), so it works at any distance and costs no bandwidth.
- *
- * The character is drawn alone in a small scene of its own (one CharacterBatch of one, the world's sky colours
- * behind, a scatter of trees where the forest is), not in the world: the caller may be kilometres away, where the
- * world is drawn coarsely or not at all. It is drawn into the corner of the game's canvas before the frame is
- * drawn over it, and copied into the phone's 2D canvas from there, so it gets the game's own tone mapping and needs
- * no render target or pixel read-back. A few frames a second, 144 x 192 pixels: about 40 draw calls a frame shown,
- * 12 times a second (8 on low graphics), and nothing at all while the call is not on screen.
- */
 import * as THREE from "three";
 import { CharacterBatch, newPose, type Pose } from "../npc/rig";
 import { idlePose } from "../npc/anim";
@@ -77,10 +65,6 @@ export class CallVideo {
     this.build();
   }
 
-  /**
-   * Once a frame while a call is on screen: draws a new picture of `r` into `out` when one is due. Must run before
-   * the game draws its frame, which covers the corner of the canvas this borrows.
-   */
   frame(dt: number, r: RemotePlayer, out: HTMLCanvasElement): void {
     const st = this.build();
     if (!st.ready) return;

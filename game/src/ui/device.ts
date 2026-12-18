@@ -1,9 +1,3 @@
-/**
- * Device detection, no dependencies (safe to import from anywhere: render, world, player).
- *
- * TOUCH = a phone / tablet whose primary pointer is a finger. Laptops with touch screens keep the desktop
- * controls (their primary pointer is the mouse / trackpad). Force with ?touch, disable with ?notouch.
- */
 function detect(): boolean {
   if (typeof window === "undefined") return false;
   const q = location.search;

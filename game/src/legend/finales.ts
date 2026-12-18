@@ -1,18 +1,9 @@
-/**
- * The new finale quests of the Local Legend arcs. They are ordinary quest definitions marked `story`, so the quest
- * system offers them only while the legend opens them, and legend.feature.ts adds them only when the flag is on.
- */
 import type { Pt2, QCtx, QuestDef, QuestExtra, QuestRun, Target } from "../quests/defs";
 
-/** seconds the tasting lasts at Jonna's bar */
 const TASTING_S = 40;
-/** metres from a judge that counts as finding them */
 const FIND_R = 6;
-/** metres from Jonna's bar door that still counts as being at the tasting */
 const TASTING_R = 14;
-/** metres of Pirjo's line to ski clean in front of the crowd */
 const DEMO_M = 500;
-/** metres from the gondola top that counts as meeting the crowd */
 const CROWD_R = 25;
 const JUDGES = 3;
 
@@ -32,13 +23,11 @@ function barOrder(c: QCtx): number[] {
   return _barOrder;
 }
 
-/** Jonna's own bar, or null in a world without bars. */
 export function jonnaBar(c: QCtx): { x: number; z: number; id: string } | null {
   const o = barOrder(c);
   return o.length ? c.places.bars[o[0]] : null;
 }
 
-/** Where judge i waits: outside one of the bars nearest Jonna's, beside the door. */
 function judgeSpot(c: QCtx, i: number): Pt2 | null {
   const o = barOrder(c);
   const b = c.places.bars[o[1 + i]];
@@ -234,11 +223,9 @@ const saunaNight: QuestDef = {
   done: "Sauna night is a success. Eleven guests, one sauna, nobody stuck to the benches.",
 };
 
-/** What the inspector is shown: the summit café, the public sauna and a bar, one bit each in the run's k. */
 const SIGHTS = 3;
 const SIGHT_R = 14;
 
-/** In the venue, or outdoors within sight of it; a world without the place counts as seen. */
 function atPlace(c: QCtx, t: { x: number; z: number; id: string } | null): boolean {
   if (!t) return true;
   const p = c.s.player;

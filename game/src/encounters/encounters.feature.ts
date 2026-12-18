@@ -1,7 +1,3 @@
-/**
- * Street encounters: now and then a passer-by in the village comes up with a small ask (src/encounters/glue.ts,
- * outcomes in sim.ts). Published as "encounters"; debug: window.__levi.encounters (force(state, kind?) starts one).
- */
 import { defineFeature } from "../features/context";
 import { Encounters } from "./glue";
 

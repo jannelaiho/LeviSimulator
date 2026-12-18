@@ -1,9 +1,3 @@
-/**
- * The Quests phone app (src/player/phone.ts questsApp): what you are doing, what the locals could use you for, and
- * the story sections other features add. Active quests have Track (the HUD tracker and waypoint follow it) and a
- * Drop that asks twice. Keys: up/down + Enter (the phone moves focus), Esc back. Fingers: 44 px targets.
- * The quest texts are ours; story sections arrive as already escaped HTML.
- */
 import type { QuestLog } from "./index";
 import type { Target } from "./defs";
 
@@ -13,7 +7,6 @@ export interface QuestsAppHost {
   track: (n: number) => void;
   drop: (id: string) => void;
   leaveCoop: () => void;
-  /** the ways to a quest's place now: whether it is marked, the taxi fare (null: not offered), the teleport (null: no help) */
   ways: (id: string, t: Target) => { marked: boolean; fare: number | null; hop: { name: string; why: string | null } | null };
   go: (act: "mark" | "taxi" | "hop", id: string, t: Target) => void;
 }
@@ -52,15 +45,12 @@ html.touch .qa-btn,html.touch .qa-sec button{min-height:44px;min-width:44px}
 `;
 
 let cssDone = false;
-/** the Leave button's second-tap marker, which no quest id can equal */
 const COOP = "#coop";
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const far = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 
 export function questsPhoneApp(host: QuestsAppHost) {
-  /** the Drop button waiting for its second tap */
   let sure: string | null = null;
-  /** what the body shows now, so a refresh with nothing new draws nothing */
   let shown = "";
   return {
     name: "Quests",

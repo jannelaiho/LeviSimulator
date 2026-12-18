@@ -1,8 +1,3 @@
-/**
- * The day's happenings. Pure function of (day, places): every client computes the same schedule, so
- * online players roughly agree on what is on where (no network traffic needed).
- * Times are absolute game minutes (Day 1 00:00 = 0). 1 game minute = 2 real seconds (TIME_SCALE 0.5).
- */
 import { eventOfDay } from "../weather/events";
 import { season } from "../season";
 import { hash01 } from "../npc/rng";
@@ -403,7 +398,6 @@ export function dayPlan(day: number, P: Places): Happening[] {
 export const BLACKOUT_FLICKER = 3;
 const FLICKER_ON = [0, 1, 0, 1, 1, 0, 1, 1];
 const FLICKER_OFF = [0, 1, 1, 0, 1, 0, 1, 0];
-/** 0 = lights on, 1 = all dark, for `now` (game minutes) during a power cut happening. */
 export function blackoutLevel(h: Happening, now: number): number {
   const t = now - h.start,
     left = h.end - now;

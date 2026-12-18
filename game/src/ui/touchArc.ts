@@ -1,19 +1,3 @@
-/**
- * The thumb-arc layout for touch controls: JUMP is the one large button in the corner, and every other right-thumb
- * button is the same size and sits on an arc around it, so the thumb rolls from JUMP to each without stretching and a
- * button keeps its place from mode to mode. This follows the common layout of mobile 3D action games (Roblox's corner
- * jump, a primary button with equal secondary buttons around it).
- *
- *   inner arc (one step from JUMP)    E at 9 o'clock, HANDS at half past 10, the context button (skis / kick) at 12
- *   outer arc (two steps)             hit or guard, and in a fight the skis button, which a kick pushed out of its spot
- *
- * E is a round button with only its icon; what it does is a caption attached to its left side that touches pass
- * through, so the label is read where the thumb is going. The row left of E is kept free for it.
- * Emotes are reached from the HANDS wheel's Emotes tab, so the separate emote button is not shown.
- * Only the walking, skiing, seated and lift modes use it so far; the other modes keep the layout in touchModes.ts.
- * Menu, phone and items are small round buttons in a row beside the money in the top-right corner; Menu opens a list.
- */
-
 export const MENU_ICON = `<span class="ic"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></span>`;
 const M = "16px";
 const J = 76;

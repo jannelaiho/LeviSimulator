@@ -1,7 +1,3 @@
-/**
- * In-world beacons: a soft additive light pillar + floating emoji icon above an event / ping /
- * hotspot, visible from far away (icon scales with distance). Fixed pool, no lights.
- */
 import * as THREE from "three";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 

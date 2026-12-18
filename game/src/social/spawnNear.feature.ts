@@ -1,7 +1,3 @@
-/**
- * "Near players" start option (src/social/spawnNear.ts): the title-screen choice and the relocation behind the
- * loading plate. Published so the trip start can call begin().
- */
 import { defineFeature } from "../features/context";
 import { SpawnNear } from "./spawnNear";
 

@@ -1,10 +1,3 @@
-/**
- * The world as the mölkky pitch sees it (molkkyPitch.ts PitchGround): roads, pistes, lakes, doors and event spots
- * rule a pitch out; props, poles, signs, trees and snow banks are in the way of it, its pins and its mölkky.
- * Placing the pitch counts only what stands for good (the same on every client and every graphics tier), including
- * the ground later placers took (world/takenSpots.ts); a game in progress also meets what is there right now (event
- * stalls, a knocked-over sign where it lies).
- */
 import * as THREE from "three";
 import { buildPlaces } from "../events/places";
 import { lakeAt } from "../sim/iceField";
@@ -21,7 +14,6 @@ export type PitchWorld = World & {
   placement?: { obstacleNear(x: number, z: number, r: number): boolean; nearBuilding(x: number, z: number, margin: number): boolean };
 };
 
-/** Metres kept from the square's event spots (Santa's sleigh, snow-sculpture plots, hotel doors, the betting stand). */
 const EVENT_SPOT_M = 9;
 const BANK_M = 0.08;
 

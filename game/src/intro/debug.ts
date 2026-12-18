@@ -1,5 +1,3 @@
-// Dev harness for the intro: open /intro-debug.html with `npm run dev` and click PLAY.
-// URL params: ?t=<seconds> start time, &autoplay=1 (no click; muted unless the browser allows audio),
 import * as THREE from "three";
 import { loadWorld } from "../world/index";
 import { playIntro } from "./index";

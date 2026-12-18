@@ -1,7 +1,3 @@
-/**
- * Words for where an encounter is, from the player: "north-east, 420 m". World x is east and z is south
- * (see docs/agent-code-notes.md), so a negative dz is north.
- */
 const POINTS = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"];
 
 export function compassWord(dx: number, dz: number): string {

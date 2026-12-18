@@ -83,10 +83,6 @@ export class DogTeam {
     this.group.visible = false;
     parent.add(this.group);
   }
-  /**
-   * Sled at (x, z, yaw) with `roll` (tipping, + = onto its right side); the dogs run along `path` from distance
-   * `s` (the sled's own station) at speed v, `dist` = metres run (gait), t = time.
-   */
   place(gy: Ground, path: TPath, s: number, x: number, z: number, yaw: number, roll: number, v: number, dist: number): void {
     this.group.visible = true;
     const fx = -Math.sin(yaw),

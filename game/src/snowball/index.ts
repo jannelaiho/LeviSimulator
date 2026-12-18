@@ -1,21 +1,3 @@
-/**
- * Snowballs anywhere + the Lumisota snowball fight. Glue between the game and src/snowball/*:
- *
- *  Making one: on snow, on foot (or standing still on skis), hands free. R (or E) = a quick scoop (~0.8 s, you
- *  crouch and pack it); keep R held (or hold E) to pack a big one (~2 s; slower, flies flatter, hits harder).
- *  Touch: the HANDS fan's snowball slot runs the same action ("crime:snowball"); "snowball:pack" packs a big one.
- *  No scooping indoors, on cleared roads or while moving on skis.
- *
- *  Throwing: R / LMB as before (src/player/throwables.ts + crime.ts hand the snowball over to us): a real
- *  ballistic arc (drag, wind from the shared weather, drunk aim wobble), no sideways aim assist: lead moving
- *  targets. It bursts into a puff with a soft thud and leaves a fading splat on walls, cars and clothing.
- *
- *  Multiplayer (quest relay, src/snowball/proto.ts): the thrower relays launch point + velocity + launch time on
- *  the shared server clock; every client flies the identical arc (fixed-step integrator from that instant), so
- *  the ball is at the same place on every screen at the same moment. Hits on players are decided by the victim
- *  (their own true position, so dodging works) and relayed; others draw a predicted burst meanwhile. Hits on
- *  NPCs are decided by the thrower. Spam: the throw needs a scoop first (~0.8 s), plus the relay's rate limit.
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import type { NpcSystem, Body } from "../npc";
@@ -66,7 +48,6 @@ export interface SnowballOptions {
   getState: () => SimState;
   hudRoot: HTMLElement;
   toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
-  /** debug fast-forward of the shared clock (ms), WorldClock.debugOffsetMs */
   clockOffset: () => number;
   camera: THREE.Camera;
 }
@@ -75,7 +56,6 @@ const SCOOP_S = 0.8,
   PILE_S = 0.45,
   BIG_S = 1.9;
 const THROW_GAP = 0.35;
-/** a ball's fort block index at or past this is a block of a player-built fort (builtForts), not the arena's */
 const BUILT_BLOCK = 100_000;
 
 export interface BuiltFortTarget {
@@ -113,7 +93,6 @@ export class SnowballGlue {
   private firstScoop = true;
   private lastThrow = -1e9;
   private paused = false;
-  /** other players: scooping until / threw at (clock ms) */
   private remoteAnim = new Map<number, { scoop: number; scoopFrom: number; thr: number }>();
   private hud: HTMLDivElement | null = null;
   private hudHtml = "";
@@ -221,7 +200,6 @@ export class SnowballGlue {
     this.registerActions();
   }
 
-  /** shared clock (ms): the server clock online, our own (paused with the game) offline */
   now(): number {
     return this.o.net.client.isOnline ? this.o.net.remotes.serverNow() + this.o.clockOffset() : this.local;
   }
@@ -718,8 +696,6 @@ export class SnowballGlue {
       p.vx += fx * k * 0.5;
       p.vz += fz * k * 0.5;
     }
-    // in a match: you're out for a few seconds
-    // the hit's time on the shared clock, as everyone will log it: launch + flight in 50 ms steps
     const fl = Math.max(0, Math.min(150, Math.round((b.steps * H * 1000) / 50)));
     const tHit = b.t0 + fl * 50;
     const m = this.myMatch();
@@ -888,7 +864,6 @@ export class SnowballGlue {
     return this.fight.joined ? (this.fight.matches.get(this.fight.joined) ?? null) : null;
   }
 
-  /** seconds the local player is still out */
   outNow(): number {
     const m = this.myMatch();
     return m ? this.fight.playerOut(m, this.selfId()) : 0;

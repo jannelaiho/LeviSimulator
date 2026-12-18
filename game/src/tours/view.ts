@@ -1,9 +1,3 @@
-/**
- * Everything you see of the tours: the safari base (kennels, paddock, kota, snowmobile shelter, signs,
- * lanterns, trail stakes), the lean-to on the lake shore, the booking kiosk in the village, and the moving parts:
- * dog teams, sleds, the sleigh and its reindeer, the paddock herd, the convoy's snowmobiles, guides and tourists.
- * Other players on a dog sled / in a sleigh / on the cargo sled (wire emotes, pose.ts) get their sled drawn here.
- */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { SimState } from "../sim";
@@ -129,7 +123,6 @@ interface Team {
   z: number;
   yaw: number;
   roll: number;
-  /** distance along the husky loop of the sled's tow point, speed, metres run (gait) */
   s: number;
   v: number;
   dist: number;
@@ -146,7 +139,6 @@ interface Walker {
   init: boolean;
 }
 
-/** where a convoy's three people stand at the lean-to fire: [forward, right] metres, per convoy set */
 const FIRE_SPOTS = [
   [
     [1.7, -0.9],
@@ -1141,11 +1133,6 @@ export class ToursView {
     }
   }
 
-  /**
-   * Speed of a remote rider on a tour, from the change of their shown (interpolated) position between frames:
-   * the rider's own client pins them to the sled and sends speed 0. Smoothed, clamped; exactly 0 when they stand still.
-   * The wire speed still counts when it is higher (a sender that reports it).
-   */
   private remoteSpeed(pid: number, x: number, z: number, wire: number, dt: number): number {
     let k = this.rmSpeed.get(pid);
     if (!k) this.rmSpeed.set(pid, (k = { x, z, v: 0, still: 0 }));

@@ -1,10 +1,3 @@
-/**
- * The voice chat UI: a block in the Sound & settings panel (voice on / off, mode, microphone, nearby voices
- * with mute) and the one HUD element: a small mic chip next to the speaker button, shown while the microphone is
- * open, that glows "LIVE" while it is transmitting. With open mic a click or tap on the chip (or T) mutes it.
- * No opt-in dialog: everyone listens by default and the browser's own permission prompt appears the
- * first time the player tries to speak.
- */
 import type { VoiceMode, VoiceSystem } from "./index";
 import { SCREEN_SHARE_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";

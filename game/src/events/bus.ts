@@ -1,26 +1,3 @@
-/**
- * The tour bus from Kittilä airport (happening kind "bus").
- *
- * Before: the coach and its tourists were pure functions of the game clock. The clock runs one game minute per
- * real second, and the script treated it as game minutes at one metre a game second: the tourists crossed the
- * village at 60 m/s (the coach did 290 m in 8 s), in straight lines through buildings, and the coach was an
- * instanced prop with no collision at all.
- *
- * Now the happening only says WHEN (h.start); everything that moves is simulated here in real seconds:
- *
- *   coach       a scripted traffic vehicle (src/npc/vehicles.ts PropVehicle): drawn with the traffic coach model,
- *               solid for walkers / skiers / the player's car, runs people over like other traffic, traffic queues
- *               behind it. It drives the route in src/events/busRoute.ts on a speed profile (40-50 km/h, slower
- *               in bends, braking to the stop), brakes for people and vehicles in its lane, opens the door on the
- *               kerb side, lets everyone off, and drives on out of the village.
- *   passengers  step off one at a time, then walk (1.1-1.4 m/s, towing a suitcase) along the road edge to a hotel
- *               or a place in the village centre and go in through the door.
- *
- * The clock is only used to place things that nobody saw arrive: joining mid-event, coming back from far away or
- * after a time skip, the coach and the walkers are put where the timetable has them, but only out of sight (or
- * right after a camera cut). In view nothing ever jumps: a clock step just means they are late or early.
- * Time skips, the shared online clock stepping, a hidden tab (the game then runs 10 Hz frames) are all the same case.
- */
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { NpcSystem } from "../npc";
@@ -127,20 +104,13 @@ type Seat = 0 | 1 | 2 | 3;
 
 interface Run {
   h: Happening;
-  /** seconds since h.start on this client: follows the game clock forwards, never runs backwards */
   T: number;
   coach: Coach | null;
-  /** the coach has been and gone (or was never seen) */
   coachDone: boolean;
   seat: Seat[];
   walkers: (Walker | null)[];
   lastOff: number;
   honked: boolean;
-  /**
-   * The clock stepped (a time skip, a long pause, a resync of the shared online clock): until this moment (run.T)
-   * the coach and the walkers may be moved to where the timetable now has them, if nobody can see either place.
-   * Otherwise they are never moved: a coach held up in traffic is simply late.
-   */
   resyncUntil: number;
 }
 
@@ -336,10 +306,6 @@ export class TourBus {
     return !this.frustum.intersectsSphere(this.sph);
   }
 
-  /**
-   * Call once per frame from EventSystem.update (before npcs.update). dt = 0 while paused. `list` = the happenings
-   * around now (Rules.around); the bus ones run from their start until everyone has arrived.
-   */
   update(dt: number, now: number, s: SimState, camera: THREE.Camera, list: readonly Happening[]): void {
     this.build();
     dt = Math.min(dt, 0.1);
@@ -576,7 +542,6 @@ export class TourBus {
     return free;
   }
 
-  /** NPCs on foot don't stand inside the coach: sideways out of its body (its own passengers come out through the door). */
   private shove(): void {
     const q = this.prop;
     const fx = -Math.sin(q.yaw),

@@ -1,8 +1,3 @@
-/**
- * The join-in events (src/events/join.ts): the bus line, the torch run, the clap and the lying-down pose that other
- * players can share. Published so the frame loop can read `busy` and `camLift`, and the meetup and map hop checks
- * can ask whether the player is on the bus.
- */
 import { defineFeature } from "../features/context";
 import { mountJoin, type JoinApi } from "./join";
 

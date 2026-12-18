@@ -1,7 +1,3 @@
-/**
- * Meet-up beams and taxi rides to a friend (src/social/meetup.ts): the phone's taxi button and the social list's
- * "meet me" offers. It refuses to start while a game or a ride is going on.
- */
 import { defineFeature } from "../features/context";
 import { Meetup } from "./meetup";
 

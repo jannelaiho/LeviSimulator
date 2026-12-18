@@ -1,24 +1,3 @@
-/**
- * Phone notifications: activity in the phone's apps (Frostagram posts / likes, Kunniataulu records, and
- * whatever else calls notify()) as a short phone-push banner, a badge, and a list on the phone's home screen.
- *
- *   notify({ app, key, text, ... })   any module; returns false when notifications are Off (the caller may then
- *                                     fall back to its old toast)
- *
- * Restraint (the numbers are below):
- *   - arrivals with the same key while one is waiting (or within BATCH_MS of the last of its kind) merge into one
- *     line: "3 new photos on Frostagram"
- *   - at most one banner every BANNER_GAP_MS, a per-key cooldown on top; a banner waits for a calm moment (not in
- *     the intro, a minigame, a bar fight, a blackout, driving fast or in the air, nor with the phone already out) and
- *     is dropped after MAX_WAIT_MS (the badge and the list entry stay)
- *   - nothing about your own actions: the sources only notify about other people
- * Shown: the banner (top-left under the clock; top-centre on touch, tappable), a soft double buzz on the UI bus, a
- * count on a small "Phone" chip under the clock (desktop) or on the touch phone button, a count on the app's tile,
- * and a list of the latest LIST_MAX on the phone's home screen (cleared once seen). While the banner shows, O (or a
- * tap on it) opens the phone at that app and item.
- * Setting: "Phone notifications" On / Badges only / Off (Sound & settings, localStorage levi.notif.mode).
- * The phone's Do-not-disturb (WhatsSnow → Calls, src/voice/calls.ts) turns banners into badges once wired: dnd().
- */
 import type { SimState } from "../sim/types";
 import { audio } from "../audio";
 import { addSettingSelect } from "./audioSettings";

@@ -44,7 +44,6 @@ export interface Shot {
   fx?: (t: number) => ShotFx;
 }
 
-/** drunk 0..1 drives the game's drunk screen (src/player/effects.ts look) */
 export type ShotFx = ScreenFx & { drunk?: number };
 
 const WX = (o: Partial<Wx>): Wx => ({ snow: 0.15, cloud: 0.2, activity: 0.1, windX: 0.6, windZ: 0.3, visibility: 1, ...o });
@@ -62,7 +61,6 @@ interface Piece {
   yaw: number;
 }
 
-/** The jump's take-off and flight numbers the kicker scenes share. */
 interface KickerFlight {
   lip: number[];
   dx: number;
@@ -82,7 +80,6 @@ interface KickerFlight {
 }
 
 interface IceCampSpot {
-  /** Set when the swim happens by the aurora tour's lake instead of at a camp. */
   aur: [number, number] | null;
   h1: [number, number];
   h2: [number, number];
@@ -127,7 +124,6 @@ interface BuildCtx {
   p: Cast["pose"];
   add: (s: Shot) => void;
   cue: (t: number, sfx: Cue["sfx"], dur?: number, vol?: number) => void;
-  /** Seconds of film built so far. */
   readonly T: number;
   bus: Path;
   drive: ReturnType<typeof busDrive>;
@@ -706,7 +702,6 @@ export class Stage {
     cue(k.T - dur + 2.4, "brake", 0.6, 0.5);
   }
 
-  /** The jump's take-off and flight numbers, shared by the take-off shot and the crash that follows. */
   private kickerFlight(k: BuildCtx): KickerFlight {
     const { p, rightOf, slope, jump } = k;
     const jp = jump?.path ?? slope;
@@ -811,7 +806,6 @@ export class Stage {
     cue(k.T - dur4 + 0.85, "whoosh", 1.2, 0.8);
   }
 
-  /** Where the crash happens: the tumble's timing, the hip's path down the hill and the skis and poles flung off. */
   private yardSaleRig(f: KickerFlight): YardSaleRig {
     const { dx, dz, sxx, szz, vh, landT, yaw0, spinTo, flyAt } = f;
     const land = V();
@@ -891,7 +885,6 @@ export class Stage {
     return { land, landYaw: yaw0 + spinTo, tumble0, tumbleT, slideT, landingHip, pieces, pieceAt };
   }
 
-  /** The skier's pose and root position while tumbling and then lying in the snow; returns the yaw. */
   private tumbleBody(k: BuildCtx, rig: YardSaleRig, tau: number, P1: Cast["pose"], P2: Cast["pose"], out: THREE.Vector3): number {
     const { p } = k;
     const { landYaw, tumble0, tumbleT, slideT, landingHip } = rig;
@@ -1323,7 +1316,6 @@ export class Stage {
     return { aur, h1, h2: [h1[0] + 3.2, h1[1] - 0.6], holeY: this.gy(h1[0], h1[1]) };
   }
 
-  /** The bystanders: the fisher beside the second hole, or the aurora watchers and their reindeer sleigh. */
   private iceCampBystanders(k: BuildCtx, c: IceCampSpot, t: number, tSplash: number, fisher: Look, watchers: IceWatcher[]): void {
     const { world, cast } = k;
     const { aur, h1, h2 } = c;
@@ -1792,11 +1784,6 @@ export class Stage {
     cue(k.T - dur, "wind", dur, 0.6);
   }
 
-  /**
-   * Cut the film from the shots built above: each plan entry takes `beats` of the score's beat grid,
-   * starting `off` seconds into the built shot; the cues and cards that belong to it move with it. Shots that
-   * were not built (a feature switched off) collapse, and the score's form follows the cut.
-   */
   private compose(plan: [string, number, number][]): void {
     const raw = this.shots.splice(0),
       cues = this.cues.splice(0),
@@ -1852,7 +1839,6 @@ export class Stage {
   }
 }
 
-/** the cut: shot, beats (at 145 bpm), seconds into the built shot */
 const PLAN: [string, number, number][] = [
   ["approach", 4, 0],
   ["touchdown", 3, 0],

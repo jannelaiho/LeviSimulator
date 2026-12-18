@@ -1,7 +1,3 @@
-/**
- * The quest givers, the quest log and the co-op quests (src/quests). Published for the features that add story
- * sections, quest hooks or phone apps, and for the key handler that drops the focused quest.
- */
 import { defineFeature } from "../features/context";
 import { QuestSystem } from ".";
 

@@ -1,22 +1,3 @@
-/**
- * Proximity voice chat between players. Lazy chunk, loaded by voice.feature.ts.
- *
- * Privacy (the hard requirement):
- *  - (voice2) Everyone listens by default (no microphone, no prompt); the microphone is only requested the first
- *    time the player tries to speak (hold T / the touch TALK pill / choosing open mic). Voice off in settings is remembered.
- *    Never for "Listen only". Push-to-talk by default (hold T; chat opens with Enter). Two listeners never connect.
- *  - No player's IP ever reaches another player: RTCPeerConnection runs with iceTransportPolicy "relay" (Cloudflare
- *    TURN), there is no trickle ICE, and every SDP passes filterSdp() before sending and after receiving (only
- *    `typ relay` candidates, raddr blanked, no address in c= / o=). If no relay candidate is gathered the
- *    connection is not made at all: there is no direct fallback. The server filters again (worker/voice.ts).
- *  - Audio is end-to-end DTLS-SRTP: neither Cloudflare's relay nor our server can hear it; nothing is recorded.
- *  - Voice off = every connection closed, microphone tracks stopped, the server refuses signalling to us.
- *  - Per-player mute (saved per character): a muted player gets no connection, no audio element, nothing.
- *
- * Connections: only to voice-on players within VOICE_CONNECT_M (dropped past VOICE_DROP_M), the 6 nearest, the
- * lower id offers. Spatial audio through the game's AudioContext (audio.e): distance falloff, panning, muffled
- * through a door (one inside, one out), silent across different interiors.
- */
 import type * as THREE from "three";
 import { audio } from "../audio";
 import { voiceHook } from "../net/client";
@@ -144,7 +125,6 @@ export class VoiceSystem {
   readonly settings: Settings = loadSettings();
   status: VoiceStatus = "off";
   readonly voiceOn = new Set<number>();
-  /** voice-on players whose client can show a shared screen (older clients are never sent video) */
   private screenCap = new Set<number>();
   readonly peers = new Map<number, Peer>();
   private mutes = new Set<string>();
@@ -257,12 +237,10 @@ export class VoiceSystem {
     this.touchTalk = on;
     if (on) this.tryTalk();
   }
-  /** T, Talk or the chip with open mic: mute or unmute once the microphone is open, otherwise ask for it */
   private openMicPress(): void {
     if (this.mic) this.openMuted = !this.openMuted;
     else this.tryTalk();
   }
-  /** a click or tap on the mic chip: mutes and unmutes the open mic, never opens the microphone */
   toggleOpenMute(): void {
     if (this.settings.on && this.settings.mode === "open" && this.mic && !this.meetOpenHere) this.openMuted = !this.openMuted;
   }
@@ -358,7 +336,6 @@ export class VoiceSystem {
     return this.settings.mode !== "listen";
   }
 
-  /** Voice chat back on (settings tick: a user gesture). Open mic asks for the microphone now; otherwise it waits. */
   async enable(mode: VoiceMode = this.settings.mode): Promise<void> {
     this.settings.mode = mode;
     audio.start();
@@ -846,7 +823,6 @@ export class VoiceSystem {
     });
   }
 
-  /** filtered local SDP, or null when there is no relay candidate (then nothing is sent: never a direct path) */
   private localSdp(p: Peer): string | null {
     const raw = p.pc.localDescription?.sdp;
     const f = raw ? filterSdp(shrinkVideoSdp(tuneOpus(raw))) : null;

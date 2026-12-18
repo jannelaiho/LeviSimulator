@@ -1,7 +1,3 @@
-/**
- * Player-built snow forts (src/snowfort/builtForts.ts): built from scooped snowballs, shared over the knock relay
- * the snowmen use, and hit by the snowballs. Published as "snowForts".
- */
 import { defineFeature } from "../features/context";
 import { BuiltForts } from "./builtForts";
 

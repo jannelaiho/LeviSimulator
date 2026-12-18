@@ -1,10 +1,3 @@
-/**
- * The one table behind "Visit Sirkka": every activity a visitor can do, grouped like a tourist-office
- * brochure. A new activity = one entry. Entries whose feature flag is off hide themselves (`on: false`).
- *
- * Positions are computed at runtime from the same sources the features use (venues, tour sites, minigame sites…),
- * so the guide never disagrees with the world. `at` null = anywhere / no start point (no map icon, no taxi).
- */
 import type { SimState } from "../sim";
 import type { loadWorld } from "../world";
 type World = Awaited<ReturnType<typeof loadWorld>>;

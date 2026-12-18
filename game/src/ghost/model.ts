@@ -1,22 +1,12 @@
-/**
- * Ghost races: the pure half. A course is a downhill piste read from its top end to its bottom end; a run is the
- * player's path down it sampled four times a second; the ghost is the best stored run, replayed against the clock.
- * ghost.feature.ts feeds it the sim state and draws the result, so everything here can be tested without a browser.
- */
 import type { PisteData, Pt } from "../types";
 import { pisteTitle } from "../world/pisteLabel";
 
-/** seconds between recorded samples */
 export const SAMPLE_DT = 0.25;
-/** numbers per sample: x, z, yaw, metres along the course, flags, lean */
 export const STRIDE = 6;
-/** a course is at least this long and falls at least this far, so a bunny slope is not a race */
 export const MIN_LEN_M = 250;
 export const MIN_DROP_M = 40;
-/** metres around the top end where a run starts, and around the bottom end where it counts as finished */
 export const START_R = 14;
 export const FINISH_R = 20;
-/** a run is dropped when the player is this far from the piste line for OFF_S seconds, or takes longer than MAX_S */
 export const OFF_M = 40;
 export const OFF_S = 6;
 export const MAX_S = 900;
@@ -30,15 +20,12 @@ export interface Course {
   id: string;
   name: string;
   pts: Pt[];
-  /** metres along the line at each point */
   cum: number[];
   len: number;
 }
 
 export interface Hit {
-  /** metres along the course of the closest point */
   s: number;
-  /** metres from the line */
   d: number;
 }
 
@@ -82,13 +69,11 @@ export function nearTop(c: Course, x: number, z: number): boolean {
   return Math.hypot(x - c.pts[0][0], z - c.pts[0][1]) < START_R;
 }
 
-/** one recorded run: how long it took and the samples (STRIDE numbers each, every SAMPLE_DT seconds) */
 export interface Run {
   time: number;
   d: number[];
 }
 
-/** where the ghost is at time t: fills `out` (x, z, yaw, s, flags, lean) and returns false once the run is over */
 export function ghostAt(r: Run, t: number, out: number[]): boolean {
   const n = r.d.length / STRIDE;
   if (n < 2) return false;
@@ -108,7 +93,6 @@ export function ghostAt(r: Run, t: number, out: number[]): boolean {
   return t <= r.time;
 }
 
-/** the time the ghost passed `s` metres along the course; the run's own end time when it never got that far */
 export function ghostTimeAt(r: Run, s: number): number {
   const n = r.d.length / STRIDE;
   let prevS = r.d[3];
@@ -123,7 +107,6 @@ export function ghostTimeAt(r: Run, s: number): number {
   return r.time;
 }
 
-/** how far ahead (negative) or behind (positive) of the ghost a run is after `t` seconds at `s` metres */
 export function gap(r: Run, t: number, s: number): number {
   return t - ghostTimeAt(r, s);
 }
@@ -140,7 +123,6 @@ export function fmtGap(sec: number): string {
   return v === 0 ? "0.0" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
 }
 
-/** the player's own run, sampled while it goes on */
 export class Recorder {
   d: number[] = [];
   private next = 0;
@@ -148,7 +130,6 @@ export class Recorder {
     this.d = [];
     this.next = 0;
   }
-  /** call every frame with the run clock; keeps one sample per SAMPLE_DT */
   push(t: number, x: number, z: number, yaw: number, s: number, flags: number, lean: number): void {
     if (t < this.next) return;
     this.next = Math.max(this.next + SAMPLE_DT, t - SAMPLE_DT);

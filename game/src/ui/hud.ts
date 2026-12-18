@@ -166,13 +166,6 @@ export class Hud {
     this.hint.style.display = now - this.shownAt < 15000 ? "" : "none";
   }
 
-  /**
-   * Toasts read like subtitles: one at a time, bottom centre above the prompt (style.css). Rules:
-   *   - nothing showing: it shows now. Something showing: it waits in line (FIFO; "after" ones behind the rest)
-   *     and the one on screen is cut to its reading time (1.8 s + 25 ms a character), so a line never builds up.
-   *   - urgent ("bad": police, damage, fines, errors) pre-empts: the one showing fades out at once.
-   *   - the same text as the one showing or waiting is dropped.
-   */
   private queue: Toast[] = [];
   private placeT = 0;
   private placeToasts(): void {
@@ -281,7 +274,6 @@ export class Hud {
     this.queue.splice(backAt(this.queue), 0, c.t);
   }
 
-  /** the toast on screen fades out in `ms` (never later than already planned); the next one follows the fade */
   private hideCur(ms: number): void {
     const c = this.cur;
     if (!c) return;

@@ -9,7 +9,6 @@ export interface Note {
   id: SampleId;
   midi: number;
   vel: number;
-  /** held seconds (pitched instruments) */
   len: number;
 }
 

@@ -1,7 +1,3 @@
-/**
- * The blackout dream's look and lines (src/dream/view.ts; the dream itself is src/sim/dream.ts). Published as
- * "dream"; debug: window.__levi.dream (start() drops the walking player into a dream now; view is the look).
- */
 import { defineFeature } from "../features/context";
 import { BLACKOUT_FADE } from "../sim";
 import { startDream, tickDream } from "../sim/dream";

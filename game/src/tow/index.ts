@@ -1,15 +1,3 @@
-/**
- * Tow rope: a skier takes hold of a rope behind another player's snowmobile (or piste groomer, TOW_SNOWCAT_ENABLED) and is pulled along, a social ride for
- * friends online. Press E near the hook while skiing to grab it, E again (or a fall, a stop, a jump off the skis) to let go.
- *
- * Both sides learn of the tow from the skier's own state: mode "ski" + vcol TOW_TAG | driver id (wire.ts). The skier's
- * client pulls itself along a spring (rope.ts); nothing runs on the driver's client except drawing the rope, so a
- * reconnecting skier simply is not towed any more and a reconnecting driver finds the skier already on the line.
- * A rider on a sled or tube can take the rope too: the sled's own wire code then carries the driver (wire.ts towerOf).
- * The driver's client counts the riders on its line and the snowmobile loses acceleration and top speed for each
- * (sim/towLoad.ts). The rope slips if the driver is too fast, stops being on a snowmobile, or goes out of reach.
- * No worker change.
- */
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { Net } from "../net";
@@ -22,7 +10,6 @@ import { towLoad } from "../sim/towLoad";
 
 const MAX_ROPES = 6;
 const DRAW_RANGE = 160;
-/** metres behind the snowmobile's centre a skier must stand to be offered the rope */
 const BEHIND_M = 1;
 
 interface Candidate {
@@ -40,7 +27,6 @@ export class Tow {
   private readonly ropes: THREE.Line[] = [];
   private readonly ends: Float32Array[] = [];
   private loadT = 0;
-  /** the driver's own vehicle kind, refreshed with the load count: a per-frame lookup would allocate */
   private ownKind = "snowmobile";
 
   constructor(
@@ -79,7 +65,6 @@ export class Tow {
     return n + (this.towing === driver ? 1 : 0);
   }
 
-  /** the closest remote snowmobile whose hook is within reach and which is slow enough to grab */
   private find(s: SimState): Candidate | null {
     if (!this.net.client.isOnline) return null;
     let best = GRAB_R;
@@ -141,7 +126,6 @@ export class Tow {
     });
   }
 
-  /** on every fixed step before the sim: let go when the line cannot hold, else pull the skier along */
   tick(s: SimState, dt: number): void {
     this.countLoad(dt);
     if (this.towing < 0) return;
@@ -163,7 +147,6 @@ export class Tow {
     p.vz += this.pull.az * dt;
   }
 
-  /** how many riders hang on this player's line, a few times a second: the snowmobile feels them (sim/towLoad.ts) */
   private countLoad(dt: number): void {
     this.loadT -= dt;
     if (this.loadT > 0) return;
@@ -231,7 +214,6 @@ export class Tow {
     (l.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
   }
 
-  /** test handle: let go / hold the rope of a driver id without the key */
   debugHold(driver: number): void {
     this.towing = driver;
   }

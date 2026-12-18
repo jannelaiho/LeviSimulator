@@ -1,8 +1,3 @@
-/**
- * The local player's fight overlay from the sim's brawl state (src/sim/brawl.ts): the move in progress,
- * guard, dodge, the reaction to a hit by zone, groggy. Used outdoors (src/player/avatar.ts fightPose) and inside
- * bars (src/interiors/fight.ts swingPose). Returns the smoothing rate, or null when there is nothing to show.
- */
 import type { Pose } from "../npc/rig";
 import type { BrawlState } from "../sim/brawl";
 import { DEFAULT_MOVE, DODGE_T } from "./moves";

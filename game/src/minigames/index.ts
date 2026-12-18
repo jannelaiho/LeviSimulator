@@ -1,11 +1,3 @@
-/**
- * Outdoor minigames host: ice fishing at Pilkki-Pekka's hut (iceFishing.ts) and mölkky near the
- * village square (molkky.ts). Each game registers its own E actions; while one is active this takes over the
- * keyboard + mouse (capture-phase listeners, like interiors/bargames.ts), freezes walking (controls.enabled),
- * layers the game's pose on the player (chained onto avatar.emote) and draws the games' NPCs through
- * npcs.extras. The games themselves load in their own chunk (games.ts) so they stay out of the first download;
- * until load() has finished `ice` and `molkky` are null and nothing is running.
- */
 import { lookDelta } from "../ui/prefs";
 import * as THREE from "three";
 import type { Avatar } from "../player/avatar";
@@ -23,7 +15,6 @@ export class Minigames {
   private froze = false;
   private cam = new THREE.Vector3();
 
-  /** Stand-ins for the hut's and the court's lights until the games build theirs: a change in the scene's light count recompiles every lit material. */
   private reserve = [new THREE.PointLight(0, 0), new THREE.PointLight(0, 0)];
 
   constructor(private c: MgCtx & { avatar: Avatar; net?: Net }) {

@@ -1,20 +1,3 @@
-/**
- * Live events / happenings in Levi.
- *
- *   schedule.ts  deterministic day plan from (day, world): every client agrees on what is on
- *   rules.ts     sim side: announcements, rewards, E to join in, slalom timing, bets, achievements
- *   index.ts     render side (this file): crowds, props, fireworks, aurora, whiteout, beacons, HUD
- *
- * Hooks (main.ts):
- *   const events = new EventSystem({ scene, world, npcs, hudRoot: hud.root, net });
- *   events.tick(state, dt, commands)          after the sim steps (before toasts are drained)
- *   events.update(dt, state, camera, paused)  before npcs.update
- *   if (events.onKey(code, e, state, commands)) return;   old-key aliases: J panel · Shift+J target · L ping
- *   E near a happening: rules.action(s) / rules.act(s, commands) (src/player/builtinActions.ts)
- *   M map side panel:   showScheduleIn(el) + onKey("KeyL" / Shift+"KeyJ") from its buttons
- *   events.prompt(state)                      HUD prompt near an event
- *   events.liftHold(state)                    true while a whiteout stops the lifts
- */
 import { wxPanelLines } from "../weather/runtime";
 import { stripEmoji } from "../ui/theme";
 import * as THREE from "three";
@@ -156,13 +139,6 @@ const starLook = (l: Look) => {
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-/**
- * Ended happenings don't pop out of the world. Render-only (the sim never sees this):
- *   hold  - the player is right there (talking to Santa, at the stand, quest waypoint on it): the whole
- *           scene keeps going, frozen at its last moment, for up to HOLD_MAX s after they wander off;
- *   leave - its actors walk off (Actors.ghost), its props stay put and each one is dropped only once the
- *           camera can't see it (unseen()), or after LEAVE_MAX s. Santa's sleigh takes off instead.
- */
 interface Linger {
   h: Happening;
   t: number;
@@ -458,7 +434,6 @@ export class EventSystem {
     return out;
   }
 
-  /** `x` NaN: nowhere to point to; `left` NaN: no known end (world minutes otherwise) */
   private addEncounter(key: string, title: string, icon: string, x: number, z: number, left: number): void {
     const a = this.encounters;
     const e = a[this.encounterN] ?? (a[this.encounterN] = { key, title, icon, x, z, left });
@@ -1430,12 +1405,6 @@ export class EventSystem {
     return !this.frustum.intersectsSphere(this.sph);
   }
 
-  /**
-   * A crowd turning up for this client (the sighting starts near it, or it comes near one): how far behind the shared
-   * clock to start it so that every member starts out of view, on the road the group comes in by, and walks in. The
-   * shortest such lag, up to ENTER_MAX metres back; if every one is in view (the road in is in view all the way), the
-   * lag whose nearest member is farthest from the camera.
-   */
   private entrance(h: Happening, now: number): number {
     let best = 0,
       bestD = -1;

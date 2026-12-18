@@ -1,8 +1,3 @@
-/**
- * Arrival day: a new character's first five steps (skis and a pass, a lift, a run, a Frostagram snap, a drink) as a
- * small panel under the quest tracker. Each step pays a little, the last points at the Today card. It only exists for
- * a character with nothing yet, can be skipped, and never uses the bottom prompt line.
- */
 import { defineFeature } from "../features/context";
 import { ENTRIES } from "../guide/catalogue";
 import { onFeedStat } from "../player/frostafeed";
@@ -18,7 +13,6 @@ const JUST_S = 4;
 
 declare module "../features/context" {
   interface Handles {
-    /** the step the map's Open quests tab lists, with its place when it has one */
     arrival: { now(): { done: number; total: number; step: Step; id: string; place: { x: number; z: number } | null } | null };
   }
 }

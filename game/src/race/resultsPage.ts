@@ -1,7 +1,3 @@
-/**
- * The "Race results" page of the Kunniataulu phone app: the player's latest live races, newest first, with the place,
- * the course, the in-game day and the time. All text goes in through textContent.
- */
 import { fmtTime } from "../ghost/model";
 import type { PhoneExtra } from "../scores/app";
 import { ordinal } from "./model";

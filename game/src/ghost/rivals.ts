@@ -1,8 +1,3 @@
-/**
- * The ghost picker inside the Kunniataulu phone app (src/scores/app.ts "extra" page): every piste that holds ghosts, and
- * per piste the fastest runs, your own and the one just ahead of you. Tapping a run makes it the ghost on that piste;
- * tapping your own switches back to your best. All player text goes in through textContent.
- */
 import type { PhoneExtra } from "../scores/app";
 import { fmtTime, type Course, type Run } from "./model";
 import type { GhostIndex, GhostList, GhostRow } from "./proto";
@@ -17,7 +12,6 @@ export interface RivalHost {
   charId: () => string | null;
   myBest: (piste: string) => Run | undefined;
   chosen: (piste: string) => { id: string; nick: string; time: number } | null;
-  /** null picks the player's own best; false when the run could not be fetched */
   choose: (piste: string, row: GhostRow | null) => Promise<boolean>;
 }
 

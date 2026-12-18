@@ -1,21 +1,3 @@
-/**
- * Build a snowman. On open snow (not roads, pistes, slopes, indoors), Hold E: "Roll a snowball". Three short
- * holds: the base (walk it a metre or two while holding and it grows bigger), the middle, the head; each ball is
- * lifted onto the stack when it is done. Then it stands: a solid lump (World.collide via setThinSolids, not
- * climbable), knockable like the village's own (src/props/footKnock.ts: a punch takes the head off, a kick / tackle
- * flattens it into snow lumps with the nose left lying in the snow; there is no standing it back up).
- * Decoration is automatic: a carrot from your pocket if you have one (stats.carrots), else a stick; stone eyes and
- * buttons, stick arms; a cigarette from your pack if you smoke. Drunk builders make lopsided snowmen.
- *
- * Tap E still scoops a snowball (we run the snowball action); a big snowball is Hold R.
- * Cap: 3 standing per player (the oldest melts once you are away from it), 30 in the room.
- *
- * Multiplayer (src/props/knockNet.ts): each finished ball is announced ([2, …]), so others see it grow; a knock is
- * [3, …], a melt [4, …]. Late joiners: every builder re-announces their standing snowmen when a new player appears.
- * The room keeps them too (src/snowman/keep.ts): a joiner hears the stored ones, and when a builder leaves their
- * finished snowmen stay as the room's (SNOW_ROOM_ID) until the weather melts them or someone knocks them flat.
- * The sim state here is plain data (Snowman), stepped at the fixed TICK from main.ts.
- */
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { World } from "../types";
@@ -31,7 +13,6 @@ import { SNOW_ROOM_ID } from "./keep";
 
 export interface Snowman {
   key: string;
-  /** 0 mine, SNOW_ROOM_ID the room's (its builder left, src/snowman/keep.ts), else the builder's player id */
   owner: number;
   sid: number;
   x: number;
@@ -91,7 +72,6 @@ export class Snowmen {
   private views = new Map<string, View>();
   private cur: Snowman | null = null;
   rolling = false;
-  /** random start: a builder back after a reload must not reuse an id the room still keeps for them */
   private nextSid = 1 + Math.floor(Math.random() * 1e6);
   private roll = { x: 0, z: 0, spin: 0 };
   private nextHandle = -10;
@@ -422,7 +402,6 @@ export class Snowmen {
   }
 
   private reT = 0;
-  /** per frame */
   frame(dt: number): void {
     const s = this.o.getState();
     if ((this.reT -= dt) <= 0) {

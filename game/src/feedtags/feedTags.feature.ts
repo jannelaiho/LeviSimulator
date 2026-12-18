@@ -1,7 +1,3 @@
-/**
- * Frostagram tags and post banners: a tag row in the post sheet, and a phone banner for a new post (with the tagged
- * player's line first). The banner waits while anything covers the game, as every phone banner does (src/ui/notif.ts).
- */
 import { defineFeature } from "../features/context";
 import { FeedTags } from "./tagger";
 

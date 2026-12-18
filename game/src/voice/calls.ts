@@ -1,24 +1,3 @@
-/**
- * Phone calls between two players in the same room, on top of voice chat (src/voice/index.ts).
- *
- *  - WhatsSnow (the phone's friends app) gets a Calls section: every player in the room, tap to call, and a
- *    "Do not disturb" toggle (saved per character). Muted players (voice mute list) cannot call you.
- *  - The callee's phone opens on an incoming-call screen with a ringtone; the caller hears a ring-back tone.
- *    Unanswered after 20 s = missed. Answer: Enter / the button; decline or hang up: Backspace / the button;
- *    mute: M / the button.
- *  - An accepted call is a voice connection between exactly the two, at any distance, over the same relay-only
- *    path (the server lets their signalling skip the range check only while both sides are in that live call).
- *    Open mic between the two by default; the audio is band-passed like a phone and not positional. If the
- *    microphone is refused the call still connects one way, and the screen says so.
- *  - Nothing is recorded. A call ends when either side hangs up, leaves the room or turns voice off.
- *  - With video (voice/video.ts): the call screen shows the other player through their selfie camera, drawn
- *    from their synced pose. Once a call connects the phone goes away so both can keep moving, and a small call
- *    tile shows the picture instead; P or a tap on the tile brings the call screen back.
- *  - Group call: during a live call the Add button invites players from the room, who ring and join like for a normal
- *    call. Up to CALL_MAX players, every pair connected, and anyone can leave without ending it for the rest. The
- *    screen names everyone in it; the call tile shows the player who was first on the call.
- * Wire: proto.ts ("z" / "Z", callOp).
- */
 import { notify } from "../ui/notif";
 import { audio } from "../audio";
 import type { VoiceSystem } from "./index";
@@ -499,7 +478,6 @@ export class CallManager {
     this.pickEl.innerHTML = html;
   }
 
-  /** the Add picker: players in the room who are not on the call */
   private pickList(): string {
     const rows = [...this.v.net.remotes.map.values()]
       .filter((r) => !this.members.has(r.id) && !this.v.isMuted(r.id))

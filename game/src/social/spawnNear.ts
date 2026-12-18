@@ -1,21 +1,3 @@
-/**
- * Where a session starts: "Where you left off" (the save / your hotel, the default) or "Near players".
- *
- *   Title screen  two radios beside "Play online" (Net's title box, so the character screen keeps them). Remembered
- *                 in prefs (spawnNear / spawnWho). "Near players" is disabled while Play online is off.
- *   After join    the room roster is only known once the socket is welcomed (there is no pre-join roster), so the
- *                 choice is applied as a relocation behind the loading plate: we send no state (net.holdSend) until
- *                 placed, so nobody sees us appear at the hotel and jump. Nobody there = start where you left off
- *                 (one toast). One player = next to them. Several = a short list on the plate: Anyone (the biggest
- *                 group) + names; 1-9 / arrows + Enter / tap; Esc = where you left off.
- *   Placement     freeSpotNear (src/social/freeSpot.ts, shared with the meet-up beam): outdoors, not in a building, level
- *                 with them, 4-8 m away and in front of them if possible, not on a drivable road / path, a lake or
- *                 within 8 m of a piste centreline. Inside / on a lift / in a vehicle / riding: their building's door
- *                 or the nearest safe spot within 30 m of where they are. The other player gets nothing (no popup).
- *
- * Skipped with ?meet (the meeting-room door start) and for respawns (blackout, arrest…): begin() is only called by
- * startTrip. No do-not-disturb setting exists on the wire, so nobody is filtered out of the list.
- */
 import type { Command, SimState } from "../sim";
 import type { World, PisteData } from "../types";
 import type { Net } from "../net";

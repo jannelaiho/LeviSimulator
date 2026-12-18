@@ -1,11 +1,3 @@
-/**
- * Flying snowballs: a point mass with quadratic air drag (relative to the wind) and gravity,
- * integrated with a fixed step from its launch instant on the shared clock. Every client that knows the launch
- * (point, velocity, time) flies exactly the same arc at the same instant (a late message just catches up), so
- * two screens agree on where the ball is. Collisions are checked every step against the local player, the other
- * players as drawn, snow-fort blocks and fighters (src/snowball/fight.ts), NPCs, cars, poliisi vans, walls,
- * street props and the ground; the owner of the result decides what it means (src/snowball/index.ts).
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Body, NpcSystem } from "../npc";
@@ -25,9 +17,7 @@ export interface BallSpec {
   vmin: number;
   vmax: number;
 }
-/** hand-sized: ~0.16 kg, 9 cm across */
 export const SMALL: BallSpec = { r: 0.06, draw: 0.045, mass: 0.16, k: 0.013, vmin: 10, vmax: 19 };
-/** packed big one: ~0.5 kg, 15 cm across: slower, flatter-falling, hits harder */
 export const BIG: BallSpec = { r: 0.09, draw: 0.075, mass: 0.5, k: 0.0095, vmin: 8, vmax: 14 };
 
 export function stepBall(b: { x: number; y: number; z: number; vx: number; vy: number; vz: number }, k: number, wx: number, wz: number): void {
@@ -47,7 +37,6 @@ export function stepBall(b: { x: number; y: number; z: number; vx: number; vy: n
   b.z += b.vz * H;
 }
 
-/** Wire precision: launch point in cm, velocity in cm/s (the thrower flies the quantised numbers too). */
 export const qPos = (v: number) => Math.round(v * 100) / 100;
 export const qVel = (v: number) => Math.max(-30, Math.min(30, Math.round(v * 100) / 100));
 
@@ -74,7 +63,6 @@ export interface Ball {
   npc: number;
   big: boolean;
   spec: BallSpec;
-  /** launch instant (clock ms) */
   t0: number;
   steps: number;
   x: number;
@@ -152,13 +140,11 @@ export class Balls {
     return b;
   }
 
-  /** the ball of `owner` launched at t0 (±2 ms) */
   find(owner: number, t0: number): Ball | null {
     for (const b of this.list) if (b.owner === owner && Math.abs(b.t0 - t0) <= 2) return b;
     return null;
   }
 
-  /** advance every ball to clock time `now` (ms) */
   update(now: number): void {
     const s = this.o.getState();
     if (this.list.length) {

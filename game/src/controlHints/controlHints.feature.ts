@@ -1,4 +1,3 @@
-/** Brief desktop movement hints, and the full set while on the dog sled; touch keeps its existing context-sensitive controls. */
 import { defineFeature } from "../features/context";
 import { TOUCH } from "../ui/device";
 import { actionHintRows } from "./actionRows";
@@ -50,8 +49,6 @@ export default defineFeature("controlHints", {
     };
     const boardGuide = guide("Snowboarding", row("W", "Push") + row("A D", "Carve") + row("S", "Brake") + row("Space", "Jump") + skisRow);
     const huskyGuide = guide("Dog sled", row("W", "Kick") + row("A D", "Lean") + row("S / Space", "Brake") + row("Shift", "Run behind"));
-    // equipped controls: every ride keeps its guide up for the whole ride, so the bottom line can drop its exits
-    // (the E and Q rows come from the prompt through showActions, so they always say what the keys do now)
     const rideGuides = {
       reindeer: guide("Reindeer", row("W", "Walk on / trot") + row("Shift", "Gallop") + row("A D", "Turn") + row("S", "Whoa / back up") + row("Space", "Jump")),
       sled: guide("Sled", row("W", "Push off") + row("A D", "Lean") + row("S", "Heels in") + row("Space", "Lie back / spin")),

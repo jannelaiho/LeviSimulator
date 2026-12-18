@@ -1,9 +1,3 @@
-/**
- * Sim side of street encounters: a passer-by in the village comes up to the player with a small ask (src/encounters/
- * glue.ts picks who and when). The player's answer is the "encounter" command; its outcome is rolled here from the sim
- * RNG, so it is deterministic per state, and only the money, intox and fun it changes live in the sim. The answer the
- * person gives back goes out as a line the glue shows as their speech bubble (seq counts answers). No three.js.
- */
 import { clamp, pick, rand } from "../sim/state";
 import type { SimState } from "../sim/types";
 

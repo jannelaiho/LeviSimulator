@@ -1,18 +1,3 @@
-/**
- * Touch controls for phones and tablets. Only built when TOUCH (src/ui/device.ts); desktop never sees it.
- *
- * Everything goes through the same paths as the keyboard and mouse, so no game module needs to know about touch:
- *  - left thumb: floating joystick → Controls.stick (analog walk / ski steer / drive, far push = run). While a
- *    minigame owns the keyboard it presses W A S D (arrows in karaoke) instead.
- *  - right thumb: drag to look → Controls.mouseDX/DY (consumeMouse applies lookDelta: invert / sensitivity).
- *    While a minigame runs, the drag is a synthetic mousemove (their aim reads movementX/Y) and a tap is a
- *    left click on the canvas (throw / pull).
- *  - buttons dispatch synthetic KeyboardEvents (keydown on touch, keyup on release), so holds work too:
- *    hold E to brush a car, hold Space on the lift, hold F for a haymaker.
- *  - keycaps in game panels / pickers (<b>1</b> Friendly game, <b>U</b> go…) are tappable: they press that key.
- *  - overlays (menus, map, phone, help): taps are clicks; a close button sends Esc; the map pans / pinches.
- * Other modules can ask for a custom key pad with touchPad.request(owner, keys) while they own the input.
- */
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
@@ -282,7 +267,6 @@ export class TouchControls {
       indoors?: () => boolean;
       camera?: () => THREE.Camera | null;
       heightAt?: (x: number, z: number) => number;
-      /** true while Q has no action at all (asked only on a tap, not every frame) */
       qIdle?: () => boolean;
     },
   ) {
@@ -418,7 +402,6 @@ export class TouchControls {
     }).observe(document.body, { childList: true, subtree: true });
   }
 
-  /** Once per frame (cheap: DOM only changes when the context does). */
   update(): void {
     const c = this.o.ctx();
     this.c = c;
@@ -590,7 +573,6 @@ export class TouchControls {
     if (on) this.menuT = window.setTimeout(() => this.setMenu(false), 6000);
   }
 
-  /** E: icon + what it does + the hold variant (from the same prompt HTML the HUD shows, so they never disagree). */
   private eSig: string | null = null;
   private eLower = "";
   private cSig = "";

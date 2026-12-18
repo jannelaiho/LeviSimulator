@@ -1,8 +1,3 @@
-/**
- * Bear bait: buy it at the Erä-Pöllö counter, put it out in the forest, and a bear comes to eat it a few
- * minutes later (src/npc/bear.ts walks to `bears.bait` and feeds). Bait is yours alone: other players see only the
- * bear, which is an ordinary shared bear, so a friend nearby can photograph it too.
- */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";

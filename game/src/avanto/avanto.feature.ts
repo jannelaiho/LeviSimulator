@@ -1,16 +1,3 @@
-/**
- * The avanto dare at the public sauna (rules in dare.ts): E at the ice hole starts it, the breath cue and the cold
- * clock show on the prompt line, Space breathes out, E climbs out. The cold shows as a shiver of the camera and, near
- * the end, a blur added through the screen effects so it stacks with a drunk blur. Outlasting the three sauna-goers
- * sends the "avantoWin" act. Needs the interiors, which hold the plunge pose in the water while the dare runs.
- *
- * Players in the same sauna take one dare together (messages in together.ts): going in within a few seconds of a
- * friend joins their dare, on their clock and against the same sauna-goers, and the last one in wins. Wraps
- * net.onQuest, so it comes after the quests.
- *
- * The stay is a Kunniataulu board (record.ts): the ice hole's prompt shows today's and the all-time record, and
- * climbing out steams up the sauna, wobbles the legs and counts as a steam-cloud moment for a Frostagram snap.
- */
 import { audio } from "../audio";
 import { defineFeature } from "../features/context";
 import { MINIGAME_SHARE_ENABLED } from "../flags";
@@ -53,14 +40,11 @@ import {
   wireSeed,
 } from "./together";
 
-/** camera shiver at full cold (radians of roll / pitch) and its speed (Hz-ish) */
 const SHIVER_ROT = 0.022;
 const SHIVER_RATE = 31;
-/** blur at full cold (CSS px); the screen stays sharp until the shiver is past BLUR_FROM */
 const BLUR_MAX = 2.4;
 const BLUR_FROM = 0.55;
 const BLUR_STEPS = 6;
-/** a panicked gasp or a missed breath jolts the shiver for this long (seconds) */
 const JOLT = 0.45;
 
 export default defineFeature("avanto", {
@@ -71,16 +55,13 @@ export default defineFeature("avanto", {
     const scores = ctx.get("scores");
     const phone = ctx.get("phone");
     let dare: Dare | null = null;
-    /** the dare shared with friends: the one this player is in, or kept after climbing out until the others are */
     let party: Party | null = null;
-    /** a friend's dare heard in this room, joinable for a few seconds */
     let heard: Party | null = null;
     let settle: { t: number; d: Dare; until: number } | null = null;
     let run = Math.floor(Math.random() * 1e6);
     let shownFriends = -1;
     let joinLabel = "";
     let openT = 0;
-    /** joins and climb-outs the quest rate limit held back, retried for a few seconds (friends wait on them) */
     const retry: { op: string; data: number[]; until: number }[] = [];
     let text = "";
     let shownSec = -1;
@@ -90,14 +71,11 @@ export default defineFeature("avanto", {
     let jolt = 0;
     let misses = 0;
     let beat = 0;
-    /** the records at the ice hole (today, all time), fetched once the label is wanted and kept for FRESH_S */
     let records: Records | null = null;
     let recordsAt = -1e9;
     let recordsBusy = false;
-    /** after a climb-out: the legs wobble for `wobble` seconds, and `outAt` is when, for the steam-cloud snap */
     let wobble = 0;
     let outAt = 0;
-    /** seconds of the host's clock that passed before this player went in (a joiner), which are not their stay */
     let lateBy = 0;
     let afterLine: { text: string; until: number } | null = null;
 

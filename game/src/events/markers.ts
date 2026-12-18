@@ -1,8 +1,3 @@
-/**
- * Shared marker list for the trail map (M) and the HUD minimap: happenings (gold stars, pulsing while
- * on), multiplayer hotspots (👥) and "meet here" pings (📍). Filled by EventSystem every frame; the
- * maps only read it through drawEventMarkers().
- */
 export interface EvMarker {
   x: number;
   z: number;

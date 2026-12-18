@@ -1,18 +1,3 @@
-/**
- * Handing things over: to NPCs (local) and to other players (over the quest relay, no worker change).
- *
- * The one transfer primitive: what you can give (giveables), take it out of your state (takeFrom), put it into
- * someone's state (putTo), per-game-day money caps. The (bum) "bum a cigarette" feature should use these too:
- *   giveables(s) / takeFrom(s, it) / putTo(s, it) / canHold(s, it) and GiveNet.offer(to, { kind: "cig", n: 1 }).
- *
- * Player to player (GiveNet): ["q", op, "give", data] on the existing quest relay (worker/room.ts validQuest only):
- *   open  [to, oid, kind, item, n, sips, total]   giver: "take this?" (the item stays with the giver)
- *   join  [giver, oid]                            receiver pressed E (once)
- *   done  [to, oid, kind, item, n, sips, total]   giver: removed it from its state just now → receiver adds it
- *   leave [peer, oid, why]                        declined / expired / gone / busy / full
- * The item leaves the giver only when the accept arrives (join) and the giver still has it; the receiver adds it
- * only on a "done" for the offer it accepted, once (dedupe by giver:oid). No answer = nothing moves.
- */
 import type { SimState, ItemId } from "../sim";
 import { carryOf } from "../sim/carry";
 import { crimeOf } from "../sim/crime";

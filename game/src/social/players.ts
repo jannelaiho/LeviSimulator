@@ -1,12 +1,3 @@
-/**
- * "Give to <player>": E next to another player (facing them) with something to hand over opens a short
- * list (your drink, one cigarette, the pack, €10 / €50); they get "Take … from X" on E for OFFER_S seconds.
- * Transfer: src/social/give.ts GiveNet over the quest relay (qid "give"), no worker change.
- * Not giveable on purpose: skis (rental contracts / ski theft heat / the lift pass logic hang on them: handing
- * them over would launder stolen skis and dodge the rental re-issue).
- *
- * Action ids (touch: the E plate / world tags use these): "social:give" (E, near a player), "social:take" (E, offer pending).
- */
 import type { Command, SimState } from "../sim";
 import type { Net } from "../net";
 import type { ChoiceWheel } from "../ui/choiceWheel";

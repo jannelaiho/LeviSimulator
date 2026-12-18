@@ -1,13 +1,3 @@
-/**
- * Melee moves: one table for the player, the other players and the NPCs. Pure TS (no three.js): the sim
- * (src/sim/brawl.ts) reads the timings, the render side poses them (src/combat/poses.ts) and sweeps the limbs
- * (src/combat/hit.ts).
- *
- * Every move maps onto one of the three legacy swing kinds (punch / haymaker / shove): the wire, the weapon code
- * (src/combat/weapons.ts attackMod) and old clients only ever see those. The detailed move rides in a 3-bit code
- * in WireState.flags (see moveBits below) that old clients ignore.
- */
-
 export type BaseKind = "punch" | "haymaker" | "shove";
 export type MoveId = "jab" | "cross" | "hook" | "haymaker" | "shove" | "lowkick" | "pushkick" | "dropkick" | "stomp";
 export type Zone = "head" | "body" | "leg";
@@ -15,9 +5,7 @@ export type Limb = "handR" | "handL" | "footR" | "hands" | "feet";
 
 export interface MoveDef {
   base: BaseKind;
-  /** wire move code 1..7 (0 = the base kind says it all) */
   code: number;
-  /** total seconds, impact at hitAt; the limb is "live" from hitAt - pre to hitAt + post */
   dur: number;
   hitAt: number;
   pre: number;
@@ -198,20 +186,12 @@ export const MOVES: Record<MoveId, MoveDef> = {
   },
 };
 
-/** wire code -> move (index = code) */
 export const MOVE_BY_CODE: (MoveId | null)[] = [null, "jab", "cross", "hook", "lowkick", "pushkick", "dropkick", "stomp"];
 
 export const DEFAULT_MOVE: Record<BaseKind, MoveId> = { punch: "cross", haymaker: "haymaker", shove: "shove" };
 
 export const isKick = (m: MoveId | null | undefined): boolean => m === "lowkick" || m === "pushkick" || m === "dropkick" || m === "stomp";
 
-/**
- * The 3-bit move / stance code on the wire. Outdoors (walk / ski) it uses bits 9..11 (the indoor-only
- * sing / sleep / plunge bits; car damage bits are drive-only). Inside an interior it uses bits 1, 2 and 6
- * (tuck / plough / gettingUp: only meaningful there while knocked down, so the code is only sent while up).
- * With a swing running (swing bits 13-14 set) the code is the move (1..7, MOVE_BY_CODE); with no swing it is a
- * stance: 1 guard up, 2 dodging, 3 groggy. Old clients ignore these bits (they see the plain swing kind).
- */
 export const STANCE = { guard: 1, dodge: 2, groggy: 3 } as const;
 const OUT_SHIFT = 9;
 export function moveBits(code: number, inside: boolean): number {
@@ -233,9 +213,7 @@ export function sloppiness(drunk: number): { slow: number; aimErr: number; selfF
 
 export const stunScale = (recent: number): number => 1 / (1 + Math.max(0, recent) * 0.55);
 
-/** Seconds after getting up during which nothing can put you straight back down (a stagger at most). */
 export const GETUP_GRACE = 1.4;
-/** Guard: seconds to raise it; a broken guard stays down this long. */
 export const GUARD_RAISE = 0.12;
 export const GUARD_BROKEN = 0.9;
 export const DODGE_T = 0.42;

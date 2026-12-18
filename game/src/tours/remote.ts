@@ -1,18 +1,3 @@
-/**
- * What other players' tours look like from here. A rider's own client runs the tour; over the quest relay
- * (questId "tours", old clients and servers pass it through or ignore it) it tells the room the little that cannot
- * be derived from the rider's own position:
- *
- *   prog  [10 + phase, guideS, guideV, tail0S, tail0V, tail1S, tail1V]   snowmobile safari: the three NPC sleds'
- *         distance along the marked loop (decimetres) and speed (cm/s); phase = index in CONVOY_PHASES. Sent every
- *         0.8 s and at once on a phase change, so a late joiner has the convoy within a second.
- *   prog  [40, sled]                                                     aurora hunt: watching the sky at the lake
- *         shore (sled 1 = came by cargo sled), every 1.5 s
- *   leave [code]                                                         that tour is over (code as above)
- *
- * Each client rebuilds the convoy from that: the sleds run on the same fixed loop, dead-reckoned between messages
- * and eased onto each new fix. Nothing is kept on the server; a rider who stops sending is dropped after a few seconds.
- */
 import type { ConvoyRun, ConvoySled } from "./convoy";
 import { curvatureAt, pathAt, type PathPt, type TPath } from "./path";
 

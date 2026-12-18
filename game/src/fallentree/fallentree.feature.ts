@@ -1,11 +1,3 @@
-/**
- * The fallen tree (events/schedule.ts: kind "tree"). After a storm a tree lies across the village main road and the
- * cars queue behind it. Pressing E next to it saws; everybody's sawing adds up in the room (shared over the quest
- * relay with questId "treefall", op "prog", [happening start, my own presses so far]; everybody adds the others' latest
- * numbers to their own, see job.ts), so friends clear it faster. When it is down, each player who really helped is paid once, on their own client.
- * The schedule is a pure function of the day, so every client agrees on when and where without network traffic.
- * Debug: window.__levi.fallentree (force() drops one at the player now).
- */
 import { doneEncounters } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
@@ -14,7 +6,7 @@ import type { SimState } from "../sim";
 import { hash01 } from "../npc/rng";
 import { seedT, type Happening } from "../events/schedule";
 import { TreeJob } from "./job";
-import { blockers, fee, REACH, TRUNK, trunkDistance, trunkEnds, WORK } from "./rules";
+import { blockers, fee, REACH, TRUNK, trunkDistance, trunkEnds } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -33,7 +25,6 @@ interface Spot {
   z: number;
   tx: number;
   tz: number;
-  /** the trunk's two ends across the road */
   ends: [number, number, number, number];
 }
 
@@ -198,7 +189,6 @@ export class FallenTree {
     return this.forced;
   }
 
-  /** One frame. `today` is the live tree happening (or null) and `now` the game minute. */
   update(dt: number, today: Happening | null, now: number): void {
     const h = this.forced && now < this.forced.end ? this.forced : today && now < today.end ? today : null;
     if (!h) {
@@ -228,7 +218,6 @@ export class FallenTree {
     }
   }
 
-  /** The happening to use this game minute: looked up about once a minute, it builds the day's list. */
   lookup(now: number, find: (now: number) => Happening | null): Happening | null {
     const minute = Math.floor(now);
     if (minute !== this.lastMinute) {

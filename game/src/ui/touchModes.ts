@@ -1,20 +1,3 @@
-/**
- * Touch layouts per mode, on top of src/ui/touch.ts (which owns the stick, the look drag, the USE / HANDS /
- * JUMP / HIT buttons and the fan). This file decides which mode the player is in and adds what only some modes need:
- *
- *   foot / ski / seated / lift   the thumb-arc cluster: USE capsule in the corner, JUMP above it, HANDS and HIT in the arc
- *   drive                        GAS / BRAKE pedals (the stick only steers), handbrake, horn, a small "Get out"
- *   gun                          FIRE (press = one shot, drag from it = aim the view), AIM toggle, RELOAD, scope, breath,
- *                                shoulder swap, HANDS = sling
- *   mount (reindeer)             the stick walks / trots, GALLOP (hold) gallops, HANDS = pat
- *   husky                        lean with the stick, the JUMP spot is BRAKE (hold)
- *   derby                        "Hyvä poro!" (hold W) / Whoa (hold S), the stick steers
- *   conga / shot ski             the JUMP spot is the beat button (Kick / Drink)
- *   game                         per-minigame pads with labelled buttons (THROW, PULL, JIG…), Quit small and top-left
- *
- * plus world tags (tappable labels over the things E can use right now) and hold-to-confirm for actions that cannot
- * be taken back. All of it is touch-only (built by TouchControls, which only exists when TOUCH).
- */
 import * as THREE from "three";
 import type { TouchCtx } from "./touch";
 import { toggleRadio } from "../radio/api";

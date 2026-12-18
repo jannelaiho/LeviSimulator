@@ -2,11 +2,6 @@ import { stripEmoji } from "./theme";
 
 const KEY_RE = /^(Hold )?([A-Z0-9]|Space|Shift|Esc|Enter|Tab|Backspace|Click|LMB|RMB|[←→↑↓]|[A-Z] ?\/ ?[A-Z])$/;
 
-/**
- * The prompt line's markup: key caps stay <b>, other bold words become <strong>. With `chunks`, every action
- * (the parts joined by " · ") is kept whole in its own inline block, so a line too long for its slot breaks between
- * two actions instead of in the middle of a name. Touch reads the parts back from the markup, so it keeps them flat.
- */
 let lastIn = "",
   lastChunks = false,
   lastOut = "";

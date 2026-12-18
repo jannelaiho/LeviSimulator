@@ -1,14 +1,3 @@
-/**
- * Even spacing for a radial wheel on an ellipse (src/ui/radialWheel.ts, the evenArc option). No DOM:
- * tests/tabwheel-unit.mjs runs it in Node.
- */
-
-/**
- * Parametric angles (radians, 0 = up, clockwise) of the edges between n slots on an ellipse with radii rx, ry, so
- * that every slot gets the same length of the curve: equal parametric steps crowd the slots at the ends of a wide
- * ellipse (a landscape phone) to a sliver. Edge k is before slot k; edge n is edge 0 plus a full turn. Slot 0 is
- * centred at the top.
- */
 export function arcEdges(n: number, rx: number, ry: number, steps = 720): number[] {
   const out: number[] = [];
   if (n <= 0) return out;

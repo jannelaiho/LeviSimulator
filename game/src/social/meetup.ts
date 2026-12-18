@@ -1,22 +1,3 @@
-/**
- * "Get there": a taxi or a paid beam to another player, offered only where a prompt already points at
- * them (social suggestions / invites / "meet me here" pings / the phone's Together list / Ruber's Friends).
- * It is not the session start next to others (src/social/spawnNear.ts).
- *
- *   taxi   the normal phone taxi (sim "callTaxi": normal fare by distance, the car comes, E to board, the short
- *          fade ride). The drop is the nearest drivable road point to the player (indoors: to their venue's door);
- *          further than ROAD_NOTE m from them = the offer says "nearest road". The drop follows the player while
- *          the taxi comes / waits, and the fare with it; they leave the room = taxi cancelled (nothing paid yet) or the fare refunded.
- *   beam   instant: BEAM_FEE, a few metres from them on free, non-piste ground, facing them (sim "teleport").
- *          Not while: indoors, on a lift / dropping off one, in a vehicle, falling / down, the poliisi on you,
- *          a minigame / ride / conga / shot ski / snowball match. Not to someone on a lift or in a vehicle.
- *
- * Privacy: no picker of its own. Only destinations handed in by an existing prompt, only players in the room
- * (solo / offline players are never reachable), and a player who answered your invite with "can't right now"
- * is off limits for NOT_NOW_S, across reloads on either side, unless they invite you themselves.
- * Remotes see what they already see for a taxi (you get in, then appear at the drop) or a position jump.
- * Nothing new goes over the wire. The booked trip lives only in this page: after a reload the taxi is a plain one.
- */
 import type { Command, SimState } from "../sim";
 import { driveOf, taxiDropOpen, taxiFee } from "../sim/vehicle";
 import type { TaxiState } from "../sim/driveTypes";
@@ -65,11 +46,6 @@ const now = () => performance.now() / 1000;
 const km = (d: number) => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`);
 
 export class Meetup {
-  /**
-   * "Can't right now" until (wall-clock ms), by lower-case nick: the server hands a freed connection id to the next
-   * player to join, while nicks are unique in a room and kept across a reload (as voice mutes, src/voice). Kept in
-   * storage so a reload of this page does not lift it either. Changing nick lifts it.
-   */
   private notNowT = loadNotNow();
   private segs: number[] | null = null;
   private ride: { dest: MeetDest; name: string; nick: string; obj: TaxiState | null; t0: number } | null = null;

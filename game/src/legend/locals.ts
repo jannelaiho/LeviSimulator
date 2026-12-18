@@ -1,7 +1,3 @@
-/**
- * The Locals list in the phone's Quests app: the holiday title, standing, and each giver's arc as three pips with what
- * it is about or the favour it earned. Builds escaped HTML only; the Quests app places it.
- */
 import type { SimState } from "../sim";
 import { PROMOTION } from "../cutscene/scenes-more";
 import { GIVERS } from "../quests/defs";
@@ -17,7 +13,6 @@ function nextTitle(standing: number): string {
   return "";
 }
 
-/** The latest cutscene of this giver the character has seen, which the row offers to replay. */
 function replayOf(seen: readonly string[] | undefined, g: string): string | null {
   if (!seen) return null;
   for (const kind of ["finale", "meet"]) if (seen.includes(`${g}_${kind}`)) return `${g}_${kind}`;

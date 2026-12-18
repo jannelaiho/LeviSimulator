@@ -1,16 +1,3 @@
-/**
- * Ice fishing (pilkkiminen), render + input side of sim/minigames.ts.
- *
- * Pilkki-Pekka's hut stands on thick ice next to the ice-fishing camp of the lake nearest the village
- * (sim/iceField.ts camps): E there rents a pilkki rod + hand auger, or buys your catch. With the gear, E on
- * safe ice (thick, away from the shore) "Drill a hole": the auger spins down, shavings fly, a hole stays for
- * a while. Then you sit on a bucket and jig:
- *   - tap W / Space (or click) on the beat of the metronome: good jigs make the fish curious
- *   - a nibble = small twitch (don't strike!), a bite = the rod tip dips + a "tick": strike right away
- *   - reel: hold W / Space to wind in, let go when the line strains (tension), but don't leave it slack
- * Sit as long as you like; Esc stands up. Q near people shows off the catch;
- * restaurant kitchens buy it (E indoors). A few NPC ice fishers sit on buckets around the camp for company.
- */
 import * as THREE from "three";
 import { audio } from "../audio";
 import { iceField, lakeAt, shoreDist, thicknessAt, type LakeInfo } from "../sim/iceField";
@@ -153,7 +140,6 @@ function fishMesh(sp: FishSpecies, kg: number): THREE.Group {
 export class IceFishing implements Minigame {
   phase: Phase = "idle";
   share: { sat(x: number, z: number): void; caught(x: number, z: number, sp: FishSpecies, kg: number): void } | null = null;
-  /** the chance that a strike is the giant pike; the pike frenzy sets it while it runs */
   giantOdds = 0;
   giantKg: () => number = () => 15;
   onGiant: ((kg: number) => void) | null = null;

@@ -1,8 +1,3 @@
-/**
- * Sim side of happenings: announcements, start/end toasts, attendance rewards, joining in (E), slalom
- * timing, bets, votes, dares, achievements. Mutates SimState stats and pushes toasts into s.events.
- * Saved state lives in an optional `happenings` field on SimState (old saves simply lack it).
- */
 import { dogAt, realSecs } from "../huskyrun/sim";
 import type { Command, SimState } from "../sim";
 import { clamp } from "../sim/state";
@@ -331,7 +326,6 @@ export class Rules {
     return !!this.active(now, "storm");
   }
 
-  /** Call once per frame after the sim steps. dt = real seconds simulated this frame. */
   tick(s: S, dt: number, commands: Command[]): void {
     const now = s.time;
     const hs = this.state(s);
@@ -793,10 +787,6 @@ export class Rules {
     return best;
   }
 
-  /**
-   * The derby sled and the player pinned to it, once per fixed sim step right after step(): the rendered player is
-   * interpolated between consecutive steps, so the pin must land on every step, not once a frame.
-   */
   stepSled(s: S, dt: number): void {
     const hs = this.state(s);
     const r = hs.sled;

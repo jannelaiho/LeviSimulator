@@ -1,14 +1,3 @@
-/**
- * Guided snowmobile safari: the convoy. Pure simulation, no three.js.
- *
- * Order of march: the guide, then you, then two other tourists. The guide follows the marked loop at a tourist
- * pace (slower in the bends), waits when you fall behind, and has opinions when you pass him or leave the trail.
- * You drive a real snowmobile (the game's own vehicle physics); this module only watches where you are relative
- * to the trail and the guide, and keeps the score: the share of the ride spent in your slot behind the guide,
- * minus tellings-off. Leave the trail for good and the guide uses the kill switch.
- *
- * The glue feeds the player's snowmobile position each step and reads the NPC sleds' poses for drawing.
- */
 import { curvatureAt, pathAt, pathNear, type PathHit, type PathPt, type TPath } from "./path";
 
 export type ConvoyEvent = "go" | "overtake" | "off" | "slow" | "close" | "break" | "resume" | "finish" | "kill" | "bump" | "back";
@@ -37,15 +26,12 @@ export interface ConvoyRun {
   penalty: number;
   overtakes: number;
   offs: number;
-  /** seconds off the trail / ahead of the guide / off your snowmobile (outside the break) */
   offT: number;
   aheadT: number;
   footT: number;
   nagT: number;
-  /** the break: seconds parked, sausage eaten */
   breakT: number;
   ate: boolean;
-  /** seconds the guide still waits before pulling away (everyone climbing back on) */
   holdT: number;
   score: number;
   ev: ConvoyEvent[];

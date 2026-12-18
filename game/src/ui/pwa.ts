@@ -1,15 +1,3 @@
-/**
- * Installed web app ("Add to Home Screen") and full screen.
- *
- *  - Full screen: Android / desktop / iPad have the Fullscreen API. The entry sits in the touch Menu
- *    (touchFullscreenEntry, from src/ui/touch.ts) and in the desktop Sound & settings panel. Hidden where the API is
- *    missing (iPhone Safari) and when the game already runs as an installed app.
- *  - iPhone Safari has no page full screen: a home-screen web app runs without browser bars instead. The title
- *    screen says so once ("For full screen: Share → Add to Home Screen"), remembered in localStorage.
- *  - Installed app (no browser reload button): the settings panel gets a "Reload game" row.
- * The manifest and icons live in public/ (manifest.webmanifest, icons/), served with headers from public/_headers.
- * No service worker / offline cache on purpose: the game needs its server and big assets, stale caches would hurt.
- */
 import { IOS, TOUCH } from "./device";
 
 type FsDoc = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };

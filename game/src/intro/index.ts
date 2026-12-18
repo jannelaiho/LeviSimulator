@@ -27,9 +27,7 @@ export interface PlayIntroOptions {
   container: HTMLElement;
   gfx?: IntroGfx;
   hide?: THREE.Object3D[];
-  /** Debug: start at this many seconds. */
   startAt?: number;
-  /** Debug: external clock in seconds (overrides the frame clock; deterministic screenshots). */
   clock?: () => number;
   mute?: boolean;
   replay?: boolean;

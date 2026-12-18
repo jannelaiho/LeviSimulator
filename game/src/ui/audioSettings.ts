@@ -1,7 +1,3 @@
-/**
- * Settings: a small speaker button (bottom-left, above the speed panel) with volume sliders + mute, and extra
- * toggles other modules add with addSettingToggle() (e.g. the minimap). N still mutes (unlisted alias).
- */
 import { audio, type AudioSettings } from "../audio";
 import { TOUCH } from "./device";
 import { addSettingToggle } from "./settingToggle";

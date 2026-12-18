@@ -1,8 +1,3 @@
-/**
- * Pure rules for doing more with NPCs: who comes along when invited, what they say, small talk, directions.
- * No DOM, no three.js: everything here is a plain function of its inputs (Node-testable, see tests/e2e/tests/social.mjs).
- */
-
 export type InviteKind = "drink" | "slopes" | "sauna";
 export type SocialRole = string;
 
@@ -11,7 +6,6 @@ export const FOLLOW_MIN_S = 120;
 export const FOLLOW_MAX_S = 240;
 export const AFTER_VENUE_S = 75;
 
-/** Never come along (and never get a drink from you): kids, officers, door / bar / lift staff, animals. */
 const NEVER = new Set(["kid", "police", "bouncer", "bartender", "liftop", "driver", "reindeer", "bear", "moose", "dog", "game", "lost"]);
 const ON_DUTY = new Set(["police", "bouncer", "bartender", "liftop"]);
 const BASE: Record<string, number> = {
@@ -55,7 +49,6 @@ export interface InviteCtx {
   refusedRecently: boolean;
 }
 
-/** Chance (0..1) that the NPC says yes. 0 = never (kids, officers, staff, animals). */
 export function inviteChance(c: InviteCtx): number {
   if (NEVER.has(c.role) || !(c.role in BASE)) return 0;
   const h = ((c.hour % 24) + 24) % 24;

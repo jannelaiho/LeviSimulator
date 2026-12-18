@@ -1,12 +1,6 @@
-/**
- * Other players see a viewer of a story scene listening instead of standing frozen. On the wire it is the
- * minigame emote plus F.dance: outdoors on foot F.dance is otherwise unused, and an old client simply draws the
- * minigame lean, so nothing needs a new protocol bit.
- */
 import type { Pose } from "../npc/rig";
 import { EMOTE_MASK, EMOTE_SHIFT, F } from "../net/protocol";
 
-/** the wire emote id shared with the minigames (player/emotes.ts GAME_EMOTE) */
 const LISTEN_EMOTE = 15;
 
 export const LISTEN_BITS = (LISTEN_EMOTE << EMOTE_SHIFT) | F.dance;

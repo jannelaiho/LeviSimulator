@@ -1,18 +1,3 @@
-/**
- * Where the day trips happen: one "safari base" in the clearing west of Sirkka (end of the lane, ~1 km from
- * the village square), with the kennels, the reindeer paddock + kota and the snowmobile shed, and the trails that
- * start there. Pure data, deterministic (same world -> same places on every client), no three.js.
- *
- *   husky loop     closed forest loop south of the base (inside the snowmobile loop: the trails never cross)
- *   sleigh loop    short closed loop round the paddock and through the edge of the woods
- *   safari loop    closed snowmobile route: out round the base, down the west side, along the foot of the hill to
- *                  the lean-to (laavu) on the shore meadow of Immeljärvi, back up the east side
- *   aurora route   open: base -> the same shore meadow (the lake gives an open sky to the north and east)
- *
- * The control points were picked on the map (open / thin forest, gentle ground, clear of streets, yards and the
- * lake); the splines are then pushed off anything solid with the XC router's obstacle field (sim/xcRoute.ts), and
- * auditTourSites() is what the tests count.
- */
 import type { Pt, WorldFeatures } from "../types";
 import { Obstacles, type Probe } from "../sim/xcRoute";
 import { lakeAt } from "../sim/iceField";
@@ -54,7 +39,6 @@ export interface TourSites {
     start: Spot;
   };
   lamps: Pt[];
-  /** circles trees / forest dressing must keep clear of: [x, z, r, ...] */
   clear: number[];
 }
 

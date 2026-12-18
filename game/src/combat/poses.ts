@@ -1,12 +1,3 @@
-/**
- * Fight poses shared by the local avatar (src/player/avatar.ts), remote players (src/net/remotes.ts,
- * src/interiors) and NPCs (src/npc/fight.ts). They write joint targets onto a Pose that already holds the
- * stand / walk pose; the caller smooths towards it. The hit sweep (src/combat/hit.ts) runs the same functions,
- * so a fist or a boot connects where it is drawn.
- *
- * Conventions (src/npc/rig.ts): sh+ = arm forward/up, elbow+ = bent, hip+ = thigh forward, knee+ = bent,
- * torsoYaw+ = right shoulder forward (left one back; measured with the limb sweep, src/combat/hit.ts), torsoPitch+ = leaning forward, rootPitch+ = falling backwards, headPitch+ = down.
- */
 import type { Pose } from "../npc/rig";
 import { MOVES, type MoveId, type Zone } from "./moves";
 
@@ -44,10 +35,6 @@ function stance(p: Pose, k: number): void {
   p.crouch = Math.max(p.crouch, 0.05 * k);
 }
 
-/**
- * The pose of move m, t seconds in. slow = the attacker's time stretch (drink, tiredness); miss = it found nothing
- * (haymakers / kicks overbalance). Returns the smoothing rate the caller should use.
- */
 export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false): number {
   const { w, s, r } = phases(m, t, slow);
   const ext = s * (1 - r);
@@ -225,10 +212,6 @@ export function dodgePose(p: Pose, k: number, side: number): void {
   p.crouch = Math.max(p.crouch, 0.1 * k);
 }
 
-/**
- * Hit reaction overlay, k = strength envelope 0..1 (fades), side = which way the blow came from (-1 left .. 1
- * right, as seen by the victim). Head: snaps back / away; body: folds over; leg: the knee buckles.
- */
 export function reactPose(p: Pose, zone: Zone, k: number, side = 0): void {
   if (k <= 0) return;
   p.expr = 1;

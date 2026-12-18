@@ -608,7 +608,6 @@ src/tours/remote.ts types: ConvoyPhase
 src/tours/sites.ts exports: auditTourSites
 src/tours/sites.ts types: Spot
 src/tours/sites.ts types: TourAudit
-src/tuikku/life.ts types: TuikkuPlan
 src/ui/choiceLayout.ts exports: LABEL_MAX
 src/ui/markers.ts exports: setMarkerMode
 src/ui/notif.ts exports: BANNER_GAP_MS

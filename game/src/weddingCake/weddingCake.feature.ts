@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { defineFeature } from "../features/context";
+import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
@@ -37,188 +37,221 @@ function buildCouple(): THREE.Group {
   return g;
 }
 
+type Sim = ReturnType<AppContext["state"]>;
+type WeddingSt = ReturnType<typeof createState>;
+
+function createState(ctx: AppContext) {
+  const events = ctx.get("events");
+  const couple = buildCouple();
+  couple.visible = false;
+  ctx.scene.add(couple);
+  const claimed = loadClaimed(CLAIMED_KEY);
+  if (claimed) doneEncounters.add(claimed);
+  return {
+    ctx,
+    events,
+    P: events.places,
+    couple,
+    claimed,
+    forced: null as Happening | null,
+    today: null as Happening | null,
+    stage: null as Stage | null,
+    stageId: "",
+    lastMinute: -1,
+    lastState: null as Sim | null,
+    asked: 0,
+    shop: [0, 0] as [number, number],
+    started: false,
+    cake: 100,
+    secs: 0,
+    metres: 0,
+    ruined: 0,
+    warned: 0,
+    wasCrashed: false,
+    wasTaxi: false,
+    at: new THREE.Vector3(),
+    target: { x: 0, z: 0, label: "", icon: "" },
+  };
+}
+
+const onFoot = (s: Sim) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
+const dist = (s: Sim, x: number, z: number) => Math.hypot(s.player.x - x, s.player.z - z);
+
+function live(st: WeddingSt): Happening | null {
+  return st.today && st.claimed !== st.today.id ? st.today : null;
+}
+
+function aim(st: WeddingSt, x: number, z: number, label: string, icon: string) {
+  st.target.x = x;
+  st.target.z = z;
+  st.target.label = label;
+  st.target.icon = icon;
+  st.events.setErrand("wedding", st.target);
+}
+
+function reset(st: WeddingSt) {
+  st.stage = null;
+  st.stageId = "";
+  st.started = false;
+  st.events.setErrand("wedding", null);
+}
+
+function atCouple(st: WeddingSt, s: Sim) {
+  const h = live(st);
+  return !!h && onFoot(s) && dist(s, h.x, h.z) < REACH;
+}
+
+function atShop(st: WeddingSt, s: Sim) {
+  return st.stage === "fetch" && st.started && onFoot(s) && dist(s, st.shop[0], st.shop[1]) < SHOP_REACH;
+}
+
+function hurt(st: WeddingSt, by: number) {
+  const before = st.cake;
+  st.cake = Math.max(0, st.cake - by);
+  if (st.cake <= 0) {
+    st.stage = "fetch";
+    st.ruined++;
+    aim(st, st.shop[0], st.shop[1], "Shop: another cake", "🎂");
+    st.ctx.toast(LINES.ruined, "bad");
+    return;
+  }
+  for (let i = 0; i < WARN.length; i++) {
+    if (before > WARN[i] && st.cake <= WARN[i] && i >= st.warned) {
+      st.warned = i + 1;
+      st.ctx.toast(LINES.warn[i], "info");
+    }
+  }
+}
+
+function installFrame(st: WeddingSt): void {
+  st.ctx.onFrame("afterNpcs", (f) => {
+    if (f.paused || !f.playing) return;
+    const s = f.state;
+    if (s !== st.lastState) {
+      st.lastState = s;
+      reset(st);
+      st.forced = null;
+      st.lastMinute = -1;
+    }
+    const minute = Math.floor(s.time);
+    if (minute !== st.lastMinute) {
+      st.lastMinute = minute;
+      st.today = st.forced && s.time < st.forced.end ? st.forced : st.events.rules.active(s.time, "wedding");
+      if (st.stage && (!st.today || st.today.id !== st.stageId)) reset(st);
+    }
+    const h = live(st);
+    st.couple.visible = !!h;
+    if (!h) return;
+    const y = st.ctx.world.heightAt(h.x, h.z);
+    st.couple.position.set(h.x, y, h.z);
+    st.couple.rotation.y = Math.atan2(s.player.x - h.x, s.player.z - h.z);
+    if (st.stage === "carry") {
+      st.secs += f.dt;
+      const p = s.player;
+      const crashed = p.mode === "crashed";
+      if (crashed && !st.wasCrashed) hurt(st, CRASH_HIT);
+      st.wasCrashed = crashed;
+      const taxi = driveOf(s).taxi?.phase === "riding";
+      if (taxi && !st.wasTaxi) hurt(st, TAXI_HIT);
+      st.wasTaxi = taxi;
+      if (!crashed) {
+        const rate = wobbleRate(Math.hypot(p.vx, p.vz));
+        hurt(st, (p.mode === "drive" ? Math.min(rate, DRIVE_WOBBLE_CAP) : rate) * f.dt);
+      }
+    }
+    if (st.asked > 0) st.asked -= f.dt;
+    else if (st.stage === null && onFoot(s) && dist(s, h.x, h.z) < 12) {
+      st.asked = 25;
+      st.ctx.npcs.bubbles.say(LINES.wait[Math.floor(Math.random() * LINES.wait.length)], st.at.set(h.x, y + 2.1, h.z), { who: "Bride" });
+    }
+  });
+}
+
+function installCoupleAction(st: WeddingSt): void {
+  st.ctx.onDispose(
+    registerAction({
+      id: "weddingCake.couple",
+      key: "E",
+      priority: PRIORITY.event - 10,
+      label: (s) => {
+        if (!atCouple(st, s)) return null;
+        return st.stage === null ? "Ask the couple what is wrong" : st.stage === "carry" ? "Hand over the wedding cake" : null;
+      },
+      run: (s) => {
+        const h = live(st);
+        if (!h || !atCouple(st, s)) return false;
+        if (st.stage === null) {
+          const [x, z] = pickFar(st.P.shops, [h.x, h.z], hash01(seedT(h), 89, 0x7764));
+          st.shop = [x, z];
+          st.stage = "fetch";
+          st.stageId = h.id;
+          st.started = true;
+          st.ruined = 0;
+          aim(st, x, z, "Shop: wedding cake", "🎂");
+          st.ctx.toast(LINES.ask, "info");
+          return;
+        }
+        if (st.stage !== "carry") return false;
+        const eur = payout(st.cake, st.secs, st.metres, st.ruined);
+        st.claimed = h.id;
+        doneEncounters.add(h.id);
+        saveClaimed(CLAIMED_KEY, h.id);
+        const left = st.cake;
+        reset(st);
+        st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.done(eur, left), kind: "good" } });
+      },
+      at: () => {
+        const h = live(st);
+        return h && (st.stage === null || st.stage === "carry") ? { x: h.x, y: st.ctx.world.heightAt(h.x, h.z), z: h.z } : null;
+      },
+    }),
+  );
+}
+
+function installShopAction(st: WeddingSt): void {
+  st.ctx.onDispose(
+    registerAction({
+      id: "weddingCake.shop",
+      key: "E",
+      priority: PRIORITY.event - 10,
+      label: (s) => (atShop(st, s) ? "Collect the wedding cake" : null),
+      run: (s) => {
+        const h = live(st);
+        if (!h || !atShop(st, s)) return false;
+        st.stage = "carry";
+        st.cake = 100;
+        st.secs = 0;
+        st.warned = 0;
+        st.wasCrashed = false;
+        st.wasTaxi = false;
+        st.metres = Math.hypot(st.shop[0] - h.x, st.shop[1] - h.z);
+        aim(st, h.x, h.z, "Wedding", "💒");
+        st.ctx.toast(LINES.take, "info");
+      },
+      at: () => (st.stage === "fetch" ? { x: st.shop[0], y: st.ctx.world.heightAt(st.shop[0], st.shop[1]), z: st.shop[1] } : null),
+    }),
+  );
+}
+
 export default defineFeature("weddingCake", {
   after: ["events"],
   mount(ctx) {
-    const events = ctx.get("events");
-    const P = events.places;
-    const couple = buildCouple();
-    couple.visible = false;
-    ctx.scene.add(couple);
-    let claimed = loadClaimed(CLAIMED_KEY);
-    if (claimed) doneEncounters.add(claimed);
-    let forced: Happening | null = null;
-    let today: Happening | null = null;
-    let stage: Stage | null = null;
-    let stageId = "";
-    let lastMinute = -1;
-    let lastState: ReturnType<typeof ctx.state> | null = null;
-    let asked = 0;
-    let shop: [number, number] = [0, 0];
-    let started = false;
-    let cake = 100;
-    let secs = 0;
-    let metres = 0;
-    let ruined = 0;
-    let warned = 0;
-    let wasCrashed = false;
-    let wasTaxi = false;
-    const at = new THREE.Vector3();
-    const target = { x: 0, z: 0, label: "", icon: "" };
-    const onFoot = (s: ReturnType<typeof ctx.state>) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
-    const dist = (s: ReturnType<typeof ctx.state>, x: number, z: number) => Math.hypot(s.player.x - x, s.player.z - z);
-    const live = (): Happening | null => (today && claimed !== today.id ? today : null);
-    const aim = (x: number, z: number, label: string, icon: string) => {
-      target.x = x;
-      target.z = z;
-      target.label = label;
-      target.icon = icon;
-      events.setErrand("wedding", target);
-    };
-    const reset = () => {
-      stage = null;
-      stageId = "";
-      started = false;
-      events.setErrand("wedding", null);
-    };
-    const atCouple = (s: ReturnType<typeof ctx.state>) => {
-      const h = live();
-      return !!h && onFoot(s) && dist(s, h.x, h.z) < REACH;
-    };
-    const atShop = (s: ReturnType<typeof ctx.state>) => stage === "fetch" && started && onFoot(s) && dist(s, shop[0], shop[1]) < SHOP_REACH;
-    const hurt = (by: number) => {
-      const before = cake;
-      cake = Math.max(0, cake - by);
-      if (cake <= 0) {
-        stage = "fetch";
-        ruined++;
-        aim(shop[0], shop[1], "Shop: another cake", "🎂");
-        ctx.toast(LINES.ruined, "bad");
-        return;
-      }
-      for (let i = 0; i < WARN.length; i++) {
-        if (before > WARN[i] && cake <= WARN[i] && i >= warned) {
-          warned = i + 1;
-          ctx.toast(LINES.warn[i], "info");
-        }
-      }
-    };
-
-    ctx.onFrame("afterNpcs", (f) => {
-      if (f.paused || !f.playing) return;
-      const s = f.state;
-      if (s !== lastState) {
-        lastState = s;
-        reset();
-        forced = null;
-        lastMinute = -1;
-      }
-      const minute = Math.floor(s.time);
-      if (minute !== lastMinute) {
-        lastMinute = minute;
-        today = forced && s.time < forced.end ? forced : events.rules.active(s.time, "wedding");
-        if (stage && (!today || today.id !== stageId)) reset();
-      }
-      const h = live();
-      couple.visible = !!h;
-      if (!h) return;
-      const y = ctx.world.heightAt(h.x, h.z);
-      couple.position.set(h.x, y, h.z);
-      couple.rotation.y = Math.atan2(s.player.x - h.x, s.player.z - h.z);
-      if (stage === "carry") {
-        secs += f.dt;
-        const p = s.player;
-        const crashed = p.mode === "crashed";
-        if (crashed && !wasCrashed) hurt(CRASH_HIT);
-        wasCrashed = crashed;
-        const taxi = driveOf(s).taxi?.phase === "riding";
-        if (taxi && !wasTaxi) hurt(TAXI_HIT);
-        wasTaxi = taxi;
-        if (!crashed) {
-          const rate = wobbleRate(Math.hypot(p.vx, p.vz));
-          hurt((p.mode === "drive" ? Math.min(rate, DRIVE_WOBBLE_CAP) : rate) * f.dt);
-        }
-      }
-      if (asked > 0) asked -= f.dt;
-      else if (stage === null && onFoot(s) && dist(s, h.x, h.z) < 12) {
-        asked = 25;
-        ctx.npcs.bubbles.say(LINES.wait[Math.floor(Math.random() * LINES.wait.length)], at.set(h.x, y + 2.1, h.z), { who: "Bride" });
-      }
-    });
-
-    ctx.onDispose(
-      registerAction({
-        id: "weddingCake.couple",
-        key: "E",
-        priority: PRIORITY.event - 10,
-        label: (s) => {
-          if (!atCouple(s)) return null;
-          return stage === null ? "Ask the couple what is wrong" : stage === "carry" ? "Hand over the wedding cake" : null;
-        },
-        run: (s) => {
-          const h = live();
-          if (!h || !atCouple(s)) return false;
-          if (stage === null) {
-            const [x, z] = pickFar(P.shops, [h.x, h.z], hash01(seedT(h), 89, 0x7764));
-            shop = [x, z];
-            stage = "fetch";
-            stageId = h.id;
-            started = true;
-            ruined = 0;
-            aim(x, z, "Shop: wedding cake", "🎂");
-            ctx.toast(LINES.ask, "info");
-            return;
-          }
-          if (stage !== "carry") return false;
-          const eur = payout(cake, secs, metres, ruined);
-          claimed = h.id;
-          doneEncounters.add(h.id);
-          saveClaimed(CLAIMED_KEY, h.id);
-          const left = cake;
-          reset();
-          ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.done(eur, left), kind: "good" } });
-        },
-        at: () => {
-          const h = live();
-          return h && (stage === null || stage === "carry") ? { x: h.x, y: ctx.world.heightAt(h.x, h.z), z: h.z } : null;
-        },
-      }),
-    );
-    ctx.onDispose(
-      registerAction({
-        id: "weddingCake.shop",
-        key: "E",
-        priority: PRIORITY.event - 10,
-        label: (s) => (atShop(s) ? "Collect the wedding cake" : null),
-        run: (s) => {
-          const h = live();
-          if (!h || !atShop(s)) return false;
-          stage = "carry";
-          cake = 100;
-          secs = 0;
-          warned = 0;
-          wasCrashed = false;
-          wasTaxi = false;
-          metres = Math.hypot(shop[0] - h.x, shop[1] - h.z);
-          aim(h.x, h.z, "Wedding", "💒");
-          ctx.toast(LINES.take, "info");
-        },
-        at: () => (stage === "fetch" ? { x: shop[0], y: ctx.world.heightAt(shop[0], shop[1]), z: shop[1] } : null),
-      }),
-    );
-
+    const st = createState(ctx);
+    installFrame(st);
+    installCoupleAction(st);
+    installShopAction(st);
     const handle = {
       get stage() {
-        return stage;
+        return st.stage;
       },
       get cake() {
-        return cake;
+        return st.cake;
       },
       force(x: number, z: number) {
-        const now = ctx.state().time;
-        claimed = "";
-        reset();
-        forced = {
+        const now = st.ctx.state().time;
+        st.claimed = "";
+        reset(st);
+        st.forced = {
           id: `debug:wedding:${Math.round(now)}`,
           kind: "wedding",
           icon: "💒",
@@ -232,14 +265,14 @@ export default defineFeature("weddingCake", {
           announce: -1,
           surprise: true,
         };
-        lastMinute = -1;
+        st.lastMinute = -1;
       },
     };
     ctx.debug("weddingCake", handle);
     ctx.onDispose(() => {
-      reset();
-      ctx.scene.remove(couple);
-      couple.traverse((m) => {
+      reset(st);
+      ctx.scene.remove(st.couple);
+      st.couple.traverse((m) => {
         const o = m as THREE.Mesh;
         o.geometry?.dispose();
         (o.material as THREE.Material | undefined)?.dispose();

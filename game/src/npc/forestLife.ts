@@ -340,6 +340,23 @@ const _P = new THREE.Vector3(),
   _ONE = new THREE.Vector3(1, 1, 1);
 const _C = new THREE.Color();
 
+function finishMesh(im: THREE.InstancedMesh, n: number, col = false): void {
+  im.count = n;
+  im.visible = n > 0;
+  if (n) {
+    im.instanceMatrix.needsUpdate = true;
+    if (col && im.instanceColor) im.instanceColor.needsUpdate = true;
+  }
+}
+
+interface SceneStart {
+  c: Ctx;
+  debug: boolean;
+  fx: number;
+  fz: number;
+  near: (d: number, side?: number) => { x: number; z: number } | null;
+}
+
 export class ForestLife {
   readonly group = new THREE.Group();
   private rng: Rng;
@@ -366,6 +383,13 @@ export class ForestLife {
   private deerLegs: THREE.InstancedMesh;
   private props: THREE.InstancedMesh[] = [];
   private beams: THREE.InstancedMesh;
+  private nl = 0;
+  private nw = 0;
+  private nd = 0;
+  private nb = 0;
+  private nof = 0;
+  private npr = 0;
+  private np = [0, 0, 0];
   private noises: { x: number; z: number; r: number }[] = [];
   private noisePool: { x: number; z: number; r: number }[] = [];
   animalT = 0;
@@ -1415,187 +1439,222 @@ export class ForestLife {
       const old = this.scenes.find((s) => s.active && s.kind !== "laavu");
       if (old) this.endScene(old);
     }
-    const r = this.rng;
     const fx = -Math.sin(c.pyaw),
       fz = -Math.cos(c.pyaw);
     const near = (d: number, side = 0) => {
       if (debug) return SPOT.set(c.px + fx * d - fz * side, c.pz + fz * d + fx * side);
       return this.findSpot(c, d * 0.8, d * 1.3, kind === "photographers" ? 0 : 0.08, true, 0.2);
     };
+    const ctx: SceneStart = { c, debug, fx, fz, near };
     switch (kind) {
-      case "chase": {
-        const sp = near(debug ? 20 : 45);
-        if (!sp) return null;
-        const s = this.newScene(kind, sp.x, sp.z, sp.x - c.px, sp.z - c.pz)!;
-        const hare = this.newAnimal("hare", sp.x, sp.z, "sit", s);
-        const ang = r.next() * Math.PI * 2;
-        const fox = this.newAnimal("fox", sp.x + Math.cos(ang) * 22, sp.z + Math.sin(ang) * 22, "stalk", s);
-        if (!hare || !fox) return this.fail(s);
-        fox.other = hare;
-        hare.yaw = r.next() * 6.28;
-        return s;
-      }
-      case "scraps": {
-        const sp = near(debug ? 18 : 50);
-        if (!sp) return null;
-        const s = this.newScene(kind, sp.x, sp.z, 1, 0)!;
-        const fox = this.newAnimal("fox", sp.x + 1.2, sp.z, "scraps", s);
-        for (let i = 0; i < 2; i++) {
-          const rv = this.newAnimal("raven", sp.x + r.range(-2.5, 2.5), sp.z + r.range(-2.5, 2.5), "ground", s);
-          if (rv) (rv.ax = sp.x), (rv.az = sp.z);
-        }
-        if (!fox) return this.fail(s);
-        fox.ax = sp.x;
-        fox.az = sp.z;
-        return s;
-      }
-      case "mob": {
-        const sp = near(debug ? 16 : 40);
-        if (!sp) return null;
-        const s = this.newScene(kind, sp.x, sp.z, 1, 0)!;
-        const owl = this.newAnimal("owl", sp.x, sp.z, "perch", s);
-        if (!owl) return this.fail(s);
-        this.perchOnTree(owl, sp.x, sp.z, 12);
-        for (let i = 0; i < (LOW ? 2 : 3); i++) {
-          const j = this.newAnimal("jay", owl.x + r.range(-4, 4), owl.z + r.range(-4, 4), "mob", s);
-          if (j) (j.other = owl), (j.alt = owl.alt + r.range(-1.5, 0.5));
-        }
-        return s;
-      }
-      case "wolverine": {
-        const sp = debug ? SPOT.set(c.px + fx * 30 - fz * 25, c.pz + fz * 30 + fx * 25) : this.findSpot(c, 70, 100, 0.05, true);
-        if (!sp) return null;
-        const s = this.newScene(kind, sp.x, sp.z, 1, 0)!;
-        const w = this.newAnimal("wolverine", sp.x, sp.z, "lope", s);
-        if (!w) return this.fail(s);
-        this.aimAcross(w, c);
-        for (let i = 0; i < 2; i++) {
-          const rv = this.newAnimal("raven", sp.x - 6 * i, sp.z, "follow", s);
-          if (rv) (rv.other = w), (rv.alt = r.range(12, 18));
-        }
-        return s;
-      }
-      case "hunters": {
-        const sp = near(debug ? 25 : 110);
-        if (!sp) return null;
-        const s = this.newScene(kind, sp.x, sp.z, -(sp.z - c.pz), sp.x - c.px)!;
-        if (r.chance(0.5)) (s.dx = -s.dx), (s.dz = -s.dz);
-        const n = LOW ? 2 : 2 + r.int(2);
-        for (let i = 0; i < n; i++) {
-          const p = this.newPerson(s, "hunter", sp.x - s.dx * i * 4 + s.dz * (i - 1) * 6, sp.z - s.dz * i * 4 - s.dx * (i - 1) * 6, "hunter");
-          if (!p) break;
-          p.prop = 1;
-          p.mode = "walk";
-          p.yaw = Math.atan2(-s.dx, -s.dz);
-        }
-        const dog = this.newAnimal("dog", sp.x + s.dx * 8, sp.z + s.dz * 8, "range", s);
-        if (dog) (dog.ax = sp.x), (dog.az = sp.z);
-        s.a = r.range(35, 70);
-        return s;
-      }
-      case "herder": {
-        const sp = debug ? SPOT.set(c.px + fx * 35 - fz * 30, c.pz + fz * 35 + fx * 30) : this.findSpot(c, 110, 150, 0.03, true);
-        if (!sp) return null;
-        const s = this.newScene(kind, sp.x, sp.z, 0, 0)!;
-        const tx = c.px + fx * (debug ? 35 : 40),
-          tz = c.pz + fz * (debug ? 35 : 40);
-        s.dx = tx - sp.x;
-        s.dz = tz - sp.z;
-        const l = Math.hypot(s.dx, s.dz) || 1;
-        s.dx /= l;
-        s.dz /= l;
-        const h = this.newPerson(s, "herder", sp.x, sp.z, "herder");
-        if (!h) return this.fail(s);
-        h.mode = "ride";
-        h.yaw = Math.atan2(-s.dx, -s.dz);
-        const n = LOW ? 4 : 5 + r.int(3);
-        for (let i = 0; i < n && i < MAX_DEER; i++) {
-          const d = this.deer[i];
-          if (d.ridden) continue;
-          d.active = true;
-          d.ox = r.range(-7, 7);
-          d.oz = r.range(7, 20);
-          d.x = sp.x + s.dx * d.oz - s.dz * d.ox;
-          d.z = sp.z + s.dz * d.oz + s.dx * d.ox;
-          d.y = this.world.heightAt(d.x, d.z);
-          d.yaw = h.yaw;
-          d.v = 0;
-          d.tint = r.pick(TINTS);
-          d.scale = r.range(0.85, 1.05) * (i === n - 1 ? 0.72 : 1);
-        }
-        return s;
-      }
-      case "snowshoe": {
-        const sp = near(debug ? 22 : 100);
-        if (!sp) return null;
-        const s = this.newScene(kind, sp.x, sp.z, -(sp.z - c.pz), sp.x - c.px)!;
-        if (r.chance(0.5)) (s.dx = -s.dx), (s.dz = -s.dz);
-        const n = LOW ? 3 : 4 + r.int(2);
-        for (let i = 0; i < n; i++) {
-          const p = this.newPerson(
-            s,
-            i === 0 ? "guide" : "snowshoer",
-            sp.x - s.dx * i * 2.2,
-            sp.z - s.dz * i * 2.2,
-            i === 0 ? "local" : r.chance(0.5) ? "ski" : "street",
-          );
-          if (!p) break;
-          p.prop = 3;
-          p.mode = "walk";
-          p.torch = this.night;
-          p.yaw = Math.atan2(-s.dx, -s.dz);
-          if (i === 0) {
-            p.look.jacket = new THREE.Color("#c8301c");
-            p.look.feat = (p.look.feat ?? 0) | FEAT.BACKPACK | FEAT.REFLECT;
-          }
-        }
-        return s;
-      }
-      case "photographers": {
-        let sp: { x: number; z: number } | null = null;
-        if (debug) sp = SPOT.set(c.px + fx * 14, c.pz + fz * 14);
-        else
-          for (let k = 0; k < 20 && !sp; k++) {
-            const q = this.findSpot(c, 45, 90, 0, true);
-            if (q && (this.density(q.x, q.z) < 0.25 || this.world.heightAt(q.x, q.z) > fellY(420))) sp = q;
-          }
-        if (!sp) return null;
-        const s = this.newScene(kind, sp.x, sp.z, 1, 0)!;
-        const n = LOW ? 2 : 2 + r.int(2);
-        const face = r.next() * Math.PI * 2;
-        for (let i = 0; i < n; i++) {
-          const p = this.newPerson(
-            s,
-            "photographer",
-            sp.x + Math.cos(i * 2.1) * (2 + i * 1.6),
-            sp.z + Math.sin(i * 2.1) * (2 + i * 1.6),
-            r.chance(0.5) ? "street" : "ski",
-          );
-          if (!p) break;
-          p.yaw = face + r.range(-0.3, 0.3);
-          p.prop = 4;
-          p.px = p.x - Math.sin(p.yaw) * 0.7;
-          p.pz = p.z - Math.cos(p.yaw) * 0.7;
-          p.pyaw = p.yaw;
-          p.lookUp = r.range(0.2, 0.6);
-          p.torch = false;
-        }
-        return s;
-      }
-      case "lost": {
-        if (this.scenes.some((q) => q.active && q.kind === "lost")) return null;
-        const sp = near(debug ? 10 : 60);
-        if (!sp) return null;
-        const s = this.newScene(kind, sp.x, sp.z, 1, 0)!;
-        const p = this.newPerson(s, "lost", sp.x, sp.z, "ski");
-        if (!p) return this.fail(s);
-        p.mode = "wave";
-        p.yaw = Math.atan2(-(c.px - sp.x), -(c.pz - sp.z));
-        p.torch = this.night;
-        return s;
-      }
+      case "chase":
+        return this.startChaseScene(ctx);
+      case "scraps":
+        return this.startScrapsScene(ctx);
+      case "mob":
+        return this.startMobScene(ctx);
+      case "wolverine":
+        return this.startWolverineScene(ctx);
+      case "hunters":
+        return this.startHuntersScene(ctx);
+      case "herder":
+        return this.startHerderScene(ctx);
+      case "snowshoe":
+        return this.startSnowshoeScene(ctx);
+      case "photographers":
+        return this.startPhotographersScene(ctx);
+      case "lost":
+        return this.startLostScene(ctx);
     }
     return null;
+  }
+
+  private startChaseScene({ c, debug, near }: SceneStart): Scene | null {
+    const r = this.rng;
+    const sp = near(debug ? 20 : 45);
+    if (!sp) return null;
+    const s = this.newScene("chase", sp.x, sp.z, sp.x - c.px, sp.z - c.pz)!;
+    const hare = this.newAnimal("hare", sp.x, sp.z, "sit", s);
+    const ang = r.next() * Math.PI * 2;
+    const fox = this.newAnimal("fox", sp.x + Math.cos(ang) * 22, sp.z + Math.sin(ang) * 22, "stalk", s);
+    if (!hare || !fox) return this.fail(s);
+    fox.other = hare;
+    hare.yaw = r.next() * 6.28;
+    return s;
+  }
+
+  private startScrapsScene({ debug, near }: SceneStart): Scene | null {
+    const r = this.rng;
+    const sp = near(debug ? 18 : 50);
+    if (!sp) return null;
+    const s = this.newScene("scraps", sp.x, sp.z, 1, 0)!;
+    const fox = this.newAnimal("fox", sp.x + 1.2, sp.z, "scraps", s);
+    for (let i = 0; i < 2; i++) {
+      const rv = this.newAnimal("raven", sp.x + r.range(-2.5, 2.5), sp.z + r.range(-2.5, 2.5), "ground", s);
+      if (rv) (rv.ax = sp.x), (rv.az = sp.z);
+    }
+    if (!fox) return this.fail(s);
+    fox.ax = sp.x;
+    fox.az = sp.z;
+    return s;
+  }
+
+  private startMobScene({ debug, near }: SceneStart): Scene | null {
+    const r = this.rng;
+    const sp = near(debug ? 16 : 40);
+    if (!sp) return null;
+    const s = this.newScene("mob", sp.x, sp.z, 1, 0)!;
+    const owl = this.newAnimal("owl", sp.x, sp.z, "perch", s);
+    if (!owl) return this.fail(s);
+    this.perchOnTree(owl, sp.x, sp.z, 12);
+    for (let i = 0; i < (LOW ? 2 : 3); i++) {
+      const j = this.newAnimal("jay", owl.x + r.range(-4, 4), owl.z + r.range(-4, 4), "mob", s);
+      if (j) (j.other = owl), (j.alt = owl.alt + r.range(-1.5, 0.5));
+    }
+    return s;
+  }
+
+  private startWolverineScene({ c, debug, fx, fz }: SceneStart): Scene | null {
+    const r = this.rng;
+    const sp = debug ? SPOT.set(c.px + fx * 30 - fz * 25, c.pz + fz * 30 + fx * 25) : this.findSpot(c, 70, 100, 0.05, true);
+    if (!sp) return null;
+    const s = this.newScene("wolverine", sp.x, sp.z, 1, 0)!;
+    const w = this.newAnimal("wolverine", sp.x, sp.z, "lope", s);
+    if (!w) return this.fail(s);
+    this.aimAcross(w, c);
+    for (let i = 0; i < 2; i++) {
+      const rv = this.newAnimal("raven", sp.x - 6 * i, sp.z, "follow", s);
+      if (rv) (rv.other = w), (rv.alt = r.range(12, 18));
+    }
+    return s;
+  }
+
+  private startHuntersScene({ c, debug, near }: SceneStart): Scene | null {
+    const r = this.rng;
+    const sp = near(debug ? 25 : 110);
+    if (!sp) return null;
+    const s = this.newScene("hunters", sp.x, sp.z, -(sp.z - c.pz), sp.x - c.px)!;
+    if (r.chance(0.5)) (s.dx = -s.dx), (s.dz = -s.dz);
+    const n = LOW ? 2 : 2 + r.int(2);
+    for (let i = 0; i < n; i++) {
+      const p = this.newPerson(s, "hunter", sp.x - s.dx * i * 4 + s.dz * (i - 1) * 6, sp.z - s.dz * i * 4 - s.dx * (i - 1) * 6, "hunter");
+      if (!p) break;
+      p.prop = 1;
+      p.mode = "walk";
+      p.yaw = Math.atan2(-s.dx, -s.dz);
+    }
+    const dog = this.newAnimal("dog", sp.x + s.dx * 8, sp.z + s.dz * 8, "range", s);
+    if (dog) (dog.ax = sp.x), (dog.az = sp.z);
+    s.a = r.range(35, 70);
+    return s;
+  }
+
+  private startHerderScene({ c, debug, fx, fz }: SceneStart): Scene | null {
+    const r = this.rng;
+    const sp = debug ? SPOT.set(c.px + fx * 35 - fz * 30, c.pz + fz * 35 + fx * 30) : this.findSpot(c, 110, 150, 0.03, true);
+    if (!sp) return null;
+    const s = this.newScene("herder", sp.x, sp.z, 0, 0)!;
+    const tx = c.px + fx * (debug ? 35 : 40),
+      tz = c.pz + fz * (debug ? 35 : 40);
+    s.dx = tx - sp.x;
+    s.dz = tz - sp.z;
+    const l = Math.hypot(s.dx, s.dz) || 1;
+    s.dx /= l;
+    s.dz /= l;
+    const h = this.newPerson(s, "herder", sp.x, sp.z, "herder");
+    if (!h) return this.fail(s);
+    h.mode = "ride";
+    h.yaw = Math.atan2(-s.dx, -s.dz);
+    const n = LOW ? 4 : 5 + r.int(3);
+    for (let i = 0; i < n && i < MAX_DEER; i++) {
+      const d = this.deer[i];
+      if (d.ridden) continue;
+      d.active = true;
+      d.ox = r.range(-7, 7);
+      d.oz = r.range(7, 20);
+      d.x = sp.x + s.dx * d.oz - s.dz * d.ox;
+      d.z = sp.z + s.dz * d.oz + s.dx * d.ox;
+      d.y = this.world.heightAt(d.x, d.z);
+      d.yaw = h.yaw;
+      d.v = 0;
+      d.tint = r.pick(TINTS);
+      d.scale = r.range(0.85, 1.05) * (i === n - 1 ? 0.72 : 1);
+    }
+    return s;
+  }
+
+  private startSnowshoeScene({ c, debug, near }: SceneStart): Scene | null {
+    const r = this.rng;
+    const sp = near(debug ? 22 : 100);
+    if (!sp) return null;
+    const s = this.newScene("snowshoe", sp.x, sp.z, -(sp.z - c.pz), sp.x - c.px)!;
+    if (r.chance(0.5)) (s.dx = -s.dx), (s.dz = -s.dz);
+    const n = LOW ? 3 : 4 + r.int(2);
+    for (let i = 0; i < n; i++) {
+      const p = this.newPerson(
+        s,
+        i === 0 ? "guide" : "snowshoer",
+        sp.x - s.dx * i * 2.2,
+        sp.z - s.dz * i * 2.2,
+        i === 0 ? "local" : r.chance(0.5) ? "ski" : "street",
+      );
+      if (!p) break;
+      p.prop = 3;
+      p.mode = "walk";
+      p.torch = this.night;
+      p.yaw = Math.atan2(-s.dx, -s.dz);
+      if (i === 0) {
+        p.look.jacket = new THREE.Color("#c8301c");
+        p.look.feat = (p.look.feat ?? 0) | FEAT.BACKPACK | FEAT.REFLECT;
+      }
+    }
+    return s;
+  }
+
+  private startPhotographersScene({ c, debug, fx, fz }: SceneStart): Scene | null {
+    const r = this.rng;
+    let sp: { x: number; z: number } | null = null;
+    if (debug) sp = SPOT.set(c.px + fx * 14, c.pz + fz * 14);
+    else
+      for (let k = 0; k < 20 && !sp; k++) {
+        const q = this.findSpot(c, 45, 90, 0, true);
+        if (q && (this.density(q.x, q.z) < 0.25 || this.world.heightAt(q.x, q.z) > fellY(420))) sp = q;
+      }
+    if (!sp) return null;
+    const s = this.newScene("photographers", sp.x, sp.z, 1, 0)!;
+    const n = LOW ? 2 : 2 + r.int(2);
+    const face = r.next() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+      const p = this.newPerson(
+        s,
+        "photographer",
+        sp.x + Math.cos(i * 2.1) * (2 + i * 1.6),
+        sp.z + Math.sin(i * 2.1) * (2 + i * 1.6),
+        r.chance(0.5) ? "street" : "ski",
+      );
+      if (!p) break;
+      p.yaw = face + r.range(-0.3, 0.3);
+      p.prop = 4;
+      p.px = p.x - Math.sin(p.yaw) * 0.7;
+      p.pz = p.z - Math.cos(p.yaw) * 0.7;
+      p.pyaw = p.yaw;
+      p.lookUp = r.range(0.2, 0.6);
+      p.torch = false;
+    }
+    return s;
+  }
+
+  private startLostScene({ c, debug, near }: SceneStart): Scene | null {
+    if (this.scenes.some((q) => q.active && q.kind === "lost")) return null;
+    const sp = near(debug ? 10 : 60);
+    if (!sp) return null;
+    const s = this.newScene("lost", sp.x, sp.z, 1, 0)!;
+    const p = this.newPerson(s, "lost", sp.x, sp.z, "ski");
+    if (!p) return this.fail(s);
+    p.mode = "wave";
+    p.yaw = Math.atan2(-(c.px - sp.x), -(c.pz - sp.z));
+    p.torch = this.night;
+    return s;
   }
 
   private fail(s: Scene): null {
@@ -2728,166 +2787,21 @@ export class ForestLife {
       return;
     }
     switch (s.kind) {
-      case "hunters": {
-        const lead = s.people[0];
-        if (!lead) break;
-        if (s.joined) {
-          this.stepJoined(c, s);
-          break;
-        }
-        s.x = lead.x;
-        s.z = lead.z;
-        if (d < 70 && !s.told) {
-          s.told = true;
-          this.onEvent?.("huntersNear", s.x, s.z);
-        }
-        const walking = s.c === 0;
-        if (walking && s.st > s.a) {
-          s.c = 1;
-          s.st = 0;
-          s.a = this.rng.range(30, 60);
-          for (const p of s.people) p.mode = "stand";
-        } else if (!walking && s.st > s.a) {
-          s.c = 0;
-          s.st = 0;
-          s.a = this.rng.range(40, 80);
-          for (const p of s.people) p.mode = "walk";
-        }
-        for (let i = 0; i < s.people.length; i++) {
-          const p = s.people[i];
-          const side = (i - (s.people.length - 1) / 2) * 7;
-          p.tx = lead.x + s.dx * (i === 0 ? 30 : 30 - Math.abs(side) * 0.3) - s.dz * side;
-          p.tz = lead.z + s.dz * (i === 0 ? 30 : 30 - Math.abs(side) * 0.3) + s.dx * side;
-          if (p.mode === "stand") (p.tx = p.x), (p.tz = p.z);
-        }
+      case "hunters":
+        this.stepHuntersScene(c, s, d);
         break;
-      }
-      case "snowshoe": {
-        const lead = s.people[0];
-        if (!lead) break;
-        s.x = lead.x;
-        s.z = lead.z;
-        if (s.c === 0 && s.st > this.rng.range(25, 45)) (s.c = 1), (s.st = 0);
-        else if (s.c === 1 && s.st > 8) (s.c = 0), (s.st = 0);
-        lead.mode = s.c === 1 ? "stand" : "walk";
-        lead.tx = lead.x + s.dx * 20;
-        lead.tz = lead.z + s.dz * 20;
-        for (let i = 1; i < s.people.length; i++) {
-          const p = s.people[i],
-            f = s.people[i - 1];
-          p.tx = f.x - s.dx * 2.2;
-          p.tz = f.z - s.dz * 2.2;
-          p.mode = Math.hypot(p.tx - p.x, p.tz - p.z) > 0.5 ? "walk" : "stand";
-        }
+      case "snowshoe":
+        this.stepSnowshoeScene(c, s);
         break;
-      }
-      case "herder": {
-        const h = s.people[0];
-        if (!h) break;
-        const weave = Math.sin(s.st * 0.25) * 0.5;
-        const hx = Math.cos(weave) * s.dx - Math.sin(weave) * s.dz,
-          hz = Math.sin(weave) * s.dx + Math.cos(weave) * s.dz;
-        const v = 3.2;
-        if (animalMove(this.world, h, hx * v * dt, hz * v * dt, 0.8, null, dt)) {
-          const sg = -s.dx * NAV.nz + s.dz * NAV.nx >= 0 ? 1 : -1;
-          s.dx += (-NAV.nz * sg + NAV.nx * 0.2 - s.dx) * Math.min(1, dt * 3);
-          s.dz += (NAV.nx * sg + NAV.nz * 0.2 - s.dz) * Math.min(1, dt * 3);
-          const sl = Math.hypot(s.dx, s.dz) || 1;
-          s.dx /= sl;
-          s.dz /= sl;
-        }
-        h.y = this.world.heightAt(h.x, h.z);
-        h.yaw += angDiff(h.yaw, Math.atan2(-hx, -hz)) * Math.min(1, dt * 2);
-        s.x = h.x;
-        s.z = h.z;
-        if (d < 90 && !s.told) {
-          s.told = true;
-          this.onEvent?.("herder", s.x, s.z);
-        }
-        s.b -= dt;
-        if (s.b <= 0 && d < 250) {
-          audio.play("sledDistant", _V.set(h.x, h.y + 1, h.z), { gain: 0.7, ref: 30, bus: "amb" });
-          s.b = 2.5;
-        }
-        const scare = s.c > 0 ? 1.8 : 1;
-        s.c = Math.max(0, s.c - dt);
-        for (const dr of this.deer) {
-          if (!dr.active) continue;
-          const tx = h.x + s.dx * dr.oz - s.dz * dr.ox + Math.sin(s.st * 0.3 + dr.phase) * 2;
-          const tz = h.z + s.dz * dr.oz + s.dx * dr.ox + Math.cos(s.st * 0.27 + dr.phase) * 2;
-          const mx = tx - dr.x,
-            mz = tz - dr.z,
-            md = Math.hypot(mx, mz);
-          const want = Math.min(6 * scare, md * 0.9 + 2.6);
-          dr.v += (want - dr.v) * Math.min(1, dt * 2);
-          const dface = navFace(dr, Math.atan2(-mx, -mz), dt);
-          if (md > 0.3 || navBusy(dr)) dr.yaw += angDiff(dr.yaw, dface) * Math.min(1, dt * (navBusy(dr) ? 7 : 2.5));
-          animalMove(this.world, dr, -Math.sin(dr.yaw) * dr.v * dt, -Math.cos(dr.yaw) * dr.v * dt, 0.45, dr, dt);
-          dr.y = this.world.heightAt(dr.x, dr.z);
-          dr.phase += dr.v * dt * 4.2;
-          if (this.onPrint && Math.sin(dr.phase) > 0.98 && Math.hypot(dr.x - c.px, dr.z - c.pz) < 80)
-            this.onPrint(dr.x, dr.z, -Math.sin(dr.yaw), -Math.cos(dr.yaw), 1.6);
-        }
+      case "herder":
+        this.stepHerderScene(c, s, d);
         break;
-      }
-      case "lost": {
-        const p = s.people[0];
-        if (!p) break;
-        const pd = Math.hypot(p.x - c.px, p.z - c.pz);
-        if (s.a === 0) {
-          s.b -= dt;
-          if (pd < 45 && s.b <= 0) {
-            s.b = this.rng.range(7, 11);
-            c.say(this.rng.pick(LOST_CALLS), p.x, p.y + 2, p.z, true, "Lost tourist");
-            if (!s.told) {
-              s.told = true;
-              this.onEvent?.("lostAsk", p.x, p.z);
-            }
-          }
-        } else if (s.a === 1) {
-          const vd = Math.hypot(p.x - FOREST_VILLAGE.x, p.z - FOREST_VILLAGE.z);
-          if (vd < FOREST_VILLAGE.r + 60) {
-            s.a = 2;
-            s.st = 0;
-            this.lostDone = this.stats.woodsT;
-            this.onEvent?.("lostHome", p.x, p.z);
-            p.mode = "wave";
-            break;
-          }
-          if (pd > 45) {
-            p.mode = "wave";
-            s.b -= dt;
-            if (s.b <= 0) {
-              s.b = 9;
-              c.say("Hello? HELLO? Don't leave me with the trees!", p.x, p.y + 2, p.z, true, "Lost tourist");
-              this.onEvent?.("lostWait", p.x, p.z);
-            }
-          } else {
-            p.mode = pd > 3 ? "walk" : "stand";
-            p.tx = c.px;
-            p.tz = c.pz;
-          }
-        } else {
-          p.mode = s.st < 6 ? "wave" : "walk";
-          p.tx = FOREST_VILLAGE.x;
-          p.tz = FOREST_VILLAGE.z;
-          if (s.st > 8 && unseen(c, p.x, p.y, p.z, 400)) this.endScene(s);
-        }
+      case "lost":
+        this.stepLostScene(c, s);
         break;
-      }
-      case "photographers": {
-        s.b -= dt;
-        if (s.b <= 0 && d < 25 && s.people.length) {
-          s.b = this.rng.range(12, 20);
-          const p = this.rng.pick(s.people);
-          c.say(this.rng.pick(PHOTO_MUTTER), p.x, p.y + 2, p.z, true, "Aurora photographer");
-        }
-        if (d < 60 && !s.told) {
-          s.told = true;
-          this.onEvent?.("photographers", s.x, s.z);
-        }
+      case "photographers":
+        this.stepPhotographersScene(c, s, d);
         break;
-      }
       case "wolverine": {
         const w = s.animals[0];
         if (w && w.active) (s.x = w.x), (s.z = w.z);
@@ -2901,6 +2815,174 @@ export class ForestLife {
         break;
       }
     }
+  }
+
+  private stepHuntersScene(c: Ctx, s: Scene, d: number): void {
+    const lead = s.people[0];
+    if (!lead) return;
+    if (s.joined) {
+      this.stepJoined(c, s);
+      return;
+    }
+    s.x = lead.x;
+    s.z = lead.z;
+    if (d < 70 && !s.told) {
+      s.told = true;
+      this.onEvent?.("huntersNear", s.x, s.z);
+    }
+    const walking = s.c === 0;
+    if (walking && s.st > s.a) {
+      s.c = 1;
+      s.st = 0;
+      s.a = this.rng.range(30, 60);
+      for (const p of s.people) p.mode = "stand";
+    } else if (!walking && s.st > s.a) {
+      s.c = 0;
+      s.st = 0;
+      s.a = this.rng.range(40, 80);
+      for (const p of s.people) p.mode = "walk";
+    }
+    for (let i = 0; i < s.people.length; i++) {
+      const p = s.people[i];
+      const side = (i - (s.people.length - 1) / 2) * 7;
+      p.tx = lead.x + s.dx * (i === 0 ? 30 : 30 - Math.abs(side) * 0.3) - s.dz * side;
+      p.tz = lead.z + s.dz * (i === 0 ? 30 : 30 - Math.abs(side) * 0.3) + s.dx * side;
+      if (p.mode === "stand") (p.tx = p.x), (p.tz = p.z);
+    }
+    return;
+  }
+
+  private stepSnowshoeScene(c: Ctx, s: Scene): void {
+    const lead = s.people[0];
+    if (!lead) return;
+    s.x = lead.x;
+    s.z = lead.z;
+    if (s.c === 0 && s.st > this.rng.range(25, 45)) (s.c = 1), (s.st = 0);
+    else if (s.c === 1 && s.st > 8) (s.c = 0), (s.st = 0);
+    lead.mode = s.c === 1 ? "stand" : "walk";
+    lead.tx = lead.x + s.dx * 20;
+    lead.tz = lead.z + s.dz * 20;
+    for (let i = 1; i < s.people.length; i++) {
+      const p = s.people[i],
+        f = s.people[i - 1];
+      p.tx = f.x - s.dx * 2.2;
+      p.tz = f.z - s.dz * 2.2;
+      p.mode = Math.hypot(p.tx - p.x, p.tz - p.z) > 0.5 ? "walk" : "stand";
+    }
+    return;
+  }
+
+  private stepHerderScene(c: Ctx, s: Scene, d: number): void {
+    const dt = c.dt;
+    const h = s.people[0];
+    if (!h) return;
+    const weave = Math.sin(s.st * 0.25) * 0.5;
+    const hx = Math.cos(weave) * s.dx - Math.sin(weave) * s.dz,
+      hz = Math.sin(weave) * s.dx + Math.cos(weave) * s.dz;
+    const v = 3.2;
+    if (animalMove(this.world, h, hx * v * dt, hz * v * dt, 0.8, null, dt)) {
+      const sg = -s.dx * NAV.nz + s.dz * NAV.nx >= 0 ? 1 : -1;
+      s.dx += (-NAV.nz * sg + NAV.nx * 0.2 - s.dx) * Math.min(1, dt * 3);
+      s.dz += (NAV.nx * sg + NAV.nz * 0.2 - s.dz) * Math.min(1, dt * 3);
+      const sl = Math.hypot(s.dx, s.dz) || 1;
+      s.dx /= sl;
+      s.dz /= sl;
+    }
+    h.y = this.world.heightAt(h.x, h.z);
+    h.yaw += angDiff(h.yaw, Math.atan2(-hx, -hz)) * Math.min(1, dt * 2);
+    s.x = h.x;
+    s.z = h.z;
+    if (d < 90 && !s.told) {
+      s.told = true;
+      this.onEvent?.("herder", s.x, s.z);
+    }
+    s.b -= dt;
+    if (s.b <= 0 && d < 250) {
+      audio.play("sledDistant", _V.set(h.x, h.y + 1, h.z), { gain: 0.7, ref: 30, bus: "amb" });
+      s.b = 2.5;
+    }
+    const scare = s.c > 0 ? 1.8 : 1;
+    s.c = Math.max(0, s.c - dt);
+    for (const dr of this.deer) {
+      if (!dr.active) continue;
+      const tx = h.x + s.dx * dr.oz - s.dz * dr.ox + Math.sin(s.st * 0.3 + dr.phase) * 2;
+      const tz = h.z + s.dz * dr.oz + s.dx * dr.ox + Math.cos(s.st * 0.27 + dr.phase) * 2;
+      const mx = tx - dr.x,
+        mz = tz - dr.z,
+        md = Math.hypot(mx, mz);
+      const want = Math.min(6 * scare, md * 0.9 + 2.6);
+      dr.v += (want - dr.v) * Math.min(1, dt * 2);
+      const dface = navFace(dr, Math.atan2(-mx, -mz), dt);
+      if (md > 0.3 || navBusy(dr)) dr.yaw += angDiff(dr.yaw, dface) * Math.min(1, dt * (navBusy(dr) ? 7 : 2.5));
+      animalMove(this.world, dr, -Math.sin(dr.yaw) * dr.v * dt, -Math.cos(dr.yaw) * dr.v * dt, 0.45, dr, dt);
+      dr.y = this.world.heightAt(dr.x, dr.z);
+      dr.phase += dr.v * dt * 4.2;
+      if (this.onPrint && Math.sin(dr.phase) > 0.98 && Math.hypot(dr.x - c.px, dr.z - c.pz) < 80)
+        this.onPrint(dr.x, dr.z, -Math.sin(dr.yaw), -Math.cos(dr.yaw), 1.6);
+    }
+    return;
+  }
+
+  private stepLostScene(c: Ctx, s: Scene): void {
+    const dt = c.dt;
+    const p = s.people[0];
+    if (!p) return;
+    const pd = Math.hypot(p.x - c.px, p.z - c.pz);
+    if (s.a === 0) {
+      s.b -= dt;
+      if (pd < 45 && s.b <= 0) {
+        s.b = this.rng.range(7, 11);
+        c.say(this.rng.pick(LOST_CALLS), p.x, p.y + 2, p.z, true, "Lost tourist");
+        if (!s.told) {
+          s.told = true;
+          this.onEvent?.("lostAsk", p.x, p.z);
+        }
+      }
+    } else if (s.a === 1) {
+      const vd = Math.hypot(p.x - FOREST_VILLAGE.x, p.z - FOREST_VILLAGE.z);
+      if (vd < FOREST_VILLAGE.r + 60) {
+        s.a = 2;
+        s.st = 0;
+        this.lostDone = this.stats.woodsT;
+        this.onEvent?.("lostHome", p.x, p.z);
+        p.mode = "wave";
+        return;
+      }
+      if (pd > 45) {
+        p.mode = "wave";
+        s.b -= dt;
+        if (s.b <= 0) {
+          s.b = 9;
+          c.say("Hello? HELLO? Don't leave me with the trees!", p.x, p.y + 2, p.z, true, "Lost tourist");
+          this.onEvent?.("lostWait", p.x, p.z);
+        }
+      } else {
+        p.mode = pd > 3 ? "walk" : "stand";
+        p.tx = c.px;
+        p.tz = c.pz;
+      }
+    } else {
+      p.mode = s.st < 6 ? "wave" : "walk";
+      p.tx = FOREST_VILLAGE.x;
+      p.tz = FOREST_VILLAGE.z;
+      if (s.st > 8 && unseen(c, p.x, p.y, p.z, 400)) this.endScene(s);
+    }
+    return;
+  }
+
+  private stepPhotographersScene(c: Ctx, s: Scene, d: number): void {
+    const dt = c.dt;
+    s.b -= dt;
+    if (s.b <= 0 && d < 25 && s.people.length) {
+      s.b = this.rng.range(12, 20);
+      const p = this.rng.pick(s.people);
+      c.say(this.rng.pick(PHOTO_MUTTER), p.x, p.y + 2, p.z, true, "Aurora photographer");
+    }
+    if (d < 60 && !s.told) {
+      s.told = true;
+      this.onEvent?.("photographers", s.x, s.z);
+    }
+    return;
   }
 
   private stepPerson(c: Ctx, p: Person): void {
@@ -2944,191 +3026,12 @@ export class ForestLife {
   render(c: Ctx): void {
     const show = !this.paused;
     for (const k of ANIMAL_KINDS) this.kindN.set(k, 0);
-    let nl = 0,
-      nw = 0,
-      nd = 0,
-      nb = 0;
-    let nof = 0,
-      npr = 0;
-    const np = [0, 0, 0];
-    const t = c.time;
+    this.nl = this.nw = this.nd = this.nb = this.nof = this.npr = 0;
+    this.np[0] = this.np[1] = this.np[2] = 0;
     if (show) {
-      for (const a of this.drawn) {
-        if (!a.active) continue;
-        if (lodFor(c, a.x, a.y + a.alt, a.z, DRAW_ANIMAL) < 0) continue;
-        const owlFlying = a.kind === "owl" && (a.state === "fly" || a.state === "glide");
-        const im = owlFlying ? this.owlFly : this.kindMesh.get(a.kind)!;
-        const i = owlFlying ? nof : this.kindN.get(a.kind)!;
-        let bob = 0,
-          pitch = a.pitch,
-          stretch = 1;
-        if (a.kind === "hare" && a.v > 0.2) {
-          const f = (a.phase / (Math.PI * 2)) % 1;
-          const fast = a.v > 4;
-          bob = Math.sin(f * Math.PI) * (fast ? 0.32 : 0.14);
-          pitch += Math.cos(f * Math.PI) * (fast ? 0.25 : 0.3);
-          stretch = 1 + Math.sin(f * Math.PI) * (fast ? 0.3 : 0.15);
-        } else if ((a.kind === "fox" || a.kind === "dog") && a.v > 0.3) {
-          bob = Math.abs(Math.sin(a.phase)) * (a.v > 5 ? 0.07 : 0.025);
-          if (a.v > 5) pitch += Math.sin(a.phase) * 0.1;
-        } else if (a.kind === "wolverine" && a.v > 0.3) {
-          bob = Math.abs(Math.sin(a.phase)) * 0.08;
-          pitch += Math.sin(a.phase) * 0.14;
-        } else if (a.kind === "squirrel" && a.v > 0.3) {
-          bob = Math.abs(Math.sin(a.phase)) * 0.12;
-          pitch += Math.sin(a.phase) * 0.3;
-        } else if ((a.kind === "ptarmigan" || a.kind === "jay") && a.alt < 0.02 && a.v > 0.1) bob = Math.abs(Math.sin(a.phase)) * 0.02;
-        _P.set(a.x, a.y + a.alt + bob - a.sink - (a.kind === "fox" && a.state === "buried" ? 0.08 : 0) + (a.state === "dead" ? 0.07 * a.scale : 0), a.z);
-        _E.set(pitch, a.yaw, a.roll, "YXZ");
-        _Q.setFromEuler(_E);
-        _V.set(a.scale, a.scale, a.scale * stretch);
-        _M.compose(_P, _Q, _V);
-        im.setMatrixAt(i, _M);
-        if (owlFlying) nof++;
-        else this.kindN.set(a.kind, i + 1);
-        const L = LEGS[a.kind];
-        if (L && nl + 4 <= SLOTS * 4) {
-          const run = clamp((a.v - 3) / 3, 0, 1);
-          const amp = a.v < 0.05 ? 0 : 0.45 * (1 - run) + 0.85 * run;
-          for (let lg = 0; lg < 4; lg++) {
-            const front = lg < 2,
-              side = lg % 2 ? 1 : -1;
-            const o = front ? 0 : 3;
-            const ph = a.phase + (run > 0.5 ? (front ? 0 : Math.PI) + (side > 0 ? 0.5 : 0) : front === side > 0 ? 0 : Math.PI);
-            let sw = Math.sin(ph) * amp;
-            if (a.state === "buried") sw = Math.sin(t * 22 + lg) * 0.5 * (front ? 0.2 : 1);
-            if (a.state === "pounce") sw = front ? -0.9 * (a.vy < 0 ? 1 : -0.5) : 0.8;
-            if (a.state === "stalk") sw += front ? -0.3 : 0.3;
-            if (a.kind === "dog" && a.state === "bay") sw = front ? -0.15 : 0.2;
-            _T.makeRotationX(sw).setPosition(side * L.p[o], L.p[o + 1] - (a.state === "stalk" ? 0.07 : 0), L.p[o + 2]);
-            _S.makeScale(L.r, L.len * (a.state === "stalk" ? 0.8 : 1), L.r);
-            _B.multiplyMatrices(_M, _T).multiply(_S);
-            this.legs.setMatrixAt(nl, _B);
-            this.legs.setColorAt(nl, L.col);
-            nl++;
-          }
-        }
-        const W = WINGS[a.kind];
-        if (W && nw + 2 <= SLOTS * 2 && (a.flap > 0.02 || a.alt > 0.05) && !(a.kind === "owl" && a.state === "perch")) {
-          const flapA =
-            a.flap > 0.5
-              ? Math.sin(t * (a.kind === "raven" || a.kind === "owl" ? 7 : a.kind === "capercaillie" ? 14 : 24) + a.seed * 10) * 0.9
-              : 0.12 - (1 - a.flap) * 0.1;
-          for (const side of [1, -1]) {
-            _T.makeRotationZ(side * flapA).setPosition(side * W.p[0], W.p[1], W.p[2]);
-            _S.makeScale(side * W.span, 1, W.chord);
-            _B.multiplyMatrices(_M, _T).multiply(_S);
-            this.wings.setMatrixAt(nw, _B);
-            this.wings.setColorAt(nw, W.col);
-            nw++;
-          }
-        }
-      }
-      for (const dr of this.deer) {
-        if (!dr.active || lodFor(c, dr.x, dr.y, dr.z, DRAW_PEOPLE) < 0) continue;
-        _P.set(dr.x, dr.y + Math.abs(Math.sin(dr.phase)) * 0.03 * dr.v, dr.z);
-        _E.set(0, dr.yaw, 0, "YXZ");
-        _Q.setFromEuler(_E);
-        _V.setScalar(dr.scale);
-        _M.compose(_P, _Q, _V);
-        this.deerBody.setMatrixAt(nd, _M);
-        this.deerBody.setColorAt(nd, dr.tint);
-        _E.set(Math.sin(dr.phase * 2) * 0.05 + 0.1, Math.sin(t * 0.5 + dr.phase) * 0.2, 0, "YXZ");
-        _T.makeRotationFromEuler(_E).setPosition(0, 1.12, -0.55);
-        _B.multiplyMatrices(_M, _T);
-        this.deerHead.setMatrixAt(nd, _B);
-        this.deerHead.setColorAt(nd, dr.tint);
-        for (let lg = 0; lg < 4; lg++) {
-          const front = lg < 2,
-            side = lg % 2 ? 1 : -1;
-          const ph = dr.phase + (front ? 0 : Math.PI) + (side > 0 ? Math.PI : 0);
-          _T.makeRotationX(Math.sin(ph) * 0.5 * Math.min(1, dr.v / 2)).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
-          _B.multiplyMatrices(_M, _T);
-          this.deerLegs.setMatrixAt(nd * 4 + lg, _B);
-          this.deerLegs.setColorAt(nd * 4 + lg, dr.tint);
-        }
-        nd++;
-      }
-      for (const p of this.people) {
-        if (!p.active) continue;
-        const lod = lodFor(c, p.x, p.y, p.z, DRAW_PEOPLE);
-        if (lod < 0) continue;
-        const pose = p.pose;
-        if (p.mode === "ride") {
-          if (this.vehicles) {
-            const m = this.vehicles.drawExtra(3, p.x, p.y, p.z, p.yaw, 0, HERDER_RED);
-            seatedPose(pose, t, 2, false);
-            pose.crouch = 0.25;
-            pose.hipL = pose.hipR = 1.2;
-            pose.kneeL = pose.kneeR = 1.6;
-            pose.legOutL = pose.legOutR = 0.35;
-            pose.shL = pose.shR = 1.1;
-            pose.elbowL = pose.elbowR = 0.6;
-            pose.torsoPitch = 0.25;
-            pose.headYaw = Math.sin(t * 0.4) * 0.8;
-            _P.set(0, 0, 0.45).applyMatrix4(m);
-            c.batch.add(_P.x, _P.y, _P.z, p.yaw, pose, p.look, lod);
-          }
-          continue;
-        }
-        if (p.mode === "sit") {
-          seatedPose(pose, t, p.seed * 10, false);
-          pose.crouch = 0.42;
-          if (p.prop === 2) {
-            pose.shR = 1.0 + Math.sin(t * 0.7 + p.seed * 9) * 0.06;
-            pose.elbowR = 0.35;
-            pose.shL = 0.6;
-            pose.elbowL = 1.2;
-          }
-          pose.headPitch = 0.25;
-          c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
-        } else {
-          locoPose(pose, p.gait, t + p.seed * 7, (p.seed * 4) | 0, p.seed);
-          if (p.mode === "wave") {
-            const wv = Math.sin(t * 6 + p.seed * 9);
-            pose.shR = 2.6 + wv * 0.25;
-            pose.armOutR = 0.5 + wv * 0.25;
-            pose.elbowR = 0.3;
-            pose.expr = 1;
-          }
-          if (p.lookUp > 0) pose.headPitch = -p.lookUp + Math.sin(t * 0.2 + p.seed * 5) * 0.05;
-          pose.poles = p.prop === 3;
-          if (p.mode !== "wave") pose.expr = 0;
-          if (p.body.role === "hunter" && p.mode === "stand") pose.headYaw = Math.sin(t * 0.25 + p.seed * 7) * 0.7;
-          if (p.mode === "stand" && !pose.poles) smokeOverlay(p.body, pose, c, lod);
-          c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
-        }
-        if (p.prop === 1 || p.prop === 2 || p.prop === 4) {
-          const pi = p.prop === 1 ? 0 : p.prop === 2 ? 1 : 2;
-          const im = this.props[pi];
-          if (p.prop === 1) {
-            _Q.setFromEuler(_E.set(0, p.yaw, 0, "YXZ"));
-            _P.set(0.16, 1.12 * p.look.scale, 0.17)
-              .applyQuaternion(_Q)
-              .add(_V.set(p.x, p.y, p.z));
-            _Q.setFromEuler(_E.set(1.25, p.yaw, -0.2, "YXZ"));
-          } else if (p.prop === 2) {
-            _Q.setFromEuler(_E.set(0, p.yaw, 0, "YXZ"));
-            _P.set(0.24, 0.78, -0.3)
-              .applyQuaternion(_Q)
-              .add(_V.set(p.x, p.y, p.z));
-            _Q.setFromEuler(_E.set(-0.22, p.yaw, 0, "YXZ"));
-          } else {
-            _Q.setFromEuler(_E.set(0, p.pyaw, 0, "YXZ"));
-            _P.set(p.px, this.world.heightAt(p.px, p.pz), p.pz);
-          }
-          _M.compose(_P, _Q, _ONE);
-          im.setMatrixAt(np[pi], _M);
-          np[pi]++;
-        }
-        if (p.torch && nb < MAX_PEOPLE) {
-          _E.set(-0.35, p.yaw, 0, "YXZ");
-          _Q.setFromEuler(_E);
-          _P.set(p.x, p.y + 1.65 * p.look.scale, p.z);
-          _M.compose(_P, _Q, _ONE);
-          this.beams.setMatrixAt(nb++, _M);
-        }
-      }
+      this.drawAnimals(c);
+      this.drawDeer(c);
+      this.drawPeople(c);
     }
     for (const k of ANIMAL_KINDS) {
       const im = this.kindMesh.get(k)!;
@@ -3137,14 +3040,23 @@ export class ForestLife {
       im.visible = n > 0;
       if (n) im.instanceMatrix.needsUpdate = true;
     }
-    const fin = (im: THREE.InstancedMesh, n: number, col = false) => {
-      im.count = n;
-      im.visible = n > 0;
-      if (n) {
-        im.instanceMatrix.needsUpdate = true;
-        if (col && im.instanceColor) im.instanceColor.needsUpdate = true;
-      }
-    };
+    this.drawPerches(c, show);
+    this.finishInstances();
+  }
+
+  private finishInstances(): void {
+    finishMesh(this.owlFly, this.nof);
+    finishMesh(this.perchMesh, this.npr);
+    finishMesh(this.legs, this.nl, true);
+    finishMesh(this.wings, this.nw, true);
+    finishMesh(this.deerBody, this.nd, true);
+    finishMesh(this.deerHead, this.nd, true);
+    finishMesh(this.deerLegs, this.nd * 4, true);
+    for (let i = 0; i < 3; i++) finishMesh(this.props[i], this.np[i]);
+    finishMesh(this.beams, this.nb);
+  }
+
+  private drawPerches(c: Ctx, show: boolean): void {
     for (const pr of this.perches) {
       if (!pr.live) continue;
       if (
@@ -3159,23 +3071,223 @@ export class ForestLife {
       _E.set(0, pr.yaw, 0, "YXZ");
       _Q.setFromEuler(_E);
       _M.compose(_P, _Q, _ONE);
-      this.perchMesh.setMatrixAt(npr++, _M);
-      if (pr.snag > 0 && nl < SLOTS * 4) {
+      this.perchMesh.setMatrixAt(this.npr++, _M);
+      if (pr.snag > 0 && this.nl < SLOTS * 4) {
         _T.makeScale(0.07, pr.snag + 0.05, 0.07).setPosition(pr.x, pr.y, pr.z);
-        this.legs.setMatrixAt(nl, _T);
-        this.legs.setColorAt(nl, SNAG_COL);
-        nl++;
+        this.legs.setMatrixAt(this.nl, _T);
+        this.legs.setColorAt(this.nl, SNAG_COL);
+        this.nl++;
       }
     }
-    fin(this.owlFly, nof);
-    fin(this.perchMesh, npr);
-    fin(this.legs, nl, true);
-    fin(this.wings, nw, true);
-    fin(this.deerBody, nd, true);
-    fin(this.deerHead, nd, true);
-    fin(this.deerLegs, nd * 4, true);
-    for (let i = 0; i < 3; i++) fin(this.props[i], np[i]);
-    fin(this.beams, nb);
+  }
+
+  private drawAnimals(c: Ctx): void {
+    for (const a of this.drawn) {
+      if (!a.active) continue;
+      if (lodFor(c, a.x, a.y + a.alt, a.z, DRAW_ANIMAL) < 0) continue;
+      const owlFlying = a.kind === "owl" && (a.state === "fly" || a.state === "glide");
+      const im = owlFlying ? this.owlFly : this.kindMesh.get(a.kind)!;
+      const i = owlFlying ? this.nof : this.kindN.get(a.kind)!;
+      let bob = 0,
+        pitch = a.pitch,
+        stretch = 1;
+      if (a.kind === "hare" && a.v > 0.2) {
+        const f = (a.phase / (Math.PI * 2)) % 1;
+        const fast = a.v > 4;
+        bob = Math.sin(f * Math.PI) * (fast ? 0.32 : 0.14);
+        pitch += Math.cos(f * Math.PI) * (fast ? 0.25 : 0.3);
+        stretch = 1 + Math.sin(f * Math.PI) * (fast ? 0.3 : 0.15);
+      } else if ((a.kind === "fox" || a.kind === "dog") && a.v > 0.3) {
+        bob = Math.abs(Math.sin(a.phase)) * (a.v > 5 ? 0.07 : 0.025);
+        if (a.v > 5) pitch += Math.sin(a.phase) * 0.1;
+      } else if (a.kind === "wolverine" && a.v > 0.3) {
+        bob = Math.abs(Math.sin(a.phase)) * 0.08;
+        pitch += Math.sin(a.phase) * 0.14;
+      } else if (a.kind === "squirrel" && a.v > 0.3) {
+        bob = Math.abs(Math.sin(a.phase)) * 0.12;
+        pitch += Math.sin(a.phase) * 0.3;
+      } else if ((a.kind === "ptarmigan" || a.kind === "jay") && a.alt < 0.02 && a.v > 0.1) bob = Math.abs(Math.sin(a.phase)) * 0.02;
+      _P.set(a.x, a.y + a.alt + bob - a.sink - (a.kind === "fox" && a.state === "buried" ? 0.08 : 0) + (a.state === "dead" ? 0.07 * a.scale : 0), a.z);
+      _E.set(pitch, a.yaw, a.roll, "YXZ");
+      _Q.setFromEuler(_E);
+      _V.set(a.scale, a.scale, a.scale * stretch);
+      _M.compose(_P, _Q, _V);
+      im.setMatrixAt(i, _M);
+      if (owlFlying) this.nof++;
+      else this.kindN.set(a.kind, i + 1);
+      this.drawLegs(a, c.time);
+      this.drawWings(a, c.time);
+    }
+  }
+
+  private drawLegs(a: Animal, t: number): void {
+    const L = LEGS[a.kind];
+    if (!L || this.nl + 4 > SLOTS * 4) return;
+    const run = clamp((a.v - 3) / 3, 0, 1);
+    const amp = a.v < 0.05 ? 0 : 0.45 * (1 - run) + 0.85 * run;
+    for (let lg = 0; lg < 4; lg++) {
+      const front = lg < 2,
+        side = lg % 2 ? 1 : -1;
+      const o = front ? 0 : 3;
+      const ph = a.phase + (run > 0.5 ? (front ? 0 : Math.PI) + (side > 0 ? 0.5 : 0) : front === side > 0 ? 0 : Math.PI);
+      let sw = Math.sin(ph) * amp;
+      if (a.state === "buried") sw = Math.sin(t * 22 + lg) * 0.5 * (front ? 0.2 : 1);
+      if (a.state === "pounce") sw = front ? -0.9 * (a.vy < 0 ? 1 : -0.5) : 0.8;
+      if (a.state === "stalk") sw += front ? -0.3 : 0.3;
+      if (a.kind === "dog" && a.state === "bay") sw = front ? -0.15 : 0.2;
+      _T.makeRotationX(sw).setPosition(side * L.p[o], L.p[o + 1] - (a.state === "stalk" ? 0.07 : 0), L.p[o + 2]);
+      _S.makeScale(L.r, L.len * (a.state === "stalk" ? 0.8 : 1), L.r);
+      _B.multiplyMatrices(_M, _T).multiply(_S);
+      this.legs.setMatrixAt(this.nl, _B);
+      this.legs.setColorAt(this.nl, L.col);
+      this.nl++;
+    }
+  }
+
+  private drawWings(a: Animal, t: number): void {
+    const W = WINGS[a.kind];
+    if (W && this.nw + 2 <= SLOTS * 2 && (a.flap > 0.02 || a.alt > 0.05) && !(a.kind === "owl" && a.state === "perch")) {
+      const flapA =
+        a.flap > 0.5
+          ? Math.sin(t * (a.kind === "raven" || a.kind === "owl" ? 7 : a.kind === "capercaillie" ? 14 : 24) + a.seed * 10) * 0.9
+          : 0.12 - (1 - a.flap) * 0.1;
+      for (const side of [1, -1]) {
+        _T.makeRotationZ(side * flapA).setPosition(side * W.p[0], W.p[1], W.p[2]);
+        _S.makeScale(side * W.span, 1, W.chord);
+        _B.multiplyMatrices(_M, _T).multiply(_S);
+        this.wings.setMatrixAt(this.nw, _B);
+        this.wings.setColorAt(this.nw, W.col);
+        this.nw++;
+      }
+    }
+  }
+
+  private drawDeer(c: Ctx): void {
+    const t = c.time;
+    for (const dr of this.deer) {
+      if (!dr.active || lodFor(c, dr.x, dr.y, dr.z, DRAW_PEOPLE) < 0) continue;
+      const nd = this.nd;
+      _P.set(dr.x, dr.y + Math.abs(Math.sin(dr.phase)) * 0.03 * dr.v, dr.z);
+      _E.set(0, dr.yaw, 0, "YXZ");
+      _Q.setFromEuler(_E);
+      _V.setScalar(dr.scale);
+      _M.compose(_P, _Q, _V);
+      this.deerBody.setMatrixAt(nd, _M);
+      this.deerBody.setColorAt(nd, dr.tint);
+      _E.set(Math.sin(dr.phase * 2) * 0.05 + 0.1, Math.sin(t * 0.5 + dr.phase) * 0.2, 0, "YXZ");
+      _T.makeRotationFromEuler(_E).setPosition(0, 1.12, -0.55);
+      _B.multiplyMatrices(_M, _T);
+      this.deerHead.setMatrixAt(nd, _B);
+      this.deerHead.setColorAt(nd, dr.tint);
+      for (let lg = 0; lg < 4; lg++) {
+        const front = lg < 2,
+          side = lg % 2 ? 1 : -1;
+        const ph = dr.phase + (front ? 0 : Math.PI) + (side > 0 ? Math.PI : 0);
+        _T.makeRotationX(Math.sin(ph) * 0.5 * Math.min(1, dr.v / 2)).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
+        _B.multiplyMatrices(_M, _T);
+        this.deerLegs.setMatrixAt(nd * 4 + lg, _B);
+        this.deerLegs.setColorAt(nd * 4 + lg, dr.tint);
+      }
+      this.nd++;
+    }
+  }
+
+  private drawPeople(c: Ctx): void {
+    for (const p of this.people) {
+      if (!p.active) continue;
+      const lod = lodFor(c, p.x, p.y, p.z, DRAW_PEOPLE);
+      if (lod < 0) continue;
+      if (p.mode === "ride") {
+        this.drawRider(c, p, lod);
+        continue;
+      }
+      if (p.mode === "sit") this.drawSitter(c, p, lod);
+      else this.drawStander(c, p, lod);
+      if (p.prop === 1 || p.prop === 2 || p.prop === 4) this.drawProp(p);
+      if (p.torch && this.nb < MAX_PEOPLE) {
+        _E.set(-0.35, p.yaw, 0, "YXZ");
+        _Q.setFromEuler(_E);
+        _P.set(p.x, p.y + 1.65 * p.look.scale, p.z);
+        _M.compose(_P, _Q, _ONE);
+        this.beams.setMatrixAt(this.nb++, _M);
+      }
+    }
+  }
+
+  private drawRider(c: Ctx, p: Person, lod: number): void {
+    if (!this.vehicles) return;
+    const t = c.time;
+    const pose = p.pose;
+    const m = this.vehicles.drawExtra(3, p.x, p.y, p.z, p.yaw, 0, HERDER_RED);
+    seatedPose(pose, t, 2, false);
+    pose.crouch = 0.25;
+    pose.hipL = pose.hipR = 1.2;
+    pose.kneeL = pose.kneeR = 1.6;
+    pose.legOutL = pose.legOutR = 0.35;
+    pose.shL = pose.shR = 1.1;
+    pose.elbowL = pose.elbowR = 0.6;
+    pose.torsoPitch = 0.25;
+    pose.headYaw = Math.sin(t * 0.4) * 0.8;
+    _P.set(0, 0, 0.45).applyMatrix4(m);
+    c.batch.add(_P.x, _P.y, _P.z, p.yaw, pose, p.look, lod);
+  }
+
+  private drawSitter(c: Ctx, p: Person, lod: number): void {
+    const t = c.time;
+    const pose = p.pose;
+    seatedPose(pose, t, p.seed * 10, false);
+    pose.crouch = 0.42;
+    if (p.prop === 2) {
+      pose.shR = 1.0 + Math.sin(t * 0.7 + p.seed * 9) * 0.06;
+      pose.elbowR = 0.35;
+      pose.shL = 0.6;
+      pose.elbowL = 1.2;
+    }
+    pose.headPitch = 0.25;
+    c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
+  }
+
+  private drawStander(c: Ctx, p: Person, lod: number): void {
+    const t = c.time;
+    const pose = p.pose;
+    locoPose(pose, p.gait, t + p.seed * 7, (p.seed * 4) | 0, p.seed);
+    if (p.mode === "wave") {
+      const wv = Math.sin(t * 6 + p.seed * 9);
+      pose.shR = 2.6 + wv * 0.25;
+      pose.armOutR = 0.5 + wv * 0.25;
+      pose.elbowR = 0.3;
+      pose.expr = 1;
+    }
+    if (p.lookUp > 0) pose.headPitch = -p.lookUp + Math.sin(t * 0.2 + p.seed * 5) * 0.05;
+    pose.poles = p.prop === 3;
+    if (p.mode !== "wave") pose.expr = 0;
+    if (p.body.role === "hunter" && p.mode === "stand") pose.headYaw = Math.sin(t * 0.25 + p.seed * 7) * 0.7;
+    if (p.mode === "stand" && !pose.poles) smokeOverlay(p.body, pose, c, lod);
+    c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
+  }
+
+  private drawProp(p: Person): void {
+    const pi = p.prop === 1 ? 0 : p.prop === 2 ? 1 : 2;
+    const im = this.props[pi];
+    if (p.prop === 1) {
+      _Q.setFromEuler(_E.set(0, p.yaw, 0, "YXZ"));
+      _P.set(0.16, 1.12 * p.look.scale, 0.17)
+        .applyQuaternion(_Q)
+        .add(_V.set(p.x, p.y, p.z));
+      _Q.setFromEuler(_E.set(1.25, p.yaw, -0.2, "YXZ"));
+    } else if (p.prop === 2) {
+      _Q.setFromEuler(_E.set(0, p.yaw, 0, "YXZ"));
+      _P.set(0.24, 0.78, -0.3)
+        .applyQuaternion(_Q)
+        .add(_V.set(p.x, p.y, p.z));
+      _Q.setFromEuler(_E.set(-0.22, p.yaw, 0, "YXZ"));
+    } else {
+      _Q.setFromEuler(_E.set(0, p.pyaw, 0, "YXZ"));
+      _P.set(p.px, this.world.heightAt(p.px, p.pz), p.pz);
+    }
+    _M.compose(_P, _Q, _ONE);
+    im.setMatrixAt(this.np[pi], _M);
+    this.np[pi]++;
   }
 
   animalInFrame(r = 25): string | null {

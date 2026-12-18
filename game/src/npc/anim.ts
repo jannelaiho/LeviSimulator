@@ -85,6 +85,60 @@ function solveLeg(x: number, y: number, h: number, out: { hip: number; knee: num
   legIK(x * LN.c - Y * LN.s, x * LN.s + Y * LN.c, out);
 }
 
+function swingArms(p: Pose, a: number, sp: number, k: number, run: number, jr: number, sprint: number, pelY: number): number {
+  const fR = 0.5 + 0.5 * a,
+    fL = 0.5 - 0.5 * a;
+  const Aw = (0.2 + 0.11 * Math.min(2.4, sp)) * k;
+  let shL = 0.04 - Aw * a,
+    shR = 0.04 + Aw * a;
+  let elL = 0.2 + 0.42 * fL * k,
+    elR = 0.2 + 0.42 * fR * k;
+  let twL = 0.12,
+    twR = 0.12;
+  let torY = -pelY * 2.25;
+  if (run > 0) {
+    // than forward; the forearm comes in a little in front, but the hands don't cross the midline
+    const A = (0.3 + 0.08 * jr + 0.12 * sprint) * k;
+    const sR = -0.12 + A * a,
+      sLr = -0.12 - A * a;
+    const eB = 1.42 - 0.32 * sprint,
+      eF = 0.3 + 0.4 * sprint;
+    shL += (sLr - shL) * run;
+    shR += (sR - shR) * run;
+    elL += (eB + eF * fL - elL) * run;
+    elR += (eB + eF * fR - elR) * run;
+    twL += (0.08 + 0.22 * fL - twL) * run;
+    twR += (0.08 + 0.22 * fR - twR) * run;
+    torY += (-pelY * 2.15 - torY) * run;
+  }
+  p.shL = shL;
+  p.shR = shR;
+  p.elbowL = elL;
+  p.elbowR = elR;
+  p.twistL = twL;
+  p.twistR = twR;
+  p.armOutL = p.armOutR = 0.13 + 0.02 * run;
+  return torY;
+}
+
+function setLegPose(p: Pose, k: number, pelvisH: number, cL: number, lean: number, run: number, xO: number, xT: number): void {
+  const L = LEGS[0],
+    R = LEGS[1];
+  p.hipL = L.hip * k;
+  p.hipR = R.hip * k;
+  p.kneeL = L.knee * k + 0.04 * (1 - k);
+  p.kneeR = R.knee * k + 0.04 * (1 - k);
+  p.crouch = (HIP_H_ - (pelvisH + (HIP_H_ - LEG)) / cL) * k;
+  p.rootPitch = -lean;
+  p.footPitch = lean;
+  p.footL = L.foot * k;
+  p.footR = R.foot * k;
+  // (taken out so planted feet don't slide sideways): side * x * sin(yaw) / leg length
+  const out0 = 0.04 - 0.008 * run;
+  p.legOutL = out0 - (L.st ? L.x : xO + (xT - xO) * smooth(L.v)) * LN.sy * 1.2 * k;
+  p.legOutR = out0 + (R.st ? R.x : xO + (xT - xO) * smooth(R.v)) * LN.sy * 1.2 * k;
+}
+
 export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): Pose {
   resetPose(p);
   if (!Number.isFinite(phase)) phase = 0;
@@ -198,54 +252,9 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
     const fe = smooth(Math.min(1, v * (1.9 - 0.6 * run)));
     r.foot = -phiMax + (th0 + phiMax) * fe + 0.1 * walk * amt * Math.sin(Math.PI * v);
   }
-  const L = LEGS[0],
-    R = LEGS[1];
   const k = amt;
-  p.hipL = L.hip * k;
-  p.hipR = R.hip * k;
-  p.kneeL = L.knee * k + 0.04 * (1 - k);
-  p.kneeR = R.knee * k + 0.04 * (1 - k);
-  p.crouch = (HIP_H_ - (pelvisH + (HIP_H_ - LEG)) / cL) * k;
-  p.rootPitch = -lean;
-  p.footPitch = lean;
-  p.footL = L.foot * k;
-  p.footR = R.foot * k;
-  // (taken out so planted feet don't slide sideways): side * x * sin(yaw) / leg length
-  const out0 = 0.04 - 0.008 * run;
-  p.legOutL = out0 - (L.st ? L.x : xO + (xT - xO) * smooth(L.v)) * LN.sy * 1.2 * k;
-  p.legOutR = out0 + (R.st ? R.x : xO + (xT - xO) * smooth(R.v)) * LN.sy * 1.2 * k;
-  const fR = 0.5 + 0.5 * a,
-    fL = 0.5 - 0.5 * a;
-  const Aw = (0.2 + 0.11 * Math.min(2.4, sp)) * k;
-  let shL = 0.04 - Aw * a,
-    shR = 0.04 + Aw * a;
-  let elL = 0.2 + 0.42 * fL * k,
-    elR = 0.2 + 0.42 * fR * k;
-  let twL = 0.12,
-    twR = 0.12;
-  let torY = -pelY * 2.25;
-  if (run > 0) {
-    // than forward; the forearm comes in a little in front, but the hands don't cross the midline
-    const A = (0.3 + 0.08 * jr + 0.12 * sprint) * k;
-    const sR = -0.12 + A * a,
-      sLr = -0.12 - A * a;
-    const eB = 1.42 - 0.32 * sprint,
-      eF = 0.3 + 0.4 * sprint;
-    shL += (sLr - shL) * run;
-    shR += (sR - shR) * run;
-    elL += (eB + eF * fL - elL) * run;
-    elR += (eB + eF * fR - elR) * run;
-    twL += (0.08 + 0.22 * fL - twL) * run;
-    twR += (0.08 + 0.22 * fR - twR) * run;
-    torY += (-pelY * 2.15 - torY) * run;
-  }
-  p.shL = shL;
-  p.shR = shR;
-  p.elbowL = elL;
-  p.elbowR = elR;
-  p.twistL = twL;
-  p.twistR = twR;
-  p.armOutL = p.armOutR = 0.13 + 0.02 * run;
+  setLegPose(p, k, pelvisH, cL, lean, run, xO, xT);
+  const torY = swingArms(p, a, sp, k, run, jr, sprint, pelY);
   p.pelvisYaw = pelY;
   p.torsoYaw = torY;
   p.skiYawL = p.skiYawR = -pelY;

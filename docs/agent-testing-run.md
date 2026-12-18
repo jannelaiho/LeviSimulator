@@ -29,6 +29,8 @@ Headless browsers are heavy on this game, and several agents may share one machi
 
 **Voice and screen share.** `tools/run-e2e.sh --tests '^voice$' --turn` starts a local TURN relay (`tests/e2e/turn.mjs`, the `node-turn` package) and passes `VOICE_DEV_TURN` to the Worker, so the voice test checks signalling and media instead of skipping them. With it the whole voice test passes in a cloud container, audio checks included. `tests/e2e/turn.mjs [port]` runs the relay alone.
 
+**Scripted walks.** Software WebGL frames are slow, so a walk that teleports the player once per wall-clock tick covers less ground than it appears to, and a straight line to a door is often blocked by a building. Step the walk by the game's own dt: set the position or input, `await simWait(page, seconds)` (it counts sim ticks, not wall time), and repeat in short hops along a path that goes around buildings, checking the position after each hop.
+
 **Workers on 4 cores.** Use 1 worker (the default on software WebGL). Two workers doubled CPU use, slowed every test and ran the container out of memory, so the run was no faster.
 
 **Shortened timers in tests.** The test Worker (`FEED_DEBUG=1`, set by `tools/run-e2e.sh`) keeps a dropped player's slot for 6 s instead of `RESUME_GRACE_MS` (30 s); `reconnect` waits on that. Add other test-only shortenings the same way, gated on `feedDebug(env)`, never on a client query. A shader or profile cache does not help: logic tests compile shaders only for `shot()` frames, and `chromium.launch` cannot take a persistent profile.

@@ -1,10 +1,11 @@
-// Reads each test script's leading `//` lines: e2e:, covers:, flag:, shared:. Order is measured time, longest first, from an uncommitted cache.
+// Reads each test script's leading `//` lines: e2e:, covers:, flag:, shared:. Order is measured time, longest first, from an uncommitted cache, else times-seed.txt (`node jobs.mjs seed > times-seed.txt` copies the cache into it).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const TESTS_DIR = path.join(HERE, "tests");
+export const SEED = path.join(HERE, "times-seed.txt");
 export const TIMES = process.env.E2E_TIMES ?? path.join(HERE, "../../node_modules/.cache/e2e-times.txt");
 
 const KEY = /^\/\/ (e2e|covers|flag|shared): *(.+?) *$/;
@@ -47,6 +48,9 @@ export function readTimes(file = TIMES) {
   return t;
 }
 
+// A fresh checkout has no measured times, so the committed seed orders the longest jobs first until the cache has its own.
+export const readTimesSeeded = (file = TIMES, seed = SEED) => new Map([...readTimes(seed), ...readTimes(file)]);
+
 export function ordered(jobs, times) {
   return [...jobs].sort((a, b) => (times.get(b.name) ?? -1) - (times.get(a.name) ?? -1) || (a.name < b.name ? -1 : 1));
 }
@@ -70,10 +74,11 @@ function main() {
     const names = jobs.map((j) => j.name);
     const dup = names.filter((n, i) => names.indexOf(n) !== i);
     if (dup.length) throw new Error(`job name used twice: ${dup.join(" ")}`);
-    for (const j of ordered(jobs, readTimes())) console.log(`${j.name} ${j.gfx} ${j.script}`);
-  } else if (cmd === "remember") remember(arg);
+    for (const j of ordered(jobs, readTimesSeeded())) console.log(`${j.name} ${j.gfx} ${j.script}`);
+  } else if (cmd === "seed") process.stdout.write([...readTimes()].map(([n, s]) => `${n} ${s}`).join("\n") + "\n");
+  else if (cmd === "remember") remember(arg);
   else {
-    console.error("usage: node jobs.mjs list | remember <times.txt>");
+    console.error("usage: node jobs.mjs list | remember <times.txt> | seed");
     process.exit(2);
   }
 }

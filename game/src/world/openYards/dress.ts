@@ -369,6 +369,7 @@ class Dresser {
         k.kEnd(kind, r, yaw, hw);
       },
       put: (p, x, z, yaw, o = {}) => {
+        if (!place.snow && p === k.P.snowPile) return;
         openYardStats.items.push(x, z, this.reachOf(p) * (o.s ?? 1));
         const own = o.dy !== undefined || o.layer === "bank" || knock;
         this.lastSink = own ? 0 : this.sink(p, x, z, o.s ?? 1);

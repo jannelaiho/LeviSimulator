@@ -857,23 +857,9 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
   }
 }
 
-export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[] {
-  const club = style.startsWith("club:") ? style.slice(5) : null;
-  const hh = happyHour(club ? "club" : style, hour);
-  const d = (id: ItemId): MenuEntry => {
-    const e = item(id);
-    if (hh && (ITEMS[id].intox ?? 0) > 0) {
-      e.price = Math.round(ITEMS[id].price * HAPPY);
-      e.label += " (happy hour!)";
-    }
-    return e;
-  };
-  const party = [
-    act("kippis", "Round for the house! (€40)", { short: "Round for the house", price: 40 }),
-    act("contest", "Drinking contest vs. a local (€20 stake)", { short: "Drinking contest", price: 20 }),
-    act("roulette", "Shot roulette (€12, one of six is evil)", { short: "Shot roulette", price: 12 }),
-  ];
-  if (club) return [...clubMenu(club).map((id) => (ITEMS[id].intox ? d(id) : item(id))), party[0], party[2], act("dance", "Dance floor")];
+type MenuDrink = (id: ItemId) => MenuEntry;
+
+function nightMenu(style: string, d: MenuDrink, party: MenuEntry[]): MenuEntry[] | null {
   switch (style) {
     case "apres":
     case "bar":
@@ -948,6 +934,12 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
         act("dance", "Dance floor"),
         act("karaoke", "Karaoke"),
       ];
+  }
+  return null;
+}
+
+function foodMenu(style: string, d: MenuDrink): MenuEntry[] | null {
+  switch (style) {
     case "lappish":
     case "restaurant":
       return [
@@ -1035,9 +1027,29 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
       ];
     case "sauna":
       return [item("beer"), item("cider"), item("lonkero"), item("makkara"), item("water")];
-    default:
-      return venueMenu(style as VenueKind, hour);
   }
+  return null;
+}
+
+export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[] {
+  const club = style.startsWith("club:") ? style.slice(5) : null;
+  const hh = happyHour(club ? "club" : style, hour);
+  const d = (id: ItemId): MenuEntry => {
+    const e = item(id);
+    if (hh && (ITEMS[id].intox ?? 0) > 0) {
+      e.price = Math.round(ITEMS[id].price * HAPPY);
+      e.label += " (happy hour!)";
+    }
+    return e;
+  };
+  const party = [
+    act("kippis", "Round for the house! (€40)", { short: "Round for the house", price: 40 }),
+    act("contest", "Drinking contest vs. a local (€20 stake)", { short: "Drinking contest", price: 20 }),
+    act("roulette", "Shot roulette (€12, one of six is evil)", { short: "Shot roulette", price: 12 }),
+  ];
+  if (club) return [...clubMenu(club).map((id) => (ITEMS[id].intox ? d(id) : item(id))), party[0], party[2], act("dance", "Dance floor")];
+  const menu = nightMenu(style, d, party) ?? foodMenu(style, d);
+  return menu ?? venueMenu(style as VenueKind, hour);
 }
 
 export const VENUE_GREETING: Record<VenueKind | "booth", string> = {

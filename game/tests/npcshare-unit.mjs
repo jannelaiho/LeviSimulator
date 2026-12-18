@@ -4,7 +4,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_ENTRIES, NPC_ENTRIES_MAX, NPC_MSG_MAX, NPC_KIND, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F, FLAGS_MAX, FX_BEARS, FX_CROWD, helloFx } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
+    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_KINDS, NPC_ENTRIES, NPC_ENTRIES_MAX, NPC_MSG_MAX, NPC_KIND, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F, FLAGS_MAX, FX_BEARS, FX_CROWD, FX_SKIERS, npcKindOk, helloFx } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -42,6 +42,19 @@ for (const k of ["van", "walker", "take", "bear"])
   check(m.validNpcEntries(["l", [1, m.NPC_KIND[k], 0, 0, 0, 0, 0, 0]], 1, near)?.[0][1] === m.NPC_KIND[k], `a ${k} entry keeps its kind`);
 check(m.NPC_KIND.bear > m.NPC_KIND.take, "the bear kind is appended after the older kinds");
 check((m.helloFx(m.FX_BEARS | m.FX_CROWD) & m.FX_BEARS) !== 0, "the server keeps a client's FX_BEARS bit");
+check(m.NPC_KIND.skier > m.NPC_KIND.bear, "the skier kind is appended after the older kinds");
+check((m.helloFx(m.FX_SKIERS | m.FX_CROWD) & m.FX_SKIERS) !== 0, "the server keeps a client's FX_SKIERS bit");
+const SK = m.FX_CROWD | m.FX_SKIERS;
+check(
+  m.npcKindOk(SK, m.NPC_KIND.skier) && m.npcKindOk(m.FX_CROWD, m.NPC_KIND.walker) && !m.npcKindOk(m.FX_CROWD, m.NPC_KIND.skier),
+  "skiers go only to a client with FX_CROWD and FX_SKIERS",
+);
+check(!m.npcKindOk(m.FX_SKIERS, m.NPC_KIND.skier), "FX_SKIERS alone is not enough");
+check(!m.npcKindOk(SK, m.NPC_KIND.bear) && m.npcKindOk(SK | m.FX_BEARS, m.NPC_KIND.bear), "bears need FX_BEARS");
+check(
+  m.npcKindOk(0, m.NPC_KIND.moose) && !m.npcKindOk(0, m.NPC_KIND.van) && !m.npcKindOk(0, m.NPC_KIND.walker),
+  "an old client keeps people, officers and moose only",
+);
 const take = m.validNpcEntries(["l", [7, m.NPC_KIND.take, 100, 0, 100, 10, 200, 123456]], 1, near)[0];
 check(take[6] === 200 && take[7] === 123456, "a take entry keeps the new slot and the owner id");
 check(m.validNpcEntries(["l", [1, 0, 1, 2, 3]], 1, near) === null, "a short entry is refused");
@@ -51,7 +64,7 @@ check(m.validNpcEntries(["l", [...head().slice(0, 7), Infinity]], 1, near) === n
 check(m.validNpcEntries(["l", "nope"], 1, near) === null, "a non-array entry is refused");
 const cl = m.validNpcEntries(["l", [999, 99, 1e9, 0, 0, 5000, 99999, -5]], 1, near)[0];
 check(
-  cl[0] === 255 && cl[1] === m.NPC_KIND.bear && cl[2] === 1e7 && cl[5] === 4095 && cl[6] === 3000 && cl[7] === 0,
+  cl[0] === 255 && cl[1] === m.NPC_KINDS - 1 && cl[2] === 1e7 && cl[5] === 4095 && cl[6] === 3000 && cl[7] === 0,
   "head fields are clamped to their ranges",
 );
 const far = m.validNpcEntries(["l", head(1), [2, 0, 900000, 0, 0, 0, 0, 0]], 1, (x) => x < 100000);

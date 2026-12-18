@@ -96,8 +96,9 @@ import {
   PK,
   FX_BEARS,
   FX_CROWD,
+  FX_SKIERS,
   FX_NPCS,
-  NPC_KIND,
+  npcKindOk,
   NPC_MSG_MAX,
   NPC_RANGE_CM,
   NPC_RELAY_CM,
@@ -759,22 +760,20 @@ export class Room extends DurableObject<Env> {
     if (!list) return this.strike(ws, c, 2);
     if (!list.length && m.length > 1) return;
     const out = ["L", c.a.id, now, ...list];
-    // a client without FX_CROWD knows only people, officers and moose; one without FX_BEARS lacks the bear
-    let old: unknown[] | null = null;
-    let noBears: unknown[] | null = null;
+    // a client lacking a capability bit does not know that kind (npcKindOk); entries are filtered once per distinct set
+    const byFx = new Map<number, unknown[]>();
     // only players who could see these NPCs; a player with no state yet hears the next one
     for (const [w2, o] of this.conns) {
       const b = o.a.s;
       const fx = o.a.fx ?? 0;
       if (o === c || !o.a.id || o.a.w || !(fx & FX_NPCS) || !b || !a || Math.hypot(a[0] - b[0], a[2] - b[2]) > NPC_RELAY_CM) continue;
-      if (fx & FX_CROWD && fx & FX_BEARS) this.send(w2, out);
-      else if (fx & FX_CROWD) {
-        noBears ??= ["L", c.a.id, now, ...list.filter((e) => e[1] !== NPC_KIND.bear)];
-        if (noBears.length > 3 || list.length === 0) this.send(w2, noBears);
-      } else {
-        old ??= ["L", c.a.id, now, ...list.filter((e) => e[1] < NPC_KIND.van)];
-        if (old.length > 3 || list.length === 0) this.send(w2, old);
+      const key = fx & (FX_CROWD | FX_BEARS | FX_SKIERS);
+      let msg = byFx.get(key);
+      if (!msg) {
+        msg = list.every((e) => npcKindOk(fx, e[1])) ? out : ["L", c.a.id, now, ...list.filter((e) => npcKindOk(fx, e[1]))];
+        byFx.set(key, msg);
       }
+      if (msg.length > 3 || list.length === 0) this.send(w2, msg);
     }
     return;
   }

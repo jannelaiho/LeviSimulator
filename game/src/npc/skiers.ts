@@ -27,6 +27,13 @@ export interface SkierHit {
   vx: number;
   vz: number;
 }
+/** a skier src/npcshare may send: what a remote player's copy of it needs */
+export interface SharedSkier extends Body {
+  look: Look;
+  v: number;
+  board: boolean;
+  plough: boolean;
+}
 const SKICOL_CRASH = 7;
 const AV_MAX = 9;
 const GRID = 1024;
@@ -130,6 +137,8 @@ const PATROL_BLACK = new THREE.Color("#18191c");
 const AKJA = new THREE.Color("#ff5a14");
 
 export class Skiers {
+  /** src/npcshare: true where another player's skiers are shown instead of mine (none spawn there, unseen ones go) */
+  suppress: ((x: number, z: number) => boolean) | null = null;
   private runs: Run[] = [];
   private skiers: Skier[] = [];
   private rng: Rng;
@@ -365,6 +374,7 @@ export class Skiers {
       this.at(run, s, pt);
       const d = Math.hypot(pt[0] - c.px, pt[1] - c.pz);
       // out of sight now and over the next few seconds of camera travel (a car on the fell road, a fast skier)
+      if (this.suppress?.(pt[0], pt[1])) continue;
       if (d > SPAWN_R || (!initial && (d < 120 || !spawnHidden(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760, 120)))) continue;
       let hot = 0;
       for (let h = 0; h < this.hot.length; h += 2) hot = Math.max(hot, Math.exp(-Math.hypot(pt[0] - this.hot[h], pt[1] - this.hot[h + 1]) / 380));
@@ -468,7 +478,8 @@ export class Skiers {
       if (!sk.active) continue;
       const dPl = Math.hypot(sk.x - c.px, sk.z - c.pz);
       const atEnd = !sk.leader && sk.s >= (this.runs[sk.run].n - 1) * STEP - 0.05 && !this.runs[sk.run].next.length;
-      if (dPl > DESPAWN_R || ((atEnd || sk.out > 0 || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
+      const ceded = !sk.leader && !sk.fight && !sk.akja && !sk.patrol && !!this.suppress?.(sk.x, sk.z);
+      if (dPl > DESPAWN_R || ((ceded || atEnd || sk.out > 0 || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
         this.kill(sk, c);
         active--;
         continue;
@@ -1455,6 +1466,11 @@ export class Skiers {
         friends: null,
       });
     }
+  }
+
+  /** src/npcshare: each skier on the piste that another player could be shown (upright, not in a fight, an instructor's class or a patrol) */
+  shareable(fn: (sk: SharedSkier) => void): void {
+    for (const sk of this.skiers) if (sk.active && !sk.fight && !sk.akja && !sk.patrol && !sk.leader && sk.out <= 0 && sk.fallT <= 0 && sk.v >= 0.5) fn(sk);
   }
 
   moving(out: Body[]): void {

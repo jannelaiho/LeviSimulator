@@ -92,6 +92,10 @@ export class NpcSystem {
   get sitters(): Pedestrians["sit"] {
     return this.peds.sit;
   }
+  /** the piste skiers (src/npcshare) */
+  get pisteSkiers(): Skiers {
+    return this.skiers;
+  }
   get collisionBodies() {
     return this.ctx.bodies;
   }

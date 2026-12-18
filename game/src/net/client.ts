@@ -6,7 +6,7 @@ import { validThrown } from "./protocol";
 import { FX_LOOT, weaponFull } from "./protocol";
 import { FX_DROPS, FX_ROBBERY } from "./protocol";
 import { HELLO_WATCH, validCamId } from "./protocol";
-import { FX_BEARS, FX_EMOTE_EXT, FX_CROWD, FX_GROUPCALL, FX_NPCS } from "./protocol";
+import { FX_BEARS, FX_EMOTE_EXT, FX_CROWD, FX_GROUPCALL, FX_NPCS, FX_SKIERS } from "./protocol";
 import { NPC_SHARE_ENABLED } from "../flags";
 import { LOW_END, PHONE, TOUCH } from "../ui/device";
 import { statsOptOut } from "../telemetry/optout";
@@ -50,7 +50,7 @@ export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 export const npcHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 export const dropsHook: { on: ((m: unknown[]) => void) | null; welcome: ((w: Welcome) => void) | null } = { on: null, welcome: null };
 
-const FX = FX_LOOT | FX_ROBBERY | FX_DROPS | FX_GROUPCALL | FX_EMOTE_EXT | (NPC_SHARE_ENABLED ? FX_NPCS | FX_CROWD | FX_BEARS : 0);
+const FX = FX_LOOT | FX_ROBBERY | FX_DROPS | FX_GROUPCALL | FX_EMOTE_EXT | (NPC_SHARE_ENABLED ? FX_NPCS | FX_CROWD | FX_BEARS | FX_SKIERS : 0);
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60];
 /** a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */

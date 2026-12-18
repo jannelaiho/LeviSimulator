@@ -2335,7 +2335,13 @@ export class Props {
           const e = road.width / 2 + 0.15 + 0.9 * Wd;
           const px = x + nx * e,
             pz = z + nz * e;
+          const ix = x + nx * (road.width / 2 + 0.15),
+            iz = z + nz * (road.width / 2 + 0.15),
+            ox = x + nx * (road.width / 2 + 0.15 + 2.08 * Wd),
+            oz = z + nz * (road.width / 2 + 0.15 + 2.08 * Wd);
+          const steep = Math.abs(this.y(ox, oz) - this.y(ix, iz)) > 2.08 * Wd * 0.58;
           const blocked =
+            steep ||
             this.q.crossingRoad(px, pz, dx, dz, ri, kind === "service" ? 1.2 : 2.2, crossKinds) ||
             this.q.nearBuilding(px, pz, 1.2) ||
             this.occ.hit(px, pz, 0.9) ||

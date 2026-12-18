@@ -13,11 +13,15 @@ const RANGE = 650;
 const WIND = new THREE.Vector2(0.8, 0.6);
 const SNOW = C("#eef3fa");
 const PROF: [number, number][] = [
-  [-0.03, 1],
-  [0.22, 0.93],
-  [0.5, 0.6],
-  [0.78, 0.22],
-  [1, -0.04],
+  [-0.03, 0.95],
+  [0.08, 1],
+  [0.22, 0.96],
+  [0.38, 0.82],
+  [0.55, 0.6],
+  [0.72, 0.36],
+  [0.87, 0.16],
+  [0.96, 0.03],
+  [1, -0.14],
 ];
 
 export class WallDrifts {
@@ -97,7 +101,12 @@ export class WallDrifts {
             mx = x + nx * d * 0.5,
             mz = z + nz * d * 0.5;
           const blocked =
-            nearDoor(x + nx * 0.4, z + nz * 0.4, 2.0) || q.isOnRoad(fx, fz) || q.isOnRoad(mx, mz) || occHit(mx, mz, d * 0.5) || q.pisteAt(fx, fz) !== null;
+            Math.abs(hf.heightAt(fx, fz) - hf.heightAt(x, z)) > d * 0.58 ||
+            nearDoor(x + nx * 0.4, z + nz * 0.4, 2.0) ||
+            q.isOnRoad(fx, fz) ||
+            q.isOnRoad(mx, mz) ||
+            occHit(mx, mz, d * 0.5) ||
+            q.pisteAt(fx, fz) !== null;
           if (blocked) {
             flush();
             continue;
@@ -123,16 +132,24 @@ export class WallDrifts {
     const cols = PROF.length;
     const pos: number[] = [];
     const idx: number[] = [];
-    run[0].h *= 0.2;
-    run[run.length - 1].h *= 0.2;
-    run[0].d *= 0.5;
-    run[run.length - 1].d *= 0.5;
-    for (const p of run)
-      for (const [fd, fh] of PROF) {
-        const x = p.x + nx * p.d * fd,
-          z = p.z + nz * p.d * fd;
-        pos.push(x, hf.heightAt(x, z) + p.h * fh - 0.04, z);
+    const TAPER = [0.12, 0.45, 0.8];
+    for (let i = 0; i < Math.min(3, Math.floor(run.length / 2)); i++) {
+      const t = Math.sqrt(TAPER[i]);
+      for (const p of [run[i], run[run.length - 1 - i]]) {
+        p.h *= TAPER[i];
+        p.d *= t;
       }
+    }
+    for (let i = 0; i < run.length; i++) {
+      const p = run[i];
+      for (let j = 0; j < cols; j++) {
+        const [fd, fh] = PROF[j];
+        const wob = j > 0 && j < cols - 1 ? 1 + 0.12 * Math.sin(i * 0.9 + j * 2.1 + p.x * 0.7) : 1;
+        const x = p.x + nx * p.d * fd * wob,
+          z = p.z + nz * p.d * fd * wob;
+        pos.push(x, hf.heightAt(x, z) + p.h * fh * (1 + 0.1 * Math.sin(i * 0.53 + j * 1.3)) - 0.04, z);
+      }
+    }
     for (let i = 0; i < run.length - 1; i++)
       for (let j = 0; j < cols - 1; j++) {
         const a = i * cols + j,

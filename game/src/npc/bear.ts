@@ -36,6 +36,23 @@ export interface BearSense {
 
 export type BearEvent = "notice" | "calmLeave" | "deadLeave" | "scared" | "hurt" | "carHit" | "chase" | "swipe" | "wounded" | "killed";
 
+interface StepView {
+  c: Ctx;
+  s: BearSense;
+  r: Rng;
+  dt: number;
+  d: number;
+  dx: number;
+  dz: number;
+  toYaw: number;
+  vr: number;
+  pspeed: number;
+  veh: BearSense["vehicle"];
+  inside: boolean;
+  reachable: boolean;
+  engaged: boolean;
+}
+
 type State = "wander" | "sit" | "alert" | "watch" | "chase" | "swipe" | "sniff" | "leave" | "flee" | "down" | "killed";
 
 /** the state's number on the wire (src/npcshare): append only */
@@ -291,6 +308,8 @@ export class Bears {
   bait: BearBait | null = null;
   private noises: { x: number; z: number; r: number }[] = [];
   private panicT = 0;
+  private readonly q = {} as StepView;
+  private readonly g = { want: 0, face: 0, turn: 0, rearT: 0, sitT: 0, hp: 0, hy: 0 };
   lastSense: BearSense | null = null;
   readonly stats = { spawned: 0, swipes: 0, chases: 0, scared: 0, leftCalm: 0 };
   debugPose: "stand" | "sit" | "walk" | "run" | "swipe" | "down" | "sniff" | null = null;
@@ -690,211 +709,35 @@ export class Bears {
       this.panic(b.x, b.z, 35, b);
     }
 
-    let want = 0;
-    let face = b.yaw;
-    let turn = 3;
-    let rearT = 0,
-      sitT = 0;
-    let hp = 0,
-      hy = 0;
-    switch (b.state) {
-      case "killed": {
-        want = 0;
-        if (b.st > 900 || (b.st > 150 && d > 120 && unseen(c, b.x, b.y, b.z))) b.active = false;
-        break;
-      }
-      case "wander": {
-        const bt = this.bait;
-        if (bt) {
-          b.tx = bt.x;
-          b.tz = bt.z;
-        }
-        const feeding = !!bt && Math.hypot(bt.x - b.x, bt.z - b.z) < FEED_AT;
-        if (feeding && bt) {
-          bt.left -= dt;
-          face = Math.atan2(-(bt.x - b.x), -(bt.z - b.z));
-          hp = 0.75 + Math.sin(b.life * 2.1) * 0.12;
-          if (bt.left <= 0) {
-            this.bait = null;
-            this.setState(b, "leave");
-          } else if (d < FEED_NOTICE && reachable && !inside) {
-            this.setState(b, "alert");
-            audio.play("breath", b, { gain: 1.4, pitch: 0.35 });
-            this.onEvent?.("notice", b);
-          }
-          break;
-        }
-        const tdx = b.tx - b.x,
-          tdz = b.tz - b.z;
-        if (!bt && Math.hypot(tdx, tdz) < 4) {
-          const a = b.yaw + r.range(-1.2, 1.2);
-          b.tx = b.x - Math.sin(a) * 40;
-          b.tz = b.z - Math.cos(a) * 40;
-        }
-        face = Math.atan2(-(b.tx - b.x), -(b.tz - b.z)) + Math.sin(b.life * 0.3) * 0.4;
-        want = 1.3;
-        hp = 0.35 + Math.sin(b.life * 0.7) * 0.15;
-        hy = Math.sin(b.life * 0.5) * 0.3;
-        if (b.st > 12 && r.chance(dt * 0.05)) this.setState(b, "sit");
-        if (d < (bt ? FEED_NOTICE : NOTICE) && reachable && !inside) {
-          this.setState(b, "alert");
-          audio.play("breath", b, { gain: 1.4, pitch: 0.35 });
-          this.onEvent?.("notice", b);
-        }
-        break;
-      }
-      case "sit": {
-        sitT = 1;
-        hy = Math.sin(b.life * 0.4) * 0.5;
-        hp = -0.1;
-        if (b.st > 6) this.setState(b, "wander");
-        if (d < NOTICE * 0.8 && reachable) {
-          this.setState(b, "alert");
-          audio.play("breath", b, { gain: 1.4, pitch: 0.35 });
-          this.onEvent?.("notice", b);
-        }
-        break;
-      }
-      case "alert": {
-        face = toYaw;
-        rearT = b.st < 2.6 ? 1 : 0;
-        hp = -0.25 + Math.sin(b.st * 5) * 0.08;
-        if (b.st > 1.2 && b.st - dt <= 1.2) audio.play("breath", b, { gain: 1.4, pitch: 0.3 });
-        if (pspeed > 4.2 && !veh && d < 45 && b.st > 0.6) this.setState(b, "chase");
-        else if (b.st > 3.2) this.setState(b, "watch");
-        break;
-      }
-      case "watch": {
-        face = toYaw;
-        turn = 2;
-        hy = Math.sin(b.st * 0.9) * 0.25;
-        hp = -0.1 + Math.sin(b.st * 3) * 0.05;
-        if (!reachable) b.calm += dt * 1.5;
-        if (pspeed > 4.2 && !veh && d < 45) {
-          this.setState(b, "chase");
-          break;
-        }
-        if (vr < -0.5 && d < 25) {
-          b.calm = Math.max(0, b.calm - dt * 2);
-          if (d < 9) {
-            this.setState(b, "chase");
-            break;
-          }
-        } else if (vr > 0.25 && pspeed < 4) b.calm += dt * 1.6;
-        else if (pspeed < 0.4) b.calm += dt;
-        else b.calm += dt * 0.4;
-        if (b.calm > 3.5) sitT = 0.4;
-        if (b.calm > 7 || d > 70 || b.st > 40) {
-          this.setState(b, "leave");
-          this.stats.leftCalm++;
-          this.onEvent?.("calmLeave", b);
-        }
-        break;
-      }
-      case "chase": {
-        const hurt = b.wound >= 1.5;
-        if (!reachable || d > (hurt ? 110 : 65) || b.st > (hurt ? 45 : 22)) {
-          this.setState(b, "leave");
-          break;
-        }
-        face = toYaw;
-        turn = 5;
-        const deep = !c.world.isOnRoad(b.x, b.z) && !c.world.pisteAt(b.x, b.z);
-        want = CHASE_SPEED * (deep ? 0.92 : 1.05) * (hurt ? 1.15 : 1);
-        hp = 0.15;
-        if (s.down || s.playingDead) {
-          if (d < 2.5) this.setState(b, "sniff");
-        } else if (d < 1.9) this.startSwipe(b);
-        break;
-      }
-      case "swipe": {
-        face = toYaw;
-        turn = 4;
-        want = d > 1.5 ? 2 : 0;
-        b.swipeT += dt / 0.95;
-        if (!b.swipeHit && b.swipeT > 0.5) {
-          b.swipeHit = true;
-          if (d < 2.6 && reachable && !s.down) {
-            b.swipes++;
-            this.stats.swipes++;
-            audio.play("punch", c.cam, { gain: 1, pitch: 0.55 });
-            this.hitPlayer?.({ strength: 3, dx: dx / d, dz: dz / d, by: "bear", text: SWIPE_LINES[Math.min(SWIPE_LINES.length - 1, b.swipes - 1)] });
-            this.onEvent?.("swipe", b);
-          }
-        }
-        if (b.swipeT >= 1) {
-          b.swipeT = -1;
-          b.dead = 0;
-          if (b.swipeHit && d < 3) this.setState(b, "sniff");
-          else if (pspeed > 4.2 && d < 40) this.setState(b, "chase");
-          else this.setState(b, "watch");
-        }
-        break;
-      }
-      case "sniff": {
-        if (d > 1.7) {
-          want = 1.1;
-          face = toYaw;
-        } else {
-          face = toYaw + 0.5;
-        }
-        hp = 0.75 + Math.sin(b.st * 6) * 0.1;
-        hy = Math.sin(b.st * 1.3) * 0.4;
-        const still = s.down || s.playingDead || pspeed < 0.35;
-        if (still) b.dead += dt;
-        if (!reachable) {
-          this.setState(b, "leave");
-          break;
-        }
-        if (!still && d < 6 && b.st > 1) {
-          if (pspeed > 4.2 && r.chance(0.5)) this.setState(b, "chase");
-          else if (b.swipes < 3 && r.chance(0.55 - b.swipes * 0.12)) this.startSwipe(b);
-          else {
-            this.setState(b, "leave");
-            this.onEvent?.("calmLeave", b);
-          }
-          break;
-        }
-        if (b.st > 6 || (d > 12 && b.st > 2)) {
-          this.setState(b, "leave");
-          this.onEvent?.(b.dead > 3 ? "deadLeave" : "calmLeave", b);
-        }
-        break;
-      }
-      case "leave": {
-        face = Math.atan2(dx, dz) + Math.sin(b.life * 0.4) * 0.3;
-        turn = 1.5;
-        want = 1.5;
-        hp = 0.3;
-        if (b.st > 25 && d > 60 && unseen(c, b.x, b.y, b.z)) b.active = false;
-        if (b.st > 3 && d < 6 && vr < -1 && reachable) this.setState(b, "watch");
-        break;
-      }
-      case "flee": {
-        face = Math.atan2(dx, dz);
-        turn = 4;
-        want = 10;
-        hp = 0.1;
-        if (b.st > 6 && d > 70 && unseen(c, b.x, b.y, b.z)) b.active = false;
-        if (b.st > 30) this.setState(b, "leave");
-        break;
-      }
-      case "down": {
-        const v = Math.hypot(b.lvx, b.lvz);
-        if (v > 1e-3) {
-          const nv = Math.max(0, v - 6 * dt);
-          b.lvx *= nv / v;
-          b.lvz *= nv / v;
-        }
-        this.move(c, b, b.lvx * dt, b.lvz * dt);
-        if (b.st > 3.2) {
-          b.v = 0;
-          this.toFlee(b, b.hp <= 0 ? "hurt" : "scared");
-        }
-        break;
-      }
-    }
+    const q = this.q;
+    q.c = c;
+    q.s = s;
+    q.r = r;
+    q.dt = dt;
+    q.d = d;
+    q.dx = dx;
+    q.dz = dz;
+    q.toYaw = toYaw;
+    q.vr = vr;
+    q.pspeed = pspeed;
+    q.veh = veh;
+    q.inside = inside;
+    q.reachable = reachable;
+    q.engaged = engaged;
+    const g = this.g;
+    g.want = 0;
+    g.face = b.yaw;
+    g.turn = 3;
+    g.rearT = 0;
+    g.sitT = 0;
+    g.hp = 0;
+    g.hy = 0;
+    this.stepState(b);
     if (!b.active) return;
+    let want = g.want;
+    let face = g.face;
+    let turn = g.turn;
+    const { rearT, sitT, hp, hy } = g;
     if (d > 420 && unseen(c, b.x, b.y, b.z)) {
       b.active = false;
       return;
@@ -922,6 +765,260 @@ export class Bears {
     this.move(c, b, fx * b.v * dt, fz * b.v * dt);
     const stride = b.v > 4 ? 3.2 : 1.5;
     b.phase = (b.phase + (b.v * dt * Math.PI * 2) / stride) % (Math.PI * 200);
+  }
+
+  private stepState(b: Bear): void {
+    switch (b.state) {
+      case "killed":
+        this.stepKilled(b);
+        break;
+      case "wander":
+        this.stepWander(b);
+        break;
+      case "sit":
+        this.stepSit(b);
+        break;
+      case "alert":
+        this.stepAlert(b);
+        break;
+      case "watch":
+        this.stepWatch(b);
+        break;
+      case "chase":
+        this.stepChase(b);
+        break;
+      case "swipe":
+        this.stepSwipe(b);
+        break;
+      case "sniff":
+        this.stepSniff(b);
+        break;
+      case "leave":
+        this.stepLeave(b);
+        break;
+      case "flee":
+        this.stepFlee(b);
+        break;
+      case "down":
+        this.stepDown(b);
+        break;
+    }
+  }
+
+  private stepKilled(b: Bear): void {
+    const { d, c } = this.q;
+    const g = this.g;
+    g.want = 0;
+    if (b.st > 900 || (b.st > 150 && d > 120 && unseen(c, b.x, b.y, b.z))) b.active = false;
+  }
+
+  private stepWander(b: Bear): void {
+    const { d, reachable, inside, r, dt } = this.q;
+    const g = this.g;
+    const bt = this.bait;
+    if (bt) {
+      b.tx = bt.x;
+      b.tz = bt.z;
+    }
+    const feeding = !!bt && Math.hypot(bt.x - b.x, bt.z - b.z) < FEED_AT;
+    if (feeding && bt) {
+      bt.left -= dt;
+      g.face = Math.atan2(-(bt.x - b.x), -(bt.z - b.z));
+      g.hp = 0.75 + Math.sin(b.life * 2.1) * 0.12;
+      if (bt.left <= 0) {
+        this.bait = null;
+        this.setState(b, "leave");
+      } else if (d < FEED_NOTICE && reachable && !inside) {
+        this.setState(b, "alert");
+        audio.play("breath", b, { gain: 1.4, pitch: 0.35 });
+        this.onEvent?.("notice", b);
+      }
+      return;
+    }
+    const tdx = b.tx - b.x,
+      tdz = b.tz - b.z;
+    if (!bt && Math.hypot(tdx, tdz) < 4) {
+      const a = b.yaw + r.range(-1.2, 1.2);
+      b.tx = b.x - Math.sin(a) * 40;
+      b.tz = b.z - Math.cos(a) * 40;
+    }
+    g.face = Math.atan2(-(b.tx - b.x), -(b.tz - b.z)) + Math.sin(b.life * 0.3) * 0.4;
+    g.want = 1.3;
+    g.hp = 0.35 + Math.sin(b.life * 0.7) * 0.15;
+    g.hy = Math.sin(b.life * 0.5) * 0.3;
+    if (b.st > 12 && r.chance(dt * 0.05)) this.setState(b, "sit");
+    if (d < (bt ? FEED_NOTICE : NOTICE) && reachable && !inside) {
+      this.setState(b, "alert");
+      audio.play("breath", b, { gain: 1.4, pitch: 0.35 });
+      this.onEvent?.("notice", b);
+    }
+  }
+
+  private stepSit(b: Bear): void {
+    const { d, reachable } = this.q;
+    const g = this.g;
+    g.sitT = 1;
+    g.hy = Math.sin(b.life * 0.4) * 0.5;
+    g.hp = -0.1;
+    if (b.st > 6) this.setState(b, "wander");
+    if (d < NOTICE * 0.8 && reachable) {
+      this.setState(b, "alert");
+      audio.play("breath", b, { gain: 1.4, pitch: 0.35 });
+      this.onEvent?.("notice", b);
+    }
+  }
+
+  private stepAlert(b: Bear): void {
+    const { d, toYaw, pspeed, veh, dt } = this.q;
+    const g = this.g;
+    g.face = toYaw;
+    g.rearT = b.st < 2.6 ? 1 : 0;
+    g.hp = -0.25 + Math.sin(b.st * 5) * 0.08;
+    if (b.st > 1.2 && b.st - dt <= 1.2) audio.play("breath", b, { gain: 1.4, pitch: 0.3 });
+    if (pspeed > 4.2 && !veh && d < 45 && b.st > 0.6) this.setState(b, "chase");
+    else if (b.st > 3.2) this.setState(b, "watch");
+  }
+
+  private stepWatch(b: Bear): void {
+    const { d, toYaw, vr, pspeed, veh, reachable, dt } = this.q;
+    const g = this.g;
+    g.face = toYaw;
+    g.turn = 2;
+    g.hy = Math.sin(b.st * 0.9) * 0.25;
+    g.hp = -0.1 + Math.sin(b.st * 3) * 0.05;
+    if (!reachable) b.calm += dt * 1.5;
+    if (pspeed > 4.2 && !veh && d < 45) {
+      this.setState(b, "chase");
+      return;
+    }
+    if (vr < -0.5 && d < 25) {
+      b.calm = Math.max(0, b.calm - dt * 2);
+      if (d < 9) {
+        this.setState(b, "chase");
+        return;
+      }
+    } else if (vr > 0.25 && pspeed < 4) b.calm += dt * 1.6;
+    else if (pspeed < 0.4) b.calm += dt;
+    else b.calm += dt * 0.4;
+    if (b.calm > 3.5) g.sitT = 0.4;
+    if (b.calm > 7 || d > 70 || b.st > 40) {
+      this.setState(b, "leave");
+      this.stats.leftCalm++;
+      this.onEvent?.("calmLeave", b);
+    }
+  }
+
+  private stepChase(b: Bear): void {
+    const { d, toYaw, reachable, s, c } = this.q;
+    const g = this.g;
+    const hurt = b.wound >= 1.5;
+    if (!reachable || d > (hurt ? 110 : 65) || b.st > (hurt ? 45 : 22)) {
+      this.setState(b, "leave");
+      return;
+    }
+    g.face = toYaw;
+    g.turn = 5;
+    const deep = !c.world.isOnRoad(b.x, b.z) && !c.world.pisteAt(b.x, b.z);
+    g.want = CHASE_SPEED * (deep ? 0.92 : 1.05) * (hurt ? 1.15 : 1);
+    g.hp = 0.15;
+    if (s.down || s.playingDead) {
+      if (d < 2.5) this.setState(b, "sniff");
+    } else if (d < 1.9) this.startSwipe(b);
+  }
+
+  private stepSwipe(b: Bear): void {
+    const { d, dx, dz, toYaw, pspeed, reachable, s, dt, c } = this.q;
+    const g = this.g;
+    g.face = toYaw;
+    g.turn = 4;
+    g.want = d > 1.5 ? 2 : 0;
+    b.swipeT += dt / 0.95;
+    if (!b.swipeHit && b.swipeT > 0.5) {
+      b.swipeHit = true;
+      if (d < 2.6 && reachable && !s.down) {
+        b.swipes++;
+        this.stats.swipes++;
+        audio.play("punch", c.cam, { gain: 1, pitch: 0.55 });
+        this.hitPlayer?.({ strength: 3, dx: dx / d, dz: dz / d, by: "bear", text: SWIPE_LINES[Math.min(SWIPE_LINES.length - 1, b.swipes - 1)] });
+        this.onEvent?.("swipe", b);
+      }
+    }
+    if (b.swipeT >= 1) {
+      b.swipeT = -1;
+      b.dead = 0;
+      if (b.swipeHit && d < 3) this.setState(b, "sniff");
+      else if (pspeed > 4.2 && d < 40) this.setState(b, "chase");
+      else this.setState(b, "watch");
+    }
+  }
+
+  private stepSniff(b: Bear): void {
+    const { d, toYaw, pspeed, reachable, s, r, dt } = this.q;
+    const g = this.g;
+    if (d > 1.7) {
+      g.want = 1.1;
+      g.face = toYaw;
+    } else {
+      g.face = toYaw + 0.5;
+    }
+    g.hp = 0.75 + Math.sin(b.st * 6) * 0.1;
+    g.hy = Math.sin(b.st * 1.3) * 0.4;
+    const still = s.down || s.playingDead || pspeed < 0.35;
+    if (still) b.dead += dt;
+    if (!reachable) {
+      this.setState(b, "leave");
+      return;
+    }
+    if (!still && d < 6 && b.st > 1) {
+      if (pspeed > 4.2 && r.chance(0.5)) this.setState(b, "chase");
+      else if (b.swipes < 3 && r.chance(0.55 - b.swipes * 0.12)) this.startSwipe(b);
+      else {
+        this.setState(b, "leave");
+        this.onEvent?.("calmLeave", b);
+      }
+      return;
+    }
+    if (b.st > 6 || (d > 12 && b.st > 2)) {
+      this.setState(b, "leave");
+      this.onEvent?.(b.dead > 3 ? "deadLeave" : "calmLeave", b);
+    }
+  }
+
+  private stepLeave(b: Bear): void {
+    const { d, dx, dz, vr, reachable, c } = this.q;
+    const g = this.g;
+    g.face = Math.atan2(dx, dz) + Math.sin(b.life * 0.4) * 0.3;
+    g.turn = 1.5;
+    g.want = 1.5;
+    g.hp = 0.3;
+    if (b.st > 25 && d > 60 && unseen(c, b.x, b.y, b.z)) b.active = false;
+    if (b.st > 3 && d < 6 && vr < -1 && reachable) this.setState(b, "watch");
+  }
+
+  private stepFlee(b: Bear): void {
+    const { d, dx, dz, c } = this.q;
+    const g = this.g;
+    g.face = Math.atan2(dx, dz);
+    g.turn = 4;
+    g.want = 10;
+    g.hp = 0.1;
+    if (b.st > 6 && d > 70 && unseen(c, b.x, b.y, b.z)) b.active = false;
+    if (b.st > 30) this.setState(b, "leave");
+  }
+
+  private stepDown(b: Bear): void {
+    const { dt, c } = this.q;
+    const v = Math.hypot(b.lvx, b.lvz);
+    if (v > 1e-3) {
+      const nv = Math.max(0, v - 6 * dt);
+      b.lvx *= nv / v;
+      b.lvz *= nv / v;
+    }
+    this.move(c, b, b.lvx * dt, b.lvz * dt);
+    if (b.st > 3.2) {
+      b.v = 0;
+      this.toFlee(b, b.hp <= 0 ? "hurt" : "scared");
+    }
   }
 
   private move(c: Ctx, b: Bear, mx: number, mz: number): void {

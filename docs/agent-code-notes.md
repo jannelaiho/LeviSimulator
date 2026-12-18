@@ -43,3 +43,12 @@ Moved out of [CLAUDE.md](../CLAUDE.md) so it loads only for code work. Read it b
 - **Shared files.** `game/src/main.ts`, `net/index.ts`, `ui/screens.ts` and `sim/types.ts` are touched by most
   features. Keep edits there small and additive, and rebase often; never reformat or reorder them.
 - **Model gallery.** `npm run dev`, then open `/gallery.html?set=reindeer&run=1&phase=1.2` (or `set=small`) to look at a model on its own and in a gait pose; it prints triangle counts in `document.body.dataset.tris`. Dev only, not in the build.
+
+## Camera pitch sign and piste steepness
+
+- `CameraRig.pitch` (`src/player/cameraRig.ts`) is the camera's elevation above the player: the camera sits at
+  `target.y + sin(pitch) * dist`, so a positive pitch looks down on the player and a negative one up (clamped to
+  -0.25 to 1.3). `look.mjs` `@pitch=` and `--pitch` set it; read it in a script as `window.__levi.rig.pitch`.
+- A piste's steepness is not stored. Measure it from a script: take `L.world.features.pistes` points (`{x, z}`)
+  and compare `L.world.heightAt(x, z)` between neighbours: `Math.atan2(h0 - h1, Math.hypot(dx, dz))` is positive
+  going downhill along the point order.

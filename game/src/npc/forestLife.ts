@@ -523,10 +523,12 @@ export class ForestLife {
         friends: null,
         react: {
           strike: (dmg, fx, fz) => {
+            if (this.mirrors[i].kind === "dog") return;
             const a = this.adoptMirror(i);
             if (a) this.hurt(a, dmg, fx, fz);
           },
           launch: (vx, _vy, vz) => {
+            if (this.mirrors[i].kind === "dog") return false;
             const a = this.adoptMirror(i);
             if (a) this.hurt(a, 9, vx, vz);
             return !!a;
@@ -936,7 +938,7 @@ export class ForestLife {
   /** src/npcshare: the player who took my shared animal over shot at it, so mine runs or flies off */
   spook(b: Body): void {
     const a = this.animals.find((q) => q.body === b);
-    if (!a?.active || a.state === "dead") return;
+    if (!a?.active || a.state === "dead" || a.scene) return;
     a.amb = false;
     if (this.lastCtx) this.scare(a);
   }
@@ -979,6 +981,15 @@ export class ForestLife {
   /** src/npcshare: each ambient animal that is up and about, for another player's screen */
   shareable(fn: (a: SharedAnimal, key: Body) => void): void {
     for (const a of this.animals) if (a.active && a.amb && a.body && !a.scene && a.state !== "dead" && a.state !== "perch") fn(a, a.body);
+  }
+
+  /** src/npcshare: each person of my hunting parties, and each party's dog, for another player's screen */
+  shareableHunters(fn: (b: Body, look: Look) => void, dog: (a: SharedAnimal, key: Body) => void): void {
+    for (const s of this.scenes) {
+      if (!s.active || s.kind !== "hunters") continue;
+      for (const p of s.people) if (p.active) fn(p.body, p.look);
+      for (const a of s.animals) if (a.active && a.kind === "dog" && a.body && a.state !== "dead") dog(a, a.body);
+    }
   }
 
   /** Another player's animal `key` is here (m, radians): species in ANIMAL_KINDS, posture 0 plain / 1 owl in flight / 3 fox buried. False when it was not drawn. */

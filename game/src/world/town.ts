@@ -367,6 +367,180 @@ interface DetailChunk {
 const TRIM_CHUNK = 120;
 const TRIM_RANGE = 280;
 
+interface EdgeFrame {
+  ax: number;
+  az: number;
+  ux: number;
+  uz: number;
+  nx: number;
+  nz: number;
+  len: number;
+}
+
+function edgeBalconies(
+  bd: BuildingData,
+  i: number,
+  e: EdgeFrame,
+  ground: number,
+  top: number,
+  color: THREE.Color,
+  coreAll: boolean,
+  doorEdge: number,
+  doorS: number,
+  D: MeshBuilder,
+  P: ReturnType<typeof protos>,
+  m: THREE.Matrix4,
+  r: () => number,
+): void {
+  const lm = bd.landmark;
+  const { ax, az, ux, uz, nx, nz, len } = e;
+  const yaw = Math.atan2(nx, nz);
+  let rail = r() < 0.5 ? color.clone().multiplyScalar(0.7) : new THREE.Color("#e2ded6");
+  if (lm === "levintori") rail = LK.LOOK.glassRail;
+  else if (coreAll || lm === "hulluporo") rail = lm === "hulluporo" ? new THREE.Color("#9a2a22") : LK.LOOK.white;
+  const bp = P.balcony(rail);
+  for (let k = 0; (k + 1) * CELL_M <= len; k++) {
+    if ((k + i) % 2 || (i === doorEdge && Math.abs((k + 0.5) * CELL_M - doorS) < 3)) continue;
+    const s = (k + 0.5) * CELL_M;
+    for (let lv = 1; lv < bd.levels && ground + lv * CELL_M < top - 1; lv++) {
+      if (r() < 0.12) continue;
+      D.add(bp, place(ax + ux * s, ground + lv * CELL_M + 0.05, az + uz * s, yaw, 1, 1, 1, m));
+    }
+  }
+}
+
+function edgeApron(isDoor: boolean, doorS: number, e: EdgeFrame, hf: Heightfield, D: MeshBuilder): void {
+  const { ax, az, ux, uz, nx, nz, len } = e;
+  const segs: [number, number][] = isDoor
+    ? [
+        [0, doorS - 1.0],
+        [doorS + 1.0, len],
+      ]
+    : [[0, len]];
+  for (const [s0, s1] of segs) {
+    if (s1 - s0 < 0.4) continue;
+    const p0x = ax + ux * s0,
+      p0z = az + uz * s0,
+      p1x = ax + ux * s1,
+      p1z = az + uz * s1;
+    const h0 = hf.heightAt(p0x, p0z),
+      h1 = hf.heightAt(p1x, p1z);
+    const profile = APRON_COARSE ? APRON_LEAN : APRON;
+    let n = Math.max(1, Math.ceil((s1 - s0) / (APRON_COARSE ? 8 : 6)));
+    if (n > 1) {
+      let flat = true;
+      for (let k = 1; k < n && flat; k++) {
+        const u = k / n;
+        const lerp = h0 + (h1 - h0) * u;
+        flat = Math.abs(hf.heightAt(p0x + (p1x - p0x) * u, p0z + (p1z - p0z) * u) - lerp) < 0.1;
+      }
+      if (flat) n = 1;
+    }
+    let prev: [number, number, number][] | null = null;
+    for (let k = 0; k <= n; k++) {
+      const u = k / n;
+      const end = k === 0 || k === n ? (n === 1 ? 1 : 0.35) : 1;
+      const wob = 1 + 0.18 * Math.sin(p0x * 0.9 + p0z * 0.7 + k * 1.9);
+      const px = p0x + (p1x - p0x) * u,
+        pz = p0z + (p1z - p0z) * u;
+      const row: [number, number, number][] = [];
+      for (const [fd, fh] of profile) {
+        const x = px + nx * 1.0 * wob * end * fd,
+          z = pz + nz * 1.0 * wob * end * fd;
+        row.push([x, hf.heightAt(x, z) + fh * end * wob, z]);
+      }
+      if (prev) {
+        for (let j = 0; j < profile.length - 1; j++) {
+          D.tri(prev[j], prev[j + 1], row[j + 1], SNOW);
+          D.tri(prev[j], row[j + 1], row[j], SNOW);
+        }
+      }
+      prev = row;
+    }
+  }
+}
+
+function edgeGlow(e: EdgeFrame, u0: number, lit: boolean[], glow: GlowMap): void {
+  const { ax, az, ux, uz, nx, nz, len } = e;
+  for (let k = 0; (k + 1) * CELL_M <= len; k++) {
+    const cxIdx = (((u0 + k) % ATLAS) + ATLAS) % ATLAS;
+    if (!lit[cxIdx]) continue;
+    const s = (k + 0.5) * CELL_M;
+    glow.add(ax + ux * s + nx * 1.8, az + uz * s + nz * 1.8, 3.2, 0.3);
+    glow.village?.add(ax + ux * s, az + uz * s, nx, nz, 6, 2.5, 0.64);
+  }
+}
+
+function roofOverhang(bd: BuildingData, deep: boolean, shed: boolean, isLog: boolean): number {
+  const lm = bd.landmark;
+  if (deep) return lm === "chapel" ? 1.2 : 1.35;
+  if (shed) return 0.3;
+  if (isLog) return 0.85;
+  if (bd.kind === "house") return 0.7;
+  if (bd.kind === "industrial") return 0.4;
+  if (bd.kind === "commercial") return 0.5;
+  return 0.6;
+}
+
+function roofMaxRise(bd: BuildingData, deep: boolean, isLog: boolean): number {
+  const lm = bd.landmark;
+  if (deep && (lm === "chapel" || lm === "oldpals" || lm === "iihku")) return 8;
+  if (isLog) return 6;
+  if (bd.kind === "hotel") return 6;
+  if (bd.kind === "apartments") return 5.2;
+  if (bd.kind === "commercial") return 4.5;
+  return 5.5;
+}
+
+function trimColorFor(bd: BuildingData, roofCol: THREE.Color, color: THREE.Color, isLog: boolean, trimPick: number, coreAll: boolean): THREE.Color {
+  const lm = bd.landmark;
+  const trimCol =
+    lm === "glass" || lm === "station"
+      ? roofCol.clone().multiplyScalar(0.9)
+      : (bd.kind === "house" || bd.kind === "apartments") && trimPick < 0.45
+        ? new THREE.Color("#e4dfd3")
+        : isLog && trimPick < 0.3
+          ? new THREE.Color("#ddd6c6")
+          : color.clone().multiplyScalar(0.62);
+  if (coreAll || lm === "oldpals") trimCol.copy(LK.LOOK.white);
+  if (lm === "levintori") trimCol.copy(LK.LOOK.fascia);
+  return trimCol;
+}
+
+function pickDoorEdge(pts: Pt[], venue: VenueData | undefined, q: WorldQueries, r: () => number): { best: number; bestT: number } {
+  let best = -1,
+    bestScore = Infinity,
+    bestT = 0.5;
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, az] = pts[i],
+      [bx, bz] = pts[(i + 1) % pts.length];
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 2.6) continue;
+    const nx = -(bz - az) / len,
+      nz = (bx - ax) / len;
+    if (venue) {
+      const t = Math.max(1.3 / len, Math.min(1 - 1.3 / len, ((venue.door[0] - ax) * (bx - ax) + (venue.door[1] - az) * (bz - az)) / (len * len)));
+      const d = Math.hypot(ax + (bx - ax) * t - venue.door[0], az + (bz - az) * t - venue.door[1]);
+      if (d < bestScore) {
+        bestScore = d;
+        best = i;
+        bestT = t;
+      }
+    } else {
+      const mx = (ax + bx) / 2 + nx * 3,
+        mz = (az + bz) / 2 + nz * 3;
+      const rd = q.nearestRoad(mx, mz);
+      const s = (rd ? rd.edge : 20) - len * 0.05;
+      if (s < bestScore) {
+        bestScore = s;
+        best = i;
+        bestT = 0.3 + r() * 0.4;
+      }
+    }
+  }
+  return { best, bestT };
+}
+
 interface TrimCtx {
   fine: Chunked;
   rects: number[][];
@@ -710,17 +884,8 @@ export class Town {
     const shed = area < 25;
     const pitch = bd.pitch ?? (bd.kind === "industrial" ? 12 : bd.kind === "cabin" || bd.kind === "house" || area < 160 ? 36 : 20);
     const trimPick = r();
-    const trimCol =
-      bd.landmark === "glass" || bd.landmark === "station"
-        ? roofCol.clone().multiplyScalar(0.9)
-        : (bd.kind === "house" || bd.kind === "apartments") && trimPick < 0.45
-          ? new THREE.Color("#e4dfd3")
-          : isLog && trimPick < 0.3
-            ? new THREE.Color("#ddd6c6")
-            : color.clone().multiplyScalar(0.62);
     const bareR = r();
-    if (coreAll || lm === "oldpals") trimCol.copy(LK.LOOK.white);
-    if (lm === "levintori") trimCol.copy(LK.LOOK.fascia);
+    const trimCol = trimColorFor(bd, roofCol, color, isLog, trimPick, coreAll);
     const deep = rebuilt && (lm === "levintori" || lm === "oldpals" || lm === "iihku" || lm === "chapel");
     const info = buildRoof(roofs, walls, pts, top, {
       shape: bd.roof ?? "gabled",
@@ -728,33 +893,8 @@ export class Town {
       roof: roofCol,
       trim: trimCol,
       wall: color.clone().multiplyScalar(isLog ? 0.92 : 0.97),
-      overhang: deep
-        ? lm === "chapel"
-          ? 1.2
-          : 1.35
-        : shed
-          ? 0.3
-          : isLog
-            ? 0.85
-            : bd.kind === "house"
-              ? 0.7
-              : bd.kind === "industrial"
-                ? 0.4
-                : bd.kind === "commercial"
-                  ? 0.5
-                  : 0.6,
-      maxRise:
-        deep && (lm === "chapel" || lm === "oldpals" || lm === "iihku")
-          ? 8
-          : isLog
-            ? 6
-            : bd.kind === "hotel"
-              ? 6
-              : bd.kind === "apartments"
-                ? 5.2
-                : bd.kind === "commercial"
-                  ? 4.5
-                  : 5.5,
+      overhang: roofOverhang(bd, deep, shed, isLog),
+      maxRise: roofMaxRise(bd, deep, isLog),
       bare: pitch >= 30 && bareR < 0.35 && !shed ? 0.45 + bareR * 2.2 : 0,
       terrace: !!bd.terrace,
       sideScore: (x, z, nx, nz) => {
@@ -772,98 +912,11 @@ export class Town {
     const m = new THREE.Matrix4();
     const centreDist = Math.hypot(cx - VILLAGE[0], cz - VILLAGE[1]);
 
-    for (const info of infos) {
-      for (const ch of info.chimneys.slice(0, 1)) {
-        if (bd.landmark === "chapel" || !(bd.kind === "cabin" || bd.kind === "house" || isLog || r() < 0.4)) continue;
-        const [x, y, z, ty] = ch;
-        D.add(P.chimney, place(x, y - 0.4, z, 0, 1, ty - y + 0.4, 1, m));
-        this.chimneys.push(x, ty + 0.25, z);
-      }
-      if (r() < 0.45)
-        for (const e of info.eaves) {
-          const len = Math.hypot(e[3] - e[0], e[5] - e[2]);
-          for (let s = 0.3; s < len - 0.3; s += 0.35 + r() * 0.9) {
-            const t = s / len;
-            const L = 0.08 + r() * r() * 0.7;
-            D.add(P.icicle, place(e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t + 0.02, e[2] + (e[5] - e[2]) * t, 0, 1, L, 1, m));
-          }
-        }
-      if (centreDist < 420 && r() < 0.55) this.eaves.push(...info.eaves);
-    }
+    this.addRoofDecor(bd, infos, isLog, D, P, m, centreDist, r);
 
-    let best = -1,
-      bestScore = Infinity,
-      bestT = 0.5;
-    if (!forceDoor)
-      for (let i = 0; i < pts.length; i++) {
-        const [ax, az] = pts[i],
-          [bx, bz] = pts[(i + 1) % pts.length];
-        const len = Math.hypot(bx - ax, bz - az);
-        if (len < 2.6) continue;
-        const nx = -(bz - az) / len,
-          nz = (bx - ax) / len;
-        if (venue) {
-          const t = Math.max(1.3 / len, Math.min(1 - 1.3 / len, ((venue.door[0] - ax) * (bx - ax) + (venue.door[1] - az) * (bz - az)) / (len * len)));
-          const d = Math.hypot(ax + (bx - ax) * t - venue.door[0], az + (bz - az) * t - venue.door[1]);
-          if (d < bestScore) {
-            bestScore = d;
-            best = i;
-            bestT = t;
-          }
-        } else {
-          const mx = (ax + bx) / 2 + nx * 3,
-            mz = (az + bz) / 2 + nz * 3;
-          const rd = q.nearestRoad(mx, mz);
-          const s = (rd ? rd.edge : 20) - len * 0.05;
-          if (s < bestScore) {
-            bestScore = s;
-            best = i;
-            bestT = 0.3 + r() * 0.4;
-          }
-        }
-      }
+    let { best, bestT } = forceDoor ? { best: -1, bestT: 0.5 } : pickDoorEdge(pts, venue, q, r);
     if (forceDoor) best = forceDoor[0];
-    let doorS = -1,
-      doorEdge = -1,
-      doorY = ground;
-    if (best >= 0) {
-      const [ax, az] = pts[best],
-        [bx, bz] = pts[(best + 1) % pts.length];
-      const len = Math.hypot(bx - ax, bz - az);
-      let s = bestT * len;
-      if (!venue && len > 4) s = Math.max(1.3, Math.min(len - 1.3, Math.round(s / CELL_M) * CELL_M));
-      if (forceDoor) s = forceDoor[1];
-      this.lastDoor = [best, s];
-      doorS = s;
-      doorEdge = best;
-      const ux = (bx - ax) / len,
-        uz = (bz - az) / len;
-      const nx = -uz,
-        nz = ux;
-      const x = ax + ux * s,
-        z = az + uz * s;
-      const y = hf.heightAt(x + nx * 0.8, z + nz * 0.8);
-      doorY = y;
-      const yaw = Math.atan2(nx, nz);
-      const leaf = new THREE.Color(["#3a2618", "#5a2a20", "#2f3a2c", "#4a3a2a", "#20262e"][Math.floor(r() * 5)]);
-      if (venue) {
-        D.add(P.door(new THREE.Color("#2a1e16")), place(x, y, z, yaw, 1.7, 1.1, 1, m));
-        G.add(P.glassDoor, place(x, y, z, yaw, 1, 1, 1, m));
-        D.add(P.canopy, place(x, y, z, yaw, 1.25, 1, 1.1, m));
-        G.add(P.lampBox, place(x - ux * 1.2, y + 2.55, z - uz * 1.2, yaw, 1, 1, 1, m));
-        G.add(P.lampBox, place(x + ux * 1.2, y + 2.55, z + uz * 1.2, yaw, 1, 1, 1, m));
-        glow.add(x + nx * 2.5, z + nz * 2.5, 6, 0.35);
-        glow.village?.add(x, z, nx, nz, 7.5, 3.2, 0.68);
-      } else {
-        D.add(P.door(leaf), place(x, y, z, yaw, 1, 1, 1, m));
-        if (bd.kind === "cabin" || bd.kind === "house") D.add(P.porch, place(x, y, z, yaw, 1, 1, 1, m));
-        else if (bd.kind !== "industrial") D.add(P.canopy, place(x, y, z, yaw, 0.9, 1, 0.9, m));
-        G.add(P.lampBox, place(x + ux * 0.85, y + 2.3, z + uz * 0.85, yaw, 1, 1, 1, m));
-        glow.add(x + nx * 1.6, z + nz * 1.6, 4.5, 0.42);
-      }
-      this.doors.push({ x: x + nx * 0.4, z: z + nz * 0.4, y, nx, nz, kind: bd.kind, venue });
-      if (venue) this.venueFronts.push({ venue, pts, edge: best, doorS: s, base: y, top, kind: bd.kind });
-    }
+    const { doorS, doorEdge, doorY } = this.placeDoor(bd, pts, best, bestT, venue, forceDoor, hf, ground, top, D, G, glow, P, m, r);
 
     const glaze = new Map<number, [number, number]>();
     if (bd.landmark === "glass" || bd.landmark === "station") this.glaze(bd, pts, ground, top, doorEdge, !!venue, D, G, glow, roofCol, glaze);
@@ -908,6 +961,114 @@ export class Town {
         this.signs.push(o);
       },
     };
+    this.applyLooks(lc, bd, style, venue, doorEdge, rebuilt, coreAll);
+
+    this.addFacade(bd, pts, hf, ground, top, color, D, trim, doorEdge, doorS, doorY, !!venue, { info, walls, glaze });
+
+    this.addEdgeDetails(bd, pts, hf, ground, top, color, rebuilt, coreAll, doorEdge, doorS, D, glow, P, m, lit, r);
+  }
+
+  private addRoofDecor(
+    bd: BuildingData,
+    infos: RoofInfo[],
+    isLog: boolean,
+    D: MeshBuilder,
+    P: ReturnType<typeof protos>,
+    m: THREE.Matrix4,
+    centreDist: number,
+    r: () => number,
+  ): void {
+    for (const info of infos) {
+      for (const ch of info.chimneys.slice(0, 1)) {
+        if (bd.landmark === "chapel" || !(bd.kind === "cabin" || bd.kind === "house" || isLog || r() < 0.4)) continue;
+        const [x, y, z, ty] = ch;
+        D.add(P.chimney, place(x, y - 0.4, z, 0, 1, ty - y + 0.4, 1, m));
+        this.chimneys.push(x, ty + 0.25, z);
+      }
+      if (r() < 0.45)
+        for (const e of info.eaves) {
+          const len = Math.hypot(e[3] - e[0], e[5] - e[2]);
+          for (let s = 0.3; s < len - 0.3; s += 0.35 + r() * 0.9) {
+            const t = s / len;
+            const L = 0.08 + r() * r() * 0.7;
+            D.add(P.icicle, place(e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t + 0.02, e[2] + (e[5] - e[2]) * t, 0, 1, L, 1, m));
+          }
+        }
+      if (centreDist < 420 && r() < 0.55) this.eaves.push(...info.eaves);
+    }
+  }
+
+  private placeDoor(
+    bd: BuildingData,
+    pts: Pt[],
+    best: number,
+    bestT: number,
+    venue: VenueData | undefined,
+    forceDoor: [number, number] | undefined,
+    hf: Heightfield,
+    ground: number,
+    top: number,
+    D: MeshBuilder,
+    G: MeshBuilder,
+    glow: GlowMap,
+    P: ReturnType<typeof protos>,
+    m: THREE.Matrix4,
+    r: () => number,
+  ): { doorS: number; doorEdge: number; doorY: number } {
+    let doorS = -1,
+      doorEdge = -1,
+      doorY = ground;
+    if (best >= 0) {
+      const [ax, az] = pts[best],
+        [bx, bz] = pts[(best + 1) % pts.length];
+      const len = Math.hypot(bx - ax, bz - az);
+      let s = bestT * len;
+      if (!venue && len > 4) s = Math.max(1.3, Math.min(len - 1.3, Math.round(s / CELL_M) * CELL_M));
+      if (forceDoor) s = forceDoor[1];
+      this.lastDoor = [best, s];
+      doorS = s;
+      doorEdge = best;
+      const ux = (bx - ax) / len,
+        uz = (bz - az) / len;
+      const nx = -uz,
+        nz = ux;
+      const x = ax + ux * s,
+        z = az + uz * s;
+      const y = hf.heightAt(x + nx * 0.8, z + nz * 0.8);
+      doorY = y;
+      const yaw = Math.atan2(nx, nz);
+      const leaf = new THREE.Color(["#3a2618", "#5a2a20", "#2f3a2c", "#4a3a2a", "#20262e"][Math.floor(r() * 5)]);
+      if (venue) {
+        D.add(P.door(new THREE.Color("#2a1e16")), place(x, y, z, yaw, 1.7, 1.1, 1, m));
+        G.add(P.glassDoor, place(x, y, z, yaw, 1, 1, 1, m));
+        D.add(P.canopy, place(x, y, z, yaw, 1.25, 1, 1.1, m));
+        G.add(P.lampBox, place(x - ux * 1.2, y + 2.55, z - uz * 1.2, yaw, 1, 1, 1, m));
+        G.add(P.lampBox, place(x + ux * 1.2, y + 2.55, z + uz * 1.2, yaw, 1, 1, 1, m));
+        glow.add(x + nx * 2.5, z + nz * 2.5, 6, 0.35);
+        glow.village?.add(x, z, nx, nz, 7.5, 3.2, 0.68);
+      } else {
+        D.add(P.door(leaf), place(x, y, z, yaw, 1, 1, 1, m));
+        if (bd.kind === "cabin" || bd.kind === "house") D.add(P.porch, place(x, y, z, yaw, 1, 1, 1, m));
+        else if (bd.kind !== "industrial") D.add(P.canopy, place(x, y, z, yaw, 0.9, 1, 0.9, m));
+        G.add(P.lampBox, place(x + ux * 0.85, y + 2.3, z + uz * 0.85, yaw, 1, 1, 1, m));
+        glow.add(x + nx * 1.6, z + nz * 1.6, 4.5, 0.42);
+      }
+      this.doors.push({ x: x + nx * 0.4, z: z + nz * 0.4, y, nx, nz, kind: bd.kind, venue });
+      if (venue) this.venueFronts.push({ venue, pts, edge: best, doorS: s, base: y, top, kind: bd.kind });
+    }
+    return { doorS, doorEdge, doorY };
+  }
+
+  private applyLooks(
+    lc: LK.LookCtx,
+    bd: BuildingData,
+    style: LK.LookStyle,
+    venue: VenueData | undefined,
+    doorEdge: number,
+    rebuilt: boolean,
+    coreAll: boolean,
+  ): void {
+    const lm = bd.landmark;
     if (this.sinking) {
     } else if (rebuilt) {
       if (lm === "zeropoint") LK.zeroPoint(lc);
@@ -926,9 +1087,27 @@ export class Town {
       const at = LK.hangingBracket(lc);
       if (at) this.hanging.push(LK.hangingSignItem(venue.name, LK.hashStr(bd.id, 5) % 2 === 0, at));
     }
+  }
 
-    this.addFacade(bd, pts, hf, ground, top, color, D, trim, doorEdge, doorS, doorY, !!venue, { info, walls, glaze });
-
+  private addEdgeDetails(
+    bd: BuildingData,
+    pts: Pt[],
+    hf: Heightfield,
+    ground: number,
+    top: number,
+    color: THREE.Color,
+    rebuilt: boolean,
+    coreAll: boolean,
+    doorEdge: number,
+    doorS: number,
+    D: MeshBuilder,
+    glow: GlowMap,
+    P: ReturnType<typeof protos>,
+    m: THREE.Matrix4,
+    lit: boolean[],
+    r: () => number,
+  ): void {
+    const lm = bd.landmark;
     const vs = CELL_M;
     let along = 0;
     let longest = 0;
@@ -945,77 +1124,12 @@ export class Town {
         uz = (bz - az) / len;
       const nx = -uz,
         nz = ux;
-      const yaw = Math.atan2(nx, nz);
-      if ((bd.kind === "apartments" || bd.kind === "hotel" || (rebuilt && lm === "levintori")) && bd.levels >= 2 && len >= 7 && len >= longest * 0.6) {
-        let rail = r() < 0.5 ? color.clone().multiplyScalar(0.7) : new THREE.Color("#e2ded6");
-        if (lm === "levintori") rail = LK.LOOK.glassRail;
-        else if (coreAll || lm === "hulluporo") rail = lm === "hulluporo" ? new THREE.Color("#9a2a22") : LK.LOOK.white;
-        const bp = P.balcony(rail);
-        for (let k = 0; (k + 1) * CELL_M <= len; k++) {
-          if ((k + i) % 2 || (i === doorEdge && Math.abs((k + 0.5) * CELL_M - doorS) < 3)) continue;
-          const s = (k + 0.5) * CELL_M;
-          for (let lv = 1; lv < bd.levels && ground + lv * CELL_M < top - 1; lv++) {
-            if (r() < 0.12) continue;
-            D.add(bp, place(ax + ux * s, ground + lv * CELL_M + 0.05, az + uz * s, yaw, 1, 1, 1, m));
-          }
-        }
-      }
-      const segs: [number, number][] =
-        i === doorEdge
-          ? [
-              [0, doorS - 1.0],
-              [doorS + 1.0, len],
-            ]
-          : [[0, len]];
-      for (const [s0, s1] of segs) {
-        if (s1 - s0 < 0.4) continue;
-        const p0x = ax + ux * s0,
-          p0z = az + uz * s0,
-          p1x = ax + ux * s1,
-          p1z = az + uz * s1;
-        const h0 = hf.heightAt(p0x, p0z),
-          h1 = hf.heightAt(p1x, p1z);
-        const profile = APRON_COARSE ? APRON_LEAN : APRON;
-        let n = Math.max(1, Math.ceil((s1 - s0) / (APRON_COARSE ? 8 : 6)));
-        if (n > 1) {
-          let flat = true;
-          for (let k = 1; k < n && flat; k++) {
-            const u = k / n;
-            const lerp = h0 + (h1 - h0) * u;
-            flat = Math.abs(hf.heightAt(p0x + (p1x - p0x) * u, p0z + (p1z - p0z) * u) - lerp) < 0.1;
-          }
-          if (flat) n = 1;
-        }
-        let prev: [number, number, number][] | null = null;
-        for (let k = 0; k <= n; k++) {
-          const u = k / n;
-          const end = k === 0 || k === n ? (n === 1 ? 1 : 0.35) : 1;
-          const wob = 1 + 0.18 * Math.sin(p0x * 0.9 + p0z * 0.7 + k * 1.9);
-          const px = p0x + (p1x - p0x) * u,
-            pz = p0z + (p1z - p0z) * u;
-          const row: [number, number, number][] = [];
-          for (const [fd, fh] of profile) {
-            const x = px + nx * 1.0 * wob * end * fd,
-              z = pz + nz * 1.0 * wob * end * fd;
-            row.push([x, hf.heightAt(x, z) + fh * end * wob, z]);
-          }
-          if (prev) {
-            for (let j = 0; j < profile.length - 1; j++) {
-              D.tri(prev[j], prev[j + 1], row[j + 1], SNOW);
-              D.tri(prev[j], row[j + 1], row[j], SNOW);
-            }
-          }
-          prev = row;
-        }
-      }
-      if (bd.kind !== "industrial")
-        for (let k = 0; (k + 1) * CELL_M <= len; k++) {
-          const cxIdx = (((u0 + k) % ATLAS) + ATLAS) % ATLAS;
-          if (!lit[cxIdx]) continue;
-          const s = (k + 0.5) * CELL_M;
-          glow.add(ax + ux * s + nx * 1.8, az + uz * s + nz * 1.8, 3.2, 0.3);
-          glow.village?.add(ax + ux * s, az + uz * s, nx, nz, 6, 2.5, 0.64);
-        }
+      const e: EdgeFrame = { ax, az, ux, uz, nx, nz, len };
+      const balconyEdge =
+        (bd.kind === "apartments" || bd.kind === "hotel" || (rebuilt && lm === "levintori")) && bd.levels >= 2 && len >= 7 && len >= longest * 0.6;
+      if (balconyEdge) edgeBalconies(bd, i, e, ground, top, color, coreAll, doorEdge, doorS, D, P, m, r);
+      edgeApron(i === doorEdge, doorS, e, hf, D);
+      if (bd.kind !== "industrial") edgeGlow(e, u0, lit, glow);
     }
   }
 
@@ -1036,65 +1150,9 @@ export class Town {
   ): void {
     const r = t.r;
     const kind = bd.kind;
-    const pick = (opts: [number, string | THREE.Color][]): THREE.Color => {
-      let x = r();
-      for (const [w, c] of opts) {
-        if ((x -= w) < 0) return typeof c === "string" ? new THREE.Color(c) : c.clone();
-      }
-      const c = opts[opts.length - 1][1];
-      return typeof c === "string" ? new THREE.Color(c) : c.clone();
-    };
-    const dark = color.clone().multiplyScalar(0.72);
-    const light = color.clone().lerp(WHITE_TRIM, 0.45);
-    const trimC =
-      kind === "cabin"
-        ? pick([
-            [0.55, "#e6e0d2"],
-            [0.25, dark],
-            [0.2, "#4d5e46"],
-          ])
-        : kind === "house"
-          ? pick([
-              [0.75, "#ebe6dc"],
-              [0.25, dark],
-            ])
-          : kind === "apartments" || kind === "hotel"
-            ? pick([
-                [0.5, "#e2ded6"],
-                [0.3, light],
-                [0.2, dark],
-              ])
-            : pick([
-                [0.6, "#5a5e65"],
-                [0.4, "#dcd8d0"],
-              ]);
-    const sillC = trimC.clone().multiplyScalar(0.92);
-    const plinthC = new THREE.Color(kind === "cabin" ? "#57534f" : "#8c8882").multiplyScalar(0.85 + r() * 0.25);
-    const cornerC =
-      kind === "house"
-        ? trimC
-        : kind === "apartments" || kind === "hotel" || kind === "commercial"
-          ? r() < 0.5
-            ? trimC
-            : color.clone().multiplyScalar(0.78)
-          : null;
-    const belt = (kind === "apartments" || kind === "hotel" || kind === "commercial") && bd.levels >= 2;
-    const beltC = r() < 0.5 ? trimC.clone().multiplyScalar(0.95) : color.clone().multiplyScalar(0.72);
     const st = this.cur;
-    if (st?.coreAll || bd.landmark === "oldpals") {
-      trimC.copy(LK.LOOK.white);
-      sillC.copy(LK.LOOK.white).multiplyScalar(0.92);
-      plinthC.copy(LK.LOOK.plinth);
-    }
-    if (st?.levintori) {
-      trimC.set("#555a62");
-      sillC.set("#555a62");
-      plinthC.copy(LK.LOOK.stone);
-    }
-    if (bd.landmark === "hulluporo") beltC.set("#8e2a22");
-    const cornerCL = st?.coreAll || bd.landmark === "oldpals" ? LK.LOOK.white : cornerC;
-    const logSide = color.clone().multiplyScalar(1.05);
-    const logGrain = color.clone().lerp(new THREE.Color("#c9a06a"), 0.55);
+    const { trimC, sillC, plinthC, cornerCL, beltC, logSide, logGrain } = this.facadeColours(bd, color, r);
+    const belt = (kind === "apartments" || kind === "hotel" || kind === "commercial") && bd.levels >= 2;
 
     const Fn = t.fine.at(pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length);
     const F = new WallFrame();
@@ -1163,53 +1221,154 @@ export class Town {
         }
       }
 
-      if (st?.core.has(i) && len > 1.5) {
-        const sr = st.r;
-        const rects: number[] = [];
-        for (let k = 0; k * CELL_M < len; k++) {
-          const rc = t.rects[(((u0 + k) % ATLAS) + ATLAS) % ATLAS];
-          for (let j = 0; j < rc.length; j += 4) rects.push(k * CELL_M + rc[j], k * CELL_M + rc[j + 1], ground + rc[j + 2], ground + rc[j + 3]);
-        }
-        const nS = Math.min(60, Math.round(len * 1.6));
-        for (let k = 0; k < nS; k++) {
-          const s = 0.3 + sr() * (len - 0.6),
-            y = plinthTop + 0.15 + sr() * (2.55 - 0.15);
-          let hit = isDoor && Math.abs(s - doorS) < doorW + 0.3 && y < doorY + 2.6;
-          if (store && Math.abs(s - doorS) < 8.6) hit = hit || y < doorY + 2.9;
-          for (let j = 0; j < rects.length && !hit; j += 4)
-            if (s > rects[j] - 0.25 && s < rects[j + 1] + 0.25 && y > rects[j + 2] - 0.25 && y < rects[j + 3] + 0.25) hit = true;
-          if (!hit) LK.speck(Fn, F, s, y, 0.11 + sr() * 0.09, sr);
-        }
-      }
+      if (st?.core.has(i) && len > 1.5) this.facadeSpecks(st.r, t, Fn, F, u0, len, ground, plinthTop, doorY, doorS, doorW, isDoor, store);
       if (kind === "industrial") continue;
-      for (let k = 0; k * CELL_M < len; k++) {
-        const col = (((u0 + k) % ATLAS) + ATLAS) % ATLAS;
-        for (let row = 0; ground + row * CELL_M < top; row++) {
-          const rc = t.rects[(row % ATLAS) * ATLAS + col];
-          for (let j = 0; j < rc.length; j += 4) {
-            const gx0 = k * CELL_M + rc[j],
-              gx1 = k * CELL_M + rc[j + 1];
-            const gy0 = ground + row * CELL_M + rc[j + 2],
-              gy1 = ground + row * CELL_M + rc[j + 3];
-            if (gx0 < 0.3 || gx1 > len - 0.3 || gy1 + 0.3 > top) continue;
-            if (isDoor && gx1 + 0.2 > doorS - doorW && gx0 - 0.2 < doorS + doorW && gy0 < doorY + 2.5) continue;
-            if (store && gx1 > doorS - 8.4 && gx0 < doorS + 8.4 && gy0 < doorY + 2.8) continue;
-            const sm = (gx0 + gx1) / 2;
-            const h = hf.heightAt(F.ax + F.ux * sm + F.nx, F.az + F.uz * sm + F.nz);
-            if (gy0 < h + 0.55) continue;
-            const gz = ex.glaze.get(i);
-            if (gz && gy1 > gz[0] - 0.3 && gy0 < gz[1] + 0.3) continue;
-            windowKit(Fn, F, gx0, gx1, gy0, gy1, trimC, sillC);
-            if (!this.sinking) {
-              let wl = this.windows.get(bd.id);
-              if (!wl) this.windows.set(bd.id, (wl = []));
-              wl.push(F.ax + F.ux * gx0, F.az + F.uz * gx0, F.ax + F.ux * gx1, F.az + F.uz * gx1, gy0, gy1);
-            }
+      this.facadeWindows(bd, hf, t, Fn, F, i, u0, len, ground, top, doorY, doorS, doorW, isDoor, store, trimC, sillC, ex.glaze);
+    }
+    if (kind !== "industrial" && bd.landmark !== "chapel") this.gableWindows(ex.info, ex.walls, Fn, t, trimC, sillC, bd.landmark === "station");
+  }
+
+  private facadeColours(bd: BuildingData, color: THREE.Color, r: () => number) {
+    const kind = bd.kind;
+    const pick = (opts: [number, string | THREE.Color][]): THREE.Color => {
+      let x = r();
+      for (const [w, c] of opts) {
+        if ((x -= w) < 0) return typeof c === "string" ? new THREE.Color(c) : c.clone();
+      }
+      const c = opts[opts.length - 1][1];
+      return typeof c === "string" ? new THREE.Color(c) : c.clone();
+    };
+    const dark = color.clone().multiplyScalar(0.72);
+    const light = color.clone().lerp(WHITE_TRIM, 0.45);
+    const trimC =
+      kind === "cabin"
+        ? pick([
+            [0.55, "#e6e0d2"],
+            [0.25, dark],
+            [0.2, "#4d5e46"],
+          ])
+        : kind === "house"
+          ? pick([
+              [0.75, "#ebe6dc"],
+              [0.25, dark],
+            ])
+          : kind === "apartments" || kind === "hotel"
+            ? pick([
+                [0.5, "#e2ded6"],
+                [0.3, light],
+                [0.2, dark],
+              ])
+            : pick([
+                [0.6, "#5a5e65"],
+                [0.4, "#dcd8d0"],
+              ]);
+    const sillC = trimC.clone().multiplyScalar(0.92);
+    const plinthC = new THREE.Color(kind === "cabin" ? "#57534f" : "#8c8882").multiplyScalar(0.85 + r() * 0.25);
+    const cornerC =
+      kind === "house"
+        ? trimC
+        : kind === "apartments" || kind === "hotel" || kind === "commercial"
+          ? r() < 0.5
+            ? trimC
+            : color.clone().multiplyScalar(0.78)
+          : null;
+    const beltC = r() < 0.5 ? trimC.clone().multiplyScalar(0.95) : color.clone().multiplyScalar(0.72);
+    const st = this.cur;
+    if (st?.coreAll || bd.landmark === "oldpals") {
+      trimC.copy(LK.LOOK.white);
+      sillC.copy(LK.LOOK.white).multiplyScalar(0.92);
+      plinthC.copy(LK.LOOK.plinth);
+    }
+    if (st?.levintori) {
+      trimC.set("#555a62");
+      sillC.set("#555a62");
+      plinthC.copy(LK.LOOK.stone);
+    }
+    if (bd.landmark === "hulluporo") beltC.set("#8e2a22");
+    const cornerCL = st?.coreAll || bd.landmark === "oldpals" ? LK.LOOK.white : cornerC;
+    const logSide = color.clone().multiplyScalar(1.05);
+    const logGrain = color.clone().lerp(new THREE.Color("#c9a06a"), 0.55);
+    return { trimC, sillC, plinthC, cornerCL, beltC, logSide, logGrain };
+  }
+
+  private facadeSpecks(
+    sr: () => number,
+    t: TrimCtx,
+    Fn: MeshBuilder,
+    F: WallFrame,
+    u0: number,
+    len: number,
+    ground: number,
+    plinthTop: number,
+    doorY: number,
+    doorS: number,
+    doorW: number,
+    isDoor: boolean,
+    store: boolean,
+  ): void {
+    const rects: number[] = [];
+    for (let k = 0; k * CELL_M < len; k++) {
+      const rc = t.rects[(((u0 + k) % ATLAS) + ATLAS) % ATLAS];
+      for (let j = 0; j < rc.length; j += 4) rects.push(k * CELL_M + rc[j], k * CELL_M + rc[j + 1], ground + rc[j + 2], ground + rc[j + 3]);
+    }
+    const nS = Math.min(60, Math.round(len * 1.6));
+    for (let k = 0; k < nS; k++) {
+      const s = 0.3 + sr() * (len - 0.6),
+        y = plinthTop + 0.15 + sr() * (2.55 - 0.15);
+      let hit = isDoor && Math.abs(s - doorS) < doorW + 0.3 && y < doorY + 2.6;
+      if (store && Math.abs(s - doorS) < 8.6) hit = hit || y < doorY + 2.9;
+      for (let j = 0; j < rects.length && !hit; j += 4)
+        if (s > rects[j] - 0.25 && s < rects[j + 1] + 0.25 && y > rects[j + 2] - 0.25 && y < rects[j + 3] + 0.25) hit = true;
+      if (!hit) LK.speck(Fn, F, s, y, 0.11 + sr() * 0.09, sr);
+    }
+  }
+
+  private facadeWindows(
+    bd: BuildingData,
+    hf: Heightfield,
+    t: TrimCtx,
+    Fn: MeshBuilder,
+    F: WallFrame,
+    i: number,
+    u0: number,
+    len: number,
+    ground: number,
+    top: number,
+    doorY: number,
+    doorS: number,
+    doorW: number,
+    isDoor: boolean,
+    store: boolean,
+    trimC: THREE.Color,
+    sillC: THREE.Color,
+    glaze: Map<number, [number, number]>,
+  ): void {
+    for (let k = 0; k * CELL_M < len; k++) {
+      const col = (((u0 + k) % ATLAS) + ATLAS) % ATLAS;
+      for (let row = 0; ground + row * CELL_M < top; row++) {
+        const rc = t.rects[(row % ATLAS) * ATLAS + col];
+        for (let j = 0; j < rc.length; j += 4) {
+          const gx0 = k * CELL_M + rc[j],
+            gx1 = k * CELL_M + rc[j + 1];
+          const gy0 = ground + row * CELL_M + rc[j + 2],
+            gy1 = ground + row * CELL_M + rc[j + 3];
+          if (gx0 < 0.3 || gx1 > len - 0.3 || gy1 + 0.3 > top) continue;
+          if (isDoor && gx1 + 0.2 > doorS - doorW && gx0 - 0.2 < doorS + doorW && gy0 < doorY + 2.5) continue;
+          if (store && gx1 > doorS - 8.4 && gx0 < doorS + 8.4 && gy0 < doorY + 2.8) continue;
+          const sm = (gx0 + gx1) / 2;
+          const h = hf.heightAt(F.ax + F.ux * sm + F.nx, F.az + F.uz * sm + F.nz);
+          if (gy0 < h + 0.55) continue;
+          const gz = glaze.get(i);
+          if (gz && gy1 > gz[0] - 0.3 && gy0 < gz[1] + 0.3) continue;
+          windowKit(Fn, F, gx0, gx1, gy0, gy1, trimC, sillC);
+          if (!this.sinking) {
+            let wl = this.windows.get(bd.id);
+            if (!wl) this.windows.set(bd.id, (wl = []));
+            wl.push(F.ax + F.ux * gx0, F.az + F.uz * gx0, F.ax + F.ux * gx1, F.az + F.uz * gx1, gy0, gy1);
           }
         }
       }
     }
-    if (kind !== "industrial" && bd.landmark !== "chapel") this.gableWindows(ex.info, ex.walls, Fn, t, trimC, sillC, bd.landmark === "station");
   }
 
   private gableWindows(info: RoofInfo, walls: Builder, Fn: MeshBuilder, t: TrimCtx, trimC: THREE.Color, sillC: THREE.Color, skip: boolean): void {

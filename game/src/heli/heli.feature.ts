@@ -1,9 +1,10 @@
 import { FlatRotor } from "./rotorSound";
 import { heliLanding } from "./landing";
 import * as THREE from "three";
-import { defineFeature } from "../features/context";
+import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
 import { addCounterExtra } from "../ui/counterExtras";
 import { TOUCH } from "../ui/device";
+import { freezeInput } from "../player/freezeInput";
 import { PRIORITY, registerAction } from "../player/actions";
 import { bindHoldSkip } from "../cutscene/holdSkip";
 import { settleOn } from "../sim/hopSpots";
@@ -13,7 +14,6 @@ import { chaseCamera, flightSeconds, heliAt, headingTo, LIFT_U, type Pose, type 
 import { buildHelicopter, SKID_Y } from "./model";
 import { xcNet, type XcHit } from "../sim/xcTrack";
 import { findSite, PAD_R, type Site } from "./site";
-import { freezeInput } from "../player/freezeInput";
 
 export interface Heli {
   pad: { x: number; z: number } | null;
@@ -84,85 +84,283 @@ function segDist(x: number, z: number, a: readonly number[], b: readonly number[
 /** where the pad is wanted: the open ground below Ravintola Winkkari, south-west of the Front Slope spot */
 const PAD_NEAR: readonly [number, number] = [-1451, -1563];
 
+interface Hs {
+  ctx: AppContext;
+  world: AppContext["simWorld"];
+  groundAt: (x: number, z: number) => number;
+  profiles: Handles["profiles"];
+  handle: Heli;
+  top: { x: number; z: number };
+  site: Site;
+  padPose: Pose;
+  heli: ReturnType<typeof buildHelicopter>;
+  rotor: FlatRotor;
+  hold: ReturnType<typeof bindHoldSkip>["hold"];
+  pose: Pose;
+  eye: Spot;
+  look: Spot;
+  look3: THREE.Vector3;
+  run: Run | null;
+  rpm: number;
+  atHome: boolean;
+  lent: boolean;
+}
+
+function findPadSite(ctx: AppContext, place: NonNullable<AppContext["world"]["placement"]>): Site | null {
+  const world = ctx.simWorld;
+  const f = ctx.world.features;
+  const ground = (x: number, z: number): number => world.heightAt(x, z);
+  const xc = xcNet(f);
+  const xcHit: XcHit = { trail: 0, seg: 0, u: 0, s: 0, tx: 0, tz: 0, hw: 0, uc: 0, wide: false, lit: false, lane: 0, curv: 0 };
+  const deck = (x: number, z: number): boolean => (ctx.world.roadDeckAt?.(x, z) ?? 0) > 0.01;
+  const onTrack = (x: number, z: number, r: number): boolean => {
+    if (world.pisteAt(x, z) || world.isOnRoad(x, z) || world.isOnPath?.(x, z) || deck(x, z)) return true;
+    if (xc.at(x, z, xcHit, r)) return true;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const px = x + Math.cos(a) * r;
+      const pz = z + Math.sin(a) * r;
+      if (world.pisteAt(px, pz) || world.isOnPath?.(px, pz) || deck(px, pz)) return true;
+    }
+    for (const pi of f.pistes) {
+      if (pi.area) continue;
+      for (let i = 1; i < pi.points.length; i++) if (segDist(x, z, pi.points[i - 1], pi.points[i]) < r) return true;
+    }
+    return false;
+  };
+  return findSite(PAD_NEAR, {
+    heightAt: ground,
+    clear: (x, z, r) =>
+      !place.occHit(x, z, r) &&
+      !place.obstacleNear(x, z, r) &&
+      !place.nearBuilding(x, z, r) &&
+      place.roadEdge(x, z) > r &&
+      !onTrack(x, z, r) &&
+      !world.collide({ x, y: ground(x, z), z }, r),
+  });
+}
+
+function buildPad(site: Site, heli: THREE.Object3D): THREE.Group {
+  const group = new THREE.Group();
+  const base = site.top - site.low + 1.2;
+  const slab = new THREE.Mesh(new THREE.CylinderGeometry(PAD_R, PAD_R, base, 28), [
+    new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ map: padTexture(), roughness: 0.85 }),
+    new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
+  ]);
+  slab.position.set(site.x, site.top + 0.08 - base / 2, site.z);
+  group.add(slab);
+  const lamp = new THREE.MeshBasicMaterial({ color: "#ffb84a" });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), lamp);
+    l.position.set(site.x + Math.cos(a) * (PAD_R - 0.4), site.top + 0.2, site.z + Math.sin(a) * (PAD_R - 0.4));
+    group.add(l);
+  }
+  group.add(heli);
+  return group;
+}
+
+const ground = (k: Hs, x: number, z: number): number => k.world.heightAt(x, z);
+
+const put = (k: Hs, p: Pose): void => {
+  k.heli.group.position.set(p.x, p.y, p.z);
+  k.heli.group.rotation.y = p.yaw;
+};
+
+const nearPad = (k: Hs, s: SimState, extra = 3): boolean => Math.hypot(s.player.x - k.site.x, s.player.z - k.site.z) < PAD_R + extra;
+const hurt = (s: SimState): boolean => !!(s.player.fall || s.player.trip || s.player.liftDrop || s.blackout);
+
+const landing = (k: Hs): { me: [number, number]; heli: [number, number] } => {
+  const me = settleOn(k.world, k.top.x, k.top.z) ?? [k.top.x, k.top.z];
+  const h = settleOn(k.world, me[0] + 9, me[1] + 7) ?? [me[0] + 9, me[1] + 7];
+  return { me, heli: h };
+};
+
+function fly(k: Hs, s: SimState, origin: "pad" | "airport"): boolean {
+  const { ctx, padPose, top } = k;
+  if (k.run) return false;
+  // the airport counter has taken its fare already, so the helicopter comes from elsewhere then
+  if (k.lent) k.heli.group.visible = true;
+  if (origin === "pad") {
+    if (s.stats.money < FARE.pad) return false;
+    s.stats.money -= FARE.pad;
+  }
+  const to = landing(k);
+  const end: Spot = { x: to.heli[0], y: ground(k, to.heli[0], to.heli[1]) + SKID_Y, z: to.heli[1] };
+  let from: Spot;
+  let u0 = 0;
+  if (origin === "pad") from = { x: padPose.x, y: padPose.y, z: padPose.z };
+  else {
+    const ax = top.x + AIR_START[0];
+    const az = top.z + AIR_START[1];
+    from = { x: ax, y: ground(k, ax, az), z: az };
+    u0 = LIFT_U;
+  }
+  const parkYaw = origin === "pad" ? padPose.yaw : headingTo(from, end);
+  k.run = {
+    s,
+    from,
+    to: end,
+    parkYaw,
+    endYaw: headingTo(from, end) + 0.5,
+    u0,
+    dur: flightSeconds(Math.hypot(end.x - from.x, end.z - from.z)) * (1 - u0),
+    t: 0,
+  };
+  k.atHome = false;
+  ctx.push({ type: "teleport", x: to.me[0], z: to.me[1], yaw: headingTo({ x: to.me[0], z: to.me[1] }, end) });
+  return true;
+}
+
+function land(k: Hs, done: Run, how: "end" | "skip" | "abort"): void {
+  k.run = null;
+  if (how === "abort") return;
+  put(k, { x: done.to.x, y: done.to.y, z: done.to.z, yaw: done.endYaw });
+  k.ctx.rig.snap();
+  k.profiles.save(done.s);
+}
+
+// the player stays put in their own time while it plays, whatever keys were already held
+const onBeforeStep = (k: Hs, t: TickInfo): void => {
+  if (!k.run) return;
+  const i = t.input;
+  freezeInput(i);
+};
+
+// the camera moves before the world reads it (sky dome, chunk and forest culling follow the camera, not the player)
+const onCamera = (k: Hs, fr: FrameInfo): void => {
+  const { ctx, pose, eye, look } = k;
+  const dt = fr.paused ? 0 : fr.dt;
+  const run = k.run;
+  if (run) {
+    if (fr.state !== run.s || !ctx.playing()) return land(k, run, "abort");
+    run.t += dt;
+    k.hold.frame(dt);
+    if (!k.run) return;
+    const u = run.u0 + (1 - run.u0) * Math.min(1, run.t / run.dur);
+    heliAt(run.from, run.to, run.parkYaw, run.endYaw, u, k.groundAt, pose);
+    put(k, pose);
+    k.rpm = Math.min(1, k.rpm + dt / 1.2);
+    k.heli.spin(dt, k.rpm);
+    k.rotor.update(k.rpm, 40, 0, fr.paused);
+    chaseCamera(pose, u, eye, look);
+    eye.y = Math.max(eye.y, ground(k, eye.x, eye.z) + 3);
+    ctx.camera.position.set(eye.x, eye.y, eye.z);
+    ctx.camera.up.set(0, 1, 0);
+    ctx.camera.lookAt(k.look3.set(look.x, look.y, look.z));
+    if (run.t >= run.dur) land(k, run, "end");
+  }
+};
+
+const onSky = (k: Hs, fr: FrameInfo): void => {
+  const { ctx, heli } = k;
+  const dt = fr.paused ? 0 : fr.dt;
+  if (k.run) return;
+  if (k.rpm > 0) {
+    k.rpm = Math.max(0, k.rpm - dt / WIND_DOWN_S);
+    heli.spin(dt, k.rpm);
+  }
+  k.rotor.update(k.rpm, 0, 0, fr.paused, Math.max(0, 1 - ctx.camera.position.distanceTo(heli.group.position) / 80));
+  if (!k.atHome && !k.lent && ctx.camera.position.distanceTo(heli.group.position) > HOME_M) {
+    put(k, k.padPose);
+    k.atHome = true;
+  }
+};
+
+function registerCounter(k: Hs): void {
+  const { ctx, handle } = k;
+  const rows = (): MenuEntry[] => {
+    const own = handle.selfFly;
+    const list: MenuEntry[] = [{ kind: "action", id: `${ROW}pad`, label: "Helicopter to the fell top", price: FARE.pad }];
+    if (own) list.push({ kind: "action", id: `${ROW}fly`, label: own.label, price: own.price });
+    return list;
+  };
+  ctx.onDispose(
+    addCounterExtra({
+      rows: () => [],
+      pick: (e) => {
+        if (!e.id.startsWith(ROW)) return false;
+        const s = ctx.state();
+        if (!nearPad(k, s, 6) || k.run) return true;
+        if (k.lent) return true;
+        if (e.id === `${ROW}fly`) handle.selfFly?.start(s);
+        else if (s.stats.money < FARE.pad) ctx.toast(`The pilot wants €${FARE.pad}. You do not have it.`, "bad");
+        else fly(k, s, "pad");
+        return true;
+      },
+    }),
+  );
+  ctx.onDispose(
+    registerAction({
+      id: "heli:pad",
+      priority: PRIORITY.door,
+      label: (s) => (!k.run && !k.lent && nearPad(k, s) && s.player.mode === "walk" && s.player.grounded && !hurt(s) ? "Helicopter to the fell top" : null),
+      run: () =>
+        ctx.ui.openCounter(
+          "Levi Helipad",
+          "scenic flights",
+          "A pilot in sunglasses, indoors, at −20 °C, leans on the skid. “Top of the fell? Ten minutes of your life you will not forget.” It is four minutes.",
+          rows,
+          () => nearPad(k, ctx.state(), 6) && !k.lent,
+        ),
+    }),
+  );
+}
+
 export default defineFeature("heli", {
   after: ["airport", "profiles", "interiors"],
   mount(ctx) {
-    const world = ctx.simWorld;
     const profiles = ctx.get("profiles");
-    const f = ctx.world.features;
-    const top0 = ((p) => (p ? { x: p[0], z: p[1] } : null))(heliLanding(f.lifts));
+    const top0 = ((p) => (p ? { x: p[0], z: p[1] } : null))(heliLanding(ctx.world.features.lifts));
     const place = ctx.world.placement;
     const handle: Heli = { pad: null, padPose: null, lend: () => {}, riding: false, selfFly: null };
     if (!top0 || !place) return handle;
-    const top = top0;
-
-    const ground = (x: number, z: number): number => world.heightAt(x, z);
-    const xc = xcNet(f);
-    const xcHit: XcHit = { trail: 0, seg: 0, u: 0, s: 0, tx: 0, tz: 0, hw: 0, uc: 0, wide: false, lit: false, lane: 0, curv: 0 };
-    const deck = (x: number, z: number): boolean => (ctx.world.roadDeckAt?.(x, z) ?? 0) > 0.01;
-    const onTrack = (x: number, z: number, r: number): boolean => {
-      if (world.pisteAt(x, z) || world.isOnRoad(x, z) || world.isOnPath?.(x, z) || deck(x, z)) return true;
-      if (xc.at(x, z, xcHit, r)) return true;
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const px = x + Math.cos(a) * r;
-        const pz = z + Math.sin(a) * r;
-        if (world.pisteAt(px, pz) || world.isOnPath?.(px, pz) || deck(px, pz)) return true;
-      }
-      for (const pi of f.pistes) {
-        if (pi.area) continue;
-        for (let i = 1; i < pi.points.length; i++) if (segDist(x, z, pi.points[i - 1], pi.points[i]) < r) return true;
-      }
-      return false;
-    };
-    const site: Site | null = findSite(PAD_NEAR, {
-      heightAt: ground,
-      clear: (x, z, r) =>
-        !place.occHit(x, z, r) &&
-        !place.obstacleNear(x, z, r) &&
-        !place.nearBuilding(x, z, r) &&
-        place.roadEdge(x, z) > r &&
-        !onTrack(x, z, r) &&
-        !world.collide({ x, y: ground(x, z), z }, r),
-    });
+    const site = findPadSite(ctx, place);
     if (!site) return handle;
 
-    const group = new THREE.Group();
-    const base = site.top - site.low + 1.2;
-    const slab = new THREE.Mesh(new THREE.CylinderGeometry(PAD_R, PAD_R, base, 28), [
-      new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
-      new THREE.MeshStandardMaterial({ map: padTexture(), roughness: 0.85 }),
-      new THREE.MeshStandardMaterial({ color: "#7d8288", roughness: 0.9 }),
-    ]);
-    slab.position.set(site.x, site.top + 0.08 - base / 2, site.z);
-    group.add(slab);
-    const lamp = new THREE.MeshBasicMaterial({ color: "#ffb84a" });
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const l = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), lamp);
-      l.position.set(site.x + Math.cos(a) * (PAD_R - 0.4), site.top + 0.2, site.z + Math.sin(a) * (PAD_R - 0.4));
-      group.add(l);
-    }
     const heli = buildHelicopter();
+    const group = buildPad(site, heli.group);
     const padPose: Pose = { x: site.x, y: site.top + 0.08 + SKID_Y, z: site.z, yaw: 2.4 };
-    const put = (p: Pose): void => {
-      heli.group.position.set(p.x, p.y, p.z);
-      heli.group.rotation.y = p.yaw;
+    const bound = bindHoldSkip(
+      ctx.app,
+      () => !!k.run,
+      () => !!k.run && k.run.t >= GRACE_S,
+      () => k.run && land(k, k.run, "skip"),
+    );
+    const k: Hs = {
+      ctx,
+      world: ctx.simWorld,
+      groundAt: (x, z) => ctx.simWorld.heightAt(x, z),
+      profiles,
+      handle,
+      top: top0,
+      site,
+      padPose,
+      heli,
+      rotor: new FlatRotor(),
+      hold: bound.hold,
+      pose: { x: 0, y: 0, z: 0, yaw: 0 },
+      eye: { x: 0, y: 0, z: 0 },
+      look: { x: 0, y: 0, z: 0 },
+      look3: new THREE.Vector3(),
+      run: null,
+      rpm: 0,
+      atHome: true,
+      lent: false,
     };
-    put(padPose);
-    group.add(heli.group);
-    let lent = false;
+    put(k, padPose);
     handle.pad = { x: site.x, z: site.z };
     handle.padPose = padPose;
     handle.lend = (out) => {
-      lent = out;
+      k.lent = out;
       heli.group.visible = !out;
-      if (out || run) return;
-      put(padPose);
-      atHome = true;
-      rpm = 0;
+      if (out || k.run) return;
+      put(k, padPose);
+      k.atHome = true;
+      k.rpm = 0;
     };
-    Object.defineProperty(handle, "riding", { get: () => !!run });
+    Object.defineProperty(handle, "riding", { get: () => !!k.run });
     ctx.world.root.add(group);
     ctx.onDispose(() => {
       group.removeFromParent();
@@ -171,161 +369,14 @@ export default defineFeature("heli", {
         if (m.geometry && !heli.group.getObjectById(m.id)) m.geometry.dispose();
       });
     });
-
-    const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0 };
-    const eye: Spot = { x: 0, y: 0, z: 0 };
-    const look: Spot = { x: 0, y: 0, z: 0 };
-    const look3 = new THREE.Vector3();
-    let run: Run | null = null;
-    let rpm = 0;
-    const rotor = new FlatRotor();
-    ctx.onDispose(() => rotor.stop());
-    let atHome = true;
-
-    const nearPad = (s: SimState, extra = 3): boolean => Math.hypot(s.player.x - site.x, s.player.z - site.z) < PAD_R + extra;
-    const hurt = (s: SimState): boolean => !!(s.player.fall || s.player.trip || s.player.liftDrop || s.blackout);
-
-    const landing = (): { me: [number, number]; heli: [number, number] } => {
-      const me = settleOn(world, top0.x, top0.z) ?? [top0.x, top0.z];
-      const h = settleOn(world, me[0] + 9, me[1] + 7) ?? [me[0] + 9, me[1] + 7];
-      return { me, heli: h };
-    };
-
-    function fly(s: SimState, origin: "pad" | "airport"): boolean {
-      if (run) return false;
-      // the airport counter has taken its fare already, so the helicopter comes from elsewhere then
-      if (lent) heli.group.visible = true;
-      if (origin === "pad") {
-        if (s.stats.money < FARE.pad) return false;
-        s.stats.money -= FARE.pad;
-      }
-      const to = landing();
-      const end: Spot = { x: to.heli[0], y: ground(to.heli[0], to.heli[1]) + SKID_Y, z: to.heli[1] };
-      let from: Spot;
-      let u0 = 0;
-      if (origin === "pad") from = { x: padPose.x, y: padPose.y, z: padPose.z };
-      else {
-        const ax = top.x + AIR_START[0];
-        const az = top.z + AIR_START[1];
-        from = { x: ax, y: ground(ax, az), z: az };
-        u0 = LIFT_U;
-      }
-      const parkYaw = origin === "pad" ? padPose.yaw : headingTo(from, end);
-      run = {
-        s,
-        from,
-        to: end,
-        parkYaw,
-        endYaw: headingTo(from, end) + 0.5,
-        u0,
-        dur: flightSeconds(Math.hypot(end.x - from.x, end.z - from.z)) * (1 - u0),
-        t: 0,
-      };
-      atHome = false;
-      ctx.push({ type: "teleport", x: to.me[0], z: to.me[1], yaw: headingTo({ x: to.me[0], z: to.me[1] }, end) });
-      return true;
-    }
-
-    function land(done: Run, how: "end" | "skip" | "abort"): void {
-      run = null;
-      if (how === "abort") return;
-      put({ x: done.to.x, y: done.to.y, z: done.to.z, yaw: done.endYaw });
-      ctx.rig.snap();
-      profiles.save(done.s);
-    }
-
-    // skipping takes a hold (src/cutscene/holdSkip.ts)
-    const bound = bindHoldSkip(
-      ctx.app,
-      () => !!run,
-      () => !!run && run.t >= GRACE_S,
-      () => run && land(run, "skip"),
-    );
-    const hold = bound.hold;
+    ctx.onDispose(() => k.rotor.stop());
     ctx.onDispose(() => bound.dispose());
 
-    // the player stays put in their own time while it plays, whatever keys were already held
-    ctx.onTick("beforeStep", (t) => {
-      if (!run) return;
-      const i = t.input;
-      freezeInput(i);
-    });
-
-    // the camera moves before the world reads it (sky dome, chunk and forest culling follow the camera, not the player)
-    ctx.onFrame("camera", (fr) => {
-      const dt = fr.paused ? 0 : fr.dt;
-      if (run) {
-        if (fr.state !== run.s || !ctx.playing()) return land(run, "abort");
-        run.t += dt;
-        hold.frame(dt);
-        if (!run) return;
-        const u = run.u0 + (1 - run.u0) * Math.min(1, run.t / run.dur);
-        heliAt(run.from, run.to, run.parkYaw, run.endYaw, u, ground, pose);
-        put(pose);
-        rpm = Math.min(1, rpm + dt / 1.2);
-        heli.spin(dt, rpm);
-        rotor.update(rpm, 40, 0, fr.paused);
-        chaseCamera(pose, u, eye, look);
-        eye.y = Math.max(eye.y, ground(eye.x, eye.z) + 3);
-        ctx.camera.position.set(eye.x, eye.y, eye.z);
-        ctx.camera.up.set(0, 1, 0);
-        ctx.camera.lookAt(look3.set(look.x, look.y, look.z));
-        if (run.t >= run.dur) land(run, "end");
-      }
-    });
-
-    ctx.onFrame("sky", (fr) => {
-      const dt = fr.paused ? 0 : fr.dt;
-      if (run) return;
-      if (rpm > 0) {
-        rpm = Math.max(0, rpm - dt / WIND_DOWN_S);
-        heli.spin(dt, rpm);
-      }
-      rotor.update(rpm, 0, 0, fr.paused, Math.max(0, 1 - ctx.camera.position.distanceTo(heli.group.position) / 80));
-      if (!atHome && !lent && ctx.camera.position.distanceTo(heli.group.position) > HOME_M) {
-        put(padPose);
-        atHome = true;
-      }
-    });
-
-    ctx.onPromptOverride(() => (run ? (TOUCH ? "Hold to skip" : "Hold any key to skip") : null));
-
-    const rows = (): MenuEntry[] => {
-      const own = handle.selfFly;
-      const list: MenuEntry[] = [{ kind: "action", id: `${ROW}pad`, label: "Helicopter to the fell top", price: FARE.pad }];
-      if (own) list.push({ kind: "action", id: `${ROW}fly`, label: own.label, price: own.price });
-      return list;
-    };
-    ctx.onDispose(
-      addCounterExtra({
-        rows: () => [],
-        pick: (e) => {
-          if (!e.id.startsWith(ROW)) return false;
-          const s = ctx.state();
-          if (!nearPad(s, 6) || run) return true;
-          if (lent) return true;
-          if (e.id === `${ROW}fly`) handle.selfFly?.start(s);
-          else if (s.stats.money < FARE.pad) ctx.toast(`The pilot wants €${FARE.pad}. You do not have it.`, "bad");
-          else fly(s, "pad");
-          return true;
-        },
-      }),
-    );
-    ctx.onDispose(
-      registerAction({
-        id: "heli:pad",
-        priority: PRIORITY.door,
-        label: (s) => (!run && !lent && nearPad(s) && s.player.mode === "walk" && s.player.grounded && !hurt(s) ? "Helicopter to the fell top" : null),
-        run: () =>
-          ctx.ui.openCounter(
-            "Levi Helipad",
-            "scenic flights",
-            "A pilot in sunglasses, indoors, at −20 °C, leans on the skid. “Top of the fell? Ten minutes of your life you will not forget.” It is four minutes.",
-            rows,
-            () => nearPad(ctx.state(), 6) && !lent,
-          ),
-      }),
-    );
+    ctx.onTick("beforeStep", (t) => onBeforeStep(k, t));
+    ctx.onFrame("camera", (fr) => onCamera(k, fr));
+    ctx.onFrame("sky", (fr) => onSky(k, fr));
+    ctx.onPromptOverride(() => (k.run ? (TOUCH ? "Hold to skip" : "Hold any key to skip") : null));
+    registerCounter(k);
 
     ctx.maybe("airport")?.rides.push({
       id: "helicopter",
@@ -333,16 +384,16 @@ export default defineFeature("heli", {
       price: FARE.airport,
       caption: "Helicopter · the forest turns to fell, the fell turns to a very large hill",
       silent: true,
-      land: (s) => void fly(s, "airport"),
+      land: (s) => void fly(k, s, "airport"),
     });
 
     ctx.debug("heli", {
       pad: handle.pad,
-      fly: (origin: "pad" | "airport" = "pad") => fly(ctx.state(), origin),
+      fly: (origin: "pad" | "airport" = "pad") => fly(k, ctx.state(), origin),
       get running() {
-        return !!run;
+        return !!k.run;
       },
-      landing,
+      landing: () => landing(k),
       visit: () => ctx.push({ type: "teleport", x: site.x + PAD_R + 2, z: site.z, yaw: Math.PI / 2 }),
     });
     return handle;

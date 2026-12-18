@@ -424,8 +424,14 @@ export class Reindeer {
   }
 
   update(c: Ctx): void {
-    const dt = c.dt;
     const herds = new Set<number>();
+    this.cullDeer(c, herds);
+    this.stepHerderGroup(c, herds);
+    this.stepBlockers(c);
+    for (const d of this.deer) if (d.active) this.stepDeer(c, d);
+  }
+
+  private cullDeer(c: Ctx, herds: Set<number>): void {
     for (const d of this.deer) {
       if (!d.active) continue;
       if (Math.hypot(d.x - c.px, d.z - c.pz) > 560) {
@@ -434,6 +440,10 @@ export class Reindeer {
         d.crash = null;
       } else herds.add(d.herd);
     }
+  }
+
+  private stepHerderGroup(c: Ctx, herds: Set<number>): void {
+    const dt = c.dt;
     const H = this.herder;
     if (H.active) {
       if (Math.hypot(H.x - c.px, H.z - c.pz) > 600) {
@@ -460,6 +470,10 @@ export class Reindeer {
           break;
         }
     }
+  }
+
+  private stepBlockers(c: Ctx): void {
+    const dt = c.dt;
     this.blockCooldown -= dt;
     if (this.blockCooldown <= 0) {
       this.blockCooldown = this.rng.range(50, 110);
@@ -486,97 +500,99 @@ export class Reindeer {
         }
       }
     }
-    for (const d of this.deer) {
-      if (!d.active) continue;
-      if (d.crash) {
-        this.stepCrash(d, c);
-        c.bodies.push(d);
-        c.obstacles.push(d.x, d.z);
-        continue;
-      }
-      const tc = this.vehicles?.trafficAt(d.x, d.z, d.r * d.scale) ?? null;
-      if (tc && !d.fight) {
-        this.trafficHit(d, tc);
-        if (d.crash) {
-          c.bodies.push(d);
-          c.obstacles.push(d.x, d.z);
-          continue;
-        }
-      }
-      if (!d.blocker) c.obstacles.push(d.x, d.z);
-      if (d.fight) {
-        d.v = 6;
-        d.walking = true;
-        d.phase += 6 * dt * 4.2;
-        d.graze += ((d.fight.mode === "charge" ? 0.55 : 0) - d.graze) * Math.min(1, dt * 4);
-        c.bodies.push(d);
-        continue;
-      }
-      d.t -= dt;
-      let tx = this.herdX[d.herd],
-        tz = this.herdZ[d.herd];
-      if (d.blocker) {
-        tx = d.bx;
-        tz = d.bz;
-        const dist = Math.hypot(tx - d.x, tz - d.z);
-        if (dist < 1.2) {
-          d.walking = false;
-          d.blockT -= dt;
-          if (d.blockT <= 0) {
-            d.blocker = false;
-            this.herdX[d.herd] = d.x + this.rng.range(-30, 30);
-            this.herdZ[d.herd] = d.z + this.rng.range(-30, 30);
-          }
-        } else {
-          d.walking = true;
-          d.yaw += angDiff(d.yaw, Math.atan2(-(tx - d.x), -(tz - d.z))) * Math.min(1, dt * 2);
-        }
-        if (d.walking) d.v = 1.1;
-        c.obstacles.push(d.x, d.z);
-      } else if (d.t <= 0) {
-        d.t = this.rng.range(3, 10);
-        d.walking = this.rng.chance(0.4);
-        const far = Math.hypot(tx - d.x, tz - d.z) > 10;
-        if (far) {
-          d.walking = true;
-          d.yaw = Math.atan2(-(tx - d.x), -(tz - d.z)) + this.rng.range(-0.5, 0.5);
-        } else if (d.walking) d.yaw += this.rng.range(-1.5, 1.5);
-        d.v = d.walking ? this.rng.range(0.5, 0.9) : 0;
-      }
-      const pd = Math.hypot(d.x - c.px, d.z - c.pz);
-      if (d.spookT && d.spookT > 0) {
-        d.spookT -= dt;
-        d.walking = true;
-        d.blocker = false;
-        d.v = d.spookT > 1.5 ? 6.5 : 3;
-        d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 3);
-        d.t = 2;
-      } else if (pd < (d.herd === HERDER ? 2.2 : 5) && !d.blocker) {
-        d.walking = true;
-        d.v = 2.2;
-        d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 4);
-        d.t = 2;
-      }
-      if (!d.walking) d.v = Math.max(0, d.v - dt);
-      if (d.v > 0.01 && animalMove(this.world, d, -Math.sin(d.yaw) * d.v * dt, -Math.cos(d.yaw) * d.v * dt, 0.5 * d.scale, null, dt)) {
-        const s = Math.sin(d.yaw) * NAV.nz - Math.cos(d.yaw) * NAV.nx >= 0 ? 1 : -1;
-        d.yaw += angDiff(d.yaw, Math.atan2(NAV.nz * s, -NAV.nx * s)) * Math.min(1, dt * 3);
-      }
-      if (wallsOf(this.world).pushOut(d.x, d.z, 0.7 * d.scale)) {
-        d.x = WALL.x;
-        d.z = WALL.z;
-        const s = Math.sin(d.yaw) * WALL.nz - Math.cos(d.yaw) * WALL.nx >= 0 ? 1 : -1;
-        d.yaw += angDiff(d.yaw, Math.atan2(WALL.nz * s, -WALL.nx * s)) * Math.min(1, dt * 3);
-        if (!d.blocker && wallsOf(this.world).pushOut(this.herdX[d.herd], this.herdZ[d.herd], 3)) {
-          this.herdX[d.herd] = WALL.x;
-          this.herdZ[d.herd] = WALL.z;
-        }
-      }
-      d.y = this.world.heightAt(d.x, d.z);
-      d.phase += strideHz(d.v) * TAU * dt;
-      d.graze += ((d.walking ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
+  }
+
+  private stepDeer(c: Ctx, d: Deer): void {
+    const dt = c.dt;
+    if (!d.active) return;
+    if (d.crash) {
+      this.stepCrash(d, c);
       c.bodies.push(d);
+      c.obstacles.push(d.x, d.z);
+      return;
     }
+    const tc = this.vehicles?.trafficAt(d.x, d.z, d.r * d.scale) ?? null;
+    if (tc && !d.fight) {
+      this.trafficHit(d, tc);
+      if (d.crash) {
+        c.bodies.push(d);
+        c.obstacles.push(d.x, d.z);
+        return;
+      }
+    }
+    if (!d.blocker) c.obstacles.push(d.x, d.z);
+    if (d.fight) {
+      d.v = 6;
+      d.walking = true;
+      d.phase += 6 * dt * 4.2;
+      d.graze += ((d.fight.mode === "charge" ? 0.55 : 0) - d.graze) * Math.min(1, dt * 4);
+      c.bodies.push(d);
+      return;
+    }
+    d.t -= dt;
+    let tx = this.herdX[d.herd],
+      tz = this.herdZ[d.herd];
+    if (d.blocker) {
+      tx = d.bx;
+      tz = d.bz;
+      const dist = Math.hypot(tx - d.x, tz - d.z);
+      if (dist < 1.2) {
+        d.walking = false;
+        d.blockT -= dt;
+        if (d.blockT <= 0) {
+          d.blocker = false;
+          this.herdX[d.herd] = d.x + this.rng.range(-30, 30);
+          this.herdZ[d.herd] = d.z + this.rng.range(-30, 30);
+        }
+      } else {
+        d.walking = true;
+        d.yaw += angDiff(d.yaw, Math.atan2(-(tx - d.x), -(tz - d.z))) * Math.min(1, dt * 2);
+      }
+      if (d.walking) d.v = 1.1;
+      c.obstacles.push(d.x, d.z);
+    } else if (d.t <= 0) {
+      d.t = this.rng.range(3, 10);
+      d.walking = this.rng.chance(0.4);
+      const far = Math.hypot(tx - d.x, tz - d.z) > 10;
+      if (far) {
+        d.walking = true;
+        d.yaw = Math.atan2(-(tx - d.x), -(tz - d.z)) + this.rng.range(-0.5, 0.5);
+      } else if (d.walking) d.yaw += this.rng.range(-1.5, 1.5);
+      d.v = d.walking ? this.rng.range(0.5, 0.9) : 0;
+    }
+    const pd = Math.hypot(d.x - c.px, d.z - c.pz);
+    if (d.spookT && d.spookT > 0) {
+      d.spookT -= dt;
+      d.walking = true;
+      d.blocker = false;
+      d.v = d.spookT > 1.5 ? 6.5 : 3;
+      d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 3);
+      d.t = 2;
+    } else if (pd < (d.herd === HERDER ? 2.2 : 5) && !d.blocker) {
+      d.walking = true;
+      d.v = 2.2;
+      d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 4);
+      d.t = 2;
+    }
+    if (!d.walking) d.v = Math.max(0, d.v - dt);
+    if (d.v > 0.01 && animalMove(this.world, d, -Math.sin(d.yaw) * d.v * dt, -Math.cos(d.yaw) * d.v * dt, 0.5 * d.scale, null, dt)) {
+      const s = Math.sin(d.yaw) * NAV.nz - Math.cos(d.yaw) * NAV.nx >= 0 ? 1 : -1;
+      d.yaw += angDiff(d.yaw, Math.atan2(NAV.nz * s, -NAV.nx * s)) * Math.min(1, dt * 3);
+    }
+    if (wallsOf(this.world).pushOut(d.x, d.z, 0.7 * d.scale)) {
+      d.x = WALL.x;
+      d.z = WALL.z;
+      const s = Math.sin(d.yaw) * WALL.nz - Math.cos(d.yaw) * WALL.nx >= 0 ? 1 : -1;
+      d.yaw += angDiff(d.yaw, Math.atan2(WALL.nz * s, -WALL.nx * s)) * Math.min(1, dt * 3);
+      if (!d.blocker && wallsOf(this.world).pushOut(this.herdX[d.herd], this.herdZ[d.herd], 3)) {
+        this.herdX[d.herd] = WALL.x;
+        this.herdZ[d.herd] = WALL.z;
+      }
+    }
+    d.y = this.world.heightAt(d.x, d.z);
+    d.phase += strideHz(d.v) * TAU * dt;
+    d.graze += ((d.walking ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);
+    c.bodies.push(d);
   }
 
   owns(b: object): boolean {
@@ -801,194 +817,25 @@ export class Reindeer {
   private stepCrash(d: Deer, c: Ctx): void {
     const cr = d.crash!;
     const dt = c.dt;
-    const s = d.scale;
     cr.t += dt;
     cr.puffT -= dt;
     cr.thudT -= dt;
-    const w = this.world;
     switch (cr.phase) {
-      case "stumble": {
-        let v = Math.hypot(cr.vx, cr.vz);
-        if (v > 1e-3) {
-          const nv = Math.max(0, v - 5.5 * dt);
-          cr.vx *= nv / v;
-          cr.vz *= nv / v;
-        }
-        const ux = cr.hit.ux,
-          uz = cr.hit.uz;
-        const lat = (d.x - cr.fromX) * -uz + (d.z - cr.fromZ) * ux;
-        const sg = Math.abs(lat) > 0.05 ? Math.sign(lat) : cr.seed > 3.14 ? 1 : -1;
-        const vlat = cr.vx * -uz + cr.vz * ux;
-        if (cr.t > 0.25 && vlat * sg < 3) {
-          cr.vx += -uz * sg * 6 * dt;
-          cr.vz += ux * sg * 6 * dt;
-        }
-        if (cr.carT > 0 && cr.hit.car) {
-          cr.carT -= dt;
-          const o = cr.proxy;
-          if (cr.hit.car(o)) {
-            const fx = -Math.sin(o.yaw),
-              fz = -Math.cos(o.yaw);
-            const ddx = d.x - o.x,
-              ddz = d.z - o.z;
-            const a = ddx * fx + ddz * fz,
-              sd = ddx * -fz + ddz * fx;
-            const front = o.len / 2 + 0.35 * s;
-            if (a > 0 && a < front && Math.abs(sd) < o.wid / 2 + 0.2) {
-              d.x += fx * (front - a);
-              d.z += fz * (front - a);
-              const cv = o.vx * fx + o.vz * fz,
-                dv = cr.vx * fx + cr.vz * fz;
-              if (dv < cv) {
-                const k = cv - dv;
-                cr.vx += fx * k;
-                cr.vz += fz * k;
-                const m = 120 * s * s * s;
-                cr.hit.onCar?.(-fx * k * m, -fz * k * m, 0, k);
-              }
-            }
-          } else cr.carT = 0;
-        }
-        v = Math.hypot(cr.vx, cr.vz);
-        P.set(d.x + cr.vx * dt, 0, d.z + cr.vz * dt);
-        if (w.collide(P, 0.5 * s)) (cr.vx *= 0.3), (cr.vz *= 0.3);
-        if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
-        d.y = w.heightAt(d.x, d.z);
-        cr.p.set(d.x, d.y + COM_H * s, d.z);
-        d.phase += dt * 14;
-        d.v = Math.max(1, v);
-        if (cr.puffT <= 0 && v > 1.2) {
-          cr.puffT = 0.12;
-          this.onPuff?.(d.x, d.z, Math.min(0.8, v / 6), cr.vx, cr.vz);
-        }
-        if (cr.t > cr.dur + 0.4 || (cr.t > cr.dur && v < 0.6)) this.startLimp(d, cr, 3 + cr.peak * 0.4, false);
+      case "stumble":
+        this.stepCrashStumble(d, cr, c);
         break;
-      }
-      case "tumble": {
-        const b = cr.body!;
-        b.car = null;
-        if (cr.carT > 0 && cr.hit.car) {
-          cr.carT -= dt;
-          if (cr.hit.car(cr.proxy)) b.car = cr.proxy;
-          else cr.carT = 0;
-        }
-        b.step(dt, w);
-        if (b.carJx || b.carJz || b.hitGlass || b.hitCar) cr.hit.onCar?.(b.carJx, b.carJz, b.hitGlass, b.hitCar);
-        b.carJx = b.carJz = 0;
-        const onCar = Math.max(b.hitCar, b.hitGlass);
-        if (onCar > 2 && !cr.bonnet) {
-          cr.bonnet = true;
-          this.onSound?.("thump", b.pos.x, b.pos.y, b.pos.z, Math.min(1.1, 0.5 + onCar * 0.06), 0.6);
-          this.onSound?.("clunk", b.pos.x, b.pos.y, b.pos.z, Math.min(0.8, 0.3 + onCar * 0.04), 0.7);
-        }
-        if (b.hitGround > 2.2 && cr.thudT <= 0) {
-          cr.thudT = 0.25;
-          this.onSound?.("thump", b.pos.x, b.pos.y, b.pos.z, Math.min(1, 0.35 + b.hitGround * 0.08), 0.7 + Math.random() * 0.15);
-          this.onPuff?.(b.pos.x, b.pos.z, Math.min(1.5, b.hitGround / 4), b.vel.x, b.vel.z);
-          cr.puffT = 0.1;
-        } else if (b.grounded && cr.puffT <= 0) {
-          const hv = Math.hypot(b.vel.x, b.vel.z);
-          if (hv > 2) {
-            cr.puffT = 0.09;
-            this.onPuff?.(b.pos.x, b.pos.z, Math.min(1, hv / 8), b.vel.x, b.vel.z);
-          }
-        }
-        cr.peak = Math.max(cr.peak, b.hitGround);
-        d.x = b.pos.x;
-        d.z = b.pos.z;
-        d.y = w.heightAt(d.x, d.z);
-        cr.q.copy(b.q);
-        cr.p.copy(b.pos);
-        const air = !b.grounded && !b.onCar;
-        const spin = b.w.length();
-        cr.flail += ((air ? 1 : Math.min(1, spin * 0.25)) - cr.flail) * Math.min(1, dt * 6);
-        cr.foldF = cr.foldH = 0;
-        cr.head = Math.sin(c.time * 9 + cr.seed) * 0.5 * cr.flail;
-        if (b.restT > 0.35 || cr.t > 9 || (b.restT > 0.1 && cr.t > 6)) {
-          cr.phase = "stun";
-          cr.t = 0;
-          cr.dur = clamp(2.5 + cr.peak * 0.25, 2.5, 6) * (0.8 + Math.random() * 0.4);
-          cr.body = null;
-          cr.q0.copy(cr.q);
-          cr.h0 = cr.p.y - d.y;
-        }
+      case "tumble":
+        this.stepCrashTumble(d, cr, c);
         break;
-      }
-      case "stun": {
-        const up = Y.set(0, 1, 0).applyQuaternion(cr.q).y;
-        const side = Math.abs(up) < 0.6;
-        cr.flail = 0;
-        cr.foldF = cr.foldH = side ? 0.15 : 1;
-        const kick = Math.max(0, Math.sin(c.time * 2.3 + cr.seed) - 0.85) * 4;
-        cr.foldH = Math.min(1, cr.foldH + kick * 0.3);
-        cr.head = d.dead ? -0.35 : -0.3 + smooth(cr.dur - 1.2, cr.dur, cr.t) * 0.6;
-        if (d.dead) cr.foldH = side ? 0.15 : 1;
-        d.phase += dt * 0.5;
-        if (cr.t >= cr.dur && !d.dead) {
-          cr.phase = "rise";
-          cr.t = 0;
-          cr.dur = 1.9;
-          cr.q0.copy(cr.q);
-          cr.h0 = cr.p.y - d.y;
-          V.set(0, 0, -1).applyQuaternion(cr.q);
-          cr.yawT = Math.hypot(V.x, V.z) > 0.25 ? Math.atan2(-V.x, -V.z) : d.yaw;
-        }
+      case "stun":
+        this.stepCrashStun(d, cr, c);
         break;
-      }
-      case "rise": {
-        const u = cr.t / cr.dur;
-        const u1 = smooth(0, 0.45, u),
-          u2 = smooth(0.45, 1, u);
-        Q.setFromEuler(E.set(0.35 * Math.sin(Math.PI * u2), cr.yawT, 0, "YXZ"));
-        if (u2 > 0) cr.q.copy(Q);
-        else cr.q.copy(cr.q0).slerp(Q, u1);
-        const g = w.heightAt(d.x, d.z);
-        const hS = 0.5 * s,
-          hU = COM_H * s;
-        const hh = u2 > 0 ? hS + (hU - hS) * u2 : cr.h0 + (hS - cr.h0) * u1;
-        cr.p.set(d.x, g + hh, d.z);
-        cr.foldF = 1 - smooth(0.45, 0.75, u);
-        cr.foldH = 1 - smooth(0.65, 1, u);
-        cr.flail = 0;
-        cr.head = -0.3 + u * 0.3;
-        d.y = g;
-        if (u >= 1) {
-          d.yaw = cr.yawT;
-          if (Math.random() < 0.6) this.onSay?.(SNORT[Math.floor(Math.random() * SNORT.length)], d.x, d.y + 2.1 * s, d.z);
-          this.startLimp(d, cr, 5 + Math.random() * 3, true);
-        }
+      case "rise":
+        this.stepCrashRise(d, cr, c);
         break;
-      }
-      case "limp": {
-        const ux = cr.hit.ux,
-          uz = cr.hit.uz;
-        const lat = (d.x - cr.fromX) * -uz + (d.z - cr.fromZ) * ux;
-        const sg = Math.abs(lat) > 0.3 ? Math.sign(lat) : cr.seed > 3.14 ? 1 : -1;
-        const px = d.x - c.px,
-          pz = d.z - c.pz;
-        const pd = Math.hypot(px, pz);
-        const foot = c.pmode !== "drive" && pd < 12 ? 1 : 0;
-        let tx = -uz * sg + ux * 0.6 + foot * (px / (pd || 1)),
-          tz = ux * sg + uz * 0.6 + foot * (pz / (pd || 1));
-        if (Math.hypot(tx, tz) < 1e-3) (tx = -Math.sin(d.yaw)), (tz = -Math.cos(d.yaw));
-        d.yaw += angDiff(d.yaw, Math.atan2(-tx, -tz)) * Math.min(1, dt * 2.5);
-        const k = cr.t / cr.dur;
-        d.v = (cr.vx || 3.6) * (1 - 0.6 * smooth(0.5, 1, k));
-        d.walking = true;
-        P.set(d.x - Math.sin(d.yaw) * d.v * dt, 0, d.z - Math.cos(d.yaw) * d.v * dt);
-        w.collide(P, 0.6 * s);
-        if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
-        d.y = w.heightAt(d.x, d.z);
-        d.phase += strideHz(d.v) * TAU * dt;
-        d.graze = Math.max(0, d.graze - dt);
-        if (cr.t >= cr.dur) {
-          d.crash = null;
-          d.t = 1;
-          d.walking = false;
-          d.v = 0;
-        }
+      case "limp":
+        this.stepCrashLimp(d, cr, c);
         break;
-      }
     }
     const tr = this.crashStats;
     tr.last = {
@@ -999,6 +846,204 @@ export class Reindeer {
       up: Y.set(0, 1, 0).applyQuaternion(cr.q).y,
       v: cr.body ? cr.body.vel.length() : d.v,
     };
+  }
+
+  private stepCrashStumble(d: Deer, cr: DeerCrash, c: Ctx): void {
+    const dt = c.dt;
+    const s = d.scale;
+    const w = this.world;
+    let v = Math.hypot(cr.vx, cr.vz);
+    if (v > 1e-3) {
+      const nv = Math.max(0, v - 5.5 * dt);
+      cr.vx *= nv / v;
+      cr.vz *= nv / v;
+    }
+    const ux = cr.hit.ux,
+      uz = cr.hit.uz;
+    const lat = (d.x - cr.fromX) * -uz + (d.z - cr.fromZ) * ux;
+    const sg = Math.abs(lat) > 0.05 ? Math.sign(lat) : cr.seed > 3.14 ? 1 : -1;
+    const vlat = cr.vx * -uz + cr.vz * ux;
+    if (cr.t > 0.25 && vlat * sg < 3) {
+      cr.vx += -uz * sg * 6 * dt;
+      cr.vz += ux * sg * 6 * dt;
+    }
+    if (cr.carT > 0 && cr.hit.car) {
+      cr.carT -= dt;
+      const o = cr.proxy;
+      if (cr.hit.car(o)) {
+        const fx = -Math.sin(o.yaw),
+          fz = -Math.cos(o.yaw);
+        const ddx = d.x - o.x,
+          ddz = d.z - o.z;
+        const a = ddx * fx + ddz * fz,
+          sd = ddx * -fz + ddz * fx;
+        const front = o.len / 2 + 0.35 * s;
+        if (a > 0 && a < front && Math.abs(sd) < o.wid / 2 + 0.2) {
+          d.x += fx * (front - a);
+          d.z += fz * (front - a);
+          const cv = o.vx * fx + o.vz * fz,
+            dv = cr.vx * fx + cr.vz * fz;
+          if (dv < cv) {
+            const k = cv - dv;
+            cr.vx += fx * k;
+            cr.vz += fz * k;
+            const m = 120 * s * s * s;
+            cr.hit.onCar?.(-fx * k * m, -fz * k * m, 0, k);
+          }
+        }
+      } else cr.carT = 0;
+    }
+    v = Math.hypot(cr.vx, cr.vz);
+    P.set(d.x + cr.vx * dt, 0, d.z + cr.vz * dt);
+    if (w.collide(P, 0.5 * s)) (cr.vx *= 0.3), (cr.vz *= 0.3);
+    if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
+    d.y = w.heightAt(d.x, d.z);
+    cr.p.set(d.x, d.y + COM_H * s, d.z);
+    d.phase += dt * 14;
+    d.v = Math.max(1, v);
+    if (cr.puffT <= 0 && v > 1.2) {
+      cr.puffT = 0.12;
+      this.onPuff?.(d.x, d.z, Math.min(0.8, v / 6), cr.vx, cr.vz);
+    }
+    if (cr.t > cr.dur + 0.4 || (cr.t > cr.dur && v < 0.6)) this.startLimp(d, cr, 3 + cr.peak * 0.4, false);
+    return;
+  }
+
+  private stepCrashTumble(d: Deer, cr: DeerCrash, c: Ctx): void {
+    const dt = c.dt;
+    const w = this.world;
+    const b = cr.body!;
+    b.car = null;
+    if (cr.carT > 0 && cr.hit.car) {
+      cr.carT -= dt;
+      if (cr.hit.car(cr.proxy)) b.car = cr.proxy;
+      else cr.carT = 0;
+    }
+    b.step(dt, w);
+    if (b.carJx || b.carJz || b.hitGlass || b.hitCar) cr.hit.onCar?.(b.carJx, b.carJz, b.hitGlass, b.hitCar);
+    b.carJx = b.carJz = 0;
+    const onCar = Math.max(b.hitCar, b.hitGlass);
+    if (onCar > 2 && !cr.bonnet) {
+      cr.bonnet = true;
+      this.onSound?.("thump", b.pos.x, b.pos.y, b.pos.z, Math.min(1.1, 0.5 + onCar * 0.06), 0.6);
+      this.onSound?.("clunk", b.pos.x, b.pos.y, b.pos.z, Math.min(0.8, 0.3 + onCar * 0.04), 0.7);
+    }
+    if (b.hitGround > 2.2 && cr.thudT <= 0) {
+      cr.thudT = 0.25;
+      this.onSound?.("thump", b.pos.x, b.pos.y, b.pos.z, Math.min(1, 0.35 + b.hitGround * 0.08), 0.7 + Math.random() * 0.15);
+      this.onPuff?.(b.pos.x, b.pos.z, Math.min(1.5, b.hitGround / 4), b.vel.x, b.vel.z);
+      cr.puffT = 0.1;
+    } else if (b.grounded && cr.puffT <= 0) {
+      const hv = Math.hypot(b.vel.x, b.vel.z);
+      if (hv > 2) {
+        cr.puffT = 0.09;
+        this.onPuff?.(b.pos.x, b.pos.z, Math.min(1, hv / 8), b.vel.x, b.vel.z);
+      }
+    }
+    cr.peak = Math.max(cr.peak, b.hitGround);
+    d.x = b.pos.x;
+    d.z = b.pos.z;
+    d.y = w.heightAt(d.x, d.z);
+    cr.q.copy(b.q);
+    cr.p.copy(b.pos);
+    const air = !b.grounded && !b.onCar;
+    const spin = b.w.length();
+    cr.flail += ((air ? 1 : Math.min(1, spin * 0.25)) - cr.flail) * Math.min(1, dt * 6);
+    cr.foldF = cr.foldH = 0;
+    cr.head = Math.sin(c.time * 9 + cr.seed) * 0.5 * cr.flail;
+    if (b.restT > 0.35 || cr.t > 9 || (b.restT > 0.1 && cr.t > 6)) {
+      cr.phase = "stun";
+      cr.t = 0;
+      cr.dur = clamp(2.5 + cr.peak * 0.25, 2.5, 6) * (0.8 + Math.random() * 0.4);
+      cr.body = null;
+      cr.q0.copy(cr.q);
+      cr.h0 = cr.p.y - d.y;
+    }
+    return;
+  }
+
+  private stepCrashStun(d: Deer, cr: DeerCrash, c: Ctx): void {
+    const dt = c.dt;
+    const up = Y.set(0, 1, 0).applyQuaternion(cr.q).y;
+    const side = Math.abs(up) < 0.6;
+    cr.flail = 0;
+    cr.foldF = cr.foldH = side ? 0.15 : 1;
+    const kick = Math.max(0, Math.sin(c.time * 2.3 + cr.seed) - 0.85) * 4;
+    cr.foldH = Math.min(1, cr.foldH + kick * 0.3);
+    cr.head = d.dead ? -0.35 : -0.3 + smooth(cr.dur - 1.2, cr.dur, cr.t) * 0.6;
+    if (d.dead) cr.foldH = side ? 0.15 : 1;
+    d.phase += dt * 0.5;
+    if (cr.t >= cr.dur && !d.dead) {
+      cr.phase = "rise";
+      cr.t = 0;
+      cr.dur = 1.9;
+      cr.q0.copy(cr.q);
+      cr.h0 = cr.p.y - d.y;
+      V.set(0, 0, -1).applyQuaternion(cr.q);
+      cr.yawT = Math.hypot(V.x, V.z) > 0.25 ? Math.atan2(-V.x, -V.z) : d.yaw;
+    }
+    return;
+  }
+
+  private stepCrashRise(d: Deer, cr: DeerCrash, c: Ctx): void {
+    const s = d.scale;
+    const w = this.world;
+    const u = cr.t / cr.dur;
+    const u1 = smooth(0, 0.45, u),
+      u2 = smooth(0.45, 1, u);
+    Q.setFromEuler(E.set(0.35 * Math.sin(Math.PI * u2), cr.yawT, 0, "YXZ"));
+    if (u2 > 0) cr.q.copy(Q);
+    else cr.q.copy(cr.q0).slerp(Q, u1);
+    const g = w.heightAt(d.x, d.z);
+    const hS = 0.5 * s,
+      hU = COM_H * s;
+    const hh = u2 > 0 ? hS + (hU - hS) * u2 : cr.h0 + (hS - cr.h0) * u1;
+    cr.p.set(d.x, g + hh, d.z);
+    cr.foldF = 1 - smooth(0.45, 0.75, u);
+    cr.foldH = 1 - smooth(0.65, 1, u);
+    cr.flail = 0;
+    cr.head = -0.3 + u * 0.3;
+    d.y = g;
+    if (u >= 1) {
+      d.yaw = cr.yawT;
+      if (Math.random() < 0.6) this.onSay?.(SNORT[Math.floor(Math.random() * SNORT.length)], d.x, d.y + 2.1 * s, d.z);
+      this.startLimp(d, cr, 5 + Math.random() * 3, true);
+    }
+    return;
+  }
+
+  private stepCrashLimp(d: Deer, cr: DeerCrash, c: Ctx): void {
+    const dt = c.dt;
+    const s = d.scale;
+    const w = this.world;
+    const ux = cr.hit.ux,
+      uz = cr.hit.uz;
+    const lat = (d.x - cr.fromX) * -uz + (d.z - cr.fromZ) * ux;
+    const sg = Math.abs(lat) > 0.3 ? Math.sign(lat) : cr.seed > 3.14 ? 1 : -1;
+    const px = d.x - c.px,
+      pz = d.z - c.pz;
+    const pd = Math.hypot(px, pz);
+    const foot = c.pmode !== "drive" && pd < 12 ? 1 : 0;
+    let tx = -uz * sg + ux * 0.6 + foot * (px / (pd || 1)),
+      tz = ux * sg + uz * 0.6 + foot * (pz / (pd || 1));
+    if (Math.hypot(tx, tz) < 1e-3) (tx = -Math.sin(d.yaw)), (tz = -Math.cos(d.yaw));
+    d.yaw += angDiff(d.yaw, Math.atan2(-tx, -tz)) * Math.min(1, dt * 2.5);
+    const k = cr.t / cr.dur;
+    d.v = (cr.vx || 3.6) * (1 - 0.6 * smooth(0.5, 1, k));
+    d.walking = true;
+    P.set(d.x - Math.sin(d.yaw) * d.v * dt, 0, d.z - Math.cos(d.yaw) * d.v * dt);
+    w.collide(P, 0.6 * s);
+    if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
+    d.y = w.heightAt(d.x, d.z);
+    d.phase += strideHz(d.v) * TAU * dt;
+    d.graze = Math.max(0, d.graze - dt);
+    if (cr.t >= cr.dur) {
+      d.crash = null;
+      d.t = 1;
+      d.walking = false;
+      d.v = 0;
+    }
+    return;
   }
 
   private startLimp(d: Deer, cr: DeerCrash, dur: number, limp: boolean): void {

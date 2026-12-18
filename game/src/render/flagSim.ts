@@ -275,13 +275,25 @@ export class Cloth {
   }
 
   step(a: number, wx: number, wz: number, gust: number, psi: number, ground: number, cap: number[] | null, pole: number[] | null): void {
-    const { p, q, f, inv, nu, nv, n } = this;
+    this.pinEdge(a);
+    const S = Math.hypot(wx, wz);
+    this.applyWind(S, wx, wz, gust, psi);
+    this.integrate(S);
+    this.solveSprings();
+    this.constrain(ground, cap, pole);
+  }
+
+  private pinEdge(a: number): void {
+    const { p, q, nu, nv } = this;
     for (let j = 0; j < nv; j++) {
       const k = j * nu;
       for (let c = 0; c < 3; c++) p[k * 3 + c] = q[k * 3 + c] = this.pin0[j * 3 + c] + (this.pin1[j * 3 + c] - this.pin0[j * 3 + c]) * a;
     }
+  }
+
+  private applyWind(S: number, wx: number, wz: number, gust: number, psi: number): void {
+    const { p, q, f, inv, nu, nv } = this;
     f.fill(0);
-    const S = Math.hypot(wx, wz);
     const dx = S > 1e-4 ? wx / S : 1,
       dz = S > 1e-4 ? wz / S : 0;
     const Sg = S * gust;
@@ -350,6 +362,10 @@ export class Cloth {
           f[c3 + 2] += Fz;
         }
       }
+  }
+
+  private integrate(S: number): void {
+    const { p, q, f, inv, n } = this;
     const damp = CLOTH_TUNE.damp || 0.99 + 0.006 * Math.min(1, (S * S) / 4),
       h2 = H * H;
     for (let k = 0; k < n; k++) {
@@ -363,6 +379,10 @@ export class Cloth {
         q[i3 + c] = x;
       }
     }
+  }
+
+  private solveSprings(): void {
+    const { p, inv, n } = this;
     const { cA, cB, cL, cK, cT, dp, cnt } = this;
     for (let it = 0; it < CLOTH_TUNE.iters; it++) {
       dp.fill(0);
@@ -401,6 +421,10 @@ export class Cloth {
         p[i3 + 2] += dp[i3 + 2] * sc;
       }
     }
+  }
+
+  private constrain(ground: number, cap: number[] | null, pole: number[] | null): void {
+    const { p, inv, nu, nv, n } = this;
     for (let k = 0; k < n; k++) {
       if (inv[k] === 0) continue;
       const i3 = k * 3;
@@ -582,23 +606,58 @@ export function updateFlagSims(dt: number, cam: THREE.Camera, outdoors: boolean)
   simMs += (performance.now() - t0 - simMs) * 0.05;
 }
 let simMs = 0;
-function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): void {
-  frameNo++;
-  updateFlagUniforms();
-  const now = performance.now() / 1000;
-  const real = lastReal < 0 ? 0 : now - lastReal;
-  lastReal = now;
-  const stalled = real > 0.25;
-  dt = Math.min(Math.max(dt, 0), 0.1);
-  cam.getWorldPosition(_cam);
-  cam.getWorldDirection(_fwd);
-  const [maxPole, maxCarried, enter] = budget();
-  for (const sm of mats.values())
-    if (sm.src) {
-      sm.mat.color.copy(sm.src.color);
-      sm.mat.emissiveIntensity = sm.src.emissiveIntensity;
-    }
+function addPoleSlot(i: number): void {
+  const d = poleFlags[i];
+  const c = newPoleCloth(d);
+  if (!c) return;
+  const Ph = worldPhase(d.L).value;
+  const ph = worldFlagPh(d.x, d.z);
+  c.reset((k, out) => {
+    flagClothCPU(c.u[k], c.v[k], d.L, ph, Ph, out);
+    out.x += d.x;
+    out.y += d.y;
+    out.z += d.z;
+  });
+  polePins(c, d, c.pin1);
+  const s: Slot = { cloth: c, key: i, hide: -1, lastSeen: frameNo };
+  slots.push(s);
+  slotOf.set(i, s);
+  flagSimGroup.add(c.mesh);
+  if (c.halyard) flagSimGroup.add(c.halyard);
+}
 
+function addCarriedSlot(key: number): void {
+  const cr = carried.get(key - CARRIED_KEY)!;
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide });
+  const l = cr.color.r * 0.299 + cr.color.g * 0.587 + cr.color.b * 0.114;
+  mat.color.setRGB((l + (cr.color.r - l) * 0.9) * 0.96, (l + (cr.color.g - l) * 0.9) * 0.96, (l + (cr.color.b - l) * 0.9) * 0.96);
+  const c = new Cloth(8, 5, 0.48, 0.32, 0.01, 0, 0.15, null, mat, { kind: "carried", key: cr.key });
+  c.ph = (cr.key * 7.31) % 1;
+  carriedPins(c, cr.m, c.pin1);
+  const fly = new THREE.Vector3(0, 0, 1).transformDirection(cr.m);
+  c.reset((k, out) => {
+    const j = Math.floor(k / c.nu),
+      r = c.tL[k] * 0.7;
+    out.set(c.pin1[j * 3] + fly.x * r, c.pin1[j * 3 + 1] - r, c.pin1[j * 3 + 2] + fly.z * r);
+  });
+  const s: Slot = { cloth: c, key, hide: -1, lastSeen: frameNo };
+  slots.push(s);
+  slotOf.set(key, s);
+  flagSimGroup.add(c.mesh);
+}
+
+function updateHideUniforms(): void {
+  const hide = flagUniforms.uFlagHide.value;
+  let h = 0;
+  for (const s of slots)
+    if (s.key < CARRIED_KEY && h < FLAG_HIDE_MAX) {
+      const d = poleFlags[s.key];
+      hide[h++].set(d.x, d.y, d.z, 1);
+    }
+  for (; h < FLAG_HIDE_MAX; h++) hide[h].w = 0;
+}
+
+function updateRanking(dt: number, cam: THREE.Camera, outdoors: boolean, maxPole: number, maxCarried: number, enter: number): void {
   rankT -= dt;
   if (rankT <= 0 || !outdoors) {
     rankT = 0.25;
@@ -618,23 +677,7 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
     for (const s of [...slots]) if (s.key < CARRIED_KEY && !keep.has(s.key)) release(s);
     for (const i of keep) {
       if (slotOf.has(i)) continue;
-      const d = poleFlags[i];
-      const c = newPoleCloth(d);
-      if (!c) continue;
-      const Ph = worldPhase(d.L).value;
-      const ph = worldFlagPh(d.x, d.z);
-      c.reset((k, out) => {
-        flagClothCPU(c.u[k], c.v[k], d.L, ph, Ph, out);
-        out.x += d.x;
-        out.y += d.y;
-        out.z += d.z;
-      });
-      polePins(c, d, c.pin1);
-      const s: Slot = { cloth: c, key: i, hide: -1, lastSeen: frameNo };
-      slots.push(s);
-      slotOf.set(i, s);
-      flagSimGroup.add(c.mesh);
-      if (c.halyard) flagSimGroup.add(c.halyard);
+      addPoleSlot(i);
     }
     for (const [k, c] of carried)
       if (c.seen < frameNo - 600) {
@@ -653,107 +696,106 @@ function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): 
     for (const s of [...slots]) if (s.key >= CARRIED_KEY && !keepC.has(s.key)) release(s);
     for (const key of keepC) {
       if (slotOf.has(key)) continue;
-      const cr = carried.get(key - CARRIED_KEY)!;
-      const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide });
-      const l = cr.color.r * 0.299 + cr.color.g * 0.587 + cr.color.b * 0.114;
-      mat.color.setRGB((l + (cr.color.r - l) * 0.9) * 0.96, (l + (cr.color.g - l) * 0.9) * 0.96, (l + (cr.color.b - l) * 0.9) * 0.96);
-      const c = new Cloth(8, 5, 0.48, 0.32, 0.01, 0, 0.15, null, mat, { kind: "carried", key: cr.key });
-      c.ph = (cr.key * 7.31) % 1;
-      carriedPins(c, cr.m, c.pin1);
-      const fly = new THREE.Vector3(0, 0, 1).transformDirection(cr.m);
-      c.reset((k, out) => {
-        const j = Math.floor(k / c.nu),
-          r = c.tL[k] * 0.7;
-        out.set(c.pin1[j * 3] + fly.x * r, c.pin1[j * 3 + 1] - r, c.pin1[j * 3 + 2] + fly.z * r);
-      });
-      const s: Slot = { cloth: c, key, hide: -1, lastSeen: frameNo };
-      slots.push(s);
-      slotOf.set(key, s);
-      flagSimGroup.add(c.mesh);
+      addCarriedSlot(key);
     }
-    const hide = flagUniforms.uFlagHide.value;
-    let h = 0;
-    for (const s of slots)
-      if (s.key < CARRIED_KEY && h < FLAG_HIDE_MAX) {
-        const d = poleFlags[s.key];
-        hide[h++].set(d.x, d.y, d.z, 1);
-      }
-    for (; h < FLAG_HIDE_MAX; h++) hide[h].w = 0;
+    updateHideUniforms();
   }
+}
+
+function stepSlot(s: Slot, dt: number, now: number, stalled: boolean, w: ReturnType<typeof sampleWind>): void {
+  const c = s.cloth;
+  let ground = -1e9,
+    cap: number[] | null = null,
+    pole: number[] | null = null;
+  c.pin0.set(c.pin1);
+  if (c.body.kind === "pole") {
+    const d = c.body.def!;
+    pole = c.poles;
+    ground = d.base + 0.05;
+    const k1 = 1 + 3 * c.nu;
+    const want = Math.atan2(c.p[k1 * 3 + 2] - d.z, c.p[k1 * 3] - d.x);
+    let da = want - c.theta;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    // the ring only turns when the cloth pulls on it (wind): a limp flag must not drag it round and round
+    const pull = Math.min(1, (w.speed * w.speed) / 4);
+    c.theta += Math.max(-4 * dt, Math.min(4 * dt, da * Math.min(1, dt * 6) * pull));
+    polePins(c, d, c.pin1);
+  } else {
+    const cr = carried.get(s.key - CARRIED_KEY);
+    if (!cr || cr.seen < frameNo - 2) {
+      release(s);
+      return;
+    }
+    carriedPins(c, cr.m, c.pin1);
+    _v.set(0, -0.6, 0).applyMatrix4(cr.m);
+    pole = [_v.x, _v.z, 0.02, _v.y + 0.75];
+    cap = [cr.cx, cr.cz, cr.cy + 0.3, cr.cy + 1.55, 0.3];
+    ground = cr.cy + 0.03;
+    const jump = Math.hypot(c.pin1[0] - c.pin0[0], c.pin1[2] - c.pin0[2]);
+    if (jump > 3) {
+      for (let k = 0; k < c.n; k++) {
+        const j = Math.floor(k / c.nu);
+        for (let a = 0; a < 3; a++) c.p[k * 3 + a] += c.pin1[j * 3 + a] - c.pin0[j * 3 + a];
+      }
+      c.settle();
+      c.pin0.set(c.pin1);
+    }
+  }
+  if (stalled) {
+    c.settle();
+    c.pin0.set(c.pin1);
+    c.acc = 0;
+  }
+  c.acc += dt;
+  let nsub = Math.floor(c.acc / H);
+  if (nsub > MAX_SUB) {
+    nsub = MAX_SUB;
+    c.acc = H * 0.999;
+  } else c.acc -= nsub * H;
+  for (let i = 0; i < nsub; i++) {
+    c.t += H;
+    const gust = gustAt(now - (nsub - 1 - i) * H, c.ph, w.gusty);
+    // a breath of air even when "still" (slow, mostly under 0.3 m/s): limp flags sway a little, never vibrate
+    const b = 0.35 * noise1(now * 0.05 + c.ph * 31) ** 2;
+    const ba = noise1(now * 0.03 + c.ph * 11) * 6.28;
+    c.step(nsub > 0 ? (i + 1) / nsub : 1, w.dx * w.speed + Math.cos(ba) * b, w.dz * w.speed + Math.sin(ba) * b, gust, psi, ground, cap, pole);
+  }
+  c.draw(Math.min(1, c.acc / H));
+  if (c.halyard && c.body.kind === "pole") {
+    const d = c.body.def!;
+    const hx = d.x + Math.cos(c.theta) * (d.poleR + 0.01),
+      hz = d.z + Math.sin(c.theta) * (d.poleR + 0.01);
+    const y0 = d.base + 1.3,
+      y1 = d.top - 0.05;
+    c.halyard.matrix.makeScale(1, y1 - y0, 1).setPosition(hx, (y0 + y1) / 2, hz);
+    c.halyard.matrixWorldNeedsUpdate = true;
+  }
+}
+
+function updateFlagSimsInner(dt: number, cam: THREE.Camera, outdoors: boolean): void {
+  frameNo++;
+  updateFlagUniforms();
+  const now = performance.now() / 1000;
+  const real = lastReal < 0 ? 0 : now - lastReal;
+  lastReal = now;
+  const stalled = real > 0.25;
+  dt = Math.min(Math.max(dt, 0), 0.1);
+  cam.getWorldPosition(_cam);
+  cam.getWorldDirection(_fwd);
+  const [maxPole, maxCarried, enter] = budget();
+  for (const sm of mats.values())
+    if (sm.src) {
+      sm.mat.color.copy(sm.src.color);
+      sm.mat.emissiveIntensity = sm.src.emissiveIntensity;
+    }
+
+  updateRanking(dt, cam, outdoors, maxPole, maxCarried, enter);
   if (!slots.length) return;
 
   const w = sampleWind();
   const steps0 = dt;
   psi = (psi + steps0 * (0.6 + 1.6 * w.speed)) % (Math.PI * 2000);
-  for (const s of [...slots]) {
-    const c = s.cloth;
-    let ground = -1e9,
-      cap: number[] | null = null,
-      pole: number[] | null = null;
-    c.pin0.set(c.pin1);
-    if (c.body.kind === "pole") {
-      const d = c.body.def!;
-      pole = c.poles;
-      ground = d.base + 0.05;
-      const k1 = 1 + 3 * c.nu;
-      const want = Math.atan2(c.p[k1 * 3 + 2] - d.z, c.p[k1 * 3] - d.x);
-      let da = want - c.theta;
-      da = Math.atan2(Math.sin(da), Math.cos(da));
-      // the ring only turns when the cloth pulls on it (wind): a limp flag must not drag it round and round
-      const pull = Math.min(1, (w.speed * w.speed) / 4);
-      c.theta += Math.max(-4 * dt, Math.min(4 * dt, da * Math.min(1, dt * 6) * pull));
-      polePins(c, d, c.pin1);
-    } else {
-      const cr = carried.get(s.key - CARRIED_KEY);
-      if (!cr || cr.seen < frameNo - 2) {
-        release(s);
-        continue;
-      }
-      carriedPins(c, cr.m, c.pin1);
-      _v.set(0, -0.6, 0).applyMatrix4(cr.m);
-      pole = [_v.x, _v.z, 0.02, _v.y + 0.75];
-      cap = [cr.cx, cr.cz, cr.cy + 0.3, cr.cy + 1.55, 0.3];
-      ground = cr.cy + 0.03;
-      const jump = Math.hypot(c.pin1[0] - c.pin0[0], c.pin1[2] - c.pin0[2]);
-      if (jump > 3) {
-        for (let k = 0; k < c.n; k++) {
-          const j = Math.floor(k / c.nu);
-          for (let a = 0; a < 3; a++) c.p[k * 3 + a] += c.pin1[j * 3 + a] - c.pin0[j * 3 + a];
-        }
-        c.settle();
-        c.pin0.set(c.pin1);
-      }
-    }
-    if (stalled) {
-      c.settle();
-      c.pin0.set(c.pin1);
-      c.acc = 0;
-    }
-    c.acc += dt;
-    let nsub = Math.floor(c.acc / H);
-    if (nsub > MAX_SUB) {
-      nsub = MAX_SUB;
-      c.acc = H * 0.999;
-    } else c.acc -= nsub * H;
-    for (let i = 0; i < nsub; i++) {
-      c.t += H;
-      const gust = gustAt(now - (nsub - 1 - i) * H, c.ph, w.gusty);
-      // a breath of air even when "still" (slow, mostly under 0.3 m/s): limp flags sway a little, never vibrate
-      const b = 0.35 * noise1(now * 0.05 + c.ph * 31) ** 2;
-      const ba = noise1(now * 0.03 + c.ph * 11) * 6.28;
-      c.step(nsub > 0 ? (i + 1) / nsub : 1, w.dx * w.speed + Math.cos(ba) * b, w.dz * w.speed + Math.sin(ba) * b, gust, psi, ground, cap, pole);
-    }
-    c.draw(Math.min(1, c.acc / H));
-    if (c.halyard && c.body.kind === "pole") {
-      const d = c.body.def!;
-      const hx = d.x + Math.cos(c.theta) * (d.poleR + 0.01),
-        hz = d.z + Math.sin(c.theta) * (d.poleR + 0.01);
-      const y0 = d.base + 1.3,
-        y1 = d.top - 0.05;
-      c.halyard.matrix.makeScale(1, y1 - y0, 1).setPosition(hx, (y0 + y1) / 2, hz);
-      c.halyard.matrixWorldNeedsUpdate = true;
-    }
-  }
+  for (const s of [...slots]) stepSlot(s, dt, now, stalled, w);
 }
 
 export function flagSimStats(): { pole: number; carried: number; registered: number; carriers: number; ms: number } {

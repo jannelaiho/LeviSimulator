@@ -506,6 +506,17 @@ export class GameAudio {
       villageIn,
     };
 
+    this.buildMusicSlots();
+    this.buildVehicleWaves();
+    this.buildVehicleVoices(white);
+  }
+
+  private buildMusicSlots(): void {
+    const e = this.e!;
+    const c = e.ctx;
+    const S = (p: AudioParam, tc = 0.12) => new Smooth(c, p, tc);
+    const g0 = (to: AudioNode) => e.gain(0, to);
+
     this.congaM = new CongaMusic(e, this.bank!);
     this.congaM.hey = (x, y, z, delay, gain) => void this.play("congaHey", { x, y, z }, { gain, delay, pitch: 0.95 + Math.random() * 0.1 });
     for (let i = 0; i < 2; i++) {
@@ -529,7 +540,10 @@ export class GameAudio {
       player.onEnd = (song, t) => this.songEnded(slot, song, t);
       this.music.push(slot);
     }
+  }
 
+  private buildVehicleWaves(): void {
+    const c = this.e!.ctx;
     const wave = (amps: number[]) => {
       const re = new Float32Array(amps.length + 1),
         im = new Float32Array(amps.length + 1);
@@ -541,6 +555,13 @@ export class GameAudio {
       diesel: wave([0.8, 0.9, 0.7, 0.75, 0.5, 0.55, 0.4, 0.4, 0.3, 0.3, 0.22, 0.22, 0.15, 0.15]),
       twostroke: wave([1, 0.25, 0.75, 0.2, 0.55, 0.18, 0.4, 0.15, 0.3, 0.12, 0.22, 0.1, 0.16]),
     };
+  }
+
+  private buildVehicleVoices(white: GainNode): void {
+    const e = this.e!;
+    const c = e.ctx;
+    const S = (p: AudioParam, tc = 0.12) => new Smooth(c, p, tc);
+    const g0 = (to: AudioNode) => e.gain(0, to);
     for (let i = 0; i < 3; i++) {
       const pan = e.panner(0, 0, 0, 6, 1, 2000);
       pan.connect(e.sfx);
@@ -624,14 +645,59 @@ export class GameAudio {
     if (this.worldRef !== world) this.cacheWorld(world);
     dt = Math.min(dt, 0.1);
     this.clock += dt;
-    const L = this.L;
     const p = state.player;
-    const st = state.stats;
     const hour = (state.time % 1440) / 60;
     const night = hour >= 19 || hour < 7;
     const inside = p.mode === "inside" || !!state.interior;
     const mode = p.mode;
 
+    const blackFade = this.listenAndDuck(camera, info, state);
+
+    this.drunkFx(dt, state, blackFade);
+
+    this.uiSounds(info);
+    this.statEvents(state, inside);
+
+    if (!info.playing) {
+      this.updateMs = performance.now() - t0;
+      return;
+    }
+
+    this.warmT -= dt;
+    if (this.warmT <= 0 && this.bank) this.warmT = this.bank.warm() ? 0.12 : 1e9;
+
+    this.slowT -= dt;
+    if (this.slowT <= 0) {
+      this.slowT = 0.1;
+      this.slowScan(p.x, p.z, info.npcs);
+    }
+
+    const lt = p.liftId ? this.liftType.get(p.liftId) : undefined;
+    this.windBeds(p, inside, hour, lt);
+
+    this.playerSounds(dt, state, inside, lt);
+
+    this.venueSounds(dt, state, inside, hour, night);
+    this.congaM?.update(dt, this.cam);
+    if (this.radio) {
+      try {
+        this.radio.update(dt, state, world, inside, hour);
+      } catch (err) {
+        console.warn("[radio]", err);
+      }
+    }
+
+    this.liftSounds(dt, state, lt);
+
+    this.trafficSounds(dt, state, info.npcs);
+    this.ambientOneShots(dt, p, mode, inside, hour, night);
+
+    this.lastMode = mode;
+    this.updateMs = performance.now() - t0;
+  }
+
+  private listenAndDuck(camera: THREE.Camera, info: AudioFrameInfo, state: SimState): number {
+    const e = this.e!;
     const m = camera.matrixWorld.elements;
     this.cam[0] = m[12];
     this.cam[1] = m[13];
@@ -644,7 +710,13 @@ export class GameAudio {
     if (b) blackFade = b.t < 1.5 ? b.t / 1.5 : b.t < 3 ? 1 : Math.max(0, 1 - (b.t - 3) / 1.5);
     duck *= 1 - 0.75 * blackFade;
     e.setDuck(duck, info.playing ? 0.4 : 0.05);
+    return blackFade;
+  }
 
+  private drunkFx(dt: number, state: SimState, blackFade: number): void {
+    const L = this.L;
+    const st = state.stats;
+    const b = state.blackout;
     const intox = st.intox;
     const d = clamp01((intox - 15) / 70);
     const hang = intox < 20 ? clamp01((st.hangover - 25) / 60) : 0;
@@ -668,29 +740,15 @@ export class GameAudio {
         });
       }
     }
+  }
 
-    this.uiSounds(info);
-    this.statEvents(state, inside);
-
-    if (!info.playing) {
-      this.updateMs = performance.now() - t0;
-      return;
-    }
-
-    this.warmT -= dt;
-    if (this.warmT <= 0 && this.bank) this.warmT = this.bank.warm() ? 0.12 : 1e9;
-
-    this.slowT -= dt;
-    if (this.slowT <= 0) {
-      this.slowT = 0.1;
-      this.slowScan(p.x, p.z, info.npcs);
-    }
-
+  private windBeds(p: SimState["player"], inside: boolean, hour: number, lt: LiftType | undefined): void {
+    const L = this.L;
+    const mode = p.mode;
     const fell = clamp01((p.y - FELL_WIND_FROM) / FELL_WIND_SPAN);
     const gust = 0.5 + 0.5 * Math.sin(this.clock * 0.31) * Math.sin(this.clock * 0.173 + 1) + 0.2 * Math.sin(this.clock * 1.3);
     const spd = mode === "drive" ? 0 : p.speed;
     const onLift = mode === "lift";
-    const lt = p.liftId ? this.liftType.get(p.liftId) : undefined;
     const inCabin = onLift && lt === "gondola";
     const out = inside ? 0.08 : inCabin ? 0.35 : mode === "drive" ? 0.3 : 1;
     const wg = wx.windGain;
@@ -707,22 +765,11 @@ export class GameAudio {
     const v = this.village;
     L.traffic.set((inside ? 0.15 : mode === "drive" ? 0.3 : 1) * 0.06 * v);
     L.village.set(inside ? 0 : 0.09 * v * (hour >= 9 || hour < 2 ? 1 : 0.4));
+  }
 
-    this.playerSounds(dt, state, inside, lt);
-
-    this.venueSounds(dt, state, inside, hour, night);
-    this.congaM?.update(dt, this.cam);
-    if (this.radio) {
-      try {
-        this.radio.update(dt, state, world, inside, hour);
-      } catch (err) {
-        console.warn("[radio]", err);
-      }
-    }
-
-    this.liftSounds(dt, state, lt);
-
-    this.trafficSounds(dt, state, info.npcs);
+  private ambientOneShots(dt: number, p: SimState["player"], mode: SimState["player"]["mode"], inside: boolean, hour: number, night: boolean): void {
+    const L = this.L;
+    const v = this.village;
     if (!inside) {
       const n = this.crowdN;
       L.crowd.set(0.32 * Math.min(1, n / 7) * (night ? 1.2 : 1));
@@ -796,9 +843,6 @@ export class GameAudio {
         }
       }
     }
-
-    this.lastMode = mode;
-    this.updateMs = performance.now() - t0;
   }
 
   private around(p: Vec3Like, a: number, r: number, dy: number): Vec3Like {
@@ -922,7 +966,6 @@ export class GameAudio {
   }
 
   private playerSounds(dt: number, s: SimState, inside: boolean, lt: LiftType | undefined): void {
-    const L = this.L;
     const p = s.player;
     const mode = p.mode;
     const prev = this.lastMode;
@@ -930,43 +973,56 @@ export class GameAudio {
     const kicksled = vehicleKind === "kicksled";
     const leavingKicksled = prev === "drive" && this.lastDriveKind === "kicksled";
 
-    if (prev && prev !== mode) {
-      if (mode === "crashed") {
-        this.play("tumble", null, { gain: 0.9 });
-        this.play("clatter", null, { delay: 0.35, gain: 0.8 });
-        this.play("groan", null, {
-          delay: 1.1,
-          gain: 0.8,
-          pitch: rnd(0.9, 1.15),
-        });
-      }
-      if (mode === "inside" || prev === "inside") {
-        const kind = mode === "inside" ? this.venueById(p.venueId ?? s.interior?.id)?.v.kind : undefined;
-        this.play("door", null, {
-          variant: kind === "shop" || kind === "rental" ? 1 : 0,
-          gain: 0.8,
-        });
-      }
-      if (mode === "lift") {
-        this.play("beep", null, { bus: "ui", gain: 0.7 });
-        if (lt === "gondola") this.play("gondolaDoor", null, { delay: 0.6 });
-        else this.play("clunk", null, { delay: 0.4, gain: 0.8 });
-        this.towerIdx = -1;
-      }
-      if (prev === "lift") {
-        if (this.lastLiftType === "gondola") this.play("gondolaDoor");
-        else this.play("clunk", null, { gain: 0.7 });
-      }
-      if (mode === "drive" && !kicksled) {
-        this.play("door", null, { gain: 0.7 });
-        this.play("engine", null, { delay: 0.5, gain: 0.8 });
-      }
-      if (prev === "drive" && !leavingKicksled) this.play("door", null, { gain: 0.7 });
-    }
+    if (prev && prev !== mode) this.modeChangeSounds(s, lt, prev, kicksled, leavingKicksled);
     if (mode === "drive") this.lastDriveKind = vehicleKind;
     else if (prev === "drive") this.lastDriveKind = null;
     if (mode === "lift") this.lastLiftType = lt;
 
+    this.slideSounds(dt, s, lt, kicksled);
+
+    this.footstepSounds(dt, s, inside);
+  }
+
+  private modeChangeSounds(s: SimState, lt: LiftType | undefined, prev: string, kicksled: boolean, leavingKicksled: boolean): void {
+    const p = s.player;
+    const mode = p.mode;
+    if (mode === "crashed") {
+      this.play("tumble", null, { gain: 0.9 });
+      this.play("clatter", null, { delay: 0.35, gain: 0.8 });
+      this.play("groan", null, {
+        delay: 1.1,
+        gain: 0.8,
+        pitch: rnd(0.9, 1.15),
+      });
+    }
+    if (mode === "inside" || prev === "inside") {
+      const kind = mode === "inside" ? this.venueById(p.venueId ?? s.interior?.id)?.v.kind : undefined;
+      this.play("door", null, {
+        variant: kind === "shop" || kind === "rental" ? 1 : 0,
+        gain: 0.8,
+      });
+    }
+    if (mode === "lift") {
+      this.play("beep", null, { bus: "ui", gain: 0.7 });
+      if (lt === "gondola") this.play("gondolaDoor", null, { delay: 0.6 });
+      else this.play("clunk", null, { delay: 0.4, gain: 0.8 });
+      this.towerIdx = -1;
+    }
+    if (prev === "lift") {
+      if (this.lastLiftType === "gondola") this.play("gondolaDoor");
+      else this.play("clunk", null, { gain: 0.7 });
+    }
+    if (mode === "drive" && !kicksled) {
+      this.play("door", null, { gain: 0.7 });
+      this.play("engine", null, { delay: 0.5, gain: 0.8 });
+    }
+    if (prev === "drive" && !leavingKicksled) this.play("door", null, { gain: 0.7 });
+  }
+
+  private slideSounds(dt: number, s: SimState, lt: LiftType | undefined, kicksled: boolean): void {
+    const L = this.L;
+    const p = s.player;
+    const mode = p.mode;
     const skiing = mode === "ski" || (mode === "lift" && !!lt && lt !== "gondola" && lt !== "chair_lift");
     let hiss = 0,
       hissF = 1500,
@@ -1040,7 +1096,11 @@ export class GameAudio {
     L.scrapeF.set(scrapeF);
     L.chatter.set(chatter);
     L.powder.set(powder);
+  }
 
+  private footstepSounds(dt: number, s: SimState, inside: boolean): void {
+    const p = s.player;
+    const mode = p.mode;
     if (mode === "walk" || (inside && mode === "inside")) {
       const ix = s.interior ? s.interior.x : p.x,
         iz = s.interior ? s.interior.z : p.z;
@@ -1079,6 +1139,7 @@ export class GameAudio {
       }
     } else this.lastStep = Math.floor(p.walkPhase / Math.PI);
   }
+
   private lastLiftType: LiftType | undefined;
   private pisteKey: string | null = null;
   private stepX = 0;
@@ -1122,13 +1183,29 @@ export class GameAudio {
     const wall = this.wall();
     const gig = gigOn(hour);
 
+    const bandOv = !!this.override && !!ins?.arena && gig && BAND_STYLES.test(this.override.style);
+    const fireV = this.pickVenueWants(inside, hour, lx, lz, ins, gig, bandOv);
+
+    this.tickMusicSlots(inside, hour, night, gig, bandOv, lx, lz, m, wall, now);
+
+    if (inside) {
+      this.insideRoomSounds(dt, ins, hour, gig, m);
+      return;
+    }
+    e.setSpace("out");
+    if (fireV) {
+      L.fire.set(0.5);
+      setPos(L.firePan, fireV.x + 2.4, fireV.y - 0.8, fireV.z);
+    } else L.fire.set(0);
+  }
+
+  private pickVenueWants(inside: boolean, hour: number, lx: number, lz: number, ins: VenueEmitter | null, gig: boolean, bandOv: boolean): VenueEmitter | null {
     const want = this.wantKey,
       wantV = this.wantV;
     want[0] = want[1] = "";
     wantV[0] = wantV[1] = null;
     let da = 1e9,
       db = 1e9;
-    const bandOv = !!this.override && !!ins?.arena && gig && BAND_STYLES.test(this.override.style);
     if (inside) {
       if (this.override && !bandOv) want[0] = "jb";
       else if (ins?.pal && !this.radio?.takesVenue(ins.v, hour)) want[0] = ins.v.id;
@@ -1159,7 +1236,23 @@ export class GameAudio {
         db = d2;
       }
     }
+    return fireV;
+  }
 
+  private tickMusicSlots(
+    inside: boolean,
+    hour: number,
+    night: boolean,
+    gig: boolean,
+    bandOv: boolean,
+    lx: number,
+    lz: number,
+    m: number[],
+    wall: number,
+    now: number,
+  ): void {
+    const want = this.wantKey,
+      wantV = this.wantV;
     for (const slot of this.music) if (slot.key && slot.key !== want[0] && slot.key !== want[1]) this.releaseSlot(slot);
     for (let k = 0; k < 2; k++) {
       if (!want[k] || this.music.some((q) => q.key === want[k])) continue;
@@ -1206,63 +1299,59 @@ export class GameAudio {
       slot.lpS.set(170 + 2300 * Math.pow(near, 2.2) + 2500 * door * door);
       setPos(slot.pan, v.x, v.y, v.z);
     }
+  }
 
-    if (inside) {
-      const kind = ins?.v.kind;
-      e.setSpace(ins?.pal?.room ?? (kind === "sauna" ? "small" : "room"));
-      const occ = kind ? (ins?.arena && gig ? 1 : occupancy(kind as InteriorKind, hour)) : 0.5;
-      L.crowd.set((CHATTER[kind ?? "hotel"] ?? 0.1) * (0.25 + occ) * 1.3);
-      L.crowdLP.set(3600);
-      setPos(L.crowdPan, m[0], m[1], m[2]);
-      // sauna stove crackle, otherwise no fire
-      L.fire.set(kind === "sauna" ? 0.35 : 0);
-      setPos(L.firePan, m[0] + 1.5, m[1] - 0.5, m[2]);
-      this.insideT -= dt;
-      if (this.insideT <= 0) {
-        this.insideT = rnd(1.5, 5) / (0.4 + occ);
-        const pos = {
-          x: m[0] + rnd(-7, 7),
-          y: m[1] + rnd(-0.6, 0.2),
-          z: m[2] + rnd(-7, 7),
-        };
-        const r = Math.random();
-        if (kind === "bar" || kind === "club" || kind === "restaurant") {
-          if (r < 0.45)
-            this.play("glass", pos, {
-              gain: 0.3,
-              ref: 3,
-              variant: kind === "restaurant" ? 1 : 0,
-            });
-          else if (r < 0.7)
-            this.play("laugh", pos, {
-              gain: 0.32,
-              ref: 3,
-              pitch: rnd(0.8, 1.25),
-            });
-          else if (r < 0.8 && kind === "bar" && occ > 0.5) this.play("kippis", pos, { gain: 0.28, ref: 3 });
-          else if (r < 0.9 && kind === "restaurant") this.play("cutlery", pos, { gain: 0.3, ref: 3 });
-        } else if ((kind === "cafe" || kind === "hotel") && r < 0.5)
-          this.play(r < 0.25 ? "cutlery" : "glass", pos, {
-            gain: 0.2,
-            pitch: 0.7,
+  private insideRoomSounds(dt: number, ins: VenueEmitter | null, hour: number, gig: boolean, m: number[]): void {
+    const L = this.L;
+    const e = this.e!;
+    const kind = ins?.v.kind;
+    e.setSpace(ins?.pal?.room ?? (kind === "sauna" ? "small" : "room"));
+    const occ = kind ? (ins?.arena && gig ? 1 : occupancy(kind as InteriorKind, hour)) : 0.5;
+    L.crowd.set((CHATTER[kind ?? "hotel"] ?? 0.1) * (0.25 + occ) * 1.3);
+    L.crowdLP.set(3600);
+    setPos(L.crowdPan, m[0], m[1], m[2]);
+    // sauna stove crackle, otherwise no fire
+    L.fire.set(kind === "sauna" ? 0.35 : 0);
+    setPos(L.firePan, m[0] + 1.5, m[1] - 0.5, m[2]);
+    this.insideT -= dt;
+    if (this.insideT <= 0) {
+      this.insideT = rnd(1.5, 5) / (0.4 + occ);
+      const pos = {
+        x: m[0] + rnd(-7, 7),
+        y: m[1] + rnd(-0.6, 0.2),
+        z: m[2] + rnd(-7, 7),
+      };
+      const r = Math.random();
+      if (kind === "bar" || kind === "club" || kind === "restaurant") {
+        if (r < 0.45)
+          this.play("glass", pos, {
+            gain: 0.3,
             ref: 3,
-            variant: 1,
+            variant: kind === "restaurant" ? 1 : 0,
           });
-      }
-      if (kind === "sauna") {
-        this.loylyT -= dt;
-        if (this.loylyT <= 0) {
-          this.loylyT = rnd(14, 30);
-          this.play("hiss", { x: m[0] + 1.5, y: m[1] - 0.3, z: m[2] }, { gain: 0.6, ref: 2 });
-        }
-      }
-      return;
+        else if (r < 0.7)
+          this.play("laugh", pos, {
+            gain: 0.32,
+            ref: 3,
+            pitch: rnd(0.8, 1.25),
+          });
+        else if (r < 0.8 && kind === "bar" && occ > 0.5) this.play("kippis", pos, { gain: 0.28, ref: 3 });
+        else if (r < 0.9 && kind === "restaurant") this.play("cutlery", pos, { gain: 0.3, ref: 3 });
+      } else if ((kind === "cafe" || kind === "hotel") && r < 0.5)
+        this.play(r < 0.25 ? "cutlery" : "glass", pos, {
+          gain: 0.2,
+          pitch: 0.7,
+          ref: 3,
+          variant: 1,
+        });
     }
-    e.setSpace("out");
-    if (fireV) {
-      L.fire.set(0.5);
-      setPos(L.firePan, fireV.x + 2.4, fireV.y - 0.8, fireV.z);
-    } else L.fire.set(0);
+    if (kind === "sauna") {
+      this.loylyT -= dt;
+      if (this.loylyT <= 0) {
+        this.loylyT = rnd(14, 30);
+        this.play("hiss", { x: m[0] + 1.5, y: m[1] - 0.3, z: m[2] }, { gain: 0.6, ref: 2 });
+      }
+    }
   }
 
   private feedSlot(slot: MusicSlot, v: VenueEmitter | null, wall: number, now: number, hour: number): void {

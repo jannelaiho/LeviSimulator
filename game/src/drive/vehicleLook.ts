@@ -978,345 +978,363 @@ function styleDetails(b: B, s: CarSpec, style: number): void {
   }
 }
 
+function genericCarSpec(variant: number): CarSpec {
+  const L = 4.4,
+    W = 1.8;
+  return {
+    L,
+    W,
+    r: 0.33,
+    wzF: -1.33,
+    wzR: 1.33,
+    yb: 0.3,
+    tyreW: 0.2,
+    top: [
+      [-2.12, 0.3],
+      [-2.2, 0.36],
+      [-2.22, 0.52],
+      [-2.2, 0.7],
+      [-2.15, 0.8],
+      ...quad([-2.15, 0.8], [-1.6, 0.86], [-0.84, 0.92], 4),
+      [1.9, 0.96],
+      [2.14, 0.95],
+      [2.2, 0.88],
+      [2.21, 0.5],
+      [2.18, 0.36],
+      [2.1, 0.3],
+    ],
+    cabin: [
+      [-0.86, 0.86],
+      [-0.84, 0.9],
+      [-0.16, 1.4],
+      [0.4, 1.445],
+      [2.0, 1.44],
+      [2.1, 1.4],
+      [2.16, 0.94],
+      [2.16, 0.86],
+    ],
+    cabinW: 1.7,
+    tumble: [0.95, 1.45, 0.13],
+    screen: [
+      [-0.84, 0.92],
+      [-0.16, 1.4],
+    ],
+    rearWin: [
+      [2.1, 1.38],
+      [2.155, 1.0],
+    ],
+    dlo: [
+      [
+        [-0.6, 0.98],
+        [-0.13, 1.355],
+        [0.33, 1.375],
+        [0.33, 0.98],
+      ],
+      [
+        [0.43, 0.98],
+        [0.43, 1.375],
+        [1.18, 1.375],
+        [1.18, 0.98],
+      ],
+      [
+        [1.28, 0.98],
+        [1.28, 1.375],
+        [1.92, 1.375],
+        [1.98, 1.25],
+        [2.0, 0.98],
+      ],
+    ],
+    pillars: [],
+    pillarY: [0.98, 1.38],
+    seams: [-0.82, 0.38, 1.24],
+    seamY: [0.36, 0.95],
+    handles: [0.12, 1.0],
+    handleY: 0.84,
+    bumperY: 0.44,
+    headY: 0.68,
+    headX: 0.56,
+    headWH: [0.34, 0.17],
+    tailY: 0.72,
+    tailX: 0.76,
+    tailWH: [0.17, 0.38],
+    mirror: [-0.68, 0.96],
+    plateF: 0.44,
+    plateR: [0.62, 2.215],
+    roof: [-0.05, 1.95, 1.44],
+    hood: [-2.05, -0.95, 0.86],
+    grille: [0.66, 0.2, 0.66],
+    rim: variant % 2 ? "steel" : "alloy",
+  };
+}
+
+function taxiSpec(): CarSpec {
+  const L = 4.6,
+    W = 1.85;
+  return {
+    L,
+    W,
+    r: 0.34,
+    wzF: -1.42,
+    wzR: 1.45,
+    yb: 0.3,
+    tyreW: 0.22,
+    top: [
+      [-2.2, 0.3],
+      [-2.28, 0.38],
+      [-2.31, 0.55],
+      [-2.28, 0.7],
+      [-2.18, 0.79],
+      ...quad([-2.18, 0.79], [-1.5, 0.87], [-0.82, 0.93], 4),
+      [1.5, 0.98],
+      ...quad([1.5, 0.98], [1.8, 1.04], [2.12, 1.03], 2),
+      [2.27, 0.98],
+      [2.3, 0.8],
+      [2.3, 0.5],
+      [2.25, 0.36],
+      [2.15, 0.3],
+    ],
+    cabin: [
+      [-0.84, 0.86],
+      [-0.82, 0.91],
+      [-0.05, 1.43],
+      [0.55, 1.47],
+      [0.98, 1.44],
+      [1.56, 1.0],
+      [1.58, 0.9],
+    ],
+    cabinW: 1.72,
+    tumble: [0.95, 1.47, 0.14],
+    screen: [
+      [-0.82, 0.93],
+      [-0.05, 1.43],
+    ],
+    rearWin: [
+      [0.98, 1.43],
+      [1.55, 1.0],
+    ],
+    dlo: [
+      [
+        [-0.6, 0.99],
+        [-0.03, 1.38],
+        [0.4, 1.4],
+        [0.4, 0.99],
+      ],
+      [
+        [0.5, 0.99],
+        [0.5, 1.4],
+        [0.92, 1.39],
+        [1.4, 0.99],
+      ],
+    ],
+    pillars: [],
+    pillarY: [0.99, 1.4],
+    seams: [-0.8, 0.45, 1.42],
+    seamY: [0.36, 0.96],
+    handles: [0.2, 1.1],
+    handleY: 0.86,
+    bumperY: 0.45,
+    headY: 0.7,
+    headX: 0.6,
+    headWH: [0.38, 0.13],
+    tailY: 0.82,
+    tailX: 0.68,
+    tailWH: [0.4, 0.14],
+    mirror: [-0.66, 0.96],
+    plateF: 0.45,
+    plateR: [0.66, 2.305],
+    roof: [0.0, 0.9, 1.46],
+    hood: [-2.1, -0.95, 0.88],
+    grille: [0.6, 0.18, 0.64],
+    rim: "alloy",
+  };
+}
+
+function vanSpec(kind: ShapeKind): CarSpec {
+  const L = kind === "police" ? 5.0 : 4.85,
+    W = kind === "police" ? 1.98 : 1.95;
+  const h = L / 2;
+  return {
+    L,
+    W,
+    r: 0.36,
+    wzF: -h + 0.85,
+    wzR: h - 0.95,
+    yb: 0.34,
+    tyreW: 0.23,
+    top: [
+      [-h + 0.08, 0.34],
+      [-h, 0.45],
+      [-h - 0.02, 0.6],
+      [-h + 0.02, 0.85],
+      [-h + 0.12, 1.0],
+      ...quad([-h + 0.12, 1.0], [-h + 0.5, 1.08], [-h + 0.85, 1.17], 3),
+      [h - 0.05, 1.22],
+      [h, 1.18],
+      [h, 0.45],
+      [h - 0.06, 0.34],
+    ],
+    cabin: [
+      [-h + 0.84, 1.1],
+      [-h + 0.85, 1.16],
+      [-h + 1.5, 2.0],
+      [-h + 1.75, 2.08],
+      [h - 0.1, 2.08],
+      [h, 2.0],
+      [h, 1.1],
+    ],
+    cabinW: W - 0.04,
+    tumble: [1.2, 2.08, 0.07],
+    screen: [
+      [-h + 0.85, 1.17],
+      [-h + 1.5, 2.0],
+    ],
+    rearWin: null,
+    dlo: [
+      [
+        [-h + 1.08, 1.27],
+        [-h + 1.55, 1.9],
+        [-h + 2.05, 1.92],
+        [-h + 2.05, 1.27],
+      ],
+      ...(kind === "police"
+        ? [
+            [
+              [-h + 2.2, 1.3],
+              [-h + 2.2, 1.9],
+              [-h + 3.2, 1.9],
+              [-h + 3.2, 1.3],
+            ] as P2[],
+          ]
+        : []),
+    ],
+    pillars: [],
+    pillarY: [1.27, 1.92],
+    seams: [-h + 0.92, -h + 2.12, -h + 3.35, h - 0.04],
+    seamY: [0.42, 2.0],
+    handles: [-h + 1.95, -h + 2.3],
+    handleY: 1.12,
+    bumperY: 0.48,
+    headY: 0.92,
+    headX: 0.68,
+    headWH: [0.36, 0.2],
+    tailY: 0.95,
+    tailX: W / 2 - 0.1,
+    tailWH: [0.13, 0.5],
+    mirror: [-h + 1.0, 1.22],
+    plateF: 0.48,
+    plateR: [0.62, h + 0.005],
+    roof: [-h + 1.8, h - 0.15, 2.08],
+    hood: [-h + 0.15, -h + 0.8, 1.05],
+    grille: [0.8, 0.26, 0.82],
+    rim: "steel",
+  };
+}
+
+function pickupSpec(): CarSpec {
+  const L = 5.2,
+    W = 1.9;
+  return {
+    L,
+    W,
+    r: 0.4,
+    wzF: -1.6,
+    wzR: 1.55,
+    yb: 0.45,
+    tyreW: 0.26,
+    top: [
+      [-2.5, 0.45],
+      [-2.58, 0.55],
+      [-2.6, 0.82],
+      [-2.55, 1.0],
+      [-2.4, 1.07],
+      ...quad([-2.4, 1.07], [-1.8, 1.12], [-1.12, 1.18], 3),
+      [0.6, 1.2],
+      [0.64, 1.2],
+      [0.66, 0.85],
+      [2.44, 0.85],
+      [2.47, 1.2],
+      [2.58, 1.2],
+      [2.6, 1.12],
+      [2.6, 0.55],
+      [2.52, 0.45],
+    ],
+    cabin: [
+      [-1.14, 1.12],
+      [-1.12, 1.17],
+      [-0.38, 1.8],
+      [0.5, 1.82],
+      [0.6, 1.76],
+      [0.62, 1.12],
+    ],
+    cabinW: 1.8,
+    tumble: [1.2, 1.82, 0.1],
+    screen: [
+      [-1.12, 1.17],
+      [-0.38, 1.8],
+    ],
+    rearWin: [
+      [0.6, 1.72],
+      [0.62, 1.3],
+    ],
+    dlo: [
+      [
+        [-0.9, 1.26],
+        [-0.4, 1.73],
+        [-0.02, 1.74],
+        [-0.02, 1.26],
+      ],
+      [
+        [0.08, 1.26],
+        [0.08, 1.74],
+        [0.47, 1.74],
+        [0.5, 1.26],
+      ],
+    ],
+    pillars: [],
+    pillarY: [1.26, 1.74],
+    seams: [-1.08, 0.03, 0.62],
+    seamY: [0.5, 1.18],
+    handles: [-0.25, 0.45],
+    handleY: 1.1,
+    bumperY: 0.6,
+    headY: 0.92,
+    headX: 0.62,
+    headWH: [0.38, 0.17],
+    tailY: 0.95,
+    tailX: W / 2 - 0.1,
+    tailWH: [0.12, 0.36],
+    mirror: [-0.95, 1.24],
+    plateF: 0.6,
+    plateR: [0.66, 2.605],
+    roof: [-0.3, 0.45, 1.81],
+    hood: [-2.4, -1.2, 1.12],
+    grille: [0.9, 0.32, 0.85],
+    rim: "steel",
+  };
+}
+
+function pickupBed(b: B, W: number): void {
+  for (const sx of [-1, 1]) b.add("paint", bx(0.07, 0.37, 1.84, sx * (W / 2 - 0.035), 1.02, 1.55));
+  b.add("snow", deformBlob(W - 0.3, 0.3, 1.6).translate(0, 0.85, 1.55), "snowBed");
+  for (const sx of [-1, 1]) b.add("trim", rod(sx * 0.82, 1.2, 0.75, sx * 0.82, 1.95, 0.75, 0.03));
+  b.add("trim", rod(-0.82, 1.95, 0.75, 0.82, 1.95, 0.75, 0.03));
+  b.add("trim", bx(W - 0.35, 0.1, 0.14, 0, 1.88, -0.32));
+  for (const sx of [-1, -0.33, 0.33, 1]) b.add("amber", new THREE.BoxGeometry(0.14, 0.07, 0.03).translate(sx * 0.6, 1.88, -0.405));
+}
+
+function carSpec(kind: ShapeKind, variant: number): CarSpec {
+  const sp = kind === "car" ? STYLE_P[variant % N_CAR_STYLES] : undefined;
+  if (sp) return styleSpec(sp);
+  if (kind === "car") return genericCarSpec(variant);
+  if (kind === "taxi") return taxiSpec();
+  if (kind === "van" || kind === "police") return vanSpec(kind);
+  return pickupSpec();
+}
+
 function carShape(kind: ShapeKind, variant: number): { b: B; s: CarSpec } {
   const b = new B();
-  let s: CarSpec;
-  const sp = kind === "car" ? STYLE_P[variant % N_CAR_STYLES] : undefined;
-  if (sp) s = styleSpec(sp);
-  else if (kind === "car") {
-    const L = 4.4,
-      W = 1.8;
-    s = {
-      L,
-      W,
-      r: 0.33,
-      wzF: -1.33,
-      wzR: 1.33,
-      yb: 0.3,
-      tyreW: 0.2,
-      top: [
-        [-2.12, 0.3],
-        [-2.2, 0.36],
-        [-2.22, 0.52],
-        [-2.2, 0.7],
-        [-2.15, 0.8],
-        ...quad([-2.15, 0.8], [-1.6, 0.86], [-0.84, 0.92], 4),
-        [1.9, 0.96],
-        [2.14, 0.95],
-        [2.2, 0.88],
-        [2.21, 0.5],
-        [2.18, 0.36],
-        [2.1, 0.3],
-      ],
-      cabin: [
-        [-0.86, 0.86],
-        [-0.84, 0.9],
-        [-0.16, 1.4],
-        [0.4, 1.445],
-        [2.0, 1.44],
-        [2.1, 1.4],
-        [2.16, 0.94],
-        [2.16, 0.86],
-      ],
-      cabinW: 1.7,
-      tumble: [0.95, 1.45, 0.13],
-      screen: [
-        [-0.84, 0.92],
-        [-0.16, 1.4],
-      ],
-      rearWin: [
-        [2.1, 1.38],
-        [2.155, 1.0],
-      ],
-      dlo: [
-        [
-          [-0.6, 0.98],
-          [-0.13, 1.355],
-          [0.33, 1.375],
-          [0.33, 0.98],
-        ],
-        [
-          [0.43, 0.98],
-          [0.43, 1.375],
-          [1.18, 1.375],
-          [1.18, 0.98],
-        ],
-        [
-          [1.28, 0.98],
-          [1.28, 1.375],
-          [1.92, 1.375],
-          [1.98, 1.25],
-          [2.0, 0.98],
-        ],
-      ],
-      pillars: [],
-      pillarY: [0.98, 1.38],
-      seams: [-0.82, 0.38, 1.24],
-      seamY: [0.36, 0.95],
-      handles: [0.12, 1.0],
-      handleY: 0.84,
-      bumperY: 0.44,
-      headY: 0.68,
-      headX: 0.56,
-      headWH: [0.34, 0.17],
-      tailY: 0.72,
-      tailX: 0.76,
-      tailWH: [0.17, 0.38],
-      mirror: [-0.68, 0.96],
-      plateF: 0.44,
-      plateR: [0.62, 2.215],
-      roof: [-0.05, 1.95, 1.44],
-      hood: [-2.05, -0.95, 0.86],
-      grille: [0.66, 0.2, 0.66],
-      rim: variant % 2 ? "steel" : "alloy",
-    };
-  } else if (kind === "taxi") {
-    const L = 4.6,
-      W = 1.85;
-    s = {
-      L,
-      W,
-      r: 0.34,
-      wzF: -1.42,
-      wzR: 1.45,
-      yb: 0.3,
-      tyreW: 0.22,
-      top: [
-        [-2.2, 0.3],
-        [-2.28, 0.38],
-        [-2.31, 0.55],
-        [-2.28, 0.7],
-        [-2.18, 0.79],
-        ...quad([-2.18, 0.79], [-1.5, 0.87], [-0.82, 0.93], 4),
-        [1.5, 0.98],
-        ...quad([1.5, 0.98], [1.8, 1.04], [2.12, 1.03], 2),
-        [2.27, 0.98],
-        [2.3, 0.8],
-        [2.3, 0.5],
-        [2.25, 0.36],
-        [2.15, 0.3],
-      ],
-      cabin: [
-        [-0.84, 0.86],
-        [-0.82, 0.91],
-        [-0.05, 1.43],
-        [0.55, 1.47],
-        [0.98, 1.44],
-        [1.56, 1.0],
-        [1.58, 0.9],
-      ],
-      cabinW: 1.72,
-      tumble: [0.95, 1.47, 0.14],
-      screen: [
-        [-0.82, 0.93],
-        [-0.05, 1.43],
-      ],
-      rearWin: [
-        [0.98, 1.43],
-        [1.55, 1.0],
-      ],
-      dlo: [
-        [
-          [-0.6, 0.99],
-          [-0.03, 1.38],
-          [0.4, 1.4],
-          [0.4, 0.99],
-        ],
-        [
-          [0.5, 0.99],
-          [0.5, 1.4],
-          [0.92, 1.39],
-          [1.4, 0.99],
-        ],
-      ],
-      pillars: [],
-      pillarY: [0.99, 1.4],
-      seams: [-0.8, 0.45, 1.42],
-      seamY: [0.36, 0.96],
-      handles: [0.2, 1.1],
-      handleY: 0.86,
-      bumperY: 0.45,
-      headY: 0.7,
-      headX: 0.6,
-      headWH: [0.38, 0.13],
-      tailY: 0.82,
-      tailX: 0.68,
-      tailWH: [0.4, 0.14],
-      mirror: [-0.66, 0.96],
-      plateF: 0.45,
-      plateR: [0.66, 2.305],
-      roof: [0.0, 0.9, 1.46],
-      hood: [-2.1, -0.95, 0.88],
-      grille: [0.6, 0.18, 0.64],
-      rim: "alloy",
-    };
-  } else if (kind === "van" || kind === "police") {
-    const L = kind === "police" ? 5.0 : 4.85,
-      W = kind === "police" ? 1.98 : 1.95;
-    const h = L / 2;
-    s = {
-      L,
-      W,
-      r: 0.36,
-      wzF: -h + 0.85,
-      wzR: h - 0.95,
-      yb: 0.34,
-      tyreW: 0.23,
-      top: [
-        [-h + 0.08, 0.34],
-        [-h, 0.45],
-        [-h - 0.02, 0.6],
-        [-h + 0.02, 0.85],
-        [-h + 0.12, 1.0],
-        ...quad([-h + 0.12, 1.0], [-h + 0.5, 1.08], [-h + 0.85, 1.17], 3),
-        [h - 0.05, 1.22],
-        [h, 1.18],
-        [h, 0.45],
-        [h - 0.06, 0.34],
-      ],
-      cabin: [
-        [-h + 0.84, 1.1],
-        [-h + 0.85, 1.16],
-        [-h + 1.5, 2.0],
-        [-h + 1.75, 2.08],
-        [h - 0.1, 2.08],
-        [h, 2.0],
-        [h, 1.1],
-      ],
-      cabinW: W - 0.04,
-      tumble: [1.2, 2.08, 0.07],
-      screen: [
-        [-h + 0.85, 1.17],
-        [-h + 1.5, 2.0],
-      ],
-      rearWin: null,
-      dlo: [
-        [
-          [-h + 1.08, 1.27],
-          [-h + 1.55, 1.9],
-          [-h + 2.05, 1.92],
-          [-h + 2.05, 1.27],
-        ],
-        ...(kind === "police"
-          ? [
-              [
-                [-h + 2.2, 1.3],
-                [-h + 2.2, 1.9],
-                [-h + 3.2, 1.9],
-                [-h + 3.2, 1.3],
-              ] as P2[],
-            ]
-          : []),
-      ],
-      pillars: [],
-      pillarY: [1.27, 1.92],
-      seams: [-h + 0.92, -h + 2.12, -h + 3.35, h - 0.04],
-      seamY: [0.42, 2.0],
-      handles: [-h + 1.95, -h + 2.3],
-      handleY: 1.12,
-      bumperY: 0.48,
-      headY: 0.92,
-      headX: 0.68,
-      headWH: [0.36, 0.2],
-      tailY: 0.95,
-      tailX: W / 2 - 0.1,
-      tailWH: [0.13, 0.5],
-      mirror: [-h + 1.0, 1.22],
-      plateF: 0.48,
-      plateR: [0.62, h + 0.005],
-      roof: [-h + 1.8, h - 0.15, 2.08],
-      hood: [-h + 0.15, -h + 0.8, 1.05],
-      grille: [0.8, 0.26, 0.82],
-      rim: "steel",
-    };
-  } else {
-    const L = 5.2,
-      W = 1.9;
-    s = {
-      L,
-      W,
-      r: 0.4,
-      wzF: -1.6,
-      wzR: 1.55,
-      yb: 0.45,
-      tyreW: 0.26,
-      top: [
-        [-2.5, 0.45],
-        [-2.58, 0.55],
-        [-2.6, 0.82],
-        [-2.55, 1.0],
-        [-2.4, 1.07],
-        ...quad([-2.4, 1.07], [-1.8, 1.12], [-1.12, 1.18], 3),
-        [0.6, 1.2],
-        [0.64, 1.2],
-        [0.66, 0.85],
-        [2.44, 0.85],
-        [2.47, 1.2],
-        [2.58, 1.2],
-        [2.6, 1.12],
-        [2.6, 0.55],
-        [2.52, 0.45],
-      ],
-      cabin: [
-        [-1.14, 1.12],
-        [-1.12, 1.17],
-        [-0.38, 1.8],
-        [0.5, 1.82],
-        [0.6, 1.76],
-        [0.62, 1.12],
-      ],
-      cabinW: 1.8,
-      tumble: [1.2, 1.82, 0.1],
-      screen: [
-        [-1.12, 1.17],
-        [-0.38, 1.8],
-      ],
-      rearWin: [
-        [0.6, 1.72],
-        [0.62, 1.3],
-      ],
-      dlo: [
-        [
-          [-0.9, 1.26],
-          [-0.4, 1.73],
-          [-0.02, 1.74],
-          [-0.02, 1.26],
-        ],
-        [
-          [0.08, 1.26],
-          [0.08, 1.74],
-          [0.47, 1.74],
-          [0.5, 1.26],
-        ],
-      ],
-      pillars: [],
-      pillarY: [1.26, 1.74],
-      seams: [-1.08, 0.03, 0.62],
-      seamY: [0.5, 1.18],
-      handles: [-0.25, 0.45],
-      handleY: 1.1,
-      bumperY: 0.6,
-      headY: 0.92,
-      headX: 0.62,
-      headWH: [0.38, 0.17],
-      tailY: 0.95,
-      tailX: W / 2 - 0.1,
-      tailWH: [0.12, 0.36],
-      mirror: [-0.95, 1.24],
-      plateF: 0.6,
-      plateR: [0.66, 2.605],
-      roof: [-0.3, 0.45, 1.81],
-      hood: [-2.4, -1.2, 1.12],
-      grille: [0.9, 0.32, 0.85],
-      rim: "steel",
-    };
-    for (const sx of [-1, 1]) b.add("paint", bx(0.07, 0.37, 1.84, sx * (W / 2 - 0.035), 1.02, 1.55));
-    b.add("snow", deformBlob(W - 0.3, 0.3, 1.6).translate(0, 0.85, 1.55), "snowBed");
-    for (const sx of [-1, 1]) b.add("trim", rod(sx * 0.82, 1.2, 0.75, sx * 0.82, 1.95, 0.75, 0.03));
-    b.add("trim", rod(-0.82, 1.95, 0.75, 0.82, 1.95, 0.75, 0.03));
-    b.add("trim", bx(W - 0.35, 0.1, 0.14, 0, 1.88, -0.32));
-    for (const sx of [-1, -0.33, 0.33, 1]) b.add("amber", new THREE.BoxGeometry(0.14, 0.07, 0.03).translate(sx * 0.6, 1.88, -0.405));
-  }
+  const s = carSpec(kind, variant);
+  if (kind === "pickup") pickupBed(b, s.W);
   carLike(b, s, kind, variant);
   if (kind === "car") styleDetails(b, s, variant % N_CAR_STYLES);
   if (kind === "taxi") {
@@ -1454,8 +1472,7 @@ function snowmobileShape(): { b: B; L: number; W: number } {
   return { b, L: 2.9, W: 1.1 };
 }
 
-function snowcatShape(): { b: B; L: number; W: number } {
-  const b = new B();
+function snowcatTracks(b: B): void {
   const tx = 1.62,
     tw = 0.95;
   for (const sx of [-1, 1]) {
@@ -1488,6 +1505,9 @@ function snowcatShape(): { b: B; L: number; W: number } {
       ).translate(sx * tx, 0, 0),
     );
   }
+}
+
+function snowcatCab(b: B): void {
   b.add(
     "paint",
     extrude(
@@ -1559,6 +1579,9 @@ function snowcatShape(): { b: B; L: number; W: number } {
     b.add("steel", bx(0.3, 0.04, 0.4, sx * 1.2, 1.6, -0.2));
   }
   b.add("tint", new THREE.BoxGeometry(1.9, 0.9, 0.02).translate(0, 2.55, 0.49));
+}
+
+function snowcatFront(b: B): void {
   b.add(
     "paint",
     extrude(
@@ -1600,6 +1623,9 @@ function snowcatShape(): { b: B; L: number; W: number } {
     for (const z of [-1.6, 0.3]) b.add("steel", rod(sx * 0.9, 3.4, z, sx * 0.9, 3.27, z, 0.022));
     b.add("amber", bx(0.12, 0.08, 0.05, sx * 1.12, 1.62, -2.1));
   }
+}
+
+function snowcatRear(b: B): void {
   b.add("steel", bx(0.16, 0.04, 0.16, 0.7, 3.12, 1.0));
   b.add("black", rod(-0.85, 3.25, -0.3, -0.85, 4.1, -0.3, 0.012));
   b.add("black", bx(2.0, 0.14, 0.2, 0, 0.78, -2.7));
@@ -1626,6 +1652,14 @@ function snowcatShape(): { b: B; L: number; W: number } {
   for (let i = 0; i < 22; i++) b.add("black", new THREE.BoxGeometry(0.04, 0.05, 0.25).translate(-2.1 + i * 0.2, 0.05, 4.0));
   b.add("snow", bevelBox(1.9, 0.1, 2.0, 0.05).translate(0, 3.27, -0.7), "snowRoof");
   b.add("snow", bevelBox(4.2, 0.06, 0.7, 0.03).translate(0, 0.86, 3.1), "snowTiller");
+}
+
+function snowcatShape(): { b: B; L: number; W: number } {
+  const b = new B();
+  snowcatTracks(b);
+  snowcatCab(b);
+  snowcatFront(b);
+  snowcatRear(b);
   return { b, L: 6.5, W: 4.2 };
 }
 
@@ -1868,170 +1902,187 @@ export function vehicleShape(kind: ShapeKind, variant = 1, low = false): VShape 
     lowDetail = false;
   }
 }
-function buildVehicleShape(kind: ShapeKind, v: number): VShape {
-  let out: VShape;
-  if (kind === "car" || kind === "taxi" || kind === "van" || kind === "police" || kind === "pickup") {
-    const { b, s } = carShape(kind, v);
-    const parts = finish(b, { L: s.L, W: s.W, plan: kind === "van" || kind === "police" ? 0.06 : 0.1, tumble: s.tumble, dirtTop: s.yb + 0.5, dirtBot: s.yb });
-    const fz = Math.min(...s.top.map((p) => p[0]));
-    const [A, Bp] = s.screen;
-    const dz = Bp[0] - A[0],
-      dy = Bp[1] - A[1];
-    const rx = -Math.atan2(dy, dz);
-    const sw = s.cabinW * (1 - s.tumble[2] * 0.5) - 0.16;
-    const van = kind === "van" || kind === "police";
-    const plan = van ? 0.06 : 0.1;
-    out = {
-      body: {
-        L: s.L,
-        W: s.W,
-        top: s.top,
-        cabin: s.cabin,
-        cabinW: s.cabinW,
-        tumble: s.tumble,
-        plan,
-        mirror: s.mirror,
-        screen: s.screen,
-        bumperY: s.bumperY,
-        plateR: s.plateR,
-        roof: s.roof,
-        roofBox:
-          kind === "car" && Math.floor(v / N_CAR_STYLES) % 3 === 2 && v % N_CAR_STYLES !== 7
-            ? { x: v % 4 === 0 ? 0 : 0.25, z: (s.roof[0] + s.roof[1]) / 2 + 0.05, len: 1.95, w: 0.7, top: s.roof[2] + 0.43 }
-            : undefined,
-      },
-      parts,
+function carVShape(kind: ShapeKind, v: number): VShape {
+  const { b, s } = carShape(kind, v);
+  const parts = finish(b, { L: s.L, W: s.W, plan: kind === "van" || kind === "police" ? 0.06 : 0.1, tumble: s.tumble, dirtTop: s.yb + 0.5, dirtBot: s.yb });
+  const fz = Math.min(...s.top.map((p) => p[0]));
+  const [A, Bp] = s.screen;
+  const dz = Bp[0] - A[0],
+    dy = Bp[1] - A[1];
+  const rx = -Math.atan2(dy, dz);
+  const sw = s.cabinW * (1 - s.tumble[2] * 0.5) - 0.16;
+  const van = kind === "van" || kind === "police";
+  const plan = van ? 0.06 : 0.1;
+  const out: VShape = {
+    body: {
       L: s.L,
       W: s.W,
-      wheels: [s.wzF, s.wzR].flatMap((z) => [-1, 1].map((sx) => ({ x: sx * (s.W / 2 - 0.13), z, r: s.r, w: s.tyreW, front: z < 0 }))),
-      screen: { y: (A[1] + Bp[1]) / 2 + Math.cos(rx) * 0.03, z: (A[0] + Bp[0]) / 2 + Math.sin(rx) * 0.03, rx, w: sw, len: Math.hypot(dz, dy) * 0.92 },
-      plates: [
-        { x: 0, y: s.bumperY, z: fz - 0.075, face: -1 },
-        { x: 0, y: s.plateR[0], z: s.plateR[1] + 0.012, face: 1 },
-      ],
-      labels: [],
-      eye: [-0.4, s.screen[0][1] + 0.38, s.screen[0][0] + 0.55],
-      cam: van ? [8.5, 3.2] : kind === "pickup" ? [8, 3] : [7, 2.6],
-      engine: [0, s.hood[2] + 0.1, fz + 0.6],
-      wheelR: s.r,
-      rim: s.rim,
-      beacons: [],
-      lamps: [],
-    };
-    if (!lowDetail && (kind === "car" || kind === "taxi" || kind === "pickup")) {
-      out.seatY = Math.min(A[1], Bp[1] - 0.79);
-      const zEnd = Math.max(...s.cabin.map((q) => q[0])),
-        zr = (s.rearWin ? s.rearWin[1][0] : zEnd) - 0.08,
-        sz = A[0] + 0.95;
-      out.seatZ = [sz, Math.min(sz + 0.85, zr - 0.12)];
-    }
-    if (kind === "taxi")
-      out.labels.push(
-        { text: "TAKSI", bg: "#ffd21a", fg: "#111", w: 0.5, h: 0.14, x: 0, y: 1.58, z: 0.42 - 0.145, ry: Math.PI },
-        { text: "TAKSI", bg: "#ffd21a", fg: "#111", w: 0.5, h: 0.14, x: 0, y: 1.58, z: 0.42 + 0.145, ry: 0 },
-      );
-    if (kind === "police") {
-      for (const sx of [-1, 1])
-        out.labels.push({
-          text: "POLIISI",
-          bg: "#ffffff",
-          fg: "#1d3f9e",
-          w: 1.5,
-          h: 0.3,
-          x: sx * ((s.cabinW / 2) * (1 - s.tumble[2] * sstep(s.tumble[0], s.tumble[1], 1.48)) + 0.012),
-          y: 1.48,
-          z: 0.55,
-          ry: (sx * Math.PI) / 2,
-        });
-      out.labels.push({ text: "POLIISI", bg: "#ffffff", fg: "#1d3f9e", w: 0.9, h: 0.18, x: 0, y: 1.6, z: s.L / 2 + 0.012, ry: 0 });
-      for (const sx of [-1, 1]) out.beacons.push({ x: sx * 0.33, y: 2.38, z: -1.0, w: 0.52, h: 0.13, d: 0.28, color: 0x1a3cff });
-    }
-  } else if (kind === "snowmobile") {
-    const { b, L, W } = snowmobileShape();
-    out = {
-      parts: finish(b, { L, W, plan: 0, dirtTop: 0.3, dirtBot: 0.2 }),
-      L,
-      W,
-      wheels: [],
-      screen: null,
-      plates: [{ x: 0, y: 0.42, z: 1.475, face: 1 }],
-      labels: [],
-      eye: [0, 1.55, 0.4],
-      cam: [5, 2.1],
-      engine: [0, 0.8, -0.8],
-      wheelR: 0,
-      rim: "alloy",
-      beacons: [],
-      lamps: [],
-    };
-  } else if (kind === "snowcat") {
-    const { b, L, W } = snowcatShape();
-    out = {
-      parts: finish(b, { L, W, plan: 0, dirtTop: 1.2, dirtBot: 0.6 }),
-      L,
-      W,
-      wheels: [],
-      screen: { y: 2.54, z: -2.03, rx: -Math.atan2(1.12, 0.17), w: 1.9, len: 1.05 },
-      plates: [],
-      labels: [{ text: "PISTEBULLIE", bg: "#d22020", fg: "#ffffff", w: 1.5, h: 0.3, x: 0, y: 2.25, z: 2.55, ry: 0 }],
-      eye: [-0.45, 2.75, -1.2],
-      cam: [12, 5],
-      engine: [0.7, 3.0, 1.0],
-      wheelR: 0,
-      rim: "truck",
-      beacons: [{ x: 0.6, y: 3.42, z: -0.2, w: 0.25, h: 0.2, d: 0.25, color: 0xff9a1a }],
-      lamps: [],
-    };
-  } else if (kind === "bus") {
-    const { b, L, W } = busShape();
-    out = {
-      parts: finish(b, { L, W, plan: 0.03, dirtTop: 1.0, dirtBot: 0.45 }),
-      L,
-      W,
-      wheels: [],
-      screen: null,
-      plates: [],
-      labels: [],
-      eye: [0, 2, -5],
-      cam: [12, 4],
-      engine: [0, 1, 5],
-      wheelR: 0.5,
-      rim: "truck",
-      beacons: [],
-      lamps: [],
-    };
-    out.wheels = [-1, 1].flatMap((sx) => [
-      { x: sx * (W / 2 - 0.2), z: -3.9, r: 0.5, w: 0.32, front: true },
-      { x: sx * (W / 2 - 0.2), z: 3.4, r: 0.5, w: 0.3, front: false },
-      { x: sx * (W / 2 - 0.52), z: 3.4, r: 0.5, w: 0.3, front: false },
-    ]);
-  } else {
-    const { b, L, W } = plowShape();
-    out = {
-      parts: finish(b, { L, W, plan: 0, dirtTop: 1.3, dirtBot: 0.6 }),
-      L,
-      W,
-      wheels: [],
-      screen: null,
-      plates: [],
-      labels: [],
-      eye: [0, 2.5, -3],
-      cam: [10, 4],
-      engine: [0, 2, -3],
-      wheelR: 0.55,
-      rim: "truck",
-      beacons: [],
-      lamps: [],
-    };
-    out.wheels = [-1, 1].flatMap((sx) => [
-      { x: sx * 1.12, z: -2.9, r: 0.55, w: 0.4, front: true },
-      ...[1.8, 3.0].flatMap((z) => [
-        { x: sx * 1.12, z, r: 0.55, w: 0.34, front: false },
-        { x: sx * 0.76, z, r: 0.55, w: 0.34, front: false },
-      ]),
-    ]);
+      top: s.top,
+      cabin: s.cabin,
+      cabinW: s.cabinW,
+      tumble: s.tumble,
+      plan,
+      mirror: s.mirror,
+      screen: s.screen,
+      bumperY: s.bumperY,
+      plateR: s.plateR,
+      roof: s.roof,
+      roofBox:
+        kind === "car" && Math.floor(v / N_CAR_STYLES) % 3 === 2 && v % N_CAR_STYLES !== 7
+          ? { x: v % 4 === 0 ? 0 : 0.25, z: (s.roof[0] + s.roof[1]) / 2 + 0.05, len: 1.95, w: 0.7, top: s.roof[2] + 0.43 }
+          : undefined,
+    },
+    parts,
+    L: s.L,
+    W: s.W,
+    wheels: [s.wzF, s.wzR].flatMap((z) => [-1, 1].map((sx) => ({ x: sx * (s.W / 2 - 0.13), z, r: s.r, w: s.tyreW, front: z < 0 }))),
+    screen: { y: (A[1] + Bp[1]) / 2 + Math.cos(rx) * 0.03, z: (A[0] + Bp[0]) / 2 + Math.sin(rx) * 0.03, rx, w: sw, len: Math.hypot(dz, dy) * 0.92 },
+    plates: [
+      { x: 0, y: s.bumperY, z: fz - 0.075, face: -1 },
+      { x: 0, y: s.plateR[0], z: s.plateR[1] + 0.012, face: 1 },
+    ],
+    labels: [],
+    eye: [-0.4, s.screen[0][1] + 0.38, s.screen[0][0] + 0.55],
+    cam: van ? [8.5, 3.2] : kind === "pickup" ? [8, 3] : [7, 2.6],
+    engine: [0, s.hood[2] + 0.1, fz + 0.6],
+    wheelR: s.r,
+    rim: s.rim,
+    beacons: [],
+    lamps: [],
+  };
+  if (!lowDetail && (kind === "car" || kind === "taxi" || kind === "pickup")) {
+    out.seatY = Math.min(A[1], Bp[1] - 0.79);
+    const zEnd = Math.max(...s.cabin.map((q) => q[0])),
+      zr = (s.rearWin ? s.rearWin[1][0] : zEnd) - 0.08,
+      sz = A[0] + 0.95;
+    out.seatZ = [sz, Math.min(sz + 0.85, zr - 0.12)];
+  }
+  if (kind === "taxi")
+    out.labels.push(
+      { text: "TAKSI", bg: "#ffd21a", fg: "#111", w: 0.5, h: 0.14, x: 0, y: 1.58, z: 0.42 - 0.145, ry: Math.PI },
+      { text: "TAKSI", bg: "#ffd21a", fg: "#111", w: 0.5, h: 0.14, x: 0, y: 1.58, z: 0.42 + 0.145, ry: 0 },
+    );
+  if (kind === "police") {
+    for (const sx of [-1, 1])
+      out.labels.push({
+        text: "POLIISI",
+        bg: "#ffffff",
+        fg: "#1d3f9e",
+        w: 1.5,
+        h: 0.3,
+        x: sx * ((s.cabinW / 2) * (1 - s.tumble[2] * sstep(s.tumble[0], s.tumble[1], 1.48)) + 0.012),
+        y: 1.48,
+        z: 0.55,
+        ry: (sx * Math.PI) / 2,
+      });
+    out.labels.push({ text: "POLIISI", bg: "#ffffff", fg: "#1d3f9e", w: 0.9, h: 0.18, x: 0, y: 1.6, z: s.L / 2 + 0.012, ry: 0 });
+    for (const sx of [-1, 1]) out.beacons.push({ x: sx * 0.33, y: 2.38, z: -1.0, w: 0.52, h: 0.13, d: 0.28, color: 0x1a3cff });
   }
   return out;
+}
+
+function snowmobileVShape(): VShape {
+  const { b, L, W } = snowmobileShape();
+  const out: VShape = {
+    parts: finish(b, { L, W, plan: 0, dirtTop: 0.3, dirtBot: 0.2 }),
+    L,
+    W,
+    wheels: [],
+    screen: null,
+    plates: [{ x: 0, y: 0.42, z: 1.475, face: 1 }],
+    labels: [],
+    eye: [0, 1.55, 0.4],
+    cam: [5, 2.1],
+    engine: [0, 0.8, -0.8],
+    wheelR: 0,
+    rim: "alloy",
+    beacons: [],
+    lamps: [],
+  };
+  return out;
+}
+
+function snowcatVShape(): VShape {
+  const { b, L, W } = snowcatShape();
+  const out: VShape = {
+    parts: finish(b, { L, W, plan: 0, dirtTop: 1.2, dirtBot: 0.6 }),
+    L,
+    W,
+    wheels: [],
+    screen: { y: 2.54, z: -2.03, rx: -Math.atan2(1.12, 0.17), w: 1.9, len: 1.05 },
+    plates: [],
+    labels: [{ text: "PISTEBULLIE", bg: "#d22020", fg: "#ffffff", w: 1.5, h: 0.3, x: 0, y: 2.25, z: 2.55, ry: 0 }],
+    eye: [-0.45, 2.75, -1.2],
+    cam: [12, 5],
+    engine: [0.7, 3.0, 1.0],
+    wheelR: 0,
+    rim: "truck",
+    beacons: [{ x: 0.6, y: 3.42, z: -0.2, w: 0.25, h: 0.2, d: 0.25, color: 0xff9a1a }],
+    lamps: [],
+  };
+  return out;
+}
+
+function busVShape(): VShape {
+  const { b, L, W } = busShape();
+  const out: VShape = {
+    parts: finish(b, { L, W, plan: 0.03, dirtTop: 1.0, dirtBot: 0.45 }),
+    L,
+    W,
+    wheels: [],
+    screen: null,
+    plates: [],
+    labels: [],
+    eye: [0, 2, -5],
+    cam: [12, 4],
+    engine: [0, 1, 5],
+    wheelR: 0.5,
+    rim: "truck",
+    beacons: [],
+    lamps: [],
+  };
+  out.wheels = [-1, 1].flatMap((sx) => [
+    { x: sx * (W / 2 - 0.2), z: -3.9, r: 0.5, w: 0.32, front: true },
+    { x: sx * (W / 2 - 0.2), z: 3.4, r: 0.5, w: 0.3, front: false },
+    { x: sx * (W / 2 - 0.52), z: 3.4, r: 0.5, w: 0.3, front: false },
+  ]);
+  return out;
+}
+
+function plowVShape(): VShape {
+  const { b, L, W } = plowShape();
+  const out: VShape = {
+    parts: finish(b, { L, W, plan: 0, dirtTop: 1.3, dirtBot: 0.6 }),
+    L,
+    W,
+    wheels: [],
+    screen: null,
+    plates: [],
+    labels: [],
+    eye: [0, 2.5, -3],
+    cam: [10, 4],
+    engine: [0, 2, -3],
+    wheelR: 0.55,
+    rim: "truck",
+    beacons: [],
+    lamps: [],
+  };
+  out.wheels = [-1, 1].flatMap((sx) => [
+    { x: sx * 1.12, z: -2.9, r: 0.55, w: 0.4, front: true },
+    ...[1.8, 3.0].flatMap((z) => [
+      { x: sx * 1.12, z, r: 0.55, w: 0.34, front: false },
+      { x: sx * 0.76, z, r: 0.55, w: 0.34, front: false },
+    ]),
+  ]);
+  return out;
+}
+
+function buildVehicleShape(kind: ShapeKind, v: number): VShape {
+  if (kind === "car" || kind === "taxi" || kind === "van" || kind === "police" || kind === "pickup") return carVShape(kind, v);
+  if (kind === "snowmobile") return snowmobileVShape();
+  if (kind === "snowcat") return snowcatVShape();
+  if (kind === "bus") return busVShape();
+  return plowVShape();
 }
 
 export function placedWheelParts(shape: VShape, detail = 1): VPart[] {

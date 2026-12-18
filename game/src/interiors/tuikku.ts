@@ -67,6 +67,18 @@ const WALL = "#4e3626",
   FLOOR = "#8a6440",
   CEIL = "#3e2a1c";
 export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
+  const c = tuikkuLayoutCtx(inp, r, seed);
+  windowBars(c);
+  fireplaceCorner(c);
+  centreColumn(c);
+  selfServiceCounter(c);
+  barAndDj(c);
+  stairsDown(c);
+  fellBuffet(c);
+  return tuikkuFinish(c);
+}
+
+function tuikkuLayoutCtx(inp: LayoutInput, r: Rand, seed: number) {
   const l = new L(r);
   const W = 18,
     D = 14,
@@ -74,7 +86,20 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.room("Panorama hall", -W / 2, -D / 2, W / 2, D / 2, h, FLOOR, WALL, CEIL);
   const doorX = 5.2;
   exitDoor(l, doorX, D, 1.5, "#2a1e16");
+  const sx = 3.0,
+    sz = D / 2 - 1.2;
+  const BX = 0,
+    BZ = 46,
+    BW = 16,
+    BD = 12,
+    bh = 2.9;
+  return { l, r, inp, seed, W, D, h, doorX, sx, sz, BX, BZ, BW, BD, bh };
+}
 
+type TuikkuLayoutCtx = ReturnType<typeof tuikkuLayoutCtx>;
+
+function windowBars(c: TuikkuLayoutCtx): void {
+  const { l, r, W, D } = c;
   const g0 = 0.72,
     g1 = 3.3;
   const nX0 = -3.9,
@@ -106,7 +131,10 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
     l.seatNpc(ebx - 0.62, z, FACE.east, STOOL_Y, "stool", 0.15 + r.next() * 0.7, "skier", "sit", "ski");
   }
   for (const z of [-5.4, -2.4]) l.table(-W / 2 + 1.5, z, 2, { round: false, top: "#6b4428", chair: "#4a2e1a", pBase: 0.1 });
+}
 
+function fireplaceCorner(c: TuikkuLayoutCtx): void {
+  const { l, r, W, D, h } = c;
   const fx = -6.4,
     fz = -D / 2 + 0.45;
   l.prop("tkStoneWall", fx, -D / 2 + 0.06, { w: 3.6, h, yaw: PI });
@@ -125,7 +153,10 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   }
   l.prop("wallSkis", -W / 2 + 0.08, 1.6, { y: 2.3, yaw: FACE.west, c: "#8a5a2a" });
   l.prop("pelt", -W / 2 + 0.05, -0.2, { y: 2.2, yaw: FACE.west, w: 1.4 });
+}
 
+function centreColumn(c: TuikkuLayoutCtx): void {
+  const { l, W, D, h } = c;
   l.prop("tkBeams", 0, 0, { y: h, w: W, d: D });
   l.prop("tkColumn", 0, -0.6, { h });
   l.solid(0, -0.6, 1.5, 1.5);
@@ -143,7 +174,10 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
     l.table(x, z, 4, { round: true, top: "#7a5230", chair: "#4a2e1a", pBase: 0.12 });
     l.prop("pendant", x, z, { y: h, c: "#ffcf80" });
   }
+}
 
+function selfServiceCounter(c: TuikkuLayoutCtx): void {
+  const { l, W } = c;
   const cx = -W / 2 + 1.7,
     cz0 = 0.9,
     cz1 = 6.0;
@@ -163,7 +197,10 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.spot(-W / 2 + 0.85, cz0 + 1.6, -H_PI, "staff", 0, "cook", { outfit: "staff" });
   l.spot(-W / 2 + 0.85, cz0 + 3.9, -H_PI, "staff", 0.3, "cashier", { outfit: "staff" });
   for (let k = 0; k < 4; k++) l.spot(cx + 1.05, cz1 - 0.6 - k * 1.0, PI, "queue", 0.15 + k * 0.2, "hungry skier", { outfit: "ski", lowOff: k >= 2 });
+}
 
+function barAndDj(c: TuikkuLayoutCtx): void {
+  const { l, r, W, D } = c;
   const bx = W / 2 - 2.0,
     bz0 = 0.4,
     bz1 = 5.4;
@@ -195,20 +232,19 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
     });
   l.prop("speaker", dj - 1.8, D / 2 - 0.4, { yaw: 0 });
   l.prop("speaker", dj + 1.8, D / 2 - 0.4, { yaw: 0 });
+}
 
-  const sx = 3.0,
-    sz = D / 2 - 1.2;
+function stairsDown(c: TuikkuLayoutCtx): void {
+  const { l, h, sx, sz, BX, BZ, BW, BD } = c;
   l.prop("tkStairwell", sx, sz, { w: 1.4, d: 2.2 });
   l.solid(sx, sz, 1.6, 2.4);
-  const BX = 0,
-    BZ = 46,
-    BW = 16,
-    BD = 12,
-    bh = 2.9;
   l.point("lift", sx, sz - 1.55, 0.9, "Stairs down to the fell buffet", { x: BX + BW / 2 - 2.6, z: BZ + BD / 2 - 3.1, yaw: 0 });
 
   l.light(0, h - 0.4, -1.0, "#ffc890", 5.5, 16);
+}
 
+function fellBuffet(c: TuikkuLayoutCtx): void {
+  const { l, r, sx, sz, BX, BZ, BW, BD, bh } = c;
   l.room("Fell buffet", BX - BW / 2, BZ - BD / 2, BX + BW / 2, BZ + BD / 2, bh, "#6d5038", "#86817a", "#4a3424");
   const z0 = BZ - BD / 2,
     z1 = BZ + BD / 2,
@@ -257,7 +293,10 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.solid(x1 - 2.6, z1 - 1.3, 1.6, 2.2);
   l.point("lift", x1 - 2.6, z1 - 2.7, 0.9, "Stairs up to the panorama hall", { x: sx, z: sz - 1.9, yaw: 0 });
   l.light(BX, bh - 0.4, BZ, "#ffd0a0", 4.5, 14);
+}
 
+function tuikkuFinish(c: TuikkuLayoutCtx): InteriorLayout {
+  const { l, inp, seed, D, doorX } = c;
   return l.build(
     "restaurant",
     inp.id,

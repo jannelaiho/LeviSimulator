@@ -67,7 +67,7 @@ Before and after, flag off and on, on normal graphics and on low graphics, from 
 ## 7. The flip
 
 `feat: turn on <the feature>`, changing only `game/src/flags.ts`. Make it after the review if you like: `merge-pr.sh`
-keeps the review when the flip is the only change since it, but `test:pr` must still pass on the final head. A review
+keeps the review when the flip (one flag your reviewed change mentions) is the only change since it and no rebase came between, but `test:pr` must still pass on the final head. A review
 fix that comes after the flip stays where it is; the squash merge hides the order, so never force-push to reorder. Check:
 
 ```sh

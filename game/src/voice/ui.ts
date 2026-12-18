@@ -50,53 +50,96 @@ const STATUS: Record<string, string> = {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-export function mountVoiceUi(v: VoiceSystem): VoiceUi {
-  const style = document.createElement("style");
-  style.textContent = CSS + ZOOM_CSS;
-  document.head.append(style);
+const stopEvent = (e: Event) => (e.preventDefault(), e.stopPropagation());
 
+function mountChip(v: VoiceSystem): { chip: HTMLDivElement; chipText: HTMLElement } {
   const chip = document.createElement("div");
   chip.className = "vc-chip";
   chip.innerHTML = `<i></i><span>Mic</span>`;
   document.body.append(chip);
   // a click or tap mutes the open mic; it must not take the keyboard focus or reach the game underneath
-  chip.addEventListener("pointerdown", (e) => (e.preventDefault(), e.stopPropagation()));
-  chip.addEventListener("mousedown", (e) => (e.preventDefault(), e.stopPropagation()));
+  chip.addEventListener("pointerdown", stopEvent);
+  chip.addEventListener("mousedown", stopEvent);
   chip.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
   chip.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (chip.classList.contains("tog") && !chip.classList.contains("cov")) v.toggleOpenMute();
   });
-  const chipText = chip.querySelector("span")!;
+  return { chip, chipText: chip.querySelector("span")! };
+}
 
+const shareBadgeState = (v: VoiceSystem): "" | "stop" | "start" => {
+  const sh = v.share;
+  if (sh.sharing) return "stop";
+  return v.inMeet && !sh.viewing && SCREEN_SHARE_ENABLED && sh.supported ? "start" : "";
+};
+
+function mountShareBadge(v: VoiceSystem, hint: VoiceUi["hint"]): HTMLDivElement {
   const badge = document.createElement("div");
   badge.className = "vc-share";
   badge.textContent = "Sharing your screen · stop";
-  badge.addEventListener("pointerdown", (e) => (e.preventDefault(), e.stopPropagation()));
+  badge.addEventListener("pointerdown", stopEvent);
   badge.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
   badge.addEventListener("click", (e) => {
     e.stopPropagation();
     const sh = v.share;
     if (sh.sharing) return sh.stop();
     if (!sh.canStart)
-      return void api.hint(
+      return void hint(
         v.settings.on
           ? "Voice chat isn't connected right now, so there is nobody to share with. Try again in a moment."
           : "Turn on voice chat in Sound & settings to share your screen.",
         true,
       );
-    const done = () => badge.classList.toggle("show", shareBadge() !== "");
-    sh.start().then(done, () => (done(), api.hint("Could not share your screen.", true)));
+    const done = () => badge.classList.toggle("show", shareBadgeState(v) !== "");
+    sh.start().then(done, () => (done(), hint("Could not share your screen.", true)));
   });
-  const shareBadge = (): "" | "stop" | "start" => {
-    const sh = v.share;
-    if (sh.sharing) return "stop";
-    return v.inMeet && !sh.viewing && SCREEN_SHARE_ENABLED && sh.supported ? "start" : "";
-  };
   document.body.append(badge);
-  const zoom = mountZoom(v.share);
+  return badge;
+}
 
+function settingsHtml(v: VoiceSystem, devs: MediaDeviceInfo[], on: boolean): string {
+  const s = v.settings;
+  const st = STATUS[v.status] ?? "";
+  let html = `<label class="vc-row">Voice chat<input type="checkbox" data-vc="on" ${on ? "checked" : ""}></label>`;
+  html += `<div class="vc-st">Players near you can talk to you. ${TOUCH ? "Hold Talk" : "Hold T"} to speak (your browser asks for the microphone the first time). Voices go through a relay: nobody sees your IP address and nothing is recorded. You may be talking with strangers: never share personal details, and mute anyone who bothers you.</div>`;
+  if (on) {
+    html += `<label class="vc-row">Mode<select data-vc="mode">
+        <option value="ptt" ${s.mode === "ptt" ? "selected" : ""}>Push to talk (hold ${TOUCH ? "Talk" : "T"})</option>
+        <option value="open" ${s.mode === "open" ? "selected" : ""}>Open mic</option>
+        <option value="listen" ${s.mode === "listen" ? "selected" : ""}>Listen only</option></select></label>`;
+    if (s.mode !== "listen" && devs.length > 1)
+      html += `<label class="vc-row">Microphone<select data-vc="dev"><option value="">Default</option>${devs
+        .map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.deviceId ? "selected" : ""}>${esc(d.label || `Microphone ${i + 1}`)}</option>`)
+        .join("")}</select></label>`;
+    if (v.inMeet && s.mode !== "listen")
+      html += `<label class="vc-row">Open mic in this room<input type="checkbox" data-vc="meet" ${s.meetOpen ? "checked" : ""}></label>`;
+    html += shareHtml(v);
+    const list = v.roster();
+    if (list.length)
+      html += `<div class="vc-list">${list
+        .map(
+          (r) =>
+            `<label class="vc-row"><span>${esc(r.nick)}${r.connected ? " ·))" : ""}</span><span>Mute <input type="checkbox" data-vc-mute="${r.id}" ${r.muted ? "checked" : ""}></span></label>`,
+        )
+        .join("")}</div>`;
+  }
+  if (st) html += `<div class="vc-st">${esc(st)}</div>`;
+  return html;
+}
+
+function shareHtml(v: VoiceSystem): string {
+  const sh = v.share;
+  if (!(v.inMeet && (sh.viewing || (SCREEN_SHARE_ENABLED && sh.supported)))) return "";
+  const n = sh.viewers;
+  if (sh.sharing)
+    return `<div class="vc-row"><span>${n ? `You are sharing your screen with ${n} ${n === 1 ? "person" : "people"} here` : "You are sharing your screen. Nobody here can see it yet."}</span><button data-vc-share="stop">Stop sharing</button></div>`;
+  if (sh.viewing) return `<div class="vc-st">${esc(sh.presenting())} on the wall screen.</div>`;
+  return `<div class="vc-row"><span>Show a screen on the wall</span><button data-vc-share="start">Share screen</button></div><div class="vc-st">Only people in this room see it, live. Nothing is recorded or stored. Your browser asks what to share first. Keep this game tab in front while you share.</div>`;
+}
+
+function mountSettingsBox(v: VoiceSystem): { box: HTMLDivElement; render: (fetchDevs?: boolean) => void } {
   const box = document.createElement("div");
   box.className = "vc-set";
   const mount = () => {
@@ -111,40 +154,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
   const render = (fetchDevs = false) => {
     const s = v.settings;
     const on = s.on && v.status !== "off";
-    const st = STATUS[v.status] ?? "";
-    let html = `<label class="vc-row">Voice chat<input type="checkbox" data-vc="on" ${on ? "checked" : ""}></label>`;
-    html += `<div class="vc-st">Players near you can talk to you. ${TOUCH ? "Hold Talk" : "Hold T"} to speak (your browser asks for the microphone the first time). Voices go through a relay: nobody sees your IP address and nothing is recorded. You may be talking with strangers: never share personal details, and mute anyone who bothers you.</div>`;
-    if (on) {
-      html += `<label class="vc-row">Mode<select data-vc="mode">
-        <option value="ptt" ${s.mode === "ptt" ? "selected" : ""}>Push to talk (hold ${TOUCH ? "Talk" : "T"})</option>
-        <option value="open" ${s.mode === "open" ? "selected" : ""}>Open mic</option>
-        <option value="listen" ${s.mode === "listen" ? "selected" : ""}>Listen only</option></select></label>`;
-      if (s.mode !== "listen" && devs.length > 1)
-        html += `<label class="vc-row">Microphone<select data-vc="dev"><option value="">Default</option>${devs
-          .map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.deviceId ? "selected" : ""}>${esc(d.label || `Microphone ${i + 1}`)}</option>`)
-          .join("")}</select></label>`;
-      if (v.inMeet && s.mode !== "listen")
-        html += `<label class="vc-row">Open mic in this room<input type="checkbox" data-vc="meet" ${s.meetOpen ? "checked" : ""}></label>`;
-      const sh = v.share;
-      if (v.inMeet && (sh.viewing || (SCREEN_SHARE_ENABLED && sh.supported))) {
-        const n = sh.viewers;
-        if (sh.sharing)
-          html += `<div class="vc-row"><span>${n ? `You are sharing your screen with ${n} ${n === 1 ? "person" : "people"} here` : "You are sharing your screen. Nobody here can see it yet."}</span><button data-vc-share="stop">Stop sharing</button></div>`;
-        else if (sh.viewing) html += `<div class="vc-st">${esc(sh.presenting())} on the wall screen.</div>`;
-        else
-          html += `<div class="vc-row"><span>Show a screen on the wall</span><button data-vc-share="start">Share screen</button></div><div class="vc-st">Only people in this room see it, live. Nothing is recorded or stored. Your browser asks what to share first. Keep this game tab in front while you share.</div>`;
-      }
-      const list = v.roster();
-      if (list.length)
-        html += `<div class="vc-list">${list
-          .map(
-            (r) =>
-              `<label class="vc-row"><span>${esc(r.nick)}${r.connected ? " ·))" : ""}</span><span>Mute <input type="checkbox" data-vc-mute="${r.id}" ${r.muted ? "checked" : ""}></span></label>`,
-          )
-          .join("")}</div>`;
-    }
-    if (st) html += `<div class="vc-st">${esc(st)}</div>`;
-    box.innerHTML = html;
+    box.innerHTML = settingsHtml(v, devs, on);
     if (fetchDevs && on && s.mode !== "listen")
       void v.devices().then((d) => {
         if (d.length !== devs.length) (devs = d), render();
@@ -174,6 +184,32 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     else if (k === "meet") v.setMeetOpen((el as HTMLInputElement).checked);
     else if (el.dataset.vcMute) v.setMuted(Number(el.dataset.vcMute), (el as HTMLInputElement).checked);
   });
+  return { box, render };
+}
+
+function applyChipKind(chip: HTMLElement, chipText: HTMLElement, kind: MicChip): void {
+  chipText.textContent = micChipText(kind, TOUCH);
+  const tog = micChipToggles(kind);
+  chip.classList.toggle("tog", tog);
+  chip.classList.toggle("muted", kind === "open-muted");
+  if (tog) {
+    chip.setAttribute("role", "button");
+    chip.setAttribute("aria-pressed", kind === "open-muted" ? "true" : "false");
+  } else {
+    chip.removeAttribute("role");
+    chip.removeAttribute("aria-pressed");
+  }
+}
+
+export function mountVoiceUi(v: VoiceSystem): VoiceUi {
+  const style = document.createElement("style");
+  style.textContent = CSS + ZOOM_CSS;
+  document.head.append(style);
+
+  const { chip, chipText } = mountChip(v);
+  const badge = mountShareBadge(v, (text, again) => api.hint(text, again));
+  const zoom = mountZoom(v.share);
+  const { box, render } = mountSettingsBox(v);
 
   render();
   const hintEl = document.createElement("div");
@@ -196,7 +232,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       hintT = window.setTimeout(() => hintEl.classList.remove("show"), 6000);
     },
     refresh: () => {
-      const m = shareBadge();
+      const m = shareBadgeState(v);
       badge.classList.toggle("show", m !== "");
       zoom.sync();
       if (m) badge.textContent = m === "stop" ? "Sharing your screen · stop" : "Share screen on the wall";
@@ -218,17 +254,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       const kind = micChip(v.canTalk, v.meetOpenHere && v.isTalker, v.settings.mode, v.openMuted, on);
       if (kind === kindNow) return;
       kindNow = kind;
-      chipText.textContent = micChipText(kind, TOUCH);
-      const tog = micChipToggles(kind);
-      chip.classList.toggle("tog", tog);
-      chip.classList.toggle("muted", kind === "open-muted");
-      if (tog) {
-        chip.setAttribute("role", "button");
-        chip.setAttribute("aria-pressed", kind === "open-muted" ? "true" : "false");
-      } else {
-        chip.removeAttribute("role");
-        chip.removeAttribute("aria-pressed");
-      }
+      applyChipKind(chip, chipText, kind);
     },
   };
   return api;

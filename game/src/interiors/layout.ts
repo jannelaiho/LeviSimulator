@@ -102,6 +102,17 @@ function toiletRoom(l: L, x0: number, z0: number, x1: number, z1: number, doorZ:
 }
 
 function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): InteriorLayout {
+  const c = barCtx(inp, r, seed, W, D);
+  barCounter(c);
+  barStage(c);
+  barDanceFloor(c);
+  barFireside(c);
+  barTables(c);
+  barDecor(c);
+  return barFinish(c);
+}
+
+function barCtx(inp: LayoutInput, r: Rand, seed: number, W: number, D: number) {
   const l = new L(r);
   const style = inp.style === "pub" || inp.style === "karaoke" ? inp.style : "apres";
   const pub = style === "pub",
@@ -113,11 +124,26 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
   const doorX = -W / 2 + 2.6;
   exitDoor(l, doorX, D);
   l.prop("coatRack", -W / 2 + 0.15, D / 2 - 1.1, { yaw: FACE.west, n: 3 });
-
   const cx0 = -W / 2;
   const cx1 = Math.min(-W / 2 + 1.2 + W * 0.5, W / 2 - (kara ? 5.6 : 4.2));
   const cz = -D / 2 + 2.1;
   const L_ = cx1 - cx0;
+  const sw = kara ? 5.2 : pub ? 2.6 : 3.4;
+  const sd = kara ? 3.0 : pub ? 2.0 : 2.6;
+  const sx0 = W / 2 - sw;
+  const sz1 = -D / 2 + sd;
+  const scx = (sx0 + W / 2) / 2;
+  const dx = W / 2 - (kara ? 2.6 : 2.1);
+  const dz = -D / 2 + sd + (kara ? 1.9 : 2.0);
+  const fz = Math.min(0.6, D / 2 - 3.2);
+  const tz = D / 2 - 2.4;
+  return { l, r, inp, seed, W, D, style, pub, kara, h, wood, doorX, cx0, cx1, cz, L_, sw, sd, sx0, sz1, scx, dx, dz, fz, tz };
+}
+
+type BarCtx = ReturnType<typeof barCtx>;
+
+function barCounter(c: BarCtx): void {
+  const { l, r, inp, D, pub, kara, h, cx0, cx1, cz, L_ } = c;
   l.prop("counter", (cx0 + cx1) / 2, cz, {
     w: L_,
     d: 0.7,
@@ -150,12 +176,10 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
   l.spot(cx0 + 1.2, -D / 2 + 1.15, PI, "staff", 0.55, "bartender", { outfit: "staff" });
   l.spot(cx1 + 0.6, cz + 0.3, H_PI + 0.4, "drink", 0.3, pub ? "local" : "skier", { outfit: pub ? "local" : "ski" });
   l.spot(cx1 + 0.9, cz + 1.2, PI * 0.8, "talk", 0.45, "skier", { outfit: "ski" });
+}
 
-  const sw = kara ? 5.2 : pub ? 2.6 : 3.4;
-  const sd = kara ? 3.0 : pub ? 2.0 : 2.6;
-  const sx0 = W / 2 - sw;
-  const sz1 = -D / 2 + sd;
-  const scx = (sx0 + W / 2) / 2;
+function barStage(c: BarCtx): void {
+  const { l, W, D, pub, kara, h, sw, sx0, sz1, scx } = c;
   l.platforms.push({ x0: sx0, z0: -D / 2, x1: W / 2, z1: sz1, h: 0.35 });
   l.prop("stage", scx, (-D / 2 + sz1) / 2, { w: W / 2 - sx0, d: sz1 + D / 2, h: 0.35 });
   l.prop("micStand", scx, sz1 - 0.8, { y: 0.35 });
@@ -170,9 +194,10 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
   } else l.prop("neon", scx, -D / 2 + 0.07, { y: pub ? 2.5 : 2.6, s: "KARAOKE", c: "#ff3fa4", w: pub ? 1.8 : 2.2, h: 0.5, yaw: FACE.south });
   l.point("stage", scx, sz1 - 0.9, kara ? 2.0 : 1.5, pub ? "Open-mic karaoke" : "Grab the mic (karaoke)");
   l.spot(scx + 0.3, sz1 - 1.0, 0, "sing", 0.7, "singer", { y: 0.35, outfit: "ski" });
+}
 
-  const dx = W / 2 - (kara ? 2.6 : 2.1);
-  const dz = -D / 2 + sd + (kara ? 1.9 : 2.0);
+function barDanceFloor(c: BarCtx): void {
+  const { l, r, pub, kara, h, wood, sz1, scx, dx, dz } = c;
   if (pub) {
     for (const s of [-1, 1]) {
       const bx = dx + s * 0.72;
@@ -194,8 +219,10 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
       });
   }
   l.light(pub ? dx : scx, h - 0.4, pub ? dz : sz1 - 0.6, pub ? "#ffb35a" : "#ff6fb8", pub ? 3 : 5, 9, pub ? undefined : "disco");
+}
 
-  const fz = Math.min(0.6, D / 2 - 3.2);
+function barFireside(c: BarCtx): void {
+  const { l, r, W, pub, kara, fz } = c;
   if (!kara) {
     l.prop("fireplace", -W / 2 + 0.45, fz, { yaw: FACE.west });
     l.solid(-W / 2 + 0.45, fz, 0.9, 1.8);
@@ -220,8 +247,10 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
     l.prop("neon", -W / 2 + 0.07, fz, { y: 2.4, s: "♪ SING IT ♪", c: "#5ef0ff", w: 1.8, h: 0.5, yaw: FACE.west });
     l.light(-W / 2 + 1.5, 2.6, fz, "#9a4bff", 4, 8, "pulse");
   }
+}
 
-  const tz = D / 2 - 2.4;
+function barTables(c: BarCtx): void {
+  const { l, r, W, D, style, kara, fz, tz } = c;
   if (style === "apres") {
     const x0 = -W / 2 + 4.3,
       x1 = W / 2 - 2.3;
@@ -262,7 +291,10 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
     );
   }
   if (D > 10.5) l.table(-W / 2 + 4.0, fz + 0.2, 2, { pBase: 0.3 });
+}
 
+function barDecor(c: BarCtx): void {
+  const { l, W, D, style, pub, kara, h, wood, doorX, cx1, sx0 } = c;
   l.prop("tv", W / 2 - 0.07, 0.4, { y: 2.2, yaw: FACE.east, w: 1.6, h: 0.9 });
   l.point("tv", W / 2 - 1.2, 0.4, 1.3, pub ? "Watch the ski jumping" : "Watch the ski racing");
   if (!kara) {
@@ -295,7 +327,10 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
   l.point("jukebox", W / 2 - 1.2, D / 2 - 2.8, 1.0, "Jukebox: change the music");
   toiletRoom(l, W / 2, D / 2 - 4.6, W / 2 + 2.2, D / 2 - 0.8, D / 2 - 1.6, 2.6);
   gamesRoom(l, W, D, kara ? "#6a4a5a" : wood);
+}
 
+function barFinish(c: BarCtx): InteriorLayout {
+  const { l, inp, seed, D, pub, kara, h, doorX, cx0, cx1, cz } = c;
   l.light(-1, h - 0.3, 0, kara ? "#c89aff" : pub ? "#ffb070" : "#ffc27a", pub ? 4 : 5, 14);
   l.light((cx0 + cx1) / 2, h - 0.5, cz + 0.5, "#ffb35a", 4, 9);
   const greet = kara

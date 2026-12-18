@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { defineFeature } from "../features/context";
+import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
 import { remoteMount } from "../net/remotes";
+import { freezeInput } from "../player/freezeInput";
 import { PRIORITY, registerAction } from "../player/actions";
 import { settleOn } from "../sim/hopSpots";
 import { crash } from "../sim/crashState";
@@ -14,7 +15,6 @@ import { PAD_R } from "./site";
 import { RemoteHelis } from "./remoteHelis";
 import { FlatRotor } from "./rotorSound";
 import { heliFromWire, heliToWire, type HeliWire } from "./wire";
-import { freezeInput } from "../player/freezeInput";
 
 export interface HeliFly {
   readonly flight: Flight | null;
@@ -66,6 +66,290 @@ type Marked = SimState & { heliFlight?: 1 };
 const _probe = new THREE.Vector3();
 const _wire: HeliWire = { pitch: 0, roll: 0, rpm: 0, landed: false };
 
+type Ctx = AppContext;
+
+interface Fly {
+  ctx: Ctx;
+  heliPad: Handles["heli"];
+  net: Handles["net"];
+  world: Ctx["simWorld"];
+  remote: RemoteHelis;
+  model: ReturnType<typeof buildHelicopter>;
+  rotor: FlatRotor;
+  probes: Probes;
+  rest: (x: number, z: number) => number;
+  ground: (x: number, z: number) => number;
+  flight: Flight | null;
+  bound: SimState | null;
+  parked: Flight | null;
+  engine: boolean;
+  landFirstUntil: number;
+  camDist: number;
+  pad: boolean;
+  stick: Stick;
+  held: Stick | null;
+  pin: { x: number; y: number; z: number };
+}
+
+const usePad = (k: Fly, want: boolean): void => {
+  if (!TOUCH || want === k.pad) return;
+  k.pad = want;
+  if (want) touchPad.request("heliFly", PAD);
+  else touchPad.release("heliFly");
+};
+
+function pinPlayer(k: Fly, s: SimState): void {
+  const f = k.flight!;
+  const p = s.player;
+  p.x = k.pin.x = f.x;
+  p.y = k.pin.y = f.y + SEAT_LIFT;
+  p.z = k.pin.z = f.z;
+  p.yaw = f.yaw;
+  p.vx = p.vy = p.vz = 0;
+  p.speed = 0;
+  p.steer = 0;
+  p.grounded = false;
+  p.airTime = 0;
+}
+
+function putDown(k: Fly, s: SimState, x: number, z: number): void {
+  const at = settleOn(k.world, x, z);
+  const p = s.player;
+  p.x = at ? at[0] : x;
+  p.z = at ? at[1] : z;
+  p.y = k.ground(p.x, p.z);
+  p.vx = p.vy = p.vz = 0;
+  p.airTime = 0;
+  p.grounded = true;
+}
+
+function board(k: Fly, s: SimState, f: Flight): void {
+  const { ctx } = k;
+  k.flight = f;
+  k.bound = s;
+  k.parked = null;
+  k.engine = true;
+  k.model.group.visible = true;
+  k.camDist = ctx.rig.dist;
+  ctx.rig.dist = Math.max(k.camDist, CAM_DIST);
+  (s as Marked).heliFlight = 1;
+  pinPlayer(k, s);
+}
+
+function start(k: Fly, s: SimState): boolean {
+  const { ctx, heliPad, net } = k;
+  if (k.flight || heliPad.riding || !heliPad.padPose) return false;
+  if (s.player.mode !== "walk" || s.interior) return false;
+  // a carried sled owns the same wire field, so others would see the sled and no helicopter
+  if (net.sledBits?.()) {
+    ctx.toast("The pilot eyes your sled. “That stays on the ground.”", "bad");
+    return false;
+  }
+  if (s.stats.intox > SOBER_MAX) {
+    ctx.toast("The pilot sniffs the air. “Not today. The scenic flight has a seat for you.”", "bad");
+    return false;
+  }
+  if (s.stats.money < FLY_FARE) {
+    ctx.toast(`Renting it is €${FLY_FARE}. You do not have it.`, "bad");
+    return false;
+  }
+  s.stats.money -= FLY_FARE;
+  const p = heliPad.padPose;
+  heliPad.lend(true);
+  board(k, s, newFlight(p.x, p.y, p.z, p.yaw));
+  return true;
+}
+
+function leave(k: Fly, s: SimState | null, how: "out" | "crash" | "lost"): void {
+  const { ctx } = k;
+  const f = k.flight;
+  k.flight = null;
+  k.bound = null;
+  usePad(k, false);
+  if (k.camDist) ctx.rig.dist = k.camDist;
+  k.camDist = 0;
+  if (s) delete (s as Marked).heliFlight;
+  ctx.avatar.root.visible = true;
+  if (!f) return;
+  f.y = k.rest(f.x, f.z);
+  f.vx = f.vy = f.vz = f.yawRate = 0;
+  f.landed = true;
+  k.parked = f;
+  if (!s || how === "lost") return;
+  const side = f.yaw + Math.PI / 2;
+  putDown(k, s, f.x + Math.sin(side) * 3.2, f.z + Math.cos(side) * 3.2);
+  if (how === "crash") {
+    f.rpm = 0;
+    const bill = Math.min(REPAIR_BILL, Math.max(0, s.stats.money));
+    s.stats.money -= bill;
+    crash(s, "Hard landing.");
+    ctx.toast(`The skids are a new shape now. The company bills you €${bill}.`, "bad");
+  }
+  ctx.rig.snap();
+}
+
+const onSteer = (k: Fly, t: TickInfo): void => {
+  if (!k.flight || t.state !== k.bound) return;
+  const { stick, held } = k;
+  const i = t.input;
+  const c = k.ctx.controls;
+  stick.fwd = held ? held.fwd : i.forward;
+  stick.turn = held ? held.turn : i.right;
+  stick.lift = held ? held.lift : (c.down("Space") ? 1 : 0) - (c.down("ShiftLeft") || c.down("ShiftRight") ? 1 : 0);
+  freezeInput(i);
+};
+
+const onAfterStep = (k: Fly, t: TickInfo): void => {
+  const s = t.state;
+  const marked = s as Marked;
+  const { pin } = k;
+  if (!k.flight) {
+    if (marked.heliFlight) {
+      delete marked.heliFlight;
+      putDown(k, s, s.player.x, s.player.z);
+    }
+    return;
+  }
+  if (s !== k.bound) return leave(k, null, "lost");
+  const p = s.player;
+  if (p.mode !== "walk" || s.interior || s.blackout || Math.hypot(p.x - pin.x, p.z - pin.z) > MOVED_M || Math.abs(p.y - pin.y) > MOVED_M) {
+    // something else took the player (a teleport, the police, a blackout): the helicopter sets down unflown
+    k.flight.x = pin.x;
+    k.flight.z = pin.z;
+    const teleported = Math.hypot(p.x - pin.x, p.z - pin.z) > MOVED_M || Math.abs(p.y - pin.y) > MOVED_M;
+    leave(k, s, "lost");
+    // still where the seat was (a blackout, a change of mode): down with the helicopter, not a fall from the sky
+    if (!teleported && !s.interior) putDown(k, s, p.x + Math.cos(p.yaw) * 3.2, p.z - Math.sin(p.yaw) * 3.2);
+    return;
+  }
+  const r = stepFlight(k.flight, k.stick, k.probes, t.dt, k.engine);
+  if (r === "crash") return leave(k, s, "crash");
+  pinPlayer(k, s);
+};
+
+const nearParked = (k: Fly, s: SimState): boolean =>
+  !!k.parked && !k.flight && s.player.mode === "walk" && !s.interior && Math.hypot(s.player.x - k.parked.x, s.player.z - k.parked.z) < BOARD_M;
+
+function registerActions(k: Fly): void {
+  const { ctx } = k;
+  // E gets out once landed; in the air E, Q and C do nothing, so nothing below is opened or picked up
+  for (const key of ["E", "Q", "C"] as const)
+    ctx.onDispose(
+      registerAction({
+        id: `heliFly:${key}`,
+        key,
+        priority: PRIORITY.interior + 100,
+        blocks: true,
+        label: (s) => (!k.flight || s !== k.bound ? null : key === "E" && k.flight.landed ? "Get out" : ""),
+        run: (s) => {
+          if (key === "E" && k.flight?.landed) leave(k, s, "out");
+          else if (key === "E") k.landFirstUntil = performance.now() + LAND_FIRST_S * 1000;
+          return true;
+        },
+      }),
+    );
+  ctx.onDispose(
+    registerAction({
+      id: "heliFly:board",
+      priority: PRIORITY.vehicle,
+      label: (s) => (nearParked(k, s) && s.player.grounded ? "Fly the helicopter" : null),
+      at: () => (k.parked ? { x: k.parked.x, y: k.parked.y + 1.5, z: k.parked.z, r: 3 } : null),
+      run: (s) => {
+        if (!k.parked || !nearParked(k, s)) return false;
+        board(k, s, k.parked);
+        return true;
+      },
+    }),
+  );
+}
+
+const onPlayerFrame = (k: Fly, f: FrameInfo): void => {
+  const { ctx, model, rotor, flight, parked } = k;
+  const dt = f.paused ? 0 : f.dt;
+  if (flight && f.state === k.bound) {
+    ctx.avatar.root.visible = false;
+    model.group.position.set(f.pos.x, f.pos.y - SEAT_LIFT, f.pos.z);
+    model.group.rotation.set(flight.pitch, flight.yaw, -flight.roll, "YXZ");
+    model.spin(dt, flight.rpm);
+    rotor.update(flight.rpm, Math.hypot(flight.vx, flight.vz), flight.vy, f.paused);
+    usePad(k, true);
+    return;
+  }
+  if (!parked) {
+    rotor.stop();
+    return;
+  }
+  parked.rpm = Math.max(0, parked.rpm - dt / SPOOL_DOWN_S);
+  model.group.position.set(parked.x, parked.y, parked.z);
+  model.group.rotation.set(0, parked.yaw, 0);
+  model.spin(dt, parked.rpm);
+  rotor.update(parked.rpm, 0, 0, f.paused, Math.max(0, 1 - ctx.camera.position.distanceTo(model.group.position) / 80));
+  if (ctx.camera.position.distanceTo(model.group.position) > HOME_M) {
+    k.parked = null;
+    model.group.visible = false;
+    k.heliPad.lend(false);
+  }
+};
+
+function mountRemotes(ctx: Ctx, remote: RemoteHelis): typeof remoteMount.pose {
+  ctx.world.root.add(remote.root);
+  const prevPose = remoteMount.pose;
+  remoteMount.pose = (id, s, on, tp, look, y, time, dt) => {
+    if (on && heliFromWire(s.vcol, _wire)) {
+      remote.see(id, s.x, y - SEAT_LIFT, s.z, s.yaw, _wire, dt);
+      return null;
+    }
+    return prevPose?.(id, s, on, tp, look, y, time, dt) ?? null;
+  };
+  ctx.onFrame("afterRemotes", (f) => remote.frame(ctx.camera, f.paused ? 0 : f.dt));
+  return prevPose;
+}
+
+function createProbes(ctx: Ctx, heliPad: Handles["heli"], ground: Fly["ground"]) {
+  const world = ctx.simWorld;
+  const deck = heliPad.padPose;
+  const rest = (x: number, z: number): number => {
+    const g = ground(x, z) + SKID_Y;
+    return deck && Math.hypot(x - deck.x, z - deck.z) < PAD_R ? Math.max(g, deck.y) : g;
+  };
+  const probes: Probes = {
+    heightAt: rest,
+    edge: ctx.world.meta.size / 2 - EDGE_IN,
+    blocked: (x, y, z) => {
+      if (y - ground(x, z) > CLEAR_ABOVE_M) return false;
+      _probe.set(x, y + 1.5, z);
+      return world.collide(_probe, BODY_R, y);
+    },
+  };
+  return { rest, probes };
+}
+
+function debugHandle(k: Fly) {
+  const { ctx } = k;
+  return {
+    start: () => start(k, ctx.state()),
+    get flight() {
+      return k.flight;
+    },
+    get parked() {
+      return k.parked;
+    },
+    get remotes() {
+      return k.remote.count;
+    },
+    get stick() {
+      return { ...k.stick };
+    },
+    hold: (st: Stick | null) => {
+      k.held = st ? { ...st } : null;
+    },
+    engine: (on: boolean) => {
+      k.engine = on;
+    },
+    out: () => k.flight?.landed && leave(k, ctx.state(), "out"),
+  };
+}
+
 export default defineFeature("heliFly", {
   after: ["heli", "net", "ride"],
   mount(ctx) {
@@ -75,25 +359,39 @@ export default defineFeature("heliFly", {
     const ground = (x: number, z: number): number => world.heightAt(x, z);
 
     const remote = new RemoteHelis(ground);
-    ctx.world.root.add(remote.root);
-    const prevPose = remoteMount.pose;
-    remoteMount.pose = (id, s, on, tp, look, y, time, dt) => {
-      if (on && heliFromWire(s.vcol, _wire)) {
-        remote.see(id, s.x, y - SEAT_LIFT, s.z, s.yaw, _wire, dt);
-        return null;
-      }
-      return prevPose?.(id, s, on, tp, look, y, time, dt) ?? null;
-    };
-    ctx.onFrame("afterRemotes", (f) => remote.frame(ctx.camera, f.paused ? 0 : f.dt));
+    const prevPose = mountRemotes(ctx, remote);
 
     const model = buildHelicopter();
     const rotor = new FlatRotor();
     model.group.visible = false;
     ctx.world.root.add(model.group);
     const prevBits = net.mountBits;
+    const { rest, probes } = createProbes(ctx, heliPad, ground);
+    const k: Fly = {
+      ctx,
+      heliPad,
+      net,
+      world,
+      remote,
+      model,
+      rotor,
+      probes,
+      rest,
+      ground,
+      flight: null,
+      bound: null,
+      parked: null,
+      engine: true,
+      landFirstUntil: 0,
+      camDist: 0,
+      pad: false,
+      stick: { fwd: 0, turn: 0, lift: 0 },
+      held: null,
+      pin: { x: 0, y: 0, z: 0 },
+    };
     ctx.onDispose(() => {
       net.mountBits = prevBits;
-      if (pad) touchPad.release("heliFly");
+      if (k.pad) touchPad.release("heliFly");
       remoteMount.pose = prevPose;
       remote.clear();
       rotor.stop();
@@ -101,275 +399,41 @@ export default defineFeature("heliFly", {
       model.group.removeFromParent();
     });
 
-    let flight: Flight | null = null;
-    let bound: SimState | null = null;
-    let parked: Flight | null = null;
-    let engine = true;
-    let landFirstUntil = 0;
-    let camDist = 0;
-    let pad = false;
-    const stick: Stick = { fwd: 0, turn: 0, lift: 0 };
-    let held: Stick | null = null;
-    const pin = { x: 0, y: 0, z: 0 };
-
-    const edge = ctx.world.meta.size / 2 - EDGE_IN;
-    const deck = heliPad.padPose;
-    const rest = (x: number, z: number): number => {
-      const g = ground(x, z) + SKID_Y;
-      return deck && Math.hypot(x - deck.x, z - deck.z) < PAD_R ? Math.max(g, deck.y) : g;
-    };
-    const probes: Probes = {
-      heightAt: rest,
-      edge,
-      blocked: (x, y, z) => {
-        if (y - ground(x, z) > CLEAR_ABOVE_M) return false;
-        _probe.set(x, y + 1.5, z);
-        return world.collide(_probe, BODY_R, y);
-      },
-    };
-
     net.mountBits = (
       (prev) => () =>
-        flight && bound?.player.mode === "walk"
-          ? heliToWire(flight.pitch, flight.roll, flight.rpm, flight.landed, (performance.now() / 1000) % 2 >= 1)
+        k.flight && k.bound?.player.mode === "walk"
+          ? heliToWire(k.flight.pitch, k.flight.roll, k.flight.rpm, k.flight.landed, (performance.now() / 1000) % 2 >= 1)
           : (prev?.() ?? 0)
     )(net.mountBits);
 
-    const usePad = (want: boolean): void => {
-      if (!TOUCH || want === pad) return;
-      pad = want;
-      if (want) touchPad.request("heliFly", PAD);
-      else touchPad.release("heliFly");
-    };
-
-    function board(s: SimState, f: Flight): void {
-      flight = f;
-      bound = s;
-      parked = null;
-      engine = true;
-      model.group.visible = true;
-      camDist = ctx.rig.dist;
-      ctx.rig.dist = Math.max(camDist, CAM_DIST);
-      (s as Marked).heliFlight = 1;
-      pinPlayer(s);
-    }
-
-    function start(s: SimState): boolean {
-      if (flight || heliPad.riding || !heliPad.padPose) return false;
-      if (s.player.mode !== "walk" || s.interior) return false;
-      // a carried sled owns the same wire field, so others would see the sled and no helicopter
-      if (net.sledBits?.()) {
-        ctx.toast("The pilot eyes your sled. “That stays on the ground.”", "bad");
-        return false;
-      }
-      if (s.stats.intox > SOBER_MAX) {
-        ctx.toast("The pilot sniffs the air. “Not today. The scenic flight has a seat for you.”", "bad");
-        return false;
-      }
-      if (s.stats.money < FLY_FARE) {
-        ctx.toast(`Renting it is €${FLY_FARE}. You do not have it.`, "bad");
-        return false;
-      }
-      s.stats.money -= FLY_FARE;
-      const p = heliPad.padPose;
-      heliPad.lend(true);
-      board(s, newFlight(p.x, p.y, p.z, p.yaw));
-      return true;
-    }
-
-    function leave(s: SimState | null, how: "out" | "crash" | "lost"): void {
-      const f = flight;
-      flight = null;
-      bound = null;
-      usePad(false);
-      if (camDist) ctx.rig.dist = camDist;
-      camDist = 0;
-      if (s) delete (s as Marked).heliFlight;
-      ctx.avatar.root.visible = true;
-      if (!f) return;
-      f.y = rest(f.x, f.z);
-      f.vx = f.vy = f.vz = f.yawRate = 0;
-      f.landed = true;
-      parked = f;
-      if (!s || how === "lost") return;
-      const side = f.yaw + Math.PI / 2;
-      putDown(s, f.x + Math.sin(side) * 3.2, f.z + Math.cos(side) * 3.2);
-      if (how === "crash") {
-        f.rpm = 0;
-        const bill = Math.min(REPAIR_BILL, Math.max(0, s.stats.money));
-        s.stats.money -= bill;
-        crash(s, "Hard landing.");
-        ctx.toast(`The skids are a new shape now. The company bills you €${bill}.`, "bad");
-      }
-      ctx.rig.snap();
-    }
-
-    function putDown(s: SimState, x: number, z: number): void {
-      const at = settleOn(world, x, z);
-      const p = s.player;
-      p.x = at ? at[0] : x;
-      p.z = at ? at[1] : z;
-      p.y = ground(p.x, p.z);
-      p.vx = p.vy = p.vz = 0;
-      p.airTime = 0;
-      p.grounded = true;
-    }
-
-    function pinPlayer(s: SimState): void {
-      const f = flight!;
-      const p = s.player;
-      p.x = pin.x = f.x;
-      p.y = pin.y = f.y + SEAT_LIFT;
-      p.z = pin.z = f.z;
-      p.yaw = f.yaw;
-      p.vx = p.vy = p.vz = 0;
-      p.speed = 0;
-      p.steer = 0;
-      p.grounded = false;
-      p.airTime = 0;
-    }
-
-    ctx.onTick("steer", (t) => {
-      if (!flight || t.state !== bound) return;
-      const i = t.input;
-      const c = ctx.controls;
-      stick.fwd = held ? held.fwd : i.forward;
-      stick.turn = held ? held.turn : i.right;
-      stick.lift = held ? held.lift : (c.down("Space") ? 1 : 0) - (c.down("ShiftLeft") || c.down("ShiftRight") ? 1 : 0);
-      freezeInput(i);
-    });
-
-    ctx.onTick("afterStep", (t) => {
-      const s = t.state;
-      const marked = s as Marked;
-      if (!flight) {
-        if (marked.heliFlight) {
-          delete marked.heliFlight;
-          putDown(s, s.player.x, s.player.z);
-        }
-        return;
-      }
-      if (s !== bound) return leave(null, "lost");
-      const p = s.player;
-      if (p.mode !== "walk" || s.interior || s.blackout || Math.hypot(p.x - pin.x, p.z - pin.z) > MOVED_M || Math.abs(p.y - pin.y) > MOVED_M) {
-        // something else took the player (a teleport, the police, a blackout): the helicopter sets down unflown
-        flight.x = pin.x;
-        flight.z = pin.z;
-        const teleported = Math.hypot(p.x - pin.x, p.z - pin.z) > MOVED_M || Math.abs(p.y - pin.y) > MOVED_M;
-        leave(s, "lost");
-        // still where the seat was (a blackout, a change of mode): down with the helicopter, not a fall from the sky
-        if (!teleported && !s.interior) putDown(s, p.x + Math.cos(p.yaw) * 3.2, p.z - Math.sin(p.yaw) * 3.2);
-        return;
-      }
-      const r = stepFlight(flight, stick, probes, t.dt, engine);
-      if (r === "crash") return leave(s, "crash");
-      pinPlayer(s);
-    });
-
-    const nearParked = (s: SimState): boolean =>
-      !!parked && !flight && s.player.mode === "walk" && !s.interior && Math.hypot(s.player.x - parked.x, s.player.z - parked.z) < BOARD_M;
-
-    // E gets out once landed; in the air E, Q and C do nothing, so nothing below is opened or picked up
-    for (const key of ["E", "Q", "C"] as const)
-      ctx.onDispose(
-        registerAction({
-          id: `heliFly:${key}`,
-          key,
-          priority: PRIORITY.interior + 100,
-          blocks: true,
-          label: (s) => (!flight || s !== bound ? null : key === "E" && flight.landed ? "Get out" : ""),
-          run: (s) => {
-            if (key === "E" && flight?.landed) leave(s, "out");
-            else if (key === "E") landFirstUntil = performance.now() + LAND_FIRST_S * 1000;
-            return true;
-          },
-        }),
-      );
-    ctx.onDispose(
-      registerAction({
-        id: "heliFly:board",
-        priority: PRIORITY.vehicle,
-        label: (s) => (nearParked(s) && s.player.grounded ? "Fly the helicopter" : null),
-        at: () => (parked ? { x: parked.x, y: parked.y + 1.5, z: parked.z, r: 3 } : null),
-        run: (s) => {
-          if (!parked || !nearParked(s)) return false;
-          board(s, parked);
-          return true;
-        },
-      }),
-    );
+    ctx.onTick("steer", (t) => onSteer(k, t));
+    ctx.onTick("afterStep", (t) => onAfterStep(k, t));
+    registerActions(k);
 
     ctx.onFrame("afterVehicles", (f) => {
-      if (!flight || f.state !== bound) return;
-      ctx.rig.follow(flight.yaw, f.pos.x, f.pos.z, f.paused ? 0 : f.dt, true);
+      if (!k.flight || f.state !== k.bound) return;
+      ctx.rig.follow(k.flight.yaw, f.pos.x, f.pos.z, f.paused ? 0 : f.dt, true);
     });
-
-    ctx.onFrame("player", (f) => {
-      const dt = f.paused ? 0 : f.dt;
-      if (flight && f.state === bound) {
-        ctx.avatar.root.visible = false;
-        model.group.position.set(f.pos.x, f.pos.y - SEAT_LIFT, f.pos.z);
-        model.group.rotation.set(flight.pitch, flight.yaw, -flight.roll, "YXZ");
-        model.spin(dt, flight.rpm);
-        rotor.update(flight.rpm, Math.hypot(flight.vx, flight.vz), flight.vy, f.paused);
-        usePad(true);
-        return;
-      }
-      if (!parked) {
-        rotor.stop();
-        return;
-      }
-      parked.rpm = Math.max(0, parked.rpm - dt / SPOOL_DOWN_S);
-      model.group.position.set(parked.x, parked.y, parked.z);
-      model.group.rotation.set(0, parked.yaw, 0);
-      model.spin(dt, parked.rpm);
-      rotor.update(parked.rpm, 0, 0, f.paused, Math.max(0, 1 - ctx.camera.position.distanceTo(model.group.position) / 80));
-      if (ctx.camera.position.distanceTo(model.group.position) > HOME_M) {
-        parked = null;
-        model.group.visible = false;
-        heliPad.lend(false);
-      }
-    });
+    ctx.onFrame("player", (f) => onPlayerFrame(k, f));
 
     ctx.onPromptOverride((s) => {
-      if (!flight || s !== bound) return null;
-      if (flight.rpm < LIFT_RPM) return HINT_SPOOL;
-      if (performance.now() < landFirstUntil) return HINT_LAND_FIRST;
+      if (!k.flight || s !== k.bound) return null;
+      if (k.flight.rpm < LIFT_RPM) return HINT_SPOOL;
+      if (performance.now() < k.landFirstUntil) return HINT_LAND_FIRST;
       return "";
     });
 
-    heliPad.selfFly = { label: "Fly it yourself", price: FLY_FARE, start };
+    heliPad.selfFly = { label: "Fly it yourself", price: FLY_FARE, start: (s) => start(k, s) };
 
     const handle: HeliFly = {
       get flight() {
-        return flight;
+        return k.flight;
       },
-      start,
+      start: (s) => start(k, s),
       remotes: remote,
-      putDown,
+      putDown: (s, x, z) => putDown(k, s, x, z),
     };
-    ctx.debug("heliFly", {
-      start: () => start(ctx.state()),
-      get flight() {
-        return flight;
-      },
-      get parked() {
-        return parked;
-      },
-      get remotes() {
-        return remote.count;
-      },
-      get stick() {
-        return { ...stick };
-      },
-      hold: (st: Stick | null) => {
-        held = st ? { ...st } : null;
-      },
-      engine: (on: boolean) => {
-        engine = on;
-      },
-      out: () => flight?.landed && leave(ctx.state(), "out"),
-    });
+    ctx.debug("heliFly", debugHandle(k));
     return handle;
   },
 });

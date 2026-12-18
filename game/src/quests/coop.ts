@@ -57,6 +57,17 @@ export interface CoopHooks {
 }
 
 const now = () => performance.now() / 1000;
+
+type CoopDef = QuestDef & { coop: NonNullable<QuestDef["coop"]> };
+interface Recv {
+  id: number;
+  nick: string;
+  qid: string;
+  def: CoopDef;
+  host: number;
+  key: string;
+  data: unknown[];
+}
 const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
 const RELAY_LEG = 100;
 const BUTT_GOAL = 150;
@@ -198,199 +209,246 @@ export class Coop {
     const self = this.self;
     if (id === self && this.pending && this.pending.op === op && this.pending.qid === qid) this.pending = null;
     if (op !== "open" && (this.tombs.get(key) ?? 0) > now() && !this.groups.has(key)) return;
-    let g = op === "open" ? this.groups.get(key) : this.resolve(host, qid, id, op === "join" && typeof data[1] === "number" ? data[1] : 0);
-    const mk = (): Group => {
-      const ng: Group = {
-        key,
-        qid,
-        def,
-        host,
-        members: [host],
-        nicks: new Map(),
-        holder: host,
-        legs: new Map(),
-        myLeg: 0,
-        marks: new Map(),
-        prog: new Map(),
-        myProg: 0,
-        progT: 0,
-        congaBreak: 0,
-        warnT: 0,
-        warned: false,
-        rosterT: 0,
-        seen: now(),
-        started: false,
-        doneSent: false,
-        doneT: 0,
-        away: new Map(),
-        rejoinT: 0,
-        joinedAt: new Map(),
-      };
-      this.groups.set(key, ng);
-      return ng;
-    };
+    const g = op === "open" ? this.groups.get(key) : this.resolve(host, qid, id, op === "join" && typeof data[1] === "number" ? data[1] : 0);
     if (g) {
       g.seen = now();
       g.nicks.set(id, nick);
       if (g.rejoinT && id !== self && g.members.includes(id)) g.rejoinT = 0;
     }
+    const c: Recv = { id, nick, qid, def: def as CoopDef, host, key, data };
     switch (op) {
-      case "open": {
-        if (id !== host) return;
-        this.tombs.delete(key);
-        if (g) this.groups.delete(key);
-        g = mk();
-        g.nicks.set(id, nick);
-        const gv = GIVERS[def.giver];
-        if (id === self) this.h.toast(`👥 You started '${def.title}'. Waiting for ${def.coop.min - 1} more: friends join by pressing E at ${gv.name}.`, "good");
-        else this.net?.chat.line("sys", `👥 ${nick} started '${def.title}' (co-op, ${def.coop.min}+ players). Press E at ${gv.label} to join!`);
+      case "open":
+        this.recvOpen(c, g);
         return;
-      }
-      case "roster": {
-        if (id !== host) return;
-        const list = data.slice(1).filter((v): v is number => typeof v === "number");
-        if (!list.includes(host)) return;
-        const mineG = this.mine();
-        if (mineG && mineG !== g && list.includes(self)) return;
-        if (!g) g = mk();
-        else if (g.host !== host) this.rekey(g, host);
-        const wasIn = g.members.includes(self);
-        // members whose join is newer than this roster (it crossed their join on the wire) stay in
-        const tn = now();
-        const keep = g.members.filter((m) => !list.includes(m) && (tn - (g!.joinedAt.get(m) ?? -99) < JOIN_FRESH || (m === self && g!.rejoinT > 0)));
-        g.members = [...list, ...keep];
-        if (wasIn && !g.members.includes(self)) {
-          this.bury(g);
-          const full = g.def.coop?.max && list.length >= g.def.coop.max;
-          this.h.toast(
-            full
-              ? `👥 '${def.title}' is full (${g.def.coop!.max} max). Ask the group to finish first, or start your own.`
-              : `👥 You're no longer in '${def.title}'. Talk to ${GIVERS[def.giver].name} to join again.`,
-            "bad",
-          );
-          return;
-        }
-        if (list.includes(self)) g.rejoinT = 0;
-        this.checkStart(g);
+      case "roster":
+        this.recvRoster(c, g);
         return;
-      }
-      case "join": {
-        if (!g) return;
-        const oldId = typeof data[1] === "number" ? data[1] : 0;
-        if (oldId && oldId !== id && g.members.includes(oldId)) {
-          if (id !== self) {
-            this.swapId(g, oldId, id);
-            if (g.members.includes(self)) {
-              this.h.toast(`📡 ${nick} is back in '${def.title}'.`, "good");
-              if (g.host === id) this.send("join", qid, [g.host]);
-            }
-          }
-          if (g.host === self) this.send("roster", qid, [g.host, ...g.members]);
-          return;
-        }
-        const max = def.coop.max ?? 99;
-        const was = g.members.includes(id);
-        if (!was && g.members.length >= max) {
-          if (g.host === self) this.send("roster", qid, [g.host, ...g.members]);
-          return;
-        }
-        if (!was) g.members.push(id);
-        g.joinedAt.set(id, now());
-        g.away.delete(id);
-        if (!was && g.members.includes(self))
-          this.h.toast(
-            id === self
-              ? `👥 You joined ${this.name(g, g.host)}'s '${def.title}' (${g.members.length}/${def.coop.min}+).`
-              : `👥 ${nick} joined '${def.title}' (${g.members.length}/${def.coop.min}+).`,
-            "good",
-          );
-        if (g.host === self) this.send("roster", qid, [g.host, ...g.members]);
-        this.checkStart(g);
+      case "join":
+        if (g) this.recvJoin(c, g);
         return;
-      }
-      case "leave": {
-        if (!g) return;
-        if (id === self) return;
-        const wasHost = id === g.host;
-        g.members = g.members.filter((m) => m !== id);
-        g.away.delete(id);
-        const iAmIn = g.members.includes(self);
-        if (!g.members.length) {
-          this.bury(g);
-          return;
-        }
-        if (wasHost) this.rekey(g, Math.min(...g.members));
-        if (g.holder === id) g.holder = g.host;
-        if (iAmIn) {
-          const lead = wasHost ? ` ${g.host === self ? "You lead now" : `${this.name(g, g.host)} leads now`}.` : "";
-          const short = g.members.length < def.coop.min ? ` Paused: need ${def.coop.min - g.members.length} more (E at ${GIVERS[def.giver].name}).` : "";
-          this.h.toast(`👥 ${nick} left '${def.title}'.${lead}${short}`, short ? "bad" : "info");
-        }
-        if (g.host === self) this.send("roster", qid, [g.host, ...g.members]);
+      case "leave":
+        if (g) this.recvLeave(c, g);
         return;
-      }
-      case "done": {
-        if (!g) return;
-        this.bury(g);
-        if (!g.members.includes(self)) return;
-        const winner = typeof data[1] === "number" ? data[1] : -1;
-        let extra = "";
-        let bonus = 0;
-        if (qid === "butt_race" && winner > 0) {
-          extra = winner === self ? " YOU WON the race!" : ` ${winner === id ? nick : this.name(g, winner)} won the race.`;
-          if (winner === self) bonus = 20;
-        }
-        this.h.reward(def, extra, bonus, g.members.length);
+      case "done":
+        if (g) this.recvDone(c, g);
         return;
-      }
-      case "pass": {
-        if (!g) return;
-        const target = Number(data[1]);
-        const m = Number(data[2]) || 0;
-        g.legs.set(id, Math.max(g.legs.get(id) ?? 0, m));
-        g.holder = target;
-        if (target === self) g.myLeg = g.legs.get(self) ?? 0;
-        if (g.members.includes(self)) {
-          const all = g.members.every((q) => (g!.legs.get(q) ?? 0) >= RELAY_LEG);
-          const next = all ? "Everyone has skied a leg: bring it to Pirjo at the Front Slope base!" : `Ski ${RELAY_LEG} m with it.`;
-          this.h.toast(
-            target === self ? `🏃 ${nick} handed YOU the baton! ${next}` : `🏃 ${id === self ? "You" : nick} passed the baton to ${this.name(g, target)}.`,
-            target === self ? "good" : "info",
-          );
-        }
+      case "pass":
+        if (g) this.recvPass(c, g);
         return;
-      }
-      case "mark": {
-        if (!g || typeof data[1] !== "string") return;
-        g.marks.set(id, { venue: data[1], t: now() });
-        if (g.members.includes(self) && g.started) {
-          const missing = g.members.filter((m) => m !== id && !g!.marks.has(m)).map((m) => this.name(g!, m));
-          if (id === self)
-            this.h.toast(
-              missing.length
-                ? `🍻 Your drink counts for the shared round! Waiting for ${missing.join(", ")} (same bar, within 2 min).`
-                : "🍻 Your drink counts for the shared round!",
-              "info",
-            );
-          else
-            this.h.toast(
-              `🍻 ${nick} bought their drink for the shared round${missing.includes("you") ? ": your turn! Buy one in the same bar within 2 min." : "!"}`,
-              "info",
-            );
-        }
+      case "mark":
+        if (g) this.recvMark(c, g);
         return;
-      }
-      case "prog": {
-        if (!g) return;
-        const v = Number(data[1]) || 0;
-        const prev = g.prog.get(id) ?? 0;
-        g.prog.set(id, v);
-        if (qid === "conga" && id !== self && id === g.host && g.members.includes(self) && data[2] === 1 && prev > 0) {
-          this.h.toast("💃 The conga line broke and the count restarts! Bunch up behind the leader (≤ 8 m, walking, outdoors).", "bad");
-        }
+      case "prog":
+        if (g) this.recvProg(c, g);
         return;
-      }
     }
+  }
+
+  private newGroup(c: Recv): Group {
+    const { key, qid, def, host } = c;
+    const ng: Group = {
+      key,
+      qid,
+      def,
+      host,
+      members: [host],
+      nicks: new Map(),
+      holder: host,
+      legs: new Map(),
+      myLeg: 0,
+      marks: new Map(),
+      prog: new Map(),
+      myProg: 0,
+      progT: 0,
+      congaBreak: 0,
+      warnT: 0,
+      warned: false,
+      rosterT: 0,
+      seen: now(),
+      started: false,
+      doneSent: false,
+      doneT: 0,
+      away: new Map(),
+      rejoinT: 0,
+      joinedAt: new Map(),
+    };
+    this.groups.set(c.key, ng);
+    return ng;
+  }
+
+  private recvOpen(c: Recv, g: Group | undefined): void {
+    const { id, nick, def, host, key } = c;
+    const self = this.self;
+    if (id !== host) return;
+    this.tombs.delete(key);
+    if (g) this.groups.delete(key);
+    this.newGroup(c).nicks.set(id, nick);
+    const gv = GIVERS[def.giver];
+    if (id === self) this.h.toast(`👥 You started '${def.title}'. Waiting for ${def.coop.min - 1} more: friends join by pressing E at ${gv.name}.`, "good");
+    else this.net?.chat.line("sys", `👥 ${nick} started '${def.title}' (co-op, ${def.coop.min}+ players). Press E at ${gv.label} to join!`);
+    return;
+  }
+
+  private recvRoster(c: Recv, g: Group | undefined): void {
+    const { id, def, host, data } = c;
+    const self = this.self;
+    if (id !== host) return;
+    const list = data.slice(1).filter((v): v is number => typeof v === "number");
+    if (!list.includes(host)) return;
+    const mineG = this.mine();
+    if (mineG && mineG !== g && list.includes(self)) return;
+    let grp = g;
+    if (!grp) grp = this.newGroup(c);
+    else if (grp.host !== host) this.rekey(grp, host);
+    g = grp;
+    const wasIn = g.members.includes(self);
+    // members whose join is newer than this roster (it crossed their join on the wire) stay in
+    const tn = now();
+    const keep = g.members.filter((m) => !list.includes(m) && (tn - (g.joinedAt.get(m) ?? -99) < JOIN_FRESH || (m === self && g.rejoinT > 0)));
+    g.members = [...list, ...keep];
+    if (wasIn && !g.members.includes(self)) {
+      this.bury(g);
+      const full = g.def.coop?.max && list.length >= g.def.coop.max;
+      this.h.toast(
+        full
+          ? `👥 '${def.title}' is full (${g.def.coop!.max} max). Ask the group to finish first, or start your own.`
+          : `👥 You're no longer in '${def.title}'. Talk to ${GIVERS[def.giver].name} to join again.`,
+        "bad",
+      );
+      return;
+    }
+    if (list.includes(self)) g.rejoinT = 0;
+    this.checkStart(g);
+    return;
+  }
+
+  private recvJoin(c: Recv, g: Group): void {
+    const { id, nick, qid, def, data } = c;
+    const self = this.self;
+    const oldId = typeof data[1] === "number" ? data[1] : 0;
+    if (oldId && oldId !== id && g.members.includes(oldId)) {
+      if (id !== self) {
+        this.swapId(g, oldId, id);
+        if (g.members.includes(self)) {
+          this.h.toast(`📡 ${nick} is back in '${def.title}'.`, "good");
+          if (g.host === id) this.send("join", qid, [g.host]);
+        }
+      }
+      if (g.host === self) this.send("roster", qid, [g.host, ...g.members]);
+      return;
+    }
+    const max = def.coop.max ?? 99;
+    const was = g.members.includes(id);
+    if (!was && g.members.length >= max) {
+      if (g.host === self) this.send("roster", qid, [g.host, ...g.members]);
+      return;
+    }
+    if (!was) g.members.push(id);
+    g.joinedAt.set(id, now());
+    g.away.delete(id);
+    if (!was && g.members.includes(self))
+      this.h.toast(
+        id === self
+          ? `👥 You joined ${this.name(g, g.host)}'s '${def.title}' (${g.members.length}/${def.coop.min}+).`
+          : `👥 ${nick} joined '${def.title}' (${g.members.length}/${def.coop.min}+).`,
+        "good",
+      );
+    if (g.host === self) this.send("roster", qid, [g.host, ...g.members]);
+    this.checkStart(g);
+    return;
+  }
+
+  private recvLeave(c: Recv, g: Group): void {
+    const { id, nick, qid, def } = c;
+    const self = this.self;
+    if (id === self) return;
+    const wasHost = id === g.host;
+    g.members = g.members.filter((m) => m !== id);
+    g.away.delete(id);
+    const iAmIn = g.members.includes(self);
+    if (!g.members.length) {
+      this.bury(g);
+      return;
+    }
+    if (wasHost) this.rekey(g, Math.min(...g.members));
+    if (g.holder === id) g.holder = g.host;
+    if (iAmIn) {
+      const lead = wasHost ? ` ${g.host === self ? "You lead now" : `${this.name(g, g.host)} leads now`}.` : "";
+      const short = g.members.length < def.coop.min ? ` Paused: need ${def.coop.min - g.members.length} more (E at ${GIVERS[def.giver].name}).` : "";
+      this.h.toast(`👥 ${nick} left '${def.title}'.${lead}${short}`, short ? "bad" : "info");
+    }
+    if (g.host === self) this.send("roster", qid, [g.host, ...g.members]);
+    return;
+  }
+
+  private recvDone(c: Recv, g: Group): void {
+    const { id, nick, qid, def, data } = c;
+    const self = this.self;
+    this.bury(g);
+    if (!g.members.includes(self)) return;
+    const winner = typeof data[1] === "number" ? data[1] : -1;
+    let extra = "";
+    let bonus = 0;
+    if (qid === "butt_race" && winner > 0) {
+      extra = winner === self ? " YOU WON the race!" : ` ${winner === id ? nick : this.name(g, winner)} won the race.`;
+      if (winner === self) bonus = 20;
+    }
+    this.h.reward(def, extra, bonus, g.members.length);
+    return;
+  }
+
+  private recvPass(c: Recv, g: Group): void {
+    const { id, nick, data } = c;
+    const self = this.self;
+    const target = Number(data[1]);
+    const m = Number(data[2]) || 0;
+    g.legs.set(id, Math.max(g.legs.get(id) ?? 0, m));
+    g.holder = target;
+    if (target === self) g.myLeg = g.legs.get(self) ?? 0;
+    if (g.members.includes(self)) {
+      const all = g.members.every((q) => (g.legs.get(q) ?? 0) >= RELAY_LEG);
+      const next = all ? "Everyone has skied a leg: bring it to Pirjo at the Front Slope base!" : `Ski ${RELAY_LEG} m with it.`;
+      this.h.toast(
+        target === self ? `🏃 ${nick} handed YOU the baton! ${next}` : `🏃 ${id === self ? "You" : nick} passed the baton to ${this.name(g, target)}.`,
+        target === self ? "good" : "info",
+      );
+    }
+    return;
+  }
+
+  private recvMark(c: Recv, g: Group): void {
+    const { id, nick, data } = c;
+    const self = this.self;
+    if (typeof data[1] !== "string") return;
+    g.marks.set(id, { venue: data[1], t: now() });
+    if (g.members.includes(self) && g.started) {
+      const missing = g.members.filter((m) => m !== id && !g.marks.has(m)).map((m) => this.name(g!, m));
+      if (id === self)
+        this.h.toast(
+          missing.length
+            ? `🍻 Your drink counts for the shared round! Waiting for ${missing.join(", ")} (same bar, within 2 min).`
+            : "🍻 Your drink counts for the shared round!",
+          "info",
+        );
+      else
+        this.h.toast(
+          `🍻 ${nick} bought their drink for the shared round${missing.includes("you") ? ": your turn! Buy one in the same bar within 2 min." : "!"}`,
+          "info",
+        );
+    }
+    return;
+  }
+
+  private recvProg(c: Recv, g: Group): void {
+    const { id, qid, data } = c;
+    const self = this.self;
+    const v = Number(data[1]) || 0;
+    const prev = g.prog.get(id) ?? 0;
+    g.prog.set(id, v);
+    if (qid === "conga" && id !== self && id === g.host && g.members.includes(self) && data[2] === 1 && prev > 0) {
+      this.h.toast("💃 The conga line broke and the count restarts! Bunch up behind the leader (≤ 8 m, walking, outdoors).", "bad");
+    }
+    return;
   }
 
   private checkStart(g: Group): void {

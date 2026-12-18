@@ -998,6 +998,82 @@ export class InteriorLife {
     return -1;
   }
 
+  private plungePose(p: Pose, x: number, y: number, z: number, yaw: number, t: number, at: number): void {
+    const o = this.gd;
+    o.x = x;
+    o.y = y;
+    o.z = z;
+    o.yaw = yaw;
+    const H = this.pPlungeAt;
+    const hx = H ? H.x : x,
+      hz = H ? H.z : z;
+    const dx = hx - x,
+      dz = hz - z;
+    if (Math.hypot(dx, dz) > 0.05) o.yaw = Math.atan2(-dx, -dz);
+    const T0 = 0.3,
+      T1 = 0.8,
+      T2 = 1.05,
+      T3 = 2.6,
+      T4 = 3.4;
+    const DEEP = 1.3;
+    if (at < T0) {
+      p.crouch = 0.18 * (at / T0);
+      p.kneeL = p.kneeR = 0.6 * (at / T0);
+      p.shL = p.shR = -0.5;
+    } else if (at < T1) {
+      const u = (at - T0) / (T1 - T0);
+      o.x = x + dx * u;
+      o.z = z + dz * u;
+      o.y = y + Math.sin(u * Math.PI) * 0.7 - u * 0.35;
+      p.kneeL = p.kneeR = 0.9 * Math.sin(u * Math.PI);
+      p.hipL = p.hipR = 0.8 * Math.sin(u * Math.PI);
+      p.shL = p.shR = 2.8;
+    } else if (at < T3) {
+      o.x = hx;
+      o.z = hz;
+      const u = Math.min(1, (at - T1) / (T2 - T1));
+      o.y = y - 0.35 - (DEEP - 0.35) * u + (at > T2 ? Math.sin((at - T2) * 5) * 0.06 : 0);
+      p.shL = p.shR = 2.6 + Math.sin(t * 14) * 0.4;
+      p.armOutL = p.armOutR = 0.6;
+      p.expr = 1;
+    } else {
+      const u = Math.min(1, (at - T3) / (T4 - T3));
+      const k = Math.max(0, (u - 0.35) / 0.65);
+      o.x = hx - dx * k;
+      o.z = hz - dz * k;
+      o.y = y - DEEP * Math.max(0, 1 - u / 0.6);
+      if (Math.hypot(dx, dz) > 0.05) o.yaw = Math.atan2(dx, dz);
+      p.shL = p.shR = 1.6;
+      p.elbowL = p.elbowR = 0.6;
+      p.torsoPitch = 0.4 * (1 - u);
+    }
+  }
+
+  private blendPose(tgt: Pose, snap: boolean): void {
+    const cur = this.pPose;
+    const curPose = cur as BlendPose,
+      targetPose = tgt as BlendPose;
+    for (const k of NUMERIC_POSE_KEYS) {
+      const v = targetPose[k];
+      const current = curPose[k];
+      // held = which thing is in the hand (a code, not a quantity): never blended
+      if (typeof v === "number" && typeof current === "number" && k !== "held") curPose[k] = snap ? v : current + (v - current) * 0.35;
+    }
+    curPose.held = targetPose.held;
+    cur.poles = tgt.poles;
+    cur.board = tgt.board;
+    cur.sled = tgt.sled;
+    cur.cup = tgt.cup;
+    cur.badge = tgt.badge;
+    cur.akja = tgt.akja;
+    cur.shovel = tgt.shovel;
+    cur.phone = tgt.phone;
+    cur.flag = tgt.flag;
+    cur.counter = tgt.counter;
+    cur.xc = tgt.xc;
+    curPose.heldL = targetPose.heldL;
+  }
+
   updatePlayer(
     x: number,
     y: number,
@@ -1047,49 +1123,11 @@ export class InteriorLife {
       rz -= Math.cos(yaw) * at * 0.9 * k;
     } else if (anim === "plunge") {
       idlePose(p, t, 2, 1);
-      const H = this.pPlungeAt;
-      const hx = H ? H.x : x,
-        hz = H ? H.z : z;
-      const dx = hx - x,
-        dz = hz - z;
-      if (Math.hypot(dx, dz) > 0.05) ryaw = Math.atan2(-dx, -dz);
-      const T0 = 0.3,
-        T1 = 0.8,
-        T2 = 1.05,
-        T3 = 2.6,
-        T4 = 3.4;
-      const DEEP = 1.3;
-      if (at < T0) {
-        p.crouch = 0.18 * (at / T0);
-        p.kneeL = p.kneeR = 0.6 * (at / T0);
-        p.shL = p.shR = -0.5;
-      } else if (at < T1) {
-        const u = (at - T0) / (T1 - T0);
-        rx = x + dx * u;
-        rz = z + dz * u;
-        ry = y + Math.sin(u * Math.PI) * 0.7 - u * 0.35;
-        p.kneeL = p.kneeR = 0.9 * Math.sin(u * Math.PI);
-        p.hipL = p.hipR = 0.8 * Math.sin(u * Math.PI);
-        p.shL = p.shR = 2.8;
-      } else if (at < T3) {
-        rx = hx;
-        rz = hz;
-        const u = Math.min(1, (at - T1) / (T2 - T1));
-        ry = y - 0.35 - (DEEP - 0.35) * u + (at > T2 ? Math.sin((at - T2) * 5) * 0.06 : 0);
-        p.shL = p.shR = 2.6 + Math.sin(t * 14) * 0.4;
-        p.armOutL = p.armOutR = 0.6;
-        p.expr = 1;
-      } else {
-        const u = Math.min(1, (at - T3) / (T4 - T3));
-        const k = Math.max(0, (u - 0.35) / 0.65);
-        rx = hx - dx * k;
-        rz = hz - dz * k;
-        ry = y - DEEP * Math.max(0, 1 - u / 0.6);
-        if (Math.hypot(dx, dz) > 0.05) ryaw = Math.atan2(dx, dz);
-        p.shL = p.shR = 1.6;
-        p.elbowL = p.elbowR = 0.6;
-        p.torsoPitch = 0.4 * (1 - u);
-      }
+      this.plungePose(p, x, y, z, yaw, t, at);
+      rx = this.gd.x;
+      ry = this.gd.y;
+      rz = this.gd.z;
+      ryaw = this.gd.yaw;
     } else if (anim === "loyly") {
       idlePose(p, t, 0, 1);
       const k = Math.min(1, at * 2);
@@ -1143,29 +1181,7 @@ export class InteriorLife {
       rz = d.z;
       ryaw = d.yaw;
     }
-    const cur = this.pPose;
-    const tgt = p;
-    const curPose = cur as BlendPose,
-      targetPose = tgt as BlendPose;
-    for (const k of NUMERIC_POSE_KEYS) {
-      const v = targetPose[k];
-      const current = curPose[k];
-      // held = which thing is in the hand (a code, not a quantity): never blended
-      if (typeof v === "number" && typeof current === "number" && k !== "held") curPose[k] = snap ? v : current + (v - current) * 0.35;
-    }
-    curPose.held = targetPose.held;
-    cur.poles = tgt.poles;
-    cur.board = tgt.board;
-    cur.sled = tgt.sled;
-    cur.cup = tgt.cup;
-    cur.badge = tgt.badge;
-    cur.akja = tgt.akja;
-    cur.shovel = tgt.shovel;
-    cur.phone = tgt.phone;
-    cur.flag = tgt.flag;
-    cur.counter = tgt.counter;
-    cur.xc = tgt.xc;
-    curPose.heldL = targetPose.heldL;
+    this.blendPose(p, snap);
     this.pDrawn.x = rx;
     this.pDrawn.y = ry;
     this.pDrawn.z = rz;

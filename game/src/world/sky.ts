@@ -43,6 +43,15 @@ const SUNNY = {
   dirI: 2.6,
   fogFar: 7000,
 };
+const LOW_SUN = {
+  horizon: new THREE.Color("#f7ac74"),
+  mid: new THREE.Color("#c48cc0"),
+  zenith: new THREE.Color("#4a50b4"),
+  hemiSky: new THREE.Color("#6c98ee"),
+  hemiGround: new THREE.Color("#7f9ad8"),
+  dir: new THREE.Color("#ff9448"),
+  glow: new THREE.Color("#ffb47a"),
+};
 const _sunDir = new THREE.Vector3();
 const _pos: SunPos = { alt: 0, az: 0 };
 const DEG = Math.PI / 180;
@@ -376,6 +385,11 @@ export class Sky {
         (u.uZenith.value as THREE.Color).lerp(SUNNY.zenith, S);
         (u.uHorizon.value as THREE.Color).lerp(SUNNY.horizon, S * (1 - 0.4 * Math.max(0, D - 0.6)));
         (u.uMid.value as THREE.Color).lerp(SUNNY.mid, S);
+        const low = S * (1 - cl) * (1 - bz) * (1 - THREE.MathUtils.smoothstep(_pos.alt / DEG, 5, 16));
+        (u.uHorizon.value as THREE.Color).lerp(LOW_SUN.horizon, low * 0.95);
+        (u.uMid.value as THREE.Color).lerp(LOW_SUN.mid, low * 0.7);
+        (u.uZenith.value as THREE.Color).lerp(LOW_SUN.zenith, low * 0.6);
+        (u.uGlow.value as THREE.Color).lerp(LOW_SUN.glow, low);
         u.uGlowAmt.value = Math.max(u.uGlowAmt.value, 0.75 * S);
         u.uMoonAmt.value *= 1 - 0.85 * S;
         this.fog.color.copy(u.uHorizon.value as THREE.Color);
@@ -383,8 +397,10 @@ export class Sky {
         this.fog.near = this.fog.far * 0.08;
         this.hemi.color.lerp(SUNNY.hemiSky, S);
         this.hemi.groundColor.lerp(SUNNY.hemiGround, S);
+        this.hemi.color.lerp(LOW_SUN.hemiSky, low * 0.9);
+        this.hemi.groundColor.lerp(LOW_SUN.hemiGround, low * 0.9);
         this.hemi.intensity = THREE.MathUtils.lerp(this.hemi.intensity, SUNNY.hemiI, S);
-        this.dir.color.lerp(SUNNY.dir, S);
+        this.dir.color.lerp(SUNNY.dir, S).lerp(LOW_SUN.dir, low);
         this.dir.intensity = THREE.MathUtils.lerp(this.dir.intensity, SUNNY.dirI * (1 - 0.7 * cl), S);
         this.dir.position.lerp(_sunDir.multiplyScalar(1000), S);
         this.twilight = Math.max(this.twilight, S);

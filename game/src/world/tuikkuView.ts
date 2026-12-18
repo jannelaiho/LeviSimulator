@@ -88,32 +88,108 @@ export function tuikkuPanoramaStep(budgetMs: number): boolean {
 function startPano(): { c: number; w: number; col: (c: number) => void; finish: () => Pano } | null {
   if (!src || typeof document === "undefined") return null;
   const { plan, heightAt, density, features, half } = src;
-  const { R, y0, y1, eye } = PANO;
   const low = quality.tier === "low";
   const W = low ? LOW_W : PANO.W,
     H = low ? LOW_H : PANO.H;
   const day = new ImageData(W, H),
     night = new ImageData(W, H);
-  const dd = day.data,
-    nd = night.data;
-  const eyeY = plan.floor2 + eye;
+  const eyeY = plan.floor2 + PANO.eye;
   const ex = plan.cx,
     ez = plan.cz;
   const yaw = plan.doorYaw,
     cy = Math.cos(yaw),
     sy = Math.sin(yaw);
-  const rowOf = (el: number) => ((y1 - (R * Math.tan(el) + eye)) / (y1 - y0)) * H;
-  const elOf = (row: number) => Math.atan2(y1 - ((row + 0.5) / H) * (y1 - y0) - eye, R);
+  const P: PanoCtx = {
+    W,
+    H,
+    dd: day.data,
+    nd: night.data,
+    eyeY,
+    ex,
+    ez,
+    cy,
+    sy,
+    half,
+    heightAt,
+    density,
+    pisteR: pisteMask(features, half),
+    pn: Math.ceil((half * 2) / PC),
+    lightGrid: buildLightGrid(features, plan, half, ex, ez),
+    usedLight: new Set<number>(),
+    farEl: Math.atan2(230 - eyeY - curv(30000), 30000),
+  };
+  const mk = (img: ImageData): THREE.CanvasTexture => {
+    const cv = document.createElement("canvas");
+    cv.width = W;
+    cv.height = H;
+    cv.getContext("2d")!.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.anisotropy = low ? 1 : 4;
+    return t;
+  };
+  return { c: 0, w: W, col: (c: number) => paintColumn(P, c), finish: () => ({ day: mk(day), night: mk(night) }) };
+}
 
-  const CELL = 14;
+type Span = { row0: number; row1: number; r: number; g: number; b: number; nr: number; ng: number; nb: number; a: number; light: number };
+
+const CELL = 14;
+const PC = 12;
+
+function keyOf(half: number, x: number, z: number): number {
+  return (Math.floor((x + half) / CELL) << 12) | Math.floor((z + half) / CELL);
+}
+
+function rowOf(H: number, el: number): number {
+  const { R, y0, y1, eye } = PANO;
+  return ((y1 - (R * Math.tan(el) + eye)) / (y1 - y0)) * H;
+}
+
+function elOf(H: number, row: number): number {
+  const { R, y0, y1, eye } = PANO;
+  return Math.atan2(y1 - ((row + 0.5) / H) * (y1 - y0) - eye, R);
+}
+
+function put(d: Uint8ClampedArray, i: number, r: number, g: number, b: number, a: number): void {
+  d[i] = r;
+  d[i + 1] = g;
+  d[i + 2] = b;
+  d[i + 3] = a;
+}
+
+function curv(d: number): number {
+  return ((d * d) / (2 * 6371000)) * 0.87;
+}
+
+interface PanoCtx {
+  W: number;
+  H: number;
+  dd: Uint8ClampedArray;
+  nd: Uint8ClampedArray;
+  eyeY: number;
+  ex: number;
+  ez: number;
+  cy: number;
+  sy: number;
+  half: number;
+  heightAt: (x: number, z: number) => number;
+  density: (x: number, z: number) => number;
+  pisteR: Uint8Array;
+  pn: number;
+  lightGrid: Map<number, number>;
+  usedLight: Set<number>;
+  farEl: number;
+}
+
+function buildLightGrid(features: WorldFeatures, plan: TuikkuPlan, half: number, ex: number, ez: number): Map<number, number> {
   const lightGrid = new Map<number, number>();
-  const key = (x: number, z: number) => (Math.floor((x + half) / CELL) << 12) | Math.floor((z + half) / CELL);
   for (const b of features.buildings) {
     if (b.id === plan.venue.id) continue;
     const cx = b.points.reduce((s, p) => s + p[0], 0) / b.points.length,
       cz = b.points.reduce((s, p) => s + p[1], 0) / b.points.length;
     if (Math.hypot(cx - ex, cz - ez) < 40) continue;
-    lightGrid.set(key(cx, cz), (lightGrid.get(key(cx, cz)) ?? 0) + (b.levels || 1));
+    lightGrid.set(keyOf(half, cx, cz), (lightGrid.get(keyOf(half, cx, cz)) ?? 0) + (b.levels || 1));
   }
   for (const r of features.roads) {
     if (r.kind !== "main" && r.kind !== "street") continue;
@@ -123,13 +199,16 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
       const L = Math.hypot(bx - ax, bz - az);
       for (let s = 0; s < L; s += 34)
         lightGrid.set(
-          key(ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L),
-          (lightGrid.get(key(ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L)) ?? 0) + 0.6,
+          keyOf(half, ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L),
+          (lightGrid.get(keyOf(half, ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L)) ?? 0) + 0.6,
         );
     }
   }
-  const PC = 12,
-    pn = Math.ceil((half * 2) / PC);
+  return lightGrid;
+}
+
+function pisteMask(features: WorldFeatures, half: number): Uint8Array {
+  const pn = Math.ceil((half * 2) / PC);
   const pisteR = new Uint8Array(pn * pn);
   for (const p of features.pistes) {
     if (p.type !== "downhill" || p.area) continue;
@@ -149,183 +228,177 @@ function startPano(): { c: number; w: number; col: (c: number) => void; finish: 
       }
     }
   }
-  const usedLight = new Set<number>();
+  return pisteR;
+}
 
-  const put = (d: Uint8ClampedArray, i: number, r: number, g: number, b: number, a: number) => {
-    d[i] = r;
-    d[i + 1] = g;
-    d[i + 2] = b;
-    d[i + 3] = a;
-  };
-  const curv = (d: number) => ((d * d) / (2 * 6371000)) * 0.87;
-  const farEl = Math.atan2(230 - eyeY - curv(30000), 30000);
-
-  const col = (c: number): void => {
-    const th = ((c + 0.5) / W) * Math.PI * 2;
-    const lx = Math.sin(th),
-      lz = Math.cos(th);
-    const wx = lx * cy + lz * sy,
-      wz = -lx * sy + lz * cy;
-    const bearing = ((Math.atan2(wx, -wz) * 180) / Math.PI + 360) % 360;
-    for (let row = 0; row < H; row++) {
-      const el = elOf(row),
-        i = (row * W + c) * 4;
-      const up = Math.max(0, el) / 0.6;
-      const south = Math.max(0, Math.cos(((bearing - 180) * Math.PI) / 180));
-      const glow = Math.exp(-Math.max(0, el) * 7) * (0.35 + 0.65 * south);
-      let r = 0.5 + 0.42 * glow,
-        g = 0.5 + 0.18 * glow,
-        b = 0.74 - 0.02 * glow;
-      r = r * (1 - up) + 0.3 * up;
-      g = g * (1 - up) + 0.33 * up;
-      b = b * (1 - up) + 0.62 * up;
-      put(dd, i, r * 255, g * 255, b * 255, 255);
-      const h = Math.exp(-Math.max(0, el) * 5);
-      let nr = 0.02 + 0.07 * h,
-        ng = 0.04 + 0.1 * h,
-        nb = 0.11 + 0.18 * h;
-      const north = Math.cos(((bearing - 345) * Math.PI) / 180);
-      let band = 0;
-      if (north > 0.1 && el > 0.02 && el < 0.4) {
-        const wave = Math.sin(bearing * 0.09 + Math.sin(bearing * 0.031) * 3);
-        band = (Math.exp(-(((el - 0.12 - wave * 0.035) / 0.06) ** 2)) * (north - 0.1)) / 0.9;
-      }
-      if (el > 0.02 && hash(c, row) > 0.9965) {
-        const k = 0.5 + hash(row, c) * 0.5;
-        nr += k;
-        ng += k;
-        nb += k * 1.05;
-      }
-      put(nd, i, Math.min(1, nr) * 255, Math.min(1, ng) * 255, Math.min(1, nb) * 255, 255 - band * AURORA_A);
+function paintSky(P: PanoCtx, c: number, bearing: number): void {
+  const { W, H, dd, nd } = P;
+  for (let row = 0; row < H; row++) {
+    const el = elOf(H, row),
+      i = (row * W + c) * 4;
+    const up = Math.max(0, el) / 0.6;
+    const south = Math.max(0, Math.cos(((bearing - 180) * Math.PI) / 180));
+    const glow = Math.exp(-Math.max(0, el) * 7) * (0.35 + 0.65 * south);
+    let r = 0.5 + 0.42 * glow,
+      g = 0.5 + 0.18 * glow,
+      b = 0.74 - 0.02 * glow;
+    r = r * (1 - up) + 0.3 * up;
+    g = g * (1 - up) + 0.33 * up;
+    b = b * (1 - up) + 0.62 * up;
+    put(dd, i, r * 255, g * 255, b * 255, 255);
+    const h = Math.exp(-Math.max(0, el) * 5);
+    let nr = 0.02 + 0.07 * h,
+      ng = 0.04 + 0.1 * h,
+      nb = 0.11 + 0.18 * h;
+    const north = Math.cos(((bearing - 345) * Math.PI) / 180);
+    let band = 0;
+    if (north > 0.1 && el > 0.02 && el < 0.4) {
+      const wave = Math.sin(bearing * 0.09 + Math.sin(bearing * 0.031) * 3);
+      band = (Math.exp(-(((el - 0.12 - wave * 0.035) / 0.06) ** 2)) * (north - 0.1)) / 0.9;
     }
-
-    let ybuf = H;
-    let fellEl = -Infinity,
-      fellD = 0;
-    for (const [fb, fd, fh, fw] of FELLS) {
-      let db = Math.abs(bearing - fb);
-      if (db > 180) db = 360 - db;
-      if (db > fw * 2.2) continue;
-      const k = Math.exp(-((db / fw) ** 2) * 1.2);
-      const d = fd * 1000,
-        el = Math.atan2(230 + (fh - 230) * k - eyeY - curv(d), d);
-      const ex3 = farEl + (el - farEl) * 3;
-      if (ex3 > fellEl) {
-        fellEl = ex3;
-        fellD = d;
-      }
+    if (el > 0.02 && hash(c, row) > 0.9965) {
+      const k = 0.5 + hash(row, c) * 0.5;
+      nr += k;
+      ng += k;
+      nb += k * 1.05;
     }
-    const lowRow = Math.max(0, Math.floor(rowOf(farEl)));
-    const fellRow = fellEl > farEl ? Math.max(0, Math.floor(rowOf(fellEl))) : lowRow;
-    for (let row = fellRow; row < H; row++) {
+    put(nd, i, Math.min(1, nr) * 255, Math.min(1, ng) * 255, Math.min(1, nb) * 255, 255 - band * AURORA_A);
+  }
+}
+
+function paintFells(P: PanoCtx, c: number, bearing: number): void {
+  const { W, H, dd, nd, eyeY, farEl } = P;
+  let fellEl = -Infinity,
+    fellD = 0;
+  for (const [fb, fd, fh, fw] of FELLS) {
+    let db = Math.abs(bearing - fb);
+    if (db > 180) db = 360 - db;
+    if (db > fw * 2.2) continue;
+    const k = Math.exp(-((db / fw) ** 2) * 1.2);
+    const d = fd * 1000,
+      el = Math.atan2(230 + (fh - 230) * k - eyeY - curv(d), d);
+    const ex3 = farEl + (el - farEl) * 3;
+    if (ex3 > fellEl) {
+      fellEl = ex3;
+      fellD = d;
+    }
+  }
+  const lowRow = Math.max(0, Math.floor(rowOf(H, farEl)));
+  const fellRow = fellEl > farEl ? Math.max(0, Math.floor(rowOf(H, fellEl))) : lowRow;
+  for (let row = fellRow; row < H; row++) {
+    const i = (row * W + c) * 4;
+    const isFell = row < lowRow;
+    if (isFell) {
+      const t = (row - fellRow) / Math.max(1, lowRow - fellRow);
+      put(dd, i, (0.72 - t * 0.1) * 255, (0.71 - t * 0.1) * 255, (0.86 - t * 0.06) * 255, 255);
+      put(nd, i, (0.2 - t * 0.05) * 255, (0.24 - t * 0.05) * 255, (0.34 - t * 0.06) * 255, 255);
+    } else {
+      const t = Math.min(1, (row - lowRow) / 30);
+      put(dd, i, (0.55 - 0.12 * t) * 255, (0.55 - 0.12 * t) * 255, (0.72 - 0.1 * t) * 255, 255);
+      put(nd, i, (0.07 - 0.02 * t) * 255, (0.09 - 0.02 * t) * 255, (0.15 - 0.03 * t) * 255, 255);
+    }
+  }
+  void fellD;
+}
+
+function marchTerrain(P: PanoCtx, wx: number, wz: number): Span[] {
+  const { H, eyeY, ex, ez, half, heightAt, density, pisteR, pn, lightGrid, usedLight } = P;
+  let ybuf = H;
+  let d = 11;
+  const order: Span[] = [];
+  while (d < 9000) {
+    const x = ex + wx * d,
+      z = ez + wz * d;
+    if (Math.abs(x) > half - 2 || Math.abs(z) > half - 2) {
+      break;
+    }
+    const h = heightAt(x, z);
+    const el = Math.atan2(h - eyeY - curv(d), d);
+    const row = Math.floor(rowOf(H, el));
+    if (row < ybuf) {
+      const e = Math.max(3, d * 0.01);
+      const nx = heightAt(x - e, z) - heightAt(x + e, z),
+        nz = heightAt(x, z - e) - heightAt(x, z + e);
+      const nl = Math.hypot(nx, 2 * e, nz);
+      const lit = 0.72 + 0.28 * ((nz * 0.6 + 2 * e * 0.6 - nx * 0.2) / nl);
+      const fo = Math.min(1, density(x, z) * 1.15);
+      const speck = fo > 0.15 ? (hash(Math.floor(x / 3), Math.floor(z / 3)) < fo * 0.8 ? 1 : 0.45) : 0;
+      const tree = Math.min(1, fo * 0.55 + speck * 0.4 * Math.min(1, 900 / d));
+      let r = (0.8 * (1 - tree) + 0.24 * tree) * lit,
+        g = (0.81 * (1 - tree) + 0.28 * tree) * lit,
+        b = (0.95 * (1 - tree) + 0.36 * tree) * lit;
+      const haze = 1 - Math.exp(-d / 4200);
+      r = r * (1 - haze) + 0.68 * haze;
+      g = g * (1 - haze) + 0.68 * haze;
+      b = b * (1 - haze) + 0.85 * haze;
+      const gx = Math.floor((x + half) / PC),
+        gz = Math.floor((z + half) / PC);
+      const onPiste = gx >= 0 && gz >= 0 && gx < pn && gz < pn && pisteR[gz * pn + gx] === 1;
+      let nr = (0.3 * (1 - tree) + 0.05 * tree) * lit,
+        ng = (0.36 * (1 - tree) + 0.07 * tree) * lit,
+        nb = (0.5 * (1 - tree) + 0.1 * tree) * lit;
+      if (onPiste && tree < 0.6) {
+        nr = 0.62;
+        ng = 0.64;
+        nb = 0.72;
+      }
+      const nh = 1 - Math.exp(-d / 3000);
+      nr = nr * (1 - nh) + 0.08 * nh;
+      ng = ng * (1 - nh) + 0.1 * nh;
+      nb = nb * (1 - nh) + 0.17 * nh;
+      const k = keyOf(half, x, z);
+      let light = 0;
+      if (!usedLight.has(k) && lightGrid.has(k)) {
+        usedLight.add(k);
+        light = lightGrid.get(k)!;
+      }
+      order.push({ row0: row, row1: ybuf, r, g, b, nr, ng, nb, a: Math.min(1, d / 6000), light });
+      ybuf = row;
+      if (row <= 0) break;
+    }
+    d = d * 1.008 + 0.6;
+  }
+  return order;
+}
+
+function paintTerrain(P: PanoCtx, c: number, order: Span[]): void {
+  const { W, H, dd, nd } = P;
+  for (const s of order) {
+    for (let row = Math.max(0, s.row0); row < Math.min(H, s.row1); row++) {
       const i = (row * W + c) * 4;
-      const isFell = row < lowRow;
-      if (isFell) {
-        const t = (row - fellRow) / Math.max(1, lowRow - fellRow);
-        put(dd, i, (0.72 - t * 0.1) * 255, (0.71 - t * 0.1) * 255, (0.86 - t * 0.06) * 255, 255);
-        put(nd, i, (0.2 - t * 0.05) * 255, (0.24 - t * 0.05) * 255, (0.34 - t * 0.06) * 255, 255);
-      } else {
-        const t = Math.min(1, (row - lowRow) / 30);
-        put(dd, i, (0.55 - 0.12 * t) * 255, (0.55 - 0.12 * t) * 255, (0.72 - 0.1 * t) * 255, 255);
-        put(nd, i, (0.07 - 0.02 * t) * 255, (0.09 - 0.02 * t) * 255, (0.15 - 0.03 * t) * 255, 255);
+      put(dd, i, s.r * 255, s.g * 255, s.b * 255, (0.4 + 0.6 * s.a) * 255);
+      put(nd, i, s.nr * 255, s.ng * 255, s.nb * 255, 255);
+    }
+    if (s.light > 0 && s.row0 > 1 && s.row0 < H - 2) {
+      const n = Math.min(3, Math.ceil(s.light));
+      for (let k = 0; k < n; k++) {
+        const row = s.row0 - 1 - k,
+          i = (row * W + c) * 4;
+        if (row < 0) break;
+        const w = 0.75 + hash(c, k) * 0.25;
+        put(nd, i, 255 * w, 205 * w, 130 * w, 255);
+        put(dd, i, Math.min(255, dd[i] * 0.9 + 25), dd[i + 1] * 0.9, dd[i + 2] * 0.85, dd[i + 3]);
       }
     }
-    void fellD;
+  }
+  for (let row = Math.max(0, order.length ? order[0].row1 : H); row < H; row++) {
+    const i = (row * W + c) * 4;
+    put(dd, i, 0.8 * 255, 0.81 * 255, 0.93 * 255, 102);
+    put(nd, i, 0.22 * 255, 0.26 * 255, 0.36 * 255, 255);
+  }
+}
 
-    let d = 11,
-      edge = false;
-    const order: { row0: number; row1: number; r: number; g: number; b: number; nr: number; ng: number; nb: number; a: number; light: number }[] = [];
-    while (d < 9000) {
-      const x = ex + wx * d,
-        z = ez + wz * d;
-      if (Math.abs(x) > half - 2 || Math.abs(z) > half - 2) {
-        edge = true;
-        break;
-      }
-      const h = heightAt(x, z);
-      const el = Math.atan2(h - eyeY - curv(d), d);
-      const row = Math.floor(rowOf(el));
-      if (row < ybuf) {
-        const e = Math.max(3, d * 0.01);
-        const nx = heightAt(x - e, z) - heightAt(x + e, z),
-          nz = heightAt(x, z - e) - heightAt(x, z + e);
-        const nl = Math.hypot(nx, 2 * e, nz);
-        const lit = 0.72 + 0.28 * ((nz * 0.6 + 2 * e * 0.6 - nx * 0.2) / nl);
-        const fo = Math.min(1, density(x, z) * 1.15);
-        const speck = fo > 0.15 ? (hash(Math.floor(x / 3), Math.floor(z / 3)) < fo * 0.8 ? 1 : 0.45) : 0;
-        const tree = Math.min(1, fo * 0.55 + speck * 0.4 * Math.min(1, 900 / d));
-        let r = (0.8 * (1 - tree) + 0.24 * tree) * lit,
-          g = (0.81 * (1 - tree) + 0.28 * tree) * lit,
-          b = (0.95 * (1 - tree) + 0.36 * tree) * lit;
-        const haze = 1 - Math.exp(-d / 4200);
-        r = r * (1 - haze) + 0.68 * haze;
-        g = g * (1 - haze) + 0.68 * haze;
-        b = b * (1 - haze) + 0.85 * haze;
-        const gx = Math.floor((x + half) / PC),
-          gz = Math.floor((z + half) / PC);
-        const onPiste = gx >= 0 && gz >= 0 && gx < pn && gz < pn && pisteR[gz * pn + gx] === 1;
-        let nr = (0.3 * (1 - tree) + 0.05 * tree) * lit,
-          ng = (0.36 * (1 - tree) + 0.07 * tree) * lit,
-          nb = (0.5 * (1 - tree) + 0.1 * tree) * lit;
-        if (onPiste && tree < 0.6) {
-          nr = 0.62;
-          ng = 0.64;
-          nb = 0.72;
-        }
-        const nh = 1 - Math.exp(-d / 3000);
-        nr = nr * (1 - nh) + 0.08 * nh;
-        ng = ng * (1 - nh) + 0.1 * nh;
-        nb = nb * (1 - nh) + 0.17 * nh;
-        const k = key(x, z);
-        let light = 0;
-        if (!usedLight.has(k) && lightGrid.has(k)) {
-          usedLight.add(k);
-          light = lightGrid.get(k)!;
-        }
-        order.push({ row0: row, row1: ybuf, r, g, b, nr, ng, nb, a: Math.min(1, d / 6000), light });
-        ybuf = row;
-        if (row <= 0) break;
-      }
-      d = d * 1.008 + 0.6;
-    }
-    if (!edge && ybuf > lowRow) {
-    }
-    for (const s of order) {
-      for (let row = Math.max(0, s.row0); row < Math.min(H, s.row1); row++) {
-        const i = (row * W + c) * 4;
-        put(dd, i, s.r * 255, s.g * 255, s.b * 255, (0.4 + 0.6 * s.a) * 255);
-        put(nd, i, s.nr * 255, s.ng * 255, s.nb * 255, 255);
-      }
-      if (s.light > 0 && s.row0 > 1 && s.row0 < H - 2) {
-        const n = Math.min(3, Math.ceil(s.light));
-        for (let k = 0; k < n; k++) {
-          const row = s.row0 - 1 - k,
-            i = (row * W + c) * 4;
-          if (row < 0) break;
-          const w = 0.75 + hash(c, k) * 0.25;
-          put(nd, i, 255 * w, 205 * w, 130 * w, 255);
-          put(dd, i, Math.min(255, dd[i] * 0.9 + 25), dd[i + 1] * 0.9, dd[i + 2] * 0.85, dd[i + 3]);
-        }
-      }
-    }
-    for (let row = Math.max(0, order.length ? order[0].row1 : ybuf); row < H; row++) {
-      const i = (row * W + c) * 4;
-      put(dd, i, 0.8 * 255, 0.81 * 255, 0.93 * 255, 102);
-      put(nd, i, 0.22 * 255, 0.26 * 255, 0.36 * 255, 255);
-    }
-  };
-  const mk = (img: ImageData): THREE.CanvasTexture => {
-    const cv = document.createElement("canvas");
-    cv.width = W;
-    cv.height = H;
-    cv.getContext("2d")!.putImageData(img, 0, 0);
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = THREE.RepeatWrapping;
-    t.anisotropy = low ? 1 : 4;
-    return t;
-  };
-  return { c: 0, w: W, col, finish: () => ({ day: mk(day), night: mk(night) }) };
+function paintColumn(P: PanoCtx, c: number): void {
+  const { W, cy, sy } = P;
+  const th = ((c + 0.5) / W) * Math.PI * 2;
+  const lx = Math.sin(th),
+    lz = Math.cos(th);
+  const wx = lx * cy + lz * sy,
+    wz = -lx * sy + lz * cy;
+  const bearing = ((Math.atan2(wx, -wz) * 180) / Math.PI + 360) % 360;
+  paintSky(P, c, bearing);
+  paintFells(P, c, bearing);
+  paintTerrain(P, c, marchTerrain(P, wx, wz));
 }
 
 const AURORA_A = 128;

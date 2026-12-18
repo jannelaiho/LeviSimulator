@@ -2,12 +2,12 @@ import * as THREE from "three";
 import type { Body } from "../npc/common";
 import type { NpcSystem } from "../npc";
 import type { Ped } from "../npc/pedestrians";
-import { FALL_UP, type SharedSkier } from "../npc/skiers";
+import { AKJA_BACK, FALL_UP, victimLook, victimPose, type SharedSkier } from "../npc/skiers";
 import { ANIMAL_KINDS, animalPosture, type SharedAnimal } from "../npc/forestLife";
 import { THROW_BIT, weaponToBits } from "../combat/weapons";
 import { BEAR_STATES, type Bear } from "../npc/bear";
 import { MOOSE_STATES, mooseEngaged, type Moose } from "../npc/moose";
-import { CharacterBatch, type Look } from "../npc/rig";
+import { CharacterBatch, newPose, type Look } from "../npc/rig";
 import { unseen, type Sight } from "../npc/sight";
 import type { Net } from "../net";
 import {
@@ -24,6 +24,8 @@ import {
   NPC_ENTRIES_MAX,
   NPC_HEAD_LEN,
   NPC_KIND,
+  SKI_AKJA,
+  SKI_PATROL,
   wireToYaw,
   yawToWire,
   type WireLook,
@@ -108,6 +110,7 @@ const RIFLE_BITS = weaponToBits("rifle", false);
 const POP_R = 60;
 /** copies of people drawn at once */
 const MIRROR_CAP = 64;
+const VICTIM_CAP = 8;
 /** remote-player ids of copies start here, far above any room's player ids */
 const MIRROR_ID0 = 1_000_000;
 const WALK = MODES.indexOf("walk");
@@ -160,6 +163,7 @@ interface Copy {
   /** server time (ms) of that pose, and seconds since a coast sample was pushed */
   lastMs: number;
   coastT: number;
+  victim: Look | null;
 }
 
 interface VanCopy {
@@ -224,7 +228,8 @@ export class NpcShare {
   private handing = new Map<Body, number>();
   /** copy keys of walkers that changed hands lately, and when: walking up to them does not take them */
   private cool = new Map<number, number>();
-  private batch = new CharacterBatch(MIRROR_CAP, "npc-copies");
+  private batch = new CharacterBatch(MIRROR_CAP + VICTIM_CAP, "npc-copies");
+  private readonly victimPose = newPose();
   private root = new THREE.Group();
   private sight: Sight = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
   private pm = new THREE.Matrix4();
@@ -574,7 +579,8 @@ export class NpcShare {
   private pickSkiers(px: number, pz: number): void {
     const t = this.takers;
     this.d.npcs.pisteSkiers.shareable((sk) => {
-      if (Math.hypot(sk.x - px, sk.z - pz) > SKI_R || this.skiCeded(sk.x, sk.z)) return;
+      const at = sk.leader ?? sk;
+      if (Math.hypot(at.x - px, at.z - pz) > SKI_R || this.skiCeded(at.x, at.z)) return;
       // every taker in the list is shown the whole area it cedes to me; the nearest only orders the entries
       let d = Infinity;
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - sk.x, t[i + 1] - sk.z));
@@ -684,7 +690,9 @@ export class NpcShare {
         (k.board ? F.board : 0) |
         (k.plough ? F.plough : 0) |
         (k.fallT > 0 ? F.down : 0) |
-        (k.fallT > 0 && k.fallT < FALL_UP ? F.gettingUp : 0);
+        (k.fallT > 0 && k.fallT < FALL_UP ? F.gettingUp : 0) |
+        (k.patrol ? SKI_PATROL : 0) |
+        (k.akja ? SKI_AKJA : 0);
       return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(Math.max(0, k.v))), flags];
     }
     const sp = o.t > 0 && o.t < 1 ? Math.hypot(b.x - o.x, b.z - o.z) / o.t : 0;
@@ -783,7 +791,7 @@ export class NpcShare {
         const r = new RemotePlayer(MIRROR_ID0 + key, "", PLACEHOLDER);
         r.noTag = true;
         this.root.add(r.group);
-        c = { r, age: 0, kind, owner: id, slot: e[0] & 255, proxy: null, locked: false, swaps: false, last: null, lastMs: 0, coastT: 0 };
+        c = { r, age: 0, kind, owner: id, slot: e[0] & 255, proxy: null, locked: false, swaps: false, last: null, lastMs: 0, coastT: 0, victim: null };
         this.copies.set(key, c);
       }
       if (look) c.r.look = look;
@@ -793,12 +801,17 @@ export class NpcShare {
         c.lastMs = ms;
         c.coastT = 0;
         c.last = (e[7] & F.down) !== 0 ? null : [e[2] / 100, e[3] / 100, e[4] / 100, wireToYaw(e[5]), e[6] / 100];
+        c.r.badge = (e[7] & SKI_PATROL) !== 0;
+        c.r.akja = c.r.badge && (e[7] & SKI_AKJA) !== 0;
+        if (!c.r.akja) c.victim = null;
+        else if (look || !c.victim) c.victim = victimLook(c.r.look);
       }
       c.age = 0;
       c.kind = kind;
       c.locked = kind === NPC_KIND.hunter && (e[7] & HUNT_JOINED) !== 0;
       c.swaps = kind === NPC_KIND.hunter && (e[7] & RIFLE_BITS) !== 0;
-      const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier ? SKI : WALK, e[6], 0, e[7], 0, 0, 0, ""];
+      const flags = kind === NPC_KIND.skier ? e[7] & ~(SKI_PATROL | SKI_AKJA) : e[7];
+      const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier ? SKI : WALK, e[6], 0, flags, 0, 0, 0, ""];
       c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());
     }
   }
@@ -987,6 +1000,7 @@ export class NpcShare {
   private drawCopies(dt: number, hidden: boolean): void {
     const now = this.d.net.remotes.serverNow();
     this.batch.begin();
+    let victims = 0;
     for (const [key, c] of this.copies) {
       c.age += dt;
       const s = c.r.cur;
@@ -1034,6 +1048,7 @@ export class NpcShare {
         }
       }
       c.r.update(c.r.renderTime(now, dt), dt, this.time, this.d.world, this.sight.cam, this.batch, hidden);
+      if (c.victim && c.r.visible && !hidden && victims < VICTIM_CAP && this.drawVictim(c.r, c.victim)) victims++;
     }
     this.batch.end();
     this.mooseN = 0;
@@ -1042,6 +1057,18 @@ export class NpcShare {
     this.d.npcs.forest.eachMirror(this.ageAnimal);
     this.stats.copies = this.copies.size;
     this.stats.moose = this.mooseN;
+  }
+
+  private drawVictim(r: RemotePlayer, look: Look): boolean {
+    const h = r.held;
+    const x = h.x + Math.sin(h.aimYaw) * AKJA_BACK,
+      z = h.z + Math.cos(h.aimYaw) * AKJA_BACK;
+    const cam = this.sight.cam;
+    const d = Math.hypot(x - cam.x, z - cam.z);
+    if (d > 760) return false;
+    victimPose(this.victimPose, this.time);
+    this.batch.add(x, h.y, z, h.aimYaw + Math.PI, this.victimPose, look, d < 70 ? 0 : d < 260 ? 1 : 2);
+    return true;
   }
 
   private meets(x: number, z: number): boolean {

@@ -345,6 +345,20 @@ const techno: Builder = (inp, r, seed) => {
 };
 
 const lodge: Builder = (inp, r, seed) => {
+  const c = lodgeCtx(inp, r, seed);
+  lodgeGondola(c);
+  lodgeDanceFloor(c);
+  lodgeLongTable(c);
+  lodgeFireside(c);
+  lodgeLiftChairs(c);
+  lodgeBar(c);
+  lodgeWallDecor(c);
+  lodgeIceBar(c);
+  lodgeToiletsAndLights(c);
+  return lodgeFinish(c);
+};
+
+function lodgeCtx(inp: LayoutInput, r: Rand, seed: number) {
   const l = new L(r);
   const W = 16,
     D = 12.5,
@@ -360,6 +374,21 @@ const lodge: Builder = (inp, r, seed) => {
       ["street", 0.15],
     ]);
 
+  const fz = -0.6;
+  const bx = W / 2 - 2.0,
+    bz0 = -0.2,
+    bz1 = 5.2;
+  const ix0 = W / 2,
+    ix1 = W / 2 + 5.0,
+    iz0 = -D / 2,
+    iz1 = -0.9;
+  return { l, r, inp, seed, W, D, h, doorX, ski, fz, bx, bz0, bz1, ix0, ix1, iz0, iz1 };
+}
+
+type LodgeCtx = ReturnType<typeof lodgeCtx>;
+
+function lodgeGondola(c: LodgeCtx): void {
+  const { l, W, D, h } = c;
   l.prop("gondola", 0, -D / 2 + 1.0, { yaw: PI, c: "#d8202a" });
   l.solid(0, -D / 2 + 1.0, 2.8, 1.9);
   l.spot(0, -D / 2 + 1.05, PI, "dj", 0, "DJ", { y: 0.35, outfit: "ski" });
@@ -368,7 +397,10 @@ const lodge: Builder = (inp, r, seed) => {
   l.prop("liftCable", 0, -2.2, { y: h - 0.25, w: W, n: 3 });
   l.prop("stringLights", 0, 0, { y: h - 0.15, w: W - 1, d: D - 2, n: 4 });
   l.prop("spotBeams", 0, -2.2, { y: h - 0.2, n: 4, s: "warm", w: 5, d: 3 });
+}
 
+function lodgeDanceFloor(c: LodgeCtx): void {
+  const { l, r, ski } = c;
   const fx0 = -3,
     fx1 = 3.2,
     fz0 = -4.4,
@@ -384,7 +416,10 @@ const lodge: Builder = (inp, r, seed) => {
       ]),
     });
   }
+}
 
+function lodgeLongTable(c: LodgeCtx): void {
+  const { l, r, ski } = c;
   const tx = 1.0,
     tz = 3.0,
     tw = 4.6;
@@ -399,8 +434,10 @@ const lodge: Builder = (inp, r, seed) => {
       else l.spot(x, tz + s * 0.72, s > 0 ? 0 : PI, "dance", 0.45 + r.next() * 0.4, "dancer", { y: 0.45, outfit: ski(), dance: r.chance(0.5) ? 0 : 1 });
     }
   }
+}
 
-  const fz = -0.6;
+function lodgeFireside(c: LodgeCtx): void {
+  const { l, W, fz } = c;
   l.prop("fireplace", -W / 2 + 0.5, fz, { yaw: FACE.west });
   l.solid(-W / 2 + 0.55, fz, 1.0, 2.1);
   l.prop("rug", -W / 2 + 2.3, fz, { w: 1.8, d: 2.6, c: "#7a2a22" });
@@ -412,17 +449,20 @@ const lodge: Builder = (inp, r, seed) => {
     l.solid(-W / 2 + 2.5, z, 0.8, 0.8);
   }
   l.point("fire", -W / 2 + 1.7, fz, 1.0, "Warm your hands at the fire");
+}
 
+function lodgeLiftChairs(c: LodgeCtx): void {
+  const { l, r, D, ski } = c;
   for (const x of [-6.2, -3.7]) {
     l.prop("liftChair", x, -D / 2 + 0.75, { yaw: PI, c: "#2a5ad8" });
     l.solid(x, -D / 2 + 0.55, 1.6, 0.6);
     for (const dx of [-0.38, 0.38]) l.seatNpc(x + dx, -D / 2 + 0.95, PI, 0.48, "bench", 0.2 + r.next() * 0.6, "skier", "sit", ski());
   }
   l.prop("sign", -5.0, -D / 2 + 0.06, { y: 2.55, s: "MAX 2 HENKEÄ · 2 PERSONS", c: "#111", c2: "#ffd23a", w: 2.2, h: 0.3, yaw: 0 });
+}
 
-  const bx = W / 2 - 2.0,
-    bz0 = -0.2,
-    bz1 = 5.2;
+function lodgeBar(c: LodgeCtx): void {
+  const { l, r, W, ski, bx, bz0, bz1 } = c;
   l.prop("counter", bx, (bz0 + bz1) / 2, { w: bz1 - bz0, d: 0.7, h: 1.1, yaw: -H_PI, c: "#5a3a22", c2: "#3b2414" });
   l.solid(bx, (bz0 + bz1) / 2, 0.75, bz1 - bz0);
   l.solid((W / 2 + bx) / 2, bz0 - 0.2, W / 2 - bx, 0.4);
@@ -441,7 +481,10 @@ const lodge: Builder = (inp, r, seed) => {
   l.spot(W / 2 - 1.1, bz0 + 1.0, H_PI, "staff", 0.4, "bartender", { outfit: "staff" });
   l.prop("roundBell", bx - 0.1, bz0 + 0.35, { y: 2.2 });
   l.point("roundbell", bx - 0.85, bz0 + 0.4, 0.8, "Ring the bell: a round for the whole bar (€40)");
+}
 
+function lodgeWallDecor(c: LodgeCtx): void {
+  const { l, W, D, doorX } = c;
   l.prop("antlers", -W / 2 + 0.06, -3.6, { y: 2.6, yaw: FACE.west });
   l.prop("antlers", -2.6, -D / 2 + 0.06, { y: 2.7, yaw: FACE.south });
   l.prop("antlers", 2.6, -D / 2 + 0.06, { y: 2.7, yaw: FACE.south });
@@ -451,11 +494,10 @@ const lodge: Builder = (inp, r, seed) => {
 
   coatWest(l, W, 2.2, 5.6, "#5a3a22", "#ffd23a", "NARIKKA · BOOTS OK", "#ffd23a");
   l.prop("bootRow", doorX + 2.0, D / 2 - 0.35, { w: 2.0, n: 5, yaw: 0 });
+}
 
-  const ix0 = W / 2,
-    ix1 = W / 2 + 5.0,
-    iz0 = -D / 2,
-    iz1 = -0.9;
+function lodgeIceBar(c: LodgeCtx): void {
+  const { l, r, W, ix0, ix1, iz0, iz1 } = c;
   l.room("Ice bar", ix0, iz0, ix1, iz1, 3.0, "#cfd6d8", "#9ec8e0", "#dceaf2");
   l.door(ix0, -3.2, "z", 1.3, "#9ec8e0");
   l.prop("neon", W / 2 - 0.07, -3.2, { y: 2.55, s: "JÄÄBAARI −5°C", c: "#6ad8ff", w: 1.8, h: 0.38, yaw: FACE.east });
@@ -477,13 +519,20 @@ const lodge: Builder = (inp, r, seed) => {
   }
   l.spot(ix0 + 1.6, iz1 - 1.1, -H_PI + 0.5, "drink", 0.3, "skier", { outfit: "ski" });
   l.spot(ix0 + 2.1, iz1 - 0.8, H_PI + 0.6, "talk", 0.4, "skier", { outfit: "ski" });
+}
 
+function lodgeToiletsAndLights(c: LodgeCtx): void {
+  const { l, r, W, D, h, ski, fz, bx, ix0, ix1, iz0, iz1 } = c;
   toilets(l, r, "west", -W / 2, -D / 2 + 0.2, -2.0, -2.9, ski, 4);
 
   l.light(-W / 2 + 1.4, 1.1, fz, "#ff8a3a", 4.5, 9, "flicker");
   l.light(0.1, h - 0.4, -2.2, "#ff6a2a", 6, 11, "sweep");
   l.light(bx - 0.4, 2.6, 2.6, "#ffcf8a", 3.5, 9);
   l.light((ix0 + ix1) / 2, 2.4, (iz0 + iz1) / 2, "#5ac0ff", 4.5, 8);
+}
+
+function lodgeFinish(c: LodgeCtx): InteriorLayout {
+  const { l, inp, seed, D, doorX } = c;
   return l.build(
     "club",
     inp.id,
@@ -497,6 +546,6 @@ const lodge: Builder = (inp, r, seed) => {
       music: "humppa",
     },
   );
-};
+}
 
 export const CLUB_BUILDERS: Record<ClubConcept, Builder> = { disco, techno, lodge };

@@ -119,7 +119,7 @@ export function mergedFromMain(from, files, dirty = new Set(), cwd = undefined) 
   return new Set(files.filter((f) => !dirty.has(f) && parents.some((p) => same(f, p))));
 }
 
-export const flagsInDiff = (diff) => [...new Set([...diff.matchAll(/^[+-]export const ([A-Z_]+)_ENABLED/gm)].map((m) => m[1].toLowerCase()))];
+export const flagsInDiff = (diff) => [...new Set([...diff.matchAll(/^[+-]export const ([A-Z][A-Z0-9_]*)_ENABLED/gm)].map((m) => m[1].toLowerCase()))];
 const lines = (s) => (s ? s.split("\n").filter(Boolean) : []);
 
 function main() {

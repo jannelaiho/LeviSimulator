@@ -181,10 +181,10 @@ if [ "${LEVI_E2E_RUNNER_HELD:-}" != 1 ]; then
   export LEVI_E2E_RUNNER_HELD=1
   rc=0
   sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@" || rc=$?
-  if [ -n "$flag_list" ] && [ -n "$flag_tests" ] && [ -z "${E2E_FLAGS:-}" ]; then
+  if [ "$rc" -lt 128 ] && [ -n "$flag_list" ] && [ -n "$flag_tests" ] && [ -z "${E2E_FLAGS:-}" ]; then
     printf 'e2e: second pass with %s switched on, for the tests of a flag this change edits (%s)\n' "$flag_list" "$flag_tests"
     rc2=0
-    set -- --tests "$flag_tests" --workers "$workers" --port "$port"
+    set -- --tests "$flag_tests" --workers "$workers" --port "$((port + 1))"
     [ -z "$output" ] || set -- "$@" --out "$output-flags"
     E2E_FLAGS=$flag_list sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@" || rc2=$?
     [ "$rc" != 0 ] || rc=$rc2
@@ -197,7 +197,7 @@ fi
 
 sh "$root/tools/ensure-game-deps.sh"
 # tools/pr.sh has just type-checked and built this tree through tools/check.sh.
-if [ "${LEVI_CHECKED_BUILD:-}" != 1 ]; then
+if [ "${LEVI_CHECKED_BUILD:-}" != 1 ] && [ -z "${E2E_FLAGS:-}" ]; then
   npx tsc --noEmit -p .
   npx tsc -p worker --noEmit
   npm run build

@@ -514,7 +514,6 @@ function bodyDetails(b: B, s: CarSpec, kind: ShapeKind, variant: number, fz: num
   const on = (a: P2, c: P2, t: number): P2 => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
   for (const x of [-0.3, 0.2]) b.add("black", slab(on(A, Bp, 0.03), on(A, Bp, 0.06), 0.46, 0.012, 0.022).translate(x, 0, 0));
   for (const sx of [-1, 1]) {
-    b.add("trim", new THREE.BoxGeometry(0.01, 0.03, s.wzR - s.wzF + 1.1).translate(sx * (W / 2 + 0.003), s.handleY - 0.1, (s.wzF + s.wzR) / 2 + 0.1));
     b.add("trim", bx(0.12, 0.06, 0.34, sx * (W / 2 - 0.12), s.bumperY - 0.12, fz + 0.12));
     b.add("amber", new THREE.BoxGeometry(0.012, 0.04, 0.06).translate(sx * (W / 2 + 0.004), s.bumperY + 0.32, rz - 0.3));
   }
@@ -523,15 +522,13 @@ function bodyDetails(b: B, s: CarSpec, kind: ShapeKind, variant: number, fz: num
     b.add("steel", new THREE.CylinderGeometry(0.05, 0.05, 0.02, 8).rotateZ(Math.PI / 2).translate(W / 2 + 0.004, s.handleY - 0.05, s.wzR + 0.55));
   const [rz0, rz1, ry] = s.roof;
   if (kind === "car" || kind === "taxi") {
-    b.add("black", rod(-0.62, ry + 0.03, rz1 - 0.15, -0.62, ry + 0.4, rz1 - 0.2, 0.011, 4));
+    b.add("black", rod(-0.62, ry - 0.02, rz1 - 0.15, -0.62, ry + 0.4, rz1 - 0.2, 0.011, 4));
   }
   if (kind === "pickup") {
     b.add("black", bx(0.56, 0.05, 0.05, 0, s.bumperY + 0.1, rz - 0.02));
   }
   if (kind === "van") {
     for (const sx of [-1, 1]) {
-      b.add("black", bx(0.012, 0.05, 1.0, sx * (W / 2 + 0.006), 1.0, s.wzF + 1.8));
-      b.add("black", bx(0.012, 0.05, 1.0, sx * (W / 2 + 0.006), 1.9, s.wzF + 1.8));
       b.add("black", bx(0.1, 0.05, 0.1, sx * (W / 2 - 0.24), s.bumperY - 0.14, rz - 0.04));
     }
     b.add("white", bx(0.5, 0.06, 0.7, 0.4, ry + 0.05, (rz0 + rz1) / 2));

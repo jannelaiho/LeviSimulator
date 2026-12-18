@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import { defineFeature } from "../features/context";
-import { notify } from "../ui/notif";
-import { registerAction } from "../player/actions";
-import { VILLAGE_SQUARE } from "../sim/hopSpots";
-import { makeUfo } from "./model";
-import { canFrame, ufoAt, ufoDrift, type Sighting } from "./rules";
+import { defineFeature } from "../../../game/src/features/context";
+import { notify } from "../../../game/src/ui/notif";
+import { registerAction } from "../../../game/src/player/actions";
+import { VILLAGE_SQUARE } from "../../../game/src/sim/hopSpots";
+import { makeUfo } from "../../../game/src/ufo/model";
+import { canFrame, ufoAt, ufoDrift, type Sighting } from "../../../game/src/ufo/rules";
 
-declare module "../features/context" {
+declare module "../../../game/src/features/context" {
   interface Handles {
     ufo: UfoGlue;
   }
@@ -56,7 +56,7 @@ export class UfoGlue {
 
   constructor(
     private o: {
-      world: import("../features/context").AppContext["world"];
+      world: import("../../../game/src/features/context").AppContext["world"];
       camera: THREE.PerspectiveCamera;
       fog: () => THREE.Fog | THREE.FogExp2 | null;
     },

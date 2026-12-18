@@ -12,12 +12,34 @@ export function packTarget(resolved: string, root: string, placeId: string): str
   return target;
 }
 
+const CONTENT_GLOB = "places/levi/content/";
+
+export function packContentGlob(code: string, placeId: string): string {
+  return placeId === "levi" ? code : code.replaceAll(CONTENT_GLOB, `places/${placeId}/content/`);
+}
+
 export function placePack(root: string, placeId: string): Plugin {
   return {
     name: "place-pack",
     enforce: "pre",
+    transform(code, id) {
+      if (!/[\\/]src[\\/]features[\\/]registry\.ts$/.test(id)) return null;
+      const next = packContentGlob(code, placeId);
+      return next === code ? null : next;
+    },
     async resolveId(source, importer, options) {
-      if (placeId === "levi" || !importer) return null;
+      if (!importer) return null;
+      if (
+        !source.startsWith(".") &&
+        !path.isAbsolute(source) &&
+        importer
+          .split(path.sep)
+          .join("/")
+          .startsWith(`${root.split(path.sep).join("/")}/places/`)
+      ) {
+        return this.resolve(source, path.join(root, "game", "src", "main.ts"), { ...options, skipSelf: true });
+      }
+      if (placeId === "levi") return null;
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
       if (!resolved) return null;
       try {

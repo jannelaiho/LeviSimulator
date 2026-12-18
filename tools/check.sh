@@ -38,7 +38,7 @@ cd "$root/game"
 if [ "$only" != tests ]; then
   # Formatting is checked, never fixed here: a fix made during the run leaves a dirty tree after the passing run, and
   # test:pr then posts no record.
-  npx biome format . >/dev/null 2>&1 || {
+  npx biome format . ../places/*/content >/dev/null 2>&1 || {
     printf 'check.sh: some files are not formatted. Run `npm run format` from game/, commit the result, then run this again.\n' >&2
     exit 1
   }

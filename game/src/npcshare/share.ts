@@ -546,12 +546,12 @@ export class NpcShare {
   }
 
   private freeSlot(): number {
-    for (let k = 0; k < 256; k++) {
-      const s = (this.nextSlot + k) & 255;
+    for (let k = 0; k < 255; k++) {
+      const s = (this.nextSlot + k) % 255;
       let used = false;
       for (const o of this.owned.values()) if (o.slot === s) used = true;
       if (!used) {
-        this.nextSlot = (s + 1) & 255;
+        this.nextSlot = (s + 1) % 255;
         return s;
       }
     }

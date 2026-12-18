@@ -1,3 +1,4 @@
+import { loc } from "../npc/localMatrix";
 import * as THREE from "three";
 import type { GroundItem, SimState } from "../sim";
 import type { Avatar } from "./avatar";
@@ -22,25 +23,6 @@ const R0 = new THREE.Matrix4(),
 const Sm = new THREE.Matrix4(),
   Em = new THREE.Matrix4(),
   Hm = new THREE.Matrix4();
-function loc(
-  out: THREE.Matrix4,
-  parent: THREE.Matrix4,
-  tx: number,
-  ty: number,
-  tz: number,
-  rx: number,
-  ry: number,
-  rz: number,
-  order: THREE.EulerOrder,
-): THREE.Matrix4 {
-  _e.set(rx, ry, rz, order);
-  _t.makeRotationFromEuler(_e);
-  _t.elements[12] = tx;
-  _t.elements[13] = ty;
-  _t.elements[14] = tz;
-  return out.multiplyMatrices(parent, _t);
-}
-
 function puffTexture(): THREE.Texture {
   const c = document.createElement("canvas");
   c.width = c.height = 32;

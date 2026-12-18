@@ -1,3 +1,4 @@
+import { loc } from "../npc/localMatrix";
 import * as THREE from "three";
 import { WEAPONS, type WeaponId } from "../combat/weapons";
 import { lootWeaponModel } from "../loot/models";
@@ -14,7 +15,6 @@ const UARM = 0.29,
   SHOULDER_X = 0.2;
 
 const _e = new THREE.Euler();
-const _t = new THREE.Matrix4();
 const _s = new THREE.Vector3();
 const R0 = new THREE.Matrix4(),
   R = new THREE.Matrix4(),
@@ -22,25 +22,6 @@ const R0 = new THREE.Matrix4(),
   Tm = new THREE.Matrix4();
 const Sm = new THREE.Matrix4(),
   Em = new THREE.Matrix4();
-function loc(
-  out: THREE.Matrix4,
-  parent: THREE.Matrix4,
-  tx: number,
-  ty: number,
-  tz: number,
-  rx: number,
-  ry: number,
-  rz: number,
-  order: THREE.EulerOrder,
-): THREE.Matrix4 {
-  _e.set(rx, ry, rz, order);
-  _t.makeRotationFromEuler(_e);
-  _t.elements[12] = tx;
-  _t.elements[13] = ty;
-  _t.elements[14] = tz;
-  return out.multiplyMatrices(parent, _t);
-}
-
 const mats = new Map<string, THREE.Material>();
 const mat = (c: string, o?: { opacity?: number; basic?: boolean }): THREE.Material => {
   const k = c + (o?.opacity ?? "") + (o?.basic ? "b" : "");

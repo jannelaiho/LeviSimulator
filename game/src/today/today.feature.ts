@@ -24,7 +24,7 @@ const CSS = `
 .today header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
 .today h2{margin:0;font:600 15px/1.2 var(--f-display)}
 .today header span{color:var(--muted);font-size:12px}
-.today h3{margin:10px 0 3px;font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--sign)}
+.today h3{margin:10px 0 3px;font:600 12px/1 var(--f-display);color:var(--sign)}
 .today p{margin:0}
 .today p span,.today li span{color:var(--muted)}
 .today .at{font-size:12px;color:var(--muted)}

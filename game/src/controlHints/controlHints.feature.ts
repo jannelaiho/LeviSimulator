@@ -16,10 +16,10 @@ declare module "../features/context" {
 }
 
 const CSS = `
-.context-guide{position:absolute;right:16px;top:32%;transform:translateY(-50%);padding:9px 11px;color:var(--paper);background:rgba(35,42,51,.48);border:1px solid rgba(255,255,255,.16);border-radius:6px;opacity:0;transition:opacity .5s;pointer-events:none;font:500 11px/1.6 var(--f-body)}
-.context-guide-title{font:600 10px/1.2 var(--f-display);color:var(--muted);margin-bottom:5px}
+.context-guide{position:absolute;right:16px;top:32%;transform:translateY(-50%);padding:9px 11px;color:var(--paper);background:var(--plate);border-radius:var(--r);opacity:0;transition:opacity .5s;pointer-events:none;font:500 11px/1.6 var(--f-body)}
+.context-guide-title{font:600 11px/1.2 var(--f-display);color:var(--muted);margin-bottom:5px}
 .context-guide-row{display:flex;align-items:center;gap:7px;white-space:nowrap}
-.context-guide-row kbd{min-width:27px;padding:1px 4px 0;box-sizing:border-box;text-align:center;background:rgba(255,255,255,.12);border-radius:3px;color:var(--paper);font:600 10px/1.5 var(--f-display)}
+.context-guide-row kbd{min-width:27px;padding:1px 4px 0;box-sizing:border-box;text-align:center;background:rgba(255,255,255,.12);border-radius:var(--r-sm);color:var(--paper);font:600 11px/1.5 var(--f-display)}
 html.touch .context-guide{display:none!important}
 `;
 const row = (key: string, label: string) => `<div class="context-guide-row"><kbd>${key}</kbd>${label}</div>`;

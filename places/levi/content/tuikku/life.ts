@@ -1,13 +1,13 @@
-import type { World } from "../types";
-import type { SimState } from "../sim/types";
-import { Actors } from "../events/actors";
-import { FEAT } from "../npc/rig";
-import { hash01 } from "../npc/rng";
-import { wx } from "../weather/state";
-import { quality } from "../render/quality";
-import { claimSlot, releaseSlot } from "../world/seats";
-import { unseen, type Ctx } from "../npc/common";
-import { tuikkuPlan, type TuikkuPlan } from "../world/tuikkuPlan";
+import type { World } from "../../../../game/src/types";
+import type { SimState } from "../../../../game/src/sim/types";
+import { Actors } from "../../../../game/src/events/actors";
+import { FEAT } from "../../../../game/src/npc/rig";
+import { hash01 } from "../../../../game/src/npc/rng";
+import { wx } from "../../../../game/src/weather/state";
+import { quality } from "../../../../game/src/render/quality";
+import { claimSlot, releaseSlot } from "../../../../game/src/world/seats";
+import { unseen, type Ctx } from "../../../../game/src/npc/common";
+import { tuikkuPlan, type TuikkuPlan } from "../../../../game/src/world/tuikkuPlan";
 
 export interface TuikkuLife {
   update(dt: number, s: SimState): void;

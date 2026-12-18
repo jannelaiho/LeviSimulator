@@ -1,4 +1,4 @@
-import { defineFeature } from "../features/context";
+import { defineFeature } from "../../../../game/src/features/context";
 import { mountTuikkuLife } from "./life";
 
 export default defineFeature("tuikku", {

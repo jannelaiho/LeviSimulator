@@ -9,13 +9,13 @@ usage() {
 Push the current branch and open its pull request, or update the one already open for it.
 
 Usage:
-  tools/open-pr.sh --confirm --repo OWNER/REPO --title TITLE --body-file PATH
+  tools/open-pr.sh --confirm [--repo OWNER/REPO] --title TITLE --body-file PATH
     [--issue NUMBER]... [--relation closes|related] [--draft] [--no-rebase]
     [--base main] [--branch NAME] [--head-owner OWNER]
 
 Opening: --title and --body-file are required, and so is the issue: --issue, or a "Closes #N" line in the
   body file.
-Updating (the branch already has an open pull request): every option but --confirm and --repo may be left out.
+--repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork). Updating (the branch already has an open pull request): every option but --confirm may be left out.
   The branch is pushed; --title and --body-file replace the title and the description. A new description keeps
   the pull request's "Closes #N" / "Related to #N" lines unless it brings its own or --issue names others.
 The issue lines go below the leading attribution lines (an HTML comment or "_Requested by" line), which stay first.
@@ -90,7 +90,8 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ "$confirm" = true ] || fail "pushing and opening a pull request requires --confirm"
-[ -n "$repo" ] || fail "--repo is required; specify the canonical target repository"
+[ -n "$repo" ] || repo=$(sh "$(dirname "$0")/role.sh" --print-repo 2>/dev/null) || repo=
+[ -n "$repo" ] || fail "--repo is required: the canonical repository could not be read from the git remotes"
 case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
 case "$relation" in closes|related) ;; *) fail "--relation must be closes or related" ;; esac
 if [ -n "$body_file" ]; then

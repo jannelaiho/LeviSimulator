@@ -32,12 +32,13 @@ jobs:
       - name: Squash merge
         id: merge
         run: |
-          # Exit 2 is the gate refusing the pull request: a normal end, so only real errors show red.
+          # Exit 2 also covers real errors, so only the gate's own unmet-requirements refusal of an unmerged pull request is a normal end.
           set +e
           sh tools/merge-ready-pr.sh "$PR" --repo "$GITHUB_REPOSITORY" --confirm 2>&1 | tee "$RUNNER_TEMP/merge.log"
           rc=${PIPESTATUS[0]}
           set -e
-          if [ "$rc" = 2 ]; then
+          if [ "$rc" = 2 ] && grep -q '^merge-ready: not merged; unmet requirements:' "$RUNNER_TEMP/merge.log" \
+            && [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .merged)" != true ]; then
             echo "refused=true" >>"$GITHUB_OUTPUT"
             exit 0
           fi

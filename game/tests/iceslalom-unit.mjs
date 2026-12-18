@@ -109,6 +109,10 @@ R.stepRun(c, skip, c.gates[3][0], c.gates[3][1], 1);
 ok(skip.gate === 1, "skipping a gate does not count it");
 ok(R.stepRun(c, { gate: 1, t: 0 }, -500, -500, 1) === "lost", "driving away from the course drops the run");
 ok(R.stepRun(c, { gate: 1, t: R.MAX_S }, c.gates[0][0], c.gates[0][1], 1) === "lost", "a run that takes too long is dropped");
-ok(R.prizeFor(R.PAR_S) > 0 && R.prizeFor(R.PAR_S + 0.1) === 0, "only a run at or under par pays");
+ok(R.prizeFor(R.PAR_S, "snowmobile") > 0 && R.prizeFor(R.PAR_S + 0.1, "snowmobile") === 0, "only a run at or under par pays");
+ok(R.parFor("kicksled") > R.parFor("snowmobile"), "the kick sled has a longer par than the snowmobile");
+let pathM = 0;
+for (let i = 1; i < R.GATES; i++) pathM += Math.hypot(c.gates[i][0] - c.gates[i - 1][0], c.gates[i][1] - c.gates[i - 1][1]);
+ok(pathM / 7 < R.parFor("kicksled") && pathM / 17 < R.parFor("snowmobile"), "par is reachable at each vehicle's top speed");
 
 if (bad) process.exit(1);

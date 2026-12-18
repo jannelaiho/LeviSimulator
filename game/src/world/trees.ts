@@ -391,18 +391,24 @@ function impostorTexture(): THREE.CanvasTexture {
   const r = rng(8);
   const hex = (col: THREE.Color) => "#" + col.getHexString();
   const tierTri = (cx: number, yb: number, w: number, h: number, base: string, snow: string) => {
-    x.fillStyle = base;
+    const skew = (r() - 0.5) * w * 0.12;
+    const grad = x.createLinearGradient(0, yb - h, 0, yb);
+    grad.addColorStop(0, base);
+    grad.addColorStop(1, "#071a10");
+    x.fillStyle = grad;
     x.beginPath();
-    x.moveTo(cx - w / 2, yb);
-    x.quadraticCurveTo(cx, yb - h * 0.2, cx + w / 2, yb);
-    x.lineTo(cx, yb - h);
+    x.moveTo(cx - w / 2, yb + h * 0.05);
+    x.quadraticCurveTo(cx - w * 0.18, yb - h * 0.1, cx, yb - h * 0.04);
+    x.quadraticCurveTo(cx + w * 0.2, yb - h * 0.12, cx + w / 2, yb + h * 0.05);
+    x.lineTo(cx + skew, yb - h);
     x.closePath();
     x.fill();
     x.fillStyle = snow;
     x.beginPath();
-    x.moveTo(cx - w * 0.36, yb - h * 0.18);
-    x.quadraticCurveTo(cx, yb - h * 0.42, cx + w * 0.36, yb - h * 0.18);
-    x.lineTo(cx, yb - h);
+    x.moveTo(cx - w * 0.38, yb - h * 0.14);
+    x.quadraticCurveTo(cx - w * 0.1, yb - h * 0.34, cx + w * 0.05, yb - h * 0.2);
+    x.quadraticCurveTo(cx + w * 0.2, yb - h * 0.36, cx + w * 0.38, yb - h * 0.14);
+    x.lineTo(cx + skew, yb - h);
     x.closePath();
     x.fill();
   };
@@ -583,6 +589,7 @@ export class Forest {
   private requestedModels = false;
   private snowCover = { value: 1 };
   private wind = { value: 0 };
+  readonly fill = { value: 1 };
   private geos: THREE.BufferGeometry[][] = [];
   private hdGeos: THREE.BufferGeometry[][] | null = null;
   private lodMeshes: { m: THREE.InstancedMesh; t: TreeType; lod: 0 | 1 }[] = [];
@@ -825,10 +832,14 @@ export class Forest {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uSnowCover = this.snowCover;
       sh.uniforms.uWind = this.wind;
+      sh.uniforms.uFill = this.fill;
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float uFill;")
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFill * vec3(0.012, 0.03, 0.018);");
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <common>",
-          "#include <common>\nuniform float uWind; uniform float uSnowCover;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
+          "#include <common>\nuniform float uWind; uniform float uSnowCover; uniform float uFill;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
         )
         .replace(
           "#include <color_vertex>",
@@ -846,6 +857,7 @@ export class Forest {
   cc = mix(cc, vec3(0.06, 0.12, 0.08), bare * 0.75);
   float snowTone = 0.96 + 0.12 * smoothstep(0.18, 0.9, patchy);
   cc = mix(cc, cc * vec3(0.94, 1.0, 1.06) * snowTone, snowy * (1.0 - bare));
+  cc *= mix(vec3(1.0), vec3(1.2, 1.75, 1.3), uFill * (1.0 - snowy) * step(color.b, 0.2) * step(color.r * 1.1, color.g));
   vColor.rgb = cc * mix(ic, vec3(il), snowy * (1.0 - bare));
 }
 #endif`,
@@ -1034,4 +1046,5 @@ gl_Position = projectionMatrix * mvPosition;`,
 export function setForestNight(f: Forest, n: number): void {
   f.material.color.setScalar(1 + 1.2 * n);
   f.impostorMat.color.setScalar(1 + 1.2 * n);
+  f.fill.value = 1 - n;
 }

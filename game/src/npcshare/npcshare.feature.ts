@@ -12,9 +12,10 @@ declare module "../features/context" {
 export default defineFeature(
   "npcShare",
   NPC_SHARE_ENABLED && {
-    after: ["net"],
+    after: ["net", "encounters"],
     mount(ctx) {
       const net = ctx.get("net");
+      const enc = ctx.get("encounters");
       const share = new NpcShare({
         npcs: ctx.npcs,
         net,
@@ -23,7 +24,9 @@ export default defineFeature(
         camera: ctx.camera,
         getState: ctx.state,
         send: (m) => net.client.send(m),
+        openText: (code) => enc.openText(code),
       });
+      enc.onOpen = (b, code) => share.said(b, code);
       npcHook.on = (m) => share.onWire(m);
       ctx.onFrame("afterRemotes", (f) => {
         if (!f.bg) share.frame(f.paused ? 0 : f.dt, f.playing && !f.paused, !!f.state.interior);
@@ -31,6 +34,7 @@ export default defineFeature(
       ctx.debug("npcShare", share);
       ctx.onDispose(() => {
         npcHook.on = null;
+        enc.onOpen = null;
       });
       return share;
     },

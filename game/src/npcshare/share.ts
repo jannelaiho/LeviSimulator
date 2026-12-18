@@ -18,6 +18,7 @@ import {
   FX_CROWD,
   FX_NPCS,
   FX_SKIERS,
+  FX_TALK,
   MODES,
   NPC_ENTRIES,
   NPC_ENTRIES_MAX,
@@ -184,10 +185,12 @@ export interface ShareDeps {
   camera: THREE.Camera;
   getState: () => SimState;
   send: (m: unknown[]) => boolean;
+  openText: (code: number) => string | null;
 }
 
 export class NpcShare {
   private owned = new Map<Body, Owned>();
+  private says: { b: Body; code: number; t: number }[] = [];
   private nextSlot = 0;
   private sendT = 0;
   private beatT = 0;
@@ -226,6 +229,7 @@ export class NpcShare {
   private sight: Sight = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
   private pm = new THREE.Matrix4();
   private time = 0;
+  private sayAt = new THREE.Vector3();
   /** I am inside: copies are not drawn, and none stands in the crowd */
   private hidden = false;
   /** the player whose message is being read */
@@ -254,6 +258,10 @@ export class NpcShare {
   /** the server also takes the crowd, the vans and the bigger messages */
   get crowdOn(): boolean {
     return this.on && (this.d.net.serverFx & FX_CROWD) !== 0;
+  }
+
+  get talkOn(): boolean {
+    return this.crowdOn && (this.d.net.serverFx & FX_TALK) !== 0;
   }
 
   /** the server also takes bears */
@@ -401,7 +409,25 @@ export class NpcShare {
     }
   }
 
+  said(b: Body, code: number): void {
+    this.says.push({ b, code, t: this.time });
+  }
+
+  private flushSays(): void {
+    let w = 0;
+    for (const q of this.says) {
+      const o = this.owned.get(q.b);
+      if (o && this.talkOn) {
+        this.d.send(["l", [o.slot, NPC_KIND.say, cm(q.b.x), cm(q.b.y), cm(q.b.z), yawToWire(q.b.yaw), 0, q.code]]);
+        continue;
+      }
+      if (this.time - q.t < TAKEN_S) this.says[w++] = q;
+    }
+    this.says.length = w;
+  }
+
   private sendOwned(): void {
+    if (this.says.length) this.flushSays();
     const s = this.d.getState();
     const px = s.player.x,
       pz = s.player.z;
@@ -720,6 +746,12 @@ export class NpcShare {
             ? true
             : unseen(this.sight, x, y, z) || Math.hypot(x - this.sight.cam.x, z - this.sight.cam.z) >= POP_R;
         this.d.npcs.forest.mirror(key, sp, x, y, z, wireToYaw(e[5]), e[6] / 100, ((f >> 16) & 255) / 10, ((f >> 8) & 255) / 100, (f >> 4) & 3, appear);
+        continue;
+      }
+      if (kind === NPC_KIND.say) {
+        const at = this.copies.get(key)?.r.cur;
+        const text = at ? this.d.openText(e[7]) : null;
+        if (at && text) this.d.npcs.bubbles.say(text, this.sayAt.set(at.x, at.y + 1.9, at.z), {});
         continue;
       }
       if (kind === NPC_KIND.van) {

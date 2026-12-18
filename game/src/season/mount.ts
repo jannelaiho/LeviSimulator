@@ -25,6 +25,7 @@ import type { LocalHands } from "../hands/local";
 import type { Net } from "../net";
 import { buildTreeGeometry, TREE_LIGHTS, treeLightLocal } from "./treeGeo";
 import { rocketActionLabel, rocketCount, rocketWheelSlots } from "./rockets";
+import { pointAnchor } from "../place/anchors";
 
 export interface SeasonDeps {
   scene: THREE.Scene;
@@ -87,7 +88,8 @@ export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): Sea
     chairs: [number, number, number][] = [];
   const [sx, sz] = P.square;
   {
-    const zp: [number, number] = [-1381, -1652];
+    const mountRef = pointAnchor("season.mountRef");
+    const zp: [number, number] = [mountRef.x, mountRef.z];
     let nx = sx - zp[0],
       nz = sz - zp[1];
     const nl = Math.hypot(nx, nz) || 1;

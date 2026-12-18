@@ -1,5 +1,6 @@
 import { Obstacles, routeTrail } from "./xcRoute";
 import type { Pt, WorldFeatures } from "../types";
+import { pointAnchor } from "../place/anchors";
 
 export const HW_WIDE = 3.4;
 export const HW_NARROW = 1.25;
@@ -11,7 +12,7 @@ const STEP = 4;
 const CELL = 40;
 const LIT_NEAR = 680;
 const XC_EDGE = 2660;
-export const VILLAGE: Pt = [-1433, -1826];
+export const VILLAGE: Pt = [pointAnchor("xc.village").x, pointAnchor("xc.village").z];
 
 export interface XcTrail {
   id: string;

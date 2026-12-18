@@ -7,6 +7,14 @@ import { chromium, firefox, webkit } from "playwright";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const BASE = (process.env.E2E_BASE ?? "http://127.0.0.1:8787").replace(/\/$/, "");
 export const OUT = process.env.E2E_OUT ?? path.join(HERE, "out");
+export const chairLift = (page, depths = [4, 2, 7]) =>
+  page.evaluate((ds) => {
+    const L = window.__levi;
+    const ls = L.world.features.lifts.filter((q) => q.type === "chair_lift" && q.points.length >= 2);
+    const l = ls.find((q) => L.spots.get(`lift:${q.id}`)) ?? ls[0];
+    return { id: l.id, name: l.name, points: l.points.slice(0, 2), stands: ds.map((d) => L.spots.stand(`lift:${l.id}`, d)) };
+  }, depths);
+
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const SOFTWARE = (process.env.E2E_RENDER ?? (process.platform === "darwin" ? "gpu" : "software")) === "software";
 export const GPU_ARGS = SOFTWARE

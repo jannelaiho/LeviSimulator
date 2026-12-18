@@ -11,7 +11,7 @@
 // covers: game/src/season/mount.ts
 // covers: game/src/minigames/iceFishing.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilSim, simWait, watchErrors, checkNoErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilSim, simWait, watchErrors, checkNoErrors, boot, chairLift } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -29,12 +29,7 @@ try {
   const prompt = () => A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
   const liftOffered = () => A.evaluate(() => window.__leviTargets().some((t) => t.id === "lift"));
 
-  const lift = await A.evaluate(() => {
-    const ls = window.__levi.world.features.lifts.filter((l) => l.type === "chair_lift" && l.points.length >= 2);
-    const l = ls.find((q) => window.__levi.spots.get(`lift:${q.id}`)) ?? ls[0];
-    const at = (d) => window.__levi.spots.stand(`lift:${l.id}`, d);
-    return { id: l.id, name: l.name, points: l.points.slice(0, 2), stands: [at(4), at(2), at(7), at(10)] };
-  });
+  const lift = await chairLift(A, [4, 2, 7, 10]);
   check(lift.stands.every(Boolean), `the lift ${lift.name} has an entrance zone`);
   await A.evaluate(() => {
     window.__levi.state.stats.hasLiftPass = true;

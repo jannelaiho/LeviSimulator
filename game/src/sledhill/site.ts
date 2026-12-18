@@ -1,6 +1,9 @@
-export const T = { x: -876, z: -1345 };
-const dl = Math.hypot(3, -93);
-export const D = { x: 3 / dl, z: -93 / dl };
+import { pointAnchor } from "../place/anchors";
+
+export const T = { ...pointAnchor("sledhill.top") };
+const dir = pointAnchor("sledhill.direction");
+const dl = Math.hypot(dir.x, dir.z);
+export const D = { x: dir.x / dl, z: dir.z / dl };
 export const R = { x: -D.z, z: D.x };
 export const YAW_DOWN = Math.atan2(-D.x, -D.z);
 

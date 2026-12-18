@@ -184,7 +184,6 @@ export interface DropIn {
   b: number;
 }
 
-/** Validate ["m", 0, nonce, code, x, y, z, yaw, a, b] (the whole message). Null if malformed. */
 export function validDrop(m: readonly unknown[]): DropIn | null {
   if (m.length !== 10 || m[1] !== OP_DROP) return null;
   const [, , nonce, code, x, y, z, yaw, a, b] = m;

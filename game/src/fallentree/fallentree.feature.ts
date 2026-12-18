@@ -31,7 +31,6 @@ interface Spot {
   start: number;
   x: number;
   z: number;
-  /** road direction */
   tx: number;
   tz: number;
   /** the trunk's two ends across the road */
@@ -100,7 +99,6 @@ export class FallenTree {
     const bark = new THREE.MeshLambertMaterial({ color: 0x4a3626, flatShading: true });
     const needles = new THREE.MeshLambertMaterial({ color: 0x1f3d2a, flatShading: true });
     const snow = new THREE.MeshLambertMaterial({ color: 0xf2f6fa, flatShading: true });
-    // the trunk lies along local X (the group is turned across the road), a little above the road surface
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, TRUNK, 8), bark);
     trunk.rotation.z = Math.PI / 2;
     trunk.position.y = 0.7;
@@ -129,7 +127,6 @@ export class FallenTree {
     this.group.add(this.standing, this.logs);
   }
 
-  /** The job for the tree the player stands at, if they can saw it now. */
   near(s: SimState): TreeJob | null {
     const j = this.job,
       sp = this.spot;
@@ -145,7 +142,6 @@ export class FallenTree {
     return true;
   }
 
-  /** A progress message from the room. */
   receive(from: number, op: string, data: unknown[]): void {
     if (op !== "prog" || !this.job || data.length < 2) return;
     if (this.job.receive(from, Number(data[0]), Number(data[1]))) this.refresh();
@@ -168,7 +164,6 @@ export class FallenTree {
     this.o.fixed.length = 0;
   }
 
-  /** Brings the picture and the road block in line with the job. */
   private refresh(): void {
     const j = this.job,
       sp = this.spot;
@@ -184,7 +179,6 @@ export class FallenTree {
     if (!j.cleared) blockers(sp.x, sp.z, sp.tx, sp.tz, this.o.fixed);
   }
 
-  /** Debug and tests: the tree lies at (x, z) now, ignoring the schedule. */
   force(x: number, z: number, now: number): Happening {
     this.forced = {
       id: `debug:tree:${Math.round(now)}`,
@@ -290,7 +284,6 @@ export default defineFeature("fallenTree", {
       get job() {
         return tree.job;
       },
-      /** drops a tree on the road at (x, z), as the event would */
       force: (x: number, z: number) => tree.force(x, z, ctx.state().time),
     });
     ctx.onDispose(() => {

@@ -7,7 +7,6 @@ import type { Path } from "../events/path";
 import { TIME_SCALE } from "../sim/timeScale";
 
 export const TEAM_SIZE = 6;
-/** The team runs this far either side of the bus stop, turning at both ends. */
 export const RUN_REACH = 170;
 /** m/s at the start and once tired, and the seconds it takes to tire */
 export const V_START = 9.5;

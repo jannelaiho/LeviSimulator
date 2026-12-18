@@ -9,7 +9,6 @@ import { MAX_S, SAMPLE_DT, STRIDE, type Run } from "./model";
 
 export const GHOST_PISTE_RE = /^[A-Za-z0-9_.-]{1,40}$/;
 export const GHOST_ID_RE = /^[0-9a-f]{24}$/;
-/** the fastest runs kept per piste */
 export const GHOST_KEEP = 10;
 /** at most this many pistes hold ghosts on the server */
 export const GHOST_PISTES_MAX = 200;
@@ -37,7 +36,6 @@ export function packRun(r: Run): string {
   return out.join(",");
 }
 
-/** the run, or null when the text is not a well-formed run */
 export function unpackRun(text: unknown, time: number): Run | null {
   if (typeof text !== "string" || text.length > GHOST_MAX_CHARS || !text) return null;
   const parts = text.split(",");

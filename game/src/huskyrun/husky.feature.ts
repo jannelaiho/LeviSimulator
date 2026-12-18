@@ -59,7 +59,6 @@ export class HuskyRunGlue {
   private forced: Happening | null = null;
   private readonly a = [0, 0, 0, 0];
   private readonly drv = { dist: 0, speed: 0 };
-  /** the musher for the actor system to place this frame, or null while she is not about */
   readonly musher = { on: false, x: 0, z: 0, yaw: 0, act: "idle" as Act, speed: 0 };
 
   constructor(
@@ -92,7 +91,6 @@ export class HuskyRunGlue {
     }
     const c = realSecs(time - this.calmTime);
     if (c > MUSHER_TOTAL_SECS) return this.finish(h);
-    // the team sits where it was calmed; the musher jogs up, greets, takes it and drives off, fading out down the road
     const t0 = realSecs(this.calmedAt);
     const dist0 = runDistance(t0, len);
     const drive = c - MUSHER_ARRIVE_SECS - MUSHER_GREET_SECS;
@@ -116,7 +114,6 @@ export class HuskyRunGlue {
     m.act = drive > 0 ? "ski" : c < MUSHER_ARRIVE_SECS ? "walk" : "wave";
   }
 
-  /** Whether the player stands within reach of a dog of the running team. */
   canCalm(px: number, pz: number): boolean {
     const h = this.live;
     if (!h || this.calmedAt >= 0 || !this.view.group.visible) return false;
@@ -128,7 +125,6 @@ export class HuskyRunGlue {
     return false;
   }
 
-  /** Calms the team where it is; returns the fee, or 0 when there is no team to calm. */
   calm(): number {
     const h = this.live;
     if (!h || this.calmedAt >= 0) return 0;

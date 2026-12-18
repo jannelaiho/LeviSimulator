@@ -33,7 +33,6 @@ interface Candidate {
 }
 
 export class Tow {
-  /** player id of the driver whose rope we hold, or -1 */
   towing = -1;
   private readonly hook = { x: 0, z: 0 };
   private readonly pull: RopePull = { ax: 0, az: 0, dist: 0 };
@@ -48,7 +47,6 @@ export class Tow {
     scene: THREE.Scene,
     private readonly net: Net,
     private readonly getState: () => SimState,
-    /** the player sits on a sled of their own that a rope can take hold of */
     private readonly sledding: () => boolean,
   ) {
     const mat = new THREE.LineBasicMaterial({ color: 0x2a2622 });
@@ -175,7 +173,6 @@ export class Tow {
     towLoad.riders = self >= 0 && this.net.client.isOnline ? this.towedBy(self) : 0;
   }
 
-  /** draw a rope for every tow code in sight, whoever is towing whom */
   frame(): void {
     const s = this.getState();
     const p = s.player;
@@ -185,7 +182,6 @@ export class Tow {
       const drive = p.mode === "drive";
       for (const r of this.net.remotes.map.values()) {
         const cur = r.cur;
-        // vcol is a paint colour in other modes
         if (n >= MAX_ROPES || !r.visible || !cur || cur.mode !== "ski") continue;
         const d = towerOf(cur.vcol);
         if (d < 0) continue;

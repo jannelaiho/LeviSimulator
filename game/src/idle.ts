@@ -44,7 +44,6 @@ export function runIdle(job: Job): void {
   if (!timer) timer = window.setTimeout(slice, 0);
 }
 
-/** Finishes everything still waiting, now: for tests and for anything that needs the whole world. */
 export function flushIdle(): void {
   window.clearTimeout(timer);
   timer = 0;

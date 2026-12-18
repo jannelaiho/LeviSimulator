@@ -13,7 +13,6 @@ export const LISTEN_BITS = (LISTEN_EMOTE << EMOTE_SHIFT) | F.dance;
 
 export const isListening = (flags: number, mode: string): boolean => mode === "walk" && (flags & (EMOTE_MASK | F.dance)) === LISTEN_BITS;
 
-/** Arms folded, head tilted and nodding now and then. */
 export function listenPose(p: Pose, at: number): number {
   p.shL = p.shR = 0.55;
   p.elbowL = p.elbowR = 1.9;

@@ -20,7 +20,6 @@ export interface LegendSave {
   bar?: string;
   /** cutscenes already played for this character (ids in src/cutscene/scenes.ts), so each plays once */
   seen?: string[];
-  /** skiers towed down the fell to the base (src/rescue); each adds a point of standing up to HELP_CAP */
   help?: number;
 }
 
@@ -86,7 +85,6 @@ export function standingOf(s: SimState): number {
   return n + (l.help ?? 0);
 }
 
-/** One more rescued skier; returns true while it still adds standing. */
 export function addHelp(s: SimState): boolean {
   const l = legendOf(s);
   if ((l.help ?? 0) >= HELP_CAP) return false;
@@ -127,14 +125,12 @@ export function finaleOpen(s: SimState, questId: string): boolean {
 
 export interface Advance {
   arc: Arc;
-  /** steps now done in this arc */
   step: number;
   standing: number;
   before: Title;
   after: Title;
 }
 
-/** Records a finished quest against the arc step it completes, if any. */
 export function advance(s: SimState, questId: string): Advance | null {
   const open = openStepFor(s, questId);
   if (!open) return null;
@@ -146,7 +142,6 @@ export function advance(s: SimState, questId: string): Advance | null {
 
 const GATE_LINE = '"I could use help with something bigger. Once people round here know your face."';
 
-/** What a giver says about their arc right now, or null when they have no arc. */
 export function giverLine(s: SimState, giver: GiverId): string | null {
   const arc = ARC_BY_GIVER.get(giver);
   if (!arc) return null;

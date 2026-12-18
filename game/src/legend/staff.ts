@@ -11,7 +11,6 @@ const JONNA_STEPS = 3;
 
 type S = SimState & { legend?: { steps?: { bartender?: number }; bar?: string } };
 
-/** Price factor for drinks in a venue. */
 export function staffPriceIn(s: SimState, venueId: string | null | undefined): number {
   const l = (s as S).legend;
   if (!venueId || !l || l.bar !== venueId) return 1;

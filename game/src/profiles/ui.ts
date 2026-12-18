@@ -104,7 +104,6 @@ export class Creator {
     this.look = init ? { ...init.look, wear: [...init.look.wear] } : randomCharLook();
     this.name = init?.name ?? randomNick();
     this.unlocked = init?.unlocked ?? [];
-    // Skip the substantial first WebGL render in the live creator preview on touch devices.
     const touchDevice = navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;
     this.o.innerHTML = `
       <div class="pf-side">
@@ -242,7 +241,6 @@ export class Creator {
             if (!key) return;
             L[key] = value;
           }
-          // these show or hide other rows
           if (g.dataset.seg === "hatType" || g.dataset.seg === "suit") return this.rerender();
           g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
           this.refreshPreview();

@@ -50,7 +50,6 @@ export interface CloudLink {
   full: string;
 }
 
-/** A character as carried by a code: what is needed to add it to a device. */
 export interface Packed {
   name: string;
   look: CharLook;
@@ -186,7 +185,6 @@ export class CharStore {
     ls.del(saveKey(id));
   }
 
-  /** the character as one JSON text, floats rounded; null when there is no such character */
   packJson(id: string, extra: Record<string, unknown>): string | null {
     const c = this.idx.list.find((x) => x.id === id);
     if (!c) return null;
@@ -210,7 +208,6 @@ export class CharStore {
     return unpackBody(m[1]);
   }
 
-  /** adds the character as a new slot (the caller checks there is room) */
   add(d: Packed): CharMeta {
     if (this.full) throw new Error(`All ${MAX_CHARS} character slots are taken. Delete one first.`);
     const c = this.create(d.name, d.look)!;
@@ -220,7 +217,6 @@ export class CharStore {
     return c;
   }
 
-  /** puts a newer copy of the same character in place: name, look and save (the caller decided nothing is lost) */
   replace(id: string, d: Packed): void {
     const c = this.idx.list.find((x) => x.id === id);
     if (!c) return;
@@ -238,7 +234,6 @@ export class CharStore {
   }
 }
 
-/** a JSON text as the base64url deflate-raw body that codes and backups carry */
 export async function packBody(json: string): Promise<string> {
   return b64url(await deflate(new TextEncoder().encode(json)));
 }

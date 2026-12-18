@@ -51,7 +51,6 @@ export interface KeptSnowman {
   p: number;
   size: number;
   born: number;
-  /** 0..1 melted */
   wear: number;
   /** wear counted up to this time (ms) */
   at: number;
@@ -63,17 +62,14 @@ export interface KeptSnowman {
 export interface SnowKeepSave {
   next: number;
   list: KeptSnowman[];
-  /** player-built snow forts (src/snowman/fortKeep.ts), kept under the same storage key */
   forts?: FortKeepSave;
 }
 
-/** a relay message to send as player `id` (SNOW_ROOM_ID: the room itself) */
 export type SnowOut = [id: number, data: number[]];
 
 const int = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** share of a snowman that melts in an hour at `tempC`: 48 h at −5 °C and colder, 4 h at +2 °C and warmer */
 export function meltPerHour(tempC: number): number {
   const t = Math.max(0, Math.min(1, (tempC + 5) / 7));
   return lerp(1 / 48, 1 / 4, t * t);
@@ -120,7 +116,6 @@ export class SnowKeep {
     this.forts = new FortKeep((ms) => meltPerHour(temp(ms)));
   }
 
-  /** set on every change (snowmen or forts); the room saves and clears it */
   get dirty(): boolean {
     return this.changed || this.forts.dirty;
   }
@@ -184,7 +179,7 @@ export class SnowKeep {
       }
       if (this.list.length >= SNOW_ROOM_CAP) {
         const old = this.list.find((o) => o.owner === SNOW_ROOM_ID);
-        if (!old) return { relay: true, out }; // a room full of builders still here: shown live, not kept
+        if (!old) return { relay: true, out };
         out.push([SNOW_ROOM_ID, [4, old.sid]]);
         this.remove(old);
       }
@@ -240,7 +235,6 @@ export class SnowKeep {
     for (const id of new Set(this.list.map((e) => e.owner))) if (id > 0 && !live.has(id)) out.push(...this.leave(id, now));
     for (const e of this.list.slice()) {
       if (e.owner !== SNOW_ROOM_ID || now - e.at < WEAR_STEP_MS) continue;
-      // past two days at the slowest rate it has melted whatever the weather did
       const from = Math.max(e.at, now - 48 * 3_600_000);
       for (let t = from; t < now && e.wear < 1; t += WEAR_STEP_MS) e.wear += (meltPerHour(this.temp(t)) * Math.min(WEAR_STEP_MS, now - t)) / 3_600_000;
       if (now - e.at >= 48 * 3_600_000) e.wear = 1;

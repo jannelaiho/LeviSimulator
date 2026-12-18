@@ -4,7 +4,7 @@ import * as THREE from "three";
 export interface EmitterSample {
   pos: THREE.Vector3;
   vel: THREE.Vector3;
-  rate: number; // 0..1 fraction of particles actually spawned (0 = off)
+  rate: number;
 }
 
 export interface ParticleOpts {

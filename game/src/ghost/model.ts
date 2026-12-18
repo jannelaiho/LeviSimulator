@@ -20,7 +20,6 @@ export const FINISH_R = 20;
 export const OFF_M = 40;
 export const OFF_S = 6;
 export const MAX_S = 900;
-/** a position jump bigger than this between two frames (a teleport, a taxi) ends the run */
 export const JUMP_M = 60;
 
 export const F_TUCK = 1;
@@ -30,7 +29,6 @@ export const F_BOARD = 4;
 export interface Course {
   id: string;
   name: string;
-  /** points from the top to the bottom */
   pts: Pt[];
   /** metres along the line at each point */
   cum: number[];
@@ -59,7 +57,6 @@ export function buildCourse(p: PisteData, heightAt: (x: number, z: number) => nu
   return { id: p.id, name: pisteTitle(p), pts, cum, len };
 }
 
-/** closest point of the course line to (x, z); fills and returns `out` */
 export function project(c: Course, x: number, z: number, out: Hit): Hit {
   let best = Infinity;
   let bs = 0;
@@ -159,7 +156,6 @@ export class Recorder {
   }
   finish(t: number, x: number, z: number, yaw: number, s: number, flags: number, lean: number): Run {
     this.d.push(round(x, 1), round(z, 1), round(yaw, 2), round(s, 0), flags, round(lean, 2));
-    // the last sample is the finish itself, off the grid; the replay clamps to it
     const n = this.d.length / STRIDE;
     return { time: t, d: n >= 2 ? this.d : [] };
   }
@@ -172,7 +168,6 @@ const round = (v: number, dp: number): number => {
 
 export type Book = Record<string, Run>;
 
-/** best runs per piste, as saved on this device */
 export function parseBook(raw: string | null): Book {
   if (!raw) return {};
   try {

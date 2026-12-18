@@ -26,7 +26,6 @@ export function withTitle(w: WireLook, id: TitleId): WireLook {
   return x;
 }
 
-/** The title a look announces, or null for an unranked player and for the first rung. */
 export function titleOfLook(w: WireLook): string | null {
   if (w.length < 12) return null;
   const h = w[7]!;

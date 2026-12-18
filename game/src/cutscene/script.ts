@@ -26,13 +26,10 @@ export interface Shot {
   /** seconds the shot lasts */
   s: number;
   from: CamKey;
-  /** where the camera has moved to by the end of the shot; it holds still when left out */
   to?: CamKey;
   /** the line spoken over the shot: "giver" is the giver's own name */
   say?: { who: string; text: string };
-  /** what the giver does during the shot */
   act?: Act;
-  /** what the cast does during the shot */
   castAct?: Act;
 }
 
@@ -43,7 +40,6 @@ export interface CastSpot {
   at: Anchor;
   /** metres to the right of and in front of the anchor */
   off: readonly [right: number, front: number];
-  /** who they turn to */
   face: Anchor;
 }
 
@@ -66,7 +62,6 @@ export interface Frame {
   gz: number;
   px: number;
   pz: number;
-  /** unit vector from the giver towards the player */
   fx: number;
   fz: number;
 }
@@ -79,18 +74,15 @@ export function frameOf(gx: number, gz: number, px: number, pz: number, giverYaw
     fx /= d;
     fz /= d;
   } else {
-    // standing on the giver: use the way the giver faces (forward is -sin, -cos of the yaw)
     fx = -Math.sin(giverYaw);
     fz = -Math.cos(giverYaw);
   }
   return { gx, gz, px, pz, fx, fz };
 }
 
-/** The world x and z of an offset; y is left to the caller, who knows the ground. Writes into `out`. */
 export function place(f: Frame, at: Anchor, right: number, front: number, out: { x: number; z: number }): void {
   const ax = at === "giver" ? f.gx : f.px;
   const az = at === "giver" ? f.gz : f.pz;
-  // right is the front turned a quarter to the right: facing -z, right is +x
   out.x = ax - f.fz * right + f.fx * front;
   out.z = az + f.fx * right + f.fz * front;
 }
@@ -123,7 +115,6 @@ export const ease = (u: number): number => {
   return v * v * (3 - 2 * v);
 };
 
-/** A check of the script data that unit tests run on every scene. Returns the problems found. */
 export function problems(sc: Scene): string[] {
   const out: string[] = [];
   if (!sc.shots.length) out.push(`${sc.id}: no shots`);

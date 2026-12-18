@@ -28,7 +28,6 @@ export const CLOUD_KEEP_MS = 400 * 24 * 3_600_000;
 /** New codes are refused once the table is this large (bytes), well inside the free plan's storage. */
 export const CLOUD_MAX_DB_BYTES = 1_000_000_000;
 
-/** A fresh code from 20 random bytes (crypto.getRandomValues), five bits of each used. */
 export function newCloudKey(random: Uint8Array): string {
   let s = "";
   for (let i = 0; i < CLOUD_KEY_LEN; i++) s += ALPHABET[random[i] & 31];
@@ -47,7 +46,6 @@ export function cleanCloudKey(input: unknown): string | null {
   return CLOUD_KEY_RE.test(s) ? s : null;
 }
 
-/** The code as shown to the player: LEVI-XXXXX-XXXXX-XXXXX-XXXXX */
 export function showCloudKey(key: string): string {
   return CLOUD_PREFIX + (key.match(/.{1,5}/g) ?? []).join("-");
 }
@@ -85,7 +83,6 @@ export interface PutBody {
   sum: string;
 }
 
-/** unanswered writes a device remembers: more than a phone fails in a row between two answered ones */
 export const SENT_KEEP = 16;
 
 /**

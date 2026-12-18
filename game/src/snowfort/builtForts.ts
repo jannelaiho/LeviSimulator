@@ -34,11 +34,8 @@ export interface BuiltFort {
   z: number;
   yaw: number;
   n: number;
-  /** knocked-off blocks */
   mask: number;
-  /** hits taken by each block (two break it) */
   hits: Uint8Array;
-  /** world pose per slot: x, y, z, yaw */
   pose: Float32Array;
   born: number;
 }
@@ -56,11 +53,8 @@ interface Chunk {
 
 const MAX_MINE = 2;
 const MAX_ALL = 14;
-/** hits a block takes from small snowballs; a big one counts two */
 const BLOCK_HP = 2;
-/** reach (m) from you to the next block of your own wall */
 const ADD_REACH = 2.4;
-/** the first block goes this far in front of you (m) */
 const FIRST_AHEAD = 1.3;
 const CHUNK_CAP = 120;
 /** seconds a broken block's lumps lie about */
@@ -81,7 +75,6 @@ export interface BuiltFortsOptions {
   getState: () => SimState;
   commands: Command[];
   net: KnockNet | null;
-  /** the snowball glue is mid-throw or the fight has you sitting out */
   busy: () => boolean;
 }
 
@@ -106,7 +99,6 @@ export class BuiltForts {
     o.scene.add(this.batch.mesh, this.lumps.mesh);
     registerAction({
       id: "snowfort:pack",
-      // below peeing (110): E with a snowball in hand still pees where that is offered
       priority: 108,
       ground: true,
       label: (s) => (this.canPack(s) ? (this.wallFor(s) ? "Add the snowball to your fort" : "Pack the snowball into a fort wall") : null),
@@ -129,7 +121,6 @@ export class BuiltForts {
     return !!this.wallFor(s) || this.newSpotFree(s);
   }
 
-  /** your own unfinished fort whose next block is within reach */
   private wallFor(s: SimState): BuiltFort | null {
     const p = s.player;
     for (const f of this.list) {
@@ -225,7 +216,6 @@ export class BuiltForts {
     return owner === this.o.net?.selfId ? `me:${fid}` : `${owner}:${fid}`;
   }
 
-  /** a knock relay message of type 7–10 (others go to the snowmen) */
   receive(id: number, d: number[]): boolean {
     if (d[0] < 7 || d[0] > 10) return false;
     this.stats.recv++;
@@ -269,7 +259,6 @@ export class BuiltForts {
     return !!best;
   }
 
-  /** knock blocks off: new ones break and tumble (pushed along fx, fz), and we tell the room if it was us */
   private knockBits(f: BuiltFort, bits: number, fx: number, fz: number, relay: boolean): void {
     const fresh = bits & placedMask(f.n) & ~f.mask;
     if (!fresh) return;
@@ -298,7 +287,6 @@ export class BuiltForts {
     });
   }
 
-  /** break slot `i` of fort `f` and what stands on it */
   breakSlot(f: BuiltFort, i: number, fx: number, fz: number, relay: boolean): void {
     audio.play("crunch", { x: f.pose[i * 4], y: f.pose[i * 4 + 1], z: f.pose[i * 4 + 2] }, { gain: 0.6, pitch: 0.7 });
     this.knockBits(f, breakBits(i), fx, fz, relay);
@@ -308,10 +296,6 @@ export class BuiltForts {
     return i < f.n && !(f.mask & (1 << i));
   }
 
-  /**
-   * a snowball of radius r at (x, y, z): the block it touches as fortIndex * FORT_SLOTS + slot, with the surface
-   * normal in n; -1 for none
-   */
   hit(x: number, y: number, z: number, r: number, n: THREE.Vector3): number {
     for (let k = 0; k < this.list.length; k++) {
       const f = this.list[k];
@@ -373,7 +357,6 @@ export class BuiltForts {
     return true;
   }
 
-  /** blocks of any fort within r of (x, z) knocked off by a car, a run or a slide moving along (ux, uz) */
   private ram(x: number, z: number, r: number, ux: number, uz: number): boolean {
     let any = false;
     for (let k = this.list.length - 1; k >= 0; k--) {
@@ -392,7 +375,6 @@ export class BuiltForts {
     return any;
   }
 
-  /** per sim step: cars, runs and slides through a wall */
   tick(s: SimState): void {
     if (!this.list.length || s.interior) return;
     const p = s.player;
@@ -456,7 +438,6 @@ export class BuiltForts {
     this.lumps.end();
   }
 
-  /** the bottom row stands in the walkers' way, merged per fort into one box per block */
   private publishSolids(): void {
     const out = this.solids;
     out.length = 0;
@@ -466,7 +447,6 @@ export class BuiltForts {
     setThinSolids("snowfort:built", out);
   }
 
-  /** for tests and the debug handle */
   debug(): { key: string; x: number; z: number; n: number; standing: number }[] {
     return this.list.map((f) => ({ key: f.key, x: f.x, z: f.z, n: f.n, standing: standingCount(f.n, f.mask) }));
   }

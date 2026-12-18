@@ -7,7 +7,6 @@ import { onBoard } from "../sim/board";
 
 interface ControlHints {
   showActions(standingE: boolean, e: string, q: string): { e: boolean; q: boolean };
-  /** equipped controls: a fight has started; the guide shows the fight keys while it lasts (main.ts decides) */
   fight(on: boolean): void;
 }
 
@@ -111,7 +110,6 @@ export default defineFeature("controlHints", {
         (brawl.guarding && !fightOn);
       const mode = hintMode(frame.state);
       const timed = timer.visible(frame.active ? mode : null, frame.clock);
-      // the sled keeps its guide up for the whole ride, as the car does
       const husky = !!tours?.huskyRiding;
       const whole = !husky ? (fightOn ? "fight" : heliFly?.flight ? "heli" : wholeRide(frame.state, !!ride?.riding, !!sled?.riding)) : null;
       const visible = (husky || !!whole || timed) && !blocked;

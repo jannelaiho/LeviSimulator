@@ -4,25 +4,20 @@
  */
 export const PATROL_FEE = 25;
 export const TOW_FEE = 90;
-/** how close the player stands to reach the skier */
 export const REACH_M = 3.4;
-/** the base of the piste counts as delivered from this far */
 export const DELIVER_M = 30;
 /** real seconds the ski patrol takes to arrive once called */
 export const PATROL_WAIT_S = 25;
 /** real seconds at the skier: the medic walks over, kneels, the skier is loaded, the snowmobile turns round */
 export const TEND_S = 7.5;
-/** when in the stay the skier is on the rescue sled (and the fee is paid), and when the snowmobile starts turning */
 export const LOADED_AT_S = 5.2;
 export const TURN_AT_S = 5.6;
 /** real seconds the patrol takes driving off with the skier */
 export const LEAVE_S = 14;
-/** the patrol starts at most this far from the skier, in the direction of the base */
 export const APPROACH_M = 150;
 export const LEAVE_M = 200;
 /** metres from the snowmobile to the rescue sled behind it */
 export const HITCH_M = 3.8;
-/** how far behind the player the skier lies on the rope */
 export const ROPE_M = 2.8;
 
 export type RescuePhase = "down" | "patrol" | "loaded" | "gone";
@@ -73,9 +68,7 @@ export interface PatrolRun {
   pz: number;
   ex: number;
   ez: number;
-  /** heading on the way in; the way out is the opposite */
   yawIn: number;
-  /** unit vector from the skier toward the base, and the one across it */
   dx: number;
   dz: number;
 }
@@ -91,7 +84,6 @@ export interface PatrolFrame {
   speed: number;
 }
 
-/** yaw that faces the direction (dx, dz): forward for a yaw is (-sin yaw, -cos yaw) */
 export const yawOf = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 
 /** the patrol's route to a skier lying at (cx, cz) from the base at (bx, bz) */
@@ -146,7 +138,6 @@ export function patrolAt(r: PatrolRun, t: number, o: PatrolFrame): PatrolFrame {
   return set(o, r.ex, r.ez, r.yawIn + Math.PI, "gone", TEND_S, 0);
 }
 
-/** where the rescue sled lies, hitched behind a snowmobile at (x, z) with the given yaw */
 export function sledAt(x: number, z: number, yaw: number, o: { x: number; z: number }): { x: number; z: number } {
   o.x = x + Math.sin(yaw) * HITCH_M;
   o.z = z + Math.cos(yaw) * HITCH_M;

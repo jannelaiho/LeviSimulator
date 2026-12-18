@@ -10,7 +10,6 @@ export type Moment = "aurora" | "storm" | "bluebird" | "mate" | "bear" | "steam"
 export const MATE_RANGE = 14;
 /** a live bear only counts as a wildlife shot when it is close enough to be recognised, and the photographer is brave */
 export const BEAR_RANGE = 55;
-/** visible aurora (weather.aurora) needed for a northern-lights shot */
 export const AURORA_MIN = 0.35;
 /** event strength (weather.wxK) at which a blizzard or a bluebird day is really on */
 export const WX_MIN = 0.3;

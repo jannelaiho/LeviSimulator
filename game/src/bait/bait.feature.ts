@@ -158,7 +158,6 @@ export default defineFeature("bait", {
       get spot() {
         return spot;
       },
-      /** make the bear due now */
       hurry: () => {
         if (spot) spot.due = 0;
       },

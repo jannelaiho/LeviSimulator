@@ -51,7 +51,6 @@ export interface FortSite {
 
 const _v = new THREE.Vector3();
 
-/** one packed-snow block, a little lumpy (also the player-built forts' block, src/snowfort) */
 export function fortBlockGeo(): THREE.BufferGeometry {
   return protoGeo([
     {
@@ -61,7 +60,6 @@ export function fortBlockGeo(): THREE.BufferGeometry {
   ]);
 }
 
-/** a lump of a broken block */
 export function fortChunkGeo(): THREE.BufferGeometry {
   return protoGeo([{ geo: deform(sphere(0.2, 6, 4), (v) => v.set(v.x * 1.3, v.y * 0.8, v.z)), color: C("#e8eef7") }]);
 }

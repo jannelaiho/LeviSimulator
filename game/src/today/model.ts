@@ -89,7 +89,6 @@ const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", 
 export interface Acts {
   /** the game's taxi fare to a spot, or null when a taxi cannot be called right now */
   fare: (p: Spot) => number | null;
-  /** how far away a spot is, as the player reads it */
   dist: (p: Spot) => string;
   marked: (id: string) => boolean;
 }
@@ -104,7 +103,6 @@ function acts(id: string, p: Spot, a: Acts): string {
   );
 }
 
-/** Markup for the card body. Buttons carry data-a and data-id; the feature wires them. */
 export function renderToday(m: TodayModel, a: Acts): string {
   const goals = m.haveGoals
     ? m.goals

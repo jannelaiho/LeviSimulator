@@ -56,7 +56,6 @@ export interface Race {
   z: number;
   hostNick: string;
   phase: Phase;
-  /** racers in roster order, the host first */
   racers: Racer[];
   /** local clock: when the countdown ends (count) / ended (run) */
   goAt: number;
@@ -83,7 +82,6 @@ export type Send = (op: string, data: QuestData) => boolean;
 
 const num = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 
-/** finished first by time, then those still racing by how far they got, then the ones out */
 export function rank(racers: readonly Racer[], out: Racer[] = []): Racer[] {
   out.length = 0;
   for (const r of racers) out.push(r);
@@ -107,7 +105,6 @@ export function ordinal(n: number): string {
 export const offerKey = (host: number, run: number): number => host * 1e7 + run;
 
 export class RaceBook {
-  /** races being gathered by other players, by offerKey(host, run) */
   readonly offers = new Map<number, Offer>();
   race: Race | null = null;
   private openT = 0;
@@ -120,7 +117,6 @@ export class RaceBook {
   constructor(
     private readonly send: Send,
     private readonly self: () => { id: number; nick: string },
-    /** whether a player asking to join is close enough to the start */
     private readonly near: (id: number, r: Race) => boolean = () => true,
   ) {}
 
@@ -209,7 +205,6 @@ export class RaceBook {
     }
   }
 
-  /** the racers in their current order; the same array every call */
   ranking(): Racer[] {
     if (!this.race) this.ranked.length = 0;
     else rank(this.race.racers, this.ranked);
@@ -227,7 +222,6 @@ export class RaceBook {
       this.offers.set(offerKey(host, run), { host, nick, run, course, x: x / 100, z: z / 100, t: now });
       return;
     }
-    // called off or started: nobody new can join
     if ((op === "leave" || op === "prog") && from === host) this.offers.delete(offerKey(host, run));
     const r = this.race;
     if (!r || r.run !== run || r.host !== host || from === me) return;
@@ -263,7 +257,6 @@ export class RaceBook {
           this.race = null;
           return;
         }
-        // a repeat heard late carries what is left of the countdown; an old host sends none
         this.go(r, now, num(data[2], 0, COUNT_S * 1000) ? data[2] / 1000 : COUNT_S);
         return;
       case "mark":

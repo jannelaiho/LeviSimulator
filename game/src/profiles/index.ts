@@ -35,7 +35,6 @@ import { renderFeedback } from "../feedback/form";
 import { codeValid, GIFT_IDS, giftEligible } from "../gift/gift";
 import { CloudSync } from "../cloudsave/sync";
 
-/** something another system keeps per character outside the save, carried by codes and backups */
 export interface Carry {
   /** the character's data, or undefined when there is none */
   read(id: string): unknown;
@@ -72,7 +71,6 @@ export class Profiles {
   private swallow = false;
   playing: CharMeta | null = null;
   onQuit: (() => void) | null = null;
-  /** extra sections a feature adds to the Profile sheet above the wardrobe, as escaped HTML */
   readonly sections: ((s: SimState) => string)[] = [];
   private links: { code: string; key: string; label: string; run: () => void }[] = [];
   private carries = new Map<string, Carry>();
@@ -171,7 +169,6 @@ export class Profiles {
     this.save(state);
   }
 
-  /** unlock the gift items on the playing character; wearing them is a separate step */
   private claimGift(s: SimState): void {
     const p = progOf(s);
     for (const id of GIFT_IDS) if (!p.unlocked.includes(id)) p.unlocked.push(id);
@@ -182,7 +179,6 @@ export class Profiles {
     this.wear(s, GIFT_IDS);
   }
 
-  /** put unlocked wardrobe pieces on the playing character, replacing whatever was worn in the same slot */
   wear(s: SimState, ids: readonly string[]): void {
     const c = this.playing;
     if (!c) return;
@@ -227,7 +223,6 @@ export class Profiles {
     if (!this.cloud || !c) return run();
     if (this.starting) return;
     this.starting = true;
-    // a note from the last trip has been on the title screen; one from this check shows when the player is back
     this.cloud.note = "";
     const btn = this.box.querySelector<HTMLButtonElement>(".pf-play");
     if (btn) {
@@ -260,7 +255,6 @@ export class Profiles {
     this.preview.restore();
     this.menuOpen = false;
     this.confirm = "";
-    // Portraits are keyed by character look and refreshed automatically when a look changes.
     // Keep them across title transitions to avoid rerendering every 3D portrait on mobile GPUs.
     this.render();
   }
@@ -503,10 +497,6 @@ export class Profiles {
     });
   }
 
-  /**
-   * Another way off the title besides playing (src/webcams): a link beside "Watch the intro" and its key. The
-   * character preview is let go first, as for a trip; toTitle() brings it back.
-   */
   addTitleLink(code: string, key: string, label: string, run: () => void): void {
     this.links.push({ code, key, label, run });
     this.render();

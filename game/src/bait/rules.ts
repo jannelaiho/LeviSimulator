@@ -27,13 +27,11 @@ export interface BaitSpot {
   age: number;
   /** when a bear is due, in seconds since it was hung */
   due: number;
-  /** a bear has been sent */
   sent: boolean;
 }
 
 export type BaitStep = "wait" | "send" | "expire";
 
-/** What a bait does this frame: wait, send its bear (due, someone close, no bear out) or rot away. */
 export function baitStep(b: BaitSpot, playerDist: number, bearOut: boolean): BaitStep {
   if (b.age >= BAIT_LIFE_S) return "expire";
   if (!b.sent && b.age >= b.due && playerDist <= COME_RANGE && !bearOut) return "send";

@@ -20,7 +20,6 @@ const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - b
 const inVenue = (s: QCtx["s"], id: string) => s.player.venueId === id || (!!s.interior?.id && s.interior.id.split(":")[0] === id);
 const jonnaT = (c: QCtx, icon: string): Target => ({ ...c.giver("bartender"), label: "Jonna's bar", icon });
 
-/** Index of the bar nearest Jonna (hers) in places.bars, then the next nearest bars, where the judges wait. */
 let _barsFor: QCtx["places"]["bars"] | null = null;
 let _barOrder: number[] = [];
 function barOrder(c: QCtx): number[] {

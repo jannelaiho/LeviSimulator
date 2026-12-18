@@ -2,7 +2,6 @@
  * Rules of the fallen tree: a storm leaves a tree across the village main road. Every press of E near it adds a unit
  * of sawing; the units of everybody in the room add up, so friends clear it faster. Plain numbers, no three.js.
  */
-/** units of work that clear the tree */
 export const WORK = 18;
 /** metres from the trunk a player may stand and still saw it */
 export const REACH = 5;
@@ -39,5 +38,4 @@ export function blockers(x: number, z: number, tx: number, tz: number, out: numb
   for (let i = 0; i <= 6; i++) out.push(ax + ((bx - ax) * i) / 6, az + ((bz - az) * i) / 6);
 }
 
-/** What the grateful drivers pay a helper, in whole euros; r is 0..1. */
 export const fee = (r: number): number => 25 + Math.floor(r * 4) * 5;

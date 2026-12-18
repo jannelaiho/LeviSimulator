@@ -40,7 +40,6 @@ export class TreeJob {
     return true;
   }
 
-  /** How many presses player `from` says they have made. True when that moved the total. */
   receive(from: number, id: number, theirMine: number): boolean {
     if (id !== this.id || !Number.isFinite(theirMine)) return false;
     const n = Math.max(0, Math.min(WORK, Math.round(theirMine)));
@@ -51,7 +50,6 @@ export class TreeJob {
     return true;
   }
 
-  /** My press count to tell the room now, or -1. It is repeated now and then for whoever arrives late. */
   outgoing(dt: number): number {
     this.sendIn -= dt;
     this.repeatIn -= dt;

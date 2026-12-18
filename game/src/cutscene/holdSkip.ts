@@ -6,7 +6,6 @@
 
 /** seconds to hold */
 export const HOLD_SKIP_S = 0.9;
-/** the events that end a hold */
 export const RELEASE = ["keyup", "pointerup", "pointercancel", "mouseup", "touchend", "touchcancel"] as const;
 
 const CSS = `.hold-skip{position:absolute;left:50%;bottom:calc(11vh + env(safe-area-inset-bottom,0px));width:min(220px,50vw);transform:translateX(-50%);z-index:5;pointer-events:none;opacity:0;transition:opacity .25s;text-align:center;color:#fff;font:500 12px/1 var(--f-body,system-ui);letter-spacing:.02em}

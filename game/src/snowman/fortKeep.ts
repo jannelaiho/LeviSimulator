@@ -20,11 +20,9 @@ export const FORT_COLS = 5;
 export const FORT_ROWS = 3;
 export const FORT_SLOTS = FORT_COLS * FORT_ROWS;
 export const FORT_ALL = (1 << FORT_SLOTS) - 1;
-/** block size (m): long side along the wall, height, depth */
 export const FORT_BW = 0.72;
 export const FORT_BH = 0.36;
 export const FORT_BD = 0.55;
-/** the wall bows round a point this far behind its middle (m) */
 export const FORT_ARC_R = 3.5;
 /** the room's own sender id and owner (as SNOW_ROOM_ID: negative, so never a player) */
 export const FORT_ROOM_ID = -1;
@@ -43,12 +41,10 @@ const FORT_TURN_MRAD = 20;
 const WEAR_STEP_MS = 4 * 60_000;
 const MELT_ALL_MS = 48 * 3_600_000;
 
-/** blocks are placed middle column first, outwards, a row at a time */
 const COL_ORDER = [2, 1, 3, 0, 4];
 
 export const slotRow = (i: number): number => Math.floor(i / FORT_COLS);
 export const slotCol = (i: number): number => COL_ORDER[i % FORT_COLS];
-/** bits of the first `n` slots */
 export const placedMask = (n: number): number => (1 << Math.max(0, Math.min(FORT_SLOTS, n))) - 1;
 
 /** the slot's block and every block above it in its column: what falls when it breaks */
@@ -59,7 +55,6 @@ export function breakBits(slot: number): number {
   return bits;
 }
 
-/** blocks placed and not knocked off */
 export function standingCount(n: number, mask: number): number {
   let c = 0;
   for (let b = placedMask(n) & ~mask; b; b &= b - 1) c++;
@@ -76,7 +71,6 @@ export function slotPose(x: number, z: number, yaw: number, i: number, out: numb
   const cx = x - -Math.sin(yaw) * FORT_ARC_R,
     cz = z - -Math.cos(yaw) * FORT_ARC_R;
   const a = yaw + th;
-  // odd rows sit a little along the wall, like laid bricks
   const shift = row % 2 ? 0.1 : 0;
   out[0] = cx - Math.sin(a) * FORT_ARC_R + Math.cos(a) * shift;
   out[1] = cz - Math.cos(a) * FORT_ARC_R - Math.sin(a) * shift;
@@ -95,7 +89,6 @@ export interface KeptFort {
   n: number;
   mask: number;
   born: number;
-  /** 0..1 melted */
   wear: number;
   /** wear counted up to this time (ms) */
   at: number;
@@ -109,7 +102,6 @@ export interface FortKeepSave {
   list: KeptFort[];
 }
 
-/** a relay message to send as player `id` (FORT_ROOM_ID: the room itself) */
 export type FortOut = [id: number, data: number[]];
 
 const int = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
@@ -129,7 +121,6 @@ export function validFortPose(d: readonly unknown[]): boolean {
 export class FortKeep {
   list: KeptFort[] = [];
   next = 1;
-  /** set on every change; the room saves and clears it */
   dirty = false;
 
   /** `wearPerHour(ms)`: share of a fort the weather melts in an hour at that wall-clock time */
@@ -158,7 +149,6 @@ export class FortKeep {
     this.dirty = true;
   }
 
-  /** knocked-off bits land; a fort with nothing left standing is forgotten */
   private knockIn(e: KeptFort, bits: number): void {
     const m = (e.mask | bits) & placedMask(e.n);
     if (m !== e.mask) this.dirty = true;
@@ -211,7 +201,7 @@ export class FortKeep {
       }
       if (this.list.length >= FORT_ROOM_CAP) {
         const old = this.list.find((o) => o.owner === FORT_ROOM_ID);
-        if (!old) return { relay: true, out }; // a room full of builders still here: shown live, not kept
+        if (!old) return { relay: true, out };
         out.push([FORT_ROOM_ID, [9, old.fid]]);
         this.remove(old);
       }

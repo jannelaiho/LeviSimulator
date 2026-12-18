@@ -29,7 +29,6 @@ export class PopupsGlue {
   readonly wallet = new THREE.Group();
   private readonly spark = sparkle();
   private live: Happening | null = null;
-  /** Debug, `__levi.popups.forceCut = 1`: hold the power cut at this level whatever the day brings. */
   forceCut: number | null = null;
   private forcedWallet: Happening | null = null;
   private claimed = ((): string => {

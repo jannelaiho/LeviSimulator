@@ -17,7 +17,6 @@ export const SEASON_PASS_PRICE = 290;
 interface ShopState {
   v: 1;
   season?: boolean;
-  /** the last day the season pass handed out a day pass */
   seasonDay?: number;
 }
 type WithShop = SimState & { shop?: ShopState };
@@ -33,7 +32,6 @@ export const hasSeasonPass = (s: SimState): boolean => !!shopOf(s).season;
 
 export type BuyResult = { ok: true; look?: ShopLook } | { ok: false; why: "owned" | "money" | "unknown" };
 
-/** Pays for one shop row and hands it over. The caller says the line and wears a look. */
 export function buyFromShop(s: SimState, id: string): BuyResult {
   const st = s.stats;
   if (id === SEASON_PASS_ID) {

@@ -105,7 +105,6 @@ export interface Env {
   venues: Set<string>;
   summit: { x: number; z: number } | null;
   coop: Set<string>;
-  /** visible aurora 0..1 (src/render/weather.ts) */
   aurora: number;
   remotes: number;
 }

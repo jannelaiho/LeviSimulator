@@ -20,7 +20,6 @@ export class KeptJson<D> {
     addEventListener("pagehide", () => this.flush());
   }
 
-  /** a changed record is written on the next flush */
   touch(): void {
     this.dirty = true;
   }

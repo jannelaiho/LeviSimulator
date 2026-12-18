@@ -12,7 +12,6 @@ export const WOBBLE_PACE = 0.5;
 /** seconds the sauna steams after a climb-out, and how long a snap still counts as the steaming climb-out */
 export const STEAM_S = 5;
 export const PHOTO_S = 25;
-/** how long the climb-out line stays on the prompt line */
 export const LINE_S = 7;
 /** a fetched record is reused this long (seconds) */
 export const FRESH_S = 60;
@@ -35,7 +34,6 @@ export function stay(t: number): string {
   return `${m}:${s < 10 ? "0" : ""}${s.toFixed(1)}`;
 }
 
-/** the leader of a board reply, or null for an empty or malformed one */
 export function leader(rows: readonly ScoreRow[] | undefined): Held | null {
   const r = rows?.[0];
   return r && typeof r[1] === "string" && typeof r[2] === "number" && Number.isFinite(r[2]) ? { nick: r[1], value: r[2] } : null;

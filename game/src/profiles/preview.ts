@@ -42,7 +42,6 @@ export class LookPreview {
 
   private createRenderer(): void {
     // Keep the secondary preview context small and create it again only while
-    // the title screen / character creator is visible.
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -68,7 +67,6 @@ export class LookPreview {
     if (!this._renderer) this.createRenderer();
   }
 
-  /** Release the secondary WebGL context while the full game renderer is active. */
   dispose(): void {
     this.stop();
     const renderer = this._renderer;
@@ -104,7 +102,6 @@ export class LookPreview {
     let last = performance.now();
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
-      // a turning figure needs no more than the quiet rate, and the title world draws behind it
       if (now - last < 1000 / QUIET_FPS - 4) return;
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;

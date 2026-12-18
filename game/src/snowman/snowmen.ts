@@ -38,7 +38,6 @@ export interface Snowman {
   z: number;
   y: number;
   stage: number;
-  /** growth of the ball being rolled 0..1 (mine, while building) */
   prog: number;
   size: number;
   lean: number;

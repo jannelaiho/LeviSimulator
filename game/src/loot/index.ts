@@ -60,7 +60,6 @@ export interface LootOptions {
   dayShift: () => number;
 }
 
-/** instantiate finds within this range (m) */
 const VIEW_R = 70;
 const REACH = 1.8;
 const SPARK_R = 9;

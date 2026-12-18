@@ -30,9 +30,7 @@ export const STEPS: readonly Step[] = [
 export interface ArrivalState {
   v: 1;
   done: StepId[];
-  /** not a new character, or skipped: nothing shows and nothing pays */
   off?: boolean;
-  /** the finish was paid */
   fin?: boolean;
   /** distance skied and drinks had when it began, so the steps count from the arrival */
   d0: number;
@@ -67,12 +65,10 @@ export function reached(a: ArrivalState, p: Probe): StepId[] {
   return out;
 }
 
-/** the first step not done: what the panel shows */
 export function current(a: ArrivalState): Step | null {
   return STEPS.find((s) => !a.done.includes(s.id)) ?? null;
 }
 
-/** mark a step done; true when it was new */
 export function complete(a: ArrivalState, id: StepId): boolean {
   if (a.done.includes(id)) return false;
   a.done.push(id);
@@ -82,7 +78,6 @@ export function complete(a: ArrivalState, id: StepId): boolean {
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export interface PanelView {
-  /** a step was just finished: show it for a moment */
   just: Step | null;
   finished: boolean;
   marked: boolean;
@@ -98,7 +93,6 @@ export const CHECKIN = {
   atDoor: "Check in at reception in your hotel.",
 } as const;
 
-/** Markup for the panel; `data-a` marks the clickable bits. */
 export function renderPanel(a: ArrivalState, v: PanelView): string {
   const n = a.done.length;
   const head = `<div class="qt-h">Arrival day <span>${n} / ${STEPS.length}</span><span class="qt-x" data-a="skip" title="Skip the arrival steps">skip</span></div>`;

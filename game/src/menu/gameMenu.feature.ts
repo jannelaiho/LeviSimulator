@@ -89,14 +89,12 @@ export default defineFeature("gameMenu", {
       ctx.controls.enabled = true;
     }
     function show(): boolean {
-      // controls are off while a minigame or cutscene owns the player: leave those alone
       if (open || !ctx.controls.enabled || ctx.ui.overlayOpen()) return false;
       open = true;
       sel = 0;
       mark();
       root.classList.add("show");
       ctx.controls.enabled = false;
-      // a menu opened by key can arrive while the mouse is still captured, and clicks would go nowhere
       ctx.controls.unlock();
       return true;
     }
@@ -116,7 +114,6 @@ export default defineFeature("gameMenu", {
       },
       true,
     );
-    // a mouse click outside the list dismisses it
     addEventListener(
       "mousedown",
       (e) => {
@@ -128,7 +125,6 @@ export default defineFeature("gameMenu", {
     // the browser drops the mouse capture when the window loses focus too, and that must not open the menu
     let blurAt = -Infinity;
     addEventListener("blur", () => (blurAt = performance.now()));
-    // Esc that closes the map, phone or another overlay frees the capture as well: remember it
     let overlayEscAt = -Infinity;
     addEventListener(
       "keydown",

@@ -10,9 +10,7 @@ export interface Place {
   id: string;
   /** the game's title, shown in the browser tab */
   title: string;
-  /** the room a player joins when none is named */
   defaultRoom: string;
-  /** IANA time zone of the place: daily challenges, scoreboard periods and the season calendar cut on it */
   timeZone: string;
   /** side of the square play area in metres */
   playSize: number;

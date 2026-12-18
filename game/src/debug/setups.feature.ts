@@ -15,7 +15,6 @@ import { yawToWire } from "../net/protocol";
 
 type Result = true | string;
 
-/** a flat grey-blue test photo for the Frostagram sheet */
 function testPhoto(): string {
   const c = document.createElement("canvas");
   c.width = c.height = 96;
@@ -60,7 +59,6 @@ export default defineFeature("setups", {
     });
 
     const setup = {
-      /** Open a phone app by id (home, feed, quests, friends, selfie, taxi, ski, scores, tours, achv, guide, cabins, extra). */
       app(id = "home"): Result {
         phone.open(id as never);
         return phone.isOpen || "the phone would not open";
@@ -69,7 +67,6 @@ export default defineFeature("setups", {
         phone.close();
         return true;
       },
-      /** Frostagram post sheet over the game with a test photo. Needs an online room and posting prompts on. */
       postSheet(suggestion = ""): Result {
         const ok = phone.feed.offer(
           testPhoto(),
@@ -81,7 +78,6 @@ export default defineFeature("setups", {
         );
         return ok || "offline or post prompts are switched off";
       },
-      /** Own a gun with ammo, loaded, and draw it (or holster it with draw=false). */
       gun(id: GunId = "rifle", draw = true): Result {
         if (!GUN_IDS.includes(id)) return `unknown gun ${id}`;
         ((crimeOf(ctx.state()).guns ??= {}) as Partial<Record<GunId, number>>)[id] ??= 20;
@@ -89,7 +85,6 @@ export default defineFeature("setups", {
         ctx.push({ type: "crime", cmd: { a: "gun", op: draw ? "draw" : "holster", w: id } });
         return true;
       },
-      /** A fake remote player standing `dist` m ahead, `side` m to the right-hand side; returns its id. */
       remote(dist = 4, side = 0, nick = "Testi"): number {
         const id = fakeId(fakes.size + 1);
         const p = ahead(ctx, dist, side);
@@ -138,7 +133,6 @@ export default defineFeature("setups", {
         quests.coop.groups.set(g.key, g);
         return true;
       },
-      /** A brown bear `dist` m away (in the forest; returns false when none fits). */
       bear(dist = 30): Result {
         return !!ctx.npcs.spawnBear(dist) || "no room for a bear here";
       },

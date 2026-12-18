@@ -9,7 +9,6 @@ import type { Target } from "./defs";
 
 export interface QuestsAppHost {
   log: () => QuestLog;
-  /** the sections other features add, already escaped */
   sections: () => string;
   track: (n: number) => void;
   drop: (id: string) => void;

@@ -118,7 +118,6 @@ interface YardSaleRig {
   pieceAt: (pc: Piece, tau: number, o: THREE.Object3D) => void;
 }
 
-/** Everything the opening scenes share: the bus route, the front slope, the club door and the running time. */
 interface BuildCtx {
   world: World;
   f: World["features"];
@@ -514,7 +513,6 @@ export class Stage {
     this.compose(PLAN);
   }
 
-  /** The tallest bump on the pistes near the village that falls away behind it: the kicker for the jump shot. */
   private findJump(front: BuildCtx["f"]["pistes"][number], down: (pts: Pt[]) => Pt[]): BuildCtx["jump"] {
     let jump: BuildCtx["jump"] = null;
     const near = this.world.features.pistes.filter(
@@ -773,7 +771,6 @@ export class Stage {
     this.kickerYardSale(k, f);
   }
 
-  /** The skier leaves the lip, with the film slowing down around the top of the arc. */
   private kickerTakeoff(k: BuildCtx, f: KickerFlight): void {
     const { cast, hero, p, add, cue } = k;
     const { lip, dx, dz, sxx, szz, lipY, vy0, lipT, flyAt, flyPose } = f;
@@ -944,7 +941,6 @@ export class Stage {
     return yaw;
   }
 
-  /** The landing, the tumble and the skis and poles scattered down the hill. */
   private kickerYardSale(k: BuildCtx, f: KickerFlight): void {
     const { cast, hero, p, add, cue } = k;
     const { dx, dz, landT, flyAt, flyPose } = f;
@@ -1293,7 +1289,6 @@ export class Stage {
     cue(k.T - dur + 0.2, "bells", dur - 0.2, 1);
   }
 
-  /** The winter-swimming hole: the lake camp nearest the village, or a spot by the aurora tour when there is one. */
   private iceCampSpot(k: BuildCtx): IceCampSpot {
     const { f, village, sites } = k;
     const ice = iceField(f);
@@ -1367,7 +1362,6 @@ export class Stage {
     }
   }
 
-  /** The swimmer walks to the hole, hesitates and jumps in; returns the yaw and writes the root position into `out`. */
   private iceCampSwimmer(k: BuildCtx, s: IceCampWalk, t: number, out: THREE.Vector3): number {
     const { p } = k;
     const { startP, ux, uz, walkLen, wv, tStop, tJump, holeY } = s;

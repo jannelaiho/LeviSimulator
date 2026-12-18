@@ -37,7 +37,6 @@ export interface Season {
   minute: number;
   offSeason: boolean;
   daylight: number;
-  /** the real sun at Levi on this date (zero day length when the game keeps winter) */
   sun: Sun;
   crowd: number;
   snowCover: number;

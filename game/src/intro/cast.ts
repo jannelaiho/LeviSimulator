@@ -270,7 +270,6 @@ export class Gear {
   }
 }
 
-/** Seeded 0..1 */
 export const rand = (i: number, j = 0): number => {
   const s = Math.sin(i * 127.1 + j * 311.7 + 74.7) * 43758.5453;
   return s - Math.floor(s);

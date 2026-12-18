@@ -15,7 +15,6 @@ export interface Place {
 export interface QuestIn {
   id: string;
   title: string;
-  /** what to do now, already worded for the player */
   text: string;
   prog: string;
   step: number;
@@ -28,13 +27,10 @@ export interface QuestIn {
 export interface Input {
   quests: QuestIn[];
   coop: { title: string; step: string; prog: string; who: string } | null;
-  /** arcs the player has started and not finished, whether or not one of their quests is on now */
   arcs: { giver: string; name: string; problem: string; n: number }[];
   arrival: { done: number; total: number; name: string; text: string; place: Place | null } | null;
   stay: { text: string; place: Place | null } | null;
-  /** jobs on offer now, nearest giver first (the quest system has already left out locked and hidden ones) */
   offers: { id: string; title: string; pitch: string; money: number; giver: string; name: string; role: string; place: Place; begins: string | null }[];
-  /** giver ids the player has talked to or finished a job for */
   met: string[];
   live: { key: string; title: string; icon: string; left: number; place: Place | null }[];
 }
@@ -55,7 +51,6 @@ export interface Job {
   title: string;
   hook: string;
   money: number;
-  /** whose Local Legend story this job moves forward, when it does */
   begins: string | null;
 }
 

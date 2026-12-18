@@ -154,7 +154,6 @@ export default defineFeature("hotelstay", {
         mark();
         say(LINES.ski(s.stats.hasSkis));
       } else if (!announced && !here && st.step !== "ski") {
-        // a save resumed mid-errand, away from the hotel
         announced = true;
         mark();
         say(st.step === "desk" ? LINES.deskOutside : LINES.roomOutside);

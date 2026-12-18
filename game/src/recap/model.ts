@@ -4,7 +4,6 @@
  */
 import { raceRow, type RaceResult } from "../race/results";
 
-/** The counters read at one moment: the start of an in-game day, or now. */
 export interface DayMark {
   day: number;
   money: number;
@@ -19,15 +18,12 @@ export interface Recap {
   skiedM: number;
   drinks: number;
   crashes: number;
-  /** money made (positive) or spent (negative) over the day */
   money: number;
   /** where the night that ended the day was slept, when it was somewhere of the player's own */
   home?: string;
-  /** live races the player finished that day */
   races?: RaceResult[];
 }
 
-/** Below these a day has nothing worth a card. */
 const MIN_SKIED_M = 200;
 const MIN_MONEY = 5;
 
@@ -51,7 +47,6 @@ export function recapOf(from: DayMark, to: DayMark): Recap | null {
   return { day: from.day, skiedM, drinks, crashes, money: Math.round(to.money - from.money) };
 }
 
-/** Whether a finished day is worth showing: a quiet day (a morning in bed) gets no card. */
 export const worthShowing = (r: Recap): boolean =>
   r.skiedM >= MIN_SKIED_M || r.drinks > 0 || r.crashes > 0 || Math.abs(r.money) >= MIN_MONEY || !!r.home || !!r.races?.length;
 
@@ -74,7 +69,6 @@ export interface Row {
   label: string;
 }
 
-/** The rows to print, skipping the ones that are zero. */
 export function rows(r: Recap): Row[] {
   const out: Row[] = [];
   if (r.skiedM >= MIN_SKIED_M) out.push({ value: dist(r.skiedM), label: "skied" });
@@ -87,7 +81,6 @@ export function rows(r: Recap): Row[] {
   return out;
 }
 
-/** Markup for the card body; one close button carries data-a. */
 export function renderRecap(r: Recap, title: string): string {
   const list = rows(r);
   const body = list.length

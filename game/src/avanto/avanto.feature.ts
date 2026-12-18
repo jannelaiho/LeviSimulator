@@ -75,12 +75,10 @@ export default defineFeature("avanto", {
     let party: Party | null = null;
     /** a friend's dare heard in this room, joinable for a few seconds */
     let heard: Party | null = null;
-    /** out of the water with friends still in: the stay to compare and the dare it was in */
     let settle: { t: number; d: Dare; until: number } | null = null;
     let run = Math.floor(Math.random() * 1e6);
     let shownFriends = -1;
     let joinLabel = "";
-    /** when the host last sent its open, to resend it while the dare can be joined */
     let openT = 0;
     /** joins and climb-outs the quest rate limit held back, retried for a few seconds (friends wait on them) */
     const retry: { op: string; data: number[]; until: number }[] = [];
@@ -151,7 +149,6 @@ export default defineFeature("avanto", {
       if (beat && wins(d, t)) ctx.push({ type: "act", action: "avantoWin" });
     };
 
-    // out of the ice hole: the stay goes on the board, the sauna steams, the legs wobble, the prompt line says how it went
     const climbOut = (d: Dare): void => {
       const t = ownStay(d.t, lateBy);
       reportScore(AVANTO_BOARD, t, wins(d, d.t) ? "beat all three" : "");
@@ -207,7 +204,6 @@ export default defineFeature("avanto", {
         const room = s.interior?.id;
         const x = s.interior?.x ?? 0;
         const z = s.interior?.z ?? 0;
-        // a new dare forgets the last one, even one still waiting for friends to climb out
         settle = null;
         party = null;
         if (joinable(heard, room, now())) {
@@ -277,7 +273,6 @@ export default defineFeature("avanto", {
         misses = dare.misses;
         jolt = JOLT;
       }
-      // a new breath cycle starts: the breath in is the cue to get ready
       if (dare.beat !== beat) {
         beat = dare.beat;
         audio.play("breath", null, { variant: 0, gain: 0.55 });

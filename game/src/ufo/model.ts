@@ -1,6 +1,5 @@
 import * as THREE from "three";
 
-/** A flattened saucer with a dome, a ring of lights and a faint beam. About 1,000 triangles, 4 draw calls, no textures. */
 export interface UfoRig {
   root: THREE.Group;
   lights: THREE.Mesh;

@@ -32,7 +32,6 @@ export class HuskyRunView {
   private readonly at = [0, 0, 0, 0];
   private readonly tail = [0, 0, 0, 0];
   private readonly mats: THREE.Material[];
-  /** where the leader is, for the prompt and the beacon (x, z) */
   readonly lead = { x: 0, z: 0, near: Infinity };
 
   constructor(private heightAt: (x: number, z: number) => number) {
@@ -103,7 +102,6 @@ export class HuskyRunView {
     this.dogs.instanceMatrix.needsUpdate = true;
     this.legs.instanceMatrix.needsUpdate = true;
     if (this.dogs.instanceColor) this.dogs.instanceColor.needsUpdate = true;
-    // the sled is dragged on its tow line behind the last row, swinging a little
     const b = this.tail;
     dogAtDist(road, stop, dist, TEAM_SIZE, b);
     dogAtDist(road, stop, dist, TEAM_SIZE + 1, a);

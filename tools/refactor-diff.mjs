@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Old-vs-new equivalence check for behaviour-neutral refactors of one module.
 // node tools/refactor-diff.mjs --new game/src/npc/moose.ts --scenario tools/refactor-scenarios/moose.mjs [--old REF] [--seeds 40]
-// The scenario default-exports (mod, seed, THREE) => string[] (one line per tick); both versions must print the same lines.
+// The scenario default-exports (mod, seed, THREE, shared) => string[]; an optional async export `setup` builds `shared` once (one line per tick); both versions must print the same lines.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, basename, join, resolve } from "node:path";
@@ -39,11 +39,13 @@ let bad = 0;
 try {
   const A = await load(oldFile, "old");
   const B = await load(newFile, "new");
-  const run = (await import(pathToFileURL(scenario))).default;
+  const sc = await import(pathToFileURL(scenario));
+  const run = sc.default;
+  const shared = (await sc.setup?.()) ?? null;
   const seen = new Set();
   for (let seed = 1; seed <= seeds; seed++) {
-    const a = run(A, seed, THREE);
-    const b = run(B, seed, THREE);
+    const a = run(A, seed, THREE, shared);
+    const b = run(B, seed, THREE, shared);
     for (const l of a) seen.add(l.split(",")[0]);
     const i = a.findIndex((l, k) => l !== b[k]);
     if (i >= 0 || a.length !== b.length) {

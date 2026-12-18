@@ -115,6 +115,7 @@ export class Pedestrians {
   private rng: Rng;
   private ambientT = 3;
   private lamps: number[] = [];
+  private readonly mvec = { x: 0, z: 0 };
   private congaT = 0;
   private guideT = 0;
   onAmbient: ((x: number, y: number, z: number, role: Role) => void) | null = null;
@@ -508,21 +509,9 @@ export class Pedestrians {
       this.activate(p, c, initial);
       active = this.activeCount;
     }
-    const h = ((hour % 24) + 24) % 24;
-    const nearVillage = Math.hypot(c.px - VILLAGE.x, c.pz - VILLAGE.z) < 800;
-    this.congaT -= c.dt;
-    this.guideT -= c.dt;
-    if (this.congaT <= 0 && h >= 0.5 && h < 2.25 && nearVillage && !this.peds.some((p) => p.active && p.conga)) {
-      this.congaT = 30;
-      this.startTrain(c, "conga");
-    }
-    if (this.guideT <= 0 && h >= 10 && h < 16 && nearVillage && !this.peds.some((p) => p.active && p.guide)) {
-      this.guideT = 45;
-      this.startTrain(c, "guide");
-    }
+    this.startEvents(c, hour);
 
     const dt = c.dt;
-    const venues = this.world.features.venues;
     for (const p of this.peds) {
       if (!p.active) continue;
       const dPl = Math.hypot(p.x - c.px, p.z - c.pz);
@@ -537,192 +526,228 @@ export class Pedestrians {
         active = this.activeCount;
         continue;
       }
-      if (p.leader || p.fight || p.st) continue;
-      if (p.soc) {
-        this.stepSocial(p, c, dt);
-        continue;
-      }
-      p.talkT -= dt;
-      p.lifeT += dt;
-      if (p.conga && p.lifeT > 150 && dPl > 60 && unseen(c, p.x, p.y, p.z)) {
-        this.deactivate(p);
-        continue;
-      }
-      let spd = p.speed;
-      if (p.talkT > 0) spd = 0;
-      if (p.guide) {
-        p.pauseT -= dt;
-        if (p.pauseT < -25) p.pauseT = 6;
-        if (p.pauseT > 0) spd = 0;
-      }
-      const toPx = c.px - p.x,
-        toPz = c.pz - p.z;
-      const fwdX = -Math.sin(p.yaw),
-        fwdZ = -Math.cos(p.yaw);
-      const ahead = toPx * fwdX + toPz * fwdZ;
-      if (dPl < 3 && ahead > -0.5 && c.pmode === "walk") {
-        spd *= clamp(dPl / 3, 0.3, 1);
-        p.dodge = clamp(p.dodge + dt * 2.5, 0, 1.4);
-      } else p.dodge = Math.max(0, p.dodge - dt * 0.6);
-
-      let mx = 0,
-        mz = 0;
-      if (p.mode === 0) {
-        this.net.sample(p.cur, tmp);
-        const far = Math.hypot(tmp[0] - p.x, tmp[1] - p.z) > REJOIN + this.net.roads[p.cur.r].width / 2;
-        p.rejoinT = (p.rejoinT ?? 0) - dt;
-        if (far && p.rejoinT <= 0) {
-          p.rejoinT = 2;
-          const cur = this.net.nearest(p.x, p.z, 40);
-          if (cur) {
-            this.net.sample(cur, tmp);
-            if (tmp[2] * fwdX + tmp[3] * fwdZ < 0) {
-              cur.t = this.net.segLen(cur) - cur.t;
-              cur.i++;
-              cur.dir = -1;
-            }
-            p.cur = cur;
-          }
-        }
-        const ok = this.net.advance(p.cur, far ? 0 : spd * dt, this.rng, kindWeight);
-        // (Never flip p.cur.dir again here: on a 2-point dead-end road that points the cursor past the last vertex,
-        if (!ok && dPl > 80 && !special && this.rng.chance(0.5) && unseen(c, p.x, p.y, p.z)) {
-          this.deactivate(p);
-          continue;
-        }
-        this.net.sample(p.cur, tmp);
-        const road = this.net.roads[p.cur.r];
-        const lat = special ? 0.3 * p.edge : Math.max(0, road.width / 2 - p.inset) * p.edge + p.dodge * -p.edge;
-        let wob = 0;
-        const dr = p.drunk ?? 0;
-        if (dr > 0 && !p.conga) wob = Math.sin(c.time * 0.9 + p.seed) * 0.9 * dr + Math.sin(c.time * 2.3 + p.seed) * 0.25 * dr;
-        const tx = tmp[0] - tmp[3] * (lat + wob);
-        const tz = tmp[1] + tmp[2] * (lat + wob);
-        const k = 1 - Math.exp(-5 * dt);
-        mx = (tx - p.x) * k;
-        mz = (tz - p.z) * k;
-        const step = Math.hypot(mx, mz);
-        if (step > CATCH_UP * dt) {
-          mx *= (CATCH_UP * dt) / step;
-          mz *= (CATCH_UP * dt) / step;
-        }
-        p.doorT -= dt;
-        if (p.doorT <= 0 && !special) {
-          p.doorT = 1;
-          for (let vi = 0; vi < venues.length; vi++) {
-            const v = venues[vi];
-            if (vi === p.lastVenue) continue;
-            if (Math.abs(v.door[0] - p.x) > 14 || Math.abs(v.door[1] - p.z) > 14) continue;
-            if (this.rng.chance(this.enterChance(v, p, hour))) {
-              p.mode = 1;
-              p.tx = v.door[0];
-              p.tz = v.door[1];
-            }
-            p.lastVenue = vi;
-            break;
-          }
-        }
-      } else {
-        const dx = p.tx - p.x,
-          dz = p.tz - p.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 0.5) {
-          if (p.mode === 1) {
-            this.deactivate(p);
-            continue;
-          }
-          p.mode = 0;
-        } else {
-          const st = Math.min(d, spd * dt);
-          mx = (dx / d) * st;
-          mz = (dz / d) * st;
-        }
-      }
-      if (p.mode === 1 && Math.abs(p.tx - p.x) + Math.abs(p.tz - p.z) < 1.2) {
-        p.x += mx;
-        p.z += mz;
-      } else slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
-      p.y = this.world.heightAt(p.x, p.z);
-      const m = Math.hypot(mx, mz);
-      p.moving = dt > 0 ? m / dt : 0;
-      if (m > 0.002) p.yaw += angDiff(p.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 8);
-      if (p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 6);
-      p.phase += stridePhase((p.moving * dt) / (p.look?.scale ?? 1), p.moving / (p.look?.scale ?? 1));
-      if (p.trail) {
-        const i = p.trailN % TRAIL;
-        const lx = p.trail[i * 2],
-          lz = p.trail[i * 2 + 1];
-        if (Math.hypot(p.x - lx, p.z - lz) >= TRAIL_STEP) {
-          p.trailN++;
-          const j = p.trailN % TRAIL;
-          p.trail[j * 2] = p.x;
-          p.trail[j * 2 + 1] = p.z;
-        }
-      }
+      this.stepWalker(c, p, dPl, !!special, dt, hour);
     }
     if (this.pcOn) this.updatePlayerConga(c);
     for (const p of this.peds) {
       if (!p.active || !p.leader || p.fight || p.st) continue;
-      const L = p.leader;
-      if (!L.active) {
-        p.active = false;
-        continue;
-      }
-      p.talkT -= dt;
-      let tx: number,
-        tz: number,
-        fy = L.yaw;
-      if (p.trailD > 0 && L.trail) {
-        const back = Math.min(TRAIL - 2, Math.round(p.trailD / TRAIL_STEP));
-        const i = (((L.trailN - back) % TRAIL) + TRAIL) % TRAIL;
-        const j = (i + 1) % TRAIL;
-        tx = L.trail[i * 2];
-        tz = L.trail[i * 2 + 1];
-        const dx = L.trail[j * 2] - tx,
-          dz = L.trail[j * 2 + 1] - tz;
-        const dl = Math.hypot(dx, dz);
-        if (dl > 1e-3) {
-          fy = Math.atan2(-dx, -dz);
-          tx += (-dz / dl) * p.offLat;
-          tz += (dx / dl) * p.offLat;
-        }
-      } else {
-        const fx = -Math.sin(L.yaw),
-          fz = -Math.cos(L.yaw);
-        const rx = Math.cos(L.yaw),
-          rz = -Math.sin(L.yaw);
-        tx = L.x + rx * p.offLat - fx * p.offBack;
-        tz = L.z + rz * p.offLat - fz * p.offBack;
-      }
-      const k = 1 - Math.exp(-(p.conga ? 8 : 4) * dt);
-      let mx = (tx - p.x) * k,
-        mz = (tz - p.z) * k;
-      const fm = Math.hypot(mx, mz),
-        cap = (L === this.pcLead ? FOLLOW_UP : CATCH_UP) * dt;
-      if (fm > cap) {
-        mx *= cap / fm;
-        mz *= cap / fm;
-      }
-      if (L === this.pcLead) {
-        // and recruits never through a wall
-        POS.set(p.x + mx, 0, p.z + mz);
-        if (this.world.collide(POS, 0.3)) {
-          mx = POS.x - p.x;
-          mz = POS.z - p.z;
-        }
-      }
-      slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
-      p.y = this.world.heightAt(p.x, p.z);
-      p.moving = Math.max(L.moving * 0.9, dt > 0 ? Math.hypot(mx, mz) / dt : 0);
-      if (p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 6);
-      else if (p.guide === false && L.guide && L.pauseT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(L.x - p.x), -(L.z - p.z))) * Math.min(1, dt * 3);
-      else p.yaw += angDiff(p.yaw, fy + (p.conga ? 0 : Math.sin(c.time * 0.3 + p.seed) * 0.35)) * Math.min(1, dt * 5);
-      p.phase += stridePhase((p.moving * dt) / (p.look?.scale ?? 1), p.moving / (p.look?.scale ?? 1));
+      this.stepFollower(c, p, p.leader, dt);
     }
 
     this.separate(c);
     this.updateGroups(c);
 
+    this.ambientChatter(c, dt);
+  }
+
+  private startEvents(c: Ctx, hour: number): void {
+    const h = ((hour % 24) + 24) % 24;
+    const nearVillage = Math.hypot(c.px - VILLAGE.x, c.pz - VILLAGE.z) < 800;
+    this.congaT -= c.dt;
+    this.guideT -= c.dt;
+    if (this.congaT <= 0 && h >= 0.5 && h < 2.25 && nearVillage && !this.peds.some((p) => p.active && p.conga)) {
+      this.congaT = 30;
+      this.startTrain(c, "conga");
+    }
+    if (this.guideT <= 0 && h >= 10 && h < 16 && nearVillage && !this.peds.some((p) => p.active && p.guide)) {
+      this.guideT = 45;
+      this.startTrain(c, "guide");
+    }
+  }
+
+  private stepWalker(c: Ctx, p: Ped, dPl: number, special: boolean, dt: number, hour: number): void {
+    if (p.leader || p.fight || p.st) return;
+    if (p.soc) {
+      this.stepSocial(p, c, dt);
+      return;
+    }
+    p.talkT -= dt;
+    p.lifeT += dt;
+    if (p.conga && p.lifeT > 150 && dPl > 60 && unseen(c, p.x, p.y, p.z)) {
+      this.deactivate(p);
+      return;
+    }
+    let spd = p.speed;
+    if (p.talkT > 0) spd = 0;
+    if (p.guide) {
+      p.pauseT -= dt;
+      if (p.pauseT < -25) p.pauseT = 6;
+      if (p.pauseT > 0) spd = 0;
+    }
+    const toPx = c.px - p.x,
+      toPz = c.pz - p.z;
+    const fwdX = -Math.sin(p.yaw),
+      fwdZ = -Math.cos(p.yaw);
+    const ahead = toPx * fwdX + toPz * fwdZ;
+    if (dPl < 3 && ahead > -0.5 && c.pmode === "walk") {
+      spd *= clamp(dPl / 3, 0.3, 1);
+      p.dodge = clamp(p.dodge + dt * 2.5, 0, 1.4);
+    } else p.dodge = Math.max(0, p.dodge - dt * 0.6);
+
+    this.mvec.x = 0;
+    this.mvec.z = 0;
+    if (p.mode === 0) {
+      if (!this.roadMove(c, p, spd, fwdX, fwdZ, dPl, special, dt, hour)) return;
+    } else if (!this.targetMove(p, spd, dt)) return;
+    const { x: mx, z: mz } = this.mvec;
+    if (p.mode === 1 && Math.abs(p.tx - p.x) + Math.abs(p.tz - p.z) < 1.2) {
+      p.x += mx;
+      p.z += mz;
+    } else slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
+    p.y = this.world.heightAt(p.x, p.z);
+    const m = Math.hypot(mx, mz);
+    p.moving = dt > 0 ? m / dt : 0;
+    if (m > 0.002) p.yaw += angDiff(p.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 8);
+    if (p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 6);
+    p.phase += stridePhase((p.moving * dt) / (p.look?.scale ?? 1), p.moving / (p.look?.scale ?? 1));
+    if (p.trail) {
+      const i = p.trailN % TRAIL;
+      const lx = p.trail[i * 2],
+        lz = p.trail[i * 2 + 1];
+      if (Math.hypot(p.x - lx, p.z - lz) >= TRAIL_STEP) {
+        p.trailN++;
+        const j = p.trailN % TRAIL;
+        p.trail[j * 2] = p.x;
+        p.trail[j * 2 + 1] = p.z;
+      }
+    }
+  }
+
+  private roadMove(c: Ctx, p: Ped, spd: number, fwdX: number, fwdZ: number, dPl: number, special: boolean, dt: number, hour: number): boolean {
+    const venues = this.world.features.venues;
+    this.net.sample(p.cur, tmp);
+    const far = Math.hypot(tmp[0] - p.x, tmp[1] - p.z) > REJOIN + this.net.roads[p.cur.r].width / 2;
+    p.rejoinT = (p.rejoinT ?? 0) - dt;
+    if (far && p.rejoinT <= 0) {
+      p.rejoinT = 2;
+      const cur = this.net.nearest(p.x, p.z, 40);
+      if (cur) {
+        this.net.sample(cur, tmp);
+        if (tmp[2] * fwdX + tmp[3] * fwdZ < 0) {
+          cur.t = this.net.segLen(cur) - cur.t;
+          cur.i++;
+          cur.dir = -1;
+        }
+        p.cur = cur;
+      }
+    }
+    const ok = this.net.advance(p.cur, far ? 0 : spd * dt, this.rng, kindWeight);
+    // (Never flip p.cur.dir again here: on a 2-point dead-end road that points the cursor past the last vertex,
+    if (!ok && dPl > 80 && !special && this.rng.chance(0.5) && unseen(c, p.x, p.y, p.z)) {
+      this.deactivate(p);
+      return false;
+    }
+    this.net.sample(p.cur, tmp);
+    const road = this.net.roads[p.cur.r];
+    const lat = special ? 0.3 * p.edge : Math.max(0, road.width / 2 - p.inset) * p.edge + p.dodge * -p.edge;
+    let wob = 0;
+    const dr = p.drunk ?? 0;
+    if (dr > 0 && !p.conga) wob = Math.sin(c.time * 0.9 + p.seed) * 0.9 * dr + Math.sin(c.time * 2.3 + p.seed) * 0.25 * dr;
+    const tx = tmp[0] - tmp[3] * (lat + wob);
+    const tz = tmp[1] + tmp[2] * (lat + wob);
+    const k = 1 - Math.exp(-5 * dt);
+    this.mvec.x = (tx - p.x) * k;
+    this.mvec.z = (tz - p.z) * k;
+    const step = Math.hypot(this.mvec.x, this.mvec.z);
+    if (step > CATCH_UP * dt) {
+      this.mvec.x *= (CATCH_UP * dt) / step;
+      this.mvec.z *= (CATCH_UP * dt) / step;
+    }
+    p.doorT -= dt;
+    if (p.doorT <= 0 && !special) {
+      p.doorT = 1;
+      for (let vi = 0; vi < venues.length; vi++) {
+        const v = venues[vi];
+        if (vi === p.lastVenue) continue;
+        if (Math.abs(v.door[0] - p.x) > 14 || Math.abs(v.door[1] - p.z) > 14) continue;
+        if (this.rng.chance(this.enterChance(v, p, hour))) {
+          p.mode = 1;
+          p.tx = v.door[0];
+          p.tz = v.door[1];
+        }
+        p.lastVenue = vi;
+        break;
+      }
+    }
+    return true;
+  }
+
+  private targetMove(p: Ped, spd: number, dt: number): boolean {
+    const dx = p.tx - p.x,
+      dz = p.tz - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.5) {
+      if (p.mode === 1) {
+        this.deactivate(p);
+        return false;
+      }
+      p.mode = 0;
+    } else {
+      const st = Math.min(d, spd * dt);
+      this.mvec.x = (dx / d) * st;
+      this.mvec.z = (dz / d) * st;
+    }
+    return true;
+  }
+
+  private stepFollower(c: Ctx, p: Ped, L: Ped, dt: number): void {
+    if (!L.active) {
+      p.active = false;
+      return;
+    }
+    p.talkT -= dt;
+    let tx: number,
+      tz: number,
+      fy = L.yaw;
+    if (p.trailD > 0 && L.trail) {
+      const back = Math.min(TRAIL - 2, Math.round(p.trailD / TRAIL_STEP));
+      const i = (((L.trailN - back) % TRAIL) + TRAIL) % TRAIL;
+      const j = (i + 1) % TRAIL;
+      tx = L.trail[i * 2];
+      tz = L.trail[i * 2 + 1];
+      const dx = L.trail[j * 2] - tx,
+        dz = L.trail[j * 2 + 1] - tz;
+      const dl = Math.hypot(dx, dz);
+      if (dl > 1e-3) {
+        fy = Math.atan2(-dx, -dz);
+        tx += (-dz / dl) * p.offLat;
+        tz += (dx / dl) * p.offLat;
+      }
+    } else {
+      const fx = -Math.sin(L.yaw),
+        fz = -Math.cos(L.yaw);
+      const rx = Math.cos(L.yaw),
+        rz = -Math.sin(L.yaw);
+      tx = L.x + rx * p.offLat - fx * p.offBack;
+      tz = L.z + rz * p.offLat - fz * p.offBack;
+    }
+    const k = 1 - Math.exp(-(p.conga ? 8 : 4) * dt);
+    let mx = (tx - p.x) * k,
+      mz = (tz - p.z) * k;
+    const fm = Math.hypot(mx, mz),
+      cap = (L === this.pcLead ? FOLLOW_UP : CATCH_UP) * dt;
+    if (fm > cap) {
+      mx *= cap / fm;
+      mz *= cap / fm;
+    }
+    if (L === this.pcLead) {
+      // and recruits never through a wall
+      POS.set(p.x + mx, 0, p.z + mz);
+      if (this.world.collide(POS, 0.3)) {
+        mx = POS.x - p.x;
+        mz = POS.z - p.z;
+      }
+    }
+    slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
+    p.y = this.world.heightAt(p.x, p.z);
+    p.moving = Math.max(L.moving * 0.9, dt > 0 ? Math.hypot(mx, mz) / dt : 0);
+    if (p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 6);
+    else if (p.guide === false && L.guide && L.pauseT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(L.x - p.x), -(L.z - p.z))) * Math.min(1, dt * 3);
+    else p.yaw += angDiff(p.yaw, fy + (p.conga ? 0 : Math.sin(c.time * 0.3 + p.seed) * 0.35)) * Math.min(1, dt * 5);
+    p.phase += stridePhase((p.moving * dt) / (p.look?.scale ?? 1), p.moving / (p.look?.scale ?? 1));
+  }
+
+  private ambientChatter(c: Ctx, dt: number): void {
     this.ambientT -= dt;
     if (this.ambientT <= 0 && this.onAmbient) {
       this.ambientT = this.rng.range(3, 8);

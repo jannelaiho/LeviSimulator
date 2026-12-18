@@ -17,12 +17,14 @@ export interface SpruceShape {
   whorls: number;
   lobes: number;
   mounds: boolean;
+  clumps: boolean;
   seed: number;
 }
 
-export const SPRUCE_LOW: SpruceShape = { whorls: 8, lobes: 5, mounds: false, seed: 61 };
-export const SPRUCE_MID: SpruceShape = { whorls: 4, lobes: 4, mounds: false, seed: 62 };
-export const SPRUCE_HD: SpruceShape = { whorls: 10, lobes: 8, mounds: true, seed: 63 };
+export const SPRUCE_LOW: SpruceShape = { whorls: 8, lobes: 5, mounds: false, clumps: true, seed: 61 };
+export const SPRUCE_LOW_FAR: SpruceShape = { ...SPRUCE_LOW, clumps: false };
+export const SPRUCE_MID: SpruceShape = { whorls: 4, lobes: 4, mounds: false, clumps: false, seed: 62 };
+export const SPRUCE_HD: SpruceShape = { whorls: 10, lobes: 8, mounds: true, clumps: true, seed: 63 };
 
 export function spruceCrown(tri: Tri, shape: SpruceShape, p: SprucePalette, mid: boolean): void {
   const rr = rng(shape.seed);
@@ -84,7 +86,10 @@ export function spruceCrown(tri: Tri, shape: SpruceShape, p: SprucePalette, mid:
         tri(sL, tip, sR, cap, lipCol, cap);
         tri(sL, sR, tip, under, under, edge);
       }
-      if (!mid && w < whorls - 1) {
+      if (!mid && w < whorls - 1 && !shape.clumps) {
+        rr();
+        rr();
+      } else if (!mid && w < whorls - 1) {
         const bx = mx + ca * L * 0.06,
           bz = mz + sa * L * 0.06;
         const mound = [bx, my + thick * (1.4 + rr()), bz];

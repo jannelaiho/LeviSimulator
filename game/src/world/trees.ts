@@ -9,13 +9,20 @@ import { rng } from "./util";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hiDetail, quality } from "../render/quality";
 import { ParkingGroup } from "../render/parking";
-import { SPRUCE_HD, SPRUCE_LOW, SPRUCE_MID, spruceCrown, type SprucePalette } from "./spruce";
+import { TOUCH } from "../ui/device";
+import { SPRUCE_HD, SPRUCE_LOW, SPRUCE_LOW_FAR, SPRUCE_MID, spruceCrown, type SpruceShape, type SprucePalette } from "./spruce";
 
 const SMALL = 225;
 const GROUP = 3;
 const BIG = SMALL * GROUP;
-const LOD_HI = 210;
-const LOD_EXPAND = 760;
+const CELLS = 2;
+const CELL = SMALL / CELLS;
+const LODS = {
+  lite: { hi: 90, expand: 520 },
+  medium: { hi: 150, expand: 640 },
+  high: { hi: 210, expand: 760 },
+};
+const lodRange = () => (quality.tier === "low" || (TOUCH && quality.tier !== "high") ? LODS.lite : quality.tier === "medium" ? LODS.medium : LODS.high);
 
 const GREEN = new THREE.Color("#0e2317");
 const GREEN2 = new THREE.Color("#18301f");
@@ -123,12 +130,12 @@ class G {
 
 const mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, t);
 
-function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE.BufferGeometry {
+function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void, crown: SpruceShape = SPRUCE_LOW): THREE.BufferGeometry {
   const g = new G();
   const simple = lod === 1;
   if (type === 0) {
     if (!simple) g.tube(0.018, 0.012, 0, 0.14, 4, BARK);
-    spruceCrown((x, y, z, ca, cb, cc) => g.tri(x, y, z, ca, cb, cc), simple ? SPRUCE_MID : SPRUCE_LOW, SPRUCE_PALETTE, simple);
+    spruceCrown((x, y, z, ca, cb, cc) => g.tri(x, y, z, ca, cb, cc), simple ? SPRUCE_MID : crown, SPRUCE_PALETTE, simple);
   } else if (type === 1) {
     const rings = simple ? 5 : 10,
       segs = simple ? 6 : 10;
@@ -481,9 +488,15 @@ function avoidMask(f: WorldFeatures, half: number, res: number, circles: number[
   return ctx.getImageData(0, 0, res, res).data;
 }
 
-interface SmallChunk {
+interface TreeCell {
   hi: THREE.InstancedMesh[];
   mid: THREE.InstancedMesh[];
+  x0: number;
+  z0: number;
+}
+interface SmallChunk {
+  mid: THREE.InstancedMesh[];
+  cells: TreeCell[];
   x0: number;
   z0: number;
 }
@@ -536,6 +549,7 @@ export class Forest {
   readonly fill = { value: 1 };
   readonly fillColor = { value: new THREE.Color(0.012, 0.03, 0.018) };
   private geos: THREE.BufferGeometry[][] = [];
+  private liteGeos: THREE.BufferGeometry[][] | null = null;
   private hdGeos: THREE.BufferGeometry[][] | null = null;
   private lodMeshes: { m: THREE.InstancedMesh; t: TreeType; lod: 0 | 1 }[] = [];
   densityAt: (x: number, z: number) => number = () => 0;
@@ -869,11 +883,25 @@ export class Forest {
         for (let sz = bz * GROUP; sz < Math.min(sdim, bz * GROUP + GROUP); sz++)
           for (let sx = bx * GROUP; sx < Math.min(sdim, bx * GROUP + GROUP); sx++) {
             const types = buckets[sz * sdim + sx];
-            const sc0: SmallChunk = { hi: [], mid: [], x0: -half + sx * SMALL, z0: -half + sz * SMALL };
-            types.forEach((b, t) => {
-              const n = b.length / 7;
+            const sc0: SmallChunk = { mid: [], cells: [], x0: -half + sx * SMALL, z0: -half + sz * SMALL };
+            for (let c = 0; c < CELLS * CELLS; c++)
+              sc0.cells.push({ hi: [], mid: [], x0: sc0.x0 + (c % CELLS) * CELL, z0: sc0.z0 + Math.floor(c / CELLS) * CELL });
+            types.forEach((unsorted, t) => {
+              const n = unsorted.length / 7;
               if (!n) return;
-              const hi = new THREE.InstancedMesh(geos[t][0], mat, n);
+              const cellOf = (o: number) =>
+                Math.min(CELLS - 1, Math.max(0, Math.floor((unsorted[o] - sc0.x0) / CELL))) +
+                CELLS * Math.min(CELLS - 1, Math.max(0, Math.floor((unsorted[o + 1] - sc0.z0) / CELL)));
+              const starts = new Array<number>(CELLS * CELLS + 1).fill(0);
+              for (let i = 0; i < n; i++) starts[cellOf(i * 7) + 1]++;
+              for (let c = 0; c < CELLS * CELLS; c++) starts[c + 1] += starts[c];
+              const fill = starts.slice(0, CELLS * CELLS);
+              const b = new Array<number>(unsorted.length);
+              for (let i = 0; i < n; i++) {
+                const d = fill[cellOf(i * 7)]++ * 7;
+                for (let k = 0; k < 7; k++) b[d + k] = unsorted[i * 7 + k];
+              }
+              const mid = new THREE.InstancedMesh(geos[t][1], mat, n);
               for (let i = 0; i < n; i++) {
                 const o = i * 7;
                 p.set(b[o], b[o + 2], b[o + 1]);
@@ -886,25 +914,39 @@ export class Forest {
                 q.premultiply(leanQ);
                 sc.set(b[o + 4], b[o + 5], b[o + 4]);
                 m.compose(p, q, sc);
-                hi.setMatrixAt(i, m);
+                mid.setMatrixAt(i, m);
                 const l = b[o + 6];
                 const ha = hash2(hx, hz, 23),
                   hb = hash2(hx, hz, 24);
-                hi.setColorAt(i, col.setRGB(l * (0.88 + 0.42 * ha), l * (0.97 + 0.1 * hb), l * (0.9 + 0.28 * (1 - ha) * hb)));
+                mid.setColorAt(i, col.setRGB(l * (0.88 + 0.42 * ha), l * (0.97 + 0.1 * hb), l * (0.9 + 0.28 * (1 - ha) * hb)));
                 impMats.push(b[o], b[o + 2], b[o + 1], b[o + 4], b[o + 5], l, t);
               }
-              hi.computeBoundingSphere();
-              const mid = new THREE.InstancedMesh(geos[t][1], mat, n);
-              mid.instanceMatrix = hi.instanceMatrix;
-              mid.instanceColor = hi.instanceColor;
-              mid.boundingSphere = hi.boundingSphere;
-              hi.visible = mid.visible = false;
-              hi.name = "trees-hi";
+              mid.computeBoundingSphere();
+              mid.visible = false;
               mid.name = "trees-mid";
-              this.group.add(hi, mid);
-              sc0.hi.push(hi);
+              this.group.add(mid);
               sc0.mid.push(mid);
-              this.lodMeshes.push({ m: hi, t: t as TreeType, lod: 0 }, { m: mid, t: t as TreeType, lod: 1 });
+              this.lodMeshes.push({ m: mid, t: t as TreeType, lod: 1 });
+              const matrices = mid.instanceMatrix.array as Float32Array;
+              const colors = (mid.instanceColor as THREE.InstancedBufferAttribute).array as Float32Array;
+              for (let c = 0; c < CELLS * CELLS; c++) {
+                const from = starts[c],
+                  cnt = starts[c + 1] - from;
+                if (!cnt) continue;
+                const view = (lod: 0 | 1, name: string) => {
+                  const mesh = new THREE.InstancedMesh(geos[t][lod], mat, cnt);
+                  mesh.instanceMatrix = new THREE.InstancedBufferAttribute(matrices.subarray(from * 16, (from + cnt) * 16), 16);
+                  mesh.instanceColor = new THREE.InstancedBufferAttribute(colors.subarray(from * 3, (from + cnt) * 3), 3);
+                  mesh.computeBoundingSphere();
+                  mesh.visible = false;
+                  mesh.name = name;
+                  this.group.add(mesh);
+                  this.lodMeshes.push({ m: mesh, t: t as TreeType, lod });
+                  return mesh;
+                };
+                sc0.cells[c].hi.push(view(0, "trees-hi"));
+                sc0.cells[c].mid.push(view(1, "trees-mid"));
+              }
               this.count += n;
               this.counts[t] += n;
             });
@@ -943,7 +985,9 @@ export class Forest {
       });
     }
     if (on && !this.hdGeos) this.hdGeos = ([0, 1, 2, 3] as TreeType[]).map((t) => [treeGeometryHd(t, 0), treeGeometryHd(t, 1)]);
-    const set = on && this.hdGeos ? this.hdGeos : this.geos;
+    const lite = !on && lodRange() === LODS.lite;
+    if (lite && !this.liteGeos) this.liteGeos = this.geos.map((pair, t) => (t === 0 ? [treeGeometry(0, 0, undefined, SPRUCE_LOW_FAR), pair[1]] : pair));
+    const set = on && this.hdGeos ? this.hdGeos : lite && this.liteGeos ? this.liteGeos : this.geos;
     const species = ["Spruce", "Tykky", "Pine", "Birch"] as const;
     for (const e of this.lodMeshes) {
       let geometry = set[e.t][e.lod];
@@ -987,16 +1031,20 @@ gl_Position = projectionMatrix * mvPosition;`,
     this.wind.value = performance.now() / 1000;
     const px = camera.position.x,
       pz = camera.position.z;
+    const { hi: lodHi, expand: lodExpand } = lodRange();
     for (const b of this.big) {
       const d = boxDist(px, pz, b.x0, b.z0, BIG);
-      const expand = d < LOD_EXPAND;
+      const expand = d < lodExpand;
       if (b.imp) this.group.show(b.imp, !expand && d < maxDist);
       for (const s of b.small) {
         const sd = boxDist(px, pz, s.x0, s.z0, SMALL);
-        const hi = expand && sd < LOD_HI;
-        const mid = expand && !hi;
-        for (const m of s.hi) this.group.show(m, hi);
-        for (const m of s.mid) this.group.show(m, mid);
+        const near = expand && sd < lodHi;
+        for (const m of s.mid) this.group.show(m, expand && !near);
+        for (const c of s.cells) {
+          const hi = near && boxDist(px, pz, c.x0, c.z0, CELL) < lodHi;
+          for (const m of c.hi) this.group.show(m, hi);
+          for (const m of c.mid) this.group.show(m, near && !hi);
+        }
       }
     }
   }

@@ -63,10 +63,8 @@ export interface SantaState {
   x: number;
   z: number;
   fake: boolean;
-  /** this Santa was accused wrongly and wants nothing more to do with the player */
   wrong: boolean;
   talked: boolean;
-  /** the caught impostor, out of sight */
   gone?: boolean;
 }
 
@@ -76,7 +74,6 @@ interface SantaMesh {
   boots: THREE.Mesh[];
 }
 
-/** a Santa about 1.8 m tall; the fake's beard has slid down to a pile under his chin and he wears trainers */
 function buildSanta(fake: boolean, bulk: number): SantaMesh {
   const group = new THREE.Group();
   const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
@@ -111,12 +108,9 @@ const BULKS = [1.15, 1.0, 1.3, 1.08];
 export class Impostor {
   readonly group = new THREE.Group();
   private readonly mesh: SantaMesh[] = [];
-  /** the Santas of the live happening; empty when there is none */
   santas: SantaState[] = [];
   id = "";
-  /** the happening's wrong accusations so far */
   mistakes = 0;
-  /** time left of the caught impostor's run, and which Santa he is */
   private flee = 0;
   private fleeFrom = -1;
   private forced = false;
@@ -138,13 +132,11 @@ export class Impostor {
     },
   ) {
     for (let i = 0; i < SANTA_COUNT; i++) {
-      // placeholders; lay() rebuilds them once the happening says which slot is the fake
       this.mesh.push(buildSanta(false, BULKS[i]));
     }
     this.mesh.forEach((m) => this.group.add(m.group));
   }
 
-  /** the happening's Santas appear while it runs; one being chased away stays until he is gone */
   sync(h: { id: string; x: number; z: number; start: number; wofs?: number } | null): void {
     if (this.forced || this.flee > 0) return;
     if (!h || h.id === this.claimed) {
@@ -206,7 +198,6 @@ export class Impostor {
     }
   }
 
-  /** paid or given up: not offered again on this client, even after a reload */
   private remember(): void {
     this.claimed = this.id;
     doneEncounters.add(this.id);
@@ -221,7 +212,6 @@ export class Impostor {
     this.reset();
   }
 
-  /** The Santa within reach and still open to accusation, or -1. */
   nearest(px: number, pz: number): number {
     if (this.flee > 0) return -1;
     let best = -1;
@@ -257,7 +247,6 @@ export class Impostor {
     }
   }
 
-  /** debug */
   force(x: number, z: number): void {
     this.claimed = "";
     this.flee = 0;
@@ -277,7 +266,6 @@ export default defineFeature("impostor", {
     const im = new Impostor({
       heightAt: (x, z) => w.heightAt(x, z),
       square: () => events.rules.P.square,
-      // village ground only: not on a road, not on a piste, not inside a building
       free: (x, z) => {
         v3.set(x, 0, z);
         return !w.collide(v3, STATIC_R) && !w.isOnRoad(x, z) && !w.pisteAt(x, z);

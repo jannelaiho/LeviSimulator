@@ -10,7 +10,6 @@ export interface Spot {
   z: number;
 }
 
-/** A polyline sampled by distance along it. */
 export class Track {
   readonly total: number;
   private readonly cum: number[] = [0];
@@ -20,7 +19,6 @@ export class Track {
     this.total = this.cum[this.cum.length - 1];
   }
 
-  /** x, z and the yaw of travel (forward is (-sin yaw, -cos yaw)) at `s` metres from the start, clamped to the ends */
   at(s: number, out: { x: number; z: number; yaw: number }): void {
     const d = Math.min(this.total, Math.max(0, s));
     // the yaw follows a chord across `d`, not the piece under it: a road drawn as short straight pieces would
@@ -53,7 +51,6 @@ export class Track {
   }
 }
 
-/** metres either side of a point whose chord gives a track's heading there */
 const HEAD_CHORD_M = 2;
 
 /**
@@ -89,7 +86,6 @@ export function rounded(pts: readonly Pt[], radius: number): Pt[] {
   return out;
 }
 
-/** The `meters` of `pts` that lead up to the point of it nearest `stop`; ends exactly there. */
 export function approach(pts: readonly Pt[], stop: Pt, meters: number): Pt[] {
   if (pts.length < 2) return pts.slice();
   let best = 0;
@@ -111,7 +107,6 @@ export function approach(pts: readonly Pt[], stop: Pt, meters: number): Pt[] {
       at = [x, z];
     }
   }
-  // walk back from the stop until `meters` are collected
   const out: Pt[] = [at];
   let left = meters;
   let cur = at;
@@ -133,13 +128,10 @@ export function approach(pts: readonly Pt[], stop: Pt, meters: number): Pt[] {
 
 export type Kind = "bus" | "taxi";
 
-/** seconds of film, and metres of road, for each */
 export const FILM = { bus: { seconds: 20, meters: 180 }, taxi: { seconds: 16, meters: 210 } } as const;
 
-/** metres of road covered `u` (0..1) of the way through: quick at first, braking to a stop at the end */
 export const along = (u: number, meters: number): number => meters * (1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 1.8));
 
-/** Where the camera stands to watch a vehicle at `p` heading `yaw`, `u` of the way through; writes `eye` and `look`. */
 export function watch(kind: Kind, u: number, p: { x: number; z: number; yaw: number }, cut: { x: number; z: number }, eye: Spot, look: Spot): void {
   const fx = -Math.sin(p.yaw);
   const fz = -Math.cos(p.yaw);
@@ -155,7 +147,6 @@ export function watch(kind: Kind, u: number, p: { x: number; z: number; yaw: num
     look.z = p.z + fz * 4;
     look.y = bus ? 2 : 1.2;
   } else {
-    // a camera left at the roadside where the cut happened, turning to follow it past
     eye.x = cut.x;
     eye.z = cut.z;
     eye.y = 1.9;

@@ -11,7 +11,6 @@ import { F, NPC_LOOK_LEN } from "../net/protocol";
 const hex = (c: THREE.Color | undefined): number => (c ? c.getHex() : -1);
 const k1000 = (v: number | undefined): number => Math.max(0, Math.min(0xffffff, Math.round((v ?? 0) * 1000)));
 
-/** NPC_LOOK_LEN ints (each -1..0xffffff) */
 export function lookToWire(l: Look, out: number[]): void {
   out.push(
     hex(l.jacket),
@@ -38,7 +37,6 @@ export function lookToWire(l: Look, out: number[]): void {
 const col = (n: number): THREE.Color => new THREE.Color(Math.max(0, n));
 const opt = (n: number): THREE.Color | undefined => (n < 0 ? undefined : col(n));
 
-/** The look in an entry's tail (from index `at`), or null when the entry carries none. */
 export function lookFromWire(e: readonly number[], at: number): Look | null {
   if (e.length < at + NPC_LOOK_LEN) return null;
   const b = e[at + 10];
@@ -70,7 +68,6 @@ export function lookFromWire(e: readonly number[], at: number): Look | null {
 
 const SWING = { punch: F.swingA, haymaker: F.swingB, shove: F.swingA | F.swingB } as const;
 
-/** WireState flags for a villager in a fight: knocked down, the move it is throwing, its guard or a stagger. */
 export function fightFlags(f: FightState | null | undefined): number {
   if (!f) return 0;
   if (f.mode === "down" || f.mode === "air") return F.down;

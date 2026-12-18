@@ -1,4 +1,3 @@
-/** Procedural animation: fills a Pose for common activities. Shared by NPCs and the player avatar. */
 import { HIP_H as HIP_H_, newPose, NUMERIC_POSE_KEYS, resetPose, type BlendPose, type Pose } from "./rig";
 export { BOARD_SKID_EDGE, BOARD_SKID_YAW, BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
 
@@ -11,7 +10,6 @@ export function stepHz(speed: number): number {
   const wb = (0.14 + 0.1 * Math.max(0, Math.min(1, (s - 1.4) / 1))) * Math.min(1, s / 1.2) * (1 - Math.max(0, Math.min(1, (s - 2.45) / 0.6)) ** 2);
   return Math.max(1.2, Math.min(3.4, 1.3 + 0.5 * s - 0.03 * s * s + wb));
 }
-/** Stride length (two steps, one full cycle) in metres at a speed; deep snow (soft 0..1) shortens it. */
 export function strideLen(speed: number, soft = 0): number {
   const s = Math.max(0.3, speed);
   return ((2 * s) / stepHz(s)) * (1 - 0.25 * Math.max(0, Math.min(1, soft)));
@@ -28,7 +26,6 @@ export function stridePhase(dist: number, speed: number, soft = 0): number {
 export interface GaitOpts {
   accel?: number;
   turn?: number;
-  /** 0..1 snow softness (src/fx/snowDepth.ts): deep snow = high knees, short steps */
   soft?: number;
 }
 
@@ -120,7 +117,7 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   const amt = Math.min(1, sp / 0.9);
   const stride = strideLen(sp, soft);
   const wd = 0.62 - 0.06 * clamp01((sp - 1.4) / 1.0);
-  const maxStance = 1.0 - 0.18 * run; // metres the body may travel over one planted foot (rocker included)
+  const maxStance = 1.0 - 0.18 * run;
   const duty = Math.min(wd * walk + (0.38 - 0.06 * sprint) * run, maxStance / Math.max(0.1, stride));
   const S = stride * duty;
   const X0 = S * (0.4 - 0.1 * run);
@@ -239,7 +236,6 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   p.legOutR = out0 + (R.st ? R.x : xO + (xT - xO) * smooth(R.v)) * LN.sy * 1.2 * k;
   const fR = 0.5 + 0.5 * a,
     fL = 0.5 - 0.5 * a;
-  // Keep the arms visibly loose at walking pace; amplitude rises continuously with speed and fades at a stop.
   const Aw = (0.2 + 0.11 * Math.min(2.4, sp)) * k;
   let shL = 0.04 - Aw * a,
     shR = 0.04 + Aw * a;
@@ -403,7 +399,6 @@ export function gaitAir(g: Gait, grounded: boolean, vy: number, dt: number, wind
   }
   g.wind += (clamp01(wind) - g.wind) * (1 - Math.exp(-35 * dt));
 }
-/** both legs fold to drop the pelvis d metres with the feet staying under the hips (crouch / absorb) */
 function squat(p: Pose, d: number): void {
   if (d <= 0) return;
   const al = Math.acos(Math.max(0.3, (LEG - d) / LEG));
@@ -550,7 +545,6 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.twistL = p.twistR = 1.3;
       break;
     case IDLE_WARM_HANDS: {
-      // Cold idle: shoulders hunch while gloved hands rub together, with the rhythm kept subtle enough to loop unnoticed.
       const rub = Math.sin(t * 7.5 + seed * 4) * 0.15;
       p.torsoPitch = 0.07 + breath * 0.008;
       p.shL = 0.58 + rub;
@@ -593,7 +587,6 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
   return p;
 }
 
-/** Ski stance. lean: roll into the turn (+ left). tuck 0..1. plough: snowplough (beginners). */
 export function skiPose(p: Pose, lean: number, tuck: number, plough: number, slopePitch: number, t: number, seed: number): Pose {
   resetPose(p);
   lean = Number.isFinite(lean) ? Math.max(-0.65, Math.min(0.65, lean)) : 0;
@@ -605,7 +598,6 @@ export function skiPose(p: Pose, lean: number, tuck: number, plough: number, slo
   p.rootRoll = lean;
   const flex = 0.42 + tuck * 0.55 + Math.sin(t * 2.3 + seed) * 0.03;
   const turnLoad = smooth(clamp01(Math.abs(lean) / 0.5));
-  // Positive lean is a left turn: left is the inside leg and the right leg stays longer to carry the load.
   const insideL = Math.max(0, lean),
     insideR = Math.max(0, -lean);
   const loadL = insideL > 0 ? turnLoad : -turnLoad * 0.14;
@@ -711,7 +703,6 @@ export function crashPose(p: Pose, style: number, t: number, struggle: number): 
   return p;
 }
 
-/** Drunk overlay on any upright pose. d 0..1 */
 export function drunkOverlay(p: Pose, d: number, t: number, seed: number): void {
   if (d <= 0) return;
   if (d > 0.35 && p.expr === 0) p.expr = Math.sin(t * 0.6 + seed) > 0.75 ? 1 : 2;

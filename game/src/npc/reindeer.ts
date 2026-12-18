@@ -41,7 +41,6 @@ function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return m;
 }
 
-// A single coat follows the chest, belly, withers and rump without intersecting body shells.
 function bodyGeo(): THREE.BufferGeometry {
   const rings = [
     [-0.76, 1.03, 0.012, 0.02],
@@ -173,7 +172,6 @@ interface Deer extends Body {
   crash: DeerCrash | null;
   dead?: boolean;
   ridden?: boolean;
-  /** seconds left bolting away from the player (a failed mount) */
   spookT?: number;
 }
 
@@ -722,7 +720,6 @@ export class Reindeer {
     return true;
   }
 
-  /** Back into the herd where the ride ended; spook > 0 = it bolts for that many seconds. */
   release(ref: object, x: number, z: number, yaw: number, v: number, spook: number): void {
     const d = ref as Deer;
     if (!this.deer.includes(d)) return;
@@ -763,7 +760,6 @@ export class Reindeer {
     return true;
   }
 
-  /** A failed mount: it bolts for a few seconds and says what it thinks. */
   spook(ref: object, secs: number): void {
     const d = ref as Deer;
     if (!this.deer.includes(d) || !d.active || d.dead) return;

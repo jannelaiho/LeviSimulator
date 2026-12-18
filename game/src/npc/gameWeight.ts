@@ -8,7 +8,6 @@
  * shift the seeded spawn sequence.
  */
 export interface WeightDef {
-  /** usual range, kg */
   lo: number;
   hi: number;
   rec: number;

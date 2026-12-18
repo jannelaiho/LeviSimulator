@@ -113,10 +113,8 @@ interface Ping {
 }
 
 const NEAR = 600;
-/** metres back along its road a celebrity's crowd may start walking in from (EventSystem.entrance) */
 const ENTER_MAX = 40;
 const LAG_HERE = 0.25;
-/** a crowd coming out of a bar: metres between one and the next, and minutes until the last is in its place */
 const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 export interface LiveEncounter {
@@ -129,12 +127,10 @@ export interface LiveEncounter {
 }
 const o4 = [0, 0, 0, 0];
 const o6 = [0, 0, 0, 0, 0, 0];
-/** Surprise pop-ups that ping the phone when they start; `at` also puts a map position on the banner. */
 const bagMissing = (s: SimState): boolean => {
   const b = (s as { airport?: { bag: string } }).airport?.bag;
   return b === "lost" || b === "reported";
 };
-/** `only` keeps a pop-up for the players it concerns (a bag turning up is news only to whoever lost one) */
 const ALERTS: Partial<Record<HappeningKind, { title: string; text: string; at: boolean; only?: (s: SimState) => boolean }>> = {
   blackout: { title: "Power cut in Sirkka", text: "Street lamps and windows are going dark", at: false },
   wallet: { title: "Lost wallet on the street", text: "Somebody dropped it on the village main road", at: true },
@@ -171,7 +167,6 @@ interface Linger {
   t: number;
   x: number;
   z: number;
-  /** seconds spent in hold / leave */
   hold: number;
   leave: number;
   gone: Set<string>;
@@ -224,17 +219,12 @@ export class EventSystem {
   skiTarget: { x: number; z: number; label: string; icon: string } | null = null;
   tourTarget: { x: number; z: number; label: string; icon: string } | null = null;
   guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  /** the door a delivery run goes to (src/jobs) */
   jobTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  /** a stalled tourist car waiting for a jump-start (src/frozencar) */
   carTarget: { x: number; z: number; label: string; icon: string } | null = null;
   pikeTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  /** surprise happenings and encounters live right now, refilled each frame (slots are reused); the HUD line reads them */
   readonly encounters: LiveEncounter[] = [];
   encounterN = 0;
-  /** the next checkpoint of a live race along a route (src/race) */
-  raceTarget: { x: number; z: number; label: string; icon: string /** icon and label together */; text: string } | null = null;
-  /** frame cost of update() in ms (smoothed), for perf checks */
+  raceTarget: { x: number; z: number; label: string; icon: string; text: string } | null = null;
   ms = 0;
   tracked: ArrowTarget | null = null;
   readonly karaoke: KaraokeGame;
@@ -565,7 +555,6 @@ export class EventSystem {
         notify({ app: "maps", key: `pop.${h.kind}`, text: a.text, alert: { title: a.title, ...(a.at ? { x: h.x, z: h.z } : {}) } });
       }
       const pos = livePos(this.P, h, now, o4);
-      // a moving happening (the runaway team) points at where it is now, not at where it started
       if (live && ALERTS[h.kind] && !doneEncounters.has(h.id) && (ALERTS[h.kind]!.only?.(s) ?? true))
         this.addEncounter(h.id, ALERTS[h.kind]!.title, h.icon, ALERTS[h.kind]!.at ? pos[0] : NaN, ALERTS[h.kind]!.at ? pos[1] : h.z, h.end - now);
       const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
@@ -1015,7 +1004,6 @@ export class EventSystem {
     this.o.npcs.bubbles.say(text, new THREE.Vector3(x, y, z), { small, seconds: 2.6 });
   }
 
-  /** Chants every few seconds from a random actor of a group. */
   private chant(key: string, lines: readonly string[], x: number, y: number, z: number, every = 4): void {
     const k = Math.floor(this.time / every);
     const tag = `${key}:${k}`;
@@ -1424,7 +1412,6 @@ export class EventSystem {
     return Math.hypot(o2b[0] - this.camPos.x, o2b[1] - this.camPos.z) < NEAR ? STAR_AWAY : STAR_FAR;
   }
 
-  /** Out of view: beyond drawing range, or outside the camera's frustum. */
   private unseen(x: number, z: number): boolean {
     const y = this.y(x, z);
     const c = this.camPos;
@@ -1484,7 +1471,6 @@ export class EventSystem {
 
   private celeb(h: Happening, now: number): void {
     const S = this.star;
-    // the bar's door; only if neither can be, it starts as far from the camera as it can
     if (S.id !== h.id || S.frame < this.frame - 1 || !this.actors.placed(`${h.id}:star`)) {
       S.id = h.id;
       S.door = -1;
@@ -1841,7 +1827,6 @@ export class EventSystem {
     void now;
   }
 
-  // car that was a fresh group popping up in plain view every few seconds. Now each 60 m cell has its own fixed
   private auroraCells = new Map<string, number[]>();
   private auroraLive = new Set<string>();
   private popFr = new THREE.Frustum();

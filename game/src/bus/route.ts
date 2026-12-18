@@ -24,12 +24,9 @@ export interface BusLineRoute {
   cum: number[];
   total: number;
   stops: BusStop[];
-  /** timetable: sample i at s = i * DS: time of passing (cycle seconds) and speed */
   T: number[];
   V: number[];
-  /** seconds per cycle */
   cycle: number;
-  /** per stop: [arrive, depart] cycle seconds */
   times: [number, number][];
 }
 

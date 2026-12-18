@@ -10,7 +10,6 @@ import { lodFor, slopeLife, unseenR, type Ctx } from "./common";
 import { newPose, type Look } from "./rig";
 import { hash01 } from "./rng";
 
-/** What a queue gives up when its front member walks off to board. */
 export interface QueueLeaver {
   x: number;
   z: number;
@@ -24,7 +23,6 @@ export interface QueueSource {
 
 /** Walking pace between the queue and the chair: brisk, so a group reaches the loading point within a chair's spacing. */
 const WALK = 2.4;
-/** Seat offsets across a chair (m), as riders.ts seats them: four across, or three and two shifted to one side. */
 export function chairSeatOffset(k: number, riders: number): number {
   return -0.95 + (k * 1.9) / 3 + (riders < 4 ? 0.3 : 0);
 }
@@ -51,19 +49,16 @@ interface Boarder {
 
 interface Station {
   lift: LiftData;
-  /** the boarding gate and the loading point (where a chair starts up the rope), in world x / z */
   gx: number;
   gz: number;
   lx: number;
   lz: number;
-  /** unit vector up the line, and across it as a chair's own x axis sees it */
   ux: number;
   uz: number;
   rx: number;
   rz: number;
   deckY: number;
   boarders: Boarder[];
-  /** the group allowed to walk on to the loading point, or -1 */
   go: number;
   groups: number;
   nextAt: number;
@@ -74,7 +69,6 @@ export class LiftBoarding {
   private pose = newPose();
   private seq = 0;
   drawn = 0;
-  /** how many people have sat down on a chair from the queue so far */
   boarded = 0;
 
   constructor(
@@ -84,7 +78,6 @@ export class LiftBoarding {
     for (const lift of world.features.lifts) {
       if (lift.type !== "chair_lift") continue;
       const path = world.liftPath(lift);
-      // a station has a boarding gate as the path's first point and the loading point (the wheel end of the level run) as its third
       if (path.length < 4) continue;
       const gx = path[0].x,
         gz = path[0].z,
@@ -104,7 +97,6 @@ export class LiftBoarding {
         uz,
         rx: uz,
         rz: -ux,
-        // the path's gate point is 3 m above the deck top minus the rope's 0.15: see the lift's own path
         deckY: path[0].y - 3 + 0.15,
         boarders: [],
         go: -1,
@@ -114,7 +106,6 @@ export class LiftBoarding {
     }
   }
 
-  /** People waiting at a chair's loading point sit on the chair that has just reached it. Returns their looks. */
   claim(x: number, y: number, z: number): Look[] | null {
     for (const s of this.stations) {
       if (!s.boarders.length || Math.abs(x - s.lx) > 1.5 || Math.abs(z - s.lz) > 1.5 || Math.abs(y - s.deckY - 3.05) > 1.5) continue;
@@ -148,10 +139,8 @@ export class LiftBoarding {
     const dt = Math.min(0.1, Math.max(0, c.dt));
     const pose = this.pose;
     for (const s of this.stations) {
-      // judged over the whole station from the middle of the gate-to-wheel walk, so people walking in view stay
       const far = unseenR(c, (s.gx + s.lx) / 2, s.deckY, (s.gz + s.lz) / 2, 230, Math.hypot(s.lx - s.gx, s.lz - s.gz) / 2 + 3);
       if (far) {
-        // nobody stands about at a station nobody is looking at
         s.boarders.length = 0;
         s.go = -1;
         s.groups = 0;
@@ -169,7 +158,6 @@ export class LiftBoarding {
         if (moving) walkPose(pose, c.time * 5.2 + b.seed, WALK / (b.look.scale || 1));
         else {
           idlePose(pose, c.time, b.board ? 2 : 3, b.seed);
-          // looking back for the chair that is coming round the wheel
           if (b.phase === Waiting) pose.headYaw = 0.7;
         }
         if (b.board) boardOnShoulder(pose);
@@ -177,11 +165,9 @@ export class LiftBoarding {
         c.batch.add(b.x, b.y, b.z, b.yaw + (b.board && !moving ? 0.9 : 0), pose, b.look, lod);
         this.drawn++;
       }
-      // a group that has gone off on a chair frees the lane for the next one
       let any = false;
       for (const b of s.boarders) if (b.group === s.go) any = true;
       if (!any) s.go = -1;
-      // at most two groups are about at once (one at the loading point, one held at the gate)
       let first = -1,
         second = false;
       for (const b of s.boarders) {
@@ -217,7 +203,6 @@ export class LiftBoarding {
     }
   }
 
-  /** Terrain out in the queue, the deck's height from three metres before the gate on. */
   private groundY(s: Station, x: number, z: number): number {
     const before = (s.gx - x) * s.ux + (s.gz - z) * s.uz;
     if (before <= 0) return s.deckY;
@@ -225,12 +210,10 @@ export class LiftBoarding {
     return before >= 3 ? g : s.deckY + (g - s.deckY) * (before / 3);
   }
 
-  /** Moves a boarder one step along gate then slot. True while they are on the move. */
   private walk(s: Station, b: Boarder, dt: number): boolean {
     if (b.phase === Waiting || b.phase === AtGate) return false;
     const lat = chairSeatOffset(b.slot, b.size);
     const toGate = b.phase === ToGate;
-    // a lane each through the gate, then the seat's own place at the loading point
     const tx = (toGate ? s.gx : s.lx) + s.rx * (toGate ? lat * 0.8 : lat),
       tz = (toGate ? s.gz : s.lz) + s.rz * (toGate ? lat * 0.8 : lat);
     const dx = tx - b.x,

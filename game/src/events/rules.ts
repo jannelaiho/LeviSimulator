@@ -35,7 +35,6 @@ export interface HappState {
   ach: string[];
   bet?: { id: string; deer: number; amount: number } | null;
   vote?: { id: string; pick: number } | null;
-  /** slalom run in progress (t = seconds) */
   run?: { id: string; t: number; next: number; missed: number; still: number } | null;
   best?: { id: string; t: number; paid: boolean } | null;
   dares?: { id: string; n: number; cd: number } | null;
@@ -196,7 +195,6 @@ export function entourageAt(P: Places, h: Happening, now: number, i: number, out
   return barMember(P.barWalk, ENTOURAGE, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start) - lag, i, out);
 }
 
-/** Reindeer i of the herd: strolls the main road past the bus stop, the leader first, strays swaying either side. */
 export function herdAt(P: Places, h: Happening, now: number, i: number, out: number[]): number[] {
   const t = clamp((now - h.start) / (h.end - h.start), 0, 1);
   const s = P.bus.stop - HERD_REACH + 2 * HERD_REACH * t - i * 3.5;
@@ -250,7 +248,6 @@ export class Rules {
   private lastNow = -1;
 
   sledIn = { f: 0, r: 0 };
-  /** wall clock in seconds (derby heats are synced on it, like the arena band's setlist) */
   clock: () => number = () => Date.now() / 1000;
 
   starAt: (h: Happening, out: number[]) => number = () => STAR_FAR;

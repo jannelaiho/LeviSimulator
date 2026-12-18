@@ -28,14 +28,12 @@ export interface PoliceOrders {
   active: boolean;
   stars: number;
   phase: "none" | "chase" | "search" | "lost";
-  /** seconds since the poliisi last saw the player */
   unseen: number;
   lx: number;
   lz: number;
   door: { x: number; z: number } | null;
   driving: boolean;
   playerDown: boolean;
-  /** 0..1 */
   drunk: number;
   handoff: { x: number; z: number; yaw: number } | null;
   talk?: boolean;
@@ -43,7 +41,6 @@ export interface PoliceOrders {
   stop?: { stage: "walk" | "talk" | "back"; t: number; walk: number; cx: number; cz: number; cyaw: number; impound: boolean; drunk: boolean } | null;
   dvan?: { x: number; z: number; yaw: number; phase: string } | null;
   seeing?: boolean;
-  /** view range (m) for spotting the player */
   seeR?: number;
   gen?: number;
   pts?: number[];
@@ -76,18 +73,14 @@ interface Officer extends Body {
   navGZ?: number;
   stuckT?: number;
   ghostT?: number;
-  /** grabbing the player: seconds held (undefined = not grabbing). The arrest fires after GRAB_HOLD. */
   grabT?: number;
   closeD?: number;
   blockT?: number;
-  /** wall-following detour: seconds left and side (-1 / 1) */
   detT?: number;
   detDir?: number;
-  /** door point to step out to (exit); seconds to wait before stepping out */
   ex?: number;
   ez?: number;
   delay?: number;
-  /** catching breath (winded): seconds left; puffed = already gave up once this pursuit */
   windT?: number;
   puffed?: boolean;
   hold?: "hold" | "reach" | null;
@@ -114,14 +107,11 @@ interface Officer extends Body {
 
 export const POLICE_BLIPS: { x: number; z: number; car: boolean }[] = [];
 
-/** the van as a push-out box: half width, front, back (m) */
 const VAN_BOX: [number, number, number] = [1.0, 2.5, 2.5];
 const RUN = 4.6;
-/** seconds of the booking talk (sim/brawl.ts BUST_TALK) */
 const BUST_TALK_S = 5;
 const SEE_R = 120;
 const MAX_VANS = 2;
-/** grab: start within GRAB_R (after TOUCH_T in touch range), hold for GRAB_HOLD s, the player slips free past FREE_R */
 const GRAB_R = 1.2;
 const TOUCH_T = 0.9;
 const GRAB_HOLD = 1.6;
@@ -252,7 +242,6 @@ export class PoliceForce {
   private stopCop: Officer | null = null;
   private stopVan: Van | null = null;
   private stopSaid = 0;
-  /** seconds spent failing to find an out-of-sight spawn point */
   private spawnFail = 0;
   onWitness: ((x: number, z: number) => void) | null = null;
   private witnessT = 2;
@@ -540,7 +529,6 @@ export class PoliceForce {
           sz = p[i * 2 + 1],
           sy = this.world.heightAt(sx, sz);
         const dc = Math.hypot(sx - cam.x, sz - cam.z);
-        // out of sight now and over the next seconds of camera travel, >= 60 m from the camera; after ~8 s
         let pen = 0;
         if (!anyway) {
           if (!spawnHidden(cx, sx, sy, sz, 380, 60)) continue;

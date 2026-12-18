@@ -16,7 +16,6 @@ import { attach, dijkstra, roadGraph, trace } from "./busRoute";
 import { Path } from "./path";
 
 const LAT = 0.6;
-/** metres over which a member walks from the ring into the file (and back at the next bar) */
 const EASE = 3;
 const BODY = 0.45;
 const STOP_CLEAR = EASE + LAT + BODY;
@@ -27,7 +26,6 @@ export interface Troupe {
   dwell: number;
   /** walking pace, metres per game minute (the troupe() argument is metres per real second) */
   pace: number;
-  /** metres behind the leader in the file */
   back: Float64Array;
   side: Int8Array;
   ang: Float64Array;
@@ -167,7 +165,6 @@ export function barWalk(w: World, route: Pt[], doors: (Pt | null)[] = []): BarWa
     left.push(l);
     right.push(r);
   }
-  // a door counts if the way out of it to the stop is clear (past the first half metre, which is the doorway)
   const exits = stops.map((st, i) => {
     const d = doors[i];
     if (!d) return null;
@@ -180,12 +177,10 @@ export function barWalk(w: World, route: Pt[], doors: (Pt | null)[] = []): BarWa
 }
 
 interface ExitPlan {
-  /** per member: metres the first one out has walked when this one steps out */
   lead: Float32Array;
   way: Path[];
   time: number;
 }
-/** metres between one and the next coming out of a door */
 const EXIT_GAP = 0.9;
 const SPOT_CLEAR = 0.9;
 const plans = new WeakMap<BarWalk, Map<Troupe, (ExitPlan | null)[]>>();
@@ -214,7 +209,6 @@ function planExit(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
       for (let j = 0; j <= n; j++) {
         const x = a[0] + ((b[0] - a[0]) * j) / n,
           z = a[1] + ((b[1] - a[1]) * j) / n;
-        // the doorway itself is in the wall: walls count from half a metre out
         if (Math.hypot(x - door[0], z - door[1]) > 0.5 && walls.blocked(x, z, BODY) >= 0) return false;
         for (const q of taken) if (Math.hypot(x - q[0], z - q[1]) < SPOT_CLEAR) return false;
       }
@@ -226,7 +220,6 @@ function planExit(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
     for (let s = 1; s < pts.length; s++) l += Math.hypot(pts[s][0] - pts[s - 1][0], pts[s][1] - pts[s - 1][1]);
     return l;
   };
-  // metres walked by the first one out when the last so far is in its place
   let done = 0;
   for (let r = 0; r < order.length; r++) {
     const i = order[r];
@@ -390,7 +383,6 @@ export function barMember(B: BarWalk, T: Troupe, first: number, t: number, i: nu
   }
   const ease = Math.min(EASE, L / 2);
   if (s >= ease && s <= L - ease) return fileAt(B, leg, s, T.side[i], out);
-  // between the ring and the file: a straight line from the ring spot to the file place `ease` metres along, or back
   const out0 = s < ease;
   fileAt(B, leg, out0 ? ease : L - ease, T.side[i], fa);
   const k = out0 ? s / ease : (L - s) / ease;

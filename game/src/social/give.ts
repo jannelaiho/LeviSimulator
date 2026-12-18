@@ -78,7 +78,6 @@ export function giveables(s: SimState, money = true): GiveItem[] {
   return out;
 }
 
-/** Could s take it (hands free for a drink, money cap)? null = yes, else the reason. */
 export function canHold(s: SimState, it: GiveItem): string | null {
   if (it.kind === "drink") return s.carry?.hand && s.carry.hand.sips > 0 ? "Your hands are full: finish or put down your drink first." : null;
   if (it.kind === "eur")
@@ -154,7 +153,6 @@ export interface GiveNetHooks {
   toast(text: string, kind?: "info" | "good" | "bad"): void;
   cigOut?(nick: string): void;
   cigIn?(nick: string): void;
-  /** seconds (tests may drive it) */
   now?(): number;
 }
 

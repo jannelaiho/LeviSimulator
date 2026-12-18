@@ -1,4 +1,3 @@
-/** Pure pose helpers for carrying snow equipment and animating it between shoulders and feet. */
 import type { Pose } from "./rig";
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);

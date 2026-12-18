@@ -37,7 +37,6 @@ import { TIME_SCALE } from "../sim/state";
 type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 const CAP = [34, 8, 4, 10, 2, 6, 2];
 const MAX_VEHICLES = 36;
-/** shared fleet cars drawn at once by type: one traffic bus and one plow near the player, as the unshared traffic */
 const DRAWN_CAP = [34, 8, 1, 10, 1, 6, 2];
 const MAX_GROOMERS = 5;
 /** seed of the shared traffic fleet: the same on every client */
@@ -258,7 +257,6 @@ interface Vehicle extends Body, NpcTrafficCar {
   wreck?: NpcWreck | null;
   /** the shared fleet slot this car draws (its cursor is the slot's), or -1 (unset: never part of the fleet) */
   slot?: number;
-  /** the car's own cursor, used when it draws no slot */
   own?: Cursor;
 }
 function isNpcVehicle(car: NpcTrafficCar): car is Vehicle {
@@ -271,7 +269,6 @@ export interface NpcWreck {
   spin: number;
   hold: number;
   towed: boolean;
-  /** 0..1 how bent it is (render tilts it a little) */
   dmg: number;
 }
 
@@ -362,9 +359,7 @@ export class Vehicles {
   clock: (() => number) | null = null;
   /** game time (minutes) at fleet clock t0, the same on every client; null = from the local world time */
   gameAt: ((t0: number) => number) | null = null;
-  /** x, z pairs of other players on or near the road: traffic brakes for them as for the local player */
   readonly others: number[] = [];
-  /** x, z pairs of things lying on the road (the fallen tree, owned by that one feature): traffic and the tour coach stop short of them */
   readonly fixed: number[] = [];
   private fleet: Fleet | null = null;
   private fleetT = 0;
@@ -378,12 +373,10 @@ export class Vehicles {
     speed: (t0) => trafficSpeedAt(this.gameAt ? this.gameAt(t0) : wx.now - (this.fleetT - t0) * TIME_SCALE),
   };
 
-  /** Set every fleet trip up again from the clock now (it switched to the server's, or the world time jumped). */
   restartFleet(): void {
     this.fleet?.restart();
   }
 
-  /** Stop drawing the shared fleet: its cars drive on unshared and the fleet is dropped. */
   dropFleet(): void {
     for (const v of this.list) this.detach(v);
     this.fleet = null;
@@ -832,7 +825,6 @@ export class Vehicles {
       const cur = net.cursorAt(s, r);
       net.sample(cur, tmp);
       const d = Math.hypot(tmp[0] - c.px, tmp[1] - c.pz);
-      // out of sight now and over the next few seconds of camera travel: no car on the road ahead out of nowhere
       if (d > SPAWN_R || (!initial && (d < 150 || !spawnHidden(c, tmp[0], this.world.heightAt(tmp[0], tmp[1]), tmp[1], 600, 150)))) continue;
       const su = r.next();
       const style = type === 0 ? STYLE_SPAWN.findIndex((q) => su < q) : undefined;
@@ -899,7 +891,6 @@ export class Vehicles {
     }
   }
 
-  /** One frame of a traffic car on the road: brake for what is ahead (cap = top speed now), follow the lane. */
   private drive(v: Vehicle, c: Ctx, d: number, cap: number): void {
     const dt = c.dt;
     const obs = c.obstacles;
@@ -989,7 +980,6 @@ export class Vehicles {
       }
       const d = Math.hypot(v.x - c.px, v.z - c.pz);
       if (v.slot! >= 0) {
-        // far cars give their place in the pool to the ones coming near (the busiest roads have more slots in reach than cars to draw)
         if (d > DESPAWN_R || (d > SPAWN_R && unseen(c, v.x, v.y, v.z, 600))) {
           f.slots[v.slot!].held = false;
           this.detach(v);
@@ -1046,7 +1036,6 @@ export class Vehicles {
     }
   }
 
-  /** Start drawing fleet slot sl with car v: its type, look and place all come from the slot's trip. */
   private adopt(v: Vehicle, sl: Slot): void {
     v.type = sl.type as VType;
     v.style = v.type === 0 ? STYLE_SPAWN.findIndex((q) => sl.look < q) : undefined;
@@ -1065,7 +1054,6 @@ export class Vehicles {
     this.putOn(v, sl);
   }
 
-  /** Put v at its slot's cursor, in its lane, facing along the road. */
   private putOn(v: Vehicle, sl: Slot): void {
     this.fleet!.place(sl);
     const lane = this.lane(v);
@@ -1075,7 +1063,6 @@ export class Vehicles {
     v.yaw = Math.atan2(-sl.dx, -sl.dz);
   }
 
-  /** Stop v drawing its fleet slot; it keeps driving on its own copy of the cursor. */
   private detach(v: Vehicle): void {
     if (!(v.slot! >= 0) || !v.own) return;
     const c = v.cur;
@@ -1087,7 +1074,6 @@ export class Vehicles {
     v.slot = -1;
   }
 
-  /** debug / tests: the fleet cars drawn here (slot, trip, type, paint, place) */
   sharedCars(): { slot: number; trip: number; type: number; color: string; x: number; z: number; v: number; lag: number }[] {
     const f = this.fleet;
     if (!f) return [];
@@ -1104,7 +1090,6 @@ export class Vehicles {
     return v.slot! >= 0 ? v.slot! : 1e6 + this.list.indexOf(v);
   }
 
-  /** Paint and driver for a new car, drawn from r in a fixed order. */
   private dress(v: Vehicle, r: Rng): void {
     v.color =
       v.type === 1

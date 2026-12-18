@@ -54,7 +54,6 @@ export default defineFeature("social", {
       toast: (text, kind = "info") => ctx.toast(text, kind),
       choice,
     });
-    // runs just before the phone updates: the list sees the phone as open for one extra frame when it closes itself
     ctx.onFrame("afterVehicles", (f) => {
       social.update(f.dt, f.state, f.playing, f.paused || choice.isOpen || phone.isOpen);
       extras.update(f.dt, f.state, f.paused || !f.playing);

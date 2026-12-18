@@ -5,16 +5,11 @@
 import { hash01 } from "../npc/rng";
 
 export const SANTA_COUNT = 4;
-/** how close the player stands to accuse a Santa */
 export const REACH_M = 2.8;
-/** a Santa within this range says his line, once */
 export const TALK_M = 6;
 export const CATCH_FEE = 100;
-/** the wallets the impostor lifted from the crowd, handed back with the thanks of their owners */
 export const LOOT_FEE = 40;
-/** wrong guesses that make the impostor slip away unpunished */
 export const MAX_WRONG = 2;
-/** seconds the caught impostor runs before he is out of sight */
 export const FLEE_S = 3.5;
 export const FLEE_SPEED = 7;
 
@@ -65,5 +60,4 @@ export const wrongLine = (n: number): string => WRONG_LINES[n % WRONG_LINES.leng
 export const GIVE_UP_LINE = "The fake Santa grins, tips his hat and walks off with the crowd's wallets. Nobody believes you now.";
 export const caughtLine = (eur: number): string => `🎅 Gotcha! The beard comes off, and so do three wallets. The owners pay €${eur}.`;
 
-/** The payment for catching him: the finder's fee and the wallets' thanks. */
 export const caughtPay = (): number => CATCH_FEE + LOOT_FEE;

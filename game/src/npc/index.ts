@@ -52,9 +52,7 @@ export interface NpcStats {
   skiers: number;
   liftQueue: number;
   liftRiders: number;
-  /** queue members walking through the gate and waiting for a chair */
   liftBoarding: number;
-  /** people who have sat down on a chair from the queue so far */
   liftBoarded: number;
   vehicles: number;
   groomers: number;
@@ -85,14 +83,12 @@ export class NpcSystem {
   readonly puffs: SnowPuffs;
   private batch = new CharacterBatch(CAPACITY, "npc-people");
   private peds: Pedestrians;
-  /** the village walkers (src/npcshare) */
   get walkers(): Pedestrians {
     return this.peds;
   }
   get sitters(): Pedestrians["sit"] {
     return this.peds.sit;
   }
-  /** the piste skiers (src/npcshare) */
   get pisteSkiers(): Skiers {
     return this.skiers;
   }
@@ -124,7 +120,6 @@ export class NpcSystem {
   onArrest: ((x?: number, z?: number) => void) | null = null;
   enabled = true;
   readonly extras: ((c: Ctx) => void)[] = [];
-  /** How far a character standing at a point sinks into the snow, in metres (null: not at all). */
   setSinkAt(fn: ((x: number, y: number, z: number) => number) | null): void {
     this.batch.sinkAt = fn;
   }
@@ -239,7 +234,7 @@ export class NpcSystem {
     c.pz = player.z;
     c.pyaw = player.yaw;
     c.pmode = player.mode;
-    this.bubbles.listener = player; // hearing range is measured from the player
+    this.bubbles.listener = player;
     c.budget = this.budget;
     this.brawl.playerDown = !!player.down;
     camera.updateMatrixWorld();
@@ -314,7 +309,7 @@ export class NpcSystem {
       this.budget = Math.max(0.35, this.budget * 0.8);
       this.slowT = 0;
     } else if (this.fastT > 5 && this.budget < (BUDGET.on ? BUDGET.npc : 1)) {
-      this.budget = Math.min(BUDGET.on ? BUDGET.npc : 1, this.budget * 1.12); // cap
+      this.budget = Math.min(BUDGET.on ? BUDGET.npc : 1, this.budget * 1.12);
       this.fastT = 0;
     }
     LOD.budget = this.budget;
@@ -345,7 +340,6 @@ export class NpcSystem {
     return { body: best, role: best.role, label: ROLE_LABEL[best.role] };
   }
 
-  // still in reach unless another one is clearly closer / more centred (score < 65 %) for SWITCH_S in a row.
   private talkFocus: { b: Body; chal: Body | null; since: number } | null = null;
   private talkScore(b: Body, x: number, z: number, yaw: number): number {
     return Math.hypot(b.x - x, b.z - z) + 1.5 * (1 - aimAt(x, z, yaw, b.x, b.z));
@@ -407,7 +401,6 @@ export class NpcSystem {
     return r;
   }
 
-  /** a police van drawn for the next frame only, with its beacons (src/npcshare) */
   drawVan(x: number, y: number, z: number, yaw: number, pitch: number, color: THREE.Color): void {
     this.vehicles.drawExtra(6, x, y, z, yaw, pitch, color);
   }
@@ -440,7 +433,6 @@ export class NpcSystem {
     return this.police.active;
   }
 
-  /** NPC downhill skiers: hits on the local player (takeHits) and remote players to avoid (remote / remoteN), for src/drive/impacts.ts */
   get skierCol(): Skiers {
     return this.skiers;
   }

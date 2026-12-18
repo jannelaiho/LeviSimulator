@@ -25,7 +25,6 @@ export interface Actor extends Body {
   variant: number;
   /** never a body: a scripted figure that cannot step aside, on a line players ski along (the torchlight descent) */
   soft?: boolean;
-  /** seconds spent walking off after its happening stopped placing it (removed once unseen) */
   leaving?: number;
   lx?: number;
   lz?: number;
@@ -234,7 +233,6 @@ export class Actors {
           crashPose(pose, 0, t, 0);
           break;
         case "hurt": {
-          // on the back, one knee drawn up, one hand on it, the other raised in a weak wave
           crashPose(pose, 0, t, 0);
           const w = Math.sin(t * 2.4 + a.seed);
           pose.shR = 2.6;
@@ -253,7 +251,6 @@ export class Actors {
           break;
         }
         case "kneel":
-          // down on one knee, leaning over a casualty with both hands out
           idlePose(pose, t, 0, a.seed);
           pose.crouch = 0.55;
           pose.hipL = 1.5;
@@ -266,7 +263,6 @@ export class Actors {
           pose.headPitch = 0.35;
           break;
         case "ride":
-          // astride a snowmobile, hands on the bars
           seatedPose(pose, t, a.seed, false);
           pose.crouch = 0.14;
           pose.torsoPitch = 0.28;

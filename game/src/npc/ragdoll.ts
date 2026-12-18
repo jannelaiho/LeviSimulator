@@ -37,11 +37,9 @@ export interface FallInput {
   air: number;
   lieYaw: number;
   back: boolean | null;
-  /** get-up progress 0..1, or < 0 while still falling / lying */
   getUp: number;
   roll: boolean;
   hands?: boolean;
-  /** True only when the fall began on downhill skis; remote clients infer this from existing gear flags. */
   skiFall?: boolean;
   nx?: number;
   ny?: number;
@@ -79,7 +77,6 @@ interface Key {
   u: number;
   pitch: number;
   h: number;
-  /** how much the body follows the slope 0..1 */
   align: number;
   pose: Partial<Record<Num, number>>;
 }
@@ -564,7 +561,6 @@ export class FallAnim {
       const brace = 1 - smooth((this.t - 0.04) / 0.3);
       const impact = this.impactPulse;
       const slide = Math.min(1, this.speed / 7) * lying;
-      // Skis keep a skier's legs together; the hands reach forward before impact, then one arm trails as they slide.
       const braceWeight = brace * (this.phase === "air" ? 0.7 : 1);
       p.shL += (1.15 - p.shL) * braceWeight;
       p.shR += (1.22 - p.shR) * braceWeight;

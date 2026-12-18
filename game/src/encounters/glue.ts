@@ -22,25 +22,19 @@ import { roleName, type Role } from "../npc/talk";
 import { aimAt, focusEAction, PRIORITY, registerAction } from "../player/actions";
 import { COIN_BET, ENCOUNTER_KINDS, type EncounterKind } from "./sim";
 
-/** seconds of walking about the village before the first encounter, and between two */
 const FIRST: [number, number] = [75, 150];
 const GAP: [number, number] = [150, 300];
-/** seconds before trying again when nobody suitable was near */
 const RETRY = 8;
 /** how near a passer-by must be to be picked, and to be answered */
 const PICK_R = 6;
 const ANSWER_R = 7;
-/** an ask left unanswered this long, or the player this far away, ends it */
 const PATIENCE = 14;
 const WALK_OFF = 12;
-/** m/s: the player counts as walking about above this */
 const WALKING = 0.5;
-/** the village: within this many metres of some venue's door */
 const VILLAGE_R = 140;
 
 interface Ask {
   who: Role[];
-  /** hours of the day it can happen: [from, to), wrapping past midnight when from > to */
   hours: [number, number];
   label: string;
   open: (venue: string) => string[];
@@ -97,13 +91,11 @@ export function inHours(h: number, [from, to]: [number, number]): boolean {
 
 export class Encounters {
   cur: Encounter | null = null;
-  /** seconds of eligible village time left before the next try */
   wait = between(FIRST);
   private seenSeq = -1;
   private answered: Body | null = null;
   private readonly v = new THREE.Vector3();
   private readonly places: string[];
-  /** takes the E action away again */
   readonly dispose: () => void;
 
   constructor(private o: EncounterDeps) {
@@ -129,7 +121,6 @@ export class Encounters {
     });
   }
 
-  /** The open ask, if the player can still answer it. */
   asking(s: SimState): Encounter | null {
     const e = this.cur;
     if (!e || s.interior || s.player.mode !== "walk") return null;
@@ -148,7 +139,6 @@ export class Encounters {
     return true;
   }
 
-  /** Whether the player is somewhere an encounter may start: on foot, outdoors, in the village. */
   eligible(s: SimState): boolean {
     const p = s.player;
     if (s.interior || s.blackout || p.mode !== "walk" || p.venueId) return false;
@@ -156,7 +146,6 @@ export class Encounters {
     return false;
   }
 
-  /** Start an encounter now with someone near (debug and tests: any kind, ignoring the hour). */
   force(s: SimState, kind?: EncounterKind): boolean {
     return this.start(s, kind ? [kind] : ENCOUNTER_KINDS, true);
   }

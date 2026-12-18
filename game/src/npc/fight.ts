@@ -42,7 +42,6 @@ export interface AttackResult {
   onDowned?: boolean;
 }
 
-/** How an NPC fights: guard skill 0..1, time stretch, chance of a kick, chance of flailing past you. */
 export function skillOf(b: Body): { guard: number; slow: number; kick: number; miss: number } {
   if (b.kind === "bouncer") return { guard: 0.85, slow: 1, kick: 0.1, miss: 0.05 };
   if (b.kind === "patrol") return { guard: 0.6, slow: 1, kick: 0.1, miss: 0.1 };
@@ -72,7 +71,6 @@ const NRM = new THREE.Vector3();
 const CAND: { b: Body; score: number }[] = [];
 const PROPS: import("../world/props").Knockable[] = [];
 const G = 9.81;
-/** seconds of a knockdown spent getting up */
 const GET_UP = 1.2;
 const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: true, getUp: -1, roll: true, nx: 0, ny: 1, nz: 0 };
 const MISS = ["whiff…", "swoosh!", "*misses*", "air punch!"];
@@ -92,14 +90,12 @@ export class Brawl {
   private heightAt: ((x: number, z: number) => number) | null = null;
   onLand: ((b: Body, final: boolean) => void) | null = null;
   playerDown = false;
-  /** last time any fight happened (seconds, ctx time) */
   lastFight = -1e9;
   attackerVx = 0;
   attackerVz = 0;
   readonly stats = { hits: 0, blocked: 0, wallHits: 0, chain: 0, lastDv: 0, guarded: 0, props: 0, npcSwings: 0, npcKicks: 0 };
   playerSwing: { id: number; move: MoveId; t: number; hitAt: number } | null = null;
   playerGuard = false;
-  /** NPCs pressing the attack this frame (bouncers and patrol not counted) */
   private engaged = 0;
 
   get active(): number {
@@ -209,7 +205,6 @@ export class Brawl {
     if (m === "angry") this.escalate(c, b);
   }
 
-  /** Bystander panic: run away from (x, z) for a few seconds. */
   scare(b: Body, seconds = 5): void {
     if (b.fight || b.react) return;
     this.start(b, "flee", seconds);
@@ -437,7 +432,6 @@ export class Brawl {
     return res;
   }
 
-  /** Put b on the ground sliding with (vx, vz); it lies for `lie` seconds then gets up. */
   private knockDown(c: FightCtx, b: Body, vx: number, vz: number, lie: number): void {
     const was = b.fight?.mode;
     const f = this.start(b, "down", lie + GET_UP);
@@ -597,7 +591,6 @@ export class Brawl {
             mx = f.vx * dt;
             mz = f.vz * dt;
           } else if (!f.engaged && f.swing <= 0) {
-            // waiting for a turn: hold off at the ring and sidestep, now and then the other way
             if (f.circle === undefined || this.rng.chance(dt * 0.25)) f.circle = this.rng.chance(0.5) ? 1 : -1;
             const sp = (3 - (b.drunk ?? 0)) / 3;
             waitVelocity(dx, dz, d, f.circle, WAIT);

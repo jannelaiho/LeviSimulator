@@ -23,7 +23,6 @@ import type { YetiState } from "./rules";
 export const YETI_QID = "yeti";
 export const STATES: readonly YetiState[] = ["wander", "curious", "wave", "leave", "bolt"];
 
-/** What the room knows about the event: where the creature waits, the circle's offset and the rumour's time left. */
 export interface Lair {
   x: number;
   z: number;
@@ -39,22 +38,16 @@ export interface Pose {
   v: number;
 }
 
-/** what the owner resends while the creature waits hidden, and while it is out */
 const BEAT_LURK_S = 4;
 const BEAT_OUT_S = 6;
 const POSE_S = 1;
-/** the pose is sent this often while no other player outdoors is within WATCH_R of the creature */
 const POSE_FAR_S = 5;
 const WATCH_R = 400;
-/** a handover the heir has not answered in HAND_S is called off, and that player is not offered it again for REFUSED_S */
 const HAND_S = 3;
 export const REFUSED_S = 60;
-/** a copy whose owner has said nothing for this long takes the event over */
 export const SILENT_S = 12;
-/** another player takes the creature over once they are this much nearer to it than the owner, and within HEIR_R of it */
 export const HANDOFF_M = 15;
 export const HEIR_R = 200;
-/** how long an owner keeps trying to send "done" when the relay is busy */
 const DONE_TRY_S = 10;
 
 const TAU = Math.PI * 2;
@@ -93,33 +86,22 @@ export function decodePose(d: unknown): { ev: number; pose: Pose } | null {
   return { ev: v[0], pose: { x: v[1] / 100, z: v[2] / 100, yaw: v[3] / 1000, state: STATES[v[4]], v: Math.min(20, Math.max(0, v[5] / 100)) } };
 }
 
-/** The room as the share sees it. */
 export interface ShareIO {
-  /** my player id; 0 while offline */
   self(): number;
-  /** false when the relay is busy or offline: the share tries again next frame */
   send(op: string, data: number[]): boolean;
-  /** that player is still in the room */
   present(id: number): boolean;
   /** nobody else is in the room, so there is nobody to tell */
   alone(): boolean;
 }
 
-/** The creature itself (YetiGlue). */
 export interface ShareHost {
-  /** the event going on here, or null */
   lair(): Lair | null;
-  /** where it is while it is out, null while it waits hidden */
   pose(): Pose | null;
-  /** draw the room's event; `fresh` the first time this event is heard of */
   adopt(l: Lair, fresh: boolean): void;
   show(p: Pose): void;
-  /** the room's event is over (`over`), or lost to another one that replaces it */
   drop(over: boolean): void;
-  /** true: draw a copy of someone else's creature; false: run it here */
   setMirror(on: boolean): void;
   mirroring(): boolean;
-  /** goes up each time a new creature is started here */
   epoch(): number;
 }
 
@@ -132,15 +114,12 @@ export class YetiShare {
   readonly stats = { sent: 0, recv: 0, passes: 0, claims: 0 };
   private heard = 0;
   private beatAt = 0;
-  /** when the pose was last sent */
   private poseAt = Number.NEGATIVE_INFINITY;
   private sentState = "";
   private sentLurk: boolean | null = null;
   private epoch = -1;
-  /** a handover waiting for the heir's first word, and players who did not answer one */
   private handTo = 0;
   private handUntil = 0;
-  /** who handed us the event we own, so their "done" still counts */
   private passedBy = 0;
   private readonly refused = new Map<number, number>();
   private doneEv = 0;
@@ -164,7 +143,6 @@ export class YetiShare {
     if (this.doneEv) {
       if (now > this.doneUntil || this.io.alone() || this.io.send("done", [this.doneEv])) this.doneEv = 0;
     }
-    // the creature was started or cleared here on its own (a debug call): that is a local event again
     if (this.role === "mirror" && !this.host.mirroring()) {
       this.role = "idle";
       this.ev = 0;
@@ -188,7 +166,6 @@ export class YetiShare {
       this.resend();
     }
     if (this.epoch !== this.host.epoch()) {
-      // a new creature replaced the last one here at once (a debug call): the room hears of it as a new event
       this.epoch = this.host.epoch();
       this.ev = 1 + Math.floor(this.rnd() * 9_999_998);
       this.handTo = 0;
@@ -230,7 +207,6 @@ export class YetiShare {
     }
   }
 
-  /** A relayed "yeti" quest message (our own echo included). */
   onMsg(from: number, op: string, data: unknown, now: number): void {
     const self = this.io.self();
     if (from <= 0 || from === self) return;
@@ -240,7 +216,6 @@ export class YetiShare {
       // every copy obeys it, so an owner must too: the player who just handed it to us may have ended it before our
       // first word reached them (they went indoors), or a rival claimant before it heard that we claimed it too
       if (v && v[0] === this.ev && this.role !== "idle") {
-        // an heir tells the room too: a player who heard its first word before the passer's "done" would keep the event
         if (this.role === "owner") this.ended(this.ev, now, true);
         this.end();
       } else if (v && v[0] !== this.ev) this.forget(v[0]);
@@ -277,7 +252,6 @@ export class YetiShare {
         }
         this.host.drop(false);
       } else if (this.role === "mirror" && from > this.owner) return;
-      // its pose cannot be drawn before we know the event; the owner's next "open" comes within seconds
       if (!open) return;
       this.role = "mirror";
       this.ev = ev;
@@ -315,7 +289,6 @@ export class YetiShare {
     this.resend();
   }
 
-  /** The event is over: remember it, and (when `tell`) send "done" until the relay takes it. */
   private ended(ev: number, now: number, tell: boolean): void {
     this.forget(ev);
     if (!tell) return;

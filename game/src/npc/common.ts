@@ -1,4 +1,3 @@
-/** Shared per-frame context for NPC subsystems. */
 import * as THREE from "three";
 import type { World } from "../types";
 import type { CharacterBatch } from "./rig";
@@ -51,17 +50,14 @@ export interface Body {
   fight?: FightState | null;
   friends?: Body[] | null;
   kind?: BodyKind;
-  /** 0..1 */
   drunk?: number;
   x: number;
   y: number;
   z: number;
   r: number;
-  /** height of the head (for speech bubbles), metres above y */
   h: number;
   role: Role | null;
   onTalk?: (px: number, pz: number) => void;
-  /** after onTalk: keep standing there, facing the player, for at least this many more seconds */
   holdTalk?: (seconds: number) => void;
   /** pushable bodies yield to the player (pedestrians), static ones don't move */
   /**
@@ -81,7 +77,6 @@ export interface Ctx {
   world: World;
   rng: Rng;
   batch: CharacterBatch;
-  /** seconds since start (render clock) */
   time: number;
   dt: number;
   hour: number;
@@ -121,7 +116,6 @@ export function lodFor(c: Ctx, x: number, y: number, z: number, far = 380): numb
 const sph2 = new THREE.Sphere();
 export { unseen } from "./sight";
 
-/** seconds of camera travel spawnHidden looks ahead (a car at 80 km/h covers ~90 m) */
 export const SPAWN_LOOKAHEAD = 4;
 /**
  * Spawn test: unseen() now AND from where the camera will be over the next SPAWN_LOOKAHEAD seconds
@@ -152,7 +146,6 @@ export function unseenR(c: Ctx, x: number, y: number, z: number, far = 380, r = 
   return !c.frustum.intersectsSphere(sph2);
 }
 
-/** Daylight-independent crowd level by game hour (0..1). */
 export function streetLife(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
   if (h < 3) return 0.55;

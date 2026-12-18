@@ -249,7 +249,6 @@ export function busDrive(roads: RoadData[], village: { x: number; z: number }): 
 
 export interface WalkRoute {
   pts: Pt[];
-  /** metres */
   length: number;
 }
 

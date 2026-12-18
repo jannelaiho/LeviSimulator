@@ -1,4 +1,3 @@
-/** Brawl sounds, routed through the shared audio engine so mute / volume settings apply. */
 import { audio } from "../audio";
 
 const MAP = { hit: "punch", big: "thump", whoosh: "whoosh", boing: "thump" } as const;

@@ -1,4 +1,3 @@
-/** Random outfits for NPCs. Winter-resort palette: bright ski jackets, dark parkas, black pants. */
 import * as THREE from "three";
 import { FEAT, type Look } from "./rig";
 import type { Rng } from "./rng";

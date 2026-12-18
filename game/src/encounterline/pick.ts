@@ -7,7 +7,6 @@ export interface Pickable {
   left: number;
 }
 
-/** The nearest one with a place; one with no place only if nothing has one. Returns its index, or -1. */
 export function pickNearest(list: readonly Pickable[], n: number, px: number, pz: number): number {
   let best = -1;
   let bd = Infinity;

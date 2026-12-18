@@ -51,10 +51,8 @@ import type { SimState } from "../sim";
 import type { World } from "../types";
 import { fightFlags, lookFromWire, lookToWire } from "./wire";
 
-/** seconds between pose messages, and between "I share" heartbeats when there is nothing to send */
 const SEND_S = 0.2;
 const BEAT_S = 4;
-/** a sharer not heard from for this long no longer keeps any area */
 const HEARD_MS = 12_000;
 /**
  * metres: fights I send, officers I send, moose I send, the area around a lower-id sharer that I cede to them.
@@ -65,20 +63,14 @@ const FIGHT_R = 30;
 const POLICE_R = 60;
 const MOOSE_R = 140;
 const CEDE_R = 90;
-/** metres: vans I send; the keeper's crowd area; walkers are sent only this near a player who cedes to me */
 const VAN_R = 140;
 const CROWD_R = 70;
 const CROWD_SEE = 90;
-/** metres: skiers go fast and spawn far off, so their area is wider; the same kind of keeper and taker as the crowd */
 const SKI_R = 120;
 const SKI_SEE = 160;
-/** seconds a skier copy may go without a pose: skiers move too fast to leave standing */
 const SKI_STALE_S = 4;
-/** seconds a skier copy coasts on along its last heading and speed (slowing) when its poses stop, before it holds still */
 const SKI_COAST_S = 3;
-/** seconds a sender counts as able to send skiers after one of its messages carried one */
 const SKI_SENDER_S = 120;
-/** seconds between poses of one walker (they walk steadily, so half the rate of a fight lets twice as many through) */
 const CROWD_S = 0.4;
 /** seconds I keep sending an NPC after it stops qualifying, so the copies see it walk off instead of freezing */
 const LINGER_S = 8;
@@ -86,11 +78,9 @@ const LINGER_S = 8;
 const LOOK_EVERY_S = 3;
 const LOOKS_PER_MSG = 2;
 const LOOKS_PER_CROWD_MSG = 6;
-/** seconds without a pose before an unseen copy goes, before a copy in view goes, and before an owned slot is forgotten */
 const STALE_S = 1.5;
 const VIEW_S = 5;
 const GONE_S = 30;
-/** seconds a van copy may stay in view without news; seconds I ignore an owner's walker after taking it */
 const VAN_VIEW_S = 300;
 const TAKEN_S = 3;
 /**
@@ -105,15 +95,10 @@ const HAND_S = 0.8;
  */
 const MEET_R = 3.4;
 const MEET_FACING = 0.1;
-/** seconds a walker I handed over, or took, cannot be walked up to and taken (two players beside it would trade it) */
 const MEET_COOL_S = 15;
-/** metres: a take entry names a walker at most this far from where its owner has it */
 const TAKE_R = 6;
-/** metres from the camera beyond which a new walker copy may appear in view */
 const POP_R = 60;
-/** copies of people drawn at once */
 const MIRROR_CAP = 64;
-/** remote-player ids of copies start here, far above any room's player ids */
 const MIRROR_ID0 = 1_000_000;
 const WALK = MODES.indexOf("walk");
 const SKI = MODES.indexOf("ski");
@@ -126,14 +111,11 @@ interface Owned {
   lookT: number;
   x: number;
   z: number;
-  /** seconds since the last pose went out */
   t: number;
   seen: boolean;
-  /** seconds since it last qualified on its own (fighting, chasing, near) */
   idle: number;
   kind: number;
   look: Look | null;
-  /** a walker I took over from another player: sent while it is near me (seconds since, or -1) */
   held: number;
 }
 
@@ -142,22 +124,17 @@ interface Pick {
   look: Look | null;
   kind: number;
   d: number;
-  /** van state, officer still riding: what the entry's flags need besides the body */
   code: number;
 }
 
 interface Copy {
   r: RemotePlayer;
-  /** seconds since its last pose */
   age: number;
   kind: number;
   owner: number;
   slot: number;
-  /** a walker copy stands in the crowd as this body, so my punches, snowballs and car find it */
   proxy: Body | null;
-  /** a skier copy's last pose (x, y, z, yaw, speed), for coasting on when the poses stop */
   last: number[] | null;
-  /** server time (ms) of that pose, and seconds since a coast sample was pushed */
   lastMs: number;
   coastT: number;
 }
@@ -167,7 +144,6 @@ interface VanCopy {
   y: number;
   z: number;
   yaw: number;
-  /** last pose: position, heading, speed (m/s) and server time (ms) */
   sx: number;
   sz: number;
   syaw: number;
@@ -196,11 +172,8 @@ export class NpcShare {
   private heard = new Map<number, number>();
   /** when each sender last sent a skier: an older client keeps an area but sends none, so it must not be ceded to */
   private skiSenders = new Map<number, number>();
-  /** x, z of each lower-id sharer heard lately and outdoors, refreshed every SEND_S (ceded() runs every frame) */
   private keepers: number[] = [];
-  /** the keepers that also send skiers */
   private skiKeepers: number[] = [];
-  /** x, z of each higher-id sharer heard lately and outdoors near me: the players I show my crowd to */
   private takers: number[] = [];
   private keepT = 0;
   private self = 0;
@@ -208,24 +181,17 @@ export class NpcShare {
   private mooseN = 0;
   private copies = new Map<number, Copy>();
   private vans = new Map<number, VanCopy>();
-  /** owner-slot keys of walkers I took over, and when: the owner's last poses of them are still on the way */
   private taken = new Map<number, number>();
-  /** take entries for the next message */
   private takes: number[][] = [];
-  /** walkers I hand over shortly, and when */
   private handing = new Map<Body, number>();
-  /** copy keys of walkers that changed hands lately, and when: walking up to them does not take them */
   private cool = new Map<number, number>();
   private batch = new CharacterBatch(MIRROR_CAP, "npc-copies");
   private root = new THREE.Group();
   private sight: Sight = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
   private pm = new THREE.Matrix4();
   private time = 0;
-  /** I am inside: copies are not drawn, and none stands in the crowd */
   private hidden = false;
-  /** the player whose message is being read */
   private lastFrom = 0;
-  /** what was sent and drawn, for tests */
   readonly stats = { sent: 0, entries: 0, heard: 0, copies: 0, moose: 0, walkers: 0, vans: 0, took: 0, given: 0, adopted: 0 };
 
   constructor(private d: ShareDeps) {
@@ -238,18 +204,15 @@ export class NpcShare {
     d.npcs.extras.push(this.pushProxies);
   }
 
-  /** the server and this client both relay NPC poses */
   get on(): boolean {
     const n = this.d.net;
     return n.client.isOnline && !n.client.watch && (n.serverFx & FX_NPCS) !== 0;
   }
 
-  /** the server also takes the crowd, the vans and the bigger messages */
   get crowdOn(): boolean {
     return this.on && (this.d.net.serverFx & FX_CROWD) !== 0;
   }
 
-  /** the server also takes bears */
   get bearsOn(): boolean {
     return this.on && (this.d.net.serverFx & FX_BEARS) !== 0;
   }
@@ -259,7 +222,6 @@ export class NpcShare {
     return near(this.keepers, x, z, CEDE_R);
   }
 
-  /** the server also takes skiers */
   get skiersOn(): boolean {
     return this.crowdOn && (this.d.net.serverFx & FX_SKIERS) !== 0;
   }
@@ -298,7 +260,6 @@ export class NpcShare {
     }
   }
 
-  /** a new connection (another room, a reconnect): what this one heard and sent means nothing there */
   private reset(): void {
     this.heard.clear();
     this.skiSenders.clear();
@@ -319,7 +280,6 @@ export class NpcShare {
     cam.getWorldPosition(this.sight.cam);
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     this.sight.frustum.setFromProjectionMatrix(this.pm);
-    // a new connection (another room, a reconnect) usually gets the same low id back: reset on the way down too
     if (this.self !== this.d.net.selfId || this.wasOn !== this.on) {
       this.self = this.d.net.selfId;
       this.wasOn = this.on;
@@ -392,17 +352,14 @@ export class NpcShare {
         },
         (b, look, busy) => {
           const d = Math.hypot(b.x - px, b.z - pz);
-          // without the vans, an officer walking to or from one would only puzzle the others
           if (d < POLICE_R && (busy || crowd)) this.pick(b, look, NPC_KIND.officer, busy ? d : 500 + d);
         },
       );
       for (const m of this.d.npcs.moose.list) {
         if (!m.active) continue;
         const d = Math.hypot(m.x - px, m.z - pz);
-        // a moose busy with me jumps the queue; an idle one only when I keep its area
         if (d < MOOSE_R && (mooseEngaged(m) || !this.ceded(m.x, m.z))) this.pick(m, null, NPC_KIND.moose, mooseEngaged(m) ? d * 0.2 : d + 1000);
       }
-      // a bear is spawned near the one player it meets, so whoever has it streams it
       if (this.bearsOn) {
         for (const b of this.d.npcs.bears.list) {
           if (!b.active) continue;
@@ -410,7 +367,6 @@ export class NpcShare {
           if (d < MOOSE_R) this.pick(b, null, NPC_KIND.bear, d * 0.5);
         }
       }
-      // walkers I took over stay mine while near me: a person at first (its copy replaces the owner's in view)
       for (const [b, o] of this.owned) {
         if (o.held < 0 || b.fight) continue;
         const d = Math.hypot(b.x - px, b.z - pz);
@@ -421,7 +377,6 @@ export class NpcShare {
         this.pickWalkers(px, pz);
         if (this.skiersOn) this.pickSkiers(px, pz);
       }
-      // ones that stopped qualifying a moment ago go on a while, after everything that qualifies now
       for (const [b, o] of this.owned) {
         // a pooled villager that left was handed to someone else: never send it under the old slot
         if (
@@ -432,9 +387,7 @@ export class NpcShare {
           (b as { active?: boolean }).active === false
         )
           continue;
-        // a walker that left my crowd area becomes the receiver's own when I stop sending it
         if (o.kind === NPC_KIND.walker || o.kind === NPC_KIND.skier) continue;
-        // an officer back in the van rides along with it: not a walker to draw
         const mode = (b as { mode?: unknown }).mode;
         if (o.kind === NPC_KIND.officer && (mode === "ride" || mode === "board")) continue;
         const d = Math.hypot(b.x - px, b.z - pz);
@@ -442,7 +395,6 @@ export class NpcShare {
       }
     }
     const max = crowd ? NPC_ENTRIES_MAX : NPC_ENTRIES;
-    // takes go first; more than fit wait for the next message
     const took = Math.min(max, this.takes.length);
     const cap = max - took;
     if (this.picks.length > cap) this.picks.sort((a, b) => a.d - b.d);
@@ -478,8 +430,6 @@ export class NpcShare {
       msg.push(e);
       if (p.kind === NPC_KIND.walker) this.stats.walkers++;
     }
-    // one that drops out of the message may be new to a receiver when it comes back: send its look again then
-    // (a walker sent every other message keeps its look: its copy lives through the gap)
     for (const o of this.owned.values()) if (!o.seen && (o.kind !== NPC_KIND.walker || o.t > CROWD_S * 2)) o.lookT = Infinity;
     if (n + took === 0 && this.beatT < BEAT_S) return;
     this.beatT = 0;
@@ -489,7 +439,6 @@ export class NpcShare {
     }
   }
 
-  /** my walkers inside my crowd area, nearest a player who cedes it to me first, each at most every CROWD_S */
   private pickWalkers(px: number, pz: number): void {
     const t = this.takers;
     this.d.npcs.walkers.shareable((p) => {
@@ -507,12 +456,10 @@ export class NpcShare {
     });
   }
 
-  /** my piste skiers inside my area, nearest a player who cedes it to me first, each at most every CROWD_S */
   private pickSkiers(px: number, pz: number): void {
     const t = this.takers;
     this.d.npcs.pisteSkiers.shareable((sk) => {
       if (Math.hypot(sk.x - px, sk.z - pz) > SKI_R || this.skiCeded(sk.x, sk.z)) return;
-      // every taker in the list is shown the whole area it cedes to me; the nearest only orders the entries
       let d = Infinity;
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - sk.x, t[i + 1] - sk.z));
       if (d > SKI_R + SKI_SEE) return;
@@ -566,7 +513,6 @@ export class NpcShare {
     return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(sp)), fightFlags(b.fight) | F.grounded];
   }
 
-  /** an "L" message: ["L", ownerId, serverMs, entry, …] */
   onWire(m: unknown[]): void {
     if (!this.on) return;
     const id = m[1],
@@ -618,7 +564,6 @@ export class NpcShare {
       const look = lookFromWire(e, NPC_HEAD_LEN);
       if (!c) {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
-        // a walker appears only where nobody is looking (a fight, an officer: they come with their reason)
         if (
           (kind === NPC_KIND.walker || kind === NPC_KIND.skier) &&
           !unseen(this.sight, e[2] / 100, e[3] / 100, e[4] / 100) &&
@@ -646,15 +591,12 @@ export class NpcShare {
     }
   }
 
-  /** a take entry [ownerSlot, take, x, y, z, yaw, newSlot, ownerId]: a player took over that walker */
   private onTake(e: number[]): void {
     const owner = e[7],
       slot = e[0] & 255;
     if (owner === this.d.net.selfId) {
       for (const [b, o] of this.owned) {
         if (o.slot !== slot || (o.kind !== NPC_KIND.walker && o.held < 0)) continue;
-        // mine is in a fight with me or following me: that one stays mine (the taker's copy is a rare double);
-        // and only the walker where the taker has it, so nobody can make my crowd vanish by naming slots
         if (b.fight || (b as Ped).soc || Math.hypot(b.x - e[2] / 100, b.z - e[4] / 100) > TAKE_R) return;
         this.owned.delete(b);
         this.handing.set(b, this.time);
@@ -664,7 +606,6 @@ export class NpcShare {
       }
       return;
     }
-    // a third player: the taker's own pose of it arrives in the same message
     const key = owner * 256 + slot;
     const c = this.copies.get(key);
     if (c) this.dropCopy(key, c);
@@ -677,7 +618,6 @@ export class NpcShare {
       z = e[4] / 100,
       yaw = wireToYaw(e[5]);
     if (!v) {
-      // like any vehicle, it turns up out of sight or far off
       if (!unseen(this.sight, x, e[3] / 100, z) && Math.hypot(x - this.sight.cam.x, z - this.sight.cam.z) < POP_R) return;
       v = { x, y: e[3] / 100, z, yaw, sx: x, sz: z, syaw: yaw, sv: 0, st: ms, age: 0, fresh: true };
       this.vans.set(key, v);
@@ -700,7 +640,6 @@ export class NpcShare {
         this.vans.delete(key);
         continue;
       }
-      // where the last pose says it is now (it drives on along its heading for a moment), eased into
       const ahead = Math.max(0, Math.min(1.5, (now - v.st) / 1000)) * v.sv;
       const tx = v.sx - Math.sin(v.syaw) * ahead,
         tz = v.sz - Math.cos(v.syaw) * ahead;
@@ -720,13 +659,11 @@ export class NpcShare {
     this.stats.vans = n;
   }
 
-  /** an officer whose stream stopped beside a van got in */
   private byVan(x: number, z: number): boolean {
     for (const v of this.vans.values()) if (Math.hypot(v.x - x, v.z - z) < 4) return true;
     return false;
   }
 
-  /** a skier whose poses stopped (its keeper left, it fell, it left the area) glides on and slows, then holds */
   private coast(c: Copy, now: number): void {
     const l = c.last as number[];
     const t = Math.min(c.age, SKI_COAST_S);
@@ -747,7 +684,6 @@ export class NpcShare {
       0,
       "",
     ];
-    // in the sender's clock, where its next pose would have been: a real pose after the gap then lands after it
     c.r.push(sampleFrom(c.lastMs + c.age * 1000, ws), now);
   }
 
@@ -766,13 +702,11 @@ export class NpcShare {
         !unseen(this.sight, s.x, s.y, s.z) &&
         this.near(s.x, s.z, POLICE_R)
       ) {
-        // its owner stopped sending it, here in my view: it walks on as mine
         if (this.takeOver(c)) {
           this.stats.adopted++;
           continue;
         }
       }
-      // walking up to another player's walker, facing it, makes it mine: talking, inviting and bumping then work on it
       if (c.kind === NPC_KIND.walker && s && !hidden && this.meets(s.x, s.z)) {
         const t = this.cool.get(key);
         if ((t === undefined || this.time - t > MEET_COOL_S) && this.takeOver(c)) continue;
@@ -821,7 +755,6 @@ export class NpcShare {
     this.copies.delete(key);
   }
 
-  /** each walker copy stands in the crowd as a body (src/npc pushes these into its list every frame) */
   private readonly pushProxies = (ctx: { bodies: Body[] }): void => {
     if (!this.copies.size || this.hidden) return;
     for (const c of this.copies.values()) {
@@ -833,7 +766,6 @@ export class NpcShare {
       p.z = s.z;
       p.yaw = s.yaw;
       p.h = 1.95 * (c.r.look.scale ?? 1);
-      // nobody fights a copy here: a blow takes it over (react) instead
       p.fight = null;
       ctx.bodies.push(p);
     }
@@ -853,7 +785,6 @@ export class NpcShare {
       react: {
         strike: (dmg, fx, fz, weapon) => {
           const p = this.takeOver(c);
-          // a snowball (a tiny blow) only makes them stagger, as it would one of mine
           if (p && dmg < 0.2) this.d.npcs.bump(p, fx * 0.9, fz * 0.9);
           else if (p) this.d.npcs.hitBody(p, fx, fz, { range: 1, dmg, push: weapon ? 1.6 : 1 + dmg * 0.4, burst: "" });
         },
@@ -865,7 +796,6 @@ export class NpcShare {
     };
   }
 
-  /** I hit, ran over or walked up to a copy of another player's walker (or its stream stopped in my view): it becomes my walker and I tell them */
   private takeOver(c: Copy): Body | null {
     const key = c.owner * 256 + c.slot;
     const s = c.r.cur;
@@ -877,7 +807,6 @@ export class NpcShare {
     this.takes.push([c.slot, NPC_KIND.take, cm(p.x), cm(p.y), cm(p.z), yawToWire(p.yaw), slot, c.owner]);
     this.dropCopy(key, c);
     this.taken.set(key, this.time);
-    // the swap shows on the other screens with the next message: send it now
     this.sendT = SEND_S;
     this.stats.took++;
     return p;
@@ -909,7 +838,6 @@ export class NpcShare {
 const cm = (m: number): number => Math.round(m * 100);
 const angDiff = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-/** modes in which a player spawns the crowd and the animals around them */
 const keeps = (mode: string): boolean => mode === "walk" || mode === "ski" || mode === "drive" || mode === "crashed";
 
 function near(pts: readonly number[], x: number, z: number, r: number): boolean {

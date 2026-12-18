@@ -7,7 +7,6 @@ import { defineFeature } from "../features/context";
 import { worldNow } from "../weather/runtime";
 import { TIME_SCALE } from "../sim/state";
 
-/** other players this close to the local one count as obstacles for traffic (as far as cars are drawn) */
 const NEAR = 640;
 
 export default defineFeature("trafficShare", {
@@ -22,7 +21,6 @@ export default defineFeature("trafficShare", {
       cars: () => traffic.sharedCars(),
     };
     traffic.clock = handle.clock;
-    // a trip's hour and weather come from the world time at its start: the shared one once the clock is the server's
     traffic.gameAt = (t0) => {
       const s = ctx.state();
       return s.clockShared ? worldNow(s, (t0 - handle.offset) * 1000) : s.time - (handle.clock() - t0) * TIME_SCALE;
@@ -33,7 +31,6 @@ export default defineFeature("trafficShare", {
       wasDbg = 0,
       wasOffset = 0;
     ctx.onFrame("afterRemotes", () => {
-      // trips set up on another clock (offline before the server's arrived, a debug jump of the world time) start over
       const dbg = (window as { __leviClock?: { debugOffsetMs?: number } }).__leviClock?.debugOffsetMs ?? 0;
       const shared = !!ctx.state().clockShared,
         server = net.client.isOnline && net.remotes.clockKnown();

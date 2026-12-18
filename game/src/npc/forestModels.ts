@@ -184,7 +184,6 @@ export function ptarmiganGeo(): THREE.BufferGeometry {
   return merge(parts);
 }
 
-/** Siberian jay (kuukkeli): fluffy grey, a dark sooty cap, rusty tail and rump. */
 export function jayGeo(): THREE.BufferGeometry {
   const G = 0x82807c,
     D = 0x3a3634,
@@ -193,7 +192,7 @@ export function jayGeo(): THREE.BufferGeometry {
     ell(0.065, 0.068, 0.095, G, 0, 0.1, 0),
     ell(0.05, 0.05, 0.06, 0xa08068, 0, 0.075, 0.03),
     ell(0.048, 0.048, 0.05, G, 0, 0.17, -0.07),
-    ell(0.05, 0.03, 0.05, D, 0, 0.19, -0.065), // cap
+    ell(0.05, 0.03, 0.05, D, 0, 0.19, -0.065),
     snout(0.01, 0.025, BLACK, 0, 0.165, -0.12),
     ell(0.032, 0.012, 0.09, RU, 0, 0.1, 0.13, 6),
     ell(0.045, 0.03, 0.04, RU, 0, 0.12, 0.07, 6),
@@ -429,7 +428,6 @@ export function laavuGeo(): THREE.BufferGeometry {
   return merge(parts);
 }
 
-/** Flames (a few crossed cones; drawn additive, scaled per frame for the flicker). */
 export function flameGeo(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 3; k++) {

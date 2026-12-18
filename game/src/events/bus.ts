@@ -34,12 +34,10 @@ import type { EventProps } from "./props";
 import { seedT, type Happening } from "./schedule";
 
 const N = 14;
-/** seconds from the happening's start until the coach stands at the stop */
 export const BUS_ARRIVE_T = 60;
 const DOORS_T = 2.5;
 const GAP_T = 2.4;
 const LEAVE_T = 5;
-/** seconds from the start until it pulls away (the happening's nominal end: src/events/schedule.ts) */
 export const BUS_DEPART_T = BUS_ARRIVE_T + DOORS_T + N * GAP_T + LEAVE_T;
 const TAIL_T = 520;
 const DS = 2;
@@ -88,13 +86,9 @@ interface Coach {
   s: number;
   v: number;
   phase: "in" | "stand" | "out";
-  /** seconds standing at the stop */
   standT: number;
-  /** 0..1 */
   door: number;
-  /** seconds it stays put after knocking someone over */
   hold: number;
-  /** seconds stopped behind something */
   blockedT: number;
   blocker: "p" | "v" | "";
   free?: number;
@@ -310,7 +304,6 @@ export class TourBus {
     return tab[k] + (tab[k1] - tab[k]) * (u - k);
   }
 
-  /** Where the timetable has the coach T seconds after the start: path distance + phase, or null (not there yet / gone). */
   private timetable(T: number): { s: number; phase: Coach["phase"]; v: number } | null {
     if (T < 0) return null;
     const inv = (t: number[], v: number[], want: number): [number, number] | null => {
@@ -539,7 +532,6 @@ export class TourBus {
   }
   private propOf: Run | null = null;
 
-  /** when passenger i steps off (seconds after the start) */
   private offTime(i: number): number {
     return BUS_ARRIVE_T + DOORS_T + i * GAP_T;
   }

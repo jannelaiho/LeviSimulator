@@ -17,7 +17,6 @@ import type { LakeData, World } from "../types";
 import { forestRegistry } from "../world/trees";
 
 export interface NavMem {
-  /** seconds of heading along the obstacle left */
   navT?: number;
   navYaw?: number;
   navNx?: number;

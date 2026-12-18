@@ -20,7 +20,6 @@ const part = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, 
   return o;
 };
 
-/** About 2.4 m tall, a dozen low-poly primitives sharing four materials: one draw call each, cheap on Low graphics. */
 export function makeYeti(): YetiRig {
   const root = new THREE.Group();
   root.name = "yeti";
@@ -53,7 +52,6 @@ export function makeYeti(): YetiRig {
   return { root, armR, armL, legR, legL, body };
 }
 
-/** Swing the limbs: `walk` is the gait phase scaled by speed, `wave` 0..1 raises the right arm and waves it. */
 export function poseYeti(r: YetiRig, phase: number, speed: number, wave: number, clock: number): void {
   const s = Math.min(1, speed / 2.5);
   const sw = Math.sin(phase) * 0.7 * s;

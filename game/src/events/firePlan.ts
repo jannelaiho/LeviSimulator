@@ -1,9 +1,7 @@
 /** When and how the show launches shells: a pure function of the shared world minute, so every player sees the same one. */
 export interface FirePlan {
   seed: number;
-  /** Shells in this burst. */
   k: number;
-  /** Seconds into the minute the burst starts. */
   lag: number;
 }
 

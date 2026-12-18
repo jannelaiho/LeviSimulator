@@ -27,7 +27,6 @@ export interface SkierHit {
   vx: number;
   vz: number;
 }
-/** a skier src/npcshare may send: what a remote player's copy of it needs */
 export interface SharedSkier extends Body {
   look: Look;
   v: number;
@@ -41,7 +40,6 @@ const CELL = 6;
 const cellOf = (x: number, z: number) => ((Math.floor(x / CELL) * 73856093) ^ (Math.floor(z / CELL) * 19349663)) & (GRID - 1);
 
 const STEP = 4;
-/** seconds of a fall spent getting back up */
 const FALL_UP = 1.4;
 const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: true, getUp: -1, roll: true, nx: 0, ny: 1, nz: 0 };
 const MAX_SKIERS = 160;
@@ -110,18 +108,15 @@ interface QueueMember extends Body {
   seed: number;
   board: boolean;
   act: number;
-  /** where this member is shuffling up to after the ones in front have gone to board */
   tx?: number;
   tz?: number;
 }
 
-/** The rope maze in front of a lift (world/props.ts placeLiftBases): four 1.5 m lanes at a chairlift or gondola, two at a T-bar. */
 const LANE_W = 1.5;
 const queueLanes = (type: string): number => (type === "gondola" || type === "chair_lift" ? 4 : 2);
 /** metres across the line from its centre to the middle of lane k of n, so the queue stands between the ropes */
 const laneCentre = (k: number, n: number): number => (k - (n - 1) / 2) * LANE_W;
 
-/** How many a queue refills to, and when the next arrival turns up. */
 interface QueueFill {
   cap: number;
   next: number;
@@ -137,7 +132,6 @@ const PATROL_BLACK = new THREE.Color("#18191c");
 const AKJA = new THREE.Color("#ff5a14");
 
 export class Skiers {
-  /** src/npcshare: true where another player's skiers are shown instead of mine (none spawn there, unseen ones go) */
   suppress: ((x: number, z: number) => boolean) | null = null;
   private runs: Run[] = [];
   private skiers: Skier[] = [];
@@ -373,7 +367,6 @@ export class Skiers {
       const s = r.next() * (run.n - 2) * STEP * (initial ? 1 : 0.4);
       this.at(run, s, pt);
       const d = Math.hypot(pt[0] - c.px, pt[1] - c.pz);
-      // out of sight now and over the next few seconds of camera travel (a car on the fell road, a fast skier)
       if (this.suppress?.(pt[0], pt[1])) continue;
       if (d > SPAWN_R || (!initial && (d < 120 || !spawnHidden(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760, 120)))) continue;
       let hot = 0;
@@ -509,10 +502,8 @@ export class Skiers {
       const run = this.runs[sk.run];
       if (sk.leader) {
         if (!sk.leader.active || sk.leader.out > 0) {
-          // the instructor is in the run-out: the kids ski the last metres on their own and stop on their
           sk.leader = null;
         } else if (sk.leader.run === sk.run) {
-          // follow the instructor's line, a few metres behind
           const want = sk.leader.s - sk.lag;
           sk.v = clamp((want - sk.s) * 1.5 + sk.leader.v, 0, 6);
           if (sk.leader.fallT > 0 || sk.leader.restT > 0) sk.v = Math.max(0, sk.v * 0.5);
@@ -633,7 +624,6 @@ export class Skiers {
   private towerCells: Map<number, number[]> | null = null;
   private probe = new THREE.Vector3();
   readonly colStats = { dodges: 0, playerHits: 0, playerCrashes: 0, npcHits: 0, npcFalls: 0, pushOuts: 0 };
-  // avoid() accumulators (no closures per call)
   private aLat = 0;
   private aPen = 0;
   private aDyn = 0;
@@ -1365,7 +1355,6 @@ export class Skiers {
       out[i].board = out[i].role === "boarder";
     }
     for (let i = out.length - 1; i >= 0; i--) if (!spotFree(this.world, out[i].x, out[i].z, 0.3)) out.splice(i, 1);
-    // a chairlift queue keeps being fed from behind while its front boards (see takeQueueFront)
     if (lift.type === "chair_lift") this.fills.set(out, { cap: out.length, next: 0 });
     return out;
   }
@@ -1394,7 +1383,6 @@ export class Skiers {
         out.push({ x: m.x, z: m.z, look: m.look, seed: m.seed, board: m.board });
       }
       if (!out.length) continue;
-      // each row is 2.2 m deep and holds four: closing up by the rows' share keeps the gaps even
       const step = (2.2 * out.length) / 4;
       for (const m of q) {
         const d = Math.min(step, Math.max(0, back(m) - 10.5));
@@ -1407,7 +1395,6 @@ export class Skiers {
     return out;
   }
 
-  /** Queue members closing up walk to their new place; a chairlift's queue gains an arrival now and then, out of sight. */
   private tickQueues(c: Ctx): void {
     const dt = Math.min(0.1, Math.max(0, c.dt));
     for (const [k, q] of this.queues) {
@@ -1438,7 +1425,6 @@ export class Skiers {
         uz = (nz - bz) / ul;
       let tail = 0;
       for (const m of q) tail = Math.max(tail, (bx - m.x) * ux + (bz - m.z) * uz);
-      // a new arrival joins behind the last one, but only where nobody is looking
       const back = Math.max(11, tail + 1.4) + 1;
       const lanes = queueLanes(lift.type);
       const col = laneCentre(q.length % lanes, lanes) + this.rng.range(-0.2, 0.2);
@@ -1468,7 +1454,6 @@ export class Skiers {
     }
   }
 
-  /** src/npcshare: each skier on the piste that another player could be shown (upright, not in a fight, an instructor's class or a patrol) */
   shareable(fn: (sk: SharedSkier) => void): void {
     for (const sk of this.skiers) if (sk.active && !sk.fight && !sk.akja && !sk.patrol && !sk.leader && sk.out <= 0 && sk.fallT <= 0 && sk.v >= 0.5) fn(sk);
   }

@@ -45,11 +45,9 @@ import { animalMove, navBusy, navFace, NAV, type NavMem } from "./animalNav";
 
 export const FOREST_LIFE = true;
 export const FOREST_VILLAGE = { x: -1450, z: -1800, r: 300 };
-/** seconds of woods time between bigger scenes (small animals: AMBIENT below) */
 const SCENE_GAP: [number, number] = [180, 360];
 const FIRST_SCENE: [number, number] = [70, 130];
 const LOW = BUDGET.on;
-/** Above this height (m) the bare fell counts as wild ground, forest or not. */
 const OPEN_FELL = fellY(400);
 const MAX_ANIMALS = LOW ? 9 : 16;
 const MAX_LOOSE = LOW ? 4 : 7;
@@ -61,7 +59,6 @@ const DRAW_PEOPLE = LOW ? 220 : 320;
 const MAX_SITES = 3;
 
 type Zone = "woods" | "edge" | "town" | "open" | "none";
-/** ambient animals kept alive near the player per zone (n) and seconds between new ones while below that (gap) */
 const AMBIENT: Record<Exclude<Zone, "none">, { n: number; gap: [number, number] }> = {
   woods: { n: LOW ? 3 : 5, gap: [6, 14] },
   edge: { n: LOW ? 2 : 3, gap: [9, 20] },
@@ -214,7 +211,6 @@ const HIT: Record<AnimalKind, [number, number]> = {
 };
 
 type PMode = "walk" | "stand" | "sit" | "ride" | "wave";
-/** What one animal step wants this frame: speed, heading, turn rate, pitch and roll targets, and where the player is. */
 interface Intent {
   want: number;
   face: number;
@@ -406,7 +402,6 @@ export class ForestLife {
     bumps: 0,
   };
   private inWoods = false;
-  // Reused every frame by stepAnimal and the per-kind steps it hands off to, so nothing is allocated.
   private intent: Intent = { want: 0, face: 0, turn: 0, pitchT: 0, rollT: 0, d: 0, away: 0, toP: 0 };
   private sense0: ForestSense = { vx: 0, vz: 0, vehicle: false, sprint: false };
   private frustum: THREE.Frustum | null = null;
@@ -736,7 +731,6 @@ export class ForestLife {
     p.gait.speed = 0;
     p.look = makeLook(r, look === "hunter" || look === "herder" ? "local" : look);
     if (look === "hunter") {
-      // blaze-orange vest (two-tone: the sleeves stay hunter green) and an orange cap
       p.look.jacket = (r.chance(0.5) ? ORANGE : ORANGE2).clone();
       p.look.accent = HUNTER_GREEN.clone();
       p.look.feat = ((p.look.feat ?? 0) | FEAT.TWO_TONE | FEAT.REFLECT) & ~FEAT.BACKPACK;
@@ -1631,7 +1625,6 @@ export class ForestLife {
       b.yaw = p.yaw;
       if (Math.hypot(p.x - c.px, p.z - c.pz) < 30) c.bodies.push(b);
     }
-    // every animal within gun range is a hit body (a carcass: talkable, E takes it)
     for (const a of this.animals) {
       if (!a.active || !a.body || Math.hypot(a.x - c.px, a.z - c.pz) > 160) continue;
       const b = a.body;
@@ -1659,7 +1652,6 @@ export class ForestLife {
     this.stats.lastMs = performance.now() - t0;
   }
 
-  /** how scared an animal at (x, z) should be of the player right now: 0..1+ (distance-weighted) */
   private threat(c: Ctx, a: Animal, flush: number): number {
     const d = Math.hypot(c.px - a.x, c.pz - a.z);
     const s = this.sense0;

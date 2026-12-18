@@ -23,7 +23,6 @@ const OFF = [
 ];
 const DUTY = [0.62, 0.45, 0.36];
 const AMP = [0.28, 0.42, 0.6];
-/** one leg's swing angle (+ = hoof forward) and lift (0..1) at its cycle position u */
 function leg(u: number, d: number, a: number, out: { a: number; l: number }): void {
   if (u < d) {
     out.a = a * (1 - (2 * u) / d);

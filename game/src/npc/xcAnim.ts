@@ -35,16 +35,13 @@ export function newXcAnim(): XcAnim {
 
 export interface XcPoseIn {
   tech: number;
-  /** 0..1 cycle phase (stride / skate / herringbone: two strokes, double-pole one) */
   phase: number;
   lean: number;
   slopePitch: number;
   speed: number;
   time: number;
   seed: number;
-  /** 0..1 sunk into deep snow */
   sink: number;
-  /** effort / fatigue 0..1 (heavier breathing, lower body) */
   tired: number;
 }
 
@@ -130,7 +127,7 @@ function base(p: Pose, a: XcPoseIn): void {
   p.skis = 1;
   p.poles = true;
   p.xc = true;
-  p.rootY = ROOT_Y - 0.05 * a.sink; // was 0.22: on top of the world sink it buried the skis; skis float, a few cm
+  p.rootY = ROOT_Y - 0.05 * a.sink;
   p.footPitch = a.slopePitch;
   p.headPitch = -0.2;
 }
@@ -187,7 +184,6 @@ function stride(p: Pose, a: XcPoseIn, deep: number): void {
   p.rootRoll += 0.04 * sw;
   p.headYaw = 0.12 * sw;
 }
-/** Double-pole stroke u 0..1: reach up, crunch down onto the poles, push through, swing back up. */
 function dpoleArms(p: Pose, u: number, outK = 1): void {
   let sh: number,
     el: number,

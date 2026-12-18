@@ -60,7 +60,6 @@ const PER_CHAR = [
   1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
 ];
 
-// Body dimensions (metres, at scale 1)
 export const HIP_H = 0.92;
 export const THIGH = 0.42;
 export const SHIN = 0.42;
@@ -179,7 +178,6 @@ export const NUMERIC_POSE_KEYS = [
   "heldTilt",
 ] as const satisfies readonly NumericPoseKey[];
 
-/** the standing pose every rig starts from and returns to */
 export const NEUTRAL_POSE: Readonly<Pose> = {
   rootPitch: 0,
   rootRoll: 0,
@@ -260,7 +258,6 @@ export interface Look {
   mouth?: number;
   stoop?: number;
   limb?: number;
-  /** 0..1, de-syncs blinking and sway */
   seed?: number;
   bare?: boolean;
   hatless?: boolean;
@@ -295,7 +292,6 @@ export const FEAT = {
   GLASS: 1 << 24,
   /** hot-rod flame decals; local-only, set from the look (the wire feat holds 24 bits) and carried to the shader in the fraction of iParams.w */
   FLAMES: 1 << 25,
-  /** flame skins on the skis and the board, shown with the fire skis alone; local-only like FLAMES */
   GEAR_FLAMES: 1 << 26,
 } as const;
 const MOUTHS = FEAT.SMILE | FEAT.MOUTH_O | FEAT.FLAT;
@@ -469,7 +465,6 @@ function rough(g: THREE.BufferGeometry, r: number, force = false): THREE.BufferG
   for (let i = 0; i < a.count; i++) if (force || a.getX(i) < 0) a.setX(i, r);
   return g;
 }
-/** Puffer quilting: |cos| bulges between stitched seams every `period` metres. */
 const quilt = (y: number, period: number) => Math.abs(Math.cos((Math.PI * y) / period));
 const quiltShade = (y: number, period: number) => 0.8 + 0.2 * Math.min(1, quilt(y, period) * 2.6);
 
@@ -540,7 +535,6 @@ function onJacket(g: THREE.BufferGeometry, x: number, y: number, side: -1 | 1, l
   return g.rotateY(-Math.atan2(z1 - z0, 0.01)).translate(x, y, z0 + side * lift);
 }
 
-/** One flame tongue standing on y = 0, facing +z, leaning by `lean`: the yellow outline and the red heart inside it. */
 function flameTongue(w: number, h: number, lean: number, bit: number = FEAT.FLAMES): THREE.BufferGeometry[] {
   const shape = (k: number): THREE.Shape => {
     const s = new THREE.Shape();
@@ -557,7 +551,6 @@ function flameTongue(w: number, h: number, lean: number, bit: number = FEAT.FLAM
   const heart = new THREE.ShapeGeometry(shape(0.62), 4).translate(0, h * 0.02, 0.006);
   return [fixed(outline, 0xffc21a, bit), fixed(heart, 0xe02a12, bit)];
 }
-/** a row of flames along the hem of the overalls, with a red band under them */
 function flameRow(
   xs: number[],
   hs: number[],
@@ -610,7 +603,6 @@ function torsoGeo(): THREE.BufferGeometry {
   const hood = prep(new THREE.SphereGeometry(1, 12, 7), 0xe0e0e0, INST, CLOTH)
     .scale(0.12, 0.07, 0.065)
     .translate(0, 0.565, 0.095);
-  // Follow the quilting around both shoulders without adding a separate draw.
   const piping = fixed(
     loft(
       [0.421, 0.432].map((y) => {
@@ -744,7 +736,6 @@ function torsoGeo(): THREE.BufferGeometry {
 }
 
 function headGeo(): THREE.BufferGeometry {
-  // Adult proportions (about 15.5 cm wide, 19.5 cm deep, 23 cm chin to crown); skin = instance colour,
   const skull = shade(prep(new THREE.SphereGeometry(1, 16, 12)), (x, y) => 0.985 + 0.015 * Math.sin(x * 30 + y * 18))
     .scale(0.08, 0.1, 0.096)
     .translate(0, 0.132, 0.006);
@@ -902,7 +893,6 @@ function beanieGeo(): THREE.BufferGeometry {
   const stripe = prep(new THREE.CylinderGeometry(0.103, 0.109, 0.026, 18, 1, true), WHITE, ACC, FEAT.STRIPE)
     .scale(0.97, 1, 1.03)
     .translate(0, 0.19, 0.004);
-  // Alternating stitch heights form a chevron around the folded brim.
   const knit = new THREE.CylinderGeometry(0.119, 0.12, 0.009, 36, 1, true);
   const stitches = knit.getAttribute("position");
   for (let i = 0; i < stitches.count; i++) {
@@ -1142,7 +1132,6 @@ function skiGeo(): THREE.BufferGeometry {
     .translate(0, -0.1, 0.765);
   const binding = fixed(roundBox(0.07, 0.03, 0.34), 0x333333).translate(0, -0.095, -0.05);
   const deco = fixed(roundBox(0.087, 0.024, 0.3), 0xf0f0f0).translate(0, -0.117, -0.55);
-  // tongues lie flat on the top face and point at the tip
   const flames = flameRow(
     [-0.02, 0.02, -0.02, 0.02],
     [0.3, 0.36, 0.3, 0.36],
@@ -1499,7 +1488,6 @@ function geometries(): THREE.BufferGeometry[] {
   return GEOS;
 }
 
-/** seconds, shared by every crowd material (blinking, sway) */
 const NPC_TIME = { value: 0 };
 
 export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMaterial {
@@ -1882,7 +1870,6 @@ export class CharacterBatch {
     this.put(part, Ym, c);
   }
 
-  /** Draw one character. lod 0 = full jointed body, 1 = low-poly blocks (mid range), 2 = single far figure. */
   add(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look, lod = 0, head?: THREE.Vector3): void {
     if (this.drawn >= this.capacity) return;
     if (skiless.has(look)) {

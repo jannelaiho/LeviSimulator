@@ -1,4 +1,3 @@
-/** Road graph built from OSM polylines: lets NPCs walk/drive along streets and turn at junctions. */
 import type { RoadData, RoadKind } from "../types";
 import type { Rng } from "./rng";
 
@@ -10,7 +9,6 @@ export interface NetRoad {
   node: Int32Array;
 }
 
-/** Position on the network: moving from vertex i towards i+dir, t metres along that segment. */
 export interface Cursor {
   r: number;
   i: number;

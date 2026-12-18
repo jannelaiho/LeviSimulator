@@ -18,23 +18,18 @@ import type { RoadKind } from "../types";
 import type { Cursor, RoadNet } from "./roads";
 import { hash01, Rng } from "./rng";
 
-/** seconds per trip; every slot has its own phase so trips end a few at a time */
 export const TRIP = 200;
-/** fleet cars per km of main road and street at the busiest hour, and snowmobiles per km of track */
 const ROAD_PER_KM = 3.2;
 const SNOW_PER_KM = 0.45;
-/** the first slots are snow plows (main roads only); Vehicles draws one at a time, as the unshared traffic did */
 const PLOW_SLOTS = 2;
 
 export const junctionWeight = (k: RoadKind): number => (k === "main" ? 2 : k === "street" ? 0.8 : 1);
 
-/** Traffic level by game hour, as the unshared traffic uses. */
 export function hourTraffic(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
   return h < 5 ? 0.25 : h < 7 ? 0.4 : h < 22 ? 1 : 0.6;
 }
 
-/** What the world is like at a trip's start: clock seconds -> traffic level 0..1+ and speed factor. */
 export interface FleetEnv {
   level(t0: number): number;
   speed(t0: number): number;
@@ -45,27 +40,20 @@ export interface Slot {
   readonly snow: boolean;
   trip: number;
   t0: number;
-  /** this trip runs (else the slot rests until the next) */
   on: boolean;
   type: number;
-  /** 0..1 draws for the look (style, paint), from the trip */
   look: number;
   look2: number;
   vmax: number;
-  /** timetable speed (m/s) */
   vs: number;
   cur: Cursor;
   rng: Rng;
-  /** metres driven since the trip's start */
   s: number;
   x: number;
   z: number;
-  /** dx, dz of the road direction at (x, z) */
   dx: number;
   dz: number;
-  /** a Vehicle draws this slot: it drives the cursor */
   held: boolean;
-  /** the trip this client wrecked: not drawn again until the next trip */
   wrecked: number;
 }
 
@@ -146,17 +134,14 @@ export class Fleet {
     return sl.snow ? this.snowNet : this.net;
   }
 
-  /** Trip number and start (clock seconds) of slot k at clock t. */
   tripAt(k: number, t: number): number {
     return Math.floor((t + hash01(this.seed, k, 1) * TRIP) / TRIP);
   }
 
-  /** Metres the slot's timetable has it at, at clock t. */
   due(sl: Slot, t: number): number {
     return Math.max(0, (t - sl.t0) * sl.vs);
   }
 
-  /** Move the slot's cursor d metres along its trip's path (any length; same turns however it is cut). */
   move(sl: Slot, d: number): void {
     const net = this.netOf(sl);
     const c = sl.cur;
@@ -165,7 +150,6 @@ export class Fleet {
     sl.s += d;
   }
 
-  /** Sample the slot's cursor into x, z, dx, dz. */
   place(sl: Slot): void {
     this.netOf(sl).sample(sl.cur, s4);
     sl.x = s4[0];
@@ -174,7 +158,6 @@ export class Fleet {
     sl.dz = s4[3];
   }
 
-  /** Set up slot sl for trip j: everything is drawn from the trip's seed, then from its start time's world. */
   begin(sl: Slot, j: number, env: FleetEnv): void {
     sl.trip = j;
     sl.t0 = j * TRIP - hash01(this.seed, sl.k, 1) * TRIP;
@@ -211,7 +194,6 @@ export class Fleet {
     sl.vmax = sl.type === 3 ? r.range(7, 10.5) : kind === "main" ? r.range(11, 15) : r.range(6, 9);
     if (sl.type === 2) sl.vmax *= 0.8;
     if (sl.type === 4) sl.vmax = 7;
-    // a car in a stream of traffic averages a little under its cruising speed; a snowmobile slows for every bend
     sl.vs = sl.vmax * (sl.type === 3 ? 0.65 : 0.85) * env.speed(sl.t0);
     sl.on = runs;
   }

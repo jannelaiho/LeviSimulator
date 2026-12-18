@@ -55,7 +55,6 @@ export interface Happening {
   wofs?: number;
 }
 
-/** Weather, the power cut and a lost wallet are no place to go: no beacon, map marker or arrow target (the Today card still shows them once live). */
 export const isDestination = (k: HappeningKind): boolean =>
   k !== "storm" && k !== "aurora" && k !== "blackout" && k !== "wallet" && k !== "moose" && k !== "luggage";
 
@@ -279,7 +278,6 @@ export function dayPlan(day: number, P: Places): Happening[] {
     );
   }
   if (day >= 2 && r(day, "injured") < 0.4) {
-    // a skier down on the torch piste's upper half; there for a few minutes of play, long enough to tow them to the base
     const i0 = 10 + Math.floor(r(day, "injured", 1) * 14) * 0.25;
     const at = P.torch.path.at(P.torch.path.total * (0.2 + r(day, "injured", 3) * 0.45));
     add(
@@ -342,8 +340,7 @@ export function dayPlan(day: number, P: Places): Happening[] {
     );
   }
   if (day >= 2 && r(day, "impostor") < 0.35) {
-    // after Joulupukki's own visit at noon, a few Santas on the square and one of them is a fraud
-    const m0 = 14 + Math.floor(r(day, "impostor", 1) * 8) * 0.25; // 14:00-15:45, over by 17:45
+    const m0 = 14 + Math.floor(r(day, "impostor", 1) * 8) * 0.25;
     add(
       "impostor",
       "🎅",
@@ -358,12 +355,10 @@ export function dayPlan(day: number, P: Places): Happening[] {
     );
   }
   if (day >= 2 && r(day, "luggage") < 0.5) {
-    // the airport rings players whose bag went missing on arrival; the happening is only the day's moment for the call
     const l0 = 9 + Math.floor(r(day, "luggage", 1) * 24) * 0.5;
     add("luggage", "🧳", "Your bag has turned up", "at Kittilä airport", "the lost-luggage desk has called: collect it", P.airport, l0, l0 + 4, 0, true);
   }
   if (day >= 2 && r(day, "flight") < 0.3) {
-    // a tourist at the bus stop who has missed the airport bus and has a flight to catch
     const f0 = 10 + Math.floor(r(day, "flight", 1) * 16) * 0.5;
     add(
       "flight",
@@ -388,7 +383,6 @@ export function dayPlan(day: number, P: Places): Happening[] {
   return out;
 }
 
-/** The power is out for the whole village between a flicker at the start and one at the end. */
 export const BLACKOUT_FLICKER = 3;
 const FLICKER_ON = [0, 1, 0, 1, 1, 0, 1, 1];
 const FLICKER_OFF = [0, 1, 1, 0, 1, 0, 1, 0];
@@ -403,7 +397,6 @@ export function blackoutLevel(h: Happening, now: number): number {
   return 1;
 }
 
-/** The stretch of main road the herd walks: this far either side of the bus stop. */
 export const HERD_REACH = 45;
 export const HERD_SIZE = 6;
 
@@ -424,7 +417,6 @@ export function sculptureWinner(h: Happening, n: number): number {
   return Math.floor(hash01(seedT(h), 77, SEED) * n) % Math.max(1, n);
 }
 
-/** NPC slalom times (seconds) for this event. */
 export function slalomField(h: Happening, length: number): { name: string; t: number }[] {
   const names = ["Aatu Pujottelija", "Heidi Keppi", "Sven Svängen", "Moonika Mutka", "Kalle Kumpare", "Ski school Kevin"];
   const base = length / 10.5;

@@ -21,7 +21,6 @@ export interface CarProxy {
   vz: number;
   len: number;
   wid: number;
-  /** top profile: (a, h) pairs, a = metres forward of the centre (front first), h = height above the ground */
   prof: readonly number[];
 }
 
@@ -87,7 +86,6 @@ export class DeerBody {
   hitGlass = 0;
   grounded = false;
   onCar = false;
-  /** seconds below the rest thresholds */
   restT = 0;
   car: CarProxy | null = null;
 

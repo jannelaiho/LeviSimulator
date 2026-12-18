@@ -128,9 +128,7 @@ export class LiftRiders {
         }
         const h = hash01(i, set.kind.length, 31);
         if (set.load[i] < 0) {
-          // people waiting at the boarding gate's loading point sit down on the chair that swings past them
           const boarded = set.kind === "chair" && this.boarding ? this.boarding.claim(x, y, z) : null;
-          // seated while the carrier is off-screen / out of range, so nobody pops onto a chair at the bottom
           if (boarded) {
             set.load[i] = boarded.length;
             set.own[i] = boarded;

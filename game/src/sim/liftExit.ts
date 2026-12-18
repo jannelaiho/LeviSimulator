@@ -42,8 +42,6 @@ export interface LiftDrop {
 
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 
-const DOOR = new WeakMap<SimState, { liftId: string; n: number }>();
-
 const GONDOLA_NO = [
   "The doors are locked. This is a gondola, not a choose-your-own-adventure.",
   "You rattle the door. The Finnish family across the cabin stops talking. They weren't talking anyway.",
@@ -190,8 +188,8 @@ export function exitLift(s: SimState, w: SimWorld): void {
   const drunk = st.intox / 100;
 
   if (type === "gondola" && !gondolaOpen(s, w)) {
-    let d = DOOR.get(s);
-    if (!d || d.liftId !== liftId) DOOR.set(s, (d = { liftId, n: 0 }));
+    let d = s.liftDoor;
+    if (!d || d.liftId !== liftId) d = s.liftDoor = { liftId, n: 0 };
     toast(s, GONDOLA_NO[d.n % GONDOLA_NO.length], d.n % 3 === 2 ? "drunk" : "info");
     d.n++;
     if (d.n === 3) st.fun += 2;

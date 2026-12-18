@@ -387,7 +387,7 @@ export function dayPlan(day: number, P: Places): Happening[] {
       true,
     );
   }
-  if (day >= 2 && r(day, "stranded") < 0.25) {
+  if (day >= 2 && r(day, "stranded") < 0.25 && !out.some((h) => h.kind === "lost")) {
     const g0 = 10 + Math.floor(r(day, "stranded", 1) * 16) * 0.5;
     const q = P.bus.path.at(P.bus.stop + (r(day, "stranded", 3) - 0.5) * 2 * HERD_REACH);
     add(

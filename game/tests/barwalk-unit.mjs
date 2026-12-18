@@ -425,6 +425,7 @@ const where = (l) =>
         if (plan.some((q) => q.kind === "flight")) lostOnFlightDay++;
       } else {
         strandedN++;
+        if (plan.some((q) => q.kind === "lost")) lostOnFlightDay++;
         if (Math.hypot(h.x - places.bus.path.at(places.bus.stop)[0], h.z - places.bus.path.at(places.bus.stop)[1]) > 60) errandBad++;
       }
     }
@@ -433,7 +434,7 @@ const where = (l) =>
     lostN > 0 && strandedN > 0 && errandBad === 0,
     `the lost tourist and the stranded guide turn up on some days, unannounced and near the bus stop (${lostN}, ${strandedN})`,
   );
-  ok(lostOnFlightDay === 0, "the lost tourist never shares a day with the flight tourist");
+  ok(lostOnFlightDay === 0, "the lost tourist never shares a day with the flight tourist or the stranded guide");
 
   let cuts = 0,
     cutBad = 0,

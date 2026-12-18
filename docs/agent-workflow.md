@@ -91,7 +91,7 @@ deleted; say which in the pull request or to its owner. `pr-assets` is the one p
 
 - Commits are atomic: one feature or fix each, and the tree type-checks at every commit.
 - Decide and keep going: when fairly sure which option is right, take it, say which and why, and carry on. Ask the
-  owner only about a step that cannot be undone or reaches outside the repository (a release, a workflow merge,
+  person you work for only about a step that cannot be undone or reaches outside the repository (a release, a workflow merge,
   rewriting history, a message to someone) or a choice that changes what the task is for. Ask once, with your
-  recommended answer, and work on it while you wait unless the step is irreversible. If the owner does not
+  recommended answer, and work on it while you wait unless the step is irreversible. If they do not
   answer, park the task and pick up other work.

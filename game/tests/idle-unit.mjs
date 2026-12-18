@@ -64,10 +64,8 @@ const whole = new SnowBankField(hf, [mesh()]);
 whole.build(Infinity);
 const sliced = new SnowBankField(hf, [mesh()]);
 let slices = 0;
-let probe = 0;
 while (!sliced.build(0)) {
   slices++;
-  probe += sliced.depthAt(40, 40);
 }
 ok(whole.finished && sliced.finished, "both fields finish");
 ok(slices > 1, `the sliced build took several calls (${slices})`);

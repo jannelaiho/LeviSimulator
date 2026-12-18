@@ -8,7 +8,6 @@ import {
   shrinkVideoSdp,
   videoSendonly,
   SCREEN_KBPS,
-  VOICE_TTL_S,
   SCREEN_MAX_MS,
   validSignal,
   cleanIceServers,

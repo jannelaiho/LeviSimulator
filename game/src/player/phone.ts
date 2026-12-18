@@ -290,20 +290,6 @@ export class Phone {
     }).observe(o.net.chat.log, { childList: true });
   }
 
-  private appCount(): number {
-    return (
-      4 +
-      (this.extraApp ? 1 : 0) +
-      (this.skiApp ? 1 : 0) +
-      (this.toursApp ? 1 : 0) +
-      (this.scoresApp ? 1 : 0) +
-      (this.achvApp ? 1 : 0) +
-      (this.guideApp ? 1 : 0) +
-      (this.cabinsApp ? 1 : 0) +
-      (this.questsApp ? 1 : 0)
-    );
-  }
-
   openApp(app: "ski" | "taxi"): void {
     if (app === "ski" && !this.skiApp) return;
     this.open(app);

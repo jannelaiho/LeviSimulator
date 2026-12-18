@@ -17,7 +17,7 @@ import {
   type ShapeKind,
   type VPart,
 } from "../drive/vehicleLook";
-import type { RoadKind, World } from "../types";
+import type { World } from "../types";
 import { sledRidePose, SLED_ANCHOR } from "../player/ridePose";
 import { boxPush } from "./boxPush";
 import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";

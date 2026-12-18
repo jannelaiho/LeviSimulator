@@ -65,7 +65,7 @@ export class AvantoWater {
   private dropVel = new Float32Array(DROPS * 3);
 
   constructor(
-    private scene: THREE.Scene,
+    scene: THREE.Scene,
     private x: number,
     private z: number,
     private rx: number,

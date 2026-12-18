@@ -100,7 +100,6 @@ export class YetiShare {
   private epoch = -1;
   private handTo = 0;
   private handUntil = 0;
-  private passedBy = 0;
   private readonly refused = new Map<number, number>();
   private doneEv = 0;
   /** the last few events that ended, so a message that crossed their "done" does not bring them back */
@@ -200,7 +199,6 @@ export class YetiShare {
       const v = ints(data, 2);
       if (!v || v[0] !== this.ev || this.role !== "mirror") return;
       if (v[1] === self) {
-        this.passedBy = from;
         this.role = "owner";
         this.owner = self;
         this.epoch = this.host.epoch();
@@ -254,7 +252,6 @@ export class YetiShare {
 
   private claim(): void {
     this.stats.claims++;
-    this.passedBy = 0;
     this.handTo = 0;
     this.role = "owner";
     this.owner = this.io.self();

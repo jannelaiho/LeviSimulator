@@ -335,14 +335,17 @@ if (pcov > 0.0) {
   // corduroy ridges, anti-aliased with screen derivatives
   float cph = a * 6.2832 / 0.07;
   float cord = sin(cph) * (1.0 - smoothstep(0.15, 0.45, fwidth(cph) / 6.2832)) * (1.0 - mog) * (1.0 - uPowder); // powder hides the corduroy
-  surfN.xz += perp * cord * 0.35 * pcov;
-  col *= 1.0 - 0.03 * cord * pcov;
+  float cph2 = a * 6.2832 / 0.29 + nz(vec2(l / 9.0, a / 2.0)) * 2.0;
+  float cord2 = sin(cph2) * (1.0 - smoothstep(0.1, 0.35, fwidth(cph2) / 6.2832)) * (1.0 - mog) * (1.0 - uPowder);
+  cord = cord * 0.75 + cord2 * 0.4;
+  surfN.xz += perp * cord * 0.42 * pcov;
+  col *= 1.0 - 0.04 * cord * pcov;
   float sf = fract(a / 4.6);
   float seam = 1.0 - smoothstep(0.03, 0.18, min(sf, 1.0 - sf) * 4.6);
   col *= 1.0 - seam * 0.07 * pcov * (1.0 - mog) * (1.0 - uPowder);
   col = mix(col, vec3(0.8, 0.82, 0.88) * (0.96 + 0.06 * n2), pcov * uPowder * 0.7); // a fresh, untracked white
   // ski tracks and a snowboard trench, gently curving down the run
-  float tr = 0.0;
+  float tr = 0.0, rim = 0.0, side = 0.0;
   for (int k = 0; k < 3; k++) {
     float fk = float(k);
     float s = a + 3.0 * sin(l / (11.0 + fk * 4.0) + fk * 2.3) + 1.1 * sin(l / 3.7 + fk * 1.7);
@@ -351,9 +354,15 @@ if (pcov > 0.0) {
     float d = abs(fract(u) - 0.5) * 5.5;
     float dd = k == 2 ? d : abs(d - 0.09);
     float w = k == 2 ? 0.14 : 0.045;
-    tr = max(tr, on * (1.0 - smoothstep(w * 0.5, w, dd)) * (1.0 - smoothstep(0.03, 0.08, fwidth(s))));
+    float aa = 1.0 - smoothstep(0.03, 0.08, fwidth(s));
+    tr = max(tr, on * (1.0 - smoothstep(w * 0.5, w, dd)) * aa);
+    rim = max(rim, on * smoothstep(w * 0.7, w * 1.4, dd) * (1.0 - smoothstep(w * 1.4, w * 2.8, dd)) * aa);
+    side = k == 2 ? side : side + on * aa * sign(fract(u) - 0.5) * (1.0 - smoothstep(w, w * 2.6, dd)) * 0.5;
   }
-  col *= 1.0 - tr * 0.16 * pcov;
+  surfN.xz += perp * side * 0.6 * pcov;
+  col *= 1.0 - tr * 0.2 * pcov;
+  col = mix(col, col * vec3(0.9, 0.95, 1.04), tr * pcov * 0.6);
+  col *= 1.0 + rim * 0.05 * pcov;
   // icy patches on steep sections
   float ice = smoothstep(0.6, 0.68, n2 * 0.55 + nz(wp / 17.0) * 0.45) * smoothstep(0.15, 0.28, slope) * pcov * (1.0 - mog);
   col = mix(col, vec3(0.5, 0.58, 0.68) * (0.9 + 0.2 * n3), ice * 0.55);

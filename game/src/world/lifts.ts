@@ -5,6 +5,7 @@ import type { GlowMap, LightSource } from "./lights";
 import { liftStation } from "./spots";
 import { addThinPole } from "./thinSolids";
 import { hiDetail, quality } from "../render/quality";
+import { featureAnchor } from "../place/anchors.ts";
 
 const STEP = 2;
 
@@ -651,7 +652,7 @@ export class Lifts {
           huts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, g, z), rot, new THREE.Vector3(3, 2.6, 3)));
           continue;
         }
-        const gondoliDetail = data.id === "lift23480535" && spec.carrier === "gondola";
+        const gondoliDetail = data.id === featureAnchor("lift.gondola2000") && spec.carrier === "gondola";
         const key = `${shape.gap}|${shape.half}|${shape.low}|${gondoliDetail ? 1 : 0}`;
         let kind = stationKinds.get(key);
         if (!kind) stationKinds.set(key, (kind = { shape, gondoliDetail, mats: [] }));

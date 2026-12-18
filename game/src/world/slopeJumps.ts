@@ -5,6 +5,7 @@ import { at, distToPolyline, nearestDir } from "./polyline";
 import type { Heightfield } from "./terrain";
 import { polylineLength } from "./util";
 import { megaProfile, type MegaJump } from "./megaJumps";
+import { featureAnchor } from "../place/anchors.ts";
 
 interface Jump {
   x: number;
@@ -20,7 +21,7 @@ interface Jump {
 }
 
 const CELL = 40;
-const EVENT_PISTE = "piste1378406771";
+const EVENT_PISTE = featureAnchor("piste.event");
 const SPACING = 90; // metres between jump stations on one run
 const SCAN = 15; // metres to slide along a run looking for the next spot that fits
 const MAX_JUMPS = 450;

@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { buildTourist } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
 import type { SimState } from "../sim";
 import { AHEAD_M, HOLD_S, MIN_GAP_S, LINES, PANIC_PER_S, START_PANIC, crossed, dayOf, stallAt, stalls, talk, tip } from "./rules";
@@ -17,10 +16,17 @@ const SEED = 0x6c73;
 export default defineFeature("liftStall", {
   mount(ctx) {
     const rider = new THREE.Group();
-    rider.add(buildTourist());
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.5), new THREE.MeshLambertMaterial({ color: "#c0392b" }));
-    seat.position.y = -0.05;
-    rider.add(seat);
+    const part = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number) => {
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+      m.position.set(x, y, z);
+      rider.add(m);
+    };
+    part(new THREE.BoxGeometry(1.2, 0.1, 0.5), "#c0392b", 0, -0.05, 0);
+    part(new THREE.BoxGeometry(0.5, 0.7, 0.3), "#2f7d6b", 0, 0.4, 0);
+    part(new THREE.BoxGeometry(0.4, 0.2, 0.7), "#2f7d6b", 0, 0.1, 0.3);
+    part(new THREE.BoxGeometry(0.4, 0.6, 0.2), "#2f7d6b", 0, -0.3, 0.6);
+    part(new THREE.SphereGeometry(0.15, 10, 8), "#e0ac8a", 0, 0.95, 0);
+    part(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#d94f3a", 0, 0.99, 0);
     rider.visible = false;
     ctx.scene.add(rider);
 
@@ -53,10 +59,19 @@ export default defineFeature("liftStall", {
       return spot;
     };
 
-    const stop = (s: SimState) => {
+    let fallY = 0;
+    let fallV = 0;
+    let fallT = 0;
+
+    const stop = (s: SimState, bail = false) => {
       active = false;
       s.liftStall = false;
-      rider.visible = false;
+      ctx.world.stallLift(null);
+      if (bail && rider.visible) {
+        fallT = 5;
+        fallV = 0;
+        fallY = rider.position.y;
+      } else rider.visible = false;
     };
 
     ctx.onFrame("afterNpcs", (f) => {
@@ -64,10 +79,22 @@ export default defineFeature("liftStall", {
       if (s !== lastState) {
         lastState = s;
         active = false;
+        ctx.world.stallLift(null);
         rider.visible = false;
       }
       if (f.paused || !f.playing) return;
       clock += f.dt;
+      if (fallT > 0 && !active) {
+        fallT -= f.dt;
+        const ground = ctx.world.heightAt(rider.position.x, rider.position.z) + 0.25;
+        if (fallY > ground) {
+          fallV += 9.8 * f.dt;
+          fallY = Math.max(ground, fallY - fallV * f.dt);
+          rider.rotation.x = Math.min(1.4, rider.rotation.x + f.dt * 2);
+        }
+        rider.position.y = fallY;
+        if (fallT <= 0) rider.visible = false;
+      }
       const p = s.player;
       if (!active) {
         if (s.liftStall) s.liftStall = false;
@@ -80,6 +107,8 @@ export default defineFeature("liftStall", {
         doneDay = day;
         active = true;
         s.liftStall = true;
+        ctx.world.stallLift(p.liftId);
+        fallT = 0;
         panic = START_PANIC;
         left = HOLD_S;
         lastTalk = clock - MIN_GAP_S;
@@ -106,7 +135,7 @@ export default defineFeature("liftStall", {
       }
       if (panic >= 100) {
         ctx.toast(LINES.bail, "info");
-        stop(s);
+        stop(s, true);
         return;
       }
       if (left <= 0) {
@@ -141,6 +170,7 @@ export default defineFeature("liftStall", {
     ctx.onDispose(() => {
       const s = ctx.state();
       s.liftStall = false;
+      ctx.world.stallLift(null);
       ctx.scene.remove(rider);
       rider.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     });

@@ -864,6 +864,17 @@ export class Lifts {
     this.stationMat.emissiveIntensity = 0.06 * n;
   }
 
+  private stalled: LiftRuntime | null = null;
+  private stallTime = 0;
+
+  stall(id: string | null): void {
+    const rt = id ? (this.byId.get(id) ?? null) : null;
+    if (rt === this.stalled) return;
+    if (this.stalled) this.stalled.offset -= (this.time - this.stallTime) * this.stalled.spec.speed;
+    this.stalled = rt;
+    this.stallTime = this.time;
+  }
+
   update(dt: number, sharedSec: number | null = null): void {
     this.time = sharedSec ?? this.time + dt;
     for (const rt of this.lifts) {
@@ -873,9 +884,10 @@ export class Lifts {
       const tTop = rt.topTurn?.length ?? 0;
       const loop = this.loopLength(rt);
       const surface = rt.spec.surface;
+      const time = rt === this.stalled ? this.stallTime : this.time;
       for (let k = 0; k < rt.carrierCount; k++) {
         const g = rt.groups;
-        let s = (rt.offset + this.time * rt.spec.speed + (g ? Math.floor(k / g[1]) * (loop / g[0]) + (k % g[1]) * 3.5 : k * rt.spec.spacing)) % loop;
+        let s = (rt.offset + time * rt.spec.speed + (g ? Math.floor(k / g[1]) * (loop / g[0]) + (k % g[1]) * 3.5 : k * rt.spec.spacing)) % loop;
         const goingUp = s < L;
         let yaw: number;
         const turn = s < L ? null : s < L + tTop ? rt.topTurn : s >= 2 * L + tTop ? rt.bottomTurn : null;

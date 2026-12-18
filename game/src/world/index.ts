@@ -413,6 +413,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     setLiftClock(sec) {
       liftClock = sec;
     },
+    stallLift: (id) => lifts.stall(id),
     update(dt, camera) {
       deferredMeshes.look(camera);
       sky.update(dt, camera);

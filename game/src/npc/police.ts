@@ -899,18 +899,7 @@ export class PoliceForce {
       return;
     }
     of.hold = null;
-    let mode: OfficerMode;
-    if (!pursue) mode = of.mode === "winded" && (of.windT ?? 0) > 0 ? "winded" : "return";
-    else if (o.door && o.stars >= 3) mode = "wait";
-    else {
-      if (o.seeing || of.lkGen !== o.gen) {
-        of.atLkp = false;
-        of.lkGen = o.gen;
-      }
-      mode = o.seeing || (o.phase === "chase" && !of.atLkp) ? "chase" : "search";
-      if (of.mode === "chase" && mode === "search" && !o.talk && this.rng.chance(0.6))
-        c.say(this.rng.pick(LOSTSIGHT), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
-    }
+    let mode = this.pickMode(c, of, o, pursue);
     if (mode === "return" && of.mode !== "return" && of.mode !== "winded") {
       if (of.spd > 2.8 && of.mode === "chase") {
         mode = "winded";
@@ -930,6 +919,40 @@ export class PoliceForce {
       of.closeD = undefined;
       of.blockT = 0;
     }
+    if (this.grabHold(c, of, mode, dx, dz, dp, canGrab)) return;
+    let speed = 0;
+    if (of.slipT > 0) {
+      of.slipT -= dt;
+      of.spd *= Math.exp(-3 * dt);
+      speed = of.spd;
+    } else {
+      speed = this.modeSpeed(c, of, mode, o, dt, dp, canGrab);
+      if (speed < 0) return;
+      of.spd += clamp(speed - of.spd, -10 * dt, 6 * dt);
+      speed = of.spd;
+    }
+    this.moveOfficer(c, of, mode, speed, dx, dz, dp);
+  }
+
+  private pickMode(c: Ctx, of: Officer, o: PoliceOrders, pursue: boolean): OfficerMode {
+    let mode: OfficerMode;
+    if (!pursue) mode = of.mode === "winded" && (of.windT ?? 0) > 0 ? "winded" : "return";
+    else if (o.door && o.stars >= 3) mode = "wait";
+    else {
+      if (o.seeing || of.lkGen !== o.gen) {
+        of.atLkp = false;
+        of.lkGen = o.gen;
+      }
+      mode = o.seeing || (o.phase === "chase" && !of.atLkp) ? "chase" : "search";
+      if (of.mode === "chase" && mode === "search" && !o.talk && this.rng.chance(0.6))
+        c.say(this.rng.pick(LOSTSIGHT), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+    }
+    return mode;
+  }
+
+  private grabHold(c: Ctx, of: Officer, mode: OfficerMode, dx: number, dz: number, dp: number, canGrab: boolean): boolean {
+    const o = this.orders;
+    const dt = c.dt;
     if (of.grabT !== undefined) {
       if (mode !== "chase" || o.talk || !canGrab || dp > FREE_R || of.slipT > 0) {
         of.grabT = undefined;
@@ -959,158 +982,14 @@ export class PoliceForce {
         }
         c.bodies.push(of);
         c.obstacles.push(of.x, of.z);
-        return;
+        return true;
       }
     }
-    let speed = 0;
-    if (of.slipT > 0) {
-      of.slipT -= dt;
-      of.spd *= Math.exp(-3 * dt);
-      speed = of.spd;
-    } else {
-      switch (mode) {
-        case "winded": {
-          of.windT = (of.windT ?? 0) - dt;
-          speed = 0;
-          break;
-        }
-        case "chase": {
-          if ((of.windT ?? 0) > 0) {
-            of.windT! -= dt;
-            speed = 0;
-            break;
-          }
-          if (!of.puffed && !o.talk && (of.blockT ?? 0) > UNREACH_T && dp > 15) {
-            of.puffed = true;
-            of.windT = 2.6;
-            c.say(this.rng.pick(PUFF), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
-            speed = 0;
-            break;
-          }
-          const seenNow = !!o.seeing;
-          of.tx = seenNow ? c.px : o.lx;
-          of.tz = seenNow ? c.pz : o.lz;
-          speed = RUN * (1 + 0.25 * o.drunk) * (this.world.isOnRoad(of.x, of.z) ? 1 : 0.85) * (of.puffed ? 0.75 : 1);
-          if (!seenNow && Math.hypot(of.tx - of.x, of.tz - of.z) < 3) {
-            speed = 0;
-            of.atLkp = true;
-          }
-          if (o.talk) {
-            speed = dp > 2 ? (dp > 12 ? 4 : 2.6) : 0;
-            if (canGrab && dp < 2.1 && !this.talking) {
-              this.talking = true;
-              c.say(this.rng.pick(TALK_HI), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
-              this.onTalk?.();
-            }
-            of.shoutT -= dt;
-            if (of.shoutT <= 0 && dp < 40 && dp > 4) {
-              of.shoutT = this.rng.range(3.5, 6);
-              c.say(this.rng.pick(TALK_CALL), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
-            }
-            break;
-          }
-          if (canGrab && dp < GRAB_R) of.touchT += dt;
-          else of.touchT = Math.max(0, of.touchT - dt * 0.5);
-          if (
-            canGrab &&
-            this.caughtCd <= 0 &&
-            (of.touchT > TOUCH_T || (o.playerDown && dp < 2.3)) &&
-            (of.ghostT ?? 0) <= 0 &&
-            !this.grabbing() &&
-            this.nav.clear(of.x, of.z, c.px, c.pz, 0.15)
-          ) {
-            of.touchT = 0;
-            of.grabT = 0;
-            c.say(this.rng.pick(GRAB), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
-            this.onGrab?.();
-          }
-          of.shoutT -= dt;
-          if (of.shoutT <= 0 && dp < 45) {
-            of.shoutT = this.rng.range(2.5, 4.5);
-            c.say(this.rng.pick(SHOUTS), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
-          }
-          if (speed > 4 && dp > 3 && this.rng.chance(0.045 * dt * (this.world.isOnRoad(of.x, of.z) ? 1.6 : 0.8))) {
-            of.slipT = 1.5;
-            of.spd = speed;
-            c.say(this.rng.pick(SLIP), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
-          }
-          break;
-        }
-        case "search": {
-          of.wanderT -= dt;
-          const pts = o.pts;
-          const np = pts ? pts.length / 4 : 0;
-          if (this.planGen !== (o.gen ?? 0)) {
-            this.planGen = o.gen ?? 0;
-            this.searchNext = 0;
-          }
-          const fresh = of.sGen !== this.planGen;
-          if (Math.hypot(of.tx - of.x, of.tz - of.z) < 1.5) of.wanderT = Math.min(of.wanderT, 1.5);
-          if (fresh || of.wanderT <= 0) {
-            of.sGen = this.planGen;
-            of.wanderT = this.rng.range(7, 11);
-            if (np > 0 && pts) {
-              const k = this.searchNext++ % np;
-              const kind = pts[k * 4 + 2],
-                sub = pts[k * 4 + 3];
-              // a step off the exact spot (two officers never stand on each other)
-              of.tx = pts[k * 4] + this.rng.range(-2, 2);
-              of.tz = pts[k * 4 + 1] + this.rng.range(-2, 2);
-              let line: string | null = null;
-              if (kind === SP_DOOR) {
-                const v = sub >= 0 ? this.world.features.venues[sub] : null;
-                line = v ? (DOOR_BARK[v.kind] ?? null) : this.rng.pick(WENT_IN);
-              } else if (kind === SP_AHEAD) line = this.rng.chance(0.6) ? this.rng.pick(AHEAD) : null;
-              else if (kind === SP_CAR) line = this.rng.chance(0.6) ? this.rng.pick(CARS) : null;
-              else if (kind === SP_LKP) line = this.rng.chance(0.5) ? this.rng.pick(AT_LKP) : null;
-              else line = this.rng.chance(0.35) ? this.rng.pick(SEARCH) : null;
-              if (line && Math.hypot(of.x - c.cam.x, of.z - c.cam.z) < 90) c.say(line, of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
-            } else {
-              const a = this.rng.next() * Math.PI * 2,
-                r = this.rng.range(4, 26);
-              of.tx = o.lx + Math.cos(a) * r;
-              of.tz = o.lz + Math.sin(a) * r;
-              if (this.rng.chance(0.4)) c.say(this.rng.pick(SEARCH), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
-            }
-          }
-          const ds = Math.hypot(of.tx - of.x, of.tz - of.z);
-          speed = ds > 1.5 ? (ds > 25 ? 3.6 : 2.6) : 0;
-          break;
-        }
-        case "wait": {
-          const door = o.door!;
-          of.tx = door.x + of.side * 2.2;
-          of.tz = door.z + 2.5;
-          speed = Math.hypot(of.tx - of.x, of.tz - of.z) > 1 ? 3.2 : 0;
-          of.shoutT -= dt;
-          if (of.shoutT <= 0) {
-            of.shoutT = this.rng.range(7, 12);
-            if (Math.hypot(of.x - c.cam.x, of.z - c.cam.z) < 80) c.say(this.rng.pick(WAIT), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
-          }
-          break;
-        }
-        case "return": {
-          const v = of.van.v;
-          of.boardSide ??= this.sideOf(of.van, of.x, of.z);
-          [of.tx, of.tz] = this.door(of.van, of.boardSide);
-          const d = Math.hypot(of.tx - of.x, of.tz - of.z);
-          if (d < 0.35) {
-            of.mode = "board";
-            return;
-          }
-          if (d > 50 && Math.hypot(of.x - c.cam.x, of.z - c.cam.z) > 45 && unseen(c, of.x, of.y, of.z) && unseen(c, v.x, v.y, v.z)) {
-            of.mode = "ride";
-            return;
-          }
-          speed = d > 30 ? 3.4 : 2.6;
-          break;
-        }
-        default:
-          break;
-      }
-      of.spd += clamp(speed - of.spd, -10 * dt, 6 * dt);
-      speed = of.spd;
-    }
+    return false;
+  }
+
+  private moveOfficer(c: Ctx, of: Officer, mode: OfficerMode, speed: number, dx: number, dz: number, dp: number): void {
+    const dt = c.dt;
     const [sx, sz] = this.steer(of, dt);
     const mx = sx - of.x,
       mz = sz - of.z;
@@ -1158,6 +1037,169 @@ export class PoliceForce {
     of.phase += stridePhase(dt * speed, speed);
     c.bodies.push(of);
     c.obstacles.push(of.x, of.z);
+  }
+
+  private modeSpeed(c: Ctx, of: Officer, mode: OfficerMode, o: PoliceOrders, dt: number, dp: number, canGrab: boolean): number {
+    switch (mode) {
+      case "winded":
+        return this.speedWinded(of, dt);
+      case "chase":
+        return this.speedChase(c, of, o, dt, dp, canGrab);
+      case "search":
+        return this.speedSearch(c, of, o, dt);
+      case "wait":
+        return this.speedWait(c, of, o, dt);
+      case "return":
+        return this.speedReturn(c, of);
+      default:
+        return 0;
+    }
+  }
+
+  private speedWinded(of: Officer, dt: number): number {
+    let speed = 0;
+    of.windT = (of.windT ?? 0) - dt;
+    speed = 0;
+    return speed;
+  }
+
+  private speedChase(c: Ctx, of: Officer, o: PoliceOrders, dt: number, dp: number, canGrab: boolean): number {
+    let speed = 0;
+    if ((of.windT ?? 0) > 0) {
+      of.windT! -= dt;
+      speed = 0;
+      return speed;
+    }
+    if (!of.puffed && !o.talk && (of.blockT ?? 0) > UNREACH_T && dp > 15) {
+      of.puffed = true;
+      of.windT = 2.6;
+      c.say(this.rng.pick(PUFF), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+      speed = 0;
+      return speed;
+    }
+    const seenNow = !!o.seeing;
+    of.tx = seenNow ? c.px : o.lx;
+    of.tz = seenNow ? c.pz : o.lz;
+    speed = RUN * (1 + 0.25 * o.drunk) * (this.world.isOnRoad(of.x, of.z) ? 1 : 0.85) * (of.puffed ? 0.75 : 1);
+    if (!seenNow && Math.hypot(of.tx - of.x, of.tz - of.z) < 3) {
+      speed = 0;
+      of.atLkp = true;
+    }
+    if (o.talk) {
+      speed = dp > 2 ? (dp > 12 ? 4 : 2.6) : 0;
+      if (canGrab && dp < 2.1 && !this.talking) {
+        this.talking = true;
+        c.say(this.rng.pick(TALK_HI), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
+        this.onTalk?.();
+      }
+      of.shoutT -= dt;
+      if (of.shoutT <= 0 && dp < 40 && dp > 4) {
+        of.shoutT = this.rng.range(3.5, 6);
+        c.say(this.rng.pick(TALK_CALL), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+      }
+      return speed;
+    }
+    if (canGrab && dp < GRAB_R) of.touchT += dt;
+    else of.touchT = Math.max(0, of.touchT - dt * 0.5);
+    if (
+      canGrab &&
+      this.caughtCd <= 0 &&
+      (of.touchT > TOUCH_T || (o.playerDown && dp < 2.3)) &&
+      (of.ghostT ?? 0) <= 0 &&
+      !this.grabbing() &&
+      this.nav.clear(of.x, of.z, c.px, c.pz, 0.15)
+    ) {
+      of.touchT = 0;
+      of.grabT = 0;
+      c.say(this.rng.pick(GRAB), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
+      this.onGrab?.();
+    }
+    of.shoutT -= dt;
+    if (of.shoutT <= 0 && dp < 45) {
+      of.shoutT = this.rng.range(2.5, 4.5);
+      c.say(this.rng.pick(SHOUTS), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+    }
+    if (speed > 4 && dp > 3 && this.rng.chance(0.045 * dt * (this.world.isOnRoad(of.x, of.z) ? 1.6 : 0.8))) {
+      of.slipT = 1.5;
+      of.spd = speed;
+      c.say(this.rng.pick(SLIP), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+    }
+    return speed;
+  }
+
+  private speedSearch(c: Ctx, of: Officer, o: PoliceOrders, dt: number): number {
+    let speed = 0;
+    of.wanderT -= dt;
+    const pts = o.pts;
+    const np = pts ? pts.length / 4 : 0;
+    if (this.planGen !== (o.gen ?? 0)) {
+      this.planGen = o.gen ?? 0;
+      this.searchNext = 0;
+    }
+    const fresh = of.sGen !== this.planGen;
+    if (Math.hypot(of.tx - of.x, of.tz - of.z) < 1.5) of.wanderT = Math.min(of.wanderT, 1.5);
+    if (fresh || of.wanderT <= 0) {
+      of.sGen = this.planGen;
+      of.wanderT = this.rng.range(7, 11);
+      if (np > 0 && pts) {
+        const k = this.searchNext++ % np;
+        const kind = pts[k * 4 + 2],
+          sub = pts[k * 4 + 3];
+        // a step off the exact spot (two officers never stand on each other)
+        of.tx = pts[k * 4] + this.rng.range(-2, 2);
+        of.tz = pts[k * 4 + 1] + this.rng.range(-2, 2);
+        let line: string | null = null;
+        if (kind === SP_DOOR) {
+          const v = sub >= 0 ? this.world.features.venues[sub] : null;
+          line = v ? (DOOR_BARK[v.kind] ?? null) : this.rng.pick(WENT_IN);
+        } else if (kind === SP_AHEAD) line = this.rng.chance(0.6) ? this.rng.pick(AHEAD) : null;
+        else if (kind === SP_CAR) line = this.rng.chance(0.6) ? this.rng.pick(CARS) : null;
+        else if (kind === SP_LKP) line = this.rng.chance(0.5) ? this.rng.pick(AT_LKP) : null;
+        else line = this.rng.chance(0.35) ? this.rng.pick(SEARCH) : null;
+        if (line && Math.hypot(of.x - c.cam.x, of.z - c.cam.z) < 90) c.say(line, of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+      } else {
+        const a = this.rng.next() * Math.PI * 2,
+          r = this.rng.range(4, 26);
+        of.tx = o.lx + Math.cos(a) * r;
+        of.tz = o.lz + Math.sin(a) * r;
+        if (this.rng.chance(0.4)) c.say(this.rng.pick(SEARCH), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+      }
+    }
+    const ds = Math.hypot(of.tx - of.x, of.tz - of.z);
+    speed = ds > 1.5 ? (ds > 25 ? 3.6 : 2.6) : 0;
+    return speed;
+  }
+
+  private speedWait(c: Ctx, of: Officer, o: PoliceOrders, dt: number): number {
+    let speed = 0;
+    const door = o.door!;
+    of.tx = door.x + of.side * 2.2;
+    of.tz = door.z + 2.5;
+    speed = Math.hypot(of.tx - of.x, of.tz - of.z) > 1 ? 3.2 : 0;
+    of.shoutT -= dt;
+    if (of.shoutT <= 0) {
+      of.shoutT = this.rng.range(7, 12);
+      if (Math.hypot(of.x - c.cam.x, of.z - c.cam.z) < 80) c.say(this.rng.pick(WAIT), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+    }
+    return speed;
+  }
+
+  private speedReturn(c: Ctx, of: Officer): number {
+    let speed = 0;
+    const v = of.van.v;
+    of.boardSide ??= this.sideOf(of.van, of.x, of.z);
+    [of.tx, of.tz] = this.door(of.van, of.boardSide);
+    const d = Math.hypot(of.tx - of.x, of.tz - of.z);
+    if (d < 0.35) {
+      of.mode = "board";
+      return -1;
+    }
+    if (d > 50 && Math.hypot(of.x - c.cam.x, of.z - c.cam.z) > 45 && unseen(c, of.x, of.y, of.z) && unseen(c, v.x, v.y, v.z)) {
+      of.mode = "ride";
+      return -1;
+    }
+    speed = d > 30 ? 3.4 : 2.6;
+    return speed;
   }
 
   private bustStep(c: Ctx, of: Officer, b: NonNullable<PoliceOrders["bust"]>): void {

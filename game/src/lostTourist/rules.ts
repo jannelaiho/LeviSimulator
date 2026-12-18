@@ -9,7 +9,7 @@ export const TOURIST_MPS = 6;
 export const LOSE_M = 40;
 export const MIN_WALK_M = 90;
 
-export function pickHotel(hotels: readonly Pt[], from: Pt, r: number): Pt {
+export function pickFar(hotels: readonly Pt[], from: Pt, r: number): Pt {
   const far = hotels.filter((h) => Math.hypot(h[0] - from[0], h[1] - from[1]) >= MIN_WALK_M);
   const list = far.length ? far : hotels;
   return list[Math.min(list.length - 1, Math.floor(r * list.length))];

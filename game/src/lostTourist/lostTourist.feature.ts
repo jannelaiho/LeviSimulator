@@ -5,7 +5,7 @@ import { doneEncounters } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
-import { arrived, FEE, LINES, lostThem, pickHotel, REACH, tip, trail } from "./rules";
+import { arrived, FEE, LINES, lostThem, pickFar, REACH, tip, trail } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -107,7 +107,7 @@ export default defineFeature("lostTourist", {
         run: (s) => {
           const h = today;
           if (!h || !near(s)) return false;
-          const [hx, hz] = pickHotel(P.hotels, [h.x, h.z], hash01(seedT(h), 71, 0x6c6f));
+          const [hx, hz] = pickFar(P.hotels, [h.x, h.z], hash01(seedT(h), 71, 0x6c6f));
           walk = { id: h.id, x: h.x, z: h.z, hx, hz };
           secs = 0;
           target.x = hx;

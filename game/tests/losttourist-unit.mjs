@@ -25,9 +25,9 @@ const hotels = [
   [300, 0],
   [500, 0],
 ];
-ok(M.pickHotel(hotels, [0, 0], 0)[0] === 300, "the hotel is never the one next door");
-ok(M.pickHotel(hotels, [0, 0], 0.999)[0] === 500, "the pick spreads over the far hotels");
-ok(M.pickHotel([[5, 5]], [0, 0], 0.5)[0] === 5, "a lone near hotel is still picked");
+ok(M.pickFar(hotels, [0, 0], 0)[0] === 300, "the hotel is never the one next door");
+ok(M.pickFar(hotels, [0, 0], 0.999)[0] === 500, "the pick spreads over the far hotels");
+ok(M.pickFar([[5, 5]], [0, 0], 0.5)[0] === 5, "a lone near hotel is still picked");
 
 ok(M.arrived(100, 0, 98, 0, 100, 0), "arriving together at the door counts");
 ok(!M.arrived(100, 0, 60, 0, 100, 0), "arriving without the tourist does not");

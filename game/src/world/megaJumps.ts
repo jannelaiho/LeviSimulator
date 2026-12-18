@@ -3,6 +3,7 @@ import type { Heightfield } from "./terrain";
 import { skiCrestPop } from "../sim/slopeLaunch";
 import { at, distToPolyline, nearestDir } from "./polyline";
 import { polylineLength } from "./util";
+import { featureAnchor } from "../place/anchors.ts";
 
 export interface MegaShape {
   L: number;
@@ -20,7 +21,7 @@ export interface MegaJump extends MegaShape {
   F: number;
 }
 
-const EVENT_PISTE = "piste1378406771";
+const EVENT_PISTE = featureAnchor("piste.event");
 const MAX_MEGA = 6;
 const MEGA_W = 10;
 // the speeds that fail most often come first, so a spot that cannot work is dropped after a flight or two

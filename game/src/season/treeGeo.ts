@@ -70,7 +70,9 @@ export function buildTreeGeometry(): THREE.BufferGeometry {
     p1 = new THREE.Vector3(),
     m0 = new THREE.Vector3(),
     m1 = new THREE.Vector3(),
-    apex = new THREE.Vector3();
+    apex = new THREE.Vector3(),
+    under = new THREE.Vector3();
+  const cUnder = new THREE.Color("#0f2a1a");
   const cRim = new THREE.Color(),
     cMid = new THREE.Color();
   TIERS.forEach((T, ti) => {
@@ -87,6 +89,8 @@ export function buildTreeGeometry(): THREE.BufferGeometry {
       tri(p0, cRim, m1, cMid, p1, cRim);
       tri(p0, cRim, m0, cMid, m1, cMid);
       tri(m0, SNOW, apex, SNOW, m1, SNOW);
+      under.set(0, T.y + 0.05, 0);
+      tri(p1, cUnder, p0, cUnder, under, cUnder);
     }
   });
   const trunk = new THREE.CylinderGeometry(0.2, 0.28, 0.9, 7, 1, true).translate(0, 0.45, 0).toNonIndexed();

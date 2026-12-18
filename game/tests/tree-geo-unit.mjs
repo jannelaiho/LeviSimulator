@@ -22,7 +22,10 @@ const check = (c, name) => {
 
 const g = m.buildTreeGeometry();
 const pos = g.getAttribute("position");
-check(pos.count % 3 === 0 && g.getAttribute("color").count === pos.count && g.getAttribute("normal").count === pos.count, "the tree is plain triangles with colours and normals");
+check(
+  pos.count % 3 === 0 && g.getAttribute("color").count === pos.count && g.getAttribute("normal").count === pos.count,
+  "the tree is plain triangles with colours and normals",
+);
 g.computeBoundingBox();
 check(g.boundingBox.min.y >= -0.001 && g.boundingBox.max.y < 5 && g.boundingBox.max.x < 1.7, "the tree stands on the ground and stays within its footprint");
 

@@ -1,6 +1,6 @@
 export const LAT_DEG = 67.805;
 export const LON_DEG = 24.8;
-const ZONE_MERIDIAN_DEG = 30;
+export const ZONE_MERIDIAN_DEG = 30;
 const RAD = Math.PI / 180;
 
 export interface Sun {
@@ -16,12 +16,20 @@ export function dayOfYear(year: number, month: number, day: number): number {
   return DAYS_BEFORE[month - 1] + day + (leap && month > 2 ? 1 : 0);
 }
 
-export function sunOn(year: number, month: number, day: number, dst: number, latDeg: number = LAT_DEG): Sun {
+export function sunOn(
+  year: number,
+  month: number,
+  day: number,
+  dst: number,
+  latDeg: number = LAT_DEG,
+  lonDeg: number = LON_DEG,
+  zoneMeridianDeg: number = ZONE_MERIDIAN_DEG,
+): Sun {
   const n = dayOfYear(year, month, day);
   const decl = 23.44 * RAD * Math.sin((2 * Math.PI * (n - 81)) / 365);
   const B = (2 * Math.PI * (n - 81)) / 364;
   const eotMin = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
-  const noon = 12 + dst + ((ZONE_MERIDIAN_DEG - LON_DEG) * 4 - eotMin) / 60;
+  const noon = 12 + dst + ((zoneMeridianDeg - lonDeg) * 4 - eotMin) / 60;
   const lat = latDeg * RAD;
   // The sun's upper edge touches the horizon at -0.833 degrees (refraction and its radius).
   const cosH = (Math.sin(-0.833 * RAD) - Math.sin(lat) * Math.sin(decl)) / (Math.cos(lat) * Math.cos(decl));

@@ -803,6 +803,7 @@ export function validAvanto(op: string, data: QuestData, sender: number, s: Wire
  * flags (hasSkis, board, plough) and it is drawn as a skiing remote player.
  * With FX_ANIMALS: an animal is a forest animal of the sender's woods. Its flags: species (ANIMAL_KINDS index; 15 is a marker that says only "I send animals") in the low
  * 4 bits, posture from bit 4 (2 bits), scale in percent from bit 8 (8 bits), height above the ground in decimetres from bit 16.
+ * A take entry with newSlot 255 names one of those animals: the sender shot at its copy, took it over, and its keeper's own one runs off.
  */
 export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5, bear: 6, skier: 7, animal: 8 } as const;
 export const NPC_KINDS = 9;

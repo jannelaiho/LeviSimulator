@@ -84,6 +84,7 @@ const MEET_FACING = 0.1;
 const MEET_COOL_S = 15;
 /** metres: a take entry names a walker at most this far from where its owner has it */
 const TAKE_R = 6;
+const ANIMAL_TAKE_R = 15;
 /** metres from the camera beyond which a new walker copy may appear in view */
 const POP_R = 60;
 /** copies of people drawn at once */
@@ -216,6 +217,7 @@ export class NpcShare {
     d.npcs.walkers.suppress = (x, z) => this.crowdCeded(x, z);
     d.npcs.pisteSkiers.suppress = (x, z) => this.skiCeded(x, z);
     d.npcs.forest.suppress = (x, z) => this.animalCeded(x, z);
+    d.npcs.forest.onAdopt = (key, x, y, z, yaw) => this.animalAdopted(key, x, y, z, yaw);
     d.npcs.extras.push(this.pushProxies);
   }
 
@@ -627,6 +629,11 @@ export class NpcShare {
       }
       if (kind === NPC_KIND.animal) {
         this.animalSenders.set(id, performance.now());
+        const tk = this.taken.get(key);
+        if (tk !== undefined) {
+          if (this.time - tk < TAKEN_S) continue;
+          this.taken.delete(key);
+        }
         const f = e[7],
           sp = ANIMAL_KINDS[f & 15];
         if (!sp) continue;
@@ -689,6 +696,10 @@ export class NpcShare {
       slot = e[0] & 255;
     if (owner === this.d.net.selfId) {
       for (const [b, o] of this.owned) {
+        if (o.slot === slot && o.kind === NPC_KIND.animal) {
+          if (Math.hypot(b.x - e[2] / 100, b.z - e[4] / 100) < ANIMAL_TAKE_R) this.d.npcs.forest.spook(b);
+          return;
+        }
         if (o.slot !== slot || (o.kind !== NPC_KIND.walker && o.held < 0)) continue;
         if (b.fight || (b as Ped).soc || Math.hypot(b.x - e[2] / 100, b.z - e[4] / 100) > TAKE_R) return;
         this.owned.delete(b);
@@ -703,7 +714,15 @@ export class NpcShare {
     const key = owner * 256 + slot;
     const c = this.copies.get(key);
     if (c) this.dropCopy(key, c);
+    this.d.npcs.forest.unmirror(key);
     this.taken.set(key, this.time);
+  }
+
+  private animalAdopted(key: number, x: number, y: number, z: number, yaw: number): void {
+    if (!this.animalsOn) return;
+    this.takes.push([key & 255, NPC_KIND.take, cm(x), cm(y), cm(z), yawToWire(yaw), 255, Math.floor(key / 256)]);
+    this.taken.set(key, this.time);
+    this.sendT = SEND_S;
   }
 
   private vanPose(key: number, e: number[], ms: number): void {

@@ -57,6 +57,10 @@ check(
 );
 check(m.validNpcEntries(["l", [1, m.NPC_KIND.animal, 0, 0, 0, 0, 0, 0xffffff]], 1, near)?.[0][7] === 0xffffff, "an animal entry keeps its packed flags");
 check(
+  m.validNpcEntries(["l", [4, m.NPC_KIND.take, 1000, 200, -3000, 100, 255, 7]], 1, near)?.[0][6] === 255,
+  "a take of an animal names slot 255 and keeps its owner",
+);
+check(
   m.npcKindOk(0, m.NPC_KIND.moose) && !m.npcKindOk(0, m.NPC_KIND.van) && !m.npcKindOk(0, m.NPC_KIND.walker),
   "an old client keeps people, officers and moose only",
 );

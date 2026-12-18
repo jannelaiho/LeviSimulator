@@ -436,7 +436,7 @@ export class EventProps {
     const bob = run * Math.abs(Math.sin(phase)) * 0.12;
     const dx = x - this.viewer.x,
       dz = z - this.viewer.z;
-    const far = !this.deer.gate && dx * dx + dz * dz > DEER_FAR * DEER_FAR;
+    const far = !LOW_END && !this.deer.gate && dx * dx + dz * dz > DEER_FAR * DEER_FAR;
     const deer = far ? this.deerFar : this.deer;
     const legs = far ? this.legsFar : this.legs;
     deer.add(x, y + bob, z, yaw, 1, 1, 1, run * Math.sin(phase) * 0.05);

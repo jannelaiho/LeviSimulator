@@ -88,7 +88,8 @@ const SIZE = /^(\d+)x(\d+)$/.exec(opt.size || "");
 if (opt.size && !SIZE) throw new Error("--size is WIDTHxHEIGHT, e.g. 640x360");
 const CAM = opt.cam ? opt.cam.split(",").map(Number) : null;
 if (CAM && (CAM.length !== 6 || CAM.some(Number.isNaN))) throw new Error("--cam is x,y,z,lookX,lookY,lookZ");
-if (CAM && !SOFTWARE) throw new Error("--cam works on software WebGL only: on a GPU the game draws over it");
+if (opt.freeze && (!SOFTWARE || opt.perf || opt.roots))
+  throw new Error("--freeze needs the draw-less software WebGL mode (no GPU, --perf or --roots): otherwise the game draws over it");
 if (CAM && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
 const num = (v) => (v === null || v === "" ? null : Number(v));
 

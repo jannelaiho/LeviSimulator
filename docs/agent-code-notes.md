@@ -50,4 +50,3 @@ Moved out of [CLAUDE.md](../CLAUDE.md) so it loads only for code work. Read it b
 - A piste's steepness is not stored. Measure it from a script: take `L.world.features.pistes` points (`{x, z}`)
   and compare `L.world.heightAt(x, z)` between neighbours: `Math.atan2(h0 - h1, Math.hypot(dx, dz))` is positive
   going downhill along the point order.
-

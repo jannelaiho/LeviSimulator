@@ -79,7 +79,7 @@ ok(M.towSpeedScale(2) < M.towSpeedScale(1) && M.towAccelScale(2) < M.towAccelSca
 ok(M.towAccelScale(1) < M.towSpeedScale(1), "acceleration suffers more than top speed");
 ok(M.towSpeedScale(9) >= 0.6 && M.towAccelScale(9) >= 0.4, "load has a floor");
 
-ok(M.towableKind("snowmobile", false) && !M.towableKind("snowcat", false) && M.towableKind("snowcat", true), "the groomer is towable only with its flag");
+ok(M.towableKind("snowmobile") && M.towableKind("snowcat") && !M.towableKind("car"), "snowmobiles and the groomer are towable");
 ok(!M.towableKind("car", true) && !M.towableKind("kicksled", true), "other vehicles never carry a rope");
 ok(M.hookBack("snowcat") > M.hookBack("snowmobile"), "the groomer's hitch is further back");
 ok(
@@ -89,15 +89,15 @@ ok(
 const hc = M.hookOf(0, 0, 0, { x: 0, z: 0 }, M.hookBack("snowcat"));
 ok(Math.abs(hc.z - M.hookBack("snowcat")) < 1e-9, "hookOf takes a hitch distance");
 
-ok(M.canGrab("snowmobile", false, 3, 1, -2, 0), "grab from behind, slow, in reach");
-ok(!M.canGrab("snowmobile", false, 8, 1, -2, 0), "too fast to grab");
-ok(!M.canGrab("snowmobile", false, 3, 1, 0.5, 0), "beside or in front is a passenger seat, not a rope");
-ok(!M.canGrab("snowmobile", false, 3, 4, -2, 0), "out of reach");
-ok(!M.canGrab("snowmobile", false, 3, 1, -2, M.MAX_TOWED), "rope is full");
-ok(!M.canGrab("snowcat", false, 1, 1, -2, 0) && M.canGrab("snowcat", true, 1, 1, -2, 0), "groomer needs its flag");
-ok(!M.canGrab("snowcat", true, 5, 1, -2, 0), "groomer grab limit is lower");
-ok(M.mustRelease("snowmobile", false, M.TOW_MAX_SPEED + 1, 5) && M.mustRelease("snowmobile", false, 1, M.ROPE_SNAP + 1), "slip and snap release");
-ok(!M.mustRelease("snowmobile", false, 5, 5) && M.mustRelease("snowcat", false, 1, 1), "no release in normal towing; groomer without flag releases");
+ok(M.canGrab("snowmobile", 3, 1, -2, 0), "grab from behind, slow, in reach");
+ok(!M.canGrab("snowmobile", 8, 1, -2, 0), "too fast to grab");
+ok(!M.canGrab("snowmobile", 3, 1, 0.5, 0), "beside or in front is a passenger seat, not a rope");
+ok(!M.canGrab("snowmobile", 3, 4, -2, 0), "out of reach");
+ok(!M.canGrab("snowmobile", 3, 1, -2, M.MAX_TOWED), "rope is full");
+ok(M.canGrab("snowcat", 1, 1, -2, 0), "groomer can be grabbed");
+ok(!M.canGrab("snowcat", 5, 1, -2, 0), "groomer grab limit is lower");
+ok(M.mustRelease("snowmobile", M.TOW_MAX_SPEED + 1, 5) && M.mustRelease("snowmobile", 1, M.ROPE_SNAP + 1), "slip and snap release");
+ok(!M.mustRelease("snowmobile", 5, 5) && !M.mustRelease("snowcat", 1, 1), "no release in normal towing");
 
 const prev = { x: 0, z: 0 },
   vel = { x: 0, z: 0 },

@@ -129,6 +129,7 @@ export interface SimState {
   time: number;
   lastDay: number;
   clockShared?: boolean;
+  liftStall?: boolean;
   rng: number;
   player: PlayerState;
   stats: Stats;

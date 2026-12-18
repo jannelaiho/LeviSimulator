@@ -524,7 +524,7 @@ export function stepLift(s: SimState, w: SimWorld, dt: number): void {
     p.liftId = null;
     return;
   }
-  const spd = liftSpeed(path.type);
+  const spd = s.liftStall ? 0 : liftSpeed(path.type);
   p.liftS += spd * dt;
   const pts = path.points;
   if (p.liftS >= path.total) {

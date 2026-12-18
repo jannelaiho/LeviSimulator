@@ -23,6 +23,8 @@ review of the current head.
 the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above.
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
+--comment-only skips review and local checks for a change of comments and blank lines in .ts, .mjs, .js and .py files
+only, proved by tools/comment-only-check.mjs (code tokens identical to the merge base); the T0 check still runs.
 --docs-only is limited to Markdown, .claude/skills/ and docs/ changes; it skips code review and local checks.
 main gets one commit per pull request: the pull request title plus " (#N)", with no body and no trailers.
 GitHub makes it, so a branch that is only behind main needs no rebase; one that conflicts with main is refused.
@@ -44,6 +46,7 @@ checks_passed=false
 tested_sha=
 tested_patch=
 docs_only=false
+comment_only=false
 rebased_after_review=false
 same_account_agent_review=false
 repo=
@@ -72,6 +75,11 @@ while [ "$#" -gt 0 ]; do
       [ "$#" -ge 2 ] || fail "--tested-patch requires a patch id"
       tested_patch=$2
       shift 2
+      ;;
+    --comment-only)
+      docs_only=true
+      comment_only=true
+      shift
       ;;
     --docs-only)
       docs_only=true
@@ -139,7 +147,9 @@ head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
 [ "$base" = main ] || fail "pull request base must be main"
 
 pr_files=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" | jq -r '.[][].filename')
-if [ "$docs_only" = true ]; then
+if [ "$comment_only" = true ]; then
+  :
+elif [ "$docs_only" = true ]; then
   printf '%s\n' "$pr_files" | while IFS= read -r file; do
     case "$file" in
       *.md|.claude/skills/*|docs/*) ;;
@@ -161,6 +171,10 @@ main_sha=$(git -C "$worktree" rev-parse origin/main)
 NL='
 '
 head_base=$(git -C "$worktree" merge-base "$main_sha" "$head_sha")
+if [ "$comment_only" = true ]; then
+  node "$(dirname "$0")/comment-only-check.mjs" "$worktree" "$head_base" "$head_sha" ||
+    fail "the pull request changes more than comments; it needs a review and a test:pr record"
+fi
 current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
   git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
 # same_patch OLD: whether the change OLD made to its base is the head's change. Answers 0 when the verbatim patch

@@ -375,7 +375,7 @@ export function dayPlan(day: number, P: Places): Happening[] {
       true,
     );
   }
-  if (day >= 2 && r(day, "lost") < 0.3) {
+  if (day >= 2 && r(day, "lost") < 0.3 && r(day, "flight") >= 0.3) {
     const l0 = 10 + Math.floor(r(day, "lost", 1) * 16) * 0.5;
     add(
       "lost",

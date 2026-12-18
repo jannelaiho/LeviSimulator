@@ -20,10 +20,11 @@ export const arrived = (px: number, pz: number, tx: number, tz: number, hx: numb
 
 export const lostThem = (px: number, pz: number, tx: number, tz: number): boolean => Math.hypot(px - tx, pz - tz) > LOSE_M;
 
-export function trail(px: number, pz: number, tx: number, tz: number, dt: number): [number, number] {
-  const d = Math.hypot(px - tx, pz - tz) || 1;
+export function trail(px: number, pz: number, at: { x: number; z: number }, dt: number): void {
+  const d = Math.hypot(px - at.x, pz - at.z) || 1;
   const step = Math.min(Math.max(0, d - TRAIL_M), TOURIST_MPS * dt);
-  return [tx + ((px - tx) / d) * step, tz + ((pz - tz) / d) * step];
+  at.x += ((px - at.x) / d) * step;
+  at.z += ((pz - at.z) / d) * step;
 }
 
 export const tip = (secs: number, metres: number): number => {

@@ -35,11 +35,12 @@ ok(!M.arrived(50, 0, 100, 0, 100, 0), "the tourist at the door alone does not");
 
 ok(!M.lostThem(0, 0, 10, 0) && M.lostThem(0, 0, M.LOSE_M + 1, 0), "the tourist is lost beyond the lose distance");
 
-let [x, z] = [0, 0];
-for (let i = 0; i < 100; i++) [x, z] = M.trail(50, 0, x, z, 0.1);
-ok(Math.abs(x - (50 - M.TRAIL_M)) < 0.01 && z === 0, "the tourist settles just behind the player");
-const [fx] = M.trail(1000, 0, 0, 0, 1);
-ok(fx === M.TOURIST_MPS, "the tourist walks no faster than a trot");
+const at = { x: 0, z: 0 };
+for (let i = 0; i < 100; i++) M.trail(50, 0, at, 0.1);
+ok(Math.abs(at.x - (50 - M.TRAIL_M)) < 0.01 && at.z === 0, "the tourist settles just behind the player");
+const far = { x: 0, z: 0 };
+M.trail(1000, 0, far, 1);
+ok(far.x === M.TOURIST_MPS, "the tourist walks no faster than a trot");
 
 ok(M.tip(10, 200) === M.TIP, "a brisk walk earns the whole tip");
 ok(M.tip(1e6, 200) === 0, "a very slow walk earns none");

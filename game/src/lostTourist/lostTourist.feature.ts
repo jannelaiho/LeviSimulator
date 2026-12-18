@@ -34,6 +34,7 @@ export default defineFeature("lostTourist", {
     let today: Happening | null = null;
     let lastMinute = -1;
     const at = new THREE.Vector3();
+    let lastState: ReturnType<typeof ctx.state> | null = null;
     let asked = 0;
     let secs = 0;
     let walk: { id: string; x: number; z: number; hx: number; hz: number } | null = null;
@@ -58,6 +59,12 @@ export default defineFeature("lostTourist", {
     ctx.onFrame("afterNpcs", (f) => {
       if (f.paused || !f.playing) return;
       const s = f.state;
+      if (s !== lastState) {
+        lastState = s;
+        stop();
+        forced = null;
+        lastMinute = -1;
+      }
       const minute = Math.floor(s.time);
       if (minute !== lastMinute) {
         lastMinute = minute;
@@ -69,7 +76,7 @@ export default defineFeature("lostTourist", {
       if (!h) return;
       if (walk) {
         secs += f.dt;
-        [walk.x, walk.z] = trail(s.player.x, s.player.z, walk.x, walk.z, f.dt);
+        trail(s.player.x, s.player.z, walk, f.dt);
         if (arrived(s.player.x, s.player.z, walk.x, walk.z, walk.hx, walk.hz)) {
           const eur = FEE + tip(secs, Math.hypot(walk.hx - h.x, walk.hz - h.z));
           claim(h.id);

@@ -85,7 +85,7 @@ Not a plain comment, and not several reviews.
 Each finding is an inline comment on the line (or range) where the problem is, on the changed side of the diff:
 
 - Start with **Blocking:** or **Non-blocking:**.
-- Then say it in **one or two sentences, about 40 words at most**: what is wrong and the situation that
+- Then say it in **one or two sentences**: what is wrong and the situation that
   triggers it. The reader is looking at the code, so do not describe the code back to them, do not explain
   how you found it, and do not list what you ruled out.
 - A fix is optional and one line. If it is a small change to the commented lines, give it as a GitHub
@@ -127,7 +127,7 @@ Independent agent review: <who reviewed>, with no part in writing this change.
 The merge gate reads the first two lines word for word: write `Verdict: no blocking findings` (or
 `Verdict: blocking findings`) and `Independent agent review: …` exactly like this, each on its own line.
 `tools/review-pr.sh post` refuses a review that lacks either line, so a refusal at merge time cannot come from them.
-Keep the whole summary under about 15 lines. The `Independent agent review:` line is required when the
+Keep the summary to the template above. The `Independent agent review:` line is required when the
 review is posted from the same GitHub account as the pull request, which is how cloud agent sessions post: the
 merge check counts such a review only with it. Name yourself as an agent, for example "a separate Claude
 review agent"; it is not AI attribution. Do not list what you verified item by item; the reader wants

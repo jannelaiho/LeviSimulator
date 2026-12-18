@@ -1,12 +1,13 @@
 ---
 name: spec
 description: Turn a thin GitHub issue into a clear spec (goal, acceptance checks, likely files, tests, open questions, size) before anyone starts work on it. Use when asked to spec, refine or triage an issue, or before starting a thread on an issue that has no spec yet.
+model: sonnet
 ---
 
 # Writing a spec for an issue
 
 A thread that starts from a clear spec asks fewer questions and finishes sooner. You write the spec; you do not
-start the work. Specs are cheap: run on Sonnet, search with a Haiku subagent, and spend no more than a few
+start the work. Specs are cheap: search with a Haiku subagent, and spend no more than a few
 minutes on one issue.
 
 ## When an issue needs a spec

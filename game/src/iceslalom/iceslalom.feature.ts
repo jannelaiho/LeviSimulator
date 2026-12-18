@@ -55,13 +55,14 @@ export default defineFeature(
       let nowT = 0;
       let laidDay = 0;
       let alerted = 0;
-      let paidDay = ((): number => {
+      let paidDay = 0;
+      const storedDay = (): number => {
         try {
           return Number(localStorage.getItem(PAID_KEY)) || 0;
         } catch {
           return 0;
         }
-      })();
+      };
       let shown = -1;
       let runText = "";
       let line: { text: string; until: number } | null = null;
@@ -101,16 +102,17 @@ export default defineFeature(
         const tt = Math.round(t * 100) / 100;
         reportScore(BOARD, tt, "ice slalom");
         // one prize a day: the course can be driven again and again, the money only once
-        const pay = paidDay === sl.win?.day ? 0 : prizeFor(t);
-        if (pay) {
-          paidDay = sl.win?.day ?? 0;
-          try {
-            localStorage.setItem(PAID_KEY, String(paidDay));
-          } catch {}
-        }
+        const day = sl.win?.day ?? 0;
+        const pay = paidDay === day || (net.client.isOnline && storedDay() === day) ? 0 : prizeFor(t);
         if (pay) {
           s.stats.money += pay;
           s.stats.fun += PRIZE_FUN;
+          paidDay = day;
+          if (net.client.isOnline) {
+            try {
+              localStorage.setItem(PAID_KEY, String(paidDay));
+            } catch {}
+          }
         }
         sl.best = sl.best ? Math.min(sl.best, tt) : tt;
         line = {

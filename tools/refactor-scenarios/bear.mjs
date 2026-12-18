@@ -29,14 +29,21 @@ export default (M, seed, THREE) => {
       budget: 1,
       say() {},
     };
-    h.sense = undefined;
-    h.update(c, { vx: Math.cos(ph), vz: 3 * Math.sin(ph * 2), vehicle: null, down: t % 1300 > 1200 });
+    h.sense = () => ({ vx: Math.cos(ph), vz: 3 * Math.sin(ph * 2), vehicle: null, playingDead: false, down: t % 1300 > 1200 });
+    h.update(c);
     const m = h.list[0];
     log.push([m.state, m.x.toFixed(4), m.z.toFixed(4), m.yaw.toFixed(4), m.v.toFixed(4), m.rear.toFixed(4), m.swipeT.toFixed(4), m.active].join(","));
   }
   const sum = [];
   h.group.traverse((o) => {
-    if (o.geometry) for (const k of ["position", "color"]) sum.push(o.geometry.getAttribute(k)?.array.reduce((a, v, i) => a + v * ((i % 7) + 1), 0).toFixed(3));
+    if (o.geometry)
+      for (const k of ["position", "color"])
+        sum.push(
+          o.geometry
+            .getAttribute(k)
+            ?.array.reduce((a, v, i) => a + v * ((i % 7) + 1), 0)
+            .toFixed(3),
+        );
   });
   log.push(sum.join(";"));
   for (const mode of ["foot", "drive"]) {

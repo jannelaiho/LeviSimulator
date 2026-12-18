@@ -39,6 +39,7 @@ import { BarFight } from "./fight";
 import { aimAt, AIM_STEAL, SWITCH_S } from "../player/actions";
 import { toLook } from "../net/identity";
 import { MEET_SITES, meetDoor, meetMarker } from "./meetroom";
+import { AvantoWater } from "./avantoWater";
 
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
 const BASE_KEEP = 64;
@@ -238,6 +239,7 @@ export class InteriorSystem {
   private hourT = 0;
   private steam: THREE.Points | null = null;
   private steamT = 0;
+  private avantoWater: AvantoWater | null = null;
   private fog = new THREE.Fog("#000000", 500, 1000);
   private bubbles: Bubbles;
   private remoteBatch = new CharacterBatch(44, "interior-remotes");
@@ -612,6 +614,7 @@ export class InteriorSystem {
     this.life.setHour(hourOfDay(s));
     this.fight.reset(e.lay, e.col);
     this.setupSteam(e.lay);
+    this.setupAvantoWater(e.lay);
     const it = s.interior!;
     this.fp.x = it.x;
     this.fp.y = it.y;
@@ -1300,6 +1303,7 @@ export class InteriorSystem {
     this.swingDoors(dt, b, e.lay);
     const sr = e.lay.rooms.find((r) => r.name === "Sauna");
     this.updateSteam(dt, !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1);
+    this.avantoWater?.update(dt);
 
     try {
       this.fight.update(dt, s, this.life.activeSpots);
@@ -1635,6 +1639,16 @@ export class InteriorSystem {
       rp.tag.material.dispose();
       this.remotePoses.delete(id);
     }
+  }
+
+  private setupAvantoWater(lay: InteriorLayout): void {
+    this.avantoWater?.dispose();
+    this.avantoWater = null;
+    const hole = lay.kind === "sauna" ? lay.props.find((q) => q.t === "iceHole") : undefined;
+    if (!hole) return;
+    const lantern = lay.props.find((q) => q.t === "lantern" && Math.hypot(q.x - hole.x, q.z - hole.z) < 3);
+    const lamp = new THREE.Vector3(lantern?.x ?? hole.x + 1.3, 1.2, lantern?.z ?? hole.z - 1);
+    this.avantoWater = new AvantoWater(this.scene, hole.x, hole.z, (hole.w ?? 2) / 2, (hole.d ?? 1.4) / 2, lamp);
   }
 
   private setupSteam(lay: InteriorLayout): void {

@@ -27,7 +27,7 @@ HALF = SIZE / 2
 # raw pixels cropped from each side; 2.0 is DEM_RES in pixels
 CROP = int((RAW_SIZE - SIZE) / 2 / 2.0)
 
-VILLAGE_CENTRE = (-1450.0, -1800.0)
+VILLAGE_CENTRE = (float(PLACE["core"]["x"]), float(PLACE["core"]["z"]))
 VILLAGE_RADIUS = 750.0
 SLOPE_RADIUS = 180.0
 GRID = PLACE["area"]["heightGrid"]

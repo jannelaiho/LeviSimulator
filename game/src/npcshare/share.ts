@@ -702,7 +702,10 @@ export class NpcShare {
         const x = e[2] / 100,
           y = e[3] / 100,
           z = e[4] / 100;
-        const appear = unseen(this.sight, x, y, z) || Math.hypot(x - this.sight.cam.x, z - this.sight.cam.z) >= POP_R;
+        const appear =
+          (f & 15) === DOG_CODE && this.freshParty(id, x, z)
+            ? true
+            : unseen(this.sight, x, y, z) || Math.hypot(x - this.sight.cam.x, z - this.sight.cam.z) >= POP_R;
         this.d.npcs.forest.mirror(key, sp, x, y, z, wireToYaw(e[5]), e[6] / 100, ((f >> 16) & 255) / 10, ((f >> 8) & 255) / 100, (f >> 4) & 3, appear);
         continue;
       }
@@ -798,9 +801,9 @@ export class NpcShare {
     this.taken.set(key, this.time);
   }
 
-  private freshParty(id: number, x: number, z: number): boolean {
+  private freshParty(id: number, x: number, z: number, within = PARTY_FRESH_S): boolean {
     const f = this.parties.get(id);
-    return !!f && this.time - f.t < PARTY_FRESH_S && Math.hypot(f.x - x, f.z - z) < PARTY_R * 2;
+    return !!f && this.time - f.t < within && Math.hypot(f.x - x, f.z - z) < PARTY_R * 2;
   }
 
   private partyTaken(slot: number, x: number, z: number): void {
@@ -964,7 +967,7 @@ export class NpcShare {
       if (c.kind === NPC_KIND.hunter && s && !hidden && !c.locked && this.crowdOn) {
         const t = this.cool.get(key);
         const stale = c.age > HUNT_STALE_S && !unseen(this.sight, s.x, s.y, s.z) && this.near(s.x, s.z, POLICE_R) && !this.ceded(s.x, s.z);
-        if ((stale || this.meets(s.x, s.z)) && (t === undefined || this.time - t > MEET_COOL_S) && !this.freshParty(c.owner, s.x, s.z)) {
+        if ((stale || this.meets(s.x, s.z)) && (t === undefined || this.time - t > MEET_COOL_S) && !this.freshParty(c.owner, s.x, s.z, MEET_COOL_S)) {
           this.cool.set(key, this.time);
           if (this.takeParty(c)) continue;
         }

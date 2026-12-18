@@ -5,7 +5,7 @@ import { validThrown } from "./protocol";
 import { FX_LOOT, weaponFull } from "./protocol";
 import { FX_DROPS, FX_ROBBERY } from "./protocol";
 import { HELLO_WATCH, validCamId } from "./protocol";
-import { FX_BEARS, FX_EMOTE_EXT, FX_CROWD, FX_GROUPCALL, FX_NPCS, FX_SKIERS, FX_ANIMALS, FX_HUNTERS } from "./protocol";
+import { FX_BEARS, FX_EMOTE_EXT, FX_CROWD, FX_GROUPCALL, FX_NPCS, FX_SKIERS, FX_ANIMALS, FX_HUNTERS, FX_TALK } from "./protocol";
 import { NPC_SHARE_ENABLED } from "../flags";
 import { LOW_END, PHONE, TOUCH } from "../ui/device";
 import { statsOptOut } from "../telemetry/optout";
@@ -44,7 +44,12 @@ export const npcHook: { on: ((m: unknown[]) => void) | null } = { on: null };
 export const dropsHook: { on: ((m: unknown[]) => void) | null; welcome: ((w: Welcome) => void) | null } = { on: null, welcome: null };
 
 const FX =
-  FX_LOOT | FX_ROBBERY | FX_DROPS | FX_GROUPCALL | FX_EMOTE_EXT | (NPC_SHARE_ENABLED ? FX_NPCS | FX_CROWD | FX_BEARS | FX_SKIERS | FX_ANIMALS | FX_HUNTERS : 0);
+  FX_LOOT |
+  FX_ROBBERY |
+  FX_DROPS |
+  FX_GROUPCALL |
+  FX_EMOTE_EXT |
+  (NPC_SHARE_ENABLED ? FX_NPCS | FX_CROWD | FX_BEARS | FX_SKIERS | FX_ANIMALS | FX_HUNTERS | FX_TALK : 0);
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60];
 const PONG_TIMEOUT_MS = 13_000;

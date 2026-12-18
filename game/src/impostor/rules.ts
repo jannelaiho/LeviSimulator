@@ -39,13 +39,13 @@ export const REAL_LINES = [
   '"Ho ho! Joulupukki is busy, ask the elves." Black boots, straight beard.',
 ];
 export const FAKE_LINES = [
-  '"Ho... ho ho?" His voice cracks. His beard has slid down to his chin, and his boots are white trainers.',
-  '"Ho ho ho!" says the Santa. A tourist pats her pocket and frowns.',
+  '"Ho... ho ho?" His voice cracks. His beard hangs loose at his chin, and instead of boots he wears white trainers.',
+  '"Ho ho ho!" The beard has slipped down under his chin. Under the red trousers, white trainers.',
 ];
 export const lineFor = (isFake: boolean, i: number): string => (isFake ? FAKE_LINES[i % FAKE_LINES.length] : REAL_LINES[i % REAL_LINES.length]);
 
 export const WRONG_LINES = [
-  "😳 That was the real Joulupukki. He is very polite about it, and very hurt.",
+  "😳 That was the real Joulupukki. His beard is real and so are his boots. He is very polite about it, and very hurt.",
   "😳 You accuse a man of fraud on the village square. He turns out to be a retired postman who was Santa in 1988.",
 ];
 export const wrongLine = (n: number): string => WRONG_LINES[n % WRONG_LINES.length];

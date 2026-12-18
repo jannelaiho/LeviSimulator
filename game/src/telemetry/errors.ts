@@ -43,7 +43,7 @@ export function cleanMsg(m: unknown): string {
 export function topFile(stack: unknown): string {
   if (typeof stack !== "string") return "";
   const m = /([\w.-]+)\.(js|ts|mjs)(?:\?[^:\s)]*)?:\d+:\d+/.exec(stack);
-  return m ? `${m[1].replace(/-[^-]{6,16}$/, "")}.${m[2]}` : "";
+  return m ? `${m[1].replace(/-[\w-]{8}$/, "")}.${m[2]}` : "";
 }
 
 export function isOwnFile(filename: string, origin: string): boolean {

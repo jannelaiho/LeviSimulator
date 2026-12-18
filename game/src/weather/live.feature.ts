@@ -1,7 +1,7 @@
 import { defineFeature } from "../features/context";
 import { LIVE_WEATHER_ENABLED } from "../flags";
-import { LIVE_REFRESH_MS, parseLive } from "./liveData";
-import { liveWx } from "./live";
+import { LIVE_REFRESH_MS } from "./liveData";
+import { liveWx, setLive } from "./live";
 
 export default defineFeature(
   "liveweather",
@@ -10,15 +10,14 @@ export default defineFeature(
       let timer = 0;
       const pull = async () => {
         const res = await fetch("/api/weather", { cache: "no-store" }).catch(() => null);
-        const fresh = res?.ok ? parseLive(await res.json().catch(() => null)) : null;
-        if (fresh) liveWx.data = fresh;
+        if (res?.ok) setLive(await res.json().catch(() => null));
         timer = window.setTimeout(pull, LIVE_REFRESH_MS);
       };
       void pull();
       ctx.debug("liveWeather", {
         set: (d: unknown) => {
           window.clearTimeout(timer);
-          liveWx.data = parseLive(d);
+          setLive(d);
         },
         get data() {
           return liveWx.data;

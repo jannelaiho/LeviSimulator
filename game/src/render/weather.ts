@@ -3,7 +3,6 @@ import { quality } from "./quality";
 import type { SimState } from "../sim/types";
 import { wxFrame, wx } from "../weather/runtime";
 import { liveNow, liveWx } from "../weather/live";
-import { liveAmbient } from "../weather/liveData";
 
 export interface WeatherState {
   snow: number;
@@ -128,8 +127,8 @@ export function weatherFrame(s: SimState, dt: number, serverNow: number, active:
   const w = weatherAt(now + weather.offsetMs);
   const liveData = liveNow(now);
   liveWx.blend = clamp01(liveWx.blend + (liveData ? dt : -dt) / 10);
-  if (liveData && liveWx.blend > 0) {
-    const l = liveAmbient(liveData);
+  if (liveData && liveWx.ambient && liveWx.blend > 0) {
+    const l = liveWx.ambient;
     const b = liveWx.blend;
     w.snow += (l.snow - w.snow) * b;
     w.cloud += (l.cloud - w.cloud) * b;

@@ -2,6 +2,8 @@
 import { quality } from "./quality";
 import type { SimState } from "../sim/types";
 import { wxFrame, wx } from "../weather/runtime";
+import { liveNow, liveWx } from "../weather/live";
+import { liveAmbient } from "../weather/liveData";
 
 export interface WeatherState {
   snow: number;
@@ -124,6 +126,16 @@ let debugMounted = false;
 export function weatherFrame(s: SimState, dt: number, serverNow: number, active: boolean, live?: (kind: "aurora" | "storm") => boolean): void {
   const now = Math.abs(serverNow - Date.now()) < 6 * 3600_000 ? serverNow : Date.now();
   const w = weatherAt(now + weather.offsetMs);
+  const liveData = liveNow(now);
+  liveWx.blend = clamp01(liveWx.blend + (liveData ? dt : -dt) / 10);
+  if (liveData && liveWx.blend > 0) {
+    const l = liveAmbient(liveData);
+    const b = liveWx.blend;
+    w.snow += (l.snow - w.snow) * b;
+    w.cloud += (l.cloud - w.cloud) * b;
+    w.windX += (l.windX - w.windX) * b;
+    w.windZ += (l.windZ - w.windZ) * b;
+  }
   const k = 1 - Math.exp(-dt / 20);
   evAurora += ((live?.("aurora") ? 1 : 0) - evAurora) * k;
   evStorm += ((live?.("storm") ? 1 : 0) - evStorm) * k;

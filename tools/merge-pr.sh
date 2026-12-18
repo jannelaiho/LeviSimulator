@@ -173,7 +173,7 @@ else
 fi
 
 local_sha=$(git -C "$worktree" rev-parse HEAD)
-[ "$local_sha" = "$head_sha" ] || fail "worktree HEAD does not match the PR head"
+[ "$local_sha" = "$head_sha" ] || refuse "worktree HEAD does not match the PR head"
 git -C "$worktree" fetch origin
 main_sha=$(git -C "$worktree" rev-parse origin/main)
 NL='
@@ -233,7 +233,8 @@ if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head
     refuse "the head changed after test:pr passed on $tested_sha; run npm run test:pr from game/ again on the head $head_sha"
 fi
 [ "$head_repo" = "$repo" ] && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
-remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
+remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref") || fail "could not read the remote PR branch"
+remote_sha=${remote_sha%%[[:space:]]*}
 [ "$remote_sha" = "$head_sha" ] || refuse "remote PR branch does not match the reviewed head"
 
 if [ "$docs_only" != true ]; then
@@ -261,7 +262,8 @@ if [ "$docs_only" != true ]; then
 fi
 
 current_head=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
-remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
+remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref") || fail "could not read the remote PR branch"
+remote_sha=${remote_sha%%[[:space:]]*}
 [ "$current_head" = "$head_sha" ] && [ "$remote_sha" = "$head_sha" ] ||
   refuse "PR head moved during verification; review and rerun checks"
 
@@ -272,9 +274,17 @@ case "$title" in
   *"(#$pr)") ;;
   *) title="$title (#$pr)" ;;
 esac
-gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$head_sha" \
-  -f commit_title="$title" -f commit_message= >/dev/null ||
-  refuse "GitHub refused the squash merge; the branch may conflict with main or have moved, so rebase it, push and add the label again"
+if ! put_error=$(gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$head_sha" \
+  -f commit_title="$title" -f commit_message= 2>&1 >/dev/null); then
+  now_merged=$(gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end') || fail "the squash merge request failed and the PR state is unknown: $put_error"
+  if [ "$now_merged" != merged ]; then
+    case "$put_error" in
+      *'HTTP 401'*|*'HTTP 403'*|*'HTTP 429'*|*'HTTP 5'[0-9][0-9]*|*imeout*|*onnection*|*'no such host'*)
+        fail "the squash merge request failed: $put_error" ;;
+    esac
+    refuse "GitHub refused the squash merge; the branch may conflict with main or have moved, so rebase it, push and add the label again"
+  fi
+fi
 attempt=0
 while :; do
   merged_state=$(gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end')

@@ -65,6 +65,8 @@ chmod +x "$tmp/bin/git" "$tmp/bin/gh"
 printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/sleep"
 chmod +x "$tmp/bin/sleep"
 export CLOSED="$tmp/closed" ASSOCIATION=OWNER PATH="$tmp/bin:$PATH" COMMIT_AUTHOR=author REVIEWER=author REVIEW_BODY='Verdict: no blocking findings'
+export STATE_COUNT="$tmp/state-count" OPEN_CHECKS=30
+echo 0 >"$STATE_COUNT"
 
 check_gate() {
   # 1 means the gate passed and the squash merge itself was attempted, which the mock refuses unless allowed.

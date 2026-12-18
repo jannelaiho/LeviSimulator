@@ -18,7 +18,7 @@ Use only after the pull request's local checks and an independent no-blocking-fi
 current PR patch have the same stable patch id, or when the reviewed patch applies to the
 new base without a conflict and gives exactly the head's files (main changed lines next to
 the branch's own). A conflict resolved by hand in Markdown (not CLAUDE.md, AGENTS.md or .claude/) or in a shared e2e test list
-(run.sh, covers.json, known-failures.txt) whose every line comes from one side, or a Markdown-only difference, keeps the review
+(covers.json, known-failures.txt) that is exactly git's union of both sides, or a Markdown-only difference, keeps the review
 too; any other hand-resolved conflict or change still requires a review of the current head.
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
 the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above
@@ -201,14 +201,14 @@ delta_kind=lists
 # lists when each resolved line comes from one side of the conflict.
 doc_path() {
   case "$1" in
-    CLAUDE.md|AGENTS.md|*/CLAUDE.md|*/AGENTS.md|.claude/*|*/.claude/*) return 1 ;;
+    CLAUDE.md|AGENTS.md|*/CLAUDE.md|*/AGENTS.md|.claude/*|*/.claude/*|docs/agent-*.md) return 1 ;;
     *.md) return 0 ;;
   esac
   return 1
 }
 list_path() {
   case "$1" in
-    game/tests/e2e/run.sh|game/tests/e2e/covers.json|game/tests/e2e/known-failures.txt) return 0 ;;
+    game/tests/e2e/covers.json|game/tests/e2e/known-failures.txt) return 0 ;;
   esac
   return 1
 }
@@ -224,16 +224,20 @@ docs_delta() {
     doc_path "$path" || exit 1
   done
 }
-# list_resolution_ok PATH THEIRS BASE: every line of the resolved list is a line of the reviewed file or of the base's.
+# list_resolution_ok PATH REVIEWED OLD_BASE: the resolved list is exactly git's union of the two sides, in either order.
 list_resolution_ok() {
   mode=$(git -C "$worktree" ls-tree "$head_tree" -- "$1" | cut -d' ' -f1)
-  [ "$mode" = 100644 ] || [ "$mode" = 100755 ] || return 1
+  [ "$mode" = 100644 ] || return 1
   git -C "$worktree" show "$head_tree:$1" >"$resolved_tmp" || return 1
-  { git -C "$worktree" show "$2:$1" 2>/dev/null; git -C "$worktree" show "$3:$1" 2>/dev/null; } >"$sides_tmp" || true
-  [ -s "$sides_tmp" ] || return 1
-  [ -z "$(grep -vxFf "$sides_tmp" "$resolved_tmp" || true)" ]
+  git -C "$worktree" show "$2:$1" >"$sides_tmp.theirs" || return 1
+  git -C "$worktree" show "$3:$1" >"$sides_tmp.base" || return 1
+  git -C "$worktree" show "$head_base:$1" >"$sides_tmp.ours" || return 1
+  git merge-file --union -p "$sides_tmp.ours" "$sides_tmp.base" "$sides_tmp.theirs" >"$sides_tmp" || return 1
+  cmp -s "$sides_tmp" "$resolved_tmp" && return 0
+  git merge-file --union -p "$sides_tmp.theirs" "$sides_tmp.base" "$sides_tmp.ours" >"$sides_tmp" || return 1
+  cmp -s "$sides_tmp" "$resolved_tmp"
 }
-# delta_in_conflicts REPLAYED_TREE HEAD_TREE CONFLICTS REVIEWED: the replay conflicted only in paths a hand resolution may
+# delta_in_conflicts REPLAYED_TREE HEAD_TREE CONFLICTS REVIEWED OLD_BASE: the replay conflicted only in paths a hand resolution may
 # touch, and the head differs from the conflicted replay only there.
 delta_in_conflicts() {
   resolved_tmp=$(mktemp "${TMPDIR:-/tmp}/resolved.XXXXXX")
@@ -244,12 +248,12 @@ delta_in_conflicts() {
       mode=$(git -C "$worktree" ls-tree "$2" -- "$path" | cut -d' ' -f1)
       [ "$mode" = 100644 ] || exit 1
     elif [ "$delta_kind" = lists ] && list_path "$path"; then
-      list_resolution_ok "$path" "$4" "$head_base" || exit 1
+      list_resolution_ok "$path" "$4" "$5" || exit 1
     else
       exit 1
     fi
   done || ok=1
-  rm -f "$resolved_tmp" "$sides_tmp"
+  rm -f "$resolved_tmp" "$sides_tmp" "$sides_tmp".theirs "$sides_tmp".base "$sides_tmp".ours
   [ "$ok" = 0 ] || return 1
   changed=$(git -C "$worktree" diff-tree -r --name-only "$1" "$2") || return 1
   [ -n "$changed" ] || return 1
@@ -269,7 +273,7 @@ same_patch() {
     [ "$replay_status" = 1 ] || return 1
     # Hand-resolving a conflict in a test list or a document says nothing about the code that was reviewed.
     conflicts=$(printf '%s\n' "$replayed" | awk 'NR > 1 { if ($0 == "") exit; print }')
-    [ -n "$conflicts" ] && delta_in_conflicts "${replayed%%"$NL"*}" "$head_tree" "$conflicts" "$1" && return 0
+    [ -n "$conflicts" ] && delta_in_conflicts "${replayed%%"$NL"*}" "$head_tree" "$conflicts" "$1" "$old_base" && return 0
     return 1
   fi
   [ "${replayed%%"$NL"*}" = "$head_tree" ] && return 0

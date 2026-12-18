@@ -50,7 +50,7 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
   check a listed failure. Run `main` only for an unlisted failure your change cannot have caused; if `main` fails
   too, file the issue and add the entry as its own commit in the pull request that found it (the `e2e` skill).
 - **If `main` moves after T1 passed,** rebase, verify the patch is unchanged and keep the result. Do not rerun
-  E2E solely because the base moved. A conflict resolution that changes code invalidates T1; one that touches only Markdown keeps it, and one in the shared e2e test lists (`run.sh`, `covers.json`, `known-failures.txt`) that only combines lines from both sides keeps the review but not the test:pr record.
+  E2E solely because the base moved. A conflict resolution that changes code invalidates T1; one that touches only Markdown keeps it, and one in the shared e2e test lists (`covers.json`, `known-failures.txt`) that is exactly the union of both sides keeps the review but not the test:pr record.
 
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
 a reason unrelated to your change, say so with the output; do not retry it until it passes, and do not delete or

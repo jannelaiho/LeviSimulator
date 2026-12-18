@@ -163,27 +163,23 @@ function cowDeerProto(): Proto {
   return new Proto(parts);
 }
 
-function tori(k: YardKit, x: LooksExtra): void {
-  const road = k.f.roads.find((r) => r.name === "Levin tori");
-  const home = k.f.spawns.find((s) => s.id === "village");
-  if (!road || !home) return;
-  const poly = road.points.slice(0, -1) as Pt[];
-  let cx = 0,
-    cz = 0;
-  for (const p of poly) {
-    cx += p[0];
-    cz += p[1];
-  }
-  cx /= poly.length;
-  cz /= poly.length;
-  const r = lookRng("levintori", 1);
+interface ToriCtx {
+  k: YardKit;
+  x: LooksExtra;
+  cx: number;
+  cz: number;
+  r: () => number;
+  clear: (px: number, pz: number, rad: number) => boolean;
+}
+
+function makeToriClear(k: YardKit, home: { x: number; z: number }, poly: Pt[]): ToriCtx["clear"] {
   const keep = (px: number, pz: number, rad: number): boolean => {
     if (Math.hypot(px - home.x, pz - home.z) < 7 + rad) return false;
     if (k.q.nearBuilding(px, pz, rad + 3.2)) return false;
     for (const d of k.doors) if (Math.hypot(d.x - px, d.z - pz) < rad + 3.5) return false;
     return true;
   };
-  const clear = (px: number, pz: number, rad: number): boolean => {
+  return (px, pz, rad) => {
     if (!keep(px, pz, rad) || !pointInPolygon(px, pz, poly)) return false;
     for (let a = 0; a < 8; a++) {
       const sx = px + Math.cos(a * 0.785) * rad,
@@ -193,7 +189,10 @@ function tori(k: YardKit, x: LooksExtra): void {
     }
     return !k.occ.hit(px, pz, rad * 0.6);
   };
-  x.group.add(pavingMesh(poly, k.hf));
+}
+
+function pickToriSpots(c: ToriCtx): [number, number, number][] {
+  const { cx, cz, r, clear } = c;
   const spots: [number, number, number][] = [];
   for (const rad of [4.2, 3.4, 2.8]) {
     let best: [number, number] | null = null,
@@ -212,81 +211,94 @@ function tori(k: YardKit, x: LooksExtra): void {
       }
     if (best) spots.push([best[0], best[1], rad]);
   }
-  let statue = false;
-  spots.forEach(([px, pz, rad], i) => {
-    const n = 5 + (i % 2);
-    const p: Pt[] = [];
-    for (let j = 0; j < n; j++) {
-      const a = (j / n) * Math.PI * 2 + r() * 0.5;
-      const rr = rad * (0.75 + r() * 0.25);
-      p.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+  return spots;
+}
+
+function placeToriRamp(c: ToriCtx, p: Pt[], px: number, pz: number, rad: number): void {
+  const { k, clear } = c;
+  const a = Math.atan2(p[0][1] - p[1][1], p[0][0] - p[1][0]);
+  const L = 6,
+    w = 1.5,
+    rx = px + Math.cos(a + Math.PI / 2) * (rad + 1.2),
+    rz = pz + Math.sin(a + Math.PI / 2) * (rad + 1.2);
+  if (!clear(rx, rz, 1)) return;
+  const wedge = new THREE.BufferGeometry();
+  const P = [
+    [-w / 2, 0, -L / 2],
+    [w / 2, 0, -L / 2],
+    [w / 2, 0.32, L / 2],
+    [-w / 2, 0.32, L / 2],
+    [-w / 2, 0, L / 2],
+    [w / 2, 0, L / 2],
+  ];
+  const idx = [0, 2, 1, 0, 3, 2, 3, 4, 2, 2, 4, 5, 0, 4, 3, 1, 2, 5];
+  wedge.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      idx.flatMap((q) => P[q]),
+      3,
+    ),
+  );
+  wedge.computeVertexNormals();
+  k.put(
+    new Proto([
+      { geo: wedge, color: SNOW },
+      { geo: box(0.08, 0.95, L, w / 2 + 0.05, 0.47, 0), color: GREY },
+    ]),
+    rx,
+    rz,
+    a,
+    { layer: "far" },
+  );
+}
+
+function placeToriPlanter(c: ToriCtx, [px, pz, rad]: [number, number, number], i: number, statue: boolean): boolean {
+  const { k, r } = c;
+  const n = 5 + (i % 2);
+  const p: Pt[] = [];
+  for (let j = 0; j < n; j++) {
+    const a = (j / n) * Math.PI * 2 + r() * 0.5;
+    const rr = rad * (0.75 + r() * 0.25);
+    p.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+  }
+  const h = 0.48;
+  const gs = p.map(([ax, az]) => k.hf.heightAt(px + ax, pz + az));
+  const base = gs.reduce((a, b) => a + b, 0) / gs.length;
+  const dy = base - k.hf.heightAt(px, pz);
+  const upper = i === 0;
+  k.put(planterProto(p, h, upper, base - Math.min(...gs) + 0.3), px, pz, 0, { dy, layer: "far" });
+  k.q.addCircle(px, pz, rad * 0.82, h + (upper ? 0.6 : 0.07));
+  k.occ.add(px, pz, rad);
+  k.avoid.push(px, pz, rad + 1);
+  for (let j = 0; j < n; j++) {
+    const [ax, az] = p[j],
+      [bx, bz] = p[(j + 1) % n];
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 1.6) continue;
+    let nx = (bz - az) / len,
+      nz = -(bx - ax) / len;
+    if (nx * (ax + bx) + nz * (az + bz) < 0) {
+      nx = -nx;
+      nz = -nz;
     }
-    const h = 0.48;
-    const gs = p.map(([ax, az]) => k.hf.heightAt(px + ax, pz + az));
-    const base = gs.reduce((a, b) => a + b, 0) / gs.length;
-    const dy = base - k.hf.heightAt(px, pz);
-    const upper = i === 0;
-    k.put(planterProto(p, h, upper, base - Math.min(...gs) + 0.3), px, pz, 0, { dy, layer: "far" });
-    k.q.addCircle(px, pz, rad * 0.82, h + (upper ? 0.6 : 0.07));
-    k.occ.add(px, pz, rad);
-    k.avoid.push(px, pz, rad + 1);
-    for (let j = 0; j < n; j++) {
-      const [ax, az] = p[j],
-        [bx, bz] = p[(j + 1) % n];
-      const len = Math.hypot(bx - ax, bz - az);
-      if (len < 1.6) continue;
-      let nx = (bz - az) / len,
-        nz = -(bx - ax) / len;
-      if (nx * (ax + bx) + nz * (az + bz) < 0) {
-        nx = -nx;
-        nz = -nz;
-      }
-      const sx = px + ((ax + bx) / 2) * RIM_OUT - nx * RIM_HIP_IN,
-        sz = pz + ((az + bz) / 2) * RIM_OUT - nz * RIM_HIP_IN;
-      addSeat(`tori:${i}:${j}`, sx, sz, base, Math.atan2(-nx, -nz), h + RIM_T, Math.min(2.4, len * 0.7), true);
-    }
-    if (upper && !statue) {
-      statue = true;
-      k.put(cowDeerProto(), px, pz, r() * 6.28, { dy: dy + h + 0.55 });
-    }
-    if (i === 0) {
-      const a = Math.atan2(p[0][1] - p[1][1], p[0][0] - p[1][0]);
-      const L = 6,
-        w = 1.5,
-        rx = px + Math.cos(a + Math.PI / 2) * (rad + 1.2),
-        rz = pz + Math.sin(a + Math.PI / 2) * (rad + 1.2);
-      if (clear(rx, rz, 1)) {
-        const wedge = new THREE.BufferGeometry();
-        const P = [
-          [-w / 2, 0, -L / 2],
-          [w / 2, 0, -L / 2],
-          [w / 2, 0.32, L / 2],
-          [-w / 2, 0.32, L / 2],
-          [-w / 2, 0, L / 2],
-          [w / 2, 0, L / 2],
-        ];
-        const idx = [0, 2, 1, 0, 3, 2, 3, 4, 2, 2, 4, 5, 0, 4, 3, 1, 2, 5];
-        wedge.setAttribute(
-          "position",
-          new THREE.Float32BufferAttribute(
-            idx.flatMap((q) => P[q]),
-            3,
-          ),
-        );
-        wedge.computeVertexNormals();
-        k.put(
-          new Proto([
-            { geo: wedge, color: SNOW },
-            { geo: box(0.08, 0.95, L, w / 2 + 0.05, 0.47, 0), color: GREY },
-          ]),
-          rx,
-          rz,
-          a,
-          { layer: "far" },
-        );
-      }
-    }
-  });
+    const sx = px + ((ax + bx) / 2) * RIM_OUT - nx * RIM_HIP_IN,
+      sz = pz + ((az + bz) / 2) * RIM_OUT - nz * RIM_HIP_IN;
+    addSeat(`tori:${i}:${j}`, sx, sz, base, Math.atan2(-nx, -nz), h + RIM_T, Math.min(2.4, len * 0.7), true);
+  }
+  if (upper && !statue) {
+    statue = true;
+    k.put(cowDeerProto(), px, pz, r() * 6.28, { dy: dy + h + 0.55 });
+  }
+  if (upper && !statue) {
+    statue = true;
+    k.put(cowDeerProto(), px, pz, r() * 6.28, { dy: dy + h + 0.55 });
+  }
+  if (i === 0) placeToriRamp(c, p, px, pz, rad);
+  return statue;
+}
+
+function placeToriFurniture(c: ToriCtx): void {
+  const { k, x, cx, cz, r, clear } = c;
   const ring = (rad: number, n: number, fn: (px: number, pz: number) => boolean) => {
     for (let j = 0, done = 0; j < 24 && done < n; j++) {
       const a = r() * Math.PI * 2,
@@ -329,6 +341,30 @@ function tori(k: YardKit, x: LooksExtra): void {
     k.q.addCircle(px, pz, 0.25);
     return true;
   });
+}
+
+function tori(k: YardKit, x: LooksExtra): void {
+  const road = k.f.roads.find((r) => r.name === "Levin tori");
+  const home = k.f.spawns.find((s) => s.id === "village");
+  if (!road || !home) return;
+  const poly = road.points.slice(0, -1) as Pt[];
+  let cx = 0,
+    cz = 0;
+  for (const p of poly) {
+    cx += p[0];
+    cz += p[1];
+  }
+  cx /= poly.length;
+  cz /= poly.length;
+  const r = lookRng("levintori", 1);
+  const c: ToriCtx = { k, x, cx, cz, r, clear: makeToriClear(k, home, poly) };
+  x.group.add(pavingMesh(poly, k.hf));
+  const spots = pickToriSpots(c);
+  let statue = false;
+  spots.forEach((spot, i) => {
+    statue = placeToriPlanter(c, spot, i, statue);
+  });
+  placeToriFurniture(c);
   k.count("toriPlanters", spots.length);
   console.info("[looks] tori planters", JSON.stringify(spots.map((q) => q.map((v) => Math.round(v)))), "square centre", Math.round(cx), Math.round(cz));
 }

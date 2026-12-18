@@ -165,7 +165,9 @@ export const FX_GROUPCALL = 64;
 export const FX_BEARS = 128;
 /** the server takes flags bit 30 (EMOTE_EXT_BIT); a client sends it only after the server announced this */
 export const FX_EMOTE_EXT = 256;
-export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS | FX_EMOTE_EXT;
+/** the server takes the skier kind in "l" (needs FX_NPCS and FX_CROWD); an older one clamps the kind, so a client sends skiers only after the server announced this bit */
+export const FX_SKIERS = 512;
+export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS | FX_EMOTE_EXT | FX_SKIERS;
 /** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
@@ -829,9 +831,18 @@ export function validAvanto(op: string, data: QuestData, sender: number, s: Wire
  *   [ownerSlot, take, x, y, z, yaw, newSlot, ownerId]
  * says the sender has taken over owner's walker in ownerSlot (it hit it, or ran it over) and sends it as newSlot now.
  * With FX_BEARS: a bear's flags are its BEAR_STATES code (low 4 bits) and its size in percent from bit 8, as for a moose.
+ * With FX_SKIERS: a skier is a piste skier of the sender's crowd, shown like a walker; its flags are the WireState ski
+ * flags (hasSkis, board, plough) and it is drawn as a skiing remote player.
  */
-export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5, bear: 6 } as const;
-export const NPC_KINDS = 7;
+export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5, bear: 6, skier: 7 } as const;
+export const NPC_KINDS = 8;
+/** the NPC kinds a receiver with these capability bits understands (the room strips the rest from an "L") */
+export const npcKindOk = (fx: number, kind: number): boolean =>
+  kind === NPC_KIND.skier
+    ? !!(fx & FX_CROWD && fx & FX_SKIERS)
+    : kind === NPC_KIND.bear
+      ? !!(fx & FX_CROWD && fx & FX_BEARS)
+      : !!(fx & FX_CROWD) || kind < NPC_KIND.van;
 /** entries a server without FX_CROWD takes in one "l"; one with it takes NPC_ENTRIES_MAX in up to NPC_MSG_MAX bytes */
 export const NPC_ENTRIES = 4;
 export const NPC_ENTRIES_MAX = 16;

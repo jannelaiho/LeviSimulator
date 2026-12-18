@@ -24,6 +24,7 @@ import * as THREE from "three";
 import type { Body } from "../npc/common";
 import type { NpcSystem } from "../npc";
 import type { Ped } from "../npc/pedestrians";
+import type { SharedSkier } from "../npc/skiers";
 import { BEAR_STATES, type Bear } from "../npc/bear";
 import { MOOSE_STATES, mooseEngaged, type Moose } from "../npc/moose";
 import { CharacterBatch, type Look } from "../npc/rig";
@@ -34,6 +35,7 @@ import {
   FX_BEARS,
   FX_CROWD,
   FX_NPCS,
+  FX_SKIERS,
   MODES,
   NPC_ENTRIES,
   NPC_ENTRIES_MAX,
@@ -67,6 +69,11 @@ const CEDE_R = 90;
 const VAN_R = 140;
 const CROWD_R = 70;
 const CROWD_SEE = 90;
+/** metres: skiers go fast and spawn far off, so their area is wider; the same kind of keeper and taker as the crowd */
+const SKI_R = 140;
+const SKI_SEE = 160;
+/** seconds a skier copy may go without a pose: skiers move too fast to leave standing */
+const SKI_STALE_S = 2.5;
 /** seconds between poses of one walker (they walk steadily, so half the rate of a fight lets twice as many through) */
 const CROWD_S = 0.4;
 /** seconds I keep sending an NPC after it stops qualifying, so the copies see it walk off instead of freezing */
@@ -105,6 +112,7 @@ const MIRROR_CAP = 64;
 /** remote-player ids of copies start here, far above any room's player ids */
 const MIRROR_ID0 = 1_000_000;
 const WALK = MODES.indexOf("walk");
+const SKI = MODES.indexOf("ski");
 const PLACEHOLDER: WireLook = [0x888888, 0x333333, 0x888888, 0x888888, 0x888888, 0, 0];
 const VAN_WHITE = new THREE.Color("#f4f6f8");
 
@@ -213,6 +221,7 @@ export class NpcShare {
     d.scene.add(this.root);
     d.npcs.moose.suppress = (x, z) => this.ceded(x, z);
     d.npcs.walkers.suppress = (x, z) => this.crowdCeded(x, z);
+    d.npcs.pisteSkiers.suppress = (x, z) => this.skiCeded(x, z);
     d.npcs.extras.push(this.pushProxies);
   }
 
@@ -237,6 +246,16 @@ export class NpcShare {
     return near(this.keepers, x, z, CEDE_R);
   }
 
+  /** the server also takes skiers */
+  get skiersOn(): boolean {
+    return this.crowdOn && (this.d.net.serverFx & FX_SKIERS) !== 0;
+  }
+
+  /** a lower-id sharer is within SKI_R of (x, z), so the piste skiers there are theirs */
+  skiCeded(x: number, z: number): boolean {
+    return this.skiersOn && near(this.keepers, x, z, SKI_R);
+  }
+
   /** a lower-id sharer is within CROWD_R of (x, z), so the walkers there are theirs */
   crowdCeded(x: number, z: number): boolean {
     return this.crowdOn && near(this.keepers, x, z, CROWD_R);
@@ -254,7 +273,7 @@ export class NpcShare {
       const s = this.d.net.remotes.map.get(id)?.cur;
       if (!s || s.interior) continue;
       if (id > self) {
-        if (Math.hypot(s.x - me.x, s.z - me.z) < CROWD_R + CROWD_SEE) this.takers.push(s.x, s.z);
+        if (Math.hypot(s.x - me.x, s.z - me.z) < SKI_R + SKI_SEE) this.takers.push(s.x, s.z);
         continue;
       }
       // a keeper on a lift, in a car seat or inside spawns no moose, so it keeps no area then
@@ -380,7 +399,10 @@ export class NpcShare {
         if ((b as Ped).active && d < POLICE_R) this.pick(b, o.look, o.held < FRESH_S ? NPC_KIND.person : NPC_KIND.walker, 1500 + d, true);
         else o.held = -1;
       }
-      if (crowd && this.takers.length && keeps(s.player.mode)) this.pickWalkers(px, pz);
+      if (crowd && this.takers.length && keeps(s.player.mode)) {
+        this.pickWalkers(px, pz);
+        if (this.skiersOn) this.pickSkiers(px, pz);
+      }
       // ones that stopped qualifying a moment ago go on a while, after everything that qualifies now
       for (const [b, o] of this.owned) {
         // a pooled villager that left was handed to someone else: never send it under the old slot
@@ -393,7 +415,7 @@ export class NpcShare {
         )
           continue;
         // a walker that left my crowd area becomes the receiver's own when I stop sending it
-        if (o.kind === NPC_KIND.walker) continue;
+        if (o.kind === NPC_KIND.walker || o.kind === NPC_KIND.skier) continue;
         // an officer back in the van rides along with it: not a walker to draw
         const mode = (b as { mode?: unknown }).mode;
         if (o.kind === NPC_KIND.officer && (mode === "ride" || mode === "board")) continue;
@@ -467,6 +489,23 @@ export class NpcShare {
     });
   }
 
+  /** my piste skiers inside my area, nearest a player who cedes it to me first, each at most every CROWD_S */
+  private pickSkiers(px: number, pz: number): void {
+    const t = this.takers;
+    this.d.npcs.pisteSkiers.shareable((sk) => {
+      if (Math.hypot(sk.x - px, sk.z - pz) > SKI_R || this.skiCeded(sk.x, sk.z)) return;
+      let d = Infinity;
+      for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - sk.x, t[i + 1] - sk.z));
+      if (d > SKI_SEE) return;
+      const o = this.owned.get(sk);
+      if (o && o.t < CROWD_S - 0.05) {
+        o.idle = 0;
+        return;
+      }
+      this.pick(sk, sk.look, NPC_KIND.skier, 2500 + d);
+    });
+  }
+
   private freeSlot(): number {
     for (let k = 0; k < 256; k++) {
       const s = (this.nextSlot + k) & 255;
@@ -498,6 +537,11 @@ export class NpcShare {
     if (p.kind === NPC_KIND.van) {
       const v = (b as { v?: number }).v ?? 0;
       return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(Math.max(0, v))), p.code];
+    }
+    if (p.kind === NPC_KIND.skier) {
+      const k = b as SharedSkier;
+      const flags = F.grounded | F.hasSkis | (k.board ? F.board : 0) | (k.plough ? F.plough : 0);
+      return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(Math.max(0, k.v))), flags];
     }
     const sp = o.t > 0 && o.t < 1 ? Math.hypot(b.x - o.x, b.z - o.z) / o.t : 0;
     return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(sp)), fightFlags(b.fight) | F.grounded];
@@ -557,7 +601,7 @@ export class NpcShare {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
         // a walker appears only where nobody is looking (a fight, an officer: they come with their reason)
         if (
-          kind === NPC_KIND.walker &&
+          (kind === NPC_KIND.walker || kind === NPC_KIND.skier) &&
           !unseen(this.sight, e[2] / 100, e[3] / 100, e[4] / 100) &&
           Math.hypot(e[2] / 100 - this.sight.cam.x, e[4] / 100 - this.sight.cam.z) < POP_R
         )
@@ -571,7 +615,7 @@ export class NpcShare {
       if (look) c.r.look = look;
       c.age = 0;
       c.kind = kind;
-      const ws: WireState = [e[2], e[3], e[4], e[5], WALK, e[6], 0, e[7], 0, 0, 0, ""];
+      const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier ? SKI : WALK, e[6], 0, e[7], 0, 0, 0, ""];
       c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());
     }
   }
@@ -683,7 +727,7 @@ export class NpcShare {
         if ((t === undefined || this.time - t > MEET_COOL_S) && this.takeOver(c)) continue;
       }
       if (
-        c.age > VIEW_S ||
+        c.age > (c.kind === NPC_KIND.skier ? SKI_STALE_S : VIEW_S) ||
         (c.age > STALE_S && (!s || unseen(this.sight, s.x, s.y, s.z))) ||
         (c.kind === NPC_KIND.officer && c.age > 0.5 && s && this.byVan(s.x, s.z))
       ) {

@@ -5,7 +5,7 @@ import { BOARD_STANCE_YAW, boardOnShoulder, boardPose, crashPose, idlePose, skiP
 import type { QueueLeaver } from "./boarding";
 import { lodFor, slopeLife, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
-import { newPose, type Look } from "./rig";
+import { newPose, type Look, type Pose } from "./rig";
 import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
 import { angDiff, clamp, hash01, Rng } from "./rng";
 import type { Role } from "./talk";
@@ -29,6 +29,9 @@ export interface SharedSkier extends Body {
   board: boolean;
   plough: boolean;
   fallT: number;
+  patrol: boolean;
+  akja: boolean;
+  leader: SharedSkier | null;
 }
 const SKICOL_CRASH = 7;
 const AV_MAX = 9;
@@ -127,6 +130,17 @@ const NPC_NPC = ["Hey! Watch it!", "Varo!", "Track left!!", "Learn to ski!", "So
 const PATROL_RED = new THREE.Color("#d0141a");
 const PATROL_BLACK = new THREE.Color("#18191c");
 const AKJA = new THREE.Color("#ff5a14");
+export const AKJA_BACK = 2.7;
+
+export const victimLook = (patroller: Look): Look => makeLook(new Rng(Math.round((patroller.seed ?? 0) * 65535) * 7 + 3), "ski");
+
+export function victimPose(pose: Pose, time: number): void {
+  crashPose(pose, 0, time, 0.05);
+  pose.rootY = 0.32;
+  pose.armOutL = pose.armOutR = 0.15;
+  pose.legOutL = pose.legOutR = 0.02;
+  pose.headYaw = Math.sin(time * 0.7) * 0.5;
+}
 
 export class Skiers {
   suppress: ((x: number, z: number) => boolean) | null = null;
@@ -391,7 +405,7 @@ export class Skiers {
         if (r.chance(0.55)) {
           sk.akja = true;
           sk.look.gear = AKJA;
-          sk.victim = makeLook(r, "ski");
+          sk.victim = victimLook(sk.look);
           sk.vTarget = r.range(4.5, 6.5);
           sk.amp = 1.2;
           sk.wave = 30;
@@ -468,7 +482,7 @@ export class Skiers {
       if (!sk.active) continue;
       const dPl = Math.hypot(sk.x - c.px, sk.z - c.pz);
       const atEnd = !sk.leader && sk.s >= (this.runs[sk.run].n - 1) * STEP - 0.05 && !this.runs[sk.run].next.length;
-      const ceded = !sk.leader && !sk.fight && !sk.akja && !sk.patrol && !!this.suppress?.(sk.x, sk.z);
+      const ceded = !sk.leader && !sk.fight && !!this.suppress?.(sk.x, sk.z);
       if (dPl > DESPAWN_R || ((ceded || atEnd || sk.out > 0 || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
         this.kill(sk, c);
         active--;
@@ -1437,7 +1451,8 @@ export class Skiers {
   }
 
   shareable(fn: (sk: SharedSkier) => void): void {
-    for (const sk of this.skiers) if (sk.active && !sk.fight && !sk.akja && !sk.patrol && !sk.leader && sk.out <= 0 && (sk.fallT > 0 || sk.v >= 0.5)) fn(sk);
+    for (const sk of this.skiers)
+      if (sk.active && !sk.fight && sk.out <= 0 && (sk.fallT > 0 || sk.v >= 0.5 || sk.patrol || sk.leader || sk.role === "instructor")) fn(sk);
   }
 
   moving(out: Body[]): void {
@@ -1463,13 +1478,9 @@ export class Skiers {
       if (lod < 0) continue;
       let yaw = sk.yaw;
       if (sk.akja && sk.victim) {
-        const bx = sk.x + Math.sin(sk.yaw) * 2.7,
-          bz = sk.z + Math.cos(sk.yaw) * 2.7;
-        crashPose(pose, 0, c.time, 0.05);
-        pose.rootY = 0.32;
-        pose.armOutL = pose.armOutR = 0.15;
-        pose.legOutL = pose.legOutR = 0.02;
-        pose.headYaw = Math.sin(c.time * 0.7) * 0.5;
+        const bx = sk.x + Math.sin(sk.yaw) * AKJA_BACK,
+          bz = sk.z + Math.cos(sk.yaw) * AKJA_BACK;
+        victimPose(pose, c.time);
         c.batch.add(bx, sk.y, bz, sk.yaw + Math.PI, pose, sk.victim, lod);
       }
       if (B && B.pose(sk, pose, c.time)) {

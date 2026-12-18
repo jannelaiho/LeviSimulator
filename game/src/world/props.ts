@@ -1,6 +1,7 @@
 // Street furniture and ski-resort clutter, placed procedurally (and deterministically) from features.json:
 import { VILLAGE_WINTER_ENABLED } from "../flags";
 import { hiDetail } from "../render/quality";
+import { place as snowPlace } from "../place";
 import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
@@ -900,7 +901,7 @@ export class Props {
     this.placeVenueDressing();
     this.placeParking();
     snowedInProtos.clear();
-    this.placeSnowbanks();
+    if (snowPlace.snow) this.placeSnowbanks();
     this.placeStreetFurniture();
     this.placeYards();
     this.placeSnowCannons();

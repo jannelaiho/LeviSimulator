@@ -46,7 +46,7 @@ export const TIERS: Record<Tier, TierSpec> = {
     shadow: 1024,
     shadowRange: 45,
     shadowRadius: 2.5,
-    aniso: 4,
+    aniso: 1,
     yardRange: 0.8,
     ao: 0,
     outlines: false,

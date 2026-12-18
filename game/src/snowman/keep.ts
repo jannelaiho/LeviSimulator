@@ -1,4 +1,5 @@
 import { TIME_SCALE } from "../sim/timeScale";
+import { worldMinutes } from "../net/worldMinutes";
 import { baseTemp } from "../weather/events";
 import { seasonAt } from "../season/calendar";
 import { FortKeep, type FortKeepSave } from "./fortKeep";
@@ -50,7 +51,7 @@ export function snowTempAt(ms: number): number {
     seasonCache.hour = hour;
     seasonCache.id = seasonAt(ms).id;
   }
-  return baseTemp((ms / 1000) * TIME_SCALE + 11 * 60, seasonCache.id);
+  return baseTemp(worldMinutes(ms), seasonCache.id);
 }
 
 export function validSnowmanPose(d: readonly unknown[]): boolean {

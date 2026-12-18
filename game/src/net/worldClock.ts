@@ -1,11 +1,12 @@
 import { TIME_SCALE } from "../sim/state";
 import type { SimState } from "../sim";
+import { worldMinutes } from "./worldMinutes";
 
-export const WORLD_EPOCH_MIN = 11 * 60;
+export { WORLD_EPOCH_MIN, worldMinutes } from "./worldMinutes";
+
 const MAX_BACK = 60;
 const SKY_TAU = 1.2;
 
-export const worldMinutes = (serverMs: number) => (serverMs / 1000) * TIME_SCALE + WORLD_EPOCH_MIN;
 const wrap = (m: number, span: number) => ((m % span) + span) % span;
 
 export class WorldClock {

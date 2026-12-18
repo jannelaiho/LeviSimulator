@@ -1,8 +1,9 @@
 import { spotTaken } from "../world/takenSpots";
-import { TUIKKU_NAME } from "../world/tuikkuPlan";
+import { findTagged } from "../place/venues";
 import type { WorldFeatures } from "../types";
 import type { SimWorld, Vec3 } from "./types";
 import { xcNet } from "./xcTrack";
+import { featureAnchor } from "../place/anchors.ts";
 
 export interface Hotspot {
   id: string;
@@ -25,27 +26,27 @@ const SPAWNS: readonly (readonly [string, string, string, string])[] = [
   ["village", "hotel", "Your hotel", "Your room and the ski storage"],
   ["frontslope", "front", "Front Slope", "Express gondoli and the North chair"],
   ["summit", "summit", "Levitunturi summit", "The top of the fell"],
-  ["lift23480535", "gondola", "Gondoli 2000", "The gondola on the north side"],
-  ["lift23480533", "south", "Levi South", "Sunny Express and the South chair"],
-  ["lift779425284", "west", "Levi West", "The Levi West chair"],
-  ["lift23480526", "east", "Levi Six", "The east side's six-seat chair"],
+  [featureAnchor("lift.gondola2000"), "gondola", "Gondoli 2000", "The gondola on the north side"],
+  [featureAnchor("lift.sunnyExpress"), "south", "Levi South", "Sunny Express and the South chair"],
+  [featureAnchor("lift.west"), "west", "Levi West", "The Levi West chair"],
+  [featureAnchor("lift.six"), "east", "Levi Six", "The east side's six-seat chair"],
 ];
 
 const TOPS: readonly (readonly [string, string, string, string])[] = [
-  ["lift1101784316", "glacier", "Glacier Express top", "The front slopes, from the top"],
-  ["lift23480539", "rakka", "Rakka top", "The north-west slopes"],
-  ["lift23480526", "sixtop", "Levi Six top", "The east slopes"],
-  ["lift23480533", "suntop", "Sunny Express top", "The south slopes"],
+  [featureAnchor("lift.glacier"), "glacier", "Glacier Express top", "The front slopes, from the top"],
+  [featureAnchor("lift.rakka"), "rakka", "Rakka top", "The north-west slopes"],
+  [featureAnchor("lift.six"), "sixtop", "Levi Six top", "The east slopes"],
+  [featureAnchor("lift.sunnyExpress"), "suntop", "Sunny Express top", "The south slopes"],
 ];
 
 const PISTE_TOPS: readonly (readonly [string, string, string, string])[] = [
-  ["piste23490796", "southpark", "South Park top", "Advanced run 9.2, down to the park"],
-  ["piste33513170", "slope13", "Slope 13 top", "The advanced run on the west side"],
-  ["piste23490817", "slope7b", "Slope 7B top", "A long, easy cruise on the east side"],
-  ["piste854933534", "slope8", "Slope 8 top", "The longest easy run of the south slopes"],
+  [featureAnchor("piste.southPark"), "southpark", "South Park top", "Advanced run 9.2, down to the park"],
+  [featureAnchor("piste.slope13"), "slope13", "Slope 13 top", "The advanced run on the west side"],
+  [featureAnchor("piste.slope7b"), "slope7b", "Slope 7B top", "A long, easy cruise on the east side"],
+  [featureAnchor("piste.slope8"), "slope8", "Slope 8 top", "The longest easy run of the south slopes"],
 ];
 
-const WORLD_CUP = "piste1222956566";
+const WORLD_CUP = featureAnchor("piste.worldCup");
 
 export function hotspotsOf(
   f: WorldFeatures,
@@ -78,7 +79,7 @@ export function hotspotsOf(
       next = pts[Math.min(3, pts.length - 1)];
     add(id, name, what, { x: top[0], z: top[1] }, Math.atan2(top[0] - next[0], top[1] - next[1]));
   }
-  const fell = f.venues.find((v) => v.name === TUIKKU_NAME);
+  const fell = findTagged(f.venues, "tuikku");
   if (fell) add("tuikku", fell.name, "The fell restaurant and its sun terrace", { x: fell.door[0], z: fell.door[1] });
   const wc = f.pistes.find((p) => p.id === WORLD_CUP)?.points;
   if (wc && wc.length >= 2) {

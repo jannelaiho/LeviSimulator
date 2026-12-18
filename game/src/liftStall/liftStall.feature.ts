@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { defineFeature } from "../features/context";
+import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { hash01 } from "../npc/rng";
 import type { SimState } from "../sim";
@@ -13,177 +13,195 @@ declare module "../features/context" {
 
 const SEED = 0x6c73;
 
+type StallSt = ReturnType<typeof createState>;
+
+function buildRider(): THREE.Group {
+  const rider = new THREE.Group();
+  const part = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+    m.position.set(x, y, z);
+    rider.add(m);
+  };
+  part(new THREE.BoxGeometry(1.2, 0.1, 0.5), "#c0392b", 0, -0.05, 0);
+  part(new THREE.BoxGeometry(0.5, 0.7, 0.3), "#2f7d6b", 0, 0.4, 0);
+  part(new THREE.BoxGeometry(0.4, 0.2, 0.7), "#2f7d6b", 0, 0.1, 0.3);
+  part(new THREE.BoxGeometry(0.4, 0.6, 0.2), "#2f7d6b", 0, -0.3, 0.6);
+  part(new THREE.SphereGeometry(0.15, 10, 8), "#e0ac8a", 0, 0.95, 0);
+  part(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#d94f3a", 0, 0.99, 0);
+  rider.visible = false;
+  return rider;
+}
+
+function createState(ctx: AppContext) {
+  const rider = buildRider();
+  ctx.scene.add(rider);
+  return {
+    ctx,
+    rider,
+    active: false,
+    panic: 0,
+    left: 0,
+    clock: 0,
+    lastTalk: -99,
+    moan: 0,
+    doneDay: 0,
+    forced: false,
+    lastState: null as SimState | null,
+    at: new THREE.Vector3(),
+    spot: { x: 0, y: 0, z: 0, yaw: 0 },
+    fallY: 0,
+    fallV: 0,
+    fallT: 0,
+  };
+}
+
+function riderSpot(st: StallSt, s: SimState, ahead: number): typeof st.spot | null {
+  const path = s.player.liftId ? st.ctx.simWorld.liftPath(s.player.liftId) : null;
+  if (!path) return null;
+  const d = Math.min(path.total - 1, s.player.liftS + ahead);
+  let i = 0;
+  while (i < path.points.length - 2 && path.cum[i + 1] < d) i++;
+  const a = path.points[i];
+  const b = path.points[i + 1];
+  const len = path.cum[i + 1] - path.cum[i] || 1;
+  const f = Math.min(1, Math.max(0, (d - path.cum[i]) / len));
+  st.spot.x = a.x + (b.x - a.x) * f;
+  st.spot.y = a.y + (b.y - a.y) * f - 2.5;
+  st.spot.z = a.z + (b.z - a.z) * f;
+  st.spot.yaw = Math.atan2(b.x - a.x, b.z - a.z);
+  return st.spot;
+}
+
+function stop(st: StallSt, s: SimState, bail = false) {
+  st.active = false;
+  s.liftStall = false;
+  st.ctx.world.stallLift(null);
+  if (bail && st.rider.visible) {
+    st.fallT = 5;
+    st.fallV = 0;
+    st.fallY = st.rider.position.y;
+  } else st.rider.visible = false;
+}
+
+function installFrame(st: StallSt): void {
+  st.ctx.onFrame("afterNpcs", (f) => {
+    const s = f.state;
+    if (s !== st.lastState) {
+      st.lastState = s;
+      st.active = false;
+      st.ctx.world.stallLift(null);
+      st.rider.visible = false;
+    }
+    if (f.paused || !f.playing) return;
+    st.clock += f.dt;
+    if (st.fallT > 0 && !st.active) {
+      st.fallT -= f.dt;
+      const ground = st.ctx.world.heightAt(st.rider.position.x, st.rider.position.z) + 0.25;
+      if (st.fallY > ground) {
+        st.fallV += 9.8 * f.dt;
+        st.fallY = Math.max(ground, st.fallY - st.fallV * f.dt);
+        st.rider.rotation.x = Math.min(1.4, st.rider.rotation.x + f.dt * 2);
+      }
+      st.rider.position.y = st.fallY;
+      if (st.fallT <= 0) st.rider.visible = false;
+    }
+    const p = s.player;
+    if (!st.active) {
+      if (s.liftStall) s.liftStall = false;
+      const path = p.mode === "lift" && p.liftId ? st.ctx.simWorld.liftPath(p.liftId) : null;
+      if (!path || path.type !== "chair_lift") return;
+      const day = dayOf(s.time);
+      if (day === st.doneDay || !(st.forced || stalls(day, hash01(day, 1, SEED)))) return;
+      if (!crossed(p.liftS, st.forced ? p.liftS : stallAt(path.total, hash01(day, 2, SEED)))) return;
+      st.forced = false;
+      st.doneDay = day;
+      st.active = true;
+      s.liftStall = true;
+      st.ctx.world.stallLift(p.liftId);
+      st.fallT = 0;
+      st.panic = START_PANIC;
+      st.left = HOLD_S;
+      st.lastTalk = st.clock - MIN_GAP_S;
+      st.moan = 6;
+      st.ctx.toast(LINES.stop, "info");
+    }
+    if (p.mode !== "lift") {
+      st.ctx.npcs.bubbles.say(LINES.left, st.at.set(p.x, p.y + 2, p.z), { who: "Rider" });
+      stop(st, s);
+      return;
+    }
+    st.panic = Math.min(100, st.panic + PANIC_PER_S * f.dt);
+    st.left -= f.dt;
+    const sp = riderSpot(st, s, AHEAD_M);
+    if (sp) {
+      st.rider.visible = true;
+      const shake = (st.panic / 100) * 0.12;
+      st.rider.position.set(st.spot.x, st.spot.y, st.spot.z);
+      st.rider.rotation.set(0, st.spot.yaw, Math.sin(st.clock * 9) * shake);
+      if ((st.moan -= f.dt) <= 0) {
+        st.moan = 9 + Math.random() * 5;
+        st.ctx.npcs.bubbles.say(LINES.moan[Math.floor(Math.random() * LINES.moan.length)], st.at.set(st.spot.x, st.spot.y + 2.2, st.spot.z), { who: "Rider" });
+      }
+    }
+    if (st.panic >= 100) {
+      st.ctx.toast(LINES.bail, "info");
+      stop(st, s, true);
+      return;
+    }
+    if (st.left <= 0) {
+      const eur = tip(st.panic);
+      stop(st, s);
+      st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.tip(eur), kind: "good" } });
+    }
+  });
+}
+
+function installTalk(st: StallSt): void {
+  st.ctx.onDispose(
+    registerAction({
+      id: "liftStall.talk",
+      key: "Q",
+      priority: PRIORITY.seat + 10,
+      label: (s) => (st.active && s.player.mode === "lift" ? `Talk the rider down (panic ${Math.round(st.panic)}%)` : null),
+      run: (s) => {
+        if (!st.active || s.player.mode !== "lift") return false;
+        const since = st.clock - st.lastTalk;
+        st.lastTalk = st.clock;
+        const before = st.panic;
+        st.panic = talk(st.panic, since);
+        const sp = riderSpot(st, s, AHEAD_M);
+        if (sp) {
+          const line = st.panic > before ? LINES.rush : LINES.talk[Math.floor(Math.random() * LINES.talk.length)];
+          st.ctx.npcs.bubbles.say(line, st.at.set(sp.x, sp.y + 2.2, sp.z), { who: "You" });
+        }
+        if (st.panic < 20 && before >= 20) st.ctx.toast(LINES.calmed, "info");
+      },
+    }),
+  );
+}
+
 export default defineFeature("liftStall", {
   mount(ctx) {
-    const rider = new THREE.Group();
-    const part = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number) => {
-      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
-      m.position.set(x, y, z);
-      rider.add(m);
-    };
-    part(new THREE.BoxGeometry(1.2, 0.1, 0.5), "#c0392b", 0, -0.05, 0);
-    part(new THREE.BoxGeometry(0.5, 0.7, 0.3), "#2f7d6b", 0, 0.4, 0);
-    part(new THREE.BoxGeometry(0.4, 0.2, 0.7), "#2f7d6b", 0, 0.1, 0.3);
-    part(new THREE.BoxGeometry(0.4, 0.6, 0.2), "#2f7d6b", 0, -0.3, 0.6);
-    part(new THREE.SphereGeometry(0.15, 10, 8), "#e0ac8a", 0, 0.95, 0);
-    part(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#d94f3a", 0, 0.99, 0);
-    rider.visible = false;
-    ctx.scene.add(rider);
-
-    let active = false;
-    let panic = 0;
-    let left = 0;
-    let clock = 0;
-    let lastTalk = -99;
-    let moan = 0;
-    let doneDay = 0;
-    let forced = false;
-    let lastState: SimState | null = null;
-    const at = new THREE.Vector3();
-
-    const spot = { x: 0, y: 0, z: 0, yaw: 0 };
-    const riderSpot = (s: SimState, ahead: number): typeof spot | null => {
-      const path = s.player.liftId ? ctx.simWorld.liftPath(s.player.liftId) : null;
-      if (!path) return null;
-      const d = Math.min(path.total - 1, s.player.liftS + ahead);
-      let i = 0;
-      while (i < path.points.length - 2 && path.cum[i + 1] < d) i++;
-      const a = path.points[i];
-      const b = path.points[i + 1];
-      const len = path.cum[i + 1] - path.cum[i] || 1;
-      const f = Math.min(1, Math.max(0, (d - path.cum[i]) / len));
-      spot.x = a.x + (b.x - a.x) * f;
-      spot.y = a.y + (b.y - a.y) * f - 2.5;
-      spot.z = a.z + (b.z - a.z) * f;
-      spot.yaw = Math.atan2(b.x - a.x, b.z - a.z);
-      return spot;
-    };
-
-    let fallY = 0;
-    let fallV = 0;
-    let fallT = 0;
-
-    const stop = (s: SimState, bail = false) => {
-      active = false;
-      s.liftStall = false;
-      ctx.world.stallLift(null);
-      if (bail && rider.visible) {
-        fallT = 5;
-        fallV = 0;
-        fallY = rider.position.y;
-      } else rider.visible = false;
-    };
-
-    ctx.onFrame("afterNpcs", (f) => {
-      const s = f.state;
-      if (s !== lastState) {
-        lastState = s;
-        active = false;
-        ctx.world.stallLift(null);
-        rider.visible = false;
-      }
-      if (f.paused || !f.playing) return;
-      clock += f.dt;
-      if (fallT > 0 && !active) {
-        fallT -= f.dt;
-        const ground = ctx.world.heightAt(rider.position.x, rider.position.z) + 0.25;
-        if (fallY > ground) {
-          fallV += 9.8 * f.dt;
-          fallY = Math.max(ground, fallY - fallV * f.dt);
-          rider.rotation.x = Math.min(1.4, rider.rotation.x + f.dt * 2);
-        }
-        rider.position.y = fallY;
-        if (fallT <= 0) rider.visible = false;
-      }
-      const p = s.player;
-      if (!active) {
-        if (s.liftStall) s.liftStall = false;
-        const path = p.mode === "lift" && p.liftId ? ctx.simWorld.liftPath(p.liftId) : null;
-        if (!path || path.type !== "chair_lift") return;
-        const day = dayOf(s.time);
-        if (day === doneDay || !(forced || stalls(day, hash01(day, 1, SEED)))) return;
-        if (!crossed(p.liftS, forced ? p.liftS : stallAt(path.total, hash01(day, 2, SEED)))) return;
-        forced = false;
-        doneDay = day;
-        active = true;
-        s.liftStall = true;
-        ctx.world.stallLift(p.liftId);
-        fallT = 0;
-        panic = START_PANIC;
-        left = HOLD_S;
-        lastTalk = clock - MIN_GAP_S;
-        moan = 6;
-        ctx.toast(LINES.stop, "info");
-      }
-      if (p.mode !== "lift") {
-        ctx.npcs.bubbles.say(LINES.left, at.set(p.x, p.y + 2, p.z), { who: "Rider" });
-        stop(s);
-        return;
-      }
-      panic = Math.min(100, panic + PANIC_PER_S * f.dt);
-      left -= f.dt;
-      const sp = riderSpot(s, AHEAD_M);
-      if (sp) {
-        rider.visible = true;
-        const shake = (panic / 100) * 0.12;
-        rider.position.set(spot.x, spot.y, spot.z);
-        rider.rotation.set(0, spot.yaw, Math.sin(clock * 9) * shake);
-        if ((moan -= f.dt) <= 0) {
-          moan = 9 + Math.random() * 5;
-          ctx.npcs.bubbles.say(LINES.moan[Math.floor(Math.random() * LINES.moan.length)], at.set(spot.x, spot.y + 2.2, spot.z), { who: "Rider" });
-        }
-      }
-      if (panic >= 100) {
-        ctx.toast(LINES.bail, "info");
-        stop(s, true);
-        return;
-      }
-      if (left <= 0) {
-        const eur = tip(panic);
-        stop(s);
-        ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.tip(eur), kind: "good" } });
-      }
-    });
-
-    ctx.onDispose(
-      registerAction({
-        id: "liftStall.talk",
-        key: "Q",
-        priority: PRIORITY.seat + 10,
-        label: (s) => (active && s.player.mode === "lift" ? `Talk the rider down (panic ${Math.round(panic)}%)` : null),
-        run: (s) => {
-          if (!active || s.player.mode !== "lift") return false;
-          const since = clock - lastTalk;
-          lastTalk = clock;
-          const before = panic;
-          panic = talk(panic, since);
-          const sp = riderSpot(s, AHEAD_M);
-          if (sp) {
-            const line = panic > before ? LINES.rush : LINES.talk[Math.floor(Math.random() * LINES.talk.length)];
-            ctx.npcs.bubbles.say(line, at.set(sp.x, sp.y + 2.2, sp.z), { who: "You" });
-          }
-          if (panic < 20 && before >= 20) ctx.toast(LINES.calmed, "info");
-        },
-      }),
-    );
-
+    const st = createState(ctx);
+    installFrame(st);
+    installTalk(st);
     ctx.onDispose(() => {
       const s = ctx.state();
       s.liftStall = false;
       ctx.world.stallLift(null);
-      ctx.scene.remove(rider);
-      rider.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
+      ctx.scene.remove(st.rider);
+      st.rider.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     });
     const handle = {
       get panic() {
-        return panic;
+        return st.panic;
       },
       get active() {
-        return active;
+        return st.active;
       },
       force() {
-        doneDay = 0;
-        forced = true;
+        st.doneDay = 0;
+        st.forced = true;
       },
     };
     ctx.debug("liftStall", handle);

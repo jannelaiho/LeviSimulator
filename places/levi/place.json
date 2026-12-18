@@ -2,6 +2,7 @@
   "id": "levi",
   "name": "Levi Simulator",
   "title": "Levi Simulator",
+  "shortName": "Levi",
   "village": "Sirkka",
   "defaultRoom": "sirkka-1",
   "timeZone": "Europe/Helsinki",
@@ -9,6 +10,10 @@
   "centre": {
     "lat": 67.7897,
     "lon": 24.8424
+  },
+  "core": {
+    "x": -1450,
+    "z": -1800
   },
   "area": {
     "e0": 405800,

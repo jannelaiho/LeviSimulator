@@ -16,6 +16,7 @@ import { EMPTY_WORLD, lyricFor, scriptFor, type Line, type RadioWorld } from "./
 import { Talker } from "./voice";
 import { gatherWorld, watch, type RadioWiring } from "./world";
 import { setRadioCtl } from "./api";
+import { place } from "../place/index.ts";
 
 export type { RadioWiring } from "./world";
 
@@ -47,7 +48,7 @@ const VENUE_RADIO: Partial<Record<VenueStyle, [number, number]>> = {
 };
 const inHours = (h: number, [a, b]: [number, number]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 const VKINDS = ["car", "van", "taxi", "pickup", "police", "snowmobile", "kicksled", "snowcat"] as const;
-const MAST = { x: -1450, z: -1800, h: 70 };
+const MAST = { ...place.core, h: 70 };
 
 interface ShownSub {
   sub: Sub;

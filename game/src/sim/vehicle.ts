@@ -17,6 +17,7 @@ import { towAccelScale, towLoad, towSpeedScale } from "./towLoad";
 import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash";
 import { CAR_IN, carTraits, onLakeIce, stepSnowCar, type CarSpecLike, type CarSurface, type CarTraits } from "./snowCar";
 import { SKIS_KEY } from "./keyNames";
+import { featureAnchor } from "../place/anchors.ts";
 
 const BRAKE_MUL = 2.2;
 
@@ -195,8 +196,8 @@ function seed(s: SimState, w: SimWorld): void {
     v.frost = 1;
   };
   put("village", "pickup", "#9e2020", 14);
-  put("lift23480535", "pickup", "#ececec", 20);
-  put("lift378960321", "snowcat", "#d22020", 30);
+  put(featureAnchor("lift.gondola2000"), "pickup", "#ececec", 20);
+  put(featureAnchor("lift.southChair"), "snowcat", "#d22020", 30);
 }
 
 function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "enterNpc" | "enterOwn" }>, w: SimWorld): void {

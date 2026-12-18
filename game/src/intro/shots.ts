@@ -1,4 +1,5 @@
 // The shot list. Each shot is a pure function of its own time t: it places the cast on the real map
+import { findTagged } from "../place/venues";
 import * as THREE from "three";
 import type { Pt, World } from "../types";
 import { busDrive } from "../events/busRoute";
@@ -24,6 +25,7 @@ import type { Cue, MusicSeg } from "./audio";
 import type { ScreenFx } from "./overlay";
 import { buildMayhem } from "./mayhem";
 import { BEAT, buildScore, type Form, type Note, type Sweep } from "./score";
+import { featureAnchor } from "../place/anchors.ts";
 
 export interface Wx {
   snow: number;
@@ -431,7 +433,7 @@ export class Stage {
     };
     const rightOf = (dx: number, dz: number) => [-dz, dx];
     const front =
-      f.pistes.find((q) => q.id === "piste33513164" && !q.area) ??
+      f.pistes.find((q) => q.id === featureAnchor("piste.front") && !q.area) ??
       f.pistes
         .filter((q) => q.type === "downhill" && !q.area)
         .sort((a, b) => Math.hypot(a.points[0][0] + 1300, a.points[0][1] + 1400) - Math.hypot(b.points[0][0] + 1300, b.points[0][1] + 1400))[0];
@@ -1704,7 +1706,7 @@ export class Stage {
   private sceneMorning(k: BuildCtx): void {
     const { world, f, cast, hero, p, add, cue, rightOf, club } = k;
     const dur = 3.4;
-    const hotel = f.venues.find((v) => /your hotel/i.test(v.name)) ?? f.venues.find((v) => v.kind === "hotel") ?? club;
+    const hotel = findTagged(f.venues, "playerHotel") ?? f.venues.find((v) => v.kind === "hotel") ?? club;
     let hx = hotel.door[0] - hotel.x,
       hz = hotel.door[1] - hotel.z;
     const hl = Math.hypot(hx, hz) || 1;

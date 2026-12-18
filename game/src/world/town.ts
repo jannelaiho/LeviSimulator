@@ -15,9 +15,10 @@ import { ParkingGroup } from "../render/parking";
 import { LOW_END, TOUCH } from "../ui/device";
 import { roofColorFor, wallColorFor } from "./buildingLook";
 import type { DoorInfo } from "./townTypes";
+import { place as placeConfig } from "../place/index.ts";
 export type { DoorInfo } from "./townTypes";
 
-export const VILLAGE: [number, number] = [-1450, -1800];
+export const VILLAGE: [number, number] = [placeConfig.core.x, placeConfig.core.z];
 
 const PALETTE: Record<BuildingKind, string[]> = {
   cabin: ["#5b3a24", "#4a2f1d", "#6e4529", "#7a2c20", "#3f2a1c", "#8a6a3a", "#5e4a33"],

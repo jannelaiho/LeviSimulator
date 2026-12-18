@@ -7,12 +7,12 @@ import type { ItemId } from "../sim/types";
 import { wx } from "../weather/state";
 import { weather } from "../render/weather";
 import { PANO, panoramaMaterial } from "../world/tuikkuView";
-import { TUIKKU_NAME } from "../world/tuikkuPlan";
+import { venueHasTag } from "../place/venues";
 
 const PI = Math.PI,
   H_PI = PI / 2;
 
-export const isTuikku = (name: string): boolean => name === TUIKKU_NAME;
+export const isTuikku = (venueId: string): boolean => venueHasTag(venueId, "tuikku");
 
 const it = (id: ItemId, label: string): MenuEntry => ({ kind: "item", id, label, price: ITEMS[id].price });
 const COUNTER_LINES = [

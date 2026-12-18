@@ -1,3 +1,4 @@
+import { featureAnchor } from "../place/anchors";
 import { VILLAGE_SQUARE } from "../sim/hopSpots";
 import type { Rect } from "../interiors/layout";
 import type { WorldFeatures } from "../types";
@@ -62,10 +63,10 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
       pan,
     });
 
-  const tori = road("r31763944");
+  const tori = road(featureAnchor("road.square"));
   const square: P = tori ? [tori.reduce((a, p) => a + p[0], 0) / tori.length, tori.reduce((a, p) => a + p[1], 0) / tori.length] : VILLAGE_SQUARE;
   add("village", "square", along(square, VILLAGE_SQUARE, 24, 0), 30, along(square, VILLAGE_SQUARE, -14), 0, 60, 0.1);
-  const street = road("r23447653");
+  const street = road(featureAnchor("road.hissitie"));
   if (street && street.length >= 4) {
     const e = street[street.length - 1];
     add("village", "street", along(e, street[street.length - 4], -12, 7), 8, along(e, street[street.length - 4], 110), 0, 54, 0.08);
@@ -76,10 +77,10 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   if (areena) add("village", "porsas", along(areena.door, VILLAGE_SQUARE, 40, 12), 9, areena.door, 1, 56, 0.08);
   const club = f.venues.find((v) => v.name === "Hullu Porsas" && v.kind === "club");
   if (club) out.push(inside("village", "porsasIn", club.id));
-  const glacier = lift("lift1101784316");
+  const glacier = lift(featureAnchor("lift.glacier"));
   const front = f.spawns.find((s) => s.id === "frontslope");
-  const express = lift("lift50918631");
-  const north = lift("lift23483657");
+  const express = lift(featureAnchor("lift.express"));
+  const north = lift(featureAnchor("lift.frontNorth"));
   if (north) add("village", "front", along(north[0], north[1], -110, -20), 24, along(north[0], north[1], 170), 0, 50, 0.14);
   else if (glacier && front) {
     const base: P = [front.x, front.z];
@@ -91,8 +92,8 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   }
 
   if (glacier) add("slopes", "frontTop", along(glacier[1], glacier[0], 110, 30), 18, glacier[1], 3, 52, 0.1);
-  const wc = piste("piste1222956566");
-  const wcMid = piste("piste1222956565");
+  const wc = piste(featureAnchor("piste.worldCup"));
+  const wcMid = piste(featureAnchor("piste.worldCupMid"));
   if (wc && wcMid) add("slopes", "worldcup", along(wc[0], wcMid[1], 95, 24), 14, wc[0], 2, 50, 0.08);
   const tuikku = venue(/^Tuikkuu$/);
   if (tuikku) {
@@ -100,10 +101,10 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
     out.push(inside("slopes", "tuikkuIn", tuikku.id));
   }
   const summit = f.spawns.find((s) => s.id === "summit");
-  const g2000 = lift("lift23480535");
+  const g2000 = lift(featureAnchor("lift.gondola2000"));
   if (summit && g2000) add("slopes", "summit", along([summit.x, summit.z], g2000[1], -30, 12), 9, g2000[1], 2, 56, 0.14);
   if (g2000) add("slopes", "gondola", along(g2000[0], g2000[1], 70, 22), 12, g2000[0], 2, 54);
-  const south = lift("lift23480533");
+  const south = lift(featureAnchor("lift.sunnyExpress"));
   if (south) add("slopes", "south", along(south[0], south[1], 80, 26), 12, south[0], 2, 56);
   return out;
 }

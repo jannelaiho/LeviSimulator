@@ -13,6 +13,7 @@ import { RoadNet } from "./roads";
 import { angDiff, clamp, Rng } from "./rng";
 import { animalMove, NAV } from "./animalNav";
 import { OUT as WALL, wallsOf } from "./walls";
+import { place } from "../place/index.ts";
 
 const MAX_DEER = 36;
 const GAIT_WEIGHTS: [number, number, number] = [0, 0, 0];
@@ -20,7 +21,7 @@ const LEG_SWING = { a: 0, l: 0 };
 const TAU = Math.PI * 2;
 const HERDS = 4;
 const HERDER = 4;
-const VILLAGE = { x: -1450, z: -1800, r: 380 };
+const VILLAGE = { ...place.core, r: 380 };
 
 function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation): THREE.BufferGeometry {
   for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);

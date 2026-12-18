@@ -1,4 +1,5 @@
 import type { SimState } from "../sim/types";
+import { findTagged } from "../place/venues";
 import type { World } from "../types";
 import { fellY } from "../world/fell";
 import { weather } from "../render/weather";
@@ -11,6 +12,7 @@ import { boardOf } from "../scores/boards";
 import { venueStyle } from "../sim/venueStyle";
 import { paletteFor } from "../audio/playlist";
 import type { RadioWorld } from "./scripts";
+import { place as placeConfig } from "../place/index.ts";
 
 export interface RadioWiring {
   toast?: (t: string) => void;
@@ -154,7 +156,7 @@ export function watch(w: RadioWiring, s: SimState): void {
 
 function place(s: SimState): string {
   const p = s.player;
-  const dv = Math.hypot(p.x + 1450, p.z + 1800);
+  const dv = Math.hypot(p.x - placeConfig.core.x, p.z - placeConfig.core.z);
   if (dv < 600) return "the village";
   if (p.y > fellY(380)) return "the top of the fell";
   if (dv < 2000) return "the front slopes";
@@ -230,7 +232,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
     deerHits: w.npcs?.deerCrash?.hits ?? 0,
     results: resultLog.slice(),
     lost: lostLog.slice(),
-    bars: bars.length ? bars : [{ name: "Hullu Porsas", style: "apres", open: "12:00" }],
+    bars: bars.length ? bars : [{ name: findTagged(world?.features.venues ?? [], "fallbackBar")?.name ?? "Hullu Porsas", style: "apres", open: "12:00" }],
     tours: Object.values(TOURS).map((t) => ({ name: t.name, price: t.price, hours: hoursText(t) })),
     company: COMPANY,
     slogan: COMPANY_SLOGAN.replace(/^"|"$/g, ""),

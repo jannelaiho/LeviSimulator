@@ -1,4 +1,5 @@
 import { applyLootCommand } from "../loot/sim";
+import { venueHasTag } from "../place/venues";
 import { onBoard, ownsBoard } from "./board";
 import { applyDropCommand } from "../drops/sim";
 import { applyEncounterCommand } from "../encounters/sim";
@@ -56,11 +57,11 @@ function enterVenue(s: SimState, cmd: Extract<Command, { type: "enter" }>, w: Si
     );
     return;
   }
-  if (v && v.kind === "club" && /areena|arena/i.test(v.name) && st.intox > 78) {
+  if (v && v.kind === "club" && venueHasTag(v.id, "arena") && st.intox > 78) {
     toast(s, `Bouncer at ${v.name}: "Not tonight, reindeer." You are turned away.`, "bad");
     return;
   }
-  if (v && v.kind === "club" && !/areena|arena/i.test(v.name)) {
+  if (v && v.kind === "club" && !venueHasTag(v.id, "arena")) {
     const door = CLUB_DOOR[clubConcept(v.name)];
     if (st.intox > door.maxIntox) {
       toast(s, `Bouncer at ${v.name}: ${pick(s, door.refuse)} You are turned away.`, "bad");

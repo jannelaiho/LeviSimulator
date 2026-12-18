@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { COMMENT_COUNT_SQL, COMMENTS_SQL, commentFromRow, dropComments, type FeedExec, LIST_SQL, migrateFeed, postFromRow } from "./feedDb";
 import { feedDebug, netLimits } from "./feedLimits";
+import { place as pack } from "../src/place/index.ts";
 import { cleanRoom } from "../src/net/protocol";
 import {
   cleanCaption,
@@ -288,7 +289,7 @@ export class Feed extends DurableObject<Env> {
     const col = typeof body.col === "number" && Number.isInteger(body.col) && body.col >= 0 && body.col <= 0xffffff ? body.col : 0x888888;
     const cap = cleanCaption(body.cap);
     const filter = cleanFilter(body.filter);
-    const place = cleanShort(body.place, FEED_PLACE_MAX) || "Levi";
+    const place = cleanShort(body.place, FEED_PLACE_MAX) || pack.shortName;
     const gtime = cleanShort(body.gtime, FEED_GTIME_MAX);
     const byNick = `n:${nick.toLowerCase()}`;
     this.sql.exec(`DELETE FROM notelog WHERE ts < ?`, now - FEED_NOTIFY_GAP_MS);

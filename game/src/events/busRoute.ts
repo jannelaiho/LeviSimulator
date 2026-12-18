@@ -1,4 +1,9 @@
+import { featureAnchor } from "../place/anchors";
 import type { Pt, RoadData, RoadKind } from "../types";
+
+const BUS_ROAD_TURN = featureAnchor("bus.road3");
+const BUS_ROAD_CORE = featureAnchor("bus.road13");
+const BUS_ROAD_MAIN = featureAnchor("bus.road2");
 
 export interface Graph {
   x: number[];
@@ -161,7 +166,7 @@ export interface BusDrive {
 export function busDrive(roads: RoadData[], village: { x: number; z: number }): BusDrive {
   const road = (id: string) => roads.find((r) => r.id === id);
   const core: { pts: Pt[]; wid: number[] } = { pts: [], wid: [] };
-  for (const id of ["r10743837", "r1015672969", "r50918622"]) {
+  for (const id of [BUS_ROAD_TURN, BUS_ROAD_CORE, BUS_ROAD_MAIN]) {
     const r = road(id);
     if (!r) continue;
     let p = r.points;
@@ -172,8 +177,8 @@ export function busDrive(roads: RoadData[], village: { x: number; z: number }): 
       if (Math.min(d0, d1) > 30) continue;
       if (d1 < d0) p = p.slice().reverse();
       p = p.slice(1);
-    } else if (id === "r10743837") {
-      const nx = road("r1015672969")?.points[0];
+    } else if (id === BUS_ROAD_TURN) {
+      const nx = road(BUS_ROAD_CORE)?.points[0];
       if (nx && Math.hypot(p[0][0] - nx[0], p[0][1] - nx[1]) < Math.hypot(p[p.length - 1][0] - nx[0], p[p.length - 1][1] - nx[1])) p = p.slice().reverse();
     }
     for (const q of p) {
@@ -188,7 +193,7 @@ export function busDrive(roads: RoadData[], village: { x: number; z: number }): 
     ];
     core.wid = [7.5, 7.5];
   }
-  const v0 = road("r1015672969")?.points[0];
+  const v0 = road(BUS_ROAD_CORE)?.points[0];
   let i0 = 1;
   if (v0) for (let i = 0; i < core.pts.length; i++) if (Math.hypot(core.pts[i][0] - v0[0], core.pts[i][1] - v0[1]) < 0.5) i0 = Math.max(1, i + 1);
   let stop: Pt = core.pts[core.pts.length - 1],

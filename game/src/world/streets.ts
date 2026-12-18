@@ -318,7 +318,7 @@ if (uStreetBox.w > 0.5 && kind != 4) {
   sw.rgb *= edgeK;
   float glw = texture2D(uGlowMap, (wp + uHalf) / (2.0 * uHalf)).r;
   // the village (VILLAGE_X / VILLAGE_Z in streetWear.ts): sanded pavements and manholes stop at its edge
-  float inV = 1.0 - smoothstep(500.0, 800.0, length(wp - vec2(-1450.0, -1800.0)));
+  float inV = 1.0 - smoothstep(500.0, 800.0, length(wp - vec2(${VILLAGE_X.toFixed(1)}, ${VILLAGE_Z.toFixed(1)})));
   // long stretches differ: slow noise along the road and across the map
   float lf = nz(vec2(v / 97.0, hw * 0.13 + float(kind) * 0.29)) * 0.6 + nz(wp / 61.0) * 0.4;
   float zone = smoothstep(0.2, 0.32, sw.g);

@@ -22,14 +22,7 @@ if (pos.length !== 2) {
 const tier = opt("tier", "low");
 
 // Differs between two loads of the same build: lifts and their cabins move with the clock, window people and tree impostors face the camera, the kota fire flickers.
-const ANIMATED = [
-  /^Mesh:lift-carrier/,
-  /^Mesh:chair-bubbles/,
-  /^Mesh:venue-window-people/,
-  /^Mesh:trees-impostor/,
-  /^Mesh:xc-kota-fire/,
-  /^Points:snowfall/,
-];
+const ANIMATED = [/^Mesh:lift-carrier/, /^Mesh:chair-bubbles/, /^Mesh:venue-window-people/, /^Mesh:trees-impostor/, /^Mesh:xc-kota-fire/, /^Points:snowfall/];
 const extraRe = opt("ignore", "") ? new RegExp(opt("ignore", "")) : null;
 const isAnimated = (p) => extraRe?.test(p) || ANIMATED.some((r) => r.test(p.split("/").pop().replace(/#\d+$/, "")));
 

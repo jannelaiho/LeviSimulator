@@ -1,7 +1,7 @@
 // Opt-in tool, not in the suite. Run: sh tests/e2e/gate.sh node tests/e2e/touch-audit.mjs   (WK=1 for WebKit; AUDIT_DEST sets the output dir)
 import { chromium, webkit, devices } from "playwright";
 import fs from "node:fs";
-import { BASE, GPU_ARGS, OUT, shot, startNew, waitTitle, skipIntro, watchErrors, until, sleep, buildChunks, seedCharacter } from "./lib.mjs";
+import { BASE, GPU_ARGS, OUT, shot, startNew, waitTitle, skipIntro, watchErrors, until, sleep, buildChunks, seedCharacter, chairLift } from "./lib.mjs";
 const DEST = process.env.AUDIT_DEST ?? "/tmp/audit/";
 fs.mkdirSync(DEST, { recursive: true });
 const NAME = process.env.E2E_NAME ?? "zz-touchaudit";
@@ -248,12 +248,8 @@ for (const [W, H] of sizes) {
     });
     await step("lift", async () => {
       await toFoot();
-      const l = await page.evaluate(() => {
-        const L = window.__levi;
-        const ls = L.world.features.lifts.filter((q) => q.type === "chair_lift" && q.points.length >= 2);
-        const q = ls.find((z) => L.spots.get(`lift:${z.id}`)) ?? ls[0];
-        return { id: q.id, st: [4, 2, 7].map((d) => L.spots.stand(`lift:${q.id}`, d)).filter(Boolean) };
-      });
+      const l = await chairLift(page);
+      l.st = l.stands.filter(Boolean);
       for (const s of l.st) {
         await tp(page, s.x, s.z, s.yaw);
         await sleep(1200);

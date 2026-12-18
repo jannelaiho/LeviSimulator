@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
-import { canGrab, hookBack, hookOf, mustRelease, ropePull, smoothVelocity, type RopePull } from "./rope";
+import { canGrab, hookBack, hookOf, mustRelease, ropePull, smoothVelocity, towedRiders, type RopePull } from "./rope";
 import { TOW_SNOWCAT_ENABLED, TOW_TANDEM_ENABLED } from "../flags";
 import { currentVehicle } from "../sim/vehicle";
 import { towToWire, towerOf } from "./wire";
@@ -165,7 +165,9 @@ export class Tow {
     this.loadT = 0.25;
     this.ownKind = currentVehicle(this.getState())?.kind ?? "snowmobile";
     const self = this.net.selfId;
-    towLoad.riders = self >= 0 && this.net.client.isOnline ? this.towedBy(self) : 0;
+    if (self < 0 || !this.net.client.isOnline) towLoad.riders = 0;
+    else if (TOW_TANDEM_ENABLED) towLoad.riders = towedRiders(this.net.remotes.map, self, self, this.towing);
+    else towLoad.riders = this.towedBy(self);
   }
 
   frame(): void {

@@ -112,5 +112,23 @@ ok(Math.abs(vel.z - 3) < 0.1, `reversing hook is measured moving +z (${vel.z.toF
 cur.z += 50;
 M.smoothVelocity(prev, cur, 1 / 60, vel, true);
 ok(vel.x === 0 && vel.z === 0, "a teleporting hook is not read as speed");
+
+const skiCode = (v) => ({ cur: { mode: "ski", vcol: v } });
+const hostSled = M.sledToWire({ kind: 0, towedBy: 7 });
+const seated = M.sledToWire({ kind: 0, passenger: true, driver: 5 });
+const remotes = new Map([
+  [5, skiCode(hostSled)],
+  [6, skiCode(seated)],
+  [8, skiCode(M.towToWire(7))],
+]);
+ok(M.towedRiders(remotes, 7, 1, -1) === 3, "a sled rider, the passenger on it and a skier all load the driver");
+ok(M.towedRiders(new Map([[6, skiCode(seated)]]), 7, 1, -1) === 0, "a passenger on a sled nobody tows adds no load");
+ok(M.towedRiders(new Map([[5, skiCode(hostSled)]]), 9, 1, -1) === 0, "riders of another driver's rope do not count");
+ok(M.towedRiders(new Map([[6, skiCode(M.sledToWire({ kind: 0, passenger: true, driver: 1 }))]]), 7, 1, 7) === 2, "my own tow and my passenger both count");
+ok(
+  M.towedRiders(new Map([[6, skiCode(M.sledToWire({ kind: 0, passenger: true, driver: 1 }))]]), 7, 1, -1) === 0,
+  "my passenger adds nothing when I am not towed",
+);
+ok(M.towedRiders(new Map([[5, { cur: { mode: "walk", vcol: hostSled } }]]), 7, 1, -1) === 0, "only skiing players count");
 if (fails) process.exit(1);
 console.log("tow-unit ok");

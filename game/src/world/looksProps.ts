@@ -289,10 +289,6 @@ function placeToriPlanter(c: ToriCtx, [px, pz, rad]: [number, number, number], i
     statue = true;
     k.put(cowDeerProto(), px, pz, r() * 6.28, { dy: dy + h + 0.55 });
   }
-  if (upper && !statue) {
-    statue = true;
-    k.put(cowDeerProto(), px, pz, r() * 6.28, { dy: dy + h + 0.55 });
-  }
   if (i === 0) placeToriRamp(c, p, px, pz, rad);
   return statue;
 }

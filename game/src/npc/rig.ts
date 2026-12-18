@@ -6,6 +6,8 @@ import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth
 import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
+import type { Look } from "./rigTypes";
+export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
 
@@ -224,30 +226,6 @@ export function newPose(): Pose {
 const DEFAULT = newPose();
 export function resetPose(p: Pose): Pose {
   return Object.assign(p, DEFAULT);
-}
-
-export interface Look {
-  jacket: THREE.Color;
-  pants: THREE.Color;
-  hat: THREE.Color;
-  glove: THREE.Color;
-  boot: THREE.Color;
-  scarf: THREE.Color;
-  skin: THREE.Color;
-  gear: THREE.Color;
-  hatType: 0 | 1 | 2;
-  scale: number;
-  bulk: number;
-  accent?: THREE.Color;
-  hair?: THREE.Color;
-  feat?: number;
-  mouth?: number;
-  stoop?: number;
-  limb?: number;
-  seed?: number;
-  bare?: boolean;
-  hatless?: boolean;
-  knit?: boolean;
 }
 
 export const FEAT = {

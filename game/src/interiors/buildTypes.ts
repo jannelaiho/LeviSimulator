@@ -1,0 +1,30 @@
+import type * as THREE from "three";
+
+export type Animator = (c: AnimCtx) => void;
+
+export interface BuiltInterior {
+  root: THREE.Group;
+  anims: Animator[];
+  doors: SwingDoor[];
+  lights: { light: THREE.PointLight; base: number; fx?: string; color: THREE.Color; phase: number }[];
+  dispose(): void;
+}
+
+export interface SwingDoor {
+  x: number;
+  z: number;
+  axis: "x" | "z";
+  pivot: THREE.Object3D;
+  full: number;
+  open: number;
+  /** seconds someone has been standing in the doorway */
+  held: number;
+  nagT: number;
+}
+
+export interface AnimCtx {
+  t: number;
+  dt: number;
+  beat: number;
+  bar: number;
+}

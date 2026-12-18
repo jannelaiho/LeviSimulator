@@ -3,7 +3,7 @@ import { audio } from "../audio";
 import type { Command, SimState } from "../sim/types";
 import { LAST_SONG, LAST_SONG_H, type ClubConcept } from "../sim/clubs";
 import type { InteriorLayout, Point } from "./layout";
-import type { BuiltInterior } from "./build";
+import type { BuiltInterior } from "./buildTypes";
 
 export function strobeLevel(bar: number, beat: number): number {
   const b = ((bar % 16) + 16) % 16;

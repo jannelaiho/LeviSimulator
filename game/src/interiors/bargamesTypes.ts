@@ -1,0 +1,29 @@
+import type * as THREE from "three";
+import type { SimState } from "../sim/types";
+import type { InteriorLayout } from "./layout";
+import type { CameraRig } from "../player/cameraRig";
+import type { Command } from "../sim/types";
+import type { InteriorLife } from "./life";
+
+export interface BarCtx {
+  push(cmd: Command): void;
+  life: InteriorLife;
+  scene: THREE.Scene;
+  layout(s: SimState): InteriorLayout | null;
+  share?(): BarShare | null;
+}
+
+export interface BarGame {
+  readonly running: boolean;
+  frame(dt: number, s: SimState, camera: THREE.PerspectiveCamera, rig: CameraRig): void;
+  key(code: string): void;
+  click(): void;
+  mouse(dx: number, dy: number): void;
+  quit(s: SimState | null): void;
+}
+
+export interface BarShare {
+  dart(u: number, v: number): void;
+  clear(): void;
+  result(game: number, a: number, b: number): void;
+}

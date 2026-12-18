@@ -10,36 +10,10 @@ import { TUIKKU_PROPS } from "./tuikku";
 import { MEET_PROPS } from "./meetroom";
 import { AIRPORT_PROPS } from "../airport/props";
 
-export interface AnimCtx {
-  t: number;
-  dt: number;
-  beat: number;
-  bar: number;
-}
-export type Animator = (c: AnimCtx) => void;
-
-export interface SwingDoor {
-  x: number;
-  z: number;
-  axis: "x" | "z";
-  pivot: THREE.Object3D;
-  full: number;
-  open: number;
-  /** seconds someone has been standing in the doorway */
-  held: number;
-  nagT: number;
-}
-
-export interface BuiltInterior {
-  root: THREE.Group;
-  anims: Animator[];
-  doors: SwingDoor[];
-  lights: { light: THREE.PointLight; base: number; fx?: string; color: THREE.Color; phase: number }[];
-  dispose(): void;
-}
-
 const WALL_T = 0.12;
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
+import type { BuiltInterior, SwingDoor } from "./buildTypes";
+export type { AnimCtx, Animator, BuiltInterior, SwingDoor } from "./buildTypes";
 export { mats, plane, shade, wpos };
 export type { Ctx };
 function shell(c: Ctx, rm: Room): void {

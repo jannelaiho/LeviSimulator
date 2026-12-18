@@ -6,7 +6,7 @@ import type { CameraRig } from "../player/cameraRig";
 import type { Prop } from "./layout";
 import { aimPoint, scoreAt, type Hit } from "./dartboard";
 import { gauss, h01 } from "./barmath";
-import type { BarCtx, BarGame } from "./bargames";
+import type { BarCtx, BarGame } from "./bargamesTypes";
 import type { BarUi } from "./barGamesCore";
 import { aimMul } from "../sim/progress";
 import { GAME_DARTS } from "./barWire";

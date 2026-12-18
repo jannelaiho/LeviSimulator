@@ -40,6 +40,8 @@ import { aimAt, AIM_STEAL, SWITCH_S } from "../player/actions";
 import { toLook } from "../net/identity";
 import { MEET_SITES, meetDoor, meetMarker } from "./meetroom";
 import { AvantoWater } from "./avantoWater";
+import type { RemoteLike } from "./indexTypes";
+export type { RemoteLike } from "./indexTypes";
 
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
 const BASE_KEEP = 64;
@@ -49,13 +51,6 @@ export interface InteriorHooks {
   toast(text: string, kind?: ToastKind): void;
   openCounter(title: string, sub: string, entries: MenuEntry[], line: string): void;
   exited?(): void;
-}
-
-export interface RemoteLike {
-  id: number;
-  nick: string;
-  look: Look;
-  cur: { x: number; y: number; z: number; yaw: number; speed: number; intox: number; flags: number; interior: string } | null;
 }
 
 export interface InteriorOptions {

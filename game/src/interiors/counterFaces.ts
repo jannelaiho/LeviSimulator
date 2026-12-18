@@ -1,5 +1,5 @@
 import { COUNTER_LEAN_M, COUNTER_REACH_M, makeSpot, inSpot, type InteractionSpot, ANY_FACING } from "../world/spots";
-import type { InteriorLayout, Point, PointKind, Rect } from "./layout";
+import type { InteriorLayout, Point, PointKind, Rect } from "./layoutTypes";
 
 const COUNTERS: ReadonlySet<PointKind> = new Set<PointKind>(["bar", "counter", "coat"]);
 const MACHINES: ReadonlySet<PointKind> = new Set<PointKind>(["jukebox", "slots", "fridge", "minibar", "tank", "quiz", "songbook"]);

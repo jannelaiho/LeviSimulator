@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { TouchCtx } from "./touch";
+import type { TouchCtx } from "./touchTypes";
 import { toggleRadio } from "../radio/api";
 import { voiceApi } from "../voice/flag";
 

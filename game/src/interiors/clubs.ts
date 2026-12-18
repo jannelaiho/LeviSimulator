@@ -1,5 +1,6 @@
 import { exitDoor, FACE, L, STOOL_Y } from "./layoutKit";
-import type { InteriorLayout, LayoutInput, Rand, Spot } from "./layout";
+import type { Rand } from "./layout";
+import type { InteriorLayout, LayoutInput, Spot } from "./layoutTypes";
 import type { ClubConcept } from "../sim/clubs";
 
 const PI = Math.PI;

@@ -1,3 +1,3 @@
-import type { Look } from "../npc/rig";
+import type { Look } from "../npc/rigTypes";
 
 export const skiless = new WeakSet<Look>();

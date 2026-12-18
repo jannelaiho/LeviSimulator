@@ -1,5 +1,6 @@
 import { exitDoor, FACE, L } from "./layoutKit";
-import type { InteriorLayout, LayoutInput, Rand } from "./layout";
+import type { Rand } from "./layout";
+import type { InteriorLayout, LayoutInput } from "./layoutTypes";
 
 const PI = Math.PI;
 export const STAGE_H = 1.1;

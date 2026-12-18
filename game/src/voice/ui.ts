@@ -1,4 +1,5 @@
-import type { VoiceMode, VoiceSystem } from "./index";
+import type { VoiceSystem } from "./index";
+import type { VoiceMode } from "./indexTypes";
 import { SCREEN_SHARE_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
 import { mountZoom, ZOOM_CSS } from "./zoom";

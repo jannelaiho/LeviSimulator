@@ -103,6 +103,7 @@ export default defineFeature("droneShow", {
     const crewAt: [number, number] = [sq[0] + 6, sq[1] + 3];
     const collectorAt: [number, number] = [sq[0], sq[1]];
     const at = new THREE.Vector3();
+    const target = { x: crewAt[0], z: crewAt[1], label: "Crew chief with the show", icon: "🛸" };
     const live = () => (today && claimed !== today.id ? today : null);
     const onFoot = (s: ReturnType<typeof ctx.state>) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
     const dist = (s: ReturnType<typeof ctx.state>, x: number, z: number) => Math.hypot(s.player.x - x, s.player.z - z);
@@ -129,7 +130,7 @@ export default defineFeature("droneShow", {
       held = null;
       taken = null;
       startedId = "";
-      events.errandTarget = null;
+      if (events.errandTarget === target) events.errandTarget = null;
     };
     const slotPos = (k: number, t: number, px: number, pz: number, out: [number, number, number]) => {
       formation(t, k, DRONES, slot);
@@ -184,7 +185,7 @@ export default defineFeature("droneShow", {
       collector.rotation.y = Math.atan2(p.x - collectorAt[0], p.z - collectorAt[1]);
 
       if (!f.paused && f.playing) {
-        if (h && tR === null && dist(s, sq[0], sq[1]) < TRIGGER_R) begin(h);
+        if (h && tR === null && onFoot(s) && dist(s, sq[0], sq[1]) < TRIGGER_R) begin(h);
         if (tR !== null) tR += f.dt;
       }
 
@@ -269,7 +270,7 @@ export default defineFeature("droneShow", {
       taken = take;
       const text = take === "return" ? (wreck ? LINES.returnedWreck(eur) : LINES.returned(eur)) : wreck ? LINES.soldWreck(eur) : LINES.sold(eur);
       held = null;
-      events.errandTarget = null;
+      if (events.errandTarget === target) events.errandTarget = null;
       ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } });
     };
 
@@ -283,6 +284,7 @@ export default defineFeature("droneShow", {
           if (!catchable(s)) return false;
           held = phase === "limp" ? "whole" : "wreck";
           ctx.toast(held === "whole" ? LINES.caught : LINES.pickWreck, "info");
+          events.errandTarget = target;
         },
         at: () => (live() && held === null && (phase === "limp" || phase === "wreck") ? { x: rogue[0], y: rogue[1], z: rogue[2] } : null),
       }),

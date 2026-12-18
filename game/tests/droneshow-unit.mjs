@@ -48,6 +48,6 @@ ok(mono, "it never climbs while falling");
 ok(M.payout("sell", false) > M.payout("return", false), "selling pays more than returning");
 ok(M.payout("sell", true) < M.payout("sell", false) && M.payout("return", true) < M.payout("return", false), "a wreck pays less than a whole drone");
 ok(M.LAND_MIN > M.TRIGGER_R && M.LAND_MAX > M.LAND_MIN, "the landing is further out than the trigger ring");
-ok(M.LINES.sold(120).includes("120") && M.LINES.returned(50).includes("50"), "the payout lines name the amount");
+ok(M.LINES.sold(100).includes("100") && M.LINES.returned(80).includes("80"), "the payout lines name the amount");
 
 process.exit(bad ? 1 : 0);

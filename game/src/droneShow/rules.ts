@@ -12,7 +12,7 @@ export const LIMP_S = 15;
 export const CATCH_R = 3;
 export const LIMP_Y = 1.2;
 
-export const PAY = { return: 50, sell: 120, wreckReturn: 25, wreckSell: 60 } as const;
+export const PAY = { return: 80, sell: 100, wreckReturn: 35, wreckSell: 50 } as const;
 
 export type Phase = "formation" | "fall" | "limp" | "wreck";
 export type Take = "return" | "sell";
@@ -105,7 +105,7 @@ export const payout = (take: Take, wreck: boolean): number => (wreck ? (take ===
 
 export const LINES = {
   glitch: "Drone 0 lost signal over the square. It is coming down somewhere that way!",
-  caught: "Got it. The crew chief wants it back, and a collector by the far end of the square is waving cash.",
+  caught: "Got it. The crew chief (marked) wants it back, but a collector at the far end of the square is waving more cash.",
   wreck: "It hit the snow and is in pieces. Maybe somebody still wants the parts.",
   pickWreck: "You gather the pieces into your hat.",
   returned: (eur: number) => `The crew chief clips drone 0 back into the formation and presses €${eur} into your glove.`,

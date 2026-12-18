@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { Pt, WorldFeatures } from "../../types";
 import type { WorldQueries } from "../queries";
 import { squareSpots } from "../squareSpots";
+import { featureAnchor } from "../../place/anchors.ts";
 
 interface W {
   f: WorldFeatures;
@@ -31,7 +32,7 @@ export function reservedSpots(w: W): { circles: number[]; arenas: { x: number; z
       l = Math.hypot(ox, oz) || 1;
     anchors.push([hv.door[0] + (ox / l) * 1.5, hv.door[1] + (oz / l) * 1.5]);
   }
-  const tp = f.pistes.find((p) => p.id === "piste33513164" && !p.area);
+  const tp = f.pistes.find((p) => p.id === featureAnchor("piste.front") && !p.area);
   if (tp) {
     const a = tp.points[0],
       b = tp.points[tp.points.length - 1];

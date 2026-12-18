@@ -1,3 +1,4 @@
+import slopes from "../../../places/levi/anchors/slopes.json" with { type: "json" };
 import vehicles from "../../../places/levi/anchors/vehicles.json" with { type: "json" };
 
 export interface AnchorFile {
@@ -5,7 +6,7 @@ export interface AnchorFile {
   points?: Record<string, [number, number]>;
 }
 
-export const anchorFiles: Record<string, AnchorFile> = { vehicles };
+export const anchorFiles: Record<string, AnchorFile> = { slopes, vehicles };
 
 const features = new Map<string, string>();
 const points = new Map<string, { x: number; z: number }>();

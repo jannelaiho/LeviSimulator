@@ -56,6 +56,8 @@ const LOW_CASH = 40;
 const hh = (m: number) =>
   `${String(Math.floor((((m % 1440) + 1440) % 1440) / 60)).padStart(2, "0")}:${String(Math.floor(((m % 60) + 60) % 60)).padStart(2, "0")}`;
 
+const walking = (s: SimState) => s.player.mode === "walk" && !s.player.bench;
+
 export class ThingsGlue {
   readonly machines: MachineSpot[] = [];
   readonly boards: Board[] = [];
@@ -426,9 +428,13 @@ export class ThingsGlue {
   }
 
   private registerActions(): void {
-    const o = this.o;
-    const walking = (s: SimState) => s.player.mode === "walk" && !s.player.bench;
+    this.registerMachineActions();
+    this.registerBoardAction();
+    this.registerYardActions();
+    this.registerFeedAction();
+  }
 
+  private registerMachineActions(): void {
     registerAction({
       id: "things:atm",
       priority: PRIORITY.door + 12,
@@ -467,7 +473,10 @@ export class ThingsGlue {
         else this.openVend(m);
       },
     });
+  }
 
+  private registerBoardAction(): void {
+    const o = this.o;
     registerAction({
       id: "things:board",
       priority: PRIORITY.door - 15,
@@ -491,7 +500,10 @@ export class ThingsGlue {
         }
       },
     });
+  }
 
+  private registerYardActions(): void {
+    const o = this.o;
     const near = (s: SimState, names: readonly string[], r = 1.2) => {
       const p = s.player;
       const q = placedNear(p.x, p.z, r + 1.3, names);
@@ -621,6 +633,9 @@ export class ThingsGlue {
       },
       0.6,
     );
+  }
+
+  private registerFeedAction(): void {
     registerAction({
       id: "things:feed",
       priority: PRIORITY.door - 10,

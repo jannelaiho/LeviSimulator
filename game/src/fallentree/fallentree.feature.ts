@@ -275,7 +275,7 @@ export class FallenTree {
 }
 
 export default defineFeature("fallenTree", {
-  after: ["events", "net"],
+  after: ["events", "net", "quests"],
   mount(ctx) {
     const events = ctx.get("events");
     const net = ctx.get("net");

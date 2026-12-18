@@ -15,3 +15,4 @@
 #  - Keep the pattern as narrow as the check: an entry for a whole test hides new failures in it.
 
 
+spots #905 software ^(in the entrance zone: the lift is offered|E there boards the lift)

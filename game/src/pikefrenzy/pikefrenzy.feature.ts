@@ -35,7 +35,7 @@ export default defineFeature(
       const worldClock = ctx.get("worldClock");
       const pf = new PikeFrenzy();
       const target = { x: 0, z: 0, label: "Giant pike frenzy", icon: "🐟" };
-      let ice: import("../minigames/iceFishing").IceFishing | null = null;
+      let ice: import("../../../places/levi/content/minigames/iceFishing").IceFishing | null = null;
       let alerted = 0;
       let gone = false;
       let nowT = 0;

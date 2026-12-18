@@ -53,14 +53,14 @@ const MAX_TIPS = 3;
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 
 const CSS = `
-.gd-hero{padding:8px 10px;background:#232a33;color:#f2f4f6;display:flex;flex-direction:column;gap:2px}
+.gd-hero{padding:10px 12px;background:linear-gradient(160deg,#313b47,#1f252d);border-radius:12px;box-shadow:0 1px 2px rgba(35,42,51,.18);color:#f2f4f6;display:flex;flex-direction:column;gap:2px}
 .gd-hero b{font:600 18px/1 var(--f-display)}
 .gd-hero small{font-size:11px;opacity:.8}
-.gd-tk{flex:none;width:12px;height:12px;box-sizing:border-box;border:2px solid currentColor;opacity:.55;position:relative}
+.gd-tk{flex:none;width:12px;height:12px;box-sizing:border-box;border:2px solid currentColor;border-radius:4px;opacity:.55;position:relative}
 .gd-tk.on{opacity:1;background:currentColor}
 .gd-tk.on::after{content:"";position:absolute;left:2px;top:-1px;width:3px;height:6px;border:solid #f2f4f6;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .gd-tk.na{border-style:dotted}
-.gd-open{font:600 10px/1 var(--f-display);padding:2px 4px 1px;border:1.5px solid currentColor;white-space:nowrap}
+.gd-open{font:600 10px/1 var(--f-display);padding:2px 6px 1px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
 .gd-open.no{opacity:.5}
 .gd-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;font-size:12.5px}
 .gd-dl dt{font:600 11px/1.5 var(--f-display);opacity:.65}

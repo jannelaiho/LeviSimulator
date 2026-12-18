@@ -12,11 +12,11 @@ export interface DailyUiHost {
 }
 
 const CSS = `
-.dl{display:flex;flex-direction:column;border:2px solid #232a33;margin-bottom:8px}
-.dl-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:6px 8px 5px;background:#232a33;color:#f2f4f6}
+.dl{display:flex;flex-direction:column;border:1px solid rgba(35,42,51,.09);border-radius:12px;overflow:hidden;background:#fff;margin-bottom:8px}
+.dl-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:9px 12px;background:linear-gradient(160deg,#313b47,#1f252d);color:#f2f4f6}
 .dl-h b{font:600 17px/1 var(--f-display);color:#fff}
 .dl-h span{font:600 11.5px/1.2 var(--f-display);text-align:right;font-variant-numeric:tabular-nums}
-.dl-c{display:flex;gap:8px;padding:6px 6px 7px 6px;border-top:1px solid rgba(35,42,51,.2)}
+.dl-c{display:flex;gap:8px;padding:8px 10px;border-top:1px solid rgba(35,42,51,.09)}
 .dl-c .m{flex:none;width:22px;text-align:center;font:600 18px/1.1 var(--f-display);color:#8a6100}
 .dl-c .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .dl-c .t em{font:600 10.5px/1 var(--f-display);font-style:normal;opacity:.6}
@@ -28,7 +28,7 @@ const CSS = `
 .dl-c.bonus{background:rgba(35,42,51,.05)}
 .dl-f{padding:6px 8px;border-top:1px solid rgba(35,42,51,.2);font-size:12px;line-height:1.35}
 .dl-f.all{background:#2e5a2e;color:#ffffff}
-.dl-bar{height:6px;background:rgba(35,42,51,.18);position:relative;overflow:hidden}
+.dl-bar{height:6px;border-radius:3px;background:rgba(35,42,51,.14);position:relative;overflow:hidden}
 .dl-bar i{position:absolute;left:0;top:0;bottom:0;background:#b8860b}
 `;
 

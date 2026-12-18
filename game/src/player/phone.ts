@@ -38,7 +38,7 @@ type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "
 
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
-  border-radius:28px;padding:10px 10px 18px;background:#0c0e11;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.4);
+  border-radius:28px;padding:10px 10px 18px;--pr:12px;--pline:rgba(35,42,51,.09);background:#0c0e11;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.4);
   font:500 13px/1.35 var(--f-body);color:#232a33;pointer-events:auto;z-index:30}
 .ph.show{display:flex}
 /* bigger phone off touch phones: Phone.fit() sets zoom, width and height inline; .short = a squatter phone on low windows (home grid in 4 columns) */
@@ -46,11 +46,11 @@ const CSS = `
 .ph.short .ph-home.many .ph-app b{white-space:normal}
 .ph-top{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 8px;font:600 13px/1 var(--f-display);color:var(--muted)}
 .ph-top .brand{color:var(--paper)}
-.ph-scr{flex:1;min-height:0;background:#f2f4f6;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
-.ph-head{display:flex;align-items:center;gap:8px;padding:12px 12px 9px;background:#fff;color:#232a33;border-bottom:1px solid rgba(35,42,51,.1);font:600 16px/1 var(--f-display);}
-.ph-head button{all:unset;cursor:pointer;padding:4px 8px;border-radius:6px;background:rgba(35,42,51,.08);color:#232a33;font:500 13px/1 var(--f-display)}
+.ph-scr{flex:1;min-height:0;background:#eef1f4;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.ph-head{display:flex;align-items:center;gap:8px;padding:12px 12px 9px;background:#fff;color:#232a33;border-bottom:1px solid var(--pline);font:600 17px/1 var(--f-display);letter-spacing:-.005em}
+.ph-head button{all:unset;cursor:pointer;padding:5px 10px;border-radius:999px;background:rgba(35,42,51,.08);color:#232a33;font:500 13px/1 var(--f-display)}
 .ph-head button:focus-visible{outline:2px solid var(--sign)}
-.ph-body{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
+.ph-body{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
 .ph-foot{padding:6px 12px 8px;font:600 11px/1.3 var(--f-display);color:#646d79;text-align:center}
 .ph-home{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 12px}
 .ph-home.many{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 4px;padding:8px 6px} /* more than 6 apps: three columns, smaller tiles (achv) tighter: four rows + the footer fit the 560 px phone */
@@ -64,7 +64,7 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
    lost (later wins) and the icons stayed 48 px, so on a 269 px phone screen the 4th row was cut; 9-12 apps now fit */
 @media (max-height:640px){.ph-home.many{padding:6px}.ph-home.many .ph-app{padding:4px 1px;gap:3px}.ph-home.many .ph-app small{display:none}.ph-home.many .ph-app b{font-size:12px;white-space:nowrap}.ph-home.many .ph-app i{width:36px;height:36px;font-size:24px;padding-top:4px}}
 .ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;text-align:center}
-.ph-app:hover,.ph-app:focus-visible{background:rgba(35,42,51,.08);border-radius:12px}
+.ph-app:hover,.ph-app:focus-visible{background:rgba(255,255,255,.85);border-radius:16px;box-shadow:0 1px 3px rgba(35,42,51,.12)}
 .ph-app i{font-style:normal;width:56px;height:56px;display:grid;place-items:center;color:#fff;font:600 36px/1 var(--f-display);padding-top:5px;box-sizing:border-box}
 .ph-app i::after{content:attr(data-l)}
 /* SVG icon tiles (src/player/phoneIcons.ts): no letter, no padding; small in the app header */
@@ -78,24 +78,24 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph-k{position:absolute;top:26px;left:6px;min-width:14px;padding:2px 3px;border-radius:4px;background:rgba(35,42,51,.1);color:#4a5360;font:600 10px/1 var(--f-display);text-align:center;box-sizing:border-box}
 .ph .ph-home .ph-app{position:relative}
 .ph-app small{font:500 10.5px/1.25 var(--f-body);opacity:.75;text-wrap:balance}
-.ph-card{padding:8px 10px;border-radius:8px;background:#fff;border:1px solid rgba(35,42,51,.1);line-height:1.35}
-.ph-card.hi{background:#232a33;color:#f2f4f6;border-color:#232a33}
-.ph-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:8px;padding:6px 6px;border-bottom:1px solid rgba(35,42,51,.1)}
+.ph-card{padding:9px 11px;border-radius:var(--pr);background:#fff;border:1px solid var(--pline);line-height:1.35}
+.ph-card.hi{background:linear-gradient(160deg,#313b47,#1f252d);border-radius:12px;box-shadow:0 1px 2px rgba(35,42,51,.18);color:#f2f4f6;border-color:transparent}
+.ph-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 8px;border-radius:10px;border-bottom:1px solid var(--pline)}
 .ph-row:hover,.ph-row:focus-visible{background:rgba(35,42,51,.07)}
 .ph-row[disabled]{opacity:.4;cursor:default}
 .ph-row>span:first-child:empty{display:none}
 .ph-row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ph-row .m{opacity:.75;font-size:11.5px;white-space:nowrap}
 .ph-row .ar{display:inline-block;width:16px;text-align:center;font-weight:800}
-.ph-sec{font:600 12px/1 var(--f-display);opacity:.6;margin-top:6px}
+.ph-sec{font:600 12px/1 var(--f-display);color:#5d6672;margin:8px 2px 0}
 .ph-in{display:flex;gap:6px}
-.ph-in input{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:6px;border:1px solid rgba(35,42,51,.3);background:#f8f9fa;color:#232a33;outline:none}
+.ph-in input{flex:1;min-width:0;font:inherit;padding:8px 11px;border-radius:10px;border:1px solid rgba(35,42,51,.2);background:#fff;color:#232a33;outline:none}
 .ph-in input::placeholder{color:#6b7480}
-.ph-btn{all:unset;cursor:pointer;padding:8px 12px;border-radius:6px;background:#232a33;color:#f2f4f6;font:500 14px/1 var(--f-display);text-align:center}
+.ph-btn{all:unset;cursor:pointer;padding:10px 14px;border-radius:10px;background:#232a33;color:#f2f4f6;font:500 14px/1 var(--f-display);text-align:center}
 .ph-btn:focus-visible,.ph-btn:hover{background:#3a434f}
-.ph-btn.alt{background:none;color:#232a33;box-shadow:inset 0 0 0 1px rgba(35,42,51,.35)}
+.ph-btn.alt{background:none;color:#232a33;box-shadow:inset 0 0 0 1px rgba(35,42,51,.25);background:#fff}
 .ph-log{display:flex;flex-direction:column;gap:3px;font-size:12px}
-.ph-log div{padding:4px 8px;background:rgba(35,42,51,.1);word-wrap:break-word}
+.ph-log div{padding:5px 10px;border-radius:10px;background:#fff;border:1px solid var(--pline);word-wrap:break-word}
 .ph-log div.sys{background:none;opacity:.65;font-style:italic;padding:1px 4px}
 .ph-sf{position:absolute;inset:0;display:none;pointer-events:none;z-index:29}
 .ph-sf.show{display:block}

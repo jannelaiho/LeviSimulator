@@ -46,15 +46,15 @@ const CSS = `
 .fg-tabs{margin-left:auto;display:flex;gap:4px}
 .ph-head .fg-tabs button.on{background:var(--sign)}
 .fg-list{display:flex;flex-direction:column;gap:12px}
-.fg-post{display:flex;flex-direction:column;gap:4px}
+.fg-post{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:#fff;border:1px solid rgba(35,42,51,.09)}
 .fg-ph{display:flex;align-items:center;gap:6px;font-size:12.5px}
-.fg-ph i{width:12px;height:12px;flex:none;box-shadow:0 0 0 1px #232a33}
+.fg-ph i{width:14px;height:14px;flex:none;border-radius:50%;box-shadow:0 0 0 1px rgba(35,42,51,.3)}
 .fg-ph b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fg-ph .m{opacity:.7;font-size:11px;white-space:nowrap}
 .fg-post button{all:unset;cursor:pointer}
 .fg-post button:focus-visible{outline:2px solid #232a33}
 .fg-post .fg-more{padding:0 6px;font:700 16px/1 var(--f-body)}
-.fg-img{position:relative;width:100%;aspect-ratio:1;background:#aab493;box-shadow:inset 0 0 0 1px rgba(35,42,51,.35)}
+.fg-img{position:relative;width:100%;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#aab493}
 .fg-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .fg-img img:not([src]){visibility:hidden}
 .fg-cap{word-wrap:break-word;font-size:13px}
@@ -65,9 +65,9 @@ const CSS = `
 .fg-like.on svg{fill:#c0202c;stroke:#c0202c}
 .fg-menu{display:none;gap:6px}
 .fg-menu.show{display:flex}
-.fg-menu button{padding:5px 8px 3px;background:#232a33;color:#f2f4f6;font:600 12px/1 var(--f-display);}
+.fg-menu button{padding:6px 10px;border-radius:8px;background:#232a33;color:#f2f4f6;font:600 12px/1 var(--f-display);}
 .fg-gone{font-size:11.5px;opacity:.65;font-style:italic;padding:2px 0}
-.fg-pill{position:sticky;top:0;z-index:2;align-self:center;display:none;padding:6px 12px 4px;background:#c0202c;color:#fff;font:600 12px/1 var(--f-display);cursor:pointer;box-shadow:0 2px 6px #0004}
+.fg-pill{position:sticky;top:0;z-index:2;align-self:center;display:none;padding:7px 14px;border-radius:999px;background:#c0202c;color:#fff;font:600 12px/1 var(--f-display);cursor:pointer;box-shadow:0 2px 6px #0004}
 .fg-pill.show{display:block}
 .fg-end{font-size:11px;opacity:.6;text-align:center;padding:6px 0 10px}
 .fg-sheet .fg-tagrow:empty{display:none}
@@ -76,23 +76,23 @@ const CSS = `
 .fg-post .fg-cmt{display:inline-flex;align-items:center;gap:5px;padding:4px 6px 2px 2px}
 .fg-cmt svg{width:18px;height:18px;fill:none;stroke:#232a33;stroke-width:2}
 .fg-cmt.on svg{fill:#232a33}
-.fg-cmts{display:none;flex-direction:column;gap:5px;padding:4px 0 2px;border-top:1px solid rgba(35,42,51,.25)}
+.fg-cmts{display:none;flex-direction:column;gap:5px;padding:4px 0 2px;border-top:1px solid rgba(35,42,51,.09)}
 .fg-cmts.show{display:flex}
 .fg-c{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;line-height:1.3}
-.fg-c i{width:9px;height:9px;flex:none;margin-top:3px;box-shadow:0 0 0 1px #232a33}
+.fg-c i{width:10px;height:10px;flex:none;margin-top:3px;border-radius:50%;box-shadow:0 0 0 1px rgba(35,42,51,.3)}
 .fg-c .t{flex:1;min-width:0;word-wrap:break-word}
 .fg-c .t b{margin-right:5px}
 .fg-c .m{opacity:.6;font-size:11px;white-space:nowrap}
 .fg-c .fg-cx{padding:0 4px;font:700 13px/1 var(--f-body);opacity:.7}
-.fg-c .fg-cx.sure{opacity:1;padding:2px 6px 0;background:#232a33;color:#f2f4f6;font:600 11px/1 var(--f-display);}
+.fg-c .fg-cx.sure{opacity:1;padding:3px 8px;border-radius:6px;background:#232a33;color:#f2f4f6;font:600 11px/1 var(--f-display);}
 .fg-cnone{font-size:11.5px;opacity:.65;font-style:italic}
 .fg-cin{display:flex;gap:6px;align-items:center}
-.fg-cin input{flex:1;min-width:0;font:inherit;font-size:13px;padding:5px 6px;border:0;border-radius:0;border-bottom:2px solid #232a33;background:rgba(35,42,51,.08);color:#232a33;outline:none}
-.fg-post .fg-cin button{padding:5px 8px 3px;background:#232a33;color:#f2f4f6;font:600 12px/1 var(--f-display);}
+.fg-cin input{flex:1;min-width:0;font:inherit;font-size:13px;padding:7px 10px;border:1px solid rgba(35,42,51,.2);border-radius:10px;background:#f6f8fa;color:#232a33;outline:none}
+.fg-post .fg-cin button{padding:7px 12px;border-radius:10px;background:#232a33;color:#f2f4f6;font:600 12px/1 var(--f-display);}
 .fg-post .fg-cin button[disabled]{opacity:.5;cursor:default}
 .fg-cst{font-size:11.5px;color:#c0202c;min-height:0}
 .fg-cst:empty{display:none}
-.ph-head .fg-tabs button[data-t=cam]{box-shadow:inset 0 0 0 2px currentColor} /* the camera, one obvious tap from the feed */
+.ph-head .fg-tabs button[data-t=cam]{box-shadow:inset 0 0 0 1.5px currentColor} /* the camera, one obvious tap from the feed */
 `;
 
 const BUBBLE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10.5H10l-4.5 4v-4H4z"/></svg>`;

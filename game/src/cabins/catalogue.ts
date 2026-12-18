@@ -1,3 +1,4 @@
+import { featureAnchor } from "../place/anchors";
 import { day, toast } from "../sim/state";
 import type { SimState } from "../sim/types";
 
@@ -10,10 +11,10 @@ export interface CabinDef {
 
 /** Log cabins a short walk from the hotel; append, never renumber or reuse an id. */
 export const CABINS: readonly CabinDef[] = [
-  { id: "cabin1", name: "Kelo cabin", building: "b392940310" },
-  { id: "cabin2", name: "Riekko cabin", building: "b392940309" },
-  { id: "cabin3", name: "Kataja cabin", building: "b392940306" },
-  { id: "cabin4", name: "Pikku-Levi cabin", building: "b392980090" },
+  { id: "cabin1", name: "Kelo cabin", building: featureAnchor("cabin.kelo") },
+  { id: "cabin2", name: "Riekko cabin", building: featureAnchor("cabin.riekko") },
+  { id: "cabin3", name: "Kataja cabin", building: featureAnchor("cabin.kataja") },
+  { id: "cabin4", name: "Pikku-Levi cabin", building: featureAnchor("cabin.pikkuLevi") },
 ];
 
 /** Euros for a rent of RENT_NIGHTS nights */

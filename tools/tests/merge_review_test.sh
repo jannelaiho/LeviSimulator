@@ -69,11 +69,9 @@ export STATE_COUNT="$tmp/state-count" OPEN_CHECKS=30
 echo 0 >"$STATE_COUNT"
 
 check_gate() {
-  # 1 means the gate passed and the squash merge itself was attempted, which the mock refuses unless allowed.
+  # REACHED=true means the gate passed and the squash merge itself was attempted, which the mock refuses unless allowed.
   local expected=$1 reached=false
-  [[ $expected -eq 1 ]] && { expected=3; reached=true; }
-  [[ $expected -eq 2 && ${RACE:-} != stuck ]] && expected=3
-  [[ $expected -eq 20 ]] && expected=2
+  [[ ${REACHED:-false} == true ]] && reached=true
   shift
   local status=0
   (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree" --reviewed-sha "$sha" --checks-passed --confirm "$@") >"$tmp/output" 2>&1 || status=$?
@@ -89,18 +87,18 @@ check_gate() {
   fi
 }
 
-check_gate 2
-check_gate 2 --same-account-agent-review
-REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 1 --same-account-agent-review
+check_gate 3
+check_gate 3 --same-account-agent-review
+REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' REACHED=true check_gate 3 --same-account-agent-review
 REVIEW_BODY='**Verdict:** no blocking findings
-**Independent agent review:** a separate agent.' check_gate 1 --same-account-agent-review
-check_gate 2 --same-account-agent-review
+**Independent agent review:** a separate agent.' REACHED=true check_gate 3 --same-account-agent-review
+check_gate 3 --same-account-agent-review
 grep -Fq 'lacks the "Independent agent review: <who>" line' "$tmp/output"
-REVIEW_BODY='Verdict: blocking findings' check_gate 2
+REVIEW_BODY='Verdict: blocking findings' check_gate 3
 grep -Fq 'post a delta review on the head' "$tmp/output"
-ASSOCIATION=NONE REVIEWER=outsider REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 2 --same-account-agent-review
-REVIEWER=other check_gate 1
-COMMIT_AUTHOR='' REVIEWER=other check_gate 2
+ASSOCIATION=NONE REVIEWER=outsider REVIEW_BODY='Verdict: no blocking findings. Independent agent review: verified separately.' check_gate 3 --same-account-agent-review
+REVIEWER=other REACHED=true check_gate 3
+COMMIT_AUTHOR='' REVIEWER=other check_gate 3
 mkdir "$tmp/worktree/subdir"
 if (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree/subdir" --reviewed-sha "$sha" --checks-passed --confirm) >"$tmp/output" 2>&1; then
   printf '%s\n' 'FAIL merge accepted a subdirectory instead of a worktree root' >&2
@@ -111,7 +109,7 @@ grep -Fq -- '--worktree must be a worktree root' "$tmp/output"
 export ALLOW_PUSH=true REVIEWER=other STATE_COUNT="$tmp/state-count" PUSH_MARKER="$tmp/pushed"
 echo 0 >"$STATE_COUNT"
 export OPEN_CHECKS=30
-check_gate 20
+check_gate 2
 grep -Fq -- 'did not mark the PR merged within 30 checks' "$tmp/output"
 [[ -d "$tmp/worktree" ]] || { echo 'FAIL timeout removed the worktree' >&2; exit 1; }
 

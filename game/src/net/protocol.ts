@@ -68,8 +68,11 @@ import { place } from "../place/index.ts";
 export const PROTO = 1;
 /** the 8th element of a hello: this connection only watches (src/webcams). An older server ignores it and shows a player with no state. */
 export const HELLO_WATCH = 1;
+/** added to a watcher's nick on its chat lines, so the players know a webcam viewer is talking */
 export const WATCH_MARK = " 📷";
+/** a webcam id as src/webcams/cams.ts names them */
 export const validCamId = (v: unknown): string | null => (typeof v === "string" && /^[a-z][a-zA-Z]{0,15}$/.test(v) ? v : null);
+/** min ms between outfit updates ("o") */
 export const LOOK_MIN_MS = 1500;
 export const DEFAULT_ROOM = place.defaultRoom;
 export const ROOM_CAP = 40;
@@ -78,6 +81,7 @@ export const CHAT_MAX = 200;
 export const CHAT_HISTORY = 30;
 export const NICK_MIN = 2;
 export const NICK_MAX = 16;
+/** Server batch period (ms). */
 export const BATCH_MS = 100;
 
 /** Player modes on the wire (index). Unknown sim modes map to 0. */
@@ -151,16 +155,22 @@ export const FX_DROPS = 2;
 export const FX_ROBBERY = 4;
 /** the server relays a webcam watcher's chat (an older one drops it) */
 export const FX_WATCH_CHAT = 8;
+/** the server relays NPC poses ("l" / "L"): a client sends them only to a server that announced this, which relays them only to clients that did */
 export const FX_NPCS = 16;
 /** the server takes the larger "l" (NPC_ENTRIES_MAX entries in up to NPC_MSG_MAX bytes) and the van kind; an older one strikes them */
 export const FX_CROWD = 32;
+/** the client understands group phone calls ("invite" / "join"); the server announces it too, and only invites players who have it */
 export const FX_GROUPCALL = 64;
 /** the server takes the bear kind in "l" (needs FX_NPCS); an older one clamps the kind to a take entry, so a client sends bears only after the server announced this bit */
 export const FX_BEARS = 128;
+/** the server takes flags bit 30 (EMOTE_EXT_BIT); a client sends it only after the server announced this */
 export const FX_EMOTE_EXT = 256;
 /** the server takes the skier kind in "l" (needs FX_NPCS and FX_CROWD); an older one clamps the kind, so a client sends skiers only after the server announced this bit */
 export const FX_SKIERS = 512;
-export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS | FX_EMOTE_EXT | FX_SKIERS;
+/** the server takes the animal kind in "l" (needs FX_NPCS and FX_CROWD); a client sends forest animals only after the server announced this bit */
+export const FX_ANIMALS = 1024;
+export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS | FX_EMOTE_EXT | FX_SKIERS | FX_ANIMALS;
+/** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
 export const LOOT_EXT_SHIFT = 25;
@@ -174,6 +184,7 @@ export const WEAPON_FULL_MAX = 14 + LOOT_N;
  * -> baguette.
  */
 export const LOOT_ALIAS: readonly number[] = [1, 3, 5, 4, 7, 9, 8, 8, 7, 8];
+/** Wire-safe index for a full weapon index (found weapons -> their look-alike; 0 if unknown). */
 export const weaponWire = (full: number): number => (full >= 0 && full <= WEAPON_MAX ? full : (LOOT_ALIAS[full - WEAPON_MAX - 1] ?? 0));
 export const weaponFull = (wire: number, ext: unknown): number =>
   typeof ext === "number" && Number.isInteger(ext) && ext > WEAPON_MAX && ext <= WEAPON_FULL_MAX && weaponWire(ext) === wire ? ext : wire;
@@ -185,9 +196,11 @@ export function lootFlagsSafe(f: number): number {
 }
 
 export const SWING_KINDS = ["punch", "haymaker", "shove"] as const;
+/** Max attacker-target distance (cm) the server accepts for a hit, generous for lag. */
 export const HIT_RANGE_CM = 700;
 export const HIT_CAR = 3;
 export const HIT_SKI = 4;
+/** A thrown snowball / bottle (weapon index in m[3]); generous range: it flies. */
 export const HIT_THROW = 5;
 export const THROW_RANGE_CM = 3500;
 /** Improvised weapons on the wire: 0 = fists, 1..WEAPON_MAX (src/combat/weapons.ts WEAPON_IDS order). */
@@ -203,6 +216,7 @@ export const THROWN_ITEM_MAX = 31;
 export const THROWN_RANGE_CM = 600;
 export const THROWN_SPEED_CM = 3000;
 export const INDOOR_THROW_RANGE_CM = 1800;
+/** Validate a thrown-thing payload (the array after the tag): [item, x, y, z, vx, vy, vz] ints. Null if malformed. */
 export function validThrown(a: unknown[], from = 0): number[] | null {
   if (a.length - from !== 7) return null;
   const out: number[] = [];
@@ -229,7 +243,9 @@ export function robberyWireAmount(amount: number): number {
   return Math.max(0, Math.min(ROB_MAX, Math.round(amount)));
 }
 
+/** Max distance (cm) for a vehicle hit (the car is big and fast, states are 10 Hz). */
 export const CAR_HIT_RANGE_CM = 900;
+/** "Meet here" pings: max label length, min interval per player, max distance from the sender's state (cm, venue doors / lag). */
 export const PING_LABEL_MAX = 40;
 export const PING_MIN_MS = 20_000;
 export const PING_RANGE_CM = 30_000;
@@ -246,6 +262,7 @@ export type QuestData = (number | string)[];
 export const QUEST_RATE = 3;
 export const QUEST_BURST = 6;
 
+/** Validate a quest message payload (op, questId, data). Null if malformed. */
 export function validQuest(op: unknown, qid: unknown, data: unknown): { op: QuestOp; qid: string; data: QuestData } | null {
   if (typeof op !== "string" || !(QUEST_OPS as readonly string[]).includes(op)) return null;
   if (typeof qid !== "string" || !/^[a-z0-9_]{1,24}$/.test(qid)) return null;
@@ -324,7 +341,7 @@ export interface Welcome {
   room: string;
   cap: number;
   players: { id: number; nick: string; look: WireLook; s: WireState | null }[];
-  // the time (server ms) may be missing in old stored history
+  /** [nick, text, server send time ms]. (chatts) the time may be missing in old stored history: show no stamp then */
   chat: [string, string, number?][];
   parked?: WireParked[];
   t?: number;
@@ -332,6 +349,7 @@ export interface Welcome {
   drops?: import("../drops/proto").WireDrop[];
   dv?: number[];
   ft?: string;
+  /** 1: this hello took back the slot the same page held before its connection dropped (src/net/resume.ts) */
   re?: 1;
 }
 
@@ -349,10 +367,12 @@ export function releaseParked(p: WireParked): WireParked {
   out[8] &= ~PK.taken;
   return out;
 }
+/** Max distance (cm) between the sender's last state and the car (it may have driven on a bit). */
 export const PARK_RANGE_CM = 30_000;
 export const PARK_RATE = 15;
 export const PARK_KEEP = 96;
 
+/** Validate a parked-car payload (the array after the tag). Null if malformed. */
 export function validParked(a: unknown[], from = 0): WireParked | null {
   if (a.length - from !== PARKED_LEN) return null;
   const lim: [number, number][] = [
@@ -427,6 +447,7 @@ const clampInt = (v: unknown, lo: number, hi: number): number => {
   return n < lo ? lo : n > hi ? hi : n;
 };
 
+/** Drop an out-of-range emote id from the flags. */
 const emoteSafe = (f: number): number => ((f & EMOTE_MASK) >>> EMOTE_SHIFT > EMOTE_MAX ? f & ~EMOTE_MASK : f);
 
 /**
@@ -454,6 +475,7 @@ export function xcSafe(mode: number, veh: number, vcol: number): number {
   return vcol;
 }
 
+/** Validate + clamp a state payload (the array after the "s" tag). Null if malformed. */
 export function validState(a: unknown[], from = 0): WireState | null {
   if (a.length - from !== STATE_LEN) return null;
   for (let i = 0; i < STATE_LEN - 1; i++) if (typeof a[from + i] !== "number" || !Number.isFinite(a[from + i])) return null;
@@ -492,6 +514,7 @@ export const MOUNT_TAG_MASK = 0xf00000;
 // vcol tag 0x300000 (bits 20..23 = 0011) is taken by src/heli/wire.ts PAX_TAG: a passenger in someone's helicopter (mode "walk").
 // vcol tag 0x400000 (bits 20..23 = 0100) is taken by src/tow/wire.ts TOW_TAG: a skier holding a snowmobile's tow rope.
 // vcol tag 0x100000 (bits 20..23 = 0001) is taken by src/bus/wire.ts JOIN_TAG: a bus / tour-coach passenger,
+// a lit torch, a sparkler, lying in the snow (mode "walk" / "ski", only when no other code is set). Never bit 23: no
 // carrying one (mode "walk"). Layout in src/sledhill/wire.ts. Like MOUNT_TAG it never sets bit 23: no worker change.
 export const mountToWire = (scale: number, tint: number, buck: boolean, graze: boolean, hop = false): number =>
   MOUNT_TAG | Math.max(0, Math.min(15, Math.round((scale - 0.7) / 0.025))) | ((tint & 7) << 4) | (buck ? 128 : 0) | (graze ? 256 : 0) | (hop ? 512 : 0);
@@ -538,6 +561,7 @@ export interface WireInvite {
   need: number;
 }
 
+/** Validate an invite payload (the array after the "v" / "V…nick" prefix, starting at `from`). Null if malformed. */
 export function validInvite(a: unknown[], from = 1): WireInvite | null {
   if (a.length - from !== 7) return null;
   const [to, act, x, z, interior, label, need] = a.slice(from);
@@ -619,6 +643,7 @@ export function validTours(op: string, data: QuestData, s: WireState | null): bo
  * invited them into it, and only without an invitation (reloaded inside) from a player standing in the room.
  */
 
+/** stroke point (dx, dz metres from the message origin) <-> 3 chars; null if out of range */
 export function peeEncode(dx: number, dz: number): string | null {
   const ix = Math.round(dx * 50) + 256,
     iz = Math.round(dz * 50) + 256;
@@ -680,6 +705,7 @@ export function validConga(op: string, data: QuestData, sender: number, s: WireS
  * Times are each racer's own, from their own GO; the room only checks the shape and who may send what.
  */
 export const RACE_QID = "race";
+/** racers in one race, the host included */
 export const RACE_MAX = 6;
 export const RACE_OPEN_RANGE_CM = 6000;
 export const RACE_MAX_MS = 900_000;
@@ -717,6 +743,7 @@ export function validRace(op: string, data: QuestData, sender: number, s: WireSt
  */
 export const MOLKKY_QID = "molkky";
 export const ICEFISH_QID = "icefish";
+/** a throw or a fish more than this from its sender's last state is refused */
 export const MINIGAME_NEAR_CM = 3000;
 export function validMinigame(qid: string, op: string, data: QuestData, sender: number, s: WireState | null): boolean {
   const n = (i: number, lo: number, hi: number) =>
@@ -774,6 +801,7 @@ export function validBarGame(op: string, data: QuestData, s: WireState | null): 
  * compare interiors).
  */
 export const AVANTO_QID = "avanto";
+/** a climb-out reports at most this many tenths of a second (the cold forces everyone out well before) */
 export const AVANTO_DONE_MAX = 1500;
 export function validAvanto(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
   const n = (i: number, lo: number, hi: number) =>
@@ -807,21 +835,28 @@ export function validAvanto(op: string, data: QuestData, sender: number, s: Wire
  * With FX_BEARS: a bear's flags are its BEAR_STATES code (low 4 bits) and its size in percent from bit 8, as for a moose.
  * With FX_SKIERS: a skier is a piste skier of the sender's crowd, shown like a walker; its flags are the WireState ski
  * flags (hasSkis, board, plough) and it is drawn as a skiing remote player.
+ * With FX_ANIMALS: an animal is a forest animal of the sender's woods. Its flags: species (ANIMAL_KINDS index; 15 is a marker that says only "I send animals") in the low
+ * 4 bits, posture from bit 4 (2 bits), scale in percent from bit 8 (8 bits), height above the ground in decimetres from bit 16.
  */
-export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5, bear: 6, skier: 7 } as const;
-export const NPC_KINDS = 8;
+export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5, bear: 6, skier: 7, animal: 8 } as const;
+export const NPC_KINDS = 9;
+/** the NPC kinds a receiver with these capability bits understands (the room strips the rest from an "L") */
 export const npcKindOk = (fx: number, kind: number): boolean =>
-  kind === NPC_KIND.skier
-    ? !!(fx & FX_CROWD && fx & FX_SKIERS)
-    : kind === NPC_KIND.bear
-      ? !!(fx & FX_CROWD && fx & FX_BEARS)
-      : !!(fx & FX_CROWD) || kind < NPC_KIND.van;
+  kind === NPC_KIND.animal
+    ? !!(fx & FX_CROWD && fx & FX_ANIMALS)
+    : kind === NPC_KIND.skier
+      ? !!(fx & FX_CROWD && fx & FX_SKIERS)
+      : kind === NPC_KIND.bear
+        ? !!(fx & FX_CROWD && fx & FX_BEARS)
+        : !!(fx & FX_CROWD) || kind < NPC_KIND.van;
+/** entries a server without FX_CROWD takes in one "l"; one with it takes NPC_ENTRIES_MAX in up to NPC_MSG_MAX bytes */
 export const NPC_ENTRIES = 4;
 export const NPC_ENTRIES_MAX = 16;
 export const NPC_MSG_MAX = 2560;
 export const NPC_LOOK_LEN = 18;
 export const NPC_RATE = 6;
 export const NPC_RANGE_CM = 15_000;
+/** the server relays an "l" only to players within this of its sender */
 export const NPC_RELAY_CM = 50_000;
 const NPC_HEAD: [number, number][] = [
   [0, 255],
@@ -835,6 +870,7 @@ const NPC_HEAD: [number, number][] = [
 ];
 export const NPC_HEAD_LEN = NPC_HEAD.length;
 
+/** Validate the entries of an "l" message (from index `from`). Null if any is malformed; entries where `near` is false are dropped. */
 export function validNpcEntries(a: unknown[], from: number, near: (x: number, z: number) => boolean): number[][] | null {
   const n = a.length - from;
   if (n < 0 || n > NPC_ENTRIES_MAX) return null;

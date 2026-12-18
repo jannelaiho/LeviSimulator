@@ -153,7 +153,9 @@ export class FrameLoop {
       this.phone.steer(input);
       if (this.brushHeld()) input.brush = true;
       host.tick("beforeStep", this.tickInfo);
+      host.tick("preStep", this.tickInfo);
       step(state, input, commands.splice(0), simWorld, TICK);
+      host.tick("stepped", this.tickInfo);
       host.get("tours").tick(state, TICK);
       host.get("events").step(state, TICK);
       host.get("ride").tick(state, TICK);

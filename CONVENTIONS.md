@@ -77,14 +77,13 @@ The game runs on phones. Code that runs every frame or every tick is held to a s
 
 ## Comments
 
-- A comment says **why**: the constraint, the bug it prevents, the unit, the non-obvious order. It does not
+- **Do not add a comment unless it is absolutely necessary.** Prefer a better name or a smaller function. When one is needed, it says **why**: the constraint, the bug it prevents, the unit, the non-obvious order. It does not
   restate the code, and it does not record history or authorship; git does that.
 - **A lint suppression says why.** `// biome-ignore <rule>: <reason>` on the line above, never a bare one. A
   rule that fights a pattern this code uses on purpose is turned off in `game/biome.json`, not suppressed line by line.
 - **No feature tags.** Older code marks lines with tags such as `(loot)` or `(policefix)`. Do not add new
   ones, and remove them from lines you rewrite.
 - A comment sits on the line above the code, not at the end of a long line. One idea per comment.
-- A module starts with two or three lines saying what it is for and what it deliberately does not do.
 
 ## Naming and layout
 

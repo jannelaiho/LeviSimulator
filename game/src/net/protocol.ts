@@ -121,7 +121,7 @@ export const aiTaxiOnWire = (kind: (typeof VEHICLES)[number], flags: number): bo
 
 export const EMOTE_SHIFT = 20;
 export const EMOTE_MASK = 0xf << EMOTE_SHIFT;
-export const EMOTE_MAX = 15; // 15 = playing a minigame (mölkky, ice fishing; GAME_EMOTE; old servers strip it: plain standing pose); 13 = driving a dog sled, 14 = passenger in a sleigh / on a cargo sled (src/tours/pose.ts; old servers strip them: plain standing pose); 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless); (conga) 11 = in a conga line, 12 = leading one (CONGA_EMOTE / CONGA_HEAD_EMOTE)
+export const EMOTE_MAX = 15; // 15 = playing a minigame (mölkky, ice fishing; GAME_EMOTE; old servers strip it: plain standing pose); 13 = driving a dog sled, 14 = passenger in a sleigh / on a cargo sled (places/levi/content/tours/pose.ts; old servers strip them: plain standing pose); 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless); (conga) 11 = in a conga line, 12 = leading one (CONGA_EMOTE / CONGA_HEAD_EMOTE)
 /**
  * Emote ids above EMOTE_MAX (the four-bit field is full): flags bit 30 means "second page", the id is then 16 plus the
  * field (src/player/emotes.ts emoteFromBits). Sent only to a server that announced FX_EMOTE_EXT; an older one clamps
@@ -590,7 +590,7 @@ export function validHunt(op: string, data: QuestData, s: WireState | null): boo
 }
 
 /**
- * A rider tells the room where the NPCs of their tour are (src/tours/remote.ts), questId "tours":
+ * A rider tells the room where the NPCs of their tour are (places/levi/content/tours/remote.ts), questId "tours":
  *   prog  [10..15, guideS, guideV, tail0S, tail0V, tail1S, tail1V]   snowmobile safari convoy (dm along the loop, cm/s)
  *   prog  [40, sled]                                                 at the lake shore on an aurora hunt
  *   leave [code]                                                     that tour is over

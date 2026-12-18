@@ -24,8 +24,12 @@ const opt = {
   front: false,
   gfx: "",
   do: [],
+  dpr: "",
+  size: "",
+  freeze: false,
+  cam: "",
 };
-const WITH_VALUE = new Set(["at", "flags", "weather", "time", "date", "yaw", "dist", "pitch", "shot", "perf", "settle", "do", "gfx"]);
+const WITH_VALUE = new Set(["at", "flags", "weather", "time", "date", "yaw", "dist", "pitch", "shot", "perf", "settle", "do", "gfx", "dpr", "size", "cam"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -42,7 +46,8 @@ const [base, outDir] = pos;
 if (!base || !outDir) {
   console.error("usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--yaw r] [--dist m] [--pitch r]");
   console.error(
-    "       [--date YYYY-MM-DD] [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--front] [--gfx low|medium|high] [--do js]... [--shot name] [--perf seconds] [--settle frames] [--roots]",
+    "       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--front] [--gfx low|medium|high]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name] [--perf seconds] [--settle frames] [--roots]",
   );
   process.exit(2);
 }
@@ -79,13 +84,22 @@ const stops = opt.at.map(parseStop);
 stops.forEach((s, i) => {
   if (stops.some((o, j) => j !== i && o.label === s.label)) s.label += `_${i + 1}`;
 });
+const SIZE = /^(\d+)x(\d+)$/.exec(opt.size || "");
+if (opt.size && !SIZE) throw new Error("--size is WIDTHxHEIGHT, e.g. 640x360");
+const CAM = opt.cam ? opt.cam.split(",").map(Number) : null;
+if (CAM && (CAM.length !== 6 || CAM.some(Number.isNaN))) throw new Error("--cam is x,y,z,lookX,lookY,lookZ");
+if (CAM && !SOFTWARE) throw new Error("--cam works on software WebGL only: on a GPU the game draws over it");
+if (CAM && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
 const num = (v) => (v === null || v === "" ? null : Number(v));
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 let failed = false;
 try {
+  const view = SIZE ? { width: Number(SIZE[1]), height: Number(SIZE[2]) } : opt.phone ? { width: 844, height: 390 } : { width: 1280, height: 720 };
   const ctx = await browser.newContext(
-    opt.phone ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 } },
+    opt.phone
+      ? { viewport: view, deviceScaleFactor: Number(opt.dpr || 2), isMobile: true, hasTouch: true }
+      : { viewport: view, deviceScaleFactor: Number(opt.dpr || 1) },
   );
   const page = watchErrors(await ctx.newPage());
   // software WebGL keeps the page busy for tens of seconds at a time; Playwright's 30 s click limit then fails at Create
@@ -168,6 +182,21 @@ try {
       rig.snap();
     }, cam);
     for (const code of opt.do) {
+      const wait = /^(wait|frames):(\d+)$/.exec(code);
+      if (wait) {
+        if (wait[1] === "wait") await page.waitForTimeout(Number(wait[2]));
+        else
+          await page.evaluate(
+            (n) =>
+              new Promise((res) => {
+                let i = 0;
+                const f = () => (++i < n ? requestAnimationFrame(f) : res());
+                requestAnimationFrame(f);
+              }),
+            Number(wait[2]),
+          );
+        continue;
+      }
       const r = await page.evaluate(
         async ([c]) => {
           const L = window.__levi;
@@ -201,7 +230,22 @@ try {
       low: opt.low,
       phone: opt.phone,
     };
-    if (opt.shot) {
+    if (opt.shot && opt.freeze) {
+      await page.evaluate((cam) => {
+        const L = window.__levi;
+        if (cam) {
+          L.camera.position.set(cam[0], cam[1], cam[2]);
+          L.camera.lookAt(cam[3], cam[4], cam[5]);
+          L.camera.updateMatrixWorld();
+        }
+        const indoors = !!L.state.interior;
+        window.__e2eDraw = (window.__e2eDraw ?? 0) + 1;
+        window.__gfx.render(indoors ? L.interiors.scene : L.scene, L.camera, !indoors);
+      }, CAM);
+      const file = path.join(outDir, `${opt.shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
+      await page.screenshot({ path: file, timeout: 30000 * SLACK });
+      line.shot = file;
+    } else if (opt.shot) {
       await page.evaluate(
         () =>
           new Promise((res) => {

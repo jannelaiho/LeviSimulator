@@ -33,21 +33,25 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 |---|---|
 | `--at <place or x,z>` | A stop; repeat for more. `square`, `hotel`, `frontslope`, `summit`, `mainroad`, `liftbottom`, or `x,z` in game metres. `@yaw=…,dist=…,pitch=…` after it sets that stop's camera. Default: `square` |
 | `--yaw`, `--dist`, `--pitch` | Camera for every stop. The yaw is the player's: forward is `(-sin yaw, -cos yaw)`, and the camera sits behind. Default yaw 0 |
-| `--date YYYY-MM-DD` | Day of the year, for the season and the sun (`?date=`; also `MM-DD`) |
+| `--date YYYY-MM-DD[THH:MM]` | Day of the year, for the season and the sun (`?date=`; also `MM-DD`). The optional `THH:MM` is the Helsinki wall-clock time on that date for the date parser (default 12:00); the game-world time of day is the separate `--time` |
 | `--time HH:MM` | World time of day. Offline (no Worker) it is set directly instead of waiting for the shared clock |
 | `--weather clear\|snow\|overcast` | Forces snow and cloud |
+| `--size WxH` | Viewport in CSS pixels (default 1280x720, phone 844x390). A small viewport makes a normal or high graphics picture cheap on software WebGL |
+| `--dpr n` | Device pixel ratio (default 1, phone 2). `--size 640x360 --dpr 2` gives a readable 1280x720 HUD picture. Under `run.sh` the harness sets it with `E2E_SCALE` instead |
+| `--freeze` | Renders the picture synchronously right after the last `--do` step, before the game's next frame. For effects shorter than a software frame (about a second). Software WebGL |
+| `--cam x,y,z,lx,ly,lz` | With `--freeze`: puts the camera there and looks at the second point, in the world or the room being shown. The only way to frame inside a venue, where `@yaw/dist/pitch` are ignored |
 | `--low` | Low graphics (`&lowgfx=1`) |
 | `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |
 | `--flags=a,b` | Adds `?flags=`. It works on a dev server only; a frozen build needs `VITE_FLAGS=a npx vite build` |
 | `--front` | Camera in front of the avatar (also `@front=1` on one stop) |
-| `--do <js>` | Repeatable. An expression with `L` = `window.__levi`, run at each stop before the picture: emote, spawn an NPC at a distance, teleport, open an app. A returned value is printed under `do` |
+| `--do <js>` | Repeatable, run in order; `wait:<ms>` waits real time and `frames:<n>` waits that many animation frames. An expression with `L` = `window.__levi`, run at each stop before the picture: emote, spawn an NPC at a distance, teleport, open an app. A returned value is printed under `do` |
 | `--shot <name>` | Saves `<out dir>/<name>.png`, or `<name>-<stop>.png` with several stops |
 | `--perf <seconds>` | Measures drawn frames at each stop |
 | `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30) |
 
 On software WebGL (cloud containers) it draws only the frames a picture needs (about a minute a stop); `--perf` and
-`--roots` need every frame and are slow there. Don't write a `run.sh --one` script just to get past the character
-creator: look.mjs does it. Needs a built `dist` served on a free port (`wrangler dev`, or `npx vite preview --port <free port>`).
+`--roots` need every frame and are slow there. Normal or `--gfx high` pictures: use `--size 640x360` (or smaller), one `--at` stop and `--freeze` or a small `--settle`; a normal run on the fell takes minutes and a lot of memory in the cloud, so try low first. Don't write a `run.sh --one` script just to get past the character
+creator: look.mjs does it. Needs a built `dist` served on a free port. For a quick offline look: `sh tests/e2e/look-serve.sh [port]` from `game/` builds into a private temp directory, serves it with `vite preview` and prints the URL; stop it by its process id. A second serve never clashes with another because each has its own directory and port.
 
 ## Output
 
@@ -71,9 +75,10 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 | `L.setup.remote(4, 0, "Testi")` | A fake second player `dist` m ahead and `side` m across; `clearRemotes()` removes them |
 | `L.setup.bear(30)`, `L.setup.moose(30)` | A bear or moose that far away (forest only; a reason string if nothing fits) |
 | `await L.setup.interior("v12", "bar")` | Walks through a venue's door and stands on its first interaction point of that kind (bar, bed, stage, …), so E starts the action; without the kind it just goes inside. Venue ids are in `L.world.features.venues` |
+| `L.setup.ski()` | Gives skis and puts them on (`ski(false)` takes them off); only from walking |
 | `L.setup.vehicle("car", 0)` | Climb into a car, van, taxi, pickup, snowmobile, kicksled or snowcat that far ahead |
 
-Example: `--do "L.setup.remote(4); L.setup.vehicle('car')"`.
+Example: `--do "L.setup.remote(4); L.setup.vehicle('car')"`. A frame of a short effect: `--do "L.setup.ski()" --do wait:300 --freeze --shot fx`.
 
 ## Reading it
 

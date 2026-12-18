@@ -23,7 +23,7 @@
 export const ICE_SLALOM_ENABLED: boolean = true;
 
 /** Snowfall, wind, cloud and temperature follow the real weather at Levi, fetched through the Worker (src/weather/live.feature.ts). */
-export const LIVE_WEATHER_ENABLED: boolean = false;
+export const LIVE_WEATHER_ENABLED: boolean = true;
 
 /** Other players see mölkky throws and ice-fishing catches, and can take a seat in a friend's mölkky game (src/minigames/share.feature.ts). */
 export const MINIGAME_SHARE_ENABLED: boolean = true;

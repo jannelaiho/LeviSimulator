@@ -19,7 +19,7 @@ from place import PLACE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "game" / "public" / "world"
+OUT = ROOT / "game" / "public" / PLACE["world"]
 HALF = PLACE["area"]["playSize"] / 2
 
 # Short lift names as printed on the official 2026-27 piste map (refs come from OSM `ref`).

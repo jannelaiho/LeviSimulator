@@ -19,7 +19,7 @@ from place import PLACE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "game" / "public" / "world"
+OUT = ROOT / "game" / "public" / PLACE["world"]
 
 RAW_SIZE = E1 - E0           # 6400 m: area of the raw NLS download
 SIZE = PLACE["area"]["playSize"]

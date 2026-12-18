@@ -8,11 +8,13 @@ const fail = (m) => {
 // changing these values changes saves, rooms and rebuilt world data
 if (p.id !== "levi") fail("id");
 if (p.timeZone !== "Europe/Helsinki") fail("time zone");
+if (p.world !== "world") fail("world folder: Levi keeps /world/");
 if (p.defaultRoom !== "sirkka-1") fail("default room");
 const a = p.area;
 if (a.e0 !== 405800 || a.e1 !== 412200 || a.n0 !== 7517800 || a.n1 !== 7524200) fail("area");
 if (a.playSize !== 5400 || a.heightGrid !== 1025) fail("play size or height grid");
 if (p.climate.longitude !== 24.8 || p.climate.zoneMeridian !== 30) fail("solar longitude or zone meridian");
+if (p.climate.snow !== true) fail("Levi has a snow climate");
 if (p.core.x !== -1450 || p.core.z !== -1800) fail("village core");
 if (/["<>]/.test(p.timeZone)) fail("time zone is injected into the stats page");
 new Intl.DateTimeFormat("en-GB", { timeZone: p.timeZone });

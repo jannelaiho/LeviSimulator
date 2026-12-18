@@ -7,7 +7,7 @@ import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoint
 import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadCols, quadN, windowKit } from "./buildingTrim";
-import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, buildRoof } from "./roofs";
+import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, SNOW_SHADE, buildRoof } from "./roofs";
 import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
@@ -31,6 +31,18 @@ const GLASS_LIT = new THREE.Color("#e0a868");
 const _lo = new THREE.Color(),
   _hi = new THREE.Color();
 const FLOOR_RAISE = 0.45;
+
+function snowPillow(w: number, d: number, h: number, x: number, y: number, z: number): { geo: THREE.BufferGeometry; color: THREE.Color }[] {
+  const foot = h * 0.4;
+  const cap = new THREE.CylinderGeometry(0.7, 1, h - foot, 4, 1)
+    .rotateY(Math.PI / 4)
+    .scale(w / Math.SQRT2, 1, d / Math.SQRT2)
+    .translate(x, y + foot + (h - foot) / 2, z);
+  return [
+    { geo: box(w + 0.04, foot, d + 0.04, x, y + foot / 2, z), color: SNOW_SHADE },
+    { geo: cap, color: SNOW },
+  ];
+}
 
 function gradQuad(B: MeshBuilder, a: number[], b: number[], c: number[], d: number[], lo: THREE.Color, hi: THREE.Color, n: number[]): void {
   quadCols(B, a, b, c, d, lo, lo, hi, hi, n);
@@ -198,7 +210,7 @@ function protos() {
     chimney: new Proto([
       { geo: box(0.7, 1, 0.7, 0, 0.5, 0), color: c("#5a4a42") },
       { geo: box(0.84, 0.14, 0.84, 0, 1.0, 0), color: c("#3b3330") },
-      { geo: box(0.8, 0.16, 0.8, 0, 1.12, 0), color: SNOW },
+      ...snowPillow(0.8, 0.8, 0.2, 0, 1.0, 0),
     ]),
     door: (leaf: THREE.Color) =>
       new Proto([
@@ -208,19 +220,19 @@ function protos() {
       ]),
     porch: new Proto([
       { geo: box(2.4, 0.3, 1.7, 0, 0.0, 0.85), color: c("#4a3626") },
-      { geo: box(2.42, 0.1, 1.72, 0, 0.19, 0.85), color: SNOW },
+      ...snowPillow(2.42, 1.72, 0.18, 0, 0.15, 0.85),
       { geo: box(2.0, 0.18, 0.4, 0, -0.05, 1.9), color: c("#4a3626") },
     ]),
     canopy: new Proto([
       { geo: box(2.8, 0.14, 1.8, 0, 2.75, 0.9), color: c("#3a2a1e") },
-      { geo: box(2.9, 0.26, 1.9, 0, 2.95, 0.92), color: SNOW },
+      ...snowPillow(2.9, 1.9, 0.4, 0, 2.82, 0.92),
       { geo: cyl(0.07, 0.07, 2.75, 6, -1.25, 1.37, 1.65), color: c("#3a2a1e") },
       { geo: cyl(0.07, 0.07, 2.75, 6, 1.25, 1.37, 1.65), color: c("#3a2a1e") },
     ]),
     balcony: (rail: THREE.Color) =>
       new Proto([
         { geo: box(2.5, 0.14, 1.3, 0, 0, 0.65), color: c("#8a8580") },
-        { geo: box(2.4, 0.1, 1.2, 0, 0.12, 0.62), color: SNOW },
+        ...snowPillow(2.4, 1.2, 0.16, 0, 0.07, 0.62),
         { geo: box(2.5, 0.12, 0.04, 0, 0.5, 1.28), color: rail },
         ...[-1.22, 1.22].map((x) => ({ geo: box(0.06, 1.0, 1.3, x, 0.5, 0.65), color: rail })),
         { geo: box(2.56, 0.1, 0.12, 0, 1.0, 1.28), color: SNOW },

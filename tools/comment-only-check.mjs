@@ -15,15 +15,23 @@ if (!dir || !base || !head) {
   console.error("usage: comment-only-check.mjs REPO_DIR BASE_REF HEAD_REF");
   process.exit(2);
 }
-// latin1 keeps every byte as one character, so a changed byte inside a non-UTF-8 string still shows.
-const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "latin1", maxBuffer: 1 << 28 });
+const gitBytes = (...args) => execFileSync("git", ["-C", dir, ...args], { maxBuffer: 1 << 28 });
+const git = (...args) => gitBytes(...args).toString("latin1");
+// A file that is not valid UTF-8 is refused: another decoding could hide code in a comment (U+2028 ends a // comment).
+const utf8 = new TextDecoder("utf-8", { fatal: true });
 const esbuild = createRequire(new URL("../game/package.json", import.meta.url))("esbuild");
 
 // A comment that changes what the build, the linter or the type checker does is not just a comment.
 const DIRECTIVE = /^[+-].*(@ts-|biome-ignore|eslint-|@vite-ignore|#__PURE__|@__PURE__|@__NO_SIDE_EFFECTS__|@jsx|\/\/\/\s*<|#!|# *(type|noqa|pylint|fmt)|-\*-)/;
 
 function normalized(src, file) {
-  return esbuild.transformSync(src, { loader: file.endsWith(".ts") ? "ts" : "js", legalComments: "none", minify: true, target: "esnext" }).code;
+  return esbuild.transformSync(src, {
+    loader: file.endsWith(".ts") ? "ts" : "js",
+    legalComments: "none",
+    minifyWhitespace: true,
+    minifySyntax: true,
+    target: "esnext",
+  }).code;
 }
 
 const PY = `
@@ -61,13 +69,13 @@ try {
       bad++;
       continue;
     }
-    const a = git("show", `${base}:${file}`);
-    const b = git("show", `${head}:${file}`);
     let same = false;
     try {
+      const a = utf8.decode(gitBytes("show", `${base}:${file}`));
+      const b = utf8.decode(gitBytes("show", `${head}:${file}`));
       if (file.endsWith(".py")) {
-        writeFileSync(path.join(tmp, "a.py"), a, "latin1");
-        writeFileSync(path.join(tmp, "b.py"), b, "latin1");
+        writeFileSync(path.join(tmp, "a.py"), a);
+        writeFileSync(path.join(tmp, "b.py"), b);
         execFileSync("python3", ["-I", "-c", PY, path.join(tmp, "a.py"), path.join(tmp, "b.py")], { stdio: "ignore" });
         same = true;
       } else {

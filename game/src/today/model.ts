@@ -58,7 +58,8 @@ export function nextHappening(plan: readonly Happening[], now: number): TodayHap
       h.kind === "flight" ||
       h.kind === "lost" ||
       h.kind === "stranded" ||
-      h.kind === "wedding"
+      h.kind === "wedding" ||
+      h.kind === "drone"
     )
       continue;
     const live = h.start <= now;

@@ -160,23 +160,47 @@ export function reindeerLeg(low = false): THREE.BufferGeometry {
     { geo: cyl(0.045, 0.065, 0.1, 6, 0, -0.93, 0), color: C("#2a1d14") },
   ]);
 }
-function sleigh(): THREE.BufferGeometry {
+export function sleigh(): THREE.BufferGeometry {
   const red = C("#b3121b"),
+    deep = C("#8c0d15"),
     gold = C("#d9a441"),
-    wood = C("#5b3a22");
-  return protoGeo([
-    { geo: box(1.2, 0.5, 2.0).translate(0, 0.55, 0), color: red },
-    { geo: box(1.2, 0.7, 0.2).translate(0, 0.9, 0.95), color: red },
-    { geo: box(1.22, 0.08, 2.02).translate(0, 0.82, 0), color: gold },
+    wood = C("#5b3a22"),
+    sack = C("#7a5a3a");
+  const parts: Part[] = [
+    { geo: box(1.16, 0.4, 2.0).translate(0, 0.56, 0), color: red },
+    { geo: box(1.2, 0.06, 2.02).translate(0, 0.35, 0), color: deep },
+    { geo: box(1.16, 0.06, 0.6).translate(0, 0.35, 1.3), color: deep },
+    { geo: box(1.2, 0.8, 0.2).translate(0, 0.98, 0.95), color: red },
     { geo: box(1.0, 0.15, 0.7).translate(0, 0.85, 0.3), color: C("#2a2a6a") },
-    { geo: box(0.08, 0.08, 2.6).translate(-0.55, 0.12, -0.1), color: gold },
-    { geo: box(0.08, 0.08, 2.6).translate(0.55, 0.12, -0.1), color: gold },
-    { geo: box(0.06, 0.35, 0.06).translate(-0.55, 0.3, 0.6), color: wood },
-    { geo: box(0.06, 0.35, 0.06).translate(0.55, 0.3, 0.6), color: wood },
-    { geo: box(0.06, 0.35, 0.06).translate(-0.55, 0.3, -0.6), color: wood },
-    { geo: box(0.06, 0.35, 0.06).translate(0.55, 0.3, -0.6), color: wood },
     { geo: box(0.04, 0.04, 1.6).translate(0, 0.7, -1.7), color: wood },
-  ]);
+    { geo: box(1.26, 0.07, 0.22).translate(0, 1.4, 0.95), color: gold },
+    { geo: box(0.07, 0.07, 2.02).translate(-0.6, 0.78, 0), color: gold },
+    { geo: box(0.07, 0.07, 2.02).translate(0.6, 0.78, 0), color: gold },
+    { geo: fullBlob(0.27, 1, 1.15, 1, 0.05, 0.72, 1.28, 9), color: sack },
+    { geo: box(0.28, 0.24, 0.28).translate(-0.4, 0.5, 1.3), color: C("#2e7d4f") },
+    { geo: box(0.22, 0.2, 0.22).translate(0.42, 0.48, 1.28), color: C("#c9a227") },
+    { geo: sphere(0.07, 6, 4, -0.52, 1.08, -0.98), color: C("#ffe9a8") },
+    { geo: box(0.1, 0.05, 0.1).translate(-0.52, 1.0, -0.98), color: wood },
+  ];
+  const runner: [number, number][] = [
+    [1.5, 0.14],
+    [1.15, 0.1],
+    [0.55, 0.1],
+    [-0.1, 0.1],
+    [-0.75, 0.1],
+    [-1.15, 0.14],
+    [-1.4, 0.3],
+    [-1.42, 0.52],
+  ];
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < runner.length - 1; i++)
+      parts.push({ geo: fullTaper([sx * 0.55, runner[i][1], runner[i][0]], [sx * 0.55, runner[i + 1][1], runner[i + 1][0]], 0.045, 0.04, 5), color: gold });
+    parts.push({ geo: sphere(0.065, 6, 5, sx * 0.55, 0.55, -1.42), color: gold });
+    for (const z of [-0.65, 0.15, 0.85]) parts.push({ geo: box(0.06, 0.34, 0.06).translate(sx * 0.55, 0.3, z), color: wood });
+    parts.push({ geo: fullTaper([sx * 0.5, 0.74, -0.95], [sx * 0.52, 1.0, -1.05], 0.05, 0.04, 5), color: red });
+    parts.push({ geo: fullTaper([sx * 0.52, 1.0, -1.05], [sx * 0.3, 1.04, -1.12], 0.04, 0.035, 5), color: gold });
+  }
+  return protoGeo(parts);
 }
 function bus(): THREE.BufferGeometry {
   const lit = C("#ffe2a8"),

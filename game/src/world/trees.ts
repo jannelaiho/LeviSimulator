@@ -483,7 +483,6 @@ function vnoise(x: number, z: number, scale: number, seed: number): number {
   return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
 }
 
-/** Rasterise everything trees must avoid (pistes, roads, buildings, lifts, props) into a mask. */
 function avoidMask(f: WorldFeatures, half: number, res: number, circles: number[], blurred?: { data: Uint8ClampedArray | null }): Uint8ClampedArray {
   const c = document.createElement("canvas");
   c.width = c.height = res;
@@ -587,7 +586,6 @@ export class Forest {
   private geos: THREE.BufferGeometry[][] = [];
   private hdGeos: THREE.BufferGeometry[][] | null = null;
   private lodMeshes: { m: THREE.InstancedMesh; t: TreeType; lod: 0 | 1 }[] = [];
-  /** Normalised forest density 0..1 at a point. */
   densityAt: (x: number, z: number) => number = () => 0;
   isBlocked: (x: number, z: number) => boolean = () => false;
 
@@ -960,7 +958,6 @@ export class Forest {
         this.big.push(bc);
       }
     for (const o of this.group.children) o.matrixAutoUpdate = false;
-    // snow-loaded near trees on the High tier only (nothing is built unless it is on)
     this.applyHd();
     quality.onChange(() => this.applyHd());
     this.group.userData.hdTrees = (on?: boolean) => this.applyHd(on);

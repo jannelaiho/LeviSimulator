@@ -36,7 +36,6 @@ export default defineFeature("webcams", {
       if (!ctx.playing()) cams.open();
     });
     ctx.onWorldLive(() => cams.active);
-    // a camera's link (/cam/<id>) opens the game straight on that camera, once the world is running
     let linked = camFromPath(location.pathname);
     ctx.onFrame("afterVehicles", (f) => {
       if (linked && !ctx.playing()) {

@@ -10,7 +10,6 @@ import type { CabinCard } from "./phoneModel";
 export interface CabinsAppHost {
   cards: () => CabinCard[];
   money: () => number;
-  /** the deal, with the toast and the save; true when it went through */
   rent: (id: string) => boolean;
   buy: (id: string) => boolean;
 }
@@ -39,9 +38,7 @@ let cssDone = false;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export function cabinsPhoneApp(host: CabinsAppHost) {
-  /** the Buy button waiting for its second tap */
   let sure: string | null = null;
-  /** what the body shows now, so a refresh with nothing new draws nothing */
   let shown = "";
   return {
     name: "Cabins",

@@ -31,7 +31,6 @@ export interface SledWire {
   color: number;
   spinRate: number;
   lean: number;
-  /** the driver's player id when on a tow rope, else -1 */
   towedBy: number;
 }
 

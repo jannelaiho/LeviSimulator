@@ -11,7 +11,6 @@ export interface CabinDef {
   /** stable: saves refer to it */
   id: string;
   name: string;
-  /** the existing building (an OpenStreetMap way) the cabin is */
   building: string;
 }
 
@@ -38,7 +37,6 @@ export interface DecorDef {
   price: number;
 }
 
-/** Ordered by price so the menu reads from small treats to the big piece. */
 export const DECOR: readonly DecorDef[] = [
   { id: "plant", name: "Potted spruce", price: 25 },
   { id: "rug", name: "Rag rug", price: 40 },
@@ -54,12 +52,9 @@ export const DECOR: readonly DecorDef[] = [
 
 export interface CabinState {
   v: 1;
-  /** a rented cabin and the sim minute its key is handed back */
   rent?: { id: string; until: number };
   owned: string[];
-  /** decorations bought */
   decor: DecorId[];
-  /** bought decorations put away, so not shown */
   away: DecorId[];
   /** names this character's own room in each cabin (ROOM_TOKEN), so other key holders of the same cabin are elsewhere */
   room?: string;
@@ -99,7 +94,6 @@ export function cleanCabins(s: SimState): CabinState {
   return c;
 }
 
-/** The token in a cabin room id: short, and only characters the wire allows in an interior id. */
 export const ROOM_TOKEN = /^[a-z0-9]{6}$/;
 
 /** This character's room token, made on first use; random, since nothing else names a character across devices. */
@@ -122,7 +116,6 @@ export const rents = (s: SimState, id: string): boolean => {
   return !!r && r.id === id && s.time < r.until;
 };
 export const hasKey = (s: SimState, id: string): boolean => owns(s, id) || rents(s, id);
-/** Any cabin this player can go into: decorations are bought for it. */
 export const hasAnyKey = (s: SimState): boolean => CABINS.some((c) => hasKey(s, c.id));
 
 /** The sim minute a rent made now ends: noon after the last night. */
@@ -162,7 +155,6 @@ export function buyDecor(s: SimState, id: string): CabinDeal {
   return { ok: true };
 }
 
-/** Puts a bought decoration away, or back out. False when it was never bought. */
 export function toggleDecor(s: SimState, id: string): boolean {
   const c = cabinOf(s);
   if (!isDecor(id) || !c.decor.includes(id)) return false;
@@ -172,13 +164,11 @@ export function toggleDecor(s: SimState, id: string): boolean {
   return true;
 }
 
-/** The decorations that stand in the cabin now. */
 export const shownDecor = (s: SimState): DecorId[] => {
   const c = cabinOf(s);
   return c.decor.filter((d) => !c.away.includes(d));
 };
 
-/** When a rent ends, in words for the menu. */
 export function rentLeftText(s: SimState): string | null {
   const r = cabinOf(s).rent;
   if (!r || s.time >= r.until) return null;
@@ -186,7 +176,6 @@ export function rentLeftText(s: SimState): string | null {
   return d === day(s) ? "until noon today" : d === day(s) + 1 ? "until noon tomorrow" : `until noon on day ${d}`;
 }
 
-/** Hands a rented key back once its time is up. Returns the cabin's name when it did, for one line to the player. */
 export function checkOut(s: SimState): string | null {
   // read without cabinOf: this runs every tick, and a save that never touched a cabin stays without the field
   const c = (s as WithCabins).cabins;

@@ -17,7 +17,6 @@ const AIR_GONE_M = 2;
 /** how quickly the drawn tilt follows the wire, per second */
 const TILT_K = 6;
 
-/** a remote helicopter where it was last drawn: the model's origin (skids), heading and whether it stands on them */
 export interface HeliPose {
   readonly x: number;
   readonly y: number;
@@ -35,7 +34,6 @@ interface Shown {
   rpm: number;
   pitch: number;
   roll: number;
-  /** the skids' height over the ground at the last pose sent */
   air: number;
   /** where it was last seen and how fast it moves, m/s, for the sound */
   x: number;
@@ -62,7 +60,6 @@ export class RemoteHelis {
     return this.shown.size;
   }
 
-  /** the helicopter `id` flies or left parked, as last drawn; null when none is shown */
   pose(id: number): HeliPose | null {
     return this.shown.get(id) ?? null;
   }
@@ -119,7 +116,6 @@ export class RemoteHelis {
     g.rotation.set(s.pitch, yaw, -s.roll, "YXZ");
   }
 
-  /** after the remote players were posed: spins the rotors and takes away the helicopters nobody flies */
   frame(camera: THREE.Camera, dt: number): void {
     camera.getWorldPosition(_cam);
     for (const [id, s] of this.shown) {
@@ -129,7 +125,6 @@ export class RemoteHelis {
           this.drop(id, s);
           continue;
         }
-        // parked: on its skids, level, wherever the last pose left it
         const g = s.heli.group;
         if (s.air > 0.3) {
           g.position.y -= s.air;
@@ -145,7 +140,6 @@ export class RemoteHelis {
     this.frameNo++;
   }
 
-  /** the rotor heard from where the helicopter is; a parked one just winds down */
   private sound(s: Shown, dt: number): void {
     const e = rotorEngine();
     if (!e || s.rpm <= 0.01) {

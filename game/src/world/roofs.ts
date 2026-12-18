@@ -728,7 +728,6 @@ export function buildRoof(roofB: Builder, wallsB: Builder, pts: Pt[], y: number,
     let shape: End = "gable";
     const squareish = len / (b1 - b0) < 1.35;
     if (st.shape === "hipped" || st.shape === "pyramidal" || (st.shape === "gabled" && squareish && halfW > 10)) shape = "hip";
-    // a secondary wing never rises above the main ridge
     if (ri > 0 && mainRidge) rise = Math.min(rise, mainRidge - y - 0.3);
     if (rise < 0.4) rise = 0.4;
     const ends: [End, End] = [e0Internal ? "open" : shape, e1Internal ? "open" : shape];

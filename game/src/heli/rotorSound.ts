@@ -41,7 +41,6 @@ export class RotorVoice {
       this.nodes.push(s);
       return s;
     };
-    // thump: brown noise, its level cut at the blade rate
     this.thump = e.gain(0, this.out);
     this.chopLfo = c.createOscillator();
     this.chopLfo.type = "sine";
@@ -49,10 +48,8 @@ export class RotorVoice {
     this.chopLfo.connect(this.chopDepth);
     this.nodes.push(this.chopLfo);
     loop(e.brown).connect(e.filter("lowpass", 240, 0.8, this.thump));
-    // air rush
     this.hiss = e.gain(0, this.out);
     loop(e.white).connect(e.filter("bandpass", 1800, 0.6, this.hiss));
-    // turbine
     this.whine = e.gain(0, this.out);
     this.whineOsc = c.createOscillator();
     this.whineOsc.type = "sawtooth";
@@ -61,7 +58,6 @@ export class RotorVoice {
     for (const n of this.nodes) n.start();
   }
 
-  /** `pos` places a positional voice; `quiet` mutes it (paused game) */
   set(rpm: number, speed: number, climb: number, quiet: boolean, pos?: { x: number; y: number; z: number }, level = 1): void {
     const t = this.e.ctx.currentTime;
     const l = rotorLevels(rpm, speed, climb, this.lv);
@@ -93,17 +89,14 @@ export class RotorVoice {
   }
 }
 
-/** an engine to play on, or null while the audio hasn't started (title screen, blocked autoplay) */
 export function rotorEngine(): Engine | null {
   const e = audio.e;
   return e && e.ctx.state === "running" ? e : null;
 }
 
-/** a flat (not positional) rotor for the helicopter the player is in or beside; call every frame, free it on dispose */
 export class FlatRotor {
   private voice: RotorVoice | null = null;
 
-  /** `level` 0..1 fades a helicopter the player has walked away from */
   update(rpm: number, speed: number, climb: number, paused: boolean, level = 1): void {
     const e = rotorEngine();
     if (!e || rpm <= 0.01) {

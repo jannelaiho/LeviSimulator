@@ -512,7 +512,6 @@ export class InteriorLife {
   private readonly frusS = new THREE.Sphere();
   pLook: Look = playerLook();
   pBare = false;
-  /** a webcam watcher stands in the room unseen */
   pHidden = false;
   pPlungeAt: { x: number; z: number } | null = null;
   pOverlay: ((p: Pose) => void) | null = null;
@@ -531,10 +530,8 @@ export class InteriorLife {
   }
   private tmp = newPose();
   readonly seatsTaken = new Set<number>();
-  /** players in this venue (local + remotes on the wire) and the seats they sit on: reserveSeats() */
   players = 1;
   readonly playerSeats = new Set<number>();
-  /** NPCs that made room for a player this visit (they don't come back until you re-enter) */
   private readonly evicted = new Set<Npc>();
   bandPlaying = false;
 

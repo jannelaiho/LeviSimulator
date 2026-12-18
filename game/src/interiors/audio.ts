@@ -43,7 +43,6 @@ export class InteriorAudio {
     return this.styleId;
   }
 
-  /** 0..1, 1 right on a kick. */
   beat(): number {
     return audio.musicBeat();
   }

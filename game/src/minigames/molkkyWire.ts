@@ -191,14 +191,12 @@ export class MolkkyFollow {
     return null;
   }
 
-  /** forget a game whose host has gone quiet; true when one was dropped */
   expire(now: number): boolean {
     if (!this.game || now - this.game.heard < GAME_LOST_S) return false;
     this.game = null;
     return true;
   }
 
-  /** the seat this player has in the followed game, or -1 */
   mySeat(): number {
     const g = this.game;
     const i = g ? g.friends.indexOf(this.selfId()) : -1;

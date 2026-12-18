@@ -21,17 +21,12 @@ export interface BarCtx {
   life: InteriorLife;
   scene: THREE.Scene;
   layout(s: SimState): InteriorLayout | null;
-  /** tells other players in the room what happens here; null while nobody is listening */
   share?(): BarShare | null;
 }
 
-/** What the games report for the other players in the room (the net side is in barShare.feature.ts). */
 export interface BarShare {
-  /** a dart landed at (u, v) metres from the bull */
   dart(u: number, v: number): void;
-  /** the darts came off the board */
   clear(): void;
-  /** a game ended: see barWire.ts for a and b */
   result(game: number, a: number, b: number): void;
 }
 
@@ -51,7 +46,6 @@ import type { BarGamesCore } from "./barGamesCore";
  * games into their own chunk. Until it arrives nothing is offered and nothing is busy.
  */
 export class BarGames {
-  /** set by the sharing feature */
   share: BarShare | null = null;
   private core: BarGamesCore | null = null;
   private load: Promise<void> | null = null;
@@ -94,7 +88,6 @@ export class BarGames {
     });
   }
 
-  /** Starts fetching the games, or returns the fetch already under way. A failed fetch is tried again. */
   loadGames(): Promise<void> {
     this.load ??= import("./barGamesCore").then(
       (m) => {

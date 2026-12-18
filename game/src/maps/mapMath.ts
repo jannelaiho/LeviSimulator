@@ -4,11 +4,9 @@
  * distance text. No DOM and no canvas here, so `tests/maps-unit.mjs` can run it in Node.
  */
 
-/** A north-up view: world point (cx, cz) at the centre of a w × h CSS-pixel viewport, mpp metres per pixel. */
 export interface MapView {
   cx: number;
   cz: number;
-  /** metres per CSS pixel */
   mpp: number;
   w: number;
   h: number;
@@ -47,7 +45,6 @@ export function clampView(v: MapView, half: number): void {
   v.cz = hh >= half || mz <= 0 ? 0 : Math.max(-mz, Math.min(mz, v.cz));
 }
 
-/** The mpp that fits the whole world (size metres) into the viewport. */
 export const fitMpp = (size: number, w: number, h: number): number => size / Math.max(1, Math.min(w, h));
 
 export interface EdgeOut {
@@ -130,7 +127,6 @@ export class LabelBoxes {
   }
 }
 
-/** Index of the tile band to draw a view of `mpp` (metres per device pixel) from: the coarsest that is still sharp. */
 export function pickBand(bands: readonly number[], devMpp: number): number {
   let best = 0;
   for (let i = 0; i < bands.length; i++) if (bands[i] <= devMpp * 1.3) best = i;
@@ -148,7 +144,6 @@ export function mapNight(hour: number, sunHalf = 0, noon = 12): boolean {
   return Math.min(d, 24 - d) > Math.max(3.25, sunHalf + 0.8);
 }
 
-/** A short wait as m:ss, rounded up (seconds, for the teleport's recharge on the map card). */
 export function waitText(sec: number): string {
   const t = Math.max(0, Math.ceil(sec));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;

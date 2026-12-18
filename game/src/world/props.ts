@@ -531,7 +531,6 @@ function poleProto(h: number, r = 0.04, color = C("#8a9098")): Proto {
   return new Proto([{ geo: cyl(r, r * 1.2, h, 6, 0, h / 2, 0), color }]);
 }
 
-// Drooping fans break up the cone silhouette. Snow sits on the upper side of each fan.
 function winterSpruce(seed: number): Proto {
   const random = rng(seed);
   const parts: Part[] = [{ geo: cyl(0.09, 0.16, 4.8, 7, 0, 2.2, 0), color: C("#483327") }];
@@ -756,7 +755,6 @@ interface KnockRec extends Knockable {
 export class Props {
   readonly group = new ParkingGroup();
   readonly counts: PropStats = {};
-  /** Circles the forest must keep clear of (x, z, r triples). */
   readonly avoid: number[] = [];
   readonly parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[] = [];
   readonly sprays: number[] = [];
@@ -2163,7 +2161,6 @@ export class Props {
           const off = road.width / 2 + 2.7;
           const cx = x + nx * off,
             cz = z + nz * off;
-          // the whole car footprint must be clear
           let ok = !this.occ.hit(cx, cz, 1.4) && !this.q.pisteAt(cx, cz) && !this.q.onXc(cx, cz, 3);
           for (const [a, b] of [
             [-1.05, -2.3],

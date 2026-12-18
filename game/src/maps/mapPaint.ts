@@ -82,7 +82,6 @@ export function setMapNight(night: boolean): void {
 
 export const FONT = '"DIN Condensed", "DIN Alternate", "Bahnschrift Condensed", "Bahnschrift", "Roboto Condensed", "Arial Narrow", sans-serif';
 
-/** Icon colour by kind; the glyph is white unless noted in drawPlaceIcon. */
 export const PLACE_COLOR: Record<PlaceKind, string> = {
   home: "#ff8a78",
   bar: "#8e3fbf",
@@ -552,7 +551,6 @@ export function drawMe(c: CanvasRenderingContext2D, x: number, y: number, yaw: n
   c.restore();
 }
 
-/** The tracked target: a pin in its colour with a pulsing ring (t = seconds, for the pulse). */
 export function drawTarget(c: CanvasRenderingContext2D, x: number, y: number, color: string, r: number, t: number): void {
   const p = (t * 1.2) % 1;
   c.beginPath();

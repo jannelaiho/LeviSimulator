@@ -30,10 +30,8 @@ const WHITE = new THREE.Color(1, 1, 1);
 const GLASS_LIT = new THREE.Color("#e0a868");
 const _lo = new THREE.Color(),
   _hi = new THREE.Color();
-/** (sloped ground) ground floor above the uphill terrain, metres (plinth + floor structure). */
 const FLOOR_RAISE = 0.45;
 
-/** a quad shaded from `lo` along its a-b edge to `hi` along its c-d edge */
 function gradQuad(B: MeshBuilder, a: number[], b: number[], c: number[], d: number[], lo: THREE.Color, hi: THREE.Color, n: number[]): void {
   quadCols(B, a, b, c, d, lo, lo, hi, hi, n);
 }
@@ -83,7 +81,6 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
   e.fillRect(0, 0, size, size);
 
   const lit: boolean[] = new Array(ATLAS * ATLAS).fill(false);
-  // glass rectangles per cell in metres from the cell's bottom-left corner: [x0, x1, y0, y1, ...]
   const rects: number[][] = Array.from({ length: ATLAS * ATLAS }, () => []);
   const m = CELL_M / px;
   for (let cy = 0; cy < ATLAS; cy++)

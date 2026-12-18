@@ -11,15 +11,12 @@ export interface CabinCard {
   id: string;
   name: string;
   status: CabinStatus;
-  /** one line under the name: when the rent ends, or what the cabin costs */
   line: string;
   /** metres to the door's building from the player, and one of eight arrows for the way (north up) */
   dist: number;
   arrow: string;
-  /** null when a tap on that button would do nothing: already held */
   rent: { price: number; label: string } | null;
   buy: { price: number } | null;
-  /** the wallet falls short */
   rentShort: boolean;
   buyShort: boolean;
 }
@@ -53,7 +50,6 @@ export function cabinCards(s: SimState, at: (id: string) => { x: number; z: numb
       line: owned ? "Yours" : rented ? `Rented ${rentLeftText(s) ?? ""}`.trim() : `€${RENT_PRICE} for ${RENT_NIGHTS} nights · €${BUY_PRICE} to keep`,
       dist: Math.round(Math.hypot(pos.x - s.player.x, pos.z - s.player.z)),
       arrow: arrowTo(s.player.x, s.player.z, pos.x, pos.z),
-      // a new rent hands the running one back, so the label says so
       rent: hasKey(s, c.id) ? null : { price: RENT_PRICE, label: other ? `Rent instead of ${other}` : `Rent ${RENT_NIGHTS} nights` },
       buy: owned ? null : { price: BUY_PRICE },
       rentShort: !hasKey(s, c.id) && money < RENT_PRICE,

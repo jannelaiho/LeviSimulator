@@ -25,7 +25,6 @@ export const TILT_STEP = 0.05;
 export const HELI_LANDED = 1 << 11;
 export const HELI_BEAT = 1 << 12;
 export const PAX_TAG = 0x300000;
-/** seats behind the pilot */
 export const PAX_SEATS = 3;
 
 export interface HeliWire {

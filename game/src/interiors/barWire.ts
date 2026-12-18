@@ -25,7 +25,6 @@ export function boardMm(m: number): number {
   return Math.max(-BOARD_LIMIT_MM, Math.min(BOARD_LIMIT_MM, Math.round(m * 1000)));
 }
 
-/** the speech bubble for a result, or null when the message does not describe one */
 export function resultLine(game: unknown, a: unknown, b: unknown): string | null {
   if (typeof a !== "number" || typeof b !== "number") return null;
   if (game === GAME_DARTS) {

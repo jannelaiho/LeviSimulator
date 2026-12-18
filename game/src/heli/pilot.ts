@@ -46,7 +46,6 @@ export interface Flight {
   pitch: number;
   /** right side down is positive */
   roll: number;
-  /** rotor speed 0..1 */
   rpm: number;
   landed: boolean;
 }
@@ -60,9 +59,7 @@ export interface Stick {
 
 export interface Probes {
   heightAt(x: number, z: number): number;
-  /** true when the body at x, z with its skids at y would be inside something solid */
   blocked(x: number, y: number, z: number): boolean;
-  /** metres from the centre of the world to its edge */
   edge: number;
 }
 
@@ -92,7 +89,6 @@ export function stepFlight(f: Flight, stick: Stick, p: Probes, dt: number, engin
   if (f.y - ground0 >= CEILING) lift = Math.min(lift, 0);
 
   if (f.landed) {
-    // skids on the snow: it sits until the pilot climbs
     const k = ease(SKID_K, dt);
     f.vx -= f.vx * k;
     f.vz -= f.vz * k;

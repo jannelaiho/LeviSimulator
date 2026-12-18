@@ -1064,7 +1064,6 @@ export class Yards {
     return Math.floor(z / 16) * 100003 + Math.floor(x / 16);
   }
 
-  /** Is (x, z) (radius rr) in front of any door (the path to it must stay clear)? */
   private blocksDoor(x: number, z: number, rr: number): boolean {
     const cx = Math.floor(x / 16),
       cz = Math.floor(z / 16);

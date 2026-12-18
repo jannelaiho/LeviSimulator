@@ -7,12 +7,10 @@ import { CABINS, DECOR, ROOM_TOKEN, type DecorId } from "./catalogue";
 
 /** Quest-relay id for decoration messages between a host and their guests (see net/protocol.ts). */
 export const CABIN_QID = "cabin";
-/** The social activity a cabin invitation is sent as. */
 export const CABIN_ACT = "cabin";
 /** Rooms whose host decorations are remembered; a few friends' cabins in one session at most. */
 const DECOR_KEEP = 16;
 
-/** A key holder's own room in a cabin, so two players who hold the same cabin are not in one room. */
 export const roomId = (cabin: string, token: string): string => `${cabin}:${token}`;
 
 /** The cabin a room id is in, or null. Allocation-free: prompt code calls it every frame. */
@@ -24,7 +22,6 @@ export function cabinOfRoom(id: string): string | null {
   return null;
 }
 
-/** Splits a host room id into its cabin and token; null for a plain cabin id or anything malformed. */
 export function parseRoom(id: unknown): { cabin: string; token: string } | null {
   if (typeof id !== "string") return null;
   const i = id.indexOf(":");
@@ -49,18 +46,15 @@ export function decorFromMask(mask: number): DecorId[] {
 }
 
 export interface Pass {
-  /** the inviting player's connection id */
   host: number;
   nick: string;
   room: string;
   cabin: string;
 }
 
-/** Who invited this player into which cabin, and the decorations their rooms were last laid out with. */
 export class Guests {
   readonly passes: Pass[] = [];
   private readonly decor = new Map<string, number>();
-  /** told of each room no pass leads to any more, so its laid-out copy can go */
   onDrop: ((room: string) => void) | null = null;
 
   private drop(i: number): void {
@@ -77,7 +71,6 @@ export class Guests {
     return false;
   }
 
-  /** An invitation into a host's room. False when the room id is not a host room. */
   invited(host: number, nick: string, room: string): boolean {
     const r = parseRoom(room);
     if (!r) return false;
@@ -88,7 +81,6 @@ export class Guests {
     return true;
   }
 
-  /** The host took their invitation back. */
   withdrawn(host: number): void {
     for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host) this.drop(i);
   }
@@ -102,7 +94,6 @@ export class Guests {
     return null;
   }
 
-  /** Drops the passes of hosts who left. */
   prune(online: (id: number) => boolean): void {
     for (let i = this.passes.length - 1; i >= 0; i--) if (!online(this.passes[i].host)) this.drop(i);
   }
@@ -123,7 +114,6 @@ export class Guests {
     return true;
   }
 
-  /** The decorations a room of someone else's is laid out with; none until its host has said. */
   decorOf(room: string): DecorId[] {
     return decorFromMask(this.decor.get(room) ?? 0);
   }

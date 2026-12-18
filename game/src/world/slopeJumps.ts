@@ -14,7 +14,6 @@ interface Jump {
   L: number;
   H: number;
   W: number;
-  /** a mega jump: table and landing hill past the lip (megaJumps.ts) */
   K?: number;
   LD?: number;
   /** metres past the lip the flights reach, kept clear (a plain kicker's is 50) */
@@ -50,7 +49,6 @@ export class SlopeJumps {
     this.group.name = "slope-jumps";
     const lifts = f.lifts.map((l) => l.points);
     for (const m of megas) this.jumps.push({ ...m });
-    /** inside a mega jump's ramp, flight or landing, with `pad` metres to spare */
     const inMega = (x: number, z: number, pad: number) => {
       for (const m of megas) {
         const rx = x - m.x,
@@ -280,7 +278,6 @@ export class SlopeJumps {
   }
 }
 
-/** How far (m) from its lip point a jump's shape reaches, for the grid and `near`. */
 function reach(j: Jump): number {
   return Math.max(j.L, (j.K ?? 0) + (j.LD ?? 0)) + j.W;
 }

@@ -119,7 +119,6 @@ export default defineFeature(
           caught: (x, z, sp, kg) => send("done", ICEFISH_QID, [Math.round(x * 100), Math.round(z * 100), FISH_ORDER.indexOf(sp), Math.round(kg * 1000)]),
         };
 
-        /** a message to the game this player hosts: a join, a friend's throw, a friend leaving */
         const toMyGame = (id: number, nick: string, op: string, data: unknown[]): void => {
           if (!molkky.hosting) return;
           const seat = 3 + molkky.seatsNow().friends.indexOf(id);
@@ -185,7 +184,6 @@ export default defineFeature(
             ice.remoteCatch(x, z, FISH_ORDER[sp], g / 1000, net.remotes.map.get(id)?.cur?.yaw ?? 0);
         };
 
-        /** the game E would join: someone else's at the pitch, with a seat free, that we can pay into */
         const joinable = (s: SimState): HeardGame | null => {
           const g = follow.game;
           const p = s.player;

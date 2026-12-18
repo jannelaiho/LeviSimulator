@@ -44,7 +44,6 @@ export interface Airport {
   rides: Ride[];
   /** what became of this trip's bag, or null for a trip that did not start at the airport */
   bag(s: SimState): AirportState | null;
-  /** runs once the player has left the hall for Levi */
   onLeave(fn: (s: SimState, ride: Ride) => void): () => void;
 }
 
@@ -79,7 +78,6 @@ export default defineFeature("airport", {
       return !!it && it.id === AIRPORT_ID && Math.hypot(it.x - at.x, it.z - at.z) < at.r;
     };
 
-    // the black screen on the way to Levi: one fixed element, shown only during a ride
     const veil = document.createElement("div");
     veil.style.cssText = `position:fixed;inset:0;z-index:41;background:#000;opacity:0;pointer-events:none;transition:opacity ${FADE_MS}ms ease;display:flex;align-items:center;justify-content:center;padding:0 12%;color:#e8eef6;font:500 clamp(15px,2.4vw,22px)/1.45 system-ui,sans-serif;text-align:center`;
     ctx.app.append(veil);
@@ -304,7 +302,6 @@ export default defineFeature("airport", {
     };
     ctx.debug("airport", {
       ...api,
-      /** walks to the Levi spawn and into the hall, for tests and screenshots of a saved character */
       visit() {
         ctx.push({ type: "teleport", x: spawn.x, z: spawn.z, yaw: 0 });
         window.setTimeout(() => {

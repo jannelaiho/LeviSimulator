@@ -14,7 +14,6 @@ import { F, MODES, wireToYaw, type QuestData, type WireState } from "../net/prot
 import { sledFromWire } from "./wire";
 
 export const SLED_QID = "sled";
-/** sled radius by kind (toboggan, tube), metres */
 export const SLED_R = [0.45, 0.62] as const;
 export const BUMP_MAX = 12;
 /** server: the target within this of the sender in their last states (cm); states come about 10 times a second */

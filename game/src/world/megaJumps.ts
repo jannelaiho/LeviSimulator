@@ -50,7 +50,6 @@ const DT = 1 / 30;
 
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-/** Height (m) a mega jump adds at `d` metres along its line from the lip (negative: the in-run ramp). */
 export function megaProfile(m: MegaShape, d: number): number {
   if (d <= -m.L) return 0;
   if (d < 0) return m.H * Math.pow((d + m.L) / m.L, 1.35);
@@ -62,7 +61,6 @@ export function megaProfile(m: MegaShape, d: number): number {
 export interface Flight {
   air: number;
   dist: number;
-  /** speed into the snow along its normal at touchdown (m/s, negative) */
   vn: number;
   x: number;
   z: number;
@@ -72,7 +70,6 @@ export interface Flight {
 export function flyMega(hf: Heightfield, m: MegaShape, x0: number, z0: number, dx: number, dz: number, v0: number): Flight {
   const ground = (d: number) => hf.heightAt(x0 + dx * d, z0 + dz * d) + megaProfile(m, d);
   const v = v0;
-  // the ramp's angle at the lip over the terrain's own fall line
   const fall = (hf.heightAt(x0 - dx, z0 - dz) - hf.heightAt(x0 + dx, z0 + dz)) / 2;
   const k = -fall + (1.35 * m.H) / m.L;
   const n = Math.hypot(1, k);

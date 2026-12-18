@@ -71,7 +71,6 @@ export function dartboardTexture(): THREE.CanvasTexture {
   g.beginPath();
   g.arc(C, C, R.bull * k, 0, Math.PI * 2);
   g.fill();
-  // wire
   g.strokeStyle = "#b9b9b9";
   g.lineWidth = 1.2;
   for (const r of [R.outer, R.tIn, R.tOut, R.dIn, R.dOut]) {

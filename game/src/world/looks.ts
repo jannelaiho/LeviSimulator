@@ -554,7 +554,6 @@ export function chapelTower(c: LookCtx): void {
       parts.push({ geo: rod(V(ax, y, az), V(bx, y + 1.5, bz), 0.03, 3), color: LOOK.white });
     }
   }
-  // bell chamber, bell, pyramid cap, cross
   parts.push({ geo: box(1.5, 0.12, 1.5, 0, H - 2.2, 0), color: LOOK.white });
   parts.push({ geo: cyl(0.18, 0.42, 0.6, 8, 0, H - 1.3, 0), color: C("#7a5a2a") });
   parts.push({ geo: new THREE.ConeGeometry(1.08, 1.5, 4, 1).rotateY(Math.PI / 4).translate(0, H + 0.75, 0), color: LOOK.white });
@@ -594,7 +593,6 @@ export function panorama(c: LookCtx): void {
     sideN1 = [F.ux, 0, F.uz];
   quadN(c.D, P(s - w / 2, y0, 0), P(s - w / 2, y0, d), P(s - w / 2, y1, d), P(s - w / 2, y1, 0), LOOK.glassDark, sideN0);
   quadN(c.D, P(s + w / 2, y0, d), P(s + w / 2, y0, 0), P(s + w / 2, y1, 0), P(s + w / 2, y1, d), LOOK.glassDark, sideN1);
-  // mullions, landings and the cap
   for (let k = 0; k <= 4; k++) board(c.D, F, s - w / 2 + (k * w) / 4 - 0.05, s - w / 2 + (k * w) / 4 + 0.05, y0, y1, d + 0.06, LOOK.fascia, 0);
   for (let y = y0 + 3.1; y < y1; y += 3.1) board(c.D, F, s - w / 2, s + w / 2, y - 0.1, y + 0.1, d + 0.06, LOOK.fascia, 0);
   c.D.add(

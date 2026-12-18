@@ -68,7 +68,6 @@ export class RoadDeck {
     for (let cz = this.ci(z - r); cz <= this.ci(z + r); cz++) for (let cx = this.ci(x - r); cx <= this.ci(x + r); cx++) this.add(id, cx, cz);
   }
 
-  /** Metres of road deck above the bare terrain at x, z (0 off the roads). */
   at(x: number, z: number): number {
     const l = this.cells.get(this.key(this.ci(x), this.ci(z)));
     if (!l) return 0;

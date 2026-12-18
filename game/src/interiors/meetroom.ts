@@ -38,9 +38,7 @@ export const MEET_NAME = "Kokoustila Poro (meeting room)";
 export interface MeetSite {
   id: string;
   name: string;
-  /** the hotel whose facade the door is on */
   hotel: RegExp;
-  /** upper-case name on the signs */
   title: string;
 }
 export const MEET_SITES: readonly MeetSite[] = [
@@ -516,9 +514,7 @@ const AGENDA = [
 interface Meeting {
   run: number;
   host: number;
-  /** performance.now() ms the meeting started (from the elapsed time in the message) */
   t0: number;
-  /** total ms once ended (0 = running) */
   done: number;
   seen: Map<number, string>;
 }
@@ -581,7 +577,6 @@ export class Standup {
       this.open();
       return true;
     }
-    // screen sharing is an option when starting the meeting
     this.o.choice.open({
       title: "Start the meeting",
       line: "Show a screen on the wall? Only people in this room see it; nothing is recorded.",

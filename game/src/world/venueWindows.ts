@@ -418,7 +418,6 @@ void main() {
         const s = s0 + ((s1 - s0) * k) / panes;
         bx(s - 0.035, s + 0.035, w.y0, w.y1, 0.04, 0.03);
       }
-      // glass (2 cm proud of the wall plane)
       const gc = new THREE.Color(1, 1, 1);
       glass.quad(P(s0, w.y0, -0.02), P(s1, w.y0, -0.02), P(s1, w.y1, -0.02), P(s0, w.y1, -0.02), gc, gc, gc, gc, nOut, [
         [s0 / 2.2, (w.y0 - w.base) / 2.2],

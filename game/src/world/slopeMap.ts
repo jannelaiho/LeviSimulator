@@ -17,9 +17,7 @@ const font = (px: number, w: "bold" | "normal" | "italic" | "bold italic" = "bol
 
 export interface SlopeMapView {
   project(x: number, z: number, h?: number): [number, number, number];
-  /** texture UV (0..1, v up, as THREE uses it with flipY) of a world point */
   uv(x: number, z: number): [number, number];
-  /** px per metre horizontally */
   S: number;
   az: number;
   readonly _: Internals;
@@ -103,7 +101,6 @@ export interface SlopeMapInput {
   hf: Heightfield;
   f: WorldFeatures;
   view: SlopeMapView;
-  /** forest density 0..1 (Forest.densityAt) */
   forest: (x: number, z: number) => number;
   xc: XcLine[];
   scale: number;
@@ -122,7 +119,6 @@ const DIFF_FI: [Difficulty, string, string][] = [
   ["advanced", "Erittäin vaikea", "Expert"],
 ];
 
-/** Draws the whole board into `canvas` in one go. Returns the main-thread time (ms). */
 export function drawSlopeMap(canvas: HTMLCanvasElement, inp: SlopeMapInput): number {
   const it = slopeMapSteps(canvas, inp);
   let r = it.next();
@@ -161,7 +157,6 @@ interface Clock {
   paused: number;
   marks: string[];
 }
-/** What every drawing stage shares. */
 interface Base {
   inp: SlopeMapInput;
   g: CanvasRenderingContext2D;
@@ -206,7 +201,6 @@ const resumeClock = (k: Clock) => {
   k.paused += t - k.tp;
   k.tm += t - k.tp;
 };
-/** Hands the thread back mid-stage without counting the wait as work. */
 function* breather(c: Base): Generator<void> {
   c.clock.tp = performance.now();
   yield;
@@ -297,7 +291,6 @@ function* slopeMapSteps(canvas: HTMLCanvasElement, inp: SlopeMapInput): Generato
   return tAll;
 }
 
-/** Where pistes (red) and lakes (blue) are, on a coarse grid over the whole world. */
 function drawMask(c: Base): Uint8ClampedArray {
   const { f } = c.inp;
   const { half } = c;
@@ -330,7 +323,6 @@ function drawMask(c: Base): Uint8ClampedArray {
   return mg.getImageData(0, 0, G, G).data;
 }
 
-/** Terrain colour per grid point: hill shading, forest, piste and lake tints. */
 function* shadeGrid(c: Base, mpx: Uint8ClampedArray): Generator<void, Grid> {
   const { inp, half, cellG } = c;
   const { hf } = inp;
@@ -403,7 +395,6 @@ function* shadeGrid(c: Base, mpx: Uint8ClampedArray): Generator<void, Grid> {
   return { cr, cgr, cb };
 }
 
-/** Marches one ray per screen column across the terrain, painting the shaded colour into a buffer. */
 function* rasterTerrain(c: Base, grid: Grid): Generator<void, Raster> {
   const { inp, half, cellG } = c;
   const { hf, view, scale } = inp;
@@ -429,7 +420,6 @@ function* rasterTerrain(c: Base, grid: Grid): Generator<void, Raster> {
     const a = ((i + 0.5) / RS - V.ox) / S; // metres along screen-right
     const bx = a * V.rx,
       bz = a * V.rz;
-    // t-range where the ray stays inside the world square
     let t0r = -Infinity,
       t1r = Infinity;
     for (const [o, d] of [
@@ -535,7 +525,6 @@ function drawSkyAndTerrain(c: Base, r: Raster): void {
   g.drawImage(rc, 0, 0, RW, RH, 0, 0, SM_W, SM_BOARD_H);
 }
 
-/** Projection, terrain occlusion test and the occlusion-aware polyline stroker the overlays share. */
 function makeInk(c: Base, r: Raster): Ink {
   const { g } = c;
   const { zbuf, RW, RH, RS } = r;
@@ -584,7 +573,6 @@ function makeInk(c: Base, r: Raster): Ink {
   return { P, inMap, visible, line };
 }
 
-/** Scatters little snowy fir sprites over the forested, visible ground. */
 function* drawTrees(c: Base, ink: Ink, mpx: Uint8ClampedArray): Generator<void> {
   const { g, half, cellG, inp } = c;
   const { scale, view } = inp;
@@ -840,7 +828,6 @@ function drawLifts(c: Base, ink: Ink): void {
   }
 }
 
-/** Label placement: remembers every box already taken so names do not overlap. */
 function makeLayout(c: Base, ink: Ink): Layout {
   const { g, inp } = c;
   const S = inp.view.S;
@@ -953,7 +940,6 @@ function drawPlaceNames(c: Base, ink: Ink, lay: Layout): void {
   }
 }
 
-/** Names the big lifts along their line and numbers the small ones. Returns the numbering. */
 function drawLiftLabels(c: Base, ink: Ink, lay: Layout): Map<LiftData, number> {
   const { g } = c;
   const { f } = c.inp;
@@ -1169,7 +1155,6 @@ function drawCompassAndScale(c: Base, ink: Ink, lay: Layout): void {
   g.fillStyle = "#13233f";
   g.fill();
   haloText("N", x + nx * 62, y + ny * 62, 24, "#13233f");
-  // scale: horizontal metres are exact in this projection
   const m = scaleBarMetres(S),
     wpx = m * S;
   const sx = SM_W - 44 - wpx,
@@ -1403,7 +1388,6 @@ function drawBorder(g: CanvasRenderingContext2D): void {
   g.strokeRect(5, 5, SM_W - 10, SM_BOARD_H - 10);
 }
 
-/** The "you are here" pin in the strip below the board. */
 function drawYouAreHere(g: CanvasRenderingContext2D): void {
   const [x, y, w, hh] = SM_PIN;
   g.clearRect(0, SM_BOARD_H, SM_W, SM_H - SM_BOARD_H);

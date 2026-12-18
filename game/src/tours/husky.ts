@@ -121,7 +121,6 @@ function place(r: HuskyRun, path: TPath): void {
   r.yaw = Math.atan2(-tx, -tz);
 }
 
-/** One step. heightAt = terrain height. rnd = a 0..1 number for this step (deterministic source in the caller). */
 export function stepHusky(r: HuskyRun, inp: HuskyInput, path: TPath, heightAt: (x: number, z: number) => number, dt: number, rnd = 0.5): void {
   r.ev.length = 0;
   const onSled = r.phase === "run" || r.phase === "ready" || r.phase === "finish";

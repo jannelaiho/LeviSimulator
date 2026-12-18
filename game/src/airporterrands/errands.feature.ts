@@ -30,7 +30,6 @@ const mats = {
   case: new THREE.MeshLambertMaterial({ color: "#3a3f8f" }),
 };
 
-/** a tourist in a bright coat with a suitcase: a handful of meshes, no textures */
 function buildTourist(): THREE.Group {
   const g = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
@@ -144,7 +143,6 @@ export default defineFeature("airporterrands", {
         if (inAirport(s)) end(true, s);
         else if (run.left <= 0) end(false, s);
         else {
-          // trail the player: close in to TRAIL_M at a jog, never faster than one
           const dx = s.player.x - run.x,
             dz = s.player.z - run.z;
           const d = Math.hypot(dx, dz) || 1;
@@ -163,7 +161,6 @@ export default defineFeature("airporterrands", {
       }
     });
 
-    // outdoors at the airport door: the hall opens for a bag to collect, and for the tourist's run
     ctx.onDispose(
       registerAction({
         id: "airporterrands.door",
@@ -224,7 +221,6 @@ export default defineFeature("airporterrands", {
       get run() {
         return run;
       },
-      /** Debug: a tourist waits at (x, z) for the next few game hours, whatever the schedule says. */
       forceFlight(x: number, z: number) {
         const now = ctx.state().time;
         claimed = "";

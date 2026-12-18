@@ -15,7 +15,6 @@ export type VillageLightUniforms = ReturnType<typeof makeVillageLightUniforms>;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** Two baked channels preserve separate window and street-lamp colours in a single sample. */
 export class VillageLightMap {
   private pixels = new Uint8Array(RESOLUTION * RESOLUTION * 2);
   private minX: number;

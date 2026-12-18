@@ -23,15 +23,11 @@ import { xcNet, type XcHit } from "../sim/xcTrack";
 import { findSite, PAD_R, type Site } from "./site";
 
 export interface Heli {
-  /** the village helipad, once found (null when the world has no room for it) */
   pad: { x: number; z: number } | null;
-  /** where the helicopter stands on the pad, skids on its deck */
   padPose: Pose | null;
   /** takes the pad's helicopter away while a player flies it themselves (true), and puts it back on the pad (false) */
   lend(out: boolean): void;
-  /** the film is playing */
   readonly riding: boolean;
-  /** a counter row that lets the player fly it themselves (fly.feature.ts); start() is false when refused */
   selfFly: { label: string; price: number; start(s: SimState): boolean } | null;
 }
 
@@ -111,7 +107,6 @@ export default defineFeature("heli", {
     const xc = xcNet(f);
     const xcHit: XcHit = { trail: 0, seg: 0, u: 0, s: 0, tx: 0, tz: 0, hw: 0, uc: 0, wide: false, lit: false, lane: 0, curv: 0 };
     const deck = (x: number, z: number): boolean => (ctx.world.roadDeckAt?.(x, z) ?? 0) > 0.01;
-    /** a piste, ski track, path or road or parking deck within r metres: the rim and the middle are probed */
     const onTrack = (x: number, z: number, r: number): boolean => {
       if (world.pisteAt(x, z) || world.isOnRoad(x, z) || world.isOnPath?.(x, z) || deck(x, z)) return true;
       if (xc.at(x, z, xcHit, r)) return true;
@@ -197,19 +192,16 @@ export default defineFeature("heli", {
     const nearPad = (s: SimState, extra = 3): boolean => Math.hypot(s.player.x - site.x, s.player.z - site.z) < PAD_R + extra;
     const hurt = (s: SimState): boolean => !!(s.player.fall || s.player.trip || s.player.liftDrop || s.blackout);
 
-    /** the player's spot and the helicopter's spot at the landing point */
     const landing = (): { me: [number, number]; heli: [number, number] } => {
       const me = settleOn(world, top0.x, top0.z) ?? [top0.x, top0.z];
       const h = settleOn(world, me[0] + 9, me[1] + 7) ?? [me[0] + 9, me[1] + 7];
       return { me, heli: h };
     };
 
-    /** Takes the village fare, puts the player at the top and starts the film from the pad or in from the south. */
     function fly(s: SimState, origin: "pad" | "airport"): boolean {
       if (run) return false;
       // the airport counter has taken its fare already, so the helicopter comes from elsewhere then
       if (lent) heli.group.visible = true;
-      // the airport counter has taken its fare already
       if (origin === "pad") {
         if (s.stats.money < FARE.pad) return false;
         s.stats.money -= FARE.pad;
@@ -304,7 +296,6 @@ export default defineFeature("heli", {
         heli.spin(dt, rpm);
       }
       rotor.update(rpm, 0, 0, fr.paused, Math.max(0, 1 - ctx.camera.position.distanceTo(heli.group.position) / 80));
-      // a landed helicopter flies home to its pad once nobody is looking
       if (!atHome && !lent && ctx.camera.position.distanceTo(heli.group.position) > HOME_M) {
         put(padPose);
         atHome = true;
@@ -338,7 +329,6 @@ export default defineFeature("heli", {
       registerAction({
         id: "heli:pad",
         priority: PRIORITY.door,
-        // while it is out on a rented flight the pad has nothing to offer
         label: (s) => (!run && !lent && nearPad(s) && s.player.mode === "walk" && s.player.grounded && !hurt(s) ? "Helicopter to the fell top" : null),
         run: () =>
           ctx.ui.openCounter(
@@ -346,13 +336,11 @@ export default defineFeature("heli", {
             "scenic flights",
             "A pilot in sunglasses, indoors, at −20 °C, leans on the skid. “Top of the fell? Ten minutes of your life you will not forget.” It is four minutes.",
             rows,
-            // renting it closes the counter: the player is in the pilot's seat
             () => nearPad(ctx.state(), 6) && !lent,
           ),
       }),
     );
 
-    // the third way out of the airport doors: in from the south over the slopes, onto the Glacier Express top
     ctx.maybe("airport")?.rides.push({
       id: "helicopter",
       label: "Helicopter to the fell top",
@@ -369,7 +357,6 @@ export default defineFeature("heli", {
         return !!run;
       },
       landing,
-      /** puts the player on the pad, for tests and screenshots */
       visit: () => ctx.push({ type: "teleport", x: site.x + PAD_R + 2, z: site.z, yaw: Math.PI / 2 }),
     });
     return handle;

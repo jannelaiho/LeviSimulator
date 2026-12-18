@@ -19,7 +19,6 @@ import { curvatureAt, pathAt, type PathPt, type TPath } from "./path";
 export { TOURS_QID } from "../net/protocol";
 export const CONVOY_PHASES = ["brief", "out", "break", "back", "done", "killed"] as const;
 export type ConvoyPhase = (typeof CONVOY_PHASES)[number];
-/** seconds between safari / aurora messages */
 export const CONVOY_SEND_S = 0.8;
 export const AURORA_SEND_S = 1.5;
 const STALE_S = 4;
@@ -41,7 +40,6 @@ interface NetSled {
 export interface RemoteConvoy {
   id: number;
   phase: ConvoyPhase;
-  /** seconds since the last message */
   age: number;
   net: NetSled[];
   sleds: ConvoySled[];
@@ -54,7 +52,6 @@ export const MAX_REMOTE_CONVOYS = 2;
 
 export class TourRemotes {
   readonly convoys = new Map<number, RemoteConvoy>();
-  /** players watching the sky on an aurora hunt: id -> { seconds since the last message, came by sled } */
   readonly watchers = new Map<number, { age: number; sled: boolean }>();
   private endS = 1e9;
 

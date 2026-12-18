@@ -74,7 +74,7 @@ import { PADDOCK_R } from "./paddock";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 
-/** reused by the husky Q hint each frame */
+// Reused by the husky Q hint each frame.
 const HINT_EQ: Equipped = { kind: "empty", id: null };
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
@@ -105,7 +105,6 @@ export interface Deer {
   yaw: number;
   v: number;
   phase: number;
-  /** 0..1 head down (eating) */
   graze: number;
   tx: number;
   tz: number;
@@ -122,7 +121,6 @@ export interface HuskyAct {
   kind: "husky";
   run: HuskyRun;
   dist: number;
-  /** seconds since the run began (control hint) */
   age: number;
 }
 export interface SafariAct {
@@ -182,7 +180,6 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 export class ToursGlue {
   readonly sites: TourSites;
-  /** Built by load() from the view's own chunk; null until then. */
   view: ToursView | null = null;
   active: TourAct | null = null;
   readonly herd: Deer[] = [];
@@ -275,7 +272,6 @@ export class ToursGlue {
     };
   }
 
-  /** the wire emote for the current ride (0 = none) */
   private wireEmote(s: SimState): number {
     const a = this.active;
     if (!a || s.player.mode !== "walk" || s.interior) return 0;
@@ -285,7 +281,6 @@ export class ToursGlue {
     return 0;
   }
 
-  /** standing on the husky sled's runners (the ride's own keys are in use) */
   get huskyRiding(): boolean {
     const a = this.active;
     return a?.kind === "husky" && a.run.phase !== "off";
@@ -1287,7 +1282,6 @@ export class ToursGlue {
     this.o.npcs.bubbles.say(text, V.clone(), { who, seconds: Math.min(6, 2.4 + text.length * 0.045), range, prio: 2 });
   }
 
-  /** Loads the sled, deer and base scenery from their own chunk after the title screen; tours work without it, only unseen. */
   async load(): Promise<void> {
     const { ToursView } = await import("./view");
     this.view = new ToursView({ scene: this.o.scene, world: this.o.world, npcs: this.o.npcs, net: this.o.net, sites: this.sites, desk: this.desk, glue: this });
@@ -1360,7 +1354,6 @@ export class ToursGlue {
     const y = this.sites.husky.yard;
     const d = Math.hypot(p.x - y.x, p.z - y.z);
     if (d > 140 || s.interior) return;
-    // the yard: frantic while a team waits on the hook, the odd bark otherwise; running dogs are silent
     const hype = a?.kind === "husky" && a.run.phase === "ready";
     this.barkT -= dt;
     if (this.barkT > 0) return;

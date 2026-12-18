@@ -14,7 +14,6 @@ export const SEATS: readonly (readonly [number, number])[] = [
   [0, 0.9],
 ];
 
-/** the lowest seat not set in the bit mask `taken`, or -1 when all are */
 export function freeSeat(taken: number): number {
   for (let i = 0; i < PAX_SEATS; i++) if (!(taken & (1 << i))) return i;
   return -1;

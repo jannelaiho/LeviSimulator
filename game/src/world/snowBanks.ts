@@ -17,7 +17,6 @@ export class SnowBankField {
   tris = 0;
   buildMs = 0;
 
-  /** Geometries still to rasterise, the one in progress, and how far into it (triangle index, then its heights). */
   private todo: THREE.BufferGeometry[] = [];
   private cur: THREE.BufferGeometry | null = null;
   private at = 0;
@@ -44,7 +43,6 @@ export class SnowBankField {
     return this.done;
   }
 
-  /** Rasterises until the deadline (performance.now() ms); true once every triangle is in. */
   build(deadline: number): boolean {
     const t0 = performance.now();
     while (!this.done) {
@@ -88,7 +86,6 @@ export class SnowBankField {
     return H;
   }
 
-  /** Rasterises triangles from this.at on; true when the geometry is finished. */
   private triangles(g: THREE.BufferGeometry, deadline: number): boolean {
     const pos = g.getAttribute("position");
     const P = pos.array as ArrayLike<number>;
@@ -171,7 +168,6 @@ export class SnowBankField {
     return t === undefined ? 0 : this.pool[t + (j - tz * TN) * TN + (i - tx * TN)];
   }
 
-  /** Metres of bank snow above the bare terrain at (x, z); 0 where there is no bank. */
   depthAt(x: number, z: number): number {
     if (!Number.isFinite(x + z)) return 0;
     const gx = x / CELL,

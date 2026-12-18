@@ -23,10 +23,8 @@ export type CamId = keyof typeof CAM_NAMES;
 
 export const isCamId = (v: string): v is CamId => Object.hasOwn(CAM_NAMES, v);
 
-/** the address of a camera's link */
 export const camPath = (id: string): string => `/cam/${id}`;
 
-/** the camera a page address names, if any */
 export const camFromPath = (path: string): CamId | null => {
   const m = /^\/cam\/([a-zA-Z]{1,16})\/?$/.exec(path);
   return m && isCamId(m[1]) ? m[1] : null;

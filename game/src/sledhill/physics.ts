@@ -45,15 +45,12 @@ export interface Sled {
   spin: number;
   spinRate: number;
   grounded: boolean;
-  /** seconds in the air */
   air: number;
 }
 
 export interface SledCtl {
   lean: number;
-  /** 0..1 heels in */
   brake: number;
-  /** 0..1 scooting with the hands (only does anything when slow) */
   push: number;
   flat: boolean;
   load: number;
@@ -143,7 +140,6 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
       else mu += c.brake * 0.06;
       const drag = (tube ? 0.0062 : c.flat ? 0.0036 : 0.0052) / Math.max(0.45, Math.min(2, c.load)) ** 0.33;
       let nv = v - (mu * G * N.y + drag * v * v) * dt;
-      // too slow to keep going: it stops, unless the slope is steep enough to beat the friction
       if (nv < 0.04 && G * N.y * Math.sqrt(Math.max(0, 1 - N.y * N.y)) <= mu * G * N.y * 1.05) nv = 0;
       else if (nv < 0) nv = 0;
       b.vx *= nv / v;

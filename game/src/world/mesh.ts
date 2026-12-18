@@ -85,12 +85,10 @@ export class MeshBuilder {
     return this.idx.length === 0 && this.opIdx === 0;
   }
 
-  /** Indices added so far, built or not. */
   get indices(): number {
     return this.idx.length + this.opIdx;
   }
 
-  /** Vertices added so far, built or not: the base index for raw pushes. */
   get count(): number {
     return this.opVerts + this.pos.length / 3;
   }
@@ -154,7 +152,6 @@ export class MeshBuilder {
     for (let i = 0; i < p.idx.length; i++) this.idx.push(base + p.idx[i]);
   }
 
-  /** Makes the recorded vertices, in call order with the raw pushes. */
   private replay(): void {
     if (!this.ops.length) return;
     const raw = [this.pos, this.nor, this.col, this.uv, this.idx, this.extra];
@@ -254,7 +251,6 @@ function packColors(col: number[]): THREE.BufferAttribute {
   return new THREE.BufferAttribute(out, 4, true);
 }
 
-/** Vertices lo..hi of an attribute, in its own type and layout. */
 export function vertexSlice(a: THREE.BufferAttribute, lo: number, hi: number): THREE.BufferAttribute {
   return new THREE.BufferAttribute(a.array.slice(lo * a.itemSize, hi * a.itemSize), a.itemSize, a.normalized);
 }
@@ -369,7 +365,6 @@ export function deform(g: THREE.BufferGeometry, fn: (v: THREE.Vector3) => void):
   return g;
 }
 
-/** Matrix from position, yaw (radians around y) and uniform/vector scale. */
 const _q = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
@@ -417,10 +412,8 @@ interface Pending {
   box: THREE.Box3;
   x: number;
   z: number;
-  /** half the chunk's square, with the margin */
   h: number;
   range: number;
-  /** position in DeferredMeshes.list */
   i: number;
 }
 
@@ -463,7 +456,6 @@ export class DeferredMeshes {
    */
   drawRange = Infinity;
 
-  /** The mesh for one chunk of a set: built now when the set is not deferred, else when first needed. */
   mesh(set: Chunked, k: number, mat: THREE.Material, range: number): THREE.Mesh {
     const b = set.map.get(k);
     if (!b) throw new Error(`no chunk ${k}`);
@@ -481,7 +473,7 @@ export class DeferredMeshes {
     return m;
   }
 
-  /** Builds the mesh's geometry now if it is still waiting: before anything reads or edits its vertices. */
+  // Call before reading or editing the mesh's vertices.
   ensure(m: THREE.Object3D): void {
     const p = this.pending.get(m);
     if (!p) return;
@@ -494,7 +486,7 @@ export class DeferredMeshes {
     p.b.geometry(p.m.geometry);
   }
 
-  /** Call before the systems' show() calls in a frame, with the camera that will draw it. */
+  // Call before the systems' show() each frame, with the drawing camera.
   look(camera: THREE.Camera): void {
     if (!this.list.length) return;
     camera.updateMatrixWorld();
@@ -514,7 +506,6 @@ export class DeferredMeshes {
     if (gap < NEAR_NOW || performance.now() < this.showUntil) this.ensure(m);
   }
 
-  /** Builds waiting chunks within reach of (x, z), nearest first, for a few milliseconds of the frame. */
   update(x: number, z: number): void {
     const t0 = performance.now();
     while (this.list.length) {
@@ -542,7 +533,6 @@ export class DeferredMeshes {
     return this.list.length;
   }
 
-  /** Ground distance from (x, z) to the chunk's square. */
   private gap(p: Pending, x: number, z: number): number {
     return Math.hypot(Math.max(0, Math.abs(p.x - x) - p.h), Math.max(0, Math.abs(p.z - z) - p.h));
   }

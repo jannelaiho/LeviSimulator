@@ -1,5 +1,4 @@
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
-// Height field queries + the terrain mesh.
 import { VILLAGE_WINTER_ENABLED } from "../flags";
 import { wxPowderU } from "../weather/state";
 import * as THREE from "three";
@@ -8,7 +7,6 @@ import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
 import { fellY } from "./fell";
 
-/** A survey elevation as a GLSL float literal, in game height. */
 const glslY = (m: number): string => fellY(m).toFixed(1);
 
 export class Heightfield {

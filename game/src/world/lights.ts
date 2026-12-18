@@ -95,7 +95,6 @@ export class GlowMap {
     this.ctx.globalCompositeOperation = "lighter";
     this.s = res / (half * 2);
   }
-  /** Add a soft circular pool of light (radius in metres, strength 0..1). */
   add(x: number, z: number, radius: number, strength: number): void {
     const px = (x + this.half) * this.s,
       pz = (z + this.half) * this.s;
@@ -197,7 +196,6 @@ export function haloTexture(): THREE.Texture {
   return t;
 }
 
-/** Additive halo points (one per lamp head). Size is in metres. */
 export function haloPoints(positions: number[], color: THREE.ColorRepresentation, size: number): THREE.Points {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));

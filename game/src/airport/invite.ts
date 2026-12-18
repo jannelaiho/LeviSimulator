@@ -26,7 +26,6 @@ export const markPlayed = (): void => write(PLAYED);
 export const invited = (): boolean => read(ASKED);
 export const markInvited = (): void => write(ASKED);
 
-/** The big invite: a card over the title screen. Calls `fly` or `later` once, then removes itself. */
 export function showInvite(parent: HTMLElement, fly: () => void, later: () => void): () => void {
   const el = document.createElement("div");
   el.className = "air-invite";

@@ -309,7 +309,7 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       }
       d.current = v.id;
       if (wx.kind === "cold" && wx.k > 0.4 && VEHICLE_SPECS[v.kind].enclosed && v.kind !== "kicksled") {
-        coldCrank = 2.5 + 2 * (v.frost ?? 0);
+        s.coldCrank = 2.5 + 2 * (v.frost ?? 0);
         s.events.push({
           text: "Rrr… rrr… rrrrr… The engine thinks about it at −30. (It'll catch in a few seconds. The block heater cable is still plugged in, by the way.)",
           kind: "info",
@@ -646,8 +646,8 @@ export function stepDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
 
 function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, dt: number): void {
   if (crashPre(s, v, w, dt)) return;
-  if (coldCrank > 0) {
-    coldCrank -= dt;
+  if ((s.coldCrank ?? 0) > 0) {
+    s.coldCrank! -= dt;
     inp = { ...inp, forward: 0 };
   }
   const sp = VEHICLE_SPECS[v.kind];
@@ -2146,7 +2146,6 @@ export function visibilityLoss(v: VehicleState): number {
   return Math.min(1, Math.max(v.screen ?? 0, frost * 0.85));
 }
 
-let coldCrank = 0;
 const SNOW_RATE = 1 / 2400;
 const FROST_RATE = 1 / 900;
 

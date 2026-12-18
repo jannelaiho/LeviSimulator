@@ -1,6 +1,7 @@
 // Frame times only mean something on a real GPU (macOS); on software WebGL use it for memory and pictures.
 // node tests/e2e/render-bench.mjs <base url> <out dir> <label> [--tier high|medium|low] [--phone] [--date MM-DD] [--time HH:MM] [--seconds 5] [--at "square;front;summit;x/z"] [--headed]
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { chromium, devices } from "playwright";
 import { GPU_ARGS, enterGame, neutralQuery, waitTitle, watchErrors, worldTo, until } from "./lib.mjs";
@@ -79,6 +80,7 @@ try {
     await page.waitForTimeout(3000);
     const shot = path.join(out, `${label}-${where.replace(/\W/g, "_")}.png`);
     await page.screenshot({ path: shot });
+    const load0 = os.loadavg()[0];
     const perf = await page.evaluate(
       (ms) =>
         new Promise((done) => {
@@ -104,7 +106,7 @@ try {
         }),
       seconds * 1000,
     );
-    res.stops.push({ where, shot, ...perf });
+    res.stops.push({ where, shot, loadAvg: +Math.max(load0, os.loadavg()[0]).toFixed(1), ...perf });
   }
   res.gameHeapMB = await heap();
   res.errors = page.errors.slice(0, 8).map((e) => e.slice(0, 240));

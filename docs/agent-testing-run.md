@@ -15,6 +15,8 @@ Headless browsers are heavy on this game, and several agents may share one machi
   three clients in that one browser. Always close it, and check nothing of yours is left running.
 - Test a frozen build (`npx vite build --outDir <your own directory>`), never a hot-reloading dev server and
   never another checkout's `dist`.
+- To stop a `npx vite preview` you started, kill the node process it spawned (find it with `pgrep -P <npx pid>`),
+  not the `npx` wrapper: the wrapper dies and the server keeps the port.
 - Prove logic with a unit test where that shows the same thing.
 
 **Detached start.** A cloud shell call stops at 600000 ms, and a full `test:pr` can take longer. Start it detached from `game/` and wait for it in the same turn: `nohup npm run test:pr -- --log /tmp/test-pr.log > /tmp/test-pr.out 2>&1 &` (plain `nohup` works on Linux and macOS; `setsid` is Linux only), then block on the log with the wait loop below, as often as it takes. Do not end the turn while it runs.

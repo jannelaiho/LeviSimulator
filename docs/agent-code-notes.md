@@ -13,6 +13,13 @@ Moved out of [CLAUDE.md](../CLAUDE.md) so it loads only for code work. Read it b
 - **Controls** are registered in `game/src/player/actions.ts`. Three rules pick the key: E acts on the world
   (talk, sit, open, ride, get off), Q uses what is in the hand (`game/src/sim/equipped.ts`), C is the skis. Every wheel slot, phone tile and menu entry has
   exactly one key (`game/src/ui/wheelKeys.ts`).
+- **E picks one target** (`arbitrate` in `game/src/player/actions.ts`). Actions that have an `at()` position compete
+  by cost: distance (minus `at().r`, so a big thing such as a door or vehicle is reached from its edge) divided by
+  how squarely the player faces it; the lowest wins. A faced door has its cost cut to a fifth, so a new E action
+  at or beside a venue door loses to the door unless it sets `blocks: true` (the first fitting action in
+  `PRIORITY` order stops the search) or a wide `r`. People (talk, pickpocket, give) are pushed behind a door,
+  an encounter or a conga. The action already on the prompt keeps a small bonus, so it does not flicker.
+  `debugTargets(s)` lists each action's cost and distance; check it before you reach for an E2E run.
 - **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients
   stay connected for minutes after a deploy: a protocol change must keep working with the previous client and
   the previous server. Add capability bits or optional trailing fields; never renumber or reuse.

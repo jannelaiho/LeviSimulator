@@ -31,6 +31,10 @@ head, all on Opus. They are the independent review, and do not add a second revi
   (multiplayer or server, save data, workflows, merge or release tooling). Do not run them on every PR, and
   do not run the other specialists, to keep token cost flat.
 
+If the agent types above cannot be launched (a thread running as a subagent cannot start them), one solo review
+subagent that follows the checklist below is enough. Batch the fixes for a review's findings into one commit, made
+before `test:pr` runs on the final head.
+
 Give each the PR number, head SHA and the checklist below (the CLAUDE.md rules are the review criteria). Then merge
 their findings into the single review described under "The verdict": dedupe, drop anything that is style or
 unverifiable, keep only meaningful findings, and write the `Verdict:` and `Independent agent review:` lines
@@ -164,26 +168,27 @@ A reviewer subagent returns the review text to the author; the author (who has t
 file and posts it, because `tools/ship-pr.sh` refuses until it is on the pull request. The subagent may post it
 itself only when its brief says so.
 
-Write the review to a file with a quoted heredoc (`<<'EOF'`), so backticks in it are never run by the shell, and
-post it with the tool. A summary with no findings on lines can be plain Markdown; the tool posts it on the
+Write the review to a file in your own private folder (`dir=$(mktemp -d)`, never a shared `/tmp/review.json`:
+two reviewers on one machine overwrote each other's body) with a quoted heredoc (`<<'EOF'`), so backticks in it are
+never run by the shell, and post it with the tool. A summary with no findings on lines can be plain Markdown; the tool posts it on the
 current head:
 
 ```sh
-cat > /tmp/review.md <<'EOF'
+cat > "$dir/review.md" <<'EOF'
 ## Independent review of abc1234
 
 Verdict: no blocking findings
 Independent agent review: a separate Claude review agent, with no part in writing this change.
 …
 EOF
-tools/review-pr.sh post <number> --repo <owner>/<repo> --review-file /tmp/review.md --confirm
+tools/review-pr.sh post <number> --repo <owner>/<repo> --review-file "$dir/review.md" --confirm
 ```
 
 With findings on lines, write the JSON review instead. `line` is the line number in the file at the head
 commit; `side` is `RIGHT`. For a range add `start_line` and `start_side`.
 
 ```sh
-cat > /tmp/review.json <<'EOF'
+cat > "$dir/review.json" <<'EOF'
 {
   "commit_id": "<full head commit hash>",
   "event": "COMMENT",
@@ -194,7 +199,7 @@ cat > /tmp/review.json <<'EOF'
   ]
 }
 EOF
-tools/review-pr.sh post <number> --repo <owner>/<repo> --review-file /tmp/review.json --confirm
+tools/review-pr.sh post <number> --repo <owner>/<repo> --review-file "$dir/review.json" --confirm
 ```
 
 - `post` needs `--repo`, `--review-file` and `--confirm`. The heading `## Independent review of <hash>` must name

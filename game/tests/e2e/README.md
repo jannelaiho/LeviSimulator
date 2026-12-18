@@ -4,8 +4,9 @@ Playwright scripts that play the built game against a running server (Worker + D
 player would: two browsers for the multiplayer tests, WebKit with an iPhone profile for the iOS smoke test.
 Each test prints `PASS …` / `FAIL …` lines and ends with `ALL OK` or `SOME FAILED`; the runner adds them up.
 
-It runs by hand on a machine with a GPU, once per pull request while review is in progress, and before
-a release. It does not run in GitHub Actions.
+It runs by hand, once per pull request while review is in progress, and before a release: on a machine with a
+GPU, or in a cloud agent container with the defaults (software WebGL, one worker), which is a valid gate too. It
+does not run in GitHub Actions.
 
 ## Which tests to run
 
@@ -174,7 +175,7 @@ Each script's own header says what it checks. `node jobs.mjs list` prints the jo
 
 ## Local-only
 
-The suite is local: a standard hosted runner has no GPU, so Chromium draws WebGL
+The suite does not run on GitHub Actions: a standard hosted runner has no GPU, so Chromium draws WebGL
 with SwiftShader at a few frames a second, the simulation falls behind real time, and the tests time out (the
 profile screen's click and the intro alone took minutes; WebKit drew 3 frames in 5 s).
 

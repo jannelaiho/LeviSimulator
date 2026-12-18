@@ -611,12 +611,44 @@ export class ReindeerRide {
     const asked = Math.abs(inp.fwd) > 0.15 || Math.abs(inp.turn) > 0.15 || (held && this.touchGait! > 0);
     r.idle = asked ? 0 : r.idle + dt;
     const gallop = inp.gallop || (held && this.touchGait === 3);
-    let want = 0;
-    if (held) want = GAIT_V[this.touchGait!];
-    else if (inp.fwd > 0.15) want = inp.gallop ? GALLOP_V : TOUCH && inp.fwd < 0.5 ? WALK_V : TROT_V;
-    else if (inp.fwd < -0.15) want = r.v > 0.3 ? 0 : -0.7;
-    if (slope > 0.62 && want > 0) {
-      want = 0;
+    this.desiredSpeed(r, slope, held, dt);
+    let homeRate = 0;
+    if (r.kind === "paddock" && this.o.tours) homeRate = this.homesick(s, r, dt, (k) => (this.want = Math.min(this.want, k)));
+    const avoidRate = this.avoidObstacles(r, inp, gallop, dt);
+    this.bankHop(r, fx, fz, w);
+    const dv = this.want - r.v;
+    const acc = dv > 0 ? (r.v < TROT_V ? 2.6 : 2.0) : inp.fwd < -0.15 ? 6 : avoidRate === 0 && this.want < r.v - 2 && this.smart ? 8 : 3.2;
+    if (r.hop < 0) r.v += clamp(dv, -acc * dt, acc * dt * (r.landT > 0 ? 0.3 : 1));
+    const sp = Math.abs(r.v);
+    const maxRate = sp < 0.5 ? 1.3 : sp < 2.5 ? 1.7 : sp < 6 ? 1.35 : 0.85;
+    const wob = (r.herded ? 0.04 : 0.12) * Math.sin(r.t * 0.7 + 1.3) * Math.min(1, sp / 2) + drunk * 0.45 * Math.sin(r.t * 1.3);
+    let wantRate = -(inp.turn + wob) * maxRate + avoidRate + homeRate;
+    if (r.buckT > 0) wantRate = Math.sin(r.t * 7) * 2.2;
+    if (r.hop >= 0) wantRate = 0;
+    r.yawRate += (wantRate - r.yawRate) * Math.min(1, dt * 3);
+    r.yaw += r.yawRate * dt;
+    if (r.hop >= 0) {
+      if (this.hopStep(s, r, dt, h0)) return;
+    } else if (Math.abs(r.v) > 0.01 && this.groundStep(s, r, dt, h0, gallop)) return;
+    if (this.tireAndBuck(s, r, dt, drunk, sp, gallop, fx, fz)) return;
+    advanceGait(r.gait, r.v, r.buckT > 0, r.idle > 4 && sp < 0.1, inp.turn, dt);
+    r.gait.hop = r.hop >= 0 ? r.hop / r.hopLen : -1;
+    r.gait.hopH = r.hop >= 0 ? r.hopH : 0.5;
+    r.gait.land = r.landT > 0 ? r.landT / 0.4 : 0;
+    this.pin(s);
+  }
+
+  private want = 0;
+
+  private desiredSpeed(r: Ride, slope: number, held: boolean, dt: number): void {
+    const w = this.o.world;
+    const inp = this.inp;
+    this.want = 0;
+    if (held) this.want = GAIT_V[this.touchGait!];
+    else if (inp.fwd > 0.15) this.want = inp.gallop ? GALLOP_V : TOUCH && inp.fwd < 0.5 ? WALK_V : TROT_V;
+    else if (inp.fwd < -0.15) this.want = r.v > 0.3 ? 0 : -0.7;
+    if (slope > 0.62 && this.want > 0) {
+      this.want = 0;
       if (r.nopeT <= 0) {
         r.nopeT = 6;
         this.say(pick(NOPE), r.x, r.z, 2.2 * r.ds);
@@ -627,15 +659,16 @@ export class ReindeerRide {
       const across = Math.atan2(-nz, nx);
       const a = Math.abs(angDiff(r.yaw, across)) < Math.PI / 2 ? across : across + Math.PI;
       r.yaw += angDiff(r.yaw, a) * Math.min(1, dt * 0.8);
-    } else if (slope > 0.38) want = Math.min(want, WALK_V + 0.4);
-    else if (slope > 0.22) want = Math.min(want, TROT_V);
-    if (slope < -0.5) want = Math.min(want, WALK_V);
-    else if (slope < -0.3) want = Math.min(want, TROT_V);
+    } else if (slope > 0.38) this.want = Math.min(this.want, WALK_V + 0.4);
+    else if (slope > 0.22) this.want = Math.min(this.want, TROT_V);
+    if (slope < -0.5) this.want = Math.min(this.want, WALK_V);
+    else if (slope < -0.3) this.want = Math.min(this.want, TROT_V);
     const cap = r.stam < 0.08 ? WALK_V : r.stam < 0.3 ? TROT_V + (GALLOP_V - TROT_V) * ((r.stam - 0.08) / 0.22) * 0.5 : GALLOP_V;
-    want = Math.min(want, cap);
-    if (r.buckT > 0) want = 0;
-    let homeRate = 0;
-    if (r.kind === "paddock" && this.o.tours) homeRate = this.homesick(s, r, dt, (k) => (want = Math.min(want, k)));
+    this.want = Math.min(this.want, cap);
+    if (r.buckT > 0) this.want = 0;
+  }
+
+  private avoidObstacles(r: Ride, inp: { fwd: number; turn: number }, gallop: boolean, dt: number): number {
     let avoidRate = 0;
     const sp0 = Math.abs(r.v);
     if (this.smart && r.hop < 0 && r.v > 1.2 && r.buckT <= 0) {
@@ -662,9 +695,9 @@ export class ReindeerRide {
           if (found) {
             avoidRate = clamp(found * 2.4, -1.8, 1.8);
             this.stats.swerves += dt;
-            if (!gallop || dBlock < r.v * 0.7 + 1) want = Math.min(want, Math.max(TROT_V * 0.8, dBlock * 0.8));
+            if (!gallop || dBlock < r.v * 0.7 + 1) this.want = Math.min(this.want, Math.max(TROT_V * 0.8, dBlock * 0.8));
           } else {
-            want = Math.min(want, gallop ? TROT_V * 0.8 : Math.max(0, dBlock * 0.9 - 1.2));
+            this.want = Math.min(this.want, gallop ? TROT_V * 0.8 : Math.max(0, dBlock * 0.9 - 1.2));
             if (sp0 > 3 && r.nopeT <= 0) {
               r.nopeT = 3;
               this.stats.stops++;
@@ -674,87 +707,90 @@ export class ReindeerRide {
         }
       }
     }
+    return avoidRate;
+  }
+
+  private bankHop(r: Ride, fx: number, fz: number, w: World): void {
     const bankAt = (x: number, z: number) => w.snowBankAt?.(x, z) ?? 0;
     if (r.hop < 0 && r.v > 1) {
       const here = bankAt(r.x, r.z),
         ahead = bankAt(r.x + fx * 1.6, r.z + fz * 1.6);
       if (this.smart && r.v > 3.2 && ahead > 0.3 && ahead > here + 0.15 && this.clearAhead(r.x, r.z, r.yaw, r.v * 0.8 + 1.5, 0.55 * r.ds) >= r.v * 0.8 + 1.5)
         this.startHop(r, "bank");
-      else if (here > 0.35) want = Math.min(want, 2.2);
+      else if (here > 0.35) this.want = Math.min(this.want, 2.2);
     }
-    const dv = want - r.v;
-    const acc = dv > 0 ? (r.v < TROT_V ? 2.6 : 2.0) : inp.fwd < -0.15 ? 6 : avoidRate === 0 && want < r.v - 2 && this.smart ? 8 : 3.2;
-    if (r.hop < 0) r.v += clamp(dv, -acc * dt, acc * dt * (r.landT > 0 ? 0.3 : 1));
-    const sp = Math.abs(r.v);
-    const maxRate = sp < 0.5 ? 1.3 : sp < 2.5 ? 1.7 : sp < 6 ? 1.35 : 0.85;
-    const wob = (r.herded ? 0.04 : 0.12) * Math.sin(r.t * 0.7 + 1.3) * Math.min(1, sp / 2) + drunk * 0.45 * Math.sin(r.t * 1.3);
-    let wantRate = -(inp.turn + wob) * maxRate + avoidRate + homeRate;
-    if (r.buckT > 0) wantRate = Math.sin(r.t * 7) * 2.2;
-    if (r.hop >= 0) wantRate = 0;
-    r.yawRate += (wantRate - r.yawRate) * Math.min(1, dt * 3);
-    r.yaw += r.yawRate * dt;
-    if (r.hop >= 0) {
-      r.hop += dt;
-      const mfx = -Math.sin(r.yaw),
-        mfz = -Math.cos(r.yaw);
-      const ox = r.x,
-        oz = r.z;
-      r.x += mfx * r.v * dt;
-      r.z += mfz * r.v * dt;
-      if (r.hopKind === "jump" && this.jumpTick(s, r, ox, oz)) return;
+  }
+
+  private hopStep(s: SimState, r: Ride, dt: number, h0: number): boolean {
+    const w = this.o.world;
+    r.hop += dt;
+    const mfx = -Math.sin(r.yaw),
+      mfz = -Math.cos(r.yaw);
+    const ox = r.x,
+      oz = r.z;
+    r.x += mfx * r.v * dt;
+    r.z += mfz * r.v * dt;
+    if (r.hopKind === "jump" && this.jumpTick(s, r, ox, oz)) return true;
+    POS.set(r.x, 0, r.z);
+    if (r.hopKind !== "jump" && r.hop > 0.6 * r.hopLen && w.collide(POS, 0.45 * r.ds)) {
+      r.x = POS.x;
+      r.z = POS.z;
+      r.v *= 0.3;
+      r.hop = r.hopLen;
+    }
+    if (r.hop >= r.hopLen) {
+      r.hop = -1;
       POS.set(r.x, 0, r.z);
-      if (r.hopKind !== "jump" && r.hop > 0.6 * r.hopLen && w.collide(POS, 0.45 * r.ds)) {
-        r.x = POS.x;
-        r.z = POS.z;
-        r.v *= 0.3;
-        r.hop = r.hopLen;
-      }
-      if (r.hop >= r.hopLen) {
-        r.hop = -1;
-        POS.set(r.x, 0, r.z);
-        const onIt = w.collide(POS, 0.55 * r.ds);
-        if (onIt) (r.x = POS.x), (r.z = POS.z);
-        audio.play("thump", { x: r.x, y: h0, z: r.z }, { gain: 0.35, pitch: 1.3 });
-        if (r.hopKind === "jump") this.jumpLand(s, r, onIt);
-      }
-    } else if (Math.abs(r.v) > 0.01) {
-      const mfx = -Math.sin(r.yaw),
-        mfz = -Math.cos(r.yaw);
-      const hit = animalMove(w, r, mfx * r.v * dt, mfz * r.v * dt, 0.55 * r.ds, null, dt);
-      let nx = 0,
-        nz = 0,
-        blocked = hit;
-      if (hit) (nx = NAV.nx), (nz = NAV.nz);
-      if (wallsOf(w).pushOut(r.x, r.z, 0.6 * r.ds)) {
-        r.x = WALL.x;
-        r.z = WALL.z;
-        (nx = WALL.nx), (nz = WALL.nz), (blocked = true);
-      }
-      if (blocked) {
-        const into = -(mfx * nx + mfz * nz) * r.v;
-        if (into > 5.5 && (gallop || !this.smart)) {
-          this.stats.slams++;
-          if (this.dryRun) {
-            r.v = 0;
-          } else {
-            this.o.toast(pick(SLAM), "bad");
-            audio.play("thump", { x: r.x, y: h0 + 1, z: r.z }, { gain: 0.8, pitch: 0.8 });
-            this.throwOff(s, mfx * r.v * 0.8, mfz * r.v * 0.8, 2.6, 3, "slam");
-            return;
-          }
-        }
-        if (into > 4) {
-          r.v *= 0.3;
-          this.stats.stops++;
-          if (r.nopeT <= 0) {
-            r.nopeT = 3;
-            this.say(pick(SHORT), r.x, r.z, 2.2 * r.ds);
-          }
-        } else if (into > 0.5) r.v *= 0.6;
-        const sd = Math.sin(r.yaw) * nz - Math.cos(r.yaw) * nx >= 0 ? 1 : -1;
-        r.yaw += angDiff(r.yaw, Math.atan2(nz * sd, -nx * sd)) * Math.min(1, dt * 3);
-      }
+      const onIt = w.collide(POS, 0.55 * r.ds);
+      if (onIt) (r.x = POS.x), (r.z = POS.z);
+      audio.play("thump", { x: r.x, y: h0, z: r.z }, { gain: 0.35, pitch: 1.3 });
+      if (r.hopKind === "jump") this.jumpLand(s, r, onIt);
     }
+    return false;
+  }
+
+  private groundStep(s: SimState, r: Ride, dt: number, h0: number, gallop: boolean): boolean {
+    const w = this.o.world;
+    const mfx = -Math.sin(r.yaw),
+      mfz = -Math.cos(r.yaw);
+    const hit = animalMove(w, r, mfx * r.v * dt, mfz * r.v * dt, 0.55 * r.ds, null, dt);
+    let nx = 0,
+      nz = 0,
+      blocked = hit;
+    if (hit) (nx = NAV.nx), (nz = NAV.nz);
+    if (wallsOf(w).pushOut(r.x, r.z, 0.6 * r.ds)) {
+      r.x = WALL.x;
+      r.z = WALL.z;
+      (nx = WALL.nx), (nz = WALL.nz), (blocked = true);
+    }
+    if (blocked) {
+      const into = -(mfx * nx + mfz * nz) * r.v;
+      if (into > 5.5 && (gallop || !this.smart)) {
+        this.stats.slams++;
+        if (this.dryRun) {
+          r.v = 0;
+        } else {
+          this.o.toast(pick(SLAM), "bad");
+          audio.play("thump", { x: r.x, y: h0 + 1, z: r.z }, { gain: 0.8, pitch: 0.8 });
+          this.throwOff(s, mfx * r.v * 0.8, mfz * r.v * 0.8, 2.6, 3, "slam");
+          return true;
+        }
+      }
+      if (into > 4) {
+        r.v *= 0.3;
+        this.stats.stops++;
+        if (r.nopeT <= 0) {
+          r.nopeT = 3;
+          this.say(pick(SHORT), r.x, r.z, 2.2 * r.ds);
+        }
+      } else if (into > 0.5) r.v *= 0.6;
+      const sd = Math.sin(r.yaw) * nz - Math.cos(r.yaw) * nx >= 0 ? 1 : -1;
+      r.yaw += angDiff(r.yaw, Math.atan2(nz * sd, -nx * sd)) * Math.min(1, dt * 3);
+    }
+    return false;
+  }
+
+  private tireAndBuck(s: SimState, r: Ride, dt: number, drunk: number, sp: number, gallop: boolean, fx: number, fz: number): boolean {
     r.dist += Math.abs(r.v) * dt;
     this.hoofPrints(r.x, r.z, r.yaw, Math.abs(r.v) * dt, r.ds, r);
     if (sp > 7) r.stam -= dt / 24;
@@ -777,7 +813,7 @@ export class ReindeerRide {
             lz = Math.sin(r.yaw) * side;
           this.o.toast(pick(THROWN), "bad");
           this.throwOff(s, fx * (r.v + 1.5) + lx * 2.2, fz * (r.v + 1.5) + lz * 2.2, 3.4, 4, "buck");
-          return;
+          return true;
         }
       }
     } else if (r.buckAt > 0) {
@@ -787,11 +823,7 @@ export class ReindeerRide {
       const rate = (r.kind === "paddock" ? 0.0015 : r.herded ? 0.003 : 0.012) + drunk * 0.04 + (gallop && r.stam < 0.25 ? 0.06 : 0) + r.temper * 0.08;
       if (Math.random() < rate * dt) this.startBuck(r);
     }
-    advanceGait(r.gait, r.v, r.buckT > 0, r.idle > 4 && sp < 0.1, inp.turn, dt);
-    r.gait.hop = r.hop >= 0 ? r.hop / r.hopLen : -1;
-    r.gait.hopH = r.hop >= 0 ? r.hopH : 0.5;
-    r.gait.land = r.landT > 0 ? r.landT / 0.4 : 0;
-    this.pin(s);
+    return false;
   }
 
   private interrupted(s: SimState, r: Ride): boolean {

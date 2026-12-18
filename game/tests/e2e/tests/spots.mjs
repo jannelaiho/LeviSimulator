@@ -11,7 +11,7 @@
 // covers: game/src/season/mount.ts
 // covers: game/src/minigames/iceFishing.ts
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilSim, simWait, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -54,8 +54,9 @@ try {
     atGate = "";
   for (const st of lift.stands) {
     await tp(st.x, st.z, st.yaw);
-    // the prompt refreshes a few frames after arriving, which takes longer under load
-    await until(A, () => /Ride/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 8000);
+    await until(A, (a) => Math.hypot(window.__levi.state.player.x - a.x, window.__levi.state.player.z - a.z) < 0.5, st, 15000);
+    await simWait(A, 0.5);
+    await untilSim(A, () => /Ride/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 4);
     if (await liftOffered()) offered++;
     const pr = await prompt();
     if (!atGate && /Ride/.test(pr)) atGate = pr;
@@ -63,7 +64,7 @@ try {
   }
   check(offered > 0 && !!atGate, `in the entrance zone: the lift is offered (${JSON.stringify(atGate)})`);
   await A.keyboard.press("KeyE");
-  const riding = await until(A, () => window.__levi.state.player.mode === "lift", null, 6000);
+  const riding = await untilSim(A, () => window.__levi.state.player.mode === "lift", null, 6);
   check(!!riding, "E there boards the lift");
 
   const free = await A.evaluate(() => {

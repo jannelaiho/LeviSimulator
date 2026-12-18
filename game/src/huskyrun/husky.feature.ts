@@ -16,6 +16,7 @@ import {
   musherGap,
   realSecs,
   runDistance,
+  calmPay,
   runSpeed,
   TEAM_SIZE,
 } from "./sim";
@@ -28,9 +29,11 @@ declare module "../features/context" {
 }
 
 export const CALM_R = 4.5;
-export const REWARD = 40;
 const CLAIMED_KEY = "levi.husky.calmed";
-export const LINE = `🐕 The dogs flop down panting at your feet. A musher jogs up, out of breath, and drives the team home. She presses €${REWARD} into your hand.`;
+export const line = (eur: number): string =>
+  `🐕 The dogs flop down panting at your feet. A musher jogs up, out of breath, and drives the team home. She presses €${eur} into your hand.`;
+const CHASE_NEAR = 150;
+const CHASE_STEP_MAX = 25;
 
 const FUR_HAT = (l: { hatType: number }): void => {
   l.hatType = 2;
@@ -48,6 +51,9 @@ export class HuskyRunGlue {
     }
   })();
   private forced: Happening | null = null;
+  private chased = 0;
+  private approach = 0;
+  private last = { x: 0, z: 0, t: -1 };
   private readonly a = [0, 0, 0, 0];
   private readonly drv = { dist: 0, speed: 0 };
   readonly musher = { on: false, x: 0, z: 0, yaw: 0, act: "idle" as Act, speed: 0 };
@@ -67,9 +73,15 @@ export class HuskyRunGlue {
       this.live = null;
       this.musher.on = false;
       this.view.hide();
+      this.last.t = -1;
       return;
     }
-    if (this.live?.id !== h.id) this.calmedAt = -1;
+    if (this.live?.id !== h.id) {
+      this.calmedAt = -1;
+      this.chased = 0;
+      this.approach = 0;
+      this.last.t = -1;
+    }
     this.live = h;
     const len = realSecs(h.end - h.start);
     const road = this.o.road(),
@@ -78,6 +90,7 @@ export class HuskyRunGlue {
       const t = realSecs(time - h.start);
       this.musher.on = false;
       this.view.show(road, stop, runDistance(t, len), runSpeed(t, len), 0, camX, camZ);
+      this.track(time, camX, camZ);
       return;
     }
     const c = realSecs(time - this.calmTime);
@@ -105,6 +118,21 @@ export class HuskyRunGlue {
     m.act = drive > 0 ? "ski" : c < MUSHER_ARRIVE_SECS ? "walk" : "wave";
   }
 
+  private track(time: number, x: number, z: number): void {
+    const l = this.last;
+    const dt = realSecs(time - l.t);
+    if (l.t >= 0 && dt > 0) {
+      const step = Math.hypot(x - l.x, z - l.z);
+      if (step < CHASE_STEP_MAX) {
+        if (Math.hypot(this.view.lead.x - x, this.view.lead.z - z) < CHASE_NEAR) this.chased += step;
+        this.approach += (step / dt - this.approach) * Math.min(1, dt * 3);
+      }
+    }
+    l.x = x;
+    l.z = z;
+    l.t = time;
+  }
+
   canCalm(px: number, pz: number): boolean {
     const h = this.live;
     if (!h || this.calmedAt >= 0 || !this.view.group.visible) return false;
@@ -124,7 +152,7 @@ export class HuskyRunGlue {
     this.remember(h.id);
     // the HUD line, beacon and map marker stop following the leader at once
     doneEncounters.add(h.id);
-    return REWARD;
+    return calmPay({ chased: this.chased, teamSpeed: runSpeed(realSecs(this.calmedAt), realSecs(h.end - h.start)), approachSpeed: this.approach });
   }
 
   private finish(h: Happening): void {
@@ -195,7 +223,7 @@ export default defineFeature("huskyrun", {
         if (!glue.canCalm(s.player.x, s.player.z)) return false;
         const eur = glue.calm();
         if (!eur) return false;
-        ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINE, kind: "good" } });
+        ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: line(eur), kind: "good" } });
       },
       at: () => (glue.live && view.group.visible ? { x: view.lead.x, z: view.lead.z, y: ctx.world.heightAt(view.lead.x, view.lead.z) } : null),
     });

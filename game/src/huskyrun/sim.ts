@@ -87,3 +87,24 @@ export function musherGap(c: number): number {
   const k = Math.min(1, Math.max(0, c / MUSHER_ARRIVE_SECS));
   return MUSHER_HOLD + (MUSHER_START - MUSHER_HOLD) * (1 - k) * (1 - 0.35 * k);
 }
+
+export const PAY_BASE = 15;
+export const PAY_CHASE_MAX = 30;
+export const PAY_CHASE_PER_M = 0.04;
+export const PAY_FAST_MAX = 25;
+export const PAY_GENTLE_MAX = 10;
+export const GENTLE_FULL = 2.5;
+export const GENTLE_NONE = 5;
+
+export interface CalmResult {
+  chased: number;
+  teamSpeed: number;
+  approachSpeed: number;
+}
+
+export function calmPay(r: CalmResult): number {
+  const chase = Math.min(PAY_CHASE_MAX, Math.max(0, r.chased) * PAY_CHASE_PER_M);
+  const fast = PAY_FAST_MAX * clamp((r.teamSpeed - V_TIRED) / (V_START - V_TIRED), 0, 1);
+  const gentle = PAY_GENTLE_MAX * clamp((GENTLE_NONE - r.approachSpeed) / (GENTLE_NONE - GENTLE_FULL), 0, 1);
+  return Math.round(PAY_BASE + chase + fast + gentle);
+}

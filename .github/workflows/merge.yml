@@ -31,7 +31,17 @@ jobs:
           fetch-depth: 0
       - name: Squash merge
         id: merge
-        run: sh tools/merge-ready-pr.sh "$PR" --repo "$GITHUB_REPOSITORY" --confirm 2>&1 | tee "$RUNNER_TEMP/merge.log"
+        run: |
+          # Exit 2 is the gate refusing the pull request: a normal end, so only real errors show red.
+          set +e
+          sh tools/merge-ready-pr.sh "$PR" --repo "$GITHUB_REPOSITORY" --confirm 2>&1 | tee "$RUNNER_TEMP/merge.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" = 2 ]; then
+            echo "refused=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          exit "$rc"
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,7 +65,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Report what went wrong
-        if: failure() && steps.merge.outcome == 'failure'
+        if: always() && (steps.merge.outcome == 'failure' || steps.merge.outputs.refused == 'true')
         run: |
           # merge-ready lists every unmet requirement at once, as a "- " line after its heading.
           reason=$(sed -n '/^merge-ready: not merged; unmet requirements:/,$p' "$RUNNER_TEMP/merge.log")

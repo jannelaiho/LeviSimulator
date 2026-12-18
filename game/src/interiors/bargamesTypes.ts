@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { SimState } from "../sim/types";
 import type { InteriorLayout } from "./layout";
 import type { CameraRig } from "../player/cameraRig";

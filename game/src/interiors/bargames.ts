@@ -1,12 +1,10 @@
 import type * as THREE from "three";
-import type { Command, SimState } from "../sim/types";
+import type { SimState } from "../sim/types";
 import { registerAction, PRIORITY } from "../player/actions";
 import type { CameraRig } from "../player/cameraRig";
-import type { InteriorLayout } from "./layout";
-import type { InteriorLife } from "./life";
 
 import type { BarGamesCore } from "./barGamesCore";
-import type { BarCtx, BarGame, BarShare } from "./bargamesTypes";
+import type { BarCtx, BarShare } from "./bargamesTypes";
 export type { BarCtx, BarGame, BarShare } from "./bargamesTypes";
 
 export class BarGames {

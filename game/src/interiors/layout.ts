@@ -3,29 +3,13 @@ export { hashStr, Rand, FACE, L, STOOL_Y, exitDoor };
 const PI = Math.PI;
 const H_PI = PI / 2;
 import { faceCounters } from "./counterFaces";
-import type { InteractionSpot } from "../world/spots";
 import { arena } from "./arena";
-import { venueStyle, type VenueStyle } from "../sim/venueStyle";
-import { clubConcept, type ClubConcept } from "../sim/clubs";
+import { venueStyle } from "../sim/venueStyle";
+import { clubConcept } from "../sim/clubs";
 import { CLUB_BUILDERS } from "./clubs";
 import { isTuikku, tuikkuLayout } from "./tuikku";
 import { meetLayout, meetSite } from "./meetroom";
-import type {
-  InteriorKind,
-  InteriorLayout,
-  LayoutInput,
-  LightDef,
-  Opening,
-  Platform,
-  Point,
-  PointKind,
-  Prop,
-  Rect,
-  Room,
-  Seat,
-  Spot,
-  SpotAct,
-} from "./layoutTypes";
+import type { InteriorKind, InteriorLayout, LayoutInput, Rect } from "./layoutTypes";
 export type {
   InteriorKind,
   InteriorLayout,

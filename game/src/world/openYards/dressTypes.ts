@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { Proto } from "../mesh";
 import type { GlowMap } from "../lights";
 import type { TakeableKind } from "../props";

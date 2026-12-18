@@ -1,12 +1,8 @@
 // Open-area dressing: makes the empty courtyards, squares, car parks and wide gaps of the villages look
 import * as THREE from "three";
-import type { BuildingKind, VenueData, WorldFeatures } from "../../types";
-import type { WorldQueries } from "../queries";
+import type { BuildingKind, VenueData } from "../../types";
 import type { DoorInfo } from "../town";
-import type { GlowMap } from "../lights";
-import type { KeepClear } from "../keepClear";
 import type { Proto } from "../mesh";
-import type { KnockKind, TakeableKind } from "../propsTypes";
 import { C } from "../mesh";
 import { rng } from "../util";
 import type { GrayImage } from "../grayPng";

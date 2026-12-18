@@ -12,7 +12,7 @@ import { AIRPORT_PROPS } from "../airport/props";
 
 const WALL_T = 0.12;
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
-import type { AnimCtx, Animator, BuiltInterior, SwingDoor } from "./buildTypes";
+import type { BuiltInterior, SwingDoor } from "./buildTypes";
 export type { AnimCtx, Animator, BuiltInterior, SwingDoor } from "./buildTypes";
 export { mats, plane, shade, wpos };
 export type { Ctx };

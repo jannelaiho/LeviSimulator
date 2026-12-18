@@ -119,7 +119,7 @@ export function weatherFrame(s: SimState, dt: number, serverNow: number, active:
   const w = weatherAt(now + weather.offsetMs);
   const liveData = liveNow(now);
   liveWx.blend = clamp01(liveWx.blend + (liveData ? dt : -dt) / 10);
-  if (liveData && liveWx.ambient && liveWx.blend > 0) {
+  if (liveWx.ambient && liveWx.blend > 0) {
     const l = liveWx.ambient;
     const b = liveWx.blend;
     w.snow += (l.snow - w.snow) * b;

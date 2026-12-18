@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/weather/liveData.ts";`,
+    contents: `export * from "./src/weather/liveData.ts"; export { setLive, liveWx } from "./src/weather/live.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -44,6 +44,11 @@ ok(west.windX > 2.9 && Math.abs(west.windZ) < 1e-9, "a west wind blows east (+x)
 const north = M.liveAmbient({ ...base, windFromDeg: 0, windMs: 5 });
 ok(north.windZ > 2.9 && Math.abs(north.windX) < 1e-9, "a north wind blows south (+z)");
 ok(Math.hypot(M.liveAmbient({ ...base, windMs: 60 }).windX, M.liveAmbient({ ...base, windMs: 60 }).windZ) <= 8.001, "a gale is capped for the particles");
+
+M.setLive(base);
+M.setLive({ ...base, tempC: "junk" });
+M.setLive(null);
+ok(M.liveWx.data?.tempC === -14 && M.liveWx.ambient !== null, "a bad response keeps the last good reading");
 
 console.log(bad ? `${bad} liveweather checks failed` : "liveweather checks passed");
 process.exit(bad ? 1 : 0);

@@ -1,9 +1,3 @@
-/**
- * The end-of-day recap: when an in-game day ends (the clock passes midnight, or the player sleeps) a small card says
- * what that day held: distance skied, drinks, crashes and money made or spent. It fades by itself, closes with Esc,
- * and is also one tap away in the settings panel for the day so far. Nothing leaves the browser: the day's starting
- * counters are kept in localStorage and compared with the live ones.
- */
 import { defineFeature, type Handles } from "../features/context";
 import { day as dayOf } from "../sim/state";
 import type { SimState } from "../sim/types";
@@ -15,7 +9,6 @@ declare module "../features/context" {
   interface Handles {
     recap: {
       show: (r?: Recap) => void;
-      /** set by a feature that has places to sleep of the player's own: names the one the player is in bed at */
       sleptAt: ((s: SimState) => string | null) | null;
     };
   }
@@ -84,7 +77,6 @@ export default defineFeature("recap", {
       } catch {}
     };
 
-    /** adds the races the character finished on the recap's day */
     const withRaces = (r: Recap): void => {
       const list = who ? loadResults(who).filter((x) => x.day === r.day) : [];
       if (list.length) r.races = list;

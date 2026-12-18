@@ -1,20 +1,3 @@
-/**
- * Husky safari: the dog sled. Pure simulation, no three.js.
- *
- * The team knows the trail: the dogs follow the loop by themselves, as real sled dogs do. The musher's job is the
- * sled behind them:
- *   - the brake (stand on it): the dogs start flat out and will happily drag you into the first bend sideways; going
- *     downhill the sled catches up with the wheel dogs unless you brake
- *   - leaning (A / D): a sled swings wide in a bend and rides up on one runner; lean into the bend to hold the line,
- *     or you slide off the trail into the trees or tip over
- *   - helping uphill: kick with one foot (W) or jump off and run behind holding the handlebar (Shift). A team that
- *     pulls a passenger up every hill is out of breath for the finish
- * Mistakes throw you off; the team carries on down the trail without you and stops some way ahead (the lap clock
- * does not). Run after them and step back on.
- *
- * State: distance along the loop s, speed v, lateral offset u (+ = right of the trail), the team's stamina and
- * enthusiasm. The sled's world pose (x, z, yaw) is derived every step.
- */
 import { curvatureAt, pathAt, type PathPt, type TPath } from "./path";
 
 export interface HuskyInput {
@@ -34,26 +17,19 @@ export interface HuskyRun {
   v: number;
   u: number;
   uv: number;
-  /** smoothed lean -1..1 and brake 0..1 (also the render pose) */
   lean: number;
   brake: number;
   roll: number;
   t: number;
-  /** team stamina 0..100 and enthusiasm 0..1 */
   stam: number;
   hype: number;
   tired: boolean;
-  /** how hard the dogs are pulling right now 0..1 (tug lines taut / slack) */
   pull: number;
-  /** running behind the sled this step / kick stroke phase 0..1 (-1 = not kicking) */
   running: boolean;
   kickPh: number;
-  /** seconds over the tipping limit */
   over: number;
-  /** seconds running faster than legs go */
   runOver: number;
   stall: number;
-  /** while off: seconds since the fall, where the loose team will stop */
   offT: number;
   stopS: number;
   falls: number;
@@ -62,7 +38,6 @@ export interface HuskyRun {
   x: number;
   z: number;
   yaw: number;
-  /** gradient under the sled (rise per metre, + = uphill) */
   grade: number;
   ev: HuskyEvent[];
 }

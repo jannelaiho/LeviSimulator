@@ -1,4 +1,3 @@
-/** Quest tracker: a compact section under the intoxication bar (top-left HUD panel). Click to cycle quests. */
 import { stripEmoji } from "../ui/theme";
 import { escapeHtml } from "../ui/hud";
 

@@ -1,18 +1,3 @@
-/**
- * Snow forts anyone can build on open snow, seen by every player in the room. Scoop a snowball (Hold E), then E
- * packs it into a fort wall: the first block starts a low wall bowed round you, each next one (standing by your
- * wall) goes on it, middle column first, three rows high at most (src/snowman/fortKeep.ts has the layout).
- *
- * A fort is cover: snowballs hit its blocks (src/snowball/index.ts asks us through `hit`), a block takes two hits
- * (one big ball), a car, a sprint, fast skis or a slide take blocks straight off, and whatever stood on a broken
- * block tumbles off too.
- * The bottom row is solid for walkers (src/world/thinSolids.ts).
- *
- * Multiplayer rides the knock relay like the snowmen (src/props/knockNet.ts types 7–10): the builder announces the
- * fort as it grows, anyone relays the blocks they knock off, and the room keeps it (src/snowman/keep.ts
- * SnowKeep.forts) after its builder leaves, until the weather melts it or it is knocked flat. Two forts each: a third
- * takes the oldest down at once, as the room's cap does.
- */
 import * as THREE from "three";
 import type { SimState, Command } from "../sim";
 import type { World } from "../types";
@@ -27,7 +12,6 @@ import { FORT_BD, FORT_BH, FORT_BW, FORT_COLS, FORT_ROOM_ID, FORT_SLOTS, breakBi
 
 export interface BuiltFort {
   key: string;
-  /** 0 mine, FORT_ROOM_ID the room's, else the builder's player id */
   owner: number;
   fid: number;
   x: number;
@@ -57,9 +41,7 @@ const BLOCK_HP = 2;
 const ADD_REACH = 2.4;
 const FIRST_AHEAD = 1.3;
 const CHUNK_CAP = 120;
-/** seconds a broken block's lumps lie about */
 const CHUNK_LIFE = 25;
-/** knock speeds (m/s): a car through the wall, a run, skis, a slide */
 const CAR_KNOCK = 2;
 const RUN_KNOCK = 5;
 const SKI_KNOCK = 4.2;
@@ -82,7 +64,6 @@ type Placement = { obstacleNear(x: number, z: number, r: number): boolean; nearB
 
 export class BuiltForts {
   readonly list: BuiltFort[] = [];
-  /** random start: a builder back after a reload must not reuse an id the room still keeps for them */
   private nextFid = 1 + Math.floor(Math.random() * 1e6);
   private batch: InstBatch;
   private lumps: InstBatch;
@@ -334,7 +315,6 @@ export class BuiltForts {
     return -1;
   }
 
-  /** near a fort: snowballs test its blocks before the walls (its solids would stop them first) */
   inFort(x: number, z: number): boolean {
     for (const f of this.list) {
       if (Math.abs(f.x - x) > 5 || Math.abs(f.z - z) > 5) continue;
@@ -343,10 +323,6 @@ export class BuiltForts {
     return false;
   }
 
-  /**
-   * a snowball hit block `idx` (from hit()); true when it broke. Only the thrower counts hits and relays the break:
-   * another screen's copy of the arc may miss where theirs hit, so others wait for the thrower's type 8.
-   */
   damage(idx: number, dmg: number, fx: number, fz: number, mine: boolean): boolean {
     const f = this.list[Math.floor(idx / FORT_SLOTS)];
     const i = idx % FORT_SLOTS;
@@ -396,7 +372,6 @@ export class BuiltForts {
     }
   }
 
-  /** per frame */
   frame(dt: number): void {
     if ((this.reT -= dt) <= 0) {
       this.reT = REANNOUNCE_S;

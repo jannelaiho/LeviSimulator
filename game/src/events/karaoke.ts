@@ -1,12 +1,3 @@
-/**
- * Karaoke night mini-game (UI side): a 4-lane rhythm game on a canvas overlay. Notes fall onto the hit
- * line on the beat; press ← ↓ ↑ → (or D F J K) as they land. A tiny Web Audio backing track (kick, hat,
- * bass, chord stabs) plays on the UI bus and every hit "sings" a note, every miss squeaks.
- *
- * Plain timing from the audio clock (falls back to performance.now when audio is off). While a song
- * runs the overlay swallows the lane keys + WASD (capture listener), so the singer stays on stage.
- * The result goes back through a callback; EventSystem applies it to SimState in its tick().
- */
 import { audio } from "../audio";
 import { hash01 } from "../npc/rng";
 import { makeLayout } from "../interiors/layout";
@@ -79,7 +70,6 @@ const CSS = `
 .kar table{margin:6px auto 0;font-size:13px;border-collapse:collapse}
 .kar td{padding:2px 8px;text-align:left;border-bottom:1px solid var(--rule)}
 .kar tr.me td{color:var(--good);font-weight:700}
-/* phones: the four arrow pads take both bottom corners, so the stage shrinks into the gap between them, clear of Flee */
 html.phone .kar{top:8px;transform:translateX(-50%);width:clamp(240px,calc(100vw - 390px),520px);padding:6px 10px 8px;box-sizing:border-box}
 html.phone .kar h3{font-size:16px;line-height:1.1}
 html.phone .kar :is(.by,.ly2,.help){display:none}

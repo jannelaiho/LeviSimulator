@@ -1,28 +1,18 @@
-/**
- * What a player's finished live races leave behind: one line per race, kept on the device per character. The day recap
- * counts the day's races from it and the Kunniataulu phone app lists the latest ones. Pure helpers plus the small
- * localStorage store, so the rules can be unit tested without a browser.
- */
 import { fmtTime } from "../ghost/model";
 import { ordinal, rank, type Race } from "./model";
 
 export interface RaceResult {
-  /** the in-game day the race finished on */
   day: number;
-  /** course id and name as the race saw them */
   course: string;
   name: string;
   place: number;
   of: number;
-  /** seconds, start penalty included */
   time: number;
 }
 
 const KEY = "levi.race.results.";
-/** the phone app lists the latest ones; older ones add nothing a player reads */
 export const KEEP = 30;
 
-/** The result of a race that ended with this player's finish, or null when they were out or raced alone. */
 export function resultOf(r: Race, day: number, name: string): RaceResult | null {
   const t = r.me.time;
   if (t === null || r.me.out || r.racers.length < 2) return null;
@@ -57,7 +47,6 @@ export function addResult(char: string, r: RaceResult): void {
   } catch {}
 }
 
-/** One recap row for the day's races: the one race, or the count with the best placing. Null when there were none. */
 export function raceRow(list: readonly RaceResult[]): { value: string; label: string } | null {
   if (!list.length) return null;
   const best = list.reduce((a, b) => (b.place / b.of < a.place / a.of || (b.place / b.of === a.place / a.of && b.time < a.time) ? b : a));

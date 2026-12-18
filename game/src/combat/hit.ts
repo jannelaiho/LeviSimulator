@@ -1,9 +1,3 @@
-/**
- * Where fists and boots actually are, and what they touch. Forward kinematics of the jointed figure
- * (same chain as src/npc/rig.ts CharacterBatch.add) run on the move poses (src/combat/poses.ts) at a few instants
- * of a move's live window; the limb tip's path is a swept capsule tested against the targets' body capsules.
- * The contact height on the target gives the zone (head / body / leg).
- */
 import * as THREE from "three";
 import { NEUTRAL_POSE, type Pose } from "../npc/rig";
 import { MOVES, type Limb, type MoveId, type Zone } from "./moves";
@@ -104,7 +98,6 @@ export interface SweepHit {
   fx: number;
   fz: number;
   side: number;
-  /** seconds into the move when it touched */
   t: number;
 }
 

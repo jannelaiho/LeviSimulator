@@ -1,9 +1,3 @@
-/**
- * Other players' fight poses from their wire flags: the swing bits (13-14) give the legacy kind, the
- * move / stance code (src/combat/moves.ts moveBits) the detail. A swing is animated from the moment this client
- * first saw it (the flags carry no clock), so the wind-up plays in full on every screen. Also records when each
- * remote's swing was first seen: src/player/brawl.ts lines the impact up with it (PvP fairness under lag).
- */
 import type { Pose } from "../npc/rig";
 import { DEFAULT_MOVE, MOVE_BY_CODE, MOVES, STANCE, moveCode, type BaseKind, type MoveId } from "./moves";
 import { dodgePose, groggyPose, guardArms, movePose } from "./poses";
@@ -11,7 +5,6 @@ import { dodgePose, groggyPose, guardArms, movePose } from "./poses";
 const KINDS: (BaseKind | null)[] = [null, "punch", "haymaker", "shove"];
 
 interface Seen {
-  /** the swing signature last seen (kind*8 + code), the local clock (s) it was first seen and the wall clock (ms) */
   sig: number;
   t0: number;
   wall: number;
@@ -51,7 +44,6 @@ export function trackRemote(id: number, flags: number, inside: boolean, time: nu
   return e;
 }
 
-/** Wall-clock ms when this client first saw remote `id`'s current swing, and the move (null = no swing showing). */
 export function remoteSwingSeen(id: number): { wall: number; move: MoveId | null } | null {
   const e = seen.get(id);
   return e ? { wall: e.wall, move: e.move } : null;

@@ -1,15 +1,3 @@
-/**
- * What the (join) feature looks like, locally and for other players, through one vcol code (src/bus/wire.ts):
- *
- *   bus / coach   seated on the coach floor (bench pose lifted by the floor height)
- *   torch         right arm up, a lit torch in the fist (flame sprites + a glow; a real light only for your own
- *                 torch on the high tier)
- *   sparkler      right arm waving a sparkler (white sparks)
- *   lie           on your back in the snow, looking up
- *
- * Hooks, all chained (whoever was there before still runs): avatar.emote (local pose), net.joinBits (the wire code),
- * remoteSled.pose (other players' pose, the hook remotes.ts calls with vcol for walkers / skiers outdoors).
- */
 import * as THREE from "three";
 import type { Pose, Look } from "../npc/rig";
 import { HIP_H } from "../npc/rig";

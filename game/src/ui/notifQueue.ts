@@ -1,9 +1,3 @@
-/**
- * The phone notifications' banner queue as plain data (src/ui/notif.ts draws it): arrivals with one key merge into
- * one waiting line, and the next banner is the highest priority, then the oldest, once gathered and past its key's
- * cooldown. No DOM and no clock of its own, so a unit test can drive it.
- */
-
 export interface NotifAlert {
   title: string;
   x?: number;

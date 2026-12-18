@@ -1,13 +1,8 @@
-/**
- * The end-of-day recap's content, worked out from plain inputs so it can be tested without a browser.
- * recap.feature.ts takes a mark when each in-game day starts and compares it with the counters when the day ends.
- */
 import { raceRow, type RaceResult } from "../race/results";
 
 export interface DayMark {
   day: number;
   money: number;
-  /** metres skied, from the save's lifetime record */
   skied: number;
   drinks: number;
   crashes: number;
@@ -19,7 +14,6 @@ export interface Recap {
   drinks: number;
   crashes: number;
   money: number;
-  /** where the night that ended the day was slept, when it was somewhere of the player's own */
   home?: string;
   races?: RaceResult[];
 }
@@ -35,10 +29,6 @@ export const cleanMark = (v: unknown): DayMark | null => {
   return { day: o.day, money: o.money, skied: o.skied, drinks: o.drinks, crashes: o.crashes };
 };
 
-/**
- * What happened between two marks. Null when the counters went backwards (another save was loaded), so the card
- * never reports a day that is not this player's.
- */
 export function recapOf(from: DayMark, to: DayMark): Recap | null {
   const skiedM = to.skied - from.skied;
   const drinks = to.drinks - from.drinks;
@@ -53,7 +43,6 @@ export const worthShowing = (r: Recap): boolean =>
 const dist = (m: number): string => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 const eur = (n: number): string => `${n < 0 ? "−" : "+"}€${Math.abs(n)}`;
 
-/** A dry closing line; the humour is in what happened, so it only reads the numbers. */
 export function closer(r: Recap): string {
   if (r.drinks >= 4) return "Tomorrow will have opinions.";
   if (r.crashes >= 3) return "The fell won this one.";

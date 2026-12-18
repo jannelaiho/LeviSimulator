@@ -1,10 +1,3 @@
-/**
- * Runaway husky team: now and then (events/schedule.ts, kind "husky") a sled team slips its stake and bolts up and
- * down the village main road. The phone pings with where, and anyone near enough can press E to calm the dogs; a
- * musher jogs up, takes the team, drives off and pays a finder's fee (the team fades out of sight down the road). Calming is local to the player who does it, like the lost
- * wallet. Where the team is comes from the clock alone (sim.ts), so every player sees it in the same place.
- * Debug: window.__levi.huskyrun (force(), calmed).
- */
 import { doneEncounters } from "../events/done";
 import { defineFeature } from "../features/context";
 import { registerAction, PRIORITY } from "../player/actions";
@@ -34,7 +27,6 @@ declare module "../features/context" {
   }
 }
 
-/** how near a dog the player must be to calm the team, and the finder's fee */
 export const CALM_R = 4.5;
 export const REWARD = 40;
 const CLAIMED_KEY = "levi.husky.calmed";
@@ -46,7 +38,6 @@ const FUR_HAT = (l: { hatType: number }): void => {
 
 export class HuskyRunGlue {
   live: Happening | null = null;
-  /** game minutes into the happening when the player calmed it, or -1 */
   calmedAt = -1;
   private calmTime = 0;
   private claimed = ((): string => {
@@ -146,14 +137,12 @@ export class HuskyRunGlue {
     this.view.hide();
   }
 
-  /** Written at once, so a reload while the dogs sit cannot pay the fee again. */
   private remember(id: string): void {
     try {
       localStorage.setItem(CLAIMED_KEY, id);
     } catch {}
   }
 
-  /** Debug: start a runaway team now, ending `secs` game minutes later. */
   force(time: number, secs = 180): void {
     this.claimed = "";
     this.calmedAt = -1;

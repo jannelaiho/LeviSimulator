@@ -1,10 +1,3 @@
-/**
- * Ghost races: skiing a downhill piste from its top to its bottom records the run, the fastest one per piste is kept on
- * this device, and the next run from the top is raced against a translucent ghost of it. A small readout shows the gap
- * in seconds while a ghost run is on, and the result at the finish. There is nothing to start or open: it is always on
- * for every long downhill piste. New bests are also uploaded (src/ghost/proto.ts), and the Kunniataulu app can swap the
- * ghost on a piste for another player's run (src/ghost/rivals.ts).
- */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { BOARD_STANCE_YAW, boardPose, skiPose } from "../npc/anim";
@@ -74,7 +67,6 @@ interface Rival {
   id: string;
   nick: string;
   time: number;
-  /** the packed run, kept so the rival works offline */
   r: string;
 }
 

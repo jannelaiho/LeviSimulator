@@ -1,8 +1,3 @@
-/**
- * Local Legend arcs as data: each quest giver's three steps, the quests that count for each step, what the giver
- * says while that step is open, and the favour the finale earns. Arcs are keyed by giver id and steps by their
- * position, both of which are saved, so append new arcs and never reorder steps. No logic lives here.
- */
 import type { GiverId } from "../quests/defs";
 
 // saves key arcs by these ids
@@ -19,11 +14,9 @@ export interface ArcStep {
 
 export interface Arc {
   giver: GiverId;
-  /** the giver's running problem, shown in the Locals list */
   problem: string;
   steps: readonly [ArcStep, ArcStep, ArcStep];
   favour: Favour;
-  /** what the giver says once the arc is done */
   after: string;
 }
 

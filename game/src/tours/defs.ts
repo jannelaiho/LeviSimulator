@@ -1,8 +1,3 @@
-/**
- * The four day trips: names, prices, opening hours on the game clock, leaderboard ids, texts.
- * Parody names only. Hours are generous on purpose: online the world clock is shared and cannot be skipped
- * (a game hour is a real minute), so every tour starts on demand any time inside its window.
- */
 export type TourId = "husky" | "reindeer" | "safari" | "aurora";
 export const TOUR_IDS: TourId[] = ["husky", "safari", "reindeer", "aurora"];
 

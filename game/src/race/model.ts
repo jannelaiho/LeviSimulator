@@ -1,32 +1,16 @@
-/**
- * Live races between players: the pure half. One player hosts a race on a course, players next to the start join, the
- * host starts the countdown, and every racer times their own run from their own GO, so the network's delay changes
- * nobody's time. Finishers repeat their time for a while, so a racer whose connection dropped and came back within the
- * room's resume grace (same id) still gets everyone's result. race.feature.ts reads the course and the player; this file
- * only keeps the race, talks the wire (src/net/protocol.ts, RACE_QID) and ranks the racers, so it runs without a browser.
- */
 import { FINISH_R, JUMP_M, MAX_S, OFF_M, OFF_S } from "../ghost/model";
 import { RACE_MAX, type QuestData } from "../net/protocol";
 
-/** seconds between the host's repeats of open + roster while gathering, and after which an unrepeated race is gone */
 export const OPEN_S = 3;
 export const OPEN_TTL_S = 10;
-/** a roster without a joiner this long after their ask means the host left them out */
 export const JOIN_WAIT_S = 2;
-/** the 3-2-1 before GO */
 export const COUNT_S = 3;
-/** seconds between progress marks while racing */
 export const MARK_S = 1;
-/** a finisher repeats their time this often, for this long after finishing */
 export const DONE_S = 4;
 export const DONE_KEEP_S = 60;
-/** a racer heard nothing from for this long is out: longer than the room's 30 s resume grace */
 export const STALE_S = 40;
-/** the standings stay up this long once every racer has a result */
 export const RESULT_S = 12;
-/** a racer whose distance down the course has not grown for this long has stopped racing: out, so the race can end */
 export const STALL_S = 60;
-/** metres down the course from its top line at GO that count as a jumped start, and what it costs */
 export const FALSE_M = 8;
 export const FALSE_PENALTY_S = 3;
 export const FALSE_S_PER_M = 0.25;
@@ -36,14 +20,10 @@ export type Phase = "gather" | "count" | "run" | "over";
 export interface Racer {
   id: number;
   nick: string;
-  /** metres along the course */
   s: number;
-  /** finish time in seconds, or null while racing */
   time: number | null;
   out: boolean;
-  /** local clock of the last message from them */
   heard: number;
-  /** local clock of the last time `s` grew */
   moved: number;
 }
 
@@ -51,19 +31,14 @@ export interface Race {
   host: number;
   run: number;
   course: string;
-  /** the start, metres */
   x: number;
   z: number;
   hostNick: string;
   phase: Phase;
   racers: Racer[];
-  /** local clock: when the countdown ends (count) / ended (run) */
   goAt: number;
-  /** local clock: when every racer had a result */
   overAt: number;
-  /** this player's own racer entry */
   me: Racer;
-  /** a joiner is in once the host's roster names them */
   inRoster: boolean;
 }
 
@@ -74,7 +49,6 @@ export interface Offer {
   course: string;
   x: number;
   z: number;
-  /** local clock of the last open heard */
   t: number;
 }
 
@@ -101,7 +75,6 @@ export function ordinal(n: number): string {
   return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 }
 
-/** offers are told apart by host and token together, so nobody can call off or overwrite another player's race */
 export const offerKey = (host: number, run: number): number => host * 1e7 + run;
 
 export class RaceBook {
@@ -110,7 +83,6 @@ export class RaceBook {
   private openT = 0;
   private progT = 0;
   private markT = 0;
-  /** this player's finish, repeated after the race is off the screen too */
   private done: { host: number; run: number; ms: number; t: number; until: number } | null = null;
   private readonly ranked: Racer[] = [];
 
@@ -124,7 +96,6 @@ export class RaceBook {
     return this.race !== null;
   }
 
-  /** start gathering a race as its host */
   host(course: string, x: number, z: number, run: number, now: number): Race | null {
     const me = this.self();
     if (this.race || !me.id) return null;
@@ -147,7 +118,6 @@ export class RaceBook {
     return null;
   }
 
-  /** the host starts the countdown; false when nobody else is in */
   start(now: number): boolean {
     const r = this.race;
     if (!r || r.phase !== "gather" || r.host !== r.me.id || r.racers.length < 2) return false;
@@ -157,7 +127,6 @@ export class RaceBook {
     return true;
   }
 
-  /** walk away from the race: before the start it is dropped, after it the racer is out */
   leave(now: number): void {
     const r = this.race;
     if (!r) return;
@@ -172,7 +141,6 @@ export class RaceBook {
     } else this.race = null;
   }
 
-  /** where this racer is now, metres along the course */
   progress(s: number, now: number): void {
     const r = this.race;
     if (!r || r.phase !== "run" || r.me.out || r.me.time !== null) return;
@@ -197,7 +165,6 @@ export class RaceBook {
     this.settle(r, now);
   }
 
-  /** a dropped connection is over: repeat the finish now rather than at the next beat */
   reconnected(now: number): void {
     if (this.done && now < this.done.until) {
       this.done.t = now;
@@ -289,7 +256,6 @@ export class RaceBook {
     }
   }
 
-  /** repeats, expiries and the end of the race; returns the race (null when there is none) */
   tick(now: number): Race | null {
     for (const [k, o] of this.offers) if (now - o.t > OPEN_TTL_S) this.offers.delete(k);
     const d = this.done;
@@ -384,13 +350,7 @@ export class RaceBook {
 
 export type Verdict = "on" | "out" | "finish";
 
-/**
- * One racer's run along the course, judged a few times a second from where they are: the furthest point reached, the
- * jumped-start penalty, and the ghost races' rules for going off the course, a teleport, the time limit and the finish.
- * A piste keeps the ghost races' off-piste distance; a vehicle route passes its own to reset().
- */
 export class Judge {
-  /** metres down the course reached */
   s = 0;
   penalty = 0;
   private started = false;
@@ -411,11 +371,6 @@ export class Judge {
     this.lastZ = z;
   }
 
-  /**
-   * `hitS`/`hitD` = where the racer projects onto the course line, `riding` = still on what they race on (skis or a board,
-   * lying after a crash included; or the same kind of vehicle), `el` = seconds since GO, `dt` = seconds since the last call. Already well down the course at the first call
-   * after GO is a jumped start.
-   */
   step(len: number, hitS: number, hitD: number, x: number, z: number, riding: boolean, el: number, dt: number): Verdict {
     if (!this.started) {
       this.started = true;

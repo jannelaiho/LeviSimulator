@@ -1,7 +1,3 @@
-/**
- * Guided tours (src/tours): the husky and reindeer safaris booked at the desk and from the phone's tour app.
- * Published as "tours" for the busy checks, the steering and the camera in main.ts that still call it.
- */
 import { defineFeature } from "../features/context";
 import { ToursGlue } from "./index";
 

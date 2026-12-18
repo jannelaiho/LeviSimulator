@@ -1,8 +1,3 @@
-/**
- * The Today card: today's three goals, the next happening and the nearest quest giver on one card, with Show on map
- * and Taxi there for the last two. It opens by itself once a day on arrival and fades, and is always one tap away
- * in the settings panel (the gear, which phones have too). It is never a standing HUD panel.
- */
 import { defineFeature } from "../features/context";
 import { fmtLeft, msToReset } from "../daily/clock";
 import { descOf, TPL_BY_ID } from "../daily/templates";

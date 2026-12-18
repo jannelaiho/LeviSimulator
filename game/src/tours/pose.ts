@@ -1,24 +1,15 @@
-/**
- * Rider poses shared by the local avatar, the NPC guides and remote players (wire emotes, see
- * src/player/emotes.ts): standing on the runners of a dog sled, sitting in a sleigh / cargo sled.
- * Every function overwrites the whole pose and returns the smoothing rate.
- */
 import { idlePose, seatedPose, stridePhase, walkPose } from "../npc/anim";
 import { HIP_H, type Pose } from "../npc/rig";
 
-/** wire-only emote ids (src/net/protocol.ts EMOTE_MAX): driving a dog sled / riding as a passenger on a tour */
 export const TOUR_MUSH_EMOTE = 13;
 export const TOUR_SEAT_EMOTE = 14;
 
 export interface MushOpts {
   lean: number;
-  /** 0..1 standing on the brake */
   brake: number;
-  /** kick stroke phase 0..1, -1 = both feet on the runners */
   kick: number;
   running: boolean;
   speed: number;
-  /** metres travelled (drives the running stride) */
   dist: number;
   time: number;
 }
@@ -96,7 +87,6 @@ export function reinsPose(t: Pose, time: number, seed: number, hipY: number): nu
   return 10;
 }
 
-/** Remote players (applyEmote): the same poses with neutral inputs; lifted a little, because remote walkers are drawn sunk into deep snow. */
 export function tourEmotePose(t: Pose, id: number, at: number): number {
   if (id === TOUR_MUSH_EMOTE) {
     const r = mushPose(t, { lean: 0, brake: 0, kick: -1, running: false, speed: 5, dist: 0, time: at });

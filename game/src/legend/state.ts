@@ -1,29 +1,18 @@
-/**
- * Local Legend progress on the character: steps done per giver, the standing they add up to and the holiday title
- * that standing gives. Pure functions over SimState so the sim, the title ladder and unit tests can share them.
- * It does not toast, unlock wardrobe items or touch the scene; legend.feature.ts does that.
- */
 import type { SimState } from "../sim";
 import { GIVERS, type GiverId, type QuestDef } from "../quests/defs";
 import { ARC_BY_GIVER, ARC_STEPS, ARCS, LOCALS, type Arc } from "./arcs";
 
-/** Standing at which finales open and the title becomes Regular. */
 export const REGULAR_STANDING = 3;
-/** Standing at which the title becomes Local. */
 export const LOCAL_STANDING = 10;
 
 export interface LegendSave {
   v: 1;
-  /** steps done per giver, 0 to ARC_STEPS; a giver missing here has not been credited yet */
   steps: Partial<Record<GiverId, number>>;
-  /** venue id where staff prices apply, set when Jonna's favour is granted */
   bar?: string;
-  /** cutscenes already played for this character (ids in src/cutscene/scenes.ts), so each plays once */
   seen?: string[];
   help?: number;
 }
 
-/** Most standing the rescues add, so helping alone never reaches the Regular title. */
 export const HELP_CAP = 2;
 
 type S = SimState & { legend?: LegendSave; quests?: { done?: Record<string, number> } };
@@ -40,7 +29,6 @@ export const TITLES: Readonly<Record<TitleId, Title>> = {
   legend: { id: "legend", name: "Legend of Levi" },
 };
 
-/** The holiday title for a standing; Legend of Levi needs every giver's arc done, not just a high standing. */
 export function titleFor(standing: number, arcsDone: number): Title {
   if (arcsDone >= LOCALS.length) return TITLES.legend;
   if (standing >= LOCAL_STANDING) return TITLES.local;
@@ -50,17 +38,12 @@ export function titleFor(standing: number, arcsDone: number): Title {
 
 const validStep = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= ARC_STEPS;
 
-/** Steps of an arc already earned by quests finished before the arc existed, taken in order. */
 function retroCredit(arc: Arc, done: Record<string, number>): number {
   let n = 0;
   while (n < ARC_STEPS && arc.steps[n].quests.some((id) => done[id] !== undefined)) n++;
   return n;
 }
 
-/**
- * The character's legend progress, created on first use. An arc the save has no entry for (a new save, or an arc
- * added after the save was made) is credited once from the quests already finished.
- */
 export function legendOf(s: SimState): LegendSave {
   const x = s as S;
   let l = x.legend;
@@ -99,10 +82,8 @@ export function arcsDoneOf(s: SimState): number {
   return n;
 }
 
-/** The character's holiday title; the input the nameplate title ladder reads. */
 export const titleOf = (s: SimState): Title => titleFor(standingOf(s), arcsDoneOf(s));
 
-/** The arc whose open step this quest would complete, with that step's index. */
 export function openStepFor(s: SimState, questId: string): { arc: Arc; step: number } | null {
   for (const arc of ARCS) {
     const step = stepOf(s, arc.giver);
@@ -111,13 +92,11 @@ export function openStepFor(s: SimState, questId: string): { arc: Arc; step: num
   return null;
 }
 
-/** A plain loop: the quest system asks about finales every frame for the givers' markers. */
 function finaleArc(questId: string): Arc | null {
   for (const arc of ARCS) if (arc.steps[ARC_STEPS - 1].quests.includes(questId)) return arc;
   return null;
 }
 
-/** Whether a finale quest is offered: its arc's earlier steps are done and the player is a Regular. A finale stays open once played. */
 export function finaleOpen(s: SimState, questId: string): boolean {
   const arc = finaleArc(questId);
   return !!arc && stepOf(s, arc.giver) >= ARC_STEPS - 1 && standingOf(s) >= REGULAR_STANDING;
@@ -151,7 +130,6 @@ export function giverLine(s: SimState, giver: GiverId): string | null {
   return arc.steps[step].line;
 }
 
-/** The wheel tag for a quest that is the open step of its giver's arc. */
 export function stepTag(s: SimState, def: QuestDef): string | null {
   const open = openStepFor(s, def.id);
   return open && open.arc.giver === def.giver ? `★ ${GIVERS[def.giver].name}'s story ${open.step + 1}/${ARC_STEPS}` : null;

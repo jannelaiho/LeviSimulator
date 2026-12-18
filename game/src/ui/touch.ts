@@ -1,18 +1,3 @@
-/**
- * Touch controls for phones and tablets. Only built when TOUCH (src/ui/device.ts); desktop never sees it.
- *
- * Everything goes through the same paths as the keyboard and mouse, so no game module needs to know about touch:
- *  - left thumb: floating joystick → Controls.stick (analog walk / ski steer / drive, far push = run). While a
- *    minigame owns the keyboard it presses W A S D (arrows in karaoke) instead.
- *  - right thumb: drag to look → Controls.mouseDX/DY (consumeMouse applies lookDelta: invert / sensitivity).
- *    While a minigame runs, the drag is a synthetic mousemove (their aim reads movementX/Y) and a tap is a
- *    left click on the canvas (throw / pull).
- *  - buttons dispatch synthetic KeyboardEvents (keydown on touch, keyup on release), so holds work too:
- *    hold E to brush a car, hold Space on the lift, hold F for a haymaker.
- *  - keycaps in game panels / pickers (<b>1</b> Friendly game, <b>U</b> go…) are tappable: they press that key.
- *  - overlays (menus, map, phone, help): taps are clicks; a close button sends Esc; the map pans / pinches.
- * Other modules can ask for a custom key pad with touchPad.request(owner, keys) while they own the input.
- */
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
@@ -132,7 +117,6 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .hide{display:none!important}
 .tc-g{right:96px;bottom:74px;width:54px;height:54px!important}
 .tc-c{right:356px;bottom:14px;height:44px!important;font-size:13px!important} /* skis pill, left of the USE plate */
-/* E: a fixed-size plate (icon · what it does · "hold: …"); Q is the round HANDS button */
 .tc .b.tc-e{justify-content:flex-start;gap:8px;background:var(--sign);color:var(--ink);border-radius:10px;text-transform:none;letter-spacing:0}
 .tc .b.tc-e.dn{background:var(--paper)}
 .tc-e .tx{display:flex;flex-direction:column;min-width:0;gap:2px;text-align:left}
@@ -153,7 +137,6 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .b.tc-items{right:160px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: placePhone */
 .tc-items .ic{width:24px;height:24px}
 .tc:is([data-m=derby],[data-m=conga]) .tc-items{display:none!important}
-/* phone: full size (no zoom), 44 px back button and rows, the screen scrolls */
 html.touch .ph-head button{min-width:44px;min-height:44px;box-sizing:border-box;display:grid;place-items:center;font-size:24px;padding:0}
 html.touch .ph-head{padding:4px 10px 4px 4px}
 html.touch .ph-row{min-height:44px}
@@ -162,15 +145,11 @@ html.touch .ph-sf .bar button{min-width:44px;height:44px}
 .tc-jump.drink{background:var(--sign);color:var(--ink)}
 .tc-top{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}
 .tc-top .b{position:static;font-size:13px;padding:3px 9px 0}
-/* the utility row is folded into one Menu button; E / Q buttons need no keycaps on a touch screen */
 .tc-top:not(.open) .b:not(.tc-menu){display:none}
 .tc-top .tc-menu{min-width:58px}
 .tc .b.tc-e .k,.tc .b.tc-q .k{display:none}
 html.phone:not(.tc-menu-open) .net-status{display:none!important}
-/* phones: no minimap (Menu → Map) */
 html.phone .minimap{display:none!important}
-/* phones: the close X takes the top-left corner while a screen covers the game, so the clock and quest card step aside;
-   an open Menu list sits where toasts appear; the gun plates move off the top-right buttons to above the aim buttons */
 html.phone.tc-cov .hud-tl{visibility:hidden}
 html.phone.tc-menu-open .ui .toasts{visibility:hidden}
 html.phone.touch .gun-ammo{right:calc(200px + env(safe-area-inset-right));bottom:96px}
@@ -189,11 +168,9 @@ html.phone.touch .hunt-lic{right:calc(200px + env(safe-area-inset-right));bottom
 .tc-rot b{font:600 34px/1 var(--f-display);color:var(--sign)}
 .tc-rot span{font:400 15px/1.4 var(--f-body);color:var(--muted);max-width:280px}
 @media (orientation:portrait){html.phone .tc-rot{display:flex}}
-/* phones: smaller HUD plates (the 3D view needs the room) */
 html.phone .hud-tl,html.phone .hud-tr,html.phone .hud-bl,html.phone .toasts,html.phone .minimap,html.phone .minimap-zoom,html.phone .drv-panel,
 html.phone .drv-heat,html.phone .wanted,html.phone .net-chat,html.phone .net-status,html.phone .so-line,html.phone .ev-panel:not(.ev-mirror),html.phone .q-tracker,
 html.phone .hud-prompt,html.phone .bg-hud,html.phone .mg,html.phone .bg-meter{zoom:.66}
-/* minigame panels: top left beside Quit, clear of the left stick */
 html.phone .mg{left:200px;top:10px}
 html.phone .minimap{zoom:.5;right:auto;left:16px;bottom:auto;top:150px}
 html.phone .net-status{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:92px}
@@ -282,7 +259,6 @@ export class TouchControls {
       indoors?: () => boolean;
       camera?: () => THREE.Camera | null;
       heightAt?: (x: number, z: number) => number;
-      /** true while Q has no action at all (asked only on a tap, not every frame) */
       qIdle?: () => boolean;
     },
   ) {
@@ -418,7 +394,6 @@ export class TouchControls {
     }).observe(document.body, { childList: true, subtree: true });
   }
 
-  /** Once per frame (cheap: DOM only changes when the context does). */
   update(): void {
     const c = this.o.ctx();
     this.c = c;
@@ -590,7 +565,6 @@ export class TouchControls {
     if (on) this.menuT = window.setTimeout(() => this.setMenu(false), 6000);
   }
 
-  /** E: icon + what it does + the hold variant (from the same prompt HTML the HUD shows, so they never disagree). */
   private eSig: string | null = null;
   private eLower = "";
   private cSig = "";

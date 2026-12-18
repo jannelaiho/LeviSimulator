@@ -1,8 +1,3 @@
-/**
- * The decisions behind the choice wheel (src/ui/choiceWheel.ts), with no DOM: how a long menu line becomes a wheel
- * label, how a long list becomes a ring of groups that the number keys can still reach, and what each key does.
- * tests/choicewheel-unit.mjs runs it in Node.
- */
 import { stripEmoji } from "./theme";
 import { confirmsHighlight, FLAT_MAX, layoutWheel, stepDir, type WheelGroup, type WheelNode } from "./wheelKeys";
 
@@ -26,11 +21,6 @@ export function shortLabel(label: string, max = LABEL_MAX): string {
   return `${(sp > max / 2 ? cut.slice(0, sp) : cut).replace(/[\s,.:;&+-]+$/, "")}…`;
 }
 
-/**
- * The top ring of a grouped wheel, or null for a flat one (FLAT_MAX entries or fewer). Like layoutWheel, but the top
- * ring never holds more than FLAT_MAX nodes, so keys 1–9 and 0 reach every one: lone entries that would crowd it
- * go into the `rest` group, then the smallest groups do.
- */
 export function layoutChoices(
   entries: readonly { group?: string }[],
   groupList: readonly { id: string; label: string; icon?: string }[],

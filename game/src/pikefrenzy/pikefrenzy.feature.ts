@@ -1,11 +1,3 @@
-/**
- * The giant pike frenzy: on some days a rumour sends the village to the frozen lake. While it runs (rules.ts, the same
- * minutes for everyone on the world clock) a strike on the ice may be a giant pike, extra NPC fishers crowd the camp, a
- * headline alert and a map ping point there, and the first player in the room to land the pike wins money and a
- * trophy and may post the photo to Frostagram. A win is announced on the quest relay (qid "pike", op "done", [day]);
- * clients that do not know it simply never hear of it.
- * Debug: window.__levi.pikefrenzy (force() opens a frenzy now, whatever the day).
- */
 import { defineFeature } from "../features/context";
 import { PIKE_FRENZY_ENABLED } from "../flags";
 import { notify } from "../ui/notif";
@@ -24,7 +16,6 @@ const CAPTIONS = [
 ];
 
 class PikeFrenzy {
-  /** world minute a debug frenzy runs from; windowAt knows nothing of it */
   forced: Window | null = null;
   readonly claims = new Claims();
   win: Window | null = null;
@@ -48,10 +39,8 @@ export default defineFeature(
       let alerted = 0;
       let gone = false;
       let nowT = 0;
-      /** the day whose claim I have made but not yet been paid for, and its weight */
       let landed = 0;
       let landedKg = 0;
-      /** the claim is not yet on the relay (the shared send budget was spent): retried each frame */
       let unsent = false;
       const self = (): number => (net.client.isOnline ? net.selfId : 0);
       const live = (): boolean => !!pf.win && !pf.claims.decided(pf.win.day);

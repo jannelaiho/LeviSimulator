@@ -1,7 +1,3 @@
-/**
- * The holiday title ladder on the nameplate: sends the local character's rung with their look and re-sends it when
- * a quest moves it. Remote nameplates read it in net/remotes.ts. Needs Local Legend, which owns standing.
- */
 import { defineFeature } from "../features/context";
 import { titleOf } from "../legend/state";
 import { LOOK_MIN_MS } from "../net/protocol";

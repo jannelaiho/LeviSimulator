@@ -1,7 +1,3 @@
-/**
- * The finale quests of the last four Local Legend arcs (Günther, Veikko, Jouni, Raimo). Like finales.ts they are
- * `story` quests that legend.feature.ts adds only when the flag is on, and every one can be finished alone.
- */
 import type { Pt2, QCtx, QuestDef, QuestExtra, QuestRun, Target } from "../quests/defs";
 import { GIVERS } from "../quests/defs";
 import { ringSpot } from "./steps";
@@ -9,13 +5,10 @@ import { ringSpot } from "./steps";
 const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
 const giverT = (c: QCtx, id: "sculptor" | "herder", icon: string): Target => ({ ...c.giver(id), label: `Talk to ${GIVERS[id].name}`, icon });
 
-/** metres from Günther that count as standing with him, and seconds the farewell photo takes */
 const PHOTO_R = 6;
 const PHOTO_S = 5;
-/** metres from the farewell night that count as having brought Günther */
 const FAREWELL_R = 14;
 
-/** Where Günther's farewell night is: the Areena, or the front slope base in a world without one. */
 const farewell = (c: QCtx): Pt2 => c.places.areena ?? c.places.frontBase;
 
 const GUENTHER_LOST = ['"Hallo? Where is the guide? HALLO?"', '"Too fast! I am carrying a souvenir!"', '"It is dark and I am in a hurry. Please."'];
@@ -70,7 +63,6 @@ const farewellNight: QuestDef = {
   done: 'SNAP. Günther is crying, the whole Areena is waving. "In Bielefeld I will say: this person, this person is Lapland."',
 };
 
-/** Critics wait around Veikko's sculptures, and the unveiling needs the player still beside him. */
 const CRITICS = 3;
 const CRITIC_R = 6;
 const UNVEIL_R = 8;
@@ -90,7 +82,6 @@ const galleryOpening: QuestDef = {
   steps: [`Find the ${CRITICS} critics among Veikko's sculptures`, "Back to Veikko for the unveiling", `Stand beside Veikko for the unveiling, ${UNVEIL_S} s`],
   reward: { money: 80, fun: 40 },
   story: true,
-  /** r.t is counted down by the quest system, so the unveiling time lives in r.x */
   start(r, c) {
     r.a = ((c.s.time * 7.13) % 1) * Math.PI * 2;
     r.b = (c.s.time * 3.77) % 1;
@@ -166,7 +157,6 @@ const galleryOpening: QuestDef = {
   done: "The sheet comes off. It is a snowman with a nose. The critics applaud for a long time, mostly to keep warm.",
 };
 
-/** metres Rudolf-Pekka must be walked before the village counts, so a giver near the village does not skip the parade */
 const PARADE_M = 100;
 const PARADE_R = 14;
 const HOME_R = 12;

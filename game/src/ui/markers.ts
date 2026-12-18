@@ -1,15 +1,3 @@
-/**
- * Relevance rules for quest / event / activity markers (minimal HUD).
- *
- * - world icons (event beacons' floating icons, quest-giver "!" / "?" sprites) only near, fading with distance
- * - light pillars (src/events/beacons.ts) only for live / starting-soon things within ~600 m, at most MAX_BEAMS
- * - the edge arrow + distance (src/events/ui.ts) only for the one tracked target, gone beyond ~800 m
- * - nothing at all while markerCtx.hide (menus, phone / selfie photo mode, minigames, karaoke) or indoors
- *
- * Setting "Markers: all / nearby / off" in the settings panel (default nearby). "all" = the old behaviour.
- * The minimap / trail map (events/markers.ts) are unchanged: they are cropped to their own view anyway.
- */
-
 export type MarkerMode = "all" | "nearby" | "off";
 
 const KEY = "levi.markers";
@@ -62,7 +50,6 @@ export function fadeBand(d: number, near: number, far: number): number {
   return 1 - t * t * (3 - 2 * t);
 }
 
-/** Add the "Markers" row to the settings panel (src/ui/audioSettings.ts must be mounted first). */
 export function mountMarkerSetting(): void {
   const box = document.querySelector(".snd-panel .extra");
   if (!box || box.querySelector("[data-k=markers]")) return;

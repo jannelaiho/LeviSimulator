@@ -1,17 +1,3 @@
-/**
- * Quests: quest givers standing around Sirkka with a "!" over their heads, who speak their pitch on the prompt line
- * while the choice wheel offers Accept / Not now, a compact tracker under the intoxication bar, and a waypoint that
- * feeds the events beacon / edge arrow / minimap (EventSystem.questTarget). Solo quests: defs.ts.
- * Co-op quests over the multiplayer relay: coop.ts.
- *
- * Saved in an optional `quests` field on SimState (old saves simply lack it).
- *
- * main.ts wiring:
- *   const quests = new QuestSystem({ scene, world, npcs, events, net, hudRoot, mokkiDoor, choice, toast });
- *   (E at a giver / relay hand-off is a context action: src/player/actions.ts, PRIORITY.quest)
- *   quests.tick(state, dt)                           after the sim steps (before toasts are drained)
- *   quests.update(dt, state, camera, hidden)         after events.update (re-adds its map markers)
- */
 import * as THREE from "three";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 import { day, type SimState } from "../sim";
@@ -85,7 +71,6 @@ export interface OfferRow {
   money: number;
   dist: number;
 }
-/** The co-op quest you have joined: one at a time, shown after the solo ones. */
 export interface CoopRow {
   title: string;
   giver: string;
@@ -115,16 +100,11 @@ export interface QuestOptions {
   toast(text: string, kind?: "info" | "good" | "bad" | "drunk"): void;
 }
 
-/** A story layered on the quests (src/legend): which hidden quests it opens, and what the givers say about it. */
 export interface QuestStory {
   open(s: SimState, def: QuestDef): boolean;
-  /** the giver's greeting while they have an offer, in place of their usual hello */
   hello(s: SimState, giver: GiverId): string | null;
-  /** a short tag for a quest's entry on the giver's wheel */
   tag(s: SimState, def: QuestDef): string | null;
-  /** called once a quest is finished, before it is paid; returns a few words for the quest-complete toast */
   done(s: SimState, def: QuestDef): string;
-  /** called when the player talks to a giver; returning true holds the giver's wheel until the story calls `open` */
   greet?(s: SimState, giver: GiverId, open: () => void): boolean;
 }
 
@@ -245,7 +225,6 @@ function makeBoot(): THREE.Group {
 export class QuestSystem {
   readonly places: QuestPlaces;
   readonly coop: Coop;
-  /** extra sections features add to the phone's Quests app, as escaped HTML */
   readonly sections: ((s: SimState) => string)[] = [];
   story: QuestStory | null = null;
   readonly giverActs = new Map<GiverId, Act>();
@@ -363,8 +342,6 @@ export class QuestSystem {
       blackPistes: black,
     };
 
-    /** Out of buildings and a few metres off roads (snowploughs and taxis bury people standing in the street), and
-     * clear of placed things (a kick sled at her feet takes E from the giver). */
     const nearRoad = (x: number, z: number) =>
       w.isOnRoad(x, z) || [0, 1, 2, 3, 4, 5].some((i) => w.isOnRoad(x + Math.cos(i * 1.05) * 3.5, z + Math.sin(i * 1.05) * 3.5));
     const nudge = (x: number, z: number): Pt2 => {
@@ -662,7 +639,6 @@ export class QuestSystem {
     if (q.focus >= q.active.length) q.focus = 0;
   }
 
-  /** The nearest giver with a quest to hand in, else with an offer. */
   nearestGiver(s: SimState): { id: string; name: string; x: number; z: number; ready: boolean } | null {
     const p = s.player;
     let best: { g: GiverSpot; ready: boolean; d: number } | null = null;
@@ -880,7 +856,6 @@ export class QuestSystem {
     }
   }
 
-  /** Gives up a solo quest, as the giver's "drop" choice does. */
   drop(id: string): void {
     const s = this.state;
     const def = QUEST_BY_ID.get(id);
@@ -894,7 +869,6 @@ export class QuestSystem {
     this.o.toast(`Quest dropped: ${def.title}. ${GIVERS[def.giver].name} pretends not to mind.`, "info");
   }
 
-  /** Leaves the co-op quest you have joined, as the giver's "leave" choice does. */
   leaveCoop(): void {
     if (!this.coop.mine()) return;
     this.coop.leave();
@@ -915,7 +889,6 @@ export class QuestSystem {
     this.hudT = 1;
   }
 
-  /** What the phone's Quests app shows: the active quests, what the givers offer now, and how many are done. */
   log(s: SimState): QuestLog {
     const q = questsOf(s);
     const c = this.ctx;

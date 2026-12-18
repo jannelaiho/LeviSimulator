@@ -1,4 +1,3 @@
-/** When and how the show launches shells: a pure function of the shared world minute, so every player sees the same one. */
 export interface FirePlan {
   seed: number;
   k: number;
@@ -12,7 +11,6 @@ const hash = (n: number): number => {
   return (h ^ (h >>> 13)) >>> 0;
 };
 
-/** Roughly one burst per world minute (a minute lasts a real second online). Null: a quiet beat. */
 export function firePlan(minute: number): FirePlan | null {
   const seed = hash(Math.floor(minute)) || 1;
   const u = (seed >>> 8) / 16777216;

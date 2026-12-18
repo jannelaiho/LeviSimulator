@@ -1,9 +1,3 @@
-/**
- * What a cutscene is, as data, and the pure maths that turns a script and a time into a camera pose. Scripts are
- * written in the scene's own frame, so one script works wherever its giver stands: the origin is the anchor on the
- * ground, "front" points from the giver towards the player, "right" is to the giver's right as they face the
- * player, and "up" is metres above the ground at the anchor. Nothing here touches the scene or the DOM.
- */
 import type { Act } from "../events/actors";
 import type { Outfit } from "../npc/look";
 import type { Role } from "../npc/talk";
@@ -11,23 +5,19 @@ import type { GiverId } from "../quests/defs";
 
 export type Anchor = "giver" | "player";
 
-/** metres to the right of, above and in front of an anchor */
 export type Off = readonly [right: number, up: number, front: number];
 
 export interface CamKey {
   at: Anchor;
   eye: Off;
   look: Off;
-  /** vertical field of view in degrees; the player's own when left out */
   fov?: number;
 }
 
 export interface Shot {
-  /** seconds the shot lasts */
   s: number;
   from: CamKey;
   to?: CamKey;
-  /** the line spoken over the shot: "giver" is the giver's own name */
   say?: { who: string; text: string };
   act?: Act;
   castAct?: Act;
@@ -38,25 +28,18 @@ export interface CastSpot {
   outfit: Outfit;
   role: Role;
   at: Anchor;
-  /** metres to the right of and in front of the anchor */
   off: readonly [right: number, front: number];
   face: Anchor;
 }
 
 export interface Scene {
-  /** saved in the character's seen list: never rename one */
   id: string;
   giver: GiverId;
-  /**
-   * a first meeting plays the first time you talk to the giver, a finale the first time after the arc is done, and
-   * the promotion once when every arc is done, at whichever giver the player talks to next
-   */
   kind: "meet" | "finale" | "promotion";
   cast?: readonly CastSpot[];
   shots: readonly Shot[];
 }
 
-/** Where the scene's frame sits in the world, fixed when it starts. */
 export interface Frame {
   gx: number;
   gz: number;
@@ -93,7 +76,6 @@ export const duration = (sc: Scene): number => {
   return t;
 };
 
-/** Which shot plays at time t, and how far through it (0..1); past the end it is the last shot at 1. */
 export function shotAt(sc: Scene, t: number, out: { i: number; u: number }): void {
   let start = 0;
   for (let i = 0; i < sc.shots.length; i++) {
@@ -109,7 +91,6 @@ export function shotAt(sc: Scene, t: number, out: { i: number; u: number }): voi
   out.u = 1;
 }
 
-/** Eased in and out, so a camera move starts and stops softly. */
 export const ease = (u: number): number => {
   const v = Math.min(1, Math.max(0, u));
   return v * v * (3 - 2 * v);

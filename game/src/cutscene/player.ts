@@ -1,10 +1,3 @@
-/**
- * Plays one cutscene for the local player: takes the camera after the camera rig has posed it, shows two letterbox
- * bars and the lines on the subtitle strip, has the giver and the cast play existing actions, and turns any key,
- * click or tap into a skip. When it ends the rig gets its own yaw, pitch and distance back, so the next frame's
- * camera is the one the player left. Nothing goes on the wire: other players see the player standing idle.
- * Rules for when a scene may start or must stop live in cutscene.feature.ts.
- */
 import * as THREE from "three";
 import type { CameraRig } from "../player/cameraRig";
 import type { QuestSystem } from "../quests";
@@ -14,21 +7,15 @@ import { subtitles, type Sub } from "../ui/subtitles";
 import { HoldSkip, RELEASE } from "./holdSkip";
 import { type Anchor, type CamKey, duration, ease, type Frame, type Off, place, type Scene, shotAt } from "./script";
 
-/** seconds at the start in which input is swallowed but does not skip, so the E that started it cannot end it */
 const GRACE = 0.4;
-/** ms after the end in which the rest of a skipping click or tap is still swallowed */
 const SWALLOW_MS = 450;
-/** ms a held skip swallows clicks at most while waiting for the key or finger to come up */
 const HELD_SWALLOW_MS = 4000;
-/** seconds the skip hint shows before it fades */
 const HINT_S = 3;
-/** the shot used when a scripted one and its mirror image both look through a wall: over the player's shoulder */
 const FALLBACK: CamKey = { at: "player", eye: [0.85, 1.9, 1.7], look: [0, 1.55, -2.2], fov: 45 };
 const SIGHT_STEPS = 5;
 const SIGHT_SPAN = 0.8;
 const MIN_POST = 0.15;
 
-/** the input events a scene takes for itself; touchstart must not be passive so the tap stops there */
 const TAKEN = ["keydown", "pointerdown", "mousedown", "click", "touchstart"] as const;
 
 export type EndHow = "end" | "skip" | "abort";
@@ -78,7 +65,6 @@ export class CutscenePlayer {
   private done: ((how: EndHow) => void) | null = null;
   private swallowUntil = 0;
   private el: HTMLDivElement | null = null;
-  /** cast left standing after a scene, taken away once out of sight */
   private lingering = false;
   private readonly swallow = (e: Event): void => this.input(e);
   private readonly release = (): void => {
@@ -160,7 +146,6 @@ export class CutscenePlayer {
     done?.(how);
   }
 
-  /** Per frame, after the camera rig: poses the camera for the scene, or sends the cast away once nobody sees it. */
   frame(dt: number): void {
     const sc = this.scene;
     if (!sc) {
@@ -224,7 +209,6 @@ export class CutscenePlayer {
     out.set(_xz.x, gy + off[1], _xz.z);
   }
 
-  /** Takes away the cast members the camera cannot see; characters never vanish in view. */
   private sweep(): void {
     const cam = this.d.camera;
     _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);

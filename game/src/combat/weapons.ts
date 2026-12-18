@@ -1,10 +1,3 @@
-/**
- * Improvised weapons: "anything is a weapon". Pure data shared by the sim (src/sim/crime.ts), the
- * render / input side (src/player/crime.ts, src/player/weaponView.ts), the NPC hit resolution
- * (src/npc/fight.ts via AttackMod) and the multiplayer wire (index on the wire = WEAPON_IDS index + 1,
- * 0 = bare fists). No three.js, no DOM.
- */
-
 import { LOOT_WEAPON_IDS, LOOT_WEAPONS, LOOT_WIRE, isLootWeapon } from "../loot/defs";
 
 // guns (src/player/guns.ts) go last: wire indices 11..13 (THROW_BASE moves to 14, so mid-throw codes stay in 4 bits)
@@ -25,7 +18,6 @@ export const WEAPON_IDS = [
   "pistol",
   ...LOOT_WEAPON_IDS,
 ] as const; // found weapons after the guns: never on the wire themselves (LOOT_WIRE)
-/** wire indices 1..WIRE_WEAPONS (up to the pistol): the 4-bit flags field and the server's WEAPON_MAX */
 const WIRE_WEAPONS = 14;
 export type WeaponId = (typeof WEAPON_IDS)[number];
 
@@ -38,7 +30,6 @@ export interface WeaponDef {
   push: number;
   dur: number;
   strength: number;
-  /** can be thrown (LMB for pure throwables, Shift+LMB otherwise) */
   throwable: boolean;
   throwOnly?: boolean;
   hit: string[];
@@ -295,7 +286,6 @@ export interface GunDef {
   pellets: number;
   spreadAim: number;
   spreadHip: number;
-  /** seconds between shots (bolt / pump / reload) */
   cycle: number;
   dmg: number;
   push: number;
@@ -313,7 +303,6 @@ export interface GunDef {
   bloomMax: number;
   spreadScope: number;
   aimFov: number;
-  /** rounds loaded when full (0 = loads itself, the flare pistol), seconds to reload, one round at a time? */
   mag: number;
   reloadT: number;
   reloadEach: boolean;
@@ -513,9 +502,6 @@ export function gunPose(p: GunPose, id: GunId, aim: number, pitch = 0): void {
   p.headPitch = L(p.headPitch, -pc - lean + (g.low ? 0.12 : 0.04));
 }
 
-// a found weapon goes on the wire as its look-alike (src/loot/defs.ts LOOT_WIRE); decoding stops at the pistol
-// weaponIndex / weaponAt use the full index (found weapons 15..24); src/net turns it into the wire-safe
-// look-alike + extension (protocol.ts weaponWire / weaponFull). weaponWireIndex = the look-alike itself.
 export const weaponIndex = (id: WeaponId | null | undefined): number => (id ? WEAPON_IDS.indexOf(id) + 1 : 0);
 export const weaponWireIndex = (id: WeaponId | null | undefined): number => (id ? WEAPON_IDS.indexOf(isLootWeapon(id) ? LOOT_WIRE[id] : id) + 1 : 0);
 export const weaponAt = (i: number): WeaponId | null => (Number.isInteger(i) && i >= 1 && i <= WEAPON_IDS.length ? WEAPON_IDS[i - 1] : null);
@@ -544,11 +530,6 @@ export function pvpStrength(kind: "punch" | "haymaker" | "shove" | "throw" | "sh
   return Math.max(1, Math.min(3, w.strength + (kind === "haymaker" ? 1 : 0)));
 }
 
-/**
- * Held weapon in WireState.flags bits WEAPON_SHIFT..+3 (src/net/protocol.ts): 1..15 = WEAPON_IDS index + 1,
- * 0 = empty-handed; bit THROW_BIT = it's mid-throw (wind-up + release). (Older builds packed the throw into
- * indices 14..15; the 4 bits are now all weapons.)
- */
 export const WEAPON_SHIFT = 16;
 export const WEAPON_BITS = 0xf << WEAPON_SHIFT;
 export const THROW_BIT = 1 << 24;
@@ -566,7 +547,6 @@ export function weaponFromBits(flags: number): { id: WeaponId | null; throwing: 
   return { id, throwing: !!id && (flags & THROW_BIT) !== 0 && WEAPONS[id].throwable };
 }
 
-/** Throw timing (seconds): wind-up until THROW_RELEASE (the projectile leaves the hand), then follow-through. */
 export const THROW_RELEASE = 0.24;
 export const THROW_TOTAL = 0.55;
 
@@ -580,7 +560,6 @@ interface ThrowPose {
   torsoPitch: number;
   headPitch: number;
 }
-/** Overarm throw: arm cocked back behind the head, then whipped forward and down. at = seconds since start. */
 export function throwPose(p: ThrowPose, at: number): void {
   if (at < THROW_RELEASE) {
     const k = Math.min(1, at / (THROW_RELEASE * 0.7));

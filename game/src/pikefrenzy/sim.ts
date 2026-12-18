@@ -1,4 +1,3 @@
-/** The giant pike's prize: money and fun for the player who landed it first. */
 import type { SimState } from "../sim/types";
 import { PRIZE_EURO, PRIZE_FUN } from "./rules";
 

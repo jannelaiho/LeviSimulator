@@ -1,7 +1,3 @@
-/**
- * The side guide and the "what next" hints (src/guide): the phone's guide app, the map's points of interest and the
- * hint line for a new player. Published as "guide" for the title screen and the prompt line.
- */
 import { defineFeature } from "../features/context";
 import { MEET_ID } from "../interiors/meetroom";
 import { Guide } from "./index";

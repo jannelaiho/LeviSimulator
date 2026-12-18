@@ -1,8 +1,3 @@
-/**
- * Geometry of a video call's picture: the other player as their own phone's front camera sees them. Pure, so the
- * unit test can check where the camera sits and where the backdrop trees stand.
- */
-
 export const VIDEO_W = 144;
 export const VIDEO_H = 192;
 
@@ -24,10 +19,6 @@ export interface SelfieView {
   tz: number;
 }
 
-/**
- * Where the camera of a phone held at arm's length sits, for a head at (hx, hy, hz) facing yaw, and the point it
- * looks at. Forward for a yaw is (−sin yaw, −cos yaw) and right is (cos yaw, −sin yaw).
- */
 export function selfieView(hx: number, hy: number, hz: number, yaw: number, out: SelfieView): SelfieView {
   const s = Math.sin(yaw),
     c = Math.cos(yaw);
@@ -47,12 +38,6 @@ export function cellHash(ix: number, iz: number, salt: number): number {
   return (h >>> 0) / 4294967296;
 }
 
-/**
- * The trees around a caller at world (x, z), for the backdrop: a fixed, sparse scatter thinned by the forest
- * density there, so a caller on an open piste or in the village has few or none and one in the forest has many,
- * and they pass by as the caller moves. Writes x, z offsets from the caller and a size 0..1 into `out` (three
- * numbers per tree) and returns the count.
- */
 export function scatterTrees(x: number, z: number, densityAt: (x: number, z: number) => number, out: Float32Array): number {
   const cx = Math.floor(x / TREE_CELL_M),
     cz = Math.floor(z / TREE_CELL_M);

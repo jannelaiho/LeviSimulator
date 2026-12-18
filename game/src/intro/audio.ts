@@ -1,8 +1,3 @@
-/**
- * The intro's sound: the score is the game's own procedural music, with synthesised cues routed through
- * the game's live or offline AudioContext. It honours the player's volume settings and the title-screen
- * gain duck, while cue ownership stays separate from the intro score.
- */
 import { audio } from "../audio";
 import { makeSong, SongPlayer, type GenreId, type Song } from "../audio/songs";
 import type { Bank } from "../audio/bank";
@@ -19,7 +14,6 @@ export interface AudioEnv {
   engine: Engine;
 }
 
-/** One-shots the music ducks under (seconds held at the dip, dip gain). */
 const DUCK: Partial<Record<Sfx, [number, number]>> = {
   thud: [0.35, 0.5],
   splash: [0.6, 0.5],
@@ -61,7 +55,6 @@ export type Sfx =
 export interface Cue {
   t: number;
   sfx: Sfx;
-  /** seconds (looping-ish sounds: engine, wind, siren) */
   dur?: number;
   vol?: number;
   name?: string;
@@ -70,13 +63,11 @@ export interface Cue {
   duck?: [number, number];
 }
 
-/** A stretch of music: song `genre`/`seed` from `t0` to `t1` (intro seconds), starting `from` seconds into the song. */
 export interface MusicSeg {
   t0: number;
   t1: number;
   genre: GenreId;
   seed: number;
-  /** seconds into the song at t0, or "chorus" (the first chorus) */
   from: number | "chorus";
   vol?: number;
 }
@@ -165,7 +156,6 @@ export class IntroAudio {
     for (const id of new Set(this.notes.map((n) => n.id))) bank.get(id);
   }
 
-  /** Every frame with the intro clock T (seconds). */
   update(T: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.running) return;

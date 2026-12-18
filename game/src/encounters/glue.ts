@@ -1,18 +1,3 @@
-/**
- * Street encounters, client side: now and then, while the player walks about the village, a passer-by already on the
- * street stops and asks them something. They say it in their speech bubble and the prompt line offers E to say yes
- * and Hold E to say no; the sim rolls what comes of it (src/encounters/sim.ts) and the person answers in a bubble.
- *
- *   photo       a tourist wants their photo taken with the fell behind
- *   directions  a tourist asks the way to one of the village's venues (point the wrong way when drunk)
- *   coin        an après-skier bets €5 on kruuna vai klaava (heads or tails), evenings
- *   flask       a local offers a sip of salmiakki kossu from a pocket flask, evenings
- *   survey      a tourist office survey, daytime
- *
- * It only ever uses someone who is already standing or walking near the player, so nobody appears in view, and draws
- * nothing of its own. Local to this client: no network traffic of its own. Where another player's crowd is shown, a copy
- * of one of their villagers is made mine (Body.adopt) when it is picked. Debug: window.__levi.encounters.
- */
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
@@ -26,7 +11,6 @@ import { COIN_BET, ENCOUNTER_KINDS, type EncounterKind } from "./sim";
 const FIRST: [number, number] = [75, 150];
 const GAP: [number, number] = [150, 300];
 const RETRY = 8;
-/** how near a passer-by must be to be picked, and to be answered */
 const PICK_R = 6;
 const ANSWER_R = 7;
 const PATIENCE = 14;

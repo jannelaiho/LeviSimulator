@@ -1,11 +1,3 @@
-/**
- * The ice slalom: on some days (rules.ts, the same minutes for every player on the world clock) cone gates are
- * marked out on a safe stretch of the frozen lake. Driving a snowmobile or kicksled (the only ones the ice carries) through the start gate begins a timed
- * run; the gates must be taken in order. A finished run goes on the "town.iceslalom" board, which is how players
- * compete: the course is identical for everyone, so nothing is sent over the wire. A run ends if the player gets out,
- * the ice gives way, or the car leaves the course.
- * Debug: window.__levi.iceslalom (force() opens the course now, whatever the day).
- */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { ICE_SLALOM_ENABLED } from "../flags";
@@ -27,7 +19,6 @@ const LINE_S = 7;
 const NEAR_M = 90;
 
 class IceSlalom {
-  /** world minute a debug course runs from; windowAt knows nothing of it */
   forced: Window | null = null;
   win: Window | null = null;
   course: Course | null = null;
@@ -83,8 +74,6 @@ export default defineFeature(
 
       const lay = (): void => {
         const f = ctx.world.features;
-        // the first lake with room, starting at the fishing camp: every client picks alike
-        // because the choice depends on the world only, never on where anybody stands
         const lakes = iceField(f).lakes.filter((L) => L.lake.kind !== "river" && L.lake.area > 4000);
         sl.course = null;
         const camp = lakes.find((L) => L.camp)?.camp;

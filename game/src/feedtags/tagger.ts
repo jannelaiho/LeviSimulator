@@ -1,8 +1,3 @@
-/**
- * Frostagram tags and post banners, the glue: the tag row in the post sheet (room-mates as chips, nearest first,
- * by click, tap or a number key) and the phone banner a new post raises (src/ui/notif.ts). It adds no panel of its
- * own and no setting: the banner follows "Phone notifications" and Do-not-disturb, and skips muted players.
- */
 import type { Net } from "../net";
 import { cleanNick, FEED_TAG_MAX, readPostPush } from "../net/feedProto";
 import type { FeedTagging } from "../player/frostafeed";

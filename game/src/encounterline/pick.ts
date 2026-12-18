@@ -1,9 +1,7 @@
-/** Which live encounter the HUD line names, and how it reads. Pure so a unit test can run it. */
 export interface Pickable {
   title: string;
   x: number;
   z: number;
-  /** world minutes left, NaN when unknown */
   left: number;
 }
 

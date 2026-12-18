@@ -1,7 +1,3 @@
-/**
- * What the Quests app offers for getting to a quest's place: the map marker, a taxi, or the teleport to the map
- * hotspot nearest the place. Pure choice logic, so the phone app and its test do not need the world.
- */
 export interface Spot {
   x: number;
   z: number;
@@ -11,9 +7,7 @@ export interface HopSpot extends Spot {
   name: string;
 }
 
-/** a taxi or teleport is only worth offering when the place is farther than this (m), the Today card's rule */
 export const FAR_M = 120;
-/** a teleport must bring you at least this much (m) closer than you are, or it is no help */
 export const HOP_GAIN_M = 150;
 
 export function nearestHop(from: Spot, to: Spot, spots: readonly HopSpot[]): HopSpot | null {

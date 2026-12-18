@@ -1,10 +1,3 @@
-/**
- * The frozen car: on a very cold day a tourist's parked car (one of the village's parked prop cars, so always on a road
- * or a parking spot) will not start. A headline alert, the map and a beacon point to it and a tourist asks for help in
- * a speech bubble. E next to it jump-starts it with the cables from the glovebox of a car of the player's own standing
- * close by, otherwise each tap pushes (rules.ts). The thank-you is a few euros and some fun. Local to this client.
- * Debug: window.__levi.frozencar (force() stalls the nearest suitable car now, ignoring the weather).
- */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { aimAt, PRIORITY, registerAction } from "../player/actions";
@@ -37,7 +30,6 @@ const GIVEN_UP = '"We called a tow truck. Thanks anyway!"';
 export class FrozenCar {
   car: StallCar | null = null;
   pushes = 0;
-  /** seconds of eligible time left before the next stall */
   wait = between(FIRST);
   private age = 0;
   private asked = 0;
@@ -79,7 +71,6 @@ export class FrozenCar {
     return Math.hypot(c.x - s.player.x, c.z - s.player.z) <= REACH ? c : null;
   }
 
-  /** A car of the player's own, close enough to the stalled one for the cables. */
   cables(s: SimState): boolean {
     const c = this.car;
     if (!c) return false;

@@ -1,41 +1,26 @@
-/**
- * Rules of the ice slalom: on some days the village marks a course of cone gates on the frozen lake for anyone with a
- * car or snowmobile. Everyone in the room sees the same days and the same course (both are pure functions of the world
- * clock and the lake), the run is timed on the client and the result goes on a shared board. Plain numbers, no
- * three.js, so a Node test can run it.
- */
 import { hash01 } from "../npc/rng";
 import { pointInPoly, shoreDist, thicknessAt, type LakeInfo } from "../sim/iceField";
 
-/** the first day with a course, and the share of later days that have one */
 export const FIRST_DAY = 2;
 export const DAY_ODDS = 0.35;
-/** game minutes the course stands (8 real minutes: a game minute is 2 real seconds) */
 export const OPEN_MIN = 240;
 const START_FROM = 10 * 60;
 const START_SPAN = 180;
 const SEED = 0x1ce5;
 
-/** gates including the start; metres between them, sideways swing, cone offset from the gate centre, pass radius */
 export const GATES = 9;
 export const SPACING = 24;
 export const SWING = 7;
 export const CONE_OFF = 4.4;
 export const PASS_R = 4.4;
-/** ice thickness (cm) every gate, the cones' sides and the run-out must have, and the shore margin (m) */
 export const SAFE_CM = 30;
 export const SHORE_M = 14;
-/** a run is dropped after this long, or when the car is this far from the course */
 export const MAX_S = 90;
 export const LOST_M = 70;
 export const PAR_S = 24;
 export const PRIZE_EURO = 30;
 export const PRIZE_FUN = 5;
 
-/**
- * Only vehicles the lake's ice carries run the course: the sim (sim/ice.ts) asks 19 cm of ice for a snowmobile and 46 cm
- * for a car, and the lake is 30 to 45 cm. A heavier one would crack it and go under, so it gets a hint instead.
- */
 export const LIGHT_KINDS: readonly string[] = ["snowmobile", "kicksled"];
 export const lightEnough = (kind: string): boolean => LIGHT_KINDS.includes(kind);
 
@@ -51,7 +36,6 @@ export interface Course {
   side: [number, number];
 }
 
-/** The course open at world minute `t` (Day 1 00:00 = 0), or null. */
 export function windowAt(t: number): Window | null {
   const day = Math.floor(t / 1440) + 1;
   if (day < FIRST_DAY || hash01(day, SEED) >= DAY_ODDS) return null;
@@ -117,10 +101,6 @@ export type Run = { gate: number; t: number };
 
 export const atGate = (c: Course, i: number, x: number, z: number): boolean => Math.hypot(c.gates[i][0] - x, c.gates[i][1] - z) <= PASS_R;
 
-/**
- * One step of a run: `gate` is the next gate to pass. Returns "done" after the finish, "lost" when the run is dropped
- * (too slow, or driven away from the course) and null otherwise.
- */
 export function stepRun(c: Course, run: Run, x: number, z: number, dt: number): "done" | "lost" | null {
   run.t += dt;
   if (run.t > MAX_S) return "lost";
@@ -133,7 +113,6 @@ export function stepRun(c: Course, run: Run, x: number, z: number, dt: number): 
   return far ? "lost" : null;
 }
 
-/** Money for a run: only a run at or under par pays. */
 export const prizeFor = (t: number): number => (t <= PAR_S ? PRIZE_EURO : 0);
 
 export const fmt = (t: number): string => t.toFixed(1) + " s";

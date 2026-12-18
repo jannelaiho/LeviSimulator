@@ -1,8 +1,3 @@
-/**
- * The order of the toast line (hud.ts): ordinary lines go ahead of lesser ones (`after`: standing tips, notices,
- * how-tos), and lesser lines wait while something covers the middle of the screen (the phone, a choice wheel) while
- * ordinary lines keep passing them.
- */
 export interface Queued {
   after?: boolean;
 }

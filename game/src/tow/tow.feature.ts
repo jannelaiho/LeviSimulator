@@ -1,6 +1,3 @@
-/**
- * Tow rope behind a friend's snowmobile (src/tow). Published as "tow"; `window.__levi.tow` for tests.
- */
 import { defineFeature } from "../features/context";
 import { Tow } from "./index";
 

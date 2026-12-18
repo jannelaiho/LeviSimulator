@@ -1,8 +1,3 @@
-/**
- * Wiring for the NPC extras (npcs.ts) and player-to-player giving (players.ts). main.ts: construct once
- * after registerBuiltinActions (decorates the "talk" action) and the phone, call update(dt, state, paused) per frame.
- * Debug / tests: window.__leviSocial = { npc, players } with ?debug.
- */
 import type { SimState } from "../sim";
 import { NpcSocial, type NpcSocialDeps } from "./npcs";
 import { PlayerGive, type PlayerGiveDeps } from "./players";

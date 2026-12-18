@@ -1,13 +1,3 @@
-/**
- * Screen sharing in the meeting room. One player shares a screen, window or tab (the browser's own picker asks, and
- * shows its own "sharing" indicator) and everyone in the room sees it on the wall screen.
- *
- * Privacy: the picture goes only over the voice links to players who are in the meeting room right now (the same
- * relay-only, end-to-end encrypted links as the voices: no IP address reaches anyone, the server relays signalling
- * only and sees no pixels), is never recorded or stored, and stops when the sharer stops, leaves the room, goes
- * to another tab or after SCREEN_MAX_MS. A viewer shows it only while standing in the room too. One share at a time.
- * Low rate on purpose (SCREEN_KBPS, SCREEN_FPS): relay egress is the one cost voice has to watch.
- */
 import { SCREEN_FPS, SCREEN_KBPS, SCREEN_MAX_MS, SCREEN_MAX_W } from "./proto";
 import { SCREEN_SHARE_ENABLED } from "../flags";
 
@@ -141,11 +131,6 @@ export class ScreenShare {
     this.afterAnswer(l);
   }
 
-  /**
-   * after a negotiation on a link: show the sharer's picture when it is live and they stand in the room with us,
-   * clear it when the share ended (the video went inactive). A restarted share reuses the transceiver, so no new
-   * track event comes.
-   */
   afterAnswer(l: ShareLink, rival = false): void {
     const dir = l.vtx?.currentDirection;
     if (this.from === SELF && (rival || (l.vsent && dir === "recvonly"))) {

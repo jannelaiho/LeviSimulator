@@ -1,7 +1,3 @@
-/**
- * Settings: a small speaker button (bottom-left, above the speed panel) with volume sliders + mute, and extra
- * toggles other modules add with addSettingToggle() (e.g. the minimap). N still mutes (unlisted alias).
- */
 import { audio, type AudioSettings } from "../audio";
 import { TOUCH } from "./device";
 import { addSettingToggle } from "./settingToggle";
@@ -11,20 +7,17 @@ const CSS = `
 .snd-btn{position:fixed;left:16px;bottom:164px;z-index:60;width:34px;height:34px;border-radius:0;border:0;
   background:var(--plate);color:var(--paper);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 .snd-btn{opacity:.65;transition:opacity .2s}
-/* the title keeps its gear; over the map or the controls card it sat on top of the overlay */
 html:has(.overlay.show:not(.title):not(.loading)) .snd-btn{display:none}
 .snd-btn:hover,.snd-btn:focus-visible{background:var(--sign);color:var(--ink);opacity:1}
 .snd-btn svg{width:20px;height:20px}
 .snd-panel{position:fixed;left:16px;bottom:206px;z-index:60;min-width:240px;padding:12px 14px;background:var(--plate-solid);box-shadow:var(--mis);
   color:var(--paper);font:400 13px/1.3 var(--f-body);display:none}
 .snd-panel.show{display:block}
-/* rows other modules add (voice text the longest) outgrow a laptop window: scroll instead of running off the top */
 html:not(.touch) .snd-panel{box-sizing:border-box;max-width:340px;max-height:calc(100vh - 222px);overflow-y:auto}
 .snd-panel h4{margin:0 0 8px;font:600 18px/1 var(--f-display);}
 .snd-panel label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
 .snd-panel input[type=range]{width:120px;accent-color:var(--sign)}
 .snd-panel input[type=checkbox]{accent-color:var(--sign)}
-/* without a colour the browser's black select text sits on the ink background; color-scheme darkens the native list too */
 .snd-panel select{background:var(--ink)!important;color:var(--paper);color-scheme:dark;border-radius:0!important;border:1px solid var(--rule)!important}
 .snd-panel option{background:var(--ink);color:var(--paper)}
 .snd-panel .hint{margin-top:8px;color:var(--muted);font-size:12px}

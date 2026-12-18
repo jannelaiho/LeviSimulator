@@ -1,8 +1,3 @@
-/**
- * A counter's menu rows (src/sim/items.ts MenuEntry, plus the rows other systems add: jobs, guns, permits)
- * as choice-wheel choices: a short label, the price the till will charge, greyed out when the wallet is short, and
- * the group the row sits in once the list is long enough to be grouped. No DOM; tests/choicewheel-unit.mjs runs it.
- */
 import { ITEMS, type MenuEntry } from "../sim/items";
 import type { ItemId } from "../sim/types";
 import { shortLabel } from "./choiceLayout";

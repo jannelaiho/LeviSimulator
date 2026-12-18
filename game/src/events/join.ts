@@ -1,21 +1,3 @@
-/**
- * Join the happenings instead of only watching them (small additions on top of src/events/rules.ts):
- *
- *   torch      at the top of the torchlight descent before it starts: E "Take a torch". Ski down with the line;
- *              time spent within 14 m of the line while it runs = formation score (board event.torch). A fall puts
- *              the torch out. At the bottom the existing free glögi, plus a line for torch bearers.
- *   sparkler   while fireworks are on (the evening happening or the New Year show, src/season): E "Light a
- *              sparkler" near the square / in the village; wave it about for a minute. (Rockets: src/season.)
- *   aurora     while the revontulet are out: E "Lie in the snow" anywhere outdoors on foot. Fun
- *              trickles in; a phone photo (Frostagram camera) taken while lying there is judged like the aurora
- *              tour's (src/tours/index.ts judgeShot). Any move key gets you up.
- *   storm      no joining; a line when you sit it out in a bus shelter or ride the bus through it.
- *   live       at the arena during the gig: E "Clap along": on the beat (120 bpm grid of the band's clock) builds a
- *              streak, a little fun.
- *
- * Other players see the torch / sparkler / lying pose through the (join) vcol code (src/bus/wire.ts, joinView.ts).
- * mountJoin() wires it all, plus the bus line (src/bus/line.ts), for main.ts.
- */
 import * as THREE from "three";
 import type { Command, SimInput, SimState } from "../sim";
 import type { World } from "../types";
@@ -217,7 +199,6 @@ export class EventJoin {
     this.lie = null;
   }
 
-  /** Before step(): lying in the snow, any move gets you up; otherwise no walking off. */
   steer(input: SimInput): void {
     if (!this.lie) return;
     if (Math.abs(input.forward) > 0.3 || Math.abs(input.right) > 0.3 || input.jump) {
@@ -340,7 +321,6 @@ export class EventJoin {
     void h;
   }
 
-  /** the wire / pose kind right now */
   local(): JoinLocal | null {
     if (this.lie) return { kind: JK.lie, lift: 0 };
     if (this.torch?.lit) return { kind: JK.torch, lift: 0 };

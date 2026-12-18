@@ -1,21 +1,3 @@
-/**
- * Player-built snow forts: the layout every client draws from a few numbers, and the room's memory of them. Pure: no
- * DOM, no three.js; the worker reaches it through src/snowman/keep.ts (SnowKeep.forts), which owns the room's storage.
- *
- * A fort is a low curved wall of packed-snow blocks, FORT_COLS columns and up to FORT_ROWS high, bowed round the
- * builder. Its whole shape follows from where its middle block stands (x, z) and which way its builder faced (yaw),
- * so the wire carries only that, how many blocks are placed and which of them are knocked off.
- *
- * On the knock relay (src/props/knockNet.ts):
- *   7  my fort stands / grew:      [7, fid, xCm, zCm, yawMrad, placed, brokenMask]
- *   8  blocks knocked off a fort:  [8, ownerId, fid, brokenBits]
- *   9  my fort is gone:            [9, fid]
- *   10 from the room (player -1):  [10, ownerId, fid, roomFid]  the builder left; the fort is the room's now (0: gone)
- * The room sends 7 and 9 as FORT_ROOM_ID for its own forts, and a knock on one is [8, -1, roomFid, bits].
- * Rules match the room's snowmen: kept per builder and per room, handed to the room when the builder leaves with
- * enough of it standing, melted by the shared weather.
- */
-
 export const FORT_COLS = 5;
 export const FORT_ROWS = 3;
 export const FORT_SLOTS = FORT_COLS * FORT_ROWS;
@@ -24,18 +6,12 @@ export const FORT_BW = 0.72;
 export const FORT_BH = 0.36;
 export const FORT_BD = 0.55;
 export const FORT_ARC_R = 3.5;
-/** the room's own sender id and owner (as SNOW_ROOM_ID: negative, so never a player) */
 export const FORT_ROOM_ID = -1;
 export const FORT_ROOM_CAP = 12;
-/** a builder's two plus, as with snowmen, the room's ones left by the same page token */
 export const FORT_OWNER_CAP = 2;
-/** the room keeps a fort whose builder left only with at least this many blocks standing */
 export const FORT_KEEP_MIN = 3;
-/** a new fort must be this close to its builder (cm) */
 export const FORT_BUILD_RANGE_CM = 6000;
-/** a knock must come from this close (cm) */
 export const FORT_KNOCK_RANGE_CM = 4000;
-/** an owner's re-announcement may not move a fort (cm, mrad of rounding slack) */
 const FORT_MOVE_CM = 50;
 const FORT_TURN_MRAD = 20;
 const WEAR_STEP_MS = 4 * 60_000;
@@ -47,7 +23,6 @@ export const slotRow = (i: number): number => Math.floor(i / FORT_COLS);
 export const slotCol = (i: number): number => COL_ORDER[i % FORT_COLS];
 export const placedMask = (n: number): number => (1 << Math.max(0, Math.min(FORT_SLOTS, n))) - 1;
 
-/** the slot's block and every block above it in its column: what falls when it breaks */
 export function breakBits(slot: number): number {
   const col = slotCol(slot);
   let bits = 0;
@@ -61,10 +36,6 @@ export function standingCount(n: number, mask: number): number {
   return c;
 }
 
-/**
- * where slot `i` of a fort whose middle block is at (x, z), built facing `yaw`, stands: out = [x, z, blockYaw, row].
- * The block's long side runs along the wall; blockYaw turns a box whose x axis is that side.
- */
 export function slotPose(x: number, z: number, yaw: number, i: number, out: number[]): number[] {
   const row = slotRow(i);
   const th = ((slotCol(i) - (FORT_COLS - 1) / 2) * FORT_BW) / FORT_ARC_R;
@@ -80,7 +51,6 @@ export function slotPose(x: number, z: number, yaw: number, i: number, out: numb
 }
 
 export interface KeptFort {
-  /** builder's player id, or FORT_ROOM_ID once the room owns it */
   owner: number;
   fid: number;
   x: number;
@@ -90,9 +60,7 @@ export interface KeptFort {
   mask: number;
   born: number;
   wear: number;
-  /** wear counted up to this time (ms) */
   at: number;
-  /** the builder's page token and fid, so a builder back on a fresh socket takes their fort back */
   tok?: string;
   ofid?: number;
 }
@@ -123,7 +91,6 @@ export class FortKeep {
   next = 1;
   dirty = false;
 
-  /** `wearPerHour(ms)`: share of a fort the weather melts in an hour at that wall-clock time */
   constructor(private wearPerHour: (ms: number) => number) {}
 
   load(s: FortKeepSave | undefined | null): void {
@@ -156,10 +123,6 @@ export class FortKeep {
     if (standingCount(e.n, e.mask) === 0) this.remove(e);
   }
 
-  /**
-   * a knock relay message of type 7–10 from player `id` standing at (sx, sz) cm (null: position unknown). Records
-   * what it says and returns whether to relay it, with any messages the room sends because of it.
-   */
   message(id: number, tok: string | undefined, d: readonly unknown[], sx: number | null, sz: number | null, now: number): { relay: boolean; out: FortOut[] } {
     const out: FortOut[] = [];
     const far = (x: number, z: number, r: number) => sx === null || sz === null || Math.hypot(x - sx, z - sz) > r;
@@ -181,8 +144,6 @@ export class FortKeep {
         ? this.list.find((o) => o.owner === FORT_ROOM_ID && o.tok === tok && o.ofid === fid && Math.hypot(x - o.x, z - o.z) <= FORT_MOVE_CM)
         : undefined;
       if (back) {
-        // the builder is back on a new socket and still has it: theirs again, as the room knew it (blocks knocked
-        // off meanwhile stay off, and the builder hears which), and the room's copy goes
         out.push([FORT_ROOM_ID, [9, back.fid]]);
         this.remove(back);
         const n2 = Math.max(n, back.n);
@@ -228,7 +189,6 @@ export class FortKeep {
     return { relay: false, out };
   }
 
-  /** player `id` has left the room: a fort with enough standing becomes the room's, a stub goes */
   leave(id: number, now: number): FortOut[] {
     const out: FortOut[] = [];
     if (id <= 0) return out;
@@ -249,7 +209,6 @@ export class FortKeep {
     return out;
   }
 
-  /** builders not in `live` are gone (the room woke from storage); then melt the room's own by the weather */
   sweep(live: ReadonlySet<number>, now: number): FortOut[] {
     const out: FortOut[] = [];
     for (const id of new Set(this.list.map((e) => e.owner))) if (id > 0 && !live.has(id)) out.push(...this.leave(id, now));
@@ -268,7 +227,6 @@ export class FortKeep {
     return out;
   }
 
-  /** what a joiner hears: each fort as its builder's (or the room's) relay message */
   joinMessages(): FortOut[] {
     return this.list.map((e) => [e.owner, [7, e.fid, e.x, e.z, e.yawMrad, e.n, e.mask]]);
   }

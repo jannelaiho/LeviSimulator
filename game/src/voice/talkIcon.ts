@@ -1,9 +1,3 @@
-/**
- * The speaking mark over another player's name tag: a speaker glyph on a sign-yellow disc, shown while that
- * player's voice is reaching us, its sound arcs stepping with the voice. It is a child of the tag sprite, so it
- * moves, fades and hides with the tag; its own size has a floor on screen so it still reads when the tag is small.
- * It does not read audio: the voice system hands it one level per player per frame (0 for anyone not heard).
- */
 import * as THREE from "three";
 import type { RemotePlayer } from "../net/remotes";
 import { newSpeakState, SPEAK_LEVEL, type SpeakState, speakStep } from "./speaking";
@@ -13,7 +7,6 @@ const DISC_OF_ICON = 92 / ICON_PX;
 const TAG_PLATE_OF_TAG = 44 / 64;
 const TAG_TOP_OF_TAG = 54 / 64;
 const DISC_OF_PLATE = 2;
-/** ... but never smaller or larger than this share of the screen height */
 const DISC_MIN_OF_SCREEN = 0.05;
 const DISC_MAX_OF_SCREEN = 0.085;
 const GAP_OF_DISC = 0.12;
@@ -94,7 +87,6 @@ export class TalkIcons {
     this.tex = [drawIcon(1), drawIcon(2), drawIcon(3)];
   }
 
-  /** once per frame (now = performance.now()) */
   update(now: number): void {
     this.dt = this.lastT < 0 ? 0 : Math.min(0.1, (now - this.lastT) / 1000);
     this.lastT = now;

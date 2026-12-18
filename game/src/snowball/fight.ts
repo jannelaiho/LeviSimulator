@@ -1,17 +1,3 @@
-/**
- * Lumisota: an organised snowball fight in the village square (and two other open spots).
- *
- *  - Two teams (red / blue), a snow fort each (src/snowball/forts.ts), 3-minute rounds with a short break in
- *    between (forts rebuilt), a hit puts you out for a few seconds (you sit in the snow), 1 point a hit and
- *    3 for bringing the other team's flag home. Players fill the teams first, NPC fighters the rest (6 a side),
- *    so it plays solo too.
- *  - Shared: a match is a pure function of (spot, start time, seed) plus the room's relayed events: joins,
- *    hits (the victim reports hits on players, the thrower hits on NPC fighters), flag grabs / captures. NPC
- *    fighters move and throw on a seeded schedule; whether an NPC's throw at another NPC hits is a seeded coin.
- *    Every client replays the same event log on the shared clock, so everybody sees the same fight and score.
- *  - Anyone can start one (E at the arena sign); the daily "Lumisota" happening (src/events/schedule.ts) runs
- *    matches back to back at the village square, on the world clock.
- */
 import { modT } from "./proto";
 import * as THREE from "three";
 import type { World } from "../types";
@@ -35,7 +21,6 @@ export const ROUND_S = 60;
 export const BREAK_S = 8;
 export const GATHER_S = 10;
 export const ROUNDS = 2;
-/** seconds out after a hit */
 export const OUT_S = 4;
 export const CAP_PTS = 3;
 export const RESULT_S = 8;
@@ -77,9 +62,7 @@ export interface Match {
   log: Ev[];
   score: [number, number];
   hits: Map<number, number>;
-  /** "p<id>" / "n<slot>" -> out until (ms) */
   out: Map<string, number>;
-  /** out since (ms), for poses */
   outFrom: Map<string, number>;
   flag: [number, number];
   plans: Map<number, Seg[]>;
@@ -100,7 +83,6 @@ export interface FightOptions {
   npcs: NpcSystem;
   places: Places;
   forts: Forts;
-  /** shared clock (ms) */
   now: () => number;
   selfId: () => number;
   online: () => boolean;
@@ -123,13 +105,8 @@ export class Fight {
   readonly matches = new Map<number, Match>();
   joined = 0;
   readonly stats = { opened: 0, npcThrows: 0, npcHits: 0, playerHits: 0, caps: 0, ended: 0 };
-  /** test: run the clock of new local matches with these round seconds */
   debugRoundS = 0;
   debugRounds = 0;
-  /**
-   * Fighters of a finished match walking off (the match itself is gone): each heads away from the
-   * arena at a stroll and is dropped only once out of view (or far off), so the crowd never pops out on screen.
-   */
   readonly leavers: { b: Body & { slot: number }; dx: number; dz: number; look: Look; pose: Pose; t: number; won: number }[] = [];
   onResult: ((m: Match, won: boolean, draw: boolean, myHits: number) => void) | null = null;
   onLine: ((text: string, kind: "good" | "info") => void) | null = null;
@@ -587,7 +564,6 @@ export class Fight {
     m.replayT = now;
   }
 
-  /** chance an NPC's throw at another NPC hits: worse at range and against one in cover */
   private npcHitP(m: Match, slot: number, ts: number, t: number): number {
     const a = [0, 0],
       b = [0, 0];

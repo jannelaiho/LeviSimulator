@@ -1,7 +1,3 @@
-/**
- * The social list, the phone's together page and the NPC and player-to-player extras (src/social). Published for the
- * key handler and the features that add offers, meet-ups or races.
- */
 import { defineFeature } from "../features/context";
 import { radioAvailable } from "../radio/api";
 import { SocialSystem } from ".";

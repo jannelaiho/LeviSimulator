@@ -1,7 +1,3 @@
-/**
- * The phone's notification banners and home-screen badges (src/ui/notif.ts). Published as "notifier" for the
- * features that raise or silence notifications.
- */
 import { defineFeature } from "../features/context";
 import { Notifier } from "./notif";
 

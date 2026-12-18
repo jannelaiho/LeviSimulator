@@ -1,5 +1,3 @@
-/** Keys that edit text in a focused field. They belong to the field, never to a game hotkey, even when the field's
- * own handler forgets to stop them. Escape, Enter and Up/Down stay with the game so overlays can close and move focus. */
 const EDIT_KEYS = new Set(["Backspace", "Delete", "Tab", "ArrowLeft", "ArrowRight", "Home", "End"]);
 const TEXT_TYPES = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
 

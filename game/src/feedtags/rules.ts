@@ -1,7 +1,3 @@
-/**
- * Frostagram tags and post banners, the decisions: whom a new post should tell and how, which room-mates the tag
- * picker offers, and toggling a tag. Pure, so a unit test can call it; src/feedtags/tagger.ts does the DOM.
- */
 import { FEED_TAG_MAX, type PostPush } from "../net/feedProto";
 
 export const TAG_PICK_MAX = 6;

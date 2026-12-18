@@ -1,9 +1,3 @@
-/**
- * How the village takes a snowball: kids and tourists laugh and throw a few back (badly), locals
- * grumble, skiers wobble (and fall to a head shot or at speed), bouncers warn you and then come for you,
- * bartenders shut the terrace bar to you for a while, the poliisi count it as a (small) offence, reindeer and
- * other animals startle. Never a brawl over one snowball by itself.
- */
 import type { Body, NpcSystem } from "../npc";
 import type { Command, SimState } from "../sim";
 import { brawlState } from "../sim/brawl";

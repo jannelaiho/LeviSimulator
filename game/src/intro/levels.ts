@@ -14,7 +14,6 @@ const db = (v: number) => (v > 1e-9 ? Math.round(20 * Math.log10(v) * 10) / 10 :
 interface Stat {
   peak: number;
   rms: number;
-  /** loudest 100 ms RMS */
   rms100: number;
 }
 

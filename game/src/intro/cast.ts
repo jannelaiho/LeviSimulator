@@ -187,7 +187,6 @@ export class Deer {
   private legs: THREE.Mesh[] = [];
   private static geo: ReturnType<typeof reindeerGeometries> | null = null;
   private static mat: THREE.MeshLambertMaterial | null = null;
-  /** night glow like the crowd shader's (the fur reads as a black cut-out under street lights otherwise) */
   static readonly glow = { value: 0 };
   static material(): THREE.MeshLambertMaterial {
     if (!Deer.mat) {
@@ -224,7 +223,6 @@ export class Deer {
     this.root.visible = false;
     parent.add(this.root);
   }
-  /** phase = gait phase (radians), v = speed 0..1, graze 0..1 (head down), look = head yaw */
   place(world: World, x: number, z: number, yaw: number, phase: number, v: number, graze: number, look: number, t: number): void {
     const r = this.root;
     r.visible = true;

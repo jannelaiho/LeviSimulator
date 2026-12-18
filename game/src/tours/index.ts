@@ -1,19 +1,3 @@
-/**
- * Day trips from the safari base west of Sirkka: husky safari, guided snowmobile safari, reindeer sleigh
- * ride + farm, aurora hunt. This file is the glue: booking (village kiosk, phone app, or pay on the spot), the
- * waypoint to a booked tour, the free shuttle, the tours themselves (the sims live in husky.ts / convoy.ts),
- * rewards, scores, and the hooks main.ts calls:
- *
- *   steer(state, input)   before step(): takes the input while you stand on a sled / sit in a sleigh
- *   tick(state, dt)       after step(): runs the active tour, pins the player to the sled
- *   pose(root, pos)       before avatar.update(): the avatar's height on the sled (no sinking into the snow)
- *   update(...)           every frame: props, animals, guides, waypoint, sounds
- *
- * The player stays in mode "walk"
- * on the dog sled, in the sleigh and on the cargo sled (position pinned every tick, like the reindeer derby); on
- * the snowmobile safari they drive a normal sim vehicle. Other players see the pose through two wire-only emote
- * ids (pose.ts) and the view draws the sled / team / sleigh under them.
- */
 import * as THREE from "three";
 import type { Command, SimInput, SimState } from "../sim";
 import { hourOfDay } from "../sim";
@@ -110,7 +94,6 @@ export interface Deer {
   tz: number;
   t: number;
   fed: boolean;
-  /** seconds still spooked (trotting away from a running visitor) */
   spook: number;
   eatT: number;
   ridden?: boolean;
@@ -135,12 +118,10 @@ export interface SleighAct {
   phase: "ride" | "farm";
   s: number;
   v: number;
-  /** lichen stop: seconds left (0 = not stopped), done once */
   stopT: number;
   stopped: boolean;
   lineT: number;
   line: number;
-  /** farm: handfuls of lichen in the pocket, feeding clock (-1 = not started), juice taken, seconds on the farm */
   lichen: number;
   feedT: number;
   fedAll: boolean;
@@ -187,7 +168,6 @@ export class ToursGlue {
   leftSled: { x: number; z: number; yaw: number } | null = null;
   readonly log: { id: TourId; board: string; value: number | null; detail: string }[] = [];
   readonly remotes = new TourRemotes();
-  /** what we last told the room: tour code (0 = nothing), seconds until the next message */
   private sentCode = 0;
   private sendT = 0;
   private inp: HuskyInput = { steer: 0, brake: false, kick: false, run: false, go: false };

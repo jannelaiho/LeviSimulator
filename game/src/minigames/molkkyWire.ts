@@ -1,34 +1,11 @@
-/**
- * What players tell each other about the village minigames, over the quest relay (old clients ignore unknown quest
- * ids, so no new message tag). Plain functions and one small book, no three.js, so a unit test can run them.
- *
- * Mölkky (questId "molkky"); the player who started the game (the host) runs it: the turns, the knocks and the scores.
- * data[0] is always the host, data[1] the host's game number:
- *   open  [host, run, bet, turn, seats, friend1, friend2]  host: the game is on (every few seconds and on a roster change)
- *   prog  [host, run, pinsA, pinsB]                        host: where the pins stand now (with every third open)
- *   join  [host, run]                                      a player at the pitch asks for a seat
- *   mark  [host, run, seat, yawMrad, power‰, xCm, zCm]      a throw: the host's own or a local's, or a friend's
- *   done  [host, run, seat, pinsA, pinsB, seats, code, pts] host: the throw's result (code = next turn * 8 + winner + 2)
- *   leave [host, run]                                      host: the game is over or called off; a friend: I left
- * Seats are 0 the host, 1 and 2 the two locals, 3 and 4 the friends (an id of 0 = nobody); a friend keeps their seat
- * after leaving, out, so seat numbers never move. Everyone replays a throw with their own physics, and the host's
- * result then sets the pins where the host's fell, so all screens agree after every throw.
- *
- * Ice fishing (questId "icefish"):
- *   mark  [xCm, zCm]                       I sat down at a hole here
- *   done  [xCm, zCm, species, grams]       I landed a fish here (species = index in FISH_ORDER)
- */
 import type { FishSpecies } from "../sim/minigames";
 
 export { ICEFISH_QID, MOLKKY_QID } from "../net/protocol";
-/** seats: the host, the two locals, then up to two friends */
 export const MOLKKY_SEATS = 5;
 export const FRIEND_SEAT0 = 3;
 export const PIN_COUNT = 12;
-/** a game nobody has heard of for this long is gone (the host resends open every OPEN_EVERY_S) */
 export const OPEN_EVERY_S = 3;
 export const GAME_LOST_S = 12;
-/** players further than this from the pitch neither see nor join the game */
 export const WATCH_M = 90;
 export const JOIN_M = 12;
 export const FISH_SEE_M = 80;
@@ -36,7 +13,6 @@ export const FISH_ORDER: readonly FishSpecies[] = ["ahven", "hauki", "siika", "m
 
 const B36 = 36;
 const SPAN = B36 * B36;
-/** pin offsets are sent in cm, shifted by this so the field (about −3 m … +9 m from the line) fits two base-36 digits */
 const PIN_SHIFT_CM = 400;
 
 const digits2 = (v: number): string => {
@@ -48,10 +24,6 @@ const read2 = (s: string, i: number): number => {
   return Number.isFinite(v) ? v : -1;
 };
 
-/**
- * Pins as two strings: pin n's offset from the throwing line (metres across, then along the lane) at index n − 1,
- * four base-36 digits a pin, six pins a string (24 characters, inside the relay's 32).
- */
 export function packPins(pins: readonly { n: number; across: number; along: number }[]): [string, string] {
   const at: string[] = new Array(PIN_COUNT).fill("0000");
   for (const p of pins) if (p.n >= 1 && p.n <= PIN_COUNT) at[p.n - 1] = digits2(p.across * 100 + PIN_SHIFT_CM) + digits2(p.along * 100 + PIN_SHIFT_CM);
@@ -77,7 +49,6 @@ export interface SeatScore {
   out: boolean;
 }
 
-/** Scores as one string, two base-36 digits a seat: score * 4 + misses, where 3 misses means out. */
 export function packSeats(seats: readonly SeatScore[]): string {
   return seats.map((p) => digits2(Math.max(0, Math.min(50, p.score)) * 4 + (p.out ? 3 : Math.max(0, Math.min(2, p.misses))))).join("");
 }
@@ -97,7 +68,6 @@ export function unpackSeats(s: unknown): SeatScore[] | null {
 export const resultCode = (next: number, winner: number): number => next * 8 + winner + 2;
 export const readCode = (code: number): { next: number; winner: number } => ({ next: Math.floor(code / 8), winner: (code % 8) - 2 });
 
-/** A game at the pitch that someone else hosts, as far as this player has heard. */
 export interface HeardGame {
   host: number;
   run: number;
@@ -108,10 +78,6 @@ export interface HeardGame {
   heard: number;
 }
 
-/**
- * The host's answer to a join: the seat the asker gets (3 or 4), or -1. A player who is already in keeps their
- * seat; nobody gets in once the game is over, or when both friend seats were ever taken.
- */
 export function seatFor(friends: readonly number[], id: number, over: boolean): number {
   if (id <= 0) return -1;
   const had = friends.indexOf(id);
@@ -121,16 +87,11 @@ export function seatFor(friends: readonly number[], id: number, over: boolean): 
   return free < 0 ? -1 : FRIEND_SEAT0 + free;
 }
 
-/**
- * Which hosted game this player follows: the one it already follows while it lasts, else the first it hears.
- * onMsg returns the parsed message when it belongs to the followed game, so the caller only applies those.
- */
 export class MolkkyFollow {
   game: HeardGame | null = null;
 
   constructor(private selfId: () => number) {}
 
-  /** a message from player `id`; null when it is not about the game this player follows (or is malformed) */
   onMsg(
     id: number,
     op: string,

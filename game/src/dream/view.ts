@@ -1,12 +1,3 @@
-/**
- * How the blackout dream (src/sim/dream.ts) looks: the village swallowed by dark fog with nobody in it, one warm light
- * glowing through fog and walls at a door, and a huge dark reindeer standing in the fog behind the player. It moves only while
- * the player has their back to it. The colour grade and the fade are in player/effects.ts; the muffled sound and the
- * heartbeat come from the audio's blackout handling. Lines go on the prompt line; nothing new on the HUD.
- *
- * Cost, only while dreaming: one merged reindeer mesh (one draw call, about 1.5k triangles) and one glow sprite
- * (one draw call, a 64 px texture). No light is added, so no material recompiles.
- */
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import { CAUGHT_R, dreaming, watched, type Dream } from "../sim/dream";
@@ -16,12 +7,9 @@ import { reindeerGeometries } from "../npc/reindeer";
 const FOG = new THREE.Color(0x2b2f38);
 const FOG_NEAR = 2;
 const FOG_FAR = 38;
-/** the thing is this many times a reindeer's size */
 const SIZE = 2.3;
-/** metres: the light's height above the ground at the door, and its sprite's size */
 const LIGHT_Y = 2.4;
 const LIGHT_SIZE = 9;
-/** seconds each line stays on the prompt line */
 const LINE_S = 8;
 
 const OPEN = "Find the warm light. It moves only when your back is turned.";
@@ -49,7 +37,6 @@ export interface Hideable {
 export class DreamView {
   private thing: THREE.Mesh;
   private light: THREE.Sprite;
-  /** drawn past the fog (the sky dome, stars, the happenings' aurora, fireworks and crowds), so put away while dreaming */
   private away: THREE.Object3D[] = [];
   private wasShown: boolean[] = [];
   private on = false;
@@ -95,7 +82,6 @@ export class DreamView {
     return this.on;
   }
 
-  /** After the sky has set this frame's fog: start, keep up or end the dream's look. */
   frame(s: SimState): void {
     const d = dreaming(s) ? s.blackout!.dream! : null;
     if (!d) {
@@ -117,7 +103,6 @@ export class DreamView {
     this.thing.rotation.y = Math.atan2(-(p.x - d.rx), -(p.z - d.rz));
   }
 
-  /** Nobody else in the dream: NPCs are drawn again by their own update next frame. */
   hideCrowd(root: Hideable): void {
     if (this.on) root.visible = false;
   }

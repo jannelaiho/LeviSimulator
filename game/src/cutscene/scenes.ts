@@ -1,9 +1,3 @@
-/**
- * The cutscenes as data: the first meetings with the first four givers and the finales of their arcs (scenes-more.ts
- * has the other four). Ids are saved in the
- * character's seen list, so append new scenes and never rename one. The player stands a pace or two in front of the
- * giver when a scene starts (see script.ts for the frame the offsets are in).
- */
 import { PROMOTION, SCENES_MORE } from "./scenes-more";
 import type { CastSpot, Scene } from "./script";
 

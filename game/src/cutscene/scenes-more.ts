@@ -1,8 +1,3 @@
-/**
- * The cutscenes of the last four givers (Günther, Veikko, Jouni, Raimo) and the Legend of Levi promotion. Built from
- * the same two shot patterns as scenes.ts so the camera work matches; ids are saved in the seen list, so append new
- * scenes and never rename one.
- */
 import type { Act } from "../events/actors";
 import type { GiverId } from "../quests/defs";
 import type { CastSpot, Scene, Shot } from "./script";
@@ -36,7 +31,6 @@ function meet(giver: GiverId, a: Line, b: Line, c: Line): Scene {
   return { id: `${giver}_meet`, giver, kind: "meet", shots };
 }
 
-/** A finale: the crowd speaks twice, the giver cheers and then thanks the player in a close shot. */
 function finale(
   giver: GiverId,
   cast: readonly CastSpot[],
@@ -203,11 +197,6 @@ const VILLAGE: readonly CastSpot[] = [
   spot("vl-d", "street", "local", 1.1, -1.7, "player"),
 ];
 
-/**
- * Played once when every giver's arc is done, at whichever giver the player talks to next (the giver here is only
- * where a replay from the Locals list happens): its lines name their own speakers, so it does not depend on who
- * is standing there.
- */
 export const PROMOTION: Scene = {
   id: "legend_promotion",
   giver: "bartender",

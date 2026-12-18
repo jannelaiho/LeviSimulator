@@ -1,14 +1,3 @@
-/**
- * GTA-style subtitle strip at the bottom centre of the screen. Every speech line in the game still
- * goes through `Bubbles.say()` (src/npc/talk.ts); Bubbles does the hearing-range check and shows the line over
- * the speaker, and offers the line here. This module decides what is shown (dedupe, ambient rate limit, at
- * most 3 lines, newest at the bottom) and owns the DOM strip. Timing (ttl / fade) is driven by the owning
- * Bubbles instance's update(dt), so lines freeze while the game is paused.
- *
- * Priorities: 0 = ambient crowd chatter (dropped while 2+ lines show, ≥ 1.6 s apart), 1 = small / incidental
- * lines (police shouts, bar fight, honks), 2 = named / directed lines (talk-to, chat, minigame hosts, singer).
- */
-
 export interface Sub {
   el: HTMLDivElement;
   key: string;
@@ -43,10 +32,6 @@ html.touch .subs .sub-line:nth-last-child(n+3){display:none}
  border-right:1px solid var(--rule,rgba(255,255,255,.35));border-bottom:1px solid var(--rule,rgba(255,255,255,.35));transform:translateX(-50%) rotate(45deg)}
 .chat-bubble b{font-weight:700;margin-right:4px}`;
 
-/**
- * Where speech goes: inside the game root, not on the body. The root is position:fixed, so it is its own stacking
- * layer; anything on the body above it would draw over the big map, the menus and the phone, which live inside it.
- */
 export function speechLayer(): HTMLElement {
   return document.getElementById("app") ?? document.body;
 }
@@ -153,12 +138,6 @@ class Strip {
     }
   }
 
-  /**
-   * Touch screens: the bottom edge is full of controls (joystick, HIT / JUMP, E / Q, speed plate) whose spots
-   * change with the mode. Measure them and put the strip in the widest free gap along the bottom edge
-   * (between the stick and the buttons); if no gap is wide enough, sit just above the controls instead.
-   * The interaction prompt (centred) counts as an obstacle too, so subtitles never cover it.
-   */
   private placeTouch(root: HTMLDivElement): void {
     const W = innerWidth,
       H = innerHeight;

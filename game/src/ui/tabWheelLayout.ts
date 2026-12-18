@@ -1,8 +1,3 @@
-/**
- * The decisions behind the tabbed wheel (src/player/tabWheel.ts): equipment and emotes as two tabs of one wheel, and
- * the equipment folded into stacks, so similar things share one slot. No DOM: tests/tabwheel-unit.mjs runs it in
- * Node. It does not decide what a slot does; the wheel's owner does.
- */
 import { confirmsHighlight, keyIndex, stepDir } from "./wheelKeys";
 
 export type WheelTab = "gear" | "emotes";
@@ -23,10 +18,6 @@ export function tapKeepsOpen(p: { mode: string; speed: number }): boolean {
   return (p.mode === "walk" || p.mode === "inside") && Math.abs(p.speed) < STILL_MPS;
 }
 
-/**
- * Whether a wheel that a tap left open must close now: once the player moves after all (a reindeer, a conga, a
- * slope, a shove), as the open wheel holds the movement keys. A held key or a wheel opened by touch stays.
- */
 export function movedOffTap(o: { held: boolean; key: string; player: { mode: string; speed: number } }): boolean {
   return !o.held && o.key !== "" && !tapKeepsOpen(o.player);
 }
@@ -62,7 +53,6 @@ export const FAMILY_NAME: Record<GearFamily, string> = {
   skis: "Skis",
   pockets: "Pockets",
 };
-/** only the last stack may vanish when empty, so the keys of the others never move */
 const COLLAPSES: ReadonlySet<GearFamily> = new Set(["pockets"]);
 const FIXED_FAMILY: readonly GearFamily[] = ["drink", "smoke", "weapon", "free", "phone", "slide", "skis", "skis", "skis"];
 const FIXED_RANK = [0, 0, 0, 0, 0, 0, 1, 0, 2];
@@ -97,12 +87,6 @@ export function fixedMember(i: number): { fam: GearFamily; key: string; rank: nu
   return { fam: FIXED_FAMILY[i] ?? "pockets", key: `f${i}`, rank: FIXED_RANK[i] ?? 0 };
 }
 
-/**
- * Fold the members into stacks in GEAR_FAMILIES order. A stack holds the members that can be used now; with none, the
- * first one, greyed (it says why: "No weapon"). A family with no members at all is left out only if it collapses (the
- * pockets, last), so the keys of the others stay put. The member shown is the one chosen last (`last`: family → key),
- * else the first.
- */
 export function stackGear(members: readonly StackMember[], last: ReadonlyMap<string, string>): Stack[] {
   const out: Stack[] = [];
   for (const fam of GEAR_FAMILIES) {

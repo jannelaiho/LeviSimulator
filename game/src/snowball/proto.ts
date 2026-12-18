@@ -1,43 +1,11 @@
-/**
- * Wire format of snowballs and the Lumisota snowball fight. Pure TS (no DOM / three.js): the Worker
- * imports the validators (worker/room.ts) on top of the generic quest relay check (validQuest).
- *
- * Both ride on the existing quest relay ["q", op, qid, data] -> ["Q", id, nick, op, qid, data] (echoed to the
- * sender too), so no new message tag and PROTO stays 1. Old clients ignore unknown quest ids; old servers relay
- * these like any quest message (just without the extra checks below).
- *
- * qid "snowball" (SNOW_QID):
- *   prog [kind, xCm, yCm, zCm, vxCm, vyCm, vzCm, tMod]   I threw a snowball: launch point, velocity (cm/s) and the
- *                                                        launch time on the shared server clock (ms mod CLOCK_MOD).
- *                                                        kind 1 = hand-sized, 2 = big packed one. Every client flies
- *                                                        the same arc from that instant (fixed-step integrator).
- *   mark [3, thrower, tMod, head, xCm, yCm, zCm, extra]   I (the sender) was hit by that ball (victim decides): thrower =
- *                                                        player id (0 = an NPC), tMod = the ball's launch time, head 0/1,
- *                                                        hit point; extra = (NPC fighter slot + 1, 0 = a player) +
- *                                                        16 * flight time in 50 ms steps (hit time = launch + that).
- *   pass [4, xCm, zCm, ds]                                I'm scooping snow (others play the crouch for ds tenths of s).
- *
- * qid "lumisota" (FIGHT_QID), key = the match's start time (tMod):
- *   open  [spot, key, seed, rounds, roundS]               host: a match at spot starts at `key` (gather before that)
- *   join  [key, team, tMod]                               I play for team 0 (red) / 1 (blue) from tMod
- *   leave [key, tMod]                                     I left the match at tMod
- *   mark  [key, ev, a, b, tMod]                           ev 1: my ball hit NPC fighter slot a (b = head) at tMod;
- *                                                        ev 2: I grabbed team a's flag; ev 3: I brought it home;
- *                                                        ev 4: I dropped it (left the arena)
- */
-
 export const SNOW_QID = "snowball";
 export const FIGHT_QID = "lumisota";
-/** launch / event times travel as server ms modulo this (the quest relay clamps ints to ±1e7) */
 export const CLOCK_MOD = 10_000_000;
-/** launch point within this of the sender's last state (cm) */
 export const SNOW_RANGE_CM = 600;
-/** speed cap (cm/s) on any axis */
 export const SNOW_SPEED_CM = 3000;
 export const FIGHT_SPOTS = 8;
 export const FIGHT_MAX_ROUNDS = 5;
 
-/** unwrap a time sent modulo CLOCK_MOD to the instant nearest `now` (ms). */
 export function unwrapT(tMod: number, now: number): number {
   const base = now - (((now % CLOCK_MOD) + CLOCK_MOD) % CLOCK_MOD);
   let t = base + tMod;
@@ -48,7 +16,6 @@ export function unwrapT(tMod: number, now: number): number {
 export const modT = (t: number): number => ((Math.round(t) % CLOCK_MOD) + CLOCK_MOD) % CLOCK_MOD;
 
 type Data = (number | string)[];
-/** [x cm, y cm, z cm, yaw, mode, …, interior] (protocol.ts WireState): only what the checks read */
 type St = readonly unknown[] | null;
 
 const n = (d: Data, i: number, lo: number, hi: number) =>

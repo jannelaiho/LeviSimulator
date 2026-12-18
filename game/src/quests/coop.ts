@@ -1,32 +1,3 @@
-/**
- * Co-op quests over the multiplayer relay. The Durable Object only validates + relays tiny
- * ["q", op, questId, data] messages (data[0] = the group's host id); every client works out the group
- * state from those messages plus the players' normal state broadcasts (positions, modes, interiors,
- * flags), so the server stays dumb:
- *
- *   open    host started a group (everyone online sees a chat line + 👥 over the giver)
- *   roster  host re-announces the member list (on joins / new arrivals, every 5 s while recruiting and
- *           every 15 s once running, so late arrivals see the group)
- *   join    a player joins: [host] — or REjoins after a reconnect: [host, oldId] (every client swaps the
- *           old id for the new one, so the group survives a dropped connection)
- *   leave   a player leaves; when the host leaves, the lowest remaining id leads (every client agrees)
- *   done    someone saw the goal met: every member gets the reward (data[1] = winner for races)
- *   pass    relay baton handed on: [host, target, metres carried]
- *   mark    shared round: [host, venueId] when a member buys a drink in a bar
- *   prog    progress: [host, value, flag] (butt race metres per member, conga metres from the host;
- *           conga flag 1 = the line broke and the count was reset)
- *
- * Who decides: the host for group photo / shared round / conga / car pool, the baton holder for the
- * relay, each racer for the butt race. Duplicate "done"s are harmless (the group is gone after the first).
- *
- * Robustness (real two-player play):
- *  - messages resolve to a group by key (host:qid) and, failing that, by quest id + sender membership,
- *    so a message sent just before a host hand-over still lands;
- *  - finished / left groups leave a tombstone, so a roster already in flight can't resurrect them;
- *  - a member whose connection drops is "away" for AWAY_GRACE s before being dropped (the host is only
- *    replaced after that), and the dropped player rejoins with its new id when it reconnects in time;
- *  - a "done" that didn't come back from the server is re-sent; "open"/"join" that get no echo say so.
- */
 import { F } from "../net/protocol";
 import type { SimState } from "../sim";
 import { GIVERS, QUEST_BY_ID, type QCtx, type QuestDef, type Target } from "./defs";
@@ -54,7 +25,6 @@ export interface Group {
   legs: Map<number, number>;
   myLeg: number;
   marks: Map<number, { venue: string; t: number }>;
-  /** butt race metres per member / conga metres (host's entry) */
   prog: Map<number, number>;
   myProg: number;
   progT: number;
@@ -68,7 +38,6 @@ export interface Group {
   doneT: number;
   away: Map<number, number>;
   rejoinT: number;
-  /** member id -> local time their join arrived (stale rosters don't kick them) */
   joinedAt: Map<number, number>;
 }
 
@@ -167,7 +136,6 @@ export class Coop {
     this.h.toast(`You left '${g.def.title}'.`, "info");
   }
 
-  /** Drop a group and ignore late messages about it for `s` seconds. */
   private bury(g: Group, s = TOMB_S): void {
     this.groups.delete(g.key);
     this.tombs.set(g.key, now() + s);

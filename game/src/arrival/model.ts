@@ -1,10 +1,5 @@
-/**
- * Arrival day: the five first steps for a brand-new character, worked out from plain inputs so it can be tested
- * without a browser. arrival.feature.ts reads the sim state, feeds it in and draws the little panel.
- */
 export const STEP_PAY = 15;
 export const FINISH_PAY = 40;
-/** metres of downhill skiing that count as a first run */
 export const RUN_M = 150;
 
 export type StepId = "gear" | "lift" | "run" | "snap" | "drink";
@@ -13,7 +8,6 @@ export type SpotKey = "rental" | "lift" | "bar" | null;
 export interface Step {
   id: StepId;
   name: string;
-  /** one short line: what to do, with no key names so it reads the same on a phone */
   text: string;
   spot: SpotKey;
 }
@@ -26,13 +20,11 @@ export const STEPS: readonly Step[] = [
   { id: "drink", name: "Après", text: "Have a drink at a bar.", spot: "bar" },
 ];
 
-/** lives in the saved trip as `arrival`; absent on saves made before this existed */
 export interface ArrivalState {
   v: 1;
   done: StepId[];
   off?: boolean;
   fin?: boolean;
-  /** distance skied and drinks had when it began, so the steps count from the arrival */
   d0: number;
   k0: number;
 }
@@ -45,7 +37,6 @@ export interface Probe {
   drinks: number;
 }
 
-/** a character with no skis, no pass and nothing skied or drunk yet */
 export const isNewCharacter = (p: Probe): boolean => !p.hasSkis && !p.hasPass && p.distance === 0 && p.drinks === 0;
 
 export function begin(p: Probe): ArrivalState {
@@ -54,7 +45,6 @@ export function begin(p: Probe): ArrivalState {
 
 export const isOn = (a: ArrivalState): boolean => !a.off && !a.fin;
 
-/** the steps this frame's state completes that are not yet counted (order of STEPS). `snap` comes from the feed, not here. */
 export function reached(a: ArrivalState, p: Probe): StepId[] {
   const out: StepId[] = [];
   const todo = (id: StepId) => !a.done.includes(id);
@@ -81,9 +71,7 @@ export interface PanelView {
   just: Step | null;
   finished: boolean;
   marked: boolean;
-  /** a helicopter arrival's hotel check-in is still ahead: it is the next task once the gear is sorted */
   checkin?: boolean;
-  /** the player is at the hotel already (bus or taxi), so check-in comes before the gear */
   checkinFirst?: boolean;
 }
 

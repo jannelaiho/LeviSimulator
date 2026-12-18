@@ -1,14 +1,3 @@
-/**
- * Groups doing the round of the village bars (the polttarit, the celebrity and the fans): where they stand at each
- * bar and the way between them along the walkable roads, so the whole group (not just the one in front) stays out of
- * buildings.
- *
- *   barWalk()     resolved once from the world: a clear spot near each bar door and a road path for each leg
- *   Troupe        a group's make-up: its members' places in the file and in the ring, and its pace (STAG, ENTOURAGE)
- *   barMember()   where member i of a group is at a game time (0 = the leader)
- *
- * Pure functions of the world data, the happening and the clock: every client places the group in the same spot.
- */
 import { TIME_SCALE } from "../sim/timeScale";
 import { type Walls, wallsOf } from "../npc/walls";
 import type { Pt, World } from "../types";
@@ -24,7 +13,6 @@ const WAY_CLEAR = LAT + BODY;
 export interface Troupe {
   n: number;
   dwell: number;
-  /** walking pace, metres per game minute (the troupe() argument is metres per real second) */
   pace: number;
   back: Float64Array;
   side: Int8Array;
@@ -307,11 +295,6 @@ function wayAt(path: Path, s: number): number[] {
   return tmp;
 }
 
-/**
- * Room for the side offsets along a leg, one value a metre on each side (0 = walk on the way itself, 1 = the full
- * offset): 0 within 2 m of anywhere a member at the full offset would touch a wall, so the file narrows where the
- * way squeezes between buildings, smoothly.
- */
 function roomOf(walls: Walls, path: Path): [Float32Array, Float32Array] {
   const n = Math.ceil(path.total) + 1;
   const ok = [new Uint8Array(n), new Uint8Array(n)];

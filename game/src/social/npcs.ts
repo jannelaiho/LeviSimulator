@@ -1,16 +1,3 @@
-/**
- * More than one line with an NPC. Tap E = talk (now with context small talk: weather, time of day, where
- * they're from, tonight's happening); Hold E on the same "Talk to …" prompt = a short menu (the venue / police-card
- * menu, so it works on touch too):
- *   Come for a drink? / Ski together? / Sauna?   they may tag along (MAX_FOLLOWERS): outdoors for a few minutes, then
- *                                                an excuse; into a venue with you (a drink together, out again after)
- *   Give them your drink / a cigarette            reactions + rapport (kids never get alcohol or smokes; poliisi refuse)
- *   Ask the way…                                  a direction line, sometimes they walk you there
- * Companions join your conga more readily (src/npc/pedestrians.ts keen ×4), cheer at karaoke, back you up (a line)
- * or flee when a fight starts. Each client simulates its own crowd: companions are local to your screen.
- *
- * No edits to src/player/actions.ts: the built-in "talk" action is decorated (hold / holdLabel / run wrapper).
- */
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { hourOfDay, day } from "../sim";

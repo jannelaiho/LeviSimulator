@@ -1,14 +1,5 @@
-/**
- * Whether a remote player is speaking, judged on each listener from the level of the audio it already receives,
- * and how many sound arcs the mark over their name shows; and, with the same onset rule, when the open microphone
- * sends. Pure and allocation-free so a unit test can drive it with made-up levels and times. It does not read audio
- * itself and knows nothing about who is heard: the caller passes 0 for a player it does not hear.
- */
-
 export const SPEAK_LEVEL = 0.01;
-/** voice must run this long (ms) before the mark shows, so a click or a single loud packet does not flash it */
 export const SPEAK_ATTACK_MS = 60;
-/** before the mark shows, a quiet stretch longer than this (ms) restarts the attack, so separate clicks never add up */
 export const SPEAK_GAP_MS = 40;
 export const SPEAK_GAP_MAX_MS = 120;
 export const SPEAK_HOLD_MS = 500;

@@ -1,14 +1,3 @@
-/**
- * Routes for the tour bus happening (src/events/bus.ts), resolved once from the road data:
- *
- *   busDrive()   the coach's drive: in from the south along the main road (the Kittilä road), the stop in the
- *                village, then on round the roundabout and out of the village on a main road. Centreline points.
- *   walkRoute()  a passenger's walk from the stop to a door: shortest way along the walkable road network
- *                (main / street / path / service), kept to one edge of the road, then across to the door.
- *
- * Pure functions of the world features: every client gets the same routes. No dependency on places.ts (it calls
- * busDrive), so there is no import cycle.
- */
 import type { Pt, RoadData, RoadKind } from "../types";
 
 export interface Graph {
@@ -252,12 +241,6 @@ export interface WalkRoute {
   length: number;
 }
 
-/**
- * The passengers' walks from the kerb at `from` (a point on the coach's road; `fwd` = the coach's heading there,
- * its door is on the right) to venue doors: for each destination the shortest way along the walkable network, on
- * the edge of the road the coach door opens onto (never down the middle), then across to `front` (a step outside
- * the door) and in. null = no way within `maxLen` m.
- */
 export function walkRoutes(roads: RoadData[], from: Pt, fwd: Pt, dests: { front: Pt; door: Pt }[], maxLen = 420): (WalkRoute | null)[] {
   const g = roadGraph(roads, ["main", "street", "path", "service"], from[0], from[1], maxLen + 80, false);
   const a = attach(g, from[0], from[1], 12);

@@ -1,4 +1,3 @@
-/** Select movement hints from simulation state; transient input overrides are handled by the feature. */
 import type { SimState } from "../sim";
 
 export type HintMode = "walk" | "walkTired" | "inside" | "ski" | "xc" | "lift";
@@ -17,10 +16,6 @@ export function hintMode(s: SimState): HintMode | null {
   return s.stats.xcSkis ? "xc" : "ski";
 }
 
-/**
- * A ride whose guide stays up for all of it: the reindeer and the sled-hill sled (client state, so
- * passed in), the chairlift and a seat. Null on foot, on skis, in a car (which has its own guide) and when knocked out.
- */
 export function wholeRide(s: SimState, reindeer: boolean, sled: boolean): "reindeer" | "sled" | "chairlift" | "seated" | null {
   if (s.blackout || (s.brawl?.downT ?? 0) > 0) return null;
   if (reindeer) return "reindeer";

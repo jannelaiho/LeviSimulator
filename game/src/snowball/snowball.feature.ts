@@ -1,7 +1,3 @@
-/**
- * Snowballs and the village snowball fight (src/snowball): winding up, the arc, the fight spots and the scoring.
- * Published as "snowball" for the foot knock, the guide and the busy checks; main.ts still routes R to it.
- */
 import { defineFeature } from "../features/context";
 import { SnowballGlue } from "./index";
 

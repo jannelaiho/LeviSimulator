@@ -1,19 +1,3 @@
-/**
- * Reusable radial selection wheel (emotes, equipment, conversations and counters), drawn over the game.
- *
- * The pointer is locked while playing, so selection works from raw mouse deltas (move()), not the cursor:
- * the deltas push a virtual stick around the centre and the slot under the stick's angle lights up.
- * Also: arrows / WASD step round the ring one slot at a time (stepKey), digits 1..n (key → "commit"), or a click on
- * a slot when the pointer is free. A wheel built with `hover` (the choice wheel) follows a free cursor or a finger
- * instead: the whole sector under it lights up, and a press and release on the same sector chooses it.
- *
- *   const w = new RadialWheel(hud.root, "Emotes", "Y");
- *   w.open(slots);  w.move(dx, dy);  const i = w.close();   // -1 = nothing chosen
- *
- * Slots go clockwise from the top. Disabled slots are greyed and can't be chosen. The ring is a circle by default;
- * setGeometry() makes it an ellipse (a wide, low ring on a landscape phone), with the slots spaced evenly around it.
- */
-
 import { stripEmoji } from "./theme";
 import { arcEdges, slotAtEdges } from "./wheelArc";
 import { keyIndex, slotKey, stepDir, stepSlot } from "./wheelKeys";
@@ -43,7 +27,6 @@ export interface WheelGeometry {
 export interface WheelOptions {
   cls?: string;
   hover?: boolean;
-  /** the highlight never spans more than this many degrees (centred on the slot) */
   maxArcDeg?: number;
   evenArc?: boolean;
   noStick?: boolean;
@@ -79,7 +62,6 @@ const CSS = `
 
 const DEFAULT_GEOMETRY: WheelGeometry = { w: 400, h: 400, hubW: 218, hubH: 218, rx: 136, ry: 136 };
 const STICK = 110;
-/** keepKeyed: how far the cursor must move, px, before it takes over a highlight made with the keys */
 const KEY_KEEP_PX = 6;
 const DEAD = 24;
 const SPOKE_DEG = 0.4;

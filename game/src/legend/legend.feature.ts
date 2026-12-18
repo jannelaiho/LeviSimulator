@@ -1,8 +1,3 @@
-/**
- * Local Legend glue: adds the finale quests, layers the arcs over the quest givers (their line, the wheel tag, which
- * finales are offered), advances arcs when quests finish, grants favours and adds the Locals list to the phone's Quests app.
- * Progress rules are in state.ts. Debug: window.__levi.legend.
- */
 import { defineFeature } from "../features/context";
 import { addQuests, GIVERS, QUEST_BY_ID, type QuestDef } from "../quests/defs";
 import type { SimState } from "../sim";
@@ -38,7 +33,6 @@ export default defineFeature("legend", {
       return best;
     };
 
-    /** Gives every finished arc its favour; safe to repeat, so it also repairs saves credited from old quests. */
     const grantFavours = (s: SimState): void => {
       const l = legendOf(s);
       for (const arc of ARCS) {
@@ -51,7 +45,6 @@ export default defineFeature("legend", {
       }
     };
 
-    /** Advances the arc this quest belongs to; the words go on the quest-complete toast, so no new toast is added. */
     const finished = (s: SimState, def: QuestDef): string => {
       const a = advance(s, def.id);
       if (!a) return "";

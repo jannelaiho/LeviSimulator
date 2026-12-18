@@ -134,7 +134,6 @@ class G {
   }
 }
 
-// ------------------------------------------------------------------ textures (procedural, CC0 by construction)
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement("canvas");
   c.width = w;
@@ -402,7 +401,6 @@ export class TuikkuSite {
       wood.quad(at(0, P.floor2), at(L, P.floor2), at(L, g0), at(0, g0), "#ffffff", [u0, 0, u1, 0, u1, 0.85 / T, u0, 0.85 / T]);
       wood.quad(at(0, g1), at(L, g1), at(L, P.top), at(0, P.top), "#ffffff", [u0, 0, u1, 0, u1, 0.42 / T, u0, 0.42 / T]);
       det.box(ax + (ux * L) / 2 + nx * 0.06, P.floor2 - 0.12, az + (uz * L) / 2 + nz * 0.06, L + 0.1, 0.18, 0.14, Math.atan2(ux, uz) - Math.PI / 2, WOOD_D);
-      // glass panels between mullions (texture: 6 m of room per repeat, offset per wall so it never lines up)
       const np = Math.max(2, Math.round(L / 1.45));
       const pw = L / np;
       for (let k = 0; k < np; k++) {
@@ -671,7 +669,6 @@ export class TuikkuSite {
         const z = side === 0 ? D.z0 + 0.5 + along * (D.z1 - D.z0 - 1) : side === 1 ? D.z0 + 0.45 : D.z1 - 0.45;
         det.box(x, D.top - 0.03, z, side === 0 ? 0.6 : 1.2 + r(), 0.07, side === 0 ? 1.2 + r() : 0.6, 0, SNOW);
       }
-      // solid plank railing (posts every ~1.5 m, two wide boards, a cap rail), open at the stair landing
       const railH = 1.05;
       const rail = (x0: number, z0: number, x1: number, z1: number) => {
         const L = Math.hypot(x1 - x0, z1 - z0);

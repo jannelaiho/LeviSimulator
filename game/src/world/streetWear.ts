@@ -10,7 +10,6 @@ export const VILLAGE_X = -1450;
 export const VILLAGE_Z = -1800;
 export const BRAKE_LEN = 28;
 
-/** Stable 0..1 value from a string (FNV-1a). */
 export function hash01(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -39,7 +38,6 @@ export function roadTraffic(kind: string, villageDist: number, degree: number, i
 
 export const TRAFFIC_DEFAULT = { main: 0.52, street: 0.34, service: 0.19 } as const;
 
-/** The first `len` metres of a polyline from its start (end = 0) or from its end (end = 1). */
 export function brakingLine(pts: readonly Pt[], end: 0 | 1, len = BRAKE_LEN): [number, number][] {
   const seq = end ? [...pts].reverse() : pts;
   let left = len,
@@ -68,11 +66,9 @@ export interface StreetWeatherIn {
   kind: string | null;
   k: number;
   tempC: number;
-  /** falling snow 0..1 (render/weather.ts): a light fresh cover settles on the packed snow */
   snowfall: number;
 }
 
-/** Shader weather input: [melt (bare + slush), fresh snow, ice, wet], each 0..1. */
 export function streetWeather(w: StreetWeatherIn, out: [number, number, number, number]): [number, number, number, number] {
   let melt = 0,
     fresh = 0,

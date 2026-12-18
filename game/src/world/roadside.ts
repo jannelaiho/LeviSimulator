@@ -58,7 +58,6 @@ export class Roadside {
             pz = z + nz * off;
           if (q.nearBuilding(px, pz, 22) || q.isOnRoad(px, pz) || q.pisteAt(px, pz) || q.obstacleNear(px, pz, 0.6)) return;
           const y = hf.heightAt(px, pz);
-          // tiny lean, never perfectly plumb
           m.compose(
             new THREE.Vector3(px, y, pz),
             new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.06, r() * 6.28, (r() - 0.5) * 0.06)),

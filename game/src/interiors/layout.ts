@@ -1207,7 +1207,6 @@ export interface Collider {
 export function makeCollider(lay: InteriorLayout): Collider {
   const R = 0.3;
   const walk: Rect[] = [];
-  /** walkable minus the street-door passages (the camera must stay inside) */
   const camWalk: Rect[] = [];
   const exitZones: Rect[] = [];
   for (const rm of lay.rooms) if (!rm.closed) walk.push({ x0: rm.x0 + R, z0: rm.z0 + R, x1: rm.x1 - R, z1: rm.z1 - R });

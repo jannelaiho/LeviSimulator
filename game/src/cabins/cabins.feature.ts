@@ -57,7 +57,6 @@ const SIGN_CHECK_S = 1;
 /** a host answers guests' requests for its decorations at most this often, milliseconds */
 const DECOR_SEND_MS = 1000;
 
-/** A post with a small painted board by the door: "for rent" until the player holds the key. */
 class CabinSign {
   readonly group = new THREE.Group();
   private readonly canvas = document.createElement("canvas");
@@ -83,7 +82,6 @@ class CabinSign {
     this.group.name = "cabin-sign";
   }
 
-  /** Repaints only when the wording changes. */
   show(mine: boolean): void {
     const key = mine ? "mine" : "rent";
     if (key === this.shown) return;
@@ -139,7 +137,6 @@ function drawnDoor(
     }
   }
   if (!best) return null;
-  // step out from the door until a player standing there is clear of the porch and the wall
   const p = new THREE.Vector3();
   let x = best.x + best.nx * 0.8,
     z = best.z + best.nz * 0.8;
@@ -158,7 +155,6 @@ type Rooms = ReturnType<typeof roomAccess>;
 type Decor = ReturnType<typeof decorSync>;
 type Menu = ReturnType<typeof doorMenu>;
 
-/** Puts a for-rent sign and a room at each cabin's door. */
 function placeCabins(ctx: AppContext) {
   const interiors = ctx.get("interiors");
   const f = ctx.world.features;
@@ -200,10 +196,8 @@ function placeCabins(ctx: AppContext) {
   return { placed, dispose };
 }
 
-/** Which rooms this player may be in, and how they are named and rebuilt. */
 function roomAccess(ctx: AppContext, guests: Guests, placed: Placed[]) {
   const interiors = ctx.get("interiors");
-  /** The room a key holder goes into: their own one. */
   const myRoom = (s: SimState, cabin: string) => roomId(cabin, roomToken(s));
   /** True in a room of a cabin this character holds a key to. Allocation-free: the prompt asks every frame. */
   const inOwnRoom = (s: SimState, id: string): boolean => {
@@ -247,12 +241,10 @@ function roomAccess(ctx: AppContext, guests: Guests, placed: Placed[]) {
   return { myRoom, inOwnRoom, refreshRooms };
 }
 
-/** Hands the host's decorations to guests who asked, and listens for the net messages that carry them. */
 function decorSync(ctx: AppContext, guests: Guests, rooms: Rooms) {
   const { inOwnRoom } = rooms;
   const interiors = ctx.get("interiors");
   const net = ctx.get("net");
-  // decorations a host owes guests who asked; sent at once unless one went out a moment ago
   const owed = new Set<string>();
   let decorSentAt = -1e9;
   const sendDecor = () => {
@@ -273,7 +265,6 @@ function decorSync(ctx: AppContext, guests: Guests, rooms: Rooms) {
   net.onInvite = (id, nick, inv) => {
     prevInvite?.(id, nick, inv);
     if (inv.act !== CABIN_ACT || social.isMuted(id)) return;
-    // ask for the host's decorations now, so the room is furnished by the time the guest reaches the door
     if (guests.invited(id, nick, inv.interior)) net.sendQuest("join", CABIN_QID, [inv.interior]);
   };
   const prevWithdrawn = net.onInviteWithdrawn;
@@ -296,7 +287,6 @@ function decorSync(ctx: AppContext, guests: Guests, rooms: Rooms) {
   return { sendDecor, oweDecor };
 }
 
-/** The door and catalogue menus and what picking a row does. `asked` is the last room a guest asked decorations for. */
 function doorMenu(ctx: AppContext, guests: Guests, placed: Placed[], rooms: Rooms, decor: Decor, asked: { room: string }) {
   const { myRoom, inOwnRoom, refreshRooms } = rooms;
   const { oweDecor } = decor;

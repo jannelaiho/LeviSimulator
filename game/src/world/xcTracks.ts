@@ -141,7 +141,6 @@ export class XcTracks {
         tz /= tl;
         const rx = -tz,
           rz = tx;
-        // soft end fade: shrink the corridor over the last metres so ends don't look cut off
         const endD = Math.min(t.cum[i], t.len - t.cum[i], gapD[i] - 2);
         const row = b.pos.length / 3;
         for (const c of across) {

@@ -12,11 +12,8 @@ import { CAM_NAMES, type CamId } from "./names";
 export interface Webcam {
   /** stable: tests and the camera list refer to it */
   id: string;
-  /** the list shows the village's cameras, then the fell's */
   group: "village" | "slopes";
-  /** the place, as the resort's webcam page names it */
   name: string;
-  /** what you see there, one short line */
   what: string;
   eye: [number, number, number];
   at: [number, number, number];
@@ -31,7 +28,6 @@ export interface Webcam {
 type P = readonly [number, number] | [number, number];
 type Height = (x: number, z: number) => number;
 
-/** a point `d` metres from `a` towards `b`, and `side` metres to the right of that line */
 function along(a: P, b: P, d: number, side = 0): [number, number] {
   const dx = b[0] - a[0],
     dz = b[1] - a[1];
@@ -80,7 +76,6 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
       pan,
     });
 
-  // the village: the square, the main street, the after-ski door, the big club and the front slope's foot
   const tori = road("r31763944");
   const square: P = tori ? [tori.reduce((a, p) => a + p[0], 0) / tori.length, tori.reduce((a, p) => a + p[1], 0) / tori.length] : VILLAGE_SQUARE;
   add("village", "square", along(square, VILLAGE_SQUARE, 24, 0), 30, along(square, VILLAGE_SQUARE, -14), 0, 60, 0.1);
@@ -93,32 +88,26 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   if (hissi) add("village", "apres", along(hissi.door, VILLAGE_SQUARE, 34, -10), 7, hissi.door, 1, 56);
   const areena = venue(/Porsas Areena/i) ?? venue(/Hullu Porsas/i);
   if (areena) add("village", "porsas", along(areena.door, VILLAGE_SQUARE, 40, 12), 9, areena.door, 1, 56, 0.08);
-  // the club's own dance floor, from the room's corner (the view comes from the interior's layout when it is picked)
   const club = f.venues.find((v) => v.name === "Hullu Porsas" && v.kind === "club");
   if (club) out.push(inside("village", "porsasIn", club.id));
   const glacier = lift("lift1101784316");
   const front = f.spawns.find((s) => s.id === "frontslope");
   const express = lift("lift50918631");
   const north = lift("lift23483657");
-  // the whole front slope, from below the lift bottoms looking straight up the North chair's line (piste N.1)
   if (north) add("village", "front", along(north[0], north[1], -110, -20), 24, along(north[0], north[1], 170), 0, 50, 0.14);
   else if (glacier && front) {
     const base: P = [front.x, front.z];
     add("village", "front", along(base, glacier[1], -45, 20), 14, along(base, glacier[1], 140), 0, 52, 0.12);
   }
-  // the busy lift bottoms beside the front slope, close and low enough to see who stands in the queue
   if (express && north) {
     const foot: P = [(express[0][0] + north[0][0]) / 2, (express[0][1] + north[0][1]) / 2];
     add("village", "liftBase", along(foot, express[1], -38, 10), 8, foot, 1.5, 54, 0.1);
   }
 
-  // the fell: the front slopes' top, the World Cup slope, the summit and the other lift bases
   if (glacier) add("slopes", "frontTop", along(glacier[1], glacier[0], 110, 30), 18, glacier[1], 3, 52, 0.1);
-  // Levi Black: the World Cup slalom slope's top section, from beside the course looking up to the start
   const wc = piste("piste1222956566");
   const wcMid = piste("piste1222956565");
   if (wc && wcMid) add("slopes", "worldcup", along(wc[0], wcMid[1], 95, 24), 14, wc[0], 2, 50, 0.08);
-  // the fell restaurant on the shoulder north of the summit, from its door side, and its panorama hall
   const tuikku = venue(/^Tuikkuu$/);
   if (tuikku) {
     add("slopes", "tuikku", along([tuikku.x, tuikku.z], tuikku.door, 52, 16), 11, [tuikku.x, tuikku.z], 7, 54, 0.06);
@@ -133,7 +122,6 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   return out;
 }
 
-/** where a sweeping camera looks `t` seconds in: a slow back-and-forth, so the picture never jumps */
 export function panAngle(cam: Webcam, t: number): number {
   return cam.pan * Math.sin((t / 48) * Math.PI * 2);
 }

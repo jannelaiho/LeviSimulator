@@ -1,4 +1,3 @@
-// Dev harness: fly camera over the world. Open /world-debug.html with `npm run dev`.
 import * as THREE from "three";
 import { loadWorld } from "./index";
 

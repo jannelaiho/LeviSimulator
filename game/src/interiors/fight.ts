@@ -284,10 +284,6 @@ export class BarFight implements IndoorBrawl {
     }
   }
 
-  /**
-   * life.ts: an NPC was posed at d. While fighting / walking back / carrying the player, the body
-   * decides where it is and what pose it's in; otherwise the body follows the spot.
-   */
   npcHook = (spot: Spot, p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look): void => {
     if (!this.lay) return;
     const b = this.bodyFor(spot, look);
@@ -388,7 +384,6 @@ export class BarFight implements IndoorBrawl {
     return false;
   };
 
-  /** Remote player in this room (wire flags: swing bits / knocked down / (mpsync) 32 = being carried out). */
   remoteHook(flags: number, p: Pose, t: number, id = -1): void {
     if (flags & 32) {
       carriedPose(p, t);

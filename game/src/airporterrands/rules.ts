@@ -18,7 +18,6 @@ export const TRAIL_M = 1.6;
 
 export const runLimit = (metres: number): number => Math.round(SLACK_S + Math.max(0, metres) / JOG_MPS);
 
-/** The tip for a run with `left` of `limit` seconds still on the clock: all of it when it was easy, none at the last second. */
 export const tip = (left: number, limit: number): number => (limit > 0 && left > 0 ? Math.round((FLIGHT_TIP * Math.min(1, left / limit)) / 5) * 5 : 0);
 
 export const LINES = {

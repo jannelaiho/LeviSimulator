@@ -237,10 +237,8 @@ function roadBeside(q: WorldQueries, x: number, z: number, kinds: Set<string>): 
 const _target = new THREE.Vector4();
 const _wx: [number, number, number, number] = [0, 0, 0, 0];
 const _in: StreetWeatherIn = { season: "advent", forced: false, slush: 0, ice: 0, powder: 0, kind: null, k: 0, tempC: -12, snowfall: 0 };
-/** Seconds for the street look to follow a weather change about halfway. */
 const WX_EASE_S = 2;
 
-/** Per frame: weather / season -> uStreetWx (eased), quality tier -> uStreetTier. */
 export function updateStreets(dt = 1 / 60): void {
   if (!forceChecked) {
     forceChecked = true;

@@ -29,7 +29,6 @@ export class FriendDarts {
 
   constructor(private ctx: Pick<BarCtx, "scene" | "layout">) {}
 
-  /** a friend's dart landed; false when this room has no board to show it on */
   add(id: number, u: number, v: number, s: SimState): boolean {
     const it = s.interior;
     const lay = it ? this.ctx.layout(s) : null;
@@ -95,7 +94,6 @@ export class FriendDarts {
     if (!list.length) this.by.delete(id);
   };
 
-  /** present: whether that thrower still stands in this room */
   frame(dt: number, s: SimState, present: (id: number) => boolean): void {
     if (!this.by.size) return;
     if (s.interior?.id !== this.room) return this.clearAll();

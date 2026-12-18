@@ -79,7 +79,6 @@ export class MapTiles {
       return this.tiles[i];
     }
     if (!render) return null;
-    // the least recently used slot (an empty one is never used)
     i = 0;
     for (let j = 1; j < this.cap; j++) if (this.used[j] < this.used[i]) i = j;
     let cv = this.tiles[i];

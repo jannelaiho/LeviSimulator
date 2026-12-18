@@ -153,7 +153,6 @@ export class ClubFx {
     return false;
   }
 
-  /** Per frame while inside a club: the last-song ritual + house lights. */
   frame(dt: number, lay: InteriorLayout, built: BuiltInterior, hour: number, day: number): void {
     if (this.dancing > 0) this.dancing -= dt;
     const c = lay.concept as ClubConcept | undefined;

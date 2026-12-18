@@ -149,7 +149,6 @@ export function stepConvoy(r: ConvoyRun, inp: ConvoyInput, path: TPath, stopS: n
 
   const riding = r.phase === "out" || r.phase === "back";
   if (r.phase === "brief") {
-    // the guide leaves when you move off, or after a few seconds of standing about
     if (r.t > 5 || (inp.mounted && inp.speed > 1.5)) {
       r.phase = "out";
       r.ev.push("go");

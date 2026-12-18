@@ -5,7 +5,6 @@
  */
 import type { VenueData } from "../types";
 
-/** Metres round a venue door that stay empty. */
 export const VENUE_DOOR_R = 3;
 export const VENUE_PATH_M = 6;
 export const VENUE_PATH_HALF = 2;

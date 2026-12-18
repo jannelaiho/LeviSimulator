@@ -12,7 +12,6 @@ export interface InteractionSpot {
   kind: SpotKind;
   ref: string;
   name: string;
-  /** "" outdoors (world metres), else the interior id (room metres) */
   room: string;
   x: number;
   z: number;
@@ -43,12 +42,10 @@ export function makeSpot(o: Omit<InteractionSpot, "yaw" | "id"> & { id?: string 
   return { ...o, id: o.id ?? `${o.kind}:${o.ref}`, nx, nz, yaw: Math.atan2(nx, nz) };
 }
 
-/** Metres in front of the face (negative = behind it). */
 export function spotAhead(sp: InteractionSpot, x: number, z: number): number {
   return (x - sp.x) * sp.nx + (z - sp.z) * sp.nz;
 }
 
-/** Metres to the side of the face's middle (signed). */
 export function spotAcross(sp: InteractionSpot, x: number, z: number): number {
   return -(x - sp.x) * sp.nz + (z - sp.z) * sp.nx;
 }
@@ -167,7 +164,6 @@ export function liftEntrySpot(l: LiftLike, blocked?: (x: number, z: number) => b
     z = bz - uz * st.halfL;
   let depth = st.depth;
   if (blocked) {
-    // the first half metre out from the face must be open ground
     let shift = 0;
     while (shift < LIFT_MAX_SHIFT && blocked(x - ux * (shift + 0.5), z - uz * (shift + 0.5))) shift += 0.5;
     if (shift < LIFT_MAX_SHIFT) {
@@ -236,12 +232,10 @@ class SpotRegistry {
     return this.byId.get(id) ?? null;
   }
 
-  /** All spots; the array is the registry's own: do not change it. */
   all(): readonly InteractionSpot[] {
     return this.list;
   }
 
-  /** Spots of one kind in one room ("" = outdoors), as a new array (at load, not per frame). */
   of(kind: SpotKind, room = ""): InteractionSpot[] {
     return this.list.filter((s) => s.kind === kind && s.room === room);
   }

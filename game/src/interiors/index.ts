@@ -59,7 +59,6 @@ import { toLook } from "../net/identity";
 import { MEET_SITES, meetDoor, meetMarker } from "./meetroom";
 
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
-/** sub-room ids whose plain building id is remembered for interiorWorld */
 const BASE_KEEP = 64;
 
 export interface InteriorHooks {
@@ -123,7 +122,6 @@ export interface IndoorFigure {
   yaw: number;
   pose: Pose;
   look: Look;
-  /** wire flags (remotes) */
   flags: number;
 }
 
@@ -215,7 +213,6 @@ const CLUB_DJ: Record<ClubConcept, string[]> = {
 };
 const CLUB_DJ_STYLES: Record<ClubConcept, [string, string]> = { disco: ["eurodance", "schlager"], techno: ["techno", "house"], lodge: ["humppa", "house"] };
 
-/** what a remote player indoors is doing, for its hand actions (refilled per player per frame) */
 const INDOOR_GATE: RemoteHandGate = {
   mode: "inside",
   speed: 0,
@@ -255,7 +252,6 @@ export class InteriorSystem {
   private bandMode = "";
   private bandTalkT = 0;
   private jukeIdx = -1;
-  /** jukebox presses in a row (a line from the bartender, never trouble) */
   private jukeN = 0;
   private jukeT = 0;
   private fightErr = false;
@@ -284,9 +280,7 @@ export class InteriorSystem {
   >();
   afterDraw: ((figs: IndoorFigure[]) => void) | null = null;
   coatHook: { label(s: SimState): string; use(s: SimState): void } | null = null;
-  /** the avanto dare (src/avanto): names the ice hole's prompt, climbs the player out, and holds the plunge pose while it runs */
   dareHook: { label(p: Point): string | null; use(p: Point, s: SimState): boolean; begin(s: SimState): void } | null = null;
-  /** keeps the plunge pose in the water while true, so the dare can last longer than the dip animation */
   plungeHold = false;
   meetHook: { label(p: Point, s: SimState): string | null; use(p: Point, s: SimState): boolean } | null = null;
   private figs: IndoorFigure[] = [];
@@ -312,7 +306,6 @@ export class InteriorSystem {
     this.fadeEl = document.createElement("div");
     this.fadeEl.style.cssText = "position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .17s ease;z-index:40";
     o.parent.append(this.fadeEl);
-    // Fetch the builder shortly after start so the first door does not wait on the network.
     window.setTimeout(() => this.loadBuilder().catch(() => {}), 4000);
     this.bubbles = new Bubbles();
     this.setupMokki();
@@ -452,7 +445,6 @@ export class InteriorSystem {
    */
   roomResolver: ((id: string) => PrivateRoom | null) | null = null;
 
-  /** Forgets a private room nobody here can go into any more; kept while the player is in it. */
   removeRoom(id: string): void {
     if (this.cur === id || !this.rooms.delete(id)) return;
     this.entries.delete(id);
@@ -471,7 +463,6 @@ export class InteriorSystem {
     return true;
   }
 
-  /** Lays a private room out again from its feature, now if the player is in it, else on the next visit. */
   refreshRoom(id: string): void {
     if (!this.rooms.has(id)) return;
     this.entries.delete(id);
@@ -596,11 +587,9 @@ export class InteriorSystem {
     );
   }
 
-  /** The room builder lives in its own chunk (it is most of the interiors code); loads once, in the background. */
   private buildFn: ((lay: InteriorLayout) => BuiltInterior) | null = null;
   private buildLoad: Promise<void> | null = null;
 
-  /** Starts fetching the room builder, or returns the fetch already under way. A failed fetch is tried again. */
   loadBuilder(): Promise<void> {
     void this.bar.loadGames().catch((err) => console.warn("bar games failed to load", err));
     this.buildLoad ??= import("./build").then(
@@ -1205,7 +1194,6 @@ export class InteriorSystem {
     this.life.pHold = fn;
   }
 
-  /** Bits for the multiplayer wire (what the local player is doing in here). */
   wireFlags(): number {
     let f = 0;
     const k = this.anim.kind;
@@ -1275,7 +1263,6 @@ export class InteriorSystem {
       }
     }
     if (it && this.cur !== it.id && !this.pending && this.entry(it.id)) {
-      // Resumed inside a room (a save, a teleport): wait for the builder chunk, the room appears when it is here.
       if (this.buildFn) this.activate(it.id, s, rig);
       else if (!this.buildLoad) this.loadBuilder().catch(() => {});
     }
@@ -1714,7 +1701,6 @@ export class InteriorSystem {
     this.steam.frustumCulled = false;
     this.scene.add(this.steam);
   }
-  /** the sauna fills with steam for a few seconds (after a climb-out of the ice hole) */
   puffSteam(seconds: number): void {
     this.steamT = Math.max(this.steamT, Math.min(5, seconds));
   }

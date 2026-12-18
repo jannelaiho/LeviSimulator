@@ -1,4 +1,3 @@
-// Ski lifts: stations, towers, cables and moving carriers.
 import * as THREE from "three";
 import type { LiftData, LiftType, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -64,7 +63,6 @@ class Line {
   }
 }
 
-/** An open bottom or top station: a roofed deck the carriers run through at boarding height. */
 interface StationShape {
   /** half its length along the line (m), as the queue and the entrance in spots.ts expect */
   half: number;
@@ -72,7 +70,6 @@ interface StationShape {
   low: number;
   width: number;
   roof: number;
-  /** the bull wheel's radius: half the distance between the up and down ropes */
   gap: number;
 }
 
@@ -82,14 +79,11 @@ function stationShape(type: LiftType, spec: LiftSpec): StationShape | undefined 
   return { half: liftStation(type).halfL, low, width: spec.gap * 2 + 6, roof: low + 1.6, gap: spec.gap };
 }
 
-/** A half circle round a bull wheel, from the end of one rope to the start of the other. */
 interface Turn {
   cx: number;
   cz: number;
-  /** unit vector from the centre to the start of the turn */
   ax: number;
   az: number;
-  /** unit vector the turn bulges towards (out of the station's far end) */
   bx: number;
   bz: number;
   r: number;
@@ -128,12 +122,10 @@ interface LiftRuntime {
   offset: number;
   groups?: [number, number];
   tint?: string;
-  /** round the top wheel (up rope to down rope) and the bottom wheel (down rope to up rope); none on drag lifts */
   topTurn?: Turn;
   bottomTurn?: Turn;
 }
 
-/** Ground track of a lift resampled every STEP metres: [x, z, groundY] triples. */
 function groundTrack(pts: [number, number][], hf: Heightfield, side: number): number[] {
   const out: number[] = [];
   let carry = 0;
@@ -240,7 +232,6 @@ function cableHeights(
  * that only just clears the heightfield shows snow coming up through it.
  */
 const DECK_CLEAR = 0.2;
-/** The deck's top above its base, as stationGeo builds it. */
 const DECK_TOP = 0.15;
 /** metres past a deck's edge over which its walking surface slopes down to the snow */
 const DECK_SKIRT = 0.5;
@@ -349,8 +340,6 @@ function gondolaGeo(high = hiDetail()): THREE.BufferGeometry {
     );
     return merge(parts);
   }
-  // Chamfered cabin shell and four distinct smoked panes on each side. All cabin parts
-  // remain one merged geometry under the existing carrier instance matrices.
   const outline = new THREE.Shape();
   outline.moveTo(-0.75, -3.55);
   outline.lineTo(0.75, -3.55);
@@ -364,7 +353,6 @@ function gondolaGeo(high = hiDetail()): THREE.BufferGeometry {
   const shell = new THREE.ExtrudeGeometry(outline, { depth: 1.75, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 0.06, bevelThickness: 0.06 });
   shell.translate(0, 0, -0.875);
   parts.push(colored(shell, "#27343d"));
-  // broad front and rear glazing, split by substantial mullions into smoked panes
   for (const z of [-0.949, 0.949]) {
     for (const x of [-0.48, 0.48]) {
       parts.push(colored(new THREE.BoxGeometry(0.72, 0.92, 0.035).translate(x, -2.72, z), "#567684"));
@@ -373,7 +361,6 @@ function gondolaGeo(high = hiDetail()): THREE.BufferGeometry {
     parts.push(colored(new THREE.BoxGeometry(0.07, 1.12, 0.08).translate(0, -2.69, z), "#1b252c"));
     parts.push(colored(new THREE.BoxGeometry(1.55, 0.09, 0.08).translate(0, -2.15, z), "#bcc8cc"));
   }
-  // narrow side windows, roof cap, lower rub rail, and a warm door marker
   for (const x of [-1.025, 1.025]) {
     for (const z of [-0.43, 0.43]) {
       parts.push(colored(new THREE.BoxGeometry(0.035, 0.92, 0.62).translate(x, -2.72, z), "#567684"));
@@ -442,8 +429,6 @@ function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeomet
     colored(new THREE.BoxGeometry(W + 1.25, 0.12, L + 1.25).translate(0, roof + 0.52, 0), snow),
   );
   if (gondoliDetail) {
-    // Visible drive hardware above the wheel and a large, clean roof fascia at the
-    // signature station. Kept in the same merged station mesh and instance batch.
     parts.push(
       colored(new THREE.CylinderGeometry(0.12, 0.12, roof - low + 0.7, 10).translate(0, (roof + low) / 2, 0), "#313b43"),
       colored(new THREE.BoxGeometry(W + 0.9, 0.34, 0.3).translate(0, roof + 0.42, -L / 2 - 0.52), "#bd3329"),
@@ -466,7 +451,6 @@ function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeomet
       parts.push(colored(spoke, "#414a50"));
     }
   }
-  // the bull wheel: a red rim round a grey spoke disc, hung from the drive shaft
   if (!gondoliDetail)
     parts.push(
       colored(new THREE.CylinderGeometry(gap + 0.1, gap + 0.1, 0.3, 24).translate(0, low + 0.15, 0), "#c0392b"),
@@ -484,7 +468,6 @@ function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeomet
   return merge(parts);
 }
 
-/** The boarding gate at a bottom station's entrance: turnstiles across the queue lanes, rails out to the posts. */
 function gateGeo(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (const x of [-3, -1.5, 0, 1.5, 3]) {
@@ -533,7 +516,6 @@ export function stationBuildingIds(f: WorldFeatures): Set<string> {
         uz = (b[1] - a[1]) / len;
       for (const bd of f.buildings) {
         if (bd.venueId || out.has(bd.id)) continue;
-        // a building corner inside the station's footprint or its margin, or the footprint's own points inside the building
         const hl = shape.half + STATION_MARGIN,
           hw = shape.width / 2 + STATION_MARGIN;
         let hit = bd.points.some(([x, z]) => {
@@ -763,7 +745,6 @@ export class Lifts {
       this.group.add(im);
       return im;
     };
-    // the drag lifts' drive hut stays a small closed box beside the track
     instanced(
       merge([
         colored(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), "#7a5a40"),
@@ -895,13 +876,11 @@ export class Lifts {
     return top;
   }
 
-  /** Whether (x, z) is on a station deck or within r metres of one, for whatever must not stand there. */
   nearDeck(x: number, z: number, r: number): boolean {
     for (let i = 0; i < this.decks.length; i += 7) if (this.pastDeck(i, x, z, r) <= r) return true;
     return false;
   }
 
-  /** How far (x, z) is outside deck i (0 on it), or Infinity once it is clearly more than r away. */
   private pastDeck(i: number, x: number, z: number, r: number): number {
     const d = this.decks;
     const rx = x - d[i],

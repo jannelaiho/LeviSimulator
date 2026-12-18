@@ -215,7 +215,6 @@ export class WorldQueries {
     return path;
   }
 
-  /** Is there a building within `margin` metres of the point (or is the point inside one)? */
   nearBuilding(x: number, z: number, margin: number): boolean {
     const list = this.buildingGrid.at(x, z);
     if (!list) return false;

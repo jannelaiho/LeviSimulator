@@ -197,7 +197,6 @@ export function kotaGeo(): THREE.BufferGeometry {
       part(new THREE.CylinderGeometry(R, R, H / 7 - 0.01, 6, 1).rotateY(Math.PI / 6).translate(0, 0.12 + (i + 0.5) * (H / 7), 0), i % 2 ? WOOD : WOOD_D),
     );
   parts.push(part(new THREE.CylinderGeometry(R + 0.12, R + 0.12, 0.14, 6).rotateY(Math.PI / 6).translate(0, 0.07, 0), C("#4a4744")));
-  // roof: dark shingles, snow on the lower two thirds, the smoke cap on top
   parts.push(part(new THREE.ConeGeometry(R + 0.55, 2.5, 6, 1).rotateY(Math.PI / 6).translate(0, H + 0.1 + 1.25, 0), C("#2e2a28")));
   parts.push(
     part(

@@ -18,7 +18,6 @@ import { AIRPORT_PROPS } from "../airport/props";
 export interface AnimCtx {
   t: number;
   dt: number;
-  /** 0..1 pulse on the music beat */
   beat: number;
   bar: number;
 }

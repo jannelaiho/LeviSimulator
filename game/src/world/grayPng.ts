@@ -25,7 +25,6 @@ function paeth(a: number, b: number, c: number): number {
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 }
 
-/** Throws unless the PNG is 8-bit greyscale without interlacing, the only kind the world pipeline writes. */
 export async function decodeGrayPng(bytes: Uint8Array): Promise<GrayImage> {
   for (let i = 0; i < 8; i++) if (bytes[i] !== SIG[i]) throw new Error("not a PNG");
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

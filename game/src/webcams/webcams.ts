@@ -38,19 +38,16 @@ export interface WebcamDeps {
   avatar: Avatar;
   rig: CameraRig;
   heightAt: (x: number, z: number) => number;
-  /** the rooms of the cameras inside a venue: their layout, and the hook that places the camera once the room's own camera has */
   interiors: { layout: (id: string) => InteriorLayout | null; watchCam: ((camera: THREE.PerspectiveCamera) => void) | null };
   state: () => SimState;
   /** the sim's command queue: nothing the NPCs do to the hidden player may wait in it for the next trip */
   commands: Command[];
-  /** hide / bring back the title screen */
   leaveTitle: () => void;
   backToTitle: () => void;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const two = (n: number) => String(n).padStart(2, "0");
-/** the number key that picks camera i: 1–9, then 0 for the tenth */
 /** the keys past ten cameras: letters the webcams use for nothing else */
 const CAM_LETTERS = "BDFGH";
 export const camKey = (i: number): string => slotKey(i, CAM_LETTERS);
@@ -62,7 +59,6 @@ export class Webcams {
   active = false;
   index = 0;
   auto = true;
-  /** seconds on the current camera */
   private onCam = 0;
   private clock = 0;
   private uiT = 0;
@@ -135,7 +131,6 @@ export class Webcams {
     for (const t of ["pointerdown", "mousedown", "touchstart", "wheel"]) r.addEventListener(t, (e) => e.stopPropagation(), { passive: true });
   }
 
-  /** `held`: start on that camera with Auto off (a camera's link) */
   open(at = 0, held = false): void {
     if (this.active || !this.d.cams.length) return;
     const p = this.d.state().player;
@@ -188,7 +183,6 @@ export class Webcams {
     this.onCam = 0;
     this.uiT = 1;
     const c = this.d.cams[this.index];
-    // the NPCs fill the world around the player: stand the (hidden) player under the camera
     const st = this.d.state();
     const p = st.player;
     const lay = c.inside ? this.d.interiors.layout(c.inside) : null;
@@ -211,12 +205,10 @@ export class Webcams {
     this.place.textContent = `Levi, ${c.name}`;
     this.name.textContent = c.name;
     this.list.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k === this.index)));
-    // the address names the camera, so copying it from the address bar shares this camera too
     history.replaceState(null, "", `${camPath(c.id)}${location.search}${location.hash}`);
     this.d.net.sendCam(c.id);
   }
 
-  /** this camera's link: the phone's share sheet, or the clipboard (the button says it was copied) */
   async share(): Promise<void> {
     const c = this.d.cams[this.index];
     const url = `${location.origin}${camPath(c.id)}`;
@@ -229,7 +221,6 @@ export class Webcams {
       clearTimeout(this.shareT);
       this.shareT = window.setTimeout(() => (btn.firstChild!.textContent = "Share link "), 2500);
     } catch (e) {
-      // the share sheet was closed: nothing to say
       if ((e as Error)?.name === "AbortError") return;
       // no clipboard (an insecure page, a refused permission): the address bar holds the same link
       btn.firstChild!.textContent = "Copy the address ";
@@ -238,7 +229,6 @@ export class Webcams {
     }
   }
 
-  /** a camera the viewer picked: it stays until they pick another or turn Auto back on */
   choose(i: number): void {
     this.setAuto(false);
     this.pick(i);
@@ -252,7 +242,6 @@ export class Webcams {
     this.autoBtn.querySelector(".wc-state")!.textContent = on ? "on" : "off";
   }
 
-  /** any input brings the controls and chat back */
   private wake(): void {
     this.quiet = 0;
     document.documentElement.classList.remove("wc-idle");
@@ -263,14 +252,12 @@ export class Webcams {
     this.root.querySelector("[data-w=list]")!.setAttribute("aria-expanded", String(on));
   }
 
-  /** the next camera for Auto: the next one with players at it, or simply the next one when nobody is about */
   nextAuto(): number {
     const n = this.d.cams.length;
     for (let k = 1; k < n; k++) if (this.counts[(this.index + k) % n] > 0) return (this.index + k) % n;
     return this.index + 1;
   }
 
-  /** "afterVehicles": the world clock runs (online it is the room's), and Auto moves on */
   tick(dt: number): void {
     if (!this.active) return;
     // a bear, a moose or a patrol may still "hit" the hidden player under the pole: the paused sim never applies
@@ -296,7 +283,6 @@ export class Webcams {
 
   private view: { eye: [number, number, number]; at: [number, number, number] } | null = null;
 
-  /** back to the village: the room's picture and the hidden player's place in it go */
   private leaveRoom(): void {
     this.view = null;
     this.d.interiors.watchCam = null;
@@ -316,12 +302,10 @@ export class Webcams {
     cam.updateMatrixWorld();
   }
 
-  /** "player": the avatar stands under the camera and must not be seen there */
   hideAvatar(): void {
     if (this.active) this.d.avatar.root.visible = false;
   }
 
-  /** "sky": after the follow camera has moved, put the picture back on the pole */
   aim(): void {
     if (!this.active || this.view) return;
     const c = this.d.cams[this.index];
@@ -374,7 +358,6 @@ export class Webcams {
   }
 
   private key(e: KeyboardEvent): void {
-    // the chat input takes its own keys (Enter sends, Esc cancels)
     if (!this.active || this.d.net.chat.isOpen) return;
     const c = e.code;
     let used = true;
@@ -392,7 +375,6 @@ export class Webcams {
       if (k >= 0 && k < this.d.cams.length) this.choose(k);
       else used = false;
     }
-    // while watching, no key reaches the title or the game behind the picture
     e.stopPropagation();
     if (used) e.preventDefault();
   }

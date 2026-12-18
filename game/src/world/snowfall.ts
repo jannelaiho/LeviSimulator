@@ -182,7 +182,6 @@ export class Snowfall {
     this.near.mat.uniforms.uBright.value = 0.85 - 0.3 * n;
   }
 
-  /** `exposure` 0..1: how windy/exposed the camera is (fell top). */
   update(dt: number, camera: THREE.Camera, exposure: number, viewportH: number): void {
     this.time += dt;
     const u = this.mat.uniforms;

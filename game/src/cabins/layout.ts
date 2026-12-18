@@ -11,14 +11,12 @@ const PI = Math.PI;
 const W = 8,
   D = 6,
   H = 2.6;
-/** sauna room behind the north wall */
 const SX0 = 1.5,
   SX1 = W / 2,
   SZ0 = -D / 2 - 2.4,
   SZ1 = -D / 2;
 const SAUNA_DOOR_X = 2.3;
 
-/** Where the decoration catalogue lies (on the coffee table), for the E action that opens it. */
 export const CATALOGUE_AT = { x: 0.5, z: -1.1, r: 1.1 } as const;
 
 export function cabinLayout(id: string, name: string, decor: readonly DecorId[]): InteriorLayout {
@@ -28,7 +26,6 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[])
   l.room(name, -W / 2, -D / 2, W / 2, D / 2, H, "#7a5432", "#a87444", "#7a4e2a", { logs: true });
   exitDoor(l, -2.5, D, 1.0, "#5a3a20");
 
-  // the bed in the north-west corner, head to the wall
   const bx = -3.0,
     bz = -D / 2 + 1.1;
   l.prop("bed", bx, bz, { w: 1.6, d: 2.1, c: "#efe9de", c2: "#3a5a7a" });
@@ -38,14 +35,12 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[])
   l.prop("nightstand", -1.9, -D / 2 + 0.3, {});
   l.solid(-1.9, -D / 2 + 0.3, 0.5, 0.45);
 
-  // sofa, coffee table and the catalogue on it
   l.prop("sofa", 0.5, -D / 2 + 0.5, { yaw: PI, w: 2.2, c: "#5a4a3a" });
   l.solid(0.5, -D / 2 + 0.5, 2.2, 0.8);
   for (let i = 0; i < 3; i++) l.seat(-0.25 + i * 0.75, -D / 2 + 0.75, PI, 0.45, "sofa");
   l.prop("coffeeTable", 0.5, -1.6, { w: 1.1, d: 0.6 });
   l.solid(0.5, -1.6, 1.1, 0.6);
 
-  // the fireplace on the east wall
   l.prop("fireplace", W / 2 - 0.45, 0.6, { yaw: FACE.east });
   l.solid(W / 2 - 0.45, 0.6, 0.9, 1.8);
   l.light(W / 2 - 1.0, 0.9, 0.6, "#ff8a2a", 5, 8, "flicker");
@@ -55,7 +50,6 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[])
   l.point("window", 1.3, D / 2 - 0.8, 1.0, "Look out of the window");
   l.light(0, H - 0.4, 0, "#ffd29a", 3.5, 10);
 
-  // the sauna: a stove by the door, benches on the far wall
   l.room("Sauna", SX0, SZ0, SX1, SZ1, 2.3, "#6a4a30", "#c08850", "#a87040", { logs: true });
   l.door(SAUNA_DOOR_X, SZ1, "x", 0.8, "#b07a40");
   l.openings[l.openings.length - 1].swing = 1;

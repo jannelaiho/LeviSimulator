@@ -220,7 +220,6 @@ export class SledHill {
     };
   }
 
-  /** player `from` bounced off our sled on their screen: we take the other half of it, unless we felt it already */
   private bumpFrom(from: number, data: unknown[]): void {
     const r = this.ride;
     if (data[0] !== this.o.net.selfId || !r || r.behind != null) return;
@@ -380,7 +379,6 @@ export class SledHill {
         this.getOff(s);
       },
     });
-    // Q: put it down (carrying) / take a kid along, race a kid (at the top) / otherwise get up
     registerAction({
       id: "sled:drop",
       key: "Q",

@@ -33,7 +33,6 @@ const CSS = `
 .bg-meter .lab{display:flex;justify-content:space-between;font:600 13px/1 var(--f-display);color:var(--paper);text-shadow:var(--outline);margin-top:6px}
 `;
 
-/** Shared HUD bits: top panel, darts reticle, arm-wrestling meter. */
 export class BarUi {
   readonly hud: HTMLDivElement;
   readonly ret: HTMLDivElement;

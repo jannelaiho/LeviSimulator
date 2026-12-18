@@ -25,13 +25,9 @@ import { FlatRotor } from "./rotorSound";
 import { heliFromWire, heliToWire, type HeliWire } from "./wire";
 
 export interface HeliFly {
-  /** the flight while the player is at the controls, else null */
   readonly flight: Flight | null;
-  /** rents it at the pad (charges); false when refused */
   start(s: SimState): boolean;
-  /** other players' helicopters */
   readonly remotes: RemoteHelis;
-  /** stands the player on open ground near x, z */
   putDown(s: SimState, x: number, z: number): void;
 }
 
@@ -86,7 +82,6 @@ export default defineFeature("heliFly", {
     const world = ctx.simWorld;
     const ground = (x: number, z: number): number => world.heightAt(x, z);
 
-    // other players' helicopters: drawn from the reindeer ride's hook, which this wraps
     const remote = new RemoteHelis(ground);
     ctx.world.root.add(remote.root);
     const prevPose = remoteMount.pose;
@@ -116,20 +111,17 @@ export default defineFeature("heliFly", {
 
     let flight: Flight | null = null;
     let bound: SimState | null = null;
-    /** the rented helicopter stands where it was left, waiting */
     let parked: Flight | null = null;
     let engine = true;
     let landFirstUntil = 0;
     let camDist = 0;
     let pad = false;
     const stick: Stick = { fwd: 0, turn: 0, lift: 0 };
-    /** a test may hold the stick itself */
     let held: Stick | null = null;
     const pin = { x: 0, y: 0, z: 0 };
 
     const edge = ctx.world.meta.size / 2 - EDGE_IN;
     const deck = heliPad.padPose;
-    // where the model's origin rests: the snow, or the pad's deck
     const rest = (x: number, z: number): number => {
       const g = ground(x, z) + SKID_Y;
       return deck && Math.hypot(x - deck.x, z - deck.z) < PAD_R ? Math.max(g, deck.y) : g;
@@ -193,7 +185,6 @@ export default defineFeature("heliFly", {
       return true;
     }
 
-    /** ends the flight; the helicopter stays where it is, on the ground below if it was in the air */
     function leave(s: SimState | null, how: "out" | "crash" | "lost"): void {
       const f = flight;
       flight = null;
@@ -221,7 +212,6 @@ export default defineFeature("heliFly", {
       ctx.rig.snap();
     }
 
-    /** stands the player on open ground near x, z (settleOn steps clear of buildings and trees) */
     function putDown(s: SimState, x: number, z: number): void {
       const at = settleOn(world, x, z);
       const p = s.player;
@@ -247,7 +237,6 @@ export default defineFeature("heliFly", {
       p.airTime = 0;
     }
 
-    // the keys fly the helicopter, so the player's own legs get none of them
     ctx.onTick("steer", (t) => {
       if (!flight || t.state !== bound) return;
       const i = t.input;
@@ -269,7 +258,6 @@ export default defineFeature("heliFly", {
       const s = t.state;
       const marked = s as Marked;
       if (!flight) {
-        // a save from mid-flight: put the player down on the ground under where they were
         if (marked.heliFlight) {
           delete marked.heliFlight;
           putDown(s, s.player.x, s.player.z);
@@ -386,15 +374,12 @@ export default defineFeature("heliFly", {
       get remotes() {
         return remote.count;
       },
-      /** what the pilot asked for on the last tick */
       get stick() {
         return { ...stick };
       },
-      /** holds the stick (fwd, turn, lift each -1..1) until released with null */
       hold: (st: Stick | null) => {
         held = st ? { ...st } : null;
       },
-      /** switches the engine off or on */
       engine: (on: boolean) => {
         engine = on;
       },

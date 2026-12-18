@@ -37,7 +37,6 @@ export function hideStoolProto(seed: number): Proto {
   ]);
 }
 
-/** Barrel standing table with a snow cap (1.05 m). */
 export function barrelTableProto(): Proto {
   return new Proto([
     pt(cyl(0.3, 0.34, 0.95, 9, 0, 0.475, 0), C("#6a4426")),
@@ -62,7 +61,6 @@ export function logStackProto(seed: number): Proto {
   return new Proto(p);
 }
 
-/** Wooden light-string post (3.1 m) with a snow cap; the bulbs are the props' Christmas-light points. */
 export function lightPostProto(): Proto {
   return new Proto([
     pt(cyl(0.07, 0.09, 3.1, 6, 0, 1.55, 0), WOOD_D),

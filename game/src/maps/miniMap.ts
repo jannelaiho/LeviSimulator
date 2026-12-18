@@ -30,7 +30,6 @@ const SPANS = [160, 320, 640];
 const FULL = 168;
 const DEFAULT_ZOOM = 1;
 const REDRAW = 1 / (LOW_END ? 8 : 12);
-/** place icons only while metres per pixel is at most this */
 const ICON_MPP = 2.4;
 const MAX_LABELS = PHONE ? 1 : 3;
 const STORE = "levisim.minimap2.v1";
@@ -151,7 +150,6 @@ export class MiniMap {
     return this.on;
   }
 
-  /** metres across at the current zoom (debug handle and tests) */
   get span(): number {
     return Math.round((SPANS[this.zoom] * SIZE) / FULL);
   }

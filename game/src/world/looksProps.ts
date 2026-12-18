@@ -50,7 +50,6 @@ const RIM_OUT = 1.06;
 const RIM_T = 0.07;
 const RIM_HIP_IN = 0.2;
 
-/** Terraced angular planter: slate walls with thin brick courses, broad timber cap (bench edge), snow mounds. */
 function planterProto(poly: Pt[], h: number, upper: boolean, skirt: number): Proto {
   const parts: Part[] = [
     { geo: prism(poly, -skirt, h), color: SLATE },
@@ -119,7 +118,6 @@ function aFrameProto(r: () => number): Proto {
   ]);
 }
 
-/** The player's hotel venue ("Sokkelo Hotel Levi", the village spawn); ids are stable. */
 const HOTEL_VENUE_ID = "v10";
 
 function picnicProto(): Proto {

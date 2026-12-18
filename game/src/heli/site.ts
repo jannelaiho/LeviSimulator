@@ -4,7 +4,6 @@
  */
 
 export interface Probes {
-  /** nothing solid, no building, tree, road or piste within `r` metres of the point */
   clear(x: number, z: number, r: number): boolean;
   heightAt(x: number, z: number): number;
 }
@@ -12,7 +11,6 @@ export interface Probes {
 export interface Site {
   x: number;
   z: number;
-  /** the highest ground under the pad: its top sits here */
   top: number;
   /** the lowest ground under it: the pad's base reaches down here so a sloping edge never shows a gap */
   low: number;

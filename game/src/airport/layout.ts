@@ -15,14 +15,11 @@ const WALL = 0.08;
 
 /** belt 1: the centre of its oval, its length (x) and width (z) */
 export const BELT = { x: -1, z: -2.2, w: 7, d: 2.6 } as const;
-/** where E reaches the lost-luggage desk */
 export const DESK_AT = { x: 8.7, z: -3.4, r: 1.7 } as const;
-/** where E reaches the doors out to the buses and taxis */
 export const DOORS_AT = { x: 3, z: D / 2 - 1.1, r: 2.0 } as const;
 /** how close to the belt's edge E reaches it */
 export const BELT_REACH = 1.7;
 
-/** Metres from a point to the edge of belt 1's oval (0 inside it). */
 export function beltDistance(x: number, z: number): number {
   const half = (BELT.w - BELT.d) / 2;
   const dx = Math.max(0, Math.abs(x - BELT.x) - half);
@@ -44,7 +41,6 @@ export function airportLayout(): InteriorLayout {
   l.prop("exitSign", DOORS_AT.x, D / 2 - 0.06, { y: 2.6, yaw: 0 });
   for (const x of [-8.5, -4, 8.5]) l.prop("window", x, D / 2 - 0.05, { yaw: 0, y: 0.5, w: 3.0, h: 2.6 });
 
-  // where you came in from the gates, behind the spawn: closed for good, as airports are
   l.prop("slidingDoor", -9, -D / 2 + WALL, { yaw: PI, w: 2.2, s: "shut" });
   l.prop("sign", -9, -D / 2 + WALL, { yaw: PI, y: 3.0, w: 2.6, h: 0.45, s: "SAAPUVAT · ARRIVALS", c: "#ffd23a", c2: "#1a1f26" });
   l.prop("sign", BELT.x, -D / 2 + WALL, {
@@ -57,17 +53,14 @@ export function airportLayout(): InteriorLayout {
     c2: "#1d4f8a",
   });
 
-  // belt 1, fed from a chute in the north wall
   l.prop("carousel", BELT.x, BELT.z, { w: BELT.w, d: BELT.d });
   l.solid(BELT.x, BELT.z, BELT.w + 0.2, BELT.d + 0.2);
   l.prop("chute", BELT.x, (BELT.z - BELT.d / 2 + -D / 2) / 2, { w: 1.5, d: -D / 2 - (BELT.z - BELT.d / 2) });
   l.solid(BELT.x, (BELT.z - BELT.d / 2 + -D / 2) / 2, 1.7, -D / 2 - (BELT.z - BELT.d / 2));
   l.prop("sign", BELT.x + 1.4, -D / 2 + WALL, { yaw: PI, y: 2.2, w: 1.2, h: 0.5, s: "1", c: "#1a1f26", c2: "#ffd23a" });
 
-  // the arrivals board on the west wall
   l.prop("arrivalsBoard", -W / 2 + WALL, -2.5, { yaw: FACE.west, y: 1.7, w: 2.8, h: 1.4 });
 
-  // lost luggage on the east wall: a counter, a clerk, the unclaimed pile
   l.prop("counter", DESK_AT.x + 1.0, DESK_AT.z, { yaw: FACE.east, w: 2.4, d: 0.7, c: "#3a4a5a", c2: "#20262c" });
   l.solid(DESK_AT.x + 1.0, DESK_AT.z, 0.8, 2.5);
   l.prop("sign", W / 2 - WALL, DESK_AT.z, { yaw: FACE.east, y: 2.5, w: 3.0, h: 0.45, s: "LÖYTÖTAVARAT · LOST LUGGAGE", c: "#1a1f26", c2: "#ffd23a" });
@@ -75,7 +68,6 @@ export function airportLayout(): InteriorLayout {
   l.prop("bagPile", W / 2 - 0.9, DESK_AT.z - 2.3, {});
   l.solid(W / 2 - 0.9, DESK_AT.z - 2.3, 1.6, 1.4);
 
-  // a café corner by the doors
   l.prop("counter", W / 2 - 1.4, 3.6, { yaw: FACE.east, w: 2.2, d: 0.7, c: "#8a6a4a", c2: "#3b2414" });
   l.solid(W / 2 - 1.4, 3.6, 0.8, 2.3);
   l.prop("coffeeMachine", W / 2 - 0.5, 3.2, { yaw: FACE.east, y: 0.9 });
@@ -84,7 +76,6 @@ export function airportLayout(): InteriorLayout {
   l.prop("bear", W / 2 - 1.2, D / 2 - 1.0, { yaw: PI * 0.8 });
   l.solid(W / 2 - 1.2, D / 2 - 1.0, 0.9, 0.9);
 
-  // benches along the west wall, facing into the hall
   const bx = -W / 2 + 1.2;
   for (const z of [1.5, 5.0]) {
     l.prop("bench", bx, z, { yaw: FACE.west, w: 3.0, d: 0.5 });
@@ -95,7 +86,6 @@ export function airportLayout(): InteriorLayout {
   l.seatNpc(bx, 5.8, FACE.west, 0.45, "bench", 0, "traveller", "sit", "ski");
   l.seat(bx, 4.2, FACE.west, 0.45, "bench");
 
-  // trolleys and plants
   for (const [x, z] of [
     [-6.2, -7.2],
     [-5.0, -7.2],
@@ -113,7 +103,6 @@ export function airportLayout(): InteriorLayout {
     l.solid(x, z, 0.5, 0.5);
   }
 
-  // the people waiting at the belt, a taxi driver with a name board and a guide counting heads
   l.spot(BELT.x - 2.6, BELT.z + BELT.d / 2 + 0.7, 0, "stand", 0, "traveller", { outfit: "ski" });
   l.spot(BELT.x + 1.5, BELT.z + BELT.d / 2 + 0.8, 0.2, "stand", 0, "traveller", { outfit: "street", lowOff: true });
   l.spot(BELT.x + BELT.w / 2 + 0.7, BELT.z - 0.4, FACE.east, "stand", 0, "traveller", { outfit: "ski" });
@@ -131,7 +120,6 @@ export function airportLayout(): InteriorLayout {
   return l.build("hotel", AIRPORT_ID, "Kittilä Airport", LINES.arrive, seed, {
     hemi: { sky: "#f2f6ff", ground: "#8a8480", i: 1.25 },
     background: "#04070d",
-    // just out of the gate doors, looking past belt 1 towards the doors out
     spawn: { x: -8.6, z: -5.4, yaw: -1.85 },
     music: "",
   });

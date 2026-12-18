@@ -211,7 +211,6 @@ export class ToursView {
     return this.walkerSets[0];
   }
   private sledBodies: Body[] = [];
-  /** this frame: other players riding (wire emotes), found once and shared by the scene builders */
   private rmSpeed = new Map<number, { x: number; z: number; v: number; still: number }>();
   private rm: { mush: Team[]; sleigh: { x: number; z: number; yaw: number; v: number }[]; reki: { x: number; z: number; yaw: number; v: number }[] } = {
     mush: [],
@@ -1116,7 +1115,6 @@ export class ToursView {
     });
   }
 
-  /** Other players on a dog sled / in the sleigh / on the cargo sled (wire emotes): found once per frame. */
   private scanRemotes(dt: number): void {
     const t = this.o.sites;
     const rm = this.rm;
@@ -1132,7 +1130,6 @@ export class ToursView {
         const x = c.x - Math.sin(c.yaw) * MD.SLED.footZ,
           z = c.z - Math.cos(c.yaw) * MD.SLED.footZ;
         if (pathNear(t.husky.loop, x, z, H).d > 12) continue;
-        // metres run = distance along the loop (the gait only needs something that advances with them)
         rm.mush.push({ x, z, yaw: c.yaw, roll: 0, s: H.s, v: spd, dist: H.s, mood: spd > 0.4 ? 2 : 0, calm: 0 });
       } else if (id === TOUR_SEAT_EMOTE) {
         const ds = pathNear(t.reindeer.loop, c.x, c.z, H).d;
@@ -1271,7 +1268,6 @@ export class ToursView {
     if (!d) return;
     if (Math.hypot(c.cam.x - d.x, c.cam.z - d.z) > 200) return;
     idlePose(this.pose, c.time, 3, 7.7);
-    // behind the hatch (the booth floor is a few cm up)
     this.figure(c, d.x + Math.sin(d.yaw) * 0.25, this.gy(d.x, d.z) + 0.06, d.z + Math.cos(d.yaw) * 0.25, d.yaw, this.looks.clerk);
   }
 

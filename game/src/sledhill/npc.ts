@@ -37,11 +37,8 @@ export interface Sledder extends Body {
   sled: Sled;
   color: THREE.Color;
   ctl: SledCtl;
-  /** 0..1: steering and braking */
   skill: number;
-  /** 0..1: how long they wait for the lane below to clear */
   patience: number;
-  /** 0..1: how long they sit in the run-out afterwards */
   slow: number;
   lane: number;
   t: number;
@@ -85,7 +82,6 @@ const EV: SledEvents = newEvents();
 const V = new THREE.Vector3();
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
-/** crowd on the hill by game hour (0..1): busy by day, floodlit evening, closed at night */
 export function hillLife(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
   if (h < 9 || h >= 21.5) return 0;
@@ -113,7 +109,6 @@ export class SledNpcs {
   private time = 0;
   private lastGo: { who: Sledder | null; t: number }[] = LANES.map(() => ({ who: null, t: -99 }));
   private nextGo = 0;
-  /** mean seconds between starts, from the crowd size (set each frame) */
   private spacing = 10;
   player = { x: 0, z: 0, riding: false, onLane: -1 };
   hooks: SledNpcHooks = {};
@@ -489,7 +484,6 @@ export class SledNpcs {
     const err = angDiff(sl.heading, want);
     const noise = (1 - s.skill) * Math.sin(this.time * (1.3 + s.seed) + s.seed * 9) * 0.9;
     c.lean = clamp(-err * 2.5 * s.skill + noise, -1, 1);
-    // braking: skilled ones from the trap line, the rest at random, some never
     c.brake = ss > TRAP_S + 2 && s.skill > 0.35 ? 1 : ss > 40 && s.skill < 0.15 && Math.sin(this.time + s.seed * 7) > 0.7 ? 0.6 : 0;
     c.flat = s.kid && s.skill > 0.7 && ss > 10 && ss < 80 && Math.sin(this.time * 0.3 + s.seed * 5) > 0.5;
   }
@@ -631,7 +625,6 @@ export class SledNpcs {
       case "gate": {
         const g = toWorld(GATE_S, LANES[s.lane].u);
         if (!this.walkTo(s, g.x, g.z, dt, 1.1, c) && s.t < 6) return;
-        // sit down on the sled and wait for the lane to clear (the impatient don't wait long)
         s.yaw += angDiff(s.yaw, YAW_DOWN) * Math.min(1, dt * 4);
         if (s.race) {
           if (s.race.go) this.launch(s);
@@ -685,7 +678,6 @@ export class SledNpcs {
   private joinQueue(s: Sledder): void {
     s.st = "queue";
     s.t = 0;
-    // the shorter queue, unless they have a favourite
     const a = this.queueOf(0).length,
       b = this.queueOf(1).length;
     if (Math.abs(a - b) > 2) s.lane = a < b ? 0 : 1;

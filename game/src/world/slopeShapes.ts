@@ -14,9 +14,7 @@ export interface Rollers {
   z: number;
   dx: number;
   dz: number;
-  /** number of humps */
   n: number;
-  /** metres from one crest to the next */
   P: number;
   H: number;
   W: number;
@@ -28,10 +26,8 @@ export interface Rollers {
 
 export interface Berm {
   kind: "berm";
-  /** smoothed centreline samples through the bend */
   xs: Float64Array;
   zs: Float64Array;
-  /** arc length at each sample */
   cum: Float64Array;
   /** +1 or −1: which side of the centreline (by its left normal) is the outside of the bend */
   o: number;
@@ -46,7 +42,6 @@ export type SlopeShape = Rollers | Berm;
 
 const CELL = 40;
 const EVENT_PISTE = "piste1378406771";
-/** metres along a run between shape stations */
 const STATION = 140;
 const SCAN = 15;
 const MAX_SHAPES = 220;
@@ -55,7 +50,6 @@ const U0 = 9;
 const U1 = 16;
 const U2 = 17;
 const U3 = 22;
-/** metres at each end of a berm over which it grows from nothing */
 const BERM_FADE = 12;
 const BERM_HALF = 25;
 const BERM_STEP = 2.5;
@@ -101,7 +95,6 @@ export class SlopeShapes {
         }
     }
     const runBoxes = allRuns.map((p) => boxOf(p.points, 30));
-    // where a kicker's skier is: the ramp and the whole flight and landing
     const kickerZone = new Map<number, Pt[]>();
     for (const j of jumps.jumps)
       for (let d = -j.L; d <= (j.F ?? 50); d += 5)
@@ -122,7 +115,6 @@ export class SlopeShapes {
       return false;
     };
 
-    /** a point a shape covers must be clear of everything people stand on, ride or fly over */
     const clear = (own: Pt[], x: number, z: number, onRun: number, kick: number): boolean => {
       if (nearKicker(x, z, kick)) return false;
       for (const l of lifts) if (inBox(l.box, x, z) && distToPolyline(l.pts, x, z) < 14) return false;
@@ -297,7 +289,6 @@ export class SlopeShapes {
     };
   }
 
-  /** Extra height (m) of any roller or berm at (x, z). */
   bump(x: number, z: number): number {
     const l = this.grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (!l) return 0;
@@ -418,7 +409,6 @@ export function bermHeight(b: Berm, x: number, z: number): number {
     const d2 = px * px + pz * pz;
     if (d2 < best) {
       best = d2;
-      // left normal of the segment is (−vz, vx)
       side = -px * vz + pz * vx;
       along = b.cum[i - 1] + t * Math.sqrt(l2);
     }
@@ -433,7 +423,6 @@ export function bermHeight(b: Berm, x: number, z: number): number {
   return b.H * env * prof;
 }
 
-/** Unit vector from sample i of a berm's centreline toward the outside of the bend. */
 function outward(xs: Float64Array, zs: Float64Array, i: number, o: number): [number, number] {
   const a = Math.max(0, i - 1),
     b = Math.min(xs.length - 1, i + 1);

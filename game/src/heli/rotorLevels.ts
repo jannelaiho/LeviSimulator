@@ -7,7 +7,6 @@ export interface RotorLevels {
   chopDepth: number;
   /** turbine whine, Hz */
   whineHz: number;
-  /** thump / hiss / whine loudness */
   thump: number;
   hiss: number;
   whine: number;

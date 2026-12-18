@@ -291,7 +291,6 @@ function postGeo(): THREE.BufferGeometry {
     mound(0.25, 0.15, SNOW2),
   ]);
 }
-/** a fence rail (unit length along x): a thin grey wire-mesh band */
 function railGeo(): THREE.BufferGeometry {
   return merge([
     prep(new THREE.BoxGeometry(1, 0.03, 0.02), 0x5a5650).translate(0, 1.25, 0),
@@ -577,7 +576,6 @@ export class ForestDressing {
         for (const s of [-0.11, 0.11]) this.put(out, K.Groove, x + rx * s, z + rz * s, yaw, 0.07, 1, 1.75, 0);
       }
     }
-    // --- human traces (rare; never two big things in one cell)
     const r = h(70);
     const ax = x0 + 8 + h(71) * (FAR_CELL - 16),
       az = z0 + 8 + h(72) * (FAR_CELL - 16),

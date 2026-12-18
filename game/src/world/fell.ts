@@ -10,10 +10,8 @@ const EASE = 60;
 export const FELL_STRETCH = 1.2;
 
 const K = FELL_STRETCH - 1;
-/** Game height of FELL_FOOT + EASE, where the full stretch starts. */
 const EASED_TOP = FELL_FOOT + EASE + (K * EASE) / 2;
 
-/** Game height (m) of a survey elevation. Thresholds written in survey metres (treeline, summit wind) go through it. */
 export function fellY(surveyMetres: number): number {
   const d = surveyMetres - FELL_FOOT;
   if (d <= 0 || K === 0) return surveyMetres;
@@ -21,7 +19,6 @@ export function fellY(surveyMetres: number): number {
   return surveyMetres + K * (d - EASE / 2);
 }
 
-/** Survey elevation (m) of a game height: the inverse of fellY. */
 export function surveyM(gameY: number): number {
   if (gameY <= FELL_FOOT || K === 0) return gameY;
   if (gameY >= EASED_TOP) return (gameY + K * (FELL_FOOT + EASE / 2)) / FELL_STRETCH;

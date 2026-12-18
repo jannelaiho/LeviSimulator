@@ -58,10 +58,6 @@ export function heliAt(a: Spot, b: Spot, parkYaw: number, endYaw: number, u: num
   return out;
 }
 
-/**
- * A chase camera for a helicopter at `p`: behind and above, swinging a little from side to side so it is not a
- * dead-straight cable shot. `eye` and `look` are written into the objects given.
- */
 export function chaseCamera(p: Pose, u: number, eye: Spot, look: Spot): void {
   const fx = -Math.sin(p.yaw);
   const fz = -Math.cos(p.yaw);

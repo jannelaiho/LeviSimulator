@@ -38,7 +38,6 @@ export function quadN(B: MeshBuilder, a: number[], b: number[], c: number[], d: 
   quadCols(B, a, b, c, d, col, col, col, col, n);
 }
 
-/** A quad with a colour per corner (a, b, c, d), wound so its front faces along `n`. */
 export function quadCols(
   B: MeshBuilder,
   a: number[],
@@ -198,7 +197,6 @@ export function ledge(B: MeshBuilder, F: WallFrame, s0: number, s1: number, y0: 
   if (snow) snowLedge(B, F, s0, s1, y1, dep, 0.05);
 }
 
-/** Log end sticking out past a cabin corner: hexagonal prism along s, end grain cap at the outer end. */
 const HEX: number[] = [];
 for (let i = 0; i <= 6; i++) {
   const a = (i / 6) * Math.PI * 2 - Math.PI / 2;

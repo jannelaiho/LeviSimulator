@@ -1,4 +1,3 @@
-// Small helpers shared by the world module.
 import type { Pt } from "../types";
 
 export function loadImage(url: string): Promise<HTMLImageElement> {

@@ -136,9 +136,7 @@ export class BigMap {
   onAction: (a: "taxi" | "ping" | "arrow") => void = () => {};
   others: () => { nick: string; x: number; z: number; color: string; inside: boolean }[] = () => [];
   readonly schedule: HTMLDivElement;
-  /** the Open quests tab's body, drawn by src/openquests */
   readonly todo: HTMLDivElement;
-  /** the Available tab's body (quests nobody has started yet), drawn by src/openquests */
   readonly avail: HTMLDivElement;
   guidePois: () => GuidePoi[] = () => [];
   onWaypoint: (p: { x: number; z: number; label: string } | null) => void = () => {};
@@ -176,7 +174,6 @@ export class BigMap {
   private scaleEl: HTMLDivElement;
   private scaleText: HTMLSpanElement;
   private legend: HTMLDivElement;
-  /** the place kind picked in the legend: its markers get a pulsing ring, the others dim */
   private lit: PlaceKind | null = null;
   /** the lit kind's markers, listed once when it is picked so the ring frame allocates nothing */
   private litList: { x: number; z: number }[] = [];
@@ -482,7 +479,6 @@ export class BigMap {
     this.preview();
   }
 
-  /** every marker of a kind, wherever it is and at any zoom */
   private placesOfKind(kind: PlaceKind): { x: number; z: number }[] {
     const data = this.tiles.data;
     const out: { x: number; z: number }[] = [];
@@ -495,7 +491,6 @@ export class BigMap {
     return out;
   }
 
-  /** Tapping a legend entry again clears it; otherwise the view moves to the nearest marker of that kind. */
   private lightKind(kind: PlaceKind): void {
     this.lit = this.lit === kind ? null : kind;
     this.litList = this.lit ? this.placesOfKind(kind) : [];

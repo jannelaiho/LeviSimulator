@@ -39,50 +39,42 @@ export function newAirport(seed: number): AirportState {
 
 export const inAirport = (s: SimState): boolean => s.interior?.id === AIRPORT_ID;
 
-/** The belt stopped: your bag was not on it. Returns false when there is nothing to lose. */
 export function beltStops(a: AirportState): boolean {
   if (a.bag !== "waiting") return false;
   a.bag = "lost";
   return true;
 }
 
-/** The form is filled. Returns false unless the bag is known to be missing and not yet reported. */
 export function report(a: AirportState): boolean {
   if (a.bag !== "lost") return false;
   a.bag = "reported";
   return true;
 }
 
-/** The airport rings: the missing bag has turned up. Returns false when there is no missing bag to ring about. */
 export function callBack(a: AirportState): boolean {
   if (a.bag !== "lost" && a.bag !== "reported") return false;
   a.called = true;
   return true;
 }
 
-/** The player takes the bag from the desk. Returns false unless the desk has rung. */
 export function collect(a: AirportState): boolean {
   if (!a.called || (a.bag !== "lost" && a.bag !== "reported")) return false;
   a.bag = "found";
   return true;
 }
 
-/** Leaving the hall: a bag never seen on the belt is lost all the same. */
 export function leave(a: AirportState, ride: string): void {
   if (a.bag === "waiting") a.bag = "lost";
   a.ride = ride;
 }
 
-/** A way into Levi from the doors. Another feature can add one (see the handle in airport.feature.ts). */
 export interface Ride {
   id: string;
   label: string;
   price: number;
-  /** what the black screen says on the way */
   caption: string;
   /** after the fade: where the player ends up (the usual Levi spawn by the hotel door); a promise holds the welcome back until a film is over */
   land?(s: SimState): void | Promise<void>;
-  /** the ride lands somewhere other than the hotel, so the hotel welcome is left out */
   silent?: boolean;
 }
 

@@ -24,7 +24,6 @@ declare module "../features/context" {
   }
 }
 
-/** metres from a waypoint that count as there (as the Visit Sirkka waypoint) */
 const ARRIVE_M = 14;
 const NO_PLACES: readonly Place[] = [];
 
@@ -182,7 +181,6 @@ export default defineFeature("mapWiring", {
       get hotspots() {
         return big.hotspots();
       },
-      /** each hotspot's landing now: free of solids and placed things, metres to the nearest vehicle, ground height */
       landings: () =>
         big.hotspots().map((h) => {
           let car = Infinity;

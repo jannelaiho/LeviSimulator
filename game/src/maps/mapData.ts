@@ -14,7 +14,6 @@ export type ShapeKind = "lake" | "pisteArea" | "piste" | "latu" | "road" | "buil
 
 export interface Shape {
   kind: ShapeKind;
-  /** x, z pairs in metres */
   pts: Float32Array;
   closed: boolean;
   x0: number;
@@ -22,7 +21,6 @@ export interface Shape {
   x1: number;
   z1: number;
   sub: string;
-  /** roads: width in metres */
   width: number;
 }
 
@@ -45,7 +43,6 @@ export interface LabelCand {
   z: number;
   /** text angle in world terms (radians, along a street or a lift), 0 = horizontal */
   angle: number;
-  /** shown only while metres per CSS pixel is at most this */
   maxMpp: number;
   minMpp: number;
   prio: number;
@@ -85,7 +82,6 @@ const VENUE_WHAT: Record<VenueKind, string> = {
   sauna: "Sauna",
 };
 
-/** Street names: shown up to this many metres per pixel, by road kind. */
 const STREET_MAX_MPP: Record<RoadKind, number> = { main: 2.6, street: 1.4, service: 0.6, path: 0.45, track: 0 };
 const STREET_PRIO: Record<RoadKind, number> = { main: 40, street: 30, service: 20, path: 10, track: 0 };
 /** one name per this many metres of the same street */
@@ -134,7 +130,6 @@ function midOf(pts: readonly Pt[]): { x: number; z: number; dx: number; dz: numb
   return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, dx: b[0] - a[0], dz: b[1] - a[1], len };
 }
 
-/** Keep a candidate only if no kept one with the same text is within `gap` metres. */
 function spread(cands: LabelCand[], gap: number): LabelCand[] {
   const out: LabelCand[] = [];
   for (const c of cands) if (!out.some((o) => o.text === c.text && Math.hypot(o.x - c.x, o.z - c.z) < gap)) out.push(c);

@@ -40,7 +40,6 @@ export function gigOn(hour: number): boolean {
 export interface BandNow {
   idx: number;
   playing: boolean;
-  /** seconds into the current song (or break) */
   t: number;
   song: { name: string; style: string };
   next: { name: string; style: string };

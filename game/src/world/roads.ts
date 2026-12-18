@@ -400,7 +400,6 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     if (caps && !closed) {
       const l0 = lift0 - 0.017;
       this.fan(b, xs[0], zs[0], -tx[0], -tz[0], hw, 0, kind, l0, false);
-      // the start cap runs backwards: flip v so it continues the ribbon
       const s0 = b.r.length - 4 * 10;
       for (let j = s0; j < b.r.length; j += 4) {
         b.r[j + 1] = -b.r[j + 1];
@@ -411,7 +410,6 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     return total;
   }
 
-  /** Packed-snow parking bay: u = 0 at the road edge -> 1 at the back, v = metres along (-1.35..1.35). */
   private pad(bay: ParkingBay): void {
     const b = this.buf(PARK, bay.x, bay.z);
     const lift = LIFT[PARK];

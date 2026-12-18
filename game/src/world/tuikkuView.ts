@@ -27,7 +27,6 @@ export interface ViewSource {
 let src: ViewSource | null = null;
 export function setTuikkuViewSource(s: ViewSource): void {
   src = s;
-  // paint the view in the background, a few ms per idle slice, so walking in does not stall on it
   if (typeof window === "undefined") return;
   const ric = "requestIdleCallback" in window ? window.requestIdleCallback.bind(window) : null;
   const tick = (dl?: IdleDeadline) => {
@@ -38,7 +37,6 @@ export function setTuikkuViewSource(s: ViewSource): void {
   window.setTimeout(() => tick(), 3000);
 }
 
-/** How the painting went: total main-thread ms, slices, done. */
 export const panoStats = { ms: 0, slices: 0, done: false, syncMs: 0 };
 
 /** cylinder the textures are made for (interior metres, floor = 0, eye at 1.6); texture size in pixels */
@@ -349,7 +347,6 @@ const AURORA_A = 128;
 
 export interface PanoUniforms {
   uNightMap: { value: THREE.Texture | null };
-  /** the aurora outside (render/weather.ts weather.aurora, 0..1) */
   uAurora: { value: number };
   uN: { value: number };
   uSun: { value: number };

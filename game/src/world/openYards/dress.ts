@@ -75,7 +75,6 @@ const PAD_HW = 1.36,
 const PAD_LANE = 6;
 const BOARD_ROAD_M = 15;
 const SINK_REACH = 0.7;
-/** and never more than this below the ground at its middle (m) */
 const MAX_SINK = 0.3;
 const PAD_MAX_DROP = 0.3;
 
@@ -670,8 +669,6 @@ class Dresser {
     this.k.q.addCircle(x, z, r, h + this.sunkTop(x, z));
     this.hits.push(x, z, r);
   }
-  /** Ground a vignette took. Placers that run after load (the mölkky pitch) do not see the occupancy, so it is
-   * reported to them too: most of what it covers (sleds, banks, heaps) is not solid. */
   private mark(x: number, z: number, r: number): void {
     this.k.occ.add(x, z, r);
     this.k.avoid.push(x, z, r + 1);

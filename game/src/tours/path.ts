@@ -119,7 +119,6 @@ export function pathAt(p: TPath, s: number, o: PathPt): PathPt {
   const t = Math.min(1, (s - p.cum[i]) / L);
   o.x = ax + (bx - ax) * t;
   o.z = az + (bz - az) * t;
-  // smoothed tangent: blend the neighbouring segment directions so headings don't step at stations
   const h = i > 0 ? i - 1 : p.closed ? n - 1 : i;
   const k = j + 1 < n ? j + 1 : p.closed ? (j + 1) % n : j;
   const t0x = bx - p.xs[h],

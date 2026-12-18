@@ -37,7 +37,6 @@ type Marked = SimState & { heliRide?: 1 };
 
 const _pax: PaxWire = { pilot: 0, seat: 0 };
 const _seat = { x: 0, z: 0 };
-/** the pilot's own helicopter as a pose, for seating others in it */
 const _own = { x: 0, y: 0, z: 0, yaw: 0, landed: true };
 const _at = { x: 0, y: 0, z: 0, r: 3 };
 
@@ -65,7 +64,6 @@ export default defineFeature("heliRide", {
 
     const nickOf = (id: number): string => net.remotes.map.get(id)?.nick ?? "The pilot";
 
-    /** the helicopter `id` flies: this client's own when `id` is ours, else the one drawn for that remote */
     const heliOf = (id: number): HeliPose | null => {
       if (id === net.selfId) {
         const f = fly.flight;
@@ -80,7 +78,6 @@ export default defineFeature("heliRide", {
       return helis.pose(id);
     };
 
-    /** seats in pilot `id`'s helicopter that other players hold, as a bit mask */
     const taken = (id: number): number => {
       let m = 0;
       for (const r of net.remotes.map.values()) if (r.cur && paxFromWire(r.cur.vcol, _pax) && _pax.pilot === id) m |= 1 << _pax.seat;
@@ -93,14 +90,12 @@ export default defineFeature("heliRide", {
       return !!S && S.length > 0 && net.remotes.serverNow() - S[S.length - 1].t < STALE_MS;
     };
 
-    /** true when a player with a lower id than ours sits in seat `at` of `id`'s helicopter */
     const clash = (id: number, at: number): boolean => {
       for (const [rid, r] of net.remotes.map)
         if (rid < net.selfId && r.cur && paxFromWire(r.cur.vcol, _pax) && _pax.pilot === id && _pax.seat === at) return true;
       return false;
     };
 
-    // others in someone's helicopter (ours too) are drawn in their seat, after the pilots were posed
     remoteAboard.rides = (vcol) => paxFromWire(vcol, _pax);
     remoteAboard.at = (s) => {
       if (!paxFromWire(s.vcol, _pax)) return;
@@ -154,7 +149,6 @@ export default defineFeature("heliRide", {
       ctx.rig.snap();
     }
 
-    /** ends the ride; with the helicopter still about the passenger steps out beside it, else drops to the snow below */
     function leave(s: SimState | null, why = ""): void {
       const id = pilot;
       pilot = -1;
@@ -190,7 +184,6 @@ export default defineFeature("heliRide", {
     ctx.onTick("afterStep", (t) => {
       const s = t.state;
       if (pilot < 0) {
-        // a save from mid-ride: put the player down on the ground under where they were
         if ((s as Marked).heliRide) {
           delete (s as Marked).heliRide;
           fly.putDown(s, s.player.x, s.player.z);
@@ -308,7 +301,6 @@ export default defineFeature("heliRide", {
 
     ctx.onPromptOverride((s) => {
       if (performance.now() < noteUntil) return note;
-      // in the air nothing below may be offered; landed, the line shows E Get out
       return pilot >= 0 && s === bound && !helis.pose(pilot)?.landed ? "" : null;
     });
 
@@ -319,7 +311,6 @@ export default defineFeature("heliRide", {
       get seat() {
         return seat;
       },
-      /** boards the nearest landed helicopter within reach, as E would */
       board: () => {
         const s = ctx.state();
         const id = near(s);

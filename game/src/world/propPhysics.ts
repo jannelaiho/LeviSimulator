@@ -473,7 +473,6 @@ export class PropPhysics {
     this.flying.push(f);
   }
 
-  /** Per frame: animate, settle, and put props back when far away / too many. */
   update(dt: number, px: number, pz: number): void {
     const props = propsRegistry.current;
     if (!props || !(dt > 0)) return;

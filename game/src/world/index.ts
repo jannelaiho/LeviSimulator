@@ -1,5 +1,4 @@
 import { VillageLightMap } from "./villageLight";
-// World module entry: loads /world/* data and builds terrain, sky, forest, town, lifts and piste extras.
 import { power } from "./power";
 import { SlopeJumps } from "./slopeJumps";
 import { SlopeShapes } from "./slopeShapes";
@@ -97,10 +96,8 @@ export interface WorldInternals {
   keepClear: KeepClear;
   roofs: ReadonlyMap<string, RoofInfo>;
   windows: ReadonlyMap<string, readonly number[]>;
-  /** the street door drawn on each building, for features that let the player in where the door is */
   doors: readonly DoorInfo[];
   addSolids(solids: ExtraSolids): void;
-  /** Builds every chunk mesh still waiting for the camera (tests compare whole worlds). */
   buildDeferred(): void;
   ground: {
     hf: Heightfield;

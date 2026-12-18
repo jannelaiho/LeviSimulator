@@ -1,9 +1,12 @@
 import * as THREE from "three";
 import type { SimState } from "../sim";
+import type { RemotePlayer } from "../net/remotes";
 import { wx } from "../weather/state";
 import { LOW_END } from "../ui/device";
 
-const N = LOW_END ? 10 : 24;
+const N = LOW_END ? 16 : 40;
+const REMOTE_RANGE_M = 25;
+const REMOTE_MAX = LOW_END ? 3 : 8;
 const PUFFS = 4;
 const HEAD_M = 1.5;
 const COLD_FROM_C = -1;
@@ -20,6 +23,7 @@ export class Breath {
   private age = new Float32Array(N).fill(LIFE_S);
   private next = 0;
   private clock = 1;
+  private remoteClock = new WeakMap<RemotePlayer, number>();
   private live = 0;
   private mat: THREE.ShaderMaterial;
 
@@ -69,37 +73,57 @@ export class Breath {
     return THREE.MathUtils.clamp((COLD_FROM_C - wx.tempC) / (COLD_FROM_C - COLD_FULL_C), 0, 1);
   }
 
-  update(dt: number, s: SimState, camera: THREE.PerspectiveCamera, viewportH: number): void {
+  update(dt: number, s: SimState, camera: THREE.PerspectiveCamera, viewportH: number, remotes?: Iterable<RemotePlayer>): void {
     if (dt <= 0) return;
     const p = s.player;
     const cold = this.cold();
-    const breathing = cold > 0 && !s.interior && (p.mode === "walk" || p.mode === "ski") && !p.butt;
-    if (breathing) {
+    if (cold > 0 && !s.interior && (p.mode === "walk" || p.mode === "ski") && !p.butt) {
       const exertion = THREE.MathUtils.clamp(Math.hypot(p.vx, p.vz) / 7, 0, 1);
       this.clock -= dt;
       if (this.clock <= 0) {
         this.clock = 3.4 - exertion * 1.9;
-        this.exhale(p, exertion, cold);
+        this.exhale(p.x, p.y + HEAD_M, p.z, p.yaw, p.vx, p.vz, exertion, cold);
       }
     }
+    if (cold > 0 && remotes && !s.interior) this.remoteBreath(dt, camera, remotes, cold);
     this.step(dt);
     this.upload(camera, viewportH);
   }
 
-  exhale(p: SimState["player"], exertion: number, cold: number): void {
-    const fx = -Math.sin(p.yaw),
-      fz = -Math.cos(p.yaw);
+  private remoteBreath(dt: number, camera: THREE.PerspectiveCamera, remotes: Iterable<RemotePlayer>, cold: number): void {
+    let served = 0;
+    for (const r of remotes) {
+      const c = r.cur;
+      if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski")) continue;
+      if (r.head.distanceToSquared(camera.position) > REMOTE_RANGE_M * REMOTE_RANGE_M) continue;
+      if (++served > REMOTE_MAX) break;
+      const left = (this.remoteClock.get(r) ?? (r.head.x * 7.3 + r.head.z * 3.1) % 3) - dt;
+      if (left > 0) {
+        this.remoteClock.set(r, left);
+        continue;
+      }
+      const exertion = THREE.MathUtils.clamp(c.speed / 7, 0, 1);
+      this.remoteClock.set(r, 3.4 - exertion * 1.9);
+      const vx = -Math.sin(c.yaw) * c.speed,
+        vz = -Math.cos(c.yaw) * c.speed;
+      this.exhale(r.head.x, r.head.y - 0.1, r.head.z, c.yaw, vx, vz, exertion, cold);
+    }
+  }
+
+  exhale(x: number, y: number, z: number, yaw: number, vx: number, vz: number, exertion: number, cold: number): void {
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     for (let n = 0; n < PUFFS; n++) {
       const i = this.next;
       this.next = (this.next + 1) % N;
       const speed = 0.25 + n * 0.12 + Math.random() * 0.2 + exertion * 0.4;
-      this.pos[i * 3] = p.x + fx * 0.28 + (Math.random() - 0.5) * 0.06;
-      this.pos[i * 3 + 1] = p.y + HEAD_M + (Math.random() - 0.5) * 0.04;
-      this.pos[i * 3 + 2] = p.z + fz * 0.28 + (Math.random() - 0.5) * 0.06;
-      this.vel[i * 3] = fx * speed + p.vx * 0.5;
+      this.pos[i * 3] = x + fx * 0.28 + (Math.random() - 0.5) * 0.06;
+      this.pos[i * 3 + 1] = y + (Math.random() - 0.5) * 0.04;
+      this.pos[i * 3 + 2] = z + fz * 0.28 + (Math.random() - 0.5) * 0.06;
+      this.vel[i * 3] = fx * speed + vx * 0.5;
       this.vel[i * 3 + 1] = 0.1 + Math.random() * 0.12;
-      this.vel[i * 3 + 2] = fz * speed + p.vz * 0.5;
-      this.age[i] = -n * 0.06;
+      this.vel[i * 3 + 2] = fz * speed + vz * 0.5;
+      this.age[i] = 0;
       this.peak[i] = (0.32 + Math.random() * 0.16) * (0.4 + 0.6 * cold);
     }
   }
@@ -116,10 +140,6 @@ export class Breath {
       }
       live++;
       this.age[i] = age + dt;
-      if (age < 0) {
-        this.alpha[i] = 0;
-        continue;
-      }
       const k = age / LIFE_S;
       this.vel[i * 3] = this.vel[i * 3] * damp + wx.windX * drift * dt;
       this.vel[i * 3 + 1] = this.vel[i * 3 + 1] * damp + 0.05 * dt;

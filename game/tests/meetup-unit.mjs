@@ -117,7 +117,7 @@ ok(!taxiDropOpen({ phase: "leaving", t: 0 }), "a leaving taxi takes no new drop"
   const d = driveOf(s);
   d.seeded = true;
   const w = {
-    collide: (p) => (Math.hypot(p.x - 100, p.z) > 12 ? true : false),
+    collide: (p) => Math.hypot(p.x - 100, p.z) > 12,
     heightAt: () => 0,
     isOnRoad: () => false,
     pisteAt: () => null,

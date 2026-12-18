@@ -7,10 +7,6 @@ import { rideArmIK, rideLegIK } from "./ridePose";
 export const SADDLE = { y: 1.41, z: -0.3 };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const smooth = (a: number, b: number, x: number) => {
-  const t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-};
 const TAU = Math.PI * 2;
 
 export interface DeerGait {

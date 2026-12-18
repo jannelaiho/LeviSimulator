@@ -284,7 +284,7 @@ export class Avatar {
       drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
       rate = 40;
     } else if (mode === "ski") {
-      if (this.board) boardPose(t, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, slopePitch, time, 0.3);
+      if (this.board) boardPose(t, this.lean + (BOARD_SKID_EDGE - this.lean) * this.skid, slopePitch, time, 0.3, this.tuckAmt, p.speed);
       else skiPose(t, -this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
       if (!this.board && p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
       if (!p.grounded) airPose(t, p.airTime, time);

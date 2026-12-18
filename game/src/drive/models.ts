@@ -89,7 +89,6 @@ function box(g: THREE.Object3D, w: number, h: number, d: number, x: number, y: n
   return mesh;
 }
 
-
 function labelTexture(text: string, bg: string, fg: string, w = 256, h = 64): THREE.Texture {
   const c = document.createElement("canvas");
   c.width = w;

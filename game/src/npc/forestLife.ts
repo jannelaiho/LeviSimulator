@@ -375,6 +375,8 @@ export class ForestLife {
   private shotT = 60;
   private zone: Zone = "none";
   private hitBodies: Body[] = [];
+  private mirrorBodies: Body[] = [];
+  onAdopt: ((key: number, x: number, y: number, z: number, yaw: number) => void) | null = null;
   onKill: ((k: ForestKill) => void) | null = null;
   onTake: ((k: ForestKill) => boolean) | null = null;
   moose: import("./moose").MooseHerd | null = null;
@@ -508,6 +510,29 @@ export class ForestLife {
     for (let i = 0; i < MAX_MIRRORS; i++) {
       this.mirrors.push({ ...this.animals[0], seed: i * 0.53 + 0.2 });
       this.aims.push({ key: -1, x: 0, y: 0, z: 0, yaw: 0, v: 0, age: 0 });
+      this.mirrorBodies.push({
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        r: 0.2,
+        h: 0.4,
+        role: null,
+        kind: "wild",
+        fight: null,
+        friends: null,
+        react: {
+          strike: (dmg, fx, fz) => {
+            const a = this.adoptMirror(i);
+            if (a) this.hurt(a, dmg, fx, fz);
+          },
+          launch: (vx, _vy, vz) => {
+            const a = this.adoptMirror(i);
+            if (a) this.hurt(a, 9, vx, vz);
+            return !!a;
+          },
+        },
+      });
     }
     this.drawn = [...this.animals, ...this.mirrors];
     this.animals.forEach((a, i) => {
@@ -898,12 +923,38 @@ export class ForestLife {
     }
     a.hp -= dmg;
     if (a.hp > 0) {
-      if (a.kind === "hare") this.bolt(this.lastCtx!, a);
-      else if ((a.kind === "ptarmigan" || a.kind === "capercaillie") && a.state === "feed") this.burst(this.lastCtx!, a);
-      else this.leave(a);
+      this.scare(a);
       return;
     }
     this.kill(a, fx, fz, true);
+  }
+  private scare(a: Animal): void {
+    if (a.kind === "hare") this.bolt(this.lastCtx!, a);
+    else if ((a.kind === "ptarmigan" || a.kind === "capercaillie") && a.state === "feed") this.burst(this.lastCtx!, a);
+    else this.leave(a);
+  }
+  /** src/npcshare: the player who took my shared animal over shot at it, so mine runs or flies off */
+  spook(b: Body): void {
+    const a = this.animals.find((q) => q.body === b);
+    if (!a?.active || a.state === "dead") return;
+    a.amb = false;
+    if (this.lastCtx) this.scare(a);
+  }
+  /** a hit on the copy of another player's animal makes it mine here: it takes the strike, and its keeper is told */
+  private adoptMirror(i: number): Animal | null {
+    const q = this.aims[i];
+    if (q.key < 0) return null;
+    const m = this.mirrors[i];
+    const a = this.newAnimal(m.kind, m.x, m.z, m.alt > 0.05 ? "fly" : "sit");
+    if (!a) return null;
+    a.yaw = m.yaw;
+    a.alt = m.alt;
+    a.scale = m.scale;
+    a.amb = true;
+    const key = q.key;
+    this.unmirror(key);
+    this.onAdopt?.(key, a.x, a.y, a.z, a.yaw);
+    return a;
   }
   kill(a: Animal, fx: number, fz: number, local: boolean): void {
     const v0 = a.v;
@@ -959,7 +1010,7 @@ export class ForestLife {
       a.phase = (key * 0.37) % 6;
     }
     const last = this.aims[i];
-    if (this.mirrors[i].kind !== kind || Math.hypot(last.x - x, last.z - z) > Math.max(8, last.v * 2 + 4)) {
+    if (this.mirrors[i].kind !== kind || Math.hypot(last.x - x, last.z - z) > Math.max(8, last.v * (last.age + 2) + 4)) {
       if (!appear) {
         this.unmirror(key);
         return false;
@@ -1749,6 +1800,19 @@ export class ForestLife {
       }
       c.bodies.push(b);
     }
+    for (let i = 0; i < MAX_MIRRORS; i++) {
+      const q = this.aims[i];
+      if (q.key < 0 || Math.hypot(q.x - c.px, q.z - c.pz) > 160) continue;
+      const m = this.mirrors[i];
+      const b = this.mirrorBodies[i];
+      b.x = m.x;
+      b.y = m.y + m.alt;
+      b.z = m.z;
+      b.yaw = m.yaw;
+      b.r = HIT[m.kind][0] * m.scale;
+      b.h = HIT[m.kind][1] * m.scale;
+      c.bodies.push(b);
+    }
     let n = 0,
       np = 0,
       ns = 0;
@@ -1809,7 +1873,10 @@ export class ForestLife {
     else this.stepByKind(c, a, mv);
     this.retireAmbient(c, a);
     if (!a.active) return;
-    if ((d > 200 || (a.amb && a.life > 25 && d > 110) || (a.amb && !a.scene && this.suppress?.(a.x, a.z))) && unseen(c, a.x, a.y + a.alt, a.z, 400)) {
+    if (
+      (d > 200 || (a.amb && a.life > 25 && d > 110) || (a.amb && !a.scene && a.life > 8 && this.suppress?.(a.x, a.z))) &&
+      unseen(c, a.x, a.y + a.alt, a.z, 400)
+    ) {
       a.active = false;
       return;
     }

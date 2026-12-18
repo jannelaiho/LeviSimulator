@@ -1,3 +1,4 @@
+import { quality } from "../render/quality";
 // World-space surface masks for terrain shading:
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
@@ -90,6 +91,7 @@ export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataText
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
+  t.anisotropy = quality.spec.aniso;
   t.flipY = false;
   t.needsUpdate = true;
   return t;
@@ -157,6 +159,7 @@ export function buildYardMask(f: WorldFeatures, half: number, res = 2048): THREE
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
+  t.anisotropy = quality.spec.aniso;
   t.flipY = false;
   t.needsUpdate = true;
   return t;

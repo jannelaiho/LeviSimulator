@@ -170,7 +170,7 @@ export class Graphics {
         c.updateProjectionMatrix();
         L.shadow.bias = -0.0004;
         L.shadow.normalBias = 0.05;
-        L.shadow.radius = 2.5;
+        L.shadow.radius = s.shadowRadius;
         L.shadow.needsUpdate = true;
         this.shadowCadence.reset();
       }

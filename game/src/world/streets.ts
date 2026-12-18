@@ -202,6 +202,7 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
+  tex.anisotropy = quality.spec.aniso;
   tex.needsUpdate = true;
   streetUniforms.uStreetWear.value = tex;
   streetUniforms.uStreetBox.value.w = 1;

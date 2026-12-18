@@ -73,7 +73,7 @@ function session(seed, tweak) {
     s.events.length = 0;
     modes.add(s.player.mode);
   }
-  return { s, rec: rec.finish(s), modes };
+  return { s, rec: rec.finish(), modes };
 }
 
 const a = session(7);
@@ -115,7 +115,7 @@ const s1 = newState(0, 0, 3);
 step(s1, base, cmds, world, TICK);
 once.tick(base, cmds, s1);
 cmds[0].x = 99;
-ok(once.finish(s1).frames[0].commands[0].x === 1, "the recorder keeps its own copy of the commands");
+ok(once.finish().frames[0].commands[0].x === 1, "the recorder keeps its own copy of the commands");
 
 // changes made between steps (tours, rides, NPC shoves) and the live weather are recorded and replayed
 {
@@ -139,7 +139,8 @@ ok(once.finish(s1).frames[0].commands[0].x === 1, "the recorder keeps its own co
     rec.tick(input, sent, s, before);
     s.events.length = 0;
   }
-  const out = rec.finish(s);
+  s.player.x += 9;
+  const out = rec.finish();
   Object.assign(wx, was);
   ok(out.frames.some((f) => f.sync) && out.frames.some((f) => f.wx), "state changed between steps and weather changes are recorded");
   ok(out.frames.filter((f) => f.wx).length < 400, "weather is stored only when it changes");

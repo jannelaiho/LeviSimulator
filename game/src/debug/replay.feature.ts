@@ -3,7 +3,7 @@
  * returns the recording, which replays headless with `node tools/replay.mjs recording.json`.
  */
 import { defineFeature } from "../features/context";
-import type { Command, SimInput, SimState } from "../sim";
+import type { Command, SimInput } from "../sim";
 import { Recorder, type Recording, type ReplayResult, replay, type TickBefore } from "../sim/replay";
 import { serialize, TICK } from "../sim/state";
 import { wx } from "../weather/state";
@@ -22,28 +22,25 @@ export interface ReplayHandle {
 export default defineFeature("replay", {
   mount(ctx) {
     if (!ctx.debugOn) return;
-    const live = wx as unknown as Record<string, unknown>;
     let want = false;
     let rec: Recorder | null = null;
     let ticks = 0;
-    let last: SimState | null = null;
     let input: SimInput | null = null;
     let commands: Command[] = [];
     let before: TickBefore | null = null;
     ctx.onTick("preStep", (t) => {
       if (want) {
         want = false;
-        rec = new Recorder(t.state, TICK, undefined, live);
+        rec = new Recorder(t.state, TICK, undefined, { ...wx });
       }
       if (!rec) return;
       input = structuredClone(t.input);
       commands = JSON.parse(JSON.stringify(ctx.commands)) as Command[];
-      before = { state: serialize(t.state), wx: live };
+      before = { state: serialize(t.state), wx: { ...wx } };
     });
     ctx.onTick("stepped", (t) => {
       if (!rec || !input || !before) return;
       rec.tick(input, commands, t.state, before);
-      last = t.state;
       ticks++;
     });
     const handle: ReplayHandle = {
@@ -59,7 +56,7 @@ export default defineFeature("replay", {
         ticks = 0;
       },
       stop() {
-        const out = rec && last ? rec.finish(last) : null;
+        const out = rec ? rec.finish() : null;
         rec = null;
         want = false;
         return out;

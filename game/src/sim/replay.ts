@@ -117,10 +117,10 @@ export class Recorder {
     if (this.rec.ticks % this.rec.hashEvery === 0) this.rec.hashes.push([this.rec.ticks, fnv1a(this.post)]);
   }
 
-  /** The recording so far, with a final hash of `s` when the last step was not a checkpoint. */
-  finish(s: SimState): Recording {
+  /** The recording so far, with a final hash of the state after the last step when the last step was not a checkpoint. */
+  finish(): Recording {
     const h = this.rec.hashes;
-    if (this.rec.ticks > 0 && h[h.length - 1]?.[0] !== this.rec.ticks) h.push([this.rec.ticks, hashState(s)]);
+    if (this.rec.ticks > 0 && h[h.length - 1]?.[0] !== this.rec.ticks) h.push([this.rec.ticks, fnv1a(this.post)]);
     return JSON.parse(JSON.stringify(this.rec)) as Recording;
   }
 }
@@ -183,7 +183,7 @@ function diffState(a: string, b: string): StatePatch {
 }
 
 function applyPatch(s: SimState, patch: StatePatch): void {
-  const root = s as unknown as Record<string, Record<string, unknown>>;
+  const root = s as SimState & Record<string, Record<string, unknown>>;
   for (const [path, v] of patch.set) {
     if (path.length === 1) root[path[0]] = v as Record<string, unknown>;
     else root[path[0]][path[1]] = v;

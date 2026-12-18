@@ -90,7 +90,7 @@ export function buildTreeGeometry(): THREE.BufferGeometry {
       tri(p0, cRim, m0, cMid, m1, cMid);
       tri(m0, SNOW, apex, SNOW, m1, SNOW);
       under.set(0, T.y + 0.05, 0);
-      tri(p1, cUnder, p0, cUnder, under, cUnder);
+      tri(p0, cUnder, p1, cUnder, under, cUnder);
     }
   });
   const trunk = new THREE.CylinderGeometry(0.2, 0.28, 0.9, 7, 1, true).translate(0, 0.45, 0).toNonIndexed();

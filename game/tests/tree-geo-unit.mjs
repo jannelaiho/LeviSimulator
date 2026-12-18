@@ -29,6 +29,14 @@ check(
 g.computeBoundingBox();
 check(g.boundingBox.min.y >= -0.001 && g.boundingBox.max.y < 5 && g.boundingBox.max.x < 1.7, "the tree stands on the ground and stays within its footprint");
 
+const downward = (() => {
+  const n = g.getAttribute("normal");
+  let down = 0;
+  for (let i = 0; i < n.count; i++) if (n.getY(i) < -0.5) down++;
+  return down;
+})();
+check(downward >= 4 * 16 * 3, "the underside of every tier faces down so it is not culled from below");
+
 const v = new THREE.Vector3();
 let worst = 0;
 for (let k = 0; k < m.TREE_LIGHTS - 1; k++) {

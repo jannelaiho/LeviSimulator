@@ -9,8 +9,7 @@ import type { IceFishing } from "./iceFishing";
 import type { Molkky } from "./molkky";
 
 export class Minigames {
-  ice: IceFishing | null = null;
-  molkky: Molkky | null = null;
+  private byId = new Map<string, Minigame>();
   private list: Minigame[] = [];
   private froze = false;
   private cam = new THREE.Vector3();
@@ -44,20 +43,32 @@ export class Minigames {
     document.addEventListener("mousemove", this.onMove);
   }
 
+  get ice(): IceFishing | null {
+    return (this.byId.get("ice") as IceFishing | undefined) ?? null;
+  }
+
+  get molkky(): Molkky | null {
+    return (this.byId.get("molkky") as Molkky | undefined) ?? null;
+  }
+
   async load(): Promise<void> {
-    const { IceFishing, Molkky } = await import("./games");
-    this.ice = new IceFishing(this.c);
-    this.molkky = new Molkky(this.c);
-    this.list = [this.ice, this.molkky];
-    void this.molkky.spot;
+    const { specs } = await import("./games");
+    for (const spec of specs) this.byId.set(spec.id, spec.create(this.c));
+    this.list = [...this.byId.values()];
+    void this.molkky?.spot;
     for (const l of this.reserve) l.removeFromParent();
-    for (const fn of this.loaded.splice(0)) fn(this.molkky, this.ice);
+    for (const fn of this.loaded.splice(0)) this.notify(fn);
   }
 
   private loaded: ((molkky: Molkky, ice: IceFishing) => void)[] = [];
   whenLoaded(fn: (molkky: Molkky, ice: IceFishing) => void): void {
-    if (this.molkky && this.ice) fn(this.molkky, this.ice);
+    if (this.list.length) this.notify(fn);
     else this.loaded.push(fn);
+  }
+
+  private notify(fn: (molkky: Molkky, ice: IceFishing) => void): void {
+    const { molkky, ice } = this;
+    if (molkky && ice) fn(molkky, ice);
   }
 
   get current(): Minigame | null {

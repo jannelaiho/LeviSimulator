@@ -4,8 +4,9 @@ export const liveWx: { data: LiveWx | null; ambient: LiveAmbient | null; blend: 
 
 export function setLive(raw: unknown): void {
   const d = parseLive(raw);
+  if (!d) return;
   liveWx.data = d;
-  liveWx.ambient = d ? liveAmbient(d) : null;
+  liveWx.ambient = liveAmbient(d);
 }
 
 export function liveNow(wallMs: number): LiveWx | null {

@@ -16,7 +16,7 @@ export async function liveWeather(ctx: ExecutionContext): Promise<Response> {
     return hit;
   }
   try {
-    const up = await fetch(URL_, { headers: { accept: "application/json" } });
+    const up = await fetch(URL_, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(5000) });
     if (!up.ok) throw new Error(String(up.status));
     const c = ((await up.json()) as { current?: Record<string, number> }).current;
     if (!c) throw new Error("no current");

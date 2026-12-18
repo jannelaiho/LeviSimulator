@@ -1,4 +1,3 @@
-/** Adapts the render-side World (three.js) to the plain SimWorld interface the sim uses. */
 import * as THREE from "three";
 import type { PisteData, World } from "../types";
 import type { LiftPath, SimWorld, Vec3 } from "../sim";

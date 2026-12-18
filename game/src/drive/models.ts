@@ -45,7 +45,6 @@ const MAT = {
 const KIT_MAT = VMAT.matte.clone();
 KIT_MAT.side = THREE.DoubleSide;
 
-// One tier listener for all active vehicles. Swaps preserve steering, spin and paint.
 const updates = new Map<VehicleModel, (() => void)[]>();
 function refreshDetails() {
   for (const callbacks of updates.values()) for (const update of callbacks) update();
@@ -451,7 +450,6 @@ export class Runner {
   }
 }
 
-/** Show snow cover on a model: roof/body snow 0..1, windscreen 0..1, buried mound. */
 export function setModelSnow(m: VehicleModel, snow: number, screen: number, buried: boolean): void {
   if (buried && !m.bury && m.buryOf) {
     const { kind, color, propId } = m.buryOf;
@@ -475,7 +473,6 @@ export function setModelSnow(m: VehicleModel, snow: number, screen: number, buri
   }
   if (m.bury) {
     m.bury.visible = buried;
-    // digging brings the cap down until the roof shows; the car is dug out at snow 0.35 (sim/vehicle.ts)
     const dug = Math.min(1, Math.max(0, (1 - snow) / 0.65));
     m.bury.scale.set(1 - 0.03 * dug, 1 - 0.2 * dug, 1 - 0.03 * dug);
   }

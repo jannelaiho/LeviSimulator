@@ -207,7 +207,6 @@ export class BrawlGlue {
     dz /= d;
     const md = move ? MOVES[move] : null;
     let strength = md && !weapon ? md.strength : pvpStrength(kind, weapon);
-    // their guard met our blow a moment ago and they hit back while we were open: a counter
     const countered = !!md && !weapon && attacker >= 0 && (this.exposedTo.get(attacker) ?? 0) > performance.now();
     if (countered) {
       this.exposedTo.delete(attacker);
@@ -384,7 +383,6 @@ export class BrawlGlue {
     this.commands.push({ type: "brawl", cmd: { a: "dodge", dx, dz } });
   }
 
-  /** Per frame (main.ts): hold timers, pending PvP blows, NPC awareness, camera kick, props. */
   update(dt: number): void {
     const s = this.getState();
     const b = s.brawl;

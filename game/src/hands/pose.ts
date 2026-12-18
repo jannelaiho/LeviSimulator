@@ -37,7 +37,6 @@ function mix(out: Arm, a: Arm, b: Arm, k: number): Arm {
 }
 const wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
-/** Options for one call. Reused by the callers (keep one object, fill it per frame). */
 export interface HandFrame {
   yaw: number;
   turn: boolean;

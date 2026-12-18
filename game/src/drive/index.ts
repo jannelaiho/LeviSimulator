@@ -184,7 +184,6 @@ export class DriveSystem {
   private brush: THREE.Group | null = null;
   peopleHandled = false;
   trafficHandled = false;
-  /** camera shake 0..1 (decays), set by src/drive/crash.ts on impacts */
   shake = 0;
   private net: Net | null = null;
   private cmds: Command[] | null = null;

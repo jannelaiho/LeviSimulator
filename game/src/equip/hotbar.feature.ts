@@ -33,7 +33,6 @@ html:not(.touch) .ui:has(.hud-equip) .hud-prompt{max-width:min(880px,max(320px,c
 .ui.pregame .hud-equip{display:none}
 `;
 
-/** the verb is looked up this often (it ranks every Q action) */
 const VERB_S = 0.1;
 
 export default defineFeature("equipHotbar", {
@@ -81,7 +80,6 @@ export default defineFeature("equipHotbar", {
       ectx.mount = ride?.ride ? "reindeer" : act?.kind === "husky" ? "husky" : act?.kind === "reindeer" ? "sleigh" : null;
       ectx.sled = sled?.carry ? (sled.carry.sled.kind === TUBE ? "tube" : "toboggan") : null;
       const q = current("Q", s);
-      // when Q goes to the hands (sipping on the lift, smoking with a sled), show the hands, as useItem sees them
       if (q?.id.startsWith("use:")) inHand(s, null, eq);
       else equipped(s, ectx, eq);
       let qLabel: string | null = null;

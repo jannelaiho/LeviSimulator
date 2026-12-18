@@ -7,11 +7,8 @@
  * sidestepping, and each attacker backs off after a short flurry to give the next one a turn.
  */
 
-/** NPCs (bouncers and ski patrol aside) pressing the attack on the player at once. */
 export const MAX_ENGAGED = 2;
-/** metres from the player a waiting NPC holds */
 export const RING = 2.3;
-/** swings an attacker throws before it backs off: at least FLURRY_MIN, up to FLURRY_MIN + FLURRY_EXTRA - 1 */
 export const FLURRY_MIN = 2;
 export const FLURRY_EXTRA = 2;
 /** seconds an attacker that backed off waits before it may press in again */
@@ -42,7 +39,6 @@ export function waitVelocity(dx: number, dz: number, d: number, circle: number, 
   return out;
 }
 
-/** The turn-taking part of an NPC's fight state (src/npc/common.ts FightState). */
 export interface TurnState {
   engaged?: boolean;
   flurry?: number;
@@ -76,7 +72,6 @@ export function takeTurn(f: TurnState, law: boolean, engaged: number, dt: number
   return law ? engaged : engaged + 1;
 }
 
-/** After each swing an attacker throws: once its flurry is over it backs off and rests. Returns the new count. */
 export function swingDone(f: TurnState, law: boolean, engaged: number, rng: { next(): number }): number {
   if (law || !f.engaged) return engaged;
   f.idle = 0;
@@ -89,9 +84,7 @@ export function swingDone(f: TurnState, law: boolean, engaged: number, rng: { ne
 
 /** Seconds after a block or a slipped blow during which your next swing is a counter. */
 export const COUNTER_T = 0.7;
-/** A counter swing's time stretch (under 1 = quicker). */
 export const COUNTER_SPEED = 0.72;
-/** A counter's damage and knock on an NPC; it also goes through the NPC's guard (they're still off balance). */
 export const COUNTER_DMG = 1.5;
 export const COUNTER_PUSH = 1.25;
 /** PvP: how long (ms) after your own blow meets their guard a hit from that player counts as a counter

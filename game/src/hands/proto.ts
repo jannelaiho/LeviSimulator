@@ -51,7 +51,6 @@ export const VESSEL_MAX = 17;
 
 export const HAND_POCKET = 1;
 
-/** Modes (protocol.ts MODES index) a hand action can be sent from: walk, ski (standing), lift, inside. */
 const MODES_OK = new Set([0, 1, 2, 3]);
 
 type St = readonly unknown[] | null;
@@ -67,7 +66,6 @@ export function validHands(op: string, d: readonly unknown[], s: St): boolean {
 export interface HandMsg {
   act: ActKind;
   vessel: Vessel;
-  /** yaw to turn to (radians), or NaN = keep facing ahead */
   face: number;
   pocket: boolean;
 }

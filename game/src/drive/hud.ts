@@ -1,4 +1,3 @@
-/** Driving HUD: speedometer, vehicle name, damage, heat, poliisi warning and the taxi fade. */
 import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
 import { carTraits } from "../sim/snowCar";

@@ -46,7 +46,6 @@ export function climbFromWire(v: number): ClimbWire | null {
   return { k: (v & 7) - 1, u: ((v >> 3) & 63) / 63, rel: ((v >> 9) & 127) / 10, on: (v & (1 << 16)) !== 0, fail: (v & (1 << 17)) !== 0 };
 }
 
-/** ladder limb cycle per metre climbed: a hand and the opposite foot up a 0.3 m rung each half cycle */
 const LADDER_CYCLE = Math.PI / 0.3;
 
 const sm = (u: number): number => u * u * (3 - 2 * u);

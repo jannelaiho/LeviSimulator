@@ -125,9 +125,7 @@ interface Ride {
   yaw: number;
   v: number;
   yawRate: number;
-  /** 0..1 breath */
   stam: number;
-  /** 0..1 how fed up it is (raises the buck chance) */
   temper: number;
   /** > 0 bucking, seconds left; scheduled buck in buckAt seconds (rodeo mount), -1 = none */
   buckT: number;
@@ -397,7 +395,6 @@ export class ReindeerRide {
         this.dismount(s);
       },
     });
-    // C in the saddle would offer a butt-slide the rider cannot do (and phones have no C button off skis)
     registerAction({
       id: "ride:no-skis",
       key: "C",
@@ -406,11 +403,9 @@ export class ReindeerRide {
       label: (s) => (this.ride && s.player.mode === "walk" ? "" : null),
       run: () => false,
     });
-    // Q while riding: pat it (skis on / butt-slide on C are blocked in the saddle below)
     registerAction({
       id: "ride:pat",
       key: "Q",
-      // the ride's own verb outranks what the rider holds
       priority: PRIORITY.drive,
       label: (s) => (this.ride && s.player.mode === "walk" ? "Pat the reindeer" : null),
       run: () => {
@@ -875,7 +870,7 @@ export class ReindeerRide {
       return true;
     }
     const bust = wantedOf(s).bust;
-    const pushed = (r.t < 0.5 || r.hop >= 0) && moved <= 1.5; // a push-out is body-sized; a deliberate put (a minigame spot) is metres; (deerhit) mid-jump over a fence the on-foot collider pushes the pinned rider too
+    const pushed = (r.t < 0.5 || r.hop >= 0) && moved <= 1.5;
     const put = moved > 0.5 && !pushed;
     if (bust || this.o.busy() || p.pee || p.bench || put) {
       const text = bust
@@ -1120,7 +1115,6 @@ export class ReindeerRide {
     return clamp(off * 1.2, -1, 1) * k * 1.2;
   }
 
-  /** hoof prints: a pair every stride's worth of metres (`acc` keeps the remainder) */
   private hoofPrints(x: number, z: number, yaw: number, d: number, ds: number, acc: { prints: number }): void {
     if (!this.o.print || d <= 0 || d > 3) return;
     acc.prints += d;

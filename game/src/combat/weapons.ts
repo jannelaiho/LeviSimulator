@@ -33,7 +33,6 @@ export interface WeaponDef {
   name: string;
   a: string;
   dmg: number;
-  /** reach in metres (fists 1.6) */
   reach: number;
   speed: number;
   push: number;
@@ -292,7 +291,6 @@ export type GunId = (typeof GUN_IDS)[number];
 export const isGun = (id: unknown): id is GunId => typeof id === "string" && (GUN_IDS as readonly string[]).includes(id);
 
 export interface GunDef {
-  /** max range of a hit (m) */
   range: number;
   pellets: number;
   spreadAim: number;
@@ -311,7 +309,6 @@ export interface GunDef {
   flare?: boolean;
   recoilBack: number;
   recoilT: number;
-  /** extra spread (rad) per m/s the shooter moves, and its cap */
   bloom: number;
   bloomMax: number;
   spreadScope: number;
@@ -323,7 +320,6 @@ export interface GunDef {
 }
 
 export const GUNS: Record<GunId, GunDef> = {
-  // rifle range 150 -> 200 m (a scoped hare at 150 m), cycle 1.35 -> 1.2 s, recoil 0.07 -> 3°, pistol 0.3 -> 0.25 s, spread aimed 0.006 -> 0.005, recoil 1.5°
   rifle: {
     range: 200,
     pellets: 1,

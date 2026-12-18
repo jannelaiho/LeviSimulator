@@ -149,7 +149,6 @@ const STAFF_ROLE = /bartender|DJ|bouncer|singer|guitar|bass|drum|keyboard|chef|w
 export class ShotSkiGlue {
   private bubbles = new Bubbles();
   private hud: HTMLDivElement;
-  /** the centred minigame overlay (get ready, 3 · 2 · 1 · KIPPIS, timing meter, result) */
   private mg: {
     root: HTMLDivElement;
     kick: HTMLDivElement;
@@ -1161,7 +1160,6 @@ export class ShotSkiGlue {
     const big = el("big", r);
     const sub = el("sub", r);
     const meter = el("meter", r);
-    // the meter runs from the end of "get ready" to the miss time; green = the clean window round KIPPIS
     const span = SKI_MISS - SKI_READY;
     const zone = el("zone", meter);
     zone.style.left = `${((GO_T - SKI_GOOD - SKI_READY) / span) * 100}%`;
@@ -1229,7 +1227,6 @@ export class ShotSkiGlue {
       M.sub.innerHTML = sub;
       M.kick.textContent = cls === "ready" && !out ? "Get ready" : out ? "Shot ski · result" : "Shot ski";
     }
-    // timing meter: the marker sweeps from "3" to the miss time; freezes where you pressed
     const span = SKI_MISS - SKI_READY;
     const at = out && run.off !== null ? GO_T + run.off : Math.min(SKI_MISS, t);
     const u = Math.max(0, Math.min(1, (at - SKI_READY) / span));

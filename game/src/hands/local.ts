@@ -51,7 +51,6 @@ export class LocalHands {
 
   constructor(private d: LocalHandsDeps) {}
 
-  /** Per frame, before the avatar is posed. */
   update(dt: number, paused: boolean): void {
     const s = this.d.getState();
     if (s !== this.stateRef) {

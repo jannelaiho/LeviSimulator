@@ -384,7 +384,6 @@ export class WeaponView {
     scene.add(this.group);
   }
 
-  /** src/player/guns.ts: where a one-handed gun in the right hand is aimed (null = nowhere) and how much (0..1) */
   aimAt: THREE.Vector3 | null = null;
   aimK = 0;
 

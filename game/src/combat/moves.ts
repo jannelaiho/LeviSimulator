@@ -226,7 +226,6 @@ export function moveCode(flags: number, inside: boolean): number {
   return (flags & 2 ? 1 : 0) | (flags & 4 ? 2 : 0) | (flags & 64 ? 4 : 0);
 }
 
-/** Drunk sloppiness: slower moves, wider misses, more self-inflicted falls (drunk 0..1). */
 export function sloppiness(drunk: number): { slow: number; aimErr: number; selfFall: number } {
   const d = Math.max(0, Math.min(1, drunk));
   return { slow: 1 + d * 0.35, aimErr: d * 0.45, selfFall: d * 0.75 };

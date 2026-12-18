@@ -11,7 +11,6 @@ import type { Pose } from "../npc/rig";
 import { MOVES, type MoveId, type Zone } from "./moves";
 
 const ease = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-/** 0..1 wind-up progress, 0..1 strike (fast), 0..1 recovery for time t into move m */
 function phases(m: MoveId, t: number, slow = 1): { w: number; s: number; r: number } {
   const d = MOVES[m];
   const hitAt = d.hitAt * slow,
@@ -23,7 +22,6 @@ function phases(m: MoveId, t: number, slow = 1): { w: number; s: number; r: numb
   return { w, s, r };
 }
 
-/** Guard arms (fists by the chin). k 0..1. */
 export function guardArms(p: Pose, k: number): void {
   p.shL += (1.35 - p.shL) * k;
   p.elbowL += (2.35 - p.elbowL) * k;
@@ -216,7 +214,6 @@ export function movePose(p: Pose, m: MoveId, t: number, slow = 1, miss = false):
   return 26;
 }
 
-/** Dodge / step back: a quick lean away, weight on the back foot (k 0..1 envelope, side -1 left .. 1 right, 0 = back). */
 export function dodgePose(p: Pose, k: number, side: number): void {
   guardArms(p, 0.8 * k);
   p.torsoPitch -= 0.28 * k * (1 - Math.abs(side));
@@ -280,7 +277,6 @@ export function reactPose(p: Pose, zone: Zone, k: number, side = 0): void {
   }
 }
 
-/** Groggy: rubber knees, head lolling (k 0..1). */
 export function groggyPose(p: Pose, k: number, time: number): void {
   if (k <= 0) return;
   p.headPitch += (0.15 + 0.15 * Math.sin(time * 2.1)) * k;

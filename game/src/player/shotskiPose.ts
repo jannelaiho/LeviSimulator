@@ -21,7 +21,6 @@ const sm = (a: number, b: number, x: number) => {
   return u * u * (3 - 2 * u);
 };
 
-/** How far the ski itself is raised / tipped (0..1) at this point of the round (the group tips together). */
 export function skiTip(phase: SkiPoseState["phase"], t: number): number {
   if (phase === "gather") return 0;
   if (phase === "after") return 0;

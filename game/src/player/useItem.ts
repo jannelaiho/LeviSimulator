@@ -26,29 +26,22 @@ export const PUNCH_AFTER_EMPTY_S = 1;
 export interface UsePorts {
   now(): number;
   drinkName(item: string): string;
-  /** the weapon or gun's name in lower case */
   weaponName(id: string): string;
   /** a throw can start here (on foot or skis, not knocked down) */
   canThrow(): boolean;
-  /** start winding up a throw of the held item; false when nothing can be thrown now */
   throwStart(): boolean;
-  /** let go of a wind-up (no-op when none is going) */
   throwEnd(): void;
-  /** a throw is winding up now */
   winding(): boolean;
   swing(kind: "punch" | "haymaker"): void;
   fire(): void;
-  /** put the drawn gun away */
   holster(): void;
   /** the gun is raised to aim: Q is then held to steady the shot, never to put it away */
   aimed(): boolean;
-  /** fists are allowed here: outdoors, or a room where a fight is allowed */
   fightOk(s: SimState): boolean;
 }
 
 export interface UseItem {
   actions: ContextAction[];
-  /** call once a frame: notes when the hands went empty, for the empty-slot rule */
   observe(s: SimState): void;
 }
 

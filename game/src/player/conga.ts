@@ -276,7 +276,6 @@ export class CongaGlue {
       label: () => (this.mode === 1 ? "Stop the conga" : null),
       run: () => void this.stop("stop"),
     });
-    // leaving is an exit, and exits live on E (conga:stop)
     o.wheels?.emoteExtras.push({
       slot: (s) =>
         this.mode === 1
@@ -459,7 +458,6 @@ export class CongaGlue {
     inp.speedMul = Math.min(1.2, want / base);
   }
 
-  /** Per frame (render): trails, recruiting, net, cue. Call before interiors.frame(). */
   update(dt: number, s: SimState): void {
     this.dt = dt;
     const now = performance.now();

@@ -113,7 +113,6 @@ export class XcGlue {
     });
   }
 
-  /** Once per frame after the sim step (before avatar.update). */
   update(dt: number): void {
     const s = this.o.getState();
     const p = s.player;

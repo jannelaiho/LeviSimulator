@@ -749,7 +749,6 @@ export class ThrowGlue {
       const dist = Math.hypot(tgt.x - from.x, tgt.z - from.z);
       fx = (tgt.x - from.x) / dist;
       fz = (tgt.z - from.z) / dist;
-      // bisection on the elevation (low arc) for the range; out of reach: the longest throw (falls short)
       let lo = -0.35,
         hi = 0.75;
       if (this.reach(from, speed, hi, d.drag, tgt.y) < dist) elev = hi;
@@ -994,7 +993,7 @@ export class ThrowGlue {
       Q1.setFromAxisAngle(V1.copy(w).divideScalar(wl), wl * h);
       q.premultiply(Q1).normalize();
     }
-    f.age += 0; // (age advances per frame)
+    f.age += 0;
     if (!f.ghost && sp > 2.2 && this.hitPeople(s, f)) return;
     if (f.phase !== "fly") return;
     const rad = Math.min(0.32, Math.max(0.06, (f.half.x + f.half.z) * 0.5));

@@ -4,7 +4,6 @@
  */
 import type { Equipped } from "../sim/equipped";
 
-/** What the slot shows now, set by hotbar.feature.ts; the touch HANDS button reads the icon from here. */
 export const equipShown: { icon: SlotIcon; verb: string } = { icon: "hand", verb: "" };
 
 export type SlotIcon = "hand" | "drink" | "smoke" | "ball" | "weapon" | "gun" | "sled" | "car" | "lift" | "horn" | "smile";
@@ -64,7 +63,6 @@ export function skisHint(cLabel: string | null): string {
   return cLabel ? shortLabel(cLabel) : "";
 }
 
-/** "Pat the reindeer" → "Pat the reindeer"; drops a trailing count "(3/4)" and any markup */
 function shortLabel(l: string): string {
   return l
     .replace(/<[^>]+>/g, "")
@@ -72,7 +70,6 @@ function shortLabel(l: string): string {
     .trim();
 }
 
-/** The name under the verb: what is held, or the ride. */
 export function slotName(e: Equipped, drinkName: (id: string) => string, weaponName: (id: string) => string): string {
   switch (e.kind) {
     case "drink":

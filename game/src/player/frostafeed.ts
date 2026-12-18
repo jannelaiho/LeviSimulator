@@ -224,7 +224,6 @@ export class FrostaFeed {
   private told = new Set<string>();
   private want = 0;
   lastError = "";
-  /** comments are built in (for tests: window.__levi.phone.feed.comments) */
   readonly comments = true;
   tagging: FeedTagging | null = null;
   private sheetTags: HTMLElement;
@@ -665,7 +664,6 @@ export class FrostaFeed {
     return el;
   }
 
-  /** The speech bubble with the post's comment count, and the thread it opens under the post. */
   private commentsUi(el: HTMLElement, p: FeedPost): void {
     const btn = document.createElement("button");
     btn.className = "fg-cmt";

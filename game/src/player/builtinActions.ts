@@ -216,7 +216,6 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     label: (s) => {
       const p = s.player;
       const board = onBoard(s);
-      // on a sled the hill's own Q / E handle getting off (with its bail-out at speed)
       if (sledSim.riding) return null;
       if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? (board ? "Snowboard off" : "Skis off") : "";
       if (p.mode !== "walk") return null;
@@ -234,7 +233,6 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     hold: (s, c) => {
       const stash = stashCommand(s);
       if (stash) return void c.push(stash);
-      // C's hold only stashes; with nothing to stash a long press is still a plain C
       c.push({ type: "toggleSkis" });
     },
   });

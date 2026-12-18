@@ -19,6 +19,9 @@
  * the server half of a flag.
  */
 
+/** On some days a cone slalom is marked out on the frozen lake for snowmobiles and kicksleds, timed against a shared board (src/iceslalom). */
+export const ICE_SLALOM_ENABLED: boolean = false;
+
 /** Other players see mölkky throws and ice-fishing catches, and can take a seat in a friend's mölkky game (src/minigames/share.feature.ts). */
 export const MINIGAME_SHARE_ENABLED: boolean = true;
 

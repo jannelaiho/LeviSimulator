@@ -1,5 +1,6 @@
 // Periods are real-date windows in Europe/Helsinki; offSeason (Jun 1 - Sep 30) falls back to the default kaamos look.
 import { place } from "../place/index.ts";
+import pack from "../../../places/levi/seasons.json" with { type: "json" };
 import { dayStrength, summerTime, sunOn, type Sun } from "./solar";
 
 export type SeasonId = "early" | "kaamos" | "advent" | "xmas" | "nye" | "skiweek" | "spring" | "vappu";
@@ -20,16 +21,9 @@ export interface Season {
   xmas: number;
 }
 
-const NAMES: Record<SeasonId, string> = {
-  early: "Early season",
-  kaamos: "Kaamos",
-  advent: "Kaamos & Christmas lights",
-  xmas: "Christmas weeks",
-  nye: "New Year (every midnight)",
-  skiweek: "Ski-holiday weeks",
-  spring: "Spring skiing",
-  vappu: "Vappu (May Day)",
-};
+const NAMES = pack.names as Record<SeasonId, string>;
+const CROWD = pack.crowd as Record<SeasonId, number>;
+const XMAS = pack.xmas as Partial<Record<SeasonId, number>>;
 
 const fmtCache: { f: Intl.DateTimeFormat | null } = { f: null };
 export function helsinkiParts(ms: number): { y: number; mo: number; d: number; h: number; mi: number } {
@@ -56,17 +50,16 @@ export function helsinkiParts(ms: number): { y: number; mo: number; d: number; h
   }
 }
 
+function inWindow(key: number, from: number[], to: number[]): boolean {
+  const f = from[0] * 100 + from[1];
+  const t = to[0] * 100 + to[1];
+  return f <= t ? key >= f && key <= t : key >= f || key <= t;
+}
+
 function idOf(mo: number, d: number): { id: SeasonId; off: boolean } {
-  if (mo === 12 && d >= 27) return { id: "nye", off: false };
-  if (mo === 1 && d <= 6) return { id: "nye", off: false };
-  if (mo === 12 && d >= 18) return { id: "xmas", off: false };
-  if (mo === 12) return { id: "advent", off: false };
-  if (mo === 1 || (mo === 2 && d <= 14)) return { id: "kaamos", off: false };
-  if (mo === 2 || (mo === 3 && d <= 15)) return { id: "skiweek", off: false };
-  if ((mo === 4 && d >= 25) || (mo === 5 && d <= 5)) return { id: "vappu", off: false };
-  if (mo === 3 || mo === 4 || mo === 5) return { id: "spring", off: false };
-  if (mo === 10 || mo === 11) return { id: "early", off: false };
-  return { id: "kaamos", off: true };
+  const key = mo * 100 + d;
+  for (const w of pack.windows) if (inWindow(key, w.from, w.to)) return { id: w.id as SeasonId, off: false };
+  return { id: pack.offSeason.id as SeasonId, off: true };
 }
 
 const REGROW = 0.1;
@@ -105,13 +98,13 @@ export function seasonAt(ms: number): Season {
   const { id, off } = idOf(p.mo, p.d);
   const sun = sunOn(p.y, p.mo, p.d, summerTime(p.y, p.mo, p.d), place.latitude, place.longitude, place.zoneMeridian);
   const daylight = off ? 0 : dayStrength(sun);
-  const crowd = { early: 0.6, kaamos: 0.9, advent: 1.0, xmas: 1.25, nye: 1.35, skiweek: 1.4, spring: 1.05, vappu: 1.1 }[id];
+  const crowd = CROWD[id];
   const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : meltCover(p.mo, p.d);
-  const xmas = id === "xmas" ? 1 : id === "advent" ? 0.75 : id === "nye" ? 0.6 : id === "early" && p.mo === 11 && p.d >= 23 ? 0.3 : 0;
+  const xmas = XMAS[id] ?? (id === "early" && p.mo === 11 && p.d >= 23 ? 0.3 : 0);
   const pad = (n: number) => String(n).padStart(2, "0");
   return {
     id,
-    name: off ? "Kaamos (off-season: the game keeps winter)" : NAMES[id],
+    name: off ? pack.offSeason.name : NAMES[id],
     dateKey: `${p.y}-${pad(p.mo)}-${pad(p.d)}`,
     month: p.mo,
     day: p.d,

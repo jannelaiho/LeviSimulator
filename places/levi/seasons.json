@@ -1,0 +1,25 @@
+{
+  "offSeason": { "id": "kaamos", "name": "Kaamos (off-season: the game keeps winter)" },
+  "windows": [
+    { "id": "nye", "from": [12, 27], "to": [1, 6] },
+    { "id": "xmas", "from": [12, 18], "to": [12, 31] },
+    { "id": "advent", "from": [12, 1], "to": [12, 31] },
+    { "id": "kaamos", "from": [1, 1], "to": [2, 14] },
+    { "id": "skiweek", "from": [2, 1], "to": [3, 15] },
+    { "id": "vappu", "from": [4, 25], "to": [5, 5] },
+    { "id": "spring", "from": [3, 1], "to": [5, 31] },
+    { "id": "early", "from": [10, 1], "to": [11, 30] }
+  ],
+  "names": {
+    "early": "Early season",
+    "kaamos": "Kaamos",
+    "advent": "Kaamos & Christmas lights",
+    "xmas": "Christmas weeks",
+    "nye": "New Year (every midnight)",
+    "skiweek": "Ski-holiday weeks",
+    "spring": "Spring skiing",
+    "vappu": "Vappu (May Day)"
+  },
+  "crowd": { "early": 0.6, "kaamos": 0.9, "advent": 1.0, "xmas": 1.25, "nye": 1.35, "skiweek": 1.4, "spring": 1.05, "vappu": 1.1 },
+  "xmas": { "xmas": 1, "advent": 0.75, "nye": 0.6 }
+}

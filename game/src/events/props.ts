@@ -86,47 +86,69 @@ export class InstBatch {
 const lambert = () => new THREE.MeshLambertMaterial({ vertexColors: true });
 const snowMat = () => new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#2a3550") });
 
+const UP = new THREE.Vector3(0, 1, 0);
+function taper(a: [number, number, number], b: [number, number, number], ra: number, rb: number, seg = 6): THREE.BufferGeometry {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const len = d.length();
+  const g = new THREE.CylinderGeometry(rb, ra, len, seg, 1).translate(0, len / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()));
+  return g.translate(a[0], a[1], a[2]);
+}
+function blob(r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, seg = 8): THREE.BufferGeometry {
+  return deform(sphere(r, seg, Math.max(5, seg - 2)), (v) => v.set(v.x * sx, v.y * sy, v.z * sz)).translate(x, y, z);
+}
+
 function reindeerBody(): THREE.BufferGeometry {
   const brown = C("#6b4a2e"),
-    light = C("#d9cbb0"),
+    warm = C("#7a5636"),
+    light = C("#e2d6bd"),
     dark = C("#3b2a1c"),
-    antler = C("#c8b48a");
+    antler = C("#cdb98f"),
+    antlerTip = C("#e6d8b4");
   const parts: Part[] = [
-    { geo: deform(sphere(0.5, 10, 7), (v) => v.set(v.x * 0.75, v.y * 0.8, v.z * 1.6)).translate(0, 1.05, 0), color: brown },
-    { geo: sphere(0.32, 8, 6).translate(0, 1.0, 0.55), color: light },
-    { geo: cyl(0.16, 0.22, 0.7, 7).rotateX(-0.6).translate(0, 1.4, -0.75), color: brown },
-    { geo: deform(sphere(0.22, 8, 6), (v) => v.set(v.x * 0.8, v.y * 0.8, v.z * 1.5)).translate(0, 1.72, -1.05), color: brown },
-    { geo: sphere(0.07, 6, 4).translate(0, 1.68, -1.37), color: C("#c01818") },
-    { geo: sphere(0.16, 6, 4).translate(0, 1.35, -0.85), color: light },
+    { geo: blob(0.5, 0.74, 0.78, 1.55, 0, 1.05, 0.08, 10), color: brown },
+    { geo: blob(0.36, 0.95, 1, 1, 0, 1.08, -0.5), color: warm },
+    { geo: blob(0.34, 0.95, 0.95, 1, 0, 1.05, 0.6), color: brown },
+    { geo: blob(0.4, 0.55, 0.3, 1.4, 0, 0.78, 0.02), color: light },
+    { geo: blob(0.3, 0.8, 0.9, 0.9, 0, 1.1, -0.66), color: light },
+    { geo: taper([0, 1.18, -0.55], [0, 1.62, -0.98], 0.23, 0.14), color: brown },
+    { geo: blob(0.17, 0.8, 1, 0.9, 0, 1.42, -0.84, 7), color: light },
+    { geo: blob(0.2, 0.8, 0.85, 1.3, 0, 1.73, -1.08), color: brown },
+    { geo: taper([0, 1.7, -1.2], [0, 1.64, -1.42], 0.115, 0.075, 7), color: warm },
+    { geo: sphere(0.075, 7, 5, 0, 1.63, -1.45), color: C("#c01818") },
+    { geo: blob(0.1, 1, 1, 0.5, 0, 1.2, 0.9, 6), color: light },
   ];
   for (const s of [-1, 1]) {
+    parts.push({ geo: sphere(0.03, 5, 4, s * 0.125, 1.78, -1.2), color: C("#16110c") });
     parts.push({
-      geo: cyl(0.035, 0.05, 0.6, 5)
-        .rotateZ(s * 0.5)
-        .translate(s * 0.15, 2.05, -0.95),
-      color: antler,
+      geo: new THREE.ConeGeometry(0.07, 0.2, 5)
+        .rotateZ(-s * 1.0)
+        .rotateX(-0.2)
+        .translate(s * 0.2, 1.9, -0.98),
+      color: warm,
     });
-    parts.push({
-      geo: cyl(0.03, 0.035, 0.35, 5)
-        .rotateZ(-s * 0.4)
-        .rotateX(0.6)
-        .translate(s * 0.32, 2.3, -1.05),
-      color: antler,
-    });
-    parts.push({
-      geo: cyl(0.03, 0.03, 0.3, 5)
-        .rotateX(-0.7)
-        .translate(s * 0.22, 2.25, -0.85),
-      color: antler,
-    });
-    parts.push({ geo: box(0.08, 0.05, 0.16).translate(s * 0.15, 1.85, -0.95), color: dark });
+    parts.push({ geo: box(0.08, 0.05, 0.16).translate(s * 0.13, 1.88, -1.0), color: dark });
+    const beam: [number, number, number][] = [
+      [s * 0.12, 1.9, -1.0],
+      [s * 0.26, 2.2, -1.02],
+      [s * 0.4, 2.5, -0.9],
+      [s * 0.42, 2.78, -0.62],
+    ];
+    for (let i = 0; i < 3; i++) parts.push({ geo: taper(beam[i], beam[i + 1], 0.06 - i * 0.01, 0.048 - i * 0.01, 5), color: antler });
+    parts.push({ geo: taper(beam[0], [s * 0.2, 2.18, -1.32], 0.032, 0.018, 5), color: antlerTip });
+    parts.push({ geo: taper(beam[1], [s * 0.36, 2.52, -1.12], 0.028, 0.016, 5), color: antlerTip });
+    parts.push({ geo: taper(beam[2], [s * 0.58, 2.82, -0.92], 0.026, 0.014, 5), color: antlerTip });
+    parts.push({ geo: taper(beam[3], [s * 0.42, 3.02, -0.5], 0.024, 0.012, 5), color: antlerTip });
   }
   return protoGeo(parts);
 }
 function reindeerLeg(): THREE.BufferGeometry {
+  const hide = C("#5a3d26");
   return protoGeo([
-    { geo: cyl(0.06, 0.08, 0.8, 5).translate(0, -0.4, 0), color: C("#5a3d26") },
-    { geo: cyl(0.08, 0.07, 0.15, 5).translate(0, -0.85, 0), color: C("#e8e0d0") },
+    { geo: taper([0, 0, 0], [0, -0.46, 0.04], 0.095, 0.055, 6), color: hide },
+    { geo: taper([0, -0.46, 0.04], [0, -0.86, 0], 0.05, 0.042, 5), color: hide },
+    { geo: blob(0.07, 1, 1.2, 1, 0, -0.86, 0.01, 6), color: C("#e8e0d0") },
+    { geo: cyl(0.045, 0.065, 0.1, 6, 0, -0.93, 0), color: C("#2a1d14") },
   ]);
 }
 function sleigh(): THREE.BufferGeometry {

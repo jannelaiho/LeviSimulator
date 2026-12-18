@@ -1,11 +1,14 @@
-import { CLEAR_REPEAT, HELPED, PRESS_GAP, RETRY_GAP, SEND_GAP, WORK } from "./rules";
+import { beatAt, CLEAR_REPEAT, HELPED, JAM, onBeat, RETRY_GAP, SEND_GAP, WORK } from "./rules";
+
+export type Stroke = "hit" | "jam" | "none";
 
 export class TreeJob {
   mine = 0;
   paid = false;
   private others = new Map<number, number>();
   private theirs = 0;
-  private lastPress = -1e9;
+  private lastBeat = -1e9;
+  private jamUntil = -1e9;
   private sendIn = 0;
   private dirty = false;
   private repeatIn = 0;
@@ -24,12 +27,27 @@ export class TreeJob {
     return this.work / WORK;
   }
 
-  press(t: number): boolean {
-    if (this.cleared || t - this.lastPress < PRESS_GAP) return false;
-    this.lastPress = t;
+  jamLeft(t: number): number {
+    return Math.max(0, this.jamUntil - t);
+  }
+
+  press(t: number): Stroke {
+    if (this.cleared || t < this.jamUntil) return "none";
+    const beat = beatAt(t);
+    if (!onBeat(t) || beat === this.lastBeat) {
+      this.jamUntil = t + JAM;
+      return "jam";
+    }
+    this.lastBeat = beat;
     this.mine++;
     this.dirty = true;
-    return true;
+    return "hit";
+  }
+
+  restore(mine: number): void {
+    if (this.mine > 0 || !Number.isFinite(mine) || mine <= 0) return;
+    this.mine = Math.min(WORK, Math.floor(mine));
+    this.dirty = true;
   }
 
   receive(from: number, id: number, theirMine: number): boolean {

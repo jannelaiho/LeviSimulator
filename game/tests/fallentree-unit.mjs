@@ -26,7 +26,7 @@ const glue = await build({
   logLevel: "silent",
 });
 const R = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
-const { TreeJob, WORK, PRESS_GAP, HELPED, trunkDistance, trunkEnds, blockers, fee, REACH, TRUNK } = R;
+const { TreeJob, WORK, STROKE, WINDOW, JAM, bonus, sawPhase, HELPED, trunkDistance, trunkEnds, blockers, fee, REACH, TRUNK } = R;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -34,10 +34,19 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
+const beat = (n) => n * STROKE;
 const j = new TreeJob(600);
-ok(j.press(10), "first press counts");
-ok(!j.press(10 + PRESS_GAP / 2), "a press too soon is ignored");
-ok(j.press(10 + PRESS_GAP + 0.01) && j.work === 2 && j.mine === 2, "a spaced press counts");
+ok(j.press(beat(10)) === "hit", "a press on the beat counts");
+const mash = new TreeJob(1);
+mash.press(beat(4));
+ok(mash.press(beat(4) + 0.02) === "jam", "a second press on the same beat jams the saw");
+ok(mash.jamLeft(beat(4) + 0.02) > 0 && mash.press(beat(5)) === "none", "a jammed saw ignores presses");
+ok(mash.press(beat(4) + 0.02 + JAM + 0.01 + STROKE) !== "none", "the saw frees itself after the jam");
+const early = new TreeJob(2);
+ok(early.press(beat(3) + STROKE / 2) === "jam" && early.mine === 0, "a press between the ends jams and counts nothing");
+const edge = new TreeJob(3);
+ok(edge.press(beat(3) + WINDOW - 0.01) === "hit" && edge.press(beat(4) - WINDOW + 0.01) === "hit", "the window is generous at both sides of a turnaround");
+ok(j.press(beat(11)) === "hit" && j.work === 2 && j.mine === 2, "the next beat counts");
 ok(j.receive(7, 600, 5) && j.work === 7 && j.mine === 2, "a friend's presses add to mine");
 ok(!j.receive(7, 600, 3) && j.work === 7, "a friend's lower count changes nothing");
 ok(j.receive(8, 600, 4) && j.work === 11, "a second friend adds again");
@@ -45,14 +54,29 @@ ok(!j.receive(9, 601, 15) && j.work === 11, "a message for another tree is ignor
 ok(!j.receive(9, 600, Number.NaN), "NaN is ignored");
 ok(j.receive(9, 600, 1e9) && j.work === WORK, "the total is capped at the work needed");
 ok(j.cleared && j.progress === 1, "friends can clear it");
-ok(!j.due(), "two presses are not enough to be thanked");
-ok(!j.press(100), "a cleared tree cannot be sawn");
+ok(!j.due(), "two strokes are not enough to be thanked");
+ok(j.press(beat(50)) === "none", "a cleared tree cannot be sawn");
+
+ok(sawPhase(0) === 0 && Math.abs(sawPhase(STROKE) - 1) < 1e-9 && Math.abs(sawPhase(STROKE * 2)) < 1e-9, "the saw reaches an end exactly on each beat");
+
+const alone = () => {
+  const x = new TreeJob(5);
+  let n = 1;
+  while (!x.cleared) x.press(beat(n++));
+  return n * STROKE;
+};
+ok(alone() > 10 && alone() < 30, "a lone sawyer needs ten to thirty seconds");
+let masher = new TreeJob(6),
+  tm = 0;
+for (; tm < 30; tm += 0.1) masher.press(tm);
+ok(!masher.cleared && masher.mine < 10, "mashing the key gets nowhere");
 
 const race = (n) => {
   const jobs = Array.from({ length: n }, () => new TreeJob(5));
   let t = 0;
+  let b = 1;
   while (!jobs[0].cleared && t < 100) {
-    t += PRESS_GAP + 0.01;
+    t = beat(b++);
     jobs.forEach((x) => x.press(t));
     jobs.forEach((x, i) => {
       const m = x.outgoing(1);
@@ -63,9 +87,15 @@ const race = (n) => {
 };
 ok(race(2) < race(1) && race(4) < race(2), "two players clear it faster than one, four faster than two");
 
+const rs = new TreeJob(10);
+rs.restore(7);
+ok(rs.mine === 7 && rs.outgoing(1) === 7, "a reload restores my strokes and tells the others");
+rs.restore(2);
+ok(rs.mine === 7, "restoring twice changes nothing");
+
 const k = new TreeJob(700);
 let t = 0;
-for (let i = 0; i < HELPED; i++) k.press((t += 1));
+for (let i = 0; i < HELPED; i++) k.press(beat((t += 1)));
 ok(!k.due(), "three presses alone do not clear it");
 k.receive(3, 700, WORK);
 ok(k.due(), "enough presses and the road clear earns the thanks");
@@ -77,9 +107,9 @@ ok(idle.cleared && !idle.due(), "a bystander is not paid");
 
 const m = new TreeJob(800);
 ok(m.outgoing(1) === -1, "nothing to say at first");
-m.press(1);
+m.press(beat(2));
 ok(m.outgoing(0.016) === 1, "a press is reported");
-m.press(2);
+m.press(beat(4));
 ok(m.outgoing(0.1) === -1, "but not again within the gap");
 ok(m.outgoing(1) === 2, "the latest count goes out after it");
 ok(m.outgoing(1) === -1, "and is not sent again at once");
@@ -105,6 +135,7 @@ ok(
   [0, 0.3, 0.99].every((r) => fee(r) >= 25 && fee(r) <= 40),
   "the thanks is a few tens of euros",
 );
+ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a little more, up to a cap");
 
 {
   const G = await import(`data:text/javascript;base64,${Buffer.from(glue.outputFiles[0].text).toString("base64")}`);
@@ -128,7 +159,7 @@ ok(
   ok(rec.fixed.length === 0 && !tree.job, "no tree, no block");
   tree.update(1, h, 610);
   ok(rec.fixed.length === 14 && tree.job.id === 600, "a live tree blocks the road");
-  tree.receive(5, "prog", [600, 20]);
+  tree.receive(5, "prog", [600, 99]);
   ok(rec.fixed.length === 0 && tree.job.cleared, "friends clearing it frees the road");
   tree.update(1, h, 611);
   ok(rec.paid.length === 0, "a bystander is not paid");
@@ -139,15 +170,15 @@ ok(
   b.tree.receive(5, "nope", [600, 20]);
   b.tree.receive(5, "prog", [600]);
   ok(!b.tree.job.cleared, "other ops and short data are ignored");
-  for (let i = 0; i < 3; i++) b.tree.job.press(i);
-  b.tree.receive(5, "prog", [600, 20]);
+  for (let i = 1; i <= 3; i++) b.tree.job.press(beat(i));
+  b.tree.receive(5, "prog", [600, 99]);
   b.tree.update(1, h, 612);
   b.tree.update(1, h, 613);
   ok(b.rec.paid.length === 1, "a helper is paid exactly once");
   const c = mk();
   c.rec.ok = false;
   c.tree.update(1, h, 610);
-  c.tree.job.press(1);
+  c.tree.job.press(beat(1));
   c.tree.update(1, h, 611);
   c.rec.ok = true;
   c.tree.update(1.1, h, 612.1);

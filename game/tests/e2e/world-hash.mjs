@@ -29,7 +29,6 @@ const ANIMATED = [
   /^Mesh:trees-impostor/,
   /^Mesh:xc-kota-fire/,
   /^Points:snowfall/,
-  /^Points:.*plume|^Mesh:.*plume/,
 ];
 const extraRe = opt("ignore", "") ? new RegExp(opt("ignore", "")) : null;
 const isAnimated = (p) => extraRe?.test(p) || ANIMATED.some((r) => r.test(p.split("/").pop().replace(/#\d+$/, "")));

@@ -87,17 +87,13 @@ function nearPiste(w: World, id: string, x: number, z: number, minLen: number): 
   return { pts: downhill(w, best.points), name: best.name };
 }
 
-export function buildPlaces(w: World): Places {
-  const f = w.features;
-  const sq = ((w as { stats?: { square?: Pt } }).stats?.square ?? [VILLAGE_SQUARE[0], VILLAGE_SQUARE[1]]) as Pt;
-  const village = f.spawns.find((s) => s.id === "village") ?? { x: sq[0], z: sq[1] };
-  const front = f.spawns.find((s) => s.id === "frontslope") ?? { x: -1415, z: -1593 };
-  const venue = (re: RegExp, kind?: string) => f.venues.find((v) => re.test(v.name) && (!kind || v.kind === kind)) ?? null;
+type SpawnPt = { x: number; z: number };
+type Slalom = Places["slalom"];
+type Field = Places["field"];
+type Kicker = Places["kicker"];
+type Derby = Places["derby"];
 
-  const tp = nearPiste(w, "piste33513164", front.x, front.z, 400);
-  const torchPath = new Path(tp.pts);
-  const tb = tp.pts[tp.pts.length - 1];
-
+function buildSlalom(w: World, front: SpawnPt): Slalom {
   const sp = nearPiste(w, "piste1378406777", front.x, front.z, 200);
   const sPath = new Path(sp.pts);
   const gates: Gate[] = [];
@@ -114,8 +110,31 @@ export function buildPlaces(w: World): Places {
   const sFin = sp.pts[sp.pts.length - 1];
   sPath.at(sPath.total - 1, o);
   const office: Pt = [sFin[0] + o[2] * 10 - o[3] * 8, sFin[1] + o[3] * 10 + o[2] * 8];
+  return { path: sPath, name: sp.name || "Front Slope", start: sp.pts[0], finish: sFin, office, gates };
+}
 
-  let field = { a: [village.x + 120, village.z] as Pt, b: [village.x + 270, village.z] as Pt, stand: [village.x + 115, village.z + 12] as Pt };
+function fieldCandidateOk(w: World, ax: number, az: number, d: number): { hmin: number; hmax: number } | null {
+  const bx = ax + Math.cos(d) * 150,
+    bz = az + Math.sin(d) * 150;
+  let hmin = Infinity,
+    hmax = -Infinity;
+  for (let i = 0; i <= 10; i++) {
+    const x = ax + ((bx - ax) * i) / 10,
+      z = az + ((bz - az) * i) / 10;
+    for (const lat of [-9, 0, 9]) {
+      const px = x - Math.sin(d) * lat,
+        pz = z + Math.cos(d) * lat;
+      if (!free(w, px, pz, 2) || w.pisteAt(px, pz)) return null;
+    }
+    const h = w.heightAt(x, z);
+    hmin = Math.min(hmin, h);
+    hmax = Math.max(hmax, h);
+  }
+  return { hmin, hmax };
+}
+
+function findField(w: World, village: SpawnPt): Field {
+  let field: Field = { a: [village.x + 120, village.z], b: [village.x + 270, village.z], stand: [village.x + 115, village.z + 12] };
   let bestScore = Infinity;
   for (let r = 160; r <= 700; r += 40)
     for (let k = 0; k < 24; k++) {
@@ -124,32 +143,23 @@ export function buildPlaces(w: World): Places {
         az = village.z + Math.sin(a) * r;
       for (let dk = 0; dk < 4; dk++) {
         const d = (dk / 4) * Math.PI;
-        const bx = ax + Math.cos(d) * 150,
-          bz = az + Math.sin(d) * 150;
-        let ok = true,
-          hmin = Infinity,
-          hmax = -Infinity;
-        for (let i = 0; i <= 10 && ok; i++) {
-          const x = ax + ((bx - ax) * i) / 10,
-            z = az + ((bz - az) * i) / 10;
-          for (const lat of [-9, 0, 9]) {
-            const px = x - Math.sin(d) * lat,
-              pz = z + Math.cos(d) * lat;
-            if (!free(w, px, pz, 2) || w.pisteAt(px, pz)) ok = false;
-          }
-          const h = w.heightAt(x, z);
-          hmin = Math.min(hmin, h);
-          hmax = Math.max(hmax, h);
-        }
-        if (!ok) continue;
-        const score = (hmax - hmin) * 10 + r * 0.01;
+        const h = fieldCandidateOk(w, ax, az, d);
+        if (!h) continue;
+        const score = (h.hmax - h.hmin) * 10 + r * 0.01;
         if (score < bestScore) {
           bestScore = score;
-          field = { a: [ax, az], b: [bx, bz], stand: [ax - Math.sin(d) * 16 - Math.cos(d) * 6, az + Math.cos(d) * 16 - Math.sin(d) * 6] };
+          field = {
+            a: [ax, az],
+            b: [ax + Math.cos(d) * 150, az + Math.sin(d) * 150],
+            stand: [ax - Math.sin(d) * 16 - Math.cos(d) * 6, az + Math.cos(d) * 16 - Math.sin(d) * 6],
+          };
         }
       }
     }
+  return field;
+}
 
+function buildBarRoute(w: World, f: World["features"], sq: Pt): { route: Pt[]; doorOf: Map<Pt, Pt> } {
   const doorOf = new Map<Pt, Pt>();
   const bars = f.venues
     .filter((v) => (v.kind === "bar" || v.kind === "club") && Math.hypot(v.door[0] - sq[0], v.door[1] - sq[1]) < 450)
@@ -171,9 +181,13 @@ export function buildPlaces(w: World): Places {
       cur = next;
     }
   }
+  return { route, doorOf };
+}
 
+function buildBus(f: World["features"], village: SpawnPt): Places["bus"] {
   const drive = busDrive(f.roads, village);
   const bus = new Path(drive.pts);
+  const o = [0, 0, 0, 0];
   let stop = bus.total * 0.6,
     sd = Infinity;
   for (let s = 0; s < bus.total; s += 1) {
@@ -184,18 +198,14 @@ export function buildPlaces(w: World): Places {
       stop = s;
     }
   }
-  const hotels = f.venues.filter((v) => v.kind === "hotel" && Math.hypot(v.door[0] - village.x, v.door[1] - village.z) < 500).map((v) => outside(v, 1.5));
+  return { path: bus, stop, wid: drive.wid };
+}
 
-  const shops = f.venues
-    .filter((v) => (v.kind === "shop" || v.kind === "rental") && Math.hypot(v.door[0] - village.x, v.door[1] - village.z) < 500)
-    .map((v) => outside(v, 1.5));
+function nearVillageDoors(f: World["features"], village: SpawnPt, kinds: string[]): Pt[] {
+  return f.venues.filter((v) => kinds.includes(v.kind) && Math.hypot(v.door[0] - village.x, v.door[1] - village.z) < 500).map((v) => outside(v, 1.5));
+}
 
-  const { santa, sculptures } = squareSpots(
-    sq,
-    (x, z) => !free(w, x, z, 2.6),
-    (x, z) => w.isOnRoad(x, z),
-  );
-
+function buildKicker(w: World, front: SpawnPt): Kicker {
   const kp = nearPiste(w, "piste1378406771", front.x, front.z, 250);
   const kPath = new Path(kp.pts);
   const grade = (s0: number, s1: number) => {
@@ -227,7 +237,7 @@ export function buildPlaces(w: World): Places {
   const kl = kPath.at(kS);
   const [kux, kuz] = approach(kS);
   const kLand = kPath.at(Math.min(kPath.total, kS + 30));
-  const kicker = {
+  return {
     path: kPath,
     name: kp.name || "the Fun Park",
     s: kS,
@@ -237,8 +247,38 @@ export function buildPlaces(w: World): Places {
     table: [kLand[0] - kLand[3] * 16, kLand[1] + kLand[2] * 16] as Pt,
     land: [kLand[0], kLand[1]] as Pt,
   };
+}
 
-  let derby: Places["derby"] | null = null;
+type IceLake = ReturnType<typeof iceField>["lakes"][number];
+
+function lakeLoopFor(L: IceLake, cx: number, cz: number, wide: boolean, shrink: number): Pt[] | "stop" | null {
+  let ra = ((wide ? L.maxX - L.minX : L.maxZ - L.minZ) / 2 - 16) * shrink,
+    rb = ((wide ? L.maxZ - L.minZ : L.maxX - L.minX) / 2 - 12) * shrink;
+  ra = Math.min(ra, 70);
+  rb = Math.min(rb, 35);
+  if (ra < 20 || rb < 9) return "stop";
+  const pts: Pt[] = [];
+  const N = 28;
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const u = Math.cos(a) * ra,
+      v = Math.sin(a) * rb;
+    const x = cx + (wide ? u : v),
+      z = cz + (wide ? v : u);
+    for (const lat of [-6, 0, 6]) {
+      const nx = Math.cos(a) / ra,
+        nz = Math.sin(a) / rb,
+        nl = Math.hypot(nx, nz) || 1;
+      const qx = x + ((wide ? nx : nz) / nl) * lat,
+        qz = z + ((wide ? nz : nx) / nl) * lat;
+      if (!pointInPoly(qx, qz, L.lake.outline) || shoreDist(qx, qz, L.lake.outline).d < 4 || thicknessAt(L, qx, qz).t < 20) return null;
+    }
+    pts.push([x, z]);
+  }
+  return pts;
+}
+
+function lakeDerby(f: World["features"], village: SpawnPt): Derby | null {
   const lakes = iceField(f)
     .lakes.filter((L) => L.lake.kind !== "river" && L.lake.area > 4000)
     .sort(
@@ -246,38 +286,16 @@ export function buildPlaces(w: World): Places {
         Math.hypot((a.minX + a.maxX) / 2 - village.x, (a.minZ + a.maxZ) / 2 - village.z) -
         Math.hypot((b.minX + b.maxX) / 2 - village.x, (b.minZ + b.maxZ) / 2 - village.z),
     );
+  let derby: Derby | null = null;
   for (const L of lakes.slice(0, 4)) {
     if (derby) break;
     const cx = (L.minX + L.maxX) / 2,
       cz = (L.minZ + L.maxZ) / 2;
     const wide = L.maxX - L.minX >= L.maxZ - L.minZ;
     for (let k = 0; k < 8 && !derby; k++) {
-      const shrink = 1 - k * 0.07;
-      let ra = ((wide ? L.maxX - L.minX : L.maxZ - L.minZ) / 2 - 16) * shrink,
-        rb = ((wide ? L.maxZ - L.minZ : L.maxX - L.minX) / 2 - 12) * shrink;
-      ra = Math.min(ra, 70);
-      rb = Math.min(rb, 35);
-      if (ra < 20 || rb < 9) break;
-      const pts: Pt[] = [];
-      let ok = true;
-      const N = 28;
-      for (let i = 0; i <= N && ok; i++) {
-        const a = (i / N) * Math.PI * 2;
-        const u = Math.cos(a) * ra,
-          v = Math.sin(a) * rb;
-        const x = cx + (wide ? u : v),
-          z = cz + (wide ? v : u);
-        for (const lat of [-6, 0, 6]) {
-          const nx = Math.cos(a) / ra,
-            nz = Math.sin(a) / rb,
-            nl = Math.hypot(nx, nz) || 1;
-          const qx = x + ((wide ? nx : nz) / nl) * lat,
-            qz = z + ((wide ? nz : nx) / nl) * lat;
-          if (!pointInPoly(qx, qz, L.lake.outline) || shoreDist(qx, qz, L.lake.outline).d < 4 || thicknessAt(L, qx, qz).t < 20) ok = false;
-        }
-        pts.push([x, z]);
-      }
-      if (!ok) continue;
+      const pts = lakeLoopFor(L, cx, cz, wide, 1 - k * 0.07);
+      if (pts === "stop") break;
+      if (!pts) continue;
       const loop = new Path(pts);
       const st = loop.at(0);
       const ox = st[0] - cx,
@@ -294,22 +312,49 @@ export function buildPlaces(w: World): Places {
       };
     }
   }
-  if (!derby) {
-    const [ax, az] = field.a,
-      [bx, bz] = field.b;
-    const mx = (ax + bx) / 2,
-      mz = (az + bz) / 2,
-      ux = (bx - ax) / 150,
-      uz = (bz - az) / 150;
-    const pts: Pt[] = [];
-    for (let i = 0; i <= 28; i++) {
-      const a = (i / 28) * Math.PI * 2;
-      pts.push([mx + ux * Math.cos(a) * 60 - uz * Math.sin(a) * 14, mz + uz * Math.cos(a) * 60 + ux * Math.sin(a) * 14]);
-    }
-    const loop = new Path(pts);
-    const st = loop.at(0);
-    derby = { name: "the reindeer field", loop, tent: [st[0] + ux * 9, st[1] + uz * 9], start: [st[0], st[1]], dir: [st[2], st[3]], lake: false };
+  return derby;
+}
+
+function fieldDerby(field: Field): Derby {
+  const [ax, az] = field.a,
+    [bx, bz] = field.b;
+  const mx = (ax + bx) / 2,
+    mz = (az + bz) / 2,
+    ux = (bx - ax) / 150,
+    uz = (bz - az) / 150;
+  const pts: Pt[] = [];
+  for (let i = 0; i <= 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
+    pts.push([mx + ux * Math.cos(a) * 60 - uz * Math.sin(a) * 14, mz + uz * Math.cos(a) * 60 + ux * Math.sin(a) * 14]);
   }
+  const loop = new Path(pts);
+  const st = loop.at(0);
+  return { name: "the reindeer field", loop, tent: [st[0] + ux * 9, st[1] + uz * 9], start: [st[0], st[1]], dir: [st[2], st[3]], lake: false };
+}
+
+export function buildPlaces(w: World): Places {
+  const f = w.features;
+  const sq = ((w as { stats?: { square?: Pt } }).stats?.square ?? [VILLAGE_SQUARE[0], VILLAGE_SQUARE[1]]) as Pt;
+  const village = f.spawns.find((s) => s.id === "village") ?? { x: sq[0], z: sq[1] };
+  const front = f.spawns.find((s) => s.id === "frontslope") ?? { x: -1415, z: -1593 };
+  const venue = (re: RegExp, kind?: string) => f.venues.find((v) => re.test(v.name) && (!kind || v.kind === kind)) ?? null;
+
+  const tp = nearPiste(w, "piste33513164", front.x, front.z, 400);
+  const torchPath = new Path(tp.pts);
+  const tb = tp.pts[tp.pts.length - 1];
+  const slalom = buildSlalom(w, front);
+  const field = findField(w, village);
+  const { route, doorOf } = buildBarRoute(w, f, sq);
+  const bus = buildBus(f, village);
+  const hotels = nearVillageDoors(f, village, ["hotel"]);
+  const shops = nearVillageDoors(f, village, ["shop", "rental"]);
+  const { santa, sculptures } = squareSpots(
+    sq,
+    (x, z) => !free(w, x, z, 2.6),
+    (x, z) => w.isOnRoad(x, z),
+  );
+  const kicker = buildKicker(w, front);
+  const derby = lakeDerby(f, village) ?? fieldDerby(field);
 
   const kBar = f.venues
     .filter((v) => v.kind === "bar")
@@ -320,7 +365,7 @@ export function buildPlaces(w: World): Places {
   return {
     square: sq,
     torch: { path: torchPath, name: tp.name || "Front Slope", base: tb },
-    slalom: { path: sPath, name: sp.name || "Front Slope", start: sp.pts[0], finish: sFin, office, gates },
+    slalom,
     field,
     foam: apresVenue(f),
     arena: venue(/Areena/i) ?? null,
@@ -334,7 +379,7 @@ export function buildPlaces(w: World): Places {
       );
       return walk;
     },
-    bus: { path: bus, stop, wid: drive.wid },
+    bus,
     hotels: hotels.length ? hotels : [[village.x, village.z]],
     shops: shops.length ? shops : [[village.x, village.z]],
     santa,

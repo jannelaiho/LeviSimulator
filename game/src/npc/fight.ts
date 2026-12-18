@@ -91,6 +91,7 @@ export class Brawl {
   playerSwing: { id: number; move: MoveId; t: number; hitAt: number } | null = null;
   playerGuard = false;
   private engaged = 0;
+  private readonly mvec = { x: 0, z: 0 };
 
   get active(): number {
     return this.list.length;
@@ -463,285 +464,318 @@ export class Brawl {
       const d = Math.hypot(dx, dz) || 1e-3;
       const toYaw = Math.atan2(-dx, -dz);
       const airborne = f.mode === "air" && ((f.hy ?? 0) > 0.001 || (f.vy ?? 0) > 0);
-      if (f.mode === "air" || f.mode === "down") {
-        if (!airborne) {
-          let v = Math.hypot(f.vx, f.vz);
-          if (v > 0.25 && f.t > GET_UP) {
-            world.normalAt(b.x, b.z, NRM);
-            if (Number.isFinite(NRM.x + NRM.z) && NRM.y > 0.5) {
-              f.vx += G * NRM.x * NRM.y * dt;
-              f.vz += G * NRM.z * NRM.y * dt;
-              v = Math.hypot(f.vx, f.vz);
-            }
-          }
-          if (v > 1e-4) {
-            const nv = Math.max(0, v - (f.mode === "air" ? 5.5 + 0.04 * v * v : 5) * dt);
-            f.vx *= nv / v;
-            f.vz *= nv / v;
+      this.damp(c, b, f, airborne, dt);
+      this.mvec.x = f.vx * dt;
+      this.mvec.z = f.vz * dt;
+      this.stepMode(c, b, f, dx, dz, d, toYaw, airborne, dt);
+      this.moveFighter(c, b, f, this.mvec.x, this.mvec.z, dt);
+      if (b.fight === null) this.list.splice(i, 1);
+    }
+  }
+
+  private damp(c: FightCtx, b: Body, f: FightState, airborne: boolean, dt: number): void {
+    const world = c.world;
+    if (f.mode === "air" || f.mode === "down") {
+      if (!airborne) {
+        let v = Math.hypot(f.vx, f.vz);
+        if (v > 0.25 && f.t > GET_UP) {
+          world.normalAt(b.x, b.z, NRM);
+          if (Number.isFinite(NRM.x + NRM.z) && NRM.y > 0.5) {
+            f.vx += G * NRM.x * NRM.y * dt;
+            f.vz += G * NRM.z * NRM.y * dt;
+            v = Math.hypot(f.vx, f.vz);
           }
         }
-      } else if (f.mode === "stagger") {
-        const v = Math.hypot(f.vx, f.vz);
         if (v > 1e-4) {
-          const nv = Math.max(0, v * Math.exp(-3 * dt) - 2 * dt);
+          const nv = Math.max(0, v - (f.mode === "air" ? 5.5 + 0.04 * v * v : 5) * dt);
           f.vx *= nv / v;
           f.vz *= nv / v;
         }
-      } else if (f.mode !== "angry") {
-        const k = Math.exp(-5 * dt);
-        f.vx *= k;
-        f.vz *= k;
       }
-      if (!Number.isFinite(f.vx + f.vz)) f.vx = f.vz = 0;
-      let mx = f.vx * dt,
-        mz = f.vz * dt;
-      switch (f.mode) {
-        case "air": {
-          if (airborne) {
-            f.vy = (f.vy ?? 0) - G * dt;
-            f.hy = (f.hy ?? 0) + f.vy * dt;
-          }
-          if ((f.hy ?? 0) <= 0 && (f.vy ?? 0) < 0) {
-            const vy = f.vy ?? 0;
-            f.hy = 0;
-            f.vy = vy < -4 ? -vy * 0.12 : 0;
-            if (!f.landed) {
-              f.landed = true;
-              this.onLand?.(b, true);
-            }
-          }
-          const v = Math.hypot(f.vx, f.vz);
-          if (!airborne && v > 0.5) b.yaw = lieYawOf(f);
-          if ((!airborne && v < 0.3) || f.age > 12) {
-            f.mode = "down";
-            f.vx = f.vz = 0;
-            f.hy = 0;
-            f.t = Math.max(f.t, 1.8) + GET_UP;
-            if (!f.landed) this.onLand?.(b, true);
-            if (b.kind !== "deer") {
-              if (this.rng.chance(0.6)) this.say(c, b, this.rng.pick(DOWN));
-            } else f.t = Math.min(f.t, 1.2);
-          }
-          break;
-        }
-        case "stagger":
-          if (f.t <= 0) {
-            if (!f.after) {
-              b.fight = null;
-              break;
-            }
-            f.mode = f.after;
-            f.t = f.mode === "flee" ? 6 : f.mode === "charge" ? 6 : 18;
-            f.swing = -0.4;
-          }
-          break;
-        case "down":
-          if (f.t <= 0) {
-            if (!f.after) {
-              b.fight = null;
-              break;
-            }
-            f.hp = b.kind === "bouncer" ? 4 : 2;
-            f.mode = f.after === "angry" && this.rng.chance(0.6) ? "angry" : "flee";
-            f.t = f.mode === "flee" ? 6 : 12;
-            if (this.rng.chance(0.5)) this.say(c, b, this.rng.pick(GETUP));
-          }
-          break;
-        case "flee": {
-          const sp = b.kind === "deer" ? 6 : 4.2;
-          mx -= (dx / d) * sp * dt;
-          mz -= (dz / d) * sp * dt;
-          b.yaw += angDiff(b.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6);
-          if (f.t <= 0 || d > 30) b.fight = null;
-          break;
-        }
-        case "charge": {
-          b.yaw += angDiff(b.yaw, toYaw) * Math.min(1, dt * 5);
-          if (d > 1.3) {
-            mx += (dx / d) * 7 * dt;
-            mz += (dz / d) * 7 * dt;
-          } else if (!this.playerDown) {
-            this.onPlayerHit?.({ strength: 3, dx: dx / d, dz: dz / d, by: "deer", text: "The reindeer headbutts you into the snow. It does not look sorry." });
-            f.mode = "flee";
-            f.t = 5;
-          }
-          if (f.t <= 0) b.fight = null;
-          break;
-        }
-        case "angry": {
-          b.yaw += angDiff(b.yaw, toYaw) * Math.min(1, dt * 8);
-          const sk = skillOf(b);
-          const law = b.kind === "bouncer" || b.kind === "patrol";
-          this.engaged = takeTurn(f, law, this.engaged, dt, this.rng);
-          if (this.playerDown || c.pmode === "inside" || c.pmode === "drive") {
-            if (f.t > 3) f.t = 3;
-            const brake = Math.exp(-14 * dt);
-            f.vx *= brake;
-            f.vz *= brake;
-            mx = f.vx * dt;
-            mz = f.vz * dt;
-          } else if (!f.engaged && f.swing <= 0) {
-            if (f.circle === undefined || this.rng.chance(dt * 0.25)) f.circle = this.rng.chance(0.5) ? 1 : -1;
-            const sp = (3 - (b.drunk ?? 0)) / 3;
-            waitVelocity(dx, dz, d, f.circle, WAIT);
-            const follow = 1 - Math.exp(-6 * dt);
-            f.vx += (WAIT.x * sp - f.vx) * follow;
-            f.vz += (WAIT.z * sp - f.vz) * follow;
-            mx = f.vx * dt;
-            mz = f.vz * dt;
-          } else if (d > 1.05) {
-            const sp = b.kind === "bouncer" ? 3.4 : b.kind === "patrol" ? 4 : 3 - (b.drunk ?? 0);
-            const follow = 1 - Math.exp(-10 * dt);
-            f.vx += ((dx / d) * sp - f.vx) * follow;
-            f.vz += ((dz / d) * sp - f.vz) * follow;
-            mx = f.vx * dt;
-            mz = f.vz * dt;
-          } else {
-            const brake = Math.exp(-14 * dt);
-            f.vx *= brake;
-            f.vz *= brake;
-            mx = f.vx * dt;
-            mz = f.vz * dt;
-          }
-          const ps = this.playerSwing;
-          if (ps && ps.id !== f.seenSwing && d < 2.4 && f.swing <= 0) {
-            f.seenSwing = ps.id;
-            if (this.rng.chance(sk.guard)) f.guard = 0.75;
-          }
-          if (f.guard) f.guard = Math.max(0, f.guard - dt);
-          if (f.nmove && f.mt !== undefined) {
-            f.mt += dt;
-            if (f.swing <= 0 && f.mt > MOVES[f.nmove].dur * sk.slow) f.nmove = null;
-          }
-          if (f.swing < 0) f.swing = Math.min(0, f.swing + dt);
-          else if (f.swing > 0) {
-            f.swing -= dt;
-            if (f.swing <= 0) {
-              f.swing = -(0.9 + this.rng.next() * 0.9) * sk.slow;
-              this.engaged = swingDone(f, law, this.engaged, this.rng);
-              const mv = f.nmove ?? "cross";
-              const md = MOVES[mv];
-              const by = b.kind === "bouncer" ? "bouncer" : b.kind === "patrol" ? "patrol" : "person";
-              const hitReach = mv === "pushkick" ? 1.75 : mv === "lowkick" ? 1.5 : mv === "haymaker" ? 1.45 : 1.35;
-              if (
-                d < hitReach &&
-                !this.playerDown &&
-                c.pmode !== "inside" &&
-                this.clearLine(c, b.x, b.z, c.px, c.pz, b) &&
-                (by !== "person" || !this.rng.chance(sk.miss))
-              ) {
-                const strength = by === "bouncer" ? 3 : by === "patrol" ? 2 : md.strength;
-                const zone: Zone = mv === "lowkick" ? "leg" : mv === "pushkick" || mv === "shove" ? "body" : this.rng.chance(0.75) ? "head" : "body";
-                this.onPlayerHit?.({
-                  strength,
-                  dx: dx / d,
-                  dz: dz / d,
-                  by,
-                  text:
-                    by === "bouncer"
-                      ? "The bouncer lifts you like a sack of potatoes and throws you into a snowbank."
-                      : by === "patrol"
-                        ? "Ski patrol tackles you. Textbook technique, honestly."
-                        : "",
-                  zone,
-                  side: md.limb === "handL" ? -1 : md.limb === "handR" ? 1 : 0,
-                  move: mv,
-                  breaksGuard: md.breaksGuard || by !== "person",
-                });
-                if (by === "bouncer") {
-                  f.mode = "flee";
-                  f.t = 0.01;
-                }
-              } else if (by === "person" && (mv === "haymaker" || isKick(mv)) && this.rng.chance((b.drunk ?? 0) * 0.6)) {
-                this.knockDown(c, b, (dx / d) * 1.2, (dz / d) * 1.2, 1.2 + this.rng.next() * 1.5);
-                f.after = "angry";
-                if (this.rng.chance(0.6)) this.say(c, b, this.rng.pick(["Whoa—", "…I meant to do that.", "Perkele…"]));
-                break;
-              }
-            }
-          } else if (f.engaged && d < 1.6 && !this.playerDown && !(f.guard && f.guard > 0.3)) {
-            let mv: MoveId;
-            if (b.kind === "bouncer" || b.kind === "patrol") mv = "shove";
-            else {
-              const kickP = sk.kick + (this.playerGuard ? 0.25 : 0);
-              const r = this.rng.next();
-              mv =
-                r < kickP
-                  ? d > 1.2
-                    ? "pushkick"
-                    : "lowkick"
-                  : r < kickP + 0.12 + (this.playerGuard ? 0.15 : 0)
-                    ? "haymaker"
-                    : this.rng.chance(0.5)
-                      ? "jab"
-                      : "cross";
-            }
-            f.nmove = mv;
-            f.mt = 0;
-            f.swing = Math.max(0.3, MOVES[mv].hitAt * sk.slow * (mv === "jab" || mv === "cross" ? 1.8 : 1.15));
-            f.mt = -(f.swing - MOVES[mv].hitAt * sk.slow);
-            this.stats.npcSwings++;
-            if (isKick(mv)) this.stats.npcKicks++;
-          }
-          if (f.t <= 0 || d > 28 || f.age > 40) b.fight = null;
-          break;
-        }
+    } else if (f.mode === "stagger") {
+      const v = Math.hypot(f.vx, f.vz);
+      if (v > 1e-4) {
+        const nv = Math.max(0, v * Math.exp(-3 * dt) - 2 * dt);
+        f.vx *= nv / v;
+        f.vz *= nv / v;
       }
-      if (!Number.isFinite(mx + mz)) mx = mz = 0;
-      const ox = b.x,
-        oz = b.z;
-      if ((mx || mz) && dt > 0 && (f.mode === "flee" || f.mode === "angry" || f.mode === "charge")) {
-        slideMove(wallsOf(c.world), b, mx, mz, Math.max(0.3, b.r), b as WallMem, dt);
-        mx = b.x - ox;
-        mz = b.z - oz;
-        b.x = ox;
-        b.z = oz;
-      }
-      if (mx || mz) {
-        const lying = f.mode === "down" || f.mode === "air";
-        const rad = Math.max(0.3, b.r) * (lying ? 1.2 : 1);
-        const tx = b.x + mx,
-          tz = b.z + mz;
-        AIR.set(tx, 0, tz);
-        if (c.world.collide(AIR, rad) && Number.isFinite(AIR.x + AIR.z)) {
-          let nx = AIR.x - tx,
-            nz = AIR.z - tz;
-          const nl = Math.hypot(nx, nz);
-          if (nl > 1e-5 && b.fight) {
-            nx /= nl;
-            nz /= nl;
-            this.wallHit(c, b, nx, nz);
-          }
-        }
-        if (Number.isFinite(AIR.x) && Number.isFinite(AIR.z)) {
-          b.x = AIR.x;
-          b.z = AIR.z;
-        }
-      }
-      if (b.fight && (b.fight.mode === "flee" || b.fight.mode === "angry") && dt > 0) {
-        const sc = (b as { look?: { scale?: number } }).look?.scale ?? 1;
-        const moved = Math.hypot(b.x - ox, b.z - oz) / sc;
-        const ff = b.fight;
-        const v = Number.isFinite(moved) ? moved / dt : 0;
-        ff.wsp = (ff.wsp ?? v) + (v - (ff.wsp ?? v)) * Math.min(1, dt * 10);
-        ff.wph = ((ff.wph ?? 0) + stridePhase(Number.isFinite(moved) ? moved : 0, Math.max(0.3, ff.wsp))) % (Math.PI * 200);
-      }
-      if (b.fight && b.kind !== "deer") this.bodyContacts(c, b, b.fight);
-      if (b.fight) {
-        if (b.fight.hitT !== undefined) b.fight.hitT += dt;
-        if (b.kind !== "deer" && "venueNear" in c.world) this.knockProps(c, b, b.fight);
-      }
-      if (
-        b.fight &&
-        b.kind !== "deer" &&
-        wallsOf(c.world).pushOut(b.x, b.z, Math.max(0.3, b.r) * (b.fight.mode === "down" || b.fight.mode === "air" ? 1.2 : 1))
-      ) {
-        b.x = WALL.x;
-        b.z = WALL.z;
-      }
-      b.y = c.world.heightAt(b.x, b.z) + (b.fight?.mode === "air" ? (b.fight.hy ?? 0) : 0);
-      if (b.fight === null) this.list.splice(i, 1);
+    } else if (f.mode !== "angry") {
+      const k = Math.exp(-5 * dt);
+      f.vx *= k;
+      f.vz *= k;
     }
+    if (!Number.isFinite(f.vx + f.vz)) f.vx = f.vz = 0;
+  }
+
+  private moveFighter(c: FightCtx, b: Body, f: FightState, mx: number, mz: number, dt: number): void {
+    if (!Number.isFinite(mx + mz)) mx = mz = 0;
+    const ox = b.x,
+      oz = b.z;
+    if ((mx || mz) && dt > 0 && (f.mode === "flee" || f.mode === "angry" || f.mode === "charge")) {
+      slideMove(wallsOf(c.world), b, mx, mz, Math.max(0.3, b.r), b as WallMem, dt);
+      mx = b.x - ox;
+      mz = b.z - oz;
+      b.x = ox;
+      b.z = oz;
+    }
+    if (mx || mz) {
+      const lying = f.mode === "down" || f.mode === "air";
+      const rad = Math.max(0.3, b.r) * (lying ? 1.2 : 1);
+      const tx = b.x + mx,
+        tz = b.z + mz;
+      AIR.set(tx, 0, tz);
+      if (c.world.collide(AIR, rad) && Number.isFinite(AIR.x + AIR.z)) {
+        let nx = AIR.x - tx,
+          nz = AIR.z - tz;
+        const nl = Math.hypot(nx, nz);
+        if (nl > 1e-5 && b.fight) {
+          nx /= nl;
+          nz /= nl;
+          this.wallHit(c, b, nx, nz);
+        }
+      }
+      if (Number.isFinite(AIR.x) && Number.isFinite(AIR.z)) {
+        b.x = AIR.x;
+        b.z = AIR.z;
+      }
+    }
+    if (b.fight && (b.fight.mode === "flee" || b.fight.mode === "angry") && dt > 0) {
+      const sc = (b as { look?: { scale?: number } }).look?.scale ?? 1;
+      const moved = Math.hypot(b.x - ox, b.z - oz) / sc;
+      const ff = b.fight;
+      const v = Number.isFinite(moved) ? moved / dt : 0;
+      ff.wsp = (ff.wsp ?? v) + (v - (ff.wsp ?? v)) * Math.min(1, dt * 10);
+      ff.wph = ((ff.wph ?? 0) + stridePhase(Number.isFinite(moved) ? moved : 0, Math.max(0.3, ff.wsp))) % (Math.PI * 200);
+    }
+    if (b.fight && b.kind !== "deer") this.bodyContacts(c, b, b.fight);
+    if (b.fight) {
+      if (b.fight.hitT !== undefined) b.fight.hitT += dt;
+      if (b.kind !== "deer" && "venueNear" in c.world) this.knockProps(c, b, b.fight);
+    }
+    if (
+      b.fight &&
+      b.kind !== "deer" &&
+      wallsOf(c.world).pushOut(b.x, b.z, Math.max(0.3, b.r) * (b.fight.mode === "down" || b.fight.mode === "air" ? 1.2 : 1))
+    ) {
+      b.x = WALL.x;
+      b.z = WALL.z;
+    }
+    b.y = c.world.heightAt(b.x, b.z) + (b.fight?.mode === "air" ? (b.fight.hy ?? 0) : 0);
+  }
+
+  private stepMode(c: FightCtx, b: Body, f: FightState, dx: number, dz: number, d: number, toYaw: number, airborne: boolean, dt: number): void {
+    switch (f.mode) {
+      case "air":
+        this.stepAir(c, b, f, airborne, dt);
+        break;
+      case "stagger":
+        this.stepStagger(b, f);
+        break;
+      case "down":
+        this.stepDown(c, b, f);
+        break;
+      case "flee":
+        this.stepFlee(b, f, dx, dz, d, dt);
+        break;
+      case "charge":
+        this.stepCharge(b, f, dx, dz, d, toYaw, dt);
+        break;
+      case "angry":
+        this.stepAngry(c, b, f, dx, dz, d, toYaw, dt);
+        break;
+    }
+  }
+
+  private stepAir(c: FightCtx, b: Body, f: FightState, airborne: boolean, dt: number): void {
+    if (airborne) {
+      f.vy = (f.vy ?? 0) - G * dt;
+      f.hy = (f.hy ?? 0) + f.vy * dt;
+    }
+    if ((f.hy ?? 0) <= 0 && (f.vy ?? 0) < 0) {
+      const vy = f.vy ?? 0;
+      f.hy = 0;
+      f.vy = vy < -4 ? -vy * 0.12 : 0;
+      if (!f.landed) {
+        f.landed = true;
+        this.onLand?.(b, true);
+      }
+    }
+    const v = Math.hypot(f.vx, f.vz);
+    if (!airborne && v > 0.5) b.yaw = lieYawOf(f);
+    if ((!airborne && v < 0.3) || f.age > 12) {
+      f.mode = "down";
+      f.vx = f.vz = 0;
+      f.hy = 0;
+      f.t = Math.max(f.t, 1.8) + GET_UP;
+      if (!f.landed) this.onLand?.(b, true);
+      if (b.kind !== "deer") {
+        if (this.rng.chance(0.6)) this.say(c, b, this.rng.pick(DOWN));
+      } else f.t = Math.min(f.t, 1.2);
+    }
+  }
+
+  private stepStagger(b: Body, f: FightState): void {
+    if (f.t <= 0) {
+      if (!f.after) {
+        b.fight = null;
+        return;
+      }
+      f.mode = f.after;
+      f.t = f.mode === "flee" ? 6 : f.mode === "charge" ? 6 : 18;
+      f.swing = -0.4;
+    }
+  }
+
+  private stepDown(c: FightCtx, b: Body, f: FightState): void {
+    if (f.t <= 0) {
+      if (!f.after) {
+        b.fight = null;
+        return;
+      }
+      f.hp = b.kind === "bouncer" ? 4 : 2;
+      f.mode = f.after === "angry" && this.rng.chance(0.6) ? "angry" : "flee";
+      f.t = f.mode === "flee" ? 6 : 12;
+      if (this.rng.chance(0.5)) this.say(c, b, this.rng.pick(GETUP));
+    }
+  }
+
+  private stepFlee(b: Body, f: FightState, dx: number, dz: number, d: number, dt: number): void {
+    const sp = b.kind === "deer" ? 6 : 4.2;
+    this.mvec.x -= (dx / d) * sp * dt;
+    this.mvec.z -= (dz / d) * sp * dt;
+    b.yaw += angDiff(b.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6);
+    if (f.t <= 0 || d > 30) b.fight = null;
+  }
+
+  private stepCharge(b: Body, f: FightState, dx: number, dz: number, d: number, toYaw: number, dt: number): void {
+    b.yaw += angDiff(b.yaw, toYaw) * Math.min(1, dt * 5);
+    if (d > 1.3) {
+      this.mvec.x += (dx / d) * 7 * dt;
+      this.mvec.z += (dz / d) * 7 * dt;
+    } else if (!this.playerDown) {
+      this.onPlayerHit?.({ strength: 3, dx: dx / d, dz: dz / d, by: "deer", text: "The reindeer headbutts you into the snow. It does not look sorry." });
+      f.mode = "flee";
+      f.t = 5;
+    }
+    if (f.t <= 0) b.fight = null;
+  }
+
+  private stepAngry(c: FightCtx, b: Body, f: FightState, dx: number, dz: number, d: number, toYaw: number, dt: number): void {
+    b.yaw += angDiff(b.yaw, toYaw) * Math.min(1, dt * 8);
+    const sk = skillOf(b);
+    const law = b.kind === "bouncer" || b.kind === "patrol";
+    this.engaged = takeTurn(f, law, this.engaged, dt, this.rng);
+    if (this.playerDown || c.pmode === "inside" || c.pmode === "drive") {
+      if (f.t > 3) f.t = 3;
+      const brake = Math.exp(-14 * dt);
+      f.vx *= brake;
+      f.vz *= brake;
+      this.mvec.x = f.vx * dt;
+      this.mvec.z = f.vz * dt;
+    } else if (!f.engaged && f.swing <= 0) {
+      if (f.circle === undefined || this.rng.chance(dt * 0.25)) f.circle = this.rng.chance(0.5) ? 1 : -1;
+      const sp = (3 - (b.drunk ?? 0)) / 3;
+      waitVelocity(dx, dz, d, f.circle, WAIT);
+      const follow = 1 - Math.exp(-6 * dt);
+      f.vx += (WAIT.x * sp - f.vx) * follow;
+      f.vz += (WAIT.z * sp - f.vz) * follow;
+      this.mvec.x = f.vx * dt;
+      this.mvec.z = f.vz * dt;
+    } else if (d > 1.05) {
+      const sp = b.kind === "bouncer" ? 3.4 : b.kind === "patrol" ? 4 : 3 - (b.drunk ?? 0);
+      const follow = 1 - Math.exp(-10 * dt);
+      f.vx += ((dx / d) * sp - f.vx) * follow;
+      f.vz += ((dz / d) * sp - f.vz) * follow;
+      this.mvec.x = f.vx * dt;
+      this.mvec.z = f.vz * dt;
+    } else {
+      const brake = Math.exp(-14 * dt);
+      f.vx *= brake;
+      f.vz *= brake;
+      this.mvec.x = f.vx * dt;
+      this.mvec.z = f.vz * dt;
+    }
+    const ps = this.playerSwing;
+    if (ps && ps.id !== f.seenSwing && d < 2.4 && f.swing <= 0) {
+      f.seenSwing = ps.id;
+      if (this.rng.chance(sk.guard)) f.guard = 0.75;
+    }
+    if (f.guard) f.guard = Math.max(0, f.guard - dt);
+    if (f.nmove && f.mt !== undefined) {
+      f.mt += dt;
+      if (f.swing <= 0 && f.mt > MOVES[f.nmove].dur * sk.slow) f.nmove = null;
+    }
+    if (f.swing < 0) f.swing = Math.min(0, f.swing + dt);
+    else if (f.swing > 0) {
+      f.swing -= dt;
+      if (f.swing <= 0) {
+        f.swing = -(0.9 + this.rng.next() * 0.9) * sk.slow;
+        this.engaged = swingDone(f, law, this.engaged, this.rng);
+        const mv = f.nmove ?? "cross";
+        const md = MOVES[mv];
+        const by = b.kind === "bouncer" ? "bouncer" : b.kind === "patrol" ? "patrol" : "person";
+        const hitReach = mv === "pushkick" ? 1.75 : mv === "lowkick" ? 1.5 : mv === "haymaker" ? 1.45 : 1.35;
+        if (
+          d < hitReach &&
+          !this.playerDown &&
+          c.pmode !== "inside" &&
+          this.clearLine(c, b.x, b.z, c.px, c.pz, b) &&
+          (by !== "person" || !this.rng.chance(sk.miss))
+        ) {
+          const strength = by === "bouncer" ? 3 : by === "patrol" ? 2 : md.strength;
+          const zone: Zone = mv === "lowkick" ? "leg" : mv === "pushkick" || mv === "shove" ? "body" : this.rng.chance(0.75) ? "head" : "body";
+          this.onPlayerHit?.({
+            strength,
+            dx: dx / d,
+            dz: dz / d,
+            by,
+            text:
+              by === "bouncer"
+                ? "The bouncer lifts you like a sack of potatoes and throws you into a snowbank."
+                : by === "patrol"
+                  ? "Ski patrol tackles you. Textbook technique, honestly."
+                  : "",
+            zone,
+            side: md.limb === "handL" ? -1 : md.limb === "handR" ? 1 : 0,
+            move: mv,
+            breaksGuard: md.breaksGuard || by !== "person",
+          });
+          if (by === "bouncer") {
+            f.mode = "flee";
+            f.t = 0.01;
+          }
+        } else if (by === "person" && (mv === "haymaker" || isKick(mv)) && this.rng.chance((b.drunk ?? 0) * 0.6)) {
+          this.knockDown(c, b, (dx / d) * 1.2, (dz / d) * 1.2, 1.2 + this.rng.next() * 1.5);
+          f.after = "angry";
+          if (this.rng.chance(0.6)) this.say(c, b, this.rng.pick(["Whoa—", "…I meant to do that.", "Perkele…"]));
+          return;
+        }
+      }
+    } else if (f.engaged && d < 1.6 && !this.playerDown && !(f.guard && f.guard > 0.3)) {
+      let mv: MoveId;
+      if (b.kind === "bouncer" || b.kind === "patrol") mv = "shove";
+      else {
+        const kickP = sk.kick + (this.playerGuard ? 0.25 : 0);
+        const r = this.rng.next();
+        mv =
+          r < kickP
+            ? d > 1.2
+              ? "pushkick"
+              : "lowkick"
+            : r < kickP + 0.12 + (this.playerGuard ? 0.15 : 0)
+              ? "haymaker"
+              : this.rng.chance(0.5)
+                ? "jab"
+                : "cross";
+      }
+      f.nmove = mv;
+      f.mt = 0;
+      f.swing = Math.max(0.3, MOVES[mv].hitAt * sk.slow * (mv === "jab" || mv === "cross" ? 1.8 : 1.15));
+      f.mt = -(f.swing - MOVES[mv].hitAt * sk.slow);
+      this.stats.npcSwings++;
+      if (isKick(mv)) this.stats.npcKicks++;
+    }
+    if (f.t <= 0 || d > 28 || f.age > 40) b.fight = null;
   }
 
   private knockProps(c: FightCtx, b: Body, f: FightState): void {

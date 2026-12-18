@@ -73,14 +73,14 @@ const DAY = 24 * HOUR;
 const IP_BURST = 30;
 const IP_REFILL_MS = 1000;
 const GHOST_BODY_MAX = 120_000;
-/** the pistes a ghost can be uploaded for: only real downhill pistes, so made-up ids cannot fill the table */
+/** only real downhill pistes, so made-up ids cannot fill the table */
 const GHOST_PISTES = new Set<string>(ghostPisteIds);
 
 const json = (o: unknown, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const err = (status: number, error: string) => json({ error }, status);
 
-/** the id a run is fetched by: per piste, so one player's runs cannot be linked across pistes */
+/** per piste, so one player's runs cannot be linked across pistes */
 async function runId(who: string, piste: string): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`kunniataulu-ghost:${who}/${piste}`)));
   return Array.from(d.slice(0, 12), (x) => x.toString(16).padStart(2, "0")).join("");

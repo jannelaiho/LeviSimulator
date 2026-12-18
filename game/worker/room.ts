@@ -147,7 +147,6 @@ interface Attachment {
   nick: string;
   look: WireLook | null;
   s: WireState | null;
-  /** server ms when s was received */
   rx: number;
   /** x / z (cm) of the last state outdoors: inside a building that is its door (where a ping from inside may point) */
   out?: [number, number];
@@ -179,9 +178,7 @@ interface Conn {
   nickT: number;
   hitTok: number;
   hitT: number;
-  /** last "meet here" ping (ms) */
   pingT?: number;
-  /** last robbery attempt sent by this player (ms) */
   robT?: number;
   /** who is currently robbing this player, and since when (the victim must answer within ROB_ANSWER_MS) */
   robBy?: { id: number; t: number } | null;
@@ -189,12 +186,10 @@ interface Conn {
   questT?: number;
   npcTok?: number;
   npcT?: number;
-  /** last sled bump relayed (ms) */
   sledT?: number;
-  /** the last move between two states of this player long enough to tell which way they go (cm) */
+  /** last move direction, in cm */
   moveX?: number;
   moveZ?: number;
-  /** last shot relayed (ms) */
   shotT?: number;
   throwT?: number;
   parkTok?: number;
@@ -203,10 +198,8 @@ interface Conn {
   invT?: number;
   invAllT?: number;
   invPair?: Map<number, number>;
-  /** last outfit update (ms) */
   lookT?: number;
   invBy?: Map<number, number>;
-  /** last invite withdrawal (ms) */
   invWdT?: number;
   dropTok?: number;
   dropT?: number;
@@ -215,7 +208,6 @@ interface Conn {
   /** the last state has the pee pose; when the pose last ended (ms) */
   peeOn?: boolean;
   peeT?: number;
-  /** last camera report from a watcher (ms) */
   camT?: number;
   strikes: number;
   dirty: boolean;
@@ -224,7 +216,6 @@ interface Conn {
 }
 
 const STATE_RATE = 15;
-/** a watcher's camera reports, and the counts sent back */
 const CAM_MIN_MS = 250;
 const VIEWERS_MS = 1000;
 const CHAT_RATE = 1;
@@ -272,7 +263,6 @@ export class Room extends DurableObject<Env> {
   private st: StatsPend;
   private roomName = "";
   private stHolder: WebSocket | null = null;
-  /** last silent-ghost sweep (ms) */
   private reapT = 0;
   private drops = new DropTable();
   private dpHolder: WebSocket | null = null;
@@ -509,7 +499,6 @@ export class Room extends DurableObject<Env> {
     }
     if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(t[4])) return;
     if (kind === HIT_CAR) {
-      // run over: the attacker must be driving
       if (a[4] !== DRIVE_MODE || Math.hypot(a[0] - t[0], a[2] - t[2]) > CAR_HIT_RANGE_CM) return;
       this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
       return;
@@ -779,7 +768,6 @@ export class Room extends DurableObject<Env> {
     return;
   }
 
-  /** A watcher may only chat and say which camera it watches. */
   private onWatcher(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
     if (m[0] === "c") return this.chat(ws, c, m[1], now, `${c.a.nick}${WATCH_MARK}`);
     if (m[0] !== "v") return;
@@ -963,14 +951,12 @@ export class Room extends DurableObject<Env> {
     this.broadcast(["c", c.a.id, nick, text, now]);
   }
 
-  /** how many watchers are on each camera */
   private viewers(): Record<string, number> {
     const n: Record<string, number> = {};
     for (const o of this.conns.values()) if (o.a.w && o.a.cam) n[o.a.cam] = (n[o.a.cam] ?? 0) + 1;
     return n;
   }
 
-  /** tell the watchers the camera counts, at most once a second */
   private viewersSoon(): void {
     if (this.viewersTimer) return;
     this.viewersTimer = setTimeout(() => {
@@ -1029,7 +1015,6 @@ export class Room extends DurableObject<Env> {
     this.statsTick(true);
   }
 
-  /** free the parked cars a departing player drove (by id) that nobody else still holds, and any orphaned ones */
   private releaseCars(pk: number[], by: number): void {
     const owned = (propId: number) => this.held.owns(propId) || [...this.conns.values()].some((other) => other.a.pk?.includes(propId));
     const release = (propId: number) => {
@@ -1171,7 +1156,7 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** players online now + the room name to the stats ledger, when a report is due (never throws) */
+  /** never throws */
   private statsTick(roomChanged = false): void {
     let on = 0;
     for (const o of this.conns.values()) if (o.a.id > 0 && !o.a.w) on++;
@@ -1217,14 +1202,13 @@ export class Room extends DurableObject<Env> {
     }, 2000);
   }
 
-  /** send what the snowman keep says as the room, save it soon if it changed, and melt the room's now and then */
   private snowSent(out: SnowOut[], now: number): void {
     for (const [id, d] of out) this.broadcast(["Q", id, "", "mark", KNOCK_QID, d]);
     if (now - this.snowSweepT > 60_000) this.snowSweep(now);
     else this.saveSnow();
   }
 
-  /** melt the room's snowmen by the weather; builders no longer here (gone while it slept) hand theirs over */
+  /** builders gone while it slept hand their snowmen over */
   private snowSweep(now: number): void {
     this.snowSweepT = now;
     const live = new Set<number>();

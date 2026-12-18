@@ -52,7 +52,6 @@ export interface VoiceEnv {
 }
 
 export interface VoiceConn extends CallSlot {
-  /** approved pairs: peer id -> last valid offer / answer (ms) */
   pairs: Map<number, number>;
   sigTok: number;
   sigT: number;
@@ -110,7 +109,6 @@ const vc = (c: VConn): VoiceConn =>
       : null,
   });
 
-/** Copy a connection's call into its attachment (saved only when it changed). */
 function keepCall(R: VoiceRoom, ws: WebSocket, c: VConn): void {
   const k = c.voice?.call ?? null;
   const was = c.a.cl;

@@ -302,7 +302,7 @@ let evUniq: number[] = [];
 let evTimer = false;
 let evRate = new Map<string, { t: number; n: number }>();
 
-/** the body as text, or null when it is larger than EV_BODY_MAX (read with a cap, never whole) */
+/** read with a cap, never the whole body */
 async function readCapped(req: Request, max = EV_BODY_MAX): Promise<string | null> {
   if (Number(req.headers.get("content-length") ?? 0) > max || !req.body) return null;
   const rd = req.body.getReader();
@@ -399,7 +399,6 @@ export async function statsEvent(req: Request, env: StatsEnv, ctx: ExecutionCont
 const U = "u:";
 const U_ALL = "uall";
 
-/** POST /stats-uniq on the ledger: fold register slots into today's sketch and the all-time one */
 export async function statsUniqAdd(storage: DurableObjectStorage, req: Request): Promise<Response> {
   let slots: unknown;
   try {
@@ -421,7 +420,6 @@ export async function statsUniqAdd(storage: DurableObjectStorage, req: Request):
   return new Response(null, { status: 204 });
 }
 
-/** approximate unique browsers: today, the last 7 Finnish days, everything since counting began */
 async function uniqGet(storage: DurableObjectStorage, now: number): Promise<{ today: number; d7: number; all: number; since: string } | null> {
   const all = await storage.get<{ r: number[]; since: string }>(U_ALL);
   if (!all) return null;
@@ -460,7 +458,6 @@ export async function statsErrAdd(storage: DurableObjectStorage, req: Request): 
   return new Response(null, { status: 204 });
 }
 
-/** top errors over the kept days (the last 7 for the total), each with today's count */
 export async function errTop(storage: DurableObjectStorage): Promise<unknown[]> {
   const today = E + dayKey(Date.now());
   const since = E + dayKey(Date.now() - 6 * 86_400_000);
@@ -504,7 +501,6 @@ export interface Feedback {
   v: string;
 }
 
-/** a rating 1..5 and text with control characters and line runs removed, or null when it is not feedback */
 export function parseFeedback(body: unknown, now: number): Feedback | null {
   if (!body || typeof body !== "object") return null;
   const b = body as { r?: unknown; t?: unknown; v?: unknown };
@@ -574,7 +570,6 @@ export async function statsFbAdd(storage: DurableObjectStorage, req: Request): P
   return new Response(null, { status: 204 });
 }
 
-/** the newest feedback first */
 export async function fbList(storage: DurableObjectStorage): Promise<Feedback[]> {
   return [...(await storage.list<Feedback>({ prefix: F, reverse: true, limit: FB_SHOW })).values()];
 }

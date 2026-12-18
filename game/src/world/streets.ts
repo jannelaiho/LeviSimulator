@@ -406,7 +406,9 @@ if (uStreetBox.w > 0.5 && kind != 4) {
     stIce = ip * (1.0 - fresh);
   }
   // sand grit: dots up close, a tint far away
-  float gd = step(0.88, hsh(floor(wp * 9.0))) * (0.6 + 0.4 * hsh(floor(wp * 9.0) + 17.0));
+  vec2 gc = floor(wp * 9.0);
+  vec2 gf = fract(wp * 9.0) - 0.5 - (vec2(hsh(gc + 5.0), hsh(gc + 11.0)) - 0.5) * 0.4;
+  float gd = step(0.9, hsh(gc)) * (0.6 + 0.4 * hsh(gc + 17.0)) * (1.0 - smoothstep(0.12, 0.3, length(gf)));
   col = mix(col, gritC * (0.85 + 0.3 * nf), gritA * mix(0.12, gd * 0.9, near) * (1.0 - fresh));
   // wet: under the lamps, by heated doors, spring puddles
   float wetM = clamp(sw.b * 1.2 + glw * 0.7, 0.0, 1.0) * (0.45 + 0.55 * smoothstep(0.4, 0.6, nz(wp / 2.0)));

@@ -334,24 +334,44 @@ function tori(k: YardKit, x: LooksExtra): void {
 }
 
 function pavingMesh(poly: Pt[], hf: { heightAt(x: number, z: number): number }): THREE.Mesh {
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = 256;
-  const g = cv.getContext("2d")!;
+  const N = 256;
   const rr = lookRng("paving", 2);
-  g.fillStyle = "#e9edf2";
-  g.fillRect(0, 0, 256, 256);
-  // blocks (20 x 10 cm at 4 m / 256 px: 12.8 x 6.4 px), running bond, showing through in patches
-  for (let y = 0; y < 256; y += 6.4)
-    for (let xx = ((y / 6.4) % 2) * 6.4 - 6.4; xx < 256; xx += 12.8) {
-      const worn = Math.sin(xx * 0.031 + y * 0.017) + Math.sin(xx * 0.011 - y * 0.027) + rr() * 0.9;
-      if (worn < 0.6) continue;
-      const t = Math.min(1, (worn - 0.6) / 1.2);
-      g.fillStyle = `rgba(${(130 + rr() * 25) | 0},${(132 + rr() * 25) | 0},${(136 + rr() * 25) | 0},${0.35 + t * 0.5})`;
-      g.fillRect(xx + 0.6, y + 0.6, 11.6, 5.2);
+  const data = new Uint8Array(N * N * 4);
+  const BW = 12.8,
+    BH = 6.4,
+    K = (Math.PI * 2) / N;
+  const phase = [rr() * 6.28, rr() * 6.28, rr() * 6.28];
+  const tone: number[] = [];
+  for (let i = 0; i < 40 * 20; i++) tone.push(rr());
+  for (let y = 0; y < N; y++) {
+    const row = Math.floor(y / BH);
+    const fy = y / BH - row;
+    for (let x = 0; x < N; x++) {
+      const bx = (x - (row % 2) * (BW / 2) + N) % N;
+      const col = Math.floor(bx / BW);
+      const fx = bx / BW - col;
+      const t = tone[row * 20 + col];
+      const wear =
+        Math.sin(K * (8 * x + 3 * y) + phase[0]) * 0.45 + Math.sin(K * (3 * x - 7 * y) + phase[1]) * 0.35 + Math.sin(K * (17 * x + 11 * y) + phase[2]) * 0.2;
+      const cover = Math.min(1, Math.max(0, (wear + (t - 0.5) * 0.35 - 0.05) * 2.2));
+      const joint = fx < 0.06 || fy < 0.1 ? 0.85 : 1;
+      const stone = 128 + t * 24;
+      const k = (y * N + x) * 4;
+      const m = cover * 0.8 * joint;
+      data[k] = 233 + (stone - 233) * m;
+      data[k + 1] = 237 + (stone + 2 - 237) * m;
+      data[k + 2] = 242 + (stone + 6 - 242) * m;
+      data[k + 3] = 255;
     }
-  const tex = new THREE.CanvasTexture(cv);
+  }
+  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.generateMipmaps = true;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.needsUpdate = true;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   const pos: number[] = [],
     uv: number[] = [];
   let x0 = Infinity,

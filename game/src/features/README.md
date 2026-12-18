@@ -5,7 +5,7 @@ call it every frame.
 
 ## Adding a feature
 
-Create `src/<folder>/<name>.feature.ts` (or `places/<id>/content/<name>.feature.ts` for a feature only one place has; the registry globs only the chosen pack's folder) (for example `src/player/bear.feature.ts`). Every file matching
+Create `src/<folder>/<name>.feature.ts` (for example `src/player/bear.feature.ts`). A feature only one place has goes in `places/<id>/content/<name>.feature.ts` instead; the registry globs only the chosen pack's folder. Every file matching
 `src/**/*.feature.ts` is found by `registry.ts` through Vite's `import.meta.glob`; there is no list to edit.
 A simplified sketch (the real bear has no flag and no frame hook):
 

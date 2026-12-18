@@ -80,7 +80,7 @@ ok(M.towAccelScale(1) < M.towSpeedScale(1), "acceleration suffers more than top 
 ok(M.towSpeedScale(9) >= 0.6 && M.towAccelScale(9) >= 0.4, "load has a floor");
 
 ok(M.towableKind("snowmobile") && M.towableKind("snowcat") && !M.towableKind("car"), "snowmobiles and the groomer are towable");
-ok(!M.towableKind("car", true) && !M.towableKind("kicksled", true), "other vehicles never carry a rope");
+ok(!M.towableKind("car") && !M.towableKind("kicksled"), "other vehicles never carry a rope");
 ok(M.hookBack("snowcat") > M.hookBack("snowmobile"), "the groomer's hitch is further back");
 ok(
   M.grabMaxSpeed("snowcat") < M.grabMaxSpeed("snowmobile") && M.towMaxSpeed("snowcat") < M.towMaxSpeed("snowmobile"),

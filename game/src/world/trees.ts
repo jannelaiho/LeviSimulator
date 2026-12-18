@@ -590,6 +590,7 @@ export class Forest {
   private snowCover = { value: 1 };
   private wind = { value: 0 };
   readonly fill = { value: 1 };
+  readonly fillColor = { value: new THREE.Color(0.012, 0.03, 0.018) };
   private geos: THREE.BufferGeometry[][] = [];
   private hdGeos: THREE.BufferGeometry[][] | null = null;
   private lodMeshes: { m: THREE.InstancedMesh; t: TreeType; lod: 0 | 1 }[] = [];
@@ -736,7 +737,7 @@ export class Forest {
       const edge = THREE.MathUtils.smoothstep(edgeAt(x, z), 0.08, 0.45);
       const age = ageAt(x, z),
         cl = clumpAt(x, z);
-      const birchP = 0.1 + 0.16 * edge + 0.08 * (1 - age);
+      const birchP = 0.1 + 0.16 * edge + 0.08 * (1 - age) + 0.24 * THREE.MathUtils.smoothstep(vnoise(x, z, 45, 31), 0.62, 0.8) * (1 - up);
       const roll = r();
       let type: TreeType;
       if (roll < up * 0.82) type = 1;
@@ -750,7 +751,13 @@ export class Forest {
       else h = (5 + r() * r() * 12) * (1 - up * 0.45);
       h *= (0.75 + 0.45 * age) * (0.85 + 0.3 * cl) * (1 - 0.3 * edge);
       if (type !== 2 && r() < 0.07 + 0.2 * edge) h = 1.1 + r() * 2.6;
-      const w = h * (type === 1 ? 0.7 + r() * 0.35 : h < 4 ? 1.0 + r() * 0.4 : 0.8 + r() * 0.4);
+      let w = h * (type === 1 ? 0.7 + r() * 0.35 : h < 4 ? 1.0 + r() * 0.4 : 0.8 + r() * 0.4);
+      const vh = hash2(Math.floor(x * 5.1), Math.floor(z * 5.1), 51);
+      w *= 0.86 + 0.3 * hash2(Math.floor(x * 5.1), Math.floor(z * 5.1), 52);
+      if (type === 0 && h > 6 && vh < 0.14) {
+        w *= 0.6;
+        h *= 1.12;
+      }
       const cx = Math.min(sdim - 1, Math.floor((x + half) / SMALL));
       const cz = Math.min(sdim - 1, Math.floor((z + half) / SMALL));
       buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, r() * Math.PI * 2, w, h, 0.8 + r() * 0.32);
@@ -833,9 +840,10 @@ export class Forest {
       sh.uniforms.uSnowCover = this.snowCover;
       sh.uniforms.uWind = this.wind;
       sh.uniforms.uFill = this.fill;
+      sh.uniforms.uFillColor = this.fillColor;
       sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform float uFill;")
-        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFill * vec3(0.012, 0.03, 0.018);");
+        .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <common>",
@@ -872,6 +880,10 @@ export class Forest {
   float rxz = length(position.xz);
   float ang = atan(position.z, position.x);
   float k = 1.0 + 0.11 * sin(ang * 2.0 + th * 40.0 + position.y * 7.0) + 0.06 * sin(ang * 3.0 - th * 17.0 + position.y * 19.0);
+  float snowAmt = smoothstep(0.3, 0.75, max(color.r, color.b)) * step(color.r * 1.03, color.b);
+  float lump = sin(position.x * 78.0 + th * 30.0) * sin(position.z * 83.0 + th * 20.0) * sin(position.y * 61.0 + th * 9.0);
+  k *= 1.0 + snowAmt * 0.3 * lump;
+  transformed.y += snowAmt * 0.025 * lump;
   transformed.xz *= mix(1.0, k, smoothstep(0.025, 0.06, rxz));
   transformed.x += (fract(th * 13.7) - 0.5) * 0.06 * position.y * position.y;
   transformed.z += (fract(th * 7.1) - 0.5) * 0.06 * position.y * position.y;
@@ -1047,4 +1059,5 @@ export function setForestNight(f: Forest, n: number): void {
   f.material.color.setScalar(1 + 1.2 * n);
   f.impostorMat.color.setScalar(1 + 1.2 * n);
   f.fill.value = 1 - n;
+  f.fillColor.value.setRGB(0.012 + 0.004 * n, 0.03 + 0.004 * n, 0.018 + 0.05 * n);
 }

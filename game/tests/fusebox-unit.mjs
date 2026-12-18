@@ -38,4 +38,11 @@ ok(
   "a clue describes the circuit without naming it",
 );
 ok(M.LINES.fixed(65).includes("65"), "the thank-you names the payout");
+ok(M.decodeFixed("done", M.encodeFixed("3:blackout:0")) === "3:blackout:0", "a fix message round-trips the happening id");
+ok(M.decodeFixed("open", ["3:blackout:0"]) === null, "other quest ops are ignored");
+ok(
+  M.decodeFixed("done", []) === null && M.decodeFixed("done", [5]) === null && M.decodeFixed("done", ["a b"]) === null,
+  "a missing or malformed id is ignored",
+);
+ok(M.decodeFixed("done", undefined) === null, "a message with no data keeps the old behaviour");
 process.exit(bad ? 1 : 0);

@@ -845,10 +845,15 @@ function headGeo(): THREE.BufferGeometry {
 }
 
 function beanieGeo(): THREE.BufferGeometry {
-  const dome = shade(
-    prep(new THREE.SphereGeometry(0.113, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2)),
-    (x, y, z) => 0.93 + 0.07 * Math.cos(Math.atan2(x, z) * 9) * (y < 0.06 ? 1 : 0.3),
-  )
+  const domeGeo = prep(new THREE.SphereGeometry(0.113, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2));
+  const dp = domeGeo.getAttribute("position");
+  for (let i = 0; i < dp.count; i++) {
+    const h = dp.getY(i) / 0.113;
+    dp.setZ(i, dp.getZ(i) + 0.03 * h * h);
+    dp.setY(i, dp.getY(i) * (1 + 0.14 * h));
+  }
+  domeGeo.computeVertexNormals();
+  const dome = shade(domeGeo, (x, y, z) => 0.66 + 0.34 * Math.abs(Math.cos(Math.atan2(x, z) * 6)) * (0.75 + 0.25 * Math.cos(y * 150)))
     .scale(0.97, 1.02, 1.03)
     .translate(0, 0.13, 0.004);
   const cuff = shade(prep(new THREE.CylinderGeometry(0.117, 0.119, 0.05, 36, 1), 0xd8d8d8, TWO), (x, _y, z) => 0.81 + 0.19 * Math.cos(Math.atan2(x, z) * 18))
@@ -959,13 +964,15 @@ function furGeo(): THREE.BufferGeometry {
   return rough(merge(crown, top, brim, flapL, flapR, tie).scale(0.86, 1, 0.95), 1);
 }
 function scarfGeo(): THREE.BufferGeometry {
-  const ring = shade(prep(new THREE.TorusGeometry(0.074, 0.024, 8, 16)), (x, y) => 0.92 + 0.08 * Math.cos(Math.atan2(y, x) * 20))
-    .rotateX(Math.PI / 2)
-    .scale(1.05, 1.35, 1)
-    .translate(0, 0.585, -0.005);
-  const knot = prep(new THREE.SphereGeometry(0.03, 8, 6))
+  const wrap = (r: number, tube: number, y: number, k: number) =>
+    shade(prep(new THREE.TorusGeometry(r, tube, 8, 20)), (x, yy) => 0.86 + 0.14 * Math.abs(Math.cos(Math.atan2(yy, x) * k)))
+      .rotateX(Math.PI / 2)
+      .scale(1.05, 1.35, 1)
+      .translate(0, y, -0.005);
+  const ring = merge(wrap(0.076, 0.028, 0.578, 14), wrap(0.082, 0.02, 0.552, 18).rotateZ(0.05));
+  const knot = prep(new THREE.SphereGeometry(0.036, 8, 6))
     .scale(1, 0.9, 0.8)
-    .translate(0.04, 0.55, -0.095);
+    .translate(0.04, 0.55, -0.098);
   const parts: THREE.BufferGeometry[] = [ring, knot];
   for (let i = 0; i < 4; i++) {
     const src = i % 2 ? TWO : INST;
@@ -988,31 +995,31 @@ function scarfGeo(): THREE.BufferGeometry {
   return rough(merge(...parts), 0.95);
 }
 function gloveGeo(): THREE.BufferGeometry {
-  const cuff = prep(new THREE.CylinderGeometry(0.058, 0.054, 0.065, 12), 0xb0b0b0, INST, CLOTH).translate(0, -FARM + 0.04, 0);
+  const cuff = prep(new THREE.CylinderGeometry(0.066, 0.06, 0.075, 12), 0xb0b0b0, INST, CLOTH).translate(0, -FARM + 0.035, 0);
   const mitt = prep(new THREE.SphereGeometry(0.05, 10, 8), WHITE, INST, FEAT.MITTEN)
-    .scale(0.78, 1.3, 1.04)
-    .translate(0, -FARM - 0.025, 0);
+    .scale(0.92, 1.45, 1.18)
+    .translate(0, -FARM - 0.03, 0);
   const thumb = prep(new THREE.SphereGeometry(0.02, 7, 5), WHITE, INST, FEAT.MITTEN)
-    .scale(0.9, 1.5, 0.9)
+    .scale(1.1, 1.7, 1.1)
     .rotateX(-0.5)
-    .translate(0.004, -FARM - 0.005, -0.045);
+    .translate(0.004, -FARM - 0.008, -0.055);
   const palm = prep(new THREE.SphereGeometry(1, 10, 8), WHITE, INST, FEAT.GLOVE)
-    .scale(0.022, 0.044, 0.042)
-    .translate(0, -FARM - 0.012, 0);
+    .scale(0.027, 0.05, 0.048)
+    .translate(0, -FARM - 0.014, 0);
   const fingers: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 4; i++) {
     const l = 0.04 - Math.abs(i - 1.3) * 0.005;
     fingers.push(
-      prep(new THREE.CapsuleGeometry(0.009, l, 2, 6), WHITE, INST, FEAT.GLOVE).translate(
+      prep(new THREE.CapsuleGeometry(0.011, l * 1.15, 2, 6), WHITE, INST, FEAT.GLOVE).translate(
         0,
-        -FARM - 0.052 - l * 0.5 + Math.abs(i - 1.5) * 0.003,
-        -0.024 + i * 0.016,
+        -FARM - 0.058 - l * 0.55 + Math.abs(i - 1.5) * 0.003,
+        -0.03 + i * 0.02,
       ),
     );
   }
-  const gThumb = prep(new THREE.CapsuleGeometry(0.0095, 0.03, 2, 6), WHITE, INST, FEAT.GLOVE)
+  const gThumb = prep(new THREE.CapsuleGeometry(0.012, 0.034, 2, 6), WHITE, INST, FEAT.GLOVE)
     .rotateX(-0.7)
-    .translate(0.006, -FARM - 0.008, -0.045);
+    .translate(0.006, -FARM - 0.01, -0.055);
   return rough(merge(cuff, mitt, thumb, palm, ...fingers, gThumb), 0.75);
 }
 function footLoft(rows: [number, number, number, number, number][]): THREE.BufferGeometry {
@@ -1375,9 +1382,13 @@ function thighGeo(): THREE.BufferGeometry {
 }
 function shinGeo(): THREE.BufferGeometry {
   const rc = (t: number) =>
-    (t < 0.3 ? 0.076 + 0.004 * Math.sin((t / 0.3) * (Math.PI / 2)) : 0.08 - 0.008 * ((t - 0.3) / 0.5)) + (t > 0.8 ? ((t - 0.8) / 0.2) * 0.014 : 0);
+    (t < 0.3 ? 0.076 + 0.004 * Math.sin((t / 0.3) * (Math.PI / 2)) : 0.08 - 0.008 * ((t - 0.3) / 0.5)) +
+    (t > 0.8 ? ((t - 0.8) / 0.2) * 0.014 : 0) +
+    (t > 0.62 ? 0.006 * Math.abs(Math.sin(((t - 0.62) / 0.38) * Math.PI * 3)) : 0);
   const rb = (t: number) => (t < 0.35 ? 0.05 + 0.009 * (t / 0.35) : 0.059 - 0.025 * ((t - 0.35) / 0.65));
-  const leg = clothLimb(SHIN + 0.02, rc, rb, 0.05, 0.02, 10, INST, (y) => (y < -SHIN + 0.0 ? 0.75 : 1));
+  const leg = clothLimb(SHIN + 0.02, rc, rb, 0.05, 0.02, 16, INST, (y) =>
+    y < -SHIN ? 0.75 : y > -0.07 ? 0.88 + 0.12 * Math.abs(Math.cos(y * 95)) : y < -0.27 ? 0.85 + 0.15 * Math.abs(Math.sin(y * 70)) : 1,
+  );
   const gaiter = prep(new THREE.CylinderGeometry(0.086, 0.092, 0.16, 12), WHITE, ACC, FEAT.GAITER).translate(0, -SHIN + 0.06, 0);
   const strap = fixed(new THREE.CylinderGeometry(0.094, 0.094, 0.012, 12, 1, true), 0x1a1a1a, FEAT.GAITER).translate(0, -SHIN + 0.01, 0);
   const shinFlames = flameRow([-0.03, 0.03], [0.22, 0.28], 0.05, (g, x) => g.rotateY(Math.PI).translate(x, -SHIN + 0.1, -0.086));

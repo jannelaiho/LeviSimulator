@@ -3,6 +3,9 @@ import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
 import { Jet } from "../intro/props";
+import { CharacterBatch, newPose } from "../npc/rig";
+import { makeLook, type Outfit } from "../npc/look";
+import { Rng } from "../npc/rng";
 import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
 
 const q = new URLSearchParams(location.search);
@@ -53,6 +56,26 @@ if (set === "reindeer") {
   const jet = new Jet(holder);
   jet.place(0, 0, 0, 0, 0, 0, 0, 0);
   items.push(holder);
+} else if (set === "people") {
+  const batch = new CharacterBatch(12, "gallery-people");
+  const outfits: Outfit[] = q.get("o") ? (q.get("o")!.split(",") as Outfit[]) : ["ski", "street", "local", "kid", "ski", "street", "local", "street"];
+  const n = Number(q.get("n")) || 6;
+  const rng = new Rng(Number(q.get("seed")) || 7);
+  const walk = Number(q.get("walk")) || 0;
+  const looks = outfits.slice(0, n).map((o) => makeLook(rng, o));
+  batch.begin();
+  looks.forEach((l, i) => {
+    const pose = newPose();
+    if (walk) {
+      pose.hipL = Math.sin(walk) * 0.5;
+      pose.hipR = -pose.hipL;
+      pose.shL = -pose.hipL * 0.8;
+      pose.shR = -pose.hipR * 0.8;
+    }
+    batch.add((i - (n - 1) / 2) * 0.9, 0, 0, Number(q.get("yaw") ?? 0.5), pose, l);
+  });
+  batch.end();
+  scene.add(batch.group);
 } else {
   for (const geo of [hareGeo, foxGeo, wolverineGeo, dogGeo]) items.push(new THREE.Mesh(geo(), mat));
 }

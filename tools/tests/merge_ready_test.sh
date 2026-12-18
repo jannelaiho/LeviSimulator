@@ -21,8 +21,8 @@ cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in
   'api repos/upstream/project/pulls/42')
-    jq -n --argjson draft "$DRAFT" --argjson merged "${MERGED:-false}" --arg body "$BODY" --arg login "$LOGIN" \
-      '{draft:$draft,merged:$merged,body:$body,user:{login:$login},head:{ref:"feature",sha:"head",repo:{full_name:(env.HEAD_REPO // "upstream/project")}}}' ;;
+    jq -n --argjson draft "$DRAFT" --argjson merged "${MERGED:-false}" --arg body "$BODY" --arg login "$LOGIN" --arg title "${TITLE:-fix: a change}" \
+      '{title:$title,draft:$draft,merged:$merged,body:$body,user:{login:$login},head:{ref:"feature",sha:"head",repo:{full_name:(env.HEAD_REPO // "upstream/project")}}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100')
     jq -n --arg f "$FILE" '[[{filename:$f}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
@@ -90,6 +90,14 @@ FILE=README.md MESSAGE=$'docs: a change\n\nCo-authored-by: Bot <bot@example.inva
 FILE=.claude/settings.json OLDER= RECORD='' expect 2 'no passing test:pr record'
 REVIEWED=older expect 0 '--reviewed-sha older --rebased-after-review'
 FILE=README.md BODY='Resolves #7' VERDICT='blocking findings' expect 0 '--reviewed-sha head --docs-only --confirm'
+TITLE='Fix a change' expect 2 'is not a "type: summary" commit subject'
+TITLE='fix(scope): a change' expect 2 'is not a "type: summary" commit subject'
+TITLE='feat: ' expect 2 'is not a "type: summary" commit subject'
+TITLE='fix: AI wrote this' expect 2 'mentions AI attribution'
+TITLE='fix: say hi to Claude' expect 2 'mentions AI attribution'
+TITLE='fix: aim at the main road' expect 0 '--reviewed-sha head --tested-sha'
+FILE=README.md TITLE='docs: tidy the guide' expect 0 '--docs-only'
+FILE=README.md TITLE='Tidy the guide' expect 2 'is not a "type: summary" commit subject'
 # One refusal lists every unmet requirement, not just the first.
 BODY='no link' FILE=game/a.ts OLDER= RECORD='' VERDICT='blocking findings' expect 2 'links no issue'
 grep -Fq 'no passing test:pr record' "$tmp/output"

@@ -116,8 +116,10 @@ ok(cleanMsg(`Unexpected token 'a' in JSON "my secret nick" `) === "Unexpected to
 const hA = hash32("abc");
 ok(hA === hash32("ab" + "c") && hash32("a") !== hash32("b") && /^[0-9a-f]{8}$/.test(hash32("")), "hash is stable, 8 hex");
 ok(
-  topFile("Error\n at f (https://x/assets/main-abc12345.js?v=1:10:20)") === "main.js" && topFile(5) === "",
-  topFile("at x (https://a/assets/selfie-CGFjQs-8.js:1:2)") === "selfie.js" && "top stack frame is the file name without chunk hash, line or column",
+  topFile("Error\n at f (https://x/assets/main-abc12345.js?v=1:10:20)") === "main.js" &&
+    topFile(5) === "" &&
+    topFile("at x (https://a/assets/selfie-CGFjQs-8.js:1:2)") === "selfie.js",
+  "top stack frame is the file name without chunk hash, line or column",
 );
 ok(
   makeReport("error", "x", "at https://a/assets/index-AAAAAA11.js:1:99", "b1", "phone").h ===

@@ -1,4 +1,4 @@
-import type { BrawlState } from "./brawl";
+import type { BrawlState } from "./brawlTypes";
 import type { SimState } from "./types";
 
 export const POLICE_HEAT = 80;

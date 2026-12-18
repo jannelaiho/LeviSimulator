@@ -2,26 +2,13 @@ import { crash, isSurfaceLift, liftSpeed } from "./physics";
 import { clamp, pick, rand, toast } from "./state";
 import { bankAt, bankSupport } from "./snowBank";
 import type { SimState, SimWorld, Vec3 } from "./types";
+export type { LiftDrop } from "./liftExitTypes";
 
 const G = 9.81;
 export const LIFT_HOP_H = 3;
 export const LIFT_POWDER_H = 1.5;
 export const LIFT_HUGE_H = 8.5;
 const GONDOLA_STATION = 14;
-
-export interface LiftDrop {
-  h: number;
-  kind: 0 | 1 | 2;
-  t: number;
-  landed: boolean;
-  lt: number;
-  impact: number;
-  deep: boolean;
-  adj?: boolean;
-  liftId: string;
-  liftType: string;
-  liftS: number;
-}
 
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 

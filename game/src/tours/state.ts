@@ -2,14 +2,8 @@ import { tourWeatherBlock } from "../weather/runtime";
 import type { SimState } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { AURORA_SLED_EXTRA, hourOpen, TOURS, type TourId } from "./defs";
-
-export interface ToursState {
-  booked: { id: TourId; sled?: boolean; paid: number } | null;
-  best: Partial<Record<TourId, number>>;
-  done: Partial<Record<TourId, number>>;
-  memories: string[];
-  rideHome?: boolean;
-}
+import type { ToursState } from "./stateTypes";
+export type { ToursState } from "./stateTypes";
 
 export const MEMORIES: Record<string, string> = {
   musher: "Musher: drove a dog team round the loop",

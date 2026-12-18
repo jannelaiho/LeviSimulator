@@ -2,6 +2,8 @@ import { brawlState } from "./brawlState";
 import { clamp, day, hourOfDay, pick, rand, toast, quip } from "./state";
 import { addHeat } from "./wanted";
 import type { SimInput, SimState } from "./types";
+import type { PeeAct, PeeCommand, PeeState } from "./peeTypes";
+export type { PeeAct, PeeCommand, PeeState } from "./peeTypes";
 
 export const PEE_DUR = 5;
 export const PEE_SHOW = 65;
@@ -14,42 +16,6 @@ const AIM_SPEED = 1.1;
 const AIM_SIDE = 0.9;
 const AIM_MIN = 0.25;
 const FINE = 40;
-
-export interface PeeCommand {
-  type: "pee";
-  seen?: number;
-  police?: boolean;
-  indoors?: boolean;
-  busy?: boolean;
-  stop?: boolean;
-  lamp?: boolean;
-  vs?: { nick: string; me: number; them: number };
-}
-
-export interface PeeAct {
-  t: number;
-  dur: number;
-  auto: boolean;
-  from: number;
-  ax?: number;
-  az?: number;
-  reach?: number;
-  drawn?: number;
-  lamp?: boolean;
-}
-
-export interface PeeState {
-  drinks: number;
-  hinted: boolean;
-  queue?: number;
-  ahead?: number;
-  n?: number;
-  art?: number;
-  best?: number;
-  lamps?: number;
-  wins?: number;
-  badges?: string[];
-}
 
 function peeState(s: SimState): PeeState {
   return (s.pee ??= { drinks: s.record.drinks, hinted: false });

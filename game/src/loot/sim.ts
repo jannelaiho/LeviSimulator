@@ -4,35 +4,11 @@ import { noteHand } from "../sim/carry";
 import { applyCrimeCommand, crimeOf } from "../sim/crime";
 import { addHeat } from "../sim/wanted";
 import { brawlState } from "../sim/brawl";
-import { POCKET, POCKET_MAX, WALLET_OWNERS, isPocketId, type PocketId } from "./defs";
-import { GUNS, WEAPONS, isGun, type GunId } from "../combat/weapons";
+import { POCKET, POCKET_MAX, WALLET_OWNERS, isPocketId } from "./defs";
+import { GUNS, WEAPONS, isGun } from "../combat/weapons";
 import { wx } from "../weather/state";
-
-export interface PocketItem {
-  id: PocketId;
-  n: number;
-  owner?: number;
-}
-
-export interface LootState {
-  key: string;
-  taken: number[];
-  pocket: PocketItem[];
-  lamp?: boolean;
-}
-
-export type LootCommand =
-  | { a: "taken"; key: string; idx: number[] }
-  | { a: "pocket"; id: PocketId; owner?: number }
-  | { a: "gun"; id: GunId }
-  | { a: "use"; i: number }
-  | { a: "spend"; i: number }
-  | { a: "remove"; i: number }
-  | { a: "return"; i: number }
-  | { a: "lamp" }
-  | { a: "flare" }
-  | { a: "pebble" }
-  | { a: "unground"; id: number };
+import type { LootCommand, LootState } from "./simTypes";
+export type { LootCommand, LootState, PocketItem } from "./simTypes";
 
 export function lootOf(s: SimState): LootState {
   return (s.loot ??= { key: "", taken: [], pocket: [] });

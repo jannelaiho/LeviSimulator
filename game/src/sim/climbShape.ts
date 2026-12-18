@@ -1,3 +1,5 @@
+import type { ClimbShape, TopGrid } from "./climbShapeTypes";
+export type { ClimbShape, TopGrid } from "./climbShapeTypes";
 export const CK = {
   plain: 0,
   car: 1,
@@ -19,14 +21,6 @@ export function onStairs(p: { perch?: { id: number } | null }): boolean {
 
 export const SNOWMAN = { r: 0.45, h: 1.6, ck: CK.snow } as const;
 
-export interface TopGrid {
-  nx: number;
-  nz: number;
-  gx: number;
-  gz: number;
-  h: Float32Array;
-}
-
 export function gridTop(g: TopGrid, lx: number, lz: number): number {
   const fx = ((Math.min(g.gx, Math.max(-g.gx, lx)) + g.gx) / (2 * g.gx)) * (g.nx - 1),
     fz = ((Math.min(g.gz, Math.max(-g.gz, lz)) + g.gz) / (2 * g.gz)) * (g.nz - 1);
@@ -37,26 +31,6 @@ export function gridTop(g: TopGrid, lx: number, lz: number): number {
   const h = g.h,
     k = j * g.nx + i;
   return (h[k] * (1 - tx) + h[k + 1] * tx) * (1 - tz) + (h[k + g.nx] * (1 - tx) + h[k + g.nx + 1] * tx) * tz;
-}
-
-export interface ClimbShape {
-  id: number;
-  x: number;
-  z: number;
-  c: number;
-  s: number;
-  hw: number;
-  hd: number;
-  circle: boolean;
-  base: number;
-  h: number;
-  ck: number;
-  poly?: number[] | null;
-  pitch?: number;
-  rise?: number;
-  slick?: number;
-  cop?: boolean;
-  grid?: TopGrid | null;
 }
 
 export function profileTop(h: number, ck: number, hd: number, lz: number, lx = 0, grid: TopGrid | null = null): number {

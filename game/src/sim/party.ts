@@ -4,21 +4,8 @@ import { venueStyle } from "./venueStyle";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { ItemId, SimState, SimWorld } from "./types";
 import { staffPriceIn } from "../legend/staff";
-
-export type PartyAction = "kippis" | "contest" | "roulette" | "mosh" | "surf" | "request" | "slots";
-
-export interface PartyState {
-  day: number;
-  today: number;
-  shotsToday: number;
-  regular: Record<string, number>;
-  ach: string[];
-  contest: { t: number; round: number; opp: string; oppIntox: number; oppTol: number; venue: string } | null;
-  djT: number;
-  sweetDay: number;
-  surfSeq: number;
-  cheerSeq: number;
-}
+import type { PartyAction, PartyState } from "./partyTypes";
+export type { PartyAction, PartyState } from "./partyTypes";
 
 export function partyOf(s: SimState): PartyState {
   if (!s.party) s.party = { day: day(s), today: 0, shotsToday: 0, regular: {}, ach: [], contest: null, djT: 90, sweetDay: 0, surfSeq: 0, cheerSeq: 0 };

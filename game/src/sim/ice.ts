@@ -6,69 +6,8 @@ import { lakeAt, thicknessAt, type IceSample, type LakeInfo } from "./iceField";
 import type { VehicleKind } from "./driveTypes";
 import type { SimInput, SimState, SimWorld } from "./types";
 import { onBoard } from "./board";
-
-export interface IceHole {
-  id: number;
-  x: number;
-  z: number;
-  r: number;
-  t0: number;
-  level: number;
-  kind: "player" | "vehicle" | "lead";
-}
-
-export interface IceWreck {
-  kind: VehicleKind;
-  color: string;
-  x: number;
-  z: number;
-  yaw: number;
-  level: number;
-  t0: number;
-}
-
-export interface SwimState {
-  x: number;
-  z: number;
-  level: number;
-  t: number;
-  grip: number;
-  lastSide: number;
-  attempts: number;
-  yaw: number;
-  holeId: number;
-  msgCd: number;
-}
-
-export interface IceState {
-  stress: number;
-  crackSeq: number;
-  crackX: number;
-  crackZ: number;
-  crackHard: number;
-  crackCd: number;
-  warned: number;
-  plungeSeq: number;
-  plungeHeavy: boolean;
-  climbSeq: number;
-  climbOk: boolean;
-  swim: SwimState | null;
-  wet: number;
-  wetMsgCd: number;
-  skim: { t: number; dist: number; lastX: number; lastZ: number; lead: number } | null;
-  holes: IceHole[];
-  wrecks: IceWreck[];
-  nextId: number;
-  rescue: { applied: boolean } | null;
-  grace?: number;
-  air: boolean;
-  spike: number;
-  metFisher: boolean;
-  plunges: number;
-  lakeId: string;
-  thick: number;
-  need: number;
-}
+import type { IceHole, IceState, SwimState } from "./iceTypes";
+export type { IceHole, IceState, IceWreck, SwimState } from "./iceTypes";
 
 export function iceOf(s: SimState): IceState {
   if (!s.ice) {

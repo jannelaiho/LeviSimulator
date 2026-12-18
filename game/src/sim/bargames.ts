@@ -1,15 +1,7 @@
 import { clamp, pick, toast, skipTime } from "./state";
 import type { SimState } from "./types";
-
-export interface BarGameCommand {
-  type: "bargame";
-  game: "darts" | "arm";
-  outcome: "win" | "lose" | "quit" | "practice";
-  bet: number;
-  n?: number;
-  badly?: boolean;
-  vs?: string;
-}
+import type { BarGameCommand } from "./bargamesTypes";
+export type { BarGameCommand } from "./bargamesTypes";
 
 const DARTS_WIN = [
   "{vs} shakes your hand without a word. In Finland that's a standing ovation.",

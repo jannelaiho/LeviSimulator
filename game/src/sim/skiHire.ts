@@ -2,14 +2,13 @@ import { ITEMS } from "./items";
 import { toast } from "./state";
 import type { SimState, SimWorld } from "./types";
 import type { MenuEntry } from "./items";
-import { applySkiStashCommand, stashOf, stashName, STASH_FETCH_FEE, type SkiStashCommand } from "./skiStash";
+import { applySkiStashCommand, stashOf, stashName, STASH_FETCH_FEE } from "./skiStash";
 import { SKIS_KEY } from "./keyNames";
 import { ownsBoard } from "./board";
+import type { SkiHireCommand, SkiKind } from "./skiHireTypes";
+export type { SkiHireCommand, SkiKind } from "./skiHireTypes";
 
 const capital = (t: string): string => t[0].toUpperCase() + t.slice(1);
-
-export type SkiKind = "downhill" | "classic" | "skate" | "board";
-export type SkiHireCommand = { type: "skiHire"; a: "reissue" } | { type: "skiHire"; a: "deliver"; kind: SkiKind; pass: boolean; fee: number } | SkiStashCommand;
 
 export const REISSUE_FEE = 8;
 export const DELIVERY_MIN = 9;

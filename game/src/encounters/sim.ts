@@ -1,16 +1,9 @@
 import { clamp, pick, rand } from "../sim/state";
 import type { SimState } from "../sim/types";
+import type { EncounterCommand, EncounterKind, EncounterState } from "./simTypes";
+export type { EncounterCommand, EncounterKind, EncounterState } from "./simTypes";
 
-export type EncounterKind = "photo" | "directions" | "coin" | "flask" | "survey";
 export const ENCOUNTER_KINDS: EncounterKind[] = ["photo", "directions", "coin", "flask", "survey"];
-
-export type EncounterCommand = { a: "answer"; kind: EncounterKind; yes: boolean };
-
-export interface EncounterState {
-  seq: number;
-  line: string;
-  n: number;
-}
 
 export const COIN_BET = 5;
 export const FLASK_INTOX = 6;

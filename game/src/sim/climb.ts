@@ -8,49 +8,10 @@ import { stepFall } from "./fall";
 import { addHeat } from "./wanted";
 import { VEHICLE_SPECS } from "./vehicleBase";
 import type { DriveState } from "./driveTypes";
+import type { ClimbAct, ClimbCommand } from "./climbTypes";
+export type { ClimbAct, ClimbCommand, Perch } from "./climbTypes";
 
 export const CA = { vault: 0, onto: 1, hang: 2, pull: 3, slap: 4, leap: 5, slip: 6, ladder: 7 } as const;
-
-export interface ClimbAct {
-  k: number;
-  t: number;
-  dur: number;
-  x0: number;
-  y0: number;
-  z0: number;
-  x1: number;
-  y1: number;
-  z1: number;
-  ey: number;
-  fx: number;
-  fz: number;
-  nx: number;
-  nz: number;
-  id: number;
-  fail?: boolean;
-  sv?: number;
-  vy?: number;
-}
-
-export interface Perch {
-  id: number;
-  px: number;
-  pz: number;
-  pyaw: number;
-  vx: number;
-  vz: number;
-  car: boolean;
-  roof: boolean;
-  cop: boolean;
-  slick: number;
-  seen?: boolean;
-  air?: number;
-  thrown?: boolean;
-  tvx?: number;
-  tvz?: number;
-}
-
-export type ClimbCommand = { type: "climbSeen" };
 
 export const climbExtra: { list: ClimbShape[]; n: number } = { list: [], n: 0 };
 

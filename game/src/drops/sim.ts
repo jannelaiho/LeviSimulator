@@ -28,29 +28,8 @@ import {
   dataOk,
   dropCodeOk,
 } from "./proto";
-
-export interface DropThing {
-  code: number;
-  a: number;
-  b: number;
-}
-
-export interface DropOut extends DropThing {
-  x: number;
-  z: number;
-  yaw: number;
-  local?: boolean;
-}
-
-export interface DropsState {
-  out: DropOut[];
-  say: string;
-  saySeq: number;
-}
-
-export type DropWhat = string;
-
-export type DropCommand = { a: "out"; what: DropWhat } | { a: "in"; thing: DropThing; back?: boolean };
+import type { DropCommand, DropThing, DropWhat, DropsState } from "./simTypes";
+export type { DropCommand, DropOut, DropThing, DropWhat, DropsState } from "./simTypes";
 
 const DROP_AHEAD = 0.9;
 const STOP_SPEED = 1.5;

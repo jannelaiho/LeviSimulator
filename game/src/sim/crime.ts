@@ -264,7 +264,6 @@ function gunFired(s: SimState, cmd: Extract<CrimeCommand, { a: "fired" }>): void
 
 export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | null): void {
   const c = crimeOf(s);
-  const p = s.player;
   const st = s.stats;
   switch (cmd.a) {
     case "take":

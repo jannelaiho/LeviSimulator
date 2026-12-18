@@ -40,146 +40,181 @@ export function buttSlope(w: Pick<SimWorld, "heightAt" | "pisteAt" | "isOnRoad">
   return Math.hypot(gx, gz) > 0.1;
 }
 
+function enterVenue(s: SimState, cmd: Extract<Command, { type: "enter" }>, w: SimWorld): void {
+  const p = s.player;
+  const st = s.stats;
+  if (p.mode !== "walk") return;
+  const v = w.features.venues.find((q) => q.id === cmd.venueId);
+  const iw = w.interior?.(cmd.venueId) ?? null;
+  const door = v ? v.door : iw ? [iw.door.x, iw.door.z] : null;
+  if (!door || Math.hypot(door[0] - p.x, door[1] - p.z) > 8) return;
+  if (v && thrownOutOf(s, v.id)) {
+    toast(
+      s,
+      `${v.kind === "club" ? "The bouncer" : "The staff"} at ${v.name} fold${v.kind === "club" ? "s his" : " their"} arms. "${doorLine(venueStrikes(s, v.id))}" Come back after ${reopens(s, s.brawl?.barOut?.[v.id] ?? s.time)}.`,
+      "bad",
+    );
+    return;
+  }
+  if (v && v.kind === "club" && /areena|arena/i.test(v.name) && st.intox > 78) {
+    toast(s, `Bouncer at ${v.name}: "Not tonight, reindeer." You are turned away.`, "bad");
+    return;
+  }
+  if (v && v.kind === "club" && !/areena|arena/i.test(v.name)) {
+    const door = CLUB_DOOR[clubConcept(v.name)];
+    if (st.intox > door.maxIntox) {
+      toast(s, `Bouncer at ${v.name}: ${pick(s, door.refuse)} You are turned away.`, "bad");
+      return;
+    }
+  }
+  p.mode = "inside";
+  p.venueId = cmd.venueId;
+  p.vx = p.vy = p.vz = 0;
+  p.speed = 0;
+  s.venueLine = iw ? iw.greeting : v ? VENUE_GREETING[v.kind] : "";
+  if (iw) {
+    s.interior = { id: cmd.venueId, x: iw.spawn.x, y: iw.floorAt(iw.spawn.x, iw.spawn.z), z: iw.spawn.z, yaw: iw.spawn.yaw, seat: -1 };
+    p.stumbleX = p.stumbleZ = 0;
+    toast(s, iw.greeting);
+  }
+  return;
+}
+
+function leaveVenue(s: SimState, w: SimWorld): void {
+  const p = s.player;
+  if (p.mode !== "inside") return;
+  if (coatStopsLeave(s, w)) return;
+  const iw = s.interior ? (w.interior?.(s.interior.id) ?? null) : null;
+  if (iw) p.yaw = iw.door.yaw;
+  p.mode = "walk";
+  p.venueId = null;
+  p.vx = p.vy = p.vz = 0;
+  s.interior = null;
+  return;
+}
+
+function interiorWarp(s: SimState, cmd: Extract<Command, { type: "interiorWarp" }>, w: SimWorld): void {
+  const p = s.player;
+  const it = s.interior;
+  if (p.mode !== "inside" || !it) return;
+  it.x = cmd.x;
+  it.z = cmd.z;
+  it.yaw = cmd.yaw;
+  it.seat = -1;
+  it.y = w.interior?.(it.id)?.floorAt(cmd.x, cmd.z) ?? 0;
+  p.vx = p.vz = 0;
+  return;
+}
+
+function sitInterior(s: SimState, cmd: Extract<Command, { type: "sit" }>, w: SimWorld): void {
+  const p = s.player;
+  const it = s.interior;
+  if (p.mode !== "inside" || !it) return;
+  const seat = cmd.seat >= 0 ? w.interior?.(it.id)?.seats[cmd.seat] : undefined;
+  if (cmd.seat >= 0 && (!seat || Math.hypot(seat.x - it.x, seat.z - it.z) > 2.5)) return;
+  it.seat = seat ? cmd.seat : -1;
+  p.vx = p.vz = 0;
+  return;
+}
+
+function toggleSkis(s: SimState, cmd: Extract<Command, { type: "toggleSkis" }>, w: SimWorld): void {
+  const p = s.player;
+  const st = s.stats;
+  if (p.mode === "ski" && p.butt) {
+    p.mode = "walk";
+    p.butt = false;
+    p.vx = p.vy = p.vz = 0;
+  } else if (p.mode === "ski") {
+    p.mode = "walk";
+    p.vx = p.vy = p.vz = 0;
+  } else if (p.mode === "walk") {
+    if (!st.hasSkis && !cmd.butt && !buttSlope(w, p.x, p.z)) return;
+    if (!st.hasSkis || cmd.butt) {
+      p.mode = "ski";
+      p.butt = true;
+      p.buttMoved = false;
+      p.buttStill = 0;
+      p.steer = 0;
+      p.vx *= 0.5;
+      p.vz *= 0.5;
+      p.vy = 0;
+      quip(s, "A/D steer · S brake · C stand up", "info", 900);
+      return;
+    }
+    p.mode = "ski";
+    p.vx = p.vy = p.vz = 0;
+    p.steer = 0;
+    if (st.xcSkis)
+      quip(
+        s,
+        st.xcSkis === "skate"
+          ? "Tap W in rhythm to skate · Space double-pole · S plough"
+          : "Tap W in rhythm to kick · Space double-pole · hold A/D to step out of the tracks",
+        "info",
+        900,
+      );
+    else quip(s, onBoard(s) ? "W push · A/D carve · S brake · Space jump" : "W pole · A/D carve · S plough · Space jump", "info", 900);
+  }
+  return;
+}
+
+function rideLift(s: SimState, cmd: Extract<Command, { type: "rideLift" }>, w: SimWorld): void {
+  const p = s.player;
+  const st = s.stats;
+  if (p.mode !== "walk" && p.mode !== "ski") return;
+  const path = w.liftPath(cmd.liftId);
+  if (!path) return;
+  const b = path.points[0];
+  if (Math.hypot(b.x - p.x, b.z - p.z) > LIFT_BOARD_M) return;
+  if (!st.hasLiftPass) {
+    toast(s, "The gate beeps angrily. No lift pass!", "bad");
+    return;
+  }
+  p.mode = "lift";
+  p.liftId = cmd.liftId;
+  p.liftS = 0;
+  p.fastForward = false;
+  p.vx = p.vy = p.vz = 0;
+  return;
+}
+
+function hopTo(s: SimState, cmd: Extract<Command, { type: "hop" }>, w: SimWorld): void {
+  const h = hotspotById(w, cmd.id);
+  if (!h || !hopStart(s)) return;
+  const at = landingAt(w, h, s.drive?.vehicles ?? [], LAND);
+  teleport(s, { x: at[0], z: at[1], yaw: h.yaw }, w);
+  return;
+}
+
 export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
   if (s.blackout) return;
   const p = s.player;
-  const st = s.stats;
   switch (cmd.type) {
     case "buy":
       buy(s, cmd.item, w);
       break;
 
-    case "enter": {
-      if (p.mode !== "walk") return;
-      const v = w.features.venues.find((q) => q.id === cmd.venueId);
-      const iw = w.interior?.(cmd.venueId) ?? null;
-      const door = v ? v.door : iw ? [iw.door.x, iw.door.z] : null;
-      if (!door || Math.hypot(door[0] - p.x, door[1] - p.z) > 8) return;
-      if (v && thrownOutOf(s, v.id)) {
-        toast(
-          s,
-          `${v.kind === "club" ? "The bouncer" : "The staff"} at ${v.name} fold${v.kind === "club" ? "s his" : " their"} arms. "${doorLine(venueStrikes(s, v.id))}" Come back after ${reopens(s, s.brawl?.barOut?.[v.id] ?? s.time)}.`,
-          "bad",
-        );
-        return;
-      }
-      if (v && v.kind === "club" && /areena|arena/i.test(v.name) && st.intox > 78) {
-        toast(s, `Bouncer at ${v.name}: "Not tonight, reindeer." You are turned away.`, "bad");
-        return;
-      }
-      if (v && v.kind === "club" && !/areena|arena/i.test(v.name)) {
-        const door = CLUB_DOOR[clubConcept(v.name)];
-        if (st.intox > door.maxIntox) {
-          toast(s, `Bouncer at ${v.name}: ${pick(s, door.refuse)} You are turned away.`, "bad");
-          return;
-        }
-      }
-      p.mode = "inside";
-      p.venueId = cmd.venueId;
-      p.vx = p.vy = p.vz = 0;
-      p.speed = 0;
-      s.venueLine = iw ? iw.greeting : v ? VENUE_GREETING[v.kind] : "";
-      if (iw) {
-        s.interior = { id: cmd.venueId, x: iw.spawn.x, y: iw.floorAt(iw.spawn.x, iw.spawn.z), z: iw.spawn.z, yaw: iw.spawn.yaw, seat: -1 };
-        p.stumbleX = p.stumbleZ = 0;
-        toast(s, iw.greeting);
-      }
-      break;
-    }
+    case "enter":
+      return enterVenue(s, cmd, w);
 
-    case "leave": {
-      if (p.mode !== "inside") return;
-      if (coatStopsLeave(s, w)) return;
-      const iw = s.interior ? (w.interior?.(s.interior.id) ?? null) : null;
-      if (iw) p.yaw = iw.door.yaw;
-      p.mode = "walk";
-      p.venueId = null;
-      p.vx = p.vy = p.vz = 0;
-      s.interior = null;
-      break;
-    }
+    case "leave":
+      return leaveVenue(s, w);
 
-    case "interiorWarp": {
-      const it = s.interior;
-      if (p.mode !== "inside" || !it) return;
-      it.x = cmd.x;
-      it.z = cmd.z;
-      it.yaw = cmd.yaw;
-      it.seat = -1;
-      it.y = w.interior?.(it.id)?.floorAt(cmd.x, cmd.z) ?? 0;
-      p.vx = p.vz = 0;
-      break;
-    }
+    case "interiorWarp":
+      return interiorWarp(s, cmd, w);
 
     case "benchSit":
       applySit(s, cmd, w);
       break;
 
-    case "sit": {
-      const it = s.interior;
-      if (p.mode !== "inside" || !it) return;
-      const seat = cmd.seat >= 0 ? w.interior?.(it.id)?.seats[cmd.seat] : undefined;
-      if (cmd.seat >= 0 && (!seat || Math.hypot(seat.x - it.x, seat.z - it.z) > 2.5)) return;
-      it.seat = seat ? cmd.seat : -1;
-      p.vx = p.vz = 0;
-      break;
-    }
+    case "sit":
+      return sitInterior(s, cmd, w);
 
     case "toggleSkis":
-      if (p.mode === "ski" && p.butt) {
-        p.mode = "walk";
-        p.butt = false;
-        p.vx = p.vy = p.vz = 0;
-      } else if (p.mode === "ski") {
-        p.mode = "walk";
-        p.vx = p.vy = p.vz = 0;
-      } else if (p.mode === "walk") {
-        if (!st.hasSkis && !cmd.butt && !buttSlope(w, p.x, p.z)) return;
-        if (!st.hasSkis || cmd.butt) {
-          p.mode = "ski";
-          p.butt = true;
-          p.buttMoved = false;
-          p.buttStill = 0;
-          p.steer = 0;
-          p.vx *= 0.5;
-          p.vz *= 0.5;
-          p.vy = 0;
-          quip(s, "A/D steer · S brake · C stand up", "info", 900);
-          return;
-        }
-        p.mode = "ski";
-        p.vx = p.vy = p.vz = 0;
-        p.steer = 0;
-        if (st.xcSkis)
-          quip(
-            s,
-            st.xcSkis === "skate"
-              ? "Tap W in rhythm to skate · Space double-pole · S plough"
-              : "Tap W in rhythm to kick · Space double-pole · hold A/D to step out of the tracks",
-            "info",
-            900,
-          );
-        else quip(s, onBoard(s) ? "W push · A/D carve · S brake · Space jump" : "W pole · A/D carve · S plough · Space jump", "info", 900);
-      }
-      break;
+      return toggleSkis(s, cmd, w);
 
-    case "rideLift": {
-      if (p.mode !== "walk" && p.mode !== "ski") return;
-      const path = w.liftPath(cmd.liftId);
-      if (!path) return;
-      const b = path.points[0];
-      if (Math.hypot(b.x - p.x, b.z - p.z) > LIFT_BOARD_M) return;
-      if (!st.hasLiftPass) {
-        toast(s, "The gate beeps angrily. No lift pass!", "bad");
-        return;
-      }
-      p.mode = "lift";
-      p.liftId = cmd.liftId;
-      p.liftS = 0;
-      p.fastForward = false;
-      p.vx = p.vy = p.vz = 0;
-      break;
-    }
+    case "rideLift":
+      return rideLift(s, cmd, w);
 
     case "liftExit":
       exitLift(s, w);
@@ -256,13 +291,8 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       applyClimbCommand(s, cmd);
       break;
 
-    case "hop": {
-      const h = hotspotById(w, cmd.id);
-      if (!h || !hopStart(s)) break;
-      const at = landingAt(w, h, s.drive?.vehicles ?? [], LAND);
-      teleport(s, { x: at[0], z: at[1], yaw: h.yaw }, w);
-      break;
-    }
+    case "hop":
+      return hopTo(s, cmd, w);
 
     case "drops":
       applyDropCommand(s, cmd.cmd);

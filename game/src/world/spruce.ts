@@ -81,12 +81,10 @@ export function spruceCrown(tri: Tri, shape: SpruceShape, p: SprucePalette, mid:
         tri(sL, sR, tL, under, under, edge);
         tri(sR, tR, tL, under, edge, edge);
       } else {
-        if (!mid) tri(root, sL, sR, topCol, cap, cap);
         tri(sL, tip, sR, cap, lipCol, cap);
-        if (!mid) tri(root, sR, sL, under, under, under);
         tri(sL, sR, tip, under, under, edge);
       }
-      if (shape.mounds && w < whorls - 1) {
+      if (!mid && w < whorls - 1) {
         const bx = mx + ca * L * 0.06,
           bz = mz + sa * L * 0.06;
         const mound = [bx, my + thick * (1.4 + rr()), bz];

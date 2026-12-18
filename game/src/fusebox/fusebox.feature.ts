@@ -31,7 +31,7 @@ function buildCabinet(): { group: THREE.Group; lamp: THREE.MeshBasicMaterial } {
 }
 
 export default defineFeature("fusebox", {
-  after: ["events", "popups", "net"],
+  after: ["events", "popups", "net", "quests"],
   mount(ctx) {
     const net = ctx.get("net");
     const events = ctx.get("events");
@@ -50,6 +50,7 @@ export default defineFeature("fusebox", {
       wrong: 0,
     };
     let remoteFixed = "";
+    let unsent = "";
     let boxX = 0;
     let boxZ = 0;
     let wrongId = "";
@@ -89,6 +90,7 @@ export default defineFeature("fusebox", {
           forced = null;
           state.wrong = 0;
           lockUntil = 0;
+          unsent = "";
           hide();
         }
         const minute = Math.floor(s.time);
@@ -98,6 +100,7 @@ export default defineFeature("fusebox", {
           if (h?.id !== wrongId) state.wrong = 0;
           wrongId = h?.id ?? "";
         }
+        if (unsent && net.sendQuest("done", FUSEBOX_QID, encodeFixed(unsent))) unsent = "";
         if (h && (state.fixed === h.id || remoteFixed === h.id)) {
           power.cut = 0;
           hide();
@@ -131,6 +134,7 @@ export default defineFeature("fusebox", {
         title: "Fuse box",
         line: LINES.clue(blown),
         key: "fusebox",
+        keep: () => live?.id === h.id,
         choices: order(h).map((i) => ({ id: String(i), label: FUSES[i] })),
         onPick: (c) => {
           const cur = live;
@@ -142,7 +146,7 @@ export default defineFeature("fusebox", {
               localStorage.setItem(FIXED_KEY, cur.id);
             } catch {}
             doneEncounters.add(cur.id);
-            net.sendQuest("done", FUSEBOX_QID, encodeFixed(cur.id));
+            unsent = cur.id;
             power.cut = 0;
             hide();
             ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.fixed(eur), kind: "good" } });

@@ -11,6 +11,7 @@ import { distSqToSegment, rng } from "./util";
 import { addThinPole } from "./thinSolids";
 import { ParkingGroup } from "../render/parking";
 import { BUDGET } from "../render/budget";
+import { quality } from "../render/quality";
 
 const CHUNK = 300;
 const NEAR = 480;
@@ -107,7 +108,7 @@ function rimeShade(p: Proto, r: () => number, hollow: THREE.Color): void {
 
 function lump(r: () => number, rad: number, squash: number, x: number, y: number, z: number): THREE.BufferGeometry {
   const k = [r() * 6.28, r() * 6.28, r() * 6.28];
-  return deform(sphere(1, BUDGET.on ? 5 : 7, BUDGET.on ? 3 : 4), (v) => {
+  return deform(sphere(1, BUDGET.on ? 5 : quality.tier === "high" ? 7 : 6, BUDGET.on || quality.tier !== "high" ? 3 : 4), (v) => {
     const n = 1 + 0.3 * Math.sin(v.x * 4.1 + k[0]) * Math.sin(v.y * 3.7 + k[1]) + 0.18 * Math.sin(v.z * 5.3 + v.x * 2 + k[2]);
     v.multiplyScalar(n * rad);
     v.y *= squash;

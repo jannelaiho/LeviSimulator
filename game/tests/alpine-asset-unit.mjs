@@ -13,7 +13,7 @@ const check = (ok, message) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${message}`);
   if (!ok) fails++;
 };
-const expected = ["Alloy", "Backrest", "Birch", "Pine", "PickupKit", "Sled", "SnowcatKit", "SnowmobileKit", "Spire", "Spruce", "Tykky"];
+const expected = ["Alloy", "Backrest", "Birch", "Pine", "PickupKit", "Sled", "SnowcatKit", "SnowmobileKit", "Tykky"];
 const meshes = [];
 scene.traverse((object) => {
   if (object.isMesh) meshes.push(object);
@@ -44,7 +44,7 @@ for (const name of expected) {
   geometry.computeBoundingBox();
   const bounds = geometry.boundingBox;
   const size = bounds?.getSize(new Vector3());
-  if (["Spruce", "Spire", "Birch", "Tykky", "Pine"].includes(name))
+  if (["Birch", "Tykky", "Pine"].includes(name))
     check(Math.abs(size.y - 1) < 0.05 && Math.abs(bounds.min.y) < 0.05, name + " is unit height and rooted at the origin");
   if (name === "Sled") check(size.z > 1.9 && size.y > 0.95 && size.x < 0.7, "sled faces along Z with full-height handles");
   if (name === "Alloy") check(size.x < 0.3 && size.y === 2 && size.z === 2, "wheel is a unit disk facing X");

@@ -226,8 +226,6 @@ def pickup_kit():
     kit.save("PickupKit")
 
 
-conifer("Spruce", 42, 0.19, 0.13, 9)
-conifer("Spire", 76, 0.155, 0.08, 10)
 conifer("Tykky", 8, 0.21, 0.12, 10, True)
 conifer("Pine", 15, 0.21, 0.48, 6)
 birch()

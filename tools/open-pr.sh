@@ -10,7 +10,7 @@ Push the current branch and open its pull request, or update the one already ope
 
 Usage:
   tools/open-pr.sh --confirm [--repo OWNER/REPO] --title TITLE --body-file PATH
-    [--issue NUMBER]... [--relation closes|related] [--draft] [--no-rebase]
+    [--issue NUMBER]... [--relation closes|related] [--draft] [--no-rebase] [--merge-main]
     [--base main] [--branch NAME] [--head-owner OWNER]
 
 Opening: --title and --body-file are required, and so is the issue: --issue N, or a "Closes #N" line in the
@@ -25,6 +25,9 @@ If the branch is behind the base it is rebased onto it first. On a conflict the 
   left as it was, and the conflicting files are listed. --no-rebase pushes the branch as it is.
 A branch rewritten since its last push (a rebase) is pushed with --force-with-lease, and only when every commit
   on the remote branch is in HEAD, so it never drops a commit pushed from elsewhere.
+--merge-main brings a branch that is behind the base up to date by merging the base in (committed as you, pushed with a
+  plain push) instead of rebasing, so a branch that may not be force-pushed, such as a cloud session's claude/… one,
+  is never rewritten. A conflict aborts the merge and lists the files, like the rebase path.
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
 your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are
@@ -54,12 +57,14 @@ issues=
 relation=closes
 draft=false
 rebase=true
+merge_main=false
 branch_arg=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --confirm) confirm=true; shift ;;
     --draft) draft=true; shift ;;
     --no-rebase) rebase=false; shift ;;
+    --merge-main) merge_main=true; shift ;;
     --title)
       [ "$#" -ge 2 ] || fail "--title requires a value"
       title=$2; shift 2 ;;
@@ -138,7 +143,16 @@ case "$(git -C "$root" config user.email 2>/dev/null || true)" in
   ''|*@anthropic.com) sh "$(dirname "$0")/set-git-identity.sh" >&2 || true ;;
 esac
 start_head=$(git -C "$root" rev-parse HEAD)
-if [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
+if [ "$merge_main" = true ] && [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
+  printf 'open-pr: merging %s/%s into the branch\n' "$repo" "$base" >&2
+  if ! git -C "$root" merge -q --no-edit "$base_sha" >/dev/null 2>&1; then
+    conflicts=$(git -C "$root" diff --name-only --diff-filter=U | sed 's/^/  /')
+    [ -n "$conflicts" ] || conflicts='  (no file listed: run the merge by hand to see why it stopped)'
+    git -C "$root" merge --abort >/dev/null 2>&1 || true
+    printf 'open-pr: merging %s/%s conflicts in:\n%s\n' "$repo" "$base" "$conflicts" >&2
+    fail "nothing was pushed and the branch is as it was. Resolve it by hand (git fetch $base_url $base && git merge FETCH_HEAD), then run this again"
+  fi
+elif [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
   printf 'open-pr: rebasing onto %s/%s\n' "$repo" "$base" >&2
   if ! git -C "$root" rebase -q "$base_sha" >/dev/null 2>&1; then
     conflicts=$(git -C "$root" diff --name-only --diff-filter=U | sed 's/^/  /')

@@ -1,4 +1,3 @@
-// Node unit checks for the sim side of a taxi booked to another player (src/sim/vehicle.ts "moveTaxiDrop" and
 import { build } from "esbuild";
 
 const out = await build({
@@ -138,7 +137,6 @@ ok(!taxiDropOpen({ phase: "leaving", t: 0 }), "a leaving taxi takes no new drop"
 }
 
 {
-  // WireState: [x, y, z, yaw, mode, speed, intox, flags, steer, veh, vcol, interior] (cm)
   const st = (x, z, interior = "") => [x, 0, z, 0, 0, 0, 0, 0, 0, 0, 0, interior];
   const door = [120_000, -40_000];
   ok(pingInRange(st(100_000, -40_000), null, 100_500, -40_000), "outdoors: a ping a few metres away goes out");

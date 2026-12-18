@@ -1,5 +1,3 @@
-// Node unit checks for the fallen tree (src/fallentree): shared sawing total only ever rises, a press needs a gap, the
-// thanks goes only to someone who really helped, and the road blockers span the trunk.
 import { build } from "esbuild";
 
 const out = await build({
@@ -50,7 +48,6 @@ ok(j.cleared && j.progress === 1, "friends can clear it");
 ok(!j.due(), "two presses are not enough to be thanked");
 ok(!j.press(100), "a cleared tree cannot be sawn");
 
-// more hands are faster: players pressing at the same moment add up, wherever they are
 const race = (n) => {
   const jobs = Array.from({ length: n }, () => new TreeJob(5));
   let t = 0;
@@ -78,7 +75,6 @@ const idle = new TreeJob(701);
 idle.receive(3, 701, WORK);
 ok(idle.cleared && !idle.due(), "a bystander is not paid");
 
-// sending: a press is reported, throttled, retried when refused, and repeated for latecomers; hearing is not echoed
 const m = new TreeJob(800);
 ok(m.outgoing(1) === -1, "nothing to say at first");
 m.press(1);
@@ -95,7 +91,6 @@ const q = new TreeJob(900);
 q.receive(4, 900, 3);
 ok(q.outgoing(1) === -1 && q.outgoing(60) === -1, "what I hear is never echoed or repeated");
 
-// geometry
 const [ax, az, bx, bz] = trunkEnds(100, 50, 1, 0);
 ok(Math.abs(ax - 100) < 1e-9 && Math.abs(Math.hypot(bx - ax, bz - az) - TRUNK) < 1e-9, "the trunk crosses the road at right angles, TRUNK long");
 ok(trunkDistance(100, 50, ax, az, bx, bz) < 1e-9 && trunkDistance(100 + REACH + 1, 50, ax, az, bx, bz) > REACH, "distance to the trunk");
@@ -111,7 +106,6 @@ ok(
   "the thanks is a few tens of euros",
 );
 
-// the glue: blocks the road while the tree lies there, frees it, pays once
 {
   const G = await import(`data:text/javascript;base64,${Buffer.from(glue.outputFiles[0].text).toString("base64")}`);
   const mk = () => {

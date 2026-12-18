@@ -1,4 +1,3 @@
-// Node unit checks: the show's bursts depend only on the shared world minute.
 import { build } from "esbuild";
 
 const out = await build({

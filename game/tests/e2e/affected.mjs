@@ -6,7 +6,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { scanJobs } from "./jobs.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// covers.json holds what is shared by all tests; each test's own facts come from the header of its script (jobs.mjs).
 export const loadMap = (jobs = scanJobs()) => {
   const map = JSON.parse(fs.readFileSync(path.join(HERE, "covers.json"), "utf8"));
   map.tests = {};
@@ -23,9 +22,6 @@ export const loadMap = (jobs = scanJobs()) => {
 
 export const matches = (entry, file) => (entry.endsWith("/") ? file.startsWith(entry) : file === entry);
 
-// A test is "named" when something asked for it outright: a shared file's list, a flag, its own script or helper changing. A test only matched by a file under `covers` is "ranked", and the map's `cap` limits
-// how many of those run. Each changed file shares one point among the tests it maps to, so a hub file that maps to
-// ten tests lifts each little, and a file only one test covers lifts that test a lot.
 export function affected(files, map, { flags = [], scripts = {}, smoke = true, cap = map.cap ?? null } = {}) {
   const full = [];
   const tests = new Map();
@@ -47,7 +43,6 @@ export function affected(files, map, { flags = [], scripts = {}, smoke = true, c
       full.push(f);
       continue;
     }
-    // the two-browser feed and social tests are smoke only for network, feed and server code
     if (smoke && map.netSmoke.covers.some((e) => matches(e, f))) for (const n of map.netSmoke.tests) add(n, `${f} (net smoke)`);
     const shared = Object.keys(map.shared).find((e) => matches(e, f));
     if (shared) {
@@ -77,7 +72,6 @@ export function affected(files, map, { flags = [], scripts = {}, smoke = true, c
   for (const fl of flags) for (const name of map.flags[fl] ?? []) add(name, `flag ${fl}`);
   if (code && smoke) for (const s of map.smoke) add(s, "smoke");
   if (cap != null && !full.length) {
-    // the smoke set and every named test always run; the file-matched ones fill what is left of the cap, best first
     const ranked = [...tests.keys()].filter((n) => !named.has(n)).sort((a, b) => score.get(b) - score.get(a) || (a < b ? -1 : 1));
     const room = Math.max(0, cap - [...named].filter((n) => !map.smoke.includes(n) && !map.netSmoke.tests.includes(n)).length);
     for (const name of ranked.slice(room)) {
@@ -95,7 +89,7 @@ const git = (args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 // file main gained since looks changed (FULL for any merge of main).
 export function mergedFromMain(from, files, dirty = new Set(), cwd = undefined) {
   const git = (args) => execFileSync("git", args, { encoding: "utf8", cwd, stdio: ["ignore", "pipe", "ignore"] }).trim();
-  // only a merge of main counts: any other merged branch (a pull of the task branch itself) already holds this branch's own work
+  // only a merge of main counts: another merged branch already holds this branch's own work
   const mains = lines(git(["for-each-ref", "--format=%(refname)", "refs/remotes/*/main", "refs/heads/main"]));
   const isMain = (c) =>
     mains.some((m) => {
@@ -124,7 +118,6 @@ const lines = (s) => (s ? s.split("\n").filter(Boolean) : []);
 function main() {
   const base = process.argv[2] ?? "origin/main";
   const smoke = !process.argv.slice(3).includes("--no-smoke");
-  // only a pull request against a branch is capped: a release (tag or first commit) and a fix delta (a commit) run what they pick
   const capped = !process.argv.slice(3).includes("--no-cap") && (process.argv[2] === undefined || /^origin\//.test(process.argv[2]));
   process.chdir(git(["rev-parse", "--show-toplevel"]));
   let from;

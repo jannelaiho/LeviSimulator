@@ -1,4 +1,3 @@
-// Node unit checks for the ski bus coaches (src/bus/line.ts) through slow frames and stalls: they move by the
 import { build } from "esbuild";
 import fs from "node:fs";
 

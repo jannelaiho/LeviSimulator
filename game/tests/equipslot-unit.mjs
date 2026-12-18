@@ -1,5 +1,3 @@
-// Node unit checks for the equipped-item slot (src/equip/slot.ts): the icon, the Q verb and the name the hotbar
-// and the touch HANDS button show for each equipped kind and for what Q actually runs.
 import { build } from "esbuild";
 
 const out = await build({

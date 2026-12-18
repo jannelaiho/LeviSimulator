@@ -84,7 +84,7 @@ if (room) {
     if (p.__e2eWrapped) return p;
     p.__e2eWrapped = true;
     if (LOW && FRAME_SKIP > 1) await p.addInitScript(capFrames, FRAME_SKIP);
-    // Chromium only: WebKit is not on SwiftShader, and ios counts drawn frames
+    // Chromium only: WebKit is not on SwiftShader
     if (DRAW_LESS && isChromium) {
       await p.addInitScript(drawLess);
       await p.addInitScript(noShadows);

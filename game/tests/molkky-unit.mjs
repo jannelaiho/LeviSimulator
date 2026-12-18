@@ -49,7 +49,6 @@ const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);
   if (!c) bad++;
 };
-/** seeded 0..1 (mulberry32), so a failure can be run again */
 const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -256,7 +255,6 @@ const rng = (seed) => () => {
   ok(settles === 1, `it settles once (${settles})`);
   ok(searchRuns === 1, `the search runs once per settle (${searchRuns})`);
   ok(!inRoof(x, z) && y === 0, `it ends outside the roof, on the ground (${x.toFixed(2)}, ${z.toFixed(2)})`);
-  // straight at the fallback: five metres inside, no free spot within reach, the last free point is used
   const o2 = { x: 99, z: 99 };
   P.settleSpot(0, 9, 0, 3.9, free, o2);
   ok(o2.x === 0 && o2.z === 3.9, "five metres inside a roof it goes back to the last free point");

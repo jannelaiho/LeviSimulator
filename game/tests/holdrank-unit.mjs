@@ -1,4 +1,3 @@
-// Node unit checks for who gets Hold E when an ambient action (lie down under the northern lights) is on offer
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 
@@ -253,8 +252,7 @@ scene([lie, sparkler, rocket, door, feed], () => {
   ok(p === "E: Enter Bistro · Hold E: Throw the log on the fire", `lie-down + sparkler + rocket, door + fire: the log is Hold E (${p})`);
 });
 
-// The registrations sit inside constructors that need three.js and the DOM, so the flag is read from the object
-// literal's own top level: nested braces are dropped, so key order, line breaks and what the callbacks do don't matter.
+// the flag is read from the object literal, not a constructor, which needs three.js and the DOM
 function topLevelOf(file, id) {
   const src = readFileSync(file, "utf8");
   const at = src.indexOf(`id: "${id}"`);

@@ -1,4 +1,3 @@
-// Player robbery takes a small, server-enforced share while old and new clients keep the same message shape.
 import { build } from "esbuild";
 import { flatSource } from "./flat-source.mjs";
 

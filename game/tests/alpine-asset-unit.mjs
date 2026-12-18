@@ -44,7 +44,6 @@ for (const name of expected) {
   geometry.computeBoundingBox();
   const bounds = geometry.boundingBox;
   const size = bounds?.getSize(new Vector3());
-  // Local model dimensions: the tree and sled meshes should be recognizably sized, with no huge outliers.
   if (["Spruce", "Spire", "Birch", "Tykky", "Pine"].includes(name))
     check(Math.abs(size.y - 1) < 0.05 && Math.abs(bounds.min.y) < 0.05, name + " is unit height and rooted at the origin");
   if (name === "Sled") check(size.z > 1.9 && size.y > 0.95 && size.x < 0.7, "sled faces along Z with full-height handles");

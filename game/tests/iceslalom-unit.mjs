@@ -1,4 +1,3 @@
-// Node unit checks for the ice slalom's rules: which days have a course, where it is laid, how a run is stepped.
 import { build } from "esbuild";
 
 const out = await build({
@@ -21,7 +20,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// windows
 let days = 0;
 for (let d = 1; d <= 200; d++) {
   const w = R.windowAt((d - 1) * 1440 + 11 * 60 + 90 - 90 + 120);
@@ -33,7 +31,6 @@ const w = [...Array(60).keys()].map((i) => R.windowAt(1440 * (i + 1) + 12 * 60 +
 ok(!!w && w.end - w.start === R.OPEN_MIN, "a window lasts OPEN_MIN world minutes");
 ok(w && R.windowAt(w.start - 1) === null && R.windowAt(w.end) === null, "closed just before and at the end");
 
-// a square lake, 400 m across, 40 cm everywhere
 const lake = {
   lake: {
     id: "t",
@@ -88,7 +85,6 @@ ok(
   "only the light vehicles the ice carries may run",
 );
 
-// a thin patch between two gates, not at them, rules that heading out
 const patched = { ...lake, spots: [{ x: 200, z: 200, r: 14, t: 5, why: "patch" }] };
 const cp = R.layout(patched, { x: 200, z: 200 });
 let clear = true;
@@ -104,7 +100,6 @@ if (cp)
         );
 ok(!cp || clear, "the line between the gates avoids a thin patch");
 
-// a run
 const run = { gate: 1, t: 0 };
 let r = null;
 for (let i = 1; i < R.GATES && !r; i++) r = R.stepRun(c, run, c.gates[i][0], c.gates[i][1], 1);

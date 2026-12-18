@@ -1,7 +1,3 @@
-// Node unit checks for the avanto dare (src/avanto): the rivals' limits are fixed per RNG state and in range, the
-// last rival is the one to beat, the prompt counts who is still in, breathing on the cue keeps the cold back, and the "avantoWin" act pays out once inside.
-// Taking the dare together (src/avanto/together.ts): joining a friend's dare, who counts as in, who wins, and the room's
-// check of the messages (validAvanto in src/net/protocol.ts).
 import { build } from "esbuild";
 
 const out = await build({
@@ -99,7 +95,6 @@ st.player.mode = "inside";
 M.applyCommand(st, { type: "act", action: "avantoWin" }, null);
 ok(st.stats.money === 30, "the win pays €20");
 
-// taking the dare together
 ok(M.stillIn(2, 0) === "2 Finns still in" && M.stillIn(1, 0) === "One Finn still in", "the prompt counts the Finns");
 ok(M.stillIn(0, 1) === "One friend still in" && M.stillIn(2, 3) === "2 Finns and 3 friends still in", "the prompt counts friends with the Finns");
 ok(M.stillIn(0, 0) === "You are the last one in", "nobody else in: you are the last one");
@@ -160,8 +155,6 @@ ok(!V("open", [5, 1, seed], 5, at("")) && !V("join", [5, 1], 6, null), "outdoors
 ok(!V("open", [0, 1, seed], 0, sauna) && !V("join", [5, -1], 6, sauna) && !V("open", [5, 1, -1], 5, sauna), "a bad host, run or seed is refused");
 ok(!V("mark", [5, 1, 0], 5, sauna) && !V("leave", [5, 1], 5, sauna) && !V("prog", [5, 1], 5, sauna), "ops the dare does not use are refused");
 
-// The record board and the climb-out (src/avanto/record.ts): the board accepts a real stay, the ice hole's label and the
-// climb-out line say how it stands, and the steam-cloud snap only counts soon after climbing out.
 ok(M.boardOf(M.AVANTO_BOARD)?.best === "max", "the avanto stay is a board where longer is better");
 ok(
   M.validScore(M.AVANTO_BOARD, 47.34)?.value === 47.3 && !M.validScore(M.AVANTO_BOARD, 2) && !M.validScore(M.AVANTO_BOARD, 500),

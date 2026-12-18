@@ -1,5 +1,3 @@
-// Browser stand-ins for unit tests that import feature files, which read document, window, localStorage and
-// friends when loaded. Call installBrowserStubs() before the bundle is imported; each call replaces the globals.
 export const noop = () => {};
 
 /** A canvas 2D context that records nothing and answers every call. `noisyPixels` makes getImageData return random
@@ -26,7 +24,6 @@ export const ctx2d = ({ noisyPixels = false } = {}) => {
   });
 };
 
-/** A localStorage that keeps its values in memory, so a test can read back what the code saved. */
 export const memStorage = () => {
   const mem = new Map();
   return {
@@ -36,7 +33,6 @@ export const memStorage = () => {
   };
 };
 
-/** Installs document, window, navigator, location, screen, localStorage, matchMedia and Image on globalThis. */
 export const installBrowserStubs = ({ noisyPixels = false, storage = { getItem: () => null, setItem: noop } } = {}) => {
   globalThis.document = {
     createElement: (n) =>
@@ -59,7 +55,6 @@ export const installBrowserStubs = ({ noisyPixels = false, storage = { getItem: 
   globalThis.Image = class {};
 };
 
-/** For tests that only need importing a feature file not to throw on localStorage: an empty store, kept if one exists. */
 export const installStorageStub = () => {
   globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 };

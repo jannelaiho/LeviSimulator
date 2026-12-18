@@ -30,7 +30,6 @@ export function parseKnown(text, software = SOFTWARE) {
   return entries;
 }
 
-/** The text after "FAIL " of each FAIL line in a test's log. */
 export function failLines(log) {
   const out = [];
   for (const line of log.split("\n")) {
@@ -40,7 +39,6 @@ export function failLines(log) {
   return out;
 }
 
-/** The issues behind a log's failures when every FAIL line is listed for this test, else null. */
 export function knownIssues(entries, test, log) {
   const mine = entries.filter((e) => e.test === test);
   const fails = failLines(log);
@@ -54,7 +52,6 @@ export function knownIssues(entries, test, log) {
   return [...issues].sort((a, b) => a - b);
 }
 
-/** Listed checks of a test that did not fail in its log (fixed, or an intermittent one that held this time). */
 export function unseen(entries, test, log) {
   // a skipped test, or one that never got going, says nothing about its checks
   const ran = log.split("\n").map((l) => l.replace(V, ""));
@@ -81,7 +78,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(2);
   }
   if (mode === "check") {
-    // parsed above
   } else if (mode === "match") {
     const [test, log] = rest;
     const issues = knownIssues(entries, test, read(log));

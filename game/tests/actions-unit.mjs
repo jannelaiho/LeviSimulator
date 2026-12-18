@@ -1,4 +1,3 @@
-// Node unit checks for the context action registry: wall ladders, blocking actions and taps on actions with no hold on offer.
 import { build } from "esbuild";
 
 const out = await build({
@@ -101,7 +100,6 @@ try {
     blocker();
   }
 
-  // the hold-toggle setting: a lasting hold stays on after the key is let go, and the next press ends it
   const wind = registerAction({
     id: "test:wind",
     key: "C",

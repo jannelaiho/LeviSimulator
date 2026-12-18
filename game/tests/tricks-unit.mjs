@@ -1,6 +1,3 @@
-// Node unit checks for ski grabs (src/sim/tricks.ts): Space held in the air grabs once it has been let go since
-// take-off, the grab is named by the rotation it starts in, a long one is tweaked, it slows rotation, a grab held
-// into the landing is a crash, and a clean one scores on its own or with a flip.
 import { build } from "esbuild";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -30,7 +27,6 @@ const state = () => ({
   rng: 7,
 });
 const input = (o = {}) => ({ forward: 0, right: 0, run: false, jump: false, jumpHeld: false, jumpCharge: !!o.jumpHeld, camYaw: 0, ...o });
-/** steps of air: each [seconds, input] */
 const fly = (s, steps) => {
   for (const [secs, inp] of steps)
     for (let t = 0; t < secs; t += DT) {
@@ -134,7 +130,6 @@ const said = (s) => s.events.map((e) => e.text).join(" | ");
   ]);
   ok(!s.player.trick.grabbing, "no grab on a bum slide");
 }
-// a backflip started first, then a grab: a safety grab, named with the flip
 {
   const s = state();
   fly(s, [
@@ -146,7 +141,6 @@ const said = (s) => s.events.map((e) => e.text).join(" | ");
   const bad = M.trickLand(s, true);
   ok(bad === null && /flip with a safety grab/i.test(said(s)), `a grab in a flip is a safety grab named with the flip (${bad ?? said(s)})`);
 }
-// the same keys turn the flip slower while grabbing
 {
   const spin = (grab) => {
     const s = state();
@@ -160,7 +154,6 @@ const said = (s) => s.events.map((e) => e.text).join(" | ");
     held = spin(true);
   ok(held < free * 0.85, `grabbing slows the flip (${held.toFixed(2)} rad vs ${free.toFixed(2)})`);
 }
-// spinning first: japan
 {
   const s = state();
   fly(s, [
@@ -173,7 +166,6 @@ const said = (s) => s.events.map((e) => e.text).join(" | ");
   ok(/japan grab/i.test(said(s)), `a grab in a spin is a japan (${said(s)})`);
 }
 
-// a flip let go far from a clean landing is not straightened for you: a quarter flip ends on your head
 {
   const flipFor = (hold) => {
     const s = state();
@@ -192,7 +184,6 @@ const said = (s) => s.events.map((e) => e.text).join(" | ");
   const tap = flipFor(0.3);
   ok(tap.bad === null, `a tap of the flip key that barely tilts you settles back upright (${tap.bad})`);
 }
-// a spin let go near a clean half turn lands, one landed square sideways falls
 {
   const s = state();
   fly(s, [

@@ -1,4 +1,3 @@
-// Node unit checks for the charged jump (src/sim/jumpCharge.ts): tap = the plain jump, the cap is reached and held
 import { JUMP_CAP_SKI, JUMP_CAP_WALK, JUMP_FULL_S, JUMP_TAP_S, jumpLevel, jumpSpeedMul, tickJumpCharge } from "../src/sim/jumpCharge.ts";
 
 let bad = 0;

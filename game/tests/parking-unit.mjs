@@ -1,5 +1,3 @@
-// Node unit checks for render/parking.ts (hidden chunks kept out of three's per-frame walks) and for the small obstacle
-// cells giving a walking body the same collision as the big ones.
 import { build } from "esbuild";
 
 const out = await build({
@@ -26,7 +24,6 @@ const ok = (condition, message) => {
   if (!condition) failed++;
 };
 
-// parking
 const g = new ParkingGroup();
 const a = new THREE.Mesh();
 const b = new THREE.Mesh();
@@ -64,7 +61,6 @@ plain.add(c);
 setShown(c, false);
 ok(!c.visible && plain.children.includes(c), "setShown under a plain group only sets visible");
 
-// collision: a body (radius up to 0.6) gets the same push from the small cells as from the big ones
 const make = () => {
   const q = new WorldQueries({ buildings: [], roads: [], pistes: [], areas: [] }, 2700);
   q.groundAt = (x, z) => Math.sin(x * 0.05) + z * 0.01;

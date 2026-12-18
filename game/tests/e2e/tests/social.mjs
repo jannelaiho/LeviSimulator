@@ -52,7 +52,6 @@ try {
   })();
   check(!!ped, `a lone walker to invite: ${JSON.stringify(ped)}`);
   if (ped) {
-    // close enough for a short walk up
     const near0 = await A.evaluate(() => {
       const q = window.__socPed,
         p = window.__levi.state.player,

@@ -31,7 +31,6 @@ export async function shot(page, label, timeout = 30000) {
       });
     })
     .catch(() => {});
-  // the sheet that drops shadows for speed (preload.mjs) is off while a picture is taken
   const sheet = (off) =>
     page.evaluate((off) => void (document.getElementById("e2e-no-shadows") && (document.getElementById("e2e-no-shadows").disabled = off)), off).catch(() => {});
   await sheet(true);
@@ -111,14 +110,12 @@ export async function skip(browser, reason) {
 export const skipFlagOff = (browser, name, why = "") =>
   skip(browser, `${name.toUpperCase()}_ENABLED is off in this build${why}; to run it, build with VITE_FLAGS=${name}`);
 
-/** Frames per second the page draws right now (measured over `ms`). */
 export const frameRate = (page, ms = 3000) =>
   page.evaluate(
     (ms) =>
       new Promise((res) => {
         let n = 0;
         const t0 = performance.now();
-        // (at least 3 frames, or 5 x ms at most: a page that draws a frame every few seconds still gets a number)
         const f = () => {
           n++;
           const t = performance.now() - t0;
@@ -203,7 +200,7 @@ export async function untilNode(pred, timeout = 15000, every = 100) {
   }
 }
 
-/** Keys the in-page tap may send; the rest (KeyT needs a trusted event, chords, text fields) use Playwright's own press. */
+// KeyT needs a trusted event, so it and chords and text fields use Playwright's own press
 const TAPPABLE = /^(Key[A-SU-Z]|Digit\d|Space|Tab|Escape|Enter|Arrow(Up|Down|Left|Right)|Backquote)$/;
 const KEY_NAMES = { Space: " ", Tab: "Tab", Escape: "Escape", Enter: "Enter" };
 
@@ -223,7 +220,7 @@ function tapInOneTask(page) {
       .evaluate(
         ([code, name]) => {
           const a = document.activeElement;
-          // anything focused but the page itself (a button, a link, a field) needs the browser's own key handling
+          // a focused button, link or field needs the browser's own key handling
           if (a && a !== document.body && a !== document.documentElement && a.tagName !== "CANVAS") return false;
           const k = /^Key/.test(code) ? code.slice(3).toLowerCase() : /^Digit/.test(code) ? code.slice(5) : name;
           const init = { code, key: k, bubbles: true, cancelable: true, composed: true };
@@ -334,7 +331,7 @@ export async function skipIntro(page, { timeoutMs = 45000 * SLACK, synthetic = f
   const t0 = Date.now();
   while (!(await page.evaluate(hudLive))) {
     if (Date.now() - t0 > timeoutMs) return false;
-    // the intro skips on a press and hold: keep the key down until the HUD is up (or the hold has surely run out)
+    // the intro skips only while the key is held down
     if (synthetic) await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" })));
     else await page.keyboard.down("Space");
     await page.waitForFunction(hudLive, null, { timeout: 2500 * SLACK, polling: 50 }).catch(() => {});
@@ -363,9 +360,7 @@ let said = false;
  * date= / season= (e.g. season=live) or wx= (e.g. wx=live, wx=blizzard) keeps it.
  */
 export const neutralQuery = (query = "") => (/(^|[?&])(date|season)=/.test(query) ? "" : "&season=off") + (/(^|[?&])wx=/.test(query) ? "" : "&wx=calm");
-/** A query fragment to append after `?debug`: "date=…", "&date=…" and "?date=…" all become "&date=…". */
 export const debugQuery = (query = "") => (query && !/^[?&]/.test(query) ? `&${query}` : query.replace(/^\?/, "&"));
-/** True while a new trip is still in the Kittilä airport hall (src/airport), where every fresh trip starts. */
 export async function inAirport(page) {
   // entering the hall takes a fade and a chunk load after the HUD is up: wait until it is in, gave up, or not an airport trip
   await until(
@@ -379,7 +374,6 @@ export async function inAirport(page) {
   );
   return page.evaluate(() => window.__levi?.state?.interior?.id === "airport");
 }
-/** Gets through the bus or taxi film the way a player does: after its grace second, holds a key until it ends. */
 export async function skipRideFilm(page) {
   if (!(await page.evaluate(() => !!window.__levi.roadride?.active))) return;
   await page.waitForTimeout(800);
@@ -403,7 +397,6 @@ export async function leaveAirport(page) {
   await page.keyboard.press("e");
   await page.waitForSelector('.slot[data-i="0"]', { timeout: 10000 * SLACK });
   await page.keyboard.press("1");
-  // done once the ride's black screen has lifted and the trip remembers the ride
   const out = await until(
     page,
     () => !window.__levi.state.interior && window.__levi.state.player.mode === "walk" && !!window.__levi.state.airport?.ride,
@@ -415,7 +408,6 @@ export async function leaveAirport(page) {
 }
 export async function boot(page, { query = "", online = false, seed = false, airport = false } = {}) {
   query = debugQuery(query);
-  // a saved trip's title offers the airport arrival in a card that covers Play: tests have already "flown in"
   await page.addInitScript(() => {
     try {
       localStorage.setItem("levi.airport.played", "1");
@@ -430,7 +422,6 @@ export async function boot(page, { query = "", online = false, seed = false, air
     console.log("webgl:", await webglRenderer(page));
   }
   await enterGame(page);
-  // a fresh trip starts in the airport hall; most tests begin in Levi, so they leave it by bus first
   if (!airport && (await inAirport(page)) && !(await leaveAirport(page))) throw new Error("boot: could not leave the airport hall");
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;

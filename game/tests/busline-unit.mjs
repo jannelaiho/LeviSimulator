@@ -1,4 +1,3 @@
-// Node unit checks for the ski bus line (src/bus/route.ts) on the shipped world data: it is built, it serves the
 import { build } from "esbuild";
 import fs from "node:fs";
 

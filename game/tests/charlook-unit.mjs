@@ -1,5 +1,3 @@
-// Node unit checks for the character creator's look (src/profiles/look.ts): new options default to the old look for
-// saves made before them, and every option reaches other players through the existing wire look.
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,7 +25,6 @@ await build({
   write: true,
   logLevel: "silent",
 });
-// the bundle reads settings from storage while it loads
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 const M = await import(pathToFileURL(outfile));
@@ -40,7 +37,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// A save from before hands, boots, backpack, lift pass and stickers existed.
 const old = { skin: 1, hair: 0x2a1c14, hairStyle: 0, face: 0, height: 1, build: 1.05, jacket: 0xc23a2c, jacketStyle: 0, accent: 0xe6e4de };
 Object.assign(old, { pants: 0x141519, pantsStyle: 0, hat: 0xb0302c, hatType: 1, goggles: false, scarf: 0xb0302c, gear: 0xe8e8e6, wear: [] });
 const oldL = cleanCharLook(old);

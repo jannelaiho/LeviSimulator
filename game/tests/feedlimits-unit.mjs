@@ -1,4 +1,3 @@
-// Node unit checks for the feed's per-network limits (worker/feedLimits.ts): without FEED_DEBUG the Worker applies the
 import { build } from "esbuild";
 
 const out = await build({

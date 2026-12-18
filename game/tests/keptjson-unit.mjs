@@ -1,5 +1,3 @@
-// Node unit checks for the per-character store wrapper shared by achievements and scores: lazy flush, force flush,
-// blocked storage and a corrupt blob.
 import { build } from "esbuild";
 
 const out = await build({

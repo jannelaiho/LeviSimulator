@@ -1,5 +1,3 @@
-// Node unit checks for the bar games and karaoke other players see (src/interiors/barWire.ts) and the room's check of
-// their messages (validBarGame in src/net/protocol.ts): board offsets in millimetres, the result lines, and refused shapes.
 import { build } from "esbuild";
 
 const out = await build({

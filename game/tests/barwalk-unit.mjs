@@ -1,4 +1,3 @@
-// Node unit checks for the groups doing the round of the village bars (src/events/barWalk.ts: the polttarit, and the
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";

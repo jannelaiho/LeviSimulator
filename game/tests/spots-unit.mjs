@@ -1,4 +1,3 @@
-// Node unit checks for where interactions are offered (src/world/spots.ts, src/interiors/counterFaces.ts): the zone
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";

@@ -1,4 +1,3 @@
-// Node unit checks for the fake Santa: one impostor among the Santas, spread out on free ground, same on every client.
 import { build } from "esbuild";
 
 const out = await build({

@@ -1,4 +1,3 @@
-// Node unit checks for bear bait: when a hung bait sends its bear, when it rots, and the carry cap.
 import { build } from "esbuild";
 
 const out = await build({

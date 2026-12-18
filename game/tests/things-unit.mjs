@@ -1,4 +1,3 @@
-// Node unit checks for the things commands (src/things/sim.ts): the ATM, the vending machine, the woodpile and the
 import { build } from "esbuild";
 
 const out = await build({

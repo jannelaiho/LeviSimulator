@@ -1,4 +1,3 @@
-// Node unit checks for ski / snowboard carrying and equip / unequip poses.
 import { BOARD_STANCE_YAW, boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "../src/npc/equipment.ts";
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -7,7 +6,6 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { F, validState } from "../src/net/protocol.ts";
 
-// boardPose lives beside the three.js rig, so it is bundled to a file the way charlook-unit loads the rig.
 const dir = mkdtempSync(join(tmpdir(), "levi-equipment-"));
 const outfile = join(dir, "bundle.mjs");
 await build({

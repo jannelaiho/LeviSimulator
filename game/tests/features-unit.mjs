@@ -1,4 +1,3 @@
-// Node unit checks for the feature mechanism (src/features): mount order from `after`, publishing, flags,
 import { build } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
@@ -188,7 +187,6 @@ const walk = (d) => {
   }
 };
 walk(path.join(ROOT, "src"));
-// main.ts and the setup stages in src/boot/ are where the shared systems are published
 const bootDir = path.join(ROOT, "src/boot");
 const main = [path.join(ROOT, "src/main.ts"), ...fs.readdirSync(bootDir).map((n) => path.join(bootDir, n))].map((f) => fs.readFileSync(f, "utf8")).join("\n");
 const published = new Set([...main.matchAll(/host\.provide\(\s*"(\w+)"/g)].map((m) => m[1]));

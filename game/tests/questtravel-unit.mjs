@@ -1,4 +1,3 @@
-// Node unit checks for the Quests app's travel choice (src/quests/travel.ts): when a teleport is worth offering.
 import { build } from "esbuild";
 
 const out = await build({

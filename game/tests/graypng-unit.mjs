@@ -1,4 +1,3 @@
-// Node unit checks for reading the forest mask (src/world/grayPng.ts), which decides where the open-area dressing
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 

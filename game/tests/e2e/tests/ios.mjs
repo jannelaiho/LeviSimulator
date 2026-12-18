@@ -77,7 +77,6 @@ try {
   const f = samples.map((s) => s.frame);
   check(f[3] > f[0] + 3, `rendering: ${f[3] - f[0]} frames in 4.8 s`);
   check(
-    // a new trip starts in the Kittilä airport hall, where the player walks "inside"
     samples.every((s) => s.mode === "walk" || (s.mode === "inside" && s.hall)),
     "player on foot throughout (in the airport hall or in Levi)",
   );

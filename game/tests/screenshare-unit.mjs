@@ -1,4 +1,3 @@
-// Node unit checks for src/voice/screen.ts: who holds the wall, what ends a share, and that a viewer finds a picture again.
 import { build } from "esbuild";
 
 const out = await build({
@@ -109,7 +108,6 @@ function make(over = {}) {
 }
 
 {
-  // two start together on a link that already carries a video line: no track event, and both answers read "inactive"
   const calls = [];
   const { st, share } = make({ renegotiate: (id) => calls.push(id) });
   share.stream = { getVideoTracks: () => [{}], getTracks: () => [] };

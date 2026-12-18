@@ -1,4 +1,3 @@
-// Runs every tests/*-unit.mjs at once (no unit test shares a port or a file), prints each one's output whole, in
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -7,20 +6,18 @@ import { fileURLToPath } from "node:url";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const LIMIT_MS = 120000;
-// Last run's times, so the slowest tests start first and the pool does not end waiting on one long test.
 const TIMES = path.join(dir, "..", "node_modules", ".cache", "unit-times.json");
+// slowest tests start first so the pool does not end waiting on one long test
 let last = {};
 try {
   last = JSON.parse(fs.readFileSync(TIMES, "utf8"));
-} catch {
-  // no earlier run in this checkout: name order, new tests first
-}
+} catch {}
 const files = fs
   .readdirSync(dir)
   .filter((f) => f.endsWith("-unit.mjs"))
   .sort()
   .sort((a, b) => (last[b] ?? Infinity) - (last[a] ?? Infinity));
-// UNIT_JOBS lets test:pr leave cores for the browser tests it runs beside, which time out when starved
+// UNIT_JOBS leaves cores free for the browser tests run beside, which time out when starved
 const jobs = Math.max(1, Number(process.argv[2]) || Math.min(8, Number(process.env.UNIT_JOBS) || os.availableParallelism()));
 
 const run = (f) =>

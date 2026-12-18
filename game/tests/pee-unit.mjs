@@ -1,4 +1,3 @@
-// Node unit checks for how often the game talks about the bladder (src/sim/pee.ts, src/player/peeOffer.ts): the labels
 import { build } from "esbuild";
 
 const out = await build({

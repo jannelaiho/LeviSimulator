@@ -1,5 +1,3 @@
-// The slope webcams' list (src/webcams/cams.ts): every camera is built from the world data, keeps its id, looks at
-// something near enough to see; its link (/cam/<id>) names it, and its id passes the room's check.
 import fs from "node:fs";
 import { build } from "esbuild";
 

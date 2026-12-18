@@ -1,5 +1,3 @@
-// Node unit checks for Frostagram tags and post banners: the tag cleaning the Worker applies (cleanTags), the stored
-// tells and how (postNotice), the tag picker's order and cap, and the banner queue (merging, priority, dropping).
 import { build } from "esbuild";
 import { DatabaseSync } from "node:sqlite";
 

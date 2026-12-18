@@ -1,5 +1,3 @@
-// Node unit checks for the snow kickers along the pistes (src/world/slopeJumps.ts): the real world data gets kickers
-// all over the fell, not just on a few of the longest runs, each lands on a run and none lands on another.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 

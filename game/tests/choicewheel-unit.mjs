@@ -1,4 +1,3 @@
-// Node unit checks for the choice wheel's decisions (src/ui/choiceLayout.ts): short labels, the grouped layout of
 import { build } from "esbuild";
 
 const out = await build({

@@ -1,5 +1,3 @@
-// Node unit checks for the room's memory of built snowmen (src/snowman/keep.ts): what it stores from the knock
-// relay, the caps, a builder leaving or coming back, knocks, the weather melt, saving, and the room's wiring.
 import { flatSource } from "./flat-source.mjs";
 import { build } from "esbuild";
 

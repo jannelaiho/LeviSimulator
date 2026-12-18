@@ -1,6 +1,3 @@
-// Node unit checks for deterministic replay (src/sim/replay.ts): a scripted session of walking drunk, skiing and
-// teleporting is recorded, survives a JSON round trip, and replays to the same state hashes; a changed input or
-// seed is caught at the first checkpoint after it.
 import { build } from "esbuild";
 
 const out = await build({
@@ -25,7 +22,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// a plain slope falling to +z, steep enough to ski down
 const SLOPE = 0.25;
 const world = {
   features: { venues: [], lifts: [], pistes: [], roads: [], spawns: [] },
@@ -46,7 +42,6 @@ const world = {
 const globalWorld = world;
 const TICKS = 930; // not a multiple of HASH_EVERY, so finish() adds a last hash
 const base = { forward: 0, right: 0, run: false, jump: false, jumpHeld: false, jumpCharge: false, jumpRelease: false, camYaw: 0 };
-/** the input and commands of tick t: walk drunk, turn, put skis on, ski with turns, jump, teleport back */
 function script(t) {
   const commands = [];
   let input = base;
@@ -93,7 +88,6 @@ const r = replay(JSON.parse(JSON.stringify(a.rec)), world);
 ok(r.ok && r.ticks === TICKS && r.divergedAt === null, `a recording replays to the same hashes after a JSON round trip (${r.divergedAt ?? "no divergence"})`);
 ok(hashState(r.state) === hashState(a.s), "the replayed end state matches the recorded one");
 
-// a changed step is caught at the first checkpoint after it
 const TAMPER = 300;
 const changed = session(7, (t, input, commands) => ({ input: t === TAMPER ? { ...input, forward: -1 } : input, commands }));
 const tampered = { ...a.rec, frames: changed.rec.frames };
@@ -101,14 +95,12 @@ const rt = replay(tampered, world);
 const first = Math.ceil((TAMPER + 1) / HASH_EVERY) * HASH_EVERY;
 ok(!rt.ok && rt.divergedAt === first, `one changed input is caught at the next checkpoint (tick ${rt.divergedAt}, expected ${first})`);
 
-// a different seed changes what the drunk stumbles do
 const c = session(8);
 ok(hashState(c.s) !== hashState(a.s), "another seed gives another run");
 const swapped = { ...a.rec, start: c.rec.start };
 const rs = replay(swapped, world);
 ok(!rs.ok, `replaying from another seed's start is caught (tick ${rs.divergedAt})`);
 
-// the commands a step is given are not shared with the recording
 const once = new Recorder(newState(0, 0, 3));
 const cmds = [{ type: "teleport", x: 1, z: 2 }];
 const s1 = newState(0, 0, 3);

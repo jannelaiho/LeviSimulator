@@ -32,7 +32,6 @@ try {
   const fresh = async () => watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
   const A = await boot(await fresh());
 
-  // backs the playing character up now (after any backup already on its way) and answers its link
   const backup = (page) =>
     page.evaluate(async () => {
       const P = window.__leviProfiles;
@@ -52,7 +51,6 @@ try {
   const K = a1.key;
   const shown = "LEVI-" + K.match(/.{5}/g).join("-");
 
-  // a fresh browser restores it from the title screen
   const B = await fresh();
   await B.goto(`${BASE}/?debug${debugQuery("")}${neutralQuery("")}`);
   await waitTitle(B);
@@ -85,7 +83,6 @@ try {
   await shot(B, "code-dialog");
   await B.click(".pf-code [data-k=close]");
 
-  // device A moves on; B has not changed, so Play loads A's newer progress first
   await setMoney(A, 5555);
   const a2 = await backup(A);
   check(a2.ok && a2.rev > a1.rev, `device A backed up again (rev ${a2.rev})`);
@@ -146,7 +143,6 @@ try {
   const a3 = await backup(A);
   check(a3.ok && a3.key === fork.key && a3.rev === 1, "A backs up under its new code");
 
-  // straight at the server: the old code still holds B's progress, and bad writes are refused
   const api = (key, init = {}) =>
     A.evaluate(
       async ({ key, init }) => {
@@ -175,7 +171,6 @@ try {
   const none = await api("Z".repeat(20));
   check(none.status === 200 && none.body.rev === 0 && !none.body.data, "an unknown code finds nothing");
 
-  // the offline LEVI1 code still imports, now with the data kept outside the save
   const offline = await A.evaluate(async () => {
     const P = window.__leviProfiles;
     const id = P.playing.id;
@@ -193,7 +188,7 @@ try {
   );
   check(!offline.linked, "an offline import starts without a backup code of its own");
 
-  // the refusals asked for above are logged by the browser as failed loads
+  // the refusals above are logged by the browser as failed loads
   checkNoErrors("cloudsave A", A, /Failed to load resource: the server responded with a status of (400|413)/);
   checkNoErrors("cloudsave B", B);
 } catch (e) {

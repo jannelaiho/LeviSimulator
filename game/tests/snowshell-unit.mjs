@@ -1,4 +1,3 @@
-// Node unit checks for the snow on a snowed-in car (src/drive/snowShell.ts): it covers the body it was built from,
 import { build } from "esbuild";
 
 const out = await build({
@@ -56,7 +55,6 @@ for (const [kind, variant] of kinds) {
           z = pos.getZ(i);
         if (!Number.isFinite(x + y + z)) finite = false;
         maxY = Math.max(maxY, y);
-        // within a parking bay: no wider than the car plus its drifts, no longer than the car plus a metre
         if (Math.abs(x) > body.W / 2 + 0.7 || Math.abs(z) > body.L / 2 + 1.0) inside = false;
         // the roof-centre line lies over the body: never below its top
         if (Math.abs(x) < 1e-6 && y > 0) {
@@ -138,7 +136,6 @@ for (const [kind, variant] of kinds)
         if (e <= 0.15) close++;
         worstIn = Math.max(worstIn, e);
       }
-    // along the middle, bonnet or boot up to the roof (the ends are faces you climb): no 20 cm stride higher than a step
     let prev = gridTop(f.grid, 0, -f.hd + 0.25),
       steepest = 0;
     for (let lz = -f.hd + 0.45; lz <= f.hd - 0.25; lz += 0.2) {

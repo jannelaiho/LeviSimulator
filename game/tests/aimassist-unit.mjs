@@ -1,4 +1,3 @@
-// Node unit checks for the gun aim assist (src/player/aimAssist.ts): cone width and which body it pulls to.
 import { build } from "esbuild";
 
 const out = await build({

@@ -62,7 +62,6 @@ const settle = async () => {
   );
   await wait(300);
 };
-// every take-off (sim ms after rec started) and the highest feet above the ground in each jump, read every sim step
 const rec = () =>
   page.evaluate(() => {
     const L = window.__levi;

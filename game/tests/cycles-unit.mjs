@@ -24,7 +24,6 @@ const resolve = (from, spec) => {
   for (const c of [`${base}.ts`, path.join(base, "index.ts"), base]) if (known.has(c)) return c;
   return null;
 };
-// "import x from", "import {a} from", "import 'x'", "export * from", "export {a} from"; not "import type" / "export type"
 const RE = /^\s*(?:import|export)(?!\s+type\b)\s*(?:[^;'"]*?\sfrom\s*)?["']([^"']+)["']/gm;
 const edges = new Map();
 for (const f of files) {
@@ -39,7 +38,6 @@ for (const f of files) {
   }
   edges.set(f, [...out]);
 }
-// Tarjan strongly connected components
 let idx = 0;
 const st = [];
 const meta = new Map();

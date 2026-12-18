@@ -1,5 +1,3 @@
-// Node unit checks for the steeper fell (src/world/fell.ts): the fell above the village is drawn 1.2 times steeper,
-// the village and the lakes below it stay exactly as surveyed, and survey heights convert both ways.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -71,7 +69,6 @@ for (const h of hf.h) {
 ok(near(top, M.fellY(meta.heightMax), 0.01), `the summit is drawn at ${top.toFixed(1)} m (survey ${meta.heightMax} m)`);
 ok(near(low, meta.heightMin, 0.01), `the lowest ground stays at ${low.toFixed(1)} m`);
 
-// A red run from the top of Levi Six drops further over the same distance.
 const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
 const run = f.pistes.find((p) => p.id === "piste110306581");
 const a = run.points[0],

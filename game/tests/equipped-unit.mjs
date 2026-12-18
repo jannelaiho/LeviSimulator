@@ -1,4 +1,3 @@
-// Node unit checks for the equipped thing (src/sim/equipped.ts): every kind, and which one wins when several apply.
 import { build } from "esbuild";
 
 const out = await build({

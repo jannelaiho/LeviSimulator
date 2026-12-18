@@ -1,6 +1,3 @@
-// Node unit checks that a player on a building roof stays on it: running and jumping up a steep pitch, a
-// knockdown up there (also at the edge), a crash, and a drop onto the roof from above. One 10 x 10 m building with
-// its eaves at 3 m, run through the sim's step() on a flat world.
 import { build } from "esbuild";
 
 const noop = () => {};
@@ -41,7 +38,6 @@ const HALF = 5;
 const EAVE = 3;
 const DT = 1 / 60;
 
-/** A flat world with one square building at the origin, its walls solid below the eaves as in WorldQueries.collide. */
 const house = (deg) => {
   const pitch = Math.tan((deg * Math.PI) / 180);
   const sh = {
@@ -90,7 +86,6 @@ const house = (deg) => {
 
 const roofAt = (w, p) => M.surfaceAt(w.sh, p.x, p.z, 0);
 
-/** Stand on the roof at (x, z) and settle for a few ticks. */
 const standOn = (w, x, z) => {
   const s = M.newState(0, 0, 1);
   Object.assign(s.player, { mode: "walk", x, z, y: M.surfaceAt(w.sh, x, z, 0), vx: 0, vy: 0, vz: 0, grounded: true });
@@ -99,7 +94,6 @@ const standOn = (w, x, z) => {
   return s;
 };
 
-/** Step n ticks; returns the deepest the feet went below the roof while over it (negative = inside it). */
 const run = (s, w, n, inp = {}, onTick) => {
   let depth = Infinity;
   for (let k = 0; k < n; k++) {

@@ -68,7 +68,6 @@ ok(
 const skipped = fake("skip", `await skip(undefined, "no GPU here");`);
 ok(skipped.rc === 0 && has(skipped, /^SKIP no GPU here$/) && !has(skipped, /^ALL OK$/), `a skip exits 0 with a SKIP line and no ALL OK (rc ${skipped.rc})`);
 
-// as run.sh runs a test: with the suite preload, which stamps every line with the seconds since the start
 const preload = new URL("e2e/preload.mjs", import.meta.url).href;
 const stamped = fake("stamped", `check(true, "before");\nthrow new Error("boom");`, ["--import", preload]);
 const T = "^(\\[\\d+\\.\\d+s\\] )?";

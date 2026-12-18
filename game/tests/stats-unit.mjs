@@ -1,4 +1,3 @@
-// Node unit checks for worker/statsAgg.ts (no browser, no worker): bucketing, merging, caps, hour roll-over,
 import { cleanMsg, hash32, makeReport, parseErrors, loadLoop, topFrame } from "../src/telemetry/errors.ts";
 import { addErr } from "../worker/statsAgg.ts";
 import { cohortOf, visitEvent, cleanData, parseEvents, parseUid, newSteps } from "../src/telemetry/engage.ts";
@@ -32,7 +31,6 @@ mergeAgg(a, null);
 mergeAgg(a, "x");
 ok(a.n === 5, "null / non-object merge is a no-op");
 
-// map cap folds into "other"
 const c = emptyAgg();
 const many = {};
 for (let i = 0; i < MAP_CAP.ver + 5; i++) many["b" + i] = 1;
@@ -61,7 +59,6 @@ ok(cur.hk === "2026120622" && cur.h.n === 1 && cur.h.pk === 1, "new hour starts 
 const rooms = { a: [2, 0], b: [3, ROOM_STALE_MS + 10] };
 ok(onlineTotal(rooms, ROOM_STALE_MS + 20) === 3 && !("a" in rooms), "rooms silent for 15 min no longer count");
 
-// engagement counters
 ok(cohortOf(null, "2026-12-11") === "new", "no stored day -> new");
 ok(cohortOf("2026-12-11", "2026-12-11") === "d0" && cohortOf("2026-12-12", "2026-12-11") === "d0", "same day (or clock went back) -> d0");
 ok(cohortOf("2026-12-10", "2026-12-11") === "d1" && cohortOf("2026-12-31", "2027-01-01") === "d1", "next day, also over a year end -> d1");
@@ -72,7 +69,6 @@ ok(
 );
 ok(parseEvents({ e: ["v:new", "s:ski", "s:ski", "x:evil", 5, "v:d1", "s:lift", "s:drink"] }).length === 4, "only known names, deduped, at most 4");
 ok(parseEvents(null).length === 0 && parseEvents({ e: "v:new" }).length === 0, "bad bodies give nothing");
-// unique players
 const U1 = "0123456789abcdef0123456789abcdef";
 ok(parseUid({ e: ["v:new"], u: U1 }) === U1, "a visit with a good id gives the id");
 ok(
@@ -111,7 +107,6 @@ const pr = { skied: 10, lift: true, inside: false, drinks: 0, drive: false, cras
 ok(newSteps(ed, pr).join() === "lift,min5", "new steps reported");
 ok(newSteps(ed, pr).length === 0, "a step is reported once");
 
-// client error reports
 ok(
   cleanMsg("fail https://levi.example/play?room=secret&x=1 at 1234567 id deadbeefcafe") === "fail <url> at <n> id <id>",
   "urls, numbers and long ids are removed from messages",

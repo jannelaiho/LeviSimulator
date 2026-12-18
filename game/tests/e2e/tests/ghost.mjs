@@ -77,14 +77,12 @@ const t1 = await book();
 check(await until(page, () => /first run saved/.test(document.querySelector(".ghost-plate")?.innerText ?? ""), null, 3000), "the finish says it was saved");
 await shot(page, "first-run");
 
-// a second, slower run: the ghost is out there and the gap is behind it
 const slow = ski(course.id, 25);
 await page.waitForTimeout(6000);
 await shot(page, "behind-ghost");
 check((await slow).behind, "a slower run is behind the ghost (+)");
 check((await book()) === t1, "a slower run does not replace the best");
 
-// a faster one: ahead of the ghost and it takes over
 const fast = await ski(course.id, 60);
 check(fast.ahead, "a faster run is ahead of the ghost (\u2212)");
 check((await book()) < t1, "a faster run is kept as the new best");

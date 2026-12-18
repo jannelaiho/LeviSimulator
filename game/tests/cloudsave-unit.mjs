@@ -20,7 +20,6 @@ const ok = (c, m) => {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// codes
 const bytes = new Uint8Array(20).map((_, i) => i * 37 + 5);
 const key = P.newCloudKey(bytes);
 ok(P.CLOUD_KEY_RE.test(key), `a new code has 20 Crockford characters: ${key}`);
@@ -42,7 +41,6 @@ ok(P.cleanCloudKey("LEVI-0000U-11111-22222-33333") === null, "U is not in the al
 ok(P.cleanCloudKey("LEVI1.abc.def") === null, "an offline LEVI1 code is not a short code");
 ok(P.cleanCloudKey(42) === null && P.cleanCloudKey("x".repeat(200)) === null, "non-strings and long input are refused");
 
-// write decisions: only a writer that saw the stored revision may replace it
 ok(same(P.decidePut(null, 0), { ok: true, rev: 1 }), "a new code takes its first write as rev 1");
 ok(same(P.decidePut(null, 7), { ok: true, rev: 8 }), "a code whose row was pruned takes a write after the writer's rev");
 ok(same(P.decidePut({ rev: 3, at: 5 }, 3), { ok: true, rev: 4 }), "a write based on the stored rev is taken");
@@ -51,7 +49,6 @@ ok(!stale.ok && same(stale.head, { rev: 4, at: 9 }), "a write based on an older 
 ok(!P.decidePut({ rev: 4, at: 9 }, 5).ok, "a write based on a rev the server never had is refused");
 ok(!P.decidePut({ rev: 4, at: 9 }, 0).ok, "a fresh device's first write cannot replace an existing backup");
 
-// write bodies
 const sum = "0123456789abcdef0123456789abcdef";
 ok(same(P.cleanPutBody({ base: 2, data: "abc_-09", sum }), { base: 2, data: "abc_-09", sum }), "a good body is taken");
 ok(P.cleanPutBody({ base: 2, data: "abc" }) === null, "a body without the writer's checksum is refused");
@@ -72,7 +69,6 @@ ok(sent[0] === "s0" && sent.includes(`s${S.SENT_KEEP - 2}`), "the oldest writes 
 ok(sent[sent.length - 1] === `s${S.SENT_KEEP + 4}`, "the newest write replaces the previous newest");
 ok(same(S.keepSent(["a", "b"], "a"), ["a", "b"]), "a write sent again is not listed twice");
 
-// the stored id
 const id = await P.cloudId(key);
 ok(/^[0-9a-f]{32}$/.test(id) && id !== key, "the server keys rows by a hash of the code, not the code");
 ok(id === (await P.cloudId(key)) && id !== (await P.cloudId(P.newCloudKey(new Uint8Array(20)))), "the hash is stable and differs per code");

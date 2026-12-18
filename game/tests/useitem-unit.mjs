@@ -1,5 +1,3 @@
-// Node unit checks for the Q resolver (src/player/useItem.ts): which use Q picks for what is in the hands, tap and
-// hold timing per item, a ride's own verb winning, and the empty-slot rule.
 import { build } from "esbuild";
 
 const out = await build({
@@ -70,12 +68,10 @@ const reset = () => {
   winding = false;
   keys.cancel();
 };
-/** a tap: press and let go at once */
 const tap = (s) => {
   keys.press("Q", s, clock);
   keys.release("Q", s);
 };
-/** a hold: press, keep it down past HOLD_S, let go */
 const hold = (s) => {
   keys.press("Q", s, clock);
   keys.tick(s, clock + HOLD_S + 0.05);
@@ -116,7 +112,6 @@ try {
   reset();
   hold(s);
   ok(log.join() === "wind,throw" && commands.length === 0, "a drink: a hold winds up and throws it");
-  // the hold-toggle setting keeps the wind-up on after the key is let go; the next press throws
   keys.latchHolds = true;
   reset();
   keys.press("Q", s, clock);
@@ -133,7 +128,6 @@ try {
   tap(s);
   ok(commands.length === 1 && commands[0].cmd.a === "drop", "an empty glass: a tap puts it down");
 
-  // the empty-slot rule: the glass is gone, the next quick Q does not punch
   s.carry = null;
   clock += 0.2;
   use.observe(s);
@@ -205,7 +199,6 @@ try {
   ok(!available("Q", s).some((e) => e.a.id.startsWith("use:")), "at the wheel: Q is the car's (horn), never the hands'");
   s.player.mode = "walk";
 
-  // a labelled Q action that is not about the hands (skis on) still beats the fists until it moves to its own key
   s.carry = null;
   clock += 5;
   use.observe(s);
@@ -215,7 +208,6 @@ try {
   ok(log.join() === "skis", "empty hands next to a labelled Q action: that action runs, not a punch");
   skis();
 
-  // with the equipped controls the skis live on C: Q punches next to them, C toggles them
   const skisC = registerAction({ id: "skis", key: "C", priority: PRIORITY.skis, label: () => "Skis on", run: () => void log.push("skis") });
   clock += PUNCH_AFTER_EMPTY_S;
   reset();

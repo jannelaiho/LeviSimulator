@@ -1,6 +1,4 @@
-// Node unit checks for MeshBuilder (src/world/mesh.ts): once a builder has made its geometry it lets go of its
-// number arrays, which held several hundred MB on the title screen and got the page killed on iPhones. A deferred
-// builder makes the same geometry as an eager one, and DeferredMeshes builds a chunk only when it is needed.
+// builders let go of their arrays once built: held, they were several hundred MB and got the page killed on iPhones
 import { build } from "esbuild";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -86,7 +84,6 @@ check(hg.getAttribute("color").array instanceof Float32Array && Math.abs(hg.getA
 const hotPart = vertexSlice(hg.getAttribute("color"), 1, 4);
 check(hotPart.array instanceof Float32Array && hotPart.itemSize === 3 && !hotPart.normalized && hotPart.count === 3, "a slice of float colours stays float");
 
-// A deferred builder: adds recorded, raw vertices pushed in between, then built. Same bytes as building eagerly.
 const sphereProto = new Proto([{ geo: new THREE.SphereGeometry(0.7, 7, 5), color: C("#ff00ff") }], true);
 const fill = (b) => {
   const tint = new THREE.Color(0.5, 0.25, 1),
@@ -128,7 +125,6 @@ for (const k of ["position", "normal", "color", "uv", "aExtra"])
 check(same(eg.index.array, lg.index.array), "deferred index matches the eager build byte for byte");
 check(lazy.pos.length + lazy.idx.length === 0 && lazy.count === 0, "a deferred builder lets go of everything once built");
 
-// DeferredMeshes: nothing is built until a chunk is shown in view or the background builder reaches it.
 const dm = new DeferredMeshes();
 const set = new Chunked(100, 1000, false, false, true);
 const mat = new THREE.MeshBasicMaterial();

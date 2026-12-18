@@ -21,7 +21,6 @@ const check = (condition, name) => {
   if (!condition) failed++;
 };
 
-// a flat, straight, narrow classic track running north (−z) from the origin
 const track = {
   id: "t",
   name: "",
@@ -64,7 +63,6 @@ function ride(s, seconds, make) {
   for (let i = 0; i < seconds / DT; i++) stepXc(s, make(i * DT), flat, DT);
 }
 
-// holding W alone strides at a steady, useful pace
 {
   const s = skier();
   ride(s, 12, () => input(1));
@@ -76,7 +74,6 @@ function ride(s, seconds, make) {
   check(x.stam > 50, `twelve seconds of held striding leaves plenty of stamina (${x.stam.toFixed(0)})`);
 }
 
-// tapping W on the beat stays worth a little more than holding it
 {
   const held = skier();
   ride(held, 12, () => input(1));
@@ -85,14 +82,12 @@ function ride(s, seconds, make) {
   check(80 - tapped.player.z > 80 - held.player.z, "well-timed W taps beat simply holding W");
 }
 
-// holding Space double-poles by itself
 {
   const s = skier();
   ride(s, 8, () => input(0, 0, true));
   check(s.player.speed > 2.5, `holding Space double-poles along (${s.player.speed.toFixed(2)} m/s)`);
 }
 
-// steering away from the grooves is immediate: no hold-to-step-out lock
 {
   const s = skier();
   ride(s, 4, () => input(1));
@@ -101,7 +96,6 @@ function ride(s, seconds, make) {
   check(Math.abs(s.player.yaw - yaw0) > 0.3, `D turns you out of the classic tracks right away (${(s.player.yaw - yaw0).toFixed(2)} rad)`);
 }
 
-// a touch stick pushed slightly off straight still gets lined up by the track
 {
   const s = skier(0.25);
   ride(s, 3, () => input(1, 0.2));
@@ -119,7 +113,6 @@ function ride(s, seconds, make) {
   check(!green, "holding W never flashes the rhythm bar green");
 }
 
-// with no steering, a slightly crooked start is lined up with the track
 {
   const s = skier(0.25);
   ride(s, 3, () => input(1));

@@ -65,7 +65,6 @@ const run = (dist, t) => ({ board: "v17", to: "v1", toName: "Somewhere", x: 0, z
 }
 
 {
-  // a steady hour on foot: jog at 5 m/s to the door, then the same distance back to a board, on typical 600 m runs
   const dist = 600;
   const there = dist / 5;
   const r = J.settle(run(dist, there));

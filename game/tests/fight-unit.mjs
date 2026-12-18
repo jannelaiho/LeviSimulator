@@ -1,5 +1,3 @@
-// Fighting: angry groups take turns (src/combat/tactics.ts) and a block or a slipped blow
-// opens a counter window (src/sim/brawl.ts).
 import { build } from "esbuild";
 
 const out = await build({
@@ -28,7 +26,6 @@ const check = (ok, name, extra = "") => {
   if (!ok) bad++;
 };
 
-// --- a fight move outdoors never reads as bathing: other players would see the kicker undressed
 {
   for (let code = 1; code < m.MOVE_BY_CODE.length; code++) {
     const flags = m.F.grounded | m.F.swingA | m.moveBits(code, false);
@@ -41,7 +38,6 @@ const check = (ok, name, extra = "") => {
   check(!m.bathingOnWire("ski", m.F.seated | m.F.bathing), "only walkers bathe");
 }
 
-// --- tactics helpers
 {
   const v = { x: 0, z: 0 };
   m.waitVelocity(0, 6, 6, 1, v);
@@ -57,7 +53,6 @@ const check = (ok, name, extra = "") => {
   check(m.mayEngage(0, 0) && !m.mayEngage(m.MAX_ENGAGED, 0) && !m.mayEngage(0, 0.5), "engaging needs a free slot and no rest");
 }
 
-// --- five angry NPCs share the player: at most MAX_ENGAGED press in at once, and they take turns
 {
   let seed = 7;
   const rng = { next: () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646 };
@@ -70,7 +65,6 @@ const check = (ok, name, extra = "") => {
   const turns = new Set();
   const dt = 1 / 30;
   for (let i = 0; i < 30 * 20; i++) {
-    // as src/npc/fight.ts: recount, then each NPC takes a turn and, while attacking, swings every ~1.2 s
     engaged = npcs.filter((f) => f.engaged).length;
     for (const f of [...npcs, law]) {
       const isLaw = f === law;
@@ -92,7 +86,6 @@ const check = (ok, name, extra = "") => {
   check(law.engaged && lawSwings >= 15, "a bouncer always presses in and takes no one's slot", `${lawSwings} swings`);
 }
 
-// --- an attacker that can't reach the player (stuck behind a table) gives up its turn
 {
   const rng = { next: () => 0.5 };
   const stuck = {},
@@ -112,7 +105,6 @@ const check = (ok, name, extra = "") => {
   check(bouncer.engaged, "a bouncer never gives up");
 }
 
-// --- counter window in the sim
 {
   const world = { features: { venues: [] }, collide: () => false, heightAt: () => 0 };
   const fresh = () => {
@@ -127,7 +119,6 @@ const check = (ok, name, extra = "") => {
     m.brawlState(s);
     return s;
   };
-  // a blow from in front (dx, dz points from the attacker to us; we face -z, the attacker stands at -z)
   const jab = { a: "getHit", strength: 1, dx: 0, dz: 1, by: "person", text: "", zone: "head", move: "jab", breaksGuard: false };
 
   let s = fresh();

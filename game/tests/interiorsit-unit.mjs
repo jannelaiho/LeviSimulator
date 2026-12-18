@@ -1,5 +1,3 @@
-// Node unit checks for the sim's walk-in-venue commands: sit on a seat (and stand up), and leave by the door. The
-// Tuikkuu E2E that covered them was deleted; this runs the same commands without a browser.
 import { build } from "esbuild";
 
 const out = await build({

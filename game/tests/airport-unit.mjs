@@ -1,9 +1,7 @@
-// Node unit checks for the Kittilä airport arrival (src/airport): the lost bag, the rides and the hall's layout.
 import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 
 installStorageStub();
-// a stub that remembers, for the invite's flags
 const kept = new Map();
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
@@ -59,7 +57,6 @@ const keyless = (t) => !/\b(press|tap|click)\b|\[E\]|\bE to\b/i.test(t);
 const lines = Object.values(m.LINES).map((v) => (typeof v === "function" ? v("KTTAY12345") : v));
 check(lines.every(keyless), "the hall's lines name no keys, so they read the same on a phone");
 
-// the hall
 const lay = m.airportLayout();
 check(lay.id === "airport", "the hall's id is the airport id");
 check(JSON.stringify(m.airportLayout()) === JSON.stringify(lay), "the same hall every time");

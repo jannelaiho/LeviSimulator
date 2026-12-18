@@ -1,4 +1,3 @@
-// Node unit checks for the e2e impact map (tests/e2e/covers.json) and the picker that reads it (tests/e2e/affected.mjs):
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -34,7 +33,6 @@ ok(dupName.length === 0, `no job name is used twice (${dupName.join(" ") || "non
 const noScript = entries.filter(([, t]) => !scripts.includes(t.script)).map(([n]) => n);
 ok(noScript.length === 0, `every job names a script that exists (wrong: ${noScript.join(" ") || "none"})`);
 
-// the job list run.sh runs: every declared job, longest measured first, the unmeasured by name
 const job = (name, ...rest) => ({ name, gfx: "low", script: `${name}.mjs`, covers: [], flags: [], shared: [], ...rest[0] });
 const order = ordered(
   [job("b"), job("a"), job("c"), job("d")],
@@ -138,7 +136,6 @@ ok(
 r = pick(["game/src/somewhere/new.ts"]);
 ok(r.unmapped.length === 1 && names(r) === smoke, "a file the map does not know is reported, with the smoke set");
 
-// the cap keeps the named tests and the smoke set, and trims the tests only a changed file matched
 const hubFiles = Object.entries(map.tests)
   .flatMap(([, t]) => t.covers)
   .filter((p) => !p.endsWith("/"));

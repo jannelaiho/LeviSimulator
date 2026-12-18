@@ -1,6 +1,3 @@
-// Node unit checks for live races between players (src/race/model.ts) and the room's check of their messages
-// (validRace in src/net/protocol.ts): hosting, joining, the start, standings, a dropped connection, stale racers; and the
-// vehicle routes (src/race/routes.ts): joining road ways, cutting, checkpoints, judging against the stretch ahead.
 import { build } from "esbuild";
 
 const out = await build({
@@ -22,7 +19,6 @@ const check = (c, name) => {
   if (!c) failures++;
 };
 
-// a room that relays every accepted message to everyone, the sender too, as worker/room.ts does
 const room = () => {
   const players = [];
   let refused = 0;
@@ -59,7 +55,6 @@ const advance = (s, ...ps) => {
   }
 };
 
-// --- a whole race between two players
 {
   const r = room();
   const A = r.add(1, "Anna");
@@ -99,7 +94,6 @@ const advance = (s, ...ps) => {
   check(r.refused() === 0, "the room refused none of the messages");
 }
 
-// --- a racer whose connection drops at the finish still gets everyone's result
 {
   clock.t = 1000;
   const r = room();
@@ -122,7 +116,6 @@ const advance = (s, ...ps) => {
   check(B.book.race.racers[0].time === 40 && B.book.race.phase === "over", "and the host's repeated finish reaches the racer");
 }
 
-// --- a racer who is never heard from again counts as out, so the race ends
 {
   clock.t = 2000;
   const r = room();
@@ -141,7 +134,6 @@ const advance = (s, ...ps) => {
   check(A.book.race.phase === "over" && A.book.race.racers[1].out, "past the resume grace they are out and the race is over");
 }
 
-// --- leaving, calling off, refusals
 {
   clock.t = 3000;
   const r = room();
@@ -171,7 +163,6 @@ const advance = (s, ...ps) => {
   check(!B.book.offers.has(m.offerKey(1, 58)), "an offer the host stopped repeating expires");
 }
 
-// --- the room's check of race messages
 {
   const s = [1000, 0, 2000, 0, 1, 0, 0, 0, 0, 0, 0, ""];
   const v = m.validRace;
@@ -189,7 +180,6 @@ const advance = (s, ...ps) => {
   check(!v("pass", [5, 9], 5, s) && !v("leave", [0, 9], 5, s), "unknown ops and a host id of 0 are refused");
 }
 
-// --- ranking
 {
   const R = (id, time, s, out = false) => ({ id, nick: "", s, time, out, heard: 0 });
   const rk = m.rank([R(1, null, 300), R(2, 55, 0), R(3, null, 500, true), R(4, 51, 0), R(5, null, 400)]);
@@ -200,7 +190,6 @@ const advance = (s, ...ps) => {
   );
 }
 
-// --- review follow-ups: stalls, a missed start, offers only their host can change
 {
   clock.t = 4000;
   const r = room();
@@ -240,7 +229,6 @@ const advance = (s, ...ps) => {
   check(B.book.race?.phase === "over", "for the others too");
 }
 
-// --- judging one run
 {
   const J = new m.Judge();
   J.reset(0, 0);
@@ -266,7 +254,6 @@ const advance = (s, ...ps) => {
 }
 
 {
-  // three ways of a track meeting end to end (one drawn backwards), a junction, and a path that is not a track
   const roads = [
     {
       id: "t1",
@@ -361,7 +348,6 @@ const advance = (s, ...ps) => {
   check(m.nextGate(long, 0) === 0 && m.nextGate(long, 250) === 1 && m.nextGate(long, 3000) === 15, "the next checkpoint follows the racer");
   check(m.raceKindOf("taxi") === "car" && m.raceKindOf("kicksled") === "kicksled" && m.raceKindOf("snowcat") === null, "vehicle kinds race in classes");
 
-  // a hairpin: out 500 m east, back 500 m west 30 m to the north
   const pin = m.cut(
     "h",
     "",
@@ -392,7 +378,6 @@ const advance = (s, ...ps) => {
   check(J.step(500, 5, 1, 0, 0, false, 1, 0.25) === "out", "getting off the vehicle is out");
 }
 
-// what a finished race leaves behind for the recap and the phone app (src/race/results.ts)
 {
   const racer = (id, time, out = false) => ({ id, nick: `r${id}`, s: 0, time, out, heard: 0, moved: 0 });
   const me = racer(2, 61.5);

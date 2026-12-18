@@ -1,4 +1,3 @@
-// Node unit checks for blackout recovery in src/sim/stats.ts: drinking venues only, stable seeded choices and a safe
 import { build } from "esbuild";
 
 const out = await build({
@@ -40,7 +39,6 @@ const world = (venues) => ({
 });
 const wake = (seed, venues = [...other, ...drinking]) => {
   const s = newState(500, 600, seed);
-  // dream: null = this blackout has already rolled no dream (src/sim/dream.ts), so the plain wake-up runs
   s.blackout = { t: 0, applied: false, dream: null };
   s.stats.intox = 95;
   stepBlackout(s, world(venues), BLACKOUT_FADE);

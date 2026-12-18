@@ -1,27 +1,8 @@
-/**
- * Knock-over physics for street furniture (benches, bins, snowmen, signs, ski racks, fences, lamps...).
- * Props.detachKnockable() hides the static merged copy and hands us its geometry; we simulate a dynamic
- * copy, leave it lying in the snow for a while and put the original back once nobody is looking
- * (far away, or too many knocked over at once).
- *
- * Three ways a prop goes down:
- *  - "body": loose things (bins, benches, racks, fences, sledges) are rigid boxes (their bounding box)
- *    with linear + angular momentum; the box corners collide with the terrain (impulse at the contact
- *    point, restitution + Coulomb friction, softer on snow than on packed road), so they tumble, bounce,
- *    slide down slopes and settle flat on whichever face they land on; then they sleep.
- *  - "pivot": bolted posts (signs, patio heaters) shear at the base and topple about it like a falling
- *    rod (alpha = 3g/2H sin theta), with the initial angular speed from the hit; they come to rest along
- *    the terrain (a downhill fall goes further than an uphill one) after a small bounce.
- *  - "lean": lamp posts are heavy and anchored: a hit bends them over to an angle that grows with the
- *    impact (a damped spring onto it); only a very hard hit snaps one off and drops it like a sign.
- * Snowmen don't fall over: they break into their three snowballs, which roll and settle on the snow.
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import { propsRegistry, type Knockable, type KnockKind } from "./props";
 import { SnowPuffs } from "../fx/snowPuff";
 
-/** How a kind of prop reacts: mass 0..1 (how much it slows a car), tall = topples about its base. */
 export const KNOCK_SPEC: Record<KnockKind, { mass: number; tall: boolean; fly: number }> = {
   bench: { mass: 0.12, tall: false, fly: 0.55 },
   bin: { mass: 0.04, tall: false, fly: 0.9 },

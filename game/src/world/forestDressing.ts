@@ -1,13 +1,3 @@
-/**
- * Ground dressing near the player so the woods feel full and lived-in at eye level:
- *  - near ring (16 m cells within ~110 m): snow-buried willow tufts, young spruce saplings, snow-capped mounds
- *    (buried boulders / stumps), fallen snowy logs; dwarf birch and boulders on the open fell
- *  - old animal track lines in the snow (hare, fox, moose) wandering between the trees, even with no animal about
- *  - human traces (64 m cells within ~320 m): an old ski track, a reindeer fence line, a wilderness hut, a hunting
- *    tower (passitorni), a woodpile; trail signs along the paths
- * Everything is deterministic per cell (hash), instanced (one draw call per item kind), rebuilt only when the
- * camera crosses a cell. Fewer / closer on LOW_END (src/render/budget.ts). Huts and towers are solid.
- */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { fellY, surveyM } from "./fell";
@@ -23,7 +13,6 @@ import { openYardHit } from "./openYards/dress";
 
 export const FOREST_DRESSING = true;
 const LOW = BUDGET.on;
-/** Above this height (m) the open fell counts as woods for dressing even where the forest mask is thin. */
 const OPEN_FELL_WOODS = fellY(400);
 const CELL = 16;
 const NEAR_R = LOW ? 64 : 112;

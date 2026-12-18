@@ -54,7 +54,6 @@ const _n = new THREE.Matrix3();
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 
-/** Numbers kept per deferred add(): matrix, tint, paint, then where each raw stream stood (see MeshBuilder). */
 const OP = 16 + 4 + 4 + 6;
 const NO_EXTRA = [0, 0, 0, 0];
 
@@ -65,11 +64,6 @@ export class MeshBuilder {
   uv: number[] = [];
   idx: number[] = [];
   extra: number[] = [];
-  /**
-   * A deferred builder records each add() and makes its vertices only when the geometry is built. Callers may
-   * still push raw vertices (pos, nor, ...) in between, with indices counted from `count`: every op remembers
-   * where each raw stream stood, so the build interleaves them exactly as an eager builder would have.
-   */
   private ops: Proto[] = [];
   private opNum: number[] = [];
   private opExtra: (number[] | undefined)[] = [];
@@ -230,8 +224,7 @@ export class MeshBuilder {
   }
 }
 
-// Normals and colours are stored as normalised integers, padded to four components so every vertex stays
-// 4-byte aligned (Metal would otherwise convert the buffer): 12 bytes a vertex instead of 24, on the CPU and the GPU.
+// Padded to four components: Metal would otherwise convert unaligned vertex buffers.
 function packNormals(nor: number[]): THREE.BufferAttribute {
   const n = nor.length / 3;
   const out = new Int8Array(n * 4);
@@ -417,43 +410,22 @@ interface Pending {
   i: number;
 }
 
-/** Background building ahead of the camera: how far past a chunk's own range, and how long a frame may spend. */
 const AHEAD = 150;
 const FRAME_MS = 3;
-/**
- * After a camera cut (intro shots, spawning, a teleport) everything in view is new: show() builds what is within
- * NEAR_NOW metres at once and the rest for SHOW_MS a frame, so the far details arrive over a few frames instead
- * of in one long one.
- */
 const NEAR_NOW = 200;
 const SHOW_MS = 8;
-/** Contents overhang their chunk's square a little, and shadows reach past the view: build with a margin. */
 const MARGIN = 40;
-/** An unbuilt chunk's stand-in bounds: always outside the view, so the renderer never draws or compiles it. */
 const NOWHERE = new THREE.Sphere(new THREE.Vector3(0, -1e7, 0), 0);
 const SQRT3 = Math.sqrt(3);
 const _frustum = new THREE.Frustum();
 const _pv = new THREE.Matrix4();
 
-/**
- * Chunk meshes whose vertices are made only when the camera first looks their way: most of the world is never
- * seen from the hotel, and building all of it held up the title screen and took memory phones don't have.
- * Everything that decides what stands where and what collides still runs while loading; only the triangles wait.
- * A system shows its chunks through show(), which builds a chunk on the spot when it is in view and the
- * background builder in update() has not got to it yet. An unbuilt chunk is never drawn, so one that is in range
- * but behind the camera can wait.
- */
 export class DeferredMeshes {
   private pending = new Map<THREE.Object3D, Pending>();
   private list: Pending[] = [];
   private cx = 0;
   private cz = 0;
   private showUntil = 0;
-  /**
-   * Metres within which the renderer draws chunks at all (render/budget.ts distanceCull, on phones). That cull
-   * measures from each mesh's bounding sphere, which can be wider than its square, so a chunk counts as drawable
-   * a sphere's radius early: its contents fit in a box as wide as the square and at most as tall.
-   */
   drawRange = Infinity;
 
   mesh(set: Chunked, k: number, mat: THREE.Material, range: number): THREE.Mesh {

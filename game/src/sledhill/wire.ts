@@ -1,23 +1,4 @@
-/**
- * Sleds on the wire. WireState.vcol is free in mode "ski" (unless an XC code, bit 23) and in mode "walk"
- * (unless a reindeer, MOUNT_TAG 0x500000). Sledding sends SLED_TAG = 0x600000 (bits 20..23 = 0110: never an XC code,
- * never a mount code, so today's server passes it through unchanged and old clients ignore it):
- *
- *   bit 0      kind (0 toboggan, 1 snow tube)
- *   bit 1      carried (mode "walk": towing / holding it)
- *   bit 2      passenger (sitting behind someone; bits 8..19 = the driver's player id)
- *   bit 3      heels in (braking)
- *   bit 4      lying flat
- *   bits 5..7  colour index
- *   bits 8..13 tube spin rate, 6-bit two's complement x 0.25 rad/s (not a passenger)
- *   bits 14..17 lean, 4-bit two's complement / 7 (not a passenger)
- *
- * A sled on a snowmobile's tow rope (src/tow) sets bits 1 and 2 together, which no other code does (a carried sled is
- * never ridden, a passenger never carries), with the driver's player id in bits 8..19. Old clients read it as a
- * passenger and draw the rider sitting low behind the line; new ones draw the sled with no spin or lean.
- *
- * Riding is mode "ski" + F.seated (old clients: a butt-slide). No worker change.
- */
+// SLED_TAG 0x600000 (bits 20..23 = 0110) is ignored by old clients and passed by old servers; bits 8..19 hold the driver id for passengers.
 export const SLED_TAG = 0x600000;
 export const SLED_TAG_MASK = 0xf00000;
 

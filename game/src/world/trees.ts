@@ -614,11 +614,6 @@ export class Forest {
       }
   }
 
-  /**
-   * Does the circle (x, z, r) reach under a tree, counting the spread of its lowest branches (a snow-loaded spruce is
-   * metres wide at the snow)? For keeping ground clear, not for collisions. `all` also counts the village trees the
-   * Low tier does not draw, so whatever is placed with it stands in the same place on every tier.
-   */
   treeBaseNear(x: number, z: number, r: number, all: boolean): boolean {
     const d = this.tdim;
     if (!d) return false;

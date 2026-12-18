@@ -29,10 +29,6 @@ export function gridHeight(h: Float32Array, n: number, cell: number, half: numbe
   return a + (b - a) * fz;
 }
 
-/**
- * 255 where the light is fully seen, 0 where the terrain hides it. Row r is z = -half + (r + 0.5) * texel, column c
- * is x likewise, so the map is sampled with u = (x + half) / size, v = (z + half) / size.
- */
 export function shadeMap(h: Float32Array, n: number, size: number, job: ShadeJob): Uint8Array {
   const { res, pen } = job;
   const out = new Uint8Array(res * res);

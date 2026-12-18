@@ -1,8 +1,3 @@
-/**
- * The challenge day: the calendar date in Helsinki (Europe/Helsinki, the game's own time zone), so
- * everybody gets the same three on the same day wherever they play, and the reset is midnight in Lapland.
- * Pure: no DOM. Falls back to a fixed UTC+2 if the browser has no time zone data.
- */
 import { place } from "../place/index.ts";
 const TZ = place.timeZone;
 const DAY_MS = 86_400_000;
@@ -22,7 +17,6 @@ try {
   fmt = null;
 }
 
-/** wall clock in Helsinki: y, m (1-12), d, and ms since local midnight */
 export function helsinki(ms: number): { y: number; m: number; d: number; ofDay: number } {
   if (fmt) {
     const p: Record<string, number> = {};
@@ -39,7 +33,6 @@ export function dayOf(ms: number): number {
   return Math.round(Date.UTC(h.y, h.m - 1, h.d) / DAY_MS);
 }
 
-/** ms until the next Helsinki midnight */
 export function msToReset(ms: number): number {
   return Math.max(1000, DAY_MS - helsinki(ms).ofDay);
 }

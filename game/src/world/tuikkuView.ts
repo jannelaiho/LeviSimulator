@@ -1,17 +1,3 @@
-/**
- * The view out of Tuikkuu's panorama windows, painted from the game's own world: the heightfield is
- * ray-marched from the restaurant's upper floor in every compass direction (snow, the forest from the forest mask,
- * distance haze, the lit pistes, the village's windows and street lamps at night), then the real far fells beyond
- * the map edge are added on the horizon where they are: the Pallas fells to the north-west (~45 km), Ounas behind
- * them, Ylläs and Aakenus to the south-west. Their height above the far horizon is exaggerated ×3 so they read
- * in a window (the real ones are a thin line, ~0.3° high).
- *
- * Two canvases (day = the game's blue polar-noon twilight, night = stars, the lit village) on one cylinder around
- * the room; a patched MeshBasicMaterial blends them by the hour, greys the distance out in overcast / a blizzard
- * (day alpha = how far away a pixel is) and lights the aurora curtain painted in the night alpha as strongly as the
- * sky outside has it. Painted once, in idle slices after the world loads (finished on the spot if someone walks in
- * first); half the size on low graphics.
- */
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { TuikkuPlan } from "./tuikkuPlan";
@@ -39,7 +25,6 @@ export function setTuikkuViewSource(s: ViewSource): void {
 
 export const panoStats = { ms: 0, slices: 0, done: false, syncMs: 0 };
 
-/** cylinder the textures are made for (interior metres, floor = 0, eye at 1.6); texture size in pixels */
 export const PANO = { R: 60, y0: -40, y1: 45, eye: 1.6, W: 2048, H: 768 };
 const LOW_W = 1024,
   LOW_H = 384;

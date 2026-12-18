@@ -1,16 +1,3 @@
-/**
- * Phone / low-memory render budget. Desktop: BUDGET.on = false and nothing here runs.
- *
- * iOS WebKit kills the WebGL context (or the tab) well before a desktop GPU would notice, so on LOW_END devices
- * (src/ui/device.ts: phones, every iOS device, ≤ 4 GB, or after two context losses):
- *  - the quality tier is Low (render/quality.ts: DPR 1, no post / bloom / MSAA / shadows),
- *  - the terrain mesh is built at half resolution (world/index.ts),
- *  - the NPC crowd budget is capped (npc/index.ts),
- *  - fog closes in a little (the far fell still reads as a silhouette), and
- *  - distanceCull() hides merged world chunks (buildings, props, yards, trees…) beyond `range` for the render
- *    call only: their owners never see the change (visibility is put back right after the frame).
- * Targets on an iPhone: < ~250 draw calls, < ~600k triangles.
- */
 import * as THREE from "three";
 import { LOW_END, MIN_GFX_KEY } from "../ui/device";
 
@@ -29,10 +16,6 @@ export const BUDGET = {
 };
 
 const ROOTS = new Set(["world"]);
-/**
- * never culled: the ground and sky have to be there. The lifts are instanced over the whole map, so their
- * sphere is huge and says little about what is near the camera.
- */
 const KEEP = /terrain|sky|snowfall|plumes|aurora|water|lake|^lifts$/i;
 const TREE_REACH = 0.55;
 const tmpS = new THREE.Sphere();

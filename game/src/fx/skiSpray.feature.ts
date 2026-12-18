@@ -1,6 +1,3 @@
-/**
- * Snow spray off ski edges, landing puffs and dust at speed (src/fx/skiSpray.ts).
- */
 import { defineFeature } from "../features/context";
 import { SkiSpray } from "./skiSpray";
 

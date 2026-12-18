@@ -1,18 +1,3 @@
-/**
- * Low-level Web Audio plumbing: buses, master limiter, drunk chain, reverb, noise buffers,
- * voice accounting and small synthesis helpers. Works on any BaseAudioContext (also OfflineAudioContext,
- * which is how the WAV previews are rendered).
- *
- * Graph:
- *   music ─┐                                        ┌─ dry ─┐
- *   sfx   ─┼─ pre ─ lowpass(drunk/hangover) ─ sway ─┤       ├─ master ─ limiter ─ destination
- *   amb   ─┘   ▲                                    └─ wobble delay (detune) ─ wet ─┘   ▲
- *   reverb ────┘  (music/sfx send into the convolver)          ui + post (heartbeat, tinnitus) ─┘
- *
- * (audio polish) after the limiter a gentle soft clipper caps the output at about -1.1 dBFS, and the reverb
- * impulse can be swapped between the outdoor valley and indoor rooms (setSpace).
- */
-
 export interface AudioSettings {
   master: number;
   music: number;
@@ -89,7 +74,6 @@ export class Engine {
   readonly musicSend: GainNode;
   readonly sfxSend: GainNode;
   readonly limiter: DynamicsCompressorNode;
-  /** soft clipper after the limiter (never above ~-1.1 dBFS) */
   readonly clip: WaveShaperNode;
   private conv: ConvolverNode;
   private space = "out";

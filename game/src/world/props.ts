@@ -63,8 +63,6 @@ const PAD_DECK = 0.075;
 const BOOTH_HALF_M = 1.25;
 
 const CHUNK = 300;
-/** near-range sets (props-near, prop-signs) use smaller chunks: culls much better in the shadow pass. They share
- * the NEAR_RANGE chunk key (k * 4 + 1) below, so both must use the same size. */
 const NEAR_CHUNK = 75;
 const NEAR_RANGE = 520;
 const FAR_RANGE = 1400;
@@ -667,7 +665,6 @@ interface ParkedCar {
   yawJitter: number;
   cable: boolean;
 }
-/** Half width and half length (m) an empty bay must have clear of doors to take a car moved from a door. */
 const SPARE_HW = 1.05;
 const SPARE_HL = 2.7;
 
@@ -831,8 +828,6 @@ export class Props {
 
     for (const d of town.doors) this.occ.add(d.x + d.nx * 1.2, d.z + d.nz * 1.2, d.venue ? 1.3 : 1.2);
     for (let i = 0; i < town.lamps.length; i += 2) this.occ.add(town.lamps[i], town.lamps[i + 1], 0.5);
-    // a chairlift or gondola station stands at both ends of the line. The bottom's room reaches the deck's corners
-    // (about 9.5 m, 13 m for a gondola); the top's only covers the deck itself, so the racks beside it still fit
     for (const l of f.lifts) {
       if (l.type !== "gondola" && l.type !== "chair_lift") {
         this.occ.add(l.points[0][0], l.points[0][1], 8);

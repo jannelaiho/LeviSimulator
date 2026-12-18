@@ -1,14 +1,3 @@
-/**
- * Synthesised voices: no TTS, no samples. Both voices are one oscillator (a glottal-ish periodic wave)
- * through three parallel formant band-passes plus a filtered-noise channel for consonants, driven only by
- * AudioParam automation scheduled a little ahead on the audio clock (no per-sample JS). A handful of nodes each.
- *
- *   Talker   the presenters: Finnish-flavoured mumble (stress on the first syllable, phrase declination, breath
- *            pauses). A deterministic syllable stream from (seed, length), so every listener hears the same words.
- *   Singer   the songs' vocals: takes the generator's melody notes (SongPlayer.melHook), one vowel per note, a
- *            consonant onset, delayed vibrato, a doubled voice in the chorus and a short slap echo.
- *   sting()  the station ident: a brass / bell flourish from the instrument bank.
- */
 import type { Bank, InstId, DrumId } from "../audio/bank";
 import { rng } from "../audio/songs";
 
@@ -150,7 +139,6 @@ export interface VoiceSpec {
   range: number;
 }
 
-/** Deterministic syllable stream for `dur` seconds of talk. */
 export function syllables(seed: number, dur: number, v: VoiceSpec, from = 0.25): Syl[] {
   const r = rng(seed);
   const out: Syl[] = [];

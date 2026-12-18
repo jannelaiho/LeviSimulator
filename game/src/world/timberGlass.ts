@@ -1,5 +1,3 @@
-// The wall atlas uses blue-black panes, neutral timber and warm white frames.
-// Read that colour before wall paint tints it and preserve the room lights behind the glass.
 import type * as THREE from "three";
 import { highDetailMaterial } from "./buildingMaterial";
 import { ATLAS, CELL_M } from "./roofs";

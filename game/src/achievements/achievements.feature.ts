@@ -1,8 +1,3 @@
-/**
- * Achievements (src/achievements), loaded as its own chunk after the game starts. Published as "achievements"
- * once loaded, for the phone's achievements tile and the guide. The daily goals (src/daily) load as their own chunk
- * right after it, since they need the achievements, and are published as "daily".
- */
 import { defineFeature } from "../features/context";
 import { serialize } from "../sim";
 import type { Daily } from "../daily";

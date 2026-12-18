@@ -1,5 +1,3 @@
-// Wind scours shallow channels across roof snow. Reuse the terrain's mipmapped
-// noise and the world coordinates supplied by applyGlow so the two layers stay aligned.
 import type * as THREE from "three";
 import { highDetailMaterial } from "./buildingMaterial";
 import { SNOW } from "./roofs";

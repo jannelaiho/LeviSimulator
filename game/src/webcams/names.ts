@@ -1,7 +1,3 @@
-/**
- * The webcams' ids, names and one-line descriptions, in list order. Shared by the game (cams.ts places them) and
- * the Worker, which names the camera in a /cam/<id> link's preview (worker/camLink.ts). Ids are stable: links use them.
- */
 export const CAM_NAMES = {
   square: ["Levin tori", "The village square"],
   street: ["Hissitie", "Sirkka's main street"],

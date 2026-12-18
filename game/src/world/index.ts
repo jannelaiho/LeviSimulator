@@ -45,7 +45,6 @@ import { collideDyn, dynClimbShapes, setSolidSink } from "./thinSolids";
 import type { ClimbShape } from "../sim/climbShape";
 import type { RoofInfo } from "./roofs";
 
-/** Camera heights (m) over which the open fell top turns windy: snow blows sideways and drifts on clear days. */
 const EXPOSED_FROM = fellY(445);
 const EXPOSED_AT = fellY(505);
 

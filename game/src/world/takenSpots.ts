@@ -1,9 +1,3 @@
-/**
- * Ground taken by things placed by rule after the world loaded (rental huts, the season's decorations, the tours
- * kiosk), each with the room it keeps round itself, for a placer that runs after all of them (the mölkky pitch).
- * Reporting a spot changes nothing for the thing itself: it is placed exactly as before and only says where it went.
- */
-
 const spots: number[] = [];
 
 export function takeSpot(x: number, z: number, r: number): void {

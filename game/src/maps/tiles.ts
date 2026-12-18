@@ -1,9 +1,3 @@
-/**
- * The maps' static base, drawn once into tiles of 256 px per zoom band and kept in a small cache shared by the
- * minimap and the big map: a frame only copies tiles and draws what moves. Tiles are drawn lazily, a few per
- * call, with a coarser tile stretched in while a fine one is missing. Labels are not in tiles (they would be cut
- * at tile edges and could not keep clear of each other); the maps place them per view.
- */
 import type { World } from "../types";
 import { quality } from "../render/quality";
 import { LOW_END } from "../ui/device";
@@ -11,7 +5,6 @@ import { buildMapData, type MapData } from "./mapData";
 import { PAL, makeRelief, paintTile, setMapNight } from "./mapPaint";
 import { pickBand } from "./mapMath";
 
-/** metres per tile pixel of each band, finest first */
 export const BANDS: readonly number[] = [0.25, 0.5, 1, 2, 4, 8];
 export const TILE_PX = 256;
 const CAPACITY = 96;
@@ -97,11 +90,6 @@ export class MapTiles {
     return cv;
   }
 
-  /**
-   * Draw the base of a north-up view into c: centre (cx, cz), devMpp metres per canvas pixel, W × H canvas
-   * pixels. At most `budget` missing requested tiles are prepared while one complete coarser band stays visible.
-   * True = every requested tile was ready and the view changed detail bands only once.
-   */
   drawView(c: CanvasRenderingContext2D, cx: number, cz: number, devMpp: number, W: number, H: number, budget: number): boolean {
     const band = this.bandFor(devMpp, W, H);
     if (this.prepareBand(cx, cz, devMpp, W, H, band, budget)) {

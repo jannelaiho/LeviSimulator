@@ -1,27 +1,17 @@
-/**
- * The slope webcams: fixed cameras at the places Levi's own resort webcams look at (the front slope, the village,
- * the World Cup slope, the summit, the lift bases). Each is placed from the world data, so it follows the map when
- * the map is rebuilt: a pole beside a lift line or a piste, a few metres up, looking at where people gather.
- * Pure data, no three.js, so a unit test can check that every camera stands above ground and sees open sky.
- */
 import { VILLAGE_SQUARE } from "../sim/hopSpots";
 import type { Rect } from "../interiors/layout";
 import type { WorldFeatures } from "../types";
 import { CAM_NAMES, type CamId } from "./names";
 
 export interface Webcam {
-  /** stable: tests and the camera list refer to it */
   id: string;
   group: "village" | "slopes";
   name: string;
   what: string;
   eye: [number, number, number];
   at: [number, number, number];
-  /** vertical field of view, degrees */
   fov: number;
-  /** a camera inside a venue: its id. eye and at then stay unset (zero) and the view comes from the room (insideView) */
   inside?: string;
-  /** half the slow sweep of a panning camera, radians (0: fixed) */
   pan: number;
 }
 
@@ -41,10 +31,6 @@ function inside(group: Webcam["group"], id: CamId, venueId: string): Webcam {
   return { id, group, name: CAM_NAMES[id][0], what: CAM_NAMES[id][1], eye: [0, 0, 0], at: [0, 0, 0], fov: 70, pan: 0, inside: venueId };
 }
 
-/**
- * Where an indoor camera stands: high in the corner of the room you walk into, by the door wall, looking across it.
- * Interior coordinates (the room's own frame, door in the south wall), from the layout's rooms and spawn.
- */
 export function insideView(lay: { rooms: readonly (Rect & { h: number; outdoor?: boolean })[]; spawn: { x: number; z: number } }): {
   eye: [number, number, number];
   at: [number, number, number];

@@ -1,7 +1,3 @@
-/**
- * The sled hill (src/sledhill): tubes at the rack, the run, the kids and the multiplayer sled tag.
- * Published as "sledHill" for the hints, the hotbar and the busy checks; `window.__levi.sled` for tests.
- */
 import { defineFeature } from "../features/context";
 import { SledHill } from "./index";
 

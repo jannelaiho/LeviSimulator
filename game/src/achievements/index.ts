@@ -1,20 +1,3 @@
-/**
- * Achievements: the glue between the game and the engine (./engine.ts).
- *   - listens to what already exists: SimState (read 4× a second), commands on the queue,
- *     reportScore() results, the toast stream (hud.toast is wrapped, nothing else changes), the weather
- *   - one short toast "★ Name" per batch, at most one every 15 s; achievements the game already announced with its
- *     own "★" toast (party, happenings, quests) are earned silently
- *   - rewards are never handed over in play: they wait in the Achievements phone app (./app.ts) until claimed
- *   - first run of a character (the feature is new, or a fresh browser): existing progress is counted and anything
- *     already met is granted quietly, with one line pointing at the app instead of a wall of toasts
- *   - achievement points go to the "achv.points" leaderboard through reportScore() (src/scores uploads it; never from
- *     a ?debug session). A rare one (gold tier / hidden) is told to the room once, on the quest relay (qid "achv")
- *   - ?debug / dev sessions earn nothing (debug commands and console edits can't grant); tests opt in with
- *     &achvtest on localhost / 127.0.0.1
- *
- * main.ts wiring (all marked "(achv)"): construct after Scores; phone.achvApp = achv.phoneApp();
- * achv.update(dt, state, playing) once a frame. Debug: window.__leviAchv (with ?debug).
- */
 import { phoneRoute } from "../ui/hints";
 import type { Command, SimState } from "../sim/types";
 import type { World } from "../types";
@@ -123,7 +106,6 @@ export class Achievements {
     return c ? this.store.of(c.id) : null;
   }
 
-  /** a restored character's achievements (Profiles.carry), replacing what this device had for that id */
   adopt(char: string, v: unknown): void {
     this.store.put(char, cleanChar(v));
     this.engines.delete(char);

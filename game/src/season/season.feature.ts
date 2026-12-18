@@ -1,7 +1,3 @@
-/**
- * The season on the streets (src/season/mount.ts): Christmas decorations, New Year fireworks, weather effects.
- * Published as "season" for the happenings that read its stars and its fireworks stand.
- */
 import { defineFeature } from "../features/context";
 import { mountSeasonWx, type SeasonWx } from "./mount";
 

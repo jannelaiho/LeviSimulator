@@ -1,22 +1,3 @@
-/**
- * Room relay for knocked props and built snowmen. No new message and no worker change: it rides the quest
- * relay (["q", "mark", "knock", ints]) whose generic check is validQuest (op in QUEST_OPS, <= 8 numbers); the server
- * echoes it to everyone (we drop our own). Server budget is 3/s burst 6 per player, shared with the snowball fight,
- * pee, quests…: we keep to 0.8/s burst 2 and queue the rest briefly (newest snowman pose per key replaces older).
- *
- * data[0] = type:
- *   1  prop knocks, up to two per message: [1, id, angMrad, sh, id, angMrad, sh]  sh = speed*10 (0..999) + how*1000
- *      how: 0 full, 1 head (snowman), 2 bend (sign / heater), 3 collapse (finish a beheaded snowman / bent post)
- *   2  my snowman stands / grew:  [2, sid, xCm, zCm, stage + decor*4 + (lean+50)*64, sizePct]
- *   3  a built snowman knocked:   [3, ownerId, sid, angMrad, sh]   sh = speed*10 + keep*1000 (keep 2 = beheaded, 0 = all)
- *   4  my snowman is gone:        [4, sid]
- *   5  strain on a heavy prop:    [5, id, impulse*10]  (two people shoving a bench: everyone adds the others' pushes)
- *   6  from the room (player -1): [6, ownerId, sid, roomSid]  the builder left; their snowman is now the room's
- *      (roomSid 0: it is gone). The room also sends 2 and 4 as player -1 for its own snowmen, and a knock on one is
- *      [3, -1, roomSid, …] (src/snowman/keep.ts SNOW_ROOM_ID).
- *   7–10 player-built snow forts (src/snowman/fortKeep.ts has their layout): 7 my fort stands / grew, 8 blocks
- *      knocked off one, 9 my fort is gone, 10 the room took it over. Clients from before forts ignore them.
- */
 import type { Net } from "../net";
 import { KNOCK_QID } from "../snowman/keep";
 
@@ -83,7 +64,6 @@ export class KnockNet {
     this.queue.push({ data, until, key });
   }
 
-  /** per frame */
   flush(): void {
     if (!this.online) {
       this.queue.length = 0;

@@ -1,7 +1,3 @@
-/**
- * The HUD minimap (src/maps/miniMap.ts) and its setting in the settings panel. Published so the map wiring
- * can hand it the target arrow, the extra places and the tap that opens the big map.
- */
 import { defineFeature } from "../features/context";
 import { addSettingToggle } from "../ui/audioSettings";
 import { MiniMap } from "./miniMap";

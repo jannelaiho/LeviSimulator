@@ -1,30 +1,3 @@
-/**
- * Knocking street props over on foot (benches, bins, snowmen, signs, ski racks, fences, sledges, terrace
- * heaters… anything registered as a Knockable in src/world/props.ts, so the open yards' props too: it is all driven
- * by KnockKind, never by id) and the player-built snowmen (src/snowman/snowmen.ts).
- *
- * What takes a prop down (impulse in "m/s-ish"; FOOT[kind].need says how much it takes):
- *  - melee: the move's own push (PROP_PUSH: a jab little, a push kick / dropkick a lot) plus the run-up (recent
- *    speed * RUNUP). A bin goes from a kick; a bench needs a shove with a run-up (or two people: the others'
- *    shoves arrive as "strain" over the relay and add up for a couple of seconds); a lamp post never goes.
- *    Snowmen: a punch takes the head off (body stays, still solid), a kick / shove / tackle flattens it into snow
- *    lumps (hat and carrot left in the snow). Signs / heaters bend first, the next good hit snaps them off.
- *    Kicking something heavy that doesn't budge hurts your foot (a line, a little energy and dignity).
- *  - sprinting into light things (sledges, bins, snowmen), tumbling / butt-sliding / slow skiing into them
- *    (fast skiing is src/drive/impacts.ts skiProps, knocked-down sliding is (fight2)'s src/player/brawl.ts),
- *    a reindeer at a gallop (src/player/reindeerRide.ts gaitState) through almost anything, a big snowball
- *    (src/snowball) knocks a snowman's head off, any snowball tips a sledge.
- *  - consequences (ours only): heat when people are around (crime "heat", reason "vandalism"), a kid nearby cries
- *    over a snowman, a grown-up shouts; a little fun.
- *
- * Melee detection: (fight2) owns swings and the limb sweep (src/combat/hit.ts) and has no "hit something that is not
- * a body" hook yet. Until it calls meleeHitProps() itself, we watch brawl.strikeSeq (as BrawlGlue does) and run the
- * same sweep() with the props (and the people, who come first) as targets. The first meleeHitProps() call from
- * outside switches that watcher off for good.
- *
- * Multiplayer: every knock / collapse on this client (cars, skis, guns, feet…: PropPhysics.knockListeners) is relayed
- * (src/props/knockNet.ts), and remote ones are replayed here. No worker change.
- */
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import type { World } from "../types";
@@ -125,7 +98,6 @@ export class FootKnock {
   readonly relay: KnockNet | null;
   private seq = -1;
   private external = false;
-  /** applying a remote knock: don't relay it back */
   private applying = false;
   private runV = 0;
   private peakV = 0;
@@ -436,7 +408,6 @@ export class FootKnock {
     return false;
   }
 
-  /** per frame (main.ts, after impacts.update) */
   frame(dt: number, paused: boolean): void {
     if (paused) return;
     this.sayT -= dt;

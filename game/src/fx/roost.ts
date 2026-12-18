@@ -1,8 +1,3 @@
-/**
- * Snow roost: powder thrown up by spinning / sliding wheels (sim/snowCar.ts v.wspin, v.drift)
- * and the bow wave of a car ploughing through deep powder. A fixed pool of soft sprites; nothing allocated
- * per frame. LOW_END gets a smaller pool and a lower emission rate.
- */
 import * as THREE from "three";
 import { LOW_END } from "../ui/device";
 import type { VehicleState } from "../sim/driveTypes";

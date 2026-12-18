@@ -1,12 +1,3 @@
-/**
- * The daily allowance: once per Helsinki calendar day (./clock.ts, the daily challenges' day) the first
- * calm moment in the game pays DAILY_CASH, plus DAILY_CASH_STEP per day of the daily-challenge streak (./book.ts,
- * days in a row with all three done), DAILY_CASH_MAX at most. Pure: no DOM; ./index.ts pays and stores it.
- *
- * Stored twice, both only ever moving forward (a clock set back never pays again):
- *  - on the character's state (s.dailyCash, saved with the money it paid, so a reload never pays twice);
- *  - per device (localStorage "levisim.dailycash.v1", like the daily book), so switching slots can't farm it.
- */
 export const DAILY_CASH = 600;
 export const DAILY_CASH_STEP = 100;
 export const DAILY_CASH_MAX = 1000;

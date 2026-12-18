@@ -1,7 +1,3 @@
-/**
- * One-shot sound recipes (procedural). Each recipe declares how many sources it starts (n) and how long it
- * lasts (dur) so the engine can keep the number of simultaneous voices under its cap.
- */
 import { rnd, type Engine } from "./engine";
 
 export interface SfxOpts {

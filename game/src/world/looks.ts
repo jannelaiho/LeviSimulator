@@ -1,5 +1,3 @@
-// Landmark and street-style dressing for town buildings, called from town.ts addBuilding().
-// Everything here draws with its own random streams (never the town's shared one), so adding it does not move any
 import * as THREE from "three";
 import type { BuildingData, Pt, RoadData, VenueData } from "../types";
 import { type MeshBuilder, Proto, box, cyl, place, rod } from "./mesh";

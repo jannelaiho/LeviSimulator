@@ -1,6 +1,3 @@
-// Roller sections and banked turns shaped into the downhill runs, between the kickers (slopeJumps.ts).
-// Both are smooth height added on top of the terrain, so the ski physics needs nothing new: a roller's crest
-// pops a fast skier into the air like any crest, and a berm's banked wall holds a carving skier in the turn.
 import * as THREE from "three";
 import type { Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -29,7 +26,6 @@ export interface Berm {
   xs: Float64Array;
   zs: Float64Array;
   cum: Float64Array;
-  /** +1 or −1: which side of the centreline (by its left normal) is the outside of the bend */
   o: number;
   H: number;
   x0: number;
@@ -45,7 +41,6 @@ const EVENT_PISTE = "piste1378406771";
 const STATION = 140;
 const SCAN = 15;
 const MAX_SHAPES = 220;
-/** berm cross-section, metres out from the centreline: wall from U0 to U1, flat top to U2, back down by U3 */
 const U0 = 9;
 const U1 = 16;
 const U2 = 17;
@@ -57,9 +52,7 @@ const ROLLER_N = 5;
 const ROLLER_P = 7.5;
 const ROLLER_W = 9;
 const ROLLER_LANE = 9;
-/** share of a roller's length that is its face up to the crest */
 const ROLLER_UP = 0.6;
-/** metres over which a roller fades out to each side */
 const ROLLER_EDGE = 2.5;
 
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -135,8 +128,6 @@ export class SlopeShapes {
       return true;
     };
 
-    // only downhill runs get shapes: trees stand back 22.5 m from those (trees.ts) but only 7 m from a snow park line,
-    // and a berm reaches U3 out
     const runs = allRuns
       .filter((p) => p.type === "downhill" && p.id !== EVENT_PISTE && p.difficulty !== "novice")
       .map((p) => ({ p, len: polylineLength(p.points) }))
@@ -383,8 +374,6 @@ export function rollerHeight(r: Rollers, x: number, z: number): number {
   const hw = r.W / 2;
   if (lat >= hw) return 0;
   const edge = smooth((hw - lat) / ROLLER_EDGE);
-  // a long face up and a shorter one down, meeting at a crest with a kink in it: a smooth hump only bobs the skier,
-  // the kink is what lifts a fast one off the snow, while a slow one just rolls over it
   const q = d % r.P;
   const up = r.P * ROLLER_UP;
   const prof = q < up ? Math.pow(q / up, 1.5) : Math.pow(1 - (q - up) / (r.P - up), 1.5);

@@ -1,6 +1,3 @@
-// Physical snowbanks: a sparse height grid of "snow above the terrain" rasterised from the very meshes
-//   depthAt(x, z)  metres of bank snow above the bare terrain at x, z (0 = no bank). Bilinear, ~O(1).
-// Storage: 0.4 m cells, 6.4 m tiles of Uint8 centimetres in one pooled buffer + a Map of tile offsets (only
 import type * as THREE from "three";
 import type { Heightfield } from "./terrain";
 
@@ -23,10 +20,6 @@ export class SnowBankField {
   private H: Float32Array | null = null;
   private done = false;
 
-  /**
-   * The bank meshes are rasterised a slice at a time by build(), so loading does not wait for them: until it is
-   * done depthAt reads 0 where nothing has been drawn into the grid yet.
-   */
   constructor(
     private hf: Heightfield,
     sources: THREE.Object3D[],

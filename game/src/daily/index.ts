@@ -1,25 +1,3 @@
-/**
- * Daily challenges: three small goals a day (easy, medium, spicy) plus an optional multiplayer bonus, the
- * same for everybody on the same Helsinki date (./clock.ts, ./gen.ts). Each pays a little money, all three pay a
- * bonus, and a streak of days with all three pays at 3 / 7 / 14 / 30.
- *
- * How it counts: its own achievement engine (src/achievements/engine.ts) with the daily metric keys and its own
- * snapshot in the state (s.daily), so progress is a delta from when the day started for this browser, survives a
- * reload (the snapshot is saved with the counters it describes) and never counts twice. A state seen for the first
- * time (a new trip, a character from before this feature) is read quietly: nothing it already did counts.
- * Book, streak and owed rewards: ./book.ts (per device, see there), kept in localStorage "levisim.daily.v1".
- *
- * Shown: a "Today" section at the top of the Achievements phone app (./ui.ts) and its tile's subtitle; one toast
- * per completed challenge (the all-three reward and streak ride on the same line); one "today's three are up" line
- * on the first play of a new day; online, one chat line in the room when somebody clears all three (quest relay,
- * qid "daily", like achievements). The streak goes to the "daily.streak" leaderboard.
- *
- * Clock: online the server's clock (net.remotes.serverNow) decides the day, offline the device's; ./book.ts never
- * lets the day go backwards. ?debug sessions earn nothing (like achievements); tests opt in with &dailytest (or
- * &achvtest) on localhost and get window.__leviDaily (shift the clock, add to a metric).
- *
- * main.ts wiring (marked "(daily)"): after Achievements loads, new Daily({...}); daily.update(dt, state, playing).
- */
 import { phoneRoute } from "../ui/hints";
 import type { Command, SimState, Toast } from "../sim/types";
 import type { World } from "../types";
@@ -45,7 +23,6 @@ const QID = "daily";
 const CASH_KEY = "levisim.dailycash.v1";
 const CASH_CALM = 3; // seconds of calm play (walking / skiing outdoors) before the allowance pays
 
-/** the features this build has (templates of switched-off features are never drawn) */
 export const BUILD_FLAGS: Flags = {
   tours: true,
   scores: true,
@@ -92,7 +69,6 @@ export class Daily {
   private payT = 0;
   private dirty = false;
   private st: SimState | null = null;
-  /** test hook: ms added to the clock */
   offset = 0;
   private roomSeen = new Set<string>();
   readonly cash: CashRec;
@@ -160,7 +136,6 @@ export class Daily {
     if (/[?&](debug|dailytest)\b/.test(location.search)) Object.assign(window, { __leviDaily: this });
   }
 
-  /** ms now: the server's clock online (once it has a real sample), the device's offline; + the test offset */
   now(): number {
     const n = this.o.net;
     const srv = n.client.isOnline ? n.remotes.serverNow() : 0;
@@ -285,7 +260,6 @@ export class Daily {
     }
   }
 
-  /** pay today's allowance at the first calm moment (outdoors, walking or skiing, a few seconds in) */
   private allowance(state: SimState, step: number, fresh: boolean): void {
     if (this.cashSave) {
       this.cashSave = false;

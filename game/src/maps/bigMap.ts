@@ -1,10 +1,3 @@
-/**
- * The big map (M): the whole stage is a north-up map you drag, pinch, scroll and key around, with names that come
- * in as you zoom, a button and key to centre on yourself, and a card for a tapped place that can set it as your
- * waypoint (the "Show on map" waypoint of src/events: beacon, map pin and edge arrow). A few hotspots, drawn as
- * diamonds, also offer a teleport (src/sim/hopSpots.ts, src/sim/hop.ts); the card says why when it is refused. The side panel keeps the
- * taxi, the meet-up ping, the arrow target and "Today in Levi". The static base comes from the shared tiles; only the moving layer is redrawn while it is open.
- */
 import type { World } from "../types";
 import type { RemotePlayer } from "../net/remotes";
 import { eventMarkers } from "../events/markers";
@@ -20,15 +13,12 @@ import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venu
 import type { MapTarget } from "./miniMap";
 import { type Hotspot, hotspotNear } from "../sim/hopSpots";
 
-/** metres per CSS pixel when the map first opens (about a kilometre across a laptop screen) */
 const OPEN_MPP = 0.9;
 const MIN_MPP = 0.18;
 const MAP_DPR_MAX = 1.5;
 const DYN_HZ = 15;
 const BASE_HZ = 30;
-/** tiles drawn per frame while the view settles: the rest borrow a coarser tile until the next frame */
 const TILE_BUDGET = 6;
-/** place icons up to this many metres per pixel; their names up to NAME_MPP */
 const ICON_MPP = 2.6;
 const NAME_MPP = 1;
 const KEY_PAN = 120;
@@ -36,9 +26,7 @@ const ZOOM_STEP = 1.6;
 const PICK_PX = TOUCH ? 24 : 14;
 const MAX_HITS = 320;
 const TAU = Math.PI * 2;
-/** scale bar lengths, metres */
 const SCALES = [10, 20, 50, 100, 200, 500, 1000, 2000];
-/** whether the legend is open, once the player has opened or closed it */
 const LEGEND_STORE = "levisim.mapLegend.v1";
 
 const CSS = `
@@ -143,7 +131,6 @@ export class BigMap {
   waypoint: () => { x: number; z: number } | null = () => null;
   target: () => MapTarget | null = () => null;
   extraPlaces: () => readonly Place[] = () => [];
-  /** faded circles for rumours: a rough area, never an exact spot (alpha 0..1) */
   private dashZone: number[] = [];
   private fontZone = "";
   private fontZoneLabel = "";
@@ -166,7 +153,6 @@ export class BigMap {
   private cardHop: HTMLElement;
   private hopText = "";
   private hopAt = 0;
-  /** place-name widths in CSS px (the font never changes), so a drag or a pinch measures nothing */
   private nameW = new Map<string, number>();
   private eventW = new Map<string, number>();
   private wpBtn: HTMLButtonElement;
@@ -175,7 +161,6 @@ export class BigMap {
   private scaleText: HTMLSpanElement;
   private legend: HTMLDivElement;
   private lit: PlaceKind | null = null;
-  /** the lit kind's markers, listed once when it is picked so the ring frame allocates nothing */
   private litList: { x: number; z: number }[] = [];
   private legendRows = new Map<PlaceKind, HTMLButtonElement>();
   private tiles: MapTiles;
@@ -426,7 +411,6 @@ export class BigMap {
     this.frame();
   }
 
-  /** A rumour circle is 200 m or more from the player, so a map opened on the player would hide it: zoom out until both are in view. */
   private frameZones(): void {
     const v = this.view;
     let x0 = this.px,

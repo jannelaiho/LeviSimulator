@@ -1,9 +1,3 @@
-/**
- * Dev tool (not imported by the game): render the station programme to WAV with an OfflineAudioContext,
- * through the real feed and the game's master chain (music bus, limiter, soft clipper). From the dev server page:
- *   const m = await import("/src/radio/offline.ts");
- *   const r = await m.renderProgramme(serverSec, 300);   // { wav (base64), log: items on air, stats }
- */
 import { Engine } from "../audio/engine";
 import { Bank } from "../audio/bank";
 import { musicStats } from "../audio/songs";

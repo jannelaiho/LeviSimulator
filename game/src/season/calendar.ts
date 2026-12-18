@@ -1,27 +1,4 @@
-/**
- * Real-date season calendar. Pure: a wall-clock time (ms since epoch) -> the season period.
- *
- * Time zone: Europe/Helsinki (Levi's own local time, EET/EEST). Online the wall clock is the server clock
- * (RemotePlayers.serverNow), offline Date.now(), so everyone in a room is in the same period at the same instant.
- *
- * Periods are generous real-date WINDOWS (weeks, never a single day or moment): their showpieces recur inside the
- * window on the shared GAME clock (a game day is 24 real minutes), so anyone who plays at any time during the window
- * sees them. Local dates, inclusive:
- *   early    Oct 1 – Nov 30      early season: thin snow, a few lifts only, fewer people (advent lights from Nov 23)
- *   advent   Dec 1 – Dec 17      kaamos look + Christmas: decorations, market, Joulupukki + elves, gift NPCs
- *   xmas     Dec 18 – Dec 26     Christmas week(s): the densest Christmas content (twice the Santa visits, more trees)
- *   nye      Dec 27 – Jan 6      New Year window: EVERY game midnight is New Year's Eve (crowds, countdown in bars,
- *                                fireworks over the village and the front slope); decorations still up. Bonus: real
- *                                midnight 31 Dec → 1 Jan (Helsinki) gets an extra-large show for whoever is there.
- *   kaamos   Jan 7 – Feb 14      midwinter, the default look (the sun is creeping back: a little daylight)
- *   skiweek  Feb 15 – Mar 15     Finnish ski-holiday weeks: crowds, longer days
- *   spring   Mar 16 – Apr 24     bright days, afternoon slush, icy mornings, terraces
- *   vappu    Apr 25 – May 5      May Day week: student caps, sima (small)
- *   spring   May 6 – May 31      late spring skiing
- *   kaamos   Jun 1 – Sep 30      off-season: it is a ski game, so the game stays in the default winter period
- *                                (offSeason = true; the calendar resumes with "early" on Oct 1). Fireworks stay for
- *                                sale all year (the big shows only in the New Year window).
- */
+// Periods are real-date windows in Europe/Helsinki; offSeason (Jun 1 - Sep 30) falls back to the default kaamos look.
 import { place } from "../place/index.ts";
 import { dayStrength, summerTime, sunOn, type Sun } from "./solar";
 
@@ -97,7 +74,6 @@ export function realNewYear(ms: number): boolean {
   return (p.mo === 12 && p.d === 31 && p.h === 23 && p.mi >= 50) || (p.mo === 1 && p.d === 1 && p.h === 0 && p.mi < 20);
 }
 
-/** Season period at a wall-clock time (ms since epoch). */
 export function seasonAt(ms: number): Season {
   const p = helsinkiParts(ms);
   const { id, off } = idOf(p.mo, p.d);
@@ -124,10 +100,6 @@ export function seasonAt(ms: number): Season {
   };
 }
 
-/**
- * Parse a debug date: "2026-12-31", "2026-12-31T23:50", "12-24" (this year). Interpreted as Helsinki local time
- * (approximated as UTC+2 in winter, +3 in summer). Returns ms since epoch, or null.
- */
 export function parseDebugDate(s: string, nowMs = Date.now()): number | null {
   const m = /^(?:(\d{4})-)?(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2})(?::(\d{2}))?)?$/.exec(s.trim());
   if (!m) return null;

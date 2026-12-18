@@ -6,11 +6,8 @@ import { xcNet, type XcHit, type XcNet } from "../sim/xcTrack";
 import { buildingClimb, profileTop, type ClimbShape, type TopGrid } from "../sim/climbShape";
 
 const CELL = 50;
-/** obstacles are also filed in these smaller cells, for the walking collision every character runs every frame */
 const FINE = 12.5;
-/** metres added around each obstacle when it is filed: a point lookup finds every obstacle within this of it */
 const MARGIN = 2;
-/** probes up to this radius use the small cells */
 const FINE_BODY = 0.6;
 const CLIMB_STEP = 0.45;
 
@@ -166,8 +163,6 @@ export class WorldQueries {
     });
   }
 
-  /** Whether (x, z) is on a cross-country track or within `margin` metres of its edge. Tracks are not pistes, so
-   * pisteAt never sees them (built on first use; the track grid reaches about 3 m past an edge): placement that must leave them free asks this too. */
   onXc(x: number, z: number, margin = 0): boolean {
     return (this.xc ??= xcNet(this.f)).at(x, z, this.xcHit, margin) !== null;
   }
@@ -376,11 +371,6 @@ export class WorldQueries {
     return false;
   }
 
-  /**
-   * Does a bullet at (x, z), h metres above the ground, hit something solid? Buildings are solid (up to roof
-   * height-ish); big circles (trees, sculptures) only at their trunk; small props / fences only low down.
-   * (Walking collision is much fatter: a tree's circle covers its whole canopy.)
-   */
   shotBlocked(x: number, z: number, h: number): boolean {
     const list = this.obstacleGrid.at(x, z);
     if (list)
@@ -405,9 +395,6 @@ export class WorldQueries {
   }
 
   private collideObstacles(pos: THREE.Vector3, radius: number, feetY?: number): boolean {
-    // a small cell holds every obstacle within MARGIN of the point, in the same order as the big one, so a body
-    // (people walk with 0.3 to 0.5) gets the same answer from far fewer candidates. A wider probe can be pushed out
-    // of one obstacle into another filed beyond its small cell, so it keeps the big cells it always used.
     const list = (radius <= FINE_BODY ? this.obstacleFine : this.obstacleGrid).at(pos.x, pos.z);
     if (!list) return false;
     let hit = false;
@@ -416,8 +403,6 @@ export class WorldQueries {
       if (o.hw < 0) continue;
       const rx = pos.x - o.x,
         rz = pos.z - o.z;
-      // a 50 m cell holds hundreds of props at the village square: drop the far ones before any height work
-      // (a box's push-out area is (hw + r) by (hd + r), turned: never wider than their sum along x or z)
       const reach = o.circle ? o.hw + radius : o.hw + o.hd + 2 * radius;
       if (rx >= reach || rx <= -reach || rz >= reach || rz <= -reach) continue;
       if (

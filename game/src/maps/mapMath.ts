@@ -1,9 +1,3 @@
-/**
- * Pure maths shared by the minimap and the big map: the view transform (north-up, metres per CSS pixel), zoom
- * about a point, keeping the view over the world, the edge arrow for an off-map target, label collision and
- * distance text. No DOM and no canvas here, so `tests/maps-unit.mjs` can run it in Node.
- */
-
 export interface MapView {
   cx: number;
   cz: number;
@@ -32,10 +26,6 @@ export function panBy(v: MapView, dx: number, dy: number): void {
 
 const OVERSHOOT = 0.15;
 
-/**
- * Keep the view over the world (half = half the world's size in metres): it may show a strip beyond the edge,
- * never more; a view wider than the world is centred on it.
- */
 export function clampView(v: MapView, half: number): void {
   const hw = (v.w / 2) * v.mpp,
     hh = (v.h / 2) * v.mpp;
@@ -51,7 +41,6 @@ export interface EdgeOut {
   inside: boolean;
   x: number;
   y: number;
-  /** screen angle of the arrow, radians, 0 = pointing up (north), clockwise */
   angle: number;
 }
 
@@ -133,11 +122,6 @@ export function pickBand(bands: readonly number[], devMpp: number): number {
   return best;
 }
 
-/**
- * Whether the maps wear the night palette at this game hour: when the sky is dark, as src/world/sky.ts draws it.
- * In midwinter that is outside about 8:45–15:15; sunHalf (half the real daylight, hours, src/render/weather.ts) widens
- * the light hours around solar noon as the days lengthen.
- */
 export function mapNight(hour: number, sunHalf = 0, noon = 12): boolean {
   const h = ((hour % 24) + 24) % 24;
   const d = Math.abs(h - noon);

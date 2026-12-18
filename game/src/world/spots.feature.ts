@@ -1,8 +1,3 @@
-/**
- * Debug view of the interaction spots (src/world/spots.ts) for tests and screenshots: window.__levi.spots lists them,
- * gives where to stand at one, and outlines every outdoor zone on the ground. Published only in dev builds and with
- * ?debug; nothing is built until show() is called.
- */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { interactionSpots, outdoorCounter, scratchSpot, spotStand, type InteractionSpot, type SpotKind } from "./spots";

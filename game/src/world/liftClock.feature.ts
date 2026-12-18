@@ -1,7 +1,3 @@
-/**
- * Puts every online player's lift chairs in the same place: the chairs follow the server clock once it is known
- * (src/world/lifts.ts), and run on their own time offline.
- */
 import { defineFeature } from "../features/context";
 
 export default defineFeature("liftClock", {

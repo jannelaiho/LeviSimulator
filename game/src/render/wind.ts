@@ -15,11 +15,6 @@ let wx = 0,
   gu = 0.35,
   lastMs = -1;
 
-/**
- * Mean wind for this frame (eased so a forced change or a weather blend never snaps every flag at once).
- * Cheap and idempotent within a frame. When the (wx) weather agent's report has a richer wind (gust
- * strength, a "cold" stillness), fold it in here and nowhere else.
- */
 export function sampleWind(): Wind {
   const now = performance.now();
   if (now === lastMs) return cur;

@@ -1,25 +1,12 @@
-/**
- * Sled-to-sled bumps on the quest relay. Pure TS (no DOM / three.js): the Worker (worker/room.ts) imports the
- * server check, the client (src/sledhill/index.ts) the receiver check, so both apply the same rule.
- *
- * Each client bounces its own sled off where it sees the other one, and a remote position arrives 10 times a second,
- * so the one sitting still often never sees the contact. The player who bounced tells the other one:
- *
- *   ["q", "mark", "sled", [to, dvxCm, dvzCm]]   I bounced off player `to`'s sled; their half of it is (dvx, dvz) cm/s
- *
- * No new message tag and PROTO stays 1. An old client ignores the unknown quest id. An old server relays it like
- * any quest message without the checks below, so the receiver check alone has to keep a stranger from pushing you.
- */
+// No new message tag: an old server relays it unchecked, so the receiver check alone must stop strangers pushing you.
 import { F, MODES, wireToYaw, type QuestData, type WireState } from "../net/protocol";
 import { sledFromWire } from "./wire";
 
 export const SLED_QID = "sled";
 export const SLED_R = [0.45, 0.62] as const;
 export const BUMP_MAX = 12;
-/** server: the target within this of the sender in their last states (cm); states come about 10 times a second */
 export const BUMP_RANGE_CM = 500;
 export const BUMP_DELAY_MAX_S = 0.7;
-/** server: at most one bump from a sender this often (ms) */
 export const BUMP_GAP_MS = 250;
 export const BUMP_AHEAD_S = 0.2;
 export const BUMP_LAG_M = 2.5;
@@ -79,11 +66,7 @@ export function segGap(a0x: number, a0z: number, a1x: number, a1z: number, b0x: 
 }
 
 export const DIR = [0, 0];
-/**
- * Which way a sled travels, into DIR: along its last move (mx, mz) when that is at least `min` long, else along its
- * heading `yaw`. The heading alone is not enough: a toboggan sliding backwards keeps pointing up the hill, and the
- * speed on the wire has no sign.
- */
+// A toboggan sliding backwards keeps pointing uphill and the wire speed has no sign, hence the move direction.
 export function travelDir(mx: number, mz: number, min: number, yaw: number): void {
   const l = Math.hypot(mx, mz);
   if (l >= min && l > 0) {
@@ -94,14 +77,9 @@ export function travelDir(mx: number, mz: number, min: number, yaw: number): voi
     DIR[1] = -Math.cos(yaw);
   }
 }
-/** server: a move between two states at least this long (cm) tells which way a sled is going */
 export const MOVE_MIN_CM = 20;
 export const VEL_MIN = 0.5;
 
-/**
- * Server check of a "sled" quest message: both on sleds, next to each other, a bounded push, not too often. (sMx, sMz)
- * and (tMx, tMz) are the sender's and the target's last moves between two of their states (cm), 0 when not known.
- */
 export function validSledBump(
   op: string,
   d: QuestData,
@@ -127,17 +105,6 @@ export function validSledBump(
   return pushedAway(SEG[2], SEG[3], s[0], s[2], Math.atan2(-DIR[0], -DIR[1]), s[5] * BUMP_AHEAD_S, 30, d[1] as number, d[2] as number);
 }
 
-/**
- * Receiver check: the push (metres per second) to take from a bump the sender reported, or null when their sled as we
- * see it is not riding right next to ours. The push is clamped to BUMP_MAX.
- *
- * Both sleds are seen late, each only along its own track. The sender is drawn `delayMs` behind (the render delay,
- * 110 to 700 ms), so it really is somewhere on the stretch ahead of where it is drawn, the way it is going: along
- * its drawn velocity (fromVx, fromVz) when that is clear, else its heading (travelDir). And it hit a
- * copy of us drawn late on its screen, somewhere on the stretch behind us along our velocity (myVx, myVz), by its delay
- * for us, which we take to be about ours for it. Each stretch is at most BUMP_LEAD_MAX_M. The two stretches must come
- * within both radii + BUMP_LAG_M, and the push must point away from the sender's end of the closest pair of points.
- */
 export function bumpPush(
   from: { mode: string; flags: number; vcol: number; interior: string; x: number; z: number; yaw: number; speed: number } | null,
   fromVx: number,

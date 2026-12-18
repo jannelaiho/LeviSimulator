@@ -1,17 +1,3 @@
-/**
- * Where the sled hill is and what stands on it. Pure data, deterministic (every client builds the same hill),
- * no three.js.
- *
- * The place: the open, north-facing meadow slope just east of Lastenmaa (the children's area with its platter lift,
- * "Lastenmaan sompahissi", at the east end of the front slopes), ~650 m south-east of the hotel. Picked from the
- * height grid and the map data (tools in the sled-hill notes): a 90 m lane at ~19 % (10.5°, steeper at the very top)
- * that flattens into a ~3 % then level run-out, clear of every downhill piste (> 60 m), lift line (> 75 m), road
- * (> 25 m), building and the XC / footpath network, with thin forest only. Real Levi's sledging hill sits with the
- * kids' area at the front slopes too: this is the plausible stand-in on the terrain we have.
- *
- * Hill frame: s = metres down the hill from the top centre T along D, u = metres across (+ = east, i.e. the right
- * hand of someone sitting on a sled facing down). Everything below is given in (s, u) and turned into world x / z.
- */
 export const T = { x: -876, z: -1345 };
 const dl = Math.hypot(3, -93);
 export const D = { x: 3 / dl, z: -93 / dl };
@@ -55,7 +41,6 @@ export function laneAt(s: number, u: number): number {
 export function onLanes(s: number, u: number): boolean {
   return s > -6 && s < TRAP_S + 2 && u > FENCE_W - 0.3 && u < FENCE_E + 0.3;
 }
-/** In the run-out (soft, ungroomed snow that brakes you). 0..1 how far in (ramps over the first 6 m). */
 export function runoutAt(s: number, u: number): number {
   if (u < RUNOUT_U0 - 1 || u > RUNOUT_U1 + 1 || s < TRAP_S || s > BANK_S + 6) return 0;
   return Math.min(1, (s - TRAP_S) / 6);
@@ -125,7 +110,6 @@ export function sledLights(heightAt: (x: number, z: number) => number): { x: num
   return floods().map((f) => ({ x: f.x + (f.tx - f.x) * 0.25, y: heightAt(f.x, f.z) + 9, z: f.z + (f.tz - f.z) * 0.25, tx: f.tx, tz: f.tz }));
 }
 
-/** Circles the forest keeps clear (flat x, z, r triples, as Props.avoid): the whole site plus a margin. */
 export function sledClear(): number[] {
   const out: number[] = [];
   for (let s = -18; s <= BANK_S + 8; s += 7)

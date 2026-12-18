@@ -1,55 +1,3 @@
-/**
- * The achievement engine: turns what the game already keeps (SimState counters, commands on the queue,
- * reportScore() results, the toast stream) into per-character metrics, and metrics into earned tiers and owed rewards.
- * Plain TS: no DOM, no three.js, so it runs in a Node test with synthetic states and events.
- *
- * Cheap by construction: observe() is called a few times a second (the glue throttles it) and only reads scalars
- * and a handful of short arrays; events (commands, reports, toasts) are pushed in as they happen. Only achievements
- * whose metric changed are re-checked.
- *
- * Counting rules (deterministic, idempotent):
- *   - per-trip counters (s.record.drinks, s.minigames.caught, …) are counted by delta against a snapshot stored IN
- *     the SimState (`s.achv.seen`), so the snapshot is saved together with the counters it describes: a reload never
- *     counts the same drink twice, and a new trip (counters back at 0) simply starts a new snapshot.
- *   - a save made before achievements existed has no snapshot: its counters are counted from 0 (existing progress is
- *     derived), and the first evaluation of a character is quiet (granted, rewards owed, no toasts).
- *   - a tier is granted once per character: `got[id]` only ever goes up.
- *
- * Where each metric comes from (keys used by catalogue.ts):
- *   km_down / km_xc / butt_m / black_m   s.record.distanceSkied delta, split by downhill / XC skis / on your backside / on a black piste
- *   pistes, lifts, venues (sets)         s.player.pisteId (downhill, moving) / liftId while riding / interior id or venueId
- *   crashes, blackout, liftdrop, patrol  transitions: mode → "crashed", s.blackout appears, p.liftDrop appears, cooldown.patrol jumps up
- *   drinks, crawl                        s.record.drinks delta; venues drunk at per 06:00–06:00 night (stamp in s.achv.night)
- *   combo                                s.style.best (trick chain)
- *   party:*  hap:*  hap_kinds            s.party.ach (contest, surf, d10:*, s5:*, reg12:*) · s.happenings.ach / .kinds
- *   quests, quest:__all, coop            s.quests.total delta / done["__all"] / a co-op quest id in done
- *   shotski, fish, molkky, knockdowns,   s.shotski.rounds · s.minigames.caught / .molkky.won · s.brawl.knockdowns ·
- *   arrests, plunges, wallets            s.wanted.arrests · s.ice.plunges · s.crime.wallets (all deltas)
- *   fish_kg, species, fish:<sp>,         s.minigames.best (+ "catch" commands) · pilkki && auger
- *   fish_gear
- *   xc_done, xc_pappa                    s.xc.pb set · s.xc.beatPappa > 0
- *   tour:<id>, tour_kinds, mem:<key>     s.tours.done deltas · s.tours.memories
- *   drove, v_kinds, v:<kind>, v_flip,    the vehicle you drive (s.drive.current): kind, .flip, airborne time; s.drive.tow,
- *   v_air, v_tow, taxi, ride, licence    taxi phase "riding", s.drive.ride, licenceBanDay > 0
- *   putka, eject, banned, wanted,        s.brawl.putka / .eject / .bans / .barOut · s.wanted.level / phase "lost"
- *   escaped
- *   rescued, sunk                        s.ice.rescue · s.ice.plungeSeq with plungeHeavy (a vehicle went in)
- *   busk, pee_lamp, money, broke, day,   s.crime.busk.coins · s.pee.lamps · s.stats.money · game day · skill levels
- *   skill_min, coat                      (s.prog, src/sim/progress.ts) · s.coat.at
- *   aurora_s, summit_night               outdoors with weather.aurora ≥ 0.35 (s) · on the summit 22:00–04:00 (Env)
- *   mp                                   another player in the room (Env.remotes)
- *   fg_moments, fg_aurora, fg_storm,     a counted Frostagram post with that photo-goal moment in frame (src/photogoals):
- *   fg_bluebird, fg_bear, fg_mate, fg_mates       distinct kinds · each kind · posts with another player in frame
- *   sauna, avanto, karaoke, kippis,      commands: act sauna / avanto / karaoke / kippis (inside, as the sim requires),
- *   darts, arm, conga, deer_throw,       bargame win, conga end (led, len), brawl "landed" on a reindeer (thrown /
- *   deer_punch                           punched)
- *   b:<board>, r:<board>, hunt_legal     reportScore(): best value per board, count of reports; hunt.fur / hunt.bird
- *   t:bus, t:groomer, t:pvp_car,         toast text from src/drive/impacts.ts TRAFFIC_TEXT / remote car hits and
- *   t:ping, t:together                   src/events/index.ts (ping sent online, "Party's better together")
- *   earned                               tiers earned so far (Trophy Cabinet)
- *   lift_rides, pee_n                    (daily) lift rides started (mode → "lift") · s.pee.n delta; kept only by an engine
- *                                        whose key set lists them (src/daily runs one with its own keys and stamp s.daily)
- */
 import type { Command, SimState } from "../sim/types";
 import { levelOf, SKILLS } from "../sim/progress";
 import { boardOf } from "../scores/boards";
@@ -101,7 +49,6 @@ export function cleanChar(x: unknown): CharAch {
 export interface Env {
   t: Targets;
   pistes: Map<string, boolean>;
-  /** venue ids of the world (an interior id's first part must be one of these) */
   venues: Set<string>;
   summit: { x: number; z: number } | null;
   coop: Set<string>;
@@ -151,7 +98,6 @@ export class AchEngine {
   private dirty = new Set<string>();
   private st: SimState | null = null;
   private on = true;
-  /** transition trackers for the attached state (not saved: re-read on attach, never counted then) */
   private prev = { mode: "", blackout: false, liftDrop: false, patrol: 0, plungeSeq: 0, air: 0 };
   private keys: ReadonlySet<string> = METRICS;
   private stampKey: "achv" | "daily" = "achv";
@@ -191,10 +137,6 @@ export class AchEngine {
     this.dirty.add(k);
   }
 
-  /**
-   * Read the state. dt = seconds since the last call. count = false: a debug session (or the title screen): keep the
-   * snapshot current but count nothing.
-   */
   observe(s: SimState, dt: number, env: Env, count = true): void {
     this.on = count;
     const x = s as SS;

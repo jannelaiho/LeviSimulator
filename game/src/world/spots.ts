@@ -1,10 +1,3 @@
-/**
- * Where a person stands to use a thing: the entrance of a lift station, the customer side of a counter or hut
- * window, the face of a machine or a board. An interaction is offered only inside its spot's zone, a box in front
- * of that face, so it is not offered from behind a counter, beside a hut or through a station wall.
- * Pure maths and a registry other features can read (world marks); no three.js, no DOM.
- */
-
 export type SpotKind = "lift" | "booth" | "hut" | "shack" | "kiosk" | "stand" | "counter" | "machine" | "board";
 
 export interface InteractionSpot {
@@ -28,7 +21,6 @@ export interface InteractionSpot {
 export const ANY_FACING = -1;
 export const ARRIVING_SPEED = 1;
 
-/** Extra metres the shown spot keeps all round, so its prompt does not flicker at the zone's edge. */
 export const SPOT_SLACK = 0.5;
 export const LIFT_SLACK = 2;
 export const COUNTER_REACH_M = 1.7;
@@ -82,10 +74,6 @@ export function spotStand(sp: InteractionSpot, d = 0.8): { x: number; z: number;
   return { x: sp.x + sp.nx * d, z: sp.z + sp.nz * d, yaw: sp.yaw };
 }
 
-/**
- * The spot one action offers, with hysteresis: the shown spot stays while it is still on offer with slack; a new
- * one must be fully inside its zone (and faced, if it asks to be). Nearest face first. Allocates nothing.
- */
 export class SpotReach {
   private cur: InteractionSpot | null = null;
   constructor(private readonly spots: () => readonly InteractionSpot[]) {}
@@ -144,15 +132,9 @@ export function liftReachMax(): number {
 
 export const LIFT_AIM = -0.3;
 
-/** A lift's queue is never cut shorter than this by a building in its way (m). */
 const LIFT_MIN_DEPTH = 4;
 const LIFT_MAX_SHIFT = 6;
 
-/**
- * The entrance of a lift's bottom station: the downhill face of the station, on the line, the queue in front.
- * `blocked` says where a building stands (the map's own station buildings do not always match the drawn station):
- * the entrance moves out past one at the face, and the queue ends where one stands in its way.
- */
 export function liftEntrySpot(l: LiftLike, blocked?: (x: number, z: number) => boolean): InteractionSpot {
   const [bx, bz] = l.points[0];
   const [cx, cz] = l.points[1];
@@ -192,7 +174,6 @@ export function liftEntrySpot(l: LiftLike, blocked?: (x: number, z: number) => b
   });
 }
 
-/** Metres from the start of a lift's up line within which the sim accepts boarding it: liftReachMax() and a metre. */
 export const LIFT_BOARD_M = liftReachMax() + 1;
 
 const OUTDOOR_COUNTER_FACE_M = 0.75 + 0.275;

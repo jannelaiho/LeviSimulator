@@ -1,20 +1,3 @@
-/**
- * Thin solids for somebody on foot that used to be walk-through: street / trail lamp posts, sign, flag
- * and banner poles, engine-heater posts, decorated street spruces.
- *
- * Forest tree trunks and lift towers are NOT here: they already block a walker in src/drive/impacts.ts
- * (walkSolid, trunk radius + 0.35 m), and crash / deflect skiers and cars there too.
- *
- * Deliberately not part of World.collide (queries.ts) either: that is also the "is anything near here?" probe
- * for vehicles (ploughed-yard test, 9 m radius), spawn spots (animals, rental huts) and NPC placement, and
- * every road is lined with lamp posts. Skiers and cars knock lamps / signs over or bounce off them in
- * src/drive/impacts.ts. So this is a second, on-foot-only push-out, called from the walking physics through
- * SimWorld.collideThin (src/player/worldAdapter.ts).
- *
- * Cheap: a 6 m cell hash built once on first use (a few thousand poles), 1-4 cells looked at per call. Knocked
- * over lamps / signs stop blocking (knockedDown()). The circles are the visible pole, and the walker counts as
- * slimmer than against walls (FOOT), so nothing narrow closes up.
- */
 import { propsRegistry } from "./propsRegistry";
 import { CK, type ClimbShape } from "../sim/climbShape";
 

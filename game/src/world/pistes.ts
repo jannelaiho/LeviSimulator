@@ -14,10 +14,6 @@ export class PisteExtras {
   markerCount = 0;
   floodCount = 0;
 
-  /**
-   * `ground`: the snow surface the poles stand on, including the shaped snow of the runs. `keepOff`: ground where
-   * no pole may stand, such as a lift station's deck.
-   */
   constructor(
     ground: (x: number, z: number) => number,
     f: WorldFeatures,

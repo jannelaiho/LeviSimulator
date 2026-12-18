@@ -1,7 +1,3 @@
-/**
- * How the maps look: a pale piste-map palette by day and a dark one at night (setMapNight), the base painter that
- * the tile cache calls, and the small drawn icons and markers. Everything is drawn in code; no images, no brand marks.
- */
 import { DIFFICULTY_COLOR, type Difficulty } from "../types";
 import type { MapData, PlaceKind, Shape } from "./mapData";
 
@@ -124,7 +120,6 @@ let atmFont = "";
 
 const RELIEF_X = 3;
 
-/** Forest tint and hill shading for the whole world, made once (a few ms), then scaled into every tile. */
 export function makeRelief(heightAt: (x: number, z: number) => number, size: number, forest: HTMLImageElement | null): HTMLCanvasElement {
   const N = 256;
   const cv = document.createElement("canvas");
@@ -191,14 +186,9 @@ function trace(c: CanvasRenderingContext2D, s: Shape, x0: number, z0: number, k:
   if (s.closed) c.closePath();
 }
 
-/** metres of coloured band either side of a piste centreline: narrower than a real run, so crossings stay readable */
 const PISTE_W = 4.5;
 const ROAD_MIN: Record<string, number> = { main: 3.2, street: 2.4, service: 1.6, path: 1 };
 
-/**
- * Paint the world's base into a tile: (x0, z0) is its north-west corner, mpp metres per tile pixel, px its size
- * in pixels, pr the pixel ratio the line widths are meant for.
- */
 export function paintTile(
   c: CanvasRenderingContext2D,
   data: MapData,

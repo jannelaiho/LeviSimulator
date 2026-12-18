@@ -183,8 +183,6 @@ if (uHiDetail > 0.5 && dist < 320.0) {
   float trod = clamp(max(max(yt, pm), plaza) * hk * (1.0 - sh), 0.0, 1.0);
   if (trod > 0.0) {
     col = mix(col, col * vec3(0.9, 0.9, 0.915) * (0.94 + 0.12 * nz(wp / 2.7)), trod * 0.85);
-    // Paired boot dents are sparse and share a local direction, so busy snow reads as a trodden
-    // route without revealing the square sampling grid.
     vec2 fq = wp / 0.76;
     vec2 fc = floor(fq);
     float fh = hsh(fc + 17.0);
@@ -207,8 +205,6 @@ if (uHiDetail > 0.5 && dist < 320.0) {
     float dirt = smoothstep(0.72, 0.84, nz(wp / 0.5) * 0.6 + nz(wp / 5.0) * 0.4) * smoothstep(0.55, 0.9, trod) * nearF;
     col = mix(col, vec3(0.36, 0.33, 0.3), dirt * 0.3);
   }
-  // Snow grain underfoot: the baked photo and the 2 m noise are soft at arm's length, so add a centimetre-scale
-  // normal and albedo grain that fades out by about 18 m (mipmaps keep it from shimmering).
   float grainF = (1.0 - smoothstep(3.0, 18.0, dist)) * off * (1.0 - lake);
   if (grainF > 0.0) {
     vec2 gq = wp / 0.11;
@@ -384,8 +380,6 @@ if (lake > 0.0) {
   float cr = 1.0 - smoothstep(0.0, 0.025, abs(nz(wp / 3.1) - 0.5));
   vec3 iceLayer = mix(col, vec3(0.7, 0.82, 0.93), cr * ice * lake * 0.5);
   if (uHiDetail > 0.5 && dist < 240.0) {
-    // Stretch the snow field along the wind. The coarse field keeps the exposed ice patchy,
-    // with an intermediate band of white frost before the lake returns to its snow cover.
     vec2 wind = mat2(0.8, 0.6, -0.6, 0.8) * wp;
     float windSnow = nz(wind / vec2(16.0, 3.8));
     float exposure = nz(wind / vec2(77.0, 38.0)) * 0.64 + windSnow * 0.36;
@@ -444,8 +438,6 @@ if (polishedIce > 0.001) {
   totalEmissiveRadiance += min(directionalLights[0].color, vec3(1.0)) * polishedIce * highlight * 0.30;
 #endif
 }
-// snow scatters light into its own shade: a faint warm glow where the surface turns from the sun, sized by the
-// direct light and only by day (uSnowDay), so the moon's light and flat low-sun ground are not lifted
 if (uHiDetail > 0.5) {
 #if NUM_DIR_LIGHTS > 0
   float snl = dot(normal, directionalLights[0].direction);
@@ -455,8 +447,6 @@ if (uHiDetail > 0.5) {
 }
 // sparkling snow crystals near the viewer, twinkling as the camera moves
 if (uHiDetail > 0.5) {
-  // High tier: each crystal is a tiny mirror with its own tilt, so it flashes only when the sun's half-vector
-  // lines up with it: glints move as the camera moves and vanish with the sun.
 #if NUM_DIR_LIGHTS > 0
   vec3 Lw = transformDirectionByInverseViewMatrix(directionalLights[0].direction, viewMatrix);
   vec3 Hw = normalize(Lw + normalize(cameraPosition - vWPos));

@@ -1,9 +1,3 @@
-/**
- * What the maps show, prepared once from the world data: shapes for the drawn base (lakes, pistes, ski tracks,
- * roads, buildings, lifts), label candidates (street names, piste numbers, lift and lake names, place names) and
- * the fixed places with an icon (venues, bus stops, taxi stands). Things that move or appear later (rental huts,
- * ATMs, activities, players, targets) are read by the maps at draw time instead.
- */
 import type { Difficulty, Pt, RoadKind, VenueKind, WorldFeatures } from "../types";
 import { xcNet } from "../sim/xcTrack";
 import { uprightAngle } from "./mapMath";
@@ -41,7 +35,6 @@ export interface LabelCand {
   text: string;
   x: number;
   z: number;
-  /** text angle in world terms (radians, along a street or a lift), 0 = horizontal */
   angle: number;
   maxMpp: number;
   minMpp: number;
@@ -84,7 +77,6 @@ const VENUE_WHAT: Record<VenueKind, string> = {
 
 const STREET_MAX_MPP: Record<RoadKind, number> = { main: 2.6, street: 1.4, service: 0.6, path: 0.45, track: 0 };
 const STREET_PRIO: Record<RoadKind, number> = { main: 40, street: 30, service: 20, path: 10, track: 0 };
-/** one name per this many metres of the same street */
 const STREET_REPEAT_M = 380;
 const STREET_MIN_M = 70;
 const PISTE_REPEAT_M = 260;

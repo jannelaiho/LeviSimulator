@@ -1,20 +1,3 @@
-/**
- * Everything you can see / do for the season calendar and the weather events, in one system:
- *
- *   Christmas (advent Dec 1–17, densest Dec 18–26, decorations through the New Year window)
- *     decorated spruces with lights by the bars and round the square, a Christmas market (stalls + vendors),
- *     tonttu elves walking the village handing out gifts (E; the naughty get coal), extra Joulupukki visits
- *     (events/schedule.ts), Santa hats in the crowd.
- *   New Year (Dec 27 – Jan 6): every game midnight is New Year's Eve: a crowd gathers on the square from 23:00, a
- *     countdown sign over the square and in the bars, a fireworks show over the village and the front slope
- *     (season/fireworks.ts), people's own rockets from the streets; a fireworks stand by the square sells rockets
- *     (all year; off-window the poliisi has opinions), E (when nothing else is in reach) lights one.
- *   Spring / bluebird: deckchairs on the terraces, sunglasses. Vappu: white student caps, sima.
- *   Weather: drifting snow along the ground in a blizzard (people hunched), breath clouds at −30 (people bundled),
- *     forecast boards at the lift stations, blizzard refunds for booked tours.
- *
- * Everything is derived from the shared world clock + the real date, so every player in a room sees the same.
- */
 import * as THREE from "three";
 import { cueHand } from "../hands/cue";
 import type { SimState } from "../sim/types";
@@ -67,7 +50,6 @@ export interface SeasonSpots {
   chairs: [number, number, number][];
   stand: [number, number, number];
 }
-/** Christmas market stall: metres from its centre to the hatch, half the hatch's width (mount.ts stall geometry). */
 const STALL_FRONT_M = 1.0;
 const STALL_HALF_W = 1.6;
 const STAND_FRONT_M = 0.9;
@@ -76,7 +58,6 @@ const STALL_R = 1.7;
 const SPRUCE_R = 1.3;
 const CHAIR_R = 0.6;
 const STAND_R = 1.4;
-/** a rocket lit by another player is shown only this close */
 const ROCKET_SEE_M = 600;
 const STAND_SERVE_HALF = 1.3;
 
@@ -523,10 +504,6 @@ export class SeasonWx {
     });
     audio.play("cash", null, { bus: "ui" });
   }
-  /**
-   * A lit rocket rides the quest relay as ["q", "prog", "rocket", [xCm, zCm, kind, seed]] (ints within the room's
-   * ±1e7 limit), so players in view see the same shell burst; others far away skip it.
-   */
   private relayRockets(net: Net): void {
     const prev = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {

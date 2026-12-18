@@ -1,8 +1,3 @@
-/**
- * What the sled hill looks like: fences, the start hut and its rack, the magic carpet, straw bales and the snow
- * bank, the kicker, the warming fire, the parody sign, the speed trap with its display, run-out distance boards,
- * floodlights; and the instanced pools every sled in the world is drawn from (toboggans + snow tubes).
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import { haloPoints } from "../world/lights";
@@ -551,7 +546,6 @@ export class HillView {
     void R;
   }
 
-  /** Night (0..1) from the world, and whether the floodlights are on (evening sledging). */
   setNight(night: number, lit: boolean): void {
     const on = lit && night > 0.3;
     this.floodHead.color.set(on ? "#fff4dc" : "#5a5448");

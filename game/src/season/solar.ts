@@ -1,18 +1,11 @@
-/**
- * Where the sun is at Levi on a given date: pure astronomy, no DOM, so a unit test and the Worker can use it.
- * The standard solar-declination approximation is within a few minutes of almanac times, which is plenty for a sky.
- */
 export const LAT_DEG = 67.805;
 export const LON_DEG = 24.8;
-/** The zone's standard meridian: EET is UTC+2, so 30 degrees east. */
 const ZONE_MERIDIAN_DEG = 30;
 const RAD = Math.PI / 180;
 
 export interface Sun {
-  /** local clock hour of solar noon (summer time included) */
   noon: number;
   half: number;
-  /** the sun's height at noon, in radians (negative in polar night) */
   maxElev: number;
 }
 
@@ -23,7 +16,6 @@ export function dayOfYear(year: number, month: number, day: number): number {
   return DAYS_BEFORE[month - 1] + day + (leap && month > 2 ? 1 : 0);
 }
 
-/** Sun for a date in the place's local calendar at its latitude (Levi's when omitted); `dst` is the hour added by summer time (0 or 1). */
 export function sunOn(year: number, month: number, day: number, dst: number, latDeg: number = LAT_DEG): Sun {
   const n = dayOfYear(year, month, day);
   const decl = 23.44 * RAD * Math.sin((2 * Math.PI * (n - 81)) / 365);
@@ -47,26 +39,15 @@ export function summerTime(year: number, month: number, day: number): number {
   return month === 3 ? (day >= lastSun(3) ? 1 : 0) : day < lastSun(10) ? 1 : 0;
 }
 
-/**
- * How strong the low sun is on a 0..1 scale (the season's old `daylight` figure): 0 in the dark months, 1 once the day
- * is 16 hours long. Midwinter look is tuned for 0, so the ramp starts at a two-hour day.
- */
 export function dayStrength(sun: Sun): number {
   return Math.min(1, Math.max(0, (sun.half * 2 - 2) / 14));
 }
 
 export interface SunPos {
-  /** height above the horizon in radians (negative below it) */
   alt: number;
-  /** compass bearing measured from due south, positive towards the west, in radians */
   az: number;
 }
 
-/**
- * The sun's height and bearing for a latitude, the height of its noon and the hours since solar noon.
- * The noon height fixes the day's declination (noon height = 90 degrees - latitude + declination), so a sky that already
- * knows the season's sun needs no date. Writes into `out` so the per-frame sky allocates nothing.
- */
 export function sunAltAz(latDeg: number, noonElev: number, hoursFromNoon: number, out: SunPos): SunPos {
   const lat = latDeg * RAD;
   const decl = Math.max(-0.42, Math.min(0.42, lat + noonElev - Math.PI / 2));

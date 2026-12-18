@@ -49,10 +49,6 @@ uniform vec4 uProj; // 1/P00, 1/P11, near, far
 uniform vec2 uDepthSize; // depth texture size in texels
 float viewZ( float d ) { return ( uProj.z * uProj.w ) / ( ( uProj.w - uProj.z ) * d - uProj.w ); }
 vec3 viewPos( vec2 uv, float z ) { return vec3( ( uv * 2.0 - 1.0 ) * uProj.xy * -z, z ); }
-// the centre of the depth texel that holds uv. The half-res AO pixel centres fall exactly on full-res texel
-// borders, where the nearest fetch flips between the nearer and the farther row from one row to the next; pairing
-// that depth with the unsnapped uv put the point half a texel behind the ground every few rows: horizontal stripes
-// of false occlusion on near, flat ground (bottom of the screen). Fetch and reconstruct at the same texel centre.
 vec2 depthUV( vec2 uv ) { return ( floor( uv * uDepthSize ) + 0.5 ) / uDepthSize; }
 vec3 viewPosAt( vec2 uv ) { vec2 c = depthUV( uv ); return viewPos( c, viewZ( texture2D( tDepth, c ).r ) ); }
 `;

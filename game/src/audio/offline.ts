@@ -1,9 +1,3 @@
-/**
- * Dev tool (not imported by the game): renders audio scenarios through the real GameAudio code with an
- * OfflineAudioContext, stepping `update()` at 30 Hz via ctx.suspend(). Returns 16-bit WAV files (base64).
- * Usage from the dev server page (?debug):  const m = await import("/src/audio/offline.ts");
- *   const wav = await m.renderScenario("ski_fast", window.__levi.world, window.__levi.state);
- */
 import type { SimState } from "../sim/types";
 import type { World } from "../types";
 import { GameAudio, type AudioFrameInfo } from "./index";
@@ -436,10 +430,6 @@ function wavBase64(b: AudioBuffer): string {
   return btoa(bin);
 }
 
-/**
- * (audio polish) Render one procedural song to WAV (base64) through the real master chain (music bus, room
- * reverb, limiter, soft clipper). `from` = seconds into the song. Returns the song's facts for logging.
- */
 export async function renderSong(
   genre: GenreId,
   seed: number,

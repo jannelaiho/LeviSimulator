@@ -434,10 +434,6 @@ void main() {
     this.batch.glow.value = 0.12 + 0.3 * n;
   }
 
-  /**
-   * Per frame (outdoors). `remotes`: remote players (those inside a venue are drawn behind its window);
-   * `layoutOf`: interior layout by id (to map interior-local x/z onto the window wall).
-   */
   private lastT = 0;
   update(camera: THREE.Camera, hour: number, remotes: Iterable<RemoteLike> | null, layoutOf: (id: string) => InteriorLayout | null): void {
     const cp = camera.position;

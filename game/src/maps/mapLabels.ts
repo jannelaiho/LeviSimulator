@@ -1,8 +1,3 @@
-/**
- * Names on the maps, placed per view in priority order so they never overlap: area names when zoomed out, then
- * lifts, piste numbers, lakes and street names as you zoom in. Shared by the minimap (a few labels, ten times a
- * second, so nothing here allocates once the widths are measured) and the big map.
- */
 import { type LabelBoxes, type MapView, screenX, screenY } from "./mapMath";
 import type { LabelCand, LabelKind, MapData } from "./mapData";
 import { FONT, PAL, haloText, pisteBadge } from "./mapPaint";

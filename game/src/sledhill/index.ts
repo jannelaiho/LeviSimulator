@@ -1,19 +1,3 @@
-/**
- * The sled hill glue: builds the hill (src/sledhill/models.ts) and its people (npc.ts), and lets the player
- * take a toboggan or a snow tube from the rack, carry it anywhere, sit on it anywhere and ride it.
- *
- * Riding is sim mode "ski" with p.butt (so the HUD, the wire's F.seated, impacts with people / trees / remote players
- * and the crash tumble all work as for a butt-slide); src/sim/physics.ts stepSki hands the step to stepSled through
- * src/sledhill/simHook.ts. Spills use the existing crash() tumble; the sled slides on empty as a loose sled.
- *
- * Keys: E take (hold: a tube) / put back at the rack, sit down (carrying), get up / bail out (riding), pick up a loose
- * sled, sit behind another player on their toboggan. Riding: A/D lean (toboggan: weak steering by dragging a hand;
- * tube: only turns you round), S heels in (weak brake), W scoot when slow, Space lie back (toboggan) / spin (tube).
- * Q at the top: take a kid along (toboggan), then race a kid down the other lane. Q while carrying: put it down.
- *
- * Multiplayer: vcol SLED_TAG 0x600000 (wire.ts) in mode "ski" (riding) / "walk" (carrying); remotes draw the sled and
- * the seated pose through the remoteSled hook in src/net/remotes.ts. No worker change.
- */
 import * as THREE from "three";
 import type { Command, SimInput, SimState, SimWorld } from "../sim";
 import { hourOfDay } from "../sim";
@@ -54,7 +38,6 @@ interface Ride {
   ctl: SledCtl;
   color: number;
   fromTop: boolean;
-  /** held a tow rope at some point: no speed trap, run-out or race time counts */
   towed: boolean;
   trapped: boolean;
   kmh: number;
@@ -123,7 +106,6 @@ const EV = newEvents();
 const NEAR: Sledder[] = [];
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-/** a bump with the same player within this many seconds is the same bump (both clients can see it) */
 const BUMP_SAME_S = 0.6;
 const colorOf = (kind: SledKind, i: number): THREE.Color => (kind === TUBE ? TUBE_COLORS[i % TUBE_COLORS.length] : TOBOGGAN_COLORS[i % TOBOGGAN_COLORS.length]);
 
@@ -250,7 +232,6 @@ export class SledHill {
     return !!this.ride;
   }
 
-  /** riding a sled of one's own, past the start gate: the tow rope (src/tow) can take hold of it */
   get towable(): boolean {
     const r = this.ride;
     return !!r && r.behind == null && !r.hold;

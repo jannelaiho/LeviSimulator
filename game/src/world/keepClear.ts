@@ -1,8 +1,3 @@
-/**
- * Space that things placed by rule must leave empty: the ground in front of a door and the way out to the street,
- * and the queue in front of a serving counter (ticket booths, rental huts, market stalls). Parked cars and
- * decorations ask it before they stand somewhere. It holds no solids: walking into a zone is fine.
- */
 import type { VenueData } from "../types";
 
 export const VENUE_DOOR_R = 3;

@@ -1,6 +1,3 @@
-// Mega big-air jumps: a few huge kickers with a table and a shaped landing hill, on the steep straight runs where
-// the landing can be built to match the flight. Each spot is chosen by flying a skier off it at a range of speeds
-// and keeping only those where every speed lands on the run without a crash.
 import type { Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import { skiCrestPop } from "../sim/slopeLaunch";
@@ -8,10 +5,8 @@ import { at, distToPolyline, nearestDir } from "./polyline";
 import { polylineLength } from "./util";
 
 export interface MegaShape {
-  /** in-run ramp length and lip height (m) */
   L: number;
   H: number;
-  /** flat table past the lip, then the landing hill down to the snow (m) */
   K: number;
   LD: number;
 }
@@ -22,17 +17,14 @@ export interface MegaJump extends MegaShape {
   dx: number;
   dz: number;
   W: number;
-  /** metres past the lip that the longest flight reaches: kept clear of everything */
   F: number;
 }
 
 const EVENT_PISTE = "piste1378406771";
 const MAX_MEGA = 6;
 const MEGA_W = 10;
-/** take-off speeds (m/s, before the ramp) every flight is tried at; the top is the ski speed cap */
 // the speeds that fail most often come first, so a spot that cannot work is dropped after a flight or two
 const SPEEDS = [30, 14, 20, 26, 10, 22, 16, 28, 18, 24, 12, 8];
-/** the landing physics crashes below −17 m/s into the snow and wobbles below −8 */
 const HARD_VN = -15;
 const CLEAN_VN = -10;
 const MIN_AIR = 2;
@@ -66,7 +58,6 @@ export interface Flight {
   z: number;
 }
 
-/** A skier leaving the lip at speed v0, as physics.ts flies one. The in-run's fall roughly pays for the ramp's climb, so any speed up to the cap can reach the lip. */
 export function flyMega(hf: Heightfield, m: MegaShape, x0: number, z0: number, dx: number, dz: number, v0: number): Flight {
   const ground = (d: number) => hf.heightAt(x0 + dx * d, z0 + dz * d) + megaProfile(m, d);
   const v = v0;
@@ -92,10 +83,6 @@ export function flyMega(hf: Heightfield, m: MegaShape, x0: number, z0: number, d
   return { air: t, dist: d, vn: -99, x: x0 + dx * d, z: z0 + dz * d };
 }
 
-/**
- * The mega jumps for this world. `clear(x, z)`: no obstacle, road or path there. Spots are kept apart from lifts,
- * buildings, run ends, lift bottoms and other runs over the whole ramp, flight and landing.
- */
 export function findMegaJumps(hf: Heightfield, f: WorldFeatures, clear?: (x: number, z: number) => boolean): MegaJump[] {
   const lifts = f.lifts.map((l) => l.points);
   const allRuns = f.pistes.filter((p) => (p.type === "downhill" || p.type === "snow_park") && !p.area && p.points.length >= 2);

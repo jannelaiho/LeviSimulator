@@ -1,8 +1,3 @@
-/**
- * Reading the game for the bulletins: a snapshot (RadioWorld) taken when a speech item airs, plus small
- * logs of what happened recently (crashes, poliisi matters, results). Read-only, client-side, no requests.
- * The weather / season read API (src/weather/report.ts, the (wx) agent) is loaded if it exists.
- */
 import type { SimState } from "../sim/types";
 import type { World } from "../types";
 import { fellY } from "../world/fell";

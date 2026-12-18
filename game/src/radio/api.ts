@@ -1,7 +1,3 @@
-/**
- * Tiny API for UI code (touch buttons): no audio imports, safe to import anywhere. The radio registers
- * itself here when installed (src/radio/index.ts installRadio).
- */
 interface RadioCtl {
   toggle(): number;
   inCab(s: unknown): boolean;

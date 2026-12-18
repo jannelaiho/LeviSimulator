@@ -1,5 +1,3 @@
-// Worn winter street surfaces: packed, polished grey-brown snow with darker wheel tracks that wear through to
-// own, and it never changes a height (World.heightAt reads the road deck, not this). Inputs: road-space u / v of
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { WorldQueries } from "./queries";
@@ -326,11 +324,7 @@ if (uStreetBox.w > 0.5 && kind != 4) {
       vec3 ridge = mix(vec3(0.6, 0.58, 0.55), slushC, 0.35 + 0.5 * melt) * (0.9 + 0.2 * nz(wp / 0.31));
       col = mix(col, ridge, cr * 0.75 * (1.0 - fresh));
     }
-    // worn through to asphalt only in the busiest tyre tracks; junctions, braking zones, crossings, bus bays and
-    // the spring melt widen it. A midwinter street stays packed snow: no bare bands across the road
     float bf = trk * (0.3 + 0.3 * min(W, 1.0)) * (0.5 + 0.5 * ptc) + W * 0.08 + (sw.r + zoneS) * 0.42 + melt * 0.45 + ptc * 0.1;
-    // ragged outline: the detail noise breaks the edge up at two scales
-    // nf is the road's own read at this scale; Low leaves out the second, finer break-up
     bf += (nf - 0.5) * 0.2 + (uStreetTier > 0.5 ? (nz(wp / 1.7) - 0.5) * 0.14 : 0.0);
     // a few irregular bare areas (~2 m) at junctions, braking zones, crossings and bus bays; none on back lanes
     bf += (sw.r + zoneS) * 0.35 * smoothstep(0.45, 0.62, nz(wp / 17.0 + 1.3));
@@ -393,8 +387,6 @@ if (uStreetBox.w > 0.5 && kind != 4) {
     stBare = bare;
     gritA = 0.25;
   } else if (kind == 3) {
-    // pavements / footpaths in the village: sanded, a bit trodden through in places
-    // trodden, packed, a little grey; busier (darker, more grit) near venue doors, bus bays and junctions
     float busy = clamp(0.35 + sw.b * 0.8 + sw.r * 0.5 + zone * 0.4, 0.0, 1.0) * inV;
     float mid = 1.0 - smoothstep(0.35, 0.8, abs(u) + (nf - 0.5) * 0.2);
     col = mix(col, vec3(0.5, 0.5, 0.52) * (0.92 + 0.16 * n3), (0.35 + 0.35 * busy) * mid * inV * (1.0 - fresh * 0.8));

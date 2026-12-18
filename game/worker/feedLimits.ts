@@ -10,7 +10,6 @@ const IP_PER_HOUR = 40;
 const IP_COMMENTS_PER_HOUR = 120;
 
 export interface NetLimits {
-  /** a network's posts at least this far apart (ms) */
   readonly ipMinGapMs: number;
   readonly ipPerHour: number;
   readonly ipCommentsPerHour: number;

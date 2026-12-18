@@ -6,7 +6,6 @@
 import { type FeedComment, type FeedPost, FEED_COMMENT_PAGE, tagsFromColumn } from "../src/net/feedProto";
 
 export type FeedRow = Record<string, unknown>;
-/** Run one statement; rows for a query, [] otherwise. */
 export type FeedExec = (sql: string, ...args: unknown[]) => FeedRow[];
 
 export function migrateFeed(exec: FeedExec): void {
@@ -32,17 +31,14 @@ export function migrateFeed(exec: FeedExec): void {
   exec(`CREATE INDEX IF NOT EXISTS commentlog_who ON commentlog(who, ts)`);
 }
 
-/** Drop the comments (and their reports) of every post with an id up to `upTo`, or of one post with `only`. */
 export function dropComments(exec: FeedExec, post: number, only: boolean): void {
   const op = only ? "=" : "<=";
   exec(`DELETE FROM cflags WHERE comment IN (SELECT id FROM comments WHERE post ${op} ?)`, post);
   exec(`DELETE FROM comments WHERE post ${op} ?`, post);
 }
 
-/** Visible comments on a post, counted as everyone sees them (one viewer's reports do not lower it). */
 export const COMMENT_COUNT_SQL = `SELECT COUNT(*) AS n FROM comments WHERE post = ? AND hidden = 0`;
 
-/** The newest FEED_COMMENT_PAGE comments of a post a viewer has not reported; args: who, post, who. Newest first. */
 export const COMMENTS_SQL = `SELECT c.id, c.ts, c.nick, c.col, c.text, c.who = ? AS mine FROM comments c
          WHERE c.post = ? AND c.hidden = 0 AND NOT EXISTS(SELECT 1 FROM cflags f WHERE f.comment = c.id AND f.who = ?)
          ORDER BY c.id DESC LIMIT ${FEED_COMMENT_PAGE}`;

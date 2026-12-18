@@ -19,7 +19,6 @@ export interface Agg {
   rc: number;
   /** peak concurrent players (max, never summed) */
   pk: number;
-  /** finished-session seconds (sum) */
   sec: number;
   len: number[];
   dev: Record<string, number>;
@@ -45,7 +44,6 @@ export function bump(m: Record<string, number>, k: string, n: number, cap: numbe
   m[k] = (m[k] ?? 0) + n;
 }
 
-/** dst += src (pk = max). src may come off the wire: everything is coerced and capped. */
 export function mergeAgg(dst: Agg, src: Partial<Agg> | null | undefined): Agg {
   if (!src || typeof src !== "object") return dst;
   dst.n += num(src.n);
@@ -118,7 +116,6 @@ export interface ErrRow {
   d: Record<string, number>;
 }
 
-/** pure: add n reports of r to a day's rows (a full day drops new hashes, never grows) */
 export function addErr(rows: Record<string, ErrRow>, r: ErrReport, n: number): void {
   let row = rows[r.h];
   if (!row) {
@@ -144,7 +141,6 @@ export function hllSlot(d: Uint8Array): number {
   return reg * 64 + (rest === 0 ? 33 : Math.clz32(rest) + 1);
 }
 
-/** apply wire slots (untrusted) to registers; returns whether any register grew */
 export function hllAdd(regs: number[], slots: unknown): boolean {
   let grew = false;
   if (!Array.isArray(slots)) return false;
@@ -162,7 +158,6 @@ export function hllAdd(regs: number[], slots: unknown): boolean {
 
 export const hllEmpty = (): number[] => new Array<number>(HLL_M).fill(0);
 
-/** dst = max(dst, src) per register */
 export function hllMerge(dst: number[], src: number[] | null | undefined): number[] {
   if (Array.isArray(src)) for (let i = 0; i < HLL_M; i++) dst[i] = Math.max(dst[i], Math.min(33, Math.max(0, Math.floor(Number(src[i])) || 0)));
   return dst;

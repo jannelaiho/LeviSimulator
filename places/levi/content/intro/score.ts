@@ -1,5 +1,5 @@
 // The intro's own score: a 145 bpm humppa-techno on the game's instrument bank (src/audio/bank.ts).
-import type { SampleId } from "../audio/bank";
+import type { SampleId } from "../../../../game/src/audio/bank";
 
 export const BPM = 145;
 export const BEAT = 60 / BPM;

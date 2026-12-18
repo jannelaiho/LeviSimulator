@@ -6,7 +6,7 @@ import { weather } from "../render/weather";
 import { tempC } from "../sim/pee";
 import { wantedOf } from "../sim/wanted";
 import { mmToClock, auroraForecast, type Happening } from "../events/schedule";
-import { COMPANY, COMPANY_SLOGAN, TOURS, hoursText } from "../tours/defs";
+import { COMPANY, COMPANY_SLOGAN, TOURS, hoursText } from "../../../places/levi/content/tours/defs";
 import { onScore } from "../scores/report";
 import { boardOf } from "../scores/boards";
 import { venueStyle } from "../sim/venueStyle";

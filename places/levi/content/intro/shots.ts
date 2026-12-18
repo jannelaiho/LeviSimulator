@@ -1,16 +1,16 @@
 // The shot list. Each shot is a pure function of its own time t: it places the cast on the real map
-import { findTagged, venueHasTag } from "../place/venues";
+import { findTagged, venueHasTag } from "../../../../game/src/place/venues";
 import * as THREE from "three";
-import type { Pt, World } from "../types";
-import { busDrive } from "../events/busRoute";
-import { Path } from "../events/places";
-import { iceField } from "../sim/iceField";
-import { bareLook } from "../npc/look";
-import { crashPose, drunkOverlay, idlePose, mixPose, skiPose, stridePhase, walkPose } from "../npc/anim";
-import { newPose, type Look } from "../npc/rig";
-import { applyEmote, congaPose } from "../player/emotes";
-import { sledRidePose, SLED_ANCHOR } from "../player/ridePose";
-import { skyNight } from "../drive/vehicleLook";
+import type { Pt, World } from "../../../../game/src/types";
+import { busDrive } from "../../../../game/src/events/busRoute";
+import { Path } from "../../../../game/src/events/places";
+import { iceField } from "../../../../game/src/sim/iceField";
+import { bareLook } from "../../../../game/src/npc/look";
+import { crashPose, drunkOverlay, idlePose, mixPose, skiPose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
+import { newPose, type Look } from "../../../../game/src/npc/rig";
+import { applyEmote, congaPose } from "../../../../game/src/player/emotes";
+import { sledRidePose, SLED_ANCHOR } from "../../../../game/src/player/ridePose";
+import { skyNight } from "../../../../game/src/drive/vehicleLook";
 import { BlueWash, Car, Cast, Deer, Gear, rand, yawOf } from "./cast";
 import { Particles, type EmitterSample } from "./particles";
 import { easeInOut, easeOut, lerp, smooth } from "./camera";
@@ -20,12 +20,12 @@ import { tourSites } from "../tours/sites";
 import { curvatureAt, pathAt, type PathPt, type TPath } from "../tours/path";
 import { benchPose, mushPose, reinsPose } from "../tours/pose";
 import * as TM from "../tours/models";
-import { lakeAt } from "../sim/iceField";
+import { lakeAt } from "../../../../game/src/sim/iceField";
 import type { Cue, MusicSeg } from "./audio";
 import type { ScreenFx } from "./overlay";
 import { buildMayhem } from "./mayhem";
 import { BEAT, buildScore, type Form, type Note, type Sweep } from "./score";
-import { featureAnchor } from "../place/anchors.ts";
+import { featureAnchor } from "../../../../game/src/place/anchors.ts";
 
 export interface Wx {
   snow: number;

@@ -1,8 +1,8 @@
-import { audio } from "../audio";
-import { makeSong, SongPlayer, type GenreId, type Song } from "../audio/songs";
-import type { Bank } from "../audio/bank";
-import type { AudioSettings, Engine } from "../audio/engine";
-import { playRecipe } from "../audio/sfx";
+import { audio } from "../../../../game/src/audio";
+import { makeSong, SongPlayer, type GenreId, type Song } from "../../../../game/src/audio/songs";
+import type { Bank } from "../../../../game/src/audio/bank";
+import type { AudioSettings, Engine } from "../../../../game/src/audio/engine";
+import { playRecipe } from "../../../../game/src/audio/sfx";
 import type { Note, Sweep } from "./score";
 
 export interface AudioEnv {

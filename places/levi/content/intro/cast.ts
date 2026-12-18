@@ -1,12 +1,12 @@
 // The intro's actors, built from the game's own models: the jointed crowd rig (src/npc/rig.ts) posed with
 import * as THREE from "three";
-import type { World } from "../types";
-import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
-import { makeLook, playerLook, type Outfit } from "../npc/look";
-import { Rng } from "../npc/rng";
-import { makeVehicleModel, disposeModel, setModelLights, type VehicleModel } from "../drive/models";
-import { reindeerGeometries } from "../npc/reindeer";
-import type { VehicleKind } from "../sim/driveTypes";
+import type { World } from "../../../../game/src/types";
+import { CharacterBatch, newPose, type Look, type Pose } from "../../../../game/src/npc/rig";
+import { makeLook, playerLook, type Outfit } from "../../../../game/src/npc/look";
+import { Rng } from "../../../../game/src/npc/rng";
+import { makeVehicleModel, disposeModel, setModelLights, type VehicleModel } from "../../../../game/src/drive/models";
+import { reindeerGeometries } from "../../../../game/src/npc/reindeer";
+import type { VehicleKind } from "../../../../game/src/sim/driveTypes";
 
 export const yawOf = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 

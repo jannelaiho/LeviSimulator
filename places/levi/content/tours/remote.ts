@@ -1,7 +1,7 @@
 import type { ConvoyRun, ConvoySled } from "./convoy";
 import { curvatureAt, pathAt, type PathPt, type TPath } from "./path";
 
-export { TOURS_QID } from "../net/protocol";
+export { TOURS_QID } from "../../../../game/src/net/protocol";
 export const CONVOY_PHASES = ["brief", "out", "break", "back", "done", "killed"] as const;
 export type ConvoyPhase = (typeof CONVOY_PHASES)[number];
 export const CONVOY_SEND_S = 0.8;

@@ -1,5 +1,5 @@
-import { idlePose, seatedPose, stridePhase, walkPose } from "../npc/anim";
-import { HIP_H, type Pose } from "../npc/rig";
+import { idlePose, seatedPose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
+import { HIP_H, type Pose } from "../../../../game/src/npc/rig";
 
 export const TOUR_MUSH_EMOTE = 13;
 export const TOUR_SEAT_EMOTE = 14;

@@ -1,12 +1,12 @@
 // Skippable cinematic intro: a holiday on the real Levi / Sirkka map that starts sensibly and goes off the
 import type * as THREE from "three";
-import type { World } from "../types";
-import { weather } from "../render/weather";
-import { capFog, distanceCull, restoreCull } from "../render/budget";
-import { FrameCap, frameCap } from "../render/frameCap";
-import { LOW_END, TOUCH } from "../ui/device";
-import { skyNight } from "../drive/vehicleLook";
-import { HoldSkip, RELEASE } from "../cutscene/holdSkip";
+import type { World } from "../../../../game/src/types";
+import { weather } from "../../../../game/src/render/weather";
+import { capFog, distanceCull, restoreCull } from "../../../../game/src/render/budget";
+import { FrameCap, frameCap } from "../../../../game/src/render/frameCap";
+import { LOW_END, TOUCH } from "../../../../game/src/ui/device";
+import { skyNight } from "../../../../game/src/drive/vehicleLook";
+import { HoldSkip, RELEASE } from "../../../../game/src/cutscene/holdSkip";
 import { IntroAudio } from "./audio";
 import { disposeParticleTextures } from "./particles";
 import { disposePropTextures } from "./props";

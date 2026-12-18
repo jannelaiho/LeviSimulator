@@ -7,7 +7,7 @@ import { C } from "../mesh";
 import { rng } from "../util";
 import type { GrayImage } from "../grayPng";
 import { sledClear } from "../../sledhill/site";
-import { tourSites } from "../../tours/sites";
+import { tourSites } from "../../../../places/levi/content/tours/sites";
 import { addSeat } from "../seats";
 import { addThinPole } from "../thinSolids";
 import { yardProtoKit as Y } from "../yards";

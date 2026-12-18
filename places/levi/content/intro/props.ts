@@ -1,8 +1,8 @@
 // The film's own props: shot glasses and a shot ski, a rifle / pistol / flare gun with a muzzle flash,
-import { loc } from "../npc/localMatrix";
+import { loc } from "../../../../game/src/npc/localMatrix";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { HIP_H, type Look, type Pose } from "../npc/rig";
+import { HIP_H, type Look, type Pose } from "../../../../game/src/npc/rig";
 
 const UARM = 0.29,
   FARM = 0.27,

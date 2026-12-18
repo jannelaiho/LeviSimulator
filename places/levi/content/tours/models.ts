@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { REKI, SLED, SLEIGH } from "./dims";
-import { box, C, cyl, deform, sphere, type Part } from "../world/mesh";
-import { protoGeo } from "../events/props";
+import { box, C, cyl, deform, sphere, type Part } from "../../../../game/src/world/mesh";
+import { protoGeo } from "../../../../game/src/events/props";
 
 const WOOD = C("#7a5a3c"),
   WOOD_D = C("#55402c"),

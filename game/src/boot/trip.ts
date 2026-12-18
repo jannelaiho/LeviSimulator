@@ -9,10 +9,11 @@ export const MEET_START = new URLSearchParams(location.search).has("meet");
 
 export const spawnYaw = (g: Game): number => facingDoor(g.f.venues, g.spawn);
 
-type IntroModule = Promise<typeof import("../intro") | null>;
+type IntroModule = Promise<typeof import("../../../places/levi/content/intro") | null>;
 
 let introLoad: IntroModule | null = null;
-export const loadIntro = (): IntroModule => (introLoad ??= import("../intro").catch((e) => (console.warn("[intro] failed to load", e), null)));
+export const loadIntro = (): IntroModule =>
+  (introLoad ??= import("../../../places/levi/content/intro").catch((e) => (console.warn("[intro] failed to load", e), null)));
 
 export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promise<void> => {
   const { run, hud, world, title, profiles, commands, rig, controls, net, renderer, scene, camera, spawn, avatar, npcs, gfx } = g;

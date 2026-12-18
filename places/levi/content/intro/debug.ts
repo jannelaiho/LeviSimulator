@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { loadWorld } from "../world/index";
+import { loadWorld } from "../../../../game/src/world/index";
 import { playIntro } from "./index";
 
 const params = new URLSearchParams(location.search);

@@ -2,11 +2,12 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { huskyGeo, HUSKY_TORSO, loft, DOG_LEG } from "./src/tours/models.ts";`,
+    contents: `export { huskyGeo, HUSKY_TORSO, loft, DOG_LEG } from "../places/levi/content/tours/models.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
   bundle: true,
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   format: "esm",
   platform: "node",
   write: false,

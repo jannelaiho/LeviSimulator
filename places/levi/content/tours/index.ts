@@ -1,24 +1,24 @@
 import * as THREE from "three";
-import type { Command, SimInput, SimState } from "../sim";
-import { hourOfDay } from "../sim";
-import { spotTaken, takeSpot } from "../world/takenSpots";
-import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
-import { shortLabel } from "../ui/choiceLayout";
-import type { VehicleState } from "../sim/driveTypes";
-import { driveOf } from "../sim/vehicle";
-import { crash } from "../sim/physics";
-import type { loadWorld } from "../world";
-import type { NpcSystem } from "../npc";
-import type { Net } from "../net";
-import type { EventSystem } from "../events";
-import type { Pose } from "../npc/rig";
-import { registerAction, PRIORITY, currentViewYaw } from "../player/actions";
-import { emoteToBits } from "../player/emotes";
-import { reportScore } from "../scores/report";
-import { weather } from "../render/weather";
-import { audio } from "../audio";
-import { TOUCH } from "../ui/device";
-import { inHand, type Equipped } from "../sim/equipped";
+import type { Command, SimInput, SimState } from "../../../../game/src/sim";
+import { hourOfDay } from "../../../../game/src/sim";
+import { spotTaken, takeSpot } from "../../../../game/src/world/takenSpots";
+import type { Choice, ChoiceWheel } from "../../../../game/src/ui/choiceWheel";
+import { shortLabel } from "../../../../game/src/ui/choiceLayout";
+import type { VehicleState } from "../../../../game/src/sim/driveTypes";
+import { driveOf } from "../../../../game/src/sim/vehicle";
+import { crash } from "../../../../game/src/sim/physics";
+import type { loadWorld } from "../../../../game/src/world";
+import type { NpcSystem } from "../../../../game/src/npc";
+import type { Net } from "../../../../game/src/net";
+import type { EventSystem } from "../../../../game/src/events";
+import type { Pose } from "../../../../game/src/npc/rig";
+import { registerAction, PRIORITY, currentViewYaw } from "../../../../game/src/player/actions";
+import { emoteToBits } from "../../../../game/src/player/emotes";
+import { reportScore } from "../../../../game/src/scores/report";
+import { weather } from "../../../../game/src/render/weather";
+import { audio } from "../../../../game/src/audio";
+import { TOUCH } from "../../../../game/src/ui/device";
+import { inHand, type Equipped } from "../../../../game/src/sim/equipped";
 import {
   AURORA_GUIDE,
   AURORA_LINES,
@@ -56,7 +56,7 @@ import { REKI, SLED, SLEIGH } from "./dims";
 import type { ToursView } from "./view";
 import { PADDOCK_R } from "./paddock";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
-import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
 import type { AuroraAct, SleighAct } from "./indexTypes";
 export type { AuroraAct, SleighAct } from "./indexTypes";
 

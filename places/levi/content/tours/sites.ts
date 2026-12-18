@@ -1,7 +1,7 @@
-import type { Pt, WorldFeatures } from "../types";
-import { Obstacles, type Probe } from "../sim/xcRoute";
-import { lakeAt } from "../sim/iceField";
-import { pointAnchor } from "../place/anchors";
+import type { Pt, WorldFeatures } from "../../../../game/src/types";
+import { Obstacles, type Probe } from "../../../../game/src/sim/xcRoute";
+import { lakeAt } from "../../../../game/src/sim/iceField";
+import { pointAnchor } from "../../../../game/src/place/anchors";
 import { makePath, pathAt, pathNear, resample, spline, STEP, type PathHit, type PathPt, type TPath } from "./path";
 
 export interface Spot {

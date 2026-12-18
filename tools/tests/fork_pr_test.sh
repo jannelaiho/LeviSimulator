@@ -53,7 +53,7 @@ sleep 0.5
 port=$(cat "$tmp/port")
 status=0
 sh "$root/tools/fork-pr.sh" sandbox "$tmp/tree" -- true 2>"$tmp/err" || status=$?
-if [ "$status" = 125 ] || grep -Fq 'unshare:' "$tmp/err"; then
+if [ "$status" = 125 ] || grep -Eq 'unshare( is not available|:)' "$tmp/err"; then
   echo "SKIP sandbox: $(head -1 "$tmp/err")"
 elif [ "$status" != 0 ]; then
   echo "FAIL sandbox does not start (exit $status): $(cat "$tmp/err")" >&2; exit 1

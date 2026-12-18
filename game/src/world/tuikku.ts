@@ -134,6 +134,7 @@ class G {
   }
 }
 
+// Generated textures, so CC0 by construction.
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement("canvas");
   c.width = w;

@@ -473,6 +473,7 @@ export class DeferredMeshes {
     return m;
   }
 
+  // Call before reading or editing the mesh's vertices.
   ensure(m: THREE.Object3D): void {
     const p = this.pending.get(m);
     if (!p) return;
@@ -485,6 +486,7 @@ export class DeferredMeshes {
     p.b.geometry(p.m.geometry);
   }
 
+  // Call before the systems' show() each frame, with the drawing camera.
   look(camera: THREE.Camera): void {
     if (!this.list.length) return;
     camera.updateMatrixWorld();

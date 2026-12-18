@@ -118,6 +118,7 @@ function aFrameProto(r: () => number): Proto {
   ]);
 }
 
+// Venue ids are stable.
 const HOTEL_VENUE_ID = "v10";
 
 function picnicProto(): Proto {

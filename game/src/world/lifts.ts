@@ -340,6 +340,7 @@ function gondolaGeo(high = hiDetail()): THREE.BufferGeometry {
     );
     return merge(parts);
   }
+  // One merged geometry keeps the carriers to a single draw call.
   const outline = new THREE.Shape();
   outline.moveTo(-0.75, -3.55);
   outline.lineTo(0.75, -3.55);

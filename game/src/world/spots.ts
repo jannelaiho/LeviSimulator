@@ -232,10 +232,12 @@ class SpotRegistry {
     return this.byId.get(id) ?? null;
   }
 
+  // The registry's own array: do not change it.
   all(): readonly InteractionSpot[] {
     return this.list;
   }
 
+  // A new array each call: use at load, not per frame.
   of(kind: SpotKind, room = ""): InteractionSpot[] {
     return this.list.filter((s) => s.kind === kind && s.room === room);
   }

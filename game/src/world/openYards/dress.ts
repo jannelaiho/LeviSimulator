@@ -669,6 +669,7 @@ class Dresser {
     this.k.q.addCircle(x, z, r, h + this.sunkTop(x, z));
     this.hits.push(x, z, r);
   }
+  // Also reported to placers that run after load (the mölkky pitch), which do not see the occupancy.
   private mark(x: number, z: number, r: number): void {
     this.k.occ.add(x, z, r);
     this.k.avoid.push(x, z, r + 1);

@@ -74,6 +74,7 @@ import { PADDOCK_R } from "./paddock";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 
+// Reused by the husky Q hint each frame.
 const HINT_EQ: Equipped = { kind: "empty", id: null };
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;

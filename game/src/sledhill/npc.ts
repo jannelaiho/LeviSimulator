@@ -82,6 +82,7 @@ const EV: SledEvents = newEvents();
 const V = new THREE.Vector3();
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
+// hour is game hour.
 export function hillLife(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
   if (h < 9 || h >= 21.5) return 0;
@@ -109,6 +110,7 @@ export class SledNpcs {
   private time = 0;
   private lastGo: { who: Sledder | null; t: number }[] = LANES.map(() => ({ who: null, t: -99 }));
   private nextGo = 0;
+  // Mean seconds between starts.
   private spacing = 10;
   player = { x: 0, z: 0, riding: false, onLane: -1 };
   hooks: SledNpcHooks = {};

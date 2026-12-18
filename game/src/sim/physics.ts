@@ -81,15 +81,11 @@ function collide(s: SimState, w: SimWorld, r: number): boolean {
   return hit;
 }
 
-export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
+const WV = { x: 0, z: 0 };
+
+function walkTarget(s: SimState, inp: SimInput, w: SimWorld, dt: number, drunk: number): void {
   const p = s.player;
   const st = s.stats;
-  const drunk = st.intox / 100;
-  sampleSurface(s, w);
-  if (p.fall) p.fall = null;
-  if (climbStep(s, inp, w, dt)) return;
-  const bankPrev = p.grounded ? Math.max(0, p.y - w.heightAt(p.x, p.z)) : 0;
-
   let tvx = 0;
   let tvz = 0;
   const len = Math.hypot(inp.forward, inp.right);
@@ -116,23 +112,12 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     tvz = dz * speed;
     if (!inp.aim) p.yaw += angleDiff(p.yaw, Math.atan2(-dx, -dz)) * Math.min(1, 10 * dt);
   }
-  const onIce = !!s.ice?.lakeId && !p.onRoad;
-  const surf = onIce ? 0.32 : p.pisteId ? 0.75 : p.onRoad ? 0.85 : 1;
-  const spNow = Math.hypot(p.vx, p.vz);
-  const tSp = Math.hypot(tvx, tvz);
-  const braking = tSp < spNow * 0.5 || tvx * p.vx + tvz * p.vz < 0;
-  const base = braking ? 12 : spNow > 5 ? 6.5 : 10;
-  const k = 1 - Math.exp(-base * surf * (1 - 0.6 * drunk) * dt);
-  p.vx += (tvx - p.vx) * k;
-  p.vz += (tvz - p.vz) * k;
-  const steep = Math.sqrt(Math.max(0, 1 - N.y * N.y)) / Math.max(N.y, 0.2);
-  if (steep > 0.84 && p.grounded) {
-    const hs = Math.hypot(N.x, N.z) || 1;
-    const a = G * clamp((steep - 0.84) * 1.6, 0, 0.6) * (onIce ? 1.5 : 1);
-    p.vx += (N.x / hs) * a * dt;
-    p.vz += (N.z / hs) * a * dt;
-  }
+  WV.x = tvx;
+  WV.z = tvz;
+}
 
+function drunkStumble(s: SimState, inp: SimInput, dt: number, drunk: number): boolean {
+  const p = s.player;
   if (p.trip) {
     p.trip.t += dt;
     if (p.trip.t >= p.trip.dur) p.trip = null;
@@ -155,7 +140,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
       if (s.cooldown.stumbleMsg <= 0) {
         s.cooldown.stumbleMsg = 90;
       }
-      return;
+      return true;
     }
     const f = 1.2 + 1.8 * drunk + sp * 0.15;
     p.stumbleX += Math.cos(a) * f;
@@ -165,14 +150,11 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
       s.cooldown.stumbleMsg = 90;
     }
   }
-  const decay = Math.exp(-3 * dt);
-  p.stumbleX *= decay;
-  p.stumbleZ *= decay;
+  return false;
+}
 
-  const bankOx = p.x,
-    bankOz = p.z;
-  p.x += (p.vx + p.stumbleX) * dt;
-  p.z += (p.vz + p.stumbleZ) * dt;
+function slideOffWall(s: SimState, w: SimWorld): void {
+  const p = s.player;
   const ux = p.x;
   const uz = p.z;
   if (collide(s, w, 0.4)) {
@@ -194,14 +176,11 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
       }
     }
   }
-  const bankB = bankWalk(s, inp, w, dt, bankOx, bankOz, bankPrev);
-  if (bankB < 0) {
-    crash(s);
-    bankTrip(s);
-    return;
-  }
-  let ground = w.heightAt(p.x, p.z) + bankB;
-  ground = climbGround(s, w, ground, dt);
+}
+
+function walkVertical(s: SimState, inp: SimInput, w: SimWorld, dt: number, drunk: number, ground: number): boolean {
+  const p = s.player;
+  const st = s.stats;
   const spd0 = Math.hypot(p.vx, p.vz);
   if (p.grounded && p.jumpGo !== undefined && st.energy > 3 && !p.jumpWind) {
     if (spd0 < 0.8 && p.jumpGo === 0) {
@@ -222,14 +201,14 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     p.y += p.vy * dt;
     trickAir(s, inp, dt, false);
     if (p.y <= ground) {
-      if (climbLand(s, ground)) return;
+      if (climbLand(s, ground)) return true;
       p.y = ground;
       p.vy = 0;
       p.grounded = true;
       const bad = trickLand(s, false);
       if (bad) {
         crash(s, bad);
-        return;
+        return true;
       }
       if (drunk > 0.6 && rand(s) < (drunk - 0.6) * 0.5) {
         const b = brawlState(s);
@@ -246,31 +225,71 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     p.y = ground;
     p.vy = 0;
   }
+  return false;
+}
+
+export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
+  const p = s.player;
+  const st = s.stats;
+  const drunk = st.intox / 100;
+  sampleSurface(s, w);
+  if (p.fall) p.fall = null;
+  if (climbStep(s, inp, w, dt)) return;
+  const bankPrev = p.grounded ? Math.max(0, p.y - w.heightAt(p.x, p.z)) : 0;
+
+  walkTarget(s, inp, w, dt, drunk);
+  const tvx = WV.x,
+    tvz = WV.z;
+  const onIce = !!s.ice?.lakeId && !p.onRoad;
+  const surf = onIce ? 0.32 : p.pisteId ? 0.75 : p.onRoad ? 0.85 : 1;
+  const spNow = Math.hypot(p.vx, p.vz);
+  const tSp = Math.hypot(tvx, tvz);
+  const braking = tSp < spNow * 0.5 || tvx * p.vx + tvz * p.vz < 0;
+  const base = braking ? 12 : spNow > 5 ? 6.5 : 10;
+  const k = 1 - Math.exp(-base * surf * (1 - 0.6 * drunk) * dt);
+  p.vx += (tvx - p.vx) * k;
+  p.vz += (tvz - p.vz) * k;
+  const steep = Math.sqrt(Math.max(0, 1 - N.y * N.y)) / Math.max(N.y, 0.2);
+  if (steep > 0.84 && p.grounded) {
+    const hs = Math.hypot(N.x, N.z) || 1;
+    const a = G * clamp((steep - 0.84) * 1.6, 0, 0.6) * (onIce ? 1.5 : 1);
+    p.vx += (N.x / hs) * a * dt;
+    p.vz += (N.z / hs) * a * dt;
+  }
+
+  if (drunkStumble(s, inp, dt, drunk)) return;
+  const decay = Math.exp(-3 * dt);
+  p.stumbleX *= decay;
+  p.stumbleZ *= decay;
+
+  const bankOx = p.x,
+    bankOz = p.z;
+  p.x += (p.vx + p.stumbleX) * dt;
+  p.z += (p.vz + p.stumbleZ) * dt;
+  slideOffWall(s, w);
+  const bankB = bankWalk(s, inp, w, dt, bankOx, bankOz, bankPrev);
+  if (bankB < 0) {
+    crash(s);
+    bankTrip(s);
+    return;
+  }
+  let ground = w.heightAt(p.x, p.z) + bankB;
+  ground = climbGround(s, w, ground, dt);
+  if (walkVertical(s, inp, w, dt, drunk, ground)) return;
   p.speed = Math.hypot(p.vx, p.vz);
   p.walkPhase += gaitPhase(p.speed * dt, p.speed);
   p.tuck = false;
   p.plough = false;
 }
 
-export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): void {
-  const p = s.player;
-  if (p.butt && sledSim.step?.(s, inp0, w, dt)) return;
-  if (s.stats.xcSkis && s.stats.hasSkis && !p.butt) return stepXc(s, inp0, w, dt);
-  const inp = p.butt ? { ...inp0, forward: inp0.forward > 0 ? (p.speed < 3 ? 0.45 : 0) : inp0.forward, right: inp0.right * 0.55 } : inp0;
-  const st = s.stats;
-  const drunk = st.intox / 100;
-  sampleSurface(s, w);
-  if (p.fall) p.fall = null;
-  if (p.trip) p.trip = null;
-  if (p.wobble) p.wobble = Math.max(0, p.wobble - dt * 0.7);
+const SK = { steer: 0, skidIn: false, dx: 0, dy: 0, dz: 0 };
 
+function skiSteer(s: SimState, inp: SimInput, drunk: number, v: number, dt: number): void {
+  const p = s.player;
   const rate = 16 * (1 - 0.85 * drunk) + 0.8;
   p.steer += (inp.right - p.steer) * (1 - Math.exp(-rate * dt));
   const wobble = drunk > 0.25 ? (drunk - 0.25) * 1.0 * Math.sin(s.time * 2.1) * Math.sin(s.time * 0.73 + 1) : 0;
   const steer = clamp(p.steer + wobble, -1, 1);
-
-  w.normalAt(p.x, p.z, N);
-  let v = Math.hypot(p.vx, p.vy, p.vz);
 
   const t = clamp(v / 5, 0, 1);
   const skidIn = inp.forward < -0.1 && Math.abs(inp.right) > 0.3 && v > 4 && !p.butt && p.grounded;
@@ -284,7 +303,11 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       p.yaw += d * Math.min(1, dt * (0.8 + hs * 6));
     }
   }
+  SK.steer = steer;
+  SK.skidIn = skidIn;
+}
 
+function skiDirection(p: SimState["player"]): void {
   const fx = -Math.sin(p.yaw);
   const fz = -Math.cos(p.yaw);
   const fn = fx * N.x + fz * N.z;
@@ -295,117 +318,125 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   dx /= dl;
   dy /= dl;
   dz /= dl;
+  SK.dx = dx;
+  SK.dy = dy;
+  SK.dz = dz;
+}
 
-  p.plough = inp.forward < -0.1 && !skidIn;
-  const board = !p.butt && onBoard(s);
-  const poling = inp.forward > 0.1 && !p.butt && p.grounded && v < 8.5;
-  p.tuck = (inp.forward > 0.1 || (inp.run && inp.forward > -0.1)) && !poling && !p.butt && v > 8;
+function skiAccel(p: SimState["player"], inp: SimInput, board: boolean, poling: boolean, v: number, dt: number): void {
+  const { dx, dy, dz } = SK;
+  const vn = p.vx * N.x + p.vy * N.y + p.vz * N.z;
+  p.vx -= vn * N.x;
+  p.vy -= vn * N.y;
+  p.vz -= vn * N.z;
 
-  if (p.grounded) {
-    const vn = p.vx * N.x + p.vy * N.y + p.vz * N.z;
-    p.vx -= vn * N.x;
-    p.vy -= vn * N.y;
-    p.vz -= vn * N.z;
+  let ax = G * N.y * N.x;
+  let ay = -G + G * N.y * N.y;
+  let az = G * N.y * N.z;
+  if (poling) {
+    p.pole = ((p.pole ?? 0) + dt * (inp.run ? 1.75 : 1.3)) % 1;
+    const deepPole = !p.pisteId && !p.onRoad;
+    const pathPole = !p.pisteId && !!p.onPath;
+    const fade = deepPole ? clamp(((inp.run ? 8.0 : 4.9) - v) / 3, 0, 1) : pathPole ? clamp(((inp.run ? 8.0 : 6.2) - v) / 4, 0, 1) : clamp((8.5 - v) / 4, 0, 1);
+    const pulse = Math.max(0, Math.sin(p.pole * Math.PI * 2)) * 2.2;
+    const push = ((inp.run ? 4.6 : 3.4) * fade * pulse + 0.6 * fade) * (board ? BOARD_PUSH : 1);
+    ax += dx * push;
+    ay += dy * push;
+    az += dz * push;
+  } else p.pole = undefined;
+  p.vx += ax * dt;
+  p.vy += ay * dt;
+  p.vz += az * dt;
+}
 
-    let ax = G * N.y * N.x;
-    let ay = -G + G * N.y * N.y;
-    let az = G * N.y * N.z;
-    if (poling) {
-      p.pole = ((p.pole ?? 0) + dt * (inp.run ? 1.75 : 1.3)) % 1;
-      const deepPole = !p.pisteId && !p.onRoad;
-      const pathPole = !p.pisteId && !!p.onPath;
-      const fade = deepPole
-        ? clamp(((inp.run ? 8.0 : 4.9) - v) / 3, 0, 1)
-        : pathPole
-          ? clamp(((inp.run ? 8.0 : 6.2) - v) / 4, 0, 1)
-          : clamp((8.5 - v) / 4, 0, 1);
-      const pulse = Math.max(0, Math.sin(p.pole * Math.PI * 2)) * 2.2;
-      const push = ((inp.run ? 4.6 : 3.4) * fade * pulse + 0.6 * fade) * (board ? BOARD_PUSH : 1);
-      ax += dx * push;
-      ay += dy * push;
-      az += dz * push;
-    } else p.pole = undefined;
-    p.vx += ax * dt;
-    p.vy += ay * dt;
-    p.vz += az * dt;
-
-    v = Math.hypot(p.vx, p.vy, p.vz);
-    if (v > 0.01) {
-      const along = p.vx * dx + p.vy * dy + p.vz * dz;
-      const lx = p.vx - along * dx;
-      const ly = p.vy - along * dy;
-      const lz = p.vz - along * dz;
-      const latM = Math.hypot(lx, ly, lz);
-      const slipA = Math.atan2(latM, Math.abs(along));
-      const sk = clamp((slipA - 0.12) / 0.3, 0, 1);
-      const packed = !!p.pisteId || !!p.onPath;
-      const grip = (packed ? 11 : 6) * (1 - 0.7 * sk) * (1 - 0.3 * drunk);
-      const keep = Math.exp(-grip * dt);
-      p.vx = along * dx + lx * keep;
-      p.vy = along * dy + ly * keep;
-      p.vz = along * dz + lz * keep;
-      const nv = Math.hypot(p.vx, p.vy, p.vz);
-      const target = nv + (v - nv) * (0.97 - 0.82 * sk) * (Math.abs(along) / v);
-      if (nv > 1e-4) {
-        const sc = target / nv;
-        p.vx *= sc;
-        p.vy *= sc;
-        p.vz *= sc;
-      }
-      if (sk > 0 && latM > 0.05) {
-        const lat2 = latM * keep;
-        const cut = Math.min(lat2, 0.5 * G * N.y * sk * dt);
-        const k2 = cut / latM;
-        p.vx -= lx * k2;
-        p.vy -= ly * k2;
-        p.vz -= lz * k2;
-      }
-      if (!p.butt && sk < 0.3 && Math.abs(steer) > 0.4 && v > 6 && v < 24 && along > 0) {
-        const pump = ((0.3 * (Math.abs(steer) - 0.4)) / 0.6) * (1 - sk / 0.3) * clamp(Math.sqrt(1 - N.y * N.y) / 0.12, 0, 1);
-        p.vx += dx * pump * dt;
-        p.vy += dy * pump * dt;
-        p.vz += dz * pump * dt;
-      }
-    }
-
-    v = Math.hypot(p.vx, p.vy, p.vz);
-    if (v > 0) {
-      let mu = p.pisteId ? 0.035 : p.onPath ? 0.045 : p.onRoad ? 0.5 : board ? BOARD_POWDER_MU : 0.12;
-      if ((p.wade ?? 0) > 0.05) mu = Math.min(mu, 0.15);
-      if (p.plough) mu += board ? BOARD_SKID_MU : 0.35;
-      if (p.pisteId || p.onPath) mu *= wx.skiMu;
-      const drag = p.tuck ? SKI_DRAG_TUCK : SKI_DRAG;
-      let nvMag = v - (mu * G * N.y + drag * v * v) * dt;
-      if (nvMag < 0.05 && (inp.forward <= 0.1 || p.plough) && !(p.butt && !p.plough)) nvMag = 0;
-      nvMag = Math.min(Math.max(nvMag, 0), MAX_SKI_SPEED);
-      const sc = nvMag / v;
+function skiEdge(p: SimState["player"], drunk: number, v: number, dt: number): void {
+  const { dx, dy, dz, steer } = SK;
+  if (v > 0.01) {
+    const along = p.vx * dx + p.vy * dy + p.vz * dz;
+    const lx = p.vx - along * dx;
+    const ly = p.vy - along * dy;
+    const lz = p.vz - along * dz;
+    const latM = Math.hypot(lx, ly, lz);
+    const slipA = Math.atan2(latM, Math.abs(along));
+    const sk = clamp((slipA - 0.12) / 0.3, 0, 1);
+    const packed = !!p.pisteId || !!p.onPath;
+    const grip = (packed ? 11 : 6) * (1 - 0.7 * sk) * (1 - 0.3 * drunk);
+    const keep = Math.exp(-grip * dt);
+    p.vx = along * dx + lx * keep;
+    p.vy = along * dy + ly * keep;
+    p.vz = along * dz + lz * keep;
+    const nv = Math.hypot(p.vx, p.vy, p.vz);
+    const target = nv + (v - nv) * (0.97 - 0.82 * sk) * (Math.abs(along) / v);
+    if (nv > 1e-4) {
+      const sc = target / nv;
       p.vx *= sc;
       p.vy *= sc;
       p.vz *= sc;
-      v = nvMag;
     }
-
-    if (p.jumpGo !== undefined) {
-      const pop = JUMP_V_SKI * jumpSpeedMul(p.jumpGo, JUMP_CAP_SKI);
-      p.vx += N.x * pop;
-      p.vy += N.y * pop;
-      p.vz += N.z * pop;
-      p.grounded = false;
-      p.airTime = 0;
+    if (sk > 0 && latM > 0.05) {
+      const lat2 = latM * keep;
+      const cut = Math.min(lat2, 0.5 * G * N.y * sk * dt);
+      const k2 = cut / latM;
+      p.vx -= lx * k2;
+      p.vy -= ly * k2;
+      p.vz -= lz * k2;
     }
-  } else {
-    p.vy -= G * dt;
-    p.airTime += dt;
-    trickAir(s, inp, dt, true);
+    if (!p.butt && sk < 0.3 && Math.abs(steer) > 0.4 && v > 6 && v < 24 && along > 0) {
+      const pump = ((0.3 * (Math.abs(steer) - 0.4)) / 0.6) * (1 - sk / 0.3) * clamp(Math.sqrt(1 - N.y * N.y) / 0.12, 0, 1);
+      p.vx += dx * pump * dt;
+      p.vy += dy * pump * dt;
+      p.vz += dz * pump * dt;
+    }
   }
+}
 
+function skiDrag(p: SimState["player"], inp: SimInput, board: boolean, v: number, dt: number): number {
+  if (v > 0) {
+    let mu = p.pisteId ? 0.035 : p.onPath ? 0.045 : p.onRoad ? 0.5 : board ? BOARD_POWDER_MU : 0.12;
+    if ((p.wade ?? 0) > 0.05) mu = Math.min(mu, 0.15);
+    if (p.plough) mu += board ? BOARD_SKID_MU : 0.35;
+    if (p.pisteId || p.onPath) mu *= wx.skiMu;
+    const drag = p.tuck ? SKI_DRAG_TUCK : SKI_DRAG;
+    let nvMag = v - (mu * G * N.y + drag * v * v) * dt;
+    if (nvMag < 0.05 && (inp.forward <= 0.1 || p.plough) && !(p.butt && !p.plough)) nvMag = 0;
+    nvMag = Math.min(Math.max(nvMag, 0), MAX_SKI_SPEED);
+    const sc = nvMag / v;
+    p.vx *= sc;
+    p.vy *= sc;
+    p.vz *= sc;
+    v = nvMag;
+  }
+  return v;
+}
+
+function skiGround(s: SimState, inp: SimInput, drunk: number, board: boolean, poling: boolean, v: number, dt: number): number {
+  const p = s.player;
+  skiAccel(p, inp, board, poling, v, dt);
+  v = Math.hypot(p.vx, p.vy, p.vz);
+  if (v > 0.01) skiEdge(p, drunk, v, dt);
+  v = Math.hypot(p.vx, p.vy, p.vz);
+  v = skiDrag(p, inp, board, v, dt);
+  if (p.jumpGo !== undefined) {
+    const pop = JUMP_V_SKI * jumpSpeedMul(p.jumpGo, JUMP_CAP_SKI);
+    p.vx += N.x * pop;
+    p.vy += N.y * pop;
+    p.vz += N.z * pop;
+    p.grounded = false;
+    p.airTime = 0;
+  }
+  return v;
+}
+
+function skiMoveAndLand(s: SimState, w: SimWorld, drunk: number, v: number, dt: number): boolean {
+  const p = s.player;
+  const st = s.stats;
   const bankK = bankSki(s, w, dt, p.x, p.z, p.x + p.vx * dt, p.z + p.vz * dt);
   if (Number.isNaN(bankK)) {
     p.vx *= 0.35;
     p.vz *= 0.35;
     p.vy = 0;
     crash(s, "Skis meet plough bank. Plough bank wins.");
-    return;
+    return true;
   }
   const nx = p.x + p.vx * dt;
   const nz = p.z + p.vz * dt;
@@ -432,7 +463,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
     p.vz -= vn * N.z;
     p.y = h;
     if (p.perch?.air !== undefined && climbLand(s, h)) {
-      return;
+      return true;
     }
     p.grounded = true;
     const bad = trickLand(s, true);
@@ -448,7 +479,11 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   } else {
     p.y = ny;
   }
+  return false;
+}
 
+function skiWallHit(s: SimState, w: SimWorld, dt: number): void {
+  const p = s.player;
   const bx = p.x;
   const bz = p.z;
   if (collide(s, w, 0.4) && p.mode === "ski") {
@@ -472,11 +507,10 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       }
     }
   }
+}
 
-  if (p.mode === "ski" && p.grounded && st.intox > 55 && N.y < 0.94 && v > 6) {
-    if (rand(s) < dt * 0.12 * ((st.intox - 55) / 45)) crash(s, "Your skis went left. You went right. Alcohol went everywhere. YARD SALE!");
-  }
-
+function skiButtSlide(s: SimState, inp: SimInput, dt: number): void {
+  const p = s.player;
   if (p.butt) {
     const k = Math.exp(-(0.22 + (inp.forward < 0 ? 1.6 : 0)) * dt);
     p.vx *= k;
@@ -495,6 +529,45 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       }
     }
   }
+}
+
+export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): void {
+  const p = s.player;
+  if (p.butt && sledSim.step?.(s, inp0, w, dt)) return;
+  if (s.stats.xcSkis && s.stats.hasSkis && !p.butt) return stepXc(s, inp0, w, dt);
+  const inp = p.butt ? { ...inp0, forward: inp0.forward > 0 ? (p.speed < 3 ? 0.45 : 0) : inp0.forward, right: inp0.right * 0.55 } : inp0;
+  const st = s.stats;
+  const drunk = st.intox / 100;
+  sampleSurface(s, w);
+  if (p.fall) p.fall = null;
+  if (p.trip) p.trip = null;
+  if (p.wobble) p.wobble = Math.max(0, p.wobble - dt * 0.7);
+
+  w.normalAt(p.x, p.z, N);
+  let v = Math.hypot(p.vx, p.vy, p.vz);
+  skiSteer(s, inp, drunk, v, dt);
+  skiDirection(p);
+
+  p.plough = inp.forward < -0.1 && !SK.skidIn;
+  const board = !p.butt && onBoard(s);
+  const poling = inp.forward > 0.1 && !p.butt && p.grounded && v < 8.5;
+  p.tuck = (inp.forward > 0.1 || (inp.run && inp.forward > -0.1)) && !poling && !p.butt && v > 8;
+
+  if (p.grounded) v = skiGround(s, inp, drunk, board, poling, v, dt);
+  else {
+    p.vy -= G * dt;
+    p.airTime += dt;
+    trickAir(s, inp, dt, true);
+  }
+
+  if (skiMoveAndLand(s, w, drunk, v, dt)) return;
+  skiWallHit(s, w, dt);
+
+  if (p.mode === "ski" && p.grounded && st.intox > 55 && N.y < 0.94 && v > 6) {
+    if (rand(s) < dt * 0.12 * ((st.intox - 55) / 45)) crash(s, "Your skis went left. You went right. Alcohol went everywhere. YARD SALE!");
+  }
+
+  skiButtSlide(s, inp, dt);
   p.speed = Math.hypot(p.vx, p.vy, p.vz);
   s.record.topSpeed = Math.max(s.record.topSpeed, p.speed);
   s.record.distanceSkied += p.speed * dt;

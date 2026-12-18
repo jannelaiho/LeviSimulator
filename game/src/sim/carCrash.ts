@@ -1,18 +1,3 @@
-/**
- * Car crashes: zone damage (crumple, bumpers, airbag, cracked glass), collision spin, flying off kickers /
- * crests, rollovers (tumble -> side / roof), pushing it back onto its wheels, and the tow truck
- * ("Hinaus", phone). Plain TS over SimState (no three.js); everything random goes through rand(s).
- *
- * Hooks in sim/vehicle.ts:
- *   registerImpact(s, v, speed, nx?, nz?) -> crashHit()           (every solid hit)
- *   driveVehicle():  if (crashPre(s, v, w, dt)) return;  ...  groundFollow(s, v, w, dt) instead of v.y = heightAt
- *   rollDriverless(): tumbling vehicles are stepped by tickCrash() instead
- *   tickDrive():     tickCrash(s, w, dt)
- *   stepSnow():      if (pushFlipped(s, inp, dt)) return;  (hold E next to a flipped vehicle)
- *   applyDriveCommand: { a: "tow" } -> callTow(s)
- *
- * Render side (src/drive/crash.ts) drains `crashEvents` for sounds, sparks, debris and camera shake.
- */
 import { clamp, pick, rand, toast } from "./state";
 import { bankAt, vehicleBankRide } from "./snowBank";
 import { crash } from "./crashState";

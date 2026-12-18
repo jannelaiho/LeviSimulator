@@ -70,7 +70,6 @@ export function toast(s: SimState, text: string, kind: ToastKind = "info"): void
   s.events.push({ text, kind });
 }
 
-/** Flavour text (jokes about falling, stumbling…): at most one per `cd` game minutes (≈ real seconds), the rest are dropped. */
 export function quip(s: SimState, text: string, kind: ToastKind = "info", cd = 45): void {
   if ((s.cooldown.quip ?? 0) > 0) return;
   s.cooldown.quip = cd;

@@ -1,17 +1,3 @@
-/**
- * Ploughed roadside snowbanks and wall drifts as physical ground (data: SimWorld.snowBankAt, built from
- * the bank meshes in src/world/snowBanks.ts). Plain TS, deterministic (rand(s) only).
- *
- *  - On foot: plough snow is packed but not solid, so boots sink in part of the way (bankSink) and you stand on
- *    the rest (bankSupport). Wading is slow in proportion to how deep you sink; a low bank you just step up
- *    onto; a face that rises more than a step (~0.5 m) within half a metre (banks over ~1 m) has to be climbed
- *    (slow, PlayerState.climb render hint) or jumped. Running into a bank can trip you face-first into it.
- *  - Skis / butt: ride up and over (skis spread the load), lose speed climbing, get kicked into the air off
- *    the crest at speed; a big face at speed is a face plant.
- *  - Vehicles: carCrash.ts groundFollow rides on vehicleBankRide; vehicle.ts drags with vehicleBankDrag.
- *
- * The renderer uses the same functions (remote players, NPCs) so everyone stands at the same height.
- */
 import type { SimInput, SimState, SimWorld } from "./types";
 import { clamp, rand } from "./state";
 
@@ -157,12 +143,6 @@ export function vehicleBankRide(kind: string, h: number): number {
   return h * k;
 }
 
-/**
- * Vehicles: extra deceleration (m/s^2) ploughing through a bank of depth h at speed |vl|.
- * Small banks (< ~0.6 m) only shave a few km/h; big ones slow you more. The speed-independent part stays well
- * under what the tyres can push on loose snow (~2.2 m/s^2), so from a standstill (or in reverse) you can always
- * crawl through with throttle: never stuck.
- */
 export function vehicleBankDrag(kind: string, h: number, vl: number): number {
   if (h <= 0.03 || kind === "snowcat") return 0;
   const eff = h * Math.min(1.4, h / 0.8);

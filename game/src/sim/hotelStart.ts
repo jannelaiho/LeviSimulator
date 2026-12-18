@@ -1,9 +1,3 @@
-/**
- * Whether a saved trip may start at your hotel's door instead of where the save left you (the title's hotel entry).
- * Refused while the poliisi want you, so the hotel is never a free escape, and whenever a jump would strand
- * something: a vehicle, a lift, a ride, a stolen pair, an ice-hole swim and its rescue, the jacket in this venue's
- * coat check, a booking or a shot-ski run. It reads the state and changes nothing.
- */
 import { carriedOf } from "./stolenSkis";
 import type { SimState } from "./types";
 import { wantedOf, wantedStars } from "./wanted";
@@ -19,7 +13,6 @@ export const HOTEL_BLOCK_TEXT: Record<HotelBlock, string> = {
   busy: "not right now",
 };
 
-/** null = the trip may start at the hotel. A blackout needs no check: a loaded save never has one. */
 export function hotelStartBlock(s: SimState, stolenOk = false): HotelBlock | null {
   const d = s.drive;
   const w = (s as SimState & { wanted?: unknown }).wanted ? wantedOf(s) : null;

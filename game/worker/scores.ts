@@ -1,33 +1,3 @@
-/**
- * Kunniataulu, the leaderboards: ONE global SQLite-backed Durable Object ("Scores", name "global")
- * for all rooms, like the Frostagram feed (worker/feed.ts). Boards come from the shared registry
- * (src/scores/boards.ts), limits and wire types from src/scores/proto.ts.
- *
- * Storage: one row per board × period × player, only that player's best:
- *   scores(board, period, who, nick, value, rv, detail, ts)   PRIMARY KEY(board, period, who)
- *     period  "a" (all time) · "w2026-49" (ISO week) · "d2026-12-05" (day), cut in Europe/Helsinki on the server clock
- *     who     SHA-256(browser key + "/" + character id), 24 hex chars: nothing personal is stored
- *     rv      rank value, smaller = better (−value on "max" boards), so every table is ORDER BY rv, ts
- *   The best SCORES_KEEP rows per board and period are kept; days older than 2 days and weeks older than 2 weeks
- *   are deleted (yesterday / last week stay for the "last winner" line).
- *   rooms(name, t): rooms whose players used the boards lately; they get the live "#1 taken" push.
- *
- * Routes (worker/index.ts forwards /api/scores*):
- *   POST /api/scores?room=            { nick, c, s: [[board, value, detail?], …] } -> SubmitReply
- *   GET  /api/scores/board?b=&p=&c=   one table (top SCORES_TOP + my row)           -> BoardReply
- *   GET  /api/scores/summary?c=       leaders + my ranks on every board             -> SummaryReply
- *   POST /api/scores/debug/fill?b=&n= only with the SCORES_DEBUG=1 var (wrangler dev --var SCORES_DEBUG:1);
- *                                     with it, ?now=<ms> also overrides the clock (period tests)
- *   Ghost runs (src/ghost): table ghosts(piste, who, nick, time, run, ts), each player's fastest packed run per piste,
- *   the GHOST_KEEP fastest per piste kept.
- *   POST /api/scores/ghost?c=       { p, t, r, nick }  one run, validated as a plausible run (src/ghost/proto.ts)
- *   GET  /api/scores/ghost/index    every piste holding ghosts: fastest nick and time
- *   GET  /api/scores/ghost?p=&c=    one piste's table (no run data)
- *   GET  /api/scores/ghost/run?p=&id=   one run, by the opaque id the table gave
- * Anti-abuse: unknown boards and values outside a board's min / max are rejected, nicknames go through
- * cleanNick, POSTs are rate-limited per browser key and per IP (memory only). Scores are still client-reported:
- * this is a hobby game, the limits only keep the tables sane.
- */
 import { DurableObject } from "cloudflare:workers";
 import ghostPisteIds from "./ghost-pistes.json";
 import { cleanRoom } from "../src/net/protocol";
@@ -73,14 +43,12 @@ const DAY = 24 * HOUR;
 const IP_BURST = 30;
 const IP_REFILL_MS = 1000;
 const GHOST_BODY_MAX = 120_000;
-/** only real downhill pistes, so made-up ids cannot fill the table */
 const GHOST_PISTES = new Set<string>(ghostPisteIds);
 
 const json = (o: unknown, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const err = (status: number, error: string) => json({ error }, status);
 
-/** per piste, so one player's runs cannot be linked across pistes */
 async function runId(who: string, piste: string): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`kunniataulu-ghost:${who}/${piste}`)));
   return Array.from(d.slice(0, 12), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -120,7 +88,6 @@ export class Scores extends DurableObject<Env> {
     this.sql.exec(`CREATE INDEX IF NOT EXISTS ghosts_who ON ghosts(who)`);
   }
 
-  /** the local test worker (`wrangler dev --var FEED_DEBUG:1`, never set in production) lifts the per-address limit: every test player shares one */
   private get localTest(): boolean {
     return (this.env as { FEED_DEBUG?: string }).FEED_DEBUG === "1";
   }

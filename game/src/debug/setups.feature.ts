@@ -1,8 +1,3 @@
-/**
- * Instant game states for look.mjs `--do` and for hand checks (window.__levi.setup, dev builds and ?debug only).
- * On software WebGL, playing to a state costs tens of minutes; each call here puts the game in it at once and
- * changes nothing a player can reach. Each returns true when it worked, or a short reason when it could not.
- */
 import { defineFeature } from "../features/context";
 import type { AppContext } from "../features/context";
 import { GUN_IDS, type GunId } from "../combat/weapons";
@@ -27,7 +22,6 @@ function testPhoto(): string {
   return c.toDataURL("image/jpeg", 0.8);
 }
 
-/** a point `dist` metres ahead of the player (negative: behind), sideways by `side` */
 function ahead(ctx: AppContext, dist: number, side = 0): { x: number; z: number; yaw: number } {
   const p = ctx.state().player;
   const fx = -Math.sin(p.yaw);
@@ -96,7 +90,6 @@ export default defineFeature("setups", {
         for (const id of fakes.keys()) net.remotes.remove(id);
         fakes.clear();
       },
-      /** Join a fake co-op group of the player and `others` fake remotes (adds them). Needs an online room (a self id). The group sends its roster, fake ids included, to the room: use it on a local worker only. */
       coop(qid = "group_photo", others = 2): Result {
         const def = QUEST_BY_ID.get(qid);
         if (!def?.coop) return `${qid} is not a co-op quest`;
@@ -139,16 +132,11 @@ export default defineFeature("setups", {
       moose(dist = 30): Result {
         return !!ctx.npcs.spawnMoose(dist) || "no room for a moose here";
       },
-      /** Climb into a vehicle `dist` m ahead (hop in at once), by kind: car, van, taxi, pickup, snowmobile, kicksled, snowcat. */
       vehicle(kind: VehicleKind = "car", dist = 0): Result {
         const p = ahead(ctx, dist);
         ctx.push({ type: "drive", cmd: { a: "enterNpc", kind, x: p.x, z: p.z, yaw: p.yaw, color: "#b02a2a" } });
         return true;
       },
-      /**
-       * Walk through a venue's door at once and, with `pointKind` (bar, bed, stage, …), stand on that interaction point
-       * so E starts its action. Resolves true, or a reason (unknown venue, no such point, the build never finished).
-       */
       async interior(venueId: string, pointKind = ""): Promise<Result> {
         const door = ctx.simWorld.features.venues.find((v) => v.id === venueId)?.door ?? null;
         if (!door) return `unknown venue ${venueId}`;

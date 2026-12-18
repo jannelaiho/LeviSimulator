@@ -1,34 +1,10 @@
-/**
- * Vite plugin that lets a developer turn feature flags on or off without editing src/flags.ts.
- * A plain production build (`npm run build` with no VITE_FLAGS) passes src/flags.ts through untouched, so
- * players cannot switch anything on and a flag that is off still removes its code from the bundle. Every build
- * still checks that each flag is in the literal form, so a malformed one fails the build. Tests: tests/flags-unit.mjs.
- *
- *   VITE_FLAGS=npc_share,-mega_jumps npx vite build --outDir <dir>  build time: the literals in src/flags.ts are replaced,
- *                                                            so the override build is tree-shaken like any other
- *   VITE_FLAGS=npc_share npm run dev                              the same, as the dev server's starting values
- *   http://localhost:5173/?flags=npc_share,-mega_jumps            dev server only, read at page load
- *   https://<site>/?flags=<name>                                the deployed build, only for a flag in PREVIEW_FLAGS
- *
- * A name is the constant without `_ENABLED`, in lower case; `-name` turns a flag off, `name` or `+name` on.
- * Overrides reach the client only: the Worker bundles src/flags.ts itself and always runs the defaults.
- */
 import path from "node:path";
 import type { Plugin } from "vite";
 
-/**
- * Flags a player may switch on with ?flags= in the deployed build, so an unfinished feature can be tried on the
- * live site. Their code stays in the bundle, so list a flag here only while it is being tried, and remove it again
- * once the flag ships on. Every other flag stays a literal, so its code is still dropped when it is off.
- */
 export const PREVIEW_FLAGS: readonly string[] = [];
 
 const FLAG_LINE = /^export const ([A-Z][A-Z0-9_]*)_ENABLED: boolean = (true|false);/gm;
 
-/**
- * Parses "a,-b,+c" into { a: true, b: false, c: true }. Runs in Node for VITE_FLAGS and, as its source text,
- * in the browser for ?flags=, so it must stay self-contained.
- */
 export function parseFlagList(list: string, known: string[]): { set: Record<string, boolean>; unknown: string[] } {
   const set: Record<string, boolean> = {};
   const unknown: string[] = [];
@@ -55,10 +31,6 @@ export function readFlags(code: string): Map<string, boolean> {
   return flags;
 }
 
-/**
- * What the plugin makes of src/flags.ts: null = leave the file as written. The form check runs on every call,
- * plain production builds included, so a malformed flag fails the build and not only an override build.
- */
 export function transformFlags(
   code: string,
   serve: boolean,
@@ -91,8 +63,6 @@ export function transformFlags(
     // An override build must never be mistaken for a release build, so it says so in the console.
     return out + `\nconsole.info(${JSON.stringify(`[flags] built with VITE_FLAGS=${envList}`)});\n`;
   }
-  // Dev server: each flag reads ?flags= at page load. The helper is appended as hoisted declarations so the
-  // file's line numbers stay as written.
   const out = code.replace(
     FLAG_LINE,
     (_line, name: string, def: string) => `export const ${name}_ENABLED: boolean = __flagOverride(${JSON.stringify(name.toLowerCase())}, ${value(name, def)});`,

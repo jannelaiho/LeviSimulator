@@ -4,11 +4,6 @@ interface Doored {
   door: readonly [number, number];
 }
 
-/**
- * The yaw a new trip starts with: facing the door of the nearest building within 15 m of the spawn, so the camera
- * behind the player stands out in the street looking at the building. Facing away put the camera against the wall,
- * under the entrance canopy, with the door and its posts filling the first frame.
- */
 export function spawnYaw(venues: readonly Doored[], spawn: { x: number; z: number }): number {
   let best: Doored | null = null;
   let bd = 15;

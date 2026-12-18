@@ -1,4 +1,3 @@
-/** Anonymous first-step and return counters (src/telemetry/engage.ts). */
 import { defineFeature } from "../features/context";
 import { statsOptOut } from "./optout";
 import { cleanData, cohortOf, newSteps, visitEvent, type EngageData, type Progress } from "./engage";
@@ -14,9 +13,7 @@ const ymd = (): string => {
 function send(events: string[], uid?: string): void {
   try {
     if (events.length) navigator.sendBeacon("/api/ev", new Blob([JSON.stringify(uid ? { e: events, u: uid } : { e: events })], { type: "text/plain" }));
-  } catch {
-    /* counters never matter to play */
-  }
+  } catch {}
 }
 
 export default defineFeature("engage", {
@@ -30,16 +27,12 @@ export default defineFeature("engage", {
       const s = localStorage.getItem(KEY);
       stored = !!s;
       raw = s ? JSON.parse(s) : null;
-    } catch {
-      /* private mode: every load counts as a new browser and re-sends its steps, which only over-counts */
-    }
+    } catch {}
     const data: EngageData = cleanData(raw, today);
     if (!data.uid) {
       try {
         data.uid = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
-      } catch {
-        /* no id: the visit is still counted, just not as a unique player */
-      }
+      } catch {}
     }
     const save = (): void => {
       try {

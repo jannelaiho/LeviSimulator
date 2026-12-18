@@ -1,24 +1,9 @@
-/**
- * Reconnect grace: a player whose connection drops keeps their place in the room for a short while, so a
- * reconnect from the same page resumes it (same id, nick and last pose) instead of everyone seeing them fly
- * home and arrive again. The room (worker/room.ts) holds the slot; the client keeps the others on screen for
- * the same time while it reconnects. See README.md here.
- */
 import type { WireLook, WireState } from "./protocol";
 
 export const RESUME_GRACE_MS = 30_000;
 
-/**
- * The close code a client sends when it drops a connection it thinks is dead and is about to reconnect.
- * Clients before this code closed with 1000 there, which the room treats as leaving (the old behaviour).
- */
 export const CLOSE_RECONNECTING = 4000;
 
-/**
- * whether a joined socket that closed with this code keeps its slot. 1000 is a deliberate close (page hidden
- * for good, room switch, going offline); 1001 is the browser closing the page. Anything else (1006 when the
- * network vanished, CLOSE_RECONNECTING, an error) is a drop the player may come back from.
- */
 export function keepsSlot(code: number): boolean {
   return code !== 1000 && code !== 1001;
 }

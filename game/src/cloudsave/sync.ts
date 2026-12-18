@@ -1,20 +1,8 @@
-/**
- * Keeps each character backed up on the server under its short recovery code (worker/saves.ts), and restores one.
- *
- * Writes go out on the game's regular autosave at most every PUSH_EVERY_MS, and sooner when the page is hidden. Every
- * write names the revision it was based on, so the server refuses one made without seeing another device's newer
- * progress. Before a trip starts the device asks for the latest revision: an unchanged device loads it; a device with
- * progress of its own keeps it under a fresh code, so both lines of progress survive. Offline, play goes on and the
- * backup catches up later. It never shows anything during play: a fork is explained on the title screen.
- */
 import { packBody, unpackBody, type CharMeta, type CharStore, type CloudLink, type Packed } from "../profiles/store";
 import { cleanCloudKey, CLOUD_MAX_DATA, keepSent, newCloudKey, type CloudHead, type GetReply, type PutReply } from "./proto";
 
-/** how often a playing character is backed up at most (ms) */
 const PUSH_EVERY_MS = 4 * 60_000;
-/** a hidden page backs up sooner, but not on every tab switch (ms) */
 const PUSH_HIDDEN_MS = 30_000;
-/** after a failed write, the next try waits this long (ms) */
 const RETRY_MS = 2 * 60_000;
 // browsers cap a keepalive body near 64 kB
 const KEEPALIVE_MAX = 60_000;
@@ -25,7 +13,6 @@ const PUT_TIMEOUT_MS = 15_000;
 export interface SyncHost {
   readonly store: CharStore;
   extra(id: string): Record<string, unknown>;
-  /** hands a restored character's extra data back to those systems */
   adopt(id: string, extra: Record<string, unknown>): void;
 }
 
@@ -48,7 +35,6 @@ async function digest(text: string): Promise<string> {
 }
 
 export class CloudSync {
-  /** a line for the title screen after something the player should know about (a fork) */
   note = "";
   private base = apiBase();
   private busy = new Set<string>();
@@ -59,7 +45,6 @@ export class CloudSync {
 
   constructor(private host: SyncHost) {}
 
-  /** the character's code, made on first use */
   ensureLink(c: CharMeta): CloudLink {
     if (c.cloud) return c.cloud;
     const link: CloudLink = { key: newCloudKey(crypto.getRandomValues(new Uint8Array(20))), rev: 0, at: 0, sum: "", sent: [], full: "" };
@@ -74,11 +59,6 @@ export class CloudSync {
     return this.tooBig.has(c.id);
   }
 
-  /**
-   * The character as uploaded; `sum`, a checksum of its save, name and look only, decides whether this device has
-   * progress of its own (achievements and bests only move with the save, and load lazily, so they stay out of it);
-   * `full` covers everything, so data that arrived late is still sent once.
-   */
   private async payload(id: string): Promise<{ json: string; sum: string; full: string } | null> {
     const own = this.host.store.packJson(id, {});
     if (own === null) return null;
@@ -86,16 +66,10 @@ export class CloudSync {
     return { json, sum: await digest(own), full: await digest(json) };
   }
 
-  /**
-   * Whether the stored backup is a write of this device's whose reply was lost, or holds exactly this device's save.
-   * Matching only what this device sent (not what it last synced) keeps another device's later write of the same save
-   * with new achievements from being taken for this one's.
-   */
   private mine(link: CloudLink, head: CloudHead, now: string): boolean {
     return !!head.sum && (link.sent.includes(head.sum) || head.sum === now);
   }
 
-  /** takes the stored revision as this device's own; anything newer here goes out with the next backup */
   private adoptHead(c: CharMeta, link: CloudLink, head: CloudHead): void {
     // writes on the older base can no longer land, and the next write is remembered again before it goes
     this.host.store.update(c.id, { cloud: { ...link, rev: head.rev, at: head.at, sum: head.sum ?? "", sent: [], full: "" } });
@@ -118,7 +92,6 @@ export class CloudSync {
     }
   }
 
-  /** after each save of a playing character: backs it up when one is due */
   saved(c: CharMeta, hidden: boolean): void {
     if (!this.works || this.tooBig.has(c.id)) return;
     const now = Date.now();
@@ -128,7 +101,6 @@ export class CloudSync {
     void this.push(c, hidden);
   }
 
-  /** backs the character up now if it has changed; true when the backup holds this device's progress */
   async push(c: CharMeta, keepalive = false): Promise<boolean> {
     if (!this.works || this.busy.has(c.id)) return false;
     this.busy.add(c.id);
@@ -184,7 +156,6 @@ export class CloudSync {
     this.note = `${c.name} was also played on another device. This device's progress now has its own recovery code (Save code in the ⋯ menu); the old code keeps the other device's.`;
   }
 
-  /** before a trip: loads newer progress another device backed up, unless this device has progress of its own */
   async beforePlay(c: CharMeta): Promise<void> {
     if (!this.works || !c.cloud || this.busy.has(c.id)) return;
     const link = c.cloud;
@@ -216,11 +187,6 @@ export class CloudSync {
     this.host.store.update(c.id, { cloud: { key, rev: head.rev, at: head.at, sum, sent: [], full: p?.full ?? "" } });
   }
 
-  /**
-   * Restores the character behind a short code (throws an Error whose message is for the player). A character on this
-   * device with the same code is brought up to date if it has nothing unsaved; with progress of its own it keeps that
-   * under a fresh code and the backup comes in as a new slot. Local progress is never overwritten.
-   */
   async restore(input: string): Promise<CharMeta> {
     if (!this.works) throw new Error("This browser can't reach backups (it needs a secure https page).");
     const key = cleanCloudKey(input);

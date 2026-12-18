@@ -1,7 +1,3 @@
-/**
- * Riders hanging on the player's snowmobile tow rope (src/tow counts them from the other players' wire states). The
- * snowmobile's step reads it, so the sim does not need to import the tow feature or the net.
- */
 export const towLoad = { riders: 0 };
 
 const SPEED_LOSS = 0.08;

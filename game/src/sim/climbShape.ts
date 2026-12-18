@@ -1,13 +1,3 @@
-/**
- * Climbable shapes: plain data + pure geometry, shared by the world collision (src/world/queries.ts, which
- * owns the static ones: street furniture boxes / circles with a height, buildings) and the sim (src/sim/climb.ts,
- * which adds vehicles and whatever the render glue feeds in: the tour bus, poliisi vans). No three.js.
- *
- * Box convention = WorldQueries obstacles: centre x, z, yaw as Object3D.rotation.y, c / s = cos / sin yaw,
- * local x axis = (c, -s), local z axis = (s, c); hw / hd = half extents along them. A sim vehicle (forward =
- * (-sin yaw, -cos yaw)) is the same box with hw = width / 2, hd = length / 2.
- */
-
 export const CK = {
   plain: 0,
   car: 1,
@@ -50,7 +40,6 @@ export function gridTop(g: TopGrid, lx: number, lz: number): number {
 }
 
 export interface ClimbShape {
-  /** -1 = static (STAIR_ID: a roof stair or ladder, static too); otherwise a vehicle id (sim DriveState) or an extra id (>= 1e6): you ride along when it moves */
   id: number;
   x: number;
   z: number;

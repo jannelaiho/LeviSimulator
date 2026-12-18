@@ -1,10 +1,3 @@
-/**
- * What the leaderboards remember in this browser (localStorage "levisim.scores.v1"):
- *   key     a random per-browser key (never shown; the server stores only a hash of key + character id)
- *   chars   per character id (src/profiles): personal bests, what was already sent today, the ranks last seen
- *           (for "X took your #1"), and the running totals of the current night (bar crawl, fun)
- * Personal bests work offline; nothing here ever leaves the device except through src/scores/index.ts submissions.
- */
 import { KeptJson, readKept } from "../profiles/keptJson";
 import { SCORE_KEY_RE } from "./proto";
 
@@ -13,7 +6,6 @@ const KEY = "levisim.scores.v1";
 export interface Pb {
   v: number;
   d: string;
-  /** when (ms) */
   t: number;
 }
 export interface Night {
@@ -55,13 +47,11 @@ export class ScoreStore extends KeptJson<Data> {
     return c;
   }
 
-  /** the character's personal bests, or undefined when it has none (they travel with codes and backups) */
   peekPb(char: string): Record<string, Pb> | undefined {
     const pb = this.d.chars[char]?.pb;
     return pb && Object.keys(pb).length ? pb : undefined;
   }
 
-  /** a restored character's personal bests, replacing this one's; malformed entries are dropped */
   adoptPb(char: string, v: unknown): void {
     const pb: Record<string, Pb> = {};
     if (v && typeof v === "object" && !Array.isArray(v))

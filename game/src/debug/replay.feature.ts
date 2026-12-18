@@ -1,7 +1,3 @@
-/**
- * Records the simulation while you play (window.__levi.replay, dev builds and ?debug only): start(), play, stop()
- * returns the recording, which replays headless with `node tools/replay.mjs recording.json`.
- */
 import { defineFeature } from "../features/context";
 import type { Command, SimInput } from "../sim";
 import { Recorder, type Recording, type ReplayResult, replay, type TickBefore } from "../sim/replay";
@@ -10,12 +6,9 @@ import { wx } from "../weather/state";
 
 export interface ReplayHandle {
   readonly recording: boolean;
-  /** steps recorded so far */
   readonly ticks: number;
   start(): void;
-  /** the recording, or null when none was running */
   stop(): Recording | null;
-  /** replays a recording from its own start state against the real world, leaving the live game alone */
   play(rec: Recording): Omit<ReplayResult, "state">;
 }
 

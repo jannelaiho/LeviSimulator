@@ -3,10 +3,6 @@ import { eagerModules } from "./eagerModules.ts";
 import { flagsOverride } from "./flagsOverride.ts";
 import { placeJson as place } from "./placeConfig.ts";
 
-// The groups split the start-up code for parallel downloads and long-term caching. Higher-priority groups
-// claim their modules before lower-priority groups, keeping related code together without creating
-// dependency cycles. A group claims only modules the first page load needs (see eagerModules.ts), so code
-// reached through import() alone gets a chunk of its own that loads when first used.
 const eager = eagerModules();
 const only = (re: RegExp) => (id: string) => eager.isEager(id) && re.test(id);
 const dir = (...d: string[]) => only(new RegExp(`[\\\\/]src[\\\\/](${d.join("|")})[\\\\/.]`));

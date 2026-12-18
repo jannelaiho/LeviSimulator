@@ -1,7 +1,3 @@
-/**
- * The load/flush wrapper shared by the per-character stores (achievements, scores): one JSON blob in
- * localStorage, written lazily. Storage can be full or blocked (private mode), and play must go on then.
- */
 export function readKept(key: string): unknown {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "{}");

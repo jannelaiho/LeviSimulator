@@ -7,7 +7,7 @@
  * "ping" is answered with "pong" by the Durable Object's auto-response (does not wake it up).
  *
  * Client -> server
- *   ["h", PROTO, nick, look, session?, info?, fx?] hello (must be first); (stats) info = [touch, phone, gfx, build, optOut?] (optOut 1 = the owner's device, not counted; worker/stats.ts); (loot) fx = capability bits (FX_LOOT)
+ *   ["h", PROTO, nick, look, session?, info?, fx?] hello (must be first); info = [touch, phone, gfx, build, optOut?] (optOut 1 = the owner's device, not counted; worker/stats.ts); fx = capability bits (FX_LOOT)
  *   ["h", PROTO, nick, look, null, info, fx, HELLO_WATCH]  a webcam watcher's hello (src/webcams): it gets the welcome and every
  *                                            broadcast, and nobody hears of it ("j" / "l", the roster, the count). After it a watcher
  *                                            sends only "c" (relayed with its nick marked by WATCH_MARK) and "v"; the room drops the rest
@@ -15,24 +15,24 @@
  *   ["s", ...WireState]                      local player state (<= 15/s, client sends ~10/s while moving)
  *   ["c", text]                              chat line (<= 1/s, burst 3)
  *   ["n", nick]                              rename
- *   ["o", look]                              (profiles) my outfit changed (validLook; <= 1 per LOOK_MIN_MS)
+ *   ["o", look]                              my outfit changed (validLook; <= 1 per LOOK_MIN_MS)
  *   ["x", targetId, kind]                    I punched (0) / haymakered (1) / shoved (2) that player (<= 3/s)
  *   ["x", targetId, 3|4, kmh]                I ran that player over with my vehicle (3) / skied into them (4)
  *   ["x", targetId, 0|1|2|5, weapon]         … swung (0/1) / threw (5 = HIT_THROW) an improvised weapon at them: weapon = index in
  *                                            src/combat/weapons.ts WEAPON_IDS + 1 (0 = fists; <= WEAPON_MAX)
- *   ["x", targetId, 6, weapon]               (guns) shot that player (HIT_SHOT; weapon GUN_MIN..WEAPON_MAX; <= SHOT_RANGE_CM)
- *   ["b", weapon, yawMrad, pitchMrad]        (guns) I fired a gun (weapon GUN_MIN..WEAPON_MAX; <= 1 per SHOT_MIN_MS; outdoors)
- *   ["t", item, x, y, z, vx, vy, vz]         (throw) I threw what I carried (validThrown: item code, launch point in cm near my
+ *   ["x", targetId, 6, weapon]               shot that player (HIT_SHOT; weapon GUN_MIN..WEAPON_MAX; <= SHOT_RANGE_CM)
+ *   ["b", weapon, yawMrad, pitchMrad]        I fired a gun (weapon GUN_MIN..WEAPON_MAX; <= 1 per SHOT_MIN_MS; outdoors)
+ *   ["t", item, x, y, z, vx, vy, vz]         I threw what I carried (validThrown: item code, launch point in cm near my
  *                                            last state (interior-local inside), velocity cm/s; <= 1 per THROWN_MIN_MS)
  *   ["r", targetId]                          I'm going through that (knocked-down) player's pockets (<= 1 per 3 s)
  *   ["g", robberId, euros]                   victim's answer to "R": hand over euros (0..ROB_MAX, only within ROB_ANSWER_MS)
  *   ["p", x, z, label]                       "meet here" ping (cm, near my last state; label <= 40 chars; 1 per 20 s)
  *   ["q", op, questId, data]                 quest / co-op party message (src/quests): op in QUEST_OPS, questId [a-z0-9_]{1,24},
  *                                            data = array of <= 8 ints / short strings (validQuest); 3/s, burst 6
- *   ["k", ...WireParked]                     (netsync) a parked car (world prop id) I knocked moved / stopped (validParked;
+ *   ["k", ...WireParked]                     a parked car (world prop id) I knocked moved / stopped (validParked;
  *                                            near my last state; PARK_RATE/s). Sent on change, <= 10/s per car
  *   ["m", op, …]                             a thing dropped for others / picked up (src/drops/proto.ts; only with FX_DROPS)
- *   ["l", entry, …]                          (npcshare) village NPCs I own right now (validNpcEntries; only with FX_NPCS)
+ *   ["l", entry, …]                          village NPCs I own right now (validNpcEntries; only with FX_NPCS)
  * Server -> client
  *   ["w", Welcome]                           you joined: your id/nick + roster + chat history
  *   ["f", nextRoom]                          room full, try nextRoom (socket then closes)
@@ -41,25 +41,25 @@
  *   ["S", serverMs, [[id, ageMs, ...WireState], ...]]   state batch (~10 Hz, only changed players)
  *   ["c", id, nick, text, ts]                chat line (also echoed to the sender)
  *   ["n", id, nick]                          player renamed
- *   ["O", id, look]                          (profiles) a player changed outfit (not echoed; old clients ignore it)
+ *   ["O", id, look]                          a player changed outfit (not echoed; old clients ignore it)
  *   ["e", code, text]                        error / notice (rate limit, bad nick…)
  *   ["X", attackerId, targetId, kind, ax, az]  a player hit another (ax/az = attacker position, cm; kinds 3/4 add kmh,
  *                                            swings 0/1 and throws 5 add the weapon index); the
  *                                            target applies the knock, everyone else draws the POW
- *   ["T", id, item, x, y, z, vx, vy, vz]     (throw) a player threw something (not echoed): others fly the same thing
+ *   ["T", id, item, x, y, z, vx, vy, vz]     a player threw something (not echoed): others fly the same thing
  *                                            (no hits: the thrower's client resolves those through "x" HIT_THROW)
- *   ["B", id, weapon, ax, az, yawMrad, pitchMrad]  (guns) a player fired (not echoed to the sender; ax/az = their position, cm):
+ *   ["B", id, weapon, ax, az, yawMrad, pitchMrad]  a player fired (not echoed to the sender; ax/az = their position, cm):
  *                                            muzzle flash + bang on the other screens; old clients ignore it
  *   ["R", robberId, nick]                    (to the target only) someone is robbing you while you're down
  *   ["G", victimId, nick, euros]             (to the robber only) the victim's wallet contribution
  *   ["P", id, nick, x, z, label, ts]         a player dropped a "meet here" ping (also echoed to the sender);
  *                                            old clients ignore unknown tags, so PROTO stays 1
- *   ["K", id, ...WireParked]                 (netsync) a relayed parked-car pose (not echoed to the sender); the room keeps
+ *   ["K", id, ...WireParked]                 a relayed parked-car pose (not echoed to the sender); the room keeps
  *                                            the latest resting pose per car and hands them to joiners in Welcome.parked
  *   ["Q", id, nick, op, questId, data]       a relayed quest message (also echoed to the sender); clients work out the
  *                                            co-op quest state themselves from these + the players' states
  *   ["M", op, …]                             a dropped thing lies there / is gone / was refused (src/drops/proto.ts; FX_DROPS only)
- *   ["L", id, serverMs, entry, …]            (npcshare) a player's NPCs (not echoed; only to clients that announced FX_NPCS)
+ *   ["L", id, serverMs, entry, …]            a player's NPCs (not echoed; only to clients that announced FX_NPCS)
  *   ["W", {camId: viewers, …}]               (to watchers only) how many watchers are on each camera; sent on a change, at most
  *                                            once a second, and with every watcher's welcome
  */
@@ -68,11 +68,8 @@ import { place } from "../place/index.ts";
 export const PROTO = 1;
 /** the 8th element of a hello: this connection only watches (src/webcams). An older server ignores it and shows a player with no state. */
 export const HELLO_WATCH = 1;
-/** added to a watcher's nick on its chat lines, so the players know a webcam viewer is talking */
 export const WATCH_MARK = " 📷";
-/** a webcam id as src/webcams/cams.ts names them */
 export const validCamId = (v: unknown): string | null => (typeof v === "string" && /^[a-z][a-zA-Z]{0,15}$/.test(v) ? v : null);
-/** min ms between outfit updates ("o") */
 export const LOOK_MIN_MS = 1500;
 export const DEFAULT_ROOM = place.defaultRoom;
 export const ROOM_CAP = 40;
@@ -81,10 +78,8 @@ export const CHAT_MAX = 200;
 export const CHAT_HISTORY = 30;
 export const NICK_MIN = 2;
 export const NICK_MAX = 16;
-/** Server batch period (ms). */
 export const BATCH_MS = 100;
 
-/** Player modes on the wire (index). Unknown sim modes map to 0. */
 export const MODES = ["walk", "ski", "lift", "inside", "crashed", "drive", "ride"] as const;
 export const VEHICLES = ["car", "van", "taxi", "pickup", "police", "snowmobile", "kicksled", "snowcat"] as const;
 
@@ -142,9 +137,9 @@ export const FLAGS_MAX = 0x7fffffff;
  * and the server sends it the look-alike code in "T".
  *
  *   flags bits 16..19  held weapon, wire index 1..WEAPON_MAX: a found weapon sends its look-alike (LOOT_ALIAS) here
- *   flags bits 25..28  (loot) the found weapon itself: 1..LOOT_N = full weapon index WEAPON_MAX + n; only valid with
+ *   flags bits 25..28  the found weapon itself: 1..LOOT_N = full weapon index WEAPON_MAX + n; only valid with
  *                      its look-alike in bits 16..19 (lootFlagsSafe clears anything else)
- *   flags bit 29       (loot) headlamp on
+ *   flags bit 29       headlamp on
  *   ["x", target, kind, weapon, full?]   a swing / throw with a found weapon: weapon = look-alike, full = its full
  *                      index (WEAPON_MAX < full <= WEAPON_FULL_MAX); relayed as ["X", …, weapon, full]
  *   ["t", item, …]     item = full index for a found thing (codes WEAPON_MAX+1..WEAPON_FULL_MAX, under 30 = glass);
@@ -170,7 +165,6 @@ export const FX_SKIERS = 512;
 /** the server takes the animal kind in "l" (needs FX_NPCS and FX_CROWD); a client sends forest animals only after the server announced this bit */
 export const FX_ANIMALS = 1024;
 export const SERVER_FX = FX_LOOT | FX_DROPS | FX_ROBBERY | FX_WATCH_CHAT | FX_NPCS | FX_CROWD | FX_GROUPCALL | FX_BEARS | FX_EMOTE_EXT | FX_SKIERS | FX_ANIMALS;
-/** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
 export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const supportsBalancedRobbery = (fx: number): boolean => !!(fx & FX_ROBBERY);
 export const LOOT_EXT_SHIFT = 25;
@@ -178,13 +172,7 @@ export const LOOT_EXT_MASK = 0xf << LOOT_EXT_SHIFT;
 export const LAMP_BIT = 1 << 29;
 export const LOOT_N = 10;
 export const WEAPON_FULL_MAX = 14 + LOOT_N;
-/**
- * Look-alike wire index per found weapon (src/loot/defs.ts LOOT_WIRE; tests/lootWire check they agree): hockey -> pole,
- * pan -> shovel, pike -> fish, log -> bottle, cone -> baguette, auger -> chair, mug / ice / pebble -> snowball, slingshot
- * -> baguette.
- */
 export const LOOT_ALIAS: readonly number[] = [1, 3, 5, 4, 7, 9, 8, 8, 7, 8];
-/** Wire-safe index for a full weapon index (found weapons -> their look-alike; 0 if unknown). */
 export const weaponWire = (full: number): number => (full >= 0 && full <= WEAPON_MAX ? full : (LOOT_ALIAS[full - WEAPON_MAX - 1] ?? 0));
 export const weaponFull = (wire: number, ext: unknown): number =>
   typeof ext === "number" && Number.isInteger(ext) && ext > WEAPON_MAX && ext <= WEAPON_FULL_MAX && weaponWire(ext) === wire ? ext : wire;
@@ -196,18 +184,13 @@ export function lootFlagsSafe(f: number): number {
 }
 
 export const SWING_KINDS = ["punch", "haymaker", "shove"] as const;
-/** Max attacker-target distance (cm) the server accepts for a hit, generous for lag. */
 export const HIT_RANGE_CM = 700;
 export const HIT_CAR = 3;
 export const HIT_SKI = 4;
-/** A thrown snowball / bottle (weapon index in m[3]); generous range: it flies. */
 export const HIT_THROW = 5;
 export const THROW_RANGE_CM = 3500;
-/** Improvised weapons on the wire: 0 = fists, 1..WEAPON_MAX (src/combat/weapons.ts WEAPON_IDS order). */
 export const WEAPON_MAX = 14;
-/** (guns, src/player/guns.ts) wire indices GUN_MIN..WEAPON_MAX are guns (rifle, shotgun, flare pistol, pistol). */
 export const GUN_MIN = 11;
-/** A gunshot hit ["x", target, HIT_SHOT, weapon] (weapon must be a gun): long range, capped. */
 export const HIT_SHOT = 6;
 export const SHOT_RANGE_CM = 16_000;
 export const SHOT_MIN_MS = 250;
@@ -216,7 +199,6 @@ export const THROWN_ITEM_MAX = 31;
 export const THROWN_RANGE_CM = 600;
 export const THROWN_SPEED_CM = 3000;
 export const INDOOR_THROW_RANGE_CM = 1800;
-/** Validate a thrown-thing payload (the array after the tag): [item, x, y, z, vx, vy, vz] ints. Null if malformed. */
 export function validThrown(a: unknown[], from = 0): number[] | null {
   if (a.length - from !== 7) return null;
   const out: number[] = [];
@@ -243,9 +225,7 @@ export function robberyWireAmount(amount: number): number {
   return Math.max(0, Math.min(ROB_MAX, Math.round(amount)));
 }
 
-/** Max distance (cm) for a vehicle hit (the car is big and fast, states are 10 Hz). */
 export const CAR_HIT_RANGE_CM = 900;
-/** "Meet here" pings: max label length, min interval per player, max distance from the sender's state (cm, venue doors / lag). */
 export const PING_LABEL_MAX = 40;
 export const PING_MIN_MS = 20_000;
 export const PING_RANGE_CM = 30_000;
@@ -262,7 +242,6 @@ export type QuestData = (number | string)[];
 export const QUEST_RATE = 3;
 export const QUEST_BURST = 6;
 
-/** Validate a quest message payload (op, questId, data). Null if malformed. */
 export function validQuest(op: unknown, qid: unknown, data: unknown): { op: QuestOp; qid: string; data: QuestData } | null {
   if (typeof op !== "string" || !(QUEST_OPS as readonly string[]).includes(op)) return null;
   if (typeof qid !== "string" || !/^[a-z0-9_]{1,24}$/.test(qid)) return null;
@@ -292,10 +271,6 @@ export function validQuest(op: unknown, qid: unknown, data: unknown): { op: Ques
  */
 export const SHOTSKI_QID = "shotski";
 export const SHOTSKI_RANGE_CM = 1500;
-/**
- * Server-side check of a shotski message on top of validQuest. `sender` = the sender's id, `s` = their last state
- * (positions must be next to the sender, in the same interior frame; only the host may open / roster / prog).
- */
 export function validShotski(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
   const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && (data[i] as number) >= lo && (data[i] as number) <= hi;
   if (!n(0, 1, 1e7) || !n(1, 0, 1e7)) return false;
@@ -341,7 +316,7 @@ export interface Welcome {
   room: string;
   cap: number;
   players: { id: number; nick: string; look: WireLook; s: WireState | null }[];
-  /** [nick, text, server send time ms]. (chatts) the time may be missing in old stored history: show no stamp then */
+  /** [nick, text, server send time ms]. the time may be missing in old stored history: show no stamp then */
   chat: [string, string, number?][];
   parked?: WireParked[];
   t?: number;
@@ -367,12 +342,10 @@ export function releaseParked(p: WireParked): WireParked {
   out[8] &= ~PK.taken;
   return out;
 }
-/** Max distance (cm) between the sender's last state and the car (it may have driven on a bit). */
 export const PARK_RANGE_CM = 30_000;
 export const PARK_RATE = 15;
 export const PARK_KEEP = 96;
 
-/** Validate a parked-car payload (the array after the tag). Null if malformed. */
 export function validParked(a: unknown[], from = 0): WireParked | null {
   if (a.length - from !== PARKED_LEN) return null;
   const lim: [number, number][] = [
@@ -447,7 +420,6 @@ const clampInt = (v: unknown, lo: number, hi: number): number => {
   return n < lo ? lo : n > hi ? hi : n;
 };
 
-/** Drop an out-of-range emote id from the flags. */
 const emoteSafe = (f: number): number => ((f & EMOTE_MASK) >>> EMOTE_SHIFT > EMOTE_MAX ? f & ~EMOTE_MASK : f);
 
 /**
@@ -475,7 +447,6 @@ export function xcSafe(mode: number, veh: number, vcol: number): number {
   return vcol;
 }
 
-/** Validate + clamp a state payload (the array after the "s" tag). Null if malformed. */
 export function validState(a: unknown[], from = 0): WireState | null {
   if (a.length - from !== STATE_LEN) return null;
   for (let i = 0; i < STATE_LEN - 1; i++) if (typeof a[from + i] !== "number" || !Number.isFinite(a[from + i])) return null;
@@ -561,7 +532,6 @@ export interface WireInvite {
   need: number;
 }
 
-/** Validate an invite payload (the array after the "v" / "V…nick" prefix, starting at `from`). Null if malformed. */
 export function validInvite(a: unknown[], from = 1): WireInvite | null {
   if (a.length - from !== 7) return null;
   const [to, act, x, z, interior, label, need] = a.slice(from);
@@ -643,7 +613,6 @@ export function validTours(op: string, data: QuestData, s: WireState | null): bo
  * invited them into it, and only without an invitation (reloaded inside) from a player standing in the room.
  */
 
-/** stroke point (dx, dz metres from the message origin) <-> 3 chars; null if out of range */
 export function peeEncode(dx: number, dz: number): string | null {
   const ix = Math.round(dx * 50) + 256,
     iz = Math.round(dz * 50) + 256;
@@ -705,7 +674,6 @@ export function validConga(op: string, data: QuestData, sender: number, s: WireS
  * Times are each racer's own, from their own GO; the room only checks the shape and who may send what.
  */
 export const RACE_QID = "race";
-/** racers in one race, the host included */
 export const RACE_MAX = 6;
 export const RACE_OPEN_RANGE_CM = 6000;
 export const RACE_MAX_MS = 900_000;
@@ -743,7 +711,6 @@ export function validRace(op: string, data: QuestData, sender: number, s: WireSt
  */
 export const MOLKKY_QID = "molkky";
 export const ICEFISH_QID = "icefish";
-/** a throw or a fish more than this from its sender's last state is refused */
 export const MINIGAME_NEAR_CM = 3000;
 export function validMinigame(qid: string, op: string, data: QuestData, sender: number, s: WireState | null): boolean {
   const n = (i: number, lo: number, hi: number) =>
@@ -801,7 +768,6 @@ export function validBarGame(op: string, data: QuestData, s: WireState | null): 
  * compare interiors).
  */
 export const AVANTO_QID = "avanto";
-/** a climb-out reports at most this many tenths of a second (the cold forces everyone out well before) */
 export const AVANTO_DONE_MAX = 1500;
 export function validAvanto(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
   const n = (i: number, lo: number, hi: number) =>
@@ -840,7 +806,6 @@ export function validAvanto(op: string, data: QuestData, sender: number, s: Wire
  */
 export const NPC_KIND = { person: 0, officer: 1, moose: 2, van: 3, walker: 4, take: 5, bear: 6, skier: 7, animal: 8 } as const;
 export const NPC_KINDS = 9;
-/** the NPC kinds a receiver with these capability bits understands (the room strips the rest from an "L") */
 export const npcKindOk = (fx: number, kind: number): boolean =>
   kind === NPC_KIND.animal
     ? !!(fx & FX_CROWD && fx & FX_ANIMALS)
@@ -849,14 +814,12 @@ export const npcKindOk = (fx: number, kind: number): boolean =>
       : kind === NPC_KIND.bear
         ? !!(fx & FX_CROWD && fx & FX_BEARS)
         : !!(fx & FX_CROWD) || kind < NPC_KIND.van;
-/** entries a server without FX_CROWD takes in one "l"; one with it takes NPC_ENTRIES_MAX in up to NPC_MSG_MAX bytes */
 export const NPC_ENTRIES = 4;
 export const NPC_ENTRIES_MAX = 16;
 export const NPC_MSG_MAX = 2560;
 export const NPC_LOOK_LEN = 18;
 export const NPC_RATE = 6;
 export const NPC_RANGE_CM = 15_000;
-/** the server relays an "l" only to players within this of its sender */
 export const NPC_RELAY_CM = 50_000;
 const NPC_HEAD: [number, number][] = [
   [0, 255],
@@ -870,7 +833,6 @@ const NPC_HEAD: [number, number][] = [
 ];
 export const NPC_HEAD_LEN = NPC_HEAD.length;
 
-/** Validate the entries of an "l" message (from index `from`). Null if any is malformed; entries where `near` is false are dropped. */
 export function validNpcEntries(a: unknown[], from: number, near: (x: number, z: number) => boolean): number[][] | null {
   const n = a.length - from;
   if (n < 0 || n > NPC_ENTRIES_MAX) return null;

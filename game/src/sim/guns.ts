@@ -1,8 +1,3 @@
-/**
- * Guns (src/player/guns.ts, src/combat/weapons.ts GUNS): the bit of gun state that other sim modules need
- * without importing src/sim/crime.ts (sim/brawl.ts arrests confiscate them). Ownership + ammo live on
- * CrimeState.guns (gun id -> rounds left; a key present = you own it). No three.js.
- */
 import { GUNS, GUN_IDS, WEAPONS, isGun, type GunId } from "../combat/weapons";
 import { toast } from "./state";
 import type { SimState } from "./types";

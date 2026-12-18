@@ -1,11 +1,3 @@
-/**
- * Bumming a cigarette: from an NPC (src/player/bum.ts picks who and shows their answer as a subtitle), from
- * another player (over the quest relay), and the other way round (an NPC outside a bar asks you for one).
- *
- * The outcome is rolled here, from the sim RNG (rand / pick), so it is deterministic per state. The client passes
- * what it knows about the person (role, smoker, how drunk, next to a bar); the sim keeps a per-person cooldown and a
- * short "moocher" counter that decays, so asking the same person twice or everyone in a row goes worse.
- */
 import { BURN_S, carryOf, DRAGS } from "./carryState";
 import { clamp, pick, rand, toast, TIME_SCALE } from "./state";
 import type { SimState } from "./types";
@@ -27,7 +19,6 @@ export interface BumState {
 
 export const BUM_ASK_AGAIN = 45 * TIME_SCALE; // 45 real seconds, in game minutes
 const MOOCH_DECAY = 20 * TIME_SCALE;
-/** roles that never hand one over (they are asked all the same, and say no in their own way) */
 const NEVER: Record<string, string[]> = {
   police: ['"Sir. We are the poliisi. We are not a kiosk."', '"No. And put that lighter away, there are children on this street."'],
   patrol: ["\"I'm on duty. Also I don't smoke. Also: no.\"", '"Ski patrol. We carry bandages, not cigarettes."'],

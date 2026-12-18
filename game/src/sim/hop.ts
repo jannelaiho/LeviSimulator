@@ -1,10 +1,3 @@
-/**
- * The big map's teleport to a hotspot (src/maps/hotspots.ts): free, then it needs HOP_COOLDOWN to recharge, so it
- * gets you to the slopes or back to the village but is no way out of a chase. It is refused for the same reasons as
- * the title's hotel start (src/sim/hotelStart.ts) except that stolen skis, worn or carried, do not stop it, and also whenever something is being done to you (knocked
- * down, carried out by a bouncer, mid-fight, falling), in the air or dropping off a lift, sitting or busy, in a race
- * you entered, or while it recharges: a jump would cut those short and skip what they end with. The map asks hopBlock() to show the reason on its card; the sim asks again when the command arrives.
- */
 import { hotelStartBlock, HOTEL_BLOCK_TEXT, type HotelBlock } from "./hotelStart";
 import { pick, toast, TIME_SCALE } from "./state";
 import type { SimState } from "./types";

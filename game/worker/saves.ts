@@ -1,21 +1,3 @@
-/**
- * Character backups: ONE global SQLite-backed Durable Object ("Saves", name "global"), like the leaderboards
- * (worker/scores.ts). It keeps the latest compressed save per recovery code and never reads inside it.
- *
- * Storage: saves(id, rev, at, sum, data), meta(k, v)
- *   id    SHA-256 of the code (src/cloudsave/proto.ts cloudId): the table alone restores nothing
- *   rev   counts writes; a write names the rev it was based on and is refused if another device wrote since
- *   at    last write or read (ms); rows untouched for CLOUD_KEEP_MS are deleted
- *   sum   the writer's checksum of what it wrote, answered with every head so a device knows its own write again
- *   data  base64url deflate-raw JSON, the same body as an offline LEVI1 code
- *   meta  "pruned": when old rows were last deleted, kept across restarts so the full scan runs once a day
- *
- * Routes (worker/index.ts forwards /api/save*), the code in the x-save-key header so it stays out of URLs and logs:
- *   GET /api/save[?head=1]   -> GetReply (rev 0 when nothing is stored)
- *   PUT /api/save  PutBody   -> PutReply (stale + the stored head when the write is based on an old rev)
- * Anti-abuse: size cap, writes rate-limited per code and per address, new codes limited per address and refused
- * once the table passes CLOUD_MAX_DB_BYTES (memory-only buckets, like the leaderboards).
- */
 import { DurableObject } from "cloudflare:workers";
 import {
   CLOUD_IP_NEW_PER_HOUR,
@@ -39,10 +21,6 @@ import {
 
 const HOUR = 3_600_000;
 
-/**
- * The local test worker (`wrangler dev --var FEED_DEBUG:1`, never set in production; worker/feedLimits.ts) lifts the
- * per-address and per-code limits: every player of a test run shares one address and backs up as it starts.
- */
 const localTest = (env: unknown): boolean => (env as { FEED_DEBUG?: unknown }).FEED_DEBUG === "1";
 const PRUNE_EVERY_MS = 24 * HOUR;
 

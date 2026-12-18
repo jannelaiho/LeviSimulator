@@ -1,9 +1,3 @@
-/**
- * Mounts features once what they wait for is published, and runs their hooks for main.ts. Features and the
- * systems main.ts still builds itself coexist: main.ts publishes a system as soon as it exists, and every
- * feature that was waiting for it mounts right there. Startup fails loudly on a cycle or a missing name; a
- * hook that throws while playing is logged once and dropped, so one broken feature cannot stop the loop.
- */
 import type { PisteData } from "../types";
 import type { SimState } from "../sim";
 import type { AppContext, Feature, FrameHookOptions, FrameInfo, FramePhase, Handles, TickInfo, TickPhase } from "./context";
@@ -79,7 +73,6 @@ export class FeatureHost {
     }
   }
 
-  /** End of startup: every enabled feature must have mounted. Publishes the debug handles. */
   finish(levi: Record<string, unknown> | null): void {
     const stuck = this.features.filter((f) => f.enabled && !this.mounted.has(f.id));
     if (stuck.length) {
@@ -118,13 +111,11 @@ export class FeatureHost {
     return null;
   }
 
-  /** some feature wants the world to go on without a trip (src/webcams) */
   worldLive(): boolean {
     for (let i = 0; i < this.live.length; i++) if (this.live[i]()) return true;
     return false;
   }
 
-  /** Undo what the features set up, newest first. The game itself never tears down; tests may. */
   dispose(): void {
     for (let i = this.disposers.length - 1; i >= 0; i--) this.disposers[i]();
     this.disposers.length = 0;

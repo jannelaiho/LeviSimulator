@@ -1,8 +1,3 @@
-/**
- * Pure aggregation for the owner stats dashboard (worker/stats.ts): imports only the pure event-name list, no I/O, so the Node unit test
- * (tests/stats-unit.mjs) can load it directly. Everything here is an anonymous counter: no names, no IPs, no ids.
- */
-
 import { place } from "../src/place/index.ts";
 import { EVENT_KEYS } from "../src/telemetry/engage.ts";
 import type { ErrReport } from "../src/telemetry/errors.ts";
@@ -17,7 +12,6 @@ export const DAYS_KEEP = 90;
 export interface Agg {
   n: number;
   rc: number;
-  /** peak concurrent players (max, never summed) */
   pk: number;
   sec: number;
   len: number[];
@@ -44,7 +38,6 @@ export function bump(m: Record<string, number>, k: string, n: number, cap: numbe
   m[k] = (m[k] ?? 0) + n;
 }
 
-/** src may come off the wire: everything is coerced and capped. */
 export function mergeAgg(dst: Agg, src: Partial<Agg> | null | undefined): Agg {
   if (!src || typeof src !== "object") return dst;
   dst.n += num(src.n);
@@ -106,7 +99,6 @@ export function applyReport(cur: Cur, r: Report, now: number): { hk: string; h: 
   return done;
 }
 
-/** one row per Finnish day and report hash: count, last message, builds and device classes seen (capped maps) */
 const ERR_ROWS_PER_DAY = 100;
 
 export interface ErrRow {
@@ -117,7 +109,6 @@ export interface ErrRow {
   d: Record<string, number>;
 }
 
-/** a full day drops new hashes, never grows. */
 export function addErr(rows: Record<string, ErrRow>, r: ErrReport, n: number): void {
   let row = rows[r.h];
   if (!row) {
@@ -130,20 +121,14 @@ export function addErr(rows: Record<string, ErrRow>, r: ErrReport, n: number): v
   bump(row.d, r.d, n, 4);
 }
 
-/**
- * Unique-player sketch (HyperLogLog, 1024 one-byte registers, about 3% error). A player's id is hashed once and only
- * folded into the registers, so the ledger holds counts of zeros, never an id, a hash or a per-player row.
- */
 export const HLL_M = 1024;
 
-/** a register update from a SHA-256 digest: slot = register * 64 + rank (leading zeros of the next 32 bits, plus one) */
 export function hllSlot(d: Uint8Array): number {
   const reg = ((d[0] << 8) | d[1]) & (HLL_M - 1);
   const rest = ((d[2] << 24) | (d[3] << 16) | (d[4] << 8) | d[5]) >>> 0;
   return reg * 64 + (rest === 0 ? 33 : Math.clz32(rest) + 1);
 }
 
-/** slots are untrusted wire input. */
 export function hllAdd(regs: number[], slots: unknown): boolean {
   let grew = false;
   if (!Array.isArray(slots)) return false;
@@ -177,7 +162,6 @@ export function hllCount(regs: number[]): number {
   return Math.round(e <= 2.5 * HLL_M && zeros > 0 ? HLL_M * Math.log(HLL_M / zeros) : e);
 }
 
-/** a hello whose info carries the trailing opt-out flag (src/telemetry/optout.ts) is left out of the join counters and session length; players online, peak and feature event counts still include it */
 export function helloOptOut(v: unknown): boolean {
   return Array.isArray(v) && v[4] === 1;
 }

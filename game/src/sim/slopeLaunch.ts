@@ -1,8 +1,3 @@
-/**
- * Ski take-off helpers for natural crests and shaped snow slopes.
- * Pure logic keeps the crest threshold and launch scaling testable without a renderer.
- */
-
 export const SKI_CREST_MIN_SPEED = 7.5;
 export const SKI_CREST_GAP_M = 0.25;
 const G = 9.81;

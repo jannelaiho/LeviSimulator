@@ -1,11 +1,3 @@
-/**
- * Lake ice thickness field (pure, deterministic from features.lakes; no three.js, no SimState).
- * Shared by the sim (sim/ice.ts: cracking, breaking) and the renderer (player/ice.ts: thin-ice tint,
- * ice-fishing camps).
- *
- * Thickness in cm. Mostly thick (30-45 cm: ice roads and snowmobiles are a Lapland thing), thin near
- * inlets/outlets (currents), along reedy shore stretches, at random seeded patches, and rivers are thin overall.
- */
 import type { LakeData, WorldFeatures } from "../types";
 
 export interface ThinSpot {

@@ -1,8 +1,3 @@
-/**
- * Bar minigames (darts / arm wrestling) — the sim side. The games themselves run on the client
- * (src/interiors/darts.ts, armwrestle.ts); when one ends, a single command carries the result and this
- * applies every state change (bet, fun, energy, time) deterministically (pick() uses the sim rng).
- */
 import { clamp, pick, toast, skipTime } from "./state";
 import type { SimState } from "./types";
 

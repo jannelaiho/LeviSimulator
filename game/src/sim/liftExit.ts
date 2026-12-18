@@ -1,18 +1,3 @@
-/**
- * Leaving a lift mid-ride. Plain TS, deterministic (rand(s) only), no three.js.
- *
- *  - T-bar / platter / drag lift / carpet: let go of the bar, you're on the slope beside the track (on skis if
- *    you have them), with a balance wobble. Drunk: sometimes you just sit down.
- *  - Chairlift: jump off. You drop from the seat's real height with gravity; under ~3 m you land on your skis
- *    (or feet; deep off-piste powder cushions up to ~4.5 m), higher you go down in a heap (sim/fall.ts takes over on impact); from
- *    8.5 m+ it is a long faceplant and a lost pole. Never fatal.
- *  - Gondola: the doors don't open mid-air (funny refusals, an emergency handle that stops nothing); you can step
- *    out while the cabin is still in a station (first / last stretch) or skimming the ground.
- *
- * While airborne PlayerState.liftDrop is set and stepLiftDrop() replaces the mode step (sim/index.ts). Mode is
- * "ski" / "walk" (grounded = false) for small hops and "crashed" (fall = null, grounded = false) for real falls,
- * so the local ragdoll and remote players show the flail in the air (avatar.ts / net/remotes.ts read the height).
- */
 import { crash, isSurfaceLift, liftSpeed } from "./physics";
 import { clamp, pick, rand, toast } from "./state";
 import { bankAt, bankSupport } from "./snowBank";

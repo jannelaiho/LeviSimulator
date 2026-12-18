@@ -1,19 +1,3 @@
-/**
- * Results that are read off the sim state instead of being reported by the system itself, so the
- * physics files stay untouched: once a frame this looks at SimState and calls reportScore() like any other system.
- * Everything is reported when the activity is OVER (one personal-best toast per run, not one per second of it):
- *
- *   a ski run (downhill skis; over when you stop, crash, take a lift or step out of the bindings):
- *     ski.speed  the fastest speed HELD for half a second on the snow (one spike from a bump, a car or a cliff
- *                doesn't count)
- *     ski.jump   the longest take-off to touchdown (m, along the ground) that you skied away from
- *     ski.trick  the best single clean trick (sim/tricks.ts style points without the combo multiplier: chains can
- *                be kept alive for ever, a single trick can't)
- *   ski.xc       a finished cross-country time trial (sim/xc.ts x.last)
- *   a night (06:00 to 06:00 game time; reported at dawn, or the next time you play):
- *     town.crawl different venues you had a drink in
- *     town.fun   fun earned
- */
 import type { SimState } from "../sim";
 import type { StyleState } from "../sim/tricks";
 import { reportScore } from "./report";

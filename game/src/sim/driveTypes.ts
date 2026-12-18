@@ -1,8 +1,3 @@
-/**
- * Plain, serialisable state for drivable vehicles, the poliisi, taxis and stolen skis (see sim/vehicle.ts).
- * No three.js here.
- */
-
 export type VehicleKind = "car" | "van" | "taxi" | "pickup" | "police" | "snowmobile" | "kicksled" | "snowcat";
 
 export interface VehicleState {
@@ -25,7 +20,6 @@ export interface VehicleState {
   propId: number;
   stuckT: number;
   offD?: number;
-  /** snow on the roof/body 0..1 (old saves lack it = clean) */
   snow?: number;
   screen?: number;
   frost?: number;
@@ -191,7 +185,5 @@ export type DriveCommand =
   | { a: "wakeProp"; propId: number; kind: VehicleKind; x: number; z: number; yaw: number; color: string }
   | { a: "tow" }
   | { a: "returnSkis"; x: number; z: number }
-  /** render side: the departing poliisi van is out of sight -> drop it (never removed in view) */
   | { a: "policeGone" }
-  /** render side: an impounded car is out of sight -> towed away (never vanishes in view) */
   | { a: "towed"; id: number };

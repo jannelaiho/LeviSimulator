@@ -1,25 +1,3 @@
-/**
- * Bladder + going for a pee. Plain TS over SimState, deterministic (rand(s) only).
- *
- * Stats.bladder 0..100 (absent on old saves = 0): +10 per alcoholic drink (detected from s.record.drinks)
- * and a slow rise over time. The "Pee" action from PEE_SHOW, a one-time hint at PEE_URGENT; at 100, outdoors on foot,
- * you go where you stand.
- * Command { type: "pee" }: outdoors, walking, standing still-ish -> PlayerState.pee (render hint: pose,
- * steam, yellow snow in src/player/pee.ts) for a few seconds (longer the fuller you are), emptying the
- * bladder as it goes. Witnesses / the poliisi are render-side, so the command carries them (seen = people
- * within ~10 m, police = an officer saw it: small fine + heat). Indoors (WC): empties, or at a busy bar /
- * club late at night you queue for it first (the pee dance).
- *
- * More fun:
- *  - Snow writing: while going, W/S/A/D steer the stream (PeeAct.ax / az, metres in the player's frame:
- *    ax right, az forward). The reach is limited by the pressure left (it shrinks as you empty), drink
- *    adds a sway. Space or E stops early (not when you couldn't hold it).
- *  - Bursting (bladder >= BURST): the walk goes knock-kneed and wobbly (peeWalk) and the render side does
- *    the pee dance when you stand still.
- *  - Lamp post (cmd.lamp, render-side hit test) below -20 °C (tempC): a small amber icicle.
- *  - Distance contest (cmd.vs, from another player's relayed result, src/player/pee.ts).
- *  - Hidden record (PeeState.n / art / best / lamps / wins), shown on the profile sheet once you have one.
- */
 import { brawlState } from "./brawlState";
 import { clamp, day, hourOfDay, pick, rand, toast, quip } from "./state";
 import { addHeat } from "./wanted";

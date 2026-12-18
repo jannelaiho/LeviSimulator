@@ -1,6 +1,3 @@
-// Runs wrangler for the place picked by PLACE=<id> (default levi), e.g. `PLACE=<id> node wranglerPlace.mjs deploy`.
-// The client build reads the same variable (placeConfig.ts); here it reaches the Worker as the __PLACE__ define that
-// src/place/index.ts reads. Levi is what the Worker bundle holds already, so it gets no define and runs unchanged.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

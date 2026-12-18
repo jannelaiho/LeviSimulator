@@ -1,24 +1,11 @@
-/**
- * Deterministic replay of the simulation. A recording holds the state at its first tick, every step's input and
- * commands, and a hash of the state every few ticks. Replaying feeds the same inputs through `step()` from the
- * same state and compares the hashes, so a bug seen once can be played back headless, and a change that makes
- * the simulation non-deterministic shows up as the first tick where the hashes part.
- *
- * Whatever changes the state between two steps (tours, rides, NPC shoves in boot/frame.ts, loads) is recorded as a
- * patch applied before the next step, and the live weather `wx`, which `step()` reads, as changed fields. A
- * module that keeps state outside SimState would part a replay; keep it in SimState.
- * Recording serialises the state twice a step, so it is a debugging and test tool, not something to leave on.
- */
 import { wx } from "../weather/state";
 import { step } from "./index";
 import { serialize, TICK } from "./state";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
 export const REPLAY_VERSION = 1;
-/** ticks between state hashes in a recording (one a second at 60 ticks a second) */
 export const HASH_EVERY = 60;
 
-/** one step's input, stored only when it differs from the step before; commands only on steps that have any */
 export interface ReplayFrame {
   t: number;
   input?: SimInput;
@@ -27,52 +14,40 @@ export interface ReplayFrame {
   wx?: Record<string, unknown>;
 }
 
-/** what changed outside step(): values at a path of one or two keys into the state, and paths that were removed */
 export interface StatePatch {
   set: [string[], unknown][];
   del: string[][];
 }
 
 export interface TickBefore {
-  /** the serialised state just before the step */
   state: string;
   wx: Record<string, unknown>;
 }
 
 export interface Recording {
   v: number;
-  /** seconds per step the recording was made with */
   dt: number;
-  /** the state before the first recorded step, as JSON */
   start: string;
   wx?: Record<string, unknown>;
   ticks: number;
   hashEvery: number;
   frames: ReplayFrame[];
-  /** [tick, hash] of the state after that many steps */
   hashes: [number, string][];
 }
 
 export interface ReplayResult {
   ok: boolean;
-  /** steps replayed */
   ticks: number;
-  /** the first checkpoint tick whose hash differs, or null */
   divergedAt: number | null;
   expected: string | null;
   got: string | null;
   state: SimState;
 }
 
-/**
- * Hash of everything a later step can read. Toasts (`events`) are dropped: the client drains them each frame, so
- * they are output, not state. FNV-1a over the JSON is enough to spot a difference; it is not meant to be secure.
- */
 export function hashState(s: SimState): string {
   return fnv1a(serialize(s));
 }
 
-/** Records steps; call `tick()` once per step, right after `step()`, with exactly the input and commands passed to it. */
 export class Recorder {
   private readonly rec: Recording;
   private last = "";
@@ -89,10 +64,6 @@ export class Recorder {
     }
   }
 
-  /**
-   * `s` is the state after the step this input and these commands drove. `before` is the state and weather as the
-   * step saw them, when something may have changed them since the previous step.
-   */
   tick(input: SimInput, commands: readonly Command[], s: SimState, before?: TickBefore): void {
     const t = this.rec.ticks++;
     const json = JSON.stringify(input);
@@ -117,7 +88,6 @@ export class Recorder {
     if (this.rec.ticks % this.rec.hashEvery === 0) this.rec.hashes.push([this.rec.ticks, fnv1a(this.post)]);
   }
 
-  /** The recording so far, with a final hash of the state after the last step when the last step was not a checkpoint. */
   finish(): Recording {
     const h = this.rec.hashes;
     if (this.rec.ticks > 0 && h[h.length - 1]?.[0] !== this.rec.ticks) h.push([this.rec.ticks, fnv1a(this.post)]);
@@ -125,7 +95,6 @@ export class Recorder {
   }
 }
 
-/** Plays a recording back through `step()` and stops at the first checkpoint whose hash differs. */
 export function replay(rec: Recording, w: SimWorld): ReplayResult {
   if (rec.v !== REPLAY_VERSION) throw new Error(`replay: recording version ${rec.v}, expected ${REPLAY_VERSION}`);
   const s = JSON.parse(rec.start) as SimState;

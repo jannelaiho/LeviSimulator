@@ -1,11 +1,3 @@
-/**
- * Finds the modules the first page load needs: those reachable from the entry through static imports alone.
- *
- * The chunk groups in vite.config.ts claim modules by folder. A group claims every module that matches, so a
- * module reached only through `import()` was pulled into an eager group chunk and downloaded before the title
- * screen. Groups test `isEager` so they claim only start-up code, and Rolldown gives each `import()` target its
- * own chunk that loads when first used.
- */
 import type { Plugin } from "vite";
 
 export function eagerModules(): { plugin: Plugin; isEager: (id: string) => boolean } {

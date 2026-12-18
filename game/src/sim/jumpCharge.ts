@@ -1,16 +1,9 @@
-/**
- * The charged jump: Space (or the touch JUMP button) held crouches, letting go jumps once. A quick tap is the plain jump;
- * holding raises it up to a cap. Pure and tick-driven, so the sim measures the hold itself and a client cannot ask for
- * more than the cap. It does not move anyone: physics.ts turns the level into a take-off speed.
- */
-
 export const JUMP_TAP_S = 0.12;
 export const JUMP_FULL_S = 0.9;
 export const JUMP_CAP_WALK = 1.78;
 export const JUMP_CAP_SKI = 1.7;
 
 export interface JumpCharge {
-  /** seconds held, measured in sim ticks, never above JUMP_FULL_S */
   t: number;
   mode: "walk" | "ski";
 }
@@ -25,13 +18,6 @@ export function jumpSpeedMul(level: number, capHeight: number): number {
   return Math.sqrt(1 + (capHeight - 1) * l);
 }
 
-/**
- * One sim tick of the press / hold / release decision.
- * `press`: the jump key went down this tick and the game gave it to jumping. `held`: it is still down and still the
- * game's. `release`: it came up this tick, given back normally (a blur or a menu taking it is `held` going false
- * without a release, which cancels). `mode`: where a jump is possible right now, null where it is not.
- * Returns the level (0..1) to jump with this tick, or -1 for no jump.
- */
 export function tickJumpCharge(
   p: { jumpCharge?: JumpCharge },
   press: boolean,

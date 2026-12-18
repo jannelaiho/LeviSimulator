@@ -1,13 +1,3 @@
-/**
- * Persistent characters: up to 4 per browser, each with its own look and save, skills that grow
- * from playing (src/sim/progress.ts), outfit rewards and a recovery code to move a character elsewhere.
- *
- * main.ts wiring (all marked "(profiles)"):
- *   const profiles = new Profiles({ titleSlot: title.slot, hudRoot, avatar, net, start: startTrip });
- *   startTrip(fresh): saved = profiles.activeSave() · after the state is made: profiles.begin(state, fresh)
- *   save():            profiles.save(state)
- * The phone gets a "Profile" app (character sheet + wardrobe): phone.extraApp = profiles.phoneApp(getState).
- */
 import { phoneRoute } from "../ui/hints";
 import { day, deserialize, type SimState } from "../sim";
 import { toast } from "../sim/state";
@@ -36,9 +26,7 @@ import { codeValid, GIFT_IDS, giftEligible } from "../gift/gift";
 import { CloudSync } from "../cloudsave/sync";
 
 export interface Carry {
-  /** the character's data, or undefined when there is none */
   read(id: string): unknown;
-  /** takes a restored character's data */
   write(id: string, v: unknown): void;
 }
 
@@ -74,7 +62,6 @@ export class Profiles {
   readonly sections: ((s: SimState) => string)[] = [];
   private links: { code: string; key: string; label: string; run: () => void }[] = [];
   private carries = new Map<string, Carry>();
-  /** restored data for a system that has not registered its carry yet (it loads lazily) */
   private pendingCarry = new Map<string, Map<string, unknown>>();
   readonly cloud: CloudSync | null = null;
   private starting = false;
@@ -96,7 +83,6 @@ export class Profiles {
     if (location.search.includes("debug")) Object.assign(window, { __leviProfiles: this });
   }
 
-  /** lets a system's per-character data travel with codes and backups under `name` */
   carry(name: string, c: Carry): void {
     this.carries.set(name, c);
     const waiting = this.pendingCarry.get(name);
@@ -127,7 +113,6 @@ export class Profiles {
     }
   }
 
-  /** Save JSON for the active character (null = never played / no character). */
   activeSave(): string | null {
     const c = this.store.active;
     return c ? this.store.readSave(c.id) : null;
@@ -214,10 +199,6 @@ export class Profiles {
     this.cloud?.saved(c, document.hidden);
   }
 
-  /**
-   * Starts a trip once a backup check is done: newer progress from another device is loaded first. The check gives up
-   * after a few seconds offline, and a second press meanwhile does nothing.
-   */
   private startWith(run: () => void): void {
     const c = this.store.active;
     if (!this.cloud || !c) return run();
@@ -239,7 +220,6 @@ export class Profiles {
       });
   }
 
-  /** the title card's line from the save, after a backup replaced it */
   private refreshSummary(c: CharMeta): void {
     const s = this.store.readSave(c.id);
     const st = s ? deserialize(s) : null;
@@ -502,7 +482,6 @@ export class Profiles {
     this.render();
   }
 
-  /** Takes a title link away again; true when there was one. */
   removeTitleLink(code: string): boolean {
     const i = this.links.findIndex((l) => l.code === code);
     if (i < 0) return false;
@@ -511,7 +490,6 @@ export class Profiles {
     return true;
   }
 
-  /** Starts the active character's trip as the Play / Continue button does (src/airport's invite). */
   playActive(): void {
     this.play();
   }
@@ -549,8 +527,6 @@ export class Profiles {
     this.render();
   }
 
-  /** keyboard on the title: ←/→ pick a character, Enter plays, Esc closes the menu, ↑/↓ walk the menu.
-   *  Capture phase on window: the box itself swallows keys (guard) so they never reach the game. */
   private wireTitleKeys(): void {
     const titleUp = () =>
       this.titleEl.classList.contains("show") &&

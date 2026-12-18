@@ -1,12 +1,3 @@
-/**
- * Falling over (player mode "crashed", and brawl knockdowns on foot): the body keeps its momentum and
- * slides / tumbles down the slope with snow friction, settles, lies there for a moment, then gets up.
- * How long all that takes depends on how hard the fall was. Plain TS, deterministic (rand(s) only).
- *
- * The renderer (src/npc/ragdoll.ts via src/player/avatar.ts) turns PlayerState.fall + the velocity into
- * the tumble / lie / get-up animation; p.yaw is kept on the "lying frame" (the way the body will face
- * once it is up), so remote players can pose the fall from the wire state alone.
- */
 import { clamp, rand } from "./state";
 import { CK, type ClimbShape, onStairs, STAIR_ID, surfaceAt } from "./climbShape";
 import type { SimState, SimWorld, Vec3 } from "./types";
@@ -22,7 +13,6 @@ const MAJOR_LIE_S = 1.1;
 const MINOR_GET_UP_S = 0.75;
 const MAJOR_GET_UP_S = 0.65;
 
-/** Whether the skis (or board) are on the feet during a fall; carried or put-away gear never flies off. */
 export function wearingSkis(s: SimState): boolean {
   return s.stats.hasSkis && (s.player.fallWearingSkis ?? false);
 }
@@ -58,11 +48,6 @@ export function fallRecovery(severity: number, drunk: number, skis: boolean): { 
   };
 }
 
-/**
- * One tick of a body sliding on the snow (no skis): slope gravity, snow friction (packed piste slides,
- * deep snow stops you), digging in after a moment, buildings. Mutates the player; returns the speed.
- * t = seconds since the fall started.
- */
 export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbling: boolean): number {
   const p = s.player;
   w.normalAt(p.x, p.z, N);

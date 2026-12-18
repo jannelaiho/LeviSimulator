@@ -1,13 +1,3 @@
-/**
- * Rigid-body car collisions in the ground plane (plain TS, no three.js, deterministic):
- * oriented boxes (len x wid, yaw like the sim: forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw)),
- * SAT contact (normal, depth, contact point) and an impulse response with mass and moment of inertia,
- * restitution and Coulomb friction at the contact. Yaw rate w is d(yaw)/dt; a point at offset r from the
- * centre moves with v + w * (r.z, -r.x).
- *
- * Used by sim/vehicle.ts (player / parked / poliisi vehicles) and src/drive/crash.ts (NPC traffic, remote cars).
- */
-
 export interface Body {
   x: number;
   z: number;

@@ -1,19 +1,3 @@
-/**
- * Cross-country skiing (hiihto): movement on XC skis (mode "ski" with stats.xcSkis set), stamina / sweat,
- * and the timed course. Plain TS, deterministic, no three.js.
- *
- * Technique (XcState.tech) follows from skis, slope, lane and input:
- *   classic skis: hold W = diagonal stride at a steady rhythm (tapping W in time with the rhythm bar is a little
- *     faster; mashing slips), hold or tap Space = double-pole (best on flats / gentle downhills), steep climbs
- *     switch to herringbone, W held going fast downhill = tuck, S = snowplough. The tracks gently line you up
- *     while you are not steering; A/D always steer, so nobody has to fight the grooves.
- *   skate skis: the same, with V-skate strokes (faster, more tiring).
- *   off the groomed corridor: deep snow, slow, you sink in; skating barely works.
- * Glide depends on the cold (sim/pee.ts tempC): below about -15 °C the snow turns slow and "sticky".
- * Effort drains XcState.stam and heats you up; sweaty and standing still you get cold (the kota fixes both).
- * The global energy / warmth stats stay pinned (sim/index.ts keeps the game cold- and fatigue-free), so these
- * live here and only matter on XC skis.
- */
 import { crash } from "./crashState";
 import { climbGround, climbLand } from "./climb";
 import { bankSki } from "./snowBank";
@@ -24,7 +8,6 @@ import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { SKIS_KEY } from "./keyNames";
 
 export type XcStyle = "classic" | "skate";
-/** technique codes (render + wire; keep the order) */
 export const XT = { glide: 0, stride: 1, dpole: 2, skate: 3, herring: 4, tuck: 5, plough: 6, deep: 7 } as const;
 
 export interface XcRace {
@@ -40,7 +23,6 @@ export interface XcState {
   leg: number;
   sinceKick: number;
   sincePole: number;
-  /** smoothed interval between strokes (s): animation pace + wire cadence */
   period: number;
   push: number;
   pushA: number;

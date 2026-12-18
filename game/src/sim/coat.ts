@@ -1,14 +1,3 @@
-/**
- * Narikka: the coat check. Hand in your jacket (and the hat in its sleeve) for €3 and a numbered ticket,
- * collect it at the same counter. The jacket stays at that venue until you come back for it (held overnight
- * too). Plain serialisable state on SimState.coat (saved with the character; old saves lack it).
- *
- * - Leaving without it: one warning at the door (you get bounced back in), then out you go in a hoodie:
- *   CoatState.chill rises fast outdoors (stats.warmth is pinned at 100 by sim/index.ts, so the cold lives here),
- *   with escalating lines. Any warm interior, or the jacket back on, thaws you.
- * - Dancing without it: a small fun bonus. Dancing in a club with it on: you sweat (CoatState.sweat + lines).
- * Rendering (the under-layer look, the jacket on the rack, the ticket line): src/player/coatCheck.ts.
- */
 import { clamp, day, pick, rand, toast } from "./state";
 import { tempC } from "./pee";
 import type { SimState, SimWorld } from "./types";

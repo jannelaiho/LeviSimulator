@@ -1,21 +1,3 @@
-/**
- * Kunniataulu, the leaderboards. Game systems only ever call reportScore() (./report.ts); this module
- * listens and does the rest:
- *   - personal bests per character, kept in this browser (./store.ts): they work offline
- *   - submission to the global tables (worker/scores.ts, /api/scores) while online: batched, only scores that beat
- *     what was already sent today. Never from a ?debug / dev session (the whole game state is on window there):
- *     those keep personal bests only. Tests opt in with &scoretest, which only works on localhost / 127.0.0.1
- *   - rare, short toasts, nothing standing on the HUD: ONE toast when an activity ends with a real personal best
- *     (several bests of one run share it, and the server's "#1" / top-10 news rides along), one when you take a #1
- *   - rivalry: one room chat line when somebody takes a #1 (pushed by the server through the room socket), a toast
- *     if it was yours, and the phone app opens with who passed you since you last looked
- *   - the phone app (./app.ts): boards by group, today / this week / all time, top entries, your rank
- *
- * main.ts wiring (all marked "(scores)"):
- *   const scores = new Scores({ net, toast, char: () => profiles.playing, charIds: … });
- *   phone.scoresApp = scores.phoneApp();      and      scores.update(dt, state, playing) once a frame
- * Debug: window.__leviScores (with ?debug).
- */
 import { notify } from "../ui/notif";
 import type { SimState } from "../sim";
 import type { Net } from "../net";
@@ -53,7 +35,6 @@ interface Queued {
 }
 
 const STALE_MS = 15 * 60_000;
-/** a new best is announced only if it beats the old one by this much (0.5 %); smaller gains are kept quietly */
 const REAL = 0.005;
 
 function mayUpload(): boolean {
@@ -95,9 +76,7 @@ export class Scores {
   private noteT = 0;
   private sum: { t: number; char: string; data: SummaryReply } | null = null;
   private app: ScoresApp;
-  /** more pages on the phone app's home screen, added and removed by features (the ghost picker, race results) */
   readonly extras: PhoneExtra[] = [];
-  /** what the ghost races (src/ghost) need: signed requests to this server and who is playing */
   readonly link = {
     call: <T>(method: string, path: string, body?: unknown, q: Record<string, string> = {}) => this.api<T>(method, path, body, q),
     online: () => this.o.net.client.isOnline,

@@ -1,8 +1,3 @@
-/**
- * Slapstick brawling: swings, getting knocked down, heat, the police and the putka.
- * Plain TS over SimState; no three.js. The render side (src/npc) resolves who got hit and reports
- * back with BrawlCommands; the sim owns the player's state and the consequences.
- */
 import { confiscateGuns, ownedGuns } from "./guns";
 import { isGun } from "../combat/weapons";
 import { stepWalk } from "./physics";
@@ -62,7 +57,6 @@ export interface BrawlState {
   strikeKind: SwingKind;
   strikeMiss: boolean;
   spam: number;
-  /** real seconds since the player last landed / took a hit */
   calm: number;
   bans: Record<string, number>;
   putka: { applied: boolean } | null;
@@ -87,15 +81,12 @@ export interface BrawlState {
   hitSeq?: number;
   blocks?: number;
   slips?: number;
-  /** seconds left in which the next swing is a counter (after a block or a slipped blow), whether the last
-   *  strike was one, and how many were thrown */
   counter?: number;
   strikeCounter?: boolean;
   counters?: number;
 }
 
 export type BrawlCommand =
-  /** move: the detailed move (its base kind must be `kind`); step: metres to close in the wind-up (hit magnetism) */
   | { a: "swing"; kind: SwingKind; move?: MoveId; step?: number }
   | { a: "guard"; on: boolean }
   | { a: "dodge"; dx: number; dz: number }

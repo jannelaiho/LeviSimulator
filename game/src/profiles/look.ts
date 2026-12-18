@@ -1,18 +1,8 @@
-/**
- * Character look parameters: what the creator edits, what is saved per character and what goes
- * on the wire. Built on the rig's Look fields (src/npc/rig.ts) — colours, hatType, scale, bulk, limb,
- * hair, accent and the FEAT bits — so geometry / clothing changes in the rig carry over for free.
- *
- * Wire: the old 7-number look [jacket, pants, hat, scarf, gear, skin index, hatType] plus 5 optional
- * extras [hair, feat bits, height q, build q, accent] (src/net/protocol.ts validLook). Old 7-number looks
- * still decode (defaults for the extras).
- */
 import * as THREE from "three";
 import { FEAT, type Look } from "../npc/rig";
 import type { WireLook } from "../net/protocol";
 import { FIRE_PANTS, FOUNDER_GEAR } from "../gift/gift";
 
-/** Realistic skin tones, light → deep. Wire index: the first 7 are the old net/identity.ts tones (same order). */
 export const SKIN_TONES = [0xf3d2bd, 0xeac0a2, 0xdca587, 0xc68863, 0xa8704c, 0x7d4f33, 0xf6dccb, 0xe3b48e, 0xb57d55, 0x8f5b3a, 0x5e3a26, 0x3f2618];
 export const SKIN_ORDER = [6, 0, 1, 7, 2, 3, 8, 4, 9, 5, 10, 11];
 export const HAIR_COLOURS = [
@@ -61,11 +51,9 @@ export interface CharLook {
   gear: number;
   hands: number;
   boots: number;
-  /** 0/1 (numbers so the creator's segmented buttons set them like every other style) */
   pack: number;
   pass: number;
   stickers: number;
-  /** 1 = one-piece overalls: the pants take the jacket's colour */
   suit: number;
   wear: string[];
 }
@@ -186,7 +174,6 @@ export function effectiveLook(l: CharLook, unlocked?: string[]): CharLook {
   return o;
 }
 
-/** Every option is an existing rig feature bit below 1 << 24, so it reaches other players in the wire look's feat field. */
 export function featOf(l: CharLook): number {
   let f = FEAT.POCKETS | FEAT.SMILE;
   if (l.hands === 0) f |= FEAT.MITTEN;
@@ -240,13 +227,11 @@ export function toWire(l: CharLook): WireLook {
   return [l.jacket, l.pants, l.hat, l.scarf, l.gear, l.skin, l.hatType, l.hair, featOf(l) & 0xffffff, q(l.height, 0.9, 1.1), q(l.build, 0.95, 1.18), l.accent];
 }
 
-/** Old (7-number) wire look → creator parameters (migration of the single-save identity). */
 export function fromWire(w: WireLook): CharLook {
   const base = randomCharLook();
   return cleanCharLook({ ...base, jacket: w[0], pants: w[1], hat: w[2], scarf: w[3], gear: w[4], skin: w[5], hatType: w[6], goggles: false, wear: [] });
 }
 
-/** Apply the optional wire extras (and the extended skin tones) to a decoded remote look. */
 export function wireExtras(look: Look, w: WireLook): Look {
   if (w[5] >= 0 && w[5] < SKIN_TONES.length) look.skin = new THREE.Color(SKIN_TONES[w[5]]);
   if (w.length < 12) return look;

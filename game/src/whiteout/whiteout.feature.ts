@@ -125,9 +125,9 @@ export default defineFeature("whiteout", {
         base.wx = weather.windX;
         base.wz = weather.windZ;
       }
-      stale = false;
       const wasOn = k > 0;
-      k = ramp(k, !!h || stage !== null, f.dt);
+      if (stale) stale = false;
+      else k = ramp(k, !!h || stage !== null, f.dt);
       if (k > 0) {
         weather.force.snow = base.snow + (1 - base.snow) * k;
         weather.force.cloud = base.cloud + (1 - base.cloud) * k;

@@ -201,15 +201,19 @@ export class Sky {
             float glowTint = uGlowAmt * (0.35 + 0.65 * pow(south, 3.0));
             vec3 haze = uHorizon + uGlow * glowTint * 0.5;
             float lit0 = max(-dot(flat_.xz, normalize(uSunDir.xz + vec2(1e-4))), 0.0);
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 4; i++) {
               float fi = float(i);
               float fh = fell(az, 1.7 + fi * 3.9);
-              float top = mix(0.075, 0.03, fi * 0.5) * (0.3 + 0.7 * fh * (0.6 + 0.4 * fh));
-              float cover = 1.0 - smoothstep(top - 0.0025, top + 0.0015, d.y);
-              // darker and less hazy for the nearer layers; mist pooled at each layer's foot
-              vec3 rc = mix(haze, uZenith * 0.7, 0.24 + 0.2 * fi);
-              rc = mix(rc, haze, 0.55 * (1.0 - smoothstep(0.0, top * 0.9 + 0.004, d.y)) * (1.0 - fi * 0.3));
-              // snow slopes that face the sun catch its light near the crest
+              float plateau = smoothstep(0.3, 0.68, fh);
+              float top = mix(0.105, 0.04, fi / 3.0) * (0.35 + 0.65 * mix(fh, plateau, 0.7));
+              float cover = 1.0 - smoothstep(top - 0.0016, top + 0.0012, d.y);
+              vec3 rc = mix(haze, uZenith * 0.7, 0.2 + 0.17 * fi);
+              float foot = 1.0 - smoothstep(0.0, top * 0.9 + 0.004, d.y);
+              float rel = clamp(d.y / top, 0.0, 1.0);
+              float gully = sin(az * (90.0 + fi * 40.0) + fh * 9.0) * sin(az * 61.0 + fi * 5.0);
+              rc *= 1.0 - 0.025 * gully * smoothstep(0.35, 0.95, rel) * (1.0 - fi * 0.2);
+              rc = mix(rc, rc * vec3(0.8, 0.86, 0.92), smoothstep(0.55, 0.15, rel) * 0.55);
+              rc = mix(rc, haze, 0.55 * foot * (1.0 - fi * 0.25));
               rc = mix(rc, vec3(0.96, 0.9, 0.84), uSunAmt * lit0 * smoothstep(top * 0.45, top, d.y) * 0.45 * (1.0 - fi * 0.25));
               col = mix(col, rc, cover * uRidge);
             }

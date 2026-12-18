@@ -5,7 +5,6 @@ import { chromium } from "playwright";
 import {
   GPU_ARGS,
   SLACK,
-  SOFTWARE,
   SLOW,
   neutralQuery,
   realErrors,

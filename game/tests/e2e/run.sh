@@ -62,10 +62,10 @@ JOBS=$E2E_OUT/jobs.txt; ALL=$E2E_OUT/jobs-all.txt
 # the pattern is wrapped in anchors below, so an anchor the caller adds ('^legend$') is dropped rather than matching nothing
 ONLY=$(printf '%s' "${ONLY:-.*}" | sed -e 's/^\^//' -e 's/\$$//' -e 's/|\^/|/g' -e 's/\$|/|/g' -e 's/(\^/(/g' -e 's/\$)/)/g')
 if [ -n "${E2E_ONEOFF:-}" ]; then # tools/run-e2e.sh --script: a copy beside tests/ so its '../lib.mjs' import resolves
-  mkdir -p "$HERE/.oneoff"
-  trap 'rm -rf "$HERE/.oneoff"' EXIT
-  cp "$E2E_ONEOFF" "$HERE/.oneoff/oneoff.mjs"
-  LIST="oneoff ${E2E_ONEOFF_GFX:-low} ../.oneoff/oneoff.mjs"
+  ONEOFF_DIR=$(mktemp -d "$HERE/.oneoff.XXXXXX")
+  trap 'rm -rf "$ONEOFF_DIR"' EXIT
+  cp "$E2E_ONEOFF" "$ONEOFF_DIR/oneoff.mjs"
+  LIST="oneoff ${E2E_ONEOFF_GFX:-low} ../$(basename "$ONEOFF_DIR")/oneoff.mjs"
 else
 LIST=$(node "$HERE/jobs.mjs" list 2>/dev/null) || { echo "SUITE FAILED: $(node "$HERE/jobs.mjs" list 2>&1 >/dev/null | head -n 3)" >&2; exit 1; }
 fi

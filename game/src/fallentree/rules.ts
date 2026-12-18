@@ -1,7 +1,9 @@
-export const WORK = 18;
+export const WORK = 24;
 export const REACH = 5;
 export const TRUNK = 10;
-export const PRESS_GAP = 0.3;
+export const STROKE = 0.6;
+export const WINDOW = 0.17;
+export const JAM = 1.2;
 export const HELPED = 3;
 export const SEND_GAP = 0.6;
 export const RETRY_GAP = 1;
@@ -25,3 +27,14 @@ export function blockers(x: number, z: number, tx: number, tz: number, out: numb
 }
 
 export const fee = (r: number): number => 25 + Math.floor(r * 4) * 5;
+
+export const bonus = (mine: number): number => Math.min(mine, 20);
+
+export const beatAt = (t: number): number => Math.round(t / STROKE);
+
+export const sawPhase = (t: number): number => {
+  const p = (t / STROKE) % 2;
+  return p < 1 ? p : 2 - p;
+};
+
+export const onBeat = (t: number): boolean => Math.abs(t - beatAt(t) * STROKE) <= WINDOW;

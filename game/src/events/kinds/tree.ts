@@ -21,7 +21,7 @@ registerKind({
         "🌲",
         "Fallen tree on the road",
         "on the village main road",
-        "traffic is stuck behind it. Saw it up together (E), more hands go faster",
+        "traffic is stuck behind it. Saw it up together (E on the stroke), more hands go faster",
         P.bus.path.at(P.bus.stop + (rnd("tree", 3) - 0.5) * 2 * HERD_REACH) as Pt,
         t0,
         t0 + 3,

@@ -6,7 +6,7 @@ import type { SimState } from "../sim";
 import { hash01 } from "../npc/rng";
 import { seedT, type Happening } from "../events/schedule";
 import { TreeJob } from "./job";
-import { blockers, fee, REACH, TRUNK, trunkDistance, trunkEnds } from "./rules";
+import { blockers, bonus, fee, REACH, sawPhase, TRUNK, trunkDistance, trunkEnds } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -16,6 +16,7 @@ declare module "../features/context" {
 
 export const TREE_QID = "treefall";
 const CLAIMED_KEY = "levi.fallentree.claimed";
+const MINE_KEY = "levi.fallentree.mine";
 export const TREE_LINE = (eur: number) => `🌲 The road is open again. The drivers chip in €${eur} for the sawing.`;
 const THANKS = ['"Kiitos! Finally!"', '"Tunnin odotus. Thank you, strong people!"', '"I almost drove around it. Through the forest."'];
 
@@ -42,7 +43,10 @@ export class FallenTree {
   private readonly branches: THREE.Object3D[] = [];
   private readonly standing = new THREE.Group();
   private readonly logs = new THREE.Group();
+  private readonly blade = new THREE.Group();
+  private readonly sawMat = new THREE.MeshLambertMaterial({ color: 0xc9ced4, flatShading: true });
   private shown = -1;
+  private pressedAt = -1;
   private forced: Happening | null = null;
   private lastMinute = -1;
   private current: Happening | null = null;
@@ -69,8 +73,11 @@ export class FallenTree {
       blocks: true,
       label: (s) => {
         const j = this.near(s);
-        return j ? `Saw the fallen tree (${Math.round(j.progress * 100)}%)` : null;
+        if (!j) return null;
+        const pct = Math.round(j.progress * 100);
+        return j.jamLeft(performance.now() / 1000) > 0 ? `The saw is stuck (${pct}%)` : `Saw the fallen tree (${pct}%): at the end of each stroke`;
       },
+      pressed: () => (this.pressedAt = performance.now() / 1000),
       run: (s) => this.saw(s),
       aim: (s) => (this.spot && this.near(s) ? aimAt(s.player.x, s.player.z, s.player.yaw, this.spot.x, this.spot.z) : 0),
       at: () => (this.spot ? { x: this.spot.x, y: this.o.height(this.spot.x, this.spot.z) + 1.4, z: this.spot.z } : null),
@@ -114,8 +121,13 @@ export class FallenTree {
       log.position.set(-4 + (i % 2) * 0.3, 0.3 + (i === 2 ? 0.5 : 0), 5.4 + (i % 2) * 0.7);
       this.logs.add(log);
     }
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 1.7), this.sawMat);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.5), bark);
+    grip.position.set(0, 0.22, 0.6);
+    this.blade.add(blade, grip);
+    this.blade.position.set(1.6, 1.55, 0);
     this.logs.visible = false;
-    this.group.add(this.standing, this.logs);
+    this.group.add(this.standing, this.logs, this.blade);
   }
 
   near(s: SimState): TreeJob | null {
@@ -129,8 +141,39 @@ export class FallenTree {
   private saw(s: SimState): boolean {
     const j = this.near(s);
     if (!j) return false;
-    if (j.press(performance.now() / 1000)) this.refresh();
+    const r = j.press(this.pressedAt >= 0 ? this.pressedAt : performance.now() / 1000);
+    this.pressedAt = -1;
+    if (r === "hit") {
+      this.remember(j);
+      this.refresh();
+    }
     return true;
+  }
+
+  private remember(j: TreeJob): void {
+    try {
+      localStorage.setItem(MINE_KEY, `${j.id}:${j.mine}`);
+    } catch {}
+  }
+
+  private recall(id: number): number {
+    try {
+      const [k, n] = (localStorage.getItem(MINE_KEY) ?? "").split(":");
+      return Number(k) === id ? Number(n) : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  private animate(): void {
+    const j = this.job;
+    const live = !!j && !j.cleared;
+    this.blade.visible = live;
+    if (!live) return;
+    const t = performance.now() / 1000;
+    const stuck = j.jamLeft(t) > 0;
+    this.blade.position.z = stuck ? 0.5 : (sawPhase(t) * 2 - 1) * 1.1;
+    this.blade.rotation.x = stuck ? 0.4 : 0;
   }
 
   receive(from: number, op: string, data: unknown[]): void {
@@ -142,6 +185,7 @@ export class FallenTree {
     const [tx, tz] = this.o.tangent(h.x, h.z);
     this.spot = { start: Math.round(seedT(h)), x: h.x, z: h.z, tx, tz, ends: trunkEnds(h.x, h.z, tx, tz) };
     this.job = new TreeJob(this.spot.start);
+    this.job.restore(this.recall(this.spot.start));
     this.group.position.set(h.x, this.o.height(h.x, h.z), h.z);
     this.group.rotation.y = Math.atan2(-tx, -tz);
     this.shown = -1;
@@ -165,6 +209,7 @@ export class FallenTree {
     this.group.visible = true;
     this.standing.visible = !j.cleared;
     this.logs.visible = j.cleared;
+    this.blade.visible = !j.cleared;
     this.branches.forEach((b, i) => (b.visible = i < left));
     this.o.fixed.length = 0;
     if (!j.cleared) blockers(sp.x, sp.z, sp.tx, sp.tz, this.o.fixed);
@@ -198,6 +243,7 @@ export class FallenTree {
     if (!this.spot || this.spot.start !== Math.round(seedT(h))) this.place(h);
     const j = this.job;
     if (!j) return;
+    this.animate();
     if (j.cleared) doneEncounters.add(h.id);
     const w = j.outgoing(dt);
     if (w >= 0 && !this.o.send(w, j.id)) j.unsent();
@@ -208,7 +254,7 @@ export class FallenTree {
       try {
         localStorage.setItem(CLAIMED_KEY, h.id);
       } catch {}
-      const eur = fee(hash01(this.spot!.start, 41, 0x7472));
+      const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine + j.credit);
       this.o.pay(eur, TREE_LINE(eur));
       const sp = this.spot!;
       this.o.say(

@@ -1036,7 +1036,7 @@ gl_Position = projectionMatrix * mvPosition;`,
   }
 
   update(camera: THREE.Camera, maxDist: number): void {
-    this.snowCover.value = this.hdActive ? season().snowCover : 1;
+    this.snowCover.value = season().snowCover;
     this.wind.value = performance.now() / 1000;
     const px = camera.position.x,
       pz = camera.position.z;

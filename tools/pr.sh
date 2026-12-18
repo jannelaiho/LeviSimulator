@@ -284,9 +284,9 @@ say "test:pr: E2E ($recorded_selection)$([ -z "$unit_pid" ] || echo ', with the 
 e2e_ok=true
 [ "$(cat "$e2e_rc")" = 0 ] || e2e_ok=false
 # run.sh ends with "SUITE OK: ..." or "SUITE FAILED: ..." naming the failed, crashed and flaky tests.
-e2e_state=$(sed -n -e 's/^SUITE OK: /OK: /p' -e 's/^SUITE FAILED: /FAILED: /p' "$e2e_log" | tail -n 1)
+e2e_state=$(sed -n -e 's/^SUITE OK: /OK: /p' -e 's/^SUITE FAILED: /FAILED: /p' "$e2e_log" | paste -s -d'|' - | sed 's/|/ | flag pass: /')
 [ -n "$e2e_state" ] || e2e_state=$([ "$e2e_ok" = true ] && echo passed || echo 'FAILED before the suite ran')
-retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | tail -n 1)
+retried=$(sed -n 's/^SUITE OK:.*; flaky: *\([^;]*\).*/\1/p' "$e2e_log" | paste -s -d' ' -)
 if [ -n "$unit_pid" ]; then
   wait "$unit_pid" || true
   printf '\n--- unit tests and tools tests (ran beside the browser tests) ---\n'

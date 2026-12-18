@@ -115,6 +115,9 @@ unknown name fails the build. The build prints `VITE_FLAGS overrides: …` and t
 defaults, so an override build does not cover a flag's server half. On the dev server (`npm run dev`, never for
 these tests) `?flags=<name>` does the same per page load. A plain `npm run build` ignores both.
 
+`tools/run-e2e.sh --affected` (so `test:pr`) does this itself: when the change edits an off flag in `src/flags.ts` and
+a test names it in a `// flag:` header line, those tests run a second time against a build with the flag on.
+
 ## Sharing a machine
 
 `sh tests/e2e/gate.sh <command>` runs a browser script once enough of the machine-wide browser slots are free

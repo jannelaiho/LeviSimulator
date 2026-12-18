@@ -1551,7 +1551,7 @@ function snowcatShape(): { b: B; L: number; W: number } {
   }
   b.add("steel", rod(0, 1.2, -2.3, 0, 1.0, -2.95, 0.06));
   b.add("steel", new THREE.BoxGeometry(4.5, 0.06, 0.08).translate(0, 0.06, -2.98));
-  for (let i = 0; i < 12; i++) b.add(i % 2 ? "black" : "yellow", bx(0.34, 0.1, 0.05, -1.87 + i * 0.34, 1.28, -3.2).rotateX(-0.2));
+  for (let i = 0; i < 12; i++) b.add(i % 2 ? "black" : "yellow", new THREE.BoxGeometry(0.34, 0.1, 0.05).rotateX(-0.2).translate(-1.87 + i * 0.34, 1.28, -3.2));
   for (const sx of [-1, 1]) {
     b.add("steel", rod(sx * 0.45, 1.4, -2.3, sx * 0.5, 0.95, -3.0, 0.045));
     b.add("steel", bx(0.05, 0.05, 0.14, sx * 1.12, 2.1, -0.8));
@@ -1740,9 +1740,9 @@ function plowShape(): { b: B; L: number; W: number } {
   }
   b.add("steel", rod(0, 0.95, -3.75, 0, 0.8, -4.5, 0.08));
   for (const sx of [-1, 1]) {
-    b.add("steel", skew(rod(sx * 0.3, 1.5, -3.75, sx * 0.7, 1.25, -4.5, 0.05)));
-    b.add("black", bx(0.45, 0.4, 0.03, sx * 1.12, 0.5, -2.4));
-    b.add("steel", bx(0.04, 0.04, 0.16, sx * 1.27, 1.75, -1.75));
+    b.add("steel", rod(sx * 0.3, 1.5, -3.75, sx * 0.3, 1.25, -4.3, 0.05));
+    b.add("black", bx(0.45, 0.4, 0.03, sx * 1.12, 0.5, -2.2));
+    b.add("steel", bx(0.04, 0.04, 0.16, sx * 1.27, 1.75, -2.0));
     b.add("amber", bx(0.3, 0.1, 0.18, sx * 0.45, 3.0, -2.6));
     b.add("trim", bx(0.12, 0.12, 0.1, sx * 0.95, 2.34, 3.66));
   }
@@ -1752,6 +1752,10 @@ function plowShape(): { b: B; L: number; W: number } {
   b.add("black", new THREE.BoxGeometry(0.03, 0.7, 0.02).rotateZ(-0.6).translate(0.4, 2.15, -3.66));
   for (const x of [-0.9, -0.55]) b.add("steel", rod(x, 1.1, 3.68, x, 2.4, 3.68, 0.025));
   for (let i = 0; i < 5; i++) b.add("steel", new THREE.BoxGeometry(0.4, 0.03, 0.03).translate(-0.725, 1.3 + i * 0.25, 3.68));
+  b.add("orange", bx(0.08, 0.6, 3.0, 1.62, 0.75, 0.2).rotateY(-0.12));
+  b.add("rubber", new THREE.BoxGeometry(0.03, 0.15, 3.0).rotateY(-0.12).translate(1.7, 1.12, 0.2));
+  b.add("steel", rod(1.25, 1.0, -0.6, 1.6, 0.9, -0.3, 0.05));
+  b.add("snow", bevelBox(2.1, 0.08, 1.5, 0.04).translate(0, 2.88, -2.6));
   return { b, L: 8, W };
 }
 

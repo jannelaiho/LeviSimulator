@@ -1,0 +1,205 @@
+import * as THREE from "three";
+import { defineFeature } from "../features/context";
+import { PRIORITY, registerAction } from "../player/actions";
+import { doneEncounters } from "../events/done";
+import { seedT, type Happening } from "../events/schedule";
+import { hash01 } from "../npc/rng";
+import { power } from "../world/power";
+import { blownFuse, FUSES, LINES, LOCKOUT_SECS, payFor, REACH } from "./rules";
+
+declare module "../features/context" {
+  interface Handles {
+    fusebox: { fixed: string; wrong: number };
+  }
+}
+
+const OFFSET: [number, number] = [-8, -6];
+
+function buildCabinet(): { group: THREE.Group; lamp: THREE.MeshBasicMaterial } {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.5), new THREE.MeshLambertMaterial({ color: "#95a0aa" }));
+  body.position.y = 0.75;
+  body.castShadow = true;
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.2, 0.04), new THREE.MeshLambertMaterial({ color: "#b4bec6" }));
+  door.position.set(0, 0.8, 0.27);
+  const lamp = new THREE.MeshBasicMaterial({ color: "#ff3b30" });
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), lamp);
+  bulb.position.set(0, 1.62, 0);
+  group.add(body, door, bulb);
+  return { group, lamp };
+}
+
+export default defineFeature("fusebox", {
+  after: ["events", "popups"],
+  mount(ctx) {
+    const events = ctx.get("events");
+    const { group, lamp } = buildCabinet();
+    group.visible = false;
+    ctx.scene.add(group);
+    const target = { x: 0, z: 0, label: "Fuse box", icon: "🔌" };
+    const state = { fixed: "", wrong: 0 };
+    let wrongId = "";
+    let lockUntil = 0;
+    let live: Happening | null = null;
+    let forced: Happening | null = null;
+    let lastState: ReturnType<typeof ctx.state> | null = null;
+    let lastMinute = -1;
+    let flip = 0;
+
+    const boxAt = (h: Happening): [number, number] => [h.x + OFFSET[0], h.z + OFFSET[1]];
+    const onFoot = (s: ReturnType<typeof ctx.state>) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
+    const near = (s: ReturnType<typeof ctx.state>) => {
+      if (!live || !onFoot(s)) return false;
+      const [x, z] = boxAt(live);
+      return Math.hypot(s.player.x - x, s.player.z - z) < REACH;
+    };
+    const order = (h: Happening): number[] => {
+      const o = FUSES.map((_, i) => i);
+      for (let i = o.length - 1; i > 0; i--) {
+        const j = Math.floor(hash01(seedT(h), 71 + i, 0xf05e) * (i + 1));
+        [o[i], o[j]] = [o[j], o[i]];
+      }
+      return o;
+    };
+    const hide = () => {
+      live = null;
+      group.visible = false;
+      events.setErrand("fusebox", null);
+    };
+
+    ctx.onFrame(
+      "afterNpcs",
+      (f) => {
+        if (f.paused || !f.playing) return;
+        const s = f.state;
+        if (s !== lastState) {
+          lastState = s;
+          lastMinute = -1;
+          forced = null;
+          state.wrong = 0;
+          lockUntil = 0;
+          hide();
+        }
+        const minute = Math.floor(s.time);
+        const h = forced && s.time < forced.end ? forced : events.rules.active(s.time, "blackout");
+        if (minute !== lastMinute) {
+          lastMinute = minute;
+          if (h?.id !== wrongId) state.wrong = 0;
+          wrongId = h?.id ?? "";
+        }
+        if (h && state.fixed === h.id) {
+          power.cut = 0;
+          hide();
+          return;
+        }
+        if (h && forced === h) power.cut = 1;
+        live = h && power.cut >= 1 ? h : null;
+        group.visible = !!live;
+        if (!live) {
+          events.setErrand("fusebox", null);
+          return;
+        }
+        const [x, z] = boxAt(live);
+        group.position.set(x, ctx.world.heightAt(x, z), z);
+        group.rotation.y = Math.atan2(s.player.x - x, s.player.z - z);
+        flip += f.dt;
+        lamp.color.set(Math.floor(flip * 2) % 2 ? "#ff3b30" : "#5a1410");
+        target.x = x;
+        target.z = z;
+        events.setErrand("fusebox", target);
+      },
+      { after: ["popups"] },
+    );
+
+    const open = () => {
+      const h = live;
+      if (!h) return;
+      const blown = blownFuse(hash01(seedT(h), 73, 0xf05f));
+      ctx.ui.choice.open({
+        title: "Fuse box",
+        line: LINES.clue(blown),
+        key: "fusebox",
+        choices: order(h).map((i) => ({ id: String(i), label: FUSES[i] })),
+        onPick: (c) => {
+          const cur = live;
+          if (!cur || cur.id !== h.id) return;
+          if (Number(c.id) === blown) {
+            const eur = payFor(state.wrong);
+            state.fixed = cur.id;
+            doneEncounters.add(cur.id);
+            power.cut = 0;
+            hide();
+            ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.fixed(eur), kind: "good" } });
+            return;
+          }
+          state.wrong++;
+          lockUntil = performance.now() + LOCKOUT_SECS * 1000;
+          ctx.toast(LINES.wrong, "bad");
+        },
+      });
+    };
+
+    ctx.onDispose(
+      registerAction({
+        id: "fusebox.open",
+        key: "E",
+        priority: PRIORITY.event - 10,
+        label: (s) => (near(s) ? "Open the fuse box" : null),
+        run: (s) => {
+          if (!near(s)) return false;
+          if (performance.now() < lockUntil) {
+            ctx.toast(LINES.locked, "info");
+            return;
+          }
+          open();
+        },
+        at: () => {
+          if (!live) return null;
+          const [x, z] = boxAt(live);
+          return { x, y: ctx.world.heightAt(x, z), z };
+        },
+      }),
+    );
+
+    const handle = {
+      get fixed() {
+        return state.fixed;
+      },
+      get wrong() {
+        return state.wrong;
+      },
+      force(x: number, z: number) {
+        const now = ctx.state().time;
+        state.fixed = "";
+        state.wrong = 0;
+        lockUntil = 0;
+        forced = {
+          id: `debug:blackout:${Math.round(now)}`,
+          kind: "blackout",
+          icon: "🔌",
+          title: "",
+          place: "",
+          blurb: "",
+          x: x - OFFSET[0],
+          z: z - OFFSET[1],
+          start: now - 1,
+          end: now + 180,
+          announce: -1,
+          surprise: true,
+        };
+        lastMinute = -1;
+      },
+    };
+    ctx.debug("fusebox", handle);
+    ctx.onDispose(() => {
+      hide();
+      ctx.scene.remove(group);
+      group.traverse((m) => {
+        const mesh = m as THREE.Mesh;
+        mesh.geometry?.dispose();
+        (mesh.material as THREE.Material | undefined)?.dispose();
+      });
+    });
+    return handle;
+  },
+});

@@ -147,7 +147,6 @@ function buildPair(rack: boolean, color: number, board: boolean): THREE.Group {
     }
     return g;
   }
-  // planted: tails ~25 cm in the snow, the two skis leaning into each other at the top
   const sink = 0.25;
   for (const sd of [-1, 1]) {
     g.add(mesh(SKI, mat, sd * 0.07, 0.86 - sink, 0, 0, sd * 0.05));
@@ -246,7 +245,7 @@ export class SkiStashView {
     return g;
   }
 
-  /** per frame, after events.update (the marker list is refilled there) */
+  // call after events.update, which refills the marker list
   update(dt: number): void {
     const s = this.o.getState();
     const st = stashOf(s);

@@ -14,17 +14,13 @@ const NS = "http://www.w3.org/2000/svg";
 
 export interface ReticleView {
   on: boolean;
-  /** 0..1 shouldered */
   aim: number;
   gap: number;
   dashed: boolean;
-  /** -1 = no ring, else 0..1 filled */
   ring: number;
   blocked: { x: number; y: number } | null;
-  /** 0..1 the scope is up */
   scope: number;
   lowered: boolean;
-  /** the aim assist holds a target */
   lock: boolean;
 }
 

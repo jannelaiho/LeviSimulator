@@ -18,7 +18,6 @@ import * as THREE from "three";
 import { seatedPose, idlePose } from "../npc/anim";
 import { HIP_H, type Pose } from "../npc/rig";
 
-// rig body dimensions (src/npc/rig.ts, metres at scale 1)
 const THIGH = 0.42;
 const SHIN = 0.42;
 const UARM = 0.29;

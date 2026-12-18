@@ -24,16 +24,13 @@ const TAU = Math.PI * 2;
 export interface DeerGait {
   phase: number;
   v: number;
-  /** 0..1 bucking intensity, buck clock (rad) */
   buck: number;
   bt: number;
-  /** 0..1 head down grazing (standing still, unridden thoughts) */
   graze: number;
   turn: number;
   /** jumping a fence / snowbank: 0..1 through the jump, < 0 = not jumping (set by the ride, not advanceGait) */
   hop: number;
   hopH: number;
-  /** 0..1 the landing's knees-bend (set by the ride after a jump) */
   land: number;
 }
 export const newGait = (): DeerGait => ({ phase: Math.random(), v: 0, buck: 0, bt: 0, graze: 0, turn: 0, hop: -1, hopH: 0.5, land: 0 });

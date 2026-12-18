@@ -170,7 +170,6 @@ const KIND_ICON: Record<string, string> = { bar: "🍺", club: "🪩", restauran
 const ARROWS = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
-/** Vehicles are fine: with the controls off the ride just coasts to a stop while the camera swings round. */
 function selfieMode(interior: unknown, mode: string): boolean {
   return !!interior || mode === "walk" || mode === "ski" || mode === "lift" || mode === "drive";
 }
@@ -191,7 +190,6 @@ export class Phone {
   achvApp: import("../scores/app").PhoneScoresApp | null = null;
   toursApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
   guideApp: (import("../scores/app").PhoneScoresApp & { focus: (id?: string | number) => void }) | null = null;
-  /** the cabin shop: a feature fills it in; render() draws into the body and is called again after each buy */
   cabinsApp: {
     name: string;
     sub: string;
@@ -201,7 +199,6 @@ export class Phone {
     render: (body: HTMLElement, full: boolean) => void;
     back: () => boolean;
   } | null = null;
-  /** the quest log: a feature fills it in; render() draws into the body and is called again to refresh */
   questsApp: {
     name: string;
     sub: string;
@@ -215,13 +212,10 @@ export class Phone {
   private taxiFilter = "";
   private chatLog: { sys: boolean; text: string }[] = [];
   private saved: { pitch: number; dist: number; follow: boolean } | null = null;
-  /** the way you face while the camera is up; the rig's yaw is this plus lensOff */
   private look = 0;
   private lens: "front" | "back" = "front";
   private lensOff = Math.PI;
-  /** back lens zoom (1 = the game's own field of view) */
   private zoomK = 1;
-  /** the gun's shoulder choice, put back when the back lens lets go of the rig */
   private sideWas = 1;
   /** why the camera can't open right now (a drawn gun, say), or null */
   camBlocked: (() => string | null) | null = null;
@@ -240,7 +234,6 @@ export class Phone {
   notifKey?: () => boolean;
   onShow?: (app: string) => void;
   inFrame?: () => string | null;
-  /** photo-goal moments in the shot (weather, a friend); see src/photogoals */
   momentsInFrame?: () => readonly string[];
   readonly feed: FrostaFeed;
   /** open() is dropping a photo's sheet: do not give the mouse back to the game just before the phone takes it */
@@ -435,7 +428,6 @@ export class Phone {
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     if (!this.app && this.sf.classList.contains("sheetonly") && this.feed.sheetOpen && code === "Escape" && !blocked) return (this.feed.sheetKey(code), true);
     if (!this.app) {
-      // P opens the phone; O is the old key, kept as an alias for a release
       if ((code !== "KeyP" && code !== "KeyO") || blocked || this.o.wheels().isOpen) return false;
       if (this.notifKey?.()) return true;
       this.open();
@@ -922,7 +914,6 @@ export class Phone {
     this.wantShot = false;
   }
 
-  /** Puts the rig where this lens wants it, keeping the way you face. */
   private setLens(lens: "front" | "back"): void {
     const r = this.o.rig;
     if (lens === "front") this.leaveBack();
@@ -937,7 +928,6 @@ export class Phone {
     this.sf.dataset.lens = lens;
   }
 
-  /** The back lens is first person through the rig's scope; hand the rig back to the normal follow view. */
   private leaveBack(): void {
     if (this.lens !== "back") return;
     const r = this.o.rig;
@@ -950,14 +940,12 @@ export class Phone {
     const s = this.o.getState();
     const r = this.o.rig;
     const c = this.o.controls;
-    // the mouse or a touch drag turned the rig since last frame: that is you turning
     this.look = r.yaw - this.lensOff;
     c.arrowLook = true;
     if (!this.o.wheels().isOpen) c.enabled = true;
     if (c.enabled) {
       this.look += ((c.held("ArrowLeft") ? 1 : 0) - (c.held("ArrowRight") ? 1 : 0)) * 1.9 * dt;
       const tilt = ((c.held("ArrowUp") ? 1 : 0) - (c.held("ArrowDown") ? 1 : 0)) * 0.9 * dt;
-      // the back lens looks where the arrow points, the front one lifts the camera
       r.pitch += this.lens === "back" ? -tilt : tilt;
     }
     r.pitch = Math.max(this.lens === "back" ? -0.7 : -0.2, Math.min(this.lens === "back" ? 1.2 : 0.9, r.pitch));
@@ -970,14 +958,12 @@ export class Phone {
       if (r.side !== 0) (this.sideWas = r.side), (r.side = 0);
     }
     this.moveYaw = this.look;
-    // face the way you look, as one does with a phone held out
     if (!s.interior && s.player.mode === "walk") {
       const p = s.player;
       p.yaw += Math.atan2(Math.sin(this.look - p.yaw), Math.cos(this.look - p.yaw)) * (1 - Math.exp(-dt / 0.1));
     }
   }
 
-  /** Called with the sim input each tick: filming is a slow walk that keeps you facing the lens direction. */
   steer(inp: SimInput): void {
     if (this.app === "selfie" && this.moveYaw !== null && !this.o.getState().interior) inp.aim = true;
   }
@@ -1014,7 +1000,6 @@ export class Phone {
     else this.o.rig.dist = Math.max(2.5, Math.min(8, this.o.rig.dist * (1 + dir * 0.12)));
   }
 
-  /** Offer the post sheet for what the game camera shows right now, with this suggested caption the player can edit (taken after the next render). */
   sceneShot(cap: string): void {
     this.sceneCap = cap;
   }

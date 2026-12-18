@@ -21,7 +21,6 @@ export function startNpcHand(b: Body, a: Act): void {
   }
 }
 
-/** Advance every NPC hand action (once per frame). */
 export function stepNpcHands(dt: number): void {
   for (let i = bodies.length - 1; i >= 0; i--) {
     const a = acts[i];

@@ -166,7 +166,6 @@ export class CrimeGlue implements StrikeHooks {
   private litterObjs = new Map<string, THREE.Object3D>();
   private driveObjs = new Map<string, { root: THREE.Group; pile: THREE.Mesh }>();
   private buskObjs = new Map<string, THREE.Object3D>();
-  /** driveway key -> 0..1 cleared */
   private progress = new Map<string, number>();
   private robbed = new WeakSet<Body>();
   private pops: MoneyPopups;
@@ -519,7 +518,6 @@ export class CrimeGlue implements StrikeHooks {
   }
 
   private memo: { pass: number; s: SimState | null; t: Target | null } = { pass: -1, s: null, t: null };
-  /** target() once per pass over the actions: five bands ask for it, each for the label and again for the place */
   private bandTarget(s: SimState): Target | null {
     const m = this.memo,
       n = actionPass();

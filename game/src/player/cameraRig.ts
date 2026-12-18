@@ -17,9 +17,7 @@ const BIG_AIR_BACK = 0.35;
 
 const _eye = new THREE.Vector3();
 
-/** Below this free distance (m) a wall behind the player tips the camera up over the shoulder. */
 const TIGHT_FREE = 1.8;
-/** How far (rad) the camera tips up when jammed fully against a wall. */
 const TIGHT_PITCH = 1.0;
 
 export class CameraRig {
@@ -35,7 +33,6 @@ export class CameraRig {
   private tightK = 0;
   private hitWall = false;
 
-  /** (guns, src/player/guns.ts) 0..1 aiming down the sights: over-the-shoulder, closer, narrower FOV */
   aim = 0;
   aimFov = 0.72;
   side = 1;
@@ -43,7 +40,6 @@ export class CameraRig {
   shoulder = 0;
   gunOut = 0;
   private gunK = 0;
-  /** 0..1 the rifle scope is up (eased by src/player/guns.ts): first person from the eye, FOV / scopeMag */
   scope = 0;
   scopeMag = 4;
   private fovBase = 0;
@@ -58,7 +54,6 @@ export class CameraRig {
   private airT = 0;
   private fovAdd = 0;
   private fovSet = 0;
-  /** 0..1 how far the big-air swing has gone, and which side it swings to */
   private bigK = 0;
   private bigSide = 1;
 

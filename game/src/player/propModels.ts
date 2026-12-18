@@ -103,7 +103,6 @@ export function drinkModel(item: string, sips: number, total: number): THREE.Gro
       0.12,
     );
   } else if (item === "water") {
-    // plastic bottle with a blue cap
     add(
       geo("bottle", () =>
         lathe([

@@ -34,7 +34,6 @@ import type { Command, SimState } from "../sim";
 import { ladderClimbing } from "../sim/climb";
 import { TOUCH } from "../ui/device";
 
-/** C carries skis on / off, butt-slide and the stash, off Q now that Q punches with empty hands */
 export type ActionKey = "E" | "Q" | "C";
 
 export interface ContextAction {
@@ -45,7 +44,6 @@ export interface ContextAction {
   label(s: SimState): string | null;
   run(s: SimState, commands: Command[]): boolean | void;
   hold?(s: SimState, commands: Command[]): void;
-  /** label for the long press: "" = a hidden long press, null = no long press now (the tap fires at once) */
   holdLabel?(s: SimState): string | null;
   release?(s: SimState, commands: Command[]): void;
   /** the hold lasts until release (a wind-up), so the hold-toggle setting may keep it on after the key is let go */
@@ -55,7 +53,6 @@ export interface ContextAction {
   /** while available (label not null), no lower-priority action on the same key is offered or run */
   blocks?: boolean;
   focus?: "static" | "mobile";
-  /** 0..1: how directly the player / camera looks at this action's target (1 = dead centre). */
   aim?(s: SimState): number;
   /**
    * a small pick-up (snowball, a shovel or chair lying about): it only takes E when no other E action is
@@ -244,7 +241,6 @@ export function setViewYaw(yaw: number | null): void {
   viewYaw = yaw;
 }
 export const currentViewYaw = (): number | null => viewYaw;
-/** 0..1: how centred (tx, tz) is for someone at (x, z) facing `yaw` or looking along the camera (best of both). */
 export function aimAt(x: number, z: number, yaw: number, tx: number, tz: number): number {
   const dx = tx - x,
     dz = tz - z;
@@ -285,7 +281,6 @@ const DOOR_AIM = 0.6,
   DOOR_NEAR = 3,
   DOOR_BONUS = 0.2,
   DOOR_TOUCH = 1.3;
-/** the runner-up is offered as Hold E only within this many metres (edge distance) */
 const RIVAL_NEAR = 4;
 const KEEP_BONUS = 0.8;
 let rival: { for: ContextAction; alt: Avail } | null = null;
@@ -477,7 +472,6 @@ export class ActionKeys {
   // target is in reach (a getter), and a target that walks off during the hold must not leave hold() undefined
   private pending: { key: ActionKey; a: ContextAction; t0: number; alt?: ContextAction; altHold?: boolean; hold?: ContextAction["hold"] } | null = null;
   private held: { key: ActionKey; a: ContextAction } | null = null;
-  /** accessibility setting: a hold that lasts (a wind-up, see ContextAction.latches) stays on after the key is let go, until the next press */
   latchHolds = false;
   private latched = false;
 
@@ -542,7 +536,6 @@ export class ActionKeys {
     return true;
   }
 
-  /** `heldAt`: when the keys were last known down (the frame's start, before input queued behind its work) */
   tick(s: SimState, now = performance.now() / 1000, heldAt = now): void {
     if (ladderClimbing(s)) {
       this.cancel(s);

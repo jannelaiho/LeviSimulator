@@ -1,4 +1,3 @@
-/** Fight sounds by where a blow landed (src/audio/sfx.ts "punch" / "thump" / "block" / "grunt"). */
 import { audio } from "../audio";
 import type { Zone } from "./moves";
 

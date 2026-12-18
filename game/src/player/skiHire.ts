@@ -70,7 +70,6 @@ export interface Hut {
 
 const QID = "skibuddy";
 const BRAND = "#13a3c9";
-/** metres from the hut centre to the counter's edge, and half the counter's width (hutGeometry) */
 const HUT_COUNTER_M = 1.5;
 const HUT_COUNTER_HALF = 2.2;
 const HUT_SERVE_HALF = 1.9;

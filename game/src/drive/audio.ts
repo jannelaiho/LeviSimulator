@@ -1,4 +1,3 @@
-/** Horn (via the shared audio engine) and a tiny siren that honours the mute / volume settings. */
 import { audio } from "../audio";
 
 let ctx: AudioContext | null = null;
@@ -21,7 +20,6 @@ export function stealSound(): void {
   audio.play("steal", null, { gain: 0.8 });
 }
 
-/** One "nii-nau" cycle of a siren at the given volume (0..1). */
 export function siren(volume: number): void {
   const st = audio.getSettings();
   volume *= st.muted ? 0 : st.master * st.sfx;

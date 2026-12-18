@@ -224,7 +224,7 @@ export class Impacts {
     if (s.blackout || s.interior) return;
     this.remoteDeer();
     this.remotePeople(s, dt);
-    this.npcSkiers(s); // NPC downhill skiers that ran into you; remote players for them to avoid
+    this.npcSkiers(s);
     if (p.mode === "drive") {
       const v = currentVehicle(s);
       if (v) {
@@ -298,7 +298,6 @@ export class Impacts {
         this.stats.skiCrashes++;
         return;
       }
-      // the skier who ran into you goes down (src/npc/skiers.ts); you are shoved aside and stay up
       p.vx = p.vx * 0.5 + ux * (1 + rel * 0.15);
       p.vz = p.vz * 0.5 + uz * (1 + rel * 0.15);
       staggerFromBump(s, ux, uz, rel);
@@ -1126,7 +1125,6 @@ export class Impacts {
       const m = b.fight?.mode;
       if (m === "air" || m === "down") continue;
       if (Math.abs(b.x - p.x) > 4 || Math.abs(b.z - p.z) > 4) continue;
-      // a player on XC skis shares the latu with the NPC XC skiers: they step round each other (xcSkiers.ts separate), nobody is skittled
       if (xc?.owns(b)) continue;
       // small birds, squirrels and carcasses (src/npc/forestLife.ts hit bodies) don't take a skier down: they get out of the way
       if (b.kind === "wild" && (b.h <= 0.3 || b.r < 0.29)) continue;

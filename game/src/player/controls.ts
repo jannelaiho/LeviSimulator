@@ -1,4 +1,3 @@
-/** Keyboard + mouse. Turns raw input into SimInput (continuous) and key-press callbacks (commands). */
 import { lookDelta } from "../ui/prefs";
 import type { SimInput } from "../sim";
 import { TOUCH } from "../ui/device";
@@ -61,7 +60,7 @@ export class Controls {
     canvas.addEventListener("mousedown", (e) => {
       if (this.locked && this.enabled) this.onMouse(e.button, e);
     });
-    // a lock request still pending when an overlay opened is granted afterwards: hand it straight back
+    // a lock request granted after an overlay opened is handed straight back
     document.addEventListener("pointerlockchange", () => {
       if (document.pointerLockElement === this.canvas && !this.wantLock) document.exitPointerLock?.();
     });
@@ -95,7 +94,6 @@ export class Controls {
     }
   }
 
-  /** when the game last asked to release the mouse itself, to tell that from the browser's own release (Esc) */
   unlockAskedAt = -Infinity;
 
   unlock(): void {
@@ -120,7 +118,6 @@ export class Controls {
     this.jumpRelease = false;
   }
 
-  /** Held right now, even while input is off. */
   held(code: string): boolean {
     return this.keys.has(code);
   }

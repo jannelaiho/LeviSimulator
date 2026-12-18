@@ -25,7 +25,6 @@ import { seatedPose } from "../npc/anim";
 const REACH = 1.5;
 const CLOSE = 1.1;
 const TAKEN_R = 0.35;
-/** A hot tub wins over a bench this much closer to the player: the tub is the point of walking up to it. */
 const TUB_PREFERENCE = 0.6;
 
 interface RemoteLike {
@@ -51,7 +50,6 @@ interface Cand {
 export const HIP_ON_SEAT = 0.1;
 const ANKLE_H = HIP_H - THIGH - SHIN;
 const SEAT_HIP = 1.45;
-/** from the hips to the seat's front edge (m): a bench's slats or a planter's timber cap */
 export const SEAT_FRONT = 0.27;
 export const THIGH_MIN = Math.atan2(SEAT_FRONT, HIP_ON_SEAT);
 const FEET_SWAY = 0.14;
@@ -78,7 +76,6 @@ export function benchLegs(p: Pose, h: number, scale: number, swayL: number, sway
   return p;
 }
 
-/** Seated pose for a seat h metres high (same as the indoor seats, src/interiors/life.ts sitPose), drawn at `scale`. */
 export function benchPose(p: Pose, t: number, seed: number, h: number, scale = 1): Pose {
   seatedPose(p, t, seed, false);
   return benchLegs(p, h, scale, 0.5 + 0.5 * Math.sin(t * 0.9 + seed), 0.5 + 0.5 * Math.sin(t * 0.9 + seed + 1.3));
@@ -147,7 +144,6 @@ function find(s: SimState, force = false): Cand | null {
   chairs ??= crimeSpots(opts.world).weapons.filter((w) => w.w === "chair");
   for (const c of chairs) {
     if (Math.abs(c.x - p.x) > REACH || Math.abs(c.z - p.z) > REACH) continue;
-    // chair back at its local +z: a sitter faces local -z (= its yaw), hips a few cm towards the back
     const x = c.x + Math.sin(c.yaw) * 0.03,
       z = c.z + Math.cos(c.yaw) * 0.03;
     const d = Math.hypot(x - p.x, z - p.z);

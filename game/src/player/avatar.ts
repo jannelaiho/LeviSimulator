@@ -145,7 +145,6 @@ export class Avatar {
   private bathing = false;
   private lean = 0;
   private tuckAmt = 0;
-  /** 0..1 how far the hands have reached the skis for a grab */
   private grabAmt = 0;
   private drawYaw = 0;
   private prevMode = "";
@@ -167,7 +166,6 @@ export class Avatar {
   gearOff = false;
   skisAway = false;
   board = false;
-  /** 0..1 how far into a heel-side braking skid the board is */
   private skid = 0;
   rollFor = 0.45;
   private chair = chairProp();
@@ -177,7 +175,6 @@ export class Avatar {
   emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
   toss: ((t: Pose, mode: string) => number | null) | null = null;
   hands: ((t: Pose, mode: string, yaw: number, busy: boolean) => number | null) | null = null;
-  /** hands (src/player/carry.ts): drink in the right hand, cigarette in the left; drag 0..1 raises it to the mouth */
   hold = {
     cup: false,
     smoke: false,
@@ -597,7 +594,6 @@ export class Avatar {
   }
 }
 
-/** Double-pole stroke overlay on a ski pose (phase 0..1): reach forward, plant, crunch and push both poles back past the hips. Also used for remote players (src/net/remotes.ts). */
 export function poleStroke(t: Pose, phase: number): void {
   const c = Math.cos(phase * Math.PI * 2);
   const push = Math.max(0, Math.sin(phase * Math.PI * 2));
@@ -628,7 +624,6 @@ export function airPose(t: Pose, airTime: number, time: number): void {
   }
 }
 
-/** Knees pulled up to the chest and a hand (or both) on the skis, blended in by g 0..1. */
 export function grabPose(t: Pose, g: number, kind: GrabKind): void {
   t.hipL += 0.9 * g;
   t.hipR += 0.9 * g;

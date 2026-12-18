@@ -8,7 +8,6 @@ export const HIT_AGAIN_S = 12;
 /** Seconds after getting up before any traffic can hit again, to get off the road. */
 export const GETUP_GRACE_S = 2;
 
-/** Roof height (m) above the vehicle's ground point, by traffic type (car, taxi, bus, snowmobile, plough, groomer, van). */
 const TALL = [1.7, 1.7, 3.4, 1.4, 3.4, 3.2, 2.4];
 
 /**

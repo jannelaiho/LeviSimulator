@@ -173,7 +173,7 @@ export class HuntGlue {
     } catch {}
   }
 
-  /** heat on the wanted meter's own scale (0..100: 25 = ★, 90 = ★★★; src/sim/wanted.ts scales "heat" amounts by 0.3) */
+  // wanted.ts multiplies heat by 0.3; divide to get the wanted meter scale (25 = one star)
   private heat(final: number, reason: string): void {
     this.o.commands.push({ type: "crime", cmd: { a: "heat", amount: Math.round(final / 0.3), reason } });
     this.log.push(`heat ${final}: ${reason}`);

@@ -136,7 +136,6 @@ export class PoliceGlue {
     o.drunk = s.stats.intox / 100;
     o.talk = !!q?.talk && !o.driving;
     o.door = null;
-    // they stake out a door only if they saw you go in through it (sim/policeIntel.ts enteredDoor)
     if (p.mode === "inside" && it?.door) o.door = { x: it.door.x, z: it.door.z };
     o.handoff = null;
     if (q && q.handoff) {

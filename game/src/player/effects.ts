@@ -1,4 +1,3 @@
-/** Screen effects: drunk blur/saturation, double vision ghost, hangover desaturation, blackout fade, the blackout dream's grade. */
 import { BLACKOUT_FADE, BLACKOUT_TOTAL, type SimState } from "../sim";
 import { dreaming } from "../sim/dream";
 

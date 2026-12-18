@@ -157,7 +157,6 @@ export class GunGlue {
   private recoilP = 0;
   private recoilY = 0;
   private recoilRate = 10;
-  /** eased 0..1 ((shoot) a critically damped spring: ~0.18 s to 90% in, ~0.15 s out) */
   aim = 0;
   private aimV = 0;
   /** seconds until the next shot can go (bolt / pump / reload) */
@@ -181,10 +180,8 @@ export class GunGlue {
   private legYaw = 0;
   private lowK = 0;
   private poseGun: GunId | null = null;
-  /** the rifle scope: magnification asked for (0 = off, 4, 8) and the eased 0..1 */
   private scopeMag = 0;
   private scopeK = 0;
-  /** sway: the offset applied to the view last frame (rad), out of breath 0..1, Shift held, breath held (s), wobble left (s) */
   private swayY = 0;
   private swayP = 0;
   private winded = 0;
@@ -264,7 +261,6 @@ export class GunGlue {
     return true;
   }
 
-  /** Hold Q, or the touch Holster button: put the drawn gun away. */
   holster(): void {
     const id = this.drawn();
     if (!id) return;
@@ -320,7 +316,6 @@ export class GunGlue {
     audio.play("gunAction", null, { gain: 0.45, variant: id === "pistol" ? 2 : id === "shotgun" ? 1 : 0, pitch: 1.15 });
   }
 
-  /** per frame: a round in every reloadT (rifle, shotgun: a shot interrupts), or the whole magazine (pistol). */
   private reloadPass(s: SimState, id: GunId | null, step: number): void {
     const r = this.reload;
     if (!r) return;
@@ -589,7 +584,6 @@ export class GunGlue {
     return r;
   }
 
-  /** Cone half-angle now: from the hip .. aimed with aim 0..1, plus bloom with how fast you move. */
   spreadNow(s: SimState, id: GunId): number {
     const p = s.player,
       def = GUNS[id];
@@ -717,7 +711,6 @@ export class GunGlue {
     return i < 0 ? null : (this.assistOut ??= new THREE.Vector3()).copy(pts[i]);
   }
 
-  /** First thing along o + d t (t0..range). */
   private cast(o: THREE.Vector3, d: THREE.Vector3, t0: number, range: number, s: SimState, onlyLook = false): { t: number; hit: Hit } {
     const w = this.o.world;
     let bestT = range,
@@ -878,7 +871,6 @@ export class GunGlue {
     if (!metal && power > 0.5) propPhysicsRegistry.current?.knock(k, d.x, d.z, 3 * power);
   }
 
-  /** 1 far from the camera, down to min right under it (d metres for full size) */
   private nearScale(at: THREE.Vector3, d: number, min: number): number {
     if (!this.camera) return 1;
     return Math.max(min, Math.min(1, (this.camera.position.distanceTo(at) - 0.3) / d));
@@ -1021,7 +1013,6 @@ export class GunGlue {
       along = dx * fx + dz * fz;
       side = Math.abs(dx * fz - dz * fx);
       if (along < 1 || along > end) return false;
-      // a ~20-degree cone in front of the muzzle (a partner a few metres to the side is safe), at most 3.5 m wide
       return side < Math.min(3.5, 0.5 + along * 0.36) + spread * along;
     };
     const who = (role: string) => `${role} ${along.toFixed(1)} m ahead, ${side.toFixed(1)} m off the line`;
@@ -1280,7 +1271,6 @@ export class GunGlue {
     }
     this.puffs.update(step);
     this.updateFlares(step, s);
-    // the reticle: gap = the real spread through the camera's FOV; blocked / out of range / bolt / hit states
     if (this.watchT > 0) {
       this.watchT -= dt;
       for (const b of this.watch) {

@@ -26,7 +26,7 @@ import { propsRegistry } from "../world/props";
 import type { DriveSystem } from ".";
 
 const SEND_MS = 100;
-/** wake a prop for a remote pose when the player is this close to it (the sim's wakeProp range is 80 m) */
+// slightly under the sim's 80 m wakeProp range
 const WAKE_RANGE = 75;
 const B = 101;
 

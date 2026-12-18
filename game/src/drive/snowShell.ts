@@ -17,12 +17,10 @@ const LOW_POINTS = [0, 2, 3, 4, 6, 9, 10, 11] as const;
 const SECTIONS = { full: 18, low: 10 } as const;
 /** the drifts end this far below the ground (m), so a slope or the parking pad's edge never shows a gap */
 const FOOT_Y = -0.12;
-/** cap thickness over the bonnet and over the roof (m) */
 const CAP_BONNET = 0.11;
 const CAP_ROOF = 0.24;
 const FALL_K = 4.6;
 const FALL_K_PLATE = 10;
-/** lumps in the snow surface, sideways on the sides and up and down on the cap (m, either way) */
 const LUMP_SIDE = 0.012;
 const LUMP_CAP = 0.012;
 const SIDE_SNOW = 0.05;
@@ -40,11 +38,9 @@ const FOOT_STEP_Z = 0.2;
 const FOOT_EDGE = 0.6;
 const FOOT_MIN = 0.5;
 const STEP = 0.04;
-/** snow colour at the foot (shaded, like the ground snow beside it) and on the cap, as multipliers of the snow colour */
 const FOOT_TONE = [0.93, 0.95, 0.975] as const;
 
 export interface SnowShell {
-  /** the snow, indexed, with position, normal and a colour attribute (a multiplier: 1 on the cap) */
   geo: THREE.BufferGeometry;
   hints: VPart[];
   top: number;
@@ -309,7 +305,6 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
   while (i1 > 0 && top[i1] < 0.03) i1--;
   const za = Math.max(-reachF, g0 + Math.max(0, i0 - 1) * STEP),
     zb = Math.min(reachR, g0 + Math.min(n - 1, i1 + 1) * STEP);
-  // a ski box makes a hump of its own in the cap, over its width only
   const rb = b.roofBox;
   const humpAt = (z: number, S: number): number =>
     rb
@@ -483,7 +478,6 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
     });
   }
   if (!low) {
-    // wing mirrors stick out of the side snow, each with its own little cap
     for (const s of [-1, 1]) {
       const mx = s * (b.W / 2 + 0.1),
         my = b.mirror[1] + 0.06,

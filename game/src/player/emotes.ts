@@ -194,7 +194,6 @@ export const emoteFromBits = (flags: number): number => ((flags & EMOTE_MASK) >>
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** Leaning over the game, knees soft, the throwing / jigging arm working slowly. */
 export function gamePose(p: Pose, at: number): number {
   p.crouch = 0.16;
   p.kneeL = p.kneeR = 0.3;
@@ -350,7 +349,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
       return 14;
     }
     case SIX_SEVEN_EMOTE: {
-      // palms up in front, one hand rising while the other drops, like weighing two things
       const k = smooth(clamp(at * 4, 0, 1));
       const w = Math.sin(at * 8.5) * k;
       p.shL = 1.0 + 0.32 * w;

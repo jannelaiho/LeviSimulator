@@ -132,7 +132,6 @@ export class RemoteCars {
     this.cars.delete(id);
   }
 
-  /** Per frame before the remotes draw: models nobody claimed last frame are dropped (a remote that vanished mid-drive). */
   sweep(): void {
     for (const [id, e] of this.cars) if (this.frame - e.seen > 2) this.drop(id);
     this.frame++;

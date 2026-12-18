@@ -1,4 +1,4 @@
-import { LAT_DEG } from "../season/solar.ts";
+import { LAT_DEG, LON_DEG, ZONE_MERIDIAN_DEG } from "../season/solar.ts";
 import levi from "../../../places/levi/place.json" with { type: "json" };
 
 export interface Place {
@@ -8,9 +8,22 @@ export interface Place {
   timeZone: string;
   playSize: number;
   latitude: number;
+  longitude: number;
+  zoneMeridian: number;
 }
 
-declare const __PLACE__: (Omit<Place, "playSize" | "latitude"> & { area: { playSize: number }; climate?: { latitude: number } }) | undefined;
+declare const __PLACE__:
+  | (Omit<Place, "playSize" | "latitude" | "longitude" | "zoneMeridian"> & {
+      area: { playSize: number };
+      climate?: { latitude: number; longitude?: number; zoneMeridian?: number };
+    })
+  | undefined;
 
 const chosen = typeof __PLACE__ === "undefined" ? levi : __PLACE__;
-export const place: Place = { ...chosen, playSize: chosen.area.playSize, latitude: chosen.climate?.latitude ?? LAT_DEG };
+export const place: Place = {
+  ...chosen,
+  playSize: chosen.area.playSize,
+  latitude: chosen.climate?.latitude ?? LAT_DEG,
+  longitude: chosen.climate?.longitude ?? LON_DEG,
+  zoneMeridian: chosen.climate?.zoneMeridian ?? ZONE_MERIDIAN_DEG,
+};

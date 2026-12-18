@@ -61,7 +61,14 @@ JOBS=$E2E_OUT/jobs.txt; ALL=$E2E_OUT/jobs-all.txt
 # (split tests: <test>-<part>; ONLY="<test>" selects all its parts, ONLY="<test>-<part>" one of them)
 # the pattern is wrapped in anchors below, so an anchor the caller adds ('^legend$') is dropped rather than matching nothing
 ONLY=$(printf '%s' "${ONLY:-.*}" | sed -e 's/^\^//' -e 's/\$$//' -e 's/|\^/|/g' -e 's/\$|/|/g' -e 's/(\^/(/g' -e 's/\$)/)/g')
+if [ -n "${E2E_ONEOFF:-}" ]; then # tools/run-e2e.sh --script: a copy beside tests/ so its '../lib.mjs' import resolves
+  ONEOFF_DIR=$(mktemp -d "$HERE/.oneoff.XXXXXX")
+  trap 'rm -rf "$ONEOFF_DIR"' EXIT
+  cp "$E2E_ONEOFF" "$ONEOFF_DIR/oneoff.mjs"
+  LIST="oneoff ${E2E_ONEOFF_GFX:-low} ../$(basename "$ONEOFF_DIR")/oneoff.mjs"
+else
 LIST=$(node "$HERE/jobs.mjs" list 2>/dev/null) || { echo "SUITE FAILED: $(node "$HERE/jobs.mjs" list 2>&1 >/dev/null | head -n 3)" >&2; exit 1; }
+fi
 printf '%s\n' "$LIST" | grep -E "^(${ONLY})(-[a-z0-9]+)* " > "$JOBS"
 [ -s "$JOBS" ] || { echo "SUITE FAILED: no tests match ONLY=${ONLY}" >&2; exit 1; }
 cp "$JOBS" "$ALL"
@@ -87,7 +94,7 @@ fi
 TOTAL=$(( $(date +%s) - T0 ))
 echo "total ${TOTAL}s" >> "$E2E_OUT/times.txt"
 cat "$E2E_OUT/times.txt"
-node "$HERE/jobs.mjs" remember "$E2E_OUT/times.txt" 2>/dev/null || true # the order of the next run
+[ -n "${E2E_ONEOFF:-}" ] || node "$HERE/jobs.mjs" remember "$E2E_OUT/times.txt" 2>/dev/null || true # the order of the next run
 # ---- verdict. A test passed only if it exited 0, printed no FAIL line, at least one PASS line and its "ALL OK"
 #      summary. One that exited 0 with "SKIP <reason>" is skipped: counted apart, never as a pass. Anything else,
 #      such as exit 0 with no verdict at all, is a failure. Only lines that START with FAIL count: the 429 "Failed to

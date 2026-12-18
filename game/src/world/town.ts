@@ -12,6 +12,7 @@ import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
 import { ParkingGroup } from "../render/parking";
+import { roofColorFor, roofShapeFor, wallColorFor } from "./buildingLook";
 import type { DoorInfo } from "./townTypes";
 export type { DoorInfo } from "./townTypes";
 
@@ -624,6 +625,7 @@ export class Town {
     this.cur = style;
     col.set(bd.wallColor ?? pal[Math.floor(r() * pal.length)]);
     if (coreAll && !lm) col.copy(LK.coreColor(bd.id));
+    else if (!lm) col.set(wallColorFor(bd.id, bd.kind) ?? col);
     col.multiplyScalar(0.92 + r() * 0.16);
     const color = col.clone();
     const top = ground + height;
@@ -632,6 +634,8 @@ export class Town {
 
     const isLog = bd.logs ?? bd.kind === "cabin";
     const roofCol = new THREE.Color(bd.roofColor ?? ["#2b2d30", "#3a3d42", "#4a3328"][Math.floor(r() * 3)]);
+    const variedRoof = lm ? undefined : roofColorFor(bd.id, bd.kind);
+    if (variedRoof) roofCol.set(variedRoof);
     const shed = area < 25;
     const pitch = bd.pitch ?? (bd.kind === "industrial" ? 12 : bd.kind === "cabin" || bd.kind === "house" || area < 160 ? 36 : 20);
     const trimPick = r();
@@ -648,7 +652,7 @@ export class Town {
     if (lm === "levintori") trimCol.copy(LK.LOOK.fascia);
     const deep = rebuilt && (lm === "levintori" || lm === "oldpals" || lm === "iihku" || lm === "chapel");
     const info = buildRoof(roofs, walls, pts, top, {
-      shape: bd.roof ?? "gabled",
+      shape: (lm ? bd.roof : roofShapeFor(bd.id, bd.kind, bd.roof, area)) ?? "gabled",
       pitch,
       roof: roofCol,
       trim: trimCol,

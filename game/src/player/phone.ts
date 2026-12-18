@@ -43,6 +43,7 @@ const CSS = `
 .ph.show{display:flex}
 /* bigger phone off touch phones: Phone.fit() sets zoom, width and height inline; .short = a squatter phone on low windows (home grid in 4 columns) */
 .ph.short .ph-home.many{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ph.short .ph-home.many .ph-app b{white-space:normal}
 .ph-top{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 8px;font:600 13px/1 var(--f-display);color:var(--muted)}
 .ph-top .brand{color:var(--paper)}
 .ph-scr{flex:1;min-height:0;background:#f2f4f6;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}

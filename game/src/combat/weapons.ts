@@ -1,3 +1,4 @@
+import { GUN_IDS, type GunId, type WeaponDef } from "./weaponTypes";
 import { LOOT_WEAPON_IDS, LOOT_WEAPONS, LOOT_WIRE, isLootWeapon } from "../loot/defs";
 
 // guns (src/player/guns.ts) go last: wire indices 11..13 (THROW_BASE moves to 14, so mid-throw codes stay in 4 bits)
@@ -19,26 +20,8 @@ export const WEAPON_IDS = [
   ...LOOT_WEAPON_IDS,
 ] as const; // found weapons after the guns: never on the wire themselves (LOOT_WIRE)
 const WIRE_WEAPONS = 14;
+export { GUN_IDS, type GunId, type WeaponDef };
 export type WeaponId = (typeof WEAPON_IDS)[number];
-
-export interface WeaponDef {
-  name: string;
-  a: string;
-  dmg: number;
-  reach: number;
-  speed: number;
-  push: number;
-  dur: number;
-  strength: number;
-  throwable: boolean;
-  throwOnly?: boolean;
-  hit: string[];
-  breakText?: string;
-  snd: string;
-  pitch: number;
-  heat: number;
-  blood: number;
-}
 
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
   pole: {
@@ -277,8 +260,6 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   ...LOOT_WEAPONS,
 };
 
-export const GUN_IDS = ["rifle", "shotgun", "flaregun", "pistol"] as const;
-export type GunId = (typeof GUN_IDS)[number];
 export const isGun = (id: unknown): id is GunId => typeof id === "string" && (GUN_IDS as readonly string[]).includes(id);
 
 export interface GunDef {

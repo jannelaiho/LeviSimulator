@@ -1,5 +1,5 @@
-import type { GunId, WeaponDef, WeaponId } from "../combat/weapons";
-import type { ThrowDef } from "../player/throwProps";
+import type { GunId, WeaponDef } from "../combat/weaponTypes";
+import type { ThrowDef } from "../player/throwDef";
 
 export const LOOT_WEAPON_IDS = ["hockey", "pan", "pike", "log", "cone", "auger", "mug", "ice", "slingshot", "pebble"] as const;
 export type LootWeaponId = (typeof LOOT_WEAPON_IDS)[number];
@@ -428,9 +428,9 @@ export const CAT: Record<SpotCat, { p: number; items: [LootKind, number][] }> = 
   },
 };
 
-export function lootName(k: LootKind, weapons: Record<WeaponId, WeaponDef>): { name: string; a: string } {
+export function lootName(k: LootKind, weapons: Record<string, WeaponDef>): { name: string; a: string } {
   if (k === "flare") return { name: "Flare pistol", a: "an orange flare pistol (one flare)" };
   if (k in POCKET) return POCKET[k as PocketId];
-  const w = weapons[k as WeaponId];
+  const w = weapons[k];
   return { name: w.name, a: w.a };
 }

@@ -46,11 +46,12 @@ import { BUDGET } from "../render/budget";
 import { collideDyn, dynClimbShapes, setSolidSink } from "./thinSolids";
 import type { ClimbShape } from "../sim/climbShape";
 import type { RoofInfo } from "./roofs";
+import { place } from "../place";
 
 const EXPOSED_FROM = fellY(445);
 const EXPOSED_AT = fellY(505);
 
-const BASE = "/world/";
+const BASE = `/${place.world}/`;
 const LOAD_PAINT_TIMEOUT_MS = 50;
 
 export type WorldLoadProgress = (message: string) => void;

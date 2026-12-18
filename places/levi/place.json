@@ -6,6 +6,7 @@
   "shortName": "Levi",
   "village": "Sirkka",
   "defaultRoom": "sirkka-1",
+  "world": "world",
   "timeZone": "Europe/Helsinki",
   "crs": "EPSG:3067",
   "centre": {

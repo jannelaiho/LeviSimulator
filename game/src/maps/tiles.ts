@@ -4,6 +4,7 @@ import { LOW_END } from "../ui/device";
 import { buildMapData, type MapData } from "./mapData";
 import { PAL, makeRelief, paintTile, setMapNight } from "./mapPaint";
 import { pickBand } from "./mapMath";
+import { place } from "../place";
 
 export const BANDS: readonly number[] = [0.25, 0.5, 1, 2, 4, 8];
 export const TILE_PX = 256;
@@ -37,7 +38,7 @@ export class MapTiles {
       this.keys.fill(-1);
     };
     img.onerror = () => console.warn("[maps] no forest mask; the map is drawn without the forest tint");
-    img.src = `/world/${world.meta.forestMask}`;
+    img.src = `/${place.world}/${world.meta.forestMask}`;
     quality.onChange(() => this.setCap(capFor()));
   }
 

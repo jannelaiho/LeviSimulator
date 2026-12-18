@@ -8,6 +8,7 @@ const fail = (m) => {
 // changing these values changes saves, rooms and rebuilt world data
 if (p.id !== "levi") fail("id");
 if (p.timeZone !== "Europe/Helsinki") fail("time zone");
+if (p.world !== "world") fail("world folder: Levi keeps /world/");
 if (p.defaultRoom !== "sirkka-1") fail("default room");
 const a = p.area;
 if (a.e0 !== 405800 || a.e1 !== 412200 || a.n0 !== 7517800 || a.n1 !== 7524200) fail("area");

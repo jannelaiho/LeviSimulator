@@ -989,7 +989,8 @@ export class ForestLife {
       a.pitch = a.roll = a.sink = 0;
       a.phase = (key * 0.37) % 6;
     }
-    if (this.mirrors[i].kind !== kind || Math.hypot(this.mirrors[i].x - x, this.mirrors[i].z - z) > 8) {
+    const last = this.aims[i];
+    if (this.mirrors[i].kind !== kind || Math.hypot(last.x - x, last.z - z) > Math.max(8, last.v * 2 + 4)) {
       if (!appear) {
         this.unmirror(key);
         return false;
@@ -1062,10 +1063,14 @@ export class ForestLife {
       const d = Math.hypot(a.x - x, a.z - z);
       if (d < bd) (bd = d), (best = a);
     }
+    let near = -1,
+      nd = 12;
     for (let i = 0; i < MAX_MIRRORS; i++) {
       const m = this.mirrors[i];
-      if (this.aims[i].key >= 0 && m.kind === kind && Math.hypot(m.x - x, m.z - z) < 12) this.unmirror(this.aims[i].key);
+      const d = Math.hypot(m.x - x, m.z - z);
+      if (this.aims[i].key >= 0 && m.kind === kind && d < nd) (nd = d), (near = i);
     }
+    if (near >= 0) this.unmirror(this.aims[near].key);
     if (!best && this.cam.distanceTo(_V.set(x, this.world.heightAt(x, z), z)) < DRAW_ANIMAL) {
       best = this.newAnimal(kind, x, z, "dead");
       if (best) best.st = 0;

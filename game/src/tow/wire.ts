@@ -11,3 +11,5 @@ export const towerOf = (v: number): number => {
   if (d >= 0) return d;
   return (v & SLED_TAG_MASK) === SLED_TAG && (v & 6) === 6 ? (v >> 8) & 0xfff : -1;
 };
+
+export const passengerHostOf = (v: number): number => ((v & SLED_TAG_MASK) === SLED_TAG && (v & 6) === 4 ? (v >> 8) & 0xfff : -1);

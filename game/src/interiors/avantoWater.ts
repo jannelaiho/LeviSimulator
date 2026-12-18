@@ -75,7 +75,7 @@ export class AvantoWater {
     const g = new THREE.CircleGeometry(1, 28);
     g.rotateX(-Math.PI / 2);
     const m = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uSplash: { value: SPLASH_S }, uLamp: { value: lamp } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uSplash: { value: -1 }, uLamp: { value: lamp } }]),
       vertexShader: WATER_V,
       fragmentShader: WATER_F,
       fog: true,
@@ -106,7 +106,10 @@ export class AvantoWater {
 
     const dg = new THREE.BufferGeometry();
     dg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(DROPS * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    this.drops = new THREE.Points(dg, new THREE.PointsMaterial({ map: mm.map, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false, color: "#e4f2fb" }));
+    this.drops = new THREE.Points(
+      dg,
+      new THREE.PointsMaterial({ map: mm.map, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false, color: "#e4f2fb" }),
+    );
     this.drops.frustumCulled = false;
     this.drops.visible = false;
     this.drops.name = "avanto-splash";
@@ -135,6 +138,7 @@ export class AvantoWater {
     (this.water.material as THREE.ShaderMaterial).uniforms.uSplash.value = this.splashT;
     if (this.splashT >= SPLASH_S) {
       this.drops.visible = false;
+      (this.water.material as THREE.ShaderMaterial).uniforms.uSplash.value = -1;
       return;
     }
     const pos = this.drops.geometry.getAttribute("position") as THREE.BufferAttribute;

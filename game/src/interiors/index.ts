@@ -1540,7 +1540,7 @@ export class InteriorSystem {
           z: 0,
           yaw: 0,
           look: r.look,
-          flags: 0,
+          flags: c.flags,
         };
         this.remotePoses.set(r.id, rp);
         this.scene.add(rp.tag);

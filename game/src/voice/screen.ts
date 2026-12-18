@@ -11,35 +11,25 @@
 import { SCREEN_FPS, SCREEN_KBPS, SCREEN_MAX_MS, SCREEN_MAX_W } from "./proto";
 import { SCREEN_SHARE_ENABLED } from "../flags";
 
-/** what the share needs of a voice link (Peer in index.ts) */
 export interface ShareLink {
   readonly id: number;
   readonly pc: RTCPeerConnection;
   connected: boolean;
-  /** the video transceiver, once the link has one */
   vtx: RTCRtpTransceiver | null;
-  /** we are sending our screen on this link */
   vsent: boolean;
-  /** times the other side did not take our picture (gives up at SHARE_TRIES) */
   vfail: number;
 }
 
 export interface ScreenHost {
   links(): Iterable<ShareLink>;
-  /** send a fresh offer on an existing link */
   renegotiate(id: number): void;
-  /** we stand in the meeting room */
   inMeet(): boolean;
-  /** that player's client can show a shared screen */
   canView(id: number): boolean;
-  /** that player stands in the meeting room */
   inRoomWith(id: number): boolean;
   nick(id: number): string;
   selfId(): number;
-  /** voice is on and linked, so a share has someone to reach */
   ready(): boolean;
   toast(text: string): void;
-  /** the sharing state changed: redraw the voice panel and badge */
   changed(): void;
 }
 
@@ -47,7 +37,6 @@ const SELF = -1;
 const SHARE_TRIES = 3;
 
 export class ScreenShare {
-  /** 0 nobody, SELF us, else the sharer's player id */
   from = 0;
   readonly video = document.createElement("video");
   private stream: MediaStream | null = null;
@@ -68,17 +57,14 @@ export class ScreenShare {
   get supported(): boolean {
     return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
   }
-  /** a share can be offered here: the flag is on, supported, voice on, standing in the meeting room (watching needs no flag) */
   get canStart(): boolean {
     return SCREEN_SHARE_ENABLED && this.supported && this.h.ready() && this.h.inMeet();
   }
-  /** players our screen reaches right now */
   get viewers(): number {
     let n = 0;
     if (this.from === SELF) for (const l of this.h.links()) if (l.vsent && l.connected && l.vtx?.currentDirection === "sendonly") n++;
     return n;
   }
-  /** the picture for the wall screen, or null when nothing is being shared (or it has not produced a frame yet) */
   frame(): HTMLVideoElement | null {
     return this.from !== 0 && this.video.readyState >= 2 ? this.video : null;
   }
@@ -86,7 +72,6 @@ export class ScreenShare {
     return this.from === SELF ? "You" : this.from > 0 ? this.h.nick(this.from) : "";
   }
 
-  /** the caption for whoever presents: "You are presenting", "Mika is presenting" */
   presenting(): string {
     return `${this.who()} ${this.from === SELF ? "are" : "is"} presenting`;
   }
@@ -106,7 +91,6 @@ export class ScreenShare {
         ...(ctl ? { controller: ctl } : {}),
       } as DisplayMediaStreamOptions);
     } catch (e) {
-      // closing the picker is the player's choice; anything else (a system permission, a policy) they should hear about
       const n = (e as DOMException)?.name;
       if (n !== "AbortError" && n !== "NotAllowedError") this.h.toast("Could not share your screen: the browser or system blocked screen capture.");
       return;
@@ -116,7 +100,6 @@ export class ScreenShare {
       for (const t of s.getTracks()) t.stop();
       return;
     }
-    // "text" keeps slides and code crisp at the cost of motion; the stream is a few frames a second anyway
     track.contentHint = "text";
     track.addEventListener("ended", () => this.stop());
     this.stream = s;
@@ -132,7 +115,6 @@ export class ScreenShare {
     this.h.changed();
   }
 
-  /** the voice links are gone (voice off, trip over, tab hidden): end whatever we share or watch */
   reset(): void {
     this.stop();
     if (this.from > 0) this.clear();
@@ -149,10 +131,8 @@ export class ScreenShare {
     this.h.changed();
   }
 
-  /** a video track arrived on a link */
   onTrack(l: ShareLink, tx: RTCRtpTransceiver): void {
     if (this.from === SELF) {
-      // two players started together: the lower id keeps the wall
       if (this.h.selfId() < l.id) return;
       this.stop();
       this.h.toast(`${this.h.nick(l.id)} started presenting first.`);
@@ -169,8 +149,6 @@ export class ScreenShare {
   afterAnswer(l: ShareLink, rival = false): void {
     const dir = l.vtx?.currentDirection;
     if (this.from === SELF && (rival || (l.vsent && dir === "recvonly"))) {
-      // the other side is presenting too (its offer sent video; on a line that carried a share before, no track
-      // event says so). The lower id keeps the wall, as in onTrack.
       if (this.h.selfId() > l.id) {
         this.stop();
         this.h.toast(`${this.h.nick(l.id)} started presenting first.`);
@@ -185,14 +163,10 @@ export class ScreenShare {
       if (dir === "sendonly" || dir === "sendrecv") {
         l.vfail = 0;
         this.capRate(l);
-        // the panel counts who sees the share
         return this.h.changed();
       }
-      // an earlier negotiation finishing before ours is not a refusal
       if (!dir) return;
-      // the other side did not take the picture: try again a couple of times, then say so
       l.vsent = false;
-      // recvonly, so a later presenter on this line is not read as a rival
       if (l.vtx) l.vtx.direction = "recvonly";
       if (++l.vfail === SHARE_TRIES) this.h.toast(`${this.h.nick(l.id)} could not receive your screen.`);
       return;
@@ -210,7 +184,6 @@ export class ScreenShare {
     if (this.from === id) this.clear();
   }
 
-  /** about once a second: carry the share to links that joined or left the room, drop it when we leave */
   tick(now: number): void {
     if (now < this.checkT) return;
     this.checkT = now + 1000;
@@ -231,12 +204,10 @@ export class ScreenShare {
     this.h.changed();
   }
 
-  /** carry the share to a link now (a link just connected) */
   syncNow(): void {
     if (this.from === SELF) this.sync();
   }
 
-  /** the other side cannot take our offer (it is over the signalling size cap): stop trying on this link */
   giveUp(l: ShareLink): void {
     l.vfail = SHARE_TRIES;
     l.vsent = false;

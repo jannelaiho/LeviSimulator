@@ -1,4 +1,3 @@
-/** A building that has a door: its centre and its door point, in world metres. */
 interface Doored {
   x: number;
   z: number;
@@ -21,6 +20,5 @@ export function spawnYaw(venues: readonly Doored[], spawn: { x: number; z: numbe
     }
   }
   if (!best) return 0;
-  // forward is (-sin yaw, -cos yaw): point it from the door back into the building
   return Math.atan2(best.door[0] - best.x, best.door[1] - best.z);
 }

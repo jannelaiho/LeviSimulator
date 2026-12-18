@@ -28,7 +28,6 @@ const BRAKE_MUL = 2.2;
 export interface CarTraits {
   drive: 0 | 1 | 2;
   clr: number;
-  /** driver assist 0..1 (traction control + yaw control) */
   assist: number;
   front: number;
   plough: number;
@@ -124,7 +123,6 @@ export function onLakeIce(w: SimWorld, x: number, z: number): boolean {
 export const CAR_IN = {
   steer: 0,
   surface: "road" as CarSurface,
-  /** 0..1 powder depth (0 = ploughed / packed / ice) */
   depth: 0,
   uphill: 0,
   extraResist: 0,

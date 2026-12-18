@@ -95,11 +95,9 @@ export class CallManager {
   st: St = "idle";
   peer = 0;
   nick = "";
-  /** live: everyone else in the call (peer is one of them) */
   private members = new Set<number>();
   private adding = false;
   private nicks = new Map<number, string>();
-  /** the Add picker lives apart from the call text so the clock's redraw cannot reset its scroll or eat a tap */
   private pickEl: HTMLDivElement;
   private pickHtml = "";
   private note = "";
@@ -111,7 +109,6 @@ export class CallManager {
   private tone: number | null = null;
   private timer = 0;
   private listHtml = "";
-  /** the call screen's text and buttons (the video canvas beside it is kept, not redrawn with the text) */
   private info: HTMLDivElement;
   private vid: HTMLCanvasElement | null = null;
   private pip: HTMLDivElement | null = null;
@@ -188,12 +185,10 @@ export class CallManager {
     setInterval(() => this.tick(), 500);
   }
 
-  /** pictures drawn on this call so far (for the tests) */
   get videoFrames(): number {
     return this.video?.frames ?? 0;
   }
 
-  /** calls show the other player's picture (voice/video.ts) */
   get hasVideo(): boolean {
     return !!this.video;
   }
@@ -202,12 +197,10 @@ export class CallManager {
     return this.st === "live" ? this.peer : 0;
   }
 
-  /** every other player in the live call (empty when there is none) */
   get livePeers(): ReadonlySet<number> {
     return this.st === "live" ? this.members : NONE;
   }
 
-  /** Ask a player in the room to join the live call. */
   invite(id: number): void {
     this.adding = false;
     if (this.st !== "live" || this.members.has(id) || this.members.size + 1 >= CALL_MAX || this.v.isMuted(id)) return this.render();
@@ -346,7 +339,6 @@ export class CallManager {
     }
   }
 
-  /** a player left the live call (hung up, left the room, turned voice off): the call goes on while anyone is left */
   private leave(id: number): void {
     if (!this.members.delete(id)) return;
     const nick = this.nicks.get(id) ?? "Someone";
@@ -412,7 +404,6 @@ export class CallManager {
     this.render();
   }
 
-  /** The call has connected: put the phone away so both can keep moving; the call tile takes over. */
   private startVideo(first = true): void {
     const video = this.video;
     if (!video) return;
@@ -429,7 +420,6 @@ export class CallManager {
     this.pip?.classList.remove("show");
   }
 
-  /** Every frame, before the game draws: the picture for whichever call view is on screen. */
   frame(dt: number): void {
     const video = this.video,
       pip = this.pip;
@@ -519,7 +509,6 @@ export class CallManager {
     return rows || `<div class="note">Nobody else in this room.</div>`;
   }
 
-  /** WhatsSnow → Calls: everyone in the room, tap to call; Do not disturb */
   private fillList(box: HTMLElement): void {
     const v = this.v;
     let html = `<div class="ph-sec">Calls</div>`;

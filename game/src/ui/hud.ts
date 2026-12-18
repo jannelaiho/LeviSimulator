@@ -1,4 +1,3 @@
-/** Heads-up display: clock, stats, speed, piste, prompt, toast feed. */
 import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { promptHtml } from "./promptHtml";
@@ -112,7 +111,6 @@ export class Hud {
       this.heat.style.display = "";
       set("heat", heat, `Heat ${Math.round(heat)}${br?.policeComing ? " · police on the way" : ""}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
-    // the wallet plate is always shown, and ringed for a few seconds when the amount changes
     const euros = Math.round(st.money);
     const nowM = performance.now();
     if (euros !== this.lastMoney) {
@@ -160,7 +158,6 @@ export class Hud {
         this.promptOff = 0;
       }
     }
-    // "click to grab the mouse": a few seconds, then it gets out of the way (keyboard-only works fine)
     const now = performance.now();
     if (!this.shownAt) this.shownAt = now;
     if (!showLockHint) this.lockSince = 0;
@@ -186,7 +183,6 @@ export class Hud {
     this.placedWheel = wheel;
     const touch = document.documentElement.classList.contains("touch");
     if (!touch) {
-      // bottom up: subtitles keep the base; the prompt keeps its slot (84 px) unless wrapped subtitles reach it; the
       const vis = (e: HTMLElement | null) => !!e && e.offsetParent !== null && getComputedStyle(e).display !== "none";
       const gapTo = (e: HTMLElement) => innerHeight - e.getBoundingClientRect().top;
       const subs = document.querySelector<HTMLElement>(".subs");
@@ -216,7 +212,6 @@ export class Hud {
     let left = "",
       right = "",
       pleft = "";
-    // off touch the handset can reach up over the wallet on short windows: the wallet steps left of it
     const wal = this.money.parentElement!;
     const wr = !touch && pr && pr.width && pr.top < wal.offsetTop + wal.offsetHeight ? `${Math.round(innerWidth - pr.left + 12)}px` : "";
     if (wal.style.right !== wr) wal.style.right = wr;

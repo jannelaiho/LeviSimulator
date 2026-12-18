@@ -122,7 +122,6 @@ function addHeat(s: SimState, n: number, reason = "theft"): void {
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 const TAXI_FADE_S = 2;
-/** the joining player's taxi gives up and drops them at the spot after this many seconds in all, or pressed against something for this long */
 const ARRIVE_MAX_S = 14;
 const ARRIVE_STUCK_S = 1.2;
 let LOS_W: SimWorld | null = null;
@@ -667,7 +666,6 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
 
   const onRoad = w.isOnRoad(v.x, v.z);
   const onPiste = !onRoad && !!w.pisteAt(v.x, v.z);
-  // car parks, driveways and verges are ploughed too: deep snow starts a few metres off the road
   v.offD = onRoad ? 0 : (v.offD ?? 0) + Math.hypot(v.vx, v.vz) * dt;
   if (!onRoad && v.offD > 3) {
     POS.x = v.x;
@@ -689,7 +687,6 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   const uphill = Math.max(0, (-(N.x * fx + N.z * fz) / Math.max(0.3, N.y)) * (vl < -0.2 ? -1 : 1));
 
   const wrecked = v.damage >= 100;
-  // friends on the tow rope (src/tow) weigh a snowmobile down
   const towed = v.kind === "snowmobile" ? towLoad.riders : 0;
   let maxV = wrecked ? 4 : sp.maxV * towSpeedScale(towed);
   const mu = sp.offroad === "tank" ? 1 : v.kind === "snowmobile" ? 0.55 : onRoad ? 0.36 : onPiste ? 0.26 : 0.18;
@@ -784,7 +781,6 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
     const ang = (steer * sp.steer) / (1 + Math.abs(vl) / 18);
     yawRate = (vl * Math.tan(ang)) / sp.wheelbase;
     if (handbrake) yawRate *= 1.5;
-    // a sled can't out-turn its skis: cap the turn at ~0.75 g sideways (it was 2 rad/s+ at any speed)
     if (v.kind === "snowmobile") {
       const cap = Math.min(1.5, 7.5 / Math.max(1, Math.abs(vl))) * (handbrake ? 1.4 : 1);
       yawRate = clamp(yawRate, -cap, cap);
@@ -1204,7 +1200,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       const sp = Math.hypot(p.vx, p.vy, p.vz) || 1;
       let k = 1;
       if (d.skis.kind === "race") k = 1 + (0.3 * dt) / sp;
-      else if (d.skis.kind === "kids") k = Math.exp(-0.35 * dt); // 90 cm of disappointment
+      else if (d.skis.kind === "kids") k = Math.exp(-0.35 * dt);
       p.vx *= k;
       p.vy *= k;
       p.vz *= k;
@@ -1235,7 +1231,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
 function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
   const d = driveOf(s);
   if (d.police) return;
-  if (d.trail.length < 16) return; // need a few seconds of driving
+  if (d.trail.length < 16) return;
   const n = d.trail.length / 2;
   let idx = -1;
   {
@@ -1360,7 +1356,6 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
     d.policeCd = 40;
     return;
   }
-  // it knows where you are only while it can see you (4 Hz: view range, cone, buildings in the way);
   c.losT = (c.losT ?? 0) - dt;
   if (wanted && c.losT <= 0) {
     c.losT = 0.25;
@@ -1375,7 +1370,6 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   let tx = p.x,
     tz = p.z;
   const n = sees ? d.trail.length / 2 : Math.min(d.trail.length / 2, (c.seenN ?? 0) + TRAIL_PEEK);
-  // within 3 m, and the van turns at a limited rate since the crash physics: a point missed by a few metres, e.g. after
   const pfx = -Math.sin(c.yaw),
     pfz = -Math.cos(c.yaw),
     reach = Math.max(3, Math.abs(c.speed) * 0.35);
@@ -1479,7 +1473,7 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
     }
   } else if (p.mode !== "drive") {
     const still = p.speed < 1.5 && (p.mode === "walk" || p.mode === "ski") && !s.blackout && !s.brawl?.putka;
-    c.footT = still && dist < 35 && (wanted ? sees : c.warned) ? (c.footT ?? 0) + dt : 0; // wanted: only if it sees you
+    c.footT = still && dist < 35 && (wanted ? sees : c.warned) ? (c.footT ?? 0) + dt : 0;
     if (c.footT > 1.2) {
       c.footT = 0;
       return beginStop(s, null);
@@ -1763,7 +1757,6 @@ export function taxiFee(s: SimState, fromX: number, fromZ: number, x: number, z:
   return Math.round(9 + km * 3.4 * 1.3 + (night ? 5 : 0));
 }
 
-/** The drop can still change: before boarding, or in the ride's first seconds before the fade jumps to it (stepTaxi). */
 export function taxiDropOpen(t: TaxiState): boolean {
   return t.phase === "coming" || t.phase === "waiting" || (t.phase === "riding" && t.t < TAXI_FADE_S);
 }
@@ -1923,7 +1916,6 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
           t.stuck = (t.stuck ?? 0) + dt;
         }
         if ((dist < 4.5 && t.speed < 0.6) || t.t > ARRIVE_MAX_S || (t.stuck ?? 0) > ARRIVE_STUCK_S) {
-          // a taxi that cannot get through (a parked car, a bank, a fence) puts you down at the spot instead of grinding on
           if (dist >= 4.5) {
             const at = freeSpot(w, t.dest.x, t.dest.z, 2.6, 0, 40) ?? [t.dest.x, t.dest.z];
             t.x = at[0];
@@ -2140,7 +2132,6 @@ export function propSnow(propId: number, kind: string): number {
   return 0.15 + 0.25 * h;
 }
 
-/** How badly the driver can't see, 0..1 (windscreen snow, or frost inside an enclosed cab). */
 export function visibilityLoss(v: VehicleState): number {
   const frost = VEHICLE_SPECS[v.kind].enclosed ? (v.frost ?? 0) : 0;
   return Math.min(1, Math.max(v.screen ?? 0, frost * 0.85));

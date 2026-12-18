@@ -1,4 +1,3 @@
-/** Wanted HUD: stars + pursuit state (top centre). Reads the sim's wanted state (src/sim/wanted.ts). */
 import type { SimState } from "../sim";
 import { policeSee, wantedOf, wantedStars } from "../sim/wanted";
 

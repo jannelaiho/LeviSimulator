@@ -1,4 +1,3 @@
-/** Chat log (bottom left, above the mode panel), chat input, and the online/ping status pill. All text via textContent. */
 import { CHAT_MAX } from "./protocol";
 
 const CSS = `
@@ -32,7 +31,6 @@ html.phone .net-chat.open{top:calc(106px / .66);bottom:auto;left:calc(18vw / .66
 .net-title input[type=checkbox]{accent-color:var(--sign);width:15px;height:15px;margin:0}
 `;
 
-// on-screen life of a line (ms from when it arrives here), lines shown at once, lines kept for the open log
 const CHAT_SHOW_MS = 20_000;
 const SYS_SHOW_MS = 8_000;
 const FADE_MS = 600;

@@ -119,7 +119,6 @@ export function selfFalls(speed: number, drunk: number): boolean {
   return Number.isFinite(speed) && speed >= selfFallSpeed(drunk);
 }
 
-/** A bump you stay up through: a wobble on skis, a stumbling step on foot. (ux, uz) is the way you are pushed. */
 export function staggerFromBump(s: SimState, ux: number, uz: number, speed: number): void {
   const p = s.player;
   if (p.mode === "ski") p.wobble = Math.max(p.wobble ?? 0, clamp(0.45 + speed * 0.035, 0.45, 0.95));
@@ -129,7 +128,6 @@ export function staggerFromBump(s: SimState, ux: number, uz: number, speed: numb
   }
 }
 
-/** Returns whether the player went down. */
 export function skiCrash(s: SimState, into: string, vx: number, vz: number, person: boolean): boolean {
   const p = s.player;
   const b = brawlState(s);
@@ -137,7 +135,6 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
   const line = person ? (into === "deer" ? pick(s, SKI_INTO_DEER) : pick(s, SKI_INTO_PERSON)) : (SKI_INTO_PROP[into] ?? "YARD SALE!");
   let fell = true;
   if (p.mode === "ski") {
-    // a person gives way, unlike a tree or a reindeer standing its ground
     fell = !person || into === "deer" || selfFalls(Math.hypot(p.vx, p.vz), s.stats.intox / 100);
     if (fell) crash(s, line);
     else staggerFromBump(s, vx, vz, Math.hypot(p.vx, p.vz));
@@ -165,7 +162,6 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
   return fell;
 }
 
-/** On foot a sprint (7.8 m/s) into a person only staggers you; a fall needs a real impact, such as a downhill run or ice. */
 const WALK_FALL_SPEED = 9.5;
 
 export function walkCollisionDownTime(speed: number): number {

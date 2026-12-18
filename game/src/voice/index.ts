@@ -61,14 +61,12 @@ export interface VoiceOptions {
   net: Net;
   getState: () => SimState;
   active: () => boolean;
-  /** outdoor door of an interior (world metres) */
   doorOf: (id: string) => { x: number; z: number } | null;
   camera: THREE.PerspectiveCamera;
   interiorTag: (id: number) => THREE.Sprite | null;
   profileId: () => string;
   phone?: () => PhoneLike | null;
   covered?: () => boolean;
-  /** draws the other player on a phone call (voice/video.ts); absent = voice-only calls */
   video?: CallVideo;
 }
 
@@ -77,7 +75,6 @@ interface Settings {
   off: boolean;
   mode: VoiceMode;
   deviceId: string;
-  /** open-mic noise gate threshold (RMS 0..1) */
   gate: number;
   meetOpen: boolean;
 }
@@ -106,7 +103,6 @@ class Peer implements ShareLink {
   vtx: RTCRtpTransceiver | null = null;
   vsent = false;
   vfail = 0;
-  /** a screen-share offer waits for the link to settle */
   redo = false;
   el: HTMLAudioElement | null = null;
   src: MediaStreamAudioSourceNode | null = null;
@@ -119,7 +115,6 @@ class Peer implements ShareLink {
   an: AnalyserNode | null = null;
   buf: Float32Array<ArrayBuffer> | null = null;
   speaking = 0;
-  /** level of their voice as we hear it this frame (RMS 0..1), 0 when it does not reach us */
   level = 0;
   connected = false;
   sentAt = performance.now();
@@ -242,7 +237,6 @@ export class VoiceSystem {
   }
 
   private caps(): number {
-    // every client can watch a share; only one with the flag on can start one
     return VOICE_CAP_SCREEN | (SCREEN_SHARE_ENABLED ? VOICE_CAP_SHARE : 0);
   }
 
@@ -281,7 +275,6 @@ export class VoiceSystem {
   get isTalker(): boolean {
     return !!this.mic && this.settings.mode !== "listen";
   }
-  /** links to nearby listeners are wanted: we speak, or we share a screen (a share needs links even without a mic) */
   private get wantsLinks(): boolean {
     return this.isTalker || this.share.sharing;
   }
@@ -319,7 +312,6 @@ export class VoiceSystem {
     }
     this.ui.refresh();
   }
-  /** everyone talking right now (~300 ms): remote ids, plus our own id while we transmit voice */
   speaking(): ReadonlySet<number> {
     const now = performance.now(),
       out = new Set<number>();
@@ -334,17 +326,14 @@ export class VoiceSystem {
     return !!p && now - p.speaking < 300;
   }
 
-  /** level of a player's voice as it reaches us this frame (RMS 0..1) */
   private levelOf(id: number): number {
     return this.fakeLevels.get(id) ?? this.peers.get(id)?.level ?? 0;
   }
-  /** Tests only: pretend a player's voice reaches us at this level (RMS 0..1), or null to go back to the real audio. */
   simulateLevel(id: number, rms: number | null): void {
     if (rms === null) this.fakeLevels.delete(id);
     else this.fakeLevels.set(id, rms);
   }
 
-  /** Tests only: pretend our own open microphone hears this level (RMS 0..1), or null to go back to the real one. */
   simulateMicLevel(rms: number | null): void {
     this.fakeMicLevel = rms;
   }
@@ -380,7 +369,6 @@ export class VoiceSystem {
     this.settings.off = false;
     this.save();
     if (mode === "open") this.tryTalk();
-    // announce now so a call accepted right after still finds us on the server's voice list
     this.tick(performance.now());
     this.ui.refresh();
   }
@@ -565,7 +553,6 @@ export class VoiceSystem {
     this.ui.cover(this.covered);
     const on = this.settings.on && this.status !== "off";
     if (!on) return this.share.reset();
-    // a wheel tap holds the mic open: let go of it when the trip ends or a menu or the phone covers the game
     if (this.touchTalk && (!this.o.active() || this.covered)) this.touchTalk = false;
     if (!this.o.active()) {
       this.share.reset();
@@ -601,7 +588,6 @@ export class VoiceSystem {
       }
     }
     this.talkingNow = talk;
-    // per connection: a live call partner hears the open mic (unless muted on the call); others only while talking
     const cps = this.calls.livePeers;
     this.callOpen = callHearsMic(!!this.mic, this.settings.mode, this.calls.muted, inMeet, this.meetMuted, this.openMuted);
     const callSend = cps.size > 0 && this.callOpen;
@@ -656,7 +642,6 @@ export class VoiceSystem {
       net.client.send(["a", 1, talker, this.caps()]);
     }
     for (const id of this.voiceOn) if (!net.remotes.map.has(id)) this.voiceOn.delete(id), this.screenCap.delete(id), this.talkers.delete(id);
-    // who to be connected to: voice-on players in range, only where one of us is a talker. Two listeners
     // never connect, so a room where nobody speaks uses no relay at all (and mints no credentials).
     const st = this.o.getState();
     const cands: VoiceCand[] = [];
@@ -665,7 +650,6 @@ export class VoiceSystem {
       cands.push({ id, d: this.dist(st, id).d });
     }
     // a group call's extra players come out of the proximity allowance, so a client never holds more than the
-    // relay budget reserved per credential (the limit plus one call partner)
     const cps = this.calls.livePeers;
     const near = pickPeers(
       cands.filter((c) => !cps.has(c.id)),
@@ -681,7 +665,7 @@ export class VoiceSystem {
     }
     if (this.iceWait && now - this.iceWait > 8000 && !this.ice) {
       this.iceWait = 0;
-      this.status = "unavailable"; // no answer: an old server
+      this.status = "unavailable";
       this.ui.refresh();
     }
     if (!this.ice) return;
@@ -751,7 +735,6 @@ export class VoiceSystem {
     if (!this.ice) return null;
     const p = new Peer(id, this.ice);
     this.peers.set(id, p);
-    // sendrecv unless "listen only": with no microphone yet the sender has no track and sends nothing;
     // before setRemoteDescription is never matched to the offer's m-line, so its sender would go nowhere
     if (!answerer) this.useTransceiver(p, p.pc.addTransceiver("audio", { direction: this.settings.mode !== "listen" ? "sendrecv" : "recvonly" }));
     p.pc.ontrack = (e) => {
@@ -820,7 +803,6 @@ export class VoiceSystem {
         p.buf = new Float32Array(new ArrayBuffer(512 * 4));
         p.src.connect(p.an);
         p.src.connect(p.lp).connect(p.gain).connect(p.pan).connect(audio.e.master);
-        // phone path (silent unless this is the call partner): 300-3400 Hz, light compression, centred
         const hp = ctx.createBiquadFilter(),
           lp2 = ctx.createBiquadFilter(),
           comp = ctx.createDynamicsCompressor();
@@ -885,7 +867,6 @@ export class VoiceSystem {
       if (p.closed) return;
       const sdp = this.localSdp(p);
       if (!sdp && again && p.vsent) {
-        // a video offer too big for the signalling cap: leave the voice link alone and give up on the picture
         if (p.pc.signalingState === "have-local-offer") await p.pc.setLocalDescription({ type: "rollback" });
         return this.share.giveUp(p);
       }
@@ -902,7 +883,6 @@ export class VoiceSystem {
     this.o.net.client.send(["d", id, kind, sdp, ...this.viaCall(id)]);
   }
 
-  /** signalling to the live call partner says so: the server then skips the range check for this pair */
   private viaCall(id: number): string[] {
     return id && this.calls.livePeers.has(id) ? ["c"] : [];
   }
@@ -998,7 +978,6 @@ export class VoiceSystem {
       }
       return;
     }
-    // an offer: only from a voice-on player we want right now (near, not muted, under the cap)
     if (this.isMuted(from) || !this.ice) return void this.o.net.client.send(["d", from, "b"]);
     if (!this.peers.has(from) && !this.calls.livePeers.has(from)) {
       const st = this.o.getState();

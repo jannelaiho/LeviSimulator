@@ -1,4 +1,3 @@
-// Dynamic tracks in the snow: footprints, ski grooves, butt-slide / fall trenches, carve spray and tyre /
 import * as THREE from "three";
 import { runIdle } from "../idle";
 import type { World } from "../types";
@@ -43,7 +42,6 @@ function rnd(seed: number): () => number {
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
-/** An empty atlas now; the tiles are drawn one at a time while the game idles (see idle.ts), then it is uploaded once. */
 function makeAtlas(): THREE.DataTexture {
   const W = TILE * COLS,
     H = TILE * ROWS;
@@ -354,7 +352,6 @@ interface Em {
   z: number;
   sx: number;
   sz: number;
-  /** metres since the last footprint */
   acc: number;
   side: number;
   along: number;
@@ -681,7 +678,6 @@ export class Tracks {
     const hardStop = braking && !e.skiBrake && speed > 7.5;
     e.skiBrake = braking;
     if (hardStop) {
-      // One short, broad scuff where the skier first plants the snowplough.
       this.push(x - fx * 0.45, z - fz * 0.45, fx, fz, 2.2, 1.25, T.Spray, steer < 0, 0.07 + deep * 0.06, 0.9, life * 0.45, 0, 0);
       e.sprayT = 12;
     } else if ((Math.abs(steer) > 0.6 || slip > 0.3) && speed > 7 && e.sprayT <= 0) {

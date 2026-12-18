@@ -1,6 +1,3 @@
-// Snow depth / softness queries from the same world-space masks the terrain shader uses (src/world/surface.ts):
-//   snowSoftness(x, z)  0..1 (1 = untouched deep powder, ~0.1 = ploughed road)  -> how deep tracks are pressed
-//   snowSinkAt(x, z)    metres a standing character visually sinks in (0 on roads / pistes, 0.12-0.25 in powder)
 // Indoors is the caller's business (interiors are separate scenes): don't call these for state.interior.
 import type * as THREE from "three";
 
@@ -42,7 +39,6 @@ export function initSnowDepth(ground: Ground): void {
   D = d && ground.uniforms.uDetailR ? { data: d.data, res: d.width, detailR: ground.uniforms.uDetailR } : null;
 }
 
-/** bilinear sample of channel c (of `stride` channels) in a square world-space mask, 0..1 */
 function bil(d: Uint8Array, res: number, stride: number, c: number, x: number, z: number, half: number, cellCentred: boolean): number {
   let gx = ((x + half) / (2 * half)) * (cellCentred ? res : res - 1) - (cellCentred ? 0.5 : 0);
   let gz = ((z + half) / (2 * half)) * (cellCentred ? res : res - 1) - (cellCentred ? 0.5 : 0);
@@ -65,7 +61,6 @@ const sstep = (a: number, b: number, v: number) => {
 };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** smooth value noise ~0..1 on a ~4 m grid (drift depth variation) */
 function vnoise(x: number, z: number): number {
   const gx = x / 4.3,
     gz = z / 4.3;
@@ -82,13 +77,11 @@ function vnoise(x: number, z: number): number {
   return mix(mix(h(ix, iz), h(ix + 1, iz), sx), mix(h(ix, iz + 1), h(ix + 1, iz + 1), sx), sz);
 }
 
-/** extra groomed surfaces not in the masks (the cross-country corridors): 0..1 coverage at x,z */
 let groomedAt: ((x: number, z: number) => number) | null = null;
 export function setGroomedHook(fn: ((x: number, z: number) => number) | null): void {
   groomedAt = fn;
 }
 
-/** 0..1: how soft / deep the snow is here (1 = untouched powder, 0.3 groomed piste, 0.1 ploughed road). */
 export function snowSoftness(x: number, z: number): number {
   const m = M;
   if (!m) return 0.5;
@@ -120,7 +113,6 @@ export function snowSinkAt(x: number, z: number): number {
   return sstep(0.45, 0.95, s) * (0.12 + 0.13 * vnoise(x, z));
 }
 
-/** repeat-wrapped bilinear sample of the detail noise's R channel at texture coords (u, v), 0..1 */
 function detailR(u: number, v: number): number {
   const d = D!,
     n = d.res;

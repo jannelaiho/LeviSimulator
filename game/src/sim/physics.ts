@@ -1,4 +1,3 @@
-/** Movement for each player mode. Pure functions over SimState; no three.js. */
 import { brawlState } from "./brawlState";
 import { crash } from "./crashState";
 export { crash };
@@ -32,7 +31,6 @@ function launchJump(p: SimState["player"], st: SimState["stats"], drunk: number,
   st.energy = clamp(st.energy - 0.3, 0, 100);
 }
 export const MAX_SKI_SPEED = 30;
-// Air drag per (m/s)² on skis, low enough that a tuck down a red run tops out near 90 km/h.
 const SKI_DRAG = 0.005;
 const SKI_DRAG_TUCK = 0.0036;
 
@@ -60,7 +58,6 @@ function angleDiff(a: number, b: number): number {
   return d;
 }
 
-/** Refresh surface info (piste / road). The adapter caches these, so calling per tick is cheap. */
 function sampleSurface(s: SimState, w: SimWorld): void {
   const p = s.player;
   p.pisteId = w.pisteAt(p.x, p.z)?.id ?? null;
@@ -111,7 +108,6 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     speed *= 1 - 0.35 * (st.hangover / 100);
     if (!p.onRoad) speed *= 0.8;
     if (p.wade) speed *= wadeMul(p.wade * 0.45);
-    // Steep uphill is slow: rise per metre along walking direction
     const rise = -(N.x * dx + N.z * dz) / Math.max(N.y, 0.2);
     if (rise > 0.3) speed *= clamp(1 - (rise - 0.3) * 1.6, 0.12, 1);
     // steep downhill: careful steps (bit slower), unless you're sprinting it
@@ -419,7 +415,6 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   let h = w.heightAt(nx, nz) + bankK;
   if (p.perch) h = climbGround(s, w, h, dt);
   if (p.grounded) {
-    // Worth having (apex ≳ 12 cm, ~0.3 s of air). Smaller crests the knees soak up.
     if (skiCrestLaunch(ny, h, v, dt)) {
       w.normalAt(nx, nz, N);
       p.vy += skiCrestPop(v, N.y);
@@ -533,7 +528,6 @@ export function stepLift(s: SimState, w: SimWorld, dt: number): void {
   p.liftS += spd * dt;
   const pts = path.points;
   if (p.liftS >= path.total) {
-    // Drop-off at the top, a few metres beyond the station
     const a = pts[pts.length - 2];
     const b = pts[pts.length - 1];
     const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;

@@ -11,7 +11,6 @@ export interface BarGameCommand {
   game: "darts" | "arm";
   outcome: "win" | "lose" | "quit" | "practice";
   bet: number;
-  /** darts: points scored (practice) / darts thrown; arm: seconds wrestled */
   n?: number;
   badly?: boolean;
   vs?: string;

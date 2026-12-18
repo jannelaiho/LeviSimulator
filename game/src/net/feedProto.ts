@@ -35,7 +35,7 @@ export const FEED_KEY_RE = /^[a-z0-9]{24,48}$/;
 
 export interface FeedPost {
   id: number;
-  /** server ms */
+  // server ms
   ts: number;
   nick: string;
   col: number;
@@ -47,26 +47,22 @@ export interface FeedPost {
   liked: boolean;
   mine: boolean;
   tags?: string[];
-  /** comments the post has; old servers send none, read as 0 */
   comments?: number;
 }
 
 export const FEED_COMMENT_MAX = 120;
-/** a post takes no more comments after this many; keeps one post's thread readable on a phone */
 export const FEED_COMMENTS_PER_POST = 100;
-/** the newest this-many comments are listed under a post */
 export const FEED_COMMENT_PAGE = 50;
 export const FEED_COMMENT_GAP_MS = 4_000;
 export const FEED_COMMENTS_PER_HOUR = 60;
 
 export interface FeedComment {
   id: number;
-  /** server ms */
+  // server ms
   ts: number;
   nick: string;
   col: number;
   text: string;
-  /** I wrote it */
   mine: boolean;
 }
 
@@ -81,9 +77,7 @@ export function cleanComment(raw: unknown): string {
 export type FeedPush = ["p", number, string] | ["p", number, string, string[], 0 | 1] | ["l", number, string, number] | ["c", number, string, number];
 
 export const FEED_TAG_MAX = 3;
-/** an author's post this soon after their previous one rings no banner for anybody (ms) */
 export const FEED_NOTIFY_GAP_MS = 3 * 60_000;
-/** an author tags the same nick with a notification at most once this often (ms); the tag still shows on the post */
 export const FEED_TAG_GAP_MS = 10 * 60_000;
 export const FEED_NOTIFY_PER_NET = 2;
 
@@ -96,7 +90,6 @@ export function postQuiet(byKey: readonly number[], byNick: readonly number[], b
   return recent(byKey) > 0 || recent(byNick) > 0 || recent(byNet) >= FEED_NOTIFY_PER_NET;
 }
 
-/** A tag tells its nick unless one of the author's keys / nicks did within FEED_TAG_GAP_MS, or the network did FEED_NOTIFY_PER_NET times. */
 export function tagTells(byAuthor: readonly number[], byNet: readonly number[], now: number): boolean {
   const recent = (ts: readonly number[]) => ts.filter((t) => now - t < FEED_TAG_GAP_MS).length;
   return recent(byAuthor) === 0 && recent(byNet) < FEED_NOTIFY_PER_NET;

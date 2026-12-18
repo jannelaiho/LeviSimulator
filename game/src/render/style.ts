@@ -1,9 +1,7 @@
-// Stylised render layer, the "key art" look on top of the base pipeline (render/index.ts):
 // so the "Stylised lighting" toggle is one write per frame and never recompiles anything.
 import * as THREE from "three";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
-/** x: toon ramp amount 0..1, y: rim amount, zw: unused */
 export const STYLE_L = new Float32Array([0, 0, 0, 0]);
 export const STYLE_RIM = new Float32Array([0.45, 0.6, 1.0, 0]);
 

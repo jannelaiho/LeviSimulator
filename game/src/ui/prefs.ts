@@ -14,7 +14,6 @@ export interface Prefs {
   holdToggle: boolean;
   spawnNear: boolean;
   spawnWho: string;
-  /** story cutscenes play when talking to a quest giver; off skips them (Locals replay still works) */
   cutscenes: boolean;
 }
 

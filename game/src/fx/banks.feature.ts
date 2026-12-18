@@ -7,9 +7,7 @@ import { bankSupport } from "../sim/snowBank";
 import { BankFx } from "./bankFx";
 import { snowSinkAt } from "./snowDepth";
 
-/** above this height over the ground (metres) a character is not standing in the snow */
 const AIRBORNE_M = 0.3;
-/** bank support (metres) below which the plain powder sink applies */
 const BANK_MIN_M = 0.02;
 
 export default defineFeature("banks", {

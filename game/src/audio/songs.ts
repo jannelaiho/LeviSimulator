@@ -55,7 +55,6 @@ export interface Song {
   bpm: number;
   key: number;
   minor: boolean;
-  /** seconds per bar */
   barLen: number;
   bars: number;
   dur: number;
@@ -110,12 +109,10 @@ interface Genre {
   chords: InstId[];
   basses: InstId[];
   pads?: InstId[];
-  /** melody: note density verse / chorus (0..1), register */
   dens: [number, number];
   reg: number;
   trim: number;
   gap: number;
-  /** song length range (s) */
   len?: [number, number];
   bar(b: Bar): void;
 }
@@ -1187,7 +1184,6 @@ function arrange(g: Genre, r: () => number, bars: number, live: boolean): Sectio
 
 export interface SongOpts {
   live?: boolean;
-  /** exact target length in seconds (live gigs fit the band's schedule) */
   target?: number;
 }
 
@@ -1417,12 +1413,10 @@ export class SongPlayer {
     return !!this.song && !this.ended;
   }
 
-  /** Song position in seconds (or -1). */
   pos(now = this.ctx.currentTime): number {
     return this.song ? now - this.t0 : -1;
   }
 
-  /** 0..1 pulse on kicks (disco lights). */
   beat(now = this.ctx.currentTime): number {
     let best = 0;
     for (const k of this.kicks) {

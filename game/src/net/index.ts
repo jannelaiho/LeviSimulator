@@ -76,7 +76,6 @@ export interface NetOptions {
 
 const SEND_MS = 100;
 const KEEPALIVE_MS = 20_000;
-/** a drop shorter than this reconnects without a toast */
 const OFFLINE_TOAST_MS = 6_000;
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 const _hsl = { h: 0, s: 0, l: 0 };
@@ -94,9 +93,7 @@ export class Net {
   /** true = joined but don't send our state yet (the "near players" start is still placing us) */
   holdSend = false;
   private started = false;
-  /** a player back on the title watches the webcams on their own connection: their state is not sent meanwhile */
   private watchHeld = false;
-  /** the room a watch just left: a trip's welcome into it replays only the chat the watcher has not shown */
   private chatSeenRoom = "";
   private sendT = 0;
   private lastSent = "";
@@ -105,11 +102,8 @@ export class Net {
   private localChatPos = new THREE.Vector3();
   private pendingRemoteChat: { id: number; remote: RemotePlayer; nick: string; text: string }[] = [];
   private everOnline = false;
-  /** the room of the last welcome: a welcome back into it after a drop keeps the others drawn */
   private welcomeRoom = "";
-  /** the last welcome resumed our earlier place in the room (same id) rather than joining afresh */
   resumed = false;
-  /** newest chat line time seen (server ms), so a welcome after a drop replays only what we missed */
   private lastChatAt = 0;
   private offlineT = 0;
   private forgetT = 0;
@@ -128,7 +122,6 @@ export class Net {
   sledBits?: () => number;
   /** holding a snowmobile's tow rope: WireState.vcol code in mode "ski" (src/tow/wire.ts, TOW_TAG 0x400000), 0 = none */
   towBits?: () => number;
-  /** the driver whose tow rope a sled rider holds, or -1 (src/tow); the sled code carries it */
   towDriver?: () => number;
   /** bus passenger / torch / sparkler / lying in the snow: JOIN_TAG 0x100000 code (src/bus/wire.ts), only when no other vcol code is set; 0 = none */
   joinBits?: () => number;
@@ -139,14 +132,12 @@ export class Net {
   pow?: (text: string, x: number, y: number, z: number, big: boolean) => void;
   private hitToastT = 0;
   chatHook?: (id: number, nick: string, text: string, self: boolean) => boolean;
-  /** "Meet here" ping from any player incl. ourselves (src/events draws the beacon). x/z in metres. */
   onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
   onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
   onFeed?: (m: unknown[]) => void;
   onScores?: (m: unknown[]) => void;
   private passengers = new Map<number, string>();
 
-  /** set (ms timestamp) on the first welcome when others are online; main.ts consumes it */
   arrivePending = 0;
 
   constructor(private o: NetOptions) {
@@ -157,7 +148,7 @@ export class Net {
     this.chat.onSubmit = (t) => this.submit(t);
     this.chat.onClose = () => {
       o.controls.enabled = true;
-      if (!this.watching) o.controls.lock(); // the webcams keep the mouse free
+      if (!this.watching) o.controls.lock();
     };
     this.client = new NetClient(
       {
@@ -173,7 +164,6 @@ export class Net {
           clearTimeout(this.forgetT);
           if (!back) this.remotes.clear();
           if (typeof w.t === "number") this.remotes.clock(w.t);
-          // back in the same room after a drop: keep everyone still here where they stand (no blink), drop the rest
           const here = new Set<number>();
           for (const p of w.players) {
             here.add(p.id);
@@ -194,7 +184,6 @@ export class Net {
             if (v) this.onParked?.(0, v);
           }
           if (!this.everOnline && w.players.length) this.arrivePending = performance.now();
-          // after a drop, show only what was said while we were away
           for (const [nick, text, at] of w.chat)
             if (!seen || (typeof at === "number" && at > this.lastChatAt)) this.chat.line("chat", text, nick, undefined, at ?? null);
           for (const [, , at] of w.chat) if (typeof at === "number") this.lastChatAt = Math.max(this.lastChatAt, at);
@@ -216,7 +205,6 @@ export class Net {
           if (at !== undefined) this.lastChatAt = Math.max(this.lastChatAt, at);
           const r = this.remotes.map.get(id);
           this.chat.line("chat", text, nick, r ? nickColor(r.look.jacket.getHex()) : id === this.selfId ? nickColor(this.id.look[0]) : undefined, at ?? null);
-          // a watcher's own line: nobody stands anywhere to say it
           if (this.client.watch && id === this.selfId) return;
           if (this.chatHook?.(id, nick, text, id === this.selfId)) return;
           if (id === this.selfId && o.avatar) {
@@ -268,7 +256,6 @@ export class Net {
         inviteAnswer: (id, nick, ok) => this.onInviteAnswer?.(id, nick, ok),
         inviteWithdrawn: (id, act) => this.onInviteWithdrawn?.(id, act),
         status: (s, why) => this.onStatus(s, why),
-        // a watcher is nobody: quest parties, map pings and feed news are for players
         viewers: (counts) => {
           this.viewers = counts;
         },
@@ -288,36 +275,29 @@ export class Net {
     if (this.id.online) this.client.start(new URLSearchParams(location.search).get("room") ?? undefined);
   }
 
-  /** (watchers) viewers per camera id, as the room last said */
   viewers: Record<string, number> = {};
   private watchCam = "";
 
-  /** (watchers) tell the room which camera we watch; said again after every reconnect */
   sendCam(id: string): void {
     this.watchCam = id;
     if (this.client.watch && this.client.isOnline) this.client.send(["v", id]);
   }
 
-  /** a watcher can chat once the server relays it; a player who quit to the title still chats as a player */
   get canChat(): boolean {
     return this.client.isOnline && (!this.client.watch || !!(this.serverFx & FX_WATCH_CHAT));
   }
 
-  /** open the chat input while watching the webcams (a player opens it from onKey) */
   openChat(): void {
     if (!this.watching || !this.canChat || this.chat.isOpen) return;
     this.o.controls.enabled = false;
     this.chat.open("");
   }
 
-  /** connected only to watch (src/webcams): the others are drawn, and the room shows nobody for us */
   get watching(): boolean {
     return (this.client.watch && !this.started) || this.watchHeld;
   }
 
-  /** watch the room from the title screen without joining it, or stop; a trip's start() ends a watch first */
   watch(on: boolean): void {
-    // quit to the title but still in the room: stay connected and stand still where the trip ended
     if (this.started) {
       this.watchHeld = on;
       return;
@@ -335,7 +315,6 @@ export class Net {
     this.viewers = {};
     this.watchCam = "";
     if (this.chat.isOpen) this.chat.close(false);
-    // the trip that may follow arrives afresh: its welcome offers the taxi to the others again
     this.everOnline = false;
     this.arrivePending = 0;
   }
@@ -392,10 +371,7 @@ export class Net {
           kind: "info",
         });
       };
-      // a short drop usually resumes before anyone notices: the others stay where they stood, and the room keeps
-      // our place for as long, so only a drop that lasts is worth a toast and an empty village
       if (why === "stopped") {
-        // the player turned online play off: nothing was lost, and turning it back on is a fresh arrival
         clearTimeout(this.offlineT);
         clearTimeout(this.forgetT);
         this.forgetT = 0;
@@ -503,7 +479,6 @@ export class Net {
     return best;
   }
 
-  /** Our swept limb touched remote player `id` (src/player/brawl.ts decided): tell the server (it checks range). */
   strikeId(id: number, kind: (typeof SWING_KINDS)[number], weapon = 0): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(weapon && kind !== "shove" ? ["x", id, SWING_KINDS.indexOf(kind), ...xw(weapon)] : ["x", id, SWING_KINDS.indexOf(kind)]);
@@ -543,13 +518,11 @@ export class Net {
     return best;
   }
 
-  /** Another player fired a gun (weapon index; their position; aim yaw / pitch in radians). */
   onShot?: (id: number, weapon: number, ax: number, az: number, yaw: number, pitch: number) => void;
   sendShot(weapon: number, yaw: number, pitch: number): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["b", weapon, Math.round(yaw * 1000), Math.round(pitch * 1000)]);
   }
-  /** Our shot hit remote player `id` (the server checks range; the victim is knocked down). */
   shotHit(id: number, weapon: number): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["x", id, HIT_SHOT, ...xw(weapon)]);
@@ -578,7 +551,6 @@ export class Net {
     if (this.client.isOnline) this.client.send(["g", robber, Math.max(0, Math.round(euros))]);
   }
 
-  /** Broadcast a "meet here" ping (metres). False when offline. Server rate-limits to 1 per 20 s. */
   sendQuest(op: string, qid: string, data: (number | string)[]): boolean {
     if (!this.client.isOnline) return false;
     const t = performance.now();
@@ -598,10 +570,8 @@ export class Net {
     return this.client.send(["k", ...p]);
   }
 
-  /** another player invited us (inv.x/z in cm) */
   onInvite?: (id: number, nick: string, inv: WireInvite) => void;
   onInviteAnswer?: (id: number, nick: string, ok: boolean) => void;
-  /** invite player `to` (0 = everyone) to `act` at x/z (metres). False when offline. Server rate-limits. */
   sendInvite(to: number, act: string, x: number, z: number, interior: string, label: string, need: number): boolean {
     if (!this.client.isOnline) return false;
     const it = interior.slice(0, 40).replace(/[^\w:.-]/g, "_");
@@ -669,7 +639,6 @@ export class Net {
     return r?.visible ? r.car : null;
   }
 
-  /** Remote drivers whose car is within `range` m of (x, z), with the seats already taken. */
   rideOffers(x: number, z: number, range: number): RideOffer[] {
     const out: RideOffer[] = [];
     if (!this.client.isOnline) return out;
@@ -866,7 +835,6 @@ export class Net {
         }
       }
     }
-    // a player who quit to the title from indoors still has an indoor state: the webcams look outside
     const localHidden = (s.player.mode === "inside" || !!s.interior) && !this.watching;
     this.remotes.update(dt, time, camera, hourOfDay(s), localHidden);
     this.flushRemoteChat();
@@ -961,7 +929,6 @@ export class Net {
     box.append(nickLab, nickIn, dice, outfit, sw, lab);
     slot.append(box);
 
-    // Don't let clicks / keys reach the title screen or the game controls.
     for (const ev of ["click", "mousedown", "pointerdown", "keydown"]) box.addEventListener(ev, (e) => e.stopPropagation());
     nickIn.addEventListener("input", () => {
       const n = cleanNick(nickIn.value);

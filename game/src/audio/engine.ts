@@ -99,7 +99,6 @@ export class Engine {
   private voices: number[] = [];
   maxVoices = 24;
   settings: AudioSettings;
-  /** 0..1 scene ducking (intro, blackout) on top of the master volume */
   private duck = 1;
   private masterS: Smooth;
   private busS: Smooth[];
@@ -190,7 +189,6 @@ export class Engine {
     this.setDuck(this.duck);
   }
 
-  /** Scene-level duck 0..1 (multiplies master volume). */
   setDuck(v: number, tc = 0.25): void {
     this.duck = v;
     const s = this.settings;
@@ -219,7 +217,6 @@ export class Engine {
     }, 3000);
   }
 
-  /** Reserve n transient sources for `dur` seconds. False = over the cap (skip the sound). */
   claim(n: number, dur: number): boolean {
     const now = this.ctx.currentTime;
     const v = this.voices;

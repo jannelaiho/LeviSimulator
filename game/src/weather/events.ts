@@ -64,7 +64,6 @@ function raw(day: number, season: SeasonId | null): WxEvent | null {
   return null;
 }
 
-/** The event of world day `day` (null when the day is ordinary). Never two event days in a row. */
 export function eventOfDay(day: number, season: SeasonId | null): WxEvent | null {
   if (raw(day - 1, season)) return null;
   return raw(day, season);

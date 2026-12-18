@@ -38,17 +38,14 @@ import { mountPlaySettings } from "./settings";
 import { mountTouch } from "./touch";
 import { replayIntro, startTrip } from "./trip";
 
-/** Writes the current trip to the active save slot; does nothing before the trip has started. */
 export const saveGame = (g: Game): void => {
   if (g.run.playing) g.profiles.save(g.run.state, serialize(g.run.state));
 };
 
-/** Renderer, world, the HUD shell, the player's body, the feature host and the save hooks. */
 export async function bootCore(g: Game): Promise<void> {
   const app = document.getElementById("app")!;
   installStaticGroups();
-  // Mobile WebKit is sensitive to GPU memory/bandwidth spikes when gameplay starts.
-  // Avoid the multisampled main framebuffer and render at native resolution on touch devices.
+  // Mobile WebKit is sensitive to GPU memory spikes at game start: no multisampling, pixel ratio 1 on touch.
   const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH });
   renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1 : 1.5));
   renderer.debug.checkShaderErrors = import.meta.env.DEV || location.search.includes("shadercheck");
@@ -162,7 +159,6 @@ export async function bootCore(g: Game): Promise<void> {
   watchContextLoss(renderer.domElement, () => saveGame(g));
 }
 
-/** The title screen, the network, the clock, profiles and the drive's network hook. */
 export function bootSystems(g: Game): void {
   const { f, world, hud, scene, host, commands, npcs, controls, avatar, drive, map } = g;
   g.run.guideFirst = null;
@@ -200,7 +196,6 @@ export function bootSystems(g: Game): void {
   host.provide("maps", { big: map });
 }
 
-/** Settings, the map and phone, touch controls and the way back to the title. */
 export function bootUi(g: Game): void {
   const { world, npcs, hud, net, commands, choice, map, help, controls, renderer, host, drive, rig, avatar, police } = g;
   mountPlaySettings(g);

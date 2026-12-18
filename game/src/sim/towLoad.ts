@@ -4,7 +4,6 @@
  */
 export const towLoad = { riders: 0 };
 
-/** each towed rider takes this much off the snowmobile's top speed and acceleration */
 const SPEED_LOSS = 0.08;
 const ACCEL_LOSS = 0.2;
 

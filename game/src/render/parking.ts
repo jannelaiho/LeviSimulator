@@ -1,16 +1,8 @@
-// three.js walks every child of the scene three times a frame (world matrices, shadow casters, the draw list), and
-// a hidden child still costs a visit each time. The world's chunk sets hide most of their thousands of chunks at
-// any moment (far trees, props and yards), so at the village square two thirds of the ~8,500 objects were visits
-// that drew nothing. A ParkingGroup keeps its hidden children out of `children`, where those walks cannot see them,
-// and puts them back when shown. traverse() and the getObjectBy* lookups still reach them, so code that searches
-// the world (shadow flags, the phone distance cull, tests reading chunk geometry) finds them as before.
 import * as THREE from "three";
 
 export class ParkingGroup extends THREE.Group {
-  /** hidden children: their `parent` is still this group, but they are not in `children` */
   readonly parked: THREE.Object3D[] = [];
 
-  /** Shows or hides a child. Only children hidden through here are parked; plain `visible` writes still work. */
   show(o: THREE.Object3D, on: boolean): void {
     const ud = o.userData;
     if (on) {
@@ -19,7 +11,6 @@ export class ParkingGroup extends THREE.Group {
       ud.parked = false;
       swapRemove(this.parked, o);
       this.children.push(o);
-      // its world matrix was not kept up to date while it was away
       o.matrixWorldNeedsUpdate = true;
       return;
     }
@@ -33,7 +24,6 @@ export class ParkingGroup extends THREE.Group {
   override remove(...objects: THREE.Object3D[]): this {
     for (const o of objects)
       if (o.userData.parked && o.parent === this) {
-        // put it back first so three's remove() clears its parent and sends the usual events
         o.userData.parked = false;
         swapRemove(this.parked, o);
         this.children.push(o);
@@ -72,7 +62,6 @@ export class ParkingGroup extends THREE.Group {
   }
 }
 
-/** Shows or hides an object, parking it when its parent is a ParkingGroup. */
 export function setShown(o: THREE.Object3D, on: boolean): void {
   const p = o.parent;
   if (p instanceof ParkingGroup) p.show(o, on);

@@ -79,7 +79,6 @@ function voice(
   } else e.env(g.gain, t, peak, dur * 0.25, dur * 0.75);
 }
 
-// (audio polish) o.speed: a slow step rolls heel-to-toe over ~120 ms and crunches longer; a running step is a
 def("step", 8, 0.35, (e, t, out, g, p, v, o) => {
   const run = Math.min(1, Math.max(0, ((o.speed ?? 1.6) - 1.5) / 4));
   if (v === 4) {

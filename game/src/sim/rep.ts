@@ -7,7 +7,6 @@
 import type { SimState } from "./types";
 
 export interface RepMark {
-  /** strikes when last written (before fading) */
   n: number;
   /** game minute of the last strike */
   t: number;
@@ -16,13 +15,12 @@ export interface RepMark {
 export interface RepState {
   venues: Record<string, RepMark>;
   police?: RepMark;
-  /** the arrests of a save from before this existed have been turned into marks */
+  // saves from before this field existed have their arrests turned into marks
   adopted?: boolean;
 }
 
 export const VENUE_FADE_MIN = 1440;
 export const POLICE_FADE_MIN = 2880;
-/** minutes thrown out of a venue by strikes already on the record (0, 1, 2, 3+): the first matches the old flat hour */
 export const OUT_MINUTES = [60, 120, 240, 480];
 export const MAX_POLICE_MARKS = 3;
 const MAX_VENUES = 40;
@@ -46,7 +44,6 @@ export function policeMarks(s: SimState): number {
   return Math.min(MAX_POLICE_MARKS, left(s.rep?.police, s.time, POLICE_FADE_MIN));
 }
 
-/** A thrown-out: returns how many minutes the door stays shut, counting the strikes there before this one. */
 export function strikeVenue(s: SimState, venueId: string): number {
   const r = repOf(s);
   const prior = venueStrikes(s, venueId);
@@ -58,7 +55,6 @@ export function strikeVenue(s: SimState, venueId: string): number {
   return OUT_MINUTES[Math.min(prior, OUT_MINUTES.length - 1)];
 }
 
-/** Booked by the poliisi: returns the marks there were before this one. */
 export function markPolice(s: SimState): number {
   const r = repOf(s);
   const prior = policeMarks(s);
@@ -79,14 +75,12 @@ export function adoptArrests(s: SimState, arrests: number): void {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** "14:30", or "tomorrow 09:10" when the door opens on another day */
 export function reopens(s: SimState, until: number): string {
   const t = Math.floor(until);
   const hhmm = `${pad(Math.floor((t % 1440) / 60))}:${pad(t % 60)}`;
   return Math.floor(t / 1440) > Math.floor(s.time / 1440) ? `tomorrow ${hhmm}` : hhmm;
 }
 
-/** What the door staff say to someone already thrown out, by how many strikes they have there */
 export function doorLine(strikes: number): string {
   return strikes >= 3 ? `Strike ${strikes} this holiday. Ei.` : "You again? Ei.";
 }

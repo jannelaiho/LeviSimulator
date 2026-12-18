@@ -6,7 +6,6 @@
  */
 import type { WireLook, WireState } from "./protocol";
 
-/** how long a dropped player's slot waits for them, and how long a disconnected client keeps the others drawn */
 export const RESUME_GRACE_MS = 30_000;
 
 /**
@@ -34,11 +33,9 @@ export interface Held {
   jt?: number;
   out?: [number, number];
   pk?: number[];
-  /** when the slot is given up (ms) */
   until: number;
 }
 
-/** The slots of dropped players, by page token. Plain data and the clock passed in, so it unit-tests without a room. */
 export class HeldSlots {
   readonly map = new Map<string, Held>();
 
@@ -46,7 +43,6 @@ export class HeldSlots {
     this.map.set(h.tok, { ...h, until: now + RESUME_GRACE_MS });
   }
 
-  /** the slot this page token left behind, removed, if it is still waiting; one past its time stays for expire() to announce */
   take(tok: string | undefined, now: number): Held | null {
     const h = tok ? this.map.get(tok) : undefined;
     if (!h || h.until <= now) return null;
@@ -54,7 +50,6 @@ export class HeldSlots {
     return h;
   }
 
-  /** the slots whose wait is over, removed: the room announces these as gone */
   expire(now: number): Held[] {
     const out: Held[] = [];
     for (const [tok, h] of this.map)
@@ -65,7 +60,6 @@ export class HeldSlots {
     return out;
   }
 
-  /** ms until the next slot is due, or -1 when none is held */
   nextDue(now: number): number {
     let t = Infinity;
     for (const h of this.map.values()) t = Math.min(t, h.until);

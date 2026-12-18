@@ -1,4 +1,3 @@
-// Graphics quality tiers (Low / Medium / High / Auto), persisted in localStorage.
 import { LOW_END, TOUCH } from "../ui/device";
 import { addSettingToggle } from "../ui/settingToggle";
 import { stylePrefs } from "./style";

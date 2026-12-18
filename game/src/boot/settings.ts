@@ -3,7 +3,6 @@ import { onPrefs, prefs, setPrefs } from "../ui/prefs";
 import { mountMarkerSetting } from "../ui/markers";
 import type { Game } from "./game";
 
-/** The play settings in the audio/settings panel, and the field of view that follows the preference. */
 export const mountPlaySettings = ({ rig, camera }: Pick<Game, "rig" | "camera">): void => {
   addSettingToggle(
     "Invert mouse Y",

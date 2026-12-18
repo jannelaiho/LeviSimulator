@@ -10,17 +10,12 @@
  */
 import type { SimState, Stats } from "./types";
 
-/** Off-piste rolling friction on a board, against 0.12 for skis. */
 export const BOARD_POWDER_MU = 0.07;
-/** One-footed skating is weaker than double poling. */
 export const BOARD_PUSH = 0.6;
-/** Friction added by S on a board (a snowplough adds 0.35). */
 export const BOARD_SKID_MU = 0.45;
 
-/** The player's own pair, ignoring a "borrowed" one. */
 export const ownsBoard = (st: Stats): boolean => st.hasSkis && !!st.board && !st.xcSkis;
 
-/** Whether the gear on (or over the shoulder of) the player is a snowboard. */
 export function onBoard(s: SimState): boolean {
   const stolen = s.drive?.skis;
   if (stolen) return stolen.kind === "board";

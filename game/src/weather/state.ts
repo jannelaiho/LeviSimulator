@@ -8,7 +8,6 @@ import { seasonAt, type Season } from "../season/calendar";
 export interface WxLive {
   kind: WxKind | "powder" | null;
   phase: WxPhase | null;
-  /** intensity 0..1 (eased in / out) */
   k: number;
   ev: WxEvent | null;
   now: number;
@@ -19,15 +18,11 @@ export interface WxLive {
   upperClosed: boolean;
   /** blizzard warning: game minutes until the upper lifts close (null otherwise) */
   closingIn: number | null;
-  /** deep snow on pistes 0..1 (blizzard + the powder morning) */
   powder: number;
-  /** spring: wet afternoon slush 0..1 / icy morning 0..1 */
   slush: number;
   ice: number;
-  /** extra daylight 0..1 (bluebird sun, spring days): how strong the sun is */
   daylight: number;
   dayLen: number;
-  /** the real sun today: local solar-noon hour, half the daylight in hours, height at noon in radians */
   sunNoon: number;
   sunHalf: number;
   sunElev: number;

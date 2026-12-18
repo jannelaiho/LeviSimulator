@@ -10,7 +10,6 @@ export interface SkiPoi {
 
 export const SKI_POIS: SkiPoi[] = [];
 export const skiCourier = { x: 0, z: 0, on: false };
-/** minimap: rental icons only within this many metres of you */
 export const SKI_POI_RANGE = 650;
 
 export function drawSkiIcon(c: CanvasRenderingContext2D, x: number, y: number, size: number): void {
@@ -35,7 +34,6 @@ export function drawSkiIcon(c: CanvasRenderingContext2D, x: number, y: number, s
   c.restore();
 }
 
-/** Draw the rental points (+ the courier). toXY maps world x/z to canvas px; px = dpr; range = only within this of (mx, mz). */
 export function drawSkiPois(
   c: CanvasRenderingContext2D,
   toXY: (x: number, z: number) => [number, number],

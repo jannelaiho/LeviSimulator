@@ -10,7 +10,6 @@ import { genreGap, hashStr, makeSong, rng, type GenreId, type Song } from "./son
 
 export interface Palette {
   genres: [GenreId, number][];
-  /** inside level (0..1) */
   level: number;
   leak: number;
   open: [number, number];
@@ -247,7 +246,6 @@ export const STYLE_GENRE: Record<string, GenreId> = {
 
 const N_SONGS = 8;
 
-/** A venue's endless playlist, scheduled on the wall clock (seconds). */
 export class Playlist {
   readonly songs: Song[] = [];
   private starts: number[] = [];

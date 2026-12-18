@@ -16,7 +16,6 @@ import type { SimInput, SimState, SimWorld } from "./types";
 
 export const SKI_MIN = 4;
 export const SKI_MAX = 6;
-/** metres between neighbours in the row */
 export const SKI_SPACING = 0.55;
 export const SKI_READY = 2.0;
 export const SKI_BEAT = 1.2;
@@ -48,26 +47,21 @@ export interface ShotRun {
   yaw: number;
   inside: string;
   phase: "gather" | "count" | "after";
-  /** seconds in this phase */
   t: number;
   fillAt: number;
   wait: number;
   res: SkiOutcome[];
   off: number | null;
-  /** seconds of movement input while gathering (walking away leaves) */
   away: number;
 }
 
 export interface ShotSkiState {
   run: ShotRun | null;
   seq: number;
-  /** seconds spent near a bar (glue says when: command "near") */
   nearT: number;
   near: boolean;
-  /** seconds until an NPC may invite again */
   cd: number;
   rollT: number;
-  /** open NPC invitation: seconds left, line index, the round's size */
   inv: { t: number; n: number; slots: number } | null;
   rounds: number;
 }

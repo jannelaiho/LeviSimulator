@@ -28,10 +28,8 @@ export const DELIVERY_MAX = 29;
 
 const RENT_ITEM = { downhill: "rental", classic: "xcclassic", skate: "xcskate", board: "boardrental" } as const;
 export const SKI_LABEL: Record<SkiKind, string> = { downhill: "downhill skis", classic: "XC classic skis", skate: "XC skate skis", board: "snowboard" };
-/** "a fresh pair of …" reads wrong for a board */
 const freshOne = (kind: SkiKind): string => (kind === "board" ? "a fresh snowboard" : `a fresh pair of ${SKI_LABEL[kind]}`);
 
-/** What your own pair is, if you carry one; a "borrowed" pair does not count. */
 export const ownKind = (s: SimState): SkiKind | null =>
   s.stats.hasSkis && !s.drive?.skis ? (s.stats.xcSkis ?? (ownsBoard(s.stats) ? "board" : "downhill")) : null;
 

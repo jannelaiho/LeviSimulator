@@ -20,7 +20,6 @@ export interface PartyState {
   regular: Record<string, number>;
   ach: string[];
   contest: { t: number; round: number; opp: string; oppIntox: number; oppTol: number; venue: string } | null;
-  /** seconds until the next DJ / bar announcement */
   djT: number;
   sweetDay: number;
   surfSeq: number;

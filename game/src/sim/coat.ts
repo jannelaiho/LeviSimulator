@@ -21,7 +21,6 @@ export interface CoatState {
   ticket: number;
   day: number;
   chill: number;
-  /** 0..1 sweaty from dancing / standing in a club in a down jacket */
   sweat: number;
   warned: boolean;
   was: string | null;

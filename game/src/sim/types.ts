@@ -21,7 +21,6 @@ export interface SimWorld {
   collide(pos: Vec3, radius: number, feetY?: number): boolean;
   climbShapes?(x: number, z: number, r: number, out: import("./climbShape").ClimbShape[]): number;
   collideThin?(pos: Vec3, radius: number): boolean;
-  /** metres of snowbank / drift snow above the terrain at x,z (0 = none); see sim/snowBank.ts. Optional: absent = no banks. */
   snowBankAt?(x: number, z: number): number;
   liftPath(liftId: string): LiftPath | null;
   interior?(id: string): InteriorWorld | null;
@@ -63,7 +62,6 @@ export interface PlayerState {
   vx: number;
   vy: number;
   vz: number;
-  /** Facing angle (radians). Forward = (-sin yaw, 0, -cos yaw), like a three.js object facing -z. */
   yaw: number;
   mode: PlayerMode;
   grounded: boolean;
@@ -78,16 +76,12 @@ export interface PlayerState {
   speed: number;
   tuck: boolean;
   plough: boolean;
-  /** ski pole-push stroke phase 0..1 (undefined = not poling); render hint + physics pulse */
   pole?: number;
   walkPhase: number;
   airTime: number;
-  /** on-foot jump from standing: seconds of anticipation crouch left before takeoff (render hint; absent = none) */
   jumpWind?: number;
   jumpCharge?: import("./jumpCharge").JumpCharge;
-  /** level (0..1) of the jump let go this tick; cleared at the end of the tick */
   jumpGo?: number;
-  /** level (0..1) of a standing jump waiting out its anticipation crouch (jumpWind) */
   jumpPow?: number;
   pisteId: string | null;
   onRoad: boolean;
@@ -99,12 +93,9 @@ export interface PlayerState {
   fall?: import("./fall").FallState | null;
   fallWearingSkis?: boolean;
   trip?: { t: number; dur: number; ang: number } | null;
-  /** seconds of arm-waving balance after a sketchy landing (render hint) */
   wobble?: number;
   pee?: import("./pee").PeeAct | null;
-  /** 0..1 how deep you're wading in a snowbank (render hint: high knees, puffs, crunch; sim/snowBank.ts) */
   wade?: number;
-  /** 0..1 clambering up a bank face (render hint: effort pose) */
   climb?: number;
   bench?: import("./sit").BenchSeat | null;
   clm?: import("./climb").ClimbAct | null;
@@ -125,7 +116,6 @@ export interface Stats {
   bladder?: number;
   carrots?: number;
   xcSkis?: "classic" | "skate";
-  /** your own pair is a snowboard (sim/board.ts) */
   board?: boolean;
   skiRental?: "downhill" | "classic" | "skate" | "board";
 }
@@ -135,7 +125,6 @@ export interface Toast {
   text: string;
   kind: ToastKind;
   after?: boolean;
-  /** ms on screen (default from the text's length, at most 5.5 s) */
   life?: number;
   /** UI-only (hud.toast direct, never from the sim): trusted markup instead of text (keycaps) */
   html?: string;
@@ -199,7 +188,6 @@ export interface SimInput {
   camYaw: number;
   handbrake?: boolean;
   brush?: boolean;
-  /** walking speed multiplier (0..1.2) while a conga line steers you / sets the pace (src/player/conga.ts) */
   speedMul?: number;
   aim?: boolean;
 }

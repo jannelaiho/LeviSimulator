@@ -42,7 +42,6 @@ const CAM_MIN_POST = 0.15;
 const RADIUS_NEAR_PLAYER = 60;
 const TAXI_MIN_DISTANCE = 120;
 
-/** The per-frame update and render of the whole game; `frame` is the requestAnimationFrame callback. */
 export class FrameLoop {
   private hudT = 0;
   private saveT = 0;
@@ -76,7 +75,6 @@ export class FrameLoop {
     this.tickInfo = { dt: TICK, state: g.run.state, input: g.input };
   }
 
-  /** Whether the camera would end up inside a solid at this spot. */
   readonly camBlocked = (x: number, z: number, y?: number): boolean => {
     const g = this.g;
     const sp = g.run.state.player;
@@ -90,7 +88,6 @@ export class FrameLoop {
     const { run, help, map, host, controls, worldClock, net } = g;
     const wheels = host.get("wheels");
     if (!bg) {
-      // a key let go during this frame's work is still down when keys.tick runs: judge a hold at the frame's start
       this.frameStart = now / 1000;
       requestAnimationFrame(this.frame);
       if (document.hidden) return;
@@ -138,7 +135,6 @@ export class FrameLoop {
     this.updateHud(dt, p);
   };
 
-  /** Fixed-step simulation: as many ticks as the elapsed time holds (at most 8), then what follows from them. */
   private simulate(dt: number, p: PlayerState): void {
     const { run, controls, rig, input, commands, host, keys, npcs, world, hud, choice, simWorld } = this.g;
     const { brawl } = this;
@@ -207,7 +203,6 @@ export class FrameLoop {
     return (keys.holding("E")?.id === "vehicle" && controls.down("KeyE")) || (keys.holding("Q")?.id === "drive" && controls.down("KeyQ"));
   }
 
-  /** Where the avatar stands this frame (interpolated between ticks), how deep in the snow, and the held-punch timer. */
   private placePlayer(dt: number, paused: boolean, p: PlayerState): void {
     const { run, avatar, world, host } = this.g;
     const { brawl } = this;
@@ -223,7 +218,7 @@ export class FrameLoop {
       const gh = world.heightAt(pos.x, pos.z);
       const onSnow = !state.interior && p.grounded && pos.y < gh + 0.3 && pos.y > gh - 0.3 && (p.mode === "walk" || p.mode === "crashed" || p.mode === "ski");
       const inBank = (world.snowBankAt?.(pos.x, pos.z) ?? 0) > 0.05;
-      const onSkis = p.mode === "ski" && !p.butt; // skis float a few cm deep, on the visible snow relief
+      const onSkis = p.mode === "ski" && !p.butt;
       avatar.root.position.y -= this.playerSink.update(
         onSnow && !inBank ? (onSkis ? skiSinkAt(pos.x, pos.z, p.yaw, !!state.stats.xcSkis) : snowSinkAt(pos.x, pos.z)) : 0,
         dt,
@@ -238,7 +233,6 @@ export class FrameLoop {
     if (!paused) tickPunchHold(this.g, dt);
   }
 
-  /** The avatar's pose, vehicles, the phone, and the camera that follows them. */
   private updatePlayerAndVehicles(dt: number, paused: boolean, p: PlayerState): void {
     const { run, avatar, world, host, drive, controls, rig } = this.g;
     const { phone } = this;
@@ -264,7 +258,6 @@ export class FrameLoop {
     drive.update(state, pos, dt, this.clock, paused, avatar.root);
     host.frame("afterVehicles", fi);
     const mouse = wheels.filterMouse(controls.consumeMouse());
-    // the selfie camera orbits the rider, so the vehicle chase camera steps aside while it is open
     if (phone.selfie && state.player.mode === "drive" && this.g.camera.fov !== 65) {
       this.g.camera.fov = 65;
       this.g.camera.updateProjectionMatrix();
@@ -285,7 +278,6 @@ export class FrameLoop {
     host.frame("camera", fi);
   }
 
-  /** Weather, the sky and the world's own animation. */
   private updateSky(dt: number, paused: boolean): void {
     const { run, world, net, worldClock, camera, host, police, map, help } = this.g;
     const { state } = run;
@@ -298,7 +290,6 @@ export class FrameLoop {
     police.frame(run.playing && !map.isOpen && !help.isOpen);
   }
 
-  /** On the first walk after a join, offers a taxi to where the other players are (once per join). */
   private arriveByTaxi(): void {
     const { run, net, commands } = this.g;
     const { interiors } = this;
@@ -327,7 +318,6 @@ export class FrameLoop {
     }
   }
 
-  /** NPCs, events, the network and the other per-frame systems that follow the player. */
   private updateWorld(dt: number, paused: boolean, live: boolean, scaled: boolean, p: PlayerState): void {
     const { run, net, npcs, host, camera, world, rig, choice } = this.g;
     const { interiors, brawl } = this;
@@ -380,7 +370,6 @@ export class FrameLoop {
     audio.update(dt, state, camera, world, { playing: run.playing, paused, menu: choice.isOpen, map: map.isOpen, help: help.isOpen, npcs });
   }
 
-  /** The HUD refreshes ten times a second. */
   private updateHud(dt: number, p: PlayerState): void {
     const { run, hud, choice, controls, map, help, pisteById, host, touch } = this.g;
     const { phone } = this;

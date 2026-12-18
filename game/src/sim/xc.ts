@@ -36,7 +36,6 @@ export interface XcRace {
 
 export interface XcState {
   tech: number;
-  /** animation phase 0..1: stride / skate = two strokes (left + right), double-pole = one stroke */
   phase: number;
   leg: number;
   sinceKick: number;
@@ -45,23 +44,19 @@ export interface XcState {
   period: number;
   push: number;
   pushA: number;
-  /** quality of the last stroke 0..1 (HUD) and rhythm streak 0..1 */
   q: number;
   flow: number;
   flash: number;
   prevF: number;
   prevJ: boolean;
   hold: number;
-  /** stamina 0..100, heat -1..1 (effort), sweat 0..1, chill 0..1 */
   stam: number;
   heat: number;
   sweat: number;
   chill: number;
   lane: number;
   lit: boolean;
-  /** 0..1 sinking into deep snow (render) */
   sink: number;
-  /** balance stress on fast corners 0..1 (render: wobble) */
   wob: number;
   pb?: number;
   beatPappa?: number;
@@ -115,7 +110,6 @@ export function glideMu(t: number): number {
   return 0.02 + Math.max(0, -5 - t) * 0.0013 + Math.max(0, t + 2) * 0.004;
 }
 
-/** Pappa's course distance after t seconds (a steady old diesel: strong start, a small fade, a kick at the end). */
 export function pappaAt(t: number, total: number): number {
   const d = PAPPA_PACE * t + 9 * Math.sin(t / 37) + 0.0009 * t * t * (t > 400 ? 1 : 0);
   return clamp(d, 0, total);
@@ -136,7 +130,6 @@ const IDEAL = [0.8, 0.72, 1.05, 0.82, 0.5, 1, 1, 0.75];
 const VMAX = [0, 7.2, 8.6, 9.2, 2.2, 0, 0, 2.4];
 const KICK = [0, 0.72, 0.86, 0.9, 0.55, 0, 0, 0.42];
 const COST = [0, 0.75, 1.0, 1.25, 0.95, 0, 0, 1.1];
-/** stroke quality when W or Space is simply held: good enough to enjoy the tracks, below a well-timed tap */
 const HELD_Q = 0.85;
 
 export function xcBalanceLimit(plough: boolean, drunk: number, rise: number): number {
@@ -182,7 +175,6 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   const yawRate = 1.9 * (1 - tt) + tt * clamp(v / (5 + 0.8 * v), 0.6, 1.5);
   p.yaw -= p.steer * yawRate * dt * (p.grounded ? 1 : 0.15);
   // the track lines you up only while you are not steering, so leaving it or turning back is never a fight
-  // 0.3, not 0: a touch stick pushed a few degrees off straight still counts as not steering
   if (hit && lane > 0 && Math.abs(inp.right) < 0.3 && p.grounded) {
     const al = fx0 * hit.tx + fz0 * hit.tz;
     if (Math.abs(al) > 0.85) {
@@ -243,12 +235,10 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   p.tuck = tech === XT.tuck;
 
   const kt = tech === XT.glide || tech === XT.dpole || tech === XT.tuck || tech === XT.plough ? (style === "skate" ? XT.skate : XT.stride) : tech;
-  // holding W keeps a steady rhythm by itself; a tap in time with it is the optional skill bonus
   const holdKick = wDown && !wTap && !fastDown && x.sinceKick > IDEAL[kt];
   if ((wTap && !fastDown) || holdKick) {
     let q = holdKick ? HELD_Q : quality(x.sinceKick, IDEAL[kt]);
     if (q > 0) {
-      // classic grip: on a steep bit the wax lets go unless you herringbone; skating on classic tracks is cramped
       if (kt === XT.stride && rise > 0.105) q *= 0.7;
       if (kt === XT.skate && lane === 1 && !hit?.wide) q *= 0.75;
       if (kt === XT.stride && lane === 2) q *= 0.9;
@@ -310,7 +300,6 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       const vtRaw = working
         ? base * (deepW ? 0.9 + 0.1 * x.q : x.q) * tired * clamp(1 - Math.max(0, rise - (tech === XT.herring ? 0.12 : 0)) * 2.2, 0.3, 1)
         : 0;
-      // a well-timed tap beats held W, but a climb on skis stays under walking pace (2.4 m/s)
       const vt = tech === XT.herring ? Math.min(vtRaw, 2.35) : vtRaw;
       const al = p.vx * dx + p.vy * dy + p.vz * dz;
       const na = al + (vt - al) * (1 - Math.exp(-(vt > al ? 4 : 2.5) * dt));
@@ -461,7 +450,6 @@ function stroke(s: SimState, x: XcState, tech: number, q: number, v: number, ris
   const since = tech === XT.dpole ? x.sincePole : x.sinceKick;
   const inTime = !held && since > 0.7 * ideal && since < 1.6 * ideal;
   x.flow = clamp(x.flow + (held ? -0.05 : inTime ? 0.2 : -0.3), 0, 1);
-  // green is kept for a tap on the beat, so the optional rhythm bonus has its own feedback
   x.flash = q > 0.75 && !held ? 1 : q < 0.3 ? -1 : 0.3;
   x.q = q;
   const up = Math.max(0, rise);
@@ -491,7 +479,6 @@ function stroke(s: SimState, x: XcState, tech: number, q: number, v: number, ris
 export function tickXc(s: SimState, w: SimWorld, dt: number): void {
   const st = s.stats;
   if (!st.hasSkis && st.xcSkis) st.xcSkis = undefined;
-  // the snowboard mark belongs to the same lost pair
   if (!st.hasSkis && st.board) st.board = undefined;
   const x = s.xc;
   if (!x) return;

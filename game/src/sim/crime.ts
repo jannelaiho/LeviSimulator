@@ -46,7 +46,6 @@ export interface CrimeState {
   throwSeq: number;
   throwW: WeaponId | null;
   pop: { seq: number; amount: number };
-  /** busking: seconds into the set (null = not busking) */
   busk: { t: number; coins: number; x?: number; z?: number } | null;
   guns?: Partial<Record<GunId, number>>;
   shotSeq?: number;
@@ -61,7 +60,6 @@ export type CrimeCommand =
   | { a: "drop" }
   | { a: "used" }
   | { a: "throw" }
-  /** the snowball in the hand is pressed into a snow fort wall */
   | { a: "pack" }
   | { a: "toss" }
   | { a: "tossLand"; w: WeaponId; x: number; y: number; z: number; q: number[]; dur: number; interior?: string | null }

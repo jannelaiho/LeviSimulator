@@ -26,13 +26,11 @@ import { audio } from "../audio";
 export interface TouchCtx {
   playing: boolean;
   overlay: boolean;
-  /** the phone camera is up: the world stays playable, but its action buttons give way to the viewfinder */
   camera?: boolean;
   wheel: boolean;
   game: null | "game" | "karaoke";
   e: string;
   q: string;
-  /** the C prompt (skis on / off, butt-slide) */
   c?: string;
   gun: boolean;
   mode: string;
@@ -45,7 +43,6 @@ export interface TouchCtx {
   conga?: boolean;
   seated?: boolean;
   radio?: boolean;
-  /** Recent hand-to-hand exchange; used to reveal the combat-only touch controls. */
   fighting?: boolean;
 }
 
@@ -251,7 +248,6 @@ export class TouchControls {
   private itemsBtn: HTMLDivElement;
   private press: { id: number; x0: number; y0: number; timer: number; page: WheelPage; el: HTMLElement } | null = null;
   private oneId = -1;
-  /** equipped controls: the touch holding Q down on HANDS (a charge has started), or -1 */
   private qHeld = -1;
   private wordsT = 0;
   private jumpLabel = "Jump";
@@ -313,7 +309,6 @@ export class TouchControls {
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.fBtn = this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
-    // skis on C get their own pill, shown only where C does something
     this.cBtn = this.button(this.act, "tc-c", "Skis", "KeyC", "hold");
     this.gBtn = this.button(this.act, "tc-g round", "Aim", "KeyG", "hold");
     this.eBtn = this.button(this.act, "tc-e", "", "KeyE", "hold");
@@ -328,7 +323,6 @@ export class TouchControls {
     this.itemsBtn.setAttribute("aria-label", "Items");
     this.itemsBtn.innerHTML = `<span class="ic">${ICON.bag}</span>`;
     this.wheelButton(this.hBtn, "equip");
-    // the items wheel (Tab on a keyboard) has to be reachable without the HANDS slide gesture
     this.itemsBtn.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), this.itemsBtn.classList.add("dn")), { passive: false });
     this.itemsBtn.addEventListener(
       "touchend",
@@ -376,7 +370,7 @@ export class TouchControls {
     });
     const arc = document.createElement("style");
     arc.id = "touch-arc-css";
-    arc.textContent = ARC_CSS; // after the mode layouts, which it overrides
+    arc.textContent = ARC_CSS;
     document.head.append(arc);
     this.el.classList.add("arc");
     this.xBtn = this.button(this.el, "tc-x", "×", "Escape", "tap");
@@ -458,8 +452,6 @@ export class TouchControls {
       const foot = c.mode === "walk" || c.mode === "inside";
       show(this.emoBtn, foot && !c.gun && !!this.o.wheels?.canEmoteNow());
       show(this.gBtn, c.gun);
-      // HANDS throws (hold) and punches (tap with empty hands); HIT stays only for a punch in a
-      // fight while something is in hand
       show(this.fBtn, foot && !!c.fighting && !c.gun && equipShown.icon !== "hand");
       const cp = c.c ?? "";
       if (cp !== this.cSig) {
@@ -470,10 +462,7 @@ export class TouchControls {
         this.cHold = hold;
       }
       const skis = this.cLabel;
-      // the arc layout drops the skis button while E already offers the same thing
-      // (only when C has no hold of its own, which would then have no touch route)
       const eSame = !!skis && !this.cHold && this.eLower.startsWith(this.cLower);
-      // on foot the skis are not on, so the button only shows while skiing
       show(this.cBtn, !!skis && !eSame && c.mode === "ski");
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
@@ -592,7 +581,6 @@ export class TouchControls {
     this.eBtn.classList.remove("conf");
   }
 
-  /** open / fold the utility row; it folds itself after a few seconds */
   private setMenu(on: boolean): void {
     this.menuOpen = on;
     this.top.classList.toggle("open", on);
@@ -603,7 +591,7 @@ export class TouchControls {
   }
 
   /** E: icon + what it does + the hold variant (from the same prompt HTML the HUD shows, so they never disagree). */
-  private eSig: string | null = null; // null until the first prompt, so E starts hidden rather than blank
+  private eSig: string | null = null;
   private eLower = "";
   private cSig = "";
   private cLabel = "";
@@ -632,8 +620,6 @@ export class TouchControls {
     const { label } = parsePrompt(c.q);
     const drive = c.mode === "drive";
     const hand = drive ? "horn" : (this.o.wheels?.touchHand() ?? "none");
-    // the button shows the hotbar's icon (equip/hotbar.feature.ts); empty hands keep the old
-    // hand / skis icon, and the wheel keeps the horn
     const eqIcon = !drive && equipShown.icon !== "hand" ? equipShown.icon : "";
     const vis = drive ? !!label : c.mode !== "crashed";
     show(this.itemsBtn, !drive && c.mode !== "crashed");
@@ -656,8 +642,6 @@ export class TouchControls {
         if (this.press || this.qHeld >= 0) return;
         b.classList.add("dn");
         if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", true);
-        // HANDS is Q. A drag in the first moments opens the wheel; after that Q goes down, so
-        // holding charges a throw (a haymaker with empty hands) and a drag no longer opens the wheel
         const equipQ = page === "equip";
         this.press = {
           id: t.identifier,
@@ -705,8 +689,6 @@ export class TouchControls {
         clearTimeout(p.timer);
         this.press = null;
         if (e.type === "touchcancel") return;
-        // where Q has no action at all (no jab allowed here, nothing in hand), a tap opens the gear wheel instead of
-        // doing nothing
         if (page === "equip" && !this.o.qIdle?.()) tapKey("KeyQ");
         else this.openOne(page, b, -1, true);
         return;
@@ -740,19 +722,17 @@ export class TouchControls {
     if (right > Math.min(220, root.width * 0.4)) return;
     const v = `${right}px`;
     if (this.phBtn.style.right !== v) this.phBtn.style.right = v;
-    const iv = `${right + 88}px`; // 44 px touch targets side by side (touchArc.ts)
+    const iv = `${right + 88}px`;
     if (this.itemsBtn.style.right !== iv) this.itemsBtn.style.right = iv;
     const mv = `${right + 44}px`;
     if (this.top.style.right !== mv) this.top.style.right = mv;
   }
 
-  /** RADIO and TALK sit in the top-left under the clock and quest card, which grows with the quest text */
   private tlB = "";
   private placeLeftPills(): void {
     const tl = document.querySelector<HTMLElement>(".hud-tl");
     const r = tl?.getBoundingClientRect();
     const root = this.el.getBoundingClientRect();
-    // a card taller than half the screen is a menu or a long message passing through: keep the pills where they were
     if (!r || !r.height || r.bottom - root.top > root.height * 0.5) return;
     const v = `${Math.round(r.bottom - root.top + 8)}px`;
     if (v === this.tlB) return;
@@ -1039,7 +1019,6 @@ function show(el: HTMLElement, on: boolean): void {
 }
 
 const HOLD_MS = 260;
-/** equipped controls: how long HANDS waits for a drag (the wheel) before Q goes down */
 const Q_DRAG_MS = 150;
 
 function parsePrompt(html: string): { label: string; hold: string } {
@@ -1074,7 +1053,6 @@ export const ICON = {
   talk: svg('<path d="M4 5h16v11H9.5L5 20v-4H4z"/>'),
   buy: svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4.2 4.2 0 1 0 0 6.8M7 11h6.5M7 13.5h6.5"/>'),
   seat: svg('<path d="M7 3v9h10V3M5 12h14M7 12v9M17 12v9"/>'),
-  // a backpack, not a handbag: the handbag outline read as a padlock on a phone
   bag: svg('<path d="M9.5 5V3h5v2"/><rect x="5" y="5" width="14" height="16" rx="4"/><path d="M8.5 13.5h7V18h-7zM5 11h14"/>'),
   hand: svg(
     '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8.5c0 3.8-2.4 6.5-5.8 6.5-2.4 0-3.8-1.2-5-3.2L4.3 14a1.5 1.5 0 0 1 2.6-1.5z"/>',
@@ -1093,7 +1071,6 @@ export const ICON = {
   sled: svg('<path d="M3 15h14a4 4 0 0 0 4-4M6.5 15v3M14 15v3M2.5 18h16.5"/>'),
   ball: svg('<circle cx="12" cy="13" r="7"/><path d="M8 11c1-1.5 2.5-2 4-2"/>'),
   horn: svg('<path d="M3 10v4h3l7 4.5v-13L6 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>'),
-  // the fallback for an action no other icon fits: a lone dot made the round E button look empty
   tap: svg(
     '<path d="M9.5 21.5l-3.8-5a1.5 1.5 0 0 1 2.4-1.8l1.4 1.8V9a1.5 1.5 0 0 1 3 0v4.5l4.4.9a2 2 0 0 1 1.6 2.3l-.8 4.8"/><path d="M6.5 8a4.5 4.5 0 0 1 9 0"/>',
   ),

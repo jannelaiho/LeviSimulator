@@ -7,7 +7,6 @@ import { spawnYaw as facingDoor } from "./spawnFacing";
 
 export const MEET_START = new URLSearchParams(location.search).has("meet");
 
-/** Facing the nearest door within 15 m of the spawn, so a new trip starts looking at a building. */
 export const spawnYaw = (g: Game): number => facingDoor(g.f.venues, g.spawn);
 
 type IntroModule = Promise<typeof import("../intro") | null>;
@@ -57,11 +56,10 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   title.hide();
   run.playing = true;
   // Eagerly compiling the entire world can spike GPU memory on iOS during the
-  // menu-to-game transition. Let WebGL compile materials as they are first used there.
+  // menu-to-game transition; touch lets WebGL compile materials on first use instead.
   if (!TOUCH) setTimeout(() => void renderer.compileAsync?.(scene, camera).catch(() => {}), 1500);
   controls.lock();
   net.start();
-  // a brand-new trip, or a saved one flying in from the title, starts at Kittilä airport, which welcomes the player to Levi on leaving
   const atAirport = !MEET_START && !!g.host.maybe("airport")?.arrive(state, !loaded);
   if (!run.hotelStart && !atAirport) g.host.get("spawnNear").begin();
   if (atAirport) hud.toast({ text: "Flight landed. Kittilä airport, 15 km from Levi.", kind: "info" });

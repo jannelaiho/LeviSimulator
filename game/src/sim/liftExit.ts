@@ -27,10 +27,8 @@ const GONDOLA_STATION = 14;
 export interface LiftDrop {
   h: number;
   kind: 0 | 1 | 2;
-  /** seconds since the jump */
   t: number;
   landed: boolean;
-  /** seconds since landing */
   lt: number;
   impact: number;
   deep: boolean;

@@ -37,8 +37,6 @@ const SPAWNS: readonly (readonly [string, string, string, string])[] = [
   ["lift23480526", "east", "Levi Six", "The east side's six-seat chair"],
 ];
 
-// The tops of the main slopes away from the summit (which is a spawn above), at a lift's top station, facing down
-// its line so you land ready to ski. Lifts that end at the summit are covered by it.
 const TOPS: readonly (readonly [string, string, string, string])[] = [
   ["lift1101784316", "glacier", "Glacier Express top", "The front slopes, from the top"],
   ["lift23480539", "rakka", "Rakka top", "The north-west slopes"],
@@ -46,8 +44,6 @@ const TOPS: readonly (readonly [string, string, string, string])[] = [
   ["lift23480533", "suntop", "Sunny Express top", "The south slopes"],
 ];
 
-// Tops of the best runs that no lift ends beside: the advanced and the longest pistes, at their first point, facing
-// down the line. Ids are appended only.
 const PISTE_TOPS: readonly (readonly [string, string, string, string])[] = [
   ["piste23490796", "southpark", "South Park top", "Advanced run 9.2, down to the park"],
   ["piste33513170", "slope13", "Slope 13 top", "The advanced run on the west side"],
@@ -55,7 +51,6 @@ const PISTE_TOPS: readonly (readonly [string, string, string, string])[] = [
   ["piste854933534", "slope8", "Slope 8 top", "The longest easy run of the south slopes"],
 ];
 
-// The top section of Levi Black, the World Cup slalom slope; its first point is the start.
 const WORLD_CUP = "piste1222956566";
 
 export function hotspotsOf(
@@ -162,10 +157,8 @@ export function hotspotById(w: SimWorld, id: string): Hotspot | null {
   return null;
 }
 
-/** metres from a hotspot that count as it: a tapped place this close offers the hotspot's teleport */
 export const HOTSPOT_NEAR = 40;
 
-/** The hotspot within HOTSPOT_NEAR metres of a point, or null. */
 export function hotspotNear(list: readonly Hotspot[], x: number, z: number): Hotspot | null {
   let best: Hotspot | null = null;
   let bd = HOTSPOT_NEAR;
@@ -179,7 +172,6 @@ export function hotspotNear(list: readonly Hotspot[], x: number, z: number): Hot
   return best;
 }
 
-/** metres kept from a parked or moving vehicle when landing */
 const CAR_ROOM = 3.2;
 
 export function landingAt(w: SimWorld, h: Hotspot, cars: readonly { x: number; z: number }[], out: [number, number]): [number, number] {

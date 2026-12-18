@@ -440,8 +440,6 @@ export class TouchModes {
     this.el.dataset.m = m;
     const fighting = (m === "foot" || m === "ski") && !!c.fighting;
     this.el.classList.toggle("tc-combat", fighting);
-    // The E action changes as the player drives. Only an exit/bail-out prompt is visually demoted;
-    // any other current vehicle action stays easy to discover without competing with the pedals.
     const driveAction =
       m !== "drive" ? "Drive" : /\\b(bail out|get out|leave (?:the )?(?:car|vehicle)|exit vehicle)\\b/i.test(c.e) ? "exit" : c.e ? "context" : "none";
     if (this.el.dataset.driveAction !== driveAction) this.el.dataset.driveAction = driveAction;
@@ -451,8 +449,6 @@ export class TouchModes {
     if (m === "gun") this.gunUpdate();
     this.radioBtn.classList.toggle("hide", !c.radio);
     if (this.talkBtn) {
-      // on phones the idle Talk button is hidden to keep the screen clear, where the equipment wheel (walking, skiing,
-      // lifts) carries Talk instead; it stays in the other modes and in the open-mic meeting room
       const idle = (m === "foot" || m === "ski" || m === "lift") && (voiceApi.talkPill?.() ?? "talk") === "talk" && !voiceApi.inOpenMeeting?.();
       const on = !covered && m !== "game" && !!voiceApi.available?.() && !idle;
       if (!on) (this.talkBtn as HTMLDivElement & { reset?: () => void }).reset?.();

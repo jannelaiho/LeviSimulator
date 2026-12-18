@@ -103,7 +103,6 @@ export function progOf(s: SimState): ProgState {
 }
 
 export const skillLevel = (s: SimState, id: SkillId): number => levelOf(progOf(s).xp[id]);
-/** 0..1 */
 export const skillT = (s: SimState | null | undefined, id: SkillId): number => (s ? skillLevel(s, id) / MAX_LEVEL : 0);
 
 export const punchBonus = (s: SimState | null | undefined): number => 2 * skillT(s, "brawl");

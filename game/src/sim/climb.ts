@@ -79,7 +79,6 @@ const LEAP_MAX = 2.7;
 const G = 9.81;
 const LADDER_STAND = 0.38;
 const LADDER_SPEED = 0.9;
-/** horizontal speed cap on stair treads and landings (m/s): a brisk run up, not a sprint */
 const STAIR_PACE = 3.6;
 const LADDER_GRIP = 0.25;
 const LADDER_DROP = 1.6;
@@ -713,7 +712,6 @@ export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number
   if (t.sh && t.y > ground + 0.02) {
     let y = t.y;
     const stair = t.sh.ck === CK.stair;
-    // Ease a step up, but keep up with a slope: running up a steep roof rises faster than a step eases.
     const climb = slopeAt(t.sh, p.x, p.z) * Math.hypot(p.vx + p.stumbleX, p.vz + p.stumbleZ);
     if (p.grounded && y > p.y + 0.02 && !stair) y = Math.min(y, p.y + (3.2 + climb) * dt);
     if (p.grounded && stair) {

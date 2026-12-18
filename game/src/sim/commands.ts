@@ -1,4 +1,3 @@
-/** Command layer: every player intent goes through applyCommand (later: also run on a server). */
 import { applyLootCommand } from "../loot/sim";
 import { onBoard, ownsBoard } from "./board";
 import { applyDropCommand } from "../drops/sim";

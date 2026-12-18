@@ -14,7 +14,6 @@ export default defineFeature("voice", {
     const interiors = ctx.get("interiors");
     const profiles = ctx.get("profiles");
     let calls: CallManager | null = null;
-    // the phone's arc layout has no Talk button; the equipment wheel carries it, and a tap there starts or stops talking
     if (TOUCH) {
       const NONE: EquipSlot[] = [];
       const slot: EquipSlot = { icon: "🎙️", label: "Talk", group: "hands", run: () => {} };
@@ -29,7 +28,6 @@ export default defineFeature("voice", {
         return [slot];
       });
     }
-    // the call picture is drawn into the game's canvas before the frame covers it (voice/video.ts)
     ctx.onFrame("afterRemotes", (f) => !f.bg && calls?.frame(f.dt));
     void Promise.all([import("./index"), import("./video")])
       .then(([m, vm]) =>

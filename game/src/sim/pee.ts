@@ -29,7 +29,6 @@ export const PEE_DUR = 5;
 export const PEE_SHOW = 65;
 export const PEE_URGENT = 80;
 const PER_DRINK = 10;
-// Per second: roughly half the old 0.08 + 0.1 so the need comes about half as often.
 const BASE_FILL = 0.04;
 const INTOX_FILL = 0.05;
 export const PEE_BURST = 88;
@@ -46,7 +45,6 @@ export interface PeeCommand {
   busy?: boolean;
   stop?: boolean;
   lamp?: boolean;
-  /** distance contest result against another player (metres) */
   vs?: { nick: string; me: number; them: number };
 }
 
@@ -57,7 +55,6 @@ export interface PeeAct {
   from: number;
   ax?: number;
   az?: number;
-  /** furthest az reached, metres drawn in the snow */
   reach?: number;
   drawn?: number;
   lamp?: boolean;
@@ -66,10 +63,8 @@ export interface PeeAct {
 export interface PeeState {
   drinks: number;
   hinted: boolean;
-  /** seconds left in a WC queue (indoors), people ahead when it started */
   queue?: number;
   ahead?: number;
-  /** hidden record: pees, metres of snow writing, longest reach (m), lamp icicles, contests won */
   n?: number;
   art?: number;
   best?: number;

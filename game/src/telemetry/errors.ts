@@ -43,7 +43,7 @@ export function cleanMsg(m: unknown): string {
 export function topFile(stack: unknown): string {
   if (typeof stack !== "string") return "";
   const m = /([\w.-]+)\.(js|ts|mjs)(?:\?[^:\s)]*)?:\d+:\d+/.exec(stack);
-  return m ? `${m[1].replace(/-[\w-]{6,16}$/, "")}.${m[2]}` : "";
+  return m ? `${m[1].replace(/-[^-]{6,16}$/, "")}.${m[2]}` : "";
 }
 
 export function isOwnFile(filename: string, origin: string): boolean {
@@ -88,8 +88,6 @@ export function loadLoop(times: number[], now: number): { times: number[]; loop:
   return t.length >= LOOP_COUNT ? { times: [], loop: true } : { times: t, loop: false };
 }
 
-export function countLoad(times: number[], now: number, navType: string): { times: number[]; loop: boolean } {
-  return navType === "navigate"
-    ? loadLoop(times, now)
-    : { times: times.filter((x) => typeof x === "number" && now - x >= 0 && now - x < LOOP_MS), loop: false };
+export function countLoad(times: number[], now: number, prevFinished: boolean): { times: number[]; loop: boolean } {
+  return prevFinished ? { times: [], loop: false } : loadLoop(times, now);
 }

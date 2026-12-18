@@ -3,6 +3,13 @@ import { statsOptOut } from "./optout";
 import { ERR_PER_LOAD, countLoad, isOwnFile, makeReport, type ErrKind } from "./errors";
 
 const LOOP_KEY = "levisim.loads.v2";
+const OK_KEY = "levisim.loadok";
+
+export function markWorldLoaded(): void {
+  try {
+    sessionStorage.setItem(OK_KEY, "1");
+  } catch {}
+}
 
 function start(): void {
   const debugOn = import.meta.env.DEV || location.search.includes("debug");
@@ -31,8 +38,9 @@ function start(): void {
   });
   window.addEventListener("webglcontextlost", () => send("gl", "webgl context lost"), true);
   try {
-    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    const l = countLoad(JSON.parse(sessionStorage.getItem(LOOP_KEY) ?? "[]") as number[], Date.now(), nav?.type ?? "navigate");
+    const finished = sessionStorage.getItem(OK_KEY) === "1";
+    sessionStorage.removeItem(OK_KEY);
+    const l = countLoad(JSON.parse(sessionStorage.getItem(LOOP_KEY) ?? "[]") as number[], Date.now(), finished);
     sessionStorage.setItem(LOOP_KEY, JSON.stringify(l.times));
     if (l.loop) send("loop", "page reloaded 3 times within a minute");
   } catch {}

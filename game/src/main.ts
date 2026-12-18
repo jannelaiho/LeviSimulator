@@ -1,4 +1,4 @@
-import "./telemetry/errorsEarly";
+import { markWorldLoaded } from "./telemetry/errorsEarly";
 import "./ui/style.css";
 import { debugTargets } from "./player/actions";
 import { frameCap } from "./render/frameCap";
@@ -55,6 +55,7 @@ async function main(): Promise<void> {
   g.run.state.player.y = g.world.heightAt(g.spawn.x, g.spawn.z);
   if (!g.profiles.activeSave()) void loadIntro();
   requestAnimationFrame(loop.frame);
+  markWorldLoaded();
   startBackgroundTicker(() => loop.frame(performance.now() + g.run.virtMs, true));
   if (DEBUG) installDebugHandles(g, prompt);
   else g.host.finish(null);

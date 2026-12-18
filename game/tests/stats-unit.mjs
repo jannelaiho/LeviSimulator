@@ -1,5 +1,5 @@
 import { cleanMsg, hash32, makeReport, parseErrors, loadLoop, topFile, isOwnFile, countLoad } from "../src/telemetry/errors.ts";
-import { addErr } from "../worker/statsAgg.ts";
+import { addErr, mergeErrDays } from "../worker/statsAgg.ts";
 import { cohortOf, visitEvent, cleanData, parseEvents, parseUid, newSteps } from "../src/telemetry/engage.ts";
 import { helloOptOut } from "../worker/statsAgg.ts";
 import { hllSlot, hllAdd, hllEmpty, hllMerge, hllCount } from "../worker/statsAgg.ts";
@@ -132,8 +132,8 @@ ok(
   "only own-origin script errors are reported",
 );
 ok(
-  !countLoad([1000, 2000], 3000, "reload").loop && !countLoad([1000, 2000], 3000, "back_forward").loop && countLoad([1000, 2000], 3000, "navigate").loop,
-  "reloads are not counted as a loop",
+  !countLoad([1000, 2000], 3000, true).loop && countLoad([1000, 2000], 3000, false).loop,
+  "a reload after a finished load is no loop; reloads that never finished loading are",
 );
 const rep = makeReport("error", "boom 12345", "at a.js:1:2", "abc123", "phone");
 ok(rep.h === makeReport("error", "boom 99999", "at a.js:1:2", "abc123", "phone").h, "numbers don't split one error into many");
@@ -164,5 +164,18 @@ ok(
   "only the trailing 1 opts a hello out",
 );
 
+const mk = (n, b, d) => ({ k: "error", m: "x", n, b: { [b]: n }, d: { [d]: n } });
+const top = mergeErrDays(
+  [
+    ["e:2026-12-17", { aaaaaaaa: mk(5, "b1", "phone"), bbbbbbbb: mk(1, "b1", "phone") }],
+    ["e:2026-12-18", { aaaaaaaa: mk(2, "b2", "desktop"), cccccccc: mk(9, "b2", "desktop") }],
+  ],
+  "e:2026-12-18",
+  2,
+);
+ok(
+  top.length === 2 && top[0].h === "cccccccc" && top[1].h === "aaaaaaaa" && top[1].n === 7 && top[1].today === 2 && top[1].b.b1 === 5 && top[1].b.b2 === 2,
+  "top errors merge days, count today and sort by total",
+);
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

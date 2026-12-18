@@ -171,3 +171,19 @@ export function hllCount(regs: number[]): number {
 export function helloOptOut(v: unknown): boolean {
   return Array.isArray(v) && v[4] === 1;
 }
+
+export function mergeErrDays(days: Iterable<[string, Record<string, ErrRow>]>, today: string, top: number): (ErrRow & { h: string; today: number })[] {
+  const all = new Map<string, ErrRow & { h: string; today: number }>();
+  for (const [k, rows] of days) {
+    for (const [h, r] of Object.entries(rows)) {
+      const a = all.get(h) ?? { ...r, h, n: 0, b: {}, d: {}, today: 0 };
+      a.n += r.n;
+      a.m = r.m;
+      if (k === today) a.today += r.n;
+      for (const [x, v] of Object.entries(r.b)) bump(a.b, x, v, 4);
+      for (const [x, v] of Object.entries(r.d)) bump(a.d, x, v, 4);
+      all.set(h, a);
+    }
+  }
+  return [...all.values()].sort((x, y) => y.n - x.n).slice(0, top);
+}

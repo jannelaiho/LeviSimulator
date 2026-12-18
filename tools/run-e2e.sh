@@ -20,7 +20,7 @@ Usage:
 --turn starts a local TURN relay (game/tests/e2e/turn.mjs) and gives the Worker VOICE_DEV_TURN, so the voice test
   checks signalling and media instead of skipping them. It works with --tests and --script.
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
-  --full-selection must name the tests for changed files; the smoke set is added. When no game code
+  --full-selection overrides the default of the smoke set plus the tests mapped to the other changed files. When no game code
   changed (NONE), it runs nothing.
 --no-smoke omits the smoke set; it works only with --affected. Use it for a focused follow-up after review.
 --workers defaults to $E2E_WORKERS, or 2; 1 where Chromium draws WebGL in software (off macOS unless
@@ -176,7 +176,11 @@ if [ "$mode" = affected ]; then
       selection=${selection%\"}
       ;;
     FULL)
-      [ -n "$full_selection" ] || fail "test:affected returned FULL; pass --full-selection for changed files"
+      if [ -z "$full_selection" ]; then
+        full_selection=$(printf '%s\n' "$affected_output" | sed -n 's/^FALLBACK="\(.*\)"$/\1/p' | tail -n 1)
+        [ -n "$full_selection" ] || fail "test:affected returned FULL with no fallback; pass --full-selection for changed files"
+        printf '%s\n' "e2e: test:affected returned FULL; no --full-selection given, running the smoke set plus mapped tests: $full_selection"
+      fi
       if [ "$smoke" = true ]; then
         # FULL (harness, sim step, world pipeline) is wide enough to warrant the two-player tests too
         selection="$full_selection|sanity|ios|touch|social|reconnect"

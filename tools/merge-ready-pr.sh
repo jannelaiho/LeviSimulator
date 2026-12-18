@@ -127,18 +127,20 @@ if [ "$docs_only" = true ]; then
     --reviewed-sha "$head_sha" --docs-only --confirm
 fi
 
-# A change of comments alone (code tokens identical to the merge base, proved by tools/comment-only-check.mjs, which
+# A change of comments alone (code tokens identical to the merge base, proved by tools/comment-only-check.mjs (esbuild
+# rebuilds each file from its syntax tree; directive comments are refused), which
 # runs from this checkout of main and only parses the pull request's files) needs no review or test:pr record, but
 # its T0 check must have passed on the head.
 if [ "$code_files_only" = true ] && [ -z "$unmet" ]; then
   if gh api "repos/$repo/commits/$head_sha/check-runs?per_page=100" |
     jq -e '[.check_runs[] | select(.name == "T0")] | length > 0 and all(.conclusion == "success")' >/dev/null; then
-    [ -e "$root/game/node_modules/typescript/lib/typescript.js" ] ||
-      npm ci --prefix "$root/game" --ignore-scripts --no-audit --no-fund >/dev/null 2>&1 || true
+    [ -e "$root/game/node_modules/esbuild/package.json" ] ||
+      npm ci --prefix "$root/game" --ignore-scripts --no-audit --no-fund >&2 ||
+      printf 'merge-ready: could not install the game dependencies for the comment-only check\n' >&2
     git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch"
     git -C "$root" worktree add -q "$worktree" "$branch"
     base_sha=$(git -C "$root" merge-base origin/main "$head_sha")
-    if node "$root/tools/comment-only-check.mjs" "$worktree" "$base_sha" "$head_sha" >/dev/null 2>&1; then
+    if node "$root/tools/comment-only-check.mjs" "$worktree" "$base_sha" "$head_sha" >&2; then
       exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" \
         --reviewed-sha "$head_sha" --comment-only --confirm
     fi

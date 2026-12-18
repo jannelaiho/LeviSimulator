@@ -32,7 +32,7 @@ to one decision a day and keep code moving:
   pull request says how the first run after merging will be checked.
 - Do not ask the owner per pull request. Write `Waiting for: owner merge (workflow batch)` in its description
   and leave it ready for review. The coordinator collects every ready workflow pull request and asks the owner once,
-  on one decision card, then squash-merges each approved one with `tools/merge-pr.sh` run from the session (the workflow token may
+  on one decision card, then squash-merges each approved one with `tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --checks-passed --confirm` run from the session (the workflow token may
   not merge a workflow change), oldest first, and checks its first run.
 
 ## The commands, in one block

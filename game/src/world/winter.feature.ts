@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { featureAnchor } from "../place/anchors";
 import { defineFeature } from "../features/context";
 import { VILLAGE_WINTER_ENABLED } from "../flags";
 import { hiDetail } from "../render/quality";
@@ -9,7 +10,7 @@ export default defineFeature(
   VILLAGE_WINTER_ENABLED && {
     mount(ctx) {
       if (!hiDetail()) return;
-      const roof = ctx.world.roofs.get("b385245599");
+      const roof = ctx.world.roofs.get(featureAnchor("building.winterRoof"));
       if (!roof) return;
       const bays: THREE.Matrix4[] = [];
       for (const [x, y, z, endX, , endZ] of roof.eaves) {

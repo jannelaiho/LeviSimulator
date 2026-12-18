@@ -1,5 +1,5 @@
 // Street and square dressing placed by props.ts after every other prop (so no existing takeable / knockable
-import { SQUARE_STREET } from "../place/venues";
+import { SQUARE_STREET, venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import type { Pt } from "../types";
 import type { YardKit } from "./openYards/dressTypes";
@@ -118,9 +118,6 @@ function aFrameProto(r: () => number): Proto {
     { geo: box(0.62, 0.04, 0.3, 0, 0.94, 0), color: SNOW },
   ]);
 }
-
-// Venue ids are stable.
-const HOTEL_VENUE_ID = "v10";
 
 function picnicProto(): Proto {
   const W = C("#7a5a3c");
@@ -507,7 +504,7 @@ function core(k: YardKit, x: LooksExtra): void {
         k.q.addBox(px, pz, 0.9, 0.25, yaw, 1.1);
       });
     // The hotel door is where every player spawns; a table there only blocks the way out.
-    if (h % 4 === 1 && d.venue.id !== HOTEL_VENUE_ID)
+    if (h % 4 === 1 && !venueHasTag(d.venue.id, "playerHotel"))
       tryPut(3.5, 2.6, 1.3, (px, pz, yaw) => {
         k.put(picnicProto(), px, pz, yaw + Math.PI / 2);
         k.q.addBox(px, pz, 0.9, 0.9, yaw + Math.PI / 2, 0.8);

@@ -241,7 +241,7 @@ vec3 surfN = vec3(0.0);
 // ---- ground colour: procedural snow close up; the aerial photo only far away and as a heavily blurred tint
 vec3 photo = diffuseColor.rgb;
 float loL = dot(textureLod(map, vMapUv, 7.0).rgb, vec3(0.3, 0.59, 0.11));
-vec3 col = vec3(0.56, 0.58, 0.635) * mix(1.0, clamp(loL / 0.555, 0.72, 1.08), 0.4);
+vec3 col = vec3(0.56, 0.58, 0.635) * mix(1.0, clamp(loL / 0.555, 0.72, 1.08), 0.4 * (0.3 + 0.7 * uSnowDay));
 col *= 0.92 + 0.16 * (n1 * 0.5 + n2 * 0.5);
 col *= 0.96 + 0.08 * nz(wp / 0.7) * nearF;
 // broad, soft brightness variation (wind-scoured vs. freshly deposited snow)
@@ -434,7 +434,7 @@ diffuseColor.rgb = col;
 `;
 
 const NORMAL_F = `
-normal = normalize(normal + mat3(viewMatrix) * vec3(surfN.x, 0.0, surfN.z) * 0.55);
+normal = normalize(normal + mat3(viewMatrix) * vec3(surfN.x, 0.0, surfN.z) * 0.55 * (0.4 + 0.6 * uSnowDay));
 `;
 
 const EMISSIVE_F = `

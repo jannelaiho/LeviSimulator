@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { Recorder, replay, hashState, HASH_EVERY } from "./src/sim/replay.ts"; export { step } from "./src/sim/index.ts"; export { newState, TICK } from "./src/sim/state.ts";`,
+    contents: `export { Recorder, replay, hashState, HASH_EVERY } from "./src/sim/replay.ts"; export { step } from "./src/sim/index.ts"; export { newState, TICK, serialize } from "./src/sim/state.ts"; export { wx } from "./src/weather/state.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -12,7 +12,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { Recorder, replay, hashState, HASH_EVERY, step, newState, TICK } = await import(
+const { Recorder, replay, hashState, HASH_EVERY, step, newState, TICK, serialize, wx } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 
@@ -39,6 +39,7 @@ const world = {
   liftPath: () => null,
 };
 
+const globalWorld = world;
 const TICKS = 930; // not a multiple of HASH_EVERY, so finish() adds a last hash
 const base = { forward: 0, right: 0, run: false, jump: false, jumpHeld: false, jumpCharge: false, jumpRelease: false, camYaw: 0 };
 function script(t) {
@@ -67,7 +68,7 @@ function session(seed, tweak) {
     s.events.length = 0;
     modes.add(s.player.mode);
   }
-  return { s, rec: rec.finish(s), modes };
+  return { s, rec: rec.finish(), modes };
 }
 
 const a = session(7);
@@ -106,7 +107,44 @@ const s1 = newState(0, 0, 3);
 step(s1, base, cmds, world, TICK);
 once.tick(base, cmds, s1);
 cmds[0].x = 99;
-ok(once.finish(s1).frames[0].commands[0].x === 1, "the recorder keeps its own copy of the commands");
+ok(once.finish().frames[0].commands[0].x === 1, "the recorder keeps its own copy of the commands");
+
+// changes made between steps (tours, rides, NPC shoves) and the live weather are recorded and replayed
+{
+  const world = { ...globalWorld, isOnPath: () => true, isOnRoad: () => true };
+  const s = newState(0, 0, 5);
+  s.stats.hasSkis = true;
+  const rec = new Recorder(s, TICK, HASH_EVERY, wx);
+  const was = { skiMu: wx.skiMu, k: wx.k };
+  for (let t = 0; t < 400; t++) {
+    const { input, commands } = script(t);
+    if (t === 100) s.player.x += 3.5;
+    if (t === 150) s.stats.fun = 12;
+    if (t === 200) s.interior = { id: "v1" };
+    if (t === 250) delete s.interior;
+    if (t === 260) s.coldCrank = 1.5;
+    wx.skiMu = t < 300 ? 1 : 0.4;
+    wx.k = t / 400;
+    const before = { state: serialize(s), wx };
+    const sent = commands.slice();
+    step(s, input, commands, world, TICK);
+    rec.tick(input, sent, s, before);
+    s.events.length = 0;
+  }
+  s.player.x += 9;
+  const out = rec.finish();
+  Object.assign(wx, was);
+  ok(out.frames.some((f) => f.sync) && out.frames.some((f) => f.wx), "state changed between steps and weather changes are recorded");
+  ok(out.frames.filter((f) => f.wx).length < 400, "weather is stored only when it changes");
+  const wxBefore = JSON.stringify(wx);
+  const rr = replay(JSON.parse(JSON.stringify(out)), world);
+  ok(rr.ok, `a recording with outside changes and changing weather replays (${rr.divergedAt ?? "no divergence"})`);
+  ok(JSON.stringify(wx) === wxBefore, "the live weather is put back after a replay");
+  const noSync = { ...out, frames: out.frames.map(({ sync, ...f }) => f) };
+  ok(!replay(noSync, world).ok, "without the patches the same recording parts");
+  const noWx = { ...out, wx: undefined, frames: out.frames.map(({ wx: _w, ...f }) => f) };
+  ok(!replay(noWx, world).ok, "without the weather the same recording parts");
+}
 
 let threw = false;
 try {

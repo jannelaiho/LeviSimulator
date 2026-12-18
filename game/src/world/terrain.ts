@@ -1,6 +1,6 @@
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { VILLAGE_WINTER_ENABLED } from "../flags";
-import { wxPowderU } from "../weather/state";
+import { wxBareU, wxPowderU } from "../weather/state";
 import * as THREE from "three";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
@@ -141,6 +141,7 @@ varying vec3 vWN;
 uniform sampler2D uGlowMap, uDetail, uSurf, uLake, uForest, uYard;
 uniform float uGlowStrength, uHalf, uDetailR, uIsBase, uForestGain;
 uniform float uPowder; // fresh snow over the groomed pistes 0..1
+uniform float uBare; // share of the ground the melt has uncovered 0..1
 uniform vec2 uOff;
 uniform float uHiDetail;
 uniform vec3 uHiSquare, uIceHorizon, uIceZenith;
@@ -417,6 +418,18 @@ if (lake > 0.0) {
 float farF = smoothstep(300.0, 1100.0, dist);
 float spk = nz(wp / 6.0) * 0.55 + hsh(floor(wp / 3.5)) * 0.45;
 col *= 1.0 - fr * farF * (1.0 - pcov) * (1.0 - rmask) * (0.18 + 0.4 * smoothstep(0.45, 0.85, spk)) * (1.0 - top * 0.4);
+// ---- spring melt: the snow thins from the yards, the forest floor and the steep ground first; pistes hold longest
+if (uBare > 0.0) {
+  float mf = nz(wp / 19.0) * 0.5 + nz(wp / 5.3) * 0.3 + n3 * 0.2;
+  float lead = under * 0.18 + yt * 0.14 + slope * 0.5 + smoothstep(0.0, 0.3, fpath) * 0.1 - pcov * 0.4 - top * 0.25;
+  float need = uBare * 1.35 + lead - 0.35;
+  float bareM = smoothstep(mf - 0.06, mf + 0.06, need) * (1.0 - lake) * (1.0 - rmask);
+  float wet = smoothstep(mf - 0.2, mf + 0.02, need) * (1.0 - lake) * (1.0 - rmask);
+  vec3 soil = mix(vec3(0.17, 0.13, 0.095), vec3(0.26, 0.22, 0.13), nz(wp / 1.7)) * (0.85 + 0.3 * n3);
+  col = mix(col, col * vec3(0.8, 0.82, 0.84), wet * 0.6);
+  col = mix(col, soil, bareM);
+  surfN.xz *= 1.0 - bareM * 0.6;
+}
 diffuseColor.rgb = col;
 `;
 
@@ -509,6 +522,7 @@ function terrainMaterial(
       uSnowDay: u.uSnowDay,
       uHiSquare: u.uHiSquare,
       uPowder: wxPowderU,
+      uBare: wxBareU,
       uDetail: { value: detail },
       uHalf: { value: half },
       uIsBase: { value: isDetail ? 0 : 1 },

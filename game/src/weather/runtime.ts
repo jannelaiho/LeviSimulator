@@ -3,7 +3,7 @@ import { seasonFrame } from "../season";
 import { worldMinutes } from "../net/worldClock";
 import type { SimState } from "../sim/types";
 import type { LiftData } from "../types";
-import { wx, wxPowderU } from "./state";
+import { wx, wxBareU, wxPowderU } from "./state";
 import { liveWx } from "./live";
 export { wx } from "./state";
 
@@ -157,6 +157,7 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   wx.ice = sea.id === "spring" || sea.id === "vappu" ? clamp01((-temp - 2) / 6) * (1 - afternoon) * sm((12 - hour) / 3) : 0;
   wx.powder = kind === "blizzard" ? k : kind === "powder" ? wx.k : 0;
   wxPowderU.value = wx.powder;
+  wxBareU.value = 1 - sea.snowCover;
   let mu = 1;
   mu *= 1 + 2.2 * wx.powder;
   if (kind === "bluebird") mu *= 1 - 0.25 * k;

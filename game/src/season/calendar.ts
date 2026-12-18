@@ -1,4 +1,5 @@
 // Periods are real-date windows in Europe/Helsinki; offSeason (Jun 1 - Sep 30) falls back to the default kaamos look.
+import { SNOW_SEASON_ENABLED } from "../flags.ts";
 import { place } from "../place/index.ts";
 import { dayStrength, summerTime, sunOn, type Sun } from "./solar";
 
@@ -69,6 +70,28 @@ function idOf(mo: number, d: number): { id: SeasonId; off: boolean } {
   return { id: "kaamos", off: true };
 }
 
+const MELT: [number, number][] = [
+  [5.8, 1],
+  [6.3, 0.85],
+  [6.77, 0.6],
+  [7.1, 0.45],
+  [7.6, 0.2],
+  [7.97, 0.1],
+];
+
+export function meltCover(mo: number, d: number): number {
+  const t = ((mo + 2) % 12) + (d - 1) / 31;
+  if (t <= MELT[0][0] || t > 8) return 1;
+  for (let i = 1; i < MELT.length; i++) {
+    const [t1, v1] = MELT[i];
+    if (t <= t1) {
+      const [t0, v0] = MELT[i - 1];
+      return v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
+    }
+  }
+  return MELT[MELT.length - 1][1];
+}
+
 export function realNewYear(ms: number): boolean {
   const p = helsinkiParts(ms);
   return (p.mo === 12 && p.d === 31 && p.h === 23 && p.mi >= 50) || (p.mo === 1 && p.d === 1 && p.h === 0 && p.mi < 20);
@@ -80,7 +103,7 @@ export function seasonAt(ms: number): Season {
   const sun = sunOn(p.y, p.mo, p.d, summerTime(p.y, p.mo, p.d), place.latitude);
   const daylight = off ? 0 : dayStrength(sun);
   const crowd = { early: 0.6, kaamos: 0.9, advent: 1.0, xmas: 1.25, nye: 1.35, skiweek: 1.4, spring: 1.05, vappu: 1.1 }[id];
-  const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : 1;
+  const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : SNOW_SEASON_ENABLED && !off ? meltCover(p.mo, p.d) : 1;
   const xmas = id === "xmas" ? 1 : id === "advent" ? 0.75 : id === "nye" ? 0.6 : id === "early" && p.mo === 11 && p.d >= 23 ? 0.3 : 0;
   const pad = (n: number) => String(n).padStart(2, "0");
   return {

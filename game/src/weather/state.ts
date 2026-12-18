@@ -70,3 +70,4 @@ export const wx: WxLive = {
 };
 
 export const wxPowderU = { value: 0 };
+export const wxBareU = { value: 0 };

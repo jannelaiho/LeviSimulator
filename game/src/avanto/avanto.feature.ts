@@ -52,6 +52,36 @@ type AvantoState = ReturnType<typeof createState>;
 
 const now = (): number => performance.now() / 1000;
 
+export default defineFeature("avanto", {
+  after: ["interiors", "net", "quests", "scores", "phone", "photogoals", "conga"],
+  mount(ctx) {
+    const st = createState(ctx);
+    const onKeyDown = (e: KeyboardEvent): void => onKey(st, e);
+    window.addEventListener("keydown", onKeyDown);
+    installHook(st);
+    installPrompt(st);
+    installFrame(st);
+    installLate(st);
+    const momentsBefore = installMoments(st);
+    if (MINIGAME_SHARE_ENABLED) installNet(st);
+    ctx.debug("avanto", {
+      get dare() {
+        return st.dare;
+      },
+      get party() {
+        return st.party;
+      },
+    });
+    ctx.onDispose(() => {
+      window.removeEventListener("keydown", onKeyDown);
+      st.phone.momentsInFrame = momentsBefore;
+      setBlur(st, 0);
+      st.interiors.dareHook = null;
+      st.interiors.plungeHold = false;
+    });
+  },
+});
+
 function createState(ctx: AppContext) {
   return {
     ctx,
@@ -345,33 +375,3 @@ function installNet(st: AvantoState): void {
     };
   }
 }
-
-export default defineFeature("avanto", {
-  after: ["interiors", "net", "quests", "scores", "phone", "photogoals", "conga"],
-  mount(ctx) {
-    const st = createState(ctx);
-    const onKeyDown = (e: KeyboardEvent): void => onKey(st, e);
-    window.addEventListener("keydown", onKeyDown);
-    installHook(st);
-    installPrompt(st);
-    installFrame(st);
-    installLate(st);
-    const momentsBefore = installMoments(st);
-    if (MINIGAME_SHARE_ENABLED) installNet(st);
-    ctx.debug("avanto", {
-      get dare() {
-        return st.dare;
-      },
-      get party() {
-        return st.party;
-      },
-    });
-    ctx.onDispose(() => {
-      window.removeEventListener("keydown", onKeyDown);
-      st.phone.momentsInFrame = momentsBefore;
-      setBlur(st, 0);
-      st.interiors.dareHook = null;
-      st.interiors.plungeHold = false;
-    });
-  },
-});

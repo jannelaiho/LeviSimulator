@@ -44,5 +44,6 @@ ok(M.payout(100, 1000, 150, 5) >= M.BASE / 2, "the payout has a floor");
 ok(M.punctuality(0, 150) === 1 && M.punctuality(1000, 150) === 0, "punctuality is clamped between 0 and 1");
 ok(M.grade(100) !== M.grade(60) && M.grade(60) !== M.grade(10), "the cake has three grades");
 ok(M.LINES.done(60, 100).includes("60"), "the thank-you line names the payout");
+ok(M.TAXI_HIT > 0 && M.TAXI_HIT < 100, "a taxi ride bumps the cake without ruining it");
 
 process.exit(bad ? 1 : 0);

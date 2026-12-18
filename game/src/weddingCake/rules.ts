@@ -5,6 +5,7 @@ export const SHOP_REACH = 4;
 export const SAFE_MPS = 3.6;
 export const WOBBLE_PER_MPS = 1.5;
 export const CRASH_HIT = 35;
+export const TAXI_HIT = 30;
 export const BASE = 10;
 export const COND_PAY = 55;
 export const PUNCT_PAY = 55;

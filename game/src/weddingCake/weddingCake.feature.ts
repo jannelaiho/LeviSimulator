@@ -5,7 +5,8 @@ import { doneEncounters } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { pickFar } from "../lostTourist/rules";
 import { hash01 } from "../npc/rng";
-import { CRASH_HIT, DRIVE_WOBBLE_CAP, LINES, payout, REACH, SHOP_REACH, type Stage, WARN, wobbleRate } from "./rules";
+import { driveOf } from "../sim/vehicle";
+import { CRASH_HIT, DRIVE_WOBBLE_CAP, LINES, payout, REACH, SHOP_REACH, type Stage, TAXI_HIT, WARN, wobbleRate } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -67,6 +68,7 @@ export default defineFeature("weddingCake", {
     let ruined = 0;
     let warned = 0;
     let wasCrashed = false;
+    let wasTaxi = false;
     const at = new THREE.Vector3();
     const target = { x: 0, z: 0, label: "", icon: "" };
     const onFoot = (s: ReturnType<typeof ctx.state>) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
@@ -135,6 +137,9 @@ export default defineFeature("weddingCake", {
         const crashed = p.mode === "crashed";
         if (crashed && !wasCrashed) hurt(CRASH_HIT);
         wasCrashed = crashed;
+        const taxi = driveOf(s).taxi?.phase === "riding";
+        if (taxi && !wasTaxi) hurt(TAXI_HIT);
+        wasTaxi = taxi;
         if (!crashed) {
           const rate = wobbleRate(Math.hypot(p.vx, p.vz));
           hurt((p.mode === "drive" ? Math.min(rate, DRIVE_WOBBLE_CAP) : rate) * f.dt);
@@ -201,6 +206,7 @@ export default defineFeature("weddingCake", {
           secs = 0;
           warned = 0;
           wasCrashed = false;
+          wasTaxi = false;
           metres = Math.hypot(shop[0] - h.x, shop[1] - h.z);
           aim(h.x, h.z, "Wedding", "💒");
           ctx.toast(LINES.take, "info");

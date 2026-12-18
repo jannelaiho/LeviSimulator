@@ -20,6 +20,11 @@ tools/merge-ready-pr.sh. A pull request that changes .github/workflows/ is merge
 EOF
 }
 
+patch_id() {
+  base=$(git merge-base origin/main "$1") || return 1
+  git diff --binary "$base" "$1" | git patch-id --verbatim | cut -d' ' -f1
+}
+
 fail() {
   printf 'ship-pr: %s\n' "$*" >&2
   exit "${2:-2}"
@@ -142,19 +147,22 @@ while :; do
       branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
       if [ "$(git branch --show-current 2>/dev/null)" = "$branch" ] && [ -z "$(git status --short)" ]; then
         update=
-        case "$branch" in claude/*) update=--merge-main ;; esac
-        printf 'ship-pr: main moved; %s once with tools/open-pr.sh and trying again\n' "${update:+merging main in}${update:-rebasing}"
+        how=rebasing
+        case "$branch" in claude/*) update=--merge-main; how='merging main in' ;; esac
+        printf 'ship-pr: main moved; %s once with tools/open-pr.sh and trying again\n' "$how"
         before=$(git rev-parse HEAD)
-        before_patch=$(git diff "$(git merge-base origin/main HEAD)" HEAD | git patch-id --stable | cut -d' ' -f1)
         if sh "$(dirname "$0")/open-pr.sh" --confirm --repo "$repo" $update >/dev/null; then
           pr_json=$(gh api "repos/$repo/pulls/$pr")
           last_comment=$(gh api --paginate --slurp "repos/$repo/issues/$pr/comments?per_page=100" | jq '[.[][].id] | max // 0')
           gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$label" >/dev/null || fail "could not add the label again after the rebase"
           waited=0
           if [ "$before" != "$(git rev-parse HEAD)" ]; then
-            after_patch=$(git diff "$(git merge-base origin/main HEAD)" HEAD | git patch-id --stable | cut -d' ' -f1)
-            if [ "$before_patch" = "$after_patch" ]; then
-              printf 'ship-pr: branch updated; the patch is unchanged, so the review and test:pr record still count\n'
+            before_patch=$(patch_id "$before") || before_patch=
+            after_patch=$(patch_id HEAD) || after_patch=
+            if [ -z "$before_patch" ] || [ -z "$after_patch" ]; then
+              printf 'ship-pr: branch updated; could not compare the patch, so check the review and test:pr record\n'
+            elif [ "$before_patch" = "$after_patch" ]; then
+              printf 'ship-pr: branch updated; the patch is unchanged, so the review and test:pr record should still count\n'
             else
               printf 'ship-pr: branch updated and the patch changed (main touched the same files); the review and test:pr record may need redoing\n'
             fi

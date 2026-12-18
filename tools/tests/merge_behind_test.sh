@@ -98,7 +98,7 @@ setup feature_conflict
 main_before=$(git --git-dir="$tmp/origin.git" rev-parse main)
 feature_before=$(git --git-dir="$tmp/origin.git" rev-parse feature)
 status=$(run_merge)
-[[ $status == 2 ]] && grep -Fq 'GitHub refused the squash merge' "$tmp/output" || {
+[[ $status == 3 ]] && grep -Fq 'GitHub refused the squash merge' "$tmp/output" || {
   cat "$tmp/output" >&2
   echo 'FAIL a conflicting branch was not refused' >&2
   exit 1

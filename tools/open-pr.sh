@@ -104,6 +104,10 @@ if [ -n "$body_file" ]; then
   [ "${body_file#/}" != "$body_file" ] || body_file="$PWD/$body_file"
   [ -f "$body_file" ] || fail "body file not found: $body_file"
 fi
+if [ -n "$title" ]; then
+  printf '%s\n' "$title" | grep -Eq '^(feat|fix|refactor|perf|test|docs|chore|build|ci): [^[:space:]]' ||
+    fail "the title \"$title\" is not a \"type: summary\" commit subject; type is feat, fix, refactor, perf, test, docs, chore, build or ci, and the title becomes the squash commit on main"
+fi
 
 root=$(git rev-parse --show-toplevel)
 [ ! -d "$(git -C "$root" rev-parse --git-path rebase-merge)" ] && [ ! -d "$(git -C "$root" rev-parse --git-path rebase-apply)" ] ||

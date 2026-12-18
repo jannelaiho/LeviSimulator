@@ -2719,40 +2719,7 @@ export class Props {
     const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(solidMat, glowU, this.hf.half, { scale: 1.1 });
     this.solidMat = solidMat;
-    const bankMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    applyGlow(bankMat, glowU, this.hf.half, { scale: 1.1 });
-    const bankGlowCompile = bankMat.onBeforeCompile;
-    bankMat.onBeforeCompile = (shader, renderer) => {
-      bankGlowCompile.call(bankMat, shader, renderer);
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          `#include <common>
-float bankHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-float bankNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(bankHash(i), bankHash(i + vec2(1.0, 0.0)), f.x),
-    mix(bankHash(i + vec2(0.0, 1.0)), bankHash(i + vec2(1.0)), f.x), f.y);
-}`,
-        )
-        .replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
-{
-  float close = 1.0 - smoothstep(18.0, 95.0, length(vGWPos.xz - cameraPosition.xz));
-  if (close > 0.0) {
-    float broad = bankNoise(vGWPos.xz * 0.42);
-    float grain = bankNoise(vGWPos.xz * 7.0);
-    float ripple = sin(dot(vGWPos.xz, normalize(vec2(0.8, 0.6))) * 11.0 + broad * 4.0);
-    diffuseColor.rgb *= mix(1.0, 0.95 + broad * 0.055 + grain * 0.035 + ripple * 0.012, close);
-  }
-}`,
-        );
-    };
-    bankMat.customProgramCacheKey = () => "snowbanks-glow-2";
+    const bankMat = this.makeBankMaterial(glowU);
     this.bankMat = bankMat;
     const signMat = new THREE.MeshLambertMaterial({
       map: this.atlas.texture,
@@ -2800,37 +2767,7 @@ float bankNoise(vec2 p) {
     const flagDepth = flagDepthMaterial("world", { L: 1.8 });
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     this.glowMat = glowMat;
-    const flameMat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      toneMapped: false,
-      transparent: true,
-      opacity: 0.8,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    });
-    const time = this.flameTime;
-    flameMat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = time;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aExtra;\nuniform float uTime;").replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-{
-  // model matrix is identity (merged in world space): flicker around the flame base
-  vec3 b = aExtra.xyz;
-  float s = aExtra.w * 37.0;
-  vec3 d = transformed - b;
-  float h = max(d.y, 0.0);
-  float k = 1.0 + 0.22 * sin(uTime * 13.0 + s) + 0.12 * sin(uTime * 23.0 + s * 1.7);
-  d.y *= k;
-  d.x += h * h * 0.35 * sin(uTime * 7.0 + s + d.y * 4.0);
-  d.z += h * h * 0.35 * cos(uTime * 6.0 + s * 1.3 + d.y * 4.0);
-  d.xz *= 1.0 + 0.1 * sin(uTime * 17.0 + s * 2.1);
-  transformed = b + d;
-}`,
-      );
-    };
-    flameMat.customProgramCacheKey = () => "flame";
+    const flameMat = this.makeFlameMaterial();
     this.flameMat = flameMat;
 
     const chunks = new Map<number, PropChunk>();
@@ -2867,42 +2804,118 @@ float bankNoise(vec2 p) {
     add(this.flameB, flameMat, "flames", 5);
     this.chunks = [...chunks.values()];
 
-    if (this.xmasPos.length || this.yardBulbs?.size) {
-      const m = new THREE.PointsMaterial({
-        size: 0.42,
-        map: haloTexture(),
-        vertexColors: true,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        sizeAttenuation: true,
-        toneMapped: false,
-      });
-      m.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace("#include <fog_vertex>", "gl_PointSize = max(gl_PointSize, 1.6);\n#include <fog_vertex>");
-      };
-      this.xmasMat = m;
-      const bulbs = new THREE.Group();
-      bulbs.name = "christmas-lights";
-      this.group.add(bulbs);
-      const points = (pos: number[], col: number[]): THREE.Points => {
-        const g = new THREE.BufferGeometry();
-        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-        g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-        g.computeBoundingSphere();
-        const o = new THREE.Points(g, m);
-        o.name = "christmas-bulbs";
-        o.renderOrder = 11;
-        bulbs.add(o);
-        return o;
-      };
-      if (this.xmasPos.length) points(this.xmasPos, this.xmasCol);
-      if (this.yardBulbs && this.yardB)
-        for (const [k, l] of this.yardBulbs) {
-          const [cx, cz] = this.yardB.centre(k);
-          this.chunks.push({ meshes: [points(l.pos, l.col)], cx, cz, range: YARD_SHOW_LOW });
-        }
-    }
+    this.addChristmasBulbs();
+  }
+
+  private makeBankMaterial(glowU: GlowUniforms): THREE.MeshLambertMaterial {
+    const bankMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    applyGlow(bankMat, glowU, this.hf.half, { scale: 1.1 });
+    const bankGlowCompile = bankMat.onBeforeCompile;
+    bankMat.onBeforeCompile = (shader, renderer) => {
+      bankGlowCompile.call(bankMat, shader, renderer);
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+float bankHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float bankNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(bankHash(i), bankHash(i + vec2(1.0, 0.0)), f.x),
+    mix(bankHash(i + vec2(0.0, 1.0)), bankHash(i + vec2(1.0)), f.x), f.y);
+}`,
+        )
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+{
+  float close = 1.0 - smoothstep(18.0, 95.0, length(vGWPos.xz - cameraPosition.xz));
+  if (close > 0.0) {
+    float broad = bankNoise(vGWPos.xz * 0.42);
+    float grain = bankNoise(vGWPos.xz * 7.0);
+    float ripple = sin(dot(vGWPos.xz, normalize(vec2(0.8, 0.6))) * 11.0 + broad * 4.0);
+    diffuseColor.rgb *= mix(1.0, 0.95 + broad * 0.055 + grain * 0.035 + ripple * 0.012, close);
+  }
+}`,
+        );
+    };
+    bankMat.customProgramCacheKey = () => "snowbanks-glow-2";
+    return bankMat;
+  }
+
+  private makeFlameMaterial(): THREE.MeshBasicMaterial {
+    const flameMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      toneMapped: false,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    const time = this.flameTime;
+    flameMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = time;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aExtra;\nuniform float uTime;").replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+{
+  // model matrix is identity (merged in world space): flicker around the flame base
+  vec3 b = aExtra.xyz;
+  float s = aExtra.w * 37.0;
+  vec3 d = transformed - b;
+  float h = max(d.y, 0.0);
+  float k = 1.0 + 0.22 * sin(uTime * 13.0 + s) + 0.12 * sin(uTime * 23.0 + s * 1.7);
+  d.y *= k;
+  d.x += h * h * 0.35 * sin(uTime * 7.0 + s + d.y * 4.0);
+  d.z += h * h * 0.35 * cos(uTime * 6.0 + s * 1.3 + d.y * 4.0);
+  d.xz *= 1.0 + 0.1 * sin(uTime * 17.0 + s * 2.1);
+  transformed = b + d;
+}`,
+      );
+    };
+    flameMat.customProgramCacheKey = () => "flame";
+    return flameMat;
+  }
+
+  private addChristmasBulbs(): void {
+    if (!(this.xmasPos.length || this.yardBulbs?.size)) return;
+    const m = new THREE.PointsMaterial({
+      size: 0.42,
+      map: haloTexture(),
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+      toneMapped: false,
+    });
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace("#include <fog_vertex>", "gl_PointSize = max(gl_PointSize, 1.6);\n#include <fog_vertex>");
+    };
+    this.xmasMat = m;
+    const bulbs = new THREE.Group();
+    bulbs.name = "christmas-lights";
+    this.group.add(bulbs);
+    const points = (pos: number[], col: number[]): THREE.Points => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      g.computeBoundingSphere();
+      const o = new THREE.Points(g, m);
+      o.name = "christmas-bulbs";
+      o.renderOrder = 11;
+      bulbs.add(o);
+      return o;
+    };
+    if (this.xmasPos.length) points(this.xmasPos, this.xmasCol);
+    if (this.yardBulbs && this.yardB)
+      for (const [k, l] of this.yardBulbs) {
+        const [cx, cz] = this.yardB.centre(k);
+        this.chunks.push({ meshes: [points(l.pos, l.col)], cx, cz, range: YARD_SHOW_LOW });
+      }
   }
 
   setNight(n: number): void {

@@ -4,7 +4,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_KINDS, NPC_ENTRIES, NPC_ENTRIES_MAX, NPC_MSG_MAX, NPC_KIND, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F, FLAGS_MAX, FX_BEARS, FX_CROWD, FX_SKIERS, npcKindOk, helloFx } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
+    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_KINDS, NPC_ENTRIES, NPC_ENTRIES_MAX, NPC_MSG_MAX, NPC_KIND, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F, FLAGS_MAX, FX_BEARS, FX_CROWD, FX_SKIERS, FX_ANIMALS, npcKindOk, helloFx } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -51,6 +51,14 @@ check(
 );
 check(!m.npcKindOk(m.FX_SKIERS, m.NPC_KIND.skier), "FX_SKIERS alone is not enough");
 check(!m.npcKindOk(SK, m.NPC_KIND.bear) && m.npcKindOk(SK | m.FX_BEARS, m.NPC_KIND.bear), "bears need FX_BEARS");
+check(m.NPC_KIND.animal > m.NPC_KIND.skier, "the animal kind is appended after the older kinds");
+check((m.helloFx(m.FX_ANIMALS | m.FX_CROWD) & m.FX_ANIMALS) !== 0, "the server keeps a client's FX_ANIMALS bit");
+const AN = m.FX_CROWD | m.FX_ANIMALS;
+check(
+  m.npcKindOk(AN, m.NPC_KIND.animal) && !m.npcKindOk(m.FX_CROWD | m.FX_SKIERS, m.NPC_KIND.animal) && !m.npcKindOk(m.FX_ANIMALS, m.NPC_KIND.animal),
+  "animals need FX_CROWD and FX_ANIMALS",
+);
+check(m.validNpcEntries(["l", [1, m.NPC_KIND.animal, 0, 0, 0, 0, 0, 0xffffff]], 1, near)?.[0][7] === 0xffffff, "an animal entry keeps its packed flags");
 check(
   m.npcKindOk(0, m.NPC_KIND.moose) && !m.npcKindOk(0, m.NPC_KIND.van) && !m.npcKindOk(0, m.NPC_KIND.walker),
   "an old client keeps people, officers and moose only",

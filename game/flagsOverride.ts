@@ -100,6 +100,7 @@ export function transformFlags(
   return out + overrideHelper(known, preview);
 }
 
+// In a plain build only PREVIEW_FLAGS can be overridden, and only to turn them on.
 function overrideHelper(known: string[], preview: readonly string[]): string {
   return `
 var __flagUrl;

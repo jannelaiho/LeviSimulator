@@ -25,6 +25,7 @@ RAW_SIZE = E1 - E0           # 6400 m: area of the raw NLS download
 CE, CN = E0 + RAW_SIZE / 2, N0 + RAW_SIZE / 2
 SIZE = PLACE["area"]["playSize"]
 HALF = SIZE / 2
+# raw pixels cropped from each side; 2.0 is DEM_RES in pixels
 CROP = int((RAW_SIZE - SIZE) / 2 / 2.0)
 
 VILLAGE_CENTRE = (-1450.0, -1800.0)
@@ -32,6 +33,7 @@ VILLAGE_RADIUS = 750.0
 SLOPE_RADIUS = 180.0
 GRID = PLACE["area"]["heightGrid"]
 TEX = 4096
+# masks are painted at 2x, then downsampled for soft edges
 PAINT = 8192
 DEM_RES = 2.0
 
@@ -357,7 +359,6 @@ def build_venues(tagged_nodes, nodes, buildings, roads, pistes, lifts):
         venues.append({"id": vid, "name": name, "kind": kind, "x": r1(x), "z": r1(z), "door": [float(c) for c in make_door(b, x, z)]})
         return venues[-1]
 
-
     rental = add_synthetic("rental", "Ski Rental", base)
     hotels = [v for v in venues if v["kind"] == "hotel"]
     if hotels:
@@ -492,6 +493,7 @@ def main():
         for k in [k for k in b if k.startswith("_")]:
             del b[k]
     feats = {"lifts": lifts, "pistes": pistes, "buildings": buildings, "roads": roads, "venues": venues, "spawns": spawns}
+    # needs the height.bin written above
     from build_lakes import lakes_from_osm
     feats["lakes"] = lakes_from_osm(nodes, ways)
     from augment_features import augment

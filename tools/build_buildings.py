@@ -148,7 +148,7 @@ def sample_roof(ortho, pts):
         return None
     m = Image.new("L", ((x1 - x0) * 4, (y1 - y0) * 4), 0)
     ImageDraw.Draw(m).polygon([((x - x0) * 4, (y - y0) * 4) for x, y in pp], fill=255)
-    m = np.asarray(m.resize((x1 - x0, y1 - y0), Image.BOX)) > 190
+    m = np.asarray(m.resize((x1 - x0, y1 - y0), Image.BOX)) > 190  # pixels fully inside
     px = ortho[y0:y1, x0:x1][m].astype(np.float32)
     if len(px) < 3:
         return None

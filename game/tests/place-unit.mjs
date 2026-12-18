@@ -59,3 +59,6 @@ for (const tag of ["playerHotel", "meet:poro", "meet:panodraama", "meet:k6", "me
 const roadNames = new Set(world.roads.map((r) => r.name));
 for (const n of [...venues.streets.wide, venues.streets.square]) if (!roadNames.has(n)) fail(`street ${n} is not in features.json`);
 console.log("place unit ok");
+
+for (const name of ["signs", "webcams"]) JSON.parse(fs.readFileSync(new URL(`../../places/levi/${name}.json`, import.meta.url), "utf8"));
+if (p.shortName !== "Levi") fail("short name");

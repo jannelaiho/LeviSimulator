@@ -1,3 +1,4 @@
+import { place } from "../src/place/index.ts";
 import { CAM_NAMES, camFromPath } from "../src/webcams/names";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -9,12 +10,12 @@ export async function camLink(req: Request, assets: Fetcher): Promise<Response |
   const id = camFromPath(url.pathname);
   if (!id || !page.ok) return page;
   const [name, what] = CAM_NAMES[id];
-  const title = `Levi webcam: ${name}`;
+  const title = `${place.shortName} webcam: ${name}`;
   const tags = [
     ["og:type", "website"],
-    ["og:site_name", "Levi Simulator"],
+    ["og:site_name", place.title],
     ["og:title", title],
-    ["og:description", `${what}. Live from Levi Simulator, the comedic ski and après-ski game: watch who is out there right now.`],
+    ["og:description", `${what}. Live from ${place.title}, the comedic ski and après-ski game: watch who is out there right now.`],
     ["og:url", `${url.origin}${url.pathname}`],
     ["og:image", `${url.origin}/webcams/${id}.jpg`],
     ["og:image:width", "1200"],

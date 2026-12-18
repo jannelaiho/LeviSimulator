@@ -1,19 +1,9 @@
-export const CAM_NAMES = {
-  square: ["Levin tori", "The village square"],
-  street: ["Hissitie", "Sirkka's main street"],
-  apres: ["Après-ski", "Outside the après-ski club"],
-  porsas: ["Hullu Porsas Areena", "The club and the road past it"],
-  porsasIn: ["Hullu Porsas inside", "The club's dance floor"],
-  front: ["Eturinne", "The front slope from the bottom"],
-  liftBase: ["Eturinne lifts", "The queue at the gondola and the chairlift"],
-  frontTop: ["Glacier Express top", "The top station and the front slopes"],
-  worldcup: ["World Cup slope", "Levi Black, the slalom course"],
-  tuikku: ["Tuikkuu", "The fell restaurant and its sun deck"],
-  tuikkuIn: ["Tuikkuu inside", "The panorama hall"],
-  summit: ["Levi summit", "The top of the fell and the gondola"],
-  gondola: ["Gondoli 2000", "The gondola's bottom station"],
-  south: ["Levi South", "Sunny Express and the South slopes"],
-} as const satisfies Record<string, readonly [string, string]>;
+import webcams from "../../../places/levi/webcams.json" with { type: "json" };
+
+export const CAM_NAMES: Readonly<Record<keyof typeof webcams.names, readonly [string, string]>> = webcams.names as Record<
+  keyof typeof webcams.names,
+  [string, string]
+>;
 
 export type CamId = keyof typeof CAM_NAMES;
 

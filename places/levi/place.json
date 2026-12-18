@@ -2,6 +2,7 @@
   "id": "levi",
   "name": "Levi Simulator",
   "title": "Levi Simulator",
+  "shortName": "Levi",
   "village": "Sirkka",
   "defaultRoom": "sirkka-1",
   "timeZone": "Europe/Helsinki",

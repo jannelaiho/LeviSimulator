@@ -172,6 +172,9 @@ NL='
 '
 head_base=$(git -C "$worktree" merge-base "$main_sha" "$head_sha")
 if [ "$comment_only" = true ]; then
+  gh api "repos/$repo/commits/$head_sha/check-runs?per_page=100" |
+    jq -e '[.check_runs[] | select(.name == "T0")] | length > 0 and all(.conclusion == "success")' >/dev/null ||
+    fail "the T0 check has not passed on $head_sha; --comment-only needs it"
   node "$(dirname "$0")/comment-only-check.mjs" "$worktree" "$head_base" "$head_sha" ||
     fail "the pull request changes more than comments; it needs a review and a test:pr record"
 fi

@@ -108,6 +108,13 @@ function tryCourse(L: LakeInfo, ox: number, oz: number, dx: number, dz: number):
   const probe = (x: number, z: number): boolean =>
     safeAt(L, x, z) && safeAt(L, x + sx * (CONE_OFF + 4), z + sz * (CONE_OFF + 4)) && safeAt(L, x - sx * (CONE_OFF + 4), z - sz * (CONE_OFF + 4));
   for (const [x, z] of gates) if (!probe(x, z)) return null;
+  // thin patches can sit between two safe gates: sample the line itself every 4 m
+  for (let i = 1; i < GATES; i++) {
+    const [ax, az] = gates[i - 1];
+    const [bx, bz] = gates[i];
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4);
+    for (let k = 1; k < n; k++) if (!probe(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)) return null;
+  }
   // run-out past the finish and a roll-in before the start
   const last = gates[GATES - 1];
   if (!safeAt(L, last[0] + dx * 25, last[1] + dz * 25) || !safeAt(L, ox - dx * 18, oz - dz * 18)) return null;

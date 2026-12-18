@@ -88,6 +88,22 @@ ok(
   "only the light vehicles the ice carries may run",
 );
 
+// a thin patch between two gates, not at them, rules that heading out
+const patched = { ...lake, spots: [{ x: 200, z: 200, r: 14, t: 5, why: "patch" }] };
+const cp = R.layout(patched, { x: 200, z: 200 });
+let clear = true;
+if (cp)
+  for (let i = 1; i < R.GATES; i++)
+    for (let k = 0; k <= 12; k++)
+      clear =
+        clear &&
+        R.safeAt(
+          patched,
+          cp.gates[i - 1][0] + ((cp.gates[i][0] - cp.gates[i - 1][0]) * k) / 12,
+          cp.gates[i - 1][1] + ((cp.gates[i][1] - cp.gates[i - 1][1]) * k) / 12,
+        );
+ok(!cp || clear, "the line between the gates avoids a thin patch");
+
 // a run
 const run = { gate: 1, t: 0 };
 let r = null;

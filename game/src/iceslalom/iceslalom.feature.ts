@@ -13,7 +13,7 @@ import { currentVehicle } from "../sim/vehicle";
 import { iceField, lakeAt } from "../sim/iceField";
 import { reportScore } from "../scores/report";
 import { notify } from "../ui/notif";
-import { atGate, CONE_OFF, fmt, GATES, layout, lightEnough, PAR_S, prizeFor, stepRun, windowAt, type Course, type Run, type Window } from "./rules";
+import { atGate, CONE_OFF, fmt, GATES, layout, lightEnough, PAR_S, prizeFor, PRIZE_FUN, stepRun, windowAt, type Course, type Run, type Window } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -54,6 +54,7 @@ export default defineFeature(
       let nowT = 0;
       let laidDay = 0;
       let alerted = 0;
+      let paidDay = 0;
       let shown = -1;
       let runText = "";
       let line: { text: string; until: number } | null = null;
@@ -73,14 +74,14 @@ export default defineFeature(
         if (cones.instanceColor) cones.instanceColor.needsUpdate = true;
       };
 
-      const lay = (s: import("../sim").SimState): void => {
+      const lay = (): void => {
         const f = ctx.world.features;
         // the lake nearest the player that has room: only one course exists per room day, and every client picks alike
         // because the choice depends on the world only, never on where anybody stands
         const lakes = iceField(f).lakes.filter((L) => L.lake.kind !== "river" && L.lake.area > 4000);
         sl.course = null;
         const camp = lakes.find((L) => L.camp)?.camp;
-        const anchor = camp ?? { x: s.player.x, z: s.player.z };
+        const anchor = camp ?? (lakes[0] ? { x: (lakes[0].minX + lakes[0].maxX) / 2, z: (lakes[0].minZ + lakes[0].maxZ) / 2 } : { x: 0, z: 0 });
         const home = camp ? lakeAt(f, camp.x, camp.z) : null;
         for (const L of home ? [home, ...lakes.filter((q) => q !== home)] : lakes) {
           sl.course = layout(L, anchor);
@@ -92,10 +93,12 @@ export default defineFeature(
       const finish = (s: import("../sim").SimState, t: number): void => {
         const tt = Math.round(t * 100) / 100;
         reportScore(BOARD, tt, "ice slalom");
-        const pay = prizeFor(t);
+        // one prize a day: the course can be driven again and again, the money only once
+        const pay = paidDay === sl.win?.day ? 0 : prizeFor(t);
+        if (pay) paidDay = sl.win?.day ?? 0;
         if (pay) {
           s.stats.money += pay;
-          s.stats.fun += 5;
+          s.stats.fun += PRIZE_FUN;
         }
         sl.best = sl.best ? Math.min(sl.best, tt) : tt;
         line = {
@@ -115,7 +118,7 @@ export default defineFeature(
         const w = sl.win;
         if (w && laidDay !== w.day) {
           laidDay = w.day;
-          lay(s);
+          lay();
         }
         const open = !!w && !!sl.course;
         cones.visible = open;
@@ -129,7 +132,7 @@ export default defineFeature(
           notify({
             app: "maps",
             key: "iceslalom",
-            text: "Cones are out on the frozen lake: ice slalom today",
+            text: "Cones are out on the frozen lake: ice slalom for snowmobiles today",
             alert: { title: "Ice slalom on the lake", x: c.gates[0][0], z: c.gates[0][1] },
           });
         }
@@ -170,8 +173,12 @@ export default defineFeature(
           if (now() < line.until) return line.text;
           line = null;
         }
-        if (s.player.mode === "drive" && Math.hypot(c.gates[0][0] - s.player.x, c.gates[0][1] - s.player.z) < NEAR_M)
-          return "Ice slalom: drive through the red cones to start";
+        if (s.player.mode === "drive" && Math.hypot(c.gates[0][0] - s.player.x, c.gates[0][1] - s.player.z) < NEAR_M) {
+          const v = currentVehicle(s);
+          return v && !lightEnough(v.kind)
+            ? "Ice slalom is for snowmobiles and kicksleds. A car is too heavy for this ice."
+            : "Ice slalom: drive through the red cones to start";
+        }
         return null;
       });
 

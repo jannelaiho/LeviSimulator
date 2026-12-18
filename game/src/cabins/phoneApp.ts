@@ -8,19 +8,20 @@ export interface CabinsAppHost {
 }
 
 const CSS = `
-.cb-top{display:flex;justify-content:space-between;align-items:baseline;padding:7px 10px 6px;background:#232a33;color:#f2f4f6;font-size:12.5px}
+.cb-top{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px;background:linear-gradient(160deg,#313b47,#1f252d);border-radius:12px;box-shadow:0 1px 2px rgba(35,42,51,.18);color:#f2f4f6;font-size:12.5px}
 .cb-top b{font:600 18px/1 var(--f-display);color:#fff;font-variant-numeric:tabular-nums}
-.cb-c{display:flex;flex-direction:column;gap:6px;padding:8px 8px 9px;border-bottom:1px solid rgba(35,42,51,.25);background:#f2f4f6}
-.cb-c.mine{box-shadow:inset 4px 0 0 #b8860b}
+.cb-c{display:flex;flex-direction:column;gap:6px;padding:8px 8px 9px;border:1px solid rgba(35,42,51,.09);border-radius:12px;background:#fff}
+.cb-c.mine{box-shadow:inset 3px 0 0 #b8860b}
 .cb-c .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .cb-c .h b{font:600 16px/1.1 var(--f-display)}
 .cb-c .h small{font:600 12px/1 var(--f-display);opacity:.8;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cb-c .l{font-size:12.5px;line-height:1.3;opacity:.85}
 .cb-c .b{display:flex;gap:6px}
-.cb-btn{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-height:36px;padding:9px 6px 7px;background:#232a33;color:#f2f4f6;font:600 13.5px/1.1 var(--f-display);text-align:center}
-.cb-btn:hover,.cb-btn:focus-visible{background:var(--sign);color:var(--ink)}
-.cb-btn.alt{background:#fff;color:#232a33;box-shadow:inset 0 0 0 2px #232a33}
-.cb-btn.alt:hover,.cb-btn.alt:focus-visible{background:var(--sign)}
+.cb-btn{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-height:36px;padding:9px 8px;border-radius:10px;background:#232a33;color:#f2f4f6;font:600 13.5px/1.1 var(--f-display);text-align:center}
+.cb-btn:hover,.cb-btn:focus-visible{background:#3a4552;color:#fff}
+.cb-btn:focus-visible{outline:2px solid var(--sign);outline-offset:1px}
+.cb-btn.alt{background:#fff;color:#232a33;box-shadow:inset 0 0 0 1px rgba(35,42,51,.28)}
+.cb-btn.alt:hover,.cb-btn.alt:focus-visible{background:#e3e9ef;color:#232a33}
 .cb-btn.sure{background:#7a1f1f;color:#fff}
 .cb-btn[disabled]{opacity:.4;cursor:default}
 .cb-quiet{font-size:12px;opacity:.7;padding:6px 8px}

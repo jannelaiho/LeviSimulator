@@ -136,7 +136,7 @@ export function iconHtml(id: string, cls = "", bg?: string): string {
 }
 
 export const ICON_CSS = `
-.pi{--pi-g:#f6f7f8;flex:none;display:grid;place-items:center;font-style:normal;background:var(--pi-t);border-radius:50%}
+.pi{--pi-g:#f6f7f8;flex:none;display:grid;place-items:center;font-style:normal;background:var(--pi-t);border-radius:28%;box-shadow:0 1px 3px rgba(35,42,51,.25)}
 .pi svg{width:62%;height:62%;display:block;fill:var(--pi-g);overflow:visible}
 .pi svg .c{fill:var(--pi-t)}
 .pi svg .s{stroke:var(--pi-g)}

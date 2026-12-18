@@ -251,7 +251,7 @@ function buildGround(
   features: WorldFeatures,
   renderer: THREE.WebGLRenderer,
   terrainImg: HTMLImageElement | ImageBitmap,
-  forestImg: HTMLImageElement | ImageBitmap,
+  forestImg: HTMLImageElement,
   half: number,
 ) {
   const tex = new THREE.Texture(TOUCH ? downscale(terrainImg, 2048) : terrainImg);
@@ -409,6 +409,62 @@ function addSiteAvoidance(root: THREE.Group, features: WorldFeatures, props: Pro
   props.avoid.push(...sledClear());
 }
 
+function buildForestLayer(
+  root: THREE.Group,
+  hf: Heightfield,
+  features: WorldFeatures,
+  queries: WorldQueries,
+  forestImg: HTMLImageElement,
+  town: Town,
+  props: Props,
+  tuikku: ReturnType<typeof TuikkuSite.create>,
+  terrain: ReturnType<typeof buildGround>,
+) {
+  const forest = new Forest(hf, features, forestImg, props.avoid);
+  props.drawSlopeMap(forest.densityAt);
+  tuikku?.setForest(forest.densityAt, hf, features);
+  terrain.uniforms.uForestGain.value = forest.maskGain;
+  const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
+  const dressing = new ForestDressing(hf, queries, forest, features);
+  root.add(dressing.group);
+  const roadside = new Roadside(hf, features, queries);
+  const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms);
+  root.add(wallDrifts.group);
+  const bankField = scheduleSnowBanks(hf, [props.group, wallDrifts.group]);
+  root.add(roadside.group);
+  forest.isBlocked = () => false;
+  return { forest, nature, dressing, roadside, wallDrifts, bankField };
+}
+
+function configureRenderer(renderer: THREE.WebGLRenderer): void {
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+}
+
+function buildVillageLayer(
+  hf: Heightfield,
+  features: WorldFeatures,
+  queries: WorldQueries,
+  town: Town,
+  glow: GlowMap,
+  lightSources: LightSource[],
+  terrain: ReturnType<typeof buildGround>,
+  keepClear: KeepClear,
+  tuikku: ReturnType<typeof TuikkuSite.create>,
+  xcTracks: XcTracks,
+) {
+  const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms, keepClear);
+  terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26);
+  // the cabin yards are dressed first: without this a prop can land on a terrace chair at the Tuikku site
+  if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
+  const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
+  props.finishOpenYards();
+  const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+  for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT);
+  return { props, yards, roads };
+}
+
 export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, onProgress?: WorldLoadProgress): Promise<World & WorldInternals> {
   const t0 = performance.now();
   deferredMeshes.drawRange = BUDGET.on ? BUDGET.range : Infinity;
@@ -419,9 +475,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   await reportLoad("Preparing the forest…", onProgress);
   const { forestImg, forestGray } = await decodeForest(forestBuf);
 
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  configureRenderer(renderer);
 
   await reportLoad("Building the fell…", onProgress);
   const root = new THREE.Group();
@@ -455,33 +509,14 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const keepClear = new KeepClear();
   keepClear.doors(town.doors, features.venues);
   await reportLoad("Placing village details…", onProgress);
-  const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms, keepClear);
-  terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26);
-  // the cabin yards are dressed first: without this a prop can land on a terrace chair at the Tuikku site
-  if (tuikku) for (let i = 0, c = tuikku.seatsClear; i + 2 < c.length; i += 3) props.occ.add(c[i], c[i + 1], c[i + 2]);
-  const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
-  props.finishOpenYards();
-  const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT);
+  const { props, yards, roads } = buildVillageLayer(hf, features, queries, town, glow, lightSources, terrain, keepClear, tuikku, xcTracks);
   const venueWindows = new VenueWindows(town, features.venues);
   const { jumps, shapes, pistes } = buildSlopeFeatures(root, hf, features, queries, glow, lightSources, lifts);
   root.add(venueWindows.group);
   addSiteAvoidance(root, features, props, tuikku);
   addSledLighting(hf, glow, lightSources);
   await reportLoad("Planting the forest…", onProgress);
-  const forest = new Forest(hf, features, forestImg, props.avoid);
-  props.drawSlopeMap(forest.densityAt);
-  tuikku?.setForest(forest.densityAt, hf, features);
-  terrain.uniforms.uForestGain.value = forest.maskGain;
-  const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
-  const dressing = new ForestDressing(hf, queries, forest, features);
-  root.add(dressing.group);
-  const roadside = new Roadside(hf, features, queries);
-  const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms);
-  root.add(wallDrifts.group);
-  const bankField = scheduleSnowBanks(hf, [props.group, wallDrifts.group]);
-  root.add(roadside.group);
-  forest.isBlocked = () => false;
+  const { forest, nature, dressing, roadside, wallDrifts, bankField } = buildForestLayer(root, hf, features, queries, forestImg, town, props, tuikku, terrain);
   const snowfall = new Snowfall();
   const plumes = new Plumes(town.chimneys, props.sprays);
   root.add(town.group, lifts.group, pistes.group, props.group, yards.group, forest.group, nature.group, roads.group, snowfall.points, plumes.group);

@@ -2,9 +2,11 @@ import { eventOfDay } from "../weather/events";
 import { season } from "../season";
 import { hash01 } from "../npc/rng";
 import type { Pt } from "../types";
+import "./kinds";
+import { HERD_REACH, kindDef, type RegisteredKind, registeredKinds } from "./kinds/registry";
 import { doorFront, type Places } from "./places";
 
-export type HappeningKind =
+export type CoreKind =
   | "torch"
   | "fireworks"
   | "aurora"
@@ -23,20 +25,8 @@ export type HappeningKind =
   | "karaoke"
   | "derby"
   | "snowfight"
-  | "herd"
-  | "blackout"
-  | "wallet"
-  | "injured"
-  | "moose"
-  | "husky"
-  | "tree"
-  | "impostor"
-  | "luggage"
-  | "flight"
-  | "lost"
-  | "stranded"
-  | "wedding"
-  | "drone";
+  | "herd";
+export type HappeningKind = CoreKind | RegisteredKind;
 
 export interface Happening {
   id: string;
@@ -54,14 +44,15 @@ export interface Happening {
   wofs?: number;
 }
 
-export const isDestination = (k: HappeningKind): boolean =>
-  k !== "storm" && k !== "aurora" && k !== "blackout" && k !== "wallet" && k !== "moose" && k !== "luggage";
+export const isDestination = (k: HappeningKind): boolean => k !== "storm" && k !== "aurora" && (kindDef(k)?.destination ?? true);
+
+export const inTodayList = (k: HappeningKind): boolean => k !== "storm" && k !== "aurora" && (kindDef(k)?.inToday ?? true);
 
 export const seedT = (h: Happening) => h.start + (h.wofs ?? 0);
 export const seedDay = (h: Happening) => Math.floor(seedT(h) / 1440) + 1;
 
 const SEED = 0x1e71;
-const KINDS: HappeningKind[] = [
+const CORE_KINDS: CoreKind[] = [
   "torch",
   "fireworks",
   "aurora",
@@ -81,21 +72,12 @@ const KINDS: HappeningKind[] = [
   "derby",
   "snowfight",
   "herd",
-  "blackout",
-  "wallet",
-  "injured",
-  "moose",
-  "husky",
-  "tree",
-  "impostor",
-  "luggage",
-  "flight",
-  "lost",
-  "stranded",
-  "wedding",
-  "drone",
 ];
-const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
+const kindHash = (kind: string): number => {
+  const i = (CORE_KINDS as string[]).indexOf(kind);
+  return i >= 0 ? i : (kindDef(kind)?.hash ?? -1);
+};
+const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, kindHash(kind) * 131 + salt, SEED);
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const weekday = (day: number) => (4 + day - 1) % 7;
@@ -250,193 +232,9 @@ export function dayPlan(day: number, P: Places): Happening[] {
       true,
     );
   }
-  if (day >= 2 && r(day, "blackout") < 0.22) {
-    const b0 = 17 + Math.floor(r(day, "blackout", 1) * 9) * 0.5;
-    add(
-      "blackout",
-      "🔌",
-      "Power cut in Sirkka",
-      "across the village",
-      "street lamps and windows go dark until the grid comes back",
-      P.square,
-      b0,
-      b0 + 1.5 + Math.floor(r(day, "blackout", 2) * 3) * 0.5,
-      0,
-      true,
-    );
-  }
-  if (r(day, "wallet") < 0.4) {
-    const w0 = 10 + Math.floor(r(day, "wallet", 1) * 20) * 0.5;
-    add(
-      "wallet",
-      "👛",
-      "Lost wallet on the street",
-      "on the village main road",
-      "somebody dropped it, press E to pick it up",
-      P.bus.path.at(P.bus.stop + (r(day, "wallet", 3) - 0.5) * 2 * HERD_REACH) as Pt,
-      w0,
-      w0 + 2,
-      0,
-      true,
-    );
-  }
-  if (day >= 2 && r(day, "injured") < 0.4) {
-    const i0 = 10 + Math.floor(r(day, "injured", 1) * 14) * 0.25;
-    const at = P.torch.path.at(P.torch.path.total * (0.2 + r(day, "injured", 3) * 0.45));
-    add(
-      "injured",
-      "🚑",
-      "Injured skier",
-      `on the ${P.torch.name}`,
-      "someone is down on the piste; call ski patrol or tow them to the base (E)",
-      [at[0], at[1]],
-      i0,
-      i0 + 4,
-      0,
-      true,
-    );
-  }
-  if (r(day, "moose") < 0.3) {
-    const m0 = 8 + Math.floor(r(day, "moose", 1) * 24) * 0.5;
-    add(
-      "moose",
-      "🫎",
-      "Moose on the road",
-      "on the village main road",
-      "traffic is stuck behind it. Walk up slowly and let it lose interest",
-      P.bus.path.at(P.bus.stop + (r(day, "moose", 3) - 0.5) * 2 * HERD_REACH) as Pt,
-      m0,
-      m0 + 3,
-      0,
-      true,
-    );
-  }
-  if (day >= 2 && r(day, "husky") < 0.3) {
-    const k0 = 11 + Math.floor(r(day, "husky", 1) * 12) * 0.5;
-    add(
-      "husky",
-      "🐕",
-      "Runaway husky team",
-      "on the village main road",
-      "a sled team slipped its stake, catch the dogs and calm them",
-      P.bus.path.at(P.bus.stop) as Pt,
-      k0,
-      k0 + 3,
-      0,
-      true,
-    );
-  }
-  if (storm || (day >= 2 && r(day, "tree") < 0.08)) {
-    // a storm leaves a tree across the main road once it has blown over; otherwise the odd windy night does
-    const t0 = storm ? Math.ceil(storm[1] / 15) / 4 + 0.25 : 8 + Math.floor(r(day, "tree", 1) * 20) * 0.5;
-    add(
-      "tree",
-      "🌲",
-      "Fallen tree on the road",
-      "on the village main road",
-      "traffic is stuck behind it. Saw it up together (E), more hands go faster",
-      P.bus.path.at(P.bus.stop + (r(day, "tree", 3) - 0.5) * 2 * HERD_REACH) as Pt,
-      t0,
-      t0 + 3,
-      0,
-      true,
-    );
-  }
-  if (day >= 2 && r(day, "impostor") < 0.35) {
-    const m0 = 14 + Math.floor(r(day, "impostor", 1) * 8) * 0.25;
-    add(
-      "impostor",
-      "🎅",
-      "Too many Santas",
-      "around the village square",
-      "one of them is not Joulupukki: find the fake and accuse him (E)",
-      P.square,
-      m0,
-      m0 + 2,
-      0,
-      true,
-    );
-  }
-  if (day >= 2 && r(day, "luggage") < 0.5) {
-    const l0 = 9 + Math.floor(r(day, "luggage", 1) * 24) * 0.5;
-    add("luggage", "🧳", "Your bag has turned up", "at Kittilä airport", "the lost-luggage desk has called: collect it", P.airport, l0, l0 + 4, 0, true);
-  }
-  if (day >= 2 && r(day, "flight") < 0.3) {
-    const f0 = 10 + Math.floor(r(day, "flight", 1) * 16) * 0.5;
-    add(
-      "flight",
-      "✈️",
-      "Tourist about to miss a flight",
-      "at the bus stop",
-      "get them to the airport door in time (E)",
-      P.bus.path.at(P.bus.stop) as Pt,
-      f0,
-      f0 + 3,
-      0,
-      true,
-    );
-  }
-  if (day >= 2 && r(day, "lost") < 0.3 && r(day, "flight") >= 0.3) {
-    const l0 = 10 + Math.floor(r(day, "lost", 1) * 16) * 0.5;
-    add(
-      "lost",
-      "🧭",
-      "Lost tourist",
-      "on the village main road",
-      "they cannot find their hotel: walk them there (E)",
-      P.bus.path.at(P.bus.stop + (r(day, "lost", 3) - 0.5) * 2 * HERD_REACH) as Pt,
-      l0,
-      l0 + 3,
-      0,
-      true,
-    );
-  }
-  if (day >= 2 && r(day, "stranded") < 0.25 && !out.some((h) => h.kind === "lost")) {
-    const g0 = 10 + Math.floor(r(day, "stranded", 1) * 16) * 0.5;
-    const q = P.bus.path.at(P.bus.stop + (r(day, "stranded", 3) - 0.5) * 2 * HERD_REACH);
-    add(
-      "stranded",
-      "🛵",
-      "Broken-down snowmobile",
-      "beside the village main road",
-      "a guide needs a spark plug from the shop (E)",
-      [q[0] - q[3] * 7, q[1] + q[2] * 7],
-      g0,
-      g0 + 3,
-      0,
-      true,
-    );
-  }
-  if (day >= 2 && r(day, "wedding") < 0.25 && !out.some((h) => h.kind === "lost" || h.kind === "stranded" || h.kind === "flight")) {
-    const w0 = 10 + Math.floor(r(day, "wedding", 1) * 16) * 0.5;
-    add(
-      "wedding",
-      "💒",
-      "Wedding without a cake",
-      "at a village hotel",
-      "the cake never arrived: fetch one from the shop and carry it carefully (E)",
-      P.hotels[Math.min(P.hotels.length - 1, Math.floor(r(day, "wedding", 3) * P.hotels.length))],
-      w0,
-      w0 + 4,
-      0,
-      true,
-    );
-  }
-  if (day >= 2 && r(day, "drone") < 0.25) {
-    const d0 = 18 + Math.floor(r(day, "drone", 1) * 8) * 0.5;
-    add(
-      "drone",
-      "🛸",
-      "Drone light show",
-      "above the village square",
-      "one drone is about to glitch: catch it when it lands (E)",
-      P.square,
-      d0,
-      d0 + 2.5,
-      0,
-      true,
-    );
-  }
+  const has = (...kinds: string[]) => out.some((h) => kinds.includes(h.kind));
+  const ctx = { day, P, storm, rnd: (kind: string, salt = 0) => r(day, kind as HappeningKind, salt), has, add };
+  for (const def of registeredKinds()) def.plan(ctx);
   if (r(day, "aurora") < 0.6 || day === 1) {
     let a0 = 19.5 + Math.floor(r(day, "aurora", 1) * 10) * 0.25;
     if (day === 1) a0 = 20.5;
@@ -460,7 +258,7 @@ export function blackoutLevel(h: Happening, now: number): number {
   return 1;
 }
 
-export const HERD_REACH = 45;
+export { HERD_REACH };
 export const HERD_SIZE = 6;
 
 export function auroraForecast(plan: Happening[]): string {

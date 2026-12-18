@@ -62,12 +62,12 @@ export default defineFeature("strandedGuide", {
       target.z = z;
       target.label = label;
       target.icon = icon;
-      events.errandTarget = target;
+      events.setErrand("stranded", target);
     };
     const reset = () => {
       stage = null;
       stageId = "";
-      if (events.errandTarget === target) events.errandTarget = null;
+      events.setErrand("stranded", null);
     };
     const atGuide = (s: ReturnType<typeof ctx.state>) => {
       const h = live();

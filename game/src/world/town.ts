@@ -12,7 +12,7 @@ import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
 import { ParkingGroup } from "../render/parking";
-import { roofColorFor, roofShapeFor, wallColorFor } from "./buildingLook";
+import { roofColorFor, wallColorFor } from "./buildingLook";
 import type { DoorInfo } from "./townTypes";
 export type { DoorInfo } from "./townTypes";
 
@@ -716,7 +716,7 @@ export class Town {
     if (lm === "levintori") trimCol.copy(LK.LOOK.fascia);
     const deep = rebuilt && (lm === "levintori" || lm === "oldpals" || lm === "iihku" || lm === "chapel");
     const info = buildRoof(roofs, walls, pts, top, {
-      shape: (lm ? bd.roof : roofShapeFor(bd.id, bd.kind, bd.roof, area)) ?? "gabled",
+      shape: bd.roof ?? "gabled",
       pitch,
       roof: roofCol,
       trim: trimCol,

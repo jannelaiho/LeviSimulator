@@ -1,4 +1,4 @@
-import type { BuildingKind, RoofShape } from "../types";
+import type { BuildingKind } from "../types";
 import { hashStr } from "../seeded";
 
 const FALU = ["#9a3b2a", "#843022", "#a8452f"];
@@ -32,11 +32,4 @@ export function wallColorFor(id: string, kind: BuildingKind, logs = false): stri
 export function roofColorFor(id: string, kind: BuildingKind): string | undefined {
   if (kind === "industrial" || kind === "other") return undefined;
   return pick(ROOFS, hashStr(id, 33));
-}
-
-export function roofShapeFor(id: string, kind: BuildingKind, shape: RoofShape | undefined, area: number): RoofShape | undefined {
-  if ((shape ?? "gabled") !== "gabled") return shape;
-  if (kind !== "house" && kind !== "cabin" && kind !== "apartments") return shape;
-  if (area > 220) return shape;
-  return hashStr(id, 34) % 100 < 20 ? "hipped" : shape;
 }

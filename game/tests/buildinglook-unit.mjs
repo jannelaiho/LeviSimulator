@@ -32,16 +32,6 @@ check(
 );
 check(new Set(ids.map((id) => m.roofColorFor(id, "house"))).size >= 6, "roofs vary in colour");
 check(m.wallColorFor("a", "industrial") === undefined && m.roofColorFor("a", "industrial") === undefined, "industrial buildings keep their data colours");
-const hipped = ids.filter((id) => m.roofShapeFor(id, "house", "gabled", 80) === "hipped").length;
-check(hipped > 20 && hipped < 100, "a minority of small gabled houses get hipped roofs");
-check(
-  ids.every((id) => m.roofShapeFor(id, "house", "gabled", 500) === "gabled"),
-  "large buildings stay gabled",
-);
-check(
-  ids.every((id) => m.roofShapeFor(id, "house", "flat", 80) === "flat"),
-  "flat and skillion roofs are kept",
-);
 
 if (failures) {
   console.log(`${failures} building look check(s) failed`);

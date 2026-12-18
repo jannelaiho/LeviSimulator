@@ -43,9 +43,12 @@ esac
 command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required"
 
 if [[ -z "$field_id" ]]; then
-  for candidate in "$issue" $(gh api "repos/{owner}/{repo}/issues?state=all&per_page=30" --jq '.[].number'); do
+  candidates=$(gh api "repos/{owner}/{repo}/issues?state=all&per_page=30" --jq '.[].number') ||
+    fail "could not list issues (see the gh error above)"
+  for candidate in "$issue" $candidates; do
     field_id=$(gh api "repos/{owner}/{repo}/issues/$candidate/issue-field-values" \
-      --jq '[.[] | select(.issue_field_name == "Priority") | .issue_field_id][0] // empty' 2>/dev/null || true)
+      --jq '[.[] | select(.issue_field_name == "Priority") | .issue_field_id][0] // empty') ||
+      fail "could not read the field values of issue $candidate (see the gh error above)"
     [[ -z "$field_id" ]] || break
   done
   [[ -n "$field_id" ]] || fail "no issue in this repository has a Priority yet; set PRIORITY_FIELD_ID"

@@ -36,4 +36,29 @@ for (const name of fs.readdirSync(dir).filter((f) => f.endsWith(".json"))) {
     if (!Array.isArray(at) || at.length !== 2 || !at.every(Number.isFinite)) fail(`anchor ${key} is not an [x, z] pair`);
   }
 }
+const venues = JSON.parse(fs.readFileSync(new URL("../../places/levi/venues.json", import.meta.url), "utf8"));
+const venueIds = new Map(world.venues.map((v) => [v.id, v]));
+const owner = new Map();
+for (const [id, tags] of Object.entries(venues.tags)) {
+  if (!venueIds.has(id)) fail(`venue tag list names ${id}, which is not in features.json`);
+  for (const t of tags) {
+    if (owner.has(t) && owner.get(t) !== id) fail(`venue tag ${t} is on ${owner.get(t)} and ${id}`);
+    owner.set(t, id);
+  }
+}
+for (const [tag, name] of [
+  ["tuikku", "Tuikkuu"],
+  ["arena", "Hullu Porsas Areena"],
+  ["fallbackBar", "Hullu Porsas"],
+]) {
+  if (venueIds.get(owner.get(tag))?.name !== name) fail(`venue tag ${tag} is not on ${name}`);
+}
+for (const tag of ["playerHotel", "meet:poro", "meet:panodraama", "meet:k6", "meet:sirkkatahti"]) {
+  if (venueIds.get(owner.get(tag))?.kind !== "hotel") fail(`venue tag ${tag} is not on a hotel`);
+}
+const roadNames = new Set(world.roads.map((r) => r.name));
+for (const n of [...venues.streets.wide, venues.streets.square]) if (!roadNames.has(n)) fail(`street ${n} is not in features.json`);
 console.log("place unit ok");
+
+for (const name of ["signs", "webcams"]) JSON.parse(fs.readFileSync(new URL(`../../places/levi/${name}.json`, import.meta.url), "utf8"));
+if (p.shortName !== "Levi") fail("short name");

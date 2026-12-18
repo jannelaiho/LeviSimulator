@@ -1,4 +1,5 @@
 import { DIFFICULTY_COLOR, type LiftData, type PisteData, type WorldFeatures } from "../types";
+import signs from "../../../places/levi/signs.json" with { type: "json" };
 import type { SignLabels } from "./signs";
 
 export interface DirTarget {
@@ -7,16 +8,8 @@ export interface DirTarget {
   z: number;
   brown: boolean;
 }
-export const NEAR_TARGETS: DirTarget[] = [
-  { text: "Eturinteet · Front Slopes", x: -1361.7, z: -1602.8, brown: true },
-  { text: "Keskusta · Centre", x: -1420, z: -1800, brown: false },
-  { text: "Hullu Porsas", x: -1270, z: -2101, brown: true },
-];
-export const FAR_TARGETS: DirTarget[] = [
-  { text: "Gondoli", x: -926.3, z: 302.2, brown: true },
-  { text: "Huippu · Summit 531 m", x: 540.9, z: 604.5, brown: true },
-  { text: "Etelärinteet · South", x: 631.9, z: 2592.1, brown: true },
-];
+export const NEAR_TARGETS: DirTarget[] = signs.nearTargets;
+export const FAR_TARGETS: DirTarget[] = signs.farTargets;
 
 export function distText(d: number): string {
   if (d < 975) return `${Math.max(50, Math.round(d / 50) * 50)} m`;
@@ -38,7 +31,7 @@ export function signRoad(f: WorldFeatures, i: number, village: [number, number])
   const r = f.roads[i];
   if (r.kind !== "street" && r.kind !== "main") return false;
   const [x0, z0] = r.points[0];
-  return Math.hypot(x0 - village[0], z0 - village[1]) <= 1100;
+  return Math.hypot(x0 - village[0], z0 - village[1]) <= signs.signRoadRadius;
 }
 
 export function servedPistes(lift: LiftData, pistes: PisteData[], n = 3): { p: PisteData; end: [number, number] }[] {

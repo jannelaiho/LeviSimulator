@@ -1,10 +1,10 @@
 import type { Pt, VenueData, WorldFeatures } from "../types";
+import { findTagged } from "../place/venues";
 import { signedArea } from "./util";
 import { featureAnchor } from "../place/anchors";
 
 export const TUIKKU_BUILDING = featureAnchor("tuikku.building");
 export const TUIKKU_PAVILION = featureAnchor("tuikku.pavilion");
-export const TUIKKU_NAME = "Tuikkuu";
 
 type HeightAt = (x: number, z: number) => number;
 
@@ -160,7 +160,7 @@ function yardProps(cx: number, cz: number) {
 export function tuikkuPlan(f: WorldFeatures, heightAt: HeightAt): TuikkuPlan | null {
   if (cache !== undefined) return cache;
   cache = null;
-  const venue = f.venues.find((v) => v.name === TUIKKU_NAME);
+  const venue = findTagged(f.venues, "tuikku");
   const bd = f.buildings.find((b) => b.id === TUIKKU_BUILDING);
   if (!venue || !bd || bd.points.length < 3) return null;
   let pts = bd.points.slice();

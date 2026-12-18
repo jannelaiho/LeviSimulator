@@ -1,0 +1,43 @@
+{
+  "signRoadRadius": 1100,
+  "nearTargets": [
+    {
+      "text": "Eturinteet · Front Slopes",
+      "x": -1361.7,
+      "z": -1602.8,
+      "brown": true
+    },
+    {
+      "text": "Keskusta · Centre",
+      "x": -1420,
+      "z": -1800,
+      "brown": false
+    },
+    {
+      "text": "Hullu Porsas",
+      "x": -1270,
+      "z": -2101,
+      "brown": true
+    }
+  ],
+  "farTargets": [
+    {
+      "text": "Gondoli",
+      "x": -926.3,
+      "z": 302.2,
+      "brown": true
+    },
+    {
+      "text": "Huippu · Summit 531 m",
+      "x": 540.9,
+      "z": 604.5,
+      "brown": true
+    },
+    {
+      "text": "Etelärinteet · South",
+      "x": 631.9,
+      "z": 2592.1,
+      "brown": true
+    }
+  ]
+}

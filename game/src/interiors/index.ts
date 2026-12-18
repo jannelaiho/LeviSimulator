@@ -7,6 +7,7 @@ import { skiHireMenu } from "../sim/skiHire";
 import { STYLE_COPY } from "../sim/venueStyle";
 import { CLUB_COPY, type ClubConcept } from "../sim/clubs";
 import { ClubFx, strobeLevel } from "./clubFx";
+import { venueHasTag } from "../place/venues";
 import { isTuikku, tuikkuMenu } from "./tuikku";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
@@ -342,7 +343,7 @@ export class InteriorSystem {
     const v = f.venues.find((q) => q.id === id);
     if (v) {
       const b = f.buildings.find((q) => q.venueId === v.id);
-      lay = makeLayout({ id, kind: v.kind, name: v.name, area: b ? polyArea(b.points) : 0, own: /your hotel/i.test(v.name) });
+      lay = makeLayout({ id, kind: v.kind, name: v.name, area: b ? polyArea(b.points) : 0, own: venueHasTag(v.id, "playerHotel") });
       door = { x: v.door[0], z: v.door[1], yaw: Math.atan2(-(v.door[0] - v.x), -(v.door[1] - v.z)) };
     } else if (this.rooms.has(id) || this.resolveRoom(id)) {
       const pr = this.rooms.get(id)!;
@@ -905,7 +906,7 @@ export class InteriorSystem {
       H.toast(lines[Math.floor(this.rnd.next() * lines.length)], "info");
     };
     if (this.dareHook?.use(p, s) || this.meetHook?.use(p, s)) return;
-    if ((p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) {
+    if ((p.kind === "bar" || p.kind === "counter") && isTuikku(this.cur ?? "")) {
       const m = tuikkuMenu(p.kind, (n) => Math.floor(this.rnd.next() * n) % n);
       return H.openCounter(lay.name, m.sub, m.items, m.line);
     }

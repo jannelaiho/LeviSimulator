@@ -1,4 +1,5 @@
 // See-through shop windows on venue buildings: the ground floor of each venue's street wall gets a
+import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import type { Town, VenueFront } from "./town";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
@@ -484,7 +485,7 @@ void main() {
       this.sph.radius = w.radius;
       if (!this.frustum.intersectsSphere(this.sph)) continue;
       shown.add(w);
-      const occ = w.venue.name.match(/areena|arena/i) && gigOn(hour) ? 1 : occupancy(w.kind, hour);
+      const occ = venueHasTag(w.venue.id, "arena") && gigOn(hour) ? 1 : occupancy(w.kind, hour);
       const lod = d < 32 ? 0 : 1;
       for (const sl of w.slots) {
         if (sl.th >= occ * 0.85) continue;

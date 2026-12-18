@@ -1,4 +1,5 @@
 import { buildingClimb } from "../sim/climbShape";
+import { findTagged } from "../place/venues";
 import type { BuildingData, BuildingKind, VenueData } from "../types";
 
 export const SHARE = 40;
@@ -472,7 +473,7 @@ export function planRoofAccess(
   windows: ReadonlyMap<string, readonly number[]> = new Map(),
 ): PlanResult {
   const nb = new Neighbours(buildings);
-  const hotelVenue = venues.find((v) => /\(your hotel\)/i.test(v.name));
+  const hotelVenue = findTagged(venues, "playerHotel");
   let hotel: string | null = null;
   if (hotelVenue) {
     let bd = 30;

@@ -83,5 +83,14 @@ ok(M.towSpeedScale(2) < M.towSpeedScale(1) && M.towAccelScale(2) < M.towAccelSca
 ok(M.towAccelScale(1) < M.towSpeedScale(1), "acceleration suffers more than top speed");
 ok(M.towSpeedScale(9) >= 0.6 && M.towAccelScale(9) >= 0.4, "load has a floor");
 
+ok(M.towableKind("snowmobile", false) && !M.towableKind("snowcat", false) && M.towableKind("snowcat", true), "the groomer is towable only with its flag");
+ok(!M.towableKind("car", true) && !M.towableKind("kicksled", true), "other vehicles never carry a rope");
+ok(M.hookBack("snowcat") > M.hookBack("snowmobile"), "the groomer's hitch is further back");
+ok(
+  M.grabMaxSpeed("snowcat") < M.grabMaxSpeed("snowmobile") && M.towMaxSpeed("snowcat") < M.towMaxSpeed("snowmobile"),
+  "the groomer has slower grab and slip limits",
+);
+const hc = M.hookOf(0, 0, 0, { x: 0, z: 0 }, M.hookBack("snowcat"));
+ok(Math.abs(hc.z - M.hookBack("snowcat")) < 1e-9, "hookOf takes a hitch distance");
 if (fails) process.exit(1);
 console.log("tow-unit ok");

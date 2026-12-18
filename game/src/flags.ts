@@ -34,6 +34,9 @@ export const PIKE_FRENZY_ENABLED: boolean = true;
 /** Share a screen or tab onto the meeting room's wall screen, live and only to players in the room (src/voice/screen.ts). */
 export const SCREEN_SHARE_ENABLED: boolean = true;
 
+/** Skiers and sledders can also grab a tow rope behind a friend's piste groomer: a longer line, slower limits (src/tow). */
+export const TOW_SNOWCAT_ENABLED: boolean = false;
+
 /** Snow-laden spruces, timber eaves and street details in central Sirkka. */
 export const VILLAGE_WINTER_ENABLED: boolean = true;
 

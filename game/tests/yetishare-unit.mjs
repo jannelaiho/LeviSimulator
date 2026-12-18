@@ -168,6 +168,28 @@ b.host.mirror = false;
 tickAll(2);
 ok(a.share.role === "owner" && b.share.role === "mirror" && b.host.mirror, "the lower id keeps a doubly claimed event");
 
+// two claimants of the same event whose words cross: one ends it, and the other ends it too instead of running it unseen
+{
+  const lone = (id) => {
+    const h = host();
+    const sh = new S.YetiShare({ self: () => id, send: () => true, present: () => false, alone: () => false }, h, () => 0.5);
+    sh.onMsg(30, "open", S.encodeOpen(777, lair()), T);
+    return { h, sh };
+  };
+  const x = lone(21);
+  const y = lone(22);
+  x.sh.tick(T + 1, 50, null);
+  y.sh.tick(T + 1, 50, null);
+  ok(x.sh.role === "owner" && y.sh.role === "owner" && x.sh.ev === y.sh.ev, "both copies claimed the event");
+  y.sh.onMsg(21, "done", [777], T + 1);
+  ok(y.sh.role === "idle" && !y.h.ev, "a claimant obeys a rival claimant's done");
+  // a handed-over event is not ended by a stranger's done
+  const z = lone(23);
+  z.sh.onMsg(30, "pass", [777, 23], T);
+  z.sh.onMsg(40, "done", [777], T);
+  ok(z.sh.role === "owner", "an heir ignores a done from anyone but the passer");
+}
+
 // the player who handed it over ends it before the heir's first word reaches them: the heir ends it too
 {
   const ev = a.share.ev;

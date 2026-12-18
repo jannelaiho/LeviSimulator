@@ -96,29 +96,28 @@ function place(r: HuskyRun, path: TPath): void {
   r.yaw = Math.atan2(-tx, -tz);
 }
 
-export function stepHusky(r: HuskyRun, inp: HuskyInput, path: TPath, heightAt: (x: number, z: number) => number, dt: number, rnd = 0.5): void {
-  r.ev.length = 0;
-  const onSled = r.phase === "run" || r.phase === "ready" || r.phase === "finish";
-  if (r.phase === "ready") {
-    r.v = 0;
-    r.hype = 1;
-    r.brake = 1;
-    r.lean += (clamp(inp.steer, -1, 1) - r.lean) * (1 - Math.exp(-6 * dt));
-    r.roll += (-r.lean * 0.06 - r.roll) * (1 - Math.exp(-6 * dt));
-    place(r, path);
-    if (inp.go) {
-      r.phase = "run";
-      r.ev.push("start");
-    }
-    return;
+function readyStep(r: HuskyRun, inp: HuskyInput, path: TPath, dt: number): void {
+  r.v = 0;
+  r.hype = 1;
+  r.brake = 1;
+  r.lean += (clamp(inp.steer, -1, 1) - r.lean) * (1 - Math.exp(-6 * dt));
+  r.roll += (-r.lean * 0.06 - r.roll) * (1 - Math.exp(-6 * dt));
+  place(r, path);
+  if (inp.go) {
+    r.phase = "run";
+    r.ev.push("start");
   }
+}
 
+function slopeGrade(r: HuskyRun, path: TPath, heightAt: (x: number, z: number) => number): void {
   pathAt(path, r.s + 3, P);
   const hA = heightAt(P.x, P.z);
   pathAt(path, r.s - 1.5, P);
   const hB = heightAt(P.x, P.z);
   r.grade = clamp((hA - hB) / 4.5, -0.3, 0.3);
+}
 
+function driveInput(r: HuskyRun, inp: HuskyInput, path: TPath, onSled: boolean, dt: number): number {
   const lean = onSled ? clamp(inp.steer, -1, 1) : 0;
   r.lean += (lean - r.lean) * (1 - Math.exp(-7 * dt));
   const finLeft = path.len - 0.1 - r.s;
@@ -141,11 +140,12 @@ export function stepHusky(r: HuskyRun, inp: HuskyInput, path: TPath, heightAt: (
   }
   if (!inp.kick || r.running || r.phase !== "run") r.kickPh = r.kickPh >= 0 && r.kickPh < 0.95 && r.phase === "run" && !r.running ? r.kickPh + dt / 0.72 : -1;
   if (r.kickPh >= 1) r.kickPh = -1;
+  return help;
+}
 
-  const fresh = r.stam / 100;
+function targetSpeed(r: HuskyRun, path: TPath, fresh: number, dt: number): number {
   let want = (r.tired ? 2.3 : 4.5 + 2.1 * fresh + 2.6 * r.hype) - Math.max(0, r.grade) * 13;
   if (want < 1.6) want = 1.6;
-  const finishS = path.len - FINISH_BEFORE;
   if (r.stall > 0) {
     r.stall -= dt;
     want = 0;
@@ -158,6 +158,10 @@ export function stepHusky(r: HuskyRun, inp: HuskyInput, path: TPath, heightAt: (
     const left = path.len - 0.1 - r.s;
     want = left <= 0 ? 0 : Math.min(want, 5, Math.sqrt(2 * 1.2 * left) + 0.2);
   }
+  return want;
+}
+
+function advance(r: HuskyRun, path: TPath, want: number, fresh: number, help: number, dt: number): number {
   // a tired team still pulls (it just will not hurry): the sled never gets stuck on a hill
   const pullMax = 2.7 * (0.6 + 0.4 * fresh);
   const pull = clamp((want - r.v) * 1.5, 0, pullMax);
@@ -179,7 +183,10 @@ export function stepHusky(r: HuskyRun, inp: HuskyInput, path: TPath, heightAt: (
   }
   r.s += r.v * dt;
   if (r.phase === "off" && r.s > path.len - 0.1) (r.s = path.len - 0.1), (r.v = 0);
+  return pull;
+}
 
+function updateStamina(r: HuskyRun, pull: number, dt: number): void {
   const effort = pull * Math.max(r.v, 1.5);
   if (r.v < 0.4 && pull < 0.3) r.stam += 3.2 * dt;
   else r.stam -= (0.1 + 0.15 * effort + (r.brake > 0.5 && pull > 0.6 ? 0.7 : 0)) * dt;
@@ -188,7 +195,9 @@ export function stepHusky(r: HuskyRun, inp: HuskyInput, path: TPath, heightAt: (
   if (!r.tired && r.stam <= 0.01) (r.tired = true), r.ev.push("tired");
   else if (r.tired && r.stam > 26) (r.tired = false), r.ev.push("rested");
   r.hype = Math.max(0.08, r.hype - (r.hype / 24) * dt);
+}
 
+function lateralDynamics(r: HuskyRun, path: TPath, onSled: boolean, dt: number): void {
   const k = curvatureAt(path, r.s + 1, 4);
   const cf = -k * r.v * r.v;
   const into = clamp(r.lean * Math.sign(k || 1), -1, 1);
@@ -207,7 +216,9 @@ export function stepHusky(r: HuskyRun, inp: HuskyInput, path: TPath, heightAt: (
   const tipSide = Math.sign(cf) || 1;
   const rollT = clamp(cf * 0.035 * (onSled ? 1 : 0.5), -0.3, 0.3) * -1 + r.lean * -0.07 + tipSide * -Math.min(0.55, r.over * 0.7);
   r.roll += (rollT - r.roll) * (1 - Math.exp(-8 * dt));
+}
 
+function detectFall(r: HuskyRun, dt: number): HuskyFall | null {
   let fall: HuskyFall | null = null;
   if (r.phase === "run") {
     if (r.over > 0.62) fall = "tip";
@@ -228,7 +239,10 @@ export function stepHusky(r: HuskyRun, inp: HuskyInput, path: TPath, heightAt: (
     r.u = Math.sign(r.u) * TREE;
     r.uv = 0;
   }
+  return fall;
+}
 
+function applyFall(r: HuskyRun, path: TPath, fall: HuskyFall | null, dt: number, rnd: number): void {
   if (fall) {
     r.phase = "off";
     r.why = fall;
@@ -251,14 +265,34 @@ export function stepHusky(r: HuskyRun, inp: HuskyInput, path: TPath, heightAt: (
       r.ev.push("teamStop");
     }
   }
+}
 
+export function stepHusky(r: HuskyRun, inp: HuskyInput, path: TPath, heightAt: (x: number, z: number) => number, dt: number, rnd = 0.5): void {
+  r.ev.length = 0;
+  const onSled = r.phase === "run" || r.phase === "ready" || r.phase === "finish";
+  if (r.phase === "ready") {
+    readyStep(r, inp, path, dt);
+    return;
+  }
+
+  slopeGrade(r, path, heightAt);
+
+  const help = driveInput(r, inp, path, onSled, dt);
+  const fresh = r.stam / 100;
+  const want = targetSpeed(r, path, fresh, dt);
+  const pull = advance(r, path, want, fresh, help, dt);
+  updateStamina(r, pull, dt);
+  lateralDynamics(r, path, onSled, dt);
+  const fall = detectFall(r, dt);
+  applyFall(r, path, fall, dt, rnd);
+
+  const finishS = path.len - FINISH_BEFORE;
   if (r.phase === "run" && r.s >= finishS) {
     r.phase = "finish";
     r.time = Math.round(r.t * 10) / 10;
     r.ev.push("finish");
   }
   if (r.phase === "finish" && r.s > path.len - 0.1) (r.s = path.len - 0.1), (r.v = 0);
-  void a;
   place(r, path);
 }
 

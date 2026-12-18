@@ -153,6 +153,8 @@ code, never a bare `path:line`:
 - **Every non-blocking finding must be meaningful:** something a developer would choose to fix once told.
   There is no limit on how many. Leave out style, naming, long lines, commit-message quibbles and anything a
   formatter or linter would catch.
+- A comment the diff adds that is not absolutely necessary (it restates code, narrates, or tags a feature) breaks the
+  CLAUDE.md comment rule: flag it.
 - Give each finding a concrete trigger. "Might be fragile" is not a finding; find the case or leave it out.
 - If you found nothing, say so in one line. Do not pad.
 

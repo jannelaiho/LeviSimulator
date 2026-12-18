@@ -183,11 +183,11 @@ ok(a.share.role === "owner" && b.share.role === "mirror" && b.host.mirror, "the 
   ok(x.sh.role === "owner" && y.sh.role === "owner" && x.sh.ev === y.sh.ev, "both copies claimed the event");
   y.sh.onMsg(21, "done", [777], T + 1);
   ok(y.sh.role === "idle" && !y.h.ev, "a claimant obeys a rival claimant's done");
-  // a handed-over event is not ended by a stranger's done
+  // an heir whose passer left at once obeys a rival claimant's done too
   const z = lone(23);
   z.sh.onMsg(30, "pass", [777, 23], T);
   z.sh.onMsg(40, "done", [777], T);
-  ok(z.sh.role === "owner", "an heir ignores a done from anyone but the passer");
+  ok(z.sh.role === "idle" && !z.h.ev, "an heir obeys any done for its event");
 }
 
 // the player who handed it over ends it before the heir's first word reaches them: the heir ends it too
@@ -202,6 +202,7 @@ ok(a.share.role === "owner" && b.share.role === "mirror" && b.host.mirror, "the 
   ok(b.log.includes("done"), "and tells the room itself: " + b.log);
   // put the room back as it was: A owns it, B copies
   b.host.ev = null;
+  a.host.ev = { lair: lair(), pose: null };
   a.share.role = "idle";
   a.share.ev = 0;
   tickAll(2);

@@ -142,8 +142,6 @@ export class YetiShare {
   private handUntil = 0;
   /** who handed us the event we own, so their "done" still counts */
   private passedBy = 0;
-  /** we took the event over from a copy (not handed it), so another claimant of it may end it before they hear us */
-  private claimed = false;
   private readonly refused = new Map<number, number>();
   private doneEv = 0;
   /** the last few events that ended, so a message that crossed their "done" does not bring them back */
@@ -184,7 +182,6 @@ export class YetiShare {
     }
     if (this.role === "idle") {
       this.role = "owner";
-      this.claimed = false;
       this.ev = 1 + Math.floor(this.rnd() * 9_999_998);
       this.epoch = this.host.epoch();
       this.handTo = 0;
@@ -194,7 +191,6 @@ export class YetiShare {
       // a new creature replaced the last one here at once (a debug call): the room hears of it as a new event
       this.epoch = this.host.epoch();
       this.ev = 1 + Math.floor(this.rnd() * 9_999_998);
-      this.claimed = false;
       this.handTo = 0;
       this.resend();
     }
@@ -212,7 +208,6 @@ export class YetiShare {
         this.stats.sent++;
         this.stats.passes++;
         this.handTo = heir.id;
-        this.claimed = false;
         this.handUntil = now + HAND_S;
       }
       return;
@@ -242,9 +237,9 @@ export class YetiShare {
     this.stats.recv++;
     if (op === "done") {
       const v = ints(data, 1);
-      // the player who just handed it to us may have ended it before our first word reached them (they went indoors);
-      // likewise a rival claimant, who ended it before it heard that we claimed it too
-      if (v && v[0] === this.ev && (this.role === "mirror" || (this.role === "owner" && (from === this.passedBy || this.claimed)))) {
+      // every copy obeys it, so an owner must too: the player who just handed it to us may have ended it before our
+      // first word reached them (they went indoors), or a rival claimant before it heard that we claimed it too
+      if (v && v[0] === this.ev && this.role !== "idle") {
         // an heir tells the room too: a player who heard its first word before the passer's "done" would keep the event
         if (this.role === "owner") this.ended(this.ev, now, true);
         this.end();
@@ -256,7 +251,6 @@ export class YetiShare {
       if (!v || v[0] !== this.ev || this.role !== "mirror") return;
       if (v[1] === self) {
         this.passedBy = from;
-        this.claimed = false;
         this.role = "owner";
         this.owner = self;
         this.epoch = this.host.epoch();
@@ -301,7 +295,6 @@ export class YetiShare {
         return;
       }
       this.role = "mirror";
-      this.claimed = false;
       this.handTo = 0;
       this.host.setMirror(true);
     }
@@ -314,7 +307,6 @@ export class YetiShare {
   private claim(): void {
     this.stats.claims++;
     this.passedBy = 0;
-    this.claimed = true;
     this.handTo = 0;
     this.role = "owner";
     this.owner = this.io.self();

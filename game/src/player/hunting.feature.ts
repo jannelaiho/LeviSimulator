@@ -1,7 +1,3 @@
-/**
- * Hunting in the forest (src/player/hunting.ts): the licence, the hunters' lines and the kills the room shares.
- * Its menu rows and picks join the counters through counterExtras, after the rows of the systems main.ts still owns.
- */
 import { defineFeature } from "../features/context";
 import { addCounterExtra } from "../ui/counterExtras";
 import { HuntGlue } from "./hunting";

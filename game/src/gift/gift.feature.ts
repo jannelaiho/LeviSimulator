@@ -1,7 +1,3 @@
-/**
- * Fire skis from the Founding Tester gift (src/gift/gift.ts): embers behind the skis of the local player and of
- * remote players whose skis carry the gift colour.
- */
 import { defineFeature } from "../features/context";
 import { Embers } from "./embers";
 import { FOUNDER_GEAR } from "./gift";

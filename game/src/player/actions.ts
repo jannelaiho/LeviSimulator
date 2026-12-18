@@ -1,35 +1,3 @@
-/**
- * Context actions: the two "do the obvious thing" keys.
- *
- *   E  = interact with the world here (door, lift, vehicle, item on the ground, NPC, happening, quest…)
- *   Q  = your own stuff (drink / smoke in your hand, skis on / off; at the wheel: horn)
- *
- * Every feature that wants a key registers an action instead of binding a new key. Each frame the
- * highest-priority *available* action per key wins; the HUD prompt shows exactly that action's label,
- * and the key press runs exactly that action, so prompt and behaviour can never disagree.
- *
- * Usage (from any module, e.g. src/quests):
- *
- *   import { registerAction, PRIORITY } from "../player/actions";
- *   const off = registerAction({
- *     id: "quest:give-scarf",
- *     priority: PRIORITY.quest,                 // see the table below
- *     label: (s) => nearGranny(s) ? "Give Granny her scarf" : null,   // null = not available now
- *     run: (s, commands) => { commands.push(...) },
- *   });
- *   off();  // unregister
- *
- * Optional extras:
- *   key: "Q"                    secondary key instead of E
- *   where: "indoors" | "both"   default "outdoors" (walkable interiors are separate scenes)
- *   holdLabel / hold            a long-press variant (≥ HOLD_S); then the tap fires on key release (holdLabel null: no
- *                               long press now, the tap fires on key down)
- *   release                     called when a hold ends (for "keep doing it while held")
- *   raw: true                   label() already contains its own key markup (<b>E</b> …)
- *   blocks: true                while available, lower-priority actions on its key are not offered
- * A label of "" means "available but nothing to show" (the key still works, the HUD stays quiet).
- * run() may return false to fall through to the next action.
- */
 import type { Command, SimState } from "../sim";
 import { ladderClimbing } from "../sim/climb";
 import { TOUCH } from "../ui/device";
@@ -46,25 +14,14 @@ export interface ContextAction {
   hold?(s: SimState, commands: Command[]): void;
   holdLabel?(s: SimState): string | null;
   release?(s: SimState, commands: Command[]): void;
-  /** the hold lasts until release (a wind-up), so the hold-toggle setting may keep it on after the key is let go */
   latches?(s: SimState): boolean;
   pressed?(s: SimState): void;
   raw?: boolean;
-  /** while available (label not null), no lower-priority action on the same key is offered or run */
   blocks?: boolean;
   focus?: "static" | "mobile";
   aim?(s: SimState): number;
-  /**
-   * a small pick-up (snowball, a shovel or chair lying about): it only takes E when no other E action is
-   * available (a player cannot aim the prompt past it at the door / car / lift). (fix3) Desktop too; a pick-up that
-   * would have ranked first then becomes the hold variant of the real target (Hold E), unless that has its own.
-   */
   minor?: boolean;
   ambient?: boolean;
-  /**
-   * An action on the open snow itself (scoop or roll a snowball), not about a target: it never hides a thing lying at
-   * the player's feet that ranks above it, which takes E instead.
-   */
   ground?: boolean;
   at?(s: SimState): { x: number; y?: number; z: number; r?: number } | null;
 }
@@ -84,7 +41,6 @@ export const PRIORITY = {
   skis: 300,
 } as const;
 
-/** Seconds a key must be held for the hold variant. */
 export const HOLD_S = 0.4;
 
 const actions: ContextAction[] = [];
@@ -108,7 +64,6 @@ function fits(a: ContextAction, key: ActionKey, s: SimState): boolean {
 }
 
 let pass = 0;
-/** Counts available() passes, so a label() and at() that share a costly search can run it once a pass. */
 export const actionPass = (): number => pass;
 
 export function available(key: ActionKey, s: SimState): { a: ContextAction; label: string }[] {
@@ -161,10 +116,6 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
   }
   return out;
 }
-// The prompt line, the key tick, the hotbar and the touch buttons each ask for the same list every frame, and every
-// label() searches around the player. document.timeline's time stays the same through one frame's work, so a list
-// is reused within the frame it was made in, unless the sim stepped meanwhile (the debug time scale runs several
-// frames inside one). A key press always makes a fresh list (available() itself).
 type Listed = { t: number; sim: number; s: SimState | null; list: { a: ContextAction; label: string }[] };
 const listed: Record<ActionKey, Listed> = {
   E: { t: Number.NaN, sim: Number.NaN, s: null, list: [] },
@@ -214,25 +165,14 @@ export function actionById(id: string): ContextAction | null {
   return actions.find((a) => a.id === id) ?? null;
 }
 
-/**
- * Something the player could do anywhere around here (lie in the snow, scoop a snowball, light a sparkler), as
- * opposed to a thing in front of them: the prompt line mentions it a couple of times, then leaves it to the key.
- * Indoor minor actions (clapping along at a gig) are an activity whose label is its running score, so they stay.
- */
 export function isIdleOption(a: ContextAction | null | undefined): boolean {
   if (!a) return false;
   if (a.ambient) return true;
   return (!!a.minor || !!a.ground) && !a.at && !a.raw && (a.where ?? "outdoors") === "outdoors";
 }
 
-//   - the shown ("committed") action stays while it is still available; a different one must rank above it for
-//   - a vanished action keeps its prompt for GRACE_S (one-frame drop-outs at radius edges don't flicker)
-//   - focus "mobile" (walking NPCs) ranks below every available "static" target unless aim() >= AIM_STEAL
-
-/** a different action must rank first this long before the E prompt switches to it */
 export const SWITCH_S = 0.25;
 const GRACE_S = 0.15;
-/** a new E prompt (nothing was showing) must be there this long before it appears */
 const APPEAR_S = 0.1;
 export const AIM_STEAL = 0.94;
 
@@ -255,7 +195,6 @@ let committed: { a: ContextAction; label: string; seen: number; room: string } |
 let challenger: { a: ContextAction; since: number } | null = null;
 let lastPick: { e: Avail; stale: boolean; hidden?: boolean } | null = null;
 
-/** available() with walking NPCs demoted below static targets unless looked at directly. */
 function ranked(list: Avail[], s: SimState): Avail[] {
   let lastStatic = -1;
   list.forEach((e, i) => e.a.focus === "static" && (lastStatic = i));
@@ -414,7 +353,6 @@ function pick(key: ActionKey, s: SimState, now = performance.now() / 1000): Avai
 }
 
 export const focusEId = (): string | null => (lastPick && !lastPick.hidden ? lastPick.e.a.id : null);
-/** The action the E prompt shows now, if any (no allocation: called every frame). */
 export const focusEAction = (): ContextAction | null => (lastPick && !lastPick.hidden ? lastPick.e.a : null);
 
 export function focusE(): { id: string; label: string; stale: boolean } | null {

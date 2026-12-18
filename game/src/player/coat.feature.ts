@@ -1,7 +1,3 @@
-/**
- * The narikka: hand in and collect your jacket at a club's coat check (src/player/coatCheck.ts, sim/coat.ts),
- * the jacketless look on the wire, jackets on the rack and the ticket / freezing lines on the HUD.
- */
 import { defineFeature } from "../features/context";
 import { CoatGlue } from "./coatCheck";
 

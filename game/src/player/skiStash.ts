@@ -1,18 +1,3 @@
-/**
- * Stash your skis instead of carrying them all day (sim side: src/sim/skiStash.ts).
- *
- *  - Hold Q (the skis action's long press, src/player/builtinActions.ts) or the equipment wheel's "Skis in the snow"
- *    slot (touch: the HANDS fan): next to a ski rack (bars, lift ticket booths: the racks of src/world/props.ts) the
- *    pair goes in the rack, anywhere else off the road it is planted upright in the snow with the poles crossed.
- *    (Putting them away into your inventory instead is the wheel's "Put skis away / Carry skis" slot.)
- *  - E at the stash takes them back (priority just under the pick-up of things at your feet).
- *  - the minimap / trail map show a 🎿 for your own stash (the shared event marker list, src/events/markers.ts).
- *  - multiplayer: the stash pose goes out over the existing quest relay as ["q", "mark", "skistash",
- *    [xCm, zCm, yaw4096, rack, colour]] (resent every STASH_RESEND_S so joiners see it; "leave" when picked up).
- *    No worker change: unknown quest ids pass the room's validQuest. Others only see it; nobody can take it.
- *    Hook for a later "steal a player's skis" (src/crime/skirob.ts): an E action at a remote stash here that sends
- *    a "take" op; the owner's client clears its stash (like skirob's takeFrom) and the thief gets a StolenSkis.
- */
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import type { Net } from "../net";
@@ -26,7 +11,6 @@ const QID = "skistash";
 const STASH_RESEND_S = 20;
 const RACK_NEAR = 2.4;
 const RACK_HALF = 1.3;
-/** pair colours (wire index): downhill rental, XC classic, XC skate, "borrowed" */
 const COLORS = ["#d8342b", "#2f7fd8", "#22a39a", "#f2c230"];
 
 interface Rack {

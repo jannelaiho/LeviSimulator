@@ -1,24 +1,3 @@
-/**
- * Throw whatever you carry: an improvised weapon (chair, sign, ski, shovel, pole, fish, chicken,
- * baguette, bottle, snowball; src/sim/crime.ts weapon) or the drink in your hand (glass / can, src/sim/carry.ts).
- *
- *  - R (touch: the Throw button): hold to wind up (charge = power), a faint arc shows where it will land;
- *    release to throw. Big things go overhead with both hands, small ones are tossed one-handed; the thing
- *    leaves the hands REL_T after the release, at the hand.
- *  - It flies as a little rigid body: gravity, quadratic drag, tumbling; it bounces off the ground (snow
- *    swallows most of the bounce and puffs), walls, furniture, car roofs and street props, then settles and
- *    lies there as a weapon on the ground (E picks it up again; indoors too). Glass shatters on hard things,
- *    a snowball bursts on anything.
- *  - People it hits react through the brawl engine (src/npc/fight.ts hitBody, stagger / knockdown scaled by
- *    the thing's momentum), say something, and the hit counts like a punch or worse (brawl "landed" + crime
- *    heat). In bars a thrown chair starts a bar fight (src/interiors/fight.ts) and the bouncer throws you out.
- *  - Multiplayer: ["t", item, launch point, velocity] is relayed as "T": other clients fly the same thing
- *    (same physics, no hits) and play the throw on the thrower; hits on other players go through the
- *    validated "x" HIT_THROW path (indoors too).
- *
- * main.ts: const throws = new ThrowGlue({...}); throws.connectNet(net); R down / up -> press / release;
- * frame: throws.update(dt, paused) after crime.update.
- */
 import * as THREE from "three";
 import { WEAPONS, isGun, type WeaponId } from "../combat/weapons";
 import type { Body, NpcSystem } from "../npc";
@@ -70,9 +49,7 @@ export interface ThrowOptions {
 
 const G = 9.81;
 const H = 1 / 120;
-/** seconds from letting go of R to the thing leaving the hands (arms whip forward first) */
 export const REL_T = 0.09;
-/** seconds into a wind-up before the arc shows */
 export const ARC_AFTER_S = 0.15;
 const FOLLOW_T = 0.5;
 const MAX_AGE = 9;
@@ -424,11 +401,6 @@ const A_P = new THREE.Vector3(),
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
-/**
- * Throw overlay on a pose. wind = charge 0..1 while winding up (else -1); rel = seconds since the release
- * (else -1). Big things: both arms over the head, leaning back, then whipped forward from the shoulders;
- * small things: one-handed overarm toss, the other arm pointing at the target.
- */
 export function tossPose(p: Pose, big: boolean, wind: number, rel: number): void {
   if (wind >= 0) {
     const c = Math.min(1, wind);

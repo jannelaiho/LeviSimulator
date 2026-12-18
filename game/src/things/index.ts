@@ -1,18 +1,3 @@
-/**
- * Glue for the things that do something:
- *
- *  1. Warmth from fires: registers heat sources (src/world/heat.ts) for the yard fire pits / kotas / grills (from
- *     src/world/placed.ts), the XC trail kota, the safari kota + laavu, forest laavus, open-yard hot tubs. Fire
- *     baskets (village square, bar doors, the open-yard fire circles) register themselves in src/world/props.ts.
- *     The effect is in the sim (src/things/sim.ts tickThings).
- *  2. Yard props: mailbox, outhouse, woodpile (a log for a fire), grill, shovel pile, leaning skis, kota.
- *  3. Trail maps open the trail map view (M) with "you are here"; info boards open a notice overlay (board.ts).
- *  4. The Rahaa ATM and Automaatti vending machines: placed deterministically (village square, hotel fronts, lift
- *     bases, a bus stop), solid, lit faces at night, on the choice wheel (src/ui/choiceWheel.ts).
- *
- * Everything registers through the public action API (src/player/actions.ts registerAction). Multiplayer:
- * placements are deterministic; fed fires and lit grills are shared in the room (things/net.ts); jams / the ATM account are local to each player.
- */
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
@@ -64,7 +49,6 @@ interface Board {
 
 const MACHINE_REACH_M = 1.4;
 const MACHINE_SIDE_M = 0.25;
-/** metres from a fire's centre to its edge (a kota or laavu is fed through its opening, a basket over its rim) */
 const FIRE_SIZE: Partial<Record<HeatSource["kind"], number>> = { kota: 1.6, laavu: 1.2, firepit: 0.6, basket: 0.4, grill: 0.4 };
 const _fireAt = { x: 0, z: 0, r: 0 };
 const FIRE_KINDS: HeatSource["kind"][] = ["basket", "firepit", "laavu", "kota", "grill"];
@@ -229,8 +213,6 @@ export class ThingsGlue {
         if (done) break;
       }
     }
-    // placed after every earlier machine, so the ones above keep their spots and ids. The hotel-front ATM above
-    // finds no free spot at the players' own hotel (its door is on the street), so this one may stand further out.
     const home = f.venues.find((v) => /your hotel/i.test(v.name));
     if (home) {
       const name = `Rahaa ATM · ${home.name.replace(/\s*\(your hotel\)/i, "")}`;

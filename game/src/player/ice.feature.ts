@@ -1,7 +1,3 @@
-/**
- * Lake ice (src/player/ice.ts): thin ice, cracks, holes and sinking vehicles. Its prompt replaces the whole
- * prompt line outdoors while there is something to say about the ice underfoot.
- */
 import { defineFeature } from "../features/context";
 import { IceView } from "./ice";
 

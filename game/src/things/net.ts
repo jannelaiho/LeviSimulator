@@ -1,14 +1,3 @@
-/**
- * Room relay for fed fires and lit grills, so a player at a laavu sees the fire another player fed and a lit grill
- * is lit for everyone. It rides the quest relay like the loot spots (no worker change; ["q", op, "fires", ints]):
- *
- *   mark [kind, idHash, minutesLeft]   kind 0 = a log was thrown on, 1 = the grill was lit; idHash = 23 bits of the
- *                                      heat source id's hash (every client registers the same ids)
- *   join [0]                           I just arrived: who has fires going?
- *
- * Only the lowest-id player present answers a join, after a short random delay, with a mark for each fire still
- * burning (at most MAX_ANSWER). The sender keeps to the shared client budget (Net.sendQuest), spaced by SEND_GAP_S.
- */
 import type { Net } from "../net";
 import type { SimState } from "../sim";
 import { heatSources } from "../world/heat";
@@ -31,7 +20,6 @@ export class FiresNet {
   private scanT = 0;
   private answerAt = 0;
   private wasOnline = false;
-  /** expiry (s.time) of every fire we know of, local or received, so only a changed one is sent */
   private seen: Record<string, number> = {};
 
   constructor(

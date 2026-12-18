@@ -1,11 +1,3 @@
-/**
- * Riding a reindeer: the reindeer under the rider (its own small figure with a real gait: four-beat walk,
- * diagonal trot, rotary gallop, bucking) and the rider's astride pose on its back. Shared by the local player and
- * remote riders (src/player/reindeerRide.ts). The meshes are the herd's own (src/npc/reindeer.ts reindeerGeometries).
- *
- * Figure frame: like the herd's, origin on the ground below the body centre, faces -z. The rider's pelvis sits at
- * SADDLE (just behind the withers, where Sámi riders sit: a reindeer's back is weak further back).
- */
 import * as THREE from "three";
 import { gaitW, sampleDeerLeg, strideHz } from "../npc/deerGait";
 import { reindeerGeometries } from "../npc/reindeer";
@@ -28,7 +20,6 @@ export interface DeerGait {
   bt: number;
   graze: number;
   turn: number;
-  /** jumping a fence / snowbank: 0..1 through the jump, < 0 = not jumping (set by the ride, not advanceGait) */
   hop: number;
   hopH: number;
   land: number;
@@ -36,7 +27,6 @@ export interface DeerGait {
 export const newGait = (): DeerGait => ({ phase: Math.random(), v: 0, buck: 0, bt: 0, graze: 0, turn: 0, hop: -1, hopH: 0.5, land: 0 });
 
 export const jumpHeight = (v: number): number => Math.min(1.2, Math.max(0.25, 0.22 + Math.max(0, v) * 0.085));
-/** seconds in the air for a jump of height h (a reindeer's floaty g ~12) */
 export const jumpTime = (h: number): number => 2 * Math.sqrt((2 * h) / 12);
 
 export function advanceGait(g: DeerGait, v: number, bucking: boolean, graze: boolean, turn: number, dt: number): void {

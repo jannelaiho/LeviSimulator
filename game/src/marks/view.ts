@@ -1,8 +1,3 @@
-/**
- * Draws the interaction marks: one instanced quad batch with one material, each mark a small pale diamond in a
- * thin ring, the kind glyph swapped in when close. Billboarded in the vertex shader, depth-tested so walls hide
- * them, kept a near-constant size on screen. It does not choose what to mark (select.ts does).
- */
 import * as THREE from "three";
 import type { InteractionKind } from "./points";
 
@@ -137,7 +132,6 @@ export class MarkView {
   private mat: THREE.ShaderMaterial;
   private tex: THREE.CanvasTexture;
   private n = 0;
-  /** quad size in metres per metre of camera distance (setScreen) */
   private metresPerM = 0.04;
 
   constructor(private slots: number) {
@@ -203,16 +197,11 @@ export class MarkView {
     this.n = 0;
   }
 
-  /**
-   * World metres per CSS pixel at one metre from a camera with this vertical field of view (degrees) on a viewport
-   * this tall: the marks keep about the same size on screen at any distance and on any screen.
-   */
   setScreen(fovDeg: number, heightPx: number): void {
     const px = Math.min(PX_MAX, Math.max(PX_MIN, heightPx * SCREEN_SHARE));
     this.metresPerM = (2 * Math.tan((fovDeg * Math.PI) / 360) * px) / Math.max(1, heightPx);
   }
 
-  /** one mark at (x, y, z), `camDist` metres from the camera */
   add(x: number, y: number, z: number, camDist: number, alpha: number, cell: number, glyph: number): void {
     if (this.n >= this.slots || alpha < 0.01) return;
     const i = this.n++;

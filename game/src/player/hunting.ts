@@ -1,23 +1,3 @@
-/**
- * Hunting, the Finnish way (as gameplay, with jokes): src/npc/forestLife.ts animals, src/npc/bear.ts,
- * src/npc/moose.ts and src/npc/reindeer.ts as targets, src/player/guns.ts as the guns (HuntHook).
- *
- *  - Licence: a metsästyskortti (hunting card, once) + a day permit at Erä-Pöllö (back counter of the Ski Rental),
- *    and a moose-hunt permit share (only with the card; good for today, with a hunting party).
- *  - Game (legal with a licence): hare, willow ptarmigan, capercaillie, fox. A shotgun suits birds and hares, a rifle
- *    the fox and bigger game. A moose: permit + a hunting party. A bear: no permit to be had, so it is poaching
- *    (self-defence only counts if you didn't start it). Protected: wolverine (very), owls, the Siberian jay,
- *    squirrels, ravens. Reindeer all belong to someone. Wrong = heat (src/sim/crime.ts "heat"), scaled by severity.
- *  - Every shot scares the woods (~150 m); shooting next to a road is its own offence (the village / people side
- *    is guns.ts's existing heat).
- *  - Hunters (forestLife "hunters" scene): talk to one (E) to join the hunt with a licence: the line forms on you, the
- *    spitz finds game and bays, quiet instructions, cheers and a share of the meat; with a moose permit the party
- *    drives a bull moose across.
- *  - E on your kill takes it: game meat (kg, kept between sessions), sold to restaurant kitchens or grilled at a laavu
- *    when the campers grill makkara. Frostagram selfies with a kill get trophy lines.
- *  - Online: your kills are relayed (net quest channel, HUNT_QID); other players near it see the animal drop.
- * Debug: window.__levi.hunt (licence, give, state).
- */
 import type { NpcSystem } from "../npc";
 import type { AnimalKind, ForestEvent, ForestKill } from "../npc/forestLife";
 import { ANIMAL_KINDS } from "../npc/forestLife";
@@ -324,7 +304,6 @@ export class HuntGlue {
   }
   private overkill = new Set<string>();
 
-  /** forestLife: E on a carcass. Game into the pack (meat kg / a pelt); protected: you don't touch the evidence. */
   private take(k: ForestKill): boolean {
     if (PROTECTED_HEAT[k.kind]) {
       this.say("You don't touch it. It's evidence now. (And it's protected. Which is why it's evidence.)", "bad", true);

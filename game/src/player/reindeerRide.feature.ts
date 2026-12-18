@@ -1,7 +1,3 @@
-/**
- * Riding a reindeer (src/player/reindeerRide.ts). Published as "ride" for the busy checks, the steering and the
- * camera in main.ts that still call it.
- */
 import { ladderClimbing } from "../sim/climb";
 import { defineFeature } from "../features/context";
 import { ReindeerRide } from "./reindeerRide";

@@ -1,9 +1,3 @@
-/**
- * Delivery runs: a "drivers wanted" board beside a few venues. E there takes a run to another venue's door, on the
- * clock; the waypoint arrow and the map lead there, and E at that door hands it over for the pay and a speed tip.
- * Then back to a board for the next one. The pay and limits are in rules.ts. Nothing is saved but the money: a run
- * in progress is dropped on a reload.
- */
 import * as THREE from "three";
 import { audio } from "../audio";
 import { defineFeature } from "../features/context";
@@ -18,13 +12,11 @@ interface Placed {
   x: number;
   z: number;
   stand: [number, number];
-  /** prompt labels, built once so the prompt does not build strings every frame */
   takeLabel: string;
   swapLabel: string;
   handLabel: string;
 }
 
-/** seconds past the limit before the customer gives up and orders elsewhere */
 const GIVE_UP_S = 180;
 
 function makeSign(text: string, post: THREE.BufferGeometry, postMat: THREE.Material, board: THREE.BufferGeometry): THREE.Group {
@@ -121,7 +113,6 @@ export default defineFeature("jobs", {
       events.jobTarget = null;
     };
 
-    /** the board the player stands at, or null; no allocation, it runs for the prompt every frame */
     const boardAt = (s: SimState): Placed | null => {
       if (!onFoot(s)) return null;
       for (const p of placed) {

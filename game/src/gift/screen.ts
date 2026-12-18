@@ -1,13 +1,8 @@
-/**
- * The gift prompt: a card over the game with big CLAIM and then EQUIP buttons, shown when a character the gift was
- * made for starts playing (src/gift/gift.ts giftEligible). Plain DOM, removed when done; Esc or LATER closes it.
- */
 export interface GiftScreen {
   claim(): void;
   equip(): void;
 }
 
-/** the game's input, so the card can take the mouse and keys while it is open */
 export interface GiftControls {
   enabled: boolean;
   unlock(): void;

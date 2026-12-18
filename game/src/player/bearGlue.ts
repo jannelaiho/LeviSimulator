@@ -1,8 +1,3 @@
-/**
- * Game-side glue for the brown-bear encounters (src/npc/bear.ts): tells the bears how the player
- * is moving (on foot / skis / in which vehicle), whether they're playing dead, hears the horn and loud
- * emotes, and turns the story beats into one short toast each. Debug: window.__levi.bear.spawnNear().
- */
 import type { NpcSystem } from "../npc";
 import type { Bear, BearEvent, BearSense } from "../npc/bear";
 import type { SimState, ToastKind } from "../sim/types";
@@ -62,7 +57,6 @@ export class BearGlue {
     };
   }
 
-  /** One short line per beat, once per bear, never two within a few seconds. */
   private event(e: BearEvent, b: Bear): void {
     const line = LINES[e];
     if (!line) return;

@@ -1,19 +1,3 @@
-/**
- * Dropped things on the ground: what this player sees and picks up, and the talk with the room about them.
- *
- *  - Dropping: G on the equipment wheel (a long touch on a fan slot) pushes a "drops" command; the sim moves the
- *    thing into its outbox, and this glue drains the outbox in the same frame to the room (it announced FX_DROPS),
- *    which puts it down and tells everyone. Offline, or in a room without FX_DROPS, nothing can be dropped. The
- *    trip is saved straight after, so reloading cannot bring the thing back into the inventory as a copy.
- *  - Picking up: E (a minor pick-up: it never takes E from a door, a car or a person). Online the room decides who
- *    gets it; only the winner's sim adds it. A thing that no longer fits stays at the winner's feet.
- *  - A drop on its way when the line goes waits until the next welcome. The room says what it can vouch for about
- *    this page's drops (Welcome.dv): one that the room it was sent to vouches it handled and never took comes back
- *    into the inventory; anything else is the room's or lost, never a copy.
- *  - Lifetime: past DROP_LIFE_MS a thing is cleared away once nobody here can see it (unseen()); the room forgets it
- *    later. A thing the room clears away (its cap, its time) is likewise only taken off the screen out of sight.
- * It deliberately has no HUD of its own: every line goes on the prompt line.
- */
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import type { Welcome } from "../net/protocol";
@@ -38,17 +22,13 @@ export interface DropOptions {
 }
 
 const VIEW_R = 70;
-/** on low graphics: the range (m) and the most things drawn at once (the nearest) */
 const VIEW_R_LOW = 35;
 const MAX_DRAWN_LOW = 8;
 const REACH = 1.8;
 const REACH_Y = 1.7;
 const GONE_FAR = 45;
-/** seconds between visibility / lifetime scans */
 const SCAN_S = 0.25;
-/** a grab with no answer is given up after (ms) */
 const GRAB_WAIT_MS = 5000;
-/** a prompt-line message shows for (ms) */
 const SAY_MS = 3500;
 export const PICK_PRIORITY = PRIORITY.pickUp - 25;
 
@@ -79,7 +59,6 @@ const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInt
 export function vouchedTaken(dv: unknown, n: number): boolean {
   return Array.isArray(dv) && dv.length >= 2 && dv.slice(2).includes(n);
 }
-/** Welcome.dv says the room handled every drop from lo to hi, n among them, and did not take n: it never reached the ground */
 export function vouchedNotTaken(dv: unknown, n: number): boolean {
   return Array.isArray(dv) && dv.length >= 2 && dv.every(isInt) && n >= dv[0] && n <= dv[1] && !dv.slice(2).includes(n);
 }
@@ -230,8 +209,6 @@ export class DropGlue {
         const d = Array.isArray(v) ? validWireDrop(v) : null;
         if (d) this.add(d[0], { code: d[2], a: d[7], b: d[8] }, d[3] / 100, d[5] / 100, (d[6] / 4096) * Math.PI * 2, d[9]);
       }
-    // drops sent just before the line went. Back only what the room they were sent to vouches it handled and never
-    // record) is lost, never copied: it may be lying in the room, or in someone's pocket by now
     for (const [n, t] of this.pending) this.limbo.set(n, t);
     this.pending.clear();
     for (const [n, t] of this.limbo) {
@@ -243,7 +220,6 @@ export class DropGlue {
     this.room = typeof w.room === "string" ? w.room : "";
   }
 
-  /** a drop of ours that never reached the room: back into the inventory (or at our feet if it no longer fits) */
   private giveBack(t: DropThing): void {
     this.o.commands.push({ type: "drops", cmd: { a: "in", thing: t, back: true } });
   }

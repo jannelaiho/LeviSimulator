@@ -1,33 +1,13 @@
-/**
- * Q uses whatever you hold: sip or drag, swing, fire or throw, and fists when your hands are empty. Hold Q charges
- * a throw of the item, or a haymaker with empty hands. These are ordinary Q actions, so the prompt, the key and the
- * touch button keep agreeing; useItem.feature.ts registers them.
- *
- * How each item takes Q:
- *   gun        fires on the press, hold puts it away
- *   snowball   the wind-up starts on the press: a tap lobs it, holding adds power
- *   drink      tap sips (or puts an empty glass down), hold throws it
- *   weapon     tap swings it, hold throws it
- *   smoke      tap takes a drag, hold stubs it out
- *   empty      tap punches, hold throws a haymaker
- * A ride with its own Q verb (horn, pat) ranks above all of these; one without lets the hands have Q, so you can sip
- * on the lift.
- *
- * Empty-slot rule: the last sip, the last drag or a throw empties the hands while the player is still pressing Q
- * for the item. A punch therefore needs a fresh press at least PUNCH_AFTER_EMPTY_S after the hands emptied.
- */
 import type { SimState } from "../sim";
 import { inHand, type Equipped } from "../sim/equipped";
 import { PRIORITY, type ContextAction } from "./actions";
 
-/** seconds after the hands empty before Q punches */
 export const PUNCH_AFTER_EMPTY_S = 1;
 
 export interface UsePorts {
   now(): number;
   drinkName(item: string): string;
   weaponName(id: string): string;
-  /** a throw can start here (on foot or skis, not knocked down) */
   canThrow(): boolean;
   throwStart(): boolean;
   throwEnd(): void;
@@ -35,7 +15,6 @@ export interface UsePorts {
   swing(kind: "punch" | "haymaker"): void;
   fire(): void;
   holster(): void;
-  /** the gun is raised to aim: Q is then held to steady the shot, never to put it away */
   aimed(): boolean;
   fightOk(s: SimState): boolean;
 }
@@ -62,7 +41,6 @@ export function useItemActions(p: UsePorts): UseItem {
     if (!c.hand || c.hand.sips <= 0) return "glass";
     return c.smoke && nextDrag ? "drag" : "sip";
   };
-  /** a swing lands only on foot, on skis or in a room where a fight is allowed (never on the lift) */
   const swingHere = (s: SimState): boolean => {
     const m = s.player.mode;
     return (m === "walk" || m === "ski" || m === "inside") && p.fightOk(s);

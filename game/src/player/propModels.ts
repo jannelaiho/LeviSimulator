@@ -1,8 +1,3 @@
-/**
- * (vehicles/props) Small hand-held / dropped props drawn by src/player/carry.ts: drinks (beer tuoppi with a handle,
- * lonkero highball with ice, glögi mug, paper coffee cup with lid, water bottle) and skis / snowboard with bindings
- * and poles. Procedural, brand-free; geometries and materials are cached and shared (never dispose them).
- */
 import * as THREE from "three";
 
 const geoCache = new Map<string, THREE.BufferGeometry>();

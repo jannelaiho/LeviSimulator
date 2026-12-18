@@ -1,7 +1,3 @@
-/**
- * Brawls: the punch, guard and kick glue between the player, the NPCs and the sim (src/player/brawl). Published for the
- * key handler, the touch layer, the prompt line and the crime and police glue that hook into it.
- */
 import { defineFeature } from "../features/context";
 import { BrawlGlue } from "./brawl";
 

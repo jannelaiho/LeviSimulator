@@ -1,25 +1,3 @@
-/**
- * Things to find around the world (sim side: src/loot/sim.ts, data: src/loot/defs.ts, spots: src/loot/spots.ts).
- *
- *  - Spots come from the world data (fires, cabins, bars, lift huts, lakes, roadsides, rental, roofs, forest);
- *    what lies where is seeded by room + world day, so everyone in a room sees the same things in the same places.
- *    Only stocked, untaken spots within VIEW_R are instantiated; a sparkle gives a find away from a few metres.
- *  - E (the context-action registry, so touch works): "Pick up a frozen pike". Weapons go in your hand as an
- *    ordinary improvised weapon (crime.weapon: swing, durability, heat, Q to put down, throw); small things go in
- *    your pockets (POCKET_MAX, shown as equipment-wheel slots); flare
- *    pistols and hunting guns join your gun inventory with spare ammunition; flare pistols carry a found flare.
- *  - Taking one tells the room over the quest relay (src/loot/net.ts): it vanishes for everyone until the next day.
- *  - Pocket things: food / thermos / hand warmers / the wallet's cash / the ski pass are sim commands; the
- *    headlamp (a pool of light ahead; others see it through LAMP_BIT in the state flags), binoculars (the scope zoom),
- *    firecrackers (bang: people scatter, reindeer bolt; relayed so others see / hear it and their NPCs react), the
- *    sled (a butt-slide) and handing a wallet back to its owner are handled here.
- *  - The slingshot fires pebbles (CrimeGlue.lootSwing): crime's projectile flies and hits; the throw relay ("t")
- *    shows the pebble to everyone else.
- *  - Things on the ground (a found weapon put down with Q, a pocket thing left behind when your pockets are full)
- *    are announced on the relay: others see them and can pick them up (it vanishes for the dropper too).
- *
- * Mounted by loot.feature.ts.
- */
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
@@ -116,7 +94,6 @@ export class LootGlue {
   private bangCd = 0;
   private bangs: { x: number; y: number; z: number; t: number; spark: THREE.Sprite; done: boolean; remote: boolean }[] = [];
   private announced = new Set<number>();
-  /** per sender: last firecracker (ms), to ignore a flood */
   private bangFrom = new Map<number, number>();
   private time = 0;
 

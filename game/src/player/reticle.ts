@@ -1,15 +1,3 @@
-/**
- * The gun reticle (src/player/guns.ts): the only thing on screen while a gun is drawn besides the existing ammo
- * plate. Four ticks whose gap is the shot's real spread projected through the camera's field of view (wide from the hip,
- * tight aimed, blooming while you move), a centre dot, and states:
- *  - muzzle blocked: a small orange ring with a slash where the bullet would really stop (a trunk, a wall, a bank)
- *  - out of range: dashed and faded (the point under the reticle is past the gun's reach)
- *  - working the bolt / reloading: a ring that fills
- *  - assist lock: a larger orange dot when the aim assist has a body to pull the shot to
- *  - hit: four yellow ticks for 0.2 s; down / kill: bigger red ticks for 0.5 s
- *  - scope (rifle, wheel up while aimed): a black ring round a thin cross-hair instead of the ticks
- * No legality hint: it never says whether a target may be shot.
- */
 const NS = "http://www.w3.org/2000/svg";
 
 export interface ReticleView {

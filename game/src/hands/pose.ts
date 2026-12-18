@@ -1,9 +1,3 @@
-/**
- * Upper-body poses for hand actions, layered on whatever the body is already doing (standing, walking, seated, on a
- * lift, indoors): one arm reaches out to hand something over or take it, brings food up in bites, raises and tilts a
- * drink. The same code poses the local avatar, remote players and NPCs. Legs and hips are left alone; it does not
- * decide when to play (./timing.ts) and changes no game state.
- */
 import type { HandPose, Pose } from "../npc/rig";
 import { bitesOf, drinkTilt, heldAt, type Act, type DrinkTilt } from "./timing";
 import { VESSEL } from "./proto";

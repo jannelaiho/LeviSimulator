@@ -1,9 +1,3 @@
-/**
- * Where a player walks to use something: one point per serving counter, machine front, lift gate, game spot,
- * board or door, with the way the player faces while using it and what kind of thing it is. Plain geometry over
- * data other systems already hold; it decides nothing about whether the thing can be used right now (that stays
- * with each E action in src/player/actions.ts and with the marks glue).
- */
 import { BOARD_REACH, COURT_REACH, DOOR_REACH, FIRE_REACH } from "../player/reach";
 import { spotStand, type InteractionSpot } from "../world/spots";
 import type { Point, PointKind } from "../interiors/layout";
@@ -14,7 +8,6 @@ export type InteractionKind = "buy" | "cash" | "ticket" | "lift" | "game" | "inf
 export interface InteractionPoint {
   id: string;
   kind: InteractionKind;
-  /** where the player stands to use it (world metres; indoors: room coordinates) */
   x: number;
   z: number;
   yaw: number;
@@ -57,10 +50,6 @@ function spotPoint(sp: InteractionSpot): { id: string; kind: InteractionKind } |
   }
 }
 
-/**
- * Every point a player can walk to and use, from the systems that hold them. Called once the world and the
- * systems exist (and again when a source grows); not per frame.
- */
 export function interactionPoints(src: PointSources): InteractionPoint[] {
   const out: InteractionPoint[] = [];
   const at = (id: string, kind: InteractionKind, x: number, z: number, yaw: number, reach: number) => out.push({ id, kind, x, z, yaw, ax: x, az: z, reach });

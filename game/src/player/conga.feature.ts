@@ -1,7 +1,3 @@
-/**
- * The conga line (src/player/conga.ts): joining and leading the line through the village. Published as "conga"
- * for the busy checks and the key handler in main.ts that still routes keys to it.
- */
 import { defineFeature } from "../features/context";
 import { CongaGlue } from "./conga";
 

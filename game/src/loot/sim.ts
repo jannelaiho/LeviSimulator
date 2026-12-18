@@ -1,13 +1,3 @@
-/**
- * Sim side of the found things: plain serialisable state on SimState.loot (optional: old saves lack it).
- *
- *  - taken: which of today's loot spots are gone (yours and, online, everyone's in the room); `key` = room + world
- *    day, so a new day (or another room) starts with a full world again.
- *  - pocket: up to POCKET_MAX small things (equipment-wheel slots, src/player/wheels.ts equipExtras). Weapons are
- *    not here: a found weapon is crime.weapon like any shovel (src/sim/crime.ts).
- *  - lamp: the headlamp is switched on.
- * No three.js. The render / input side is src/loot/index.ts.
- */
 import type { SimState, SimWorld } from "../sim/types";
 import { clamp, pick, toast } from "../sim/state";
 import { noteHand } from "../sim/carry";

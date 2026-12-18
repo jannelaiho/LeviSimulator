@@ -1,8 +1,3 @@
-/**
- * Crime, guns and the shop-menu extras (src/player/crime.ts), and the hooks that tie them to brawls: the brawl glue
- * asks it about arrests and the drawn gun. Published so the key handler, the touch buttons and the counter menus
- * can reach the gun and the menu rows.
- */
 import { defineFeature } from "../features/context";
 import { CrimeGlue } from "./crime";
 

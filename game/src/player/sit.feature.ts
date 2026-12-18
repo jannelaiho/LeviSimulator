@@ -1,7 +1,3 @@
-/**
- * Sitting on benches and chairs outdoors, and who sits where for NPC sitters (src/player/sit.ts). Registers
- * its E actions after the crime glue's and ski robbery's, keeping the tie order of equal-priority actions.
- */
 import { defineFeature } from "../features/context";
 import { initSitting } from "./sit";
 

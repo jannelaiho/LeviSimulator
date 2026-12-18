@@ -1,7 +1,3 @@
-/**
- * The phone: apps, camera, selfie view and the profile app (src/player/phone). Published for the key handler, the touch
- * layer and the features that add apps or pages.
- */
 import { defineFeature } from "../features/context";
 import { Phone } from "./phone";
 

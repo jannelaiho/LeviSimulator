@@ -1,7 +1,3 @@
-/**
- * Rare brown-bear encounters in the forest (src/npc/bear.ts, src/player/bearGlue.ts): what the bears sense of
- * the player, the horn and loud emotes scaring them off, one short line per story beat.
- */
 import { defineFeature } from "../features/context";
 import { BearGlue } from "./bearGlue";
 

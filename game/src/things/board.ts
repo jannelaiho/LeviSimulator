@@ -1,7 +1,3 @@
-/**
- * A readable notice board overlay: short, dry, useful notices (lift info, today's happenings, the weather,
- * the tourist avalanche warning). Closes with E / Esc / a tap or click anywhere on it. No HUD row of its own.
- */
 import { TOUCH } from "../ui/device";
 
 export interface BoardNotice {
@@ -23,7 +19,6 @@ export class BoardOverlay {
     }
   };
   isOpen = false;
-  /** when it was opened (performance.now): the E that opened it must not close it */
   private at = 0;
   onClose: (() => void) | null = null;
 

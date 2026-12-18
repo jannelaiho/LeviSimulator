@@ -1,31 +1,11 @@
-/**
- * Hand actions on the wire: handing something over, taking it, eating, drinking. Pure TS (no DOM / three.js): the
- * Worker imports the validator (worker/room.ts) on top of the generic quest relay check (validQuest).
- *
- * Rides on the existing quest relay ["q", "pass", "hands", data] -> ["Q", id, nick, "pass", "hands", data] (echoed to
- * the sender too), so no new message tag and PROTO stays 1. Old clients ignore the unknown quest id; old servers relay
- * it like any quest message (just without the check below).
- *
- *   pass [act, vessel, face, flags]   I start a hand action now: act ACT.*, vessel VESSEL.* (what is in the hand),
- *                                     face = the yaw I turn to (0..4095, -1 = straight ahead), flags bit 0 = it goes
- *                                     into a pocket at the end (take). Others play the same timing on their clock.
- *
- * Hand-overs between two players need nothing new: both halves are played from the "give" relay ("open" / "done" /
- * "leave", src/social/give.ts), which every client in the room already receives.
- */
-
 export const HANDS_QID = "hands";
 
-/** Wire codes of the actions (never renumber). */
 export const ACT = { give: 1, take: 2, eat: 3, drink: 4, light: 5 } as const;
 export type ActKind = keyof typeof ACT;
 export const ACT_MAX = 5;
 export const actName = (code: number): ActKind | null =>
   code === 1 ? "give" : code === 2 ? "take" : code === 3 ? "eat" : code === 4 ? "drink" : code === 5 ? "light" : null;
 
-/**
- * What is in the hand (wire codes, never renumber; src/npc/rig.ts draws each). 0 = nothing (an empty hand reaching).
- */
 export const VESSEL = {
   none: 0,
   glass: 1,

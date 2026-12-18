@@ -1,16 +1,3 @@
-/**
- * Sit on outdoor benches and chairs: street / square / venue benches, bus-shelter benches, yard hide benches,
- * picnic tables, swings, hot tubs, the XC kota logs (src/world/seats.ts) and the terrace chairs by bars (the ones
- * you can also pick up: src/player/crimeSpots.ts).
- *
- *   E            sit on the free seat nearest to you (a bench takes as many as it is wide)
- *   Hold E       at a terrace chair: pick it up instead (the minor pick-up is the hold variant, src/player/actions.ts)
- *   E / WASD / Space   stand up (to a free spot in front of the seat, sim/sit.ts)
- *
- * The sim keeps the seat (PlayerState.bench) and pins the player to it. The avatar draws the seated pose
- * ; on the wire it is mode "walk" + F.seated (bit 16, otherwise unused on foot): other clients draw the
- * same pose with the seat height from their own copy of the seat list. Old clients just see somebody standing there.
- */
 import type { SimState } from "../sim";
 import { spawnTaken } from "../sim";
 import type { World } from "../types";
@@ -54,12 +41,6 @@ export const SEAT_FRONT = 0.27;
 export const THIGH_MIN = Math.atan2(SEAT_FRONT, HIP_ON_SEAT);
 const FEET_SWAY = 0.14;
 
-/**
- * Hips at the seat surface and the feet on the ground for a seat h metres above it, drawn at `scale`: the shins
- * angle forward on a low seat, the thighs slope down on a high one, but never into the seat (a child or a short
- * sitter on a high seat lets its feet dangle).
- * sway 0..1 per leg moves that foot forward, which only lifts it, so a foot never goes below the ground.
- */
 export function benchLegs(p: Pose, h: number, scale: number, swayL: number, swayR: number): Pose {
   const hip = (h + HIP_ON_SEAT) / scale;
   p.crouch = HIP_H - hip;

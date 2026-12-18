@@ -1,13 +1,3 @@
-/**
- * Sim side of dropping things for anyone to pick up: what may be dropped and what may be picked up (pure rules a
- * unit test calls), and the "drops" command that moves a thing out of the inventory into an outbox or back in.
- * Plain serialisable data on SimState.drops; the outbox is drained by src/drops/glue.ts in the same frame and a
- * stale one in a loaded save is thrown away there, so a drop can never come back as a copy. No three.js.
- *
- * What may lie about: improvised and found weapons (with their wear), guns (with their rounds), a take-away drink,
- * the pack of cigarettes, pocket things (not a wallet), and stolen skis, which stay stolen for whoever picks them up. Never:
- * money (hand it over in person), your own or rental skis, the lift pass, quest things, the checked coat.
- */
 import { GUN_IDS, GUNS, WEAPONS, isGun, weaponAt, weaponIndex, type GunId } from "../combat/weapons";
 import { POCKET, POCKET_IDS, POCKET_MAX } from "../loot/defs";
 import { lootOf } from "../loot/sim";
@@ -39,7 +29,6 @@ import {
   dropCodeOk,
 } from "./proto";
 
-/** A thing as it lies on the ground and travels on the wire: its code and two numbers (see proto.ts dataOk). */
 export interface DropThing {
   code: number;
   a: number;
@@ -54,16 +43,11 @@ export interface DropOut extends DropThing {
 }
 
 export interface DropsState {
-  /** left the inventory this tick, not yet on the ground (the glue drains it every frame; never meaningful in a save) */
   out: DropOut[];
   say: string;
   saySeq: number;
 }
 
-/**
- * Which inventory entry a wheel slot is about: "drink", "cigs", "weapon", "gun:<id>", "pocket:<i>", "skis" (the worn
- * stolen pair), "carried" (the stolen pair beside your own), "skis:own" (your own or rental pair: never).
- */
 export type DropWhat = string;
 
 export type DropCommand = { a: "out"; what: DropWhat } | { a: "in"; thing: DropThing; back?: boolean };

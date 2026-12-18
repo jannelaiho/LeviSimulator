@@ -1,7 +1,3 @@
-/**
- * What the tabbed wheel (src/player/tabWheel.ts) draws with: the host it is given, line icons, short labels, the shared
- * styles and the sizing for desktop and phone. No behaviour of its own.
- */
 import type { SimState } from "../sim";
 import type { RadialWheel, WheelGeometry, WheelSlot } from "../ui/radialWheel";
 import { ICON, svg } from "../ui/touch";

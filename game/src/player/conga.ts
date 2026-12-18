@@ -1,25 +1,3 @@
-/**
- * Conga lines you can join and start, outdoors and indoors, alone or with other players.
- *
- *   join   walk up to the tail of a conga line (NPC or player-led), E "Join the conga": you take the last pair
- *          of shoulders and the line steers you along its path (a breadcrumb trail of the head, like the NPC lines
- *          in src/npc/pedestrians.ts). Space right on the kick = a bonus (sim/conga.ts). E / Esc / walking off
- *          (strong input sideways / back, or Shift) leaves.
- *   start  E "Start a conga" at a party spot (near a bar / club in the afternoon or at night, the village square at
- *          night, a crowd, or indoors in a bar / club / on a dance floor). You lead at conga pace; partying NPCs
- *          near the tail hop on a few at a time (pedestrians.ts updatePlayerConga outdoors, the room's people via
- *          the life.npcFight chain indoors), up to ~14, and drop out when you drag them too far from where they
- *          joined. E / Esc stops, so does standing still for a while.
- *   net    other players join yours (and you theirs) over the quest relay, qid CONGA_QID ("congaline",
- *          src/net/protocol.ts validConga): the head sends the player roster as a heartbeat; members steer along
- *          the head's path as they see it. NPC followers are cosmetic, on the head's client only.
- *   wire   CONGA_EMOTE / CONGA_HEAD_EMOTE in the emote bits (src/player/emotes.ts congaPose) so everyone sees
- *          the hands-on-shoulders step and the kicks (on the shared wall-clock beat).
- *
- * main.ts: construct after police.attach (it chains net.emoteBits / avatar.emote / net.onQuest / life hooks),
- * steer() right after controls.sample() in the fixed-step loop, onKey() early in controls.onPress, update()
- * before interiors.frame(), late() after it (speech bubbles).
- */
 import * as THREE from "three";
 import type { Command, SimInput, SimState } from "../sim";
 import { hourOfDay, TICK } from "../sim";
@@ -762,8 +740,6 @@ export class CongaGlue {
     }
   }
 
-  /** A join or leave that must not get lost: when the shared quest budget says no, update() sends it again. A newer one
-   * replaces an older one still waiting (a leave after a join that never went out). */
   private sendLine(op: "join" | "leave", data: number[]): void {
     this.resend = this.o.net.sendQuest(op, CONGA_QID, data) ? null : { op, data, until: performance.now() + RESEND_MS };
   }

@@ -1,7 +1,3 @@
-/**
- * Dropping things for anyone to pick up (src/drops/glue.ts): G on the equipment wheel or a long touch on a fan slot
- * drops the thing, E picks one up, the room decides who gets it.
- */
 import { defineFeature } from "../features/context";
 import { dropsHook } from "../net/client";
 import { DropGlue } from "./glue";

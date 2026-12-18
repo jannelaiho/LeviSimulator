@@ -1,20 +1,3 @@
-/**
- * Desktop bottom prompt: say something new, then get out of the way.
- *
- * Contextual parts (a door, a counter, a car to steal, a person to talk to) show while they are relevant.
- * Standing controls (the state you are in: at the wheel "Get out / Bail out" + "Horn", on a lift, on the reindeer,
- * seated, in a conga, a drink or weapon in your hand: every Q label) move to the contextual side guide while it is
- * visible. This bottom-line fallback shows for SHOW_S when the state begins (FIRST_S the first time ever on this
- * device), then fades. Controls come back for RESHOW_S
- *   - once per state when its kind changes (Get out → Bail out; live numbers such as km/h or sips don't count)
- *   - when E / Q did nothing (press() returned false): the player is looking for the controls
- * The bottom line shows one part at a time: a contextual action wins over standing reminders, and standing reminders
- * use their order in the caller as priority. Keys keep working while hidden.
- * Idle options (lie in the snow, scoop a snowball, light a sparkler: things to do anywhere, not a target) show the
- * first AMBIENT_FIRST times they come up, counting stops while standing still, and after that only when E / Q did nothing.
- * Touch is unchanged (the E plate / HANDS button always show their labels): main.ts uses this on desktop only.
- */
-
 export interface PromptPart {
   id: string;
   html: string;

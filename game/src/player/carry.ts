@@ -1,8 +1,3 @@
-/**
- * Render + input side of sim/carry.ts: the cup / cigarette in the local avatar's hands, smoke wisps and
- * exhale puffs, things lying in the snow (skis, drinks, empties), a drink flying out of your hand, sounds,
- * and the old X / Z key aliases (the Q / E actions live in src/player/builtinActions.ts).
- */
 import * as THREE from "three";
 import type { GroundItem, SimState } from "../sim";
 import type { Avatar } from "./avatar";

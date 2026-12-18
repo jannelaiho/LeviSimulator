@@ -1,8 +1,3 @@
-/**
- * The bigger flame of a fire you threw a log on: one flame mesh shown over the nearest fed fire basket or fire pit
- * while the log burns. Fed fires are local to each player, so this is not part of the world's merged flames.
- * It does not draw kotas, laavus or grills, whose fires sit inside or under something.
- */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { SimState } from "../sim";
@@ -12,11 +7,8 @@ const SHAPE: Partial<Record<HeatSource["kind"], { y: number; r: number; h: numbe
   basket: { y: 0.95, r: 0.38, h: 1.25 },
   firepit: { y: 0.12, r: 0.5, h: 1.1 },
 };
-/** seconds between looks for the nearest fed fire */
 const SCAN_S = 0.5;
-/** metres: farther fed fires are not drawn */
 const SHOW_R = 60;
-/** game seconds over which a fed log burns down to the ordinary flame */
 const FADE_S = 30;
 
 function cone(r: number, h: number, seg: number, color: string, turn = 0, dx = 0): THREE.BufferGeometry {

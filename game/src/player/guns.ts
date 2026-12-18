@@ -1,17 +1,3 @@
-/**
- * Guns: a bolt-action hunting rifle, a pump shotgun and an orange flare pistol, bought at the Erä-Pöllö
- * hunting counter in the back of the Ski Rental (src/sim/crime.ts gun commands; data: src/combat/weapons.ts GUNS).
- *
- *  - draw / sling from the equipment wheel (hold I) or Q; slung automatically indoors / at the wheel (sim side)
- *  - hold RMB (or G) to aim: over-the-shoulder camera, narrower FOV, crosshair (src/player/cameraRig.ts aim)
- *  - LMB / F fires (CrimeGlue.swing hands gun "swings" here): hitscan rays (rifle ~150 m, shotgun pellets in
- *    a cone, the flare a slow glowing projectile) against NPC bodies (people, reindeer, bears…), other
- *    players (HIT_SHOT through the server), vehicles (a light dent / cracked screen), props, walls and snow
- *  - people go down through the existing knockdown (NpcSystem.hitBody), reindeer are bowled over and run
- *  - heat: a shot in the village or near anyone = ★★★ (sim/wanted.ts escalate); in the wilderness nobody
- *    cares except a dog; the poliisi confiscate every gun on arrest (src/sim/guns.ts)
- *  - other players see the gun in the hand (weapon index on the wire) and the flash / hear the bang ("b"/"B")
- */
 import * as THREE from "three";
 import { GUNS, WEAPONS, isGun, weaponAt, weaponIndex, type AttackMod, type GunId } from "../combat/weapons";
 import type { BloodFx } from "../fx/blood";
@@ -159,7 +145,6 @@ export class GunGlue {
   private recoilRate = 10;
   aim = 0;
   private aimV = 0;
-  /** seconds until the next shot can go (bolt / pump / reload) */
   private cd = 0;
   private emptyT = 0;
   private wildMsg = false;
@@ -190,7 +175,6 @@ export class GunGlue {
   private wobble = 0;
   private breathSpent = false;
   private clock = 0;
-  /** reloading: which gun, seconds into this round / magazine, how long it takes */
   private reload: { id: GunId; t: number; dur: number } | null = null;
   private ammoEl: HTMLDivElement;
   private lastHudKey = "";
@@ -293,7 +277,6 @@ export class GunGlue {
     this.scopeMag = mag;
   }
 
-  /** main.ts: R with a gun drawn reloads (true = R was ours; R stays the throw key otherwise). */
   reloadKey(): boolean {
     const s = this.o.getState();
     const id = this.drawn(s);
@@ -360,7 +343,6 @@ export class GunGlue {
 
   busy: () => boolean = () => false;
 
-  /** The gun in hand, outdoors and usable (null otherwise). */
   drawn(s = this.o.getState()): GunId | null {
     const id = s.crime?.weapon?.id;
     const m = s.player.mode;
@@ -543,12 +525,6 @@ export class GunGlue {
     this.heat(s, id, people, police, deer, bear, hits, dir, reach, spread);
   }
 
-  /**
-   * The shot as it would go right now: the camera ray through the reticle finds the point it lands on (from the
-   * player's depth on, so nothing between the camera and the player counts); the shot goes from the chest to that
-   * point. From the hip a light assist may pull to a body within a couple of degrees of the reticle, never a person
-   * when an animal is that close, and never when the reticle is already on something alive.
-   */
   solve(s = this.o.getState(), id: GunId | null = this.drawn(s), out?: ShotSolve): ShotSolve | null {
     if (!id) return null;
     const p = s.player,
@@ -637,11 +613,6 @@ export class GunGlue {
     av.pitchAdj = this.adjP * k;
   }
 
-  /**
-   * A light sway of the aim while shouldered (it moves the view, so the reticle and the shot stay together):
-   * small when calm, bigger after sprinting; 0.25° through the scope. Shift held steadies it for up to 3 s, then the
-   * breath runs out: 2 s of wobble, and Shift must be let go before it works again.
-   */
   private swayPass(s: SimState, id: GunId | null, dt: number, paused: boolean): void {
     const p = s.player;
     const step = paused ? 0 : dt;
@@ -994,11 +965,6 @@ export class GunGlue {
     );
   }
 
-  /**
-   * Did the shot from (x, z) along dir endanger anyone: a person (hunters too; not the spitz) or another
-   * player close to the line of fire: within a ~20-degree cone in front of the muzzle, at most 3.5 m from the line
-   * (wider by the shot's spread), from a metre in front of the shooter to where the shot stopped (+5 m).
-   */
   private endangers(x: number, z: number, dir: THREE.Vector3, reach: number, spread: number): string {
     const l = Math.hypot(dir.x, dir.z);
     if (l < 0.2) return "";

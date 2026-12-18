@@ -1,11 +1,5 @@
-/**
- * Timing of hand actions (handing over, taking, eating, drinking): what is in the hand, how long each takes, when
- * the item changes hands, and the small queue that chains several in a row. Pure: no three.js, no DOM, no clock of
- * its own, so tests/hands-unit.mjs can run it. The poses are in ./pose.ts; nothing here changes the game state.
- */
 import { VESSEL, type ActKind, type Vessel } from "./proto";
 
-/** Seconds per action. Hand-overs ~1 s, eating ~2 s, drinking by vessel (a shot is quick, a mug is a sip). */
 export const GIVE_S = 1.0;
 export const TAKE_S = 1.05;
 export const RELEASE_AT = 0.55;
@@ -32,7 +26,6 @@ const EAT_S: Partial<Record<Vessel, number>> = {
 };
 const BITES: Partial<Record<Vessel, number>> = { [VESSEL.bun]: 2, [VESSEL.sausage]: 2, [VESSEL.meal]: 3 };
 
-/** Seconds an action takes (an offer has no end of its own: OFFER_MAX_S). */
 export function actDur(kind: ActKind | "offer", v: Vessel): number {
   if (kind === "give") return GIVE_S;
   if (kind === "take") return TAKE_S;
@@ -139,7 +132,6 @@ export function consumeKind(item: string): "eat" | "drink" | null {
   return v >= VESSEL.bun ? "eat" : "drink";
 }
 
-/** Is the item in the hand at `at` seconds into the action (for the hand-over: before the release / after the grip)? */
 export function heldAt(kind: ActKind | "offer", at: number, dur: number, pocket: boolean): boolean {
   if (kind === "give") return at < RELEASE_AT * dur;
   if (kind === "take") return at >= GRIP_AT * dur && (!pocket || at < STOW_AT * dur);
@@ -156,10 +148,6 @@ export interface GateIn {
   busy: boolean;
 }
 
-/**
- * Can a hand action play right now? Standing, walking, seated, on a lift, indoors: yes. Running, skiing at speed,
- * driving or riding, in the air, climbing, knocked down or fighting: no (the action is dropped, never the item).
- */
 export function canPlay(g: GateIn): boolean {
   if (g.down || g.fighting || g.busy) return false;
   switch (g.mode) {
@@ -179,7 +167,6 @@ export interface Act {
   kind: ActKind | "offer";
   vessel: Vessel;
   dur: number;
-  /** seconds since it started */
   t: number;
   pocket: boolean;
   face: number;
@@ -193,11 +180,6 @@ export function newAct(kind: Act["kind"], vessel: Vessel, face = NaN, pocket = f
   return { kind, vessel, dur: actDur(kind, style), t: 0, pocket, face, key, out: false, side: 1, style };
 }
 
-/**
- * The action playing plus the few waiting behind it. Eating or drinking several in a row plays them back to back;
- * a hand-over (give / take / offer) never waits: it replaces whatever was playing, so both halves stay in step with
- * the other side. step() returns the action that just started (for the caller to announce), else null.
- */
 export class ActQueue {
   cur: Act | null = null;
   readonly wait: Act[] = [];

@@ -1,19 +1,3 @@
-/**
- * The phone (P or O, or the 📱 slot of the equipment wheel). A "Nokkia" with four apps:
- *
- *   1 Ruber        taxi to your location → ride to a chosen place / venue / friend (sim "callTaxi"); cancel while it comes / waits (taxiphone: the only way to call one, C is gone)
- *   2 WhatsSnow    online friends with distance + direction, chat (the normal net chat), "meet me here" ping
- *   3 Frostagram   (frosta) opens on the shared feed when online (Camera tab / C = selfie), straight into the camera offline;
- *                  camera: front lens (swings round in front of you) or back lens (first person), V flips; you walk (WASD / stick)
- *                  and turn (mouse, drag, ←/→) while it is up; emotes 1–8, Space = snap a PNG postcard
- *   4 Moogle Maps  the trail map (M)
- *
- * The sim keeps running while the phone is out (the taxi has to drive in); the player just stands still.
- * Keys: 1–4 open an app · ↑/↓ + Enter or the mouse · Esc = back / close · P or O = close (P snaps in the selfie camera).
- *
- * main.ts wiring: onPress() right after the wheels in controls.onPress, update() before the camera rig,
- * afterRender() right after gfx.render() (the GL canvas can only be copied in the same frame).
- */
 import { wx } from "../weather/state";
 import { wxPhoneLine } from "../weather/runtime";
 const escapeWx = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -217,9 +201,7 @@ export class Phone {
   private lensOff = Math.PI;
   private zoomK = 1;
   private sideWas = 1;
-  /** why the camera can't open right now (a drawn gun, say), or null */
   camBlocked: (() => string | null) | null = null;
-  /** while the camera is up, the yaw that W walks along (the way you face); null otherwise */
   moveYaw: number | null = null;
   private filter = 0;
   private wantShot = false;
@@ -227,7 +209,6 @@ export class Phone {
   lastShot: string | null = null;
   download = true;
   together?: (el: HTMLElement) => void;
-  /** the Calls section of WhatsSnow (src/voice/calls.ts fills it: players to call, Do not disturb) */
   calls?: (el: HTMLElement) => void;
   meetupTaxi?: (id: number, nick: string) => boolean;
   homeExtra?: (scr: HTMLElement) => void;
@@ -236,7 +217,6 @@ export class Phone {
   inFrame?: () => string | null;
   momentsInFrame?: () => readonly string[];
   readonly feed: FrostaFeed;
-  /** open() is dropping a photo's sheet: do not give the mouse back to the game just before the phone takes it */
   private opening = false;
   lastFeedShot: string | null = null;
 
@@ -424,7 +404,6 @@ export class Phone {
     this.el.classList.toggle("short", short);
   }
 
-  /** Key down (controls.onPress). True = consumed. blocked = another overlay is open (don't open the phone). */
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     if (!this.app && this.sf.classList.contains("sheetonly") && this.feed.sheetOpen && code === "Escape" && !blocked) return (this.feed.sheetKey(code), true);
     if (!this.app) {
@@ -935,7 +914,6 @@ export class Phone {
     r.side = this.sideWas;
   }
 
-  /** Every frame the camera is up: turn with the keys, keep the rig on this lens, walk the way you face. */
   private driveCamera(dt: number): void {
     const s = this.o.getState();
     const r = this.o.rig;

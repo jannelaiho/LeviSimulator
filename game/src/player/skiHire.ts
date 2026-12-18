@@ -1,23 +1,3 @@
-/**
- * Getting skis without the hunt.
- *
- *  1. SkiBuddy rental huts: a shipping-container hut with a counter, a clerk at every main lift base
- *     (one per cluster of chairlift / gondola bottoms: Front Slope, Glacier Express, Gondoli 2000, Levi Six, Levi West,
- *     Levi South) and at the cross-country start. Placed after load on open ground near the bottom stations, clear of
- *     buildings (+ yards), roads, lift lines / stations, XC tracks, props and trees, preferring spots off the pistes.
- *     E at the counter: downhill skis + lift pass (+ XC skis at the XC hut and the Front Slope), or a cheap re-issue of
- *     lost rental skis. On the minimap (near) and the trail map (M) with a ski icon (src/ui/skiPois.ts).
- *  2. SkiBuddy, the phone app (6): a courier on a snowmobile brings rental skis (+ a lift pass) to where you are for a
- *     delivery fee, like a taxi. It spawns out of view (npc/common.ts spawnHidden), drives up, the courier gets off,
- *     hands over the bag (sim command "skiHire" deliver: pay + skis, sim/skiHire.ts) and leaves, despawning unseen.
- *     Indoors / on a lift / deep off-road: it meets you at the nearest reachable spot (venue door, top station, the
- *     nearest road / piste / XC track) with a waypoint (EventSystem.skiTarget). 20-40 s of game time door to door.
- *  3. Multiplayer: other players see the courier and the handover. The courier's pose rides on the quest relay
- *     (net.sendQuest "prog", qid "skibuddy", 1 Hz; "done" when it's gone): no server or protocol change.
- *
- * main.ts: const skiHire = new SkiHire({...}); skiHire.update(dt) after npcs.update; pickEntry → skiHire.onPick(e);
- * phone.skiApp = skiHire.phoneApp().
- */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Command, SimState } from "../sim";
@@ -141,7 +121,6 @@ function signTexture(): THREE.CanvasTexture {
   return signTex;
 }
 
-/** The hut in its own frame: counter / window on +z. Body extends below 0 so slopes don't show a gap. */
 function hutGeometry(): THREE.BufferGeometry {
   const T = BRAND,
     W = "#f4f1e8",
@@ -265,7 +244,6 @@ export function placeHuts(w: GameWorld): Hut[] {
     return c;
   };
   const used: Hut[] = [];
-  /** hard rules: never on buildings, roads, lift lines / stations, XC tracks, props or trees; never steep */
   const hard = (x: number, z: number): boolean => {
     if (Math.abs(x) > half || Math.abs(z) > half) return false;
     if (P) {
@@ -363,8 +341,6 @@ export function placeHuts(w: GameWorld): Hut[] {
           : (b.names.find((n) => /gondol/i.test(n)) ?? b.names[0]);
     place(b.x, b.z, `SkiBuddy hut · ${label}`, isFront, [24, 30, 36, 44, 52, 62, 75, 90], 34);
   }
-  // where the helicopter sets players down: a new player flying up needs skis and a pass before the first run.
-  // The helicopter parks about 11 m from the landing point, so the hut goes further out.
   const top = heliLanding(f.lifts);
   if (top) place(top[0], top[1], "SkiBuddy hut · Glacier Express top", false, [26, 32, 40, 50, 62], 30, top);
   if (net) {

@@ -1,13 +1,7 @@
-/**
- * Shot ski poses (shared by the local avatar, remote players outdoors / indoors and the NPC
- * guests) and a tiny registry so the remote-player renderers can ask "is this player on a ski right now?"
- * without importing the whole glue (src/player/shotski.ts fills it every frame). No three.js.
- */
 import { idlePose } from "../npc/anim";
 import type { Pose } from "../npc/rig";
 import { GO_T, SKI_AFTER, SKI_BEAT, SKI_READY, SKI_TIP_END } from "../sim/shotski";
 
-/** Where a participant is in the round: phase + seconds in it, own outcome and press offset (s from "now"). */
 export interface SkiPoseState {
   phase: "gather" | "count" | "after";
   t: number;

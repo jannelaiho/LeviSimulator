@@ -1,16 +1,3 @@
-/**
- * App icons for the NOKKIA phone (src/player/phone.ts home grid and app headers).
- *
- * One original drawing per app on a 24 x 24 grid, flat and chunky so it reads at 36-56 base px and stays crisp
- * under the phone's zoom (it is vector). Two colours only: the glyph (--pi-g, light) and "cut-outs" drawn in the
- * tile colour (--pi-t), so an icon can be recoloured with two CSS variables. The tile is a rounded square in the
- * app's own colour. The palette is the phone's own muted retro one; parody apps must never borrow a real
- * service's logo, colours or trade dress, so the colours here are deliberately not the real brands' ones.
- *
- * Adding an app: add one entry to ICONS (key = the app id you pass to the phone) and mark the line with your tag.
- * Unknown ids get FALLBACK.
- */
-
 export interface PhoneIcon {
   bg: string;
   svg: string;

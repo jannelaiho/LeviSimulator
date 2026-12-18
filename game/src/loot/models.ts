@@ -1,9 +1,3 @@
-/**
- * Little procedural meshes for the found things: the new weapons (WeaponModel, through
- * src/player/weaponView.ts weaponModel, so they are held, thrown and lie about like the shovel) and the pocket
- * things as they lie in the snow, plus the sparkle that gives a find away from a few metres. Built in code like
- * every other model; no assets.
- */
 import * as THREE from "three";
 import type { LootWeaponId, PocketId } from "./defs";
 import type { WeaponModel } from "../player/weaponView";

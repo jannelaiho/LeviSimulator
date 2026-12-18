@@ -1,11 +1,3 @@
-/**
- * Emotes: eight comedic poses / animations layered on a character's pose (local avatar, remote players,
- * indoors and out). Pure pose math + the wire encoding + a per-remote tracker; the input / wheel / bubble
- * glue lives in src/player/wheels.ts.
- *
- * Wire: the emote id (1..EMOTES.length, 0 = none) rides in WireState.flags bits EMOTE_SHIFT.. (see
- * src/net/protocol.ts). Receivers see it start / stop with the sender's state; late joiners see a dance too.
- */
 import type { Pose } from "../npc/rig";
 import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
 import { isListening, listenPose } from "../cutscene/listen";
@@ -15,13 +7,11 @@ export interface EmoteDef {
   id: number;
   name: string;
   icon: string;
-  /** seconds; 0 = loops until you move */
   dur: number;
   say?: string[];
   reply?: string[];
 }
 
-/** the first emote on the wire's second page (EMOTE_EXT_BIT): both palms up, weighing, "6 7" */
 export const SIX_SEVEN_EMOTE = 16;
 
 export const EMOTES: EmoteDef[] = [
@@ -56,14 +46,10 @@ export const EMOTES: EmoteDef[] = [
   { id: 8, name: "The Worm", icon: "🐛", dur: 4.2, say: ["Katsokaa tätä!", "Hold my lonkero."] },
   { id: SIX_SEVEN_EMOTE, name: "Six Seven", icon: "⚖️", dur: 3.6, say: ["6 7", "6… 7!", "SIX SEVEN"], reply: ["…6 7?", "Mitä? Six seven?"] },
 ];
-/** wire-only emote id (not on the wheel): going for a pee (src/player/pee.ts) */
 export const PEE_EMOTE = 9;
-/** wire-only emote id: cuffed / being booked (src/player/police.ts), so other players see it */
 export const CUFF_EMOTE = 10;
-/** wire-only emote ids: in a conga line (hands on the shoulders in front) / leading one (arms up) (src/player/conga.ts) */
 export const CONGA_EMOTE = 11;
 export const CONGA_HEAD_EMOTE = 12;
-/** wire-only emote id: busy with an outdoor minigame (mölkky, ice fishing) so others see a player at play, not idle */
 export const GAME_EMOTE = 15;
 export const CONGA_BPS = 2.2;
 export const congaBeat = (nowMs = congaClock.now()): number => ((nowMs % 3_600_000) / 1000) * CONGA_BPS;
@@ -101,10 +87,6 @@ export function congaPose(p: Pose, head: boolean, beat = congaBeat()): number {
   return 16;
 }
 
-/**
- * Cuffed: hands go up for a moment ("OK OK!"), then behind the back; head down, a sheepish nod now
- * and then. at = seconds since it started. Legs are left to the walk / idle pose (the escort walk shows).
- */
 export function cuffPose(p: Pose, at: number): number {
   if (at < 0.7) {
     p.shL = p.shR = 2.7;
@@ -125,10 +107,6 @@ export function cuffPose(p: Pose, at: number): number {
   return 9;
 }
 
-/**
- * Standing, feet apart, hands together in front at hip height, a small sway; head down, then a
- * thoughtful look at the sky. at = seconds since it started. Returns the smoothing rate.
- */
 export function peePose(p: Pose, at: number): number {
   const k = smooth(clamp(at * 2.5, 0, 1));
   p.crouch = 0.02;
@@ -151,10 +129,6 @@ export function peePose(p: Pose, at: number): number {
   p.expr = 0;
   return 8;
 }
-/**
- * The pee dance (bursting, standing still / in a WC queue): knees together, weight shifting foot to
- * foot, hands clasped low in front, glancing about. at = seconds (any running clock). Returns the smoothing rate.
- */
 export function peeDancePose(p: Pose, at: number): number {
   const w = Math.sin(at * 7.5);
   const b = Math.abs(Math.sin(at * 7.5));
@@ -206,11 +180,6 @@ export function gamePose(p: Pose, at: number): number {
   return 8;
 }
 
-/**
- * Layer emote `id` onto pose p (already filled with an idle / standing pose).
- * at = seconds since the emote started, cup = holding a drink, aimPitch = camera pitch for pointing (+ = down).
- * Returns the pose smoothing rate to use.
- */
 export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0): number {
   if (id === GAME_EMOTE) return gamePose(p, at);
   if (id === PEE_EMOTE) return peePose(p, at);
@@ -402,10 +371,6 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
 const remoteEm = new Map<number, { id: number; t0: number; said: number }>();
 export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void) | null } = { onRemote: null };
 
-/**
- * Apply a remote player's emote (from its wire flags) to its pose. Returns the smoothing rate, or `rate`
- * unchanged when it isn't emoting. `now` in seconds.
- */
 export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
   const id = emoteFromBits(flags);
   let e = remoteEm.get(playerId);

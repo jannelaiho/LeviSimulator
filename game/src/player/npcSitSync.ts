@@ -1,16 +1,3 @@
-/**
- * Wires the shared seat schedule (src/npc/sitSchedule.ts, presented by src/npc/sitters.ts) to the game:
- *
- * - clock: absolute world minutes. Online that is the shared world clock (src/weather/runtime.ts worldNow: the
- *   server's world time, the same for everyone in the room); offline the trip clock.
- * - weather at a world minute: online the pure, shared weather (src/render/weather.ts weatherAt at the matching
- *   server time, src/weather/events.ts eventAt / baseTemp), so every client sees the same keenness; offline the
- *   live weather.
- * - interruptions (a sitter scared off, knocked off, its chair taken, gone for a bus) go out over the existing quest
- *   relay as ["q", "mark", "npcsit", [kMod, reason, seatHash, slot, …]] (no worker change: unknown quest ids pass
- *   the room's validQuest). The relay keeps no history: a player who joins later never hears of an interruption
- *   from before, so that visit is shown to them (seated) until its scheduled end.
- */
 import type { NpcSystem } from "../npc";
 import type { Net } from "../net";
 import type { SimState } from "../sim";

@@ -1,8 +1,3 @@
-/**
- * The NPC side of a hand-over with the player: the person handing you something (a bummed cigarette, the outdoor
- * bartender's drink) or taking something from you (your drink, a cigarette, a bribe) reaches out in step with you.
- * NPCs are local to each screen, so this never goes on the wire. The crowds call npcHandPose() while posing.
- */
 import type { Body } from "../npc/common";
 import type { Pose } from "../npc/rig";
 import { clearHeld, handPose, type HandFrame } from "./pose";

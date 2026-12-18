@@ -1,8 +1,3 @@
-/**
- * Glue between the wanted level (src/sim/wanted.ts) and the poliisi on the ground (src/npc/police.ts):
- * sim state -> orders for the vans / officers, sightings -> seen(), assaults -> ★★★, plus the wanted HUD.
- * Arrests go through NpcSystem.onArrest (BrawlGlue turns that into the "arrested" brawl command).
- */
 import type { SimState } from "../sim";
 import { toast } from "../sim/state";
 import { escalate, intelOf, policeNoise, policeSee, pursuitActive, seen, wantedOf, wantedStars } from "../sim/wanted";
@@ -78,10 +73,6 @@ export class PoliceGlue {
   private ptsGen = -1;
   private ptsPhase = "";
 
-  /**
-   * Hook up the rest once main.ts has them: commands (drop the departing drive van / tow impounded cars
-   * once out of sight), the avatar (cuffed pose while being booked) and the wire (other players see the cuffs).
-   */
   attach(o: {
     commands: Command[];
     avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null };

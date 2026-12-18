@@ -1,8 +1,3 @@
-/**
- * Peeing in the snow (src/player/pee.ts): the E action, steam and yellow snow, the pee dance, the contest, and
- * the pose other players see. Wraps net.emoteBits and avatar.emote after the emote wheel, and net.onQuest
- * after the quests; the police glue wraps them after this.
- */
 import { defineFeature } from "../features/context";
 import { PeeGlue } from "./pee";
 

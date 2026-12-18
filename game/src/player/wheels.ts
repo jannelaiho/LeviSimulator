@@ -1,15 +1,3 @@
-/**
- * The wheel host: builds the gear and emote entries for the tabbed wheel (src/player/tabWheel.ts, which owns the keys
- * and the layout), and keeps the local emote state.
- *
- * Emotes are cosmetic (no sim state): a pose overlay on the avatar (outdoors: Avatar.emote, indoors:
- * InteriorSystem.playerOverlay), a speech bubble, and bits in the wire state so other players see them
- * (src/net/protocol.ts EMOTE_SHIFT). Any movement key, getting knocked about or a mode change cancels.
- * The gear tab only issues the existing commands (carry / crime / toggleSkis / swing / map).
- *
- * main.ts wiring: onPress() early in controls.onPress, onRelease() in controls.onRelease,
- * filterMouse() around controls.consumeMouse(), update() before avatar.update().
- */
 import { canPutAway, skisAwayPref } from "../sim/skiStash";
 import { stashCommand } from "./skiStash";
 import * as THREE from "three";
@@ -304,7 +292,6 @@ export class Wheels {
     this.one.slide(x, y);
   }
 
-  /** That finger lifts: true = it chose a slot (otherwise the wheel stays open for a tap). */
   touchLift(x: number, y: number): boolean {
     return this.one.lift(x, y);
   }
@@ -371,7 +358,6 @@ export class Wheels {
     });
   }
 
-  /** What you can equip / use right now (greyed when you don't have it). Only existing commands. */
   private equipSlots(s: SimState): EquipSlot[] {
     const o = this.o;
     const push = (c: Command) => () => void o.commands.push(c);
@@ -538,7 +524,6 @@ export class Wheels {
   }
 }
 
-/** the wheel's scoop: the action scoops on its hold, so press and let go at once */
 function scoopOnce(a: ContextAction, s: SimState, commands: Command[]): void {
   if (!TOUCH && a.hold) {
     a.hold(s, commands);

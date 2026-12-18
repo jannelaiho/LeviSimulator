@@ -1,7 +1,3 @@
-/**
- * The gear, emote and tab wheels (src/player/wheels.ts). Published for the key handler, the touch buttons, the
- * phone and the features that add gear or emote entries or chain the emote hooks.
- */
 import { defineFeature } from "../features/context";
 import { Wheels } from "./wheels";
 

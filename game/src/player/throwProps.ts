@@ -1,9 +1,3 @@
-/**
- * What can be thrown and how it flies: per-item mass, throw speed, drag, bounce, two-handed or not,
- * plus a mesh for it centred on its middle (the tumbling body's centre of mass). Shared by the throw system
- * (src/player/throwables.ts) and the weapons lying about after a throw (src/player/crime.ts syncWorld draws
- * a GroundWeapon with a saved pose `q` through placeThrown). No sim state, no DOM.
- */
 import * as THREE from "three";
 import { WEAPONS, isGun, weaponAt, weaponIndex, type WeaponId } from "../combat/weapons";
 import { LOOT_THROW } from "../loot/defs";
@@ -21,7 +15,6 @@ export interface ThrowDef {
   big: boolean;
   elev: number;
   spin: number;
-  /** seconds for a full charge */
   charge: number;
   breaks?: "glass" | "snow";
   snd: "wood" | "metal" | "plastic" | "soft" | "glass" | "can" | "snow";
@@ -53,7 +46,6 @@ export const drinkKind = (item: string): "glass" | "can" => (CANS.has(item) ? "c
 
 export const throwable = (k: ThrowKind | null | undefined): k is ThrowKind => !!k && !isGun(k);
 
-/** Wire code for a thrown thing (["t", code, …], src/net/protocol.ts THROWN_*): weapons 1..14, glass 30, can 31. */
 export const THROW_GLASS = 30;
 export const THROW_CAN = 31;
 export function throwCode(k: ThrowKind): number {

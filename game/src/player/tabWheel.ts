@@ -1,18 +1,3 @@
-/**
- * The wheel: one wheel with two tabs, Gear and Emotes, and similar gear stacked in one slot. It only shows and chooses; what a slot does
- * is the slot's own run(), built by wheels.ts; dropping a thing goes back to wheels.ts too (host.drop).
- *
- *   hold I / Y / Shift+Tab / Tab  open on Gear / Emotes / Gear / the tab used last
- *   Y, I, Tab, Q, RMB (open)      Y Emotes, I Gear; Tab, Q, a right click and a second tap of the opening key switch tabs
- *   1–9, 0                        a plain slot is used at once; a stack is highlighted, the same key again shows its next thing
- *   ← → A D                       step round the tab;  ↑ ↓ W S on a stack: its previous / next thing (elsewhere a step)
- *   mouse wheel                   the next / previous thing in the highlighted stack
- *   release the key, click, Enter (E after keys)   use what is shown; a quick tap of the key leaves it open
- *   G                             drop the highlighted thing (the one a stack shows)
- *   touch                         tap a tab or swipe across the middle; tap ‹ › on a stack or swipe across it; tap or
- *                                 slide onto a slot to use it; press and hold a slot of the open wheel to drop its thing
- *                                 (a slide from HANDS never drops: lifting there always uses the slot); the middle or × closes
- */
 import type { SimState } from "../sim";
 import { isGun } from "../combat/weapons";
 import { AT_HUB, RadialWheel, type WheelSlot } from "../ui/radialWheel";
@@ -43,11 +28,8 @@ import { DROP_KEY, emoteIcon, HELD_LABEL, placeWheel, pocketIcon, ringLabel, whe
 const HUB = 0.6;
 const DESKTOP_MAX = 440;
 const REFRESH_S = 0.25;
-/** a highlight never spans more than this, degrees */
 const HIGHLIGHT_MAX_DEG = 60;
-/** a key let go this soon after it was pressed, ms, with nothing highlighted, leaves the wheel open (a tap, not a hold) */
 const TAP_MS = 250;
-/** touch: a slot of the open wheel pressed and held this long drops its thing, ms (the old fan's ALT_HOLD_MS) */
 const DROP_HOLD_MS = 600;
 
 const CSS = `
@@ -79,7 +61,6 @@ export class TabWheel {
   private tabsEl: HTMLDivElement;
   private tabEls: Record<WheelTab, HTMLElement>;
   private op: { key: string; held: boolean; focus: WheelTab } | null = null;
-  /** when the key that chooses on release was pressed (performance.now ms) */
   private pressAt = 0;
   private lastTab: WheelTab = "gear";
   private members: GearMember[] = [];

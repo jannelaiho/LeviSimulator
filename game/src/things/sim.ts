@@ -1,17 +1,3 @@
-/**
- * Sim side of the things that do something: plain, serialisable state on SimState.things, no three.js.
- *
- *  - Heat (src/world/heat.ts): standing near a burning fire (or a hot tub, or with a hand warmer in your mitten)
- *    thaws the cold that the game still has: the jacketless chill (sim/coat.ts), the sweaty XC chill (sim/xc.ts)
- *    and wet clothes after the lake (sim/ice.ts). stats.warmth itself is pinned at 100 by sim/index.ts.
- *    Too close to an open flame for too long: a smoking-mitten line (cosmetic).
- *  - Local fire state: a log you fed (bigger, warmer for a while), a grill you lit. Shared with the room by things/net.ts.
- *  - Rahaa ATM: a holiday account, a daily withdrawal, the parents' transfer, an emergency overdraft, receipts,
- *    the card-eating machine (drunk).
- *  - Vending machine jams, hand warmers, mailbox / outhouse / woodpile bits.
- *
- * Time: sim dt is real seconds; TIME_SCALE = 1 game minute per real second, so s.time units = seconds here too.
- */
 import { clamp, day, hourOfDay, pick, rand, toast, TIME_SCALE } from "../sim/state";
 import { noteHand } from "../sim/carry";
 import type { ItemId, SimState, SimWorld } from "../sim/types";
@@ -24,7 +10,6 @@ export interface ThingsState {
   fed: Record<string, number>;
   lit: Record<string, number>;
   grilled: Record<string, number>;
-  /** seconds standing right in a flame */
   close: number;
   singeCd: number;
   warmCd: number;

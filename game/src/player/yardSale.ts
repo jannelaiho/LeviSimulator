@@ -1,9 +1,3 @@
-/**
- * Yard sale: when the player crashes on snow gear, the skis and poles or snowboard release and scatter along
- * the crash line while the body tumbles; they stay where they landed and are gone (picked up, as far as
- * the game is concerned) once the player is back up. Render-only (reads SimState.player.mode / crashT);
- * also plays the crash sounds and kicks up a little powder.
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import type { SimState } from "../sim";
@@ -25,7 +19,6 @@ interface Piece {
   yaw: number;
   slide: boolean;
   pole: boolean;
-  /** seconds since the crash */
   t: number;
 }
 
@@ -48,7 +41,6 @@ export class YardSale {
   private mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   private poleMat = new THREE.MeshLambertMaterial({ color: 0x2a2d33 });
   private collecting = 0;
-  /** seconds during which the crash puff is skipped (the impact that caused the crash made its own) */
   mute = 0;
   pow: ((text: string, x: number, y: number, z: number, big: boolean) => void) | null = null;
 
@@ -134,11 +126,6 @@ export class YardSale {
     this.lie(pc);
   }
 
-  /**
-   * On the snow: gravity along the slope minus Coulomb friction. A released ski's brake digs in (high
-   * friction), so skis stop within a few metres on a normal piste but keep running on a steep one, like
-   * real runaway skis; poles drag their baskets.
-   */
   private slide(pc: Piece, h: number): void {
     this.world.normalAt(pc.x, pc.z, N);
     const mu = pc.pole ? 0.3 : 0.45;

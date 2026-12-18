@@ -1,8 +1,3 @@
-/**
- * Other players' hand actions: what they announced (./proto.ts "hands" relay) and their halves of player-to-player
- * hand-overs (the "give" relay), played on their figures outdoors (src/net/remotes.ts) and indoors
- * (src/interiors/index.ts) on our own clock. Purely visual; it never touches anyone's state.
- */
 import type { Pose } from "../npc/rig";
 import type { RemoteHandGate } from "../net/remotes";
 import { handPose, type HandFrame } from "./pose";

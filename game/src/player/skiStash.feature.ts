@@ -1,7 +1,3 @@
-/**
- * Stashed skis (src/player/skiStash.ts): the rack or planted pair, E to take them, the map marker and the
- * relay to other players. Wraps net.onQuest.
- */
 import { defineFeature } from "../features/context";
 import { SkiStashView } from "./skiStash";
 

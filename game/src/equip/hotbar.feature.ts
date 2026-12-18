@@ -1,9 +1,3 @@
-/**
- * The equipped item, always in view: a one-slot hotbar left of the minimap with the item's icon,
- * the Q keycap and what Q does with it, and the same icon on the touch HANDS button (equipShown). Janne asked
- * for this slot to be permanent and fully visible (10 Dec), unlike the prompt line, which fades. Under it, two small
- * keys teach what players kept missing (11 Dec): Tab opens the inventory, and what C does with the skis right now.
- */
 import { defineFeature } from "../features/context";
 import { WEAPONS, type WeaponId } from "../combat/weapons";
 import { current } from "../player/actions";

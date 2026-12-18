@@ -1,13 +1,3 @@
-/**
- * What can be found lying about (pure data, no three.js / DOM). Shared by the weapon table
- * (src/combat/weapons.ts appends LOOT_WEAPON_IDS / LOOT_WEAPONS), the throw physics (src/player/throwProps.ts),
- * the sim side (src/loot/sim.ts) and the world glue (src/loot/index.ts).
- *
- * Weapons found in the world are ordinary improvised weapons (crime.weapon): same swing, durability, heat and
- * throw code as the snow shovel. On the wire they ride as an existing look-alike (LOOT_WIRE): the 4-bit held
- * weapon field and the server's WEAPON_MAX stop at the pistol, so other players see e.g. a ski pole where you
- * hold a hockey stick, and their PvP knock strength comes from that look-alike (strengths match by design).
- */
 import type { GunId, WeaponDef, WeaponId } from "../combat/weapons";
 import type { ThrowDef } from "../player/throwProps";
 
@@ -16,7 +6,6 @@ export type LootWeaponId = (typeof LOOT_WEAPON_IDS)[number];
 export const isLootWeapon = (id: unknown): id is LootWeaponId => typeof id === "string" && (LOOT_WEAPON_IDS as readonly string[]).includes(id);
 
 type BaseWeaponId = "pole" | "ski" | "shovel" | "bottle" | "fish" | "chicken" | "baguette" | "snowball" | "chair" | "sign";
-/** wire look-alike (held weapon bits, PvP hit / throw codes): same knock strength and throwability */
 export const LOOT_WIRE: Record<LootWeaponId, BaseWeaponId> = {
   hockey: "pole",
   pan: "shovel",

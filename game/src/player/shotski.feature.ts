@@ -1,7 +1,3 @@
-/**
- * Shot-ski: the group ski run with a shot in hand (src/player/shotski.ts). Its counter rows and picks join the
- * shop menu through counterExtras, and an open run is offered on the phone's social list.
- */
 import { defineFeature } from "../features/context";
 import { addCounterExtra } from "../ui/counterExtras";
 import { ShotSkiGlue } from "./shotski";

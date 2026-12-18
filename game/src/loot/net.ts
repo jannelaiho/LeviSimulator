@@ -1,21 +1,3 @@
-/**
- * Room relay for taken loot spots. No new message and no worker change: it rides the quest relay
- * (["q", op, "loot", ints]; the room's generic validQuest: op in QUEST_OPS, <= 8 numbers within ±1e7) and the
- * server echoes it to everyone (we drop our own). One shared client budget (Net.sendQuest); on top of it we keep
- * to 0.5 msg/s, burst 2, and queue the rest for a while.
- *
- *   mark   [day, room, i0, i1, …i5]   I picked these spots up (they vanish for everyone)
- *   join   [day, room]                 I just arrived: who has today's list?
- *   roster [day, room, b0..b5]         spots taken today: 6 × 23-bit masks (bit k of b_j = spot j*23 + k)
- *   prog   [1, xCm, yCm, zCm]          a firecracker went off here (everyone near sees / hears it, their NPCs scatter)
- *   prog   [2, gid, code, xCm, yCm, zCm, extra]  a found thing lies on the ground (Q-dropped weapon: code = full weapon
- *                                       index, extra = durability; a pocket thing: code = 100 + POCKET_IDS index,
- *                                       extra = wallet owner); gid = the dropper's own id for it
- *   prog   [3, owner, gid]             that thing is gone (picked up by the sender, or tidied by its owner)
- *
- * `room` = 23 bits of the room name's hash, so a message from a stale room / day is ignored. Only the
- * lowest-id player present answers a join (after a short random delay), so a busy room sends one roster.
- */
 import type { Net } from "../net";
 
 export const LOOT_QID = "loot";
@@ -102,7 +84,6 @@ export class LootNet {
     if (any) this.push("roster", [day, room, ...m]);
   }
 
-  /** per frame: day / room of today's stock */
   flush(day: number, room: number): void {
     const on = this.online;
     if (on && !this.wasOnline) {

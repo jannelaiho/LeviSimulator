@@ -1,12 +1,3 @@
-/**
- * The built-in E / Q context actions (see src/player/actions.ts for the registry and the priority table).
- * main.ts calls registerBuiltinActions() once; everything here only wraps existing systems.
- *
- *   E: walkable interiors · get out of a vehicle · pick up · vehicles / skis / hop in (hold: brush / dig) ·
- *      join a happening · talk · venue doors · lifts · lift ticket booths
- *   Q: at the wheel: horn (hold: max wipers)
- *   C: skis on / off, butt-slide, get up (hold: stash them)
- */
 import { buttSlope } from "../sim/commands";
 import { liftClosedReason, liftGateNote } from "../weather/runtime";
 import { reachable, groundLabel, type Command, type SimState } from "../sim";

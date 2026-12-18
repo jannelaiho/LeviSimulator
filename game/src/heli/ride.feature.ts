@@ -5,6 +5,7 @@ import type { SimState } from "../sim";
 import { freeSeat, SEAT_LIFT, seatAt } from "./seats";
 import type { HeliPose } from "./remoteHelis";
 import { PAX_SEATS, paxFromWire, paxToWire, type PaxWire } from "./wire";
+import { freezeInput } from "../player/freezeInput";
 
 /** metres from a landed helicopter's centre at which E gets in */
 const BOARD_M = 5;
@@ -161,14 +162,7 @@ export default defineFeature("heliRide", {
     ctx.onTick("steer", (t) => {
       if (pilot < 0 || t.state !== bound) return;
       const i = t.input;
-      i.forward = 0;
-      i.right = 0;
-      i.run = false;
-      i.jump = false;
-      i.jumpHeld = false;
-      i.jumpCharge = false;
-      i.jumpRelease = false;
-      i.aim = false;
+      freezeInput(i);
     });
 
     ctx.onTick("afterStep", (t) => {

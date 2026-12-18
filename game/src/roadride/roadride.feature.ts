@@ -6,6 +6,7 @@ import { busDrive } from "../events/busRoute";
 import type { SimState } from "../sim";
 import { buildRoadCar } from "./model";
 import { along, approach, FILM, type Kind, rounded, type Spot, Track, watch } from "./route";
+import { freezeInput } from "../player/freezeInput";
 
 /** seconds at the start in which keys do not skip, so the key that picked the ride cannot end it */
 const GRACE_S = 0.6;
@@ -98,14 +99,7 @@ export default defineFeature("roadride", {
     ctx.onTick("beforeStep", (t) => {
       if (!run) return;
       const i = t.input;
-      i.forward = 0;
-      i.right = 0;
-      i.run = false;
-      i.jump = false;
-      i.jumpHeld = false;
-      i.jumpCharge = false;
-      i.jumpRelease = false;
-      i.aim = false;
+      freezeInput(i);
     });
 
     ctx.onFrame("camera", (fr) => {

@@ -1009,9 +1009,17 @@ export class ForestLife {
     return null;
   }
 
+  /** src/npcshare: the dog copies of another player's party near (x, z) go with the party */
+  dropDogMirrors(owner: number, x: number, z: number, r: number): void {
+    for (let i = 0; i < this.aims.length; i++) {
+      const q = this.aims[i];
+      if (q.key >= 0 && Math.floor(q.key / 256) === owner && this.mirrors[i].kind === "dog" && Math.hypot(q.x - x, q.z - z) < r) this.unmirror(q.key);
+    }
+  }
+
   /** src/npcshare: a hunting party that was another player's becomes mine: these people (and a dog), walking on; the one nearest (x, z) is returned */
   adoptHunt(members: readonly { x: number; z: number; yaw: number; look: Look }[], x: number, z: number): Body | null {
-    if (!members.length) return null;
+    if (!members.length || this.randomScenes() >= MAX_SCENES) return null;
     let fx = 0,
       fz = 0;
     for (const m of members) (fx -= Math.sin(m.yaw)), (fz -= Math.cos(m.yaw));

@@ -129,6 +129,17 @@ check(heir.isJoinedHunter(heirBody), "a joined party's hunters say so");
 check(heir.releaseHunt(heirBody) === null, "a joined party cannot be released");
 check(new m.ForestLife(world, 25).adoptHunt([], 0, 0) === null, "no copies, no party");
 
+const full = new m.ForestLife(world, 26);
+full.lastCtx = hu.lastCtx;
+let made = 0;
+for (let i = 0; i < 6; i++) if (full.adoptHunt(given, given[0].x, given[0].z)) made++;
+check(made >= 2 && made < 6, "adopted parties respect the scene cap");
+const dogs = new m.ForestLife(world, 27);
+dogs.mirror(5 * 256 + 1, "dog", 3, 0, 3, 0, 0, 0, 1, 0, true);
+dogs.mirror(6 * 256 + 1, "dog", 3, 0, 3, 0, 0, 0, 1, 0, true);
+dogs.dropDogMirrors(5, 3, 3, 25);
+check(copies(dogs) === 1, "a taken party's dog copy goes, another player's stays");
+
 if (failures) {
   console.log(`animalshare-unit: ${failures} failed`);
   process.exit(1);

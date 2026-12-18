@@ -94,11 +94,15 @@ const TAKE_R = 6;
 const ANIMAL_TAKE_R = 15;
 /** a take entry whose newSlot is this names a whole hunting party (every hunter of that owner within PARTY_R of the entry) */
 const PARTY_TAKE = 256;
-const PARTY_R = 40;
+const PARTY_R = 25;
+const PARTY_MAX = 4;
+/** seconds after a party changed hands that its new owner's hunters may appear in view, and that it cannot be taken back */
+const PARTY_FRESH_S = 4;
 /** seconds without a pose before a hunter copy in view is taken as mine: its owner's party is gone */
 const HUNT_STALE_S = 3;
 /** a hunter's flag bit that says its owner joined the party; such a party cannot be taken (a rifle is not throwable, so the throw bit is free) */
 const HUNT_JOINED = THROW_BIT;
+const RIFLE_BITS = weaponToBits("rifle", false);
 /** metres from the camera beyond which a new walker copy may appear in view */
 const POP_R = 60;
 /** copies of people drawn at once */
@@ -148,6 +152,8 @@ interface Copy {
   /** a walker copy stands in the crowd as this body, so my punches, snowballs and car find it */
   proxy: Body | null;
   locked: boolean;
+  /** the owner's hunters carry rifle bits: a client that can hand a party over (older ones ignore a take of one) */
+  swaps: boolean;
   /** a skier copy's last pose (x, y, z, yaw, speed), for coasting on when the poses stop */
   last: number[] | null;
   /** server time (ms) of that pose, and seconds since a coast sample was pushed */
@@ -193,6 +199,8 @@ export class NpcShare {
   private animalSenders = new Map<number, number>();
   private animalKeepers: number[] = [];
   private audience: number[] = [];
+  /** a hunting party that changed hands: new owner's id -> where and when */
+  private parties = new Map<number, { x: number; z: number; t: number }>();
   /** x, z of each lower-id sharer heard lately and outdoors, refreshed every SEND_S (ceded() runs every frame) */
   private keepers: number[] = [];
   /** the keepers that also send skiers */
@@ -718,7 +726,7 @@ export class NpcShare {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
         // a walker appears only where nobody is looking (a fight, an officer: they come with their reason)
         if (
-          (kind === NPC_KIND.walker || kind === NPC_KIND.skier || kind === NPC_KIND.hunter) &&
+          (kind === NPC_KIND.walker || kind === NPC_KIND.skier || (kind === NPC_KIND.hunter && !this.freshParty(id, e[2] / 100, e[4] / 100))) &&
           !unseen(this.sight, e[2] / 100, e[3] / 100, e[4] / 100) &&
           Math.hypot(e[2] / 100 - this.sight.cam.x, e[4] / 100 - this.sight.cam.z) < POP_R
         )
@@ -726,7 +734,7 @@ export class NpcShare {
         const r = new RemotePlayer(MIRROR_ID0 + key, "", PLACEHOLDER);
         r.noTag = true;
         this.root.add(r.group);
-        c = { r, age: 0, kind, owner: id, slot: e[0] & 255, proxy: null, locked: false, last: null, lastMs: 0, coastT: 0 };
+        c = { r, age: 0, kind, owner: id, slot: e[0] & 255, proxy: null, locked: false, swaps: false, last: null, lastMs: 0, coastT: 0 };
         this.copies.set(key, c);
       }
       if (look) c.r.look = look;
@@ -740,6 +748,7 @@ export class NpcShare {
       c.age = 0;
       c.kind = kind;
       c.locked = kind === NPC_KIND.hunter && (e[7] & HUNT_JOINED) !== 0;
+      c.swaps = kind === NPC_KIND.hunter && (e[7] & RIFLE_BITS) !== 0;
       const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier ? SKI : WALK, e[6], 0, e[7], 0, 0, 0, ""];
       c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());
     }
@@ -751,7 +760,7 @@ export class NpcShare {
       slot = e[0] & 255;
     if (owner === this.d.net.selfId) {
       if (e[6] === PARTY_TAKE) {
-        this.partyTaken(slot);
+        this.partyTaken(slot, e[2] / 100, e[4] / 100);
         return;
       }
       for (const [b, o] of this.owned) {
@@ -771,6 +780,8 @@ export class NpcShare {
       return;
     }
     if (e[6] === PARTY_TAKE) {
+      this.parties.set(this.lastFrom, { x: e[2] / 100, z: e[4] / 100, t: this.time });
+      this.d.npcs.forest.dropDogMirrors(owner, e[2] / 100, e[4] / 100, PARTY_R);
       for (const [k, q] of this.copies) {
         const qs = q.r.cur;
         if (q.kind !== NPC_KIND.hunter || q.owner !== owner || !qs || Math.hypot(qs.x - e[2] / 100, qs.z - e[4] / 100) > PARTY_R) continue;
@@ -787,9 +798,15 @@ export class NpcShare {
     this.taken.set(key, this.time);
   }
 
-  private partyTaken(slot: number): void {
+  private freshParty(id: number, x: number, z: number): boolean {
+    const f = this.parties.get(id);
+    return !!f && this.time - f.t < PARTY_FRESH_S && Math.hypot(f.x - x, f.z - z) < PARTY_R * 2;
+  }
+
+  private partyTaken(slot: number, x: number, z: number): void {
     for (const [b, o] of this.owned) {
-      if (o.slot !== slot || o.kind !== NPC_KIND.hunter) continue;
+      if (o.slot !== slot || o.kind !== NPC_KIND.hunter || Math.hypot(b.x - x, b.z - z) > PARTY_R) continue;
+      this.parties.set(this.lastFrom, { x, z, t: this.time });
       const gone = this.d.npcs.forest.releaseHunt(b);
       if (!gone) return;
       for (const g of gone) this.owned.delete(g);
@@ -801,18 +818,26 @@ export class NpcShare {
   /** I walked up to a copy of another player's hunting party (or its owner's stream stopped in my view): the party becomes mine, so its hunters can be talked to */
   private takeParty(c: Copy): Body | null {
     const s = c.r.cur;
-    if (!s || !this.huntersOn || c.locked) return null;
+    if (!s || !this.huntersOn || c.locked || !c.swaps) return null;
     const members: { x: number; z: number; yaw: number; look: Look }[] = [];
     const keys: number[] = [];
+    const ds: number[] = [];
     for (const [k, q] of this.copies) {
       const qs = q.r.cur;
-      if (q.kind !== NPC_KIND.hunter || q.owner !== c.owner || q.locked || !qs || Math.hypot(qs.x - s.x, qs.z - s.z) > PARTY_R) continue;
-      members.push({ x: qs.x, z: qs.z, yaw: qs.yaw, look: q.r.look });
-      keys.push(k);
+      if (q.kind !== NPC_KIND.hunter || q.owner !== c.owner || q.locked || !q.swaps || !qs) continue;
+      const d = Math.hypot(qs.x - s.x, qs.z - s.z);
+      if (d > PARTY_R) continue;
+      let at = ds.findIndex((v) => v > d);
+      if (at < 0) at = ds.length;
+      ds.splice(at, 0, d);
+      keys.splice(at, 0, k);
+      members.splice(at, 0, { x: qs.x, z: qs.z, yaw: qs.yaw, look: q.r.look });
     }
+    keys.length = members.length = Math.min(PARTY_MAX, keys.length);
     const b = this.d.npcs.forest.adoptHunt(members, s.x, s.z);
     if (!b) return null;
     this.takes.push([c.slot, NPC_KIND.take, cm(s.x), cm(s.y), cm(s.z), yawToWire(s.yaw), PARTY_TAKE, c.owner]);
+    this.d.npcs.forest.dropDogMirrors(c.owner, s.x, s.z, PARTY_R);
     for (const k of keys) {
       const q = this.copies.get(k);
       if (q) this.dropCopy(k, q);
@@ -938,8 +963,8 @@ export class NpcShare {
       }
       if (c.kind === NPC_KIND.hunter && s && !hidden && !c.locked && this.crowdOn) {
         const t = this.cool.get(key);
-        const stale = c.age > HUNT_STALE_S && !unseen(this.sight, s.x, s.y, s.z) && this.near(s.x, s.z, POLICE_R);
-        if ((stale || this.meets(s.x, s.z)) && (t === undefined || this.time - t > MEET_COOL_S)) {
+        const stale = c.age > HUNT_STALE_S && !unseen(this.sight, s.x, s.y, s.z) && this.near(s.x, s.z, POLICE_R) && !this.ceded(s.x, s.z);
+        if ((stale || this.meets(s.x, s.z)) && (t === undefined || this.time - t > MEET_COOL_S) && !this.freshParty(c.owner, s.x, s.z)) {
           this.cool.set(key, this.time);
           if (this.takeParty(c)) continue;
         }
@@ -1069,6 +1094,7 @@ export class NpcShare {
     this.d.npcs.forest.clearMirrors();
     for (const c of this.copies.values()) c.r.dispose();
     this.copies.clear();
+    this.parties.clear();
     this.vans.clear();
     const keys: number[] = [];
     this.d.npcs.moose.eachMirror((key) => keys.push(key));

@@ -1,2 +1,4 @@
 # Append-only lists: two branches that each add a line merge by keeping both (local merges and rebases).
 game/tests/e2e/known-failures.txt merge=union
+game/tests/e2e/times-seed.txt merge=union
+game/src/events/kinds/index.ts merge=union

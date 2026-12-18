@@ -10,7 +10,8 @@
  *   survey      a tourist office survey, daytime
  *
  * It only ever uses someone who is already standing or walking near the player, so nobody appears in view, and draws
- * nothing of its own. Local to this client: no network traffic. Debug: window.__levi.encounters.
+ * nothing of its own. Local to this client: no network traffic of its own. Where another player's crowd is shown, a copy
+ * of one of their villagers is made mine (Body.adopt) when it is picked. Debug: window.__levi.encounters.
  */
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
@@ -170,7 +171,7 @@ export class Encounters {
     // a random first kind so the nearest person does not always decide it
     const k0 = Math.floor(Math.random() * kinds.length);
     for (const b of this.o.npcs.bodies) {
-      if (!b.role || b.kind !== "person" || b.fight || !b.holdTalk || b === this.answered) continue;
+      if (!b.role || b.kind !== "person" || b.fight || (!b.holdTalk && !b.adopt) || b === this.answered) continue;
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d >= bd) continue;
       for (let i = 0; i < kinds.length; i++) {
@@ -184,6 +185,11 @@ export class Encounters {
       }
     }
     if (!best || !bestKind) return false;
+    if (best.adopt) {
+      const mine = best.adopt();
+      if (!mine) return false;
+      best = mine;
+    }
     this.cur = { kind: bestKind, b: best, t: 0 };
     best.onTalk?.(p.x, p.z);
     const venue = this.places.length ? pickOne(this.places) : "";

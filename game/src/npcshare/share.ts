@@ -25,6 +25,7 @@ import type { Body } from "../npc/common";
 import type { NpcSystem } from "../npc";
 import type { Ped } from "../npc/pedestrians";
 import type { SharedSkier } from "../npc/skiers";
+import { ANIMAL_KINDS, animalPosture, type SharedAnimal } from "../npc/forestLife";
 import { BEAR_STATES, type Bear } from "../npc/bear";
 import { MOOSE_STATES, mooseEngaged, type Moose } from "../npc/moose";
 import { CharacterBatch, type Look } from "../npc/rig";
@@ -32,6 +33,7 @@ import { unseen, type Sight } from "../npc/sight";
 import type { Net } from "../net";
 import {
   F,
+  FX_ANIMALS,
   FX_BEARS,
   FX_CROWD,
   FX_NPCS,
@@ -78,6 +80,14 @@ const SKI_STALE_S = 4;
 const SKI_COAST_S = 3;
 /** seconds a sender counts as able to send skiers after one of its messages carried one */
 const SKI_SENDER_S = 120;
+/** metres: my forest animals are sent within ANIMAL_R of me, to a player within ANIMAL_SEE beyond that; the animals of a lower-id sharer within ANIMAL_R are theirs */
+const ANIMAL_R = 90;
+const ANIMAL_SEE = 120;
+/** seconds between poses of one animal, and a sender counts as able to send animals after a message of its carried one */
+const ANIMAL_S = 0.5;
+const ANIMAL_SENDER_S = 20;
+/** the species code of the entry that only says "I share animals" */
+const ANIMAL_MARK = 15;
 /** seconds between poses of one walker (they walk steadily, so half the rate of a fight lets twice as many through) */
 const CROWD_S = 0.4;
 /** seconds I keep sending an NPC after it stops qualifying, so the copies see it walk off instead of freezing */
@@ -144,6 +154,8 @@ interface Pick {
   d: number;
   /** van state, officer still riding: what the entry's flags need besides the body */
   code: number;
+  /** a forest animal's pose: what the entry's species, height and scale come from */
+  animal: SharedAnimal | null;
 }
 
 interface Copy {
@@ -196,6 +208,8 @@ export class NpcShare {
   private heard = new Map<number, number>();
   /** when each sender last sent a skier: an older client keeps an area but sends none, so it must not be ceded to */
   private skiSenders = new Map<number, number>();
+  private animalSenders = new Map<number, number>();
+  private animalKeepers: number[] = [];
   /** x, z of each lower-id sharer heard lately and outdoors, refreshed every SEND_S (ceded() runs every frame) */
   private keepers: number[] = [];
   /** the keepers that also send skiers */
@@ -235,6 +249,7 @@ export class NpcShare {
     d.npcs.moose.suppress = (x, z) => this.ceded(x, z);
     d.npcs.walkers.suppress = (x, z) => this.crowdCeded(x, z);
     d.npcs.pisteSkiers.suppress = (x, z) => this.skiCeded(x, z);
+    d.npcs.forest.suppress = (x, z) => this.animalCeded(x, z);
     d.npcs.extras.push(this.pushProxies);
   }
 
@@ -259,6 +274,16 @@ export class NpcShare {
     return near(this.keepers, x, z, CEDE_R);
   }
 
+  /** the server also takes forest animals */
+  get animalsOn(): boolean {
+    return this.crowdOn && (this.d.net.serverFx & FX_ANIMALS) !== 0;
+  }
+
+  /** a lower-id sharer that sends animals is within ANIMAL_R of (x, z), so the animals there are theirs */
+  animalCeded(x: number, z: number): boolean {
+    return this.animalsOn && near(this.animalKeepers, x, z, ANIMAL_R);
+  }
+
   /** the server also takes skiers */
   get skiersOn(): boolean {
     return this.crowdOn && (this.d.net.serverFx & FX_SKIERS) !== 0;
@@ -277,6 +302,7 @@ export class NpcShare {
   private findKeepers(): void {
     this.keepers.length = 0;
     this.skiKeepers.length = 0;
+    this.animalKeepers.length = 0;
     this.takers.length = 0;
     if (!this.on) return;
     const self = this.d.net.selfId;
@@ -287,13 +313,14 @@ export class NpcShare {
       const s = this.d.net.remotes.map.get(id)?.cur;
       if (!s || s.interior) continue;
       if (id > self) {
-        if (Math.hypot(s.x - me.x, s.z - me.z) < SKI_R + SKI_SEE) this.takers.push(s.x, s.z);
+        if (Math.hypot(s.x - me.x, s.z - me.z) < Math.max(SKI_R + SKI_SEE, ANIMAL_R + ANIMAL_SEE)) this.takers.push(s.x, s.z);
         continue;
       }
       // a keeper on a lift, in a car seat or inside spawns no moose, so it keeps no area then
       if (id < self && keeps(s.mode)) {
         this.keepers.push(s.x, s.z);
         if (now - (this.skiSenders.get(id) ?? -Infinity) < SKI_SENDER_S * 1000) this.skiKeepers.push(s.x, s.z);
+        if (now - (this.animalSenders.get(id) ?? -Infinity) < ANIMAL_SENDER_S * 1000) this.animalKeepers.push(s.x, s.z);
       }
     }
   }
@@ -302,6 +329,8 @@ export class NpcShare {
   private reset(): void {
     this.heard.clear();
     this.skiSenders.clear();
+    this.animalSenders.clear();
+    this.animalKeepers.length = 0;
     this.owned.clear();
     this.taken.clear();
     this.takes.length = 0;
@@ -327,6 +356,7 @@ export class NpcShare {
     }
     if (!this.on) {
       if (this.copies.size || this.mooseN || this.vans.size) this.clear();
+      this.d.npcs.forest.clearMirrors();
       this.keepers.length = 0;
       this.takers.length = 0;
       return;
@@ -360,10 +390,10 @@ export class NpcShare {
     this.drawVans(dt, hidden);
   }
 
-  private pick(b: Body, look: Look | null, kind: number, d: number, linger = false, code = 0): void {
+  private pick(b: Body, look: Look | null, kind: number, d: number, linger = false, code = 0, animal: SharedAnimal | null = null): void {
     if (this.handing.has(b)) return;
     for (const p of this.picks) if (p.b === b) return;
-    this.picks.push({ b, look, kind, d, code });
+    this.picks.push({ b, look, kind, d, code, animal });
     const o = this.owned.get(b);
     if (o && !linger) {
       o.idle = 0;
@@ -421,6 +451,7 @@ export class NpcShare {
         this.pickWalkers(px, pz);
         if (this.skiersOn) this.pickSkiers(px, pz);
       }
+      if (this.animalsOn && this.takers.length && keeps(s.player.mode)) this.pickAnimals(px, pz);
       // ones that stopped qualifying a moment ago go on a while, after everything that qualifies now
       for (const [b, o] of this.owned) {
         // a pooled villager that left was handed to someone else: never send it under the old slot
@@ -428,6 +459,7 @@ export class NpcShare {
           o.idle > LINGER_S ||
           o.kind === NPC_KIND.moose ||
           o.kind === NPC_KIND.bear ||
+          o.kind === NPC_KIND.animal ||
           o.kind === NPC_KIND.van ||
           (b as { active?: boolean }).active === false
         )
@@ -444,7 +476,8 @@ export class NpcShare {
     const max = crowd ? NPC_ENTRIES_MAX : NPC_ENTRIES;
     // takes go first; more than fit wait for the next message
     const took = Math.min(max, this.takes.length);
-    const cap = max - took;
+    const mark = this.animalsOn && this.beatT >= BEAT_S && keeps(s.player.mode);
+    const cap = max - took - (mark ? 1 : 0);
     if (this.picks.length > cap) this.picks.sort((a, b) => a.d - b.d);
     const n = Math.min(cap, this.picks.length);
     for (const [b, o] of this.owned) {
@@ -478,10 +511,12 @@ export class NpcShare {
       msg.push(e);
       if (p.kind === NPC_KIND.walker) this.stats.walkers++;
     }
+    if (mark) msg.push([255, NPC_KIND.animal, cm(px), cm(s.player.y), cm(pz), 0, 0, ANIMAL_MARK]);
     // one that drops out of the message may be new to a receiver when it comes back: send its look again then
     // (a walker sent every other message keeps its look: its copy lives through the gap)
     for (const o of this.owned.values()) if (!o.seen && (o.kind !== NPC_KIND.walker || o.t > CROWD_S * 2)) o.lookT = Infinity;
     if (n + took === 0 && this.beatT < BEAT_S) return;
+    if (mark) this.stats.entries++;
     this.beatT = 0;
     if (this.d.send(msg)) {
       this.stats.sent++;
@@ -525,6 +560,23 @@ export class NpcShare {
     });
   }
 
+  /** my forest animals inside my area that a player who cedes it to me could see, each at most every ANIMAL_S */
+  private pickAnimals(px: number, pz: number): void {
+    const t = this.takers;
+    this.d.npcs.forest.shareable((a, b) => {
+      if (Math.hypot(a.x - px, a.z - pz) > ANIMAL_R || this.animalCeded(a.x, a.z)) return;
+      let d = Infinity;
+      for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - a.x, t[i + 1] - a.z));
+      if (d > ANIMAL_R + ANIMAL_SEE) return;
+      const o = this.owned.get(b);
+      if (o && o.t < ANIMAL_S - 0.05) {
+        o.idle = 0;
+        return;
+      }
+      this.pick(b, null, NPC_KIND.animal, 3500 + d, false, 0, a);
+    });
+  }
+
   private freeSlot(): number {
     for (let k = 0; k < 256; k++) {
       const s = (this.nextSlot + k) & 255;
@@ -556,6 +608,13 @@ export class NpcShare {
     if (p.kind === NPC_KIND.van) {
       const v = (b as { v?: number }).v ?? 0;
       return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(Math.max(0, v))), p.code];
+    }
+    if (p.kind === NPC_KIND.animal) {
+      const a = p.animal;
+      if (!a) return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, 0, ANIMAL_MARK];
+      const code = Math.max(0, ANIMAL_KINDS.indexOf(a.kind));
+      const flags = code | (animalPosture(a) << 4) | (Math.min(255, Math.round(a.scale * 100)) << 8) | (Math.min(255, Math.round(a.alt * 10)) << 16);
+      return [o.slot, p.kind, cm(a.x), cm(a.y), cm(a.z), yaw, Math.min(3000, cm(Math.max(0, a.v))), flags];
     }
     if (p.kind === NPC_KIND.skier) {
       const k = b as SharedSkier;
@@ -598,6 +657,18 @@ export class NpcShare {
       if (kind === NPC_KIND.bear) {
         const f = e[7];
         this.d.npcs.bears.mirror(key, e[2] / 100, e[3] / 100, e[4] / 100, wireToYaw(e[5]), e[6] / 100, f & 15, ((f >> 8) & 255) / 100);
+        continue;
+      }
+      if (kind === NPC_KIND.animal) {
+        this.animalSenders.set(id, performance.now());
+        const f = e[7],
+          sp = ANIMAL_KINDS[f & 15];
+        if (!sp) continue;
+        const x = e[2] / 100,
+          y = e[3] / 100,
+          z = e[4] / 100;
+        const appear = unseen(this.sight, x, y, z) || Math.hypot(x - this.sight.cam.x, z - this.sight.cam.z) >= POP_R;
+        this.d.npcs.forest.mirror(key, sp, x, y, z, wireToYaw(e[5]), e[6] / 100, ((f >> 16) & 255) / 10, ((f >> 8) & 255) / 100, (f >> 4) & 3, appear);
         continue;
       }
       if (kind === NPC_KIND.van) {
@@ -798,6 +869,7 @@ export class NpcShare {
     this.mooseN = 0;
     this.d.npcs.moose.eachMirror(this.ageMoose);
     this.d.npcs.bears.eachMirror(this.ageBear);
+    this.d.npcs.forest.eachMirror(this.ageAnimal);
     this.stats.copies = this.copies.size;
     this.stats.moose = this.mooseN;
   }
@@ -850,6 +922,7 @@ export class NpcShare {
       role: "tourist",
       kind: "person",
       fight: null,
+      adopt: () => this.takeOver(c),
       react: {
         strike: (dmg, fx, fz, weapon) => {
           const p = this.takeOver(c);
@@ -892,7 +965,12 @@ export class NpcShare {
     if (age > VIEW_S || (age > STALE_S && unseen(this.sight, b.x, b.y, b.z))) this.d.npcs.bears.unmirror(key);
   };
 
+  private readonly ageAnimal = (key: number, x: number, y: number, z: number, age: number): void => {
+    if (age > VIEW_S || (age > STALE_S && unseen(this.sight, x, y, z))) this.d.npcs.forest.unmirror(key);
+  };
+
   private clear(): void {
+    this.d.npcs.forest.clearMirrors();
     for (const c of this.copies.values()) c.r.dispose();
     this.copies.clear();
     this.vans.clear();

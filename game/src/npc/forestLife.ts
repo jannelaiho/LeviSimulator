@@ -52,6 +52,10 @@ const LOW = BUDGET.on;
 /** Above this height (m) the bare fell counts as wild ground, forest or not. */
 const OPEN_FELL = fellY(400);
 const MAX_ANIMALS = LOW ? 9 : 16;
+/** animals another player's client shows here (src/npcshare), drawn with mine */
+const MAX_MIRRORS = LOW ? 4 : 8;
+const SLOTS = MAX_ANIMALS + MAX_MIRRORS;
+const MIRROR_EASE = 8;
 const MAX_LOOSE = LOW ? 4 : 7;
 const MAX_PEOPLE = LOW ? 8 : 14;
 const MAX_SCENES = LOW ? 2 : 3;
@@ -151,6 +155,22 @@ export interface ForestSense {
   vehicle: boolean;
   sprint: boolean;
 }
+
+/** an animal src/npcshare may send */
+export interface SharedAnimal {
+  kind: AnimalKind;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  v: number;
+  alt: number;
+  scale: number;
+  state: string;
+}
+/** 0 plain, 1 owl in flight, 3 fox buried: what a copy needs besides the pose */
+export const animalPosture = (a: SharedAnimal): number =>
+  a.kind === "owl" && (a.state === "fly" || a.state === "glide") ? 1 : a.kind === "fox" && a.state === "buried" ? 3 : 0;
 
 interface Animal extends NavMem {
   active: boolean;
@@ -354,6 +374,11 @@ export class ForestLife {
   readonly group = new THREE.Group();
   private rng: Rng;
   private animals: Animal[] = [];
+  private mirrors: Animal[] = [];
+  private aims: { key: number; x: number; y: number; z: number; yaw: number; v: number; age: number }[] = [];
+  private drawn: Animal[] = [];
+  /** src/npcshare: true where another player's animals are shown instead of mine (none spawn there, unseen ones go) */
+  suppress: ((x: number, z: number) => boolean) | null = null;
   private people: Person[] = [];
   private deer: Deer[] = [];
   private scenes: Scene[] = [];
@@ -449,13 +474,13 @@ export class ForestLife {
       dog: M.dogGeo,
     };
     for (const k of ANIMAL_KINDS) {
-      this.kindMesh.set(k, mk(geos[k](), MAX_ANIMALS));
+      this.kindMesh.set(k, mk(geos[k](), SLOTS));
       this.kindN.set(k, 0);
     }
-    this.legs = mk(M.legUnitGeo(), MAX_ANIMALS * 4);
+    this.legs = mk(M.legUnitGeo(), SLOTS * 4);
     const wingMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    this.wings = mk(M.wingUnitGeo(), MAX_ANIMALS * 2, wingMat);
-    this.owlFly = mk(M.owlFlyGeo(), MAX_ANIMALS);
+    this.wings = mk(M.wingUnitGeo(), SLOTS * 2, wingMat);
+    this.owlFly = mk(M.owlFlyGeo(), SLOTS);
     this.perchMesh = mk(M.owlPerchGeo(), MAX_PERCHES);
     for (let i = 0; i < MAX_PERCHES; i++) this.perches.push({ live: false, x: 0, y: 0, z: 0, yaw: 0, snag: 0 });
     const rd = reindeerGeometries();
@@ -510,6 +535,11 @@ export class ForestLife {
         hp: 1,
         kg: 0,
       });
+    for (let i = 0; i < MAX_MIRRORS; i++) {
+      this.mirrors.push({ ...this.animals[0], seed: i * 0.53 + 0.2 });
+      this.aims.push({ key: -1, x: 0, y: 0, z: 0, yaw: 0, v: 0, age: 0 });
+    }
+    this.drawn = [...this.animals, ...this.mirrors];
     this.animals.forEach((a, i) => {
       this.hitBodies[i] = {
         x: 0,
@@ -926,6 +956,95 @@ export class ForestLife {
     if (!a.active || a.state !== "dead") return;
     if (this.onTake?.({ kind: a.kind, x: a.x, z: a.z, local: true, hunt: false, kg: a.kg, ref: a }) !== false) a.active = false;
   }
+  /** src/npcshare: each ambient animal that is up and about, for another player's screen */
+  shareable(fn: (a: SharedAnimal, key: Body) => void): void {
+    for (const a of this.animals) if (a.active && a.amb && a.body && !a.scene && a.state !== "dead" && a.state !== "perch") fn(a, a.body);
+  }
+
+  /** Another player's animal `key` is here (m, radians): species in ANIMAL_KINDS, posture 0 plain / 1 owl in flight / 3 fox buried. False when it was not drawn. */
+  mirror(
+    key: number,
+    kind: AnimalKind,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    v: number,
+    alt: number,
+    scale: number,
+    posture: number,
+    appear: boolean,
+  ): boolean {
+    let i = this.aims.findIndex((q) => q.key === key);
+    if (i < 0) {
+      if (!appear) return false;
+      i = this.aims.findIndex((q) => q.key < 0);
+      if (i < 0) return false;
+      const a = this.mirrors[i];
+      a.active = true;
+      a.x = x;
+      a.y = y;
+      a.z = z;
+      a.yaw = yaw;
+      a.pitch = a.roll = a.sink = 0;
+      a.phase = (key * 0.37) % 6;
+    }
+    const q = this.aims[i];
+    q.key = key;
+    q.x = x;
+    q.y = y;
+    q.z = z;
+    q.yaw = yaw;
+    q.v = v;
+    q.age = 0;
+    const a = this.mirrors[i];
+    a.kind = kind;
+    a.alt = alt;
+    a.v = v;
+    a.scale = scale;
+    a.state = kind === "owl" && posture === 1 ? "fly" : kind === "fox" && posture === 3 ? "buried" : "";
+    a.flap = alt > 0.05 && v > 1 ? 1 : 0;
+    return true;
+  }
+
+  clearMirrors(): void {
+    for (const q of this.aims) q.key = -1;
+    for (const a of this.mirrors) a.active = false;
+  }
+
+  unmirror(key: number): void {
+    const i = this.aims.findIndex((q) => q.key === key);
+    if (i < 0) return;
+    this.aims[i].key = -1;
+    this.mirrors[i].active = false;
+  }
+
+  eachMirror(fn: (key: number, x: number, y: number, z: number, age: number) => void): void {
+    for (let i = 0; i < MAX_MIRRORS; i++)
+      if (this.aims[i].key >= 0) fn(this.aims[i].key, this.mirrors[i].x, this.mirrors[i].y + this.mirrors[i].alt, this.mirrors[i].z, this.aims[i].age);
+  }
+
+  private stepMirrors(dt: number): void {
+    const k = Math.min(1, dt * MIRROR_EASE);
+    for (let i = 0; i < MAX_MIRRORS; i++) {
+      const q = this.aims[i];
+      if (q.key < 0) continue;
+      const a = this.mirrors[i];
+      q.age += dt;
+      const ahead = Math.min(q.age, 0.6) * q.v;
+      const tx = q.x - Math.sin(q.yaw) * ahead,
+        tz = q.z - Math.cos(q.yaw) * ahead;
+      const px = a.x,
+        pz = a.z;
+      a.x += (tx - a.x) * k;
+      a.z += (tz - a.z) * k;
+      a.y += (q.y - a.y) * k;
+      a.yaw += Math.atan2(Math.sin(q.yaw - a.yaw), Math.cos(q.yaw - a.yaw)) * k;
+      const moved = Math.hypot(a.x - px, a.z - pz);
+      a.phase = (a.phase + moved * 7) % (Math.PI * 200);
+    }
+  }
+
   remoteKill(kind: AnimalKind, x: number, z: number): void {
     let best: Animal | null = null,
       bd = 12;
@@ -1554,13 +1673,14 @@ export class ForestLife {
     this.stats.inWoods = this.inWoods;
     const dp = daypart(c.hour);
     if (dt > 0 && this.zone !== "none" && !this.paused) {
+      const ceded = this.suppress?.(c.px, c.pz) ?? false;
       const cfg = AMBIENT[this.zone];
       let n = 0;
       for (const a of this.animals) if (a.active && a.amb && Math.hypot(a.x - c.px, a.z - c.pz) < 150) n++;
       this.stats.ambient = n;
       this.animalT += dt;
       if (this.animalT >= this.nextAnimal) {
-        const k = n < cfg.n && this.looseCount() < MAX_LOOSE ? pickW(this.rng, this.zone === "woods" ? ANIMAL_W[dp] : ZONE_W[this.zone][dp]) : null;
+        const k = !ceded && n < cfg.n && this.looseCount() < MAX_LOOSE ? pickW(this.rng, this.zone === "woods" ? ANIMAL_W[dp] : ZONE_W[this.zone][dp]) : null;
         if (k && this.spawnAmbient(c, k, this.zone)) {
           this.animalT = 0;
           this.nextAnimal = this.rng.range(cfg.gap[0], cfg.gap[1]) * (n === 0 ? 0.5 : 1);
@@ -1606,6 +1726,7 @@ export class ForestLife {
       }
     }
     if (dt > 0) {
+      this.stepMirrors(dt);
       for (const sc of this.scenes) if (sc.active) this.stepScene(c, sc);
       for (const a of this.animals) if (a.active) this.stepAnimal(c, a);
       for (const p of this.people) if (p.active) this.stepPerson(c, p);
@@ -1708,7 +1829,7 @@ export class ForestLife {
     else this.stepByKind(c, a, mv);
     this.retireAmbient(c, a);
     if (!a.active) return;
-    if ((d > 200 || (a.amb && a.life > 25 && d > 110)) && unseen(c, a.x, a.y + a.alt, a.z, 400)) {
+    if ((d > 200 || (a.amb && a.life > 25 && d > 110) || (a.amb && !a.scene && this.suppress?.(a.x, a.z))) && unseen(c, a.x, a.y + a.alt, a.z, 400)) {
       a.active = false;
       return;
     }
@@ -2704,7 +2825,7 @@ export class ForestLife {
     const np = [0, 0, 0];
     const t = c.time;
     if (show) {
-      for (const a of this.animals) {
+      for (const a of this.drawn) {
         if (!a.active) continue;
         if (lodFor(c, a.x, a.y + a.alt, a.z, DRAW_ANIMAL) < 0) continue;
         const owlFlying = a.kind === "owl" && (a.state === "fly" || a.state === "glide");
@@ -2738,7 +2859,7 @@ export class ForestLife {
         if (owlFlying) nof++;
         else this.kindN.set(a.kind, i + 1);
         const L = LEGS[a.kind];
-        if (L && nl + 4 <= MAX_ANIMALS * 4) {
+        if (L && nl + 4 <= SLOTS * 4) {
           const run = clamp((a.v - 3) / 3, 0, 1);
           const amp = a.v < 0.05 ? 0 : 0.45 * (1 - run) + 0.85 * run;
           for (let lg = 0; lg < 4; lg++) {
@@ -2760,7 +2881,7 @@ export class ForestLife {
           }
         }
         const W = WINGS[a.kind];
-        if (W && nw + 2 <= MAX_ANIMALS * 2 && (a.flap > 0.02 || a.alt > 0.05) && !(a.kind === "owl" && a.state === "perch")) {
+        if (W && nw + 2 <= SLOTS * 2 && (a.flap > 0.02 || a.alt > 0.05) && !(a.kind === "owl" && a.state === "perch")) {
           const flapA =
             a.flap > 0.5
               ? Math.sin(t * (a.kind === "raven" || a.kind === "owl" ? 7 : a.kind === "capercaillie" ? 14 : 24) + a.seed * 10) * 0.9
@@ -2911,7 +3032,7 @@ export class ForestLife {
       _Q.setFromEuler(_E);
       _M.compose(_P, _Q, _ONE);
       this.perchMesh.setMatrixAt(npr++, _M);
-      if (pr.snag > 0 && nl < MAX_ANIMALS * 4) {
+      if (pr.snag > 0 && nl < SLOTS * 4) {
         _T.makeScale(0.07, pr.snag + 0.05, 0.07).setPosition(pr.x, pr.y, pr.z);
         this.legs.setMatrixAt(nl, _T);
         this.legs.setColorAt(nl, SNAG_COL);
@@ -3026,6 +3147,7 @@ export class ForestLife {
   }
 
   clear(): void {
+    this.clearMirrors();
     for (const s of this.scenes) if (s.active && s.kind !== "laavu") this.endScene(s);
     for (const a of this.animals) a.active = false;
     for (const d of this.deer) d.active = false;

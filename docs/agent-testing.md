@@ -48,7 +48,7 @@ Testing comes in four tiers. Each stage runs its tier once:
 - **A change with no game code runs no browser test.** `test:affected` answers `NONE` for documents, rules,
   workflows, contributor scripts and unit tests, and `test:pr` then runs no E2E test. When no file under `game/`
   changed at all, `test:pr` also skips the game type-checks, build and unit tests. `test:pr` settles the selection
-  first, so a `FULL` answer without `--full-selection` stops before T0.
+  first, so a `FULL` answer is handled before T0: without `--full-selection`, `test:pr` and `run-e2e.sh --affected` run the smoke set plus the tests mapped to the other changed files (the `FALLBACK=` line) and print which; pass `--full-selection` to choose your own.
 - **The smoke set** is `sanity|ios|touch`. `social` and `reconnect` (two players each) are added only when a changed file is listed under `netSmoke.covers` in `covers.json` (`net/`, `social/`, `worker/`, the feed phone app, `npc/talk.ts`); a FULL harness change still runs them. Changed-file picks beyond the smoke set are capped at 6 for a pull request (`--no-cap` lifts it). Shared files (`main.ts`, `net/index.ts`,
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
   fixed tests: `flow` for `main.ts`, `boot/` and `ui/screens.ts`.

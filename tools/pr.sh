@@ -16,10 +16,10 @@ The default runs T0 (skipped when the T0 check on GitHub already passed for the 
 A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke. When a rebase left REVIEWED_SHA
   outside the history, the commit on the branch with the same patch stands in for it; with none, the run stops.
---full-selection REGEX is needed only when test:affected answers FULL (the change touches something wide, such as the
-  harness, the sim step or the world pipeline, so no test list can be derived). REGEX matches E2E test names (for
-  example 'sanity|touch'); name the tests for the files you changed. The smoke and two-player tests are added, except under --fix.
-  The run stops in seconds with this message when FULL is answered and the option is missing.
+--full-selection REGEX overrides the default when test:affected answers FULL (the change touches something wide, such as the
+  harness, the sim step or the world pipeline). Without it the run uses the smoke set plus the tests mapped to the other
+  changed files, and says so. REGEX matches E2E test names (for example 'sanity|touch'). The smoke and two-player tests are
+  added, except under --fix.
 
 On a clean, committed head whose branch has an open pull request, a passing run comments a test:pr record there
 (the commit, its stable patch id and the E2E selection): the merge gate needs it. When the pull request already
@@ -146,10 +146,12 @@ sh "$root/tools/ensure-game-deps.sh"
 sh "$root/tools/sync-main.sh"
 selection=$(cd "$root/game" && sh tests/e2e/affected.sh "$base" | tail -n 1)
 if [ "$selection" = FULL ] && [ -z "$full_selection" ]; then
-  say 'test:pr: test:affected answered FULL; pass --full-selection REGEX naming the E2E tests for the changed files (see tools/pr.sh --help)' >&2
-  smoke=$(jq -r '.smoke | join("|")' "$root/game/tests/e2e/covers.json" 2>/dev/null) || smoke=
-  [ -z "$smoke" ] || say "test:pr: if the change is small, the smoke set is a fair choice: --full-selection '$smoke'" >&2
-  exit 2
+  full_selection=$(cd "$root/game" && sh tests/e2e/affected.sh "$base" | sed -n 's/^FALLBACK="\(.*\)"$/\1/p' | tail -n 1)
+  if [ -z "$full_selection" ]; then
+    say 'test:pr: test:affected answered FULL and gave no fallback; pass --full-selection REGEX naming the E2E tests for the changed files (see tools/pr.sh --help)' >&2
+    exit 2
+  fi
+  say "test:pr: test:affected answered FULL; no --full-selection given, so running the smoke set plus the tests mapped to changed files: $full_selection"
 fi
 recorded_selection=${selection:-none}
 [ "$selection" != FULL ] || recorded_selection=$full_selection

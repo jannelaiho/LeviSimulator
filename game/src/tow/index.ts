@@ -2,15 +2,14 @@ import * as THREE from "three";
 import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
-import { GRAB_R, MAX_TOWED, ROPE_SNAP, grabMaxSpeed, hookBack, hookOf, ropePull, towMaxSpeed, towableKind, type RopePull } from "./rope";
-import { TOW_SNOWCAT_ENABLED } from "../flags";
+import { canGrab, hookBack, hookOf, mustRelease, ropePull, smoothVelocity, type RopePull } from "./rope";
+import { TOW_SNOWCAT_ENABLED, TOW_TANDEM_ENABLED } from "../flags";
 import { currentVehicle } from "../sim/vehicle";
 import { towToWire, towerOf } from "./wire";
 import { towLoad } from "../sim/towLoad";
 
 const MAX_ROPES = 6;
 const DRAW_RANGE = 160;
-const BEHIND_M = 1;
 
 interface Candidate {
   id: number;
@@ -26,6 +25,9 @@ export class Tow {
   private readonly cand: Candidate = { id: -1, nick: "", x: 0, z: 0 };
   private readonly ropes: THREE.Line[] = [];
   private readonly ends: Float32Array[] = [];
+  private readonly prevHook = { x: 0, z: 0 };
+  private readonly hookV = { x: 0, z: 0 };
+  private tracked = -1;
   private loadT = 0;
   private ownKind = "snowmobile";
 
@@ -67,16 +69,16 @@ export class Tow {
 
   private find(s: SimState): Candidate | null {
     if (!this.net.client.isOnline) return null;
-    let best = GRAB_R;
+    let best = Infinity;
     let found = false;
     for (const [id, r] of this.net.remotes.map) {
       const c = r.visible ? r.car : null;
-      if (!c || !towableKind(c.kind, TOW_SNOWCAT_ENABLED) || c.speed > grabMaxSpeed(c.kind)) continue;
+      if (!c) continue;
       hookOf(c.x, c.z, c.yaw, this.hook, hookBack(c.kind));
       const d = Math.hypot(this.hook.x - s.player.x, this.hook.z - s.player.z);
       // only from behind: beside or in front of the machine E still hops in as a passenger
       const behind = (s.player.x - c.x) * -Math.sin(c.yaw) + (s.player.z - c.z) * -Math.cos(c.yaw);
-      if (d >= best || behind > -BEHIND_M || this.towedBy(id) >= MAX_TOWED) continue;
+      if (d >= best || !canGrab(c.kind, TOW_SNOWCAT_ENABLED, c.speed, d, behind, this.towedBy(id))) continue;
       best = d;
       found = true;
       this.cand.id = id;
@@ -128,18 +130,28 @@ export class Tow {
 
   tick(s: SimState, dt: number): void {
     this.countLoad(dt);
-    if (this.towing < 0) return;
+    if (this.towing < 0) {
+      this.tracked = -1;
+      return;
+    }
     const p = s.player;
     const r = this.net.remotes.map.get(this.towing);
     const c = r?.visible ? r.car : null;
-    if (!c || !towableKind(c.kind, TOW_SNOWCAT_ENABLED) || !this.canSki(s) || !this.net.client.isOnline || c.speed > towMaxSpeed(c.kind)) {
+    if (!c || mustRelease(c.kind, TOW_SNOWCAT_ENABLED, c.speed, 0) || !this.canSki(s) || !this.net.client.isOnline) {
       this.towing = -1;
       return;
     }
     hookOf(c.x, c.z, c.yaw, this.hook, hookBack(c.kind));
-    const hv = c.speed;
-    ropePull(p.x, p.z, p.vx, p.vz, this.hook.x, this.hook.z, -Math.sin(c.yaw) * hv, -Math.cos(c.yaw) * hv, this.pull);
-    if (this.pull.dist > ROPE_SNAP) {
+    let hvx = -Math.sin(c.yaw) * c.speed;
+    let hvz = -Math.cos(c.yaw) * c.speed;
+    if (TOW_TANDEM_ENABLED) {
+      smoothVelocity(this.prevHook, this.hook, dt, this.hookV, this.tracked === this.towing);
+      this.tracked = this.towing;
+      hvx = this.hookV.x;
+      hvz = this.hookV.z;
+    }
+    ropePull(p.x, p.z, p.vx, p.vz, this.hook.x, this.hook.z, hvx, hvz, this.pull);
+    if (mustRelease(c.kind, TOW_SNOWCAT_ENABLED, 0, this.pull.dist)) {
       this.towing = -1;
       return;
     }

@@ -1,4 +1,3 @@
-/** A polyline walked by distance (happening routes, courses, loops). */
 import type { Pt } from "../types";
 
 export class Path {

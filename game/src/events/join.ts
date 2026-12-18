@@ -40,7 +40,6 @@ const o4 = [0, 0, 0, 0];
 interface TorchRun {
   id: string;
   lit: boolean;
-  /** seconds of the descent so far, and of those in formation */
   total: number;
   inLine: number;
   done: boolean;

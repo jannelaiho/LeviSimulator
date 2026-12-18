@@ -1,4 +1,3 @@
-/** NPC dialogue lines, and the Bubbles front end that shows speech over its speaker and in the subtitle strip. */
 import * as THREE from "three";
 import type { Rng } from "./rng";
 import { speechLayer, subtitles, type Sub } from "../ui/subtitles";
@@ -353,9 +352,6 @@ export function ambientLine(rng: Rng): string {
   return rng.next() < 0.25 ? rng.pick(AMBIENT_MORE) : rng.pick(AMBIENT);
 }
 
-// Bubbles.say() checks hearing range and offers speech to the GTA-style subtitle strip at the bottom
-// of the screen (src/ui/subtitles.ts). Followed speakers show the same line in a world bubble unless a caller opts out.
-
 interface Bubble {
   el: HTMLDivElement;
   width: number;
@@ -381,7 +377,6 @@ export interface SayOpts {
   speaker?: object | number | string;
   ambient?: boolean;
   prio?: number;
-  /** hearing range in metres (default 18, named lines 26, SHOUTS 35) */
   range?: number;
   worldBubble?: boolean;
 }
@@ -419,7 +414,6 @@ export class Bubbles {
         text = m[2];
       }
     }
-    // hearing range: from the player (or the camera), same scene (each scene has its own Bubbles)
     const letters = text.replace(/[^\p{L}]/gu, "");
     const shout = letters.length >= 4 && letters === letters.toUpperCase();
     const range = opts.range ?? (shout ? 35 : who ? 26 : 18);

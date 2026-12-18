@@ -36,12 +36,10 @@ const EDGE_RATE = 0.25;
 const TWILIGHT_RATE = 1.6;
 const NIGHT_RATE = 0.7;
 const MAX_MOOSE = 3;
-/** copies of other players' moose drawn at once (src/npcshare) */
 const MAX_MIRRORS = 4;
 export const MOOSE_THREAT = 15;
 const CALF_THREAT = 22;
 const NOTICE = 40;
-/** a held road moose is won over by someone within CALM_R metres moving slower than CALM_SPEED m/s for CALM_WAIT s */
 const CALM_R = 9;
 const CALM_SPEED = 2.2;
 const CALM_WAIT = 3;
@@ -71,10 +69,8 @@ interface MirrorAim {
   y: number;
   z: number;
   yaw: number;
-  /** seconds since the last pose arrived */
   age: number;
 }
-/** weapon damage that kills a moose: ~2 rifle hits (GUNS rifle dmg 6, less at range); birdshot barely counts (src/player/guns.ts) */
 export const MOOSE_KILL = 9;
 
 export interface Moose extends Body, NavMem {
@@ -112,7 +108,6 @@ export interface Moose extends Body, NavMem {
   life: number;
   sighted: boolean;
   roadSaid: boolean;
-  /** a road-moose encounter keeps it standing where it is until something other than a calm approach moves it */
   held: boolean;
   kicks: number;
   bluffs: number;
@@ -271,7 +266,6 @@ function frontLegGeo(): THREE.BufferGeometry {
   ];
   return coat(merge(parts), 0.01, 0.06);
 }
-/** hind leg from the hip (origin at the pivot): big ham, backward hock, pale cannon */
 function hindLegGeo(): THREE.BufferGeometry {
   const L = HIP_Y;
   const parts = [
@@ -404,7 +398,6 @@ export class MooseHerd {
   /** other players' moose (src/npcshare): drawn like the herd, never stepped, never in the bodies */
   readonly mirrors: Moose[] = [];
   private aims: MirrorAim[] = [];
-  /** true where another player keeps the moose (src/npcshare): no new ones here, and idle ones leave out of sight */
   suppress: ((x: number, z: number) => boolean) | null = null;
   private rng: Rng;
   private net: RoadNet;
@@ -544,7 +537,6 @@ export class MooseHerd {
     return true;
   }
 
-  /** stop drawing another player's moose `key` */
   unmirror(key: number): void {
     const i = this.aims.findIndex((a) => a.key === key);
     if (i < 0) return;
@@ -553,12 +545,10 @@ export class MooseHerd {
     this.mirrors[i].meshes.root.visible = false;
   }
 
-  /** the copies' keys and positions, for the caller to drop the ones it stopped hearing about */
   eachMirror(fn: (key: number, m: Moose, age: number) => void): void {
     for (let i = 0; i < MAX_MIRRORS; i++) if (this.aims[i].key >= 0) fn(this.aims[i].key, this.mirrors[i], this.aims[i].age);
   }
 
-  /** a copy runs toward its last pose (extrapolated along its heading) and takes the state's posture */
   private stepMirror(m: Moose, a: MirrorAim, dt: number): void {
     a.age += dt;
     const lead = Math.min(a.age, 0.5) * m.v;
@@ -593,7 +583,6 @@ export class MooseHerd {
     return n;
   }
 
-  /** A loud noise at (x, z), heard within r metres (car horn, shouting). */
   noise(x: number, z: number, r: number): void {
     if (this.noiseN >= this.noises.length) return;
     const n = this.noises[this.noiseN++];
@@ -730,7 +719,6 @@ export class MooseHerd {
       a.meshes.root.scale.setScalar(a.scale);
     }
     if (kind === "cow" && b) {
-      // the calf a few metres behind, on the same side
       const fx = -Math.sin(a.yaw),
         fz = -Math.cos(a.yaw);
       this.place(b, x - fx * 3.5 + fz * 1.2, z - fz * 3.5 - fx * 1.2, tx, tz, state, true);
@@ -1036,7 +1024,6 @@ export class MooseHerd {
       ear = 0,
       hack = 0;
 
-    // a calf follows its mother (unless she charges: then it hangs back and watches)
     const lead = m.lead && m.lead.active ? m.lead : null;
     if (m.calf && !lead && m.state !== "down" && m.state !== "stumble" && m.state !== "flee" && m.state !== "leave") this.setState(m, "leave");
     if (m.calf && lead && m.state !== "down" && m.state !== "stumble") {
@@ -1138,7 +1125,6 @@ export class MooseHerd {
             m.agit += dt * (0.25 + close * 0.9 + Math.max(0, -vr) * 0.25 + (pspeed > 4 && vr < 0 ? 0.4 : 0));
           } else m.agit = Math.max(0, m.agit - dt * 0.35);
           if (m.held && pspeed < CALM_SPEED) {
-            // a road-moose encounter: someone strolling up slowly is no threat, and a few seconds of that wins it over
             m.agit = Math.min(m.agit, 0.5);
             if (dThreat < CALM_R && m.st > CALM_WAIT) {
               this.setState(m, "leave");
@@ -1210,7 +1196,6 @@ export class MooseHerd {
           }
           if (m.bluff && (d < 4.5 + m.v * 0.35 || m.st > 2)) {
             m.bluffs++;
-            // skids to a stop a few metres short, snorts, stands its ground
             this.stats.bluffs++;
             audio.play("breath", m, { gain: 1.3, pitch: 0.4 });
             m.agit = 0.8;
@@ -1345,7 +1330,6 @@ export class MooseHerd {
     m.phase = (m.phase + (m.v * dt * Math.PI * 2) / (stride * m.scale)) % (Math.PI * 200);
   }
 
-  /** Ends a road-moose encounter: the moose stops waiting and ambles off the road. */
   release(m: Moose): void {
     m.held = false;
     if (m.state === "stand" || m.state === "alert" || m.state === "browse") this.setState(m, "leave");

@@ -32,14 +32,12 @@ export const BEAR_NIGHT_RATE = 0.5;
 export const BEAR_VILLAGE = { x: -1450, z: -1800, r: 450 };
 const NOTICE = 40;
 export const BEAR_BLIPS: { x: number; z: number }[] = [];
-/** a hung bait (src/bait): a bear that wanders walks to it, eats for `left` seconds and then leaves */
 export interface BearBait {
   x: number;
   z: number;
   left: number;
 }
 const CHASE_SPEED = 9;
-/** weapon damage that kills a bear: ~2-3 rifle hits (GUNS rifle dmg 6, less at range), 4-5 pistol rounds */
 export const BEAR_KILL = 13;
 const MAX_BEARS = 2;
 const MAX_MIRRORS = 2;
@@ -71,7 +69,6 @@ export const BEAR_STATES = [
   "killed",
 ] as const satisfies readonly State[];
 
-/** where another player's bear was last heard, for the copy to move toward */
 interface MirrorAim {
   key: number;
   x: number;
@@ -86,9 +83,7 @@ export interface Bear extends Body, NavMem {
   state: State;
   st: number;
   v: number;
-  /** gait phase (radians) */
   phase: number;
-  /** current animation blends 0..1 */
   rear: number;
   sit: number;
   roll: number;
@@ -380,7 +375,6 @@ export class Bears {
     }
   }
 
-  /** Another player's bear `key` is at x/y/z (m), facing yaw, at v m/s, in a BEAR_STATES code, at scale. False when every copy is taken. */
   mirror(key: number, x: number, y: number, z: number, yaw: number, v: number, code: number, scale: number): boolean {
     let i = this.aims.findIndex((a) => a.key === key);
     if (i < 0) {
@@ -412,7 +406,6 @@ export class Bears {
     return true;
   }
 
-  /** stop drawing another player's bear `key` */
   unmirror(key: number): void {
     const i = this.aims.findIndex((a) => a.key === key);
     if (i < 0) return;
@@ -421,12 +414,10 @@ export class Bears {
     this.mirrors[i].meshes.root.visible = false;
   }
 
-  /** the copies' keys and positions, for the caller to drop the ones it stopped hearing about */
   eachMirror(fn: (key: number, b: Bear, age: number) => void): void {
     for (let i = 0; i < MAX_MIRRORS; i++) if (this.aims[i].key >= 0) fn(this.aims[i].key, this.mirrors[i], this.aims[i].age);
   }
 
-  /** a copy moves toward its last pose (extrapolated along its heading) and takes the state's posture */
   private stepMirror(b: Bear, a: MirrorAim, dt: number): void {
     a.age += dt;
     const lead = Math.min(a.age, 0.5) * b.v;
@@ -459,7 +450,6 @@ export class Bears {
     return n;
   }
 
-  /** A loud noise at (x, z), heard by bears within r metres (car horn, shouting). */
   noise(x: number, z: number, r: number): void {
     if (this.noises.length < 8) this.noises.push({ x, z, r });
   }
@@ -657,7 +647,7 @@ export class Bears {
         if (this.trySpawn(c)) {
           this.wildT = 0;
           this.nextT = this.rng.range(BEAR_INTERVAL_MIN[0], BEAR_INTERVAL_MIN[1]) * 60;
-        } else this.wildT = this.nextT - 5; // try again in a few seconds
+        } else this.wildT = this.nextT - 5;
       }
     }
     const noises = this.noises;

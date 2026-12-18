@@ -1,4 +1,3 @@
-/** HUD for happenings: the "Today in Levi" panel (J) and the edge arrow pointing at the target. */
 import * as THREE from "three";
 import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";

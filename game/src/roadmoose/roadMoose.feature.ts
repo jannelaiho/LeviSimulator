@@ -21,13 +21,11 @@ const CLAIMED_KEY = "levi.roadmoose.claimed";
 /** the player must be this close to the spot for the moose to be spawned here, and to be paid when it goes */
 const SPAWN_R = 110;
 const PAY_R = 45;
-/** a moose that has drifted this far from the spot is not the road moose any more */
 const SPOT_R = 14;
 
 export const mooseFee = (h: Happening): number => 40 + Math.floor(hash01(seedT(h), 93, 0x6d6f) * 4) * 10;
 export const MOOSE_LINE = (eur: number) => `🫎 The moose loses interest and ambles off the road. The queue honks politely. A driver tips you €${eur}.`;
 
-/** States in which the moose is still standing its ground; leaving them calmly is what pays. */
 const WAITING = new Set(["stand", "alert", "browse"]);
 
 export class RoadMooseGlue {
@@ -50,7 +48,6 @@ export class RoadMooseGlue {
     },
   ) {}
 
-  /** the moose standing at the spot: my own, or the keeper's copy */
   private find(h: Happening): Moose | null {
     this.best = null;
     this.bestD = SPOT_R;
@@ -61,7 +58,6 @@ export class RoadMooseGlue {
 
   private best: Moose | null = null;
   private bestD = SPOT_R;
-  /** the moose this client spawned and still holds in place */
   private mine: Moose | null = null;
 
   private look(list: readonly Moose[], h: Happening): void {
@@ -75,9 +71,7 @@ export class RoadMooseGlue {
     }
   }
 
-  /** Returns the fee when the moose has just been calmly seen off by a player close enough to claim it. */
   update(now: number, px: number, pz: number, h: Happening | null): number {
-    // however the event ended (its time ran out, a sleep or a clock jump skipped past it), a moose held here is let go
     if (this.mine && (!h || now >= h.end - 0.2)) {
       if (this.mine.held) this.o.herd.release(this.mine);
       this.mine = null;
@@ -113,7 +107,6 @@ export class RoadMooseGlue {
     return fee;
   }
 
-  /** Stands a moose crosswise on the road at the spot (once per event on the keeper's client). */
   private spawn(h: Happening): Moose | null {
     const [tx, tz] = this.o.spotTangent(h.x, h.z);
     const m = this.o.herd.spawnAt(h.x, h.z, h.x - tz * 30, h.z + tx * 30, "bull", "stand");
@@ -125,7 +118,6 @@ export class RoadMooseGlue {
     return m;
   }
 
-  /** Debug, `__levi.roadMoose.test(x, z)`: stands a held moose there at once, as the event would. */
   test(x: number, z: number): Moose | null {
     const m = this.o.herd.spawnAt(x, z, x + 30, z, "bull", "stand");
     if (m) {

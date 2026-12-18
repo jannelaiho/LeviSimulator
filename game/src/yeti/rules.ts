@@ -14,9 +14,7 @@ export interface YetiBrain {
   yaw: number;
   tx: number;
   tz: number;
-  /** metres per second right now */
   v: number;
-  /** seconds the player has stood calmly within sight */
   calm: number;
 }
 
@@ -57,7 +55,6 @@ function awayFrom(b: YetiBrain, px: number, pz: number, pick: () => number): voi
   b.tz = b.z + Math.sin(a) * 200;
 }
 
-/** Advance one step. `pick` returns a random 0..1. Returns the story beat that just began, if any. */
 export function stepYeti(b: YetiBrain, dt: number, px: number, pz: number, pspeed: number, pick: () => number, vehicle = false): YetiEvent | null {
   const d = Math.hypot(px - b.x, pz - b.z);
   b.st += dt;
@@ -114,7 +111,6 @@ export function stepYeti(b: YetiBrain, dt: number, px: number, pz: number, pspee
   return null;
 }
 
-/** Wardrobe pieces the Yeti can leave behind, in the order they drop. The first photo always gives the first. */
 export const YETI_LOOT = [
   { id: "yeti_parka", name: "Yeti-fur parka" },
   { id: "yeti_hat", name: "Yeti-fur hat" },
@@ -129,6 +125,5 @@ export function yetiDrop(have: readonly string[], roll: number): (typeof YETI_LO
   return next === YETI_LOOT[0] || roll < YETI_DROP_CHANCE ? next : null;
 }
 
-/** The map circle only goes once the creature is this close and in the picture; farther off it is a speck behind trees. */
 export const FOUND_DIST = 30;
 export const foundIt = (dist: number, onScreen: boolean): boolean => onScreen && dist < FOUND_DIST;

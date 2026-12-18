@@ -247,7 +247,6 @@ export class Meetup {
     return "";
   }
 
-  /** A free spot a few metres from x/z, off the pistes and level with them if possible. out = the venue door's way out. */
   private beamSpot(x: number, z: number, out: [number, number] | null): [number, number] | null {
     return freeSpotNear(this.o.world, x, z, out ? [0, 1.5, 3, 4.5, 6, 8, 10] : [3, 4, 5.5, 7, 9, 12, 15, 19]);
   }

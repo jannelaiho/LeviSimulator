@@ -36,9 +36,7 @@ export interface BribeIn {
   hour: number;
   officer: number;
   knockdowns: number;
-  /** 0..1 */
   roll: number;
-  /** 0..1, picks the usual fine (€40..80) */
   roll2: number;
   forceTired?: boolean;
 }

@@ -230,7 +230,6 @@ export class BusLine {
   private lastClock = -1;
   /** tests only: seconds added to the clock (set the same on every client to keep them together) */
   offset = 0;
-  /** the shared clock (seconds) */
   clock(): number {
     const n = this.o.net;
     return (n && n.client.isOnline ? n.remotes.serverNow() : Date.now()) / 1000 + this.offset;
@@ -663,7 +662,7 @@ export class BusLine {
       if (!q) continue;
       const jw = joinFromWire(q.vcol);
       if (!jw || (jw.kind !== JK.bus && jw.kind !== JK.coach) || Math.hypot(q.x - x, q.z - z) > 9) continue;
-      out.add(r.id % SEATS); // the seat their id picks, which is the one they sat in on their own screen
+      out.add(r.id % SEATS);
     }
     return out;
   }

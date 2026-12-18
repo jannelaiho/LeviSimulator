@@ -70,7 +70,6 @@ export interface Doing {
   meet?: { x: number; z: number; label: string };
 }
 
-/** An invitation the player could send from where they are. */
 export interface SocialPlace {
   act: string;
   x: number;
@@ -175,10 +174,8 @@ html.touch .so-line .k b{pointer-events:auto;min-width:52px;padding:10px 8px 8px
 html.phone .so-line.meet{max-width:470px} /* three keys: end left of the thumb buttons (the line is zoomed to .66 on phones) */
 `;
 
-/** a first B on a meet line asks; a second B within this many seconds beams (and pays) */
 const BEAM_ASK_S = 5;
 
-/** Tunable timings (seconds). Tests shorten them via social.tune(). */
 const T = {
   first: 40,
   gap: 150,
@@ -250,7 +247,6 @@ export class SocialSystem {
     this.places.push(fn);
   }
 
-  /** True while the local player has muted invitations from this player. */
   isMuted(id: number): boolean {
     return (this.muted.get(id) ?? 0) > now();
   }
@@ -317,8 +313,7 @@ export class SocialSystem {
         (q) =>
           (a !== null && a.act === q.act) ||
           (q.interior
-            ? // a cabin room is one key holder's own: being in another room of the same cabin is not being there
-              q.act === "cabin"
+            ? q.act === "cabin"
               ? s.interior?.id === q.interior
               : !!myVenue && q.interior.split(":")[0] === myVenue
             : !s.interior && Math.hypot(q.x - p.x, q.z - p.z) < 12),

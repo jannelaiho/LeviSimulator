@@ -118,7 +118,6 @@ function hold(t: number, seed: number, per: number, salt: number): number {
     b = hash01(s, k, salt) * 2 - 1;
   return a + (b - a) * smooth(((x - k) * per) / 0.8);
 }
-/** now and then (chance `p` per `per` s window) a bump of `dur` s: 0..1..0 */
 function pulse(t: number, seed: number, per: number, salt: number, dur: number, p: number): number {
   const x = t / per + seed * 0.61;
   const k = Math.floor(x);
@@ -580,7 +579,6 @@ export class Sitters {
     const x0 = p.x,
       z0 = p.z;
     slideMove(this.walls, p, (dx / d) * step, (dz / d) * step, 0.3, null, dt);
-    // round other props (benches, bins) on the way, but not in the last metre (the seat's own box); (npcsit2) a
     if (d > 1.2 && !(v && st.td > 1)) {
       V.set(p.x, 0, p.z);
       if (this.world.collide(V, 0.3)) {
@@ -938,7 +936,6 @@ export class Sitters {
       .map((w) => ({ key: w.key, x: w.x + Math.sin(w.yaw) * 0.03, z: w.z + Math.cos(w.yaw) * 0.03, yaw: w.yaw }));
     for (const ch of this.chairs) if (Math.abs(ch.x - c.px) < SCHED_R && Math.abs(ch.z - c.pz) < SCHED_R) look(ch.key, 1, null, ch);
     if (!cands.length) return;
-    // the cap goes to the lowest priority numbers among everything due here now (shown or not): two players at the
     let room = this.cap(c) - this.list.length;
     for (const q of cands) if (q.shown) room++;
     cands.sort((a, b) => a.v.prio - b.v.prio || (a.id < b.id ? -1 : 1));
@@ -986,12 +983,11 @@ export class Sitters {
       az = V.z;
     // late (it should be sitting already) and nobody sees the seat: already seated; otherwise it walks in from out of sight
     const seatedNow = now >= v.start && (this.fillT > 0 || unseen(c, hx, hy + 0.5, hz));
-    // under way, the seat in view: walk in late only if there is a good while left (else wait till nobody looks)
     if (!seatedNow && now > v.start && v.end - now < 30) return false;
     let p: Ped | null = null;
     if (seatedNow) p = this.spawn!(hx, hz, yaw, v);
     else {
-      if (this.spotBudget-- <= 0) return false; // cap the searches per tick; the rest try again next tick
+      if (this.spotBudget-- <= 0) return false;
       const spot = this.hiddenSpot(c, ax, az, yaw, v, now);
       if (!spot) {
         this.sched.noSpot++;
@@ -1081,7 +1077,6 @@ export class Sitters {
       const y = this.world.heightAt(x, z);
       if (Math.abs(y - ay) > 4) continue;
       if (!(this.fillT > 0) && !spawnHidden(c, x, y, z, 380, 15)) continue;
-      // a clear straight walk: no building (every 1.5 m), no prop (a bench, a table) before the last metre
       const len = Math.hypot(ax - x, az - z);
       let ok = true;
       for (let dd = 0.75; dd < len && ok; dd += 1.5) if (this.walls.blocked(ax + ((x - ax) * dd) / len, az + ((z - az) * dd) / len, 0.3) >= 0) ok = false;

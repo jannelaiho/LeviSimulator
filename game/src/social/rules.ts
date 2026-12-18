@@ -7,7 +7,6 @@ export type InviteKind = "drink" | "slopes" | "sauna";
 export type SocialRole = string;
 
 export const MAX_FOLLOWERS = 3;
-/** seconds an outdoor follower walks with you before making an excuse */
 export const FOLLOW_MIN_S = 120;
 export const FOLLOW_MAX_S = 240;
 export const AFTER_VENUE_S = 75;
@@ -52,7 +51,6 @@ export interface InviteCtx {
   intox: number;
   dignity: number;
   stars: number;
-  /** 0..1 per NPC (talks, gifts) */
   rapport: number;
   refusedRecently: boolean;
 }
@@ -83,7 +81,6 @@ export function inviteChance(c: InviteCtx): number {
   return Math.max(0.02, Math.min(0.92, p));
 }
 
-/** Rapport after a gift / a chat (0..1). Chatting alone tops out at 0.3. */
 export function rapportAfter(r: number, what: "talk" | "drink" | "cig" | "drinkTogether"): number {
   if (what === "talk") return r >= 0.3 ? r : Math.min(0.3, r + 0.06);
   return Math.min(1, r + (what === "drink" ? 0.35 : what === "cig" ? 0.2 : 0.1));
@@ -179,7 +176,6 @@ export interface TalkCtx {
   tempC: number | null;
   wxName: string | null;
   next: string | null;
-  /** 0..1 */
   roll: number;
   roll2: number;
 }

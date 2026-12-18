@@ -16,11 +16,8 @@ import { along, approach, FILM, type Kind, rounded, type Spot, Track, watch } fr
 
 /** seconds at the start in which keys do not skip, so the key that picked the ride cannot end it */
 const GRACE_S = 0.6;
-/** metres over which the road's corners are rounded for the film */
 const ROUND_M = 6;
-/** how quickly (per second) the chase camera swings round to the vehicle's heading: it lags through a bend */
 const SWING = 3;
-/** seconds the film's closing lines wait before the first hint is replaced */
 const HINT_S = 3;
 
 const LINES: Record<Kind, string> = {
@@ -35,7 +32,6 @@ interface Run {
   car: THREE.Group;
   t: number;
   dur: number;
-  /** the heading the chase camera looks along */
   yaw: number;
   cut: { x: number; z: number };
   done: () => void;
@@ -88,7 +84,6 @@ export default defineFeature("roadride", {
       car.visible = true;
       const track = tracks[kind];
       const cut = { x: 0, z: 0 };
-      // the roadside camera stands a few metres off the road where the chase camera hands over
       track.at(along(0.55, track.total * 0.97), at);
       cut.x = at.x + Math.cos(at.yaw) * 9;
       cut.z = at.z - Math.sin(at.yaw) * 9;
@@ -120,7 +115,6 @@ export default defineFeature("roadride", {
       i.aim = false;
     });
 
-    // the camera moves before the world reads it (sky dome, culling and chunk builds follow the camera)
     ctx.onFrame("camera", (fr) => {
       const r = run;
       if (!r) return;
@@ -140,7 +134,6 @@ export default defineFeature("roadride", {
       view.z = at.z;
       view.yaw = r.yaw;
       watch(r.kind, u, view, r.cut, eye, look);
-      // the camera's heights are above the ground under it, the look-at's above the vehicle's
       eye.y += world.heightAt(eye.x, eye.z);
       look.y += y;
       ctx.camera.position.set(eye.x, eye.y, eye.z);
@@ -151,7 +144,6 @@ export default defineFeature("roadride", {
 
     ctx.onPromptOverride(() => (run ? (run.t < HINT_S ? (TOUCH ? "Hold to skip" : "Hold any key to skip") : LINES[run.kind]) : null));
 
-    // the airport waits for the film before the hotel welcome
     for (const ride of airport.rides) {
       if (ride.id === "bus" || ride.id === "taxi") ride.land = (s) => play(ride.id as Kind, s);
     }

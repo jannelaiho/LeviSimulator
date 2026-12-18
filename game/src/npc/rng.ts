@@ -1,10 +1,7 @@
-/** Small deterministic helpers (seeded, so NPC behaviour can later be reproduced / synced). */
-
 export class Rng {
   constructor(private s: number) {
     this.s = s >>> 0 || 1;
   }
-  /** Restart the sequence from seed s, without a new object. */
   reset(s: number): void {
     this.s = s >>> 0 || 1;
   }

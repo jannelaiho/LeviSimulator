@@ -12,7 +12,6 @@ declare module "../features/context" {
   }
 }
 
-/** the modes in which a player can meet the creature, as the Yeti feature counts them for its own player */
 const OUT_MODES = new Set(["walk", "ski", "drive"]);
 
 export default defineFeature(
@@ -37,8 +36,8 @@ export default defineFeature(
         if (qid === YETI_QID) share.onMsg(id, op, data, now());
         else prevQ?.(id, nick, op, qid, data);
       };
+      // Bound once so walking the remotes every frame makes no iterator or closure.
       const heir = { id: 0, d: 0 };
-      // bound once: the remotes are walked every frame without making a new iterator or closure
       const nearer = (r: { cur: { x: number; z: number; interior: string; mode: string } | null }, id: number): void => {
         const c = r.cur;
         if (!c || c.interior || !OUT_MODES.has(c.mode)) return;
@@ -50,7 +49,6 @@ export default defineFeature(
       };
       // before the Yeti moves this frame, so a handover happens before an owner walking indoors sends it home
       ctx.onFrame("sky", (f) => {
-        // on while paused too: a player studying the search circle on the map still owns the creature
         if (!f.playing) return;
         const p = f.state.player;
         const b = yeti.brain;

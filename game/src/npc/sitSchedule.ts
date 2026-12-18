@@ -27,7 +27,6 @@ const EDGE = 4;
 export interface WxSample {
   snow: number;
   wind: number;
-  /** weather event (src/weather): "blizzard" | "cold" | "bluebird" | "powder" | null, and how strong (0..1) */
   kind: string | null;
   k: number;
   tempC?: number;
@@ -46,7 +45,6 @@ export interface Visit {
   role: SitRole;
   outfit: SitOutfit;
   drunk: number;
-  /** 0..1: lower = shown first (Low tier shows only the lowest ones: a subset of what High shows) */
   prio: number;
 }
 

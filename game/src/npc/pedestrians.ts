@@ -31,15 +31,12 @@ const WALK_KINDS: RoadKind[] = ["main", "street", "path", "service"];
 const KIND_W: Record<RoadKind, number> = { main: 0.7, street: 1, path: 0.9, service: 0.45, track: 0 };
 const kindWeight = (k: RoadKind) => KIND_W[k];
 const TRAIL = 96;
-/** seconds of camera travel the spawn ring leads by (capped at LEAD_MAX m): a fast car finds people ahead, beyond draw distance */
 const LEAD_S = 6;
 const LEAD_MAX = 160;
 const TRAIL_STEP = 0.35;
 /** m/s: a walker who fell behind their spot on the pavement (a wall, a fight, a spawn) hurries, never sprints */
 const CATCH_UP = 2.2;
-/** m/s: a recruit keeping up with the player's conga may go faster */
 const FOLLOW_UP = 2.8;
-/** m: further than this beyond the pavement edge, a walker's spot waits for them, on the pavement nearest to them */
 const REJOIN = 8;
 
 export interface Ped extends Body, WallMem {
@@ -64,7 +61,6 @@ export interface Ped extends Body, WallMem {
   leader: Ped | null;
   offLat: number;
   offBack: number;
-  /** seconds until a walker far from their spot looks for the nearest pavement again */
   rejoinT?: number;
   trailD: number;
   trail: Float32Array | null;
@@ -110,7 +106,6 @@ const BLACK = C("#121316"),
 export class Pedestrians {
   readonly net: RoadNet;
   private peds: Ped[] = [];
-  /** src/npcshare: another player runs the crowd at (x, z), so no walker of mine spawns or stays there unseen */
   suppress: ((x: number, z: number) => boolean) | null = null;
   private segW: Float32Array;
   private venueCur: (Cursor | null)[];
@@ -708,7 +703,6 @@ export class Pedestrians {
       const k = 1 - Math.exp(-(p.conga ? 8 : 4) * dt);
       let mx = (tx - p.x) * k,
         mz = (tz - p.z) * k;
-      // followers walk up to their place (no snapping)
       const fm = Math.hypot(mx, mz),
         cap = (L === this.pcLead ? FOLLOW_UP : CATCH_UP) * dt;
       if (fm > cap) {
@@ -1070,10 +1064,8 @@ export class Pedestrians {
   private pcList: Ped[] = [];
   private pcLX = NaN;
   private pcLZ = 0;
-  /** trail metres right behind the head taken by player members (NPCs queue after them) */
   pcOffset = 0;
   pcCap = 14;
-  /** 0..1 how keen people are to join right now (set by the glue from venue / hour / crowd) */
   pcMood = 0.5;
   onConga: ((ev: "join" | "leave", b: Body, why: "joined" | "far" | "stop") => void) | null = null;
   private pcTail = { x: 0, z: 0, d: 0, leader: null as unknown };
@@ -1145,7 +1137,6 @@ export class Pedestrians {
     return o;
   }
 
-  /** Point `d` metres back along an NPC conga head's trail (out = [x, z, yaw]); false when the line is gone. */
   congaTrailAt(leader: unknown, d: number, out: number[]): boolean {
     const L = leader as Ped;
     if (!L || !L.active || !L.trail || !this.peds.includes(L)) return false;
@@ -1246,7 +1237,6 @@ export class Pedestrians {
       const s = pick as Stander;
       let f = this.free();
       if (!f) {
-        // the crowd is at its cap: retire a far-away, unseen walker to make room
         for (const q of this.peds)
           if (q.active && !q.conga && !q.guide && !q.leader && !q.fight && !q.friends && Math.hypot(q.x - c.px, q.z - c.pz) > 120 && unseen(c, q.x, q.y, q.z)) {
             this.deactivate(q);
@@ -1469,12 +1459,10 @@ export class Pedestrians {
     p.active = true;
     return p;
   }
-  /** src/npcshare: each walker another player could be shown (not seated, not in a fight, not in the player's conga or tour) */
   shareable(fn: (p: Ped) => void): void {
     for (const p of this.peds) if (p.active && !p.st && !p.stUp && !p.fight && !p.conga && !p.guide && !p.trail) fn(p);
   }
 
-  /** src/npcshare: a walker another player showed me becomes mine, walking on along the pavement where it stands */
   adopt(x: number, z: number, yaw: number, look: Look): Ped | null {
     const c = this.lastCtx;
     const p = this.free();
@@ -1500,7 +1488,6 @@ export class Pedestrians {
     if (!cur) return null;
     {
       this.net.sample(cur, tmp);
-      // walk on the way it was facing
       if (tmp[2] * -Math.sin(yaw) + tmp[3] * -Math.cos(yaw) < 0) {
         const t = this.net.segLen(cur) - cur.t;
         cur.i += cur.dir;
@@ -1515,7 +1502,6 @@ export class Pedestrians {
     return p;
   }
 
-  /** src/npcshare: another player took this walker over; the ones following it walk on by themselves */
   handOff(p: Ped): void {
     for (const q of this.peds)
       if (q.active && q.leader === p) {

@@ -110,10 +110,8 @@ const rnd = (): number => api.force ?? Math.random();
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
 export const api = {
-  /** fixed roll 0..1 for the snatch / threat chance (null = random) */
   force: null as number | null,
   stats: { took: 0, snatched: 0, snatchFailed: 0, threatened: 0, threatFailed: 0, takenBack: 0 },
-  /** the last attempt; d = metres between you and them when it happened */
   last: null as null | { how: string; ok: boolean; chance?: number; heat: number; label: string; d: number },
   victim: null as Body | null,
 };
@@ -153,7 +151,6 @@ interface Grudge {
   t: number;
 }
 
-/** What initSkiRob's hooks share between calls. */
 interface Rob {
   npcs: NpcSystem;
   getState: () => SimState;
@@ -385,7 +382,7 @@ function decorate(
   addHoldVariant<Body>(a, { target, stillThere, label, act, missed }, r.getState);
 }
 
-/** The actions decorated here are registered by other modules, so this waits for the first frame. */
+// The actions decorated here are registered by other modules, so this waits for the first frame.
 function decorateAll(r: Rob): void {
   r.decorated = true;
   const pp = actionById("crime:pickpocket");
@@ -412,7 +409,6 @@ function decorateAll(r: Rob): void {
   if (skisQ) wrapSkisHold(r, skisQ);
 }
 
-/** The fence buys a carried stolen pair before anything else he would take. */
 function wrapFence(fence: ContextAction): void {
   const label0 = fence.label.bind(fence),
     run0 = fence.run.bind(fence);
@@ -442,7 +438,6 @@ function wrapFence(fence: ContextAction): void {
   };
 }
 
-/** Hold Q ditches a carried pair; getters so whoever else sets hold / holdLabel later still gets the fallback. */
 function wrapSkisHold(r: Rob, skisQ: ContextAction): void {
   let hold0 = skisQ.hold,
     holdLabel0 = skisQ.holdLabel;
@@ -470,7 +465,6 @@ function ditch(s: SimState): void {
   toast(s, `You ditch the ${m.label} in the snow. Unattended skis in Lapland… bold.`);
 }
 
-/** The equipment-wheel slot is the touch route for ditching. */
 function registerDitchSlot(r: Rob, wheels: Wheels): void {
   const ditchNow = () => ditch(r.getState());
   wheels.equipExtras.push((s) => {
@@ -528,7 +522,6 @@ function registerPickup(): void {
   });
 }
 
-// per frame: who got knocked down (threats work on them for a while), victims taking their skis back
 function frame(r: Rob, c: Ctx): void {
   r.now = c.time;
   if (!r.decorated) decorateAll(r);
@@ -557,7 +550,6 @@ function frame(r: Rob, c: Ctx): void {
   }
 }
 
-/** A victim who knocks you down while you hold their pair pries it back. */
 function takeBack(r: Rob, s: SimState, b: Body, carried: StolenSkis | null): void {
   let lab: string;
   if (carried) {

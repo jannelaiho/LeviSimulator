@@ -15,7 +15,6 @@ import { xcNet, type XcHit, type XcNet, type XcTrail } from "../sim/xcTrack";
 import { BUDGET } from "../render/budget";
 
 type Kind = "local" | "tourist" | "pappa";
-/** A Body so vehicles, rides and skiers can knock it down (NpcSystem.hittables) and the brawl can fling it. */
 interface Sk extends Body {
   id: number;
   on: boolean;
@@ -37,10 +36,8 @@ interface Sk extends Body {
   an: XcAnim;
   sayT: number;
   passT: number;
-  /** where place() last put it: anything that moved it since (a vehicle's shove, a dodge) carries over onto the trail */
   px: number;
   pz: number;
-  /** knocked over or in a scuffle: off the trail until it can rejoin it */
   hurt: boolean;
 }
 
@@ -55,7 +52,6 @@ const P = { x: 0, z: 0, tx: 0, tz: 0 };
 const POSE = newPose();
 const SUITS = ["#d81b2b", "#1b4fd8", "#f2c200", "#111111", "#0aa36b", "#ff5a1f", "#ffffff"].map((c) => new THREE.Color(c));
 const PLAYER_CLEAR_M = 0.9;
-/** how far from a trail a skier that got up may be and still ski back onto it, instead of waiting to vanish unseen */
 const REJOIN_M = 6;
 const HIT = {} as XcHit;
 const STAND = { tech: 0, phase: 0, lean: 0, slopePitch: 0, speed: 0, time: 0, seed: 0.5, sink: 0, tired: 1 };
@@ -229,7 +225,6 @@ export class XcSkiers {
     sk.hurt = false;
   }
 
-  /** Once the brawl lets go of a knocked-over skier: back onto the nearest trail, or stand until unseen and vanish. */
   private rejoin(sk: Sk, c: Ctx): void {
     const h = this.net.at(sk.x, sk.z, HIT, REJOIN_M);
     if (!h) {
@@ -429,7 +424,6 @@ export class XcSkiers {
     c.batch.add(sk.x, sk.y, sk.z, sk.yaw, POSE, sk.look, lod);
   }
 
-  /** Skiers a vehicle, a ride or a fast skier can knock over (Pappa's race position is scripted, so not him). */
   moving(out: Body[]): void {
     for (const sk of this.list) if (sk.on && !sk.fight && !sk.hurt) out.push(sk);
   }

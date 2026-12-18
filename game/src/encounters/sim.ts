@@ -15,13 +15,11 @@ export type EncounterCommand = { a: "answer"; kind: EncounterKind; yes: boolean 
 export interface EncounterState {
   seq: number;
   line: string;
-  /** answers given (yes or no), for the record */
   n: number;
 }
 
 export const COIN_BET = 5;
 export const FLASK_INTOX = 6;
-/** above this intox the player points the wrong way and shoots wobbly photos */
 export const TIPSY = 45;
 
 const PHOTO = [

@@ -41,7 +41,6 @@ export function isSmoker(b: Body): boolean {
 }
 
 interface Sess {
-  /** seconds into the current session, session length, seconds between drags */
   u: number;
   D: number;
   I: number;
@@ -88,7 +87,6 @@ export function smokingPose(b: Body, t: number): number {
 }
 
 export const smokeClock = { t: 0 };
-/** visible cigarettes this frame / the cap (per quality tier: SmokeFx sets it) */
 export const smokeBudget = { cap: 8, used: 0 };
 const ss = (k: number) => k * k * (3 - 2 * k);
 
@@ -230,7 +228,6 @@ export class SmokeFx {
     this.puffs.push(q);
   }
 
-  /** once per frame after the crowds were drawn: tips, puffs; resets the per-frame budget. night 0..1 */
   update(dt: number, night: number, tier: "low" | "medium" | "high", paused: boolean): void {
     smokeBudget.cap = CAP[tier] ?? 8;
     smokeBudget.used = 0;

@@ -241,7 +241,6 @@ export class Walls {
 }
 
 const cache = new WeakMap<object, Walls>();
-/** The shared Walls of a world (built on first use, ~700 footprints: a couple of ms). */
 export function wallsOf(world: WallWorld): Walls {
   let w = cache.get(world);
   if (!w) {
@@ -261,7 +260,6 @@ export function keepOut(world: World, x: number, z: number, r = 0.35): boolean {
 }
 
 export interface WallMem {
-  /** seconds of wall-following left */
   wallT?: number;
   wallS?: number;
   wallNx?: number;

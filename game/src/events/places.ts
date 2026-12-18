@@ -33,7 +33,6 @@ export interface Places {
   bus: { path: Path; stop: number; wid: number[] };
   hotels: Pt[];
   santa: Pt;
-  /** the village spawn, where the Kittilä airport hall opens */
   airport: Pt;
   sculptures: Pt[];
   kicker: { path: Path; name: string; s: number; lip: Pt; dir: Pt; start: Pt; table: Pt; land: Pt };

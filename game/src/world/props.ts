@@ -749,6 +749,51 @@ interface KnockRec extends Knockable {
   lamp: number;
 }
 
+interface LiftFrame {
+  lift: LiftData;
+  bx: number;
+  bz: number;
+  dx: number;
+  dz: number;
+  sx: number;
+  sz: number;
+  yawDown: number;
+  big: boolean;
+  halfL: number;
+  halfW: number;
+  lanes: number;
+  laneW: number;
+  depth: number;
+  q0: number;
+}
+
+function liftFrame(lift: LiftData): LiftFrame {
+  const [bx, bz] = lift.points[0];
+  const [cx, cz] = lift.points[1];
+  const l = Math.hypot(cx - bx, cz - bz) || 1;
+  const dx = (cx - bx) / l,
+    dz = (cz - bz) / l;
+  const big = lift.type === "gondola" || lift.type === "chair_lift";
+  const halfL = lift.type === "gondola" ? 11 : big ? 7 : 2;
+  return {
+    lift,
+    bx,
+    bz,
+    dx,
+    dz,
+    sx: -dz,
+    sz: dx,
+    yawDown: Math.atan2(-dx, -dz),
+    big,
+    halfL,
+    halfW: big ? (lift.type === "gondola" ? 6.2 : 6) : 2.5,
+    lanes: big ? 4 : 2,
+    laneW: 1.5,
+    depth: big ? 12 : 7,
+    q0: halfL + 1.5,
+  };
+}
+
 export class Props {
   readonly group = new ParkingGroup();
   readonly counts: PropStats = {};
@@ -1642,172 +1687,192 @@ export class Props {
     const boothDone: [number, number][] = [];
     for (const lift of this.f.lifts) {
       if (lift.points.length < 2) continue;
-      const [bx, bz] = lift.points[0];
-      const [cx, cz] = lift.points[1];
-      const l = Math.hypot(cx - bx, cz - bz) || 1;
-      const dx = (cx - bx) / l,
-        dz = (cz - bz) / l;
-      const sx = -dz,
-        sz = dx;
-      const yawDown = Math.atan2(-dx, -dz);
       if (lift.type === "magic_carpet") {
         this.placeSkiSchool(lift);
         continue;
       }
-      const big = lift.type === "gondola" || lift.type === "chair_lift";
-      const halfL = lift.type === "gondola" ? 11 : big ? 7 : 2;
-      const halfW = big ? (lift.type === "gondola" ? 6.2 : 6) : 2.5;
-      const lanes = big ? 4 : 2;
-      const laneW = 1.5,
-        depth = big ? 12 : 7;
-      const q0 = halfL + 1.5;
-      const ropeCol = lift.type === "gondola" ? C("#c0392b") : C("#1f5fd1");
-      for (let k = 0; k <= lanes; k++) {
-        const off = (k - lanes / 2) * laneW;
-        let prev: THREE.Vector3 | null = null;
-        for (let s = 0; s <= depth; s += 2.5) {
-          if (k > 0 && k < lanes && ((k % 2 === 0 && s === 0) || (k % 2 === 1 && s >= depth - 0.1))) {
-            prev = null;
-            continue;
-          }
-          const px = bx - dx * (q0 + s) + sx * off,
-            pz = bz - dz * (q0 + s) + sz * off;
-          if (this.q.nearBuilding(px, pz, 0.5) || this.q.isOnRoad(px, pz)) {
-            prev = null;
-            continue;
-          }
-          const py = this.y(px, pz);
-          this.put(P.stanchion, px, pz, 0);
-          addThinPole(px, pz, 0.05, "stanchion");
-          const top = new THREE.Vector3(px, py + 0.92, pz);
-          if (prev) this.solid.at(px, pz).add(new Proto([{ geo: rod(prev, top, 0.02, 4), color: ropeCol }]), this.m.identity());
-          prev = top;
-          this.count("queueStanchions");
-        }
-      }
-      this.occ.add(bx - dx * (q0 + depth / 2), bz - dz * (q0 + depth / 2), depth / 2 + 1.5);
-      const mx = bx - dx * (q0 + depth + 3) + sx * (halfW + 4),
-        mz = bz - dz * (q0 + depth + 3) + sz * (halfW + 4);
-      if (this.free(mx, mz, 2.0, 0.5, true)) {
-        this.put(P.trailMap, mx, mz, yawDown, { builder: this.far });
-        this.slopeMapBoard(mx + Math.sin(yawDown) * 0.03, mz + Math.cos(yawDown) * 0.03, this.y(mx, mz) + 1.75, yawDown, mx, mz);
-        this.q.addBox(mx, mz, 1.75, 0.25, yawDown);
-        this.occ.add(mx, mz, 2.2);
-        this.count("trailMaps");
-      }
+      const fr = liftFrame(lift);
+      this.placeQueueStanchions(fr);
+      this.occ.add(fr.bx - fr.dx * (fr.q0 + fr.depth / 2), fr.bz - fr.dz * (fr.q0 + fr.depth / 2), fr.depth / 2 + 1.5);
+      this.placeLiftTrailMap(fr);
       const served = servedPistes(lift, this.f.pistes);
-      served.forEach(({ p }, k) => {
-        const px = bx - dx * (q0 + 2 + k * 3) - sx * (halfW + 2.5),
-          pz = bz - dz * (q0 + 2 + k * 3) - sz * (halfW + 2.5);
-        if (!this.free(px, pz, 0.4, 0.3, true)) return;
-        this.kBegin(px, pz);
-        this.put(P.pole(2.4), px, pz, 0);
-        this.signQuad(labelKey.piste(pisteRef(p), pisteColor(p)), 0.55, 0.55, px, pz, this.y(px, pz) + 2.15, yawDown);
-        this.kEnd("sign", 0.25);
-        this.occ.add(px, pz, 0.5);
-        this.count("pisteSigns");
-      });
-      const lt = liftText(lift);
-      if (lt) {
-        const px = bx - dx * (q0 + depth + 3) - sx * (halfW + 4),
-          pz = bz - dz * (q0 + depth + 3) - sz * (halfW + 4);
-        if (this.free(px, pz, 0.5, 0.4, true)) {
-          this.kBegin(px, pz);
-          this.put(P.pole(2.9), px, pz, 0);
-          this.signQuad(labelKey.lift(lt), 1.7, 0.35, px, pz, this.y(px, pz) + 2.6, yawDown);
-          this.kEnd("sign", 0.25);
-          this.occ.add(px, pz, 0.6);
-          this.count("liftSigns");
-        }
-      }
+      this.placeLiftPisteSigns(fr, served);
+      this.placeLiftSign(fr);
       if (served.length) this.placeTopPisteSigns(lift, served);
-      for (const [k, col] of (["green", "blue", "red"] as const).entries()) {
-        if (served.length) break;
-        if (!big && k > 0) break;
-        const px = bx - dx * (q0 + 2 + k * 3) - sx * (halfW + 2.5),
-          pz = bz - dz * (q0 + 2 + k * 3) - sz * (halfW + 2.5);
-        if (!this.free(px, pz, 0.4, 0.3, true)) continue;
+      else this.placeDefaultPisteSigns(fr);
+      this.placeLiftFlags(fr, r);
+      this.placeTicketBooth(fr, r, boothDone);
+      if (fr.big) this.placeSlowBanners(lift);
+    }
+  }
+
+  private placeQueueStanchions(fr: LiftFrame): void {
+    const { bx, bz, dx, dz, sx, sz, lanes, laneW, depth, q0 } = fr;
+    const ropeCol = fr.lift.type === "gondola" ? C("#c0392b") : C("#1f5fd1");
+    for (let k = 0; k <= lanes; k++) {
+      const off = (k - lanes / 2) * laneW;
+      let prev: THREE.Vector3 | null = null;
+      for (let s = 0; s <= depth; s += 2.5) {
+        if (k > 0 && k < lanes && ((k % 2 === 0 && s === 0) || (k % 2 === 1 && s >= depth - 0.1))) {
+          prev = null;
+          continue;
+        }
+        const px = bx - dx * (q0 + s) + sx * off,
+          pz = bz - dz * (q0 + s) + sz * off;
+        if (this.q.nearBuilding(px, pz, 0.5) || this.q.isOnRoad(px, pz)) {
+          prev = null;
+          continue;
+        }
+        const py = this.y(px, pz);
+        this.put(P.stanchion, px, pz, 0);
+        addThinPole(px, pz, 0.05, "stanchion");
+        const top = new THREE.Vector3(px, py + 0.92, pz);
+        if (prev) this.solid.at(px, pz).add(new Proto([{ geo: rod(prev, top, 0.02, 4), color: ropeCol }]), this.m.identity());
+        prev = top;
+        this.count("queueStanchions");
+      }
+    }
+  }
+
+  private placeLiftTrailMap(fr: LiftFrame): void {
+    const { bx, bz, dx, dz, sx, sz, yawDown, halfW, depth, q0 } = fr;
+    const mx = bx - dx * (q0 + depth + 3) + sx * (halfW + 4),
+      mz = bz - dz * (q0 + depth + 3) + sz * (halfW + 4);
+    if (this.free(mx, mz, 2.0, 0.5, true)) {
+      this.put(P.trailMap, mx, mz, yawDown, { builder: this.far });
+      this.slopeMapBoard(mx + Math.sin(yawDown) * 0.03, mz + Math.cos(yawDown) * 0.03, this.y(mx, mz) + 1.75, yawDown, mx, mz);
+      this.q.addBox(mx, mz, 1.75, 0.25, yawDown);
+      this.occ.add(mx, mz, 2.2);
+      this.count("trailMaps");
+    }
+  }
+
+  private placeLiftPisteSigns(fr: LiftFrame, served: ReturnType<typeof servedPistes>): void {
+    const { bx, bz, dx, dz, sx, sz, yawDown, halfW, q0 } = fr;
+    served.forEach(({ p }, k) => {
+      const px = bx - dx * (q0 + 2 + k * 3) - sx * (halfW + 2.5),
+        pz = bz - dz * (q0 + 2 + k * 3) - sz * (halfW + 2.5);
+      if (!this.free(px, pz, 0.4, 0.3, true)) return;
+      this.kBegin(px, pz);
+      this.put(P.pole(2.4), px, pz, 0);
+      this.signQuad(labelKey.piste(pisteRef(p), pisteColor(p)), 0.55, 0.55, px, pz, this.y(px, pz) + 2.15, yawDown);
+      this.kEnd("sign", 0.25);
+      this.occ.add(px, pz, 0.5);
+      this.count("pisteSigns");
+    });
+  }
+
+  private placeLiftSign(fr: LiftFrame): void {
+    const { bx, bz, dx, dz, sx, sz, yawDown, halfW, depth, q0 } = fr;
+    const lt = liftText(fr.lift);
+    if (lt) {
+      const px = bx - dx * (q0 + depth + 3) - sx * (halfW + 4),
+        pz = bz - dz * (q0 + depth + 3) - sz * (halfW + 4);
+      if (this.free(px, pz, 0.5, 0.4, true)) {
         this.kBegin(px, pz);
-        this.put(P.pole(2.4), px, pz, 0);
-        this.signQuad("piste_" + col, 0.55, 0.55, px, pz, this.y(px, pz) + 2.15, yawDown);
+        this.put(P.pole(2.9), px, pz, 0);
+        this.signQuad(labelKey.lift(lt), 1.7, 0.35, px, pz, this.y(px, pz) + 2.6, yawDown);
         this.kEnd("sign", 0.25);
-        this.occ.add(px, pz, 0.5);
-        this.count("pisteSigns");
+        this.occ.add(px, pz, 0.6);
+        this.count("liftSigns");
       }
-      if (big) {
-        const flags = ["flag_fi", "flag_levi", "flag_lapland", "flag_cup", "flag_levi", "flag_fi"];
-        for (let i = 0; i < flags.length; i++) {
-          const along = -halfL + 2 + i * ((2 * halfL - 4) / (flags.length - 1)) - halfL - 6;
-          const px = bx + dx * along + sx * (halfW + 2.2),
-            pz = bz + dz * along + sz * (halfW + 2.2);
-          if (!this.free(px, pz, 0.3, 0.3, true)) continue;
-          const py = this.y(px, pz);
-          this.put(P.pole(8, 0.05, C("#e9ecef")), px, pz, 0, { builder: this.far });
-          thinPoles.push(px, pz, 0.06);
-          const yaw = Math.atan2(sx, sz) + Math.PI / 2 + (r() - 0.5) * 0.4;
-          this.flagCloth(flags[i], 1.8, 1.2, px, pz, py + 7.2, yaw);
-          this.occ.add(px, pz, 0.4);
-          this.count("flags");
+    }
+  }
+
+  private placeDefaultPisteSigns(fr: LiftFrame): void {
+    const { bx, bz, dx, dz, sx, sz, yawDown, big, halfW, q0 } = fr;
+    for (const [k, col] of (["green", "blue", "red"] as const).entries()) {
+      if (!big && k > 0) break;
+      const px = bx - dx * (q0 + 2 + k * 3) - sx * (halfW + 2.5),
+        pz = bz - dz * (q0 + 2 + k * 3) - sz * (halfW + 2.5);
+      if (!this.free(px, pz, 0.4, 0.3, true)) continue;
+      this.kBegin(px, pz);
+      this.put(P.pole(2.4), px, pz, 0);
+      this.signQuad("piste_" + col, 0.55, 0.55, px, pz, this.y(px, pz) + 2.15, yawDown);
+      this.kEnd("sign", 0.25);
+      this.occ.add(px, pz, 0.5);
+      this.count("pisteSigns");
+    }
+  }
+
+  private placeLiftFlags(fr: LiftFrame, r: () => number): void {
+    const { bx, bz, dx, dz, sx, sz, big, halfL, halfW } = fr;
+    if (big) {
+      const flags = ["flag_fi", "flag_levi", "flag_lapland", "flag_cup", "flag_levi", "flag_fi"];
+      for (let i = 0; i < flags.length; i++) {
+        const along = -halfL + 2 + i * ((2 * halfL - 4) / (flags.length - 1)) - halfL - 6;
+        const px = bx + dx * along + sx * (halfW + 2.2),
+          pz = bz + dz * along + sz * (halfW + 2.2);
+        if (!this.free(px, pz, 0.3, 0.3, true)) continue;
+        const py = this.y(px, pz);
+        this.put(P.pole(8, 0.05, C("#e9ecef")), px, pz, 0, { builder: this.far });
+        thinPoles.push(px, pz, 0.06);
+        const yaw = Math.atan2(sx, sz) + Math.PI / 2 + (r() - 0.5) * 0.4;
+        this.flagCloth(flags[i], 1.8, 1.2, px, pz, py + 7.2, yaw);
+        this.occ.add(px, pz, 0.4);
+        this.count("flags");
+      }
+    }
+  }
+
+  private placeTicketBooth(fr: LiftFrame, r: () => number, boothDone: [number, number][]): void {
+    const { bx, bz, dx, dz, sx, sz, yawDown, big, halfW, depth, q0 } = fr;
+    if (big && !boothDone.some(([x, z]) => Math.hypot(x - bx, z - bz) < 120)) {
+      for (const sgn of [-1, 1]) {
+        const px = bx - dx * (q0 + depth + 5) + sx * sgn * (halfW + 9),
+          pz = bz - dz * (q0 + depth + 5) + sz * sgn * (halfW + 9);
+        if (!this.free(px, pz, 2.2, 1.0, true)) continue;
+        const py = this.y(px, pz);
+        this.put(P.booth, px, pz, yawDown, { builder: this.far });
+        this.glowB.at(px, pz).add(new Proto([{ geo: box(1.6, 0.8, 0.05, 0, 1.55, 1.12), color: C("#ffcf88") }]), place(px, py, pz, yawDown, 1, 1, 1, this.m));
+        this.signQuad("tickets", 2.2, 0.55, px + Math.sin(yawDown) * 1.12, pz + Math.cos(yawDown) * 1.12, py + 2.15, yawDown, false);
+        this.q.addBox(px, pz, 1.35, 1.15, yawDown, 2.7);
+        this.keep.counter(px, pz, yawDown, 1.15, 1.6);
+        const fx = Math.sin(yawDown),
+          fz = Math.cos(yawDown);
+        interactionSpots.add(
+          makeSpot({
+            kind: "booth",
+            ref: fr.lift.id,
+            name: fr.lift.name,
+            room: "",
+            x: px + fx * 1.1,
+            z: pz + fz * 1.1,
+            y: py,
+            nx: fx,
+            nz: fz,
+            half: BOOTH_HALF_M,
+            depth: COUNTER_REACH_M,
+            back: COUNTER_LEAN_M,
+            aim: ANY_FACING,
+          }),
+        );
+        this.glow.add(px + Math.sin(yawDown) * 2, pz + Math.cos(yawDown) * 2, 5, 0.45);
+        this.lights.push({
+          x: px + Math.sin(yawDown) * 2,
+          y: py + 2,
+          z: pz + Math.cos(yawDown) * 2,
+          color: new THREE.Color("#ffd29a"),
+          intensity: 40,
+          distance: 12,
+        });
+        this.occ.add(px, pz, 2.6);
+        this.avoid.push(px, pz, 4);
+        boothDone.push([bx, bz]);
+        this.count("ticketBooths");
+        const rx = px + sx * sgn * 4.5,
+          rz = pz + sz * sgn * 4.5;
+        if (this.free(rx, rz, 1.7, 0.5, true)) {
+          this.kBegin(rx, rz);
+          this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], rx, rz, yawDown);
+          this.takeRack();
+          this.q.addBox(rx, rz, 1.6, 0.35, yawDown, 1.25);
+          this.kEnd("rack", 0.4, yawDown, 1.5);
+          this.occ.add(rx, rz, 1.8);
+          this.count("skiRacks");
         }
+        break;
       }
-      if (big && !boothDone.some(([x, z]) => Math.hypot(x - bx, z - bz) < 120)) {
-        for (const sgn of [-1, 1]) {
-          const px = bx - dx * (q0 + depth + 5) + sx * sgn * (halfW + 9),
-            pz = bz - dz * (q0 + depth + 5) + sz * sgn * (halfW + 9);
-          if (!this.free(px, pz, 2.2, 1.0, true)) continue;
-          const py = this.y(px, pz);
-          this.put(P.booth, px, pz, yawDown, { builder: this.far });
-          this.glowB.at(px, pz).add(new Proto([{ geo: box(1.6, 0.8, 0.05, 0, 1.55, 1.12), color: C("#ffcf88") }]), place(px, py, pz, yawDown, 1, 1, 1, this.m));
-          this.signQuad("tickets", 2.2, 0.55, px + Math.sin(yawDown) * 1.12, pz + Math.cos(yawDown) * 1.12, py + 2.15, yawDown, false);
-          this.q.addBox(px, pz, 1.35, 1.15, yawDown, 2.7);
-          this.keep.counter(px, pz, yawDown, 1.15, 1.6);
-          const fx = Math.sin(yawDown),
-            fz = Math.cos(yawDown);
-          interactionSpots.add(
-            makeSpot({
-              kind: "booth",
-              ref: lift.id,
-              name: lift.name,
-              room: "",
-              x: px + fx * 1.1,
-              z: pz + fz * 1.1,
-              y: py,
-              nx: fx,
-              nz: fz,
-              half: BOOTH_HALF_M,
-              depth: COUNTER_REACH_M,
-              back: COUNTER_LEAN_M,
-              aim: ANY_FACING,
-            }),
-          );
-          this.glow.add(px + Math.sin(yawDown) * 2, pz + Math.cos(yawDown) * 2, 5, 0.45);
-          this.lights.push({
-            x: px + Math.sin(yawDown) * 2,
-            y: py + 2,
-            z: pz + Math.cos(yawDown) * 2,
-            color: new THREE.Color("#ffd29a"),
-            intensity: 40,
-            distance: 12,
-          });
-          this.occ.add(px, pz, 2.6);
-          this.avoid.push(px, pz, 4);
-          boothDone.push([bx, bz]);
-          this.count("ticketBooths");
-          const rx = px + sx * sgn * 4.5,
-            rz = pz + sz * sgn * 4.5;
-          if (this.free(rx, rz, 1.7, 0.5, true)) {
-            this.kBegin(rx, rz);
-            this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], rx, rz, yawDown);
-            this.takeRack();
-            this.q.addBox(rx, rz, 1.6, 0.35, yawDown, 1.25);
-            this.kEnd("rack", 0.4, yawDown, 1.5);
-            this.occ.add(rx, rz, 1.8);
-            this.count("skiRacks");
-          }
-          break;
-        }
-      }
-      if (big) this.placeSlowBanners(lift);
     }
   }
 

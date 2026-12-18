@@ -26,7 +26,7 @@
     "unused": "node tools/unused-report.mjs",
     "lint": "biome lint .",
     "format": "biome format --write .",
-    "check": "biome ci .",
+    "check": "biome ci --error-on-warnings . ../tools",
     "release": "sh ../tools/release.sh",
     "webcam-stills": "node tools/webcam-stills.mjs"
   },

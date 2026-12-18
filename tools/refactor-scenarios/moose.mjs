@@ -10,7 +10,25 @@ export default (M, seed, THREE) => {
     const ph = t / 40;
     const px = 40 * Math.cos(ph * 0.3) * (1 + Math.sin(ph * 0.05));
     const pz = 40 * Math.sin(ph * 0.4);
-    const c = { world, rng: h.rng, batch: null, time: 0, dt: 0.05, hour: 12, px, py: 0, pz, pyaw: 0, pmode: t % 900 > 700 ? "drive" : "foot", cam, frustum, bodies: [], obstacles: [], budget: 1, say() {} };
+    const c = {
+      world,
+      rng: h.rng,
+      batch: null,
+      time: 0,
+      dt: 0.05,
+      hour: 12,
+      px,
+      py: 0,
+      pz,
+      pyaw: 0,
+      pmode: t % 900 > 700 ? "drive" : "foot",
+      cam,
+      frustum,
+      bodies: [],
+      obstacles: [],
+      budget: 1,
+      say() {},
+    };
     h.sense = undefined;
     h.update(c, { vx: Math.cos(ph), vz: 3 * Math.sin(ph * 2), vehicle: null, down: t % 1300 > 1200 });
     const m = h.list[0];

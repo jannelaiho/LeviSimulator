@@ -31,9 +31,40 @@ export default (M, seed, THREE) => {
       gen: Math.floor(t / 400),
       pts: [px + 8, pz, 1, -1, px - 9, pz + 3, 2, -1],
     });
-    const c = { world, rng: p.rng, batch: null, time: t * 0.05, dt: 0.05, hour: 12, px, py: 0, pz, pyaw: 0, pmode: mode, cam, frustum, bodies: [], obstacles: [], budget: 1, say: (s) => log.push(`say,${s}`) };
+    const c = {
+      world,
+      rng: p.rng,
+      batch: null,
+      time: t * 0.05,
+      dt: 0.05,
+      hour: 12,
+      px,
+      py: 0,
+      pz,
+      pyaw: 0,
+      pmode: mode,
+      cam,
+      frustum,
+      bodies: [],
+      obstacles: [],
+      budget: 1,
+      say: (s) => log.push(`say,${s}`),
+    };
     p.update(c);
-    for (const v of p.vans) for (const o of v.officers) log.push([o.mode, o.x.toFixed(3), o.z.toFixed(3), o.yaw.toFixed(3), o.spd.toFixed(3), (o.grabT ?? -1).toFixed(2), (o.windT ?? -1).toFixed(2), (o.touchT ?? 0).toFixed(2)].join(","));
+    for (const v of p.vans)
+      for (const o of v.officers)
+        log.push(
+          [
+            o.mode,
+            o.x.toFixed(3),
+            o.z.toFixed(3),
+            o.yaw.toFixed(3),
+            o.spd.toFixed(3),
+            (o.grabT ?? -1).toFixed(2),
+            (o.windT ?? -1).toFixed(2),
+            (o.touchT ?? 0).toFixed(2),
+          ].join(","),
+        );
     log.push(`caught,${p.caughtCd?.toFixed?.(2)}`);
   }
   return log;

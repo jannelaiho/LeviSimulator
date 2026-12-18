@@ -30,7 +30,15 @@ const oldFile = join(dirname(newFile), `${basename(newFile, ".ts")}.__old.ts`);
 const tmp = mkdtempSync(join(game, "node_modules/.refactor-diff-"));
 writeFileSync(oldFile, oldSrc);
 const load = async (file, name) => {
-  const out = await build({ entryPoints: [file], bundle: true, format: "esm", platform: "node", write: false, logLevel: "silent", external: ["three", "three/*"] });
+  const out = await build({
+    entryPoints: [file],
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    write: false,
+    logLevel: "silent",
+    external: ["three", "three/*"],
+  });
   const f = join(tmp, `${name}.mjs`);
   writeFileSync(f, out.outputFiles[0].text);
   return import(pathToFileURL(f));

@@ -6,8 +6,8 @@
 #   tools/sync-board.sh pr N      sync the issues pull request N closes
 #   tools/sync-board.sh sweep     sync every open issue and every issue on the board
 #
-# Rules: closed -> Done; open with an open pull request that closes it -> In Review; open and assigned ->
-# In Progress; otherwise Todo. The board follows the issue both ways (a closed unmerged pull request sends it back).
+# Rules: closed -> Done; open with a ready pull request that closes it -> In Review; open with a draft pull request
+# that closes it, or assigned -> In Progress; otherwise Todo. The board follows the issue both ways (a closed unmerged pull request sends it back).
 set -euo pipefail
 
 # The repository comes from the workflow (REPO), else the checkout's remote; the board belongs to the repository's
@@ -30,18 +30,20 @@ for s in Todo "In Progress" "In Review" Done; do
   [ -n "$(opt "$s")" ] || { echo "::error::The project has no $s status."; exit 1; }
 done
 
-# Numbers of open issues that an open pull request closes.
-reviewing=$(gh api graphql --paginate -f o="$repo_owner" -f r="$repo_name" -f query='
+# Numbers of open issues that an open pull request closes, ready ones first and draft ones second.
+open_prs=$(gh api graphql --paginate -f o="$repo_owner" -f r="$repo_name" -f query='
   query($o:String!,$r:String!,$endCursor:String){repository(owner:$o,name:$r){pullRequests(states:OPEN,first:50,after:$endCursor){
     pageInfo{hasNextPage endCursor} nodes{isDraft closingIssuesReferences(first:20){nodes{number repository{nameWithOwner}}}}}}}' |
-  jq -r --arg r "$repo" '.data.repository.pullRequests.nodes[]|select(.isDraft|not)|.closingIssuesReferences.nodes[]|select(.repository.nameWithOwner==$r)|.number' | sort -u)
+  jq -c --arg r "$repo" '.data.repository.pullRequests.nodes[]|{d:.isDraft,n:[.closingIssuesReferences.nodes[]|select(.repository.nameWithOwner==$r)|.number]}')
+reviewing=$(jq -r 'select(.d|not)|.n[]' <<<"$open_prs" | sort -u)
+drafting=$(jq -r 'select(.d)|.n[]' <<<"$open_prs" | sort -u)
 
 # apply NUMBER NODE_ID STATE ASSIGNEES ITEM_ID CURRENT_STATUS
 apply() {
   local num=$1 node=$2 state=$3 assignees=$4 item=$5 current=$6 want
   if [ "$state" = CLOSED ]; then want=Done
   elif grep -qx "$num" <<<"$reviewing"; then want="In Review"
-  elif [ "$assignees" -gt 0 ]; then want="In Progress"
+  elif grep -qx "$num" <<<"$drafting" || [ "$assignees" -gt 0 ]; then want="In Progress"
   else want=Todo; fi
 
   if [ -z "$item" ]; then

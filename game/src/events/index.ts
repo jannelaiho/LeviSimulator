@@ -124,6 +124,7 @@ const ALERTS: Partial<Record<HappeningKind, { title: string; text: string; at: b
   husky: { title: "Runaway husky team", text: "A sled team has slipped its stake on the main road", at: true },
   luggage: { title: "Your bag has turned up", text: "Kittilä airport called: the lost-luggage desk has it", at: true, only: bagMissing },
   lost: { title: "Lost tourist", text: "Somebody on the main road cannot find their hotel", at: true },
+  stranded: { title: "Broken-down snowmobile", text: "A guide is stuck beside the main road and needs a spare part", at: true },
   flight: { title: "Tourist about to miss a flight", text: "Somebody at the bus stop needs a lift to the airport, fast", at: true },
 };
 const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"];

@@ -33,7 +33,8 @@ export type HappeningKind =
   | "impostor"
   | "luggage"
   | "flight"
-  | "lost";
+  | "lost"
+  | "stranded";
 
 export interface Happening {
   id: string;
@@ -88,6 +89,7 @@ const KINDS: HappeningKind[] = [
   "luggage",
   "flight",
   "lost",
+  "stranded",
 ];
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
@@ -381,6 +383,22 @@ export function dayPlan(day: number, P: Places): Happening[] {
       P.bus.path.at(P.bus.stop + (r(day, "lost", 3) - 0.5) * 2 * HERD_REACH) as Pt,
       l0,
       l0 + 3,
+      0,
+      true,
+    );
+  }
+  if (day >= 2 && r(day, "stranded") < 0.25) {
+    const g0 = 10 + Math.floor(r(day, "stranded", 1) * 16) * 0.5;
+    const q = P.bus.path.at(P.bus.stop + (r(day, "stranded", 3) - 0.5) * 2 * HERD_REACH);
+    add(
+      "stranded",
+      "🛵",
+      "Broken-down snowmobile",
+      "beside the village main road",
+      "a guide needs a spark plug from the shop (E)",
+      [q[0] - q[3] * 7, q[1] + q[2] * 7],
+      g0,
+      g0 + 3,
       0,
       true,
     );

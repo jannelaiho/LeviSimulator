@@ -411,6 +411,30 @@ const where = (l) =>
   ok(lugOff === 0, "the bag call points at the airport door");
   ok(flightOff === 0, "the tourist waits at the bus stop");
 
+  let lostN = 0,
+    strandedN = 0,
+    errandBad = 0,
+    lostOnFlightDay = 0;
+  for (let day = 1; day <= 60; day++) {
+    const plan = M.dayPlan(day, places);
+    for (const h of plan) {
+      if (h.kind !== "lost" && h.kind !== "stranded") continue;
+      if (!h.surprise || h.announce >= 0) errandBad++;
+      if (h.kind === "lost") {
+        lostN++;
+        if (plan.some((q) => q.kind === "flight")) lostOnFlightDay++;
+      } else {
+        strandedN++;
+        if (Math.hypot(h.x - places.bus.path.at(places.bus.stop)[0], h.z - places.bus.path.at(places.bus.stop)[1]) > 60) errandBad++;
+      }
+    }
+  }
+  ok(
+    lostN > 0 && strandedN > 0 && errandBad === 0,
+    `the lost tourist and the stranded guide turn up on some days, unannounced and near the bus stop (${lostN}, ${strandedN})`,
+  );
+  ok(lostOnFlightDay === 0, "the lost tourist never shares a day with the flight tourist");
+
   let cuts = 0,
     cutBad = 0,
     wallets = 0,

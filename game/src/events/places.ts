@@ -28,6 +28,7 @@ export interface Places {
   readonly barWalk: BarWalk;
   bus: { path: Path; stop: number; wid: number[] };
   hotels: Pt[];
+  shops: Pt[];
   santa: Pt;
   airport: Pt;
   sculptures: Pt[];
@@ -183,6 +184,10 @@ export function buildPlaces(w: World): Places {
     }
   }
   const hotels = f.venues.filter((v) => v.kind === "hotel" && Math.hypot(v.door[0] - village.x, v.door[1] - village.z) < 500).map((v) => outside(v, 1.5));
+
+  const shops = f.venues
+    .filter((v) => (v.kind === "shop" || v.kind === "rental") && Math.hypot(v.door[0] - village.x, v.door[1] - village.z) < 500)
+    .map((v) => outside(v, 1.5));
 
   const ring = (r0: number, count: number, spacing: number, ok?: (x: number, z: number) => boolean): Pt[] => {
     const out: Pt[] = [];
@@ -352,6 +357,7 @@ export function buildPlaces(w: World): Places {
     },
     bus: { path: bus, stop, wid: drive.wid },
     hotels: hotels.length ? hotels : [[village.x, village.z]],
+    shops: shops.length ? shops : [[village.x, village.z]],
     santa,
     airport: [village.x, village.z],
     sculptures,

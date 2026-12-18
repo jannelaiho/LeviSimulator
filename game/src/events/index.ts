@@ -126,6 +126,7 @@ const ALERTS: Partial<Record<HappeningKind, { title: string; text: string; at: b
   lost: { title: "Lost tourist", text: "Somebody on the main road cannot find their hotel", at: true },
   stranded: { title: "Broken-down snowmobile", text: "A guide is stuck beside the main road and needs a spare part", at: true },
   wedding: { title: "Wedding without a cake", text: "A hotel wedding is waiting for a cake that never arrived", at: true },
+  drone: { title: "Drone light show", text: "The evening drone show is on above the village square", at: true },
   flight: { title: "Tourist about to miss a flight", text: "Somebody at the bus stop needs a lift to the airport, fast", at: true },
 };
 const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"];

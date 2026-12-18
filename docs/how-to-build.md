@@ -148,6 +148,8 @@ Each place is its own Worker with its own origin and Durable Objects, so rooms, 
 2. Build the client: `PLACE=<id> npm run build` from `game/`.
 3. Deploy: `PLACE=<id> npm run wrangler:place -- deploy`. It adds `--name` and the place data to the Worker; Cloudflare creates the Worker and its Durable Objects on the first deploy.
 
+A new Worker starts with none of the production secrets (`STATS_KEY`, `TURN_KEY_ID`, `TURN_KEY_API_TOKEN`, `CF_ACCOUNT_ID`, `CF_ANALYTICS_TOKEN`): set them per Worker with `npm run wrangler:place -- secret put <NAME>`, or `/stats` and voice stay off.
+
 Only a person deploys. Levi's release workflow runs plain `wrangler deploy` and is unchanged; `wrangler preview` has no place option and always holds Levi.
 
 ## Phones, memory and graphics tiers

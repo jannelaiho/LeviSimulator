@@ -466,116 +466,13 @@ export class FallAnim {
       }
       p.expr = 0;
     } else if (this.phase === "air") {
-      const w = time * 5 + s * 6;
-      p.shL = 1.7 + 1.1 * Math.sin(w);
-      p.shR = 1.7 + 1.1 * Math.sin(w + 2.4);
-      p.armOutL = 0.9 + 0.3 * Math.sin(w * 0.7);
-      p.armOutR = 0.9 + 0.3 * Math.sin(w * 0.8 + 1);
-      p.elbowL = p.elbowR = 0.5;
-      p.hipL = 0.7 + 0.5 * Math.sin(w * 0.8);
-      p.hipR = 0.7 - 0.5 * Math.sin(w * 0.8);
-      p.kneeL = p.kneeR = 0.9;
-      p.legOutL = p.legOutR = 0.2;
-      p.headPitch = 0.3;
-      p.expr = 1;
+      this.applyAir(p, s, time);
     } else if (this.phase === "tumble") {
-      const r = this.roll;
-      p.hipL = 1.1 + 0.45 * Math.sin(r * 0.9 + s * 5);
-      p.hipR = 1.0 + 0.45 * Math.sin(r * 0.9 + s * 5 + 1.7);
-      p.kneeL = 1.3 + 0.3 * Math.sin(r * 1.1);
-      p.kneeR = 1.2 + 0.3 * Math.sin(r * 1.1 + 2);
-      p.legOutL = 0.25 + 0.2 * Math.sin(r * 0.6 + 1);
-      p.legOutR = 0.25 + 0.2 * Math.sin(r * 0.6 + 2.5);
-      p.shL = 1.5 + 0.9 * Math.sin(r * 0.8 + s * 3);
-      p.shR = 1.5 + 0.9 * Math.sin(r * 0.8 + s * 3 + 2.2);
-      p.armOutL = 0.7 + 0.45 * Math.sin(r * 1.3);
-      p.armOutR = 0.7 + 0.45 * Math.sin(r * 1.3 + 1.4);
-      p.elbowL = p.elbowR = 1.0;
-      p.torsoPitch = 0.45;
-      p.headPitch = 0.55;
-      p.expr = 1;
+      this.applyTumble(p, s);
     } else {
-      const sprawl = back ? sprawlBack : sprawlFront;
-      sprawl(p, s);
-      if (this.hands) handsKnees(p);
-      const mv = Math.min(1, this.speed / 6);
-      if (mv > 0) {
-        p.shL += (0.45 - p.shL) * mv * 0.7;
-        p.shR += (0.4 - p.shR) * mv * 0.7;
-        p.armOutL += (1.35 - p.armOutL) * mv * 0.7;
-        p.armOutR += (1.3 - p.armOutR) * mv * 0.7;
-        p.elbowL += (0.3 - p.elbowL) * mv;
-        p.elbowR += (0.25 - p.elbowR) * mv;
-        p.legOutL += (0.15 - p.legOutL) * mv * 0.5;
-        p.legOutR += (0.15 - p.legOutR) * mv * 0.5;
-        p.headPitch += (back ? 0.5 : -0.4) * mv;
-        const d = this.dist;
-        const j = mv * 0.25;
-        p.shL += Math.sin(d * 2.3 + s * 9) * j;
-        p.shR += Math.sin(d * 2.9 + s * 4) * j;
-        p.hipL += Math.abs(Math.sin(d * 1.7 + s)) * j;
-        p.kneeR += Math.abs(Math.sin(d * 2.1 + s * 3)) * j;
-      }
-      const upr = 1 - lying;
-      if (upr > 0) {
-        const brace = {
-          shL: back ? 1.2 : 1.5,
-          shR: back ? 1.0 : 1.4,
-          armOutL: 0.9,
-          armOutR: 0.95,
-          elbowL: 0.3,
-          elbowR: 0.4,
-          kneeL: 0.45,
-          kneeR: 0.3,
-          hipL: 0.35,
-          hipR: 0.15,
-          headPitch: back ? 0.45 : -0.3,
-          legOutL: 0.1,
-          legOutR: 0.12,
-        };
-        for (const k of Object.keys(brace) as (keyof typeof brace)[]) p[k] += (brace[k] - p[k]) * upr;
-      }
-      if (this.phase === "rest") {
-        const br = Math.sin(time * 1.9 + s * 6);
-        p.torsoPitch += br * 0.025;
-        p.headPitch += br * 0.02;
-      }
-      p.expr = this.phase === "rest" ? 0 : 1;
+      this.applyGround(p, s, back, lying, time);
     }
-    if (this.skiFall && this.phase !== "up") {
-      const brace = 1 - smooth((this.t - 0.04) / 0.3);
-      const impact = this.impactPulse;
-      const slide = Math.min(1, this.speed / 7) * lying;
-      const braceWeight = brace * (this.phase === "air" ? 0.7 : 1);
-      p.shL += (1.15 - p.shL) * braceWeight;
-      p.shR += (1.22 - p.shR) * braceWeight;
-      p.armOutL += (0.62 - p.armOutL) * braceWeight;
-      p.armOutR += (0.68 - p.armOutR) * braceWeight;
-      p.elbowL += (0.72 - p.elbowL) * braceWeight;
-      p.elbowR += (0.78 - p.elbowR) * braceWeight;
-      p.kneeL += (0.72 - p.kneeL) * braceWeight;
-      p.kneeR += (0.82 - p.kneeR) * braceWeight;
-      p.torsoPitch += 0.2 * braceWeight;
-      p.headPitch += 0.12 * braceWeight;
-      p.shL += (0.62 - p.shL) * impact * 0.42;
-      p.shR += (0.7 - p.shR) * impact * 0.38;
-      p.elbowL += (1.12 - p.elbowL) * impact * 0.36;
-      p.elbowR += (1.05 - p.elbowR) * impact * 0.36;
-      p.kneeL += 0.26 * impact;
-      p.kneeR += 0.3 * impact;
-      p.torsoPitch += 0.16 * impact;
-      p.headPitch += 0.12 * impact;
-      p.torsoRoll += this.slideSide * slide * 0.1;
-      p.torsoYaw -= this.slideSide * slide * 0.16;
-      p.shL += this.slideSide * slide * 0.16;
-      p.shR -= this.slideSide * slide * 0.16;
-      p.armOutL += (0.82 - this.slideSide * 0.12 - p.armOutL) * slide * 0.7;
-      p.armOutR += (0.86 + this.slideSide * 0.12 - p.armOutR) * slide * 0.7;
-      p.elbowL += (1.0 - p.elbowL) * slide * 0.75;
-      p.elbowR += (1.08 - p.elbowR) * slide * 0.75;
-      p.hipL += slide * (0.08 + Math.max(0, this.slideForward) * 0.08);
-      p.hipR += slide * (0.1 + Math.max(0, -this.slideForward) * 0.08);
-    }
+    if (this.skiFall && this.phase !== "up") this.applySkiFall(p, lying);
     p.headPitch += this.lagP;
     p.torsoPitch += this.lagP * 0.35;
     p.torsoRoll += this.lagR * 0.5;
@@ -602,6 +499,123 @@ export class FallAnim {
     p.rootX = fin(-_v.x);
     p.rootY = fin(ph - _v.y);
     p.rootZ = fin(-_v.z);
+  }
+
+  private applyAir(p: Pose, s: number, time: number): void {
+    const w = time * 5 + s * 6;
+    p.shL = 1.7 + 1.1 * Math.sin(w);
+    p.shR = 1.7 + 1.1 * Math.sin(w + 2.4);
+    p.armOutL = 0.9 + 0.3 * Math.sin(w * 0.7);
+    p.armOutR = 0.9 + 0.3 * Math.sin(w * 0.8 + 1);
+    p.elbowL = p.elbowR = 0.5;
+    p.hipL = 0.7 + 0.5 * Math.sin(w * 0.8);
+    p.hipR = 0.7 - 0.5 * Math.sin(w * 0.8);
+    p.kneeL = p.kneeR = 0.9;
+    p.legOutL = p.legOutR = 0.2;
+    p.headPitch = 0.3;
+    p.expr = 1;
+  }
+
+  private applyTumble(p: Pose, s: number): void {
+    const r = this.roll;
+    p.hipL = 1.1 + 0.45 * Math.sin(r * 0.9 + s * 5);
+    p.hipR = 1.0 + 0.45 * Math.sin(r * 0.9 + s * 5 + 1.7);
+    p.kneeL = 1.3 + 0.3 * Math.sin(r * 1.1);
+    p.kneeR = 1.2 + 0.3 * Math.sin(r * 1.1 + 2);
+    p.legOutL = 0.25 + 0.2 * Math.sin(r * 0.6 + 1);
+    p.legOutR = 0.25 + 0.2 * Math.sin(r * 0.6 + 2.5);
+    p.shL = 1.5 + 0.9 * Math.sin(r * 0.8 + s * 3);
+    p.shR = 1.5 + 0.9 * Math.sin(r * 0.8 + s * 3 + 2.2);
+    p.armOutL = 0.7 + 0.45 * Math.sin(r * 1.3);
+    p.armOutR = 0.7 + 0.45 * Math.sin(r * 1.3 + 1.4);
+    p.elbowL = p.elbowR = 1.0;
+    p.torsoPitch = 0.45;
+    p.headPitch = 0.55;
+    p.expr = 1;
+  }
+
+  private applyGround(p: Pose, s: number, back: boolean, lying: number, time: number): void {
+    const sprawl = back ? sprawlBack : sprawlFront;
+    sprawl(p, s);
+    if (this.hands) handsKnees(p);
+    const mv = Math.min(1, this.speed / 6);
+    if (mv > 0) {
+      p.shL += (0.45 - p.shL) * mv * 0.7;
+      p.shR += (0.4 - p.shR) * mv * 0.7;
+      p.armOutL += (1.35 - p.armOutL) * mv * 0.7;
+      p.armOutR += (1.3 - p.armOutR) * mv * 0.7;
+      p.elbowL += (0.3 - p.elbowL) * mv;
+      p.elbowR += (0.25 - p.elbowR) * mv;
+      p.legOutL += (0.15 - p.legOutL) * mv * 0.5;
+      p.legOutR += (0.15 - p.legOutR) * mv * 0.5;
+      p.headPitch += (back ? 0.5 : -0.4) * mv;
+      const d = this.dist;
+      const j = mv * 0.25;
+      p.shL += Math.sin(d * 2.3 + s * 9) * j;
+      p.shR += Math.sin(d * 2.9 + s * 4) * j;
+      p.hipL += Math.abs(Math.sin(d * 1.7 + s)) * j;
+      p.kneeR += Math.abs(Math.sin(d * 2.1 + s * 3)) * j;
+    }
+    const upr = 1 - lying;
+    if (upr > 0) {
+      const brace = {
+        shL: back ? 1.2 : 1.5,
+        shR: back ? 1.0 : 1.4,
+        armOutL: 0.9,
+        armOutR: 0.95,
+        elbowL: 0.3,
+        elbowR: 0.4,
+        kneeL: 0.45,
+        kneeR: 0.3,
+        hipL: 0.35,
+        hipR: 0.15,
+        headPitch: back ? 0.45 : -0.3,
+        legOutL: 0.1,
+        legOutR: 0.12,
+      };
+      for (const k of Object.keys(brace) as (keyof typeof brace)[]) p[k] += (brace[k] - p[k]) * upr;
+    }
+    if (this.phase === "rest") {
+      const br = Math.sin(time * 1.9 + s * 6);
+      p.torsoPitch += br * 0.025;
+      p.headPitch += br * 0.02;
+    }
+    p.expr = this.phase === "rest" ? 0 : 1;
+  }
+
+  private applySkiFall(p: Pose, lying: number): void {
+    const brace = 1 - smooth((this.t - 0.04) / 0.3);
+    const impact = this.impactPulse;
+    const slide = Math.min(1, this.speed / 7) * lying;
+    const braceWeight = brace * (this.phase === "air" ? 0.7 : 1);
+    p.shL += (1.15 - p.shL) * braceWeight;
+    p.shR += (1.22 - p.shR) * braceWeight;
+    p.armOutL += (0.62 - p.armOutL) * braceWeight;
+    p.armOutR += (0.68 - p.armOutR) * braceWeight;
+    p.elbowL += (0.72 - p.elbowL) * braceWeight;
+    p.elbowR += (0.78 - p.elbowR) * braceWeight;
+    p.kneeL += (0.72 - p.kneeL) * braceWeight;
+    p.kneeR += (0.82 - p.kneeR) * braceWeight;
+    p.torsoPitch += 0.2 * braceWeight;
+    p.headPitch += 0.12 * braceWeight;
+    p.shL += (0.62 - p.shL) * impact * 0.42;
+    p.shR += (0.7 - p.shR) * impact * 0.38;
+    p.elbowL += (1.12 - p.elbowL) * impact * 0.36;
+    p.elbowR += (1.05 - p.elbowR) * impact * 0.36;
+    p.kneeL += 0.26 * impact;
+    p.kneeR += 0.3 * impact;
+    p.torsoPitch += 0.16 * impact;
+    p.headPitch += 0.12 * impact;
+    p.torsoRoll += this.slideSide * slide * 0.1;
+    p.torsoYaw -= this.slideSide * slide * 0.16;
+    p.shL += this.slideSide * slide * 0.16;
+    p.shR -= this.slideSide * slide * 0.16;
+    p.armOutL += (0.82 - this.slideSide * 0.12 - p.armOutL) * slide * 0.7;
+    p.armOutR += (0.86 + this.slideSide * 0.12 - p.armOutR) * slide * 0.7;
+    p.elbowL += (1.0 - p.elbowL) * slide * 0.75;
+    p.elbowR += (1.08 - p.elbowR) * slide * 0.75;
+    p.hipL += slide * (0.08 + Math.max(0, this.slideForward) * 0.08);
+    p.hipR += slide * (0.1 + Math.max(0, -this.slideForward) * 0.08);
   }
 }
 

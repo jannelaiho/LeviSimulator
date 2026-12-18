@@ -109,7 +109,7 @@ export default defineFeature("airporterrands", {
           run.warned = true;
           ctx.toast(LINES.hurry, "bad");
         }
-        if (inAirport(s)) end(true, s);
+        if (inAirport(s)) end(touristAtDoor(), s);
         else if (run.left <= 0) end(false, s);
         else {
           const dx = s.player.x - run.x,

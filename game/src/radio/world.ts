@@ -11,6 +11,7 @@ import { boardOf } from "../scores/boards";
 import { venueStyle } from "../sim/venueStyle";
 import { paletteFor } from "../audio/playlist";
 import type { RadioWorld } from "./scripts";
+import { place as placeConfig } from "../place/index.ts";
 
 export interface RadioWiring {
   toast?: (t: string) => void;
@@ -154,7 +155,7 @@ export function watch(w: RadioWiring, s: SimState): void {
 
 function place(s: SimState): string {
   const p = s.player;
-  const dv = Math.hypot(p.x + 1450, p.z + 1800);
+  const dv = Math.hypot(p.x - placeConfig.core.x, p.z - placeConfig.core.z);
   if (dv < 600) return "the village";
   if (p.y > fellY(380)) return "the top of the fell";
   if (dv < 2000) return "the front slopes";

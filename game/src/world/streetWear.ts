@@ -1,13 +1,14 @@
 // Pure maths behind the worn street layer (world/streets.ts): where the wear map sits, how busy a road is, the
 import type { Pt } from "../types";
+import { place } from "../place/index.ts";
 
 export const WEAR_RES = 1024;
 export const WEAR_RES_LOW = 512;
 export const WEAR_SIZE = 1600;
 export const WEAR_X0 = -1500 - WEAR_SIZE / 2;
 export const WEAR_Z0 = -1900 - WEAR_SIZE / 2;
-export const VILLAGE_X = -1450;
-export const VILLAGE_Z = -1800;
+export const VILLAGE_X = place.core.x;
+export const VILLAGE_Z = place.core.z;
 export const BRAKE_LEN = 28;
 
 export function hash01(s: string): number {

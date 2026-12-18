@@ -18,10 +18,11 @@ import { reservedSpots } from "./arenas";
 import { KIOSK_SIGNS } from "../signs";
 import { takeSpot } from "../takenSpots";
 import type { YardKit } from "./dressTypes";
+import { place } from "../../place/index.ts";
 export type { YardKit } from "./dressTypes";
 
-const VX = -1450,
-  VZ = -1800;
+const VX = place.core.x,
+  VZ = place.core.z;
 const EMPTY = 4;
 const MIN_DRESS = 140;
 const WALL_BAND = 2.5;

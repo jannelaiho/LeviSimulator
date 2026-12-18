@@ -14,11 +14,13 @@ import json
 import math
 import pathlib
 
+from area import CE, CN
+from place import PLACE
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "game" / "public" / "world"
-CE, CN = 409000.0, 7521000.0  # game origin in EPSG:3067 (same as build_world.py)
-HALF = 2700.0
+HALF = PLACE["area"]["playSize"] / 2
 
 # Short lift names as printed on the official 2026-27 piste map (refs come from OSM `ref`).
 LIFT_LABEL = {

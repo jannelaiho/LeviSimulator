@@ -10,10 +10,11 @@ import { animalMove, navBusy, navFace, type NavMem } from "./animalNav";
 import { audio } from "../audio";
 import { wx } from "../weather/state";
 import { FEED_AT, FEED_NOTICE } from "../bait/rules";
+import { place } from "../place/index.ts";
 
 export const BEAR_INTERVAL_MIN: [number, number] = [5, 9];
 export const BEAR_NIGHT_RATE = 0.5;
-export const BEAR_VILLAGE = { x: -1450, z: -1800, r: 450 };
+export const BEAR_VILLAGE = { ...place.core, r: 450 };
 const NOTICE = 40;
 export const BEAR_BLIPS: { x: number; z: number }[] = [];
 export interface BearBait {

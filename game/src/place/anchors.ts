@@ -1,0 +1,27 @@
+import vehicles from "../../../places/levi/anchors/vehicles.json" with { type: "json" };
+
+export interface AnchorFile {
+  features?: Record<string, string>;
+  points?: Record<string, [number, number]>;
+}
+
+export const anchorFiles: Record<string, AnchorFile> = { vehicles };
+
+const features = new Map<string, string>();
+const points = new Map<string, { x: number; z: number }>();
+for (const file of Object.values(anchorFiles)) {
+  for (const [name, id] of Object.entries(file.features ?? {})) features.set(name, id);
+  for (const [name, [x, z]] of Object.entries(file.points ?? {})) points.set(name, { x, z });
+}
+
+export function featureAnchor(name: string): string {
+  const id = features.get(name);
+  if (id === undefined) throw new Error(`place has no feature anchor "${name}"`);
+  return id;
+}
+
+export function pointAnchor(name: string): { x: number; z: number } {
+  const at = points.get(name);
+  if (!at) throw new Error(`place has no point anchor "${name}"`);
+  return at;
+}

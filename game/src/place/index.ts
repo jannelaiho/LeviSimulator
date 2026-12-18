@@ -6,6 +6,7 @@ export interface Place {
   title: string;
   defaultRoom: string;
   timeZone: string;
+  core: { x: number; z: number };
   playSize: number;
   latitude: number;
   longitude: number;

@@ -16,11 +16,12 @@ import type { Visit } from "./sitSchedule";
 import { smokeOverlay } from "./smoking";
 import { clearHeld, npcHandPose } from "../hands/npcActs";
 import { isHotTubSeat } from "../world/seats";
+import { place } from "../place/index.ts";
 
 const MAX_PEDS = 260;
 const SPAWN_R = 340;
 const DESPAWN_R = 440;
-const VILLAGE = { x: -1450, z: -1800 };
+const VILLAGE = { ...place.core };
 const WALK_KINDS: RoadKind[] = ["main", "street", "path", "service"];
 const KIND_W: Record<RoadKind, number> = { main: 0.7, street: 1, path: 0.9, service: 0.45, track: 0 };
 const kindWeight = (k: RoadKind) => KIND_W[k];

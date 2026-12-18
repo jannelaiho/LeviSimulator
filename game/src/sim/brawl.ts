@@ -74,194 +74,223 @@ export function thrownOutOf(s: SimState, venueId: string): boolean {
   return until !== undefined && s.time < until;
 }
 
-export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): void {
+function startSwing(s: SimState, c: Extract<BrawlCommand, { a: "swing" }>, w: SimWorld): void {
   const b = brawlState(s);
   const p = s.player;
   const st = s.stats;
-  switch (c.a) {
-    case "swing": {
-      if ((p.mode !== "walk" && p.mode !== "ski" && !fightIndoors(s, w)) || b.downT > 0 || b.swing || b.putka || b.eject) return;
-      let move: MoveId = c.move && MOVES[c.move]?.base === c.kind ? c.move : DEFAULT_MOVE[c.kind];
-      if (c.kind === "punch" && !c.move) {
-        const n = (b.sinceSwing ?? 9) < 0.55 ? (b.combo ?? 0) % 3 : 0;
-        move = n === 0 ? "jab" : n === 1 ? "cross" : "hook";
-        b.combo = n + 1;
-      } else if (c.kind === "punch") b.combo = 0;
-      const counter = (b.counter ?? 0) > 0 && move !== "stomp";
-      if (counter && move === "jab") {
-        move = "cross";
-        b.combo = 2;
-      }
-      // a dropkick needs a run-up or to be in the air already; otherwise it's a push kick
-      if (move === "dropkick" && p.mode !== "inside" && Math.hypot(p.vx, p.vz) < 4 && p.grounded) move = "pushkick";
-      const kind = MOVES[move].base;
-      const def = SWING[kind];
-      const md = MOVES[move];
-      const tired = st.energy < 8;
-      const cost = md.energy * (1 + b.spam * 0.6) * (tired ? 0.5 : 1);
-      void def;
-      st.energy = clamp(st.energy - cost, 0, 100);
-      b.spam = Math.min(6, b.spam + 1);
-      const drunk = st.intox / 100;
-      const sl = sloppiness(drunk);
-      let missP = drunk * 0.3 + (tired ? 0.2 : 0);
-      if (kind === "shove" || counter) missP *= 0.5;
-      const miss = rand(s) < missP;
-      const wpn = kind !== "shove" && !isKick(move) ? s.crime?.weapon?.id : undefined;
-      const slow = (tired ? 1.4 : 1) * (wpn ? WEAPONS[wpn].speed : 1) * sl.slow * (counter ? COUNTER_SPEED : 1);
-      const step = Number.isFinite(c.step) ? clamp(c.step ?? 0, 0, 0.6) : 0;
-      // a seated swing would put the move code on the wire beside the seated bit, which others read as bathing
-      if (p.bench && !isHotTubSeat(p.bench.key)) standUp(s, w);
-      b.swing = { kind, t: 0, dur: md.dur * slow, hitAt: md.hitAt * slow, miss, fell: move === "dropkick", move, slow, step, counter };
-      if (counter) b.counters = (b.counters ?? 0) + 1;
-      b.counter = 0;
+  if ((p.mode !== "walk" && p.mode !== "ski" && !fightIndoors(s, w)) || b.downT > 0 || b.swing || b.putka || b.eject) return;
+  let move: MoveId = c.move && MOVES[c.move]?.base === c.kind ? c.move : DEFAULT_MOVE[c.kind];
+  if (c.kind === "punch" && !c.move) {
+    const n = (b.sinceSwing ?? 9) < 0.55 ? (b.combo ?? 0) % 3 : 0;
+    move = n === 0 ? "jab" : n === 1 ? "cross" : "hook";
+    b.combo = n + 1;
+  } else if (c.kind === "punch") b.combo = 0;
+  const counter = (b.counter ?? 0) > 0 && move !== "stomp";
+  if (counter && move === "jab") {
+    move = "cross";
+    b.combo = 2;
+  }
+  // a dropkick needs a run-up or to be in the air already; otherwise it's a push kick
+  if (move === "dropkick" && p.mode !== "inside" && Math.hypot(p.vx, p.vz) < 4 && p.grounded) move = "pushkick";
+  const kind = MOVES[move].base;
+  const def = SWING[kind];
+  const md = MOVES[move];
+  const tired = st.energy < 8;
+  const cost = md.energy * (1 + b.spam * 0.6) * (tired ? 0.5 : 1);
+  void def;
+  st.energy = clamp(st.energy - cost, 0, 100);
+  b.spam = Math.min(6, b.spam + 1);
+  const drunk = st.intox / 100;
+  const sl = sloppiness(drunk);
+  let missP = drunk * 0.3 + (tired ? 0.2 : 0);
+  if (kind === "shove" || counter) missP *= 0.5;
+  const miss = rand(s) < missP;
+  const wpn = kind !== "shove" && !isKick(move) ? s.crime?.weapon?.id : undefined;
+  const slow = (tired ? 1.4 : 1) * (wpn ? WEAPONS[wpn].speed : 1) * sl.slow * (counter ? COUNTER_SPEED : 1);
+  const step = Number.isFinite(c.step) ? clamp(c.step ?? 0, 0, 0.6) : 0;
+  // a seated swing would put the move code on the wire beside the seated bit, which others read as bathing
+  if (p.bench && !isHotTubSeat(p.bench.key)) standUp(s, w);
+  b.swing = { kind, t: 0, dur: md.dur * slow, hitAt: md.hitAt * slow, miss, fell: move === "dropkick", move, slow, step, counter };
+  if (counter) b.counters = (b.counters ?? 0) + 1;
+  b.counter = 0;
+  b.guard = 0;
+  b.dodge = null;
+  if (tired && b.msgCd <= 0) {
+    toast(s, "Your punches have the energy of a wet mitten. Eat something.", "bad");
+    b.msgCd = 8;
+  }
+  return;
+}
+
+function startDodge(s: SimState, c: Extract<BrawlCommand, { a: "dodge" }>, w: SimWorld): void {
+  const b = brawlState(s);
+  const p = s.player;
+  const st = s.stats;
+  if ((p.mode !== "walk" && p.mode !== "ski" && !fightIndoors(s, w)) || b.downT > 0 || b.swing || b.putka || b.eject || (b.dodgeCd ?? 0) > 0) return;
+  const l = Math.hypot(c.dx, c.dz);
+  if (!(l > 1e-3)) return;
+  b.dodge = { t: 0, dx: c.dx / l, dz: c.dz / l };
+  b.dodgeCd = DODGE_CD;
+  st.energy = clamp(st.energy - 1.5, 0, 100);
+  return;
+}
+
+function strikeLanded(s: SimState, c: Extract<BrawlCommand, { a: "landed" }>): void {
+  const b = brawlState(s);
+  const p = s.player;
+  const st = s.stats;
+  b.calm = 0;
+  const mv = c.move ?? b.strikeMove;
+  if (b.swing) b.swing.hit = c.hit;
+  if (!c.hit && b.swing && mv && (mv === "haymaker" || isKick(mv)) && !b.swing.fell) {
+    const fallP = sloppiness(st.intox / 100).selfFall * (mv === "haymaker" ? 0.9 : 0.85) + (p.mode === "ski" && isKick(mv) ? 0.35 : 0);
+    if (rand(s) < fallP) b.swing.fell = true;
+  }
+  if (!c.hit) return;
+  const k = b.strikeKind;
+  if (c.deer) {
+    addHeat(s, 6, "punching a reindeer");
+    st.fun += 1;
+    return;
+  }
+  if (c.indoor) {
+    if (c.knockedDown || c.weapon) b.barBad = true;
+    if (c.knockedDown) addHeat(s, 10, "a bar fight");
+    st.fun += c.knockedDown ? 5 : k === "shove" ? 1 : 2;
+    if (c.knockedDown) b.knockdowns++;
+    if (c.venueId) b.bans[c.venueId] = s.time + BAN_MINUTES;
+    return;
+  }
+  if (c.onDowned) addHeat(s, (mv ? MOVES[mv].heat : 16) + 6, "kicking someone who was down");
+  else
+    addHeat(
+      s,
+      (mv ? MOVES[mv].heat : k === "haymaker" ? 13 : k === "punch" ? 8 : 4) + (c.knockedDown ? 8 : 0),
+      mv && isKick(mv) ? "kicking people" : "brawling",
+    );
+  st.fun += c.knockedDown ? 5 : k === "shove" ? 1 : 2;
+  if (c.knockedDown) b.knockdowns++;
+  if (c.venueId) {
+    const was = bannedAt(s, c.venueId);
+    b.bans[c.venueId] = s.time + BAN_MINUTES;
+    if (!was) toast(s, `The staff at ${c.venueName ?? "the bar"} saw that. You're not getting served there for a while.`, "bad");
+  }
+  return;
+}
+
+function takeHit(s: SimState, c: Extract<BrawlCommand, { a: "getHit" }>, w: SimWorld): void {
+  const b = brawlState(s);
+  const p = s.player;
+  const st = s.stats;
+  if (b.putka || b.downT > 0 || b.eject || p.mode === "lift" || (p.mode === "inside" && !fightVenue(s, w))) return;
+  const dx = Number.isFinite(c.dx) ? c.dx : 0,
+    dz = Number.isFinite(c.dz) ? c.dz : 0;
+  let str = clamp(c.strength, 1, 3);
+  const fight = c.by === "person" || c.by === "bouncer" || c.by === "patrol";
+  if (fight && b.dodge && b.dodge.t >= DODGE_SLIP[0] && b.dodge.t <= DODGE_SLIP[1] && str < 3) {
+    b.slips = (b.slips ?? 0) + 1;
+    b.calm = 0;
+    b.counter = COUNTER_T;
+    return;
+  }
+  const yaw = s.interior && p.mode === "inside" ? s.interior.yaw : p.yaw;
+  const front = -(dx * -Math.sin(yaw) + dz * -Math.cos(yaw)) > 0.2;
+  const guarded = fight && (b.guard ?? 0) > 0.6 && front && c.by !== "bouncer";
+  let broke = false;
+  if (guarded) {
+    if (c.breaksGuard || str >= 3) {
+      broke = true;
       b.guard = 0;
-      b.dodge = null;
-      if (tired && b.msgCd <= 0) {
-        toast(s, "Your punches have the energy of a wet mitten. Eat something.", "bad");
-        b.msgCd = 8;
-      }
-      break;
+      b.guardBroken = GUARD_BROKEN;
+      str = Math.max(1, str - 1);
+    } else {
+      b.blocks = (b.blocks ?? 0) + 1;
+      b.calm = 0;
+      if (fight) b.counter = COUNTER_T;
+      st.energy = clamp(st.energy - 1, 0, 100);
+      p.vx += dx * 0.7;
+      p.vz += dz * 0.7;
+      b.react = { zone: "body", side: c.side ?? 0, t: 0, k: 0.35, blocked: true };
+      b.hitSeq = (b.hitSeq ?? 0) + 1;
+      return;
     }
+  }
+  if (s.interior && s.interior.seat >= 0) s.interior.seat = -1;
+  const drunk = st.intox / 100;
+  const zone: Zone = c.zone ?? "head";
+  b.calm = 0;
+  b.swing = null;
+  b.dodge = null;
+  b.counter = 0;
+  st.energy = clamp(st.energy - 4 * str, 0, 100);
+  b.dignity = clamp(b.dignity - 7 * str, 0, 100);
+  st.fun += 1;
+  const scale = stunScale(b.stunRecent ?? 0);
+  b.stunRecent = (b.stunRecent ?? 0) + 1;
+  const skis = p.mode === "ski";
+  const ice = !!s.ice?.lakeId;
+  const groggy = b.groggy ?? 0;
+  let downP =
+    str >= 3
+      ? 1
+      : (str === 2 ? 0.5 : 0.1) + drunk * 0.35 + (skis ? 0.3 : 0) + (ice ? 0.25 : 0) + (st.energy < 10 ? 0.3 : 0) + groggy * 0.35 + (zone === "leg" ? 0.1 : 0);
+  if (str < 3) downP *= scale;
+  if (broke) downP *= 0.5;
+  if ((b.grace ?? 0) > 0 && str < 3) downP = 0;
+  const down = !fight ? str >= 2 || rand(s) < 0.25 + drunk * 0.5 || st.energy < 10 : rand(s) < downP;
+  b.groggy = clamp(groggy + (zone === "head" ? 0.16 : 0.05) * str * (fight ? 1 : 0.5), 0, 1);
+  const out = fight && b.groggy >= 1;
+  const push = (str === 3 ? 5 : str === 2 ? 3.2 : 1.7) * (skis ? 1.3 : ice ? 1.25 : 1) * (broke ? 0.7 : 1) * (c.move === "pushkick" ? 1.3 : 1);
+  const along = p.vx * dx + p.vz * dz;
+  const dv = clamp(push - along, push * 0.4, push * 1.4);
+  p.vx += dx * dv;
+  p.vz += dz * dv;
+  if (!Number.isFinite(p.vx + p.vz)) p.vx = p.vz = 0;
+  p.stumbleX += dx * push * 0.4;
+  p.stumbleZ += dz * push * 0.4;
+  b.react = { zone, side: c.side ?? 0, t: 0, k: Math.min(1, 0.45 + str * 0.25), blocked: false };
+  b.hitSeq = (b.hitSeq ?? 0) + 1;
+  if (down || out) {
+    b.downT = b.downTotal = knockdownDuration(str, drunk, scale, out);
+    if (out) b.groggy = 0.35;
+    b.downBack = !(zone === "leg" && rand(s) < 0.5);
+    b.downHands = !b.downBack;
+    p.yaw = b.downBack ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
+    if (s.interior) s.interior.yaw = p.yaw;
+    if (c.by === "bouncer") st.warmth = clamp(st.warmth - 12, 0, 100);
+    const text = out ? "Lights out. When they come back on, everyone is looking at you." : c.text || pick(s, p.mode === "inside" ? KNOCKED_IN : KNOCKED);
+    toast(s, `${text} Dignity ${Math.round(b.dignity)}.`, "bad");
+  }
+  return;
+}
+
+function ejectFromVenue(s: SimState, c: Extract<BrawlCommand, { a: "eject" }>, w: SimWorld): void {
+  const b = brawlState(s);
+  const p = s.player;
+  const v = fightVenue(s, w);
+  if (!v || b.eject || b.putka) return;
+  b.eject = { id: s.interior!.id, t: 0, why: typeof c.why === "string" ? c.why.slice(0, 60) : "" };
+  b.swing = null;
+  b.downT = 0;
+  s.interior!.seat = -1;
+  p.vx = p.vz = 0;
+  return;
+}
+
+export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): void {
+  const b = brawlState(s);
+  switch (c.a) {
+    case "swing":
+      return startSwing(s, c, w);
     case "guard":
       b.guardHeld = !!c.on;
       break;
-    case "dodge": {
-      if ((p.mode !== "walk" && p.mode !== "ski" && !fightIndoors(s, w)) || b.downT > 0 || b.swing || b.putka || b.eject || (b.dodgeCd ?? 0) > 0) return;
-      const l = Math.hypot(c.dx, c.dz);
-      if (!(l > 1e-3)) return;
-      b.dodge = { t: 0, dx: c.dx / l, dz: c.dz / l };
-      b.dodgeCd = DODGE_CD;
-      st.energy = clamp(st.energy - 1.5, 0, 100);
-      break;
-    }
-    case "landed": {
-      b.calm = 0;
-      const mv = c.move ?? b.strikeMove;
-      if (b.swing) b.swing.hit = c.hit;
-      if (!c.hit && b.swing && mv && (mv === "haymaker" || isKick(mv)) && !b.swing.fell) {
-        const fallP = sloppiness(st.intox / 100).selfFall * (mv === "haymaker" ? 0.9 : 0.85) + (p.mode === "ski" && isKick(mv) ? 0.35 : 0);
-        if (rand(s) < fallP) b.swing.fell = true;
-      }
-      if (!c.hit) return;
-      const k = b.strikeKind;
-      if (c.deer) {
-        addHeat(s, 6, "punching a reindeer");
-        st.fun += 1;
-        return;
-      }
-      if (c.indoor) {
-        if (c.knockedDown || c.weapon) b.barBad = true;
-        if (c.knockedDown) addHeat(s, 10, "a bar fight");
-        st.fun += c.knockedDown ? 5 : k === "shove" ? 1 : 2;
-        if (c.knockedDown) b.knockdowns++;
-        if (c.venueId) b.bans[c.venueId] = s.time + BAN_MINUTES;
-        break;
-      }
-      if (c.onDowned) addHeat(s, (mv ? MOVES[mv].heat : 16) + 6, "kicking someone who was down");
-      else
-        addHeat(
-          s,
-          (mv ? MOVES[mv].heat : k === "haymaker" ? 13 : k === "punch" ? 8 : 4) + (c.knockedDown ? 8 : 0),
-          mv && isKick(mv) ? "kicking people" : "brawling",
-        );
-      st.fun += c.knockedDown ? 5 : k === "shove" ? 1 : 2;
-      if (c.knockedDown) b.knockdowns++;
-      if (c.venueId) {
-        const was = bannedAt(s, c.venueId);
-        b.bans[c.venueId] = s.time + BAN_MINUTES;
-        if (!was) toast(s, `The staff at ${c.venueName ?? "the bar"} saw that. You're not getting served there for a while.`, "bad");
-      }
-      break;
-    }
-    case "getHit": {
-      if (b.putka || b.downT > 0 || b.eject || p.mode === "lift" || (p.mode === "inside" && !fightVenue(s, w))) return;
-      const dx = Number.isFinite(c.dx) ? c.dx : 0,
-        dz = Number.isFinite(c.dz) ? c.dz : 0;
-      let str = clamp(c.strength, 1, 3);
-      const fight = c.by === "person" || c.by === "bouncer" || c.by === "patrol";
-      if (fight && b.dodge && b.dodge.t >= DODGE_SLIP[0] && b.dodge.t <= DODGE_SLIP[1] && str < 3) {
-        b.slips = (b.slips ?? 0) + 1;
-        b.calm = 0;
-        b.counter = COUNTER_T;
-        return;
-      }
-      const yaw = s.interior && p.mode === "inside" ? s.interior.yaw : p.yaw;
-      const front = -(dx * -Math.sin(yaw) + dz * -Math.cos(yaw)) > 0.2;
-      const guarded = fight && (b.guard ?? 0) > 0.6 && front && c.by !== "bouncer";
-      let broke = false;
-      if (guarded) {
-        if (c.breaksGuard || str >= 3) {
-          broke = true;
-          b.guard = 0;
-          b.guardBroken = GUARD_BROKEN;
-          str = Math.max(1, str - 1);
-        } else {
-          b.blocks = (b.blocks ?? 0) + 1;
-          b.calm = 0;
-          if (fight) b.counter = COUNTER_T;
-          st.energy = clamp(st.energy - 1, 0, 100);
-          p.vx += dx * 0.7;
-          p.vz += dz * 0.7;
-          b.react = { zone: "body", side: c.side ?? 0, t: 0, k: 0.35, blocked: true };
-          b.hitSeq = (b.hitSeq ?? 0) + 1;
-          return;
-        }
-      }
-      if (s.interior && s.interior.seat >= 0) s.interior.seat = -1;
-      const drunk = st.intox / 100;
-      const zone: Zone = c.zone ?? "head";
-      b.calm = 0;
-      b.swing = null;
-      b.dodge = null;
-      b.counter = 0;
-      st.energy = clamp(st.energy - 4 * str, 0, 100);
-      b.dignity = clamp(b.dignity - 7 * str, 0, 100);
-      st.fun += 1;
-      const scale = stunScale(b.stunRecent ?? 0);
-      b.stunRecent = (b.stunRecent ?? 0) + 1;
-      const skis = p.mode === "ski";
-      const ice = !!s.ice?.lakeId;
-      const groggy = b.groggy ?? 0;
-      let downP =
-        str >= 3
-          ? 1
-          : (str === 2 ? 0.5 : 0.1) +
-            drunk * 0.35 +
-            (skis ? 0.3 : 0) +
-            (ice ? 0.25 : 0) +
-            (st.energy < 10 ? 0.3 : 0) +
-            groggy * 0.35 +
-            (zone === "leg" ? 0.1 : 0);
-      if (str < 3) downP *= scale;
-      if (broke) downP *= 0.5;
-      if ((b.grace ?? 0) > 0 && str < 3) downP = 0;
-      const down = !fight ? str >= 2 || rand(s) < 0.25 + drunk * 0.5 || st.energy < 10 : rand(s) < downP;
-      b.groggy = clamp(groggy + (zone === "head" ? 0.16 : 0.05) * str * (fight ? 1 : 0.5), 0, 1);
-      const out = fight && b.groggy >= 1;
-      const push = (str === 3 ? 5 : str === 2 ? 3.2 : 1.7) * (skis ? 1.3 : ice ? 1.25 : 1) * (broke ? 0.7 : 1) * (c.move === "pushkick" ? 1.3 : 1);
-      const along = p.vx * dx + p.vz * dz;
-      const dv = clamp(push - along, push * 0.4, push * 1.4);
-      p.vx += dx * dv;
-      p.vz += dz * dv;
-      if (!Number.isFinite(p.vx + p.vz)) p.vx = p.vz = 0;
-      p.stumbleX += dx * push * 0.4;
-      p.stumbleZ += dz * push * 0.4;
-      b.react = { zone, side: c.side ?? 0, t: 0, k: Math.min(1, 0.45 + str * 0.25), blocked: false };
-      b.hitSeq = (b.hitSeq ?? 0) + 1;
-      if (down || out) {
-        b.downT = b.downTotal = knockdownDuration(str, drunk, scale, out);
-        if (out) b.groggy = 0.35;
-        b.downBack = !(zone === "leg" && rand(s) < 0.5);
-        b.downHands = !b.downBack;
-        p.yaw = b.downBack ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
-        if (s.interior) s.interior.yaw = p.yaw;
-        if (c.by === "bouncer") st.warmth = clamp(st.warmth - 12, 0, 100);
-        const text = out ? "Lights out. When they come back on, everyone is looking at you." : c.text || pick(s, p.mode === "inside" ? KNOCKED_IN : KNOCKED);
-        toast(s, `${text} Dignity ${Math.round(b.dignity)}.`, "bad");
-      }
-      break;
-    }
+    case "dodge":
+      return startDodge(s, c, w);
+    case "landed":
+      return strikeLanded(s, c);
+    case "getHit":
+      return takeHit(s, c, w);
     case "police":
       if (c.coming) toast(s, "NII-NAU NII-NAU! A poliisi van is coming. Run, or get indoors.", "bad");
       else if (b.policeComing) toast(s, "The poliisi lose interest. Somewhere a sauna is calling them.", "good");
@@ -270,16 +299,8 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
     case "arrested":
       arrest(s, w, c.vx, c.vz);
       break;
-    case "eject": {
-      const v = fightVenue(s, w);
-      if (!v || b.eject || b.putka) return;
-      b.eject = { id: s.interior!.id, t: 0, why: typeof c.why === "string" ? c.why.slice(0, 60) : "" };
-      b.swing = null;
-      b.downT = 0;
-      s.interior!.seat = -1;
-      p.vx = p.vz = 0;
-      break;
-    }
+    case "eject":
+      return ejectFromVenue(s, c, w);
   }
 }
 

@@ -29,10 +29,12 @@ const CSS = `
 .ac-o .n small{font-size:11.5px;opacity:.85}
 .ac-btn{all:unset;box-sizing:border-box;cursor:pointer;flex:none;min-height:36px;min-width:64px;padding:9px 12px;border-radius:10px;background:#232a33;color:#f2f4f6;font:600 14px/1 var(--f-display);text-align:center}
 .ac-btn:hover,.ac-btn:focus-visible{background:#3a4552;color:#fff}
+.ac-btn:focus-visible{outline:2px solid var(--sign);outline-offset:1px}
 .ac-btn.lite{background:#fff;color:#232a33;box-shadow:inset 0 0 0 1px rgba(35,42,51,.2)}
 .ac-msg{padding:8px 11px;border-radius:10px;background:#2e5a2e;color:#ffffff;font-size:12.5px;line-height:1.35}
 .ac-g{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;flex-direction:column;gap:4px;min-height:44px;padding:6px 8px 7px;border-radius:10px;border-bottom:1px solid rgba(35,42,51,.09)}
 .ac-g:hover,.ac-g:focus-visible{background:rgba(35,42,51,.07)}
+.ac-g:focus-visible{outline:2px solid var(--sign);outline-offset:-2px}
 .ac-g .r{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .ac-g b{font:600 15px/1.1 var(--f-display)}
 .ac-g small{font:600 12px/1 var(--f-display);font-variant-numeric:tabular-nums;opacity:.8}

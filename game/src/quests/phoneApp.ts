@@ -25,6 +25,7 @@ const CSS = `
 .qa-c .b{display:flex;gap:6px}
 .qa-btn{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-height:36px;padding:9px 8px;border-radius:10px;background:#232a33;color:#f2f4f6;font:600 13.5px/1.1 var(--f-display);text-align:center}
 .qa-btn:hover,.qa-btn:focus-visible{background:#3a4552;color:#fff}
+.qa-btn:focus-visible{outline:2px solid var(--sign);outline-offset:1px}
 .qa-btn.alt{background:#fff;color:#232a33;box-shadow:inset 0 0 0 1px rgba(35,42,51,.28)}
 .qa-btn.alt:hover,.qa-btn.alt:focus-visible{background:#e3e9ef;color:#232a33}
 .qa-c .w .qa-btn{font-size:12.5px;min-height:32px}
@@ -41,6 +42,7 @@ const CSS = `
 .qa-sec .rw.locked{opacity:.5}
 .qa-sec button{all:unset;box-sizing:border-box;cursor:pointer;min-width:36px;min-height:36px;display:inline-grid;place-items:center;border-radius:10px;background:#232a33;color:#f2f4f6}
 .qa-sec button:hover,.qa-sec button:focus-visible{background:#3a4552;color:#fff}
+.qa-sec button:focus-visible{outline:2px solid var(--sign);outline-offset:1px}
 html.touch .qa-btn,html.touch .qa-sec button{min-height:44px;min-width:44px}
 `;
 

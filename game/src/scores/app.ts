@@ -40,6 +40,7 @@ html.touch .sc-seg button{min-height:44px;box-sizing:border-box;display:grid;pla
 .sc-news{padding:8px 11px;border-radius:10px;background:#7a1f1f;color:#ffffff;font-size:12.5px;line-height:1.35;display:flex;flex-direction:column;gap:3px}
 .sc-b{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 8px;border-radius:10px;border-bottom:1px solid rgba(35,42,51,.09)}
 .sc-b:hover,.sc-b:focus-visible{background:rgba(35,42,51,.07)}
+.sc-b:focus-visible{outline:2px solid var(--sign);outline-offset:-2px}
 .sc-b .n{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .sc-b .n b{font:600 15px/1.1 var(--f-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-b .n small{font-size:12px;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

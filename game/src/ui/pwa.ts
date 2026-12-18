@@ -71,6 +71,7 @@ const CSS = `
 .snd-panel .pwa-row button:hover{background:var(--sign);color:var(--ink)}
 .title .a2hs{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:6px 6px 4px 10px;background:var(--plate);color:var(--paper);font:400 14px/1.3 var(--f-body);pointer-events:auto}
 .title .a2hs button{border:0;background:none;color:var(--muted);font:600 18px/1 var(--f-display);padding:2px 6px;cursor:pointer}
+/* landscape notch side: fixed plates that hug the right edge */
 html.touch .gun-ammo,html.touch .hunt-lic{right:calc(16px + env(safe-area-inset-right))}
 html.touch .money-pops{right:calc(18px + env(safe-area-inset-right))}
 `;

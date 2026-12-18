@@ -67,6 +67,7 @@ export const CONFIRM_MS = 600;
 
 const S = String.raw;
 export const MODE_CSS = S`
+/* ---- (touch3) the thumb arc: USE capsule in the corner, JUMP above it, HANDS / HIT along the arc, emote by the capsule */
 .tc{--u:1}
 html.touch:not(.phone) .tc{--u:1.15}
 @media (max-width:720px){.tc{--u:.9}} /* 667×375 phones: the cluster stays right of the middle */
@@ -83,6 +84,8 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .tc-f{right:calc(164px*var(--u));bottom:calc(100px*var(--u));width:calc(54px*var(--u));height:calc(54px*var(--u))!important}
 .tc .tc-g{right:calc(232px*var(--u));bottom:calc(104px*var(--u))}
 .tc .b.tc-emo{right:calc(214px*var(--u));bottom:22px}
+/* compact USE (driving, gun drawn): a pill above the cluster */
+/* The action above the driving dock is context-sensitive: exit actions stay quiet; a useful nearby action earns focus. */
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(126px*var(--u));height:40px;border-radius:12px;padding:0 10px;opacity:.92}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e .t{font-size:11px;line-height:1.05;-webkit-line-clamp:2}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e .h{display:none}
@@ -97,6 +100,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc.tc-aimed[data-m=gun] .b.tc-e{display:none!important}
 .tc[data-m=gun] .b.tc-e.danger{height:58px}
 .tc[data-m=gun] .b.tc-e.danger .h{display:block}
+/* what each mode does not use */
 .tc:is([data-m=ski],[data-m=seated],[data-m=lift],[data-m=mount],[data-m=husky],[data-m=sleigh],[data-m=derby],[data-m=conga],[data-m=shotski],[data-m=drive],[data-m=gun],[data-m=crashed]) :is(.tc-f,.tc-emo,.tc-g){display:none!important}
 .tc:is([data-m=seated],[data-m=sleigh],[data-m=derby],[data-m=drive],[data-m=gun],[data-m=crashed]) .tc-jump{display:none!important} /* mount keeps JUMP (the reindeer jumps) */
 .tc[data-m=mount] .tc-jump{right:16px;bottom:calc(176px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important} /* above GALLOP */
@@ -105,9 +109,11 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc[data-m=gun] .tc-h .cap{font-size:9px}
 .tc[data-m=drive] .b.tc-h{right:calc(232px*var(--u));bottom:calc(26px*var(--u));width:calc(58px*var(--u));height:calc(58px*var(--u));border-radius:16px}
 .tc[data-m=drive] .tc-h .cap{font-size:9px}
+/* ---- extra buttons (only in their mode) */
 .tc .x3{display:none}
 .tc .b.x3{}
 .tc[data-m=drive] .x3.drv,.tc[data-m=gun] .x3.gun.on,.tc[data-m=mount] .x3.mnt,.tc[data-m=derby] .x3.dby{display:flex}
+/* Driving dock: throttle is the only bright, tall target; braking and utilities form a quiet companion column. */
 .tc .b.x3.pedal{border-radius:16px;flex-direction:column;gap:4px;font-size:15px}
 .tc .b.x3.pedal small{font:500 10px/1 var(--f-body);text-transform:none;letter-spacing:0;opacity:.72}
 .tc .b.x3.gas{right:18px;bottom:18px;width:calc(92px*var(--u));height:calc(150px*var(--u))!important;background:var(--sign);color:var(--ink);box-shadow:0 3px 12px rgba(0,0,0,.24)}
@@ -116,6 +122,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .b.x3.rad{left:16px;top:var(--tl-b,64px);width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;flex-direction:column;gap:2px;padding:2px 0 0}
 .tc .b.x3.rad small{font:500 9px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.rad.hide{display:none!important}
+/* Walking stays quiet. Combat controls appear only during an active exchange. */
 .tc:is([data-m=foot],[data-m=ski]).tc-combat .x3.ft{display:flex}
 .tc[data-m=foot].tc-combat .b.x3.grd{font-size:11px}
 html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and the other mode buttons step aside like HIT / JUMP do */
@@ -141,6 +148,7 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc .b.x3.big{right:16px;bottom:calc(92px*var(--u));width:calc(72px*var(--u));height:calc(72px*var(--u))!important;border-radius:50%;background:var(--sign);color:var(--ink);font-size:14px;padding:3px 0 0}
 .tc .b.x3.big.dn{background:var(--paper)}
 .tc .b.x3.alt{right:calc(100px*var(--u));bottom:calc(96px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
+/* ---- minigame pads: labelled buttons in the right thumb arc, Quit small at the top left */
 .tc-gp{position:absolute;inset:0;pointer-events:none}
 .tc-gp .b{border-radius:50%;padding:3px 0 0;font-size:14px}
 .tc-gp .b.big{background:var(--sign);color:var(--ink);font-size:15px}
@@ -159,6 +167,7 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc-gp .b.conf .ring{opacity:1;transition:clip-path ${CONFIRM_MS}ms linear;clip-path:inset(0 0 0 0)}
 html.tc-game .hud-tl{visibility:hidden}
 .tc[data-m=game][data-g=karaoke] .tc-stick{display:none}
+/* ---- world tags */
 .tc-tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .tc-tag{position:absolute;left:0;top:0;pointer-events:auto;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0 4px;transform:translate(-50%,-100%);touch-action:none}
 .tc-tag span{display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px 4px;background:var(--plate);color:var(--paper);border-radius:14px;font:600 12px/1.1 var(--f-body);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}

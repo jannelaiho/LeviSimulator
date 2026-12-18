@@ -32,6 +32,7 @@ const CSS = `
 .vc-call .pick{position:absolute;left:12px;right:12px;bottom:84px;z-index:2;display:none;flex-direction:column;gap:4px;max-height:150px;overflow:auto;padding:6px;box-sizing:border-box;background:#f2f4f6;box-shadow:0 0 0 3px #171c23}
 .vc-call .pick.show{display:flex}
 .vc-call .pick button{width:100%}
+/* video: the picture fills the screen, the name and clock sit on a strip above it, the buttons on one below */
 .vc-call.vid{padding:0;gap:0;justify-content:flex-start;background:#171c23}
 .vc-call .vc-vid{display:none}
 .vc-call.vid .vc-vid{display:block;flex:1;min-height:0;width:100%;object-fit:cover;background:#232a33}
@@ -42,6 +43,7 @@ const CSS = `
 .vc-call.vid .warn{position:absolute;left:8px;right:8px;top:34px;padding:5px 7px;background:#f2f4f6;color:#7a1d10}
 .vc-call.vid .btns{margin:0;padding:8px 6px 4px;background:#232a33;width:100%;box-sizing:border-box;flex-wrap:nowrap}
 .vc-call.vid .keys{padding:0 6px 7px;background:#232a33;color:#f2f4f6;width:100%;box-sizing:border-box}
+/* the phone put away mid-call: a small handset at the phone's place, out of the way of movement */
 .vc-pip{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:29;display:none;flex-direction:column;width:100px;padding:5px 5px 6px;box-sizing:border-box;
   border-radius:12px 12px 14px 14px;background:#171c23;border:2px solid #3a434f;pointer-events:auto;cursor:pointer;color:#f2f4f6;font:600 12px/1.15 var(--f-display,sans-serif)}
 .vc-pip.show{display:flex}

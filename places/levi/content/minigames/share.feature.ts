@@ -1,10 +1,10 @@
-import { type AppContext, defineFeature, type Handles } from "../features/context";
-import { MINIGAME_SHARE_ENABLED } from "../flags";
-import { PRIORITY, registerAction } from "../player/actions";
-import type { SimState } from "../sim";
+import { type AppContext, defineFeature, type Handles } from "../../../../game/src/features/context";
+import { MINIGAME_SHARE_ENABLED } from "../../../../game/src/flags";
+import { PRIORITY, registerAction } from "../../../../game/src/player/actions";
+import type { SimState } from "../../../../game/src/sim";
 import type { IceFishing } from "./iceFishing";
 import type { Molkky } from "./molkky";
-import { escapeHtml } from "../ui/hud";
+import { escapeHtml } from "../../../../game/src/ui/hud";
 import {
   FISH_ORDER,
   FISH_SEE_M,
@@ -18,7 +18,7 @@ import {
   resultCode,
   WATCH_M,
   type HeardGame,
-} from "./molkkyWire";
+} from "../../../../game/src/minigames/molkkyWire";
 
 const RETRY_MAX = 4;
 const ASK_S = 4;

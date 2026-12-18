@@ -1,4 +1,4 @@
 import { IceFishing } from "./iceFishing";
-import { defineMinigame } from "./registry";
+import { defineMinigame } from "../../../../game/src/minigames/registry";
 
 export default defineMinigame("ice", (c) => new IceFishing(c));

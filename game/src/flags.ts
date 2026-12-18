@@ -19,7 +19,7 @@
  * the server half of a flag.
  */
 
-/** Other players see mölkky throws and ice-fishing catches, and can take a seat in a friend's mölkky game (src/minigames/share.feature.ts). */
+/** Other players see mölkky throws and ice-fishing catches, and can take a seat in a friend's mölkky game (places/levi/content/minigames/share.feature.ts). */
 export const MINIGAME_SHARE_ENABLED: boolean = true;
 
 /** Show the same village crowd, fights, police and moose to every player nearby (src/npcshare). */

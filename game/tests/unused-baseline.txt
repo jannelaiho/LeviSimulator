@@ -190,7 +190,6 @@ src/maps/tiles.ts exports: TILE_PX
 src/marks/points.ts exports: yawToward
 src/marks/select.ts exports: markStrength
 src/marks/select.ts exports: reachGap
-src/minigames/molkky.ts exports: molkkyScore
 src/minigames/molkkyPitch.ts exports: FIELD_INSET
 src/minigames/molkkyPitch.ts exports: FIELD_NEAR
 src/minigames/molkkyPitch.ts exports: PITCH_BACK

@@ -18,14 +18,14 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-const dir = `${ROOT}src/minigames/`;
+const dir = `${ROOT}../places/levi/content/minigames/`;
 const files = fs
   .readdirSync(dir)
   .filter((f) => f.endsWith(".game.ts"))
   .sort();
 const ids = files.map((f) => fs.readFileSync(dir + f, "utf8").match(/defineMinigame\("([^"]+)"/)?.[1]);
 ok(JSON.stringify(ids) === JSON.stringify(["ice", "molkky"]), `ice fishing and molkky both register themselves (${ids})`);
-ok(/import\.meta\.glob[^;]*\.game\.ts/.test(fs.readFileSync(dir + "games.ts", "utf8")), "games.ts finds game files by glob, no fixed list");
+ok(/import\.meta\.glob[^;]*\.game\.ts/.test(fs.readFileSync(`${ROOT}src/minigames/games.ts`, "utf8")), "games.ts finds game files by glob, no fixed list");
 
 const a = defineMinigame("a", () => ({}));
 const b = defineMinigame("b", () => ({}));

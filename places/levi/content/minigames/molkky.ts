@@ -1,15 +1,15 @@
 import * as THREE from "three";
-import { audio } from "../audio";
-import type { SimState } from "../sim";
-import { PRIORITY, registerAction } from "../player/actions";
-import { newPose, type CharacterBatch, type Look, type Pose } from "../npc/rig";
-import { idlePose } from "../npc/anim";
-import { makeLook } from "../npc/look";
-import { Rng } from "../npc/rng";
-import { clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "./common";
-import { aimMul } from "../sim/progress";
-import { addThinPole } from "../world/thinSolids";
-import { pitchGround } from "./molkkyGround";
+import { audio } from "../../../../game/src/audio";
+import type { SimState } from "../../../../game/src/sim";
+import { PRIORITY, registerAction } from "../../../../game/src/player/actions";
+import { newPose, type CharacterBatch, type Look, type Pose } from "../../../../game/src/npc/rig";
+import { idlePose } from "../../../../game/src/npc/anim";
+import { makeLook } from "../../../../game/src/npc/look";
+import { Rng } from "../../../../game/src/npc/rng";
+import { clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "../../../../game/src/minigames/common";
+import { aimMul } from "../../../../game/src/sim/progress";
+import { addThinPole } from "../../../../game/src/world/thinSolids";
+import { pitchGround } from "../../../../game/src/minigames/molkkyGround";
 import {
   clearOfPins,
   findPitch,
@@ -24,10 +24,10 @@ import {
   STICK_SETTLE,
   STICK_STOP,
   stickStep,
-} from "./molkkyPitch";
-import { COURT_REACH } from "../player/reach";
-import { escapeHtml } from "../ui/hud";
-import { FRIEND_SEAT0, type HeardGame, type SeatScore, seatFor } from "./molkkyWire";
+} from "../../../../game/src/minigames/molkkyPitch";
+import { COURT_REACH } from "../../../../game/src/player/reach";
+import { escapeHtml } from "../../../../game/src/ui/hud";
+import { FRIEND_SEAT0, type HeardGame, type SeatScore, seatFor } from "../../../../game/src/minigames/molkkyWire";
 
 export interface MolkkyShareOut {
   opened(): void;

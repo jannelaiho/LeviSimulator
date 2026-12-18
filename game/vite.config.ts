@@ -1,16 +1,17 @@
 import { defineConfig } from "vite";
 import { eagerModules } from "./eagerModules.ts";
 import { flagsOverride } from "./flagsOverride.ts";
-import { placeJson as place } from "./placeConfig.ts";
+import { placeId, placeJson as place, root } from "./placeConfig.ts";
+import { placePack } from "./placePack.ts";
 
 const eager = eagerModules();
 const only = (re: RegExp) => (id: string) => eager.isEager(id) && re.test(id);
 const dir = (...d: string[]) => only(new RegExp(`[\\\\/]src[\\\\/](${d.join("|")})[\\\\/.]`));
 
 export default defineConfig({
-  define: place.id === "levi" ? {} : { __PLACE__: JSON.stringify(place) },
   // Dev and local test builds only: a plain `npm run build` leaves src/flags.ts as written.
   plugins: [
+    placePack(root, placeId),
     flagsOverride(),
     eager.plugin,
     { name: "place-title", transformIndexHtml: (html: string) => html.replace(/<title>[^<]*<\/title>/, `<title>${place.title}</title>`) },

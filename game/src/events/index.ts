@@ -140,6 +140,7 @@ const ALERTS: Partial<Record<HappeningKind, { title: string; text: string; at: b
   impostor: { title: "Fake Santa on the square", text: "Santas everywhere on the square, and one of them is a fraud", at: true },
   husky: { title: "Runaway husky team", text: "A sled team has slipped its stake on the main road", at: true },
   luggage: { title: "Your bag has turned up", text: "Kittilä airport called: the lost-luggage desk has it", at: true, only: bagMissing },
+  lost: { title: "Lost tourist", text: "Somebody on the main road cannot find their hotel", at: true },
   flight: { title: "Tourist about to miss a flight", text: "Somebody at the bus stop needs a lift to the airport, fast", at: true },
 };
 const HERD_CHANT = ["Poro! Poro on the road!", "Honk if you must", "They have right of way. Always.", "Mind the antlers"];
@@ -221,6 +222,7 @@ export class EventSystem {
   guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
   jobTarget: { x: number; z: number; label: string; icon: string } | null = null;
   carTarget: { x: number; z: number; label: string; icon: string } | null = null;
+  errandTarget: { x: number; z: number; label: string; icon: string } | null = null;
   pikeTarget: { x: number; z: number; label: string; icon: string } | null = null;
   readonly encounters: LiveEncounter[] = [];
   encounterN = 0;
@@ -654,6 +656,13 @@ export class EventSystem {
       this.beacons.add(ct.x, gy, ct.z, ct.icon, "ping", cam, true);
       this.addEncounter("frozencar", ct.label, ct.icon, ct.x, ct.z, NaN);
       this.targets.unshift({ key: "frozencar", x: ct.x, y: gy, z: ct.z, label: `${ct.icon} ${ct.label}`, kind: "ping" });
+    }
+    const et = this.errandTarget;
+    if (et) {
+      const gy = w.heightAt(et.x, et.z);
+      eventMarkers.push({ x: et.x, z: et.z, icon: et.icon, label: et.label, active: true, kind: "ping" });
+      this.beacons.add(et.x, gy, et.z, et.icon, "ping", cam, true);
+      this.targets.unshift({ key: "errand", x: et.x, y: gy, z: et.z, label: `${et.icon} ${et.label}`, kind: "ping" });
     }
     const pt = this.pikeTarget;
     if (pt) {

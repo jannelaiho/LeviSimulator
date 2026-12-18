@@ -3,7 +3,7 @@ import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
-import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
+import { BLEND_KEYS as NUM_KEYS, CharacterBatch, newPose, ROOT_KEYS, type HandPose, type Pose } from "../npc/rig";
 import {
   buttPose,
   crashPose,
@@ -37,7 +37,6 @@ import { downGetUp } from "../sim/fall";
 import { jumpLevel } from "../sim/jumpCharge";
 import { peePose } from "./emotes";
 import { benchPose } from "./sit";
-import { BLEND_KEYS as NUM_KEYS, ROOT_KEYS } from "../npc/rig";
 import { kickSledPose, sledRidePose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import { isHotTubSeat } from "../world/seats";

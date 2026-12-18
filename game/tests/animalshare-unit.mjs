@@ -98,6 +98,48 @@ dogCopy.mirror(5 * 256 + 1, "dog", 3, 0, 3, 0, 0, 0, 1, 0, true);
 dogCopy.mirrorBodies[0].react.strike(9, 1, 0);
 check(copies(dogCopy) === 1 && dogCopy.mirrorBodies[0].react.launch(1, 0, 1) === false, "a party's dog copy is not hittable");
 
+function scene2members() {
+  const out = [];
+  hu.shareableHunters(
+    (b, look) => out.push({ x: b.x, z: b.z, yaw: b.yaw, look }),
+    () => {},
+  );
+  return out;
+}
+const ownDog = hu.animals.find((q) => q.active && q.kind === "dog");
+check(!hu.isJoinedHunter(hu.people.find((q) => q.active).body), "an unjoined party is not joined");
+const given = scene2members();
+const person = hu.people.find((q) => q.active).body;
+const gone = hu.releaseHunt(person);
+check(gone && gone.length === given.length + 1 && !ownDog.active && scene2members().length === 0, "releasing a party ends it and names its people and dog");
+check(hu.releaseHunt(person) === null, "a released party cannot be released twice");
+const heir = new m.ForestLife(world, 24);
+heir.lastCtx = hu.lastCtx;
+const heirBody = heir.adoptHunt(given, given[0].x, given[0].z);
+let heirPeople = 0;
+heir.shareableHunters(
+  (b, look) => {
+    if (look && b.role === "hunter") heirPeople++;
+  },
+  () => {},
+);
+check(heirBody && heirBody.role === "hunter" && heirPeople === given.length, "an adopted party has every hunter of the copies");
+check(heir.joinHunt(given[0].x, given[0].z, true), "a hunter of an adopted party can be joined");
+check(heir.isJoinedHunter(heirBody), "a joined party's hunters say so");
+check(heir.releaseHunt(heirBody) === null, "a joined party cannot be released");
+check(new m.ForestLife(world, 25).adoptHunt([], 0, 0) === null, "no copies, no party");
+
+const full = new m.ForestLife(world, 26);
+full.lastCtx = hu.lastCtx;
+let made = 0;
+for (let i = 0; i < 6; i++) if (full.adoptHunt(given, given[0].x, given[0].z)) made++;
+check(made >= 2 && made < 6, "adopted parties respect the scene cap");
+const dogs = new m.ForestLife(world, 27);
+dogs.mirror(5 * 256 + 1, "dog", 3, 0, 3, 0, 0, 0, 1, 0, true);
+dogs.mirror(6 * 256 + 1, "dog", 3, 0, 3, 0, 0, 0, 1, 0, true);
+dogs.dropDogMirrors(5, 3, 3, 25);
+check(copies(dogs) === 1, "a taken party's dog copy goes, another player's stays");
+
 if (failures) {
   console.log(`animalshare-unit: ${failures} failed`);
   process.exit(1);

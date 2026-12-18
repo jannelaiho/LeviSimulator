@@ -10,6 +10,7 @@ import { C, Chunked, deferredMeshes, Proto, box, cyl, deform, place, rod, sphere
 import { distSqToSegment, rng } from "./util";
 import { addThinPole } from "./thinSolids";
 import { ParkingGroup } from "../render/parking";
+import { BUDGET } from "../render/budget";
 
 const CHUNK = 300;
 const NEAR = 480;
@@ -86,6 +87,71 @@ function stumpProto(seed: number): Proto {
     { geo: deform(sphere(1, 7, 3), (v) => v.set(v.x * 0.3, Math.max(v.y, 0) * 0.22, v.z * 0.3)).translate(0, h - 0.04, 0), color: SNOW },
     { geo: deform(sphere(1, 7, 3), (v) => v.set(v.x * 0.55, Math.max(v.y, 0) * 0.2, v.z * 0.55)).translate(0, -0.02, 0), color: SNOW },
   ]);
+}
+
+const TYKKY_MAX = 380;
+const HUMP_MAX = 150;
+
+function rimeShade(p: Proto, r: () => number, hollow: THREE.Color): void {
+  const c = new THREE.Color();
+  for (let i = 0; i < p.nor.length; i += 3) {
+    const ny = p.nor[i + 1];
+    c.copy(SNOW).multiplyScalar(0.9 + r() * 0.1);
+    if (ny < 0.1) c.lerp(RIME, 0.7).lerp(hollow, Math.min(0.5, -ny * 0.5));
+    else if (ny < 0.5) c.lerp(RIME, 0.45);
+    p.col[i] = c.r;
+    p.col[i + 1] = c.g;
+    p.col[i + 2] = c.b;
+  }
+}
+
+function lump(r: () => number, rad: number, squash: number, x: number, y: number, z: number): THREE.BufferGeometry {
+  const k = [r() * 6.28, r() * 6.28, r() * 6.28];
+  return deform(sphere(1, BUDGET.on ? 5 : 7, BUDGET.on ? 3 : 4), (v) => {
+    const n = 1 + 0.3 * Math.sin(v.x * 4.1 + k[0]) * Math.sin(v.y * 3.7 + k[1]) + 0.18 * Math.sin(v.z * 5.3 + v.x * 2 + k[2]);
+    v.multiplyScalar(n * rad);
+    v.y *= squash;
+  }).translate(x, y, z);
+}
+
+function tykkyProto(seed: number): Proto {
+  const r = rng(seed);
+  const parts: Part[] = [{ geo: cyl(0.1, 0.16, 0.9, 5, 0, 0.35, 0), color: C("#2a3a2c") }];
+  const tiers = 4;
+  let y = 0.2,
+    lean = 0,
+    lx = 0;
+  for (let t = 0; t < tiers; t++) {
+    const f = t / tiers;
+    const rad = 1.5 * (1 - f * 0.68) * (0.8 + r() * 0.4);
+    lean += (r() - 0.5) * 0.5;
+    lx += (r() - 0.5) * 0.3;
+    const lobes = t === 0 ? 3 : 2;
+    for (let i = 0; i < lobes; i++) {
+      const a = r() * 6.28,
+        d = rad * 0.5 * r();
+      parts.push({ geo: lump(r, rad * (0.6 + r() * 0.3), 0.8 + r() * 0.3, lean + Math.cos(a) * d, y + rad * 0.45, lx + Math.sin(a) * d), color: SNOW });
+    }
+    y += rad * 0.62;
+  }
+  parts.push({ geo: lump(r, 0.28 + r() * 0.12, 1.4, lean + 0.1, y + 0.1, lx), color: SNOW });
+  const p = new Proto(parts);
+  rimeShade(p, r, C("#2d4535"));
+  return p;
+}
+
+function humpProto(seed: number): Proto {
+  const r = rng(seed);
+  const parts: Part[] = [{ geo: lump(r, 1, 0.55, 0, 0, 0), color: SNOW }];
+  const n = 3 + Math.floor(r() * 3);
+  for (let i = 0; i < n; i++) {
+    const a = r() * 6.28,
+      d = 0.25 + r() * 0.4;
+    parts.push({ geo: lump(r, 0.4 + r() * 0.35, 0.7 + r() * 0.3, Math.cos(a) * d, 0.1 + r() * 0.25, Math.sin(a) * d), color: SNOW });
+  }
+  const p = new Proto(parts);
+  rimeShade(p, r, C("#9db4d0"));
+  return p;
 }
 
 function snowFenceProto(): Proto {
@@ -186,6 +252,7 @@ export class Nature {
     this.placeSnowFences(summit);
     this.placeDrifts(summit);
     this.placeTreeline();
+    this.placeRime(summit, forest);
     this.placeForestFloor(forest);
 
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -454,6 +521,44 @@ export class Nature {
       n++;
     }
     this.count("drifts", n);
+  }
+
+  private placeRime([sx, sz]: [number, number], forest: Forest): void {
+    const r = rng(1485);
+    const trees = Array.from({ length: 6 }, (_, i) => tykkyProto(i + 1));
+    const humps = Array.from({ length: 4 }, (_, i) => humpProto(i + 11));
+    let nt = 0,
+      nh = 0;
+    for (let tries = 0; tries < 90000 && (nt < TYKKY_MAX || nh < HUMP_MAX); tries++) {
+      const x = sx + (r() - 0.5) * 1100,
+        z = sz + (r() - 0.5) * 1100;
+      const e = this.y(x, z);
+      const high = THREE.MathUtils.smoothstep(e, fellY(445), fellY(505));
+      if (high <= 0) continue;
+      const patch = 0.5 + 0.5 * Math.sin(x / 57 + Math.sin(z / 83) * 2) * Math.sin(z / 49 + Math.cos(x / 71) * 2);
+      if (r() > Math.sqrt(high) * (0.3 + 0.7 * patch)) continue;
+      const tree = r() < 0.7;
+      if (tree ? nt >= TYKKY_MAX : nh >= HUMP_MAX) continue;
+      const s = tree ? 0.7 + r() * r() * 1.3 : 1.2 + r() * r() * 3.2;
+      const rad = s * (tree ? 0.9 : 1);
+      if (!this.clear(x, z, rad)) continue;
+      let hit = false;
+      forest.eachTrunk(x, z, rad, () => (hit = true));
+      if (hit) continue;
+      const yaw = r() * 6.28;
+      if (tree) {
+        this.far.at(x, z).add(trees[Math.floor(r() * trees.length)], place(x, this.y(x, z) - 0.1, z, yaw, s, s * (0.85 + r() * 0.5), s, this.m));
+        this.q.addCircle(x, z, s * 0.55);
+        nt++;
+      } else {
+        this.putTilted(this.far, humps[Math.floor(r() * humps.length)], x, z, yaw, s, s * (0.7 + r() * 0.5), -0.15 * s);
+        if (s > 2) this.q.addCircle(x, z, s * 0.5);
+        nh++;
+      }
+      this.placed.push(x, z, rad);
+    }
+    this.count("rimeTrees", nt);
+    this.count("snowHumps", nh);
   }
 
   private placeTreeline(): void {

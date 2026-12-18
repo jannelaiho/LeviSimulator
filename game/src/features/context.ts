@@ -86,7 +86,7 @@ export type FramePhase =
   /** after the interiors drew, with the camera placed (speech bubbles, screen-space labels) */
   | "late";
 
-export type TickPhase = "steer" | "beforeStep" | "afterStep";
+export type TickPhase = "steer" | "beforeStep" | "preStep" | "stepped" | "afterStep";
 
 /** One object, updated in place every frame: hooks must not keep it or allocate from it. */
 export interface FrameInfo {

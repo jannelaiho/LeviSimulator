@@ -19,11 +19,13 @@
  * the server half of a flag.
  */
 
-export const ICE_SLALOM_ENABLED: boolean = false;
+/** On some days a cone slalom is marked out on the frozen lake for snowmobiles and kicksleds, timed against a shared board (src/iceslalom). */
+export const ICE_SLALOM_ENABLED: boolean = true;
 
 /** Other players see mölkky throws and ice-fishing catches, and can take a seat in a friend's mölkky game (src/minigames/share.feature.ts). */
 export const MINIGAME_SHARE_ENABLED: boolean = true;
 
+/** Show the same village crowd, fights, police and moose to every player nearby (src/npcshare). */
 export const NPC_SHARE_ENABLED: boolean = true;
 
 /** A timed giant-pike frenzy on the frozen lake: the first player in the room to land it wins (src/pikefrenzy). */
@@ -33,8 +35,10 @@ export const PIKE_FRENZY_ENABLED: boolean = true;
 export const SCREEN_SHARE_ENABLED: boolean = true;
 
 /** Skiers and sledders can also grab a tow rope behind a friend's piste groomer: a longer line, slower limits (src/tow). */
-export const TOW_SNOWCAT_ENABLED: boolean = false;
+export const TOW_SNOWCAT_ENABLED: boolean = true;
 
+/** Snow-laden spruces, timber eaves and street details in central Sirkka. */
 export const VILLAGE_WINTER_ENABLED: boolean = true;
 
+/** Show every player in a room the same Yeti rumour, search circle and creature (src/yeti/share.ts). */
 export const YETI_SHARE_ENABLED: boolean = true;

@@ -1,4 +1,3 @@
-// Node unit checks for ghost races (src/ghost/model.ts): which pistes are courses, where a run is on one, the gap to a ghost, what is saved.
 import { build } from "esbuild";
 
 const out = await build({
@@ -20,7 +19,6 @@ const check = (c, name) => {
   if (!c) failures++;
 };
 
-// a 1000 m piste along +x that falls 100 m; the file lists it bottom first to check it is turned round
 const h = (x) => 100 - x / 10;
 const piste = (o = {}) => ({
   id: "p1",
@@ -63,7 +61,6 @@ m.project(c, -50, 0, hit);
 check(hit.s === 0, "a point above the top clamps to the top");
 check(m.nearTop(c, 5, 5) && !m.nearTop(c, 40, 0), "the start is the top end");
 
-// a run at 20 m/s, 50 s long, sampled on the grid
 const mk = (speed) => {
   const r = new m.Recorder();
   r.start();
@@ -87,7 +84,6 @@ check(back.p1 && back.p1.time === 50 && back.p1.d.length === best.d.length, "a s
 check(Object.keys(m.parseBook("not json")).length === 0 && Object.keys(m.parseBook(null)).length === 0, "bad or missing saves give nothing");
 check(Object.keys(m.parseBook(JSON.stringify({ a: { t: 5, d: [1, 2, 3] }, b: { t: "x", d: [] } }))).length === 0, "a malformed run is skipped");
 
-// the wire format: small, lossless to the packed precision, and the server's plausibility check
 const sam = (t, speed) => {
   const r = new m.Recorder();
   r.start();

@@ -1,4 +1,3 @@
-// The __levi.setup debug handles (src/debug/setups.feature.ts) with a stub context: what they push and refuse.
 import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 

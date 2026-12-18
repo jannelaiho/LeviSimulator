@@ -1,4 +1,3 @@
-// Node unit checks for Tuikkuu, the panorama restaurant (src/interiors/tuikku.ts, src/world/tuikku.ts): its two
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
@@ -89,7 +88,6 @@ ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keep
     }
     ok(!!best, `"${p.label}": a solid within ${FACE_SEARCH_M} m faces the customer (${best ? best.d.toFixed(2) + " m" : "none"})`);
     if (!best) continue;
-    // the customer side is open: from the face out to the point and half a metre past it, along the whole face
     const r = best.r;
     const blocked = [];
     for (let t = 0.05; t <= best.d + 0.5; t += 0.1) {

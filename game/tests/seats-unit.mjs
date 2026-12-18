@@ -1,4 +1,3 @@
-// Node unit checks for the outdoor seats (src/world/seats.ts) and the seated pose (src/player/sit.ts benchLegs): the
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { bundleWorld, buildWorld } from "./helpers/world.mjs";
 
@@ -83,7 +82,6 @@ const ok = (c, m) => {
 
 const { props, yards, xc, tuikku, heightAt, world, season } = buildWorld(M);
 
-// the game builds chunk meshes as the camera nears them; the seat checks look at every chunk
 M.deferredMeshes.buildAll();
 const meshes = [];
 const scene = new THREE.Group();
@@ -92,8 +90,6 @@ scene.updateMatrixWorld(true);
 scene.traverse((o) => {
   if (o.isMesh) meshes.push(o);
 });
-// Every ray here points straight down, so index the drawn triangles by the 1 m ground cells they cover and test
-// only the cell's: three.js's Raycaster tries every triangle of every chunk mesh it passes, ~30 s for these rays.
 const CELL = 1;
 const cells = new Map();
 const tris = [];
@@ -151,7 +147,6 @@ const cellKey = (i, k) => i * 65536 + k;
 }
 const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
 const hit = new THREE.Vector3();
-/** the highest drawn surface a ray from y1 straight down meets before y0 (three.js Mesh.raycast's face rules), or null */
 const topBetween = (x, z, y1, y0) => {
   ray.origin.set(x, y1, z);
   const l = cells.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));

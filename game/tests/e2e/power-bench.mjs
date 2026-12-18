@@ -18,8 +18,6 @@ const opt = (k, d) => (a.includes(`--${k}`) ? a[a.indexOf(`--${k}`) + 1] : d);
 const tier = opt("tier", "high");
 const seconds = Number(opt("seconds", 15));
 const fps = opt("fps", "");
-// --profile <scene>: a CPU profile of that scene, printed as the functions with the most self time
-// (build with `npx vite build --minify false` for readable names)
 const profile = opt("profile", "");
 let hot = [];
 const topFunctions = (p) => {
@@ -35,7 +33,6 @@ const topFunctions = (p) => {
   const total = new Map();
   for (const id of p.samples) {
     self.set(key(id), (self.get(key(id)) ?? 0) + per);
-    // time in a function and everything it called, each function once per sample however deep it recurses
     const seen = new Set();
     for (let n = id; n !== undefined; n = parent.get(n)) seen.add(key(n));
     for (const k of seen) total.set(k, (total.get(k) ?? 0) + per);

@@ -1,4 +1,3 @@
-// Node unit checks for the tow rope (src/tow): the wire code and the rope spring.
 import { build } from "esbuild";
 
 const out = await build({
@@ -43,7 +42,6 @@ ok(Math.hypot(o.ax, o.az) <= 26 + 1e-9, "pull is capped");
 M.ropePull(0, 0, 0, -12, 0, -(M.ROPE_LEN + 1), 0, 0, o);
 ok(o.az <= 0 && o.az > -1000, "a skier running over the hook is not pushed back");
 
-// simulate: a skier on a rope behind a snowmobile at 8 m/s ends up following at about its speed
 let z = 0,
   vz = 0,
   hz = -6;
@@ -57,11 +55,9 @@ for (let i = 0; i < 600; i++) {
 ok(Math.abs(vz + v) < 1.5, `towed skier matches speed (${vz.toFixed(2)})`);
 ok(Math.abs(z - hz) < M.ROPE_LEN + 1.5, `towed skier stays near the rope length (${(z - hz).toFixed(2)})`);
 
-// hook sits behind the vehicle
 const h = M.hookOf(10, 10, 0, { x: 0, z: 0 });
 ok(Math.abs(h.x - 10) < 1e-9 && h.z > 10, "hook is behind a vehicle facing -z");
 
-// a sled or tube on the rope: the driver rides in the sled code, every other sled code is no tow
 for (const kind of [0, 1])
   for (const id of [0, 5, 4095]) {
     const v = M.sledToWire({ kind, color: 3, towedBy: id, spinRate: 2, lean: 0.5, brake: true });

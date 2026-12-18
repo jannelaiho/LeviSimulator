@@ -1,6 +1,3 @@
-// Node unit checks for the mega big-air jumps (src/world/megaJumps.ts) on the real world data: there are a few, each
-// one lands a skier on its run at every speed from a crawl to the ski speed cap without a crash, a fast one gets
-// real air, and the plain kickers and the rollers and banked turns keep out of the mega jumps' flights.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -34,7 +31,6 @@ const hb = readFileSync(W + meta.heightFile);
 const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
 const info = console.info;
 console.info = () => {};
-// with the game's road and path check; its obstacles (trees, poles) are only known once the whole world is built
 const q = new M.WorldQueries(f, meta.size / 2);
 const megas = M.findMegaJumps(hf, f, (x, z) => !q.isOnRoad(x, z) && !q.isOnPath(x, z));
 const jumps = new M.SlopeJumps(hf, f, undefined, megas);

@@ -1,6 +1,3 @@
-// Node unit checks for Local Legend (src/legend): the title ladder, steps counting only in order, finales gated
-// behind Regular, credit for quests finished before the arcs existed, bad saves repaired, staff prices, and the arc
-// data pointing at real quests.
 import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -45,7 +42,6 @@ const ok = (c, m) => {
 };
 const fresh = (done = {}) => ({ player: {}, stats: {}, quests: { v: 1, active: [], done: { ...done }, total: 0, focus: 0 } });
 
-// title ladder
 ok(L.titleFor(0, 0).name === "Day-tripper", "standing 0 is Day-tripper");
 ok(L.titleFor(2, 0).id === "daytripper", "standing 2 is still Day-tripper");
 ok(L.titleFor(3, 0).id === "regular", "standing 3 is Regular");
@@ -54,13 +50,11 @@ ok(L.titleFor(10, 3).id === "local", "standing 10 is Local");
 ok(L.titleFor(23, 7).id === "local", "seven arcs done is not yet Legend");
 ok(L.titleFor(24, 8).name === "Legend of Levi", "all eight arcs done is Legend of Levi");
 
-// a new character
 let s = fresh();
 ok(L.standingOf(s) === 0 && L.titleOf(s).id === "daytripper", "a new character has standing 0");
 ok(L.stepOf(s, "bartender") === 0 && L.stepOf(s, "instructor") === 0, "a new character starts every arc at step 0");
 ok(L.stepOf(s, "teemu") === 0, "a giver without an arc reads as step 0");
 
-// order
 ok(L.advance(s, "contest") === null, "step 2's quest does not count before step 1");
 ok(L.advance(s, "award_night") === null, "the finale does not count early");
 let a = L.advance(s, "happy_hour");
@@ -70,7 +64,6 @@ ok(L.advance(s, "backflip") === null, "a quest outside any arc adds nothing");
 a = L.advance(s, "shared_round");
 ok(a && a.step === 2, "the co-op Shared round counts as Jonna's step 2");
 
-// gating
 ok(!L.finaleOpen(s, "award_night"), "Award night stays closed below Regular");
 ok(L.advance(s, "award_night") === null, "Award night cannot count below Regular");
 ok(L.giverLine(s, "bartender").includes("know your face"), "Jonna hints at needing more standing");
@@ -88,16 +81,13 @@ ok(L.giverLine(s, "bartender") === L.ARC_BY_GIVER.get("bartender").after, "Jonna
 a = L.advance(s, "relay");
 ok(a && a.arc.giver === "instructor" && a.step === 2, "the Baton relay counts as Pirjo's step 2");
 
-// wheel tags
 const def = (id) => L.QUEST_BY_ID.get(id) ?? [...L.FINALES, ...L.FINALES_MORE, ...L.STEP_QUESTS].find((f) => f.id === id);
 ok(L.stepTag(s, def("demo_day")) === "★ Pirjo's story 3/3", "Demo day is tagged as Pirjo's step 3");
 ok(L.stepTag(s, def("butt_slide")) === null, "a done step's quest has no tag");
 
-// saving keeps progress
 const back = JSON.parse(JSON.stringify(s));
 ok(L.stepOf(back, "bartender") === 3 && L.standingOf(back) === 5, "progress survives a JSON round trip");
 
-// credit for quests finished before the arcs existed
 s = fresh({ happy_hour: 3, contest: 4, butt_slide: 2 });
 ok(L.stepOf(s, "bartender") === 2 && L.stepOf(s, "instructor") === 1 && L.standingOf(s) === 3, "old quests are credited in order");
 s = fresh({ contest: 4, black_run: 2 });
@@ -109,7 +99,6 @@ ok(L.stepOf(s, "bartender") === 1, "credit is given once, not again on every rea
 s = { ...fresh(), quests: undefined };
 ok(L.standingOf(s) === 0, "a save with no quests at all starts at 0");
 
-// broken saves are repaired, not trusted
 s = fresh({ happy_hour: 1 });
 s.legend = { v: 1, steps: { bartender: 7, instructor: "x" } };
 ok(L.stepOf(s, "bartender") === 1 && L.stepOf(s, "instructor") === 0, "out-of-range steps are re-credited");
@@ -121,7 +110,6 @@ s.legend = { v: 1, steps: { bartender: 3 }, bar: 5 };
 L.legendOf(s);
 ok(s.legend.bar === undefined, "a non-string bar id is dropped");
 
-// staff prices
 s = fresh();
 ok(L.staffPriceIn(s, "bar-1") === 1, "no legend save, no discount");
 ok(s.legend === undefined, "reading the price does not create legend state");
@@ -131,7 +119,6 @@ ok(L.staffPriceIn(s, "bar-2") === 1 && L.staffPriceIn(s, null) === 1, "only at h
 s.legend.steps.bartender = 2;
 ok(L.staffPriceIn(s, "bar-1") === 1, "no staff prices before the finale");
 
-// the data
 const giverIds = new Set(Object.keys(L.GIVERS));
 ok(L.LOCALS.length === 8 && L.LOCALS.every((g) => giverIds.has(g)) && new Set(L.LOCALS).size === 8, "the Locals list holds the eight givers once each");
 ok(new Set(L.ARCS.map((x) => x.giver)).size === L.ARCS.length, "one arc per giver");
@@ -162,14 +149,12 @@ ok(
   "the new story and step quests need no friends",
 );
 
-// the Locals list
 s = fresh({ happy_hour: 1 });
 const html = L.localsHtml(s);
 ok(html.includes("Day-tripper · standing 1 · Regular at 3"), "the list shows the title, standing and the next title");
 ok((html.match(/class="rw/g) ?? []).length === 8, "the list has a row per giver");
 ok(html.includes("●○○") && html.includes("○○○"), "pips show each arc's steps");
 
-// the second pair of arcs
 s = fresh({ lonkero: 1, avanto: 1, ski_pole: 1, lost_boot: 1 });
 ok(L.stepOf(s, "teemu") === 2 && L.stepOf(s, "reception") === 2, "Teemu's and Sanna's earlier quests are credited in order");
 ok(L.standingOf(s) >= L.REGULAR_STANDING, "four steps make a Regular");
@@ -180,7 +165,6 @@ s = fresh({ lonkero: 1, carpool: 1 });
 ok(L.advance(s, "sauna_night") === null, "Sauna night does not count before the player is a Regular");
 for (const g of ["teemu", "reception"]) ok(L.ARC_BY_GIVER.get(g).favour.kind === "wardrobe", `${g}'s favour is a wardrobe item`);
 
-// the last four arcs
 s = fresh({ lost_tourist: 1, summit_postcard: 1, carrot: 1, still_life: 1, reindeer: 1, fence_check: 1, safari: 1, test_ride: 1 });
 for (const g of ["tourist", "sculptor", "herder", "guide"]) ok(L.stepOf(s, g) === 2, `${g}'s solo steps are credited in order`);
 ok(

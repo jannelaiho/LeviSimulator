@@ -26,7 +26,6 @@ export { seasonSpots } from "./src/season/mount.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
 `;
 
-/** Bundles the world modules plus `extraExports` (more `export ... from "./src/..."` lines) and imports the result. */
 export const bundleWorld = async (extraExports = "") => {
   const out = await build({
     stdin: { contents: WORLD_EXPORTS + extraExports, resolveDir: ROOT, loader: "ts" },

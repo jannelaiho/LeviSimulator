@@ -1,5 +1,3 @@
-// Node unit checks for the phone camera's keys on Controls: while it is up the arrow keys turn instead of walk, WASD still walks,
-// and held() sees a key even when input is switched off (the camera drives the turn from it).
 import { build } from "esbuild";
 
 const handlers = {};

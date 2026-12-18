@@ -22,7 +22,6 @@ try {
   const idB = await B.evaluate(() => window.__leviNet.selfId);
   check(!!(await untilNode(async () => (await sees(A, idB)) && (await sees(B, idA)), 20000)), `A (${idA}) and B (${idB}) see each other`);
 
-  // 1. B's connection drops (the socket dies as on a network change) and B reconnects by itself
   const logA0 = await log(A);
   await B.evaluate(() => window.__leviNet.client.ws.close(4000));
   let gapA = false,
@@ -44,7 +43,6 @@ try {
   check(!/flew home|arrived in Sirkka/.test(logA1), `A's chat has no leave or arrival for the drop: ${JSON.stringify(logA1)}`);
   check(!/Lost the connection/.test(await toasts(B)), "a short drop shows B no lost-connection toast");
 
-  // 2. chat said while B is away reaches B when it comes back, once
   await B.evaluate(() => {
     const c = window.__leviNet.client;
     c.stopped = true;
@@ -76,7 +74,6 @@ try {
   check(!!gone && took >= GRACE_MS - 1000, `B leaves A's world when the grace is over (${(took / 1000).toFixed(1)} s)`);
   check(/flew home/.test(await log(A)), "A's chat says B flew home");
 
-  // 4. B comes back after that: a fresh arrival; then B closes the page and leaves at once
   await B.evaluate(() => window.__leviNet.client.start(window.__leviNet.client.room));
   check(!!(await untilNode(() => B.evaluate(() => window.__leviNet.client.status === "online"), 15000)), "B can join again");
   const idB2 = await B.evaluate(() => window.__leviNet.selfId);
@@ -84,7 +81,6 @@ try {
   check(!!(await untilNode(() => sees(A, idB2), 10000)), "A sees B again");
   checkNoErrors("A", A);
   checkNoErrors("B", B);
-  // a closing tab runs its pagehide handler, which says goodbye
   await B.close({ runBeforeUnload: true });
   const t1 = Date.now();
   check(!!(await untilNode(async () => !(await sees(A, idB2)), 10000, 100)), `closing B's page removes B at once (${Date.now() - t1} ms)`);

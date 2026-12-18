@@ -1,5 +1,3 @@
-// Node unit checks for the terrain sun-shade map (src/render/next/terrainShadeMath.ts): a ridge shades the ground
-// on its far side from the sun and not the near side, a higher sun shortens the shadow, and the soft edge is soft.
 import { build } from "esbuild";
 
 const out = await build({
@@ -18,7 +16,6 @@ const ok = (condition, message) => {
   if (!condition) bad++;
 };
 
-// 2000 m square, flat at 0 with a 200 m high, 80 m wide ridge running east-west along z = 0
 const n = 201,
   size = 2000;
 const h = new Float32Array(n * n);

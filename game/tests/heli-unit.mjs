@@ -1,4 +1,3 @@
-// Node unit checks for the helicopter rides (src/heli): the flight maths, the helipad site search and the model.
 import { build } from "esbuild";
 
 const out = await build({
@@ -20,7 +19,6 @@ const check = (c, name) => {
   if (!c) failures++;
 };
 
-// a ridge between the pad (y 100) and the summit (y 400): ground rises with x, with a 500 m bump halfway
 const ground = (x) => 100 + Math.max(0, x) * 0.3 + (Math.abs(x - 1000) < 150 ? 200 : 0);
 const a = { x: 0, y: 100, z: 0 };
 const b = { x: 2000, y: 700, z: 0 };

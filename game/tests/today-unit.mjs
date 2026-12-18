@@ -1,4 +1,3 @@
-// Node unit checks for the Today card's content (src/today/model.ts): which happening it points at and what it prints.
 import { build } from "esbuild";
 
 const out = await build({

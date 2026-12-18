@@ -1,5 +1,3 @@
-// Node unit checks for src/render/staticGroups.ts: an unmoving group no longer makes three.js recompute every
-// descendant's world matrix each frame, and world matrices stay right when a group moves or gains a child.
 import { build } from "esbuild";
 
 const ROOT = new URL("..", import.meta.url).pathname;

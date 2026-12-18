@@ -1,5 +1,3 @@
-// Node unit check for the Quests phone app (src/quests/phoneApp.ts): a joined co-op quest is listed under "On now"
-// with its group, Track and Leave, and nothing co-op shows when no group is joined. Uses a stub document, no browser.
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

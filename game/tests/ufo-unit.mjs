@@ -1,4 +1,3 @@
-// Node unit checks for the night's UFO (src/ufo/rules.ts): seeded by the game day, evenings only, a plausible share of nights.
 import { build } from "esbuild";
 
 const out = await build({ entryPoints: ["src/ufo/rules.ts"], bundle: true, write: false, format: "esm", platform: "node" });

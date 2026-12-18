@@ -1,6 +1,3 @@
-// Node unit checks for the blackout dream (src/sim/dream.ts): where the light and the thing start, that only a walk
-// outdoors can dream, the thing's chase and that it holds still while watched, the three endings, and the wake-up
-// each ending gives through the blackout (src/sim/stats.ts).
 import { build } from "esbuild";
 
 const out = await build({
@@ -27,7 +24,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// doors face away from the venue centre (+x); the player stands at the origin
 const venue = (id, kind, x, z) => ({ id, name: id, kind, x: x - 5, z, door: [x, z] });
 const VENUES = [
   venue("Too Near Bar", "bar", 20, 0),
@@ -57,7 +53,6 @@ const dreamer = (seed, venues) => {
   return s;
 };
 
-// where it starts
 {
   const s = dreamer(3);
   const d = s.blackout.dream;
@@ -71,7 +66,6 @@ const dreamer = (seed, venues) => {
   ok(none.home === "a cabin in the trees" && Math.abs(Math.hypot(none.lx, none.lz) - 90) < 1e-9, "with no venue in range, the light is 90 m ahead");
 }
 
-// who can dream
 {
   const s = fresh();
   ok(M.canDream(s), "walking outdoors can dream");
@@ -87,7 +81,6 @@ const dreamer = (seed, venues) => {
   }
 }
 
-// the chase
 {
   ok(M.chaseSpeed(0) === 3 && M.chaseSpeed(40) === 7 && M.chaseSpeed(400) === 7, "the thing speeds up from 3 to 7 m/s over 40 s, under a road sprint");
   const s = dreamer(3);
@@ -104,7 +97,6 @@ const dreamer = (seed, venues) => {
   ok(d.rx === r1, "watched, it holds still");
 }
 
-// the endings, and the wake-up each gives
 const runOut = (s, pre) => {
   pre(s);
   for (let i = 0; i < 2000 && M.dreaming(s); i++) M.stepDream(s, 0.05);
@@ -146,7 +138,6 @@ const runOut = (s, pre) => {
   );
 }
 
-// a held blackout, the walk and saves
 {
   const s = dreamer(7);
   M.stepBlackout(s, world(), 1);

@@ -14,7 +14,6 @@ const out = await build({
 });
 const { CameraRig, THREE } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
-// Flat ground, a tall wall at z >= 0.8 with the camera orbiting behind the player (yaw 0 puts it at +z).
 const heightAt = () => 0;
 const wall = (_x, z) => z >= 0.8;
 const p = { mode: "walk", yaw: 0, speed: 0, grounded: true, butt: false, airTime: 0, vy: 0, steer: 0 };

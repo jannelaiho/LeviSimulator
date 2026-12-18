@@ -1,4 +1,3 @@
-// Node unit checks for src/sim/hotelStart.ts (the title's "Start at <hotel>" entry): when a saved trip may start at
 import { build } from "esbuild";
 
 const out = await build({

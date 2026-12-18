@@ -1,10 +1,7 @@
-// Node unit checks for the snow kickers along the pistes (src/world/slopeJumps.ts): the real world data gets kickers
-// all over the fell, not just on a few of the longest runs, each lands on a run and none lands on another.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-// the terrain module reads saved settings as it loads
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const out = await build({
   stdin: {
@@ -76,7 +73,6 @@ for (const a of jumps)
     if (ahead > 2 && ahead < 55 && side < 6) inFlight++;
   }
 ok(inFlight === 0, `no kicker sits in another one's flight or landing (${inFlight})`);
-// a fast skier off a big kicker flies 60 m and more: the next kicker in the lane lies beyond that
 let tooNear = 0;
 for (const a of jumps.filter((j) => j.K === undefined && j.H >= 2))
   for (const b of jumps) {

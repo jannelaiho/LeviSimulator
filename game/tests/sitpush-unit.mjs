@@ -1,4 +1,3 @@
-// Node unit checks for shoving a seated player (src/npc/index.ts NpcSystem.pushPlayer, used by main.ts): a
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 

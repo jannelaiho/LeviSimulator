@@ -1,4 +1,3 @@
-// Node unit checks for a Hold E variant laid over an action (src/crime/holdVariant.ts, used by the ski snatch and
 import { build } from "esbuild";
 
 const out = await build({

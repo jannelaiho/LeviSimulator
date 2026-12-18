@@ -1,4 +1,3 @@
-// Node unit checks for the feature flag override (flagsOverride.ts): the VITE_FLAGS / ?flags= parser, that a plain
 import { build, transform } from "esbuild";
 import fs from "node:fs";
 
@@ -54,7 +53,6 @@ ok(
   "a plain build (no VITE_FLAGS) rewrites only the preview flag and leaves the other flags as written",
 );
 ok(transformFlags("export const KEPT_ENABLED: boolean = true;\n", false, "") === null, "a plain build with no preview flag leaves the file untouched");
-// preview flags: a plain build reads ?flags= for them only, and only to turn them on
 const plain = (await transform(transformFlags(source, false, "", undefined, ["later"]), { loader: "ts", format: "esm" })).code;
 const runPlain = async (search) => {
   globalThis.location = { search };

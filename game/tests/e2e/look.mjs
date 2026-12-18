@@ -169,8 +169,6 @@ try {
       rig.autoFollow = false;
       rig.snap();
     }, cam);
-    // --do "<js>": an expression or function body run with `L` = window.__levi at every stop, after the camera is
-    // placed and before the settle frames (emote, spawn something, open an app); a promise is awaited
     for (const code of opt.do) {
       const r = await page.evaluate(
         async ([c]) => {

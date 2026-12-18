@@ -212,7 +212,6 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
     "no rental hut in front of a door",
   );
 
-  // the game's own search for the pitch (Molkky.findSite), which sees the ground the dressing took (takenSpots.ts)
   const pitch = M.findPitch(M.pitchGround(world, false), props.square[0], props.square[1]);
   const queue = (l) => {
     const big = l.type === "gondola" || l.type === "chair_lift";
@@ -236,7 +235,6 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
     for (const l of f.lifts) if (l.points.length >= 2 && Math.hypot(l.points[0][0] - x, l.points[0][1] - z) < queue(l)) add("in a lift queue", x, z);
     for (const h of huts) if (Math.hypot(h.x - x, h.z - z) < 4.5) add("at a rental hut", x, z);
     if (pitch) {
-      // the pitch (molkkyPitch.ts: 2.5 m behind the line to 9 m out, 3.2 m either side) and a metre round it
       const a = (x - pitch.x) * pitch.dx + (z - pitch.z) * pitch.dz,
         c = -(x - pitch.x) * pitch.dz + (z - pitch.z) * pitch.dx;
       if (a > -3.5 && a < 10 && Math.abs(c) < 4.2) add("on the mölkky pitch", x, z);

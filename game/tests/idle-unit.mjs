@@ -27,7 +27,6 @@ const ok = (condition, message) => {
   if (!condition) failed++;
 };
 
-// a job that needs three calls, then one that needs one
 const order = [];
 let calls = 0;
 runIdle(() => {
@@ -47,7 +46,6 @@ runIdle(() => {
 await new Promise((r) => setTimeout(r, 30));
 ok(ran && idleWaiting() === 0, "a job runs by itself in a later slice");
 
-// banks: a fan of triangles standing 0.5 m above flat ground
 const hf = { heightAt: () => 0 };
 const mesh = () => {
   const pos = [];
@@ -68,7 +66,6 @@ const whole = new SnowBankField(hf, [mesh()]);
 whole.build(Infinity);
 const sliced = new SnowBankField(hf, [mesh()]);
 let slices = 0;
-// zero-length slices: each call does the least it may (one batch of 256 triangles)
 let probe = 0;
 while (!sliced.build(0)) {
   slices++;

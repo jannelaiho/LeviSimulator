@@ -1,5 +1,3 @@
-// Node unit checks for the open chairlift and gondola stations (src/world/lifts.ts): every deck stands clear of
-// the ground under its whole footprint, people walk on its top, and no map building or piste pole crowds it.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -67,7 +65,6 @@ const crowding = M.stationBuildingIds(f);
 f.buildings = f.buildings.filter((b) => !crowding.has(b.id));
 const lifts = new M.Lifts(hf, f, new M.GlowMap(meta.size / 2, 8), []);
 
-// each station: its end of the line, the line's direction there, and its deck's size as lifts.ts builds it
 const stations = [];
 for (const l of f.lifts) {
   if ((l.type !== "chair_lift" && l.type !== "gondola") || l.points.length < 2) continue;

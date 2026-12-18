@@ -1,4 +1,3 @@
-// Node unit checks for the giant pike frenzy rules (src/pikefrenzy/rules.ts, sim.ts).
 import { build } from "esbuild";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -45,7 +44,6 @@ ok(R.windowAt(0) === null && R.windowAt(1000) === null, "day 1 has none");
 
 ok(R.giantKg(0) > 13.7 && R.giantKg(1) < 50, "the giant pike beats the lake record and fits the wire's grams");
 
-// claims: the first claim stands after HOLD_S; a rival with a lower id beats a pending claim; a higher id does not
 let c = new R.Claims();
 ok(c.land(3, 7, 0) && !c.decided(4) && c.decided(3), "a claim is pending");
 ok(!c.settle(3, R.HOLD_S - 0.1) && c.settle(3, R.HOLD_S) && !c.settle(3, 99), "it settles once, after the hold");

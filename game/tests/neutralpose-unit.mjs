@@ -1,5 +1,3 @@
-// Node unit checks for the shared neutral pose (src/npc/rig.ts): every rig starts from it, newPose adds only the
-// smoking and holding fields on top, and a new pose is its own object.
 import { build } from "esbuild";
 
 const out = await build({

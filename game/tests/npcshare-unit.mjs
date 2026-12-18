@@ -1,5 +1,3 @@
-// Node unit checks for shared village NPCs: the room's check of an "l" message (validNpcEntries in
-// src/net/protocol.ts) and the entry codec in src/npcshare/wire.ts (looks to ints and back, fight flags).
 import { build } from "esbuild";
 
 const out = await build({
@@ -27,7 +25,6 @@ const check = (c, name) => {
 const near = () => true;
 const head = (slot = 1) => [slot, 0, 1000, 200, -3000, 100, 150, 0];
 
-// the room's check
 check(m.validNpcEntries(["l"], 1, near)?.length === 0, "an empty message is a heartbeat");
 check(m.validNpcEntries(["l", head()], 1, near)?.length === 1, "a bare entry passes");
 check(
@@ -70,7 +67,6 @@ check(
 const far = m.validNpcEntries(["l", head(1), [2, 0, 900000, 0, 0, 0, 0, 0]], 1, (x) => x < 100000);
 check(far.length === 1 && far[0][0] === 1, "entries away from the sender are dropped");
 
-// looks survive the trip
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const color = () => new m.Color(Math.floor(rnd() * 0xffffff));
@@ -134,7 +130,6 @@ const worst = JSON.stringify([
   Array(m.NPC_HEAD_LEN).fill(-10000000),
 ]);
 check(worst.length <= m.MAX_MSG_BYTES, `a full message fits MAX_MSG_BYTES (${worst.length} <= ${m.MAX_MSG_BYTES}); real looks ~${longest} chars`);
-// with FX_CROWD: NPC_ENTRIES_MAX entries, six of them with looks (share.ts LOOKS_PER_CROWD_MSG), widest legal values
 const crowd = JSON.stringify([
   "l",
   ...Array.from({ length: 6 }, () => [...Array(m.NPC_HEAD_LEN).fill(-10000000), ...Array(m.NPC_LOOK_LEN).fill(16777215)]),
@@ -142,7 +137,6 @@ const crowd = JSON.stringify([
 ]);
 check(crowd.length <= m.NPC_MSG_MAX, `a full crowd message fits NPC_MSG_MAX (${crowd.length} <= ${m.NPC_MSG_MAX})`);
 
-// fight flags
 check(m.fightFlags(null) === 0, "no fight, no flags");
 check(m.fightFlags({ mode: "down" }) === m.F.down, "knocked down sends the down bit");
 const hook = m.fightFlags({ mode: "angry", nmove: "hook", mt: 0.1 });

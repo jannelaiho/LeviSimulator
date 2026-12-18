@@ -1,5 +1,3 @@
-// Node unit checks for the runaway husky team's pure motion (src/huskyrun/sim.ts): a smooth run that tires and stops,
-// bouncing between the ends of its stretch of road, the same on every client.
 import { build } from "esbuild";
 
 const out = await build({
@@ -40,7 +38,6 @@ ok(slows, "the team only ever slows down");
 ok(M.runSpeed(0, LEN) === M.V_START && M.runSpeed(LEN, LEN) === 0, "it starts flat out and stands still at the end");
 ok(M.runSpeed(120, LEN) <= M.V_TIRED + 1e-9 && M.runSpeed(120, LEN) > 3, "once tired a person on foot can catch it (3.2 m/s)");
 
-// a straight road, 1000 m along x, the stop in the middle
 const road = new M.Path([
   [0, 0],
   [1000, 0],
@@ -83,7 +80,6 @@ for (let t = 0; t <= LEN; t += 0.5) {
 }
 ok(onRoad, "on a short road the team stays on it");
 
-// i (the dog's rank) puts rows behind the leader
 M.dogAt(road, 500, 5, LEN, 0, o);
 const lead = o[0];
 M.dogAt(road, 500, 5, LEN, 4, o);
@@ -96,7 +92,6 @@ const x0 = o[0];
 M.dogAt(road, 500, M.realSecs(0.5), M.realSecs(180), 0, o);
 ok(Math.abs(o[0] - x0 - M.V_START) < 0.5, "in one real second the leader runs about V_START metres, whatever the day length");
 
-// the handover: the musher closes the gap, then the team is driven on, smoothly and ahead of where it was calmed
 let gapOk = M.musherGap(0) === M.MUSHER_START && Math.abs(M.musherGap(M.MUSHER_ARRIVE_SECS) - M.MUSHER_HOLD) < 1e-9;
 for (let c = 0.1; c <= M.MUSHER_ARRIVE_SECS; c += 0.1) if (M.musherGap(c) > M.musherGap(c - 0.1) + 1e-9) gapOk = false;
 ok(gapOk, "the musher's gap to the sled only closes, from her start to the hold spot");

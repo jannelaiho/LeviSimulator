@@ -1,4 +1,3 @@
-// Node unit checks for roof stairs and ladders (src/roofstairs): the pick by building id, the stair sizes, then the
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";

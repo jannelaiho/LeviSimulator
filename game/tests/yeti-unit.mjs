@@ -1,5 +1,3 @@
-// Node unit checks for the Yeti's behaviour (src/yeti/rules.ts): it is curious, waves at a calm player, leaves, and
-// bolts when walked at or when the player runs.
 import { installStorageStub } from "./helpers/browser.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -91,7 +89,6 @@ ok(R.yetiDrop([L[0], L[1]], 0.01)?.id === L[2], "then the scarf");
 ok(R.yetiDrop(L, 0) === null, "a full set drops nothing");
 ok(R.yetiDrop([L[1]], 0.5)?.id === L[0], "a missing parka is dropped first");
 
-// every drop is a wardrobe piece the profile can list and wear, under the same name
 const dir = mkdtempSync(join(tmpdir(), "levi-yeti-"));
 const outfile = join(dir, "bundle.mjs");
 await build({

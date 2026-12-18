@@ -1,4 +1,3 @@
-// Node unit checks for src/sim/hop.ts (the big map's teleport to a hotspot): it is refused for every reason the
 import fs from "node:fs";
 import { build } from "esbuild";
 

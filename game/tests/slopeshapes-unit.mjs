@@ -1,6 +1,3 @@
-// Node unit checks for the roller sections and banked turns on the runs (src/world/slopeShapes.ts): the real world
-// data gets plenty of both, they keep clear of the kickers' flights, and their surface is smooth enough to ski, with
-// rollers that pop a fast skier into the air and berms that bank toward the inside of the turn.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -50,7 +47,6 @@ ok(berms.length >= 20, `banked turns on the bends (${berms.length})`);
 ok(rollers.length >= 20, `roller sections on the straights (${rollers.length})`);
 ok(ms < 1500, `built in ${Math.round(ms)} ms`);
 
-// what a kicker's skier passes through: the ramp and the flight up to the landing
 let inFlight = 0;
 for (const j of jumps.jumps)
   for (let d = -j.L; d <= 50; d += 2) for (const lat of [-2, 0, 2]) if (field.bump(j.x + j.dx * d - j.dz * lat, j.z + j.dz * d + j.dx * lat) > 0) inFlight++;
@@ -67,7 +63,6 @@ if (event)
     }
 ok(onEvent === 0, "the event piste keeps its course clear");
 
-// smooth: over every shape, no step between points 0.25 m apart is steeper than 45°
 const downhill = f.pistes.filter((p) => p.type === "downhill" && !p.area && p.points.length >= 2);
 const dist = (pts, x, z) => {
   let best = Infinity;
@@ -98,7 +93,6 @@ ok(worst < 1, `surface has no steps or walls (steepest ${worst.toFixed(2)})`);
 ok(inTrees === 0, `no raised snow where the forest grows (${inTrees} points)`);
 ok(tallest > 2.5 && tallest < 3.8, `berms stand ${tallest.toFixed(2)} m at most`);
 
-// a fast skier straight down a roller section leaves the ground at a crest
 let launched = 0;
 for (const r of rollers) {
   const v = 14,
@@ -121,7 +115,6 @@ for (const r of rollers) {
 }
 ok(launched >= rollers.length * 0.9, `rollers pop a skier at 14 m/s (${launched} of ${rollers.length})`);
 
-// a berm's wall rises toward the outside of the turn, so the slope leans the skier back into it
 let banked = 0;
 for (const b of berms) {
   const i = b.xs.length >> 1;

@@ -1,4 +1,3 @@
-// Node unit checks for the hotel stay errand (src/hotelstay/model.ts): who gets it and how it moves forward.
 import { build } from "esbuild";
 
 const out = await build({

@@ -1,4 +1,3 @@
-// Node unit checks for the reworked maps' pure logic (src/maps/mapMath.ts, src/maps/mapData.ts): the north-up
 import fs from "node:fs";
 import { build } from "esbuild";
 

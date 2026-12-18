@@ -1,5 +1,3 @@
-// Node unit checks for the interaction marks' choice (src/marks/select.ts) and their places (src/marks/points.ts):
-// range, the cap, nearest and in front first, nothing for what cannot be used, dimmer for what is no help, fading
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 
@@ -208,7 +206,6 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
           if (s > 0) overlap++;
         } else if (s > 0) {
           shown++;
-          // the fade starts right at the prompt's edge: a point a metre outside it already shows a little
           if (reachGap(p, q[0], q[1]) <= 1) edge++;
         }
       }

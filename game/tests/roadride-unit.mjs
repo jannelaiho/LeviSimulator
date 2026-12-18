@@ -1,4 +1,3 @@
-// Node unit checks for the airport ride films (src/roadride): the road track, the approach cut and the cameras.
 import { build } from "esbuild";
 
 const out = await build({
@@ -20,7 +19,6 @@ const check = (c, name) => {
   if (!c) failures++;
 };
 
-// a road coming from the south (+z) and turning east: (0,600) -> (0,0) -> (400,0)
 const road = [
   [0, 600],
   [0, 300],
@@ -57,13 +55,11 @@ for (let u = 0; u <= 1; u += 0.02) {
 }
 check(mono && m.along(0.9, 300) < m.along(1, 300), "it never rolls backwards and brakes towards the stop");
 
-// a road drawn as 3.8 m straight pieces round a bend and into a sharp junction, like the real one into the village
 const bend = [[0, 0]];
 for (let i = 1; i <= 9; i++) {
   const a = (i * 18 * Math.PI) / 180;
   bend.push([Math.sin(a) * 12, -Math.cos(a) * 12 + 12]);
 }
-// then a junction turning 83 degrees the other way
 const out9 = (9 * 18 - 83) * (Math.PI / 180);
 const last9 = bend[bend.length - 1];
 bend.push([last9[0] + Math.cos(out9) * 60, last9[1] + Math.sin(out9) * 60]);

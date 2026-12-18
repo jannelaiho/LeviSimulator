@@ -1,4 +1,3 @@
-// Node unit checks for the end-of-day recap's content (src/recap/model.ts).
 import { build } from "esbuild";
 
 const out = await build({

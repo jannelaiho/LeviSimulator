@@ -1,6 +1,3 @@
-// Node unit checks for the minigames other players watch and join (src/minigames/molkkyWire.ts) and the room's check of
-// their messages (validMinigame in src/net/protocol.ts): packing pins and scores, which game a player follows, who may
-// send a throw or a result, seats for friends, a game that goes quiet, and refused shapes and far-off throws.
 import { build } from "esbuild";
 
 const out = await build({
@@ -22,7 +19,6 @@ const check = (c, name) => {
   if (!c) failures++;
 };
 
-// ---- pins and scores on the wire ----
 const pins = [];
 for (let n = 1; n <= 12; n++) pins.push({ n, across: ((n % 5) - 2) * 0.37 + 0.004 * n, along: 3.5 + n * 0.21 });
 pins.push({ n: 3, across: -2.81, along: 8.6 }); // a later entry for the same pin wins (pins are listed once in the game)
@@ -64,13 +60,11 @@ for (const [next, winner] of [
     `next ${next} and winner ${winner} survive the result code`,
   );
 
-// ---- friends' seats ----
 check(m.seatFor([0, 0], 7, false) === 3 && m.seatFor([7, 0], 9, false) === 4, "friends take seats 3 then 4");
 check(m.seatFor([7, 9], 11, false) === -1, "nobody gets in when both friend seats were taken");
 check(m.seatFor([7, 0], 7, false) === 3, "a friend who asks again keeps their seat");
 check(m.seatFor([0, 0], 7, true) === -1 && m.seatFor([0, 0], 0, false) === -1, "no seat once the game is over, or for nobody");
 
-// ---- following a hosted game ----
 const me = 5;
 const f = new m.MolkkyFollow(() => me);
 const open = (host, run, extra = {}) => [
@@ -118,7 +112,6 @@ f.onMsg(2, "open", open(2, 80), 20);
 check(f.onMsg(3, "open", open(3, 5), 20 + m.GAME_LOST_S) !== null && f.game.host === 3, "another host's game is followed once the first has gone quiet");
 check(f.onMsg(3, "leave", [3, 5], 21 + m.GAME_LOST_S)?.op === "leave" && f.game === null, "the host's leave ends it");
 
-// ---- the room's checks ----
 const V = m.validMinigame;
 const at = (x, z, interior = "") => [x, 0, z, 0, 1, 0, 0, 0, 0, 0, 0, interior];
 const s = at(10_000, -5_000);
@@ -159,7 +152,6 @@ check(
 check(!V("icefish", "mark", [10_200, -4_900], 6, null), "nothing passes before the sender has a position");
 check(m.FISH_ORDER.length === 7 && new Set(m.FISH_ORDER).size === 7, "every fish species has one wire number");
 
-// ---- stakes in the sim ----
 const sim = () => ({ stats: { money: 100, fun: 0 }, minigames: undefined });
 let st = sim();
 m.applyMinigameCommand(st, { a: "molkkyStake", bet: 10 });

@@ -1,5 +1,3 @@
-// Node unit checks for Frostagram comments: the text cleaning and limits the Worker applies (cleanComment,
-// commentRefusal), the live ["c", …] push both ways round, and the comment tables on a database from before them.
 import { build } from "esbuild";
 import { DatabaseSync } from "node:sqlite";
 
@@ -61,7 +59,6 @@ ok(readCommentPush(["c", 41, "<b>Aino</b>", 1]).nick === "bAinob", "the nick is 
 ok(readCommentPush(["p", 41, "Aino"]) === null && readCommentPush(["l", 41, "Aino", 3]) === null, "posts and likes are not comments");
 ok(readPostPush(pushed) === null, "the post reader ignores a comment push");
 {
-  // the feed client before comments: only "p" and "l" pushes did anything
   const old = (m) => (m[0] === "p" && typeof m[1] === "number" ? "post" : m[0] === "l" && typeof m[1] === "number" && typeof m[3] === "number" ? "like" : null);
   ok(old(pushed) === null, "an old client ignores a comment push");
 }
@@ -72,7 +69,6 @@ ok(readPostPush(pushed) === null, "the post reader ignores a comment push");
     const st = db.prepare(sql);
     return st.columns().length ? st.all(...args) : (st.run(...args), []);
   };
-  // a database as written before comments (and before tags)
   exec(`CREATE TABLE posts(
       id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, who TEXT NOT NULL, nick TEXT NOT NULL, col INTEGER NOT NULL,
       cap TEXT NOT NULL, filter TEXT NOT NULL, place TEXT NOT NULL, gtime TEXT NOT NULL, img BLOB NOT NULL,

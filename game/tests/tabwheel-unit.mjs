@@ -1,4 +1,3 @@
-// Node unit checks for src/ui/tabWheelLayout.ts and src/ui/wheelArc.ts: the stacks of the tabbed wheel, every stacked
 import { build } from "esbuild";
 
 const out = await build({

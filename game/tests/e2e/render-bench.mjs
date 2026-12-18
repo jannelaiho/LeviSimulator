@@ -29,14 +29,12 @@ fs.mkdirSync(out, { recursive: true });
 
 // uncapped frames, so a frame's time is the work it took rather than the display's refresh
 const args = [...GPU_ARGS, "--enable-precise-memory-info", "--js-flags=--expose-gc", "--disable-gpu-vsync", "--disable-frame-rate-limit"];
-// --headed: a visible window, which some GPUs need to draw at full speed
 const browser = await chromium.launch({ args, channel: "chromium", headless: !has("headed") });
 const res = { label, tier, phone };
 // every console message of the page, for a run that never gets far enough to report anything else
 const consoleLines = [];
 try {
   const ctx = await browser.newContext(phone ? { ...devices["iPhone 13 landscape"] } : { viewport: { width: 1280, height: 720 } });
-  // no frame cap, so a frame's time is its work
   await ctx.addInitScript((t) => (localStorage.setItem("levisim.gfx", t), localStorage.setItem("levisim.fps", "0")), tier);
   const page = watchErrors(await ctx.newPage());
   page.on("console", (m) => consoleLines.push(`${m.type()}: ${m.text().slice(0, 300)}`));

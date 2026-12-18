@@ -1,4 +1,3 @@
-// Focused checks for the seasonal rocket inventory view and its use of SimState.seasonRockets.
 import { build } from "esbuild";
 
 const out = await build({

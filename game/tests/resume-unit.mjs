@@ -1,4 +1,3 @@
-// Reconnect grace: a dropped player's slot waits for the same page to come back, then is given up.
 import { build } from "esbuild";
 import { flatSource } from "./flat-source.mjs";
 

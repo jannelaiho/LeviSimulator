@@ -1,4 +1,3 @@
-// Node unit checks for worker/chatKeep.ts: stored room chat expires after CHAT_KEEP_MS.
 import { pruneChat, CHAT_KEEP_MS } from "../worker/chatKeep.ts";
 
 let bad = 0;

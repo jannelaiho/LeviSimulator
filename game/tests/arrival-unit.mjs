@@ -1,4 +1,3 @@
-// Node unit checks for Arrival day (src/arrival/model.ts): who gets it, what completes a step, what the panel says.
 import { build } from "esbuild";
 
 const out = await build({

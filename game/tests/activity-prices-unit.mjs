@@ -1,5 +1,3 @@
-// Node unit checks for what it costs a new player to take part: a day on the slopes (rental + lift pass), one tour
-// and a cabin rent each stay within what a first hour of play earns, and the long-term money sinks stay well above them.
 import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";

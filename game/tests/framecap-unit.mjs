@@ -1,5 +1,3 @@
-// Node unit checks for the frame-rate cap (src/render/frameCap.ts): how many frames it draws a second on 60, 120
-// and 144 Hz displays, the quiet rate for menus, and the saved setting.
 import { build } from "esbuild";
 
 const store = new Map();
@@ -22,7 +20,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// draws in 10 s of a display at hz, with a little timestamp jitter
 const drawsPerSecond = (hz, limit, jitter = 0.3) => {
   const cap = new M.FrameCap();
   let n = 0;

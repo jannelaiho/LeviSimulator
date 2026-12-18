@@ -1,5 +1,3 @@
-// Node unit checks for a video call's picture (src/voice/selfie.ts): where the other player's selfie camera sits,
-// and the backdrop trees around them.
 import { SELFIE_REACH_M, TREE_CELL_M, TREE_CLEAR_M, TREE_MAX, cellHash, scatterTrees, selfieView } from "../src/voice/selfie.ts";
 
 let bad = 0;
@@ -31,7 +29,6 @@ ok(clear, "no tree stands in the caller's face");
 const first = Array.from(out.subarray(0, n * 3));
 const again = new Float32Array(TREE_MAX * 3);
 scatterTrees(100 + 2, 200, () => 1, again);
-// the same trees in the world: each one's offset moves by the 2 m the caller moved
 let same = 0;
 for (let i = 0; i < n; i++)
   for (let j = 0; j < TREE_MAX; j++)

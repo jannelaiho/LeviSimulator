@@ -272,7 +272,6 @@ try {
   const unmarked = await until(B, (a) => !window.__leviVoice.icons.state(a).shown, ids.a, 3000);
   check(!!unmarked, "released: the speaking mark over A goes");
 
-  // privacy: every SDP that crossed the wire, both directions, both players
   const all = [...(await sigs(A)), ...(await sigs(B))].filter((s) => s.kind === "o" || s.kind === "a");
   const leaks = all.map((s) => leakOf(s.sdp)).filter(Boolean);
   const relayN = all.map((s) => (s.sdp.match(/^a=candidate:.* typ relay/gm) ?? []).length);

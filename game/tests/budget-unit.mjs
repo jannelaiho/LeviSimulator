@@ -1,5 +1,3 @@
-// Node unit checks for the phone distance cull (src/render/budget.ts): an instanced mesh is judged by where its
-// instances stand, not by the one geometry it repeats round the world origin.
 import { build } from "esbuild";
 
 const noop = () => {};

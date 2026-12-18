@@ -1,4 +1,3 @@
-// Node unit checks for the live-encounter HUD line: which one is named and how the text reads.
 import { build } from "esbuild";
 
 const out = await build({

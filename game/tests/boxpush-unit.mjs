@@ -1,4 +1,3 @@
-// Node unit checks for the oriented-box push-out shared by the police vans, snowmobiles and prop vehicles.
 import { build } from "esbuild";
 
 const out = await build({
@@ -18,7 +17,6 @@ const ok = (condition, message) => {
 };
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
-// a van at the origin facing -z (yaw 0): front is -z, right is +x
 const VAN = [1.0, 2.5, 2.5];
 let p = { x: 0.2, z: 0, vx: 0, vz: 0 };
 ok(boxPush(p, 0, 0, 0, VAN, 0.35) === true && near(p.x, 1.35) && near(p.z, 0), `a point inside the side is pushed out sideways (${p.x}, ${p.z})`);
@@ -36,7 +34,6 @@ ok(boxPush(p, 0, 0, 0, VAN, 0.35, 1) === true && p.z < -2.8 && p.x > 0.5, `a mov
 p = { x: 0.5, z: -2.2 };
 boxPush(p, 0, 0, 0, VAN, 0.35, 0);
 ok(near(p.x, 0.5), "a standing box does not slide it");
-// the footprint's centre is offset when front and back differ
 p = { x: 0, z: 1.9 };
 ok(boxPush(p, 0, 0, 0, [1, 3, 1], 0.1) === false, "the box is shifted by half the front-back difference (nothing behind a short tail)");
 process.exit(failed ? 1 : 0);

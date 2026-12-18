@@ -1,5 +1,3 @@
-// Node unit checks for player-built snow forts: the layout every client draws from a few numbers, and the room's
-// memory of them (src/snowman/fortKeep.ts, reached by the room through SnowKeep.forts in src/snowman/keep.ts).
 import { build } from "esbuild";
 
 const out = await build({
@@ -28,7 +26,6 @@ const H = 3_600_000;
 const fort = (fid, n = 5, mask = 0, x = 0, z = 0, yaw = 0) => [7, fid, x, z, yaw, n, mask];
 const cold = () => -12;
 
-// layout
 {
   const p = M.slotPose(10, 20, 0.7, 0, [0, 0, 0, 0]);
   ok(Math.abs(p[0] - 10) < 1e-9 && Math.abs(p[1] - 20) < 1e-9 && p[3] === 0, "the first block is the fort's middle, on the ground row");
@@ -45,7 +42,6 @@ const cold = () => -12;
   ok(M.standingCount(5, 0b101) === 3, "standing counts placed blocks not knocked off");
 }
 
-// the room keeps them
 {
   const k = new M.SnowKeep(cold);
   ok(k.message(1, "tok1", fort(5), 0, 0, 0).relay && k.forts.list.length === 1, "a fort built beside its builder is kept");
@@ -99,7 +95,6 @@ const cold = () => -12;
   ok(!moved.relay && k.forts.list[0].owner === -1, "a claim with the token but somewhere else is not a takeback");
 }
 
-// caps
 {
   const k = new M.SnowKeep(cold);
   for (let i = 1; i <= M.FORT_OWNER_CAP + 1; i++) k.message(1, "tok", fort(i), 0, 0, i);
@@ -115,7 +110,6 @@ const cold = () => -12;
   ok(k2.list.length === 0, "and leaves the snowmen alone");
 }
 
-// melt, storage
 {
   const k = new M.SnowKeep(cold);
   k.message(1, undefined, fort(1), 0, 0, 0);

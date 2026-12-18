@@ -1,5 +1,3 @@
-// Node unit checks for src/sim/policeIntel.ts (no browser): LKP updates from sightings / reports,
-// confidence decay, behaviour states, view range, line of sight + view cone, the door they saw you take, and the
 import {
   newIntel,
   tickIntel,
@@ -114,7 +112,6 @@ const step = (it, s, dt = 0.1) => {
   ok(it.gen === g0 + 1, "big move: new plan generation");
 }
 
-// --- doors: only if seen going in
 {
   const it = newIntel(0, 0);
   sighted(it, 100, 100);
@@ -149,7 +146,6 @@ ok(searchFor(0) === searchFor(1) && searchFor(9) === searchFor(3), "level clampe
   ok(serious > repeat && drunk > clean && fast === ROAD_CHECK_BASE + ROAD_CHECK_SPEED, "serious heat, drunk and fast driving still bring police");
 }
 
-// --- view range
 {
   const day = sightRange({ night: false, blizzard: 0, driving: false, piste: false });
   const night = sightRange({ night: true, blizzard: 0, driving: false, piste: false });

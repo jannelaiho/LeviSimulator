@@ -1,4 +1,3 @@
-// Node unit checks for encounter alerts: the queue keeps the alert through merging, and the direction words.
 import { build } from "esbuild";
 
 const out = await build({

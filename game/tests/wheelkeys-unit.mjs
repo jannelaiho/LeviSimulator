@@ -1,4 +1,3 @@
-// Node unit checks for src/ui/wheelKeys.ts: slot → key labels, key → slot, the grouping of big wheels.
 import { slotKey, keyIndex, keysHint, namedKeys, layoutWheel, stepDir, stepSlot, confirmsHighlight, FLAT_MAX, RING_MAX } from "../src/ui/wheelKeys.ts";
 
 const LETTERS = "ABCDFG";

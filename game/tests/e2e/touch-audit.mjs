@@ -91,7 +91,6 @@ const tapEl = async (page, sel) => {
   await page.touchscreen.tap(r.x, r.y);
   return true;
 };
-// does a tap on the bag (items) button open the gear wheel, and does a drag on HANDS?
 const wheelProbe = async (page, W, state) => {
   const res = {};
   res.bagVisible = await page.evaluate(() => {

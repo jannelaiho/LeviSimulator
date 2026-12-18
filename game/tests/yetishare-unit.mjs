@@ -1,6 +1,3 @@
-// Node unit checks for the shared Yeti (src/yeti/share.ts): the wire codec, and how a room settles on one owner and
-// one creature: late joiners copy it, the owner hands it to a nearer player, a silent or departed owner is replaced,
-// two events in one room settle on the lower id, and the end of it reaches everyone.
 import { build } from "esbuild";
 
 const out = await build({ entryPoints: ["src/yeti/share.ts"], bundle: true, write: false, format: "esm", platform: "node" });
@@ -15,7 +12,6 @@ const ok = (c, m) => {
 };
 const near = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 
-// codec
 {
   const l = { x: 1234.567, z: -98.765, off: -1, left: 1199.6, lurking: true };
   const o = S.decodeOpen(S.encodeOpen(42, l));
@@ -32,7 +28,6 @@ const near = (a, b, e = 0.02) => Math.abs(a - b) <= e;
   );
 }
 
-// a little room: every message reaches every other player at once
 const room = new Map();
 let busy = false;
 const host = () => ({
@@ -109,14 +104,12 @@ const tickAll = (secs, mine = {}) => {
 };
 const lair = () => ({ x: 100, z: 200, off: 1, left: 1200, lurking: true });
 
-// solo: an event here makes us its owner, but nobody is told
 const a = player(3);
 a.host.ev = { lair: lair(), pose: null };
 tickAll(1);
 ok(a.share.role === "owner" && a.share.ev > 0, "the player who hears the rumour owns it");
 ok(a.log.length === 0, "nothing is sent while alone: " + a.log);
 
-// a late joiner copies the event from the owner's next word
 const b = player(7);
 tickAll(5);
 ok(b.share.role === "mirror" && b.share.ev === a.share.ev && b.share.owner === 3, "a joiner copies the owner's event: " + b.share.role);
@@ -125,7 +118,6 @@ ok(b.host.ev && near(b.host.ev.lair.x, 100) && b.host.ev.lair.lurking, "it waits
 tickAll(10);
 ok(b.host.fresh === 1 && b.host.adopted > 1, "heartbeats keep the copy in step without a second notice");
 
-// it wakes: the copy follows the pose and every state change
 a.host.ev.lair.lurking = false;
 a.host.ev.pose = { x: 110, z: 190, yaw: 0, state: "wander", v: 1.3 };
 tickAll(0.2);
@@ -143,7 +135,6 @@ for (let t = 0; t < 3; t += 0.1) {
 }
 ok(b.host.shown.length >= n2 + 2, "with a player near it about once a second: " + (b.host.shown.length - n2));
 
-// a nearer player takes the creature over, and does not hand it straight back
 a.share.tick(T, 60, { id: 7, d: 50 });
 ok(a.share.role === "owner", "no handover for a player only a little nearer");
 a.share.tick(T, 80, { id: 7, d: 50 });
@@ -156,13 +147,11 @@ ok(b.share.role === "owner", "and keeps it");
 tickAll(2);
 ok(a.share.role === "mirror" && a.share.owner === 7, "the old owner draws the new owner's copy");
 
-// the owner leaves: the copy takes over from where it was
 room.delete(7);
 tickAll(0.2);
 ok(a.share.role === "owner" && !a.host.mirror && a.share.stats.claims === 1, "a departed owner's event is taken over");
 room.set(7, b);
 
-// two owners of the same event (both took over) settle on the lower id
 b.share.role = "owner";
 b.host.mirror = false;
 tickAll(2);
@@ -183,14 +172,12 @@ ok(a.share.role === "owner" && b.share.role === "mirror" && b.host.mirror, "the 
   ok(x.sh.role === "owner" && y.sh.role === "owner" && x.sh.ev === y.sh.ev, "both copies claimed the event");
   y.sh.onMsg(21, "done", [777], T + 1);
   ok(y.sh.role === "idle" && !y.h.ev, "a claimant obeys a rival claimant's done");
-  // an heir whose passer left at once obeys a rival claimant's done too
   const z = lone(23);
   z.sh.onMsg(30, "pass", [777, 23], T);
   z.sh.onMsg(40, "done", [777], T);
   ok(z.sh.role === "idle" && !z.h.ev, "an heir obeys any done for its event");
 }
 
-// the player who handed it over ends it before the heir's first word reaches them: the heir ends it too
 {
   const ev = a.share.ev;
   a.share.tick(T, 80, { id: 7, d: 50 });
@@ -200,7 +187,6 @@ ok(a.share.role === "owner" && b.share.role === "mirror" && b.host.mirror, "the 
   b.log.length = 0;
   b.share.tick(T, 50, null);
   ok(b.log.includes("done"), "and tells the room itself: " + b.log);
-  // put the room back as it was: A owns it, B copies
   b.host.ev = null;
   a.host.ev = { lair: lair(), pose: null };
   a.share.role = "idle";
@@ -209,7 +195,6 @@ ok(a.share.role === "owner" && b.share.role === "mirror" && b.host.mirror, "the 
   ok(a.share.role === "owner" && b.share.role === "mirror", "a fresh event settles again: " + a.share.role + " " + b.share.role);
 }
 
-// three players: the passer's "done" reaches a third player before the heir's first word, which then comes late
 {
   const ev = a.share.ev;
   const c = { id: 9, online: true, share: null, host: host(), log: [] };
@@ -227,14 +212,12 @@ ok(a.share.role === "owner" && b.share.role === "mirror" && b.host.mirror, "the 
   ok(d.share.role === "idle", "nor for a player who heard only the done first");
 }
 
-// a silent owner is replaced
 a.online = false;
 T += S.SILENT_S + 1;
 b.share.tick(T, 50, null);
 ok(b.share.role === "owner", "an owner silent for long is replaced");
 a.online = true;
 
-// two events at once: the lower id's wins on every screen
 const dropped0 = b.host.dropped;
 a.host.ev = { lair: { ...lair(), x: -500 }, pose: null };
 a.share.role = "idle";
@@ -245,7 +228,6 @@ ok(b.share.role === "mirror" && b.host.dropped === dropped0 + 1 && near(b.host.e
 ok(b.host.lastOver === false, "losing to another event is not the event ending");
 ok(b.host.fresh >= 2, "and is heard of as a new rumour");
 
-// an owner who goes offline keeps their creature; the copy does too
 a.online = false;
 tickAll(0.2);
 ok(a.share.role === "owner" && a.host.ev, "offline the owner keeps it");
@@ -265,7 +247,6 @@ busy = false;
 tickAll(0.2);
 ok(b.share.role === "idle" && !b.host.ev, "the end reaches the copy: " + b.share.role);
 
-// messages from players we do not know, our own echo, and junk are ignored
 const before = b.share.stats.recv;
 b.share.onMsg(7, "open", S.encodeOpen(5, lair()), T);
 b.share.onMsg(0, "open", S.encodeOpen(5, lair()), T);
@@ -287,7 +268,6 @@ ok(b.share.role === "idle" && !b.host.ev && b.share.stats.recv === before + 2, "
   }
   ok(c.share.stats.passes - n0 === 1, "an unanswered handover is offered once: " + (c.share.stats.passes - n0));
   ok(c.share.role === "owner" && !c.host.mirror, "and the owner runs it all along");
-  // a nearly spent relay budget still gets the pose and a handover out
   c.log.length = 0;
   c.tokens = 0;
   c.host.ev.pose.state = "wave";
@@ -307,7 +287,6 @@ ok(b.share.role === "idle" && !b.host.ev && b.share.stats.recv === before + 2, "
   }
   ok(c.log.includes("pass"), "and a handover too: " + c.log);
   room.delete(51);
-  // a new creature started here at once gets a new event number
   const ev0 = c.share.ev;
   c.host.ep++;
   c.share.tick(T, 100, null);

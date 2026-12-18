@@ -58,8 +58,6 @@ export function ordered(jobs, times) {
   return [...jobs].sort((a, b) => (times.get(b.name) ?? -1) - (times.get(a.name) ?? -1) || (a.name < b.name ? -1 : 1));
 }
 
-// Merge the seconds of a run (run.sh's times.txt lines "<name> rc=<rc> <secs>s tries=<n>") into the cache. A test that
-// did not run keeps its old time; a run that crashed is not a measurement.
 export function remember(timesTxt, file = TIMES) {
   const t = readTimes(file);
   for (const l of fs.readFileSync(timesTxt, "utf8").split("\n")) {

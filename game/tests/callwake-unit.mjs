@@ -1,5 +1,3 @@
-// Node unit checks for phone calls across a room's hibernation (game/worker/voice.ts): the live call is kept in
-// each connection's attachment, so a room that slept mid-call still relays the hang-up.
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 
@@ -41,7 +39,6 @@ voiceMessage(R, wb, conns.get(wb), ["z", "accept", 1], (t += 2000));
 ok(sent.some(([w, m]) => w === "b" && m[1] === "live") && sent.some(([w, m]) => w === "a" && m[1] === "accept"), "A rings B, B answers: the call is live");
 ok(saved.get("a")?.cl?.[0] === 2 && saved.get("a")?.cl?.[1] === 2 && saved.get("b")?.cl?.[0] === 1, "both attachments hold the live call");
 
-// the room hibernates: only the attachments come back
 const woke = new Map([
   [wa, { a: structuredClone(saved.get("a") ?? conns.get(wa).a) }],
   [wb, { a: structuredClone(saved.get("b") ?? conns.get(wb).a) }],
@@ -63,7 +60,6 @@ ok(
   "A can call B again",
 );
 
-// a group call across the room: three players, signalling at any distance between members only, and a hibernation
 {
   const wc = { name: "c" },
     wd = { name: "d" };
@@ -89,7 +85,6 @@ ok(
     sent.some(([w, m]) => w === "c" && m[1] === "ring" && m[2] === 1 && m[3] === "A" && m[4] === "g"),
     "the invitation rings C with the inviter's name",
   );
-  // the room sleeps while C's phone rings
   const woke = new Map([...g].map(([w, c]) => [w, { a: structuredClone(saved.get(w.name) ?? c.a) }]));
   ok(woke.get(wc).a.cl?.[4] === 1, "the invitation survives hibernation");
   R = room(woke);
@@ -110,7 +105,6 @@ ok(
   sent.length = 0;
   voiceMessage(R, wb, woke.get(wb), ["d", 4, "o", sdp, "c"], (T += 1000));
   ok(!sent.some(([w]) => w === "d"), "a non-member far away gets nothing, even claiming a call");
-  // C closes the app right after a wake: nothing but its attachment is left of its voice state
   sent.length = 0;
   const w2 = new Map([...woke].map(([w, c]) => [w, { a: structuredClone(saved.get(w.name) ?? c.a) }]));
   R = room(w2);
@@ -129,7 +123,6 @@ ok(
 }
 
 {
-  // screen-share capability bit: announced on "a", handed to everyone on "A", dropped with voice
   sent.length = 0;
   const wx = { name: "x" },
     wy = { name: "y" };

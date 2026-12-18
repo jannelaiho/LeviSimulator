@@ -1,5 +1,3 @@
-// Node unit checks for the wall-trim quad writers (src/world/buildingTrim.ts): the one-colour quad is the per-corner
-// quad with four equal colours, and the winding follows the requested normal.
 import { build } from "esbuild";
 
 const out = await build({

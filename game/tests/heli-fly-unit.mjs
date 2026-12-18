@@ -1,4 +1,3 @@
-// Node unit checks for flying the helicopter yourself (src/heli): the flight model and its wire code.
 import { build } from "esbuild";
 
 const out = await build({
@@ -82,7 +81,6 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
 }
 
 {
-  // a roof 20 m up under a hovering helicopter: sinking stops on it, not inside it
   const roof = (x, y) => Math.abs(x) < 50 && y < 120;
   const f = m.newFlight(0, 100, 0, 0);
   f.rpm = 1;
@@ -154,7 +152,6 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(Object.values(wild).every((v) => Number.isFinite(v)) && wild.thump <= 1.5, "out-of-range input stays finite and bounded");
 }
 
-// passengers: the landed bit, the passenger code and the seats
 {
   const w = { pitch: 0, roll: 0, rpm: 0, landed: true };
   check(m.heliFromWire(m.heliToWire(0, 0, 1), w) && !w.landed, "a code without the landed bit (any older pilot) is not landed");
@@ -207,7 +204,6 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(st && st[10] === v, "the server's state check passes the passenger code through unchanged");
   check(m.freeSeat(0) === 0 && m.freeSeat(0b001) === 1 && m.freeSeat(0b011) === 2 && m.freeSeat(0b101) === 1, "the lowest free seat is taken");
   check(m.freeSeat(0b111) === -1 && m.SEATS.length === m.PAX_SEATS, "three seats, and none when all are held");
-  // a standing avatar (1.8 m) in each seat stays inside the cabin, an ellipsoid at (0, 1.55, -0.2) of radii 1.15, 1.05, 2.1
   const inCabin = (x, y, z) => (x / 1.15) ** 2 + ((y - 1.55) / 1.05) ** 2 + ((z + 0.2) / 2.1) ** 2 < 1;
   check(
     m.SEATS.every(([x, z]) => inCabin(x, m.SEAT_LIFT + 0.1, z) && inCabin(x, m.SEAT_LIFT + 1.8, z)),

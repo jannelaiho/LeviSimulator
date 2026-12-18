@@ -1,5 +1,3 @@
-// Node unit checks for the pure rules behind the banks feature (src/sim/snowBank.ts: how far boots sink into a
-// ploughed bank, how much of it holds you, how wading slows you). The feature file only wires it to the scene.
 import { build } from "esbuild";
 
 const out = await build({
@@ -25,7 +23,6 @@ const ok = (c, msg) => {
   }
 };
 
-// no bank, no sinking and nothing to stand on
 ok(bankSink(0) === 0 && bankSupport(0) === 0 && skiBankSupport(0) === 0, "flat ground has no bank");
 ok(bankSink(0.01) === 0, "a film of snow is ignored");
 for (const h of [0.05, 0.2, 0.5, 1, 2, 3]) {

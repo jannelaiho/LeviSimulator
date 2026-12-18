@@ -1,5 +1,3 @@
-// Node unit checks for the rentable snowboard (src/sim/board.ts, src/sim/skiHire.ts, src/sim/skiStash.ts, the
-// rental counter in src/sim/commands.ts) and how a board handles against skis in src/sim/physics.ts.
 import { build } from "esbuild";
 
 const out = await build({
@@ -30,7 +28,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// open snow by default; `piste` puts the whole world on a groomed run
 const world = (piste = false) => ({
   features: { venues: [], lifts: [], pistes: [], roads: [], spawns: [] },
   heightAt: () => 0,
@@ -50,7 +47,6 @@ const fresh = () => {
   return s;
 };
 
-// --- buying ---
 ok(
   venueMenu("rental").some((m) => m.id === "boardrental") && venueMenu("booth").some((m) => m.id === "boardrental"),
   "the rental shop and the lift ticket booths sell a snowboard",
@@ -78,7 +74,6 @@ s.stats.hasSkis = true;
 run(s, [{ type: "buy", item: "boardrental" }]);
 ok(s.stats.money === 500 && !s.stats.board, "no board rental while wearing a borrowed pair (it would be lost with them)");
 
-// --- stash and re-issue keep it a board ---
 s = fresh();
 run(s, [{ type: "buy", item: "boardrental" }]);
 run(s, [{ type: "skiHire", a: "stash", x: 1, z: 0, yaw: 0, rack: false }]);
@@ -96,7 +91,6 @@ ok(
 run(s, [{ type: "skiHire", a: "reissue" }]);
 ok(onBoard(s), "the re-issue is a board");
 
-// --- SkiBuddy delivery ---
 s = fresh();
 run(s, [{ type: "buy", item: "rental" }]);
 const q = deliveryQuote(s, "board", true, 15);
@@ -105,7 +99,6 @@ applySkiHireCommand(s, { type: "skiHire", a: "deliver", kind: "board", pass: tru
 ok(onBoard(s) && s.stats.hasLiftPass, "the courier hands over a board and a lift pass");
 ok(deliveryQuote(s, "board", true, 15).nothing, "nothing left to bring once you have both");
 
-// --- handling: a board against skis ---
 function ride(board, { piste = false, v0 = 0, forward = 0, secs = 3 } = {}) {
   const s = fresh();
   run(s, [{ type: "buy", item: board ? "boardrental" : "rental" }]);

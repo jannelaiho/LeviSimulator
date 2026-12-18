@@ -1,4 +1,3 @@
-// Node unit checks for the map's Open quests tab (src/openquests/model.ts): which section each open item lands in.
 import { build } from "esbuild";
 
 const out = await build({

@@ -1,4 +1,3 @@
-// Node unit checks for hand actions (src/hands): which vessel each item is, how long each action takes, the
 import { build } from "esbuild";
 
 const out = await build({
@@ -34,8 +33,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-// Passes and rented gear are only taken (every "skis" item, so a new rental needs no edit here); the two shop
-// oddities are named.
 const NOT_CONSUMED = new Set([
   "carrot",
   "smokes",

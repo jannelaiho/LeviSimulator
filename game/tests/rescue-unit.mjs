@@ -1,4 +1,3 @@
-// Node unit checks for the injured skier: fees and ranges, the rope trailing behind the player, and the standing the rescues add.
 import { build } from "esbuild";
 
 const out = await build({
@@ -29,7 +28,6 @@ const c = { x: 0, z: 0, yaw: 0, phase: "down", wait: 0 };
 ok(M.canReach(c, 2, 0) && !M.canReach(c, M.REACH_M + 0.5, 0), "the skier can be reached only from a few metres");
 ok(M.TOW_FEE > M.PATROL_FEE, "towing pays more than calling the patrol");
 
-// the player skis +x (east) at 10 m/s from x=20; the skier ends up ROPE_M behind
 const t = { x: 10, z: 3, yaw: 0, phase: "loaded", wait: 0 };
 for (let i = 0; i < 120; i++) M.trail(t, 20, 0, 10, 0, 1 / 60);
 ok(Math.abs(t.x - (20 - M.ROPE_M)) < 0.05 && Math.abs(t.z) < 0.05, "a towed skier settles ROPE_M behind the player along the heading");
@@ -51,7 +49,6 @@ ok(s.legend.help === M.HELP_CAP, "a help count above the cap in a save is clampe
 s.legend.help = "x";
 M.legendOf(s);
 ok(s.legend.help === undefined, "a help count that is not a number is dropped");
-// the patrol: base to the south-east of a skier at (500, 400)
 const run = M.planPatrol(500, 400, 800, 700);
 const fr = M.newFrame();
 M.patrolAt(run, 0, fr);

@@ -1,5 +1,3 @@
-// Node unit checks for the known-failures list (tests/e2e/known.mjs, known-failures.txt), no browser: a test counts as
-// a known failure only when every FAIL line it printed is listed for that test, and the list itself names real tests.
 import { scanJobs } from "./e2e/jobs.mjs";
 import fs from "node:fs";
 import { failLines, knownIssues, parseKnown, unseen } from "./e2e/known.mjs";

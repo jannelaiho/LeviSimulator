@@ -1,4 +1,3 @@
-// Node unit checks for the found-weapon wire: flags bits 16..19 (look-alike) + 25..28 (extension) + 29 (headlamp),
 import { build } from "esbuild";
 
 const out = await build({
@@ -32,7 +31,6 @@ ok(
   "protocol LOOT_ALIAS agrees with loot/defs LOOT_WIRE",
 );
 
-// old range: unchanged bits, round trip, no extension
 let oldOk = true;
 for (const id of BASE) {
   const b = weaponToBits(id, false);
@@ -41,7 +39,6 @@ for (const id of BASE) {
 ok(oldOk, "old range: bits 16..19 = index, no ext bits, round trip, weaponWire is identity");
 ok(weaponFromBits(0).id === null && weaponToBits(null, false) === 0, "empty-handed = 0");
 
-// new range: look-alike in 16..19, extension in 25..28, round trip to the found weapon
 let newOk = true;
 for (const [i, id] of LOOT_WEAPON_IDS.entries()) {
   const b = weaponToBits(id, false);

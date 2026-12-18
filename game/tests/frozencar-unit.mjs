@@ -1,4 +1,3 @@
-// Node unit checks for the frozen car's rules: which parked car stalls, the cable reach and the thank-you.
 import { build } from "esbuild";
 
 const out = await build({

@@ -62,7 +62,6 @@ const tapAt = async (p) => {
   await sleep(80);
   await touch("touchEnd", []);
 };
-// a new trip starts in the airport hall: out through the doors by touch (USE, then the bus on the wheel)
 if (await inAirport(page)) {
   await page.evaluate(() => {
     const d = window.__levi.airport.doors;

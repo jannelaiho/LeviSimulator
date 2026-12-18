@@ -1,4 +1,3 @@
-// Node unit checks for the airport errands: the bag call and collection, and the tourist's run.
 import { build } from "esbuild";
 
 const out = await build({

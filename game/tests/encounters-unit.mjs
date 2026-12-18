@@ -1,6 +1,3 @@
-// Node unit checks for street encounters (src/encounters): every answer's outcome in the sim (money, intox, fun,
-// the reply line), that no and a broke player change no money, that the state survives a save, the kinds of the
-// day, and the client glue: who is picked, the E / Hold E action and an ask ending when the player walks away.
 import { build } from "esbuild";
 
 const out = await build({
@@ -144,7 +141,6 @@ ok(M.inHours(23, [15, 3]) && M.inHours(2, [15, 3]) && !M.inHours(3, [15, 3]) && 
   const a = M.actionById("encounter");
   ok(a.label(s) === "Take their photo" && a.holdLabel(s) === "say no", "E takes the photo, Hold E says no");
   {
-    // someone else right in front of the player: E still answers the one who asked
     const off = M.registerAction({
       id: "talk",
       priority: M.PRIORITY.talk,

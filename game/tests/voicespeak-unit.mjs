@@ -1,4 +1,3 @@
-// Node unit checks for src/voice/speaking.ts (no browser): when a heard voice counts as speaking, so the mark
 import {
   newSpeakState,
   speakStep,
@@ -22,7 +21,6 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-/** run a level function over [t0, t1) ms at a frame step; returns every (t, on) and the number of on/off changes */
 function run(s, levelAt, t0, t1, step = 16) {
   const out = [];
   let flips = 0;
@@ -68,7 +66,6 @@ const VOICE = 0.05;
   }
 }
 {
-  // speech: 350 ms words with 150-400 ms gaps between them, for 4 s, then silence
   const gaps = [150, 250, 400, 200, 300, 180, 380];
   const words = [];
   let t = 100;
@@ -128,7 +125,6 @@ const VOICE = 0.05;
   const c = newSpeakState();
   run(c, (t) => (t < 30 ? 0.5 : 0), 0, 600, 8);
   ok(c.arcs === 1 && !c.on, "a loud click lights no arcs");
-  // a level that flutters around the three-arc line every 40 ms
   const f = newSpeakState();
   const changes = [];
   let prev = f.arcs;
@@ -169,7 +165,6 @@ const VOICE = 0.05;
       `continuous speech shows at ${first} ms (${step} ms frames)`,
     );
   }
-  // speech with natural 30 ms dips between syllables still shows, and stays on
   const dips = (t) => (t % 110 < 80 ? VOICE : 0);
   const rd = run(newSpeakState(), dips, 0, 1500);
   const firstD = rd.out.find(([, on]) => on)?.[0];
@@ -180,7 +175,6 @@ const VOICE = 0.05;
 
 {
   const GATE = 0.02;
-  /** frames from t0 to t1 at `step` ms; returns the times the gate was open */
   const gateRun = (s, levelAt, t0, t1, step) => {
     const open = [];
     for (let t = t0; t < t1; t += step) if (openMicStep(s, levelAt(t), GATE, false, t)) open.push(t);
@@ -194,7 +188,6 @@ const VOICE = 0.05;
   }
   for (const step of [1000 / 60, 1000 / 15]) {
     const open = gateRun(newOnsetState(), () => 0.05, 0, 600, step);
-    // the first frame at which the voice has run for the attack: 66.7 ms at both 60 and 15 fps
     ok(
       open.length > 0 && open[0] >= SPEAK_ATTACK_MS && open[0] <= SPEAK_ATTACK_MS + 7,
       `send gate: continuous speech opens at ${open[0]?.toFixed(1)} ms (${step.toFixed(1)} ms frames)`,
@@ -262,7 +255,6 @@ const VOICE = 0.05;
 }
 
 {
-  // one long frame (a hitch) at 60 fps does not stretch the gap: two 16 ms clicks 112 ms apart stay apart
   const times = [0, 16, 96, 112];
   for (let t = 128; t < 1200; t += 16) times.push(t);
   const level = (t) => (t === 0 || t === 112 ? 0.4 : 0);

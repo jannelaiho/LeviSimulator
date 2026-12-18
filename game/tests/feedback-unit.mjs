@@ -1,5 +1,3 @@
-// Node unit checks for the feedback intake (worker/stats.ts parseFeedback): only a 1..5 rating makes feedback, the
-// text is cleaned and capped, and nothing but rating, text, build and time is kept.
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

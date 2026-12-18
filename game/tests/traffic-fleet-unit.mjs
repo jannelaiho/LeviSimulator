@@ -1,6 +1,3 @@
-// Node unit checks for the shared road traffic fleet (src/npc/trafficFleet.ts): two clients that step the fleet
-// differently (every frame from long ago, or once now) have every car at the same place, a car held up locally
-// lands back on its timetable, and the busy-hour fleet near the village fits the drawn-car pool.
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 
@@ -40,7 +37,6 @@ const a = make();
 for (let t = T0; t <= T0 + span; t += 1 / 30) a.tick(t, env, none);
 const b = make();
 b.tick(T0 + span, env, none);
-// a's last tick landed a hair before T0 + span; bring both to the same moment
 a.tick(T0 + span, env, none);
 
 check(a.slots.length > 200 && a.slots.length < 500, `fleet size ${a.slots.length}`);
@@ -57,7 +53,6 @@ for (let k = 0; k < a.slots.length; k++) {
 check(on > 100, `cars running ${on}`);
 check(worst < 0.05, `stepped every frame vs once: worst gap ${worst.toFixed(3)} m`);
 
-// a car held up locally (stopped 20 s, then driving at its own pace) and let go lands on its timetable
 const c = make();
 const t1 = T0 + 30;
 c.tick(t1, env, none);
@@ -67,7 +62,6 @@ const sl = c.slots[k];
 sl.held = true;
 for (let t = t1; t < t1 + 60; t += 0.05) {
   c.tick(t, env, none);
-  // as Vehicles drives a drawn slot: stopped, then up to 50 % over the timetable speed until it is back on time
   if (t > t1 + 15) c.move(sl, Math.max(0, Math.min(sl.vs * 1.5, sl.vs + (c.due(sl, t) - sl.s) * 0.8)) * 0.05);
 }
 const behind = c.due(sl, t1 + 60) - sl.s;
@@ -81,7 +75,6 @@ check(
   `held car back on its timetable: ${Math.hypot(sl.x - d.slots[k].x, sl.z - d.slots[k].z).toFixed(3)} m`,
 );
 
-// the busiest hour, around the village centre: about as many cars as the unshared traffic drew, within its pool
 const full = make();
 full.tick(T0 + 1000, { level: () => 1, speed: () => 1 }, none);
 const near = full.slots.filter((s) => s.on && Math.hypot(s.x + 1450, s.z + 2200) < 500).length;

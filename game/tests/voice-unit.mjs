@@ -1,4 +1,3 @@
-// Node unit checks for src/voice/proto.ts (no browser): the relay-only SDP filter, peer selection with
 import {
   filterSdp,
   isRelayCandidate,
@@ -264,7 +263,6 @@ ok(
     "not in the room / self: unavailable",
   );
 }
-// group calls
 {
   const side = (id, voice = true) => ({ id, voice, group: true, s: {} });
   const all = {};
@@ -318,7 +316,6 @@ ok(
     all[3].s.call = JSON.parse(keep);
     for (const id of [1, 2]) all[id].s.call.grp = [...new Set([...(all[id].s.call.grp ?? []), 3])];
   }
-  // fill up to the cap
   T += 20_000;
   for (let id = 4; id <= CALL_MAX; id++) {
     T += 3000;
@@ -329,7 +326,6 @@ ok(
   ok(callLinked(all[6], all[2], T + 10), "newest and oldest member are linked");
   r = callOp("invite", all[1], all[7], (T += 3000), "", find);
   ok(r.toA?.[3] === "full", "a full call takes nobody else");
-  // a member leaves; the rest carry on
   r = callOp("hangup", all[2], all[1], (T += 3000), "", find);
   const told = [r.toB, ...(r.also ?? []).map(([, m]) => m)].every((m) => m?.[1] === "hangup" && m?.[2] === 2);
   ok(
@@ -339,10 +335,8 @@ ok(
   ok(!all[1].s.call.grp?.includes(2) && all[1].s.call.peer !== 2, "the leaver is gone from everyone's list");
   callOp("invite", all[1], all[7], (T += 3000), "", find);
   ok(callOp("accept", all[7], all[1], T + 1, "", find).toA?.[1] === "live", "a freed place can be taken");
-  // leaving by dropping (room left / voice off) tells everyone
   r = dropCall(all[1], find, (T += 3000));
   ok((r.also ?? []).length === 5 && !all[1].s.call && callLinked(all[3], all[7], T), "the first caller drops: the rest keep talking");
-  // down to one: the call ends
   live();
   callOp("invite", all[1], all[3], (T += 100_000), "", find);
   callOp("accept", all[3], all[1], T + 1, "", find);

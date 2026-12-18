@@ -6,11 +6,9 @@ cd "$(dirname "$0")/.."
 PLACE="${1:-${PLACE:-levi}}"
 export PLACE
 [ -f "places/$PLACE/place.json" ] || { echo "build_place: no places/$PLACE/place.json" >&2; exit 2; }
-[ -f data/raw/dem_2m.npy ] || { echo "build_place: data/raw/dem_2m.npy is missing; the owner fetches NLS data first" >&2; exit 2; }
+for f in dem_2m ortho_2m; do [ -f "data/raw/$f.npy" ] || { echo "build_place: data/raw/$f.npy is missing; the owner fetches NLS data first" >&2; exit 2; }; done
 PY=tools/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 [ -f data/raw/levi_osm.json ] || "$PY" tools/fetch_osm.py
 "$PY" tools/build_world.py
-"$PY" tools/build_buildings.py
-"$PY" tools/build_lakes.py
 (cd game && npm run build)

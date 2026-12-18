@@ -160,7 +160,7 @@ export class SpawnNear {
     });
     const foot = document.createElement("div");
     foot.className = "spawnsel-foot";
-    foot.style.cssText = "font:600 12px/1.2 var(--f-display);letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)";
+    foot.style.cssText = "font:600 12px/1.2 var(--f-display);color:var(--muted)";
     foot.append("1–9 or arrows + Enter · Esc: where you left off ");
     const esc = document.createElement("button");
     esc.type = "button";

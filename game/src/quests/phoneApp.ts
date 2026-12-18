@@ -14,7 +14,7 @@ export interface QuestsAppHost {
 const CSS = `
 .qa-top{display:flex;justify-content:space-between;align-items:baseline;padding:7px 10px 6px;background:#232a33;color:#f2f4f6;font-size:12.5px}
 .qa-top b{font:600 18px/1 var(--f-display);color:#fff;font-variant-numeric:tabular-nums}
-.qa-h{padding:9px 10px 4px;font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:#232a33;opacity:.75}
+.qa-h{padding:9px 10px 4px;font:600 12px/1 var(--f-display);color:#232a33;opacity:.75}
 .qa-c{display:flex;flex-direction:column;gap:5px;padding:8px 10px 9px;border-bottom:1px solid rgba(35,42,51,.25);background:#f2f4f6}
 .qa-c.on{box-shadow:inset 4px 0 0 #b8860b}
 .qa-c .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -33,7 +33,7 @@ const CSS = `
 .qa-btn[disabled]{opacity:.4;cursor:default}
 .qa-quiet{font-size:12px;opacity:.7;padding:6px 10px}
 .qa-sec{padding:2px 10px 8px;background:#f2f4f6}
-.qa-sec .ph-sec{font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;opacity:.75;padding:8px 0 4px}
+.qa-sec .ph-sec{font:600 12px/1 var(--f-display);opacity:.75;padding:8px 0 4px}
 .qa-sec .st{font-size:12.5px;padding:2px 0 4px}
 .qa-sec .rw{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;padding:4px 0;border-bottom:1px solid rgba(35,42,51,.2);font-size:13px}
 .qa-sec .rw .n{display:flex;flex-direction:column;gap:1px;min-width:0}

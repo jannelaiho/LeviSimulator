@@ -12,13 +12,11 @@ const only = (re: RegExp) => (id: string) => eager.isEager(id) && re.test(id);
 const dir = (...d: string[]) => only(new RegExp(`[\\\\/]src[\\\\/](${d.join("|")})[\\\\/.]`));
 
 export default defineConfig({
-  // src/place reads this when set, so PLACE=<id> builds the client for another place
   define: place.id === "levi" ? {} : { __PLACE__: JSON.stringify(place) },
   // Dev and local test builds only: a plain `npm run build` leaves src/flags.ts as written.
   plugins: [
     flagsOverride(),
     eager.plugin,
-    // the tab title comes from the place config, so a new place needs no edit to index.html
     { name: "place-title", transformIndexHtml: (html: string) => html.replace(/<title>[^<]*<\/title>/, `<title>${place.title}</title>`) },
   ],
   // `npm run dev` alone has no server behind /api; start-local-env.sh starts the Worker and sets this port.

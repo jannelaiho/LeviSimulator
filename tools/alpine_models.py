@@ -168,7 +168,6 @@ def game_rod(model, a, b, radius, color, sides=6):
 
 def snowmobile_kit():
     kit = Model()
-    # A molded rally-touring nose with a smoked, swept screen and a two-piece pannier.
     game_face(kit,[(-0.31,0.68,-0.65),(0.31,0.68,-0.65),(0.23,0.91,-0.38),(-0.23,0.91,-0.38)], [RED,RED,ORANGE,ORANGE])
     game_face(kit,[(-0.23,0.91,-0.38),(0.23,0.91,-0.38),(0.14,1.15,-0.28),(-0.14,1.15,-0.28)], [GLASS]*4)
     game_face(kit,[(-0.14,1.15,-0.28),(0.14,1.15,-0.28),(0.19,1.2,-0.12),(-0.19,1.2,-0.12)], [GLASS]*4)
@@ -187,20 +186,17 @@ def snowmobile_kit():
 
 def snowcat_kit():
     kit = Model()
-    # Cab glazing, protective rails and working lights, placed over the stock groomer cab.
     game_face(kit,[(-.94,2.0,-2.13),(.94,2.0,-2.13),(.86,3.04,-1.94),(-.86,3.04,-1.94)], [GLASS]*4)
     for side in (-1,1):
         game_rod(kit,(side*1.12,1.95,-1.9),(side*1.12,3.12,-1.72),.035,WHITE)
         game_rod(kit,(side*1.12,3.12,-1.72),(side*1.12,3.15,.28),.035,WHITE)
         colored_box(kit,(side*.68,3.36,-1.76),(.35,.15,.09),YELLOW)
         colored_box(kit,(side*1.0,1.23,-3.22),(.16,.42,.055),ORANGE)
-    # Alternating high-visibility blade markers and a deeper steel cutting edge.
     for i in range(10):
         x=-1.85+i*.41
         color=ORANGE if i%2==0 else WHITE
         game_face(kit,[(x,.35,-3.27),(x+.19,.35,-3.27),(x+.25,1.1,-3.25),(x+.06,1.1,-3.25)], [color]*4)
     colored_box(kit,(0,.05,-3.0),(4.18,.075,.09),STEEL)
-    # Separate comb fingers, scaled to stay inside the groomer's nominal rear envelope.
     for i in range(15):
         x=-1.35+i*.193
         game_rod(kit,(x,.35,3.42),(x,.08,3.63),.025,RUBBER,5)
@@ -211,24 +207,19 @@ def snowcat_kit():
 
 def pickup_kit():
     kit = Model()
-    # A Finnish work-truck ladder rack sits entirely over the open bed, aft of the cab.
-    # Sills, corner posts and crossbars form one readable silhouette without touching lamps.
     for side in (-1, 1):
         x = side * 0.76
         game_rod(kit,(x,1.22,0.82),(x,2.14,0.82),.045,STEEL,6)
         game_rod(kit,(x,1.22,2.38),(x,2.14,2.38),.045,STEEL,6)
         game_rod(kit,(x,2.12,0.82),(x,2.12,2.38),.038,STEEL,6)
-        # Four bright anchor loops make the bed hardware legible from a chase camera.
         for z in (0.92, 1.18, 2.02, 2.28):
             game_rod(kit,(side*.55,1.245,z),(side*.7,1.31,z),.023,YELLOW,5)
     for z in (0.9, 2.3):
         game_rod(kit,(-.76,2.12,z),(.76,2.12,z),.04,STEEL,6)
         colored_box(kit,(0,2.14,z),(.34,.075,.09),DARK)
-    # Recessed lockbox at the bed's forward end with a raised lid and latch.
     colored_box(kit,(0,1.03,0.96),(1.18,.25,.48),DARK)
     colored_box(kit,(0,1.17,0.96),(1.22,.055,.5),STEEL)
     colored_box(kit,(0,1.14,0.705),(.16,.085,.035),YELLOW)
-    # Low-profile bed-rail caps and tailgate corner protectors; keep the factory tail lamps clear.
     for side in (-1,1):
         colored_box(kit,(side*.79,1.22,1.64),(.08,.055,1.55),RUBBER)
         colored_box(kit,(side*.79,1.05,2.49),(.08,.25,.06),STEEL)

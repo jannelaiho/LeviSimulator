@@ -123,7 +123,7 @@ def lakes_from_osm(nodes, ways):
     lakes = []
     for w, t, ring in water:
         area = poly_area(ring)
-        if area < 150:  # puddles
+        if area < 150:
             continue
         kind = t.get("water", "lake")
         kind = "river" if kind == "river" else "pond" if kind == "pond" else "lake"
@@ -134,7 +134,6 @@ def lakes_from_osm(nodes, ways):
         if level is None:
             continue
         simp = simplify_ring(ring, 5.0 if area > 20000 else 2.5)
-        # shore points touching another water body (a river mouth, a strait, the next lake)
         inlets = []
         for w2, t2, ring2 in water:
             if w2 is w:
@@ -150,7 +149,7 @@ def lakes_from_osm(nodes, ways):
 
 
 def main():
-    import build_world as bw  # same OSM parsing / coordinates as the full build
+    import build_world as bw
 
     nodes, ways, _rels, _tagged = bw.load_osm()
     lakes = lakes_from_osm(nodes, ways)

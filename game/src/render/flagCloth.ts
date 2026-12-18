@@ -51,11 +51,19 @@ uniform vec3 uFlagWind;
 uniform float uFlagGusty;
 float flagHash(float n) { return fract(sin(n) * 43758.5453); }
 float flagNoise(float x) { float i = floor(x), f = fract(x); return mix(flagHash(i), flagHash(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+/** gusty wind speed seen by the flag with phase ph (0..1): slow gusts only (render/wind.ts gustAt) */
 float flagSpeed(float S, float ph) {
   float g = flagNoise(uFlagTime * 0.23 + ph * 17.0) * 0.65 + flagNoise(uFlagTime * 0.71 + ph * 5.0) * 0.35;
   return S * max(0.0, 1.0 + (g - 0.5) * 2.0 * uFlagGusty);
 }
+/** how far the flag flies out (0 limp .. 1 flat out): wind pressure against the cloth's weight */
 float flagFly(float S) { float s2 = S * S; return s2 / (s2 + 5.0); }
+/**
+ * Cloth point in the pole frame (y along the pole, hoist on the y axis): u = distance from the hoist along
+ * the fly, v = height on the hoist, w = offset across the cloth (thickness / front vs back), dir = downwind
+ * direction in the pole's xz plane (unit), S = gusty wind speed, L = fly length (m), ph = phase 0..1,
+ * Ph = integrated wave phases (flagPhase).
+ */
 vec3 flagCloth(float u, float v, float w, vec2 dir, float S, float L, float ph, vec2 Ph) {
   float t = uFlagTime;
   float fly = flagFly(S);
@@ -78,6 +86,7 @@ vec3 flagCloth(float u, float v, float w, vec2 dir, float S, float L, float ph, 
   p.y += 0.22 * wave * fly;
   return p;
 }
+/** Position + finite-difference normal (front side = +w). */
 void flagClothPN(float u, float v, float w, vec2 dir, float S, float L, float ph, vec2 Ph, out vec3 P, out vec3 N) {
   P = flagCloth(u, v, w, dir, S, L, ph, Ph);
   float e = 0.04 * L;
@@ -85,6 +94,7 @@ void flagClothPN(float u, float v, float w, vec2 dir, float S, float L, float ph
   vec3 pv = flagCloth(u, v + 0.04, w, dir, S, L, ph, Ph) - P;
   N = normalize(cross(pu, pv));
 }
+/** Gate panel (both vertical edges on poles, x in [-hw, hw], y from y0 (top) down h): billow along +z. */
 float gateBillow(vec2 q, float wz, float S, float hw, float y0, float h, float ph, vec2 Ph) {
   float fly = flagFly(S);
   float pin = max(1.0 - (q.x / hw) * (q.x / hw), 0.0);

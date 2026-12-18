@@ -17,7 +17,8 @@ export default defineFeature(
       ctx.debug("liveWeather", {
         set: (d: unknown) => {
           window.clearTimeout(timer);
-          setLive(d);
+          if (d === null) liveWx.data = null;
+          else setLive(d);
         },
         get data() {
           return liveWx.data;

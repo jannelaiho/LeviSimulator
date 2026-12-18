@@ -25,6 +25,7 @@ export default defineFeature("phone", {
     phone.extraApp = ctx.get("profiles").phoneApp(ctx.state);
     phone.camBlocked = () => (ctx.get("crime").guns.drawn() ? "Put the gun away before filming." : null);
     phone.inFrame = () => ctx.npcs.forest.animalInFrame(30);
+    // social sees the phone as open for one extra frame when it closes itself
     ctx.onFrame("afterVehicles", (f) => phone.update(f.dt), { after: ["social"] });
     return phone;
   },

@@ -870,6 +870,7 @@ export class ReindeerRide {
       return true;
     }
     const bust = wantedOf(s).bust;
+    // a push-out is body-sized (also mid-jump over a fence); a deliberate put is metres
     const pushed = (r.t < 0.5 || r.hop >= 0) && moved <= 1.5;
     const put = moved > 0.5 && !pushed;
     if (bust || this.o.busy() || p.pee || p.bench || put) {

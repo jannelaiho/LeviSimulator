@@ -51,6 +51,7 @@ export const VESSEL_MAX = 17;
 
 export const HAND_POCKET = 1;
 
+// protocol.ts MODES indices: walk, ski (standing), lift, inside
 const MODES_OK = new Set([0, 1, 2, 3]);
 
 type St = readonly unknown[] | null;

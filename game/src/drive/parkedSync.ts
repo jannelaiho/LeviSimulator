@@ -26,6 +26,7 @@ import { propsRegistry } from "../world/props";
 import type { DriveSystem } from ".";
 
 const SEND_MS = 100;
+// slightly under the sim's 80 m wakeProp range
 const WAKE_RANGE = 75;
 const B = 101;
 

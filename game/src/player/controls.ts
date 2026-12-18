@@ -60,6 +60,7 @@ export class Controls {
     canvas.addEventListener("mousedown", (e) => {
       if (this.locked && this.enabled) this.onMouse(e.button, e);
     });
+    // a lock request granted after an overlay opened is handed straight back
     document.addEventListener("pointerlockchange", () => {
       if (document.pointerLockElement === this.canvas && !this.wantLock) document.exitPointerLock?.();
     });

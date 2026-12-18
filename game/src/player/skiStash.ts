@@ -245,6 +245,7 @@ export class SkiStashView {
     return g;
   }
 
+  // call after events.update, which refills the marker list
   update(dt: number): void {
     const s = this.o.getState();
     const st = stashOf(s);

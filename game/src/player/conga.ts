@@ -458,6 +458,7 @@ export class CongaGlue {
     inp.speedMul = Math.min(1.2, want / base);
   }
 
+  // call before interiors.frame()
   update(dt: number, s: SimState): void {
     this.dt = dt;
     const now = performance.now();

@@ -60,10 +60,13 @@ try {
       bad++;
       continue;
     }
+    // Only what follows the first hunk header is content; "+++ b/file" above it is not.
+    const diff = git("diff", "-U0", base, head, "--", file);
     if (
-      git("diff", "-U0", base, head, "--", file)
+      diff
+        .slice(diff.indexOf("\n@@") + 1)
         .split("\n")
-        .some((l) => !/^(\+\+\+|---)/.test(l) && DIRECTIVE.test(l))
+        .some((l) => DIRECTIVE.test(l))
     ) {
       console.error(`directive comment changed: ${file}`);
       bad++;

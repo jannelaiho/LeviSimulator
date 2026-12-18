@@ -625,7 +625,7 @@ export class Town {
     this.cur = style;
     col.set(bd.wallColor ?? pal[Math.floor(r() * pal.length)]);
     if (coreAll && !lm) col.copy(LK.coreColor(bd.id));
-    else if (!lm) col.set(wallColorFor(bd.id, bd.kind) ?? col);
+    else if (!lm) col.set(wallColorFor(bd.id, bd.kind, bd.logs ?? bd.kind === "cabin") ?? col);
     col.multiplyScalar(0.92 + r() * 0.16);
     const color = col.clone();
     const top = ground + height;

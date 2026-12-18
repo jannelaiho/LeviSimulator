@@ -22,8 +22,8 @@ const ROOFS = ["#2b2d30", "#3a3d42", "#4a3328", "#6a2f26", "#7a3a2c", "#2f4a3a",
 
 const pick = <T>(list: T[], h: number): T => list[h % list.length];
 
-export function wallColorFor(id: string, kind: BuildingKind): string | undefined {
-  const mix = WALL_MIX[kind];
+export function wallColorFor(id: string, kind: BuildingKind, logs = false): string | undefined {
+  const mix = logs ? WALL_MIX.cabin : WALL_MIX[kind];
   if (!mix) return undefined;
   const family = pick(mix, hashStr(id, 31));
   return pick(family, hashStr(id, 32) >>> 3);

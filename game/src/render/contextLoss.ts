@@ -1,12 +1,4 @@
-/**
- * WebGL context loss: iOS drops the context (or the tab) when the GPU / memory budget is blown.
- *
- * On loss: preventDefault (so a restore is possible), save the trip, show a short note, then reload once the
- * browser settles (three.js cannot rebuild every custom texture / render target by itself). Losses are counted
- * in localStorage: the second one within 10 minutes switches to the lowest settings for good (MIN_GFX_KEY,
- * read by ui/device.ts + render/budget.ts), and a third one in a short time stops reloading (no crash loop):
- * the note then offers a manual retry instead.
- */
+// iOS drops the context under memory pressure: a second loss in 10 minutes forces the lowest settings, a third stops reloading.
 import { MIN_GFX_KEY } from "../ui/device";
 
 const LOST_KEY = "levisim.gfx.lost";

@@ -79,8 +79,6 @@ export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataText
       rc.stroke();
     }
   }
-  // One pixel a 32-bit word (browsers are little-endian, so byte 0 is the low byte): the piste canvas's red and
-  // green, then the road canvas's red and green, written over the piste pixels instead of a third 64 MB buffer.
   const pd = pc.getImageData(0, 0, RES, RES).data;
   const pw = new Uint32Array(pd.buffer, pd.byteOffset, RES * RES);
   const rd = rc.getImageData(0, 0, RES, RES).data;

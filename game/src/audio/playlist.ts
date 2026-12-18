@@ -1,9 +1,3 @@
-/**
- * Venue playlists: which genres each establishment style plays (src/sim/venueStyle.ts), how loud inside and
- * how much leaks out of the door, and a wall-clock schedule so a venue's playlist is the same for everyone
- * and continuous between hearing it outside and walking in. Also the live-band and jukebox
- * song mapping (interiors/band.ts, interiors/audio.ts style ids -> genres).
- */
 import type { VenueStyle } from "../sim/venueStyle";
 import { clubConcept, type ClubConcept } from "../sim/clubs";
 import { genreGap, hashStr, makeSong, rng, type GenreId, type Song } from "./songs";

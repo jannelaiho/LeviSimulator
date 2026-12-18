@@ -68,10 +68,6 @@ export function polylineLength(pts: Pt[]): number {
   return l;
 }
 
-/**
- * Walk along a polyline and call fn every `spacing` metres (starting at `offset`).
- * fn receives position and the unit direction of the current segment.
- */
 export function walkPolyline(pts: Pt[], spacing: number, offset: number, fn: (x: number, z: number, dx: number, dz: number, i: number) => void): void {
   let next = offset;
   let travelled = 0;

@@ -1,19 +1,3 @@
-/**
- * The station: name, presenters, the record library and the programme clock. Pure and deterministic: the
- * programme is a function of the shared clock (server seconds online) and the real date (season), so every client
- * hears the same item, the same song and the same bar at the same moment without any traffic.
- *
- *   timeline   15-minute blocks aligned to the clock (block k = [k*900, (k+1)*900) s). Each block opens with the
- *              station ident and the news (weather, lifts, traffic, poliisi), then songs separated by presenter
- *              links, advert breaks and specials (snow report, lost and found, reindeer warning, aurora forecast,
- *              today's happenings, results, traffic). The last song of a block may be faded early (radio style)
- *              so the next block's ident lands on the dot; a short remainder becomes an advert break.
- *   speech     a speech item's timing, kind, presenter and voice seed are fixed by the clock; its words are written
- *              from the listener's live game state when it airs (src/radio/scripts.ts), so the mumble is identical
- *              for everyone and the subtitles reflect each listener's world.
- *   songs      original songs from the procedural generator (src/audio/songs.ts) with fixed seeds and lengths,
- *              sung by the formant singer (src/radio/voice.ts). Parody titles and artists only.
- */
 import { hashStr, makeSong, rng, type GenreId, type Song } from "../audio/songs";
 
 export const STATION = {
@@ -27,7 +11,6 @@ export type PresenterId = "teuvo" | "riikka" | "unto" | "jari";
 export interface Presenter {
   name: string;
   full: string;
-  /** speaking pitch (Hz), formant scale, speaking rate, pitch range */
   f0: number;
   form: number;
   rate: number;
@@ -269,7 +252,6 @@ export interface Item {
   song?: number;
   prev?: number;
   next?: number;
-  /** fade the song out from this many seconds before its end (block cut) */
   fade?: number;
   ad?: AdKind;
   special?: SpecialKind;

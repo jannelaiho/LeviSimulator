@@ -23,7 +23,6 @@ export interface FindInput {
   heightAt(x: number, z: number): number;
   q: FindQueries;
   occHit(x: number, z: number, r: number): boolean;
-  /** 0..1 forest density (cells above 0.45 are woodland, not yards) */
   forest?(x: number, z: number): number;
   keepOut?: number[];
 }

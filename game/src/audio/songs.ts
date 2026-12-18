@@ -1,14 +1,3 @@
-/**
- * Procedural songs: genre palettes, a seeded song generator (key, tempo, progression, melody motif,
- * instrumentation and an intro / verse / chorus / break / outro arrangement) and a light look-ahead scheduler
- * that plays them through the instrument bank (bank.ts). All music is original: the generator
- * only uses generic genre conventions (four-on-the-floor, oom-pah, habanera, one-drop, walking bass...)
- * and common diatonic progressions; melodies are random motifs.
- *
- * Cost: a player schedules one bar at a time (when it is < ~0.35 s away) from update(); a note is one
- * AudioBufferSourceNode (+ one GainNode for pitched notes). Drum hits go straight into per-velocity "lanes".
- * Per bar the pattern code allocates nothing but the Web Audio nodes themselves.
- */
 import type { Bank, DrumId, InstId, SampleId } from "./bank";
 import { hashStr, rng } from "../seeded";
 
@@ -1277,10 +1266,6 @@ export class SongPlayer {
   private curSec: Section | null = null;
   private trim = 1;
   maxSources = 56;
-  /**
-   * melody notes (b.mel) are offered here first: return true to take the note (src/radio sings it) instead
-   * of the sample instrument. t / dur in context seconds.
-   */
   melHook: ((t: number, midi: number, dur: number, vel: number, kind: SectionKind) => boolean) | null = null;
   private inMel = false;
   onEnd: ((song: Song, t: number) => void) | null = null;

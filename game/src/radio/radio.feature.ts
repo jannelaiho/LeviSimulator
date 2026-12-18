@@ -1,6 +1,3 @@
-/**
- * Radio Poronkusema (src/radio): the station in cars, huts and bars. Loaded as its own chunk after startup.
- */
 import { defineFeature } from "../features/context";
 
 export default defineFeature("radio", {

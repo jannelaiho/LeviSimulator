@@ -21,7 +21,6 @@ export interface WeatherState {
   wxK?: number;
   daylight?: number;
   dayLen?: number;
-  /** the real sun today (see Season.sun); unset on pages that never run weatherFrame */
   sunNoon?: number;
   sunHalf?: number;
   sunElev?: number;
@@ -43,7 +42,6 @@ export const weather: WeatherState = {
 };
 
 const FLAKES = { low: 6000, medium: 16000, high: 30000 } as const;
-/** Snow regime slot length (real ms). 5 min real = 5 game hours at the default TIME_SCALE. */
 const SNOW_SLOT = 5 * 60_000;
 const AURORA_SLOT = 7 * 60_000;
 const BLEND = 0.3;
@@ -84,7 +82,6 @@ function hazeOf(slot: number): number {
   const r = hash(slot, 21);
   return r < 0.6 ? 0 : (r - 0.6) * 1.2;
 }
-/** Aurora activity: a quiet sky about a third of the time, otherwise anything up to a big show. */
 function activityOf(slot: number): number {
   const r = hash(slot, 31);
   if (r < 0.3) return 0;
@@ -117,11 +114,6 @@ let evStorm = 0;
 let seenT = 0;
 let debugMounted = false;
 
-/**
- * Update the shared weather for this frame.
- * `serverNow` is the multiplayer server clock (ms since epoch) when known; otherwise the local wall clock.
- * When the aurora first shows up during a (game) night, a toast is pushed into `s.events`.
- */
 export function weatherFrame(s: SimState, dt: number, serverNow: number, active: boolean, live?: (kind: "aurora" | "storm") => boolean): void {
   const now = Math.abs(serverNow - Date.now()) < 6 * 3600_000 ? serverNow : Date.now();
   const w = weatherAt(now + weather.offsetMs);

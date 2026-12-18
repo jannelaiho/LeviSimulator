@@ -1,7 +1,3 @@
-/**
- * Punching, kicking and tackling things over on foot (src/props/footKnock.ts): snowmen, knocked props and what
- * a swing can reach. Published as "footKnock"; the brawl glue hands its swings to it.
- */
 import { defineFeature } from "../features/context";
 import { FootKnock } from "./footKnock";
 

@@ -1,8 +1,3 @@
-/**
- * Blood, kept subtle and realistic (no gore): a few dark droplets on solid hits, a nosebleed trickle
- * that follows the victim for a while, and small dark stains on the snow that fade after a few minutes
- * . A "Blood: on/off" checkbox is added to the sound settings panel (localStorage, default on).
- */
 import * as THREE from "three";
 import type { World } from "../types";
 

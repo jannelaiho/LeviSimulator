@@ -1,14 +1,3 @@
-/**
- * Where everything at Tuikkuu goes: pure data from the map (the venue, its OSM octagon, the terrain),
- * shared by the exterior (world/tuikku.ts), the life on the terrace (world/tuikkuLife.ts) and the window view
- * inside (world/tuikkuView.ts). Deterministic, so every client builds the same deck, stairs, chairs and seats.
- *
- * Modelled on the real fell restaurant on the north shoulder of the fell (≈450 m, ~80 m south of the top of
- * T-bar 5): an octagon with a fieldstone ground floor, a dark timber upper floor with a ribbon of panorama
- * windows under a low octagonal pyramid roof, a tall stone chimney and a raised sun deck on the west side
- * (towards the Pallas fells, NW) with an outside stair, the big sun terrace below it, a small green octagonal
- * pavilion to the west, ski racks by the piste side and snowmobiles parked by the track.
- */
 import type { Pt, VenueData, WorldFeatures } from "../types";
 import { signedArea } from "./util";
 

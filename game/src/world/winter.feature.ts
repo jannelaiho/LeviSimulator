@@ -1,5 +1,3 @@
-// The flat parapet on the west side of the square carries a row of timber brackets.
-// Repeat the Blender module along surveyed edges, sharing geometry across all bays.
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { VILLAGE_WINTER_ENABLED } from "../flags";

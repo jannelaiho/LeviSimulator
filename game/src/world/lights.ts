@@ -20,11 +20,6 @@ export interface GlowUniforms {
   uGlowStrength: { value: number };
 }
 
-/**
- * Make a Lambert material pick up the baked light pools (street lamps, fires, windows) as warm
- * emissive light. With `groundAttr` the geometry must carry an `aGround` attribute (terrain height
- * under the vertex) and the light fades with height above ground (facades).
- */
 export function applyGlow(mat: THREE.Material, u: GlowUniforms, half: number, opts: { groundAttr?: boolean; scale?: number; fade?: number } = {}): void {
   const scale = (opts.scale ?? 1).toFixed(3);
   const fade = (opts.fade ?? 9).toFixed(2);

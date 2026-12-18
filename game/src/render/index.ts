@@ -280,7 +280,6 @@ export class Graphics {
     g[3] = a[3] + (b[3] - a[3]) * t;
   }
 
-  /** Call once per frame before render(): moves the shadow box with the focus point (the player). */
   update(dt: number, focus: THREE.Vector3, probeQuality = true): void {
     this.time += dt;
     if (probeQuality) quality.probe(dt * 1000, true);

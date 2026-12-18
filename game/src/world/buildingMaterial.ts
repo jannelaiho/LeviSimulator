@@ -1,5 +1,3 @@
-// Extend the building material only on High. Preserve the existing street
-// lighting and the cutouts that show occupied venues through their windows.
 import type * as THREE from "three";
 import { hiDetail, quality } from "../render/quality";
 

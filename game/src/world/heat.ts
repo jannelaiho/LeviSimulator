@@ -1,16 +1,3 @@
-/**
- * Heat sources in the world: fire baskets, fire circles, kotas, laavus, a lit grill, a hot tub.
- *
- * One registry any feature can add to (registerHeat). Plain data, no three.js: the sim reads it
- * (src/things/sim.ts tickThings: coat chill, XC sweat chill, wet clothes, the singe gag). Positions come from
- * deterministic world placement, so every client has the same list. What is *lit right now* is either the time of
- * day (`hours`) or local, per-player state (a grill you lit, a log you fed: src/things/sim.ts, local only).
- *
- * Call from anywhere:
- *   import { registerHeat } from "../world/heat";
- *   registerHeat({ id: "basket:123:456", kind: "basket", x, z, r: 3.5, power: 1 });
- */
-
 export type HeatKind = "basket" | "firepit" | "kota" | "laavu" | "grill" | "tub" | "heater";
 
 export interface HeatSource {

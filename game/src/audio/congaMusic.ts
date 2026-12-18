@@ -1,21 +1,3 @@
-/**
- * The conga line's tune: a looping letkajenkka-style song ("jenkka" genre, songs.ts) per conga line,
- * played from the line's head like a portable speaker / the line singing along, so people nearby hear it fade with
- * distance. Indoors it ducks the venue music.
- *
- *   lines   player/conga.ts hands over the conga lines it knows each frame (yours, other players' and the NPC
- *           lines in the street): id, head position, room, whether you are in it. At most 2 are audible (yours
- *           first, then the nearest within ~75 m and in your room); one SongPlayer per audible line, never two
- *           for the same line.
- *   sync    the tempo is the conga beat (player/emotes.ts CONGA_BPS = 2.2 beats/s = 132 bpm) and bar 0 of the
- *           song's loop sits on the shared conga clock (congaClock: the server clock online): the song is
- *           makeSong("jenkka", hash(line id)), looped, with loop k starting at k * loop length since the epoch.
- *           So everyone hears the same tune at the same beat phase without any extra traffic, and the kicks
- *           (odd beats, congaBeat) land on the snare on 2 & 4. Output latency is compensated, so what you hear
- *           matches the dancers and the Space timing window.
- *   mix     music bus (music volume + mute apply); fade in ~1 s when a line forms, fade out ~1.5 s when it ends
- *           / you leave / it goes out of range.
- */
 import type { Bank } from "./bank";
 import { type Engine, setPos, Smooth, clamp01 } from "./engine";
 import { hashStr, makeSong, SongPlayer, type Song } from "./songs";
@@ -103,7 +85,6 @@ export class CongaMusic {
     }
   }
 
-  /** player/conga.ts, every frame: the conga lines around (the array is kept, don't reuse it elsewhere) */
   setLines(lines: CongaLine[], room: string): void {
     this.lines = lines;
     this.room = room;
@@ -113,17 +94,7 @@ export class CongaMusic {
     return this.slots.some((s) => s.id && s.target > 0.05);
   }
 
-  /**
-   * The context time being HEARD right now (at performance.now()): sound scheduled at context time T
-   * leaves the speaker when this reaches T. currentTime runs ahead of it by the output latency (and is itself
-   * stale by up to one audio callback). Best source first:
-   *  1. getOutputTimestamp(): the browser's own (context time, performance time) pair for the frame at the output
-   *     (Chrome / Firefox / Safari; includes the device latency the OS reports, Bluetooth included).
-   *  2. currentTime - (baseLatency + outputLatency).
-   *  3. currentTime - (baseLatency or 256 frames) - 20 ms (browsers that report neither).
-   * Minus the graph's own delay: the song player's glue compressor and the master limiter each look ahead 6 ms.
-   * The context -> performance offset is smoothed (callback jitter), and re-measured every frame (device changes).
-   */
+  // currentTime runs ahead of what is heard by the output latency; prefer getOutputTimestamp().
   private heardNow(): number {
     const c = this.e.ctx as AudioContext;
     const pNow = performance.now() / 1000;

@@ -1,11 +1,3 @@
-/**
- * Watching Levi through its slope webcams instead of playing: from the title screen, the picture switches to one
- * fixed camera after another while the village goes on living (NPCs walk, ski and drive) and the players online
- * pass through it. The page joins the room as a watcher (Net.watch), so it sees everyone and nobody sees it.
- *
- * Nothing here plays: the title's sim state stays paused. Only its player position moves to the camera, because
- * the NPCs fill the world around the player, and the avatar is hidden while it stands there.
- */
 import { markerCtx } from "../ui/markers";
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
@@ -24,9 +16,7 @@ import type { InteriorLayout } from "../interiors/layout";
 import { camFromPath, camPath } from "./names";
 import "./webcams.css";
 
-/** seconds on one camera before Auto moves on */
 export const AUTO_SECONDS = 20;
-/** a player this close to what a camera looks at (m) counts as on that camera */
 const NEAR_M = 260;
 
 export interface WebcamDeps {
@@ -40,7 +30,6 @@ export interface WebcamDeps {
   heightAt: (x: number, z: number) => number;
   interiors: { layout: (id: string) => InteriorLayout | null; watchCam: ((camera: THREE.PerspectiveCamera) => void) | null };
   state: () => SimState;
-  /** the sim's command queue: nothing the NPCs do to the hidden player may wait in it for the next trip */
   commands: Command[];
   leaveTitle: () => void;
   backToTitle: () => void;
@@ -48,7 +37,6 @@ export interface WebcamDeps {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const two = (n: number) => String(n).padStart(2, "0");
-/** the keys past ten cameras: letters the webcams use for nothing else */
 const CAM_LETTERS = "BDFGH";
 export const camKey = (i: number): string => slotKey(i, CAM_LETTERS);
 
@@ -73,10 +61,8 @@ export class Webcams {
   private readonly chatBtn: HTMLButtonElement;
   private readonly counts: number[];
   private readonly onKey = (e: KeyboardEvent) => this.key(e);
-  /** seconds without input before the controls, chat and speech bubbles step aside */
   private quiet = 0;
   private readonly onInput = () => this.wake();
-  /** the last link copied (tests read it: the clipboard is not readable there) */
   shared = "";
   private shareT = 0;
 
@@ -188,8 +174,6 @@ export class Webcams {
     const lay = c.inside ? this.d.interiors.layout(c.inside) : null;
     const view = lay ? insideView(lay) : null;
     if (c.inside && lay && view) {
-      // inside: the hidden player stands at the room's door, where nothing there can reach them, and the room's own
-      // camera is replaced by the webcam's after it has been placed
       this.view = view;
       this.d.interiors.watchCam = (cam) => this.aimInside(cam);
       st.interior = { id: c.inside, x: lay.spawn.x, y: 0, z: lay.spawn.z, yaw: lay.spawn.yaw, seat: -1 };
@@ -260,8 +244,7 @@ export class Webcams {
 
   tick(dt: number): void {
     if (!this.active) return;
-    // a bear, a moose or a patrol may still "hit" the hidden player under the pole: the paused sim never applies
-    // it, and the next trip must not start with it
+    // The paused sim never applies a hit from a bear, moose or patrol, so the next trip must not start with it.
     if (this.d.commands.length) this.d.commands.length = 0;
     const s = this.d.state();
     const net = this.d.net;

@@ -1,6 +1,4 @@
 import { VILLAGE_LIGHT_GLSL } from "./villageLight";
-// Road surfaces as real geometry: OSM road polylines draped on the terrain as ribbons with crisp edges,
-// the near-field detail patch, max(bilinear, coarse mesh) elsewhere) so the ribbons never sink into either.
 import * as THREE from "three";
 import type { Pt, RoadKind, WorldFeatures } from "../types";
 import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";

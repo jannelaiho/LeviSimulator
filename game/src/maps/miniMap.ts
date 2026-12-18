@@ -1,12 +1,3 @@
-/**
- * The HUD minimap (bottom right), north-up and a few hundred metres across: the base from the shared tiles, a
- * few names, the places you can use nearby, other players, the poliisi as far as the game shows them, you as an
- * arrow, and the tracked target, or an arrow on the rim with its distance when it is off the map.
- * North-up, so it agrees with the big map and its street names stay upright; the arrow shows which way you face.
- * Phones get a small one in the top row beside the clock that opens the big map when tapped. It steps aside in menus, the phone,
- * any wheel and while the big map is open. − / = zoom; a tap zooms on a tablet. At dusk and dawn it cross-fades
- * between the day and night palettes.
- */
 import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
 import type { World } from "../types";
@@ -25,7 +16,6 @@ import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
 
 const SIZE = PHONE ? 88 : 168;
-/** metres across the full-size minimap, by zoom step; the phone's shows the same scale over less ground */
 const SPANS = [160, 320, 640];
 const FULL = 168;
 const DEFAULT_ZOOM = 1;
@@ -91,7 +81,6 @@ export class MiniMap {
   private fontZone = "";
   target: () => MapTarget | null = () => null;
   extraPlaces: () => readonly Place[] = () => NO_PLACES;
-  /** rumour areas (the Yeti): drawn as a tinted circle, with an arrow on the rim while the area is off the map */
   zones: () => readonly { x: number; z: number; r: number; a: number }[] = () => [];
   draws = 0;
   onTap: () => void = () => {};

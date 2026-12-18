@@ -1,10 +1,3 @@
-/**
- * What the presenters say: dry English with Finnish flavour words, written from the listener's live game
- * state when an item airs (weather and forecast, lifts, traffic, poliisi notices, happenings, results, lost and
- * found, reindeer, aurora, adverts for the parody venues and safaris). The voice under it is the same for everyone
- * (src/radio/voice.ts); only these subtitle lines follow each listener's world. No player names: people are
- * "a tourist in an orange jacket".
- */
 import { rng } from "../audio/songs";
 import { LIBRARY, PRESENTERS, STATION, type Item } from "./station";
 
@@ -71,7 +64,6 @@ export const EMPTY_WORLD: RadioWorld = {
 };
 
 export interface Line {
-  /** seconds into the item */
   at: number;
   who: string;
   text: string;
@@ -163,7 +155,6 @@ function lyricsLine(i: number, r: R): string | null {
   return l.lyrics.length ? pick(r, l.lyrics) : null;
 }
 
-/** Subtitle lines for a speech item (never for songs; lyrics are separate). */
 export function scriptFor(it: Item, w: RadioWorld): Line[] {
   const r = rng(it.seed ^ 0x5bd1e995);
   const host = PRESENTERS[it.presenter];

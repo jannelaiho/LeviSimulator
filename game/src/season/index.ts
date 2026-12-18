@@ -1,15 +1,7 @@
-/**
- * Live season state: the calendar period for the shared wall clock (server clock online, Date.now()
- * offline), Europe/Helsinki dates. Updated from weatherFrame (render/weather.ts) a few times a second.
- *
- * Debug: URL ?date=2026-12-31T23:50 (Helsinki local; also 2026-12-31 or 12-24, noon; beats ?season=off), or window.__leviSeason.setDate("12-24") / .clear().
- * The debug date is an offset added to the wall clock, so it keeps running from the given moment.
- */
 import { parseDebugDate, realNewYear, seasonAt, type Season } from "./calendar";
 
 let offsetMs = 0;
 let fromUrl = false;
-/** ?season=off: the neutral default period (e2e tests run without seasonal content unless they opt in) */
 let neutral = false;
 let cur: Season = seasonAt(Date.now());
 let lastWall = Date.now();
@@ -77,7 +69,6 @@ function urlDate(wallMs: number): void {
       },
     });
 }
-/** Wall clock (ms) the season is computed from, debug offset included. */
 export function seasonWallMs(): number {
   return lastWall + offsetMs;
 }
@@ -88,7 +79,6 @@ export function onSeasonChange(fn: (s: Season, prev: Season) => void): void {
   listeners.push(fn);
 }
 
-/** Per frame (cheap: recomputes twice a second). `wallMs` = shared wall clock. */
 export function seasonFrame(wallMs: number, dt: number): Season {
   lastWall = wallMs;
   if (!fromUrl) urlDate(wallMs);

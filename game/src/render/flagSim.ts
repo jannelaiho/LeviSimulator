@@ -46,7 +46,6 @@ export function pennantTexture(): THREE.Texture {
   return t;
 }
 
-/** Wave phase for carried flags (shader model in npc/rig.ts): the carrier walks, so never quite still. */
 export const CARRIED_PHASE = flagPhase("carried", (S) => flagOmega(0.49, Math.max(S, 1.3)));
 
 interface Carried {

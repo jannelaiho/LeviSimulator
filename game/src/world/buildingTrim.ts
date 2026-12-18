@@ -70,13 +70,6 @@ export function quadCols(
 }
 
 const _n = [0, 0, 0];
-/**
- * Extrude a polyline profile given in the wall's (d, y) plane along s from s0 to s1. Profile points go
- * counter-clockwise seen from +s (d right, y up), so each segment's outward normal is (dy, -dd).
- * `cols[i]` colours segment i. `caps`: 1 = cap at s0, 2 = cap at s1, 3 = both (the profile is closed
- * for the cap and fanned from point 0, so keep it convex). Segments before `from` are not drawn (they
- * still close the caps).
- */
 export function extrude(
   B: MeshBuilder,
   F: WallFrame,
@@ -172,10 +165,6 @@ export function snowLedge(B: MeshBuilder, F: WallFrame, s0: number, s1: number, 
   extrude(B, F, s0, s1, [0, y, dep + 0.02, y, dep + 0.015, y + th * 0.5, 0, y + th], snowCols, caps, SNOW_SIDE, 1);
 }
 
-/**
- * Window kit around a glass rectangle (casings, sill with snow, drip cap with snow): ~34 triangles.
- * gx0..gx1 along the wall, gy0..gy1 absolute heights.
- */
 export function windowKit(B: MeshBuilder, F: WallFrame, gx0: number, gx1: number, gy0: number, gy1: number, trim: THREE.Color, sill: THREE.Color): void {
   const f = 0.12,
     dep = 0.05;

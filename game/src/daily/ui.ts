@@ -1,8 +1,3 @@
-/**
- * The "Today" section at the top of the Achievements phone app: the day's three (and the multiplayer bonus)
- * with progress and rewards, the time to the reset, and the streak and its next milestone.
- * Redraws itself in place (#dl-today) when something changes; the Achievements app draws it with its home screen.
- */
 import { fmtLeft } from "./clock";
 import { allReward, milestoneOf, rewardOf, type DailyBook } from "./book";
 import { descOf, fmtN, TPL_BY_ID, type Tier } from "./templates";
@@ -10,7 +5,6 @@ import type { Pick } from "./gen";
 
 export interface DailyUiHost {
   book: DailyBook;
-  /** ms to the reset */
   left: () => number;
   online: () => boolean;
   live: boolean;

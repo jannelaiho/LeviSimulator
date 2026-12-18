@@ -102,10 +102,6 @@ export function snowSoftness(x: number, z: number): number {
   return s;
 }
 
-/**
- * Metres a character standing at x,z should be drawn below the ground (boots in the powder):
- * 0 on roads, paths, pistes and yards; 0.12-0.25 m in deep off-piste snow (varies with drifts).
- */
 export function snowSinkAt(x: number, z: number): number {
   if (!M) return 0;
   const s = snowSoftness(x, z);
@@ -128,10 +124,6 @@ function detailR(u: number, v: number): number {
   return (a + (b - a) * fz) / 255;
 }
 
-/**
- * Height of the rendered snow above heightAt(x, z): the near-field terrain adds a few cm of micro-relief
- * (world/terrain.ts "micro", none on roads / paths). Mirrors that shader so skis can ride on the visible surface.
- */
 export function snowReliefAt(x: number, z: number): number {
   const m = M;
   if (!m || !D || D.detailR.value <= 0) return 0;
@@ -142,13 +134,6 @@ export function snowReliefAt(x: number, z: number): number {
   return micro;
 }
 
-/**
- * How far to draw a skier below heightAt (negative = above). Skis float on powder: they sink only ~1.5 cm
- * (the boot-deep snowSinkAt buried them out of sight), and they ride on the visible micro-relief, taking the highest
- * of tail / binding / tip so a bump doesn't swallow the ski. Downhill skis also get a fixed lift: the ski stance
- * (npc/anim.ts skiPose) puts the ski soles ~6 cm below the root, i.e. under the snow even on a piste. XC poses
- * (npc/xcAnim.ts) already place the ski on the snow.
- */
 export function skiSinkAt(x: number, z: number, yaw: number, xc: boolean): number {
   const fx = -Math.sin(yaw) * 0.7,
     fz = -Math.cos(yaw) * 0.7;

@@ -1,8 +1,3 @@
-/**
- * Pre-rendered ambience beds: the crowd-babble loop (OfflineAudioContext) and the fire-crackle buffer.
- * (audio polish) The venue music now comes from the procedural song generator (songs.ts, bank.ts, playlist.ts);
- * the old 8-bar loops that lived here were removed.
- */
 import { noiseBuffer } from "./engine";
 import { rng } from "./songs";
 

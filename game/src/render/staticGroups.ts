@@ -15,8 +15,7 @@ function updateMatrixIfMoved(this: Object3D): void {
   this.matrixWorldNeedsUpdate = stale;
 }
 
-// a child added under an unmoving parent still needs its world matrix worked out once, as it did when every frame
-// recomputed them all: a child whose own matrix is never marked (matrixAutoUpdate off) would otherwise keep identity.
+// A child under an unmoving parent still needs its world matrix computed once; matrixAutoUpdate-off children would keep identity.
 function addAndMark<T extends Object3D>(this: T, ...objects: Object3D[]): T {
   add.apply(this, objects);
   for (const o of objects) o.matrixWorldNeedsUpdate = true;

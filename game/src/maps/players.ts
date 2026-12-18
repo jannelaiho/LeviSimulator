@@ -1,7 +1,3 @@
-/**
- * Other players for the maps: where each one is (at their building's door when inside) and their jacket colour
- * as a CSS string, cached per player so drawing ten times a second builds no strings.
- */
 import type { RemotePlayer } from "../net/remotes";
 
 export interface RemotesLike {

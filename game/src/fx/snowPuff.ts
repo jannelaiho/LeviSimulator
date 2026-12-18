@@ -1,7 +1,3 @@
-/**
- * Snow puffs: a small burst of powder kicked up where a body hits the snow (falls, knockdowns, hits).
- * The grounded replacement for the old comic "POW!" bursts. A fixed pool of soft sprites.
- */
 import * as THREE from "three";
 
 const POOL = 64;

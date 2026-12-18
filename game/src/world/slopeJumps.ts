@@ -16,7 +16,6 @@ interface Jump {
   W: number;
   K?: number;
   LD?: number;
-  /** metres past the lip the flights reach, kept clear (a plain kicker's is 50) */
   F?: number;
 }
 
@@ -32,7 +31,6 @@ const SIZE = {
   xl: { L: 10, H: 2.8, W: 5.2 },
 } as const;
 type SizeKey = keyof typeof SIZE;
-/** metres along the run to the next kicker after one of this size: a skier at 26 m/s flies about 65 m off an XL and lands on the snow beyond it, not on the next kicker */
 const LANDING_RUN: Record<SizeKey, number> = { s: 0, m: 0, l: 110, xl: 135 };
 
 export class SlopeJumps {
@@ -198,8 +196,6 @@ export class SlopeJumps {
     console.info(`[world] ${this.jumps.length} slope jumps`);
   }
 
-  /** Extra height (m) of any kicker at (x, z). `smooth`: the ramp carries on 0.6 m past the lip (for normals, so the
-   *  sheer drop never reads as a wall in front of the skis: the skier keeps the ramp angle and flies off). */
   bump(x: number, z: number, smooth = false): number {
     const l = this.grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (!l) return 0;

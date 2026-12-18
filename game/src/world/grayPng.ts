@@ -1,9 +1,3 @@
-/**
- * Decodes an 8-bit greyscale PNG (the world's forest mask) straight from its bytes. Reading the pixels back from a
- * canvas is not exact everywhere: browsers that resist fingerprinting add noise to getImageData. Anything that places
- * things other players name by id must read the same values on every client, so it reads them from here.
- */
-
 export interface GrayImage {
   width: number;
   height: number;

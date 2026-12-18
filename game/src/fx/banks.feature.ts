@@ -1,7 +1,3 @@
-/**
- * Snowbanks: NPCs wade through them on the packed bank snow instead of clipping into them, and walking or
- * skiing through one kicks up snow (src/fx/bankFx.ts). The player's own sinking is the sim's business.
- */
 import { defineFeature } from "../features/context";
 import { bankSupport } from "../sim/snowBank";
 import { BankFx } from "./bankFx";

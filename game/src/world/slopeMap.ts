@@ -126,7 +126,6 @@ export function drawSlopeMap(canvas: HTMLCanvasElement, inp: SlopeMapInput): num
   return r.value;
 }
 
-/** Same, time-sliced: runs ~budgetMs of work per macrotask so start-up never stalls; done(ms of real work). */
 export function drawSlopeMapSliced(canvas: HTMLCanvasElement, inp: SlopeMapInput, done: (ms: number) => void, budgetMs = 8): void {
   const it = slopeMapSteps(canvas, inp);
   let work = 0;

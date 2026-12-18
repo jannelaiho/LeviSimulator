@@ -1,24 +1,3 @@
-/**
- * Live weather-event state + the multipliers other systems read through tiny hooks.
- *
- * wxFrame() runs inside weatherFrame (render/weather.ts) every frame: it works out the shared world minute
- * (world clock online, the trip clock offline: the same day numbering the happenings use), the season, the live
- * event (weather/events.ts) and overlays it on the ambient weather. Everything is a pure function of the world
- * minute + the real date, so every client in a room agrees.
- *
- * Hooks that read `wx` (all tagged (wx) at the call site):
- *   sim/physics.ts        ski friction  × wx.skiMu
- *   npc/index.ts          crowd budget  × wxCrowd()
- *   npc/vehicles.ts       traffic speed × wx.traffic
- *   interiors/life.ts     bar occupancy × wx.barFill
- *   npc/bear|moose        wildlife clock× wx.wildlife
- *   sim/vehicle.ts        snow / frost on parked cars × wx.carSnow / wx.carFrost
- *   audio/index.ts        wind bed × wx.windGain, squeaky steps when wx.squeak
- *   player/builtinActions lift gate: liftClosedReason()
- *   npc/riders.ts         nobody boards a closed lift: npcLiftClosedAt()
- *   tours/state.ts        safari bookings blocked / refunded: tourWeatherBlock()
- *   player/phone.ts       weather line + cold battery: wxPhoneLine(), wx.battery
- */
 import { baseTemp, eventAt, eventOfDay, fmtTemp, forcedEvent, forecastLine, WARN_LEAD, type WxEvent, type WxKind } from "./events";
 import { seasonFrame } from "../season";
 import { worldMinutes } from "../net/worldClock";
@@ -72,10 +51,6 @@ interface AmbientIn {
   windZ: number;
 }
 
-/**
- * Per frame, before the weather singleton is filled: overlays the live event on the ambient weather `w`
- * and updates `wx`. `hour` = game hour, `outdoors` = the player is outside.
- */
 export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, active: boolean): void {
   const sea = seasonFrame(wallMs, dt);
   wx.season = sea;
@@ -237,10 +212,6 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   }
 }
 
-/**
- * Road traffic's weather at game time `now` (minutes), from the same event schedule wxFrame overlays, so every
- * client gets the same answer for a moment that is not now (the shared traffic fleet times its trips by it).
- */
 export function trafficSpeedAt(now: number): number {
   const live = !calm ? eventAt(now, wx.season.id, forced) : null;
   const kind = live ? (live.phase === "powder" ? "powder" : live.phase === "warning" ? null : live.ev.kind) : null;
@@ -248,7 +219,6 @@ export function trafficSpeedAt(now: number): number {
   return kind === "blizzard" ? lerp(1, 0.55, k) : kind === "powder" ? 0.8 : kind === "cold" ? 0.92 : 1;
 }
 
-/** wxCrowd("traffic") at game time `now` (minutes); see trafficSpeedAt. */
 export function trafficCrowdAt(now: number): number {
   const live = !calm ? eventAt(now, wx.season.id, forced) : null;
   const kind = live ? (live.phase === "powder" ? "powder" : live.phase === "warning" ? null : live.ev.kind) : null;

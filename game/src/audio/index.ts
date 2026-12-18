@@ -1,9 +1,3 @@
-/**
- * Game audio: polls the game state every frame and drives a small, fixed set of looping layers (wind, ski
- * hiss, village hum, crowd, fire, venue music, lift machinery, traffic, siren, tinnitus) plus pooled
- * one-shots (footsteps, crashes, lift clacks, ravens, cash...). Other modules can fire one-shots with
- * `audio.play(name, pos?, opts?)` (see README.md). Everything is procedural; no assets.
- */
 import { wx } from "../weather/state";
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";

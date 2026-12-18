@@ -1,10 +1,3 @@
-/**
- * Wires the maps (built in main.ts) to the rest of the game: the target the
- * arrow follows, the map waypoint (the "Show on map" slot of src/events, cleared on arrival), other players,
- * ATMs, the teleport hotspots (src/sim/hopSpots.ts, refused and recharged by src/sim/hop.ts), a teleport to
- * anywhere in debug builds, the day and night palettes, the phone minimap's tap, and the debug handle
- * window.__levi.maps.
- */
 import { CABINS, hasKey } from "../cabins/catalogue";
 import { defineFeature } from "../features/context";
 import { MEET_ID, MEET_SITES } from "../interiors/meetroom";

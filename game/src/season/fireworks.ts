@@ -1,19 +1,3 @@
-/**
- * New Year fireworks: physically simulated shells over the village and the front slope.
- *
- * Physics (SI units, real seconds; 1 game minute = 1 real second):
- *   shell   leaves the mortar at 85–95 m/s, gravity + quadratic drag (k ≈ 0.004 /m), bursts near apogee
- *           (≈ 160–180 m, ≈ 4.5 s after launch). A rising shell leaves a dim gold spark tail.
- *   stars   ejected at 45–70 m/s, quadratic drag k ≈ 0.03 /m (so a peony opens to ≈ 70–100 m across in 1–2 s and
- *           the stars then sink at their ~15 m/s terminal speed), burn 1.6–4.5 s depending on the composition.
- *   light   the burst flash and the burning stars light the snow (two PointLights on high/medium + a hemisphere
- *           tint everywhere), coloured by the shell.
- *   sound   every boom is scheduled with delay = distance / 343 m/s (flash first, bang later). Launch thumps too.
- *
- * Deterministic: shows are generated from the world day + launch index, launches happen at fixed world-minute
- * times, so everyone online sees the same shells at the same moment (a client that joins mid-show catches up by
- * simulating the shells launched in the last few seconds).
- */
 import * as THREE from "three";
 import { audio } from "../audio";
 import { hash01 } from "../npc/rng";
@@ -36,7 +20,6 @@ const COLS: [number, number, number][] = [
 const GOLD: [number, number, number] = [1, 0.62, 0.22];
 
 export interface Launch {
-  /** world minute (= real seconds) of the launch */
   t: number;
   x: number;
   z: number;
@@ -224,7 +207,6 @@ export class FireworksShow {
     return i;
   }
 
-  /** Launch a shell `late` seconds ago (catch-up for clients that see it mid-flight). cam = listener. */
   launch(l: Launch, late: number, cam: THREE.Vector3): void {
     const r = (k: number) => hash01(l.seed, k, 0xf1e);
     const y0 = this.heightAt(l.x, l.z) + 0.5;
@@ -542,14 +524,6 @@ export interface ShowSites {
 
 const KINDS: BurstKind[] = ["peony", "peony", "chrys", "willow", "ring", "palm", "crossette", "strobe", "peony", "chrys"];
 
-/**
- * The midnight programme for New Year day `day` (midnight = T0 = day * 1440 world minutes), as launches relative
- * to T0 (seconds = game minutes):
- *   −150 .. +200   people's own rockets around the village (sparse, peaking at midnight)
- *   0              opening salvo from both sites
- *   +2 .. +110     the show: a shell every 1.2–2.6 s, alternating sites, sometimes in pairs
- *   +110 .. +150   the finale: 3–6 shells a second
- */
 export function midnightShow(day: number, S: ShowSites, big = false): Launch[] {
   const T0 = day * 1440;
   const out: Launch[] = [];

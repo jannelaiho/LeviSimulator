@@ -1,13 +1,3 @@
-/**
- * The achievement catalogue: plain data, no DOM, no three.js.
- *
- * Every achievement reads ONE metric (src/achievements/metrics.ts says where each metric comes from) and is earned when
- * the metric reaches its threshold. Tiered ones have up to three thresholds (bronze / silver / gold); each tier is
- * earned, scored and rewarded on its own. `n` may be a string: a count only known from the world data (all lifts,
- * all venues), resolved through Targets.
- *
- * Features behind a flag only get their achievements when the flag is on (`on`), so nothing unreachable is listed.
- */
 import { FOREST_LIFE } from "../npc/forestLife";
 
 export type Group =
@@ -43,7 +33,6 @@ export const GROUPS: Group[] = [
 
 export interface Reward {
   money?: number;
-  /** a day lift pass (only handed over when you don't already hold one) */
   pass?: boolean;
   look?: string;
 }

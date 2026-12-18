@@ -1,16 +1,3 @@
-/**
- * The pool of daily challenges: plain data, no DOM. Every template reads metrics of the achievement engine
- * (src/achievements/engine.ts) run with its own key set and snapshot, so progress is counted from when the day starts,
- * the way achievements count; a few metrics come from src/daily itself (deer_m, deer_thrown).
- *
- * Only metrics that mean "it happened today" are used: deltas of counters, transitions, and states that only last
- * while something is going on (a busk set, an ejection, a pursuit lost). Lifetime records (the fish species list,
- * happenings seen, a lost licence, money) are never used: they would complete themselves.
- *
- * Tiers: easy (about five minutes), medium (an activity), spicy (comedic trouble), bonus (multiplayer only, the
- * optional fourth). `kind` keeps the three of a day apart (no two of a kind). `n` lists the parameter choices.
- * `need` names a feature flag: the template exists only while that feature is on.
- */
 export type Tier = "easy" | "medium" | "spicy" | "bonus";
 export type Kind =
   | "slopes"
@@ -57,7 +44,6 @@ export interface Tpl {
     | "hits"
     | "likes"
     | "photos";
-  /** shown value = metric × scale (metres shown as km) */
   scale?: number;
   need?: FlagKey;
 }

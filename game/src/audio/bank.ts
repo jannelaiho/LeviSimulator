@@ -1,13 +1,3 @@
-/**
- * Instrument sample bank for the procedural music (src/audio/songs.ts). Every "sample" is synthesised in plain
- * JS once (wavetables, Karplus-Strong plucks, filtered noise) into a small mono AudioBuffer, built lazily on
- * first use (or warmed one per frame). The song scheduler then plays each note as one AudioBufferSourceNode
- * re-pitched with playbackRate (+ one GainNode for pitched notes), which is far cheaper than oscillator stacks.
- * No sample files: everything here is original and generated.
- *
- * Memory: ~45 buffers, pitched ones at 32 kHz / 22 kHz, about 4 MB in total.
- */
-
 import { rng } from "../seeded";
 
 export type DrumId =

@@ -64,9 +64,7 @@ class Line {
 }
 
 interface StationShape {
-  /** half its length along the line (m), as the queue and the entrance in spots.ts expect */
   half: number;
-  /** the rope's height above the deck, so a chair seat or a cabin floor is about half a metre up */
   low: number;
   width: number;
   roof: number;
@@ -103,7 +101,6 @@ function makeTurn(from: Line, fromEnd: boolean, to: Line, toEnd: boolean, bulgeX
   return { cx, cz, ax: (a.x - cx) / r, az: (a.z - cz) / r, bx: bulgeX, bz: bulgeZ, r, y0: a.y, y1: b.y, length: Math.PI * r };
 }
 
-/** Same start phase for every client: a lift's chairs must sit in the same places on every screen. */
 function idOffset(id: string): number {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
@@ -226,23 +223,12 @@ function cableHeights(
   return { y, towers };
 }
 
-/**
- * How far the deck's base stands above the highest ground under it. The drawn terrain is a coarser mesh than the
- * heightfield (8 m cells on the lowest tier) and its close-up detail layer is pulled towards the camera, so a deck
- * that only just clears the heightfield shows snow coming up through it.
- */
 const DECK_CLEAR = 0.2;
 const DECK_TOP = 0.15;
-/** metres past a deck's edge over which its walking surface slopes down to the snow */
 const DECK_SKIRT = 0.5;
-/** side of the squares deckAt files the decks in, so a lookup far from every lift costs one map miss */
 const DECK_CELL = 32;
 const deckCell = (cx: number, cz: number): number => (cx + 4096) * 8192 + cz + 4096;
 
-/**
- * A station deck's base height: the highest ground anywhere under its footprint, both the half on the line's side
- * and the half past the line's end, so no slope comes up through it.
- */
 function stationGround(hf: Heightfield, x: number, z: number, dx: number, dz: number, st: StationShape): number {
   let top = -Infinity;
   const hw = st.width / 2;
@@ -251,10 +237,6 @@ function stationGround(hf: Heightfield, x: number, z: number, dx: number, dz: nu
   return top + DECK_CLEAR;
 }
 
-/**
- * Inside a station the rope runs level at boarding height, so chairs and cabins come down to the deck and swing
- * round the bull wheel where people can see them; past the roof it climbs to the first tower.
- */
 function lowerAtStations(y: Float32Array, g: (i: number) => number, towers: number[], st: StationShape, decks: readonly [number, number]): void {
   const n = y.length;
   const hs = Math.round(st.half / STEP);
@@ -401,11 +383,6 @@ function turnYaw(t: Turn, s: number): number {
   return Math.atan2(-t.ax * Math.sin(th) + t.bx * Math.cos(th), -t.az * Math.sin(th) + t.bz * Math.cos(th));
 }
 
-/**
- * An open station in its own frame: +z up the line, the deck top at y 0.15, the bull wheel at the rope's height in
- * the middle. A roof on six posts, the drive house on the roof above the wheel, nothing at the sides or the ends,
- * so the queue, the wheel and the carriers coming round it are all in sight. About 560 triangles.
- */
 function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeometry {
   const { half, low, width: W, roof, gap } = st;
   const L = half * 2;
@@ -436,8 +413,6 @@ function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeomet
       colored(new THREE.BoxGeometry(W + 0.55, 0.1, 0.18).translate(0, roof + 0.62, -L / 2 - 0.52), "#f1d178"),
       colored(new THREE.BoxGeometry(W + 1.12, 0.16, L + 1.12).translate(0, roof + 0.7, 0), "#52616b"),
     );
-    // An open annular wheel with its spokes above the annulus. The legacy solid discs
-    // below are intentionally omitted here so the new machinery remains visible.
     const rim = new THREE.RingGeometry(gap - 0.34, gap + 0.18, 32);
     rim.rotateX(-Math.PI / 2);
     rim.translate(0, low + 0.17, 0);
@@ -494,14 +469,8 @@ function insidePoly(x: number, z: number, poly: readonly (readonly number[])[]):
   return c;
 }
 
-/** Metres round a station's deck that a map building may not reach into: the roof overhangs it and the flags stand beside it. */
 const STATION_MARGIN = 2.5;
 
-/**
- * The map's own buildings that a chairlift or gondola station runs into or crowds, within STATION_MARGIN of its
- * deck. The open station stands in their place, so they are left out of the world: otherwise people would queue
- * into their walls and the roof would cut through theirs. A venue's building is always kept.
- */
 export function stationBuildingIds(f: WorldFeatures): Set<string> {
   const out = new Set<string>();
   for (const l of f.lifts) {
@@ -547,9 +516,7 @@ export class Lifts {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private one = new THREE.Vector3(1, 1, 1);
-  /** each station deck as [x, z, dir x, dir z, half length, half width, top y], for deckAt */
   private decks: number[] = [];
-  /** the decks (offsets into decks) reaching into each DECK_CELL square: heightAt asks deckAt everywhere on the map */
   private deckCells = new Map<number, number[]>();
 
   constructor(hf: Heightfield, f: WorldFeatures, glow: GlowMap, lights: LightSource[]) {
@@ -608,10 +575,6 @@ export class Lifts {
       if ((n - 1) % 2) pushPath(n - 1);
       const u0 = this.dirAt(centre, 0),
         u1 = this.dirAt(centre, n - 1);
-      // the ride starts at the boarding gate: the rider walks the deck to the wheel instead of jumping onto it
-      // stepLift draws the rider 2.5 m under the path, so this point puts them on the deck at the gate
-      // it stays at deck height until two metres short of the wheel, so a gondola's rider steps up into the cabin
-      // there instead of rising through the air all the way from the gate
       if (shape) {
         const deckY = up.p[1] - shape.low + 3;
         path.unshift(new THREE.Vector3(up.p[0] - u0.x * 2, deckY, up.p[2] - u0.z * 2));
@@ -861,10 +824,6 @@ export class Lifts {
     return rt.up.length * 2 + (rt.topTurn?.length ?? 0) + (rt.bottomTurn?.length ?? 0);
   }
 
-  /**
-   * The top of the station deck at (x, z), so people walk, queue and get off on it rather than on the snow under
-   * it; just past its edge the surface slopes down to the snow in half a metre. -Infinity away from every deck.
-   */
   deckAt(x: number, z: number): number {
     const d = this.decks;
     let top = -Infinity;
@@ -905,7 +864,6 @@ export class Lifts {
     this.stationMat.emissiveIntensity = 0.06 * n;
   }
 
-  /** Online, `sharedSec` is the server clock in seconds and the chairs follow it; offline pass null. */
   update(dt: number, sharedSec: number | null = null): void {
     this.time = sharedSec ?? this.time + dt;
     for (const rt of this.lifts) {

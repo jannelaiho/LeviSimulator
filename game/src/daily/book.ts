@@ -1,16 +1,3 @@
-/**
- * The daily-challenge book of this browser: which day it is, what has been done, the streak, rewards still
- * owed. Pure TS (no DOM, no localStorage: ./index.ts loads and saves the plain data), so a Node test drives it.
- *
- * Per device, not per character: the three are the browser's, whoever plays. Progress made with any character adds
- * up, a challenge pays once, and the reward goes to whoever is playing when it completes. Switching slots therefore
- * can't farm a second set, and a friend sharing the laptop shares the streak (it is one person's game in practice).
- *
- * Clock guards (a local save; nothing heavier is sensible): the day only moves forward (`top` = the highest day seen;
- * a clock set back keeps today's list, it never re-opens an old day), a day's rewards are paid from the record of that
- * day only, and the streak counts calendar days with all three done (`lastAll`). Setting the clock forward just
- * starts a new day early; it still has to be played.
- */
 import type { CharAch } from "../achievements/engine";
 import { freshChar, cleanChar } from "../achievements/engine";
 import type { DailyGen, Pick } from "./gen";
@@ -83,7 +70,6 @@ export class DailyBook {
     private gen: DailyGen,
   ) {}
 
-  /** today, as the book sees it (never before `top`) */
   get today(): number {
     return this.d.cur?.day ?? this.d.top;
   }

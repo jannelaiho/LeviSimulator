@@ -1,20 +1,3 @@
-/**
- * Tuikkuu, the fell's famous panorama restaurant, built to read as the real one at a glance:
- *
- *  - an octagon (the OSM footprint) with a rough fieldstone ground floor and a dark stained timber upper floor
- *    wrapped in a ribbon of panorama windows (warm and lit from inside at dusk / night), under a low octagonal
- *    pyramid roof with a vent cluster at the apex and a tall fieldstone chimney on the west wall;
- *  - "TUIKKUU" in blue letters standing on the roof edge, facing the road and the car park (south-east);
- *  - the raised sun deck on the west side at upper-floor level (stone base with lit windows, plank railing,
- *    picnic tables, furled parasols, deckchairs, a little outside bar, string lights) with an outside stair;
- *  - the sun terrace on the slope below it (rows of deckchairs facing the evening sun / the Pallas fells),
- *    the small green octagonal pavilion to the west, ski racks on the piste side, snowmobiles by the track,
- *    three blue flags, an old gnarled pine.
- *
- * Town.ts still runs this building and the pavilion through its builder (same random draws, so nothing else in
- * the village changes) but into throwaway builders (tuikkuSink); collision is still the footprint (WorldQueries),
- * the deck / stair / racks / sleds / tables are added here as climbable boxes. Six materials, two LOD groups.
- */
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -945,7 +928,6 @@ export class TuikkuSite {
     if (generic) generic.visible = false;
   }
 
-  /** Ground the terrace chairs' sitters need, as x, z, r triples: kept free before the cabin yards are dressed. */
   get seatsClear(): number[] {
     const out: number[] = [];
     for (const c of this.plan.terraceChairs) out.push(c.x, c.z, 1.6);

@@ -20,7 +20,6 @@ export class FrameCap {
 
   private lastLimit = 0;
 
-  /** Whether frame times show the work a frame takes: a 30 fps limit makes every frame look slow. */
   get timesWork(): boolean {
     return this.lastLimit === 0 || this.lastLimit >= 60;
   }
@@ -35,10 +34,6 @@ export class FrameCap {
     return this.fps === 0 ? QUIET_FPS : Math.min(this.fps, QUIET_FPS);
   }
 
-  /**
-   * Call on every animation frame with its timestamp; true when this one should be drawn. Draw times follow a
-   * schedule rather than the last draw, so a 144 Hz display still averages the limit instead of every third frame.
-   */
   due(now: number, limit: number): boolean {
     this.lastLimit = limit;
     const d = now - this.prev;

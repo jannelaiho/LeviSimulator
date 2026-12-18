@@ -1,5 +1,3 @@
-// Cross-country tracks (latu) as ground ribbons + trailside furniture, from the shared network in
-//    Heights come from the height texture in the vertex shader (as roads.ts), so the ribbon never sinks.
 import { addThinPole, thinPoles } from "./thinSolids";
 import { addSeat } from "./seats";
 import * as THREE from "three";

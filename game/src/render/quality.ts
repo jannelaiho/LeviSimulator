@@ -185,10 +185,6 @@ function frameRateSetting(): HTMLLabelElement {
   return l;
 }
 
-/**
- * High-only world detail: extra building trim, ploughed-road ground and snow-loaded trees.
- * Never on touch devices (phones keep their look and cost) and off under `?hd` (that slice has its own models).
- */
 export function hiDetail(): boolean {
   return quality.tier === "high" && !TOUCH && !(typeof location !== "undefined" && new URLSearchParams(location.search).has("hd"));
 }

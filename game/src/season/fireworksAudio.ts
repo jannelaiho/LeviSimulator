@@ -1,13 +1,3 @@
-/**
- * Procedural firework sounds, registered with the game's one-shot engine (audio/sfx.ts defSfx).
- * Played through audio.play(name, pos, { delay }) with the delay = distance / speed of sound, so a burst 1 km
- * away flashes ~3 s before you hear it.
- *
- *   fwBoom     the burst: a chest thump + a long rumble, and an echo off the fells (v = 0 small .. 2 big shell)
- *   fwLaunch   the mortar: a hollow "thoomp" at the launch site
- *   fwCrackle  crackling stars: dozens of tiny pops over a second or two
- *   fwWhistle  a hand-held rocket's whistle going up
- */
 import { defSfx, sfxBurst as burst, sfxTone as tone } from "../audio/sfx";
 import { rnd } from "../audio/engine";
 

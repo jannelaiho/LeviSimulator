@@ -1,5 +1,3 @@
-// Worn winter street surfaces: packed, polished grey-brown snow with darker wheel tracks that wear through to
-// own, and it never changes a height (World.heightAt reads the road deck, not this). Inputs: road-space u / v of
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { WorldQueries } from "./queries";

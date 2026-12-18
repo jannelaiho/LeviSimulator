@@ -1,19 +1,8 @@
-/**
- * The station feed: plays the programme (src/radio/station.ts) into one output node, scheduled a little
- * ahead on the audio clock. Everything that hears the radio (your car, a bar, a lift hut, someone else's car)
- * taps this one feed, so there is only ever one programme being synthesised: one SongPlayer (max 48 notes), one
- * singer, one presenter voice and a broadcast compressor.
- *
- * Clock: programme time p (s, the shared clock) is heard at context time p + offset. The caller keeps `offset`
- * right (src/radio/index.ts: server clock -> heard context time, output latency compensated); a change of more
- * than 25 ms re-aligns the song (like the conga music). Works on an OfflineAudioContext too (WAV renders).
- */
 import type { Bank } from "../audio/bank";
 import { SongPlayer, type Song } from "../audio/songs";
 import { bedFor, itemAt, LIBRARY, PRESENTERS, songOf, type Item } from "./station";
 import { Singer, sting, Talker } from "./voice";
 
-/** look-ahead of the glue compressor (6 ms), the broadcast compressor (6 ms) and the master limiter (6 ms) */
 export const RADIO_GRAPH_DELAY = 0.018;
 const BED_LEVEL = 0.2;
 
@@ -25,7 +14,6 @@ export class RadioFeed {
   private talker: Talker;
   private comp: DynamicsCompressorNode;
   offset = NaN;
-  /** what has been scheduled for which item ("g|m|s|t:<block>:<idx>"), so the look-ahead never redoes it */
   private done = new Set<string>();
   private sungSong: Song | null = null;
   private curItem: Item | null = null;

@@ -1,15 +1,3 @@
-/**
- * Which challenges a day has. Deterministic: the same build gives everybody the same three (plus the bonus)
- * on the same Helsinki date, with no network. Pure, no DOM.
- *
- * The days form one chain from EPOCH, each day seeded from its number:
- *   - one easy, one medium, one spicy, and a multiplayer bonus;
- *   - nothing that was on yesterday's list (template ids, whatever the parameter);
- *   - the three are of three different kinds (no "ride lifts" + "fall off a lift" day);
- *   - templates that have not been on for a while weigh more (days since last use, squared, capped), so the whole
- *     pool comes round and nothing waits for months.
- * If a feature switch leaves a tier too small for a rule, the rule gives way (kinds first, then yesterday).
- */
 import type { Flags, Tier, Tpl } from "./templates";
 import { poolOf } from "./templates";
 

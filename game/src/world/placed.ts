@@ -1,9 +1,3 @@
-/**
- * Where yard props ended up: src/world/yards.ts reports every placement here (one line in Yards.put), so
- * features can interact with them (src/things: mailboxes, outhouses, woodpiles, grills, shovel piles, leaning skis,
- * kotas, fire pits). Plain data, deterministic (same seeded placement on all clients). No three.js.
- */
-
 export interface PlacedProp {
   name: string;
   x: number;

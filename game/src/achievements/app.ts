@@ -1,11 +1,3 @@
-/**
- * The Achievements phone app (src/player/phone.ts achvApp, same shape as Kunniataulu):
- *   home   completion %, points, rewards waiting (Claim / Claim all), the groups with their progress
- *   group  earned first (tier marks), then locked ones with a progress bar; hidden ones are "???" until earned
- * Claiming is where money, the lift pass and outfits are handed over, so nothing interrupts play.
- * Keys: ↑/↓ + Enter (the phone moves focus), ←/→ previous / next group, Esc back. Fingers: 44 px targets.
- * Everything from the catalogue is ours; nothing player-written is shown.
- */
 import type { PhoneScoresApp } from "../scores/app";
 import { TOUCH } from "../ui/device";
 import { ACHIEVEMENTS, GROUPS, need, TIER_NAMES, totals, type AchDef, type Group, type Targets } from "./catalogue";

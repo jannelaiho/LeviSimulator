@@ -1,7 +1,3 @@
-/**
- * Small read API for other systems (radio, NPC seating, info boards). Read-only, cheap: call it
- * whenever; values update once per frame in weatherFrame (render/weather.ts).
- */
 import { wx, WX_NAMES } from "./runtime";
 import type { SeasonId } from "../season/calendar";
 

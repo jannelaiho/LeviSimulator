@@ -1,7 +1,3 @@
-/**
- * Footprints, ski grooves and tyre tracks in the snow, for the player, NPCs and other players (src/fx/tracks.ts).
- * Published as "tracks" so animals and riders can leave paw and hoof prints.
- */
 import { defineFeature } from "../features/context";
 import { Tracks } from "./tracks";
 

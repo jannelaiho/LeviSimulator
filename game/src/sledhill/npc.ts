@@ -1,15 +1,3 @@
-/**
- * The people on the sled hill: kids and tourists who walk up (the path or the magic carpet), queue at the
- * gates, ride down with varied skill (some steer, some brake, most do neither), stop in the run-out at the worst
- * moment, get up slowly, fetch their sled and go again. Busy by day, fewer in the floodlit evening, empty at night
- * (shared world clock through Ctx.hour). Drawn into the shared NPC batch through NpcSystem.extras, sleds from the
- * hill's own instanced pool.
- *
- * Collisions happen on their own: riders bounce off each other (tubes) or both go over (toboggans), riders plough
- * into whoever stands in the run-out, empty sleds slide on and knock people over. Falls use the shared brawl
- * ragdoll (NpcSystem.launch) with no "after" grudge, so everyone dusts off and carries on. The run-out clears itself:
- * nobody sits longer than ~12 s, everyone walks out to the side, sleds nobody owns go back to the rack when unseen.
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";

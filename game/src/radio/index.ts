@@ -1,23 +1,3 @@
-/**
- * Radio Poronkusema in the game: where it is heard, how it sounds there, reception, subtitles, the toggle.
- *
- *   sources   your vehicle with a cab (car, van, taxi, pickup, poliisi van, snowcat; not snowmobiles / kick sleds)
- *             while the engine runs (= at the wheel), as a passenger, in a taxi; on by default at a low volume.
- *             K at the wheel cycles low -> loud -> off (one-time hint; touch: toggleRadio() in src/radio/api.ts).
- *             Venues where a radio fits (rental shops, kiosks, cafés in the morning, fast food by day, pubs and
- *             après bars before their own music starts, restaurants at lunch): the radio replaces the venue's
- *             house playlist (src/audio/index.ts asks takesVenue()) and gives way to the jukebox / DJ / band /
- *             karaoke (interior overrides) and ducks under conga lines. Lift bottom stations: a little radio in
- *             the operator's hut, 9-17. Other players' cars with a cab: audible, muffled, when close.
- *   sound     one programme feed (src/radio/feed.ts) tapped by every speaker: car (small-speaker EQ, crash cut,
- *             reception static, a faint second station bleeding in), venue (through the walls -> the door ->
- *             the room's reverb), hut (tinny, positional), remote car (windows shut: low-passed, positional).
- *             All on the music bus (music volume, mute, iOS unlock as the rest of the game).
- *   sync      programme time = the shared clock (congaClock: the server clock online) -> heard context time with
- *             the output latency compensated (as the conga music), so two players in one car hear the same bar.
- *   cost      nothing is synthesised while no speaker is audible (the feed stops after 2 s of silence).
- *   speech    presenter mumble (voice.ts) + the existing subtitle strip, radio-styled, only while you can hear it.
- */
 import { audio } from "../audio";
 import { clamp01, setPos, Smooth, type Engine } from "../audio/engine";
 import type { Bank } from "../audio/bank";
@@ -127,7 +107,6 @@ export class RadioSystem {
   };
   lastWorld: RadioWorld = EMPTY_WORLD;
   forceHear = false;
-  /** debug: seconds added to the programme clock (seek) */
   debugShift = 0;
   private progNow(): number {
     return congaClock.now() / 1000 + this.debugShift;
@@ -471,7 +450,6 @@ export class RadioSystem {
     this.info.updateMs = performance.now() - t0;
   }
 
-  /** 0..1: distance from the mast, terrain between (sampled every ~150 m) */
   reception(world: World, x: number, z: number, y: number): number {
     const dx = x - MAST.x,
       dz = z - MAST.z;

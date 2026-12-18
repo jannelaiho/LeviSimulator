@@ -1,15 +1,3 @@
-/**
- * Outdoor seats the player can sit on (src/player/sit.ts): a flat list filled by whoever places a seat-like
- * prop (bus shelters, yard hide benches, picnic tables, swings, the XC kota logs), plus the street / square / venue
- * benches, which live in the props' knockables (so a knocked-over bench is no seat) and are read live.
- *
- * A seat: (x, z) = middle of the sitting line at hip depth, y = ground, yaw = the way a sitter faces
- * (forward = (-sin yaw, -cos yaw)), h = seat height above the ground, w = usable width (one sitter per ~0.6 m).
- * A flat seat (a bench or a planter rim drawn level on sloping ground) has its surface at y + h, y being the height
- * its mesh stands on: the height above the ground then differs from slot to slot (slotHeight), and a slot whose
- * surface is too low or too high above the ground there is no seat.
- * Layouts are the same for everyone, so a remote player's seat height is looked up here too (src/net/remotes.ts).
- */
 import { propsRegistry } from "./propsRegistry";
 
 export interface SeatSpot {
@@ -67,10 +55,6 @@ function benches(): void {
   }
 }
 
-/**
- * Register a seat. (x, z) is the middle of the seat surface, `yaw` the way a sitter faces, h the seat height,
- * w its usable width. key must be stable across clients (made from the placement).
- */
 export function addSeat(key: string, x: number, z: number, y: number, yaw: number, h: number, w: number, flat = false): void {
   if (!Number.isFinite(x + z + y + yaw + h + w)) return;
   const s: SeatSpot = { key, x, z, y, yaw, h, w, flat };
@@ -133,13 +117,7 @@ export function seatHeightAt(x: number, z: number, y: number): number {
 export const SEATS_DEBUG = { list, count: () => list.length };
 (globalThis as { __seats?: unknown }).__seats = { list, seatsNear, slotsOf, slotAt, slotHeight, sittable };
 
-/**
- * Slot keys: `${seat.key}:${i}` for seat slots (same as PlayerState.bench.key), the terrace chair's own key
- * (`w:chair:<venue>`). NPC sitters (src/npc/sitters.ts) claim a slot when they pick it: soft while still walking
- * to it, hard from the moment they turn to sit. The player's "Sit down" (src/player/sit.ts) skips hard claims only,
- * so a slot an NPC is still walking towards can be taken (the NPC then gives up on it); NPCs never pick a slot a
- * player (local or remote) sits on, and get up when one sits down on theirs.
- */
+// NPC slot claims are soft while walking, hard once sitting; players skip only hard claims.
 export interface SlotClaim {
   who: object;
   hard: boolean;

@@ -1,8 +1,3 @@
-/**
- * Where a real bus stop (an OSM node) meets the road: the nearest point of the nearest main road, street or service
- * road, the side the node is on, and the spot of its sign pole by the kerb. Shared by the stop signs
- * (src/world/props.ts) and the ski bus line (src/bus/line.ts), so people wait for the bus where the sign stands.
- */
 import type { RoadData } from "../types";
 
 export interface StopKerb {

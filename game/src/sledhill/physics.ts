@@ -1,15 +1,3 @@
-/**
- * Sled physics, shared by the player (through the stepSki hook, src/sledhill/simHook.ts), the NPC sledders,
- * empty sleds sliding on by themselves and the remote predictor. Render-free: plain numbers, the world through a
- * small structural interface (SimWorld and World both fit).
- *
- * Toboggan (kind 0): a plastic pulkka. Speed from the gradient, little friction on packed snow, more in powder and a
- * lot in the soft run-out. It has a heading: the hull grips sideways only weakly (it slides when you turn), steers a
- * little when you lean and drag a hand (that hand also brakes), heels dug in brake (weakly). A big sideways slide at
- * speed, or a landing / a hit at an angle, spills you.
- * Snow tube (kind 1): no grip, no steering; it goes where the hill goes, spins, and bounces off banks, fences and other
- * tubes. Only big hits or hard landings throw you out.
- */
 import { Vector3 } from "three";
 import { bumpAt, onLanes, runoutAt, sOf, uOf, BANK_S, RUNOUT_U0, RUNOUT_U1 } from "./site";
 import { SLED_R } from "./proto";
@@ -40,7 +28,6 @@ export interface Sled {
   vx: number;
   vy: number;
   vz: number;
-  /** where the hull points (sim yaw: forward = (-sin, -cos)); tubes: the travel direction (camera / wire) */
   heading: number;
   spin: number;
   spinRate: number;

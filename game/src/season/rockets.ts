@@ -1,7 +1,3 @@
-/**
- * The rockets owned by the player, read from the existing SimState field and presented through the equipment wheel.
- * The wheel is only a view: buying, spending and saving all use seasonRockets directly.
- */
 import type { SimState } from "../sim/types";
 import type { EquipSlot } from "../player/wheels";
 

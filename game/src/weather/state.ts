@@ -1,7 +1,3 @@
-/**
- * Live weather-event state: a leaf module (type-only imports) so the sim (ski friction, cars) can read the
- * multipliers without pulling in the renderer. Written every frame by weather/runtime.ts (wxFrame).
- */
 import type { WxEvent, WxKind, WxPhase } from "./events";
 import { seasonAt, type Season } from "../season/calendar";
 
@@ -16,7 +12,6 @@ export interface WxLive {
   windX: number;
   windZ: number;
   upperClosed: boolean;
-  /** blizzard warning: game minutes until the upper lifts close (null otherwise) */
   closingIn: number | null;
   powder: number;
   slush: number;

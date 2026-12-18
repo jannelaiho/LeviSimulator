@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_KINDS, NPC_ENTRIES, NPC_ENTRIES_MAX, NPC_MSG_MAX, NPC_KIND, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F, FLAGS_MAX, FX_BEARS, FX_CROWD, FX_SKIERS, FX_ANIMALS, npcKindOk, helloFx } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
+    contents: `export * from "./src/npcshare/wire.ts"; export { validNpcEntries, NPC_KINDS, NPC_ENTRIES, NPC_ENTRIES_MAX, NPC_MSG_MAX, NPC_KIND, NPC_LOOK_LEN, NPC_HEAD_LEN, MAX_MSG_BYTES, F, FLAGS_MAX, FX_BEARS, FX_CROWD, FX_SKIERS, FX_ANIMALS, FX_HUNTERS, npcKindOk, helloFx } from "./src/net/protocol.ts"; export { moveCode, MOVE_BY_CODE } from "./src/combat/moves.ts"; export { Color } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -56,6 +56,15 @@ check(
   "animals need FX_CROWD and FX_ANIMALS",
 );
 check(m.validNpcEntries(["l", [1, m.NPC_KIND.animal, 0, 0, 0, 0, 0, 0xffffff]], 1, near)?.[0][7] === 0xffffff, "an animal entry keeps its packed flags");
+check(m.NPC_KIND.hunter > m.NPC_KIND.animal && m.NPC_KINDS === m.NPC_KIND.hunter + 1, "the hunter kind is appended after the older kinds");
+check((m.helloFx(m.FX_HUNTERS | m.FX_CROWD) & m.FX_HUNTERS) !== 0, "the server keeps a client's FX_HUNTERS bit");
+check(
+  m.npcKindOk(m.FX_CROWD | m.FX_HUNTERS, m.NPC_KIND.hunter) &&
+    !m.npcKindOk(m.FX_CROWD | m.FX_ANIMALS, m.NPC_KIND.hunter) &&
+    !m.npcKindOk(m.FX_HUNTERS, m.NPC_KIND.hunter),
+  "hunters need FX_CROWD and FX_HUNTERS",
+);
+check(m.validNpcEntries(["l", [2, m.NPC_KIND.hunter, 0, 0, 0, 0, 0, 0]], 1, near)?.[0][1] === m.NPC_KIND.hunter, "a hunter entry keeps its kind");
 check(
   m.validNpcEntries(["l", [4, m.NPC_KIND.take, 1000, 200, -3000, 100, 255, 7]], 1, near)?.[0][6] === 255,
   "a take of an animal names slot 255 and keeps its owner",

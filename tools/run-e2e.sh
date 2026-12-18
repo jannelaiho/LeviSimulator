@@ -28,6 +28,8 @@ fail() {
   exit 2
 }
 
+flag_list=
+flag_tests=
 mode=
 selection=
 base=
@@ -132,6 +134,8 @@ if [ "$mode" = affected ]; then
     fi
   fi
   printf '%s\n' "$affected_output"
+  flag_list=$(printf '%s\n' "$affected_output" | sed -n 's/^FLAGS=//p' | tail -n 1)
+  flag_tests=$(printf '%s\n' "$affected_output" | sed -n 's/^FLAG_TESTS=//p' | tail -n 1)
   last_line=$(printf '%s\n' "$affected_output" | tail -n 1)
   case "$last_line" in
     ONLY=\"*\")
@@ -175,7 +179,17 @@ if [ "${LEVI_E2E_RUNNER_HELD:-}" != 1 ]; then
   set -- --tests "$selection" --workers "$workers" --port "$port"
   [ -z "$output" ] || set -- "$@" --out "$output"
   export LEVI_E2E_RUNNER_HELD=1
-  exec sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@"
+  rc=0
+  sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@" || rc=$?
+  if [ "$rc" -lt 128 ] && [ -n "$flag_list" ] && [ -n "$flag_tests" ] && [ -z "${E2E_FLAGS:-}" ]; then
+    printf 'e2e: second pass with %s switched on, for the tests of a flag this change edits (%s)\n' "$flag_list" "$flag_tests"
+    rc2=0
+    set -- --tests "$flag_tests" --workers "$workers" --port "$((port + 1))"
+    [ -z "$output" ] || set -- "$@" --out "$output-flags"
+    E2E_FLAGS=$flag_list sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@" || rc2=$?
+    [ "$rc" != 0 ] || rc=$rc2
+  fi
+  exit "$rc"
 fi
 if ! node -e 'const net = require("node:net"); const server = net.createServer(); server.once("error", () => process.exit(1)); server.listen(Number(process.argv[1]), "127.0.0.1", () => server.close());' "$port"; then
   fail "port $port is already in use; choose another with --port"
@@ -183,12 +197,17 @@ fi
 
 sh "$root/tools/ensure-game-deps.sh"
 # tools/pr.sh has just type-checked and built this tree through tools/check.sh.
-if [ "${LEVI_CHECKED_BUILD:-}" != 1 ]; then
+if [ "${LEVI_CHECKED_BUILD:-}" != 1 ] && [ -z "${E2E_FLAGS:-}" ]; then
   npx tsc --noEmit -p .
   npx tsc -p worker --noEmit
   npm run build
 fi
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/levi-e2e.XXXXXX")
+assets=
+if [ -n "${E2E_FLAGS:-}" ]; then
+  VITE_FLAGS=$E2E_FLAGS npx vite build --outDir "$tmp/dist" --emptyOutDir
+  assets="$tmp/dist"
+fi
 pid=
 # npx starts wrangler, which starts workerd: stopping only npx leaves the Worker listening on the port.
 kill_tree() {
@@ -209,7 +228,11 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 &
+if [ -n "$assets" ]; then
+  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 --assets "$assets" &
+else
+  npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 &
+fi
 pid=$!
 ready=false
 i=0

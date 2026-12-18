@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ordered, parseHeader, remember, scanJobs } from "./e2e/jobs.mjs";
-import { affected, loadMap, mergedFromMain } from "./e2e/affected.mjs";
+import { affected, flagsInDiff, loadMap, mainParents, mergedFromMain } from "./e2e/affected.mjs";
 
 const game = fileURLToPath(new URL("..", import.meta.url));
 const repo = path.join(game, "..");
@@ -182,6 +182,7 @@ ok(r.full.length === 0 && map.smoke.every((n) => r.tests.has(n)), `a world/index
     const changed = ["mine.ts", "world.ts"];
     const gone = mergedFromMain(old, changed, new Set(), tmp);
     ok(gone.has("world.ts") && !gone.has("mine.ts"), "a file gained only by merging main is not the branch's change");
+    ok(mainParents(old, tmp).length === 1, "the merge of main is found as a main parent");
     const own = mergedFromMain(old, changed, new Set(["world.ts"]), tmp);
     ok(!own.has("world.ts"), "an uncommitted edit to a merged-in file still counts");
     // a merge of some other branch (not an ancestor of main) must not hide the branch's own files
@@ -196,6 +197,8 @@ ok(r.full.length === 0 && map.smoke.every((n) => r.tests.has(n)), `a world/index
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
+
+ok(flagsInDiff("+export const FOO_BAR_ENABLED = true;\n-export const BAZ_ENABLED = false;").join() === "foo_bar,baz", "flag lines in a diff name their flags");
 
 r = pick(["game/tests/e2e/tests/jump.mjs", ...wide], { cap: 0 });
 ok(r.tests.has("jump"), "a changed test script always runs");

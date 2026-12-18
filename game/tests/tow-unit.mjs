@@ -88,5 +88,29 @@ ok(
 );
 const hc = M.hookOf(0, 0, 0, { x: 0, z: 0 }, M.hookBack("snowcat"));
 ok(Math.abs(hc.z - M.hookBack("snowcat")) < 1e-9, "hookOf takes a hitch distance");
+
+ok(M.canGrab("snowmobile", false, 3, 1, -2, 0), "grab from behind, slow, in reach");
+ok(!M.canGrab("snowmobile", false, 8, 1, -2, 0), "too fast to grab");
+ok(!M.canGrab("snowmobile", false, 3, 1, 0.5, 0), "beside or in front is a passenger seat, not a rope");
+ok(!M.canGrab("snowmobile", false, 3, 4, -2, 0), "out of reach");
+ok(!M.canGrab("snowmobile", false, 3, 1, -2, M.MAX_TOWED), "rope is full");
+ok(!M.canGrab("snowcat", false, 1, 1, -2, 0) && M.canGrab("snowcat", true, 1, 1, -2, 0), "groomer needs its flag");
+ok(!M.canGrab("snowcat", true, 5, 1, -2, 0), "groomer grab limit is lower");
+ok(M.mustRelease("snowmobile", false, M.TOW_MAX_SPEED + 1, 5) && M.mustRelease("snowmobile", false, 1, M.ROPE_SNAP + 1), "slip and snap release");
+ok(!M.mustRelease("snowmobile", false, 5, 5) && M.mustRelease("snowcat", false, 1, 1), "no release in normal towing; groomer without flag releases");
+
+const prev = { x: 0, z: 0 },
+  vel = { x: 0, z: 0 },
+  cur = { x: 0, z: 0 };
+M.smoothVelocity(prev, cur, 1 / 60, vel, false);
+ok(vel.x === 0 && vel.z === 0, "first sample has no velocity");
+for (let i = 1; i <= 120; i++) {
+  cur.z = i * (3 / 60);
+  M.smoothVelocity(prev, cur, 1 / 60, vel, true);
+}
+ok(Math.abs(vel.z - 3) < 0.1, `reversing hook is measured moving +z (${vel.z.toFixed(2)})`);
+cur.z += 50;
+M.smoothVelocity(prev, cur, 1 / 60, vel, true);
+ok(vel.x === 0 && vel.z === 0, "a teleporting hook is not read as speed");
 if (fails) process.exit(1);
 console.log("tow-unit ok");

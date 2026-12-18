@@ -68,6 +68,36 @@ const own = g.animals.find((a) => a.active);
 g.spook(own.body);
 check(!own.amb, "a spooked animal is no longer shared");
 
+const hu = new m.ForestLife(world, 21);
+hu.lastCtx = { pyaw: 0, px: 0, pz: 0, dt: 0.016, cam: { x: 0, y: 0, z: 0 }, bodies: [], hour: 10, frustum: null, say: noop };
+const scene = hu.startScene(hu.lastCtx, "hunters", true);
+const sent = { people: 0, dogs: 0 };
+hu.shareableHunters(
+  (b, look) => {
+    if (look && b.role === "hunter") sent.people++;
+  },
+  (a) => {
+    if (a.kind === "dog") sent.dogs++;
+  },
+);
+check(scene && sent.people >= 2 && sent.dogs === 1, "a hunting party shares its hunters and its dog");
+const partyDog = hu.animals.find((q) => q.active && q.kind === "dog");
+partyDog.amb = true;
+hu.spook(partyDog.body);
+check(partyDog.amb, "a take of a party dog does not spook it");
+const beforeScene = new m.ForestLife(world, 22);
+let none = 0;
+beforeScene.shareableHunters(
+  () => none++,
+  () => none++,
+);
+check(none === 0, "no party, nothing to share");
+const dogCopy = new m.ForestLife(world, 23);
+dogCopy.onAdopt = () => {};
+dogCopy.mirror(5 * 256 + 1, "dog", 3, 0, 3, 0, 0, 0, 1, 0, true);
+dogCopy.mirrorBodies[0].react.strike(9, 1, 0);
+check(copies(dogCopy) === 1 && dogCopy.mirrorBodies[0].react.launch(1, 0, 1) === false, "a party's dog copy is not hittable");
+
 if (failures) {
   console.log(`animalshare-unit: ${failures} failed`);
   process.exit(1);

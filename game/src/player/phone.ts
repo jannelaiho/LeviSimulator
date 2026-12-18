@@ -60,8 +60,7 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph-home.many .ph-app i{width:48px;height:48px;font-size:31px}
 .ph-home.many .ph-app b{font-size:13px}
 .ph-home.many .ph-app small{font-size:10px}
-/* short screens (landscape phones): name only. (fix3) moved below the 48 px rules: above them the same selectors
-   lost (later wins) and the icons stayed 48 px, so on a 269 px phone screen the 4th row was cut; 9-12 apps now fit */
+/* must stay below the 48 px rules above: later wins, and the 269 px landscape phone needs the smaller icons */
 @media (max-height:640px){.ph-home.many{padding:6px}.ph-home.many .ph-app{padding:4px 1px;gap:3px}.ph-home.many .ph-app small{display:none}.ph-home.many .ph-app b{font-size:12px;white-space:nowrap}.ph-home.many .ph-app i{width:36px;height:36px;font-size:24px;padding-top:4px}}
 .ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;text-align:center}
 .ph-app:hover,.ph-app:focus-visible{background:rgba(255,255,255,.85);border-radius:16px;box-shadow:0 1px 3px rgba(35,42,51,.12)}

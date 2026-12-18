@@ -85,9 +85,11 @@ export function affected(files, map, { flags = [], scripts = {}, smoke = true, c
 const git = (args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
 // Without this a stale origin/main makes every file main gained since look changed.
-export function mergedFromMain(from, files, dirty = new Set(), cwd = undefined) {
-  const git = (args) => execFileSync("git", args, { encoding: "utf8", cwd, stdio: ["ignore", "pipe", "ignore"] }).trim();
-  // only a merge of main counts: another merged branch already holds this branch's own work
+const quiet = (cwd) => (args) => execFileSync("git", args, { encoding: "utf8", cwd, stdio: ["ignore", "pipe", "ignore"] }).trim();
+
+// Parents (newest first) of the merges of main into this branch since `from`; another merged branch already holds this branch's own work.
+export function mainParents(from, cwd = undefined) {
+  const git = quiet(cwd);
   const mains = lines(git(["for-each-ref", "--format=%(refname)", "refs/remotes/*/main", "refs/heads/main"]));
   const isMain = (c) =>
     mains.some((m) => {
@@ -98,10 +100,15 @@ export function mergedFromMain(from, files, dirty = new Set(), cwd = undefined) 
         return false;
       }
     });
-  const parents = lines(git(["log", "--merges", "--first-parent", "--format=%P", `${from}..HEAD`]))
+  return lines(git(["log", "--merges", "--first-parent", "--format=%P", `${from}..HEAD`]))
     .map((l) => l.split(" ")[1])
     .filter(Boolean)
     .filter((p) => isMain(p));
+}
+
+export function mergedFromMain(from, files, dirty = new Set(), cwd = undefined) {
+  const git = quiet(cwd);
+  const parents = mainParents(from, cwd);
   const same = (f, ref) => {
     try {
       return git(["rev-parse", `HEAD:${f}`]) === git(["rev-parse", `${ref}:${f}`]);
@@ -111,6 +118,8 @@ export function mergedFromMain(from, files, dirty = new Set(), cwd = undefined) 
   };
   return new Set(files.filter((f) => !dirty.has(f) && parents.some((p) => same(f, p))));
 }
+
+export const flagsInDiff = (diff) => [...new Set([...diff.matchAll(/^[+-]export const ([A-Z][A-Z0-9_]*)_ENABLED/gm)].map((m) => m[1].toLowerCase()))];
 const lines = (s) => (s ? s.split("\n").filter(Boolean) : []);
 
 function main() {
@@ -130,8 +139,8 @@ function main() {
   const changed = [...new Set([...lines(git(["diff", "--name-only", "--no-renames", from])), ...dirty])];
   const merged = mergedFromMain(from, changed, dirty);
   const files = changed.filter((f) => !merged.has(f));
-  const flagDiff = git(["diff", "-U0", "--no-renames", from, "--", "game/src/flags.ts"]);
-  const flags = [...new Set([...flagDiff.matchAll(/^[+-]export const ([A-Z_]+)_ENABLED/gm)].map((m) => m[1].toLowerCase()))];
+  const flagBase = mainParents(from)[0] ?? from;
+  const flags = flagsInDiff(git(["diff", "-U0", "--no-renames", flagBase, "--", "game/src/flags.ts"]));
   const map = loadMap();
   const scripts = {};
   for (const [name, t] of Object.entries(map.tests)) {
@@ -140,6 +149,12 @@ function main() {
   }
   const r = affected(files, map, { flags, scripts, smoke, ...(capped ? {} : { cap: null }) });
   console.log(`${files.length} files changed since ${base}`);
+  const flagsTs = fs.readFileSync("game/src/flags.ts", "utf8");
+  const off = flags.filter((fl) => new RegExp(`^export const ${fl.toUpperCase()}_ENABLED: boolean = false;`, "m").test(flagsTs) && map.flags[fl]?.length);
+  if (off.length) {
+    console.log(`FLAGS=${off.join(",")}`);
+    console.log(`FLAG_TESTS=${[...new Set(off.flatMap((fl) => map.flags[fl]))].join("|")}`);
+  }
   for (const fl of flags) if (!map.flags[fl]?.length) console.log(`flag ${fl}: no e2e test covers it`);
   for (const f of r.unmapped) console.log(`not in covers.json: ${f} (no e2e test maps it: smoke only)`);
   if (r.full.length) {

@@ -46,13 +46,15 @@ export function ropePull(px: number, pz: number, pvx: number, pvz: number, hx: n
   return out;
 }
 
+const MAX_HOOK_STEP_SPEED = 60;
+
 export interface Planar {
   x: number;
   z: number;
 }
 
 export function smoothVelocity(prev: Planar, cur: Planar, dt: number, v: Planar, tracked: boolean): void {
-  if (!tracked || dt <= 0) {
+  if (!tracked || dt <= 0 || Math.hypot(cur.x - prev.x, cur.z - prev.z) > MAX_HOOK_STEP_SPEED * dt) {
     v.x = v.z = 0;
   } else {
     const k = Math.min(1, dt * 8);

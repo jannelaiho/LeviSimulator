@@ -130,7 +130,10 @@ export class Tow {
 
   tick(s: SimState, dt: number): void {
     this.countLoad(dt);
-    if (this.towing < 0) return;
+    if (this.towing < 0) {
+      this.tracked = -1;
+      return;
+    }
     const p = s.player;
     const r = this.net.remotes.map.get(this.towing);
     const c = r?.visible ? r.car : null;

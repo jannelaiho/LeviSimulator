@@ -109,5 +109,8 @@ for (let i = 1; i <= 120; i++) {
   M.smoothVelocity(prev, cur, 1 / 60, vel, true);
 }
 ok(Math.abs(vel.z - 3) < 0.1, `reversing hook is measured moving +z (${vel.z.toFixed(2)})`);
+cur.z += 50;
+M.smoothVelocity(prev, cur, 1 / 60, vel, true);
+ok(vel.x === 0 && vel.z === 0, "a teleporting hook is not read as speed");
 if (fails) process.exit(1);
 console.log("tow-unit ok");

@@ -107,4 +107,14 @@ const viaT = [o[0], o[1]];
 M.dogAtDist(road, 500, M.runDistance(20, LEN), 2, o);
 ok(o[0] === viaT[0] && o[1] === viaT[1], "dogAtDist is dogAt for the distance run at that time");
 
+const pay = (chased, teamSpeed, approachSpeed) => M.calmPay({ chased, teamSpeed, approachSpeed });
+const floor = pay(0, M.V_TIRED, 9);
+const ceil = pay(5000, M.V_START, 0);
+ok(floor === M.PAY_BASE, "a team calmed with no chase, tired, by someone charging in pays only the base");
+ok(ceil === M.PAY_BASE + M.PAY_CHASE_MAX + M.PAY_FAST_MAX + M.PAY_GENTLE_MAX, "the pay is capped at base plus every bonus");
+ok(pay(400, 5, 2) > pay(100, 5, 2), "a longer chase pays more");
+ok(pay(300, 8, 2) > pay(300, 4, 2), "calming a faster team pays more");
+ok(pay(300, 5, 1) > pay(300, 5, 6), "walking up gently pays more than charging in");
+ok(floor < 40 && ceil > 40, "the old flat 40 now sits between the worst and best outcomes");
+
 process.exit(bad ? 1 : 0);

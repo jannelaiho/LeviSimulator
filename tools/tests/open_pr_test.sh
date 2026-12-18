@@ -40,6 +40,8 @@ run() {
 printf '%s\n' '<!-- claude-projects-attribution: {} -->' '_Requested by **Someone**_' '' '## What changed' 'A change.' >"$tmp/body.md"
 run 2 --title 'feat: a change' --body-file "$tmp/body.md"
 grep -Fq -- '--issue NUMBER' "$tmp/out"
+run 2 --title 'Fix a change' --body-file "$tmp/body.md" --issue 7
+grep -Fq -- 'is not a "type: summary" commit subject' "$tmp/out"
 
 run 0 --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
 "$root/tools/open-pr.sh" --confirm --title 'feat: a change' --body-file "$tmp/body.md" --issue 7 >"$tmp/out" 2>&1 ||
@@ -64,16 +66,16 @@ run 0 --body-file "$tmp/body.md"
 g -C "$tmp" clone -q -b main "$REMOTE" other
 (cd "$tmp/other" && printf 'main\n' >file.txt && g commit -qam 'fix: main' && g push -q origin main)
 before=$(git rev-parse HEAD)
-run 2 --title t
+run 2 --title 'chore: t'
 grep -Fq '  file.txt' "$tmp/out"
 grep -Fq 'nothing was pushed' "$tmp/out"
 [[ $(git rev-parse HEAD) = "$before" && ! -d .git/rebase-merge && ! -d .git/rebase-apply && -z $(git status --porcelain) ]] ||
   { echo 'FAIL a conflicting rebase was left behind' >&2; exit 1; }
 
 # --no-rebase pushes the branch as it is; a branch rewritten by hand with the same patches is pushed with a lease.
-run 0 --no-rebase --title t
+run 0 --no-rebase --title 'chore: t'
 g commit -q --amend -m 'feat: a change, reworded'
-run 0 --no-rebase --title t
+run 0 --no-rebase --title 'chore: t'
 [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = $(git rev-parse HEAD) ]] || { cat "$tmp/out" >&2; echo 'FAIL rewritten branch not pushed' >&2; exit 1; }
 
 # A commit pushed from elsewhere (a suggestion applied on GitHub) is never dropped by a rewritten local branch.

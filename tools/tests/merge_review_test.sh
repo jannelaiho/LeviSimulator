@@ -69,7 +69,9 @@ export CLOSED="$tmp/closed" ASSOCIATION=OWNER PATH="$tmp/bin:$PATH" COMMIT_AUTHO
 check_gate() {
   # 1 means the gate passed and the squash merge itself was attempted, which the mock refuses unless allowed.
   local expected=$1 reached=false
-  [[ $expected -eq 1 ]] && { expected=2; reached=true; }
+  [[ $expected -eq 1 ]] && { expected=3; reached=true; }
+  [[ $expected -eq 2 && ${RACE:-} != stuck ]] && expected=3
+  [[ $expected -eq 20 ]] && expected=2
   shift
   local status=0
   (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree" --reviewed-sha "$sha" --checks-passed --confirm "$@") >"$tmp/output" 2>&1 || status=$?
@@ -107,7 +109,7 @@ grep -Fq -- '--worktree must be a worktree root' "$tmp/output"
 export ALLOW_PUSH=true REVIEWER=other STATE_COUNT="$tmp/state-count" PUSH_MARKER="$tmp/pushed"
 echo 0 >"$STATE_COUNT"
 export OPEN_CHECKS=30
-check_gate 2
+check_gate 20
 grep -Fq -- 'did not mark the PR merged within 30 checks' "$tmp/output"
 [[ -d "$tmp/worktree" ]] || { echo 'FAIL timeout removed the worktree' >&2; exit 1; }
 

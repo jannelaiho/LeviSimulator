@@ -32,12 +32,18 @@ main gets one commit per pull request: the pull request title plus " (#N)", with
 GitHub makes it, so a branch that is only behind main needs no rebase; one that conflicts with main is refused.
 Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
 their branches are left for the fork owner to clean up.
+Exit codes: 0 merged, 3 refused (a requirement is unmet or the pull request moved), 2 any other error.
 EOF
 }
 
 fail() {
   printf 'merge-pr: %s\n' "$*" >&2
   exit 2
+}
+
+refuse() {
+  printf 'merge-pr: %s\n' "$*" >&2
+  exit 3
 }
 
 pr=
@@ -145,8 +151,8 @@ base=$(printf '%s\n' "$pr_json" | jq -r .base.ref)
 branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
 head_sha=$(printf '%s\n' "$pr_json" | jq -r .head.sha)
 head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
-[ "$state" = open ] || fail "pull request is not open"
-[ "$base" = main ] || fail "pull request base must be main"
+[ "$state" = open ] || refuse "pull request is not open"
+[ "$base" = main ] || refuse "pull request base must be main"
 
 pr_files=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" | jq -r '.[][].filename')
 if [ "$comment_only" = true ]; then
@@ -163,7 +169,7 @@ elif [ "$docs_only" = true ]; then
   done
 else
   [ "$checks_passed" = true ] || [ -n "$tested_sha" ] ||
-    fail "run the pull request local checks first and pass --checks-passed"
+    refuse "run the pull request local checks first and pass --checks-passed"
 fi
 
 local_sha=$(git -C "$worktree" rev-parse HEAD)
@@ -176,9 +182,9 @@ head_base=$(git -C "$worktree" merge-base "$main_sha" "$head_sha")
 if [ "$comment_only" = true ]; then
   gh api "repos/$repo/commits/$head_sha/check-runs?per_page=100" |
     jq -e '[.check_runs[] | select(.name == "T0")] | length > 0 and all(.conclusion == "success")' >/dev/null ||
-    fail "the T0 check has not passed on $head_sha; --comment-only needs it"
+    refuse "the T0 check has not passed on $head_sha; --comment-only needs it"
   node "$(dirname "$0")/comment-only-check.mjs" "$worktree" "$head_base" "$head_sha" ||
-    fail "the pull request changes more than comments; it needs a review and a test:pr record"
+    refuse "the pull request changes more than comments; it needs a review and a test:pr record"
 fi
 current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
   git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
@@ -202,16 +208,16 @@ if [ "$head_sha" != "$reviewed_sha" ] && sh "$(dirname "$0")/flag-flip-delta.sh"
   :
 elif [ "$head_sha" != "$reviewed_sha" ]; then
   [ "$rebased_after_review" = true ] ||
-    fail "reviewed SHA does not match the current PR head; review the new head"
+    refuse "reviewed SHA does not match the current PR head; review the new head"
   git -C "$worktree" cat-file -e "$reviewed_sha^{commit}" 2>/dev/null ||
     fail "reviewed commit is unavailable locally; fetch it before verifying the rebase"
   same=0
   comment_fix_ok=true
   same_patch "$reviewed_sha" || same=$?
   [ "$same" != 1 ] ||
-    fail "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
+    refuse "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
   [ "$same" = 0 ] ||
-    fail "the head changed after the review; post a delta review on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
+    refuse "the head changed after the review; post a delta review on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
 fi
 # The test record names the commit test:pr passed on and that commit's patch id. The commit may never have been
 # pushed (tested, then rebased), so a matching patch id is enough; otherwise the commit must replay to the head.
@@ -224,11 +230,11 @@ if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head
     same_patch "$tested_sha" || same=$?
   fi
   [ "$same" = 0 ] ||
-    fail "the head changed after test:pr passed on $tested_sha; run npm run test:pr from game/ again on the head $head_sha"
+    refuse "the head changed after test:pr passed on $tested_sha; run npm run test:pr from game/ again on the head $head_sha"
 fi
 [ "$head_repo" = "$repo" ] && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
 remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
-[ "$remote_sha" = "$head_sha" ] || fail "remote PR branch does not match the reviewed head"
+[ "$remote_sha" = "$head_sha" ] || refuse "remote PR branch does not match the reviewed head"
 
 if [ "$docs_only" != true ]; then
   contributors=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/commits" |
@@ -249,15 +255,15 @@ if [ "$docs_only" != true ]; then
     [ "$same_account_agent_review" = true ] && printf '%s\n' "$reviews" | jq -e --arg sha "$reviewed_sha" \
       'any(.[][]; .commit_id == $sha and ((.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings")))' \
       >/dev/null &&
-      fail "the review of $reviewed_sha lacks the \"Independent agent review: <who>\" line; post it again with that line"
-    fail "no independent \"Verdict: no blocking findings\" review of $reviewed_sha; post a delta review on the head (tools/review-pr.sh handoff $pr --repo $repo); if an agent reviewed from the author's own account, verify its independence and rerun with --same-account-agent-review"
+      refuse "the review of $reviewed_sha lacks the \"Independent agent review: <who>\" line; post it again with that line"
+    refuse "no independent \"Verdict: no blocking findings\" review of $reviewed_sha; post a delta review on the head (tools/review-pr.sh handoff $pr --repo $repo); if an agent reviewed from the author's own account, verify its independence and rerun with --same-account-agent-review"
   fi
 fi
 
 current_head=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
 remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
 [ "$current_head" = "$head_sha" ] && [ "$remote_sha" = "$head_sha" ] ||
-  fail "PR head moved during verification; review and rerun checks"
+  refuse "PR head moved during verification; review and rerun checks"
 
 # One commit on main per pull request. GitHub builds it, so it cannot be a fast-forward: the sha makes it
 # refuse if the head moved, and the empty message keeps the branch's commit messages and any trailers out of main.
@@ -268,7 +274,7 @@ case "$title" in
 esac
 gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$head_sha" \
   -f commit_title="$title" -f commit_message= >/dev/null ||
-  fail "GitHub refused the squash merge; the branch may conflict with main or have moved, so rebase it, push and add the label again"
+  refuse "GitHub refused the squash merge; the branch may conflict with main or have moved, so rebase it, push and add the label again"
 attempt=0
 while :; do
   merged_state=$(gh api "repos/$repo/pulls/$pr" --jq 'if .merged then "merged" else .state end')

@@ -68,11 +68,11 @@ run_merge() {
 
 # The mock refuses the squash merge, so a gate that passes ends at GitHub's refusal.
 reached_merge() {
-  test "$status" = 2 && grep -Fq 'GitHub refused the squash merge' "$tmp/output" || { cat "$tmp/output" >&2; exit 1; }
+  test "$status" = 3 && grep -Fq 'GitHub refused the squash merge' "$tmp/output" || { cat "$tmp/output" >&2; exit 1; }
 }
 
 status=$(run_merge)
-test "$status" = 2
+test "$status" = 3
 grep -Fq 'reviewed SHA does not match the current PR head' "$tmp/output"
 status=$(run_merge --rebased-after-review)
 reached_merge
@@ -93,16 +93,16 @@ reached_merge
 status=0
 (cd "$tmp/repo" && TEST_REVIEWED="$TEST_HEAD" "$root/tools/merge-pr.sh" 42 --worktree "$tmp/worktree" \
   --reviewed-sha "$TEST_HEAD" --tested-sha "$reviewed" --confirm) >"$tmp/output" 2>&1 || status=$?
-test "$status" = 2
+test "$status" = 3
 grep -Fq 'the head changed after test:pr passed' "$tmp/output"
 comment_fix '/* hides code */\n'
 status=$(run_merge --rebased-after-review)
-test "$status" = 2
+test "$status" = 3
 grep -Fq 'the head changed after the review' "$tmp/output"
 git -C "$tmp/worktree" reset -q --hard HEAD~2
 comment_fix 'feature // trailing\n'
 status=$(run_merge --rebased-after-review)
-test "$status" = 2
+test "$status" = 3
 git -C "$tmp/worktree" reset -q --hard HEAD~1
 TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
 export TEST_HEAD
@@ -113,7 +113,7 @@ git -C "$tmp/worktree" commit -q -m "change after review"
 TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
 export TEST_HEAD
 status=$(run_merge --rebased-after-review)
-test "$status" = 2
+test "$status" = 3
 grep -Fq 'the head changed after the review; post a delta review on the new head' "$tmp/output"
 
 # Main changed a line next to the branch's change: a clean rebase keeps the review, a conflict resolved by
@@ -162,28 +162,28 @@ reached_merge
 status=$(run_tested --tested-sha "$unknown" --tested-patch "$(patch_of "$TEST_HEAD")")
 reached_merge
 status=$(run_tested --tested-sha "$unknown" --tested-patch "$unknown")
-test "$status" = 2
+test "$status" = 3
 grep -Fq "the head changed after test:pr passed on $unknown" "$tmp/output"
 status=$(run_tested --tested-sha "$unknown")
-test "$status" = 2
+test "$status" = 3
 status=$(run_tested)
-test "$status" = 2
+test "$status" = 3
 grep -Fq 'run the pull request local checks first' "$tmp/output"
 git -C "$tmp/worktree" reset -q --hard "$TEST_HEAD"
 printf 'one\nTWO\nthree\nfive\nsix\nFOUR\nseven\n' >"$tmp/worktree/example.ts"
 git -C "$tmp/worktree" commit -q --amend -am "feature line moved by hand"
 TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
 status=$(run_merge --rebased-after-review)
-test "$status" = 2
+test "$status" = 3
 grep -Fq 'the head changed after the review; post a delta review on the new head' "$tmp/output"
 status=$(run_tested --tested-sha "$reviewed" --tested-patch "$(patch_of "$reviewed")")
-test "$status" = 2
+test "$status" = 3
 grep -Fq "the head changed after test:pr passed on $reviewed" "$tmp/output"
 main_commit 's/three/THREE/'
 TEST_HEAD=$(rebased 'one\nTWO\nTHREE\nFOUR\nfive\nsix\nseven\n')
 TEST_MAIN=$main
 status=$(run_merge --rebased-after-review)
-test "$status" = 2
+test "$status" = 3
 grep -Fq 'the reviewed patch conflicts with the new base' "$tmp/output"
 
 printf '%s\n' 'PASS merge keeps a review and a test:pr record only for a patch-equivalent or cleanly replayed rebase'

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { defineFeature } from "../features/context";
+import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
@@ -28,136 +28,168 @@ function buildSnowmobile(): THREE.Group {
   return g;
 }
 
+type Sim = ReturnType<AppContext["state"]>;
+type GuideSt = ReturnType<typeof createState>;
+
+function createState(ctx: AppContext) {
+  const events = ctx.get("events");
+  const guide = buildTourist();
+  const sled = buildSnowmobile();
+  guide.visible = sled.visible = false;
+  ctx.scene.add(guide, sled);
+  return {
+    ctx,
+    events,
+    P: events.places,
+    guide,
+    sled,
+    claimed: loadClaimed(CLAIMED_KEY),
+    forced: null as Happening | null,
+    today: null as Happening | null,
+    stage: null as Stage | null,
+    stageId: "",
+    lastMinute: -1,
+    lastState: null as Sim | null,
+    asked: 0,
+    shop: [0, 0] as [number, number],
+    at: new THREE.Vector3(),
+    target: { x: 0, z: 0, label: "", icon: "" },
+  };
+}
+
+const onFoot = (s: Sim) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
+const dist = (s: Sim, x: number, z: number) => Math.hypot(s.player.x - x, s.player.z - z);
+
+function live(st: GuideSt): Happening | null {
+  return st.today && st.claimed !== st.today.id ? st.today : null;
+}
+
+function aim(st: GuideSt, x: number, z: number, label: string, icon: string) {
+  st.target.x = x;
+  st.target.z = z;
+  st.target.label = label;
+  st.target.icon = icon;
+  st.events.setErrand("stranded", st.target);
+}
+
+function reset(st: GuideSt) {
+  st.stage = null;
+  st.stageId = "";
+  st.events.setErrand("stranded", null);
+}
+
+function atGuide(st: GuideSt, s: Sim) {
+  const h = live(st);
+  return !!h && onFoot(s) && dist(s, h.x, h.z) < REACH;
+}
+
+function atShop(st: GuideSt, s: Sim) {
+  return st.stage === "fetch" && onFoot(s) && dist(s, st.shop[0], st.shop[1]) < SHOP_REACH;
+}
+
+function installFrame(st: GuideSt): void {
+  st.ctx.onFrame("afterNpcs", (f) => {
+    if (f.paused || !f.playing) return;
+    const s = f.state;
+    if (s !== st.lastState) {
+      st.lastState = s;
+      reset(st);
+      st.forced = null;
+      st.lastMinute = -1;
+    }
+    const minute = Math.floor(s.time);
+    if (minute !== st.lastMinute) {
+      st.lastMinute = minute;
+      st.today = st.forced && s.time < st.forced.end ? st.forced : st.events.rules.active(s.time, "stranded");
+      if (st.stage && (!st.today || st.today.id !== st.stageId)) reset(st);
+    }
+    const h = live(st);
+    st.guide.visible = st.sled.visible = !!h;
+    if (!h) return;
+    const y = st.ctx.world.heightAt(h.x, h.z);
+    st.sled.position.set(h.x, y, h.z);
+    st.guide.position.set(h.x + 1.6, y, h.z + 0.8);
+    st.guide.rotation.y = Math.atan2(s.player.x - h.x, s.player.z - h.z);
+    if (st.asked > 0) st.asked -= f.dt;
+    else if (onFoot(s) && dist(s, h.x, h.z) < 12) {
+      st.asked = 25;
+      st.ctx.npcs.bubbles.say(LINES.wait[Math.floor(Math.random() * LINES.wait.length)], st.at.set(h.x + 1.6, y + 2.1, h.z + 0.8), { who: "Guide" });
+    }
+  });
+}
+
+function installGuideAction(st: GuideSt): void {
+  st.ctx.onDispose(
+    registerAction({
+      id: "strandedGuide.guide",
+      key: "E",
+      priority: PRIORITY.event - 10,
+      label: (s) => {
+        if (!atGuide(st, s)) return null;
+        return st.stage === null ? "Ask the guide what is wrong" : st.stage === "fit" ? "Fit the spark plug" : null;
+      },
+      run: (s) => {
+        const h = live(st);
+        if (!h || !atGuide(st, s)) return false;
+        if (st.stage === null) {
+          const [x, z] = pickFar(st.P.shops, [h.x, h.z], hash01(seedT(h), 83, 0x736d));
+          st.shop = [x, z];
+          st.stage = "fetch";
+          st.stageId = h.id;
+          aim(st, x, z, "Shop: spark plug", "🔧");
+          st.ctx.toast(LINES.ask, "info");
+          return;
+        }
+        if (st.stage !== "fit") return false;
+        st.claimed = h.id;
+        doneEncounters.add(h.id);
+        saveClaimed(CLAIMED_KEY, h.id);
+        reset(st);
+        st.ctx.push({ type: "crime", cmd: { a: "gain", amount: FEE, text: LINES.fit(FEE), kind: "good" } });
+      },
+      at: () => {
+        const h = live(st);
+        return h && (st.stage === null || st.stage === "fit") ? { x: h.x, y: st.ctx.world.heightAt(h.x, h.z), z: h.z } : null;
+      },
+    }),
+  );
+}
+
+function installShopAction(st: GuideSt): void {
+  st.ctx.onDispose(
+    registerAction({
+      id: "strandedGuide.shop",
+      key: "E",
+      priority: PRIORITY.event - 10,
+      label: (s) => (atShop(st, s) ? "Ask for a spark plug" : null),
+      run: (s) => {
+        const h = live(st);
+        if (!h || !atShop(st, s)) return false;
+        st.stage = "fit";
+        aim(st, h.x, h.z, "Guide with the snowmobile", "🛵");
+        st.ctx.toast(LINES.part, "info");
+      },
+      at: () => (st.stage === "fetch" ? { x: st.shop[0], y: st.ctx.world.heightAt(st.shop[0], st.shop[1]), z: st.shop[1] } : null),
+    }),
+  );
+}
+
 export default defineFeature("strandedGuide", {
   after: ["events"],
   mount(ctx) {
-    const events = ctx.get("events");
-    const P = events.places;
-    const guide = buildTourist();
-    const sled = buildSnowmobile();
-    guide.visible = sled.visible = false;
-    ctx.scene.add(guide, sled);
-    let claimed = loadClaimed(CLAIMED_KEY);
-    let forced: Happening | null = null;
-    let today: Happening | null = null;
-    let stage: Stage | null = null;
-    let stageId = "";
-    let lastMinute = -1;
-    let lastState: ReturnType<typeof ctx.state> | null = null;
-    let asked = 0;
-    let shop: [number, number] = [0, 0];
-    const at = new THREE.Vector3();
-    const target = { x: 0, z: 0, label: "", icon: "" };
-    const onFoot = (s: ReturnType<typeof ctx.state>) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
-    const dist = (s: ReturnType<typeof ctx.state>, x: number, z: number) => Math.hypot(s.player.x - x, s.player.z - z);
-    const live = (): Happening | null => (today && claimed !== today.id ? today : null);
-    const aim = (x: number, z: number, label: string, icon: string) => {
-      target.x = x;
-      target.z = z;
-      target.label = label;
-      target.icon = icon;
-      events.setErrand("stranded", target);
-    };
-    const reset = () => {
-      stage = null;
-      stageId = "";
-      events.setErrand("stranded", null);
-    };
-    const atGuide = (s: ReturnType<typeof ctx.state>) => {
-      const h = live();
-      return !!h && onFoot(s) && dist(s, h.x, h.z) < REACH;
-    };
-    const atShop = (s: ReturnType<typeof ctx.state>) => stage === "fetch" && onFoot(s) && dist(s, shop[0], shop[1]) < SHOP_REACH;
-
-    ctx.onFrame("afterNpcs", (f) => {
-      if (f.paused || !f.playing) return;
-      const s = f.state;
-      if (s !== lastState) {
-        lastState = s;
-        reset();
-        forced = null;
-        lastMinute = -1;
-      }
-      const minute = Math.floor(s.time);
-      if (minute !== lastMinute) {
-        lastMinute = minute;
-        today = forced && s.time < forced.end ? forced : events.rules.active(s.time, "stranded");
-        if (stage && (!today || today.id !== stageId)) reset();
-      }
-      const h = live();
-      guide.visible = sled.visible = !!h;
-      if (!h) return;
-      const y = ctx.world.heightAt(h.x, h.z);
-      sled.position.set(h.x, y, h.z);
-      guide.position.set(h.x + 1.6, y, h.z + 0.8);
-      guide.rotation.y = Math.atan2(s.player.x - h.x, s.player.z - h.z);
-      if (asked > 0) asked -= f.dt;
-      else if (onFoot(s) && dist(s, h.x, h.z) < 12) {
-        asked = 25;
-        ctx.npcs.bubbles.say(LINES.wait[Math.floor(Math.random() * LINES.wait.length)], at.set(h.x + 1.6, y + 2.1, h.z + 0.8), { who: "Guide" });
-      }
-    });
-
-    ctx.onDispose(
-      registerAction({
-        id: "strandedGuide.guide",
-        key: "E",
-        priority: PRIORITY.event - 10,
-        label: (s) => {
-          if (!atGuide(s)) return null;
-          return stage === null ? "Ask the guide what is wrong" : stage === "fit" ? "Fit the spark plug" : null;
-        },
-        run: (s) => {
-          const h = live();
-          if (!h || !atGuide(s)) return false;
-          if (stage === null) {
-            const [x, z] = pickFar(P.shops, [h.x, h.z], hash01(seedT(h), 83, 0x736d));
-            shop = [x, z];
-            stage = "fetch";
-            stageId = h.id;
-            aim(x, z, "Shop: spark plug", "🔧");
-            ctx.toast(LINES.ask, "info");
-            return;
-          }
-          if (stage !== "fit") return false;
-          claimed = h.id;
-          doneEncounters.add(h.id);
-          saveClaimed(CLAIMED_KEY, h.id);
-          reset();
-          ctx.push({ type: "crime", cmd: { a: "gain", amount: FEE, text: LINES.fit(FEE), kind: "good" } });
-        },
-        at: () => {
-          const h = live();
-          return h && (stage === null || stage === "fit") ? { x: h.x, y: ctx.world.heightAt(h.x, h.z), z: h.z } : null;
-        },
-      }),
-    );
-    ctx.onDispose(
-      registerAction({
-        id: "strandedGuide.shop",
-        key: "E",
-        priority: PRIORITY.event - 10,
-        label: (s) => (atShop(s) ? "Ask for a spark plug" : null),
-        run: (s) => {
-          const h = live();
-          if (!h || !atShop(s)) return false;
-          stage = "fit";
-          aim(h.x, h.z, "Guide with the snowmobile", "🛵");
-          ctx.toast(LINES.part, "info");
-        },
-        at: () => (stage === "fetch" ? { x: shop[0], y: ctx.world.heightAt(shop[0], shop[1]), z: shop[1] } : null),
-      }),
-    );
-
+    const st = createState(ctx);
+    installFrame(st);
+    installGuideAction(st);
+    installShopAction(st);
     const handle = {
       get stage() {
-        return stage;
+        return st.stage;
       },
       force(x: number, z: number) {
-        const now = ctx.state().time;
-        claimed = "";
-        reset();
-        forced = {
+        const now = st.ctx.state().time;
+        st.claimed = "";
+        reset(st);
+        st.forced = {
           id: `debug:stranded:${Math.round(now)}`,
           kind: "stranded",
           icon: "🛵",
@@ -171,14 +203,14 @@ export default defineFeature("strandedGuide", {
           announce: -1,
           surprise: true,
         };
-        lastMinute = -1;
+        st.lastMinute = -1;
       },
     };
     ctx.debug("strandedGuide", handle);
     ctx.onDispose(() => {
-      reset();
-      ctx.scene.remove(guide, sled);
-      for (const o of [guide, sled]) o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
+      reset(st);
+      ctx.scene.remove(st.guide, st.sled);
+      for (const o of [st.guide, st.sled]) o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     });
     return handle;
   },

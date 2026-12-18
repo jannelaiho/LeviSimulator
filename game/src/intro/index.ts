@@ -38,64 +38,66 @@ export const INTRO_SEEN_KEY = "introSeen";
 type WxKey = "snow" | "cloud" | "activity" | "windX" | "windZ" | "visibility" | "aurora";
 const WX_KEYS: WxKey[] = ["snow", "cloud", "activity", "windX", "windZ", "visibility", "aurora"];
 
-export function playIntro(opts: PlayIntroOptions): Promise<void> {
-  const { renderer, scene, world, container, gfx } = opts;
-  const t0ms = performance.now();
-  const stage = new Stage(world, LOW_END, innerWidth / innerHeight);
-  const cam = stage.cam;
-  scene.add(stage.root);
-  const shots = stage.shots;
-  const total = stage.total;
+const HIDE_NAMES =
+  /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
 
-  const toHide = new Set<THREE.Object3D>(opts.hide ?? []);
-  const HIDE =
-    /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
+function hideSceneForIntro(scene: THREE.Scene, root: THREE.Object3D, extra?: THREE.Object3D[]) {
+  const toHide = new Set<THREE.Object3D>(extra ?? []);
   scene.traverse((o) => {
-    if (HIDE.test(o.name) && o !== stage.root) toHide.add(o);
+    if (HIDE_NAMES.test(o.name) && o !== root) toHide.add(o);
   });
   const hidden = [...toHide].map((o) => [o, o.visible] as const);
   for (const [o] of hidden) o.visible = false;
   const chrome = [...document.querySelectorAll<HTMLElement>(".snd-btn, .snd-panel")].map((el) => [el, el.style.visibility] as const);
   for (const [el] of chrome) el.style.visibility = "hidden";
-  const savedWx = Object.fromEntries(WX_KEYS.map((k) => [k, weather[k]])) as Record<WxKey, number>;
-  const savedExposure = renderer.toneMappingExposure;
+  return { hidden, chrome };
+}
 
-  const overlay = new Overlay(container, stage.cards, stage.titleAt, TOUCH);
-  let audio: IntroAudio | null = null;
-  if (!opts.mute) {
-    try {
-      audio = new IntroAudio(stage.cues, stage.music, undefined, stage.score ?? undefined);
-      audio.warm();
-    } catch (e) {
-      console.warn("[intro] audio unavailable", e);
-      audio = null;
-    }
+function startIntroAudio(stage: Stage): IntroAudio | null {
+  try {
+    const audio = new IntroAudio(stage.cues, stage.music, undefined, stage.score ?? undefined);
+    audio.warm();
+    return audio;
+  } catch (e) {
+    console.warn("[intro] audio unavailable", e);
+    return null;
   }
-  const dbg = location.search.includes("debug") || import.meta.env.DEV;
-  const introAudioLog: [number, number, number][] = [];
-  const W = window as { __introT?: number; __introSeek?: number };
-  if (dbg) {
-    const cues = stage.cues.map((c) => ({ ...c })),
-      segs = stage.music.slice(),
-      list = shots.map((s) => ({ name: s.name, start: s.start!, dur: s.dur }));
-    Object.assign(window, {
-      __introAudioLog: introAudioLog,
-      __introLevels: () => import("./levels").then((m) => m.measure(cues, segs, list, total, stage.score)),
-    });
+}
+
+function exposeIntroDebug(stage: Stage, introAudioLog: [number, number, number][]): void {
+  const cues = stage.cues.map((c) => ({ ...c })),
+    segs = stage.music.slice(),
+    list = stage.shots.map((s) => ({ name: s.name, start: s.start!, dur: s.dur })),
+    total = stage.total;
+  Object.assign(window, {
+    __introAudioLog: introAudioLog,
+    __introLevels: () => import("./levels").then((m) => m.measure(cues, segs, list, total, stage.score)),
+  });
+}
+
+class DrunkFx {
+  private ghost = document.createElement("canvas");
+  private gctx: CanvasRenderingContext2D | null;
+  private savedFilter: string;
+  private lastFilter = "";
+
+  constructor(
+    private gl: HTMLCanvasElement,
+    container: HTMLElement,
+  ) {
+    this.savedFilter = gl.style.filter;
+    this.ghost.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none;z-index:8999";
+    this.gctx = LOW_END ? null : this.ghost.getContext("2d");
+    if (this.gctx) container.appendChild(this.ghost);
   }
-  const gl = renderer.domElement;
-  const savedFilter = gl.style.filter;
-  let lastFilter = "";
-  const ghost = document.createElement("canvas");
-  ghost.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none;z-index:8999";
-  const gctx = LOW_END ? null : ghost.getContext("2d");
-  if (gctx) container.appendChild(ghost);
-  const drunkFx = (d: number, time: number) => {
+
+  apply(d: number, time: number): void {
+    const { gl, ghost, gctx } = this;
     const blur = Math.max(0, d - 0.35) * 4,
       sat = 1 + d * 0.7,
       hue = d > 0.6 ? Math.sin(time * 0.5) * (d - 0.6) * 40 : 0;
     const f = d > 0.02 ? `blur(${blur.toFixed(1)}px) saturate(${sat.toFixed(2)}) hue-rotate(${Math.round(hue)}deg)` : "";
-    if (f !== lastFilter) gl.style.filter = lastFilter = f;
+    if (f !== this.lastFilter) gl.style.filter = this.lastFilter = f;
     const ga = Math.min(0.45, Math.max(0, (d - 0.45) * 1.1));
     if (gctx && ga > 0.01) {
       const w = gl.width >> 1,
@@ -110,7 +112,87 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       ghost.style.transform = `translate(${(Math.sin(time * 0.8) * off).toFixed(1)}px, ${(Math.cos(time * 0.55) * off * 0.4).toFixed(1)}px)`;
       ghost.style.display = "block";
     } else if (ghost.style.display !== "none") ghost.style.display = "none";
+  }
+
+  dispose(): void {
+    this.gl.style.filter = this.savedFilter;
+    this.ghost.remove();
+  }
+}
+
+function bindSkipInput(root: HTMLElement, skip: () => void): { hold: HoldSkip; unbind(): void } {
+  // skipping takes a press and hold (src/cutscene/holdSkip.ts), so a stray tap does not end the film
+  const hold = new HoldSkip(root, skip);
+  const onKey = (e: KeyboardEvent) => {
+    if (e.code === "Space" || e.code === "Escape" || e.code === "Enter" || e.code === "NumpadEnter") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) hold.down();
+    }
   };
+  const onPointer = (e: PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    hold.down();
+  };
+  const onRelease = () => hold.up();
+  window.addEventListener("keydown", onKey, true);
+  window.addEventListener("pointerdown", onPointer, true);
+  for (const t of RELEASE) window.addEventListener(t, onRelease, true);
+  return {
+    hold,
+    unbind() {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerdown", onPointer, true);
+      for (const t of RELEASE) window.removeEventListener(t, onRelease, true);
+    },
+  };
+}
+
+function renderShot(opts: PlayIntroOptions, stage: Stage, s: Shot, t: number, dt: number) {
+  const { renderer, scene, world, gfx } = opts;
+  const cam = stage.cam;
+  weather.aurora = weather.activity * (1 - weather.cloud) * skyNight(s.tod);
+  cam.aspect = innerWidth / innerHeight;
+  stage.hideAll();
+  stage.cast.begin(skyNight(s.tod));
+  const focus = s.run(t);
+  const fx = s.fx?.(t);
+  stage.cast.end();
+  cam.updateMatrixWorld();
+  stage.setPointScale(renderer.domElement.height);
+  world.update(dt, cam);
+  if (gfx) {
+    gfx.update(dt, focus, false);
+    capFog(scene);
+    distanceCull(scene, cam);
+    gfx.render(scene, cam, true);
+    restoreCull();
+  } else renderer.render(scene, cam);
+  return fx;
+}
+
+export function playIntro(opts: PlayIntroOptions): Promise<void> {
+  const { renderer, scene, world, container, gfx } = opts;
+  const t0ms = performance.now();
+  const stage = new Stage(world, LOW_END, innerWidth / innerHeight);
+  const cam = stage.cam;
+  scene.add(stage.root);
+  const shots = stage.shots;
+  const total = stage.total;
+
+  const { hidden, chrome } = hideSceneForIntro(scene, stage.root, opts.hide);
+  const savedWx = Object.fromEntries(WX_KEYS.map((k) => [k, weather[k]])) as Record<WxKey, number>;
+  const savedExposure = renderer.toneMappingExposure;
+
+  const overlay = new Overlay(container, stage.cards, stage.titleAt, TOUCH);
+  let audio = opts.mute ? null : startIntroAudio(stage);
+  const dbg = location.search.includes("debug") || import.meta.env.DEV;
+  const introAudioLog: [number, number, number][] = [];
+  const W = window as { __introT?: number; __introSeek?: number };
+  if (dbg) exposeIntroDebug(stage, introAudioLog);
+  const gl = renderer.domElement;
+  const drunk = new DrunkFx(gl, container);
   if (dbg && stage.info.length) console.info("[intro] " + stage.info.join("; "));
   if (dbg)
     console.info(
@@ -134,38 +216,18 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
     const skip = () => {
       if (endAt < 0) endAt = T;
     };
-    // skipping takes a press and hold (src/cutscene/holdSkip.ts), so a stray tap does not end the film
-    const hold = new HoldSkip(overlay.root, skip);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code === "Space" || e.code === "Escape" || e.code === "Enter" || e.code === "NumpadEnter") {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!e.repeat) hold.down();
-      }
-    };
-    const onPointer = (e: PointerEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      hold.down();
-    };
-    const onRelease = () => hold.up();
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("pointerdown", onPointer, true);
-    for (const t of RELEASE) window.addEventListener(t, onRelease, true);
+    const { hold, unbind } = bindSkipInput(overlay.root, skip);
 
     const finish = () => {
       if (done) return;
       done = true;
       cancelAnimationFrame(raf);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("pointerdown", onPointer, true);
-      for (const t of RELEASE) window.removeEventListener(t, onRelease, true);
+      unbind();
       hold.dispose();
       stage.dispose();
       disposeParticleTextures();
       disposePropTextures();
-      gl.style.filter = savedFilter;
-      ghost.remove();
+      drunk.dispose();
       overlay.dispose();
       for (const [o, v] of hidden) o.visible = v;
       for (const [el, v] of chrome) el.style.visibility = v;
@@ -222,24 +284,8 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
         gfx?.setHour(s.tod);
         lastTod = s.tod;
       }
-      weather.aurora = weather.activity * (1 - weather.cloud) * skyNight(s.tod);
-      cam.aspect = innerWidth / innerHeight;
-      stage.hideAll();
-      stage.cast.begin(skyNight(s.tod));
-      const focus = s.run(t);
-      const fx = s.fx?.(t);
-      stage.cast.end();
-      cam.updateMatrixWorld();
-      stage.setPointScale(renderer.domElement.height);
-      world.update(dt, cam);
-      if (gfx) {
-        gfx.update(dt, focus, false);
-        capFog(scene);
-        distanceCull(scene, cam);
-        gfx.render(scene, cam, true);
-        restoreCull();
-      } else renderer.render(scene, cam);
-      drunkFx(endAt >= 0 ? 0 : (fx?.drunk ?? 0), T);
+      const fx = renderShot(opts, stage, s, t, dt);
+      drunk.apply(endAt >= 0 ? 0 : (fx?.drunk ?? 0), T);
       const fadeIn = 1 - smooth(T / 0.3);
       const fadeOut = smooth((T - (total - 1.1)) / 1.0);
       const exitFade = endAt >= 0 ? smooth((T - endAt) / 0.35) : 0;

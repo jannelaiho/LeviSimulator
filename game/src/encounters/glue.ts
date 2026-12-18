@@ -102,6 +102,7 @@ export class Encounters {
   wait = between(FIRST);
   private seenSeq = -1;
   private answered: Body | null = null;
+  private noAdopt = new WeakSet<Body>();
   private readonly v = new THREE.Vector3();
   private readonly places: string[];
   /** takes the E action away again */
@@ -171,7 +172,7 @@ export class Encounters {
     // a random first kind so the nearest person does not always decide it
     const k0 = Math.floor(Math.random() * kinds.length);
     for (const b of this.o.npcs.bodies) {
-      if (!b.role || b.kind !== "person" || b.fight || (!b.holdTalk && !b.adopt) || b === this.answered) continue;
+      if (!b.role || b.kind !== "person" || b.fight || (!b.holdTalk && !b.adopt) || this.noAdopt.has(b) || b === this.answered) continue;
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d >= bd) continue;
       for (let i = 0; i < kinds.length; i++) {
@@ -187,7 +188,10 @@ export class Encounters {
     if (!best || !bestKind) return false;
     if (best.adopt) {
       const mine = best.adopt();
-      if (!mine) return false;
+      if (!mine) {
+        this.noAdopt.add(best);
+        return false;
+      }
       best = mine;
     }
     this.cur = { kind: bestKind, b: best, t: 0 };

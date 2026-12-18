@@ -11,6 +11,10 @@
  *
  * With a server that takes the larger messages (FX_CROWD), also:
  *
+ * - forest animals (FX_ANIMALS): the ambient animals around a keeper are shown on the screens of the players near it,
+ *   the same way (src/npc/forestLife.ts mirror). A sender's marker entry in its own message says it sends animals;
+ *   only a sender heard sending in the last ANIMAL_SENDER_S keeps an animal area.
+ *
  * - my police vans, and every officer out of them;
  * - the village crowd: within CROWD_R of a keeper (the same keeper as the moose) only the keeper's walkers are
  *   shown. The others spawn none there and let theirs go out of sight, and draw the keeper's as copies. A copy the
@@ -204,6 +208,7 @@ export class NpcShare {
   private nextSlot = 0;
   private sendT = 0;
   private beatT = 0;
+  private markT = 0;
   private picks: Pick[] = [];
   private heard = new Map<number, number>();
   /** when each sender last sent a skier: an older client keeps an area but sends none, so it must not be ceded to */
@@ -370,6 +375,7 @@ export class NpcShare {
     }
     this.sendT += dt;
     this.beatT += dt;
+    this.markT += dt;
     for (const o of this.owned.values()) {
       o.t += dt;
       o.lookT += dt;
@@ -406,6 +412,10 @@ export class NpcShare {
     const px = s.player.x,
       pz = s.player.z;
     const crowd = this.crowdOn;
+    if (this.markT >= BEAT_S && this.animalsOn && keeps(s.player.mode) && !this.animalCeded(px, pz)) {
+      this.markT = 0;
+      this.d.send(["l", [255, NPC_KIND.animal, cm(px), cm(s.player.y), cm(pz), 0, 0, ANIMAL_MARK]]);
+    }
     this.picks.length = 0;
     if (!s.interior) {
       for (const b of this.d.npcs.collisionBodies) {
@@ -476,8 +486,7 @@ export class NpcShare {
     const max = crowd ? NPC_ENTRIES_MAX : NPC_ENTRIES;
     // takes go first; more than fit wait for the next message
     const took = Math.min(max, this.takes.length);
-    const mark = this.animalsOn && this.beatT >= BEAT_S && keeps(s.player.mode);
-    const cap = max - took - (mark ? 1 : 0);
+    const cap = max - took;
     if (this.picks.length > cap) this.picks.sort((a, b) => a.d - b.d);
     const n = Math.min(cap, this.picks.length);
     for (const [b, o] of this.owned) {
@@ -511,12 +520,10 @@ export class NpcShare {
       msg.push(e);
       if (p.kind === NPC_KIND.walker) this.stats.walkers++;
     }
-    if (mark) msg.push([255, NPC_KIND.animal, cm(px), cm(s.player.y), cm(pz), 0, 0, ANIMAL_MARK]);
     // one that drops out of the message may be new to a receiver when it comes back: send its look again then
     // (a walker sent every other message keeps its look: its copy lives through the gap)
     for (const o of this.owned.values()) if (!o.seen && (o.kind !== NPC_KIND.walker || o.t > CROWD_S * 2)) o.lookT = Infinity;
     if (n + took === 0 && this.beatT < BEAT_S) return;
-    if (mark) this.stats.entries++;
     this.beatT = 0;
     if (this.d.send(msg)) {
       this.stats.sent++;

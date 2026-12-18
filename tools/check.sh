@@ -31,6 +31,7 @@ finish() {
 trap finish EXIT
 
 root=$(git rev-parse --show-toplevel)
+node "$root/tools/check-place-ids.mjs"
 sh "$root/tools/ensure-game-deps.sh"
 cd "$root/game"
 

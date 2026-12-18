@@ -1,5 +1,5 @@
 // The shot list. Each shot is a pure function of its own time t: it places the cast on the real map
-import { findTagged } from "../place/venues";
+import { findTagged, venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import type { Pt, World } from "../types";
 import { busDrive } from "../events/busRoute";
@@ -442,7 +442,7 @@ export class Stage {
     const slope = new Path(down(front.points));
     const jump = this.findJump(front, down);
     const sites = tourSites(f);
-    const club = f.venues.find((v) => /Hissi/i.test(v.name) && v.kind === "club") ?? f.venues.find((v) => v.kind === "club") ?? f.venues[0];
+    const club = f.venues.find((v) => venueHasTag(v.id, "apres") && v.kind === "club") ?? f.venues.find((v) => v.kind === "club") ?? f.venues[0];
     let ox = club.door[0] - club.x,
       oz = club.door[1] - club.z;
     {

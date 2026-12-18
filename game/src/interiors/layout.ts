@@ -48,7 +48,7 @@ function makeLayoutKind(inp: LayoutInput): InteriorLayout {
     case "club":
       if (venueHasTag(inp.id, "arena")) return arena(inp, r, seed);
       if (CLUB_BUILDERS) {
-        const concept = clubConcept(inp.name);
+        const concept = clubConcept(inp.name, inp.id);
         const lay = CLUB_BUILDERS[concept](inp, r, seed);
         lay.concept = concept;
         return lay;

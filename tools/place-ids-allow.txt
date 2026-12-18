@@ -1,0 +1,1 @@
+# Literal Levi ids allowed outside places/ and game/src/place/. One per line: <file><TAB><text on the line>.

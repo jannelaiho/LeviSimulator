@@ -182,7 +182,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
   for (const v of world?.features.venues ?? []) {
     const st = venueStyle(v.kind, v.name);
     if (st !== "apres" && st !== "pub" && st !== "karaoke" && st !== "club") continue;
-    const pal = paletteFor(st, v.name);
+    const pal = paletteFor(st, v.name, v.id);
     bars.push({ name: v.name, style: st, open: `${String(pal?.open[0] ?? 12).padStart(2, "0")}:00` });
   }
   const ago = (t: number) => Math.max(0, now - t);
@@ -232,7 +232,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
     deerHits: w.npcs?.deerCrash?.hits ?? 0,
     results: resultLog.slice(),
     lost: lostLog.slice(),
-    bars: bars.length ? bars : [{ name: findTagged(world?.features.venues ?? [], "fallbackBar")?.name ?? "Hullu Porsas", style: "apres", open: "12:00" }],
+    bars: bars.length ? bars : [{ name: findTagged(world?.features.venues ?? [], "fallbackBar")?.name ?? "The bar", style: "apres", open: "12:00" }],
     tours: Object.values(TOURS).map((t) => ({ name: t.name, price: t.price, hours: hoursText(t) })),
     company: COMPANY,
     slogan: COMPANY_SLOGAN.replace(/^"|"$/g, ""),

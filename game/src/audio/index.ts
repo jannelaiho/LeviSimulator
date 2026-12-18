@@ -607,7 +607,7 @@ export class GameAudio {
     this.worldRef = world;
     const f = world.features;
     this.venues = f.venues.map((v) => {
-      const pal = paletteFor(venueStyle(v.kind, v.name), v.name);
+      const pal = paletteFor(venueStyle(v.kind, v.name), v.name, v.id);
       const h = hash(v.id);
       return {
         v,

@@ -19,7 +19,7 @@ type At = { x: number; z: number } | null;
 export const VILLAGE_SQUARE: readonly [number, number] = [-1440, -1780];
 
 export function apresVenue(f: WorldFeatures): WorldFeatures["venues"][number] | null {
-  return f.venues.find((v) => /Hissi Apr/i.test(v.name)) ?? f.venues.find((v) => v.kind === "club") ?? null;
+  return findTagged(f.venues, "apres") ?? f.venues.find((v) => v.kind === "club") ?? null;
 }
 
 const SPAWNS: readonly (readonly [string, string, string, string])[] = [

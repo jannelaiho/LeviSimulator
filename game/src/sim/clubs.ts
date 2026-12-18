@@ -1,10 +1,13 @@
+import { venueTagValue } from "../place/venues";
 export type ClubConcept = "disco" | "techno" | "lodge";
 
-export function clubConcept(name: string): ClubConcept {
+export function clubConcept(name: string, venueId = ""): ClubConcept {
+  const tagged = venueTagValue(venueId, "concept");
+  if (tagged === "disco" || tagged === "techno" || tagged === "lodge") return tagged;
   const n = name.toLowerCase();
-  if (/apr[eè]s|hissi|lodge|kota|tupa/.test(n)) return "lodge";
+  if (/apr[eè]s|lodge|kota|tupa/.test(n)) return "lodge";
   if (/taiga|metsä|forest|bunker|kellari/.test(n)) return "techno";
-  if (/porsas|disco|disko|retro/.test(n)) return "disco";
+  if (/disco|disko|retro/.test(n)) return "disco";
   let h = 0;
   for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
   return (["disco", "techno", "lodge"] as const)[h % 3];

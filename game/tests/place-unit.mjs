@@ -42,7 +42,7 @@ const owner = new Map();
 for (const [id, tags] of Object.entries(venues.tags)) {
   if (!venueIds.has(id)) fail(`venue tag list names ${id}, which is not in features.json`);
   for (const t of tags) {
-    if (owner.has(t) && owner.get(t) !== id) fail(`venue tag ${t} is on ${owner.get(t)} and ${id}`);
+    if (!t.startsWith("concept:") && owner.has(t) && owner.get(t) !== id) fail(`venue tag ${t} is on ${owner.get(t)} and ${id}`);
     owner.set(t, id);
   }
 }

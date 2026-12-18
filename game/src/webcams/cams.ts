@@ -1,4 +1,5 @@
 import { featureAnchor } from "../place/anchors";
+import { findTagged } from "../place/venues";
 import { VILLAGE_SQUARE } from "../sim/hopSpots";
 import type { Rect } from "../interiors/layout";
 import type { WorldFeatures } from "../types";
@@ -50,7 +51,6 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   const lift = (id: string) => ends(f.lifts.find((l) => l.id === id)?.points);
   const piste = (id: string) => ends(f.pistes.find((q) => q.id === id)?.points);
   const road = (id: string) => f.roads.find((r) => r.id === id)?.points;
-  const venue = (re: RegExp) => f.venues.find((v) => re.test(v.name));
   const add = (group: Webcam["group"], id: CamId, eye: P, up: number, at: P, atUp: number, fov: number, pan = 0) =>
     out.push({
       id,
@@ -71,11 +71,11 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
     const e = street[street.length - 1];
     add("village", "street", along(e, street[street.length - 4], -12, 7), 8, along(e, street[street.length - 4], 110), 0, 54, 0.08);
   }
-  const hissi = venue(/Hissi Apr/i) ?? f.venues.find((v) => v.kind === "club");
+  const hissi = findTagged(f.venues, "apres") ?? f.venues.find((v) => v.kind === "club");
   if (hissi) add("village", "apres", along(hissi.door, VILLAGE_SQUARE, 34, -10), 7, hissi.door, 1, 56);
-  const areena = venue(/Porsas Areena/i) ?? venue(/Hullu Porsas/i);
+  const areena = findTagged(f.venues, "arena") ?? findTagged(f.venues, "fallbackBar");
   if (areena) add("village", "porsas", along(areena.door, VILLAGE_SQUARE, 40, 12), 9, areena.door, 1, 56, 0.08);
-  const club = f.venues.find((v) => v.name === "Hullu Porsas" && v.kind === "club");
+  const club = findTagged(f.venues, "fallbackBar");
   if (club) out.push(inside("village", "porsasIn", club.id));
   const glacier = lift(featureAnchor("lift.glacier"));
   const front = f.spawns.find((s) => s.id === "frontslope");
@@ -95,7 +95,7 @@ export function webcamsOf(f: WorldFeatures, h: Height): Webcam[] {
   const wc = piste(featureAnchor("piste.worldCup"));
   const wcMid = piste(featureAnchor("piste.worldCupMid"));
   if (wc && wcMid) add("slopes", "worldcup", along(wc[0], wcMid[1], 95, 24), 14, wc[0], 2, 50, 0.08);
-  const tuikku = venue(/^Tuikkuu$/);
+  const tuikku = findTagged(f.venues, "tuikku");
   if (tuikku) {
     add("slopes", "tuikku", along([tuikku.x, tuikku.z], tuikku.door, 52, 16), 11, [tuikku.x, tuikku.z], 7, 54, 0.06);
     out.push(inside("slopes", "tuikkuIn", tuikku.id));

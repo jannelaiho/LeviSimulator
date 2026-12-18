@@ -1,7 +1,12 @@
 {
   "tags": {
     "v3": [
-      "fallbackBar"
+      "fallbackBar",
+      "concept:disco"
+    ],
+    "v34": [
+      "apres",
+      "concept:lodge"
     ],
     "v10": [
       "playerHotel",
@@ -26,7 +31,8 @@
       "job:groceries"
     ],
     "v40": [
-      "arena"
+      "arena",
+      "concept:disco"
     ],
     "v43": [
       "job:skiBag"

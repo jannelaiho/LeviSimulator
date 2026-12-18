@@ -244,16 +244,9 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
 }
 
 function addWalls(b: Builder, pts: Pt[], y0: number, y1: number, ground: number, color: THREE.Color): void {
-  let along = 0;
   const vs = 1 / (CELL_M * ATLAS);
-  for (let i = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i];
-    const [bx, bz] = pts[(i + 1) % pts.length];
-    const len = Math.hypot(bx - ax, bz - az);
-    // snap texture so each wall starts on a cell boundary (windows don't get cut at corners)
-    const u0 = Math.round(along / CELL_M) * CELL_M * vs;
+  for (const { ax, az, bx, bz, len, u0 } of LK.wallRuns(pts)) {
     const u1 = u0 + len * vs;
-    along += len + CELL_M;
     const v0 = (y0 - ground) * vs,
       v1 = (y1 - ground) * vs;
     b.quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], color, [

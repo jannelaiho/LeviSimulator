@@ -1,7 +1,7 @@
 import type * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import type { Happening } from "../events/schedule";
 import { DESK_AT } from "../airport/layout";
 import { AIRPORT_ID, callBack, collect, inAirport, newAirport, type WithAirport } from "../airport/model";
@@ -27,13 +27,7 @@ export default defineFeature("airporterrands", {
     const tourist = buildTourist();
     tourist.visible = false;
     ctx.scene.add(tourist);
-    let claimed = ((): string => {
-      try {
-        return localStorage.getItem(CLAIMED_KEY) ?? "";
-      } catch {
-        return "";
-      }
-    })();
+    let claimed = loadClaimed(CLAIMED_KEY);
     let forced: Happening | null = null;
     let flight: Happening | null = null;
     let luggage: Happening | null = null;
@@ -50,9 +44,7 @@ export default defineFeature("airporterrands", {
     const claim = (id: string) => {
       claimed = id;
       doneEncounters.add(id);
-      try {
-        localStorage.setItem(CLAIMED_KEY, id);
-      } catch {}
+      saveClaimed(CLAIMED_KEY, id);
     };
 
     const nearTourist = (s: ReturnType<typeof ctx.state>) => {

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { pickFar } from "../lostTourist/rules";
 import { hash01 } from "../npc/rng";
@@ -45,13 +45,7 @@ export default defineFeature("weddingCake", {
     const couple = buildCouple();
     couple.visible = false;
     ctx.scene.add(couple);
-    let claimed = ((): string => {
-      try {
-        return localStorage.getItem(CLAIMED_KEY) ?? "";
-      } catch {
-        return "";
-      }
-    })();
+    let claimed = loadClaimed(CLAIMED_KEY);
     if (claimed) doneEncounters.add(claimed);
     let forced: Happening | null = null;
     let today: Happening | null = null;
@@ -179,9 +173,7 @@ export default defineFeature("weddingCake", {
           const eur = payout(cake, secs, metres, ruined);
           claimed = h.id;
           doneEncounters.add(h.id);
-          try {
-            localStorage.setItem(CLAIMED_KEY, h.id);
-          } catch {}
+          saveClaimed(CLAIMED_KEY, h.id);
           const left = cake;
           reset();
           ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.done(eur, left), kind: "good" } });

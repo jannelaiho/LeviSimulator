@@ -283,6 +283,13 @@ function simpleSled(m: VehicleModel, g: THREE.Group): void {
   box(g, 0.44, 0.035, 0.42, 0, 0.5, -0.38, m.paint);
   box(g, 0.44, 0.22, 0.03, 0, 0.62, -0.18, m.paint);
   box(g, 0.56, 0.035, 0.035, 0, 1.0, 0.0, MAT.dark);
+  for (const s of [-1, 1]) {
+    box(g, 0.025, 0.03, 0.35, s * 0.2, 0.1, -0.78, steel).rotation.x = 0.5;
+    box(g, 0.07, 0.04, 0.1, s * 0.27, 1.0, 0.0, MAT.dark);
+    box(g, 0.03, 0.03, 0.4, s * 0.2, 0.2, 1.25, MAT.dark);
+  }
+  box(g, 0.44, 0.02, 0.26, 0, 0.08, 1.1, MAT.dark);
+  box(g, 0.4, 0.03, 0.03, 0, 0.3, -0.5, steel);
 }
 function kicksled(m: VehicleModel): void {
   const simple = new THREE.Group();

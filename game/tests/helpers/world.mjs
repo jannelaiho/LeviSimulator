@@ -30,6 +30,7 @@ export const bundleWorld = async (extraExports = "") => {
     bundle: true,
     format: "esm",
     platform: "node",
+    nodePaths: [`${ROOT}node_modules`],
     write: false,
     logLevel: "silent",
   });

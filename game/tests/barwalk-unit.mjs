@@ -21,7 +21,7 @@ export { Props } from "./src/world/props.ts";
 export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
-export { barWalk, barMember, barExit, exitTime, planExits, roundTime, STAG, ENTOURAGE } from "./src/events/barWalk.ts";
+export { barWalk, barMember, barExit, exitTime, planExits, roundTime, STAG, ENTOURAGE } from "../places/levi/content/events/barWalk.ts";
 export { livePos, polttaritAt, entourageAt, herdAt } from "./src/events/rules.ts";
 export { dayPlan, blackoutLevel } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";

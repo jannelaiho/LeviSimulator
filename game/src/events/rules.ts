@@ -4,7 +4,7 @@ import { clamp } from "../sim/state";
 import { hash01 } from "../npc/rng";
 import { reportScore } from "../scores/report";
 import { Path, type Places } from "./places";
-import { barFirst, barMember, ENTOURAGE, STAG } from "./barWalk";
+import { barFirst, barMember, ENTOURAGE, STAG } from "../../../places/levi/content/events/barWalk";
 import {
   bigairField,
   karaokeField,

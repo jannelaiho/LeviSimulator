@@ -43,4 +43,14 @@ ok(!R.carClaimed(true, true, false, 0.5), "a woken, untouched car is still the s
 ok(R.carClaimed(true, true, true, 0), "a car you got into is taken");
 ok(R.carClaimed(true, true, false, R.MOVED + 1), "a car shoved away is taken");
 ok(R.carClaimed(true, false, false, 0) && !R.carClaimed(false, false, false, 0), "listed with no vehicle left is taken; not listed is not");
+ok(R.gaugeCell(0) === 0 && R.gaugeCell(R.SWEEP / 2 - 0.001) === R.CELLS - 1 && R.gaugeCell(R.SWEEP) === 0, "the gauge sweeps out and back");
+ok(R.gaugeCell(R.SWEEP / 4) === (R.CELLS - 1) / 2, "the gauge passes the middle cell a quarter-sweep in");
+ok(
+  R.clampAt(0) === "spark" && R.clampAt(R.CELLS - 1) === "spark" && R.clampAt(4) === "bolt" && R.clampAt(3) === "slip",
+  "ends spark, middle is the bolt, between slips",
+);
+ok(R.jumpPay(0, 0) === R.thanks(true, 0) + R.CLEAN_BONUS, "a clean hookup earns the bonus");
+ok(R.jumpPay(0, 2) === R.thanks(true, 0) - 2 * R.SPARK_COST, "each spark costs");
+ok(R.jumpPay(0, 99) === R.MIN_PAY, "pay never drops below the floor");
+ok(R.gaugeText(4).includes("[🔩]") && R.gaugeText(0).startsWith("[⚡]"), "gauge text marks the live cell");
 process.exit(bad ? 1 : 0);

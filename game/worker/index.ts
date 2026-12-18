@@ -1,16 +1,6 @@
 /**
- * Cloudflare Worker entry for Levi Simulator.
- *
- * Static files are served by the assets layer directly (wrangler.jsonc: run_worker_first = ["/api/*"]),
- * so this code only runs for /api/* requests (and, (rc), for paths with no file, which get a 404):
- *   GET /api/ws?room=sirkka-1   WebSocket upgrade -> Durable Object `Room` (one per room id)
- *   GET /api/health             "ok"
- *   /api/feed…                  (feed) Frostagram feed -> Durable Object `Feed` (one global instance, worker/feed.ts)
- *   /api/scores…                (scores) leaderboards -> Durable Object `Scores` (one global instance, worker/scores.ts)
- *   /api/save                   character backups under recovery codes -> Durable Object `Saves` (one global instance, worker/saves.ts)
- *   GET /stats, /api/stats      (stats) private owner dashboard (worker/stats.ts); 404 unless the STATS_KEY secret is set
- *   GET /api/weather            current weather at Levi for the live-weather flag, cached ten minutes (worker/liveWeather.ts)
- *   GET /cam/<id>               the game page opened on one webcam, with a link preview for chat apps (worker/camLink.ts)
+ * Static files are served by the assets layer (wrangler.jsonc run_worker_first = ["/api/*"]), so this code only
+ * runs for /api/* requests and for paths with no file, which get a 404.
  */
 import { cleanRoom, DEFAULT_ROOM } from "../src/net/protocol";
 

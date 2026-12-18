@@ -15,3 +15,5 @@ const LOCAL_TEST: NetLimits = { ipMinGapMs: 0, ipPerHour: Number.POSITIVE_INFINI
 export const feedDebug = (env: { FEED_DEBUG?: unknown }): boolean => env.FEED_DEBUG === "1";
 
 export const netLimits = (env: { FEED_DEBUG?: unknown }): NetLimits => (feedDebug(env) ? LOCAL_TEST : LIVE);
+
+export const LOCAL_TEST_RESUME_GRACE_MS = 6000;

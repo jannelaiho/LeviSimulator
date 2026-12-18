@@ -103,7 +103,9 @@ export class Aurora {
           #endif
           col += vec3(0.9, 0.1, 0.45) * lower * smoothstep(0.6, 1.0, uActivity) * 0.35 * (1.0 - smoothstep(0.0, 0.04, v - edge0 + 0.04));
           vec3 lit = col * a * (1.0 + 0.8 * lower);
+          #ifndef AURORA_LOW
           lit = lit / (1.0 + 0.45 * lit);
+          #endif
           gl_FragColor = vec4(lit, 1.0);
           #include <colorspace_fragment>
         }`,

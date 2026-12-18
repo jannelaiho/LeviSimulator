@@ -59,7 +59,7 @@ export class Snowfall {
         void main() {
           float B = ${box.toFixed(1)};
           vec3 size = vec3(B, B * 0.5, B);
-          float fall = (0.7 + seed * 0.6) * (1.0 - 0.45 * uSnowStyle.y);
+          float fall = 0.7 + seed * 0.6;
           vec3 p = position + vec3(uWind.x, -fall * uTime, uWind.z); // uWind: integrated wind drift (m)
           p.x += sin(uTime * (0.7 + seed) + seed * 40.0) * 0.6;
           p.z += cos(uTime * (0.6 + seed) + seed * 30.0) * 0.6;

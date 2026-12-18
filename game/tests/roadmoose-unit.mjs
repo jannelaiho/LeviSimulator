@@ -61,6 +61,16 @@ const make = (ceded = false) => {
 {
   const { herd, glue } = make();
   glue.update(610, 100, 70, h);
+  glue.update(611, 100, 70, h);
+  const m = herd.list[0];
+  m.state = "alert";
+  glue.update(612, 100, 70, h);
+  m.state = "leave";
+  ok(glue.update(613, 100, 70, h, false) === 0, "a driver sitting in a car is not paid for the moose leaving");
+}
+{
+  const { herd, glue } = make();
+  glue.update(610, 100, 70, h);
   const m = herd.list[0];
   m.state = "charge";
   glue.update(611, 100, 70, h);

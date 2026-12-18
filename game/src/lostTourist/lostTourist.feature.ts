@@ -53,7 +53,7 @@ export default defineFeature("lostTourist", {
     };
     const stop = () => {
       walk = null;
-      events.errandTarget = null;
+      if (events.errandTarget === target) events.errandTarget = null;
     };
 
     ctx.onFrame("afterNpcs", (f) => {

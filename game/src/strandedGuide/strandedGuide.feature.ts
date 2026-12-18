@@ -67,7 +67,7 @@ export default defineFeature("strandedGuide", {
     const reset = () => {
       stage = null;
       stageId = "";
-      events.errandTarget = null;
+      if (events.errandTarget === target) events.errandTarget = null;
     };
     const atGuide = (s: ReturnType<typeof ctx.state>) => {
       const h = live();

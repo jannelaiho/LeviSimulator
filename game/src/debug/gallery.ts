@@ -43,7 +43,7 @@ if (set === "reindeer") {
 } else if (set === "vehicles") {
   const kinds = (q.get("kinds") ?? "car,taxi,van,pickup,police,snowmobile,snowcat,bus,plow").split(",");
   const colors = (q.get("colors") ?? "").split(",");
-  kinds.forEach((k, i) => items.push(makeVehicleModel(k as never, colors[i] ?? "#b02a2a").root));
+  kinds.forEach((k, i) => items.push(makeVehicleModel(k as never, colors[i] || "#b02a2a").root));
 } else {
   for (const geo of [hareGeo, foxGeo, wolverineGeo, dogGeo]) items.push(new THREE.Mesh(geo(), mat));
 }

@@ -38,5 +38,21 @@ ok(M.meltCover(7, 15) < 0.15 && Math.abs(M.meltCover(9, 30) - 0.3) < 0.03, "summ
 const at = (y, mo, d) => M.seasonAt(Date.UTC(y, mo - 1, d, 10));
 ok(at(2027, 11, 10).snowCover === at(2026, 11, 10).snowCover && Math.abs(at(2026, 11, 10).snowCover - 0.5) < 0.1, "early season keeps its own thin cover");
 ok(at(2027, 7, 1).snowCover < 0.15 && at(2027, 7, 1).offSeason, "off-season keeps the bare melted ground");
+const ids = [
+  [2027, 1, 3, "nye"],
+  [2026, 12, 10, "advent"],
+  [2026, 12, 20, "xmas"],
+  [2026, 12, 30, "nye"],
+  [2027, 1, 20, "kaamos"],
+  [2027, 2, 20, "skiweek"],
+  [2027, 4, 10, "spring"],
+  [2027, 4, 28, "vappu"],
+  [2026, 11, 5, "early"],
+];
+ok(
+  ids.every(([y, mo, d, id]) => at(y, mo, d).id === id && !at(y, mo, d).offSeason),
+  "season windows come from the place pack",
+);
+ok(at(2027, 7, 1).id === "kaamos" && at(2027, 2, 20).crowd === 1.4, "off-season fallback and crowd table come from the place pack");
 
 process.exit(fails ? 1 : 0);

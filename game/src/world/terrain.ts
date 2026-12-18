@@ -113,6 +113,7 @@ export interface TerrainUniforms {
   uOff: { value: THREE.Vector2 };
   uDetailR: { value: number };
   uHiDetail: { value: number };
+  uSnowDay: { value: number };
   uHiSquare: { value: THREE.Vector3 };
 }
 
@@ -145,6 +146,7 @@ uniform float uPowder; // fresh snow over the groomed pistes 0..1
 uniform vec2 uOff;
 uniform float uHiDetail;
 uniform vec3 uHiSquare, uIceHorizon, uIceZenith;
+uniform float uSnowDay;
 float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float nz(vec2 p) { return texture2D(uDetail, p).r; }
 ${VILLAGE_LIGHT_GLSL}
@@ -444,13 +446,13 @@ if (polishedIce > 0.001) {
   totalEmissiveRadiance += min(directionalLights[0].color, vec3(1.0)) * polishedIce * highlight * 0.30;
 #endif
 }
-// snow scatters light into its own shade: a soft, slightly warm glow where the surface turns from the sun
-if (uHiDetail > 0.5 && lake < 0.5) {
+// snow scatters light into its own shade: a faint warm glow where the surface turns from the sun, sized by the
+// direct light and only by day (uSnowDay), so the moon's light and flat low-sun ground are not lifted
+if (uHiDetail > 0.5) {
 #if NUM_DIR_LIGHTS > 0
   float snl = dot(normal, directionalLights[0].direction);
-  float scatter = smoothstep(-0.45, 0.0, snl) * (1.0 - smoothstep(0.0, 0.55, snl));
-  float sunLit = clamp(dot(directionalLights[0].color, vec3(0.333)), 0.0, 1.0);
-  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.76) * scatter * sunLit * (1.0 - rmask) * (1.0 - fr * 0.6) * 0.5;
+  float scatter = smoothstep(-0.45, 0.0, snl) * (1.0 - smoothstep(0.0, 0.5, snl));
+  totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.82) * scatter * uSnowDay * (1.0 - lake) * (1.0 - rmask) * (1.0 - fr * 0.6) * 0.2;
 #endif
 }
 // sparkling snow crystals near the viewer, twinkling as the camera moves
@@ -506,6 +508,7 @@ function terrainMaterial(
       uOff: u.uOff,
       uDetailR: u.uDetailR,
       uHiDetail: u.uHiDetail,
+      uSnowDay: u.uSnowDay,
       uHiSquare: u.uHiSquare,
       uPowder: wxPowderU,
       uDetail: { value: detail },
@@ -630,6 +633,7 @@ export function buildTerrain(
     uOff: { value: new THREE.Vector2() },
     uDetailR: { value: 0 },
     uHiDetail: hiDetailU,
+    uSnowDay: { value: 0 },
     uHiSquare: { value: new THREE.Vector3() },
   };
   quality.onChange(() => (uniforms.uHiDetail.value = hiDetail() ? 1 : 0));

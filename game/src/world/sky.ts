@@ -104,6 +104,7 @@ export class Sky {
         uCloudOff: { value: new THREE.Vector2() },
         uCloudLit: { value: new THREE.Color() },
         uCloudDark: { value: new THREE.Color() },
+        uCirrus: { value: 0 },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -118,7 +119,7 @@ export class Sky {
         uniform vec3 uMid;
         uniform float uRidge, uPaint;
         uniform vec3 uSunDir, uCloudLit, uCloudDark;
-        uniform float uSunAmt, uCover, uOct;
+        uniform float uSunAmt, uCover, uOct, uCirrus;
         uniform vec2 uCloudOff;
         varying vec3 vDir;
         float hash(vec2 p) {
@@ -181,10 +182,19 @@ export class Sky {
             cc += vec3(1.0, 0.9, 0.72) * uSunAmt * pow(max(dot(d, uSunDir), 0.0), 8.0) * (1.0 - thick) * 0.7;
             col = mix(col, cc, cloudA * 0.94);
           }
+          // high thin cirrus: long streaks stretched along the wind, only where the sky is not already overcast
+          if (uCirrus > 0.0 && d.y > 0.05) {
+            vec2 hp = d.xz / (d.y + 0.35) * vec2(0.6, 2.4) + uCloudOff * 0.6;
+            float ci = vnoise(hp) * 0.6 + vnoise(hp * 2.1 + 3.7) * 0.4;
+            float ca = smoothstep(0.5, 0.82, ci) * smoothstep(0.05, 0.3, d.y) * uCirrus * (1.0 - cloudA);
+            vec3 cirrusCol = mix(uCloudLit, vec3(1.0, 0.86, 0.74), uSunAmt * pow(max(dot(d, uSunDir), 0.0), 3.0));
+            col = mix(col, cirrusCol, ca * 0.55);
+          }
           // the sun: a hard bright disc with a tight halo, hidden behind thick cloud
           float sm = dot(d, uSunDir);
           float sunVis = uSunAmt * step(0.0, d.y) * (1.0 - cloudA * 0.9);
-          col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.99994, 0.999958, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.25 + pow(max(sm, 0.0), 14.0) * 0.1);
+          col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.99994, 0.999958, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.25 + pow(max(sm, 0.0), 14.0) * 0.1)
+            + vec3(1.0, 0.72, 0.45) * uSunAmt * (1.0 - cloudA * 0.6) * pow(max(sm, 0.0), 5.0) * 0.16;
           // layered fells fading into the blue haze: nearer layers darker and bluer, far ones paler
           if (uRidge > 0.0) {
             float az = atan(d.z, d.x);
@@ -197,7 +207,7 @@ export class Sky {
               float top = mix(0.075, 0.03, fi * 0.5) * (0.3 + 0.7 * fh * (0.6 + 0.4 * fh));
               float cover = 1.0 - smoothstep(top - 0.0025, top + 0.0015, d.y);
               // darker and less hazy for the nearer layers; mist pooled at each layer's foot
-              vec3 rc = mix(haze, uZenith * 0.75, 0.16 + 0.17 * fi);
+              vec3 rc = mix(haze, uZenith * 0.7, 0.24 + 0.2 * fi);
               rc = mix(rc, haze, 0.55 * (1.0 - smoothstep(0.0, top * 0.9 + 0.004, d.y)) * (1.0 - fi * 0.3));
               // snow slopes that face the sun catch its light near the crest
               rc = mix(rc, vec3(0.96, 0.9, 0.84), uSunAmt * lit0 * smoothstep(top * 0.45, top, d.y) * 0.45 * (1.0 - fi * 0.25));
@@ -419,6 +429,8 @@ export class Sky {
     // wisps only by day: at night a clear sky stays cloudless, so the stars and aurora drawn over the dome are not covered
     u.uCover.value = 0.92 * cl + 0.18 * (1 - cl) * Math.max(t, s);
     u.uOct.value = quality.tier === "low" ? 3 : 5;
+    // thin streaks by day and at dusk; a thick deck or a storm replaces them, and a night sky stays clear for the stars
+    u.uCirrus.value = Math.max(t, s) * (1 - cl) * (1 - bz) * 0.8;
   }
 
   private auroraVis(): number {

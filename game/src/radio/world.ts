@@ -182,7 +182,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
   for (const v of world?.features.venues ?? []) {
     const st = venueStyle(v.kind, v.name);
     if (st !== "apres" && st !== "pub" && st !== "karaoke" && st !== "club") continue;
-    const pal = paletteFor(st, v.name);
+    const pal = paletteFor(st, v.name, v.id);
     bars.push({ name: v.name, style: st, open: `${String(pal?.open[0] ?? 12).padStart(2, "0")}:00` });
   }
   const ago = (t: number) => Math.max(0, now - t);

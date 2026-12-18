@@ -284,7 +284,7 @@ export class RadioSystem {
     for (const v of world.features.venues) {
       const style = venueStyle(v.kind, v.name);
       if (!VENUE_RADIO[style]) continue;
-      const pal = paletteFor(style, v.name);
+      const pal = paletteFor(style, v.name, v.id);
       this.venues.push({ v, style, x: v.door[0], z: v.door[1], y: world.heightAt(v.door[0], v.door[1]) + 1.6, level: pal?.level ?? 0.35 });
     }
   }

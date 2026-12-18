@@ -8,6 +8,7 @@ const skip = ["game/src/place/", "game/worker/worker-configuration.d.ts"];
 const rules = [
   [/\b(?:lift|piste|road|way|node|relation)\d{5,}\b/, "feature id"],
   [/["'`]b\d{6,}["'`]/, "building id"],
+  [/["'`]r\d{6,}["'`]/, "road id"],
   [/["'`]v\d{1,3}["'`]/, "venue id"],
   [/(?<![\d.])-1450(?![\d.])/, "village core x"],
 ];

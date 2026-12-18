@@ -37,50 +37,12 @@ import { downGetUp } from "../sim/fall";
 import { jumpLevel } from "../sim/jumpCharge";
 import { peePose } from "./emotes";
 import { benchPose } from "./sit";
+import { BLEND_KEYS as NUM_KEYS, ROOT_KEYS } from "../npc/rig";
 import { kickSledPose, sledRidePose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import { isHotTubSeat } from "../world/seats";
 import type { GrabKind } from "../sim/tricks";
 
-const NUM_KEYS = [
-  "rootPitch",
-  "rootRoll",
-  "rootY",
-  "crouch",
-  "pelvisYaw",
-  "torsoPitch",
-  "torsoRoll",
-  "torsoYaw",
-  "headPitch",
-  "headYaw",
-  "hipL",
-  "hipR",
-  "legOutL",
-  "legOutR",
-  "kneeL",
-  "kneeR",
-  "footPitch",
-  "footL",
-  "footR",
-  "shL",
-  "shR",
-  "armOutL",
-  "armOutR",
-  "elbowL",
-  "elbowR",
-  "twistL",
-  "twistR",
-  "poleL",
-  "poleR",
-  "skiYawL",
-  "skiYawR",
-  "rootYaw",
-  "rootX",
-  "rootZ",
-  "xcSkiL",
-  "xcSkiR",
-] as const;
-const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
 const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1, roll: false, skiFall: false, nx: 0, ny: 1, nz: 0 };
 const _fq = new THREE.Quaternion();
 const _fq2 = new THREE.Quaternion();

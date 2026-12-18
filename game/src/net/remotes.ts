@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
 import type { World } from "../types";
-import { CharacterBatch, newPose, type HandPose, type Look, type Pose } from "../npc/rig";
+import { CharacterBatch, BLEND_KEYS as NUM_KEYS, ROOT_KEYS, newPose, type HandPose, type Look, type Pose } from "../npc/rig";
 import type { GateIn } from "../hands/timing";
 import {
   BOARD_SKID_EDGE,
@@ -157,45 +157,6 @@ interface Sample {
   interior: string;
 }
 
-const NUM_KEYS = [
-  "rootPitch",
-  "rootRoll",
-  "rootY",
-  "crouch",
-  "pelvisYaw",
-  "torsoPitch",
-  "torsoRoll",
-  "torsoYaw",
-  "headPitch",
-  "headYaw",
-  "hipL",
-  "hipR",
-  "legOutL",
-  "legOutR",
-  "kneeL",
-  "kneeR",
-  "footPitch",
-  "footL",
-  "footR",
-  "shL",
-  "shR",
-  "armOutL",
-  "armOutR",
-  "elbowL",
-  "elbowR",
-  "twistL",
-  "twistR",
-  "poleL",
-  "poleR",
-  "skiYawL",
-  "skiYawR",
-  "rootYaw",
-  "rootX",
-  "rootZ",
-  "xcSkiL",
-  "xcSkiR",
-] as const;
-const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
 const FIN: FallInput = {
   vx: 0,
   vz: 0,

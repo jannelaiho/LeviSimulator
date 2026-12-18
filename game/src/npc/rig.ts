@@ -53,11 +53,51 @@ const PER_CHAR = [
 export const HIP_H = 0.92;
 export const THIGH = 0.42;
 export const SHIN = 0.42;
-const UARM = 0.29;
-const FARM = 0.27;
-const SHOULDER_X = 0.2;
-const HIP_X = 0.1;
+export const UARM = 0.29;
+export const FARM = 0.27;
+export const SHOULDER_X = 0.2;
+export const HIP_X = 0.1;
 const NECK_Y = 0.6;
+
+export const BLEND_KEYS = [
+  "rootPitch",
+  "rootRoll",
+  "rootY",
+  "crouch",
+  "pelvisYaw",
+  "torsoPitch",
+  "torsoRoll",
+  "torsoYaw",
+  "headPitch",
+  "headYaw",
+  "hipL",
+  "hipR",
+  "legOutL",
+  "legOutR",
+  "kneeL",
+  "kneeR",
+  "footPitch",
+  "footL",
+  "footR",
+  "shL",
+  "shR",
+  "armOutL",
+  "armOutR",
+  "elbowL",
+  "elbowR",
+  "twistL",
+  "twistR",
+  "poleL",
+  "poleR",
+  "skiYawL",
+  "skiYawR",
+  "rootYaw",
+  "rootX",
+  "rootZ",
+  "xcSkiL",
+  "xcSkiR",
+] as const;
+export const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
 
 export interface Pose {
   rootPitch: number;
@@ -1658,7 +1698,7 @@ const Am = new THREE.Matrix4();
 const Bm = new THREE.Matrix4();
 const Ym = new THREE.Matrix4();
 
-function loc(
+export function loc(
   out: THREE.Matrix4,
   parent: THREE.Matrix4,
   tx: number,

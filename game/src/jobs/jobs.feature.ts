@@ -265,6 +265,7 @@ export default defineFeature("jobs", {
       }
       st.post.dispose();
       st.postMat.dispose();
+      st.boardGeo.dispose();
     });
   },
 });

@@ -136,12 +136,11 @@ function installPlaces(st: MapSt): void {
 }
 
 function installWaypoint(st: MapSt): void {
-  const wp: { x: number; z: number; label: string; icon: string } | null = null;
   st.big.onWaypoint = (p) => {
     st.wp = p ? { x: p.x, z: p.z, label: p.label, icon: "📍" } : null;
     st.events.guideTarget = st.wp;
   };
-  st.big.waypoint = () => (st.wp && st.events.guideTarget === st.wp ? wp : null);
+  st.big.waypoint = () => (st.wp && st.events.guideTarget === st.wp ? st.wp : null);
   st.ctx.onFrame("afterNpcs", (f) => {
     if (!st.wp) return;
     if (st.events.guideTarget !== st.wp) {

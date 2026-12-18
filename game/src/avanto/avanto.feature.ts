@@ -312,10 +312,10 @@ function installFrame(st: AvantoState): void {
     }
     if (out || Math.hypot(s.interior.x - st.dare.x, s.interior.z - st.dare.z) > STRAY) end(st, false);
   });
-  // after the camera is placed for the frame, so the rig overwrites the shiver again next frame
 }
 
 function installLate(st: AvantoState): void {
+  // after the camera is placed for the frame, so the rig overwrites the shiver again next frame
   st.ctx.onFrame("late", (f) => {
     if (!st.dare) {
       if (st.wobble > 0 && prefs.shake) st.ctx.camera.rotation.z += wobbleRoll(st.wobble, f.clock);
@@ -338,10 +338,10 @@ function installLate(st: AvantoState): void {
     },
     { after: ["conga"] },
   );
-  // a snap just after climbing out catches the steam cloud
 }
 
 function installMoments(st: AvantoState): PhoneMoments {
+  // a snap just after climbing out catches the steam cloud
   const momentsBefore = st.phone.momentsInFrame;
   st.phone.momentsInFrame = () => {
     const m = momentsBefore?.() ?? [];
@@ -351,27 +351,25 @@ function installMoments(st: AvantoState): PhoneMoments {
 }
 
 function installNet(st: AvantoState): void {
-  if (MINIGAME_SHARE_ENABLED) {
-    const prev = st.net.onQuest;
-    st.net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== AVANTO_QID) return prev?.(id, nick, op, qid, data);
-      if (id === st.net.selfId) return;
-      if (matches(st.party, data)) {
-        if (inRoom(st, id, st.party.room)) hear(st.party, st.net.selfId, id, op, data);
-        if (st.settle) settleNow(st);
-        return;
-      }
-      const room = st.ctx.state().interior?.id;
-      if (!room || !inRoom(st, id, room)) return;
-      if (op === "open" && data[0] === id && typeof data[2] === "number") {
-        if (matches(st.heard, data)) return;
-        const age = typeof data[3] === "number" ? Math.max(0, Math.min(JOIN_S, data[3] / 10)) : 0;
-        st.heard = newParty(id, data[1] as number, data[2], room, now() - age);
-        st.heard.friends.set(id, -1);
-        const who = nick || st.net.remotes.map.get(id)?.nick || "A friend";
-        st.joinLabel = `Join ${who} in the ice hole: last one in wins`;
-        st.interiors.chatBubble(id, who, "Into the ice hole! Who's in?", false);
-      } else if (matches(st.heard, data)) hear(st.heard, st.net.selfId, id, op, data);
-    };
-  }
+  const prev = st.net.onQuest;
+  st.net.onQuest = (id, nick, op, qid, data) => {
+    if (qid !== AVANTO_QID) return prev?.(id, nick, op, qid, data);
+    if (id === st.net.selfId) return;
+    if (matches(st.party, data)) {
+      if (inRoom(st, id, st.party.room)) hear(st.party, st.net.selfId, id, op, data);
+      if (st.settle) settleNow(st);
+      return;
+    }
+    const room = st.ctx.state().interior?.id;
+    if (!room || !inRoom(st, id, room)) return;
+    if (op === "open" && data[0] === id && typeof data[2] === "number") {
+      if (matches(st.heard, data)) return;
+      const age = typeof data[3] === "number" ? Math.max(0, Math.min(JOIN_S, data[3] / 10)) : 0;
+      st.heard = newParty(id, data[1] as number, data[2], room, now() - age);
+      st.heard.friends.set(id, -1);
+      const who = nick || st.net.remotes.map.get(id)?.nick || "A friend";
+      st.joinLabel = `Join ${who} in the ice hole: last one in wins`;
+      st.interiors.chatBubble(id, who, "Into the ice hole! Who's in?", false);
+    } else if (matches(st.heard, data)) hear(st.heard, st.net.selfId, id, op, data);
+  };
 }

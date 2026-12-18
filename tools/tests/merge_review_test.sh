@@ -40,7 +40,7 @@ case "$*" in
 Related to #8, fixes #9, still unresolved #10}" \
       '{state:"open",body:$body,base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"}}' ;;
   'api -X PUT repos/upstream/project/pulls/42/merge -f merge_method=squash -f sha='*' -f commit_title=null (#42) -f commit_message=')
-    if [ "${ALLOW_PUSH:-false}" = true ]; then : >"$PUSH_MARKER"; else echo 'unexpected merge' >&2; exit 1; fi ;;
+    if [ "${ALLOW_PUSH:-false}" = true ]; then : >"$PUSH_MARKER"; else echo 'gh: unexpected merge (HTTP 405)' >&2; exit 1; fi ;;
   'api repos/upstream/project/issues/7 --jq if .pull_request then "pr" else .state end') echo open ;;
   'api repos/upstream/project/issues/9 --jq if .pull_request then "pr" else .state end') echo closed ;;
   'api repos/upstream/project/issues/10 --jq if .pull_request then "pr" else .state end') echo open ;;

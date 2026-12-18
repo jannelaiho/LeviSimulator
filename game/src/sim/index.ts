@@ -36,7 +36,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
   for (const c of commands) applyCommand(s, c, w);
   const p = s.player;
   stepJumpCharge(s, input, dt);
-  const sub = p.mode === "lift" && p.fastForward ? 5 : 1;
+  const sub = p.mode === "lift" && p.fastForward && !s.liftStall ? 5 : 1;
   for (let i = 0; i < sub; i++) {
     const stunned = stepBrawl(s, w, dt);
     const swimming = stepIce(s, input, w, dt);

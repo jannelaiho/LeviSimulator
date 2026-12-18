@@ -1,11 +1,3 @@
-/**
- * Kittilä airport, where a new trip starts. The arrivals hall is a private interior room (InteriorSystem.addRoom)
- * whose door is the Levi spawn, so leaving it puts the player where every trip used to start. The 15 km road is a
- * black screen with one line on it. Your bag never comes out on belt 1; the lost-luggage desk takes the report.
- *
- * Hooks for later work: the save's `airport` field (model.ts) says what became of the bag and its reference, `rides`
- * takes another way into Levi (a helicopter), and `onLeave` runs when the player has left for Levi.
- */
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { spawnYaw } from "../boot/spawnFacing";
@@ -35,10 +27,6 @@ import {
 } from "./model";
 
 export interface Airport {
-  /**
-   * Called as every trip starts: a brand-new trip (`fresh`) starts in the arrivals hall, and so does a saved trip the
-   * player chose to fly in on from the title. False when the trip starts in Levi as before.
-   */
   arrive(s: SimState, fresh: boolean): boolean;
   /** the ways into Levi offered at the doors, in order; another feature may push one */
   rides: Ride[];

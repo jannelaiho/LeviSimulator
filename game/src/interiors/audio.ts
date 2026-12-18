@@ -1,12 +1,3 @@
-/**
- * Indoor music controls (jukebox, DJ, cabin stereo, the arena band) and a few indoor one-shots.
- *
- * (audio polish) This used to be a second, separate AudioContext with its own tiny sequencer, which ignored
- * the volume settings and the master limiter. It is now a thin facade over the game's audio engine
- * (src/audio): play(style) asks the procedural song generator (src/audio/songs.ts) for songs of that genre
- * instead of the venue's house playlist; in the arena during a gig, the band styles play the live band song
- * synced to interiors/band.ts. Same public API as before.
- */
 import { audio } from "../audio";
 
 export interface Style {

@@ -1,7 +1,3 @@
-/**
- * Rules of the injured skier (src/rescue/rescue.feature.ts draws and runs it): the fees, ranges and how a skier on a
- * sled's rope trails behind the player. Pure numbers, no three.js, so unit tests can run them.
- */
 export const PATROL_FEE = 25;
 export const TOW_FEE = 90;
 export const REACH_M = 3.4;

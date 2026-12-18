@@ -14,10 +14,6 @@ export function strideLen(speed: number, soft = 0): number {
   const s = Math.max(0.3, speed);
   return ((2 * s) / stepHz(s)) * (1 - 0.25 * Math.max(0, Math.min(1, soft)));
 }
-/**
- * Walk-cycle phase advance (radians) for moving `dist` metres at `speed` m/s. Driving the phase by
- * distance makes the stance foot stay planted (walkPose sweeps it back exactly one stride per cycle).
- */
 export function stridePhase(dist: number, speed: number, soft = 0): number {
   const d = Number.isFinite(dist) ? dist : 0;
   return (d * 2 * Math.PI) / strideLen(speed, soft);
@@ -54,11 +50,6 @@ const HEEL = 0.088,
   TOE = 0.212,
   SOLE = 0.108;
 const RK = { x: 0, y: 0 };
-/**
- * Foot rocker: ankle position (x ahead of the hip, y above its flat-foot height) of a planted foot whose flat
- * footprint has its ankle at xr, pitched by a (+ toes up, rolling on the heel; - heel up, rolling on the toe). The
- * pivot (heel / toe) stays put while xr sweeps back at body speed, so the contact point never skates.
- */
 function rocker(xr: number, a: number): void {
   if (a >= 0) {
     const c = Math.cos(a),
@@ -94,17 +85,6 @@ function solveLeg(x: number, y: number, h: number, out: { hip: number; knee: num
   legIK(x * LN.c - Y * LN.s, x * LN.s + Y * LN.c, out);
 }
 
-/**
- * Walk / jog / sprint cycle. phase in radians (one full stride = 2*PI; advance it with stridePhase so the feet
- * don't slide), speed in m/s. (gait rework) Planted feet roll heel -> flat -> toe on a rigid boot (rocker): the
- * heel or toe pivot is fixed in the world while the body passes over it, so the ankle sweeps back less than the
- * body travels and the legs can stay long (no crouch). Walking: heel strike on a nearly straight knee, the knee
- * folds to ~60° early in swing for toe clearance, the pelvis is highest at mid-stance and lowest in double support
- * (~4 cm, a smooth sine), the pelvis turns with the forward leg and the shoulders counter-rotate, arms swing
- * opposite the legs on a pendulum with soft elbows, weight shifts over the stance foot, head steady. Running:
- * midfoot landing, strong toe-off, heel kick-up and knee drive, ballistic flight, lean from the hips with speed,
- * ~90° pumping elbows. Every term is continuous in phase and speed (no pops walk -> jog -> run -> stop).
- */
 export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): Pose {
   resetPose(p);
   if (!Number.isFinite(phase)) phase = 0;
@@ -303,8 +283,6 @@ export interface Gait {
   z: number;
   yaw: number;
   ok: boolean;
-  /** jump: airborne blend 0..1, time since takeoff (-1 = grounded), vertical speed, takeoff speed, leading leg
-   *  (+1 right / -1 left), landing absorb amount and time since touchdown, anticipation crouch 0..1 */
   air: number;
   airT: number;
   vy: number;
@@ -332,11 +310,6 @@ export function gaitTrack(g: Gait, x: number, z: number, yaw: number, dt: number
   g.ok = Number.isFinite(x + z + yaw);
   gaitAdvance(g, dist, dy, dt, soft, maxSpeed);
 }
-/**
- * Advance by `dist` metres covered and `dYaw` turned in dt. The speed goes through a critically damped spring
- * (~0.25 s, sub-stepped: no frame-rate or network jitter, no overshoot, smooth starts and stops); its rate of change
- * is the acceleration. The turn rate and softness are low-passed (mouse jitter shouldn't rock the body).
- */
 export function gaitAdvance(g: Gait, dist: number, dYaw: number, dt: number, soft = 0, maxSpeed = 12): void {
   if (!(dt > 0)) return;
   if (!Number.isFinite(dist) || dist < 0) dist = 0;
@@ -372,10 +345,6 @@ export function locoPose(p: Pose, g: Gait, t: number, idleVariant: number, seed:
   return mixPose(p, LOCO, w);
 }
 
-/**
- * Jump state from the sim: grounded flag, vertical speed (m/s) and the standing-jump anticipation (wind 0..1,
- * from PlayerState.jumpWind). Call every frame (any mode that can jump), then jumpPose after the locomotion pose.
- */
 export function gaitAir(g: Gait, grounded: boolean, vy: number, dt: number, wind = 0): void {
   if (!(dt > 0)) return;
   if (!Number.isFinite(vy)) vy = 0;

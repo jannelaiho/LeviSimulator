@@ -1,11 +1,3 @@
-/**
- * Runtime bits of the per-concept nightclubs (src/sim/clubs.ts, interiors/clubs.ts):
- *  - strobeLevel(): the techno strobe pattern on the real music bar / beat (props + the "strobe" light agree)
- *  - the signature spots: dance-off ring, photo booth (Frostagram toast), the round bell, the ice luge,
- *    hugging the bass bin, bottle service past the velvet rope
- *  - the "last song" ritual at closing (03:00–03:30): a line, then the house lights come up
- * Wired from interiors/index.ts (interact + frame); everything here is client-side flavour on top of sim commands.
- */
 import * as THREE from "three";
 import { audio } from "../audio";
 import type { Command, SimState } from "../sim/types";
@@ -13,10 +5,6 @@ import { LAST_SONG, LAST_SONG_H, type ClubConcept } from "../sim/clubs";
 import type { InteriorLayout, Point } from "./layout";
 import type { BuiltInterior } from "./build";
 
-/**
- * 0..1 strobe on the music: sparse hits most of the time, every kick in the 4-bar build-up of each 16, and
- * full-on for the first bar after it (the drop).
- */
 export function strobeLevel(bar: number, beat: number): number {
   const b = ((bar % 16) + 16) % 16;
   if (b >= 12) return beat > 0.72 ? 1 : 0;

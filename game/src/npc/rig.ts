@@ -1,13 +1,3 @@
-/**
- * Procedural jointed human used for the player and every NPC.
- *
- * The body is ~18 parts (pelvis, puffy jacket, head, hats, two-segment arms and legs, gloves,
- * boots, plus props: skis, poles, snowboard, sledge, beer). Each part is ONE InstancedMesh shared by
- * every character in a CharacterBatch, so a whole crowd costs ~18 draw calls. A character is posed
- * by a small set of joint angles (Pose) and coloured per instance (Look).
- *
- * Local frame: character faces -z, +x is its right, origin at the feet.
- */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box as roundBox } from "../world/mesh";
@@ -121,11 +111,6 @@ export interface Pose {
   xcSkiL: number;
   xcSkiR: number;
 }
-/**
- * extra pose channels outside the Pose interface (so the Pose literals in other modules stay valid):
- * cig = cigarette in the left hand (0 none, 1 smouldering, ~2 mid-drag), cigPuff = 0..1 breathing smoke out.
- * newPose() / resetPose() set them to 0; src/npc/smoking.ts writes them.
- */
 export type SmokePose = Pose & { cig?: number; cigPuff?: number };
 export type HandPose = Pose & { held?: number; heldL?: boolean; heldTilt?: number };
 type AnimatedPose = SmokePose & HandPose;
@@ -1624,11 +1609,6 @@ void main() {`,
   return m;
 }
 
-/**
- * Soft contact shadow under each character: one instanced disc per batch (one extra draw call). The disc
- * is pulled ~10 cm toward the camera so it isn't swallowed by bumpy snow / slopes; opacity is packed into
- * the instance matrix's (unused) y scale.
- */
 let BLOB_GEO: THREE.BufferGeometry | null = null;
 function blobMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -1744,10 +1724,6 @@ export class CharacterBatch {
   private blobs: THREE.InstancedMesh;
   private nBlob = 0;
   drawn = 0;
-  /**
-   * optional: metres to sink a standing character into the snow at (x, y, z) (src/fx/snowDepth.ts).
-   * Seated characters (both thighs forward) are never sunk. null = off (interiors, venue windows).
-   */
   sinkAt: ((x: number, y: number, z: number) => number) | null = null;
 
   constructor(

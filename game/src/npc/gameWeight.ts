@@ -1,12 +1,3 @@
-/**
- * How much one animal weighs. Every hare, fox, bird, moose and bear gets its own weight when it spawns:
- * most are ordinary, about one in twenty-five is a trophy past the usual maximum, and the closer to the species
- * record the rarer. The weight also sets how big it looks, so a big one can be picked out before the shot.
- * Shown when the carcass is taken (src/player/hunting.ts), which is also where the leaderboards hear of it.
- *
- * Math.random on purpose (not the seeded NPC Rng): the roll must not repeat between sessions, and it must not
- * shift the seeded spawn sequence.
- */
 export interface WeightDef {
   lo: number;
   hi: number;

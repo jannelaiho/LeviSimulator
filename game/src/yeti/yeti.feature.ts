@@ -1,10 +1,3 @@
-/**
- * A rare Yeti wandering the forests and the high fell, off the pistes and roads. It is shy and curious: it comes
- * closer when you stand still, waves, then ambles away; walk at it or run and it bolts. Press E to take a photo while
- * it is in view, on foot, skis or at the wheel; the shot opens the Frostagram post sheet with a suggested caption. With YETI_SHARE_ENABLED everyone in the
- * room meets the same one (share.ts, yetishare.feature.ts); each player still takes their own photo. The behaviour is in
- * rules.ts, the look in model.ts.
- */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { notify } from "../ui/notif";
@@ -169,8 +162,6 @@ export class YetiGlue implements ShareHost {
     } catch {}
   }
 
-  /** The rumour reaches the player anywhere. The creature is put out in the forest or on the fell, off the pistes and roads
-   * and out of the village, and the map circle is drawn around it but off-centre, so the player has to go and look. */
   private startRumour(px: number, pz: number): boolean {
     for (let k = 0; k < 24; k++) {
       const a = Math.random() * Math.PI * 2;

@@ -1,7 +1,3 @@
-/**
- * The bar minigames' behaviour (bet picker, key/mouse capture, darts and arm wrestling); bargames.ts is the small
- * eager shell that loads this chunk and holds the E actions.
- */
 import { lookDelta } from "../ui/prefs";
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";

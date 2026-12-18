@@ -1,8 +1,3 @@
-/**
- * Roof stairs and wall ladders: placed at load from the map data (plan.ts), made solid (solids.ts) and drawn
- * (view.ts). The climbing itself is the sim's (src/sim/climb.ts: CK.stair ramps, the CK.ladder act); this adds
- * only a short prompt at a ladder's foot.
- */
 import { defineFeature } from "../features/context";
 import { wallsOf } from "../npc/walls";
 import type { SimState } from "../sim";

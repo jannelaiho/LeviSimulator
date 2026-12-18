@@ -1,7 +1,3 @@
-/**
- * The airport bus and the taxi for the ride film: a few boxes each (under 150 triangles, nothing textured).
- * Local space: forward is -z, up is +y, the wheels rest on y = 0.
- */
 import * as THREE from "three";
 import type { Kind } from "./route";
 

@@ -1,7 +1,3 @@
-/**
- * One Yeti for the whole room (share.ts): the rumour, the search circle and the creature are the same for every player
- * in it. Each player still takes their own photo.
- */
 import { defineFeature } from "../features/context";
 import { YETI_SHARE_ENABLED } from "../flags";
 import { YETI_QID, YetiShare } from "./share";

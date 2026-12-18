@@ -1,8 +1,3 @@
-/**
- * The Yeti's behaviour as plain numbers (no three.js), so a Node test can run it. It is shy and curious, never
- * dangerous: it wanders, comes closer when it notices you, stands and waves if you are calm, and leaves. Walk at it
- * or run and it bolts.
- */
 export type YetiState = "wander" | "curious" | "wave" | "leave" | "bolt";
 export type YetiEvent = "notice" | "wave" | "bolt" | "leave";
 

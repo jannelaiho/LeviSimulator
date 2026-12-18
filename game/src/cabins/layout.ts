@@ -1,8 +1,3 @@
-/**
- * The inside of a rented or owned cabin as plain layout data: one log room with a bed, a fireplace and a small
- * sauna behind it, and a fixed place for each decoration, drawn only when the player has it out. The same id
- * always lays out the same room, so a remote player in it stands where they do on their own screen.
- */
 import { exitDoor, FACE, hashStr, L, Rand, type InteriorLayout } from "../interiors/layout";
 import type { DecorId } from "./catalogue";
 

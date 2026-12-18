@@ -1,15 +1,3 @@
-/**
- * Reindeer crash physics: a ~120 kg rigid body (torso box + neck / head, legs as knee contacts) that
- * tumbles over the terrain and over the car that hit it. Used by src/npc/reindeer.ts.
- *
- *  - impulse(): the bumper strike. A proper rigid-body impulse at bumper height with both masses
- *    (car mass finite), so a low strike sweeps the legs and the body rotates back onto the bonnet.
- *  - step(): 240 Hz sub-steps; gravity, contact impulses (restitution + Coulomb friction) against the
- *    snow and against the moving car (a kinematic profile: bumper face, bonnet, windscreen, roof), a
- *    little air drag. Impulses the car takes from the deer are summed in carJx / carJz (the caller
- *    turns them into the car's velocity change).
- * The body owns its position (centre of mass) and orientation; the renderer poses the deer model on it.
- */
 import * as THREE from "three";
 
 export interface CarProxy {

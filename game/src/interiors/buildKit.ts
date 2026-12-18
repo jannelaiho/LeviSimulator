@@ -1,5 +1,3 @@
-// Materials, colour and placement helpers shared by build.ts and the venue prop files, kept apart so they need
-// not import build.ts. build.ts re-exports them.
 import * as THREE from "three";
 import type { GeoBag, MatClass } from "./geo";
 import type { Rand, InteriorLayout, Prop } from "./layout";

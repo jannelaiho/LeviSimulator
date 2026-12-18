@@ -1,8 +1,3 @@
-/**
- * People riding the lifts. The world module animates the carriers (chairs, T-bars, platters) as
- * InstancedMeshes; we read their instance matrices each frame and seat riders on the ones going up.
- * If the carriers can't be found (world internals changed), riders are simply not drawn.
- */
 import { npcLiftClosedAt } from "../weather/runtime";
 import * as THREE from "three";
 import type { World } from "../types";

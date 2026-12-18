@@ -1,16 +1,3 @@
-/**
- * Car crashes — render side (grounded look, no comic text): crunch / glass / airbag sounds, sparks, glass and
- * plastic debris that lands and stays in the snow, snow spray, subtle camera shake, visible damage on the
- * models (crumpled nose / tail, hanging or lost bumpers, buckled bonnet, cracked windscreen, airbag),
- * rollovers (body roll / pitch about its middle), two-way collisions with NPC traffic (the other car slides,
- * stops with hazards, the driver gets out and has words with you, then drives on or gets towed), collisions
- * with other players' cars (each client bounces its own car), and remote players' car damage (wire flags).
- *
- * The sim side (dents, rollovers, tow, push) is src/sim/carCrash.ts.
- *
- * Wiring: created and updated by src/drive/impacts.ts (Impacts), net via Impacts.connectNet;
- *         src/drive/index.ts calls applyDamageLook() per own vehicle model and reads DriveSystem.shake.
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";

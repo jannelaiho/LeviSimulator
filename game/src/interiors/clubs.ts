@@ -1,17 +1,3 @@
-/**
- * One floor plan per nightclub concept (src/sim/clubs.ts). Each club gets its own room shape,
- * dance floor, bar, DJ / stage, booths, toilets with a queue, a coat check counter (narikka: one "coat"
- * point + a "coatRack" prop within 4 m, used by src/player/coatCheck.ts) and one signature spot.
- *
- *  - disco  (Hullu Porsas)  20 x 15 m: lit tile floor in the middle under a mirror ball, karaoke stage + DJ on the
- *           north wall, long bar on the east wall, round retro booths on the west wall, photo booth, dance-off ring.
- *  - techno (Taiga)         22 x 17 x 6.5 m warehouse: birch-trunk pillars, DJ on a scaffold against an LED wall,
- *           bass stacks, strobes + haze, concrete bar on the west wall, raised VIP gallery (bottle service) on the east.
- *  - lodge  (Hissi)         16 x 12.5 m log cabin: gondola-cabin DJ booth, fireplace, chairlift-chair seats, a long
- *           table to dance on, a bar with the round bell, and an ice bar annex with an ice luge.
- *
- * Same local frame as layout.ts: street door on the south wall (+z), spawn just inside facing north.
- */
 import { exitDoor, FACE, L, STOOL_Y } from "./layoutKit";
 import type { InteriorLayout, LayoutInput, Rand, Spot } from "./layout";
 import type { ClubConcept } from "../sim/clubs";

@@ -1,9 +1,3 @@
-/**
- * Village life: pedestrians walking the street edges, going in and out of venue doors, groups
- * chatting outside bars and clubs, club queues and bouncers at night, outdoor bar staff, snow
- * shovellers, kids with sledges, skiers carrying skis, a guided tourist group with a flag, and late
- * at night: drunks making snow angels, hugging lamp posts, and a conga line between the bars.
- */
 import { wxCrowd } from "../weather/runtime";
 import * as THREE from "three";
 import type { RoadKind, VenueData, World } from "../types";
@@ -1552,11 +1546,6 @@ export class Pedestrians {
     return p.st?.phase === 2 && isHotTubSeat(p.st.seat) ? bareLook(p.look) : p.look;
   }
 
-  /**
-   * Crowd personal space: walkers near the player (where it shows) never stand inside each other.
-   * Overlapping pairs are eased apart (a fraction of the overlap per frame, split evenly, never into a
-   * wall); bodies in a fight are moved by src/npc/fight.ts instead. Spatial hash, O(n).
-   */
   private separate(c: Ctx): void {
     const dt = c.dt;
     if (dt <= 0) return;

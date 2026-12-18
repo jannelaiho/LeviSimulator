@@ -1,8 +1,3 @@
-/**
- * The airport hall's own props, drawn by the interior room builder (it is a lazy chunk, so none of this is in the
- * first download). Static parts go into the room's merged geometry; the bags on belt 1 are ONE instanced mesh that
- * an animator moves round the oval, and the arrivals board is one canvas plane. Low graphics: fewer bags.
- */
 import * as THREE from "three";
 import type { Prop } from "../interiors/layout";
 import { plane, wpos, type Ctx } from "../interiors/buildKit";

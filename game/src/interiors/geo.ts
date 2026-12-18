@@ -1,7 +1,3 @@
-/**
- * Geometry bag: collects coloured primitives (boxes, cylinders, spheres) under a transform stack and
- * merges them into one mesh per material class. An entire interior is ~4 draw calls of static geometry.
- */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 

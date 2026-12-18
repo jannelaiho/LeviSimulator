@@ -1,7 +1,3 @@
-/**
- * The road the airport bus or taxi drives in the film: the last stretch of the coach's drive into the village
- * (events/busRoute.ts) as a polyline sampled by distance, plus the two cameras that watch it. Pure maths.
- */
 import type { Pt } from "../types";
 
 export interface Spot {
@@ -21,8 +17,7 @@ export class Track {
 
   at(s: number, out: { x: number; z: number; yaw: number }): void {
     const d = Math.min(this.total, Math.max(0, s));
-    // the yaw follows a chord across `d`, not the piece under it: a road drawn as short straight pieces would
-    // otherwise turn the vehicle, and the camera that chases it, in a jolt at every corner
+    // yaw follows a chord across `d`, not the piece under it, or short road pieces jolt the camera at every corner
     this.point(Math.max(0, d - HEAD_CHORD_M), out);
     const ax = out.x;
     const az = out.z;
@@ -53,10 +48,6 @@ export class Track {
 
 const HEAD_CHORD_M = 2;
 
-/**
- * `pts` resampled every metre and averaged over `radius` metres either way, so its corners become curves; the two
- * ends stay where they are. Map roads join at sharp corners that a car on film cannot turn on the spot.
- */
 export function rounded(pts: readonly Pt[], radius: number): Pt[] {
   if (pts.length < 3) return pts.slice();
   const even = new Track(pts);

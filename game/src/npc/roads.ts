@@ -118,10 +118,6 @@ export class RoadNet {
     out[3] = dz / l;
   }
 
-  /**
-   * Move the cursor by dist metres; at junctions pick a random continuation.
-   * weight(kind) biases the choice (0 = never take that road kind). Returns false on a dead end (it turned around).
-   */
   advance(c: Cursor, dist: number, rng: Rng, weight?: (k: RoadKind) => number): boolean {
     let ok = true;
     let guard = 0;

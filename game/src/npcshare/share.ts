@@ -1,29 +1,3 @@
-/**
- * Village NPCs shared between players. Every client runs its own crowd; the player an NPC is involved with owns it
- * and sends its pose a few times a second ("l"), and the other players draw a copy ("L"):
- *
- * - people in a fight within FIGHT_R of me (I hit them, they fight me, they flee from me, they are down), drawn on
- *   the other screens as remote players with no nameplate, so the fight moves and the fall play as a player's do;
- * - police officers on foot who are after me or holding me (my cuffed pose is already in my own state);
- * - moose within MOOSE_R. Animals have one keeper per area: the lowest player id among the sharers within CEDE_R.
- *   A player who cedes an area spawns no moose there and lets its idle ones go out of sight; a moose that is
- *   agitated, charging or kicking is always sent by the player it is busy with.
- *
- * With a server that takes the larger messages (FX_CROWD), also:
- *
- * - forest animals (FX_ANIMALS): the ambient animals around a keeper are shown on the screens of the players near it,
- *   the same way (src/npc/forestLife.ts mirror). A sender's marker entry in its own message says it sends animals;
- *   only a sender heard sending in the last ANIMAL_SENDER_S keeps an animal area.
- *
- * - my police vans, and every officer out of them;
- * - the village crowd: within CROWD_R of a keeper (the same keeper as the moose) only the keeper's walkers are
- *   shown. The others spawn none there and let theirs go out of sight, and draw the keeper's as copies. A copy the
- *   keeper stops sending (it walked off, the keeper went inside) becomes the receiver's own walker where it
- *   stands. A copy I hit or run over becomes mine at once: I tell the keeper ("take"), who drops theirs, and I send
- *   the fight like any other.
- *
- * The relay keeps no history, and a copy whose stream stops is kept until it is out of sight.
- */
 import * as THREE from "three";
 import type { Body } from "../npc/common";
 import type { NpcSystem } from "../npc";
@@ -62,11 +36,6 @@ const SEND_S = 0.2;
 const BEAT_S = 4;
 /** a sharer not heard from for this long no longer keeps any area */
 const HEARD_MS = 12_000;
-/**
- * metres: fights I send, officers I send, moose I send, the area around a lower-id sharer that I cede to them.
- * CEDE_R is well inside MOOSE_R, so a moose another player gives up for me is one I send (MOOSE_R stays under the
- * room's NPC_RANGE_CM).
- */
 const FIGHT_R = 30;
 const POLICE_R = 60;
 const MOOSE_R = 140;
@@ -107,16 +76,8 @@ const GONE_S = 30;
 /** seconds a van copy may stay in view without news; seconds I ignore an owner's walker after taking it */
 const VAN_VIEW_S = 300;
 const TAKEN_S = 3;
-/**
- * seconds a walker I took over is sent as a person (its copy may appear in view, where the owner's just went), and
- * how long the owner keeps theirs after handing it over, until my copy of it is on their screen
- */
 const FRESH_S = 2;
 const HAND_S = 0.8;
-/**
- * metres: walking up to a copy of another player's walker, facing it, makes it mine (to talk to, invite, bump into).
- * It covers the talk reach (src/npc nearestTalkable: 2.6 m plus the body, facing 0.2), so a talk never lands on a copy.
- */
 const MEET_R = 3.4;
 const MEET_FACING = 0.1;
 /** seconds a walker I handed over, or took, cannot be walked up to and taken (two players beside it would trade it) */
@@ -520,8 +481,6 @@ export class NpcShare {
       msg.push(e);
       if (p.kind === NPC_KIND.walker) this.stats.walkers++;
     }
-    // one that drops out of the message may be new to a receiver when it comes back: send its look again then
-    // (a walker sent every other message keeps its look: its copy lives through the gap)
     for (const o of this.owned.values()) if (!o.seen && (o.kind !== NPC_KIND.walker || o.t > CROWD_S * 2)) o.lookT = Infinity;
     if (n + took === 0 && this.beatT < BEAT_S) return;
     this.beatT = 0;
@@ -731,8 +690,6 @@ export class NpcShare {
     if (owner === this.d.net.selfId) {
       for (const [b, o] of this.owned) {
         if (o.slot !== slot || (o.kind !== NPC_KIND.walker && o.held < 0)) continue;
-        // mine is in a fight with me or following me: that one stays mine (the taker's copy is a rare double);
-        // and only the walker where the taker has it, so nobody can make my crowd vanish by naming slots
         if (b.fight || (b as Ped).soc || Math.hypot(b.x - e[2] / 100, b.z - e[4] / 100) > TAKE_R) return;
         this.owned.delete(b);
         this.handing.set(b, this.time);

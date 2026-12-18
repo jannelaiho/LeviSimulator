@@ -1,20 +1,3 @@
-/**
- * Crashing into people and things (slapstick: nobody dies).
- *
- *  - Driving into pedestrians / skiers / reindeer launches them (src/npc/fight.ts "air"), they land, see
- *    stars, then get up angry or flee; bystanders panic and shout for the poliisi (drive heat).
- *  - Driving into street furniture knocks it over (src/world/propPhysics.ts); trees and lift towers are solid.
- *  - Driving into other players (multiplayer) sends a HIT_CAR; skiing into them sends HIT_SKI.
- *  - NPC traffic flattens the walking / skiing player.
- *  - Skiing fast into people, props, trees or lift towers is a crash (both go down); catching an edge /
- *    deep off-piste snow can faceplant you (drunk: much more). src/player/yardSale.ts scatters the gear.
- *
- * Consequences (heat, fun, dignity, toasts) are in src/sim/impacts.ts.
- *
- * main.ts:  const impacts = new Impacts({ scene, world, simWorld, npcs, drive, avatar });
- *           impacts.connectNet(net);
- *           frame: impacts.update(state, dt, paused)   (after drive.update)
- */
 import { climbBusy } from "../sim/climb";
 import * as THREE from "three";
 import type { World } from "../types";
@@ -686,10 +669,6 @@ export class Impacts {
     hitDeer(s, kmh, outcome);
   }
 
-  /**
-   * Other players' cars hitting reindeer: our deer are local NPCs, so each client runs the strike itself
-   * (no protocol); the remote car is a kinematic proxy here.
-   */
   private remoteDeer(): void {
     const net = this.net;
     if (!net) return;

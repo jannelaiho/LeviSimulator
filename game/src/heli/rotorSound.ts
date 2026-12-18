@@ -1,8 +1,3 @@
-/**
- * The helicopter's rotor and turbine, procedural like the rest of the game's audio: low noise chopped at the blade
- * rate, a thin hiss of air, and a turbine whine. One voice per helicopter heard; the pilot's own and the ride
- * cutscene's play flat, other players' helicopters are positional so they swell and pan as they pass.
- */
 import { audio } from "../audio";
 import { setPos, type Engine } from "../audio/engine";
 import { rotorLevels, type RotorLevels } from "./rotorLevels";

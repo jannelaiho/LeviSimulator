@@ -101,10 +101,6 @@ export class DriveHud {
     if (this.ringLabel.textContent !== label) this.ringLabel.textContent = label;
   }
 
-  /**
-   * Snowy-windscreen view. hood: first-person overlay (snow with a wiper-cleared arc, frost on the inside);
-   * otherwise a white vignette. loss/screen/frost 0..1.
-   */
   private wiperPhase = 0;
   private lastT = 0;
   setVisibility(active: boolean, hood: boolean, screen: number, frost: number, time: number, turbo = 0): void {

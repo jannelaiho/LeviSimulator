@@ -1,13 +1,3 @@
-/**
- * Where roof stairs and wall ladders go: plain placement from the map data, the drawn roofs and a few probes of
- * what already stands there. The pick is a hash of the building id, so every player gets the same ones.
- * No three.js and no DOM (tests/roofstairs-unit.mjs runs it on the real world); it builds nothing itself.
- *
- * Frame of a placement: (ox, oz) on the wall line, u along the wall, n its outward normal; s is metres along u,
- * d metres out along n. A stair tower stands d ∈ [gap, gap + 2·lane] out from the wall, s ∈ [0, 2·land + run]:
- * a landing at each end, flights back and forth between them in two lanes (outer lane A first, from the ground at
- * the s = 0 end), the last landing at the eaves with a short bridge onto the roof.
- */
 import { buildingClimb } from "../sim/climbShape";
 import type { BuildingData, BuildingKind, VenueData } from "../types";
 

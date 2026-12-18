@@ -1,14 +1,3 @@
-/**
- * What players tell each other about the bar games and karaoke, over the quest relay (old clients ignore unknown
- * quest ids, so no new message tag). Plain functions, no three.js, so a unit test can run them. Everything is
- * about the room the sender is in: a receiver shows it only when it stands in the same interior.
- *
- * Questid "bargame":
- *   mark  [0, uMm, vMm]       a dart landed on the board (board metres * 1000, origin at the bull, as the thrower sees it)
- *   leave [0]                 the thrower took the darts off the board
- *   done  [game, a, b]        a game ended. darts (0): a = 0 lost, 1 won, 2 practice; b = turns taken, or points in practice.
- *                             arm wrestling (1): a = 0 lost, 1 won; b = seconds wrestled. karaoke (2): a = score 0..1000.
- */
 export { BARGAME_QID } from "../net/protocol";
 
 export const GAME_DARTS = 0;

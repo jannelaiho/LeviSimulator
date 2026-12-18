@@ -1,12 +1,3 @@
-/**
- * Riding along in a helicopter another player flies. E beside it while it stands on its skids takes a free seat
- * (seats.ts); the passenger is pinned to the seat every tick, hidden inside the cabin, with the pilot's chase
- * camera, and E gets out once it has landed again. When the pilot climbs out or drops off the room the passenger
- * is put down on the ground. Others see the passenger through a WireState.vcol code (wire.ts PAX_TAG) and draw them
- * in their seat of the pilot's helicopter, posed after the pilot so they never trail behind it.
- *
- * Debug: window.__levi.heliRide.
- */
 import { defineFeature } from "../features/context";
 import { remoteAboard } from "../net/remotes";
 import { PRIORITY, registerAction } from "../player/actions";

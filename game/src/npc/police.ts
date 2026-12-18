@@ -1,14 +1,3 @@
-/**
- * The poliisi on the ground (render side of the wanted system, src/sim/wanted.ts): up to two vans with
- * blue lights drive to you (or to where you were last seen), two officers per van jump out and chase
- * you on foot shouting Finnish, slip on the ice, search around your last known position, wait outside
- * the door you hid behind (★★★), then walk back to the van and drive off.
- *
- * Purely visual + a few callbacks: onSeen (they can see the player), onCaught (tackled / grabbed),
- * onAssault (somebody flattened an officer). Orders come from the sim each frame (setOrders).
- * Vans are drawn through Vehicles (the first one as Vehicles.police, so the siren audio and beacons
- * follow it; the second as an extra).
- */
 import * as THREE from "three";
 import type { World } from "../types";
 import { crashPose, idlePose, walkPose, stridePhase } from "./anim";
@@ -275,10 +264,6 @@ export class PoliceForce {
   get vanCount(): number {
     return this.vans.length;
   }
-  /**
-   * For src/npcshare: each van with its state (0 arriving, 1 parked, 2 leaving), and each officer out of it with
-   * their look and whether they are after the player or holding them.
-   */
   shared(van: (v: Body, state: number) => void, officer: (b: Body, look: Look, busy: boolean) => void): void {
     for (const v of this.vans) {
       van(v.v, v.state === "arrive" ? 0 : v.state === "parked" ? 1 : 2);
@@ -727,11 +712,6 @@ export class PoliceForce {
     void c;
   }
 
-  /**
-   * Can any van / officer see the player: view range (orders.seeR: night, blizzard, car lights, open
-   * piste), view cone (officers look where they're going; up close they notice anyway) and buildings in between.
-   * A player at the wheel can be seen too (they then radio it in: the drive pursuit takes over).
-   */
   private canSee(c: Ctx): boolean {
     if (c.pmode === "inside" || c.pmode === "lift") return false;
     const range = this.orders.seeR ?? SEE_R;
@@ -1029,8 +1009,6 @@ export class PoliceForce {
             }
             break;
           }
-          // grab: stay in touch range for a moment, or the player is lying in the snow. Only with a clear
-          // line to the player (never through a wall) and never mid-"shortcut"; the arrest itself waits
           if (canGrab && dp < GRAB_R) of.touchT += dt;
           else of.touchT = Math.max(0, of.touchT - dt * 0.5);
           if (
@@ -1152,8 +1130,7 @@ export class PoliceForce {
       of.bestD = dTarget;
       of.stuckT = 0;
     } else if (step > 0) of.stuckT = (of.stuckT ?? 0) + dt;
-    // (never right next to the player: no officer pops out of a wall to grab you)
-    // ...and never in view either: an officer walking through a wall on screen was the visible bug
+    // never in view: an officer walking through a wall on screen was a visible bug
     if ((of.stuckT ?? 0) > 5 && dp > 20 && unseen(c, of.x, of.y, of.z)) {
       of.ghostT = 1.2;
       of.stuckT = 0;

@@ -1,7 +1,3 @@
-/**
- * The "l" / "L" entries (src/net/protocol.ts validNpcEntries): an NPC's look to ints and back, and the flags that
- * draw a fighting villager with the remote-player poses (src/combat/remotePose.ts).
- */
 import * as THREE from "three";
 import { MOVES, MOVE_BY_CODE, STANCE, moveBits, type MoveId } from "../combat/moves";
 import type { FightState } from "../npc/common";

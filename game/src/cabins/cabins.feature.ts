@@ -1,10 +1,3 @@
-/**
- * Player cabins: a few log cabins near the village have a for-rent sign by the door. E there rents one for a few
- * nights or buys it, and with a key E goes in. Inside are a bed, a sauna, and a catalogue on the coffee table that
- * sells decorations, which appear in the room at once. The rules and prices are in catalogue.ts, the room in
- * layout.ts. Each key holder has a room of their own in the cabin, and the players they invite (an
- * ordinary social invitation, act "cabin") may go in and see the host's decorations; see guests.ts.
- */
 import * as THREE from "three";
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
@@ -112,10 +105,6 @@ class CabinSign {
 /** metres a drawn door may sit from the building's outline and still be that building's */
 const DOOR_ON_WALL_M = 1.2;
 
-/**
- * The E spot in front of the door the town drew on this building (src/world/town.ts picks the wall facing the road),
- * so the player goes in where the porch is. Null when no drawn door is on its outline.
- */
 function drawnDoor(
   pts: [number, number][],
   doors: readonly { x: number; z: number; nx: number; nz: number }[],
@@ -211,8 +200,7 @@ function roomAccess(ctx: AppContext, guests: Guests, placed: Placed[]) {
   interiors.roomResolver = (id) => {
     const cabin = cabinOfRoom(id);
     if (!cabin) return null;
-    // only rooms this player can be in: other players' rooms seen on the wire stay unbuilt, however many ids
-    // a client makes up
+    // only rooms this player can be in: other players' rooms seen on the wire stay unbuilt
     const s = ctx.state();
     const tok = cabinOf(s).room;
     const mine = tok !== undefined && id.length === cabin.length + 1 + tok.length && id.endsWith(tok);

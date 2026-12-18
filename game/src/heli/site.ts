@@ -1,8 +1,3 @@
-/**
- * Where the village helipad goes: the nearest level, open ground to the village square. A pure search over probes
- * the world supplies, so the same world gives the same answer on every device and a test can run it.
- */
-
 export interface Probes {
   clear(x: number, z: number, r: number): boolean;
   heightAt(x: number, z: number): number;

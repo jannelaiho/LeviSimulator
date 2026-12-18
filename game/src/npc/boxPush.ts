@@ -1,8 +1,3 @@
-/**
- * Pushes the point out of an oriented box (footprint [half width, front, back] from the box's centre) and takes its
- * speed into the box away; `v` > 0.2 also slides it sideways off the nose. A point farther than `reach` is skipped
- * without work.
- */
 export function boxPush(
   p: { x: number; z: number; vx?: number; vz?: number },
   x: number,

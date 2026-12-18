@@ -1,7 +1,3 @@
-/**
- * The night's UFO: a pure function of the game day, so every client agrees on whether one is out, when and roughly
- * where, without any network traffic. Times are absolute game minutes (Day 1 00:00 = 0); a game minute is a real second, so a sighting lasts 2.5 to 4.5 real minutes.
- */
 import { hash01 } from "../npc/rng";
 
 export interface Sighting {
@@ -60,8 +56,6 @@ export const PHOTO_RANGE = 1500;
 /** cos of the largest angle off screen centre that counts as having it in frame (about 30 degrees) */
 export const PHOTO_VIEW = 0.86;
 
-/** Whether a craft `ground` (the craft must also be inside 80% of the fog distance, or it is not actually visible)
- *  metres away, `facing` (cosine) off the view direction, is clearly enough in sight to photograph. */
 export function canFrame(ground: number, facing: number, fogFar = Infinity): boolean {
   return ground <= Math.min(PHOTO_RANGE, fogFar * 0.8) && facing > PHOTO_VIEW;
 }

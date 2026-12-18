@@ -1,7 +1,3 @@
-/**
- * Reindeer (poro): small herds grazing near roads and the forest edge. Now and then one wanders onto
- * a road near the player and just stands there, blocking traffic, as reindeer do.
- */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../types";
@@ -667,10 +663,6 @@ export class Reindeer {
     return res;
   }
 
-  /**
-   * Shot dead (src/player/hunting.ts via src/npc/index.ts deerKill): knocked off its feet if it is still up,
-   * then it never gets up again. (fx, fz) = the shot's direction. False if b isn't one of ours / already dead.
-   */
   kill(b: object, fx: number, fz: number, time = 0): boolean {
     const d = b as Deer;
     if (!this.deer.includes(d) || !d.active || d.dead) return false;

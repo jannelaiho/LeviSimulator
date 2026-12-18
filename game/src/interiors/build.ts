@@ -1,8 +1,3 @@
-/**
- * Builds the three.js scene for an InteriorLayout: room shells (floors, walls with door / hatch
- * openings, log grooves, ceilings, beams), all props merged into a few meshes, a handful of textured
- * planes (signs, TV, windows, menu board) and small animated objects (fire, LED floor, club beams).
- */
 import * as THREE from "three";
 import { GeoBag, LedWall, menuTexture, signTexture, SkiTv, viewTexture } from "./geo";
 import { Rand, type InteriorLayout, type Prop, type Room } from "./layout";

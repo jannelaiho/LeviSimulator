@@ -1,29 +1,3 @@
-/**
- * Board the buses: the village ski bus line and the tour coach from Kittilä airport.
- *
- * Ski bus ("Skibussi 1", src/bus/route.ts): three coaches run the line a third of a cycle apart (the
- * cycle is about 23 minutes, so one comes every 8 or so). Where each one is comes
- * from the timetable and the clock: online the server clock (RemotePlayers.serverNow), offline Date.now(), so
- * every client has them at the same place at the same moment. They are scripted traffic vehicles
- * (Vehicles.props, like the tour coach): drawn with the traffic bus model, solid, climbable (src/player/climb.ts),
- * traffic queues behind them. They brake for people / cars in their lane; a coach held up falls behind the
- * timetable and makes the time up (up to 25 % faster, never through a stop: a late coach still stands 6 s).
- * At every stop it stands DWELL s with hazard lights on. Shelter waiters (src/npc/sitters.ts) see it via
- * Vehicles.busNear: a coach flagged `willStop` only counts once it stands, so they board instead of shouting.
- *
- * Passenger (local player): stand or sit by the stop while a coach stands there -> E "Get on" (free with a lift
- * pass, else €4) -> pinned to a seat inside (mode "walk", seated pose lifted onto the coach floor), the camera
- * lifted above the roof. Stops are announced by the driver (subtitle). E "Get off at the next stop" (again: never
- * mind); at a stop E "Get off here". Drunk passengers may sleep through their stop. Anything that takes the player
- * (police, a punch, a blackout, a teleport) ends the ride beside the coach.
- *
- * Tour coach (src/events/bus.ts): while it stands at the kerb with the door open, E "Step aboard the tour coach":
- * the driver has a line, you ride along out of the village and get put off at the roadside ("Wrong day").
- *
- * Multiplayer: no messages; the coaches are the timetable's. A passenger sends JOIN_TAG kind bus/coach in vcol
- * (src/bus/wire.ts): other clients draw them seated at coach-floor height where their position says (src/events/
- * joinView.ts), i.e. inside the coach their own copy of the timetable has at the same spot.
- */
 import * as THREE from "three";
 import type { SimInput, SimState } from "../sim";
 import type { World } from "../types";
@@ -318,8 +292,7 @@ export class BusLine {
     this.build();
     const L = this.route;
     if (!L) return;
-    // The coaches use the shared clock rather than capped frame time: a slow frame or stalled tab must not leave
-    // them behind the timetable used by other clients. Paused (dt 0), the missed time is made up on resume.
+    // the shared clock, not capped frame time: a stalled tab must not fall behind the timetable other clients use
     const now = this.clock();
     let el = 0,
       jump = false;
@@ -416,11 +389,6 @@ export class BusLine {
     }
   }
 
-  /**
-   * A gap in the updates: the coach goes straight to where the timetable has it, as on every other client, and
-   * carries its rider there. It never jumps through a player standing in its lane (us, or another player on foot or
-   * in a car): it stops short of the first one and then drives on as a held-up coach would.
-   */
   private skip(c: Coach, target: number, v: number, s: SimState): void {
     const from = c.s;
     c.skipped = -1;

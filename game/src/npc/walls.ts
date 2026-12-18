@@ -1,13 +1,3 @@
-/**
- * Cheap NPC collision for crowds. Buildings use a fine 4 m hash; the shared world collision pass handles smaller
- * solids such as props. Neither allocates per move: results go to module-level scratch values.
- *
- *  - pushOut(x, z, r): move a circle out of every footprint it overlaps (OUT.x / OUT.z, OUT.nx / OUT.nz = last wall normal)
- *  - blocked(x, z, r): spawn / placement validity test (popin & co. can call spotFree() before placing someone)
- *  - slideSolidMove(): move a body by (mx, mz), slide along walls and props, and when it walks head-on into one, follow
- *    the obstacle
- *    (tangent, side chosen towards the goal) for a moment instead of grinding: chasers / fleers round corners.
- */
 import type { World } from "../types";
 import * as THREE from "three";
 
@@ -123,10 +113,6 @@ export class Walls {
     return -1;
   }
 
-  /**
-   * blocked() for any radius: blocked() only looks in the cell of (x, z), where a building is filed only if it is
-   * within MAXR, so a wider circle can miss a wall in the next cell. This looks in every cell the circle covers.
-   */
   blockedWide(x: number, z: number, r: number): number {
     if (WALLS_DEBUG.off) return -1;
     for (let ix = Math.floor((x - r) / CELL); ix <= Math.floor((x + r) / CELL); ix++)

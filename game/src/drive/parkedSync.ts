@@ -1,21 +1,3 @@
-/**
- * Parked cars knocked about, shared between the players in a room.
- *
- * Parked cars are static world props (src/world/props.ts, same ids on every client) until a moving car gets
- * close; then the sim wakes them into real vehicles (VehicleState.propId) that can be shoved, spun, dented and
- * flipped (sim/vehicle.ts, sim/carCrash.ts). Only the client whose sim did the shoving moves the car, so:
- *
- *  - sender: any change of a woken, never-entered prop car's pose / damage that our own sim produced is sent as
- *    ["k", ...WireParked] (on change, <= 10/s per car, plus the final resting pose);
- *  - receiver: the car is woken if needed and eased to the received pose (no local physics while following);
- *    if our own sim knocks it meanwhile (it goes loose), we take over and become the sender;
- *  - the room remembers resting poses, so late joiners get them in Welcome.parked (net calls onParked with id 0).
- *  - (carfix) a prop car we get into is sent once with PK.taken (receivers drop / hide their parked copy, see
- *    DriveSystem.netTaken) and, once we have left it and it has stopped, once more without it at the spot we left it
- *    (receivers wake it there). The room keeps the last one, so late joiners see it too.
- *
- * Wiring: CrashFx.connectNet creates it, CrashFx.update calls update() every frame.
- */
 import type { World } from "../types";
 import type { SimState } from "../sim";
 import type { FlipState, VehicleState } from "../sim/driveTypes";

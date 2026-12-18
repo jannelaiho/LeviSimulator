@@ -1,9 +1,3 @@
-/**
- * Kittilä airport's arrivals hall as plain layout data: one high hall with belt 1 in the middle, the lost-luggage desk
- * on the right, benches on the left and the glass doors out to the buses and taxis at the front. The same id always
- * lays out the same hall, so two new players arriving together stand where they do on each other's screens.
- * Only the airport props (props.ts) need the room builder; this file is a few hundred bytes of numbers.
- */
 import { FACE, hashStr, L, Rand, type InteriorLayout } from "../interiors/layout";
 import { AIRPORT_ID, LINES } from "./model";
 
@@ -33,8 +27,7 @@ export function airportLayout(): InteriorLayout {
   const PI = Math.PI;
   l.room("Kittilä Airport · Arrivals", -W / 2, -D / 2, W / 2, D / 2, H, "#aeb3b8", "#ecebe6", "#d6b48a");
 
-  // the doors out: glass, with the buses' and taxis' sign above them. Drawn on the wall, not cut into it, so
-  // walking at them never leaves the room: only the rides at the doors do (the fare, the bag, the welcome)
+  // doors drawn on the wall, not cut into it, so walking at them never leaves the room
   l.prop("slidingDoor", DOORS_AT.x, D / 2 - WALL, { yaw: 0, w: 2.6 });
   l.prop("doormat", DOORS_AT.x, D / 2 - 0.8, { w: 2.8, d: 1.0 });
   l.prop("sign", DOORS_AT.x, D / 2 - WALL, { yaw: 0, y: 3.2, w: 3.6, h: 0.5, s: "BUSSIT · TAKSIT · LEVI  →", c: "#ffffff", c2: "#1d4f8a" });

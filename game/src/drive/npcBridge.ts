@@ -1,7 +1,3 @@
-/**
- * Read-only-ish access to NPC traffic and bodies for hijacking and pushing.
- * Narrow public views of NpcSystem, shared by hijacking, pushing and audio.
- */
 import type { NpcSystem } from "../npc";
 import type { VehicleKind } from "../sim/driveTypes";
 import type { NpcTrafficCar, SolidCar } from "../npc/vehicles";

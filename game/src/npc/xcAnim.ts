@@ -1,11 +1,3 @@
-/**
- * Cross-country skiing poses: diagonal stride, double-pole, V-skate, herringbone, tuck, snowplough, glide and
- * deep-snow wading, blended by technique weight. Shared by the player avatar, remote players and NPC XC skiers
- * (one XcAnim per character). Legs are solved by 2-bone IK from the boot toe (the XC binding pivot: the heel lifts
- * off a flat ski in the kick), planted poles by solving the pole angle so the tip meets the snow.
- *
- * Sagittal body frame used below: f = metres forward of the hip, y = metres above the snow. No allocations.
- */
 import { HIP_H, newPose, resetPose, type Pose } from "./rig";
 import { mixPose } from "./anim";
 
@@ -97,10 +89,6 @@ function handY(p: Pose, sh: number, elbow: number): number {
     af = au + elbow;
   return sy - UARM * Math.cos(au) - FARM * Math.cos(af);
 }
-/**
- * Pole angle (relative to the forearm): planted (plant = 1) the tip meets the snow behind the hand; free (plant = 0)
- * the pole swings `lift` rad further back than that, tip off the snow (never through it).
- */
 function plantPole(p: Pose, sh: number, elbow: number, plant: number, lift: number): number {
   const af = sh - p.torsoPitch + elbow;
   const hy = handY(p, sh, elbow);

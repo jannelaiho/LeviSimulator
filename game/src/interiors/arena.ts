@@ -1,8 +1,3 @@
-/**
- * The arena (the big après hall, "… Areena"): a concert hall with a raised stage for the live band
- * (src/interiors/band.ts), a standing floor in front of it, a long bar on the east wall and high
- * tables at the back. Plain data like the other layouts (layout.ts).
- */
 import { exitDoor, FACE, L } from "./layoutKit";
 import type { InteriorLayout, LayoutInput, Rand } from "./layout";
 

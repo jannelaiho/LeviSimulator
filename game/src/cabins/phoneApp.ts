@@ -1,10 +1,3 @@
-/**
- * The cabin shop phone app (src/player/phone.ts cabinsApp): the log cabins near the village with their state,
- * distance and direction, and Rent / Buy buttons that do what the sign by the door does, from anywhere.
- * Buying costs a lot, so a tap on Buy first turns into "Confirm €3000"; any other tap, Esc or leaving the app
- * clears it. Keys: ↑/↓ + Enter (the phone moves focus), Esc back. Fingers: 44 px targets.
- * Everything shown is ours; no player text.
- */
 import type { CabinCard } from "./phoneModel";
 
 export interface CabinsAppHost {

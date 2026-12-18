@@ -1,8 +1,3 @@
-/**
- * Road traffic shared by every player in a room: Vehicles drives the clock-timetabled fleet (src/npc/trafficFleet.ts)
- * instead of spawning its own cars, on the server clock online (Date.now() offline), and brakes for the other
- * players near the road as it does for the local one, so each client's copy of a car is held up by the same people.
- */
 import { defineFeature } from "../features/context";
 import { worldNow } from "../weather/runtime";
 import { TIME_SCALE } from "../sim/state";

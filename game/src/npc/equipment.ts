@@ -51,16 +51,8 @@ export function equipmentPose(p: Pose, board: boolean, puttingOn: boolean, u: nu
   }
 }
 
-/**
- * How far a rider's body is turned from the board's direction of travel. Negative puts the left shoulder towards
- * the nose (regular stance), which is the side boardPose turns the head and torso towards and leans the carve into.
- */
 export const BOARD_STANCE_YAW = -Math.PI / 2;
 
-/**
- * Braking on a board (S) is a heel-side skid: the board swings across the slope, so the rider turns from the stance
- * towards the direction of travel, and sits back onto the heel edge (a negative edge for boardPose).
- */
 export const BOARD_SKID_YAW = 0.9;
 export const BOARD_SKID_EDGE = -0.6;
 

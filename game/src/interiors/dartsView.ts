@@ -1,8 +1,3 @@
-/**
- * Other players' darts on the board in the room you stand in. A thrower's darts are told over the wire (barWire.ts)
- * as board offsets; each screen draws them on its own copy of the board with the thrower's own look: they fly from the
- * oche, stick for the rest of the turn and go when the thrower clears the board or after DART_STAY_S.
- */
 import * as THREE from "three";
 import type { SimState } from "../sim/types";
 import type { BarCtx } from "./bargames";

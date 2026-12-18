@@ -1,15 +1,3 @@
-/**
- * The village ski bus line ("Skibussi 1"): route and timetable, pure functions of the road data and the real bus
- * stops (OpenStreetMap, world features busStops). Every client builds the same line, and the timetable is a function
- * of the shared clock (src/bus/line.ts), so the coaches are in the same place for everyone.
- *
- * The route is the list PLAN below: points on named roads, in driving order, joined by the shortest way along the
- * main roads and streets. At a point marked `turn` the coach turns round (the end of a branch of the line). It
- * drives on the right-hand lane and stops at every real stop it passes with the stop on its door side (right),
- * DWELL s each. Most stops are pairs, one per direction, so the branches are driven out and back.
- *
- * No three.js; tests run it in Node.
- */
 import type { Pt, RoadData } from "../types";
 
 export interface BusStop {
@@ -54,10 +42,6 @@ interface Via {
   turn?: true;
 }
 
-/**
- * The line in driving order, a cycle. It starts after the turn at the Zero Point terminus by the front slopes and
- * runs its branches out and back so that each stop of a pair is passed on its own side.
- */
 const PLAN: Via[] = [
   { road: "r23447653", x: -1410, z: -1687 },
   { road: "r50918622", x: -1544, z: -1866 },
@@ -382,10 +366,6 @@ export function pathAt(pts: Pt[], cum: number[], s: number, out: number[]): numb
   return out;
 }
 
-/**
- * Where the timetable has a coach at cycle time t (seconds, any value: wrapped): distance along the route, speed,
- * and the stop it stands at (-1 = driving).
- */
 export function timetable(L: BusLineRoute, t: number): { s: number; v: number; stop: number } {
   t = ((t % L.cycle) + L.cycle) % L.cycle;
   for (let j = 0; j < L.times.length; j++) if (t >= L.times[j][0] && t < L.times[j][1]) return { s: L.stops[j].s, v: 0, stop: j };

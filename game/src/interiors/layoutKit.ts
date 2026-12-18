@@ -1,5 +1,3 @@
-// The layout builder (L), seeded Rand and door helper shared by layout.ts and the venue layout files, kept apart so
-// they need not import layout.ts. layout.ts re-exports them.
 import { hashStr } from "../seeded";
 import { Rng as Rand } from "../npc/rng";
 import type { Point, Prop, Room, Opening, Platform, Seat, Spot, LightDef, InteriorLayout, PointKind, SpotAct, Rect, InteriorKind } from "./layout";

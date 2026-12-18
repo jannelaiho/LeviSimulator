@@ -1,12 +1,3 @@
-/**
- * Two errands that send players to the Kittilä airport hall (a seeded happening each, events/schedule.ts):
- * "luggage": a player whose bag went missing on arrival gets the airport's call (the phone alert comes from
- * ALERTS in events/index.ts) and collects the bag at the lost-luggage desk, now or any later day;
- * "flight": a tourist at the bus stop has a flight to catch. E starts a timed run to the village airport door
- * (the hall opens there); getting in before the clock runs out pays a fee and a tip.
- * Both are local to the player, like the lost wallet; the happening only decides when the moment comes.
- * Debug: window.__levi.airporterrands (forceFlight(), run).
- */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";

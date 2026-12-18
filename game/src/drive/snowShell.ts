@@ -1,10 +1,3 @@
-/**
- * The snow on a car that has stood parked all winter: a shell that follows the car's own side profile (bonnet,
- * windscreen, roof, boot), with a rounded cap and a lip over the roof edge, drifts banked against the sides and
- * ends, and a few places where the car shows through. Built once per body style and snow look, then shared.
- * It knows nothing about where a car stands; the look comes from the prop id or the paint (snowLook), so every
- * player agrees. snowFoot gives what you can stand on, from the full-detail shell whatever the graphics tier.
- */
 import * as THREE from "three";
 import type { TopGrid } from "../sim/climbShape";
 import { type BodyProfile, N_CAR_VARIANTS, type ShapeKind, type VPart, vehicleShape } from "./vehicleLook";
@@ -28,9 +21,7 @@ const GLASS_SNOW = 0.04;
 const MIN_COVER = 0.1;
 const CAP_BOX = 0.12;
 const END_MARGIN = 0.1;
-/** the snow never reaches further than this from the car's origin, front or back (m): a parking bay's length, as
- *  the door and road checks for a parked car assume (world/props.ts carFoot). A body longer than that (a pickup)
- *  keeps a bank of MIN_BANK past its bumper. */
+/** the snow never reaches further than this (m) from the car origin: a parking bay's length, as world/props.ts carFoot assumes */
 const REACH = 2.45;
 const MIN_BANK = 0.05;
 const FOOT_STEP_X = 0.1;
@@ -70,10 +61,6 @@ export function snowLook(color: string, propId = -1): number {
 }
 
 const cache = new Map<string, SnowShell>();
-/**
- * The snow shell of a car-like kind; null for kinds without a car body. keep: cached and shared (clone before
- * changing), for the few drivable cars that get buried; otherwise built afresh for the caller to use and drop.
- */
 export function snowShell(kind: ShapeKind, variant: number, look: number, low: boolean, keep = true): SnowShell | null {
   const v = kind === "car" ? variant % N_CAR_VARIANTS : 1;
   const lk = ((look % SNOW_LOOKS) + SNOW_LOOKS) % SNOW_LOOKS;

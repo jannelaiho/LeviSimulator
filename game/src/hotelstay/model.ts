@@ -1,9 +1,3 @@
-/**
- * Hotel stay: the guided errand after a helicopter arrival from the airport. The helicopter sets the player down on the
- * fell top, so they never pass the hotel; this walks them down to it, through check-in, up to the room and to a welcome
- * basket. Plain rules over a small save field so it can be tested without a browser; hotelstay.feature.ts feeds it.
- */
-
 export type StayStep = "ski" | "desk" | "room" | "done";
 
 // saved in the trip under `stay`

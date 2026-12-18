@@ -1,9 +1,3 @@
-/**
- * The helicopter's flight as pure maths: where it is and which way it points `u` (0..1) of the way from one spot to
- * another, and where a chase camera stands to watch it. The helicopter lifts straight up, cruises over the fell
- * with a clearance over the ground ahead of it, and settles straight down; nothing here touches the scene.
- */
-
 export interface Spot {
   x: number;
   y: number;
@@ -36,10 +30,6 @@ const wrap = (a: number): number => ((((a + Math.PI) % (2 * Math.PI)) + 2 * Math
 /** Seconds to fly `dist` metres: a lift, a cruise at about 150 m/s that a film would call a short hop, a landing. */
 export const flightSeconds = (dist: number): number => Math.min(34, Math.max(14, 8 + dist / 150));
 
-/**
- * The pose `u` of the way along a flight. `parkYaw` is the way it stood on the ground, `endYaw` the way it
- * settles; `ground` is the terrain height. Written into `out`.
- */
 export function heliAt(a: Spot, b: Spot, parkYaw: number, endYaw: number, u: number, ground: (x: number, z: number) => number, out: Pose): Pose {
   const h = smooth(LIFT_U, 1 - SETTLE_U, u);
   const dx = b.x - a.x;

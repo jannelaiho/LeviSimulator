@@ -1,9 +1,3 @@
-/**
- * Darts at the oche: aim view at the board, a reticle that sways with your breathing and
- * (a lot) with your intoxication, three darts per turn, real board scoring (dartboard.ts).
- * Modes: practice, or 301 (straight out: hit exactly 0, below 0 = bust) against the local regular,
- * whose aim depends on how late (= how drunk) it is. The bet and the outcome go to the sim at the end.
- */
 import * as THREE from "three";
 import type { SimState } from "../sim/types";
 import { hourOfDay } from "../sim/state";

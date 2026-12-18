@@ -1,10 +1,3 @@
-/**
- * Hotel stay: after a helicopter arrival from Kittilä airport the player is set down on the fell top and never passes
- * the hotel. This guides them: ski down (a waypoint on the hotel door and a prompt line), check in at the reception
- * counter, take the lift to the room, and open the welcome basket on the bed. It only runs for those arrivals, the
- * state is the save's `stay` field, and it shows nothing but the prompt line and the usual map marker.
- * Debug: window.__levi.hotelstay (state, step(name)).
- */
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { isNewCharacter } from "../arrival/model";

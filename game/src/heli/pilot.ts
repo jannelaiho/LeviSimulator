@@ -1,9 +1,3 @@
-/**
- * Flying the helicopter yourself: a pure, arcade-leaning flight model the glue (fly.feature.ts) steps every tick.
- * It knows the ground and what is solid only through the probes it is given, so a unit test can fly it.
- * It does not draw, charge or talk to the network.
- */
-
 /** seconds for the rotors to reach flying speed from a standstill, and to stop again */
 export const SPOOL_S = 5;
 export const SPOOL_DOWN_S = 7;
@@ -75,10 +69,6 @@ const ease = (k: number, dt: number): number => 1 - Math.exp(-k * dt);
 /** forward speed along the heading (negative when backing), metres per second */
 export const forwardSpeed = (f: Flight): number => -Math.sin(f.yaw) * f.vx - Math.cos(f.yaw) * f.vz;
 
-/**
- * One fixed step. `engine` false winds the rotors down (the pilot has switched off). Returns what happened:
- * "touchdown" the step the skids met the ground gently, "crash" too hard, "bump" it hit something solid in the air.
- */
 export function stepFlight(f: Flight, stick: Stick, p: Probes, dt: number, engine = true): StepResult {
   f.rpm = engine ? Math.min(1, f.rpm + dt / SPOOL_S) : Math.max(0, f.rpm - dt / SPOOL_DOWN_S);
   const power = f.rpm >= LIFT_RPM ? 1 : 0;

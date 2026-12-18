@@ -1,18 +1,3 @@
-/**
- * Who sits where, and when: the shared seat schedule.
- *
- * A pure function of (seat key, slot, time window, the shared world clock's hour and the weather at that time): no
- * per-client randomness, no state. Every client online computes the same visits, so the same person (appearance
- * seed, role) sits on the same slot at the same time doing the same thing. src/npc/sitters.ts only presents them:
- * it brings a walker in from out of sight so it sits down at `start`, and lets it get up at `end`.
- *
- * Time = world minutes on the shared clock (src/weather/runtime.ts worldNow: online the server's world time,
- * offline the trip clock). The game runs one world minute per real second, so durations below read as seconds.
- *
- * Each seat's time is cut into windows of WIN; in window k every slot gets at most one visit that starts and ends
- * inside the window, so a slot is never double-booked (a pair takes two neighbouring slots of the same window and
- * those slots get no single visit). Keenness by seat kind, hour, weather and persona is the same as before.
- */
 import { hash01 } from "./rng";
 
 export type SeatKind = "bench" | "bus" | "picnic" | "swing" | "hide" | "log" | "chair" | "tub";

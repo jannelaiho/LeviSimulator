@@ -1181,7 +1181,7 @@ function drawCompassAndScale(c: Base, ink: Ink, lay: Layout): void {
   g.fillText("vaakasuunnassa / horizontal", sx + wpx / 2, sy - 8);
 }
 
-function drawLegend(g: CanvasRenderingContext2D): void {
+function drawLegendFrame(g: CanvasRenderingContext2D): void {
   const { x, y, w, h } = LEG;
   g.fillStyle = "rgba(255,255,255,0.93)";
   rr(g, x, y, w, h, 12);
@@ -1199,6 +1199,10 @@ function drawLegend(g: CanvasRenderingContext2D): void {
   g.textAlign = "left";
   g.textBaseline = "middle";
   g.fillText("SELITE · LEGEND", x + 16, y + 19);
+}
+
+function drawLegendDifficulties(g: CanvasRenderingContext2D): number {
+  const { x, y } = LEG;
   let yy = y + 58;
   g.textBaseline = "middle";
   for (const [d, fi, en] of DIFF_FI) {
@@ -1224,6 +1228,11 @@ function drawLegend(g: CanvasRenderingContext2D): void {
     g.fillText(" / " + en, x + 80 + fw, yy);
     yy += 30;
   }
+  return yy;
+}
+
+function drawLegendSymbols(g: CanvasRenderingContext2D): void {
+  const { x, y } = LEG;
   let y2 = y + 58;
   const cx = x + 268;
   const sym = (draw: () => void, fi: string, en: string) => {
@@ -1315,6 +1324,11 @@ function drawLegend(g: CanvasRenderingContext2D): void {
     "Siirtymäreitti",
     "Connecting route",
   );
+}
+
+function drawLegendKeys(g: CanvasRenderingContext2D, yStart: number): void {
+  const { x } = LEG;
+  let yy = yStart;
   yy += 8;
   g.beginPath();
   g.arc(x + 43, yy, 12, 0, Math.PI * 2);
@@ -1343,6 +1357,13 @@ function drawLegend(g: CanvasRenderingContext2D): void {
   g.font = font(13, "italic");
   g.fillStyle = "#4a5a72";
   g.fillText("You are here", x + 80, yy + 9);
+}
+
+function drawLegend(g: CanvasRenderingContext2D): void {
+  drawLegendFrame(g);
+  const yy = drawLegendDifficulties(g);
+  drawLegendSymbols(g);
+  drawLegendKeys(g, yy);
 }
 
 function drawLiftList(g: CanvasRenderingContext2D, liftNo: Map<LiftData, number>): void {

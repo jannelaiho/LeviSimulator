@@ -39,7 +39,7 @@ request, such as a release or a plan. Search the open issues first; if none cove
 `tools/create_issue.sh` before you begin, so the project board shows everything that is under way.
 
 Assign the issue to yourself before you start. The `Sync board status` workflow moves it on the
-[Levi Simulator project](https://github.com/users/jannelaiho/projects/1) by itself: assigned → **In Progress**, a
+[Levi Simulator project](https://github.com/users/jannelaiho/projects/1) by itself: assigned or a draft pull request that closes it → **In Progress**, a ready
 pull request that closes it (`Closes #N`) → **In Review**, closed → **Done**. It adds the issue to the board if it is
 missing, and a daily sweep repairs anything an event missed. Nobody edits the board by hand, and cloud agents cannot.
 If the workflow run fails, it comments on the issue; report that. The workflow uses the `PROJECT_TOKEN` repository

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import type { Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { weather } from "../render/weather";
@@ -32,13 +32,7 @@ export default defineFeature("whiteout", {
     const kin = [buildTourist(), buildTourist()];
     for (const k of kin) k.visible = false;
     ctx.scene.add(...kin);
-    let claimed = ((): string => {
-      try {
-        return localStorage.getItem(CLAIMED_KEY) ?? "";
-      } catch {
-        return "";
-      }
-    })();
+    let claimed = loadClaimed(CLAIMED_KEY);
     let forced: Happening | null = null;
     let today: Happening | null = null;
     let lastMinute = -1;
@@ -79,9 +73,7 @@ export default defineFeature("whiteout", {
     const close = (id: string) => {
       claimed = id;
       doneEncounters.add(id);
-      try {
-        localStorage.setItem(CLAIMED_KEY, id);
-      } catch {}
+      saveClaimed(CLAIMED_KEY, id);
       reset();
     };
     const say = (text: string, y: number) => ctx.npcs.bubbles.say(text, at.set(fam.x, y + 2.1, fam.z), { who: "Family" });

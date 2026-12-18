@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters } from "../events/done";
+import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { hash01 } from "../npc/rng";
 import { power } from "../world/power";
@@ -40,13 +40,7 @@ export default defineFeature("fusebox", {
     ctx.scene.add(group);
     const target = { x: 0, z: 0, label: "Fuse box", icon: "🔌" };
     const state = {
-      fixed: ((): string => {
-        try {
-          return localStorage.getItem(FIXED_KEY) ?? "";
-        } catch {
-          return "";
-        }
-      })(),
+      fixed: loadClaimed(FIXED_KEY),
       wrong: 0,
     };
     let remoteFixed = "";
@@ -142,9 +136,7 @@ export default defineFeature("fusebox", {
           if (Number(c.id) === blown) {
             const eur = payFor(state.wrong);
             state.fixed = cur.id;
-            try {
-              localStorage.setItem(FIXED_KEY, cur.id);
-            } catch {}
+            saveClaimed(FIXED_KEY, cur.id);
             doneEncounters.add(cur.id);
             unsent = cur.id;
             power.cut = 0;

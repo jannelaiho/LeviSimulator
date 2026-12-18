@@ -5,7 +5,7 @@ import type { CameraRig } from "../player/cameraRig";
 import type { Look, Pose } from "../npc/rig";
 import type { Prop } from "./layout";
 import { h01 } from "./barmath";
-import type { BarCtx, BarGame } from "./bargames";
+import type { BarCtx, BarGame } from "./bargamesTypes";
 import type { BarUi } from "./barGamesCore";
 import { GAME_ARM } from "./barWire";
 

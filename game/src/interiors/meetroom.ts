@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { L, FACE, exitDoor } from "./layoutKit";
-import type { InteriorLayout, LayoutInput, Point, Prop } from "./layout";
+import type { InteriorLayout, LayoutInput, Point, Prop } from "./layoutTypes";
 import type { Rand } from "./layout";
 import { plane, type Ctx } from "./buildKit";
 import type { World } from "../types";
 import type { SimState, ToastKind } from "../sim/types";
-import type { RemoteLike } from "./index";
+import type { RemoteLike } from "./indexTypes";
 import { voiceApi } from "../voice/flag";
 import type { ChoiceWheel } from "../ui/choiceWheel";
 

@@ -1,6 +1,6 @@
 import { hashStr } from "../seeded";
 import { Rng as Rand } from "../npc/rng";
-import type { Point, Prop, Room, Opening, Platform, Seat, Spot, LightDef, InteriorLayout, PointKind, SpotAct, Rect, InteriorKind } from "./layout";
+import type { Point, Prop, Room, Opening, Platform, Seat, Spot, LightDef, InteriorLayout, PointKind, SpotAct, Rect, InteriorKind } from "./layoutTypes";
 
 export { Rand, hashStr };
 

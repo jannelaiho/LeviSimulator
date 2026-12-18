@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { LootWeaponId, PocketId } from "./defs";
-import type { WeaponModel } from "../player/weaponView";
+import type { WeaponModel } from "../player/weaponViewTypes";
 
 const mats = new Map<string, THREE.Material>();
 const mat = (c: string, o?: { opacity?: number; basic?: boolean }): THREE.Material => {

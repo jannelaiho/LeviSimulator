@@ -12,6 +12,8 @@ import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
 import { ParkingGroup } from "../render/parking";
+import type { DoorInfo } from "./townTypes";
+export type { DoorInfo } from "./townTypes";
 
 export const VILLAGE: [number, number] = [-1450, -1800];
 
@@ -182,16 +184,6 @@ function addWalls(b: Builder, pts: Pt[], y0: number, y1: number, ground: number,
       [u0, v1],
     ]);
   }
-}
-
-export interface DoorInfo {
-  x: number;
-  z: number;
-  y: number;
-  nx: number;
-  nz: number;
-  kind: BuildingKind;
-  venue?: VenueData;
 }
 
 export interface VenueFront {

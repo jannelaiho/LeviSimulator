@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { GeoBag, MatClass } from "./geo";
-import type { Rand, InteriorLayout, Prop } from "./layout";
-import type { Animator } from "./build";
+import type { Rand } from "./layout";
+import type { InteriorLayout, Prop } from "./layoutTypes";
+import type { Animator } from "./buildTypes";
 
 export const shade = (c: string, k: number) => "#" + new THREE.Color(c).multiplyScalar(k).getHexString();
 

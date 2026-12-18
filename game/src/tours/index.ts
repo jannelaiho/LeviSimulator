@@ -57,6 +57,8 @@ import type { ToursView } from "./view";
 import { PADDOCK_R } from "./paddock";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
+import type { AuroraAct, SleighAct } from "./indexTypes";
+export type { AuroraAct, SleighAct } from "./indexTypes";
 
 // Reused by the husky Q hint each frame.
 const HINT_EQ: Equipped = { kind: "empty", id: null };
@@ -112,40 +114,6 @@ export interface SafariAct {
   vehId: number;
   over: boolean;
   age: number;
-}
-export interface SleighAct {
-  kind: "reindeer";
-  phase: "ride" | "farm";
-  s: number;
-  v: number;
-  stopT: number;
-  stopped: boolean;
-  lineT: number;
-  line: number;
-  lichen: number;
-  feedT: number;
-  fedAll: boolean;
-  juice: boolean;
-  farmT: number;
-  x: number;
-  z: number;
-  yaw: number;
-}
-export interface AuroraAct {
-  kind: "aurora";
-  phase: "sled" | "bus" | "watch";
-  sled: boolean;
-  s: number;
-  v: number;
-  t: number;
-  lineT: number;
-  best: number;
-  shots: number;
-  seen: number;
-  lastShot: string | null;
-  x: number;
-  z: number;
-  yaw: number;
 }
 export type TourAct = HuskyAct | SafariAct | SleighAct | AuroraAct;
 

@@ -7,29 +7,8 @@ import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
 import { audio } from "../audio";
-
-export interface TouchCtx {
-  playing: boolean;
-  overlay: boolean;
-  camera?: boolean;
-  wheel: boolean;
-  game: null | "game" | "karaoke";
-  e: string;
-  q: string;
-  c?: string;
-  gun: boolean;
-  mode: string;
-  shotski?: boolean;
-  xc?: boolean;
-  mg?: string | null;
-  ride?: boolean;
-  tour?: "husky" | "seat" | null;
-  derby?: boolean;
-  conga?: boolean;
-  seated?: boolean;
-  radio?: boolean;
-  fighting?: boolean;
-}
+import type { TouchCtx } from "./touchTypes";
+export type { TouchCtx } from "./touchTypes";
 
 export interface PadKey {
   code: string;

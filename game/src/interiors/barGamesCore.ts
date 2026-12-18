@@ -4,7 +4,7 @@ import type { SimState } from "../sim/types";
 import type { CameraRig } from "../player/cameraRig";
 import { DartsGame } from "./darts";
 import { ArmWrestle } from "./armwrestle";
-import type { BarCtx, BarGame } from "./bargames";
+import type { BarCtx, BarGame } from "./bargamesTypes";
 
 import { stripEmoji } from "../ui/theme";
 

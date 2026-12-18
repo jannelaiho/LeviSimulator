@@ -34,8 +34,9 @@ import type { CallVideo } from "./video";
 import { SPEAK_LEVEL, newOnsetState, openMicStep } from "./speaking";
 import { TalkIcons } from "./talkIcon";
 import { voiceMutesKey } from "./mutes";
+import type { VoiceMode } from "./indexTypes";
+export type { VoiceMode } from "./indexTypes";
 
-export type VoiceMode = "ptt" | "open" | "listen";
 export type VoiceStatus = "off" | "starting" | "on" | "unavailable" | "resting" | "nomic" | "offline";
 
 export interface VoiceOptions {

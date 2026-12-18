@@ -59,6 +59,8 @@ import { SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
 import { ParkingGroup } from "../render/parking";
+import type { KnockKind, TakeableKind } from "./propsTypes";
+export type { KnockKind, TakeableKind } from "./propsTypes";
 const PAD_DECK = 0.075;
 const BOOTH_HALF_M = 1.25;
 
@@ -704,7 +706,6 @@ export interface PropStats {
   [name: string]: number;
 }
 
-export type TakeableKind = "car" | "van" | "pickup" | "snowmobile" | "kicksled" | "skis" | "board" | "mound";
 export interface Takeable {
   id: number;
   kind: TakeableKind;
@@ -722,7 +723,6 @@ interface TakeableRec extends Takeable {
   hidden: boolean;
   saved: Float32Array | null;
 }
-export type KnockKind = "bench" | "bin" | "snowman" | "sign" | "rack" | "fence" | "sledge" | "heater" | "lamp";
 export interface Knockable {
   id: number;
   kind: KnockKind;

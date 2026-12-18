@@ -1,7 +1,7 @@
 // Street and square dressing placed by props.ts after every other prop (so no existing takeable / knockable
 import * as THREE from "three";
 import type { Pt } from "../types";
-import type { YardKit } from "./openYards/dress";
+import type { YardKit } from "./openYards/dressTypes";
 import { Proto, box, cyl, rod, type Part } from "./mesh";
 import { SNOW } from "./roofs";
 import { addSeat } from "./seats";

@@ -9,6 +9,8 @@ import { SnowPuffs } from "../fx/snowPuff";
 import { PROJ_G, THROW_DRAG, throwVelocity } from "./throwArc";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
+import type { WeaponModel } from "./weaponViewTypes";
+export type { WeaponModel } from "./weaponViewTypes";
 
 const UARM = 0.29,
   FARM = 0.27,
@@ -39,16 +41,6 @@ const mesh = (g: THREE.BufferGeometry, c: string, x = 0, y = 0, z = 0, o?: { opa
   m.position.set(x, y, z);
   return m;
 };
-
-export interface WeaponModel {
-  obj: THREE.Group;
-  grip: THREE.Vector3;
-  axis: THREE.Vector3;
-  rest: "lean" | "flat" | "stand";
-  hold?: THREE.Vector3;
-  muzzle?: THREE.Vector3;
-  twoHand?: boolean;
-}
 
 const ALONG_FOREARM = new THREE.Vector3(0, -1, 0);
 

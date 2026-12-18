@@ -1,6 +1,7 @@
 import type { Pt, WorldFeatures } from "../types";
 import { Obstacles, type Probe } from "../sim/xcRoute";
 import { lakeAt } from "../sim/iceField";
+import { pointAnchor } from "../place/anchors";
 import { makePath, pathAt, pathNear, resample, spline, STEP, type PathHit, type PathPt, type TPath } from "./path";
 
 export interface Spot {
@@ -46,7 +47,12 @@ const EDGE = 2645;
 
 const yawTo = (fromX: number, fromZ: number, toX: number, toZ: number): number => Math.atan2(-(toX - fromX), -(toZ - fromZ));
 
-const BASE: Pt = [-2505, -1612];
+const at = (name: string): Pt => {
+  const a = pointAnchor(name);
+  return [a.x, a.z];
+};
+
+const BASE: Pt = at("tour.base");
 const HUSKY: Pt[] = [
   [-2533, -1572],
   [-2545, -1552],
@@ -173,16 +179,24 @@ export function tourSites(f: WorldFeatures): TourSites {
   const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 
   pathAt(husky, 0, P);
-  const yard: Spot = { x: -2503, z: -1603, yaw: yawTo(0, 0, P.tx, P.tz) };
+  const yardAt = at("tour.yard");
+  const yard: Spot = { x: yardAt[0], z: yardAt[1], yaw: yawTo(0, 0, P.tx, P.tz) };
   pathAt(sleigh, 0, P);
-  const paddock: Spot = { x: -2566, z: -1608, yaw: 0 };
-  const kota: Spot = { x: -2520, z: -1634, yaw: yawTo(-2520, -1634, -2532, -1622) };
-  const feed: Spot = { x: -2549, z: -1611, yaw: yawTo(-2549, -1611, -2566, -1608) };
-  const shed: Spot = { x: -2458, z: -1657, yaw: yawTo(-2458, -1657, -2470, -1650) };
-  const fire: Pt = [-2369, -1262];
+  const paddockAt = at("tour.paddock");
+  const paddock: Spot = { x: paddockAt[0], z: paddockAt[1], yaw: 0 };
+  const kotaAt = at("tour.kota");
+  const kotaFace = at("tour.kotaFace");
+  const kota: Spot = { x: kotaAt[0], z: kotaAt[1], yaw: yawTo(kotaAt[0], kotaAt[1], kotaFace[0], kotaFace[1]) };
+  const feedAt = at("tour.feed");
+  const feed: Spot = { x: feedAt[0], z: feedAt[1], yaw: yawTo(feedAt[0], feedAt[1], paddock.x, paddock.z) };
+  const shedAt = at("tour.shed");
+  const shed: Spot = { x: shedAt[0], z: shedAt[1], yaw: yawTo(shedAt[0], shedAt[1], SAFARI[0][0], SAFARI[0][1]) };
+  const fire: Pt = at("tour.fire");
   const laavu: Spot = { x: fire[0], z: fire[1], yaw: -Math.PI / 2 };
-  const spot: Spot = { x: -2379, z: -1243, yaw: 0 };
-  const entrance: Spot = { x: -2446, z: -1606, yaw: yawTo(-2446, -1606, BASE[0], BASE[1]) };
+  const auroraAt = at("tour.auroraSpot");
+  const spot: Spot = { x: auroraAt[0], z: auroraAt[1], yaw: 0 };
+  const entranceAt = at("tour.entrance");
+  const entrance: Spot = { x: entranceAt[0], z: entranceAt[1], yaw: yawTo(entranceAt[0], entranceAt[1], BASE[0], BASE[1]) };
   const start: Spot = { x: AURORA[0][0] + 3, z: AURORA[0][1] + 6, yaw: yawTo(0, 0, 0, 1) };
 
   const clear: number[] = [];
@@ -202,7 +216,7 @@ export function tourSites(f: WorldFeatures): TourSites {
   const lamps: Pt[] = [
     [entrance.x + 2.5, entrance.z + 3],
     [yard.x - 4, yard.z + 6],
-    [-2534.5, -1618.5],
+    at("tour.lampStable"),
     [kota.x - Math.sin(kota.yaw) * 3.6 + 1.8, kota.z - Math.cos(kota.yaw) * 3.6 + 1.2],
     [shed.x - 7, shed.z + 2.5],
   ];
@@ -213,7 +227,7 @@ export function tourSites(f: WorldFeatures): TourSites {
     husky: { loop: husky, yard, hw: 1.9 },
     reindeer: { loop: sleigh, paddock, kota, feed, hw: 1.7 },
     safari: { loop: safari, shed, laavu, fire, stopS, hw: 2.4 },
-    aurora: { route: aurora, spot, drop: [-2372, -1276], start },
+    aurora: { route: aurora, spot, drop: at("tour.auroraDrop"), start },
     lamps,
     clear,
   };

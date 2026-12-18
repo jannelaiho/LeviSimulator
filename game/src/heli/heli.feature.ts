@@ -14,6 +14,7 @@ import { chaseCamera, flightSeconds, heliAt, headingTo, LIFT_U, type Pose, type 
 import { buildHelicopter, SKID_Y } from "./model";
 import { xcNet, type XcHit } from "../sim/xcTrack";
 import { findSite, PAD_R, type Site } from "./site";
+import { pointAnchor } from "../place/anchors";
 
 export interface Heli {
   pad: { x: number; z: number } | null;
@@ -82,7 +83,7 @@ function segDist(x: number, z: number, a: readonly number[], b: readonly number[
 }
 
 /** where the pad is wanted: the open ground below Ravintola Winkkari, south-west of the Front Slope spot */
-const PAD_NEAR: readonly [number, number] = [-1451, -1563];
+const PAD_NEAR: readonly [number, number] = [pointAnchor("heli.padNear").x, pointAnchor("heli.padNear").z];
 
 interface Hs {
   ctx: AppContext;

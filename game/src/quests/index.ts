@@ -29,6 +29,7 @@ import {
 import { QuestTracker } from "./ui";
 import { spotTaken } from "../world/takenSpots";
 import { weather } from "../render/weather";
+import { pointAnchor } from "../place/anchors";
 
 const NEAREST_OFFERS = 2;
 
@@ -266,7 +267,7 @@ export class QuestSystem {
     const sp = (id: string) => f.spawns.find((q) => q.id === id);
     const village = sp("village") ?? f.spawns[0] ?? { x: 0, z: 0 };
     const front = sp("frontslope") ?? village;
-    const summit = sp("summit") ?? { x: 554, z: 626 };
+    const summit = sp("summit") ?? pointAnchor("quests.summitFallback");
     const nearestVenue = (kinds: string[], x: number, z: number, max = 1e9) => {
       let best: (typeof f.venues)[number] | null = null,
         bd = max;

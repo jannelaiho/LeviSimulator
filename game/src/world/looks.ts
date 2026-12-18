@@ -7,6 +7,7 @@ import type { GlowMap, LightSource } from "./lights";
 import type { WorldQueries } from "./queries";
 import { rng } from "./util";
 import { hashStr } from "../seeded";
+import { pointAnchor } from "../place/anchors";
 
 const C = (h: string) => new THREE.Color(h);
 export const LOOK = {
@@ -29,7 +30,7 @@ export { hashStr };
 export const lookRng = (id: string, salt = 0): (() => number) => rng(hashStr(id, salt) ^ 0x5bd1e995);
 
 const CORE_NAMES = new Set(["Keskuskuja", "Torikuja", "Mariankuja", "Hiihtäjänkuja", "Levin tori", "Hissitie"]);
-const CORE_C: [number, number] = [-1460, -1770];
+const CORE_C: [number, number] = [pointAnchor("looks.coreCentre").x, pointAnchor("looks.coreCentre").z];
 const CORE_R = 330;
 
 export class CoreStreets {

@@ -40,8 +40,5 @@
       "node[\"tourism\"]"
     ]
   },
-  "attribution": [
-    "Map data: National Land Survey of Finland (CC BY 4.0)",
-    "Map data: OpenStreetMap contributors (ODbL)"
-  ]
+  "attribution": ["Map data: National Land Survey of Finland (CC BY 4.0)", "Map data: OpenStreetMap contributors (ODbL)"]
 }

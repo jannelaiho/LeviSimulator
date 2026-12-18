@@ -10,7 +10,7 @@ registerKind({
   kind: "blackout",
   hash: 19,
   destination: false,
-  alert: { title: "Power cut in Sirkka", text: "The fuse box near the square tripped. Fix it for a fee", at: false },
+  alert: { title: "Power cut in Sirkka", text: "The fuse box near the square tripped. Fix it and the village pays", at: false },
   plan: ({ day, P, add, rnd }) => {
     if (day >= 2 && rnd("blackout") < 0.22) {
       const b0 = 17 + Math.floor(rnd("blackout", 1) * 9) * 0.5;

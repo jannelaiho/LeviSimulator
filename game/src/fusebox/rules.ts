@@ -1,4 +1,10 @@
 export const FUSES = ["Street lamps", "Shop windows", "Sauna heaters", "Coffee machines"] as const;
+const CLUES = [
+  "The scorched fuse feeds the posts that light the street.",
+  "The scorched fuse feeds whatever glows behind shop glass.",
+  "The scorched fuse feeds whatever heats the sauna stones.",
+  "The scorched fuse feeds whatever makes the village smell of coffee.",
+] as const;
 export const REACH = 3;
 export const LOCKOUT_SECS = 12;
 export const BASE_PAY = 90;
@@ -9,7 +15,7 @@ export const blownFuse = (roll: number): number => Math.min(FUSES.length - 1, Ma
 export const payFor = (wrong: number): number => Math.max(MIN_PAY, BASE_PAY - WRONG_COST * wrong);
 
 export const LINES = {
-  clue: (i: number) => `The cabinet reeks of burnt toast. The ${FUSES[i].toLowerCase()} fuse is the scorched one.`,
+  clue: (i: number) => `The cabinet reeks of burnt toast. ${CLUES[i]}`,
   wrong: "Click. Nothing. That fuse was fine and the cabinet sulks. Give it a moment.",
   locked: "The cabinet is still sulking. Wait a moment.",
   fixed: (eur: number) => `💡 The grid hums back to life and Sirkka cheers. The village pays you €${eur}.`,

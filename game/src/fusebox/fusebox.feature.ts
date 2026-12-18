@@ -13,6 +13,7 @@ declare module "../features/context" {
   }
 }
 
+const FIXED_KEY = "levi.fusebox.fixed";
 const OFFSET: [number, number] = [-8, -6];
 
 function buildCabinet(): { group: THREE.Group; lamp: THREE.MeshBasicMaterial } {
@@ -37,7 +38,18 @@ export default defineFeature("fusebox", {
     group.visible = false;
     ctx.scene.add(group);
     const target = { x: 0, z: 0, label: "Fuse box", icon: "🔌" };
-    const state = { fixed: "", wrong: 0 };
+    const state = {
+      fixed: ((): string => {
+        try {
+          return localStorage.getItem(FIXED_KEY) ?? "";
+        } catch {
+          return "";
+        }
+      })(),
+      wrong: 0,
+    };
+    let boxX = 0;
+    let boxZ = 0;
     let wrongId = "";
     let lockUntil = 0;
     let live: Happening | null = null;
@@ -46,12 +58,10 @@ export default defineFeature("fusebox", {
     let lastMinute = -1;
     let flip = 0;
 
-    const boxAt = (h: Happening): [number, number] => [h.x + OFFSET[0], h.z + OFFSET[1]];
     const onFoot = (s: ReturnType<typeof ctx.state>) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
     const near = (s: ReturnType<typeof ctx.state>) => {
       if (!live || !onFoot(s)) return false;
-      const [x, z] = boxAt(live);
-      return Math.hypot(s.player.x - x, s.player.z - z) < REACH;
+      return Math.hypot(s.player.x - boxX, s.player.z - boxZ) < REACH;
     };
     const order = (h: Happening): number[] => {
       const o = FUSES.map((_, i) => i);
@@ -70,7 +80,6 @@ export default defineFeature("fusebox", {
     ctx.onFrame(
       "afterNpcs",
       (f) => {
-        if (f.paused || !f.playing) return;
         const s = f.state;
         if (s !== lastState) {
           lastState = s;
@@ -92,6 +101,7 @@ export default defineFeature("fusebox", {
           hide();
           return;
         }
+        if (f.paused || !f.playing) return;
         if (h && forced === h) power.cut = 1;
         live = h && power.cut >= 1 ? h : null;
         group.visible = !!live;
@@ -99,13 +109,13 @@ export default defineFeature("fusebox", {
           events.setErrand("fusebox", null);
           return;
         }
-        const [x, z] = boxAt(live);
-        group.position.set(x, ctx.world.heightAt(x, z), z);
-        group.rotation.y = Math.atan2(s.player.x - x, s.player.z - z);
+        boxX = live.x + OFFSET[0];
+        boxZ = live.z + OFFSET[1];
+        group.position.set(boxX, ctx.world.heightAt(boxX, boxZ), boxZ);
         flip += f.dt;
-        lamp.color.set(Math.floor(flip * 2) % 2 ? "#ff3b30" : "#5a1410");
-        target.x = x;
-        target.z = z;
+        lamp.color.setHex(Math.floor(flip * 2) % 2 ? 0xff3b30 : 0x5a1410);
+        target.x = boxX;
+        target.z = boxZ;
         events.setErrand("fusebox", target);
       },
       { after: ["popups"] },
@@ -126,6 +136,9 @@ export default defineFeature("fusebox", {
           if (Number(c.id) === blown) {
             const eur = payFor(state.wrong);
             state.fixed = cur.id;
+            try {
+              localStorage.setItem(FIXED_KEY, cur.id);
+            } catch {}
             doneEncounters.add(cur.id);
             power.cut = 0;
             hide();
@@ -155,8 +168,7 @@ export default defineFeature("fusebox", {
         },
         at: () => {
           if (!live) return null;
-          const [x, z] = boxAt(live);
-          return { x, y: ctx.world.heightAt(x, z), z };
+          return { x: boxX, y: ctx.world.heightAt(boxX, boxZ), z: boxZ };
         },
       }),
     );

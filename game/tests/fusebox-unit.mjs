@@ -31,6 +31,11 @@ ok(M.blownFuse(0.9999999) === M.FUSES.length - 1 && M.blownFuse(0) === 0, "rolls
 ok(M.payFor(0) === M.BASE_PAY, "a clean fix pays the full fee");
 ok(M.payFor(1) < M.payFor(0) && M.payFor(2) < M.payFor(1), "each wrong fuse cuts the fee");
 ok(M.payFor(99) === M.MIN_PAY && M.MIN_PAY > 0, "the fee never drops below the floor");
-ok(M.LINES.clue(2).includes(M.FUSES[2].toLowerCase()), "the clue names the blown fuse");
+const clues = M.FUSES.map((_, i) => M.LINES.clue(i));
+ok(new Set(clues).size === M.FUSES.length, "each fuse has its own clue");
+ok(
+  clues.every((c, i) => !c.includes(M.FUSES[i])),
+  "a clue describes the circuit without naming it",
+);
 ok(M.LINES.fixed(65).includes("65"), "the thank-you names the payout");
 process.exit(bad ? 1 : 0);

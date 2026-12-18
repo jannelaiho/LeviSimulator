@@ -603,6 +603,16 @@ export class NpcShare {
         if (this.animalsOn && d < HUNT_SEE && fresh(b)) this.pick(b, null, NPC_KIND.animal, 2800 + d, false, 0, a);
       },
     );
+    this.d.npcs.forest.shareableScenes(
+      (b, look) => {
+        const d = dist(b.x, b.z);
+        if (d < HUNT_SEE && fresh(b)) this.pick(b, look, NPC_KIND.hunter, 2900 + d);
+      },
+      (a, b) => {
+        const d = dist(a.x, a.z);
+        if (this.animalsOn && d < HUNT_SEE && fresh(b)) this.pick(b, null, NPC_KIND.animal, 2900 + d, false, 0, a);
+      },
+    );
   }
 
   private freeSlot(): number {
@@ -646,12 +656,15 @@ export class NpcShare {
     }
     if (p.kind === NPC_KIND.skier) {
       const k = b as SharedSkier;
-      const flags = F.grounded | F.hasSkis | (k.board ? F.board : 0) | (k.plough ? F.plough : 0);
+      const flags = F.grounded | F.hasSkis | (k.board ? F.board : 0) | (k.plough ? F.plough : 0) | (k.fallT > 0 ? F.down : 0);
       return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(Math.max(0, k.v))), flags];
     }
     const sp = o.t > 0 && o.t < 1 ? Math.hypot(b.x - o.x, b.z - o.z) / o.t : 0;
     let flags = fightFlags(b.fight) | F.grounded;
-    if (p.kind === NPC_KIND.hunter) flags |= weaponToBits("rifle", false) | (this.d.npcs.forest.isJoinedHunter(b) ? HUNT_JOINED : 0);
+    if (p.kind === NPC_KIND.hunter) {
+      if (this.d.npcs.forest.isSceneBody(b)) flags |= HUNT_JOINED;
+      else flags |= weaponToBits("rifle", false) | (this.d.npcs.forest.isJoinedHunter(b) ? HUNT_JOINED : 0);
+    }
     return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, Math.min(3000, cm(sp)), flags];
   }
 
@@ -746,7 +759,7 @@ export class NpcShare {
         this.skiSenders.set(id, performance.now());
         c.lastMs = ms;
         c.coastT = 0;
-        c.last = [e[2] / 100, e[3] / 100, e[4] / 100, wireToYaw(e[5]), e[6] / 100];
+        c.last = (e[7] & F.down) !== 0 ? null : [e[2] / 100, e[3] / 100, e[4] / 100, wireToYaw(e[5]), e[6] / 100];
       }
       c.age = 0;
       c.kind = kind;

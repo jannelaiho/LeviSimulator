@@ -28,6 +28,7 @@ export interface SharedSkier extends Body {
   v: number;
   board: boolean;
   plough: boolean;
+  fallT: number;
 }
 const SKICOL_CRASH = 7;
 const AV_MAX = 9;
@@ -1436,7 +1437,7 @@ export class Skiers {
   }
 
   shareable(fn: (sk: SharedSkier) => void): void {
-    for (const sk of this.skiers) if (sk.active && !sk.fight && !sk.akja && !sk.patrol && !sk.leader && sk.out <= 0 && sk.fallT <= 0 && sk.v >= 0.5) fn(sk);
+    for (const sk of this.skiers) if (sk.active && !sk.fight && !sk.akja && !sk.patrol && !sk.leader && sk.out <= 0 && (sk.fallT > 0 || sk.v >= 0.5)) fn(sk);
   }
 
   moving(out: Body[]): void {

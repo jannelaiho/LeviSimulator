@@ -1,4 +1,5 @@
 import { wavBase64 } from "./wav";
+import { findTagged } from "../place/venues";
 import type { SimState } from "../sim/types";
 import type { World } from "../types";
 import { GameAudio, type AudioFrameInfo } from "./index";
@@ -94,7 +95,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   gig_inside: {
     seconds: 28,
     setup(s, w, ga) {
-      const v = w.features.venues.find((q) => /areena|arena/i.test(q.name))!;
+      const v = findTagged(w.features.venues, "arena")!;
       place(s, w, v.door[0], v.door[1]);
       s.time = 22 * 60;
       s.player.mode = "inside";
@@ -105,7 +106,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   gig_door_end: {
     seconds: 20,
     setup(s, w, ga) {
-      const v = w.features.venues.find((q) => /areena|arena/i.test(q.name))!;
+      const v = findTagged(w.features.venues, "arena")!;
       place(s, w, v.door[0] + 10, v.door[1] + 4);
       s.time = 22 * 60;
       s.player.mode = "walk";

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { findTagged } from "../place/venues";
 import { L, FACE, exitDoor } from "./layoutKit";
 import type { InteriorLayout, LayoutInput, Point, Prop } from "./layoutTypes";
 import type { Rand } from "./layout";
@@ -19,14 +20,14 @@ export const MEET_NAME = "Kokoustila Poro (meeting room)";
 export interface MeetSite {
   id: string;
   name: string;
-  hotel: RegExp;
+  tag: string;
   title: string;
 }
 export const MEET_SITES: readonly MeetSite[] = [
-  { id: MEET_ID, name: MEET_NAME, hotel: /your hotel/i, title: "KOKOUSTILA PORO" },
-  { id: "meetroom-panodraama", name: "Kokoustila Panodraama (meeting room)", hotel: /panodraama/i, title: "KOKOUSTILA PANODRAAMA" },
-  { id: "meetroom-k6", name: "Kokoustila K6 (meeting room)", hotel: /^K6 Levi/i, title: "KOKOUSTILA K6" },
-  { id: "meetroom-sirkkatahti", name: "Kokoustila Sirkkatähti (meeting room)", hotel: /Sirkkat/i, title: "KOKOUSTILA SIRKKATÄHTI" },
+  { id: MEET_ID, name: MEET_NAME, tag: "meet:poro", title: "KOKOUSTILA PORO" },
+  { id: "meetroom-panodraama", name: "Kokoustila Panodraama (meeting room)", tag: "meet:panodraama", title: "KOKOUSTILA PANODRAAMA" },
+  { id: "meetroom-k6", name: "Kokoustila K6 (meeting room)", tag: "meet:k6", title: "KOKOUSTILA K6" },
+  { id: "meetroom-sirkkatahti", name: "Kokoustila Sirkkatähti (meeting room)", tag: "meet:sirkkatahti", title: "KOKOUSTILA SIRKKATÄHTI" },
 ];
 export const meetSite = (id: string | null | undefined): MeetSite | undefined => MEET_SITES.find((q) => q.id === id);
 export const STANDUP_QID = "standup";
@@ -46,7 +47,7 @@ export function meetDoor(
 ): { door: [number, number]; yaw: number; wall: [number, number]; along: [number, number] } | null {
   const f = world.features;
   const sp = f.spawns.find((s) => s.id === "village") ?? f.spawns[0];
-  let v = f.venues.find((q) => q.kind === "hotel" && site.hotel.test(q.name));
+  let v = findTagged(f.venues, site.tag);
   if (!v && sp && site.id === MEET_ID) {
     let bd = 80;
     for (const q of f.venues) {

@@ -1,4 +1,5 @@
 import { wxCrowd } from "../weather/runtime";
+import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import type { RoadKind, VenueData, World } from "../types";
 import { IDLE_WARM_HANDS, crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
@@ -1016,7 +1017,7 @@ export class Pedestrians {
         return out;
       }
       case "queue": {
-        const club = v.kind === "club" && !/areena|arena/i.test(v.name) ? clubConcept(v.name) : null;
+        const club = v.kind === "club" && !venueHasTag(v.id, "arena") ? clubConcept(v.name) : null;
         const n = Math.round((6 + r.int(11)) * (club ? CLUB_DOOR[club].queue : 1));
         for (let i = 0; i < n; i++) {
           const p = place(1.8 + (i % 2) * 0.55, 2.2 + i * 0.75, 0.3);

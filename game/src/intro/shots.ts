@@ -1,4 +1,5 @@
 // The shot list. Each shot is a pure function of its own time t: it places the cast on the real map
+import { findTagged } from "../place/venues";
 import * as THREE from "three";
 import type { Pt, World } from "../types";
 import { busDrive } from "../events/busRoute";
@@ -1705,7 +1706,7 @@ export class Stage {
   private sceneMorning(k: BuildCtx): void {
     const { world, f, cast, hero, p, add, cue, rightOf, club } = k;
     const dur = 3.4;
-    const hotel = f.venues.find((v) => /your hotel/i.test(v.name)) ?? f.venues.find((v) => v.kind === "hotel") ?? club;
+    const hotel = findTagged(f.venues, "playerHotel") ?? f.venues.find((v) => v.kind === "hotel") ?? club;
     let hx = hotel.door[0] - hotel.x,
       hz = hotel.door[1] - hotel.z;
     const hl = Math.hypot(hx, hz) || 1;

@@ -1,4 +1,5 @@
 import type { Difficulty, Pt, RoadKind, VenueKind, WorldFeatures } from "../types";
+import { findTagged } from "../place/venues";
 import { xcNet } from "../sim/xcTrack";
 import { uprightAngle } from "./mapMath";
 import { stopShown } from "../bus/stopNames";
@@ -147,7 +148,7 @@ export function buildMapData(f: WorldFeatures, size: number): MapData {
   const roads = f.roads.filter((r) => r.kind !== "track").sort((a, b) => STREET_PRIO[a.kind] - STREET_PRIO[b.kind]);
   for (const r of roads) add(shapeOf("road", r.points, false, r.kind, r.width));
 
-  const home = f.venues.find((v) => /your hotel/i.test(v.name)) ?? null;
+  const home = findTagged(f.venues, "playerHotel") ?? null;
   for (const b of f.buildings) add(shapeOf("building", b.points, true, b.venueId ? (home && b.venueId === home.id ? "home" : "venue") : ""));
   const stations: number[] = [];
   for (const l of f.lifts) {

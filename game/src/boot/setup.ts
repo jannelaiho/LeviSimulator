@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { findTagged } from "../place/venues";
 import { loadWorld } from "../world";
 import type { PisteData } from "../types";
 import { deserialize, newState, serialize, type Command, type SimInput } from "../sim";
@@ -161,7 +162,7 @@ export async function bootCore(g: Game): Promise<void> {
 export function bootSystems(g: Game): void {
   const { f, world, hud, scene, host, commands, npcs, controls, avatar, drive, map } = g;
   g.run.guideFirst = null;
-  const hotelName = f.venues.find((v) => /your hotel/i.test(v.name))?.name.replace(/\s*\(your hotel\)/i, "") ?? "your hotel";
+  const hotelName = findTagged(f.venues, "playerHotel")?.name.replace(/\s*\(your hotel\)/i, "") ?? "your hotel";
   g.title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(g, fresh));
   initPwa(g.title.slot.parentElement);
   host.provide("title", g.title);

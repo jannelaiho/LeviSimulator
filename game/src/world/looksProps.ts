@@ -1,4 +1,5 @@
 // Street and square dressing placed by props.ts after every other prop (so no existing takeable / knockable
+import { SQUARE_STREET } from "../place/venues";
 import * as THREE from "three";
 import type { Pt } from "../types";
 import type { YardKit } from "./openYards/dressTypes";
@@ -340,7 +341,7 @@ function placeToriFurniture(c: ToriCtx): void {
 }
 
 function tori(k: YardKit, x: LooksExtra): void {
-  const road = k.f.roads.find((r) => r.name === "Levin tori");
+  const road = k.f.roads.find((r) => r.name === SQUARE_STREET);
   const home = k.f.spawns.find((s) => s.id === "village");
   if (!road || !home) return;
   const poly = road.points.slice(0, -1) as Pt[];

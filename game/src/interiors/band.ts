@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { findTagged } from "../place/venues";
 import type { World } from "../types";
 
 export const BAND_NAME = "Pertti Pontikka & the Lumihanki Express";
@@ -51,7 +52,7 @@ export function bandNow(nowMs = Date.now()): BandNow {
 }
 
 export function addBandPoster(world: World, outdoor: THREE.Scene): void {
-  const v = world.features.venues.find((q) => /areena|arena/i.test(q.name));
+  const v = findTagged(world.features.venues, "arena");
   if (!v) return;
   const cv = document.createElement("canvas");
   cv.width = 256;

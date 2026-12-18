@@ -1,4 +1,5 @@
 import { defineFeature } from "../features/context";
+import { findTagged } from "../place/venues";
 import { PRIORITY, registerAction } from "../player/actions";
 import { isNewCharacter } from "../arrival/model";
 import { addCounterExtra } from "../ui/counterExtras";
@@ -31,7 +32,7 @@ export default defineFeature("hotelstay", {
     const guide = ctx.get("guide");
     const profiles = ctx.get("profiles");
     const heli = ctx.maybe("heli");
-    const hotel = ctx.world.features.venues.find((v) => /your hotel/i.test(v.name));
+    const hotel = findTagged(ctx.world.features.venues, "playerHotel");
     if (!hotel) return;
     const door = { x: hotel.door[0], z: hotel.door[1] };
     const hotelName = hotel.name.replace(/\s*\(your hotel\)/i, "");

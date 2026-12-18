@@ -1,4 +1,5 @@
 import { audio } from "../audio";
+import { venueHasTag } from "../place/venues";
 import { hash01 } from "../npc/rng";
 import { makeLayout } from "../interiors/layout";
 import type { VenueData, World } from "../types";
@@ -91,7 +92,7 @@ export function karaokeStage(world: World, v: VenueData): { x: number; z: number
     }
     area = Math.abs(area) / 2;
   }
-  const lay = makeLayout({ id: v.id, kind: v.kind as never, name: v.name, area, own: /your hotel/i.test(v.name) });
+  const lay = makeLayout({ id: v.id, kind: v.kind as never, name: v.name, area, own: venueHasTag(v.id, "playerHotel") });
   const pt = lay.points.find((p) => p.kind === "stage");
   return pt ? { x: pt.x, z: pt.z, r: pt.r } : null;
 }

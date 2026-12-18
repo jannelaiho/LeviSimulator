@@ -5,7 +5,7 @@ import { doneEncounters } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { pickFar } from "../lostTourist/rules";
 import { hash01 } from "../npc/rng";
-import { CRASH_HIT, LINES, payout, REACH, SHOP_REACH, type Stage, WARN, wobbleRate } from "./rules";
+import { CRASH_HIT, DRIVE_WOBBLE_CAP, LINES, payout, REACH, SHOP_REACH, type Stage, WARN, wobbleRate } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -51,6 +51,7 @@ export default defineFeature("weddingCake", {
         return "";
       }
     })();
+    if (claimed) doneEncounters.add(claimed);
     let forced: Happening | null = null;
     let today: Happening | null = null;
     let stage: Stage | null = null;
@@ -134,7 +135,10 @@ export default defineFeature("weddingCake", {
         const crashed = p.mode === "crashed";
         if (crashed && !wasCrashed) hurt(CRASH_HIT);
         wasCrashed = crashed;
-        if (stage === "carry" && !crashed) hurt(wobbleRate(Math.hypot(p.vx, p.vz)) * f.dt);
+        if (!crashed) {
+          const rate = wobbleRate(Math.hypot(p.vx, p.vz));
+          hurt((p.mode === "drive" ? Math.min(rate, DRIVE_WOBBLE_CAP) : rate) * f.dt);
+        }
       }
       if (asked > 0) asked -= f.dt;
       else if (stage === null && onFoot(s) && dist(s, h.x, h.z) < 12) {

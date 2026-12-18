@@ -213,8 +213,8 @@ export const CLUB_PALETTES: Record<ClubConcept, Palette> = {
   ),
 };
 
-export function paletteFor(style: VenueStyle, name: string): Palette | null {
-  if (style === "club") return CLUB_PALETTES[clubConcept(name)];
+export function paletteFor(style: VenueStyle, name: string, venueId = ""): Palette | null {
+  if (style === "club") return CLUB_PALETTES[clubConcept(name, venueId)];
   return PALETTES[style] ?? null;
 }
 

@@ -62,7 +62,7 @@ function enterVenue(s: SimState, cmd: Extract<Command, { type: "enter" }>, w: Si
     return;
   }
   if (v && v.kind === "club" && !venueHasTag(v.id, "arena")) {
-    const door = CLUB_DOOR[clubConcept(v.name)];
+    const door = CLUB_DOOR[clubConcept(v.name, v.id)];
     if (st.intox > door.maxIntox) {
       toast(s, `Bouncer at ${v.name}: ${pick(s, door.refuse)} You are turned away.`, "bad");
       return;

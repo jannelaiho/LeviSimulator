@@ -17,6 +17,10 @@ export function taggedVenueId(tag: string): string {
   return id;
 }
 
+export function venueTagValue(venueId: string, prefix: string): string | undefined {
+  return file.tags[venueId]?.find((t) => t.startsWith(`${prefix}:`))?.slice(prefix.length + 1);
+}
+
 export function findTagged<T extends { id: string }>(list: readonly T[], tag: string): T | undefined {
   return list.find((v) => venueHasTag(v.id, tag));
 }

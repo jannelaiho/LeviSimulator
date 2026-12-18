@@ -56,7 +56,7 @@ export const EMPTY_WORLD: RadioWorld = {
   deerHits: 0,
   results: [],
   lost: [],
-  bars: [{ name: "Hullu Porsas", style: "apres", open: "12:00" }],
+  bars: [{ name: "The bar", style: "apres", open: "12:00" }],
   tours: [{ name: "Husky safari", price: 45, hours: "08:00–20:00" }],
   company: "Lapland Overpromise Safaris",
   slogan: "Nature guarantees nothing. Neither do we.",

@@ -69,7 +69,6 @@ export class UfoGlue {
     this.rig.root.visible = false;
   }
 
-  /** Whether the craft is out right now. */
   get active(): boolean {
     return this.shown;
   }

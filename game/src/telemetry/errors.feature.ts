@@ -30,7 +30,7 @@ export default defineFeature("errors", {
       const why = e.reason as { message?: unknown; stack?: unknown } | string | undefined;
       send("reject", typeof why === "string" ? why : (why?.message ?? "rejected"), typeof why === "object" ? why?.stack : "");
     });
-    // context loss fires on the canvas and doesn't bubble: the capture phase on window still sees it
+    // context loss does not bubble, so listen in the capture phase
     window.addEventListener("webglcontextlost", () => send("gl", "webgl context lost"), true);
     try {
       const l = loadLoop(JSON.parse(localStorage.getItem(LOOP_KEY) ?? "[]") as number[], Date.now());

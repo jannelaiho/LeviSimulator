@@ -9,12 +9,9 @@
 export interface JobBoard {
   /** venue id the board stands beside (stable ids in features.json) */
   venue: string;
-  /** what is carried, for the prompt and toasts */
   what: string;
   icon: string;
-  /** shown on the sign */
   sign: string;
-  /** a line for the toast when a run is taken */
   pickup: string;
 }
 
@@ -24,7 +21,6 @@ export const JOB_BOARDS: readonly JobBoard[] = [
   { venue: "v43", what: "ski bag", icon: "🎿", sign: "SKI BAG COURIER", pickup: "A guest left their skis behind. The bag weighs more than you." },
 ];
 
-/** venue kinds a run can go to: places with a front desk or a counter to hand things over at */
 const TO_KINDS: ReadonlySet<string> = new Set(["hotel", "restaurant", "cafe", "bar", "club", "sauna"]);
 
 export const MIN_RUN_M = 200;
@@ -32,9 +28,7 @@ export const MAX_RUN_M = 2200;
 /** a run's straight-line pay: a flat call-out plus a rate per kilometre */
 export const BASE_PAY = 15;
 export const PAY_PER_KM = 50;
-/** fraction of the pay added as a tip when delivered with all the time left, falling to nothing at the limit */
 export const MAX_TIP = 0.5;
-/** fraction of the pay a late run still earns */
 export const LATE_PAY = 0.5;
 /** seconds allowed: a minute to get going, then a jog of this many metres a second */
 export const LIMIT_BASE_S = 60;
@@ -89,7 +83,6 @@ export interface Settled {
   late: boolean;
 }
 
-/** What a run pays when handed over now: the pay and a speed tip on time, part of the pay when late. */
 export function settle(r: Run): Settled {
   if (r.t > r.limit) return { paid: Math.round(r.pay * LATE_PAY), tip: 0, late: true };
   const left = 1 - r.t / r.limit;

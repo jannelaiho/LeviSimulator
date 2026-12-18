@@ -30,7 +30,6 @@ export interface PhoneScoresApp {
 export interface PhoneExtra {
   label: string;
   render: (body: HTMLElement) => void;
-  /** step back inside the page; false when it is already on its first screen */
   back: () => boolean;
 }
 

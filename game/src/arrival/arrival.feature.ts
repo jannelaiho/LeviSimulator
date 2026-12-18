@@ -153,7 +153,6 @@ export default defineFeature("arrival", {
       const a = s.arrival;
       if (isOn(a)) {
         const p = read(s);
-        // a helicopter drops them on the hill: the lift is behind them, and the check-in guide takes over
         if (((s as WithStay).stay?.by ?? "helicopter") === "helicopter" && checkInPending((s as WithStay).stay)) complete(a, "lift");
         for (const id of reached(a, p)) finishStep(s, id);
       }

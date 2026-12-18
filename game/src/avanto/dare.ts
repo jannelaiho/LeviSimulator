@@ -34,15 +34,12 @@ export type Breath = "good" | "panic";
 export interface Dare {
   /** seconds in the water */
   t: number;
-  /** 0 warm .. 1 forced out */
   cold: number;
-  /** 0 panicking .. 1 calm */
   calm: number;
   /** when the next breath out is due (seconds since going in) */
   beat: number;
   /** the breath before `beat`, so the cue can fill from it */
   prev: number;
-  /** the player already breathed out for this beat */
   tapped: boolean;
   /** breaths missed so far, for the screen's shiver jolt */
   misses: number;
@@ -87,7 +84,6 @@ const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export function stepDare(d: Dare, dt: number): boolean {
   d.t += dt;
   d.cold = clamp01(d.cold + dt * coldRate(d.calm));
-  // the window for this beat has closed: a breath not taken is a missed one
   if (d.t > d.beat + WINDOW) {
     if (!d.tapped) {
       d.calm = clamp01(d.calm - CALM_MISS);
@@ -116,19 +112,16 @@ export function cueFill(d: Dare): number {
   return clamp01((d.t - d.prev - WINDOW) / Math.max(0.1, d.beat - d.prev - 2 * WINDOW));
 }
 
-/** Breath out now counts. */
 export function inWindow(d: Dare): boolean {
   return !d.tapped && Math.abs(d.t - d.beat) <= WINDOW;
 }
 
-/** Rivals still in the water. */
 export function rivalsIn(d: Dare): number {
   let n = 0;
   for (const l of d.limits) if (d.t < l) n++;
   return n;
 }
 
-/** The rival who climbed out last (the one the player has to beat). */
 export function lastRival(d: Dare): { name: string; at: number } {
   let k = 0;
   for (let i = 1; i < d.limits.length; i++) if (d.limits[i] > d.limits[k]) k = i;
@@ -160,7 +153,6 @@ export function darePrompt(d: Dare, step: number, touch = false, friends = 0): s
   return `🧊 ${Math.floor(d.t)} s · ${who} · ${cue}${touch ? "" : " · <b>E</b>: Climb out"}`;
 }
 
-/** Who is still in the water besides the player: the sauna-goers and the friends who took the dare with them. */
 export function stillIn(rivals: number, friends: number): string {
   if (rivals + friends === 0) return "You are the last one in";
   const finns = rivals === 1 ? "one Finn" : `${rivals} Finns`;

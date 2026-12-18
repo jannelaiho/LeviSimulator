@@ -11,7 +11,6 @@
 export const STEPS = ["ski", "lift", "inside", "drink", "drive", "crash", "min5", "min15"] as const;
 export type Step = (typeof STEPS)[number];
 
-/** visit cohorts, one counted per page load */
 export const COHORTS = ["new", "d0", "d1", "d2", "d7"] as const;
 export type Cohort = (typeof COHORTS)[number];
 
@@ -19,7 +18,6 @@ export const EVENT_KEYS: readonly string[] = [...COHORTS.map((c) => `v:${c}`), .
 export const EVENT_MAX = 4;
 
 export interface EngageData {
-  /** first visit, local date YYYY-MM-DD */
   first: string;
   /** the last day a visit was counted, so reloads and extra tabs count once a day */
   last: string;

@@ -24,10 +24,8 @@ const HELD_SWALLOW_MS = 4000;
 const HINT_S = 3;
 /** the shot used when a scripted one and its mirror image both look through a wall: over the player's shoulder */
 const FALLBACK: CamKey = { at: "player", eye: [0.85, 1.9, 1.7], look: [0, 1.55, -2.2], fov: 45 };
-/** points tested along a sight line, and the part of it tested (the far end is a person, often beside a wall) */
 const SIGHT_STEPS = 5;
 const SIGHT_SPAN = 0.8;
-/** the smallest post that blocks the camera, as the camera rig uses */
 const MIN_POST = 0.15;
 
 /** the input events a scene takes for itself; touchstart must not be passive so the tap stops there */
@@ -71,7 +69,6 @@ export class CutscenePlayer {
   private t = 0;
   private len = 0;
   private shot = -1;
-  /** 1 plays the shot as written, -1 mirrored left to right, 0 swaps it for FALLBACK */
   private side = 1;
   private sub: Sub | null = null;
   private fov = 0;
@@ -91,7 +88,6 @@ export class CutscenePlayer {
   private readonly hold: HoldSkip;
 
   constructor(private d: PlayerDeps) {
-    // the skip was held to its end: the click or tap that comes when the finger lifts is still swallowed
     this.hold = new HoldSkip(d.app, () => {
       this.stop("skip");
       this.swallowUntil = performance.now() + HELD_SWALLOW_MS;
@@ -136,7 +132,6 @@ export class CutscenePlayer {
     document.documentElement.classList.add("cutscene");
   }
 
-  /** Ends the scene now; `how` says whether it ran out, was skipped or was cut short by the world. */
   stop(how: EndHow): void {
     const sc = this.scene;
     if (!sc) return;
@@ -212,7 +207,6 @@ export class CutscenePlayer {
     }
   }
 
-  /** Whether a camera key sees what it looks at: samples its sight line against walls and posts. */
   private clear(k: CamKey, side: number): boolean {
     this.point(k.at, k.eye, side, _a);
     this.point(k.at, k.look, side, _b);
@@ -256,7 +250,6 @@ export class CutscenePlayer {
     e.preventDefault();
     e.stopPropagation();
     if (!this.scene || this.t < GRACE || (e.type === "keydown" && (e as KeyboardEvent).repeat)) return;
-    // one gesture fires several of these; the first starts the hold and the rest are swallowed
     this.hold.down();
   }
 

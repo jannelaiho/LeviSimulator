@@ -13,7 +13,6 @@ export const FOUNDER_GEAR = 0xff4a12;
 /** The overalls' trouser colour: outside every picker palette, so it also marks them for the flame decals */
 export const FIRE_PANTS = 0x1a1413;
 
-/** Two codes: one for the player it was made for, one for the owner. */
 const CODE_HASHES: readonly string[] = [
   "4332d35ef1c4bbf32e3d1325adbf170018dd0f679f373e35fa0c9bb404cbe15b",
   "7acf89a3c2246da823c302fb8fc05977893f8dac0aa575726583aa02c67ef714",

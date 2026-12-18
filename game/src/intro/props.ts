@@ -429,7 +429,6 @@ export class Moose {
     this.root.visible = false;
     parent.add(this.root);
   }
-  /** gallop phase (rad), gait 0..1, head toss 0..1 */
   place(x: number, y: number, z: number, yaw: number, phase: number, gait: number, toss: number): void {
     const r = this.root;
     r.visible = true;

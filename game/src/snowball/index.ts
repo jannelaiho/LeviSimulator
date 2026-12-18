@@ -78,7 +78,6 @@ const THROW_GAP = 0.35;
 /** a ball's fort block index at or past this is a block of a player-built fort (builtForts), not the arena's */
 const BUILT_BLOCK = 100_000;
 
-/** what the snowballs need from the player-built forts (src/snowfort/builtForts.ts) */
 export interface BuiltFortTarget {
   hit(x: number, y: number, z: number, r: number, n: THREE.Vector3): number;
   inFort(x: number, z: number): boolean;
@@ -103,7 +102,6 @@ export class SnowballGlue {
   readonly splats: Splats;
   readonly fight: Fight;
   readonly forts: Forts;
-  /** the players' own snow forts (src/snowfort), set by their feature: snowballs hit them too */
   builtForts: BuiltFortTarget | null = null;
   readonly reactions: Reactions;
   private puffs: SnowPuffs;
@@ -334,7 +332,6 @@ export class SnowballGlue {
       label: (s) => (this.canScoop(s) ? "" : null),
       holdLabel: (s) => (this.canScoop(s) && !TOUCH ? "Scoop a snowball" : null),
       // a tap on open snow is not a scoop (it reaches whatever else E has here); hold E scoops,
-      // and holding on past the scoop packs a big one
       run: (s) => (TOUCH ? this.startScoop(s, false, false) : false),
       hold: (s) => void this.startScoop(s, false, true),
       release: () => this.release(),
@@ -436,7 +433,6 @@ export class SnowballGlue {
     audio.play("crunch", { x: p.x, y: p.y + 0.5, z: p.z }, { gain: 0.45, pitch: big ? 0.8 : 1.4 });
   }
 
-  /** launch velocity for the snowball in hand: camera pitch sets the elevation, a target in a narrow cone the range */
   private velocity(s: SimState, charge: number, from: THREE.Vector3, yaw: number, out: THREE.Vector3): THREE.Vector3 {
     const spec = this.big ? BIG : SMALL;
     const speed = spec.vmin + (spec.vmax - spec.vmin) * Math.pow(Math.min(1, Math.max(0, charge)), 0.85);
@@ -454,7 +450,6 @@ export class SnowballGlue {
     return out;
   }
 
-  /** a person dead ahead (narrow cone): [distance, chest height] for the range assist (no sideways help: lead them yourself) */
   private rangeTarget(s: SimState, from: THREE.Vector3, fx: number, fz: number): [number, number] | null {
     let best: [number, number] | null = null,
       bd = 32;

@@ -73,7 +73,6 @@ export class FrozenCar {
   }
   private tgt: { x: number; z: number; label: string; icon: string };
 
-  /** The stalled car, if the player stands at it on foot. */
   near(s: SimState): StallCar | null {
     const c = this.car;
     if (!c || s.interior || s.player.mode !== "walk") return null;
@@ -96,7 +95,6 @@ export class FrozenCar {
     if (!c) return false;
     const jump = this.cables(s);
     if (!jump) {
-      // a quick push is a push each press, not a held key
       const now = performance.now();
       if (now - this.lastPush < 250) return true;
       this.lastPush = now;
@@ -114,7 +112,6 @@ export class FrozenCar {
     return this.v.set(c.x, this.o.height(c.x, c.z) + h, c.z);
   }
 
-  /** Whether somebody has driven the stalled car off, entered it or shoved it away (see carClaimed). */
   private taken(s: SimState, c: StallCar): boolean {
     const d = driveOf(s);
     for (const v of d.vehicles) if (v.propId === c.id) return carClaimed(true, true, !!v.entered, Math.hypot(v.x - c.x, v.z - c.z));
@@ -129,7 +126,6 @@ export class FrozenCar {
     this.o.target(null);
   }
 
-  /** Stall the nearest suitable car now (debug, tests: ignores the weather). */
   force(s: SimState): boolean {
     return this.start(s, Math.random());
   }

@@ -19,7 +19,6 @@ const POST_R = 6;
 /** metres of travel Raimo wants to see */
 const RIDE_M = 400;
 
-/** Where post i of a ring around a giver stands: off the road and no higher or lower than the giver by much. */
 export function ringSpot(c: QCtx, giver: GiverId, a0: number, frac: number, i: number, rMin: number, rSpan: number, dy: number): Pt2 {
   const g = c.giver(giver);
   const gy = c.world.heightAt(g.x, g.z);
@@ -96,7 +95,6 @@ const stillLife: QuestDef = {
   done: "Veikko steps back, squints, and writes 'Visitor Contemplating Snow, 2026' on a plank. You are now exhibited.",
 };
 
-/** The fence posts keep their place for the whole run: the ring is drawn from numbers set at the start. */
 const postSpot = (r: QuestRun, c: QCtx, i: number): Pt2 => ringSpot(c, "herder", r.a, r.b, i, 70, 60, 40);
 const POST_LINES = [
   '"Post one is fine. It is a post. I do not know what you expected."',

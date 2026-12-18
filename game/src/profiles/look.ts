@@ -15,7 +15,6 @@ import { FIRE_PANTS, FOUNDER_GEAR } from "../gift/gift";
 /** Realistic skin tones, light → deep. Wire index: the first 7 are the old net/identity.ts tones (same order). */
 export const SKIN_TONES = [0xf3d2bd, 0xeac0a2, 0xdca587, 0xc68863, 0xa8704c, 0x7d4f33, 0xf6dccb, 0xe3b48e, 0xb57d55, 0x8f5b3a, 0x5e3a26, 0x3f2618];
 export const SKIN_ORDER = [6, 0, 1, 7, 2, 3, 8, 4, 9, 5, 10, 11];
-/** The first 10 are natural shades a random character picks from; the rest are greys and dyes. */
 export const HAIR_COLOURS = [
   0x151515, 0x2a1c14, 0x3a2a1e, 0x4a3426, 0x6b4a2e, 0x8a6038, 0xb89060, 0xd4b47a, 0x7a3a1e, 0xa4532a, 0x8a8a88, 0xd6d4d0, 0xe8dcc0, 0x9a2a3a, 0xc85a8a,
   0x3a5a9a, 0x3a7a6a, 0x6a4a9a,
@@ -151,13 +150,11 @@ export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "s
   achv_sauna_hat: { slot: "hat", apply: (l) => ((l.hatType = 2), (l.hat = 0xd9ccb0)) },
   achv_poro_parka: { slot: "jacket", apply: (l) => ((l.jacket = 0x6b4a32), (l.accent = 0xe6e4de), (l.jacketStyle = 3)) },
   achv_hivis: { slot: "jacket", apply: (l) => ((l.jacket = 0xd8e030), (l.accent = 0x2b3a52), (l.jacketStyle = 4)) },
-  // Founding Tester gift (src/gift): the skis' colour is the mark other players read
   gift_fire_skis: { slot: "gear", apply: (l) => (l.gear = FOUNDER_GEAR) },
   gift_fire_overalls: { slot: "suit", apply: (l) => ((l.jacket = 0x1a1412), (l.pants = FIRE_PANTS), (l.accent = 0xe8321a), (l.jacketStyle = 0)) },
   gift_fire_beanie: { slot: "hat", apply: (l) => ((l.hatType = 0), (l.hat = 0x1a1412)) },
   // Local Legend favour (src/legend): Pirjo's ski school colours
   legend_ski_school: { slot: "jacket", apply: (l) => ((l.jacket = 0xb3202a), (l.accent = 0xf2f2f0), (l.jacketStyle = 2)) },
-  // sold at the ski rental counters (src/shop): existing shapes in colours no picker offers
   shop_knit_scarf: { slot: "scarf", apply: (l) => (l.scarf = 0xe6dcc6) },
   shop_bobble_beanie: { slot: "hat", apply: (l) => ((l.hatType = 0), (l.hat = 0xb3262e)) },
   shop_down_parka: { slot: "jacket", apply: (l) => ((l.jacket = 0x86b8d8), (l.accent = 0xf0f2f4), (l.jacketStyle = 0)) },
@@ -170,7 +167,6 @@ export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "s
   legend_sculptor_smock: { slot: "jacket", apply: (l) => ((l.jacket = 0xcfd6dc), (l.accent = 0x8a6a3a), (l.jacketStyle = 3)) },
   legend_herder_coat: { slot: "jacket", apply: (l) => ((l.jacket = 0x3f5e8a), (l.accent = 0xb8322c), (l.jacketStyle = 3)) },
   legend_safari_suit: { slot: "suit", apply: (l) => ((l.jacket = 0x2f6b3a), (l.pants = 0x2a2f33), (l.accent = 0xe8a23a), (l.jacketStyle = 4)) },
-  // dropped by the Yeti (src/yeti): its pale fur, in shapes that already exist
   yeti_parka: { slot: "jacket", apply: (l) => ((l.jacket = 0xe6edf2), (l.accent = 0xb9c6d0), (l.jacketStyle = 3)) },
   yeti_hat: { slot: "hat", apply: (l) => ((l.hatType = 2), (l.hat = 0xe6edf2)) },
   yeti_scarf: { slot: "scarf", apply: (l) => (l.scarf = 0xb9c6d0) },

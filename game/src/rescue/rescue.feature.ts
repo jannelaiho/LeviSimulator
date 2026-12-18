@@ -47,7 +47,6 @@ const CLAIMED_KEY = "levi.rescue.claimed";
 const LIE_YAW = Math.PI;
 /** seconds the skier takes to slide across onto the rescue sled, ending when they are loaded */
 const SLIDE_S = 1.2;
-/** from where along the machine (local z, +z is the rear) each rider sits */
 const DRIVER_Z = 0.3;
 const PILLION_Z = 0.95;
 
@@ -74,7 +73,6 @@ function buildMarker(): THREE.Group {
   return g;
 }
 
-/** a rescue sled (akja): an orange shell with a rim, a blanket, and the tow bar forward */
 function buildSled(): THREE.Group {
   const g = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
@@ -116,7 +114,6 @@ interface Patrol {
   run: PatrolRun;
   /** seconds since the call */
   t: number;
-  /** where the skier lay */
   cx: number;
   cz: number;
   /** the fee is paid and the claim recorded once the skier is on the sled */
@@ -125,14 +122,11 @@ interface Patrol {
 }
 
 export class Rescue {
-  /** the crossed skis that mark the skier */
   readonly group = buildMarker();
   readonly sled = buildSled();
-  /** the skier now on the slope, or null */
   cas: Casualty | null = null;
   id = "";
   private patrol: Patrol | null = null;
-  /** a skier laid by force() stays whatever the day brings */
   private forced = false;
   private claimed = ((): string => {
     try {
@@ -222,7 +216,6 @@ export class Rescue {
     this.o.actors.set(a, live.x, y + (live.phase === "loaded" ? 0.1 : 0), live.z, live.yaw + LIE_YAW, "hurt");
   }
 
-  /** the called patrol: arrives, tends, loads and drives off; the fee is paid as the skier is loaded */
   private runPatrol(dt: number): void {
     const p = this.patrol!;
     const A = this.o.actors;
@@ -245,14 +238,12 @@ export class Rescue {
     this.sled.rotation.x = Math.atan2(this.ground(sl.x - sy, sl.z - cy) - this.ground(sl.x + sy, sl.z + cy), 2);
     this.group.visible = false;
 
-    // the driver stays aboard; the pillion rider is the medic who gets off
     const drv = this.actor("rescue:driver", patrolLook, "local");
     A.set(drv, f.x + sy * DRIVER_Z, gy, f.z + cy * DRIVER_Z, f.yaw, "ride");
     const seatX = f.x + sy * PILLION_Z;
     const seatZ = f.z + cy * PILLION_Z;
     const med = this.actor("rescue:medic", patrolLook, "local");
     const run = p.run;
-    // across from the sled: the skier lies on the downhill side of the stop, the medic kneels on the near side
     const kx = p.cx - run.dz * 0.8;
     const kz = p.cz + run.dx * 0.8;
     const t = f.tend;
@@ -333,7 +324,6 @@ export class Rescue {
   dispose(): void {
     this.endPatrol();
   }
-  /** debug */
   force(x: number, z: number): void {
     this.endPatrol();
     this.claimed = "";

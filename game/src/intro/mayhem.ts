@@ -34,7 +34,6 @@ const rightOf = (dx: number, dz: number): [number, number] => [-dz, dx];
 type Setup = ReturnType<typeof mayhemSetup>;
 type Scope = ReturnType<typeof mayhemScope>;
 
-/** Helpers, props and particles every mayhem scene shares. */
 function mayhemSetup(S: Stage, k: MayhemCtx) {
   const world = S.world,
     f = world.features;
@@ -538,7 +537,6 @@ function sceneRifle(S: Stage, k: MayhemCtx, m: Scope): void {
   rifleMoose(S, k, m, geo);
 }
 
-/** The hunter fires at a treetop. */
 function rifleShot(S: Stage, k: MayhemCtx, m: Scope, g: RifleGeo): void {
   const { cast, hero, p, H, guns, WX, gy, T0, burst, shake, add } = m;
   const { hx, hy, hz, fx, fz, rx, rz, yaw, tx, tz, crown, pc } = g;
@@ -588,7 +586,6 @@ function rifleShot(S: Stage, k: MayhemCtx, m: Scope, g: RifleGeo): void {
   k.game(s0 + 3 * B, "gunAction", 1);
 }
 
-/** A moose charges past and the hunter runs, then trips. */
 function rifleMoose(S: Stage, k: MayhemCtx, m: Scope, g: RifleGeo): void {
   const { cast, hero, p, H, guns, moose, WX, gy, T0, burst, shake, add } = m;
   const { hx, hy, hz, fx, fz, rx, rz, yaw } = g;
@@ -887,7 +884,6 @@ function brawlCrowd(m: Scope, r: BrawlRig, t: number): void {
   });
 }
 
-/** Someone in the crowd throws a bottle that shatters on the ground. */
 function brawlBottle(m: Scope, r: BrawlRig, t: number): void {
   const { cast, p, H, drinks, gy } = m;
   const { thrower, tpos, bottleEnd, P0, bThrow, bHit } = r;

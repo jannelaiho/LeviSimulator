@@ -156,7 +156,6 @@ export interface AppContext {
   onTick(phase: TickPhase, fn: (t: TickInfo) => void, opts?: FrameHookOptions): void;
   onPromptOverride(fn: (s: SimState) => string | null): void;
   onPisteName(fn: (s: SimState) => PisteData | null): void;
-  /** While `fn` returns true and no trip is being played, the people around the camera go on living (NPCs move). */
   onWorldLive(fn: () => boolean): void;
   debug(name: string, value: unknown): void;
   debugGlobal(name: `__levi${string}`, value: unknown): void;

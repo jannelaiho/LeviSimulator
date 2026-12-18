@@ -68,7 +68,6 @@ const MACHINE_SIDE_M = 0.25;
 const FIRE_SIZE: Partial<Record<HeatSource["kind"], number>> = { kota: 1.6, laavu: 1.2, firepit: 0.6, basket: 0.4, grill: 0.4 };
 const _fireAt = { x: 0, z: 0, r: 0 };
 const FIRE_KINDS: HeatSource["kind"][] = ["basket", "firepit", "laavu", "kota", "grill"];
-/** below this many euros the money plate names the nearest ATM */
 const LOW_CASH = 40;
 const hh = (m: number) =>
   `${String(Math.floor((((m % 1440) + 1440) % 1440) / 60)).padStart(2, "0")}:${String(Math.floor(((m % 60) + 60) % 60)).padStart(2, "0")}`;
@@ -708,7 +707,6 @@ export class ThingsGlue {
     }
   }
 
-  /** a player short of money is told where the nearest cash machine is, under the money on the plate */
   private updateCash(s: SimState): void {
     const el = this.cashEl;
     if (!el) return;

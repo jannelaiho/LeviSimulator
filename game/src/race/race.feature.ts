@@ -27,11 +27,9 @@ declare module "../features/context" {
   interface Handles {
     race: {
       book: RaceBook;
-      /** pistes first (kind "ski"), then the vehicle routes */
       courses: readonly RaceCourse[];
       /** a race is gathering, counting down, on or showing its result */
       busy: () => boolean;
-      /** what E would do now, and doing it (the same as pressing E) */
       label: () => string | null;
       act: () => boolean;
     };
@@ -41,7 +39,6 @@ declare module "../features/context" {
 /** metres from a course's top where a race can be hosted or joined; walking further than LEAVE_R off the start drops out */
 const START_R = 25;
 const LEAVE_R = 60;
-/** starts this close to each other count as the same one */
 const SAME_START_M = 3;
 /** a host only takes joiners this close to the start (their last known position) */
 const NEAR_R = START_R + 15;
@@ -128,7 +125,6 @@ export default defineFeature("race", {
     let act: Act = null;
     let actCourse: RaceCourse | null = null;
     let actOffer: Offer | null = null;
-    /** what the player races on now: skis or a board, or the class of the vehicle they drive */
     const rideOf = (s: SimState): RaceKind | null => {
       if (s.interior) return null;
       if (s.player.mode === "ski") return "ski";
@@ -161,7 +157,6 @@ export default defineFeature("race", {
       }
       const v = ride === "ski" ? null : currentVehicle(s);
       if ((v ? Math.abs(v.speed) : p.speed) > 4 || net.remotes.map.size === 0) return null;
-      // the nearest start; where routes share one (a road end, a junction) the one the player faces down
       const yaw = v ? v.yaw : p.yaw;
       const fx = -Math.sin(yaw);
       const fz = -Math.cos(yaw);
@@ -213,7 +208,6 @@ export default defineFeature("race", {
       return false;
     };
     const leaving = (): boolean => act === "leave" || act === "cancel" || act === "done";
-    // leaving is a standing control (src/player/promptFade.ts): its own id lets the prompt fade it
     const offs: (() => void)[] = [];
     for (const [id, priority, leaves] of [
       ["race", PRIORITY.talk - 10, false],
@@ -233,7 +227,6 @@ export default defineFeature("race", {
         }),
       );
     // At the wheel a tap of E stays "Get out" (the seat action, which also drops the driver from a gathering race), so
-    // hosting, joining and starting are on Hold E there: this ranks above the seat, and a tap falls through to it.
     offs.push(
       registerAction({
         id: "race.drive",
@@ -255,7 +248,6 @@ export default defineFeature("race", {
     const judge = new Judge();
     let tracking: Race | null = null;
     let lastT = 0;
-    // the waypoint arrow on a route: the next checkpoint, or the finish
     const target = { x: 0, z: 0, label: "", icon: "", text: "" };
     const gateAt: Pt = [0, 0];
     let shownGate = -1;
@@ -361,7 +353,6 @@ export default defineFeature("race", {
         }
         follow(c, p.x, p.z, judge.s);
         const el = t - r.goAt;
-        // on a piste a fall still counts as skiing; a vehicle racer has to stay at the wheel (or bars) of the same kind
         const riding = c.kind === "ski" ? p.mode === "ski" || p.mode === "crashed" : rideOf(f.state) === c.kind;
         const v = judge.step(c.len, hit.s, hit.d, p.x, p.z, riding, el, t - lastT);
         lastT = t;

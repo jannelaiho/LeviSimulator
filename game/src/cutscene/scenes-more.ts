@@ -9,7 +9,6 @@ import type { CastSpot, Scene, Shot } from "./script";
 
 type Line = readonly [text: string, act?: Act];
 
-/** A first meeting: a close shot, an over-the-shoulder shot and a pull-back, each with one line from the giver. */
 function meet(giver: GiverId, a: Line, b: Line, c: Line): Scene {
   const shots: Shot[] = [
     {
@@ -197,7 +196,6 @@ export const SCENES_MORE: readonly Scene[] = [
   ),
 ];
 
-/** One cast member of the village, for the promotion scene. */
 const VILLAGE: readonly CastSpot[] = [
   spot("vl-a", "street", "local", -1.9, 0.6, "giver"),
   spot("vl-b", "ski", "tourist", 2.0, 0.4, "giver"),

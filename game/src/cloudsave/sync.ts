@@ -16,7 +16,7 @@ const PUSH_EVERY_MS = 4 * 60_000;
 const PUSH_HIDDEN_MS = 30_000;
 /** after a failed write, the next try waits this long (ms) */
 const RETRY_MS = 2 * 60_000;
-/** a keepalive request survives the page closing, but browsers cap its body near 64 kB */
+// browsers cap a keepalive body near 64 kB
 const KEEPALIVE_MAX = 60_000;
 const HEAD_TIMEOUT_MS = 3_000;
 const GET_TIMEOUT_MS = 10_000;
@@ -24,7 +24,6 @@ const PUT_TIMEOUT_MS = 15_000;
 
 export interface SyncHost {
   readonly store: CharStore;
-  /** what other systems keep for this character outside its save */
   extra(id: string): Record<string, unknown>;
   /** hands a restored character's extra data back to those systems */
   adopt(id: string, extra: Record<string, unknown>): void;
@@ -43,7 +42,6 @@ function apiBase(): string {
   return "/api/save";
 }
 
-/** SHA-256 of a payload, for telling whether this device has progress the backup lacks */
 async function digest(text: string): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return Array.from(d.slice(0, 16), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -239,7 +237,6 @@ export class CloudSync {
     if (have && this.busy.has(have.id)) throw new Error(`${have.name} is still being backed up. Try again in a moment.`);
     if (have?.cloud) {
       const now = await this.payload(have.id);
-      // the same revision, or one this device wrote itself: what is here is as new as the backup or newer
       if (have.cloud.rev === r.v.rev || (now && this.mine(have.cloud, r.v, now.sum))) {
         if (have.cloud.rev !== r.v.rev) this.adoptHead(have, have.cloud, r.v);
         store.setActive(have.id);

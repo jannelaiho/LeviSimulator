@@ -7,7 +7,6 @@ export const ROPE_LEN = 4;
 export const ROPE_SNAP = 11;
 /** the hook sits this far behind the snowmobile's centre */
 export const HOOK_BACK = 0.9;
-/** the piste groomer is a much longer machine, its hitch is further back */
 export const SNOWCAT_HOOK_BACK = 3.8;
 /** a groomer crawls: rope slips and grabs are judged against these instead of the snowmobile's limits (m/s) */
 export const SNOWCAT_GRAB_MAX_SPEED = 4;
@@ -32,11 +31,9 @@ const ACCEL_MAX = 26;
 export interface RopePull {
   ax: number;
   az: number;
-  /** distance from the hook, m */
   dist: number;
 }
 
-/** Hook position behind a vehicle at (x, z) facing yaw (forward = (-sin yaw, -cos yaw)). */
 export function hookOf(x: number, z: number, yaw: number, out: { x: number; z: number }, back: number = HOOK_BACK): { x: number; z: number } {
   out.x = x + Math.sin(yaw) * back;
   out.z = z + Math.cos(yaw) * back;
@@ -53,7 +50,7 @@ export function ropePull(px: number, pz: number, pvx: number, pvz: number, hx: n
   if (d <= ROPE_LEN || d < 1e-4) return out;
   const ux = dx / d;
   const uz = dz / d;
-  const closing = (hvx - pvx) * ux + (hvz - pvz) * uz; // > 0: the hook is pulling away
+  const closing = (hvx - pvx) * ux + (hvz - pvz) * uz;
   let a = K * (d - ROPE_LEN) + DAMP * closing;
   a = Math.max(0, Math.min(ACCEL_MAX, a));
   out.ax = ux * a;

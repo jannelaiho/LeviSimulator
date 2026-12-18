@@ -13,7 +13,6 @@ export const DAY_ODDS = 0.45;
 /** the rumour starts between these minutes of the day (09:00 to 13:00) */
 const START_FROM = 9 * 60;
 const START_SPAN = 240;
-/** the chance that a strike during the frenzy is the giant pike */
 export const GIANT_ODDS = 0.22;
 /** the giant pike's weight in kg: well past the lake record of 13.7 */
 export const GIANT_KG: [number, number] = [14.5, 19.5];
@@ -56,7 +55,6 @@ export class Claims {
     if (this.mine.has(day)) this.mine.set(day, now);
   }
 
-  /** I landed the pike on `day`. True when my claim stands for now; false when somebody has it already. */
   land(day: number, self: number, now: number): boolean {
     if (this.winner.has(day) || this.mine.has(day)) return false;
     this.mine.set(day, now);
@@ -83,7 +81,6 @@ export class Claims {
     return true;
   }
 
-  /** whether somebody (or I) have won `day` */
   decided(day: number): boolean {
     return this.winner.has(day) || this.mine.has(day);
   }

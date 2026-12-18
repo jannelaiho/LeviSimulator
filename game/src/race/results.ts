@@ -12,7 +12,6 @@ export interface RaceResult {
   /** course id and name as the race saw them */
   course: string;
   name: string;
-  /** 1-based finishing place among the racers, and how many raced */
   place: number;
   of: number;
   /** seconds, start penalty included */

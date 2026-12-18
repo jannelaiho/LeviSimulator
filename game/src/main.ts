@@ -9,7 +9,6 @@ import { PromptLine } from "./boot/promptLine";
 import { bootCore, bootSystems, bootUi, saveGame } from "./boot/setup";
 import { loadIntro } from "./boot/trip";
 
-/** The `?debug` handles the end-to-end tests and the dev console use. */
 function installDebugHandles(g: Game, prompt: PromptLine): void {
   if (!DEBUG) return;
   Object.assign(window, {
@@ -44,7 +43,6 @@ function installDebugHandles(g: Game, prompt: PromptLine): void {
 }
 
 async function main(): Promise<void> {
-  // The setup stages fill this in order; see `Game`.
   const g = {} as Game;
   await bootCore(g);
   bootSystems(g);

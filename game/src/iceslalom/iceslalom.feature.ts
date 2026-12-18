@@ -74,7 +74,6 @@ export default defineFeature(
             const x = c.gates[i][0] + c.side[0] * CONE_OFF * (k ? 1 : -1);
             const z = c.gates[i][1] + c.side[1] * CONE_OFF * (k ? 1 : -1);
             cones.setMatrixAt(i * 2 + k, m4.makeTranslation(x, ctx.world.heightAt(x, z) + 0.55, z));
-            // start orange-red, finish green, the rest orange
             cones.setColorAt(i * 2 + k, col.set(i === 0 ? 0xe03030 : i === GATES - 1 ? 0x30b050 : 0xff7a1a));
           }
         }
@@ -156,7 +155,6 @@ export default defineFeature(
           return;
         }
         if (!sl.run) {
-          // the run begins at the start gate, driving in from the roll-in side
           if (lightEnough(v.kind) && atGate(c, 0, v.x, v.z)) sl.run = { gate: 1, t: 0 };
           return;
         }

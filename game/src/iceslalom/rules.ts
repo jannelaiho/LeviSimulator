@@ -28,7 +28,6 @@ export const SHORE_M = 14;
 /** a run is dropped after this long, or when the car is this far from the course */
 export const MAX_S = 90;
 export const LOST_M = 70;
-/** fastest run that counts for the board and the time that pays the prize */
 export const PAR_S = 24;
 export const PRIZE_EURO = 30;
 export const PRIZE_FUN = 5;
@@ -47,9 +46,7 @@ export interface Window {
 }
 
 export interface Course {
-  /** gate centres in driving order, the first is the start line and the last the finish */
   gates: [number, number][];
-  /** unit vector along the course, and the one across it (cones stand at ± CONE_OFF along this) */
   dir: [number, number];
   side: [number, number];
 }
@@ -67,15 +64,10 @@ const gateAt = (ox: number, oz: number, dx: number, dz: number, i: number): [num
   return [ox + dx * i * SPACING - dz * swing, oz + dz * i * SPACING + dx * swing];
 };
 
-/** Whether ice at (x, z) is thick enough, inside the lake and away from the shore. */
 export function safeAt(L: LakeInfo, x: number, z: number): boolean {
   return pointInPoly(x, z, L.lake.outline) && shoreDist(x, z, L.lake.outline).d >= SHORE_M && thicknessAt(L, x, z).t >= SAFE_CM;
 }
 
-/**
- * Lay the course out on a lake: the candidate nearest `near` whose every gate, cone and run-out is on safe ice, tried in
- * 16 headings. Null when the lake has no room (then the event simply does not happen there).
- */
 export function layout(L: LakeInfo, near: { x: number; z: number }): Course | null {
   let found: { c: Course; d: number } | null = null;
   const N = 9;
@@ -123,7 +115,6 @@ function tryCourse(L: LakeInfo, ox: number, oz: number, dx: number, dz: number):
 
 export type Run = { gate: number; t: number };
 
-/** A run starts when the car reaches the start gate. */
 export const atGate = (c: Course, i: number, x: number, z: number): boolean => Math.hypot(c.gates[i][0] - x, c.gates[i][1] - z) <= PASS_R;
 
 /**
@@ -145,5 +136,4 @@ export function stepRun(c: Course, run: Run, x: number, z: number, dt: number): 
 /** Money for a run: only a run at or under par pays. */
 export const prizeFor = (t: number): number => (t <= PAR_S ? PRIZE_EURO : 0);
 
-/** The time as the prompt line shows it. */
 export const fmt = (t: number): string => t.toFixed(1) + " s";

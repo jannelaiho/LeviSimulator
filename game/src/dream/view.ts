@@ -13,7 +13,6 @@ import { CAUGHT_R, dreaming, watched, type Dream } from "../sim/dream";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { reindeerGeometries } from "../npc/reindeer";
 
-/** night fog lit from below by street lamps: grey enough for the black thing to stand out against */
 const FOG = new THREE.Color(0x2b2f38);
 const FOG_NEAR = 2;
 const FOG_FAR = 38;
@@ -35,7 +34,6 @@ const LINES = [
   "Your phone has 1 % battery and 400 messages from a reindeer.",
 ];
 const CLOSE = "It is right behind you.";
-/** scene groups put away during the dream, by name */
 const AWAY = ["sky", "events"];
 const WATCHED = "It stands still while you look at it.";
 

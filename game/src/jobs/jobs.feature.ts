@@ -17,7 +17,6 @@ interface Placed {
   venue: Venue;
   x: number;
   z: number;
-  /** the spot a step in front of the board, where a player reads it */
   stand: [number, number];
   /** prompt labels, built once so the prompt does not build strings every frame */
   takeLabel: string;
@@ -28,7 +27,6 @@ interface Placed {
 /** seconds past the limit before the customer gives up and orders elsewhere */
 const GIVE_UP_S = 180;
 
-/** A post with a painted board, like the cabins' for-rent signs. */
 function makeSign(text: string, post: THREE.BufferGeometry, postMat: THREE.Material, board: THREE.BufferGeometry): THREE.Group {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -112,7 +110,6 @@ export default defineFeature("jobs", {
     }
 
     let run: Run | null = null;
-    /** the board the running run came from, for its hand-over label */
     let from: Placed | null = null;
     let last = "";
     let runState: SimState | null = null;
@@ -215,7 +212,6 @@ export default defineFeature("jobs", {
     ctx.onTick("afterStep", (t) => {
       if (!run) return;
       if (t.state !== runState) {
-        // another character or a restored save: the run was not theirs
         clear();
         return;
       }

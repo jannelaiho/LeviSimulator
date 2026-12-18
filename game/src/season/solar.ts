@@ -11,7 +11,6 @@ const RAD = Math.PI / 180;
 export interface Sun {
   /** local clock hour of solar noon (summer time included) */
   noon: number;
-  /** half the time the sun is above the horizon, in hours: 0 = polar night, 12 = midnight sun */
   half: number;
   /** the sun's height at noon, in radians (negative in polar night) */
   maxElev: number;
@@ -38,7 +37,6 @@ export function sunOn(year: number, month: number, day: number, dst: number, lat
   return { noon, half, maxElev: Math.asin(Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl)) };
 }
 
-/** Summer time in the EU: last Sunday of March to last Sunday of October (day granularity, close enough for a sky). */
 export function summerTime(year: number, month: number, day: number): number {
   if (month < 3 || month > 10) return 0;
   if (month > 3 && month < 10) return 1;

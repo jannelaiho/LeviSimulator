@@ -303,7 +303,6 @@ export default defineFeature("ghost", {
     ctx.onFrame("afterNpcs", (f) => {
       const dt = f.paused || !f.playing ? 0 : f.dt;
       if (f.state !== state) {
-        // a new trip or a loaded save replaces the state: whatever was going on is over
         state = f.state;
         stop();
         resultT = 0;

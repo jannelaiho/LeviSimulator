@@ -22,7 +22,6 @@ export default defineFeature("legend", {
     addQuests(FINALES);
     addQuests(FINALES_MORE);
 
-    /** the bar nearest Jonna, where her staff prices apply */
     const jonnaBar = (): string | undefined => {
       const at = quests.giverAt("bartender");
       if (!at) return undefined;
@@ -85,7 +84,6 @@ export default defineFeature("legend", {
       state: () => legendOf(ctx.state()),
       standing: () => standingOf(ctx.state()),
       title: () => titleOf(ctx.state()),
-      /** runs the arc bookkeeping as if this quest had just been finished */
       finish: (id: string) => {
         const def = QUEST_BY_ID.get(id);
         return def ? finished(ctx.state(), def) : "";

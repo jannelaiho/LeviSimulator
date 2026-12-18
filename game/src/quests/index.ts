@@ -63,7 +63,6 @@ export function questsOf(s: SimState): QuestSave {
 
 export interface ActiveRow {
   id: string;
-  /** index in the active list, for track() */
   n: number;
   title: string;
   giver: string;
@@ -73,7 +72,6 @@ export interface ActiveRow {
   prog: string;
   handIn: boolean;
   tracked: boolean;
-  /** where the current step leads, when it has a place */
   target: Target | null;
 }
 export interface OfferRow {
@@ -81,7 +79,6 @@ export interface OfferRow {
   title: string;
   giver: string;
   giverId: GiverId;
-  /** where the giver stands now */
   x: number;
   z: number;
   pitch: string;
@@ -94,7 +91,6 @@ export interface CoopRow {
   giver: string;
   step: string;
   prog: string;
-  /** the group, "you, Anna" */
   who: string;
   tracked: boolean;
 }
@@ -121,7 +117,6 @@ export interface QuestOptions {
 
 /** A story layered on the quests (src/legend): which hidden quests it opens, and what the givers say about it. */
 export interface QuestStory {
-  /** whether a `story` quest is offered to this player now */
   open(s: SimState, def: QuestDef): boolean;
   /** the giver's greeting while they have an offer, in place of their usual hello */
   hello(s: SimState, giver: GiverId): string | null;
@@ -252,13 +247,9 @@ export class QuestSystem {
   readonly coop: Coop;
   /** extra sections features add to the phone's Quests app, as escaped HTML */
   readonly sections: ((s: SimState) => string)[] = [];
-  /** set by a story feature that layers arcs over the quests; null while none is on */
   story: QuestStory | null = null;
-  /** an action a story asks a giver to play in place of their usual one */
   readonly giverActs = new Map<GiverId, Act>();
-  /** extra people a story stands in the world for a moment, drawn like quest extras but facing `yaw` */
   readonly cast: (QuestExtra & { yaw: number })[] = [];
-  /** hides the givers' markers and the quest waypoint while a story owns the screen */
   quiet = false;
   private givers: GiverSpot[] = [];
   private actors = new Actors();
@@ -915,7 +906,6 @@ export class QuestSystem {
     this.hudT = 1;
   }
 
-  /** Makes the n-th active quest the tracked one (the HUD tracker and waypoint follow it). */
   track(n: number): void {
     const s = this.state;
     if (!s) return;

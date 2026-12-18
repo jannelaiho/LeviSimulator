@@ -34,11 +34,9 @@ export interface DropOptions {
   commands: Command[];
   getState: () => SimState;
   save: () => void;
-  /** the low graphics tier: no snow patch, a shorter range and a few things drawn at most */
   low?: () => boolean;
 }
 
-/** draw things within this range (m) */
 const VIEW_R = 70;
 /** on low graphics: the range (m) and the most things drawn at once (the nearest) */
 const VIEW_R_LOW = 35;
@@ -355,7 +353,6 @@ export class DropGlue {
     }
   }
 
-  /** low graphics: the draw range that keeps it to the nearest MAX_DRAWN_LOW things within VIEW_R_LOW */
   private nearCut(px: number, pz: number): number {
     const near = this.near;
     let n = 0;

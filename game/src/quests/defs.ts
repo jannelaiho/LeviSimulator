@@ -146,7 +146,6 @@ export interface QCtx {
   toast(text: string, kind?: "info" | "good" | "bad" | "drunk"): void;
   sayAt(x: number, z: number, text: string, who?: string): void;
   follow(r: QuestRun, speed: number, lost: string[]): boolean;
-  /** northern-lights strength 0..1 right now (render/weather.ts) */
   aurora: number;
   free(x: number, z: number): Pt2;
 }

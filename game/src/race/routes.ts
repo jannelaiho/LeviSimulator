@@ -41,13 +41,11 @@ export const OFF_ROUTE: Record<RaceKind, { m: number; s: number }> = {
 
 /** metres between checkpoints */
 export const GATE_M = 200;
-/** the stretch of route a racer is judged against: this far behind their furthest point and this far ahead of it */
 export const BACK_M = 40;
 export const AHEAD_M = 200;
 
 const key = (p: Pt): string => `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`;
 
-/** the ways of these kinds joined through plain joints, each with the id of the way it was started from */
 export function chains(roads: readonly RoadData[], kinds: readonly RoadKind[]): { id: string; name: string; pts: Pt[] }[] {
   const ways = roads.filter((r) => kinds.includes(r.kind) && r.points.length >= 2);
   const at = new Map<string, number[]>();
@@ -72,7 +70,6 @@ export function chains(roads: readonly RoadData[], kinds: readonly RoadKind[]): 
         const k = key(tail ? pts[pts.length - 1] : pts[0]);
         const here = at.get(k) ?? [];
         const j = here.find((n) => !used.has(n));
-        // a loop closing on itself, a junction of three or more, or a dead end
         if (here.length !== 2 || j === undefined) break;
         used.add(j);
         let q = ways[j].points;
@@ -118,7 +115,6 @@ export function cut(id: string, name: string, kind: RaceKind, line: readonly Pt[
   return { id, name, kind, pts, cum, len, gates };
 }
 
-/** every vehicle route of the world, both ways along each line */
 export function buildRoutes(roads: readonly RoadData[]): RaceCourse[] {
   const out: RaceCourse[] = [];
   for (const kind of ["snowmobile", "kicksled", "car"] as const) {

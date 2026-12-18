@@ -16,7 +16,6 @@ export const FAR_M = 120;
 /** a teleport must bring you at least this much (m) closer than you are, or it is no help */
 export const HOP_GAIN_M = 150;
 
-/** The hotspot that lands you nearest the place, or null when none beats walking by HOP_GAIN_M. */
 export function nearestHop(from: Spot, to: Spot, spots: readonly HopSpot[]): HopSpot | null {
   let best: HopSpot | null = null;
   let bd = Infinity;

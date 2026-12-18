@@ -14,7 +14,6 @@ export interface Sighting {
 }
 
 const SEED = 0x0f0;
-/** Share of nights with a sighting. */
 export const UFO_ODDS = 0.3;
 const r = (day: number, salt: number) => hash01(day * 6007 + SEED, salt, SEED);
 
@@ -57,7 +56,6 @@ export function ufoDrift(clock: number, out: [number, number]): [number, number]
   return out;
 }
 
-/** Furthest the camera can be from the craft and still frame it: it hovers up to 1.1 km from the square and shows from afar. */
 export const PHOTO_RANGE = 1500;
 /** cos of the largest angle off screen centre that counts as having it in frame (about 30 degrees) */
 export const PHOTO_VIEW = 0.86;

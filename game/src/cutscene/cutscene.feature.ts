@@ -34,7 +34,6 @@ function due(s: SimState, giver: GiverId): Scene | null {
   const finale = sceneFor(giver, "finale");
   if (finale && stepOf(s, giver) >= ARC_STEPS) {
     if (!seen.includes(finale.id)) return finale;
-    // every arc done: the promotion plays here, at whoever the player is talking to
     return arcsDoneOf(s) >= LOCALS.length && !seen.includes(PROMOTION.id) ? { ...PROMOTION, giver } : null;
   }
   const meet = sceneFor(giver, "meet");
@@ -70,13 +69,12 @@ export default defineFeature("cutscene", {
     const safe = (s: SimState): boolean => {
       const p = s.player;
       if (p.mode !== "walk" || s.interior || hurt(s) || p.clm || p.perch || Math.hypot(p.vx, p.vz) >= STILL) return false;
-      // not while aiming: the aim zoom eases out during the scene and the saved field of view would bring it back
+      // not while aiming: the saved field of view would bring the aim zoom back
       return now() - brawl.fightAt > CALM_S && ctx.rig.aim <= 0.001;
     };
     /** any blow taken counts, not only a fist fight: snowballs, shots and shoves raise the hit counter too */
     const hits = (s: SimState): number => s.brawl?.hitSeq ?? 0;
 
-    /** Starts a scene by its giver; `force` (tests) skips the safe-spot rules. */
     const start = (s: SimState, sc: Scene, force: boolean, after?: () => void): boolean => {
       const at = quests.giverAt(sc.giver);
       if (!at || player.playing) return false;
@@ -98,7 +96,6 @@ export default defineFeature("cutscene", {
         // Off skips the scene without marking it seen, so switching it back on plays it at the next talk.
         if (!prefs.cutscenes) return false;
         const sc = due(s, giver);
-        // a finale that completes the set leads straight into the promotion
         return (
           !!sc &&
           start(s, sc, false, () => {
@@ -122,7 +119,6 @@ export default defineFeature("cutscene", {
       (on) => setPrefs({ cutscenes: on }),
     );
 
-    // The player stands still while a scene runs, whatever keys were already held.
     ctx.onTick("beforeStep", (t) => {
       if (!player.playing) return;
       const i = t.input;
@@ -153,7 +149,6 @@ export default defineFeature("cutscene", {
 
     ctx.onPromptOverride(() => (player.playing ? "" : noteT > 0 ? note : null));
 
-    // Replay buttons on the Locals list in the Quests app.
     const onReplay = (e: MouseEvent) => {
       const b = (e.target as Element | null)?.closest?.<HTMLElement>("[data-replay]");
       const sc = b && SCENE_BY_ID.get(b.dataset.replay ?? "");
@@ -173,7 +168,6 @@ export default defineFeature("cutscene", {
         return !!sc && start(ctx.state(), sc, true);
       },
       skip: () => player.stop("skip"),
-      /** the settings switch, for tests */
       setEnabled: (on: boolean) => setPrefs({ cutscenes: on }),
       playing: () => player.playing?.id ?? null,
       time: () => player.time,

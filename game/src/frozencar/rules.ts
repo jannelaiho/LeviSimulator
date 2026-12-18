@@ -19,7 +19,6 @@ export const REACH = 4;
 /** how close the player's own car must stand for the cables to reach */
 export const CABLE_REACH = 11;
 export const PUSHES = 6;
-/** the stalled car is picked this far from the player, and let go when they are further than GIVE_UP */
 export const PICK_MIN = 40;
 export const PICK_MAX = 260;
 export const GIVE_UP = 450;
@@ -27,7 +26,6 @@ export const GIVE_UP = 450;
 export const PATIENCE = 600;
 
 const CARS = new Set(["car", "van", "pickup"]);
-/** a parked car with an engine, not a sled or a pile of snow */
 export const canStall = (kind: string): boolean => CARS.has(kind);
 
 /** The parked car to stall: a random one, between PICK_MIN and PICK_MAX metres from the player, outside `skip`. */
@@ -49,7 +47,6 @@ function ok(c: StallCar, px: number, pz: number, skip?: ReadonlySet<number>): bo
 /** Whether a car of the player's at (vx, vz) is close enough to the stalled car for the cables. */
 export const cablesReach = (car: { x: number; z: number }, vx: number, vz: number): boolean => Math.hypot(car.x - vx, car.z - vz) <= CABLE_REACH;
 
-/** What the tourists give: more for the quick jump-start than for a sweaty push. r is 0..1. */
 export const thanks = (jump: boolean, r: number): number => (jump ? 30 : 20) + Math.floor(r * 4) * 5;
 
 /** metres a shoved stalled car may move before it counts as taken */

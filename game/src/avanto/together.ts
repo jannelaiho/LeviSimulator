@@ -37,11 +37,9 @@ export interface Party {
   host: number;
   run: number;
   seed: number;
-  /** the room the dare is in */
   room: string;
   /** when the open was heard or sent (seconds, the caller's clock) */
   at: number;
-  /** every player in the dare but the one keeping this record */
   friends: Map<number, number>;
 }
 
@@ -68,7 +66,6 @@ export function hear(p: Party, self: number, id: number, op: string, data: reado
   else if (op === "done" && p.friends.has(id) && typeof data[2] === "number" && data[2] >= 0 && data[2] <= AVANTO_DONE_MAX) p.friends.set(id, data[2] / 10);
 }
 
-/** A friend left the room or the game while in: they count as out now. */
 export function gone(p: Party, id: number, t: number): void {
   if (p.friends.get(id) === -1) p.friends.set(id, t);
 }

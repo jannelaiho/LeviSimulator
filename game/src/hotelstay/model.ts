@@ -6,7 +6,7 @@
 
 export type StayStep = "ski" | "desk" | "room" | "done";
 
-/** lives in the saved trip as `stay`; absent for anyone who did not arrive by helicopter */
+// saved in the trip under `stay`
 export interface StayState {
   v: 1;
   step: StayStep;
@@ -16,7 +16,6 @@ export interface StayState {
 
 export type WithStay = { stay?: StayState };
 
-/** euros in the welcome basket */
 export const BASKET_EUR = 60;
 /** metres from the hotel door at which the walk down counts as arrived */
 export const HOTEL_NEAR_M = 40;
@@ -49,7 +48,6 @@ export function next(st: StayState, at: { inHotel: boolean; distToHotel: number;
   return null;
 }
 
-/** check-in is still ahead (walking down or at the desk) */
 export const checkInPending = (st: StayState | undefined): boolean => st?.step === "ski" || st?.step === "desk";
 
 /** the check-in row is on offer only at the desk step */

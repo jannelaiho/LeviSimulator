@@ -15,7 +15,6 @@ import { givers, group, type Giver, type Input, type Place, type Row } from "./m
 
 const REFRESH_S = 0.5;
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-/** "Jonna (bartender)" reads as "Jonna" */
 const nameOf = (g: keyof typeof GIVERS): string => GIVERS[g].label.replace(/\s*\(.*\)$/, "");
 const roleOf = (g: GiverId): string => /\(([^)]*)\)/.exec(GIVERS[g].label)?.[1] ?? "";
 const HOTEL_WP = "stay.hotel";

@@ -132,6 +132,13 @@ export default defineFeature("setups", {
       moose(dist = 30): Result {
         return !!ctx.npcs.spawnMoose(dist) || "no room for a moose here";
       },
+      ski(on = true): Result {
+        const s = ctx.state();
+        if (on) s.stats.hasSkis = true;
+        const skiing = s.player.mode === "ski";
+        if (on !== skiing && (s.player.mode === "walk" || skiing)) ctx.push({ type: "toggleSkis" });
+        return s.player.mode === "walk" || skiing || `cannot change skis while ${s.player.mode}`;
+      },
       vehicle(kind: VehicleKind = "car", dist = 0): Result {
         const p = ahead(ctx, dist);
         ctx.push({ type: "drive", cmd: { a: "enterNpc", kind, x: p.x, z: p.z, yaw: p.yaw, color: "#b02a2a" } });

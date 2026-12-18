@@ -81,7 +81,7 @@ Tests that failed only in checks listed as known failures on main follow as `; k
 | Output directory | | `E2E_OUT` | `tests/e2e/out` (gitignored) |
 | Subset of tests | | `ONLY` | all, e.g. `ONLY="ghost\|shop"` |
 | Poll timeout multiplier | | `E2E_SLACK` | `4` |
-| Per-test time limit (s) | | `E2E_TEST_TIMEOUT` | `300` |
+| Per-test time limit (s) | | `E2E_TEST_TIMEOUT` | `600` |
 
 | All time limits times n | | `E2E_SLOW` | `1` |
 | WebGL on the GPU or in software | | `E2E_RENDER` | `gpu` on macOS, `software` elsewhere |

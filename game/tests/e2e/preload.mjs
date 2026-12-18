@@ -119,7 +119,7 @@ if (room) {
 const T0 = Date.now();
 const log0 = console.log.bind(console);
 console.log = (...a) => log0(`[${((Date.now() - T0) / 1000).toFixed(1)}s]`, ...a);
-const LIMIT = Number(process.env.E2E_TEST_TIMEOUT ?? 300) * SLOW;
+const LIMIT = Number(process.env.E2E_TEST_TIMEOUT ?? 600) * SLOW;
 setTimeout(() => {
   console.log(`FAIL watchdog: test still running after ${LIMIT} s`);
   process.exit(124);

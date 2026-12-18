@@ -14,7 +14,7 @@ Moved out of [CLAUDE.md](../CLAUDE.md) so it loads only for code work. Read it b
   (`game/src/place/anchors.ts`). A new set of anchors is its own `places/levi/anchors/<area>.json` plus one import
   in `anchors.ts`; `place-unit` checks every feature anchor exists in the world data.
   Code imports pack files from `places/levi/`; a `PLACE=<id>` client build redirects those imports to
-  `places/<id>/` (`game/placePack.ts`), so every pack needs each file the game imports. Unit tests and the type
+  `places/<id>/` (`game/placePack.ts`), so every pack needs each file the game imports, except under `content/`: a Levi-only content file the pack lacks falls back to the inert stand-in of the same path in `game/src/place/emptyContent/` (a `*.feature.ts` there is dropped when the pack has a feature of that id). `tools/smoke-place.sh [id]` builds a pack, starts its Worker and has two players meet; `places/test` is the empty pack it uses. Unit tests and the type
   check always use Levi; place-only features live in `places/<id>/content/*.feature.ts`, which the registry finds for the chosen pack only (a bare import such as `three` there resolves from `game/`); the Worker gets only `place.json`, through `__PLACE__` (`game/wranglerPlace.mjs`).
 - **Ground height.** `World.heightAt` includes the drawn road surface. Stand things on it; do not add your own offset.
 - **Controls** are registered in `game/src/player/actions.ts`. Three rules pick the key: E acts on the world

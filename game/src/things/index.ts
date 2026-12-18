@@ -16,7 +16,7 @@ import { SEATS_DEBUG } from "../world/seats";
 import { openYardStats } from "../world/openYards/dress";
 import { FOREST_POIS } from "../npc/forestLife";
 import { xcNet } from "../sim/xcTrack";
-import { tourSites } from "../../../places/levi/content/tours/sites";
+import { hasTours, tourSites } from "../../../places/levi/content/tours/sites";
 import { wxReport } from "../weather/report";
 import { MachineView, type MachineSpot } from "./models";
 import { BoardOverlay, type BoardNotice } from "./board";
@@ -114,11 +114,13 @@ export class ThingsGlue {
     });
     const xcKota = xcNet(f).kota;
     if (xcKota) registerHeat({ id: `xc:kota:${Math.round(xcKota.x)}:${Math.round(xcKota.z)}`, kind: "kota", x: xcKota.x, z: xcKota.z, r: 6, power: 1.2 });
-    const t = tourSites(f);
-    const [fx, fz] = t.safari.fire;
-    registerHeat({ id: "tour:laavu", kind: "laavu", x: fx, z: fz, r: 4.5, power: 1, flame: true });
-    const k = t.reindeer.kota;
-    registerHeat({ id: "tour:kota", kind: "kota", x: k.x, z: k.z, r: 5, power: 1 });
+    if (hasTours) {
+      const t = tourSites(f);
+      const [fx, fz] = t.safari.fire;
+      registerHeat({ id: "tour:laavu", kind: "laavu", x: fx, z: fz, r: 4.5, power: 1, flame: true });
+      const k = t.reindeer.kota;
+      registerHeat({ id: "tour:kota", kind: "kota", x: k.x, z: k.z, r: 5, power: 1 });
+    }
   }
 
   private registerTubs(): void {

@@ -182,8 +182,9 @@ const files = [];
 const walk = (d) => {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
     const p = path.join(d, e.name);
-    if (e.isDirectory()) walk(p);
-    else if (e.name.endsWith(".feature.ts")) files.push(p);
+    if (e.isDirectory()) {
+      if (e.name !== "emptyContent") walk(p);
+    } else if (e.name.endsWith(".feature.ts")) files.push(p);
   }
 };
 walk(path.join(ROOT, "src"));

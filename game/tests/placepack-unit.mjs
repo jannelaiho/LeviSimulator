@@ -28,5 +28,22 @@ if (!missing.includes("places/other/signs.json")) fail(`a missing pack file does
 const glob = '"../../../places/levi/content/**/*.feature.ts"';
 if (packContentGlob(glob, "levi") !== glob) fail("a Levi build moves the content glob");
 if (packContentGlob(glob, "other") !== '"../../../places/other/content/**/*.feature.ts"') fail("the content glob does not follow the pack");
+const leviBar = path.join(root, "places", "levi", "content", "events", "barWalk.ts");
+fs.mkdirSync(path.dirname(leviBar), { recursive: true });
+fs.writeFileSync(leviBar, "");
+let noStand = "";
+try {
+  packTarget(leviBar, root, "other");
+} catch (e) {
+  noStand = e.message;
+}
+if (!noStand.includes("places/other/content/events/barWalk.ts")) fail(`a content file with no pack copy and no stand-in did not fail: "${noStand}"`);
+const stand = path.join(root, "game", "src", "place", "emptyContent", "events", "barWalk.ts");
+fs.mkdirSync(path.dirname(stand), { recursive: true });
+fs.writeFileSync(stand, "");
+if (packTarget(leviBar, root, "other") !== stand.split(path.sep).join("/")) fail("a content file the pack lacks does not fall back to the stand-in");
+fs.mkdirSync(path.join(root, "places", "other", "content", "events"), { recursive: true });
+fs.writeFileSync(path.join(root, "places", "other", "content", "events", "barWalk.ts"), "");
+if (!packTarget(leviBar, root, "other").includes("/places/other/content/")) fail("the pack's own content file lost to the stand-in");
 fs.rmSync(root, { recursive: true, force: true });
 console.log("placepack unit ok");

@@ -166,6 +166,8 @@ function route(obs: Obstacles, ctrl: Pt[], closed: boolean, hw: number): TPath {
 
 let cache: { f: WorldFeatures; sites: TourSites } | null = null;
 
+export const hasTours = true;
+
 export function tourSites(f: WorldFeatures): TourSites {
   if (cache && cache.f === f) return cache.sites;
   const obs = new Obstacles(f);

@@ -1,0 +1,51 @@
+{
+  "id": "test",
+  "name": "Test Place",
+  "title": "Test Place",
+  "workerName": "place-test",
+  "shortName": "Levi",
+  "village": "Sirkka",
+  "defaultRoom": "sirkka-1",
+  "world": "world",
+  "timeZone": "Europe/Helsinki",
+  "crs": "EPSG:3067",
+  "centre": {
+    "lat": 67.7897,
+    "lon": 24.8424
+  },
+  "core": {
+    "x": -1450,
+    "z": -1800
+  },
+  "area": {
+    "e0": 405800,
+    "e1": 412200,
+    "n0": 7517800,
+    "n1": 7524200,
+    "playSize": 5400,
+    "heightGrid": 1025
+  },
+  "climate": {
+    "latitude": 67.8,
+    "longitude": 24.8,
+    "zoneMeridian": 30,
+    "polar": true,
+    "snow": true
+  },
+  "osm": {
+    "selectors": [
+      "way[\"piste:type\"]",
+      "relation[\"piste:type\"]",
+      "way[\"aerialway\"]",
+      "way[\"building\"]",
+      "way[\"highway\"]",
+      "way[\"natural\"=\"water\"]",
+      "node[\"amenity\"]",
+      "node[\"tourism\"]"
+    ]
+  },
+  "attribution": [
+    "Map data: National Land Survey of Finland (CC BY 4.0)",
+    "Map data: OpenStreetMap contributors (ODbL)"
+  ]
+}

@@ -8,6 +8,7 @@ import type { Look, Pose } from "../npc/rig";
 import { reindeerTint } from "../npc/reindeer";
 import type { ToursGlue } from "../../../places/levi/content/tours";
 import { HERD, PADDOCK_R } from "../../../places/levi/content/tours";
+import { hasTours } from "../../../places/levi/content/tours/sites";
 import { HERDER } from "../../../places/levi/content/tours/defs";
 import { wantedOf } from "../sim/wanted";
 import { forestRegistry } from "../world/trees";
@@ -935,7 +936,7 @@ export class ReindeerRide {
 
   private canJumpFence(r: Ride, dBlock: number, rad: number): boolean {
     const t = this.o.tours;
-    if (!t || r.v < 3.2) return false;
+    if (!t || !hasTours || r.v < 3.2) return false;
     const pd = t.sites.reindeer.paddock;
     const fx = -Math.sin(r.yaw),
       fz = -Math.cos(r.yaw);

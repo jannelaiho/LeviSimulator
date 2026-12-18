@@ -1,0 +1,23 @@
+{
+  "points": {
+    "tour.base": [-2505, -1612],
+    "tour.yard": [-2503, -1603],
+    "tour.paddock": [-2566, -1608],
+    "tour.kota": [-2520, -1634],
+    "tour.kotaFace": [-2532, -1622],
+    "tour.feed": [-2549, -1611],
+    "tour.shed": [-2458, -1657],
+    "tour.fire": [-2369, -1262],
+    "tour.auroraSpot": [-2379, -1243],
+    "tour.auroraDrop": [-2372, -1276],
+    "tour.entrance": [-2446, -1606],
+    "tour.lampStable": [-2534.5, -1618.5],
+    "heli.padNear": [-1451, -1563],
+    "quests.summitFallback": [554, 626],
+    "season.mountRef": [-1381, -1652],
+    "looks.coreCentre": [-1460, -1770],
+    "xc.village": [-1433, -1826],
+    "sledhill.top": [-876, -1345],
+    "sledhill.direction": [3, -93]
+  }
+}

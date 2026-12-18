@@ -3,7 +3,7 @@ import { hashStr } from "../seeded";
 import type { World } from "../types";
 import { iceField } from "../sim/iceField";
 import { heatSources } from "../world/heat";
-import { tourSites } from "../../../places/levi/content/tours/sites";
+import { hasTours, tourSites } from "../../../places/levi/content/tours/sites";
 import { xcNet } from "../sim/xcTrack";
 import { FIRE as SLED_FIRE, toWorld as sledAt } from "../sledhill/site";
 import { CK, type ClimbShape } from "../sim/climbShape";
@@ -45,8 +45,10 @@ interface SpotCtx {
 
 function addFireSpots({ f, near, add, rnd }: SpotCtx): void {
   const fires: [number, number][] = [];
-  const t = tourSites(f);
-  fires.push([t.reindeer.kota.x, t.reindeer.kota.z], [t.safari.fire[0], t.safari.fire[1]]);
+  if (hasTours) {
+    const t = tourSites(f);
+    fires.push([t.reindeer.kota.x, t.reindeer.kota.z], [t.safari.fire[0], t.safari.fire[1]]);
+  }
   const k = xcNet(f).kota;
   if (k) fires.push([k.x, k.z]);
   const q = sledAt(SLED_FIRE.s, SLED_FIRE.u);

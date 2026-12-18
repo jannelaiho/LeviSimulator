@@ -5,7 +5,7 @@ const out = await build({
   stdin: {
     contents: [
       `export * from "./src/snowman/keep.ts";`,
-      `export { worldMinutes } from "./src/net/worldClock.ts";`,
+      `export { worldMinutes } from "./src/net/worldMinutes.ts";`,
       `export { baseTemp } from "./src/weather/events.ts";`,
       `export { seasonAt } from "./src/season/calendar.ts";`,
     ].join("\n"),

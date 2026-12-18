@@ -77,8 +77,7 @@ export default defineFeature("heliRide", {
 
     /** true while `id`'s newest state is recent: a dropped player's last state is redrawn for half a minute */
     const sending = (id: number): boolean => {
-      const S = net.remotes.map.get(id)?.samples;
-      return !!S && S.length > 0 && net.remotes.serverNow() - S[S.length - 1].t < STALE_MS;
+      return !!net.remotes.map.get(id)?.heardWithin(net.remotes.serverNow(), STALE_MS);
     };
 
     const clash = (id: number, at: number): boolean => {

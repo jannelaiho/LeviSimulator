@@ -23,6 +23,8 @@ Moved out of [CLAUDE.md](../CLAUDE.md) so it loads only for code work. Read it b
 - **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients
   stay connected for minutes after a deploy: a protocol change must keep working with the previous client and
   the previous server. Add capability bits or optional trailing fields; never renumber or reuse.
+- **A remote player's slot stays held for 30 s after they drop** and nothing announces it, so their last state keeps being drawn. A feature that needs
+  to know the player is still live asks `RemotePlayer.heardWithin(serverNow, ms)` and sends its own heartbeat bit (state is otherwise sent only on change, keepalive 20 s).
 - **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
   other players. Append; never renumber.
 - **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).

@@ -426,6 +426,10 @@ export class RemotePlayer {
   private lastYaw = 0;
   private velX = 0;
   private velZ = 0;
+  heardWithin(serverNow: number, ms: number): boolean {
+    const last = this.samples[this.samples.length - 1];
+    return !!last && serverNow - last.t < ms;
+  }
   get velocityX(): number {
     return this.velX;
   }

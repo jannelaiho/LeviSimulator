@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
+import { makeVehicleModel } from "../drive/models";
 import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
 
 const q = new URLSearchParams(location.search);
@@ -39,11 +40,15 @@ if (set === "reindeer") {
   items.push(reindeer(false, phase, run), reindeer(true, phase, run));
 } else if (set === "sleigh") {
   items.push(new THREE.Mesh(sleigh(), mat));
+} else if (set === "vehicles") {
+  const kinds = (q.get("kinds") ?? "car,taxi,van,pickup,police,snowmobile,snowcat,bus,plow").split(",");
+  const colors = (q.get("colors") ?? "").split(",");
+  kinds.forEach((k, i) => items.push(makeVehicleModel(k as never, colors[i] || "#b02a2a").root));
 } else {
   for (const geo of [hareGeo, foxGeo, wolverineGeo, dogGeo]) items.push(new THREE.Mesh(geo(), mat));
 }
 items.forEach((o, i) => {
-  o.position.x = (i - (items.length - 1) / 2) * (set === "reindeer" ? 4.4 : 1.6);
+  o.position.x = (i - (items.length - 1) / 2) * (set === "reindeer" ? 4.4 : set === "vehicles" ? 5 : 1.6);
   o.rotation.y = -Math.PI / 2 + Number(q.get("yaw") || 0.6);
   scene.add(o);
 });

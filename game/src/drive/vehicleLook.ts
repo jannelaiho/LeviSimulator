@@ -1361,8 +1361,17 @@ function snowmobileShape(): { b: B; L: number; W: number } {
   b.add("paint", hood, "hood");
   for (const sx of [-1, 1]) b.add("paint", bx(0.05, 0.3, 0.9, sx * 0.4, 0.5, -0.1));
   b.add("black", bx(0.74, 0.14, 1.1, 0, 0.26, -0.8));
-  b.add("trim", bx(0.34, 0.12, 0.06, 0, 0.6, -1.33));
-  b.add("head", bx(0.3, 0.09, 0.05, 0, 0.6, -1.36));
+  for (const sx of [-1, 1]) {
+    b.add("trim", bx(0.2, 0.15, 0.06, sx * 0.17, 0.55, -1.36));
+    b.add("head", bx(0.16, 0.1, 0.05, sx * 0.17, 0.55, -1.39));
+    b.add("amber", bx(0.05, 0.04, 0.03, sx * 0.27, 0.45, -1.36));
+    b.add("black", bx(0.1, 0.012, 0.12, sx * 0.19, 0.8, -0.78));
+    b.add("steel", rod(sx * 0.36, 0.22, -1.2, sx * 0.46, 0.14, -0.95, 0.02));
+    b.add("steel", rod(sx * 0.36, 0.3, -1.1, sx * 0.44, 0.34, -0.88, 0.02));
+  }
+  b.add("trim", bx(0.5, 0.05, 0.05, 0, 0.34, -1.4));
+  b.add("trim", bx(0.34, 0.1, 0.14, 0, 0.99, -0.38), "bar", [0, 0.95, -0.3]);
+  for (const sx of [-1, 1]) b.add("black", rod(sx * 0.38, 1.0, -0.28, sx * 0.38, 1.0, -0.06, 0.03), "bar", [0, 0.95, -0.3]);
   for (const sx of [-1, 1]) b.add("black", new THREE.BoxGeometry(0.008, 0.05, 0.22).translate(sx * 0.34, 0.66, -0.95));
   const ws = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 12, 1, true, Math.PI - 0.85, 1.7);
   ws.rotateX(0.5).translate(0, 0.86, -0.22);

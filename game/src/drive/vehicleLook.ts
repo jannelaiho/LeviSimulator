@@ -1740,7 +1740,6 @@ function plowShape(): { b: B; L: number; W: number } {
   }
   b.add("steel", rod(0, 0.95, -3.75, 0, 0.8, -4.5, 0.08));
   for (const sx of [-1, 1]) {
-    b.add("steel", rod(sx * 0.3, 1.5, -3.75, sx * 0.3, 1.25, -4.3, 0.05));
     b.add("black", bx(0.45, 0.4, 0.03, sx * 1.12, 0.5, -2.2));
     b.add("steel", bx(0.04, 0.04, 0.16, sx * 1.27, 1.75, -2.0));
     b.add("amber", bx(0.3, 0.1, 0.18, sx * 0.45, 3.0, -2.6));

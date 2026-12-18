@@ -1,0 +1,20 @@
+const world = new Proxy({ features: { roads: [] }, isOnRoad: () => false, isWater: () => false }, { get: (t, k) => (k in t ? t[k] : () => 0) });
+
+export default (M, seed, THREE) => {
+  const h = new M.MooseHerd(world, seed);
+  h.spawnAt(0, 0, 10, 10, "lone", "browse");
+  const cam = new THREE.Vector3();
+  const frustum = new THREE.Frustum();
+  const log = [];
+  for (let t = 0; t < 4000; t++) {
+    const ph = t / 40;
+    const px = 40 * Math.cos(ph * 0.3) * (1 + Math.sin(ph * 0.05));
+    const pz = 40 * Math.sin(ph * 0.4);
+    const c = { world, rng: h.rng, batch: null, time: 0, dt: 0.05, hour: 12, px, py: 0, pz, pyaw: 0, pmode: t % 900 > 700 ? "drive" : "foot", cam, frustum, bodies: [], obstacles: [], budget: 1, say() {} };
+    h.sense = undefined;
+    h.update(c, { vx: Math.cos(ph), vz: 3 * Math.sin(ph * 2), vehicle: null, down: t % 1300 > 1200 });
+    const m = h.list[0];
+    log.push([m.state, m.x.toFixed(4), m.z.toFixed(4), m.yaw.toFixed(4), m.agit.toFixed(4), m.headPitch.toFixed(4), m.active].join(","));
+  }
+  return log;
+};

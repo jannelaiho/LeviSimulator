@@ -1,9 +1,10 @@
 import type { Pt, VenueData, WorldFeatures } from "../types";
 import { findTagged } from "../place/venues";
 import { signedArea } from "./util";
+import { featureAnchor } from "../place/anchors";
 
-export const TUIKKU_BUILDING = "b392977834";
-export const TUIKKU_PAVILION = "b1230093264";
+export const TUIKKU_BUILDING = featureAnchor("tuikku.building");
+export const TUIKKU_PAVILION = featureAnchor("tuikku.pavilion");
 
 type HeightAt = (x: number, z: number) => number;
 

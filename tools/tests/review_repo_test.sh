@@ -27,7 +27,7 @@ case "$*" in
 esac
 EOF
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" GH_CALLS="$tmp/calls" POSTED="$tmp/posted" BIG="$tmp/big.json"
+export REVIEW_PR_RETRY_DELAY=0 PATH="$tmp/bin:$PATH" GH_CALLS="$tmp/calls" POSTED="$tmp/posted" BIG="$tmp/big.json"
 printf '%s\n' '{"commit_id":"abcdef1234567","event":"COMMENT","body":"## Independent review of abcdef1\n\nVerdict: no blocking findings\nIndependent agent review: a separate agent"}' >"$tmp/review.json"
 handoff=$("$root/tools/review-pr.sh" handoff 42 --repo upstream/project)
 grep -Fq 'Follow-up review after old' <<<"$handoff"

@@ -19,8 +19,11 @@ esac
 
 finish() {
   status=$?
+  stage=
+  [ "$only" = all ] || stage=" ($only stage only)"
+  [ "$game" = true ] || stage="$stage (no game)"
   if [ "$status" -eq 0 ]; then
-    printf 'check.sh: PASS\n'
+    printf 'check.sh: PASS%s\n' "$stage"
   else
     printf 'check.sh: FAIL (exit %s)\n' "$status" >&2
   fi

@@ -21,7 +21,8 @@ skips that check, for a review that really covers the head although its heading 
 Reviews are always posted as COMMENT events. This tool does not make review judgments.
 --re-review is for a fix delta: the handoff fails unless an earlier review exists, then scopes the review to the
 commits since it. Without the flag a follow-up is detected the same way.
-A review whose heading names a newer commit than GitHub shows yet is retried for a few seconds before it is refused.
+A review whose heading names a commit other than the head is rechecked up to 3 times, REVIEW_PR_RETRY_DELAY seconds
+(default 4) apart, in case a push has not shown yet, before it is refused.
 For a follow-up, the handoff identifies the previous reviewed commit and limits
 the review scope to that delta while requiring the old blocking findings to be rechecked.
 EOF
@@ -168,10 +169,11 @@ case "$mode" in
     # A push can take a few seconds to show on the pull request; wait for the head the review names.
     named=$(printf '%s\n' "$review_text" | sed -n 's/^[[:space:]]*#*[[:space:]]*Independent review of `\{0,1\}\([0-9a-fA-F]\{7,40\}\).*/\1/p' | head -n 1 | tr 'A-F' 'a-f')
     tries=0
+    delay=${REVIEW_PR_RETRY_DELAY:-4}
     while [ -n "$named" ] && [ "$force" != true ] && [ "$tries" -lt 3 ]; do
       case "$head_sha" in "$named"*) break ;; esac
       tries=$((tries + 1))
-      sleep 4
+      sleep "$delay"
       head_sha=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha)
     done
     # The merge gate reads the latest review, so a review written for an older commit and posted late would override a newer one.

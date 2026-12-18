@@ -17,7 +17,7 @@ A change with no file under game/ runs only formatting, lint and the tools tests
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke.
 --full-selection REGEX is needed only when test:affected answers FULL (the change touches something wide, such as the
   harness, the sim step or the world pipeline, so no test list can be derived). REGEX matches E2E test names (for
-  example 'sanity|touch'); name the tests for the files you changed. The smoke and two-player tests are added.
+  example 'sanity|touch'); name the tests for the files you changed. The smoke and two-player tests are added, except under --fix.
   The run stops in seconds with this message when FULL is answered and the option is missing.
 
 On a clean, committed head whose branch has an open pull request, a passing run comments a test:pr record there

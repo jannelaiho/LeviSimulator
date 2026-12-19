@@ -369,6 +369,7 @@ function updateWorld(p: UpdateParts, dt: number, camera: THREE.Camera, liftClock
   p.roads.update(camera, dt);
   p.xcTracks.update(dt, camera);
   updateTerrainDetail(p.terrain.uniforms, p.terrain.detail, p.hf, camera);
+  for (const c of p.terrain.cull) c.update(camera);
   p.props.update(dt, camera);
   p.yards.update(camera);
   const vh = p.renderer.domElement.height;

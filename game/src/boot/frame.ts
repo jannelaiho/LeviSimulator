@@ -284,7 +284,7 @@ export class FrameLoop {
     weatherFrame(state, dt, net.remotes.serverNow(), run.playing && !paused, (k) => !!host.get("events").rules.active(state.time, k));
     this.skyHour = worldClock.skyHour(hourOfDay(state), dt);
     world.setTimeOfDay(this.skyHour);
-    if (this.indoors) world.updateIndoors(dt);
+    if (this.indoors && state.interior) world.updateIndoors(dt);
     else world.update(dt, camera);
     updateFlagSims(dt, camera, !state.interior);
     host.frame("sky", this.frameInfo);

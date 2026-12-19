@@ -1046,6 +1046,7 @@ export class Props {
       }
     } else if (t.saved) arr.set(t.saved, a);
     attr.needsUpdate = true;
+    deferredMeshes.resetFar(mesh);
     t.hidden = hidden;
     if (t.obs >= 0) {
       const o = this.q.obstacleAt(t.obs);
@@ -1181,6 +1182,7 @@ export class Props {
           arr[i + 2] = rg.saved[2];
         }
         pos.needsUpdate = true;
+        deferredMeshes.resetFar(mesh);
       }
     }
     if (!parts.length) return null;
@@ -1223,6 +1225,7 @@ export class Props {
       (pos.array as Float32Array).set(rg.saved, rg.v0 * 3);
       rg.saved = null;
       pos.needsUpdate = true;
+      deferredMeshes.resetFar(mesh);
       for (const t of this.takeRecs) {
         if (!t.hidden || t.b !== rg.b || t.v0 < rg.v0 || t.v0 >= rg.v0 + rg.vn) continue;
         t.hidden = false;

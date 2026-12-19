@@ -87,6 +87,17 @@ cull.update(new THREE.OrthographicCamera(-10, 10, 10, -10));
 ok(drawn(geo).size === total, "a camera that is not a perspective one draws everything");
 
 {
+  const g2 = makeGeo();
+  const tc = new TileCull(g2, SEG + 1, { tileQuads: 16 });
+  place(0, 90, 0, 0, -0.05);
+  tc.update(cam);
+  const flat = g2.drawRange.count;
+  place(0, 90, 0, 0, -0.65);
+  tc.update(cam);
+  ok(g2.drawRange.count !== flat, "tipping the camera down without turning rebuilds the tile list");
+}
+
+{
   const hill = makeGeo();
   const hp = hill.getAttribute("position");
   for (let i = 0; i < hp.count; i++) hp.setY(i, Math.max(0, hp.getZ(i) * -0.4 + hp.getX(i) * 0.1));

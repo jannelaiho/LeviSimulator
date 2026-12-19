@@ -3,6 +3,7 @@ import * as THREE from "three";
 const MARGIN = 0.3;
 const REBUILD_TURN = 0.14;
 const REBUILD_FOV = 0.03;
+const REBUILD_TILT = 0.04;
 const STEEP = 0.7;
 const PITCH_EXTRA = 0.5;
 const NEAR_EXTRA = 80;
@@ -30,6 +31,7 @@ export class TileCull {
   private readonly nearExtra: number;
   private heading = NaN;
   private halfH = 0;
+  private tilt = 0;
   private x = 0;
   private z = 0;
   private everything = true;
@@ -117,10 +119,12 @@ export class TileCull {
     }
     const dh = Math.abs(Math.atan2(Math.sin(heading - this.heading), Math.cos(heading - this.heading)));
     const moved = Math.hypot(px - this.x, pz - this.z);
-    if (!this.everything && dh < REBUILD_TURN && Math.abs(halfH - this.halfH) < REBUILD_FOV && moved < MOVE) return;
+    if (!this.everything && dh < REBUILD_TURN && Math.abs(halfH - this.halfH) < REBUILD_FOV && Math.abs(dir.y - this.tilt) < REBUILD_TILT && moved < MOVE)
+      return;
     this.everything = false;
     this.heading = heading;
     this.halfH = halfH;
+    this.tilt = dir.y;
     this.x = px;
     this.z = pz;
     const ox = this.follow ? px : 0,

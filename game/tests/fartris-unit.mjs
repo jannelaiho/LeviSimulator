@@ -69,6 +69,15 @@ ok(lod.nearGeometry(mesh) === g, "the full geometry is still reachable while a f
 lod.apply(mesh, 37.5 + T2 + 10, 0);
 ok(mesh.geometry.index.count === 30, "past the second range it thins again, and never to more triangles");
 
+farTrisFrame();
+lod.apply(mesh, 37.5 + T1 + 5, 0);
+ok(mesh.geometry !== g, "far geometry is showing before the reset");
+lod.reset(mesh);
+ok(mesh.geometry === g, "reset puts the full geometry back");
+farTrisFrame();
+lod.apply(mesh, 37.5 + T1 + 5, 0);
+ok(mesh.geometry !== g && mesh.geometry.index.count === 30, "and the thinned one is built again from the edited vertices");
+
 const meshes = [0, 1, 2, 3, 4].map(() => new THREE.Mesh(soup(10, 90), new THREE.MeshBasicMaterial()));
 const lods = meshes.map(() => new FarLod(FAR_PROPS, 0, 0, 37.5));
 farTrisFrame();

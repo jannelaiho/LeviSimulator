@@ -457,6 +457,10 @@ export class DeferredMeshes {
     this.lods.set(m, new FarLod(far, x, z, set.size / 2));
   }
 
+  resetFar(m: THREE.Mesh): void {
+    this.lods.get(m)?.reset(m);
+  }
+
   // The chunk's full-detail geometry, whatever far variant is showing.
   fullGeometry(m: THREE.Mesh): THREE.BufferGeometry {
     return this.lods.get(m)?.nearGeometry(m) ?? m.geometry;

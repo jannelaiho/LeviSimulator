@@ -61,6 +61,12 @@ export class FarLod {
     private readonly h: number,
   ) {}
 
+  reset(m: THREE.Mesh): void {
+    this.variants.length = 0;
+    this.tier = 0;
+    if (this.near) m.geometry = this.near;
+  }
+
   nearGeometry(m: THREE.Mesh): THREE.BufferGeometry {
     return this.near ?? m.geometry;
   }

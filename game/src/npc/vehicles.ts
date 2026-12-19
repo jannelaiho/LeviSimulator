@@ -29,6 +29,7 @@ import { Fleet, hourTraffic, junctionWeight, type FleetEnv, type Slot } from "./
 import { trafficCrowdAt, trafficSpeedAt, wxCrowd } from "../weather/runtime";
 import { wx } from "../weather/state";
 import { TIME_SCALE } from "../sim/state";
+import { dist2 } from "../sim/dist";
 
 type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 const CAP = [34, 8, 4, 10, 2, 6, 2];
@@ -254,6 +255,20 @@ const PAINTS = [
   "#2a2c30",
 ].map((h) => new THREE.Color(h));
 const tmp = [0, 0, 0, 0];
+
+function freeAt(ox: number, oz: number, vx: number, vz: number, fx: number, fz: number, half: number, w: number, free: number): number {
+  const rx = ox - vx,
+    rz = oz - vz;
+  const along = rx * fx + rz * fz;
+  if (along < 0 || along > 40) return free;
+  if (Math.abs(rx * -fz + rz * fx) < w) return Math.min(free, along - half);
+  return free;
+}
+
+function freeOnLine(pts: ArrayLike<number>, n: number, vx: number, vz: number, fx: number, fz: number, half: number, w: number, free: number): number {
+  for (let i = 0; i < n; i += 2) free = freeAt(pts[i], pts[i + 1], vx, vz, fx, fz, half, w, free);
+  return free;
+}
 const SLED_YAW = 2.2;
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
@@ -456,7 +471,7 @@ export class Vehicles {
 
   private stepWreck(v: Vehicle, c: Ctx, dt: number): boolean {
     const w = v.wreck!;
-    const hs = Math.hypot(w.vx, w.vz);
+    const hs = dist2(w.vx, w.vz);
     const mu = this.world.isOnRoad(v.x, v.z) ? 0.35 : 0.6;
     const hfx = -Math.sin(v.yaw),
       hfz = -Math.cos(v.yaw),
@@ -540,7 +555,7 @@ export class Vehicles {
     const dt = c.dt;
     const dx = c.px - v.x,
       dz = c.pz - v.z;
-    const d = Math.hypot(dx, dz);
+    const d = dist2(dx, dz);
     if (this.policeLeaving) {
       v.v = Math.min(v.vmax * 1.4, v.v + 3 * dt);
       v.yaw += angDiff(v.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 2);
@@ -583,7 +598,7 @@ export class Vehicles {
         for (let tries = 0; tries < 8; tries++) {
           const ri = this.rng.int(this.runs.length);
           const run = this.runs[ri];
-          if (Math.hypot(run.cx - c.px, run.cz - c.pz) > 700 + run.rad) continue;
+          if (dist2(run.cx - c.px, run.cz - c.pz) > 700 + run.rad) continue;
           const gs = (run.n - 1) * 4 * this.rng.range(0.3, 1);
           const gf = clamp(gs / 4, 0, run.n - 1.001),
             gi = Math.floor(gf),
@@ -611,7 +626,7 @@ export class Vehicles {
       const run = this.runs[g.run];
       g.s -= g.v * dt;
       const gone = g.s <= 0 || n > target;
-      if ((gone && (c.fill || unseen(c, g.x, g.y, g.z, 900))) || Math.hypot(run.cx - c.px, run.cz - c.pz) > 800 + run.rad) {
+      if ((gone && (c.fill || unseen(c, g.x, g.y, g.z, 900))) || dist2(run.cx - c.px, run.cz - c.pz) > 800 + run.rad) {
         g.active = false;
         n--;
         continue;
@@ -663,7 +678,7 @@ export class Vehicles {
       for (const v of l) {
         if (!v.active || v.type !== 2 || Math.abs(v.x - x) > r || Math.abs(v.z - z) > r) continue;
         if ((v as { willStop?: boolean }).willStop && Math.abs(v.v) >= 0.5) continue;
-        const d = Math.hypot(v.x - x, v.z - z);
+        const d = dist2(v.x - x, v.z - z);
         if (d < bd) (bd = d), (best = v);
       }
     return best;
@@ -694,10 +709,10 @@ export class Vehicles {
   }
 
   private clearAt(x: number, z: number, r: number): boolean {
-    for (const o of this.list) if (o.active && Math.hypot(o.x - x, o.z - z) < r + footOf(o)[1] + 3) return false;
-    if (this.police && Math.hypot(this.police.x - x, this.police.z - z) < r + 6) return false;
-    for (const o of this.solids) if (Math.hypot(o.x - x, o.z - z) < r + 6) return false;
-    for (const o of this.props) if (o.active && Math.hypot(o.x - x, o.z - z) < r + o.box[1] + 3) return false;
+    for (const o of this.list) if (o.active && dist2(o.x - x, o.z - z) < r + footOf(o)[1] + 3) return false;
+    if (this.police && dist2(this.police.x - x, this.police.z - z) < r + 6) return false;
+    for (const o of this.solids) if (dist2(o.x - x, o.z - z) < r + 6) return false;
+    for (const o of this.props) if (o.active && dist2(o.x - x, o.z - z) < r + o.box[1] + 3) return false;
     return true;
   }
 
@@ -745,7 +760,7 @@ export class Vehicles {
         uz = p[b * 2 + 1] - p[a * 2 + 1],
         wx = p[nx * 2] - p[b * 2],
         wz = p[nx * 2 + 1] - p[b * 2 + 1];
-      const turn = Math.acos(clamp((ux * wx + uz * wz) / (Math.hypot(ux, uz) * Math.hypot(wx, wz) || 1), -1, 1));
+      const turn = Math.acos(clamp((ux * wx + uz * wz) / (dist2(ux, uz) * dist2(wx, wz) || 1), -1, 1));
       const left = Math.max(0, net.segLen(c) - c.t);
       lim = Math.sqrt(bendV(turn) ** 2 + 2 * 2.5 * left);
     }
@@ -772,7 +787,7 @@ export class Vehicles {
       if (type !== 3 && road.kind !== "main" && (type === 4 || r.chance(0.5))) continue;
       const cur = net.cursorAt(s, r);
       net.sample(cur, tmp);
-      const d = Math.hypot(tmp[0] - c.px, tmp[1] - c.pz);
+      const d = dist2(tmp[0] - c.px, tmp[1] - c.pz);
       if (d > SPAWN_R || (!initial && (d < 150 || !spawnHidden(c, tmp[0], this.world.heightAt(tmp[0], tmp[1]), tmp[1], 600, 150)))) continue;
       const su = r.next();
       const style = type === 0 ? STYLE_SPAWN.findIndex((q) => su < q) : undefined;
@@ -800,7 +815,7 @@ export class Vehicles {
   }
 
   update(c: Ctx): void {
-    if (Math.hypot(c.px - this.nearX, c.pz - this.nearZ) > 50) {
+    if (dist2(c.px - this.nearX, c.pz - this.nearZ) > 50) {
       this.nearX = c.px;
       this.nearZ = c.pz;
       this.net.segmentsNear(c.px, c.pz, SPAWN_R, this.near);
@@ -825,7 +840,7 @@ export class Vehicles {
     }
     for (const v of this.list) {
       if (!v.active) continue;
-      const d = Math.hypot(v.x - c.px, v.z - c.pz);
+      const d = dist2(v.x - c.px, v.z - c.pz);
       if (d > DESPAWN_R || (active > target + 3 && d > 250 && unseen(c, v.x, v.y, v.z, 600))) {
         v.active = false;
         active--;
@@ -847,20 +862,12 @@ export class Vehicles {
       fz = -Math.cos(v.yaw);
     const half = LEN[v.type] / 2;
     let free = 40;
-    const check = (ox: number, oz: number, w: number) => {
-      const rx = ox - v.x,
-        rz = oz - v.z;
-      const along = rx * fx + rz * fz;
-      if (along < 0 || along > 40) return;
-      const side = Math.abs(rx * -fz + rz * fx);
-      if (side < w) free = Math.min(free, along - half);
-    };
-    for (let i = 0; i < obs.length; i += 2) check(obs[i], obs[i + 1], 1.5);
-    for (let i = 0; i < this.others.length; i += 2) check(this.others[i], this.others[i + 1], 1.8);
-    for (let i = 0; i < this.fixed.length; i += 2) check(this.fixed[i], this.fixed[i + 1], 1.8);
-    check(c.px, c.pz, 1.8);
+    free = freeOnLine(obs, obs.length, v.x, v.z, fx, fz, half, 1.5, free);
+    free = freeOnLine(this.others, this.others.length, v.x, v.z, fx, fz, half, 1.8, free);
+    free = freeOnLine(this.fixed, this.fixed.length, v.x, v.z, fx, fz, half, 1.8, free);
+    free = freeAt(c.px, c.pz, v.x, v.z, fx, fz, half, 1.8, free);
     free = Math.min(free, this.gapAhead(v));
-    if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && Math.hypot(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
+    if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && dist2(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
     let want = Math.min(cap, Math.max(0, (free - 2.2) * 0.9));
     if (v.type === 3) want = Math.min(want, this.sledBendV(net, v));
     const acc = want < v.v ? 6 : 2;
@@ -889,7 +896,7 @@ export class Vehicles {
     let mx = (tx - v.x) * k,
       mz = (tz - v.z) * k;
     if (v.type === 3) {
-      const ml = Math.hypot(mx, mz),
+      const ml = dist2(mx, mz),
         mmax = Math.max(1, v.v) * 1.1 * dt;
       if (ml > mmax) {
         mx *= mmax / ml;
@@ -898,7 +905,7 @@ export class Vehicles {
     }
     v.x += mx;
     v.z += mz;
-    if (Math.hypot(mx, mz) > 0.001) {
+    if (dist2(mx, mz) > 0.001) {
       const dy = angDiff(v.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 5);
       v.yaw += v.type === 3 ? clamp(dy, -SLED_YAW * dt, SLED_YAW * dt) : dy;
     }
@@ -921,7 +928,7 @@ export class Vehicles {
         free ??= v;
         continue;
       }
-      const d = Math.hypot(v.x - c.px, v.z - c.pz);
+      const d = dist2(v.x - c.px, v.z - c.pz);
       if (v.slot! >= 0) {
         if (d > DESPAWN_R || (d > SPAWN_R && unseen(c, v.x, v.y, v.z, 600))) {
           f.slots[v.slot!].held = false;
@@ -959,7 +966,7 @@ export class Vehicles {
       for (const sl of f.slots) {
         if (!sl.on || sl.held || sl.wrecked === sl.trip || tc[sl.type] >= DRAWN_CAP[sl.type]) continue;
         if (Math.abs(sl.x - c.px) > bd || Math.abs(sl.z - c.pz) > bd) continue;
-        const d = Math.hypot(sl.x - c.px, sl.z - c.pz);
+        const d = dist2(sl.x - c.px, sl.z - c.pz);
         if (d >= bd || hash01(FLEET_SEED, sl.k, 2) > c.budget) continue;
         if (!c.fill && (d < 150 || !spawnHidden(c, sl.x, this.world.heightAt(sl.x, sl.z), sl.z, 600, 150))) continue;
         // never on top of another car (two trips can start at one spot, a car can be parked there)
@@ -1071,7 +1078,7 @@ export class Vehicles {
     const all = this.police ? [...this.list, ...this.groomers, this.police] : [...this.list, ...this.groomers];
     for (const v of all) {
       if (!v.active) continue;
-      if (lodFor(c, v.x, v.y, v.z, v.type === 5 ? 900 : 600) < 0 && Math.hypot(v.x - c.cam.x, v.z - c.cam.z) > 40) continue;
+      if (lodFor(c, v.x, v.y, v.z, v.type === 5 ? 900 : 600) < 0 && dist2(v.x - c.cam.x, v.z - c.cam.z) > 40) continue;
       const t = v.type;
       E.set(v.pitch, v.yaw, v.wreck ? v.wreck.dmg * 0.05 : 0, "YXZ");
       Q.setFromEuler(E);
@@ -1123,7 +1130,7 @@ export class Vehicles {
       }
     }
     for (const q of this.props) {
-      if (!q.active || (lodFor(c, q.x, q.y, q.z, 600) < 0 && Math.hypot(q.x - c.cam.x, q.z - c.cam.z) > 40)) continue;
+      if (!q.active || (lodFor(c, q.x, q.y, q.z, 600) < 0 && dist2(q.x - c.cam.x, q.z - c.cam.z) > 40)) continue;
       const m = this.drawExtra(q.type as VType, q.x, q.y, q.z, q.yaw, q.pitch, q.color);
       if (q.braking) this.extras[this.extras.length - 1].lamp = BRAKE;
       if (q.hazard) {

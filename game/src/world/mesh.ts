@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { setShown } from "../render/parking";
 import { FarLod, type FarTier, farTrisFrame } from "./farTris";
+import { dist2 } from "../sim/dist";
 
 export interface Part {
   geo: THREE.BufferGeometry;
@@ -532,7 +533,7 @@ export class DeferredMeshes {
   }
 
   private gap(p: Pending, x: number, z: number): number {
-    return Math.hypot(Math.max(0, Math.abs(p.x - x) - p.h), Math.max(0, Math.abs(p.z - z) - p.h));
+    return dist2(Math.max(0, Math.abs(p.x - x) - p.h), Math.max(0, Math.abs(p.z - z) - p.h));
   }
 
   private drawable(p: Pending): number {

@@ -20,6 +20,7 @@ import { PoliceForce } from "./police";
 import type { AttackMod } from "../combat/weapons";
 import { BUDGET } from "../render/budget";
 import { aimAt, SWITCH_S } from "../player/actions";
+import { dist2 } from "../sim/dist";
 
 export type { Role } from "./talk";
 export type { AttackKind, AttackResult, PlayerHit } from "./fight";
@@ -237,7 +238,7 @@ export class NpcSystem {
     const cx0 = c.cam.x,
       cz0 = c.cam.z;
     c.cam.setFromMatrixPosition(camera.matrixWorld);
-    const jump = Math.hypot(c.cam.x - cx0, c.cam.z - cz0);
+    const jump = dist2(c.cam.x - cx0, c.cam.z - cz0);
     if (!this.camInit || jump > 60) {
       this.camInit = true;
       this.fillT = 0.6;
@@ -323,7 +324,7 @@ export class NpcSystem {
       if (!b.role || b.role === "driver" || b.fight) continue;
       const dx = b.x - x,
         dz = b.z - z;
-      const d = Math.hypot(dx, dz);
+      const d = dist2(dx, dz);
       if (d > maxDist + b.r) continue;
       const facing = d < 1.2 ? 1 : (dx * fx + dz * fz) / (d || 1);
       if (facing < 0.2) continue;
@@ -339,14 +340,14 @@ export class NpcSystem {
 
   private talkFocus: { b: Body; chal: Body | null; since: number } | null = null;
   private talkScore(b: Body, x: number, z: number, yaw: number): number {
-    return Math.hypot(b.x - x, b.z - z) + 1.5 * (1 - aimAt(x, z, yaw, b.x, b.z));
+    return dist2(b.x - x, b.z - z) + 1.5 * (1 - aimAt(x, z, yaw, b.x, b.z));
   }
   talkTarget(x: number, z: number, yaw: number, now = performance.now() / 1000): { body: Body; role: Role; label: string } | null {
     const raw = this.nearestTalkable(x, z, yaw);
     const f = this.talkFocus;
     const out = (b: Body) => ({ body: b, role: b.role!, label: ROLE_LABEL[b.role!] });
     if (f && f.b.role && f.b.role !== "driver" && !f.b.fight && this.ctx.bodies.includes(f.b)) {
-      const d = Math.hypot(f.b.x - x, f.b.z - z);
+      const d = dist2(f.b.x - x, f.b.z - z);
       const ok = d <= 2.6 + f.b.r + 0.4 && (d < 1.4 || aimAt(x, z, yaw, f.b.x, f.b.z) >= 0.05);
       if (ok) {
         if (!raw || raw.body === f.b) {
@@ -451,7 +452,7 @@ export class NpcSystem {
 
   launch(b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
     if (b.kind === "deer" && this.deer.owns(b)) {
-      const hs = Math.hypot(vx, vz);
+      const hs = dist2(vx, vz);
       if (hs < 0.05) return false;
       return !!this.deer.hit(b, { ux: vx / hs, uz: vz / hs, rel: hs, carMass: 300, hb: 0.7 }, b.x - vx / hs, b.z - vz / hs, this.time);
     }
@@ -482,7 +483,7 @@ export class NpcSystem {
       said = 0;
     for (const b of this.ctx.bodies) {
       if (b === except || b.fight || b.r > 1.2 || b.role === "driver" || !b.role) continue;
-      const d = Math.hypot(b.x - x, b.z - z);
+      const d = dist2(b.x - x, b.z - z);
       if (d > radius) continue;
       n++;
       if (b.kind === "bouncer" || b.kind === "patrol") {
@@ -561,7 +562,7 @@ export class NpcSystem {
       const d = Math.sqrt(d2);
       const ix = dx / Math.max(d, 1e-4),
         iz = dz / Math.max(d, 1e-4);
-      const il = Math.hypot(ix, iz) || 1;
+      const il = dist2(ix, iz) || 1;
       const nx = ix / il,
         nz = iz / il;
       const overlap = min - Math.min(d, min);

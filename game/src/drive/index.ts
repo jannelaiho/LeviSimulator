@@ -22,6 +22,7 @@ import { carTraits } from "../sim/snowCar";
 import { lakeAt } from "../sim/iceField";
 import { SLED_ANCHOR } from "../player/ridePose";
 import { climbBusy } from "../sim/climb";
+import { dist2 } from "../sim/dist";
 
 export interface DriveDeps {
   scene: THREE.Scene;
@@ -154,6 +155,8 @@ export class DriveSystem {
   private roost: Roost;
   private puffI = 0;
   private hidden = new Set<number>();
+  private hiddenNext = new Set<number>();
+  private liveIds = new Set<number>();
   readonly netTaken = new Set<number>();
   private hood = false;
   private wasDriving = false;
@@ -219,6 +222,10 @@ export class DriveSystem {
     return propsRegistry.current?.takeables() ?? [];
   }
 
+  private isTaken(d: DriveState, id: number): boolean {
+    return d.taken.includes(id) || this.netTaken.has(id);
+  }
+
   private findTarget(s: SimState): Target | null {
     if (this.lastTargetT === this.time) return this.lastTarget;
     this.lastTargetT = this.time;
@@ -233,8 +240,7 @@ export class DriveSystem {
     if (p.mode === "drive") return d.current >= 0 ? { t: "exit" } : null;
     if (p.mode !== "walk" && p.mode !== "ski") return null;
     const t = d.taxi;
-    if (t && t.phase === "waiting" && Math.hypot(t.x - p.x, t.z - p.z) < 8) return { t: "taxi", fee: t.fee };
-    const taken = new Set([...d.taken, ...this.netTaken]);
+    if (t && t.phase === "waiting" && dist2(t.x - p.x, t.z - p.z) < 8) return { t: "taxi", fee: t.fee };
     let bestRack: Takeable | null = null;
     let br = 1.4;
     let bestVeh: Target | null = null;
@@ -242,14 +248,14 @@ export class DriveSystem {
     for (const it of this.takeables()) {
       if (Math.abs(it.x - p.x) > 6 || Math.abs(it.z - p.z) > 6) continue;
       if (it.kind === "skis" || it.kind === "board") {
-        const dist = Math.hypot(it.x - p.x, it.z - p.z);
-        if (dist < br && (d.skis || !taken.has(it.id))) {
+        const dist = dist2(it.x - p.x, it.z - p.z);
+        if (dist < br && (d.skis || !this.isTaken(d, it.id))) {
           br = dist;
           bestRack = it;
         }
         continue;
       }
-      if (taken.has(it.id)) continue;
+      if (this.isTaken(d, it.id)) continue;
       const kind = PROP_KIND[it.kind];
       if (!kind) continue;
       const [len, wid] = PROP_DIMS[it.kind];
@@ -269,7 +275,7 @@ export class DriveSystem {
     }
     for (const c of npcCars(this.d.npcs)) {
       if (Math.abs(c.v) > 2.2) continue;
-      const dist = Math.hypot(c.x - p.x, c.z - p.z) - c.r;
+      const dist = dist2(c.x - p.x, c.z - p.z) - c.r;
       if (dist < bv + 0.6) {
         bv = dist;
         bestVeh = { t: "npc", c, kind: npcKind(c.type, c.style) };
@@ -660,18 +666,20 @@ export class DriveSystem {
   private syncTakeables(d: DriveState): void {
     const props = propsRegistry.current;
     if (props) {
-      const want = new Set([...d.taken, ...this.netTaken]);
+      const want = this.hiddenNext;
+      want.clear();
+      for (const id of d.taken) want.add(id);
+      for (const id of this.netTaken) want.add(id);
       for (const id of want) if (!this.hidden.has(id)) props.setTakeableHidden(id, true);
       for (const id of this.hidden) if (!want.has(id)) props.setTakeableHidden(id, false);
+      this.hiddenNext = this.hidden;
       this.hidden = want;
     }
   }
 
   private updateVehicles(d: DriveState, cur: Vehicle | null, pos: THREE.Vector3, dt: number, time: number, paused: boolean, dark: number): void {
     const w = this.d.world;
-    const live = new Set<number>();
     for (const v of d.vehicles) {
-      live.add(v.id);
       let m = this.models.get(v.id);
       if (!m) {
         m = makeVehicleModel(v.kind, v.color, v.propId);
@@ -714,11 +722,16 @@ export class DriveSystem {
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
         this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }
-    for (const [id, m] of this.models)
-      if (!live.has(id)) {
-        disposeModel(m);
-        this.models.delete(id);
-      }
+    if (this.models.size !== d.vehicles.length) {
+      const live = this.liveIds;
+      live.clear();
+      for (const v of d.vehicles) live.add(v.id);
+      for (const [id, m] of this.models)
+        if (!live.has(id)) {
+          disposeModel(m);
+          this.models.delete(id);
+        }
+    }
   }
 
   private updatePolice(d: DriveState, p: Player, dt: number, time: number, paused: boolean, dark: number): void {

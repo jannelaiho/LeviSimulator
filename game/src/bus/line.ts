@@ -94,6 +94,17 @@ const SEATS = 14;
 const SEAT_SNAP = 25;
 const GAP = 1;
 
+const ahead = { fx: 0, fz: 0, hw: 0, nose: 0, x: 0, z: 0, free: 0 };
+
+function aheadCheck(x: number, z: number, r: number): void {
+  const dx = x - ahead.x,
+    dz = z - ahead.z;
+  const along = dx * ahead.fx + dz * ahead.fz - ahead.nose;
+  if (along < -1.2 || along > 40) return;
+  if (Math.abs(dx * -ahead.fz + dz * ahead.fx) > ahead.hw + r + 0.1 + Math.max(0, along - 15) * 0.05) return;
+  if (along - r < ahead.free) ahead.free = along - r;
+}
+
 export class BusLine {
   route: BusLineRoute | null = null;
   private built = false;
@@ -253,39 +264,33 @@ export class BusLine {
   }
 
   private freeAhead(c: Coach, s: SimState): number {
-    const fx = -Math.sin(c.yaw),
-      fz = -Math.cos(c.yaw);
-    const hw = this.box[0],
-      nose = this.box[1];
-    let free = 60;
-    const check = (x: number, z: number, r: number) => {
-      const dx = x - c.x,
-        dz = z - c.z;
-      const along = dx * fx + dz * fz - nose;
-      if (along < -1.2 || along > 40) return;
-      if (Math.abs(dx * -fz + dz * fx) > hw + r + 0.1 + Math.max(0, along - 15) * 0.05) return;
-      free = Math.min(free, along - r);
-    };
+    ahead.fx = -Math.sin(c.yaw);
+    ahead.fz = -Math.cos(c.yaw);
+    ahead.hw = this.box[0];
+    ahead.nose = this.box[1];
+    ahead.x = c.x;
+    ahead.z = c.z;
+    ahead.free = 60;
     const p = s.player;
-    if (!this.ride && !s.interior && p.mode !== "inside" && p.mode !== "lift" && !p.perch) check(p.x, p.z, p.mode === "drive" ? 1.2 : 0.45);
+    if (!this.ride && !s.interior && p.mode !== "inside" && p.mode !== "lift" && !p.perch) aheadCheck(p.x, p.z, p.mode === "drive" ? 1.2 : 0.45);
     for (const r of this.o.net?.remotes.map.values() ?? []) {
       const q = r.cur;
       if (!q || q.interior) continue;
       const jw = joinFromWire(q.vcol);
       if (jw && (jw.kind === JK.bus || jw.kind === JK.coach)) continue;
-      check(q.x, q.z, q.mode === "drive" ? 1.2 : 0.45);
+      aheadCheck(q.x, q.z, q.mode === "drive" ? 1.2 : 0.45);
     }
     for (const b of this.o.npcs.bodies) {
       if (Math.abs(b.x - c.x) > 50 || Math.abs(b.z - c.z) > 50) continue;
       if (b.r > 1.2 || b.role === "driver") {
         const bv = (b as { v?: number }).v ?? 0;
         if (bv > 0.3 && Math.abs(Math.atan2(Math.sin(b.yaw - c.yaw), Math.cos(b.yaw - c.yaw))) > 2.2) continue;
-        check(b.x, b.z, 2.4);
-      } else check(b.x, b.z, 0.3);
+        aheadCheck(b.x, b.z, 2.4);
+      } else aheadCheck(b.x, b.z, 0.3);
     }
-    for (const q of this.o.npcs.traffic.solids) check(q.x, q.z, 1.2);
-    for (const q of this.coaches) if (q !== c && q.prop.active) check(q.x, q.z, 6.2);
-    return free;
+    for (const q of this.o.npcs.traffic.solids) aheadCheck(q.x, q.z, 1.2);
+    for (const q of this.coaches) if (q !== c && q.prop.active) aheadCheck(q.x, q.z, 6.2);
+    return ahead.free;
   }
 
   update(dt: number, s: SimState): void {

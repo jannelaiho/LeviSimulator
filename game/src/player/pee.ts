@@ -13,6 +13,7 @@ import type { Avatar } from "./avatar";
 import type { InteriorSystem } from "../interiors";
 import { emoteFromBits, emoteToBits, PEE_EMOTE, peeDancePose } from "./emotes";
 import { PeeOffer, peeOfferLabel, peeUrgentLabel } from "./peeOffer";
+import { dist2 } from "../sim/dist";
 
 export interface PeeOptions {
   scene: THREE.Scene;
@@ -282,7 +283,7 @@ export class PeeGlue {
         const s = o.getState();
         const p = s.player;
         const queued = s.pee?.queue != null && mode === "inside" && !!s.interior && (s.interior.seat ?? -1) < 0;
-        const burst = mode === "walk" && !s.interior && !p.pee && bladderOf(s) >= PEE_BURST && p.grounded && Math.hypot(p.vx, p.vz) < 0.4;
+        const burst = mode === "walk" && !s.interior && !p.pee && bladderOf(s) >= PEE_BURST && p.grounded && dist2(p.vx, p.vz) < 0.4;
         return queued || burst ? peeDancePose(t, time) : null;
       };
     }
@@ -309,14 +310,14 @@ export class PeeGlue {
     let police = false;
     for (const b of this.o.npcs.bodies) {
       if (b.kind === "deer") continue;
-      const d = Math.hypot(b.x - p.x, b.z - p.z);
+      const d = dist2(b.x - p.x, b.z - p.z);
       if (this.o.npcs.police.isOfficer(b)) {
         if (d < POLICE_R) police = true;
       } else if (d < SEEN_R && b.role !== "driver") seen++;
     }
     for (const r of this.o.net.remotes.map.values()) {
       const c = r.cur;
-      if (c && c.mode !== "inside" && !c.interior && Math.hypot(c.x - p.x, c.z - p.z) < SEEN_R) seen++;
+      if (c && c.mode !== "inside" && !c.interior && dist2(c.x - p.x, c.z - p.z) < SEEN_R) seen++;
     }
     return { seen, police };
   }
@@ -486,7 +487,7 @@ export class PeeGlue {
     const sx = x - Math.sin(yaw) * 0.16,
       sz = z - Math.cos(yaw) * 0.16,
       sy = base + 0.86;
-    const d = Math.hypot(gx - sx, gz - sz);
+    const d = dist2(gx - sx, gz - sz);
     const lift = 0.05 + 0.12 * d;
     const wob = Math.sin(performance.now() / 90) * 0.006;
     for (let i = 0; i < ARC_N; i++) {
@@ -524,7 +525,7 @@ export class PeeGlue {
   private trail(st: Stream, gx: number, gz: number, dt: number, mine: boolean): void {
     st.lt += dt;
     if (Number.isFinite(st.lx)) {
-      const d = Math.hypot(gx - st.lx, gz - st.lz);
+      const d = dist2(gx - st.lx, gz - st.lz);
       if (d < DOT_STEP && st.lt < 0.25) return;
       const n = Math.min(8, Math.floor(d / DOT_STEP));
       for (let i = 1; i < n; i++) this.dot(st.lx + ((gx - st.lx) * i) / n, st.lz + ((gz - st.lz) * i) / n, 1);
@@ -667,7 +668,7 @@ export class PeeGlue {
 
   private contest(d: Done): void {
     const me = this.myDone;
-    if (!me || Math.abs(me.t - d.t) > CONTEST_S * 1000 || Math.hypot(me.x - d.x, me.z - d.z) > CONTEST_R) return;
+    if (!me || Math.abs(me.t - d.t) > CONTEST_S * 1000 || dist2(me.x - d.x, me.z - d.z) > CONTEST_R) return;
     const key = `${d.id}:${Math.round(d.t)}`;
     if (this.contested.has(key)) return;
     this.contested.add(key);
@@ -682,7 +683,7 @@ export class PeeGlue {
     let bd = r;
     for (const k of props.knockables()) {
       if (k.kind !== "lamp" || props.knockedDown(k.id)) continue;
-      const d = Math.hypot(k.x - x, k.z - z);
+      const d = dist2(k.x - x, k.z - z);
       if (d < bd) (bd = d), (best = k);
     }
     return best;
@@ -694,7 +695,7 @@ export class PeeGlue {
     if (!props) return;
     for (const k of props.knockables()) {
       if (k.kind !== "lamp" || Math.abs(k.x - gx) > 0.6 || Math.abs(k.z - gz) > 0.6) continue;
-      if (Math.hypot(k.x - gx, k.z - gz) > k.r + 0.18 || props.knockedDown(k.id)) continue;
+      if (dist2(k.x - gx, k.z - gz) > k.r + 0.18 || props.knockedDown(k.id)) continue;
       this.lampAct = act;
       this.o.push?.({ type: "pee", lamp: true });
       if (tempC(this.o.getState()) <= -20) this.icicle(k.x, k.y, k.z, gx, gz, k.r);
@@ -714,7 +715,7 @@ export class PeeGlue {
     this.nextIcicle++;
     const dx = fromX - x,
       dz = fromZ - z,
-      d = Math.hypot(dx, dz) || 1;
+      d = dist2(dx, dz) || 1;
     ic.m.position.set(x + (dx / d) * (r + 0.02), y + 0.42, z + (dz / d) * (r + 0.02));
     ic.m.visible = true;
     ic.age = 0;
@@ -744,7 +745,7 @@ export class PeeGlue {
     for (const b of this.o.npcs.bodies) {
       if (b.kind === "deer" || b.role === "driver") continue;
       const cop = this.o.npcs.police.isOfficer(b);
-      const d = Math.hypot(b.x - x, b.z - z);
+      const d = dist2(b.x - x, b.z - z);
       if (d > (cop ? POLICE_R : SEEN_R)) continue;
       if (!best || (cop && !best.cop) || (cop === best.cop && d < best.d)) best = { b, d, cop };
     }
@@ -768,7 +769,7 @@ export class PeeGlue {
     let bd = 7;
     for (const b of this.o.npcs.bodies) {
       if (b.kind === "deer" || b.role === "driver" || this.o.npcs.police.isOfficer(b)) continue;
-      const d = Math.hypot(b.x - p.x, b.z - p.z);
+      const d = dist2(b.x - p.x, b.z - p.z);
       if (d < bd) (bd = d), (best = b);
     }
     if (best)

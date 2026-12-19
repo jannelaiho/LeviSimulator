@@ -2855,6 +2855,7 @@ float bankNoise(vec2 p) {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
     });
     const time = this.flameTime;
     flameMat.onBeforeCompile = (sh) => {

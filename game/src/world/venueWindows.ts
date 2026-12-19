@@ -478,7 +478,7 @@ void main() {
       cut[o + 11] = 0;
     }
     this.cutN.value = near.length;
-    for (const m of this.meshes) m.visible = near.length > 0;
+    for (const m of this.meshes) m.geometry.setDrawRange(0, near.length > 0 ? Number.POSITIVE_INFINITY : 0);
     this.stats.cut = near.length;
   }
 

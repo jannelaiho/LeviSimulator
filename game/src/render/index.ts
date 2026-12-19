@@ -8,6 +8,7 @@ import { FOG_A } from "./atmosphere";
 import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style";
+import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
 import { TERRAIN_SHADE_P } from "./next/terrainShade";
@@ -78,9 +79,15 @@ const GRADE: GradeKey[] = [
 ];
 const INDOOR_KEY: GradeKey = [0, [0.95, 0.96, 1.06], [1.06, 1.0, 0.92], 1.08, [0.004, 0.002, 0.004]];
 
+function _maxScale(m: THREE.Matrix4): number {
+  const e = m.elements;
+  return Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
+}
+
 const _q = new THREE.Quaternion(),
   _qi = new THREE.Quaternion(),
   _f = new THREE.Vector3(),
+  _c = new THREE.Vector3(),
   _Z = new THREE.Vector3(0, 0, 1);
 
 export class Graphics {
@@ -237,7 +244,7 @@ export class Graphics {
     this.bloom?.setSize(Math.round(innerWidth * pr * 0.5), Math.round(innerHeight * pr * 0.5));
   }
 
-  private flagShadows(): void {
+  private flagShadows(focus: THREE.Vector3): void {
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
@@ -254,7 +261,16 @@ export class Graphics {
       }
       const n = m.name;
       const big = m.geometry.boundingSphere ? m.geometry.boundingSphere.radius > 1500 : false;
+      const bs = m.geometry.boundingSphere;
+      let far = false;
+      if (bs && !(m as THREE.InstancedMesh).isInstancedMesh) {
+        _c.copy(bs.center).applyMatrix4(m.matrixWorld);
+        const dx = _c.x - focus.x;
+        const dz = _c.z - focus.z;
+        far = dropsFromShadowPass(dx * dx + dz * dz, bs.radius * _maxScale(m.matrixWorld));
+      }
       m.castShadow =
+        !far &&
         !m.userData.noShadow &&
         !mat.transparent &&
         !big &&
@@ -296,8 +312,8 @@ export class Graphics {
     if (!L || s.shadow <= 0) return;
     this.flagT -= dt;
     if (this.flagT <= 0) {
-      this.flagT = 2;
-      this.flagShadows();
+      this.flagT = SHADOW_FLAG_INTERVAL_S;
+      this.flagShadows(focus);
     }
     if (!L.position.equals(this.lastSet)) this.sunDir.copy(L.position).normalize();
     const moved = this.lastFocus.distanceTo(focus);

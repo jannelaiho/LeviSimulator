@@ -7,6 +7,8 @@ import { pickFar } from "../lostTourist/rules";
 import { hash01 } from "../npc/rng";
 import { driveOf } from "../sim/vehicle";
 import { CRASH_HIT, DRIVE_WOBBLE_CAP, LINES, payout, REACH, SHOP_REACH, type Stage, TAXI_HIT, WARN, wobbleRate } from "./rules";
+import { onFoot } from "../player/onFoot";
+import { addMesh } from "../render/addMesh";
 
 declare module "../features/context" {
   interface Handles {
@@ -20,12 +22,7 @@ const mat = (c: string) => new THREE.MeshLambertMaterial({ color: c });
 
 function buildCouple(): THREE.Group {
   const g = new THREE.Group();
-  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
-    const o = new THREE.Mesh(geo, m);
-    o.position.set(x, y, z);
-    o.castShadow = true;
-    g.add(o);
-  };
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => addMesh(g, geo, m, x, y, z);
   const skin = mat("#e0ac8a");
   add(new THREE.CylinderGeometry(0.2, 0.55, 1.1, 12), mat("#f6f2ea"), -0.5, 0.55, 0);
   add(new THREE.CylinderGeometry(0.22, 0.2, 0.5, 10), mat("#f6f2ea"), -0.5, 1.35, 0);
@@ -74,7 +71,6 @@ function createState(ctx: AppContext) {
   };
 }
 
-const onFoot = (s: Sim) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
 const dist = (s: Sim, x: number, z: number) => Math.hypot(s.player.x - x, s.player.z - z);
 
 function live(st: WeddingSt): Happening | null {

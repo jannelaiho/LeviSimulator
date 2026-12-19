@@ -6,6 +6,7 @@ import { defineFeature } from "../features/context";
 import { FEAT, type Look } from "../npc/rig";
 import { PRIORITY, registerAction } from "../player/actions";
 import { addHelp } from "../legend/state";
+import { addMesh } from "../render/addMesh";
 import {
   CALL_LINE,
   DROP_LINE,
@@ -67,13 +68,7 @@ function buildMarker(): THREE.Group {
 
 function buildSled(): THREE.Group {
   const g = new THREE.Group();
-  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
-    const o = new THREE.Mesh(geo, m);
-    o.position.set(x, y, z);
-    o.castShadow = true;
-    g.add(o);
-    return o;
-  };
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => addMesh(g, geo, m, x, y, z);
   add(new THREE.BoxGeometry(0.78, 0.1, 1.9), mats.shell, 0, 0.1, 0);
   for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.06, 0.22, 1.9), mats.shell, s * 0.4, 0.2, 0);
   add(new THREE.BoxGeometry(0.78, 0.22, 0.06), mats.shell, 0, 0.2, 0.95);

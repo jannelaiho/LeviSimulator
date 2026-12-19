@@ -5,6 +5,7 @@ import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
+import { onFoot } from "../player/onFoot";
 import {
   CATCH_R,
   DRONES,
@@ -93,7 +94,6 @@ interface Show {
 }
 
 const live = (k: Show): Happening | null => (k.today && k.claimed !== k.today.id ? k.today : null);
-const onFoot = (s: S): boolean => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
 const dist = (s: S, x: number, z: number): number => Math.hypot(s.player.x - x, s.player.z - z);
 
 const open = (k: Show, x: number, z: number, near: number): boolean => {

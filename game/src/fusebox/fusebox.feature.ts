@@ -6,6 +6,7 @@ import { seedT, type Happening } from "../events/schedule";
 import { hash01 } from "../npc/rng";
 import { power } from "../world/power";
 import { blownFuse, decodeFixed, encodeFixed, FUSEBOX_QID, FUSES, LINES, LOCKOUT_SECS, payFor, REACH } from "./rules";
+import { onFoot } from "../player/onFoot";
 
 declare module "../features/context" {
   interface Handles {
@@ -111,8 +112,6 @@ function createState(ctx: AppContext) {
     flip: 0,
   };
 }
-
-const onFoot = (s: Sim) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
 
 function near(st: FuseSt, s: Sim) {
   if (!st.live || !onFoot(s)) return false;

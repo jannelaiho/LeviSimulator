@@ -5,6 +5,7 @@ import { PRIORITY, registerAction } from "../player/actions";
 import { BOARD_REACH, DOOR_REACH } from "../player/reach";
 import type { SimState } from "../sim/types";
 import { boardOf, JOB_BOARDS, type JobBoard, pickRun, type Run, settle, timeLeft, type Venue } from "./rules";
+import { onFoot } from "../player/onFoot";
 
 interface Placed {
   board: JobBoard;
@@ -48,8 +49,6 @@ function makeSign(text: string, post: THREE.BufferGeometry, postMat: THREE.Mater
   group.name = "job-board";
   return group;
 }
-
-const onFoot = (s: SimState): boolean => (s.player.mode === "walk" || s.player.mode === "ski") && !s.interior;
 
 type JobSt = ReturnType<typeof createState>;
 

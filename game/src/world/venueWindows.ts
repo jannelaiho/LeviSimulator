@@ -15,6 +15,7 @@ import type { VenueData, VenueKind } from "../types";
 const MAX_CUT = 16;
 const CUT_RANGE = 150;
 const FIG_RANGE = 80;
+const WARM_FRAMES = 240;
 // net flag bits (src/net/protocol.ts F)
 const NF = { seated: 16, dance: 256, cup: 4096 };
 
@@ -438,6 +439,7 @@ void main() {
     this.batch.glow.value = 0.12 + 0.3 * n;
   }
 
+  private frames = 0;
   private lastT = 0;
   private cutX = Number.NaN;
   private cutZ = 0;
@@ -478,13 +480,15 @@ void main() {
       cut[o + 11] = 0;
     }
     this.cutN.value = near.length;
-    for (const m of this.meshes) m.geometry.setDrawRange(0, near.length > 0 ? Number.POSITIVE_INFINITY : 0);
+    const show = near.length > 0 || this.frames < WARM_FRAMES;
+    for (const m of this.meshes) m.visible = show;
     this.stats.cut = near.length;
   }
 
   update(camera: THREE.Camera, hour: number, remotes: Iterable<RemoteLike> | null, layoutOf: (id: string) => InteriorLayout | null): void {
     const cp = camera.position;
     const near = this.nearBuf;
+    if (this.frames < WARM_FRAMES && ++this.frames === WARM_FRAMES) this.cutX = Number.NaN;
     if (Math.abs(cp.x - this.cutX) + Math.abs(cp.z - this.cutZ) > 1 || Math.abs(hour - this.cutHour) > 0.01) this.selectCut(cp.x, cp.z, hour);
 
     const b = this.batch;

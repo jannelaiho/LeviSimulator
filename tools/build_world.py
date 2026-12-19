@@ -504,6 +504,9 @@ def main():
             "heightFile": "height.bin", "terrainTexture": "terrain.jpg", "forestMask": "forest.png",
             "attribution": ["Elevation model and orthophoto © National Land Survey of Finland (Maanmittauslaitos), CC BY 4.0",
                             "Map data © OpenStreetMap contributors, ODbL"]}
+    osm_date = json.load(open(RAW / "levi_osm.json")).get("osm3s", {}).get("timestamp_osm_base")
+    if osm_date:
+        meta["osmDataDate"] = osm_date[:10]
     (OUT / "meta.json").write_text(json.dumps(meta, indent=2))
     print(f"lifts {len(lifts)} pistes {len(pistes)} buildings {len(buildings)} roads {len(roads)} venues {len(venues)}")
     for v in venues:

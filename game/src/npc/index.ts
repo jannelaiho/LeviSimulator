@@ -56,7 +56,7 @@ export interface NpcStats {
   updateMs: number;
 }
 
-const CAPACITY = 900;
+const CAPACITY = 900 + 72;
 const BEAR_PANIC = ["KARHU!", "Bear! BEAR!", "Is that… a bear?"];
 const MOOSE_PANIC = ["HIRVI!", "Moose! Back off!", "Don't poke the moose!"];
 
@@ -74,7 +74,7 @@ export class NpcSystem {
   readonly bubbles: Bubbles;
   readonly brawl = new Brawl();
   readonly puffs: SnowPuffs;
-  private batch = new CharacterBatch(CAPACITY, "npc-people");
+  readonly batch = new CharacterBatch(CAPACITY, "npc-people");
   private peds: Pedestrians;
   get walkers(): Pedestrians {
     return this.peds;
@@ -255,6 +255,7 @@ export class NpcSystem {
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
     this.batch.glow.value = 0.05 + 0.22 * dark;
 
+    this.batch.cam.copy(c.cam);
     this.batch.begin();
     this.peds.update(c);
     this.skiers.update(c);
@@ -307,6 +308,7 @@ export class NpcSystem {
     }
     LOD.budget = this.budget;
     LOD.near = 55 * (0.55 + 0.45 * this.budget);
+    this.batch.liteR2 = (28 * (0.55 + 0.45 * this.budget)) ** 2;
     LOD.mid = 180 * (0.55 + 0.45 * this.budget);
   }
 

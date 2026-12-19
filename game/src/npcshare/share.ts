@@ -229,6 +229,7 @@ export class NpcShare {
   /** copy keys of walkers that changed hands lately, and when: walking up to them does not take them */
   private cool = new Map<number, number>();
   private batch = new CharacterBatch(MIRROR_CAP + VICTIM_CAP, "npc-copies");
+  private ownDrawn = false;
   private readonly victimPose = newPose();
   private root = new THREE.Group();
   private sight: Sight = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
@@ -999,7 +1000,14 @@ export class NpcShare {
 
   private drawCopies(dt: number, hidden: boolean): void {
     const now = this.d.net.remotes.serverNow();
-    this.batch.begin();
+    const shared = this.d.npcs.batch.resume();
+    const batch = shared ? this.d.npcs.batch : this.batch;
+    if (!shared) batch.begin();
+    else if (this.ownDrawn) {
+      this.batch.begin();
+      this.batch.end();
+    }
+    this.ownDrawn = !shared;
     let victims = 0;
     for (const [key, c] of this.copies) {
       c.age += dt;
@@ -1047,10 +1055,10 @@ export class NpcShare {
           this.coast(c, now);
         }
       }
-      c.r.update(c.r.renderTime(now, dt), dt, this.time, this.d.world, this.sight.cam, this.batch, hidden, this.sight.frustum);
-      if (c.victim && c.r.visible && !hidden && victims < VICTIM_CAP && this.drawVictim(c.r, c.victim)) victims++;
+      c.r.update(c.r.renderTime(now, dt), dt, this.time, this.d.world, this.sight.cam, batch, hidden, this.sight.frustum);
+      if (c.victim && c.r.visible && !hidden && victims < VICTIM_CAP && this.drawVictim(batch, c.r, c.victim)) victims++;
     }
-    this.batch.end();
+    batch.end();
     this.mooseN = 0;
     this.d.npcs.moose.eachMirror(this.ageMoose);
     this.d.npcs.bears.eachMirror(this.ageBear);
@@ -1059,7 +1067,7 @@ export class NpcShare {
     this.stats.moose = this.mooseN;
   }
 
-  private drawVictim(r: RemotePlayer, look: Look): boolean {
+  private drawVictim(batch: CharacterBatch, r: RemotePlayer, look: Look): boolean {
     const h = r.held;
     const x = h.x + Math.sin(h.aimYaw) * AKJA_BACK,
       z = h.z + Math.cos(h.aimYaw) * AKJA_BACK;
@@ -1067,7 +1075,7 @@ export class NpcShare {
     const d = Math.hypot(x - cam.x, z - cam.z);
     if (d > 760) return false;
     victimPose(this.victimPose, this.time);
-    this.batch.add(x, h.y, z, h.aimYaw + Math.PI, this.victimPose, look, d < 70 ? 0 : d < 260 ? 1 : 2);
+    batch.add(x, h.y, z, h.aimYaw + Math.PI, this.victimPose, look, d < 70 ? 0 : d < 260 ? 1 : 2);
     return true;
   }
 

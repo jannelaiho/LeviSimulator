@@ -1692,6 +1692,9 @@ export class CharacterBatch {
   private nBlob = 0;
   drawn = 0;
   sinkAt: ((x: number, y: number, z: number) => number) | null = null;
+  readonly cam = new THREE.Vector3();
+  liteR2 = Infinity;
+  private appended = false;
 
   constructor(
     readonly capacity: number,
@@ -1766,7 +1769,14 @@ export class CharacterBatch {
     this.nBlob++;
   }
 
+  resume(): boolean {
+    if (this.appended) return false;
+    this.appended = true;
+    return true;
+  }
+
   begin(): void {
+    this.appended = false;
     NPC_TIME.value = performance.now() / 1000;
     updateFlagUniforms();
     this.counts.fill(0);
@@ -1844,7 +1854,9 @@ export class CharacterBatch {
       this.addMid(x, ground, z, yaw, pose, look, head);
       return;
     }
-    this.addNear(x, y, z, yaw, ground, pose, look, head);
+    const dx = x - this.cam.x,
+      dz = z - this.cam.z;
+    this.addNear(x, y, z, yaw, ground, pose, look, head, dx * dx + dz * dz > this.liteR2);
   }
 
   private setRoot(x: number, y: number, z: number, yaw: number, pose: Pose, sc: number): void {
@@ -1903,7 +1915,7 @@ export class CharacterBatch {
     }
   }
 
-  private addNear(x: number, y: number, z: number, yaw: number, ground: number, pose: Pose, look: Look, head?: THREE.Vector3): void {
+  private addNear(x: number, y: number, z: number, yaw: number, ground: number, pose: Pose, look: Look, head: THREE.Vector3 | undefined, lite: boolean): void {
     const sc = look.scale;
     const stoop = look.stoop ?? 0;
     const lk = look.limb ?? 1;
@@ -1919,16 +1931,17 @@ export class CharacterBatch {
     if (!look.bare && !knit) this.put(PART.Scarf, Tm, look.scarf);
     if (pose.badge) this.put(PART.Badge, Xm, WHITE);
     loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
-    this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
+    if (lite) this.put(PART.LowHead, Hm, look.skin, look.hat);
+    else this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
     if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
     if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
 
-    this.addArms(x, y, z, pose, look, knit, lk);
+    this.addArms(x, y, z, pose, look, knit, lk, lite);
     this.addLegs(pose, look, lk);
     this.addGear(pose, look);
   }
 
-  private addArms(x: number, y: number, z: number, pose: Pose, look: Look, knit: number, lk: number): void {
+  private addArms(x: number, y: number, z: number, pose: Pose, look: Look, knit: number, lk: number, lite: boolean): void {
     for (let s = -1; s <= 1; s += 2) {
       const L = s < 0;
       loc(
@@ -1948,7 +1961,7 @@ export class CharacterBatch {
       loc(Em, Sm, 0, -UARM, 0, elbow, 0, 0, "XYZ");
       this.putLimb(PART.FArm, Em, look.jacket, lk);
       if (knit) this.bare = 0;
-      this.put(PART.Glove, Em, look.glove);
+      if (!lite) this.put(PART.Glove, Em, look.glove);
       if (pose.poles) {
         loc(Xm, Em, 0, -FARM - 0.02, 0, L ? pose.poleL : pose.poleR, 0, 0, "XYZ");
         if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1));

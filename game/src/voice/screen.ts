@@ -1,5 +1,4 @@
 import { SCREEN_FPS, SCREEN_KBPS, SCREEN_MAX_MS, SCREEN_MAX_W } from "./proto";
-import { SCREEN_SHARE_ENABLED } from "../flags";
 
 export interface ShareLink {
   readonly id: number;
@@ -48,7 +47,7 @@ export class ScreenShare {
     return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
   }
   get canStart(): boolean {
-    return SCREEN_SHARE_ENABLED && this.supported && this.h.ready() && this.h.inMeet();
+    return this.supported && this.h.ready() && this.h.inMeet();
   }
   get viewers(): number {
     let n = 0;
@@ -67,7 +66,7 @@ export class ScreenShare {
   }
 
   async start(): Promise<void> {
-    if (!SCREEN_SHARE_ENABLED || !this.supported || !this.h.inMeet()) return;
+    if (!this.supported || !this.h.inMeet()) return;
     if (this.from !== 0) return this.h.toast(this.from === SELF ? "You are already sharing." : `${this.who()} is presenting. Wait for them to finish.`);
     let s: MediaStream;
     try {

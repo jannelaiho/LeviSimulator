@@ -1,5 +1,4 @@
 import { type AppContext, defineFeature, type Handles } from "../../../../game/src/features/context";
-import { MINIGAME_SHARE_ENABLED } from "../../../../game/src/flags";
 import { PRIORITY, registerAction } from "../../../../game/src/player/actions";
 import type { SimState } from "../../../../game/src/sim";
 import type { IceFishing } from "./iceFishing";
@@ -237,35 +236,32 @@ function wire(ctx: AppContext, net: Net, molkky: Molkky, ice: IceFishing) {
   };
 }
 
-export default defineFeature(
-  "minigameShare",
-  MINIGAME_SHARE_ENABLED && {
-    // the quests set net.onQuest without chaining, so this wraps it after them
-    after: ["minigames", "net", "quests"],
-    mount(ctx) {
-      const net = ctx.get("net");
-      // the games load in their own chunk: until then nothing is played, so there is nothing to share
-      let link: ReturnType<typeof wire> | null = null;
-      ctx.get("minigames").whenLoaded((molkky, ice) => (link = wire(ctx, net, molkky, ice)));
-      const prevQ = net.onQuest;
-      net.onQuest = (id, nick, op, qid, data) => {
-        if (qid === MOLKKY_QID) link?.onMolkky(id, nick, op, data);
-        else if (qid === ICEFISH_QID) link?.onFish(id, op, data);
-        else prevQ?.(id, nick, op, qid, data);
-      };
-      const offJoin = registerAction({
-        id: "outgames:molkkyJoin",
-        priority: PRIORITY.talk - 3,
-        focus: "static",
-        label: (s) => link?.label(s) ?? null,
-        run: (s) => link?.join(s),
-      });
-      ctx.onFrame("afterVehicles", () => link?.frame());
-      ctx.onDispose(() => {
-        offJoin();
-        link?.dispose();
-      });
-      ctx.debug("minigameShare", { link: () => link });
-    },
+export default defineFeature("minigameShare", {
+  // the quests set net.onQuest without chaining, so this wraps it after them
+  after: ["minigames", "net", "quests"],
+  mount(ctx) {
+    const net = ctx.get("net");
+    // the games load in their own chunk: until then nothing is played, so there is nothing to share
+    let link: ReturnType<typeof wire> | null = null;
+    ctx.get("minigames").whenLoaded((molkky, ice) => (link = wire(ctx, net, molkky, ice)));
+    const prevQ = net.onQuest;
+    net.onQuest = (id, nick, op, qid, data) => {
+      if (qid === MOLKKY_QID) link?.onMolkky(id, nick, op, data);
+      else if (qid === ICEFISH_QID) link?.onFish(id, op, data);
+      else prevQ?.(id, nick, op, qid, data);
+    };
+    const offJoin = registerAction({
+      id: "outgames:molkkyJoin",
+      priority: PRIORITY.talk - 3,
+      focus: "static",
+      label: (s) => link?.label(s) ?? null,
+      run: (s) => link?.join(s),
+    });
+    ctx.onFrame("afterVehicles", () => link?.frame());
+    ctx.onDispose(() => {
+      offJoin();
+      link?.dispose();
+    });
+    ctx.debug("minigameShare", { link: () => link });
   },
-);
+});

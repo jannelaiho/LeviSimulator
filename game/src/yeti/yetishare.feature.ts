@@ -1,5 +1,4 @@
 import { defineFeature } from "../features/context";
-import { YETI_SHARE_ENABLED } from "../flags";
 import { YETI_QID, YetiShare } from "./share";
 
 declare module "../features/context" {
@@ -10,56 +9,53 @@ declare module "../features/context" {
 
 const OUT_MODES = new Set(["walk", "ski", "drive"]);
 
-export default defineFeature(
-  "yetiShare",
-  YETI_SHARE_ENABLED && {
-    after: ["yeti", "net", "quests"],
-    mount(ctx) {
-      const net = ctx.get("net");
-      const yeti = ctx.get("yeti");
-      const share = new YetiShare(
-        {
-          self: () => (net.client.isOnline ? net.selfId : 0),
-          send: (op, data) => net.sendQuest(op, YETI_QID, data),
-          present: (id) => net.remotes.map.has(id),
-          alone: () => net.remotes.map.size === 0,
-        },
-        yeti,
-      );
-      const now = (): number => performance.now() / 1000;
-      const prevQ = net.onQuest;
-      net.onQuest = (id, nick, op, qid, data) => {
-        if (qid === YETI_QID) share.onMsg(id, op, data, now());
-        else prevQ?.(id, nick, op, qid, data);
-      };
-      // Bound once so walking the remotes every frame makes no iterator or closure.
-      const heir = { id: 0, d: 0 };
-      const nearer = (r: { cur: { x: number; z: number; interior: string; mode: string } | null }, id: number): void => {
-        const c = r.cur;
-        if (!c || c.interior || !OUT_MODES.has(c.mode)) return;
-        const d = Math.hypot(c.x - yeti.brain.x, c.z - yeti.brain.z);
-        if (d < heir.d) {
-          heir.id = id;
-          heir.d = d;
-        }
-      };
-      // before the Yeti moves this frame, so a handover happens before an owner walking indoors sends it home
-      ctx.onFrame("sky", (f) => {
-        if (!f.playing) return;
-        const p = f.state.player;
-        const b = yeti.brain;
-        const outdoors = !f.state.interior && OUT_MODES.has(p.mode);
-        const mine = yeti.active && outdoors ? Math.hypot(p.x - b.x, p.z - b.z) : Number.POSITIVE_INFINITY;
-        heir.id = 0;
-        heir.d = Number.POSITIVE_INFINITY;
-        if (yeti.active && share.role === "owner") net.remotes.map.forEach(nearer);
-        share.tick(now(), mine, heir.id ? heir : null);
-      });
-      ctx.debug("yetiShare", share);
-      ctx.onDispose(() => {
-        net.onQuest = prevQ;
-      });
-      return share;
-    },
+export default defineFeature("yetiShare", {
+  after: ["yeti", "net", "quests"],
+  mount(ctx) {
+    const net = ctx.get("net");
+    const yeti = ctx.get("yeti");
+    const share = new YetiShare(
+      {
+        self: () => (net.client.isOnline ? net.selfId : 0),
+        send: (op, data) => net.sendQuest(op, YETI_QID, data),
+        present: (id) => net.remotes.map.has(id),
+        alone: () => net.remotes.map.size === 0,
+      },
+      yeti,
+    );
+    const now = (): number => performance.now() / 1000;
+    const prevQ = net.onQuest;
+    net.onQuest = (id, nick, op, qid, data) => {
+      if (qid === YETI_QID) share.onMsg(id, op, data, now());
+      else prevQ?.(id, nick, op, qid, data);
+    };
+    // Bound once so walking the remotes every frame makes no iterator or closure.
+    const heir = { id: 0, d: 0 };
+    const nearer = (r: { cur: { x: number; z: number; interior: string; mode: string } | null }, id: number): void => {
+      const c = r.cur;
+      if (!c || c.interior || !OUT_MODES.has(c.mode)) return;
+      const d = Math.hypot(c.x - yeti.brain.x, c.z - yeti.brain.z);
+      if (d < heir.d) {
+        heir.id = id;
+        heir.d = d;
+      }
+    };
+    // before the Yeti moves this frame, so a handover happens before an owner walking indoors sends it home
+    ctx.onFrame("sky", (f) => {
+      if (!f.playing) return;
+      const p = f.state.player;
+      const b = yeti.brain;
+      const outdoors = !f.state.interior && OUT_MODES.has(p.mode);
+      const mine = yeti.active && outdoors ? Math.hypot(p.x - b.x, p.z - b.z) : Number.POSITIVE_INFINITY;
+      heir.id = 0;
+      heir.d = Number.POSITIVE_INFINITY;
+      if (yeti.active && share.role === "owner") net.remotes.map.forEach(nearer);
+      share.tick(now(), mine, heir.id ? heir : null);
+    });
+    ctx.debug("yetiShare", share);
+    ctx.onDispose(() => {
+      net.onQuest = prevQ;
+    });
+    return share;
   },
-);
+});

@@ -1,5 +1,4 @@
 // Street furniture and ski-resort clutter, placed procedurally (and deterministically) from features.json:
-import { VILLAGE_WINTER_ENABLED } from "../flags";
 import { hiDetail } from "../render/quality";
 import { place as snowPlace } from "../place";
 import { placeLooks } from "./looksProps";
@@ -1479,7 +1478,7 @@ export class Props {
     }
   }
   private decoratedSpruce(x: number, z: number, h: number, seed: number): void {
-    const detailed = VILLAGE_WINTER_ENABLED && hiDetail() && Math.hypot(x - this.square[0], z - this.square[1]) < 200;
+    const detailed = hiDetail() && Math.hypot(x - this.square[0], z - this.square[1]) < 200;
     this.put(P.spruce(Math.floor(seed * (detailed ? 4 : 3)), detailed), x, z, seed * 6, { s: h / 5, builder: this.far });
     const g = this.y(x, z);
     const pal = seed < 0.5 ? WARM : MULTI;
@@ -1531,7 +1530,7 @@ export class Props {
       }
     const [x, z] = best;
     const g = this.y(x, z);
-    this.put(P.spruce(7, VILLAGE_WINTER_ENABLED && hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
+    this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
     this.glowB
       .at(x, z)
       .add(new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(0, 12.3, 0), color: C("#fff2b0") }]), place(x, g, z, 0, 1, 1, 1, this.m));
@@ -1550,7 +1549,7 @@ export class Props {
     this.glow.add(x, z, 12, 0.65);
     this.lights.push({ x, y: g + 5, z, color: new THREE.Color("#ffd9a0"), intensity: 80, distance: 20 });
     this.count("christmasTree");
-    const bench = VILLAGE_WINTER_ENABLED && hiDetail() ? benchProto(true, true) : P.benchFur;
+    const bench = hiDetail() ? benchProto(true, true) : P.benchFur;
     for (let i = 0; i < 4; i++) {
       const a = i * (Math.PI / 2) + 0.4;
       const fx = x + Math.cos(a) * 6.2,
@@ -2344,7 +2343,7 @@ export class Props {
     const ft = this.carFoot(car);
     const px0 = cx + nx * ft.back,
       pz0 = cz + nz * ft.back;
-    const detailed = VILLAGE_WINTER_ENABLED && hiDetail() && Math.hypot(cx - this.square[0], cz - this.square[1]) < 125;
+    const detailed = hiDetail() && Math.hypot(cx - this.square[0], cz - this.square[1]) < 125;
     this.put(carProto(kind, car.pc, detailed), px0, pz0, yaw + car.yawJitter, { paint: car.pc, dy: PAD_DECK });
     this.takeable(kind, true, -1, id);
     this.count(kind === "van" ? "vans" : kind === "pickup" ? "pickups" : "cars");

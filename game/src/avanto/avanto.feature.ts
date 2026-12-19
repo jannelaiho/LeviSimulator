@@ -1,6 +1,5 @@
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
-import { MINIGAME_SHARE_ENABLED } from "../flags";
 import { screenExtra } from "../player/effects";
 import { reportScore } from "../scores/report";
 import { TOUCH } from "../ui/device";
@@ -63,7 +62,7 @@ export default defineFeature("avanto", {
     installFrame(st);
     installLate(st);
     const momentsBefore = installMoments(st);
-    if (MINIGAME_SHARE_ENABLED) installNet(st);
+    installNet(st);
     ctx.debug("avanto", {
       get dare() {
         return st.dare;
@@ -141,7 +140,7 @@ function setBlur(st: AvantoState, step: number): void {
 }
 
 function shared(st: AvantoState): boolean {
-  return MINIGAME_SHARE_ENABLED && st.net.client.isOnline && st.net.selfId > 0;
+  return st.net.client.isOnline && st.net.selfId > 0;
 }
 function send(st: AvantoState, op: string, data: number[]): boolean {
   return shared(st) && st.net.sendQuest(op, AVANTO_QID, data);

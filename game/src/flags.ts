@@ -19,23 +19,5 @@
  * the server half of a flag.
  */
 
-/** Other players see mölkky throws and ice-fishing catches, and can take a seat in a friend's mölkky game (places/levi/content/minigames/share.feature.ts). */
-export const MINIGAME_SHARE_ENABLED: boolean = true;
-
-/** Show the same village crowd, fights, police and moose to every player nearby (src/npcshare). */
-export const NPC_SHARE_ENABLED: boolean = true;
-
-/** A timed giant-pike frenzy on the frozen lake: the first player in the room to land it wins (src/pikefrenzy). */
-export const PIKE_FRENZY_ENABLED: boolean = true;
-
-/** Share a screen or tab onto the meeting room's wall screen, live and only to players in the room (src/voice/screen.ts). */
-export const SCREEN_SHARE_ENABLED: boolean = true;
-
 /** The tow rope follows the machine's measured motion, so a reversing driver no longer drags the skier the wrong way (src/tow). */
 export const TOW_TANDEM_ENABLED: boolean = false;
-
-/** Snow-laden spruces, timber eaves and street details in central Sirkka. */
-export const VILLAGE_WINTER_ENABLED: boolean = true;
-
-/** Show every player in a room the same Yeti rumour, search circle and creature (src/yeti/share.ts). */
-export const YETI_SHARE_ENABLED: boolean = true;

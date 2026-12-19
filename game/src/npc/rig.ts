@@ -49,6 +49,41 @@ export const PART = {
   Rocket: 34,
 } as const;
 const PART_COUNT = 35;
+const SHARED_MESH: readonly (readonly number[])[] = [
+  [PART.LowBody, PART.LowHead, PART.LowLeg, PART.LowFull],
+  [PART.Beanie, PART.Helmet, PART.Fur],
+  [PART.Ski, PART.Pole, PART.Board, PART.Sled],
+  [
+    PART.Cup,
+    PART.Badge,
+    PART.Akja,
+    PART.Shovel,
+    PART.Phone,
+    PART.Flag,
+    PART.Counter,
+    PART.Cig,
+    PART.Bottle,
+    PART.Shot,
+    PART.Mug,
+    PART.Food,
+    PART.Small,
+    PART.Rocket,
+  ],
+];
+const MESH_PARTS: number[][] = [];
+const SLOT: number[] = [];
+const SUB: number[] = [];
+for (let p = 0; p < PART_COUNT; p++) {
+  const group = SHARED_MESH.find((g) => g.includes(p));
+  if (group && group[0] !== p) continue;
+  const parts = group ? [...group] : [p];
+  parts.forEach((q, i) => {
+    SLOT[q] = MESH_PARTS.length;
+    SUB[q] = i;
+  });
+  MESH_PARTS.push(parts);
+}
+const MESH_COUNT = MESH_PARTS.length;
 const PER_CHAR = [
   1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
 ];
@@ -1476,7 +1511,7 @@ export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMateri
         "#include <common>",
         `#include <common>
 attribute vec4 npcTone;
-attribute vec3 instanceColor2;
+attribute vec4 instanceColor2;
 attribute vec4 iParams;
 attribute vec4 npcBare;
 attribute vec3 npcBareN;
@@ -1523,10 +1558,10 @@ vNpcRough = npcMat;
 vNpcP = position;
 {
   vec3 ic = instanceColor.rgb;
-  float src = npcTone.x;
+  float src = mod(npcTone.x, 4.0);
   if (src > 0.5 && src < 1.5) ic = vec3(1.0);
-  else if (src > 1.5 && src < 2.5) ic = instanceColor2;
-  else if (src > 2.5 && npcBit(iParams.x, 0.0) > 0.5) ic = instanceColor2;
+  else if (src > 1.5 && src < 2.5) ic = instanceColor2.rgb;
+  else if (src > 2.5 && npcBit(iParams.x, 0.0) > 0.5) ic = instanceColor2.rgb;
   // dyed-fabric grade: take the edge off saturated / pure-white palette colours (looks from any module)
   if (src < 0.5 || src > 1.5) {
     float l = dot(ic, vec3(0.299, 0.587, 0.114));
@@ -1561,7 +1596,7 @@ if (iParams.w > 0.99) transformed += npcBare.xyz;
     transformed.z += (cos(ph * 0.83) * 0.6 + 0.4) * amp;
   }
   // Feature masks must win after sway/blink; otherwise a hidden braid is moved back into view.
-  if (featureHidden > 0.5) transformed = vec3(0.0);
+  if (featureHidden > 0.5 || floor(npcTone.x / 4.0 + 0.01) != instanceColor2.w) transformed = vec3(0.0);
 }`,
       );
     sh.fragmentShader = sh.fragmentShader
@@ -1591,7 +1626,7 @@ void main() {`,
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vNpcRough;")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
   };
-  m.customProgramCacheKey = () => "npc-crowd-4-pbr";
+  m.customProgramCacheKey = () => "npc-crowd-5-pbr";
   return m;
 }
 
@@ -1681,7 +1716,7 @@ export class CharacterBatch {
   private meshes: THREE.InstancedMesh[] = [];
   private col2: THREE.InstancedBufferAttribute[] = [];
   private params: THREE.InstancedBufferAttribute[] = [];
-  private counts = new Int32Array(PART_COUNT);
+  private counts = new Int32Array(MESH_COUNT);
   private c2: THREE.Color = WHITE;
   private bits = 0;
   private seed = 0;
@@ -1704,10 +1739,19 @@ export class CharacterBatch {
     this.group.name = name;
     const geos = geometries();
     const mat = crowdMaterial(this.glow);
-    for (let p = 0; p < PART_COUNT; p++) {
-      const cap = Math.max(8, Math.ceil(capacity * PER_CHAR[p]));
-      const geo = geos[p].clone();
-      const c2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    const capOf = (p: number): number => Math.max(8, Math.ceil(capacity * PER_CHAR[p]));
+    for (let s = 0; s < MESH_COUNT; s++) {
+      const parts = MESH_PARTS[s];
+      const cap = parts.reduce((n, p) => n + capOf(p), 0);
+      const pieces = parts.map((p, i) => {
+        const g = geos[p].clone();
+        const tone = g.getAttribute("npcTone") as THREE.BufferAttribute;
+        for (let v = 0; v < tone.count; v++) tone.setX(v, tone.getX(v) + 4 * i);
+        return g;
+      });
+      const geo = pieces.length > 1 ? merge(...pieces) : pieces[0];
+      geo.computeBoundingSphere();
+      const c2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
       const pr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
       c2.setUsage(THREE.DynamicDrawUsage);
       pr.setUsage(THREE.DynamicDrawUsage);
@@ -1721,7 +1765,7 @@ export class CharacterBatch {
       im.instanceColor.setUsage(THREE.DynamicDrawUsage);
       im.frustumCulled = false;
       im.count = 0;
-      im.name = name + "-" + p;
+      im.name = name + "-" + s;
       this.meshes.push(im);
       this.caps.push(cap);
       this.group.add(im);
@@ -1770,6 +1814,10 @@ export class CharacterBatch {
     this.nBlob++;
   }
 
+  countOf(part: number): number {
+    return this.counts[SLOT[part]];
+  }
+
   resume(): boolean {
     if (this.appended) return false;
     this.appended = true;
@@ -1798,20 +1846,22 @@ export class CharacterBatch {
   }
 
   private put(part: number, m: THREE.Matrix4, c: THREE.Color, c2: THREE.Color = this.c2): void {
-    const i = this.counts[part];
-    if (i >= this.caps[part]) return;
-    this.counts[part] = i + 1;
-    const im = this.meshes[part];
+    const slot = SLOT[part];
+    const i = this.counts[slot];
+    if (i >= this.caps[slot]) return;
+    this.counts[slot] = i + 1;
+    const im = this.meshes[slot];
     m.toArray(im.instanceMatrix.array as Float32Array, i * 16);
     const a = im.instanceColor!.array as Float32Array;
     a[i * 3] = c.r;
     a[i * 3 + 1] = c.g;
     a[i * 3 + 2] = c.b;
-    const b = this.col2[part].array as Float32Array;
-    b[i * 3] = c2.r;
-    b[i * 3 + 1] = c2.g;
-    b[i * 3 + 2] = c2.b;
-    const q = this.params[part].array as Float32Array;
+    const b = this.col2[slot].array as Float32Array;
+    b[i * 4] = c2.r;
+    b[i * 4 + 1] = c2.g;
+    b[i * 4 + 2] = c2.b;
+    b[i * 4 + 3] = SUB[part];
+    const q = this.params[slot].array as Float32Array;
     q[i * 4] = this.bits & 0xffffff; // a float holds 24 bits exactly: higher bits would round the low ones, so they travel in w
 
     q[i * 4 + 1] = this.seed;
@@ -2093,7 +2143,7 @@ export class CharacterBatch {
       b.instanceMatrix.addUpdateRange(0, this.nBlob * 16);
       b.instanceMatrix.needsUpdate = true;
     }
-    for (let p = 0; p < PART_COUNT; p++) {
+    for (let p = 0; p < MESH_COUNT; p++) {
       const im = this.meshes[p];
       const n = this.counts[p];
       im.count = n;

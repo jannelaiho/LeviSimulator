@@ -18,6 +18,28 @@ import {
   worldTo,
 } from "./lib.mjs";
 
+function selfTimes(profile, frames, top) {
+  const per = (profile.endTime - profile.startTime) / 1000 / profile.samples.length;
+  const frameOf = new Map(profile.nodes.map((n) => [n.id, n.callFrame]));
+  const self = new Map();
+  let busy = 0;
+  for (const id of profile.samples) {
+    const f = frameOf.get(id);
+    if (/^\((idle|program|root|garbage collector)\)$/.test(f.functionName)) continue;
+    const key = `${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.lineNumber + 1}`;
+    self.set(key, (self.get(key) ?? 0) + per);
+    busy += per;
+  }
+  const r = (v) => +(v / frames).toFixed(3);
+  return {
+    cpuMsPerFrame: r(busy),
+    top: [...self]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, top)
+      .map(([fn, ms]) => ({ fn, msPerFrame: r(ms) })),
+  };
+}
+
 const args = process.argv.slice(2);
 const pos = [];
 const opt = {
@@ -30,6 +52,9 @@ const opt = {
   pitch: null,
   shot: "",
   perf: 0,
+  profile: 0,
+  top: 20,
+  ski: false,
   settle: 30,
   low: false,
   date: null,
@@ -43,7 +68,26 @@ const opt = {
   freeze: false,
   cam: "",
 };
-const WITH_VALUE = new Set(["at", "flags", "weather", "time", "date", "yaw", "dist", "pitch", "shot", "perf", "settle", "do", "gfx", "dpr", "size", "cam"]);
+const WITH_VALUE = new Set([
+  "at",
+  "flags",
+  "weather",
+  "time",
+  "date",
+  "yaw",
+  "dist",
+  "pitch",
+  "shot",
+  "perf",
+  "profile",
+  "top",
+  "settle",
+  "do",
+  "gfx",
+  "dpr",
+  "size",
+  "cam",
+]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -61,7 +105,7 @@ if (!base || !outDir) {
   console.error("usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--yaw r] [--dist m] [--pitch r]");
   console.error(
     "       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--front] [--gfx low|medium|high]",
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name] [--perf seconds] [--settle frames] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name] [--perf seconds] [--profile seconds [--ski] [--top n]] [--settle frames] [--roots]",
   );
   process.exit(2);
 }
@@ -106,6 +150,97 @@ if (opt.freeze && (!SOFTWARE || opt.perf || opt.roots))
   throw new Error("--freeze needs the draw-less software WebGL mode (no GPU, --perf or --roots): otherwise the game draws over it");
 if (CAM && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
 const num = (v) => (v === null || v === "" ? null : Number(v));
+
+// Runs the real render path with the GL draw calls turned into no-ops, so the CPU time is the game's JS plus three's
+// traversal and state setup, not rasterisation (which software WebGL would drown it in).
+async function profileFrames(page, ctx, stop, target) {
+  const seconds = Number(opt.profile);
+  const cdp = await ctx.newCDPSession(page);
+  await page.evaluate(
+    ({ ski }) => {
+      const L = window.__levi;
+      const gl = L.renderer.getContext();
+      const kept = {};
+      for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "drawRangeElements"]) {
+        kept[k] = gl[k];
+        gl[k] = () => {};
+      }
+      window.__profileRestore = () => {
+        for (const k in kept) gl[k] = kept[k];
+        if ("__e2eDraw" in window) window.__e2eDraw = 0;
+      };
+      if ("__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
+      if (ski) {
+        L.state.stats.hasSkis = true;
+        L.state.stats.xcSkis = false;
+        if (L.state.player.mode !== "ski") L.commands.push({ type: "toggleSkis" });
+      }
+    },
+    { ski: opt.ski },
+  );
+  if (opt.ski && !(await until(page, () => window.__levi.state.player.mode === "ski", null, 10000))) throw new Error("the skis never went on");
+  const frames = (n) =>
+    page.evaluate(
+      (n) =>
+        new Promise((res) => {
+          let i = 0;
+          const f = () => (++i < n ? requestAnimationFrame(f) : res());
+          requestAnimationFrame(f);
+        }),
+      n,
+    );
+  await frames(Number(opt.settle));
+  if (opt.ski) await page.keyboard.down("KeyW");
+  await cdp.send("Profiler.enable");
+  await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
+  await cdp.send("Profiler.start");
+  const t0 = Date.now();
+  const from = { x: target.x, z: target.z };
+  await page.evaluate(() => {
+    window.__profileFrames = 0;
+    window.__profileCounting = true;
+    const f = () => {
+      if (!window.__profileCounting) return;
+      window.__profileFrames++;
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+  const sample = () =>
+    page.evaluate(
+      ({ from, reset }) => {
+        const L = window.__levi;
+        const p = L.state.player;
+        if (reset && Math.hypot(p.x - from.x, p.z - from.z) > 250) L.commands.push({ type: "teleport", x: from.x, z: from.z, yaw: p.yaw });
+        const r = L.renderer.info.render;
+        return { calls: r.calls, tris: r.triangles, frames: window.__profileFrames, speed: p.speed };
+      },
+      { from, reset: opt.ski },
+    );
+  const seen = [];
+  while (Date.now() - t0 < seconds * 1000) {
+    await page.waitForTimeout(500);
+    seen.push(await sample());
+  }
+  const { profile } = await cdp.send("Profiler.stop");
+  const last = seen[seen.length - 1];
+  const framesDrawn = last.frames;
+  if (opt.ski) await page.keyboard.up("KeyW");
+  await page.evaluate(() => {
+    window.__profileCounting = false;
+    window.__profileRestore();
+  });
+  await cdp.detach();
+  const q = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+  return {
+    seconds,
+    frames: framesDrawn,
+    calls: q(seen.map((x) => x.calls)),
+    triangles: q(seen.map((x) => x.tris)),
+    ...(opt.ski ? { medianSpeed: +q(seen.map((x) => x.speed)).toFixed(1) } : {}),
+    ...selfTimes(profile, Math.max(1, framesDrawn), Number(opt.top)),
+  };
+}
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 let failed = false;
@@ -358,9 +493,13 @@ try {
           }),
       );
     }
+    if (Number(opt.profile) > 0) {
+      line.profile = await profileFrames(page, ctx, stop, target);
+    }
     console.log(JSON.stringify(line));
   }
-  const errs = realErrors(page);
+  // an offline preview has no Worker, so its API calls fail with 502; a profile run still fails on real page errors
+  const errs = realErrors(page, opt.profile ? /Failed to load resource: the server responded with a status of 502/ : undefined);
   if (errs.length) {
     failed = true;
     console.log(JSON.stringify({ errors: errs.slice(0, 5) }));

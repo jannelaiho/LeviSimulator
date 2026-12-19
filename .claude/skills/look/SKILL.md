@@ -47,6 +47,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--do <js>` | Repeatable, run in order; `wait:<ms>` waits real time and `frames:<n>` waits that many animation frames. An expression with `L` = `window.__levi`, run at each stop before the picture: emote, spawn an NPC at a distance, teleport, open an app. A returned value is printed under `do` |
 | `--shot <name>` | Saves `<out dir>/<name>.png`, or `<name>-<stop>.png` with several stops |
 | `--perf <seconds>` | Measures drawn frames at each stop |
+| `--profile <seconds>` | CPU profile of the game's per-frame JS with GL draws stubbed: `profile.{frames,calls,triangles,cpuMsPerFrame,top}`. `--ski` skis the stop (holds W) and `--top n` sets the list length. Use `tools/profile-frame.sh`, which builds unminified and serves |
 | `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30) |
 
 On software WebGL (cloud containers) it draws only the frames a picture needs (about a minute a stop); `--perf` and

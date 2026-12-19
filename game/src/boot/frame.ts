@@ -8,7 +8,7 @@ import { audio } from "../audio";
 import { closeAudioSettings } from "../ui/audioSettings";
 import { markerCtx } from "../ui/markers";
 import { adaptiveQuiet } from "../render/adaptiveQuiet";
-import { frameCap } from "../render/frameCap";
+import { COVERED_MS, frameCap } from "../render/frameCap";
 import { runFrameTasks } from "../render/frameTasks";
 import { weatherFrame } from "../render/weather";
 import { updateFlagSims } from "../render/flagSim";
@@ -111,7 +111,7 @@ export class FrameLoop {
     const menuOpen = overlayOpen(g) || wheels.isOpen;
     if (menuOpen && !this.menuWasOpen) closeAudioSettings();
     this.menuWasOpen = menuOpen;
-    const dt = Math.min(0.1, (now - run.last) / 1000);
+    let dt = Math.min(0.1, (now - run.last) / 1000);
     run.last = now;
     this.clock += dt;
     const { state } = run;
@@ -135,9 +135,16 @@ export class FrameLoop {
     if (hidden) {
       if (!scaled) g.net.update(dt, state, g.camera, this.clock);
       audio.update(dt, state, g.camera, g.world, { playing: run.playing, paused, menu: g.choice.isOpen, map: true, help: help.isOpen, npcs: g.npcs });
+      this.hiddenDt += dt;
       this.updateHud(dt, p);
       return;
     }
+    if (this.hiddenDt > 0 && map.isOpen) {
+      dt = Math.min(dt + this.hiddenDt, COVERED_MS / 1000 + 0.1);
+      this.clock += dt - fi.dt;
+      fi.dt = dt;
+    }
+    this.hiddenDt = 0;
     if (!paused) this.simulate(dt, p);
     this.placePlayer(dt, paused, p);
     this.updatePlayerAndVehicles(dt, paused, p);
@@ -148,6 +155,7 @@ export class FrameLoop {
     if (workStart > 0) this.sampleQuiet(workStart, run.playing, run.playing && !paused && run.timeScale <= 1 && !jumpBlocked(g) && document.hasFocus());
   };
 
+  private hiddenDt = 0;
   private quietLast = 0;
 
   private sampleQuiet(workStart: number, playing: boolean, active: boolean): void {

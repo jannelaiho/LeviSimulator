@@ -4,6 +4,7 @@ import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeature
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
+import { type VenueSignPlacement, venueSignMesh } from "./venueSigns";
 import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadCols, quadN, windowKit } from "./buildingTrim";
@@ -319,7 +320,7 @@ const SIGN_COLORS: Record<VenueKind, string> = {
   sauna: "#ff7a3a",
 };
 
-function signMesh(v: VenueData): THREE.Mesh {
+function signBoard(v: VenueData): HTMLCanvasElement {
   const c = document.createElement("canvas");
   const ctx = c.getContext("2d")!;
   const font = "bold 64px 'Trebuchet MS', 'Segoe UI', sans-serif";
@@ -343,18 +344,7 @@ function signMesh(v: VenueData): THREE.Mesh {
   ctx.shadowBlur = 0;
   ctx.fillStyle = "rgba(255,255,255,0.75)";
   ctx.fillText(v.name, c.width / 2, c.height / 2 + 3);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  const h = 1.1;
-  const w = (h * c.width) / c.height;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide, toneMapped: false, fog: true });
-  const geo = new THREE.PlaneGeometry(w, h);
-  const front = new THREE.Mesh(geo, mat);
-  const back = new THREE.Mesh(geo, mat);
-  back.rotation.y = Math.PI;
-  front.add(back);
-  return front;
+  return c;
 }
 
 interface DetailChunk {
@@ -729,6 +719,7 @@ export class Town {
     this.lampMeshes = { poles, heads, halo: lampHalo, yaw: lampYaw };
 
     const signHalo: number[] = [];
+    const venueSigns: VenueSignPlacement[] = [];
     for (const v of f.venues) {
       let dx = v.door[0] - v.x,
         dz = v.door[1] - v.z;
@@ -738,12 +729,7 @@ export class Town {
       const gx = v.door[0] + dx * 0.4,
         gz = v.door[1] + dz * 0.4;
       const gy = hf.heightAt(v.door[0], v.door[1]);
-      const sign = signMesh(v);
-      sign.position.set(gx, gy + 3.8, gz);
-      sign.rotation.y = Math.atan2(dx, dz);
-      sign.name = "sign:" + v.id;
-      this.group.add(sign);
-      this.signs.push(sign);
+      venueSigns.push({ venue: v, x: gx, y: gy + 3.8, z: gz, yaw: Math.atan2(dx, dz) });
       const c = new THREE.Color(SIGN_COLORS[v.kind] ?? "#ffffff").lerp(warm, 0.5);
       lights.push({
         x: gx + dx * 1.5,
@@ -758,6 +744,7 @@ export class Town {
       glow.village?.add(gx, gz, dx, dz, 8, 3.7, 0.55);
       signHalo.push(gx + dx * 0.6, gy + 3.0, gz + dz * 0.6);
     }
+    if (venueSigns.length) this.group.add(venueSignMesh(venueSigns, signBoard));
     this.group.add(haloPoints(signHalo, "#ffb070", 5));
     for (let i = 0; i < this.hanging.length; i += 12) {
       const sm = LK.canvasSigns(this.hanging.slice(i, i + 12), 128);

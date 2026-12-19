@@ -50,10 +50,10 @@ const drawnAt = (x, z) => {
   remotes.update(0.016, 1, cam, 12, false);
   return batch.drawn;
 };
-ok(drawnAt(0, -40) === 1, "a remote in front of the camera is drawn");
-ok(drawnAt(0, 40) === 0, "a remote behind the camera is not added to the batch");
-ok(drawnAt(0, -5) === 1, "a close remote is drawn");
-ok(drawnAt(0, 5) === 1, "a close remote behind the camera is still drawn");
-drawnAt(0, 40);
-ok(r.head.distanceTo(new THREE.Vector3(0, 0, 40)) < 5, "an off-screen remote still has its head placed for the name tag");
+ok(drawnAt(0, -120) === 1, "a remote in front of the camera is drawn");
+ok(drawnAt(0, 120) === 0, "a remote behind the camera is not added to the batch");
+ok(drawnAt(0, -20) === 1, "a remote within shadow range in front is drawn");
+ok(drawnAt(0, 20) === 1, "a remote within shadow range behind the camera is still drawn");
+drawnAt(0, 120);
+ok(r.head.y > 1 && r.head.distanceTo(new THREE.Vector3(0, 1.5, 120)) < 1, "an off-screen remote still has its head placed for the name tag");
 process.exit(bad ? 1 : 0);

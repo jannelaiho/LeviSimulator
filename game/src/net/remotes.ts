@@ -391,7 +391,7 @@ class UpdFrame {
 }
 
 const FRAME = new UpdFrame();
-const OFFSCREEN_MIN_M = 12;
+const OFFSCREEN_MIN_M = 80;
 const OFFSCREEN_PAD_M = 4;
 const OFFSCREEN_PAD_PER_M = 0.06;
 const OFFSCREEN_SPHERE = new THREE.Sphere();
@@ -1150,7 +1150,6 @@ export class RemotePlayers {
   private offset: number | null = null;
   private camPos = new THREE.Vector3();
   private view = new THREE.Matrix4();
-  private viewInv = new THREE.Matrix4();
   private frustum = new THREE.Frustum();
   private selfId = 0;
   onDrawn?: (dt: number) => void;
@@ -1214,7 +1213,7 @@ export class RemotePlayers {
 
   update(dt: number, time: number, camera: THREE.Camera, hour: number, hideAll: boolean): void {
     camera.getWorldPosition(this.camPos);
-    this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, this.viewInv.copy(camera.matrixWorld).invert()));
+    this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const h = ((hour % 24) + 24) % 24;
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
     this.batch.glow.value = 0.08 + 0.25 * dark;

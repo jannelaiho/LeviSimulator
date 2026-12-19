@@ -44,6 +44,14 @@ function updateWorldMatrixMarkingChildren(this: Object3D, updateParents = false,
   }
 }
 
+const updateMatrixWorld = Object3D.prototype.updateMatrixWorld;
+
+// A skipped node whose ancestors moved still has to recompute once it is shown again, so it keeps the flag.
+function updateMatrixWorldIfVisible(this: Object3D, force?: boolean): void {
+  if (this.visible) return updateMatrixWorld.call(this, force);
+  if (force) this.matrixWorldNeedsUpdate = true;
+}
+
 let installed = false;
 
 export function installStaticGroups(): void {
@@ -55,4 +63,5 @@ export function installStaticGroups(): void {
     proto.applyMatrix4 = applyMatrix4AndMark;
     proto.updateWorldMatrix = updateWorldMatrixMarkingChildren;
   }
+  Object3D.prototype.updateMatrixWorld = updateMatrixWorldIfVisible;
 }

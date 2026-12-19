@@ -127,5 +127,33 @@ offKid.matrixWorldNeedsUpdate = false;
 off.localToWorld(new THREE.Vector3());
 ok(!offKid.matrixWorldNeedsUpdate, "reading an unmoved group away from the origin does not mark its children");
 
+const hid = new THREE.Group();
+const hidKid = new THREE.Mesh();
+hid.add(hidKid);
+scene.add(hid);
+frame();
+hid.visible = false;
+hidKid.position.set(1, 0, 0);
+hid.position.set(5, 0, 0);
+const hn = frame();
+ok(hidKid.matrixWorld.elements[12] === 0 && hn < 5, `a hidden subtree is not recomputed (${hn} multiplies)`);
+hid.visible = true;
+frame();
+ok(hidKid.matrixWorld.elements[12] === 6, "and catches up the frame it is shown");
+
+const hidFar = new THREE.Group();
+const hidFarKid = new THREE.Mesh();
+hidFar.add(hidFarKid);
+const holder = new THREE.Group();
+holder.add(hidFar);
+scene.add(holder);
+frame();
+hidFar.visible = false;
+holder.position.set(0, 0, 9);
+frame();
+hidFar.visible = true;
+frame();
+ok(hidFarKid.matrixWorld.elements[14] === 9, "a hidden group still follows an ancestor that moved while it was hidden");
+
 console.log(bad ? `${bad} FAILED` : "all passed");
 process.exit(bad ? 1 : 0);

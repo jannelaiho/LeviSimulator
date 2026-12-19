@@ -5,7 +5,7 @@ const REBUILD_TURN = 0.14;
 const REBUILD_FOV = 0.03;
 const REBUILD_TILT = 0.04;
 const STEEP = 0.7;
-const PITCH_EXTRA = 0.5;
+const PITCH_EXTRA = 0.8;
 const NEAR_EXTRA = 80;
 const MOVE = 40;
 

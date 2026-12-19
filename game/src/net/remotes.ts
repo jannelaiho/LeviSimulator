@@ -374,6 +374,7 @@ class UpdFrame {
   y = 0;
   dist = 0;
   far = false;
+  offscreen = false;
   drunk = 0;
   butt = false;
   hasSkis = false;
@@ -390,6 +391,10 @@ class UpdFrame {
 }
 
 const FRAME = new UpdFrame();
+const OFFSCREEN_MIN_M = 12;
+const OFFSCREEN_PAD_M = 4;
+const OFFSCREEN_PAD_PER_M = 0.06;
+const OFFSCREEN_SPHERE = new THREE.Sphere();
 
 const isSoftMode = (m: string): boolean => m === "walk" || m === "ski" || m === "crashed";
 
@@ -1053,7 +1058,7 @@ export class RemotePlayer {
     }
     this.pose.badge = this.badge;
     this.pose.akja = this.akja;
-    if (!fr.far && !(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
+    if (!fr.far && !fr.offscreen && !(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod, this.head);
     else this.head.set(bx, cy + 1.5, bz);
     this.held.far = lod > 0;
     this.held.x = bx;
@@ -1080,6 +1085,7 @@ export class RemotePlayer {
     cam: THREE.Vector3,
     batch: CharacterBatch,
     hideAll: boolean,
+    frustum: THREE.Frustum | null,
     carOf?: (id: number) => CarPose | null,
   ): void {
     const s = this.sampleAt(t);
@@ -1112,6 +1118,12 @@ export class RemotePlayer {
     fr.y = this.groundY(s, world, fr.grounded);
     fr.dist = cam.distanceTo(this.head.set(s.x, fr.y, s.z));
     fr.far = hidden || fr.dist > 2500;
+    fr.offscreen = false;
+    if (frustum && fr.dist > OFFSCREEN_MIN_M) {
+      OFFSCREEN_SPHERE.center.set(s.x, fr.y + 1, s.z);
+      OFFSCREEN_SPHERE.radius = OFFSCREEN_PAD_M + fr.dist * OFFSCREEN_PAD_PER_M;
+      fr.offscreen = !frustum.intersectsSphere(OFFSCREEN_SPHERE);
+    }
     if (fr.far) {
       this.group.visible = false;
       if (!this.keepPosed) return;
@@ -1137,6 +1149,9 @@ export class RemotePlayers {
   private batch = new CharacterBatch(ROOM_CAP + 4, "remote-players");
   private offset: number | null = null;
   private camPos = new THREE.Vector3();
+  private view = new THREE.Matrix4();
+  private viewInv = new THREE.Matrix4();
+  private frustum = new THREE.Frustum();
   private selfId = 0;
   onDrawn?: (dt: number) => void;
   localCar: (() => CarPose | null) | null = null;
@@ -1199,6 +1214,7 @@ export class RemotePlayers {
 
   update(dt: number, time: number, camera: THREE.Camera, hour: number, hideAll: boolean): void {
     camera.getWorldPosition(this.camPos);
+    this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, this.viewInv.copy(camera.matrixWorld).invert()));
     const h = ((hour % 24) + 24) % 24;
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
     this.batch.glow.value = 0.08 + 0.25 * dark;
@@ -1208,9 +1224,9 @@ export class RemotePlayers {
     for (const r of this.map.values()) {
       const last = r.samples[r.samples.length - 1];
       if (last?.mode === "ride" || (last && remoteAboard.rides?.(last.vcol))) riders.push(r);
-      else r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll);
+      else r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.frustum);
     }
-    for (const r of riders) r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.carOf);
+    for (const r of riders) r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.frustum, this.carOf);
     this.batch.end();
     this.onDrawn?.(dt);
   }

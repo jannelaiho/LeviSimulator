@@ -129,10 +129,10 @@ export class FrameLoop {
     if (!paused) this.simulate(dt, p);
     this.placePlayer(dt, paused, p);
     this.updatePlayerAndVehicles(dt, paused, p);
-    this.updateSky(dt, paused);
+    this.updateSky(dt, paused, bg);
     this.updateWorld(dt, paused, live, scaled, p);
     this.render(dt, bg);
-    this.updateHud(dt, p);
+    if (!bg) this.updateHud(dt, p);
   };
 
   private simulate(dt: number, p: PlayerState): void {
@@ -278,15 +278,15 @@ export class FrameLoop {
     host.frame("camera", fi);
   }
 
-  private updateSky(dt: number, paused: boolean): void {
+  private updateSky(dt: number, paused: boolean, bg: boolean): void {
     const { run, world, net, worldClock, camera, host, police, map, help } = this.g;
     const { state } = run;
     weatherFrame(state, dt, net.remotes.serverNow(), run.playing && !paused, (k) => !!host.get("events").rules.active(state.time, k));
     this.skyHour = worldClock.skyHour(hourOfDay(state), dt);
     world.setTimeOfDay(this.skyHour);
-    if (this.indoors && state.interior) world.updateIndoors(dt);
+    if (bg || (this.indoors && state.interior)) world.updateIndoors(dt);
     else world.update(dt, camera);
-    updateFlagSims(dt, camera, !state.interior);
+    if (!bg) updateFlagSims(dt, camera, !state.interior);
     host.frame("sky", this.frameInfo);
     police.frame(run.playing && !map.isOpen && !help.isOpen);
   }
@@ -367,7 +367,7 @@ export class FrameLoop {
       restoreCull();
       phone.afterRender(renderer.domElement);
     }
-    effects.update(state, this.clock);
+    if (!bg) effects.update(state, this.clock);
     audio.update(dt, state, camera, world, { playing: run.playing, paused, menu: choice.isOpen, map: map.isOpen, help: help.isOpen, npcs });
   }
 

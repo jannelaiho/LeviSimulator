@@ -64,6 +64,7 @@ interface Settings {
 const KEY = "levi.voice";
 const OFFER_TIMEOUT_MS = 12_000;
 const GATHER_MS = 4000;
+const VOICE_FRAME_MS = 28;
 
 function loadSettings(): Settings {
   const d: Settings = { on: true, off: false, mode: "ptt", deviceId: "", gate: 0.02, meetOpen: false };
@@ -210,8 +211,11 @@ export class VoiceSystem {
       },
       aim: (s) => (this.facing(s) ? 1 : 0),
     });
-    const loop = () => {
+    let last = 0;
+    const loop = (t: number) => {
       requestAnimationFrame(loop);
+      if (t - last < VOICE_FRAME_MS) return;
+      last = t;
       this.frame();
     };
     requestAnimationFrame(loop);

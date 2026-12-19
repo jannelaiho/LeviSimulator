@@ -1,4 +1,5 @@
 // Natural terrain clutter: rime-covered boulders and outcrops on the barren fell top, the summit cairn,
+import { addTallSolid } from "./tallSolids";
 import * as THREE from "three";
 import { fellY, surveyM } from "./fell";
 import type { WorldFeatures } from "../types";
@@ -12,6 +13,7 @@ import { addThinPole } from "./thinSolids";
 import { ParkingGroup } from "../render/parking";
 import { BUDGET } from "../render/budget";
 import { quality } from "../render/quality";
+import { dist2 } from "../sim/dist";
 
 const CHUNK = 300;
 const NEAR = 480;
@@ -413,6 +415,7 @@ export class Nature {
       }
       this.far.at(x, z).add(new Proto(parts), place(x, g, z, 0, 1, 1, 1, this.m));
       this.q.addCircle(x, z, w0 * 0.6);
+      addTallSolid(x, z, w0 * 0.6, g + H + 4);
       this.placed.push(x, z, H * 0.6);
       red.push(x, g + H + 0.2, z, x, g + H * 0.5, z);
       this.count("masts");
@@ -637,6 +640,6 @@ export class Nature {
 
   update(camera: THREE.Camera): void {
     const p = camera.position;
-    for (const c of this.chunks) deferredMeshes.show(c.mesh, Math.hypot(c.cx - p.x, c.cz - p.z) < c.range);
+    for (const c of this.chunks) deferredMeshes.show(c.mesh, dist2(c.cx - p.x, c.cz - p.z) < c.range);
   }
 }

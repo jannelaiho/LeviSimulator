@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import type { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { SlimBloomPass } from "./bloom";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { FOG_A } from "./atmosphere";
 import { quality, TIERS, type TierSpec } from "./quality";
@@ -133,7 +134,7 @@ export class Graphics {
       this.composer = new EffectComposer(r, rt);
       this.renderPass = new RenderPass(this.scene, new THREE.PerspectiveCamera());
       this.composer.addPass(this.renderPass);
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.35, 1.1);
+      this.bloom = new SlimBloomPass(new THREE.Vector2(256, 256), 0.3, 0.35, 1.1);
       const hp = this.bloom.materialHighPassFilter;
       hp.fragmentShader = `
         uniform sampler2D tDiffuse;

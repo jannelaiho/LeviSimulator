@@ -14,6 +14,7 @@ import { angDiff, clamp, Rng } from "./rng";
 import { animalMove, NAV } from "./animalNav";
 import { OUT as WALL, wallsOf } from "./walls";
 import { place } from "../place/index.ts";
+import { dist2 } from "../sim/dist";
 
 const MAX_DEER = 36;
 const GAIT_WEIGHTS: [number, number, number] = [0, 0, 0];
@@ -349,7 +350,7 @@ export class Reindeer {
       const a = r.next() * Math.PI * 2;
       const x = VILLAGE.x + Math.cos(a) * r.range(450, 650),
         z = VILLAGE.z + Math.sin(a) * r.range(450, 650);
-      if (Math.hypot(x - c.px, z - c.pz) > 480 || this.world.pisteAt(x, z)) continue;
+      if (dist2(x - c.px, z - c.pz) > 480 || this.world.pisteAt(x, z)) continue;
       if (!c.fill && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) continue;
       const h = this.herder;
       h.active = true;
@@ -408,9 +409,9 @@ export class Reindeer {
       const s = this.segs[r.int(this.segs.length)];
       const x0 = this.net.segX[s],
         z0 = this.net.segZ[s];
-      const dp = Math.hypot(x0 - c.px, z0 - c.pz);
+      const dp = dist2(x0 - c.px, z0 - c.pz);
       if (dp < 140 || dp > 420) continue;
-      if (Math.hypot(x0 - VILLAGE.x, z0 - VILLAGE.z) < VILLAGE.r) continue;
+      if (dist2(x0 - VILLAGE.x, z0 - VILLAGE.z) < VILLAGE.r) continue;
       if (this.world.pisteAt(x0, z0)) continue;
       const side = r.chance(0.5) ? 1 : -1;
       const ang = r.next() * 6.28;
@@ -435,7 +436,7 @@ export class Reindeer {
   private cullDeer(c: Ctx, herds: Set<number>): void {
     for (const d of this.deer) {
       if (!d.active) continue;
-      if (Math.hypot(d.x - c.px, d.z - c.pz) > 560) {
+      if (dist2(d.x - c.px, d.z - c.pz) > 560) {
         d.active = false;
         d.fight = null;
         d.crash = null;
@@ -447,7 +448,7 @@ export class Reindeer {
     const dt = c.dt;
     const H = this.herder;
     if (H.active) {
-      if (Math.hypot(H.x - c.px, H.z - c.pz) > 600) {
+      if (dist2(H.x - c.px, H.z - c.pz) > 600) {
         H.active = false;
         for (const d of this.deer) if (d.herd === HERDER) d.active = false;
       } else {
@@ -456,14 +457,14 @@ export class Reindeer {
           tz = H.cz + Math.sin(H.ang) * 40;
         const mx = tx - H.x,
           mz = tz - H.z;
-        if (Math.hypot(mx, mz) > 0.01) H.yaw += angDiff(H.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 2);
+        if (dist2(mx, mz) > 0.01) H.yaw += angDiff(H.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 2);
         H.x += mx * Math.min(1, dt * 0.8);
         H.z += mz * Math.min(1, dt * 0.8);
         H.y = this.world.heightAt(H.x, H.z);
         this.herdX[HERDER] = H.x + Math.sin(H.yaw) * 9;
         this.herdZ[HERDER] = H.z + Math.cos(H.yaw) * 9;
       }
-    } else if (Math.hypot(c.px - VILLAGE.x, c.pz - VILLAGE.z) < 1000) this.spawnHerder(c);
+    } else if (dist2(c.px - VILLAGE.x, c.pz - VILLAGE.z) < 1000) this.spawnHerder(c);
     if (herds.size < HERDS + (H.active ? 1 : 0)) {
       for (let h = 0; h < HERDS; h++)
         if (!herds.has(h)) {
@@ -481,23 +482,23 @@ export class Reindeer {
       const segs = this.net.segmentsNear(c.px, c.pz, 200, this.segs);
       const mains = segs.filter((s) => {
         const k = this.net.roads[this.net.segR[s]].kind;
-        const d = Math.hypot(this.net.segX[s] - c.px, this.net.segZ[s] - c.pz);
+        const d = dist2(this.net.segX[s] - c.px, this.net.segZ[s] - c.pz);
         return (k === "main" || k === "street") && d > 40;
       });
-      const d = this.deer.find((q) => q.active && !q.blocker && Math.hypot(q.x - c.px, q.z - c.pz) < 450) ?? null;
+      const d = this.deer.find((q) => q.active && !q.blocker && dist2(q.x - c.px, q.z - c.pz) < 450) ?? null;
       if (mains.length && d) {
         const s = mains[this.rng.int(mains.length)];
         d.blocker = true;
         d.bx = this.net.segX[s];
         d.bz = this.net.segZ[s];
         d.blockT = this.rng.range(45, 80);
-        if (Math.hypot(d.x - d.bx, d.z - d.bz) > 60) {
+        if (dist2(d.x - d.bx, d.z - d.bz) > 60) {
           const nx = d.bx + this.rng.range(-25, 25),
             nz = d.bz + this.rng.range(-25, 25);
           if (unseenR(c, d.x, d.y, d.z, 500, 1) && spawnHidden(c, nx, this.world.heightAt(nx, nz), nz, 500, 40, 1)) {
             d.x = nx;
             d.z = nz;
-          } else if (Math.hypot(d.x - d.bx, d.z - d.bz) > 150) d.blocker = false;
+          } else if (dist2(d.x - d.bx, d.z - d.bz) > 150) d.blocker = false;
         }
       }
     }
@@ -536,7 +537,7 @@ export class Reindeer {
     if (d.blocker) {
       tx = d.bx;
       tz = d.bz;
-      const dist = Math.hypot(tx - d.x, tz - d.z);
+      const dist = dist2(tx - d.x, tz - d.z);
       if (dist < 1.2) {
         d.walking = false;
         d.blockT -= dt;
@@ -554,14 +555,14 @@ export class Reindeer {
     } else if (d.t <= 0) {
       d.t = this.rng.range(3, 10);
       d.walking = this.rng.chance(0.4);
-      const far = Math.hypot(tx - d.x, tz - d.z) > 10;
+      const far = dist2(tx - d.x, tz - d.z) > 10;
       if (far) {
         d.walking = true;
         d.yaw = Math.atan2(-(tx - d.x), -(tz - d.z)) + this.rng.range(-0.5, 0.5);
       } else if (d.walking) d.yaw += this.rng.range(-1.5, 1.5);
       d.v = d.walking ? this.rng.range(0.5, 0.9) : 0;
     }
-    const pd = Math.hypot(d.x - c.px, d.z - c.pz);
+    const pd = dist2(d.x - c.px, d.z - c.pz);
     if (d.spookT && d.spookT > 0) {
       d.spookT -= dt;
       d.walking = true;
@@ -667,7 +668,7 @@ export class Reindeer {
       cr.body = null;
       cr.phase = "stumble";
       cr.carT = h.car ? 1.5 : 0;
-      cr.dur = 0.5 + Math.hypot(cr.vx, cr.vz) * 0.12;
+      cr.dur = 0.5 + dist2(cr.vx, cr.vz) * 0.12;
       cr.peak = Math.max(cr.peak, h.rel);
       res.vx = cr.vx;
       res.vz = cr.vz;
@@ -683,7 +684,7 @@ export class Reindeer {
   kill(b: object, fx: number, fz: number, time = 0): boolean {
     const d = b as Deer;
     if (!this.deer.includes(d) || !d.active || d.dead) return false;
-    const l = Math.hypot(fx, fz) || 1;
+    const l = dist2(fx, fz) || 1;
     if (!d.crash || d.crash.phase === "stumble" || d.crash.phase === "limp")
       this.hit(d, { ux: fx / l, uz: fz / l, rel: 7.5, carMass: 400, hb: 0.9 }, d.x - fx / l, d.z - fz / l, time);
     else if (d.crash.phase === "rise") {
@@ -853,7 +854,7 @@ export class Reindeer {
     const dt = c.dt;
     const s = d.scale;
     const w = this.world;
-    let v = Math.hypot(cr.vx, cr.vz);
+    let v = dist2(cr.vx, cr.vz);
     if (v > 1e-3) {
       const nv = Math.max(0, v - 5.5 * dt);
       cr.vx *= nv / v;
@@ -894,7 +895,7 @@ export class Reindeer {
         }
       } else cr.carT = 0;
     }
-    v = Math.hypot(cr.vx, cr.vz);
+    v = dist2(cr.vx, cr.vz);
     P.set(d.x + cr.vx * dt, 0, d.z + cr.vz * dt);
     if (w.collide(P, 0.5 * s)) (cr.vx *= 0.3), (cr.vz *= 0.3);
     if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
@@ -935,7 +936,7 @@ export class Reindeer {
       this.onPuff?.(b.pos.x, b.pos.z, Math.min(1.5, b.hitGround / 4), b.vel.x, b.vel.z);
       cr.puffT = 0.1;
     } else if (b.grounded && cr.puffT <= 0) {
-      const hv = Math.hypot(b.vel.x, b.vel.z);
+      const hv = dist2(b.vel.x, b.vel.z);
       if (hv > 2) {
         cr.puffT = 0.09;
         this.onPuff?.(b.pos.x, b.pos.z, Math.min(1, hv / 8), b.vel.x, b.vel.z);
@@ -981,7 +982,7 @@ export class Reindeer {
       cr.q0.copy(cr.q);
       cr.h0 = cr.p.y - d.y;
       V.set(0, 0, -1).applyQuaternion(cr.q);
-      cr.yawT = Math.hypot(V.x, V.z) > 0.25 ? Math.atan2(-V.x, -V.z) : d.yaw;
+      cr.yawT = dist2(V.x, V.z) > 0.25 ? Math.atan2(-V.x, -V.z) : d.yaw;
     }
     return;
   }
@@ -1023,11 +1024,11 @@ export class Reindeer {
     const sg = Math.abs(lat) > 0.3 ? Math.sign(lat) : cr.seed > 3.14 ? 1 : -1;
     const px = d.x - c.px,
       pz = d.z - c.pz;
-    const pd = Math.hypot(px, pz);
+    const pd = dist2(px, pz);
     const foot = c.pmode !== "drive" && pd < 12 ? 1 : 0;
     let tx = -uz * sg + ux * 0.6 + foot * (px / (pd || 1)),
       tz = ux * sg + uz * 0.6 + foot * (pz / (pd || 1));
-    if (Math.hypot(tx, tz) < 1e-3) (tx = -Math.sin(d.yaw)), (tz = -Math.cos(d.yaw));
+    if (dist2(tx, tz) < 1e-3) (tx = -Math.sin(d.yaw)), (tz = -Math.cos(d.yaw));
     d.yaw += angDiff(d.yaw, Math.atan2(-tx, -tz)) * Math.min(1, dt * 2.5);
     const k = cr.t / cr.dur;
     d.v = (cr.vx || 3.6) * (1 - 0.6 * smooth(0.5, 1, k));
@@ -1061,7 +1062,7 @@ export class Reindeer {
   private renderCrash(d: Deer, cr: DeerCrash, n: number, time: number): void {
     const s = d.scale;
     if (cr.phase === "stumble") {
-      const v = Math.hypot(cr.vx, cr.vz);
+      const v = dist2(cr.vx, cr.vz);
       const fx = -Math.sin(d.yaw),
         fz = -Math.cos(d.yaw);
       const rx = Math.cos(d.yaw),

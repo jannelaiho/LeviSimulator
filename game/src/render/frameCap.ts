@@ -4,6 +4,7 @@ export const FPS_CHOICES = [30, 60, 0] as const;
 export type FpsChoice = (typeof FPS_CHOICES)[number];
 export const DEFAULT_FPS: FpsChoice = 60;
 export const QUIET_FPS = 30;
+export const COVERED_MS = 500;
 
 const KEY = "levisim.fps";
 
@@ -36,6 +37,14 @@ export class FrameCap {
     const fps = quietFps(this.fps, adaptiveQuiet.step);
     if (!quiet) return fps;
     return fps === 0 ? QUIET_FPS : Math.min(fps, QUIET_FPS);
+  }
+
+  private coveredAt = 0;
+
+  coveredDue(now: number): boolean {
+    if (now - this.coveredAt < COVERED_MS && now >= this.coveredAt) return false;
+    this.coveredAt = now;
+    return true;
   }
 
   due(now: number, limit: number): boolean {

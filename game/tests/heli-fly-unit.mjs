@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/world/tallSolids.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -78,6 +78,16 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   fly(f, UP, flat(100, wall), 8);
   fly(f, { fwd: 1, turn: 0, lift: 0 }, flat(100, wall), 4);
   check(f.z < -60, "it flies over it once high enough");
+}
+
+{
+  const f = m.newFlight(0, 100, 0, 0.5);
+  f.rpm = 1;
+  f.landed = false;
+  f.y = 110;
+  const wall = (x, y, z) => z < -30 && y < 140;
+  fly(f, { fwd: 1, turn: 0, lift: 0 }, flat(100, wall), 10);
+  check(f.z >= -31 && f.x < -30, `it slides along a wall instead of stopping dead (${f.x.toFixed(0)}, ${f.z.toFixed(0)})`);
 }
 
 {
@@ -222,6 +232,13 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
     seen.add(`${o.x.toFixed(2)},${o.z.toFixed(2)}`);
   }
   check(seen.size === m.PAX_SEATS, "no two seats coincide");
+}
+
+{
+  m.addTallSolid(10, 20, 1.2, 100);
+  check(m.hitsTallSolid(10, 60, 20, 2.4), "a mast blocks the helicopter at 60 m");
+  check(!m.hitsTallSolid(10, 105, 20, 2.4), "the helicopter clears the mast top");
+  check(!m.hitsTallSolid(30, 60, 20, 2.4), "the helicopter passes beside a mast");
 }
 
 console.log(failures ? "SOME FAILED" : "ALL OK");

@@ -70,7 +70,10 @@ export function distanceCull(scene: THREE.Scene, camera: THREE.Camera, now = per
 }
 
 export function restoreCull(): void {
-  for (const m of hidden) m.visible = true;
+  for (const m of hidden) {
+    m.visible = true;
+    m.updateWorldMatrix(true, false);
+  }
   hidden.length = 0;
 }
 

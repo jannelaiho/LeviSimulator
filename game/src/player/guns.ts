@@ -21,6 +21,7 @@ import { TOUCH } from "../ui/device";
 import { Reticle } from "./reticle";
 import { ASSIST_RANGE, ASSIST_SPREAD, assistCone, pickAssist, type AssistCandidate } from "./aimAssist";
 import { prefs } from "../ui/prefs";
+import { dist2 } from "../sim/dist";
 
 export interface GunOptions {
   scene: THREE.Scene;
@@ -486,7 +487,7 @@ export class GunGlue {
       }
       const { t, hit } = this.cast(origin, D, t0, def.range, s);
       M.copy(origin).addScaledVector(D, t);
-      tally.reach = Math.max(tally.reach, Math.hypot(M.x - p.x, M.z - p.z));
+      tally.reach = Math.max(tally.reach, dist2(M.x - p.x, M.z - p.z));
       switch (hit.k) {
         case "body": {
           const e = perBody.get(hit.b) ?? { n: 0, x: M.x, y: M.y, z: M.z, d: t - t0 };
@@ -524,7 +525,7 @@ export class GunGlue {
       const kind = b.kind as string;
       const fx = D.x,
         fz = D.z,
-        fl = Math.hypot(fx, fz) || 1;
+        fl = dist2(fx, fz) || 1;
       if (kind === "wild") {
         tally.hits.push(`wild:${b.role ?? "animal"}`);
         this.o.npcs.hitBody(b, fx / fl, fz / fl, { range: 0, dmg: def.dmg * k, push: 0, burst: "" });
@@ -608,7 +609,7 @@ export class GunGlue {
       def = GUNS[id];
     const a = Math.max(0, Math.min(1, this.aim));
     const aimed = def.spreadScope > 0 ? def.spreadAim + (def.spreadScope - def.spreadAim) * Math.min(1, this.scopeK) : def.spreadAim;
-    return def.spreadHip + (aimed - def.spreadHip) * a + Math.min(def.bloomMax, def.bloom * Math.hypot(p.vx, p.vz));
+    return def.spreadHip + (aimed - def.spreadHip) * a + Math.min(def.bloomMax, def.bloom * dist2(p.vx, p.vz));
   }
 
   private posePass(s: SimState, id: GunId | null, dt: number, paused: boolean): void {
@@ -618,7 +619,7 @@ export class GunGlue {
     if (id !== this.poseGun) (this.poseGun = id), (this.adjY = this.adjP = 0);
     const k = Math.min(1, this.aim * 2);
     let leg = 0;
-    const sp = Math.hypot(p.vx, p.vz);
+    const sp = dist2(p.vx, p.vz);
     if (id && p.mode === "walk" && sp > 0.6 && k > 0) {
       let rel = wrapA(Math.atan2(-p.vx, -p.vz) - p.yaw);
       if (Math.abs(rel) > Math.PI / 2) rel = wrapA(rel + Math.PI);
@@ -660,7 +661,7 @@ export class GunGlue {
     const p = s.player;
     const step = paused ? 0 : dt;
     this.clock += step;
-    const sprinting = p.mode === "walk" && Math.hypot(p.vx, p.vz) > 5;
+    const sprinting = p.mode === "walk" && dist2(p.vx, p.vz) > 5;
     this.winded = Math.max(0, Math.min(1, this.winded + (sprinting ? step / 4 : -step / 8)));
     const aimed = !!id && this.aim > 0.5;
     if (aimed && this.shiftHeld && !this.breathSpent && this.wobble <= 0) {
@@ -706,7 +707,7 @@ export class GunGlue {
         dz = tz - cam.z,
         d = Math.hypot(dx, dy, dz);
       const t = dx * dir.x + dy * dir.y + dz * dir.z;
-      if (t <= 0 || t > maxT || Math.hypot(tx - pl.x, tz - pl.z) > maxD) return;
+      if (t <= 0 || t > maxT || dist2(tx - pl.x, tz - pl.z) > maxD) return;
       const i = cand.length;
       (cand[i] ??= { ang: 0, animal: false }).ang = Math.acos(Math.min(1, t / d));
       cand[i].animal = animal;
@@ -761,7 +762,7 @@ export class GunGlue {
       for (const v of s.drive?.vehicles ?? []) {
         if (s.drive?.current === v.id) continue;
         const sp = VEHICLE_SPECS[v.kind];
-        if (!sp || Math.hypot(v.x - o.x, v.z - o.z) > range + 6) continue;
+        if (!sp || dist2(v.x - o.x, v.z - o.z) > range + 6) continue;
         const t = this.rayBox(o, d, t0, v.x, v.y, v.z, v.yaw, sp.len / 2, sp.wid / 2, 1.5);
         if (t >= 0 && t < bestT) {
           bestT = t;
@@ -770,7 +771,7 @@ export class GunGlue {
       }
     }
     const F = forestRegistry.current;
-    const hl = Math.hypot(d.x, d.z);
+    const hl = dist2(d.x, d.z);
     if (F && hl > 1e-4) {
       for (let a = t0; a < bestT; a += 40) {
         const b = Math.min(bestT, a + 40),
@@ -913,9 +914,9 @@ export class GunGlue {
           dz = bz - az,
           l2 = dx * dx + dz * dz;
         const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
-        if (Math.hypot(ax + dx * t - x, az + dz * t - z) < r) return true;
+        if (dist2(ax + dx * t - x, az + dz * t - z) < r) return true;
       }
-      return n === 1 && Math.hypot(pts[0][0] - x, pts[0][1] - z) < r;
+      return n === 1 && dist2(pts[0][0] - x, pts[0][1] - z) < r;
     };
     for (const b of f.buildings) {
       const [bx, bz] = b.points[0] ?? [1e9, 1e9];
@@ -949,12 +950,12 @@ export class GunGlue {
       if (!b.role || b.role === "driver" || b.role === "reindeer" || b.r > 1.2 || (b.kind as string) === "bear" || b.kind === "moose" || b.kind === "deer")
         continue;
       if (b.kind === "wild" || b.role === "hunter" || b.role === "dog") continue;
-      const d = Math.hypot(b.x - p.x, b.z - p.z);
+      const d = dist2(b.x - p.x, b.z - p.z);
       if (d < (id === "flaregun" ? 25 : 50)) near++;
       if (d < 35) crowd++;
     }
     if (this.net)
-      for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && Math.hypot(r.held.x - p.x, r.held.z - p.z) < 60) near++;
+      for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && dist2(r.held.x - p.x, r.held.z - p.z) < 60) near++;
     const settled = place !== "" || crowd >= 12;
     const heard = settled && (village || near > 0);
     const danger = !people && dir && id !== "flaregun" ? this.endangers(p.x, p.z, dir, reach, spread) : "";
@@ -1009,7 +1010,7 @@ export class GunGlue {
   }
 
   private endangers(x: number, z: number, dir: THREE.Vector3, reach: number, spread: number): string {
-    const l = Math.hypot(dir.x, dir.z);
+    const l = dist2(dir.x, dir.z);
     if (l < 0.2) return "";
     const fx = dir.x / l,
       fz = dir.z / l,
@@ -1111,8 +1112,8 @@ export class GunGlue {
     const d = V.copy(f.v).normalize();
     for (const b of this.o.npcs.hittables(HITTABLE)) {
       if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) continue;
-      if (Math.hypot(b.x - f.p.x, b.z - f.p.z) > b.r + 0.25 || f.p.y < b.y || f.p.y > b.y + b.h + 0.15) continue;
-      const fl = Math.hypot(d.x, d.z) || 1;
+      if (dist2(b.x - f.p.x, b.z - f.p.z) > b.r + 0.25 || f.p.y < b.y || f.p.y > b.y + b.h + 0.15) continue;
+      const fl = dist2(d.x, d.z) || 1;
       const kind = b.kind as string;
       if (kind === "deer" || b.role === "reindeer") this.o.npcs.launch(b, (d.x / fl) * 2.5, 0.5, (d.z / fl) * 2.5, 2.5);
       else {
@@ -1139,7 +1140,7 @@ export class GunGlue {
     for (const [id, r] of this.net.remotes.map) {
       const c = r.cur;
       if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski")) continue;
-      if (Math.hypot(r.held.x - f.p.x, r.held.z - f.p.z) > 0.6 || f.p.y < r.held.y || f.p.y > r.held.y + 1.95) continue;
+      if (dist2(r.held.x - f.p.x, r.held.z - f.p.z) > 0.6 || f.p.y < r.held.y || f.p.y > r.held.y + 1.95) continue;
       this.net.shotHit(id, weaponIndex("flaregun"));
       this.cmd({ a: "fired", w: "flaregun", hitOnly: true, heat: "escalate", reason: "Shooting people with a flare pistol" });
       f.landed = true;

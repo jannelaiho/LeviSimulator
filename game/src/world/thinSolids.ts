@@ -1,5 +1,6 @@
 import { propsRegistry } from "./propsRegistry";
 import { CK, type ClimbShape } from "../sim/climbShape";
+import { dist2 } from "../sim/dist";
 
 export const thinPoles: number[] = [];
 
@@ -62,7 +63,7 @@ export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[
         oz = l[i + 1],
         hw = l[i + 2],
         hd = l[i + 3];
-      const ext = (hd > 0 ? Math.hypot(hw, hd) : hw) + r;
+      const ext = (hd > 0 ? dist2(hw, hd) : hw) + r;
       if (Math.abs(ox - x) > ext || Math.abs(oz - z) > ext) continue;
       const h = hs?.[k + 1];
       const climb = h !== undefined && Number.isFinite(h) && h > 0;
@@ -92,7 +93,7 @@ export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[
 }
 function dynPush(): void {
   for (const [owner, l] of dyn) {
-    const hs = Number.isFinite(pf) ? dynH.get(owner) : undefined;
+    const hs = Number.isFinite(pv[3]) ? dynH.get(owner) : undefined;
     for (let i = 0; i + 4 < l.length; i += 5) {
       const ox = l[i],
         oz = l[i + 1],
@@ -101,77 +102,73 @@ function dynPush(): void {
       if (hs) {
         const h = hs[(i / 5) * 2 + 1],
           g = hs[(i / 5) * 2];
-        if (h > 0 && pf >= (Number.isFinite(g) ? g : pf + 99) + h - 0.45) continue;
+        if (h > 0 && pv[3] >= (Number.isFinite(g) ? g : pv[3] + 99) + h - 0.45) continue;
       }
-      const rx = px - ox,
-        rz = pz - oz;
+      const rx = pv[0] - ox,
+        rz = pv[1] - oz;
       if (Math.abs(rx) > hw + hd + 1.5 || Math.abs(rz) > hw + hd + 1.5) continue;
       if (hd <= 0) {
-        if (hw >= pMin) trunkCb(ox, oz, hw);
+        if (hw >= pv[4]) trunkCb(ox, oz, hw);
         continue;
       }
       const c = Math.cos(l[i + 4]),
         s = Math.sin(l[i + 4]);
       const lx = rx * c - rz * s,
         lz = rx * s + rz * c;
-      if (Math.abs(lx) >= hw + pr || Math.abs(lz) >= hd + pr) continue;
+      if (Math.abs(lx) >= hw + pv[2] || Math.abs(lz) >= hd + pv[2]) continue;
       const cx = Math.max(-hw, Math.min(hw, lx)),
         cz = Math.max(-hd, Math.min(hd, lz));
       let ex = lx - cx,
         ez = lz - cz;
-      const d = Math.hypot(ex, ez);
+      const d = dist2(ex, ez);
       let nx: number, nz: number;
       if (d > 1e-6) {
-        if (d >= pr) continue;
+        if (d >= pv[2]) continue;
         ex /= d;
         ez /= d;
-        nx = cx + ex * pr;
-        nz = cz + ez * pr;
+        nx = cx + ex * pv[2];
+        nz = cz + ez * pv[2];
       } else if (hw - Math.abs(lx) < hd - Math.abs(lz)) {
-        nx = Math.sign(lx || 1) * (hw + pr);
+        nx = Math.sign(lx || 1) * (hw + pv[2]);
         nz = lz;
       } else {
         nx = lx;
-        nz = Math.sign(lz || 1) * (hd + pr);
+        nz = Math.sign(lz || 1) * (hd + pv[2]);
       }
-      px = ox + nx * c + nz * s;
-      pz = oz - nx * s + nz * c;
+      pv[0] = ox + nx * c + nz * s;
+      pv[1] = oz - nx * s + nz * c;
       phit = true;
     }
   }
 }
 
-let px = 0,
-  pz = 0,
-  pr = 0,
-  phit = false;
-let pf = NaN;
-let pMin = 0;
+const pv = new Float64Array([0, 0, 0, NaN, 0]);
+let phit = false;
 
 export function collideDyn(pos: { x: number; z: number }, r: number, feetY?: number, minPost = 0): boolean {
   if (!dyn.size || THIN_DEBUG.off) return false;
-  px = pos.x;
-  pz = pos.z;
-  pr = r;
-  pf = feetY ?? NaN;
-  pMin = minPost;
+  pv[0] = pos.x;
+  pv[1] = pos.z;
+  pv[2] = r;
+  pv[3] = feetY ?? NaN;
+  pv[4] = minPost;
   phit = false;
   dynPush();
-  if (!phit || !Number.isFinite(px + pz)) return false;
-  pos.x = px;
-  pos.z = pz;
+  if (!phit || !Number.isFinite(pv[0] + pv[1])) return false;
+  pos.x = pv[0];
+  pos.z = pv[1];
   return true;
 }
 const trunkCb = (tx: number, tz: number, tr: number): void => {
-  const dx = px - tx,
-    dz = pz - tz;
-  const d = Math.hypot(dx, dz),
-    m = tr + pr;
+  const dx = pv[0] - tx,
+    dz = pv[1] - tz;
+  const d = dist2(dx, dz),
+    m = tr + pv[2];
   if (d >= m) return;
   if (d > 1e-4) {
-    px = tx + (dx / d) * m;
-    pz = tz + (dz / d) * m;
-  } else px = tx + m;
+    pv[0] = tx + (dx / d) * m;
+    pv[1] = tz + (dz / d) * m;
+  } else pv[0] = tx + m;
   phit = true;
 };
 
@@ -181,32 +178,32 @@ export function collideThin(pos: { x: number; z: number }, r: number): boolean {
     if (!propsRegistry.current) return false;
     build();
   }
-  px = pos.x;
-  pz = pos.z;
-  pr = Math.min(r, FOOT);
+  pv[0] = pos.x;
+  pv[1] = pos.z;
+  pv[2] = Math.min(r, FOOT);
   phit = false;
   const props = propsRegistry.current;
-  const cx0 = Math.floor((px - 1) / CELL),
-    cx1 = Math.floor((px + 1) / CELL),
-    cz0 = Math.floor((pz - 1) / CELL),
-    cz1 = Math.floor((pz + 1) / CELL);
+  const cx0 = Math.floor((pv[0] - 1) / CELL),
+    cx1 = Math.floor((pv[0] + 1) / CELL),
+    cz0 = Math.floor((pv[1] - 1) / CELL),
+    cz1 = Math.floor((pv[1] + 1) / CELL);
   for (let cz = cz0; cz <= cz1; cz++)
     for (let cx = cx0; cx <= cx1; cx++) {
       const l = cells!.get(key(cx, cz));
       if (!l) continue;
       for (let j = 0; j < l.length; j++) {
         const i = l[j];
-        const dx = px - items[i],
-          dz = pz - items[i + 1],
-          m = items[i + 2] + pr;
+        const dx = pv[0] - items[i],
+          dz = pv[1] - items[i + 1],
+          m = items[i + 2] + pv[2];
         if (dx * dx + dz * dz >= m * m) continue;
         if (items[i + 3] >= 0 && props?.knockedDown(items[i + 3])) continue;
         trunkCb(items[i], items[i + 1], items[i + 2]);
       }
     }
-  if (!phit || !Number.isFinite(px + pz)) return false;
-  pos.x = px;
-  pos.z = pz;
+  if (!phit || !Number.isFinite(pv[0] + pv[1])) return false;
+  pos.x = pv[0];
+  pos.z = pv[1];
   THIN_DEBUG.hits++;
   return true;
 }

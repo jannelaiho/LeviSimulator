@@ -7,6 +7,7 @@ import { ROLE_LABEL, type Role } from "../npc/talk";
 import { actionById, aimAt, PRIORITY, registerAction } from "./actions";
 import { isSmoker, smokeClock, smokingPose } from "../npc/smoking";
 import { cueHand } from "../hands/cue";
+import { dist2 } from "../sim/dist";
 
 const ASKABLE = new Set<Role>([
   "local",
@@ -121,7 +122,7 @@ export class Bum {
   }
 
   private atBar(x: number, z: number, r = 18): boolean {
-    for (const v of this.o.world.features.venues) if ((v.kind === "bar" || v.kind === "club") && Math.hypot(v.door[0] - x, v.door[1] - z) < r) return true;
+    for (const v of this.o.world.features.venues) if ((v.kind === "bar" || v.kind === "club") && dist2(v.door[0] - x, v.door[1] - z) < r) return true;
     return false;
   }
 
@@ -156,7 +157,7 @@ export class Bum {
   private asking(s: SimState): Body | null {
     const a = this.asker;
     if (!a || performance.now() / 1000 > a.until || s.interior || (s.carry?.cigs ?? 0) <= 0) return null;
-    if (!this.o.npcs.bodies.includes(a.b) || Math.hypot(a.b.x - s.player.x, a.b.z - s.player.z) > 4.5) return null;
+    if (!this.o.npcs.bodies.includes(a.b) || dist2(a.b.x - s.player.x, a.b.z - s.player.z) > 4.5) return null;
     return a.b;
   }
 
@@ -174,7 +175,7 @@ export class Bum {
       bd = 4;
     for (const b of this.o.npcs.bodies) {
       if (!b.role || !ASKABLE.has(b.role) || NEVER_SMOKE.has(b.role) || b.kind === "kid" || b.fight || !b.holdTalk) continue;
-      const d = Math.hypot(b.x - p.x, b.z - p.z);
+      const d = dist2(b.x - p.x, b.z - p.z);
       if (d < bd) {
         bd = d;
         best = b;

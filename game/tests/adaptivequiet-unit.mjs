@@ -29,14 +29,14 @@ const run = (q, seconds, workMsPerFrame) => {
 };
 
 let q = new M.AdaptiveQuiet();
-run(q, 170, 6);
-ok(q.step === 0, "no step before three minutes of heavy load");
-run(q, 20, 6);
-ok(q.step === 1, "a step after three minutes of heavy load");
-run(q, 165, 6);
-ok(q.step === 1, "the next step waits three more minutes");
+run(q, 55, 6);
+ok(q.step === 0, "no step before a minute of heavy load");
 run(q, 10, 6);
-ok(q.step === 2, "second step after another three minutes");
+ok(q.step === 1, "a step after a minute of heavy load");
+run(q, 85, 6);
+ok(q.step === 1, "the 30 fps step waits another minute and a half");
+run(q, 10, 6);
+ok(q.step === 2, "second step at about two and a half minutes in all");
 run(q, 400, 6);
 ok(q.step === M.QUIET_STEPS, "it stops at the last step");
 
@@ -46,7 +46,7 @@ ok(q.step === 0, "light load never steps down");
 
 q = new M.AdaptiveQuiet();
 for (let i = 0; i < 20; i++) {
-  run(q, 60, 6);
+  run(q, 40, 6);
   run(q, 60, 2);
 }
 ok(q.step === 0, "heavy load that keeps easing does not step down");
@@ -67,7 +67,7 @@ q.setEnabled(true);
 q = new M.AdaptiveQuiet();
 const seen = [];
 q.onChange((s) => seen.push(s));
-run(q, 190, 6);
+run(q, 70, 6);
 q.reset();
 ok(seen.join() === "1,0" && q.step === 0, "reset restores and tells listeners");
 

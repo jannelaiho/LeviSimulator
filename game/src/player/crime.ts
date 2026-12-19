@@ -44,6 +44,7 @@ import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { actionPass, PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns";
 import { isLootWeapon } from "../loot/defs";
+import { dist2 } from "../sim/dist";
 
 export interface CrimeHooks {
   choice: ChoiceWheel;
@@ -456,7 +457,7 @@ export class CrimeGlue implements StrikeHooks {
     const consider = (tx: number, ty: number, tz: number) => {
       const dx = tx - x,
         dz = tz - z;
-      const d = Math.hypot(dx, dz);
+      const d = dist2(dx, dz);
       if (d < 1 || d > bd || (dx * fx + dz * fz) / d < 0.93) return;
       bd = d;
       best = (best ?? new THREE.Vector3()).set(tx, ty, tz);
@@ -471,7 +472,7 @@ export class CrimeGlue implements StrikeHooks {
     const def = WEAPONS[h.w];
     for (const b of this.o.npcs.bodies) {
       if (!b.role || b.role === "driver") continue;
-      if (Math.hypot(b.x - h.x, b.z - h.z) > b.r + 0.3 || h.y < b.y - 0.1 || h.y > b.y + b.h + 0.25) continue;
+      if (dist2(b.x - h.x, b.z - h.z) > b.r + 0.3 || h.y < b.y - 0.1 || h.y > b.y + b.h + 0.25) continue;
       const mod: AttackMod = { range: 0, dmg: def.dmg, push: def.push, burst: def.hit[Math.floor(Math.random() * def.hit.length)] };
       const r = this.o.npcs.hitBody(b, h.fx, h.fz, mod);
       if (!r.hit) return false;
@@ -490,7 +491,7 @@ export class CrimeGlue implements StrikeHooks {
       for (const [id, r] of this.net.remotes.map) {
         const c = r.cur;
         if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
-        if (Math.hypot(c.x - h.x, c.z - h.z) > 0.65 || h.y < c.y - 0.1 || h.y > c.y + 2.1) continue;
+        if (dist2(c.x - h.x, c.z - h.z) > 0.65 || h.y < c.y - 0.1 || h.y > c.y + 2.1) continue;
         this.net.throwHit(id, weaponIndex(h.w));
         this.o.npcs.pow(def.hit[0], c.x, r.head.y, c.z, false);
         audio.play(def.snd, { x: h.x, y: h.y, z: h.z }, { gain: 0.8, pitch: def.pitch });
@@ -526,7 +527,7 @@ export class CrimeGlue implements StrikeHooks {
       if (!b.role || b.role === "driver" || b.role === "reindeer" || b.kind === "deer" || b.kind === "bear" || b.kind === "moose" || this.robbed.has(b))
         continue;
       if (!b.fight || b.fight.mode !== "down") continue;
-      const d = Math.hypot(b.x - p.x, b.z - p.z);
+      const d = dist2(b.x - p.x, b.z - p.z);
       if (d < bd) {
         bd = d;
         best = b;
@@ -537,17 +538,17 @@ export class CrimeGlue implements StrikeHooks {
       for (const [id, r] of this.net.remotes.map) {
         const c = r.cur;
         if (!r.visible || !c || c.interior || !(c.flags & F.down)) continue;
-        if (Math.hypot(c.x - p.x, c.z - p.z) < 2.8) return { k: "robPlayer", id, nick: r.nick };
+        if (dist2(c.x - p.x, c.z - p.z) < 2.8) return { k: "robPlayer", id, nick: r.nick };
       }
     }
     const fe = this.fence;
-    if (fe && !fe.fight && Math.hypot(fe.x - p.x, fe.z - p.z) < 2.6) return { k: "fence" };
+    if (fe && !fe.fight && dist2(fe.x - p.x, fe.z - p.z) < 2.6) return { k: "fence" };
     const handsFree = !(s.carry?.hand && s.carry.hand.sips > 0);
     if (handsFree) {
       let w: WeaponSpot | null = null,
         wd = 1.9;
       for (const sp of this.spots.weapons) {
-        const d = Math.hypot(sp.x - p.x, sp.z - p.z);
+        const d = dist2(sp.x - p.x, sp.z - p.z);
         if (d < wd && !spawnTaken(s, sp.key)) {
           wd = d;
           w = sp;
@@ -556,7 +557,7 @@ export class CrimeGlue implements StrikeHooks {
       let g: { id: number; w: WeaponId } | null = null;
       for (const q of s.crime?.ground ?? []) {
         if (q.interior) continue;
-        const d = Math.hypot(q.x - p.x, q.z - p.z);
+        const d = dist2(q.x - p.x, q.z - p.z);
         if (d < wd) {
           wd = d;
           g = q;
@@ -570,17 +571,17 @@ export class CrimeGlue implements StrikeHooks {
         for (const k of props.knockables()) {
           if (k.kind !== "sign" || Math.abs(k.x - p.x) > 3 || Math.abs(k.z - p.z) > 3) continue;
           if (!props.knockedDown(k.id) || spawnTaken(s, `w:sign:${k.id}`)) continue;
-          if (Math.hypot(k.x - p.x, k.z - p.z) < 2.6) return { k: "sign", id: k.id };
+          if (dist2(k.x - p.x, k.z - p.z) < 2.6) return { k: "sign", id: k.id };
         }
       }
     }
     for (const sp of this.spots.litter)
-      if (Math.abs(sp.x - p.x) < 1.6 && Math.abs(sp.z - p.z) < 1.6 && Math.hypot(sp.x - p.x, sp.z - p.z) < 1.5 && !spawnTaken(s, sp.key))
+      if (Math.abs(sp.x - p.x) < 1.6 && Math.abs(sp.z - p.z) < 1.6 && dist2(sp.x - p.x, sp.z - p.z) < 1.5 && !spawnTaken(s, sp.key))
         return { k: "can", spot: sp };
     const fx = -Math.sin(p.yaw),
       fz = -Math.cos(p.yaw);
     let pb: Body | null = null,
-      pd = p.mode === "walk" && Math.hypot(p.vx, p.vz) < 2.2 ? 1.8 : 0;
+      pd = p.mode === "walk" && dist2(p.vx, p.vz) < 2.2 ? 1.8 : 0;
     for (const b of npcs.bodies) {
       if (Math.abs(b.y - p.y) > 1.2 || !npcs.drawnNear(b.x, b.z, 0.8)) continue;
       if (
@@ -600,7 +601,7 @@ export class CrimeGlue implements StrikeHooks {
       if (this.robbed.has(b) || b === this.fence) continue;
       const dx = b.x - p.x,
         dz = b.z - p.z;
-      const d = Math.hypot(dx, dz);
+      const d = dist2(dx, dz);
       if (d > pd || d < 0.2) continue;
       const bfx = -Math.sin(b.yaw),
         bfz = -Math.cos(b.yaw);
@@ -610,7 +611,7 @@ export class CrimeGlue implements StrikeHooks {
       pb = b;
     }
     if (pb) return { k: "pickpocket", b: pb, label: this.label(pb) };
-    if (p.mode === "walk") for (const sp of this.spots.busk) if (Math.hypot(sp.x - p.x, sp.z - p.z) < 3) return { k: "busk", spot: sp };
+    if (p.mode === "walk") for (const sp of this.spots.busk) if (dist2(sp.x - p.x, sp.z - p.z) < 3) return { k: "busk", spot: sp };
     return null;
   }
 
@@ -653,7 +654,7 @@ export class CrimeGlue implements StrikeHooks {
     const p = s.player;
     if (p.mode !== "walk" || s.interior) return "";
     for (const d of this.spots.driveways) {
-      if (Math.hypot(d.x - p.x, d.z - p.z) > 2.8 || spawnTaken(s, d.key)) continue;
+      if (dist2(d.x - p.x, d.z - p.z) > 2.8 || spawnTaken(s, d.key)) continue;
       if (s.crime?.weapon?.id === "shovel") return `<b>LMB</b>: Shovel the snow (${Math.round((this.progress.get(d.key) ?? 0) * 100)}% clear)`;
       return "Odd job: this driveway needs shovelling — grab a snow shovel (they lean by the doors)";
     }
@@ -689,8 +690,8 @@ export class CrimeGlue implements StrikeHooks {
           let bb: Body | null = null,
             bd = 30;
           for (const b of this.o.npcs.bodies)
-            if (b.kind === "bouncer" && !b.fight && Math.hypot(b.x - p.x, b.z - p.z) < bd) {
-              bd = Math.hypot(b.x - p.x, b.z - p.z);
+            if (b.kind === "bouncer" && !b.fight && dist2(b.x - p.x, b.z - p.z) < bd) {
+              bd = dist2(b.x - p.x, b.z - p.z);
               bb = b;
             }
           if (bb)
@@ -815,7 +816,7 @@ export class CrimeGlue implements StrikeHooks {
   private shovel(s: SimState, n: number): void {
     const p = s.player;
     for (const d of this.spots.driveways) {
-      if (Math.hypot(d.x - p.x, d.z - p.z) > 2.8 || spawnTaken(s, d.key)) continue;
+      if (dist2(d.x - p.x, d.z - p.z) > 2.8 || spawnTaken(s, d.key)) continue;
       const v = Math.min(1, (this.progress.get(d.key) ?? 0) + n / 7);
       this.progress.set(d.key, v);
       audio.play("scrape", null, { gain: 0.6, pitch: 1.2 });
@@ -852,7 +853,7 @@ export class CrimeGlue implements StrikeHooks {
         b.kind !== "moose" &&
         b.role !== "driver" &&
         b.role !== "reindeer" &&
-        Math.hypot(b.x - p.x, b.z - p.z) < 16
+        dist2(b.x - p.x, b.z - p.z) < 16
       )
         near.push(b);
     if (this.rng.next() > Math.min(0.8, 0.25 + near.length * 0.1) || !near.length) return;
@@ -1288,7 +1289,7 @@ export class CrimeGlue implements StrikeHooks {
   private drawFence(c: Ctx): void {
     const f = this.fence;
     if (!f) return;
-    const d = Math.hypot(f.x - c.px, f.z - c.pz);
+    const d = dist2(f.x - c.px, f.z - c.pz);
     if (d > 120) return;
     if (!f.fight) {
       f.t += c.dt;

@@ -801,7 +801,10 @@ export class Forest {
     });
     forestRegistry.current = this;
 
-    const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => [treeGeometry(t, 0), treeGeometry(t, 1), treeGeometry(t, 0, undefined, SPRUCE_LOW_FAR)]);
+    const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => {
+      const hi = treeGeometry(t, 0);
+      return [hi, treeGeometry(t, 1), t === 0 ? treeGeometry(0, 0, undefined, SPRUCE_LOW_FAR) : hi];
+    });
     this.geos = geos;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     mat.onBeforeCompile = (sh) => {
@@ -1025,8 +1028,7 @@ export class Forest {
     }
     if (on && !this.hdGeos) this.hdGeos = ([0, 1, 2, 3] as TreeType[]).map((t) => [treeGeometryHd(t, 0), treeGeometryHd(t, 1), this.geos[t][2]]);
     const lite = !on && lodRange() === LODS.lite;
-    if (lite && !this.liteGeos)
-      this.liteGeos = this.geos.map((pair, t) => (t === 0 ? [treeGeometry(0, 0, undefined, SPRUCE_LOW_FAR), pair[1], pair[2]] : pair));
+    if (lite && !this.liteGeos) this.liteGeos = this.geos.map((pair, t) => (t === 0 ? [pair[2], pair[1], pair[2]] : pair));
     const set = on && this.hdGeos ? this.hdGeos : lite && this.liteGeos ? this.liteGeos : this.geos;
     const species = ["Spruce", "Tykky", "Pine", "Birch"] as const;
     for (const e of this.lodMeshes) {

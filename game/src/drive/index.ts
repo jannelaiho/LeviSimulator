@@ -12,7 +12,7 @@ import { RemoteCars } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud } from "./hud";
-import { disposeModel, makeVehicleModel, Runner, setModelLights, setModelSnow, type VehicleModel } from "./models";
+import { disposeModel, makeVehicleModel, Runner, setModelLights, setModelSnow, syncWheels, type VehicleModel } from "./models";
 import { skyNight, vehicleLighting } from "./vehicleLook";
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
@@ -995,11 +995,11 @@ export class DriveSystem {
     m.root.rotation.copy(E);
     for (const f of m.frontWheels) f.rotation.y = -steer * 0.5;
     if (m.wheelR > 0)
-      for (const wh of m.wheels) {
-        const spin = wh.getObjectByName("spin");
-        const ws = wspin > 0 && (drv === 2 || (drv === 0) === m.frontWheels.includes(wh)) ? wspin * (speed < -0.3 ? -1 : 1) : 0;
-        if (spin) spin.rotation.x -= ((speed + ws) / m.wheelR) * dt;
+      for (let i = 0; i < m.wheels.length; i++) {
+        const ws = wspin > 0 && (drv === 2 || (drv === 0) === m.frontWheels.includes(m.wheels[i])) ? wspin * (speed < -0.3 ? -1 : 1) : 0;
+        m.wheelSpins[i].rotation.x -= ((speed + ws) / m.wheelR) * dt;
       }
+    syncWheels(m);
   }
 
   private puff(at: THREE.Vector3, vx: number, vy: number, vz: number, life: number): void {

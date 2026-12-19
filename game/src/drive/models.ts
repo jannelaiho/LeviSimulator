@@ -1,3 +1,4 @@
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { beamTexture } from "../render/beamTexture";
 import * as THREE from "three";
 import { hiDetail, quality } from "../render/quality";
@@ -60,11 +61,23 @@ function detail(m: VehicleModel, update: () => void) {
   update();
 }
 
+interface WheelSet {
+  tyres: THREE.InstancedMesh;
+  rims: THREE.InstancedMesh;
+  plain: THREE.BufferGeometry;
+  wheels: number[];
+  rimLocal: THREE.Matrix4[];
+}
+
 export interface VehicleModel {
   root: THREE.Group;
   body: THREE.Group;
   frontWheels: THREE.Object3D[];
   wheels: THREE.Object3D[];
+  wheelSpins: THREE.Object3D[];
+  wheelSets: WheelSet[];
+  wheelFlip: boolean[];
+  wheelState: Float64Array;
   tail: THREE.MeshBasicMaterial;
   head: THREE.MeshBasicMaterial;
   lamp?: THREE.MeshBasicMaterial;
@@ -216,36 +229,65 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
       kit.visible = hiDetail() && kit.children.length > 0;
     });
   }
-  for (const w of shape.wheels) {
-    const geos = wheelGeos(w.r, w.w, 1, shape.rim);
-    geos.tyre.userData.shared = geos.rim.userData.shared = true;
-    const pivot = new THREE.Group();
-    pivot.position.set(w.x, w.r, w.z);
-    const spin = new THREE.Group();
-    spin.name = "spin";
-    const inner = new THREE.Group();
-    if (w.x < 0) inner.rotation.y = Math.PI;
-    const rim = new THREE.Mesh(geos.rim, VMAT.shiny);
+  if (shape.wheels.length) {
+    const sets = new Map<string, WheelSet>();
+    const sphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 0);
+    shape.wheels.forEach((w, index) => {
+      const key = `${w.r}|${w.w}`;
+      let set = sets.get(key);
+      if (!set) {
+        const geos = wheelGeos(w.r, w.w, 1, shape.rim);
+        geos.tyre.userData.shared = geos.rim.userData.shared = true;
+        const count = shape.wheels.filter((o) => o.r === w.r && o.w === w.w).length;
+        const tyres = new THREE.InstancedMesh(geos.tyre, VMAT.matte, count);
+        const rims = new THREE.InstancedMesh(geos.rim, VMAT.shiny, count);
+        tyres.boundingSphere = rims.boundingSphere = sphere;
+        set = { tyres, rims, plain: geos.rim, wheels: [], rimLocal: [] };
+        sets.set(key, set);
+        g.add(tyres, rims);
+      }
+      const pivot = new THREE.Group();
+      pivot.position.set(w.x, w.r, w.z);
+      const spin = new THREE.Group();
+      pivot.add(spin);
+      g.add(pivot);
+      m.wheels.push(pivot);
+      m.wheelSpins.push(spin);
+      if (w.front) m.frontWheels.push(pivot);
+      set.wheels.push(index);
+      set.rimLocal.push(new THREE.Matrix4());
+      sphere.radius = Math.max(sphere.radius, Math.hypot(w.x, w.r, w.z) + w.r + w.w);
+    });
+    m.wheelSets = [...sets.values()];
+    m.wheelState = new Float64Array(shape.wheels.length * 2).fill(NaN);
+    m.wheelFlip = shape.wheels.map((w) => w.x < 0);
     if (shape.rim === "alloy")
       detail(m, () => {
         const alloy = hiDetail() ? alpineModel("Alloy") : undefined;
-        rim.geometry = alloy ?? geos.rim;
-        rim.scale.setScalar(alloy ? w.r * 0.66 : 1);
-        rim.position.x = alloy ? w.w / 2 - 0.01 : 0;
+        for (const set of m.wheelSets) {
+          set.rims.geometry = alloy ?? set.plain;
+          set.wheels.forEach((wi, k) => {
+            const w = shape.wheels[wi];
+            const sc = alloy ? w.r * 0.66 : 1;
+            set.rimLocal[k].makeScale(sc, sc, sc).setPosition(alloy ? w.w / 2 - 0.01 : 0, 0, 0);
+          });
+        }
+        m.wheelState.fill(NaN);
+        syncWheels(m);
       });
-    inner.add(new THREE.Mesh(geos.tyre, VMAT.matte), rim);
-    spin.add(inner);
-    pivot.add(spin);
-    g.add(pivot);
-    m.wheels.push(pivot);
-    if (w.front) m.frontWheels.push(pivot);
+    else syncWheels(m);
   }
   const plate = plateMaterial(fakePlate(modelSeed++));
-  for (const p of shape.plates) {
-    const pm = new THREE.Mesh(plateGeo, plate);
-    pm.position.set(p.x, p.y, p.z);
-    if (p.face < 0) pm.rotation.y = Math.PI;
-    g.add(pm);
+  if (shape.plates.length) {
+    const quads = shape.plates.map((p) =>
+      plateGeo
+        .clone()
+        .rotateY(p.face < 0 ? Math.PI : 0)
+        .translate(p.x, p.y, p.z),
+    );
+    const merged = quads.length > 1 ? mergeGeometries(quads, false) : quads[0];
+    if (quads.length > 1) for (const q of quads) q.dispose();
+    g.add(new THREE.Mesh(merged ?? quads[0], plate));
   }
   for (const l of shape.labels) {
     const lm = new THREE.Mesh(new THREE.PlaneGeometry(l.w, l.h), labelMat(l.text, l.bg, l.fg));
@@ -322,6 +364,10 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
     body,
     frontWheels: [],
     wheels: [],
+    wheelSpins: [],
+    wheelState: new Float64Array(0),
+    wheelSets: [],
+    wheelFlip: [],
     paint,
     tail: new THREE.MeshBasicMaterial({ color: 0x7a0d0d, toneMapped: false }),
     head: new THREE.MeshBasicMaterial({ color: 0xb8bcc0, toneMapped: false }),
@@ -371,8 +417,42 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
   return m;
 }
 
+const WM = new THREE.Matrix4();
+const WR = new THREE.Matrix4();
+export function syncWheels(m: VehicleModel): void {
+  if (!m.wheelSets.length) return;
+  const st = m.wheelState;
+  let changed = false;
+  for (let i = 0; i < m.wheels.length; i++) {
+    const steer = m.wheels[i].rotation.y,
+      spin = m.wheelSpins[i].rotation.x;
+    if (st[i * 2] !== steer || st[i * 2 + 1] !== spin) {
+      st[i * 2] = steer;
+      st[i * 2 + 1] = spin;
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  for (const set of m.wheelSets) {
+    set.wheels.forEach((wi, k) => {
+      const pivot = m.wheels[wi];
+      pivot.updateMatrix();
+      WM.copy(pivot.matrix).multiply(WR.makeRotationX(m.wheelSpins[wi].rotation.x));
+      if (m.wheelFlip[wi]) WM.multiply(WR.makeRotationY(Math.PI));
+      set.tyres.setMatrixAt(k, WM);
+      set.rims.setMatrixAt(k, WM.multiply(set.rimLocal[k]));
+    });
+    set.tyres.instanceMatrix.needsUpdate = true;
+    set.rims.instanceMatrix.needsUpdate = true;
+  }
+}
+
 export function disposeModel(m: VehicleModel): void {
   updates.delete(m);
+  for (const set of m.wheelSets) {
+    set.tyres.dispose();
+    set.rims.dispose();
+  }
   m.root.traverse((o) => {
     if (o instanceof THREE.Mesh && !o.geometry.userData.shared) o.geometry.dispose();
   });

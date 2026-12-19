@@ -47,7 +47,7 @@ const CAM_DIST = 16;
 /** metres kept inside the world's edge */
 const EDGE_IN = 40;
 /** metres over the ground above which nothing is tall enough to hit (some solids have no height and reach the sky) */
-const CLEAR_ABOVE_M = 40;
+const CLEAR_ABOVE_M = 22;
 
 const HINT_SPOOL = "The rotors are winding up…";
 const HINT_LAND_FIRST = "Land first. It is a long way down.";

@@ -56,7 +56,8 @@ export interface NpcStats {
   updateMs: number;
 }
 
-const CAPACITY = 900 + 72;
+const COPY_ROOM = 72;
+const CAPACITY = 900 + COPY_ROOM;
 const BEAR_PANIC = ["KARHU!", "Bear! BEAR!", "Is that… a bear?"];
 const MOOSE_PANIC = ["HIRVI!", "Moose! Back off!", "Don't poke the moose!"];
 
@@ -141,6 +142,7 @@ export class NpcSystem {
     this.forest.vehicles = this.vehicles;
     this.forest.moose = this.moose;
     this.root.add(this.forest.group);
+    this.batch.reserve = COPY_ROOM;
     this.root.add(this.batch.group, this.vehicles.group, this.deer.group, this.bears.group, this.moose.group);
     scene.add(this.root);
     this.bubbles = new Bubbles(overlayParent);

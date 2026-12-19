@@ -1694,6 +1694,7 @@ export class CharacterBatch {
   sinkAt: ((x: number, y: number, z: number) => number) | null = null;
   readonly cam = new THREE.Vector3();
   liteR2 = Infinity;
+  reserve = 0;
   private appended = false;
 
   constructor(
@@ -1824,7 +1825,7 @@ export class CharacterBatch {
   }
 
   add(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look, lod = 0, head?: THREE.Vector3): void {
-    if (this.drawn >= this.capacity) return;
+    if (this.drawn >= (this.appended ? this.capacity : this.capacity - this.reserve)) return;
     if (skiless.has(look)) {
       pose.skis = 0;
       pose.board = false;
@@ -1931,7 +1932,7 @@ export class CharacterBatch {
     if (!look.bare && !knit) this.put(PART.Scarf, Tm, look.scarf);
     if (pose.badge) this.put(PART.Badge, Xm, WHITE);
     loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
-    if (lite) this.put(PART.LowHead, Hm, look.skin, look.hat);
+    if (lite) this.put(PART.LowHead, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
     else this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
     if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
     if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);

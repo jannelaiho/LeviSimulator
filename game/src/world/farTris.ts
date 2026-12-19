@@ -62,7 +62,6 @@ export class FarLod {
   ) {}
 
   reset(m: THREE.Mesh): void {
-    for (const v of this.variants) v?.dispose();
     this.variants.length = 0;
     this.tier = 0;
     if (this.near) m.geometry = this.near;

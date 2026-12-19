@@ -82,6 +82,7 @@ function frame(now?: number) {
   const lift = world.liftNear(probe.x, probe.z, 30);
 
   world.update(dt, camera);
+  world.cullTerrain(camera);
   renderer.render(scene, camera);
 
   frames++;

@@ -2,7 +2,7 @@
 
 > Maintainers' pipeline. Contributors' agents follow [CONTRIBUTING.md](../CONTRIBUTING.md) instead (see `tools/role.sh`).
 
-Detail moved out of [CLAUDE.md](../CLAUDE.md). The short rules stay there.
+The detail behind the short rules in [CLAUDE.md](../CLAUDE.md).
 
 ## Review and keeping pull requests moving
 
@@ -10,9 +10,6 @@ A new head SHA is not by itself a new review trigger. If the reviewed patch is u
 only in commit metadata or ancestry (for example, a base-only rebase), keep the existing review and do not
 launch another reviewer. Review the delta only when the patch actually changed, and recheck unresolved
 blocking findings.
-**Keep pull requests moving:** follow through on local checks and review, fix findings, resolve addressed threads,
-and prepare each pull request for merge without waiting to be prompted for each step. If work cannot proceed,
-report the concrete blocker; do not leave actionable work idle.
 **An open pull request always has active work:** local checks running, a review in progress, a fix underway, or a
 named blocker written in the pull request. Opening it is not a stopping point. Before ending a session or
 reply, list the open pull requests (`gh api 'repos/{owner}/{repo}/pulls?state=open'`) and act on any
@@ -27,7 +24,7 @@ to one decision a day and keep code moving:
   merges with the label as usual. The code pull request names the workflow one under **Not verified**.
 - Before opening one, list the open pull requests that touch workflows; if one is yours, add a commit to it instead.
   Write in the new one which other workflow pull requests are open.
-- Review it like risky code (two independent reviews) and check the YAML with `actionlint` when it is available
+- Review it as a risky change (the code-reviewer plus the silent-failure-hunter and pr-test-analyzer in one batch, as the `review` skill says) and check the YAML with `actionlint` when it is available
   (a release binary from `github.com/rhysd/actionlint`). Workflow changes cannot be run before they merge, so the
   pull request says how the first run after merging will be checked.
 - Do not ask the owner per pull request. Write `Waiting for: owner merge (workflow batch)` in its description

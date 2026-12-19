@@ -31,8 +31,10 @@ set: `sanity`, `ios`, `touch`, plus `social` and `reconnect` for network changes
   will merge. It runs T0 and the affected E2E tests plus smoke. Until then run only the affected test(s) with
   `tools/run-e2e.sh --tests '<regex>'`. Code changes after this run invalidate T1; a base-only rebase does not.
   Tests press the real keys and controls; they do not call feature code directly.
-- **A blocking-review fix:** run `npm run test:fix -- <reviewed-commit>`. It reruns T0 and only tests mapped to
-  files changed since that review, without smoke. If selection is `NONE`, no browser run is needed.
+- **A blocking-review fix:** re-check with the affected tests, and run the full `npm run test:pr` once afterwards. Only
+  when `test:pr` already passed on an earlier head, run `npm run test:fix -- <reviewed-commit>`: it reruns T0 and only
+  tests mapped to files changed since that review, without smoke, and posts a record only when the newest record is for
+  the reviewed commit's patch. If selection is `NONE`, no browser run is needed.
 - **A release candidate (T2):** its `ONLY=` value against the last release tag, then the live sanity check
   after the deploy (the `release` skill).
 - **Full suite (T3):** only when the owner asks for it. When it prints `FULL` (the harness, the sim step or
@@ -80,8 +82,8 @@ ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:87
 - On a machine shared with other agents, run it through the gate, which gives the run one browser slot per worker:
   `sh tests/e2e/gate.sh npm run test:e2e -- http://127.0.0.1:8787 3`. One-off look scripts go through it too and
   take one slot.
-- The last argument is the number of parallel browsers. Use 2 or 3 on a shared or busy machine. More is not
-  faster once the machine is loaded, and load is the main cause of false failures.
+- The last argument is the number of parallel browsers. Use 2 or 3 where browsers render on the GPU, and 1 on
+  software WebGL (the cloud container note below). More is not faster once the machine is loaded, and load is the main cause of false failures.
 - The run ends with `SUITE OK: tests: <n> passed, 0 failed, <n> skipped` or `SUITE FAILED: tests: …`, with
   `; flaky: <names>` after the counts when a test failed in the pool and passed when the runner ran it again alone,
   and `; known: <name>(#<issue>)` when a test failed only in checks listed in `tests/e2e/known-failures.txt`.

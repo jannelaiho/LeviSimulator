@@ -1,3 +1,4 @@
+import { addFrameTask } from "../render/frameTasks";
 import type * as THREE from "three";
 import { audio } from "../audio";
 import { voiceHook } from "../net/client";
@@ -211,14 +212,7 @@ export class VoiceSystem {
       },
       aim: (s) => (this.facing(s) ? 1 : 0),
     });
-    let last = 0;
-    const loop = (t: number) => {
-      requestAnimationFrame(loop);
-      if (t - last < VOICE_FRAME_MS) return;
-      last = t;
-      this.frame();
-    };
-    requestAnimationFrame(loop);
+    addFrameTask(VOICE_FRAME_MS, () => this.frame());
   }
 
   private caps(): number {

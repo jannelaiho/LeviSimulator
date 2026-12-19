@@ -9,6 +9,7 @@ import { closeAudioSettings } from "../ui/audioSettings";
 import { markerCtx } from "../ui/markers";
 import { adaptiveQuiet } from "../render/adaptiveQuiet";
 import { frameCap } from "../render/frameCap";
+import { runFrameTasks } from "../render/frameTasks";
 import { weatherFrame } from "../render/weather";
 import { updateFlagSims } from "../render/flagSim";
 import { capFog, distanceCull, restoreCull } from "../render/budget";
@@ -93,6 +94,7 @@ export class FrameLoop {
       this.frameStart = now / 1000;
       requestAnimationFrame(this.frame);
       if (document.hidden) return;
+      runFrameTasks(now);
       if (!frameCap.due(now, frameCap.limit(jumpBlocked(g) || !document.hasFocus()))) return;
       workStart = performance.now();
       if (run.timeScale > 1 && !run.introPlaying) {
@@ -374,8 +376,9 @@ export class FrameLoop {
     const { indoors, pos } = this;
     const paused = !run.playing || help.isOpen || map.isOpen;
     gfx.setHour(this.skyHour);
-    if (!bg) gfx.update(dt, pos, frameCap.timesWork); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
-    if (!bg) {
+    const covered = !bg && map.isOpen && !indoors && !frameCap.coveredDue(performance.now());
+    if (!bg && !covered) gfx.update(dt, pos, frameCap.timesWork && !map.isOpen); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
+    if (!bg && !covered) {
       if (!indoors) capFog(scene), distanceCull(scene, camera);
       if (!indoors) world.cullTerrain(camera);
       gfx.render(indoors ? interiors.scene : scene, camera, !indoors);

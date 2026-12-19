@@ -116,21 +116,28 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
   }
   return out;
 }
-type Listed = { t: number; sim: number; s: SimState | null; list: { a: ContextAction; label: string }[] };
+type Listed = { t: number; s: SimState | null; room: string; mode: string; seq: number; list: { a: ContextAction; label: string }[] };
 const listed: Record<ActionKey, Listed> = {
-  E: { t: Number.NaN, sim: Number.NaN, s: null, list: [] },
-  Q: { t: Number.NaN, sim: Number.NaN, s: null, list: [] },
-  C: { t: Number.NaN, sim: Number.NaN, s: null, list: [] },
+  E: { t: Number.NaN, s: null, room: "", mode: "", seq: 0, list: [] },
+  Q: { t: Number.NaN, s: null, room: "", mode: "", seq: 0, list: [] },
+  C: { t: Number.NaN, s: null, room: "", mode: "", seq: 0, list: [] },
 };
+const LIST_REUSE_MS = 66;
+let inputSeq = 0;
+if (typeof window !== "undefined")
+  for (const ev of ["keydown", "pointerdown", "touchstart", "mousedown"]) window.addEventListener(ev, () => inputSeq++, { capture: true, passive: true });
 function availableThisFrame(key: ActionKey, s: SimState): { a: ContextAction; label: string }[] {
   const t = typeof document === "undefined" ? null : document.timeline?.currentTime;
   if (typeof t !== "number") return available(key, s);
   const c = listed[key];
-  if (c.t === t && c.sim === s.time && c.s === s) return c.list;
+  const room = s.interior?.id ?? "";
+  if (c.s === s && c.room === room && c.mode === s.player.mode && c.seq === inputSeq && t >= c.t && t - c.t < LIST_REUSE_MS) return c.list;
   c.list = available(key, s);
   c.t = t;
-  c.sim = s.time;
   c.s = s;
+  c.room = room;
+  c.mode = s.player.mode;
+  c.seq = inputSeq;
   return c.list;
 }
 function firstHold(list: { a: ContextAction }[], from: number, s: SimState): ContextAction | null {

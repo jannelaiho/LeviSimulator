@@ -436,11 +436,19 @@ void main() {
   }
 
   private lastT = 0;
-  update(camera: THREE.Camera, hour: number, remotes: Iterable<RemoteLike> | null, layoutOf: (id: string) => InteriorLayout | null): void {
-    const cp = camera.position;
-    const near: { w: Win; d: number }[] = [];
+  private cutX = Number.NaN;
+  private cutZ = 0;
+  private cutHour = 0;
+  private readonly nearBuf: { w: Win; d: number }[] = [];
+
+  private selectCut(cx: number, cz: number, hour: number): void {
+    this.cutX = cx;
+    this.cutZ = cz;
+    this.cutHour = hour;
+    const near = this.nearBuf;
+    near.length = 0;
     for (const w of this.wins) {
-      const d = Math.hypot(w.cx - cp.x, w.cz - cp.z);
+      const d = Math.hypot(w.cx - cx, w.cz - cz);
       if (d < CUT_RANGE) near.push({ w, d });
     }
     near.sort((a, b) => a.d - b.d);
@@ -468,6 +476,12 @@ void main() {
     }
     this.cutN.value = near.length;
     this.stats.cut = near.length;
+  }
+
+  update(camera: THREE.Camera, hour: number, remotes: Iterable<RemoteLike> | null, layoutOf: (id: string) => InteriorLayout | null): void {
+    const cp = camera.position;
+    const near = this.nearBuf;
+    if (Math.abs(cp.x - this.cutX) + Math.abs(cp.z - this.cutZ) > 1 || Math.abs(hour - this.cutHour) > 0.01) this.selectCut(cp.x, cp.z, hour);
 
     const b = this.batch;
     b.begin();

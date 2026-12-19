@@ -35,8 +35,8 @@ export interface WheelOptions {
 
 const CSS = `
 .rwheel{position:fixed;left:50%;top:50%;width:400px;height:400px;margin:-200px 0 0 -200px;z-index:60;pointer-events:none;
-  opacity:0;transform:scale(.92);transition:opacity .09s,transform .09s;font-family:var(--f-body);user-select:none;-webkit-user-select:none}
-.rwheel.show{opacity:1;transform:scale(1);pointer-events:auto}
+  opacity:0;visibility:hidden;transform:scale(.92);transition:opacity .09s,transform .09s,visibility 0s .09s;font-family:var(--f-body);user-select:none;-webkit-user-select:none}
+.rwheel.show{opacity:1;visibility:visible;transform:scale(1);pointer-events:auto;transition-delay:0s}
 .rwheel .ring,.rwheel .hl{position:absolute;inset:0;border-radius:50%;
   -webkit-mask:radial-gradient(circle,transparent 0 28%,#000 28.3% 69%,transparent 69.3%);mask:radial-gradient(circle,transparent 0 28%,#000 28.3% 69%,transparent 69.3%)}
 .rwheel .ring{background:rgba(10,17,38,.56)}

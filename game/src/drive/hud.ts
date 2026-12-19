@@ -19,10 +19,10 @@ html.touch .drv-controls{display:none!important}
 .drv-heat{position:absolute;left:264px;top:16px;padding:7px 10px 5px;font:600 15px/1 var(--f-display);color:var(--paper);display:none}
 .drv-police{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:9px 18px 6px;font:600 26px/1 var(--f-display);display:none;animation:drvflash .5s steps(2) infinite}
 @keyframes drvflash{0%{background:#1f4fd8;color:#fff}100%{background:#e0202c;color:#fff}}
-.drv-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:50;transition:none}
+.drv-fade{position:fixed;inset:0;background:#000;opacity:0;visibility:hidden;pointer-events:none;z-index:50;transition:none}
 .drv-ring{position:absolute;left:50%;bottom:132px;transform:translateX(-50%);display:none;text-align:center;font:600 14px/1 var(--f-display);color:var(--paper);text-shadow:var(--outline)}
 .drv-ring svg{display:block;margin:0 auto 4px}
-.drv-vig{position:fixed;inset:0;pointer-events:none;opacity:0}
+.drv-vig{position:fixed;inset:0;pointer-events:none;opacity:0;visibility:hidden}
 .drv-screen{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none}
 `;
 
@@ -103,20 +103,24 @@ export class DriveHud {
 
   private wiperPhase = 0;
   private lastT = 0;
+  private setVig(o: string): void {
+    this.vig.style.opacity = o;
+    this.vig.style.visibility = o === "0" ? "hidden" : "visible";
+  }
   setVisibility(active: boolean, hood: boolean, screen: number, frost: number, time: number, turbo = 0): void {
     this.wiperPhase += Math.max(0, Math.min(0.1, time - this.lastT)) * (3.2 + 7 * turbo);
     this.lastT = time;
     if (!active || (screen < 0.03 && frost < 0.03)) {
-      this.vig.style.opacity = "0";
+      this.setVig("0");
       this.screen.style.display = "none";
       return;
     }
     if (!hood) {
       this.screen.style.display = "none";
-      this.vig.style.opacity = Math.min(0.95, Math.max(screen, frost * 0.8)).toFixed(2);
+      this.setVig(Math.min(0.95, Math.max(screen, frost * 0.8)).toFixed(2));
       return;
     }
-    this.vig.style.opacity = "0";
+    this.setVig("0");
     this.screen.style.display = "block";
     const g = this.sctx;
     const W = 640,
@@ -212,7 +216,10 @@ export class DriveHud {
 
   setFade(v: number): void {
     const s = v <= 0.001 ? "0" : v.toFixed(2);
-    if (this.fade.style.opacity !== s) this.fade.style.opacity = s;
+    if (this.fade.style.opacity !== s) {
+      this.fade.style.opacity = s;
+      this.fade.style.visibility = s === "0" ? "hidden" : "visible";
+    }
   }
 
   private nameFor = -1;

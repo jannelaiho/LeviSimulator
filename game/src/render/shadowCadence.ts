@@ -1,4 +1,6 @@
 export const SHADOW_INTERVAL_S = 1 / 30;
+export const SHADOW_IDLE_INTERVAL_S = 1 / 20;
+export const SHADOW_IDLE_SPEED = 1;
 
 export class ShadowCadence {
   private elapsed = 0;
@@ -7,10 +9,10 @@ export class ShadowCadence {
     this.elapsed = 0;
   }
 
-  due(dt: number): boolean {
+  due(dt: number, interval = SHADOW_INTERVAL_S): boolean {
     this.elapsed += dt;
-    if (this.elapsed < SHADOW_INTERVAL_S) return false;
-    this.elapsed %= SHADOW_INTERVAL_S;
+    if (this.elapsed < interval) return false;
+    this.elapsed %= interval;
     return true;
   }
 }

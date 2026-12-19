@@ -136,6 +136,7 @@ export class LightPool {
   private order: number[] = [];
   private active: (LightSource | null)[] = [];
   private time = 0;
+  private pinned: LightSource | null = null;
   strength = 1;
   villageNight = 0;
   constructor(
@@ -151,8 +152,22 @@ export class LightPool {
     }
     this.order = sources.map((_, i) => i);
   }
+  pin(light: LightSource | null): void {
+    if (!light && this.pinned) this.timer = 0;
+    this.pinned = light;
+  }
   update(dt: number, camera: THREE.Camera): void {
     this.time += dt;
+    const last = this.lights.length - 1;
+    const pin = this.pinned;
+    if (pin) {
+      const l = this.lights[last];
+      l.position.set(pin.x, pin.y, pin.z);
+      l.color.copy(pin.color);
+      l.distance = pin.distance;
+      l.intensity = pin.intensity;
+      this.active[last] = null;
+    }
     this.lights.forEach((l, k) => {
       const s = this.active[k];
       if (!s || !s.flicker) return;
@@ -172,6 +187,7 @@ export class LightPool {
     this.order.sort((a, b) => dist[a] - dist[b]);
     const villageNight = hiDetail() ? this.villageNight : 0;
     this.lights.forEach((l, k) => {
+      if (pin && k === last) return;
       const i = this.order[k];
       if (i === undefined || dist[i] > 300 * 300) {
         l.intensity = 0;

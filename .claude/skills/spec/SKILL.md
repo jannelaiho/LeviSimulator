@@ -55,4 +55,4 @@ minutes on one issue.
 
 6. If the type or Priority looks wrong, say so in the spec's Risk line; do not change them yourself.
 7. Report back to whoever asked, in one line per issue: the issue in plain words, its size, the approach, and any
-   open question. Open questions for Janne go on a decision card, never as plain text.
+   open question. Open questions for the owner go on a decision card, never as plain text.

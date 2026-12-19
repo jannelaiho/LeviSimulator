@@ -77,9 +77,7 @@ update workflow succeeds, click **Publish release** in GitHub; that triggers the
 
 The main-branch workflow has already created or updated a draft tag `vMAJOR.MINOR.PATCH` with the PR notes and
 screenshots for the latest main commit. After the preflight passes and the draft update workflow succeeds, publish
-the draft in GitHub:
-
-Publishing triggers the deploy workflow. Watch that run, not an earlier one:
+the draft in GitHub (**Publish release**). Publishing triggers the deploy workflow. Watch that run, not an earlier one:
 
 ```sh
 sleep 10

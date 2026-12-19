@@ -12,6 +12,7 @@ import { addThinPole } from "./thinSolids";
 import { ParkingGroup } from "../render/parking";
 import { BUDGET } from "../render/budget";
 import { quality } from "../render/quality";
+import { dist2 } from "../sim/dist";
 
 const CHUNK = 300;
 const NEAR = 480;
@@ -637,6 +638,6 @@ export class Nature {
 
   update(camera: THREE.Camera): void {
     const p = camera.position;
-    for (const c of this.chunks) deferredMeshes.show(c.mesh, Math.hypot(c.cx - p.x, c.cz - p.z) < c.range);
+    for (const c of this.chunks) deferredMeshes.show(c.mesh, dist2(c.cx - p.x, c.cz - p.z) < c.range);
   }
 }

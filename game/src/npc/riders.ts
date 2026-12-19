@@ -7,6 +7,7 @@ import { makeLook } from "./look";
 import { newPose, HIP_H, type Look } from "./rig";
 import { hash01, Rng } from "./rng";
 import { chairSeatOffset, LiftBoarding, type QueueSource } from "./boarding";
+import { dist2 } from "../sim/dist";
 
 type CarrierKind = "chair" | "gondola" | "tbar" | "platter";
 interface CarrierSet {
@@ -194,7 +195,7 @@ export class LiftRiders {
     L[o + 2] = a[i * 16 + 14];
     L[o + 3] = fwd.x;
     L[o + 4] = fwd.z;
-    const rl = Math.hypot(a[i * 16], a[i * 16 + 2]) || 1;
+    const rl = dist2(a[i * 16], a[i * 16 + 2]) || 1;
     L[o + 5] = a[i * 16] / rl;
     L[o + 6] = a[i * 16 + 2] / rl;
   }

@@ -18,6 +18,7 @@ import { smokeOverlay } from "./smoking";
 import { clearHeld, npcHandPose } from "../hands/npcActs";
 import { isHotTubSeat } from "../world/seats";
 import { place } from "../place/index.ts";
+import { dist2 } from "../sim/dist";
 
 const MAX_PEDS = 260;
 const SPAWN_R = 340;
@@ -144,8 +145,8 @@ export class Pedestrians {
     for (let s = 0; s < n; s++) {
       const kind = this.net.roads[this.net.segR[s]].kind;
       let d = 1e9;
-      for (const v of f.venues) d = Math.min(d, Math.hypot(v.door[0] - this.net.segX[s], v.door[1] - this.net.segZ[s]));
-      const centre = Math.hypot(this.net.segX[s] - VILLAGE.x, this.net.segZ[s] - VILLAGE.z);
+      for (const v of f.venues) d = Math.min(d, dist2(v.door[0] - this.net.segX[s], v.door[1] - this.net.segZ[s]));
+      const centre = dist2(this.net.segX[s] - VILLAGE.x, this.net.segZ[s] - VILLAGE.z);
       this.segW[s] = this.net.segL[s] * KIND_W[kind] * (0.15 + 3 * Math.exp(-d / 70) + 1.2 * Math.exp(-centre / 300));
     }
     this.venueCur = f.venues.map((v) => this.net.nearest(v.door[0], v.door[1], 40));
@@ -224,11 +225,11 @@ export class Pedestrians {
   private refreshNear(c: Ctx): void {
     const vx = c.camVX ?? 0,
       vz = c.camVZ ?? 0,
-      v = Math.hypot(vx, vz);
+      v = dist2(vx, vz);
     const lead = v > 4 ? Math.min(LEAD_MAX, v * LEAD_S) / v : 0;
     this.leadX = c.px + vx * lead;
     this.leadZ = c.pz + vz * lead;
-    if (Math.hypot(this.leadX - this.nearX, this.leadZ - this.nearZ) < 40) return;
+    if (dist2(this.leadX - this.nearX, this.leadZ - this.nearZ) < 40) return;
     this.nearX = this.leadX;
     this.nearZ = this.leadZ;
     this.net.segmentsNear(this.nearX, this.nearZ, SPAWN_R, this.near);
@@ -297,7 +298,7 @@ export class Pedestrians {
       const s = this.near[lo];
       const cur = this.net.cursorAt(s, this.rng);
       this.net.sample(cur, tmp);
-      const d = Math.hypot(tmp[0] - this.nearX, tmp[1] - this.nearZ);
+      const d = dist2(tmp[0] - this.nearX, tmp[1] - this.nearZ);
       if (d > SPAWN_R) continue;
       // out of sight now and over the next few seconds of camera travel, never within 60 m
       if (avoidNear && !spawnHidden(c, tmp[0], this.world.heightAt(tmp[0], tmp[1]), tmp[1], 380, 60)) continue;
@@ -381,7 +382,7 @@ export class Pedestrians {
     if (!initial && r.chance(0.3)) {
       const vs = this.world.features.venues;
       const vi = r.int(vs.length);
-      const d = Math.hypot(vs[vi].door[0] - c.px, vs[vi].door[1] - c.pz);
+      const d = dist2(vs[vi].door[0] - c.px, vs[vi].door[1] - c.pz);
       // someone stepping out (a car at speed never sees people appear in doorways)
       if (d < SPAWN_R && d > 12 && this.doorOk(c, vs[vi].door[0], vs[vi].door[1])) placed = this.fromDoor(p, c, vi);
     }
@@ -420,7 +421,7 @@ export class Pedestrians {
     const y = this.world.heightAt(x, z);
     if (spawnHidden(c, x, y, z, 380, 0)) return true;
     const slow = (c.camVX ?? 0) ** 2 + (c.camVZ ?? 0) ** 2 < 9;
-    return slow && Math.hypot(x - c.cam.x, z - c.cam.z) < 35;
+    return slow && dist2(x - c.cam.x, z - c.cam.z) < 35;
   }
 
   private startTrain(c: Ctx, kind: "conga" | "guide"): void {
@@ -430,7 +431,7 @@ export class Pedestrians {
       let bd = 260;
       for (let i = 0; i < vs.length; i++) {
         if (vs[i].kind !== "bar" && vs[i].kind !== "club") continue;
-        const d = Math.hypot(vs[i].door[0] - c.px, vs[i].door[1] - c.pz);
+        const d = dist2(vs[i].door[0] - c.px, vs[i].door[1] - c.pz);
         if (
           d < bd &&
           d > 15 &&
@@ -524,9 +525,9 @@ export class Pedestrians {
     const dt = c.dt;
     for (const p of this.peds) {
       if (!p.active) continue;
-      const dPl = Math.hypot(p.x - c.px, p.z - c.pz);
+      const dPl = dist2(p.x - c.px, p.z - c.pz);
       const special = p.conga || p.guide;
-      const dKeep = Math.min(dPl, Math.hypot(p.x - this.leadX, p.z - this.leadZ));
+      const dKeep = Math.min(dPl, dist2(p.x - this.leadX, p.z - this.leadZ));
       const ceded = !special && p.leader === null && !p.fight && !p.st && !!this.suppress?.(p.x, p.z);
       if (
         dKeep > DESPAWN_R ||
@@ -543,7 +544,7 @@ export class Pedestrians {
     if (this.pcOn) this.updatePlayerConga(c);
     for (const p of this.peds) {
       if (!p.active || !p.leader || p.fight || p.st) continue;
-      const sdt = this.stepDt(p, Math.hypot(p.x - c.px, p.z - c.pz), !!(p.conga || p.guide), dt);
+      const sdt = this.stepDt(p, dist2(p.x - c.px, p.z - c.pz), !!(p.conga || p.guide), dt);
       if (sdt > 0) this.stepFollower(c, p, p.leader, sdt);
     }
 
@@ -563,7 +564,7 @@ export class Pedestrians {
 
   private startEvents(c: Ctx, hour: number): void {
     const h = ((hour % 24) + 24) % 24;
-    const nearVillage = Math.hypot(c.px - VILLAGE.x, c.pz - VILLAGE.z) < 800;
+    const nearVillage = dist2(c.px - VILLAGE.x, c.pz - VILLAGE.z) < 800;
     this.congaT -= c.dt;
     this.guideT -= c.dt;
     if (this.congaT <= 0 && h >= 0.5 && h < 2.25 && nearVillage && !this.peds.some((p) => p.active && p.conga)) {
@@ -616,7 +617,7 @@ export class Pedestrians {
       p.z += mz;
     } else slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
     p.y = this.world.heightAt(p.x, p.z);
-    const m = Math.hypot(mx, mz);
+    const m = dist2(mx, mz);
     p.moving = dt > 0 ? m / dt : 0;
     if (m > 0.002) p.yaw += angDiff(p.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 8);
     if (p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 6);
@@ -625,7 +626,7 @@ export class Pedestrians {
       const i = p.trailN % TRAIL;
       const lx = p.trail[i * 2],
         lz = p.trail[i * 2 + 1];
-      if (Math.hypot(p.x - lx, p.z - lz) >= TRAIL_STEP) {
+      if (dist2(p.x - lx, p.z - lz) >= TRAIL_STEP) {
         p.trailN++;
         const j = p.trailN % TRAIL;
         p.trail[j * 2] = p.x;
@@ -637,7 +638,7 @@ export class Pedestrians {
   private roadMove(c: Ctx, p: Ped, spd: number, fwdX: number, fwdZ: number, dPl: number, special: boolean, dt: number, hour: number): boolean {
     const venues = this.world.features.venues;
     this.net.sample(p.cur, tmp);
-    const far = Math.hypot(tmp[0] - p.x, tmp[1] - p.z) > REJOIN + this.net.roads[p.cur.r].width / 2;
+    const far = dist2(tmp[0] - p.x, tmp[1] - p.z) > REJOIN + this.net.roads[p.cur.r].width / 2;
     p.rejoinT = (p.rejoinT ?? 0) - dt;
     if (far && p.rejoinT <= 0) {
       p.rejoinT = 2;
@@ -669,7 +670,7 @@ export class Pedestrians {
     const k = 1 - Math.exp(-5 * dt);
     this.mvec.x = (tx - p.x) * k;
     this.mvec.z = (tz - p.z) * k;
-    const step = Math.hypot(this.mvec.x, this.mvec.z);
+    const step = dist2(this.mvec.x, this.mvec.z);
     if (step > CATCH_UP * dt) {
       this.mvec.x *= (CATCH_UP * dt) / step;
       this.mvec.z *= (CATCH_UP * dt) / step;
@@ -696,7 +697,7 @@ export class Pedestrians {
   private targetMove(p: Ped, spd: number, dt: number): boolean {
     const dx = p.tx - p.x,
       dz = p.tz - p.z;
-    const d = Math.hypot(dx, dz);
+    const d = dist2(dx, dz);
     if (d < 0.5) {
       if (p.mode === 1) {
         this.deactivate(p);
@@ -728,7 +729,7 @@ export class Pedestrians {
       tz = L.trail[i * 2 + 1];
       const dx = L.trail[j * 2] - tx,
         dz = L.trail[j * 2 + 1] - tz;
-      const dl = Math.hypot(dx, dz);
+      const dl = dist2(dx, dz);
       if (dl > 1e-3) {
         fy = Math.atan2(-dx, -dz);
         tx += (-dz / dl) * p.offLat;
@@ -745,7 +746,7 @@ export class Pedestrians {
     const k = 1 - Math.exp(-(p.conga ? 8 : 4) * dt);
     let mx = (tx - p.x) * k,
       mz = (tz - p.z) * k;
-    const fm = Math.hypot(mx, mz),
+    const fm = dist2(mx, mz),
       cap = (L === this.pcLead ? FOLLOW_UP : CATCH_UP) * dt;
     if (fm > cap) {
       mx *= cap / fm;
@@ -761,7 +762,7 @@ export class Pedestrians {
     }
     slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
     p.y = this.world.heightAt(p.x, p.z);
-    p.moving = Math.max(L.moving * 0.9, dt > 0 ? Math.hypot(mx, mz) / dt : 0);
+    p.moving = Math.max(L.moving * 0.9, dt > 0 ? dist2(mx, mz) / dt : 0);
     if (p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 6);
     else if (p.guide === false && L.guide && L.pauseT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(L.x - p.x), -(L.z - p.z))) * Math.min(1, dt * 3);
     else p.yaw += angDiff(p.yaw, fy + (p.conga ? 0 : Math.sin(c.time * 0.3 + p.seed) * 0.35)) * Math.min(1, dt * 5);
@@ -776,7 +777,7 @@ export class Pedestrians {
         bd = 18;
       for (const g of this.groups.values())
         for (const s of g) {
-          const d = Math.hypot(s.x - c.px, s.z - c.pz);
+          const d = dist2(s.x - c.px, s.z - c.pz);
           if (d < bd && d > 2.5 && this.rng.chance(0.5)) {
             bd = d;
             best = s;
@@ -784,7 +785,7 @@ export class Pedestrians {
         }
       for (const p of this.peds) {
         if (!p.active) continue;
-        const d = Math.hypot(p.x - c.px, p.z - c.pz);
+        const d = dist2(p.x - c.px, p.z - c.pz);
         if (d < bd && d > 2.5 && this.rng.chance(p.conga ? 0.8 : 0.3)) {
           bd = d;
           best = p;
@@ -860,7 +861,7 @@ export class Pedestrians {
     const lateNight = hh >= 0 && hh < 4;
     for (let vi = 0; vi < venues.length; vi++) {
       const v = venues[vi];
-      const d = Math.hypot(v.door[0] - c.px, v.door[1] - c.pz);
+      const d = dist2(v.door[0] - c.px, v.door[1] - c.pz);
       if (d > 270) continue;
       const n = Math.round(this.groupCount(v, hour, vi) * (0.5 + 0.5 * c.budget));
       for (let g = 0; g < n; g++) want.add(`chat:${vi}:${g}:${h}`);
@@ -889,7 +890,7 @@ export class Pedestrians {
     }
     for (const [k, g] of this.groups) {
       if (want.has(k) || g.some((s) => s.fight)) continue;
-      if (c.fill || g.every((s) => Math.hypot(s.x - c.cam.x, s.z - c.cam.z) > 390 || unseen(c, s.x, s.y, s.z))) this.groups.delete(k);
+      if (c.fill || g.every((s) => dist2(s.x - c.cam.x, s.z - c.cam.z) > 390 || unseen(c, s.x, s.y, s.z))) this.groups.delete(k);
     }
     for (const k of want) if (!this.groups.has(k) && (c.fill || this.groupSpotHidden(c, k))) this.groups.set(k, this.makeGroup(k, hour));
     for (const g of this.groups.values())
@@ -900,7 +901,7 @@ export class Pedestrians {
         s.talkYaw += angDiff(s.talkYaw, target) * Math.min(1, c.dt * 5);
         const dx = s.hx - s.x,
           dz = s.hz - s.z;
-        const d = Math.hypot(dx, dz);
+        const d = dist2(dx, dz);
         if (d > 0.1) {
           const st = Math.min(d, 1.4 * c.dt);
           s.x += (dx / d) * st;
@@ -990,7 +991,7 @@ export class Pedestrians {
     const v = this.world.features.venues[vi];
     let ox = v.door[0] - v.x,
       oz = v.door[1] - v.z;
-    const ol = Math.hypot(ox, oz) || 1;
+    const ol = dist2(ox, oz) || 1;
     ox /= ol;
     oz /= ol;
     const tx = -oz,
@@ -1165,7 +1166,7 @@ export class Pedestrians {
       let tail: Ped = L,
         td = 0;
       for (const q of this.peds) if (q.active && q.leader === L && q.trailD > td) (tail = q), (td = q.trailD);
-      const d = Math.hypot(tail.x - x, tail.z - z);
+      const d = dist2(tail.x - x, tail.z - z);
       if (d < bd) (bd = d), (best = L), (bD = td), (bx = tail.x), (bz = tail.z);
     }
     if (!best) return null;
@@ -1193,7 +1194,7 @@ export class Pedestrians {
     out[1] = az + (bz - az) * u;
     const dx = ax - bx,
       dz = az - bz;
-    out[2] = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(-dx, -dz) : L.yaw;
+    out[2] = dist2(dx, dz) > 1e-3 ? Math.atan2(-dx, -dz) : L.yaw;
     return true;
   }
 
@@ -1209,7 +1210,7 @@ export class Pedestrians {
       this.pcLX = c.px;
       this.pcLZ = c.pz;
     }
-    const mv = Math.hypot(c.px - this.pcLX, c.pz - this.pcLZ);
+    const mv = dist2(c.px - this.pcLX, c.pz - this.pcLZ);
     L.moving = dt > 0 ? L.moving + (mv / dt - L.moving) * Math.min(1, dt * 6) : L.moving;
     this.pcLX = L.x = c.px;
     this.pcLZ = L.z = c.pz;
@@ -1220,7 +1221,7 @@ export class Pedestrians {
       const i = L.trailN % TRAIL;
       const lx = tr[i * 2],
         lz = tr[i * 2 + 1];
-      const d = Math.hypot(L.x - lx, L.z - lz);
+      const d = dist2(L.x - lx, L.z - lz);
       if (d < TRAIL_STEP) break;
       const k = TRAIL_STEP / d;
       L.trailN++;
@@ -1232,7 +1233,7 @@ export class Pedestrians {
     for (let i = 0; i < this.pcList.length; i++) {
       const p = this.pcList[i];
       if (!p.active || p.leader !== L) continue;
-      const far = Math.hypot(c.px - (p.cgHX ?? p.x), c.pz - (p.cgHZ ?? p.z)) > (p.cgR ?? 50);
+      const far = dist2(c.px - (p.cgHX ?? p.x), c.pz - (p.cgHZ ?? p.z)) > (p.cgR ?? 50);
       if (far && !p.fight) {
         this.pcRelease(p, "far");
         continue;
@@ -1258,7 +1259,7 @@ export class Pedestrians {
     for (const p of this.peds) {
       if (!p.active || p.conga || p.guide || p.fight || p.kind !== "person" || p.mode !== 0 || p.sled) continue;
       if (p.friends && p.friends[0] === p && p.friends.length > 1) continue;
-      const d = Math.hypot(p.x - tx, p.z - tz);
+      const d = dist2(p.x - tx, p.z - tz);
       if (d > 11) continue;
       const w = keen(p.role, p.drunk ?? 0) * (1.3 - d / 11) * this.rng.next() * (p.soc ? 4 : 1);
       if (w > pw) (pw = w), (pick = p);
@@ -1266,7 +1267,7 @@ export class Pedestrians {
     for (const g of this.groups.values())
       for (const s of g) {
         if (s.fight || (s.sk !== "chat" && s.sk !== "queue") || s.skis) continue;
-        const d = Math.hypot(s.x - tx, s.z - tz);
+        const d = dist2(s.x - tx, s.z - tz);
         if (d > 11) continue;
         const w = keen(s.role, s.drunk) * 1.2 * (1.3 - d / 11) * this.rng.next();
         if (w > pw) (pw = w), (pick = s);
@@ -1278,7 +1279,7 @@ export class Pedestrians {
       let f = this.free();
       if (!f) {
         for (const q of this.peds)
-          if (q.active && !q.conga && !q.guide && !q.leader && !q.fight && !q.friends && Math.hypot(q.x - c.px, q.z - c.pz) > 120 && unseen(c, q.x, q.y, q.z)) {
+          if (q.active && !q.conga && !q.guide && !q.leader && !q.fight && !q.friends && dist2(q.x - c.px, q.z - c.pz) > 120 && unseen(c, q.x, q.y, q.z)) {
             this.deactivate(q);
             f = q;
             break;
@@ -1346,7 +1347,7 @@ export class Pedestrians {
     let door = -1,
       dd = 22;
     for (let i = 0; i < vs.length; i++) {
-      const d = Math.hypot(vs[i].door[0] - p.x, vs[i].door[1] - p.z);
+      const d = dist2(vs[i].door[0] - p.x, vs[i].door[1] - p.z);
       if (d < dd) (dd = d), (door = i);
     }
     const cur = door < 0 || this.rng.chance(0.4) ? this.net.nearest(p.x, p.z, 40) : null;
@@ -1436,7 +1437,7 @@ export class Pedestrians {
     p.lifeT += dt;
     const dx = t.x - p.x,
       dz = t.z - p.z;
-    const d = Math.hypot(dx, dz);
+    const d = dist2(dx, dz);
     let mx = 0,
       mz = 0;
     if (d > 0.25 && t.spd > 0) {
@@ -1446,7 +1447,7 @@ export class Pedestrians {
     }
     slideSolidMove(this.world, this.walls, p, mx, mz, 0.3, p.y, p, dt);
     p.y = this.world.heightAt(p.x, p.z);
-    const m = Math.hypot(mx, mz);
+    const m = dist2(mx, mz);
     p.moving = dt > 0 ? m / dt : 0;
     if (m > 0.002) p.yaw += angDiff(p.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 8);
     else if (t.face || p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 4);
@@ -1464,7 +1465,7 @@ export class Pedestrians {
       let bd = 60;
       for (const q of this.peds) {
         if (!q.active || q.st || q.leader || q.conga || q.guide || q.fight || q.friends) continue;
-        const d = Math.hypot(q.x - c.px, q.z - c.pz);
+        const d = dist2(q.x - c.px, q.z - c.pz);
         if (d > bd && unseen(c, q.x, q.y, q.z)) (bd = d), (p = q);
       }
       if (!p) return null;
@@ -1566,7 +1567,7 @@ export class Pedestrians {
       bd = Number.POSITIVE_INFINITY;
     for (const p of this.peds) {
       if (!p.active || p.st || p.leader || p.conga || p.guide || p.fight || p.kind !== "person") continue;
-      const d = Math.hypot(p.x - x, p.z - z);
+      const d = dist2(p.x - x, p.z - z);
       if (d < bd) (bd = d), (best = p);
     }
     return best;
@@ -1579,7 +1580,7 @@ export class Pedestrians {
     for (const p of this.peds) {
       if (!p.active || p.st || p.leader || p.conga || p.guide || p.fight || p.kind !== "person") continue;
       if (this.peds.some((q) => q.active && q.leader === p)) continue;
-      const d = Math.hypot(p.x - c.px, p.z - c.pz);
+      const d = dist2(p.x - c.px, p.z - c.pz);
       if (d > bd) (bd = d), (best = p);
     }
     return best ? this.sit.plant(c, best, seat, i, act, dur) : null;

@@ -14,6 +14,7 @@ import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagC
 import { pennantTexture, registerPoleFlag, setFlagSimMaterial } from "../render/flagSim";
 import { placedYard } from "./placed";
 import { ParkingGroup } from "../render/parking";
+import { dist2 } from "../sim/dist";
 
 export function footprintRange(pts: Pt[], hf: { heightAt(x: number, z: number): number }): { low: number; high: number } {
   let low = Infinity,
@@ -1343,7 +1344,7 @@ export class Yards {
   update(camera: THREE.Camera): void {
     const p = camera.position;
     const k = yardRange.scale;
-    for (const c of this.chunks) deferredMeshes.show(c.mesh, Math.hypot(c.cx - p.x, c.cz - p.z) < c.range * k);
+    for (const c of this.chunks) deferredMeshes.show(c.mesh, dist2(c.cx - p.x, c.cz - p.z) < c.range * k);
   }
 }
 

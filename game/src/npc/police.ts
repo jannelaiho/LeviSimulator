@@ -10,6 +10,7 @@ import { boxPush } from "./boxPush";
 import { GridNav } from "./nav";
 import { OUT as WALL, wallsOf } from "./walls";
 import { CONE_OFFICER, CONE_VAN, SP_AHEAD, SP_CAR, SP_DOOR, SP_LKP, canSeeFrom } from "../sim/policeIntel";
+import { dist2 } from "../sim/dist";
 
 type VanV = NonNullable<Vehicles["police"]>;
 
@@ -406,7 +407,7 @@ export class PoliceForce {
   unseenAt(x: number, y: number, z: number, minCam = 0): boolean {
     const c = this.lastC;
     if (!c) return false;
-    if (Math.hypot(x - c.cam.x, z - c.cam.z) < minCam) return false;
+    if (dist2(x - c.cam.x, z - c.cam.z) < minCam) return false;
     return unseen(c, x, y, z);
   }
 
@@ -452,7 +453,7 @@ export class PoliceForce {
     };
     for (const i of [cur.i, cur.i + 1]) {
       const p = net.roads[cur.r].pts;
-      if (i < net.roads[cur.r].n) push(cur.r * 100000 + i, Math.hypot(p[i * 2] - x, p[i * 2 + 1] - z), -1);
+      if (i < net.roads[cur.r].n) push(cur.r * 100000 + i, dist2(p[i * 2] - x, p[i * 2 + 1] - z), -1);
     }
     let guard = 0;
     while (heap.length && guard++ < 20000) {
@@ -465,7 +466,7 @@ export class PoliceForce {
       const p = road.pts;
       for (const j of [i - 1, i + 1]) {
         if (j < 0 || j >= road.n) continue;
-        push(r * 100000 + j, c + Math.hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1]), k);
+        push(r * 100000 + j, c + dist2(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1]), k);
       }
       const node = road.node[i];
       if (node >= 0) {
@@ -500,7 +501,7 @@ export class PoliceForce {
     const cam = cx.cam,
       fdx = cx.px - cam.x,
       fdz = cx.pz - cam.z,
-      fl = Math.hypot(fdx, fdz) || 1;
+      fl = dist2(fdx, fdz) || 1;
     if (tree) {
       let best = -1,
         bs = Infinity;
@@ -509,11 +510,11 @@ export class PoliceForce {
         const r = Math.floor(k / 100000),
           i = k % 100000;
         const p = this.vehicles.net.roads[r].pts;
-        if (Math.hypot(p[i * 2] - x, p[i * 2 + 1] - z) < 60) continue;
+        if (dist2(p[i * 2] - x, p[i * 2 + 1] - z) < 60) continue;
         const sx = p[i * 2],
           sz = p[i * 2 + 1],
           sy = this.world.heightAt(sx, sz);
-        const dc = Math.hypot(sx - cam.x, sz - cam.z);
+        const dc = dist2(sx - cam.x, sz - cam.z);
         let pen = 0;
         if (!anyway) {
           if (!spawnHidden(cx, sx, sy, sz, 380, 60)) continue;
@@ -586,7 +587,7 @@ export class PoliceForce {
       }
       const dx = of.ex! - of.x,
         dz = of.ez! - of.z,
-        d = Math.hypot(dx, dz);
+        d = dist2(dx, dz);
       const st = Math.min(d, 2.4 * dt);
       if (d > 1e-3) {
         of.x += (dx / d) * st;
@@ -608,7 +609,7 @@ export class PoliceForce {
     if (of.mode === "board") {
       const dx = v.x - of.x,
         dz = v.z - of.z,
-        d = Math.hypot(dx, dz);
+        d = dist2(dx, dz);
       const st = Math.min(d, 2 * dt);
       if (d > 1e-3) {
         of.x += (dx / d) * st;
@@ -677,7 +678,7 @@ export class PoliceForce {
       van.t += dt;
       this.updateVan(c, van, pursue);
       for (const of of van.officers) this.updateOfficer(c, of, pursue);
-      const dc = Math.hypot(van.v.x - c.cam.x, van.v.z - c.cam.z);
+      const dc = dist2(van.v.x - c.cam.x, van.v.z - c.cam.z);
       if (van.state === "leave" && van.officers.every((q) => q.mode === "ride") && ((dc > 90 && unseen(c, van.v.x, van.v.y ?? 0, van.v.z)) || dc > 420))
         this.vans.splice(i, 1);
     }
@@ -720,7 +721,7 @@ export class PoliceForce {
       if (van.state === "arrive" && canSeeFrom(van.v.x, van.v.z, van.v.yaw, CONE_VAN, c.px, c.pz, range, this.blocked)) return true;
       for (const of of van.officers) {
         if (of.mode === "ride" || of.mode === "return" || of.slipT > 0 || (of.fight && of.fight.mode === "down")) continue;
-        if ((of.blockT ?? 0) > UNREACH_T && Math.hypot(of.x - c.px, of.z - c.pz) > 3) continue;
+        if ((of.blockT ?? 0) > UNREACH_T && dist2(of.x - c.px, of.z - c.pz) > 3) continue;
         if (canSeeFrom(of.x, of.z, of.yaw, CONE_OFFICER, c.px, c.pz, range, this.blocked)) return true;
       }
     }
@@ -730,7 +731,7 @@ export class PoliceForce {
   private witness(c: Ctx): boolean {
     for (const b of c.bodies) {
       if (!b.role || b.role === "police" || b.role === "driver" || b.fight || b.r > 1.2) continue;
-      const d = Math.hypot(b.x - c.px, b.z - c.pz);
+      const d = dist2(b.x - c.px, b.z - c.pz);
       if (d > 20 || d < 1.5) continue;
       if (!this.rng.chance(0.3)) return false;
       if (!this.los(b.x, b.z, c.px, c.pz, d)) return false;
@@ -775,7 +776,7 @@ export class PoliceForce {
     }
     let tx: number, tz: number;
     if (van.state === "leave") {
-      while (van.wp < van.path.length / 2 && Math.hypot(van.path[van.wp * 2] - v.x, van.path[van.wp * 2 + 1] - v.z) < 6) van.wp++;
+      while (van.wp < van.path.length / 2 && dist2(van.path[van.wp * 2] - v.x, van.path[van.wp * 2 + 1] - v.z) < 6) van.wp++;
       if (van.wp < van.path.length / 2) {
         tx = van.path[van.wp * 2];
         tz = van.path[van.wp * 2 + 1];
@@ -807,12 +808,12 @@ export class PoliceForce {
       const gx = seenNow ? c.px : o.lx;
       const gz = seenNow ? c.pz : o.lz;
       van.routeT -= dt;
-      if (van.routeT <= 0 && Math.hypot(gx - van.gx, gz - van.gz) > 25) this.reroute(van, gx, gz);
-      while (van.wp < van.path.length / 2 - 1 && Math.hypot(van.path[van.wp * 2] - v.x, van.path[van.wp * 2 + 1] - v.z) < 6) van.wp++;
+      if (van.routeT <= 0 && dist2(gx - van.gx, gz - van.gz) > 25) this.reroute(van, gx, gz);
+      while (van.wp < van.path.length / 2 - 1 && dist2(van.path[van.wp * 2] - v.x, van.path[van.wp * 2 + 1] - v.z) < 6) van.wp++;
       const last = van.wp >= van.path.length / 2 - 1;
       tx = last ? gx : van.path[van.wp * 2];
       tz = last ? gz : van.path[van.wp * 2 + 1];
-      const d = Math.hypot(gx - v.x, gz - v.z);
+      const d = dist2(gx - v.x, gz - v.z);
       const want = !pursue ? 0 : d < 30 || (o.phase === "search" && !seenNow) ? 5 : v.vmax;
       v.v += clamp(want - v.v, -8 * dt, 3 * dt);
       if (d < van.lastD - 1) {
@@ -831,14 +832,14 @@ export class PoliceForce {
       }
       // never park on top of another van: stop behind it
       let other = false;
-      for (const q of this.vans) if (q !== van && q.state === "parked" && Math.hypot(q.v.x - v.x, q.v.z - v.z) < 9) other = true;
+      for (const q of this.vans) if (q !== van && q.state === "parked" && dist2(q.v.x - v.x, q.v.z - v.z) < 9) other = true;
       if (pursue && (other || d < 14 || van.stuckT > (d < 45 ? 1.5 : 4) || van.t > 45)) {
         this.unload(c, van);
         return;
       }
       if (!pursue) this.leave(van);
       van.sirenT -= dt;
-      if (van.sirenT <= 0 && Math.hypot(v.x - c.px, v.z - c.pz) < 140) {
+      if (van.sirenT <= 0 && dist2(v.x - c.px, v.z - c.pz) < 140) {
         van.sirenT = 3;
         c.say("NII-NAU NII-NAU!", v.x, v.y + 3.2, v.z, true);
       }
@@ -912,7 +913,7 @@ export class PoliceForce {
 
     const dx = c.px - of.x,
       dz = c.pz - of.z;
-    const dp = Math.hypot(dx, dz) || 1e-3;
+    const dp = dist2(dx, dz) || 1e-3;
     // ((police) 2.5 m: standing on a snowbank (sim snowbank physics) must not make you un-arrestable)
     const canGrab = c.pmode !== "inside" && c.pmode !== "lift" && c.pmode !== "drive" && Math.abs(c.py - of.y) < 2.5;
     if (!pursue) {
@@ -993,7 +994,7 @@ export class PoliceForce {
     const [sx, sz] = this.steer(of, dt);
     const mx = sx - of.x,
       mz = sz - of.z;
-    const ml = Math.hypot(mx, mz);
+    const ml = dist2(mx, mz);
     const x0 = of.x,
       z0 = of.z;
     let step = 0;
@@ -1003,7 +1004,7 @@ export class PoliceForce {
       of.z += (mz / ml) * step;
       if (of.slipT <= 0) of.yaw += angDiff(of.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 10);
     } else if (mode === "chase" || mode === "wait") of.yaw += angDiff(of.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 5);
-    const dTarget = Math.hypot(of.tx - of.x, of.tz - of.z);
+    const dTarget = dist2(of.tx - of.x, of.tz - of.z);
     if (of.bestD !== undefined) of.bestD += dt * 1.5; // the target moves; don't hold on to an old best forever
     if (step > 0 && dTarget < (of.bestD ?? 1e9) - 0.5) {
       of.bestD = dTarget;
@@ -1021,11 +1022,11 @@ export class PoliceForce {
     if ((of.ghostT ?? 0) <= 0 && this.world.collide(this.probe, of.r)) {
       of.x = this.probe.x;
       of.z = this.probe.z;
-      if (step > 0 && Math.hypot(of.x - x0, of.z - z0) < step * 0.35) of.navT = Math.min(of.navT ?? 0, 0.2);
+      if (step > 0 && dist2(of.x - x0, of.z - z0) < step * 0.35) of.navT = Math.min(of.navT ?? 0, 0.2);
     }
     of.y = this.world.heightAt(of.x, of.z);
     if (mode === "chase") {
-      const d = Math.hypot(c.px - of.x, c.pz - of.z);
+      const d = dist2(c.px - of.x, c.pz - of.z);
       if (of.closeD === undefined || d < of.closeD - 0.5) {
         of.closeD = d;
         of.blockT = 0;
@@ -1081,7 +1082,7 @@ export class PoliceForce {
     of.tx = seenNow ? c.px : o.lx;
     of.tz = seenNow ? c.pz : o.lz;
     speed = RUN * (1 + 0.25 * o.drunk) * (this.world.isOnRoad(of.x, of.z) ? 1 : 0.85) * (of.puffed ? 0.75 : 1);
-    if (!seenNow && Math.hypot(of.tx - of.x, of.tz - of.z) < 3) {
+    if (!seenNow && dist2(of.tx - of.x, of.tz - of.z) < 3) {
       speed = 0;
       of.atLkp = true;
     }
@@ -1137,7 +1138,7 @@ export class PoliceForce {
       this.searchNext = 0;
     }
     const fresh = of.sGen !== this.planGen;
-    if (Math.hypot(of.tx - of.x, of.tz - of.z) < 1.5) of.wanderT = Math.min(of.wanderT, 1.5);
+    if (dist2(of.tx - of.x, of.tz - of.z) < 1.5) of.wanderT = Math.min(of.wanderT, 1.5);
     if (fresh || of.wanderT <= 0) {
       of.sGen = this.planGen;
       of.wanderT = this.rng.range(7, 11);
@@ -1156,7 +1157,7 @@ export class PoliceForce {
         else if (kind === SP_CAR) line = this.rng.chance(0.6) ? this.rng.pick(CARS) : null;
         else if (kind === SP_LKP) line = this.rng.chance(0.5) ? this.rng.pick(AT_LKP) : null;
         else line = this.rng.chance(0.35) ? this.rng.pick(SEARCH) : null;
-        if (line && Math.hypot(of.x - c.cam.x, of.z - c.cam.z) < 90) c.say(line, of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+        if (line && dist2(of.x - c.cam.x, of.z - c.cam.z) < 90) c.say(line, of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
       } else {
         const a = this.rng.next() * Math.PI * 2,
           r = this.rng.range(4, 26);
@@ -1165,7 +1166,7 @@ export class PoliceForce {
         if (this.rng.chance(0.4)) c.say(this.rng.pick(SEARCH), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
       }
     }
-    const ds = Math.hypot(of.tx - of.x, of.tz - of.z);
+    const ds = dist2(of.tx - of.x, of.tz - of.z);
     speed = ds > 1.5 ? (ds > 25 ? 3.6 : 2.6) : 0;
     return speed;
   }
@@ -1175,11 +1176,11 @@ export class PoliceForce {
     const door = o.door!;
     of.tx = door.x + of.side * 2.2;
     of.tz = door.z + 2.5;
-    speed = Math.hypot(of.tx - of.x, of.tz - of.z) > 1 ? 3.2 : 0;
+    speed = dist2(of.tx - of.x, of.tz - of.z) > 1 ? 3.2 : 0;
     of.shoutT -= dt;
     if (of.shoutT <= 0) {
       of.shoutT = this.rng.range(7, 12);
-      if (Math.hypot(of.x - c.cam.x, of.z - c.cam.z) < 80) c.say(this.rng.pick(WAIT), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+      if (dist2(of.x - c.cam.x, of.z - c.cam.z) < 80) c.say(this.rng.pick(WAIT), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
     }
     return speed;
   }
@@ -1189,12 +1190,12 @@ export class PoliceForce {
     const v = of.van.v;
     of.boardSide ??= this.sideOf(of.van, of.x, of.z);
     [of.tx, of.tz] = this.door(of.van, of.boardSide);
-    const d = Math.hypot(of.tx - of.x, of.tz - of.z);
+    const d = dist2(of.tx - of.x, of.tz - of.z);
     if (d < 0.35) {
       of.mode = "board";
       return -1;
     }
-    if (d > 50 && Math.hypot(of.x - c.cam.x, of.z - c.cam.z) > 45 && unseen(c, of.x, of.y, of.z) && unseen(c, v.x, v.y, v.z)) {
+    if (d > 50 && dist2(of.x - c.cam.x, of.z - c.cam.z) > 45 && unseen(c, of.x, of.y, of.z) && unseen(c, v.x, v.y, v.z)) {
       of.mode = "ride";
       return -1;
     }
@@ -1211,7 +1212,7 @@ export class PoliceForce {
       for (const v of this.vans)
         for (const q of v.officers) {
           if (q.mode === "ride" || q.mode === "exit" || q.mode === "board" || q.fight) continue;
-          const d = Math.hypot(q.x - c.px, q.z - c.pz);
+          const d = dist2(q.x - c.px, q.z - c.pz);
           if (d < bd) {
             bd = d;
             best = q;
@@ -1241,7 +1242,7 @@ export class PoliceForce {
     }
     const dx = tx - of.x,
       dz = tz - of.z,
-      d = Math.hypot(dx, dz);
+      d = dist2(dx, dz);
     const sp = grab && d < 1.5 ? 6 : d > 4 ? RUN : 2.6;
     const st = Math.min(d, sp * dt);
     if (d > 1e-3) {
@@ -1368,7 +1369,7 @@ export class PoliceForce {
       const back = st.impound && st.stage === "talk" && st.t > 1.6 ? 1.3 : 0;
       cop.tx = st.cx - rx * (1.6 + back) + fx * (0.5 + back);
       cop.tz = st.cz - rz * (1.6 + back) + fz * (0.5 + back);
-      const d = Math.hypot(cop.tx - cop.x, cop.tz - cop.z);
+      const d = dist2(cop.tx - cop.x, cop.tz - cop.z);
       speed = st.stage === "walk" ? clamp(d / Math.max(0.4, st.walk - st.t - 0.3), 1.3, 3.6) : d > 0.4 ? 1.4 : 0;
       if (d < 1) face = Math.atan2(-(st.cx - cop.x), -(st.cz - cop.z));
       if (st.stage === "talk") {
@@ -1378,7 +1379,7 @@ export class PoliceForce {
     } else {
       const van = this.stopVan!;
       [cop.tx, cop.tz] = this.door(van, -1);
-      const d = Math.hypot(cop.tx - cop.x, cop.tz - cop.z);
+      const d = dist2(cop.tx - cop.x, cop.tz - cop.z);
       if (d < 0.35 || (dv && dv.phase !== "stop" && d < 1.3)) {
         cop.mode = "board";
         return;
@@ -1397,7 +1398,7 @@ export class PoliceForce {
     const [sx, sz] = this.steer(cop, dt);
     const mx = sx - cop.x,
       mz = sz - cop.z,
-      ml = Math.hypot(mx, mz);
+      ml = dist2(mx, mz);
     let step = 0;
     if (ml > 0.05 && cop.spd > 0.05) {
       step = Math.min(ml, cop.spd * dt);
@@ -1423,14 +1424,14 @@ export class PoliceForce {
 
   nearestOfficer(x: number, z: number): number {
     let best = Infinity;
-    for (const v of this.vans) for (const q of v.officers) if (q.mode !== "ride") best = Math.min(best, Math.hypot(q.x - x, q.z - z));
+    for (const v of this.vans) for (const q of v.officers) if (q.mode !== "ride") best = Math.min(best, dist2(q.x - x, q.z - z));
     return best;
   }
 
   private steer(of: Officer, dt: number): [number, number] {
     const tx = of.tx,
       tz = of.tz;
-    if (Math.hypot(tx - of.x, tz - of.z) < 1.5) {
+    if (dist2(tx - of.x, tz - of.z) < 1.5) {
       of.nav = null;
       return [tx, tz];
     }
@@ -1438,7 +1439,7 @@ export class PoliceForce {
     if (of.navT <= 0) {
       of.navT = of.nav ? 1.2 : 0.4;
       if (this.nav.clear(of.x, of.z, tx, tz, of.r * 0.8)) of.nav = null;
-      else if (!of.nav || Math.hypot(tx - (of.navGX ?? 1e9), tz - (of.navGZ ?? 1e9)) > 4 || of.navT === 1.2) {
+      else if (!of.nav || dist2(tx - (of.navGX ?? 1e9), tz - (of.navGZ ?? 1e9)) > 4 || of.navT === 1.2) {
         const path = this.nav.path(of.x, of.z, tx, tz, this.frameNo);
         if (path) {
           of.nav = path;
@@ -1452,7 +1453,7 @@ export class PoliceForce {
     const w = of.nav;
     if (!w) return [tx, tz];
     let i = of.navI ?? 0;
-    while (i < w.length / 2 && Math.hypot(w[i * 2] - of.x, w[i * 2 + 1] - of.z) < 0.9) i++;
+    while (i < w.length / 2 && dist2(w[i * 2] - of.x, w[i * 2 + 1] - of.z) < 0.9) i++;
     if (i + 1 < w.length / 2 && this.nav.clear(of.x, of.z, w[i * 2 + 2], w[i * 2 + 3], of.r * 0.8)) i++;
     of.navI = i;
     if (i >= w.length / 2) {

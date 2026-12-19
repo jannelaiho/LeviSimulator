@@ -14,6 +14,7 @@ import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./wal
 import { forestRegistry } from "../world/trees";
 import { liftTowers } from "../world/lifts";
 import { wxCrowd } from "../weather/runtime";
+import { dist2 } from "../sim/dist";
 
 export interface SkierHit {
   b: Body;
@@ -169,7 +170,7 @@ export class Skiers {
       for (let i = 1; i < p.points.length; i++) {
         const [ax, az] = p.points[i - 1];
         const [bx, bz] = p.points[i];
-        const L = Math.hypot(bx - ax, bz - az);
+        const L = dist2(bx - ax, bz - az);
         if (L < 1e-3) continue;
         for (let s = carry; s < L; s += STEP) raw.push(ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L);
         carry = STEP - ((L - carry) % STEP);
@@ -198,7 +199,7 @@ export class Skiers {
       cx /= n;
       cz /= n;
       let rad = 0;
-      for (let i = 0; i < n; i++) rad = Math.max(rad, Math.hypot(pts[i * 2] - cx, pts[i * 2 + 1] - cz));
+      for (let i = 0; i < n; i++) rad = Math.max(rad, dist2(pts[i * 2] - cx, pts[i * 2 + 1] - cz));
       this.runs.push({ pts, n, diff: p.difficulty, next: [], cx, cz, rad });
     }
     for (let a = 0; a < this.runs.length; a++) {
@@ -209,7 +210,7 @@ export class Skiers {
       for (let b = 0; b < this.runs.length; b++) {
         if (a === b) continue;
         const B = this.runs[b];
-        if (Math.hypot(B.cx - ex, B.cz - ez) > B.rad + 30) continue;
+        if (dist2(B.cx - ex, B.cz - ez) > B.rad + 30) continue;
         let bj = -1,
           bd = 30 * 30;
         for (let j = 0; j < B.n - 4; j++) {
@@ -222,7 +223,7 @@ export class Skiers {
         if (bj < 0 || world.heightAt(B.pts[bj * 2], B.pts[bj * 2 + 1]) > eh + 3) continue;
         const bex = B.pts[(B.n - 1) * 2],
           bez = B.pts[(B.n - 1) * 2 + 1];
-        if ((B.n - 1 - bj) * STEP < 24 || Math.hypot(bex - ex, bez - ez) < 20 || world.heightAt(bex, bez) > eh - 0.3) continue;
+        if ((B.n - 1 - bj) * STEP < 24 || dist2(bex - ex, bez - ez) < 20 || world.heightAt(bex, bez) > eh - 0.3) continue;
         A.next.push(b, bj);
       }
     }
@@ -238,7 +239,7 @@ export class Skiers {
       if (l.type === "gondola") this.hot.push(tx, tz);
       if (l.type === "gondola" || l.type === "chair_lift") {
         const [px, pz] = l.points[n - 2];
-        const d = Math.hypot(tx - px, tz - pz) || 1;
+        const d = dist2(tx - px, tz - pz) || 1;
         this.spots.push(tx + ((tx - px) / d) * 22, tz + ((tz - pz) / d) * 22);
       }
     }
@@ -328,7 +329,7 @@ export class Skiers {
       bz = p[i * 2 + 3];
     out[0] = ax + (bx - ax) * t;
     out[1] = az + (bz - az) * t;
-    const l = Math.hypot(bx - ax, bz - az) || 1;
+    const l = dist2(bx - ax, bz - az) || 1;
     out[2] = (bx - ax) / l;
     out[3] = (bz - az) / l;
   }
@@ -380,14 +381,14 @@ export class Skiers {
     for (let tries = 0; tries < 10; tries++) {
       const ri = r.int(this.runs.length);
       const run = this.runs[ri];
-      if (Math.hypot(run.cx - c.px, run.cz - c.pz) > SPAWN_R + run.rad) continue;
+      if (dist2(run.cx - c.px, run.cz - c.pz) > SPAWN_R + run.rad) continue;
       const s = r.next() * (run.n - 2) * STEP * (initial ? 1 : 0.4);
       this.at(run, s, pt);
-      const d = Math.hypot(pt[0] - c.px, pt[1] - c.pz);
+      const d = dist2(pt[0] - c.px, pt[1] - c.pz);
       if (this.suppress?.(pt[0], pt[1])) continue;
       if (d > SPAWN_R || (!initial && (d < 120 || !spawnHidden(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760, 120)))) continue;
       let hot = 0;
-      for (let h = 0; h < this.hot.length; h += 2) hot = Math.max(hot, Math.exp(-Math.hypot(pt[0] - this.hot[h], pt[1] - this.hot[h + 1]) / 380));
+      for (let h = 0; h < this.hot.length; h += 2) hot = Math.max(hot, Math.exp(-dist2(pt[0] - this.hot[h], pt[1] - this.hot[h + 1]) / 380));
       if (r.next() > 0.3 + hot) continue;
       this.setup(sk, run.diff);
       sk.run = ri;
@@ -481,7 +482,7 @@ export class Skiers {
 
   private targetCount(c: Ctx, life: number): number {
     let near = 0;
-    for (const run of this.runs) if (Math.hypot(run.cx - c.px, run.cz - c.pz) < SPAWN_R + run.rad) near++;
+    for (const run of this.runs) if (dist2(run.cx - c.px, run.cz - c.pz) < SPAWN_R + run.rad) near++;
     return Math.min(MAX_SKIERS, Math.round(MAX_SKIERS * life * clamp(near / 25, 0, 1) * c.budget * wxCrowd("ski")));
   }
 
@@ -498,7 +499,7 @@ export class Skiers {
   }
 
   private stepSkier(sk: Skier, c: Ctx, dt: number, active: number, target: number): boolean {
-    const dPl = Math.hypot(sk.x - c.px, sk.z - c.pz);
+    const dPl = dist2(sk.x - c.px, sk.z - c.pz);
     const atEnd = !sk.leader && sk.s >= (this.runs[sk.run].n - 1) * STEP - 0.05 && !this.runs[sk.run].next.length;
     const ceded = !sk.leader && !sk.fight && !!this.suppress?.(sk.x, sk.z);
     if (dPl > DESPAWN_R || ((ceded || atEnd || sk.out > 0 || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
@@ -620,7 +621,7 @@ export class Skiers {
       tz = pt[1] + nz * lat;
     const ox = sk.x - (tx + sk.jx),
       oz = sk.z - (tz + sk.jz);
-    if (Math.hypot(ox, oz) > Math.max(1.5, sk.v * dt * 2 + 0.5)) {
+    if (dist2(ox, oz) > Math.max(1.5, sk.v * dt * 2 + 0.5)) {
       sk.jx += ox;
       sk.jz += oz;
     }
@@ -630,7 +631,7 @@ export class Skiers {
     if (Math.abs(sk.jx) + Math.abs(sk.jz) < 0.01) sk.jx = sk.jz = 0;
     const mx = tx + sk.jx - sk.x,
       mz = tz + sk.jz - sk.z;
-    const m = Math.hypot(mx, mz);
+    const m = dist2(mx, mz);
     sk.x = tx + sk.jx;
     sk.z = tz + sk.jz;
     if (this.walls.pushOut(sk.x, sk.z, 0.4) && Number.isFinite(WALL.x + WALL.z)) {
@@ -692,7 +693,7 @@ export class Skiers {
       const k = Math.min(1, dt * 8);
       const vx = (c.px - this.plx) / dt,
         vz = (c.pz - this.plz) / dt;
-      if (Math.hypot(vx, vz) < 40) {
+      if (dist2(vx, vz) < 40) {
         this.pvx += (vx - this.pvx) * k;
         this.pvz += (vz - this.pvz) * k;
       } else this.pvx = this.pvz = 0;
@@ -756,7 +757,7 @@ export class Skiers {
     if (this.world.collide(P, r * 0.8)) {
       const px = P.x - x,
         pz = P.z - z;
-      const pl = Math.hypot(px, pz);
+      const pl = dist2(px, pz);
       if (pl > 1e-3) {
         const s = (px * this.aNx + pz * this.aNz) / pl;
         this.aLat += (Math.abs(s) > 0.2 ? Math.sign(s) : this.aSide) * Math.max(pl, 0.5);
@@ -769,7 +770,7 @@ export class Skiers {
     sk.hitCD -= dt;
     const nx = -dz,
       nz = dx;
-    if (sk.fallT > 0 || sk.v < 0.6 || Math.hypot(sk.x - c.cam.x, sk.z - c.cam.z) > 400) {
+    if (sk.fallT > 0 || sk.v < 0.6 || dist2(sk.x - c.cam.x, sk.z - c.cam.z) > 400) {
       sk.av *= Math.exp(-0.5 * dt);
       return;
     }
@@ -845,7 +846,7 @@ export class Skiers {
                 sk.fallStyle = sk.board ? 2 : this.rng.int(3);
                 this.colStats.npcFalls++;
               }
-              if (Math.hypot(sk.x - c.px, sk.z - c.pz) < 40) c.say(this.rng.pick(NPC_NPC), sk.x, sk.y + sk.h + 0.3, sk.z, true, "Skier");
+              if (dist2(sk.x - c.px, sk.z - c.pz) < 40) c.say(this.rng.pick(NPC_NPC), sk.x, sk.y + sk.h + 0.3, sk.z, true, "Skier");
             }
           }
         }
@@ -866,7 +867,7 @@ export class Skiers {
           sk.hitCD = 2;
           const rvx = svx - this.pvx,
             rvz = svz - this.pvz;
-          const rel = Math.hypot(rvx, rvz);
+          const rel = dist2(rvx, rvz);
           this.colStats.playerHits++;
           let h = this.hitPool.pop();
           if (!h) h = { b: sk, rel: 0, ux: 0, uz: 0, vx: 0, vz: 0 };
@@ -952,7 +953,7 @@ export class Skiers {
     const k0 = Math.max(0, n - 4);
     let dx = ex - run.pts[k0 * 2],
       dz = ez - run.pts[k0 * 2 + 1];
-    const dl = Math.hypot(dx, dz) || 1;
+    const dl = dist2(dx, dz) || 1;
     dx /= dl;
     dz /= dl;
     const r = this.rng;
@@ -969,9 +970,8 @@ export class Skiers {
         gz = ez + (dz * ca + dx * sa) * dist;
       if (this.walls.blocked(gx, gz, 0.9) >= 0) continue;
       let near = Infinity;
-      for (const o of this.skiers)
-        if (o.active && o !== sk && o.out > 0) near = Math.min(near, Math.hypot(o.gx - gx, o.gz - gz), Math.hypot(o.x - gx, o.z - gz));
-      for (const q of this.queues.values()) for (const m of q) near = Math.min(near, Math.hypot(m.x - gx, m.z - gz) + 0.4);
+      for (const o of this.skiers) if (o.active && o !== sk && o.out > 0) near = Math.min(near, dist2(o.gx - gx, o.gz - gz), dist2(o.x - gx, o.z - gz));
+      for (const q of this.queues.values()) for (const m of q) near = Math.min(near, dist2(m.x - gx, m.z - gz) + 0.4);
       if (near > best) {
         best = near;
         bx = gx;
@@ -1011,7 +1011,7 @@ export class Skiers {
       extraLean = this.roLean;
     let px = this.sepX,
       pz = this.sepZ;
-    const pl = Math.hypot(px, pz),
+    const pl = dist2(px, pz),
       pmax = 2.5 * dt;
     if (pl > pmax) {
       px *= pmax / pl;
@@ -1025,7 +1025,7 @@ export class Skiers {
     }
     sk.y = this.world.heightAt(sk.x, sk.z);
     if (sk.out === 3 && sk.v > 0.1) {
-      const mv = Math.hypot(mx, mz);
+      const mv = dist2(mx, mz);
       if (mv > 1e-4) sk.yaw += angDiff(sk.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 6);
       sk.wph = (sk.wph + stridePhase(sk.v * dt, Math.max(0.3, sk.v))) % (Math.PI * 200);
     }
@@ -1041,7 +1041,7 @@ export class Skiers {
     const r = this.rng;
     const dx = sk.gx - sk.x,
       dz = sk.gz - sk.z;
-    const d = Math.hypot(dx, dz);
+    const d = dist2(dx, dz);
     // braking: never faster than what stops on the spot (~3 m/s²), plus snow friction
     const a = sk.plough ? 2 : 3.2;
     sk.v = Math.max(0, Math.min(sk.v - 0.6 * dt, Math.sqrt(2 * a * Math.max(0, d - 0.2)) + 0.2));
@@ -1078,7 +1078,7 @@ export class Skiers {
     if (sk.talkT <= 0 && sk.fallT <= 0) sk.outT -= dt;
     if (sk.out === 2 && sk.outT <= 0) {
       this.pickWalk(sk);
-      if ((sk.out as number) === 3) sk.outT = 25 + Math.hypot(sk.gx - sk.x, sk.gz - sk.z) * 1.3;
+      if ((sk.out as number) === 3) sk.outT = 25 + dist2(sk.gx - sk.x, sk.gz - sk.z) * 1.3;
     } else if (sk.out === 4 && sk.dest === 2) sk.yaw += angDiff(sk.yaw, Math.atan2(-(sk.gx - sk.x), -(sk.gz - sk.z))) * Math.min(1, dt * 3);
   }
 
@@ -1086,7 +1086,7 @@ export class Skiers {
     const r = this.rng;
     const dx = sk.gx - sk.x,
       dz = sk.gz - sk.z;
-    const d = Math.hypot(dx, dz);
+    const d = dist2(dx, dz);
     sk.outT -= dt;
     sk.v = sk.talkT > 0 || sk.fallT > 0 ? 0 : Math.min(1.25 * (sk.look.scale || 1), d * 2);
     if (d > 0.05) {
@@ -1101,7 +1101,7 @@ export class Skiers {
       }
       if (sk.dest === 0 && sk.outT > 0 && sk.legs < 4) {
         sk.legs++;
-        const m = Math.hypot(sk.gx - sk.wx, sk.gz - sk.wz) || 1;
+        const m = dist2(sk.gx - sk.wx, sk.gz - sk.wz) || 1;
         const ux = (sk.gx - sk.wx) / m,
           uz = (sk.gz - sk.wz) / m;
         const a = r.range(-0.5, 0.5),
@@ -1245,13 +1245,13 @@ export class Skiers {
       const [nx, nz] = lift.points[1];
       let ux = nx - bx,
         uz = nz - bz;
-      const ul = Math.hypot(ux, uz) || 1;
+      const ul = dist2(ux, uz) || 1;
       ux /= ul;
       uz /= ul;
       let back = lift.type === "gondola" ? 14 : lift.type === "chair_lift" ? 10.5 : 5;
       for (const [k, q] of this.queues) if (k.startsWith(lift.id + "|")) for (const m of q) back = Math.max(back, (bx - m.x) * ux + (bz - m.z) * uz + 1.4);
       let waiting = 0;
-      for (const o of this.skiers) if (o.active && o !== sk && o.out >= 3 && o.dest === 2 && Math.hypot(o.gx - bx, o.gz - bz) < back + 40) waiting++;
+      for (const o of this.skiers) if (o.active && o !== sk && o.out >= 3 && o.dest === 2 && dist2(o.gx - bx, o.gz - bz) < back + 40) waiting++;
       back += waiting * 1.3;
       const gx = bx - ux * back,
         gz = bz - uz * back;
@@ -1291,7 +1291,7 @@ export class Skiers {
       for (const l of this.world.features.lifts) {
         if (l.type !== "gondola" && l.type !== "chair_lift" && l.type !== "t-bar") continue;
         const [bx, bz] = l.points[0];
-        if (Math.hypot(bx - c.px, bz - c.pz) > 300) continue;
+        if (dist2(bx - c.px, bz - c.pz) > 300) continue;
         want.add(`${l.id}|${h}`);
       }
     }
@@ -1301,7 +1301,7 @@ export class Skiers {
     const hh = ((c.hour % 24) + 24) % 24;
     if (hh >= 10 && hh < 16)
       for (let i = 0; i < this.spots.length; i += 2) {
-        if (Math.hypot(this.spots[i] - c.px, this.spots[i + 1] - c.pz) > 350) continue;
+        if (dist2(this.spots[i] - c.px, this.spots[i + 1] - c.pz) > 350) continue;
         vw.add(`${i}|${h}|0`);
         if (hash01(i, h) < 0.6) vw.add(`${i}|${h}|1`);
       }
@@ -1378,7 +1378,7 @@ export class Skiers {
     const [nx, nz] = lift.points[1];
     let ux = nx - bx,
       uz = nz - bz;
-    const ul = Math.hypot(ux, uz) || 1;
+    const ul = dist2(ux, uz) || 1;
     ux /= ul;
     uz /= ul;
     const px = -uz,
@@ -1426,7 +1426,7 @@ export class Skiers {
     if (!lift) return out;
     const [bx, bz] = lift.points[0];
     const [nx, nz] = lift.points[1];
-    const ul = Math.hypot(nx - bx, nz - bz) || 1;
+    const ul = dist2(nx - bx, nz - bz) || 1;
     const ux = (nx - bx) / ul,
       uz = (nz - bz) / ul;
     const back = (m: QueueMember) => (bx - m.x) * ux + (bz - m.z) * uz;
@@ -1459,7 +1459,7 @@ export class Skiers {
         if (m.tx === undefined || m.tz === undefined || m.fight) continue;
         const dx = m.tx - m.x,
           dz = m.tz - m.z;
-        const d = Math.hypot(dx, dz);
+        const d = dist2(dx, dz);
         if (d < 0.05) {
           m.tx = m.tz = undefined;
           continue;
@@ -1477,7 +1477,7 @@ export class Skiers {
       fill.next = c.time + 3.5;
       const [bx, bz] = lift.points[0];
       const [nx, nz] = lift.points[1];
-      const ul = Math.hypot(nx - bx, nz - bz) || 1;
+      const ul = dist2(nx - bx, nz - bz) || 1;
       const ux = (nx - bx) / ul,
         uz = (nz - bz) / ul;
       let tail = 0;

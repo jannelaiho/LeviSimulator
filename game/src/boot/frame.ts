@@ -7,6 +7,7 @@ import { onBoard } from "../sim/board";
 import { audio } from "../audio";
 import { closeAudioSettings } from "../ui/audioSettings";
 import { markerCtx } from "../ui/markers";
+import { adaptiveQuiet } from "../render/adaptiveQuiet";
 import { frameCap } from "../render/frameCap";
 import { weatherFrame } from "../render/weather";
 import { updateFlagSims } from "../render/flagSim";
@@ -87,11 +88,13 @@ export class FrameLoop {
     const g = this.g;
     const { run, help, map, host, controls, worldClock, net } = g;
     const wheels = host.get("wheels");
+    let workStart = 0;
     if (!bg) {
       this.frameStart = now / 1000;
       requestAnimationFrame(this.frame);
       if (document.hidden) return;
       if (!frameCap.due(now, frameCap.limit(jumpBlocked(g) || !document.hasFocus()))) return;
+      workStart = performance.now();
       if (run.timeScale > 1 && !run.introPlaying) {
         const d = now + run.virtMs - run.last;
         for (let i = 1; i < run.timeScale; i++) this.frame(run.last + d, true, true);
@@ -133,7 +136,18 @@ export class FrameLoop {
     this.updateWorld(dt, paused, live, scaled, p);
     this.render(dt, bg);
     this.updateHud(dt, p);
+    if (workStart > 0) this.sampleQuiet(workStart, run.playing && !paused && run.timeScale <= 1 && !jumpBlocked(g) && document.hasFocus());
   };
+
+  private quietLast = 0;
+
+  private sampleQuiet(workStart: number, active: boolean): void {
+    const end = performance.now();
+    const elapsed = end - this.quietLast;
+    this.quietLast = end;
+    if (!active || elapsed > 250) return adaptiveQuiet.pause();
+    adaptiveQuiet.sample(elapsed, end - workStart);
+  }
 
   private simulate(dt: number, p: PlayerState): void {
     const { run, controls, rig, input, commands, host, keys, npcs, world, hud, choice, simWorld } = this.g;

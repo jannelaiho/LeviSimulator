@@ -10,6 +10,8 @@ const _clear = new THREE.Color();
 const DIR_X = new THREE.Vector2(1, 0);
 const DIR_Y = new THREE.Vector2(0, 1);
 
+const bloomWeight = (f: number, strength: number, radius: number) => 3 * strength * (f + (1.2 - f - f) * radius);
+
 export class SlimBloomPass extends UnrealBloomPass {
   private quad = new FullScreenQuad();
 
@@ -34,8 +36,11 @@ export class SlimBloomPass extends UnrealBloomPass {
   }
 
   weights(out: THREE.Vector3): THREE.Vector3 {
-    const w = (f: number) => 3 * this.strength * (f + (1.2 - f - f) * this.radius);
-    return out.set(w(FACTORS[0]), w(FACTORS[1]), w(FACTORS[2]));
+    return out.set(
+      bloomWeight(FACTORS[0], this.strength, this.radius),
+      bloomWeight(FACTORS[1], this.strength, this.radius),
+      bloomWeight(FACTORS[2], this.strength, this.radius),
+    );
   }
 
   render(renderer: THREE.WebGLRenderer, _write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget): void {

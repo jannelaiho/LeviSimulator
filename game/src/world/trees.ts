@@ -497,11 +497,13 @@ interface TreeCell {
 interface SmallChunk {
   mid: THREE.InstancedMesh[];
   cells: TreeCell[];
+  box: THREE.Box3;
   x0: number;
   z0: number;
 }
 interface BigChunk {
   imp: THREE.InstancedMesh | null;
+  mid: THREE.InstancedMesh[];
   small: SmallChunk[];
   x0: number;
   z0: number;
@@ -521,6 +523,10 @@ function baseHit(a: ArrayLike<number>, x: number, z: number, r: number): boolean
   }
   return false;
 }
+
+const MERGE_MIN_SEEN = 6;
+const viewMatrix = new THREE.Matrix4();
+const viewFrustum = new THREE.Frustum();
 
 const boxDist = (px: number, pz: number, x0: number, z0: number, size: number) => {
   const dx = Math.max(x0 - px, 0, px - (x0 + size));
@@ -878,12 +884,20 @@ export class Forest {
     const col = new THREE.Color();
     for (let bz = 0; bz < bdim; bz++)
       for (let bx = 0; bx < bdim; bx++) {
-        const bc: BigChunk = { imp: null, small: [], x0: -half + bx * BIG, z0: -half + bz * BIG };
+        const bc: BigChunk = { imp: null, mid: [], small: [], x0: -half + bx * BIG, z0: -half + bz * BIG };
         const impMats: number[] = [];
+        const bigCount: number[] = new Array(TYPES).fill(0);
+        for (let sz = bz * GROUP; sz < Math.min(sdim, bz * GROUP + GROUP); sz++)
+          for (let sx = bx * GROUP; sx < Math.min(sdim, bx * GROUP + GROUP); sx++) buckets[sz * sdim + sx].forEach((b, t) => (bigCount[t] += b.length / 7));
+        const bigMatrices = bigCount.map((n) => new Float32Array(n * 16));
+        const bigColors = bigCount.map((n) => new Float32Array(n * 3));
+        const bigFilled: number[] = new Array(TYPES).fill(0);
         for (let sz = bz * GROUP; sz < Math.min(sdim, bz * GROUP + GROUP); sz++)
           for (let sx = bx * GROUP; sx < Math.min(sdim, bx * GROUP + GROUP); sx++) {
             const types = buckets[sz * sdim + sx];
-            const sc0: SmallChunk = { mid: [], cells: [], x0: -half + sx * SMALL, z0: -half + sz * SMALL };
+            const sc0: SmallChunk = { mid: [], cells: [], box: new THREE.Box3(), x0: -half + sx * SMALL, z0: -half + sz * SMALL };
+            sc0.box.min.set(sc0.x0, Infinity, sc0.z0);
+            sc0.box.max.set(sc0.x0 + SMALL, -Infinity, sc0.z0 + SMALL);
             for (let c = 0; c < CELLS * CELLS; c++)
               sc0.cells.push({ hi: [], mid: [], x0: sc0.x0 + (c % CELLS) * CELL, z0: sc0.z0 + Math.floor(c / CELLS) * CELL });
             types.forEach((unsorted, t) => {
@@ -902,9 +916,15 @@ export class Forest {
                 for (let k = 0; k < 7; k++) b[d + k] = unsorted[i * 7 + k];
               }
               const mid = new THREE.InstancedMesh(geos[t][1], mat, n);
+              const at = bigFilled[t];
+              bigFilled[t] += n;
+              mid.instanceMatrix = new THREE.InstancedBufferAttribute(bigMatrices[t].subarray(at * 16, (at + n) * 16), 16);
+              mid.instanceColor = new THREE.InstancedBufferAttribute(bigColors[t].subarray(at * 3, (at + n) * 3), 3);
               for (let i = 0; i < n; i++) {
                 const o = i * 7;
                 p.set(b[o], b[o + 2], b[o + 1]);
+                sc0.box.min.y = Math.min(sc0.box.min.y, b[o + 2]);
+                sc0.box.max.y = Math.max(sc0.box.max.y, b[o + 2] + b[o + 5]);
                 q.setFromAxisAngle(upV, b[o + 3]);
                 const hx = Math.floor(b[o] * 7.3),
                   hz = Math.floor(b[o + 1] * 7.3);
@@ -954,6 +974,18 @@ export class Forest {
             });
             bc.small.push(sc0);
           }
+        bigCount.forEach((n, t) => {
+          if (!n || TOUCH) return;
+          const mesh = new THREE.InstancedMesh(geos[t][1], mat, n);
+          mesh.instanceMatrix = new THREE.InstancedBufferAttribute(bigMatrices[t], 16);
+          mesh.instanceColor = new THREE.InstancedBufferAttribute(bigColors[t], 3);
+          mesh.computeBoundingSphere();
+          mesh.visible = false;
+          mesh.name = "trees-far";
+          this.group.add(mesh);
+          bc.mid.push(mesh);
+          this.lodMeshes.push({ m: mesh, t: t as TreeType, lod: 1 });
+        });
         const n = impMats.length / 7;
         if (n) {
           const imp = new THREE.InstancedMesh(impGeo, this.impostorMat, n);
@@ -1034,14 +1066,22 @@ gl_Position = projectionMatrix * mvPosition;`,
     const px = camera.position.x,
       pz = camera.position.z;
     const { hi: lodHi, expand: lodExpand } = lodRange();
+    viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const b of this.big) {
       const d = boxDist(px, pz, b.x0, b.z0, BIG);
       const expand = d < lodExpand;
       if (b.imp) this.group.show(b.imp, !expand && d < maxDist);
+      let merged = false;
+      if (expand && d >= lodHi && b.mid.length) {
+        let seen = 0;
+        for (const s of b.small) if (!s.box.isEmpty() && viewFrustum.intersectsBox(s.box)) seen++;
+        merged = seen >= MERGE_MIN_SEEN;
+      }
+      for (const m of b.mid) this.group.show(m, merged);
       for (const s of b.small) {
         const sd = boxDist(px, pz, s.x0, s.z0, SMALL);
         const near = expand && sd < lodHi;
-        for (const m of s.mid) this.group.show(m, expand && !near);
+        for (const m of s.mid) this.group.show(m, expand && !near && !merged);
         for (const c of s.cells) {
           const hi = near && boxDist(px, pz, c.x0, c.z0, CELL) < lodHi;
           for (const m of c.hi) this.group.show(m, hi);

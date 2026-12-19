@@ -376,8 +376,9 @@ export class FrameLoop {
     const { indoors, pos } = this;
     const paused = !run.playing || help.isOpen || map.isOpen;
     gfx.setHour(this.skyHour);
-    if (!bg) gfx.update(dt, pos, frameCap.timesWork); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
-    if (!bg) {
+    const covered = !bg && map.isOpen && !indoors && !frameCap.coveredDue(performance.now());
+    if (!bg && !covered) gfx.update(dt, pos, frameCap.timesWork && !map.isOpen); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
+    if (!bg && !covered) {
       if (!indoors) capFog(scene), distanceCull(scene, camera);
       if (!indoors) world.cullTerrain(camera);
       gfx.render(indoors ? interiors.scene : scene, camera, !indoors);

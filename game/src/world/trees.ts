@@ -1074,7 +1074,7 @@ gl_Position = projectionMatrix * mvPosition;`,
       let merged = false;
       if (expand && d >= lodHi && b.mid.length) {
         let seen = 0;
-        for (const s of b.small) if (viewFrustum.intersectsBox(s.box)) seen++;
+        for (const s of b.small) if (!s.box.isEmpty() && viewFrustum.intersectsBox(s.box)) seen++;
         merged = seen >= MERGE_MIN_SEEN;
       }
       for (const m of b.mid) this.group.show(m, merged);

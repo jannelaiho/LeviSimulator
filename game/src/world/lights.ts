@@ -23,13 +23,15 @@ export interface GlowUniforms {
 }
 
 export function applyGlow(mat: THREE.Material, u: GlowUniforms, half: number, opts: { groundAttr?: boolean; scale?: number; fade?: number } = {}): void {
-  const scale = (opts.scale ?? 1).toFixed(3);
-  const fade = (opts.fade ?? 9).toFixed(2);
+  const uScale = { value: opts.scale ?? 1 };
+  const uFade = { value: opts.fade ?? 9 };
   const spill = opts.groundAttr ? u.villageLight : undefined;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, spill);
     shader.uniforms.uGlowMap = u.uGlowMap;
     shader.uniforms.uGlowStrength = u.uGlowStrength;
+    shader.uniforms.uGlowScale = uScale;
+    shader.uniforms.uGlowFade = uFade;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -59,6 +61,8 @@ varying vec3 vGWPos;
 varying float vGH;
 uniform sampler2D uGlowMap;
 uniform float uGlowStrength;
+uniform float uGlowScale;
+uniform float uGlowFade;
 ${spill ? VILLAGE_LIGHT_GLSL : ""}`,
       )
       .replace(
@@ -67,15 +71,15 @@ ${spill ? VILLAGE_LIGHT_GLSL : ""}`,
 {
   vec2 gl2 = texture2D(uGlowMap, (vGWPos.xz + ${half.toFixed(1)}) / ${(half * 2).toFixed(1)}).rg;
   float gl = gl2.r;
-  float fall = clamp(1.0 - vGH / ${fade}, 0.0, 1.0);
+  float fall = clamp(1.0 - vGH / uGlowFade, 0.0, 1.0);
   ${opts.groundAttr ? "diffuseColor.rgb *= mix(0.8, 1.0, smoothstep(0.0, 0.45, vGH));\n  totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 2.2 * (1.0 - 0.6 * smoothstep(0.3, 9.0, vGH));" : ""}
   ${spill ? "totalEmissiveRadiance += diffuseColor.rgb * villageLight(vGWPos.xz, uGlowStrength) * (1.0 - smoothstep(0.1, 2.8, vGH));" : ""}
-  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength * ${scale} * fall;
-  totalEmissiveRadiance += diffuseColor.rgb * ${FLOOD_TINT_GLSL} * gl2.g * gl2.g * uGlowStrength * ${scale} * fall;
+  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength * uGlowScale * fall;
+  totalEmissiveRadiance += diffuseColor.rgb * ${FLOOD_TINT_GLSL} * gl2.g * gl2.g * uGlowStrength * uGlowScale * fall;
 }`,
       );
   };
-  mat.customProgramCacheKey = () => `glow-${scale}-${fade}-${opts.groundAttr ? 1 : 0}-${spill ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `glow-${half}-${opts.groundAttr ? 1 : 0}-${spill ? 1 : 0}`;
 }
 
 export class GlowMap {

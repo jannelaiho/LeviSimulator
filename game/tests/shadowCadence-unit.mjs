@@ -19,5 +19,13 @@ for (const hz of [30, 60, 120]) {
   console.log(`${ok ? "PASS" : "FAIL"} ${hz} Hz display produces 30 shadow updates in one second (${updates})`);
   if (!ok) failed++;
 }
+{
+  const cadence = new ShadowCadence();
+  let updates = 0;
+  for (let i = 0; i < 60; i++) if (cadence.due(1 / 60, 1 / 20)) updates++;
+  const ok = updates === 20;
+  console.log(`${ok ? "PASS" : "FAIL"} idle interval produces 20 shadow updates in one second (${updates})`);
+  if (!ok) failed++;
+}
 console.log(failed ? "SOME FAILED" : "ALL OK");
 process.exit(failed ? 1 : 0);

@@ -7,7 +7,7 @@ import { FOG_A } from "./atmosphere";
 import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style";
-import { ShadowCadence } from "./shadowCadence";
+import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
 import { TERRAIN_SHADE_P } from "./next/terrainShade";
 
@@ -97,6 +97,7 @@ export class Graphics {
   private time = 0;
   private mediumShadowFrame = 0;
   private shadowCadence = new ShadowCadence();
+  private lastFocus = new THREE.Vector3(NaN, 0, 0);
   night = 0;
   spec: TierSpec;
 
@@ -292,6 +293,9 @@ export class Graphics {
       this.flagShadows();
     }
     if (!L.position.equals(this.lastSet)) this.sunDir.copy(L.position).normalize();
+    const moved = this.lastFocus.distanceTo(focus);
+    this.lastFocus.copy(focus);
+    const idle = dt > 0 && moved < SHADOW_IDLE_SPEED * dt;
     const range = s.shadowRange;
     const texel = (2 * range) / s.shadow;
     const q = _q.setFromUnitVectors(_Z, this.sunDir);
@@ -305,7 +309,7 @@ export class Graphics {
     L.position.copy(f).addScaledVector(this.sunDir, 450);
     this.lastSet.copy(L.position);
     L.shadow.intensity = 0.85;
-    L.shadow.autoUpdate = s.shadow >= 2048 ? this.shadowCadence.due(dt) : ++this.mediumShadowFrame % 2 === 0;
+    L.shadow.autoUpdate = s.shadow >= 2048 ? this.shadowCadence.due(dt, idle ? SHADOW_IDLE_INTERVAL_S : SHADOW_INTERVAL_S) : ++this.mediumShadowFrame % 2 === 0;
     if (!L.shadow.autoUpdate) L.shadow.needsUpdate = false;
   }
 

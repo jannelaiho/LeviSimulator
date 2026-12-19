@@ -58,6 +58,11 @@ export class FrameLoop {
   private readonly prev = { x: 0, y: 0, z: 0 };
   private readonly camProbe = new THREE.Vector3();
   private readonly pushProbe = new THREE.Vector3();
+  private readonly pushCollide = (x: number, z: number): { x: number; z: number } => {
+    this.pushProbe.set(x, 0, z);
+    this.g.world.collide(this.pushProbe, 0.4);
+    return this.pushProbe;
+  };
   private readonly playerSink = new SinkSmoother();
   private readonly frameInfo: FrameInfo;
   private readonly tickInfo: TickInfo;
@@ -152,7 +157,7 @@ export class FrameLoop {
   }
 
   private simulate(dt: number, p: PlayerState): void {
-    const { run, controls, rig, input, commands, host, keys, npcs, world, hud, choice, simWorld } = this.g;
+    const { run, controls, rig, input, commands, host, keys, npcs, hud, choice, simWorld } = this.g;
     const { brawl } = this;
     const { state } = run;
     const { prev } = this;
@@ -188,16 +193,7 @@ export class FrameLoop {
     if (n > 0) host.get("events").tick(state, n * TICK, commands);
     // seated on a bench or a planter rim, passers-by do not shove the sitter out of the seat's own solid; a
     if (n > 0 && !host.get("ride").riding && !host.get("join").busy && !climbBusy(state)) {
-      const shoved = npcs.pushPlayer(
-        p,
-        n * TICK,
-        (x, z) => {
-          this.pushProbe.set(x, 0, z);
-          world.collide(this.pushProbe, 0.4);
-          return this.pushProbe;
-        },
-        !p.bench,
-      );
+      const shoved = npcs.pushPlayer(p, n * TICK, this.pushCollide, !p.bench);
       if (shoved && p.bench) p.bench = null;
     }
     for (const t of state.events) hud.toast(t);

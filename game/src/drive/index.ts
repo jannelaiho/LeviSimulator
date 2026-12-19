@@ -6,7 +6,7 @@ import type { CameraRig } from "../player/cameraRig";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes";
 import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
-import type { Net, RideOffer } from "../net";
+import { NO_OFFERS, type Net, type RideOffer } from "../net";
 import { carSeat, remoteCarModel, type CarPose } from "../net/remotes";
 import { RemoteCars } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
@@ -283,7 +283,7 @@ export class DriveSystem {
     }
     let bestRide: Target | null = null;
     let brd = 1.8;
-    for (const o of this.net?.rideOffers(p.x, p.z, 10) ?? []) {
+    for (const o of this.net?.rideOffers(p.x, p.z, 10) ?? NO_OFFERS) {
       const sp = VEHICLE_SPECS[o.car.kind];
       const dist = boxDist(p.x, p.z, o.car.x, o.car.z, o.car.yaw, sp.len, sp.wid);
       if (dist >= brd) continue;

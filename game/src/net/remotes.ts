@@ -1146,6 +1146,7 @@ export class RemotePlayer {
 export class RemotePlayers {
   readonly root = new THREE.Group();
   readonly map = new Map<number, RemotePlayer>();
+  readonly list: RemotePlayer[] = [];
   private batch = new CharacterBatch(ROOM_CAP + 4, "remote-players");
   private offset: number | null = null;
   private camPos = new THREE.Vector3();
@@ -1169,6 +1170,7 @@ export class RemotePlayers {
     this.remove(id);
     const r = new RemotePlayer(id, nick, look);
     this.map.set(id, r);
+    this.list.push(r);
     this.root.add(r.group);
     return r;
   }
@@ -1178,6 +1180,7 @@ export class RemotePlayers {
     if (!r) return;
     r.dispose();
     this.map.delete(id);
+    this.list.splice(this.list.indexOf(r), 1);
   }
 
   clear(): void {

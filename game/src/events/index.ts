@@ -71,7 +71,10 @@ export { eventMarkers, drawEventMarkers } from "./markers";
 
 export interface EventsNet {
   selfId: number;
-  readonly remotes: { readonly map: Map<number, { nick: string; cur: { x: number; z: number; interior: string; mode: string } | null }> };
+  readonly remotes: {
+    readonly map: Map<number, { nick: string; cur: { x: number; z: number; interior: string; mode: string } | null }>;
+    readonly list: readonly { cur: { x: number; z: number; interior: string; mode: string } | null }[];
+  };
   readonly client: { readonly isOnline: boolean };
   readonly chat: { line(kind: "chat" | "sys" | "err", text: string, nick?: string, color?: string): void };
   sendPing?(x: number, z: number, label: string): boolean;

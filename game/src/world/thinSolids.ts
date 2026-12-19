@@ -9,7 +9,7 @@ const CELL = 6;
 const key = (cx: number, cz: number) => (cx + 32768) * 65536 + (cz + 32768);
 
 const TAGGED: { tag: string; x: number; z: number; r: number }[] = [];
-export const THIN_DEBUG = { off: false, hits: 0, poles: 0, list: thinPoles, tagged: TAGGED, dyn: () => [...dyn.entries()] };
+export const THIN_DEBUG = { off: false, hits: 0, poles: 0, list: thinPoles, tagged: TAGGED, dyn: () => dynOwners.map((o, i) => [o, dynLists[i]] as const) };
 (globalThis as { __thinSolids?: typeof THIN_DEBUG }).__thinSolids = THIN_DEBUG;
 
 let cells: Map<number, number[]> | null = null;
@@ -47,17 +47,33 @@ export function setSolidSink(f: ((x: number, z: number, r: number) => void) | nu
   solidSink = f;
 }
 
-const dyn = new Map<string, number[]>();
-const dynH = new Map<string, number[]>();
+const dynOwners: string[] = [];
+const dynLists: number[][] = [];
+const dynHeights: (number[] | undefined)[] = [];
 export function setThinSolids(owner: string, list: number[], heights?: number[]): void {
-  if (list.length) dyn.set(owner, list);
-  else dyn.delete(owner);
-  if (list.length && heights?.length) dynH.set(owner, heights);
-  else dynH.delete(owner);
+  const i = dynOwners.indexOf(owner);
+  if (!list.length) {
+    if (i >= 0) {
+      dynOwners.splice(i, 1);
+      dynLists.splice(i, 1);
+      dynHeights.splice(i, 1);
+    }
+    return;
+  }
+  const h = heights?.length ? heights : undefined;
+  if (i >= 0) {
+    dynLists[i] = list;
+    dynHeights[i] = h;
+  } else {
+    dynOwners.push(owner);
+    dynLists.push(list);
+    dynHeights.push(h);
+  }
 }
 export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[], n: number, groundAt: (x: number, z: number) => number): number {
-  for (const [owner, l] of dyn) {
-    const hs = dynH.get(owner);
+  for (let di = 0; di < dynLists.length; di++) {
+    const l = dynLists[di];
+    const hs = dynHeights[di];
     for (let i = 0, k = 0; i + 4 < l.length; i += 5, k += 2) {
       const ox = l[i],
         oz = l[i + 1],
@@ -92,8 +108,10 @@ export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[
   return n;
 }
 function dynPush(): void {
-  for (const [owner, l] of dyn) {
-    const hs = Number.isFinite(pv[3]) ? dynH.get(owner) : undefined;
+  const withHeights = Number.isFinite(pv[3]);
+  for (let di = 0; di < dynLists.length; di++) {
+    const l = dynLists[di];
+    const hs = withHeights ? dynHeights[di] : undefined;
     for (let i = 0; i + 4 < l.length; i += 5) {
       const ox = l[i],
         oz = l[i + 1],
@@ -146,7 +164,7 @@ const pv = new Float64Array([0, 0, 0, NaN, 0]);
 let phit = false;
 
 export function collideDyn(pos: { x: number; z: number }, r: number, feetY?: number, minPost = 0): boolean {
-  if (!dyn.size || THIN_DEBUG.off) return false;
+  if (!dynLists.length || THIN_DEBUG.off) return false;
   pv[0] = pos.x;
   pv[1] = pos.z;
   pv[2] = r;

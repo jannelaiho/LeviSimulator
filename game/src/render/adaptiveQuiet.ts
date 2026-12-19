@@ -1,8 +1,8 @@
 export const QUIET_STEPS = 3;
 
 const WINDOW_MS = 10_000;
-const HEAVY_WORK_MS_PER_S = 220;
-const HEAVY_WINDOWS_TO_STEP = 18;
+const HEAVY_WORK_MS_PER_S = 180;
+const HEAVY_WINDOWS_TO_STEP = [6, 9, 12];
 const KEY = "levisim.quiet";
 
 type Listener = (step: number) => void;
@@ -48,7 +48,7 @@ export class AdaptiveQuiet {
     this.windowMs = 0;
     this.workMs = 0;
     this.heavy = heavy ? this.heavy + 1 : Math.max(0, this.heavy - 2);
-    if (this.heavy < HEAVY_WINDOWS_TO_STEP) return;
+    if (this.heavy < HEAVY_WINDOWS_TO_STEP[this.step]) return;
     this.heavy = 0;
     this.step++;
     console.info("[gfx] quiet mode step", this.step);

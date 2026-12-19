@@ -186,11 +186,13 @@ export class Sky {
             float thick = smoothstep(th, th + 0.3, cd);
             cloudA = smoothstep(th, th + 0.14, cd) * smoothstep(0.02, 0.16, d.y);
             vec2 toLight = normalize(uSunAmt > 0.01 ? uSunDir.xz + vec2(1e-4) : uMoonDir.xz);
-            float lit = uOct > 4.0 ? clamp((cd - cloudDens(cp + toLight * 0.1)) * 6.0 + 0.5, 0.0, 1.0) : 0.5;
-            vec3 cc = mix(uCloudLit, uCloudDark, clamp(0.55 * thick + 0.45 * (1.0 - lit), 0.0, 1.0));
-            // silver edges around the sun
-            cc += vec3(1.0, 0.9, 0.72) * uSunAmt * pow(max(dot(d, uSunDir), 0.0), 8.0) * (1.0 - thick) * 0.7;
-            col = mix(col, cc, cloudA * 0.94);
+            if (cloudA > 0.0) {
+              float lit = uOct > 4.0 ? clamp((cd - cloudDens(cp + toLight * 0.1)) * 6.0 + 0.5, 0.0, 1.0) : 0.5;
+              vec3 cc = mix(uCloudLit, uCloudDark, clamp(0.55 * thick + 0.45 * (1.0 - lit), 0.0, 1.0));
+              // silver edges around the sun
+              cc += vec3(1.0, 0.9, 0.72) * uSunAmt * pow(max(dot(d, uSunDir), 0.0), 8.0) * (1.0 - thick) * 0.7;
+              col = mix(col, cc, cloudA * 0.94);
+            }
           }
           // high thin cirrus: long streaks stretched along the wind, only where the sky is not already overcast
           if (uCirrus > 0.0 && d.y > 0.05) {
@@ -206,7 +208,7 @@ export class Sky {
           col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.99994, 0.999958, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.1 + pow(max(sm, 0.0), 14.0) * 0.03)
             + vec3(1.0, 0.72, 0.45) * uSunAmt * (1.0 - cloudA * 0.6) * pow(max(sm, 0.0), 5.0) * 0.05;
           // layered fells fading into the blue haze: nearer layers darker and bluer, far ones paler
-          if (uRidge > 0.0) {
+          if (uRidge > 0.0 && d.y < 0.107) {
             float az = atan(d.z, d.x);
             float glowTint = uGlowAmt * (0.35 + 0.65 * pow(south, 3.0));
             vec3 haze = uHorizon + uGlow * glowTint * 0.5;
@@ -239,7 +241,7 @@ export class Sky {
       fog: false,
     });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), this.domeMat);
-    this.dome.renderOrder = -1000;
+    this.dome.renderOrder = 1000;
     this.dome.frustumCulled = false;
     this.group.add(this.dome);
 

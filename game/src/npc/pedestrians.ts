@@ -3,7 +3,7 @@ import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
 import type { RoadKind, VenueData, World } from "../types";
 import { IDLE_WARM_HANDS, crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
-import { isApres, isNightlife, lodFor, spawnHidden, streetLife, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
+import { isApres, isNightlife, lodFor, spawnHidden, streetLife, tierDt, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
 import type { Brawl } from "./fight";
 import { bareLook, makeLook, type Outfit } from "./look";
 import { newPose, type Look } from "./rig";
@@ -34,6 +34,8 @@ const TRAIL_STEP = 0.35;
 const CATCH_UP = 2.2;
 const FOLLOW_UP = 2.8;
 const REJOIN = 8;
+
+const STEP_FAR = 0.2;
 
 export interface Ped extends Body, WallMem {
   renderedLookBare?: boolean;
@@ -69,6 +71,7 @@ export interface Ped extends Body, WallMem {
   conga: boolean;
   guide: boolean;
   lifeT: number;
+  stepAcc: number;
   pauseT: number;
   cgHX?: number;
   cgHZ?: number;
@@ -146,7 +149,11 @@ export class Pedestrians {
       this.segW[s] = this.net.segL[s] * KIND_W[kind] * (0.15 + 3 * Math.exp(-d / 70) + 1.2 * Math.exp(-centre / 300));
     }
     this.venueCur = f.venues.map((v) => this.net.nearest(v.door[0], v.door[1], 40));
-    for (let i = 0; i < MAX_PEDS; i++) this.peds.push(this.blank());
+    for (let i = 0; i < MAX_PEDS; i++) {
+      const p = this.blank();
+      p.stepAcc = ((i * 0.381966) % 1) * STEP_FAR;
+      this.peds.push(p);
+    }
   }
 
   setLamps(xz: number[]): void {
@@ -191,6 +198,7 @@ export class Pedestrians {
       conga: false,
       guide: false,
       lifeT: 0,
+      stepAcc: 0,
       pauseT: 0,
       friends: null,
       fight: null,
@@ -528,18 +536,29 @@ export class Pedestrians {
         active = this.activeCount;
         continue;
       }
-      this.stepWalker(c, p, dPl, !!special, dt, hour);
+      if (p.leader) continue;
+      const sdt = this.stepDt(p, dPl, !!special, dt);
+      if (sdt > 0) this.stepWalker(c, p, dPl, !!special, sdt, hour);
     }
     if (this.pcOn) this.updatePlayerConga(c);
     for (const p of this.peds) {
       if (!p.active || !p.leader || p.fight || p.st) continue;
-      this.stepFollower(c, p, p.leader, dt);
+      const sdt = this.stepDt(p, Math.hypot(p.x - c.px, p.z - c.pz), !!(p.conga || p.guide), dt);
+      if (sdt > 0) this.stepFollower(c, p, p.leader, sdt);
     }
 
     this.separate(c);
     this.updateGroups(c);
 
     this.ambientChatter(c, dt);
+  }
+
+  private stepDt(p: Ped, dPl: number, special: boolean, dt: number): number {
+    if (special || p.fight || p.st || p.talkT > 0) {
+      p.stepAcc = 0;
+      return dt;
+    }
+    return tierDt(p, dPl, dt, STEP_FAR);
   }
 
   private startEvents(c: Ctx, hour: number): void {

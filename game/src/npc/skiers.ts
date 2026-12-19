@@ -3,7 +3,7 @@ import type { World } from "../types";
 import type { Brawl } from "./fight";
 import { BOARD_STANCE_YAW, boardOnShoulder, boardPose, crashPose, idlePose, skiPose, stridePhase, walkPose } from "./anim";
 import type { QueueLeaver } from "./boarding";
-import { lodFor, slopeLife, spawnHidden, unseen, type Body, type Ctx } from "./common";
+import { lodFor, slopeLife, spawnHidden, tierDt, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look, type Pose } from "./rig";
 import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
@@ -58,6 +58,7 @@ interface Run {
 
 interface Skier extends Body, WallMem {
   active: boolean;
+  stepAcc: number;
   jx: number;
   jz: number;
   look: Look;
@@ -225,7 +226,11 @@ export class Skiers {
         A.next.push(b, bj);
       }
     }
-    for (let i = 0; i < MAX_SKIERS; i++) this.skiers.push(this.blank());
+    for (let i = 0; i < MAX_SKIERS; i++) {
+      const sk = this.blank();
+      sk.stepAcc = ((i * 0.381966) % 1) * 0.1;
+      this.skiers.push(sk);
+    }
     this.hot.push(-1360, -1605);
     for (const l of f.lifts) {
       const n = l.points.length;
@@ -280,6 +285,7 @@ export class Skiers {
       fallT: 0,
       fallStyle: 0,
       restT: 0,
+      stepAcc: 0,
       leader: null,
       lag: 0,
       slope: 0,
@@ -500,6 +506,8 @@ export class Skiers {
       return true;
     }
     if (sk.fight) return false;
+    dt = tierDt(sk, dPl, dt, 0.1);
+    if (dt <= 0) return false;
     sk.talkT -= dt;
     this.groan(sk, c, dPl, dt);
     if (sk.out > 0) {

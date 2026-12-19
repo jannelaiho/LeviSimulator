@@ -1,6 +1,7 @@
 import { quality } from "../render/quality";
 import { VillageLightMap } from "./villageLight";
 import { power } from "./power";
+import { CameraGate } from "./cameraGate";
 import { SlopeJumps } from "./slopeJumps";
 import { SlopeShapes } from "./slopeShapes";
 import { findMegaJumps } from "./megaJumps";
@@ -354,24 +355,31 @@ interface UpdateParts extends TimeOfDayParts {
   renderer: THREE.WebGLRenderer;
 }
 
+const chunkGate = new CameraGate();
+
 function updateWorld(p: UpdateParts, dt: number, camera: THREE.Camera, liftClock: number | null): void {
   deferredMeshes.look(camera);
   p.sky.update(dt, camera);
   p.lifts.update(dt, liftClock);
   p.pool.update(dt, camera);
-  p.forest.update(camera, p.sky.fog.far + 300);
-  p.town.update(camera);
-  p.tuikku?.update(camera);
-  p.nature.update(camera);
-  p.dressing.update(camera);
-  p.roadside.update(camera);
-  p.wallDrifts.update(camera);
-  p.roads.update(camera, dt);
+  p.forest.tick();
+  p.props.tick(dt);
+  p.roads.tick(dt);
   p.xcTracks.update(dt, camera);
   updateTerrainDetail(p.terrain.uniforms, p.terrain.detail, p.hf, camera);
   for (const c of p.terrain.cull) c.update(camera);
-  p.props.update(dt, camera);
-  p.yards.update(camera);
+  if (chunkGate.open(camera, performance.now())) {
+    p.forest.update(camera, p.sky.fog.far + 300);
+    p.town.update(camera);
+    p.tuikku?.update(camera);
+    p.nature.update(camera);
+    p.dressing.update(camera);
+    p.roadside.update(camera);
+    p.wallDrifts.update(camera);
+    p.roads.update(camera);
+    p.props.update(camera);
+    p.yards.update(camera);
+  }
   const vh = p.renderer.domElement.height;
   const exposure = THREE.MathUtils.smoothstep(camera.position.y, EXPOSED_FROM, EXPOSED_AT);
   if (place.snow) p.snowfall.update(dt, camera, exposure, vh);

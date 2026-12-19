@@ -1,5 +1,6 @@
 import { LOW_END, TOUCH } from "../ui/device";
 import { addSettingToggle } from "../ui/settingToggle";
+import { adaptiveQuiet, quietDpr } from "./adaptiveQuiet";
 import { stylePrefs } from "./style";
 import { FPS_CHOICES, type FpsChoice, frameCap } from "./frameCap";
 
@@ -90,11 +91,20 @@ class Quality {
     return TIERS[this.tier];
   }
 
+  get dpr(): number {
+    return quietDpr(this.spec.dpr, adaptiveQuiet.step);
+  }
+
   onChange(fn: Listener): void {
     this.listeners.push(fn);
   }
 
+  onScale(fn: () => void): void {
+    adaptiveQuiet.onChange(fn);
+  }
+
   set(s: TierSetting): void {
+    adaptiveQuiet.reset();
     this.setting = s;
     localStorage.setItem(KEY, s);
     this.apply(s === "auto" ? this.autoGuess() : s);
@@ -187,6 +197,11 @@ export function mountQualitySetting(): void {
   quality.onChange(() => ((sel.options[0] as HTMLOptionElement).textContent = label()));
   l.append(sel);
   box.prepend(l, frameRateSetting());
+  addSettingToggle(
+    "Quiet mode when hot",
+    () => adaptiveQuiet.enabled,
+    (on) => adaptiveQuiet.setEnabled(on),
+  );
   addSettingToggle(
     "Outlines",
     () => stylePrefs.outlines,

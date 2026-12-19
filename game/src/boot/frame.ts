@@ -7,6 +7,7 @@ import { onBoard } from "../sim/board";
 import { audio } from "../audio";
 import { closeAudioSettings } from "../ui/audioSettings";
 import { markerCtx } from "../ui/markers";
+import { adaptiveQuiet } from "../render/adaptiveQuiet";
 import { frameCap } from "../render/frameCap";
 import { weatherFrame } from "../render/weather";
 import { updateFlagSims } from "../render/flagSim";
@@ -87,11 +88,13 @@ export class FrameLoop {
     const g = this.g;
     const { run, help, map, host, controls, worldClock, net } = g;
     const wheels = host.get("wheels");
+    let workStart = 0;
     if (!bg) {
       this.frameStart = now / 1000;
       requestAnimationFrame(this.frame);
       if (document.hidden) return;
       if (!frameCap.due(now, frameCap.limit(jumpBlocked(g) || !document.hasFocus()))) return;
+      workStart = performance.now();
       if (run.timeScale > 1 && !run.introPlaying) {
         const d = now + run.virtMs - run.last;
         for (let i = 1; i < run.timeScale; i++) this.frame(run.last + d, true, true);
@@ -129,11 +132,22 @@ export class FrameLoop {
     if (!paused) this.simulate(dt, p);
     this.placePlayer(dt, paused, p);
     this.updatePlayerAndVehicles(dt, paused, p);
-    this.updateSky(dt, paused);
+    this.updateSky(dt, paused, bg);
     this.updateWorld(dt, paused, live, scaled, p);
     this.render(dt, bg);
-    this.updateHud(dt, p);
+    if (!bg) this.updateHud(dt, p);
+    if (workStart > 0) this.sampleQuiet(workStart, run.playing && !paused && run.timeScale <= 1 && !jumpBlocked(g) && document.hasFocus());
   };
+
+  private quietLast = 0;
+
+  private sampleQuiet(workStart: number, active: boolean): void {
+    const end = performance.now();
+    const elapsed = end - this.quietLast;
+    this.quietLast = end;
+    if (!active || elapsed > 250) return adaptiveQuiet.pause();
+    adaptiveQuiet.sample(elapsed, end - workStart);
+  }
 
   private simulate(dt: number, p: PlayerState): void {
     const { run, controls, rig, input, commands, host, keys, npcs, world, hud, choice, simWorld } = this.g;
@@ -278,15 +292,15 @@ export class FrameLoop {
     host.frame("camera", fi);
   }
 
-  private updateSky(dt: number, paused: boolean): void {
+  private updateSky(dt: number, paused: boolean, bg: boolean): void {
     const { run, world, net, worldClock, camera, host, police, map, help } = this.g;
     const { state } = run;
     weatherFrame(state, dt, net.remotes.serverNow(), run.playing && !paused, (k) => !!host.get("events").rules.active(state.time, k));
     this.skyHour = worldClock.skyHour(hourOfDay(state), dt);
     world.setTimeOfDay(this.skyHour);
-    if (this.indoors && state.interior) world.updateIndoors(dt);
+    if (bg || (this.indoors && state.interior)) world.updateIndoors(dt);
     else world.update(dt, camera);
-    updateFlagSims(dt, camera, !state.interior);
+    if (!bg) updateFlagSims(dt, camera, !state.interior);
     host.frame("sky", this.frameInfo);
     police.frame(run.playing && !map.isOpen && !help.isOpen);
   }
@@ -367,7 +381,7 @@ export class FrameLoop {
       restoreCull();
       phone.afterRender(renderer.domElement);
     }
-    effects.update(state, this.clock);
+    if (!bg) effects.update(state, this.clock);
     audio.update(dt, state, camera, world, { playing: run.playing, paused, menu: choice.isOpen, map: map.isOpen, help: help.isOpen, npcs });
   }
 

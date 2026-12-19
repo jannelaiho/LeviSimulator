@@ -1,0 +1,63 @@
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: [
+      `import "./src/render/flagSim.ts";`,
+      `export { CharacterBatch, PART, newPose } from "./src/npc/rig.ts";`,
+      `export { makeLook } from "./src/npc/look.ts";`,
+      `export { Rng } from "./src/npc/rng.ts";`,
+    ].join("\n"),
+    resolveDir: process.cwd(),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, location: { search: "", hash: "", href: "http://x/" } });
+const { CharacterBatch, PART, newPose, makeLook, Rng } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+let failed = 0;
+const ok = (condition, message) => {
+  console.log(`${condition ? "PASS" : "FAIL"} ${message}`);
+  if (!condition) failed++;
+};
+
+const look = makeLook(new Rng(5), "street");
+const count = (b, part) => b.group.children[part].count;
+const batch = new CharacterBatch(20, "t");
+batch.liteR2 = 30 * 30;
+const pose = newPose();
+
+batch.begin();
+batch.add(10, 0, 0, 0, pose, look, 0);
+batch.end();
+ok(
+  count(batch, PART.Head) === 1 && count(batch, PART.Glove) === 2 && count(batch, PART.LowHead) === 0,
+  "a full-detail figure within the lite radius keeps its face and gloves",
+);
+
+batch.begin();
+batch.add(50, 0, 0, 0, pose, look, 0);
+batch.end();
+ok(
+  count(batch, PART.Head) === 0 && count(batch, PART.Glove) === 0 && count(batch, PART.LowHead) === 1,
+  "a full-detail figure beyond the lite radius uses the block head and no gloves",
+);
+ok(count(batch, PART.Torso) === 1 && count(batch, PART.Thigh) === 2, "the lite figure keeps its jacket and legs");
+
+batch.begin();
+ok(batch.resume() === true && batch.resume() === false, "a batch can be appended to once per frame");
+batch.add(10, 0, 0, 0, pose, look, 0);
+batch.end();
+ok(count(batch, PART.Torso) === 1, "an appended figure is drawn with the others");
+
+const plain = new CharacterBatch(20, "p");
+plain.begin();
+plain.add(500, 0, 0, 0, pose, look, 0);
+plain.end();
+ok(count(plain, PART.Head) === 1, "a batch without a lite radius always draws the full head");
+process.exit(failed ? 1 : 0);

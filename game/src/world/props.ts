@@ -60,6 +60,7 @@ import { SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
 import { ParkingGroup } from "../render/parking";
+import { FAR_PROPS, type FarTier } from "./farTris";
 import type { KnockKind, TakeableKind } from "./propsTypes";
 export type { KnockKind, TakeableKind } from "./propsTypes";
 const PAD_DECK = 0.075;
@@ -1045,6 +1046,7 @@ export class Props {
       }
     } else if (t.saved) arr.set(t.saved, a);
     attr.needsUpdate = true;
+    deferredMeshes.resetFar(mesh);
     t.hidden = hidden;
     if (t.obs >= 0) {
       const o = this.q.obstacleAt(t.obs);
@@ -1141,7 +1143,7 @@ export class Props {
         const mesh = this.meshOf.get(rg.b);
         if (!mesh) continue;
         deferredMeshes.ensure(mesh);
-        const g = mesh.geometry;
+        const g = deferredMeshes.fullGeometry(mesh);
         const pos = g.getAttribute("position") as THREE.BufferAttribute;
         const arr = pos.array as Float32Array;
         const nor = g.getAttribute("normal") as THREE.BufferAttribute;
@@ -1180,6 +1182,7 @@ export class Props {
           arr[i + 2] = rg.saved[2];
         }
         pos.needsUpdate = true;
+        deferredMeshes.resetFar(mesh);
       }
     }
     if (!parts.length) return null;
@@ -1222,6 +1225,7 @@ export class Props {
       (pos.array as Float32Array).set(rg.saved, rg.v0 * 3);
       rg.saved = null;
       pos.needsUpdate = true;
+      deferredMeshes.resetFar(mesh);
       for (const t of this.takeRecs) {
         if (!t.hidden || t.b !== rg.b || t.v0 < rg.v0 || t.v0 >= rg.v0 + rg.vn) continue;
         t.hidden = false;
@@ -2772,10 +2776,10 @@ export class Props {
     this.flameMat = flameMat;
 
     const chunks = new Map<number, PropChunk>();
-    const add = (set: Chunked, mat: THREE.Material, name: string, order = 0, range = FAR_RANGE) => {
+    const add = (set: Chunked, mat: THREE.Material, name: string, order = 0, range = FAR_RANGE, far?: readonly FarTier[]) => {
       for (const [k, b] of set.map) {
         if (b.empty) continue;
-        const mesh = deferredMeshes.mesh(set, k, mat, range);
+        const mesh = deferredMeshes.mesh(set, k, mat, range, far);
         this.meshOf.set(b, mesh);
         mesh.name = name;
         mesh.matrixAutoUpdate = false;
@@ -2790,7 +2794,7 @@ export class Props {
         c.meshes.push(mesh);
       }
     };
-    add(this.solid, solidMat, "props-near", 0, NEAR_RANGE);
+    add(this.solid, solidMat, "props-near", 0, NEAR_RANGE, FAR_PROPS);
     add(this.far, solidMat, "props-far");
     add(this.banks, bankMat, "snowbanks", 0, BANK_RANGE);
     if (this.yardB) add(this.yardB, solidMat, "props-yard", 0, YARD_SHOW_LOW);

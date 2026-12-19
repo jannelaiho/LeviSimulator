@@ -6,6 +6,7 @@ import type { WorldQueries } from "./queries";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
 import { type VenueSignPlacement, venueSignMesh } from "./venueSigns";
 import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
+import { FAR_PROPS } from "./farTris";
 import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadCols, quadN, windowKit } from "./buildingTrim";
 import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, SNOW_SHADE, buildRoof } from "./roofs";
@@ -648,7 +649,7 @@ export class Town {
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     for (const k of det.map.keys()) {
       const [cx, cz] = det.centre(k);
-      const m = deferredMeshes.mesh(det, k, this.detailMat, 1500);
+      const m = deferredMeshes.mesh(det, k, this.detailMat, 1500, FAR_PROPS);
       m.name = "building-details";
       this.group.add(m);
       this.details.push({ mesh: m, cx, cz, range: 1500 });

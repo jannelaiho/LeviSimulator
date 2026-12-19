@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { setShown } from "../render/parking";
+import { FarLod, type FarTier, farTrisFrame } from "./farTris";
 
 export interface Part {
   geo: THREE.BufferGeometry;
@@ -426,12 +427,17 @@ export class DeferredMeshes {
   private cx = 0;
   private cz = 0;
   private showUntil = 0;
+  private lods = new Map<THREE.Object3D, FarLod>();
   drawRange = Infinity;
 
-  mesh(set: Chunked, k: number, mat: THREE.Material, range: number): THREE.Mesh {
+  mesh(set: Chunked, k: number, mat: THREE.Material, range: number, far?: readonly FarTier[]): THREE.Mesh {
     const b = set.map.get(k);
     if (!b) throw new Error(`no chunk ${k}`);
-    if (!b.deferred) return new THREE.Mesh(b.geometry(), mat);
+    if (!b.deferred) {
+      const built = new THREE.Mesh(b.geometry(), mat);
+      if (far) this.addLod(built, set, k, far);
+      return built;
+    }
     const g = new THREE.BufferGeometry();
     g.boundingSphere = NOWHERE.clone();
     const m = new THREE.Mesh(g, mat);
@@ -442,7 +448,22 @@ export class DeferredMeshes {
     const p: Pending = { m, b, box, x, z, h, range, i: this.list.length };
     this.pending.set(m, p);
     this.list.push(p);
+    if (far) this.addLod(m, set, k, far);
     return m;
+  }
+
+  private addLod(m: THREE.Mesh, set: Chunked, k: number, far: readonly FarTier[]): void {
+    const [x, z] = set.centre(k);
+    this.lods.set(m, new FarLod(far, x, z, set.size / 2));
+  }
+
+  resetFar(m: THREE.Mesh): void {
+    this.lods.get(m)?.reset(m);
+  }
+
+  // The chunk's full-detail geometry, whatever far variant is showing.
+  fullGeometry(m: THREE.Mesh): THREE.BufferGeometry {
+    return this.lods.get(m)?.nearGeometry(m) ?? m.geometry;
   }
 
   // Call before reading or editing the mesh's vertices.
@@ -460,19 +481,24 @@ export class DeferredMeshes {
 
   // Call before the systems' show() each frame, with the drawing camera.
   look(camera: THREE.Camera): void {
-    if (!this.list.length) return;
-    camera.updateMatrixWorld();
     this.cx = camera.position.x;
     this.cz = camera.position.z;
+    farTrisFrame();
+    if (!this.list.length) return;
+    camera.updateMatrixWorld();
     this.showUntil = performance.now() + SHOW_MS;
     _frustum.setFromProjectionMatrix(_pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   }
 
   show(m: THREE.Object3D, visible: boolean): void {
     setShown(m, visible);
-    if (!visible || !this.list.length) return;
+    if (!visible) return;
     const p = this.pending.get(m);
-    if (!p) return;
+    if (!p) {
+      this.lods.get(m)?.apply(m as THREE.Mesh, this.cx, this.cz);
+      return;
+    }
+    if (!this.list.length) return;
     const gap = this.gap(p, this.cx, this.cz);
     if (gap > this.drawable(p) || !_frustum.intersectsBox(p.box)) return;
     if (gap < NEAR_NOW || performance.now() < this.showUntil) this.ensure(m);

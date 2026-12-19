@@ -119,6 +119,7 @@ export interface World {
   setTimeOfDay(hours: number): void;
   update(dt: number, camera: THREE.Camera): void;
   updateIndoors(dt: number): void;
+  cullTerrain(camera: THREE.Camera): void;
 }
 
 export const DIFFICULTY_COLOR: Record<Difficulty, string> = {

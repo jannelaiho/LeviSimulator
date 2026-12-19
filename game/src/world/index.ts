@@ -366,7 +366,6 @@ function updateWorld(p: UpdateParts, dt: number, camera: THREE.Camera, liftClock
   p.props.tick(dt);
   p.roads.tick(dt);
   p.xcTracks.update(dt, camera);
-  updateTerrainDetail(p.terrain.uniforms, p.terrain.detail, p.hf, camera);
   if (chunkGate.open(camera, performance.now())) {
     p.forest.update(camera, p.sky.fog.far + 300);
     p.town.update(camera);
@@ -620,6 +619,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     stallLift: (id) => lifts.stall(id),
     update(dt, camera) {
       updateWorld(parts, dt, camera, liftClock);
+    },
+    cullTerrain(camera) {
+      updateTerrainDetail(parts.terrain.uniforms, parts.terrain.detail, parts.hf, camera);
+      for (const c of parts.terrain.cull) c.update(camera);
     },
     updateIndoors(dt) {
       parts.lifts.advance(dt, liftClock);

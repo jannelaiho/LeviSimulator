@@ -377,6 +377,7 @@ export class FrameLoop {
     if (!bg) gfx.update(dt, pos, frameCap.timesWork); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
     if (!bg) {
       if (!indoors) capFog(scene), distanceCull(scene, camera);
+      if (!indoors) world.cullTerrain(camera);
       gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
       restoreCull();
       phone.afterRender(renderer.domElement);

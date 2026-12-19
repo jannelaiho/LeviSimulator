@@ -7,6 +7,7 @@ import type { WorldMeta } from "../types";
 import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
 import { fellY } from "./fell";
+import { TileCull } from "./tileCull";
 
 const glslY = (m: number): string => fellY(m).toFixed(1);
 
@@ -595,7 +596,7 @@ export function buildTerrain(
   hf: Heightfield,
   texture: THREE.Texture,
   step: number,
-): { mesh: THREE.Mesh; detail: THREE.Mesh; uniforms: TerrainUniforms; heightTex: THREE.DataTexture; detailTex: THREE.DataTexture } {
+): { mesh: THREE.Mesh; detail: THREE.Mesh; uniforms: TerrainUniforms; heightTex: THREE.DataTexture; detailTex: THREE.DataTexture; cull: TileCull[] } {
   const n = hf.n;
   const m = Math.floor((n - 1) / step) + 1;
   const pos = new Float32Array(m * m * 3);
@@ -680,10 +681,16 @@ export function buildTerrain(
   detail.name = "terrain-detail";
   detail.frustumCulled = false;
   detail.matrixAutoUpdate = false;
-  return { mesh, detail, uniforms, heightTex, detailTex };
+  const cull: TileCull[] = [];
+  if ((m - 1) % TILE_QUADS === 0) cull.push(new TileCull(geo, m, { tileQuads: TILE_QUADS }));
+  cull.push(new TileCull(dgeo, 2 * R + 1, { tileQuads: DETAIL_TILE_QUADS, follow: true, nearExtra: DETAIL_TILE_NEAR }));
+  return { mesh, detail, uniforms, heightTex, detailTex, cull };
 }
 
 export const DETAIL_R = 100;
+const TILE_QUADS = 32;
+const DETAIL_TILE_QUADS = 20;
+const DETAIL_TILE_NEAR = 30;
 
 export function updateTerrainDetail(u: TerrainUniforms, detail: THREE.Mesh, hf: Heightfield, camera: THREE.Camera): void {
   const p = camera.position;

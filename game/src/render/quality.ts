@@ -198,7 +198,7 @@ export function mountQualitySetting(): void {
   l.append(sel);
   box.prepend(l, frameRateSetting());
   addSettingToggle(
-    "Quiet mode when hot",
+    "Quiet mode: auto",
     () => adaptiveQuiet.enabled,
     (on) => adaptiveQuiet.setEnabled(on),
   );

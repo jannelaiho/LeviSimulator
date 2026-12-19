@@ -131,6 +131,13 @@ export class FrameLoop {
     this.tickInfo.state = state;
 
     if (jumpBlocked(g)) controls.dropCharge();
+    const hidden = !bg && map.isOpen && !this.indoors && !frameCap.coveredDue(performance.now());
+    if (hidden) {
+      if (!scaled) g.net.update(dt, state, g.camera, this.clock);
+      audio.update(dt, state, g.camera, g.world, { playing: run.playing, paused, menu: g.choice.isOpen, map: true, help: help.isOpen, npcs: g.npcs });
+      this.updateHud(dt, p);
+      return;
+    }
     if (!paused) this.simulate(dt, p);
     this.placePlayer(dt, paused, p);
     this.updatePlayerAndVehicles(dt, paused, p);
@@ -377,9 +384,8 @@ export class FrameLoop {
     const { indoors, pos } = this;
     const paused = !run.playing || help.isOpen || map.isOpen;
     gfx.setHour(this.skyHour);
-    const covered = !bg && map.isOpen && !indoors && !frameCap.coveredDue(performance.now());
-    if (!bg && !covered) gfx.update(dt, pos, frameCap.timesWork && !map.isOpen); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
-    if (!bg && !covered) {
+    if (!bg) gfx.update(dt, pos, frameCap.timesWork && !map.isOpen); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
+    if (!bg) {
       if (!indoors) capFog(scene), distanceCull(scene, camera);
       if (!indoors) world.cullTerrain(camera);
       gfx.render(indoors ? interiors.scene : scene, camera, !indoors);

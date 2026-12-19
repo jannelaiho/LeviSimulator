@@ -143,6 +143,7 @@ export class VenueWindows {
   private act: { value: Float32Array };
   private cut = { value: new Float32Array(MAX_CUT * 12) };
   private cutN = { value: 0 };
+  private meshes: THREE.Mesh[] = [];
   private roomMat: THREE.MeshBasicMaterial;
   private glassMat: THREE.MeshBasicMaterial;
   private remotePoses = new Map<number, { pose: Pose; phase: number }>();
@@ -203,6 +204,7 @@ export class VenueWindows {
     meshes[2].name = "venue-glass";
     meshes[2].renderOrder = 2;
     for (const m of meshes) this.group.add(m);
+    this.meshes = meshes;
     this.group.add(this.batch.group);
     // people behind the glass are inside the building's walls: their shadows never show, skip the shadow pass
     this.batch.group.traverse((o) => (o.userData.noShadow = true));
@@ -476,6 +478,7 @@ void main() {
       cut[o + 11] = 0;
     }
     this.cutN.value = near.length;
+    for (const m of this.meshes) m.visible = near.length > 0;
     this.stats.cut = near.length;
   }
 

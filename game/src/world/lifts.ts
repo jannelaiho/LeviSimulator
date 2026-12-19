@@ -108,6 +108,9 @@ function idOffset(id: string): number {
   return ((h >>> 0) % 10000) / 100;
 }
 
+const CARRIER_MARGIN = 60;
+const SHADOW_REACH = 120;
+
 interface LiftRuntime {
   data: LiftData;
   spec: LiftSpec;
@@ -122,6 +125,7 @@ interface LiftRuntime {
   tint?: string;
   topTurn?: Turn;
   bottomTurn?: Turn;
+  bounds?: THREE.Sphere;
 }
 
 function groundTrack(pts: [number, number][], hf: Heightfield, side: number): number[] {
@@ -517,6 +521,8 @@ export class Lifts {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private one = new THREE.Vector3(1, 1, 1);
+  private pv = new THREE.Matrix4();
+  private frustum = new THREE.Frustum();
   private decks: number[] = [];
   private deckCells = new Map<number, number[]>();
 
@@ -880,10 +886,18 @@ export class Lifts {
     this.time = sharedSec ?? this.time + dt;
   }
 
-  update(dt: number, sharedSec: number | null = null): void {
+  update(dt: number, sharedSec: number | null = null, camera?: THREE.Camera): void {
     this.advance(dt, sharedSec);
+    if (camera) {
+      camera.updateMatrixWorld();
+      this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      this.frustum.setFromProjectionMatrix(this.pv);
+    }
+    let moved = false;
     for (const rt of this.lifts) {
       if (!rt.carrierCount || !rt.spec.carrier) continue;
+      if (camera && !this.near(rt, camera)) continue;
+      moved = true;
       const im = this.carriers.get(rt.spec.carrier)!;
       const L = rt.up.length;
       const tTop = rt.topTurn?.length ?? 0;
@@ -918,6 +932,17 @@ export class Lifts {
       }
       im.instanceMatrix.needsUpdate = true;
     }
-    if (this.shell) this.shell.instanceMatrix.needsUpdate = true;
+    if (this.shell && moved) this.shell.instanceMatrix.needsUpdate = true;
+  }
+
+  private near(rt: LiftRuntime, camera: THREE.Camera): boolean {
+    if (!rt.bounds) {
+      const box = new THREE.Box3().setFromPoints(rt.path);
+      for (const t of rt.towers) box.expandByPoint(t);
+      rt.bounds = box.getBoundingSphere(new THREE.Sphere());
+      rt.bounds.radius += CARRIER_MARGIN;
+    }
+    if (this.frustum.intersectsSphere(rt.bounds)) return true;
+    return camera.position.distanceTo(rt.bounds.center) < rt.bounds.radius + SHADOW_REACH;
   }
 }

@@ -372,6 +372,8 @@ const TIER: Record<Tier, { cap: number; life: number; npc: boolean; range: numbe
   high: { cap: 8000, life: 420, npc: true, range: 150 },
 };
 const MAX_CAP = 8000;
+
+const nearCam = (cam: THREE.Vector3, x: number, z: number, r2: number) => (x - cam.x) ** 2 + (z - cam.z) ** 2 < r2;
 const STRIP_MAX = 1.5;
 
 interface Em {
@@ -802,12 +804,11 @@ export class Tracks {
     this.uni.uTime.value = this.time;
     const cam = camera.position;
     const R2 = tier.range * tier.range;
-    const near = (x: number, z: number, r2 = R2) => (x - cam.x) ** 2 + (z - cam.z) ** 2 < r2;
     const life = tier.life;
 
     this.layerCap = 5;
     const p = state.player;
-    if (!state.interior && near(p.x, p.z)) {
+    if (!state.interior && nearCam(cam, p.x, p.z, R2)) {
       const gy = this.world.heightAt(p.x, p.z);
       const onGround = p.grounded && p.y < gy + 0.4 + (this.world.snowBankAt?.(p.x, p.z) ?? 0) && p.y > gy - 0.5;
       const knocked = (state.brawl?.downT ?? 0) > 0;
@@ -830,13 +831,13 @@ export class Tracks {
     const drive = state.drive;
     if (drive && !state.interior)
       for (const v of drive.vehicles) {
-        if (!near(v.x, v.z) || Math.abs(v.speed) < 0.3) continue;
+        if (!nearCam(cam, v.x, v.z, R2) || Math.abs(v.speed) < 0.3) continue;
         if (v.y > this.world.heightAt(v.x, v.z) + 0.5 || v.flip) continue;
         this.vehicle("v" + v.id, v.kind, v.x, v.z, v.yaw, v.speed, life, vehicleSink(v));
       }
     for (const r of this.d.remotes()) {
       const s = r.cur;
-      if (!s || !r.visible || s.interior || !near(s.x, s.z)) continue;
+      if (!s || !r.visible || s.interior || !nearCam(cam, s.x, s.z, R2)) continue;
       const key = "r" + r.id;
       const grounded = (s.flags & F.grounded) !== 0;
       if (s.mode === "drive" && r.car) {
@@ -854,14 +855,14 @@ export class Tracks {
     if (tier.npc && !state.interior) {
       const NR2 = 75 * 75;
       for (const b of npcBodies(this.d.npcs)) {
-        if (b.r > 0.7 || b.role === "driver" || "fallT" in b || !near(b.x, b.z, NR2)) continue;
+        if (b.r > 0.7 || b.role === "driver" || "fallT" in b || !nearCam(cam, b.x, b.z, NR2)) continue;
         if (b.kind && b.kind !== "person" && b.kind !== "kid" && b.kind !== "patrol" && b.kind !== "bouncer") continue;
         if (Math.abs(b.y - this.world.heightAt(b.x, b.z)) > 0.4) continue;
         this.walk(b, b.x, b.z, 1.4, life * 0.6, true);
       }
       const CR2 = 120 * 120;
       for (const c of npcCars(this.d.npcs)) {
-        if (!near(c.x, c.z, CR2) || Math.abs(c.v) < 0.5) continue;
+        if (!nearCam(cam, c.x, c.z, CR2) || Math.abs(c.v) < 0.5) continue;
         const k: VehicleKind | "bus" | "plough" =
           c.type === 2
             ? "bus"
@@ -884,20 +885,20 @@ export class Tracks {
     this.upload();
   }
 
+  private flush(a: THREE.InstancedBufferAttribute, n: number): void {
+    a.clearUpdateRanges();
+    if (this.wrapped) a.addUpdateRange(0, this.cap * n);
+    else a.addUpdateRange(this.lo * n, (this.hi - this.lo + 1) * n);
+    a.needsUpdate = true;
+  }
+
   private upload(): void {
     this.geo.instanceCount = this.filled;
     if (this.hi < 0) return;
-    for (const [a, n] of [
-      [this.aA, 4],
-      [this.aB, 4],
-      [this.aC, 4],
-      [this.aD, 2],
-    ] as const) {
-      a.clearUpdateRanges();
-      if (this.wrapped) a.addUpdateRange(0, this.cap * n);
-      else a.addUpdateRange(this.lo * n, (this.hi - this.lo + 1) * n);
-      a.needsUpdate = true;
-    }
+    this.flush(this.aA, 4);
+    this.flush(this.aB, 4);
+    this.flush(this.aC, 4);
+    this.flush(this.aD, 2);
     this.lo = Infinity;
     this.hi = -1;
     this.wrapped = false;

@@ -62,5 +62,11 @@ let burst = 0;
 for (let i = 1; i <= 6; i++) if (s.due(t + i * (1000 / 120), 60)) burst++;
 ok(burst === 3, `after a stall it keeps the rate (${burst} draws in 6 frames at 120 Hz)`);
 
+const c = new M.FrameCap();
+let drawn = 0;
+for (let i = 0; i < 600; i++) if (c.coveredDue(1000 + i * (1000 / 60))) drawn++;
+ok(drawn === 20, `behind the map the world draws twice a second (${drawn} draws in 10 s)`);
+ok(c.coveredDue(500) === true, "a clock that jumps back draws again");
+
 console.log(bad ? `${bad} FAILED` : "all passed");
 process.exit(bad ? 1 : 0);

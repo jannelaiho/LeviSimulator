@@ -124,11 +124,19 @@ export function stepFlight(f: Flight, stick: Stick, p: Probes, dt: number, engin
     f.vy = Math.min(f.vy, 0);
   }
   if (p.blocked(f.x, ny, f.z)) {
+    const nx = f.x;
+    const nz = f.z;
     f.x = ox;
     f.z = oz;
-    f.vx = f.vz = 0;
+    if (nx !== ox && !p.blocked(nx, ny, oz)) {
+      f.x = nx;
+      f.vz = 0;
+    } else if (nz !== oz && !p.blocked(ox, ny, nz)) {
+      f.z = nz;
+      f.vx = 0;
+    } else f.vx = f.vz = 0;
     // sinking onto a roof or the treetops stops it there, rather than settling it inside them
-    if (!p.blocked(ox, ny, oz)) f.y = Math.max(ny, p.heightAt(ox, oz));
+    if (!p.blocked(f.x, ny, f.z)) f.y = Math.max(ny, p.heightAt(f.x, f.z));
     // a climb always goes up, so one set down inside something can still leave it
     else if (f.vy > 0) f.y = ny;
     else f.vy = 0;

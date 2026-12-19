@@ -81,6 +81,16 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
 }
 
 {
+  const f = m.newFlight(0, 100, 0, 0.5);
+  f.rpm = 1;
+  f.landed = false;
+  f.y = 110;
+  const wall = (x, y, z) => z < -30 && y < 140;
+  fly(f, { fwd: 1, turn: 0, lift: 0 }, flat(100, wall), 10);
+  check(f.z >= -31 && f.x < -30, `it slides along a wall instead of stopping dead (${f.x.toFixed(0)}, ${f.z.toFixed(0)})`);
+}
+
+{
   const roof = (x, y) => Math.abs(x) < 50 && y < 120;
   const f = m.newFlight(0, 100, 0, 0);
   f.rpm = 1;

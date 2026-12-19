@@ -1,4 +1,3 @@
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { beamTexture } from "../render/beamTexture";
 import * as THREE from "three";
 import { hiDetail, quality } from "../render/quality";
@@ -278,16 +277,11 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
     else syncWheels(m);
   }
   const plate = plateMaterial(fakePlate(modelSeed++));
-  if (shape.plates.length) {
-    const quads = shape.plates.map((p) =>
-      plateGeo
-        .clone()
-        .rotateY(p.face < 0 ? Math.PI : 0)
-        .translate(p.x, p.y, p.z),
-    );
-    const merged = quads.length > 1 ? mergeGeometries(quads, false) : quads[0];
-    if (quads.length > 1) for (const q of quads) q.dispose();
-    g.add(new THREE.Mesh(merged ?? quads[0], plate));
+  for (const p of shape.plates) {
+    const pm = new THREE.Mesh(plateGeo, plate);
+    pm.position.set(p.x, p.y, p.z);
+    if (p.face < 0) pm.rotation.y = Math.PI;
+    g.add(pm);
   }
   for (const l of shape.labels) {
     const lm = new THREE.Mesh(new THREE.PlaneGeometry(l.w, l.h), labelMat(l.text, l.bg, l.fg));
@@ -434,14 +428,15 @@ export function syncWheels(m: VehicleModel): void {
   }
   if (!changed) return;
   for (const set of m.wheelSets) {
-    set.wheels.forEach((wi, k) => {
+    for (let k = 0; k < set.wheels.length; k++) {
+      const wi = set.wheels[k];
       const pivot = m.wheels[wi];
       pivot.updateMatrix();
       WM.copy(pivot.matrix).multiply(WR.makeRotationX(m.wheelSpins[wi].rotation.x));
       if (m.wheelFlip[wi]) WM.multiply(WR.makeRotationY(Math.PI));
       set.tyres.setMatrixAt(k, WM);
       set.rims.setMatrixAt(k, WM.multiply(set.rimLocal[k]));
-    });
+    }
     set.tyres.instanceMatrix.needsUpdate = true;
     set.rims.instanceMatrix.needsUpdate = true;
   }

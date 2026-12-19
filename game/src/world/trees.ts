@@ -9,6 +9,7 @@ import { rng } from "./util";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hiDetail, quality } from "../render/quality";
 import { ParkingGroup } from "../render/parking";
+import { ViewGate } from "../render/viewGate";
 import { TOUCH } from "../ui/device";
 import { SPRUCE_HD, SPRUCE_LOW, SPRUCE_LOW_FAR, SPRUCE_MID, spruceCrown, type SpruceShape, type SprucePalette } from "./spruce";
 
@@ -539,6 +540,7 @@ export const forestRegistry: { current: Forest | null } = { current: null };
 export class Forest {
   villageTrees = 0;
   readonly group = new ParkingGroup();
+  private readonly gate = new ViewGate();
   private trunks: Float32Array[] = [];
   private tdim = 0;
   private thalf = 0;
@@ -1066,6 +1068,7 @@ gl_Position = projectionMatrix * mvPosition;`,
     const px = camera.position.x,
       pz = camera.position.z;
     const { hi: lodHi, expand: lodExpand } = lodRange();
+    if (!this.gate.stale(camera, maxDist, lodHi + lodExpand * 1e4)) return;
     viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const b of this.big) {
       const d = boxDist(px, pz, b.x0, b.z0, BIG);

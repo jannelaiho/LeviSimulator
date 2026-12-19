@@ -138,12 +138,13 @@ export class FrameLoop {
     this.updateWorld(dt, paused, live, scaled, p);
     this.render(dt, bg);
     if (!bg) this.updateHud(dt, p);
-    if (workStart > 0) this.sampleQuiet(workStart, run.playing && !paused && run.timeScale <= 1 && !jumpBlocked(g) && document.hasFocus());
+    if (workStart > 0) this.sampleQuiet(workStart, run.playing, run.playing && !paused && run.timeScale <= 1 && !jumpBlocked(g) && document.hasFocus());
   };
 
   private quietLast = 0;
 
-  private sampleQuiet(workStart: number, active: boolean): void {
+  private sampleQuiet(workStart: number, playing: boolean, active: boolean): void {
+    if (!playing) adaptiveQuiet.reset();
     const end = performance.now();
     const elapsed = end - this.quietLast;
     this.quietLast = end;

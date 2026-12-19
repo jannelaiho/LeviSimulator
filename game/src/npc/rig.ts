@@ -1815,7 +1815,11 @@ export class CharacterBatch {
   }
 
   countOf(part: number): number {
-    return this.counts[SLOT[part]];
+    const slot = SLOT[part];
+    const w = this.col2[slot].array;
+    let n = 0;
+    for (let i = 0; i < this.counts[slot]; i++) if (w[i * 4 + 3] === SUB[part]) n++;
+    return n;
   }
 
   resume(): boolean {

@@ -65,9 +65,7 @@ far.begin();
 far.add(0, 0, 0, 0, pose, look, 1);
 far.add(0, 0, 0, 0, pose, look, 2);
 far.end();
-const shared = far.group.children.find(
-  (c) => c.visible && c.count === 5,
-);
+const shared = far.group.children.find((c) => c.visible && c.count === 5);
 ok(
   shared && shared.count === 5 && [0, 1, 2, 3, 4].map((i) => shared.geometry.getAttribute("instanceColor2").array[i * 4 + 3]).join() === "0,1,2,2,3",
   "far figures share one mesh and each instance selects its own part",

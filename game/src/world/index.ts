@@ -357,7 +357,7 @@ interface UpdateParts extends TimeOfDayParts {
 function updateWorld(p: UpdateParts, dt: number, camera: THREE.Camera, liftClock: number | null): void {
   deferredMeshes.look(camera);
   p.sky.update(dt, camera);
-  p.lifts.update(dt, liftClock, camera);
+  p.lifts.update(dt, liftClock);
   p.pool.update(dt, camera);
   p.forest.update(camera, p.sky.fog.far + 300);
   p.town.update(camera);

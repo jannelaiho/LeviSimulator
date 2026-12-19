@@ -341,6 +341,7 @@ export function mountJoin(o: JoinOpts) {
     avatar: o.avatar,
     net: o.net as { joinBits?: () => number } | null,
     local: () => bus.riding ?? ev.local(),
+    pinLight: (l) => o.world.pinLight?.(l),
   });
   const api = {
     bus,

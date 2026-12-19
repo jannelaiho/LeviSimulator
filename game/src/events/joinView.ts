@@ -6,6 +6,7 @@ import { crashPose } from "../npc/anim";
 import { benchPose } from "../player/sit";
 import { remoteSled } from "../net/remotes";
 import { quality } from "../render/quality";
+import type { LightSource } from "../world/lights";
 import { joinFromWire, joinToWire, JK } from "../bus/wire";
 
 export interface JoinLocal {
@@ -26,6 +27,7 @@ export interface JoinViewOpts {
   avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null; root: THREE.Object3D };
   net: { joinBits?: () => number } | null;
   local: () => JoinLocal | null;
+  pinLight: (light: LightSource | null) => void;
 }
 
 const SEAT_H = 0.45;
@@ -95,7 +97,8 @@ export class JoinView {
   private group = new THREE.Group();
   private flames: THREE.Sprite[] = [];
   private sticks: THREE.Mesh[] = [];
-  private light: THREE.PointLight | null = null;
+  private pinned = false;
+  private torchLight: LightSource = { x: 0, y: 0, z: 0, color: new THREE.Color(0xff9a40), intensity: 0, distance: 14 };
   private time = 0;
   readonly stats = { remoteJoin: 0, drawn: 0 };
 
@@ -234,14 +237,16 @@ export class JoinView {
     for (let i = ns; i < this.sticks.length; i++) this.sticks[i].visible = false;
     this.stats.drawn = ns;
     if (lit && quality.tier === "high") {
-      if (!this.light) {
-        this.light = new THREE.PointLight(0xff9a40, 0, 14, 2);
-        this.group.add(this.light);
-      }
-      this.light.visible = true;
-      this.light.position.set(lx, ly + 0.5, lz);
-      this.light.intensity = 6 * (0.85 + 0.15 * Math.sin(this.time * 17));
-    } else if (this.light) this.light.visible = false;
+      this.torchLight.x = lx;
+      this.torchLight.y = ly + 0.5;
+      this.torchLight.z = lz;
+      this.torchLight.intensity = 6 * (0.85 + 0.15 * Math.sin(this.time * 17));
+      this.o.pinLight(this.torchLight);
+      this.pinned = true;
+    } else if (this.pinned) {
+      this.o.pinLight(null);
+      this.pinned = false;
+    }
   }
 }
 

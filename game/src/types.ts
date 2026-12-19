@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { LightSource } from "./world/lights";
 
 export interface WorldMeta {
   size: number; // metres, square (currently 5400)
@@ -116,6 +117,7 @@ export interface World {
   liftPath(lift: LiftData): THREE.Vector3[];
   setLiftClock(sec: number | null): void;
   stallLift(id: string | null): void;
+  pinLight?(light: LightSource | null): void;
   setTimeOfDay(hours: number): void;
   update(dt: number, camera: THREE.Camera): void;
   updateIndoors(dt: number): void;

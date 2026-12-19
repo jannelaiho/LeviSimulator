@@ -16,7 +16,7 @@ import { F } from "../net/protocol";
 import { remoteCarLook } from "../net/remotes";
 import { propsRegistry } from "../world/props";
 import type { DriveSystem } from ".";
-import { Runner, type VehicleModel } from "./models";
+import { Runner, syncWheels, type VehicleModel } from "./models";
 import { crashNpcCar, npcCars, type NpcCar } from "./npcBridge";
 import { ParkedSync } from "./parkedSync";
 
@@ -1091,11 +1091,10 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
     V.set(0, lk.H / 2, 0).applyEuler(m.body.rotation);
     m.body.position.set(-V.x, h - V.y, -V.z);
     if (m.beam) m.beam.visible = false;
-    if (flip && (flip.rest || v.air))
-      for (const wh of m.wheels) {
-        const spin = wh.getObjectByName("spin");
-        if (spin) spin.rotation.x -= dt * (flip.rest ? 0.6 : 8);
-      }
+    if (flip && (flip.rest || v.air)) {
+      for (const spin of m.wheelSpins) spin.rotation.x -= dt * (flip.rest ? 0.6 : 8);
+      syncWheels(m);
+    }
   } else if (m.body.rotation.x !== 0 || m.body.rotation.z !== 0 || m.body.position.y !== 0) {
     m.body.rotation.set(0, 0, 0);
     m.body.position.set(0, 0, 0);

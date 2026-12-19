@@ -2211,6 +2211,7 @@ export const VMAT = {
     opacity: 0.62,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
   }),
   snow: new THREE.MeshLambertMaterial({ color: 0xf2f6fc }),
 };

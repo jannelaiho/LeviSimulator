@@ -194,6 +194,7 @@ export class VenueWindows {
       opacity: 0.3,
       depthWrite: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
     });
     venueSwitch(this.glassMat, this.act, "vw-glass");
     const meshes = [new THREE.Mesh(room.geometry(), this.roomMat), new THREE.Mesh(frame.geometry(), frameMat), new THREE.Mesh(glass.geometry(), this.glassMat)];

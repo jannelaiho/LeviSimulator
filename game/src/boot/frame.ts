@@ -141,7 +141,6 @@ export class FrameLoop {
     }
     if (this.hiddenDt > 0 && map.isOpen) {
       dt = Math.min(dt + this.hiddenDt, COVERED_MS / 1000 + 0.1);
-      this.clock += dt - fi.dt;
       fi.dt = dt;
     }
     this.hiddenDt = 0;

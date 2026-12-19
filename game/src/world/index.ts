@@ -613,6 +613,9 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     update(dt, camera) {
       updateWorld(parts, dt, camera, liftClock);
     },
+    updateIndoors(dt) {
+      parts.lifts.advance(dt, liftClock);
+    },
   };
 }
 

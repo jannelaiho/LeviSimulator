@@ -1047,7 +1047,7 @@ export class NpcShare {
           this.coast(c, now);
         }
       }
-      c.r.update(c.r.renderTime(now, dt), dt, this.time, this.d.world, this.sight.cam, this.batch, hidden);
+      c.r.update(c.r.renderTime(now, dt), dt, this.time, this.d.world, this.sight.cam, this.batch, hidden, this.sight.frustum);
       if (c.victim && c.r.visible && !hidden && victims < VICTIM_CAP && this.drawVictim(c.r, c.victim)) victims++;
     }
     this.batch.end();

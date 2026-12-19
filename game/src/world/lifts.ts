@@ -876,8 +876,12 @@ export class Lifts {
     this.stallTime = this.time;
   }
 
-  update(dt: number, sharedSec: number | null = null): void {
+  advance(dt: number, sharedSec: number | null = null): void {
     this.time = sharedSec ?? this.time + dt;
+  }
+
+  update(dt: number, sharedSec: number | null = null): void {
+    this.advance(dt, sharedSec);
     for (const rt of this.lifts) {
       if (!rt.carrierCount || !rt.spec.carrier) continue;
       const im = this.carriers.get(rt.spec.carrier)!;

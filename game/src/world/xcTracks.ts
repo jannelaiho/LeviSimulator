@@ -700,7 +700,10 @@ float aa(float d, float w) { float f = max(fwidth(d), 1e-4); return 1.0 - smooth
     const p = camera.position;
     for (const c of this.chunks) {
       const bs = c.mesh.geometry.boundingSphere!;
-      c.mesh.visible = Math.hypot(bs.center.x - p.x, bs.center.z - p.z) - bs.radius < this.range;
+      const dx = bs.center.x - p.x,
+        dz = bs.center.z - p.z;
+      const reach = this.range + bs.radius;
+      c.mesh.visible = dx * dx + dz * dz < reach * reach;
     }
     this.t += dt;
     if (this.fire) {

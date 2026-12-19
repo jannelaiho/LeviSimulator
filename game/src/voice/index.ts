@@ -28,7 +28,6 @@ import {
 } from "./proto";
 import { mountVoiceUi, type VoiceUi } from "./ui";
 import { voiceApi } from "./flag";
-import { SCREEN_SHARE_ENABLED } from "../flags";
 import { ScreenShare, type ShareLink } from "./screen";
 import { CallManager, type PhoneLike } from "./calls";
 import type { CallVideo } from "./video";
@@ -216,7 +215,7 @@ export class VoiceSystem {
   }
 
   private caps(): number {
-    return VOICE_CAP_SCREEN | (SCREEN_SHARE_ENABLED ? VOICE_CAP_SHARE : 0);
+    return VOICE_CAP_SCREEN | VOICE_CAP_SHARE;
   }
 
   available(): boolean {

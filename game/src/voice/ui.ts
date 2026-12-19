@@ -1,6 +1,5 @@
 import type { VoiceSystem } from "./index";
 import type { VoiceMode } from "./indexTypes";
-import { SCREEN_SHARE_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
 import { mountZoom, ZOOM_CSS } from "./zoom";
 import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
@@ -72,7 +71,7 @@ function mountChip(v: VoiceSystem): { chip: HTMLDivElement; chipText: HTMLElemen
 const shareBadgeState = (v: VoiceSystem): "" | "stop" | "start" => {
   const sh = v.share;
   if (sh.sharing) return "stop";
-  return v.inMeet && !sh.viewing && SCREEN_SHARE_ENABLED && sh.supported ? "start" : "";
+  return v.inMeet && !sh.viewing && sh.supported ? "start" : "";
 };
 
 function mountShareBadge(v: VoiceSystem, hint: VoiceUi["hint"]): HTMLDivElement {
@@ -131,7 +130,7 @@ function settingsHtml(v: VoiceSystem, devs: MediaDeviceInfo[], on: boolean): str
 
 function shareHtml(v: VoiceSystem): string {
   const sh = v.share;
-  if (!(v.inMeet && (sh.viewing || (SCREEN_SHARE_ENABLED && sh.supported)))) return "";
+  if (!(v.inMeet && (sh.viewing || sh.supported))) return "";
   const n = sh.viewers;
   if (sh.sharing)
     return `<div class="vc-row"><span>${n ? `You are sharing your screen with ${n} ${n === 1 ? "person" : "people"} here` : "You are sharing your screen. Nobody here can see it yet."}</span><button data-vc-share="stop">Stop sharing</button></div>`;

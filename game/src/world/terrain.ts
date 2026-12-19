@@ -1,6 +1,5 @@
 import { FLOOD_TINT_GLSL } from "./lights";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
-import { VILLAGE_WINTER_ENABLED } from "../flags";
 import { wxBareU, wxPowderU } from "../weather/state";
 import * as THREE from "three";
 import type { WorldMeta } from "../types";
@@ -168,9 +167,6 @@ if (uHiDetail > 0.5 && dist < 320.0) {
   surfN.xz *= 1.0 - sh * 0.7;
   // trodden snow: yards, footpath fringes and the village square
   float sqd = uHiSquare.z > 0.0 ? length(wp - uHiSquare.xy) / uHiSquare.z : 9.0;
-  ${
-    VILLAGE_WINTER_ENABLED
-      ? `
   // The spruce blocks skylight even when the sun is below the horizon.
   float trunk = sqd * uHiSquare.z;
   float shelter = 1.0 - smoothstep(0.1, 3.2 + n3 * 0.6, trunk);
@@ -180,8 +176,6 @@ if (uHiDetail > 0.5 && dist < 320.0) {
     float drift = (1.0 - smoothstep(0.8, 1.4, sqd)) * nearF * off;
     col *= 1.0 + (wind - 0.5) * 0.18 * drift;
     surfN.z += (wind - 0.5) * drift * 0.3;
-  }`
-      : ""
   }
   float plaza = (1.0 - smoothstep(0.6, 1.0, sqd + (n1 - 0.5) * 0.35)) * off * (0.75 + 0.25 * n3);
   float trod = clamp(max(max(yt, pm), plaza) * hk * (1.0 - sh), 0.0, 1.0);

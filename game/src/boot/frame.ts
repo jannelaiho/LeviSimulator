@@ -9,6 +9,7 @@ import { closeAudioSettings } from "../ui/audioSettings";
 import { markerCtx } from "../ui/markers";
 import { adaptiveQuiet } from "../render/adaptiveQuiet";
 import { frameCap } from "../render/frameCap";
+import { runFrameTasks } from "../render/frameTasks";
 import { weatherFrame } from "../render/weather";
 import { updateFlagSims } from "../render/flagSim";
 import { capFog, distanceCull, restoreCull } from "../render/budget";
@@ -93,6 +94,7 @@ export class FrameLoop {
       this.frameStart = now / 1000;
       requestAnimationFrame(this.frame);
       if (document.hidden) return;
+      runFrameTasks(now);
       if (!frameCap.due(now, frameCap.limit(jumpBlocked(g) || !document.hasFocus()))) return;
       workStart = performance.now();
       if (run.timeScale > 1 && !run.introPlaying) {

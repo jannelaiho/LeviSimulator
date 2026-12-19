@@ -40,6 +40,34 @@ function selfTimes(profile, frames, top) {
   };
 }
 
+function allocators(head, seconds, frames, top) {
+  const self = new Map();
+  let total = 0;
+  const name = (f) => `${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.lineNumber + 1}`;
+  const walk = (n, chain) => {
+    const f = n.callFrame;
+    if (n.selfSize > 0) {
+      const caller = f.url && !/three/.test(f.url) ? null : chain.findLast((c) => c.url && !/three/.test(c.url));
+      const key = f.url ? name(f) + (caller ? ` <- ${name(caller)}` : "") : `${name(f)} <- ${chain.length ? name(chain[chain.length - 1]) : "?"}`;
+      self.set(key, (self.get(key) ?? 0) + n.selfSize);
+      total += n.selfSize;
+    }
+    chain.push(f);
+    for (const c of n.children) walk(c, chain);
+    chain.pop();
+  };
+  walk(head, []);
+  const mb = (v) => +(v / 1048576 / seconds).toFixed(2);
+  return {
+    allocMBPerSec: mb(total),
+    allocKBPerFrame: +(total / 1024 / Math.max(1, frames)).toFixed(1),
+    topAlloc: [...self]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, top)
+      .map(([fn, bytes]) => ({ fn, mbPerSec: mb(bytes) })),
+  };
+}
+
 const args = process.argv.slice(2);
 const pos = [];
 const opt = {
@@ -53,6 +81,7 @@ const opt = {
   shot: "",
   perf: 0,
   profile: 0,
+  heap: false,
   top: 20,
   ski: false,
   settle: 30,
@@ -105,7 +134,7 @@ if (!base || !outDir) {
   console.error("usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--yaw r] [--dist m] [--pitch r]");
   console.error(
     "       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--front] [--gfx low|medium|high]",
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name] [--perf seconds] [--profile seconds [--ski] [--top n]] [--settle frames] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name] [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--roots]",
   );
   process.exit(2);
 }
@@ -194,6 +223,13 @@ async function profileFrames(page, ctx, stop, target) {
   await cdp.send("Profiler.enable");
   await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
   await cdp.send("Profiler.start");
+  if (opt.heap) {
+    await cdp.send("HeapProfiler.startSampling", {
+      samplingInterval: 2048,
+      includeObjectsCollectedByMajorGC: true,
+      includeObjectsCollectedByMinorGC: true,
+    });
+  }
   const t0 = Date.now();
   const from = { x: target.x, z: target.z };
   await page.evaluate(() => {
@@ -223,8 +259,10 @@ async function profileFrames(page, ctx, stop, target) {
     seen.push(await sample());
   }
   const { profile } = await cdp.send("Profiler.stop");
+  const heapProfile = opt.heap ? (await cdp.send("HeapProfiler.stopSampling")).profile : null;
   const last = seen[seen.length - 1];
   const framesDrawn = last.frames;
+  const heap = opt.heap ? allocators(heapProfile.head, (Date.now() - t0) / 1000, Math.max(1, framesDrawn), Number(opt.top)) : {};
   if (opt.ski) await page.keyboard.up("KeyW");
   await page.evaluate(() => {
     window.__profileCounting = false;
@@ -239,6 +277,7 @@ async function profileFrames(page, ctx, stop, target) {
     triangles: q(seen.map((x) => x.tris)),
     ...(opt.ski ? { medianSpeed: +q(seen.map((x) => x.speed)).toFixed(1) } : {}),
     ...selfTimes(profile, Math.max(1, framesDrawn), Number(opt.top)),
+    ...heap,
   };
 }
 

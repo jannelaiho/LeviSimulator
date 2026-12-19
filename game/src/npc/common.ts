@@ -156,3 +156,20 @@ export function isApres(hour: number): boolean {
   const h = ((hour % 24) + 24) % 24;
   return h >= 15 && h < 18.5;
 }
+
+export const STEP_NEAR = 60;
+export const STEP_FAR_AT = 130;
+const STEP_MID_DT = 1 / 20;
+
+/** Real seconds the body's own update should advance this frame: dt up close, the time banked since its last turn at 20 Hz in the middle distance and at farDt beyond, 0 to skip it. */
+export function tierDt(b: { stepAcc: number }, dist: number, dt: number, farDt: number): number {
+  if (dist < STEP_NEAR) {
+    b.stepAcc = 0;
+    return dt;
+  }
+  b.stepAcc += dt;
+  if (b.stepAcc < (dist < STEP_FAR_AT ? STEP_MID_DT : farDt)) return 0;
+  const out = b.stepAcc;
+  b.stepAcc = 0;
+  return out;
+}

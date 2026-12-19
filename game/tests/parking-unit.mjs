@@ -4,6 +4,7 @@ const out = await build({
   stdin: {
     contents: `
       export { ParkingGroup, setShown } from "./src/render/parking.ts";
+      export { ViewGate } from "./src/render/viewGate.ts";
       export { WorldQueries } from "./src/world/queries.ts";
       export * as THREE from "three";
     `,
@@ -16,7 +17,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { ParkingGroup, setShown, WorldQueries, THREE } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { ParkingGroup, setShown, ViewGate, WorldQueries, THREE } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -96,6 +99,25 @@ for (let i = 0; i < N; i++) {
   if (p.x === r.x && p.z === r.z) same++;
 }
 ok(hit > N / 10 && same === N, `small-cell collision matches the big cells (${same}/${N} same, ${hit} pushed)`);
+
+{
+  const gate = new ViewGate();
+  const cam = new THREE.PerspectiveCamera();
+  const look = () => {
+    cam.updateMatrixWorld(true);
+    return gate.stale(cam, 1000);
+  };
+  ok(look(), "view gate: first call is stale");
+  ok(!look(), "view gate: unchanged camera is not stale");
+  cam.position.x = 0.5;
+  ok(!look(), "view gate: half a metre is not stale");
+  cam.position.x = 3;
+  ok(look(), "view gate: a few metres is stale");
+  cam.rotation.y = 0.05;
+  ok(look(), "view gate: a turn is stale");
+  ok(!look(), "view gate: settled again");
+  ok(gate.stale(cam, 1100) && !gate.stale(cam, 1103) && gate.stale(cam, 1103, 1), "view gate: far and key changes");
+}
 
 if (failed) {
   console.log(`${failed} failed`);

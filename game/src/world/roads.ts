@@ -212,8 +212,11 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     this.pathBufs.clear();
   }
 
-  update(camera: THREE.Camera, dt: number): void {
+  tick(dt: number): void {
     updateStreets(dt);
+  }
+
+  update(camera: THREE.Camera): void {
     const p = camera.position;
     for (const c of this.chunks) {
       const bs = c.mesh.geometry.boundingSphere!;

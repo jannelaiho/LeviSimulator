@@ -1,3 +1,5 @@
+import { adaptiveQuiet, quietFps } from "./adaptiveQuiet";
+
 export const FPS_CHOICES = [30, 60, 0] as const;
 export type FpsChoice = (typeof FPS_CHOICES)[number];
 export const DEFAULT_FPS: FpsChoice = 60;
@@ -26,12 +28,14 @@ export class FrameCap {
 
   set(fps: FpsChoice): void {
     this.fps = fps;
+    adaptiveQuiet.reset();
     localStorage.setItem(KEY, String(fps));
   }
 
   limit(quiet: boolean): number {
-    if (!quiet) return this.fps;
-    return this.fps === 0 ? QUIET_FPS : Math.min(this.fps, QUIET_FPS);
+    const fps = quietFps(this.fps, adaptiveQuiet.step);
+    if (!quiet) return fps;
+    return fps === 0 ? QUIET_FPS : Math.min(fps, QUIET_FPS);
   }
 
   due(now: number, limit: number): boolean {

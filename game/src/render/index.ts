@@ -111,7 +111,12 @@ export class Graphics {
       this.spec = quality.spec;
       this.applyTier();
     });
-    quality.onScale(() => this.applyTier());
+    let appliedDpr = quality.dpr;
+    quality.onScale(() => {
+      if (quality.dpr === appliedDpr) return;
+      appliedDpr = quality.dpr;
+      this.applyTier();
+    });
     stylePrefs.listeners.push(() => this.applyStyle());
     addEventListener("resize", () => this.resize());
     if (location.search.includes("debug")) Object.assign(window, { __gfx: this });

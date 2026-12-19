@@ -111,6 +111,12 @@ export class Graphics {
       this.spec = quality.spec;
       this.applyTier();
     });
+    let appliedDpr = quality.dpr;
+    quality.onScale(() => {
+      if (quality.dpr === appliedDpr) return;
+      appliedDpr = quality.dpr;
+      this.applyTier();
+    });
     stylePrefs.listeners.push(() => this.applyStyle());
     addEventListener("resize", () => this.resize());
     if (location.search.includes("debug")) Object.assign(window, { __gfx: this });
@@ -119,7 +125,7 @@ export class Graphics {
   private applyTier(): void {
     const s = this.spec;
     const r = this.renderer;
-    r.setPixelRatio(Math.min(devicePixelRatio, s.dpr));
+    r.setPixelRatio(Math.min(devicePixelRatio, quality.dpr));
     yardRange.scale = s.yardRange;
     r.setSize(innerWidth, innerHeight);
     if (s.post && !this.composer) {

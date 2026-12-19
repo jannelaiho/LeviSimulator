@@ -536,6 +536,7 @@ export class Pedestrians {
         active = this.activeCount;
         continue;
       }
+      if (p.leader) continue;
       const sdt = this.stepDt(p, dPl, !!special, dt);
       if (sdt > 0) this.stepWalker(c, p, dPl, !!special, sdt, hour);
     }

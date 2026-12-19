@@ -9,21 +9,17 @@ interface RenderItem {
   id: number;
 }
 
-interface Tagged {
-  programId?: number;
-  programVersion?: number;
+interface MaterialProperties {
+  currentProgram?: { id: number };
 }
+
+type Tagged = Material & { properties?: MaterialProperties };
 
 export function installOpaqueSort(renderer: WebGLRenderer): void {
   const programOf = (m: Material): number => {
-    const t = m as Material & Tagged;
-    if (t.programId !== undefined && t.programVersion === m.version) return t.programId;
-    const props = renderer.properties.get(m) as { currentProgram?: { id: number } };
-    const program = props.currentProgram;
-    if (!program) return -1;
-    t.programId = program.id;
-    t.programVersion = m.version;
-    return program.id;
+    const t = m as Tagged;
+    t.properties ??= renderer.properties.get(m) as MaterialProperties;
+    return t.properties.currentProgram?.id ?? -1;
   };
   renderer.setOpaqueSort((a: RenderItem, b: RenderItem) => {
     if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;

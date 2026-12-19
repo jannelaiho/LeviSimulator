@@ -1,3 +1,4 @@
+import { hideVenueSign } from "./venueSigns";
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -924,8 +925,7 @@ export class TuikkuSite {
       },
     };
 
-    const generic = town.getObjectByName("sign:" + P.venue.id);
-    if (generic) generic.visible = false;
+    hideVenueSign(town, P.venue.id);
   }
 
   get seatsClear(): number[] {

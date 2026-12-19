@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { VenueData } from "../types";
 
 const GUTTER = 8;
-const ATLAS_W = 1024;
+const ATLAS_W = 2048;
 
 export interface VenueSignPlacement {
   venue: VenueData;
@@ -41,7 +41,9 @@ export function venueSignMesh(items: VenueSignPlacement[], drawBoard: (v: VenueD
   const pos: number[] = [],
     uv: number[] = [],
     idx: number[] = [];
+  const ranges: Record<string, number> = {};
   items.forEach((it, i) => {
+    ranges[it.venue.id] = idx.length;
     const b = boards[i];
     const s = slot[i];
     g.drawImage(b, s.x, s.y);
@@ -79,5 +81,15 @@ export function venueSignMesh(items: VenueSignPlacement[], drawBoard: (v: VenueD
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide, toneMapped: false, fog: true }));
   mesh.name = "venue-signs";
   mesh.matrixAutoUpdate = false;
+  mesh.userData.signRanges = ranges;
   return mesh;
+}
+
+export function hideVenueSign(root: THREE.Object3D, venueId: string): void {
+  const mesh = root.getObjectByName("venue-signs") as THREE.Mesh | undefined;
+  const at = mesh?.userData.signRanges?.[venueId];
+  if (!mesh || at === undefined) return;
+  const index = mesh.geometry.index!;
+  for (let k = 0; k < 12; k++) index.setX(at + k, 0);
+  index.needsUpdate = true;
 }

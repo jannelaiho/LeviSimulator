@@ -66,7 +66,8 @@ const PAD_DECK = 0.075;
 const BOOTH_HALF_M = 1.25;
 
 const CHUNK = 300;
-const NEAR_CHUNK = 75;
+const NEAR_CHUNK = 100;
+const SMALL_CHUNK = 150;
 const NEAR_RANGE = 520;
 const FAR_RANGE = 1400;
 const BANK_RANGE = 850;
@@ -859,7 +860,7 @@ export class Props {
     this.far = new Chunked(CHUNK, half, false, false, true);
     this.banks = new Chunked(CHUNK, half);
     this.glowB = new Chunked(CHUNK, half, false, false, true);
-    this.signB = new Chunked(NEAR_CHUNK, half, true, false, true);
+    this.signB = new Chunked(SMALL_CHUNK, half, true, false, true);
     this.flagB = new Chunked(CHUNK, half, true, true);
     this.yardB = BUDGET.on ? new Chunked(YARD_CHUNK, half, false, false, true) : null;
     this.yardSignB = this.yardB ? new Chunked(YARD_CHUNK, half, true, false, true) : null;
@@ -867,8 +868,8 @@ export class Props {
     this.yardBulbs = this.yardB ? new Map() : null;
     this.flameB = new Chunked(CHUNK, half, false, true);
     this.atlas = buildSignAtlas(realSignLabels(f, VILLAGE));
-    this.mapB = new Chunked(NEAR_CHUNK, half, true, false, true);
-    this.pinB = new Chunked(NEAR_CHUNK, half, true, false, true);
+    this.mapB = new Chunked(SMALL_CHUNK, half, true, false, true);
+    this.pinB = new Chunked(SMALL_CHUNK, half, true, false, true);
     this.smView = slopeMapView(hf, f);
     this.sm = slopeMapTexture(LOW_END ? 0.5 : 1);
 
@@ -2774,7 +2775,7 @@ export class Props {
     const flameMat = this.makeFlameMaterial();
     this.flameMat = flameMat;
 
-    const chunks = new Map<number, PropChunk>();
+    const chunks = new Map<string, PropChunk>();
     const add = (set: Chunked, mat: THREE.Material, name: string, order = 0, range = FAR_RANGE, far?: readonly FarTier[]) => {
       for (const [k, b] of set.map) {
         if (b.empty) continue;
@@ -2784,7 +2785,7 @@ export class Props {
         mesh.matrixAutoUpdate = false;
         mesh.renderOrder = order;
         this.group.add(mesh);
-        const key = k * 4 + (range === NEAR_RANGE ? 1 : range === BANK_RANGE ? 2 : range === YARD_SHOW_LOW ? 3 : 0);
+        const key = `${set.size}:${k * 4 + (range === NEAR_RANGE ? 1 : range === BANK_RANGE ? 2 : range === YARD_SHOW_LOW ? 3 : 0)}`;
         let c = chunks.get(key);
         if (!c) {
           const [cx, cz] = set.centre(k);

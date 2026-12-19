@@ -15,6 +15,7 @@ import type { VenueData, VenueKind } from "../types";
 const MAX_CUT = 16;
 const CUT_RANGE = 150;
 const FIG_RANGE = 80;
+const WARM_FRAMES = 240;
 // net flag bits (src/net/protocol.ts F)
 const NF = { seated: 16, dance: 256, cup: 4096 };
 
@@ -143,6 +144,7 @@ export class VenueWindows {
   private act: { value: Float32Array };
   private cut = { value: new Float32Array(MAX_CUT * 12) };
   private cutN = { value: 0 };
+  private meshes: THREE.Mesh[] = [];
   private roomMat: THREE.MeshBasicMaterial;
   private glassMat: THREE.MeshBasicMaterial;
   private remotePoses = new Map<number, { pose: Pose; phase: number }>();
@@ -203,6 +205,7 @@ export class VenueWindows {
     meshes[2].name = "venue-glass";
     meshes[2].renderOrder = 2;
     for (const m of meshes) this.group.add(m);
+    this.meshes = meshes;
     this.group.add(this.batch.group);
     // people behind the glass are inside the building's walls: their shadows never show, skip the shadow pass
     this.batch.group.traverse((o) => (o.userData.noShadow = true));
@@ -436,6 +439,7 @@ void main() {
     this.batch.glow.value = 0.12 + 0.3 * n;
   }
 
+  private frames = 0;
   private lastT = 0;
   private cutX = Number.NaN;
   private cutZ = 0;
@@ -476,12 +480,15 @@ void main() {
       cut[o + 11] = 0;
     }
     this.cutN.value = near.length;
+    const show = near.length > 0 || this.frames < WARM_FRAMES;
+    for (const m of this.meshes) m.visible = show;
     this.stats.cut = near.length;
   }
 
   update(camera: THREE.Camera, hour: number, remotes: Iterable<RemoteLike> | null, layoutOf: (id: string) => InteriorLayout | null): void {
     const cp = camera.position;
     const near = this.nearBuf;
+    if (this.frames < WARM_FRAMES && ++this.frames === WARM_FRAMES) this.cutX = Number.NaN;
     if (Math.abs(cp.x - this.cutX) + Math.abs(cp.z - this.cutZ) > 1 || Math.abs(hour - this.cutHour) > 0.01) this.selectCut(cp.x, cp.z, hour);
 
     const b = this.batch;

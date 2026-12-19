@@ -166,7 +166,7 @@ export class CamSnow {
   constructor(parent: HTMLElement) {
     this.el = document.createElement("div");
     this.el.className = "sb-camsnow";
-    this.el.style.cssText = "position:absolute;inset:0;pointer-events:none;opacity:0;z-index:3;transition:none";
+    this.el.style.cssText = "position:absolute;inset:0;pointer-events:none;opacity:0;visibility:hidden;z-index:3;transition:none";
     parent.append(this.el);
   }
   hit(strength = 1): void {
@@ -189,6 +189,7 @@ export class CamSnow {
     this.life = 1.1 + strength * 0.5;
     this.t = 0;
     this.el.style.opacity = "0.9";
+    this.el.style.visibility = "visible";
     this.shown++;
   }
   update(dt: number): void {
@@ -198,6 +199,7 @@ export class CamSnow {
     if (k <= 0) {
       this.life = 0;
       this.el.style.opacity = "0";
+      this.el.style.visibility = "hidden";
       return;
     }
     this.el.style.opacity = (0.9 * Math.min(1, k * 1.6)).toFixed(3);

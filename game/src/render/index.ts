@@ -1,13 +1,13 @@
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import type { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { SlimBloomPass } from "./bloom";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { FOG_A } from "./atmosphere";
 import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style";
+import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
 import { TERRAIN_SHADE_P } from "./next/terrainShade";
@@ -25,6 +25,11 @@ const FinalShader = {
     uHi: { value: new THREE.Vector3(1.08, 1.0, 0.9) },
     uSat: { value: 1.1 },
     uLift: { value: new THREE.Vector3(0, 0, 0) },
+    tBloom1: { value: null as THREE.Texture | null },
+    tBloom2: { value: null as THREE.Texture | null },
+    tBloom3: { value: null as THREE.Texture | null },
+    uBloomW: { value: new THREE.Vector3(0, 0, 0) },
+    uBloomOn: { value: 0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -33,7 +38,9 @@ const FinalShader = {
     uniform sampler2D tDiffuse;
     uniform float uExposure, uNight, uAspect, uTime;
     uniform vec3 uLo, uHi, uLift;
-    uniform float uSat;
+    uniform float uSat, uBloomOn;
+    uniform sampler2D tBloom1, tBloom2, tBloom3;
+    uniform vec3 uBloomW;
     varying vec2 vUv;
     vec3 lsRRTFit(vec3 v) {
       vec3 a = v * (v + 0.0245786) - 0.000090537;
@@ -48,6 +55,7 @@ const FinalShader = {
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       if (any(isnan(c))) c = vec3(0.0);
+      if (uBloomOn > 0.5) c += uBloomW.x * texture2D(tBloom1, vUv).rgb + uBloomW.y * texture2D(tBloom2, vUv).rgb + uBloomW.z * texture2D(tBloom3, vUv).rgb;
       c = clamp(c, 0.0, 64.0);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       // split toning: shadow / highlight tints from the time-of-day palette (style: was a fixed day / night pair)
@@ -81,12 +89,13 @@ const INDOOR_KEY: GradeKey = [0, [0.95, 0.96, 1.06], [1.06, 1.0, 0.92], 1.08, [0
 const _q = new THREE.Quaternion(),
   _qi = new THREE.Quaternion(),
   _f = new THREE.Vector3(),
+  _c = new THREE.Vector3(),
   _Z = new THREE.Vector3(0, 0, 1);
 
 export class Graphics {
   composer: EffectComposer | null = null;
   private renderPass: RenderPass | null = null;
-  bloom: UnrealBloomPass | null = null;
+  bloom: SlimBloomPass | null = null;
   style: StylePass | null = null;
   readonly styleDebug = { prefs: stylePrefs, tiers: TIERS };
   private grade: GradeKey = [0, [...NIGHT_KEY[1]], [...NIGHT_KEY[2]], 1.1, [...NIGHT_KEY[4]]];
@@ -151,6 +160,9 @@ export class Graphics {
       hp.needsUpdate = true;
       this.composer.addPass(this.bloom);
       this.final = new ShaderPass(FinalShader);
+      this.final.uniforms.tBloom1.value = this.bloom.mip(0);
+      this.final.uniforms.tBloom2.value = this.bloom.mip(1);
+      this.final.uniforms.tBloom3.value = this.bloom.mip(2);
       this.composer.addPass(this.final);
     } else if (!s.post && this.composer) {
       this.composer.dispose();
@@ -237,7 +249,7 @@ export class Graphics {
     this.bloom?.setSize(Math.round(innerWidth * pr * 0.5), Math.round(innerHeight * pr * 0.5));
   }
 
-  private flagShadows(): void {
+  private flagShadows(focus: THREE.Vector3, cullFar: boolean): void {
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
@@ -254,7 +266,16 @@ export class Graphics {
       }
       const n = m.name;
       const big = m.geometry.boundingSphere ? m.geometry.boundingSphere.radius > 1500 : false;
+      const bs = m.geometry.boundingSphere;
+      let far = false;
+      if (cullFar && bs && !(m as THREE.InstancedMesh).isInstancedMesh) {
+        _c.copy(bs.center).applyMatrix4(m.matrixWorld);
+        const dx = _c.x - focus.x;
+        const dz = _c.z - focus.z;
+        far = dropsFromShadowPass(dx * dx + dz * dz, bs.radius * m.matrixWorld.getMaxScaleOnAxis(), m.castShadow);
+      }
       m.castShadow =
+        !far &&
         !m.userData.noShadow &&
         !mat.transparent &&
         !big &&
@@ -296,8 +317,8 @@ export class Graphics {
     if (!L || s.shadow <= 0) return;
     this.flagT -= dt;
     if (this.flagT <= 0) {
-      this.flagT = 2;
-      this.flagShadows();
+      this.flagT = SHADOW_FLAG_INTERVAL_S;
+      this.flagShadows(focus, s.shadowRange > 45);
     }
     if (!L.position.equals(this.lastSet)) this.sunDir.copy(L.position).normalize();
     const moved = this.lastFocus.distanceTo(focus);
@@ -369,6 +390,8 @@ export class Graphics {
           this.bloom.threshold -= 0.4 * (outdoor ? this.night : 1);
           this.bloom.strength *= 1.0;
         } else this.bloom.radius = 0.35;
+        u.uBloomOn.value = this.bloom.enabled ? 1 : 0;
+        this.bloom.weights(u.uBloomW.value as THREE.Vector3);
       }
       this.renderer.info.autoReset = false;
       this.renderer.info.reset();

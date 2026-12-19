@@ -8,7 +8,7 @@ import { audio } from "../audio";
 import { closeAudioSettings } from "../ui/audioSettings";
 import { markerCtx } from "../ui/markers";
 import { adaptiveQuiet } from "../render/adaptiveQuiet";
-import { frameCap } from "../render/frameCap";
+import { COVERED_MS, frameCap } from "../render/frameCap";
 import { runFrameTasks } from "../render/frameTasks";
 import { weatherFrame } from "../render/weather";
 import { updateFlagSims } from "../render/flagSim";
@@ -116,7 +116,7 @@ export class FrameLoop {
     const menuOpen = overlayOpen(g) || wheels.isOpen;
     if (menuOpen && !this.menuWasOpen) closeAudioSettings();
     this.menuWasOpen = menuOpen;
-    const dt = Math.min(0.1, (now - run.last) / 1000);
+    let dt = Math.min(0.1, (now - run.last) / 1000);
     run.last = now;
     this.clock += dt;
     const { state } = run;
@@ -136,6 +136,19 @@ export class FrameLoop {
     this.tickInfo.state = state;
 
     if (jumpBlocked(g)) controls.dropCharge();
+    const hidden = !bg && map.isOpen && !this.indoors && !frameCap.coveredDue(performance.now());
+    if (hidden) {
+      if (!scaled) g.net.update(dt, state, g.camera, this.clock);
+      audio.update(dt, state, g.camera, g.world, { playing: run.playing, paused, menu: g.choice.isOpen, map: true, help: help.isOpen, npcs: g.npcs });
+      this.hiddenDt += dt;
+      this.updateHud(dt, p);
+      return;
+    }
+    if (this.hiddenDt > 0 && map.isOpen) {
+      dt = Math.min(dt + this.hiddenDt, COVERED_MS / 1000 + 0.1);
+      fi.dt = dt;
+    }
+    this.hiddenDt = 0;
     if (!paused) this.simulate(dt, p);
     this.placePlayer(dt, paused, p);
     this.updatePlayerAndVehicles(dt, paused, p);
@@ -143,12 +156,14 @@ export class FrameLoop {
     this.updateWorld(dt, paused, live, scaled, p);
     this.render(dt, bg);
     if (!bg) this.updateHud(dt, p);
-    if (workStart > 0) this.sampleQuiet(workStart, run.playing && !paused && run.timeScale <= 1 && !jumpBlocked(g) && document.hasFocus());
+    if (workStart > 0) this.sampleQuiet(workStart, run.playing, run.playing && !paused && run.timeScale <= 1 && !jumpBlocked(g) && document.hasFocus());
   };
 
+  private hiddenDt = 0;
   private quietLast = 0;
 
-  private sampleQuiet(workStart: number, active: boolean): void {
+  private sampleQuiet(workStart: number, playing: boolean, active: boolean): void {
+    if (!playing) adaptiveQuiet.reset();
     const end = performance.now();
     const elapsed = end - this.quietLast;
     this.quietLast = end;
@@ -372,9 +387,8 @@ export class FrameLoop {
     const { indoors, pos } = this;
     const paused = !run.playing || help.isOpen || map.isOpen;
     gfx.setHour(this.skyHour);
-    const covered = !bg && map.isOpen && !indoors && !frameCap.coveredDue(performance.now());
-    if (!bg && !covered) gfx.update(dt, pos, frameCap.timesWork && !map.isOpen); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
-    if (!bg && !covered) {
+    if (!bg) gfx.update(dt, pos, frameCap.timesWork && !map.isOpen); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
+    if (!bg) {
       if (!indoors) capFog(scene), distanceCull(scene, camera);
       if (!indoors) world.cullTerrain(camera);
       gfx.render(indoors ? interiors.scene : scene, camera, !indoors);

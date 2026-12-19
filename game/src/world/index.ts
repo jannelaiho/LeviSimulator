@@ -617,6 +617,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       liftClock = sec;
     },
     stallLift: (id) => lifts.stall(id),
+    pinLight: (light) => pool.pin(light),
     update(dt, camera) {
       updateWorld(parts, dt, camera, liftClock);
     },

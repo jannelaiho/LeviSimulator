@@ -2929,8 +2929,11 @@ float bankNoise(vec2 p) {
     if (this.xmasMat) this.xmasMat.opacity = 0.55 + 0.45 * n;
   }
 
-  update(dt: number, camera: THREE.Camera): void {
+  tick(dt: number): void {
     this.flameTime.value += dt;
+  }
+
+  update(camera: THREE.Camera): void {
     const p = camera.position;
     for (const c of this.chunks) {
       const d = Math.hypot(c.cx - p.x, c.cz - p.z);

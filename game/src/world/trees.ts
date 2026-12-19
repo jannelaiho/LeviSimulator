@@ -1060,9 +1060,12 @@ gl_Position = projectionMatrix * mvPosition;`,
     return mat;
   }
 
-  update(camera: THREE.Camera, maxDist: number): void {
+  tick(): void {
     this.snowCover.value = season().snowCover;
     this.wind.value = performance.now() / 1000;
+  }
+
+  update(camera: THREE.Camera, maxDist: number): void {
     const px = camera.position.x,
       pz = camera.position.z;
     const { hi: lodHi, expand: lodExpand } = lodRange();

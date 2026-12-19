@@ -1,3 +1,4 @@
+import { installOpaqueSort } from "../render/opaqueSort";
 import * as THREE from "three";
 import { findTagged } from "../place/venues";
 import { loadWorld } from "../world";
@@ -48,6 +49,7 @@ export async function bootCore(g: Game): Promise<void> {
   // Mobile WebKit is sensitive to GPU memory spikes at game start: no multisampling, pixel ratio 1 on touch.
   const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH });
   renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1 : 1.5));
+  installOpaqueSort(renderer);
   renderer.debug.checkShaderErrors = import.meta.env.DEV || location.search.includes("shadercheck");
   renderer.setSize(innerWidth, innerHeight);
   renderer.domElement.className = "gl";

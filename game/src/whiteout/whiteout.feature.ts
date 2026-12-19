@@ -7,6 +7,7 @@ import { buildTourist } from "../airporterrands/tourist";
 import { weather } from "../render/weather";
 import { hash01 } from "../npc/rng";
 import { arrived, compass, estimate, follow, FOUND_M, LINES, lostThem, pay, pickShelters, ramp, REACH, type Shelters, type Stage } from "./rules";
+import { onFoot } from "../player/onFoot";
 
 declare module "../features/context" {
   interface Handles {
@@ -80,8 +81,6 @@ function createState(ctx: Ctx) {
 }
 
 type Frame = Parameters<Parameters<Ctx["onFrame"]>[1]>[0];
-
-const onFoot = (s: GameState) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
 
 const live = (st: WhiteoutState): Happening | null => (st.today && st.claimed !== st.today.id ? st.today : null);
 

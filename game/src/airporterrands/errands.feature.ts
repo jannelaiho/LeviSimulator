@@ -7,6 +7,7 @@ import { DESK_AT } from "../airport/layout";
 import { AIRPORT_ID, callBack, collect, inAirport, newAirport, type WithAirport } from "../airport/model";
 import { buildTourist } from "./tourist";
 import { BAG_FEE, DOOR_REACH, FLIGHT_FEE, LINES, runLimit, TOURIST_REACH, TRAIL_M, tip } from "./rules";
+import { onFoot } from "../player/onFoot";
 
 declare module "../features/context" {
   interface Handles {
@@ -50,8 +51,6 @@ function owed(st: ErrSt, s: Sim) {
   const a = stateOf(s);
   return !!a?.called && a.bag !== "found";
 }
-
-const onFoot = (s: Sim) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
 
 function enterHall(st: ErrSt) {
   return st.interiors.requestEnter(AIRPORT_ID);

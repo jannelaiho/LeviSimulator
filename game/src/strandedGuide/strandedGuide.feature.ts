@@ -8,6 +8,7 @@ import { pickFar } from "../lostTourist/rules";
 import { placedWheelParts, ROLE_HEX, vehicleShape } from "../drive/vehicleLook";
 import { hash01 } from "../npc/rng";
 import { FEE, LINES, REACH, SHOP_REACH, type Stage } from "./rules";
+import { onFoot } from "../player/onFoot";
 
 declare module "../features/context" {
   interface Handles {
@@ -57,7 +58,6 @@ function createState(ctx: AppContext) {
   };
 }
 
-const onFoot = (s: Sim) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
 const dist = (s: Sim, x: number, z: number) => Math.hypot(s.player.x - x, s.player.z - z);
 
 function live(st: GuideSt): Happening | null {

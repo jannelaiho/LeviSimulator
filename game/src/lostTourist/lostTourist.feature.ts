@@ -6,6 +6,7 @@ import { seedT, type Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
 import { arrived, FEE, LINES, lostThem, pickFar, REACH, tip, trail } from "./rules";
+import { onFoot } from "../player/onFoot";
 
 declare module "../features/context" {
   interface Handles {
@@ -33,7 +34,6 @@ export default defineFeature("lostTourist", {
     let secs = 0;
     let walk: { id: string; x: number; z: number; hx: number; hz: number } | null = null;
     const target = { x: 0, z: 0, label: "Hotel", icon: "🏨" };
-    const onFoot = (s: ReturnType<typeof ctx.state>) => !s.interior && (s.player.mode === "walk" || s.player.mode === "ski");
     const claim = (id: string) => {
       claimed = id;
       doneEncounters.add(id);

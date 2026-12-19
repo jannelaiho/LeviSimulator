@@ -5,6 +5,7 @@ import { iceField } from "../sim/iceField";
 import type { IceHole, IceWreck } from "../sim/ice";
 import { makeVehicleModel, disposeModel, type VehicleModel } from "../drive/models";
 import { audio } from "../audio";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../types";
 
 const SOAKED_STEAM_DURATION_S = 10;
@@ -231,35 +232,46 @@ export class IceView {
       this.tint = im;
       this.group.add(im);
     }
-    const dark = new THREE.MeshLambertMaterial({ color: 0x0c1a24 });
-    const slush = new THREE.MeshLambertMaterial({ color: 0xb9c9d4 });
-    const jacket = new THREE.MeshLambertMaterial({ color: 0x3d5a2a });
-    const bucket = new THREE.MeshLambertMaterial({ color: 0xc23a2a });
-    const skin = new THREE.MeshLambertMaterial({ color: 0xe0b090 });
-    const fur = new THREE.MeshLambertMaterial({ color: 0x5a4030 });
-    const pants = new THREE.MeshLambertMaterial({ color: 0x22262e });
+    const dark = new THREE.Color(0x0c1a24);
+    const slush = new THREE.Color(0xb9c9d4);
+    const jacket = new THREE.Color(0x3d5a2a);
+    const bucket = new THREE.Color(0xc23a2a);
+    const skin = new THREE.Color(0xe0b090);
+    const fur = new THREE.Color(0x5a4030);
+    const pants = new THREE.Color(0x22262e);
+    const flask = new THREE.Color(0x8a9aa8);
     const holeGeo = new THREE.CircleGeometry(0.11, 12).rotateX(-Math.PI / 2);
     const ringGeo = new THREE.RingGeometry(0.11, 0.32, 14).rotateX(-Math.PI / 2);
+    let parts: THREE.BufferGeometry[] = [];
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const place = (geo: THREE.BufferGeometry, color: THREE.Color, m: THREE.Matrix4) => {
+      const g = geo.clone().applyMatrix4(m);
+      const n = g.getAttribute("position").count;
+      const rgb = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) color.toArray(rgb, i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
+      parts.push(g);
+    };
+    const m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const euler = new THREE.Euler();
+    const one = new THREE.Vector3(1, 1, 1);
+    const at = (x: number, y: number, z: number, rx = 0, yaw = 0) => {
+      const rot = new THREE.Matrix4().makeRotationY(yaw);
+      const local = m4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(euler.set(rx, 0, 0)), one);
+      return rot.multiply(local);
+    };
     for (const L of field.lakes) {
       const c = L.camp;
       if (!c) continue;
       const y = L.lake.level;
       for (const [hx, hz] of c.holes) {
-        const h = new THREE.Mesh(holeGeo, dark);
-        h.position.set(hx, y + 0.04, hz);
-        const r = new THREE.Mesh(ringGeo, slush);
-        r.position.set(hx, y + 0.035, hz);
-        this.group.add(h, r);
+        place(holeGeo, dark, new THREE.Matrix4().makeTranslation(hx, y + 0.04, hz));
+        place(ringGeo, slush, new THREE.Matrix4().makeTranslation(hx, y + 0.035, hz));
       }
-      const g = new THREE.Group();
-      g.position.set(c.x, y, c.z);
-      g.rotation.y = c.yaw;
-      const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, yy: number, z: number, rx = 0) => {
-        const m = new THREE.Mesh(geo, mat);
-        m.position.set(x, yy, z);
-        m.rotation.x = rx;
-        g.add(m);
-        return m;
+      const add = (geo: THREE.BufferGeometry, color: THREE.Color, x: number, yy: number, z: number, rx = 0) => {
+        const local = at(x, yy, z, rx, c.yaw);
+        place(geo, color, new THREE.Matrix4().makeTranslation(c.x, y, c.z).multiply(local));
       };
       add(new THREE.CylinderGeometry(0.17, 0.14, 0.42, 10), bucket, 0, 0.21, 0);
       add(new THREE.BoxGeometry(0.34, 0.5, 0.26), jacket, 0, 0.72, 0.02, -0.15);
@@ -272,8 +284,11 @@ export class IceView {
       add(new THREE.CylinderGeometry(0.008, 0.012, 0.45, 5), dark, 0.13, 0.62, -0.48, -1.9);
       add(holeGeo, dark, 0.13, 0.04, -0.75);
       add(ringGeo, slush, 0.13, 0.035, -0.75);
-      add(new THREE.CylinderGeometry(0.05, 0.05, 0.28, 8), new THREE.MeshLambertMaterial({ color: 0x8a9aa8 }), -0.35, 0.14, 0.1);
-      this.group.add(g);
+      add(new THREE.CylinderGeometry(0.05, 0.05, 0.28, 8), flask, -0.35, 0.14, 0.1);
+      const merged = mergeGeometries(parts, false);
+      for (const g of parts) g.dispose();
+      parts = [];
+      if (merged) this.group.add(new THREE.Mesh(merged, material));
     }
   }
 

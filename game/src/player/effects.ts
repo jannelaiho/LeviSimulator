@@ -78,6 +78,7 @@ export class ScreenEffects {
   private setFade(fade: number): void {
     if (Math.abs(fade - this.lastFade) > 0.01) {
       this.fade.style.opacity = fade.toFixed(2);
+      this.fade.style.visibility = fade > 0 ? "visible" : "hidden";
       this.lastFade = fade;
     }
   }

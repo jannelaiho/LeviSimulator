@@ -71,6 +71,7 @@
   inset: 0;
   background: #000;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 

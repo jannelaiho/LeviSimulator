@@ -34,7 +34,7 @@ export class FrameCap {
   }
 
   limit(quiet: boolean): number {
-    const fps = quietFps(this.fps, adaptiveQuiet.step);
+    const fps = quietFps(this.fps, adaptiveQuiet.step, this.interval < 9.5);
     if (!quiet) return fps;
     return fps === 0 ? QUIET_FPS : Math.min(fps, QUIET_FPS);
   }

@@ -1,8 +1,8 @@
-export const QUIET_STEPS = 3;
+export const QUIET_STEPS = 4;
 
 const WINDOW_MS = 10_000;
 const HEAVY_WORK_MS_PER_S = 180;
-const HEAVY_WINDOWS_TO_STEP = [6, 9, 12];
+const HEAVY_WINDOWS_TO_STEP = [3, 6, 6, 9];
 const KEY = "levisim.quiet";
 
 type Listener = (step: number) => void;
@@ -59,11 +59,14 @@ export class AdaptiveQuiet {
 export const adaptiveQuiet = new AdaptiveQuiet();
 
 export function quietDpr(tierDpr: number, step: number): number {
-  if (step >= 3) return 1;
-  return step >= 1 ? Math.max(1, tierDpr - 0.35) : tierDpr;
+  if (step >= 4) return 1;
+  return step >= 2 ? Math.max(1, tierDpr - 0.35) : tierDpr;
 }
 
-export function quietFps(fps: number, step: number): number {
-  if (step < 2) return fps;
-  return fps === 0 ? 60 : Math.min(fps, 30);
+export const EARLY_FPS = 40;
+
+export function quietFps(fps: number, step: number, fastDisplay = true): number {
+  if (step < 1) return fps;
+  if (step < 3) return fastDisplay && (fps === 0 || fps > EARLY_FPS) ? EARLY_FPS : fps;
+  return Math.min(fps || 60, 30);
 }

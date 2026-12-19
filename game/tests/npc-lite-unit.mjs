@@ -27,7 +27,7 @@ const ok = (condition, message) => {
 };
 
 const look = makeLook(new Rng(5), "street");
-const count = (b, part) => b.group.children[part].count;
+const count = (b, part) => b.countOf(part);
 const batch = new CharacterBatch(20, "t");
 batch.liteR2 = 30 * 30;
 const pose = newPose();
@@ -60,4 +60,14 @@ plain.begin();
 plain.add(500, 0, 0, 0, pose, look, 0);
 plain.end();
 ok(count(plain, PART.Head) === 1, "a batch without a lite radius always draws the full head");
+const far = new CharacterBatch(20, "f");
+far.begin();
+far.add(0, 0, 0, 0, pose, look, 1);
+far.add(0, 0, 0, 0, pose, look, 2);
+far.end();
+const shared = far.group.children.find((c) => c.visible && c.count === 5);
+ok(
+  shared && shared.count === 5 && [0, 1, 2, 3, 4].map((i) => shared.geometry.getAttribute("instanceColor2").array[i * 4 + 3]).join() === "0,1,2,2,3",
+  "far figures share one mesh and each instance selects its own part",
+);
 process.exit(failed ? 1 : 0);

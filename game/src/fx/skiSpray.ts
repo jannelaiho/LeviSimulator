@@ -224,7 +224,10 @@ export class SkiSpray {
       this.airT = 0;
       this.wasAir = false;
       this.wasPlough = false;
-      if (this.live === 0) return;
+      if (this.live === 0) {
+        this.points.visible = false;
+        return;
+      }
     }
 
     let live = 0;

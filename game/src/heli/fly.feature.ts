@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { hitsTallSolid } from "../world/tallSolids";
 import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
 import { remoteMount } from "../net/remotes";
 import { freezeInput } from "../player/freezeInput";
@@ -46,7 +47,7 @@ const HOME_M = 110;
 const CAM_DIST = 16;
 /** metres kept inside the world's edge */
 const EDGE_IN = 40;
-/** metres over the ground above which height-less solids (trees, props) are ignored; the radio masts are taller and can be flown through above it */
+/** metres over the ground above which height-less solids (trees, props) are ignored; the radio masts are checked separately above it */
 const CLEAR_ABOVE_M = 22;
 
 const HINT_SPOOL = "The rotors are winding up…";
@@ -316,7 +317,7 @@ function createProbes(ctx: Ctx, heliPad: Handles["heli"], ground: Fly["ground"])
     heightAt: rest,
     edge: ctx.world.meta.size / 2 - EDGE_IN,
     blocked: (x, y, z) => {
-      if (y - ground(x, z) > CLEAR_ABOVE_M) return false;
+      if (y - ground(x, z) > CLEAR_ABOVE_M) return hitsTallSolid(x, y, z, BODY_R);
       _probe.set(x, y + 1.5, z);
       return world.collide(_probe, BODY_R, y);
     },

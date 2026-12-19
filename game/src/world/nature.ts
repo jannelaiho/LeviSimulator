@@ -1,4 +1,5 @@
 // Natural terrain clutter: rime-covered boulders and outcrops on the barren fell top, the summit cairn,
+import { addTallSolid } from "./tallSolids";
 import * as THREE from "three";
 import { fellY, surveyM } from "./fell";
 import type { WorldFeatures } from "../types";
@@ -414,6 +415,7 @@ export class Nature {
       }
       this.far.at(x, z).add(new Proto(parts), place(x, g, z, 0, 1, 1, 1, this.m));
       this.q.addCircle(x, z, w0 * 0.6);
+      addTallSolid(x, z, w0 * 0.6, g + H + 4);
       this.placed.push(x, z, H * 0.6);
       red.push(x, g + H + 0.2, z, x, g + H * 0.5, z);
       this.count("masts");

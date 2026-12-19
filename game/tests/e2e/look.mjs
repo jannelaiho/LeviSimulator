@@ -198,7 +198,9 @@ async function profileFrames(page, ctx, stop, target) {
   const from = { x: target.x, z: target.z };
   await page.evaluate(() => {
     window.__profileFrames = 0;
+    window.__profileCounting = true;
     const f = () => {
+      if (!window.__profileCounting) return;
       window.__profileFrames++;
       requestAnimationFrame(f);
     };
@@ -224,7 +226,10 @@ async function profileFrames(page, ctx, stop, target) {
   const last = seen[seen.length - 1];
   const framesDrawn = last.frames;
   if (opt.ski) await page.keyboard.up("KeyW");
-  await page.evaluate(() => window.__profileRestore());
+  await page.evaluate(() => {
+    window.__profileCounting = false;
+    window.__profileRestore();
+  });
   await cdp.detach();
   const q = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
   return {
@@ -493,11 +498,11 @@ try {
     }
     console.log(JSON.stringify(line));
   }
-  const errs = realErrors(page);
+  // an offline preview has no Worker, so its API calls fail with 502; a profile run still fails on real page errors
+  const errs = realErrors(page, opt.profile ? /Failed to load resource: the server responded with a status of 502/ : undefined);
   if (errs.length) {
-    // an offline preview has no Worker, so its API calls fail; a profile run is a measurement, not a test
-    if (!opt.profile) failed = true;
-    console.log(JSON.stringify({ [opt.profile ? "warnings" : "errors"]: errs.slice(0, 5) }));
+    failed = true;
+    console.log(JSON.stringify({ errors: errs.slice(0, 5) }));
   }
 } catch (e) {
   failed = true;

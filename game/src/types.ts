@@ -118,6 +118,7 @@ export interface World {
   stallLift(id: string | null): void;
   setTimeOfDay(hours: number): void;
   update(dt: number, camera: THREE.Camera): void;
+  updateIndoors(dt: number): void;
 }
 
 export const DIFFICULTY_COLOR: Record<Difficulty, string> = {

@@ -273,8 +273,8 @@ export class BusLine {
     ahead.free = 60;
     const p = s.player;
     if (!this.ride && !s.interior && p.mode !== "inside" && p.mode !== "lift" && !p.perch) aheadCheck(p.x, p.z, p.mode === "drive" ? 1.2 : 0.45);
-    for (const r of this.o.net?.remotes.map.values() ?? []) {
-      const q = r.cur;
+    for (let i = 0, rl = this.o.net?.remotes.list; rl && i < rl.length; i++) {
+      const q = rl[i].cur;
       if (!q || q.interior) continue;
       const jw = joinFromWire(q.vcol);
       if (jw && (jw.kind === JK.bus || jw.kind === JK.coach)) continue;

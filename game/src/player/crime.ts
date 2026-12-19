@@ -535,10 +535,10 @@ export class CrimeGlue implements StrikeHooks {
     }
     if (best) return { k: "robNpc", b: best, label: this.label(best) };
     if (this.net) {
-      for (const [id, r] of this.net.remotes.map) {
+      for (const r of this.net.remotes.list) {
         const c = r.cur;
         if (!r.visible || !c || c.interior || !(c.flags & F.down)) continue;
-        if (dist2(c.x - p.x, c.z - p.z) < 2.8) return { k: "robPlayer", id, nick: r.nick };
+        if (dist2(c.x - p.x, c.z - p.z) < 2.8) return { k: "robPlayer", id: r.id, nick: r.nick };
       }
     }
     const fe = this.fence;

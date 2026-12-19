@@ -38,8 +38,24 @@ const HALF_LEN = [2.2, 2.3, 6, 1.45, 4, 3.25, 2.6];
 const o4 = [0, 0, 0, 0];
 const p4 = [0, 0, 0, 0];
 
+const scan = { bx: 0, bz: 0, cx: 0, cz: 0, fx: 0, fz: 0, hw: 0, nose: 0, free: 0, who: "" as Coach["blocker"] };
+
+function scanCheck(x: number, z: number, r: number, margin: number, kind: "p" | "v"): void {
+  const dx = x - scan.cx,
+    dz = z - scan.cz;
+  const along = dx * scan.fx + dz * scan.fz - scan.nose;
+  if (along < -1.2 || along > 45) return;
+  if (Math.abs(dx * -scan.fz + dz * scan.fx) > scan.hw + r + margin + Math.max(0, along - 18) * 0.05) return;
+  if (along - r < scan.free) {
+    scan.free = along - r;
+    scan.who = kind;
+    scan.bx = x;
+    scan.bz = z;
+  }
+}
+
 export interface BusNet {
-  readonly remotes: { readonly map: Map<number, { cur: { x: number; z: number; interior: string; mode: string } | null }> };
+  readonly remotes: { readonly list: readonly { cur: { x: number; z: number; interior: string; mode: string } | null }[] };
 }
 
 export interface TourBusOptions {
@@ -503,43 +519,40 @@ export class TourBus {
   }
 
   private freeAhead(c: Coach, s: SimState): number {
-    const fx = -Math.sin(c.yaw),
-      fz = -Math.cos(c.yaw);
-    const hw = this.box[0],
-      nose = this.box[1];
-    let free = 60;
-    let who: Coach["blocker"] = "";
-    const check = (x: number, z: number, r: number, margin: number, kind: "p" | "v") => {
-      const dx = x - c.x,
-        dz = z - c.z;
-      const along = dx * fx + dz * fz - nose;
-      if (along < -1.2 || along > 45) return;
-      if (Math.abs(dx * -fz + dz * fx) > hw + r + margin + Math.max(0, along - 18) * 0.05) return;
-      if (along - r < free) {
-        free = along - r;
-        who = kind;
-        c.bx = x;
-        c.bz = z;
-      }
-    };
+    scan.cx = c.x;
+    scan.cz = c.z;
+    scan.fx = -Math.sin(c.yaw);
+    scan.fz = -Math.cos(c.yaw);
+    scan.hw = this.box[0];
+    scan.nose = this.box[1];
+    scan.free = 60;
+    scan.who = "";
     const p = s.player;
-    if (!s.interior && p.mode !== "inside" && p.mode !== "lift") check(p.x, p.z, p.mode === "drive" ? 1.2 : 0.45, p.mode === "drive" ? 0.3 : 0.1, "p");
-    for (const r of this.o.net?.remotes.map.values() ?? [])
-      if (r.cur && !r.cur.interior) check(r.cur.x, r.cur.z, r.cur.mode === "drive" ? 1.2 : 0.45, 0.1, "p");
+    if (!s.interior && p.mode !== "inside" && p.mode !== "lift") scanCheck(p.x, p.z, p.mode === "drive" ? 1.2 : 0.45, p.mode === "drive" ? 0.3 : 0.1, "p");
+    const rl = this.o.net?.remotes.list;
+    if (rl)
+      for (let i = 0; i < rl.length; i++) {
+        const q = rl[i].cur;
+        if (q && !q.interior) scanCheck(q.x, q.z, q.mode === "drive" ? 1.2 : 0.45, 0.1, "p");
+      }
     for (const b of this.o.npcs.bodies) {
       if (Math.abs(b.x - c.x) > 60 || Math.abs(b.z - c.z) > 60) continue;
       if (b.r > 1.2 || b.role === "driver") {
         const bv = (b as { v?: number }).v ?? 0;
         if (bv > 0.3 && Math.abs(angDiff(c.yaw, b.yaw)) > 2.2) continue;
-        check(b.x, b.z, (HALF_LEN[(b as { type?: number }).type ?? 0] ?? 2.3) + 0.3, 0.2, "v");
-      } else check(b.x, b.z, 0.3, -0.25, "p");
+        scanCheck(b.x, b.z, (HALF_LEN[(b as { type?: number }).type ?? 0] ?? 2.3) + 0.3, 0.2, "v");
+      } else scanCheck(b.x, b.z, 0.3, -0.25, "p");
     }
-    for (const q of this.o.npcs.traffic.solids) check(q.x, q.z, 1.2, 0.2, "v");
+    for (const q of this.o.npcs.traffic.solids) scanCheck(q.x, q.z, 1.2, 0.2, "v");
     const fixed = this.o.npcs.traffic.fixed;
-    for (let i = 0; i < fixed.length; i += 2) check(fixed[i], fixed[i + 1], 0.8, 0.2, "v");
-    c.blocker = who;
-    c.free = free;
-    return free;
+    for (let i = 0; i < fixed.length; i += 2) scanCheck(fixed[i], fixed[i + 1], 0.8, 0.2, "v");
+    if (scan.who) {
+      c.bx = scan.bx;
+      c.bz = scan.bz;
+    }
+    c.blocker = scan.who;
+    c.free = scan.free;
+    return scan.free;
   }
 
   private shove(): void {

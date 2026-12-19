@@ -44,6 +44,8 @@ import { voiceTakesT } from "../voice/flag";
 import { isHotTubSeat } from "../world/seats";
 import { onBoard } from "../sim/board";
 
+export const NO_OFFERS: readonly RideOffer[] = [];
+
 export interface RideOffer {
   id: number;
   nick: string;
@@ -622,20 +624,20 @@ export class Net {
     return r?.visible ? r.car : null;
   }
 
-  rideOffers(x: number, z: number, range: number): RideOffer[] {
-    const out: RideOffer[] = [];
-    if (!this.client.isOnline) return out;
-    for (const [id, r] of this.remotes.map) {
+  rideOffers(x: number, z: number, range: number): readonly RideOffer[] {
+    if (!this.client.isOnline) return NO_OFFERS;
+    let out: RideOffer[] | null = null;
+    for (const r of this.remotes.list) {
       const c = r.visible ? r.car : null;
       if (c && aiTaxiOnWire(c.kind, r.cur?.flags ?? 0)) continue;
-      if (c && Math.abs(c.x - x) < range && Math.abs(c.z - z) < range) out.push({ id, nick: r.nick, car: c, used: this.seatsTaken(id) });
+      if (c && Math.abs(c.x - x) < range && Math.abs(c.z - z) < range) (out ??= []).push({ id: r.id, nick: r.nick, car: c, used: this.seatsTaken(r.id) });
     }
-    return out;
+    return out ?? NO_OFFERS;
   }
 
   seatsTaken(driver: number): Set<number> {
     const used = new Set<number>();
-    for (const r of this.remotes.map.values()) {
+    for (const r of this.remotes.list) {
       const last = r.samples[r.samples.length - 1];
       if (last?.mode === "ride" && rideDriver(last.vcol) === driver) used.add(rideSeat(last.vcol));
     }

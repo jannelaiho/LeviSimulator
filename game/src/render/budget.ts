@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { deferredMeshes } from "../world/mesh";
 import { LOW_END, MIN_GFX_KEY } from "../ui/device";
 
 let minGfx = false;
@@ -14,6 +15,13 @@ export const BUDGET = {
   npc: minGfx ? 0.35 : 0.5,
   terrainStep: minGfx ? 8 : 4,
 };
+
+let reachScale = 1;
+
+export function setCullReachScale(scale: number): void {
+  reachScale = scale;
+  if (BUDGET.on) deferredMeshes.drawRange = BUDGET.range * scale;
+}
 
 const ROOTS = new Set(["world"]);
 const KEEP = /terrain|sky|snowfall|plumes|aurora|water|lake|^lifts$/i;
@@ -62,7 +70,7 @@ export function distanceCull(scene: THREE.Scene, camera: THREE.Camera, now = per
     if (!m.visible) continue;
     tmpS.copy(cullSphere(m)!).applyMatrix4(m.matrixWorld);
     const d = tmpS.center.distanceTo(p) - tmpS.radius;
-    if (d > reach[i]) {
+    if (d > reach[i] * reachScale) {
       m.visible = false;
       hidden.push(m);
     }

@@ -14,6 +14,7 @@ import { chaseCamera, flightSeconds, heliAt, headingTo, LIFT_U, type Pose, type 
 import { buildHelicopter, SKID_Y } from "./model";
 import { xcNet, type XcHit } from "../sim/xcTrack";
 import { findSite, PAD_R, type Site } from "./site";
+import { setCullReachScale } from "../render/budget";
 import { pointAnchor } from "../place/anchors";
 
 export interface Heli {
@@ -35,6 +36,8 @@ declare module "../features/context" {
 export const FARE = { pad: 140, airport: 320 } as const;
 /** metres south-east of the landing point where the airport flight begins, on the fell's flank; the map ends 2700 m from its centre, so the whole flight and its camera stay on built ground */
 const AIR_START: readonly [number, number] = [250, 1700];
+/** the low-end distance cull is sized for a walker; at cruise speed it would reveal scenery a few seconds ahead of the camera */
+const FILM_CULL_SCALE = 8;
 /** seconds at the start in which keys do not skip, so the key that started the ride cannot end it */
 const GRACE_S = 0.6;
 /** seconds the rotors take to wind down after landing */
@@ -210,12 +213,14 @@ function fly(k: Hs, s: SimState, origin: "pad" | "airport"): boolean {
     t: 0,
   };
   k.atHome = false;
+  setCullReachScale(FILM_CULL_SCALE);
   ctx.push({ type: "teleport", x: to.me[0], z: to.me[1], yaw: headingTo({ x: to.me[0], z: to.me[1] }, end) });
   return true;
 }
 
 function land(k: Hs, done: Run, how: "end" | "skip" | "abort"): void {
   k.run = null;
+  setCullReachScale(1);
   if (how === "abort") return;
   put(k, { x: done.to.x, y: done.to.y, z: done.to.z, yaw: done.endYaw });
   k.ctx.rig.snap();

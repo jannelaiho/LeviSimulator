@@ -17,18 +17,18 @@ export { pitchGround } from "./src/minigames/molkkyGround.ts";
 const { KeepClear } = M;
 
 const TAKEABLES = 1141;
-const TAKEABLE_FP = "b51c7489";
+const TAKEABLE_FP = "859beb77";
 const KNOCKABLES = 3821;
-const KNOCKABLE_FP = "80f78ea7";
+const KNOCKABLE_FP = "2da47a33";
 /** Saves and the room's parked-car memory name these ids, so a change that renumbers them must update these. */
 const YARD_TAKEABLES = 2731;
-const YARD_TAKEABLE_FP = "45d55da7";
+const YARD_TAKEABLE_FP = "ce4b5365";
 const YARD_KNOCKABLES = 1170;
-const YARD_KNOCKABLE_FP = "d93c1488";
-const FELL_TAKEABLES = 265;
-const FELL_TAKEABLE_FP = "5ff1eb37";
-const FELL_KNOCKABLES = 30;
-const FELL_KNOCKABLE_FP = "c3beafe1";
+const YARD_KNOCKABLE_FP = "d8e53cd3";
+const FELL_TAKEABLES = 276;
+const FELL_TAKEABLE_FP = "a89ac926";
+const FELL_KNOCKABLES = 46;
+const FELL_KNOCKABLE_FP = "bc47c4d6";
 const fnv = (str) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {

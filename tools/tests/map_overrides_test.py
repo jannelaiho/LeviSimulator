@@ -2,10 +2,14 @@ import sys
 import unittest
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from build_buildings import enrich  # noqa: E402
 from map_overrides import apply_building_overrides, apply_road_overrides, load_overrides  # noqa: E402
 
 HEIGHTS = {"house": 5.5, "cabin": 4.5, "apartments": 9, "hotel": 13, "commercial": 7, "industrial": 4.5}
+BLANK = np.zeros((3200, 3200, 3), dtype=np.uint8)
 SQUARE = [[0, 0], [10, 0], [10, 8], [0, 8]]
 
 
@@ -17,16 +21,23 @@ class OverrideTests(unittest.TestCase):
     def test_add_building_gets_defaults(self):
         out = apply_building_overrides([osm()], {"buildings": {"add": [{"id": "ob1", "kind": "hotel", "points": SQUARE}]}}, HEIGHTS)
         added = out[-1]
-        self.assertEqual((added["id"], added["kind"], added["height"], added["levels"]), ("ob1", "hotel", 13.0, 4))
+        self.assertEqual((added["id"], added["kind"], added["_tags"]), ("ob1", "hotel", {}))
         self.assertEqual(added["_area"], 80)
 
     def test_levels_set_height(self):
         out = apply_building_overrides([], {"buildings": {"add": [{"id": "ob1", "kind": "house", "levels": 2, "points": SQUARE}]}}, HEIGHTS)
-        self.assertEqual((out[0]["height"], out[0]["levels"]), (7.0, 2))
+        self.assertEqual(out[0]["_tags"], {"building:levels": "2"})
+        enrich([out[0]], tags={}, ortho=BLANK)
+        self.assertEqual(out[0]["levels"], 2)
 
     def test_patch_and_remove(self):
         out = apply_building_overrides([osm("b1"), osm("b2")], {"buildings": {"patch": {"b1": {"kind": "cabin"}}, "remove": ["b2"]}}, HEIGHTS)
         self.assertEqual([(b["id"], b["kind"]) for b in out], [("b1", "cabin")])
+
+    def test_patch_levels_survive_enrich(self):
+        out = apply_building_overrides([osm()], {"buildings": {"patch": {"b1": {"levels": 3}}}}, HEIGHTS)
+        enrich(out, tags={}, ortho=BLANK)
+        self.assertEqual(out[0]["levels"], 3)
 
     def test_rejects_bad_input(self):
         bad = [

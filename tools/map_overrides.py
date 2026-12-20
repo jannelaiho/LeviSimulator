@@ -1,4 +1,5 @@
-"""Hand-made corrections merged into the OSM-derived features by build_world.py.
+"""Hand-made corrections merged into the OSM-derived features by build_world.py, after the slope and village filter.
+Levels and height travel as OSM-style tags so build_buildings.enrich honours them.
 
 places/<id>/overrides.json:
   buildings.add     extra footprints: {id "ob<n>", kind, points [[x, z], ...], levels?, height?}
@@ -21,6 +22,17 @@ def load_overrides():
     if not path.exists():
         return {}
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _apply_fields(building, fields):
+    if "kind" in fields:
+        building["kind"] = fields["kind"]
+    tags = dict(building.get("_tags") or {})
+    if "levels" in fields:
+        tags["building:levels"] = str(int(fields["levels"]))
+    if "height" in fields:
+        tags["height"] = str(float(fields["height"]))
+    building["_tags"] = tags
 
 
 def _check_points(item, minimum):
@@ -61,7 +73,7 @@ def apply_building_overrides(buildings, overrides, default_height):
             raise ValueError(f"override patch {bid}: only {sorted(PATCH_FIELDS)} allowed")
         if fields.get("kind", "house") not in BUILDING_KINDS:
             raise ValueError(f"override patch {bid}: unknown kind {fields['kind']}")
-        by_id[bid].update(fields)
+        _apply_fields(by_id[bid], fields)
     out = [b for b in buildings if b["id"] not in removed]
     added = spec.get("add", [])
     _check_new_ids(added, "ob", by_id)
@@ -70,11 +82,10 @@ def apply_building_overrides(buildings, overrides, default_height):
         if item.get("kind") not in BUILDING_KINDS:
             raise ValueError(f"override {item['id']}: unknown kind {item.get('kind')}")
         pts = [[round(float(x), 1), round(float(z), 1)] for x, z in item["points"]]
-        levels = int(item.get("levels", 0))
-        height = float(item.get("height", 0)) or (levels * 3.0 + 1 if levels else default_height[item["kind"]])
-        out.append({"id": item["id"], "kind": item["kind"], "height": round(height, 1),
-                    "levels": levels or max(1, round((height - 1) / 3)),
-                    "points": pts, "_tags": {}, "_area": _area(pts)})
+        building = {"id": item["id"], "kind": item["kind"], "height": default_height[item["kind"]], "levels": 1,
+                    "points": pts, "_tags": {}, "_area": _area(pts)}
+        _apply_fields(building, {k: item[k] for k in ("levels", "height") if k in item})
+        out.append(building)
     return out
 
 

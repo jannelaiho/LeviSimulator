@@ -390,6 +390,9 @@ export class Bubbles {
   private list: Bubble[] = [];
   private cam = new THREE.Vector3();
   private hasCam = false;
+  private insetL = 0;
+  private insetR = 0;
+  private orientation = -1;
   private viewportW = 0;
   private viewportH = 0;
   private mutedUntil = 0;
@@ -482,13 +485,27 @@ export class Bubbles {
     this.mutedUntil = performance.now() + 300;
   }
 
+  private readInsets(): void {
+    const probe = document.createElement("div");
+    probe.style.cssText =
+      "position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)";
+    document.body.appendChild(probe);
+    const cs = getComputedStyle(probe);
+    this.insetL = parseFloat(cs.paddingLeft) || 0;
+    this.insetR = parseFloat(cs.paddingRight) || 0;
+    probe.remove();
+  }
+
   update(dt: number, camera: THREE.Camera, w: number, h: number): void {
     this.cam.setFromMatrixPosition(camera.matrixWorld);
     this.hasCam = true;
     subtitles.tick();
-    if (w !== this.viewportW || h !== this.viewportH) {
+    const angle = screen.orientation?.angle ?? 0;
+    if (w !== this.viewportW || h !== this.viewportH || angle !== this.orientation) {
+      this.orientation = angle;
       this.viewportW = w;
       this.viewportH = h;
+      this.readInsets();
       for (const b of this.list) b.measure = b.world;
     }
     for (let i = this.list.length - 1; i >= 0; i--) {
@@ -545,7 +562,7 @@ export class Bubbles {
       if (b.width) {
         const half = (b.width * k) / 2;
         const height = b.height * k;
-        x = Math.max(8 + half, Math.min(w - 8 - half, x));
+        x = Math.max(this.insetL + 8 + half, Math.min(w - this.insetR - 8 - half, x));
         y = Math.max(8 + height, Math.min(h - 8, y));
       }
       b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;

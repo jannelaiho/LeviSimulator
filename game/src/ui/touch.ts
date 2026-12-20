@@ -1,4 +1,5 @@
 import { ARC_CSS, MENU_ICON } from "./touchArc";
+import { skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
 import { touchFullscreenEntry } from "./pwa";
@@ -425,7 +426,7 @@ export class TouchControls {
       }
       const skis = this.cLabel;
       const eSame = !!skis && !this.cHold && this.eLower.startsWith(this.cLower);
-      show(this.cBtn, !!skis && !eSame && c.mode === "ski");
+      show(this.cBtn, skisPillShown(c.mode, skis, eSame));
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);

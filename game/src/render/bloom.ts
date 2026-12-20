@@ -14,6 +14,7 @@ const bloomWeight = (f: number, strength: number, radius: number) => 3 * strengt
 
 export class SlimBloomPass extends UnrealBloomPass {
   private quad = new FullScreenQuad();
+  skip = false;
 
   constructor(resolution: THREE.Vector2, strength: number, radius: number, threshold: number) {
     super(resolution, strength, radius, threshold);
@@ -44,6 +45,7 @@ export class SlimBloomPass extends UnrealBloomPass {
   }
 
   render(renderer: THREE.WebGLRenderer, _write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget): void {
+    if (this.skip) return;
     renderer.getClearColor(_clear);
     const oldAlpha = renderer.getClearAlpha();
     const oldAuto = renderer.autoClear;

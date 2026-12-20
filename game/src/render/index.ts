@@ -92,6 +92,9 @@ const _q = new THREE.Quaternion(),
   _c = new THREE.Vector3(),
   _Z = new THREE.Vector3(0, 0, 1);
 
+const BLOOM_DAY_OFF = 0.04;
+const BLOOM_DAY_RAMP = 0.12;
+
 export class Graphics {
   composer: EffectComposer | null = null;
   private renderPass: RenderPass | null = null;
@@ -383,14 +386,16 @@ export class Graphics {
         this.style.camera = camera;
       }
       if (this.bloom) {
-        this.bloom.strength = outdoor ? 0.25 + 0.2 * this.night : 0.25;
+        const dayFade = outdoor ? Math.min(1, Math.max(0, (this.night - BLOOM_DAY_OFF) / BLOOM_DAY_RAMP)) : 1;
+        this.bloom.skip = dayFade === 0;
+        this.bloom.strength = (outdoor ? 0.25 + 0.2 * this.night : 0.25) * dayFade;
         this.bloom.threshold = outdoor ? 3.5 : 3.0;
         if (lit) {
           this.bloom.radius = 0.55;
           this.bloom.threshold -= 0.4 * (outdoor ? this.night : 1);
           this.bloom.strength *= 1.0;
         } else this.bloom.radius = 0.35;
-        u.uBloomOn.value = this.bloom.enabled ? 1 : 0;
+        u.uBloomOn.value = this.bloom.enabled && !this.bloom.skip ? 1 : 0;
         this.bloom.weights(u.uBloomW.value as THREE.Vector3);
       }
       this.renderer.info.autoReset = false;

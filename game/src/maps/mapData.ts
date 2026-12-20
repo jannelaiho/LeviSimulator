@@ -3,7 +3,7 @@ import { findTagged } from "../place/venues";
 import { xcNet } from "../sim/xcTrack";
 import { uprightAngle } from "./mapMath";
 import { stopShown } from "../bus/stopNames";
-import { pisteMapLabel } from "../world/pisteLabel";
+import { runLabel } from "../world/runLabels";
 
 export type ShapeKind = "lake" | "pisteArea" | "piste" | "latu" | "road" | "building" | "lift";
 
@@ -179,12 +179,23 @@ export function buildMapData(f: WorldFeatures, size: number): MapData {
   streets.sort((a, b) => b.prio - a.prio);
   const pistes: LabelCand[] = [];
   for (const p of f.pistes) {
-    if (p.type !== "downhill" || p.area || !p.ref) continue;
-    const ref = pisteMapLabel(p);
-    if (!ref || ref.length > 5) continue;
+    if (p.type !== "downhill" || p.area) continue;
+    const run = runLabel(f, p);
+    if (!run || run.ref.length > 5) continue;
     const m = midOf(p.points);
     if (m.len < 120) continue;
-    pistes.push({ kind: "piste", text: ref, x: m.x, z: m.z, angle: 0, maxMpp: 3.2, minMpp: 0, prio: 50 + Math.min(9, m.len / 200), diff: p.difficulty, w: 0 });
+    pistes.push({
+      kind: "piste",
+      text: run.ref,
+      x: m.x,
+      z: m.z,
+      angle: 0,
+      maxMpp: 3.2,
+      minMpp: 0,
+      prio: 50 + Math.min(9, m.len / 200),
+      diff: run.difficulty,
+      w: 0,
+    });
   }
   pistes.sort((a, b) => b.prio - a.prio);
   const lifts: LabelCand[] = [];

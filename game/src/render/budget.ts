@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { deferredMeshes } from "../world/mesh";
 import { LOW_END, MIN_GFX_KEY } from "../ui/device";
 
 let minGfx = false;
@@ -19,6 +20,7 @@ let reachScale = 1;
 
 export function setCullReachScale(scale: number): void {
   reachScale = scale;
+  if (BUDGET.on) deferredMeshes.drawRange = BUDGET.range * scale;
 }
 
 const ROOTS = new Set(["world"]);

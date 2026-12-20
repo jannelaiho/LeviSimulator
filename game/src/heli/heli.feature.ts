@@ -35,9 +35,9 @@ declare module "../features/context" {
 /** euros: from the village, and from the airport (which also covers the flight in from the south) */
 export const FARE = { pad: 140, airport: 320 } as const;
 /** metres south-east of the landing point where the airport flight begins, on the fell's flank; the map ends 2700 m from its centre, so the whole flight and its camera stay on built ground */
+const AIR_START: readonly [number, number] = [250, 1700];
 /** the low-end distance cull is sized for a walker; at cruise speed it would reveal scenery a few seconds ahead of the camera */
 const FILM_CULL_SCALE = 8;
-const AIR_START: readonly [number, number] = [250, 1700];
 /** seconds at the start in which keys do not skip, so the key that started the ride cannot end it */
 const GRACE_S = 0.6;
 /** seconds the rotors take to wind down after landing */

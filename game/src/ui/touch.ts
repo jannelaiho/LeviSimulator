@@ -1,5 +1,5 @@
 import { ARC_CSS, MENU_ICON } from "./touchArc";
-import { skisPillShown } from "./skisPill";
+import { skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
 import { touchFullscreenEntry } from "./pwa";
@@ -424,8 +424,9 @@ export class TouchControls {
         this.cLower = label.toLowerCase();
         this.cHold = hold;
       }
-      const skis = this.cLabel;
-      const eSame = !!skis && !this.cHold && this.eLower.startsWith(this.cLower);
+      if (/\boff$/i.test(this.cLabel)) this.lastOff = this.cLabel;
+      const skis = skisPillLabel(c.mode, this.cLabel, this.lastOff);
+      const eSame = !!this.cLabel && !this.cHold && this.eLower.startsWith(this.cLower);
       show(this.cBtn, skisPillShown(c.mode, skis, eSame));
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
@@ -557,6 +558,7 @@ export class TouchControls {
   private eLower = "";
   private cSig = "";
   private cLabel = "";
+  private lastOff = "";
   private cLower = "";
   private cHold = "";
   private setE(html: string): void {

@@ -61,7 +61,8 @@ export const mountTouch = (g: Game): TouchControls | null => {
       fighting: performance.now() / 1000 - brawl.fightAt < 4,
     }),
     guns: host.get("crime").guns,
-    tags: (n) => (g.run.state.interior ? interiors.touchTargets(g.run.state, n).map((t) => ({ ...t, id: "interior" })) : touchTagsE(g.run.state, n)),
+    tags: (n) =>
+      filmPlaying() ? [] : g.run.state.interior ? interiors.touchTargets(g.run.state, n).map((t) => ({ ...t, id: "interior" })) : touchTagsE(g.run.state, n),
     pickTag: (t) => (t.key ? interiors.touchPick(g.run.state, t.key) && preferE("interior") : preferE(t.id)),
     indoors: () => !!g.run.state.interior,
     camera: () => g.camera,

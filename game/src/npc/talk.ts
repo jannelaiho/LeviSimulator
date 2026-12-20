@@ -392,6 +392,7 @@ export class Bubbles {
   private hasCam = false;
   private insetL = 0;
   private insetR = 0;
+  private orientation = -1;
   private viewportW = 0;
   private viewportH = 0;
   private mutedUntil = 0;
@@ -499,7 +500,9 @@ export class Bubbles {
     this.cam.setFromMatrixPosition(camera.matrixWorld);
     this.hasCam = true;
     subtitles.tick();
-    if (w !== this.viewportW || h !== this.viewportH) {
+    const angle = screen.orientation?.angle ?? 0;
+    if (w !== this.viewportW || h !== this.viewportH || angle !== this.orientation) {
+      this.orientation = angle;
       this.viewportW = w;
       this.viewportH = h;
       this.readInsets();

@@ -74,6 +74,16 @@ export interface VenueData {
   door: Pt;
 }
 
+export interface RunData {
+  id: string;
+  ref: string;
+  name: string;
+  difficulty: Difficulty;
+  color: "green" | "blue" | "red" | "black" | "orange" | "grey";
+  segments: string[];
+  length: number;
+}
+
 export interface WorldFeatures {
   lifts: LiftData[];
   pistes: PisteData[];
@@ -82,6 +92,7 @@ export interface WorldFeatures {
   venues: VenueData[];
   spawns: { id: string; name: string; x: number; z: number }[];
   lakes?: LakeData[];
+  runs?: RunData[];
   busStops?: { id: string; name: string; x: number; z: number; shelter: boolean }[];
   taxiStands?: { id: string; x: number; z: number }[];
 }

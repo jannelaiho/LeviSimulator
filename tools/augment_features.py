@@ -4,6 +4,7 @@ Adds, keyed by the existing ids (nothing is reordered or renumbered):
   pistes[].ref, pistes[].lit   OSM ref / piste:ref and lit=yes|no (absent when OSM has no tag)
   roads[].name                 OSM street name (absent when unnamed)
   lifts[].ref, lifts[].label   official lift ref (OSM ref) and the short name used on the resort's piste map
+  runs[]                       pistes grouped into the resort's named runs (tools/piste_runs.py)
   busStops[], taxiStands[]     from data/raw/levi_busstops_osm.json (OSM bus_stop / taxi nodes, ODbL)
 
 Inputs : data/raw/levi_osm.json, data/raw/levi_busstops_osm.json, game/public/world/features.json
@@ -15,6 +16,7 @@ import math
 import pathlib
 
 from area import CE, CN
+from piste_runs import group_runs
 from place import PLACE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -123,6 +125,7 @@ def augment(feats: dict) -> dict:
                 taxis.append({"id": f"taxi{e['id']}", "x": round(x, 1), "z": round(z, 1)})
     feats["busStops"] = stops
     feats["taxiStands"] = taxis
+    feats["runs"] = group_runs(feats["pistes"])
     return feats
 
 

@@ -32,6 +32,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
       c: !brawl.down && !g.run.state.blackout ? promptFor("C", g.run.state) : "",
       gun: !!host.get("crime").guns.drawn(),
       mode: g.run.state.player.mode,
+      skisWorn: g.run.state.player.mode === "ski" && !g.run.state.player.butt && !brawl.down && !g.run.state.blackout,
       shotski: !!g.run.state.shotski?.run,
       xc: g.run.state.player.mode === "ski" && !!g.run.state.stats.xcSkis && !g.run.state.player.butt,
       mg: host.get("events").karaoke.active

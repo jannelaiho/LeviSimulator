@@ -1,14 +1,14 @@
 import { build } from "esbuild";
 
 const out = await build({
-  stdin: { contents: `export { skisPillShown } from "./src/ui/skisPill.ts";`, resolveDir: process.cwd(), loader: "ts" },
+  stdin: { contents: `export { skisPillShown, skisPillLabel } from "./src/ui/skisPill.ts";`, resolveDir: process.cwd(), loader: "ts" },
   bundle: true,
   format: "esm",
   platform: "node",
   write: false,
   logLevel: "silent",
 });
-const { skisPillShown } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { skisPillShown, skisPillLabel } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let failed = 0;
 const ok = (c, m) => {
@@ -23,4 +23,8 @@ ok(!skisPillShown("walk", "", false), "no pill without a label");
 ok(!skisPillShown("walk", "Skis on", true), "no pill when E already says it");
 ok(skisPillShown("ski", "Skis off", false), "skiing keeps the pill");
 ok(!skisPillShown("drive", "Skis on", false), "not while driving");
+ok(skisPillLabel(true, "", "") === "Skis off", "skiing fast still labels the pill Skis off");
+ok(skisPillLabel(true, "", "Snowboard off") === "Snowboard off", "a snowboard keeps its own label");
+ok(skisPillLabel(false, "Get up", "Skis off") === "Get up", "the live label wins");
+ok(skisPillLabel(false, "", "Skis off") === "", "no label on a sled or while walking");
 process.exit(failed ? 1 : 0);

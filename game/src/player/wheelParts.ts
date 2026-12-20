@@ -27,6 +27,8 @@ const DESKTOP_ROOM = 64;
 const TOUCH_SIDE = 10;
 const TOUCH_TOP = 6;
 const TOUCH_CLEAR = 6;
+const TOUCH_MAX_H = 260;
+const TOUCH_ASPECT = 1.8;
 const X_BTN = 60;
 const SLOT_MIN = 54;
 const SLOT_MAX = 84;
@@ -142,9 +144,10 @@ export function wheelGeometry(hub: number, desktopMax: number): WheelGeometry {
   if (document.documentElement.classList.contains("touch")) {
     const ins = safeInsets();
     const side = Math.max(ins.l, ins.r) + TOUCH_SIDE;
-    const h = vh - ins.t - ins.b - TOUCH_TOP * 2;
-    const cy = ins.t + TOUCH_TOP + h / 2;
-    let w = vw - side * 2;
+    const room = vh - ins.t - ins.b - TOUCH_TOP * 2;
+    const h = Math.min(room, TOUCH_MAX_H);
+    const cy = ins.t + TOUCH_TOP + room / 2;
+    let w = Math.min(vw - side * 2, h * TOUCH_ASPECT);
     const keep = [{ x: ins.l + X_BTN, y: ins.t + X_BTN }, corner(".hud-tr")];
     for (let k = 0; k < 40 && keep.some((q) => q && inside(q.x, q.y, vw / 2, cy, w / 2 + TOUCH_CLEAR, h / 2 + TOUCH_CLEAR)); k++) w *= 0.97;
     return { w, h, hubW: w * hub, hubH: h * hub, rx: (w * (1 + hub)) / 4, ry: (h * (1 + hub)) / 4, top: cy };

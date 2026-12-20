@@ -77,6 +77,7 @@ const PROMPT_GAP = 12;
 const HIGHLIGHT_MAX_DEG = 90;
 const TOUCH_LINE_ROOM = 62;
 const TOUCH_TOP = 50;
+const TOUCH_MAX_H = 260;
 
 type Ring = { node: WheelNode | null; choice: number };
 
@@ -354,9 +355,10 @@ export class ChoiceWheel {
       vh = innerHeight;
     let g: WheelGeometry;
     if (document.documentElement.classList.contains("touch")) {
-      const h = Math.max(200, vh - TOUCH_LINE_ROOM - TOUCH_TOP);
-      const w = Math.min(vw - 24, Math.max(h, h * 2.1));
-      g = { w, h, hubW: w * HUB, hubH: h * HUB, rx: (w * (1 + HUB)) / 4, ry: (h * (1 + HUB)) / 4, top: TOUCH_TOP + h / 2 };
+      const room = Math.max(200, vh - TOUCH_LINE_ROOM - TOUCH_TOP);
+      const h = Math.min(room, TOUCH_MAX_H);
+      const w = Math.min(vw - 24, h * 1.9);
+      g = { w, h, hubW: w * HUB, hubH: h * HUB, rx: (w * (1 + HUB)) / 4, ry: (h * (1 + HUB)) / 4, top: TOUCH_TOP + room / 2 };
     } else {
       const d = Math.max(320, Math.min(DESKTOP_MAX, vh - PROMPT_ROOM - TOP_ROOM));
       g = {

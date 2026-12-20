@@ -1,0 +1,4 @@
+{
+  "buildings": {"add": [], "patch": {}, "remove": []},
+  "roads": {"add": []}
+}

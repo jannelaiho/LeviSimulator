@@ -15,6 +15,12 @@ export const BUDGET = {
   terrainStep: minGfx ? 8 : 4,
 };
 
+let reachScale = 1;
+
+export function setCullReachScale(scale: number): void {
+  reachScale = scale;
+}
+
 const ROOTS = new Set(["world"]);
 const KEEP = /terrain|sky|snowfall|plumes|aurora|water|lake|^lifts$/i;
 const TREE_REACH = 0.55;
@@ -62,7 +68,7 @@ export function distanceCull(scene: THREE.Scene, camera: THREE.Camera, now = per
     if (!m.visible) continue;
     tmpS.copy(cullSphere(m)!).applyMatrix4(m.matrixWorld);
     const d = tmpS.center.distanceTo(p) - tmpS.radius;
-    if (d > reach[i]) {
+    if (d > reach[i] * reachScale) {
       m.visible = false;
       hidden.push(m);
     }

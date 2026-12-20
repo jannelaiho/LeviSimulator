@@ -77,12 +77,20 @@ export interface BoundHold {
   dispose(): void;
 }
 
+const films: (() => boolean)[] = [];
+
+export function filmPlaying(): boolean {
+  for (let i = 0; i < films.length; i++) if (films[i]()) return true;
+  return false;
+}
+
 export function bindHoldSkip(app: HTMLElement, active: () => boolean, ready: () => boolean, onSkip: () => void): BoundHold {
   let swallowUntil = 0;
   const hold = new HoldSkip(app, () => {
     if (active()) onSkip();
     swallowUntil = performance.now() + HELD_SWALLOW_MS;
   });
+  films.push(active);
   const swallow = (e: Event): void => {
     if (!active()) {
       if (performance.now() < swallowUntil && e.type !== "keydown") {
@@ -105,6 +113,8 @@ export function bindHoldSkip(app: HTMLElement, active: () => boolean, ready: () 
   return {
     hold,
     dispose() {
+      const at = films.indexOf(active);
+      if (at >= 0) films.splice(at, 1);
       for (const t of TAKEN) window.removeEventListener(t, swallow, { capture: true });
       for (const t of RELEASE) window.removeEventListener(t, release, true);
       hold.dispose();

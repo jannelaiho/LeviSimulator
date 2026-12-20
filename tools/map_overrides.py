@@ -1,5 +1,5 @@
 """Hand-made corrections merged into the OSM-derived features by build_world.py, after the slope and village filter.
-Levels and height travel as OSM-style tags so build_buildings.enrich honours them.
+Levels and height travel as OSM-style tags so build_buildings.enrich honours them (height is the total, as in OSM).
 
 places/<id>/overrides.json:
   buildings.add     extra footprints: {id "ob<n>", kind, points [[x, z], ...], levels?, height?}

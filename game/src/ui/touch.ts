@@ -1,5 +1,5 @@
 import { ARC_CSS, MENU_ICON } from "./touchArc";
-import { skisPillLabel, skisPillShown } from "./skisPill";
+import { SKIS_OFF, skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
 import { touchFullscreenEntry } from "./pwa";
@@ -423,9 +423,9 @@ export class TouchControls {
         this.cLabel = label;
         this.cLower = label.toLowerCase();
         this.cHold = hold;
+        if (SKIS_OFF.test(label)) this.lastOff = label;
       }
-      if (/\boff$/i.test(this.cLabel)) this.lastOff = this.cLabel;
-      const skis = skisPillLabel(c.mode, this.cLabel, this.lastOff);
+      const skis = skisPillLabel(c.skisWorn ?? false, this.cLabel, this.lastOff);
       const eSame = !!this.cLabel && !this.cHold && this.eLower.startsWith(this.cLower);
       show(this.cBtn, skisPillShown(c.mode, skis, eSame));
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;

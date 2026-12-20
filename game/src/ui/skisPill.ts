@@ -1,6 +1,8 @@
-export function skisPillLabel(mode: string, label: string, lastOff: string): string {
+export const SKIS_OFF = /\boff$/i;
+
+export function skisPillLabel(worn: boolean, label: string, lastOff: string): string {
   if (label) return label;
-  return mode === "ski" ? lastOff || "Skis off" : "";
+  return worn ? lastOff || "Skis off" : "";
 }
 
 export function skisPillShown(mode: string, label: string, sameAsE: boolean): boolean {

@@ -31,7 +31,8 @@ import {
   vertexSlice,
 } from "./mesh";
 import { STREET_NAMES, buildSignAtlas, labelKey, type SignAtlas } from "./signs";
-import { dirBoards, liftText, pisteColor, pisteRef, realSignLabels, servedPistes } from "./realSigns";
+import { dirBoards, liftText, realSignLabels, servedPistes } from "./realSigns";
+import { runLabel } from "./runLabels";
 import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";
 import {
   carVariant,
@@ -1700,7 +1701,7 @@ export class Props {
       this.placeQueueStanchions(fr);
       this.occ.add(fr.bx - fr.dx * (fr.q0 + fr.depth / 2), fr.bz - fr.dz * (fr.q0 + fr.depth / 2), fr.depth / 2 + 1.5);
       this.placeLiftTrailMap(fr);
-      const served = servedPistes(lift, this.f.pistes);
+      const served = servedPistes(lift, this.f);
       this.placeLiftPisteSigns(fr, served);
       this.placeLiftSign(fr);
       if (served.length) this.placeTopPisteSigns(lift, served);
@@ -1752,6 +1753,11 @@ export class Props {
     }
   }
 
+  private pisteKey(p: PisteData): string {
+    const r = runLabel(this.f, p)!;
+    return labelKey.piste(r.ref, r.color);
+  }
+
   private placeLiftPisteSigns(fr: LiftFrame, served: ReturnType<typeof servedPistes>): void {
     const { bx, bz, dx, dz, sx, sz, yawDown, halfW, q0 } = fr;
     served.forEach(({ p }, k) => {
@@ -1760,7 +1766,7 @@ export class Props {
       if (!this.free(px, pz, 0.4, 0.3, true)) return;
       this.kBegin(px, pz);
       this.put(P.pole(2.4), px, pz, 0);
-      this.signQuad(labelKey.piste(pisteRef(p), pisteColor(p)), 0.55, 0.55, px, pz, this.y(px, pz) + 2.15, yawDown);
+      this.signQuad(this.pisteKey(p), 0.55, 0.55, px, pz, this.y(px, pz) + 2.15, yawDown);
       this.kEnd("sign", 0.25);
       this.occ.add(px, pz, 0.5);
       this.count("pisteSigns");
@@ -1960,7 +1966,7 @@ export class Props {
           const yaw = Math.atan2(-dx, -dz);
           this.kBegin(px, pz);
           this.put(P.pole(2.4), px, pz, 0);
-          this.signQuad(labelKey.piste(pisteRef(p), pisteColor(p)), 0.6, 0.6, px, pz, this.y(px, pz) + 2.15, yaw);
+          this.signQuad(this.pisteKey(p), 0.6, 0.6, px, pz, this.y(px, pz) + 2.15, yaw);
           this.kEnd("sign", 0.25);
           this.occ.add(px, pz, 0.5);
           this.count("pisteSigns");

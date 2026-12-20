@@ -1,5 +1,6 @@
-import { DIFFICULTY_COLOR, type LiftData, type PisteData, type WorldFeatures } from "../types";
+import type { LiftData, PisteData, WorldFeatures } from "../types";
 import signs from "../../../places/levi/signs.json" with { type: "json" };
+import { runLabel } from "./runLabels";
 import type { SignLabels } from "./signs";
 
 export interface DirTarget {
@@ -34,12 +35,12 @@ export function signRoad(f: WorldFeatures, i: number, village: [number, number])
   return Math.hypot(x0 - village[0], z0 - village[1]) <= signs.signRoadRadius;
 }
 
-export function servedPistes(lift: LiftData, pistes: PisteData[], n = 3): { p: PisteData; end: [number, number] }[] {
+export function servedPistes(lift: LiftData, f: WorldFeatures, n = 3): { p: PisteData; end: [number, number] }[] {
   const [tx, tz] = lift.points[lift.points.length - 1];
   const out: { p: PisteData; end: [number, number] }[] = [];
   const refs = new Set<string>();
-  const cands = pistes
-    .filter((p) => p.type === "downhill" && !p.area && p.ref && p.points.length >= 2)
+  const cands = f.pistes
+    .filter((p) => p.type === "downhill" && !p.area && p.points.length >= 2 && runLabel(f, p))
     .map((p) => {
       const a = p.points[0],
         b = p.points[p.points.length - 1];
@@ -50,7 +51,7 @@ export function servedPistes(lift: LiftData, pistes: PisteData[], n = 3): { p: P
     .filter((q) => q.d < 120)
     .sort((a, b) => a.d - b.d);
   for (const q of cands) {
-    const ref = q.p.ref!.split(";")[0];
+    const ref = runLabel(f, q.p)!.ref;
     if (refs.has(ref)) continue;
     refs.add(ref);
     out.push({ p: q.p, end: q.end });
@@ -59,8 +60,6 @@ export function servedPistes(lift: LiftData, pistes: PisteData[], n = 3): { p: P
   return out;
 }
 
-export const pisteRef = (p: PisteData): string => (p.ref ?? "").split(";")[0];
-export const pisteColor = (p: PisteData): string => DIFFICULTY_COLOR[p.difficulty];
 export const liftText = (l: LiftData): string | null => (l.ref ? `${l.ref} · ${l.label ?? l.name}` : null);
 
 export function realSignLabels(f: WorldFeatures, village: [number, number]): SignLabels {
@@ -80,7 +79,10 @@ export function realSignLabels(f: WorldFeatures, village: [number, number]): Sig
   for (const l of f.lifts) {
     const t = liftText(l);
     if (t) lifts.push(t);
-    for (const { p } of servedPistes(l, f.pistes)) pistes.push({ ref: pisteRef(p), color: pisteColor(p) });
+    for (const { p } of servedPistes(l, f)) {
+      const r = runLabel(f, p)!;
+      pistes.push({ ref: r.ref, color: r.color });
+    }
   }
   return { streets: [...streets], dirs, pistes, lifts };
 }

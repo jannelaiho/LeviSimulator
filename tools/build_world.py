@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from pyproj import Transformer
 
 from area import CE, CN, E0, E1, N0, N1
+from map_overrides import apply_building_overrides, apply_road_overrides, load_overrides
 from place import PLACE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -466,6 +467,9 @@ def main():
     nodes, ways, rels, tagged = load_osm()
     lifts, pistes, buildings, roads = build_features(nodes, ways, rels, tagged, heightfn)
     buildings = filter_buildings(buildings, pistes, lifts)
+    overrides = load_overrides()
+    buildings = apply_building_overrides(buildings, overrides, DEFAULT_HEIGHT)
+    roads = apply_road_overrides(roads, overrides)
     building_index(buildings)
     from build_buildings import enrich as enrich_buildings
     enrich_buildings(buildings, ortho=np.load(RAW / "ortho_2m.npy"))

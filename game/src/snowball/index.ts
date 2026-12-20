@@ -32,6 +32,7 @@ import { Forts } from "./forts";
 import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight";
 import { FIGHT_QID, SNOW_QID, modT, unwrapT } from "./proto";
 import { WEAPONS } from "../combat/weapons";
+import { filmPlaying } from "../cutscene/holdSkip";
 
 export interface SnowballOptions {
   scene: THREE.Scene;
@@ -325,7 +326,7 @@ export class SnowballGlue {
 
   canScoop(s: SimState): boolean {
     const p = s.player;
-    if (s.interior || s.blackout || ladderClimbing(s) || (s.brawl?.downT ?? 0) > 0 || this.scoop) return false;
+    if (s.interior || s.blackout || ladderClimbing(s) || (s.brawl?.downT ?? 0) > 0 || this.scoop || filmPlaying()) return false;
     if (p.mode !== "walk" && !(p.mode === "ski" && p.speed < 0.8)) return false;
     if (p.mode === "walk" && p.speed > 2.5) return false;
     if (s.crime?.weapon || s.carry?.hand || p.bench || p.butt) return false;

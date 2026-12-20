@@ -3,6 +3,7 @@ import { current, preferE, promptFor, touchTagsE } from "../player/actions";
 import { TOUCH } from "../ui/device";
 import { TouchControls } from "../ui/touch";
 import type { Game } from "./game";
+import { filmPlaying } from "../cutscene/holdSkip";
 import { overlayOpen } from "./overlays";
 
 export const mountTouch = (g: Game): TouchControls | null => {
@@ -27,9 +28,9 @@ export const mountTouch = (g: Game): TouchControls | null => {
       camera: phone.selfie,
       wheel: wheels.isOpen,
       game: host.get("events").karaoke.active ? "karaoke" : host.get("minigames").current || interiors.bar.busy ? "game" : null,
-      e: brawl.down || g.run.state.blackout ? "" : promptFor("E", g.run.state),
-      q: brawl.down || g.run.state.blackout ? "" : promptFor("Q", g.run.state),
-      c: !brawl.down && !g.run.state.blackout ? promptFor("C", g.run.state) : "",
+      e: brawl.down || g.run.state.blackout || filmPlaying() ? "" : promptFor("E", g.run.state),
+      q: brawl.down || g.run.state.blackout || filmPlaying() ? "" : promptFor("Q", g.run.state),
+      c: !brawl.down && !g.run.state.blackout && !filmPlaying() ? promptFor("C", g.run.state) : "",
       gun: !!host.get("crime").guns.drawn(),
       mode: g.run.state.player.mode,
       shotski: !!g.run.state.shotski?.run,

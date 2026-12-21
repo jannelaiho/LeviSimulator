@@ -78,6 +78,9 @@ ok(
 ok(M.quietDpr(1.5, 4) === 1 && M.quietDpr(1, 2) === 1, "the last step is a render scale of 1, never below");
 ok(M.quietFps(60, 1) === 40 && M.quietFps(0, 2) === 40 && M.quietFps(30, 1) === 30, "early steps cap at 40 fps");
 ok(M.quietFps(60, 1, false) === 60, "a 60 Hz display is left alone by the early steps");
+ok(M.capFastFps(60, 8.3, true) === 40 && M.capFastFps(0, 8.3, true) === 40, "a fast screen is held at 40 fps from the start");
+ok(M.capFastFps(30, 8.3, true) === 30 && M.capFastFps(60, 16.7, true) === 60, "30 fps and 60 Hz screens are untouched");
+ok(M.capFastFps(60, 8.3, false) === 60, "turning the cap off restores the old rate");
 ok(M.quietFps(60, 3) === 30 && M.quietFps(0, 3) === 30 && M.quietFps(60, 0) === 60, "step 3 drops to 30 fps");
 
 const cap = new M.FrameCap();

@@ -3,6 +3,7 @@
 //   node tests/e2e/world-hash.mjs <base url A> <base url B>        record both and compare
 //   node tests/e2e/world-hash.mjs --diff <a.json> <b.json>        compare two recordings
 // Exit 0 when nothing but the known animated objects differ, 1 otherwise. Add --all to also list those, --ignore <regex> to skip more paths, --tier to set graphics (default low: on high the HD tree models load in the background and rewrite the tree instances, so two loads differ).
+// Two builds from one checkout: `vite preview` takes a command lock per project, so serve the second build from another worktree (git worktree add) or with a plain static server (python3 -m http.server) on another port.
 // Run it on main twice first when in doubt: the two recordings of one build must match.
 import fs from "node:fs";
 import { chromium } from "playwright";

@@ -1,14 +1,14 @@
 // Frames a second, main-thread busy time and renderer/GPU CPU time per scene. Run on a real GPU (macOS); on software WebGL the numbers say little.
-// node tests/e2e/power-bench.mjs <base url> <label> [--tier high|medium|low] [--seconds 15] [--fps 30|60|0] [--profile "village square"]
+// node tests/e2e/power-bench.mjs <base url> <label> [--tier high|medium|low] [--seconds 15] [--fps 30|60|0] [--profile "village square"] [--date YYYY-MM-DD[THH:MM]] [--time HH:MM]
 //   [--vs <base url B> [--vs-label <label B>] [--rounds 2]]  A/B: both builds open in tabs of one browser and each scene is measured on A and B in turn (order flips each round), so a run compares them under the same load; the table shows load average and the mean and difference per scene
 import os from "node:os";
 import { chromium } from "playwright";
-import { GPU_ARGS, enterGame, neutralQuery, waitTitle, until } from "./lib.mjs";
+import { GPU_ARGS, enterGame, neutralQuery, waitTitle, until, worldTo } from "./lib.mjs";
 
 const a = process.argv.slice(2);
 const [base, label] = a;
 if (!base || !label) {
-  console.error("usage: node tests/e2e/power-bench.mjs <base url> <label> [--tier t] [--seconds n] [--fps n]");
+  console.error("usage: node tests/e2e/power-bench.mjs <base url> <label> [--tier t] [--seconds n] [--fps n] [--date d] [--time HH:MM]");
   process.exit(2);
 }
 const opt = (k, d) => (a.includes(`--${k}`) ? a[a.indexOf(`--${k}`) + 1] : d);
@@ -16,6 +16,9 @@ const tier = opt("tier", "high");
 const seconds = Number(opt("seconds", 15));
 const fps = opt("fps", "");
 const profile = opt("profile", "");
+const date = opt("date", "");
+const time = opt("time", "");
+const dateQuery = date ? `&date=${encodeURIComponent(date)}` : "";
 const vs = opt("vs", "");
 const rounds = Math.max(1, Number(opt("rounds", vs ? 2 : 1)));
 const labels = vs ? [label, opt("vs-label", `${label}-vs`)] : [label];
@@ -142,13 +145,20 @@ try {
     }
   };
   await each(async ({ page, base }) => {
-    await page.goto(`${base}/?debug${neutralQuery("")}`);
+    await page.goto(`${base}/?debug${dateQuery}${neutralQuery(dateQuery)}`);
     await waitTitle(page);
     await hook(page);
   });
   await measureAll("title");
   await each(async ({ page }) => {
     await enterGame(page);
+    if (time) {
+      const [h, m = 0] = time.split(":").map(Number);
+      const shared = await page.evaluate(() => !!window.__levi.state.clockShared);
+      if (shared) {
+        if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${time}`);
+      } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
+    }
     await hook(page);
   });
   const go = (page, where) =>

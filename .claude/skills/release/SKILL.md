@@ -32,9 +32,8 @@ before merging; no one edits the release notes after the draft is created.
 Use `sh tools/release.sh` for the local preflight. It runs T0 and the affected e2e selection
 on a worktree of `origin/main`, and always runs the smoke set when no tests are selected. If `test:affected` prints
 `FULL`, choose the tests covering the changed files and pass them with `--e2e-selection <regex>`; the smoke set is
-added automatically. Enable **Settings → Releases → Enable release immutability** before the first release; this
-is what makes GitHub reject tag movement if a draft is published concurrently with an update. The setting applies
-to releases published after it is enabled. The script runs checks but never publishes. After the merge's draft
+added automatically. The owner enables **Settings → Releases → Enable release immutability** once; it makes GitHub reject tag
+movement if a draft is published concurrently with an update. Do not change it, only check it is on. The script runs checks but never publishes. After the merge's draft
 update workflow succeeds, click **Publish release** in GitHub; that triggers the deploy workflow.
 
 ### Before

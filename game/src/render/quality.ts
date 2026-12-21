@@ -203,6 +203,11 @@ export function mountQualitySetting(): void {
     (on) => adaptiveQuiet.setEnabled(on),
   );
   addSettingToggle(
+    "Cap fast screens at 40 fps",
+    () => frameCap.capFast,
+    (on) => frameCap.setCapFast(on),
+  );
+  addSettingToggle(
     "Outlines",
     () => stylePrefs.outlines,
     (on) => stylePrefs.set("outlines", on),

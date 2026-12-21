@@ -1,4 +1,4 @@
-import { adaptiveQuiet, quietFps } from "./adaptiveQuiet";
+import { adaptiveQuiet, EARLY_FPS, quietFps } from "./adaptiveQuiet";
 
 export const FPS_CHOICES = [30, 60, 0] as const;
 export type FpsChoice = (typeof FPS_CHOICES)[number];
@@ -7,6 +7,12 @@ export const QUIET_FPS = 30;
 export const COVERED_MS = 500;
 
 const KEY = "levisim.fps";
+const CAP_KEY = "levisim.fastcap";
+const FAST_DISPLAY_MS = 9.5;
+
+export function readFastCap(): boolean {
+  return typeof localStorage === "undefined" || localStorage.getItem(CAP_KEY) !== "0";
+}
 
 export function readFpsSetting(): FpsChoice {
   const s = typeof localStorage !== "undefined" ? localStorage.getItem(KEY) : null;
@@ -16,6 +22,7 @@ export function readFpsSetting(): FpsChoice {
 
 export class FrameCap {
   fps: FpsChoice = readFpsSetting();
+  fastCap = readFastCap();
   private next = 0;
   private prev = 0;
   // ms
@@ -33,8 +40,15 @@ export class FrameCap {
     localStorage.setItem(KEY, String(fps));
   }
 
+  setFastCap(on: boolean): void {
+    this.fastCap = on;
+    localStorage.setItem(CAP_KEY, on ? "1" : "0");
+  }
+
   limit(quiet: boolean): number {
-    const fps = quietFps(this.fps, adaptiveQuiet.step, this.interval < 9.5);
+    const fast = this.interval < FAST_DISPLAY_MS;
+    let fps = quietFps(this.fps, adaptiveQuiet.step, fast);
+    if (this.fastCap && fast && (fps === 0 || fps > EARLY_FPS)) fps = EARLY_FPS;
     if (!quiet) return fps;
     return fps === 0 ? QUIET_FPS : Math.min(fps, QUIET_FPS);
   }

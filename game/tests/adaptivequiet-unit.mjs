@@ -83,4 +83,18 @@ ok(M.quietFps(60, 3) === 30 && M.quietFps(0, 3) === 30 && M.quietFps(60, 0) === 
 const cap = new M.FrameCap();
 ok(cap.limit(false) === 60, "no step leaves the limit alone");
 
+const fast = new M.FrameCap();
+fast.interval = 1000 / 120;
+ok(fast.limit(false) === 40, "a 120 Hz screen is held at 40 fps from the start");
+fast.fps = 0;
+ok(fast.limit(false) === 40, "Screen rate is held at 40 fps on a 120 Hz screen");
+fast.fps = 30;
+ok(fast.limit(false) === 30, "30 fps stays 30 on a 120 Hz screen");
+fast.fps = 60;
+fast.fastCap = false;
+ok(fast.limit(false) === 60, "switching the cap off restores 60 fps");
+fast.fastCap = true;
+fast.interval = 1000 / 60;
+ok(fast.limit(false) === 60, "a 60 Hz screen is left alone");
+
 process.exit(bad ? 1 : 0);

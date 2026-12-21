@@ -198,6 +198,11 @@ export function mountQualitySetting(): void {
   l.append(sel);
   box.prepend(l, frameRateSetting());
   addSettingToggle(
+    "Cap fast screens at 40 fps",
+    () => frameCap.fastCap,
+    (on) => frameCap.setFastCap(on),
+  );
+  addSettingToggle(
     "Quiet mode: auto",
     () => adaptiveQuiet.enabled,
     (on) => adaptiveQuiet.setEnabled(on),

@@ -81,6 +81,11 @@ ok(M.quietFps(60, 1, false) === 60, "a 60 Hz display is left alone by the early 
 ok(M.capFastFps(60, 8.3, true) === 40 && M.capFastFps(0, 8.3, true) === 40, "a fast screen is held at 40 fps from the start");
 ok(M.capFastFps(30, 8.3, true) === 30 && M.capFastFps(60, 16.7, true) === 60, "30 fps and 60 Hz screens are untouched");
 ok(M.capFastFps(60, 8.3, false) === 60, "turning the cap off restores the old rate");
+const fc = new M.FrameCap();
+fc.due(1000, 40);
+ok(fc.timesWork, "the frame-time probe still runs under the 40 fps cap");
+fc.due(2000, 30);
+ok(!fc.timesWork, "the probe stays off at 30 fps");
 ok(M.quietFps(60, 3) === 30 && M.quietFps(0, 3) === 30 && M.quietFps(60, 0) === 60, "step 3 drops to 30 fps");
 
 const cap = new M.FrameCap();

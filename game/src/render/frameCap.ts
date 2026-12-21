@@ -35,7 +35,7 @@ export class FrameCap {
   private lastLimit = 0;
 
   get timesWork(): boolean {
-    return this.lastLimit === 0 || this.lastLimit >= 60;
+    return this.lastLimit === 0 || this.lastLimit >= EARLY_FPS;
   }
 
   set(fps: FpsChoice): void {

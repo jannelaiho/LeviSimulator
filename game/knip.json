@@ -3,6 +3,7 @@
   "entry": [
     "src/main.ts",
     "src/**/*.feature.ts",
+    "../places/*/content/**/*.ts",
     "src/audio/offline.ts",
     "src/radio/offline.ts",
     "worker/index.ts",
@@ -11,7 +12,7 @@
     "*.html",
     "vite.config.ts"
   ],
-  "project": ["src/**/*.ts", "worker/**/*.ts", "tools/**/*.mjs"],
+  "project": ["src/**/*.ts", "worker/**/*.ts", "tools/**/*.mjs", "../places/*/content/**/*.ts"],
   "ignore": ["src/net/protocol.ts", "worker/protocol*.ts"],
   "ignoreDependencies": ["wrangler"]
 }

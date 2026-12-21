@@ -9,6 +9,7 @@ export const COVERED_MS = 500;
 const KEY = "levisim.fps";
 const CAP_KEY = "levisim.fastcap";
 const FAST_DISPLAY_MS = 9.5;
+const SLOW_DISPLAY_MS = 13;
 
 export function readFastCap(): boolean {
   return typeof localStorage === "undefined" || localStorage.getItem(CAP_KEY) !== "0";
@@ -29,9 +30,10 @@ export class FrameCap {
   private interval = 1000 / 60;
 
   private lastLimit = 0;
+  private fastDisplay = false;
 
   get timesWork(): boolean {
-    return this.lastLimit === 0 || this.lastLimit >= 60;
+    return this.lastLimit === 0 || this.lastLimit >= EARLY_FPS;
   }
 
   set(fps: FpsChoice): void {
@@ -46,7 +48,9 @@ export class FrameCap {
   }
 
   limit(quiet: boolean): number {
-    const fast = this.interval < FAST_DISPLAY_MS;
+    if (this.interval < FAST_DISPLAY_MS) this.fastDisplay = true;
+    else if (this.interval > SLOW_DISPLAY_MS) this.fastDisplay = false;
+    const fast = this.fastDisplay;
     let fps = quietFps(this.fps, adaptiveQuiet.step, fast);
     if (this.fastCap && fast && (fps === 0 || fps > EARLY_FPS)) fps = EARLY_FPS;
     if (!quiet) return fps;

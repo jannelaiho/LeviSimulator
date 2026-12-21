@@ -96,5 +96,16 @@ ok(fast.limit(false) === 60, "switching the cap off restores 60 fps");
 fast.fastCap = true;
 fast.interval = 1000 / 60;
 ok(fast.limit(false) === 60, "a 60 Hz screen is left alone");
+const loaded = new M.FrameCap();
+loaded.interval = 1000 / 120;
+loaded.limit(false);
+loaded.interval = 11;
+ok(loaded.limit(false) === 40, "load that slows frames a little keeps the 40 fps cap");
+loaded.interval = 16.7;
+ok(loaded.limit(false) === 60, "a clearly 60 Hz rate drops the cap");
+const timed = new M.FrameCap();
+timed.interval = 1000 / 120;
+timed.due(0, timed.limit(false));
+ok(timed.timesWork === true, "frames at the 40 fps cap still feed the quality probe");
 
 process.exit(bad ? 1 : 0);

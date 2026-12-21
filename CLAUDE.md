@@ -89,8 +89,7 @@ The rules agents break most often:
 
 - Commands, from `game/` (Node 26): `npm run dev`, `typecheck`, `test:unit`, `check` (Biome CI). `tools/check.sh` runs the same T0 gate that GitHub runs.
 - While iterating run only the tests your change affects (`tools/run-e2e.sh --tests '<regex>'`). After the independent
-  review, run `npm run test:pr` from `game/` **once**, on the head you mean to merge, after rebasing onto latest
-  `main`. Format only with `npm run format` (Biome), never Prettier.
+  review, run `npm run test:pr` from `game/` **once**, on the head you mean to merge (rebase by hand only on a conflict; the merge rebases a branch that is merely behind `main`). Format only with `npm run format` (Biome), never Prettier.
 - **Never end your turn, or reply, while `test:pr` runs:** the run is stopped with the session. Run it detached and
   wait on its log in the same turn (command in docs/agent-testing-run.md). Runs never overlap.
 - **E2E covers only critical player flows;** a new feature gets unit tests, not a new E2E script. Tests press the

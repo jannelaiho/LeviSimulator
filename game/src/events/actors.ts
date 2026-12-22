@@ -19,6 +19,7 @@ export interface Actor extends Body {
   aim: number;
   variant: number;
   soft?: boolean;
+  plough?: number;
   leaving?: number;
   lx?: number;
   lz?: number;
@@ -54,7 +55,7 @@ function actPose(pose: Pose, a: Actor, t: number, gsp: number): void {
       walkPose(pose, a.phase, gsp);
       break;
     case "ski":
-      skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.35 * Math.min(1, Math.max(0, ((a.gsp ?? a.speed) - 1.5) / 4)), 0.1, 0, -0.25, t, a.seed);
+      skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.35 * Math.min(1, Math.max(0, ((a.gsp ?? a.speed) - 1.5) / 4)), 0.1, a.plough ?? 0, -0.25, t, a.seed);
       break;
     case "torch":
       skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.3 * Math.min(1, Math.max(0, ((a.gsp ?? a.speed) - 1.5) / 4)), 0, 0.2, -0.25, t, a.seed);

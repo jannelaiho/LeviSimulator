@@ -10,7 +10,7 @@ import { SKI_POIS } from "../ui/skiPois";
 import { LOW_END, PHONE } from "../ui/device";
 import { type EdgeOut, LabelBoxes, type MapView, distanceKey, distanceText, edgeArrow, screenX, screenY } from "./mapMath";
 import type { Place } from "./mapData";
-import { FONT, PAL, TARGET_COLOR, drawMe, drawPlaceIcon, drawPlayerDot, drawTarget, haloText } from "./mapPaint";
+import { FONT, LOOK, PAL, TARGET_COLOR, drawMe, drawPlaceIcon, drawPlayerDot, drawTarget, haloText } from "./mapPaint";
 import { drawLabels, LabelFonts } from "./mapLabels";
 import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
@@ -325,7 +325,7 @@ export class MiniMap {
       const b = i < BEAR_BLIPS.length ? BEAR_BLIPS[i] : MOOSE_BLIPS[i - BEAR_BLIPS.length];
       c.beginPath();
       c.arc(screenX(v, b.x) * pr, screenY(v, b.z) * pr, 3.2 * pr, 0, TAU);
-      c.fillStyle = i < BEAR_BLIPS.length ? "#6b4a2e" : "#3a2a1c";
+      c.fillStyle = i < BEAR_BLIPS.length ? LOOK.marks.bear : LOOK.marks.moose;
       c.fill();
       c.stroke();
     }
@@ -349,7 +349,7 @@ export class MiniMap {
     c.font = this.fontSmall;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillStyle = "#ff8a78";
+    c.fillStyle = LOOK.marks.north;
     c.fillText("N", S / 2, 7.5 * pr);
     const sm = this.scaleM[this.zoom];
     const sl = (sm / v.mpp) * pr;
@@ -415,7 +415,7 @@ export class MiniMap {
     const pr = this.pr;
     c.beginPath();
     c.arc((x + SIZE / 2) * pr, (y + SIZE / 2) * pr, (car ? 4 : 2.8) * pr, 0, TAU);
-    c.fillStyle = car === this.flash ? "#2a5cff" : "#ff2b2b";
+    c.fillStyle = car === this.flash ? LOOK.marks.policeFlash : LOOK.marks.police;
     c.fill();
     c.lineWidth = pr;
     c.strokeStyle = "#fff";
@@ -428,7 +428,7 @@ export class MiniMap {
         zy = screenY(v, zn.z) * pr,
         zr = (zn.r / v.mpp) * pr;
       c.globalAlpha = 0.4 * zn.a;
-      c.fillStyle = "#a78bff";
+      c.fillStyle = LOOK.marks.hop;
       c.beginPath();
       c.arc(zx, zy, zr, 0, TAU);
       c.fill();
@@ -444,7 +444,7 @@ export class MiniMap {
         const px = h + Math.cos(a) * (h - 12 * pr),
           py = h + Math.sin(a) * (h - 12 * pr);
         c.globalAlpha = zn.a;
-        c.fillStyle = "#a78bff";
+        c.fillStyle = LOOK.marks.hop;
         c.strokeStyle = "#fff";
         c.lineWidth = 2 * pr;
         c.beginPath();

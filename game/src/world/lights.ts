@@ -1,10 +1,9 @@
 import { hiDetail } from "../render/quality";
+import { FLOOD_TINT_GLSL } from "./floodTint";
 import { VILLAGE_LIGHT_GLSL, type VillageLightMap, type VillageLightUniforms } from "./villageLight";
 // Cheap night lighting: a baked "glow map" for light pools on the terrain,
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
-
-export const FLOOD_TINT_GLSL = "vec3(1.0, 0.93, 0.78) * 1.8";
 
 export interface LightSource {
   x: number;

@@ -208,8 +208,10 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
   client.status = "online";
   ahead.step(0.3);
   check(ahead.daily.data.cur.day === Math.floor(NOW / DAY) && told(ahead.toasts) === 1, "then today's challenges start and are announced");
+  check(ahead.daily.status().list.length > 0, "and are listed");
   client.status = "connecting";
   server = false;
+  check(ahead.daily.status().list.length === 0, "goals of another day are never listed as today's");
   ahead.step(0.3);
   check(ahead.daily.data.cur.day === Math.floor(NOW / DAY), "a later reconnect does not start tomorrow's either");
 

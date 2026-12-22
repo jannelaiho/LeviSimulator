@@ -12,7 +12,13 @@ export const DYES = {
   rose: "#cc7488",
   teal: "#3b8288",
   moss: "#8c9a4c",
+  cobalt: "#3f7fb4",
+  royal: "#2f4f94",
+  cerise: "#a63c6a",
+  camel: "#a98c62",
+  flannel: "#6a6f76",
 } as const;
+const COLOURED = Object.values(DYES).filter((dye) => dye !== DYES.soot);
 
 const DYE_GLSL = `
 vec3 kuntaDye(vec3 linear) {
@@ -23,8 +29,8 @@ vec3 kuntaDye(vec3 linear) {
   if (pick == ${glsl(INKS.line)}) return ${glsl(DYES.soot)};
   vec3 off = (c - g) - (pick - dot(pick, W));
   float best = (g - dot(pick, W)) * (g - dot(pick, W)) + 2.2 * dot(off, off);
-  const vec3 dyes[4] = vec3[4](${[DYES.plum, DYES.rose, DYES.teal, DYES.moss].map(glsl).join(", ")});
-  for (int i = 0; i < 4; i++) {
+  const vec3 dyes[${COLOURED.length}] = vec3[${COLOURED.length}](${COLOURED.map(glsl).join(", ")});
+  for (int i = 0; i < ${COLOURED.length}; i++) {
     float k = dot(dyes[i], W);
     vec3 hue = (c - g) - (dyes[i] - k);
     float d = (g - k) * (g - k) + 2.2 * dot(hue, hue);
@@ -109,7 +115,9 @@ void drawCloth(inout vec3 col) {
   const vec3 W = vec3(0.3, 0.59, 0.11);
   float own = max(dot(vC1, W), 1e-3), now = dot(col, W);
   vec3 hue = abs(col / max(now, 1e-3) - vC1 / own);
+  vec3 trimHue = abs(col / max(now, 1e-3) - vC2 / max(dot(vC2, W), 1e-3));
   if (now < own * 1.6 && max(hue.r, max(hue.g, hue.b)) < 0.35) col = vC1;
+  else if (now > 0.03 && max(trimHue.r, max(trimHue.g, trimHue.b)) < 0.35) col = vC2;
   else kPenned = now < 0.03 && own > 0.03;
   if (vMat != 0 || CLOTH != 3 && CLOTH != 4 || kPx > 0.006) return;
   // a quilted coat is a few short strokes, not a pattern

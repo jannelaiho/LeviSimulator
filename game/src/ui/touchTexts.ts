@@ -27,6 +27,7 @@ const PHRASES: [RegExp, string][] = [
   [/\bM: map,/g, "Map:"],
   [/then hold S backflip · W frontflip · A\/D spin/g, "then stick back: backflip · forward: frontflip · sideways: spin"],
   [/\bthen E(?=$| near)/g, "then tap E"],
+  [/\bthen E again for/g, "tap again for"],
   [/ ?\((?:E|M|P)\)/g, ""],
   [/Shift\+LMB: throw/g, "THROW: throw"],
   [/\bLMB: throw/g, "THROW: throw"],

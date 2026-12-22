@@ -12,6 +12,7 @@ import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
 import { audio } from "../audio";
+import { touchText } from "./touchTexts";
 import type { TouchCtx } from "./touchTypes";
 export type { TouchCtx } from "./touchTypes";
 
@@ -666,7 +667,7 @@ export class TouchControls {
     show(this.eBtn, !!(label || hold));
     if (!label && !hold) return;
     this.eBtn.querySelector(".ic")!.innerHTML = ICON[iconFor(label || hold)];
-    this.eBtn.querySelector(".t")!.textContent = label || hold.charAt(0).toUpperCase() + hold.slice(1);
+    this.eBtn.querySelector(".t")!.textContent = label ? touchText(label) : hold.charAt(0).toUpperCase() + hold.slice(1);
     this.eDanger = !!label && DANGER.test(label);
     if (!this.eDanger) this.cancelConfirm();
     this.eBtn.classList.toggle("danger", this.eDanger);

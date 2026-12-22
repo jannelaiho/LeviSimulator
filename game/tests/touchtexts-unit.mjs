@@ -24,6 +24,7 @@ const known = [
   ["Friends join by pressing E at the hut.", "Friends join by tapping the action button at the hut."],
   ["It's −22 °C outside. E again to go anyway.", "It's −22 °C outside. Tap the action button again to go anyway."],
   ["Report to Jouni (E)", "Report to Jouni"],
+  ["Skis off (then E again for the Volvoo 245)", "Skis off (tap again for the Volvoo 245)"],
   ["You slot them into the rack. (E at the rack: take them)", "You slot them into the rack. (action button at the rack: take them)"],
   ["Q: sip · hold Q: throw.", "Hands button: sip · Hold the Hands button: throw."],
   ["Press C to put skis on.", "Tap the Skis button to put skis on."],

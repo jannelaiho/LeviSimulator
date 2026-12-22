@@ -26,7 +26,6 @@ const log = (length: number, yaw: number, x: number, z: number, y = 0.07) =>
     LOG,
   );
 
-/** A log fire on the snow with a coffee pot hanging from a leaning birch pole. */
 function camp(): THREE.BufferGeometry {
   return mergeGeometries([
     log(0.9, 0.2, 0, 0.12),

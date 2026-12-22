@@ -520,7 +520,7 @@ export class Sky {
     if (edge > 0) u.uSunAmt.value = edge * (this.artOnSky ? 1 : EDGE_GLARE);
     if (S > 0.001) this.sunDir.copy(_sunDir).normalize();
     this.setClouds(t, Math.max(S, edge * 0.5), cl, bz, grey, greyLight);
-    if (D <= 0.01) u.uCover.value *= this.wisps;
+    if (D <= 0.01) u.uCover.value *= THREE.MathUtils.lerp(this.wisps, 1, cl);
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
     this.hemi.color.lerp(AURORA_LIGHT.color, AURORA_LIGHT.amount * this.auroraVis());
@@ -539,7 +539,7 @@ export class Sky {
     }
   }
 
-  /** The first days after the polar night: only the upper edge of the sun rolls along the southern fells, and the village stays in the shade of its own. */
+  /** The last days before the polar night and the first after it: only the upper edge of the sun rolls along the southern fells, and the village stays in the shade of its own. */
   private showSunEdge(h: number, cl: number, bz: number): number {
     const noon = weather.sunNoon ?? 12;
     const half = weather.sunHalf ?? 0;

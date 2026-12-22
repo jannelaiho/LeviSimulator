@@ -107,9 +107,9 @@ ok(
 );
 
 const sky = new M.Sky(new M.Scene());
-const light = (hour, y) => {
+const light = (hour, y, cloud = 0) => {
   sky.group.position.set(view.x, y, view.z);
-  Object.assign(M.weather, { cloud: 0, snow: 0, daylight: 0, sunNoon: sun.noon, sunHalf: sun.half, sunElev: sun.maxElev, wxKind: null, wxK: 0 });
+  Object.assign(M.weather, { cloud, snow: 0, daylight: 0, sunNoon: sun.noon, sunHalf: sun.half, sunElev: sun.maxElev, wxKind: null, wxK: 0 });
   sky.setTimeOfDay(hour);
   return { sun: M.SUN_DISC.amount, light: sky.dir.intensity };
 };
@@ -119,6 +119,14 @@ ok(noon.sun > 0.95, "at noon the sun shows from the top");
 ok(light(sun.noon, W.heightAt(...r.places.square) + 2).sun === 0, "and not from the village");
 ok(light(sun.noon - 0.5, top).sun === 0 && light(sun.noon + 0.5, top).sun === 0, "half an hour earlier or later there is none");
 ok(noon.light > light(sun.noon - 0.5, top).light * 1.3, "it lights the snow");
+const cover = (hour, cloud) => {
+  light(hour, top, cloud);
+  return sky.domeMat.uniforms.uCover.value;
+};
+ok(
+  cover(sun.noon, 0) === 0 && Math.abs(cover(sun.noon, 1) - cover(sun.noon - 3, 1)) < 0.01,
+  "a clear sky is empty for the sun, an overcast one keeps its clouds",
+);
 let biggest = 0;
 let prev = light(M.sunRises(sun) - 0.02, top).light;
 for (let h = M.sunRises(sun) - 0.02; h < M.sunSets(sun) + 0.02; h += 1 / 3600) {
@@ -157,6 +165,15 @@ ok(
 );
 for (let i = 0; i < 80; i++) f.update(0.1, s);
 ok(s.deeds.sunrise === 1 && toasts.length === 1, "once");
+const other = M.newState(view.x, view.z, 8);
+other.time = s.time;
+other.player.mode = "walk";
+for (let i = 0; i < 40; i++) f.update(0.1, other);
+ok(other.sunExcuse === true && toasts.length === 2, "another character sees it for themselves");
+f.update(0.1, s);
+f.update(0.1, JSON.parse(JSON.stringify(s)));
+for (let i = 0; i < 40; i++) f.update(0.1, s);
+ok(toasts.length === 2, "a reload does not give a second note");
 camera.position.set(view.x, top, view.z);
 camera.lookAt(view.x, top, view.z + 10);
 ok(f.sunInPicture(), "a photo to the south has the sun in it");

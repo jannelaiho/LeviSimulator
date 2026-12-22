@@ -158,6 +158,7 @@ export interface SimState {
   seasonGifts?: string[];
   lastParcels?: import("../lastParcels/rules").Round;
   sunExcuse?: boolean;
+  sunSeen?: string;
   ice?: import("./iceTypes").IceState;
   party?: import("./partyTypes").PartyState;
   crime?: import("./crimeTypes").CrimeState;

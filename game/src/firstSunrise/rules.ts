@@ -52,7 +52,6 @@ export function route(points: readonly Pt[]): Route {
 
 export const walkMinutes = (metres: number): number => (metres / WALK_MPS) * TIME_SCALE;
 
-/** Rows of people looking south, nobody closer than an arm's length and nobody inside a thing. */
 export function viewSpots(centre: Pt, count: number, free: (x: number, z: number) => boolean): Pt[] {
   const out: Pt[] = [];
   for (let i = 0; i < 400 && out.length < count; i++) {

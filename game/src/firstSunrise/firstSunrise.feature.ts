@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { disposeModel, makeVehicleModel, type VehicleModel } from "../drive/models";
 import { type Act, Actors } from "../events/actors";
-import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
+import { doneEncounters } from "../events/done";
 import { type Happening, seedDay } from "../events/schedule";
 import { type AppContext, defineFeature } from "../features/context";
 import { cueHand } from "../hands/cue";
@@ -29,7 +29,6 @@ declare module "../features/context" {
   }
 }
 
-const CLAIM_KEY = "levi.sunrise.claimed";
 const PEOPLE = { low: 11, medium: 17, high: 17 } as const;
 const HOST = 0;
 const NORTH = 1;
@@ -81,7 +80,8 @@ export class FirstSunrise {
   private hush = 0;
   private seenFor = 0;
   private cupOf = "";
-  private noteOf = recallClaimed(CLAIM_KEY);
+  private keys: string[] = [];
+  private lastState: SimState | null = null;
   private clock = 0;
 
   constructor(private readonly ctx: AppContext) {
@@ -92,9 +92,16 @@ export class FirstSunrise {
   update(dt: number, s: SimState): void {
     this.clock += dt;
     const minute = Math.floor(s.time);
-    if (minute !== this.lastMinute) {
+    if (minute !== this.lastMinute || s !== this.lastState) {
+      if (s !== this.lastState) this.cupOf = "";
+      this.lastState = s;
       this.lastMinute = minute;
       this.today = this.events.rules.active(s.time, "sunrise");
+      if (this.today) {
+        this.lay(this.today);
+        if (s.sunSeen === this.today.id) doneEncounters.add(this.today.id);
+        else doneEncounters.delete(this.today.id);
+      }
     }
     const h = this.today;
     this.actors.begin();
@@ -104,7 +111,6 @@ export class FirstSunrise {
   }
 
   private gather(dt: number, s: SimState, h: Happening): void {
-    this.lay(h);
     const now = s.time % 1440;
     const p = s.player;
     const view = Math.hypot(p.x - h.x, p.z - h.z);
@@ -131,13 +137,14 @@ export class FirstSunrise {
     const way = [pointAnchor("sunrise.door"), pointAnchor("sunrise.path"), pointAnchor("sunrise.turn")];
     const sun = season().sun;
     this.crowd = climbers(spots, way, sunRises(sun) * 60, sunSets(sun) * 60);
+    this.keys = this.crowd.map((_, i) => `sunrise:${i}`);
     this.fireAt.x = this.crowd[HOST].x - 1.1;
     this.fireAt.z = this.crowd[HOST].z + 0.2;
   }
 
   private place(i: number, now: number, sinceEdge: number, up: boolean): void {
     const at = whereIs(this.crowd[i], now, this.step);
-    const key = `sunrise:${i}`;
+    const key = this.keys[i];
     if (at.walk === WALK.absent) {
       this.actors.remove(key);
       if (i === NORTH && this.sled) this.sled.root.visible = false;
@@ -215,12 +222,11 @@ export class FirstSunrise {
   }
 
   private watch(dt: number, s: SimState, h: Happening, view: number): void {
-    if (this.noteOf === h.id || s.interior || view > SEEN_WITHIN_M || SUN_DISC.amount < SUN_IN_PHOTO) return;
+    if (s.sunSeen === h.id || s.interior || view > SEEN_WITHIN_M || SUN_DISC.amount < SUN_IN_PHOTO) return;
     this.seenFor += dt;
     if (this.seenFor < SEEN_AFTER_S) return;
     this.seenFor = 0;
-    this.noteOf = h.id;
-    saveClaimed(CLAIM_KEY, h.id);
+    s.sunSeen = h.id;
     doneEncounters.add(h.id);
     s.sunExcuse = true;
     s.stats.fun += 5;

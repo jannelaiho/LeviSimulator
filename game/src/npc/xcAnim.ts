@@ -1,13 +1,12 @@
-import { HIP_H, newPose, resetPose, type Pose } from "./rig";
+import { newPose, resetPose, type Pose } from "./rig";
+import { FARM as ARM_LOWER, HIP_H, LEG, SHIN, SHOULDER_Y, THIGH, TORSO_Y, UARM } from "./skeleton";
 import { mixPose } from "./anim";
 
-const TH = 0.42,
-  SH = 0.42,
-  LEG = TH + SH;
-const UARM = 0.29,
-  FARM = 0.29;
-const SHOULDER_UP = 0.48,
-  TORSO_BASE = 0.05;
+const TH = THIGH,
+  SH = SHIN;
+const FARM = ARM_LOWER + 0.02;
+const SHOULDER_UP = SHOULDER_Y,
+  TORSO_BASE = TORSO_Y;
 const POLE = 1.45;
 const TOE_F = 0.16,
   TOE_D = 0.1,

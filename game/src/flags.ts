@@ -19,5 +19,8 @@
  * the server half of a flag.
  */
 
+/** People are drawn with the seamless character body and its movement (src/npc/body) instead of the jointed parts. */
+export const CHARACTER_BODY_ENABLED: boolean = false;
+
 /** The tow rope follows the machine's measured motion, so a reversing driver no longer drags the skier the wrong way (src/tow). */
 export const TOW_TANDEM_ENABLED: boolean = false;

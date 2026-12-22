@@ -193,7 +193,7 @@ function selfServiceCounter(c: TuikkuLayoutCtx): void {
   l.prop("backShelf", -W / 2 + 0.25, (cz0 + cz1) / 2, { w: cz1 - cz0 - 0.4, h: 0.9, yaw: FACE.west });
   l.prop("tkMenuBoard", -W / 2 + 0.07, (cz0 + cz1) / 2, { y: 2.05, yaw: FACE.west, w: 2.8, h: 1.25 });
   l.point("counter", cx + 1.0, (cz0 + cz1) / 2, (cz1 - cz0) / 2, "Self-service: munkki, soup, burgers, coffee");
-  l.light(cx + 0.6, 2.6, (cz0 + cz1) / 2, "#ffc890", 3.5, 8);
+  l.light(-4.8, 3.0, 1.8, "#ffc890", 7, 15);
   l.spot(-W / 2 + 0.85, cz0 + 1.6, -H_PI, "staff", 0, "cook", { outfit: "staff" });
   l.spot(-W / 2 + 0.85, cz0 + 3.9, -H_PI, "staff", 0.3, "cashier", { outfit: "staff" });
   for (let k = 0; k < 4; k++) l.spot(cx + 1.05, cz1 - 0.6 - k * 1.0, PI, "queue", 0.15 + k * 0.2, "hungry skier", { outfit: "ski", lowOff: k >= 2 });
@@ -217,7 +217,7 @@ function barAndDj(c: TuikkuLayoutCtx): void {
   l.point("bar", bx - 0.95, (bz0 + bz1) / 2, (bz1 - bz0) / 2, "After-ski bar");
   l.spot(W / 2 - 1.1, (bz0 + bz1) / 2, H_PI, "staff", 0, "bartender", { outfit: "staff" });
   l.spot(W / 2 - 1.1, bz0 + 1.0, H_PI, "staff", 0.45, "bartender", { outfit: "staff" });
-  l.light(bx, 2.6, (bz0 + bz1) / 2, "#ffb870", 3.5, 8);
+  l.light(4.8, 3.0, 1.6, "#ffb870", 7, 15);
   const dj = -0.6;
   l.prop("djBooth", dj, D / 2 - 1.1, { w: 3.0, d: 1.6 });
   l.solid(dj, D / 2 - 1.0, 3.0, 1.6);
@@ -235,12 +235,10 @@ function barAndDj(c: TuikkuLayoutCtx): void {
 }
 
 function stairsDown(c: TuikkuLayoutCtx): void {
-  const { l, h, sx, sz, BX, BZ, BW, BD } = c;
+  const { l, sx, sz, BX, BZ, BW, BD } = c;
   l.prop("tkStairwell", sx, sz, { w: 1.4, d: 2.2 });
   l.solid(sx, sz, 1.6, 2.4);
   l.point("lift", sx, sz - 1.55, 0.9, "Stairs down to the fell buffet", { x: BX + BW / 2 - 2.6, z: BZ + BD / 2 - 3.1, yaw: 0 });
-
-  l.light(0, h - 0.4, -1.0, "#ffc890", 5.5, 16);
 }
 
 function fellBuffet(c: TuikkuLayoutCtx): void {
@@ -292,7 +290,7 @@ function fellBuffet(c: TuikkuLayoutCtx): void {
   l.prop("tkStairwell", x1 - 2.6, z1 - 1.3, { w: 1.4, d: 2.0 });
   l.solid(x1 - 2.6, z1 - 1.3, 1.6, 2.2);
   l.point("lift", x1 - 2.6, z1 - 2.7, 0.9, "Stairs up to the panorama hall", { x: sx, z: sz - 1.9, yaw: 0 });
-  l.light(BX, bh - 0.4, BZ, "#ffd0a0", 4.5, 14);
+  l.light(BX - 1.0, bh - 0.6, BZ - 1.8, "#ffd0a0", 10, 16);
 }
 
 function tuikkuFinish(c: TuikkuLayoutCtx): InteriorLayout {

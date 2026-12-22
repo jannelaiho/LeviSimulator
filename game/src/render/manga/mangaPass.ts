@@ -114,9 +114,12 @@ vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
   float mx = max( a.r, max( a.g, a.b ) ), mn = min( a.r, min( a.g, a.b ) );
   if ( mx > 0.985 && a.r > 0.985 && mx - mn > 0.3 ) return vec2( 0.0, 1.0 );
   if ( lamp > 0.98 && lum > 0.4 ) return vec2( 0.0, 1.0 );
-  float body = 1.0 - smoothstep( 0.419, 0.423, lum );
+  // a darker thing needs more light before the paper shows: black cloth never gets there, wood and paint keep a lit side
+  float need = mix( 1.1, 0.27, smoothstep( 0.2, 0.66, lum ) );
+  float edge = L + 0.05 * ( vn( pg * 0.12 ) - 0.5 );
+  float body = 1.0 - smoothstep( 0.19, 0.2, lum );
   float snow = step( 0.7, lum ) * step( mx - mn, 0.22 );
-  float shade = 1.0 - smoothstep( 0.26, 0.29, L + 0.05 * ( vn( pg * 0.12 ) - 0.5 ) );
+  float shade = 1.0 - smoothstep( need - 0.015, need + 0.015, edge );
   if ( snow > 0.5 && flat_ > 0.5 && uOutdoor > 0.5 && g.a >= 0.35 ) {
     // a cast shadow is solid; a slope turned away from the sun gets the dry brush
     float solid = 1.0 - smoothstep( 0.05, 0.08, L );
@@ -127,8 +130,7 @@ vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
     if ( snow > 0.5 && flat_ > 0.5 ) return vec2( lit > 0.98 ? 0.0 : dry( pg, ( 0.5 + 0.35 * shade ) * ( 1.0 - 0.5 * smoothstep( 40.0, 160.0, dist ) ) * ( 1.0 - lit ) ), 1.0 );
     return vec2( max( body, lit > 0.05 ? 0.0 : shade ), 0.0 );
   }
-  float half_ = ( 1.0 - smoothstep( 0.44, 0.47, L ) ) * ( 1.0 - snow );
-  if ( body < 0.5 && lum < 0.62 ) half_ = 1.0;
+  float half_ = ( 1.0 - smoothstep( need + 0.15, need + 0.19, L ) ) * ( 1.0 - snow );
   float pen = dist < 140.0 && half_ > 0.0 ? strokes( pg, 0.42 * half_ ) : 0.0;
   float haze = smoothstep( 120.0, 500.0, dist ) * uOutdoor;
   return vec2( max( max( body * step( haze, 0.9 ), pen ), shade * step( haze, 0.4 ) ), snow );

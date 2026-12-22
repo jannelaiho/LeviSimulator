@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { FEAT, type Look } from "./rig";
+import { CHARACTER_BODY_ENABLED } from "../flags";
+import { castLook, type RoleName } from "./body/cast";
 import type { Rng } from "./rng";
-import { MANGA } from "../render/manga/mode";
 
 const C = (h: string) => new THREE.Color(h);
 const SKI_JACKETS = [
@@ -81,8 +82,8 @@ function vary(r: Rng, c: THREE.Color, amt = 1): THREE.Color {
   );
 }
 
-/** Make a look. Colors are shared Color objects (never mutate them). */
-export function makeLook(r: Rng, outfit: Outfit): Look {
+/** Make a look. Colors are shared Color objects (never mutate them). A role of null keeps a named character as rolled. */
+export function makeLook(r: Rng, outfit: Outfit, role?: RoleName | null): Look {
   const kid = outfit === "kid";
   const ski = outfit === "ski" || (kid && r.chance(0.5));
   const local = outfit === "local";
@@ -149,7 +150,8 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
     limb,
     seed: r.next(),
   };
-  return lookTweak ? lookTweak(look, outfit) : look;
+  const cast = CHARACTER_BODY_ENABLED && role !== null ? castLook(look, outfit, role) : look;
+  return lookTweak ? lookTweak(cast, outfit) : cast;
 }
 
 /** Optional outfit tweak (Santa hats at Christmas, student caps on Vappu, bundled up at −30). Must not use the Rng. */
@@ -159,37 +161,6 @@ export function setLookTweak(f: ((l: Look, outfit: Outfit) => Look) | null): voi
 }
 
 export function playerLook(): Look {
-  return MANGA ? bassist() : defaultLook();
-}
-
-function bassist(): Look {
-  const ink = "#0b0b0e",
-    paper = "#f4efe4";
-  return {
-    jacket: C(ink),
-    pants: C(ink),
-    hat: C(ink),
-    glove: C(paper),
-    boot: C(paper),
-    scarf: C(paper),
-    skin: C(paper),
-    gear: C(ink),
-    hatType: 0,
-    hatless: true,
-    scale: 1.06,
-    bulk: 0.78,
-    hair: C(ink),
-    accent: C(paper),
-    feat: FEAT.HAIR | FEAT.LACES,
-    mouth: FEAT.FLAT,
-    stoop: 0.24,
-    limb: 0.66,
-    seed: 0.5,
-    gigging: true,
-  };
-}
-
-function defaultLook(): Look {
   return {
     jacket: C("#ff5a1f"),
     pants: C("#23324f"),

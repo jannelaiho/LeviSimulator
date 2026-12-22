@@ -572,7 +572,9 @@ float micro = (texture(uDetail, dW / 6.0).r - 0.5) * 0.12 + (texture(uDetail, dW
 vec4 sRd = texture(uSurf, (dW + uHalf) / (2.0 * uHalf));
 float yardSnow = texture(uYard, (dW + uHalf) / (2.0 * uHalf)).r;
 micro *= (1.0 - smoothstep(0.0, 0.05, max(sRd.b, sRd.a))) * (1.0 - smoothstep(0.05, 0.4, yardSnow));
-vec3 transformed = vec3(dW.x, mix(hBil(dW) + micro, hCoarse(dW), morph), dW.y);
+// the drawn road is a coarser mesh than this one: keep the ground under it from showing through
+float underRoad = 0.15 * smoothstep(0.25, 0.5, sRd.b) * (1.0 - morph);
+vec3 transformed = vec3(dW.x, mix(hBil(dW) + micro, hCoarse(dW), morph) - underRoad, dW.y);
 vWN = objectNormal;`,
         )
         .replace("#include <project_vertex>", "#include <project_vertex>\nvWPos = transformed;");

@@ -26,7 +26,7 @@ ok(
 const extra = Object.keys(p)
   .filter((k) => !(k in NEUTRAL_POSE))
   .sort();
-ok(extra.join() === "cig,cigPuff,held,heldL,heldTilt", `a new pose adds only the held and smoking fields (${extra})`);
+ok(extra.join() === "cig,cigPuff,held,heldL,heldTilt,rest,restArms", `a new pose adds only the held, smoking and resting fields (${extra})`);
 ok(NEUTRAL_POSE.legOutL === 0.03 && NEUTRAL_POSE.poleL === -1.2 && NEUTRAL_POSE.skis === 0, "the neutral stance is pinned");
 p.crouch = 1;
 ok(NEUTRAL_POSE.crouch === 0 && newPose().crouch === 0, "changing one pose never changes the neutral one or the next");

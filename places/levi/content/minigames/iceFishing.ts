@@ -12,6 +12,7 @@ import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "../.
 import { biteMul } from "../../../../game/src/sim/progress";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
 import { setThinSolids } from "../../../../game/src/world/thinSolids";
+import { onTouch } from "../../../../game/src/ui/touchTexts";
 import { newFight, stepFight } from "./lineFight";
 
 const HOLE_LIFE = 900;
@@ -614,8 +615,9 @@ export class IceFishing implements Minigame {
 
   private begin(_s: SimState): void {
     this.ui.el.classList.add("show");
-    this.ui.help.innerHTML =
-      "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · hold to reel, release when it strains · <b>Esc</b> stand up";
+    this.ui.help.innerHTML = onTouch(
+      "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · hold to reel, release when it strains · <b>Esc</b> stand up",
+    );
     this.c.rig.dist = 3.4;
   }
 

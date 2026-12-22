@@ -44,6 +44,7 @@ import type { VehicleKind } from "../sim/driveTypes";
 import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
 import { benchPose } from "../player/sit";
 import { remoteFightPose } from "../combat/remotePose";
+import { feetDrop } from "../world/drawnRoofs";
 import { seatHeightAt } from "../world/seats";
 import { climbFromWire, onTopOfSomething, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
@@ -627,7 +628,7 @@ export class RemotePlayer {
         if (this.aloft) y = s.y;
       }
     } else if (s.mode !== "ski") this.aloft = false;
-    return y;
+    return s.veh === 0 ? y - feetDrop(s.mode, s.x, y, s.z) : y;
   }
 
   private trackMotion(fr: UpdFrame): void {

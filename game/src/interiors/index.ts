@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { artMaterial } from "../art/hooks";
 import type { World } from "../types";
 import type { Command, InteriorWorld, SimState, ToastKind } from "../sim/types";
 import type { MenuEntry } from "../sim/items";
@@ -45,6 +44,7 @@ import { season } from "../season";
 import { MEET_SITES, meetDoor, meetMarker } from "./meetroom";
 import { AvantoWater } from "./avantoWater";
 import type { RemoteLike } from "./indexTypes";
+import { driftSteam, makeSteam, steamFog } from "./steam";
 export type { RemoteLike } from "./indexTypes";
 
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
@@ -1677,23 +1677,7 @@ export class InteriorSystem {
     }
     const k = lay.points.find((p) => p.kind === "kiuas");
     if (!k || lay.kind !== "sauna") return;
-    const n = 70;
-    const g = new THREE.BufferGeometry();
-    const pos = new Float32Array(n * 3);
-    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    const cv = document.createElement("canvas");
-    cv.width = cv.height = 64;
-    const cg = cv.getContext("2d")!;
-    const grd = cg.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grd.addColorStop(0, "rgba(255,255,255,0.8)");
-    grd.addColorStop(1, "rgba(255,255,255,0)");
-    cg.fillStyle = grd;
-    cg.fillRect(0, 0, 64, 64);
-    const m = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(cv), size: 1.4, transparent: true, opacity: 0, depthWrite: false, color: "#f0ece4" });
-    artMaterial("roomMist", m);
-    this.steam = new THREE.Points(g, m);
-    this.steam.userData = { x: k.x - 0.9, z: k.z + 0.2, seeds: Array.from({ length: n }, () => [Math.random(), Math.random(), Math.random()]) };
-    this.steam.frustumCulled = false;
+    this.steam = makeSteam(k);
     this.scene.add(this.steam);
   }
   puffSteam(seconds: number): void {
@@ -1709,19 +1693,8 @@ export class InteriorSystem {
     this.steamT = Math.max(0, this.steamT - dt);
     const a = Math.min(1, this.steamT / 2);
     (st.material as THREE.PointsMaterial).opacity = 0.55 * a;
-    const fa = inRoom ? a : 0;
-    this.fog.color.set("#d8ccbc");
-    this.fog.near = 0.5 + (1 - fa) * 500;
-    this.fog.far = 7 + (1 - fa) * 1000;
-    if (a <= 0) return;
-    const pos = st.geometry.getAttribute("position") as THREE.BufferAttribute;
-    const u = st.userData as { x: number; z: number; seeds: number[][] };
-    const t = 5 - this.steamT;
-    u.seeds.forEach(([r1, r2, r3], i) => {
-      const life = (t * (0.35 + r1 * 0.3) + r2) % 1;
-      pos.setXYZ(i, u.x + Math.cos(r3 * 6.28 + t) * life * 1.6, 0.9 + life * 1.5, u.z + Math.sin(r3 * 6.28 + t) * life * 1.6);
-    });
-    pos.needsUpdate = true;
+    steamFog(this.fog, inRoom ? a : 0);
+    if (a > 0) driftSteam(st, 5 - this.steamT);
   }
 
   get currentId(): string | null {

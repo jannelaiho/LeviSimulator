@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { CAST_GLSL, castFrame, castUniforms } from "../castMap";
+import { slopeUniforms } from "../slopeMap";
 import type { ArtFrame, ArtScreen } from "../hooks";
 import { BRUSH_FS, fogReach } from "./brush";
 import { dabTexture } from "./dabs";
@@ -79,6 +80,7 @@ export class LowBrush implements ArtScreen {
     uLine: lowLine,
     uRoom: { value: 0 },
     uFog: { value: new THREE.Vector2(1e6, 2e6) },
+    ...slopeUniforms,
   });
   private edges = pass(EDGES_FS, { tPaint: { value: this.paint.texture }, uTexel: this.texel });
   private quad = new FullScreenQuad(this.brush);

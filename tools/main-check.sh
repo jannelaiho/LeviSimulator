@@ -34,10 +34,10 @@ verdict() {
 
 for try in 1 2 3; do
   rc=0
-  (cd game && timeout 300 npm ci) 2>&1 | tee "$log" || rc=$?
+  (cd game && timeout -k 10 300 npm ci) 2>&1 | tee "$log" || rc=$?
   [[ $rc != 0 ]] || break
   # package.json and the lockfile disagree: two merges can cause that, and no retry helps.
-  if grep -Eq '^npm (error|ERR!) code (EUSAGE|ERESOLVE|EINTEGRITY)' "$log"; then
+  if grep -Eq '^npm (error|ERR!) code (EUSAGE|ERESOLVE|EINTEGRITY|EJSONPARSE|ETARGET|E404)' "$log"; then
     echo 'main-check: npm ci cannot install what package.json and the lockfile ask for' | tee -a "$log"
     verdict fail
     exit 1
@@ -47,8 +47,8 @@ for try in 1 2 3; do
 done
 
 rc=0
-timeout "${MAIN_CHECK_LIMIT:-900}" sh tools/check.sh 2>&1 | tee "$log" || rc=$?
+timeout -k "${MAIN_CHECK_KILL:-10}" "${MAIN_CHECK_LIMIT:-900}" sh tools/check.sh 2>&1 | tee "$log" || rc=$?
 [[ $rc != 0 ]] || { verdict pass; exit 0; }
-[[ $rc != 124 ]] || echo 'main-check: the checks did not finish in time' | tee -a "$log"
+[[ $rc != 124 && $rc != 137 ]] || echo 'main-check: the checks did not finish in time' | tee -a "$log"
 verdict fail
 exit "$rc"

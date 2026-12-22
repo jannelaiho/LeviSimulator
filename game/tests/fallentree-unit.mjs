@@ -169,7 +169,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
       height: () => 0,
       tangent: () => [1, 0],
       fixed: rec.fixed,
-      send: (m, id) => (rec.sent.push([id, m]), rec.ok),
+      send: (op, d) => (rec.sent.push([op, ...d]), rec.ok),
       say: () => rec.said++,
       pay: (e) => rec.paid.push(e),
     });
@@ -181,7 +181,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   ok(rec.fixed.length === 0 && !tree.job, "no tree, no block");
   tree.update(1, h, 610);
   ok(rec.fixed.length === 14 && tree.job.day === 1, "a live tree blocks the road");
-  tree.receive("p5", "prog", [1, 99]);
+  tree.receive("p5", "prog", [1, 24]);
   ok(rec.fixed.length === 0 && tree.job.cleared, "friends clearing it frees the road");
   tree.update(1, h, 611);
   ok(rec.paid.length === 0, "a bystander is not paid");
@@ -193,7 +193,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   b.tree.receive("p5", "prog", [1]);
   ok(!b.tree.job.cleared, "other ops and short data are ignored");
   for (let i = 1; i <= 3; i++) b.tree.job.press(beat(i));
-  b.tree.receive("p5", "prog", [1, 99]);
+  b.tree.receive("p5", "prog", [1, 24]);
   b.tree.update(1, h, 612);
   b.tree.update(1, h, 613);
   ok(b.rec.paid.length === 1, "a helper is paid exactly once");
@@ -204,7 +204,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   c.tree.update(1, h, 611);
   c.rec.ok = true;
   c.tree.update(1.1, h, 612.1);
-  ok(c.rec.sent.length === 2 && c.rec.sent[1][1] === 1, "a count the relay refused is sent again");
+  ok(c.rec.sent.length === 2 && c.rec.sent[1][2] === 1, "a count the relay refused is sent again");
 
   {
     const worldStart = 899_000_000;
@@ -215,8 +215,8 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     anna.tree.update(1, online, 710);
     ben.tree.update(1, later, 1910);
     const relay = (from, to, nick) => {
-      const [day, mine] = from.rec.sent.at(-1);
-      const q = validQuest("prog", TREE_QID, [day, mine]);
+      const [op, ...data] = from.rec.sent.at(-1);
+      const q = validQuest(op, TREE_QID, data);
       if (q && validTree(q.op, q.data, 9e5)) to.tree.receive(nick, q.op, q.data);
     };
     for (let i = 1; i <= 4; i++) anna.tree.job.press(beat(i));
@@ -227,6 +227,54 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     relay(ben, anna, "Ben");
     ok(anna.tree.job.work === 7 && ben.tree.job.work === 7, "two players online today see one shared total, although their own clocks differ");
     ok(anna.tree.job.day === G.seedDay(online), "the message names the world day");
+  }
+
+  {
+    const world = { ...h, start: 700, end: 880, wofs: 898_999_300 };
+    const alone = { ...h, id: "2:tree:0", start: 700, end: 880 };
+    const v = mk();
+    v.tree.welcome("levi-1");
+    v.tree.update(1, world, 710);
+    v.tree.receive("Ben", "prog", [G.seedDay(world), 9]);
+    v.tree.job.press(beat(1));
+    v.tree.renamed("Ben", "Benny");
+    v.tree.receive("Benny", "prog", [G.seedDay(world), 9]);
+    ok(v.tree.job.work === 10, "a friend who renames is not counted twice");
+    v.tree.receive("Benny", "prog", [G.seedDay(world), 10]);
+    ok(v.tree.job.work === 11, "and goes on adding under the new name");
+    v.tree.update(1, null, 711);
+    v.tree.update(1, alone, 712);
+    ok(v.tree.job.work === 0, "the offline tree starts from nothing");
+    v.tree.job.press(beat(2));
+    v.rec.sent.length = 0;
+    v.tree.welcome("levi-1");
+    v.tree.update(1, world, 713);
+    ok(
+      v.tree.job.work === 11 && String(v.rec.sent) === `prog,${G.seedDay(world)},1`,
+      "after a lost connection all strokes are still there, and mine are told again",
+    );
+    for (let i = 0; i < 4; i++) v.tree.update(1, world, 714);
+    ok(v.rec.sent.length === 2, "soon repeated, in case the room refused them");
+    v.tree.welcome("levi-2");
+    ok(v.tree.job.work === 1, "in another room only my own strokes count");
+  }
+  {
+    const day = G.seedDay(h);
+    const gone = mk();
+    gone.tree.update(1, h, 610);
+    gone.tree.job.press(beat(1));
+    gone.tree.receive("Ben", "prog", [day, 23]);
+    gone.tree.update(1, h, 611);
+    ok(gone.rec.sent.at(-1).join() === `done,${day}`, "a helper tells the room that the road is open");
+    const late = mk();
+    late.tree.update(1, h, 612);
+    late.tree.receive("Anna", "prog", [day, 1]);
+    late.tree.receive("Anna", "done", [day + 1]);
+    ok(!late.tree.job.cleared, "news of another tree opens nothing");
+    late.tree.receive("Anna", "done", [day]);
+    ok(late.tree.job.cleared && late.rec.fixed.length === 0, "so a late joiner finds it open although Ben has left");
+    late.tree.update(1, h, 640);
+    ok(late.rec.paid.length === 0 && late.rec.sent.length === 0, "without pay, and without telling others");
   }
 
   const kept = new Map();
@@ -245,6 +293,14 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     return v.tree.job.work;
   };
   ok(visit(5) === 5 && visit(3) === 8 && visit(0) === 8, "strokes add up over two reloads");
+  const other = { ...h, start: 700, end: 880 };
+  const off = mk();
+  off.tree.update(1, other, 710);
+  clock += STROKE * 1000;
+  off.tree.saw(s);
+  ok(off.tree.job.work === 1 && visit(0) === 8, "sawing another tree does not lose the saved strokes");
+  kept.set("levi.fallentree.mine", "600:6");
+  ok(visit(0) === 6, "strokes saved by the previous version are read");
   performance.now = realNow;
   delete globalThis.localStorage;
 }
@@ -265,6 +321,7 @@ ok(
   "fractions, negatives and strings are refused",
 );
 ok(!validTree("prog", validQuest("prog", TREE_QID, [899_000_000, 3]).data, 9e5), "a number the relay had to clamp is refused");
+ok(validTree("done", [600], 0) && !validTree("done", [600, 1], 9e5) && !validTree("done", [1e7], 9e5), "the news that the road is open names only the day");
 ok(!validTree("nope", [600, 1], 9e5) && !validTree("prog", [600], 9e5) && !validTree("prog", [600, 1, 2], 9e5), "other ops and wrong lengths are refused");
 
 {

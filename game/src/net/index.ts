@@ -120,6 +120,7 @@ export class Net {
   private hitToastT = 0;
   chatHook?: (id: number, nick: string, text: string, self: boolean) => boolean;
   onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
+  onRename?: (from: string, to: string) => void;
   onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
   onFeed?: (m: unknown[]) => void;
   onScores?: (m: unknown[]) => void;
@@ -228,7 +229,9 @@ export class Net {
           const r = this.remotes.map.get(id);
           if (r) {
             this.chat.line("sys", `${r.nick} is now known as ${nick}`);
+            const from = r.nick;
             r.rename(nick);
+            this.onRename?.(from, nick);
           }
         },
         notice: (_code, text) => this.chat.line("err", text),

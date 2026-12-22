@@ -38,7 +38,6 @@ export class Keeper {
     this.sendAt = now + RETRY_SECS;
   }
 
-  /** Whether the word of `from` counts. */
   hear(now: number, self: number, from: number): boolean {
     if (this.id && from > this.id) {
       if (this.id === self) this.sendAt = now;

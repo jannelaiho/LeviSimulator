@@ -14,6 +14,7 @@ export * from "./src/reindeerbolt/sim.ts";
 export { BOLT_FROM, BOLT_TO, boltSpot, CutWatch, FieldFrame, RACE_HOUR } from "./src/reindeerbolt/field.ts";
 export * from "./src/reindeerbolt/proto.ts";
 export * from "./src/reindeerbolt/share.ts";
+export { BoltLink } from "./src/reindeerbolt/link.ts";
 export { Herd, ME } from "./src/reindeerbolt/herd.ts";
 export { validQuest } from "./src/net/protocol.ts";
 export { BoltGlue, HANDLER, POST } from "./src/reindeerbolt/reindeerbolt.feature.ts";
@@ -291,6 +292,20 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
   ok(Math.hypot(split.s - 66, split.l - 32) < 1e-6, "between two people it minds the nearer");
   const [, far] = herdOf([[4, 160, 32]], b);
   ok(far.s === 160, "somebody far off does not disturb it");
+  const moodOf = (people, closer = 0) => {
+    const herd = new M.Herd();
+    const d = { ...b, age: 30 };
+    let c;
+    for (let i = 0; i < 20; i++) {
+      for (const [id, s, l, loud] of people) herd.put(id, s - closer * i * DT, l, !!loud);
+      c = herd.pick(d, DT);
+    }
+    M.stepBolter(d, DT, c, herd.closing);
+    return d.mood;
+  };
+  const friend = [4, 71, 32];
+  ok(moodOf([friend]) === "driven" && moodOf([friend, [5, 60, 48, true]]) === "panic", "a friend's engine scares it from further off than a friend on foot");
+  ok(moodOf([[4, 70, 32]], 1.5) === "driven" && moodOf([[4, 70, 32]], 5) === "panic", "and so does somebody who runs at it");
 }
 
 {
@@ -299,35 +314,43 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
   const TICK = 1 / 30;
   const game = (ids, delay = 0.15) => {
     const post = [];
-    const c = {
-      now: 2000,
-      clients: ids.map((id) => ({ id, me: null, pay: 0, on: true, keeper: new M.Keeper(), glue: null, late: [], jump: 0, saw: null })),
-      gone: new Set(),
+    const c = { now: 2000, clients: [] };
+    const real = () => (c.now - 2000) * 2;
+    const join = (id) => {
+      const k = { id, room: "levi", me: null, pay: 0, on: true, asleep: false, late: [], jump: 0, saw: null, h: "w:bolt" };
+      const io = {
+        self: () => (k.on ? id : 0),
+        present: (o) => c.clients.some((q) => q.id === o && q !== k && q.on && q.room === k.room),
+        alone: () => !c.clients.some((q) => q !== k && q.on && q.room === k.room),
+        name: () => k.room,
+        now: real,
+        byField: () => true,
+        send: (op, data) => k.on && !!post.push({ at: real() + delay, from: k, room: k.room, op, data }),
+        paid: (eur) => (k.pay += eur),
+      };
+      k.glue = new M.BoltGlue(undefined, io);
+      k.link = new M.BoltLink(k.glue, io);
+      k.io = io;
+      c.clients.push(k);
+      return k;
     };
-    for (const k of c.clients) k.glue = new M.BoltGlue(undefined, { self: () => k.id, present: (id) => c.clients.some((o) => o.id === id && o.on) });
+    ids.forEach(join);
+    c.join = join;
     c.run = (secs, move) => {
       for (let i = 0; i < secs / TICK; i++) {
         c.now += TICK / 2;
-        const t = (c.now - 2000) * 2;
+        const t = real();
         move?.(t);
+        post.sort((p, q) => p.at - q.at);
         while (post.length && post[0].at <= t) {
-          const { from, op, data } = post.shift();
-          for (const k of c.clients) {
-            if (k.id === from || !k.on) continue;
-            if (op === "done") k.pay += k.glue.heardCaught(data);
-            else if (k.glue.concerns(data) && k.keeper.hear(t, k.id, from)) k.glue.heardWhere(data);
-          }
+          const { from, room, op, data } = post.shift();
+          for (const k of c.clients) if (k !== from && k.on && k.room === room) k.link.hear(from.id, op, data);
         }
         for (const k of c.clients) {
-          if (!k.on) continue;
-          for (const o of c.clients) if (o !== k && o.on && o.late[0]) k.glue.herd.put(o.id, o.late[0].s, o.late[0].l, false);
-          k.pay += k.glue.update(day(k.h ?? "w:bolt"), c.now, TICK, k.me ? { ...k.me, loud: false } : null);
-          const due = k.keeper.tick(t, k.id, !!k.me && k.glue.stage === "loose");
-          k.glue.follows = k.keeper.id !== 0 && k.keeper.id !== k.id;
-          const word = due && k.glue.word();
-          if (word) post.push({ at: t + delay, from: k.id, op: "prog", data: word });
-          const news = k.glue.news.outgoing(TICK, c.now);
-          if (news) post.push({ at: t + delay, from: k.id, op: "done", data: news });
+          if (k.asleep) continue;
+          for (const o of c.clients) if (o !== k && o.on && k.on && o.room === k.room && o.late[0]) k.glue.herd.put(o.id, o.late[0].s, o.late[0].l, false);
+          k.pay += k.glue.update(k.h && day(k.h), c.now, TICK, k.me ? { ...k.me, loud: false } : null);
+          k.link.frame(TICK, c.now, !!k.me);
           const at = { s: k.glue.deer.s + k.glue.shift.s, l: k.glue.deer.l + k.glue.shift.l };
           if (k.saw) k.jump = Math.max(k.jump, Math.hypot(at.s - k.saw.s, at.l - k.saw.l));
           k.saw = at;
@@ -337,7 +360,6 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
             k.late.push({ ...k.me });
             if (k.late.length > delay / TICK) k.late.shift();
           }
-        post.sort((p, q) => p.at - q.at);
       }
     };
     return c;
@@ -372,9 +394,13 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
   ok(gap < 2.5, `all of them see it in the same place on the way (${gap.toFixed(1)} m apart at most)`);
   ok(Math.max(a.jump, b.jump) < 0.6, `without a visible jump (${Math.max(a.jump, b.jump).toFixed(2)} m in a frame)`);
   ok(b.pay >= M.PAY_MIN && a.pay === 0 && c.pay === 0, `the one who drove it is paid (€${b.pay}), those who stood by are not`);
-  const again2 = new M.BoltGlue(undefined, { self: () => 3, present: () => false });
+  const again2 = new M.BoltGlue(undefined, a.io);
   again2.update(day("w:bolt"), 2036, TICK, null);
   ok(again2.stage === "held", "after a reload it stays caught");
+  kept.set("levi.reindeerbolt.news", kept.get("levi.reindeerbolt.news").replace("|levi|", "|other|"));
+  const moved = new M.BoltGlue(undefined, a.io);
+  moved.update(day("w:bolt"), 2036, TICK, null);
+  ok(moved.news.outgoing(1, 2036.1) === null, "unless it has moved to another room");
   ok(String(again2.news.outgoing(1, 2036.1)).endsWith(",8,0"), "and who saw the catch keeps telling the room");
 
   forget();
@@ -409,20 +435,83 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
   ok(y.glue.stage === "held" && y.pay >= M.PAY_MIN && y.jump < 0.6, "the keeper dropping out in the middle does not stop the chase");
 
   forget();
-  const joins = game([8, 3]);
-  const [old, fresh] = joins.clients;
-  fresh.on = false;
+  const joins = game([8]);
+  const [old] = joins.clients;
   old.me = { s: -6, l: 16 };
-  const drive = () => old.glue.stage === "loose" && walkTo(old, herd(old.glue.deer, old.me));
-  joins.run(16, drive);
-  fresh.on = true;
+  const drive = (k) => () => k.glue.stage === "loose" && walkTo(k, herd(k.glue.deer, k.me));
+  joins.run(28, drive(old));
+  const fresh = joins.join(3);
   fresh.me = { s: 40, l: 44 };
-  const kept16 = homeOf(old.glue.deer);
-  joins.run(1.5, drive);
+  joins.run(TICK, drive(old));
+  const first = apart(old, fresh);
+  const kept28 = { ...old.saw };
+  joins.run(1.5, drive(old));
   ok(
-    apart(old, fresh) < 2 && Math.abs(homeOf(old.glue.deer) - kept16) < 9,
-    "one who joins in the middle takes over the deer as it is, not the other way round",
+    first > 10 && apart(old, fresh) < 1 && Math.hypot(old.saw.s - kept28.s, old.saw.l - kept28.l) < 9,
+    `one who joins in the middle takes over the deer as it is, not the other way round (${first.toFixed(0)} m apart at first)`,
   );
+  while (old.glue.stage === "loose" && joins.now < 2036) joins.run(TICK, drive(old));
+  old.on = false;
+  joins.run(0.3);
+  ok(old.pay >= M.PAY_MIN && fresh.glue.stage === "held" && fresh.pay === 0, "and hears of the catch");
+  kept.clear();
+  fresh.pay = 0;
+  const after = joins.join(8);
+  after.me = { s: 30, l: 30 };
+  joins.run(M.realSecs(2037 - joins.now) - 1);
+  ok(after.glue.stage === "held" && after.pay === 0, "one who joins after the catcher left, even with the driver's old id, finds it caught and is not paid");
+
+  forget();
+  const quit = game([3, 8]);
+  const [watcher, driver] = quit.clients;
+  watcher.me = { s: 34, l: 60 };
+  driver.me = { s: -6, l: 16 };
+  while (homeOf(driver.glue.deer) > 8 || quit.now < 2010) quit.run(TICK, drive(driver));
+  driver.on = false;
+  driver.me = null;
+  quit.run(12);
+  ok(watcher.glue.stage === "held" && watcher.pay === 0, "somebody who only watched is not paid when the driver drops out just before the end");
+
+  forget();
+  const nap = game([3, 8]);
+  const [keeps, naps] = nap.clients;
+  keeps.me = { s: 34, l: 40 };
+  naps.me = { s: -6, l: 16 };
+  while (homeOf(naps.glue.deer) > 7 || nap.now < 2010) nap.run(TICK, drive(naps));
+  naps.asleep = true;
+  nap.run(M.realSecs(2037 - nap.now) + 2);
+  ok(keeps.glue.stage === "held" && naps.pay === 0, "a hidden tab does not hear of it yet");
+  naps.asleep = false;
+  nap.run(1);
+  ok(naps.pay >= M.PAY_MIN, "but its player is paid on coming back");
+
+  forget();
+  const drops = game([3, 8]);
+  const [stays, back] = drops.clients;
+  stays.me = { s: 34, l: 60 };
+  back.me = { s: -6, l: 16 };
+  while (homeOf(back.glue.deer) > 10 || drops.now < 2010) drops.run(TICK, drive(back));
+  const had = back.glue.herd.gained(M.ME);
+  back.on = false;
+  back.h = null;
+  drops.run(0.5);
+  back.on = true;
+  back.h = "w:bolt";
+  drops.run(TICK);
+  ok(had > M.HELP_MIN_M && back.glue.herd.gained(M.ME) >= had - 1, "a short disconnect does not lose what was driven");
+  back.h = "2:bolt";
+  drops.run(TICK);
+  ok(back.glue.herd.gained(M.ME) < 1, "but another day's deer starts from nothing");
+
+  forget();
+  const roam = game([3, 8, 4]);
+  const [goes, , there] = roam.clients;
+  there.room = "other";
+  goes.me = { s: -6, l: 16 };
+  while (goes.glue.stage !== "held" && roam.now < 2036) roam.run(TICK, drive(goes));
+  goes.room = "other";
+  roam.run(9);
+  ok(goes.pay >= M.PAY_MIN && there.glue.stage === "loose", "moving to another room does not end the chase there");
 
   ok(M.helperPay(M.HELP_MIN_M - 1, 80) === 0 && M.helperPay(M.HELP_MIN_M, 80) === 40, "a helper has to have driven it some way");
   ok(
@@ -431,12 +520,52 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
   );
 
   forget();
-  const w = new M.BoltGlue(undefined, { self: () => 5, present: () => true });
+  const w = new M.BoltGlue(undefined, { self: () => 5, present: () => true, alone: () => false, name: () => "levi" });
   w.update(day("w:bolt"), 2010, 0, null);
-  ok(!w.concerns([624289 + 5, 100, 0, 0, 0, 0, 0, 0]) && w.heardCaught([1, 100, 5, 0]) === 0 && w.stage === "loose", "news of another day's deer is ignored");
+  ok(
+    !w.concerns([624289 + 5, 100, 0, 0, 0, 0, 0, 0]) && w.heardCaught([1, 100, 5, 0], 9) === 0 && w.stage === "loose",
+    "news of another day's deer is ignored",
+  );
   const today = M.seedDay(day("w:bolt"));
-  ok(w.heardCaught([today, 7000, 5, 0]) === 0 && w.stage === "loose", "and so is a catch from the future");
-  ok(w.heardCaught([today, 1500, 5, 0]) >= M.PAY_MIN && w.heardCaught([today, 1500, 5, 0]) === 0, "the one named as the driver is paid, once");
+  ok(w.heardCaught([today, 7000, 5, 0], 9) === 0 && w.stage === "loose", "and so is a catch from the future");
+  w.update(day("w:bolt"), 2010.1, TICK, { s: w.deer.s + 8, l: w.deer.l, loud: false });
+  ok(w.heardCaught([today, 1500, 5, 0], 9) >= M.PAY_MIN && w.heardCaught([today, 1500, 5, 0], 9) === 0, "the one named as the driver is paid, once");
+  ok(w.news.outgoing(8, 2010.2) === null && w.news.outgoing(1.1, 2010.3) !== null, "who heard of it tells it on when nobody else has for a while");
+
+  const sent = [];
+  const paid = [];
+  let far = false,
+    clock = 0;
+  forget();
+  const io = {
+    self: () => 5,
+    present: () => true,
+    alone: () => false,
+    name: () => "levi",
+    now: () => clock,
+    byField: () => !far,
+    send: (...m) => !!sent.push(m),
+    paid: (...m) => paid.push(m),
+  };
+  const lone = new M.BoltGlue(undefined, io);
+  const link = new M.BoltLink(lone, io);
+  lone.update(day("w:bolt"), 2010, TICK, { s: 0, l: 0, loud: false });
+  link.frame(TICK, 2010, true);
+  const word = lone.word().with(2, 5000).with(3, 3000);
+  far = true;
+  link.hear(3, "prog", word);
+  link.hear(5, "prog", word);
+  link.hear(3, "prog", word.slice(1));
+  ok(link.keeper.id === 0 && lone.deer.s !== 50, "the place of the deer is not taken from far away, from my own echo or from a broken message");
+  far = false;
+  link.hear(3, "prog", word);
+  lone.update(day("w:bolt"), 2010 + TICK / 2, TICK, null);
+  link.frame(TICK, 2010, true);
+  ok(link.keeper.id === 3 && lone.follows && Math.abs(lone.deer.s - 50) < 2, "but from a player by the field, who then decides when it is caught");
+  lone.deer.s = HOME.s + 1;
+  lone.deer.l = HOME.l;
+  lone.update(day("w:bolt"), 2010.1, TICK, null);
+  ok(lone.stage === "loose", "so it is not caught here before the keeper says so");
 }
 
 {

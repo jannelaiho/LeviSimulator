@@ -13,8 +13,8 @@ import type { SimState } from "../sim/types";
 import { currentVehicle } from "../sim/vehicle";
 import { BOLT_FROM, BOLT_TO, boltSpot, CutWatch, FieldFrame } from "./field";
 import { Herd, ME } from "./herd";
+import { BoltLink } from "./link";
 import { BOLT_QID, decodeDeer, encodeDeer, packPanics, validBolt } from "./proto";
-import { Keeper } from "./share";
 import {
   catchPay,
   FLIGHT_R,
@@ -58,7 +58,6 @@ const LATE_STEP = 0.05;
 /** Further off than this it is put right at once instead of gliding there. */
 const SNAP_M = 10;
 const GLIDE = 5;
-/** Only somebody this near the field has a say in where the deer is. */
 const SAY_R = 400;
 const KEEP_R = 200;
 const HELP_R = 150;
@@ -87,12 +86,13 @@ interface Person {
   loud: boolean;
 }
 
-/** Ids as the room knows them; the defaults are for a player who is alone. */
 export interface Room {
   self(): number;
   present(id: number): boolean;
+  alone(): boolean;
+  name(): string;
 }
-const ALONE: Room = { self: () => 0, present: () => false };
+const ALONE: Room = { self: () => 0, present: () => false, alone: () => true, name: () => "" };
 
 export class BoltGlue {
   stage: Stage = "off";
@@ -175,22 +175,20 @@ export class BoltGlue {
   }
 
   private catchIt(h: Happening, now: number): number {
-    const best = this.herd.best(this.room.present);
-    const self = this.room.self();
-    const lead = best === null || best === ME ? self : best;
+    const best = this.herd.best(this.room.present) ?? (this.room.alone() && this.herd.untouched ? ME : null);
+    const lead = best === ME ? this.room.self() : (best ?? 0);
     const centisecs = Math.round(realSecs(now - h.start) * 100);
     const panics = packPanics(this.deer.panics);
-    this.settle(h);
-    const data = [seedDay(h), centisecs, lead, panics];
-    this.news.tell(data, h.end);
-    saveClaimed(CATCH_KEY, [h.id, ...data].join("|"));
-    return this.payFor(h, centisecs, lead === self, panics);
+    this.settle(h, [seedDay(h), centisecs, lead, panics]);
+    return this.payFor(h, centisecs, best === ME, panics);
   }
 
-  private settle(h: Happening): void {
+  private settle(h: Happening, data: number[]): void {
     this.stage = "held";
     this.claimed = h.id;
     saveClaimed(CLAIMED_KEY, h.id);
+    this.news.tell(data, h.end);
+    saveClaimed(CATCH_KEY, [h.id, this.room.name(), ...data].join("|"));
     doneEncounters.add(h.id);
   }
 
@@ -212,7 +210,6 @@ export class BoltGlue {
     return !!h && seedDay(h) === day && centisecs / 100 <= Math.min(realSecs(h.end - h.start), realSecs(this.now - h.start) + CLOCK_SLACK_SECS);
   }
 
-  /** Whether the keeper's word is about the deer that is loose here. */
   concerns(data: readonly number[]): boolean {
     return this.stage === "loose" && this.timely(this.live, data[0], data[1]);
   }
@@ -225,6 +222,7 @@ export class BoltGlue {
     decodeDeer(data, d);
     let late = Math.min(LATE_MAX_SECS, realSecs(this.now - h.start) - data[1] / 100);
     for (; late > 0; late -= LATE_STEP) stepBolter(d, Math.min(LATE_STEP, late), this.chaser, 0, this.slide);
+    this.herd.moved();
     const c = this.shift;
     c.s += s - d.s;
     c.l += l - d.l;
@@ -232,13 +230,22 @@ export class BoltGlue {
     if (Math.hypot(c.s, c.l) > SNAP_M) c.s = c.l = c.dir = 0;
   }
 
-  /** Somebody saw it caught. Returns this player's pay. */
-  heardCaught(data: readonly number[]): number {
+  /** Returns this player's pay. `quiet`: seconds to leave the telling to others. */
+  heardCaught(data: number[], quiet: number): number {
     const h = this.live;
     const [day, centisecs, lead, panics] = data;
-    if ((this.stage !== "loose" && this.stage !== "homing") || !this.timely(h, day, centisecs)) return 0;
-    this.settle(h);
-    return this.payFor(h, centisecs, lead > 0 && lead === this.room.self(), panics);
+    if (!this.timely(h, day, centisecs) || this.stage === "off" || this.stage === "tied") return 0;
+    const mine = lead > 0 && lead === this.room.self() && this.herd.minded(ME);
+    const fresh = this.claimed !== h.id;
+    if (fresh) this.settle(h, data);
+    this.news.hush(quiet);
+    return fresh ? this.payFor(h, centisecs, mine, panics) : 0;
+  }
+
+  /** Ids and catches belong to one room. */
+  leaveRoom(): void {
+    this.news.clear();
+    this.herd.reset();
   }
 
   private enter(h: Happening, now: number): void {
@@ -250,9 +257,9 @@ export class BoltGlue {
     if (this.claimed === h.id) {
       doneEncounters.add(h.id);
       this.tie("held");
-      const [id, ...data] = loadClaimed(CATCH_KEY).split("|");
+      const [id, room, ...data] = loadClaimed(CATCH_KEY).split("|");
       const told = data.map(Number);
-      if (id === h.id && validBolt("done", told)) this.news.tell(told, h.end);
+      if (id === h.id && room === this.room.name() && validBolt("done", told)) this.news.tell(told, h.end);
     } else if (now < h.start || now >= h.end) this.tie(now < h.start ? "tied" : "held");
     else {
       this.stage = "loose";
@@ -314,8 +321,13 @@ export default defineFeature("reindeerbolt", {
       b.dir += (Math.abs(turn) > Math.PI / 2 ? angDiff(b.dir, along + Math.PI) : turn) * Math.min(1, dt * 8);
     };
     const self = (): number => (net.client.isOnline ? net.selfId : 0);
-    const glue = new BoltGlue(slide, { self, present: (id) => net.remotes.map.has(id) });
-    const keeper = new Keeper();
+    const room: Room = {
+      self,
+      present: (id) => net.remotes.map.has(id),
+      alone: () => net.remotes.list.length === 0,
+      name: () => net.client.room,
+    };
+    const glue = new BoltGlue(slide, room);
     const actors = new Actors();
     actors.brawl = ctx.npcs.brawl;
     let sight: Sight | null = null;
@@ -362,31 +374,21 @@ export default defineFeature("reindeerbolt", {
       }
     };
     const gain = (amount: number, text: string): void => ctx.push({ type: "crime", cmd: { a: "gain", amount, text, kind: "good" } });
-    const secs = (): number => performance.now() / 1000;
     const nearField = (x: number, z: number, r: number): boolean => Math.hypot(x - hx, z - hz) < r;
+    const link = new BoltLink(glue, {
+      ...room,
+      now: () => performance.now() / 1000,
+      byField: (id) => {
+        const c = net.remotes.map.get(id)?.cur;
+        return !!c && nearField(c.x, c.z, SAY_R);
+      },
+      send: (op, data) => net.sendQuest(op, BOLT_QID, data),
+      paid: (eur, lead) => gain(eur, lead === self() ? CAUGHT(eur) : HELPED(net.remotes.map.get(lead)?.nick ?? "A friend", eur)),
+    });
     const prevQ = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== BOLT_QID) return prevQ?.(id, nick, op, qid, data);
-      const from = net.remotes.map.get(id)?.cur;
-      if (id === net.selfId || !from || !nearField(from.x, from.z, SAY_R) || !validBolt(op, data)) return;
-      if (op === "prog") {
-        if (glue.concerns(data) && keeper.hear(secs(), self(), id)) glue.heardWhere(data);
-        return;
-      }
-      const eur = glue.heardCaught(data);
-      const lead = data[2];
-      if (eur) gain(eur, lead === self() ? CAUGHT(eur) : HELPED(net.remotes.map.get(lead)?.nick ?? nick, eur));
-    };
-    const tellRoom = (dt: number, realDt: number, now: number, out: boolean): void => {
-      const company = net.remotes.list.length > 0;
-      const due = keeper.tick(secs(), self(), out && dt > 0 && glue.stage === "loose");
-      glue.follows = keeper.id !== 0 && keeper.id !== self();
-      if (due && company) {
-        const word = glue.word();
-        if (word && !net.sendQuest("prog", BOLT_QID, word)) keeper.unsent(secs());
-      }
-      const news = glue.news.outgoing(realDt, now);
-      if (news && company && !net.sendQuest("done", BOLT_QID, news)) glue.news.unsent();
+      if (qid === BOLT_QID) link.hear(id, op, data);
+      else prevQ?.(id, nick, op, qid, data);
     };
     const talk = (dt: number, gap: number): void => {
       if (glue.stage !== stage) {
@@ -420,7 +422,7 @@ export default defineFeature("reindeerbolt", {
       if (glue.stage === "loose" && dt > 0) gather();
       const eur = glue.update(today, now, dt, who);
       if (eur) gain(eur, CAUGHT(eur));
-      tellRoom(dt, fr.dt, now, !!who && nearField(s.player.x, s.player.z, KEEP_R));
+      link.frame(fr.dt, now, !!who && dt > 0 && nearField(s.player.x, s.player.z, KEEP_R));
 
       const d = glue.deer;
       const ds = d.s + glue.shift.s,

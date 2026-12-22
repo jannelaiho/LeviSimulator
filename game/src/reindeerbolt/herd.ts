@@ -1,6 +1,5 @@
 import { FLIGHT_R, HOME, LOUD, RUSH_R, type Bolter, type Chaser } from "./sim";
 
-/** The player at this screen, whatever their id in the room. */
 export const ME = 0;
 
 interface Driver extends Chaser {
@@ -13,19 +12,22 @@ interface Driver extends Chaser {
   push: number;
   homeward: number;
   gained: number;
+  /** Whether the deer has ever run from them. */
+  minded: boolean;
 }
 
-/** Everybody who is out on the field, seen as the one person the deer runs from, and how far each has driven it home. */
+/** Everybody on the field, seen as the one person the deer runs from. */
 export class Herd {
   /** How fast somebody close is coming nearer, in metres a second. */
   closing = 0;
   private readonly drivers: Driver[] = [];
+  private last: number | null = null;
   private readonly from: Chaser = { s: 0, l: 0, loud: false };
 
   put(id: number, s: number, l: number, loud: boolean): void {
     let d = this.find(id);
     if (!d) {
-      d = { id, s, l, loud, here: true, near: 0, last: -1, closing: 0, push: 0, homeward: 0, gained: 0 };
+      d = { id, s, l, loud, here: true, near: 0, last: -1, closing: 0, push: 0, homeward: 0, gained: 0, minded: false };
       this.drivers.push(d);
     }
     d.s = s;
@@ -64,6 +66,7 @@ export class Herd {
       }
       if (d.near < RUSH_R) this.closing = Math.max(this.closing, d.closing);
       d.push = Math.max(0, 1 - d.near / (FLIGHT_R * reach));
+      if (d.push > 0) d.minded = true;
       const us = (d.s - b.s) / (d.near || 1),
         ul = (d.l - b.l) / (d.near || 1);
       d.homeward = d.push * Math.max(0, (us * (b.s - HOME.s) + ul * (b.l - HOME.l)) / home);
@@ -72,6 +75,7 @@ export class Herd {
       weights += d.push;
     }
     if (!lead) return null;
+    if (lead.push > 0) this.last = lead.id;
     const c = this.from;
     c.s = lead.s;
     c.l = lead.l;
@@ -100,15 +104,30 @@ export class Herd {
     return this.find(id)?.gained ?? 0;
   }
 
-  /** Who has driven it furthest and is still in the room; null when nobody has. */
+  minded(id: number): boolean {
+    return this.find(id)?.minded ?? false;
+  }
+
+  get untouched(): boolean {
+    return this.last === null;
+  }
+
+  /** The deer was put elsewhere: that is nobody's charge. */
+  moved(): void {
+    for (let i = 0; i < this.drivers.length; i++) this.drivers[i].last = -1;
+  }
+
+  /** Who has driven it furthest, or else was the last it ran from, of those still in the room. */
   best(present: (id: number) => boolean): number | null {
     let top: Driver | null = null;
     for (const d of this.drivers) if (d.gained > (top?.gained ?? 0) && (d.id === ME || present(d.id))) top = d;
-    return top ? top.id : null;
+    if (top) return top.id;
+    return this.last !== null && (this.last === ME || present(this.last)) ? this.last : null;
   }
 
   reset(): void {
     this.drivers.length = 0;
+    this.last = null;
     this.closing = 0;
   }
 

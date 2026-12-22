@@ -27,6 +27,15 @@ export class CatchNews {
     return this.data;
   }
 
+  /** Somebody else has just told it, so not again for `secs`. */
+  hush(secs: number): void {
+    this.sendIn = Math.max(this.sendIn, secs);
+  }
+
+  clear(): void {
+    this.data = null;
+  }
+
   unsent(): void {
     this.sendIn = RETRY_SECS;
   }

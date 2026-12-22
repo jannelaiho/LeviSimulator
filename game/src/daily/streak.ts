@@ -55,8 +55,7 @@ export function mergeStreaks(a: Streak, b: Streak): Streak {
   const [old, late] = a.last <= b.last ? [a, b] : [b, a];
   const lateFrom = late.last - late.n + (late.forgiven > late.last - late.n ? 0 : 1);
   const from = Math.max(old.last + 1, lateFrom);
-  const joint = from <= late.last ? keepDay(old, from) : null;
-  const on = joint ? { ...joint, n: joint.n + late.last - from } : old;
+  const on = (from <= late.last ? keepDay(old, from) : null) ?? old;
   const won = on.n > late.n ? on : late;
   return { n: won.n, best: Math.max(a.best, b.best, won.n), last: late.last, forgiven: Math.max(a.forgiven, b.forgiven, won.forgiven) };
 }

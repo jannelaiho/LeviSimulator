@@ -84,15 +84,23 @@ ok(joined.n === 11 && joined.forgiven === D - 1 && M.keepDay(joined, D + 2).n ==
 ok(met({ n: 10, last: D - 1 }, { n: 1, last: D }).n === 11 && met({ n: 3, last: D - 1 }, { n: 4, last: D }).n === 4, "a day is counted once when they join");
 
 const shared = met({ n: 10, last: D - 2 }, { n: 2, last: D });
-ok(shared.n === 12 && shared.forgiven === 0, "days the other device played are not taken for missed ones");
+ok(shared.n === 11 && shared.forgiven === 0, "days the other device played are not taken for missed ones");
 ok(
-  met({ n: 10, last: D - 3 }, { n: 2, last: D }).n === 12 && met({ n: 10, last: D - 3 }, { n: 2, last: D }).forgiven === D - 2,
+  met({ n: 10, last: D - 3 }, { n: 2, last: D }).n === 11 && met({ n: 10, last: D - 3 }, { n: 2, last: D }).forgiven === D - 2,
   "nor is the missed one forgotten",
 );
 ok(
   met({ n: 5, last: D - 1 }, { n: 6, last: D }).n === 6 && met({ n: 5, last: D - 9 }, { n: 2, last: D }).n === 2,
   "one history seen twice stays as it is, and an ended one stays ended",
 );
+
+let changed = 0;
+for (let played = 1; played < 1 << 12; played++) {
+  const days = Array.from({ length: 12 }, (_, i) => i).filter((i) => played & (1 << i));
+  const whole = play(days);
+  for (let i = 1; i < days.length; i++) if (JSON.stringify(M.mergeStreaks(play(days.slice(0, i)), whole)) !== JSON.stringify(whole)) changed++;
+}
+ok(changed === 0, "a device that fell behind takes over the newer streak exactly, whatever days were missed");
 
 const ahead = { n: 4, best: 4, last: D + 30, forgiven: D + 29 };
 ok(!M.viewStreak(ahead, D).kept && M.viewStreak(ahead, D).n === 4, "a clock that ran ahead does not freeze the streak");

@@ -38,7 +38,7 @@ import { CATALOGUE_AT, cabinLayout } from "./layout";
 
 declare module "../features/context" {
   interface Handles {
-    cabins: { doors: readonly { id: string; door: [number, number]; yaw: number }[] };
+    cabins: { doors: readonly { id: string; door: [number, number]; yaw: number }[]; refreshRooms: () => void };
   }
 }
 
@@ -550,6 +550,6 @@ export default defineFeature("cabins", {
       catalogueAt: CATALOGUE_AT,
     });
     ctx.onDispose(dispose);
-    return { doors: placed.map((p) => ({ id: p.def.id, door: p.door, yaw: p.yaw })) };
+    return { doors: placed.map((p) => ({ id: p.def.id, door: p.door, yaw: p.yaw })), refreshRooms };
   },
 });

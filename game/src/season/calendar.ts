@@ -20,6 +20,7 @@ export interface Season {
   snowCover: number;
   xmas: number;
   christmasEve: boolean;
+  nuutti: boolean;
 }
 
 const NAMES = pack.names as Record<SeasonId, string>;
@@ -119,6 +120,7 @@ export function seasonAt(ms: number): Season {
     snowCover,
     xmas,
     christmasEve,
+    nuutti: p.mo === 1 && p.d === 13,
   };
 }
 

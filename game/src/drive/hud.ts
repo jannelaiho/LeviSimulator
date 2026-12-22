@@ -257,12 +257,13 @@ export class DriveHud {
       this.panel.style.display = "block";
     } else if (s.player.mode === "drive" && d.ride) {
       const kmh = Math.round(Math.abs(d.ride.speed) * 3.6);
-      key = `ride|${kmh}|${d.ride.nick}`;
+      key = `ride|${kmh}|${d.ride.nick}|${d.ride.kind}`;
       if (key !== this.last) {
         this.speed.innerHTML = `${kmh}<small>km/h</small>`;
         this.name.textContent = `Passenger · ${d.ride.nick} drives`;
         this.dmg.style.width = "0%";
-        this.tag.textContent = d.ride.seat === 1 ? "Front seat" : "Back seat";
+        const behind = d.ride.kind === "snowmobile" || d.ride.kind === "kicksled";
+        this.tag.textContent = behind ? "On the back" : d.ride.seat === 1 ? "Front seat" : "Back seat";
       }
       this.panel.style.display = "block";
     } else if (s.player.mode === "drive" && d.taxi?.phase === "riding") {

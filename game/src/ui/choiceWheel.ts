@@ -49,7 +49,7 @@ const CSS = `
 .rwheel.choice .slot{container-type:inline-size;width:var(--sw,110px);margin:0 0 0 calc(var(--sw,110px) / -2);transform:translateY(-50%)}
 .rwheel.choice .hub{padding:1px;background-clip:content-box;box-shadow:none}
 .rwheel.choice .slot.side:not(.long){width:var(--side);margin-left:calc(var(--side) / -2)}
-.rwheel.choice .slot .lb{font:600 15px/1.05 var(--f-display);overflow-wrap:anywhere;padding-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rwheel.choice .slot .lb{font:600 15px/1.05 var(--f-display);overflow-wrap:anywhere;padding-top:1px;padding-bottom:.15em;margin-bottom:-.15em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rwheel.choice .slot .sb{font:600 12px/1.15 var(--f-body);color:var(--sign);margin-top:3px}
 .rwheel.choice .slot.sel .sb{color:var(--ink)}
 .rwheel.choice .slot.off .sb{color:inherit}

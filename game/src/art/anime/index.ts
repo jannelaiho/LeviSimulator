@@ -9,6 +9,7 @@ import { animeCloudTones, animePalette } from "./palette";
 import { animePeople } from "./people";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
 import { ANIME_SNOW_F } from "./snow";
+import css from "./ui.css?inline";
 
 function edit(text: string, from: string, to: string): string {
   if (!text.includes(from)) throw new Error(`anime: the game's shader changed near "${from}"`);
@@ -50,6 +51,7 @@ function onSky(sky: ArtSkyFrame): void {
 }
 
 export default {
+  css,
   setup() {
     patchCelShading();
     patchAnimeTone();

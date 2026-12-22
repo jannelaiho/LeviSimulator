@@ -1,10 +1,5 @@
-export const ANIME_COMPOSE_FS = `
-uniform sampler2D tColor, tAO;
-uniform vec2 uTexel;
-uniform float uAO, uLine, uLineFar, uLineW, uDebug;
-uniform vec3 uInk;
-varying vec2 vUv;
-float lum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
+/** Replaces main() of the outline pass; the declarations and depth helpers above it stay. */
+export const ANIME_INK_MAIN = `
 float invZ( vec2 uv ) { return -1.0 / viewZ( texture2D( tDepth, depthUV( uv ) ).r ); }
 float inkAt( vec2 uv, vec2 t ) {
   float c = invZ( uv );
@@ -22,7 +17,7 @@ void main() {
   if ( uLine > 0.0 ) {
     float z = -viewZ( texture2D( tDepth, depthUV( vUv ) ).r );
     // a heavier pen for what is close
-    vec2 t = uTexel * uLineW * mix( 1.9, 0.9, smoothstep( 4.0, 70.0, z ) );
+    vec2 t = vec2( uTexel.x / uTexel.y, 1.0 ) / 900.0 * mix( 1.9, 0.9, smoothstep( 4.0, 70.0, z ) );
     vec2 h = uTexel * 0.5;
     float ink = 0.25 * ( inkAt( vUv + vec2( h.x, h.y ), t ) + inkAt( vUv + vec2( -h.x, h.y ), t ) + inkAt( vUv + vec2( h.x, -h.y ), t ) + inkAt( vUv - h, t ) );
     // the pen turns pale where it crosses a black shadow, so a figure keeps its drawing in the dark

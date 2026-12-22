@@ -1,6 +1,6 @@
 import { highWeather } from "../world/stormVisual";
 import * as THREE from "three";
-import { ANIME_ENABLED } from "../flags";
+import { artMaterial } from "../art/hooks";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { audio } from "../audio";
 import { Rng } from "../npc/rng";
@@ -270,12 +270,12 @@ export class Aurora {
       side: THREE.DoubleSide,
       fog: false,
     });
+    artMaterial("eventAurora", this.mat);
     this.mesh = new THREE.Mesh(this.geometry(), this.mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -997;
     this.mesh.visible = false;
     this.mesh.name = "ev-aurora";
-    this.mat.visible = !ANIME_ENABLED;
   }
   private geometry(): THREE.BufferGeometry {
     const pos: number[] = [],

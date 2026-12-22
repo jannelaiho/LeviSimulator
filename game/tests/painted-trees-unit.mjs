@@ -142,10 +142,11 @@ const mount = (m) => {
   const scene = new m.THREE.Scene();
   const frames = [];
   const world = {
-    stats: { square: [0, 500] },
+    stats: { square: [-40, 0] },
     features: { lakes: [] },
     heightAt: () => 5,
     isOnRoad: (x) => x > 0,
+    roadDeckAt: (_x, z) => (z > 20 ? 0.075 : 0),
     isOnPath: () => false,
     pisteAt: () => null,
     placement: { obstacleNear: () => false, nearBuilding: () => false },
@@ -160,12 +161,15 @@ const field = mount(painted);
 field.frames[0]({ dt: 0.016, paused: false });
 const grass = field.scene.children[0];
 const at = new T.Matrix4();
-let onRoad = 0;
+let onRoad = 0,
+  onLaid = 0;
 for (let i = 0; i < grass.count; i++) {
   grass.getMatrixAt(i, at);
   if (at.elements[12] > 0 || at.elements[13] !== 5) onRoad++;
+  if (at.elements[14] > 20 || Math.hypot(at.elements[12] + 40, at.elements[14]) < 26) onLaid++;
 }
 ok(grass.count > 5 && onRoad === 0, `dry grass stands on open snow and never on a road (${grass.count} tufts of ${tris(grass.geometry)} triangles)`);
+ok(onLaid === 0, "no grass on parking bays, ski tracks or the square");
 const version = grass.instanceMatrix.version;
 field.camera.position.set(1, 0, 1);
 field.frames[0]({ dt: 0.5, paused: false });

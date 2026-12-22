@@ -7,6 +7,7 @@ import { SHELF_AT } from "../cabins/layout";
 import { dayOf, fmtLeft, msToReset } from "../daily/clock";
 import { type EvMarker, eventMarkers } from "../events/markers";
 import { type AppContext, defineFeature } from "../features/context";
+import { addTodayLine } from "../menu/todayLines";
 import { idlePose } from "../npc/anim";
 import type { Pose } from "../npc/rig";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -15,7 +16,7 @@ import type { SimState } from "../sim/types";
 import { findDef, FINDS, NETTED, PHONE_CALLS, type FindId } from "./finds";
 import { findModel, freeModel, type NetSite, netSite } from "./models";
 import { NET_LENGTH_M, type NetPlace, netPlace } from "./place";
-import { cleanFishnet, findsOf, netPhase, type NetPhase } from "./rules";
+import { cleanFishnet, findsOf, holdsCatch, netLine, netPhase, type NetPhase } from "./rules";
 
 const REACH_M = 2.1;
 const HOLE_REACH_M = 0.4;
@@ -304,12 +305,12 @@ export default defineFeature("fishnet", {
     });
     const marker: EvMarker = { x: 0, z: 0, icon: "🐟", label: "Your net is ready", active: true, kind: "quest" };
     ctx.debug("fishnet", { net: () => st });
+    ctx.onDispose(addTodayLine({ id: "fishnet", order: 5, text: () => netLine(ctx.get("profiles").activeSave(), dayOf(now(ctx))) }));
     ctx.onPromptOverride(() => (st && st.lineT > 0 ? st.line : null));
     ctx.onFrame("afterNpcs", (f) => {
       if (!st) return;
       update(st, f.paused ? 0 : f.dt, f.state, ctx.camera.position);
-      const phase = phaseOf(st, f.state);
-      if (phase === "ready" || phase === "lifting") eventMarkers.push(marker);
+      if (holdsCatch(phaseOf(st, f.state))) eventMarkers.push(marker);
     });
   },
 });

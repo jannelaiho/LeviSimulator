@@ -24,6 +24,8 @@ export interface Look {
   hatless?: boolean;
   knit?: boolean;
   cast?: Cast;
+  /** Drawn instead on this screen only, by an art style; never sent to other players. */
+  drawnAs?: Look;
 }
 
 export const FEAT = {

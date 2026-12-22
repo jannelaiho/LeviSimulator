@@ -1,3 +1,4 @@
+import { roofDrop } from "../world/drawnRoofs";
 import * as THREE from "three";
 import { GUNS, WEAPONS, isGun, weaponAt, weaponIndex, type AttackMod, type GunId } from "../combat/weapons";
 import type { BloodFx } from "../fx/blood";
@@ -585,7 +586,7 @@ export class GunGlue {
     }
     const t0 = Math.max(0, V.copy(r.o).sub(CAMP).dot(CAMD));
     const reach = t0 + Math.max(def.range * 1.5, 200);
-    const c = this.cast(CAMP, CAMD, t0, reach, s);
+    const c = this.cast(CAMP, CAMD, t0, reach, s, false, s.interior ? 0 : roofDrop(p.x, p.y, p.z));
     r.look = c.hit.k;
     r.at.copy(CAMP).addScaledVector(CAMD, c.hit.k === "none" ? t0 + 300 : c.t);
     const alive = c.hit.k === "body" || c.hit.k === "remote";
@@ -726,7 +727,7 @@ export class GunGlue {
     return i < 0 ? null : (this.assistOut ??= new THREE.Vector3()).copy(pts[i]);
   }
 
-  private cast(o: THREE.Vector3, d: THREE.Vector3, t0: number, range: number, s: SimState, onlyLook = false): { t: number; hit: Hit } {
+  private cast(o: THREE.Vector3, d: THREE.Vector3, t0: number, range: number, s: SimState, onlyLook = false, lift = 0): { t: number; hit: Hit } {
     const w = this.o.world;
     let bestT = range,
       hit: Hit = { k: "none" };
@@ -811,7 +812,7 @@ export class GunGlue {
         }
         return { t: hi, hit: { k: "ground" } };
       }
-      if (y < g + 12 && (w.shotBlocked ? w.shotBlocked(x, z, y - g) : (V.set(x, 0, z), w.collide(V, 0.03)))) {
+      if (y + lift < g + 12 && (w.shotBlocked ? w.shotBlocked(x, z, y + lift - g) : (V.set(x, 0, z), w.collide(V, 0.03)))) {
         return { t: Math.max(t0, t - step * 0.5), hit: { k: "wall" } };
       }
       if (pp && !onlyLook && y < g + 2.6 && t - lastProp >= 1) {

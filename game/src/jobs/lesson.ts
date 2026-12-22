@@ -14,6 +14,7 @@ export const TOGETHER_M = 16;
 export const LOSE_M = 130;
 export const LOST_AFTER_S = 30;
 export const WAIT_M = 40;
+export const MOVING_MPS = 1;
 export const MEET_LIMIT_S = 420;
 export const GIVE_UP_S = 120;
 
@@ -200,9 +201,10 @@ export class SkiClass {
   step(dt: number, x: number, z: number, speed: number, skiing: boolean, crashed: boolean): number {
     if (!this.leading) return 0;
     this.secs += dt;
-    this.apart = this.alone(x, z) ? this.apart + dt : 0;
     if (skiing) this.trail.add(x, z);
     this.leaderV += ((skiing ? speed : 0) - this.leaderV) * Math.min(1, dt * 3);
+    if (!this.alone(x, z)) this.apart = 0;
+    else if (this.leaderV > MOVING_MPS) this.apart += dt;
     const copy = crashed && !this.copied;
     this.copied = crashed;
     let fell = 0;

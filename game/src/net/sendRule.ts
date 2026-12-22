@@ -5,7 +5,8 @@ export const SEND_MS = 100;
 const ALONE_MS = 3_000;
 /** sends come on SEND_MS ticks, so this is every fifth one */
 const APART_MS = 450;
-const KEEPALIVE_MS = 20_000;
+/** somebody standing still is heard this often */
+export const KEEPALIVE_MS = 20_000;
 const NEAR_M = 450;
 /** seconds of travel towards each other added to NEAR_M, so that the full rate is back before two players meet */
 const LEAD_S = 3;

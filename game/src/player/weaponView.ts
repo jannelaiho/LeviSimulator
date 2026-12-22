@@ -292,8 +292,9 @@ const P0 = new THREE.Vector3();
 const NEAR: Knockable[] = [];
 
 function handFrame(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): void {
-  placeFigure(BODY, x, y, z, yaw, pose, look);
-  placeArm(RIGHT, BODY.torso, pose, false, look.bulk ?? 1);
+  const m = placeFigure(BODY, x, y, z, yaw, pose, look);
+  placeArm(RIGHT, BODY.torso, m.pose, false, look.bulk ?? 1, m);
+  placeArm(LEFT, BODY.torso, m.pose, true, look.bulk ?? 1, m);
 }
 
 const GA = new THREE.Vector3(),
@@ -312,7 +313,6 @@ function placeHeld(h: Holder, pose: Pose, look: Look, aimAt: THREE.Vector3 | nul
   GA.copy(h.m.hold).transformDirection(RIGHT.fore);
   GF.set(0, 0, -1).transformDirection(BODY.root);
   if (h.m.twoHand) {
-    placeArm(LEFT, BODY.torso, pose, true, look.bulk ?? 1);
     GL.set(0, -FARM - 0.03, 0)
       .applyMatrix4(LEFT.fore)
       .sub(GH);

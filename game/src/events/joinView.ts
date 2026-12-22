@@ -34,8 +34,8 @@ const BODY = newBodyFrame(),
   ARM = newArmFrame();
 const V = new THREE.Vector3();
 function fist(x: number, y: number, z: number, yaw: number, p: Pose, look: Partial<Look> | null, out: THREE.Vector3): THREE.Vector3 {
-  placeFigure(BODY, x, y, z, yaw, p, look);
-  placeArm(ARM, BODY.torso, p, false, look?.bulk ?? 1);
+  const m = placeFigure(BODY, x, y, z, yaw, p, look);
+  placeArm(ARM, BODY.torso, m.pose, false, look?.bulk ?? 1, m);
   return out.set(0, -FARM - 0.05, 0).applyMatrix4(ARM.fore);
 }
 

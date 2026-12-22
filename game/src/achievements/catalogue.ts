@@ -295,7 +295,7 @@ const DEFS: AchDef[] = [
     pts: [5, 10],
     rw: [E, M],
   },
-  { id: "conga", group: "Après-ski", name: "Conga Commander", desc: "Lead a conga line of {n}.", m: "conga", n: [5, 12, 25], unit: "people", pts: T3, rw: R3 },
+  { id: "conga", group: "Après-ski", name: "Conga Commander", desc: "Lead a conga line of {n}.", m: "conga", n: [5, 12, 15], unit: "people", pts: T3, rw: R3 },
   {
     id: "karaoke",
     group: "Après-ski",

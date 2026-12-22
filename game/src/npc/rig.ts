@@ -7,6 +7,8 @@ import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import { FEAT, type Look } from "./rigTypes";
+import { MANGA } from "../render/manga/mode";
+import { CROWD_TONE } from "../render/manga/people";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
 import { moved, unmoved, type Motion } from "./body/motion";
@@ -54,6 +56,8 @@ export const PART = {
   Rocket: 34,
 } as const;
 const PART_COUNT = 35;
+const GEAR_BASE = MANGA ? 0x0c0c0c : 0xffffff;
+const GEAR_TRIM = MANGA ? 0xe8e8e8 : 0x202020;
 const SHARED_MESH: readonly (readonly number[])[] = [
   [PART.LowBody, PART.LowHead, PART.LowLeg, PART.LowFull],
   [PART.Beanie, PART.Helmet, PART.Fur],
@@ -1097,11 +1101,11 @@ function bootGeo(): THREE.BufferGeometry {
 }
 
 function skiGeo(): THREE.BufferGeometry {
-  const body = prep(roundBox(0.085, 0.022, 1.55)).translate(0, -0.117, -0.05);
-  const tip = prep(roundBox(0.08, 0.02, 0.2))
+  const body = prep(roundBox(0.085, 0.022, 1.55), GEAR_BASE).translate(0, -0.117, -0.05);
+  const tip = prep(roundBox(0.08, 0.02, 0.2), GEAR_BASE)
     .rotateX(0.45)
     .translate(0, -0.08, -0.905);
-  const tail = prep(roundBox(0.083, 0.02, 0.1))
+  const tail = prep(roundBox(0.083, 0.02, 0.1), GEAR_BASE)
     .rotateX(-0.25)
     .translate(0, -0.1, 0.765);
   const binding = fixed(roundBox(0.07, 0.03, 0.34), 0x333333).translate(0, -0.095, -0.05);
@@ -1116,7 +1120,7 @@ function skiGeo(): THREE.BufferGeometry {
   return merge(body, tip, tail, binding, deco, ...flames);
 }
 function poleGeo(): THREE.BufferGeometry {
-  const shaft = prep(new THREE.CylinderGeometry(0.009, 0.007, 1.12, 5), 0xb8bcc4).translate(0, -0.56, 0);
+  const shaft = prep(new THREE.CylinderGeometry(0.009, 0.007, 1.12, 5), MANGA ? 0x0c0c0c : 0xb8bcc4).translate(0, -0.56, 0);
   const grip = prep(new THREE.CylinderGeometry(0.018, 0.014, 0.13, 8), 0x1a1a1a).translate(0, -0.02, 0);
   const pommel = prep(new THREE.SphereGeometry(0.019, 6, 4), 0x262626)
     .scale(1, 0.65, 1)
@@ -1145,16 +1149,16 @@ function poleGeo(): THREE.BufferGeometry {
   return merge(shaft, grip, pommel, strap, ...gripRibs, basket, basketRim, ...basketSpokes, tip);
 }
 function boardGeo(): THREE.BufferGeometry {
-  const deck = prep(roundBox(1.22, 0.025, 0.27)).translate(0, 0.0125, 0);
-  const n1 = prep(new THREE.CylinderGeometry(0.135, 0.135, 0.025, 12, 1, false, 0, Math.PI))
+  const deck = prep(roundBox(1.22, 0.025, 0.27), GEAR_BASE).translate(0, 0.0125, 0);
+  const n1 = prep(new THREE.CylinderGeometry(0.135, 0.135, 0.025, 12, 1, false, 0, Math.PI), GEAR_BASE)
     .translate(0, 0.0125, 0)
     .rotateY(0)
     .translate(0.61, 0.04, 0);
-  const n2 = prep(new THREE.CylinderGeometry(0.135, 0.135, 0.025, 12, 1, false, Math.PI, Math.PI)).translate(-0.61, 0.04, 0);
+  const n2 = prep(new THREE.CylinderGeometry(0.135, 0.135, 0.025, 12, 1, false, Math.PI, Math.PI), GEAR_BASE).translate(-0.61, 0.04, 0);
   n1.translate(0, -0.04, 0);
   n2.translate(0, -0.04, 0);
-  const bL = prep(roundBox(0.15, 0.06, 0.24), 0x202020).translate(-0.25, 0.05, 0);
-  const bR = prep(roundBox(0.15, 0.06, 0.24), 0x202020).translate(0.25, 0.05, 0);
+  const bL = prep(roundBox(0.15, 0.06, 0.24), GEAR_TRIM).translate(-0.25, 0.05, 0);
+  const bR = prep(roundBox(0.15, 0.06, 0.24), GEAR_TRIM).translate(0.25, 0.05, 0);
   const flames = flameRow(
     [-0.5, -0.38, -0.26, 0.26, 0.38, 0.5],
     [0.2, 0.26, 0.2, 0.2, 0.26, 0.2],
@@ -1293,16 +1297,25 @@ function lowHeadGeo(): THREE.BufferGeometry {
 function lowLegGeo(): THREE.BufferGeometry {
   return prep(new THREE.CapsuleGeometry(0.082, 0.78, 2, 6)).translate(0, -0.45, 0);
 }
+/** A far head in ink: paper face, black hat, whatever colour the jacket is. */
+function inkCrown(head: THREE.BufferGeometry, brim: number): THREE.BufferGeometry {
+  const g = fixed(head, 0xf0e8d0);
+  const at = g.getAttribute("position");
+  const color = g.getAttribute("color");
+  for (let i = 0; i < at.count; i++) if (at.getY(i) > brim) color.setXYZ(i, 0, 0, 0);
+  return g;
+}
 function lowFullGeo(): THREE.BufferGeometry {
   const body = prep(new THREE.CapsuleGeometry(0.19, 0.36, 2, 6))
     .scale(1.1, 1, 0.72)
     .translate(0, 1.3, 0);
-  const legL = prep(new THREE.CapsuleGeometry(0.085, 0.76, 1, 5), 0x404040).translate(-0.09, 0.48, 0);
-  const legR = prep(new THREE.CapsuleGeometry(0.085, 0.76, 1, 5), 0x404040).translate(0.09, 0.48, 0);
+  const legL = prep(new THREE.CapsuleGeometry(0.085, 0.76, 1, 5), MANGA ? 0x000000 : 0x404040).translate(-0.09, 0.48, 0);
+  const legR = prep(new THREE.CapsuleGeometry(0.085, 0.76, 1, 5), MANGA ? 0x000000 : 0x404040).translate(0.09, 0.48, 0);
   const [size, up] = CHARACTER_BODY_ENABLED ? [1.45, 1.78] : [1, 1.73];
   const head = prep(new THREE.SphereGeometry(0.1, 6, 5), 0x999999)
     .scale(0.85 * size, 1.1 * size, size)
     .translate(0, up, 0);
+  if (MANGA) return merge(body, inkCrown(head, up + 0.02), legL, legR);
   return merge(body, legL, legR, head);
 }
 
@@ -1594,7 +1607,7 @@ void main() {`,
   vec3 q = vNpcP * 34.0;
   float fade = clamp(1.6 - length(fwidth(q)), 0.0, 1.0);
   diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * 0.11 * fade;
-}`,
+}${MANGA ? CROWD_TONE : ""}`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vNpcRough;")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");

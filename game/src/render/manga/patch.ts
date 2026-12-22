@@ -26,7 +26,7 @@ vec3 mangaE = reflectedLight.directDiffuse * PI / max( material.diffuseColor, ve
   #endif
   #ifdef MANGA_KEY
     // people are lit by the artist, not by the sun: a key from the reader's upper left keeps faces readable from every side
-    pSun = 0.16 + dot( normalize( normal ), vec3( -0.58, 0.5, 0.64 ) );
+    pSun = max( mangaFloor, 0.16 + dot( normalize( normal ), vec3( -0.58, 0.5, 0.64 ) ) );
     pLamp = 0.0;
   #endif
   vec3 pEm = totalEmissiveRadiance / pAlb;

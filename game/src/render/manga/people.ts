@@ -1,11 +1,95 @@
-/** People: skin and eyes stay on the paper with their drawn features in ink; cloth keeps its tone but loses weave and dirt. */
+/**
+ * People in ink. The painted colours become three printable tones, skin stays on the paper, and faces are drawn again
+ * with pen lines that keep their width as somebody walks away. Runs after shadeCharacter() and uses its varyings.
+ * `mangaFloor` is the least light the key in patch.ts may leave here.
+ */
 export const BODY_TONE = `
 #define MANGA_KEY
+float mangaFloor = 0.0;
 {
-  const vec3 W = vec3(0.3, 0.59, 0.11);
-  float own = max(dot(vC1, W), 1e-3), now = dot(diffuseColor.rgb, W);
-  if (vMat == 4 || vMat == 16) diffuseColor.rgb = vec3(now < own * 0.5 ? 0.0 : 0.82);
-  else if (vMat == 11) diffuseColor.rgb = vec3(now < 0.2 ? 0.0 : 0.95);
-  else if (vMat != 8 && vMat != 9 && abs(now - own) < 0.45 * own) diffuseColor.rgb = vC1;
+  const vec3 W = vec3(0.3, 0.59, 0.11), PAPER = vec3(0.9, 0.81, 0.49);
+  vec3 h = vec3(vB.x, vB.y - NECK_Y, vB.z) / HEAD;
+  float hx = abs(h.x), pen = gPx / HEAD;
+  float key = 0.16 + dot(normalize(vNormal), vec3(-0.58, 0.5, 0.64));
+  float ao = mix(1.0, vAo, 0.9);
+  float own = max(dot(vC1, W), 1e-3), now = dot(diffuseColor.rgb, W) / max(ao, 0.05);
+  bool bareSkin = vBits.z == 2 && (vMat == 15 || vMat == 2);
+  float ink = 0.0;
+  if (vMat == 4) {
+    bool face = h.z < -0.03 && h.y > 0.0;
+    float nose = smoothstep(0.024, 0.018, hx) * smoothstep(0.07, 0.076, h.y);
+    if (face && nose < 0.5) mangaFloor = smoothstep(0.086, 0.07, hx) * smoothstep(0.012, 0.03, h.y);
+    if (face) {
+      vec2 p = vec2(hx, h.y), e = p - vec2(EYE.x, EYE.y - NECK_Y) / HEAD;
+      float ball = EYE_R / HEAD, crooked = fract(vPar.x * 31.7) - 0.5;
+      float my = 0.0515 + vFace.z * (h.x * h.x * 15.0 - 0.003) + h.x * crooked * 0.16;
+      float wide = 0.02 + 0.007 * abs(vFace.z);
+      if (on(7)) ink = 1.0 - smoothstep(0.85, 1.05, length(vec2(h.x / 0.0115, (h.y - 0.0515) / 0.013)));
+      else ink = line(h.y - my, max(0.0012, pen * 0.8)) * step(hx, wide);
+      float w = max(0.0008, pen * 0.55);
+      float lines = line(segment(p, vec2(0.0175, 0.083), vec2(0.031, 0.052 - 0.01 * AGE)), w) * step(0.45, AGE);
+      lines += line(segment(e, vec2(-0.004, -ball * 1.12), vec2(0.016, -ball * 0.98)), w) * step(0.62, LID + AGE * 0.35);
+      lines += (line(segment(e, vec2(0.026, 0.003), vec2(0.038, 0.01)), w) + line(segment(e, vec2(0.027, -0.003), vec2(0.039, -0.006)), w)) * step(0.6, AGE);
+      lines += line(h.y - 0.0425 - h.x * crooked * 0.1, w) * step(hx, 0.009);
+      float jaw = smoothstep(0.08, 0.066, h.y + hx * 0.1) * smoothstep(0.004, 0.02, h.y);
+      lines += jaw * step(0.35, vFace.w) * step(0.012, abs(h.y - my) + max(0.0, hx - wide))
+        * line(fract(h.y * 95.0 + hx * 20.0) - 0.5, 0.11) * step(0.5, fract(h.x * 70.0 + floor(h.y * 95.0 + hx * 20.0) * 0.37));
+      ink = step(0.5, gPx < 0.0035 ? max(ink, lines) : ink);
+      if (ink > 0.5) mangaFloor = 1.0;
+    }
+    diffuseColor.rgb = PAPER * (1.0 - clamp(ink, 0.0, 1.0));
+  } else if (vMat == 11) {
+    float side = sign(vB.x), dot_ = max(0.36, gPx * 1.3 / EYE_R);
+    vec2 e = (vec2(abs(vB.x), vB.y) - EYE.xy) / EYE_R;
+    float blink = step(0.965, fract(uNpcTime * 0.27 + vPar.x * 7.0));
+    float upper = mix(0.66 - LID * 0.78, -0.5, blink) - e.x * e.x * (0.2 + 0.3 * AGE) - max(0.0, e.x) * 0.22 * AGE;
+    float look = e.x - sin(uNpcTime * 0.7 + vPar.x * 30.0) * 0.12 * side;
+    ink = (1.0 - smoothstep(dot_ - 0.04, dot_ + 0.04, length(vec2(look, e.y * 0.86)))) * step(e.y, upper);
+    ink = max(ink, line(e.y - upper - 0.02, max(0.1, gPx / EYE_R)));
+    mangaFloor = 1.0;
+    diffuseColor.rgb = PAPER * step(ink, 0.5);
+  } else if (vMat == 16 || bareSkin) {
+    diffuseColor.rgb = PAPER * step(0.5, now / own);
+  } else if (vMat == 8) {
+    vec2 q = vec2(vB.x, vB.y - EYE.y) / HEAD;
+    float lens = step(abs(q.y - 0.004) - 0.03 + 0.12 * max(0.0, abs(q.x) - 0.055), 0.0) * step(h.z, -0.045);
+    float glare = step(abs(q.x + q.y * 0.7 + 0.03), 0.009) + step(abs(q.x + q.y * 0.7 + 0.008), 0.003);
+    diffuseColor.rgb = PAPER * mix(1.0, min(1.0, glare), lens);
+    mangaFloor = lens;
+  } else if (vMat == 9) {
+    diffuseColor.rgb = vec3(0.0);
+    mangaFloor = 1.0;
+  } else if (vMat == 5 || vMat == 10) {
+    float tone = sqrt(own);
+    bool brow = vMat == 5 && h.z < -0.06 && h.y < 0.168 && h.y > 0.125 && hx < 0.062;
+    float tuft = vMat == 5 ? grain(vec3(vB.x * 150.0, vB.y * 16.0, vB.z * 150.0)) : grain(vB * vec3(95.0, 42.0, 95.0));
+    tuft = mix(0.5, tuft, gFine);
+    if (brow) { tone = 0.0; mangaFloor = 1.0; }
+    else if (tone > 0.4) tone = tuft > 0.92 - 0.35 * smoothstep(0.9, 0.2, key) ? 0.0 : 0.85;
+    else tone = vMat == 5 ? 0.0 : 0.33;
+    diffuseColor.rgb = vec3(tone * tone);
+  } else {
+    // a jacket always keeps a lit side, so nobody dressed in black turns into a hole in the page
+    bool top = vMat == 0 || vMat == 15 || vMat == 6 || vMat == 7 || vMat == 12 || (vMat == 1 && (CLOTH == 1 || CLOTH == 2));
+    bool suit = CLOTH == 1 || CLOTH == 2;
+    float tone = sqrt(abs(now - own) < 0.52 * own ? own : now);
+    tone = tone < 0.24 ? (top ? 0.29 : 0.0) : tone < 0.42 ? 0.36 : tone < 0.66 ? 0.48 : 0.85;
+    if (vMat == 2 && tone < 0.66) tone = 0.0;
+    bool seam = !suit && now < own * 0.56 && gFine > 0.2;
+    if (seam) tone = own < 0.12 ? 0.85 : 0.0;
+    if (ao < 0.4) tone = 0.0;
+    diffuseColor.rgb = vec3(tone * tone);
+  }
+}
+`;
+
+/** Things in hands and the simple figures of a far crowd: flat tones, lit like the people who hold them. */
+export const CROWD_TONE = `
+#define MANGA_KEY
+float mangaFloor = 0.4;
+{
+  float tone = sqrt(max(dot(vColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0));
+  tone = tone < 0.24 ? 0.0 : tone < 0.42 ? 0.36 : tone < 0.72 ? 0.5 : 0.85;
+  diffuseColor.rgb = vec3(tone * tone);
 }
 `;

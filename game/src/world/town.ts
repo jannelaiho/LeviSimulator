@@ -1,7 +1,7 @@
 // Sirkka village: buildings (walls with window atlas, snow-loaded roofs, chimneys, doors, balconies),
 import * as THREE from "three";
 import { CARTOON } from "../render/cartoon";
-import { toonPaint, toonPaintRange, wonkOf, wonkPoint, type Wonk } from "./cartoonWorld";
+import { paintWalls, wonkOf, wonkPoint, type Wonk } from "./cartoonWorld";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -834,7 +834,7 @@ export class Town {
     const signs = this.signs.length;
     this.buildOne(...args);
     for (const [b, from] of flat) for (let i = from; i < b.pos.length; i += 3) wonkPoint(w, b.pos, i);
-    toonPaintRange(walls.col, paint, w);
+    paintWalls(walls.col, paint, w);
     for (const [b, m] of chunks) b.bend(m, (p, i) => wonkPoint(w, p, i));
     for (const o of this.signs.slice(signs)) this.wonkSign(o, w);
   }
@@ -896,7 +896,7 @@ export class Town {
     const roofCol = new THREE.Color(bd.roofColor ?? ["#2b2d30", "#3a3d42", "#4a3328"][Math.floor(r() * 3)]);
     const variedRoof = lm ? undefined : roofColorFor(bd.id, bd.kind);
     if (variedRoof) roofCol.set(variedRoof);
-    if (CARTOON) toonPaint(roofCol, 1.8, 0.2);
+    if (CARTOON) roofCol.multiplyScalar(0.7);
     const shed = area < 25;
     const pitch = bd.pitch ?? (bd.kind === "industrial" ? 12 : bd.kind === "cabin" || bd.kind === "house" || area < 160 ? 36 : 20);
     const trimPick = r();

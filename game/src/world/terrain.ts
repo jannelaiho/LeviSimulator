@@ -439,13 +439,15 @@ if (uBare > 0.0) {
 }
 if (${CARTOON}) {
   float tl = dot(col, vec3(0.3, 0.59, 0.11));
-  float blot = smoothstep(0.52, 0.56, nz(wp / 17.0) * 0.7 + nz(wp / 5.0) * 0.3);
-  vec3 flatSnow = mix(vec3(0.8, 0.88, 1.0), vec3(0.89, 0.94, 1.0), blot);
-  flatSnow = mix(flatSnow, vec3(0.9, 0.95, 1.0), pcov);
-  vec3 ink = mix(vec3(0.22, 0.24, 0.5), vec3(0.6, 0.66, 0.92), smoothstep(0.1, 0.4, tl));
-  col = mix(ink, flatSnow, smoothstep(0.38, 0.5, tl));
-  col = mix(col, vec3(0.62, 0.63, 0.86), rmask * 0.8);
-  col = mix(col, vec3(0.38, 0.78, 0.95), lake * 0.8);
+  float drift = smoothstep(0.5, 0.53, nz(wp / 21.0) * 0.65 + nz(wp / 6.0) * 0.35);
+  float grit = smoothstep(0.62, 0.66, nz(wp / 3.1) * 0.6 + nz(wp / 0.9) * 0.4);
+  vec3 dirty = mix(vec3(0.63, 0.68, 0.69), vec3(0.75, 0.79, 0.79), drift);
+  dirty = mix(dirty, vec3(0.5, 0.52, 0.5), grit * 0.4 * (1.0 - pcov));
+  dirty = mix(dirty, vec3(0.8, 0.84, 0.84), pcov);
+  vec3 dark = mix(vec3(0.07, 0.08, 0.075), vec3(0.3, 0.29, 0.25), smoothstep(0.1, 0.4, tl));
+  col = mix(dark, dirty, smoothstep(0.38, 0.5, tl));
+  col = mix(col, vec3(0.31, 0.29, 0.25), rmask * 0.85);
+  col = mix(col, vec3(0.3, 0.36, 0.36), lake * 0.8);
   surfN *= 0.25;
 }
 diffuseColor.rgb = col;
@@ -505,12 +507,12 @@ if (uHiDetail > 0.5) {
   float lit = clamp(dot(directionalLights[0].color, vec3(0.333)), 0.0, 1.0);
   gl *= (1.0 - smoothstep(10.0, 45.0, dist)) * (1.0 - rmask) * (1.0 - lake) * lit * (1.0 - smoothstep(0.3, 0.6, slope));
   vec3 gcol = mix(vec3(1.0, 0.97, 0.92), vec3(0.75, 0.9, 1.0), hsh(gc + 11.3));
-  totalEmissiveRadiance += gcol * gl * (1.2 + glow * 1.6);
+  totalEmissiveRadiance += gcol * gl * ${CARTOON ? "0.0" : "1.0"} * (1.2 + glow * 1.6);
 #endif
 } else {
   float spk2 = step(mix(0.993, 0.986, deepP), hsh(floor(wp * 13.0) + floor(dot(cameraPosition, vec3(0.37, 0.21, 0.29)) * 3.0)));
   spk2 *= (1.0 - smoothstep(5.0, mix(30.0, 45.0, deepP), dist)) * (1.0 - rmask) * (1.0 - smoothstep(0.3, 0.6, slope));
-  totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * spk2 * (0.1 + glow * 1.6);
+  totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * spk2 * ${CARTOON ? "0.0" : "1.0"} * (0.1 + glow * 1.6);
 }
 `;
 

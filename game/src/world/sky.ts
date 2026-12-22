@@ -54,23 +54,23 @@ const LOW_SUN = {
   glow: new THREE.Color("#ffb47a"),
 };
 const TC = (h: string) => new THREE.Color(h);
-const TOON_DAY = {
-  zenith: TC("#1583e6"),
-  mid: TC("#48bdf6"),
-  horizon: TC("#c9f3f2"),
-  glow: TC("#ffe9a8"),
-  hemiSky: TC("#9cc6ff"),
-  hemiGround: TC("#a39af5"),
-  dir: TC("#fff1d2"),
+const LID_DAY = {
+  lid: TC("#6d756f"),
+  belly: TC("#878d82"),
+  gap: TC("#d5d3b4"),
+  hemiSky: TC("#b7c0bf"),
+  hemiGround: TC("#6c726c"),
+  dir: TC("#f6f0de"),
+  fog: TC("#b4bab0"),
 };
-const TOON_NIGHT = {
-  zenith: TC("#160f56"),
-  mid: TC("#2d2490"),
-  horizon: TC("#5b45bd"),
-  glow: TC("#8a5ad0"),
-  hemiSky: TC("#6f78ff"),
-  hemiGround: TC("#4a3fb8"),
-  dir: TC("#b9c6ff"),
+const LID_NIGHT = {
+  lid: TC("#15191b"),
+  belly: TC("#4e3118"),
+  gap: TC("#0c1a22"),
+  hemiSky: TC("#54616a"),
+  hemiGround: TC("#4a3a26"),
+  dir: TC("#8fa3ad"),
+  fog: TC("#1c2220"),
 };
 const _sunDir = new THREE.Vector3();
 const _pos: SunPos = { alt: 0, az: 0 };
@@ -199,29 +199,15 @@ export class Sky {
           // drifting clouds on a flat deck: soft where thin, lit on the edge that faces the light, dark in the thick middle
           float cloudA = 0.0;
           if (${CARTOON}) {
-            float az = atan(d.x, -d.z), aa = 0.0025;
-            for (int i = 0; i < 9; i++) {
-              float fi = float(i);
-              float ca = -3.0 + fi * 0.7 + 0.25 * sin(fi * 12.3) + uCloudOff.x * 0.15;
-              float ce = 0.2 + 0.13 * fract(fi * 0.618 + 0.2);
-              float sz = 0.075 + 0.05 * fract(fi * 0.377);
-              float da = mod(az - ca + 3.14159, 6.28318) - 3.14159;
-              vec2 q = vec2(da * cos(ce), asin(d.y) - ce) / sz;
-              if (abs(q.x) > 2.8 || abs(q.y) > 1.6) continue;
-              float b = min(length(q) - 0.95, length(q - vec2(0.95, -0.22)) - 0.68);
-              b = min(b, length(q - vec2(-0.98, -0.18)) - 0.72);
-              b = min(b, length(q - vec2(1.7, -0.45)) - 0.42);
-              b = min(b, length(q - vec2(-1.75, -0.42)) - 0.45);
-              b = max(b, -0.72 - q.y);
-              float up = min(length(q - vec2(-0.08, 0.16)) - 0.9, length(q - vec2(0.87, -0.06)) - 0.62);
-              up = min(up, length(q - vec2(-1.06, -0.02)) - 0.66);
-              up = min(up, min(length(q - vec2(1.64, -0.32)) - 0.38, length(q - vec2(-1.82, -0.28)) - 0.4));
-              float w = aa / sz;
-              float A = 1.0 - smoothstep(-w, w, b);
-              vec3 cc = mix(mix(uCloudLit, uMid, 0.45), uCloudLit, 1.0 - smoothstep(-w, w, up));
-              col = mix(col, cc, A * uCirrus);
-              cloudA = max(cloudA, A * uCirrus);
-            }
+            float az = atan(d.x, -d.z);
+            float hang = 0.15 + 0.035 * sin(az * 3.0 + 0.6) + 0.02 * sin(az * 8.0 + 1.9) + 0.012 * sin(az * 19.0 + uCloudOff.x * 2.0);
+            float under = smoothstep(hang, hang + 0.004, d.y);
+            float roll = hang + 0.09 + 0.05 * sin(az * 5.0 + 2.2) + 0.02 * sin(az * 13.0);
+            float roll2 = roll + 0.17 + 0.07 * sin(az * 4.0 + 4.0);
+            vec3 lid = mix(uCloudLit, mix(uCloudLit, uZenith, 0.55), smoothstep(roll, roll + 0.005, d.y));
+            lid = mix(lid, uZenith, smoothstep(roll2, roll2 + 0.006, d.y));
+            col = mix(mix(uHorizon, uMid, smoothstep(0.0, 0.16, d.y)), lid, under);
+            cloudA = under;
           } else if (d.y > 0.02) {
             vec2 cp = d.xz / (d.y + 0.14) * 0.85 + uCloudOff;
             float cd = cloudDens(cp);
@@ -249,12 +235,7 @@ export class Sky {
           // the sun: a hard bright disc with a tight halo, hidden behind thick cloud
           float sm = dot(d, uSunDir);
           float sunVis = uSunAmt * step(0.0, d.y) * (1.0 - cloudA * 0.9);
-          if (${CARTOON}) {
-            float ang = acos(clamp(sm, -1.0, 1.0));
-            col = mix(col, vec3(1.0, 0.95, 0.72), sunVis * 0.35 * (1.0 - smoothstep(0.155, 0.16, ang)));
-            col = mix(col, vec3(1.0, 0.9, 0.5), sunVis * 0.55 * (1.0 - smoothstep(0.105, 0.11, ang)));
-            col = mix(col, vec3(1.9, 1.5, 0.55), sunVis * (1.0 - smoothstep(0.066, 0.07, ang)));
-          } else col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.99994, 0.999958, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.1 + pow(max(sm, 0.0), 14.0) * 0.03)
+          col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.99994, 0.999958, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.1 + pow(max(sm, 0.0), 14.0) * 0.03)
             + vec3(1.0, 0.72, 0.45) * uSunAmt * (1.0 - cloudA * 0.6) * pow(max(sm, 0.0), 5.0) * 0.05;
           // layered fells fading into the blue haze: nearer layers darker and bluer, far ones paler
           if (uRidge > 0.0 && d.y < 0.107) {
@@ -280,11 +261,7 @@ export class Sky {
             }
           }
           float m = dot(d, uMoonDir);
-          if (${CARTOON}) {
-            float bite = dot(d, normalize(uMoonDir + vec3(0.035, 0.03, -0.03)));
-            float cres = smoothstep(0.9982, 0.9984, m) * (1.0 - smoothstep(0.9985, 0.9987, bite));
-            col = mix(col, vec3(1.7, 1.5, 0.8), cres * min(1.0, uMoonAmt * 1.4 - 0.4));
-          } else col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (1.0 - cloudA) * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
+          col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (1.0 - cloudA) * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -324,7 +301,7 @@ export class Sky {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           ${FAR_Z}
           float big = step(0.93, seed);
-          gl_PointSize = ${CARTOON ? "step(0.8, seed) * (5.0 + big * 9.0)" : "1.4 + big * 1.6"};
+          gl_PointSize = 1.4 + big * 1.6;
           vB = (0.35 + 0.65 * fract(seed * 13.7)) * (0.75 + 0.25 * sin(uTime * (1.5 + seed * 4.0) + seed * 40.0));
           vB *= smoothstep(0.0, 0.25, position.y / 90.0);
         }`,
@@ -333,7 +310,7 @@ export class Sky {
         varying float vB;
         void main() {
           vec2 c = gl_PointCoord - 0.5;
-          float a = ${CARTOON ? "1.0 - smoothstep(0.62, 0.7, sqrt(abs(c.x)) + sqrt(abs(c.y)))" : "smoothstep(0.5, 0.1, length(c))"};
+          float a = smoothstep(0.5, 0.1, length(c));
           gl_FragColor = vec4(vec3(0.85, 0.9, 1.0) * vB * a * uAlpha, 1.0);
         }`,
       transparent: true,
@@ -485,30 +462,31 @@ export class Sky {
     this.setClouds(t, S, cl, bz);
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
-    this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
-    if (CARTOON) this.toonPalette(Math.max(t, S), cl);
+    if (!CARTOON) this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
+    if (CARTOON) this.lidPalette(Math.max(t, S));
   }
 
-  private toonPalette(day: number, cl: number): void {
+  private lidPalette(day: number): void {
     const u = this.domeMat.uniforms;
-    const N = TOON_NIGHT,
-      D = TOON_DAY;
+    const N = LID_NIGHT,
+      D = LID_DAY;
     const k = THREE.MathUtils.smoothstep(day, 0.05, 0.9);
-    (u.uZenith.value as THREE.Color).lerp(_oc.copy(N.zenith).lerp(D.zenith, k), 1 - 0.6 * cl);
-    (u.uMid.value as THREE.Color).lerp(_oc.copy(N.mid).lerp(D.mid, k), 1 - 0.6 * cl);
-    (u.uHorizon.value as THREE.Color).lerp(_oc.copy(N.horizon).lerp(D.horizon, k), 1 - 0.6 * cl);
-    (u.uGlow.value as THREE.Color).copy(N.glow).lerp(D.glow, k);
-    u.uGlowAmt.value = 0.12;
-    (u.uCloudLit.value as THREE.Color).set("#4a3fb0").lerp(_oc.set("#ffffff"), k);
-    u.uCirrus.value = Math.max(0, (k - 0.3) / 0.7);
-    this.fog.color.copy(u.uHorizon.value as THREE.Color);
+    (u.uZenith.value as THREE.Color).copy(N.lid).lerp(D.lid, k);
+    (u.uCloudLit.value as THREE.Color).copy(N.belly).lerp(D.belly, k);
+    (u.uHorizon.value as THREE.Color).copy(N.gap).lerp(D.gap, k);
+    (u.uMid.value as THREE.Color).copy(u.uHorizon.value as THREE.Color).multiplyScalar(0.9);
+    u.uGlowAmt.value = 0;
+    u.uSunAmt.value = 0;
+    u.uMoonAmt.value = 0;
+    this.starMat.uniforms.uAlpha.value = 0;
+    this.auroraBase = 0;
+    this.fog.color.copy(N.fog).lerp(D.fog, k);
     for (let i = 0; i < 3; i++) FOG_A[i] = 0;
-    FOG_A[3] *= 0.55;
     this.hemi.color.copy(N.hemiSky).lerp(D.hemiSky, k);
     this.hemi.groundColor.copy(N.hemiGround).lerp(D.hemiGround, k);
-    this.hemi.intensity = THREE.MathUtils.lerp(1.5, 1.65, k);
+    this.hemi.intensity = THREE.MathUtils.lerp(0.9, 1.9, k);
     this.dir.color.copy(N.dir).lerp(D.dir, k);
-    this.dir.intensity = THREE.MathUtils.lerp(1.3, 3.1, k) * (1 - 0.6 * cl);
+    this.dir.intensity = THREE.MathUtils.lerp(0.35, 2.0, k);
   }
 
   get zenithColor(): THREE.Color {

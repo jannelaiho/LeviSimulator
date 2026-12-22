@@ -6,7 +6,7 @@ import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
 import { CARTOON } from "../render/cartoon";
-import { toonSpruceParts } from "./cartoonWorld";
+import { bowed, crownRadius, toonSpruceParts } from "./cartoonWorld";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -616,7 +616,42 @@ function spruceProto(h: number, seed: number): Proto {
   return new Proto(parts);
 }
 
+function wearyReindeerProto(): Proto {
+  const s = C("#dfe5e3"),
+    shade = C("#8f9c9e");
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const blob = (w: number, h: number, d: number, x: number, y: number, z: number, color: THREE.Color) => ({
+    geo: deform(sphere(1, 14, 10), (v) => v.set(v.x * w, v.y * (v.y < 0 ? h * 0.7 : h), v.z * d)).translate(x, y, z),
+    color,
+  });
+  const parts: Part[] = [
+    { geo: deform(box(6.5, 1.0, 8.5, 0, 0.45, 0), (v) => v), color: SNOW2 },
+    blob(1.5, 1.5, 2.1, 0, 3.7, -0.9, s),
+    blob(1.95, 2.35, 1.9, 0, 4.3, 0.9, s),
+    { geo: rod(V(0, 4.6, 2.2), V(0.25, 3.1, 3.5), 0.72, 10), color: s },
+    blob(0.62, 0.6, 1.0, 0.35, 2.55, 3.9, s),
+    { geo: deform(sphere(1, 10, 8), (v) => v.set(v.x * 0.42, v.y * 0.38, v.z * 0.4)).translate(0.4, 2.2, 4.75), color: C("#3a3733") },
+  ];
+  for (const [x, z, k] of [
+    [-0.75, 1.5, 0],
+    [0.85, 1.7, 0.35],
+    [-0.7, -1.9, 0],
+    [0.7, -1.7, -0.3],
+  ] as const)
+    parts.push({ geo: rod(V(x, 3.0, z), V(x * 1.15, 0.7, z + k), 0.26, 7), color: shade });
+  for (const sx of [-1, 1]) {
+    const a = V(0.3 + sx * 0.3, 3.0, 3.5),
+      b = V(0.3 + sx * 1.5, 4.2, 3.7),
+      c = V(0.3 + sx * 2.3, 5.9, 3.1);
+    parts.push({ geo: rod(a, b, 0.17), color: shade }, { geo: rod(b, c, 0.15), color: shade });
+    parts.push({ geo: rod(b, V(0.3 + sx * 1.7, 4.6, 4.9), 0.12), color: shade }, { geo: rod(c, V(0.3 + sx * 1.5, 7.0, 2.6), 0.12), color: shade });
+    parts.push({ geo: rod(c, V(0.3 + sx * 3.1, 6.6, 3.4), 0.12), color: shade }, blob(0.5, 0.3, 0.45, 0.3 + sx * 2.1, 5.7, 3.2, s));
+  }
+  return new Proto(parts);
+}
+
 function reindeerSculptureProto(): Proto {
+  if (CARTOON) return wearyReindeerProto();
   const s = C("#e6eef8");
   const parts: Part[] = [
     { geo: deform(box(6.5, 1.0, 8.5, 0, 0.45, 0), (v) => v.set(v.x, v.y, v.z)), color: SNOW2 },
@@ -1483,7 +1518,7 @@ export class Props {
   }
   private decoratedSpruce(x: number, z: number, h: number, seed: number): void {
     const detailed = hiDetail() && Math.hypot(x - this.square[0], z - this.square[1]) < 200;
-    this.put(P.spruce(Math.floor(seed * (detailed ? 4 : 3)), detailed), x, z, seed * 6, { s: h / 5, builder: this.far });
+    this.put(P.spruce(Math.floor(seed * (detailed ? 4 : 3)), detailed), x, z, CARTOON ? 0 : seed * 6, { s: h / 5, builder: this.far });
     const g = this.y(x, z);
     const pal = seed < 0.5 ? WARM : MULTI;
     const turns = 5;
@@ -1491,10 +1526,11 @@ export class Props {
     for (let i = 0; i < pts; i++) {
       const t = i / pts;
       const yy = g + h * (0.18 + t * 0.78);
-      const rad = h * (CARTOON ? 0.3 : 0.2) * (1 - t * 0.85) * 1.02 + 0.05;
+      const rad = h * 0.2 * (1 - t * 0.85) * 1.02 + 0.05;
       const a = t * turns * Math.PI * 2 + seed * 10;
       const c = pal[i % pal.length];
-      this.xmasPos.push(x + Math.cos(a) * rad, yy, z + Math.sin(a) * rad);
+      if (CARTOON) this.bulbOnCrown(x, g, z, h, 0.18 + t * 0.78, a);
+      else this.xmasPos.push(x + Math.cos(a) * rad, yy, z + Math.sin(a) * rad);
       this.xmasCol.push(c.r, c.g, c.b);
     }
     this.occ.add(x, z, h * 0.22);
@@ -1534,17 +1570,22 @@ export class Props {
       }
     const [x, z] = best;
     const g = this.y(x, z);
+    const [starX, starY, starZ] = CARTOON ? bowed(1) : [0, 0, 0];
     this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
     this.glowB
       .at(x, z)
-      .add(new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(0, 12.3, 0), color: C("#fff2b0") }]), place(x, g, z, 0, 1, 1, 1, this.m));
+      .add(
+        new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(starX * 12, 12.3 + starY * 12, starZ * 12), color: C("#fff2b0") }]),
+        place(x, g, z, 0, 1, 1, 1, this.m),
+      );
     const turns = 7;
     for (let i = 0; i < 520; i++) {
       const t = i / 520;
-      const rad = 12 * (CARTOON ? 0.3 : 0.2) * (1 - t * 0.82) + 0.12;
+      const rad = 12 * 0.2 * (1 - t * 0.82) + 0.12;
       const a = t * turns * Math.PI * 2;
       const c = MULTI[i % MULTI.length];
-      this.xmasPos.push(x + Math.cos(a) * rad, g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
+      if (CARTOON) this.bulbOnCrown(x, g, z, 12, 0.14 + t * 0.8, a);
+      else this.xmasPos.push(x + Math.cos(a) * rad, g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
       this.xmasCol.push(c.r, c.g, c.b);
     }
     this.q.addCircle(x, z, 2.9);
@@ -2894,10 +2935,16 @@ float bankNoise(vec2 p) {
     return flameMat;
   }
 
+  private bulbOnCrown(x: number, g: number, z: number, h: number, y: number, a: number): void {
+    const r = h * crownRadius(y) * 1.08 + 0.05;
+    const [bx, by, bz] = bowed(y);
+    this.xmasPos.push(x + bx * h + Math.cos(a) * r, g + (y + by) * h, z + bz * h + Math.sin(a) * r);
+  }
+
   private addChristmasBulbs(): void {
     if (!(this.xmasPos.length || this.yardBulbs?.size)) return;
     const m = new THREE.PointsMaterial({
-      size: CARTOON ? 0.95 : 0.42,
+      size: CARTOON ? 0.6 : 0.42,
       map: haloTexture(),
       vertexColors: true,
       transparent: true,

@@ -1,14 +1,15 @@
 export const CARTOON = typeof location !== "undefined" && new URLSearchParams(location.search).get("style") === "cartoon";
 
 export const TOON = {
-  leg: 0.62,
-  size: 0.91,
+  leg: 0.52,
+  size: 1.06,
   ankle: 0.08,
-  neckY: 0.47,
-  shoulderY: 0.37,
-  shoulderX: 0.225,
-  hipX: 0.12,
+  neckY: 0.5,
+  shoulderY: 0.47,
+  shoulderX: 0.4,
+  hipX: 0.115,
   poleY: 0.72,
-  headTop: 0.74,
-  head: 1.2,
+  headTop: 0.36,
+  windX: 0.8,
+  windZ: 0.6,
 };

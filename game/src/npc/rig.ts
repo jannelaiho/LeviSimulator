@@ -8,7 +8,7 @@ import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import type { Look } from "./rigTypes";
 import { CARTOON, TOON } from "../render/cartoon";
-import { cartoonParts } from "./cartoonRig";
+import { BUNDLE, cartoonParts, hauling, KID_HELMET, slouch } from "./cartoonRig";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
@@ -1578,7 +1578,7 @@ vNpcP = position;
   // dyed-fabric grade: take the edge off saturated / pure-white palette colours (looks from any module)
   if (src < 0.5 || src > 1.5) {
     float l = dot(ic, vec3(0.299, 0.587, 0.114));
-    ic = mix(vec3(l), ic, ${CARTOON ? "1.06" : "0.9"}) * ${CARTOON ? "1.08" : "0.96"};
+    ic = mix(vec3(l), ic, ${CARTOON ? "0.82" : "0.9"}) * ${CARTOON ? "0.92" : "0.96"};
   }
   vColor.rgb *= ic;
 }`,
@@ -1900,6 +1900,7 @@ export class CharacterBatch {
       pose.poles = false;
     }
     this.drawn++;
+    if (CARTOON) pose = slouch(pose, look);
     const ground = y;
     if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z);
     this.curXZ.push(x, z);
@@ -1928,9 +1929,7 @@ export class CharacterBatch {
   }
 
   private squash(pose: Pose): number {
-    const stride = Math.min(1, Math.abs(pose.hipL - pose.hipR));
-    const lift = Math.min(1, Math.abs(pose.kneeL - pose.kneeR));
-    return 1 - 0.13 * stride + 0.12 * lift * (1 - stride) - 0.22 * Math.min(0.5, Math.max(0, pose.crouch)) + ((pose as ToonPose).stretch ?? 0);
+    return 1 - 0.12 * Math.min(0.5, Math.max(0, pose.crouch)) + ((pose as ToonPose).stretch ?? 0);
   }
 
   private setRoot(x: number, y: number, z: number, yaw: number, pose: Pose, sc: number): void {
@@ -2046,6 +2045,10 @@ export class CharacterBatch {
         if (CARTOON) Xm.scale(_s.set(1, TOON.poleY, 1));
         this.put(PART.Pole, Xm, look.gear);
       }
+      if (CARTOON && L && hauling(pose, look)) {
+        loc(Xm, Em, 0, -FARM - 0.42, 0.12, 0.25, 0.4, 0.2, "XYZ");
+        this.put(PART.Helmet, Xm, KID_HELMET);
+      }
       if (!L && pose.shovel) {
         loc(Xm, Em, 0, -FARM - 0.02, 0, pose.poleR, 0, 0, "XYZ");
         this.put(PART.Shovel, Xm, look.gear);
@@ -2097,7 +2100,13 @@ export class CharacterBatch {
   }
 
   private addGear(pose: Pose, look: Look): void {
-    if (pose.skis === 2) {
+    if (CARTOON && hauling(pose, look)) {
+      for (const b of BUNDLE) {
+        loc(Xm, Tm, b.x * look.bulk, b.y, b.z, b.pitch, b.yaw, b.roll, "XYZ");
+        Xm.scale(_s.set(1, 1, b.len));
+        this.put(PART.Ski, Xm, b.color);
+      }
+    } else if (pose.skis === 2) {
       loc(Bm, Tm, 0.15 * look.bulk, 0.66, 0.02, 0.3, 0.1, 0.25, "XYZ");
       this.put(PART.Ski, Bm, look.gear);
       loc(Xm, Bm, 0.07, 0, 0, 0, 0, 0, "XYZ");

@@ -73,9 +73,9 @@ export const TIERS: Record<Tier, TierSpec> = {
 };
 
 const TOON_TIERS: Record<Tier, TierSpec> = {
-  low: TIERS.low,
-  medium: { ...TIERS.medium, outlines: true, styleLight: true },
-  high: { ...TIERS.high, ao: 0 },
+  low: { ...TIERS.low, styleLight: true },
+  medium: { ...TIERS.medium, styleLight: true },
+  high: { ...TIERS.high, ao: 0, outlines: false },
 };
 
 const KEY = "levisim.gfx";

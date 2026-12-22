@@ -1,6 +1,6 @@
 // Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
 import * as THREE from "three";
-import { CARTOON } from "../render/cartoon";
+import { CARTOON, TOON } from "../render/cartoon";
 import { toonTree, toonTreeSprite } from "./cartoonWorld";
 import { season } from "../season";
 import { alpineModel, loadAlpine } from "./alpine";
@@ -875,6 +875,12 @@ export class Forest {
   transformed.xz = mat2(cos(tw), sin(tw), -sin(tw), cos(tw)) * transformed.xz;
   transformed.y -= fract(th * 5.3) * 0.8 * rxz * rxz;
   transformed.x += (fract(th * 13.7) - 0.5) * 0.06 * position.y * position.y;
+  if (${CARTOON}) {
+    vec3 wl = transpose(mat3(instanceMatrix)) * vec3(${TOON.windX.toFixed(2)}, 0.0, ${TOON.windZ.toFixed(2)});
+    float bow = 0.2 + 0.28 * fract(th * 9.1);
+    transformed.xz += normalize(wl.xz) * bow * position.y * position.y;
+    transformed.y -= bow * 0.35 * position.y * position.y * position.y;
+  }
   transformed.z += (fract(th * 7.1) - 0.5) * 0.06 * position.y * position.y;
 }
 {

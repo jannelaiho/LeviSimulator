@@ -93,7 +93,7 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
   else hatType = r.chance(0.08) ? 2 : 0;
   const senior = !kid && !ski && r.chance(local ? 0.2 : 0.1);
   const scale = kid ? r.range(0.55, 0.72) : senior ? r.range(0.88, 1.0) : r.range(0.88, 1.1);
-  const bulk = r.range(0.95, 1.14) * (local ? 1.04 : 1);
+  const bulk = (CARTOON ? r.range(0.72, 1.1) : r.range(0.95, 1.14)) * (local ? 1.04 : 1);
   const limb = kid ? 0.95 : r.range(0.9, 1.12) * (0.6 + 0.4 * bulk);
   const hat = hatType === 1 ? r.pick(HELMETS) : hatType === 2 ? r.pick(FURS) : r.pick(HATS);
   let accent = r.pick(ACCENTS);
@@ -158,12 +158,37 @@ export function setLookTweak(f: ((l: Look, outfit: Outfit) => Look) | null): voi
   lookTweak = f;
 }
 
+function familyPorter(): Look {
+  return {
+    jacket: C("#7a2f4a"),
+    pants: C("#4b2036"),
+    hat: C("#5f6a3a"),
+    glove: C("#4a4038"),
+    boot: C("#d9d2bd"),
+    scarf: C("#5a2338"),
+    skin: C("#deb096"),
+    gear: C("#3a6a86"),
+    hatType: 0,
+    scale: 1,
+    bulk: 0.88,
+    accent: C("#cfc3a0"),
+    hair: C("#8a5a34"),
+    feat: FEAT.TWO_TONE | FEAT.HAIR | FEAT.PONYTAIL | FEAT.POCKETS | FEAT.CARGO | FEAT.BACKPACK | FEAT.MITTEN,
+    mouth: FEAT.FLAT,
+    stoop: 0.1,
+    limb: 0.92,
+    seed: 0.61,
+    load: true,
+  };
+}
+
 export function playerLook(): Look {
+  if (CARTOON) return familyPorter();
   return {
     jacket: C("#ff5a1f"),
     pants: C("#23324f"),
     hat: C("#1fd1c1"),
-    glove: C(CARTOON ? "#1fd1c1" : "#1a1a1a"),
+    glove: C("#1a1a1a"),
     boot: C("#ffe14a"),
     scarf: C("#ff2fae"),
     skin: C("#f0c8a8"),

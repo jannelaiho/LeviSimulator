@@ -278,7 +278,7 @@ export class Avatar {
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
     this.chair.position.set(0, 0.0, 0);
     this.gondola.position.set(0, 0.2, 0);
-    if (CARTOON) this.springy(p, dt);
+    if (CARTOON) this.settle(p, dt);
     this.batch.begin();
     this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
@@ -286,12 +286,12 @@ export class Avatar {
 
   private stretch = 0;
   private stretchV = 0;
-  private springy(p: PlayerState, dt: number): void {
+  private settle(p: PlayerState, dt: number): void {
     const charge = p.jumpCharge && p.grounded ? jumpLevel(p.jumpCharge.t) : 0;
-    const goal = p.grounded ? -0.2 * charge : Math.min(0.28, Math.abs(p.vy) * 0.045);
-    if (this.absorbT <= dt) this.stretchV -= 5 * this.absorbA;
+    const goal = p.grounded ? -0.14 * charge : 0.05;
+    if (this.absorbT <= dt) this.stretchV -= 3.4 * this.absorbA;
     const h = Math.min(dt, 1 / 30);
-    this.stretchV += ((goal - this.stretch) * 260 - this.stretchV * 13) * h;
+    this.stretchV += ((goal - this.stretch) * 60 - this.stretchV * 15) * h;
     this.stretch += this.stretchV * h;
     (this.pose as ToonPose).stretch = this.stretch;
   }

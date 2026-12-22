@@ -66,7 +66,7 @@ const FinalShader = {
       // a little more colour
       c = max(mix(vec3(l), c, uSat), 0.0);
       if (${CARTOON}) {
-        c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.14), 0.0) * uExposure;
+        c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0), 0.0) * uExposure;
         c = c * (1.0 + c * 0.25) / (1.0 + c * 0.37);
         gl_FragColor = sRGBTransferOETF(vec4(clamp(c, 0.0, 1.0), 1.0));
         return;
@@ -226,7 +226,7 @@ export class Graphics {
       this.style.setSamples(s.msaa);
       this.style.aoScale = stylePrefs.lighting ? s.ao : 0;
       this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
-      this.style.lineFar = CARTOON ? 95 : s.ao > 0 ? 150 : 110;
+      this.style.lineFar = s.ao > 0 ? 150 : 110;
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
     const samples = want ? 0 : s.msaa;

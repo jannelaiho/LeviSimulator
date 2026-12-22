@@ -565,8 +565,9 @@ export class RemotePlayer {
     this.gapM = meanMs;
   }
 
-  /** the next pose starts from where it is shown now, not from the last pose (a skier is shown a little past it) */
-  settle(): void {
+  /** the next pose starts from where it is shown now, not from the last pose (a skier is shown a little past it); `meanMs`: poses come this often from here on */
+  settle(meanMs = this.gapM): void {
+    this.gapM = meanMs;
     const last = this.samples[this.samples.length - 1];
     if (last && this.cur) this.samples = [{ ...this.cur, t: last.t }];
   }

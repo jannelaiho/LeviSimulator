@@ -17,6 +17,7 @@ const out = await build({
   mainFields: ["module", "main"],
   write: false,
   logLevel: "silent",
+  loader: { ".css": "text" },
   plugins: [
     {
       name: "use-style",

@@ -101,6 +101,9 @@ with its own data; run it again with `-f action=delete` to remove it. A preview 
 - A short GitHub outage needs nothing from you: `test:pr`, `ship-pr.sh` and the merge workflow retry for about 2.5
   minutes per call. When they still end with `GitHub was down`, run the command they print a few minutes later; never
   repeat a passed `test:pr` run for it.
+- An open issue titled "main is broken: …" means the checks fail on `main` itself, usually because two merges that each
+  passed alone fail together (the `Check main` workflow files it and closes it). A red T0 with the same failure is not
+  your branch's fault: fix that issue first, or wait for its fix and merge `main` in again.
 - Code is reviewed by someone who did not write it, with the `review` skill, before it is merged. An authoring
   agent delegates to an independent review agent and never reviews its own work. Fix blocking findings and review
   the fix. A review counts only once it is posted with `tools/review-pr.sh post` (it must carry the lines

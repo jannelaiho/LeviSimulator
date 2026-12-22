@@ -18,13 +18,15 @@ from place import PLACE, PLACE_ID, ROOT
 TILES = "https://elevation-tiles-prod.s3.amazonaws.com/terrarium"
 ZOOM = 8
 SAMPLES = 720
+# "lift" makes up for the coarse grid flattening small hills: it reads Levi's own top at 438 m, and it is 531 m.
 RINGS = [
-    {"near": 3400, "far": 8500, "eye": 200, "blur_height": 4, "blur_distance": 14},
-    {"near": 8500, "far": 32500, "eye": 400, "blur_height": 2, "blur_distance": 2},
-    {"near": 32500, "far": 80000, "eye": 400, "blur_height": 1, "blur_distance": 4},
+    {"near": 3400, "far": 8500, "eye": 200, "lift": 1.4, "blur_height": 4, "blur_distance": 14},
+    {"near": 8500, "far": 32500, "eye": 400, "lift": 1, "blur_height": 2, "blur_distance": 2},
+    {"near": 32500, "far": 80000, "eye": 400, "lift": 1, "blur_height": 1, "blur_distance": 4},
 ]
 STEP = 100
 EARTH = 7.3e6
+PLAIN = 200
 OUT = ROOT / "places" / PLACE_ID / "skyline.json"
 
 to_lonlat = Transformer.from_crs(PLACE["crs"], "EPSG:4326", always_xy=True)
@@ -72,14 +74,14 @@ def main():
         inside = (dist >= ring["near"]) & (dist < ring["far"])
         rise = (height - ring["eye"]) / d - d / (2 * EARTH)
         best = np.argmax(np.where(inside, rise, -np.inf), axis=1)
-        rows = np.arange(SAMPLES)
+        top = PLAIN + (height[np.arange(SAMPLES), best] - PLAIN) * ring["lift"]
         rings.append({
-            "height": [round(v) for v in smooth(height[rows, best], ring["blur_height"]).tolist()],
+            "height": [round(v) for v in smooth(top, ring["blur_height"]).tolist()],
             "distance": [round(v) for v in (smooth(dist[best], ring["blur_distance"]) / 100).tolist()],
         })
     data = {
         "source": "GMTED2010, U.S. Geological Survey (public domain)",
-        "plain": 200,
+        "plain": PLAIN,
         "treeLine": 400,
         "rings": rings,
     }

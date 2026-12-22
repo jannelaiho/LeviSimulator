@@ -7,7 +7,7 @@ const RING_COUNT = data.rings.length;
 const RING_RADIUS = data.rings.map((r) => (r.distance.reduce((sum, d) => sum + d, 0) / r.distance.length) * 100);
 
 export function skylineStretch(metres: number): number {
-  return 1.6 + 3.1 * THREE.MathUtils.smoothstep(metres, 5000, 32000);
+  return 1.3 + 3.4 * THREE.MathUtils.smoothstep(metres, 5000, 32000);
 }
 
 const stretched = (height: number, metres: number) => PLAIN + (height - PLAIN + BARE_LIFT * Math.max(height - data.treeLine, 0)) * skylineStretch(metres);
@@ -51,7 +51,7 @@ vec3 skyline(vec3 col, vec3 dir, vec2 way, vec3 haze) {
   vec3 forest = mix(uMid, uZenith, 0.5) * vec3(0.44, 0.48, 0.42);
   vec3 snow = mix(uMid, uHorizon, 0.8) + vec3(0.02, 0.035, 0.07) * uMoonAmt * (1.0 - uSunAmt);
   vec3 sunlit = mix(snow, mix(vec3(1.0, 0.98, 0.95), uGlow, 0.35), uSunAmt * 0.9);
-  vec3 plain = forest;
+  vec3 plain = haze;
   if (slope < 0.0) {
     float reach = max(uEye.y - ${PLAIN.toFixed(1)}, 8.0) / -slope;
     vec2 at = uEye.xz + way * reach;

@@ -55,6 +55,7 @@ for (const [name, ring, bearing, km] of [
     `${name} stands at ${bearing}°, ${km} km away (${found}°, ${at(ring, found, 1).toFixed(1)} km)`,
   );
 }
+ok(at(0, 264, 0) > at(0, 264, 2), "Kätkä is bare on top");
 ok(at(2, 317, 0) > at(2, 317, 2) + 300, "Pallas rises bare above the tree line");
 ok(at(2, 100, 0) < at(2, 100, 2), "the eastern horizon stays below the tree line");
 ok(at(2, 315, 3) > 0 && at(2, 319, 3) < 0, "Pallas climbs on its left and falls on its right");

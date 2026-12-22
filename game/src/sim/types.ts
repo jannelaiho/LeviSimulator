@@ -161,6 +161,7 @@ export interface SimState {
   seasonGifts?: string[];
   lastParcels?: import("../lastParcels/rules").Round;
   nuutti?: import("../nuutti/rules").NuuttiState;
+  claims?: Record<string, string>;
   sunExcuse?: boolean;
   sunSeen?: string;
   soup?: import("../peasoup/simTypes").SoupState;

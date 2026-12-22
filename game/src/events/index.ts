@@ -14,6 +14,7 @@ import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
 import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/levi/content/events/barWalk";
 import { doneEncounters } from "./done";
+import { Errands, type ErrandMark } from "./errands";
 import { eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps } from "./props";
@@ -211,10 +212,10 @@ export class EventSystem {
   guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
   jobTarget: { x: number; z: number; label: string; icon: string } | null = null;
   carTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  private readonly errands = new Map<string, { x: number; z: number; label: string; icon: string }>();
-  setErrand(owner: string, target: { x: number; z: number; label: string; icon: string } | null): void {
-    if (target) this.errands.set(owner, target);
-    else this.errands.delete(owner);
+  private readonly errands = new Errands();
+  /** `uninvited`: the player has not taken part, so the mark waits while surprises are held. */
+  setErrand(owner: string, target: ErrandMark | null, uninvited = false): void {
+    this.errands.set(owner, target, uninvited);
   }
   pikeTarget: { x: number; z: number; label: string; icon: string } | null = null;
   readonly encounters: LiveEncounter[] = [];
@@ -671,7 +672,7 @@ export class EventSystem {
       this.pinTarget(ct, "frozencar", "ping", true);
       this.addEncounter("frozencar", ct.label, ct.icon, ct.x, ct.z, NaN);
     }
-    for (const et of this.errands.values()) this.pinTarget(et, "errand", "ping", true);
+    for (const et of this.errands.shown(hold)) this.pinTarget(et, "errand", "ping", true);
     const pt = this.pikeTarget;
     if (pt && !hold) {
       this.pinTarget(pt, "pikefrenzy", "ping", true);

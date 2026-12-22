@@ -171,12 +171,15 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld, dream: DreamEnd | null = n
   toast(s, shared ? `BLACKOUT. The night went on without your memory. ${msg}` : `BLACKOUT (${Math.round(skip / 60)} h gone). ${msg}`, "drunk");
 }
 
+/** Going to bed before this hour ends the night; from it on, it is the next night's sleep. */
+const MORNING_H = 6;
+
 export function sleep(s: SimState): void {
   if (s.clockShared) return nap(s);
   const st = s.stats;
   const h = hourOfDay(s);
   let target = (day(s) - 1) * 1440 + 9 * 60;
-  if (h >= 4) target += 1440;
+  if (h >= MORNING_H) target += 1440;
   s.time = target;
   st.hangover = clamp(st.intox * 1.1 + st.hangover * 0.3, 0, 100);
   st.intox = 0;

@@ -1847,7 +1847,7 @@ function callTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld):
   if (p.mode !== "walk" && p.mode !== "ski") return toast(s, "Call a taxi when you're standing on your own two feet. Roughly.", "bad");
   if (d.taxi) return toast(s, "A taxi is already on its way. Patience is a Finnish virtue.");
   const fee = taxiFee(s, p.x, p.z, x, z);
-  if (s.stats.money < fee) return toast(s, `Taxi to ${name} costs about €${fee}. You have €${Math.round(s.stats.money)}. Walking is free.`, "bad");
+  if (s.stats.money < fee) return toast(s, `Taxi to ${name} costs about €${fee}. You have €${Math.floor(s.stats.money)}. Walking is free.`, "bad");
   let best: [number, number] | null = null;
   let bestScore = -1;
   for (let i = 0; i < 24; i++) {

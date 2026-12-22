@@ -67,6 +67,7 @@ const DEAD = 24;
 const SPOKE_DEG = 0.4;
 const SIDE_SIN = 0.9;
 const LONG_WORD = /[^\s-]{12}/;
+const AT_OFF_SLOT = -1;
 export const AT_HUB = -2;
 export const AT_OUTSIDE = -3;
 
@@ -95,6 +96,7 @@ export class RadialWheel {
   private kx = Number.NaN;
   private ky = Number.NaN;
   onClick: ((i: number) => void) | null = null;
+  onOffClick: ((i: number) => void) | null = null;
   onCentre: (() => void) | null = null;
   idle = "…";
   foot = "";
@@ -274,7 +276,7 @@ export class RadialWheel {
     return i >= 0 && !this.slots[i]?.disabled ? i : -1;
   }
 
-  pointAt(clientX: number, clientY: number): number {
+  pointAt(clientX: number, clientY: number, off = false): number {
     const r = this.el.getBoundingClientRect();
     const g = this.g;
     if (!r.width || !this.slots.length) return AT_OUTSIDE;
@@ -282,7 +284,7 @@ export class RadialWheel {
       dy = ((clientY - r.top) / r.height - 0.5) * g.h;
     if ((dx / (g.hubW / 2)) ** 2 + (dy / (g.hubH / 2)) ** 2 <= 1) return AT_HUB;
     if ((dx / (g.w / 2)) ** 2 + (dy / (g.h / 2)) ** 2 > 1) return AT_OUTSIDE;
-    return this.slotAtAngle(Math.atan2(dx / g.rx, -dy / g.ry));
+    return this.slotAtAngle(Math.atan2(dx / g.rx, -dy / g.ry), off);
   }
 
   private listenPointer(): void {
@@ -323,7 +325,8 @@ export class RadialWheel {
       e.preventDefault();
       e.stopPropagation();
       if (i === AT_HUB && was === AT_HUB) this.onCentre?.();
-      else if (i >= 0 && !this.slots[i].disabled) this.onClick?.(i);
+      else if (i >= 0) this.onClick?.(i);
+      else if (i === AT_OFF_SLOT) this.onOffClick?.(this.pointAt(e.clientX, e.clientY, true));
     });
     // the press and release are handled above; the click that follows must not reach the game behind
     el.addEventListener("click", (e) => e.stopPropagation());
@@ -340,10 +343,10 @@ export class RadialWheel {
     this.paint();
   }
 
-  private slotAtAngle(a: number): number {
+  private slotAtAngle(a: number, off = false): number {
     const n = this.slots.length;
     const i = this.edges ? slotAtEdges(this.edges, a) : ((Math.round(a / ((Math.PI * 2) / n)) % n) + n) % n;
-    return this.slots[i]?.disabled ? -1 : i;
+    return !off && this.slots[i]?.disabled ? -1 : i;
   }
 
   private pickFromStick(): void {

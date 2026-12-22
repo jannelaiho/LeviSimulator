@@ -54,7 +54,8 @@ vec3 stripCoat() {
   tone = dot( c, vec3( 0.3, 0.59, 0.11 ) );
   if ( c.r > c.b * ( top == 2 ? 1.3 : 1.4 ) ) return max( mix( vec3( tone ), c, 1.5 ), 0.0 );
   // dark grey fur has no ink of its own, and the nearest one is green
-  return top != 3 && tone > 0.04 && tone < 0.4 ? vec3( 0.3, 0.33, 0.31 ) : c;
+  if ( top == 3 || tone > 0.4 ) return c;
+  return tone < 0.07 ? vec3( 0.013 ) : vec3( 0.3, 0.33, 0.31 );
 }
 `;
 

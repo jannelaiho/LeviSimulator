@@ -5,6 +5,9 @@ export class Rng {
   reset(s: number): void {
     this.s = s >>> 0 || 1;
   }
+  copy(from: Rng): void {
+    this.s = from.s;
+  }
   next(): number {
     let t = (this.s = (this.s + 0x6d2b79f5) | 0);
     t = Math.imul(t ^ (t >>> 15), t | 1);

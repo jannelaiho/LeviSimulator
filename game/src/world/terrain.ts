@@ -1,4 +1,4 @@
-import { FLOOD_TINT_GLSL } from "./lights";
+import { FLOOD_TINT_GLSL } from "./floodTint";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { wxBareU, wxPowderU } from "../weather/state";
 import * as THREE from "three";

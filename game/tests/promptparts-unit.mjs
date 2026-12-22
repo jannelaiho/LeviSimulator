@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { parsePrompt, onButtons } from "./src/ui/promptParts.ts"; export { spreadTags, TAG_H } from "./src/ui/tagSpots.ts";`,
+    contents: `export { parsePrompt } from "./src/ui/parsePrompt.ts"; export { onButtons } from "./src/ui/promptParts.ts"; export { spreadTags, TAG_H } from "./src/ui/tagSpots.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },

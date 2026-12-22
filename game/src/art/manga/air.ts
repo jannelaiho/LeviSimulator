@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { swap } from "./ground";
 import { INK_PASS } from "./page";
 
 /** Things in the air are marks, not see-through colour: alpha 0 is read by the ink pass as bare paper (white) or the middle tone (green). */
@@ -142,4 +143,73 @@ export function inkFairyLights(mat: THREE.ShaderMaterial | THREE.PointsMaterial)
     s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", bulb((BULB_R_M / mat.size).toFixed(4)));
   };
   mat.customProgramCacheKey = () => "manga-bulbs";
+}
+
+/** A round dab of paper, `radius` of its point wide, with the middle tone on the side away from the light. One too small for a clean shape is left out. */
+const dab = (radius: string): string => `
+      vec2 c = gl_PointCoord - 0.5;
+      float r = ${radius};
+      if ( r < 1.6 * fwidth( gl_PointCoord.x ) || length( c ) > r || ${RIM} ) discard;
+      float ink = step( 0.25 * r, dot( c, vec2( 0.76, 0.65 ) ) );
+      gl_FragColor = vec4( 1.0 - ink, 1.0, 1.0 - ink, 0.0 );`;
+
+const dabs =
+  (varying: string, radius: string) =>
+  (mat: THREE.ShaderMaterial): void => {
+    mark(mat);
+    mat.fragmentShader = `varying ${varying};\nvoid main() {${dab(radius)}\n}`;
+  };
+
+export const inkBreath = dabs("float vA", "0.46 * smoothstep( 0.0, 0.12, vA )");
+export const inkPuffs = dabs("vec4 vC", "0.44 * smoothstep( 0.0, 0.4, vC.a )");
+
+/** Grains of thrown snow have no outline: around something this small it would be a black speck. */
+export function inkSkiSpray(mat: THREE.ShaderMaterial): void {
+  dabs("float vA", "0.5 * sqrt( clamp( vA * 2.2, 0.0, 1.0 ) )")(mat);
+  mat.vertexShader = swap(mat.vertexShader, "uScale * aSize", "uScale * aSize * 1.8");
+}
+
+/** A flame is a drop of paper. The rim of an orange one holds it off pale snow; the wide faint glow around it is left out. */
+export function inkFlames(mat: THREE.ShaderMaterial): void {
+  mark(mat);
+  mat.fragmentShader = `
+    varying vec4 vC;
+    void main() {
+      vec2 c = gl_PointCoord - 0.5;
+      c.x *= 1.0 + 3.0 * max( 0.0, 0.1 - c.y );
+      float r = length( c );
+      if ( vC.a < 0.3 || r > max( 0.3, 0.71 * fwidth( gl_PointCoord.x ) ) || ${RIM} ) discard;
+      float rim = step( 0.2, r ) * step( vC.g, 0.8 );
+      gl_FragColor = vec4( 1.0 - rim, 1.0, 1.0 - rim, 0.0 );
+    }`;
+}
+
+/** Pale sparks are paper and the deep colours the middle tone. They shrink away and do not twinkle. */
+export function inkFireworks(mat: THREE.ShaderMaterial): void {
+  mark(mat);
+  mat.vertexShader = swap(mat.vertexShader, "a *= 0.65 + 0.35 * sin(age * 31.0 + aDir.w * 7.0);", "");
+  mat.fragmentShader = `
+    varying vec3 vC;
+    varying float vA;
+    void main() {
+      float r = 0.45 * smoothstep( 0.0, 0.3, vA );
+      if ( length( gl_PointCoord - 0.5 ) > max( r, 0.71 * fwidth( gl_PointCoord.x ) ) || vA < 0.05 ) discard;
+      float ink = step( dot( vC, vec3( 0.3, 0.59, 0.11 ) ), 0.6 );
+      gl_FragColor = vec4( 1.0 - ink, 1.0, 1.0 - ink, 0.0 );
+    }`;
+}
+
+/** The light to walk towards in a dream: a disc of paper with a ring, over everything. */
+export function inkGuidingLight(mat: THREE.SpriteMaterial): void {
+  mat.blending = THREE.NoBlending;
+  mat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `float r = length( vMapUv - 0.5 );
+      if ( r > 0.3 ) discard;
+      float ring = step( 0.17, r ) * step( r, 0.25 );
+      gl_FragColor = vec4( 1.0 - ring, 1.0, 1.0 - ring, 0.0 );`,
+    );
+  };
+  mat.customProgramCacheKey = () => "manga-guiding-light";
 }

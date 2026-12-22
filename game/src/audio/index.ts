@@ -14,6 +14,7 @@ import { occupancy } from "../interiors/life";
 import { TOUCH } from "../ui/device";
 import { bandNow, gigOn } from "../../../places/levi/content/interiors/band";
 import type { InteriorKind } from "../interiors/layout";
+import "./encounterSfx";
 import { hasSfx, playRecipe, SFX_NAMES, type SfxOpts } from "./sfx";
 import { CongaMusic, type CongaLine } from "./congaMusic";
 import { rideNow } from "../player/rideNow";
@@ -95,7 +96,7 @@ interface Station {
   type: LiftType;
 }
 
-type VLike = {
+export type MotorLike = {
   active?: boolean;
   type?: number;
   x: number;
@@ -104,7 +105,13 @@ type VLike = {
   v?: number;
   honkT?: number;
 };
+type VLike = MotorLike;
 type BodyLike = { x: number; z: number; y?: number; role?: string | null };
+
+/** `MotorLike.type` of an electric multicopter, next to the traffic types of npc/vehicles.ts */
+export const ROTOR = 9;
+/** a sound further off than this many times its full-volume distance is under a thirtieth of its volume */
+const EARSHOT_REFS = 30;
 
 const BAND_SONG_S = 150;
 const BAND_STYLES = /^(bandrock|boogie|humppa|tango|schlager|metal)$/;
@@ -321,6 +328,18 @@ export class GameAudio {
       return false;
     }
   }
+
+  /** Like `play`, for a sound out in the world: dropped when the player is indoors or out of earshot. */
+  playOutdoors(name: string, x: number, y: number, z: number, opts?: PlayOpts): boolean {
+    if (this.indoors) return false;
+    const m = this.cam;
+    if (Math.hypot(x - m[0], y - m[1], z - m[2]) > (opts?.ref ?? 5) * EARSHOT_REFS) return false;
+    return this.play(name, { x, y, z }, opts);
+  }
+
+  /** Engines that are not traffic. The owner updates its entry in place and clears `active` when it stops. */
+  readonly motors: MotorLike[] = [];
+  private indoors = false;
 
   private analyser: AnalyserNode | null = null;
   private abuf: Float32Array<ArrayBuffer> | null = null;
@@ -651,6 +670,7 @@ export class GameAudio {
     const night = hour >= 19 || hour < 7;
     const inside = p.mode === "inside" || !!state.interior;
     const mode = p.mode;
+    this.indoors = inside;
 
     const blackFade = this.listenAndDuck(camera, info, state);
 
@@ -690,7 +710,7 @@ export class GameAudio {
 
     this.liftSounds(dt, state, lt);
 
-    this.trafficSounds(dt, state, info.npcs);
+    this.trafficSounds(dt, state, info.npcs, info.paused);
     this.ambientOneShots(dt, p, mode, inside, hour, night);
 
     this.lastMode = mode;
@@ -1580,7 +1600,7 @@ export class GameAudio {
     }
   }
 
-  private trafficSounds(dt: number, s: SimState, npcs: unknown): void {
+  private trafficSounds(dt: number, s: SimState, npcs: unknown, paused = false): void {
     const L = this.L;
     const p = s.player;
     const lx = p.x,
@@ -1638,6 +1658,7 @@ export class GameAudio {
     if (Array.isArray(list)) for (const v of list) consider(v);
     if (Array.isArray(groomers)) for (const v of groomers) if (!list || !list.includes(v)) consider(v);
     if (Array.isArray(vs?.vehicles?.props)) for (const v of vs.vehicles.props) consider(v);
+    if (!this.indoors && !paused) for (const v of this.motors) consider(v);
 
     for (let i = 0; i < 3; i++) {
       const slot = this.veh[i];
@@ -1693,8 +1714,8 @@ export class GameAudio {
     if (slot.kind !== kind) {
       slot.kind = kind;
       const w = this.waves;
-      if (w) slot.osc.setPeriodicWave(kind === 3 ? w.twostroke : kind === 2 || kind === 4 || kind === 5 ? w.diesel : w.car);
-      else slot.osc.type = kind === 3 ? "sawtooth" : kind === 2 || kind === 4 || kind === 5 ? "square" : "sawtooth";
+      if (w) slot.osc.setPeriodicWave(kind === 3 || kind === ROTOR ? w.twostroke : kind === 2 || kind === 4 || kind === 5 ? w.diesel : w.car);
+      else slot.osc.type = kind === 3 || kind === ROTOR ? "sawtooth" : kind === 2 || kind === 4 || kind === 5 ? "square" : "sawtooth";
     }
     const dist = Math.hypot(v.x - m[0], v.z - m[2]);
     if (dt > 0) slot.vr += ((dist - slot.ld) / dt - slot.vr) * Math.min(1, dt * 6);
@@ -1712,6 +1733,12 @@ export class GameAudio {
       eng = 0.22;
       tyre = 0.05 + spd * 0.004;
       tyreF = 300;
+    } else if (kind === ROTOR) {
+      f = 185 + spd * 7;
+      lp = 2600;
+      eng = 0.15;
+      tyre = 0.05;
+      tyreF = 3200;
     } else if (kind === 2) {
       f = 24 + Math.min(40, spd * 1.8);
       lp = 280;

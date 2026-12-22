@@ -93,7 +93,7 @@ class DayRun {
     this.bodies = new GhostBodies(ctx, DAY_GHOSTS, "dayrun-ghosts");
     this.plate.className = "dayrun-plate";
     document.body.append(this.plate);
-    this.card.className = "dayrun";
+    this.card.className = "dayrun pop-card";
     this.card.setAttribute("role", "dialog");
     this.card.setAttribute("aria-label", "Run of the day");
     ctx.hud.root.append(this.card);

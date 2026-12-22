@@ -169,7 +169,6 @@
   display: flex;
   flex-direction: column;
   background: var(--plate-solid);
-  border-top: 4px solid var(--sign);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   border-radius: var(--r);
   overflow: hidden;
@@ -225,8 +224,6 @@
 .pf-confirm b {
   display: block;
   font: 600 19px / 1 var(--f-display);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   color: var(--paper);
 }
 .pf-confirm span {
@@ -601,8 +598,6 @@
 }
 .pf-sheet .sk b {
   font: 600 15px / 1 var(--f-display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .pf-sheet .sk .lv {
   font: 600 15px / 1 var(--f-display);

@@ -5,7 +5,22 @@ import { onFeedStat } from "../player/frostafeed";
 import type { SimState } from "../sim";
 import { checkInPending, type WithStay } from "../hotelstay/model";
 import { inAirport } from "../airport/model";
-import { begin, complete, FINISH_PAY, isOn, reached, renderPanel, STEP_PAY, STEPS, type ArrivalState, type Probe, type Step, type StepId } from "./model";
+import { interactionSpots } from "../world/spots";
+import {
+  begin,
+  complete,
+  FINISH_PAY,
+  isOn,
+  liftSpotNear,
+  reached,
+  renderPanel,
+  STEP_PAY,
+  STEPS,
+  type ArrivalState,
+  type Probe,
+  type Step,
+  type StepId,
+} from "./model";
 
 type WithArrival = SimState & { arrival?: ArrivalState };
 
@@ -15,7 +30,16 @@ const SURE = "sure?";
 
 declare module "../features/context" {
   interface Handles {
-    arrival: { now(): { done: number; total: number; step: Step; id: string; place: { x: number; z: number } | null } | null };
+    arrival: {
+      now(): {
+        done: number;
+        total: number;
+        step: Step;
+        id: string;
+        place: { x: number; z: number } | null;
+      } | null /** the steps are on and began in this session, not in a save from before */;
+      firstDay(): boolean;
+    };
   }
 }
 
@@ -33,6 +57,7 @@ export default defineFeature("arrival", {
 
     const probe: Probe = { hasSkis: false, hasPass: false, mode: "walk", distance: 0, drinks: 0 };
     let seenState: WithArrival | null = null;
+    let begun: ArrivalState | null = null;
     let sinceCheck = 0;
     let justT = 0;
     let just: Step | null = null;
@@ -51,14 +76,7 @@ export default defineFeature("arrival", {
     const spotOf = (key: Step["spot"]): { x: number; z: number } | null => {
       const s = ctx.state();
       if (key === "lift") {
-        let best: { x: number; z: number } | null = null;
-        let bd = Infinity;
-        for (const l of ctx.world.features.lifts) {
-          const [x, z] = l.points[0];
-          const d = Math.hypot(x - s.player.x, z - s.player.z);
-          if (d < bd) (bd = d), (best = { x, z });
-        }
-        return best;
+        return liftSpotNear(interactionSpots.of("lift"), s.player);
       }
       const id = key === "rental" ? "ski" : key === "bar" ? "bar" : null;
       return id ? (ENTRIES.find((e) => e.id === id)?.at?.(guide.ctx()) ?? null) : null;
@@ -95,7 +113,7 @@ export default defineFeature("arrival", {
         a.fin = true;
         just = null;
         finishedT = JUST_S + 2;
-        today?.show(false);
+        today?.show(true);
       } else {
         s.stats.money += STEP_PAY;
         just = step;
@@ -151,7 +169,7 @@ export default defineFeature("arrival", {
       sinceCheck += f.dt;
       if (sinceCheck < CHECK_S) return;
       sinceCheck = 0;
-      if (!s.arrival) s.arrival = begin(read(s));
+      if (!s.arrival) s.arrival = begun = begin(read(s));
       const a = s.arrival;
       if (isOn(a)) {
         const p = read(s);
@@ -165,6 +183,10 @@ export default defineFeature("arrival", {
     ctx.debug("arrival", { get: () => (ctx.state() as WithArrival).arrival, finish: (id: StepId) => finishStep(ctx.state() as WithArrival, id) });
     ctx.onDispose(() => el.remove());
     return {
+      firstDay() {
+        const a = (ctx.state() as WithArrival).arrival;
+        return !!a && a === begun && isOn(a);
+      },
       now() {
         const a = (ctx.state() as WithArrival).arrival;
         const c = a && isOn(a) ? stepNow(a) : null;

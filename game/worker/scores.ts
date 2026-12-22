@@ -275,9 +275,9 @@ export class Scores extends DurableObject<Env> {
   private prune(now: number): void {
     if (Math.abs(now - this.pruned) < DAY) return;
     this.pruned = now;
-    this.sql.exec(`INSERT INTO meta(k, v) VALUES('pruned', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, now);
     this.sql.exec(`DELETE FROM scores WHERE period >= 'd' AND period < ?`, periodsAt(now - 2 * DAY).d);
     this.sql.exec(`DELETE FROM scores WHERE period >= 'w' AND period < ?`, periodsAt(now - 14 * DAY).w);
+    this.sql.exec(`INSERT INTO meta(k, v) VALUES('pruned', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, now);
   }
 
   private push(board: string, nick: string, value: number, period: Period, now: number, room: string): void {

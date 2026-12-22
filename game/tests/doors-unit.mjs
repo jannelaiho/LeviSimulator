@@ -265,9 +265,9 @@ function scoresAt() {
   time.pass(20 * 24 * HOUR);
   s.sleep();
   await put(99);
+  ok(scans === 2 * first, "more than a day later it does");
   ok(
-    scans === 2 * first &&
-      old.length === 3 &&
+    old.length === 3 &&
       periods()
         .filter((p) => old.includes(p))
         .join() === "a",
@@ -427,15 +427,23 @@ const ride = (metres, seconds, from = 0) => {
   ok(count(all, 200) === W.NEW_PER_DAY && all.at(-1).status === 429, "one network makes 40 new backups a day, also when the object sleeps in between");
   ok((await put(1, { base: 1 })).rev === 2 && (await put(99, { ip: "192.0.2.2" })).rev === 1, "backups that exist go on, and so do others' new ones");
   ok((await put(98, { ip: "192.0.2.3", body: endlessBody().body })).status === 413, "a backup without an end is refused");
-  at.sql.databaseSize = 2e9;
+  at.sql.databaseSize = 9e8;
   ok(
     (await put(97, { ip: "192.0.2.4" })).status === 507 && (await put(1, { base: 2, ip: "192.0.2.4" })).rev === 3,
     "when the store is full only new backups are refused",
   );
-  const kept = () => at.db.prepare("SELECT COUNT(*) AS n FROM saves").get().n;
-  const before = kept();
-  time.pass(401 * 24 * HOUR);
-  ok((await put(96, { ip: "192.0.2.5" })).status === 507 && before > 1 && kept() === 0, "a refused new backup still clears out those unused for over a year");
+  const kept = () =>
+    at.db
+      .prepare("SELECT id FROM saves")
+      .all()
+      .map((r) => r.id);
+  time.pass(200 * 24 * HOUR);
+  const before = kept().length;
+  await put(1, { base: 3, ip: "192.0.2.4" });
+  const [{ id }] = at.db.prepare("SELECT id FROM saves ORDER BY at DESC LIMIT 1").all();
+  time.pass(201 * 24 * HOUR);
+  const refused = await put(96, { ip: "192.0.2.5" });
+  ok(refused.status === 507 && before > 1 && kept().join() === id, "a refused new backup clears out those unused for over a year, and no other");
 }
 
 {

@@ -183,7 +183,7 @@ export class ArmDuel {
   leaveRoom(now: number): void {
     this.giveUp(now);
     const b = this.bout;
-    if (b?.role === "guest" && b.yieldedAt && !b.winner) this.concede(b, now);
+    if (b?.role === "guest" && b.yieldedAt && !b.winner) this.concede(b, now, FRESH_S + YIELD_WAIT_S);
     this.clear();
   }
 
@@ -325,9 +325,9 @@ export class ArmDuel {
     else this.ended = { kind: winner === b.self ? "won" : b.yieldedAt ? "gaveUp" : "lost", secs };
   }
 
-  /** the host never answered a guest who let go: if it was silent before that too, nobody is there to win */
-  private concede(b: Bout, now: number): void {
-    if (b.yieldedAt - b.heardHost > FRESH_S) this.lose();
+  /** the host has not answered a guest who let go: if it was silent for a while before that too, nobody is there to win */
+  private concede(b: Bout, now: number, silent = FRESH_S): void {
+    if (b.yieldedAt - b.heardHost > silent) this.lose();
     else this.settle(b.host, this.secs(now), now);
   }
 

@@ -79,6 +79,8 @@ export class BoltLink {
       this.chase = chase;
       if (chase) this.witness.start(now, this.glue.looseFor < SAW_START_SECS);
     }
+    // the others stay where they were last seen while the connection is down
+    if (!this.io.self()) this.witness.missedSome();
     if (chase) this.io.watch(this.witness, now);
   }
 

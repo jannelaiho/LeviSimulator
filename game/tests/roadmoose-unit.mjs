@@ -76,6 +76,7 @@ class Room {
       spotTangent: () => [at[2], at[3]],
       self: () => (c.offline ? 0 : c.id),
       room: () => c.room ?? this.name,
+      clock: () => this.now * 2,
       players: () => new Map(this.clients.filter((o) => o !== c).map((o) => [o.id, { cur: { x: o.x, z: o.z } }])),
       pay: (eur, lead) => c.pays.push([eur, lead]),
     });
@@ -354,7 +355,7 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
 {
   const day = M.seedDay(happening());
   /** What a player beside the moose makes of word from one who has been `gap` metres away for a while. */
-  const lie = (gap, { late = 0, visit = false } = {}) => {
+  const lie = (gap, { late = 0, visit = false, nap = 0, drop = false } = {}) => {
     fresh();
     const r = new Room();
     r.now = r.h.start + late;
@@ -367,12 +368,21 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
       [b.x, b.z] = far(gap);
       r.run(20);
     }
+    if (drop) {
+      a.offline = true;
+      r.run(1);
+      a.offline = false;
+      r.run(8);
+    }
+    r.now += nap / 2;
     a.glue.heard(2, day, 2, false);
     return own(a)[0].held;
   };
   ok(lie(400), "word from somebody seen far away since the moose came is ignored");
   ok(!lie(130), "one who may have run the moose from further off is believed");
   ok(!lie(400, { visit: true }), "and so is one who has been near and walked away");
+  ok(!lie(400, { nap: 20 }), "news that waited while this page slept is believed, since they may have come near meanwhile");
+  ok(!lie(400, { drop: true }), "and so is news after a dropped connection");
   ok(!lie(400, { late: 20 }), "who came later doubts nobody, since the news may be passed on");
 }
 {

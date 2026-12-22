@@ -534,13 +534,19 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
   }
 
   {
-    const lie = (lead, { late = false, near = false } = {}) => {
+    const lie = (lead, { late = false, near = false, drop = false } = {}) => {
       forget();
       const g = game([3, 8]);
       const [me, liar] = g.clients;
       me.me = { s: 34, l: 30 };
       liar.me = near ? { s: 60, l: 50 } : { s: 34, l: 300 };
       g.run(15);
+      if (drop) {
+        me.on = false;
+        g.run(1);
+        me.on = true;
+        g.run(8);
+      }
       let seer = me;
       if (late) {
         seer = g.join(5);
@@ -553,6 +559,7 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
     ok(lie(8) === "loose", "a catch by somebody seen far away since the deer got loose is ignored");
     ok(lie(8, { near: true }) === "held", "a catch by somebody who has been near is believed");
     ok(lie(77) === "held" && lie(3) === "held", "and so is one told from far away, when its driver has left or was near");
+    ok(lie(8, { drop: true }) === "held", "after a dropped connection nobody is doubted");
     ok(lie(8, { late: true }) === "held", "who came in the middle doubts nobody");
   }
   {

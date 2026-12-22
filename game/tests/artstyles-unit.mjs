@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: { contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts";`, resolveDir: process.cwd(), loader: "ts" },
@@ -176,6 +177,128 @@ const first = `?style=${ART_STYLES[0].id}`;
   ok(usual.x > 800 && usual.calls === "spawnNear", `any other start still places the player: ${JSON.stringify([usual.x, usual.calls])}`);
   const plain = await start(false, "");
   ok(plain.calls === "airport,spawnNear" && !plain.stays, `a usual start lets the arrival place the player: ${JSON.stringify(plain)}`);
+}
+
+{
+  const bundle = await build({
+    stdin: {
+      contents: `export * from "./src/art/styles.ts"; export { watchContextLoss } from "./src/render/contextLoss.ts";`,
+      resolveDir: process.cwd(),
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    loader: { ".css": "text" },
+    write: false,
+    logLevel: "silent",
+  });
+  const STYLE = "levisim.gfx.style";
+  const [anime, manga] = ART_STYLES;
+  installBrowserStubs();
+  const stub = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  let page = null;
+  let visits = 0;
+  let now = 1e12;
+  const realNow = Date.now;
+  Date.now = () => now;
+  console.warn = () => {};
+  stub("setTimeout", (fn) => ((page.reload = fn), 1));
+  stub("history", { state: null, replaceState: (_s, _t, href) => go(href) });
+  const go = (href) => {
+    globalThis.location = { href, search: new URL(href).search, reload: () => page.close(), replace: (to) => (page.close(), go(to)) };
+  };
+  const player = (saved, href = "https://x.fi/") => {
+    stub("localStorage", memStorage());
+    stub("sessionStorage", memStorage());
+    if (saved) localStorage.setItem(STYLE, saved);
+    go(href);
+  };
+  const visit = async (touch = true) => {
+    const on = {};
+    const listen = (name, fn) => (on[name] ??= []).push(fn);
+    const fire = (name) => on[name]?.forEach((fn) => fn({ preventDefault() {} }));
+    globalThis.addEventListener = listen;
+    globalThis.document = {
+      hidden: false,
+      documentElement: { dataset: {} },
+      body: { append() {} },
+      createElement: () => ({ style: {}, querySelector: () => ({ addEventListener() {} }), append() {} }),
+      addEventListener: listen,
+    };
+    page = { close: () => fire("pagehide") };
+    const m = await import(`data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${visits++}`).toString("base64")}`);
+    for (const s of m.ART_STYLES) s.load = async () => ({ default: {} });
+    await m.loadArtStyle(touch);
+    m.watchContextLoss({ addEventListener: listen }, () => {});
+    const here = page;
+    return {
+      ...m,
+      style: m.activeStyle(),
+      notice: m.takeStyleNotice(),
+      hide: () => ((document.hidden = true), fire("visibilitychange")),
+      lose: () => (fire("webglcontextlost"), here.reload?.()),
+    };
+  };
+  const low = () => localStorage.getItem("levisim.gfx.min") === "1";
+
+  for (const href of ["https://x.fi/", `https://x.fi/?a=1&style=${anime.id}`]) {
+    player(anime.id, href);
+    (await visit()).lose();
+    const second = await visit();
+    ok(second.style === anime.id && !second.notice, `one graphics crash keeps the style (${href})`);
+    second.lose();
+    const third = await visit();
+    ok(third.style === "today" && localStorage.getItem(STYLE) === null, `two graphics crashes go back to today's look (${href})`);
+    ok(third.notice?.includes(anime.name), `the player is told which style crashed (${href}): ${third.notice}`);
+    ok(!location.search.includes("style"), `the style leaves the address (${href})`);
+    ok(!low(), `the style is blamed before the graphics setting (${href})`);
+    page.close();
+    const later = await visit();
+    ok(later.style === "today" && !later.notice, `today's look stays and the notice is shown once (${href})`);
+    later.lose();
+    ok(low(), `a crash in today's look then forces the lightest graphics (${href})`);
+  }
+
+  player(anime.id);
+  await visit();
+  ok((await visit()).style === anime.id, "a page that died on a phone once reopens in the style");
+  const dead = await visit();
+  ok(dead.style === "today" && dead.notice, "a page that died on a phone twice goes back to today's look");
+
+  player(anime.id);
+  await visit(false);
+  await visit(false);
+  ok((await visit(false)).style === anime.id, "two open windows on a computer are not taken for crashes");
+
+  player(anime.id);
+  (await visit()).hide();
+  (await visit()).hide();
+  ok((await visit()).style === anime.id, "a page dropped in the background is not a crash");
+
+  player(anime.id);
+  (await visit()).lose();
+  now += 11 * 60 * 1000;
+  (await visit()).lose();
+  ok((await visit()).style === anime.id, "crashes more than ten minutes apart keep the style");
+
+  player(anime.id);
+  (await visit()).lose();
+  (await visit()).switchStyle(manga.id, false);
+  (await visit()).lose();
+  ok((await visit()).style === manga.id, "a newly picked style starts with a clean slate");
+
+  player(anime.id, "https://x.fi/?style=today");
+  ok((await visit()).style === "today" && localStorage.getItem(STYLE) === null, "?style=today forgets the saved style");
+  localStorage.setItem(STYLE, anime.id);
+  (await visit()).switchStyle("today", false);
+  ok(localStorage.getItem(STYLE) === null, "picking today's look while it shows forgets the saved style");
+
+  player();
+  for (let i = 0; i < 2; i++) (await visit()).lose();
+  const plain = await visit();
+  ok(low() && plain.style === "today" && !plain.notice, "today's look keeps its own steps after crashes");
+  Date.now = realNow;
 }
 
 const src = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src");

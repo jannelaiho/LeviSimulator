@@ -1,11 +1,11 @@
 import { markWorldLoaded } from "./telemetry/errorsEarly";
 import "./ui/style.css";
 import { debugTargets } from "./player/actions";
-import { takeCarryOn } from "./art/styles";
+import { takeCarryOn, takeStyleNotice } from "./art/styles";
 import { frameCap } from "./render/frameCap";
 import { startBackgroundTicker } from "./ui/bgTicker";
 import { bindInput } from "./boot/input";
-import { DEBUG, type Game } from "./boot/game";
+import { DEBUG, toast, type Game } from "./boot/game";
 import { FrameLoop } from "./boot/frame";
 import { PromptLine } from "./boot/promptLine";
 import { bootCore, bootSystems, bootUi, saveGame } from "./boot/setup";
@@ -60,9 +60,12 @@ async function main(): Promise<void> {
   startBackgroundTicker(() => loop.frame(performance.now() + g.run.virtMs, true));
   if (DEBUG) installDebugHandles(g, prompt);
   else g.host.finish(null);
+  const notice = takeStyleNotice();
+  if (notice) g.title.say(notice);
   if (takeCarryOn() && g.profiles.hasActive) {
     g.run.keepPlace = true;
     g.profiles.playActive();
+    if (notice) toast(g, notice);
   }
 }
 

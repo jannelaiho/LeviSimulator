@@ -190,7 +190,7 @@ export interface ArtVillage extends ArtSquare {
   stand(x: number, z: number, yaw: number, halfWidth: number, halfDepth: number, height: number): number;
 }
 
-export interface ArtModels {
+interface ArtModels {
   /** More things for the village, placed once everything of the game's own is up. */
   villageExtras(village: ArtVillage): THREE.Object3D;
   /** The board over a venue's door, 112 pixels high for a sign of 1.1 m. */

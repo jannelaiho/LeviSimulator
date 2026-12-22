@@ -166,6 +166,23 @@ check(!m2.geometry.getAttribute("position"), "a chunk beyond the phones' draw ra
 dm.buildAll();
 check(dm.waiting === 0 && !!m2.geometry.getAttribute("position") && !!meshAt(-850, 50).geometry.getAttribute("position"), "buildAll builds the rest");
 
+{
+  const parts = new MeshBuilder(false, false, true);
+  const cube = new Proto([{ geo: new THREE.BoxGeometry(1, 1, 1), color: C("#ffffff") }]);
+  parts.add(cube, new THREE.Matrix4().makeTranslation(0, 5, 0));
+  const mark = parts.mark();
+  parts.add(cube, new THREE.Matrix4().makeTranslation(0, 5, 0));
+  parts.bend(mark, (pos, i) => void (pos[i + 1] -= 2));
+  const y = parts
+    .geometry()
+    .getAttribute("position")
+    .array.filter((_, i) => i % 3 === 1);
+  check(
+    Math.max(...y.slice(0, y.length / 2)) === 5.5 && Math.max(...y.slice(y.length / 2)) === 3.5,
+    "a ready-made part bends whole, and only the ones added after the mark",
+  );
+}
+
 if (fails) {
   console.log(`${fails} failed`);
   process.exit(1);

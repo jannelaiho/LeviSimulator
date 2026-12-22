@@ -54,7 +54,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Dry grass standing in the snow (none today) | `models.groundPlant` |
 | Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.snowShoveller` |
 | Vehicles, lifts and event props | `values.vehiclePart`, `materials.things` (called for each paint), `fleece` (the coats and masks of the goats on 13 January, after `things`), `glass`, `bubbles`, `sparks`; `materials.lampPools` for the light they throw; mission markers are `beacons` and `beaconIcons`; a dream's light is `guidingLight` |
-| Parked cars and other village props | `values.parkedPart` |
+| Parked cars | `values.parkedPart` |
 | Menus, HUD, phone and map frames | `css`: `import css from "./ui.css?inline"`; see below |
 | Animals (`npc/beast`) | `materials.animals` |
 | The maps' own drawing (land, roads, runs, icons) | `values.map` |

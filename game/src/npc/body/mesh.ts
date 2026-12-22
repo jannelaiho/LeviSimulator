@@ -38,7 +38,7 @@ interface Header {
   joints: Joints;
   levels: { verts: number; index: number }[];
 }
-export interface BodyData {
+interface BodyData {
   joints: Joints;
   levels: THREE.BufferGeometry[];
   inverse: THREE.Matrix4[];

@@ -7,6 +7,8 @@ const M = await bundleWorld(`
 export { ColdField } from "./src/coldspot/field.ts";
 export * from "./src/coldspot/rules.ts";
 export { validScore } from "./src/scores/proto.ts";
+export { postSolid } from "./src/coldspot/post.ts";
+export { setThinSolids } from "./src/world/thinSolids.ts";
 export { newState } from "./src/sim/state.ts";
 `);
 
@@ -99,6 +101,16 @@ ok(M.whereFrom(-1339, -2871, SQUARE) === "1.2 km north" && M.whereFrom(-839, -16
   M.cleanCold(s);
   ok(s.cold.out === false && s.cold.night === null, "a broken save is cleaned");
 }
-ok(M.validScore(M.BOARD, -41.23)?.value === -41.2 && !M.validScore(M.BOARD, -70) && !M.validScore(M.BOARD, 5), "the leaderboard takes only possible readings");
+ok(M.validScore(M.BOARD, -41.23)?.value === -41.2 && !M.validScore(M.BOARD, -95) && !M.validScore(M.BOARD, 5), "the leaderboard takes only possible readings");
+
+for (const yaw of [0, 1.1, -Math.PI]) {
+  M.setThinSolids("coldpost", M.postSolid({ x: SQUARE[0], z: SQUARE[1], yaw }));
+  const hit = (along, out) =>
+    M.collideDyn({ x: SQUARE[0] + Math.cos(yaw) * along + Math.sin(yaw) * out, z: SQUARE[1] - Math.sin(yaw) * along + Math.cos(yaw) * out }, 0.3);
+  ok(
+    [-0.43, 0, 0.43].every((a) => hit(a, 0.1)) && !hit(0, 1) && !hit(1.2, 0),
+    `nobody walks through the post, and one can stand in front of it (yaw ${yaw.toFixed(1)})`,
+  );
+}
 
 process.exit(bad ? 1 : 0);

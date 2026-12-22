@@ -127,6 +127,8 @@ function materials(): Record<MatClass, THREE.Material> {
 }
 
 /** Hangs from its top, a hand and a half long, with its face towards +z. */
+export const postSolid = (at: { x: number; z: number; yaw: number }): number[] => [at.x, at.z, 0.5, 0.1, at.yaw];
+
 export function smallThermometer(): THREE.Group {
   const b = new GeoBag();
   b.box(0, -0.3, 0, 0.075, 0.3, 0.014, "#a07a4c");

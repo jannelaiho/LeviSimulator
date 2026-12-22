@@ -8,13 +8,13 @@ import { PRIORITY, registerAction } from "../player/actions";
 import type { BoardReply } from "../scores/proto";
 import { reportScore } from "../scores/report";
 import type { SimState } from "../sim/types";
-import { inHand } from "../sim/equipped";
+import { type Equipped, inHand } from "../sim/equipped";
 import { TOUCH } from "../ui/device";
 import { eventOfDay } from "../weather/events";
 import { wx } from "../weather/state";
 import { setThinSolids } from "../world/thinSolids";
 import { ColdField } from "./field";
-import { ColdPost, smallThermometer, type Week } from "./post";
+import { ColdPost, postSolid, smallThermometer, type Week } from "./post";
 import { BOARD, cleanCold, comparedTo, degrees, follow, nightOf, SETTLED_C, STILL_ENOUGH, tenth, WARMEST_C, whereFrom } from "./rules";
 
 declare module "../features/context" {
@@ -33,6 +33,7 @@ const LEAVE_M = 1;
 const LINE_S = 7;
 const POSE_RATE = 12;
 const ABOVE_HAND_M = 0.25;
+const HAND: Equipped = { kind: "empty", id: null };
 
 interface ColdSt {
   ctx: AppContext;
@@ -112,8 +113,7 @@ function usePost(st: ColdSt, s: SimState): void {
 function mayLook(s: SimState): boolean {
   const p = s.player;
   if (!hasIt(s) || s.interior || (p.mode !== "walk" && p.mode !== "ski") || !p.grounded || p.bench || p.pee || p.butt) return false;
-  const k = inHand(s).kind;
-  return k !== "gun" && k !== "weapon" && Math.hypot(p.vx, p.vz) < STILL_MS;
+  return inHand(s, null, HAND).kind === "empty" && Math.hypot(p.vx, p.vz) < STILL_MS;
 }
 
 const goodReading = (st: ColdSt): boolean => coldNight() && st.shownC <= WARMEST_C;
@@ -137,6 +137,8 @@ function useLook(st: ColdSt, s: SimState): void {
   }
   if (!st.settled) return;
   if (!goodReading(st)) return stopLooking(st);
+  const { link } = st.ctx.get("scores");
+  if (link.uploads && !link.online()) return say(st, "No connection to the village. Keep the thermometer and write it down in a moment.");
   const c = tenth(st.shownC);
   const night = nightOf(wx.now);
   st.look = null;
@@ -193,7 +195,6 @@ function showInHand(st: ColdSt): void {
 
 async function askWeek(st: ColdSt): Promise<void> {
   const { link } = st.ctx.get("scores");
-  if (st.asking || !link.online()) return;
   st.asking = true;
   st.askAt = Date.now() + FETCH_MS;
   try {
@@ -215,7 +216,7 @@ function updatePost(st: ColdSt, s: SimState): void {
   if (!post.group.visible) return;
   post.small.visible = !hasIt(s);
   post.show(wx.tempC, st.week);
-  if (d < FETCH_M && Date.now() >= st.askAt) void askWeek(st);
+  if (d < FETCH_M && !st.asking && Date.now() >= st.askAt && ctx.get("scores").link.online()) void askWeek(st);
 }
 
 function update(st: ColdSt, dt: number, s: SimState): void {
@@ -279,9 +280,7 @@ function buildPost(st: ColdSt): void {
   st.at.z = at.z;
   st.post = new ColdPost(at.x, world.heightAt(at.x, at.z), at.z, at.yaw);
   scene.add(st.post.group);
-  const cx = Math.cos(at.yaw) * 0.43,
-    cz = -Math.sin(at.yaw) * 0.43;
-  setThinSolids("coldpost", [at.x - cx, at.z - cz, 0.12, at.x, at.z, 0.2, at.x + cx, at.z + cz, 0.12]);
+  setThinSolids("coldpost", postSolid(at));
   world.clearGround(at.x, at.z, 1.5);
 }
 
@@ -335,7 +334,7 @@ export default defineFeature("coldspot", {
         run: (s) => usePost(st, s),
       }),
     );
-    ctx.onDispose(registerAction({ id: "cold:look", key: "Q", priority: PRIORITY.hands + 5, label: (s) => lookLabel(st, s), run: (s) => useLook(st, s) }));
+    ctx.onDispose(registerAction({ id: "cold:look", key: "Q", priority: PRIORITY.skis - 50, label: (s) => lookLabel(st, s), run: (s) => useLook(st, s) }));
     ctx.onPromptOverride((s) => (st.look && !atPost(st, s) ? lookText(st) : st.lineT > 0 ? st.line : null));
     ctx.onFrame("afterNpcs", (f) => {
       if (f.playing) update(st, f.paused ? 0 : f.dt, f.state);

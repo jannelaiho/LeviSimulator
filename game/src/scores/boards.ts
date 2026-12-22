@@ -246,7 +246,7 @@ export const BOARDS: BoardDef[] = [
     title: "Coldest hollow found",
     unit: "°C",
     best: "min",
-    min: -60,
+    min: -80,
     max: -10,
     digits: 1,
     how: "On a still, clear night: take the thermometer from the cold post by the square. One reading a night.",

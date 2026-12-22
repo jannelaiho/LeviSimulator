@@ -10,7 +10,7 @@ const OLD_ID = "levisim.net.v1";
 const NO_ROOM = "This browser has no room left for the character. Free some space and try again.";
 const GONE_KEEP = 20;
 const SLOTS_TAKEN = `All ${MAX_CHARS} character slots are taken. Delete one first.`;
-const PER_CHAR_KEYS = ["levi.race.results.", "levi.recap.mark.", "levi.voice.mutes.", "levi.voice.dnd."];
+const PER_CHAR_KEYS = ["levi.race.results.", "levi.recap.mark.", "levi.voice.mutes.", "levi.voice.dnd.", "levi.tokkatutka.lies."];
 const saveKey = (id: string) => `levisim.char.${id}.save`;
 
 export interface CharMeta {

@@ -9,6 +9,7 @@ const out = await build({
       `export * from "./src/rescue/rules.ts";`,
       `export { Rescue, default as rescueFeature } from "./src/rescue/rescue.feature.ts";`,
       `export { SledHill } from "./src/sledhill/index.ts";`,
+      `export { sledToWire } from "./src/sledhill/wire.ts";`,
       `export { newCtl, newSled } from "./src/sledhill/physics.ts";`,
       `export { actionById } from "./src/player/actions.ts";`,
       `export { Actors } from "./src/events/actors.ts";`,
@@ -76,6 +77,7 @@ class World {
           Object.assign(o, { x: f.x, z: f.z, vx: f.vx, vz: f.vz });
           return true;
         },
+        pulled: (n) => p.online && this.players.find((q) => q.id === n)?.rope === p.id,
         players,
         send: (op, data) => {
           if (!p.online || p.refuse?.(op)) return false;
@@ -576,6 +578,7 @@ for (const gap of [1.8, 2, 2.2]) {
   const realNow = Date.now;
   Date.now = () => realNow() + asleepMs;
   const none = () => {};
+  const gains = [];
   const state = { player: { x: 20, z: 0, vx: 0, vz: 0, yaw: 0, speed: 0, mode: "walk" }, time: SKIER.start + 2 };
   const net = {
     client: { isOnline: true, room: "levi" },
@@ -600,7 +603,7 @@ for (const gap of [1.8, 2, 2.2]) {
     scene: new M.Group(),
     npcs: { extras: [] },
     state: () => state,
-    push: none,
+    push: (c) => gains.push(c.cmd.amount),
     toast: none,
     debug: (_name, r) => {
       rescue = r;
@@ -631,6 +634,16 @@ for (const gap of [1.8, 2, 2.2]) {
   heard(1, "P1", "leave", [DAY, 4, 100, 200, 0, 0]);
   ok(rescue.job.hauledBy(null), "a page that stood still counts the time before it reads what the others said meanwhile");
   Date.now = realNow;
+  parts.sledHill.driving = false;
+  Object.assign(today, { id: `${DAY + 1}:injured:0`, start: today.start + 1440, end: today.end + 1440 });
+  state.time += 1440;
+  state.player.mode = "drive";
+  net.remotes.map.set(1, { velocityX: 0, velocityZ: 0, cur: { x: 20, z: 0, mode: "ski", interior: "", vcol: M.sledToWire({ kind: 0, towedBy: 2 }) } });
+  secs(0.3);
+  heard(1, "P1", "prog", [DAY + 1, 1, 0, 200, 0]);
+  secs(1);
+  heard(1, "P1", "done", [DAY + 1, 1, 1]);
+  ok(gains.join() === `${M.pullerPay(M.TOW_FEE)}`, `in the game: a friend's sled on the rope of the player's snowmobile pays the player (${gains})`);
 }
 
 {
@@ -673,7 +686,7 @@ for (const gap of [1.8, 2, 2.2]) {
 
 {
   store.clear();
-  const friends = { self: () => 2, room: () => "levi", nick: () => "P1", motion: () => false, players: new Map(), send: () => true };
+  const friends = { self: () => 2, room: () => "levi", nick: () => "P1", motion: () => false, pulled: () => false, players: new Map(), send: () => true };
   const r = new M.Rescue({ heightAt: () => 0, base: () => BASE, pay() {}, addStanding: () => false, actors: new M.Actors(), scene: new M.Group(), friends });
   const secs = (n) => {
     for (let t = 0; t < n; t += DT) r.update(DT, 20, 0, 0, 0, false);
@@ -779,6 +792,72 @@ for (const gap of [1.8, 2, 2.2]) {
       !M.validRescue("join", [DAY, 1, 0]),
     "malformed rescue messages are refused",
   );
+}
+
+{
+  const pulled = (secs, onTheWay = () => {}) => {
+    const w = new World();
+    const [rider, driver, helper, onlooker] = [w.join(1), w.join(2), w.join(3), w.join(4)];
+    w.run(1);
+    load(rider);
+    rider.rope = 2;
+    w.tow(rider, secs, () => {
+      driver.x = rider.x;
+      driver.z = rider.z + 8;
+      beside(helper, rider);
+      onTheWay({ rider, driver });
+    });
+    w.run(40);
+    return { w, rider, driver, helper, onlooker };
+  };
+  const full = pulled(70);
+  ok(
+    full.driver.paid.length === 1 &&
+      full.driver.paid[0].eur === M.pullerPay(M.TOW_FEE) &&
+      full.driver.paid[0].text.includes("P1") &&
+      full.driver.standing === 1,
+    `the snowmobile driver who pulls the sled to the base is thanked and paid once (${full.driver.paid.map((p) => p.eur)})`,
+  );
+  ok(M.pullerPay(M.TOW_FEE) <= M.helperPay(M.TOW_FEE, 1, 20), "with no more than the least careful helper");
+  ok(
+    full.rider.paid.map((p) => p.eur).join() === `${M.TOW_FEE + M.companyBonus(M.TOW_FEE)}` &&
+      full.helper.paid.map((p) => p.eur).join() === "90" &&
+      !full.onlooker.paid.length,
+    "and nobody else's pay changes",
+  );
+  const early = pulled(70, ({ rider }) => {
+    if (rider.z > SKIER.z + 200) rider.rope = 0;
+  });
+  ok(!early.driver.paid.length && early.rider.paid.length === 1, "a rope let go halfway pays nothing");
+  const late = pulled(70, ({ rider }) => {
+    if (rider.z > BASE.z - M.DELIVER_M - 15) rider.rope = 0;
+  });
+  ok(late.driver.paid.length === 1, "one let go for the last few metres does");
+  const both = pulled(70, ({ rider, driver }) => {
+    if (rider.z < SKIER.z + 300) beside(driver, rider);
+  });
+  ok(both.driver.paid.length === 1 && both.driver.paid[0].eur >= M.pullerPay(M.TOW_FEE), "a driver who also kept the skier calm is paid once, as a helper");
+  const cut = pulled(70, ({ rider, driver }) => {
+    driver.online = !(rider.z > SKIER.z + 200 && rider.z < SKIER.z + 350);
+  });
+  const swapped = pulled(70, ({ rider, driver }) => {
+    if (rider.z < SKIER.z + 200) return;
+    driver.online = false;
+    rider.rope = 0;
+  });
+  swapped.driver.online = true;
+  swapped.w.run(40);
+  ok(!swapped.driver.paid.length && !swapped.driver.job.cas, "a driver who dropped out halfway and is back after the end is not paid");
+  ok(cut.driver.paid.length === 1 && cut.rider.paid.length === 1, "a lost connection on the way costs the driver nothing");
+}
+{
+  const w = new World();
+  const [rider, driver] = [w.join(1), w.join(2)];
+  w.run(1);
+  rider.rope = 2;
+  rider.job.call();
+  w.run(60);
+  ok(rider.paid.length === 1 && !driver.paid.length, "a rope pays nothing when the ski patrol fetches the skier");
 }
 
 process.exit(bad ? 1 : 0);

@@ -270,6 +270,7 @@ export class Avatar {
     this.pose.boardCarry = t.boardCarry;
     this.pose.sled = t.sled;
     this.pose.cup = t.cup;
+    this.pose.shovel = t.shovel;
     this.pose.expr = t.expr;
     this.pose.xc = t.xc;
     const hp = this.pose as HandPose;

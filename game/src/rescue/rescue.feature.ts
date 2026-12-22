@@ -16,6 +16,7 @@ import { RescueJob, type JobDeps, type Patrol } from "./job";
 import { RESCUE_QID } from "./proto";
 import { newStoodStill } from "../net/stoodStill";
 import { artMaterial } from "../art/hooks";
+import { hangsFrom } from "../tow/rope";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -315,6 +316,7 @@ export default defineFeature("rescue", {
           out.vz = p.velocityZ;
           return true;
         },
+        pulled: (id) => net.client.isOnline && ctx.state().player.mode === "drive" && hangsFrom(net.remotes.map, net.selfId, id),
         players: net.remotes.map,
         send: (op, data) => net.sendQuest(op, RESCUE_QID, data),
       },

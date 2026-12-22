@@ -126,6 +126,7 @@ const RUSTY_S = 2;
 const SETTLE_S = 0.7;
 const PACE_S = 0.7;
 const STREAM_S = 6;
+const ANSWER_MS = 45_000;
 const TICK_S = 0.1;
 const LOOK_EVERY_S = 0.5;
 const GONE_MS = 20_000;
@@ -147,6 +148,7 @@ export class FightSync {
   private saw = new Set<number>();
   private asks = 0;
   private askT = 0;
+  private askedAt = -Infinity;
   private lookT = 0;
   private tickT = 0;
   private replies = new Map<number, Reply>();
@@ -194,6 +196,7 @@ export class FightSync {
   private ask(): void {
     this.asks--;
     this.askT = ASK_EVERY_S;
+    this.askedAt = this.o.now();
     this.o.send("prog", [0]);
   }
 
@@ -238,6 +241,7 @@ export class FightSync {
     const whole = d[5] < PARTIAL;
     const known = this.o.fight.matches.get(key);
     if (reply && !reply.told && (whole || !known || !this.knows(known))) this.replies.delete(key);
+    if (!known && (this.o.now() - this.askedAt > ANSWER_MS || !this.o.fight.mayBeOn(key, d[3], d[4]))) return;
     const m = this.o.fight.ensure(d[1], key, d[2], d[3], d[4], (d[5] & 1) === 1);
     const have = this.streams.get(key);
     if (!m || this.knows(m) || (have && (have.whole || !whole))) return;
@@ -284,6 +288,7 @@ export class FightSync {
     m.fresh = null;
     if (s.count !== count) return;
     const mine = (id: number, t: number) => id === me && (this.resumed || t >= this.since);
+    const wasIn = m.roster.some((r) => r.id === me && r.team >= 0);
     const roster = [...(fresh?.roster ?? []), ...m.roster.filter((r) => mine(r.id, r.t))];
     const log = [...(fresh?.log ?? []), ...m.log.filter((e) => mine(whose(e), e.t))];
     m.roster = [];
@@ -294,7 +299,7 @@ export class FightSync {
     if (!s.whole) this.asks = Math.min(this.asks, 1);
     if (f.teamOf(m, me) < 0) {
       if (f.joined === m.key) f.joined = 0;
-    } else if (this.resumed) f.joined = m.key;
+    } else if (this.resumed && wasIn) f.joined = m.key;
     else if (f.joined !== m.key) f.leave(m);
   }
 

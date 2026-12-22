@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { type ArtFrame, artMaterial, artOnFrame, artScreen, artValue } from "../art/hooks";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { SlimBloomPass } from "./bloom";
@@ -109,6 +110,8 @@ export class Graphics {
   private mediumShadowFrame = 0;
   private shadowCadence = new ShadowCadence();
   private lastFocus = new THREE.Vector3(NaN, 0, 0);
+  private readonly art = { screen: artScreen(), onFrame: artOnFrame() };
+  private readonly artFrame: ArtFrame;
   night = 0;
   spec: TierSpec;
 
@@ -116,6 +119,19 @@ export class Graphics {
     private renderer: THREE.WebGLRenderer,
     private scene: THREE.Scene,
   ) {
+    this.artFrame = {
+      dt: 0,
+      time: 0,
+      focus: new THREE.Vector3(),
+      night: 0,
+      outdoor: true,
+      scene,
+      camera: new THREE.PerspectiveCamera(),
+      lightSteps: STYLE_L,
+      rim: STYLE_RIM,
+      bloom: null,
+      picture: null,
+    };
     this.spec = quality.spec;
     this.applyTier();
     quality.onChange(() => {
@@ -139,7 +155,7 @@ export class Graphics {
     r.setPixelRatio(Math.min(devicePixelRatio, quality.dpr));
     yardRange.scale = s.yardRange;
     r.setSize(innerWidth, innerHeight);
-    if (s.post && !this.composer) {
+    if (s.post && !this.art.screen && !this.composer) {
       const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: s.msaa });
       this.composer = new EffectComposer(r, rt);
       this.renderPass = new RenderPass(this.scene, new THREE.PerspectiveCamera());
@@ -164,6 +180,7 @@ export class Graphics {
       this.final.uniforms.tBloom1.value = this.bloom.mip(0);
       this.final.uniforms.tBloom2.value = this.bloom.mip(1);
       this.final.uniforms.tBloom3.value = this.bloom.mip(2);
+      artMaterial("picture", this.final.material as THREE.ShaderMaterial);
       this.composer.addPass(this.final);
     } else if (!s.post && this.composer) {
       this.composer.dispose();
@@ -180,7 +197,8 @@ export class Graphics {
     if (L) {
       L.castShadow = s.shadow > 0;
       if (s.shadow > 0) {
-        L.shadow.mapSize.set(s.shadow, s.shadow);
+        const look = artValue("shadow", { size: s.shadow, bias: -0.0004, normalBias: 0.05, radius: s.shadowRadius });
+        L.shadow.mapSize.set(look.size, look.size);
         L.shadow.map?.dispose();
         L.shadow.map = null;
         const c = L.shadow.camera;
@@ -189,9 +207,9 @@ export class Graphics {
         c.near = 1;
         c.far = 900;
         c.updateProjectionMatrix();
-        L.shadow.bias = -0.0004;
-        L.shadow.normalBias = 0.05;
-        L.shadow.radius = s.shadowRadius;
+        L.shadow.bias = look.bias;
+        L.shadow.normalBias = look.normalBias;
+        L.shadow.radius = look.radius;
         L.shadow.needsUpdate = true;
         this.shadowCadence.reset();
       }
@@ -207,7 +225,12 @@ export class Graphics {
   applyStyle(): void {
     const s = this.spec;
     const c = this.composer;
-    const want = !!c && ((s.outlines && stylePrefs.outlines) || (s.ao > 0 && stylePrefs.lighting));
+    const look = artValue("outline", {
+      ao: stylePrefs.lighting ? s.ao : 0,
+      line: s.outlines && stylePrefs.outlines ? 1 : 0,
+      lineFar: s.ao > 0 ? 150 : 110,
+    });
+    const want = !!c && (look.line > 0 || look.ao > 0);
     if (want && !this.style) this.style = new StylePass(s.msaa);
     if (c && this.style) {
       const p0 = c.passes[0];
@@ -215,9 +238,9 @@ export class Graphics {
         c.passes[0] = want ? this.style : this.renderPass!;
       }
       this.style.setSamples(s.msaa);
-      this.style.aoScale = stylePrefs.lighting ? s.ao : 0;
-      this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
-      this.style.lineFar = s.ao > 0 ? 150 : 110;
+      this.style.aoScale = look.ao;
+      this.style.line = look.line;
+      this.style.lineFar = look.lineFar;
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
     const samples = want ? 0 : s.msaa;
@@ -242,6 +265,10 @@ export class Graphics {
   }
 
   private resize(): void {
+    if (this.art.screen) {
+      const r = this.renderer.getPixelRatio();
+      this.art.screen.setSize(Math.floor(innerWidth * r), Math.floor(innerHeight * r));
+    }
     if (!this.composer) return;
     const pr = this.renderer.getPixelRatio();
     this.composer.setPixelRatio(pr);
@@ -313,6 +340,8 @@ export class Graphics {
 
   update(dt: number, focus: THREE.Vector3, probeQuality = true): void {
     this.time += dt;
+    this.artFrame.dt += dt;
+    this.artFrame.focus.copy(focus);
     if (probeQuality) quality.probe(dt * 1000, true);
     const s = this.spec;
     const L = this.findLight();
@@ -327,7 +356,7 @@ export class Graphics {
     this.lastFocus.copy(focus);
     const idle = dt > 0 && moved < SHADOW_IDLE_SPEED * dt;
     const range = s.shadowRange;
-    const texel = (2 * range) / s.shadow;
+    const texel = (2 * range) / L.shadow.mapSize.x;
     const q = _q.setFromUnitVectors(_Z, this.sunDir);
     const inv = _qi.copy(q).invert();
     const f = _f.copy(focus).applyQuaternion(inv);
@@ -341,6 +370,18 @@ export class Graphics {
     L.shadow.intensity = 0.85;
     L.shadow.autoUpdate = s.shadow >= 2048 ? this.shadowCadence.due(dt, idle ? SHADOW_IDLE_INTERVAL_S : SHADOW_INTERVAL_S) : ++this.mediumShadowFrame % 2 === 0;
     if (!L.shadow.autoUpdate) L.shadow.needsUpdate = false;
+  }
+
+  private showArt(scene: THREE.Scene, camera: THREE.Camera, outdoor: boolean): void {
+    const f = this.artFrame;
+    f.time = this.time;
+    f.night = this.night;
+    f.outdoor = outdoor;
+    f.scene = scene;
+    f.camera = camera;
+    f.bloom = this.bloom;
+    f.picture = this.final?.uniforms ?? null;
+    this.art.onFrame?.(f);
   }
 
   render(scene: THREE.Scene, camera: THREE.Camera, outdoor: boolean): void {
@@ -361,7 +402,12 @@ export class Graphics {
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);
     const gk = outdoor ? this.grade : INDOOR_KEY;
     const lift = stylePrefs.lighting ? gk[4] : NO_LIFT;
-    if (this.composer && this.renderPass && this.final) {
+    if (this.art.screen) {
+      this.showArt(scene, camera, outdoor);
+      this.renderer.info.autoReset = false;
+      this.renderer.info.reset();
+      this.art.screen.render(this.renderer, this.artFrame);
+    } else if (this.composer && this.renderPass && this.final) {
       this.renderPass.scene = scene;
       this.renderPass.camera = camera;
       const u = this.final.uniforms;
@@ -389,16 +435,19 @@ export class Graphics {
           this.bloom.strength *= 1.0;
         } else this.bloom.radius = 0.35;
         u.uBloomOn.value = this.bloom.enabled && !this.bloom.skip ? 1 : 0;
+        if (this.art.onFrame) this.showArt(scene, camera, outdoor);
         this.bloom.weights(u.uBloomW.value as THREE.Vector3);
       }
       this.renderer.info.autoReset = false;
       this.renderer.info.reset();
       this.composer.render();
     } else {
+      if (this.art.onFrame) this.showArt(scene, camera, outdoor);
       beginLowGrade(gk[1], gk[2], gk[3], lift);
       this.renderer.render(scene, camera);
       endLowGrade();
     }
+    this.artFrame.dt = 0;
     if (saved) {
       FOG_A.set(saved);
       TERRAIN_SHADE_P[2] = terrShade;

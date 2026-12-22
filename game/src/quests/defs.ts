@@ -671,7 +671,7 @@ export const QUESTS: QuestDef[] = [
     giver: "instructor",
     title: "Style points",
     pitch:
-      "\"The judges at the Fun Park want a chain. Land tricks one after another, no crash, a few seconds apart: the multiplier grows. 300 points in one combo. Then I'll stop calling you 'the fridge'.\"",
+      "\"The judges at the Junior Park want a chain. Land tricks one after another, no crash, a few seconds apart: the multiplier grows. 300 points in one combo. Then I'll stop calling you 'the fridge'.\"",
     steps: ["Score a 300-point trick combo (land flips/spins back to back, no crash)"],
     reward: { money: 50, fun: 30 },
     start(r, c) {

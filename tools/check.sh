@@ -25,19 +25,24 @@ finish() {
   if [ "$status" -eq 0 ]; then
     printf 'check.sh: PASS%s\n' "$stage"
   else
+    printf 'check.sh: failed: %s\n' "$step" >&2
     printf 'check.sh: FAIL (exit %s)\n' "$status" >&2
   fi
 }
+step=setup
 trap finish EXIT
 
 root=$(git rev-parse --show-toplevel)
+step=tools/check-place-ids.mjs
 node "$root/tools/check-place-ids.mjs"
+step=tools/ensure-game-deps.sh
 sh "$root/tools/ensure-game-deps.sh"
 cd "$root/game"
 
 if [ "$only" != tests ]; then
   # Formatting is checked, never fixed here: a fix made during the run leaves a dirty tree after the passing run, and
   # test:pr then posts no record.
+  step='biome format'
   npx biome format . ../places/*/content >/dev/null 2>&1 || {
     printf 'check.sh: some files are not formatted. Run `npm run format` from game/, commit the result, then run this again.\n' >&2
     exit 1
@@ -45,22 +50,26 @@ if [ "$only" != tests ]; then
   if [ "$game" = true ]; then
     # The checks only read the files, so they run side by side. The build is `vite build` alone: the client type-check
     # is its own job here, and `npm run build` would run it a second time.
-    pids=
-    npm run check & pids="$pids $!"
-    npx tsc --noEmit -p . & pids="$pids $!"
-    npx tsc -p worker --noEmit & pids="$pids $!"
-    npx vite build & pids="$pids $!"
-    failed=false
-    for pid in $pids; do wait "$pid" || failed=true; done
-    [ "$failed" = false ] || { printf 'check.sh: a check or the build failed (see above)\n' >&2; exit 1; }
+    npm run check & check=$!
+    npx tsc --noEmit -p . & client=$!
+    npx tsc -p worker --noEmit & worker=$!
+    npx vite build & build=$!
+    step=
+    for job in "$check:npm run check" "$client:client type-check" "$worker:worker type-check" "$build:vite build"; do
+      wait "${job%%:*}" || step="${step:+$step, }${job#*:}"
+    done
+    [ -z "$step" ] || { printf 'check.sh: a check or the build failed (see above)\n' >&2; exit 1; }
     # report only: lists new unused code, never fails the run
     npm run --silent unused || true
   else
+    step='npm run check'
     npm run check
   fi
 fi
 [ "$only" != build ] || exit 0
 if [ "$game" = true ]; then
+  step='unit tests (the UNIT FAILED lines above)'
   npm run test:unit
 fi
+step='tools tests'
 bash "$root/tools/tests/run.sh"

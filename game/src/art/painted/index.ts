@@ -5,11 +5,14 @@ import { BRUSH_FS, SHOW_FS, UNLINED } from "./brush";
 import { dabTexture } from "./dabs";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
 import { PAINTED_LOW_TONE, paintedTone, patchPaintedTone } from "./low";
+import { paintedMap } from "./map";
 import { drawnPeople, drawnPeopleVertex } from "./people";
+import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
 import { cloudCover, cloudPaints, PAINTED_SKY_MAIN, winterAir } from "./sky";
 import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "./snow";
 import { forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { repaint, TAG_TREE, tagged } from "./tag";
+import css from "./ui.css?inline";
 import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
 
 function edit(text: string, from: string, to: string): string {
@@ -17,7 +20,7 @@ function edit(text: string, from: string, to: string): string {
   return text.replace(from, () => to);
 }
 
-const eye = { uCamWorld: { value: new Matrix4() }, uViewProj: { value: new Matrix4() }, uLight: { value: 1 } };
+const eye = { uCamWorld: { value: new Matrix4() }, uViewProj: { value: new Matrix4() }, uLight: { value: 1 }, uRoom: { value: 0 } };
 let skyUniforms: Record<string, IUniform> | null = null;
 
 function onFrame(f: ArtFrame): void {
@@ -26,6 +29,7 @@ function onFrame(f: ArtFrame): void {
   if (f.bloom) f.bloom.skip = true;
   f.picture.uBloomOn.value = 0;
   eye.uLight.value = f.picture.uExposure.value;
+  eye.uRoom.value = f.outdoor ? 0 : 1;
   f.camera.updateMatrixWorld();
   eye.uCamWorld.value.copy(f.camera.matrixWorld);
   eye.uViewProj.value.multiplyMatrices(f.camera.projectionMatrix, f.camera.matrixWorldInverse);
@@ -39,6 +43,7 @@ function onSky(sky: ArtSkyFrame): void {
 }
 
 export default {
+  css,
   setup() {
     dimLampsByDay();
     patchPaintedTone();
@@ -87,6 +92,7 @@ export default {
       });
       drawn(m);
     },
+    room: paintedRoom,
     bodyShadow(m) {
       repaint(m, (sh) => {
         sh.vertexShader = drawnPeopleVertex(sh.vertexShader);
@@ -108,9 +114,12 @@ export default {
   },
   values: {
     outline: (today) => ({ ...today, line: today.allowed ? 1 : UNLINED, ao: 0 }),
+    roomPlan: paintedPlan,
+    lampBeat: () => LAMP_BEAT,
     vehiclePart,
     parkedPart,
     sunLift: () => 0,
+    map: paintedMap,
   },
   models: { tree: forestTree, villageSpruce },
   paintSky: winterAir,

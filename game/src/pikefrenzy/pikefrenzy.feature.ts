@@ -1,4 +1,5 @@
-import { senderAway } from "../net/heard";
+import { lakeAt } from "../sim/iceField";
+import { senderElsewhere } from "../net/heard";
 import { Witness } from "../net/witness";
 import { defineFeature } from "../features/context";
 import { audio } from "../audio";
@@ -20,8 +21,8 @@ const PAID = 1;
 const SKIP_MIN = 30;
 /** witnesses answer after a random wait up to this, so the first one spares the rest; well inside HOLD_S */
 const VOUCH_WAIT_S = 0.5;
-/** whoever lands the giant sits at a hole of the camp */
-const LANDED_M = 400;
+/** how far off the ice another player may be seen while they fish on it */
+const SHORE_M = 12;
 /** game minutes into the frenzy up to which I count as having seen it begin */
 const SAW_START_MIN = 2;
 const CAPTIONS = [
@@ -80,7 +81,19 @@ export default defineFeature("pikefrenzy", {
     let paidDay = 0;
     let vouchAt = Infinity;
     let sawAll = false;
-    const witness = new Witness(LANDED_M);
+    const witness = new Witness(1);
+    // the giant bites at any hole on any lake
+    const byIce = (x: number, z: number): boolean => {
+      const { features } = ctx.world;
+      if (lakeAt(features, x, z)) return true;
+      for (let i = 0; i < 8; i++) if (lakeAt(features, x + Math.cos((i * Math.PI) / 4) * SHORE_M, z + Math.sin((i * Math.PI) / 4) * SHORE_M)) return true;
+      return false;
+    };
+    const watchIce = (now: number): void => {
+      if (!witness.due(now)) return;
+      for (const [id, { cur }] of net.remotes.map)
+        if (cur) witness.sample(id, now, cur.x, cur.z, cur.interior || byIce(cur.x, cur.z) ? cur.x : Infinity, cur.z);
+    };
     const missedSome = (): void => {
       sawAll = false;
       witness.missedSome();
@@ -126,9 +139,8 @@ export default defineFeature("pikefrenzy", {
       const had = landed === day;
       const settled = data[1] === PAID;
       if (id !== self()) {
-        const camp = ice?.camp;
         const vouched = data[2] === 1;
-        if (!settled && camp && senderAway(net.remotes.map, id, camp.x, camp.z, LANDED_M)) return;
+        if (!settled && senderElsewhere(net.remotes.map, id, byIce)) return;
         // whoever was here all along heard the claim itself, and needs nobody to vouch for it
         if (settled && pf.claims.winnerOf(day) <= 0 && (vouched ? sawAll : witness.neverNear(id, nowSec()))) return;
       }
@@ -171,7 +183,7 @@ export default defineFeature("pikefrenzy", {
         witness.start(nowSec(), sawAll);
       }
       if (!net.client.isOnline) missedSome();
-      if (w && ice?.camp) witness.watch(net.remotes.map, nowSec(), ice.camp.x, ice.camp.z);
+      if (w) watchIce(nowSec());
       if (net.client.isOnline && net.client.room !== room) {
         missedSome();
         room = net.client.room;

@@ -321,6 +321,17 @@ ok(b.share.role === "idle" && !b.host.ev && b.share.stats.recv === before + 2, "
   says(40, "done", [557], 7 + S.SILENT_S + 1);
   ok(sh.role === "idle", "or has gone silent");
 
+  here = true;
+  says(10, "open", S.encodeOpen(558, lair()), 100);
+  says(10, "pass", [558, 5], 101);
+  says(10, "prog", S.encodePose(558, { x: 1, z: 1, yaw: 0, state: "bolt", v: 1 }), 104);
+  ok(sh.owner === 10, "who handed it to somebody that never answers is followed again at once");
+  says(10, "pass", [558, 5], 105);
+  says(5, "open", S.encodeOpen(558, lair()), 106);
+  says(10, "done", [558], 107);
+  ok(sh.role === "mirror" && sh.owner === 5, "but no longer once the heir has spoken");
+  says(5, "done", [558], 108);
+
   const mine = host();
   mine.ev = { lair: lair(), pose: null };
   const own = new S.YetiShare({ self: () => 20, send: () => true, present: () => true, alone: () => false }, mine, () => 0.5);
@@ -328,6 +339,15 @@ ok(b.share.role === "idle" && !b.host.ev && b.share.stats.recv === before + 2, "
   own.onMsg(40, "done", [own.ev], 1);
   own.onMsg(5, "done", [own.ev], 1);
   ok(own.role === "owner" && mine.ev, "nor can anybody end the one I run myself");
+  own.onMsg(40, "done", [own.ev], S.SILENT_S + 1);
+  ok(own.role === "idle" && !mine.ev, "but while my tab sleeps the others took it over, and their done counts");
+  const heir = host();
+  const took = new S.YetiShare({ self: () => 20, send: () => true, present: () => true, alone: () => false }, heir, () => 0.5);
+  took.onMsg(10, "open", S.encodeOpen(559, lair()), 0);
+  took.onMsg(10, "pass", [559, 20], 1);
+  took.tick(39, 50, null);
+  took.onMsg(40, "done", [559], 40);
+  ok(took.role === "owner", "nor an event handed to me a while ago");
   ok(S.decodeOpen([1, 0, 0, 0, 1e7, 0]).lair.left <= 3600, "no yeti lurks for a whole evening on somebody's word");
 }
 

@@ -19,7 +19,9 @@ declare module "../features/context" {
 
 const SEED = 0x6c73;
 const SAY_AGAIN_S = 10;
-const NEXT_STOP_S = 600;
+const STOPS_TOLD_S = 600;
+/** two honest stops of a lift can follow each other: players on different trip days have their own */
+const toldStops = (): HeardLimit<string> => new HeardLimit(2, STOPS_TOLD_S);
 const STATION_M = 20;
 const BESIDE_M = 60;
 const SAME_LINE_M = 10;
@@ -53,7 +55,7 @@ function createState(ctx: AppContext) {
     stops: new LiftStops((lift, stopped) => ctx.world.stallLift(lift, stopped)),
     seenAt: performance.now(),
     stoppedOn: new Map<string, number>(),
-    toldStop: new HeardLimit<string>(1, NEXT_STOP_S),
+    toldStop: toldStops(),
     talked: false,
     sayIn: 0,
     sayDone: null as string | null,
@@ -193,7 +195,7 @@ function installSharing(st: StallSt): void {
     before?.(name, resumed);
     if (room && name !== room) {
       st.stops.clear();
-      st.toldStop = new HeardLimit<string>(1, NEXT_STOP_S);
+      st.toldStop = toldStops();
       st.talked = false;
     }
     room = name;
@@ -213,6 +215,7 @@ function installFrame(st: StallSt): void {
       st.stoppedOn.clear();
       st.sayDone = null;
       st.stops.clear();
+      st.toldStop = toldStops();
       st.rider.visible = false;
     }
     const p = s.player;

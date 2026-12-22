@@ -35,7 +35,8 @@ const { senderNear, senderAway, HeardLimit, LootNet, GiveNet, PlayerGive } = awa
   const near = [1, 2, 3, 4, 5].map((id) => senderNear(map, id, 0, 0, 10));
   assert.deepEqual(near, [true, false, false, true, false], "near means outdoors, known, and at the newest place heard");
   const away = [1, 2, 3, 4, 5].map((id) => senderAway(map, id, 0, 0, 10));
-  assert.deepEqual(away, [false, true, false, false, false], "away means known to be elsewhere, never somebody not placed yet");
+  assert.ok(senderAway(new Map([[1, { cur: { x: 50, z: 0, interior: "" } }]]), 1, 0, 0, 10), "who is seen elsewhere outdoors is");
+  assert.deepEqual(away, [false, false, false, false, false], "nobody near, indoors or not placed yet is away");
 }
 
 {

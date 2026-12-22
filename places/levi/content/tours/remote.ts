@@ -8,8 +8,9 @@ export const CONVOY_SEND_S = 0.8;
 export const AURORA_SEND_S = 1.5;
 const STALE_S = 4;
 const KILL_HOLD_S = 7;
-/** nobody holds the start for longer, whatever they say */
+/** nobody holds the start for longer; a second away from it gives back a quarter */
 const BUSY_MAX_S = 240;
+const BUSY_BACK = 0.25;
 
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -33,8 +34,6 @@ export interface RemoteConvoy {
   init: boolean;
   hold: number;
   slot: number;
-  /** seconds at the start */
-  busy: number;
 }
 
 export const MAX_REMOTE_CONVOYS = 2;
@@ -42,6 +41,7 @@ export const MAX_REMOTE_CONVOYS = 2;
 export class TourRemotes {
   readonly convoys = new Map<number, RemoteConvoy>();
   readonly watchers = new Map<number, { age: number; sled: boolean }>();
+  private readonly atStartFor = new Map<number, number>();
   private endS = 1e9;
 
   receive(id: number, op: string, data: unknown[]): void {
@@ -74,7 +74,7 @@ export class TourRemotes {
       while (used.has(slot)) slot++;
       if (slot >= MAX_REMOTE_CONVOYS) return;
       const mk = (): ConvoySled => ({ s: 0, v: 0, x: 0, z: 0, yaw: 0, steer: 0 });
-      c = { id, phase: ph, age: 0, net: [0, 1, 2].map(() => ({ s: 0, v: 0 })), sleds: [mk(), mk(), mk()], init: false, hold: 0, slot, busy: 0 };
+      c = { id, phase: ph, age: 0, net: [0, 1, 2].map(() => ({ s: 0, v: 0 })), sleds: [mk(), mk(), mk()], init: false, hold: 0, slot };
       this.convoys.set(id, c);
     }
     c.phase = ph;
@@ -97,9 +97,15 @@ export class TourRemotes {
       w.age += dt;
       if (w.age > STALE_S + 1 || !present(id)) this.watchers.delete(id);
     }
+    for (const [id, s] of this.atStartFor) {
+      const c = this.convoys.get(id);
+      if (c && this.atStart(c)) continue;
+      if (s > dt * BUSY_BACK) this.atStartFor.set(id, s - dt * BUSY_BACK);
+      else this.atStartFor.delete(id);
+    }
     for (const [id, c] of this.convoys) {
+      if (this.atStart(c)) this.atStartFor.set(id, (this.atStartFor.get(id) ?? 0) + dt);
       c.age += dt;
-      c.busy = this.atStart(c) ? c.busy + dt : 0;
       if (c.hold > 0) {
         c.hold -= dt;
         if (c.hold <= 0) {
@@ -140,7 +146,7 @@ export class TourRemotes {
   startBusy(): boolean {
     for (const c of this.convoys.values()) {
       if (c.hold > 0) continue;
-      if (c.busy < BUSY_MAX_S && this.atStart(c)) return true;
+      if ((this.atStartFor.get(c.id) ?? 0) < BUSY_MAX_S && this.atStart(c)) return true;
     }
     return false;
   }

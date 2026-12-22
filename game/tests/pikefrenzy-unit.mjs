@@ -96,6 +96,16 @@ ok(!c.decided(3) && c.won(4), "another room's winner is forgotten, my own win is
 
 let clock = 1000;
 performance.now = () => clock * 1000;
+const POND = (x) => ({
+  name: `p${x}`,
+  level: 0,
+  outline: [
+    [x - 100, -100],
+    [x + 100, -100],
+    [x + 100, 100],
+    [x - 100, 100],
+  ],
+});
 const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
   const sent = [];
   const paid = [];
@@ -105,7 +115,7 @@ const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
   let frame;
   const pf = R.feature.mount({
     get: (k) => handles[k],
-    world: { heightAt: () => 0 },
+    world: { heightAt: () => 0, features: { lakes: [POND(0), POND(2000)] } },
     push: (q) => paid.push(q),
     toast: noop,
     onFrame: (_stage, fn) => (frame = fn),
@@ -293,7 +303,13 @@ let W = watcher();
 W.says(DAY);
 W.says(DAY, 1);
 W.says(DAY, 1, 1);
-ok(!W.taken(), "nobody far from the lake all along can end the frenzy");
+ok(!W.taken(), "nobody who was on no lake all along can end the frenzy");
+W = watcher({ at: 2050 });
+W.says(DAY);
+ok(W.taken(), "a giant landed on another lake counts");
+W = watcher({ at: 2105 });
+W.says(DAY);
+ok(W.taken(), "also when its winner is seen just off the ice");
 W = watcher({ at: 50 });
 W.says(DAY);
 ok(W.taken(), "a claim from the camp counts");

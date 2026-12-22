@@ -96,7 +96,8 @@ export interface FootKnockOptions {
   ride?: { riding: boolean; gaitState(): { gait: string; v: number } } | null;
 }
 
-const KNOCKER_M = 100;
+/** a rifle reaches 200 m */
+const KNOCKER_M = 300;
 
 export class FootKnock {
   readonly snowmen: Snowmen;

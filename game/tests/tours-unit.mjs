@@ -253,6 +253,11 @@ for (const [id, hour, sled] of [
   };
   ok(waits(60), "a friend's convoy at the start keeps mine waiting");
   ok(!waits(240), "but not for ever");
+  r.receive(5, "leave", [10]);
+  ok(!waits(1), "nor by leaving and coming back");
+  r.receive(5, "leave", [10]);
+  for (let i = 0; i < 400; i++) r.update(1, path, 500, 1000, () => true);
+  ok(waits(5), "their next tour much later counts again");
 }
 
 if (bad) process.exit(1);

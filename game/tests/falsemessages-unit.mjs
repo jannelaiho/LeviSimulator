@@ -15,9 +15,10 @@ export { CongaGlue } from "./src/player/conga.ts";
 export { FootKnock } from "./src/props/footKnock.ts";
 export { SnowballGlue } from "./src/snowball/index.ts";
 export { modT } from "./src/snowball/proto.ts";
+export { Sitters } from "./src/npc/sitters.ts";
 export { initNpcSitSync } from "./src/player/npcSitSync.ts";
 export { HeardLimit } from "./src/net/heard.ts";
-export { ACTS } from "./src/social/index.ts";
+export { ACTS, actOf } from "./src/social/index.ts";
 export { propsRegistry } from "./src/world/props.ts";
 export { propPhysicsRegistry } from "./src/world/propPhysics.ts";`,
 });
@@ -61,7 +62,7 @@ const bare = (Glue, fields) => Object.assign(Object.create(Glue.prototype), fiel
   M.propPhysicsRegistry.current = { knock: (k) => knocked.push(k.id), collapse: (id) => knocked.push(id) };
   M.propsRegistry.current = { knockables: () => [{ id: 0, x: 0, z: 0 }] };
   const map = new Map([
-    [2, at(20)],
+    [2, at(190)],
     [3, at(3000)],
   ]);
   const knock = bare(M.FootKnock, { o: { net: { remotes: { map } } }, stats: { remote: 0 } });
@@ -93,7 +94,32 @@ const bare = (Glue, fields) => Object.assign(Object.create(Glue.prototype), fiel
   assert.equal(thrown(2, now + 60_000) + thrown(2, now - 60_000), 0, "no snowball from another minute");
   for (let i = 0; i < 40; i++) thrown(2, now - i);
   assert.equal(list.length, 12, "nor a sky full of them from one player");
+  assert.equal(thrown(3, now + 500), 1, "a clock half a second ahead is no lie");
+  for (const b of list) b.done = true;
+  assert.equal(thrown(2, now), 1, "balls that have landed do not count");
   assert.equal(thrown(3, now - 2000), 1, "somebody else's is seen, also when it comes late");
+}
+
+{
+  const visit = { seat: "a", slot: 0, k: 7 };
+  const seats = bare(M.Sitters, {
+    list: [{ x: 0, z: 0, st: { visit, phase: 3 } }],
+    sched: { received: 0 },
+    cancelled: new Map(),
+    vst: new Map(),
+    nowW: 0,
+    lastC: null,
+  });
+  const [hash, slot, k] = seats.cid(visit).split("|").map(Number);
+  seats.onRemote([k, 0, hash, slot], () => true);
+  assert.equal(seats.cancelled.size, 0, "a villager stays on the bench when somebody far away says otherwise");
+  seats.onRemote([k, 0, hash, slot], () => false);
+  assert.equal(seats.cancelled.size, 1, "and leaves when somebody near does");
+}
+
+{
+  assert.equal(M.actOf("constructor"), undefined, "an invitation to what every object has is no activity");
+  assert.equal(M.actOf("darts"), M.ACTS.darts);
 }
 
 {

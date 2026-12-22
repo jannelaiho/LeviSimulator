@@ -33,7 +33,7 @@ export const ACTS: Record<string, { icon: string; name: string; follow?: boolean
   event: { icon: "⭐", name: "the happening" },
   dance: { icon: "🪩", name: "dancing" },
 };
-const actOf = (act: string) => (Object.hasOwn(ACTS, act) ? ACTS[act] : undefined);
+export const actOf = (act: string) => (Object.hasOwn(ACTS, act) ? ACTS[act] : undefined);
 
 export interface Doing {
   id: number;

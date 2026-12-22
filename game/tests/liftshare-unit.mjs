@@ -436,7 +436,15 @@ reset();
     run(1);
     if (me.state.liftStall) still++;
   }
-  ok(still > 10 && still < 60, `a player who keeps stopping a lift stops it once (${still} s)`);
+  ok(still > 10 && still < 100, `a player who keeps stopping a lift stops it twice in ten minutes (${still} s)`);
+  const stops = () => {
+    nuisance.net.sendQuest("open", "liftstop", ["north", 450]);
+    run(1);
+    return !!me.state.liftStall;
+  };
+  ok(!stops(), "a third stop within ten minutes is ignored");
+  run(700);
+  ok(stops(), "later the lift may stop again");
   me.net.onWelcome("one", false);
   me.net.onWelcome("two", false);
   nuisance.net.sendQuest("open", "liftstop", ["north", 450]);

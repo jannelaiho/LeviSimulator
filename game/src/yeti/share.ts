@@ -97,6 +97,9 @@ export class YetiShare {
   readonly stats = { sent: 0, recv: 0, passes: 0, claims: 0 };
   private heard = 0;
   private tookAt = Number.NEGATIVE_INFINITY;
+  private tickedAt = Number.NEGATIVE_INFINITY;
+  /** who handed the event on, until the heir speaks: one who never does leaves it with them */
+  private passer = 0;
   private beatAt = 0;
   private poseAt = Number.NEGATIVE_INFINITY;
   private sentState = "";
@@ -119,6 +122,7 @@ export class YetiShare {
 
   tick(now: number, mine: number, heir: { id: number; d: number } | null): void {
     const self = this.io.self();
+    this.tickedAt = now;
     if (this.doneEv) {
       if (now > this.doneUntil || this.io.alone() || this.io.send("done", [this.doneEv])) this.doneEv = 0;
     }
@@ -211,6 +215,7 @@ export class YetiShare {
         this.host.setMirror(false);
         this.resend();
       } else {
+        this.passer = from;
         this.owner = v[1];
         this.heard = now;
       }
@@ -235,6 +240,7 @@ export class YetiShare {
       this.role = "mirror";
       this.ev = ev;
       this.owner = from;
+      this.passer = 0;
       this.heard = now;
       this.host.setMirror(true);
       this.host.adopt(open.lair, true);
@@ -252,15 +258,16 @@ export class YetiShare {
     }
     if (this.role === "mirror" && from > this.owner && !this.decides(from, now)) return;
     this.owner = from;
+    this.passer = 0;
     this.heard = now;
     if (open) this.host.adopt(open.lair, false);
     if (prog) this.host.show(prog.pose);
   }
 
-  /** The owner, their heir, or anybody once the owner is gone: only they hand the event on or end it. */
+  /** The owner, their heir, or anybody once the owner is gone or their tab sleeps: only they hand the event on or end it. */
   private decides(from: number, now: number): boolean {
-    if (this.role === "owner") return from === this.handTo || now - this.tookAt < RIVAL_S;
-    return from === this.owner || !this.io.present(this.owner) || now - this.heard > SILENT_S;
+    if (this.role === "owner") return from === this.handTo || now - this.tookAt < RIVAL_S || now - this.tickedAt > SILENT_S;
+    return from === this.owner || from === this.passer || !this.io.present(this.owner) || now - this.heard > SILENT_S;
   }
 
   private claim(now: number): void {

@@ -11,7 +11,8 @@ import { WORLD_EPOCH_MIN, worldMinutes } from "../net/worldClock";
 import { TIME_SCALE } from "../sim/state";
 
 const QID = "npcsit";
-const DISTURB_M = 150;
+/** a rifle reaches 200 m */
+const DISTURB_M = 300;
 
 export function initNpcSitSync(o: { npcs: NpcSystem; net: Net; getState: () => SimState }): void {
   const sit = o.npcs.sitters;

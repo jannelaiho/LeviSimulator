@@ -33,6 +33,21 @@ export function dayOf(ms: number): number {
   return Math.round(Date.UTC(h.y, h.m - 1, h.d) / DAY_MS);
 }
 
+// performance.now() stands still while a device sleeps, so the server's date is kept against the wall clock
+export class ServerWall {
+  private ahead: number | null = null;
+
+  heard(serverMs: number, wall: number): void {
+    const ahead = serverMs - wall;
+    // a late message only looks behind; a device clock that was set forward is followed slowly
+    this.ahead = this.ahead === null || ahead > this.ahead ? ahead : this.ahead + (ahead - this.ahead) * 0.01;
+  }
+
+  at(wall: number): number {
+    return wall + (this.ahead ?? 0);
+  }
+}
+
 export function msToReset(ms: number): number {
   return Math.max(1000, DAY_MS - helsinki(ms).ofDay);
 }

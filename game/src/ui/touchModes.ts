@@ -581,7 +581,7 @@ export class TouchModes {
   private setTags(list: TouchTag[]): void {
     this.tagList = list;
     this.tagsEl.innerHTML = "";
-    this.tagSpots = list.map(() => ({ x: 0, y: 0, w: 0 }));
+    this.tagSpots = list.map(() => ({ x: 0, y: 0, from: 0, w: 0 }));
     this.tagEls = list.map((t) => {
       const d = div(`tc-tag${t.top ? " top" : ""}`, this.tagsEl);
       const sp = document.createElement("span");
@@ -658,15 +658,15 @@ export class TouchModes {
         continue;
       }
       spot.x = Math.round(sx);
-      spot.y = Math.round(Math.max(60, sy));
+      spot.y = spot.from = Math.round(Math.max(60, sy));
       this.placed[n] = spot;
       this.placedEls[n++] = el;
     }
     spreadTags(this.placed, n, this.plates);
     for (let i = 0; i < n; i++) {
-      const { x, y } = this.placed[i];
-      const hide = underThumb(x, y, W, H);
-      this.placedEls[i].style.visibility = hide ? "hidden" : "";
+      const { x, y: moved, from } = this.placed[i];
+      const y = underThumb(x, moved, W, H) ? from : moved;
+      this.placedEls[i].style.visibility = "";
       this.placedEls[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
     }
   }

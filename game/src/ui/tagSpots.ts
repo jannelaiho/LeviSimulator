@@ -3,6 +3,8 @@ export const TAG_H = 30;
 export interface TagSpot {
   x: number;
   y: number;
+  /** where the label belongs, before it was moved */
+  from: number;
   w: number;
 }
 

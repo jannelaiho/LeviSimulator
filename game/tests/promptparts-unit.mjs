@@ -33,14 +33,17 @@ for (const [html, label, hold] of [
 }
 
 const keys = new Set(["e", "q", "c"]);
-for (const [html, want] of [
+const stuck = "<b>E</b>: Abandon the vehicle · <b>Q</b>: Horn · <b>Hold Q</b>: max wipers · Stuck! <b>S</b> reverse";
+for (const [html, want, action = html] of [
   ["<b>E</b>: Talk · <b>Hold E</b>: invite · give · ask the way", true],
   ["<b>E</b>: Talk · <b>Q</b>: Sip", true],
-  ["<b>E</b>: Talk · the beer is cold", false],
+  ["<b>E</b>: Talk · the beer is cold", false, "<b>E</b>: Talk"],
   ["<b>Hold E</b>: invite · give · <b>R</b>: Reload", false],
-  ["Wait for the lift", false],
+  ["Wait for the lift", false, ""],
+  [stuck, false, "<b>E</b>: Abandon the vehicle"],
+  ["<b>E</b>: Talk · <b>Hold E</b>: invite · Stuck!", false, "<b>E</b>: Talk · <b>Hold E</b>: invite"],
 ])
-  check(onButtons(html, keys) === want, `"${html}" ${want ? "is all on the buttons" : "needs the line"}`);
+  check(onButtons(html, keys, action) === want, `"${html}" ${want ? "is all on the buttons" : "needs the line"}`);
 
 const none = { right: 0, bottom: 0 };
 const apart = (tags) => tags.every((a, i) => tags.slice(i + 1).every((b) => Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= TAG_H));

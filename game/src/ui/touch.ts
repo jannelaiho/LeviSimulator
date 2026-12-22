@@ -512,7 +512,7 @@ export class TouchControls {
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
-      const dup = !!pr && onButtons((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys);
+      const dup = !!pr && onButtons((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys, c.e);
       document.documentElement.classList.toggle("tc-dup", dup);
       const jl = c.shotski
         ? "Drink"

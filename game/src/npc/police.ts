@@ -31,6 +31,7 @@ export interface PoliceOrders {
   stop?: { stage: "walk" | "talk" | "back"; t: number; walk: number; cx: number; cz: number; cyaw: number; impound: boolean; drunk: boolean } | null;
   dvan?: { x: number; z: number; yaw: number; speed: number; phase: string } | null;
   stopped?: boolean;
+  doorR?: number;
   seeing?: boolean;
   seeR?: number;
   gen?: number;
@@ -107,9 +108,8 @@ const GRAB_R = 1.2;
 const TOUCH_T = 0.9;
 const GRAB_HOLD = 1.6;
 const FREE_R = 2.6;
-const CAR_GRAB_R = 2.4;
-const CAR_FREE_R = 3.6;
-const CAR_DOOR = 1.7;
+const DOOR_GRAB = 0.7;
+const DOOR_FREE = 1.9;
 const UNREACH_T = 12;
 
 const SHOUTS = [
@@ -660,10 +660,11 @@ export class PoliceForce {
     if (o.handoff) {
       let onJob = 0;
       for (const v of this.vans) if (v.state !== "leave") onJob++;
-      if (pursue && onJob < MAX_VANS + 1 && this.spawnVan(c, o.handoff.x, o.handoff.z, o.handoff.yaw) && this.stopVan && !this.stopCop) {
+      if (pursue && onJob < MAX_VANS + 1 && this.spawnVan(c, o.handoff.x, o.handoff.z, o.handoff.yaw) && this.stopVan) {
         const van = this.vans[this.vans.length - 1];
         van.v = Object.assign(this.stopVan.v, van.v);
-        this.stopVan = null;
+        this.stopVan = van;
+        if (this.stopCop) this.stopCop.van = van;
       }
       o.handoff = null;
     }
@@ -967,7 +968,7 @@ export class PoliceForce {
     const o = this.orders;
     const dt = c.dt;
     if (of.grabT !== undefined) {
-      if (mode !== "chase" || o.talk || !canGrab || dp > (c.pmode === "drive" ? CAR_FREE_R : FREE_R) || of.slipT > 0) {
+      if (mode !== "chase" || o.talk || !canGrab || dp > (c.pmode === "drive" ? (o.doorR ?? 0) + DOOR_FREE : FREE_R) || of.slipT > 0) {
         of.grabT = undefined;
         of.touchT = 0;
         if (mode === "chase") c.say(this.rng.pick(SLIPPED), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
@@ -975,7 +976,10 @@ export class PoliceForce {
         of.grabT += dt;
         const reach = RUN * 1.3 * dt;
         if (c.pmode === "drive") {
-          this.aimAtDoor(c, of);
+          if (!this.aimAtDoor(c, of)) {
+            of.tx = of.x;
+            of.tz = of.z;
+          }
           const tx = of.tx - of.x,
             tz = of.tz - of.z;
           const k = Math.min(1, reach / (dist2(tx, tz) || 1e-3));
@@ -1009,12 +1013,21 @@ export class PoliceForce {
     return false;
   }
 
-  private aimAtDoor(c: Ctx, of: Officer): void {
+  private aimAtDoor(c: Ctx, of: Officer): boolean {
     const rx = Math.cos(c.pyaw),
       rz = -Math.sin(c.pyaw);
-    const side = (of.x - c.px) * rx + (of.z - c.pz) * rz < 0 ? -CAR_DOOR : CAR_DOOR;
-    of.tx = c.px + rx * side;
-    of.tz = c.pz + rz * side;
+    let side = this.orders.doorR ?? 0;
+    if ((of.x - c.px) * rx + (of.z - c.pz) * rz < 0) side = -side;
+    for (let i = 0; i < 2; i++, side = -side) {
+      const x = c.px + rx * side,
+        z = c.pz + rz * side;
+      this.probe.set(x, 0, z);
+      if (this.world.collide(this.probe, of.r)) continue;
+      of.tx = x;
+      of.tz = z;
+      return true;
+    }
+    return false;
   }
 
   private moveOfficer(c: Ctx, of: Officer, mode: OfficerMode, speed: number, dx: number, dz: number, dp: number): void {
@@ -1129,7 +1142,7 @@ export class PoliceForce {
       }
       return speed;
     }
-    if (canGrab && dp < (c.pmode === "drive" ? CAR_GRAB_R : GRAB_R)) of.touchT += dt;
+    if (canGrab && dp < (c.pmode === "drive" ? (o.doorR ?? 0) + DOOR_GRAB : GRAB_R)) of.touchT += dt;
     else of.touchT = Math.max(0, of.touchT - dt * 0.5);
     if (
       canGrab &&
@@ -1316,7 +1329,7 @@ export class PoliceForce {
   }
 
   private standInVan(x: number, z: number, yaw: number): Van {
-    if (!this.stopVan) {
+    if (!this.stopVan || this.vans.includes(this.stopVan)) {
       const v = { x, y: this.world.heightAt(x, z), z, yaw, v: 0 } as VanV;
       this.stopVan = { v, state: "parked", t: 0, stuckT: 0, lastD: 0, officers: [], sirenT: 0, path: [], wp: 0, routeT: 0, gx: x, gz: z };
     }

@@ -14,6 +14,7 @@ import type { Pose } from "../npc/rig";
 import { CUFF_EMOTE, cuffPose, emoteToBits } from "./emotes";
 
 const STOPPED_MS = 1.5;
+const BESIDE = 0.8;
 
 function vehicleIn(s: SimState): { kind: VehicleKind; speed: number } | null {
   const d = s.drive;
@@ -122,6 +123,7 @@ export class PoliceGlue {
     o.driving = (p.mode === "drive" && !!dpo) || (!!dpo && (dpo.phase === "stop" || (dpo.phase === "chase" && Math.hypot(dpo.x - p.x, dpo.z - p.z) < 35)));
     const car = dpo ? null : vehicleIn(s);
     o.stopped = !!car && Math.abs(car.speed) < STOPPED_MS;
+    o.doorR = car ? VEHICLE_SPECS[car.kind].wid / 2 + BESIDE : 0;
     o.seeing = policeSee(s);
     o.seeR = q?.seeR;
     const it = q ? intelOf(q) : null;

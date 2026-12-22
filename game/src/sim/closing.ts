@@ -24,7 +24,6 @@ const midway = (s: SimState): boolean =>
     s.shotski?.run ||
     s.party?.contest ||
     s.brawl?.eject ||
-    s.brawl?.putka ||
     (s.brawl?.downT ?? 0) > 0
   );
 

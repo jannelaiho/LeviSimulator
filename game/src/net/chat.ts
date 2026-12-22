@@ -12,7 +12,7 @@ const CSS = `
 .net-chat .ln b{font-weight:700;color:var(--sign)}
 .net-chat .ln.sys{color:var(--muted);font-style:italic}
 .net-chat .ln.err{color:var(--bad)}
-.net-chat .ln .ts{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:6px;font-size:12px;font-style:normal}
+.net-chat .ln .ts{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:2px;font-size:12px;font-style:normal}
 .net-chat-in{position:absolute;left:16px;bottom:96px;width:min(440px,46vw);display:none;pointer-events:auto}
 .net-chat-in.show{display:flex}
 .net-chat-in input{flex:1;font:inherit;font-size:14px;padding:8px 11px;border-radius:0;border:2px solid var(--sign);background:var(--plate-solid);color:var(--paper);outline:none}
@@ -144,7 +144,7 @@ export class ChatUi {
       ts.className = "ts";
       const d = new Date(t);
       ts.textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-      ln.append(ts);
+      ln.append(ts, " ");
     }
     if (nick) {
       const b = document.createElement("b");

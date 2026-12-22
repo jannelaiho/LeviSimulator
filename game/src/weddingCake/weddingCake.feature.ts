@@ -13,6 +13,12 @@ import { onFoot } from "../player/onFoot";
 import { addMesh } from "../render/addMesh";
 import { artMaterial } from "../art/hooks";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    cake: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     weddingCake: { stage: Stage | null; cake: number };

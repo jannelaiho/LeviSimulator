@@ -16,6 +16,12 @@ import { RescueJob, type JobDeps, type Patrol } from "./job";
 import { RESCUE_QID } from "./proto";
 import { artMaterial } from "../art/hooks";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    skier: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     rescue: Rescue;

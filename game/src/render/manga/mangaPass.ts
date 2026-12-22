@@ -8,7 +8,7 @@ uniform sampler2D tColor, tDepth;
 uniform vec4 uProj;
 uniform vec2 uRes, uSlide, uLight;
 uniform mat4 uCam;
-uniform vec3 uCamPos, uPaper, uInk;
+uniform vec3 uCamPos;
 uniform float uNight, uOutdoor, uTime, uS;
 varying vec2 vUv;
 vec2 gUv;
@@ -84,6 +84,15 @@ vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
   return vec2( max( max( body * step( haze, 0.9 ), pen ), shade * step( haze, 0.4 ) ), snow );
 }
 
+// is the thing behind this edge black too? only then does the edge need a pale line to show
+float darkAt( vec2 uv ) {
+  if ( texture2D( tDepth, texel( uv ) ).r >= 0.999999 ) return uNight;
+  vec4 g = texture2D( tColor, uv );
+  float lum = dot( sqrt( clamp( g.rgb, 0.0, 1.0 ) ), vec3( 0.32, 0.53, 0.15 ) );
+  float need = mix( 1.1, 0.27, smoothstep( 0.14, 0.6, lum ) );
+  return g.a < 0.35 ? 0.0 : step( ( g.a - 0.4 ) / 0.6, need );
+}
+
 // contour weight follows the light: nothing on the lit side, a loaded brush on the far side
 vec3 contour( float w0, float dist ) {
   float near = 1.0 - smoothstep( 3.0, 60.0, dist );
@@ -101,7 +110,7 @@ vec3 contour( float w0, float dist ) {
       float gap = smoothstep( 0.03, 0.09, bend ) * step( a, b );
       float side = dot( dir, -uLight );
       heavy += gap * smoothstep( -0.1, 0.7, side );
-      if ( k == 1 ) { thin += gap; lit += gap * smoothstep( 0.1, 0.6, -side ); }
+      if ( k == 1 ) { thin += gap; if ( gap > 0.0 && side < -0.1 ) lit += gap * smoothstep( 0.1, 0.6, -side ) * darkAt( gUv + o * 2.0 ); }
     }
   }
   float fade = 1.0 - 0.8 * smoothstep( 70.0, 380.0, dist );
@@ -143,7 +152,29 @@ void main() {
     ink = mix( ink, 1.0, max( l.x, hair * ( 1.0 - s.x ) ) );
     ink = mix( ink, 1.0 - s.x, max( cut * s.x, cut * ( 1.0 - s.x ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
   }
-  gl_FragColor = vec4( mix( uPaper, uInk, ink ), 1.0 );
+  gl_FragColor = vec4( ink, 0.0, 0.0, 1.0 );
+}`;
+
+// Prints the plate: finds the direction of each ink edge and blends along it, so edges do not crawl in steps.
+const PRINT = `
+uniform sampler2D tInk;
+uniform vec2 uRes;
+uniform vec3 uPaper, uInk;
+varying vec2 vUv;
+void main() {
+  vec2 t = 1.0 / uRes;
+  float m = texture2D( tInk, vUv ).r;
+  float a = texture2D( tInk, vUv + vec2( -t.x, t.y ) ).r, b = texture2D( tInk, vUv + t ).r;
+  float c = texture2D( tInk, vUv - t ).r, d = texture2D( tInk, vUv + vec2( t.x, -t.y ) ).r;
+  float lo = min( m, min( min( a, b ), min( c, d ) ) ), hi = max( m, max( max( a, b ), max( c, d ) ) );
+  if ( hi - lo > 0.06 ) {
+    vec2 dir = vec2( ( c + d ) - ( a + b ), ( a + c ) - ( b + d ) );
+    dir = clamp( dir / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( a + b + c + d ) * 0.03125, 0.0078 ) ), -6.0, 6.0 ) * t;
+    float n = 0.5 * ( texture2D( tInk, vUv - dir / 6.0 ).r + texture2D( tInk, vUv + dir / 6.0 ).r );
+    float w = 0.5 * n + 0.25 * ( texture2D( tInk, vUv - dir * 0.5 ).r + texture2D( tInk, vUv + dir * 0.5 ).r );
+    m = w < lo || w > hi ? n : w;
+  }
+  gl_FragColor = vec4( mix( uPaper, uInk, m ), 1.0 );
 }`;
 
 const _d = new THREE.Vector3();
@@ -151,7 +182,10 @@ const _d = new THREE.Vector3();
 export class MangaPass {
   readonly rt: THREE.WebGLRenderTarget;
   readonly mat: THREE.ShaderMaterial;
+  private plate = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RedFormat, depthBuffer: false });
+  private print: THREE.ShaderMaterial;
   private quad: FullScreenQuad;
+  private printQuad: FullScreenQuad;
 
   constructor(samples: number) {
     const depth = new THREE.DepthTexture(1, 1);
@@ -171,19 +205,31 @@ export class MangaPass {
         uCam: { value: new THREE.Matrix4() },
         uCamPos: { value: new THREE.Vector3() },
         uLight: { value: new THREE.Vector2(-0.7, 0.7) },
-        uPaper: { value: stockAt(0, false).paper },
-        uInk: { value: stockAt(0, false).ink },
         uNight: { value: 0 },
         uOutdoor: { value: 1 },
         uTime: { value: 0 },
         uS: { value: 1 },
       },
     });
+    this.print = new THREE.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: this.mat.vertexShader,
+      fragmentShader: PRINT,
+      uniforms: {
+        tInk: { value: this.plate.texture },
+        uRes: this.mat.uniforms.uRes,
+        uPaper: { value: stockAt(0, false).paper },
+        uInk: { value: stockAt(0, false).ink },
+      },
+    });
     this.quad = new FullScreenQuad(this.mat);
+    this.printQuad = new FullScreenQuad(this.print);
   }
 
   setSize(w: number, h: number): void {
     this.rt.setSize(w, h);
+    this.plate.setSize(w, h);
     (this.mat.uniforms.uRes.value as THREE.Vector2).set(w, h);
     this.mat.uniforms.uS.value = Math.max(0.6, h / 900);
   }
@@ -203,12 +249,14 @@ export class MangaPass {
     const focal = res.y * 0.5 * P[5];
     (u.uSlide.value as THREE.Vector2).set(Math.atan2(_d.x, -_d.z) * focal, Math.asin(_d.y) * focal);
     const stock = stockAt(night, outdoor);
-    u.uPaper.value = stock.paper;
-    u.uInk.value = stock.ink;
+    this.print.uniforms.uPaper.value = stock.paper;
+    this.print.uniforms.uInk.value = stock.ink;
     u.uNight.value = outdoor && night > 0.5 ? 1 : 0;
     u.uOutdoor.value = outdoor ? 1 : 0;
     u.uTime.value = time;
-    renderer.setRenderTarget(null);
+    renderer.setRenderTarget(this.plate);
     this.quad.render(renderer);
+    renderer.setRenderTarget(null);
+    this.printQuad.render(renderer);
   }
 }

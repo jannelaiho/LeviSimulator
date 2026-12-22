@@ -7,6 +7,8 @@ import { SPAN_M } from "./barrow";
 const HAND_Y = 0.74;
 const REST_Y = 0.3;
 const POLE_GAP = 0.29;
+/** lamplight going through sponge and cream, or the sides are black at night */
+const CRUMB_GLOW = "#2c2114";
 const LONG = { len: 1.3, wid: 0.5, text: "HYVÄÄ ELÄKETTÄ RAIMO" };
 const PIECE = { len: 0.36, wid: 0.34, text: "RAIMO" };
 
@@ -22,10 +24,10 @@ function tinted(g: THREE.BufferGeometry, hex: string, x: number, y: number, z: n
   return flat;
 }
 
-function painted(parts: THREE.BufferGeometry[]): THREE.Mesh {
+function painted(parts: THREE.BufferGeometry[], glow = "#000000"): THREE.Mesh {
   const geo = mergeGeometries(parts);
   for (const p of parts) p.dispose();
-  const m = new THREE.Mesh(geo, artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true })));
+  const m = new THREE.Mesh(geo, artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true, emissive: glow })));
   m.castShadow = true;
   return m;
 }
@@ -59,23 +61,26 @@ function lettering(text: string, len: number, wid: number): THREE.Mesh {
 function buildCake({ len, wid, text }: typeof LONG): THREE.Group {
   const parts = [
     tinted(new THREE.BoxGeometry(wid + 0.1, 0.02, len + 0.1), "#b98d5a", 0, 0.01, 0),
-    tinted(new THREE.BoxGeometry(wid, 0.055, len), "#d9a863", 0, 0.048, 0),
+    tinted(new THREE.BoxGeometry(wid, 0.055, len), "#edd3a0", 0, 0.048, 0),
     tinted(new THREE.BoxGeometry(wid + 0.012, 0.02, len + 0.012), "#f7eeda", 0, 0.085, 0),
-    tinted(new THREE.BoxGeometry(wid, 0.055, len), "#d9a863", 0, 0.122, 0),
+    tinted(new THREE.BoxGeometry(wid, 0.055, len), "#edd3a0", 0, 0.122, 0),
     tinted(new THREE.BoxGeometry(wid + 0.025, 0.045, len + 0.025), "#f7eeda", 0, 0.172, 0),
   ];
   const berry = (x: number, z: number, i: number) => {
-    const r = 0.02 + hash01(i, 3, 0x7764) * 0.008;
-    parts.push(tinted(new THREE.IcosahedronGeometry(r, 0), ["#f39a1f", "#e9801a", "#f7b23c"][i % 3], x, 0.205, z));
+    const r = 0.021 + hash01(i, 3, 0x7764) * 0.01;
+    const off = (k: number) => (hash01(i, k, 0x7764) - 0.5) * 0.026;
+    parts.push(
+      tinted(new THREE.SphereGeometry(r, 6, 4), ["#f08a1c", "#e2701a", "#f5a030"][Math.floor(hash01(i, 6, 0x7764) * 3)], x + off(4), 0.205, z + off(5)),
+    );
   };
-  const step = 0.052;
+  const step = 0.044;
   let i = 0;
   for (let z = -len / 2 + 0.03; z <= len / 2 - 0.03; z += step) for (const s of [-1, 1]) berry(s * (wid / 2 - 0.03), z, i++);
   for (let x = -wid / 2 + 0.03 + step; x < wid / 2 - 0.05; x += step) for (const s of [-1, 1]) berry(x, s * (len / 2 - 0.03), i++);
   const g = new THREE.Group();
   const top = lettering(text, len - 0.14, wid - 0.13);
   top.position.y = 0.197;
-  g.add(painted(parts), top);
+  g.add(painted(parts, CRUMB_GLOW), top);
   return g;
 }
 
@@ -151,7 +156,7 @@ export class PieceView {
   }
 
   set(x: number, y: number, z: number, yaw: number, cond: number): void {
-    this.root.position.set(x - Math.sin(yaw) * 0.46, y + 1.02, z - Math.cos(yaw) * 0.46);
+    this.root.position.set(x - Math.sin(yaw) * 0.46, y + 1.19, z - Math.cos(yaw) * 0.46);
     this.root.rotation.y = yaw + Math.PI / 2;
     sag(this.cake, cond);
   }

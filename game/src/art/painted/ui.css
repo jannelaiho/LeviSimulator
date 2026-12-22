@@ -1,0 +1,583 @@
+/*
+ * Menus and HUD by the picture's own rule. A plate only lies there, so it is brushwork without a line: a stroke in the blue
+ * of the long shadows on the snow. What you press or hold has a drawn line, one flat colour in the light and one in the
+ * shade. Birch wood marks the main action and whatever is chosen; the mitten red is only for danger.
+ */
+:root[data-art="painted"] {
+  --ink: #16232c;
+  --shadow: #34495a;
+  --shadow-light: #3b5163;
+  --shadow-dark: #26363f;
+  --snow: #f3f0e4;
+  --snow-shade: #dcdad0;
+  --face: #446073;
+  --face-dark: #2f4555;
+  --face-lit: #4f6d82;
+  --birch: #ecc077;
+  --birch-dark: #b98743;
+  --coat: #2c4a3a;
+  --coat-dark: #1c3127;
+  --mitten: #a33a2c;
+
+  --blue: var(--shadow);
+  --red: var(--mitten);
+  --spruce: var(--coat);
+  --plate: var(--shadow);
+  --plate-solid: var(--shadow);
+  --sheet: var(--shadow);
+  --paper: var(--snow);
+  --muted: #c3cfd2;
+  --rule: rgba(243, 240, 228, 0.24);
+  --frost: var(--shadow-light);
+  --sign: var(--birch);
+  --info: #a9d2e2;
+  --good: #abd8a0;
+  --bad: #ffab97;
+  --drunk: #dcc6ee;
+  --r: 4px;
+  --r-sm: 3px;
+  --f-display: "Gill Sans", "Gill Sans Nova", "Trebuchet MS", var(--f-body);
+  --outline: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink), 1px 1px 2px var(--ink);
+  --hand: 7px 4px 8px 5px / 5px 8px 4px 7px;
+  --line: 0 0 0 1.5px var(--ink);
+  --stroke: url("./stroke.svg") 14 40 14 16 fill / 12px 32px 12px 14px / 4px 7px 5px 5px stretch;
+  --strokes: url("./sheet.svg") 0 34 0 20 fill / 0 30px 0 18px / 0 10px 0 8px stretch round;
+  /* covers the hairline that a zoomed phone page leaves between the parts of a border image */
+  --under: linear-gradient(var(--shadow), var(--shadow)) 0 0 / calc(100% - 9px) 100% no-repeat border-box;
+  accent-color: var(--birch);
+
+  .panel,
+  .hud-tr,
+  .hud-hint,
+  .hud-lock,
+  .hud-prompt,
+  .hud-equip,
+  .toast,
+  .context-guide,
+  .drv-controls,
+  .nt-ban,
+  .nt-chip,
+  .so-line,
+  .race-plate,
+  .ghost-plate,
+  .gun-ammo,
+  .hunt-lic,
+  .sub-line,
+  .sub-cue,
+  .xc-hud,
+  .conga-cue,
+  .map2-hint,
+  .map2-scale,
+  .vc-hint,
+  .title .fine {
+    border-image: var(--stroke);
+    background: var(--under);
+    box-shadow: none;
+    text-shadow: none;
+  }
+  .card,
+  .gm,
+  .recap,
+  .today,
+  .snd-panel,
+  .fg-sheet,
+  .map2-card,
+  .map2-legend,
+  .gift-card {
+    border-image: var(--strokes);
+    background: var(--under);
+    box-shadow: none;
+  }
+  .hud-tl:has(.qt-t, .bar, .enc-line) {
+    border-image: var(--strokes);
+  }
+  .hud-tr:not(.idle) .hud-money {
+    color: var(--sign);
+  }
+
+  .title h1,
+  .title h1 span,
+  .card h2,
+  .hud-clock,
+  .hud-money,
+  .hud-speed,
+  .qt-t,
+  .loading .msg {
+    font-family: var(--f-display);
+    font-weight: 600;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .title h1 span {
+    color: inherit;
+  }
+
+  .hud-prompt b,
+  kbd,
+  .kc,
+  .so-line .k b,
+  .bg-hud .opt b {
+    border-radius: 4px 3px 5px 3px / 3px 5px 3px 4px;
+    background: var(--snow);
+    box-shadow:
+      inset 0 -2.5px 0 #b9bfba,
+      0 0 0 1.5px var(--ink);
+    color: var(--ink);
+    opacity: 1;
+  }
+  .enc-line,
+  .enc-line:focus-visible,
+  .enc-line:not(:disabled):hover {
+    background: var(--shadow-dark);
+  }
+  .enc-line:not(:disabled) {
+    border-radius: var(--hand);
+    background: var(--face);
+    box-shadow: var(--line);
+  }
+  .chat-bubble {
+    border: 0;
+    border-radius: var(--hand);
+    box-shadow: none;
+    background: var(--shadow);
+  }
+  .chat-bubble::after {
+    border: 0;
+    background: var(--shadow);
+  }
+
+  .btn,
+  .map-btn,
+  .map-zoom button,
+  .map2 .map2-ctl button,
+  .map2-keybtn,
+  .map-todo .q button,
+  .fg-sheet button,
+  .snd-btn {
+    border-radius: var(--hand);
+    background: var(--face);
+    box-shadow:
+      inset 0 -4px 0 var(--face-dark),
+      var(--line);
+    color: var(--snow);
+    opacity: 1;
+  }
+  .btn:hover,
+  .map-btn:hover,
+  .map-zoom button:hover,
+  .map2 .map2-ctl button:hover,
+  .map2-keybtn:hover,
+  .map-todo .q button:hover,
+  .fg-sheet button:hover {
+    background: var(--face-lit);
+    color: var(--snow);
+  }
+  .btn.primary,
+  .btn.primary:hover,
+  .vc-share,
+  .fg-sheet button:is(.go, .on),
+  .fg-sheet button:is(.go, .on):hover,
+  .gift-row button:not(.gift-later),
+  .map-todo .q button.on {
+    background: var(--birch);
+    box-shadow:
+      inset 0 -4px 0 var(--birch-dark),
+      var(--line);
+    color: var(--ink);
+  }
+  .btn.primary:hover {
+    background: #f0c883;
+  }
+  .btn:active,
+  .map-btn:active {
+    box-shadow:
+      inset 0 3px 0 var(--face-dark),
+      var(--line);
+  }
+  .btn.primary:active {
+    box-shadow:
+      inset 0 3px 0 var(--birch-dark),
+      var(--line);
+  }
+  :is(.btn, .map-btn, .map-zoom button, .map2-ctl button, .map2-keybtn, .map-todo .q button, .fg-sheet button, .snd-btn, .enc-line):focus-visible {
+    outline: 2px solid var(--snow);
+    outline-offset: 2px;
+  }
+  .fg-sheet button[disabled],
+  .map2-card button:disabled {
+    opacity: 0.5;
+  }
+  .vc-share {
+    border-radius: var(--hand);
+  }
+  .hold-skip b {
+    background: var(--ink);
+  }
+  .hold-skip b i {
+    background: var(--birch);
+  }
+  .drv-police,
+  .wanted.chase {
+    border-image: none;
+  }
+  .wanted.chase {
+    background: var(--shadow);
+  }
+  .help-rule {
+    background: var(--shadow-dark);
+  }
+  .help-rule span,
+  .pf-card.add small,
+  .pf-add .pf-link {
+    color: var(--snow-shade);
+  }
+
+  .overlay {
+    background: rgba(22, 35, 44, 0.5);
+  }
+  .overlay.title {
+    background: url("./title.svg") 0 0 / calc(max(56px, 6vw) + min(460px, 44vw) + 13vw) 100% no-repeat;
+  }
+  &.phone .overlay.title {
+    background-size: 78vw 100%;
+  }
+  .overlay.loading {
+    background: var(--shadow);
+  }
+  .loading .plane {
+    height: 8px;
+    border-radius: 0;
+    background: var(--shadow-dark);
+  }
+  .bar .track {
+    height: 5px;
+    border-radius: 1px;
+    background: var(--shadow-dark);
+  }
+  .fx-fade,
+  .drv-fade {
+    background: var(--ink);
+  }
+
+  .pf-card {
+    border-radius: var(--hand);
+    background: var(--shadow-light);
+    box-shadow: var(--line);
+  }
+  .pf-card.on {
+    box-shadow:
+      0 0 0 1.5px var(--ink),
+      0 0 0 4px var(--birch);
+  }
+  .pf-card img {
+    background: linear-gradient(172deg, #9db4c0 0 72%, var(--snow-shade) 72.3%);
+  }
+  .pf-stage .hint {
+    color: var(--ink);
+  }
+  .pf-menu {
+    border: 0;
+    border-radius: var(--hand);
+    background: var(--shadow-dark);
+    box-shadow: var(--line);
+  }
+  .pf-creator,
+  .pf-code {
+    background: rgba(22, 35, 44, 0.72);
+  }
+  .pf-stage {
+    background: linear-gradient(176deg, #7f9aa9 0 71%, var(--snow-shade) 71.3%);
+    color: var(--ink);
+  }
+  .net-title {
+    background: none;
+    box-shadow: none;
+  }
+
+  .rwheel .ring {
+    background-color: var(--shadow) !important;
+  }
+  .rwheel .hub {
+    background: var(--shadow-dark);
+  }
+  .rwheel :is(.slot, .mid) {
+    text-shadow: none;
+  }
+  .rwheel .slot.off {
+    opacity: 0.55;
+  }
+
+  .tc {
+    --plate: var(--face);
+    --plate-solid: var(--face);
+  }
+  .tc .b {
+    box-shadow:
+      inset 0 -4px 0 var(--face-dark),
+      var(--line);
+    opacity: 1;
+  }
+  .tc .b.dn {
+    box-shadow:
+      inset 0 4px 0 rgba(22, 35, 44, 0.35),
+      var(--line);
+  }
+  .tc .tc-x {
+    border-radius: var(--hand);
+  }
+  .tc .b :is(small, .h) {
+    opacity: 1;
+  }
+  .tc.arc:is([data-m="foot"], [data-m="ski"], [data-m="seated"], [data-m="lift"]) .b.tc-e:not(.danger) .tx {
+    box-shadow: var(--line);
+  }
+  .tc :is(.b.tc-e, .fire, .gas, .big):not(.dn, .danger) {
+    box-shadow:
+      inset 0 -4px 0 var(--birch-dark),
+      var(--line);
+  }
+  .tc .b.tc-e.danger {
+    box-shadow:
+      inset 0 0 0 4px var(--mitten),
+      var(--line);
+  }
+  .tc.arc :is(.tc-ph, .tc-items, .tc-menu):not(.dn) {
+    border-color: transparent;
+    background-color: var(--face);
+  }
+  .tc-stick {
+    background: rgba(52, 73, 90, 0.55);
+    box-shadow:
+      inset 0 0 0 1.5px var(--ink),
+      inset 0 0 0 3.5px var(--snow);
+  }
+
+  .minimap.mm2 {
+    border: 5px solid transparent;
+    border-image: url("./sheet.svg") 0 34 0 20 fill / 0 24px 0 16px / 1px 7px 1px 4px stretch round;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .map2-stage {
+    border-top-color: var(--shadow);
+  }
+
+  .ph {
+    --pr: 5px;
+    --pline: rgba(22, 35, 44, 0.24);
+    border: 0;
+    border-radius: 26px 22px 28px 23px / 23px 27px 22px 26px;
+    background: linear-gradient(100deg, var(--coat) 0 calc(100% - 9px), var(--coat-dark) 0);
+    box-shadow: 0 0 0 2px var(--ink);
+    color: var(--ink);
+  }
+  .ph-top {
+    color: var(--snow);
+  }
+  .ph-scr {
+    border-radius: 10px 8px 11px 8px;
+    background: var(--snow-shade);
+    box-shadow: 0 0 0 1.5px var(--ink);
+    --muted: #46565f;
+  }
+  .ph-head,
+  .ph-card:not(.hi),
+  .ph-in input,
+  .ph-log div:not(.sys),
+  .fg-post,
+  .dl,
+  .qa-c,
+  .ac-owed,
+  .cb-c,
+  .sc-seg button.on {
+    background-color: var(--snow);
+    color: var(--ink);
+  }
+  .ph-card.hi,
+  .gd-hero,
+  .cb-top,
+  .qa-top,
+  .ac-top,
+  .sc-you,
+  .dl-h,
+  .sc-row.me {
+    background: var(--shadow);
+    box-shadow: none;
+    color: var(--snow);
+  }
+  .ph-btn,
+  .qa-btn,
+  .cb-btn,
+  .ac-btn,
+  .qa-sec button,
+  .fg-menu button,
+  .fg-post .fg-cin button,
+  .pf-sheet .rw button:not(.off) {
+    border-radius: var(--hand);
+    box-shadow:
+      inset 0 -3px 0 var(--ink),
+      var(--line);
+  }
+  .ph-btn:not(.alt),
+  .qa-btn:not(.alt, .sure),
+  .cb-btn:not(.alt, .sure),
+  .ac-btn:not(.lite),
+  .qa-sec button,
+  .fg-menu button,
+  .fg-post .fg-cin button,
+  .pf-sheet .rw button:not(.off) {
+    background: var(--shadow);
+    color: var(--snow);
+  }
+  .ph-btn:not(.alt):is(:hover, :focus-visible),
+  .qa-btn:not(.alt, .sure):is(:hover, :focus-visible),
+  .cb-btn:not(.alt, .sure):is(:hover, :focus-visible),
+  .ac-btn:not(.lite):is(:hover, :focus-visible),
+  .qa-sec button:is(:hover, :focus-visible) {
+    background: var(--face);
+  }
+  :is(.ph-btn, .qa-btn, .cb-btn).alt:not(.sure),
+  .ac-btn.lite,
+  .sc-b.more {
+    background: var(--snow);
+    box-shadow:
+      inset 0 -3px 0 #c3c6bd,
+      var(--line);
+    color: var(--ink);
+  }
+  .ph-scr :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 1px;
+  }
+  .ph-log div.sys,
+  .gd-open.no,
+  .qa-sec .ph-sec,
+  .ac-a .tiers em:not(.on) {
+    opacity: 0.85;
+  }
+  .ph-foot,
+  .ph-sec,
+  .qa-h,
+  .ac-sec {
+    color: #3f505a;
+  }
+  .ac-a:not(.lock) .m,
+  .dl-c:not(.done) .m,
+  .sc-row.p1:not(.me) .r {
+    color: #6e4710;
+  }
+  .pi {
+    border-radius: 14px 11px 15px 10px / 11px 14px 10px 14px;
+    box-shadow:
+      inset -4px -4px 0 rgba(22, 35, 44, 0.28),
+      0 0 0 1.5px var(--ink);
+  }
+  .ph-app:is(:hover, :focus-visible) {
+    background: var(--snow);
+    box-shadow: none;
+  }
+
+  .context-guide[style*="0.68"],
+  .drv-controls {
+    opacity: 1 !important;
+  }
+  .context-guide,
+  .drv-controls {
+    border-width: 0;
+  }
+  .snd-panel :is(select, button),
+  :is(.recap, .today) button,
+  .vc-call button,
+  .pf-more,
+  .wc-list button {
+    border: 0;
+    border-radius: var(--hand);
+    background-color: var(--face);
+    box-shadow: var(--line);
+    color: var(--snow);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .snd-panel button:hover,
+  :is(.recap, .today) button:hover,
+  .wc-list button:hover {
+    background-color: var(--face-lit);
+  }
+  .wc-list button[aria-current="true"],
+  .pf-more:is(:hover, .open) {
+    background-color: var(--birch);
+    color: var(--ink);
+  }
+  .wc-list button[aria-current="true"]:focus-visible {
+    outline-color: var(--ink);
+  }
+  .wc-list button :is(small, em, .wc-eyes) {
+    color: var(--snow);
+  }
+  .wc-list button[aria-current="true"] :is(small, em, .wc-eyes) {
+    color: var(--ink);
+  }
+  .gm button:is(:hover, :focus-visible, .sel) {
+    border-radius: var(--hand);
+    box-shadow: var(--line);
+  }
+  .vc-call,
+  .vc-call .pick {
+    background: var(--shadow);
+    box-shadow: none;
+    color: var(--snow);
+  }
+  .vc-call .warn {
+    background: none;
+    color: var(--bad);
+  }
+  .vc-call.vid .warn {
+    background: var(--shadow);
+  }
+  .vc-call button.go {
+    background-color: #35684a;
+  }
+  .vc-call button.stop,
+  .vc-pip .ln button {
+    background-color: var(--mitten);
+  }
+  .vc-call.vid :is(.who, .st, .btns, .keys) {
+    background: var(--shadow);
+  }
+  .vc-chip.live i {
+    box-shadow: var(--line);
+  }
+  .nt-badge,
+  .nt-chip b {
+    background: var(--mitten);
+    box-shadow: var(--line);
+    color: #fff;
+  }
+  :is(.qa-btn, .cb-btn).sure {
+    background: var(--mitten);
+    color: #fff;
+  }
+  .gift-card {
+    border-width: 0;
+    color: var(--snow);
+  }
+  .gift-card h2 {
+    color: var(--birch);
+  }
+  .gift-row button.gift-later {
+    border-radius: var(--hand);
+    background: var(--face);
+    box-shadow: var(--line);
+    color: var(--snow);
+  }
+  .conga-cue.hit {
+    color: var(--good) !important;
+  }
+  .conga-cue.miss {
+    color: var(--bad) !important;
+  }
+  .tc .b.x3.gas,
+  .shotski-mg .marker {
+    box-shadow: var(--line);
+  }
+}

@@ -19,6 +19,7 @@ export interface Season {
   crowd: number;
   snowCover: number;
   xmas: number;
+  christmasEve: boolean;
 }
 
 const NAMES = pack.names as Record<SeasonId, string>;
@@ -101,10 +102,11 @@ export function seasonAt(ms: number): Season {
   const crowd = CROWD[id];
   const snowCover = id === "early" ? (p.mo === 10 ? 0.3 : 0.3 + (p.d / 30) * 0.5) : meltCover(p.mo, p.d);
   const xmas = XMAS[id] ?? (id === "early" && p.mo === 11 && p.d >= 23 ? 0.3 : 0);
+  const christmasEve = id === "xmas" && p.mo === 12 && p.d === 24;
   const pad = (n: number) => String(n).padStart(2, "0");
   return {
     id,
-    name: off ? pack.offSeason.name : NAMES[id],
+    name: off ? pack.offSeason.name : christmasEve ? "Christmas Eve" : NAMES[id],
     dateKey: `${p.y}-${pad(p.mo)}-${pad(p.d)}`,
     month: p.mo,
     day: p.d,
@@ -116,6 +118,7 @@ export function seasonAt(ms: number): Season {
     crowd,
     snowCover,
     xmas,
+    christmasEve,
   };
 }
 

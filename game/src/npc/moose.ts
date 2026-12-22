@@ -28,7 +28,7 @@ export const MOOSE_THREAT = 15;
 const CALF_THREAT = 22;
 const NOTICE = 40;
 const CALM_R = 9;
-const CALM_SPEED = 2.2;
+export const MOOSE_CALM_SPEED = 2.2;
 const CALM_WAIT = 3;
 const CHARGE_SPEED = 10.5;
 const BLUFF_SPEED = 8;
@@ -41,6 +41,16 @@ export interface MooseSense {
   vz: number;
   vehicle: { kind: string; speed: number } | null;
   down: boolean;
+}
+
+/** another player on foot by a moose that minds everybody (`Moose.crowd`) */
+export interface MooseCompany {
+  id: number;
+  x: number;
+  z: number;
+  speed: number;
+  onFoot: true;
+  sense: MooseSense;
 }
 
 export type MooseEvent = "sight" | "road" | "agitated" | "charge" | "bluff" | "outran" | "kick" | "calmLeave" | "scared" | "hurt" | "carHit" | "killed";
@@ -114,6 +124,10 @@ export interface Moose extends Body, NavMem {
   sighted: boolean;
   roadSaid: boolean;
   held: boolean;
+  /** it minds the other players too, not only the one whose game runs it */
+  crowd: boolean;
+  /** the player it is busy with: an id in the room, or 0 for the one here */
+  who: number;
   kicks: number;
   bluffs: number;
   shown: boolean;
@@ -185,6 +199,9 @@ export class MooseHerd {
   private net: RoadNet;
   private segs: number[] = [];
   sense: (() => MooseSense) | null = null;
+  /** the first `companyN` are the other players out here now */
+  readonly company: MooseCompany[] = [];
+  companyN = 0;
   hitPlayer: ((h: PlayerHit) => void) | null = null;
   panic: ((x: number, z: number, r: number, except: Body) => void) | null = null;
   onEvent: ((e: MooseEvent, m: Moose) => void) | null = null;
@@ -260,6 +277,8 @@ export class MooseHerd {
         sighted: false,
         roadSaid: false,
         held: false,
+        crowd: false,
+        who: 0,
         kicks: 0,
         bluffs: 0,
         shown: false,
@@ -364,6 +383,44 @@ export class MooseHerd {
     n.r = r;
   }
 
+  meet(id: number, x: number, z: number, yaw: number, speed: number, down: boolean): void {
+    let p = this.company[this.companyN];
+    if (!p) this.company.push((p = { id, x, z, speed: 0, onFoot: true, sense: { vx: 0, vz: 0, vehicle: null, down } }));
+    this.companyN++;
+    p.id = id;
+    p.x = x;
+    p.z = z;
+    p.speed = Math.abs(speed);
+    p.sense.vx = -Math.sin(yaw) * speed;
+    p.sense.vz = -Math.cos(yaw) * speed;
+    p.sense.down = down;
+  }
+
+  /** Whom it minds: whoever rushes about near it, else the nearest. Null is the player here. */
+  private minds(m: Moose, d: number, speed: number, onFoot: boolean): MooseCompany | null {
+    const busy = m.state === "charge" || m.state === "kick";
+    let best: MooseCompany | null = null;
+    let bestD = onFoot ? d - (m.who === 0 ? 1 : 0) : Infinity;
+    let rush = onFoot && d < MOOSE_THREAT && speed >= MOOSE_CALM_SPEED;
+    for (let i = 0; i < this.companyN; i++) {
+      const p = this.company[i];
+      if (busy) {
+        if (p.id === m.who) return p;
+        continue;
+      }
+      const away = Math.hypot(p.x - m.x, p.z - m.z);
+      if (away > NOTICE + 15) continue;
+      const pd = away - (m.who === p.id ? 1 : 0);
+      const pr = away < MOOSE_THREAT && p.speed >= MOOSE_CALM_SPEED;
+      if (pr === rush ? pd < bestD : pr) {
+        best = p;
+        bestD = pd;
+        rush = pr;
+      }
+    }
+    return best;
+  }
+
   private reactFor(m: Moose): BodyReact {
     return {
       strike: (dmg, fx, fz, weapon) => this.struck(m, dmg, fx, fz, weapon),
@@ -460,7 +517,8 @@ export class MooseHerd {
     m.t = r.range(2, 6);
     m.pauseOnRoad = false;
     m.life = 0;
-    m.sighted = m.roadSaid = m.held = false;
+    m.sighted = m.roadSaid = m.held = m.crowd = false;
+    m.who = 0;
     m.kicks = 0;
     m.bluffs = 0;
     m.shown = false;
@@ -662,12 +720,17 @@ export class MooseHerd {
     if (s === "agitated") {
       this.stats.agitated++;
       audio.play("breath", m, { gain: 1.2, pitch: 0.45 });
-      this.onEvent?.("agitated", m);
+      this.tellHere("agitated", m);
     } else if (s === "charge") {
       this.stats.charges++;
       audio.play("groan", m, { gain: 0.9, pitch: 0.42 });
-      this.onEvent?.("charge", m);
+      this.tellHere("charge", m);
     }
+  }
+
+  /** What it does to another player is not this player's news. */
+  private tellHere(e: MooseEvent, m: Moose): void {
+    if (m.who === 0) this.onEvent?.(e, m);
   }
 
   private toFlee(m: Moose, why: MooseEvent): void {
@@ -682,6 +745,7 @@ export class MooseHerd {
   private startKick(m: Moose): void {
     if (m.state === "kick") return;
     this.setState(m, "kick");
+    m.who = 0;
     m.kickT = 0;
     m.kickHit = false;
     audio.play("groan", m, { gain: 1, pitch: 0.4 });
@@ -711,11 +775,16 @@ export class MooseHerd {
         } else this.wildT = this.nextT - 4;
       }
     }
-    for (let i = 0; i < MAX_MIRRORS; i++) if (this.aims[i].key >= 0) this.stepMirror(this.mirrors[i], this.aims[i], dt);
+    for (let i = 0; i < MAX_MIRRORS; i++) {
+      if (this.aims[i].key < 0) continue;
+      const m = this.mirrors[i];
+      this.stepMirror(m, this.aims[i], dt);
+      if (c.world.isOnRoad(m.x, m.z)) c.obstacles.push(m.x, m.z);
+    }
     for (const m of this.list) {
       if (!m.active) continue;
       if (dt > 0) this.step(c, m, sense);
-      if (m.active && this.suppress && !mooseEngaged(m) && this.suppress(m.x, m.z) && unseen(c, m.x, m.y, m.z)) this.retire(m);
+      if (m.active && this.suppress && !mooseEngaged(m) && !m.crowd && this.suppress(m.x, m.z) && unseen(c, m.x, m.y, m.z)) this.retire(m);
       if (!m.active) continue;
       c.bodies.push(m);
       if (c.world.isOnRoad(m.x, m.z)) c.obstacles.push(m.x, m.z);
@@ -737,16 +806,31 @@ export class MooseHerd {
     const r = this.rng;
     m.st += dt;
     m.life += dt;
-    const dx = c.px - m.x,
+    const inside = c.pmode === "inside" || c.pmode === "lift";
+    let onFoot = !inside && c.pmode !== "drive" && !s?.vehicle;
+    let dx = c.px - m.x,
       dz = c.pz - m.z;
-    const d = Math.hypot(dx, dz) || 1e-3;
+    const dHere = Math.hypot(dx, dz) || 1e-3;
+    let d = dHere;
+    if (m.crowd) {
+      const p = this.minds(m, dHere, s ? Math.hypot(s.vx, s.vz) : 0, onFoot);
+      const who = p ? p.id : 0;
+      if (m.who !== 0 && !p && m.state === "charge") this.setState(m, "leave");
+      if (who !== m.who) m.lastD = 1e9;
+      m.who = who;
+      if (p) {
+        dx = p.x - m.x;
+        dz = p.z - m.z;
+        d = Math.hypot(dx, dz) || 1e-3;
+        s = p.sense;
+        onFoot = true;
+      }
+    }
     const toYaw = Math.atan2(-dx, -dz);
     const vr = m.lastD < 1e8 ? (d - m.lastD) / dt : 0;
     m.lastD = d;
     const pspeed = s ? Math.hypot(s.vx, s.vz) : 0;
     const veh = s?.vehicle ?? null;
-    const inside = c.pmode === "inside" || c.pmode === "lift";
-    const onFoot = !inside && c.pmode !== "drive" && !veh;
     let dThreat = d;
     let thr = MOOSE_THREAT;
     const calf = m.young && m.young.active ? m.young : null;
@@ -760,7 +844,7 @@ export class MooseHerd {
       if (Math.hypot(n.x - m.x, n.z - m.z) < n.r && m.state !== "down" && m.state !== "flee" && m.state !== "kick" && m.state !== "killed")
         this.toFlee(m, "scared");
     }
-    if (!m.roadSaid && m.shown && d < 140 && c.world.isOnRoad(m.x, m.z)) {
+    if (!m.roadSaid && m.shown && dHere < 140 && c.world.isOnRoad(m.x, m.z)) {
       m.roadSaid = true;
       if (!m.calf) this.onEvent?.("road", m);
     }
@@ -804,7 +888,7 @@ export class MooseHerd {
     let face = g.face;
     let turn = g.turn;
     const { hp, hy, ear, hack } = g;
-    if (d > 450 && unseen(c, m.x, m.y, m.z)) {
+    if (dHere > 450 && unseen(c, m.x, m.y, m.z)) {
       this.retire(m);
       return;
     }
@@ -994,11 +1078,11 @@ export class MooseHerd {
       const close = (thr - dThreat) / thr;
       m.agit += dt * (0.25 + close * 0.9 + Math.max(0, -vr) * 0.25 + (pspeed > 4 && vr < 0 ? 0.4 : 0));
     } else m.agit = Math.max(0, m.agit - dt * 0.35);
-    if (m.held && pspeed < CALM_SPEED) {
+    if (m.held && pspeed < MOOSE_CALM_SPEED) {
       m.agit = Math.min(m.agit, 0.5);
       if (dThreat < CALM_R && m.st > CALM_WAIT) {
         this.setState(m, "leave");
-        this.onEvent?.("calmLeave", m);
+        this.tellHere("calmLeave", m);
         return;
       }
     }
@@ -1012,7 +1096,7 @@ export class MooseHerd {
     if ((m.st > 7 && m.agit < 0.15) || d > NOTICE + 15) {
       const next: State = d > NOTICE + 15 && r.chance(0.5) ? "browse" : "leave";
       this.setState(m, next);
-      if (next === "leave") this.onEvent?.("calmLeave", m);
+      if (next === "leave") this.tellHere("calmLeave", m);
     }
     return;
   }
@@ -1038,11 +1122,12 @@ export class MooseHerd {
     else m.agit += dt * 0.2;
     if (m.agit < 0.5) {
       this.setState(m, "leave");
-      this.onEvent?.("calmLeave", m);
+      this.tellHere("calmLeave", m);
       return;
     }
     if (m.t <= 0 && onFoot && dThreat < thr) {
-      m.bluff = d > 5 && m.kicks + m.bluffs < 2 && r.chance(calf ? 0.45 : 0.65);
+      // a kick reaches only the player here
+      m.bluff = m.who !== 0 || (d > 5 && m.kicks + m.bluffs < 2 && r.chance(calf ? 0.45 : 0.65));
       if (!m.bluff) m.agit = 1.5;
       this.setState(m, "charge");
     }
@@ -1067,7 +1152,7 @@ export class MooseHerd {
       this.stats.outran++;
       this.setState(m, "leave");
       m.agit = 0.6;
-      this.onEvent?.("outran", m);
+      this.tellHere("outran", m);
       return;
     }
     if (m.bluff && (d < 4.5 + m.v * 0.35 || m.st > 2)) {
@@ -1077,13 +1162,13 @@ export class MooseHerd {
       m.agit = 0.8;
       m.t = r.range(1.5, 3);
       this.setState(m, "agitated");
-      this.onEvent?.("bluff", m);
+      this.tellHere("bluff", m);
       return;
     }
     if (!m.bluff && d < 2.4 && !(s && s.down)) this.startKick(m);
     else if (s && s.down && d < 3) {
       this.setState(m, "leave");
-      this.onEvent?.("calmLeave", m);
+      this.tellHere("calmLeave", m);
     }
     return;
   }
@@ -1186,7 +1271,13 @@ export class MooseHerd {
     if (m.state === "stand" || m.state === "alert" || m.state === "browse") this.setState(m, "leave");
   }
 
-  private retire(m: Moose): void {
+  resize(m: Moose, scale: number): void {
+    m.scale = scale;
+    m.r = scale;
+    m.h = 2.1 * scale;
+  }
+
+  retire(m: Moose): void {
     m.active = false;
     m.shown = false;
     if (m.young) m.young.lead = null;

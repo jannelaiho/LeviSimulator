@@ -5,12 +5,14 @@ import { BRUSH_FS, SHOW_FS, UNLINED } from "./brush";
 import { dabTexture } from "./dabs";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
 import { PAINTED_LOW_TONE, paintedTone, patchPaintedTone } from "./low";
+import { paintedMap } from "./map";
 import { drawnPeople, drawnPeopleVertex } from "./people";
 import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
 import { cloudCover, cloudPaints, PAINTED_SKY_MAIN, winterAir } from "./sky";
 import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "./snow";
 import { forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { repaint, TAG_TREE, tagged } from "./tag";
+import css from "./ui.css?inline";
 import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
 
 function edit(text: string, from: string, to: string): string {
@@ -41,6 +43,7 @@ function onSky(sky: ArtSkyFrame): void {
 }
 
 export default {
+  css,
   setup() {
     dimLampsByDay();
     patchPaintedTone();
@@ -116,6 +119,7 @@ export default {
     vehiclePart,
     parkedPart,
     sunLift: () => 0,
+    map: paintedMap,
   },
   models: { tree: forestTree, villageSpruce },
   paintSky: winterAir,

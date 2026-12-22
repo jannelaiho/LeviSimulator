@@ -109,7 +109,7 @@ const LINES: Record<Role, string[]> = {
     "Makkara? Grill it yourself or don't, it's black on the outside either way.",
     "This laavu has the best view in Lapland. Of the fire.",
     "The kuukkeli will steal your sausage. Accept it. It's tradition.",
-    "Coffee from the fire. Strong enough to grow a beard. Also for the ladies.",
+    "Coffee from the fire. Strong enough to grow a beard. On anyone.",
     "Sit. Warm your hands. Nobody talks for twenty minutes. That's the Finnish party.",
   ],
   lost: [
@@ -221,7 +221,7 @@ const LINES: Record<Role, string[]> = {
     "My dad fell over three times. I counted.",
     "Is Santa real? He lives near here, you know.",
     "I'm doing PIZZA!",
-    "Pulkkamäki! Sledging hill! Come!",
+    "Kelkkamäki! The sled hill! Come!",
   ],
   driver: ["Taksi? Twenty euros to anywhere. Forty to back here.", "Poro on the road. Again. We wait."],
   liftop: ["Lift pass, please. Thank you. Kiitos. Next!", "Bar down, please. Yes, it's mandatory. Yes, even for you.", "Skis together, sit down, smile."],
@@ -229,7 +229,7 @@ const LINES: Record<Role, string[]> = {
     "Kippis!",
     "Après-ski! Dancing in ski boots is a sport here.",
     "Lonkero for everybody! You pay.",
-    "Come inside, the DJ plays Darude every hour.",
+    "Come inside, the DJ plays the same techno song every hour.",
     "Have you tried kossu? You'll remember it. Or not.",
     "Hullu Porsas tonight! Crazy Pig! You understand? CRAZY!",
     "I'm not drunk, it's just very cold and I can't feel my face.",
@@ -292,7 +292,7 @@ const MORE: Partial<Record<Role, string[]>> = {
     "I am going to pet a reindeer. I am going to be FRIENDS with a reindeer.",
     "Salmiakki Supreme shot! Tastes like a tyre that loves you.",
     "My ski boots are on the wrong feet. Or I am. Hard to say.",
-    "The DJ played Sandstorm and I felt the sand. In Lapland. Magic.",
+    "The DJ played a song about a beach and I felt the sand. In Lapland. Magic.",
   ],
   instructor: [
     "Lean forward! The mountain is not going to hug you!",
@@ -314,7 +314,7 @@ const MORE: Partial<Record<Role, string[]>> = {
   liftop: ["Smile, it's −25 and you're paying for this.", "If you drop a pole, it's the mountain's pole now."],
   partier: [
     "Ski boots on the dance floor! It's not dancing, it's clomping with passion!",
-    "Hullu Porsas closes at 4. Then we go to Hullu Porsas again in my head.",
+    "Hullu Porsas closes at half past three. Then we go to Hullu Porsas again in my head.",
     "Next round is on Mikko. Mikko is in the snowbank. Mikko agreed.",
   ],
   police: ["Snowmobile on the main road? Hmm. Show me your sisu. And your licence.", "Please stop asking if we have reindeer patrol. We don't. Yet."],
@@ -338,7 +338,7 @@ const NIGHT: Partial<Record<Role, string[]>> = {
     "Last kebab or first breakfast? Philosophy!",
     "I whistled at the lights. Now they follow me. Help.",
   ],
-  partier: ["Afterparty at someone's mökki! Which someone? Find out!"],
+  partier: ["After-party at someone's mökki! Which someone? Find out!"],
   skier: ["Night skiing under the floodlights. Like a fridge, but faster."],
   kid: ["I'm not tired. I'm just resting my eyes for the aurora."],
 };

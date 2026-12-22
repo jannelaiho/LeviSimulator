@@ -103,4 +103,22 @@ m.watch("taxi", 0.8, { x: 5, z: -50, yaw: 0 }, { x: 9, z: 0 }, eye, look);
 check(eye.x === 9 && eye.z === 0 && look.x === 5 && look.z === -50, "after the cut the camera stays at the roadside and looks at the vehicle");
 check(m.FILM.bus.seconds > m.FILM.taxi.seconds, "the bus takes longer than the taxi");
 
+const ride = (lead, dt = 1 / 30) => {
+  const g = { m: 0, v: 25 };
+  let least = Infinity;
+  let t = 0;
+  for (; t < 60; t += dt) {
+    const room = lead ? lead(t) - g.m : 40;
+    least = Math.min(least, room);
+    if (m.advance(g, 210, 16, Math.min(40, room), dt) >= 1) break;
+  }
+  return { t, m: g.m, least };
+};
+const free = ride(null);
+check(Math.abs(free.t - 16) < 0.3 && Math.abs(free.m - 210) < 0.1, "on an empty road the ride keeps its planned length");
+const behind = ride((t) => 32 + 9 * t);
+check(behind.least > 1 && behind.m > 209, `behind a slower car the ride keeps back (${behind.least.toFixed(1)} m) and still arrives`);
+const stuck = ride(() => 60);
+check(stuck.least > 1 && stuck.m < 60, "behind a car that stands still the ride stops");
+
 process.exit(failures ? 1 : 0);

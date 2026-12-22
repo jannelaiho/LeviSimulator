@@ -150,7 +150,7 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
       const r = rand(s);
       if (r < 1 / 6) {
         st.fun += 12;
-        return say("BANG! You got the evil one: chili-salmiakki-fisu. Your face is a sauna. The bar applauds your suffering.", "drunk");
+        return say("BANG! You got the evil one: chilli-salmiakki-fisu. Your face is a sauna. The bar applauds your suffering.", "drunk");
       }
       st.fun += 4 + 3 * sweet(st.intox);
       return say(

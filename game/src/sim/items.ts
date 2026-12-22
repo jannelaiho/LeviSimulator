@@ -1084,15 +1084,15 @@ export const VENUE_GREETING: Record<VenueKind | "booth", string> = {
 };
 
 export const KARAOKE_SOBER = [
-  "Too sober. You mumble half of 'Hard Rock Hallelujah' and flee the stage.",
+  "Too sober. You mumble half of 'Hard Snow Hallelujah' and flee the stage.",
   "You sing quietly and correctly. Nobody notices. Very Finnish of you.",
 ];
 export const KARAOKE_TIPSY = [
-  "Your 'Bohemian Rhapsody' gets a polite Finnish nod. That's a standing ovation here.",
+  "Your 'Bohemian Reindeer' gets a polite Finnish nod. That's a standing ovation here.",
   "You nail the high note. A reindeer outside looks up.",
 ];
 export const KARAOKE_DRUNK = [
-  "You performed 'My Heart Will Go On' with the passion of the Titanic sinking. Legendary.",
+  "You performed 'My Skis Will Go On' with the passion of a sinking ship. Legendary.",
   "You forgot the words and invented new ones about lingonberries. The crowd chants with you.",
   "You sang a Finnish tango. In a language that does not exist. Encore!",
 ];
@@ -1111,7 +1111,7 @@ export const SAUNA_LINES = [
 ];
 
 export const PATROL_LINES = [
-  "SKI PATROL: 'Sir, that was a slalom between the snowcats.' Lift pass confiscated, €50 fine.",
+  "SKI PATROL: 'That was a slalom between the groomers.' Lift pass confiscated, €50 fine.",
   "SKI PATROL: 'You just high-fived a lift pole.' Lift pass confiscated, €50 fine.",
   "SKI PATROL: 'Blow into this... it's a mitten? Never mind.' Lift pass confiscated, €50 fine.",
 ];

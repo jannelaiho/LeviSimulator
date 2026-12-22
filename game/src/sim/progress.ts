@@ -23,13 +23,13 @@ export function levelOf(xp: number): number {
 }
 
 export const REWARDS: { id: string; name: string; need: string; ok: (s: SimState, p: ProgState) => boolean }[] = [
-  { id: "gold_suit", name: "Golden one-piece", need: "Skiing 5", ok: (_s, p) => levelOf(p.xp.ski) >= 5 },
-  { id: "fur_hat", name: "Reindeer-fur hat", need: "5 quests or Reputation 3", ok: (s, p) => questTotal(s) >= 5 || levelOf(p.xp.rep) >= 3 },
-  { id: "leather", name: "Bouncer's leather jacket", need: "Brawling 4", ok: (_s, p) => levelOf(p.xp.brawl) >= 4 },
-  { id: "party_scarf", name: "Gold-thread party scarf", need: "Party 4", ok: (_s, p) => levelOf(p.xp.party) >= 4 },
-  { id: "angler", name: "Angler's olive parka", need: "Fishing 3", ok: (_s, p) => levelOf(p.xp.fish) >= 3 },
-  { id: "league", name: "Pub-league jacket", need: "Darts 3", ok: (_s, p) => levelOf(p.xp.darts) >= 3 },
-  { id: "birch", name: "Birch-bark beanie", need: "Mölkky 3", ok: (_s, p) => levelOf(p.xp.molkky) >= 3 },
+  { id: "gold_suit", name: "Golden one-piece", need: "Skiing level 5", ok: (_s, p) => levelOf(p.xp.ski) >= 5 },
+  { id: "fur_hat", name: "Reindeer-fur hat", need: "5 quests or Reputation level 3", ok: (s, p) => questTotal(s) >= 5 || levelOf(p.xp.rep) >= 3 },
+  { id: "leather", name: "Bouncer's leather jacket", need: "Brawling level 4", ok: (_s, p) => levelOf(p.xp.brawl) >= 4 },
+  { id: "party_scarf", name: "Gold-thread party scarf", need: "Party level 4", ok: (_s, p) => levelOf(p.xp.party) >= 4 },
+  { id: "angler", name: "Angler's olive parka", need: "Fishing level 3", ok: (_s, p) => levelOf(p.xp.fish) >= 3 },
+  { id: "league", name: "Pub-league jacket", need: "Darts level 3", ok: (_s, p) => levelOf(p.xp.darts) >= 3 },
+  { id: "birch", name: "Birch-bark beanie", need: "Mölkky level 3", ok: (_s, p) => levelOf(p.xp.molkky) >= 3 },
   // unlocked only by claiming an achievement reward (src/achievements), never by this loop
   { id: "achv_gold_skis", name: "Trophy skis", need: "Achievement: Vertical Tourist, gold", ok: () => false },
   { id: "achv_gold_beanie", name: "Gold beanie", need: "Achievement: Terminal Tourist, gold", ok: () => false },

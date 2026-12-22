@@ -154,7 +154,7 @@ export class Encounters {
     for (const b of this.o.npcs.bodies) {
       if (!b.role || b.kind !== "person" || b.fight || (!b.holdTalk && !b.adopt) || this.noAdopt.has(b) || b === this.answered) continue;
       const d = Math.hypot(b.x - p.x, b.z - p.z);
-      if (d >= bd) continue;
+      if (d >= bd || (!anyHour && aimAt(p.x, p.z, p.yaw, b.x, b.z) <= 0)) continue;
       for (let i = 0; i < kinds.length; i++) {
         const k = kinds[(k0 + i) % kinds.length];
         const a = ASKS[k];

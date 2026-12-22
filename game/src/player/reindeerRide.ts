@@ -55,7 +55,7 @@ const NOPE = ["*nope*", "*snort*", "*stares at the slope*"];
 const PAT = ["*content snort*", "*ear flick*", "*chews*"];
 const SHORT = ["*stops short*", "*snort*", "*side-steps*"];
 const HOMESICK = ["*looks back at the farm*", "*pulls for home*", "*sighs, homesick*"];
-const FOREST_SHOUT = ["Hei! Se on minun poro!", "Oi! That's my reindeer!", "Perkele, bring her back!"];
+const FOREST_SHOUT = ["Hei! Se on mun poro!", "Oi! That's my reindeer!", "Perkele, bring her back!"];
 const GAIT_V = [0, WALK_V, TROT_V, GALLOP_V];
 
 type Kind = "wild" | "herder" | "forest" | "paddock";

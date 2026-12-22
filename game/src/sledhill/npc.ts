@@ -57,7 +57,7 @@ export interface LooseSled {
 }
 
 const KID_LAUGH = ["AGAIN! AGAIN!", "Hahahaha!", "Did you see that?!", "Best. Day. EVER.", "Wheeeee!", "Äiti, katso! (Mum, look!)"];
-const KID_HIT = ["Hey! My sled!", "OWWW… that was AWESOME.", "You did that on purpose!", "Not fair!", "Mummy, he bumped me!"];
+const KID_HIT = ["Hey! My sled!", "OWWW… that was AWESOME.", "You did that on purpose!", "Not fair!", "Mummy, that one bumped me!"];
 const ADULT_HIT = ["Watch it!", "My back…", "Perkele!", "Who's steering that thing?!", "I'm too old for this.", "My coffee!!"];
 const ADULT_LAUGH = ["Ha! Okay, that was fun.", "Again? …fine, ONE more.", "I haven't done this since 1987.", "My knees disagree."];
 const SPILL = ["WHOAAA—", "Aaaah!", "*flump*", "Nooo—", "Weeee— oof."];

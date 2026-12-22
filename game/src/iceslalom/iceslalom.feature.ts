@@ -195,7 +195,7 @@ function installPrompt(st: SlalomSt): void {
     if (s.player.mode === "drive" && Math.hypot(c.gates[0][0] - s.player.x, c.gates[0][1] - s.player.z) < NEAR_M) {
       const v = currentVehicle(s);
       return v && !lightEnough(v.kind)
-        ? "Ice slalom is for snowmobiles and kicksleds. A car is too heavy for this ice."
+        ? "Ice slalom is for snowmobiles and kick sleds. A car is too heavy for this ice."
         : "Ice slalom: drive through the red cones to start";
     }
     return null;

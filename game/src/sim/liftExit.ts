@@ -23,7 +23,7 @@ const GONDOLA_NO = [
 const TBAR_GO = [
   "You let go of the T-bar. It swings off up the hill without you, relieved.",
   "Let go! The bar boings away. You wobble like a newborn reindeer.",
-  "You bail off the drag lift. The liftie at the top will never know. (They know.)",
+  "You bail off the drag lift. The lift attendant at the top will never know. (They know.)",
 ];
 const TBAR_SIT = ["You let go and immediately sit down. Very controlled. Very deliberate.", "Letting go: easy. Staying upright: apparently optional."];
 const CHAIR_JUMP = [
@@ -34,7 +34,7 @@ const CHAIR_JUMP = [
 const CHAIR_HOP_LAND = ["You hop off the chair and stick the landing. Mostly.", "Off the chair, onto the snow, still upright. Nobody saw. Probably."];
 const CHAIR_FALL_LAND = [
   "THUD. The snow is less soft than it looked from up there.",
-  "You land like a sack of potatoes in a Gore-Tex jacket.",
+  "You land like a sack of potatoes in a ski jacket.",
   "Chairlift dismount: 2/10. The Finnish judge gives it a 0.",
   "You hit the snow, bounce once, and lie there reconsidering your choices.",
 ];

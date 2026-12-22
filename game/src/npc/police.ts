@@ -114,21 +114,34 @@ const UNREACH_T = 12;
 
 const SHOUTS = [
   "Seis! Poliisi!",
-  "Pysähdy!",
-  "Seis tai… tai… SEIS!",
+  "Pysähdy! (Stop!)",
+  "Seis tai… tai… SEIS! (Stop or… or… STOP!)",
   "Poliisi! Seis!",
-  "Älä juokse!",
-  "Hei! Sinä siellä!",
-  "Pysähdy heti!",
-  "Me tiedetään missä sun hotelli on!",
-  "Juokseminen on turhaa!",
+  "Älä juokse! (Don't run!)",
+  "Hei! Sinä siellä! (You there!)",
+  "Pysähdy heti! (Stop right now!)",
+  "Me tiedetään missä sun hotelli on! (We know your hotel!)",
+  "Juokseminen on turhaa! (Running is useless!)",
 ];
-const SLIP = ["Hups!", "Voi pyhä sylvi!", "Liukasta!", "Perkele, jäätä!", "Voi rähmä!", "Auts!"];
-const SEARCH = ["Missä se on?", "Se meni tuonne!", "Huhuu? Tule esiin!", "Tarkista lumikasat.", "Ei näy…", "Kahvi jäähtyy…"];
-const WAIT = ["Me odotetaan.", "Kyllä se sieltä tulee.", "Termos on täynnä.", "Meillä on aikaa.", "Ovi on tässä. Me ollaan tässä."];
-const GRAB = ["KIINNI!", "Sain sut!", "Nyt jäit kiinni!", "Käsi selän taakse!"];
-const SLIPPED = ["Hups! Se pääsi irti!", "Perkele, liukas!", "Hei! Takaisin!"];
-const GIVEUP = ["No, ei sitten.", "Kahville.", "Ensi kerralla!", "Paperitöitä…"];
+const SLIP = ["Hups!", "Voi pyhä sylvi! (Good grief!)", "Liukasta! (Slippery!)", "Perkele, jäätä! (Ice!)", "Voi rähmä!", "Auts!"];
+const SEARCH = [
+  "Missä se on? (Where did they go?)",
+  "Se meni tuonne! (That way!)",
+  "Huhuu? Tule esiin! (Come out!)",
+  "Tarkista lumikasat. (Check the snow piles.)",
+  "Ei näy… (Nothing…)",
+  "Kahvi jäähtyy… (The coffee is getting cold…)",
+];
+const WAIT = [
+  "Me odotetaan. (We'll wait.)",
+  "Kyllä se sieltä tulee. (They'll come out.)",
+  "Termos on täynnä. (The thermos is full.)",
+  "Meillä on aikaa. (We have time.)",
+  "Ovi on tässä. Me ollaan tässä. (The door is here. So are we.)",
+];
+const GRAB = ["KIINNI! (GOT YOU!)", "Sain sut! (Got you!)", "Nyt jäit kiinni! (You're caught!)", "Kädet selän taakse! (Hands behind your back!)"];
+const SLIPPED = ["Hups! Se pääsi irti! (They got loose!)", "Perkele, liukas! (Slippery one!)", "Hei! Takaisin! (Come back!)"];
+const GIVEUP = ["No, ei sitten. (Fine, then.)", "Kahville. (Coffee time.)", "Ensi kerralla! (Next time!)", "Paperitöitä… (Paperwork…)"];
 const LOSTSIGHT = [
   "Missä se on? (Where did they go?)",
   "Hetkinen… minne se meni? (Wait… where'd they go?)",
@@ -156,14 +169,36 @@ const PHONE = [
 ];
 const TALK_CALL = ["Hei! Hetkinen!", "Moi! A word, please?", "Ei hätää — just talking!", "Odota vähän! (Wait a sec!)", "Hei, sinä! Ei mitään vakavaa."];
 const TALK_HI = ["Noniin. Mitäs täällä?", "Moi. So… what happened here?", "Iltaa. (Evening.) We had a call about you."];
-const BAIL = ["SEIS! POLIISI!", "Pysähdy!", "Poliisi! Seis!"];
-const PUFF = ["Huh… huh… ensi kerralla!", "*puuh* …liian monta munkkia.", "Huh. Se oli nopea.", "Ei jaksa… kahville."];
-const CUFF = ["Käsi selän taakse!", "Rauhallisesti nyt.", "Noniin. Rauhassa."];
-const ESCORT = ["Tännepäin, kiitos.", "Autolle, ole hyvä.", "Kävellään vähän."];
-const BOOK_HI = ["Noniin. Mitäs täällä on tapahtunut?", "Henkilöllisyystodistus, kiitos.", "Tiedätkö miksi me ollaan täällä?"];
-const ADVICE = ["Pipo päähän, on kylmä.", "Mene saunaan, rauhoitu.", "Ei enää tänään, okei?", "Juo vettä välillä."];
-const BYE = ["Hyvää illanjatkoa!", "Ei nähdä enää tänään, eihän?", "Ja kotiin siitä."];
-const STOP_HI = ["Iltaa. Poliisi. Puhalla tähän, kiitos.", "Päivää. Rutiinitarkastus. Puhalla, kiitos.", "Moi. Ajokortti ja puhallus, kiitos."];
+const BAIL = ["SEIS! POLIISI!", "Pysähdy! (Stop!)", "Poliisi! Seis!"];
+const PUFF = [
+  "Huh… huh… ensi kerralla! (Next time!)",
+  "*puuh* …liian monta munkkia. (Too many doughnuts.)",
+  "Huh. Se oli nopea. (That was fast.)",
+  "Ei jaksa… kahville. (Can't… coffee.)",
+];
+const CUFF = ["Kädet selän taakse! (Hands behind your back!)", "Rauhallisesti nyt. (Easy now.)", "Noniin. Rauhassa. (Calm down.)"];
+const ESCORT = ["Tännepäin, kiitos. (This way, please.)", "Autolle, ole hyvä. (To the car, please.)", "Kävellään vähän. (Let's walk a bit.)"];
+const BOOK_HI = [
+  "Noniin. Mitäs täällä on tapahtunut? (What happened here?)",
+  "Henkilöllisyystodistus, kiitos. (ID, please.)",
+  "Tiedätkö, miksi me ollaan täällä? (Do you know why we are here?)",
+];
+const ADVICE = [
+  "Pipo päähän, on kylmä. (Hat on, it's cold.)",
+  "Mene saunaan, rauhoitu. (Go to the sauna, calm down.)",
+  "Ei enää tänään, okei? (No more today, okay?)",
+  "Juo vettä välillä. (Drink some water.)",
+];
+const BYE = [
+  "Hyvää illanjatkoa! (Have a good evening!)",
+  "Ei nähdä enää tänään, eihän? (We won't meet again today, right?)",
+  "Ja kotiin siitä. (Off home now.)",
+];
+const STOP_HI = [
+  "Iltaa. Puhalla tähän, kiitos. (Blow here, please.)",
+  "Päivää. Rutiinitarkastus. Puhalla. (Routine check. Blow.)",
+  "Moi. Ajokortti ja puhallus. (Licence, and blow here.)",
+];
 
 const NAVY = new THREE.Color("#1b2846");
 const DARK = new THREE.Color("#141a2a");
@@ -1321,9 +1356,9 @@ export class PoliceForce {
       else if (b.stage === "walk" && b.t > 0.3) say(2, partner, this.rng.pick(ESCORT));
       else if (b.stage === "talk") {
         if (b.t > 0.3) say(4, partner, this.rng.pick(BOOK_HI));
-        if (b.t > 1.6) say(8, partner, `${b.fine} € sakkoa. Maksa eräpäivään mennessä.`);
-        if (b.gun && b.t > BUST_TALK_S * 0.45) say(16, of, "Ja tämä ase otetaan talteen. Kiitos.");
-        if (b.t > BUST_TALK_S * 0.72) say(32, partner, b.drunk ? "Ja sitten vettä ja nukkumaan." : this.rng.pick(ADVICE));
+        if (b.t > 1.6) say(8, partner, `${b.fine} € sakkoa. (That is the fine.)`);
+        if (b.gun && b.t > BUST_TALK_S * 0.45) say(16, of, "Ja tämä ase otetaan talteen. (We keep the gun.)");
+        if (b.t > BUST_TALK_S * 0.72) say(32, partner, b.drunk ? "Ja sitten vettä ja nukkumaan. (Water, then bed.)" : this.rng.pick(ADVICE));
       } else if (b.stage === "release" && b.t > 0.2) say(64, partner, this.rng.pick(BYE));
       return;
     }
@@ -1419,7 +1454,8 @@ export class PoliceForce {
       if (d < 1) face = Math.atan2(-(st.cx - cop.x), -(st.cz - cop.z));
       if (st.stage === "talk") {
         if (st.t > 0.2) say(1, this.rng.pick(STOP_HI));
-        if (st.t > 2.0) say(2, st.impound ? "Ulos autosta, kiitos. Auto jää tähän." : "Kiitos. Hyvää matkaa!");
+        if (st.t > 2.0)
+          say(2, st.impound ? "Ulos autosta, kiitos. Auto jää tähän. (Out, please. The car stays here.)" : "Kiitos. Hyvää matkaa! (Have a good trip!)");
       }
     } else {
       const van = cop.van;
@@ -1435,7 +1471,7 @@ export class PoliceForce {
       }
       if (dv && dv.phase === "chase") {
         speed = RUN;
-        say(8, "Hei! ODOTA! Mä en oo vielä kyydissä!");
+        say(8, "Hei! ODOTA! (WAIT! I'm not in the car yet!)");
       } else speed = st ? clamp(d / Math.max(0.4, st.walk - st.t), 1.3, 3.6) : 2.6;
       if (st && st.stage === "back") say(4, this.rng.pick(BYE));
     }

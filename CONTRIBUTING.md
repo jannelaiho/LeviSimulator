@@ -27,8 +27,8 @@ Open an issue with:
    `type: summary`, lower-case imperative, no scope, no body. No `Co-authored-by` trailers, no "generated with" lines, and
    no agent as author or committer: the merge checks refuse them (tell your agent to turn its commit attribution off).
 5. **Open a pull request** from your fork against `main` and fill in the template. Say which issue it closes
-   (`Closes #N`), or `Related to #N` for one slice of a larger one; a pull request without an issue is fine for a
-   small fix, say so in it. List what you did not try by hand under "Not verified".
+   (`Closes #N`), or `Related to #N` for one slice of a larger one. Every pull request needs one, so open an
+   issue first when there is none. List what you did not try by hand under "Not verified".
 
 A maintainer then reviews the change, runs the full test gate and squash-merges it: `main` gets one commit per pull
 request, titled with the pull request title and its number. Pull requests from forks are never merged automatically:

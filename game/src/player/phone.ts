@@ -1,4 +1,5 @@
 import { keyText, withKeyLayout } from "../ui/keyLayout";
+import { fmtTemp } from "../weather/events";
 import { wx } from "../weather/state";
 import { wxPhoneLine } from "../weather/runtime";
 const escapeWx = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -359,7 +360,7 @@ export class Phone {
 
   get deadReason(): string {
     const s = this.o.getState();
-    if (s.blackout) return "Your phone shows 3 % battery and a photo you don't remember taking. Later.";
+    if (s.blackout) return "Your phone shows 3% battery and a photo you don't remember taking. Later.";
     if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside") return "Black screen. The phone is frozen solid. Warm it up indoors.";
     return "";
   }
@@ -665,7 +666,7 @@ export class Phone {
       if (list && this.taxiListOf !== this.taxiState()) this.fillTaxiList(list);
       return;
     }
-    const body = this.frame("🚕 Ruber", "Sober, legal, boring and correct. Night surcharge after 22.");
+    const body = this.frame("🚕 Ruber", "Sober, legal, boring and correct. Night surcharge after 22:00.");
     const tv = towTarget(s);
     const towing = driveOf(s).tow;
     const tow = towing
@@ -799,7 +800,7 @@ export class Phone {
             return `<button class="ph-row" data-f="${i}" title="Call a taxi to ${esc(f.nick)}"><span class="ar">${rel}</span><span class="n"><b>${esc(f.nick)}</b>${f.where ? ` <span class="m">· ${esc(f.where)}</span>` : ""}</span><span class="m">${dist} ${COMPASS[oct(brg)]} 🚕</span></button>`;
           })
           .join("")
-      : `<div class="ph-card">${online ? "Nobody else online in this room. Forever alone, but with reindeer." : "Offline. Turn on “Play online” on the title screen to see friends."}</div>`;
+      : `<div class="ph-card">${online ? "Nobody else online in this room. Forever alone, but with reindeer." : this.o.net.client.trying ? "No connection to the others right now. It is tried again by itself." : this.o.net.client.outdated ? "The game was updated. Reload the page to meet the others again." : "Offline. Turn on “Play online” on the title screen to see friends."}</div>`;
     rows = `<div class="ph-sec">Online · ${online ? fr.length + 1 : 0}</div>` + rows;
     if (!full) {
       const tg = this.scr.querySelector<HTMLElement>(".ph-together");
@@ -1150,7 +1151,7 @@ export class Phone {
     g.fillText(`${this.o.net.id.nick || "A tourist"} was here. Wish you were too. (No you don't.)`, col, y0 + 50);
     g.font = "500 17px system-ui, sans-serif";
     g.fillStyle = "#5b4a33";
-    g.fillText(`📍 ${where} · Day ${day(s)} · ${clockString(s)} · −22 °C`, col, y0 + 84);
+    g.fillText(`📍 ${where} · Day ${day(s)} · ${clockString(s)} · ${fmtTemp(wx.hereC)}`, col, y0 + 84);
     g.fillText(`Filter: ${F.name} · shot on a Nokkia with Frostagram`, col, y0 + 112);
     g.save();
     g.translate(W - pad - 82, y0 + 78);

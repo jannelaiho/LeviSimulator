@@ -116,7 +116,7 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
           " Your liver files a complaint, your legs don't.",
         ])
       : rand(s) < 0.5
-        ? pick(s, [" Clean!", " Stomped it!", " Send it!", " The lift line saw that."])
+        ? pick(s, [" Clean!", " Stomped it!", " Send it!", " The lift queue saw that."])
         : "";
   toast(s, `${name}!${cheer} +${Math.round(fun)} fun · ${sc}`, "good");
   s.stats.energy = clamp(s.stats.energy - 1, 0, 100);

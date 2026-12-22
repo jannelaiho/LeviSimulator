@@ -45,7 +45,7 @@ const SKI_INTO_PERSON = [
   "You skied straight into somebody. Yard sale for two!",
   "STRIKE! You took out a fellow skier. Skis, poles and apologies everywhere.",
   "Two skiers, one line, zero brakes. YARD SALE!",
-  '"Anteeksi!" (Sorry!) You and a stranger are now one tangled pile of Gore-Tex.',
+  '"Anteeksi!" (Sorry!) You and a stranger are now one tangled pile of ski jackets.',
 ];
 const SKI_INTO_DEER = ["You skied into a reindeer. It did not move. You did. A lot.", "Reindeer: 1, You: 0. It looks at you like you owe it money."];
 const SKI_INTO_PROP: Record<string, string> = {

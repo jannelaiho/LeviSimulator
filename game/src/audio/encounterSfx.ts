@@ -117,3 +117,24 @@ defSfx("bleat", 4, 1.3, (e, t, out, g, p, v) => {
   const beats = 5 + (v % 3);
   for (let i = 0; i < beats; i++) voice(e, t + i * 0.13, out, f * (1.12 - i * 0.03), f * (0.98 - i * 0.03), 720, 1650, (0.95 - i * 0.09) * g, 0.12);
 });
+
+defSfx("cannonHum", 2, 2.8, (e, t, out, g, p) => {
+  const gg = e.gain(0, out);
+  const lp = e.filter("lowpass", 620 * p, 1.2, gg);
+  e.osc("sawtooth", 98 * p, t, 2.7, e.gain(0.55, lp));
+  e.noise(t, 2.7, e.filter("bandpass", 1250 * p, 0.6, e.gain(0.5, gg)));
+  gg.gain.setValueAtTime(0.0001, t);
+  gg.gain.linearRampToValueAtTime(0.3 * g, t + 0.7);
+  gg.gain.setValueAtTime(0.3 * g, t + 2);
+  gg.gain.linearRampToValueAtTime(0.0001, t + 2.7);
+});
+
+defSfx("cannonKnock", 7, 1.9, (e, t, out, g, p) => {
+  for (let i = 0; i < 4; i++) {
+    const at = t + i * 0.13;
+    tone(e, at, out, "triangle", (i % 2 ? 205 : 240) * p, 0.55 * g * (1 - i * 0.15), 0.002, 0.11, 120 * p);
+  }
+  burst(e, t, out, "bandpass", 2100 * p, 3, 0.5 * g, 0.002, 0.07);
+  burst(e, t + 0.04, out, "bandpass", 900 * p, 1.1, 0.55 * g, 0.12, 0.6);
+  tone(e, t + 0.55, out, "sawtooth", 150 * p, 0.12 * g, 0.4, 0.75, 72 * p);
+});

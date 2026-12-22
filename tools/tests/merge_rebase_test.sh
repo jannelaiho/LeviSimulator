@@ -49,7 +49,7 @@ case "$*" in
     jq -n '[[{author:{login:"author"}}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
     jq -n --arg sha "$TEST_REVIEWED" \
-      '[[{commit_id:$sha,state:"COMMENTED",user:{login:"reviewer"},body:"Verdict: no blocking findings",author_association:"OWNER"}]]' ;;
+      '[[{commit_id:$sha,state:"COMMENTED",user:{login:"reviewer"},body:("Verdict: no blocking findings\n\n" + (env.TEST_RECORD // "")),author_association:"OWNER"}]]' ;;
   'api -X PUT repos/upstream/project/pulls/42/merge '*) echo "${TEST_PUT_ERROR:-gh: Pull Request is not mergeable (HTTP 405)}" >&2; exit 1 ;;
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end') echo open ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo "$TEST_HEAD" ;;
@@ -275,4 +275,120 @@ for message in 'unexpected EOF' 'gh: Bad credentials (HTTP 401)' 'gh: Server Err
   grep -Fq 'the squash merge request failed' "$tmp/output"
 done
 
-printf '%s\n' 'PASS merge keeps a review and a test:pr record only for a patch-equivalent or cleanly replayed rebase'
+# The review of a stacked pull request records the base it was compared with. After the parent's squash merge the review
+# is kept when the moved commits make exactly that change.
+edit() {
+  sed -i.bak "$2" "$1" && rm "$1.bak"
+}
+set_main() {
+  main=$(git -C "$tmp/repo" rev-parse HEAD)
+  git -C "$tmp/repo" update-ref refs/remotes/origin/main "$main"
+  export TEST_MAIN="$main"
+}
+set_head() {
+  TEST_HEAD=$(git -C "$tmp/worktree" rev-parse HEAD)
+  export TEST_HEAD
+}
+refused() {
+  test "$status" = 3 && grep -Eq "$1" "$tmp/output" || { cat "$tmp/output" >&2; exit 1; }
+}
+git -C "$tmp/repo" checkout -q -B main "$main"
+printf 'p1\np2\np3\np4\np5\np6\n' >"$tmp/repo/stack.ts"
+git -C "$tmp/repo" add stack.ts
+git -C "$tmp/repo" commit -q -m "stack start"
+start=$(git -C "$tmp/repo" rev-parse HEAD)
+git -C "$tmp/worktree" reset -q --hard main
+edit "$tmp/worktree/stack.ts" 's/p2/PARENT/'
+echo guard >"$tmp/worktree/guard.ts"
+git -C "$tmp/worktree" add guard.ts
+git -C "$tmp/worktree" commit -q -am "parent"
+parent=$(git -C "$tmp/worktree" rev-parse HEAD)
+edit "$tmp/worktree/stack.ts" 's/p5/CHILD/'
+git -C "$tmp/worktree" commit -q -am "child"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+edit "$tmp/repo/stack.ts" 's/p2/PARENT, fixed before its merge/'
+echo guard >"$tmp/repo/guard.ts"
+git -C "$tmp/repo" add guard.ts
+git -C "$tmp/repo" commit -q -am "parent squashed"
+set_main
+git -C "$tmp/worktree" reset -q --hard "$main"
+git -C "$tmp/worktree" cherry-pick "$reviewed" >/dev/null
+set_head
+export TEST_REVIEWED="$reviewed" TEST_RECORD="<!-- reviewed against: $parent -->"
+status=$(run_merge --rebased-after-review)
+reached_merge
+status=$(TEST_RECORD='' run_merge --rebased-after-review)
+refused 'the reviewed patch conflicts with the new base'
+status=$(TEST_RECORD="<!-- reviewed against: $main -->" run_merge --rebased-after-review)
+refused 'is not in its history'
+status=$(TEST_RECORD="<!-- reviewed against: $reviewed -->" run_merge --rebased-after-review)
+refused 'is not in its history'
+for change in 's/CHILD/CHILD changed/' 's/p6/p6 added/' 's/p1/p1 changed/' 's/PARENT, fixed/PARENT, broken/'; do
+  edit "$tmp/worktree/stack.ts" "$change"
+  git -C "$tmp/worktree" commit -q -am "edited after the review"
+  set_head
+  status=$(run_merge --rebased-after-review)
+  refused 'conflicts with the new base|the head changed after the review'
+  git -C "$tmp/worktree" reset -q --hard HEAD~1
+done
+
+# A commit the parent dropped before its merge was never in the reviewed change, so it does not come along with it.
+git -C "$tmp/worktree" reset -q --hard "$parent"
+echo dropped >"$tmp/worktree/dropped.ts"
+git -C "$tmp/worktree" add dropped.ts
+git -C "$tmp/worktree" commit -q -m "dropped by the parent"
+dropped=$(git -C "$tmp/worktree" rev-parse HEAD)
+edit "$tmp/worktree/stack.ts" 's/p5/CHILD/'
+git -C "$tmp/worktree" commit -q -am "child"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+git -C "$tmp/worktree" reset -q --hard "$main"
+git -C "$tmp/worktree" cherry-pick "$dropped" "$reviewed" >/dev/null
+set_head
+export TEST_REVIEWED="$reviewed" TEST_RECORD="<!-- reviewed against: $dropped -->"
+status=$(run_merge --rebased-after-review)
+refused 'the head changed after the review'
+
+# Reviewed against main, a child that undoes a line of its parent shows no trace of it; the move to main then does.
+git -C "$tmp/worktree" reset -q --hard "$parent"
+git -C "$tmp/worktree" rm -q guard.ts
+echo own >"$tmp/worktree/own.ts"
+git -C "$tmp/worktree" add own.ts
+git -C "$tmp/worktree" commit -q -m "child without the guard"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+git -C "$tmp/worktree" reset -q --hard "$main"
+git -C "$tmp/worktree" cherry-pick "$reviewed" >/dev/null
+set_head
+export TEST_REVIEWED="$reviewed"
+status=$(TEST_RECORD='' run_merge --rebased-after-review)
+refused 'conflicts with the new base|the head changed after the review'
+
+# A change main reverted after the child took it in does not come back under the child's review.
+git -C "$tmp/repo" checkout -q --detach "$start"
+echo x >"$tmp/repo/x.ts"
+git -C "$tmp/repo" add x.ts
+git -C "$tmp/repo" commit -q -m "x"
+with_x=$(git -C "$tmp/repo" rev-parse HEAD)
+git -C "$tmp/worktree" reset -q --hard "$parent"
+git -C "$tmp/worktree" merge -q --no-edit "$with_x" >/dev/null
+edit "$tmp/worktree/stack.ts" 's/p5/CHILD/'
+git -C "$tmp/worktree" commit -q -am "child"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+git -C "$tmp/repo" rm -q x.ts
+edit "$tmp/repo/stack.ts" 's/p2/PARENT, fixed before its merge/'
+echo guard >"$tmp/repo/guard.ts"
+git -C "$tmp/repo" add guard.ts
+git -C "$tmp/repo" commit -q -am "x reverted, parent squashed"
+set_main
+git -C "$tmp/worktree" reset -q --hard "$main"
+edit "$tmp/worktree/stack.ts" 's/p5/CHILD/'
+echo x >"$tmp/worktree/x.ts"
+git -C "$tmp/worktree" add x.ts
+git -C "$tmp/worktree" commit -q -am "child with x"
+set_head
+export TEST_REVIEWED="$reviewed"
+for record in '' "<!-- reviewed against: $parent -->"; do
+  status=$(TEST_RECORD="$record" run_merge --rebased-after-review)
+  refused 'conflicts with the new base|the head changed after the review'
+done
+
+printf '%s\n' 'PASS merge keeps a review and a test:pr record only for a patch-equivalent or cleanly replayed rebase, a stacked one included'

@@ -520,7 +520,7 @@ export class NuuttiGoats {
 }
 
 export default defineFeature("nuutti", {
-  after: ["events", "season", "net", "cabins", "quests"],
+  after: ["events", "season", "net", "cabins"],
   mount(ctx) {
     const goats = new NuuttiGoats(ctx);
     goats.planAhead();
@@ -530,11 +530,7 @@ export default defineFeature("nuutti", {
     });
     ctx.onFrame("afterRemotes", (f) => goats.dressPlayers(f.state));
 
-    const heard = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === NUUTTI_QID) goats.hear(id, nick, op, data);
-      else heard?.(id, nick, op, qid, data);
-    };
+    ctx.onDispose(net.listenQuest(NUUTTI_QID, (id, nick, op, data) => goats.hear(id, nick, op, data)));
 
     ctx.onDispose(
       registerAction({
@@ -580,10 +576,7 @@ export default defineFeature("nuutti", {
         at: (s) => goats.nearestGoat(s),
       }),
     );
-    ctx.onDispose(() => {
-      net.onQuest = heard;
-      goats.dispose();
-    });
+    ctx.onDispose(() => goats.dispose());
     ctx.debug("nuutti", goats);
     return goats;
   },

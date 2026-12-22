@@ -37,6 +37,7 @@ import {
   type WireLook,
   type WireState,
 } from "./protocol";
+import { type ListenQuest, QuestListeners } from "./questListeners";
 import { missedRenames } from "./renames";
 import { type RemotePlayer, RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves";
@@ -44,6 +45,7 @@ import { climbToWire } from "../player/climbPose";
 import { voiceTakesT } from "../voice/flag";
 import { isHotTubSeat } from "../world/seats";
 import { onBoard } from "../sim/board";
+import { onTouch } from "../ui/touchTexts";
 
 export const NO_OFFERS: readonly RideOffer[] = [];
 
@@ -122,7 +124,8 @@ export class Net {
   chatHook?: (id: number, nick: string, text: string, self: boolean) => boolean;
   onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
   onRename?: (from: string, to: string) => void;
-  onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
+  private questListeners = new QuestListeners();
+  readonly listenQuest: ListenQuest = (qid, handler) => this.questListeners.listen(qid, handler);
   onFeed?: (m: unknown[]) => void;
   onScores?: (m: unknown[]) => void;
   private passengers = new Map<number, string>();
@@ -181,7 +184,7 @@ export class Net {
           if (w.players.length && !back && !this.client.watch)
             this.chat.line(
               "sys",
-              `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press ${voiceTakesT() ? "Enter" : "T"} to chat.`,
+              onTouch(`${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press ${voiceTakesT() ? "Enter" : "T"} to chat.`),
             );
           this.onWelcome?.(w.room, this.resumed);
         },
@@ -241,7 +244,7 @@ export class Net {
         notice: (_code, text) => this.chat.line("err", text),
         hit: (attacker, target, kind, ax, az, kmh) => this.onHit(attacker, target, kind, ax, az, kmh ?? 0),
         ping: (id, nick, x, z, label) => !this.client.watch && this.onPing?.(id, id === this.selfId ? "You" : nick, x, z, label),
-        quest: (id, nick, op, qid, data) => !this.client.watch && this.onQuest?.(id, nick, op, qid, data),
+        quest: (id, nick, op, qid, data) => !this.client.watch && this.questListeners.hear(id, nick, op, qid, data),
         robbed: (id, nick) => this.onRobbed?.(id, nick),
         parked: (id, pk) => this.onParked?.(id, pk),
         shot: (id, weapon, ax, az, yaw, pitch) => this.onShot?.(id, weapon, ax, az, yaw, pitch),
@@ -436,7 +439,7 @@ export class Net {
       }
       case "help":
       case "?":
-        return this.chat.line("sys", "/nick NewName · /who · /room [name] · T or Enter to chat, Esc to cancel");
+        return this.chat.line("sys", onTouch("/nick NewName · /who · /room [name] · T or Enter to chat, Esc to cancel"));
       default:
         return this.chat.line("err", `Unknown command /${cmd}. Try /help`);
     }

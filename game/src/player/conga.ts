@@ -304,11 +304,7 @@ export class CongaGlue {
     const prevBits = o.net.emoteBits;
     o.net.emoteBits = () =>
       this.mode !== 0 && this.onFoot(o.getState()) ? emoteToBits(this.mode === 1 ? CONGA_HEAD_EMOTE : CONGA_EMOTE) : (prevBits?.() ?? 0);
-    const prevQ = o.net.onQuest;
-    o.net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === CONGA_QID) this.receive(id, nick, op, data);
-      else prevQ?.(id, nick, op, qid, data);
-    };
+    o.net.listenQuest(CONGA_QID, (id, nick, op, data) => this.receive(id, nick, op, data));
     const prevEm = o.avatar.emote;
     o.avatar.emote = (t, mode, time) => {
       if (this.mode !== 0 && mode === "walk") return congaPose(t, this.mode === 1);

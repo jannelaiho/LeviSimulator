@@ -4,15 +4,9 @@ import { HeldSlots, keepsSlot, type Held } from "../src/net/resume";
 import { LOCAL_TEST_RESUME_GRACE_MS, feedDebug } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
-import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto";
 import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
-import { ROADMOOSE_QID, validRoadMoose } from "../src/roadmoose/proto";
-import { HANDS_QID, validHands } from "../src/hands/proto";
-import { TREE_QID, validTree } from "../src/fallentree/proto";
-import { HUSKY_QID, validHusky } from "../src/huskyrun/proto";
-import { NUUTTI_QID, validNuutti } from "../src/nuutti/wire";
-import { BOLT_QID, validBolt } from "../src/reindeerbolt/proto";
-import { HELI_QID, validHeli } from "../src/heli/proto";
+import "./questChecks";
+import { questAllowed } from "./questChecks/registry";
 import { KNOCK_QID, SnowKeep, type SnowKeepSave, type SnowOut } from "../src/snowman/keep";
 import { budgetFetch, voiceMessage, voiceOff, type VoiceConn, type VoiceEnv, type VoiceRoom, type WireCall } from "./voice";
 import { VOICE_MSG_MAX } from "../src/voice/proto";
@@ -82,8 +76,6 @@ import {
   QUEST_RATE,
   ROOM_CAP,
   validQuest,
-  validShotski,
-  SHOTSKI_QID,
   validLook,
   validParked,
   releaseParked,
@@ -121,25 +113,6 @@ import {
   EMOTE_SHIFT,
   PEE_EMOTE_WIRE,
   PEE_GRACE_MS,
-  PEE_QID,
-  validPee,
-  HUNT_QID,
-  validHunt,
-  CONGA_QID,
-  RACE_QID,
-  TOURS_QID,
-  validTours,
-  validConga,
-  validRace,
-  validMinigame,
-  validBarGame,
-  validArmDuel,
-  validAvanto,
-  AVANTO_QID,
-  BARGAME_QID,
-  ARM_QID,
-  MOLKKY_QID,
-  ICEFISH_QID,
 } from "../src/net/protocol";
 
 interface Attachment {
@@ -589,31 +562,22 @@ export class Room extends DurableObject<Env> {
     if (c.questTok < 1) return this.strike(ws, c, 1);
     const q = validQuest(m[1], m[2], m[3]);
     if (!q) return this.strike(ws, c, 2);
-    if (q.qid === SHOTSKI_QID && !validShotski(q.op, q.data, c.a.id, c.a.s ?? null)) return;
-    if (q.qid === HUNT_QID && !validHunt(q.op, q.data, c.a.s ?? null)) return;
-    if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return;
-    if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return;
-    if (q.qid === BOLT_QID && !validBolt(q.op, q.data)) return;
-    if (q.qid === NUUTTI_QID && !validNuutti(q.op, q.data)) return;
-    if (q.qid === RACE_QID && !validRace(q.op, q.data, c.a.id, c.a.s ?? null)) return;
-    if (q.qid === BARGAME_QID && !validBarGame(q.op, q.data, c.a.s ?? null)) return;
-    if (q.qid === ARM_QID && !validArmDuel(q.op, q.data, c.a.id, c.a.s ?? null)) return;
-    if (q.qid === ROADMOOSE_QID && !validRoadMoose(q.op, q.data)) return;
-    if (q.qid === AVANTO_QID && !validAvanto(q.op, q.data, c.a.id, c.a.s ?? null)) return;
-    if ((q.qid === MOLKKY_QID || q.qid === ICEFISH_QID) && !validMinigame(q.qid, q.op, q.data, c.a.id, c.a.s ?? null)) return;
-    if (q.qid === TOURS_QID && !validTours(q.op, q.data, c.a.s ?? null)) return;
-    if (q.qid === SNOW_QID && !validSnowball(q.op, q.data, c.a.s ?? null)) return;
-    if (q.qid === FIGHT_QID && !validFight(q.op, q.data, c.a.s ?? null)) return;
+    const allowed = questAllowed(q.qid, {
+      op: q.op,
+      data: q.data,
+      sender: c.a.id,
+      state: c.a.s ?? null,
+      lastOut: c.a.out ?? null,
+      peeing: !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS,
+      sinceJoinMs: now - c.born,
+    });
+    if (!allowed) return;
     if (q.qid === SLED_QID) {
       let t: Conn | null = null;
       for (const o of this.conns.values()) if (o.a.id === q.data[0]) t = o;
       if (!validSledBump(q.op, q.data, c.a.id, c.a.s ?? null, t?.a.s ?? null, now - (c.sledT ?? 0), c.moveX, c.moveZ, t?.moveX, t?.moveZ)) return;
       c.sledT = now;
     }
-    if (q.qid === TREE_QID && !validTree(q.op, q.data, now - c.born)) return;
-    if (q.qid === HUSKY_QID && !validHusky(q.op, q.data)) return;
-    if (q.qid === HELI_QID && !validHeli(q.op, q.data, c.a.s ?? null, c.a.out)) return;
-    if (q.qid === HANDS_QID && !validHands(q.op, q.data, c.a.s ?? null)) return;
     let snowOut: SnowOut[] = [];
     if (q.qid === KNOCK_QID) {
       const s = c.a.s;

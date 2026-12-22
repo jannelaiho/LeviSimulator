@@ -480,15 +480,11 @@ export default defineFeature("heliFly", {
       held: null,
       pin: { x: 0, y: 0, z: 0 },
     };
-    const prevQuest = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === HELI_QID) remote.hear(id, net.selfId, op, data, rest);
-      else prevQuest?.(id, nick, op, qid, data);
-    };
+    const stopListening = net.listenQuest(HELI_QID, (id, _nick, op, data) => remote.hear(id, net.selfId, op, data, rest));
     const call = new ParkedCall((op, data) => net.sendQuest(op, HELI_QID, data));
     ctx.onDispose(() => {
       net.mountBits = prevBits;
-      net.onQuest = prevQuest;
+      stopListening();
       if (k.pad) touchPad.release("heliFly");
       remoteMount.pose = prevPose;
       remote.clear();

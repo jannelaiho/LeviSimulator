@@ -4,6 +4,7 @@ import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
 import { touchFullscreenEntry } from "./pwa";
 import { stripEmoji } from "./theme";
+import { KEYCAP, namesKey, touchText } from "./touchTexts";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
@@ -372,15 +373,6 @@ export class TouchControls {
     addEventListener("orientationchange", lose);
     screen.orientation?.addEventListener?.("change", lose);
     patchTexts();
-    new MutationObserver((recs) => {
-      for (const r of recs)
-        for (const n of r.addedNodes) {
-          const el = n instanceof HTMLElement ? n : null;
-          if (el && /\bT to chat\b/.test(el.textContent ?? ""))
-            for (const t of textNodes(el))
-              t.textContent = t.textContent!.replace(/Press T to chat/g, "Tap Chat to talk").replace(/\bT to chat\b/g, "Chat button to talk");
-        }
-    }).observe(document.body, { childList: true, subtree: true });
   }
 
   update(): void {
@@ -434,7 +426,7 @@ export class TouchControls {
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
       const dup =
         !!pr &&
-        pr.innerHTML.split(" · ").every((h) => {
+        ((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML).split(" · ").every((h) => {
           const m = /^\s*(?:Hold )?<b>(?:Hold )?([^<]+)<\/b>/i.exec(h);
           return (!!m && keys.has(m[1].trim().toLowerCase())) || /^\s*<strong>Wheel<\/strong>/i.test(h);
         });
@@ -1085,18 +1077,10 @@ export function slotIcon(label: string): IconName {
 
 const KEYTOK = String.raw`(?:[A-Z]|[A-Z]\/[A-Z]|Space|SPACE|Shift|SHIFT|Esc|ESC|Enter|ENTER|Tab|TAB|LMB|RMB|Click|CLICK|\d+(?:[–-]\d+)?|[←→↑↓]|↑\/↓|←\/→)`;
 const KEYHINT = new RegExp(String.raw`^(?:Hold |HOLD )?${KEYTOK}(?:\s*(?:\/|or)\s*${KEYTOK})*:?\s+\S`);
-function fix(t: string): string {
-  return t
-    .replace(/Shift\+LMB: throw/g, "THROW: throw")
-    .replace(/\bLMB: throw/g, "THROW: throw")
-    .replace(/with LMB\b/g, "with the HIT button")
-    .replace(/\bLMB\b/g, "HIT")
-    .replace(/\bRMB aim\b/g, "AIM to aim")
-    .replace(/\bRMB\b/g, "AIM")
-    .replace(/\bHold I to\b/g, "Tap the bag to")
-    .replace(/\(hold I\)/g, "(tap the bag)")
-    .replace(/\bClick\b/g, "Tap")
-    .replace(/\bclick\b/g, "tap");
+function unwrapCaps(el: HTMLElement): void {
+  for (const b of el.querySelectorAll("b:not(.k b), kbd")) if (KEYCAP.test(b.textContent ?? "")) b.replaceWith(b.textContent ?? "");
+  for (const sep of el.querySelectorAll(".kc-sep")) sep.replaceWith(":");
+  el.normalize();
 }
 function touchWords(jump: string): void {
   for (const el of document.querySelectorAll<HTMLElement>(".toast, .hud-prompt, .ph-foot, .so-line")) {
@@ -1108,15 +1092,16 @@ function touchWords(jump: string): void {
         continue;
       }
     }
-    if (!/LMB|RMB|[Cc]lick|[Hh]old I\b|Space|SPACE|·/.test(txt)) continue;
-    for (const b of el.querySelectorAll("b")) if (/^space$/i.test(b.textContent ?? "") && b.textContent !== jump) b.textContent = jump;
+    if (el.classList.contains("hud-prompt") && document.documentElement.classList.contains("tc-dup")) continue;
+    if (!namesKey(txt) && !txt.includes("·")) continue;
+    if (!el.classList.contains("ph-foot")) unwrapCaps(el);
     for (const n of textNodes(el)) {
       let v = n.nodeValue ?? "";
       if (el.classList.contains("ph-foot") && v.includes(" · ")) {
         const keep = v.split(" · ").filter((x) => !KEYHINT.test(x.trim()));
         v = keep.join(" · ");
       } else if (el.classList.contains("ph-foot") && KEYHINT.test(v.trim()) && v.length < 24) v = "";
-      v = fix(v);
+      v = touchText(v, jump);
       if (v !== n.nodeValue) n.nodeValue = v;
     }
   }
@@ -1139,23 +1124,6 @@ function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {
 function patchTexts(): void {
   const b = document.querySelector<HTMLElement>(".title [data-a=new]:only-child");
   if (b && /click/i.test(b.textContent ?? "")) b.textContent = "Tap to start";
-  const tbl = document.querySelector<HTMLElement>(".overlay.help table");
-  if (tbl) {
-    const rows: [string, string][] = [
-      ["Left thumb", "Move · push to the rim to run"],
-      ["Right thumb", "Drag to look around"],
-      ["Jump", "Jump (Pole / Kick / Brake when that is what it does)"],
-      ["Yellow button", 'Says what it does right now · "hold:" for the second action · a red ring = hold to confirm'],
-      ["Hands", "Tap: use what you hold · start dragging at once: items and emotes"],
-      ["Labels in the world", "Tap one to use that thing"],
-      ["Car / snowmobile", "Stick steers · Gas and Brake pedals (hold Brake to reverse)"],
-      ["Gun", "Aim toggles · Fire shoots, drag from it to aim · Reload, scope, hold breath · Holster puts it away"],
-      ["Menu", "Map, chat, help, options · the phone has its own button"],
-    ];
-    tbl.innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
-  }
-  const foot = document.querySelector<HTMLElement>(".overlay.help .menu-foot span:last-child");
-  if (foot) foot.textContent = "Tap to close";
   for (const l of document.querySelectorAll<HTMLElement>(".snd-panel label"))
     for (const n of l.childNodes) if (n.nodeType === 3 && /mouse/i.test(n.textContent ?? "")) n.textContent = n.textContent!.replace(/mouse/i, "look");
 }

@@ -388,9 +388,6 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(fly.includes("if(goesHome(parked,f.state.player))"), "judged by the owner's place outdoors, not the camera, which is in room coordinates indoors");
   const p = m.parkedFromWire(at);
   check(p.x === 1000 && p.z === -500 && Math.abs(p.yaw - Math.PI / 2) < 1e-9, "the place and heading come back");
-  const room = flatSource(new URL("../worker/room.ts", import.meta.url));
-  const guard = room.search(/\w+\.qid===HELI_QID&&!validHeli\(\w+\.op,\w+\.data,c\.a\.s\?\?null,c\.a\.out\)\)return/);
-  check(guard > 0 && guard < room.indexOf('broadcast(["Q",c.a.id'), "the room checks every report before it passes it on");
 }
 
 {

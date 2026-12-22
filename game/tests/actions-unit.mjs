@@ -235,6 +235,12 @@ try {
     ok(first() === "quest", `a quest giver beside a parked car, a passer-by, someone asking for a cigarette and a busking spot gets E (${first()})`);
     crowd.push(person("door", 500, 0, -1.5));
     ok(first() === "door", `a door you face still beats the quest giver behind you (${first()})`);
+    for (const off of crowd.splice(0)) off();
+    crowd.push(person("talk", 300, 0, -0.6), person("crime:busk", 200, 0.3, 0.7));
+    ok(first() === "crime:busk", `on a busking spot in a crowd E is busking (${first()})`);
+    crowd.pop()();
+    crowd.push(person("crime:busk", 200, 0.3, 2.5));
+    ok(first() !== "crime:busk", `a step away from it the people get E again (${first()})`);
   } finally {
     for (const off of crowd) off();
     log.length = 0;

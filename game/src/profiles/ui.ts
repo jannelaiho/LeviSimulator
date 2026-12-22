@@ -207,7 +207,7 @@ export class Creator {
       f("Colour", sw("jacket", JACKET_COLOURS)) +
       f("Detail", sw("accent", ACCENT_COLOURS)) +
       f("Lift pass", seg("pass", OFF_ON)) +
-      `<div class="pf-sec">Pants</div>` +
+      `<div class="pf-sec">Trousers</div>` +
       f("Outfit", seg("suit", SUIT_STYLES)) +
       f("Style", seg("pantsStyle", PANTS_STYLES)) +
       (L.suit ? "" : f("Colour", sw("pants", PANTS_COLOURS))) +

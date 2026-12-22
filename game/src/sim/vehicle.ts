@@ -2270,7 +2270,7 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
           spd > 14
             ? pick(s, [
                 `Wipers on maximum at ${Math.round(spd * 3.6)} km/h, blower on hurricane. Steering: optional.`,
-                "Wipers on maximum, blower on hurricane. Rally Finland would be proud.",
+                "Wipers on maximum, blower on hurricane. A rally driver would be proud.",
               ])
             : pick(s, ["Wipers on max, blower on full. Lapland car wash: drive-through edition.", "Wipers on max. The snow fights back. You win, mostly."]),
           "info",

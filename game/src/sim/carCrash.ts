@@ -478,9 +478,9 @@ export function npcCarCrash(s: SimState, kmh: number): void {
     toast(
       s,
       kmh > 45
-        ? "You T-boned a local. The other driver is out of the car and already on the phone to the vakuutusyhtiö (insurance)."
+        ? "You hit a local's car right in the side. The other driver is out of the car and already on the phone to the vakuutusyhtiö (insurance)."
         : pick(s, [
-            "Fender bender. The other driver gets out to inspect the damage, slowly, in silence.",
+            "A bent bumper. The other driver gets out to inspect the damage, slowly, in silence.",
             "Kolari! A small one. Somebody's Saturday just got worse.",
           ]),
       "bad",

@@ -50,7 +50,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
     state.player.z = meetAt.z - Math.cos(meetAt.yaw) * 1.0;
     state.player.y = world.heightAt(state.player.x, state.player.z);
     state.player.yaw = meetAt.yaw + Math.PI;
-    hud.toast({ text: "Kokoustila Poro is right in front of you: E to go in. Stand-up at the screen.", kind: "good" });
+    hud.toast({ text: "Kokoustila Poro is right in front of you. Go in: the stand-up is at the screen.", kind: "good" });
   }
   run.hotelStart = atHotel && !!loaded && !MEET_START && !hotelStartBlock(state);
   if (run.hotelStart) {

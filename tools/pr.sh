@@ -193,7 +193,7 @@ if [ "$record" = true ] && [ "$fix" = false ] && [ "$ignore_order" = false ] && 
   rc=0
   order=$(sh "$root/tools/merge-order.sh" 2>&1) || rc=$?
   case "$rc" in
-    0) ;;
+    0) [ -z "$order" ] || say "$order" >&2 ;;
     3)
       say "$order" >&2
       say 'test:pr: no test was run (see above); --ignore-order runs now, for when the other pull request is stuck' >&2

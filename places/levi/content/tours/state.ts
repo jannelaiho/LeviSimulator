@@ -8,7 +8,7 @@ export type { ToursState } from "./stateTypes";
 export const MEMORIES: Record<string, string> = {
   musher: "Musher: drove a dog team round the loop",
   musherFall: "Rule one: fell off the sled, the dogs went on alone",
-  musherFast: "Iditarod material: husky loop in under 1:50",
+  musherFast: "Husky material: husky loop in under 1:50",
   convoy: "Duckling: finished the snowmobile safari in line",
   convoyStar: "Model tourist: convoy score 90+",
   killswitch: "Kill switch: the guide switched your snowmobile off",

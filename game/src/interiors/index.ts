@@ -142,7 +142,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   salmiakki: [
     "You try salmiakki. Your face folds in on itself like a deck chair. A Finn nods with pride.",
     "Salty liquorice: the taste of Finnish resilience. You'll be tasting it until Tuesday.",
-    '"Turkinpippuri" extra strong. Your tongue files for divorce.',
+    '"Tulipippuri" extra strong. Your tongue files for divorce.',
   ],
   shelf: ["You browse. Rye bread, sausage, more rye bread. A fine selection of rye bread.", "Hand warmers: €9. Your hands cost less than that."],
   tv: [
@@ -188,7 +188,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
 const CLUB_DJ: Record<ClubConcept, string[]> = {
   disco: [
     '"Something from 1994? Everything I own is from 1994." The DJ flips the record.',
-    "You request ABBA-but-not-ABBA. The DJ plays a eurodance cover of a humppa classic. The students lose it.",
+    "You request the Swedes. You know the ones. The DJ plays a eurodance cover of a humppa classic. The students lose it.",
   ],
   techno: [
     'You ask for "something with words". The DJ stares at you through sunglasses for 32 bars.',
@@ -653,7 +653,7 @@ export class InteriorSystem {
       this.o.hooks.toast(
         gigOn(hourOfDay(s))
           ? `LIVE TONIGHT: ${BAND_NAME}! The whole hall is jumping.`
-          : `Live tonight 21–01: ${BAND_NAME}. Right now a sound engineer says "yksi, yksi" into a mic.`,
+          : `Live tonight 21:00–01:00: ${BAND_NAME}. Right now a sound engineer says "yksi, yksi" into a mic.`,
         "good",
       );
     if (e.lay.kind === "cabin") this.music.play("humppa", 0.9);
@@ -1018,7 +1018,7 @@ export class InteriorSystem {
         this.music.sfx("bell");
         return say("bell");
       case "band": {
-        if (!gigOn(hourOfDay(s))) return H.toast("The stage is empty. A roadie tapes down a setlist: live music 21–01.", "info");
+        if (!gigOn(hourOfDay(s))) return H.toast("The stage is empty. A roadie tapes down a setlist: live music 21:00–01:00.", "info");
         H.push({ type: "act", action: "request" });
         if (s.stats.money < SONG_TIP) return;
         return H.toast(`Up next: "${bandNow().next.name}". Excellent choice. (They had no choice.)`, "info");
@@ -1068,7 +1068,7 @@ export class InteriorSystem {
         lay.name,
         "reception · ski storage",
         [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })],
-        '"Welcome! Breakfast is 7–10, the sauna is on floor -1. Skis? The ski storage behind me rents them too."',
+        '"Welcome! Breakfast is 7–10, the sauna is on floor −1. Skis? The ski storage behind me rents them too."',
       );
     if (kind === "rental")
       return H.openCounter(

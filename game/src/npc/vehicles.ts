@@ -968,7 +968,7 @@ export class Vehicles {
           v.x,
           v.y + 2,
           v.z,
-          v.type === 4 ? "Out of the way, I'm plowing here!" : this.rng.pick(["TÖÖT!", "Poro! Again!", "*honk honk*", "Liiku nyt! (Move it!)", "Perkele…"]),
+          v.type === 4 ? "Out of the way, I'm ploughing here!" : this.rng.pick(["TÖÖT!", "Poro! Again!", "*honk honk*", "Liiku nyt! (Move it!)", "Perkele…"]),
         );
       }
     } else v.stopT = 0;

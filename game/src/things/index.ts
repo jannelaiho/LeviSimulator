@@ -18,6 +18,7 @@ import { FOREST_POIS } from "../npc/forestLife";
 import { xcNet } from "../sim/xcTrack";
 import { hasTours, tourSites } from "../../../places/levi/content/tours/sites";
 import { wxReport } from "../weather/report";
+import { fmtTemp } from "../weather/events";
 import { MachineView, type MachineSpot } from "./models";
 import { BoardOverlay, type BoardNotice } from "./board";
 import { FedFlame } from "./fedFlame";
@@ -414,7 +415,7 @@ export class ThingsGlue {
     if (wx && Number.isFinite(wx.tempC))
       lines.push({
         head: "WEATHER",
-        text: [`${wx.tempC} °C, wind ${wx.windMs} m/s`, wx.today, wx.tomorrow ? `Tomorrow: ${wx.tomorrow}` : ""].filter(Boolean).join(". ") + ".",
+        text: [`${fmtTemp(wx.tempC)}, wind ${wx.windMs} m/s`, wx.today, wx.tomorrow ? `Tomorrow: ${wx.tomorrow}` : ""].filter(Boolean).join(". ") + ".",
       });
     else lines.push({ head: "WEATHER", text: "Cold. Tomorrow: also cold." });
     const h = hourOfDay(s);

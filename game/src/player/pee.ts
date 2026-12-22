@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { bladderOf, canPee, PEE_BURST, PEE_DUR, PEE_URGENT, tempC, type SimState } from "../sim";
+import { bladderOf, canPee, PEE_BURST, PEE_DUR, PEE_URGENT, peeFreezes, type SimState } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
@@ -694,7 +694,7 @@ export class PeeGlue {
       if (dist2(k.x - gx, k.z - gz) > k.r + 0.18 || props.knockedDown(k.id)) continue;
       this.lampAct = act;
       this.o.push?.({ type: "pee", lamp: true });
-      if (tempC(this.o.getState()) <= -20) this.icicle(k.x, k.y, k.z, gx, gz, k.r);
+      if (peeFreezes()) this.icicle(k.x, k.y, k.z, gx, gz, k.r);
       return;
     }
   }

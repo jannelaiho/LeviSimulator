@@ -103,6 +103,8 @@ export interface IndoorFigure {
   pose: Pose;
   look: Look;
   flags: number;
+  /** undressed for the sauna */
+  bare: boolean;
 }
 
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
@@ -265,7 +267,7 @@ export class InteriorSystem {
     }
   >();
   private names: NameBox[] = [];
-  afterDraw: ((figs: IndoorFigure[]) => void) | null = null;
+  readonly afterDraw: ((figs: readonly IndoorFigure[]) => void)[] = [];
   coatHook: { label(s: SimState): string; use(s: SimState): void } | null = null;
   dareHook: { label(p: Point): string | null; use(p: Point, s: SimState): boolean; begin(s: SimState): void } | null = null;
   plungeHold = false;
@@ -710,6 +712,7 @@ export class InteriorSystem {
       budS = Infinity,
       freeNear = false;
     e.lay.seats.forEach((st, i) => {
+      if (this.life.playerSeats.has(i)) return;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       if (this.life.seatsTaken.has(i)) {
@@ -764,7 +767,7 @@ export class InteriorSystem {
     if (it.seat >= 0) return null;
     if (t.kind === "seat") {
       const st = e.lay.seats[t.i];
-      if (!st || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null;
+      if (!st || this.life.playerSeats.has(t.i) || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       return d > r ? null : (d / r) * 0.5 * fac(st.x, st.z);
@@ -854,7 +857,7 @@ export class InteriorSystem {
     if (it.seat < 0)
       e.lay.seats.forEach((st, i) => {
         const taken = this.life.seatsTaken.has(i);
-        if ((taken && fk !== `s${i}`) || st.type === "bed") return;
+        if ((taken && fk !== `s${i}`) || st.type === "bed" || this.life.playerSeats.has(i)) return;
         const d = Math.hypot(st.x - it.x, st.z - it.z);
         if (d > (st.y > 0.8 ? 1.7 : 1.1)) return;
         out.push({
@@ -1377,14 +1380,25 @@ export class InteriorSystem {
     this.lastLocalHead.copy(this.life.pHead);
     this.updateRemotes(dt, clock, beat, e.lay);
     this.flushRemoteChat();
-    if (this.afterDraw) {
+    if (this.afterDraw.length) {
       const f = this.figs;
       f.length = 0;
       const d = this.life.pDrawn;
-      f.push({ id: -1, x: d.x, y: d.y, z: d.z, yaw: d.yaw, pose: this.life.playerPose, look: bare ? bareLook(this.life.pLook) : this.life.pLook, flags: 0 });
+      if (!this.life.pHidden && this.life.playerBatch.group.visible)
+        f.push({
+          id: -1,
+          x: d.x,
+          y: d.y,
+          z: d.z,
+          yaw: d.yaw,
+          pose: this.life.playerPose,
+          look: bare ? bareLook(this.life.pLook) : this.life.pLook,
+          flags: 0,
+          bare,
+        });
       for (const [id, rp] of this.remotePoses)
-        if (rp.tag.visible) f.push({ id, x: rp.x, y: rp.y, z: rp.z, yaw: rp.yaw, pose: rp.pose, look: rp.look, flags: rp.flags });
-      this.afterDraw(f);
+        if (rp.tag.visible) f.push({ id, x: rp.x, y: rp.y, z: rp.z, yaw: rp.yaw, pose: rp.pose, look: rp.look, flags: rp.flags, bare });
+      for (const draw of this.afterDraw) draw(f);
     }
 
     if (!seat) rig.follow(fp.yaw, fp.x, fp.z, dt);

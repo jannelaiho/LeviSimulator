@@ -22,6 +22,7 @@ export interface ContextAction {
   aim?(s: SimState): number;
   minor?: boolean;
   ambient?: boolean;
+  yields?: boolean;
   ground?: boolean;
   at?(s: SimState): { x: number; y?: number; z: number; r?: number } | null;
 }
@@ -97,6 +98,8 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
     ambientAlt = null;
     heldUnder = null;
     heldOver = null;
+    yieldAlt = null;
+    giveWay(out, s);
   }
   if (key === "E" && out.some((e) => e.a.minor) && out.some((e) => !e.a.minor && e.label)) {
     const real = out.filter((e) => !e.a.minor);
@@ -109,12 +112,43 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
       return real;
     }
     if (alt && alt.a.priority > real[0].a.priority) minorAlt = alt;
+    keepHoldUnder(real, s);
     return real;
   }
   if (key === "E" && out.length > 1 && out[0].a.ambient && !out[0].a.hold) {
     heldUnder = firstHold(out, 1, s);
   }
+  if (key === "E") keepHoldUnder(out, s);
   return out;
+}
+const NEVER_BEFORE_GIVING = new Set(["voice-mute", "pee", "pee:urgent"]);
+const THEFT = /^(Steal|Hijack)\b/;
+const TAXI_NEAR = 4;
+function beatsGiving({ a, label }: Avail, faced: boolean): boolean {
+  if (!label || PEOPLE.has(a.id) || (a.id === "vehicle" && THEFT.test(label))) return false;
+  return a.ambient ? !faced : !a.minor;
+}
+function firstWithout(rest: Avail[], s: SimState): Avail | undefined {
+  const real = rest.filter((e) => !e.a.minor);
+  const before = rival;
+  const top = ranked(real.some((e) => e.label) ? real : rest, s)[0];
+  rival = before;
+  return top;
+}
+function giveWay(out: Avail[], s: SimState): void {
+  const giving = out.find((e) => e.a.yields);
+  if (!giving) return;
+  const rest = out.filter((e) => e !== giving && !NEVER_BEFORE_GIVING.has(e.a.id));
+  const next = firstWithout(rest, s);
+  if (!next || !beatsGiving(next, (giving.a.aim?.(s) ?? 0) >= AIM_STEAL)) return;
+  yieldAlt = giving;
+  out.length = 0;
+  out.push(...rest);
+}
+function keepHoldUnder(list: Avail[], s: SimState): void {
+  if (!list[0]?.a.yields) return;
+  heldUnder = firstHold(list, 1, s);
+  heldOver = list[0].a;
 }
 type Listed = { t: number; s: SimState | null; room: string; mode: string; seq: number; list: { a: ContextAction; label: string }[] };
 const listed: Record<ActionKey, Listed> = {
@@ -149,6 +183,7 @@ function firstHold(list: { a: ContextAction }[], from: number, s: SimState): Con
 }
 let minorAlt: { a: ContextAction; label: string } | null = null;
 let ambientAlt: { a: ContextAction; label: string } | null = null;
+let yieldAlt: Avail | null = null;
 let heldUnder: ContextAction | null = null;
 let heldOver: ContextAction | null = null;
 const NO_ACTION: ContextAction = { id: "", priority: 0, label: () => null, run: () => false };
@@ -165,6 +200,7 @@ function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: stri
   }
   if (minorAlt && minorAlt.a !== a) return minorAlt;
   if (rival && rival.for === a) return rival.alt;
+  if (yieldAlt && yieldAlt.a !== a) return yieldAlt;
   return ambientAlt && ambientAlt.a !== a ? ambientAlt : null;
 }
 
@@ -274,6 +310,9 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   if (cand.some((q) => q.e.a.id === "door" && (q.faced || q.d < DOOR_TOUCH))) for (const q of cand) if (q.e.a.id === "crime:pickpocket") q.c += 1e3;
   if (hasAction(cand, "lift")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
+  const purse = cand.find((q) => q.e.a.id === "crime:pickpocket");
+  if (purse) for (const q of cand) if (q.e.a.id === "talk" && Math.hypot(q.x - purse.x, q.z - purse.z) < 0.3) q.c += 2e3;
+  for (const q of cand) if (q.d < TAXI_NEAR && q.e.a.id === "vehicle" && q.e.label.startsWith("Get in the taxi")) q.c = -2;
   if (hasAction(cand, "conga:join")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   // are about equal, so the prompt already showing kept E: walking up before they lit up never offered it.
   if (hasAction(cand, "bum")) for (const q of cand) if (q.e.a.id === "talk") q.c += 1e3;

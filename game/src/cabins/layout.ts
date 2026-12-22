@@ -12,12 +12,13 @@ const SX0 = 1.5,
   SZ0 = -D / 2 - 2.4,
   SZ1 = -D / 2;
 const SAUNA_DOOR_X = 2.3;
+const BENCH_STEP = 0.75;
 
 export const CATALOGUE_AT = { x: 0.5, z: -1.1, r: 1.1 } as const;
 
 export const SHELF_AT = { x: -0.95, z: 1.9, r: 0.95 } as const;
 
-export function cabinLayout(id: string, name: string, decor: readonly DecorId[], finds: readonly FindId[] = []): InteriorLayout {
+export function cabinLayout(id: string, name: string, decor: readonly DecorId[], finds: readonly FindId[] = [], guest = false): InteriorLayout {
   const seed = hashStr(id + ":home");
   const l = new L(new Rand(seed));
   const has = (d: DecorId) => decor.includes(d);
@@ -53,7 +54,7 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
   l.openings[l.openings.length - 1].swing = 1;
   l.prop("lauteet", (SX0 + SX1) / 2, SZ0 + 0.55, { w: SX1 - SX0, d: 1.1 });
   l.solid((SX0 + SX1) / 2, SZ0 + 0.55, SX1 - SX0, 1.1);
-  l.seat((SX0 + SX1) / 2, SZ0 + 0.45, PI, 0.95, "bench");
+  for (const off of [0, -BENCH_STEP, BENCH_STEP]) l.seat((SX0 + SX1) / 2 + off, SZ0 + 0.45, PI, 0.95, "bench");
   const kx = SX1 - 0.5,
     kz = SZ1 - 0.5;
   l.prop("kiuas", kx, kz, {});
@@ -91,7 +92,7 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
     l.solid(SHELF_AT.x, D / 2 - 0.13, 1.55, 0.26);
   }
 
-  return l.build("hotel", id, name, "Your cabin. Quiet, warm, and it smells of pine and old sauna.", seed, {
+  return l.build("hotel", id, name, `${guest ? "Your friend's" : "Your"} cabin. Quiet, warm, and it smells of pine and old sauna.`, seed, {
     hemi: { sky: "#ffd6a8", ground: "#3a2416", i: 0.85 },
     background: "#0e0804",
     spawn: { x: -2.5, z: D / 2 - 1.2, yaw: 0 },

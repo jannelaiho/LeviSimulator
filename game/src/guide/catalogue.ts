@@ -279,7 +279,7 @@ export const ENTRIES: GuideEntry[] = [
     how: "Hold I: draw · G/right mouse aim · F/left mouse fire · E on a hunter: join · E on the kill: take it",
     at: rental,
     open: (c) => c.hour >= 8 && c.hour < 16.5,
-    done: (c) => c.ach("hunt") || c.ls("levisim.hunt"),
+    done: (c) => c.ach("hunt") || !!c.s.hunt?.card,
     tip: (c, d) => (c.hour >= 8 && c.hour < 15 ? `Hunting season is open. Licences at Erä-Pöllö (Ski Rental back counter), ${d}.` : null),
   },
   {
@@ -732,7 +732,7 @@ export const ENTRIES: GuideEntry[] = [
     pitch: "Punch, shove, kick. The bouncers will help you leave.",
     where: "Anywhere, sadly.",
     when: "Always",
-    price: "Fines, bans, a night in the putka",
+    price: "Fines and bans",
     how: "F punch (hold: haymaker) · G shove/guard · V kick",
     done: (c) => c.ach("knockdowns") || c.ach("bounced"),
   },

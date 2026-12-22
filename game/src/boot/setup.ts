@@ -43,6 +43,7 @@ import { openBooth, openCounter, overlayOpen, toggleMap } from "./overlays";
 import { Cover } from "./cover";
 import { mountArtSetting, mountCredits, mountPlaySettings } from "./settings";
 import { mountTouch } from "./touch";
+import { needsNewPage, openNewPage } from "./newPage";
 import { replayIntro, startTrip } from "./trip";
 
 export const saveGame = (g: Game): boolean => !g.run.playing || g.profiles.save(g.run.state, serialize(g.run.state));
@@ -143,8 +144,10 @@ export async function bootCore(g: Game): Promise<void> {
     introPlaying: false,
     last: performance.now(),
     acc: 0,
+    resumed: false,
     hotelStart: false,
     keepPlace: false,
+    left: null,
     timeScale: 1,
     virtMs: 0,
     guideFirst: null,
@@ -192,7 +195,7 @@ export function bootSystems(g: Game): void {
   const { f, world, hud, scene, host, commands, npcs, controls, avatar, drive, map } = g;
   g.run.guideFirst = null;
   const hotelName = findTagged(f.venues, "playerHotel")?.name.replace(/\s*\(your hotel\)/i, "") ?? "your hotel";
-  g.title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(g, fresh));
+  g.title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => g.profiles.playActive(fresh ? "fresh" : "play"));
   initPwa(g.title.slot.parentElement);
   host.provide("title", g.title);
 
@@ -205,6 +208,8 @@ export function bootSystems(g: Game): void {
     avatar,
     net,
     start: (fresh) => void startTrip(g, fresh),
+    needsNewPage: (how) => needsNewPage(g.run, g.profiles.activeSave(), how),
+    openNewPage,
     controls,
     watchIntro: () => void replayIntro(g),
     hotel: {
@@ -274,6 +279,8 @@ export function bootUi(g: Game): void {
   g.profiles.onQuit = () => {
     if (!g.run.playing) return;
     saveGame(g);
+    g.run.left = g.profiles.activeSave() ?? "";
+    if (g.profiles.playing) g.profiles.cloud?.leave(g.profiles.playing);
     host.get("phone").close();
     closeAudioSettings();
     choice.close();

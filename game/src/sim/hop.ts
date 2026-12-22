@@ -4,12 +4,11 @@ import type { SimState } from "./types";
 
 export const HOP_COOLDOWN = 15 * TIME_SCALE; // game minutes: 15 real seconds
 
-export type HopBlock = HotelBlock | "down" | "putka" | "shotski" | "carried" | "chased" | "fight" | "air" | "seated" | "race" | "cooldown";
+export type HopBlock = HotelBlock | "down" | "shotski" | "carried" | "chased" | "fight" | "air" | "seated" | "race" | "cooldown";
 
 export const HOP_BLOCK_TEXT: Record<HopBlock, string> = {
   ...HOTEL_BLOCK_TEXT,
   down: "not while you are down",
-  putka: "not from the putka",
   shotski: "finish the shot ski first",
   carried: "not while the bouncer has hold of you",
   chased: "not while the skis' owner is after you",
@@ -44,7 +43,6 @@ export function hopBlock(s: SimState): HopBlock | null {
   const b = hotelStartBlock(s, true);
   if (b === "busy") {
     if (p.mode === "crashed") return "down";
-    if (s.brawl?.putka) return "putka";
     return s.shotski?.run ? "shotski" : "busy";
   }
   if (b) return b;

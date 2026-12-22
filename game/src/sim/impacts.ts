@@ -9,6 +9,13 @@ export type HitWhat = "person" | "kid" | "deer" | "patrol" | "player";
 
 export type CollisionMode = "ski" | "vehicle" | "ride";
 
+const SHOVE_CLOSING = 3.6;
+
+export function playerBump(speed: number, own: number, theirs: number): "crash" | "shove" | "nudge" {
+  if (Math.min(own, own - theirs) < SHOVE_CLOSING) return "nudge";
+  return seriousCollision("ski", speed) ? "crash" : "shove";
+}
+
 export function seriousCollision(mode: CollisionMode, speed: number): boolean {
   if (!Number.isFinite(speed) || speed <= 0) return false;
   if (mode === "ski") return speed >= 7;
@@ -170,7 +177,7 @@ export function rideInto(s: SimState, what: HitWhat, k: number): void {
 export function flattened(s: SimState, w: SimWorld, vx: number, vz: number, text?: string): void {
   const p = s.player;
   const b = brawlState(s);
-  if (p.mode === "inside" || p.mode === "lift" || p.mode === "drive" || b.putka || s.blackout) return;
+  if (p.mode === "inside" || p.mode === "lift" || p.mode === "drive" || s.blackout) return;
   const sp = Math.hypot(vx, vz) || 1;
   const line = text ?? pick(s, FLATTENED);
   if (p.mode === "ski" || p.mode === "crashed") {

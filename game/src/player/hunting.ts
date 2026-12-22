@@ -4,6 +4,7 @@ import { ANIMAL_KINDS } from "../npc/forestLife";
 import type { Body } from "../npc/common";
 import type { Bear, BearEvent } from "../npc/bear";
 import type { Moose, MooseEvent } from "../npc/moose";
+import { huntOf, type HuntSave } from "./huntSave";
 import type { GunGlue } from "./guns";
 import type { GunId } from "../combat/weapons";
 import type { BloodFx } from "../fx/blood";
@@ -65,17 +66,7 @@ const SELFIE_KILL = [
   "Frostagram: you and the %s. A vegan cousin has unfollowed you. The hunting club has followed you.",
 ];
 
-interface Saved {
-  card: boolean;
-  permitDay: number;
-  mooseDay: number;
-  meat: number;
-  pelts: number;
-  kills: Record<string, number>;
-}
-
 export class HuntGlue {
-  private d: Saved = { card: false, permitDay: -1, mooseDay: -1, meat: 0, pelts: 0, kills: {} };
   private lastFire = { gun: null as GunId | null, t: -99 };
   private roadWarnT = -99;
   private toldScare = false;
@@ -101,10 +92,6 @@ export class HuntGlue {
       lastShot?: () => string | null;
     },
   ) {
-    try {
-      const raw = localStorage.getItem("levisim.hunt");
-      if (raw) Object.assign(this.d, JSON.parse(raw));
-    } catch {}
     const f = o.npcs.forest;
     o.guns.hunt = {
       shot: (x, z, gun, remote) => this.shot(x, z, gun, remote),
@@ -139,6 +126,9 @@ export class HuntGlue {
 
   private spoke = false;
 
+  private get d(): HuntSave {
+    return huntOf(this.o.getState());
+  }
   private day(s = this.o.getState()): number {
     return Math.floor(s.time / 1440);
   }
@@ -148,12 +138,6 @@ export class HuntGlue {
   get moosePermit(): boolean {
     return this.licensed && this.d.mooseDay === this.day();
   }
-  private save(): void {
-    try {
-      localStorage.setItem("levisim.hunt", JSON.stringify(this.d));
-    } catch {}
-  }
-
   // wanted.ts multiplies heat by 0.3; divide to get the wanted meter scale (25 = one star)
   private heat(final: number, reason: string): void {
     this.o.commands.push({ type: "crime", cmd: { a: "heat", amount: Math.round(final / 0.3), reason } });
@@ -246,7 +230,6 @@ export class HuntGlue {
     this.o.blood.splat(k.x, k.z, k.kind === "wolverine" || k.kind === "fox" ? 0.22 : 0.14);
     this.lastKill = { kind: k.kind, x: k.x, z: k.z, t: now };
     this.d.kills[k.kind] = (this.d.kills[k.kind] ?? 0) + 1;
-    this.save();
     const net = this.net;
     if (net?.client.isOnline) net.sendQuest("mark", HUNT_QID, [Math.round(k.x * 100), Math.round(k.z * 100), ANIMAL_KINDS.indexOf(k.kind)]);
     const name = NAME[k.kind];
@@ -320,7 +303,6 @@ export class HuntGlue {
     this.log.push(`take ${k.kind} ${k.kg}${fair ? " legal" : ""}`);
     if (k.kind === "fox") {
       this.d.pelts++;
-      this.save();
       this.say(`You take the fox${scale}. A winter pelt: thick, red, gorgeous. You feel complicated about it.${off}`, "info", true);
       return true;
     }
@@ -329,7 +311,6 @@ export class HuntGlue {
     if (this.overkill.delete(k.kind)) kg *= 0.4;
     const share = this.o.npcs.forest.joinedHunt() ? 1 : 0;
     this.d.meat = Math.round((this.d.meat + kg) * 10) / 10;
-    this.save();
     this.say(
       `You take the ${NAME[k.kind]}${scale}: ${kg.toFixed(1)} kg of game meat in your pack (${this.d.meat} kg).${off} Restaurant kitchens buy it; or grill some at a laavu fire.${share ? " The hunters show you how to dress it. You pretend you knew." : ""}`,
       "good",
@@ -377,7 +358,6 @@ export class HuntGlue {
     } else if (e === "makkara" && this.d.meat >= 0.4) {
       const kg = Math.min(1, this.d.meat);
       this.d.meat = Math.round((this.d.meat - kg) * 10) / 10;
-      this.save();
       const st = this.o.getState().stats;
       st.warmth = Math.min(100, st.warmth + 15);
       st.fun += 10;
@@ -436,7 +416,6 @@ export class HuntGlue {
       const kg = 25;
       this.d.meat = Math.round((this.d.meat + kg) * 10) / 10;
       this.d.kills.moose = (this.d.kills.moose ?? 0) + 1;
-      this.save();
       const st = this.o.getState().stats;
       st.fun += 30;
       this.log.push("moose legal");
@@ -525,7 +504,6 @@ export class HuntGlue {
       this.d.card = true;
       crimeOf(s).licence = true;
       this.d.permitDay = this.day(s);
-      this.save();
       this.log.push("licence");
       this.say(
         first
@@ -537,7 +515,6 @@ export class HuntGlue {
     } else if (e.id === "hunt:moose") {
       if (!pay(MOOSE_PRICE)) return true;
       this.d.mooseDay = this.day(s);
-      this.save();
       this.log.push("moose permit");
       this.say(
         "A share of the hunting club's moose permit, for today. Find the hunters in the woods (orange vests, a barking spitz) and join their line. A moose is shot by the party, never alone.",
@@ -549,7 +526,6 @@ export class HuntGlue {
       st.money += eur;
       this.say(`The chef weighs your ${this.d.meat} kg, sniffs it, nods. €${eur}. Tonight's special: "local game, very local".`, "good", true);
       this.d.meat = 0;
-      this.save();
       audio.play("cash", null, { gain: 0.6 });
     } else if (e.id === "hunt:pelt") {
       st.money += this.d.pelts * 20;
@@ -559,7 +535,6 @@ export class HuntGlue {
         true,
       );
       this.d.pelts = 0;
-      this.save();
     }
     return true;
   }
@@ -620,10 +595,8 @@ export class HuntGlue {
     this.d.card = true;
     this.d.permitDay = this.day();
     if (moose) this.d.mooseDay = this.day();
-    this.save();
   }
   reset(): void {
-    this.d = { card: false, permitDay: -1, mooseDay: -1, meat: 0, pelts: 0, kills: {} };
-    this.save();
+    delete this.o.getState().hunt;
   }
 }

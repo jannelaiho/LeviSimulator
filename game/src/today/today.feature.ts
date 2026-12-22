@@ -9,7 +9,7 @@ import { nextHappening, renderToday, type Spot, type TodayModel } from "./model"
 
 declare module "../features/context" {
   interface Handles {
-    today: { show: (auto: boolean) => void };
+    today: { show: (auto: boolean) => void; due: () => boolean };
   }
 }
 
@@ -168,6 +168,7 @@ export default defineFeature("today", {
     }
 
     let activeS = 0;
+    const due = (): boolean => !arrived && !ctx.debugOn && !seenToday();
     ctx.onFrame("afterNpcs", (f) => {
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
       if (waiting && f.active && !ctx.ui.overlayOpen()) return show(waiting.auto);
@@ -177,12 +178,13 @@ export default defineFeature("today", {
       activeS = 0;
       // the arrival steps show the card themselves when they are done
       if (ctx.maybe("arrival")?.firstDay()) return;
+      const first = due();
       arrived = true;
-      if (seenToday() || ctx.debugOn) return;
+      if (!first) return;
       show(true);
     });
     ctx.debug("today", { show: () => show(false), hide, model });
     ctx.onDispose(() => (hide(), card.remove(), style.remove()));
-    return { show };
+    return { show, due };
   },
 });

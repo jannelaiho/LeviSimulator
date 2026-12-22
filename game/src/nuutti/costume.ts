@@ -392,14 +392,14 @@ export class Costumes {
   /** how much they shine by themselves, like the people around them */
   readonly glow = { value: 0 };
   readonly lantern = new THREE.Group();
-  private readonly heads: THREE.InstancedMesh[];
+  private readonly heads: (THREE.InstancedMesh | null)[];
   private readonly coats: THREE.InstancedMesh;
   private readonly upper: THREE.InstancedMesh;
   private readonly fore: THREE.InstancedMesh;
   private readonly all: THREE.InstancedMesh[];
   private readonly kept: number[];
 
-  constructor() {
+  constructor(masks: readonly MaskKind[] = Object.values(MASK)) {
     const wool = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     wool.onBeforeCompile = (sh) => {
       sh.uniforms.uGoatGlow = this.glow;
@@ -421,11 +421,11 @@ export class Costumes {
       return m;
     };
     this.group.name = "nuutti-goats";
-    this.heads = Object.values(MASK).map((k) => mesh(HEADS[k](), `goat-mask-${k}`, k === MASK.spare ? MOST : 1));
+    this.heads = Object.values(MASK).map((k) => (masks.includes(k) ? mesh(HEADS[k](), `goat-mask-${k}`, k === MASK.spare ? MOST : 1) : null));
     this.coats = mesh(coat(), "goat-coat", MOST);
     this.upper = mesh(upperSleeve(), "goat-sleeve-upper", MOST * 2);
     this.fore = mesh(foreSleeve(), "goat-sleeve-fore", MOST * 2);
-    this.all = [...this.heads, this.coats, this.upper, this.fore];
+    this.all = [...this.heads.filter((m) => m !== null), this.coats, this.upper, this.fore];
     this.kept = this.all.map(() => 0);
     const flame = artMaterial("sparks", new THREE.MeshBasicMaterial({ color: "#ffb35c", toneMapped: false }));
     const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.15, 8).translate(0, -0.185, 0), flame);
@@ -453,11 +453,12 @@ export class Costumes {
   }
 
   put(kind: MaskKind, x: number, y: number, z: number, yaw: number, pose: Pose, look: Partial<Look> | null, under: THREE.Matrix4 = NONE): void {
-    if (this.coats.count >= MOST || this.heads[kind].count >= this.heads[kind].instanceMatrix.count) return;
+    const head = this.heads[kind];
+    if (!head || this.coats.count >= MOST || head.count >= head.instanceMatrix.count) return;
     const m = placeFigure(BODY, x, y, z, yaw, pose, look);
     const bulk = look?.bulk ?? 1;
     const wool = WOOL[kind];
-    this.add(this.heads[kind], BODY.head, under);
+    this.add(head, BODY.head, under);
     this.add(this.coats, _wide.copy(BODY.torso).scale(_size.set(bulk, 1, bulk)), under, wool);
     if (kind === MASK.bark) {
       placeArm(ARM, BODY.torso, m.pose, true, bulk, m);

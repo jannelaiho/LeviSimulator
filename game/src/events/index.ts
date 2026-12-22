@@ -72,6 +72,8 @@ import type { Rng } from "../npc/rng";
 import { onTouch } from "../ui/touchTexts";
 import { TOUCH } from "../ui/device";
 import { PING_HERE, pingPlace } from "../social/pingPlace";
+import { racePanel } from "../ui/racePanel";
+import { raceActions } from "./raceActions";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
 
@@ -283,14 +285,7 @@ export class EventSystem {
         audio.play("cheer", null, { bus: "ui", gain: 0.3 });
       },
     });
-    registerAction({
-      id: "event:giveup",
-      priority: PRIORITY.event + 5,
-      label: (s) => (this.rules.giveUpLabel(s) ? "" : null),
-      run: () => false,
-      holdLabel: (s) => this.rules.giveUpLabel(s),
-      hold: (s) => void this.rules.giveUp(s),
-    });
+    for (const a of raceActions(this.rules)) registerAction(a);
     addEventListener("keydown", (e) => this.held.add(e.code));
     addEventListener("keyup", (e) => this.held.delete(e.code));
     addEventListener("blur", () => this.held.clear());
@@ -745,13 +740,7 @@ export class EventSystem {
       if (this.raceEl) this.raceEl.style.display = "none";
       return;
     }
-    if (!this.raceEl) {
-      const e = (this.raceEl = document.createElement("div"));
-      e.className = "panel ev-race";
-      e.style.cssText =
-        "position:absolute;top:64px;left:50%;transform:translateX(-50%);padding:10px 18px;text-align:center;font-size:14px;pointer-events:none;min-width:320px;max-width:560px";
-      this.o.hudRoot.append(e);
-    }
+    this.raceEl ??= racePanel(this.o.hudRoot);
     this.raceEl.style.display = "";
     if ((this.raceEl as HTMLDivElement & { _h?: string })._h !== html) {
       this.raceEl.innerHTML = onTouch(stripEmoji(html));

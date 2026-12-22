@@ -23,7 +23,7 @@ import { bareLook } from "../npc/look";
 import { Bubbles } from "../npc/talk";
 import { audio } from "../audio";
 import type { BuiltInterior } from "./build";
-import { makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point } from "./layout";
+import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point } from "./layout";
 import { pointReach } from "./counterFaces";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
 import { InteriorLife, dancePose, sitPose } from "./life";
@@ -109,6 +109,7 @@ export interface IndoorFigure {
 
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
 const PLUNGE_SPLASH_S = 0.8;
+const STEAM_S = 5;
 const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096 };
 let BOUNCER_LOOK: Look | null = null;
 
@@ -243,6 +244,8 @@ export class InteriorSystem {
   private hourT = 0;
   private steam: THREE.Points | null = null;
   private steamT = 0;
+  private inSauna = false;
+  onLoyly: (() => void) | null = null;
   private avantoWater: AvantoWater | null = null;
   private fog = new THREE.Fog("#000000", 500, 1000);
   private bubbles: Bubbles;
@@ -658,6 +661,7 @@ export class InteriorSystem {
       if (b) b.root.visible = false;
     }
     this.cur = null;
+    this.inDoorway = false;
     this.roomGeneration++;
     this.bar.abort();
     this.fight.reset(null, null);
@@ -671,6 +675,12 @@ export class InteriorSystem {
     rig.indoors = false;
     rig.snap();
     this.o.hooks.exited?.();
+  }
+
+  private inDoorway = false;
+
+  private reaches(e: { col: Collider }, p: Point, x: number, z: number, slack = 0): boolean {
+    return pointReach(p, x, z, slack) || (p.kind === "exit" && inExitZone(e.col, x, z));
   }
 
   exit(): void {
@@ -696,7 +706,7 @@ export class InteriorSystem {
     let bs = Infinity;
     for (const p of e.lay.points) {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
-      if (!pointReach(p, it.x, it.z)) continue;
+      if (!this.reaches(e, p, it.x, it.z)) continue;
       if (it.seat >= 0 && p.kind === "exit") continue;
       if (p.kind === "bed" && this.inBed(it, e)) continue;
       const sc = (d / p.r) * fac(p.x, p.z);
@@ -761,7 +771,8 @@ export class InteriorSystem {
     if (t.kind === "stand") return it.seat >= 0 ? 0 : null;
     if (t.kind === "point") {
       const d = Math.hypot(t.p.x - it.x, t.p.z - it.z);
-      if (!pointReach(t.p, it.x, it.z, SPOT_SLACK) || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e))) return null;
+      if (!this.reaches(this.entry(it.id)!, t.p, it.x, it.z, SPOT_SLACK) || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e)))
+        return null;
       return (d / t.p.r) * fac(t.p.x, t.p.z);
     }
     if (it.seat >= 0) return null;
@@ -843,7 +854,7 @@ export class InteriorSystem {
     const y = this.lastLocal.y;
     e.lay.points.forEach((p, i) => {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
-      if (!pointReach(p, it.x, it.z) || (it.seat >= 0 && p.kind === "exit")) return;
+      if (!this.reaches(e, p, it.x, it.z) || (it.seat >= 0 && p.kind === "exit")) return;
       out.push({
         key: `p${i}`,
         label: p.kind === "exit" ? "Leave" : (this.dareHook?.label(p) ?? this.pointLabel(p, s)),
@@ -972,8 +983,8 @@ export class InteriorSystem {
       case "kiuas":
         if (kind === "cabin") return H.toast('Teemu: "Sauna\'s almost warm! Ten more minutes." He has said this for two hours.', "info");
         this.startAnim("loyly", 1.5);
-        this.steamT = 5;
-        audio.play("hiss", null, { gain: 0.9 });
+        this.loyly();
+        this.onLoyly?.();
         return H.push({ type: "act", action: "sauna" });
       case "avanto":
         this.startAnim("plunge", 3.5);
@@ -1323,8 +1334,9 @@ export class InteriorSystem {
     fp.yaw += dy * (far ? 1 : 1 - Math.exp(-16 * dt));
     if (far) this.snapCam = true;
 
-    if (!this.busy && !this.leaving && it.seat < 0 && !s.brawl?.eject)
-      for (const z of e.col.exitZones) if (it.x >= z.x0 && it.x <= z.x1 && it.z >= z.z0 && it.z <= z.z1) this.exit();
+    const inDoorway = inExitZone(e.col, it.x, it.z);
+    if (inDoorway && !this.inDoorway && it.seat < 0 && !s.brawl?.eject) this.exit();
+    this.inDoorway = inDoorway;
 
     const mBar = audio.musicBar();
     this.musicIdle = mBar !== this.musicBar0 ? 0 : this.musicIdle + dt;
@@ -1338,7 +1350,8 @@ export class InteriorSystem {
     lampFrame(b.lights, t, dt, beat, bar, house);
     this.swingDoors(dt, b, e.lay);
     const sr = e.lay.rooms.find((r) => r.name === "Sauna");
-    this.updateSteam(dt, !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1);
+    this.inSauna = !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1;
+    this.updateSteam(dt);
     this.avantoWater?.update(dt);
 
     try {
@@ -1736,17 +1749,25 @@ export class InteriorSystem {
     if (this.steam) {
       this.steam.removeFromParent();
       this.steam.geometry.dispose();
+      const m = this.steam.material as THREE.PointsMaterial;
+      m.map?.dispose();
+      m.dispose();
       this.steam = null;
     }
-    const k = lay.points.find((p) => p.kind === "kiuas");
-    if (!k || lay.kind !== "sauna") return;
-    this.steam = makeSteam(k);
-    this.scene.add(this.steam);
+    this.steamT = 0;
+    this.steam = makeSteam(lay);
+    if (this.steam) this.scene.add(this.steam);
+  }
+  /** Water on the stove of the room the player is in, thrown by them or by a friend. */
+  loyly(): void {
+    if (!this.steam) return;
+    this.steamT = STEAM_S;
+    audio.play("hiss", null, { gain: this.inSauna ? 0.9 : 0.35 });
   }
   puffSteam(seconds: number): void {
-    this.steamT = Math.max(this.steamT, Math.min(5, seconds));
+    this.steamT = Math.max(this.steamT, Math.min(STEAM_S, seconds));
   }
-  private updateSteam(dt: number, inRoom: boolean): void {
+  private updateSteam(dt: number): void {
     const st = this.steam;
     if (!st) {
       this.fog.near = 500;
@@ -1756,8 +1777,8 @@ export class InteriorSystem {
     this.steamT = Math.max(0, this.steamT - dt);
     const a = Math.min(1, this.steamT / 2);
     (st.material as THREE.PointsMaterial).opacity = 0.55 * a;
-    steamFog(this.fog, inRoom ? a : 0);
-    if (a > 0) driftSteam(st, 5 - this.steamT);
+    steamFog(this.fog, this.inSauna ? a : 0);
+    if (a > 0) driftSteam(st, this.t);
   }
 
   get currentId(): string | null {

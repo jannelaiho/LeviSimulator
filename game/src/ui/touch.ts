@@ -2,10 +2,11 @@ import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { SKIS_OFF, skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
+import { promptOnButtons } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
 import { touchFullscreenEntry } from "./pwa";
-import { stripEmoji } from "./theme";
+import { parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
@@ -471,12 +472,7 @@ export class TouchControls {
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
-      const dup =
-        !!pr &&
-        ((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML).split(" · ").every((h) => {
-          const m = /^\s*(?:Hold )?<b>(?:Hold )?([^<]+)<\/b>/i.exec(h);
-          return (!!m && keys.has(m[1].trim().toLowerCase())) || /^\s*<strong>Wheel<\/strong>/i.test(h);
-        });
+      const dup = !!pr && promptOnButtons((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys);
       document.documentElement.classList.toggle("tc-dup", dup);
       const jl = c.shotski
         ? "Drink"
@@ -1043,21 +1039,6 @@ function show(el: HTMLElement, on: boolean): void {
 
 const HOLD_MS = 260;
 const Q_DRAG_MS = 150;
-
-function parsePrompt(html: string): { label: string; hold: string } {
-  let label = "",
-    hold = "";
-  if (!html) return { label, hold };
-  for (const part of html.split(" · ")) {
-    const t = stripEmoji(part.replace(/<[^>]*>/g, ""))
-      .replace(/\s+/g, " ")
-      .trim();
-    const m = /^Hold\s+[EQC]\s*:\s*(.*)$/i.exec(t);
-    if (m) hold ||= m[1];
-    else if (!label) label = t.replace(/^[EQC]\s*:\s*/, "");
-  }
-  return { label, hold };
-}
 
 function shortQ(label: string): string {
   if (!label) return "";

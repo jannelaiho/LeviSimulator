@@ -94,6 +94,8 @@ export function towedRiders(remotes: Remotes, driver: number, selfId: number, se
   return n;
 }
 
+export const hangsFrom = (remotes: Remotes, driver: number, id: number): boolean => ropeOf(remotes, skiCodeOf(remotes.get(id)), driver, -1) === driver;
+
 export function ridesTogether(remotes: Remotes, selfId: number, selfHost: number, selfTowing: number, otherId: number): boolean {
   const other = skiCodeOf(remotes.get(otherId));
   if (selfHost === otherId || passengerHostOf(other) === selfId) return true;

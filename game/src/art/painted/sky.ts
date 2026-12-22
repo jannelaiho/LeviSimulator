@@ -184,8 +184,9 @@ export function paintSky(sky: ArtSkyFrame, storm: number): void {
   const dusk = sky.twilight;
   const rise = step(sky.sunDeg, -5, 1);
   const day = Math.max(step(sky.sunDeg, 1, 10), step(sky.sun, 0.7, 1));
-  const closed = step(sky.cloud, 0.2, 0.46);
   const falling = step(sky.snow, 0, 0.65);
+  const parted = step(Math.max(sky.aurora, u.uAurEvent.value), 0.05, 0.35) * (1 - falling);
+  const closed = step(sky.cloud, 0.2, 0.46) * (1 - 0.92 * parted);
 
   towards(open, NIGHT, 1);
   towards(open, BLUE_HOUR, dusk);

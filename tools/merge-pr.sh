@@ -306,14 +306,26 @@ stack_base() {
     refuse "the review of $1 records the base $recorded, which is not in its history; review the new head $head_sha"
   printf '%s\n' "$recorded"
 }
-# need_only_reviewed ONTO WHEN_CONFLICT: refuse unless merging the reviewed commit into ONTO gives the same files as putting only the change
-# since reviewed_base on it. Otherwise commits of the former base branch, which no review here covered, would come along.
+# plain_merge ARG...: merge-tree without .gitattributes, whose merge=union would keep both sides of a conflict without a word.
+plain_merge() {
+  git --attr-source="$(git hash-object -t tree /dev/null)" -C "$worktree" merge-tree --write-tree --name-only "$@"
+}
+# need_only_reviewed ONTO WHEN_CONFLICT: refuse unless merging the reviewed commit into ONTO gives the same files as putting only
+# the change since reviewed_base on it. Otherwise commits of the former base branch, which no review here covered, would come along.
 need_only_reviewed() {
-  landed=$(git -C "$worktree" merge-tree --write-tree --name-only "$1" "$reviewed_sha" 2>/dev/null) ||
-    refuse "the reviewed commit conflicts with main; $2"
-  only_reviewed=$(git -C "$worktree" merge-tree --write-tree --name-only --merge-base="$reviewed_base" "$1" "$reviewed_sha" 2>/dev/null) &&
-    [ "$landed" = "$only_reviewed" ] ||
-    refuse "the review covers only the change since $reviewed_base, but more would be merged: main does not have all of the branch this pull request was based on; review the whole change on $head_sha"
+  merge_status=0
+  landed=$(plain_merge "$1" "$reviewed_sha") || merge_status=$?
+  [ "$merge_status" != 1 ] || refuse "the reviewed commit conflicts with main; $2"
+  [ "$merge_status" = 0 ] || fail "git could not try the merge of the reviewed commit (exit $merge_status, see above)"
+  only_reviewed=$(plain_merge --merge-base="$reviewed_base" "$1" "$reviewed_sha") || merge_status=$?
+  [ "$merge_status" -le 1 ] || fail "git could not try the merge of the reviewed change (exit $merge_status, see above)"
+  [ "$merge_status" = 0 ] && [ "$landed" = "$only_reviewed" ] ||
+    refuse "the review covers only the change since $reviewed_base, and more may be merged: main lacks a part of the branch this pull request was based on, or changed the same lines itself; review the whole change on $head_sha"
+}
+# changed_lines FROM TO: the files and lines a change adds and removes, without their surroundings.
+changed_lines() {
+  changed=$(git -C "$worktree" diff --no-ext-diff --no-textconv --no-color --no-renames -U0 "$1" "$2") || return 1
+  printf '%s\n' "$changed" | grep '^[+-]'
 }
 when_conflict='rebase it, push and add the label again'
 reviewed_base=
@@ -344,8 +356,14 @@ elif [ "$head_sha" != "$reviewed_sha" ]; then
     refuse "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
   [ "$same" = 0 ] ||
     refuse "the head changed after the review; post a delta review on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
-  [ "$compare_base" = "$reviewed_base" ] ||
+  if [ "$compare_base" != "$reviewed_base" ]; then
     need_only_reviewed "$head_base" "post a delta review of the conflict resolution on the new head $head_sha"
+  elif [ -n "$reviewed_base" ] && ! plain_merge --merge-base="$reviewed_base" "$head_base" "$reviewed_sha" >/dev/null; then
+    # Only merge=union or a resolution by hand made this fit, and either may have kept lines of the former base branch.
+    reviewed_lines=$(changed_lines "$reviewed_base" "$reviewed_sha") && head_lines=$(changed_lines "$head_base" "$head_sha") &&
+      [ "$reviewed_lines" = "$head_lines" ] ||
+      refuse "the lines changed on $head_sha are not the ones reviewed; post a delta review on it (tools/review-pr.sh handoff $pr --repo $repo)"
+  fi
 elif [ -n "$reviewed_base" ]; then
   need_only_reviewed "$main_sha" "$when_conflict"
 fi

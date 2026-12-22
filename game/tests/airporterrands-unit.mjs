@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/airporterrands/rules.ts"; export { newAirport, callBack, collect, report, beltStops } from "./src/airport/model.ts";`,
+    contents: `export * from "./src/airporterrands/rules.ts"; export { newAirport, callBack, collect, report, beltStops, leave, ridesFor, RIDES, BACK } from "./src/airport/model.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -45,5 +45,15 @@ for (const k of ["call", "collect", "start", "win", "late", "hurry"]) {
   const t = typeof M.LINES[k] === "function" ? M.LINES[k](40) : M.LINES[k];
   ok(!/\b(press|tap|click)\b/i.test(t) && !/\[?\b[EQC]\b\]?/.test(t.replace(/\bE\b(?=\s*$)/, "")), `the ${k} line names no keys`);
 }
+
+const back = (st) => M.ridesFor(st, [...M.RIDES, { id: "helicopter", label: "", price: 500, caption: "", silent: true }]).map((r) => r.id);
+const trip = M.newAirport(11);
+ok(back(trip).join() === "bus,taxi,helicopter" && back(undefined).join() === "bus,taxi,helicopter", "the first trip out is paid as before");
+M.leave(trip, "bus");
+ok(back(trip).join() === "back,helicopter" && M.BACK.price === 0 && M.BACK.silent, "a later visit gets a free, silent lift back");
+ok(back({ ...M.newAirport(12), bag: "found" })[0] === "back", "a flight run without an airport trip gets the free lift too");
+
+ok(M.settling(5, false, 1) === M.SETTLE_S, "the airport does not ring while the player is still there or on the road");
+ok(M.settling(5, true, 1) === 4 && M.settling(0.5, true, 1) === 0, "it rings once the player has been in the village a while");
 
 process.exit(bad ? 1 : 0);

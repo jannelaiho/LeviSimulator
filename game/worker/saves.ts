@@ -24,7 +24,7 @@ import { err, json } from "./reply";
 
 const HOUR = 3_600_000;
 
-const NEW_PER_DAY = 30;
+export const NEW_PER_DAY = 40;
 const PRUNE_EVERY_MS = 24 * HOUR;
 
 type Row = Record<string, SqlStorageValue>;

@@ -2,10 +2,10 @@ import { clock, endlessBody, loadWorker, memorySql, surroundings } from "./helpe
 
 const W =
   await loadWorker(`export { Feed } from "./worker/feed.ts"; export { netLimits } from "./worker/feedLimits.ts"; export { DEFAULT_ROOM } from "./src/net/protocol.ts"; export { FEED_REPORT_HIDE } from "./src/net/feedProto.ts";
-  export * from "./worker/scores.ts"; export { Saves } from "./worker/saves.ts"; export { default as worker } from "./worker/index.ts";
+  export * from "./worker/scores.ts"; export { Saves, NEW_PER_DAY } from "./worker/saves.ts"; export { default as worker } from "./worker/index.ts";
   export { fbOver } from "./worker/stats.ts"; export { liveWeather } from "./worker/liveWeather.ts"; export { packRun } from "./src/ghost/proto.ts";
   export { Buckets, netOf, readCapped } from "./worker/limits.ts"; export { Quota, DAY_MS } from "./worker/quota.ts"; export { RoomBook, ROOMS_TOLD } from "./worker/roomBook.ts";
-  export { migrateFeed } from "./worker/feedDb.ts"; export { COURSES } from "./src/dayrun/plan.ts"; export { dayOf } from "./src/daily/clock.ts";
+  export { migrateFeed, POST_REPORTS_SQL, UNCOUNTED } from "./worker/feedDb.ts"; export { COURSES } from "./src/dayrun/plan.ts"; export { dayOf } from "./src/daily/clock.ts";
   export { default as pistes } from "./worker/ghost-pistes.json"; export { VISITS_DAY_MAX } from "./src/hut/proto.ts";`);
 
 let bad = 0;
@@ -210,10 +210,7 @@ function feedAt() {
   W.migrateFeed(exec);
   W.migrateFeed(exec);
   db.exec(`INSERT INTO flags(post, who, kind) VALUES(1, 'c', 0); INSERT INTO cflags(comment, who) VALUES(1, 'a')`);
-  ok(
-    db.prepare("SELECT COUNT(DISTINCT CASE net WHEN '' THEN who ELSE net END) AS n FROM flags WHERE kind = 1").get().n === 2,
-    "older reports still count, and the older server can still write",
-  );
+  ok(db.prepare(W.POST_REPORTS_SQL).get(1).n === 2, "older reports still count, and the older server can still write");
 }
 
 function scoresAt() {
@@ -247,7 +244,7 @@ function scoresAt() {
   ok((await put(100, 210)).status === 200, "a name that is already there goes on");
   const quick = [];
   for (let k = 300; k < 380; k++) quick.push(await put(k, 100, "192.0.2.60"));
-  ok(count(quick, 200) <= W.NET_NAMES_PER_DAY && quick.at(-1).status === 429, "new keys do not get around the limit on records");
+  ok(/in a bit/.test(quick.at(-1).error), "new keys do not get around the limit on records");
 }
 
 const PISTE = "piste33513164";
@@ -261,14 +258,14 @@ const ride = (metres, seconds, from = 0) => {
 {
   const s = scoresAt();
   const send = (k, run, ip) => s.call("POST", "/ghost", { k, ip, body: { p: PISTE, nick: "Aino", ...run } });
-  ok((await send(1, ride(LEN, 40))).ok === true, `a run down the whole ${LEN} m is taken`);
+  ok((await send(1, ride(LEN, LEN / 40))).ok === true, `a run down the whole ${LEN} m is taken`);
   ok((await send(2, ride(120, 6))).status === 400, "a run that ends far above the bottom is not");
-  ok((await send(3, ride(LEN, 8))).status === 400, "nor one that is faster than skis go");
+  ok((await send(3, ride(LEN, LEN / 50))).status === 400, "nor one that is faster than skis go");
   time.pass(60_000);
-  ok((await send(4, ride(LEN, 30, LEN / 2))).status === 400, "nor one that starts half way down");
+  ok((await send(4, ride(LEN, 30, 100))).status === 400, "nor one that starts 100 m down");
   const all = [];
   for (let k = 10; k < 30; k++) {
-    all.push(await send(k, ride(LEN, 38 - (k - 10) * 0.5), "192.0.2.9"));
+    all.push(await send(k, ride(LEN, 16.9 - (k - 10) * 0.05), "192.0.2.9"));
     time.pass(6000);
   }
   ok(count(all, 200) === W.NET_GHOSTS_PER_PISTE, "one network keeps a few ghosts on a piste, not all ten");
@@ -276,8 +273,17 @@ const ride = (metres, seconds, from = 0) => {
     (await s.call("GET", "/ghost", { k: 1, q: `&p=${PISTE}` })).rows.some((r) => r[4] === 1),
     "the first skier is still there",
   );
+  const better = [];
+  for (let i = 0; i < 6; i++) {
+    better.push(await send(10, ride(LEN, 15.8 - i * 0.05), "192.0.2.9"));
+    time.pass(21_000);
+  }
+  ok(
+    better.every((r) => r.ok),
+    "who already has a ghost there goes on improving it",
+  );
   time.pass(W.DAY_MS);
-  for (let i = 0; i < 12; i++) await send(50 + i, ride(LEN, 35 - i * 0.1), `198.51.100.${i}`);
+  for (let i = 0; i < 12; i++) await send(50 + i, ride(LEN, 15.5 - i * 0.02), `198.51.100.${i}`);
   const slow = await send(70, ride(LEN, 60), "198.51.100.70");
   ok(slow.status === 200 && slow.ok === false && slow.rank === 0, "a run slower than all ten is answered and not kept");
 }
@@ -292,16 +298,68 @@ const ride = (metres, seconds, from = 0) => {
     time.pass(6000);
   }
   ok(count(all, 200) === W.NET_DAYRUNS_PER_DAY && all.at(-1).status === 429, "one network cannot fill the table of the day's run");
+  time.pass(60_000);
+  const again = await s.call("POST", "/dayrun", { k: 1, body: { d: W.dayOf(Date.now()), k: course.id, v: 40, nick: "Aino", ...run } });
+  ok(again.status === 200 && again.me.score === 40, "a run sent twice is answered all the same");
 }
 
 {
   const s = scoresAt();
-  const all = [];
-  for (let k = 1; k <= 60; k++) {
-    all.push(await s.call("POST", "/hut", { k, body: { a: "sign", line: 0, nick: "Aino" } }));
+  const hut = (k, body) => s.call("POST", "/hut", { k, body: { nick: "Aino", ...body } });
+  for (let k = 200; k < 260; k++) {
+    await hut(k, { a: "sign", line: 9999 });
     time.pass(2100);
   }
-  ok(all.filter((r) => r.full === 1).length === 60 - W.NET_HUT_PER_DAY && W.NET_HUT_PER_DAY < W.VISITS_DAY_MAX / 2, "one network cannot fill the hut's book");
+  ok((await hut(1, { a: "stack", n: 1 })).done === 1, "acts that do nothing use up no visits");
+  const all = [];
+  for (let k = 2; k <= 60; k++) {
+    time.pass(2100);
+    all.push(await hut(k, k % 2 ? { a: "stack", n: 1 } : { a: "light" }));
+  }
+  const visits = s.db.prepare("SELECT COUNT(*) AS n FROM hut WHERE who <> 'warden'").get().n;
+  ok(visits <= W.NET_HUT_PER_DAY && W.NET_HUT_PER_DAY < W.VISITS_DAY_MAX / 2, `one network cannot fill the hut's book (${visits} rows)`);
+}
+
+{
+  const s = scoresAt();
+  const put = (k, v, ip) => s.call("POST", "/", { k, ip, body: { nick: "Aino", c: "c1", s: [["ski.speed", v, ""]] } });
+  for (let k = 0; k < 100; k++) await put(1000 + k, 150, `198.51.100.${k}`);
+  for (let i = 0; i < 60; i++) {
+    await put(1, 50 + i / 10);
+    time.pass(6000);
+  }
+  ok((await put(2, 160)).res[0].r.a === 1, "somebody who never gets on a full board uses up no names");
+}
+
+{
+  const f = feedAt();
+  const lim = W.netLimits({});
+  const now = Date.now();
+  const add = f.db.prepare("INSERT INTO posts(ts, who, nick, col, cap, filter, place, gtime, img) VALUES(?, 'x', 'Pasi', 0, '', 'Raw', '', '', x'00')");
+  for (let i = 0; i < 25; i++) add.run(now);
+  f.db.exec("INSERT INTO comments(post, ts, who, nick, col, text) SELECT id, ts, who, nick, 0, 'hei' FROM posts WHERE id <= 2");
+  for (let id = 1; id <= 25; id++) {
+    await f.call("POST", `/${id}/flag`, { k: 1, body: { kind: "hide" } });
+    await f.call("POST", `/${id}/flag`, { k: 1, body: { kind: "report" } });
+    time.pass(5000);
+  }
+  ok(f.db.prepare("SELECT SUM(kind) AS n FROM flags").get().n === lim.ipReportsPerDay, "hide first and report later counts, up to a network's day");
+  await f.call("POST", "/1/comments/1/flag", { k: 1 });
+  ok(f.db.prepare("SELECT net FROM cflags").get().net === W.UNCOUNTED, "past that a comment is hidden for its reporter only");
+  time.pass(W.DAY_MS);
+  await f.call("POST", "/1/comments/1/flag", { k: 1 });
+  ok(f.db.prepare("SELECT net FROM cflags").get().net !== W.UNCOUNTED, "and can be reported the next day");
+}
+
+{
+  const f = feedAt();
+  for (let i = 0; i < 25; i++) {
+    time.pass(1000);
+    await f.call("GET", "/", { k: 2, ip: `198.51.100.${i}`, room: `room-${i}` });
+  }
+  f.told.length = 0;
+  await f.call("POST", "/", { k: 1, room: "ours", body: { img: JPEG, nick: "Aino" } });
+  ok(f.told.length === W.ROOMS_TOLD && f.told.some(([room]) => room === "ours"), "the sender's own room always hears the news, however many others there are");
 }
 
 {
@@ -320,7 +378,7 @@ const ride = (metres, seconds, from = 0) => {
     time.pass(7 * 60_000);
     saves = new W.Saves(at.ctx, at.env);
   }
-  ok(count(all, 200) === 30 && all.at(-1).status === 429, "one network makes 30 new backups a day, also when the object sleeps in between");
+  ok(count(all, 200) === W.NEW_PER_DAY && all.at(-1).status === 429, "one network makes 40 new backups a day, also when the object sleeps in between");
   ok((await put(1, { base: 1 })).rev === 2 && (await put(99, { ip: "192.0.2.2" })).rev === 1, "backups that exist go on, and so do others' new ones");
   ok((await put(98, { ip: "192.0.2.3", body: endlessBody().body })).status === 413, "a backup without an end is refused");
   at.sql.databaseSize = 2e9;

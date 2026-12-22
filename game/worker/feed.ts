@@ -147,7 +147,7 @@ export class Feed extends DurableObject<Env> {
     if (path === "/debug/fill" && req.method === "POST") return this.debugFill(Math.min(400, Number(url.searchParams.get("n")) || 0), who, now);
 
     const cm = /^\/(\d{1,9})\/comments(?:\/(\d{1,9})(\/flag)?)?$/.exec(path);
-    if (cm) return this.comments(req, who, net, now, Number(cm[1]), cm[2] ? Number(cm[2]) : 0, !!cm[3]);
+    if (cm) return this.comments(req, who, net, now, room, Number(cm[1]), cm[2] ? Number(cm[2]) : 0, !!cm[3]);
 
     const m = /^\/(\d{1,9})(\/like|\/flag)?$/.exec(path);
     if (!m) return err(404, "Not found");
@@ -175,19 +175,20 @@ export class Feed extends DurableObject<Env> {
     this.sql.exec(`UPDATE posts SET likes = ? WHERE id = ?`, likes, id);
     if (!had && p.who !== who && this.likesTold.take(`${who}|${id}`, 1, HOUR, now)) {
       const nick = cleanNick(url.searchParams.get("nick")) || "Someone";
-      this.push(["l", id, nick, likes], now);
+      this.push(["l", id, nick, likes], now, room);
     }
     return json({ liked: !had, likes });
   }
 
-  /** Who a report counts for: everybody on one network together. */
   private async reporter(req: Request, who: string, about: string): Promise<{ net: string; day: string }> {
     if (!netLimits(this.vars).countNet) return { net: who, day: who };
     return { net: await this.quota.tag(req, about), day: await this.quota.tag(req, "report") };
   }
 
   private mayReport(day: string, now: number): boolean {
-    return this.quota.spend("report", day, netLimits(this.vars).ipReportsPerDay, now);
+    if (this.quota.spend("report", day, netLimits(this.vars).ipReportsPerDay, now)) return true;
+    console.warn("[feed] a report was over its network's daily limit: hidden for its sender only");
+    return false;
   }
 
   private async flag(req: Request, who: string, now: number, id: number): Promise<Response> {
@@ -214,7 +215,7 @@ export class Feed extends DurableObject<Env> {
     return Number(this.sql.exec<Row>(COMMENT_COUNT_SQL, post).one().n);
   }
 
-  private async comments(req: Request, who: string, net: string, now: number, post: number, cid: number, flag: boolean): Promise<Response> {
+  private async comments(req: Request, who: string, net: string, now: number, room: string, post: number, cid: number, flag: boolean): Promise<Response> {
     const p = this.sql.exec<Row>(`SELECT who FROM posts WHERE id = ? AND hidden = 0`, post).toArray()[0];
     if (!p) return err(404, "That post is gone");
     const owner = p.who === who;
@@ -223,7 +224,7 @@ export class Feed extends DurableObject<Env> {
       return json({ comments, count: this.commentCount(post), owner });
     }
     if (!this.actOk(who, net, now)) return err(429, "Slow down a little.");
-    if (!cid && req.method === "POST") return this.addComment(req, who, net, now, post);
+    if (!cid && req.method === "POST") return this.addComment(req, who, net, now, room, post);
     if (cid && !flag && req.method === "DELETE") {
       // the post's author may clear any comment under it; everyone else only their own
       const r = owner
@@ -238,10 +239,10 @@ export class Feed extends DurableObject<Env> {
       const c = this.sql.exec<Row>(`SELECT who FROM comments WHERE id = ? AND post = ?`, cid, post).toArray()[0];
       if (!c) return err(404, "That comment is gone");
       if (c.who === who) return err(400, "That's your own comment: delete it instead.");
-      const had = this.run(`SELECT 1 FROM cflags WHERE comment = ? AND who = ?`, cid, who).length > 0;
+      const had = this.run(`SELECT 1 FROM cflags WHERE comment = ? AND who = ? AND net <> ?`, cid, who, UNCOUNTED).length > 0;
       let hidden = false;
       if (!had) {
-        this.sql.exec(`INSERT INTO cflags(comment, who, net) VALUES(?, ?, ?)`, cid, who, this.mayReport(from.day, now) ? from.net : UNCOUNTED);
+        this.sql.exec(`INSERT OR REPLACE INTO cflags(comment, who, net) VALUES(?, ?, ?)`, cid, who, this.mayReport(from.day, now) ? from.net : UNCOUNTED);
         const reports = Number(this.run(COMMENT_REPORTS_SQL, cid)[0].n);
         hidden = reports >= FEED_REPORT_HIDE;
         this.sql.exec(`UPDATE comments SET reports = ?, hidden = ? WHERE id = ?`, reports, hidden ? 1 : 0, cid);
@@ -251,7 +252,7 @@ export class Feed extends DurableObject<Env> {
     return err(405, "Method not allowed");
   }
 
-  private async addComment(req: Request, who: string, net: string, now: number, post: number): Promise<Response> {
+  private async addComment(req: Request, who: string, net: string, now: number, room: string, post: number): Promise<Response> {
     const got = await readObject(req, COMMENT_BODY_MAX);
     if (got.status !== 200) return got.status === 413 ? err(413, "That comment is too long.") : err(400, "Bad request");
     const { body } = got;
@@ -266,9 +267,10 @@ export class Feed extends DurableObject<Env> {
     const lim = netLimits(this.vars);
     const ipl = (this.ipComments.get(net) ?? []).filter((t) => now - t < HOUR);
     if (ipl.length >= lim.ipCommentsPerHour) return err(429, "Lots of comments from your network. Try again in a bit.");
-    if (!this.quota.spend(`comments:${post}`, postTag, lim.ipCommentsPerPost, now))
+    if (!this.quota.fits(`comments:${post}`, postTag, lim.ipCommentsPerPost, now))
       return err(429, "Lots of comments on this photo from your network. Leave some room for the others.");
-    if (!this.quota.spend("comments", dayTag, lim.ipCommentsPerDay, now)) return err(429, "Lots of comments from your network today. Try again tomorrow.");
+    if (!this.quota.spend("comments", dayTag, lim.ipCommentsPerDay, now)) return err(429, "Lots of comments from your network this.quota. Try again tomorrow.");
+    this.quota.spend(`comments:${post}`, postTag, lim.ipCommentsPerPost, now);
     const nick = cleanNick(body.nick) || "Tourist";
     const col = typeof body.col === "number" && Number.isInteger(body.col) && body.col >= 0 && body.col <= 0xffffff ? body.col : 0x888888;
     this.sql.exec(`INSERT INTO comments(post, ts, who, nick, col, text) VALUES(?, ?, ?, ?, ?, ?)`, post, now, who, nick, col, text);
@@ -277,7 +279,7 @@ export class Feed extends DurableObject<Env> {
     ipl.push(now);
     this.ipComments.set(net, ipl);
     if (this.ipComments.size > 2000) for (const [k, v] of this.ipComments) if (!v.length || now - v[v.length - 1] > HOUR) this.ipComments.delete(k);
-    this.push(commentPush(post, nick, count + 1), now);
+    this.push(commentPush(post, nick, count + 1), now, room);
     const comment: FeedComment = { id, ts: now, nick, col, text, mine: true };
     return json({ comment, count: count + 1 }, 201);
   }
@@ -377,7 +379,7 @@ export class Feed extends DurableObject<Env> {
     if (this.ipLog.size > 2000) for (const [k, v] of this.ipLog) if (!v.length || now - v[v.length - 1] > HOUR) this.ipLog.delete(k);
     this.rotate();
     const told = this.toldNow([who, byNick], net, tags, now);
-    this.push(postPush(id, nick, [], quiet), now, room ? { room, m: postPush(id, nick, told, quiet) } : undefined);
+    this.push(postPush(id, nick, [], quiet), now, room, postPush(id, nick, told, quiet));
     const post: FeedPost = { id, ts: now, nick, col, cap, filter, place, gtime, likes: 0, liked: false, mine: true, ...(tags.length ? { tags } : {}) };
     return json({ post }, 201);
   }
@@ -440,12 +442,13 @@ export class Feed extends DurableObject<Env> {
     return this.netAct.take(net, netLimits(this.vars).ipActs, NET_ACT_REFILL_MS, now) && this.act.take(who, ACT_BURST, ACT_REFILL_MS, now);
   }
 
-  private push(m: unknown[], now: number, own?: { room: string; m: unknown[] }): void {
+  /** `inOwn` is what the sender's own room hears, when that is something else. */
+  private push(m: unknown[], now: number, room: string, inOwn = m): void {
     const all = JSON.stringify(["F", ...m]);
-    const mine = own ? JSON.stringify(["F", ...own.m]) : all;
-    for (const name of this.rooms.told(now)) {
+    const mine = JSON.stringify(["F", ...inOwn]);
+    for (const name of this.rooms.told(now, room)) {
       const stub = this.env.ROOMS.get(this.env.ROOMS.idFromName(name));
-      const body = own && name === own.room ? mine : all;
+      const body = name === room ? mine : all;
       this.ctx.waitUntil(
         stub.fetch("https://room/feed-notify", { method: "POST", body }).then(
           () => {},

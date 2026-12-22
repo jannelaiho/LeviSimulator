@@ -55,7 +55,7 @@ const NET_REFILL_MS = 3000;
 const SCORES_BODY_MAX = 4096;
 const GHOST_BODY_MAX = 120_000;
 const HUT_BODY_MAX = 512;
-export const NET_NAMES_PER_DAY = 25;
+export const NET_NAMES_PER_DAY = 40;
 export const NET_GHOSTS_PER_DAY = 60;
 export const NET_GHOSTS_PER_PISTE = 4;
 export const NET_DAYRUNS_PER_DAY = 60;
@@ -142,7 +142,7 @@ export class Scores extends DurableObject<Env> {
     if (path === "/dayrun") return this.dayPut(req, key, char, now);
     if (path === "/hut") return this.hutPost(req, key, char, now);
     if (path !== "/") return err(404, "Not found");
-    return this.submit(req, key, now);
+    return this.submit(req, key, now, room);
   }
 
   /** The network is asked first, so that one network cannot fill the list of keys. */
@@ -152,13 +152,17 @@ export class Scores extends DurableObject<Env> {
     return this.keyRate.take(`${kind}${key}`, ...perKey, wall) ? null : err(429, texts[0]);
   }
 
-  private async mayAdd(req: Request, kind: string, max: number): Promise<() => boolean> {
-    if (this.localTest) return () => true;
+  private async today(req: Request, kind: string, max: number): Promise<{ fits(): boolean; count(): void }> {
+    if (this.localTest) return { fits: () => true, count: () => {} };
     const tag = await this.quota.tag(req, kind);
-    return () => this.quota.spend(kind, tag, max, Date.now());
+    return { fits: () => this.quota.fits(kind, tag, max, Date.now()), count: () => this.quota.count(kind, tag, Date.now()) };
   }
 
-  private async submit(req: Request, key: string, now: number): Promise<Response> {
+  private onBoards(who: string): boolean {
+    return this.exec(`SELECT 1 FROM scores WHERE who = ? LIMIT 1`, who).length > 0;
+  }
+
+  private async submit(req: Request, key: string, now: number, room: string): Promise<Response> {
     const busy = this.busy(
       req,
       "",
@@ -176,9 +180,9 @@ export class Scores extends DurableObject<Env> {
     const list = Array.isArray(body.s) ? body.s.slice(0, SCORES_BATCH) : [];
     if (!list.length) return err(400, "No scores");
     const who = await hashWho(key, char);
-    const mayAdd = await this.mayAdd(req, "names", NET_NAMES_PER_DAY);
-    const known = this.exec(`SELECT 1 FROM scores WHERE who = ? LIMIT 1`, who).length > 0;
-    if (!known && list.some((e) => Array.isArray(e) && validScore(e[0], e[1])) && !mayAdd())
+    const names = await this.today(req, "names", NET_NAMES_PER_DAY);
+    const known = this.onBoards(who);
+    if (!known && list.some((e) => Array.isArray(e) && validScore(e[0], e[1])) && !names.fits())
       return err(429, "Lots of new names from your network today. Try again tomorrow.");
     const nick = cleanNick(body.nick) || "Tourist";
     const P = periodsAt(now);
@@ -203,8 +207,9 @@ export class Scores extends DurableObject<Env> {
       const p = (["a", "w"] as const).find((q) => r.took?.[q] && made[q] === P[q]);
       if (p) pushes.push({ board: ok.def.id, value: ok.value, period: p });
     }
+    if (!known && this.onBoards(who)) names.count();
     this.prune(now);
-    for (const p of pushes) this.push(p.board, nick, p.value, p.period, now);
+    for (const p of pushes) this.push(p.board, nick, p.value, p.period, now, room);
     return json({ res } satisfies SubmitReply);
   }
 
@@ -271,9 +276,9 @@ export class Scores extends DurableObject<Env> {
     this.sql.exec(`DELETE FROM scores WHERE period >= 'w' AND period < ?`, periodsAt(now - 14 * DAY).w);
   }
 
-  private push(board: string, nick: string, value: number, period: Period, now: number): void {
+  private push(board: string, nick: string, value: number, period: Period, now: number, room: string): void {
     const body = JSON.stringify(["F", "s", board, nick, value, period]);
-    for (const name of this.rooms.told(now)) {
+    for (const name of this.rooms.told(now, room)) {
       const stub = this.env.ROOMS.get(this.env.ROOMS.idFromName(name));
       this.ctx.waitUntil(
         stub.fetch("https://room/feed-notify", { method: "POST", body }).then(
@@ -358,13 +363,15 @@ export class Scores extends DurableObject<Env> {
     if (!plausibleRun(run) || !onCourse(run, metres)) return err(400, "That does not look like a run");
     const who = await hashWho(key, char);
     const nick = cleanNick(body.nick) || "Tourist";
-    const mayAdd = await this.mayAdd(req, "ghosts", NET_GHOSTS_PER_DAY);
-    const mayHaunt = await this.mayAdd(req, `ghosts:${piste}`, NET_GHOSTS_PER_PISTE);
+    const ghosts = await this.today(req, "ghosts", NET_GHOSTS_PER_DAY);
+    const here = await this.today(req, `ghosts:${piste}`, NET_GHOSTS_PER_PISTE);
     const have = this.sql.exec<Row>(`SELECT time FROM ghosts WHERE piste = ? AND who = ?`, piste, who).toArray()[0];
     const last = this.sql.exec<Row>(`SELECT time FROM ghosts WHERE piste = ? ORDER BY time, ts LIMIT 1 OFFSET ?`, piste, GHOST_KEEP - 1).toArray()[0];
     const improved = have ? time < Number(have.time) : !last || time < Number(last.time);
     if (improved) {
-      if ((!have && !mayHaunt()) || !mayAdd()) return err(429, "Lots of ghosts from your network today. Try again tomorrow.");
+      if ((!have && !here.fits()) || !ghosts.fits()) return err(429, "Lots of ghosts from your network today. Try again tomorrow.");
+      ghosts.count();
+      if (!have) here.count();
       this.sql.exec(
         `INSERT INTO ghosts(piste, who, nick, time, run, ts) VALUES(?, ?, ?, ?, ?, ?)
          ON CONFLICT(piste, who) DO UPDATE SET nick = excluded.nick, time = excluded.time, run = excluded.run, ts = excluded.ts`,
@@ -409,10 +416,11 @@ export class Scores extends DurableObject<Env> {
     const run = unpackRun(body.r, time);
     if (!run || !plausibleRun(run) || !onCourse(run, course.m) || !plausibleScore(course.rule, time, score)) return err(400, "That does not look like a run");
     const who = await hashWho(key, char);
-    const mayAdd = await this.mayAdd(req, "dayruns", NET_DAYRUNS_PER_DAY);
-    if (!hasDayRun(this.exec, day, course.id, who) && !mayAdd()) return err(429, "Lots of runs from your network today. Try again tomorrow.");
+    const runs = await this.today(req, "dayruns", NET_DAYRUNS_PER_DAY);
+    if (!hasDayRun(this.exec, day, course.id, who) && !runs.fits()) return err(429, "Lots of runs from your network today. Try again tomorrow.");
     const put = putDayRun(this.exec, { day, id: course.id, who, nick: cleanNick(body.nick) || "Tourist", score, time, run: body.r as string, ts: now });
     if (put === "full") return err(409, "Today's table is full.");
+    if (put === "new") runs.count();
     return json(readDay(this.exec, day, course.id, who, false));
   }
 
@@ -434,10 +442,12 @@ export class Scores extends DurableObject<Env> {
     if (!act) return err(400, "Nobody does that in the hut");
     const who = await hashWho(key, char);
     const day = dayOf(now);
-    const mayAdd = await this.mayAdd(req, "hut", NET_HUT_PER_DAY);
-    const crowded = !cameToday(this.exec, who, day) && !mayAdd();
+    const visitors = await this.today(req, "hut", NET_HUT_PER_DAY);
+    const came = cameToday(this.exec, who, day);
+    const crowded = !came && !visitors.fits();
     const visitor = { who, nick: cleanNick(body.nick) || "Tourist", day, now };
     const done = crowded ? null : this.ctx.storage.transactionSync(() => this.hut.act(act, visitor));
+    if (done && !came) visitors.count();
     return json({ ...this.hut.read(who, day, now), done: done ?? 0, ...(done === null && { full: 1 }) });
   }
 

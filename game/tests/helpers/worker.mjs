@@ -35,7 +35,15 @@ export function memorySql(db = new DatabaseSync(":memory:")) {
       const rows = db.prepare(q).all(...args.map((a) => (a instanceof ArrayBuffer ? new Uint8Array(a) : a)));
       const rowsWritten = Number(db.prepare("SELECT total_changes() AS n").get().n) - before;
       count.writes += rowsWritten;
-      return { toArray: () => rows, one: () => rows[0], rowsWritten, [Symbol.iterator]: () => rows[Symbol.iterator]() };
+      return {
+        toArray: () => rows,
+        one: () => {
+          if (rows.length !== 1) throw new Error(`one(): ${rows.length} rows`);
+          return rows[0];
+        },
+        rowsWritten,
+        [Symbol.iterator]: () => rows[Symbol.iterator](),
+      };
     },
   };
   return { db, sql, count };

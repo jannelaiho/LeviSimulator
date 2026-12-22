@@ -20,7 +20,6 @@ export async function liveWeather(ctx: ExecutionContext): Promise<Response> {
     memo = { body: await hit.clone().text(), until: Date.now() + TTL_S * 1000 };
     return hit;
   }
-  // after a failure nobody asks for a minute
   if (downUntil > Date.now()) return nothing();
   try {
     const up = await fetch(URL_, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(5000) });
@@ -40,7 +39,8 @@ export async function liveWeather(ctx: ExecutionContext): Promise<Response> {
     const res = reply(body);
     ctx.waitUntil(cache.put(key, res.clone()));
     return res;
-  } catch {
+  } catch (e) {
+    console.warn("[weather] the forecast did not arrive", e);
     downUntil = Date.now() + DOWN_MS;
     return nothing();
   }

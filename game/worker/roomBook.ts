@@ -32,9 +32,10 @@ export class RoomBook {
     if (!row) this.exec(`DELETE FROM rooms WHERE t <= ?`, now - KEEP_MS);
   }
 
-  told(now: number): string[] {
-    return this.exec(`SELECT name FROM rooms WHERE t > ? ORDER BY name = ? DESC, t DESC LIMIT ?`, now - KEEP_MS, DEFAULT_ROOM, ROOMS_TOLD).map((r) =>
+  told(now: number, own = ""): string[] {
+    const names = this.exec(`SELECT name FROM rooms WHERE t > ? ORDER BY name = ? DESC, t DESC LIMIT ?`, now - KEEP_MS, DEFAULT_ROOM, ROOMS_TOLD).map((r) =>
       String(r.name),
     );
+    return own ? [own, ...names.filter((n) => n !== own)].slice(0, ROOMS_TOLD) : names;
   }
 }

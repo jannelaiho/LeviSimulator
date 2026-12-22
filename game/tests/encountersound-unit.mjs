@@ -126,15 +126,23 @@ heard.length = 0;
 for (let t = 0; t < 5; t += 0.1) santas.update(0.1, t, 0, 0);
 ok(heard.length === 0, "the square is quiet once he is gone");
 
-const tree = new M.FallenTree({
-  scene: new M.Group(),
-  height: () => 0,
-  tangent: () => [0, 1],
-  fixed: [],
-  send: () => true,
-  say() {},
-  pay() {},
-});
+const makeTree = () =>
+  new M.FallenTree({
+    scene: new M.Group(),
+    height: () => 0,
+    tangent: () => [0, 1],
+    fixed: [],
+    send: () => true,
+    say() {},
+    pay() {},
+  });
+const late = makeTree();
+const old = late.force(10, 0, 100);
+late.update(0.1, null, 100);
+late.receive("a", "prog", [M.seedDay(old), 4]);
+late.receive("a", "done", [M.seedDay(old)]);
+ok(late.job.cleared && heard.length === 0, "a tree cleared before a player joined falls silently for them");
+const tree = makeTree();
 const h = tree.force(10, 0, 100);
 tree.update(0.1, null, 100);
 ok(heard.length === 0, "a tree already on the road makes no sound of its own");

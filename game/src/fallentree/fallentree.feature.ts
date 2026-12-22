@@ -211,7 +211,7 @@ export class FallenTree {
     const j = this.job;
     if (!j || !validTree(op, data, Infinity)) return;
     // a first word from somebody may be about sawing done long before this player joined
-    const sawing = j.heardFrom(from);
+    const sawing = op === "prog" && j.heardFrom(from);
     if (!(op === "done" ? j.open(Number(data[0])) : j.receive(from, Number(data[0]), Number(data[1])))) return;
     if (sawing) this.sound("saw", { pitch: 0.92 });
     else this.shown = -1;

@@ -317,7 +317,7 @@ function simpleSled(m: Pick<VehicleModel, "paint">, g: THREE.Group): void {
   box(g, 0.025, 0.03, 2.0, 0.2, 0.02, 0.35, steel);
   for (const s of [-1, 1]) {
     const up = box(g, 0.03, 1.0, 0.03, s * 0.2, 0.5, -0.1, steel);
-    up.rotation.x = -0.2;
+    up.rotation.x = 0.2;
     box(g, 0.03, 0.5, 0.03, s * 0.2, 0.25, -0.58, steel);
   }
   box(g, 0.44, 0.035, 0.42, 0, 0.5, -0.38, m.paint);

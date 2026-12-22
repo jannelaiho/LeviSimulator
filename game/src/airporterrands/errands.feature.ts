@@ -1,12 +1,12 @@
 import type * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, keepStarted, loadClaimed, saveClaimed } from "../events/done";
 import type { Happening } from "../events/schedule";
 import { DESK_AT } from "../airport/layout";
 import { AIRPORT_ID, callBack, collect, inAirport, newAirport, type WithAirport } from "../airport/model";
 import { buildTourist } from "./tourist";
-import { BAG_FEE, DOOR_REACH, FLIGHT_FEE, LINES, runLimit, TOURIST_REACH, TRAIL_M, tip } from "./rules";
+import { BAG_FEE, DOOR_REACH, FLIGHT_FEE, LINES, runLimit, SETTLE_S, settling, TOURIST_REACH, TRAIL_M, tip } from "./rules";
 import { onFoot } from "../player/onFoot";
 
 declare module "../features/context" {
@@ -29,7 +29,7 @@ function createState(ctx: AppContext) {
   return {
     ctx,
     events,
-    interiors: ctx.get("interiors"),
+    airport: ctx.get("airport"),
     profiles: ctx.get("profiles"),
     P,
     gx,
@@ -40,6 +40,7 @@ function createState(ctx: AppContext) {
     flight: null as Happening | null,
     luggage: null as Happening | null,
     lastMinute: -1,
+    settle: SETTLE_S,
     lastState: null as Sim | null,
     run: null as { id: string; left: number; limit: number; x: number; z: number; warned: boolean } | null,
   };
@@ -50,10 +51,6 @@ const stateOf = (s: Sim) => (s as WithAirport).airport;
 function owed(st: ErrSt, s: Sim) {
   const a = stateOf(s);
   return !!a?.called && a.bag !== "found";
-}
-
-function enterHall(st: ErrSt) {
-  return st.interiors.requestEnter(AIRPORT_ID);
 }
 
 function claim(st: ErrSt, id: string) {
@@ -77,9 +74,14 @@ function touristAtDoor(st: ErrSt) {
   return !!st.run && Math.hypot(st.run.x - st.gx, st.run.z - st.gz) < DOOR_REACH + 3;
 }
 
+function stopRun(st: ErrSt): void {
+  st.run = null;
+  st.events.setErrand("flight", null);
+}
+
 function end(st: ErrSt, win: boolean, s: Sim): void {
   const r = st.run!;
-  st.run = null;
+  stopRun(st);
   claim(st, r.id);
   if (!win) {
     st.ctx.toast(LINES.late, "bad");
@@ -90,7 +92,7 @@ function end(st: ErrSt, win: boolean, s: Sim): void {
   // somebody without a trip to the airport has no bag to ask about; a hall visit still needs its state
   const w = s as WithAirport;
   if (!w.airport) w.airport = { ...newAirport(Date.now()), bag: "found" };
-  enterHall(st);
+  st.airport.visit(s);
 }
 
 function installFrame(st: ErrSt): void {
@@ -100,18 +102,20 @@ function installFrame(st: ErrSt): void {
     if (s !== st.lastState) {
       // a new trip or another character: an unfinished run belonged to the one that has gone
       st.lastState = s;
-      st.run = null;
+      stopRun(st);
       st.forced = null;
       st.lastMinute = -1;
     }
     const now = s.time;
+    st.settle = settling(st.settle, !!stateOf(s)?.ride && !inAirport(s), f.dt);
     const minute = Math.floor(now);
     if (minute !== st.lastMinute) {
       st.lastMinute = minute;
-      st.flight = st.forced && now < st.forced.end ? st.forced : st.events.rules.active(now, "flight");
+      const next = st.forced && now < st.forced.end ? st.forced : st.events.rules.active(now, "flight");
+      st.flight = keepStarted(next, st.flight, !!st.run, now);
       st.luggage = st.events.rules.active(now, "luggage");
       const a = stateOf(s);
-      if (st.luggage && a && !a.called && callBack(a)) {
+      if (st.luggage && st.settle <= 0 && a && !a.called && callBack(a)) {
         st.ctx.toast(LINES.call, "info");
         st.profiles.save(s);
       }
@@ -150,6 +154,7 @@ function installDoorAction(st: ErrSt): void {
       id: "airporterrands.door",
       key: "E",
       priority: PRIORITY.event - 10,
+      blocks: true,
       label: (s) => {
         if (!nearDoor(st, s)) return null;
         if (st.run) return touristAtDoor(st) ? "Rush the tourist into the airport" : null;
@@ -159,7 +164,7 @@ function installDoorAction(st: ErrSt): void {
         if (!nearDoor(st, s)) return false;
         if (st.run) return touristAtDoor(st) ? end(st, true, s) : false;
         if (!owed(st, s)) return false;
-        enterHall(st);
+        st.airport.visit(s);
       },
       at: () => (st.run || owed(st, st.ctx.state()) ? { x: st.gx, z: st.gz, y: st.ctx.world.heightAt(st.gx, st.gz) } : null),
     }),
@@ -172,12 +177,14 @@ function installTouristAction(st: ErrSt): void {
       id: "airporterrands.tourist",
       key: "E",
       priority: PRIORITY.event - 10,
+      blocks: true,
       label: (s) => (nearTourist(st, s) ? "Help the tourist reach their flight" : null),
       run: (s) => {
         const h = st.flight;
         if (!h || !nearTourist(st, s)) return false;
         const limit = runLimit(Math.hypot(h.x - st.gx, h.z - st.gz));
         st.run = { id: h.id, left: limit, limit, x: h.x, z: h.z, warned: false };
+        st.events.setErrand("flight", { x: st.gx, z: st.gz, label: "Airport", icon: "✈️" });
         st.ctx.toast(LINES.start(limit), "info");
       },
       at: () =>
@@ -243,6 +250,7 @@ export default defineFeature("airporterrands", {
     };
     ctx.debug("airporterrands", handle);
     ctx.onDispose(() => {
+      stopRun(st);
       ctx.scene.remove(st.tourist);
       st.tourist.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     });

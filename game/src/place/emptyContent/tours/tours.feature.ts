@@ -8,6 +8,7 @@ const none = {
   active: null,
   desk: null,
   herd: [],
+  boarders: [],
   startOf: () => null,
   steer: () => {},
   tick: () => {},

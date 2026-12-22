@@ -67,7 +67,7 @@ case "$all" in
     printf '{"workflow_runs":[{"head_sha":"unchecked"},{"head_sha":"%s"},{"head_sha":"older"}]}' "$CHECKED" | answer ;;
   'api repos/up/project/commits/unchecked/check-runs'*) echo '{"check_runs":[{"name":"check","conclusion":"failure","app":{"slug":"github-actions"}}]}' | answer ;;
   'api repos/up/project/commits/'*'/check-runs?check_name=check&filter=latest '*)
-    printf '{"check_runs":[{"name":"check","conclusion":"%s","app":{"slug":"github-actions"}}]}' "${CHECK:-success}" | answer ;;
+    printf '{"check_runs":[{"name":"check","conclusion":null,"app":{"slug":"github-actions"}},{"name":"check","conclusion":"%s","app":{"slug":"github-actions"}},{"name":"check","conclusion":"%s","app":{"slug":"github-actions"}}]}' "${CHECK:-success}" "${FAILED_ONCE:+failure}" | answer ;;
   'api repos/up/project/actions/workflows/auto-release.yml --jq '*)
     if [[ -n ${PRESSED:-} ]] && grep -q '^deploy' "$CALLS"; then state=disabled_manually; else state=${STATE:-active}; fi
     grep -q '^pause' "$CALLS" && state=disabled_manually
@@ -132,6 +132,7 @@ DOWN_AT='*dispatches*' expect 'starts it although GitHub blinks' 0 '' "start $ch
 expect 'picks the newest commit that passed the check, not the newest one' 0 "$checked" '' release pick
 expect 'picks the commit it is given' 0 "$newest" '' release pick "$newest"
 CHECK=failure expect 'refuses a commit that has not passed the check' 1 '' '' release pick "$newest"
+FAILED_ONCE=1 expect 'refuses a commit that also failed the check' 1 '' '' release pick "$newest"
 expect 'makes no release of docs and tests alone' 0 '' '' release pick "$quiet"
 expect 'makes no release of what is already published' 0 '' '' release pick "$live"
 expect 'never goes back to an older commit' 0 '' '' release pick "$base"

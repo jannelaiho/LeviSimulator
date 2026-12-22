@@ -3,7 +3,21 @@ import type { RemotePlayer } from "../net/remotes";
 import { eventMarkers } from "../events/markers";
 import { SKI_POIS } from "../ui/skiPois";
 import { PHONE, TOUCH } from "../ui/device";
-import { type EdgeOut, LabelBoxes, type MapView, clampView, distanceKey, distanceText, edgeArrow, fitMpp, panBy, screenX, screenY, zoomAt } from "./mapMath";
+import {
+  type EdgeOut,
+  LabelBoxes,
+  type MapView,
+  clampView,
+  distanceKey,
+  distanceText,
+  edgeArrow,
+  fitMpp,
+  panBy,
+  screenX,
+  screenY,
+  shortCredits,
+  zoomAt,
+} from "./mapMath";
 import type { Place, PlaceKind } from "./mapData";
 import { FONT, LOOK, PAL, PLACE_COLOR, PLACE_NAME, TARGET_COLOR, drawMe, drawPlaceIcon, drawPlayerDot, drawTarget, haloText } from "./mapPaint";
 import { drawLabels, LabelFonts } from "./mapLabels";
@@ -56,6 +70,10 @@ html.touch .map2 .map2-ctl button,html.touch .map2-keybtn{min-width:48px;height:
 .map2-hint{position:absolute;right:10px;bottom:10px;background:var(--plate);color:var(--paper);font:600 12px/1 var(--f-display);padding:5px 8px 3px;pointer-events:none}
 .map2-hint kbd{display:inline-block;min-width:12px;padding:2px 4px 0;margin:0 2px;background:var(--paper);color:var(--ink);font:600 12px/1 var(--f-display);text-align:center;border-radius:2px}
 html.touch .map2-hint{display:none}
+.map2-credit{position:absolute;right:0;bottom:0;background:var(--plate);color:var(--paper);font:500 11px/1 var(--f-body);padding:3px 6px;pointer-events:none}
+html.phone .map2-bl{top:10px;justify-content:flex-end}
+html.phone .map2-legend{position:absolute;left:calc(100% + 8px);bottom:0;width:max-content;max-height:100%;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+html.phone .map2-legend button{min-height:40px}
 .map2-card{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;display:none;align-items:center;gap:10px;background:var(--plate-solid);color:var(--paper);padding:10px 12px;border-left:5px solid var(--sign);max-width:calc(100% - 24px);box-sizing:border-box}
 .map2-card.show{display:flex}
 .map2-card canvas{width:28px;height:28px;flex:none}
@@ -287,6 +305,12 @@ export class BigMap {
     hint.className = "map2-hint";
     hint.innerHTML = "Drag · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>C</kbd> centre · <kbd>M</kbd> close";
 
+    const credit = PHONE ? document.createElement("div") : null;
+    if (credit) {
+      credit.className = "map2-credit";
+      credit.textContent = shortCredits(world.meta.attribution);
+    }
+
     this.card = document.createElement("div");
     this.card.className = "map2-card";
     const icon = document.createElement("canvas");
@@ -328,7 +352,7 @@ export class BigMap {
     });
     this.card.append(icon, tx, this.wpBtn, this.tpBtn, x);
 
-    this.stage.append(this.base, this.dyn, ctl, bl, hint, this.card);
+    this.stage.append(this.base, this.dyn, ctl, bl, hint, ...(credit ? [credit] : []), this.card);
 
     const side = document.createElement("div");
     side.className = "map-side";

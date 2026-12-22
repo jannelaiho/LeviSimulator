@@ -13,11 +13,13 @@ async function load(style) {
       contents: `import "./use-style"; import * as THREE from "three"; import { StylePass } from "./src/render/style.ts"; import { artMaterial, artOnFrame, artModel } from "./src/art/hooks.ts";
         import { surfacePatch } from "./src/npc/body/shader.ts"; import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts";
         import { Aurora } from "./src/render/aurora.ts"; import { treeColors } from "./src/art/painted/spruce.ts";
-        export { THREE, StylePass, artMaterial, artOnFrame, artModel, surfacePatch, parseBody, Sky, buildTerrain, Aurora, treeColors };`,
+        import { mats } from "./src/interiors/buildKit.ts"; import { buildInterior } from "./src/interiors/build.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { paintedPlan } from "./src/art/painted/room.ts";
+        export { mats, buildInterior, makeLayout, paintedPlan, THREE, StylePass, artMaterial, artOnFrame, artModel, surfacePatch, parseBody, Sky, buildTerrain, Aurora, treeColors };`,
       resolveDir: root,
       loader: "ts",
     },
     bundle: true,
+    nodePaths: [`${root}node_modules`],
     format: "esm",
     platform: "neutral",
     mainFields: ["module", "main"],
@@ -92,6 +94,42 @@ painted.artOnFrame()({ camera, picture, bloom, lightSteps });
 ok(bloom.skip && picture.uBloomOn.value === 0 && lightSteps.every((v) => v === 0), "there is no glow");
 ok(brush.uniforms.uCamWorld.value.elements[12] === 3 && brush.uniforms.uLight.value === 1.3, "the brush follows the camera and the exposure");
 painted.artOnFrame()({ camera, picture: null, bloom: null, lightSteps });
+ok(brush.uniforms.uRoom.value === 1, "indoors the brush follows the boards");
+painted.artOnFrame()({ camera, picture, bloom, lightSteps, outdoor: true });
+ok(brush.uniforms.uRoom.value === 0, "outdoors it does not");
+
+const roomShader = (m) => {
+  const { vertexShader, fragmentShader } = m.THREE.ShaderLib.lambert;
+  const shader = { uniforms: {}, vertexShader, fragmentShader };
+  m.mats().solid.onBeforeCompile(shader);
+  return shader;
+};
+const roomPaint = roomShader(painted);
+ok(
+  roomPaint.fragmentShader.includes("vec3 lifted = paint") && roomPaint.vertexShader.includes("aGrain.xy * 20.0, 0.0);"),
+  "rooms are painted in shade, room light and lamp pools, without floor shine",
+);
+ok(!roomShader(today).fragmentShader.includes("vec3 lifted = paint"), "today's rooms stay");
+const venues = [
+  { id: "v12", kind: "bar", name: "Bar", area: 0 },
+  { id: "v2", kind: "hotel", name: "Hotel", area: 0 },
+  { id: "v18", kind: "club", name: "Taiga", area: 0 },
+  { id: "v44", kind: "sauna", name: "Sauna", area: 0 },
+];
+for (const venue of venues) {
+  const plan = painted.makeLayout(venue);
+  const before = JSON.stringify(plan);
+  const lay = painted.paintedPlan(plan);
+  ok(
+    JSON.stringify(plan) === before &&
+      lay.lights.length === plan.lights.length &&
+      lay.lights.every((l) => l.fx === undefined || l.fx === "disco" || l.fx === "sweep") &&
+      painted.buildInterior(plan).lights.every((l) => l.fx === undefined || l.fx === "disco" || l.fx === "sweep"),
+    `${venue.id}: no lamp blinks and the game's own plan is left alone`,
+  );
+}
+const lobby = painted.makeLayout(venues[1]);
+ok(painted.paintedPlan(lobby).rooms[0].wall !== lobby.rooms[0].wall, "log walls turn silver");
 
 const sky = new painted.Sky(new T.Scene());
 sky.setTimeOfDay(12);

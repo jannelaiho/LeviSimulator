@@ -5,6 +5,7 @@ import { runIdle } from "../idle";
 import { idlePose } from "../npc/anim";
 import type { Pose } from "../npc/rig";
 import { PRIORITY, registerAction } from "../player/actions";
+import { emoteFromBits, emoteToBits } from "../player/emotes";
 import type { BoardReply } from "../scores/proto";
 import { reportScore } from "../scores/report";
 import type { SimState } from "../sim/types";
@@ -14,6 +15,7 @@ import { eventOfDay } from "../weather/events";
 import { wx } from "../weather/state";
 import { setThinSolids } from "../world/thinSolids";
 import { ColdField } from "./field";
+import { COLD_EMOTE, thermometerPose } from "./pose";
 import { ColdPost, postSolid, smallThermometer, type Week } from "./post";
 import { BOARD, cleanCold, comparedTo, degrees, follow, nightOf, SETTLED_C, STILL_ENOUGH, tenth, WARMEST_C, whereFrom } from "./rules";
 
@@ -31,8 +33,8 @@ const AFTER_WRITE_MS = 5000;
 const STILL_MS = 0.7;
 const LEAVE_M = 1;
 const LINE_S = 7;
-const POSE_RATE = 12;
 const ABOVE_HAND_M = 0.25;
+const FRIENDS_MAX = 8;
 const HAND: Equipped = { kind: "empty", id: null };
 
 interface ColdSt {
@@ -41,6 +43,7 @@ interface ColdSt {
   post: ColdPost | null;
   at: { x: number; z: number; r: number };
   inHand: THREE.Group;
+  friends: THREE.Group[];
   state: SimState | null;
   savedNight: number | null;
   week: Week;
@@ -168,19 +171,15 @@ function lookText(st: ColdSt): string {
   return (st.text = `${degrees(c)}${than ? `, ${than}` : ""} · ${write}`);
 }
 
-function lookPose(t: Pose, time: number): number {
-  idlePose(t, time, 5, 0);
-  t.shR = 0.7;
-  t.elbowR = 1.15;
-  t.armOutR = 0.05;
-  t.headPitch = 0.16;
-  return POSE_RATE;
+function lookPose(t: Pose, mode: string, time: number): number {
+  if (mode === "walk") idlePose(t, time, 5, 0);
+  return thermometerPose(t);
 }
 
 function installPose(st: ColdSt): void {
   const { avatar } = st.ctx;
   const prev = avatar.emote;
-  avatar.emote = (t, mode, time) => (st.look && mode === "walk" ? lookPose(t, time) : prev ? prev(t, mode, time) : null);
+  avatar.emote = (t, mode, time) => (st.look ? lookPose(t, mode, time) : prev ? prev(t, mode, time) : null);
 }
 
 function showInHand(st: ColdSt): void {
@@ -191,6 +190,31 @@ function showInHand(st: ColdSt): void {
   st.ctx.get("crime").view.handPos(g.position, avatar.renderedYaw);
   g.position.y += ABOVE_HAND_M;
   g.rotation.y = avatar.renderedYaw;
+}
+
+function showFriends(st: ColdSt): void {
+  let n = 0;
+  for (const r of st.ctx.get("net").remotes.list) {
+    if (n >= FRIENDS_MAX) break;
+    const h = r.held;
+    if (!r.visible || !r.cur || r.cur.interior || h.far || emoteFromBits(r.cur.flags) !== COLD_EMOTE) continue;
+    if (n === st.friends.length) {
+      st.friends.push(smallThermometer());
+      st.ctx.scene.add(st.friends[n]);
+    }
+    const g = st.friends[n++];
+    st.ctx.get("crime").view.handOf(g.position, h.x, h.y, h.z, h.yaw, r.drawnPose, r.look);
+    g.position.y += ABOVE_HAND_M;
+    g.rotation.y = h.yaw;
+    g.visible = true;
+  }
+  for (; n < st.friends.length; n++) st.friends[n].visible = false;
+}
+
+function tellFriends(st: ColdSt): void {
+  const net = st.ctx.get("net");
+  const prev = net.emoteBits;
+  net.emoteBits = () => prev?.() || (st.look ? emoteToBits(COLD_EMOTE) : 0);
 }
 
 async function askWeek(st: ColdSt): Promise<void> {
@@ -247,6 +271,7 @@ function update(st: ColdSt, dt: number, s: SimState): void {
   }
   updatePost(st, s);
   showInHand(st);
+  showFriends(st);
 }
 
 const RINGS_M = [16, 20, 24, 29, 34, 40, 47];
@@ -294,7 +319,7 @@ function buildingSpots(ctx: AppContext): { x: number; z: number }[] {
 }
 
 export default defineFeature("coldspot", {
-  after: ["scores", "profiles", "season", "interiors", "crime"],
+  after: ["scores", "profiles", "season", "interiors", "crime", "net"],
   mount(ctx) {
     const st: ColdSt = {
       ctx,
@@ -302,6 +327,7 @@ export default defineFeature("coldspot", {
       post: null,
       at: { x: 0, z: 0, r: 0.4 },
       inHand: smallThermometer(),
+      friends: [],
       state: null,
       savedNight: null,
       week: undefined,
@@ -324,6 +350,7 @@ export default defineFeature("coldspot", {
     });
     buildPost(st);
     installPose(st);
+    tellFriends(st);
     ctx.onDispose(
       registerAction({
         id: "cold:post",
@@ -343,6 +370,7 @@ export default defineFeature("coldspot", {
     ctx.onDispose(() => {
       st.post?.dispose();
       st.inHand.removeFromParent();
+      for (const g of st.friends) g.removeFromParent();
       setThinSolids("coldpost", []);
       wx.hereOffset = 0;
     });

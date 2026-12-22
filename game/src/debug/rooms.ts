@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { gigOn } from "../../../places/levi/content/interiors/band";
 import { airportLayout } from "../airport/layout";
-import { ART_STYLES } from "../art/styles";
+import { ART_STYLES, FIRST_STYLE } from "../art/styles";
 import { cabinLayout } from "../cabins/layout";
 import { NETTED } from "../fishnet/finds";
 import { hutLayout } from "../hut/layout";
@@ -44,7 +44,7 @@ interface RoomShot {
   bar?: number;
 }
 
-const style = new URLSearchParams(location.search).get("style") ?? "today";
+const style = new URLSearchParams(location.search).get("style") ?? FIRST_STYLE;
 if (style !== "today" && !ART_STYLES.some((s) => s.id === style))
   throw new Error(`no art style "${style}": ${ART_STYLES.map((s) => s.id).join(", ")} or today`);
 await loadBody();

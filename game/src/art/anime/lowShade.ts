@@ -232,7 +232,9 @@ function placeCrowd(w: ArtWorld, at: THREE.Vector3): void {
     CROWD[2] = player.z;
     CROWD[3] = 1.75;
   }
-  for (const b of w.people()) {
+  const people = w.people();
+  for (let i = 0; i < people.length; i++) {
+    const b = people[i];
     if (b.role === "driver" || b.r > 1) continue;
     const d = (b.x - at.x) ** 2 + (b.z - at.z) ** 2;
     if (d >= near[PEOPLE - 1]) continue;

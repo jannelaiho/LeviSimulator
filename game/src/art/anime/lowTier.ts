@@ -41,12 +41,13 @@ export function patchLowInk(): void {
   C.lights_fragment_end += INK;
 }
 
+function curve(v: number, luma: number, exposure: number): number {
+  const c = Math.max(luma + (v - luma) * 1.06, 0) * exposure;
+  return c < 0.5 ? c : 0.9 - 0.4 * Math.exp(-(c - 0.5) / 0.4);
+}
+
 /** animeTone for a colour that reaches the screen without a shader. */
 export function animeTone(from: THREE.Color, exposure: number, out: THREE.Color): THREE.Color {
   const l = 0.2126 * from.r + 0.7152 * from.g + 0.0722 * from.b;
-  const f = (v: number) => {
-    const c = Math.max(l + (v - l) * 1.06, 0) * exposure;
-    return c < 0.5 ? c : 0.9 - 0.4 * Math.exp(-(c - 0.5) / 0.4);
-  };
-  return out.setRGB(f(from.r), f(from.g), f(from.b), THREE.LinearSRGBColorSpace);
+  return out.setRGB(curve(from.r, l, exposure), curve(from.g, l, exposure), curve(from.b, l, exposure), THREE.LinearSRGBColorSpace);
 }

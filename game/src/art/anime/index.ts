@@ -1,4 +1,4 @@
-import { MathUtils, Vector3 } from "three";
+import { type IUniform, MathUtils, Vector3 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
 import { animeHeads } from "./heads";
@@ -22,6 +22,8 @@ function newMain(text: string, main: string): string {
 }
 
 const rush = { value: 0 };
+let auroraEvent: IUniform<number> | null = null;
+const auroraBoost = { value: 0 };
 const seen = new Vector3();
 
 function onFrame(f: ArtFrame): void {
@@ -43,6 +45,7 @@ function onFrame(f: ArtFrame): void {
 
 function onSky(sky: ArtSkyFrame): void {
   const u = sky.uniforms;
+  auroraBoost.value = auroraEvent?.value ?? 0;
   u.uDay.value = Math.max(sky.twilight, sky.sun);
   animeCloudTones(u.uCloudLit.value, u.uCloudDark.value, sky.twilight, sky.sun, sky.cloud);
 }
@@ -72,9 +75,11 @@ export default {
       m.fragmentShader = ANIME_STAR_FRAGMENT;
     },
     aurora(m) {
+      m.uniforms.uEvent = auroraBoost;
       m.fragmentShader = newMain(m.fragmentShader, ANIME_AURORA_MAIN);
     },
     eventAurora(m) {
+      auroraEvent = m.uniforms.uAmt;
       m.visible = false;
     },
     body(m) {

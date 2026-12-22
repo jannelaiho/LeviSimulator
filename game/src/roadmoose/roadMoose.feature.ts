@@ -1,4 +1,4 @@
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { Claim, doneEncounters, noteOn, saveNote } from "../events/done";
 import { seedDay, seedT, type Happening } from "../events/schedule";
 import { defineFeature } from "../features/context";
 import { CatchNews } from "../huskyrun/share";
@@ -78,7 +78,7 @@ export class RoadMooseGlue {
   private entered = "";
   /** the event whose moose has already moved on, so a scared or paid-off moose is not replaced */
   private ended = "";
-  private claimed = loadClaimed(CLAIMED_KEY);
+  private readonly claimed = new Claim(CLAIMED_KEY);
   /** the moose spawned here, until it has moved on */
   private mine: Moose | null = null;
   private spawned: Moose | null = null;
@@ -157,8 +157,8 @@ export class RoadMooseGlue {
     this.entered = h.id;
     this.witness.start(this.o.clock(), now - h.start < SAW_START);
     this.calm.clear();
-    const [id, room, led, ...rest] = loadClaimed(OVER_KEY).split("|");
-    if (id === h.id || this.claimed === h.id) this.over(h);
+    const [id, room, led, ...rest] = noteOn(OVER_KEY, h.id).split("|");
+    if (id === h.id || this.claimed.has(h.id)) this.over(h);
     const data = rest.map(Number);
     if (id === h.id && validRoadMoose("done", data)) this.tell(h, { data, led: led === "me", room });
   }
@@ -166,7 +166,7 @@ export class RoadMooseGlue {
   private tell(h: Happening, told: Told): void {
     this.told = told;
     this.news.tell(told.data[0], told.data[1], h.end);
-    saveClaimed(OVER_KEY, [h.id, told.room, told.led ? "me" : "", ...told.data].join("|"));
+    saveNote(OVER_KEY, h.id, [h.id, told.room, told.led ? "me" : "", ...told.data].join("|"));
   }
 
   /** What to tell the room now, if anything. */
@@ -223,9 +223,8 @@ export class RoadMooseGlue {
 
   private settle(h: Happening, lead: boolean, id: number): void {
     const secs = this.calm.get(ME) ?? 0;
-    if (this.claimed === h.id || secs <= 0 || (!lead && secs < HELP_MIN_SECS)) return;
-    this.claimed = h.id;
-    saveClaimed(CLAIMED_KEY, h.id);
+    if (this.claimed.has(h.id) || secs <= 0 || (!lead && secs < HELP_MIN_SECS)) return;
+    this.claimed.set(h.id);
     this.o.pay(lead ? mooseFee(h) : helperFee(h), lead ? 0 : id);
   }
 

@@ -424,9 +424,10 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   const realNow = performance.now;
   let clock = 0;
   performance.now = () => clock;
+  const ours = { ...h, id: "620000:tree:0" };
   const visit = (strokes) => {
     const v = mk();
-    v.tree.update(1, h, 610);
+    v.tree.update(1, ours, 610);
     for (let i = 0; i < strokes; i++) {
       clock += STROKE * 1000;
       v.tree.saw(s);
@@ -434,12 +435,12 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     return v.tree.job.work;
   };
   ok(visit(5) === 5 && visit(3) === 8 && visit(0) === 8, "strokes add up over two reloads");
-  const other = { ...h, start: 700, end: 880 };
+  const other = { ...h, id: "3:tree:0", start: 700, end: 880 };
   const off = mk();
   off.tree.update(1, other, 710);
   clock += STROKE * 1000;
   off.tree.saw(s);
-  ok(off.tree.job.work === 1 && visit(0) === 8, "sawing another tree does not lose the saved strokes");
+  ok(off.tree.job.work === 1 && visit(0) === 8, "sawing the offline tree during a lost connection does not lose the saved strokes");
   const paidTwice = (id, start) => {
     const p = mk();
     const at = { ...h, id, start, end: start + 180 };
@@ -450,7 +451,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     return p.rec.paid.length;
   };
   ok(
-    paidTwice("9:tree:0", 40) === 1 && paidTwice("8:tree:0", 50) === 1 && paidTwice("9:tree:0", 40) === 0,
+    paidTwice("620000:tree:0", 40) === 1 && paidTwice("8:tree:0", 50) === 1 && paidTwice("620000:tree:0", 40) === 0,
     "a reload pays neither the online nor the offline tree again",
   );
   kept.set("levi.fallentree.mine", "600:6");

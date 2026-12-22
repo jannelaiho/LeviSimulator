@@ -4,7 +4,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, loadClaimed, recallClaimed, saveClaimed } from "../events/done";
+import { Claim, doneEncounters, loadClaimed, saveNote } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { hash01 } from "../npc/rng";
 import { power } from "../world/power";
@@ -63,6 +63,7 @@ export default defineFeature("fusebox", {
       force(x: number, z: number) {
         const now = st.ctx.state().time;
         st.share.forget();
+        st.claimed.forget();
         st.state.wrong = 0;
         st.lockUntil = 0;
         st.forced = {
@@ -104,8 +105,10 @@ function createState(ctx: AppContext) {
   group.visible = false;
   ctx.scene.add(group);
   const net = ctx.get("net");
+  const claimed = new Claim(FIXED_KEY);
   const st = {
     ctx,
+    claimed,
     net,
     events: ctx.get("events"),
     group,
@@ -120,7 +123,7 @@ function createState(ctx: AppContext) {
         online: () => net.client.isOnline,
         heard: (id, nick): void => heardFixed(st, id, nick),
       },
-      { id: recallClaimed(FIXED_KEY), room: loadClaimed(ROOM_KEY) },
+      { id: claimed.world, room: loadClaimed(ROOM_KEY) },
     ),
     boxX: 0,
     boxZ: 0,
@@ -189,9 +192,8 @@ function open(st: FuseSt) {
         sound(st, "clunk", 1);
         st.share.fix(cur.id);
         deed(st.ctx.state(), "fuse");
-        saveClaimed(FIXED_KEY, cur.id);
-        saveClaimed(ROOM_KEY, st.share.own.room);
-        doneEncounters.add(cur.id);
+        st.claimed.set(cur.id);
+        saveNote(ROOM_KEY, cur.id, st.share.own.room);
         power.cut = 0;
         hide(st);
         st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.fixed(eur), kind: "good" } });
@@ -247,7 +249,7 @@ function installFrame(st: FuseSt): void {
       }
       watch(st, h, s.time);
       if (f.playing) st.share.tick(h, s.time);
-      if (h && st.share.knows(h.id)) {
+      if (h && (st.share.knows(h.id) || st.claimed.has(h.id))) {
         power.cut = 0;
         hide(st);
         return;

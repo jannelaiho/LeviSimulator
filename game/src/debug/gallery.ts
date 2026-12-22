@@ -1,6 +1,7 @@
 import { artOnSky, artScreen } from "../art/hooks";
 import * as THREE from "three";
-import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
+import { STYLE_L } from "../render/style";
+import { sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
 import { Jet } from "../../../places/levi/content/intro/props";
@@ -10,6 +11,10 @@ import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
 import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
 
+import { BeastBatch } from "../npc/beast/batch";
+import { REINDEER_COATS } from "../npc/beast/coats";
+import { loadBeasts } from "../npc/beast/data";
+import { BEAST_STANCES } from "./beastStances";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { castLook, type RoleName } from "../npc/body/cast";
 import { loadBody } from "../npc/body/mesh";
@@ -40,21 +45,6 @@ sun.position.set(-3, 4, Number(q.get("sunz")) || -2);
 scene.add(sun);
 const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
-function reindeer(low: boolean, phase: number, run: number): THREE.Group {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(reindeerBody(low), mat));
-  const leg = reindeerLeg(low);
-  let k = 0;
-  for (const along of [-0.55, 0.55])
-    for (const side of [-0.22, 0.22]) {
-      const m = new THREE.Mesh(leg, mat);
-      m.position.set(side, 0.95, along);
-      m.rotation.x = run * Math.sin(phase + (k++ % 2 ? Math.PI : 0) + (along > 0 ? 0.5 : 0)) * 0.7;
-      g.add(m);
-    }
-  return g;
-}
-
 const pick = (key: string, i: number): string | undefined => q.get(key)?.split(",")[i % q.get(key)!.split(",").length];
 function dressed(l: Look, wear: string | undefined): Look {
   const feat = l.feat ?? 0;
@@ -66,12 +56,27 @@ function dressed(l: Look, wear: string | undefined): Look {
   return l;
 }
 
-const phase = Number(q.get("phase")) || 0;
-const run = Number(q.get("run")) || 0;
 const items: THREE.Object3D[] = [];
-const set = q.get("set") ?? "reindeer";
-if (set === "reindeer") {
-  items.push(reindeer(false, phase, run), reindeer(true, phase, run));
+const set = q.get("set") ?? "beasts";
+if (set === "beasts") {
+  await loadBeasts();
+  const acts = (q.get("act") ?? "stand").split(",");
+  const batch = new BeastBatch("reindeer", 24, "gallery-beasts");
+  batch.begin();
+  acts.forEach((act, i) => {
+    const world = new THREE.Matrix4()
+      .makeRotationY(Number(pick("yaw", i) ?? 1.2))
+      .setPosition((i - (acts.length - 1) / 2) * (Number(q.get("gap")) || 2.6), 0, 0);
+    batch.add(
+      world,
+      BEAST_STANCES[act](Number(pick("at", i)) || 0),
+      REINDEER_COATS[Number(pick("coat", i)) || 0],
+      Number(pick("wears", i) ?? 3),
+      Number(pick("lod", i)) || 0,
+    );
+  });
+  batch.end();
+  scene.add(batch.group);
 } else if (set === "sleigh") {
   items.push(new THREE.Mesh(sleigh(), mat));
 } else if (set === "vehicles") {
@@ -151,7 +156,7 @@ if (set === "reindeer") {
   for (const geo of [hareGeo, foxGeo, wolverineGeo, dogGeo]) items.push(new THREE.Mesh(geo(), mat));
 }
 items.forEach((o, i) => {
-  o.position.x = (i - (items.length - 1) / 2) * (set === "reindeer" ? 4.4 : set === "vehicles" ? 5 : 1.6);
+  o.position.x = (i - (items.length - 1) / 2) * (set === "vehicles" ? 5 : 1.6);
   o.rotation.y = -Math.PI / 2 + Number(q.get("yaw") || 0.6);
   scene.add(o);
 });
@@ -190,14 +195,11 @@ if (screen) {
     time: 1,
     dt: 0,
     focus: new THREE.Vector3(),
-    lightSteps: none,
+    lightSteps: STYLE_L,
     rim: none,
     bloom: null,
     picture: null,
   });
 } else renderer.render(scene, camera);
-const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute("position").count) / 3;
-document.body.dataset.tris = JSON.stringify(
-  set === "reindeer" ? { full: tris(reindeerBody(false)) + 4 * tris(reindeerLeg(false)), low: tris(reindeerBody(true)) + 4 * tris(reindeerLeg(true)) } : {},
-);
+document.body.dataset.tris = String(renderer.info.render.triangles);
 document.body.dataset.ready = "1";

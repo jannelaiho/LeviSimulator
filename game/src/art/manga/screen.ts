@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { ArtFrame, ArtScreen } from "../hooks";
+import { INK_PASS } from "./page";
 import { clearHaze } from "./patch";
 import { SKY_INK } from "./sky";
 import { AIR, AIR_PARS, airUniforms, setAir, stockAt } from "./stocks";
@@ -163,7 +164,9 @@ void main() {
     float hair = l.y * step( 0.34, vn( pg * 0.05 + 40.0 ) );
     float cut = max( l.z, 0.9 * detail( dist ) * step( s.y, 0.5 ) );
     ink = mix( ink, 1.0, max( l.x, hair * ( 1.0 - s.x ) ) );
-    ink = mix( ink, 1.0 - s.x, max( cut * s.x, cut * ( 1.0 - s.x ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
+    // full light on pure black is a line somebody already drew: cutting it would leave two hollow ones
+    float drawn = step( 0.99, tone.a ) * step( max( tone.r, max( tone.g, tone.b ) ), 0.02 );
+    ink = mix( ink, 1.0 - s.x, max( cut * s.x * ( 1.0 - drawn ), cut * ( 1.0 - s.x ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
     if ( uFog > 0.0 ) ink = weatherInk( ink, normalize( mat3( uCam ) * v ), dist, pg, px );
   }
   gl_FragColor = vec4( ink, 0.0, 0.0, 1.0 );
@@ -258,9 +261,9 @@ export class MangaScreen implements ArtScreen {
     const camera = view as THREE.PerspectiveCamera;
     renderer.setRenderTarget(this.rt);
     renderer.clear();
-    lightSteps[3] = 1;
+    lightSteps[3] = INK_PASS.value = 1;
     renderer.render(scene, camera);
-    lightSteps[3] = 0;
+    lightSteps[3] = INK_PASS.value = 0;
     const u = this.mat.uniforms;
     const P = camera.projectionMatrix.elements;
     const res = u.uRes.value as THREE.Vector2;

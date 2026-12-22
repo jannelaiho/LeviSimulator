@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { INK_PASS } from "./page";
 
 /** Things in the air are marks, not see-through colour: alpha 0 is read by the ink pass as bare paper (white) or solid ink (black). */
 function mark(mat: THREE.ShaderMaterial): void {
@@ -86,14 +87,16 @@ export function setLamps(night: number): void {
 /** A lamp's halo is a bare disc of paper that grows as night falls. */
 export function inkHalo(mat: THREE.PointsMaterial): void {
   mat.blending = THREE.NoBlending;
-  mat.onBeforeCompile = (s) => {
-    s.uniforms.uLampsUp = lampsUp;
-    s.fragmentShader = `uniform float uLampsUp;\n${s.fragmentShader}`.replace(
+  const today = mat.onBeforeCompile;
+  mat.onBeforeCompile = (s, renderer) => {
+    today.call(mat, s, renderer);
+    Object.assign(s.uniforms, { uLampsUp: lampsUp, uInkPass: INK_PASS });
+    s.fragmentShader = `uniform float uLampsUp, uInkPass;\n${s.fragmentShader}`.replace(
       "#include <opaque_fragment>",
       `#ifdef USE_FOG
         if ( vFogDepth > fogFar * 0.8 ) discard;
       #endif
-      if ( length( gl_PointCoord - 0.5 ) >= max( ${Math.min(0.2, LAMP_R_M / mat.size).toFixed(4)}, 0.75 * fwidth( gl_PointCoord.x ) ) * opacity * uLampsUp ) discard;
+      if ( length( gl_PointCoord - 0.5 ) >= max( ${Math.min(0.2, LAMP_R_M / mat.size).toFixed(4)}, 0.75 * fwidth( gl_PointCoord.x ) ) * opacity * uLampsUp * uInkPass ) discard;
       gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );`,
     );
   };

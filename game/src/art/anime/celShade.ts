@@ -34,7 +34,7 @@ export function patchCelShading(): void {
   swap(
     "lights_fragment_begin",
     "getPointLightInfo( pointLight, geometryPosition, directLight );",
-    "getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color = animePool( directLight.color, animeDay );",
+    "getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color = styleL.z > 0.5 ? animeLamp( pointLight.color, pointLight.distance, pointLight.position, pointLight.position - geometryPosition ) : animePool( directLight.color, animeDay );",
   );
   C.lights_fragment_begin = C.lights_fragment_begin.replace(
     "IncidentLight directLight;",
@@ -48,6 +48,7 @@ export function patchCelShading(): void {
   C.lights_fragment_end += `
 #if NUM_HEMI_LIGHTS > 0
   reflectedLight.indirectDiffuse = animeShade( material.diffuseColor, hemisphereLights[ 0 ].skyColor, animeDay, length( geometryPosition ) );
+  if ( styleL.z > 0.5 ) reflectedLight.directDiffuse = animeLit( reflectedLight.directDiffuse, material.diffuseColor );
   reflectedLight.indirectSpecular = vec3( 0.0 );
   reflectedLight.directSpecular = vec3( 0.0 );
 #endif

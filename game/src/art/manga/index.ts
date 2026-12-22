@@ -2,9 +2,10 @@ import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
 import { inkFlakes, inkHalo, inkSmoke, inkSpindrift, inkSpray, setLamps } from "./air";
 import { gigGear } from "./gear";
+import { groundMaterials, groundShaders, INK_CLOUD, INK_NIGHT } from "./ground";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
-import { BODY_TONE } from "./people";
+import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
 import { AIR } from "./stocks";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
@@ -14,6 +15,14 @@ const LOWEST_SUN = 0.55;
 
 let eventAurora: THREE.IUniform = { value: 0 };
 let stormVeil = { opacity: 0 };
+function repaint(m: THREE.Material, key: string, ink: (sh: Parameters<THREE.Material["onBeforeCompile"]>[0]) => void): void {
+  const today = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, renderer) => {
+    today.call(m, sh, renderer);
+    ink(sh);
+  };
+  m.customProgramCacheKey = () => key;
+}
 
 export default {
   setup: patchChunks,
@@ -32,19 +41,25 @@ export default {
     const p = sky.light.position;
     p.y = Math.max(p.y, LOWEST_SUN * Math.hypot(p.x, p.z));
   },
-  shaders: { snowNormal: (today) => `surfN.xz *= 0.12;\n${today}` },
+  onFrame(frame) {
+    INK_NIGHT.value = frame.outdoor ? AIR.night : 0;
+    INK_CLOUD.value = AIR.cloud;
+  },
+  shaders: groundShaders,
   values: {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: 1.15 }),
     shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
     flakeShare: () => 0.45,
+    peopleParts: inkParts,
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
   },
   materials: {
+    ...groundMaterials,
     snowfall: inkFlakes,
     smoke: inkSmoke,
     snowCannon: inkSpray,
     spindrift: inkSpindrift,
-    halo: inkHalo,
+    lampHalos: inkHalo,
     signHalo: (m) => void (m.visible = false),
     eventAurora(m) {
       m.visible = false;
@@ -59,14 +74,8 @@ export default {
       m.onBeforeCompile = () => {};
       m.customProgramCacheKey = () => "manga-tree";
     },
-    body(m) {
-      const today = m.onBeforeCompile;
-      m.onBeforeCompile = (sh, renderer) => {
-        today.call(m, sh, renderer);
-        sh.fragmentShader = sh.fragmentShader.replace("shadeCharacter(diffuseColor.rgb, bodyRoughness);", (line) => line + BODY_TONE);
-      };
-      m.customProgramCacheKey = () => "manga-body";
-    },
+    people: (m) => repaint(m, "manga-people", inkCrowd),
+    body: (m) => repaint(m, "manga-body", inkBody),
   },
   models: {
     tree: (type, lod) => mangaTree(type as 0 | 1 | 2 | 3, lod > 0),

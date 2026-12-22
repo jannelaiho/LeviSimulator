@@ -512,6 +512,7 @@ def main():
     if osm_date:
         meta["osmDataDate"] = osm_date[:10]
     (OUT / "meta.json").write_text(json.dumps(meta, indent=2))
+    subprocess.run(["node", str(OUT.parent.parent / "tools" / "bridge-roads.mjs")], check=True)
     print(f"lifts {len(lifts)} pistes {len(pistes)} buildings {len(buildings)} roads {len(roads)} venues {len(venues)}")
     for v in venues:
         print("  ", v["kind"], v["name"], v["door"])

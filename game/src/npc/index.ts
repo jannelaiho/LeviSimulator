@@ -322,7 +322,7 @@ export class NpcSystem {
     let best: Body | null = null,
       bd = Infinity;
     for (const b of this.ctx.bodies) {
-      if (!b.role || b.role === "driver" || b.fight) continue;
+      if (!b.role || b.noTalk || b.role === "driver" || b.fight) continue;
       const dx = b.x - x,
         dz = b.z - z;
       const d = dist2(dx, dz);

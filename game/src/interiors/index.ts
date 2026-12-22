@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "../net/nameCrowd";
 import type { World } from "../types";
 import type { Command, InteriorWorld, SimState, ToastKind } from "../sim/types";
 import type { MenuEntry } from "../sim/items";
@@ -256,9 +257,14 @@ export class InteriorSystem {
       yaw: number;
       look: Look;
       flags: number;
+      talking: boolean;
+      hidden: boolean;
+      name: NameBox;
+      shown: number;
       carrier?: { pose: Pose; phase: number; x: number; z: number };
     }
   >();
+  private names: NameBox[] = [];
   afterDraw: ((figs: IndoorFigure[]) => void) | null = null;
   coatHook: { label(s: SimState): string; use(s: SimState): void } | null = null;
   dareHook: { label(p: Point): string | null; use(p: Point, s: SimState): boolean; begin(s: SimState): void } | null = null;
@@ -1385,6 +1391,7 @@ export class InteriorSystem {
     this.placeCamera(dt, rig, camera, e, seat ? (seat.type === "bed" ? fp.y + 0.6 : fp.y + 0.85) : fp.y + 1.5, s.stats.intox, clock);
     this.watchCam?.(camera);
     this.bar.frame(dt, s, camera, rig);
+    this.nameRemotes(dt, camera);
     this.life.see(camera, e.col);
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
     return true;
@@ -1566,6 +1573,10 @@ export class InteriorSystem {
           yaw: 0,
           look: r.look,
           flags: c.flags,
+          talking: false,
+          hidden: false,
+          name: newNameBox(),
+          shown: 1,
         };
         this.remotePoses.set(r.id, rp);
         this.scene.add(rp.tag);
@@ -1657,10 +1668,34 @@ export class InteriorSystem {
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
       rp.tag.scale.set(h * 4, h, 1);
       rp.tag.visible = !hidden;
+      rp.hidden = hidden;
+      rp.talking = r.talking ?? false;
     }
     rb.end();
     this.dropRemotes(seen);
     void this.headPos;
+  }
+
+  private nameRemotes(dt: number, camera: THREE.PerspectiveCamera): void {
+    camera.updateMatrixWorld();
+    const view = camera.matrixWorldInverse;
+    const projection = camera.projectionMatrix;
+    let named = 0;
+    for (const rp of this.remotePoses.values()) {
+      const { tag, name } = rp;
+      const plate = tag.userData.plate as number;
+      if (rp.hidden || !placeName(name, tag.position, tag.scale.x, tag.scale.y, plate, PLATE_ROWS, view, projection)) continue;
+      name.keep = rp.talking;
+      name.rank = nameRank(camera.position.distanceTo(tag.position), name.shown, rp.talking);
+      this.names[named++] = name;
+    }
+    thinNames(this.names, named);
+    const k = 1 - Math.exp(-NAME_FADE * dt);
+    for (const rp of this.remotePoses.values()) {
+      rp.shown += ((rp.name.shown ? 1 : 0) - rp.shown) * k;
+      rp.tag.material.opacity = rp.shown;
+      rp.tag.visible = !rp.hidden && rp.shown > 0.02;
+    }
   }
 
   private dropRemotes(keep: Set<number>): void {
@@ -1804,6 +1839,7 @@ function makeTag(nick: string, jacket: THREE.Color): THREE.Sprite {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+  sp.userData.plate = w / cv.width;
   sp.center.set(0.5, 0);
   sp.scale.set(1.6, 0.4, 1);
   sp.renderOrder = 999;

@@ -13,6 +13,8 @@ export type WithStay = { stay?: StayState };
 export const BASKET_EUR = 60;
 /** metres from the hotel door at which the walk down counts as arrived */
 export const HOTEL_NEAR_M = 40;
+/** metres from the hotel door where nobody needs telling which way it is */
+export const AT_DOOR_M = 14;
 /** seconds a standing prompt stays on the prompt line before it fades */
 export const PROMPT_S = 6;
 
@@ -27,7 +29,7 @@ export const LINES = {
   deskOutside: "Check in at your hotel.",
   roomOutside: "Your room is waiting at your hotel.",
   room: "Take the lift up to your room.",
-  checkedIn: "Room 214. The key is a plastic card and the lift is behind you.",
+  checkedIn: "Room 214. The key is a plastic card. The lift up is here in the lobby.",
   basket: (eur: number) => `A welcome basket on the bed: wool socks, a candle that smells of pine and an envelope with €${eur}. “For your first night.”`,
 } as const;
 

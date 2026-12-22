@@ -3,19 +3,19 @@ import { HUSKY_QID, validHusky } from "./proto";
 export const REPEAT_SECS = 8;
 export const RETRY_SECS = 1;
 
-/** The catcher keeps telling the room until the happening is over, so players who join late do not find the team loose. */
+/** The catcher keeps telling the room until the happening is over, so players who join late do not find the animal loose. */
 export class CatchNews {
-  private data: [number, number] | null = null;
+  private data: number[] | null = null;
   private until = 0;
   private sendIn = 0;
 
-  tell(day: number, at: number, until: number): void {
-    this.data = [day, at];
+  tell(data: number[], until: number): void {
+    this.data = data;
     this.until = until;
     this.sendIn = 0;
   }
 
-  outgoing(dt: number, now: number): [number, number] | null {
+  outgoing(dt: number, now: number): number[] | null {
     if (!this.data) return null;
     if (now >= this.until) {
       this.data = null;

@@ -3,7 +3,7 @@ import type { ArtStyle } from "../hooks";
 import { sagBuilding } from "./buildings";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
-import { BODY_TONE } from "./people";
+import { BODY_TONE, CROWD_TONE, inkParts } from "./people";
 import { MangaScreen } from "./screen";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 
@@ -23,6 +23,7 @@ export default {
   values: {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: 1.15 }),
     shadow: (today) => ({ ...today, size: 2048, radius: 1 }),
+    peopleParts: inkParts,
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
   },
   materials: {
@@ -30,6 +31,14 @@ export default {
     trees(m) {
       m.onBeforeCompile = () => {};
       m.customProgramCacheKey = () => "manga-tree";
+    },
+    people(m) {
+      const today = m.onBeforeCompile;
+      m.onBeforeCompile = (sh, renderer) => {
+        today.call(m, sh, renderer);
+        sh.fragmentShader = sh.fragmentShader.replace("float roughnessFactor = vNpcRough;", (line) => CROWD_TONE + line);
+      };
+      m.customProgramCacheKey = () => "manga-people";
     },
     body(m) {
       const today = m.onBeforeCompile;

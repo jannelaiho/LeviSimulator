@@ -1,3 +1,5 @@
+import type * as THREE from "three";
+
 /**
  * People in ink. The painted colours become three printable tones, skin stays on the paper, and faces are drawn again
  * with pen lines that keep their width as somebody walks away. Runs after shadeCharacter() and uses its varyings.
@@ -15,10 +17,12 @@ float mangaFloor = 0.0;
   float own = max(dot(vC1, W), 1e-3), now = dot(diffuseColor.rgb, W) / max(ao, 0.05);
   bool bareSkin = vBits.z == 2 && (vMat == 15 || vMat == 2);
   float ink = 0.0;
+  bool deep = own < 0.16;
+  vec3 skin = deep ? vec3(0.5, 0.45, 0.3) : PAPER;
   if (vMat == 4) {
     bool face = h.z < -0.03 && h.y > 0.0;
     float nose = smoothstep(0.024, 0.018, hx) * smoothstep(0.07, 0.076, h.y);
-    if (face && nose < 0.5) mangaFloor = smoothstep(0.086, 0.07, hx) * smoothstep(0.012, 0.03, h.y);
+    if (face && nose < 0.5) mangaFloor = (deep ? smoothstep(0.066, 0.05, hx) : smoothstep(0.086, 0.07, hx)) * smoothstep(0.012, 0.03, h.y);
     if (face) {
       vec2 p = vec2(hx, h.y), e = p - vec2(EYE.x, EYE.y - NECK_Y) / HEAD;
       float ball = EYE_R / HEAD, crooked = fract(vPar.x * 31.7) - 0.5;
@@ -37,7 +41,7 @@ float mangaFloor = 0.0;
       ink = step(0.5, gPx < 0.0035 ? max(ink, lines) : ink);
       if (ink > 0.5) mangaFloor = 1.0;
     }
-    diffuseColor.rgb = PAPER * (1.0 - clamp(ink, 0.0, 1.0));
+    diffuseColor.rgb = skin * (1.0 - clamp(ink, 0.0, 1.0));
   } else if (vMat == 11) {
     float side = sign(vB.x), dot_ = max(0.36, gPx * 1.3 / EYE_R);
     vec2 e = (vec2(abs(vB.x), vB.y) - EYE.xy) / EYE_R;
@@ -47,9 +51,9 @@ float mangaFloor = 0.0;
     ink = (1.0 - smoothstep(dot_ - 0.04, dot_ + 0.04, length(vec2(look, e.y * 0.86)))) * step(e.y, upper);
     ink = max(ink, line(e.y - upper - 0.02, max(0.1, gPx / EYE_R)));
     mangaFloor = 1.0;
-    diffuseColor.rgb = PAPER * step(ink, 0.5);
+    diffuseColor.rgb = skin * step(ink, 0.5);
   } else if (vMat == 16 || bareSkin) {
-    diffuseColor.rgb = PAPER * step(0.5, now / own);
+    diffuseColor.rgb = skin * step(0.5, now / own);
   } else if (vMat == 8) {
     vec2 q = vec2(vB.x, vB.y - EYE.y) / HEAD;
     float lens = step(abs(q.y - 0.004) - 0.03 + 0.12 * max(0.0, abs(q.x) - 0.055), 0.0) * step(h.z, -0.045);
@@ -61,11 +65,15 @@ float mangaFloor = 0.0;
     mangaFloor = 1.0;
   } else if (vMat == 5 || vMat == 10) {
     float tone = sqrt(own);
-    bool brow = vMat == 5 && h.z < -0.06 && h.y < 0.168 && h.y > 0.125 && hx < 0.062;
+    bool brow = vMat == 5 && h.z < -0.06 && h.y < 0.161 && h.y > 0.125 && hx < 0.062;
     float tuft = vMat == 5 ? grain(vec3(vB.x * 150.0, vB.y * 16.0, vB.z * 150.0)) : grain(vB * vec3(95.0, 42.0, 95.0));
     tuft = mix(0.5, tuft, gFine);
     if (brow) { tone = 0.0; mangaFloor = 1.0; }
-    else if (tone > 0.4) tone = tuft > 0.92 - 0.35 * smoothstep(0.9, 0.2, key) ? 0.0 : 0.85;
+    else if (tone > 0.4) {
+      // a fair beard is hatched, or it reads as a bare chin
+      bool beard = vMat == 5 && h.z < 0.03 && h.y < 0.1;
+      tone = beard ? 0.36 : tuft > 0.7 - 0.2 * smoothstep(0.9, 0.2, key) ? 0.0 : 0.85;
+    }
     else tone = vMat == 5 ? 0.0 : 0.33;
     diffuseColor.rgb = vec3(tone * tone);
   } else {
@@ -93,3 +101,29 @@ float mangaFloor = 0.4;
   diffuseColor.rgb = vec3(tone * tone);
 }
 `;
+
+/** Places in the peopleParts list, which is indexed by PART in npc/rig.ts; a style must not import the rig. */
+export const INKED = { ski: 13, pole: 14, board: 15, farFigure: 27 } as const;
+const PAINTED = 1;
+const BLACK = 0;
+const PAPER = 0.8;
+const HAT_BRIM = 1.81;
+const WAIST = 1.1;
+
+/** Skis lie on snow and far figures stand on it, so both are inked black; a far figure keeps a paper face under a black hat. */
+export function inkParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry[] {
+  const paint = (part: number, tone: (light: number, y: number) => number | null, own: boolean): void => {
+    const [at, color, source] = ["position", "color", "npcTone"].map((name) => parts[part].getAttribute(name));
+    for (let i = 0; i < at.count; i++) {
+      const t = source.getX(i) === PAINTED ? null : tone(color.getX(i), at.getY(i));
+      if (t === null) continue;
+      color.setXYZ(i, t, t, t);
+      if (own) source.setX(i, PAINTED);
+    }
+  };
+  paint(INKED.ski, () => BLACK, false);
+  paint(INKED.pole, () => BLACK, false);
+  paint(INKED.board, (light) => (light > 0.5 ? BLACK : PAPER), true);
+  paint(INKED.farFigure, (light, y) => (light > 0.5 ? null : y > HAT_BRIM || y < WAIST ? BLACK : PAPER), true);
+  return parts;
+}

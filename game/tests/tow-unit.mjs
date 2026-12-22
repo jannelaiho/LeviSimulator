@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/tow/wire.ts"; export * from "./src/tow/rope.ts"; export { xcSafe, validState, MODES } from "./src/net/protocol.ts"; export { sledToWire, sledFromWire } from "./src/sledhill/wire.ts"; export * from "./src/sim/towLoad.ts"; export { stillFor, catchUpScale } from "./src/sledhill/physics.ts";`,
+    contents: `export * from "./src/tow/wire.ts"; export * from "./src/tow/rope.ts"; export { xcSafe, validState, MODES } from "./src/net/protocol.ts"; export { sledToWire, sledFromWire } from "./src/sledhill/wire.ts"; export * from "./src/sim/towLoad.ts"; export { stillFor, catchUpScale, pulledHeading, newSled, newCtl, newEvents, stepSled, TOBOGGAN } from "./src/sledhill/physics.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -172,5 +172,20 @@ ok(!together([[8, { cur: { mode: "walk", vcol: M.towToWire(7) } }]], -1, 7, 8), 
 ok(M.mateSpread(0.5, 0, false) < 0 && M.mateSpread(-0.5, 0, false) > 0, "rope mates drift away from each other");
 ok(M.mateSpread(0, 0, true) === -M.mateSpread(0, 0, false), "mates on the same line pick opposite sides");
 ok(M.mateSpread(2, 0, true) === 0 && M.mateSpread(0.2, 6, true) === 0, "mates with room are left alone");
+const sliding = (v, heading = 0) => ({ vx: 0, vz: -v, heading });
+const turned = (b, pull, s) => {
+  for (let t = 0; t < s; t += 1 / 60) b.heading = M.pulledHeading(b, pull, 1 / 60);
+  return b.heading;
+};
+ok(Math.abs(turned(sliding(0), 2, 3) - 2) < 0.01, "a standing sled turns all the way to the rope");
+ok(Math.abs(turned(sliding(12), 0.1, 3) - 0.1) < 0.01, "a fast sled follows a small pull");
+for (const pull of [1.5, -1.5, 3]) {
+  const b = sliding(12);
+  turned(b, pull, 3);
+  ok(
+    Math.abs(Math.sin(b.heading) * 12) < 3.05 && Math.sign(b.heading) === Math.sign(pull),
+    `a fast sled pulled ${pull} rad sideways turns that way without sliding sideways`,
+  );
+}
 if (fails) process.exit(1);
 console.log("tow-unit ok");

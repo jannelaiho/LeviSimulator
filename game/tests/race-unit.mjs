@@ -135,6 +135,27 @@ const advance = (s, ...ps) => {
 }
 
 {
+  clock.t = 2500;
+  const r = room();
+  const A = r.add(1, "Anna");
+  const B = r.add(2, "Pekka");
+  A.book.host("piste1", 0, 0, 57, clock.t);
+  B.book.join(B.book.offers.get(m.offerKey(1, 57)), clock.t);
+  A.book.start(clock.t);
+  advance(3.5, A, B);
+  A.book.finish(38, clock.t);
+  B.book.strangers(clock.t);
+  check(B.book.race.phase === "run" && B.book.race.racers[0].time === 38, "back with a new id, a racer still finishes and keeps the times already heard");
+  const sent = B.sent.length;
+  B.book.finish(42, clock.t);
+  B.book.onMsg(1, "Anna", "done", [1, 57, 50_000], clock.t);
+  advance(m.DONE_S + 1, B);
+  check(B.book.race.racers[0].time === 38 && B.book.race.me.time === 42, "nothing said under the old ids changes the standings");
+  check(B.sent.length === sent && A.book.race.racers[1].time === null, "and the racer says nothing under them either");
+  check(B.book.race.phase === "over", "the race ends");
+}
+
+{
   clock.t = 3000;
   const r = room();
   let near = true;

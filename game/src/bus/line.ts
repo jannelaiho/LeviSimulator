@@ -8,7 +8,7 @@ import { registerAction, PRIORITY } from "../player/actions";
 import { seatsNear } from "../world/seats";
 import { AXLE_F, AXLE_R, buildLine, DOOR_Z, DWELL, pathAt, timetable, type BusLineRoute, type StopSpot } from "./route";
 import { isVirtualStop, stopKerb } from "../world/busStopKerb";
-import { joinFromWire, JK, JOIN_TAG, JOIN_TAG_MASK } from "./wire";
+import { aboardBus, joinOf, JK, JOIN_TAG, JOIN_TAG_MASK } from "./wire";
 import { remoteSeat } from "../net/remotes";
 import { stopShown } from "./stopNames";
 
@@ -168,7 +168,7 @@ export class BusLine {
     if (self !== id && this.ride && this.coaches[this.ride.ci] === c) ids.push(self);
     for (const r of this.o.net?.remotes.map.values() ?? []) {
       const q = r.cur;
-      if (r.id === id || !q || (q.vcol & JOIN_TAG_MASK) !== JOIN_TAG || (q.vcol & 15) !== JK.bus) continue;
+      if (r.id === id || !q || joinOf(q)?.kind !== JK.bus) continue;
       if (Math.hypot(q.x - c.x, q.z - c.z) < SEAT_SNAP) ids.push(r.id);
     }
     ids.sort(byId);
@@ -276,8 +276,7 @@ export class BusLine {
     for (let i = 0, rl = this.o.net?.remotes.list; rl && i < rl.length; i++) {
       const q = rl[i].cur;
       if (!q || q.interior) continue;
-      const jw = joinFromWire(q.vcol);
-      if (jw && (jw.kind === JK.bus || jw.kind === JK.coach)) continue;
+      if (aboardBus(q)) continue;
       aheadCheck(q.x, q.z, q.mode === "drive" ? 1.2 : 0.45);
     }
     for (const b of this.o.npcs.bodies) {
@@ -430,8 +429,7 @@ export class BusLine {
         for (const rp of this.o.net?.remotes.map.values() ?? []) {
           const o = rp.cur;
           if (!o || o.interior) continue;
-          const jw = joinFromWire(o.vcol);
-          if (jw && (jw.kind === JK.bus || jw.kind === JK.coach)) continue;
+          if (aboardBus(o)) continue;
           if (Math.hypot(o.x - o4[0], o.z - o4[1]) < hw) {
             hit = true;
             break;
@@ -636,8 +634,7 @@ export class BusLine {
     for (const r of this.o.net?.remotes.map.values() ?? []) {
       const q = r.cur;
       if (!q) continue;
-      const jw = joinFromWire(q.vcol);
-      if (!jw || (jw.kind !== JK.bus && jw.kind !== JK.coach) || Math.hypot(q.x - x, q.z - z) > 9) continue;
+      if (!aboardBus(q) || Math.hypot(q.x - x, q.z - z) > 9) continue;
       out.add(r.id % SEATS);
     }
     return out;

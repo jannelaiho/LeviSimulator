@@ -34,13 +34,6 @@ const { values: opt, positionals } = parseArgs({
 const out = positionals[0];
 const styles = opt.style ?? ["today", ...styleIds];
 const devices = opt.device ?? Object.keys(DEVICES);
-if (!out || styles.some((s) => s !== "today" && !styleIds.includes(s)) || devices.some((d) => !(d in DEVICES))) {
-  console.error(
-    `usage: node tests/e2e/look-menus.mjs <out dir> [--style today|${styleIds.join("|")}]... [--device desktop|phone]... [--only state]... [--base url]`,
-  );
-  process.exit(2);
-}
-
 async function serve() {
   const child = spawn("sh", ["tests/e2e/look-serve.sh"], { cwd: GAME, stdio: ["ignore", "pipe", "inherit"] });
   const stop = () => child.kill("SIGTERM");
@@ -59,7 +52,7 @@ async function serve() {
 }
 
 const key = (page, code, type) =>
-  page.evaluate(([code, type]) => void dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true })), [code, type]);
+  page.evaluate(([code, type]) => void document.body.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true })), [code, type]);
 const press = async (page, code) => {
   await key(page, code, "keydown");
   await key(page, code, "keyup");
@@ -84,12 +77,31 @@ const extra = (inSettings, label) => (page) =>
     },
     [inSettings, label],
   );
+const MENUS = {
+  map: ".map2",
+  Controls: ".overlay.help.show",
+  "pause menu": ".gm.show",
+  Settings: ".snd-panel.show",
+  Today: ".today.show",
+  "day so far": ".recap.show",
+  phone: ".ph.show",
+  camera: ".ph-sf.show",
+};
+const openMenus = (page) =>
+  page.evaluate((menus) => {
+    const up = Object.entries(menus)
+      .filter(([, s]) => document.querySelector(s)?.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+      .map(([name]) => name);
+    const root = document.documentElement.classList;
+    for (const name of ["wheel-open", "choice-open", "tc-menu-open"]) if (root.contains(name)) up.push(name.replace("-open", ""));
+    return up.join(", ");
+  }, MENUS);
 const vehicle = (kind) => async (page) => {
   await page.evaluate((k) => window.__levi.setup.vehicle(k), kind);
 };
 const leaveVehicle = async (page) => {
   await page.evaluate(() => window.__levi.commands.push({ type: "drive", cmd: { a: "exit" } }));
-  await until(page, () => window.__levi.state.player.mode === "walk", null, 5000);
+  if (!(await until(page, () => window.__levi.state.player.mode === "walk", null, 5000))) throw new Error("still in the vehicle");
 };
 const driving = (page) => page.evaluate(() => window.__levi.state.player.mode !== "walk");
 
@@ -101,11 +113,12 @@ function playStates(phone) {
     { name: "map", open: (p) => press(p, "KeyM"), is: shown(".map2"), close: (p) => press(p, "KeyM") },
     {
       name: "map-legend",
+      // open already on a desktop, shut on a phone
       open: async (p) => {
         await press(p, "KeyM");
-        await click(p, ".map2-keybtn");
+        if (!(await shown(".map2-legend.show")(p))) await click(p, ".map2-keybtn");
       },
-      is: shown(".map2"),
+      is: shown(".map2-legend.show"),
       close: (p) => press(p, "KeyM"),
     },
     { name: "controls", open: (p) => press(p, "KeyH"), is: shown(".overlay.help.show"), close: (p) => press(p, "KeyH") },
@@ -132,7 +145,10 @@ function playStates(phone) {
     },
     ...APPS.map((app) => ({
       name: `app-${app}`,
-      open: (p) => p.evaluate((a) => void window.__levi.setup.app(a), app),
+      open: async (p) => {
+        const opened = await p.evaluate((a) => window.__levi.setup.app(a), app);
+        if (opened !== true) throw new Error(opened);
+      },
       is: shown(app === "selfie" ? ".ph-sf.show" : ".ph.show"),
       scroll: ".ph.show .ph-body",
       world: app === "selfie",
@@ -178,22 +194,33 @@ function playStates(phone) {
       close: async (p) => {
         await press(p, "Escape");
         await p.evaluate(() => window.__levi.commands.push({ type: "leave" }));
-        await until(p, () => !window.__levi.state.interior, null, 10000);
+        if (!(await until(p, () => !window.__levi.state.interior, null, 10000))) throw new Error("still in the bar");
       },
     },
   ];
 }
 
+const STATES = ["title", "creator", "title-saved", ...new Set([...playStates(false), ...playStates(true)].map((s) => s.name))];
+const unknown = opt.only?.filter((name) => !STATES.includes(name)) ?? [];
+if (unknown.length) console.error(`no state called ${unknown.join(", ")}: ${STATES.join(", ")}`);
+if (!out || unknown.length || styles.some((s) => s !== "today" && !styleIds.includes(s)) || devices.some((d) => !(d in DEVICES))) {
+  console.error(
+    `usage: node tests/e2e/look-menus.mjs <out dir> [--style today|${styleIds.join("|")}]... [--device desktop|phone]... [--only state]... [--base url]`,
+  );
+  process.exit(2);
+}
+
 async function draw(page) {
   if (!SOFTWARE) return;
-  await page.evaluate(() => {
+  const drawn = await page.evaluate(() => {
     window.__e2eDraw = 1;
     return new Promise((done) => {
       const t0 = performance.now();
-      const wait = () => (window.__e2eDraw === 0 || performance.now() - t0 > 60000 ? done() : setTimeout(wait, 50));
+      const wait = () => (window.__e2eDraw === 0 || performance.now() - t0 > 60000 ? done(window.__e2eDraw === 0) : setTimeout(wait, 50));
       wait();
     });
   });
+  if (!drawn) throw new Error("no frame was drawn in 60 s");
 }
 
 // on software WebGL the screenshot after a fresh frame costs seconds, so a menu lies over the frame drawn before it
@@ -226,6 +253,8 @@ async function run(browser, base, style, device, results) {
     const result = { style, device, name };
     results.push(result);
     try {
+      const before = await openMenus(page);
+      if (before) result.error = `${before} still open from before`;
       await open?.(page);
       if (is && !(await is(page))) {
         await page.waitForTimeout(1500);
@@ -264,6 +293,9 @@ async function run(browser, base, style, device, results) {
     try {
       await close?.(page);
       await page.waitForTimeout(200);
+      // the title and the creator are no menus of the list, so they pass
+      const left = await openMenus(page);
+      if (left) result.error ??= `did not close: ${left}`;
     } catch (e) {
       result.error ??= `did not close: ${String(e.message ?? e).split("\n")[0]}`;
     }
@@ -302,15 +334,18 @@ async function run(browser, base, style, device, results) {
   }
   const errors = realErrors(page, /Failed to load resource: the server responded with a status of 502/);
   if (errors.length) results.push({ style, device, name: "page errors", error: errors.slice(0, 5).join(" | ") });
-  await ctx.close();
+  await ctx.close().catch(() => {});
 }
 
 const KINDS = { small: "text under 11 px", cut: "text cut off", targets: "tap targets under 40 px", overlaps: "overlapping plates" };
 
-function report(results) {
+function report(results, finished) {
   const md = ["# Menu pictures", ""];
+  const planned = styles.length * devices.length;
+  if (finished < planned) md.push(`**The run did not finish: ${finished} of ${planned} style and device pairs.**`, "");
   const failed = results.filter((r) => r.error);
-  md.push(failed.length ? "## Not opened or broken" : "Every state opened and the pages logged no errors.", "");
+  if (failed.length) md.push("## Not opened or broken", "");
+  else if (finished === planned) md.push("Every state opened and the pages logged no errors.", "");
   for (const r of failed) md.push(`- ${r.style} ${r.device} ${r.name}: ${r.error}`);
   const huds = new Map();
   for (const r of results) if (r.name === "hud" && r.faults) huds.set(`${r.style}/${r.device}`, r.faults);
@@ -346,12 +381,14 @@ fs.mkdirSync(out, { recursive: true });
 const server = opt.base ? { url: opt.base.replace(/\/$/, ""), stop: () => {} } : await serve();
 const results = [];
 const browser = await chromium.launch({ args: GPU_ARGS });
+let finished = 0;
+report(results, finished);
 try {
   for (const style of styles) {
     for (const device of devices) {
       const t0 = Date.now();
       await run(browser, server.url, style, device, results);
-      report(results);
+      report(results, ++finished);
       console.log(`${style} ${device}: ${Math.round((Date.now() - t0) / 1000)} s`);
     }
   }
@@ -359,6 +396,6 @@ try {
   await browser.close();
   server.stop();
 }
-const failed = report(results);
+const failed = report(results, finished);
 console.log(`${results.filter((r) => r.file).length} pictures, ${failed} failed: ${path.join(out, "index.html")} and report.md`);
 process.exit(failed ? 1 : 0);

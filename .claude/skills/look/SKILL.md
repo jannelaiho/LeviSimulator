@@ -68,7 +68,7 @@ creator: look.mjs does it. Needs a built `dist` served on a free port. For a qui
 ## Menus: use `look-menus.mjs` first
 
 For the menus and the HUD, `look-menus.mjs` opens every common state by itself on desktop and phone size, in the default
-look and every art style: title, creator, HUD, map and legend, Controls, pause menu, Settings and its groups, Today, day so
+look and every art style: title, creator, HUD, map and legend, Controls, pause menu, Settings (and each of its groups, where it has them), Today, day so
 far, each phone app, the wheel, the touch menu or chat, driving and a bar order. It builds and serves the game itself.
 
 ```sh

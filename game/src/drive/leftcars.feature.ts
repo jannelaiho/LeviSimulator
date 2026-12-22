@@ -13,14 +13,15 @@ export default defineFeature("leftcars", {
     const prevWelcome = net.onWelcome;
     net.onWelcome = (room, resumed) => {
       prevWelcome?.(room, resumed);
-      cars.welcome();
+      cars.welcome(resumed);
     };
+    ctx.onDispose(() => {
+      net.onWelcome = prevWelcome;
+    });
     ctx.onDispose(
       net.listenQuest(LEFTCAR_QID, (id, _nick, op, data) => {
         if (id === net.selfId) return;
-        const lost = cars.receive(id, net.selfId, op, data, performance.now());
-        const d = driveOf(ctx.state());
-        if (lost !== null && lost !== d.current) d.vehicles = d.vehicles.filter((v) => v.id !== lost || v.propId >= 0);
+        cars.receive(id, net.selfId, op, data, performance.now(), driveOf(ctx.state()).current);
       }),
     );
     const online = (id: number) => net.remotes.map.has(id);
@@ -29,10 +30,10 @@ export default defineFeature("leftcars", {
       wait -= f.dt;
       if (wait > 0) return;
       wait = CHECK_S;
-      cars.forget(online);
+      cars.forget(online, net.client.isOnline);
       standLeftCars(f.state, cars, ctx.simWorld);
       const d = driveOf(f.state);
-      if (net.client.isOnline) cars.tick(d.vehicles, d.current, performance.now());
+      if (net.client.isOnline) cars.tick(d.vehicles, d.current, net.selfId, performance.now());
     });
     ctx.debug("leftCars", cars);
   },

@@ -31,15 +31,20 @@ export function standLeftCars(s: SimState, cars: LeftCars, w: SimWorld): void {
   const p = s.player;
   const standing = new Set<string>();
   let drop = false;
+  for (const id of cars.lost) {
+    if (id === d.current) continue;
+    d.vehicles = d.vehicles.filter((v) => v.id !== id || v.propId >= 0 || v.own);
+    cars.lost.delete(id);
+  }
   for (const v of d.vehicles) {
     const by = v.leftBy;
     if (!by) continue;
     const c = cars.others.get(by.key);
     if (v.id === d.current || isMoving(v) || reportOf(v) !== by.said) {
-      cars.take(by.key);
+      cars.take(by.key, v.id);
       v.leftBy = undefined;
       v.entered = true;
-    } else if (!c || Math.hypot(c.x - p.x, c.z - p.z) > HIDE_M) {
+    } else if (!c || c.kind !== v.kind || c.color !== v.color || Math.hypot(c.x - p.x, c.z - p.z) > HIDE_M) {
       drop = true;
     } else {
       if (c.said !== by.said) place(v, c, w);

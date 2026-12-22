@@ -1,5 +1,5 @@
 import { aboveVehicle } from "./climb";
-import { driveOf, newDriveState, VEHICLE_SPECS } from "./vehicleBase";
+import { driveOf, isMoving, newDriveState, VEHICLE_SPECS } from "./vehicleBase";
 export { driveOf, newDriveState, VEHICLE_SPECS };
 export type { VehicleSpec } from "./vehicleBase";
 import { wx } from "../weather/state";
@@ -956,7 +956,7 @@ export function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void 
     const imp = resolve(A, B, c, 0.2, 0.35);
     hit = true;
     setBody(q, B);
-    if (imp > 0.4 && q.id !== d.current) q.loose = true;
+    if (q.id !== d.current && (imp > 0.4 || isMoving(q))) q.loose = true;
     if (imp > 1) {
       const dva = Math.hypot(A.vx - ax, A.vz - az),
         dvb = Math.hypot(B.vx - bx, B.vz - bz);
@@ -1655,7 +1655,7 @@ function movePolice(s: SimState, c: PoliceState, w: SimWorld, ty: number, dt: nu
     const imp = resolve(A, B, ct, 0.2, 0.35);
     setPolice(c, A);
     setBody(q, B);
-    if (q.id !== d.current && imp > 0.4) q.loose = true;
+    if (q.id !== d.current && (imp > 0.4 || isMoving(q))) q.loose = true;
     const dvb = Math.hypot(B.vx - bx, B.vz - bz);
     if (dvb > 2) registerImpact(s, q, dvb, -ct.nx, -ct.nz, ct.cx, ct.cz);
     if (q.id !== d.current && !q.entered && imp > 1.5 && !(q.alarm && q.alarm > 0)) q.alarm = 6 + Math.min(6, imp);

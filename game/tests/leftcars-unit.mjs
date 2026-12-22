@@ -9,7 +9,7 @@ export { ParkedSync } from "./src/drive/parkedSync.ts";
 export { propsRegistry } from "./src/world/props.ts";
 export { validQuest, validParked } from "./src/net/protocol.ts";
 export { applyDriveCommand, driveOf, makeVehicle, tickDrive, stepDrive } from "./src/sim/vehicle.ts";
-export { isMoving } from "./src/sim/vehicleBase.ts";
+export { isMoving, VEHICLE_SPECS } from "./src/sim/vehicleBase.ts";
 export { newState } from "./src/sim/state.ts";
 `);
 
@@ -49,31 +49,32 @@ const drive = (p, v) => {
   const online = new Set([1, 2, 3]);
   let sent = 0;
   const wrong = [];
+  const deaf = new Set();
   const connect = (p) => {
     p.cars = new g.LeftCars(
       (op, data) => {
+        if (deaf.has(p.id)) return false;
         sent++;
         const q = g.validQuest(op, g.LEFTCAR_QID, JSON.parse(JSON.stringify(data)));
         if (!q || JSON.stringify(q.data) !== JSON.stringify(data)) wrong.push([op, data]);
         for (const o of room) {
           if (o === p || !online.has(o.id) || !o.cars) continue;
-          const lost = o.cars.receive(p.id, o.id, q.op, q.data, now);
-          if (lost !== null && lost !== o.d.current) o.d.vehicles = o.d.vehicles.filter((v) => v.id !== lost || v.propId >= 0);
+          o.cars.receive(p.id, o.id, q.op, q.data, now, o.d.current);
         }
         return true;
       },
       () => 0,
     );
-    p.cars.welcome();
+    p.cars.welcome(false);
   };
   const run = (n = 12) => {
     for (let i = 0; i < n; i++) {
       now += 400;
       for (const p of room) {
         if (!online.has(p.id) || !p.cars) continue;
-        p.cars.forget((id) => online.has(id));
+        p.cars.forget((id) => online.has(id), true);
         g.standLeftCars(p.s, p.cars, flat);
-        p.cars.tick(p.d.vehicles, p.d.current, now);
+        p.cars.tick(p.d.vehicles, p.d.current, p.id, now);
       }
     }
   };
@@ -144,6 +145,112 @@ const drive = (p, v) => {
   drive(A, groomers[0]);
   run();
   ok(C.d.vehicles.length === 1 && C.d.vehicles[0] === groomers[1], "the untouched one is back when the other has gone");
+
+  for (const p of room) {
+    p.d.vehicles = [];
+    p.d.current = -1;
+    online.add(p.id);
+    connect(p);
+  }
+  const each = (n) => room.every((p) => p.d.vehicles.length === n);
+  const out = (p, x) => {
+    const car = p.d.vehicles.find((o) => o.id === p.d.current);
+    car.x = p.s.player.x = x;
+    car.vx = car.vz = car.speed = 0;
+    g.applyDriveCommand(p.s, { a: "exit" }, flat);
+  };
+  const fresh = (owner, x) => {
+    for (const p of room) p.d.vehicles = [];
+    run();
+    drive(owner, g.makeVehicle(owner.s, "car", x, 5, 0, "#334455", flat));
+    out(owner, x);
+    run();
+    for (const p of room) p.s.player.x = 0;
+  };
+  fresh(B, 20);
+  for (const p of [A, C]) drive(p, p.d.vehicles[0]);
+  run();
+  out(C, 40);
+  run();
+  out(A, 30);
+  run();
+  ok(each(1) && room.every((p) => p.d.vehicles[0].x === 30), "two friends who take the same car at once end with one car, the lower id's");
+
+  fresh(C, 20);
+  for (const p of [A, C]) drive(p, p.d.vehicles[0]);
+  run();
+  out(A, 40);
+  out(C, 30);
+  run();
+  ok(each(1) && room.every((p) => p.d.vehicles[0].x === 30), "an owner who gets in at the same moment as a friend keeps the car");
+
+  fresh(A, 20);
+  drive(C, C.d.vehicles[0]);
+  g.standLeftCars(C.s, C.cars, flat);
+  B.cars.receive(3, 2, "leave", [A.d.vehicles[0].id, 1], now, -1);
+  drive(B, B.d.vehicles[0]);
+  run();
+  out(B, 50);
+  out(C, 30);
+  run();
+  ok(each(1) && room.every((p) => p.d.vehicles[0].x === 30), "one who gets in just after hearing that it was taken does not keep a second one");
+
+  fresh(A, 20);
+  online.delete(1);
+  drive(B, B.d.vehicles[0]);
+  const held = B.cars.forget;
+  B.cars.forget = C.cars.forget = () => {};
+  run();
+  out(B, 40);
+  run();
+  online.add(1);
+  A.cars.welcome(true);
+  run();
+  ok(each(1) && room.every((p) => p.d.vehicles[0].x === 40), "an owner who was cut off while a friend took the car hears it on return");
+
+  fresh(A, 20);
+  deaf.add(2);
+  drive(B, B.d.vehicles[0]);
+  run(4);
+  B.cars.welcome(true);
+  run(4);
+  deaf.delete(2);
+  run();
+  out(B, 40);
+  run();
+  ok(each(1) && room.every((p) => p.d.vehicles[0].x === 40), "a take whose message was refused is told after the connection comes back");
+  B.cars.forget = C.cars.forget = held;
+
+  fresh(A, 20);
+  connect(C);
+  g.standLeftCars(C.s, C.cars, flat);
+  C.cars.tick(C.d.vehicles, -1, 3, now);
+  now += 1000;
+  drive(A, A.d.vehicles[0]);
+  run();
+  ok(B.d.vehicles.length === 0 && C.d.vehicles.length === 0, "getting in while a newcomer waits for the answer leaves no ghost");
+  out(A, 20);
+  run();
+
+  A.d.vehicles[0].damage = 70;
+  run();
+  ok(B.d.vehicles[0].damage === 70 && !!B.d.vehicles[0].leftBy, "a car that is hit while it stands is brought up to date and stays the owner's");
+  const nudged = B.d.vehicles[0];
+  Object.assign(nudged, { loose: true, vx: 1, speed: 1 });
+  run();
+  ok(A.d.vehicles.length === 1, "it does not vanish for the others while it still slides");
+  Object.assign(nudged, { loose: false, vx: 0, speed: 0, x: 22 });
+  run();
+  ok(each(1) && room.every((p) => p.d.vehicles[0].x === 22), "and stands where it came to rest");
+
+  const mine = g.makeVehicle(A.s, "snowmobile", 9, 0, 0, "#112233", flat);
+  mine.own = mine.entered = true;
+  A.cars.receive(2, 1, "leave", [mine.id, 1], now, -1);
+  g.standLeftCars(A.s, A.cars, flat);
+  ok(A.d.vehicles.includes(mine), "nobody can take away a vehicle that was never reported");
+  A.d.vehicles = A.d.vehicles.filter((o) => o !== mine);
+  for (let i = 100; i < 120; i++) A.cars.receive(2, 1, "mark", [i, "car:f4f6fb", 100, 100, 0, 0, 0, "0:0:0"], now, -1);
+  ok(A.cars.others.size <= 6, "at most six cars are kept for one friend");
   ok(wrong.length === 0, `every message passes the server unchanged ${JSON.stringify(wrong[0] ?? "")}`);
 
   const D = player(9);
@@ -153,7 +260,7 @@ const drive = (p, v) => {
   g.makeVehicle(D.s, "snowcat", 20, 0, 0, "#112233", flat);
   let said = 0;
   const cars = new g.LeftCars(() => ++said > 0);
-  cars.tick(D.d.vehicles, -1, 0);
+  cars.tick(D.d.vehicles, -1, 9, 0);
   ok(said === 0, "parked world cars, the own snowmobile and an untouched groomer are not reported");
 }
 
@@ -244,6 +351,22 @@ const drive = (p, v) => {
   const moving = v.speed;
   for (let i = 0; i < 180; i++) g.stepDrive(p.s, idle, flat, DT);
   ok(moving > 2 && Math.abs(v.speed) < 0.05, `the groomer stops when the driver lets go (${moving.toFixed(1)} to ${v.speed.toFixed(2)} m/s)`);
+}
+
+for (const speed of [0.2, 0.3, 0.38, 0.6, 2]) {
+  const p = player(1);
+  const v = g.makeVehicle(p.s, "car", 0, 0, 0, "#112233", flat);
+  const q = g.makeVehicle(p.s, "car", 0, -g.VEHICLE_SPECS.car.len - 0.001, 0, "#445566", flat);
+  let pushed = 0;
+  Object.assign(v, { entered: true, loose: true, vz: -speed, speed });
+  for (let i = 0; i < 900; i++) {
+    g.tickDrive(p.s, idle, flat, DT);
+    pushed = Math.max(pushed, Math.abs(q.speed));
+  }
+  ok(
+    pushed > 0.02 && !g.isMoving(q) && !g.isMoving(v),
+    `a parked car nudged at ${speed} m/s comes to rest (pushed at ${pushed.toFixed(2)}, ends at ${q.speed.toFixed(2)})`,
+  );
 }
 
 console.log(bad ? `${bad} FAILED` : "ALL OK");

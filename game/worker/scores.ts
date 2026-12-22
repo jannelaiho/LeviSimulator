@@ -39,7 +39,7 @@ import {
   type SubmitResult,
   type SummaryReply,
 } from "../src/scores/proto";
-import { dayCourse, type DayExec, dayOpen, migrateDayRuns, putDayRun, readDay } from "./dayrunDb";
+import { dayCourse, type DayExec, dayOpen, migrateDayRuns, onCourse, putDayRun, readDay } from "./dayrunDb";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -167,6 +167,7 @@ export class Scores extends DurableObject<Env> {
     const P = periodsAt(now);
     this.sql.exec(`UPDATE scores SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
     this.sql.exec(`UPDATE ghosts SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
+    this.sql.exec(`UPDATE dayruns SET nick = ? WHERE day >= ? AND who = ? AND nick <> ?`, nick, dayOf(now) - 1, who, nick);
 
     const res: SubmitResult[] = [];
     const pushes: { board: string; value: number; period: Period }[] = [];
@@ -395,9 +396,10 @@ export class Scores extends DurableObject<Env> {
     const time = typeof body?.t === "number" ? Math.round(body.t * 100) / 100 : NaN;
     const score = typeof body?.v === "number" ? Math.round(body.v * 100) / 100 : NaN;
     const run = unpackRun(body?.r, time);
-    if (!run || !plausibleRun(run) || !plausibleScore(course.rule, time, score)) return err(400, "That does not look like a run");
+    if (!run || !plausibleRun(run) || !onCourse(run, course.m) || !plausibleScore(course.rule, time, score)) return err(400, "That does not look like a run");
     const who = await hashWho(key, char);
-    putDayRun(this.exec, { day, id: course.id, who, nick: cleanNick(body?.nick) || "Tourist", score, time, run: body?.r as string, ts: now });
+    const put = putDayRun(this.exec, { day, id: course.id, who, nick: cleanNick(body?.nick) || "Tourist", score, time, run: body?.r as string, ts: now });
+    if (put === "full") return err(409, "Today's table is full.");
     return json(readDay(this.exec, day, course.id, who, false));
   }
 

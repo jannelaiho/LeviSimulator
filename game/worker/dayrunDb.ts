@@ -1,3 +1,4 @@
+import { STRIDE, type Run } from "../src/ghost/model";
 import { COURSES } from "../src/dayrun/plan";
 import { DAY_GHOSTS, DAY_KEEP_DAYS, DAY_ROWS_MAX, DAY_RUNS_FAST, DAY_RUNS_NEW, DAY_TOP, type DayGhost, type DayReply } from "../src/dayrun/proto";
 
@@ -24,11 +25,22 @@ export const dayCourse = (id: unknown) => COURSES.find((c) => c.id === id) ?? nu
 
 export const dayOpen = (day: unknown, today: number): day is number => day === today || day === today - 1;
 
+const MISSED_M = 60;
+const CUT = 0.7;
+
+export function onCourse(run: Run, metres: number): boolean {
+  const { d } = run;
+  if (d[d.length - STRIDE + 3] < metres - MISSED_M) return false;
+  let path = 0;
+  for (let i = STRIDE; i < d.length; i += STRIDE) path += Math.hypot(d[i] - d[i - STRIDE], d[i + 1] - d[i - STRIDE + 1]);
+  return path >= (metres - MISSED_M) * CUT;
+}
+
 const count = (exec: DayExec, sql: string, ...args: (string | number)[]): number => Number(exec(sql, ...args)[0]?.n ?? 0);
 
-export function putDayRun(exec: DayExec, e: DayEntry): boolean {
-  const had = exec(`SELECT 1 AS n FROM dayruns WHERE day = ? AND course = ? AND who = ?`, e.day, e.id, e.who).length > 0;
-  if (had || count(exec, `SELECT COUNT(*) AS n FROM dayruns WHERE day = ? AND course = ?`, e.day, e.id) >= DAY_ROWS_MAX) return false;
+export function putDayRun(exec: DayExec, e: DayEntry): "new" | "had" | "full" {
+  if (exec(`SELECT 1 AS n FROM dayruns WHERE day = ? AND course = ? AND who = ?`, e.day, e.id, e.who).length) return "had";
+  if (count(exec, `SELECT COUNT(*) AS n FROM dayruns WHERE day = ? AND course = ?`, e.day, e.id) >= DAY_ROWS_MAX) return "full";
   exec(
     `INSERT INTO dayruns(day, course, who, nick, score, time, run, ts) VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
     e.day,
@@ -50,7 +62,7 @@ export function putDayRun(exec: DayExec, e: DayEntry): boolean {
     DAY_RUNS_NEW,
   );
   exec(`DELETE FROM dayruns WHERE day < ?`, e.day - DAY_KEEP_DAYS);
-  return true;
+  return "new";
 }
 
 export function spread<T>(list: readonly T[], n: number): T[] {

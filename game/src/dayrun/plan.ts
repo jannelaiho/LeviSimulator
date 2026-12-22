@@ -6,6 +6,7 @@ export interface DayCourse {
   id: string;
   title: string;
   rule: Rule;
+  m: number;
 }
 
 export interface DayPlan extends DayCourse {
@@ -37,6 +38,14 @@ export function planOf(day: number, courses: readonly DayCourse[] = COURSES): Da
 
 export const isSled = (c: DayCourse): boolean => c.id.startsWith("ks:");
 
+export interface Rider {
+  mode: string;
+  grounded: boolean;
+  plough: boolean;
+  airTime: number;
+  speed: number;
+}
+
 export class Tally {
   falls = 0;
   braked = 0;
@@ -48,11 +57,13 @@ export class Tally {
     this.crashes = crashes;
   }
 
-  step(dt: number, crashes: number, braking: boolean, airTime: number): void {
+  step(dt: number, crashes: number, p: Rider, skidding: boolean): void {
     if (crashes > this.crashes) this.falls += crashes - this.crashes;
     this.crashes = crashes;
-    if (braking) this.braked += dt;
-    if (airTime > AIR_MIN_S) this.air += dt;
+    if (p.mode !== "ski") return;
+    // airTime keeps its last value after a fall, so it says "in the air" only while the skis are off the snow
+    if (!p.grounded) this.air += p.airTime > AIR_MIN_S ? dt : 0;
+    else if (p.speed > 1 && (p.plough || skidding)) this.braked += dt;
   }
 
   delta(rule: Rule): number {

@@ -8,6 +8,7 @@ import { addTodayLine, refreshTodayLines } from "../menu/todayLines";
 import { PRIORITY, registerAction } from "../player/actions";
 import { COUNT_S, Judge, ordinal } from "../race/model";
 import { AHEAD_M, BACK_M, buildRoutes, nextGate, OFF_ROUTE, pointAt, projectSpan, raceKindOf, type RaceCourse } from "../race/routes";
+import { skidding } from "../sim/physics";
 import type { SimState } from "../sim/types";
 import { currentVehicle } from "../sim/vehicle";
 import { countDeed } from "../telemetry/send";
@@ -19,7 +20,7 @@ import { popCard } from "../ui/popCard";
 import { CARD_CSS, renderCard } from "./card";
 import { COURSES, isSled, planOf, RULE_TEXT, scoreOf, shareText, standing, Tally, type DayPlan } from "./plan";
 import { DAY_GHOSTS, type DayReply } from "./proto";
-import { DayStore, type Mine } from "./store";
+import { type Answer, DayStore, merged, type Mine, readable, RETRY_MAX_MS, RETRY_MIN_MS, settle } from "./store";
 
 declare module "../features/context" {
   interface Handles {
@@ -30,7 +31,6 @@ declare module "../features/context" {
 const SAMPLE_S = 0.25;
 const CHECK_S = 2;
 const STALE_MS = 120_000;
-const RETRY_MS = 30_000;
 const LOAD_R = 200;
 const CARD_S = 25;
 const SLOW = 4;
@@ -70,6 +70,10 @@ class DayRun {
   private table: DayReply | null = null;
   private tableAt = 0;
   private asked = 0;
+  private wait = RETRY_MIN_MS;
+  private gone = false;
+  private lastDay = Number.NaN;
+  private shownMine: Mine | null = null;
   private loading = false;
   private sending = false;
   private el = 0;
@@ -109,7 +113,8 @@ class DayRun {
   private refreshPlan(): void {
     if (this.phase !== "idle") return;
     const day = dayOf(this.now());
-    if (this.plan?.day === day) return;
+    if (this.lastDay === day) return;
+    this.lastDay = day;
     this.plan = planOf(day);
     this.course = (this.plan && this.courses.get(this.plan.id)) ?? null;
     this.table = null;
@@ -119,8 +124,8 @@ class DayRun {
   }
 
   private mine(): Mine | null {
-    const m = this.store.of(this.who());
-    return m && this.plan && m.day === this.plan.day && m.id === this.plan.id ? m : null;
+    const m = this.plan && this.store.of(this.who(), this.plan.day);
+    return m && m.id === this.plan?.id ? m : null;
   }
 
   private riding(s: SimState, crashedToo: boolean): boolean {
@@ -135,7 +140,10 @@ class DayRun {
     const c = this.course;
     if (this.phase !== "idle" || !c || !this.riding(s, false)) return null;
     const p = s.player;
-    if (Math.hypot(p.x - c.pts[0][0], p.z - c.pts[0][1]) > START_R || this.mine() || this.ctx.maybe("race")?.busy()) return null;
+    if (Math.hypot(p.x - c.pts[0][0], p.z - c.pts[0][1]) > START_R || this.mine()) return null;
+    const race = this.ctx.maybe("race");
+    if (race?.busy()) return null;
+    if (race) for (const o of race.book.offers.values()) if (Math.hypot(p.x - o.x, p.z - o.z) < START_R) return null;
     const speed = p.mode === "drive" ? Math.abs(currentVehicle(s)?.speed ?? 0) : p.speed;
     return speed > SLOW ? null : "Start the Run of the day";
   }
@@ -250,7 +258,7 @@ class DayRun {
   private running(f: FrameInfo, c: RaceCourse, dt: number): void {
     const s = f.state;
     const p = s.player;
-    this.tally.step(dt, s.record.crashes, p.plough && p.speed > 1, p.airTime);
+    this.tally.step(dt, s.record.crashes, p, skidding());
     this.sample -= dt;
     if (this.sample <= 0) {
       this.sample = SAMPLE_S;
@@ -295,91 +303,97 @@ class DayRun {
     const time = Math.round(run.time * 100) / 100;
     const score = scoreOf(time, this.judge.penalty + this.tally.delta(plan.rule));
     this.stop();
-    this.store.put(this.who(), { day: plan.day, id: plan.id, score, note: this.tally.note(plan.rule), unsent: { time, run: packRun(run) } });
+    this.store.put({ who: this.who(), day: plan.day, id: plan.id, score, note: this.tally.note(plan.rule), unsent: { time, run: packRun(run) } });
     countDeed("dayrun", this.ctx.debugOn);
+    this.wait = RETRY_MIN_MS;
     this.showResult(true);
     refreshTodayLines();
-    void this.submit().then((ok) => ok && this.pop.isOpen() && this.showResult(true));
+    void this.submit();
   }
 
   private housekeep(s: SimState): void {
     this.refreshPlan();
-    const c = this.course;
-    if (!c || !this.ctx.get("scores").link.online()) return;
+    const { plan, course: c } = this;
+    if (!plan || !c || this.gone || !this.ctx.get("scores").link.online()) return;
     const at = Date.now();
-    if (at - this.asked < RETRY_MS) return;
-    if (this.store.of(this.who())?.unsent) {
-      this.asked = at;
-      return void this.submit();
-    }
+    if (at - this.asked < this.wait) return;
+    if (this.store.unsent(plan.day) && this.ctx.get("scores").link.uploads) return void this.submit();
     const near = !this.mine() && Math.hypot(s.player.x - c.pts[0][0], s.player.z - c.pts[0][1]) < LOAD_R;
-    if (!this.table || (near && at - this.tableAt > STALE_MS)) {
-      this.asked = at;
-      void this.load(near);
-    }
+    if (!this.table || (near && at - this.tableAt > STALE_MS)) void this.load(near);
+  }
+
+  private answered(retry: "no" | "later" | "never"): void {
+    if (retry === "never") this.gone = true;
+    this.wait = retry === "later" ? Math.min(RETRY_MAX_MS, this.wait * 2) : RETRY_MIN_MS;
   }
 
   private async load(ghosts: boolean): Promise<void> {
     const { link } = this.ctx.get("scores");
     const plan = this.plan;
     const who = this.who();
-    if (!plan || this.loading || !link.online() || (ghosts && this.rivals.length && Date.now() - this.tableAt < STALE_MS)) return;
+    if (!plan || this.gone || this.loading || !link.online() || (ghosts && this.rivals.length && Date.now() - this.tableAt < STALE_MS)) return;
     this.loading = true;
+    this.asked = Date.now();
     try {
-      const r = await link.call<DayReply>("GET", "/dayrun", undefined, { d: String(plan.day), k: plan.id, c: who, g: ghosts ? "1" : "0" });
-      if (r?.status !== 200 || this.plan !== plan) return;
-      if (ghosts)
+      const r: Answer = await link.call<DayReply>("GET", "/dayrun", undefined, { d: String(plan.day), k: plan.id, c: who, g: ghosts ? "1" : "0" });
+      if (!readable(r)) return this.answered(r?.status === 404 || r?.status === 403 ? "never" : "later");
+      this.answered("no");
+      if (this.plan !== plan) return;
+      if (ghosts && this.phase !== "run")
         this.rivals = r.ghosts.flatMap(([nick, time, text]) => {
           const run = unpackRun(text, time);
           return run ? [{ nick, run }] : [];
         });
-      this.adopt(r, who);
+      this.keepTable(r);
+      const had = this.store.of(who, r.day);
+      if (r.me && who && !had?.unsent) this.store.put(merged(had ?? { who, day: r.day, id: r.id, score: r.me.score, note: "" }, r));
+      this.redraw();
     } finally {
       this.loading = false;
     }
   }
 
-  private adopt(r: DayReply, who: string): void {
-    if (r.day === this.plan?.day && r.id === this.plan.id) {
-      this.table = r;
-      this.tableAt = Date.now();
-    }
-    const had = this.store.of(who);
-    if (r.me && who) {
-      const same = had?.day === r.day && had.id === r.id;
-      if (!same || !had.unsent)
-        this.store.put(who, {
-          day: r.day,
-          id: r.id,
-          score: r.me.score,
-          note: same && Math.abs(had.score - r.me.score) < 0.02 ? had.note : "",
-          table: { n: r.n, rows: r.rows, place: r.me.place },
-        });
-    }
-    refreshTodayLines();
+  private keepTable(r: DayReply): void {
+    if (r.day !== this.plan?.day || r.id !== this.plan.id) return;
+    this.table = r;
+    this.tableAt = Date.now();
   }
 
-  private async submit(): Promise<boolean> {
+  private redraw(): void {
+    refreshTodayLines();
+    if (this.shownMine && this.pop.isOpen()) this.draw(this.store.of(this.shownMine.who, this.shownMine.day) ?? this.shownMine);
+  }
+
+  private async submit(): Promise<void> {
     const { link } = this.ctx.get("scores");
-    const who = this.who();
-    const m = this.store.of(who);
-    if (!m?.unsent || !who || this.sending || !link.uploads || !link.online()) return false;
+    const m = this.plan && this.store.unsent(this.plan.day);
+    if (!m?.unsent || this.gone || this.sending || !link.uploads || !link.online()) return;
     this.sending = true;
+    this.asked = Date.now();
     try {
-      const body = { d: m.day, k: m.id, t: m.unsent.time, v: m.score, r: m.unsent.run, nick: link.nick() };
-      const r = await link.call<DayReply>("POST", "/dayrun", body, { c: who });
-      if (r?.status !== 200 && r?.status !== 400) return false;
-      const { unsent: _, ...sent } = m;
-      this.store.put(who, sent);
-      if (r.status !== 200) {
-        console.warn("dayrun: the server did not take the run:", r.error);
-        return false;
-      }
-      this.adopt(r, who);
-      return true;
+      const body = { d: m.day, k: m.id, t: m.unsent.time, v: m.score, r: m.unsent.run, nick: this.nickOf(m.who) };
+      const r: Answer = await link.call<DayReply>("POST", "/dayrun", body, { c: m.who });
+      const { mine, retry } = settle(m, r);
+      this.answered(retry);
+      if (mine !== m) this.store.put(mine);
+      if (mine.refused) console.warn("dayrun: the server did not take the run:", mine.refused);
+      if (readable(r)) this.keepTable(r);
+      this.redraw();
     } finally {
       this.sending = false;
     }
+  }
+
+  private nickOf(who: string): string {
+    return who === this.who() ? this.ctx.get("scores").link.nick() : (this.ctx.get("profiles").store.list.find((c) => c.id === who)?.name ?? "");
+  }
+
+  private standingOf(m: Mine): string {
+    if (m.refused) return "not counted";
+    if (m.table) return standing(m.table.place, m.table.n);
+    const { link } = this.ctx.get("scores");
+    if (!link.uploads) return "practice, not sent";
+    return m.unsent ? "not sent yet" : "";
   }
 
   private courseName(): string {
@@ -404,7 +418,7 @@ class DayRun {
       title: plan.title,
       course: this.courseName(),
       rule: isSled(plan) ? `Bring a kick sled. ${RULE_TEXT[plan.rule]}` : RULE_TEXT[plan.rule],
-      result: m ? [fmtTime(m.score), m.table ? standing(m.table.place, m.table.n) : ""].filter(Boolean).join(" · ") : "",
+      result: m ? [fmtTime(m.score), this.standingOf(m)].filter(Boolean).join(" · ") : "",
       x: course.pts[0][0],
       z: course.pts[0][1],
     };
@@ -420,15 +434,23 @@ class DayRun {
 
   showResult(auto = false): void {
     const m = this.mine();
-    const plan = this.plan;
-    if (!m || !plan) return;
-    const place = m.table ? standing(m.table.place, m.table.n) : "";
+    if (!m) return;
+    this.draw(m);
+    this.pop.show(auto);
+    if (!m.unsent && Date.now() - this.tableAt > STALE_MS) void this.load(false);
+  }
+
+  private draw(m: Mine): void {
+    const plan = planOf(m.day);
+    if (!plan) return;
+    this.shownMine = m;
+    const place = this.standingOf(m);
     this.card.innerHTML = renderCard({
       plan,
       course: this.courseName(),
       score: m.score,
       note: m.note,
-      standing: place,
+      standing: m.refused ? `Not counted. ${m.refused}` : place,
       rows: m.table?.rows ?? [],
       place: m.table?.place ?? 0,
       nick: this.ctx.get("scores").link.nick(),
@@ -437,9 +459,8 @@ class DayRun {
     this.card.onclick = (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-a]");
       if (b?.dataset.a === "close") this.pop.hide();
-      if (b?.dataset.a === "copy") void this.copy(b, shareText(plan, fmtTime(m.score), m.note, place, location.origin));
+      if (b?.dataset.a === "copy") void this.copy(b, shareText(plan, fmtTime(m.score), m.note, m.table ? place : "", location.origin));
     };
-    this.pop.show(auto);
   }
 
   private async copy(b: HTMLButtonElement, text: string): Promise<void> {

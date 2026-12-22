@@ -23,7 +23,7 @@ export default defineFeature("sledHill", {
       avatar: ctx.avatar,
       commands: ctx.commands,
       getState: ctx.state,
-      toast: (text, kind = "info") => ctx.toast(text, kind),
+      toast: (text, kind = "info", life) => ctx.toast(text, kind, life),
       busy: () => !!ride?.riding || !!tours?.riding || conga.active || !!ctx.state().shotski?.run || !!minigames.current,
     });
     ctx.onTick("afterStep", (t) => sledHill.tick(t.state, t.dt));

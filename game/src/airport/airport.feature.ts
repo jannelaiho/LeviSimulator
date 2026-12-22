@@ -30,6 +30,8 @@ import {
 
 export interface Airport {
   arrive(s: SimState, fresh: boolean): boolean;
+  /** not in Levi yet: on the way into the hall, in it, or in the film of a ride */
+  away(s: SimState): boolean;
   /** the ways into Levi offered at the doors, in order; another feature may push one */
   rides: Ride[];
   /** what became of this trip's bag, or null for a trip that did not start at the airport */
@@ -67,6 +69,8 @@ function createState(ctx: AppContext) {
     leaveFns: [] as ((s: SimState, ride: Ride) => void)[],
     veil: document.createElement("div"),
     riding: false,
+    /** the trip whose ride film is playing */
+    filming: null as SimState | null,
     /** the trip that was sent to the airport and how long it has waited to get in */
     arriving: null as SimState | null,
     arriveT: 0,
@@ -113,7 +117,9 @@ function go(st: AirportSt, r: Ride): void {
     st.veil.style.opacity = "0";
     st.riding = false;
     // a ride's film (src/roadride, src/heli) holds the welcome back until it ends
+    st.filming = now;
     void Promise.resolve(r.land?.(now)).then(() => {
+      if (st.filming === now) st.filming = null;
       if (st.ctx.state() !== now) return;
       st.profiles.save(now);
       if (lost) st.ctx.toast(LINES.leftBag, "info");
@@ -307,6 +313,7 @@ function buildApi(st: AirportSt): Airport {
       st.interiors.requestEnter(AIRPORT_ID);
       return true;
     },
+    away: (s) => inAirport(s) || st.riding || st.arriving === s || st.filming === s || !!st.ctx.maybe("heli")?.riding,
     rides: st.rides,
     visit(s) {
       if (s.player.mode === "ski") st.ctx.push({ type: "toggleSkis" });

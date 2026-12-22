@@ -107,6 +107,8 @@ interface Ping {
 }
 
 const NEAR = 600;
+/** game minutes a held-back surprise must have left to be worth telling */
+const LATE_ALERT_MIN = 20;
 const ENTER_MAX = 40;
 const LAG_HERE = 0.25;
 /** Friends at one sign-up point, which reaches 12 m to each side. */
@@ -218,6 +220,8 @@ export class EventSystem {
   private drawnPrev = new Map<string, { h: Happening; t: number; x: number; z: number }>();
   private linger = new Map<string, Linger>();
   private quiet = false;
+  /** no surprises are marked while this is true (a new player's arrival steps) */
+  holdSurprises: () => boolean = () => false;
   readonly tour: TourBus;
 
   constructor(private o: EventOptions) {
@@ -564,6 +568,7 @@ export class EventSystem {
     const cam = this.camPos;
     const w = this.o.world;
     const p = s.player;
+    const hold = this.holdSurprises();
     let fireworksOn = false,
       auroraOn = 0,
       stormOn = 0;
@@ -574,17 +579,28 @@ export class EventSystem {
       const alertOn = !!alert && (alert.only?.(s) ?? true);
       if (live && now - h.start < 5 && alertOn && !this.alerted.has(h.id)) {
         this.alerted.add(h.id);
-        notify({ app: "maps", key: `pop.${h.kind}`, text: alert.text, alert: { title: alert.title, ...(alert.at ? { x: h.x, z: h.z } : {}) } });
+        notify({
+          app: "maps",
+          key: `pop.${h.kind}`,
+          text: alert.text,
+          alert: {
+            title: alert.title,
+            own: alert.own,
+            still: () => (this.lastState?.time ?? h.end) < h.end - LATE_ALERT_MIN && !doneEncounters.has(h.id),
+            ...(alert.at ? { x: h.x, z: h.z } : {}),
+          },
+        });
       }
       const pos = livePos(this.P, h, now, o4);
-      if (live && alertOn && !doneEncounters.has(h.id))
+      const held = hold && !!alert && !alert.own;
+      if (live && alertOn && !held && !doneEncounters.has(h.id))
         this.addEncounter(h.id, alert.title, h.icon, alert.at ? pos[0] : NaN, alert.at ? pos[1] : h.z, h.end - now);
       const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
       const star = h.kind === "celeb" && live ? this.starAt(h, o2) : STAR_FAR;
       const drawnStar = star === STAR_COMING || star === STAR_HERE;
       const px = drawnStar ? o2[0] : pos[0],
         pz = drawnStar ? o2[1] : pos[1];
-      if ((live || soon) && isDestination(h.kind) && star !== STAR_AWAY && !(kindDef(h.kind)?.hideBeaconWhenDone && doneEncounters.has(h.id))) {
+      if ((live || soon) && !held && isDestination(h.kind) && star !== STAR_AWAY && !(kindDef(h.kind)?.hideBeaconWhenDone && doneEncounters.has(h.id))) {
         eventMarkers.push({ x: px, z: pz, icon: h.icon, label: `${live ? "" : mmToClock(h.start) + " "}${h.title}`, active: live, kind: "event" });
         const gy = w.heightAt(px, pz);
         this.beacons.add(px, gy, pz, h.icon, "event", cam, live);
@@ -644,14 +660,15 @@ export class EventSystem {
     if (this.tourTarget) this.pinTarget(this.tourTarget, "tour", "ping", true);
     if (this.guideTarget) this.pinTarget(this.guideTarget, "guide", "ping", true);
     if (this.jobTarget) this.pinTarget(this.jobTarget, "job", "quest", true);
+    const hold = this.holdSurprises();
     const ct = this.carTarget;
-    if (ct) {
+    if (ct && !hold) {
       this.pinTarget(ct, "frozencar", "ping", true);
       this.addEncounter("frozencar", ct.label, ct.icon, ct.x, ct.z, NaN);
     }
     for (const et of this.errands.values()) this.pinTarget(et, "errand", "ping", true);
     const pt = this.pikeTarget;
-    if (pt) {
+    if (pt && !hold) {
       this.pinTarget(pt, "pikefrenzy", "ping", true);
       this.addEncounter("pikefrenzy", pt.label, pt.icon, pt.x, pt.z, NaN);
     }

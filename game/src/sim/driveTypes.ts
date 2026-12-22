@@ -29,6 +29,8 @@ export interface VehicleState {
   drift: number;
   stolen: boolean;
   own?: boolean;
+  /** another player left it here: the key and the last report in src/drive/leftCars.ts */
+  leftBy?: { key: string; said: string; instead?: VehicleState };
   dent?: number[];
   bumper?: number[];
   airbag?: boolean;

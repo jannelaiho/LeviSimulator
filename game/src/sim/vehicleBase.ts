@@ -1,4 +1,4 @@
-import type { DriveState, VehicleKind } from "./driveTypes";
+import type { DriveState, VehicleKind, VehicleState } from "./driveTypes";
 import type { SimState } from "./types";
 
 export interface VehicleSpec {
@@ -167,3 +167,6 @@ export function driveOf(s: SimState): DriveState {
   if (!st.drive) st.drive = newDriveState();
   return st.drive;
 }
+
+/** Still sliding or tumbling. A vehicle that came to rest on its side can keep `loose`, so that alone says nothing. */
+export const isMoving = (v: VehicleState): boolean => !v.flip?.rest && (Math.abs(v.speed) > 0.1 || !!v.loose || !!v.rolling || !!v.air || !!v.flip);

@@ -22,7 +22,7 @@ export interface ContestLink {
   send: (op: Op, data: Data) => boolean;
   selfId: () => number;
   online: () => boolean;
-  /** Whether that player is in the room. */
+  /** Whether that player is in the room and has been heard lately. */
   here: (id: number) => boolean;
   /** Whether a contest somebody tells of can be going on now. */
   known: (contest: string) => boolean;
@@ -31,7 +31,12 @@ export interface ContestLink {
 const SEND_EVERY_S = 0.4;
 const MAX_CONTESTS = 8;
 const ANSWER_MIN_S = 0.3;
-const ANSWER_SPREAD_S = 3;
+const ANSWER_SPREAD_S = 1.5;
+/** seconds after coming to the room in which the others have told me what I missed */
+const CATCH_UP_S = 3;
+/** seconds a lost connection is waited for before the results are read without it */
+const LOST_S = 10;
+const MAX_OUTBOX = 12;
 
 /** What friends did in the derby heats, the slalom and the Big Air, and telling them what I did. */
 export class Contests {
@@ -43,6 +48,8 @@ export class Contests {
   private at = 0;
   private wait = 0;
   private answerIn = 0;
+  private catchUp = CATCH_UP_S;
+  private lost = 0;
   private readonly asks = new HeardLimit(3, 60);
 
   constructor(
@@ -52,10 +59,16 @@ export class Contests {
 
   welcome(resumed: boolean): void {
     if (!resumed) this.heard.clear();
-    this.outbox = this.outbox.filter((m) => m.op === "done");
+    this.outbox = this.outbox.filter((m) => m.op === "done" || m.op === "leave");
     this.outbox.unshift({ op: "join", data: [] });
     this.gates = -1;
     this.answerIn = ANSWER_MIN_S;
+    this.catchUp = CATCH_UP_S;
+  }
+
+  /** A result kept in the save, for friends who have not heard it from this session. */
+  recall(contest: string, value: number): void {
+    if (!this.mine.has(contest)) this.mine.set(contest, value);
   }
 
   receive(from: number, nick: string, op: string, d: readonly unknown[], now: number): void {
@@ -72,8 +85,13 @@ export class Contests {
       if (this.heard.size > MAX_CONTESTS) this.heard.delete(this.heard.keys().next().value!);
     }
     let f = field.get(from);
-    if (!f || f.nick !== nick) field.set(from, (f = { nick, gates: 0, at: 0, racing: false, result: 0 }));
-    for (const [id, other] of field) if (id !== from && other.nick === nick && !this.link.here(id)) field.delete(id);
+    if (!f) field.set(from, (f = { nick, gates: 0, at: 0, racing: false, result: 0 }));
+    f.nick = nick;
+    for (const [id, old] of field)
+      if (id !== from && old.nick === nick && !this.link.here(id)) {
+        f.result ||= old.result;
+        field.delete(id);
+      }
     f.racing = op === "prog";
     if (op === "prog") {
       f.gates = d[1] as number;
@@ -102,24 +120,37 @@ export class Contests {
 
   private post(op: Op, data: Data): void {
     this.outbox = this.outbox.filter((m) => m.op === "join" || m.data[0] !== data[0] || (m.op === "done" && op !== "done"));
-    if (this.link.online() || op === "done") this.outbox.push({ op, data });
+    if (this.link.online() || op !== "prog") this.outbox.push({ op, data });
+    if (this.outbox.length > MAX_OUTBOX) this.outbox.shift();
     this.wait = 0;
   }
 
   tick(dt: number): void {
-    if (!this.link.online()) return;
+    if (!this.link.online()) {
+      this.lost += dt;
+      this.catchUp = this.lost < LOST_S ? CATCH_UP_S : 0;
+      return;
+    }
+    this.lost = 0;
+    this.catchUp -= dt;
     if (this.answerIn > 0) {
       this.answerIn -= dt;
       if (this.answerIn <= 0) {
         this.answerIn = 0;
         for (const [contest, value] of this.mine) if (this.link.known(contest)) this.post("done", [contest, value]);
+        if (this.racing) this.post("prog", [this.racing, this.gates, this.at]);
       }
     }
     this.wait -= dt;
     if (!this.outbox.length || this.wait > 0) return;
     this.wait = SEND_EVERY_S;
     const { op, data } = this.outbox[0];
-    if (this.link.send(op, data)) this.outbox.shift();
+    if ((op !== "join" && !this.link.known(data[0] as string)) || this.link.send(op, data)) this.outbox.shift();
+  }
+
+  /** I have been away and may not have heard yet what friends did meanwhile. */
+  get catchingUp(): boolean {
+    return this.catchUp > 0;
   }
 
   /** Friends still in the race whose result could change mine. */

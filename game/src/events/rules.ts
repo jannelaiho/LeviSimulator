@@ -37,8 +37,8 @@ export interface HappState {
   dares?: { id: string; n: number; cd: number } | null;
   air?: AirRun | null;
   sled?: SledRun | null;
-  heat?: { id: string; heat: number; time: number; missed: number } | null;
-  finish?: { id: string; time: number; missed: number; wait: number } | null;
+  heat?: { h: Happening; heat: number; time: number; missed: number } | null;
+  finish?: { h: Happening; time: number; missed: number; wait: number } | null;
   kara?: { id: string; best: number; paid: boolean; sung: number } | null;
 }
 
@@ -138,7 +138,6 @@ export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-To
 
 /** How long the news of a friend who finished just before me may take, in real seconds. */
 const NEWS_S = 1.5;
-const derbyContest = (heat: number): string => `derby:${heat}`;
 const hundredths = (seconds: number): number => Math.round(seconds * 100);
 
 export function derbyHeat(heat: number, lapLen: number): { name: string; T: number; stopAt: number }[] {
@@ -596,7 +595,7 @@ export class Rules {
     const hs = this.state(s);
     if (hs.finish) {
       hs.finish.wait -= dt;
-      if (hs.finish.wait <= 0 || !this.friends?.waiting(hs.finish.id)) this.settleSlalom(s, hs.finish);
+      if (this.newsIn(hs.finish.h.id, hs.finish.wait <= 0)) this.settleSlalom(s, hs.finish);
     }
     const run = hs.run;
     if (!run) return;
@@ -643,8 +642,8 @@ export class Rules {
       if (!prev || time < prev.t) hs.best = { id: h.id, t: time, paid: prev?.paid ?? false, won: prev?.won };
       this.friends?.finish(h.id, hundredths(hs.best!.t));
       if (hs.finish) this.settleSlalom(s, hs.finish);
-      hs.finish = { id: h.id, time, missed: run.missed, wait: NEWS_S };
-      if (!this.friends?.waiting(h.id)) this.settleSlalom(s, hs.finish);
+      hs.finish = { h, time, missed: run.missed, wait: NEWS_S };
+      if (this.newsIn(h.id, false)) this.settleSlalom(s, hs.finish);
       return;
     }
     if (run.still > 12 || run.t > 240 || Math.hypot(p.x - fx, p.z - fz) > sl.path.total + 150) {
@@ -654,13 +653,24 @@ export class Rules {
     void commands;
   }
 
+  /** Whether everything is known that friends did before me; `late` when nobody still racing can be before me. */
+  private newsIn(contest: string, late: boolean): boolean {
+    const f = this.friends;
+    return !f || (!f.catchingUp && (late || !f.waiting(contest)));
+  }
+
+  recallBest(s: S): void {
+    const { best, air } = this.state(s);
+    if (best) this.friends?.recall(best.id, hundredths(best.t));
+    if (air?.best) this.friends?.recall(air.id, Math.round(air.best * 10));
+  }
+
   private settleSlalom(s: S, f: NonNullable<HappState["finish"]>): void {
     const hs = this.state(s);
     hs.finish = null;
-    const h = this.around(s.time).find((q) => q.id === f.id);
+    const { h, time, missed } = f;
     const best = hs.best;
-    if (!h || best?.id !== h.id) return;
-    const { time, missed } = f;
+    if (best?.id !== h.id) return;
     const field = slalomField(h, this.P.slalom.path.total);
     const place = 1 + field.filter((n) => n.t < time).length + (this.friends?.better(h.id, hundredths(time)) ?? 0);
     const of = 1 + field.length + (this.friends?.entrants(h.id) ?? 0);
@@ -985,8 +995,8 @@ export class Rules {
           r.done = true;
           const time = Math.round((r.t + r.missed * 3) * 100) / 100;
           r.t = time;
-          this.friends?.finish(derbyContest(r.heat), hundredths(time));
-          hs.heat = { id: r.id, heat: r.heat, time, missed: r.missed };
+          this.friends?.finish(this.heatContest(r.heat), hundredths(time));
+          hs.heat = { h, heat: r.heat, time, missed: r.missed };
           this.settleHeat(s, hs.heat);
         } else if (t > DERBY_HEAT - DERBY_LINEUP - 3) {
           hs.sled = null;
@@ -1007,11 +1017,11 @@ export class Rules {
 
   /** Everybody races by one clock: once it is past my time, whoever beat me has said so. */
   private settleHeat(s: S, f: NonNullable<HappState["heat"]>): void {
-    const contest = derbyContest(f.heat);
-    if (this.friends?.waiting(contest) && this.clock() - f.heat * DERBY_HEAT - DERBY_LINEUP < f.time + NEWS_S) return;
+    const contest = this.heatContest(f.heat);
+    if (!this.newsIn(contest, this.clock() - f.heat * DERBY_HEAT - DERBY_LINEUP >= f.time + NEWS_S)) return;
     const hs = this.state(s);
     hs.heat = null;
-    const { time, missed } = f;
+    const { h, time, missed } = f;
     const npcs = derbyHeat(f.heat, this.P.derby.loop.total).map((n) => ({ name: n.name, t: n.T }));
     const place = 1 + npcs.filter((n) => n.t < time).length + (this.friends?.better(contest, hundredths(time)) ?? 0);
     const of = 1 + npcs.length + (this.friends?.entrants(contest) ?? 0);
@@ -1021,8 +1031,7 @@ export class Rules {
     }
     reportScore("town.derby", time, missed ? `${missed} marker${missed > 1 ? "s" : ""} missed` : place === 1 ? "heat winner" : `place ${place}`);
     s.stats.fun += 15 + Math.max(0, 4 - place) * 5;
-    const h = this.around(s.time).find((q) => q.id === f.id);
-    if (h) this.attend(s, h);
+    this.attend(s, h);
     let msg = `🏁 FINISH! ${time.toFixed(2)} s${missed ? ` (+${missed * 3} s missed markers)` : ""}: place ${place}/${of}.`;
     if (place === 1) {
       s.stats.money += 80;
@@ -1036,10 +1045,10 @@ export class Rules {
   }
 
   friendsAhead(heat: number): number {
-    return this.friends?.ahead(derbyContest(heat)) ?? 0;
+    return this.friends?.ahead(this.heatContest(heat)) ?? 0;
   }
   friendsIn(heat: number): number {
-    return this.friends?.entrants(derbyContest(heat)) ?? 0;
+    return this.friends?.entrants(this.heatContest(heat)) ?? 0;
   }
 
   /** Tells friends how far I am in the derby or the slalom. */
@@ -1047,18 +1056,21 @@ export class Rules {
     if (!this.friends) return;
     const { sled, run } = this.state(s);
     if (sled && !sled.done) {
-      if (sled.heat !== this.sharedHeat) {
-        this.sharedHeat = sled.heat;
-        this.sharedContest = derbyContest(sled.heat);
-      }
       if (sled.next !== this.sharedGates) this.sharedAt = hundredths(sled.t);
       this.sharedGates = sled.next;
-      this.friends.race(this.sharedContest, sled.next, this.sharedAt);
+      this.friends.race(this.heatContest(sled.heat), sled.next, this.sharedAt);
     } else if (run) {
       if (run.next !== this.sharedGates) this.sharedAt = hundredths(run.t);
       this.sharedGates = run.next;
       this.friends.race(run.id, run.next, this.sharedAt);
     } else this.friends.race("", 0, 0);
+  }
+  private heatContest(heat: number): string {
+    if (heat !== this.sharedHeat) {
+      this.sharedHeat = heat;
+      this.sharedContest = `derby:${heat}`;
+    }
+    return this.sharedContest;
   }
   private sharedHeat = -1;
   private sharedContest = "";

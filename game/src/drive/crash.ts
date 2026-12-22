@@ -16,7 +16,8 @@ import { F } from "../net/protocol";
 import { remoteCarLook } from "../net/remotes";
 import { propsRegistry } from "../world/props";
 import type { DriveSystem } from ".";
-import { Runner, syncWheels, type VehicleModel } from "./models";
+import { syncWheels, type VehicleModel } from "./models";
+import { type Runner, Runners } from "./runner";
 import { crashNpcCar, npcCars, type NpcCar } from "./npcBridge";
 import { ParkedSync } from "./parkedSync";
 import { artMaterial } from "../art/hooks";
@@ -268,12 +269,15 @@ interface Driver {
   angry: number;
 }
 
+const WALK_MS = 1.5;
+
 export class CrashFx {
   readonly group = new THREE.Group();
   private debris = new Debris();
   private sparks = new Sparks();
   private net: Net | null = null;
   private time = 0;
+  private readonly runners: Runners;
   private drivers: Driver[] = [];
   private hitT = new WeakMap<object, number>();
   private remoteHitT = new Map<number, number>();
@@ -282,6 +286,7 @@ export class CrashFx {
   readonly stats = { events: 0, npcHits: 0, remoteHits: 0, drivers: 0 };
 
   constructor(private d: CrashDeps) {
+    this.runners = new Runners(d.npcs);
     this.group.name = "crash-fx";
     this.group.add(this.debris.mesh, this.sparks.mesh);
     d.scene.add(this.group);
@@ -641,8 +646,7 @@ export class CrashFx {
       const doorX = c.x - rx * 1.25,
         doorZ = c.z - rz * 1.25;
       if (!q.r && !gone && q.t > 1.6 && Math.hypot(c.wreck!.vx, c.wreck!.vz) < 0.3) {
-        q.r = new Runner(pick(["#2a3f66", "#7a1820", "#3a4a3a", "#5a4632", "#222", "#4a5a70"]));
-        this.group.add(q.r.root);
+        q.r = this.runners.add();
         q.x = doorX;
         q.z = doorZ;
         audio.play("door", { x: doorX, y: c.y + 1, z: doorZ }, { gain: 0.7 });
@@ -670,24 +674,25 @@ export class CrashFx {
         dl = Math.hypot(dx, dz);
       const walking = dl > 0.3;
       if (walking) {
-        const sp = Math.min(dl, 1.5 * dt);
+        const sp = Math.min(dl, WALK_MS * dt);
         q.x += (dx / dl) * sp;
         q.z += (dz / dl) * sp;
       }
-      q.r.root.position.set(q.x, w.heightAt(q.x, q.z), q.z);
-      const face = walking ? Math.atan2(-dx, -dz) : Math.atan2(-(talkTo[0] - q.x), -(talkTo[1] - q.z));
-      q.r.root.rotation.y = face;
+      q.r.x = q.x;
+      q.r.y = w.heightAt(q.x, q.z);
+      q.r.z = q.z;
+      q.r.yaw = walking ? Math.atan2(-dx, -dz) : Math.atan2(-(talkTo[0] - q.x), -(talkTo[1] - q.z));
       q.sayT -= dt;
       const near = Math.hypot(p.x - q.x, p.z - q.z) < 45;
-      const gesturing = !walking && !back && q.sayT > 2.2;
-      q.r.pose(this.time * 7, walking ? 0.45 : 0, gesturing);
+      q.r.speed = walking ? WALK_MS : 0;
+      q.r.armsUp = !walking && !back && q.sayT > 2.2;
       if (!walking && !back && q.sayT <= 0 && near && q.t < 60) {
         q.sayT = 4.5 + Math.random() * 2;
         this.d.npcs.say(pick(DRIVER_LINES), q.x, w.heightAt(q.x, q.z) + 2.1, q.z);
       }
       if ((back && !walking) || !c.active) {
         if (!gone && back) audio.play("door", { x: q.x, y: c.y + 1, z: q.z }, { gain: 0.6 });
-        q.r.root.removeFromParent();
+        this.runners.remove(q.r);
         this.drivers.splice(i, 1);
       }
     }

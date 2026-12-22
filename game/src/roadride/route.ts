@@ -121,13 +121,38 @@ export type Kind = "bus" | "taxi";
 
 export const FILM = { bus: { seconds: 20, meters: 180 }, taxi: { seconds: 16, meters: 210 } } as const;
 
+/** the second picture starts with the ride 20 to 25 m off, near enough to know it */
+const SECOND_SHOT = 0.7;
+
 export const along = (u: number, meters: number): number => meters * (1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 1.8));
+
+const share = (m: number, meters: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, m / meters)), 1 / 1.8);
+
+const GAP_M = 2.2;
+const SPEED_UP = 5;
+
+export interface Going {
+  m: number;
+  v: number;
+}
+
+/** One frame of the ride: the planned pace, but never into the car `room` metres ahead. Returns how far through it is, 0 to 1. */
+export function advance(g: Going, meters: number, seconds: number, room: number, dt: number): number {
+  const u = share(g.m, meters);
+  if (dt <= 0) return u;
+  const planned = along(u + dt / seconds, meters) - g.m;
+  const limit = Math.max(0, (room - GAP_M) * 0.9) * dt;
+  const step = Math.min(planned, limit, (g.v + SPEED_UP * dt) * dt);
+  g.m += step;
+  g.v = step / dt;
+  return g.m >= meters - 0.01 ? 1 : share(g.m, meters);
+}
 
 export function watch(kind: Kind, u: number, p: { x: number; z: number; yaw: number }, cut: { x: number; z: number }, eye: Spot, look: Spot): void {
   const fx = -Math.sin(p.yaw);
   const fz = -Math.cos(p.yaw);
   const bus = kind === "bus";
-  if (u < 0.55) {
+  if (u < SECOND_SHOT) {
     // behind and a little to one side, so the road bends into view
     const back = bus ? 15 : 10;
     const side = bus ? 3.5 : 2.5;

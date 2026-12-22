@@ -1,5 +1,5 @@
-import { PROMOTION, SCENES_MORE } from "./scenes-more";
-import type { CastSpot, Scene } from "./script";
+import { PROMOTION, promotionFor, SCENES_MORE } from "./scenes-more";
+import { type CastSpot, paced, type Scene } from "./script";
 
 const JUDGES: readonly CastSpot[] = [
   { key: "judge-a", outfit: "street", role: "local", at: "giver", off: [-1.7, 0.4], face: "giver" },
@@ -121,8 +121,8 @@ const SCENES_BASE: readonly Scene[] = [
       },
       {
         s: 3.4,
-        from: { at: "giver", eye: [-0.85, 1.9, -1.5], look: [0, 1.5, 2.2], fov: 45 },
-        to: { at: "giver", eye: [-0.8, 1.88, -1.2], look: [0, 1.5, 2.2], fov: 42 },
+        from: { at: "player", eye: [-0.85, 1.9, 1.4], look: [0, 1.6, -2.2], fov: 42 },
+        to: { at: "player", eye: [-0.75, 1.85, 0.9], look: [0, 1.6, -2.2], fov: 36 },
         say: { who: "giver", text: "And you. Staff prices, from now on. Don't make me regret it." },
         act: "point",
         castAct: "idle",
@@ -160,8 +160,8 @@ const SCENES_BASE: readonly Scene[] = [
       },
       {
         s: 3.4,
-        from: { at: "giver", eye: [0.85, 1.9, -1.5], look: [0, 1.5, 2.2], fov: 45 },
-        to: { at: "giver", eye: [0.8, 1.88, -1.2], look: [0, 1.5, 2.2], fov: 42 },
+        from: { at: "player", eye: [0.85, 1.9, 1.4], look: [0, 1.6, -2.2], fov: 42 },
+        to: { at: "player", eye: [0.75, 1.85, 0.9], look: [0, 1.6, -2.2], fov: 36 },
         say: { who: "giver", text: "Not yet. But wear this, so they know where to look." },
         act: "point",
         castAct: "idle",
@@ -248,16 +248,16 @@ const SCENES_BASE: readonly Scene[] = [
       },
       {
         s: 3.6,
-        from: { at: "giver", eye: [0.6, 1.6, 1.6], look: [-1.7, 1.55, 0.4], fov: 45 },
-        to: { at: "giver", eye: [0.4, 1.6, 1.4], look: [-1.7, 1.55, 0.4], fov: 42 },
+        from: { at: "player", eye: [0.85, 1.9, 1.5], look: [0, 1.6, -2.2], fov: 42 },
+        to: { at: "player", eye: [0.8, 1.88, 1.2], look: [0, 1.6, -2.2], fov: 40 },
         say: { who: "giver", text: "It was me! Mostly this person. Mostly." },
         act: "cheer",
         castAct: "cheer",
       },
       {
         s: 3.4,
-        from: { at: "player", eye: [0.85, 1.9, 1.5], look: [0, 1.6, -2.2], fov: 42 },
-        to: { at: "player", eye: [0.8, 1.88, 1.2], look: [0, 1.6, -2.2], fov: 40 },
+        from: { at: "giver", eye: [0.6, 1.6, 1.6], look: [-1.7, 1.55, 0.4], fov: 45 },
+        to: { at: "giver", eye: [0.4, 1.6, 1.4], look: [-1.7, 1.55, 0.4], fov: 42 },
         say: { who: "Guest", text: "We have a speech. It is about löyly. It is nine minutes." },
         castAct: "point",
       },
@@ -270,8 +270,8 @@ const SCENES_BASE: readonly Scene[] = [
       },
       {
         s: 3.4,
-        from: { at: "giver", eye: [-0.85, 1.9, -1.5], look: [0, 1.5, 2.2], fov: 45 },
-        to: { at: "giver", eye: [-0.8, 1.88, -1.2], look: [0, 1.5, 2.2], fov: 42 },
+        from: { at: "player", eye: [-0.85, 1.9, 1.4], look: [0, 1.6, -2.2], fov: 42 },
+        to: { at: "player", eye: [-0.75, 1.85, 0.9], look: [0, 1.6, -2.2], fov: 36 },
         say: { who: "giver", text: "Wear the hat. Hosts wear hats. It is the law." },
         act: "point",
         castAct: "idle",
@@ -316,8 +316,8 @@ const SCENES_BASE: readonly Scene[] = [
       },
       {
         s: 3.4,
-        from: { at: "giver", eye: [-0.85, 1.9, -1.5], look: [0, 1.5, 2.2], fov: 45 },
-        to: { at: "giver", eye: [-0.8, 1.88, -1.2], look: [0, 1.5, 2.2], fov: 42 },
+        from: { at: "player", eye: [-0.85, 1.9, 1.4], look: [0, 1.6, -2.2], fov: 42 },
+        to: { at: "player", eye: [-0.75, 1.85, 0.9], look: [0, 1.6, -2.2], fov: 36 },
         say: { who: "giver", text: "Take the scarf. Front desk staff wear scarves. Today that is you." },
         act: "point",
         castAct: "idle",
@@ -326,6 +326,6 @@ const SCENES_BASE: readonly Scene[] = [
   },
 ];
 
-export const SCENES: readonly Scene[] = [...SCENES_BASE, ...SCENES_MORE];
-export { PROMOTION };
+export const SCENES: readonly Scene[] = [...SCENES_BASE, ...SCENES_MORE].map(paced);
+export { PROMOTION, promotionFor };
 export const SCENE_BY_ID: ReadonlyMap<string, Scene> = new Map([...SCENES, PROMOTION].map((s) => [s.id, s]));

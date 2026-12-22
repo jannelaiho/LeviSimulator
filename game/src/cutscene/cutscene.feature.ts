@@ -6,7 +6,7 @@ import { prefs, setPrefs } from "../ui/prefs";
 import { GIVERS, type GiverId } from "../quests/defs";
 import type { SimState } from "../sim";
 import { CutscenePlayer } from "./player";
-import { PROMOTION, SCENE_BY_ID, SCENES } from "./scenes";
+import { PROMOTION, promotionFor, SCENE_BY_ID, SCENES } from "./scenes";
 import { LISTEN_BITS } from "./listen";
 import { frameOf, type Scene } from "./script";
 import { freezeInput } from "../player/freezeInput";
@@ -23,7 +23,7 @@ function due(s: SimState, giver: GiverId): Scene | null {
   const finale = sceneFor(giver, "finale");
   if (finale && stepOf(s, giver) >= ARC_STEPS) {
     if (!seen.includes(finale.id)) return finale;
-    return arcsDoneOf(s) >= LOCALS.length && !seen.includes(PROMOTION.id) ? { ...PROMOTION, giver } : null;
+    return arcsDoneOf(s) >= LOCALS.length && !seen.includes(PROMOTION.id) ? promotionFor(giver) : null;
   }
   const meet = sceneFor(giver, "meet");
   return meet && !seen.includes(meet.id) ? meet : null;
@@ -44,7 +44,7 @@ export default defineFeature("cutscene", {
     const quests = ctx.get("quests");
     const brawl = ctx.get("brawl");
     const phone = ctx.get("phone");
-    const player = new CutscenePlayer({ app: ctx.app, camera: ctx.camera, world: ctx.world, quests, rig: ctx.rig });
+    const player = new CutscenePlayer({ app: ctx.app, camera: ctx.camera, world: ctx.world, quests, rig: ctx.rig, people: () => ctx.npcs.hittables() });
     let fightAt = 0;
     let hitSeq = 0;
     let note = "";

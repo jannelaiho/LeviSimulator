@@ -56,7 +56,7 @@ const BURST_LINES = [
   "Vessa on tuolla. (The loo's over there.)",
   "Pissahätä? (Need to pee?)",
   "Pidätä, pidätä! (Hold it, hold it!)",
-  "Ei se siitä naurata. (Not funny, is it.)",
+  "Ei naurata. (Not funny.)",
   "Kohta tulee… (Any second now…)",
 ];
 

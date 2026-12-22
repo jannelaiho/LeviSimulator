@@ -93,7 +93,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e .t{font-size:11px;line-height:1.05;-webkit-line-clamp:2}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e .h{display:none}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger{box-shadow:inset 0 0 0 1px var(--bad,#d9503f)}
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger .h{display:block;font-size:9px}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger .h{display:block;font-size:11px}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(168px*var(--u));height:50px;border-radius:14px;background:var(--sign);color:var(--ink);opacity:1}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e .t{font-size:13px;line-height:1.1;-webkit-line-clamp:2}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e .h{display:block}
@@ -109,21 +109,21 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc[data-m=mount] .tc-jump{right:16px;bottom:calc(176px*var(--u));width:calc(60px*var(--u));height:calc(60px*var(--u))!important} /* above GALLOP */
 .tc:is([data-m=derby],[data-m=conga],[data-m=crashed]) .tc-h{display:none!important}
 .tc[data-m=gun] .b.tc-h{right:26px;bottom:calc(112px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))}
-.tc[data-m=gun] .tc-h .cap{font-size:9px}
+.tc[data-m=gun] .tc-h .cap{font-size:11px}
 .tc[data-m=drive] .b.tc-h{right:calc(232px*var(--u));bottom:calc(26px*var(--u));width:calc(58px*var(--u));height:calc(58px*var(--u));border-radius:16px}
-.tc[data-m=drive] .tc-h .cap{font-size:9px}
+.tc[data-m=drive] .tc-h .cap{font-size:11px}
 /* ---- extra buttons (only in their mode) */
 .tc .x3{display:none}
 .tc .b.x3{}
 .tc[data-m=drive] .x3.drv,.tc[data-m=gun] .x3.gun.on,.tc[data-m=mount] .x3.mnt,.tc[data-m=derby] .x3.dby{display:flex}
 /* Driving dock: throttle is the only bright, tall target; braking and utilities form a quiet companion column. */
 .tc .b.x3.pedal{border-radius:16px;flex-direction:column;gap:4px;font-size:15px}
-.tc .b.x3.pedal small{font:500 10px/1 var(--f-body);text-transform:none;letter-spacing:0;opacity:.72}
+.tc .b.x3.pedal small{font:500 11px/1 var(--f-body);text-transform:none;letter-spacing:0;opacity:.72}
 .tc .b.x3.gas{right:18px;bottom:18px;width:calc(92px*var(--u));height:calc(150px*var(--u))!important;background:var(--sign);color:var(--ink);box-shadow:0 3px 12px rgba(0,0,0,.24)}
 .tc .b.x3.gas.dn{background:var(--paper)}
 .tc .b.x3.brk{right:calc(122px*var(--u));bottom:18px;width:calc(98px*var(--u));height:calc(72px*var(--u))!important;border-radius:16px}
 .tc .b.x3.rad{left:16px;top:var(--tl-b,64px);width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;flex-direction:column;gap:2px;padding:2px 0 0}
-.tc .b.x3.rad small{font:500 9px/1 var(--f-body);text-transform:none;opacity:.75}
+.tc .b.x3.rad small{font:500 11px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.rad.hide{display:none!important}
 /* Walking stays quiet. Combat controls appear only during an active exchange. */
 .tc:is([data-m=foot],[data-m=ski]).tc-combat .x3.ft{display:flex}
@@ -134,7 +134,7 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc .b.x3.grd.dn{background:var(--paper);color:var(--ink)}
 .tc .x3.talk.on{display:flex} /* voice: hold to talk, top-left (under RADIO in a car) */
 .tc .b.x3.talk{left:16px;top:var(--tl-b,64px);width:calc(64px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;flex-direction:column;gap:2px;padding:2px 0 0}
-.tc .b.x3.talk small{font:500 9px/1 var(--f-body);text-transform:none;opacity:.75}
+.tc .b.x3.talk small{font:500 11px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.talk.dn{background:var(--sign);color:var(--ink)}
 .tc[data-m=drive] .b.x3.talk{top:calc(var(--tl-b,64px) + 8px + 52px*var(--u))}
 .tc .b.x3.hb{right:calc(122px*var(--u));bottom:calc(100px*var(--u));width:calc(98px*var(--u));height:max(44px,calc(44px*var(--u)))!important;border-radius:14px;font-size:11px;padding:2px 0 0}  /* 44 px: the smallest target a thumb hits reliably, also on 667-wide phones */
@@ -143,7 +143,7 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc .b.x3.aim{right:calc(112px*var(--u));bottom:22px;width:calc(62px*var(--u));height:calc(62px*var(--u))!important;border-radius:50%;padding:3px 0 0}
 .tc .b.x3.aim.lit{background:var(--paper);color:var(--ink)}
 .tc .b.x3.rld{right:calc(96px*var(--u));bottom:calc(100px*var(--u));width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;padding:3px 6px 0}
-.tc .b.x3.hol{right:calc(160px*var(--u));bottom:calc(100px*var(--u));width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:10px;padding:3px 4px 0}
+.tc .b.x3.hol{right:calc(160px*var(--u));bottom:calc(100px*var(--u));width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;padding:3px 2px 0}
 .tc .b.x3.scp{right:calc(160px*var(--u));bottom:calc(96px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 .tc .b.x3.scp.lit{background:var(--paper);color:var(--ink)}
 .tc .b.x3.brt{right:calc(186px*var(--u));bottom:22px;width:calc(58px*var(--u));height:calc(58px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
@@ -156,7 +156,7 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc-gp .b{border-radius:50%;padding:3px 0 0;font-size:14px}
 .tc-gp .b.big{background:var(--sign);color:var(--ink);font-size:15px}
 .tc-gp .b.big.dn{background:var(--paper)}
-.tc-gp .b small{display:block;font:500 10px/1 var(--f-body);text-transform:none;letter-spacing:0;opacity:.8;margin-top:2px}
+.tc-gp .b small{display:block;font:500 11px/1 var(--f-body);text-transform:none;letter-spacing:0;opacity:.8;margin-top:2px}
 .tc-gp .b{flex-direction:column}
 .tc-gp .r1{right:16px;bottom:16px;width:calc(88px*var(--u));height:calc(88px*var(--u))!important}
 .tc-gp .r2{right:calc(26px*var(--u));bottom:calc(118px*var(--u));width:calc(62px*var(--u));height:calc(62px*var(--u))!important}
@@ -269,7 +269,7 @@ export class TouchModes {
     this.el.prepend(this.tagsEl);
     this.btn("drv pedal gas", "Gas", (d) => ((this.gas = d), h.restick()));
     this.btn("drv pedal brk", "Brake<small>hold: reverse</small>", (d) => ((this.brake = d), h.restick()));
-    this.btn("drv hb", "Hand<small>brake</small>", (d) => h.send("Space", d));
+    this.btn("drv hb", "Handbrake", (d) => h.send("Space", d));
     this.radioBtn = this.btn("drv rad", "Radio", (d) => {
       if (!d) return;
       const lv = toggleRadio();

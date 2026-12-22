@@ -43,8 +43,6 @@ ok(
   "the names end up in order of rank",
 );
 
-console.log(bad ? "SOME FAILED" : "ALL OK");
-
 const eye = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
 const lens = { elements: [1, 0, 0, 0, 0, 2] };
 const plate = newNameBox();
@@ -54,5 +52,7 @@ ok(
   "the box covers the plate, not the whole sprite",
 );
 ok(!placeName(plate, { x: 0, y: 0, z: 1 }, 1.6, 0.4, 0.5, 44 / 64, eye, lens), "a plate behind the camera is not placed");
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
 
 process.exit(bad ? 1 : 0);

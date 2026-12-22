@@ -1390,8 +1390,8 @@ export class InteriorSystem {
     if (!seat) rig.follow(fp.yaw, fp.x, fp.z, dt);
     this.placeCamera(dt, rig, camera, e, seat ? (seat.type === "bed" ? fp.y + 0.6 : fp.y + 0.85) : fp.y + 1.5, s.stats.intox, clock);
     this.watchCam?.(camera);
-    this.nameRemotes(dt, camera);
     this.bar.frame(dt, s, camera, rig);
+    this.nameRemotes(dt, camera);
     this.life.see(camera, e.col);
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
     return true;

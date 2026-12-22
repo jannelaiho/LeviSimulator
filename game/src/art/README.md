@@ -41,6 +41,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks`, `signHalo`; `shaders.villageLight`; `values.stormFogTint`, `values.flakeShare` |
 | Roofs lower than the game's | set `feet` on what `bendBuilding` returns; people and loot are then drawn standing there ([drawnRoofs.ts](../world/drawnRoofs.ts)) |
 | More things in the village | `models.villageExtras`: ask `free()` for a clear spot, then `stand()` claims it |
+| A postal carrier with a kick sled who does a daily round | `values.postRound` ([postround](../postround)) |
 | The board over each venue's door | `models.venueBoard` |
 | Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
 | Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog); a style that draws its own sun places it with [sunDisc.ts](sunDisc.ts) |

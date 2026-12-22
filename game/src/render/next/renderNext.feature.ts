@@ -17,7 +17,7 @@ declare module "../../features/context" {
 
 export default defineFeature("renderNext", {
   mount(ctx) {
-    const hf = ctx.world.ground.hf;
+    const { hf, uniforms: glow } = ctx.world.ground;
     const shade = new TerrainShade(hf.h, hf.n, hf.size, ctx.renderer);
     let light: THREE.DirectionalLight | null = null;
     ctx.scene.traverse((o) => {
@@ -34,6 +34,7 @@ export default defineFeature("renderNext", {
     artOnWorld()?.({
       renderer: ctx.renderer,
       heightAt: ctx.world.heightAt,
+      groundGlow: { map: glow.uGlowMap, strength: glow.uGlowStrength, half: hf.half },
       shapesNear: (x, z, r, out) => ctx.world.climbShapes?.(x, z, r, out) ?? 0,
       eachTree: (x, z, r, fn) => {
         forestRegistry.current?.eachTrunk(x, z, r, fn);

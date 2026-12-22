@@ -1,5 +1,5 @@
 import { type IUniform, MathUtils, Matrix4, Vector2 } from "three";
-import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
+import type { ArtFrame, ArtSkyFrame, ArtStyle, ArtWorld } from "../hooks";
 import { drawAnimal } from "./animals";
 import { BRUSH_FS, SHOW_FS, UNLINED, fogReach } from "./brush";
 import { paintedRoads, paintedRoofs, paintedWalls, roofSnow } from "./buildings";
@@ -17,7 +17,7 @@ import { cardAlpha, forestTree, paintCards, treeColors, villageSpruce } from "./
 import { repaint, TAG_TREE, tagged } from "./tag";
 import css from "./ui.css?inline";
 import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
-import { weather } from "./weather";
+import { weatherOverGround, weather } from "./weather";
 
 function edit(text: string, from: string, to: string): string {
   if (!text.includes(from)) throw new Error(`painted: the game's shader changed near "${from}"`);
@@ -33,9 +33,11 @@ const eye = {
 };
 let skyUniforms: Record<string, IUniform> | null = null;
 let stormVeil = { opacity: 0 };
+let world: ArtWorld | null = null;
 
 function onFrame(f: ArtFrame): void {
   f.lightSteps.fill(0);
+  if (world && f.outdoor) weatherOverGround(f.camera, world);
   if (!f.picture) return;
   if (f.bloom) f.bloom.skip = true;
   f.picture.uBloomOn.value = 0;
@@ -143,6 +145,7 @@ export default {
     },
     roomPlan: paintedPlan,
     lampBeat: () => LAMP_BEAT,
+    postRound: () => true,
     vehiclePart,
     parkedPart,
     sunLift: () => 0,
@@ -152,7 +155,10 @@ export default {
   },
   models: { tree: forestTree, villageSpruce, groundPlant: dryGrass },
   lowScreen: () => new LowBrush(),
-  onWorld: castWorld,
+  onWorld(w) {
+    world = w;
+    castWorld(w);
+  },
   onSky,
   onFrame,
 } satisfies ArtStyle;

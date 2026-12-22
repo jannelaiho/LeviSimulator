@@ -314,7 +314,7 @@ export class Vehicles {
   private snowNet: RoadNet;
   private list: Vehicle[] = [];
   private meshes: THREE.InstancedMesh[][] = [];
-  private beams: THREE.InstancedMesh;
+  readonly beams: THREE.InstancedMesh;
   private beamMat: THREE.MeshBasicMaterial;
   private rng: Rng;
   private near: number[] = [];

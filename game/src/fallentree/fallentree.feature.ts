@@ -5,6 +5,7 @@ import { aimAt, PRIORITY, registerAction } from "../player/actions";
 import type { SimState } from "../sim";
 import { hash01 } from "../npc/rng";
 import { seedDay, seedT, type Happening } from "../events/schedule";
+import { Witness } from "../net/witness";
 import { TreeJob } from "./job";
 import { TREE_QID, validTree } from "./proto";
 import { blockers, bonus, fee, REACH, sawPhase, TRUNK, trunkDistance, trunkEnds } from "./rules";
@@ -37,6 +38,7 @@ export class FallenTree {
   private spot: Spot | null = null;
   private readonly jobs = new Map<number, TreeJob>();
   private room = "";
+  private readonly witness = new Witness();
   private readonly claimed = loadClaimed(CLAIMED_KEY).split("|").filter(Boolean);
   private readonly group = new THREE.Group();
   private readonly branches: THREE.Object3D[] = [];
@@ -58,6 +60,7 @@ export class FallenTree {
       height: (x: number, z: number) => number;
       tangent: (x: number, z: number) => [number, number];
       fixed: number[];
+      players: Parameters<Witness["watch"]>[0];
       send: (op: "prog" | "done", data: number[]) => boolean;
       say: (text: string, at: THREE.Vector3) => void;
       pay: (eur: number, text: string) => void;
@@ -179,6 +182,7 @@ export class FallenTree {
   }
 
   welcome(room: string): void {
+    this.witness.missedSome();
     for (const j of this.jobs.values()) j.reconnected(room === this.room);
     this.room = room;
     this.refresh();
@@ -199,13 +203,14 @@ export class FallenTree {
     this.blade.rotation.x = stuck ? 0.4 : 0;
   }
 
-  receive(from: string, op: string, data: unknown[]): void {
+  receive(id: number, from: string, op: string, data: unknown[]): void {
     const j = this.job;
-    if (!j || !validTree(op, data, Infinity)) return;
+    if (!j || !validTree(op, data, Infinity) || this.witness.neverNear(id, performance.now() / 1000)) return;
     if (op === "done" ? j.open(Number(data[0])) : j.receive(from, Number(data[0]), Number(data[1]))) this.refresh();
   }
 
-  private place(h: Happening): void {
+  private place(h: Happening, now: number): void {
+    this.witness.start(performance.now() / 1000, now - h.start < 1);
     const [tx, tz] = this.o.tangent(h.x, h.z);
     this.spot = { start: Math.round(seedT(h)), x: h.x, z: h.z, tx, tz, ends: trunkEnds(h.x, h.z, tx, tz) };
     this.job = this.jobFor(this.spot.start, seedDay(h));
@@ -263,9 +268,10 @@ export class FallenTree {
       if (this.job) this.drop();
       return;
     }
-    if (!this.spot || this.spot.start !== Math.round(seedT(h))) this.place(h);
+    if (!this.spot || this.spot.start !== Math.round(seedT(h))) this.place(h, now);
     const j = this.job;
     if (!j) return;
+    this.witness.watch(this.o.players, performance.now() / 1000, h.x, h.z);
     this.animate();
     if (j.cleared) doneEncounters.add(h.id);
     const w = j.outgoing(dt);
@@ -322,6 +328,7 @@ export default defineFeature("fallenTree", {
         return [out[2], out[3]];
       },
       fixed: ctx.npcs.traffic.fixed,
+      players: net.remotes.map,
       send: (op, data) => net.sendQuest(op, TREE_QID, data),
       say: (text, at) => ctx.npcs.bubbles.say(text, at, { who: "Driver" }),
       pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),
@@ -330,7 +337,7 @@ export default defineFeature("fallenTree", {
     const prevQ = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
       if (qid !== TREE_QID) return prevQ?.(id, nick, op, qid, data);
-      if (id !== net.selfId) tree.receive(nick, op, data);
+      if (id !== net.selfId) tree.receive(id, nick, op, data);
     };
     const prevW = net.onWelcome;
     net.onWelcome = (room, resumed) => {

@@ -5,6 +5,8 @@ import { doorOnWall } from "../interiors";
 import { PRIORITY, registerAction } from "../player/actions";
 import { DOOR_REACH } from "../player/reach";
 import type { MenuEntry } from "../sim/items";
+import { findsMask } from "../fishnet/finds";
+import { cleanFishnet, findsOf } from "../fishnet/rules";
 import type { SocialPlace } from "../social";
 import type { SimState } from "../sim/types";
 import { addCounterExtra } from "../ui/counterExtras";
@@ -30,7 +32,7 @@ import {
   toggleDecor,
   type CabinDef,
 } from "./catalogue";
-import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, Guests, parseRoom, roomId, type Pass } from "./guests";
+import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, Guests, inOwnRoom, parseRoom, roomId, type Pass } from "./guests";
 import { CATALOGUE_AT, cabinLayout } from "./layout";
 
 interface Placed {
@@ -174,7 +176,7 @@ function placeCabins(ctx: AppContext) {
       meet: { act: "meet", ...at, interior: "", label: `Meet at ${def.name}` },
     });
     // the plain id is every key holder's shared room, and only a save made inside one still uses it
-    interiors.addRoom({ id: def.id, door, yaw, layout: () => cabinLayout(def.id, def.name, shownDecor(ctx.state())) });
+    interiors.addRoom({ id: def.id, door, yaw, layout: () => cabinLayout(def.id, def.name, shownDecor(ctx.state()), findsOf(ctx.state())) });
   }
   const dispose = () => {
     for (const p of placed) p.sign.dispose();
@@ -188,14 +190,6 @@ function placeCabins(ctx: AppContext) {
 function roomAccess(ctx: AppContext, guests: Guests, placed: Placed[]) {
   const interiors = ctx.get("interiors");
   const myRoom = (s: SimState, cabin: string) => roomId(cabin, roomToken(s));
-  /** True in a room of a cabin this character holds a key to. Allocation-free: the prompt asks every frame. */
-  const inOwnRoom = (s: SimState, id: string): boolean => {
-    const cabin = cabinOfRoom(id);
-    if (!cabin || !hasKey(s, cabin)) return false;
-    if (id === cabin) return true;
-    const tok = cabinOf(s).room;
-    return tok !== undefined && id.length === cabin.length + 1 + tok.length && id.endsWith(tok);
-  };
 
   interiors.roomResolver = (id) => {
     const cabin = cabinOfRoom(id);
@@ -214,7 +208,8 @@ function roomAccess(ctx: AppContext, guests: Guests, placed: Placed[]) {
       yaw: p.yaw,
       layout: () => {
         const s = ctx.state();
-        return cabinLayout(p.def.id, p.def.name, cabinOf(s).room === r.token ? shownDecor(s) : guests.decorOf(id));
+        const own = cabinOf(s).room === r.token;
+        return cabinLayout(p.def.id, p.def.name, own ? shownDecor(s) : guests.decorOf(id), own ? findsOf(s) : guests.findsOf(id));
       },
     };
   };
@@ -226,11 +221,10 @@ function roomAccess(ctx: AppContext, guests: Guests, placed: Placed[]) {
       if (tok) interiors.refreshRoom(roomId(p.def.id, tok));
     }
   };
-  return { myRoom, inOwnRoom, refreshRooms };
+  return { myRoom, refreshRooms };
 }
 
-function decorSync(ctx: AppContext, guests: Guests, rooms: Rooms) {
-  const { inOwnRoom } = rooms;
+function decorSync(ctx: AppContext, guests: Guests) {
   const interiors = ctx.get("interiors");
   const net = ctx.get("net");
   const owed = new Set<string>();
@@ -238,8 +232,9 @@ function decorSync(ctx: AppContext, guests: Guests, rooms: Rooms) {
   const sendDecor = () => {
     if (!owed.size || performance.now() - decorSentAt < DECOR_SEND_MS) return;
     const mask = decorMask(shownDecor(ctx.state()));
+    const finds = findsMask(findsOf(ctx.state()));
     // a reply the client's shared quest budget refused stays owed for the next try
-    for (const room of owed) if (net.sendQuest("prog", CABIN_QID, [room, mask])) owed.delete(room);
+    for (const room of owed) if (net.sendQuest("prog", CABIN_QID, [room, mask, finds])) owed.delete(room);
     decorSentAt = performance.now();
   };
   const oweDecor = (room: string) => {
@@ -269,14 +264,14 @@ function decorSync(ctx: AppContext, guests: Guests, rooms: Rooms) {
       if (typeof room === "string" && inOwnRoom(ctx.state(), room) && room !== cabinOfRoom(room)) oweDecor(room);
     } else if (op === "prog") {
       const inRoom = net.remotes.map.get(id)?.cur?.interior === room;
-      if (guests.decorFrom(id, room, data[1], inRoom)) interiors.refreshRoom(room as string);
+      if (guests.decorFrom(id, room, data[1], inRoom, data[2])) interiors.refreshRoom(room as string);
     }
   };
   return { sendDecor, oweDecor };
 }
 
 function doorMenu(ctx: AppContext, guests: Guests, placed: Placed[], rooms: Rooms, decor: Decor, asked: { room: string }) {
-  const { myRoom, inOwnRoom, refreshRooms } = rooms;
+  const { myRoom, refreshRooms } = rooms;
   const { oweDecor } = decor;
   const interiors = ctx.get("interiors");
   const net = ctx.get("net");
@@ -427,7 +422,7 @@ function doorMenu(ctx: AppContext, guests: Guests, placed: Placed[], rooms: Room
 }
 
 function registerCabinActions(ctx: AppContext, rooms: Rooms, menu: Menu) {
-  const { myRoom, inOwnRoom } = rooms;
+  const { myRoom } = rooms;
   const { doorAt, passAt, visit, goIn, doorRows, decorRows, pick } = menu;
   ctx.onDispose(addCounterExtra({ rows: () => [], pick }));
 
@@ -504,8 +499,8 @@ export default defineFeature("cabins", {
     const online = (id: number) => net.remotes.map.has(id);
     const { placed, dispose } = placeCabins(ctx);
     const rooms = roomAccess(ctx, guests, placed);
-    const decor = decorSync(ctx, guests, rooms);
-    const { inOwnRoom, myRoom, refreshRooms } = rooms;
+    const decor = decorSync(ctx, guests);
+    const { myRoom, refreshRooms } = rooms;
     const { sendDecor } = decor;
     const asked = { room: "" };
     const menu = doorMenu(ctx, guests, placed, rooms, decor, asked);
@@ -522,18 +517,26 @@ export default defineFeature("cabins", {
 
     let lastState: SimState | null = null;
     let signT = 0;
+    let shelf = 0;
     ctx.onFrame("late", (fr) => {
       const s = fr.state;
       if (s !== lastState) {
         // another character or a restored save: its cabin state comes from outside, and its decorations differ
         lastState = s;
         cleanCabins(s);
+        cleanFishnet(s);
+        shelf = findsMask(findsOf(s));
         refreshRooms();
         signT = 0;
       }
       signT -= fr.dt;
       if (signT > 0) return;
       signT = SIGN_CHECK_S;
+      const finds = findsMask(findsOf(s));
+      if (finds !== shelf) {
+        shelf = finds;
+        refreshRooms();
+      }
       for (const p of placed) p.sign.show(hasKey(s, p.def.id));
       if (guests) {
         guests.prune(online);

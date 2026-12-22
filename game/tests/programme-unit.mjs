@@ -225,6 +225,12 @@ const DAY3 = 2 * 1440;
   ok(place(on([0, 0], [1.4, 0], [-1.4, 0])) === 0, "a full start still gives a place");
   ok(place([...on([0, 0]), { id: 2, x: 61, z: 0 }], { id: 7, x: 60, z: 0 }) === 2, "friends who sign up in the same moment part, also when a place is taken");
   ok(place([{ id: 2, x: 61, z: 0 }], { id: 7, x: 60, z: 0 }) === 1, "the second of two friends takes the second place");
+  const early = { id: 2, x: 0, z: 0, ready: false };
+  ok(
+    place([early], { id: 7, x: 5, z: 0 }) === 1 && place([{ id: 7, x: 5, z: 0, ready: false }], early) === 0,
+    "one who stands on a place, but signs up only now, gets it and the friend the next",
+  );
+  ok(place([{ ...early, ready: true }], { id: 7, x: 5, z: 0 }) === 1, "a sleigh on a place holds it");
 }
 
 {

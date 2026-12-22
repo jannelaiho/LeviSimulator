@@ -121,14 +121,16 @@ const ON_PLACE_M = 1.2;
 /** Friends at one sign-up point, which reaches 12 m to each side. */
 const SIGN_UP_M = 25;
 type Spot = { x: number; z: number };
+/** `ready`: false for one who may stand on a place, but has not signed up. */
+type Rival = Spot & { id: number; ready?: boolean };
 const apart = (p: Spot, q: Spot) => Math.hypot(p.x - q.x, p.z - q.z);
 
 /**
  * A start place nobody stands on. Friends signing up together, who cannot yet see each other move, part by counting the
  * lower ids still at the sign-up; whoever already stands on a place is left out of both counts.
  */
-export function startPlace(places: readonly (readonly number[])[], me: Spot & { id: number }, others: readonly (Spot & { id: number })[]): number {
-  const holds = places.map(([x, z]) => others.find((o) => apart(o, { x, z }) < ON_PLACE_M));
+export function startPlace(places: readonly (readonly number[])[], me: Spot & { id: number }, others: readonly Rival[]): number {
+  const holds = places.map(([x, z]) => others.find((o) => o.ready !== false && apart(o, { x, z }) < ON_PLACE_M));
   const free = holds.flatMap((o, i) => (o ? [] : [i]));
   const turn = others.filter((o) => o.id < me.id && !holds.includes(o) && apart(o, me) < SIGN_UP_M).length;
   return free.length ? free[turn % free.length] : turn % places.length;
@@ -289,7 +291,7 @@ export class Rules {
 
   sledIn = { f: 0, r: 0 };
   /** Which of the start places this player takes. */
-  startSlot: (places: readonly (readonly number[])[]) => number = () => 0;
+  startSlot: (places: readonly (readonly number[])[], sleighs?: boolean) => number = () => 0;
   clock: () => number = () => Date.now() / 1000;
 
   /** What friends do in the same contests. */
@@ -1300,7 +1302,10 @@ export class Rules {
     const now = this.clock();
     let heat = Math.floor(now / DERBY_HEAT);
     if (now - heat * DERBY_HEAT > DERBY_LINEUP - 4) heat++;
-    const slot = this.startSlot(DERBY_GRID.map((_, i) => this.derbyGrid(i)));
+    const slot = this.startSlot(
+      DERBY_GRID.map((_, i) => this.derbyGrid(i)),
+      true,
+    );
     const [gx, gz] = this.derbyGrid(slot);
     hs.sled = {
       id: h.id,

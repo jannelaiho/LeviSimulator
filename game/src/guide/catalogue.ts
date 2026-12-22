@@ -7,7 +7,7 @@ import { TOURS, hourOpen, hoursText, type TourId } from "../../../places/levi/co
 import { xcNet } from "../sim/xcTrack";
 import { T as SLED_HILL } from "../sledhill/site";
 import { SKIS_KEY } from "../sim/keyNames";
-import { BUY_PRICE, hasAnyKey, RENT_NIGHTS, RENT_PRICE } from "../cabins/catalogue";
+import { BUY_PRICE, RENT_NIGHTS, RENT_PRICE } from "../cabins/catalogue";
 import { DAY_RUN_ENABLED } from "../flags";
 import { FARE, FLY_FARE } from "../heli/fares";
 import { CLOSES_H, lessonsOpen, OPENS_H } from "../jobs/lesson";
@@ -239,7 +239,7 @@ export const ENTRIES: GuideEntry[] = [
     icon: "🏆",
     name: "Race down a piste",
     pitch: "Challenge whoever is online. If nobody is, the villagers will do it, and they grew up here.",
-    where: "The top of any piste.",
+    where: "The top of any longer piste. Children's slopes are too short.",
     when: "Always",
     price: "Free",
     how: "Skis on, stop at the top · E: call a race, or join one",
@@ -305,7 +305,7 @@ export const ENTRIES: GuideEntry[] = [
     where: "The hole in the ice near Pilkki-Pekka's hut.",
     when: "Set it any time · ready after midnight, Finnish time",
     price: "Free",
-    how: "E at the hole: set the net · come back tomorrow · E again and again: pull it up",
+    how: "Skis off · E at the hole: set the net · come back tomorrow · E again and again: pull it up",
     at: (c) => c.ice,
     done: (c) => c.ach("net") || (c.s.fishnet?.lifted ?? 0) > 0,
     tip: (c, d) => (c.s.fishnet?.set == null ? `There is a net to borrow by Pilkki-Pekka's hut, ${d}. It fishes while you sleep.` : null),
@@ -319,7 +319,7 @@ export const ENTRIES: GuideEntry[] = [
     where: "The helipad by the front slope.",
     when: "Always · sober, if you want to fly it yourself",
     price: `€${FLY_FARE} to fly it yourself · €${FARE.pad} to be flown to the fell top`,
-    how: "E at the pad, then pick who flies · land it gently: dents are billed",
+    how: "Skis off · E at the pad, then pick who flies · land it gently: dents are billed",
     at: (c) => c.helipad(),
     done: (c) => c.ach("heli"),
   },
@@ -439,7 +439,7 @@ export const ENTRIES: GuideEntry[] = [
     where: "Flat open snow, off the roads and pistes.",
     when: "Always",
     price: "Free",
-    how: `Scoop a snowball · E: pack it into the wall · ${FORT_SLOTS} make a whole one`,
+    how: `Skis off · scoop a snowball · E: pack it into the wall · ${FORT_SLOTS} make a whole one`,
   },
   {
     id: "delivery",
@@ -460,13 +460,13 @@ export const ENTRIES: GuideEntry[] = [
     group: "village",
     icon: "🛖",
     name: "A cabin of your own",
-    pitch: "Four log cabins, key under the mat. Hang up antlers, invite friends, park your own snowmobile outside.",
+    pitch: "Four log cabins, key under the mat. Hang up antlers, invite friends, and once it is yours, park your own snowmobile outside.",
     where: "The log cabins a short walk from the hotel.",
     when: "Always",
-    price: `€${RENT_PRICE} for ${RENT_NIGHTS} nights · €${BUY_PRICE} to keep · snowmobile €${SLED_PRICE}`,
+    price: `€${RENT_PRICE} for ${RENT_NIGHTS} nights · €${BUY_PRICE} to keep · then a snowmobile for €${SLED_PRICE}`,
     how: "E at a cabin door: rent or buy",
     at: (c) => nearSquare(c, c.cabins()),
-    done: (c) => hasAnyKey(c.s) || c.ach("cabin"),
+    done: (c) => c.ach("cabin"),
     app: { id: "cabins", label: "Open Cabins" },
   },
   {

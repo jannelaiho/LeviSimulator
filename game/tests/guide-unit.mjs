@@ -15,7 +15,6 @@ await build({
       `export { ENTRIES, GROUPS } from "./src/guide/catalogue.ts";`,
       `export { touchText, namesKey } from "./src/ui/touchTexts.ts";`,
       `export { ACH_BY_ID } from "./src/achievements/catalogue.ts";`,
-      `export { rentCabin } from "./src/cabins/catalogue.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
     ].join("\n"),
     resolveDir: root,
@@ -96,9 +95,7 @@ c.s.fishnet = { set: 20_000, lifted: 0 };
 ok(row("net").tip(c, "1 km north") === null, "one whose net is in the water does not");
 c.s.fishnet = { set: null, lifted: 1 };
 ok(row("net").done(c), "a lifted net counts");
-c.s.stats.money = 500;
-g.rentCabin(c.s, "cabin1");
-ok(row("cabin").done(c), "a rented cabin counts");
+ok(row("cabin").done(ctx({ ach: (id) => id === "cabin" })), "a bought cabin counts");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

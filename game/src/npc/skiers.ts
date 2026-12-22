@@ -33,6 +33,8 @@ export interface SharedSkier extends Body {
   patrol: boolean;
   akja: boolean;
   leader: SharedSkier | null;
+  /** a child of the ski class its owner teaches */
+  pupil?: boolean;
 }
 /** another player's skier as last seen, for adopt() */
 export interface SkierCopy {

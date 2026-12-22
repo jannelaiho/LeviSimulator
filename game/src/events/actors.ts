@@ -241,6 +241,10 @@ export class Actors {
     return !!a && a.leaving === undefined;
   }
 
+  has(key: string): boolean {
+    return this.map.has(key);
+  }
+
   begin(): void {
     for (const a of this.map.values()) a.live = false;
   }

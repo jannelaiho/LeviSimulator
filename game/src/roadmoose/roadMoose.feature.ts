@@ -128,6 +128,7 @@ export class RoadMooseGlue {
     if (waits || m === this.mine) this.credit(ME, m, me, waits ? dt : 0);
     if (m === this.mine) {
       const { company, companyN } = this.o.herd;
+      this.calm.forEach(this.forgetGone);
       for (let i = 0; i < companyN; i++) this.credit(company[i].id, m, company[i], waits ? dt : 0);
     }
     if (waits) return;
@@ -174,12 +175,16 @@ export class RoadMooseGlue {
     let top: number | null = null,
       most = 0;
     for (const [id, secs] of this.calm)
-      if (secs > most && (id === ME || this.isOut(id))) {
+      if (secs > most) {
         most = secs;
         top = id;
       }
     return top;
   }
+
+  private readonly forgetGone = (_secs: number, id: number): void => {
+    if (id !== ME && !this.isOut(id)) this.calm.delete(id);
+  };
 
   private isOut(id: number): boolean {
     const { company, companyN } = this.o.herd;

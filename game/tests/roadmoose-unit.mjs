@@ -5,7 +5,8 @@ import { flatSource } from "./flat-source.mjs";
 import { buildWorld, bundleWorld, ROOT } from "./helpers/world.mjs";
 
 installBrowserStubs();
-const kept = new Map();
+/** what the player whose turn it is has saved: everybody has a browser of their own */
+let kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
 const W = await bundleWorld();
 const out = await build({
@@ -61,8 +62,9 @@ class Room {
     this.h = h;
     this.now = h.start + 5;
   }
-  join(id, x, z, mode = "walk") {
-    const c = { id, x, z, vx: 0, vz: 0, mode, interior: false, pays: [], told: [], bodies: [], obstacles: [] };
+  join(id, x, z, saved = new Map()) {
+    kept = saved;
+    const c = { saved, id, x, z, vx: 0, vz: 0, mode: "walk", interior: false, pays: [], told: [], bodies: [], obstacles: [] };
     c.herd = new M.MooseHerd(world, id);
     c.herd.nextT = Infinity;
     c.herd.sense = () => ({ vx: c.vx, vz: c.vz, vehicle: null, down: false });
@@ -89,6 +91,7 @@ class Room {
       c.z += c.vz * DT;
     }
     for (const c of this.clients) {
+      kept = c.saved;
       c.bodies.length = c.obstacles.length = 0;
       const cam = new M.Vector3(c.x, world.heightAt(c.x, c.z) + 2, c.z);
       const frustum = new M.Frustum();
@@ -130,7 +133,12 @@ class Room {
     if (!q || !M.validRoadMoose(q.op, q.data)) return ok(false, `the relay takes ${JSON.stringify(data)}`);
     this.sent = q.data;
     this.sends++;
-    for (const o of this.clients) if (o !== from) o.glue.heard(q.data[0], q.data[1], Math.hypot(from.x - X, from.z - Z) < 200);
+    this.teller = from.id;
+    for (const o of this.clients) {
+      if (o === from) continue;
+      kept = o.saved;
+      o.glue.heard(q.data[0], q.data[1], Math.hypot(from.x - X, from.z - Z) < 200);
+    }
   }
   run(secs) {
     for (let t = 0; t < secs; t += DT) this.step();
@@ -148,7 +156,6 @@ const own = (c) => c.herd.list.filter((m) => m.active);
 const seen = (c) => [...own(c), ...c.herd.mirrors.filter((m) => m.active)];
 const far = (d, side = 1) => [X + side * at[2] * d, Z + side * at[3] * d];
 const fresh = () => {
-  kept.clear();
   M.doneEncounters.clear();
 };
 const fee = M.mooseFee(happening());
@@ -174,7 +181,7 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
 
   const again = new Room(r.h);
   again.now = r.now;
-  const back = again.join(3, ...far(40));
+  const back = again.join(3, ...far(40), a.saved);
   again.run(2);
   ok(own(back).length === 0 && again.sent?.[1] === 3, "after a reload the moose stays gone and the news goes on, under the new id");
 }
@@ -200,10 +207,9 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
   r.leave(a);
   r.run(40);
   [b.x, b.z] = far(300);
-  const told = r.sends;
+  ok(r.teller === 2, "with the first teller gone, somebody else goes on telling it");
   const c = r.join(3, ...far(300));
-  r.run(22);
-  ok(r.sends > told, "with the first teller gone, somebody else goes on telling it");
+  r.run(10);
   r.leave(b);
   [c.x, c.z] = far(40);
   r.run(6);
@@ -466,6 +472,22 @@ for (const [how, go] of [
   b.interior = true;
   r.run(4);
   ok(r.sent?.[1] === 1 && a.pays[0]?.[0] === fee, "a friend who has left the spot does not take the lead");
+}
+{
+  fresh();
+  const r = new Room();
+  const a = r.join(1, ...far(30));
+  const b = r.join(2, ...far(12, -1));
+  r.run(5);
+  b.mode = "drive";
+  r.run(0.5);
+  [b.x, b.z] = far(35, -1);
+  b.mode = "walk";
+  [a.x, a.z] = far(12);
+  r.run(1);
+  [a.x, a.z] = far(8);
+  r.run(2);
+  ok(a.pays[0]?.[0] === fee && !b.pays.length, "somebody who gets into a car and out again starts over");
 }
 {
   fresh();

@@ -2,6 +2,7 @@ import { type IUniform, Matrix4 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { drawAnimal } from "./animals";
 import { BRUSH_FS, SHOW_FS, UNLINED } from "./brush";
+import { paintedRoads, paintedRoofs, paintedWalls, roofSnow } from "./buildings";
 import { dabTexture } from "./dabs";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
 import { PAINTED_LOW_TONE, paintedTone, patchPaintedTone } from "./low";
@@ -85,6 +86,10 @@ export default {
         sh.fragmentShader = tagged(sh.fragmentShader, TAG_TREE);
       });
     },
+    walls: paintedWalls(false),
+    logs: paintedWalls(true),
+    roofs: paintedRoofs,
+    roads: paintedRoads,
     people: drawn,
     body(m) {
       repaint(m, (sh) => {
@@ -121,6 +126,7 @@ export default {
     parkedPart,
     sunLift: () => 0,
     map: paintedMap,
+    roofSnow,
   },
   models: { tree: forestTree, villageSpruce },
   paintSky: winterAir,

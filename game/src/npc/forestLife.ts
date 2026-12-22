@@ -1953,7 +1953,8 @@ export class ForestLife {
       if (a.kind !== "dog") {
         b.r = HIT[a.kind][0] * a.scale * (dead ? 1.6 : 1);
         b.h = dead ? 0.3 : HIT[a.kind][1] * a.scale;
-        b.role = dead && !a.theirs ? "game" : null;
+        b.role = dead ? "game" : null;
+        b.noTalk = a.theirs;
       }
       c.bodies.push(b);
     }

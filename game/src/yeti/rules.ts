@@ -27,6 +27,7 @@ const CALM_SPEED = 1.6;
 const CALM_S = 4;
 const WAVE_S = 4.5;
 const TURN = 3.2;
+const SHUT_IN = 12;
 
 export const yawTo = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 
@@ -50,10 +51,10 @@ function awayFrom(b: YetiBrain, px: number, pz: number, pick: () => number): voi
   b.tz = b.z + Math.sin(a) * 200;
 }
 
-/** a new goal when something is in its way: anywhere, or while it goes away never back towards the player */
-export function wayRound(b: YetiBrain, px: number, pz: number, pick: () => number): void {
+/** a new goal when something is in its way: anywhere, or while it goes away not back towards the player unless `blocked` shows it is shut in */
+export function wayRound(b: YetiBrain, px: number, pz: number, pick: () => number, blocked = 0): void {
   const going = b.state === "bolt" || b.state === "leave";
-  const a = going ? Math.atan2(b.z - pz, b.x - px) + (pick() - 0.5) * 3 : pick() * Math.PI * 2;
+  const a = going ? Math.atan2(b.z - pz, b.x - px) + (pick() - 0.5) * Math.min(Math.PI * 2, 3 + Math.max(0, blocked - SHUT_IN) * 0.5) : pick() * Math.PI * 2;
   b.tx = b.x + Math.cos(a) * 60;
   b.tz = b.z + Math.sin(a) * 60;
 }

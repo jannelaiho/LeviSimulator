@@ -80,7 +80,6 @@ b.tz = -30;
 run(b, 0, -29, 1, 5);
 ok(Math.hypot(b.tx - b.x, b.tz - b.z) > 10 || Math.hypot(b.tx, b.tz + 30) > 100, "a leaving yeti picks a new goal when its old one is reached");
 
-// loot: the first photo always drops the parka, later pieces are rare, in order, and never repeat
 let closer = 0;
 for (const state of ["leave", "bolt"])
   for (let i = 0; i <= 20; i++) {
@@ -89,7 +88,11 @@ for (const state of ["leave", "bolt"])
     if (Math.hypot(y.tx, y.tz) <= 10) closer++;
   }
 ok(closer === 0, "a Yeti going away never turns back towards the player at a tree");
+const shut = { ...mk(10, 0), state: "leave" };
+R.wayRound(shut, 0, 0, () => 0, 30);
+ok(Math.hypot(shut.tx, shut.tz) < 60, "a Yeti shut in on every other side may pass the player");
 
+// loot: the first photo always drops the parka, later pieces are rare, in order, and never repeat
 const L = R.YETI_LOOT.map((l) => l.id);
 ok(R.yetiDrop([], 0.99)?.id === L[0], "first photo always drops the parka");
 ok(R.yetiDrop([L[0]], 0.99) === null, "later photo drops nothing on a bad roll");

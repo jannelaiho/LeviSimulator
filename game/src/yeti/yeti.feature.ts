@@ -278,6 +278,8 @@ export class YetiGlue implements ShareHost {
     audio.playOutdoors("step", this.rx, y, this.rz, { variant: 1, pitch: 0.6, speed: this.brain.v });
   }
 
+  private blocked = 0;
+  private far = 0;
   private move(px: number, pz: number, dt: number): void {
     const b = this.brain;
     const ox = b.x,
@@ -292,8 +294,13 @@ export class YetiGlue implements ShareHost {
       b.x = ox;
       b.z = oz;
       b.yaw += (Math.random() < 0.5 ? -1 : 1) * 0.9;
+      const d = Math.hypot(b.x - px, b.z - pz);
+      if (Math.abs(d - this.far) > 2) {
+        this.far = d;
+        this.blocked = 0;
+      }
       // pick a fresh way round, so it never keeps pushing at the same obstacle
-      wayRound(b, px, pz, this.pick);
+      wayRound(b, px, pz, this.pick, ++this.blocked);
     }
   }
 

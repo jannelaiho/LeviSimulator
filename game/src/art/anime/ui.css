@@ -74,6 +74,16 @@
   .pf-card.add {
     box-shadow: none;
   }
+  .tc .b.tc-e.danger {
+    box-shadow:
+      var(--line),
+      inset 0 0 0 3px var(--coat);
+  }
+  .wc-list button[aria-current="true"] {
+    box-shadow:
+      var(--line),
+      inset 4px 0 0 var(--sign);
+  }
   .hud-tr:not(.idle) {
     box-shadow:
       var(--line),
@@ -144,7 +154,9 @@
     background: linear-gradient(166deg, #c94236 0 calc(100% - 15px), var(--coat-dark) 0);
   }
 
-  .help-rule span {
+  .help-rule span,
+  .pf-card.add small,
+  .pf-add .pf-link {
     color: var(--snow-shade);
   }
   .snd-panel .recap-open,
@@ -159,7 +171,11 @@
     background: rgba(7, 26, 28, 0.6);
   }
   .overlay.title {
-    background: linear-gradient(97deg, rgba(7, 26, 28, 0.94) 0 calc(max(56px, 6vw) + min(460px, 44vw) + 4vw), transparent 0);
+    --menu-w: min(460px, 44vw);
+    background: linear-gradient(97deg, rgba(7, 26, 28, 0.94) 0 calc(var(--menu-w) + 5vw + 12vh), transparent 0);
+  }
+  &.phone .overlay.title {
+    --menu-w: min(440px, 58vw);
   }
   .title .fine {
     background: var(--ink);
@@ -180,7 +196,7 @@
   }
 
   .rwheel .ring {
-    background: rgba(7, 26, 28, 0.86) !important;
+    background-color: rgba(7, 26, 28, 0.86) !important;
   }
   .rwheel .hub {
     background: rgba(7, 26, 28, 0.5);
@@ -194,6 +210,12 @@
   .tc .b.x3.gas,
   .shotski-mg .marker,
   .vc-chip.live i {
+    box-shadow: none;
+  }
+  .tc.arc :is(.tc-ph, .tc-items, .tc-menu):not(.dn) {
+    border-color: var(--ink);
+    background: var(--teal);
+    background-clip: padding-box;
     box-shadow: none;
   }
   .tc-stick {
@@ -232,7 +254,7 @@
   .ph-head,
   .ph-card,
   .ph-in input,
-  .ph-log div,
+  .ph-log div:not(.sys),
   .ph-btn.alt,
   .fg-post,
   .dl,
@@ -249,7 +271,7 @@
   .ph-row,
   .ph-in input,
   .ph-btn,
-  .ph-log div,
+  .ph-log div:not(.sys),
   .fg-post,
   .dl,
   .qa-c,
@@ -287,11 +309,20 @@
   .ac-btn:not(.lite) {
     background: var(--teal);
   }
-  .ph-btn:not(.alt):hover,
-  .qa-btn:not(.alt, .sure):hover,
-  .cb-btn:not(.alt, .sure):hover,
-  .ac-btn:not(.lite):hover {
+  .ph-btn:not(.alt):is(:hover, :focus-visible),
+  .qa-btn:not(.alt, .sure):is(:hover, :focus-visible),
+  .cb-btn:not(.alt, .sure):is(:hover, :focus-visible),
+  .ac-btn:not(.lite):is(:hover, :focus-visible) {
     background: var(--teal-light);
+  }
+  .ph-scr :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 1px;
+  }
+  .ac-a:not(.lock) .m,
+  .dl-c:not(.done) .m,
+  .sc-row.p1:not(.me) .r {
+    color: #6b4a00;
   }
   .ph-foot,
   .ph-sec,

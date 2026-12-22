@@ -44,6 +44,10 @@ const YIELD_S = 4;
 const TIE_S = 2;
 /** a step this far ahead is made up */
 const MAX_JUMP = 100;
+/** for somebody who has heard nothing yet; far below the highest step, so there is always a next one */
+const MAX_FIRST_STEP = 5000;
+/** after this many clashes over one step the ids alone decide, since ages near TIE_S can look different to each side */
+const MAX_CLASHES = 3;
 const AGE_SLACK_S = 1.5;
 const NOTICE_M = 60;
 const ASKS_PER_STEP = 1001;
@@ -119,6 +123,7 @@ export class RescueJob {
   private readonly unsentMark = { step: -1, ask: -1 };
   private sayIn = Infinity;
   private silent = 0;
+  private clashes = 0;
   private askKey = -1;
   private calmedKey = -1;
   private asked = 0;
@@ -264,12 +269,12 @@ export class RescueJob {
 
   /** somebody has answered the skier since they last asked, so they lie still */
   get calm(): boolean {
-    return this.by !== NOBODY && this.askKey >= 0 && this.calmedKey >= this.askKey;
+    return this.by !== NOBODY && this.askKey >= this.key(0) && this.calmedKey >= this.askKey;
   }
 
   canCare(px: number, pz: number): boolean {
     const c = this.cas;
-    if (!c || this.by === ME || this.by === NOBODY || this.askKey < 0 || this.calmedKey >= this.askKey) return false;
+    if (!c || this.by === ME || this.by === NOBODY || this.askKey < this.key(0) || this.calmedKey >= this.askKey) return false;
     return Math.hypot(px - c.x, pz - c.z) < CARE_M;
   }
 
@@ -321,6 +326,7 @@ export class RescueJob {
     this.step = step;
     this.age = age;
     this.silent = 0;
+    this.clashes = 0;
     this.lost = NOBODY;
     this.sayIn = by === ME ? 0 : Infinity;
     this.patrol = null;
@@ -381,23 +387,27 @@ export class RescueJob {
     if (!c) return true;
     const data = [this.day, this.step, Math.round(this.age * 10), Math.round(c.x * 10), Math.round(c.z * 10)];
     if (c.phase === "down") return this.friends.send("leave", [...data, this.sure ? 1 : 0]);
-    if (c.phase === "patrol") return this.friends.send("open", data);
+    if (c.phase === "patrol") return this.friends.send("open", [...data, this.by === ME ? self : this.by]);
     return this.by !== ME || this.friends.send("prog", data);
   }
 
   hear(from: number, op: string, data: readonly unknown[]): void {
     if (from === this.friends.self() || !validRescue(op, data)) return;
     this.checkRoom();
-    const [day, step, third, x, z, sure] = data as number[];
+    const [day, step, third, x, z, last] = data as number[];
     if (!this.id || day !== this.day) return;
-    if (step > this.step + MAX_JUMP || this.witness.neverNear(from, this.clock)) return;
+    if (step > (this.step ? this.step + MAX_JUMP : MAX_FIRST_STEP) || this.witness.neverNear(from, this.clock)) return;
     if (op === "mark") return this.heardCare(from, step, third);
     if (op === "done") return this.heardDone(step, third);
     if (this.over) {
       if (step <= this.step && this.sayIn < Infinity) this.sayIn = Math.min(this.sayIn, this.soon());
       return;
     }
-    this.heardStep(from, op as "open" | "prog" | "leave", step, third / 10, x / 10, z / 10, sure === 1);
+    if (op === "open" && last !== from) {
+      this.heardForCaller(from, last, step, third / 10, x / 10, z / 10);
+      return;
+    }
+    this.heardStep(from, op as "open" | "prog" | "leave", step, third / 10, x / 10, z / 10, last === 1);
   }
 
   private heardCare(from: number, step: number, ask: number): void {
@@ -465,13 +475,9 @@ export class RescueJob {
         if (Math.hypot(this.mover.vx, this.mover.vz) < STILL_SPEED) this.move(c, x, z);
         return;
       }
-      if (op === "open" && c.phase === "patrol" && this.by !== ME && this.silent > YIELD_S) {
-        this.sayIn = this.later();
-        return;
-      }
       const rival = this.by === ME ? this.friends.self() : this.by;
       const held = this.age - age;
-      const keeps = Math.abs(held) > TIE_S ? held > 0 : rival < from;
+      const keeps = Math.abs(held) > TIE_S && this.clashes++ < MAX_CLASHES ? held > 0 : rival < from;
       if (keeps && !(this.by !== ME && this.silent > YIELD_S)) {
         this.correct();
         return;
@@ -482,6 +488,15 @@ export class RescueJob {
     this.take(c, op === "open" ? "patrol" : "loaded", from, step, age);
     if (op === "prog") this.o.sound?.("loaded", c.x, c.z);
     this.notice(from, op, lost);
+  }
+
+  /** A player tells of a patrol somebody else called: news for a newcomer, never a claim against the caller. */
+  private heardForCaller(from: number, caller: number, step: number, age: number, x: number, z: number): void {
+    if (step === this.step && this.by !== NOBODY) {
+      if (this.by !== ME && this.sayIn < Infinity) this.sayIn = this.later();
+      return;
+    }
+    this.heardStep(caller === this.friends.self() ? from : caller, "open", step, age, x, z, true);
   }
 
   /** Both know the skier was let go: the driver's word on where goes before a guess, then the lower id's. */

@@ -263,7 +263,7 @@ const apart = (a, b) => Math.hypot(a.job.cas.x - b.job.cas.x, a.job.cas.z - b.jo
   const w = new World();
   const [a, b] = [w.join(1), w.join(2, SKIER.x + 900)];
   w.run(4);
-  w.queue.push({ from: 2, op: "done", data: [DAY, 1, 2] }, { from: 2, op: "open", data: [DAY, 5, 10, 10000, 10000] });
+  w.queue.push({ from: 2, op: "done", data: [DAY, 1, 2] }, { from: 2, op: "open", data: [DAY, 5, 10, 10000, 10000, 2] });
   w.run(1);
   ok(a.job.cas?.phase === "down" && b.job.cas, "news from a player who was never near the skier is ignored");
   w.join(3);
@@ -443,6 +443,60 @@ for (const helper of [false, true]) {
   w.run(0.3);
   ok(b.job.cas?.phase === "down" && b.job.canTake(SKIER.x, SKIER.z), "somebody who changes rooms finds that room's own skier");
   ok(!b.job.canTake(SKIER.x + M.REACH_M + 1, SKIER.z), "who can be taken only from close by");
+}
+
+for (const asleep of [false, true])
+  for (const [caller, other] of [
+    [1, 2],
+    [2, 1],
+  ]) {
+    let unpaid = 0;
+    for (let i = 0; i < 20; i++) {
+      const w = new World();
+      const [a, b] = [w.join(caller), w.join(other)];
+      w.run(1);
+      a.job.call();
+      w.run(2);
+      if (asleep) a.asleep = true;
+      else a.online = false;
+      w.run(12 + i / 4);
+      a.asleep = false;
+      a.online = true;
+      w.run(60);
+      if (a.paid.length !== 1 || b.job.cas) unpaid++;
+    }
+    ok(!unpaid, `the patrol's caller (id ${caller}) is ${asleep ? "asleep" : "offline"} for a while and is still paid`);
+  }
+
+{
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  load(a);
+  w.run(5);
+  a.sledding = false;
+  w.run(0.5);
+  load(a);
+  w.run(1);
+  ok(!b.job.canCare(b.x, b.z), "a prompt left from before the skier was let go does not carry over");
+  w.run(3);
+  ok(b.job.canCare(b.x, b.z), "the skier asks again after a while");
+}
+
+for (const gap of [1.8, 2, 2.2]) {
+  const w = new World();
+  const [a, b] = [w.join(2), w.join(1)];
+  w.run(1);
+  a.online = false;
+  load(a);
+  w.run(gap);
+  load(b);
+  w.run(0.5);
+  a.online = true;
+  const before = w.sent.length;
+  w.run(20);
+  ok(w.sent.length - before < 25, `without a flood of messages (${w.sent.length - before})`);
+  ok([a, b].filter((p) => p.lines.includes(M.TAKEN_LINE(`P${p === a ? 1 : 2}`))).length === 1, `and of two drivers who loaded ${gap} s apart one gives way`);
 }
 
 {

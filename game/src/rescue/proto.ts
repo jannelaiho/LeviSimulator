@@ -3,7 +3,8 @@ import type { WireState } from "../net/protocol";
 /**
  * A shared injured skier rides on the quest relay with quest id "rescue". `day` is the world day of the happening; `step` goes up
  * by one each time somebody takes the skier or lets them go, so the later step is always the true one:
- *   open  [day, step, ageDs, xDm, zDm]   the ski patrol was called this long ago for the skier lying at x, z
+ *   open  [day, step, ageDs, xDm, zDm, caller]  that player called the ski patrol this long ago for the skier lying at x, z;
+ *                                             once the caller has fallen silent the others say it for them
  *   prog  [day, step, ageDs, xDm, zDm]   I have had the skier on my sled this long
  *   leave [day, step, ageDs, xDm, zDm, sure]  the skier was let go this long ago and lies at x, z; sure = 1 when their driver
  *                                             said so, 0 when the driver fell silent and the place is where they were last seen
@@ -29,7 +30,7 @@ export function validRescue(op: string, d: readonly unknown[], s?: WireState | n
   if (op === "mark") return d.length === 3 && n(2, 0, MAX_ASK);
   if (op === "done") return d.length === 3 && n(2, 0, MAX_ID - 1);
   if (op !== "open" && op !== "prog" && op !== "leave") return false;
-  if (d.length !== (op === "leave" ? 6 : 5) || (op === "leave" && !n(5, 0, 1))) return false;
+  if (d.length !== (op === "prog" ? 5 : 6) || (op === "leave" && !n(5, 0, 1)) || (op === "open" && !n(5, 1, MAX_ID - 1))) return false;
   if (!n(1, 1, MAX_STEP) || !n(2, 0, MAX_AGE_DS) || !n(3, -MAX_POS_DM, MAX_POS_DM) || !n(4, -MAX_POS_DM, MAX_POS_DM)) return false;
   if (op !== "prog" || s === undefined) return true;
   return !!s && !s[11] && Math.hypot((d[3] as number) * 10 - s[0], (d[4] as number) * 10 - s[2]) <= SLED_RANGE_CM;

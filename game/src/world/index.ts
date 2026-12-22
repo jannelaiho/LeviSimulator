@@ -339,7 +339,7 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
     p.roadside.setNight(night);
     p.wallDrifts.setNight(night);
     if (place.snow) p.snowfall.setNight(night);
-    p.plumes.setLight(p.sky, night);
+    p.plumes.setLight(p.sky, night, lit);
     p.lifts.setNight(night);
     p.xcTracks.setNight(night);
     setForestNight(p.forest, night);

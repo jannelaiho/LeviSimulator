@@ -71,14 +71,16 @@ ok(a.su.uDriftAloft.value.length() + 5 < 30 && 16 + 3 + a.pu.uDrift.value.length
 const sky = { hemi: new THREE.HemisphereLight(), dir: new THREE.DirectionalLight() };
 sky.dir.position.set(300, 400, 0);
 weather.tempC = -3;
-a.p.setLight(sky, 0);
+a.p.setLight(sky, 0, 0);
 const mild = a.su.uAmount.value;
 ok(Math.abs(a.su.uSunDir.value.length() - 1) < 1e-6 && a.su.uLamp.value.r === 0, "daylight comes from the sun and the lamps are off");
 weather.tempC = -30;
-a.p.setLight(sky, 0);
+a.p.setLight(sky, 0, 0);
 ok(a.su.uAmount.value > mild * 1.5, "hard frost thickens the smoke");
-a.p.setLight(sky, 1);
+a.p.setLight(sky, 1, 1);
 ok(a.su.uLamp.value.r > 0, "lamps warm the smoke at night");
+a.p.setLight(sky, 1, 0);
+ok(a.su.uLamp.value.r === 0, "a power cut takes the lamp glow off the smoke");
 
 ok(a.smoke.geometry.attributes.position.count === 18 && a.spray.geometry.attributes.position.count === 46, "nine points a chimney and 46 a cannon");
 

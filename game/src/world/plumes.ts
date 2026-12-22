@@ -1,4 +1,3 @@
-// Chimney smoke and snow-cannon spray: GPU points bent by the smoothed wind.
 import * as THREE from "three";
 import { rng } from "./util";
 import { FOG_A, FOG_B } from "../render/atmosphere";
@@ -34,6 +33,7 @@ const SMOKE_V = `
   p.xz += drift * pow(life, 1.25) + across * meander;
   p.y += uRise * (1.0 - pow(1.0 - life, 1.5)) + sin(seed * 20.0 + uTime * 0.5) * 0.3 * life;
   float size = (1.3 + pow(life, 0.75) * (4.0 + reach * 0.1)) * projectionMatrix[1][1];
+  float maxPx = max(120.0, uScale * 0.45);
   vA = smoothstep(0.0, 0.03, life) * pow(1.0 - life, 1.2) * (1.0 + 0.8 * (1.0 - life)) * uAmount;
   vLife = life;
   vSeed = seed * 37.0 + position.x;
@@ -74,6 +74,7 @@ const SPRAY_V = `
   vec3 p = position + d * life * 16.0 + side * spread * life * 6.0 + vec3(0.0, life * 4.5 - life * life * 6.5, 0.0);
   p.xz += uDrift * life * life;
   float size = 0.5 + life * 3.5;
+  float maxPx = 120.0;
   vA = smoothstep(0.0, 0.08, life) * (1.0 - life) * 0.75;`;
 
 const SPRAY_F = `
@@ -179,7 +180,7 @@ export class Plumes {
           ${bodyV}
           vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mvPosition;
-          gl_PointSize = clamp(uScale * size / max(-mvPosition.z, 0.5), 0.0, 120.0);
+          gl_PointSize = clamp(uScale * size / max(-mvPosition.z, 0.5), 0.0, maxPx);
           #include <fog_vertex>
         }`,
       fragmentShader: `
@@ -210,14 +211,14 @@ export class Plumes {
     return p;
   }
 
-  setLight(sky: PlumeLight, night: number): void {
+  setLight(sky: PlumeLight, night: number, lamps: number): void {
     this.ambient.value
       .copy(sky.hemi.color)
       .lerp(sky.hemi.groundColor, 0.4)
       .multiplyScalar((sky.hemi.intensity * 0.95) / Math.PI);
     this.sun.value.copy(sky.dir.color).multiplyScalar((sky.dir.intensity * 0.95) / Math.PI);
     this.sunDir.value.copy(sky.dir.position).normalize();
-    this.lamp.value.copy(LAMP).multiplyScalar(0.35 * night);
+    this.lamp.value.copy(LAMP).multiplyScalar(0.35 * lamps);
     this.amount.value = (0.75 + 0.15 * night) * frostSmoke(weather.tempC ?? -5);
     this.bright.value = 0.75 + 0.25 * (1 - night);
   }

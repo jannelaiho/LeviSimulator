@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Body } from "../npc/common";
 import type { NpcSystem } from "../npc";
 import type { Ped } from "../npc/pedestrians";
-import { AKJA_BACK, FALL_UP, victimLook, victimPose, type SharedSkier } from "../npc/skiers";
+import { AKJA_BACK, FALL_UP, isInstructorLook, victimLook, victimPose, type SharedSkier } from "../npc/skiers";
 import { ANIMAL_KINDS, animalPosture, type SharedAnimal } from "../npc/forestLife";
 import { THROW_BIT, weaponToBits } from "../combat/weapons";
 import { BEAR_STATES, type Bear } from "../npc/bear";
@@ -24,7 +24,7 @@ import {
   NPC_ENTRIES_MAX,
   NPC_HEAD_LEN,
   NPC_KIND,
-  NPC_SKI_RANGE_CM,
+  NPC_FAR_RANGE_CM,
   SKI_AKJA,
   SKI_PATROL,
   wireToYaw,
@@ -53,14 +53,21 @@ const CROWD_SEE = 90;
 /** metres: skiers go fast and spawn far off, so their area is wider; the same kind of keeper and taker as the crowd */
 const SKI_R = 120;
 const SKI_SEE = 160;
-/** metres from me at which I stop sending a skier that left my area: the room's limit, less what its last pose of me may lag */
-const SKI_KEEP_R = NPC_SKI_RANGE_CM / 100 - 10;
+/** metres from me at which I stop sending a skier that left my area, a hunter or a forest walker: the room's limit, less what its last pose of me may lag */
+const KEEP_R = NPC_FAR_RANGE_CM / 100 - 10;
 /** metres: a player this near me is a taker; stays under the room's relay range (NPC_RELAY_CM), past which nothing arrives */
 const TAKER_R = 450;
 /** seconds a skier copy may go without a pose: skiers move too fast to leave standing */
 const SKI_STALE_S = 4;
 /** seconds a skier copy coasts on along its last heading and speed (slowing) when its poses stop, before it holds still */
 const SKI_COAST_S = 3;
+/** metres: a ski class is taken over together with its instructor; a pose, or another player's copy, this near a skier I took over is that same skier */
+const CLASS_R = 45;
+/** seconds an unseen skier copy waits, so the ones of a class that are in view can be taken over with it */
+const CLASS_WAIT_S = 2.2;
+const SAME_R = 30;
+/** milliseconds without any message from a skier's owner after which its area is no longer theirs */
+const OWNER_QUIET_MS = 1200;
 /** seconds a sender counts as able to send skiers after one of its messages carried one */
 const SKI_SENDER_S = 120;
 /** metres: my forest animals are sent within ANIMAL_R of me, to a player within ANIMAL_SEE beyond that; the animals of a lower-id sharer within ANIMAL_R are theirs */
@@ -73,7 +80,6 @@ const ANIMAL_SENDER_S = 20;
 const ANIMAL_MARK = 15;
 /** metres: my hunting parties are sent to every player within HUNT_SEE of them */
 const HUNT_SEE = 220;
-const HUNT_NEAR = 150;
 /** a hunting party's dog is an animal entry that does not make its sender an animal keeper */
 const DOG_CODE = ANIMAL_KINDS.indexOf("dog");
 /** seconds between poses of one walker (they walk steadily, so half the rate of a fight lets twice as many through) */
@@ -170,6 +176,9 @@ interface Copy {
   lastMs: number;
   coastT: number;
   victim: Look | null;
+  flags: number;
+  /** no run was found near it, so it is not tried again every frame */
+  tried: boolean;
 }
 
 interface VanCopy {
@@ -230,6 +239,9 @@ export class NpcShare {
   private taken = new Map<number, number>();
   /** take entries for the next message */
   private takes: number[][] = [];
+  private toAdopt: Copy[] = [];
+  /** skiers of other players that I ski on, by the copy key they had: their owner's late poses are of the same skier */
+  private skiAdopted = new Map<number, { b: Body; look: Look }>();
   /** walkers I hand over shortly, and when */
   private handing = new Map<Body, number>();
   /** copy keys of walkers that changed hands lately, and when: walking up to them does not take them */
@@ -330,7 +342,7 @@ export class NpcShare {
       if (now - t > HEARD_MS) continue;
       const s = this.d.net.remotes.map.get(id)?.cur;
       if (!s || s.interior) continue;
-      if (Math.hypot(s.x - me.x, s.z - me.z) < HUNT_SEE + HUNT_NEAR) this.audience.push(s.x, s.z);
+      if (Math.hypot(s.x - me.x, s.z - me.z) < TAKER_R) this.audience.push(s.x, s.z);
       if (id > self) {
         if (Math.hypot(s.x - me.x, s.z - me.z) < TAKER_R) this.takers.push(s.x, s.z);
         continue;
@@ -353,6 +365,7 @@ export class NpcShare {
     this.animalKeepers.length = 0;
     this.owned.clear();
     this.taken.clear();
+    this.skiAdopted.clear();
     this.takes.length = 0;
     this.says.length = 0;
     this.handing.clear();
@@ -387,6 +400,7 @@ export class NpcShare {
       this.keepT = 0;
       this.findKeepers();
       for (const [k, t] of this.cool) if (this.time - t > MEET_COOL_S) this.cool.delete(k);
+      for (const [k, a] of this.skiAdopted) if (!isActive(a.b, a.look)) this.skiAdopted.delete(k);
       for (const [k, t] of this.taken) if (this.time - t > TAKEN_S) this.taken.delete(k);
     }
     this.sendT += dt;
@@ -497,7 +511,7 @@ export class NpcShare {
         if (this.skiersOn) this.pickSkiers(px, pz);
       }
       if (this.animalsOn && this.takers.length && keeps(s.player.mode)) this.pickAnimals(px, pz);
-      if (this.huntersOn && this.audience.length) this.pickHunters();
+      if (this.huntersOn && this.audience.length) this.pickHunters(px, pz);
       // ones that stopped qualifying a moment ago go on a while, after everything that qualifies now
       for (const [b, o] of this.owned) {
         // a pooled villager that left was handed to someone else: never send it under the old slot
@@ -592,7 +606,7 @@ export class NpcShare {
       if (resting && !o) return;
       const at = sk.leader ?? sk;
       const outside = Math.hypot(at.x - px, at.z - pz) > SKI_R || this.skiCeded(at.x, at.z);
-      if (outside && Math.hypot(sk.x - px, sk.z - pz) > SKI_KEEP_R) return;
+      if (outside && Math.hypot(sk.x - px, sk.z - pz) > KEEP_R) return;
       // the look tells a skier still on its way from a pooled one that has respawned elsewhere as someone new
       if (outside && !(o && o.look === sk.look && o.t < SKI_STALE_S)) return;
       // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
@@ -625,8 +639,9 @@ export class NpcShare {
   }
 
   /** the people and the dog of my hunting parties, to every sharer within HUNT_SEE of one of them, each at most every CROWD_S */
-  private pickHunters(): void {
+  private pickHunters(px: number, pz: number): void {
     const t = this.audience;
+    const reach = (b: Body): boolean => Math.hypot(b.x - px, b.z - pz) < KEEP_R;
     const dist = (x: number, z: number): number => {
       let d = Infinity;
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - x, t[i + 1] - z));
@@ -643,16 +658,16 @@ export class NpcShare {
     this.d.npcs.forest.shareableHunters(
       (b, look) => {
         const d = dist(b.x, b.z);
-        if (d < HUNT_SEE && fresh(b)) this.pick(b, look, NPC_KIND.hunter, 2800 + d);
+        if (d < HUNT_SEE && reach(b) && fresh(b)) this.pick(b, look, NPC_KIND.hunter, 2800 + d);
       },
       (a, b) => {
         const d = dist(a.x, a.z);
-        if (this.animalsOn && d < HUNT_SEE && fresh(b)) this.pick(b, null, NPC_KIND.animal, 2800 + d, false, 0, a);
+        if (this.animalsOn && d < HUNT_SEE && reach(b) && fresh(b)) this.pick(b, null, NPC_KIND.animal, 2800 + d, false, 0, a);
       },
     );
     this.d.npcs.forest.shareableScenes((b, look) => {
       const d = dist(b.x, b.z);
-      if (d < HUNT_SEE && fresh(b)) this.pick(b, look, NPC_KIND.hunter, 2900 + d);
+      if (d < HUNT_SEE && reach(b) && fresh(b)) this.pick(b, look, NPC_KIND.hunter, 2900 + d);
     });
   }
 
@@ -790,12 +805,19 @@ export class NpcShare {
         if (this.time - tk < TAKEN_S) continue;
         this.taken.delete(key);
       }
+      if (kind === NPC_KIND.skier) {
+        this.skiSenders.set(id, performance.now());
+        if (this.stillAdopted(key, e[2] / 100, e[4] / 100)) continue;
+      }
       let c = this.copies.get(key);
       const look = lookFromWire(e, NPC_HEAD_LEN);
       if (!c) {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
+        const twin = kind === NPC_KIND.skier ? this.twinOf(id, look, e[2] / 100, e[4] / 100) : "none";
+        if (twin === "mine") continue;
         // a walker appears only where nobody is looking (a fight, an officer: they come with their reason)
         if (
+          twin === "none" &&
           (kind === NPC_KIND.walker || kind === NPC_KIND.skier || (kind === NPC_KIND.hunter && !this.freshParty(id, e[2] / 100, e[4] / 100))) &&
           !unseen(this.sight, e[2] / 100, e[3] / 100, e[4] / 100) &&
           Math.hypot(e[2] / 100 - this.sight.cam.x, e[4] / 100 - this.sight.cam.z) < POP_R
@@ -804,13 +826,27 @@ export class NpcShare {
         const r = new RemotePlayer(MIRROR_ID0 + key, "", PLACEHOLDER);
         r.noTag = true;
         this.root.add(r.group);
-        c = { r, age: 0, kind, owner: id, slot: e[0] & 255, proxy: null, locked: false, swaps: false, last: null, lastMs: 0, coastT: 0, victim: null };
+        c = {
+          r,
+          age: 0,
+          kind,
+          owner: id,
+          slot: e[0] & 255,
+          proxy: null,
+          locked: false,
+          swaps: false,
+          last: null,
+          lastMs: 0,
+          coastT: 0,
+          victim: null,
+          flags: 0,
+          tried: false,
+        };
         this.copies.set(key, c);
       }
       if (look) c.r.look = look;
       c.last = null;
       if (kind === NPC_KIND.skier) {
-        this.skiSenders.set(id, performance.now());
         c.lastMs = ms;
         c.coastT = 0;
         c.last = (e[7] & F.down) !== 0 ? null : [e[2] / 100, e[3] / 100, e[4] / 100, wireToYaw(e[5]), e[6] / 100];
@@ -820,6 +856,8 @@ export class NpcShare {
         else if (look || !c.victim) c.victim = victimLook(c.r.look);
       }
       c.age = 0;
+      c.flags = e[7];
+      c.tried = false;
       c.kind = kind;
       c.locked = kind === NPC_KIND.hunter && (e[7] & HUNT_JOINED) !== 0;
       c.swaps = kind === NPC_KIND.hunter && (e[7] & RIFLE_BITS) !== 0;
@@ -1052,9 +1090,10 @@ export class NpcShare {
           if (this.takeParty(c)) continue;
         }
       }
+      if (c.kind === NPC_KIND.skier && c.age > STALE_S && s && !c.tried && !hidden && !unseen(this.sight, s.x, s.y, s.z)) this.toAdopt.push(c);
       if (
         c.age > (c.kind === NPC_KIND.skier ? SKI_STALE_S : VIEW_S) ||
-        (c.age > STALE_S && (!s || unseen(this.sight, s.x, s.y, s.z))) ||
+        (c.age > (c.kind === NPC_KIND.skier ? CLASS_WAIT_S : STALE_S) && (!s || unseen(this.sight, s.x, s.y, s.z))) ||
         (c.kind === NPC_KIND.officer && c.age > 0.5 && s && this.byVan(s.x, s.z))
       ) {
         this.dropCopy(key, c);
@@ -1070,6 +1109,9 @@ export class NpcShare {
       c.r.update(c.r.renderTime(now, dt), dt, this.time, this.d.world, this.sight.cam, batch, hidden, this.sight.frustum);
       if (c.victim && c.r.visible && !hidden && victims < VICTIM_CAP && this.drawVictim(batch, c.r, c.victim)) victims++;
     }
+    // after all are drawn: mine are drawn from the next frame on
+    for (const c of this.toAdopt) this.adoptSkiers(c);
+    this.toAdopt.length = 0;
     batch.end();
     this.mooseN = 0;
     this.d.npcs.moose.eachMirror(this.ageMoose);
@@ -1077,6 +1119,86 @@ export class NpcShare {
     this.d.npcs.forest.eachMirror(this.ageAnimal);
     this.stats.copies = this.copies.size;
     this.stats.moose = this.mooseN;
+  }
+
+  /** the owner still runs the skiers at (x, z), so one it stopped sending there has left the piste */
+  private ownerKeeps(owner: number, x: number, z: number): boolean {
+    const o = this.d.net.remotes.map.get(owner)?.cur;
+    if (!o || o.interior || !keeps(o.mode) || performance.now() - (this.heard.get(owner) ?? -Infinity) > OWNER_QUIET_MS) return false;
+    return Math.hypot(o.x - x, o.z - z) < SKI_R;
+  }
+
+  /** the poses of a skier copy stopped in my view (its owner boarded a lift, went inside or is too far off): it skis on as mine, a ski class as a whole */
+  private adoptSkiers(c: Copy): void {
+    const s = c.r.cur;
+    if (!s || !this.skiersOn || this.copies.get(c.owner * 256 + c.slot) !== c || this.ownerKeeps(c.owner, s.x, s.z)) return;
+    c.tried = true;
+    let lead = c;
+    if (!isInstructorLook(c.r.look) && inClass(c)) for (const q of this.copies.values()) if (isInstructorLook(q.r.look) && this.sameClass(c, q)) lead = q;
+    const b = this.adoptSkier(lead, null);
+    if (b && isInstructorLook(lead.r.look)) for (const q of this.copies.values()) if (inClass(q) && this.sameClass(lead, q)) this.adoptSkier(q, b);
+  }
+
+  private sameClass(a: Copy, b: Copy): boolean {
+    const p = a.r.cur,
+      q = b.r.cur;
+    return !!p && !!q && b.kind === NPC_KIND.skier && a.owner === b.owner && b.age > SEND_S * 3 && Math.hypot(p.x - q.x, p.z - q.z) < CLASS_R;
+  }
+
+  private adoptSkier(c: Copy, leader: Body | null): Body | null {
+    const s = c.r.cur;
+    if (!s) return null;
+    const f = c.flags;
+    const look = c.r.look;
+    const b = this.d.npcs.pisteSkiers.adopt(
+      {
+        x: s.x,
+        z: s.z,
+        yaw: s.yaw,
+        v: c.last ? c.last[4] : 0,
+        look,
+        board: (f & F.board) !== 0,
+        plough: (f & F.plough) !== 0,
+        patrol: (f & SKI_PATROL) !== 0,
+        akja: (f & SKI_PATROL) !== 0 && (f & SKI_AKJA) !== 0,
+        down: (f & F.down) !== 0,
+      },
+      leader,
+    );
+    if (!b) return null;
+    const key = c.owner * 256 + c.slot;
+    this.skiAdopted.set(key, { b, look });
+    this.dropCopy(key, c);
+    this.stats.adopted++;
+    return b;
+  }
+
+  /** a pose of `key` near the skier I made of it is late news of that skier: mine skis on */
+  private stillAdopted(key: number, x: number, z: number): boolean {
+    const a = this.skiAdopted.get(key);
+    if (!a) return false;
+    if (isActive(a.b, a.look) && Math.hypot(a.b.x - x, a.b.z - z) < SAME_R) return true;
+    this.skiAdopted.delete(key);
+    return false;
+  }
+
+  /** a skier new to me may be one whose first owner is gone, now run by another player: its old copy, or the one I made of it, gives way to it. "mine": I run it for that player instead. */
+  private twinOf(id: number, look: Look, x: number, z: number): "none" | "swapped" | "mine" {
+    for (const [k, q] of this.copies) {
+      const s = q.r.cur;
+      if (q.kind !== NPC_KIND.skier || q.owner === id || q.age < SEND_S * 3 || !s || !sameLook(q.r.look, look) || Math.hypot(s.x - x, s.z - z) > SAME_R)
+        continue;
+      this.dropCopy(k, q);
+      return "swapped";
+    }
+    for (const [k, a] of this.skiAdopted) {
+      if (!isActive(a.b, a.look) || !sameLook(a.look, look) || Math.hypot(a.b.x - x, a.b.z - z) > SAME_R) continue;
+      if (id > this.d.net.selfId) return "mine";
+      this.d.npcs.pisteSkiers.release(a.b);
+      this.skiAdopted.delete(k);
+      return "swapped";
+    }
+    return "none";
   }
 
   private drawVictim(batch: CharacterBatch, r: RemotePlayer, look: Look): boolean {
@@ -1202,6 +1324,10 @@ export class NpcShare {
   }
 }
 
+const inClass = (c: Copy): boolean => c.kind === NPC_KIND.skier && (c.flags & F.plough) !== 0 && (c.r.look.scale ?? 1) < 0.8;
+const isActive = (b: Body, look: Look): boolean => !!(b as SharedSkier & { active?: boolean }).active && (b as SharedSkier).look === look;
+const sameLook = (a: Look, b: Look): boolean =>
+  Math.round((a.seed ?? 0) * 65535) === Math.round((b.seed ?? 0) * 65535) && a.jacket.getHex() === b.jacket.getHex() && a.pants.getHex() === b.pants.getHex();
 const cm = (m: number): number => Math.round(m * 100);
 const angDiff = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 

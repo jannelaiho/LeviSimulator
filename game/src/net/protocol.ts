@@ -836,9 +836,10 @@ export const NPC_MSG_MAX = 2560;
 export const NPC_LOOK_LEN = 18;
 export const NPC_RATE = 6;
 export const NPC_RANGE_CM = 15_000;
-/** a skier leaves its sender behind quickly, so it may be further off (an older server drops it past NPC_RANGE_CM) */
-export const NPC_SKI_RANGE_CM = 40_000;
-export const npcInRange = (kind: number, cm: number): boolean => cm <= (kind === NPC_KIND.skier ? NPC_SKI_RANGE_CM : NPC_RANGE_CM);
+/** skiers, hunters and other forest walkers, and animals (a hunting party's dog) are left behind by their sender, so they may be further off (an older server drops them past NPC_RANGE_CM) */
+export const NPC_FAR_RANGE_CM = 40_000;
+const FAR_KINDS: ReadonlySet<number> = new Set([NPC_KIND.skier, NPC_KIND.hunter, NPC_KIND.animal]);
+export const npcInRange = (kind: number, cm: number): boolean => cm <= (FAR_KINDS.has(kind) ? NPC_FAR_RANGE_CM : NPC_RANGE_CM);
 export const NPC_RELAY_CM = 50_000;
 const NPC_HEAD: [number, number][] = [
   [0, 255],

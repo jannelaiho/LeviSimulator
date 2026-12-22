@@ -14,8 +14,9 @@ const out = await build({
   nodePaths: [new URL("../node_modules", import.meta.url).pathname],
 });
 const noop = () => {};
+const brush = new Proxy({}, { get: (t, k) => t[k] ?? (k === "measureText" ? () => ({ width: 1 }) : noop) });
 globalThis.window = globalThis;
-globalThis.document = { createElement: () => ({ style: {}, getContext: () => null }), addEventListener: noop, documentElement: { classList: { add: noop } } };
+globalThis.document = { createElement: () => ({ style: {}, getContext: () => brush }), addEventListener: noop, documentElement: { classList: { add: noop } } };
 globalThis.localStorage = { getItem: () => null, setItem: noop };
 globalThis.location = { search: "", href: "http://localhost/" };
 globalThis.addEventListener = noop;
@@ -199,6 +200,144 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA)
   players.get(1).cur.x = 460;
   run(1);
   check(!share.skiCeded(460, 0), "a keeper too far off to send me its skiers does not empty its slope on my screen");
+}
+
+const slope = {
+  heightAt: (x, z) => 200 + z * 0.2,
+  collide: () => false,
+  features: {
+    pistes: [
+      {
+        type: "downhill",
+        difficulty: "easy",
+        points: [
+          [0, 0],
+          [0, -600],
+        ],
+      },
+      {
+        type: "downhill",
+        difficulty: "easy",
+        points: [
+          [14, -600],
+          [14, 0],
+        ],
+      },
+      {
+        type: "downhill",
+        difficulty: "easy",
+        points: [
+          [-200, -100],
+          [200, -140],
+        ],
+      },
+    ],
+    lifts: [],
+    spawns: [],
+  },
+};
+const copyOf = (o = {}) => ({
+  x: 3,
+  z: -100,
+  yaw: 0,
+  v: 6,
+  look: m.makeLook(new m.Rng(5), "ski"),
+  board: false,
+  plough: false,
+  patrol: false,
+  akja: false,
+  down: false,
+  ...o,
+});
+{
+  const own = new m.Skiers(slope, 3);
+  const k = copyOf();
+  const b = own.adopt(k);
+  check(
+    b?.active && b.run === 0 && Math.abs(b.s - 100) < 1 && b.look === k.look && b.v === 6,
+    "a skier taken over is on the nearest run, at its place and speed",
+  );
+  check(b.x === 3 && b.z === -100, "it does not jump sideways when it is taken over");
+  check(own.adopt(copyOf({ x: 120, z: -400 })) === null, "a skier far from every run is not taken over");
+  const down = own.adopt(copyOf({ x: 1, z: -200, down: true }));
+  check(down.fallT > 0 && down.v === 0, "a fallen skier is taken over lying down");
+  const sled = own.adopt(copyOf({ patrol: true, akja: true }));
+  check(sled.patrol && sled.akja && sled.victim && sled.role === "patrol", "a ski patroller keeps the rescue sled");
+  own.release(b);
+  check(!b.active, "a skier given back is gone");
+  for (const q of own.skiers) q.active = true;
+  check(own.adopt(copyOf()) === null, "no skier is taken over when all are in use");
+}
+{
+  const own = new m.Skiers(slope, 4);
+  const none = { list: [], eachMirror: noop, shareable: noop };
+  const owner = { x: 0, z: 0, interior: "", mode: "ski" };
+  let clock = 1000;
+  const camera = new m.PerspectiveCamera(60, 1.6, 0.1, 2000);
+  camera.position.set(0, 185, 20);
+  camera.updateMatrixWorld();
+  const remotes = { map: new Map([[1, { cur: owner }]]), serverNow: () => clock };
+  const share = new m.NpcShare({
+    npcs: {
+      moose: { ...none },
+      bears: { ...none },
+      walkers: { ...none },
+      pisteSkiers: own,
+      forest: { ...none, clearMirrors: noop, shareableHunters: noop, shareableScenes: noop },
+      police: { shared: noop },
+      collisionBodies: [],
+      extras: [],
+      batch: { resume: () => false },
+    },
+    net: { client: { isOnline: true, watch: false }, serverFx: m.FX_NPCS | m.FX_CROWD | m.FX_SKIERS, selfId: 5, remotes },
+    world: slope,
+    scene: { add: noop },
+    camera,
+    getState: () => ({ interior: null, player: { x: 0, y: 0, z: 20, yaw: 0, mode: "walk" } }),
+    send: () => true,
+    openText: () => null,
+  });
+  share.frame(0.1, false, false);
+  const entry = (slot, z, look, flags = 0, x = 0) => {
+    const e = [slot, m.NPC_KIND.skier, x * 100, Math.round(slope.heightAt(x, z) * 100), z * 100, 0, 400, m.F.grounded | m.F.hasSkis | flags];
+    m.lookToWire(look, e);
+    return e;
+  };
+  const tick = (seconds) => {
+    for (let i = 0; i < Math.round(seconds * 10); i++) {
+      clock += 100;
+      share.frame(0.1, true, false);
+    }
+  };
+  const mine = () => own.skiers.filter((k) => k.active);
+  const red = m.makeLook(new m.Rng(11), "ski");
+  red.jacket = red.jacket.clone().setHex(0xd2232a);
+  red.hatType = 1;
+  const kids = [21, 22, 23].map((n) => m.makeLook(new m.Rng(n), "kid"));
+  const plain = m.makeLook(new m.Rng(31), "ski");
+  const poses = () => [entry(1, -100, red), ...kids.map((k, i) => entry(2 + i, -97 + i * 3, k, m.F.plough)), entry(9, -110, plain)];
+  for (let i = 0; i < 5; i++) {
+    share.onWire(["L", 1, clock, ...poses()]);
+    tick(0.4);
+  }
+  check(share.copies.size === 5 && mine().length === 0, "another player's skiers are copies while their poses come");
+  tick(1.8);
+  check(mine().length === 0, "a skier its owner stops sending beside the owner is not taken over");
+  share.onWire(["L", 1, clock, ...poses()]);
+  tick(0.4);
+  owner.mode = "lift";
+  tick(1.8);
+  check(share.copies.size === 0 && mine().length === 5, "when the owner boards a lift, the skiers in view ski on as mine");
+  const boss = mine().find((k) => k.role === "instructor");
+  check(boss && mine().filter((k) => k.leader === boss).length === 3, "a ski class is taken over whole, the kids behind their instructor");
+  check(mine().filter((k) => k.leader === null).length === 2, "an ordinary skier beside the class follows nobody");
+  share.onWire(["L", 1, clock, ...poses()]);
+  check(share.copies.size === 0, "a late pose of a skier I took over does not double it");
+  remotes.map.set(3, { cur: { x: 0, z: -100, interior: "", mode: "ski" } });
+  share.onWire(["L", 3, clock, entry(40, -112, plain)]);
+  check(share.copies.size === 1 && mine().length === 4, "when a lower-id player took the same skier over, theirs replaces mine");
+  share.onWire(["L", 8, clock, entry(41, -101, red)]);
+  check(share.copies.size === 1 && mine().length === 4, "a higher-id player's version of a skier I run is ignored");
 }
 
 if (failures) {

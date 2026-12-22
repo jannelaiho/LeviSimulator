@@ -60,6 +60,7 @@ import { SNOWMAN } from "../sim/climbShape";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING, liftStation } from "./spots";
 import { ParkingGroup } from "../render/parking";
+import { PRINT } from "../render/print/mode";
 import { FAR_PROPS, type FarTier } from "./farTris";
 import type { KnockKind, TakeableKind } from "./propsTypes";
 export type { KnockKind, TakeableKind } from "./propsTypes";
@@ -2867,6 +2868,7 @@ float bankNoise(vec2 p) {
       side: THREE.DoubleSide,
       forceSinglePass: true,
     });
+    if (PRINT) Object.assign(flameMat, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending });
     const time = this.flameTime;
     flameMat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = time;

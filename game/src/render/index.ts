@@ -11,6 +11,9 @@ import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
 import { TERRAIN_SHADE_P } from "./next/terrainShade";
+import { PRINT } from "./print/mode";
+import "./print/patch";
+import { PrintPass } from "./print/printPass";
 
 export { quality, mountQualitySetting } from "./quality";
 
@@ -103,6 +106,7 @@ export class Graphics {
   readonly styleDebug = { prefs: stylePrefs, tiers: TIERS };
   private grade: GradeKey = [0, [...NIGHT_KEY[1]], [...NIGHT_KEY[2]], 1.1, [...NIGHT_KEY[4]]];
   final: ShaderPass | null = null;
+  print: PrintPass | null = null;
   private light: THREE.DirectionalLight | null = null;
   private lastSet = new THREE.Vector3(NaN, 0, 0);
   private sunDir = new THREE.Vector3(0, 1, 0);
@@ -141,7 +145,8 @@ export class Graphics {
     r.setPixelRatio(Math.min(devicePixelRatio, quality.dpr));
     yardRange.scale = s.yardRange;
     r.setSize(innerWidth, innerHeight);
-    if (s.post && !this.composer) {
+    if (PRINT) this.print ??= new PrintPass(s.msaa || 4);
+    if (s.post && !PRINT && !this.composer) {
       const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: s.msaa });
       this.composer = new EffectComposer(r, rt);
       this.renderPass = new RenderPass(this.scene, new THREE.PerspectiveCamera());
@@ -182,7 +187,8 @@ export class Graphics {
     if (L) {
       L.castShadow = s.shadow > 0;
       if (s.shadow > 0) {
-        L.shadow.mapSize.set(s.shadow, s.shadow);
+        const size = PRINT ? 2048 : s.shadow;
+        L.shadow.mapSize.set(size, size);
         L.shadow.map?.dispose();
         L.shadow.map = null;
         const c = L.shadow.camera;
@@ -193,7 +199,7 @@ export class Graphics {
         c.updateProjectionMatrix();
         L.shadow.bias = -0.0004;
         L.shadow.normalBias = 0.05;
-        L.shadow.radius = s.shadowRadius;
+        L.shadow.radius = PRINT ? 1 : s.shadowRadius;
         L.shadow.needsUpdate = true;
         this.shadowCadence.reset();
       }
@@ -244,6 +250,10 @@ export class Graphics {
   }
 
   private resize(): void {
+    if (this.print) {
+      const r = this.renderer.getPixelRatio();
+      this.print.setSize(Math.floor(innerWidth * r), Math.floor(innerHeight * r));
+    }
     if (!this.composer) return;
     const pr = this.renderer.getPixelRatio();
     this.composer.setPixelRatio(pr);
@@ -355,12 +365,16 @@ export class Graphics {
       sunHaze = SUN_HAZE_DIR[3];
       TERRAIN_SHADE_P[2] = SUN_HAZE_DIR[3] = 0;
     }
-    const lit = this.spec.styleLight && stylePrefs.lighting;
+    const lit = !PRINT && this.spec.styleLight && stylePrefs.lighting;
     STYLE_L[0] = lit ? 0.5 : 0;
     STYLE_L[1] = lit ? (outdoor ? 0.35 + 0.25 * this.night : 0.3) : 0;
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);
-    if (this.composer && this.renderPass && this.final) {
+    if (this.print) {
+      this.renderer.info.autoReset = false;
+      this.renderer.info.reset();
+      this.print.render(this.renderer, scene, camera as THREE.PerspectiveCamera, this.sunDir, this.night, outdoor, this.time);
+    } else if (this.composer && this.renderPass && this.final) {
       this.renderPass.scene = scene;
       this.renderPass.camera = camera;
       const u = this.final.uniforms;

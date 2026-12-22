@@ -7,6 +7,8 @@ import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import type { Look } from "./rigTypes";
+import { PRINT } from "../render/print/mode";
+import { printParts } from "../render/print/figure";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
@@ -347,7 +349,7 @@ function merge(...gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   if (!m) throw new Error("npc: geometry merge failed");
   return m;
 }
-interface Ring {
+export interface Ring {
   y: number;
   w: number;
   d: number;
@@ -1490,6 +1492,7 @@ function geometries(): THREE.BufferGeometry[] {
     smallGeo(),
     rocketGeo(),
   ];
+  if (PRINT) for (const [part, g] of printParts({ prep, merge, loft })) GEOS[part] = g;
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
   return GEOS;
 }

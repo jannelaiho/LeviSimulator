@@ -6,6 +6,7 @@ import { Aurora } from "../render/aurora";
 import { weather } from "../render/weather";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
 import { quality } from "../render/quality";
+import { PRINT } from "../render/print/mode";
 import { place } from "../place";
 import { sunAltAz, type SunPos } from "../season/solar";
 
@@ -297,6 +298,7 @@ export class Sky {
     this.group.add(this.aurora.mesh);
 
     scene.add(this.group);
+    if (PRINT) this.group.visible = false;
 
     this.hemi = new THREE.HemisphereLight();
     scene.add(this.hemi);
@@ -407,6 +409,10 @@ export class Sky {
         this.dir.position.lerp(_sunDir.multiplyScalar(1000), S);
         this.twilight = Math.max(this.twilight, S);
       }
+    }
+    if (PRINT) {
+      const p = this.dir.position;
+      p.y = Math.max(p.y, 0.62 * Math.hypot(p.x, p.z));
     }
     // Apply snow visibility after the sun has chosen the sky palette and clear-air range.
     const snow = THREE.MathUtils.smoothstep(fallingSnowVisual(), 0.26, 0.83);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FEAT, type Look } from "./rig";
 import type { Rng } from "./rng";
+import { PRINT } from "../render/print/mode";
 
 const C = (h: string) => new THREE.Color(h);
 const SKI_JACKETS = [
@@ -158,6 +159,24 @@ export function setLookTweak(f: ((l: Look, outfit: Outfit) => Look) | null): voi
 }
 
 export function playerLook(): Look {
+  return PRINT
+    ? {
+        ...defaultLook(),
+        jacket: C("#d8301c"),
+        pants: C("#101c3c"),
+        hat: C("#d8301c"),
+        glove: C("#f0b030"),
+        boot: C("#141c30"),
+        scarf: C("#f0b030"),
+        feat: FEAT.MITTEN | FEAT.HAIR,
+        gear: C("#d8301c"),
+        accent: C("#f6efe0"),
+        bulk: 1.05,
+      }
+    : defaultLook();
+}
+
+function defaultLook(): Look {
   return {
     jacket: C("#ff5a1f"),
     pants: C("#23324f"),

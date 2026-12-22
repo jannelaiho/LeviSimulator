@@ -11,6 +11,8 @@ import { hiDetail, quality } from "../render/quality";
 import { ParkingGroup } from "../render/parking";
 import { ViewGate } from "../render/viewGate";
 import { TOUCH } from "../ui/device";
+import { PRINT } from "../render/print/mode";
+import { printImpostor, printTree } from "../render/print/trees";
 import { SPRUCE_HD, SPRUCE_LOW, SPRUCE_LOW_FAR, SPRUCE_MID, spruceCrown, type SpruceShape, type SprucePalette } from "./spruce";
 
 const SMALL = 225;
@@ -802,27 +804,33 @@ export class Forest {
     forestRegistry.current = this;
 
     const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => {
+      if (PRINT) {
+        const near = printTree(t);
+        const far = printTree(t, true);
+        return [near, far, near];
+      }
       const hi = treeGeometry(t, 0);
       return [hi, treeGeometry(t, 1), t === 0 ? treeGeometry(0, 0, undefined, SPRUCE_LOW_FAR) : hi];
     });
     this.geos = geos;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uSnowCover = this.snowCover;
-      sh.uniforms.uWind = this.wind;
-      sh.uniforms.uFill = this.fill;
-      sh.uniforms.uFillColor = this.fillColor;
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
-        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
-      sh.vertexShader = sh.vertexShader
-        .replace(
-          "#include <common>",
-          "#include <common>\nuniform float uWind; uniform float uSnowCover; uniform float uFill;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
-        )
-        .replace(
-          "#include <color_vertex>",
-          `#include <color_vertex>
+    if (!PRINT)
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uSnowCover = this.snowCover;
+        sh.uniforms.uWind = this.wind;
+        sh.uniforms.uFill = this.fill;
+        sh.uniforms.uFillColor = this.fillColor;
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
+          .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
+        sh.vertexShader = sh.vertexShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nuniform float uWind; uniform float uSnowCover; uniform float uFill;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
+          )
+          .replace(
+            "#include <color_vertex>",
+            `#include <color_vertex>
 #if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
 {
   vec3 ic = instanceColor.xyz;
@@ -844,10 +852,10 @@ export class Forest {
   vColor.rgb = cc * mix(ic, vec3(il), max(snowy * (1.0 - bare), smoothstep(0.0, 0.3, rime)));
 }
 #endif`,
-        )
-        .replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
+          )
+          .replace(
+            "#include <begin_vertex>",
+            `#include <begin_vertex>
 #ifdef USE_INSTANCING
 {
   // per-tree silhouette: ragged, asymmetric crown and a slightly curved stem
@@ -874,8 +882,8 @@ export class Forest {
   transformed.z += sway * 0.6 * cos(ph * 0.7);
 }
 #endif`,
-        );
-    };
+          );
+      };
     mat.customProgramCacheKey = () => "tree-wind";
     this.material = mat;
     this.impostorMat = this.makeImpostorMaterial();
@@ -1018,6 +1026,7 @@ export class Forest {
   }
 
   private applyHd(force?: boolean): void {
+    if (PRINT) return;
     const on = force ?? hiDetail();
     this.hdActive = on;
     if (on && !this.requestedModels && typeof window !== "undefined") {
@@ -1039,7 +1048,7 @@ export class Forest {
   }
 
   private makeImpostorMaterial(): THREE.MeshLambertMaterial {
-    const mat = new THREE.MeshLambertMaterial({ map: impostorTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
+    const mat = new THREE.MeshLambertMaterial({ map: PRINT ? printImpostor() : impostorTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace(

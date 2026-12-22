@@ -498,7 +498,6 @@ export function metroMap(): THREE.CanvasTexture {
 
 const SIGN_FONT = '"Trebuchet MS", Arial, sans-serif';
 
-/** Arrows on one post. They have been turned by guests, and by staff trying to help. */
 export function signpost(): THREE.CanvasTexture {
   const W = 640,
     H = 396;
@@ -539,7 +538,6 @@ export function signpost(): THREE.CanvasTexture {
 }
 
 const ZONES = ["SIRKKA", "KITTILÄ", "KÖNGÄS", "RAATTAMA", "TOKYO", "ROOM 6"];
-/** World clocks for a small world: every hour on every dial is six. */
 export function sixClocks(): THREE.CanvasTexture {
   const S = 168,
     H = 222;
@@ -616,7 +614,6 @@ export function fameWalk(names: string[]): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** The hotel's own map of the fell. Everybody who asked the way has marked where they were. */
 export function lostMap(): THREE.CanvasTexture {
   const W = 640,
     H = 400;
@@ -672,15 +669,15 @@ export function lostMap(): THREE.CanvasTexture {
     g.lineTo(x - 11, y + 11);
     g.stroke();
     const wide = g.measureText(words).width;
+    const left = Math.min(x + 16, W - wide - 24);
     g.fillStyle = "#f6f1de";
-    g.fillRect(x + 16, y - 36, wide + 14, 32);
+    g.fillRect(left, y - 36, wide + 14, 32);
     g.fillStyle = "#24272b";
-    g.fillText(words, x + 23, y - 19);
+    g.fillText(words, left + 7, y - 19);
   }
   return tex(c);
 }
 
-/** The village notice board by the till. */
 export function noteBoard(): THREE.CanvasTexture {
   const W = 640,
     H = 384;

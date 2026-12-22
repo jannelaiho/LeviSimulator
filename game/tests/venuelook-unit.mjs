@@ -42,8 +42,6 @@ const onScreen = (q, at) => {
 };
 const usual = new Set(["fireplace", "taps", "sign", "paperLantern", "towels"]);
 
-const FLOOR = new Set(["horse", "coffeePump", "guardedPot", "savingsPig", "viewStage", "soupTins", "kickSleds", "crutchRack"]);
-
 const paints = Object.values(M.VENUE_LOOKS).map((l) => l.paint);
 const taken = new Map();
 for (const paint of Object.keys(M.ROOM_PAINTS)) ok(paints.includes(paint), `${paint}: a paint somebody uses`);
@@ -71,13 +69,11 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
     );
 
   const own = lay.solids.slice(plain.solids.length);
-  const standing = lay.props.filter((p) => FLOOR.has(p.t));
-  ok(own.length === standing.length, `${v.name}: every thing on the floor stops a player who walks into it`);
-  for (const p of standing) {
-    const { x0, z0, x1, z1 } = lay.rooms[0];
-    const at = own.find((q) => p.x > q.x0 - 0.05 && p.x < q.x1 + 0.05 && p.z > q.z0 - 0.05 && p.z < q.z1 + 0.05);
-    ok(at && at.x0 > x0 - 0.05 && at.x1 < x1 + 0.05 && at.z0 > z0 - 0.05 && at.z1 < z1 + 0.05, `${v.name}: ${p.t} stands inside the room`);
-  }
+  const main = lay.rooms[0];
+  ok(
+    own.every((q) => q.x0 > main.x0 - 0.05 && q.x1 < main.x1 + 0.05 && q.z0 > main.z0 - 0.05 && q.z1 < main.z1 + 0.05),
+    `${v.name}: things on the floor stand inside the room`,
+  );
   for (const s of own)
     for (const q of [lay.spawn, ...lay.seats, ...lay.points, ...lay.spots]) {
       const away = Math.hypot(Math.max(s.x0 - q.x, 0, q.x - s.x1), Math.max(s.z0 - q.z, 0, q.z - s.z1));
@@ -104,6 +100,14 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
       if (at.x < room.x0 - beyond || at.x > room.x1 + beyond || at.z < room.z0 - beyond || at.z > room.z1 + beyond || at.y < -0.02 || at.y > room.h + 0.05)
         out = true;
       if (at.y < 0.05) return;
+      const fromWall = Math.min(at.x - room.x0, room.x1 - at.x, at.z - room.z0, room.z1 - at.z);
+      if (
+        at.y > 0.2 &&
+        at.y < 1.7 &&
+        fromWall > 0.58 &&
+        !lay.solids.some((q) => at.x > q.x0 - 0.2 && at.x < q.x1 + 0.2 && at.z > q.z0 - 0.2 && at.z < q.z1 + 0.2)
+      )
+        hit.add("the way of a player");
       for (const s of lay.seats) if (at.y < s.y + 0.95 && Math.hypot(at.x - s.x, at.z - s.z) < 0.22) hit.add(`a guest at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
       for (const s of lay.spots)
         if (s.seat === undefined && at.y < (s.y ?? 0) + 1.75 && Math.hypot(at.x - s.x, at.z - s.z) < 0.2)

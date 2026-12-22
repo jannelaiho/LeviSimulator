@@ -32,6 +32,7 @@ export interface MainRoom {
 /** Length along the wall and depth of the things a player would otherwise walk into. */
 const FOOTPRINT: Record<string, [number, number]> = {
   horse: [0.9, 0.85],
+  bullwheel: [2.5, 0.3],
   savingsPig: [2.1, 1.3],
   viewStage: [4.8, 0.48],
   soupTins: [1.5, 1.5],

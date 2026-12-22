@@ -38,7 +38,6 @@ function moving(c: Ctx, p: Prop, at: Vec3, draw: (b: GeoBag) => void): THREE.Gro
   return piece;
 }
 
-/** A savings pig as big as a real one. It has been broken once and glued. */
 const savingsPig: Draw = (c, p) => {
   const b = c.b;
   const PINK = "#efc3b6",
@@ -103,7 +102,6 @@ const signs: Draw = (c, p) => {
   picture(c, p, signpost(), w, w * 0.62);
 };
 
-/** A cricket as long as a sofa, with its fiddle. */
 const cricket: Draw = (c, p) => {
   const GREEN = "#4f7a35",
     DARK = "#33512a",
@@ -136,7 +134,7 @@ const cricket: Draw = (c, p) => {
     b.boxC(0.9, -0.1, z - 0.24, 0.5, 0.045, 0.04, "#2f2119", "solid", 0, 0, -0.25);
     b.boxC(0.4, -0.12, z - 0.34, 0.95, 0.022, 0.022, "#e9dfc6", "solid", 0, 0, 0.95);
   });
-  insect.scale.setScalar(1.4);
+  insect.scale.setScalar(1.35);
 };
 
 const clocks: Draw = (c, p) => {
@@ -152,7 +150,6 @@ const fame: Draw = (c, p) => {
   mesh.rotation.set(-Math.PI / 2, 0, 0);
 };
 
-/** The view as a play: a painted fell between theatre curtains, with footlights. */
 const viewStage: Draw = (c, p) => {
   const b = c.b;
   const w = p.w ?? 4.8,
@@ -180,7 +177,6 @@ const viewStage: Draw = (c, p) => {
   plane(c, sleepingFell(pw / h), x, 0.47 + h / 2, z, p.yaw ?? 0, pw, h);
 };
 
-/** A cuckoo clock as big as a shed. Out comes a Siberian jay, and it wants your sausage. */
 const cuckooClock: Draw = (c, p) => {
   const b = c.b;
   const y = p.y ?? 1.35;
@@ -262,7 +258,6 @@ const mittens: Draw = (c, p) => {
 };
 
 const CAN = { r: 0.11, h: 0.24 };
-/** Tins of pea soup, stacked as high as anyone dared. */
 const soupTins: Draw = (c, p) => {
   const b = c.b;
   const n = p.n ?? 6,
@@ -287,7 +282,6 @@ const soupTins: Draw = (c, p) => {
 };
 
 const SLED_GAP = 0.72;
-/** Kick sleds left nose to the wall while their owners shop. */
 const kickSleds: Draw = (c, p) => {
   const b = c.b;
   const n = p.n ?? 5;
@@ -316,7 +310,6 @@ const notes: Draw = (c, p) => {
   picture(c, p, noteBoard(), w, w * 0.6, "#6b4a2c");
 };
 
-/** Crutches for hire, by size, on the same kind of rack as the skis. */
 const crutchRack: Draw = (c, p) => {
   const b = c.b;
   const w = p.w ?? 1.8,
@@ -360,7 +353,6 @@ const whisks: Draw = (c, p) => {
   });
 };
 
-/** Felt sauna hats on their pegs. */
 const saunaHats: Draw = (c, p) => {
   const b = c.b;
   const w = p.w ?? 2,
@@ -380,7 +372,7 @@ const saunaHats: Draw = (c, p) => {
   });
 };
 
-/** An old mail plane on skis under the roof of the hall. Nose to the prop's own +x, middle of the hull at `y`, wires up to `h`. */
+/** Nose to the prop's own +x, middle of the hull at `y`, wires up to `h`. */
 const mailPlane: Draw = (c, p) => {
   const b = c.b;
   const y = p.y ?? 3.2,

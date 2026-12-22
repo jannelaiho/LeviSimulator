@@ -401,7 +401,7 @@ const hotels: Record<string, VenueLook> = {
     counter: ["#33512a", "#e6dfcd"],
     seats: "#33512a",
     cloth: ["#4f6b3a", "#e2d3a0"],
-    things: (room) => [onWall(room, "north", byTheReception(room).x, "cricket", { y: 1.75 })],
+    things: (room) => [onWall(room, "north", byTheReception(room).x, "cricket", { y: 1.95 })],
   },
   v15: {
     paint: "frost",

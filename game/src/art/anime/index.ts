@@ -1,4 +1,4 @@
-import { MathUtils, Vector3 } from "three";
+import { type IUniform, MathUtils, Vector3 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
 import { animeHeads } from "./heads";
@@ -13,9 +13,9 @@ import { ANIME_SNOW_F } from "./snow";
 import { AIR, animeWeather, hardVillageLight } from "./weatherPaint";
 
 const rush = { value: 0 };
+let auroraEvent: IUniform<number> | null = null;
+const auroraBoost = { value: 0 };
 const seen = new Vector3();
-/** The aurora event draws nothing of its own here: it makes the one curtain in the sky stand taller. */
-const auroraEvent = { value: 0 };
 
 function onFrame(f: ArtFrame): void {
   f.lightSteps[2] = f.outdoor ? 0 : 1;
@@ -35,6 +35,7 @@ function onFrame(f: ArtFrame): void {
 
 function onSky(sky: ArtSkyFrame): void {
   const u = sky.uniforms;
+  auroraBoost.value = auroraEvent?.value ?? 0;
   u.uDay.value = Math.max(sky.twilight, sky.sun);
   animeCloudTones(u.uCloudLit.value, u.uCloudDark.value, sky.twilight, sky.sun, sky.cloud);
   animeWeather(sky, u.uDay.value);
@@ -64,11 +65,11 @@ export default {
       m.fragmentShader = ANIME_STAR_FRAGMENT;
     },
     aurora(m) {
-      Object.assign(m.uniforms, AIR, { uEvent: auroraEvent });
+      Object.assign(m.uniforms, AIR, { uEvent: auroraBoost });
       m.fragmentShader = newMain(m.fragmentShader, ANIME_AURORA_MAIN);
     },
     eventAurora(m) {
-      m.uniforms.uAmt = auroraEvent;
+      auroraEvent = m.uniforms.uAmt;
       m.visible = false;
     },
     ...snowInTheAir,

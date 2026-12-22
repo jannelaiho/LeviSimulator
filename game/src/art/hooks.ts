@@ -26,6 +26,8 @@ export interface ArtMaterials {
   skiSpray: THREE.ShaderMaterial;
   /** Loose snow kicked up by feet, snowballs and wheels. Every puff has its own; `opacity` falls as it ages. */
   snowPuff: THREE.SpriteMaterial;
+  /** Snow streaming low over the open fell. */
+  spindrift: THREE.ShaderMaterial;
   /** Snow blown along the ground, and villagers' breath. */
   looseSnow: THREE.PointsMaterial;
   eventFlames: THREE.ShaderMaterial;

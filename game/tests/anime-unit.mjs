@@ -13,8 +13,8 @@ async function load(style) {
       contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import { StylePass } from "./src/render/style.ts";
         import { weather } from "./src/render/weather.ts"; import { VILLAGE_LIGHT_GLSL } from "./src/world/villageLight.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Breath } from "./src/fx/breath.ts";
         import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
-        import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
-        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, Sky, Aurora, EventAurora, weather, VILLAGE_LIGHT_GLSL, Snowfall, Breath };`,
+        import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
+        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora, weather, VILLAGE_LIGHT_GLSL, Snowfall, Breath };`,
       resolveDir: new URL("..", import.meta.url).pathname,
       loader: "ts",
     },
@@ -82,6 +82,25 @@ ok(!new anime.EventAurora().mesh.material.visible, "the aurora event does not ad
 const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);
 ok(sky.domeMat.fragmentShader.includes("vec3 bars(") && sky.domeMat.uniforms.uDay.value > 0.5, "the painted sky is drawn and knows it is day");
+const flat = { n: 3, half: 1, cell: 1, h: new Float32Array(9), at: () => 0, normalAt: (_x, _z, out) => out.set(0, 1, 0) };
+const ground = anime.buildTerrain(flat, new anime.THREE.Texture(), 1);
+for (const [name, mesh] of [
+  ["far", ground.mesh],
+  ["near", ground.detail],
+]) {
+  const { vertexShader, fragmentShader } = anime.THREE.ShaderLib.lambert;
+  const shader = { uniforms: {}, vertexShader, fragmentShader };
+  mesh.material.onBeforeCompile(shader);
+  ok(
+    shader.fragmentShader.includes("snowM") && !shader.fragmentShader.includes("(1.0 - fr * 0.6) * 0.2;"),
+    `the ${name} ground gets clean painted snow without the soft glow`,
+  );
+}
+const event = new anime.EventAurora();
+const always = new anime.Aurora(true);
+event.mesh.material.uniforms.uAmt.value = 1;
+sky.setTimeOfDay(23);
+ok(always.mesh.material.uniforms.uEvent.value === 1, "the aurora event makes the one aurora stronger");
 ok(new anime.StylePass(0).compMat.fragmentShader.includes("float inkAt("), "the ink lines replace today's outlines");
 const at = (hours, set) => {
   Object.assign(anime.weather, { snow: 0, cloud: 0, windX: 0.5, windZ: 0, wxKind: null, wxK: 0, visibility: 1, daylight: 1, sunElev: 0.04, activity: 1 }, set);

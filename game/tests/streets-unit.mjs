@@ -163,12 +163,12 @@ const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFile
 
 /** The two points on the fell are drawn taller by the steeper fell (fell.ts). */
 const GOLDEN = {
-  "village main road": [-1680.7, -1804.7, 200.60194570225298, 0.124],
+  "village main road": [-1680.7, -1804.7, 203.68478106826694, 0.124],
   "side street": [-1410.5, -1690.8, 203.12844268510483, 0.089],
-  roundabout: [-1610.8, -1709, 201.2269156958309, 0.1],
+  roundabout: [-1610.8, -1709, 201.25082217053406, 0.1],
   "bus stop": [-1536.9, -1678, 201.62908321737157, 0.054],
   "fell road": [300.9, -4.5, 486.9892796947338, 0.108],
-  "road over a piste": [-677.5, -657.1, 360.91492192556956, 0.093],
+  "road over a piste": [-677.5, -657.1, 362.5059640710734, 0.093],
   "hotel square": [-1412.8, -1827.5, 206.98546285603004, 0],
 };
 

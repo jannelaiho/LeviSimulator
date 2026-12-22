@@ -66,6 +66,12 @@ export const ANIME_BURST_FS = `
           gl_FragColor = vec4(vC * a * 1.3, 1.0);
         }`;
 
+export const ANIME_SPINDRIFT_OUT = `
+          float stream = smoothstep(0.13, 0.13 + max(fwidth(alpha), 0.004) * 1.5, alpha);
+          if (stream < 0.02) discard;
+          float crest = smoothstep(0.24, 0.24 + max(fwidth(alpha), 0.004) * 1.5, alpha);
+          gl_FragColor = vec4(mix(mix(uFleckShade, uFleckLit, 0.6), uFleckLit, crest), stream);`;
+
 export const ANIME_LOOSE_MAP = `
   vec2 dab = fleck( gl_PointCoord - 0.5, 2.3, 0.0 );
   if ( dab.x < 0.02 ) discard;

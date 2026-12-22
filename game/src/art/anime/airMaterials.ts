@@ -10,6 +10,7 @@ import {
   ANIME_FLAME_FS,
   ANIME_LOOSE_MAP,
   ANIME_PUFF_FS,
+  ANIME_SPINDRIFT_OUT,
   ANIME_SMOKE_F,
   ANIME_SPRAY_FS,
   ANIME_SPRAY_PARS_VS,
@@ -76,6 +77,10 @@ export const snowInTheAir = {
   },
   snowPuff(m) {
     m.onBeforeCompile = dabShader;
+  },
+  spindrift(m) {
+    const today = "gl_FragColor = vec4(uAmbient + uSun * (0.55 + 0.9 * glow), min(alpha, 0.85));";
+    paint(m, edit(edit(m.fragmentShader, today, ANIME_SPINDRIFT_OUT), "void main() {", "uniform vec3 uFleckLit, uFleckShade;\n        void main() {"));
   },
   looseSnow(m) {
     m.onBeforeCompile = looseShader;

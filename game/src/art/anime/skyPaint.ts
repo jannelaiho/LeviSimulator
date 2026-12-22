@@ -109,7 +109,7 @@ void main() {
   float hot = smoothstep(0.03, 0.026, h);
   float only = step(vIdx, 0.5) * smoothstep(0.02, 0.2, u) * smoothstep(0.98, 0.8, u);
   vec3 col = mix(vec3(0.3, 0.85, 0.3), vec3(0.95, 1.0, 0.7) * 1.5, hot);
-  gl_FragColor = vec4(col * body * only * max(uStrength, uEvent) * (1.0 - uNoAurora) * 0.8, 1.0);
+  gl_FragColor = vec4(col * body * only * uStrength * (0.8 + 0.8 * uEvent) * (1.0 - uNoAurora), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -122,4 +122,6 @@ export const ANIME_STAR_FRAGMENT = `
     float dot_ = smoothstep(0.34, 0.2, length(c));
     float cross_ = smoothstep(0.05, 0.0, c.x * c.y) * smoothstep(1.0, 0.1, max(c.x, c.y));
     gl_FragColor = vec4(mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.95, 0.85), fract(vB * 9.0)) * vB * (dot_ + 0.7 * cross_) * uAlpha * 1.3, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`;

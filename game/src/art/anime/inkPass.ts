@@ -37,6 +37,7 @@ varying vec2 vUv;
 float h1( float n ) { return fract( sin( n * 91.3458 ) * 47453.5453 ); }
 void main() {
   vec3 c = texture2D( tDiffuse, vUv ).rgb;
+  if ( any( isnan( c ) ) ) c = vec3( 0.0 );
   // at speed the background is dragged into dry-brush streaks of its own colours, away from the middle of the frame
   if ( uRush > 0.01 ) {
     vec2 mid = vUv - vec2( 0.5, 0.52 );
@@ -46,12 +47,14 @@ void main() {
     float bristle = mix( h1( id ), h1( id + 1.0 ), smoothstep( 0.3, 0.7, fract( a ) ) );
     float far = smoothstep( 0.34 + 0.2 * bristle, 0.85, r ) * uRush;
     if ( far > 0.001 ) {
-      for ( int i = 1; i < 10; i++ ) c += min( texture2D( tDiffuse, vUv - mid * far * float( i ) * 0.045 * ( 0.6 + 0.8 * bristle ) ).rgb, vec3( 4.0 ) );
+      for ( int i = 1; i < 10; i++ ) {
+        vec3 s = texture2D( tDiffuse, vUv - mid * far * float( i ) * 0.045 * ( 0.6 + 0.8 * bristle ) ).rgb;
+        if ( ! any( isnan( s ) ) ) c += min( s, vec3( 4.0 ) );
+      }
       c *= 0.1;
       c *= 1.0 + 0.22 * ( bristle - 0.5 ) * far;
     }
   }
-  if ( any( isnan( c ) ) ) c = vec3( 0.0 );
   if ( uBloomOn > 0.5 ) c += uBloomW.x * texture2D( tBloom1, vUv ).rgb + uBloomW.y * texture2D( tBloom2, vUv ).rgb + uBloomW.z * texture2D( tBloom3, vUv ).rgb;
   c = clamp( c, 0.0, 16.0 ) * uExposure * 1.0;
   float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );

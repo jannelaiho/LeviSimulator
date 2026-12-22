@@ -3,6 +3,7 @@ import type { ArtStyle } from "../hooks";
 import { inTheAir, readSky } from "./air";
 import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
 import { INKS } from "./inks";
+import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawLampPool, drawSpark } from "./machines";
 import { squareExtras } from "./paperwork";
 import { patchChunks } from "./patch";
 import { drawBody } from "./people";
@@ -47,6 +48,12 @@ export default {
     logs: mark("KUNTA_WALL"),
     ground: mark("KUNTA_GROUND"),
     body: drawBody,
+    glass: drawGlass,
+    bubbles: drawBubble,
+    sparks: drawSpark,
+    lampPools: drawLampPool,
+    beacons: drawBeacon,
+    beaconIcons: drawBeaconIcon,
     signs: mark("KUNTA_RAW"),
     tracks: closeWith("gl_FragColor = vec4( vec3( d * depthW > 0.3 ? 0.42 : 0.5 ), 1.0 );"),
     footShadows: (m) => void (m.visible = false),

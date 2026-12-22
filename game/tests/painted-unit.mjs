@@ -165,12 +165,9 @@ ok(new painted.StylePass(0).compMat.uniforms.tDab.value === brush.uniforms.tDab.
 const outline = (allowed) => painted.artValue("outline", { line: 0, lineFar: 110, ao: 0, allowed }).line;
 ok(outline(true) === 1 && outline(false) > 0 && outline(false) < 0.05, "turning outlines off keeps the brush and drops the lines");
 ok(
-  [0, 1].every((t) => size(tree(t, 1)) < 160 && size(tree(t, 2)) < 420),
-  "far and low graphics spruces stay light",
+  [0, 1, 2, 3].every((t) => size(tree(t, 1)) < 160 && size(tree(t, 2)) < 420),
+  "far and low graphics trees stay light",
 );
-ok(
-  size(tree(0, 0)) > size(tree(0, 2)) && size(tree(0, 2)) > size(tree(0, 1)) && tree(2, 0) === null,
-  "spruces get lighter with distance and pines stay as they are",
-);
+ok(size(tree(0, 0)) > size(tree(0, 2)) && size(tree(0, 2)) > size(tree(0, 1)), "spruces get lighter with distance");
 
 process.exit(bad ? 1 : 0);

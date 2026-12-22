@@ -16,8 +16,12 @@ export function tagged(fragmentShader: string, tag: number): string {
 
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
-/** Runs after the game's own changes to the material. */
-export function repaint(m: THREE.Material, change: (shader: Shader) => void): void {
+/** Runs after the game's own changes to the material. Materials that share a program key also share their paint, unless they get a `key` here. */
+export function repaint(m: THREE.Material, change: (shader: Shader) => void, key = ""): void {
+  if (key) {
+    const base = m.customProgramCacheKey;
+    m.customProgramCacheKey = () => `${base.call(m)}-painted-${key}`;
+  }
   const today = m.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => {
     today.call(m, shader, renderer);

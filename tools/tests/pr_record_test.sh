@@ -10,7 +10,7 @@ repo=$tmp/repo
 git -C "$repo" init -q -b main
 git -C "$repo" config user.name Tester
 git -C "$repo" config user.email test@example.invalid
-cp "$root/tools/pr.sh" "$root/tools/test-record.sh" "$repo/tools/"
+cp "$root/tools/pr.sh" "$root/tools/test-record.sh" "$root/tools/gh-list.sh" "$repo/tools/"
 printf '#!/bin/sh\nexit 0\n' >"$repo/tools/ensure-game-deps.sh"
 printf '#!/bin/sh\nexit 0\n' >"$repo/tools/sync-main.sh"
 printf '#!/bin/sh\necho "check $*" >>"$STAGES"\n[ "$1" = --tests-only ] && echo "unit: 3 passed"\nexit "${CHECK_RC:-0}"\n' >"$repo/tools/check.sh"
@@ -23,6 +23,7 @@ else echo "SUITE FAILED: tests: 1 passed, 1 failed, 0 skipped; failed checks: li
 exit "${E2E_RC:-0}"
 EOF
 printf '#!/bin/sh\necho "${SELECTION:-smoke}"\n' >"$repo/game/tests/e2e/affected.sh"
+printf 'console.log("art " + process.argv.slice(2).join(" "));\nprocess.exit(Number(process.env.ART_RC ?? 0));\n' >"$repo/game/tests/e2e/art-shaders.mjs"
 printf 'one\n' >"$repo/game/a.ts"
 chmod +x "$repo/tools/"*.sh "$repo/game/tests/e2e/affected.sh"
 git -C "$repo" add . && git -C "$repo" commit -q -m initial
@@ -36,8 +37,10 @@ case "$*" in
   'api repos/{owner}/{repo}') echo '{"full_name":"up/project","owner":{"login":"up"}}' ;;
   'api repos/up/project/pulls?head=up:feature&state=open --jq .[0].number // empty') echo 5 ;;
   'api --paginate --slurp repos/up/project/issues/5/comments?per_page=100')
+    [ -z "${NO_LIST:-}" ] || { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
     jq -n --rawfile body "$POSTED" '[[{body:$body,author_association:"OWNER",html_url:"https://example.invalid/c/1"}]]' ;;
   'api repos/up/project/issues/5/comments -f body='*' --jq .html_url')
+    [ -z "${DOWN:-}" ] || { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
     while [ "$1" != -f ]; do shift; done
     printf '%s' "${2#body=}" >"$POSTED"
     echo posted >>"$STAGES"
@@ -47,7 +50,7 @@ case "$*" in
 esac
 MOCK
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" POSTED="$tmp/posted" STAGES="$tmp/stages"
+export PATH="$tmp/bin:$PATH" POSTED="$tmp/posted" STAGES="$tmp/stages" GH_RETRY_SECONDS=0
 : >"$POSTED"
 
 run() {
@@ -65,6 +68,8 @@ posted() { grep -qx posted "$STAGES"; }
 
 CHECK_RC=1 run 1 'test:pr: T0 FAILED'
 ! posted && { grep -Fq "record: not posted (the run did not pass)" "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }; }
+ART_RC=1 run 1 'test:pr: art style shaders FAILED'
+! posted && ! grep -q '^e2e' "$STAGES" && grep -Fxq 'art --since origin/main' "$tmp/out"
 E2E_RC=1 run 1 'test:pr: E2E tests FAILED'
 ! posted && grep -Fq 'E2E (smoke): FAILED: tests: 1 passed, 1 failed' "$tmp/out"
 [ ! -s "$POSTED" ]
@@ -125,6 +130,22 @@ run 0 'record: not posted: the work tree has uncommitted or untracked files' --f
 rm "$repo/stray.txt"
 run 2 'is inside the work tree and not ignored' --log inside.log
 [ ! -e "$repo/game/inside.log" ]
+
+# An outage at the post keeps the run: the summary gives the command that posts the record later, and it works as printed.
+git -C "$repo" clean -fdq && git -C "$repo" checkout -q .
+: >"$POSTED"
+DOWN=1 SELECTION='smoke|lift' run 0 'record: not posted: GitHub was down: could not post the record on pull request 5' --force
+! posted
+later=$(sed -n 's/.*do not repeat it, post its record later with: //p' "$tmp/out")
+(cd "$repo/game" && sh -c "$later" >/dev/null)
+grep -Fxq -- '- Selection: `smoke|lift`' "$POSTED"
+
+# Records that cannot be read stop the run before its tests, not after them.
+NO_LIST=1 run 2 'run the same command again in a few minutes'
+grep -Fq 'no test was run: GitHub was down' "$tmp/out"
+[ ! -s "$STAGES" ]
+NO_LIST=1 run 2 'run the same command again in a few minutes' --fix HEAD
+[ ! -s "$STAGES" ]
 
 printf '%s\n' 'PASS test:pr posts its record only after a clean passing run, skips a recorded patch, chains test:fix and summarises with --log'
 

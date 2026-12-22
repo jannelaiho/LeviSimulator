@@ -85,6 +85,9 @@ while (($#)); do
 done
 
 [[ -n "$title" ]] || fail "--title is required"
+priority=$(printf '%s' "$priority" | tr '[:upper:]' '[:lower:]')
+issue_type=$(printf '%s' "$issue_type" | tr '[:upper:]' '[:lower:]')
+case "$issue_type" in bug) issue_type=Bug ;; feature) issue_type=Feature ;; task) issue_type=Task ;; esac
 case "$issue_type" in
   Bug|Feature|Task) ;;
   *) fail "--type must be Bug, Feature, or Task" ;;

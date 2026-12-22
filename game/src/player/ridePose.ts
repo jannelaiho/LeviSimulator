@@ -188,7 +188,11 @@ export function kickSledPose(t: Pose, speed: number, time: number, scale: number
   const footZ = (KICKSLED_PAD_Z - rootZ) / sc;
   legIK(t, -1, -0.1 / sc, footY, footZ);
   legIK(t, 1, (0.1 + 0.12 * kick) / sc, footY + 0.12 * kick * Math.max(0, Math.cos(time * 4.8)), footZ + (0.2 * Math.sin(time * 4.8) - 0.12) * kick);
-  for (const s of [-1, 1]) armIK(t, s, (s * KICKSLED_GRIP[0]) / sc, (KICKSLED_GRIP[1] - rootY) / sc - pelvisY, (KICKSLED_GRIP[2] - rootZ) / sc, bulk);
+  const gripX = KICKSLED_GRIP[0] / sc;
+  const gripY = (KICKSLED_GRIP[1] - rootY) / sc - pelvisY;
+  const gripZ = (KICKSLED_GRIP[2] - rootZ) / sc;
+  armIK(t, -1, -gripX, gripY, gripZ, bulk);
+  armIK(t, 1, gripX, gripY, gripZ, bulk);
   t.skis = 0;
   t.poles = false;
   return t;

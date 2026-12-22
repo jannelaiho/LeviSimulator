@@ -23,10 +23,23 @@ export class SeatPatience {
 }
 
 type RideAt = { x: number; z: number; kind: string };
+type RidePose = RideAt & { y: number; yaw: number; speed: number };
 
 /** A driver back from a lost connection can be far ahead; anyone else with the driver's old id counts only if beside us. */
 export function sameRide(ride: RideAt & { nick: string }, car: RideAt, driverNick: string | undefined): boolean {
   return Math.hypot(car.x - ride.x, car.z - ride.z) < 30 || (driverNick === ride.nick && car.kind === ride.kind);
+}
+
+/** keeps the name up to date, so a driver who renamed on the way is still known after a lost connection */
+export function followRide(ride: RidePose & { nick: string }, car: RidePose, driverNick: string | undefined): boolean {
+  if (!sameRide(ride, car, driverNick)) return false;
+  ride.x = car.x;
+  ride.y = car.y;
+  ride.z = car.z;
+  ride.yaw = car.yaw;
+  ride.speed = car.speed;
+  if (driverNick) ride.nick = driverNick;
+  return true;
 }
 
 export const CLOSE_RECONNECTING = 4000;

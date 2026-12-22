@@ -287,10 +287,7 @@ Object.assign(game, { hosting: false, active: false, phase: "idle" });
 sent.length = 0;
 const kept = m.packSeats([...fresh.seats, { score: 0, misses: 0, out: false }]);
 handles.net.hearQuest(2, "Two", "open", "molkky", open(2, 1, { seats: kept, f1: 5 }));
-check(
-  JSON.stringify(sent) === JSON.stringify(["join", "leave"].map((op) => [op, "molkky", [2, 1]])),
-  "a refunded friend tells the returning host they are gone, stake and all",
-);
+check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "someone with a seat in a game they do not play tells the host they are gone");
 
 {
   const clock = performance.now;
@@ -483,6 +480,13 @@ check(
   check(!ops(first).length, "but not for ever");
   close();
 
+  const going = host([7, 0]);
+  game.share.resolved(0, 1, -1, 4);
+  ops(going);
+  run(12);
+  check(!ops(going).length, "a throw in the middle of a game is told once");
+  close();
+
   const alone = host([0, 0]);
   game.share.resolved(0, 0, 0, 12);
   close();
@@ -491,9 +495,11 @@ check(
   check(!ops(alone).length, "a game without friends is not told again");
 
   const pot = (label, want, ...msgs) => {
-    const r = host([7, 0]);
+    const r = host([0, 0]);
     for (const [op, wait = 0] of msgs) {
-      net.hearQuest(7, "Seven", op, "molkky", [5, r]);
+      if (op === "join") net.hearQuest(7, "Seven", op, "molkky", [5, r]);
+      game.seatsNow = () => ({ ...mine, friends: [7, 0] });
+      if (op === "leave") net.hearQuest(7, "Seven", op, "molkky", [5, r]);
       t += wait * 1000;
     }
     check(game.share.staked(7) === want, label);
@@ -501,10 +507,12 @@ check(
   };
   pot("a friend in the game has a stake in the pot", true, ["join", 5]);
   pot("one who quits leaves it there", true, ["join", 5], ["leave"]);
+  pot("also one who quits right after joining", true, ["join"], ["leave"]);
   pot("one who got it back takes it out", false, ["join", 5], ["join"], ["leave"]);
+  pot("which a second goodbye does not change", false, ["join", 5], ["join"], ["leave", 5], ["leave"]);
   pot("in the next game they have a new one", true, ["join", 5]);
   remotes.delete(7);
-  check(!game.share.staked(7), "one who is gone from the room got it back");
+  check(!game.share.staked(7), "one who is gone from the room counts as having it back");
   remotes.set(7, { nick: "Seven", cur: { x: 0, z: 0, interior: "" } });
   const quit = host([7, 0]);
   net.hearQuest(7, "Seven", "leave", "molkky", [5, quit]);
@@ -519,9 +527,9 @@ check(
     t.g.players = [0, 0, 0, 5, 7].map((friend) => ({ name: "x", score: 5, misses: 0, out: false, friend }));
     return t;
   };
-  const result = (winner, out = [], three = -1) => ({
+  const result = (winner, out = []) => ({
     pins: [],
-    seats: [0, 1, 2, 3, 4].map((i) => ({ score: 5, misses: i === three ? 3 : 0, out: out.includes(i) })),
+    seats: m.unpackSeats(m.packSeats([0, 1, 2, 3, 4].map((i) => ({ score: 5, misses: 0, out: out.includes(i) })))),
     seat: 0,
     next: 3,
     winner,
@@ -538,9 +546,166 @@ check(
   t.g.remoteResult(result(1));
   t.g.hostGone();
   check(t.ends().length === 1 && !t.ends()[0].won && !t.ends()[0].refund, "a friend who lost while away has lost the stake");
-  t = five();
-  t.g.remoteResult(result(3, [4], 4));
-  check(t.ends()[0].pot === 50, "a friend put out by three misses and gone home still leaves the stake");
+}
+
+{
+  const perf = performance.now;
+  const wall = Date.now;
+  let t = 9e6;
+  performance.now = Date.now = () => t;
+  const nobody = { classList: { add: noop, remove: noop } };
+  const evening = (lastMoney = 100) => {
+    const all = [];
+    const seen = [];
+    const player = (id) => {
+      const p = { id, nick: `P${id}`, on: true, goneAt: Infinity, money: 100, frame: noop };
+      const { g } = table({ guest: false, phase: "idle", players: [], bet: 0, localSays: noop, stand: noop, powerFor: () => 0.5 });
+      g.ui = { el: nobody, cv: { style: {} } };
+      g.locals = [{ name: "Kaija" }, { name: "Pentti" }];
+      g.c.commands = { push: (c) => c.cmd && m.applyMinigameCommand(p.state, c.cmd) };
+      g.c.getState = () => p.state;
+      g.setPins = noop;
+      p.state = { stats: { money: 100, fun: 0 } };
+      p.g = g;
+      p.net = {
+        client: { isOnline: true },
+        selfId: id,
+        resumed: true,
+        remotes: { map: new Map() },
+        ...questNet(),
+        sendQuest: (op, qid, data) => {
+          if (!p.on) return false;
+          if (!m.validMinigame(qid, op, data, id, [0, 0, 0])) throw new Error(`refused ${op} ${data}`);
+          seen.push([id, op, ...data]);
+          for (const q of all) if (q.on) q.net.hearQuest(id, p.nick, op, qid, [...data]);
+          return true;
+        },
+      };
+      const parts = { net: p.net, minigames: { whenLoaded: (fn) => fn(g, { share: null }) } };
+      m.shareFeature.mount({
+        get: (k) => parts[k],
+        state: () => ({ ...p.state, player: { x: 0, z: 0, mode: "walk" } }),
+        onFrame: (_at, fn) => (p.frame = fn),
+        onDispose: noop,
+        debug: (_n, o) => (p.link = o.link),
+      });
+      all.push(p);
+      return p;
+    };
+    const run = (secs) => {
+      for (let i = 0; i < secs * 2; i++) {
+        t += 500;
+        for (const p of all) {
+          p.net.remotes.map.clear();
+          for (const q of all) if (q !== p && (q.on || t - q.goneAt < 30_000)) p.net.remotes.map.set(q.id, { nick: q.nick, cur: { x: 0, z: 0, interior: "" } });
+          p.frame();
+          if (p.g.phase === "settle" && (p.g.waitT -= 0.5) <= 0) p.g.phase = p.g.guest ? "wait" : "aim";
+          if (p.g.phase === "end" && (p.g.waitT -= 0.5) <= 0) p.g.close();
+        }
+      }
+    };
+    const drop = (p) => {
+      p.on = p.net.client.isOnline = false;
+      p.goneAt = t;
+      p.net.selfId = 0;
+    };
+    const back = (p) => {
+      p.on = p.net.client.isOnline = true;
+      p.net.selfId = p.id;
+    };
+    const [h, a, b] = [player(1), player(2), player(3)];
+    h.g.start(10);
+    run(5);
+    for (const p of [a, b]) {
+      p.link().join({ ...p.state, player: { x: 0, z: 0, mode: "walk" } });
+      if (p === b && lastMoney < 100) b.state.stats.money = lastMoney;
+      run(4);
+    }
+    const win = (seat) => {
+      h.g.players[seat].score = 50;
+      h.g.turn = seat;
+      h.g.finish(seat, seat, 10);
+    };
+    const money = () => [h, a, b].map((p) => p.state.stats.money).join();
+    return { h, a, b, run, drop, back, win, money, seen };
+  };
+  const check3 = (label, want, play) => {
+    const e = evening();
+    if (e.money() !== "90,90,90") return check(false, `${label}: everyone pays the stake (${e.money()})`);
+    play(e);
+    e.run(45);
+    check(e.money() === want, `${label} (host, friends: ${e.money()})`);
+  };
+  check3("a friend wins and is paid once, however often the result is told", "90,140,90", ({ win }) => win(3));
+  for (const away of [2, 12, 22])
+    check3(`a friend away for ${away} s as they win gets the pot`, "90,140,90", ({ a, drop, back, run, win }) => {
+      drop(a);
+      win(3);
+      run(away);
+      back(a);
+    });
+  check3("a friend away as they lose has lost the stake", "140,90,90", ({ a, drop, back, run, win }) => {
+    drop(a);
+    win(0);
+    run(10);
+    back(a);
+  });
+  for (const [who, seat, want] of [
+    ["the host", 0, "130,90,100"],
+    ["another friend", 3, "90,130,100"],
+  ]) {
+    check3(`${who} wins without the stake a friend took back`, want, ({ h, b, drop, back, run, win }) => {
+      drop(b);
+      run(27);
+      h.g.friendGone(4);
+      back(b);
+      run(6);
+      win(seat);
+    });
+    check3(`${who} wins while that friend is still away`, want, ({ b, drop, run, win }) => {
+      drop(b);
+      run(32);
+      win(seat);
+    });
+    check3(`${who} wins the stake of a friend who quit`, seat ? "90,140,90" : "140,90,90", ({ b, run, win }) => {
+      b.g.quit();
+      run(6);
+      win(seat);
+    });
+    check3(`${who} wins the stake of a friend who quit while away`, seat ? "90,140,90" : "140,90,90", ({ b, drop, back, run, win }) => {
+      drop(b);
+      run(2);
+      b.g.quit();
+      run(3);
+      back(b);
+      run(6);
+      win(seat);
+    });
+  }
+  check3("a host away for a moment as the game ends still tells the friends", "90,140,90", ({ h, drop, back, run, win }) => {
+    drop(h);
+    win(3);
+    run(5);
+    back(h);
+  });
+  const poor = evening(5);
+  poor.win(0);
+  poor.run(45);
+  check(poor.money() === "130,90,5", `one who could not pay when the seat came has no stake in the pot (${poor.money()})`);
+  const e = evening();
+  e.h.g.finish(0, 0, 10);
+  e.run(5);
+  const [, , run1] = e.seen.find((q) => q[1] === "done");
+  e.h.g.start(10);
+  e.run(3);
+  e.a.link().join({ ...e.a.state, player: { x: 0, z: 0, mode: "walk" } });
+  e.run(8);
+  check(
+    e.seen.filter((q) => q[1] === "done" && q[2] === run1).length > 1 && e.a.g.guest && e.a.g.phase !== "end",
+    "the old result told again does not end a friend's next game",
+  );
+  performance.now = perf;
+  Date.now = wall;
 }
 
 if (failures) {

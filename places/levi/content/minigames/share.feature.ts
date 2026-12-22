@@ -34,7 +34,7 @@ const RESEND_S = 8;
 const AWAY_S = 25;
 /** the result of a finished game is told again this often, for as long as a friend may be away */
 const RESULT_EVERY_S = 5;
-/** a friend who asks for a seat they have and leaves at once got the stake back; one who only leaves has given it up */
+/** a friend who asks for the seat they have and leaves at once got the stake back; one who only leaves has given it up */
 const REFUND_S = 2;
 
 const now = (): number => performance.now() / 1000;
@@ -57,6 +57,8 @@ function createLink(ctx: AppContext, net: Net, molkky: Molkky, ice: IceFishing) 
     awayAt: 0,
     id: 0,
     mine: null as OwnThrow | null,
+    /** the friend's game we took our stake back from while the host could not hear it */
+    unpaid: null as { host: number; run: number } | null,
     result: null as { data: (number | string)[]; next: number; until: number } | null,
     stakes: { game: "", asked: new Map<number, number>(), left: new Map<number, "refunded" | "forfeited">() },
   };
@@ -111,7 +113,7 @@ function installMolkkyShare(w: Link): void {
       if (!w.run) return;
       const [a, b] = packPins(w.molkky.pinsNow());
       const g = w.molkky.seatsNow();
-      const data = [w.net.selfId, w.run, seat, a, b, packSeats(g.seats), resultCode(next, winner), pts];
+      const data = [w.net.selfId || w.id, w.run, seat, a, b, packSeats(g.seats), resultCode(next, winner), pts];
       send(w, "done", MOLKKY_QID, data);
       const t = now();
       if (winner !== -1 && (g.friends[0] || g.friends[1])) w.result = { data, next: t + RESULT_EVERY_S, until: t + AWAY_S + RESULT_EVERY_S };
@@ -172,7 +174,8 @@ function leaveUnpaid(w: Link, g: HeardGame): void {
 
 function noteStake(w: Link, id: number, op: string, data: unknown[]): void {
   const st = w.stakes;
-  const [host, run] = w.molkky.hosting ? [w.net.selfId, w.run] : [w.follow.game?.host, w.follow.game?.run];
+  const g = w.follow.game;
+  const [host, run, friends] = w.molkky.hosting ? [w.net.selfId, w.run, w.molkky.seatsNow().friends] : [g?.host, g?.run, g?.friends];
   if (data[0] !== host || data[1] !== run) return;
   const game = `${host}:${run}`;
   if (st.game !== game) {
@@ -181,8 +184,9 @@ function noteStake(w: Link, id: number, op: string, data: unknown[]): void {
     st.left.clear();
   }
   if (id === data[0] || (op !== "join" && op !== "leave") || st.left.has(id)) return;
-  if (op === "join") st.asked.set(id, now());
-  else st.left.set(id, now() - (st.asked.get(id) ?? -99) < REFUND_S ? "refunded" : "forfeited");
+  if (op === "join") {
+    if (friends?.includes(id)) st.asked.set(id, now());
+  } else st.left.set(id, now() - (st.asked.get(id) ?? -99) < REFUND_S ? "refunded" : "forfeited");
 }
 
 function tellResult(w: Link, t: number): void {
@@ -220,10 +224,10 @@ function onMolkky(w: Link, id: number, nick: string, op: string, data: unknown[]
       else if (w.askedHost === g.host && w.askedRun === g.run && w.follow.mySeat() >= 0) {
         w.askedHost = w.askedRun = 0;
         if (w.molkky.active || distToPitch(w, p.x, p.z) > JOIN_M * 1.5 || !w.molkky.joinGame(g, w.follow.mySeat(), names(w, g))) leaveUnpaid(w, g);
-      } else if (w.follow.keepsMySeat()) {
-        // the host went quiet for so long that we took our stake back, and now it is back and still waiting for us
+      } else if (w.unpaid?.host === g.host && w.unpaid.run === g.run && w.follow.mySeat() >= 0) {
         leaveUnpaid(w, g);
-      }
+        w.unpaid = null;
+      } else if (w.follow.keepsMySeat()) send(w, "leave", MOLKKY_QID, [g.host, g.run]);
       return;
     }
     case "prog":
@@ -281,9 +285,10 @@ function join(w: Link, s: SimState): void {
 }
 
 function dropGame(w: Link, t: number): void {
+  const g = w.follow.game;
   if (!w.follow.expire(t)) return;
   w.mine = null;
-  w.molkky.hostGone();
+  if (w.molkky.hostGone() && g) w.unpaid = { host: g.host, run: g.run };
   w.molkky.othersGame(false, false);
 }
 

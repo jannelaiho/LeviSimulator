@@ -767,9 +767,10 @@ export class Molkky implements Minigame {
 
   private pot(): number {
     let stakes = this.players.length;
-    this.players.forEach((p, i) => {
-      if (p.friend && i !== this.mySeat && p.misses < 3 && this.share && !this.share.staked(p.friend)) stakes--;
-    });
+    for (let i = FRIEND_SEAT0; i < this.players.length; i++) {
+      const friend = this.players[i].friend;
+      if (friend && i !== this.mySeat && this.share && !this.share.staked(friend)) stakes--;
+    }
     return this.bet * stakes;
   }
 
@@ -1210,14 +1211,19 @@ export class Molkky implements Minigame {
     }
   }
 
-  hostGone(): void {
-    if (!this.guest || this.phase === "idle" || this.phase === "end") return;
+  /** true when the stake came back */
+  hostGone(): boolean {
+    if (!this.guest || this.phase === "idle" || this.phase === "end") return false;
     // the host closes its finished game while our slower screen still shows the last throw
-    if (this.pending && this.pending.winner !== -1) return this.applyResult();
+    if (this.pending && this.pending.winner !== -1) {
+      this.applyResult();
+      return false;
+    }
     this.refund();
     this.localSays("Game's off, then. Same time tomorrow.");
     this.guest = false;
     this.close();
+    return true;
   }
 
   giveUpPitch(): void {

@@ -106,5 +106,32 @@ for command in check fix; do
   if [[ $command = check ]]; then tool 1 check origin/main; else tool 0 fix origin/main; fi
 done
 tool 0 check origin/main
+
+# A full clone whose base was fetched shallow: the base no longer excludes old main commits, which must stay as they are.
+cd "$tmp/work"
+git checkout -q main && git commit -q --allow-empty -m 'fix: old main' -m 'Co-authored-by: a <a@example.invalid>'
+git commit -q --allow-empty -m 'fix: newer main' && fork=$(git rev-parse HEAD)
+git checkout -q -b stacked && git commit -q --allow-empty -m 'feat: agent' -m 'Claude-Session: x'
+git checkout -q main && git commit -q --allow-empty -m 'fix: main moved'
+git clone -q -b stacked "file://$tmp/work" "$tmp/moved" 2>/dev/null
+cd "$tmp/moved"
+git config user.name 'Pat Person' && git config user.email pat@example.invalid
+git fetch -q --depth 1 origin "+refs/heads/main:refs/remotes/origin/main"
+[[ $(git rev-parse --is-shallow-repository) = true ]]
+tool 0 fix origin/main
+[[ $(git rev-parse HEAD^) = "$fork" ]] || die 'fix rewrote old main commits after a shallow fetch of the base'
+
+# A clone that stays shallow, and a grep that breaks, stop the run instead of passing.
+git clone -q --depth 1 "file://$tmp/work" "$tmp/source" 2>/dev/null
+git clone -q "file://$tmp/source" "$tmp/still" 2>/dev/null
+cd "$tmp/still"
+tool 2 check HEAD
+grep -Fq 'shallow clone' "$tmp/out"
+cd "$tmp/work" && git checkout -q stacked
+before=$(git rev-parse HEAD)
+mkdir "$tmp/bin" && real_grep=$(command -v grep)
+printf '#!/bin/sh\n[ "$1" != -Eiv ] || exit 2\nexec "%s" "$@"\n' "$real_grep" >"$tmp/bin/grep" && chmod +x "$tmp/bin/grep"
+PATH="$tmp/bin:$PATH" tool 2 fix main
+[[ $(git rev-parse HEAD) = "$before" ]] || die 'a failed rewrite moved the branch'
 tool 2 check no-such-base
 printf '%s\n' 'PASS agent-commits finds commits that credit an agent and cleans them without touching files, merges or other authors'

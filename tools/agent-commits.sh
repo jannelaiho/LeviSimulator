@@ -16,7 +16,7 @@ check prints them and exits 1 when there are any. fix rewrites them in place: an
 checkout's user.name and user.email, and the lines are removed. Files, merges and other people's authorship stay as
 they are, and commits older than the first one that needs a change are not touched. It prints the command that undoes
 the rewrite. fix does not push and never edits a subject: it exits 1 and names the commit when a subject needs rewording
-by hand. In a shallow clone whose cut falls inside BASE..HEAD, both commands fetch the full history first.
+by hand. In a shallow clone both commands fetch the full history first.
 EOF2
 }
 
@@ -42,16 +42,14 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 base=$(git rev-parse --verify -q "$2^{commit}") || fail "unknown base commit: $2"
 
-# The cut of a shallow clone inside the range hides the branch's older commits, or counts old main commits as its own.
-cut_in_range() {
-  shallow=$(git rev-parse --git-path shallow)
-  [ -s "$shallow" ] || return 1
-  range=$(git rev-list "$base..HEAD") || fail "could not list the commits since $base"
-  printf '%s\n' "$range" | grep -Fxq -f "$shallow"
-}
-if cut_in_range; then
-  git fetch -q --unshallow || fail "this is a shallow clone and its history could not be fetched"
-  ! cut_in_range || fail "this clone is still shallow after git fetch --unshallow; fetch the full history of the base first"
+# A shallow clone hides the branch's older commits, or counts old main commits as its own, wherever its cut is.
+shallow() { [ "$(git rev-parse --is-shallow-repository)" = true ]; }
+if shallow; then
+  for remote in $(git remote); do
+    git fetch -q --unshallow --no-tags --no-write-fetch-head "$remote" HEAD || true
+    shallow || break
+  done
+  ! shallow || fail "this is a shallow clone and no remote gave its full history; run git fetch --unshallow URL, with the URL of the base's repository"
 fi
 
 list() {

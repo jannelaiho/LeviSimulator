@@ -33,13 +33,13 @@ export function inkRoom(m: ArtMaterials["room"]): void {
 }
 
 // screen.ts prints alpha 0.35 as it is: green 1 is paper, green 0 is ink
-const SIGN_TONE = "float signTone( vec3 a ) { return 0.6 * dot( a, vec3( 0.32, 0.53, 0.15 ) ) + 0.4 * max( a.r, max( a.g, a.b ) ); }\n";
+const tone = (r: number, g: number, b: number) => 0.6 * (0.32 * r + 0.53 * g + 0.15 * b) + 0.4 * Math.max(r, g, b);
 const SIGN = `
 #include <opaque_fragment>
 {
   vec3 a = sqrt( gl_FragColor.rgb );
-  float bright = signTone( a ), board = signTone( sqrt( texture2D( map, vec2( 0.01, 0.99 ) ).rgb ) );
-  float paper = board > 0.66 ? step( abs( bright - board ), 0.13 ) : step( 0.62, bright );
+  float bright = 0.6 * dot( a, vec3( 0.32, 0.53, 0.15 ) ) + 0.4 * max( a.r, max( a.g, a.b ) );
+  float paper = uBoard > 0.66 ? step( abs( bright - uBoard ), 0.13 ) : step( 0.62, bright );
   gl_FragColor = vec4( vec3( paper ), 0.35 );
 }
 `;
@@ -48,15 +48,23 @@ if ( diffuseColor.a < 0.08 ) discard;
 gl_FragColor = vec4( vec3( step( 0.65, diffuseColor.a ) ), 0.35 );
 `;
 
+/** How bright the board is behind the lettering, read once from a corner: a screen that moves must not turn over later. */
+function boardTone(map: THREE.Texture | null): number {
+  const cv = map?.image as HTMLCanvasElement | undefined;
+  const px = cv?.getContext?.("2d")?.getImageData(Math.floor(cv.width * 0.01), Math.floor(cv.height * 0.01), 1, 1).data;
+  return px ? tone(...([px[0]!, px[1]!, px[2]!].map((v) => (v / 255) ** 1.1) as [number, number, number])) : 0;
+}
+
 /** Lettering is ink on a light board and paper on a dark one. Neon carries its own ink around it, so it also reads on a lit wall. */
 export function inkSign(m: ArtMaterials["roomSign"]): void {
   const neon = m.blending === THREE.AdditiveBlending;
   if (m.transparent && !neon) return;
   // drawn last (signOrder) and unblended: glass, haze and light beams in front would change the alpha that means "ink"
   Object.assign(m, { blending: THREE.NoBlending, transparent: true, depthWrite: true });
+  const board = { value: neon ? 0 : boardTone(m.map) };
   m.onBeforeCompile = (s) => {
-    const main = neon ? "void main() {" : `${SIGN_TONE}void main() {`;
-    s.fragmentShader = s.fragmentShader.replace("void main() {", main).replace("#include <opaque_fragment>", neon ? NEON : SIGN);
+    s.uniforms.uBoard = board;
+    s.fragmentShader = `uniform float uBoard;\n${s.fragmentShader.replace("#include <opaque_fragment>", neon ? NEON : SIGN)}`;
   };
   m.customProgramCacheKey = () => (neon ? "manga-neon" : "manga-sign");
 }
@@ -71,6 +79,7 @@ export function inkWater(m: ArtMaterials["iceHole"]): void {
 
 // a puff is one wavering stroke of the pen, ink with paper beside it, that shortens as the puff fades
 const STEAM = `
+if ( opacity < 0.01 ) discard;
 vec2 q = gl_PointCoord - 0.5;
 float off = abs( q.x - 0.06 * sin( q.y * 15.0 ) ), thin = 1.0 - abs( q.y ) / min( 0.48, 0.8 * opacity );
 if ( off > 0.028 * thin ) discard;

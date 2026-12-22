@@ -339,7 +339,7 @@ export class TouchControls {
       cards?: [string, () => void][];
       toTitle?: () => void;
       qIdle?: () => boolean;
-      holdOnly?: (send: () => void) => void;
+      holdOnly?: (send: () => void) => boolean;
     },
   ) {
     const st = document.createElement("style");
@@ -654,10 +654,10 @@ export class TouchControls {
     let frames = 0;
     this.eHeld = true;
     this.eStop = false;
-    this.o.holdOnly?.(() => sendKey("KeyE", true));
+    const taken = this.o.holdOnly?.(() => sendKey("KeyE", true));
     const wait = (): void => {
       const ms = performance.now() - start;
-      const goesOn = !this.eStop && ms < WORK_MS && LONG_WORK.test(hold) && this.eHold === hold && !this.stick && held.has("KeyE");
+      const goesOn = taken && !this.eStop && ms < WORK_MS && LONG_WORK.test(hold) && this.eHold === hold && !this.stick && held.has("KeyE");
       if (++frames > 2 && ms > SHORT_HOLD_MS && !goesOn) {
         this.eHeld = false;
         sendKey("KeyE", false);

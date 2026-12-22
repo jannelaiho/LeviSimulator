@@ -504,14 +504,15 @@ export class ActionKeys {
     return this.held && this.held.key === key ? this.held.a : null;
   }
 
-  /** A press sent during `send` runs what the key does on a hold, at the next tick, and never what it does on a tap. */
-  holdOnly(send: () => void): void {
+  /** A press sent during `send` runs what the key does on a hold, at the next tick, and never what it does on a tap. False when the press was refused. */
+  holdOnly(send: () => void): boolean {
     this.only = true;
     try {
       send();
     } finally {
       this.only = false;
     }
+    return !!this.pending?.only;
   }
 
   press(key: ActionKey, s: SimState, now = performance.now() / 1000): boolean {

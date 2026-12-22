@@ -174,19 +174,19 @@ for (const [action, price] of [
   const s = m.newState();
   s.crime = { busk: { t: 0, coins: 0, x: 0, z: 0 } };
   s.player.x = s.player.z = 0;
-  const sing = () => {
-    for (let i = 0; i < 60; i++) glue.tickBusk(s, 1.5);
+  const sing = (secs) => {
+    for (let i = 0; i < secs; i++) glue.tickBusk(s, 1);
     return coins.length;
   };
-  check(sing() === 4, `two listeners give two coins each in a busking set (${coins.length})`);
+  check(sing(40) === 4, `two listeners give two coins each (${coins.length})`);
   glue.o.npcs.bodies.push(someone(3));
-  check(sing() === 6, `someone new who stops to listen gives as well (${coins.length})`);
-  glue.startBusk();
-  check(sing() === 12, `a new set after a full one is paid again (${coins.length})`);
-  glue.buskCrowdT = 10;
-  glue.startBusk();
-  for (let i = 0; i < 10; i++) glue.tickBusk(s, 1.5);
-  check(coins.length === 12, `stopping and starting again at once pays nothing more (${coins.length})`);
+  check(sing(20) === 6, `someone new who stops to listen gives as well (${coins.length})`);
+  const set = s.crime.busk;
+  s.crime.busk = null;
+  sing(3);
+  s.crime.busk = set;
+  check(sing(20) === 6, `stopping and starting again at once pays nothing more (${coins.length})`);
+  check(sing(40) === 12, `after a minute and a half the same people pay again (${coins.length})`);
 }
 
 {

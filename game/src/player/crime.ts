@@ -746,7 +746,8 @@ export class CrimeGlue implements StrikeHooks {
           this.o.hooks.toast("Stand still first. Busking at a jog is just shouting.", "info");
           return true;
         }
-        this.startBusk();
+        this.cmd({ a: "busk", on: true });
+        this.buskT = 1.5;
         return true;
     }
   }
@@ -853,16 +854,12 @@ export class CrimeGlue implements StrikeHooks {
     }
   }
 
-  private startBusk(): void {
-    this.cmd({ a: "busk", on: true });
-    this.buskT = 1.5;
-    if (this.buskCrowdT < BUSK_CROWD_FORGETS) return;
-    this.buskCrowdT = 0;
-    this.buskGave.clear();
-  }
-
   private tickBusk(s: SimState, dt: number): void {
     this.buskCrowdT += dt;
+    if (this.buskCrowdT >= BUSK_CROWD_FORGETS) {
+      this.buskCrowdT = 0;
+      this.buskGave.clear();
+    }
     if (!s.crime?.busk) return;
     this.buskT -= dt;
     if (this.buskT > 0) return;

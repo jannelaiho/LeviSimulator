@@ -5,7 +5,7 @@ import { F } from "../net/protocol";
 import type { RemoteCarView } from "../net/remotes";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, setModelWhole, type VehicleModel } from "./models";
 import { applyDamageLook } from "./crash";
-import { groundShade } from "./groundShade";
+import { GroundShade } from "./groundShade";
 import { quality } from "../render/quality";
 
 type Place = (m: VehicleModel, x: number, z: number, yaw: number, kind: VehicleKind, steer: number, speed: number, dt: number) => void;
@@ -51,12 +51,17 @@ export class RemoteCars {
   time = 0;
   zoom = 1;
   private frame = 0;
+  // friends are drawn after traffic has sent its own patches to the screen
+  private shade = new GroundShade();
+  private shadedFrame = 0;
 
   constructor(
     private group: THREE.Group,
     private place: Place,
     private offRoad: IsSoft,
-  ) {}
+  ) {
+    group.add(this.shade.mesh);
+  }
 
   get count(): number {
     return this.cars.size;
@@ -89,6 +94,10 @@ export class RemoteCars {
       this.cars.set(id, e);
     }
     e.seen = this.frame;
+    if (this.shadedFrame !== this.frame) {
+      this.shadedFrame = this.frame;
+      this.shade.restart();
+    }
     const m = e.m;
     m.root.visible = true;
     if (dt > 0) {
@@ -138,8 +147,9 @@ export class RemoteCars {
     for (const b of m.blue) b.color.setHex(Math.sin(this.time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
     if (!v.flip) {
       m.root.updateMatrixWorld();
-      groundShade.add(m.root.matrixWorld, VEHICLE_SPECS[kind].len, VEHICLE_SPECS[kind].wid, e.sink);
+      this.shade.add(m.root.matrixWorld, VEHICLE_SPECS[kind].len, VEHICLE_SPECS[kind].wid, e.sink);
     }
+    this.shade.show();
     const seatY = m.shape?.seatY;
     return { y, seatY, seatZ: seatY !== undefined ? m.shape?.seatZ : undefined };
   }
@@ -153,6 +163,10 @@ export class RemoteCars {
   }
 
   sweep(): void {
+    if (this.shadedFrame !== this.frame) {
+      this.shade.restart();
+      this.shade.show();
+    }
     for (const [id, e] of this.cars) if (this.frame - e.seen > 2) this.drop(id);
     this.frame++;
   }

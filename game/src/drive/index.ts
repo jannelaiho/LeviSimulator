@@ -719,7 +719,7 @@ export class DriveSystem {
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life));
-      if (!v.flip && !v.air) this.shadeUnder(m, v.kind, v.sink ?? 0);
+      if (!v.flip && !v.air && !(isCur && this.hood)) this.shadeUnder(m, v.kind, v.sink ?? 0);
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
         this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }

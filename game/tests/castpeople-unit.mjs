@@ -12,7 +12,10 @@ const out = await build({
   },
   loader: { ".css": "text" },
   bundle: true,
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   format: "esm",
+  platform: "neutral",
+  mainFields: ["module", "main"],
   write: false,
   logLevel: "silent",
 });

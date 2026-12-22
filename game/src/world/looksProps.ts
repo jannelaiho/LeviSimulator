@@ -1,6 +1,7 @@
 // Street and square dressing placed by props.ts after every other prop (so no existing takeable / knockable
 import { SQUARE_STREET, venueHasTag } from "../place/venues";
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { Pt } from "../types";
 import type { YardKit } from "./openYards/dressTypes";
 import { Proto, box, cyl, rod, type Part } from "./mesh";
@@ -434,7 +435,7 @@ function pavingMesh(poly: Pt[], hf: { heightAt(x: number, z: number): number }):
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geo.computeVertexNormals();
-  const mat = new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mat = artMaterial("paving", new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   const m = new THREE.Mesh(geo, mat);
   m.name = "tori-paving";
   m.receiveShadow = true;

@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { hitsTallSolid } from "../world/tallSolids";
 import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
@@ -257,8 +258,10 @@ const onAfterStep = (k: Fly, t: TickInfo): void => {
       else k.yieldT = 0;
     }
   }
+  const grounded = k.flight.landed;
   const r = stepFlight(k.flight, k.stick, k.probes, t.dt, k.engine);
   if (r === "crash") return leave(k, s, "crash");
+  if (grounded && !k.flight.landed) deed(s, "heli");
   pinPlayer(k, s);
 };
 

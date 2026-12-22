@@ -50,6 +50,9 @@ m.openTrip(anna);
 m.saveNote("n", TRIP, "mine");
 m.saveNote("n", ROOM, "ours");
 eq("notes are kept apart too", `${m.noteOn("n", TRIP)} ${m.noteOn("n", ROOM)}`, "mine ours");
+m.saveNote("n", "5:moose:0", "5:moose:0|||5|0");
+m.openTrip(anna);
+eq("a note that starts with its happening keeps it dealt with", m.doneEncounters.has("5:moose:0"), true);
 m.openTrip(ben);
 eq("per character", `${m.noteOn("n", TRIP)} ${m.noteOn("n", ROOM)}`, " ours");
 

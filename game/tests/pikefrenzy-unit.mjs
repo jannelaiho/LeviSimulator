@@ -108,7 +108,7 @@ const POND = (x) => ({
     [x - 100, 100],
   ],
 });
-const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
+const player = (room, tripTime = 5000, dayShift = 0, isOnline = true, { save = {}, mapOpen = false } = {}) => {
   const sent = [];
   const paid = [];
   const ice = { camp: null, setCrowd: noop };
@@ -127,7 +127,12 @@ const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
   if (!dayShift) pf.force(tripTime);
   const tick = (sec = 0) => {
     clock += sec;
-    frame({ playing: true, state: { time: tripTime } });
+    const state = Object.assign(save, { time: tripTime, stats: save.stats ?? { money: 0, fun: 0 } });
+    const before = paid.length;
+    frame({ playing: true, state });
+    if (mapOpen || paid.length === before) return;
+    for (const command of paid.slice(before)) R.applyPikeCommand(state, command);
+    frame({ playing: true, state });
   };
   const sleep = (min) => (tripTime += min);
   tick();
@@ -161,6 +166,23 @@ A.ice.onGiant(17);
 A.tick();
 A.tick(R.HOLD_S + 0.1);
 ok(!A.paid.length && A.sent.some((q) => q[2][1] === 1), "after a reload the winner is not paid again and still reminds the room");
+storage.removeItem("levi.pike.won");
+const landOnline = (p) => {
+  p.ice.onGiant(17);
+  p.tick();
+  p.tick(R.HOLD_S + 0.1);
+  return p.paid.length;
+};
+const save = {};
+A = player("a", 5000, 0, true, { save, mapOpen: true });
+ok(landOnline(A) === 1 && storage.getItem("levi.pike.won") === null, "won online with the map open: no money yet, so no note");
+A = player("a", 5000, 0, true, { save });
+ok(landOnline(A) === 1 && save.stats.money === R.PRIZE_EURO, "the page closed there: the pike can be won again, and is paid");
+A = player("a", 5000, 0, true, { save });
+ok(landOnline(A) === 0, "won online and paid: not again after a reload");
+storage.removeItem("levi.pike.won");
+A = player("a", 5000, 0, true, { save: JSON.parse(JSON.stringify(save)) });
+ok(landOnline(A) === 0 && storage.getItem("levi.pike.won") === `a:${DAY}`, "not even when the money was saved and the browser's note was not");
 storage.removeItem("levi.pike.won");
 const TRIP_DAY = 2;
 const NOON = 720;

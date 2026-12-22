@@ -6,7 +6,7 @@ import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { noteOn } from "../events/done";
 import { notify } from "../ui/notif";
-import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, REMIND_S, windowAt, WON_KEY, type Window } from "./rules";
+import { ALERT_MIN, Claims, GIANT_ODDS, giantKg, REMIND_S, ROOM_WON_KEY, windowAt, WON_KEY, type Window } from "./rules";
 
 declare module "../features/context" {
   interface Handles {
@@ -75,6 +75,8 @@ export default defineFeature("pikefrenzy", {
     let room = "";
     let claimKey = "";
     let wonKey = storedWin();
+    // won, but the prize is not in the save yet: until it is, closing the page must leave the pike to be won again
+    let owed = "";
     let dayShift = 0;
     let lastTime = -1;
     let skipped = 0;
@@ -193,6 +195,11 @@ export default defineFeature("pikefrenzy", {
       }
       if (w && w !== restored && net.client.isOnline) {
         restored = w;
+        const paid = f.state.claims?.[ROOM_WON_KEY];
+        if (paid && paid !== wonKey && paid.endsWith(`:${w.day}`)) {
+          wonKey = paid;
+          storeWin(paid);
+        }
         if (wonKey.endsWith(`:${w.day}`)) pf.claims.restore(w.day);
       }
       if (w && w !== restored && !net.client.isOnline && !dayShift) {
@@ -215,12 +222,16 @@ export default defineFeature("pikefrenzy", {
       if (landed && !unsent && pf.claims.settle(landed, nowSec())) {
         if (claimKey) {
           wonKey = claimKey;
-          storeWin(claimKey);
+          owed = claimKey;
         }
         landed = 0;
-        ctx.push({ type: "pike", kg: landedKg });
+        ctx.push({ type: "pike", kg: landedKg, room: claimKey || undefined });
         ctx.toast("You landed the giant pike first! The whole lake saw it.", "good");
         phone.sceneShot(CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)]);
+      }
+      if (owed && f.state.claims?.[ROOM_WON_KEY] === owed) {
+        storeWin(owed);
+        owed = "";
       }
       const on = !!w && live() && !!ice?.camp;
       if (ice) {

@@ -1,5 +1,6 @@
 import { type IUniform, MathUtils, Vector3 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
+import { animeAnimals } from "./animals";
 import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
 import { animeHeads } from "./heads";
 import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
@@ -9,6 +10,7 @@ import { animeCloudTones, animePalette } from "./palette";
 import { animeBodyVertex, animePeople } from "./people";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
 import { ANIME_SNOW_F } from "./snow";
+import css from "./ui.css?inline";
 import { animeGlass, animeLampPools, animeLayHeadlights, animeParkedPart, animeProps, animeThings, animeVehiclePart } from "./vehicles";
 
 function edit(text: string, from: string, to: string): string {
@@ -51,6 +53,7 @@ function onSky(sky: ArtSkyFrame): void {
 }
 
 export default {
+  css,
   setup() {
     patchCelShading();
     patchAnimeTone();
@@ -95,6 +98,7 @@ export default {
         shader.vertexShader = animeBodyVertex(shader.vertexShader);
       };
     },
+    animals: animeAnimals,
     glass: animeGlass,
     things: animeThings,
     lampPools: animeLampPools,

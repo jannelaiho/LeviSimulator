@@ -161,6 +161,8 @@ The map data keeps its own licence:
   [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
   [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). The OpenStreetMap-derived data in
   `game/public/world/features.json` is available under the ODbL.
+- Fells on the horizon (`places/levi/skyline.json`): made from GMTED2010 elevation data courtesy of the U.S. Geological
+  Survey, public domain.
 - [three.js](https://github.com/mrdoob/three.js) is © three.js authors, MIT License.
 
 All bars, venues, brands, songs and characters in the game are fictional parodies. This is a fan project and

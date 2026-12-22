@@ -4,11 +4,11 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { SlimBloomPass } from "./bloom";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
-import { FOG_A } from "./atmosphere";
+import { FOG_A, SUN_DISC } from "./atmosphere";
 import { beginLowGrade, endLowGrade, GRADE_GLSL } from "./lowGrade";
 import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
-import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style";
+import { StylePass, STYLE_L, STYLE_RIM, STYLE_SUN, stylePrefs } from "./style";
 import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
@@ -399,6 +399,7 @@ export class Graphics {
     const lit = this.spec.styleLight && stylePrefs.lighting;
     STYLE_L[0] = lit ? 0.5 : 0;
     STYLE_L[1] = lit ? (outdoor ? 0.35 + 0.25 * this.night : 0.3) : 0;
+    STYLE_SUN[1] = outdoor ? SUN_DISC.lift : 0;
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);
     const gk = outdoor ? this.grade : INDOOR_KEY;

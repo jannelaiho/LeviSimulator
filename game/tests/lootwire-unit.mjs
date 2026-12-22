@@ -109,4 +109,18 @@ for (const id of gunKinds) {
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
+{
+  const s = M.newState(0, 0, 1);
+  const take = (id, left) => M.applyLootCommand(s, { a: "pocket", id, left }, {});
+  take("thermos");
+  M.applyLootCommand(s, { a: "use", i: 0 }, {});
+  const left = s.loot.pocket[0].n;
+  M.applyLootCommand(s, { a: "remove", i: 0 }, {});
+  take("thermos", left);
+  ok(left === 1 && s.loot.pocket[0].n === 1, "a thermos left with one cup is picked up with one cup");
+  M.applyLootCommand(s, { a: "remove", i: 0 }, {});
+  take("thermos", 99);
+  take("firecrackers", 0);
+  ok(s.loot.pocket[0].n === 2 && s.loot.pocket[1].n === 3, "a message from a friend never gives more than a full item, and an old one gives a full item");
+}
 process.exit(bad ? 1 : 0);

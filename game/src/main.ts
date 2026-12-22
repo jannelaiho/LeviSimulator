@@ -1,6 +1,6 @@
 import { markWorldLoaded } from "./telemetry/errorsEarly";
 import "./ui/style.css";
-import { debugTargets } from "./player/actions";
+import { debugAction, debugTargets } from "./player/actions";
 import { takeCarryOn, takeStyleNotice } from "./art/styles";
 import { frameCap } from "./render/frameCap";
 import { startBackgroundTicker } from "./ui/bgTicker";
@@ -16,6 +16,7 @@ function installDebugHandles(g: Game, prompt: PromptLine): void {
   Object.assign(window, {
     __leviPromptAll: () => prompt.all.replace(/<[^>]+>/g, ""),
     __leviTargets: () => debugTargets(g.run.state),
+    __leviAction: () => debugAction(g.run.state),
     __leviClock: g.worldClock,
   });
   const levi = {

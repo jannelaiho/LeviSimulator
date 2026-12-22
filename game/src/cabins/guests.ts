@@ -1,4 +1,6 @@
-import { CABINS, DECOR, ROOM_TOKEN, type DecorId } from "./catalogue";
+import type { SimState } from "../sim/types";
+import { FINDS, findsFromMask, type FindId } from "../fishnet/finds";
+import { cabinOf, CABINS, DECOR, hasKey, ROOM_TOKEN, type DecorId } from "./catalogue";
 
 /** Quest-relay id for decoration messages between a host and their guests (see net/protocol.ts). */
 export const CABIN_QID = "cabin";
@@ -15,6 +17,15 @@ export function cabinOfRoom(id: string): string | null {
     if (id === c.id || (id.length > n && id.charCodeAt(n) === 58 && id.startsWith(c.id))) return c.id;
   }
   return null;
+}
+
+/** True in a room of a cabin this character holds a key to. Allocation-free: the prompt asks every frame. */
+export function inOwnRoom(s: SimState, id: string): boolean {
+  const cabin = cabinOfRoom(id);
+  if (!cabin || !hasKey(s, cabin)) return false;
+  if (id === cabin) return true;
+  const tok = cabinOf(s).room;
+  return tok !== undefined && id.length === cabin.length + 1 + tok.length && id.endsWith(tok);
 }
 
 export function parseRoom(id: unknown): { cabin: string; token: string } | null {
@@ -49,7 +60,7 @@ export interface Pass {
 
 export class Guests {
   readonly passes: Pass[] = [];
-  private readonly decor = new Map<string, number>();
+  private readonly decor = new Map<string, { mask: number; finds: number }>();
   onDrop: ((room: string) => void) | null = null;
 
   private drop(i: number): void {
@@ -93,19 +104,25 @@ export class Guests {
     for (let i = this.passes.length - 1; i >= 0; i--) if (!online(this.passes[i].host)) this.drop(i);
   }
 
-  decorFrom(sender: number, room: unknown, mask: unknown, senderInRoom: boolean): boolean {
+  decorFrom(sender: number, room: unknown, mask: unknown, senderInRoom: boolean, finds: unknown = 0): boolean {
     if (!parseRoom(room) || typeof mask !== "number" || !Number.isInteger(mask) || mask < 0 || mask >= 1 << DECOR.length) return false;
     const id = room as string;
     const fromHost = this.passes.some((p) => p.host === sender && p.room === id);
     if (!fromHost && !(senderInRoom && !this.hasPass(id))) return false;
-    if (this.decor.get(id) === mask) return false;
+    const known = typeof finds === "number" && Number.isInteger(finds) && finds > 0 ? finds % (1 << FINDS.length) : 0;
+    const had = this.decor.get(id);
+    if (had?.mask === mask && had.finds === known) return false;
     this.decor.delete(id);
-    this.decor.set(id, mask);
+    this.decor.set(id, { mask, finds: known });
     if (this.decor.size > DECOR_KEEP) this.decor.delete(this.decor.keys().next().value as string);
     return true;
   }
 
   decorOf(room: string): DecorId[] {
-    return decorFromMask(this.decor.get(room) ?? 0);
+    return decorFromMask(this.decor.get(room)?.mask ?? 0);
+  }
+
+  findsOf(room: string): FindId[] {
+    return findsFromMask(this.decor.get(room)?.finds ?? 0);
   }
 }

@@ -30,6 +30,7 @@ export { Vector3 } from "three";
   bundle: true,
   format: "esm",
   platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
   define: { "import.meta.env": '{"DEV":false}' },
@@ -325,6 +326,11 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
         name: () => k.room,
         now: real,
         byField: () => true,
+        watch: (witness, now) => {
+          const others = c.clients.filter((q) => q !== k && q.on && q.room === k.room && q.late[0]);
+          const { s, l } = k.glue.deer;
+          witness.watch(new Map(others.map((q) => [q.id, { cur: { x: q.late[0].s, z: q.late[0].l } }])), now, s, l);
+        },
         send: (op, data) => k.on && !!post.push({ at: real() + delay, from: k, room: k.room, op, data }),
         paid: (eur) => (k.pay += eur),
       };
@@ -484,6 +490,80 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
     `somebody who only watched, wherever they stood, is not paid when the driver drops out just before the end (${watched})`,
   );
   {
+    const finish = (stand, left, id) => {
+      forget();
+      const g = game([3, 8]);
+      const [watcher, driver] = g.clients;
+      watcher.me = { ...stand };
+      driver.me = { s: -6, l: 16 };
+      while (homeOf(driver.glue.deer) > left || g.now < 2010) g.run(TICK, drive(driver));
+      driver.on = false;
+      const last = g.join(id);
+      last.me = { ...driver.me };
+      driver.me = null;
+      g.run(M.realSecs(2036 - g.now), drive(last));
+      return { pay: last.pay, led: watcher.glue.herd.gained(id), watcher: watcher.pay, held: last.glue.stage === "held" };
+    };
+    const stands = [
+      { s: 34, l: 60 },
+      { s: 30, l: 18 },
+      { s: 36, l: 32 },
+    ];
+    const reloads = stands.flatMap((at) => [9.5, 11, 13, 15].map((left) => finish(at, left, 9)));
+    const said = reloads.map((r) => `${r.pay}/${r.watcher}/${r.led.toFixed(1)}`).join(" ");
+    ok(
+      reloads.every((r) => r.held && r.pay > 0 && r.watcher === 0) && reloads.some((r) => r.led < M.HELP_MIN_M),
+      `a driver who reloads near the end and walks her the last bit is paid, who stands by is not (${said})`,
+    );
+
+    forget();
+    const g = game([3, 4, 8]);
+    const [keeper, friend, driver] = g.clients;
+    keeper.me = { s: 34, l: 60 };
+    friend.me = { s: 34, l: 70 };
+    driver.me = { s: -6, l: 16 };
+    while (homeOf(driver.glue.deer) > 9 || g.now < 2010) g.run(TICK, drive(driver));
+    driver.on = false;
+    friend.me = { ...driver.me };
+    driver.me = null;
+    g.run(M.realSecs(2036 - g.now), drive(friend));
+    const did = friend.glue.herd.gained(M.ME);
+    ok(
+      did < M.HELP_MIN_M && friend.pay > 0 && friend.pay < M.PAY_MAX / 2 + 5 && keeper.pay === 0,
+      `a friend who takes over for the last ${did.toFixed(1)} m when the driver has left gets a share (€${friend.pay})`,
+    );
+  }
+
+  {
+    const lie = (lead, { late = false, near = false, drop = false } = {}) => {
+      forget();
+      const g = game([3, 8]);
+      const [me, liar] = g.clients;
+      me.me = { s: 34, l: 30 };
+      liar.me = near ? { s: 60, l: 50 } : { s: 34, l: 300 };
+      g.run(15);
+      if (drop) {
+        me.on = false;
+        g.run(1);
+        me.on = true;
+        g.run(8);
+      }
+      let seer = me;
+      if (late) {
+        seer = g.join(5);
+        seer.me = { s: 34, l: 30 };
+        g.run(8);
+      }
+      seer.link.hear(8, "done", [M.seedDay(day("w:bolt")), 1200, lead, 0]);
+      return seer.glue.stage;
+    };
+    ok(lie(8) === "loose", "a catch by somebody seen far away since the deer got loose is ignored");
+    ok(lie(8, { near: true }) === "held", "a catch by somebody who has been near is believed");
+    ok(lie(77) === "held" && lie(3) === "held", "and so is one told from far away, when its driver has left or was near");
+    ok(lie(8, { drop: true }) === "held", "after a dropped connection nobody is doubted");
+    ok(lie(8, { late: true }) === "held", "who came in the middle doubts nobody");
+  }
+  {
     const push = (herd, id, from, secs) => {
       for (let i = 0; i < secs / DT; i++) {
         herd.put(id, from, 32, false);
@@ -579,6 +659,7 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
     name: () => "levi",
     now: () => clock,
     byField: () => !far,
+    watch: () => {},
     send: (...m) => !!sent.push(m),
     paid: (...m) => paid.push(m),
   };

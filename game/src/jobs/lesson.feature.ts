@@ -1,7 +1,7 @@
 import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { audio } from "../audio";
-import { Actors } from "../events/actors";
+import { type Actor, Actors } from "../events/actors";
 import { type AppContext, defineFeature } from "../features/context";
 import { type Ctx, unseen } from "../npc/common";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -25,6 +25,7 @@ import {
   settleLesson,
   SkiClass,
 } from "./lesson";
+import { SharedLesson, type WaitingClass } from "./lessonShare";
 
 const MEET_M = 6;
 const PULL_UP_M = 3.2;
@@ -33,7 +34,7 @@ const STATION_M = 16;
 const SCARED_AT = 0.35;
 const SCARED_EVERY_S = 4;
 
-interface Place {
+interface Place extends WaitingClass {
   school: School;
   cls: SkiClass;
   names: readonly string[];
@@ -50,13 +51,23 @@ type LessonSt = ReturnType<typeof createState>;
 const keysOf = (lift: string, batch: number): string[] => Array.from({ length: PUPILS }, (_, i) => `lesson:${lift}:${batch}:${i}`);
 
 function createState(ctx: AppContext) {
-  return {
+  const actors = new Actors();
+  const places: Place[] = [];
+  const share = ctx.get("npcShare");
+  const st = {
     ctx,
     events: ctx.get("events"),
     profiles: ctx.get("profiles"),
     boards: new JobBoards(ctx.scene),
-    actors: new Actors(),
-    places: [] as Place[],
+    actors,
+    places,
+    shared: new SharedLesson(
+      actors,
+      places,
+      (): Place | null => st.job,
+      (x, z) => share.watched(x, z),
+      (p): void => clearWaiting(st, p as Place),
+    ),
     job: null as Place | null,
     jobState: null as SimState | null,
     waited: 0,
@@ -66,6 +77,19 @@ function createState(ctx: AppContext) {
     mouth: new THREE.Vector3(),
     probe: new THREE.Vector3(),
   };
+  return st;
+}
+
+function clearWaiting(st: LessonSt, p: Place): void {
+  for (const k of p.keys) st.actors.remove(k);
+  nextClass(p);
+}
+
+function nextClass(p: Place): void {
+  p.shown = false;
+  p.batch++;
+  p.keys = keysOf(p.school.lift, p.batch);
+  p.cls.gather();
 }
 
 function inStation(lifts: readonly LiftData[], own: string, x: number, z: number): boolean {
@@ -94,6 +118,7 @@ function placeSchools(st: LessonSt): void {
       cls: new SkiClass(school),
       names: CLASS_NAMES[n % CLASS_NAMES.length],
       shown: false,
+      away: 0,
       batch: 0,
       keys: keysOf(school.lift, 0),
       x,
@@ -105,10 +130,8 @@ function placeSchools(st: LessonSt): void {
 function finish(st: LessonSt): void {
   const p = st.job;
   if (!p) return;
-  p.shown = false;
-  p.batch++;
-  p.keys = keysOf(p.school.lift, p.batch);
-  p.cls.gather();
+  st.shared.end();
+  nextClass(p);
   st.job = null;
   st.jobState = null;
   if (st.events.jobTarget === st.target) st.events.jobTarget = null;
@@ -185,6 +208,11 @@ function installActions(st: LessonSt): void {
         const p = classAt(st, s);
         if (!p || !onSkis(s)) return false;
         p.cls.start(s.player.x, s.player.z);
+        st.shared.start(
+          p.keys,
+          p.keys.map((k) => pupilActor(st, k)),
+          p.cls.pupils,
+        );
         ctx.toast(LINES.start, "info");
       },
     }),
@@ -264,13 +292,18 @@ function mark(st: LessonSt, p: Place): void {
 }
 const isDown = (p: { down: number }): boolean => p.down > 0;
 
+function pupilActor(st: LessonSt, key: string): Actor {
+  const a = st.actors.get(key, "kid", "kid");
+  a.look.hatType = 1;
+  a.plough = 1;
+  return a;
+}
+
 function drawClass(st: LessonSt, p: Place): void {
   const { world } = st.ctx;
   for (let i = 0; i < PUPILS; i++) {
     const k = p.cls.pupils[i];
-    const a = st.actors.get(p.keys[i], "kid", "kid");
-    a.look.hatType = 1;
-    a.plough = 1;
+    const a = pupilActor(st, p.keys[i]);
     const act = k.down > 0 ? "hurt" : "ski";
     st.actors.set(a, k.x, world.heightAt(k.x, k.z), k.z, Math.atan2(-k.dirX, -k.dirZ), act, k.v);
   }
@@ -298,10 +331,11 @@ function installFrame(st: LessonSt): void {
       if (q.shown) drawClass(st, q);
     }
     st.actors.end();
+    st.shared.frame(f.paused ? 0 : f.dt);
   });
   st.ctx.npcs.extras.push((c: Ctx) => {
     for (const q of st.places) {
-      if (q.shown || (q !== st.job && !lessonsOpen(c.hour * 60))) continue;
+      if (q.shown || q.away > 0 || (q !== st.job && !lessonsOpen(c.hour * 60))) continue;
       const k = q.cls.pupils[1];
       const near = Math.hypot(k.x - c.px, k.z - c.pz) < DRAW_M;
       if (near && unseen(c, k.x, st.ctx.world.heightAt(k.x, k.z), k.z)) q.shown = true;
@@ -311,10 +345,12 @@ function installFrame(st: LessonSt): void {
 }
 
 export default defineFeature("lesson", {
-  after: ["profiles", "events", "jobs"],
+  after: ["profiles", "events", "jobs", "npcShare"],
   mount(ctx) {
     const st = createState(ctx);
     placeSchools(st);
+    const share = ctx.get("npcShare");
+    share.classes = st.shared;
     installActions(st);
     installFrame(st);
     ctx.debug("lesson", {
@@ -324,6 +360,7 @@ export default defineFeature("lesson", {
     });
     ctx.onDispose(() => {
       finish(st);
+      share.classes = null;
       st.boards.dispose();
     });
   },

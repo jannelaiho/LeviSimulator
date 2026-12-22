@@ -38,6 +38,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog) |
 | Shadows, outlines, snow on roofs | `values` |
 | Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
+| Buildings: paint, trim, the shape of a finished building | `values.buildings`, `models.bendBuilding`, `materials.walls`, `logs`, `roofs`, `fittings`, `signs` |
 | Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body` |
 | Vehicles, lifts and event props | `values.vehiclePart`, `materials.things` (called for each paint), `glass`, `bubbles`, `sparks`; `materials.lampPools` and `models.layHeadlights` for the light they throw; mission markers are `beacons` and `beaconIcons` |
 | Parked cars and other village props | `values.parkedPart`, `materials.props` |

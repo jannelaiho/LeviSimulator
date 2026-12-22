@@ -70,6 +70,7 @@ export default defineFeature("setups", {
           suggestion,
           false,
         );
+        if (ok) phone.revealSheet();
         return ok || "offline or post prompts are switched off";
       },
       gun(id: GunId = "rifle", draw = true): Result {

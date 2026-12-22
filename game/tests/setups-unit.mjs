@@ -33,6 +33,7 @@ const posed = [];
 const added = new Map();
 const groups = new Map();
 let selfId = 0;
+let revealed = 0;
 const debug = {};
 const state = { player: { x: 100, z: 200, yaw: 0 }, crime: {} };
 const handles = {
@@ -40,7 +41,7 @@ const handles = {
     id: { nick: "me", look: [0, 0, 0, 0, 0, 0, 0] },
     remotes: { map: added, add: (id, nick) => added.set(id, { nick, push() {} }), remove: (id) => added.delete(id), serverNow: () => 0 },
   },
-  phone: { isOpen: false, open() {}, close() {}, feed: { offer: () => true } },
+  phone: { isOpen: false, open() {}, close() {}, feed: { offer: () => true }, revealSheet: () => revealed++ },
   quests: {
     coop: {
       groups,
@@ -103,7 +104,7 @@ ok(S.bear(30) === true && typeof S.moose(30) === "string", "bear / moose report 
 S.traffic(-5, 6, 0.3);
 S.traffic(null);
 ok(posed[0].x === -5 && posed[0].z === 6 && posed[0].yaw === 0.3 && posed[1] === null, "traffic: places the picture car and takes it away");
-ok(S.postSheet() === true, "postSheet asks the feed to offer");
+ok(S.postSheet() === true && revealed === 1, "postSheet offers a photo and shows the sheet");
 pushed.length = 0;
 ok(typeof (await S.interior("nope")) === "string", "interior: an unknown venue is refused");
 ok((await S.interior("v1", "bar")) === true && entered[0] === "v1", "interior: walks in and stands on the point");

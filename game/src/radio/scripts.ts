@@ -220,7 +220,7 @@ export const SURPRISE_NEWS: Record<string, [now: string, over: string]> = {
   ],
   lastparcels: [
     "Joulupukki has been seen sitting down by the village square. Even he needs a moment this evening.",
-    "Joulupukki has left the bench by the village square. We did not ask where the sack went.",
+    "Nothing more to report about Joulupukki's sit-down by the village square. We did not ask about the sack.",
   ],
 };
 

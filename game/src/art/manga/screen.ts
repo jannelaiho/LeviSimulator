@@ -6,6 +6,7 @@ import { LOW_INK, LOW_SPECKS } from "./low";
 import { printMenus } from "./menus";
 import { INK_PASS } from "./page";
 import { clearHaze } from "./patch";
+import { INK_WAY, plateUniforms, setPlates, UNPACK } from "./plates";
 import { SKY_INK } from "./sky";
 import { AIR, AIR_PARS, airUniforms, setAir, stockAt } from "./stocks";
 
@@ -15,7 +16,7 @@ uniform vec4 uProj;
 uniform vec2 uRes, uSlide, uLight;
 uniform mat4 uCam;
 uniform vec3 uCamPos;
-uniform float uNight, uOutdoor, uTime, uS;
+uniform float uNight, uOutdoor, uTime, uS, uWay;
 ${AIR_PARS}
 varying vec2 vUv;
 vec2 gUv;
@@ -169,6 +170,7 @@ vec2 hand( vec2 pg ) {
 ${LOW_INK}
 #endif
 
+${UNPACK}
 void main() {
   vec2 pg = ( vUv * uRes + uSlide ) / uS;
   gUv = vUv + hand( pg );
@@ -210,14 +212,14 @@ void main() {
     if ( uOutdoor > 0.5 ) ink = mix( ink, rest, ( ink > rest ? 0.8 : 0.55 ) * smoothstep( 20.0, 350.0, dist ) );
     if ( uFog > 0.0 ) ink = weatherInk( ink, normalize( mat3( uCam ) * v ), dist, pg, px );
   }
-  gl_FragColor = vec4( ink, 0.0, 0.0, 1.0 );
+  gl_FragColor = vec4( ink, plateAt( tone, sky, ink ) );
 }`;
 
 // Prints the plate: finds the direction of each ink edge and blends along it, so edges do not crawl in steps.
 const PRINT = `
 uniform sampler2D tInk;
 uniform vec2 uRes;
-uniform vec3 uPaper, uTone, uInk;
+uniform vec3 uPaper, uTone, uInk, uLit[3], uShade[3];
 varying vec2 vUv;
 void main() {
   vec2 t = 1.0 / uRes;
@@ -235,6 +237,16 @@ void main() {
     float w = 0.5 * n + 0.25 * ( texture2D( tInk, vUv - dir * 0.5 ).r + texture2D( tInk, vUv + dir * 0.5 ).r );
     m = w < lo || w > hi ? n : w;
   }
+  vec3 p = 0.25 * ( texture2D( tInk, vUv + 0.25 * t ).gba + texture2D( tInk, vUv - 0.25 * t ).gba + texture2D( tInk, vUv + vec2( t.x, -t.y ) * 0.25 ).gba + texture2D( tInk, vUv + vec2( -t.x, t.y ) * 0.25 ).gba );
+  float any = min( 1.0, p.x + p.y + p.z );
+  if ( any > 0.01 ) {
+    float bare = 1.0 - any;
+    vec3 lit = uPaper * bare + uLit[0] * p.x + uLit[1] * p.y + uLit[2] * p.z;
+    vec3 shade = uTone * bare + uShade[0] * p.x + uShade[1] * p.y + uShade[2] * p.z;
+    float k = max( 0.0, m * 2.0 - 1.0 );
+    gl_FragColor = vec4( m < 0.5 ? mix( lit, shade, m * 2.0 ) : mix( shade, uInk, mix( k, k * k, any ) ), 1.0 );
+    return;
+  }
   gl_FragColor = vec4( m < 0.5 ? mix( uPaper, uTone, m * 2.0 ) : mix( uTone, uInk, m * 2.0 - 1.0 ), 1.0 );
 }`;
 
@@ -243,7 +255,7 @@ const _d = new THREE.Vector3();
 export class MangaScreen implements ArtScreen {
   readonly rt: THREE.WebGLRenderTarget;
   readonly mat: THREE.ShaderMaterial;
-  private plate = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RedFormat, depthBuffer: false });
+  private plate = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   readonly print: THREE.ShaderMaterial;
   private quad: FullScreenQuad;
   private low = false;
@@ -272,6 +284,7 @@ export class MangaScreen implements ArtScreen {
         uOutdoor: { value: 1 },
         uTime: { value: 0 },
         uS: { value: 1 },
+        uWay: { value: 0 },
         ...castUniforms,
         ...airUniforms(),
       },
@@ -284,6 +297,7 @@ export class MangaScreen implements ArtScreen {
       uniforms: {
         tInk: { value: this.plate.texture },
         uRes: this.mat.uniforms.uRes,
+        ...plateUniforms(),
         uPaper: { value: stockAt(0, false).paper },
         uTone: { value: stockAt(0, false).tone },
         uInk: { value: stockAt(0, false).ink },
@@ -316,7 +330,8 @@ export class MangaScreen implements ArtScreen {
     castFrame(focus, this.low && outdoor && AIR.night <= 0.5);
     renderer.setRenderTarget(this.rt);
     renderer.clear();
-    lightSteps[3] = INK_PASS.value = 1;
+    INK_PASS.value = 1;
+    lightSteps[3] = 1 + INK_WAY.way;
     renderer.render(scene, camera);
     lightSteps[3] = INK_PASS.value = 0;
     const u = this.mat.uniforms;
@@ -329,7 +344,8 @@ export class MangaScreen implements ArtScreen {
     // the brush streaks turn with the camera, so panning does not slide the world under a fixed grid
     const focal = res.y * 0.5 * P[5];
     (u.uSlide.value as THREE.Vector2).set(Math.atan2(_d.x, -_d.z) * focal, Math.asin(_d.y) * focal);
-    const stock = stockAt(AIR.night, outdoor);
+    const stock = setPlates(this.print.uniforms, stockAt(AIR.night, outdoor), AIR.night, outdoor);
+    u.uWay.value = INK_WAY.way;
     this.print.uniforms.uPaper.value = stock.paper;
     this.print.uniforms.uTone.value = stock.tone;
     this.print.uniforms.uInk.value = stock.ink;

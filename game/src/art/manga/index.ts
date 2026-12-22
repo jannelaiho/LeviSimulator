@@ -31,6 +31,7 @@ import { MangaScreen } from "./screen";
 import { keepLightUnderGlass } from "./seeThrough";
 import { SUN_R } from "./sky";
 import { AIR } from "./stocks";
+import { onPlate } from "./plates";
 import { drawAnimal, drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 import css from "./ui.css?inline";
@@ -119,6 +120,7 @@ export default {
       m.visible = false;
       stormVeil = m;
     },
+    props: onPlate(3),
     walls: plainWall,
     logs: plainWall,
     fittings: plainWall,

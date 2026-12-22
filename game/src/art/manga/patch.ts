@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { PACK } from "./plates";
 
 // Materials write flat albedo plus a light level instead of shaded colour; the ink pass turns both into ink.
 // styleL.w is 1 only while the ink pass draws: portraits and video pictures keep normal shading.
@@ -34,7 +35,7 @@ if ( styleL.w > 0.5 ) {
   if ( pGlow > 0.55 ) pLamp = max( pLamp, 4.0 );
   // full red is kept for the ground, which inks itself, also from unlit lamps below: under a lamp the ink pass tells the two apart by it
   gl_FragColor.rgb = clamp( pGlow > 0.55 ? totalEmissiveRadiance / pGlow : diffuseColor.rgb, vec3( 0.0 ), vec3( 0.98, 1.0, 1.0 ) );
-  #ifdef OPAQUE
+${PACK}  #ifdef OPAQUE
     gl_FragColor.a = pLamp > pMin ? 0.3 * ( 1.0 - clamp( pLamp * 0.25, 0.0, 1.0 ) ) : 0.4 + 0.6 * clamp( pSun, 0.0, 1.0 );
   #endif
 }

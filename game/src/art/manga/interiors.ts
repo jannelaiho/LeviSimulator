@@ -20,6 +20,12 @@ const ROOM_TONES = `
   float light = lamp * ( abs( up ) < 0.5 ? 1.0 - 0.85 * smoothstep( 1.9, 3.1, y ) : 1.0 ) * smoothstep( 0.1, 0.62, lum );
   float tone = up < -0.5 || light < 0.3 ? 0.0 : 1.0;
   gl_FragColor = vec4( a * a, 0.4 + 0.6 * tone );
+  float way = styleL.w - 1.0;
+  if ( way > 0.5 ) {
+    // the label prints rooms in the house ink, the warm page gives the lamplit part its flesh tint
+    vec3 d = way > 2.5 && tone > 0.5 && lum > 0.2 ? vec3( 1.5, 0.76, 0.76 ) : way > 1.5 && way < 2.5 && lum < 0.7 ? vec3( 0.78, 1.23, 0.78 ) : vec3( 1.0 );
+    gl_FragColor.rgb = pow( min( lum, d.r > 1.2 ? 0.64 : d.g > 1.1 ? 0.78 : 0.98 ) * d, vec3( 2.0 ) );
+  }
 }
 `;
 

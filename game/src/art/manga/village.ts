@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { platesOf } from "./plates";
 
 type Edit = [find: string, put: string];
 
@@ -15,6 +16,7 @@ function edit(m: THREE.Material, name: string, edits: Edit[]): void {
 /** The game brightens walls at night and gives them wood grain up close: the first turns black houses grey, the second turns to speckle. */
 export const plainWall = (m: THREE.MeshLambertMaterial): void =>
   edit(m, "wall", [
+    ["#include <emissivemap_fragment>", `#include <emissivemap_fragment>${platesOf(0, 2, 0)}`],
     ["vec4 diffuseColor = vec4( diffuse, opacity );", "vec4 diffuseColor = vec4( 1.0, 1.0, 1.0, opacity );"],
     ["float fade = 1.0 - smoothstep(25.0, 85.0, length(vViewPosition));", "float fade = 0.0;"],
     [

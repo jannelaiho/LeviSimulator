@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { platesOf } from "./plates";
 
 function repaint(m: THREE.Material, name: string, chunk: string, glsl: (chunk: string) => string): void {
   const today = m.onBeforeCompile;
@@ -21,6 +22,8 @@ export const drawThing = (m: THREE.Material): void =>
     "#include <emissivemap_fragment>",
     (chunk) => `${chunk}
 #define MANGA_KEY
+#ifndef MANGA_PLATES
+${platesOf(1, 3, 0)}#endif
 float mangaTone = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
 bool mangaGlass = mangaTone < 0.11 && diffuseColor.b > 1.3 * diffuseColor.r;
 if ( ! mangaGlass ) diffuseColor.rgb = mix( diffuseColor.rgb, sqrt( diffuseColor.rgb ), 0.75 * smoothstep( 0.03, 0.075, mangaTone ) );
@@ -95,7 +98,7 @@ export function drawAnimal(m: THREE.MeshLambertMaterial): void {
     m,
     "manga-tufts",
     "#include <emissivemap_fragment>",
-    (chunk) => `${chunk}
+    (chunk) => `${chunk}${platesOf(2, 1, 1)}
 vec2 tuft = vec2( vFur.y + vFur.x * 0.6 + 0.35 * vFur.z, vFur.z - vFur.y * 0.45 ) * vec2( 30.0, 5.0 );
 vec3 mangaKey = vec3( -0.58, 0.5, 0.64 );
 float mangaTuft = ( furNoise( tuft ) - 0.5 ) * ( 1.0 - smoothstep( 0.15, 0.5, fwidth( tuft.x ) ) );

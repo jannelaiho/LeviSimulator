@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { platesOf } from "./plates";
 
 // How big a person is on the page, measured at one point, so that all of them simplifies at once: 4.5 is about 7 m away in the game's own view.
 const AWAY = "flat varying float vAway;\n";
@@ -12,7 +13,11 @@ const away = (at: string): string => `vAway = -(viewMatrix * ${at}).z / projecti
  */
 const BODY_TONE = `
 #define MANGA_KEY
+#define MANGA_PERSON
+#define MANGA_PLATES
 float mangaFloor = 0.0;
+vec3 mangaPlates = vec3(0.0);
+bool mangaWarm = vC1.r > 1.25 * vC1.b;
 if (styleL.w > 0.5) {
   const vec3 W = vec3(0.3, 0.59, 0.11), PAPER = vec3(0.9, 0.81, 0.49);
   vec3 h = vec3(vB.x, vB.y - NECK_Y, vB.z) / HEAD;
@@ -94,11 +99,15 @@ if (styleL.w > 0.5) {
     if (ao < 0.4) tone = 0.0;
     diffuseColor.rgb = vec3(tone * tone);
   }
+  bool cloth = vMat != 4 && vMat != 11 && vMat != 16 && !bareSkin && vMat != 8 && vMat != 9 && vMat != 5 && vMat != 10;
+  mangaPlates = cloth ? vec3(mangaWarm ? 1.0 : 0.0, 1.0, 0.0) : vMat == 4 || vMat == 16 || bareSkin ? vec3(2.0, 0.0, 1.0) : vec3(0.0);
   if (${FAR}) {
     // small on the page: flat black and paper shapes, no pen work
     bool pale = vMat == 4 || vMat == 11 || vMat == 16 || bareSkin || (vMat != 1 && vMat != 9 && sqrt(own) > 0.42);
     diffuseColor.rgb = pale ? PAPER : vec3(0.0);
     mangaFloor = 1.0;
+    bool coloured = styleL.w > 1.5 && cloth && vMat != 1 && (styleL.w < 2.5 ? mangaWarm : styleL.w < 3.5);
+    if (coloured && sqrt(own) > 0.2) diffuseColor.rgb = vec3(0.23);
   }
 }
 `;
@@ -106,7 +115,9 @@ if (styleL.w > 0.5) {
 /** Things in hands and the simple figures of a far crowd: flat tones, lit like the people who hold them. */
 const CROWD_TONE = `
 #define MANGA_KEY
+#define MANGA_PERSON
 float mangaFloor = 0.4;
+${platesOf("vColor.r > 1.25 * vColor.b ? 1.0 : 0.0", 1, 0)}
 if (styleL.w > 0.5) {
   float tone = sqrt(max(dot(vColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0));
   bool distant = ${FAR};

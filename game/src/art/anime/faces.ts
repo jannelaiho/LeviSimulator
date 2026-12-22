@@ -94,7 +94,8 @@ void animeFace(inout vec3 col, inout float ro) {
   float fringe = hat == 3 || hat == 7 ? 0.158 - fall : 0.166;
   bool shaved = !on(5);
   bare = shaved ? max(bare, h.y - 0.15) : min(bare, fringe - h.y);
-  if (!shaved || kind > 0) col = mix(col, hair, fill(bare));
+  // no blending: half skin, half grey hair would count as a white thing and get a pale shadow
+  if ((!shaved || kind > 0) && bare < 0.0) col = hair;
 
   if (h.z < -0.005) {
     float ink = 0.0;

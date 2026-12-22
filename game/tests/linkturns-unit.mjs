@@ -12,7 +12,9 @@ ok(turns.next() === null, "a free link with nothing waiting stays quiet");
 turns.hold("first");
 turns.hold("second");
 turns.want("offer");
+ok(turns.outdated, "an answer to an offer that was followed by another is not sent");
 ok(turns.next()?.theirs === "second", "of a burst of offers only the newest is answered");
+ok(!turns.outdated, "the newest one gets its answer");
 ok(turns.next()?.ours === "offer", "our own offer comes after it");
 ok(turns.next() === null, "each waits once");
 

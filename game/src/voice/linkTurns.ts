@@ -9,6 +9,11 @@ export class LinkTurns {
     this.theirs = sdp;
   }
 
+  /** The other player has moved on from the offer now being answered. */
+  get outdated(): boolean {
+    return this.theirs !== null;
+  }
+
   /** A restart also carries whatever a plain offer would have. */
   want(what: "offer" | "restart"): void {
     if (this.ours !== "restart") this.ours = what;

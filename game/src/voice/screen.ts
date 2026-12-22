@@ -131,6 +131,7 @@ export class ScreenShare {
   }
 
   onTrack(l: ShareLink, tx: RTCRtpTransceiver): void {
+    oneVideoFormat(tx, RTCRtpReceiver.getCapabilities?.("video"));
     if (this.from === SELF) {
       if (this.h.selfId() < l.id) return;
       this.stop();
@@ -139,7 +140,6 @@ export class ScreenShare {
     // ours was never agreed on: left in, it makes the next offer too long to send
     if (l.vtx && l.vtx !== tx && !l.vtx.mid) l.vtx.stop();
     l.vtx = tx;
-    oneVideoFormat(tx, RTCRtpReceiver.getCapabilities?.("video"));
     this.afterAnswer(l);
   }
 

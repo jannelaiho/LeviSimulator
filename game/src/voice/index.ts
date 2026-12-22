@@ -480,10 +480,10 @@ export class VoiceSystem {
 
   private async openMic(): Promise<boolean> {
     if (this.mic) return true;
+    const dev = this.settings.deviceId;
     try {
       const as = (navigator as { audioSession?: { type: string } }).audioSession;
       if (as) as.type = "play-and-record";
-      const dev = this.settings.deviceId;
       const got = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, ...(dev ? { deviceId: { exact: dev } } : {}) },
         video: false,
@@ -495,7 +495,7 @@ export class VoiceSystem {
       this.mic = got;
     } catch {
       if (this.settings.deviceId) {
-        this.settings.deviceId = "";
+        if (dev === this.settings.deviceId) this.settings.deviceId = "";
         return this.openMic();
       }
       return false;
@@ -1096,7 +1096,7 @@ export class VoiceSystem {
       }
       await p.pc.setLocalDescription(await p.pc.createAnswer());
       await this.gathered(p.pc);
-      if (p.closed) return;
+      if (p.closed || p.turns.outdated) return;
       const sdp = this.localSdp(p);
       if (!sdp) return this.drop(from, true, 30_000);
       this.sendSignal(from, "a", sdp);

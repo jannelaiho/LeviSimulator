@@ -32,7 +32,7 @@ const ok = (c, m) => {
   l.callEnded(true);
   ok(l.unwanted, "a microphone allowed after its call ended is not wanted");
   l.callStarted(false, true);
-  ok(!l.unwanted && l.callOnly, "a second call takes over the question the first one left open");
+  ok(!l.unwanted && !l.comesBack(true, true), "a second call takes over the question the first one left open");
   ok(l.callEnded(false), "and the microphone closes with that call");
 }
 {
@@ -51,7 +51,7 @@ const ok = (c, m) => {
 
 {
   const l = new MicLease();
-  ok(l.comesBack(true, true), "an open microphone, or one still being opened again, returns after the page was hidden");
+  ok(l.comesBack(true, true), "an open microphone returns after the page was hidden");
   ok(!l.comesBack(false, true) && !l.comesBack(true, false), "one that was closed, or that nobody holds open, does not");
   l.callStarted(false, false);
   ok(!l.comesBack(true, true), "a call's microphone does not return, because hiding the page ends the call");

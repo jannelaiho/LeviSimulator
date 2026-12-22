@@ -22,10 +22,6 @@ export class MicLease {
     return true;
   }
 
-  get callOnly(): boolean {
-    return this.forCall;
-  }
-
   /** Whether to open it again on return, after the page was hidden or the trip left. `open`: it is open, or the browser is still opening it. */
   comesBack(open: boolean, wanted: boolean): boolean {
     return open && !this.forCall && wanted;

@@ -8,12 +8,13 @@ import { makeLook } from "./look";
 import { newPose, type Look, type Pose } from "./rig";
 import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
 import { angDiff, clamp, hash01, Rng } from "./rng";
+import { alongShare, laneAt, raceAmp, raceSpeed, type SkiRacer } from "./skiRace";
 import type { Role } from "./talk";
 import { spotFree } from "./walls";
 import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // run-out glide / walk-off never enters a building
 import { forestRegistry } from "../world/trees";
 import { liftTowers } from "../world/lifts";
-import { wxCrowd } from "../weather/runtime";
+import { wx, wxCrowd } from "../weather/runtime";
 import { dist2 } from "../sim/dist";
 
 export interface SkierHit {
@@ -47,7 +48,18 @@ const MAX_SKIERS = 160;
 const SPAWN_R = 700;
 const DESPAWN_R = 850;
 
+const RACE_LANES = [2.5, -2.5, 5, -5, 7.5, -7.5, 10, -10];
+const RACE_LINES_S = [1, 8, 16];
+const RACE_HEAD_START_V = 5;
+const RACE_NEAR_M = 10;
+const RACE_FAR_M = 24;
+const RACE_WALK = 2.4;
+const RACE_CHOOSY_S = 6;
+const RACE_HEAR_M = 60;
+const PISTE_MU = 0.035;
+
 interface Run {
+  id: string;
   pts: Float32Array;
   n: number;
   diff: string;
@@ -81,6 +93,7 @@ interface Skier extends Body, WallMem {
   fa?: FallAnim | null;
   restT: number;
   leader: Skier | null;
+  racer: SkiRacer | null;
   lag: number;
   slope: number;
   edge: number;
@@ -200,7 +213,7 @@ export class Skiers {
       cz /= n;
       let rad = 0;
       for (let i = 0; i < n; i++) rad = Math.max(rad, dist2(pts[i * 2] - cx, pts[i * 2 + 1] - cz));
-      this.runs.push({ pts, n, diff: p.difficulty, next: [], cx, cz, rad });
+      this.runs.push({ id: p.id, pts, n, diff: p.difficulty, next: [], cx, cz, rad });
     }
     for (let a = 0; a < this.runs.length; a++) {
       const A = this.runs[a];
@@ -288,6 +301,7 @@ export class Skiers {
       restT: 0,
       stepAcc: 0,
       leader: null,
+      racer: null,
       lag: 0,
       slope: 0,
       edge: 0,
@@ -360,6 +374,7 @@ export class Skiers {
     sk.restT = 0;
     sk.jx = sk.jz = 0;
     sk.leader = null;
+    sk.racer = null;
     sk.talkT = 0;
     sk.patrol = false;
     sk.akja = false;
@@ -475,6 +490,7 @@ export class Skiers {
     const target = this.targetCount(c, life);
     let active = this.topUp(c, target);
     const dt = c.dt;
+    if (this.waiting.length && dt > 0) this.bringRacers(c, dt);
     this.colPrep(c, dt);
     for (const sk of this.skiers) if (sk.active && this.stepSkier(sk, c, dt, active, target)) active--;
     this.updateQueues(c, life);
@@ -500,6 +516,10 @@ export class Skiers {
 
   private stepSkier(sk: Skier, c: Ctx, dt: number, active: number, target: number): boolean {
     const dPl = dist2(sk.x - c.px, sk.z - c.pz);
+    if (sk.racer) {
+      this.stepRacer(sk, sk.racer, c, tierDt(sk, dPl, dt, 0.1), dPl);
+      return false;
+    }
     const atEnd = !sk.leader && sk.s >= (this.runs[sk.run].n - 1) * STEP - 0.05 && !this.runs[sk.run].next.length;
     const ceded = !sk.leader && !sk.fight && !!this.suppress?.(sk.x, sk.z);
     if (dPl > DESPAWN_R || ((ceded || atEnd || sk.out > 0 || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
@@ -551,6 +571,166 @@ export class Skiers {
     }
     this.followTrack(sk, c, dt);
     return false;
+  }
+
+  private raceRun = -1;
+  private raceLine = 0;
+  private readonly waiting: SkiRacer[] = [];
+
+  /** calls racers to the top of a piste: they walk in from out of sight and stand ready beside the player */
+  callRacers(pisteId: string, racers: readonly SkiRacer[], px: number, pz: number): boolean {
+    this.raceRun = this.runs.findIndex((r) => r.id === pisteId);
+    if (this.raceRun < 0) return false;
+    const run = this.runs[this.raceRun];
+    // a building can stand beside the very top; the line-up is then a little further down
+    const line = RACE_LINES_S.find((s) => this.lineUp(run, s, racers, px, pz));
+    if (line === undefined) return false;
+    this.raceLine = line;
+    this.waiting.length = 0;
+    this.waiting.push(...racers);
+    return true;
+  }
+
+  private lineUp(run: Run, s: number, racers: readonly SkiRacer[], px: number, pz: number): boolean {
+    this.at(run, s, pt);
+    let k = 0;
+    for (const lane of RACE_LANES) {
+      if (k >= racers.length) break;
+      const x = pt[0] - pt[3] * lane,
+        z = pt[1] + pt[2] * lane;
+      if (dist2(x - px, z - pz) < 2 || this.walls.blocked(x, z, 0.6) >= 0 || this.world.collide(this.probe.set(x, 0, z), 0.6)) continue;
+      racers[k++].lane = lane;
+    }
+    return k >= racers.length;
+  }
+
+  startRacers(): void {
+    for (const sk of this.skiers)
+      if (sk.active && sk.racer?.phase === "ready") {
+        sk.racer.phase = "run";
+        sk.racer.wait = (RACE_LINES_S[0] - this.raceLine) / RACE_HEAD_START_V;
+      }
+  }
+
+  /** the racer goes on as an ordinary skier */
+  freeRacer(r: SkiRacer): void {
+    const w = this.waiting.indexOf(r);
+    if (w >= 0) this.waiting.splice(w, 1);
+    for (const sk of this.skiers) {
+      if (sk.racer !== r) continue;
+      sk.racer = null;
+      sk.vTarget = r.plough ? 4 : 8;
+      if (sk.out > 0) {
+        sk.out = 4;
+        sk.v = 0;
+        sk.outT = 1e9;
+      }
+    }
+  }
+
+  private bringRacers(c: Ctx, dt: number): void {
+    const run = this.runs[this.raceRun];
+    for (let i = this.waiting.length - 1; i >= 0; i--) {
+      const r = this.waiting[i];
+      r.wait -= dt;
+      if (r.wait > 0) continue;
+      const a = this.rng.range(0, Math.PI * 2),
+        d = this.rng.range(RACE_NEAR_M, RACE_FAR_M);
+      const x = c.px + Math.sin(a) * d,
+        z = c.pz + Math.cos(a) * d;
+      const y = this.world.heightAt(x, z);
+      if (!unseen(c, x, y, z, 760) || this.walls.blocked(x, z, 0.9) >= 0) continue;
+      const P = this.probe.set(x, 0, z);
+      if (this.world.collide(P, 0.9)) continue;
+      this.at(run, this.raceLine, pt);
+      const gx = pt[0] - pt[3] * r.lane,
+        gz = pt[1] + pt[2] * r.lane;
+      if (r.wait > -RACE_CHOOSY_S && !this.clearWalk(x, z, gx, gz)) continue;
+      const sk = this.skiers.find((q) => !q.active) ?? this.skiers.find((q) => !q.racer && !q.leader && !q.fight && unseen(c, q.x, q.y, q.z, 760));
+      if (!sk) return;
+      if (sk.active) this.kill(sk, c);
+      this.setup(sk, run.diff);
+      Object.assign(sk, {
+        active: true,
+        racer: r,
+        look: r.look,
+        board: r.board,
+        plough: r.plough,
+        role: r.kid ? "kid" : r.board ? "boarder" : "skier",
+        kind: r.kid ? "kid" : "person",
+        h: 1.9 * r.look.scale,
+        run: this.raceRun,
+        s: this.raceLine,
+        v: 0,
+        amp: 0,
+        phase: 0,
+        wave: r.skill.wave,
+        base: r.lane / 0.4,
+        out: 3,
+        dest: 0,
+        outT: 1e9,
+        gx,
+        gz,
+        x,
+        y,
+        z,
+        yaw: Math.atan2(x - pt[0], z - pt[1]),
+      });
+      r.phase = "come";
+      this.waiting.splice(i, 1);
+    }
+  }
+
+  private clearWalk(x: number, z: number, gx: number, gz: number): boolean {
+    const n = Math.ceil(dist2(gx - x, gz - z));
+    for (let i = 1; i < n; i++) if (this.walls.blocked(x + ((gx - x) * i) / n, z + ((gz - z) * i) / n, 0.5) >= 0) return false;
+    return true;
+  }
+
+  private stepRacer(sk: Skier, r: SkiRacer, c: Ctx, dt: number, dPl: number): void {
+    if (sk.fight || dt <= 0) return;
+    sk.talkT -= dt;
+    if (r.line && dPl < RACE_HEAR_M) c.say(r.line, sk.x, sk.y + sk.h + 0.3, sk.z, false, r.name, sk);
+    r.line = "";
+    if (r.phase === "done") return this.freeRacer(r);
+    if (r.phase === "come") return this.runOut(sk, c, dt);
+    const run = this.runs[sk.run];
+    if (r.phase === "ready") {
+      sk.v = 0;
+      sk.av *= Math.exp(-3 * dt);
+      this.at(run, sk.s, pt);
+      sk.yaw += angDiff(sk.yaw, Math.atan2(-pt[2], -pt[3])) * Math.min(1, dt * 4);
+      return this.followTrack(sk, c, dt);
+    }
+    r.wait += dt;
+    if (r.wait > r.skill.react) this.racePace(sk, r, run, dt);
+    this.followTrack(sk, c, dt);
+  }
+
+  private racePace(sk: Skier, r: SkiRacer, run: Run, dt: number): void {
+    if (r.falls.length && sk.s >= r.falls[0]) {
+      r.falls.shift();
+      if (sk.fallT <= 0) {
+        sk.fallT = this.rng.range(3, 4.5);
+        sk.fallStyle = sk.board ? 2 : this.rng.int(3);
+      }
+    }
+    if (sk.fallT > 0) {
+      sk.fallT -= dt;
+      sk.v = Math.max(0, sk.v - (3.5 + 0.12 * sk.v) * dt);
+    } else {
+      this.at(run, sk.s, pt);
+      const h0 = this.world.heightAt(pt[0], pt[1]);
+      this.at(run, sk.s + STEP * 2, pt);
+      const drop = h0 - this.world.heightAt(pt[0], pt[1]);
+      sk.v = raceSpeed(sk.v, drop / dist2(drop, STEP * 2), r.skill, PISTE_MU * wx.skiMu, dt);
+    }
+    sk.amp = raceAmp(r.skill, sk.s);
+    sk.base = laneAt(r.lane, sk.s) / 0.4;
+    const ds = sk.v * alongShare(sk.amp, sk.wave) * dt;
+    sk.phase += (ds / sk.wave) * Math.PI * 2;
+    sk.s = Math.min(sk.s + ds, (run.n - 1) * STEP - 0.02);
+    r.s = sk.s;
   }
 
   private groan(sk: Skier, c: Ctx, dPl: number, dt: number): void {
@@ -819,7 +999,7 @@ export class Skiers {
       for (let iz = cz - 1; iz <= cz + 1; iz++)
         for (let j = this.gHead[((ix * 73856093) ^ (iz * 19349663)) & (GRID - 1)]; j >= 0; j = this.gNext[j]) {
           const o = this.skiers[j];
-          if (o === sk || !o.active || o.fight) continue;
+          if (o === sk || !o.active || o.fight || (sk.racer?.phase === "ready" && o.racer)) continue;
           const ox = sk.x - o.x,
             oz = sk.z - o.z;
           const d2 = ox * ox + oz * oz;
@@ -1088,11 +1268,18 @@ export class Skiers {
       dz = sk.gz - sk.z;
     const d = dist2(dx, dz);
     sk.outT -= dt;
-    sk.v = sk.talkT > 0 || sk.fallT > 0 ? 0 : Math.min(1.25 * (sk.look.scale || 1), d * 2);
+    sk.v = sk.talkT > 0 || sk.fallT > 0 ? 0 : Math.min((sk.racer ? RACE_WALK : 1.25) * (sk.look.scale || 1), d * 2);
     if (d > 0.05) {
       const step = Math.min(d, sk.v * dt);
       this.roX = (dx / d) * step;
       this.roZ = (dz / d) * step;
+    }
+    if (sk.racer) {
+      if (d >= 0.6) return false;
+      sk.racer.phase = "ready";
+      sk.out = 0;
+      sk.v = 0;
+      return true;
     }
     if (d < (sk.dest === 1 ? 1.2 : 0.6) || sk.outT <= 0) {
       if (sk.dest === 1 && d < 1.2) {
@@ -1137,7 +1324,7 @@ export class Skiers {
       for (let iz = gcz - 1; iz <= gcz + 1; iz++)
         for (let j = this.gHead[((ix * 73856093) ^ (iz * 19349663)) & (GRID - 1)]; j >= 0; j = this.gNext[j]) {
           const o = this.skiers[j];
-          if (o === sk || !o.active || o.out === 0) continue;
+          if (o === sk || !o.active || (o.out === 0 && !(sk.racer && o.racer))) continue;
           const ox = sk.x + mx - o.x,
             oz = sk.z + mz - o.z;
           const d2 = ox * ox + oz * oz;

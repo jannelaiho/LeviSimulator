@@ -1,0 +1,189 @@
+import { installBrowserStubs } from "./helpers/browser.mjs";
+import { bundleWorld, buildWorld } from "./helpers/world.mjs";
+
+installBrowserStubs();
+const M = await bundleWorld(`
+export { Skiers } from "./src/npc/skiers.ts";
+export { raceSpeed } from "./src/npc/skiRace.ts";
+export { VILLAGERS, drawField } from "./src/race/villagers.ts";
+export { buildCourse, FINISH_R } from "./src/ghost/model.ts";
+export { Rng } from "./src/npc/rng.ts";
+export { Frustum, Matrix4, PerspectiveCamera, Vector3 } from "three";
+`);
+
+let failures = 0;
+const check = (c, name) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${name}`);
+  if (!c) failures++;
+};
+
+const { world } = buildWorld(M);
+world.liftNear = world.venueNear = () => null;
+const courses = world.features.pistes.map((p) => M.buildCourse(p, world.heightAt)).filter(Boolean);
+const DT = 1 / 20;
+
+const context = (x, z, yaw) => {
+  const cam = new M.PerspectiveCamera(60, 16 / 9, 0.1, 3000);
+  cam.position.set(x + Math.sin(yaw) * 6, world.heightAt(x, z) + 3, z + Math.cos(yaw) * 6);
+  cam.rotation.set(0, yaw, 0);
+  cam.updateMatrixWorld();
+  const frustum = new M.Frustum().setFromProjectionMatrix(new M.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  return {
+    world,
+    time: 0,
+    dt: DT,
+    hour: 3,
+    px: x,
+    py: 0,
+    pz: z,
+    pyaw: yaw,
+    pmode: "ski",
+    cam: cam.position,
+    frustum,
+    bodies: [],
+    obstacles: [],
+    budget: 1,
+    said: [],
+    say(t) {
+      this.said.push(t);
+    },
+  };
+};
+
+const seen = (c, sk) => c.frustum.containsPoint(new M.Vector3(sk.x, sk.y + 1, sk.z));
+
+const race = (course, seed, { falls = false, extra, lineUpOnly = false } = {}) => {
+  const rng = new M.Rng(seed);
+  const skiers = new M.Skiers(world, seed);
+  const field = drawAll(course, () => rng.next(), falls);
+  const [a, b] = course.pts;
+  const yaw = Math.atan2(a[0] - b[0], a[1] - b[1]);
+  const c = context(a[0], a[1], yaw);
+  const called = skiers.callRacers(
+    course.id,
+    field.map((e) => e.racer),
+    c.px,
+    c.pz,
+  );
+  const bodies = () => skiers.skiers.filter((s) => s.active && s.racer);
+  let t = 0;
+  let popped = 0;
+  const known = new Set();
+  for (; t < 60 && field.some((e) => e.racer.phase !== "ready"); t += DT) {
+    skiers.update(c);
+    for (const s of bodies()) {
+      if (!known.has(s) && seen(c, s)) popped++;
+      known.add(s);
+    }
+  }
+  const gathered = t;
+  const grid = bodies().map((s) => ({ x: s.x, z: s.z }));
+  if (lineUpOnly) return { called, gathered, popped, grid };
+  extra?.(skiers, field);
+  const end = course.pts.at(-1);
+  Object.assign(c, { px: end[0] + 25, pz: end[1], pmode: "walk" });
+  skiers.startRacers();
+  const times = new Map();
+  let top = 0;
+  for (t = 0; t < 900 && times.size < field.length; t += DT) {
+    skiers.update(c);
+    for (const s of bodies()) top = Math.max(top, s.v);
+    for (const e of field)
+      if (!times.has(e.who.name) && e.racer.s >= course.len - M.FINISH_R) {
+        times.set(e.who.name, t);
+        e.racer.line = e.who.done;
+        e.racer.phase = "done";
+      }
+  }
+  skiers.update(c);
+  return { called, gathered, popped, grid, times, top, skiers, field, c, left: bodies().length };
+};
+function drawAll(course, rng, falls) {
+  const f = M.drawField(course.len, rng);
+  if (!falls) for (const e of f) e.racer.falls.length = 0;
+  return f;
+}
+
+/** a player who tucks all the way and never puts a foot wrong */
+const perfect = (course) => {
+  const at = (s) => {
+    let i = 1;
+    while (i < course.cum.length - 1 && course.cum[i] < s) i++;
+    const k = Math.min(1, (s - course.cum[i - 1]) / (course.cum[i] - course.cum[i - 1]));
+    return world.heightAt(
+      course.pts[i - 1][0] + (course.pts[i][0] - course.pts[i - 1][0]) * k,
+      course.pts[i - 1][1] + (course.pts[i][1] - course.pts[i - 1][1]) * k,
+    );
+  };
+  let s = 0;
+  let v = 0;
+  let t = 0;
+  for (; s < course.len - M.FINISH_R && t < 900; t += DT) {
+    const drop = at(s) - at(s + 8);
+    v = M.raceSpeed(v, drop / Math.hypot(drop, 8), { drag: 0.0036, push: 3, top: 30 }, 0.035, DT);
+    s += v * DT;
+  }
+  return t;
+};
+
+const pick = (len) => courses.reduce((a, b) => (Math.abs(b.len - len) < Math.abs(a.len - len) ? b : a));
+for (const [course, seed] of [
+  [pick(500), 1],
+  [pick(1400), 2],
+]) {
+  const r = race(course, seed);
+  const ideal = perfect(course);
+  const times = r.field.map((e) => r.times.get(e.who.name));
+  check(r.called && r.gathered < 25, `all villagers stand at the start of ${course.name} before they are given up on`);
+  check(r.popped === 0, "none of them appears in the player's view");
+  check(
+    r.grid.every(
+      (a, i) => r.grid.every((b, j) => i === j || Math.hypot(a.x - b.x, a.z - b.z) > 1.5) && Math.hypot(a.x - course.pts[0][0], a.z - course.pts[0][1]) > 1.2,
+    ),
+    "they line up apart from each other and from the player",
+  );
+  check(
+    times.every((t) => t > 0),
+    "every villager reaches the finish",
+  );
+  check(Math.min(...times) > ideal, "a player who tucks all the way beats the fastest villager");
+  check(times[0] < times[1] && times[0] < times[2] && Math.max(...times) === times[3], "the fast one wins and the slow one is last when nobody falls");
+  check(times[3] > ideal * 1.3, "the slow one leaves room for a beginner");
+  check(r.c.said.includes(r.field[0].who.done) && r.left === 0, "a finisher says a line and skis on as an ordinary skier");
+}
+
+{
+  const course = pick(600);
+  const tidy = race(course, 3);
+  const fallen = race(course, 3, { extra: (_, field) => field[0].racer.falls.push(150) });
+  const who = tidy.field[0].who.name;
+  check(fallen.times.get(who) > tidy.times.get(who) + 2, "a fall costs a villager seconds");
+}
+
+{
+  const bad = courses.filter((course) => {
+    const r = race(course, 2, { lineUpOnly: true });
+    const close = r.grid.some((a, i) => r.grid.some((b, j) => i < j && Math.hypot(a.x - b.x, a.z - b.z) < 1.5));
+    return !r.called || r.gathered >= 25 || r.popped > 0 || close;
+  });
+  check(
+    courses.length > 30 && bad.length === 0,
+    `on every race course the villagers line up in time, unseen until then and apart${bad.map((c) => ` (not ${c.name})`).join("")}`,
+  );
+}
+
+{
+  const seen = new Set();
+  let ok = true;
+  for (let i = 0; i < 200; i++) {
+    const f = M.drawField(1000);
+    ok &&= f.length === 4 && new Set(f.map((e) => e.who.name)).size === 4 && f.map((e) => e.who.speed).join() === "fast,mid,mid,slow";
+    ok &&= f.every((e) => e.racer.falls.every((s, k, l) => s >= 60 && s <= 940 && (!k || s >= l[k - 1])));
+    for (const e of f) seen.add(e.who.name);
+  }
+  check(ok, "a field is one fast, two middling and one slow villager, all different, with falls inside the course");
+  check(seen.size === M.VILLAGERS.length, "every villager turns up sooner or later");
+}
+
+console.log(failures ? `${failures} FAILED` : "all passed");
+process.exit(failures ? 1 : 0);

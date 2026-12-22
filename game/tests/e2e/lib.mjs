@@ -640,7 +640,7 @@ function syntheticFinger([type, id, p]) {
   });
   const plain = finger.target.dispatchEvent(event);
   if (type === "touchStart") finger.held = !plain;
-  if (type === "touchEnd" && plain && !finger.held && finger.alone && Math.hypot(p.x - finger.x0, p.y - finger.y0) < 10)
+  if (type === "touchEnd" && plain && !finger.held && finger.alone && !finger.target.closest(":disabled") && Math.hypot(p.x - finger.x0, p.y - finger.y0) < 10)
     // an event, since a tap on an icon lands on an svg, which has no click()
     finger.target.dispatchEvent(new MouseEvent("click", at));
 }

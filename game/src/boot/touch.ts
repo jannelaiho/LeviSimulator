@@ -3,6 +3,7 @@ import { current, preferE, promptFor, touchTagsE } from "../player/actions";
 import { TOUCH } from "../ui/device";
 import { TouchControls } from "../ui/touch";
 import { MENU } from "../menu/names";
+import { askedCardOpen } from "../ui/popCard";
 import type { Game } from "./game";
 import { filmPlaying } from "../cutscene/holdSkip";
 import { overlayOpen } from "./overlays";
@@ -26,6 +27,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
     ctx: () => ({
       playing: run.playing && !run.introPlaying,
       overlay: overlayOpen(g) && !phone.selfie,
+      card: askedCardOpen(),
       camera: phone.selfie,
       wheel: wheels.isOpen,
       game: host.get("events").karaoke.active ? "karaoke" : host.get("minigames").current || interiors.bar.busy ? "game" : null,

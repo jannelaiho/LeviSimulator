@@ -183,7 +183,7 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc-gp .quit .ring,.tc-gp .b .ring{position:absolute;inset:-4px;border-radius:26px;pointer-events:none;box-shadow:0 0 0 3px var(--bad,#d9503f);clip-path:inset(0 100% 0 0);opacity:0}
 .tc-gp .b.conf .ring{opacity:1;transition:clip-path ${CONFIRM_MS}ms linear;clip-path:inset(0 0 0 0)}
 html.tc-game .hud-tl{visibility:hidden}
-.tc[data-m=game][data-g=karaoke] .tc-stick{display:none}
+.tc[data-m=game]:is([data-g=karaoke],[data-g=ice],[data-g=pick],[data-g=arm],[data-g=avanto]) .tc-stick{display:none}
 /* ---- world tags */
 .tc-tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .tc-tag{position:absolute;left:0;top:0;pointer-events:auto;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0 4px;transform:translate(-50%,-100%);touch-action:none}

@@ -5,6 +5,7 @@ import { equipShown } from "../equip/slot";
 import { promptOnButtons } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
+import { closePopCard } from "./popCard";
 import { touchFullscreenEntry } from "./pwa";
 import { parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
@@ -153,10 +154,11 @@ html.touch:not(.tc-menu-open) .net-status{display:none!important}
 html.phone .minimap{display:none!important}
 /* phones: the close X takes the top-left corner while a screen covers the game, so the clock and quest card step aside;
    an open Menu list sits where toasts appear; the gun plates move off the top-right buttons to above the aim buttons */
-html.tc-cov .hud-tl,html.phone.tc-cov .drv-heat{visibility:hidden}
+html.tc-cov .hud-tl,html.phone.tc-cov :is(.drv-heat,.hud-bl){visibility:hidden}
+html.phone:has(.ph-sf.show:not(.sheetonly)) :is(.hud-tr,.tc-stick:not(.act)){visibility:hidden}
 html.tc-menu-open .ui .toasts,html.tc-menu-open .nt-ban{visibility:hidden}
-html.phone.touch .gun-ammo{right:calc(224px + env(safe-area-inset-right));bottom:96px}
-html.phone.touch .hunt-lic{right:calc(224px + env(safe-area-inset-right));bottom:132px}
+html.phone.touch .gun-ammo{right:calc(240px + env(safe-area-inset-right));bottom:96px}
+html.phone.touch .hunt-lic{right:calc(240px + env(safe-area-inset-right));bottom:132px}
 .tc[data-m=gun] .tc-h .cap{display:none} /* the caption would read "Fire", a second FIRE next to the real one */
 .tc-x{left:12px;top:12px;width:48px;height:48px!important;font-size:24px!important;background:var(--plate-solid)!important}
 .tc-pad{position:absolute;right:16px;bottom:16px;display:flex;gap:8px;align-items:flex-end;pointer-events:none}
@@ -480,12 +482,13 @@ export class TouchControls {
     }
     if (!c.wheel && !c.overlay) this.o.controls.lock();
     const game = !!c.game || !!c.mg || touchPad.reqs.size > 0;
-    const covered = c.overlay || c.wheel;
+    const card = PHONE && (!!c.card || sndOpen());
+    const covered = c.overlay || c.wheel || card;
     const mode = this.m3.update(c, covered);
     show(this.top, !covered && !game && !c.camera);
     show(this.act, !covered && !game && !c.camera);
     show(this.pad, !covered && game && !this.m3.padOwned);
-    show(this.xBtn, covered);
+    show(this.xBtn, covered && !card);
     document.documentElement.classList.toggle("tc-cov", covered); // the (small, centred) minimap sits on menus otherwise
     show(this.stickEl, !covered);
     if (covered && this.stick) this.endStick();
@@ -509,7 +512,7 @@ export class TouchControls {
       }
       const skis = skisPillLabel(c.skisWorn ?? false, this.cLabel, this.lastOff);
       const eSame = !!this.cLabel && !this.cHold && this.eLower.startsWith(this.cLower);
-      show(this.cBtn, skisPillShown(c.mode, skis, eSame));
+      show(this.cBtn, skisPillShown(c.mode, skis, eSame, mode));
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
@@ -874,6 +877,7 @@ export class TouchControls {
     const c = this.c;
     if (c.playing && c.overlay && document.querySelector(".ph.show") && !document.querySelector(".ph-sf.show")) return void tapKey("KeyO");
     if (c.playing && !c.overlay && sndOpen()) return closeSnd();
+    if (PHONE && c.playing && !c.overlay && c.card) return closePopCard();
     const ae = document.activeElement;
     if (c.playing && ae instanceof HTMLInputElement && ae.closest(".net-chat-in")) return void ae.blur();
     if (!c.playing || c.overlay || c.wheel) return;

@@ -22,6 +22,8 @@ ok(!skisPillShown("walk", "Butt-slide", false), "no pill for the butt slide whil
 ok(!skisPillShown("walk", "", false), "no pill without a label");
 ok(!skisPillShown("walk", "Skis on", true), "no pill when E already says it");
 ok(skisPillShown("ski", "Skis off", false), "skiing keeps the pill");
+ok(!skisPillShown("walk", "Skis on", false, "gun") && !skisPillShown("ski", "Skis off", false, "gun"), "no pill beside a drawn gun");
+ok(!skisPillShown("walk", "Skis on", false, "mount") && !skisPillShown("walk", "Skis on", false, "husky"), "no pill on a reindeer or a husky sled");
 ok(!skisPillShown("drive", "Skis on", false), "not while driving");
 ok(skisPillShown("drive", "Reindeer!", false), "driving shows the reindeer button");
 ok(!skisPillShown("drive", "Skis off", false) && !skisPillShown("drive", "", false), "a passenger gets no button");

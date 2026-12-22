@@ -118,7 +118,7 @@ ok(
 const finish = /relief|lampSheen/;
 ok(finish.test(wall(today).fragmentShader) && !finish.test(wall(anime).fragmentShader), "rooms carry no surface texture or floor shine in the anime style");
 ok(
-  [0, 4, 5, 500].every((v) => anime.streaks(v) === 0) && anime.streaks(11) === 0.5 && anime.streaks(18) === 1,
+  [0, 7.8, 9, 500].every((v) => anime.streaks(v) === 0) && anime.streaks(13) === 0.5 && anime.streaks(18) === 1,
   "paint streaks start at real speed, and a teleport has none",
 );
 

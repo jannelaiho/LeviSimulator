@@ -123,6 +123,12 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA)
   const looks = first.filter((e) => e.length > m.NPC_HEAD_LEN);
   check(new Set(looks.map((e) => e[0])).size === pool.length, "every skier of a crowded slope is sent with its look within two seconds");
   check(looks.length === pool.length, "a look is not sent again with every pose");
+  const swapped = first.find((e) => e[2] === 1500)[0];
+  pool[5].look = m.makeLook(new m.Rng(99), "ski");
+  check(
+    run(1).some((e) => e[0] === swapped && e.length > m.NPC_HEAD_LEN),
+    "a pooled skier that became someone else sends the new look at once",
+  );
   pool[0].v = 0;
   pool[1].v = 0;
   const slot = first.find((e) => e[2] === 0)[0];

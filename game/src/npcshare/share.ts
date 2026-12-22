@@ -413,6 +413,7 @@ export class NpcShare {
     const o = this.owned.get(b);
     if (o && !linger) {
       o.idle = 0;
+      if (o.look !== look) o.lookT = Infinity;
       o.look = look;
     }
   }

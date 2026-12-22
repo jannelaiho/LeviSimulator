@@ -1,4 +1,4 @@
-import { beatAt, CLEAR_REPEAT, HELPED, JAM, onBeat, RETRY_GAP, SEND_GAP, WORK } from "./rules";
+import { beatAt, CATCH_UP, CATCH_UP_GAP, CLEAR_REPEAT, HELPED, JAM, onBeat, RETRY_GAP, SEND_GAP, WORK } from "./rules";
 
 export type Stroke = "hit" | "jam" | "none";
 
@@ -12,6 +12,7 @@ export class TreeJob {
   private sendIn = 0;
   private dirty = false;
   private repeatIn = 0;
+  private catchUp = 0;
 
   constructor(readonly id: number) {}
 
@@ -48,6 +49,7 @@ export class TreeJob {
     if (this.mine > 0 || !Number.isFinite(mine) || mine <= 0) return;
     this.mine = Math.min(WORK, Math.floor(mine));
     this.dirty = true;
+    this.catchUp = CATCH_UP;
   }
 
   receive(from: string, id: number, theirMine: number): boolean {
@@ -63,10 +65,11 @@ export class TreeJob {
   outgoing(dt: number): number {
     this.sendIn -= dt;
     this.repeatIn -= dt;
+    this.catchUp -= dt;
     if (this.sendIn > 0 || this.mine === 0) return -1;
     if (this.dirty || this.repeatIn <= 0) {
       this.sendIn = SEND_GAP;
-      this.repeatIn = CLEAR_REPEAT;
+      this.repeatIn = this.catchUp > 0 ? CATCH_UP_GAP : CLEAR_REPEAT;
       this.dirty = false;
       return this.mine;
     }

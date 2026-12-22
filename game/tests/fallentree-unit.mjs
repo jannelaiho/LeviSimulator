@@ -103,6 +103,16 @@ ok(rs.due(), "restored strokes still earn the thanks");
   friend.receive("anna", 10, anna.outgoing(1));
   ok(friend.work === 8 && anna.work === 8, "a stroke after a reload counts at once on a friend's screen, and nothing counts twice");
 }
+{
+  const back = new TreeJob(10);
+  back.restore(20);
+  let heardAt = -1;
+  for (let i = 1; i <= 300 && heardAt < 0; i++) {
+    const n = back.outgoing(0.1);
+    if (n >= 0 && validTree("prog", [10, n], i * 100)) heardAt = i / 10;
+  }
+  ok(heardAt > 0 && heardAt < 15, "a high count restored right after connecting gets past the room's limit within seconds of it being allowed");
+}
 
 const k = new TreeJob(700);
 let t = 0;

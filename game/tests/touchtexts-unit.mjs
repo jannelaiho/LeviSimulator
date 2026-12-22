@@ -26,6 +26,7 @@ const known = [
   ["Report to Jouni (E)", "Report to Jouni"],
   ["You slot them into the rack. (E at the rack: take them)", "You slot them into the rack. (action button at the rack: take them)"],
   ["Q: sip · hold Q: throw.", "Hands button: sip · Hold the Hands button: throw."],
+  ["C still puts them on", "Skis button still puts them on"],
   ["Press C to put skis on.", "Tap the Skis button to put skis on."],
   ["Hands on shoulders. Space on the kick.", "Hands on shoulders. JUMP button on the kick."],
   ["Still locked. Hold Space to fast-forward.", "Still locked. Hold the JUMP button to fast-forward."],
@@ -42,6 +43,7 @@ const known = [
   ["<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · mashing barely helps · <b>Esc</b> give up", "PULL on the pulse · mashing barely helps"],
   ["<b>Esc</b> get up", ""],
   ["<b>1</b>–<b>5</b> choose · <b>Esc</b> never mind", "Tap one to choose"],
+  ["<b>1</b> choose · <b>Esc</b> never mind", "Tap one to choose"],
   ["Mouse / WASD aim · <b>Click</b> / <b>F</b> / <b>Space</b> throw · <b>Esc</b> quit", "Drag to aim · THROW"],
   ["Mouse / <b>A D</b> aim · <b>W S</b> power · <b>Space</b> / click throw · <b>Esc</b> quit", "Drag to aim · Power + and − · THROW"],
 ];

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Rng } from "./rng";
 import { speechLayer, subtitles, type Sub } from "../ui/subtitles";
+import { wx } from "../weather/state";
 
 export type Role =
   | "local"
@@ -338,9 +339,22 @@ const NIGHT: Partial<Record<Role, string[]>> = {
 
 const AMBIENT_MORE = ["Kippis kippis!", "Ihan sama.", "Noh.", "Jaaha.", "Voi ei!", "Kaamos!", "Sisu!", "Hyvä hyvä."];
 
+const SOUP_DAY: Partial<Record<Role, string[]>> = {
+  local: ["Thursday. Soup at eleven, mustard argument at five past.", "I don't agree to anything on a Thursday after lunch."],
+  tourist: ["They asked me where I put the mustard. I think I failed.", "The pancake comes AFTER the pea soup. We checked with three people."],
+  instructor: ["The class skis slower after lunch. It's physics. Mostly peas."],
+  skier: ["Don't stand right behind me in the lift queue. It's Thursday."],
+  kid: ["I had two pancakes and one pea."],
+  liftop: ["On Thursdays I keep the window of the hut open. All winter."],
+  driver: ["I take calls after the soup. Everybody knows that."],
+  patrol: ["We had soup. Fall somewhere easy, please."],
+};
+
 export function lineFor(role: Role, rng: Rng, hour?: number): string {
   const night = NIGHT[role];
   if (night && hour !== undefined && (hour >= 21 || hour < 4) && rng.next() < 0.4) return rng.pick(night);
+  const soup = wx.season.soupDay ? SOUP_DAY[role] : undefined;
+  if (soup && rng.next() < 0.3) return rng.pick(soup);
   return rng.pick(LINES[role]);
 }
 export function roleName(role: Role | null | undefined): string | undefined {

@@ -2,6 +2,7 @@ import { timeLeft } from "../encounterline/pick";
 export interface Place {
   x: number;
   z: number;
+  reach?: number;
   name: string;
   icon: string;
 }

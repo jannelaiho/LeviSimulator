@@ -1,0 +1,132 @@
+import { build } from "esbuild";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+const out = await build({
+  stdin: {
+    contents: `import "./src/render/flagSim.ts"; export { Notifier } from "./src/ui/notif.ts"; export { newState } from "./src/sim/state.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+  loader: { ".css": "empty" },
+  define: { "import.meta.env": '{"DEV":false}' },
+});
+installBrowserStubs();
+Object.assign(document, { getElementById: () => null, querySelectorAll: () => [], head: { append() {} } });
+const element = document.createElement;
+document.createElement = (n) => ({ setAttribute() {}, append() {}, remove() {}, classList: { remove() {}, add() {}, toggle() {} }, ...element(n) });
+const { Notifier, newState } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+let failed = 0;
+const ok = (condition, message) => {
+  console.log(`${condition ? "PASS" : "FAIL"} ${message}`);
+  if (!condition) failed++;
+};
+
+const run = (...at) => {
+  const classes = new Set(at);
+  const panels = [{ style: { display: "" } }];
+  const n = new Notifier({
+    hudRoot: { classList: { contains: (c) => classes.has(c) }, querySelectorAll: () => panels },
+    open() {},
+    phoneOpen: () => false,
+    covered: () => false,
+  });
+  const shown = [];
+  n.badges = () => {};
+  n.show = (it) => {
+    shown.push(it.key);
+    n.shown = { it, until: clock + 7000 };
+  };
+  let clock = 1e12;
+  Date.now = () => clock;
+  const wait = (seconds) => {
+    for (let t = 0; t < seconds; t++, clock += 1000) n.update(1, newState(), true);
+  };
+  return { classes, n, shown, wait, panels };
+};
+
+{
+  const { classes, n, shown, wait } = run("racing");
+  n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
+  wait(200);
+  ok(!shown.length, "news waits while a race is on, however long it takes");
+  classes.clear();
+  wait(20);
+  ok(shown.join() === "car", "and is told once after the race");
+}
+{
+  const { classes, n, shown, wait } = run("racing");
+  n.push({ app: "maps", key: "own", text: "Your errand", alert: { title: "Errand", own: true, still: () => true } });
+  n.push({ app: "maps", key: "old", text: "Over already", alert: { title: "Old", still: () => false } });
+  n.push({ app: "feed", key: "like", text: "Somebody liked your photo" });
+  wait(30);
+  ok(!shown.length, "the player's own errand and phone messages wait too");
+  classes.clear();
+  wait(60);
+  ok(shown.includes("own") && shown.includes("like") && !shown.includes("old"), "after the race those still true are told");
+}
+
+{
+  const { classes, n, shown, wait } = run("racing");
+  n.holdAlerts = () => true;
+  n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
+  n.push({ app: "maps", key: "own", text: "Your errand", alert: { title: "Errand", own: true, still: () => true } });
+  classes.clear();
+  wait(60);
+  ok(shown.join() === "own", "a new player still in the arrival steps hears of the own errand after the race, and of nothing else");
+}
+
+{
+  const { classes, n, shown, wait } = run();
+  const alert = { title: "Frozen car", still: () => true };
+  n.push({ app: "maps", key: "early", text: "Just before", alert });
+  classes.add("racing");
+  wait(200);
+  ok(!shown.length, "news queued just before a race waits too");
+  classes.clear();
+  wait(6);
+  ok(shown.join() === "early", "and is not lost in a long match");
+  classes.add("racing");
+  wait(200);
+  classes.clear();
+  wait(60);
+  ok(shown.join() === "early,early", "a banner cut short by a race start is told again");
+}
+{
+  const { n, shown, wait, panels } = run("racing");
+  panels[0].style.display = "none";
+  n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
+  wait(20);
+  ok(shown.join() === "car", "with no live panel up nothing is held back");
+}
+
+{
+  const { classes, n, shown, wait } = run();
+  n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
+  classes.add("racing");
+  wait(5);
+  n.clear("maps");
+  classes.clear();
+  wait(60);
+  ok(!shown.length, "news read on the phone during the race is not told again");
+}
+
+{
+  const { classes, n, shown, wait } = run();
+  n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
+  classes.add("racing");
+  wait(5);
+  for (const it of n.items) n.listed.add(it.id);
+  wait(5);
+  classes.clear();
+  wait(60);
+  ok(!shown.length, "nor news read in the phone's list");
+}
+
+process.exit(failed ? 1 : 0);

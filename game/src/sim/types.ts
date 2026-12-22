@@ -124,6 +124,8 @@ export interface Toast {
   after?: boolean;
   life?: number;
   html?: string;
+  /** a newer message of the same series replaces the ones still waiting */
+  series?: string;
 }
 
 export interface SimState {
@@ -159,8 +161,10 @@ export interface SimState {
   seasonGifts?: string[];
   lastParcels?: import("../lastParcels/rules").Round;
   nuutti?: import("../nuutti/rules").NuuttiState;
+  claims?: Record<string, string>;
   sunExcuse?: boolean;
   sunSeen?: string;
+  soup?: import("../peasoup/simTypes").SoupState;
   ice?: import("./iceTypes").IceState;
   dips?: number;
   party?: import("./partyTypes").PartyState;
@@ -168,9 +172,12 @@ export interface SimState {
   pee?: import("./peeTypes").PeeState;
   minigames?: import("./minigamesTypes").MinigameState;
   fishnet?: import("../fishnet/simTypes").FishnetState;
+  cold?: import("../coldspot/simTypes").ColdState;
+  hut?: import("../hut/simTypes").HutState;
   hunt?: import("../player/huntSave").HuntSave;
   bait?: number;
   prizeDeer?: import("../prizeDeer/simTypes").PrizeDeerState;
+  roofload?: import("../roofload/simTypes").RoofBook;
   shotski?: import("./shotskiTypes").ShotSkiState;
   xc?: import("./xcTypes").XcState;
   coat?: import("./coatTypes").CoatState;
@@ -222,7 +229,10 @@ export type Command =
   | import("./bargamesTypes").BarGameCommand
   | { type: "minigame"; cmd: import("./minigamesTypes").MinigameCommand }
   | { type: "fishnet"; cmd: import("../fishnet/simTypes").FishnetCommand }
+  | { type: "cold"; cmd: import("../coldspot/simTypes").ColdCommand }
+  | { type: "hut"; cmd: import("../hut/simTypes").HutCommand }
   | { type: "prizeDeer"; cmd: import("../prizeDeer/simTypes").PrizeDeerCommand }
+  | { type: "roofload"; cmd: import("../roofload/simTypes").RoofCommand }
   | { type: "shotski"; cmd: import("./shotskiTypes").ShotSkiCommand }
   | import("./congaTypes").CongaCommand
   | { type: "xc"; cmd: import("./xcTypes").XcCommand }

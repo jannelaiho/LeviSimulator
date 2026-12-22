@@ -19,6 +19,8 @@ export interface BarGame {
   readonly running: boolean;
   frame(dt: number, s: SimState, camera: THREE.PerspectiveCamera, rig: CameraRig): void;
   key(code: string): void;
+  /** no code: every key, when the window loses the keyboard */
+  release?(code?: string): void;
   click(): void;
   mouse(dx: number, dy: number): void;
   quit(s: SimState | null): void;

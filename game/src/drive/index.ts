@@ -11,7 +11,7 @@ import { NO_OFFERS, type Net, type RideOffer } from "../net";
 import { carSeat, remoteCarModel, type CarPose } from "../net/remotes";
 import { PROP_KIND } from "./propKinds";
 import { followRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
-import { RemoteCars } from "./remoteCars";
+import { RemoteCars, viewZoom } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud } from "./hud";
@@ -26,6 +26,7 @@ import { lakeAt } from "../sim/iceField";
 import { SLED_ANCHOR } from "../player/ridePose";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
+import { TOUCH } from "../ui/device";
 
 export interface DriveDeps {
   scene: THREE.Scene;
@@ -214,7 +215,7 @@ export class DriveSystem {
     this.cmds = commands;
     net.setLocalCar(() => this.ownPose);
     net.afterRemotes = () => this.seatRider();
-    remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt) => this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt);
+    remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt, dist) => this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt, dist);
     remoteCarModel.drop = (id) => this.remoteCars.drop(id);
   }
 
@@ -374,7 +375,7 @@ export class DriveSystem {
       case "return":
         return `Return the stolen ${esc(driveOf(s).skis?.label ?? "skis")} (karma)`;
       case "skisOff":
-        return `Skis off (then <b>E</b> again for the ${esc(t.label)})`;
+        return TOUCH ? `Skis off (then again: ${esc(t.label)})` : `Skis off (then <b>E</b> again for the ${esc(t.label)})`;
       case "ride": {
         const what = rideName(t.o.car.kind);
         if (!t.seat) return `${esc(t.o.nick)}'s ${what} is full`;
@@ -638,6 +639,7 @@ export class DriveSystem {
     vehicleLighting(dark);
     this.remoteCars.dark = dark;
     this.remoteCars.time = time;
+    this.remoteCars.zoom = viewZoom(this.d.camera.fov, this.d.camera.zoom);
     this.remoteCars.sweep();
     setNpcSolids(this.d.npcs, d.vehicles);
 

@@ -287,6 +287,10 @@ interface Scene {
   joined: boolean;
   findT: number;
   moose: boolean;
+  /** the party's moose, once it has come: one a party, however many permits are in it */
+  bull: import("./moose").Moose | null;
+  /** what the dog found last */
+  found: Animal | null;
 }
 
 interface Site {
@@ -634,6 +638,8 @@ export class ForestLife {
         joined: false,
         findT: 0,
         moose: false,
+        bull: null,
+        found: null,
       });
     for (let i = 0; i < 8; i++) this.noisePool.push({ x: 0, z: 0, r: 0 });
   }
@@ -834,6 +840,7 @@ export class ForestLife {
     s.site = null;
     s.told = false;
     s.joined = s.moose = false;
+    s.bull = s.found = null;
     s.findT = 0;
     this.stats.scenes[kind] = (this.stats.scenes[kind] ?? 0) + 1;
     return s;
@@ -1019,12 +1026,14 @@ export class ForestLife {
     for (const a of this.animals) if (a.active && a.amb && a.body && !a.scene && a.state !== "dead" && a.state !== "perch") fn(a, a.body);
   }
 
-  /** src/npcshare: each person of my hunting parties, and each party's dog, for another player's screen */
-  shareableHunters(fn: (b: Body, look: Look) => void, dog: (a: SharedAnimal, key: Body) => void): void {
+  /** src/npcshare: each person of my hunting parties, each party's dog and what it has found, for another player's screen */
+  shareableHunters(fn: (b: Body, look: Look) => void, animal: (a: SharedAnimal, key: Body) => void): void {
     for (const s of this.scenes) {
       if (!s.active || s.kind !== "hunters") continue;
       for (const p of s.people) if (p.active) fn(p.body, p.look);
-      for (const a of s.animals) if (a.active && a.kind === "dog" && a.body && a.state !== "dead") dog(a, a.body);
+      for (const a of s.animals) if (a.active && a.kind === "dog" && a.body && a.state !== "dead") animal(a, a.body);
+      const f = s.found;
+      if (f && s.joined && f.active && f.amb && f.body && f.state !== "dead" && f.state !== "perch") animal(f, f.body);
     }
   }
 
@@ -1228,12 +1237,21 @@ export class ForestLife {
       if (!on && !s.joined) continue;
       s.joined = on;
       s.moose = on && moose;
+      s.bull = null;
       s.findT = this.rng.range(12, 22);
       s.st = 0;
       if (on) for (const p of s.people) p.mode = "walk";
       return true;
     }
     return false;
+  }
+  /** A friend walks with my party, with a moose permit or without. Whether its bull is on its way or still about. */
+  armMoose(permit: boolean): boolean {
+    const s = this.joinedHunt();
+    if (!s || !permit) return false;
+    if (s.bull) return s.bull.active && s.bull.state !== "killed";
+    s.moose = true;
+    return true;
   }
   private lastCtx: Ctx | null = null;
 
@@ -1286,8 +1304,11 @@ export class ForestLife {
         if (!this.okSpot(x, z, 0) || !spawnHidden(c, x, this.world.heightAt(x, z), z, 400, 60, 3)) continue;
         const tx = c.px + (s.dx / l) * 45 - (x - c.px) * 0.8,
           tz = c.pz + (s.dz / l) * 45 - (z - c.pz) * 0.8;
-        if (this.moose.spawnAt(x, z, tx, tz, "bull", "walk")) {
+        const bull = this.moose.spawnAt(x, z, tx, tz, "bull", "walk");
+        if (bull) {
+          bull.crowd = true;
           s.moose = false;
+          s.bull = bull;
           if (dog) (dog.state = "bay"), (dog.st = 0), (dog.ax = x), (dog.az = z);
           this.onEvent?.("huntMoose", x, z);
           return;
@@ -1303,6 +1324,7 @@ export class ForestLife {
       s.findT = 6;
       return;
     }
+    s.found = a;
     if (dog) {
       dog.state = "bay";
       dog.st = 0;
@@ -3090,6 +3112,19 @@ export class ForestLife {
     if (BIRD.has(a.kind)) easeWings(a, c.dt);
     f.pose(resetBeastPose(BEAST_POSE), a, c.time);
     this.beasts.get(a.kind)!.add(_M, BEAST_POSE, f.coat(a), f.wears?.(a) ?? 0, BeastBatch.level(Math.hypot(a.x - c.cam.x, a.y - c.cam.y, a.z - c.cam.z)));
+  }
+
+  nearestDeer(x: number, z: number, r: number, out: { x: number; z: number }): number {
+    let best = r;
+    for (const d of this.deer) {
+      if (!d.active) continue;
+      const q = Math.hypot(d.x - x, d.z - z);
+      if (q >= best) continue;
+      best = q;
+      out.x = d.x;
+      out.z = d.z;
+    }
+    return best;
   }
 
   private drawDeer(c: Ctx): void {

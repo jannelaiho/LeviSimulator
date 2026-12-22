@@ -16,7 +16,7 @@ const SAVED = {
 
 const storage = memStorage();
 installBrowserStubs({ storage });
-for (const key of Object.keys(SAVED)) storage.setItem(key, `7:${key}`);
+for (const key of Object.keys(SAVED)) storage.setItem(key, `620000:${key}`);
 
 const out = await build({
   stdin: {
@@ -48,14 +48,14 @@ const anything = () =>
 
 let bad = 0;
 for (const [key, feature] of Object.entries(features)) {
-  const before = doneEncounters.has(`7:${key}`);
+  const before = doneEncounters.has(`620000:${key}`);
   let error = "";
   try {
     feature.mount(anything());
   } catch (e) {
     error = ` (${e.message})`;
   }
-  const ok = !before && doneEncounters.has(`7:${key}`);
+  const ok = !before && doneEncounters.has(`620000:${key}`);
   console.log(`${ok ? "PASS" : "FAIL"} ${SAVED[key]}: finished before the reload, still finished after it${ok ? "" : error}`);
   if (!ok) bad++;
 }

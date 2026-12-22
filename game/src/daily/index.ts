@@ -3,6 +3,7 @@ import { phoneRoute } from "../ui/hints";
 import type { Command, SimState, Toast } from "../sim/types";
 import type { World } from "../types";
 import type { Net } from "../net";
+import { HeardLimit } from "../net/heard";
 import type { PhoneScoresApp } from "../scores/app";
 import { onScore, reportScore } from "../scores/report";
 import { QUESTS } from "../quests/defs";
@@ -12,7 +13,7 @@ import { FOREST_LIFE } from "../npc/forestLife";
 import { AchEngine, type Env } from "../achievements/engine";
 import { dayOf, fmtLeft, msToReset } from "./clock";
 import { DailyGen } from "./gen";
-import { DailyBook, cleanData, type DailyData, type DailyEvent, type DailyOwed } from "./book";
+import { DailyBook, cleanData, type DailyData, type DailyEvent, type DailyOwed, type DayRec } from "./book";
 import { DAILY_KEYS, TPL_BY_ID, type Flags } from "./templates";
 import { DailyUi } from "./ui";
 import { streakResult, type Credit, type StreakStore, type StreakView } from "./streak";
@@ -94,6 +95,7 @@ export class Daily {
   private st: SimState | null = null;
   offset = 0;
   private roomSeen = new Set<string>();
+  private readonly roomLines = new HeardLimit(2, 60);
   readonly cash: CashRec;
   private calmT = 0;
   /** Paid in the running game only: still owed on disk until that character's save is written. */
@@ -132,13 +134,14 @@ export class Daily {
     o.net.listenQuest(QID, (id, nick, op, data) => {
       if (op !== "mark" || id === o.net.selfId) return;
       const streak = Math.max(1, Math.min(9999, Math.floor(Number(data[0]) || 1)));
-      const k = `${nick}:${Number(data[1]) || 0}`;
-      if (this.roomSeen.has(k)) return;
-      this.roomSeen.add(k);
+      const day = Number(data[1]);
+      if (!(Math.abs(day - dayOf(this.now())) <= 1) || this.roomSeen.has(`${nick}:${day}`) || !this.roomLines.ok(id)) return;
+      this.roomSeen.add(`${nick}:${day}`);
       o.net.chat.line("sys", `${nick.slice(0, 16)} cleared today's three challenges${streak > 1 ? ` (streak: ${streak} days)` : ""}.`);
     });
     this.ui = new DailyUi({
       book: this.book,
+      today: () => this.current(),
       streak: () => this.streak(),
       runs: o.runs,
       left: () => msToReset(this.now()),
@@ -158,8 +161,20 @@ export class Daily {
   }
 
   now(): number {
+    const { remotes } = this.o.net;
+    // the server's clock runs on for a while after a drop, so a changed device clock opens no new day before the reconnect
+    return (remotes.clockKnown() ? remotes.serverNow() : remotes.serverDate()) + this.offset;
+  }
+
+  private current(): DayRec | null {
+    const c = this.data.cur;
+    return c && c.day >= dayOf(this.now()) ? c : null;
+  }
+
+  /** Until the server answers, a new day may be only the device's own clock running ahead. */
+  private askingServer(): boolean {
     const { client, remotes } = this.o.net;
-    return (client.isOnline && remotes.clockKnown() ? remotes.serverNow() : remotes.serverDate()) + this.offset;
+    return client.status === "connecting" && !remotes.clockKnown();
   }
 
   streak(): StreakView {
@@ -238,7 +253,9 @@ export class Daily {
     if ((this.t += dt) < POLL) return this.tick(dt);
     const step = this.t;
     this.t = 0;
-    if (this.book.roll(dayOf(this.now()))) {
+    const day = dayOf(this.now());
+    if (day !== this.data.cur?.day && this.askingServer()) return this.tick(dt);
+    if (this.book.roll(day)) {
       this.dirty = true;
       this.log.push(`day:${this.data.cur!.day}`);
       this.ui.refresh();
@@ -389,7 +406,7 @@ export class Daily {
     streak: StreakView;
     list: { id: string; name: string; n: number; v: number; done: boolean }[];
   } {
-    const c = this.data.cur;
+    const c = this.current();
     const list = c
       ? [...c.picks.map((p, i) => ({ p, done: c.done[i] })), ...(c.bonus ? [{ p: c.bonus, done: c.bonusDone }] : [])].map(({ p, done }) => ({
           id: p.id,

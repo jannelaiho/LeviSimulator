@@ -14,6 +14,7 @@ import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
 import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/levi/content/events/barWalk";
 import { doneEncounters } from "./done";
+import { Errands, type ErrandMark } from "./errands";
 import { eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps } from "./props";
@@ -210,10 +211,10 @@ export class EventSystem {
   guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
   jobTarget: { x: number; z: number; label: string; icon: string } | null = null;
   carTarget: { x: number; z: number; label: string; icon: string } | null = null;
-  private readonly errands = new Map<string, { x: number; z: number; label: string; icon: string }>();
-  setErrand(owner: string, target: { x: number; z: number; label: string; icon: string } | null): void {
-    if (target) this.errands.set(owner, target);
-    else this.errands.delete(owner);
+  private readonly errands = new Errands();
+  /** `uninvited`: the player has not taken part, so the mark waits while surprises are held. */
+  setErrand(owner: string, target: ErrandMark | null, uninvited = false): void {
+    this.errands.set(owner, target, uninvited);
   }
   pikeTarget: { x: number; z: number; label: string; icon: string } | null = null;
   readonly encounters: LiveEncounter[] = [];
@@ -670,7 +671,7 @@ export class EventSystem {
       this.pinTarget(ct, "frozencar", "ping", true);
       this.addEncounter("frozencar", ct.label, ct.icon, ct.x, ct.z, NaN);
     }
-    for (const et of this.errands.values()) this.pinTarget(et, "errand", "ping", true);
+    for (const et of this.errands.shown(hold)) this.pinTarget(et, "errand", "ping", true);
     const pt = this.pikeTarget;
     if (pt && !hold) {
       this.pinTarget(pt, "pikefrenzy", "ping", true);
@@ -739,18 +740,31 @@ export class EventSystem {
     this.lastClock = 1;
   }
 
+  get todayOpen(): boolean {
+    return this.ui.open;
+  }
+
+  closeToday(): boolean {
+    return this.ui.close();
+  }
+
   setHudVisible(on: boolean): void {
     this.ui.setVisible(on);
   }
 
   private raceEl: HTMLDivElement | null = null;
-  private hudPanel(html: string | null): void {
+  /** `board`: a list of results that stands there for a while, not a run to steer by, so news may show. */
+  private hudPanel(html: string | null, board = false): void {
     if (html === null || this.karaoke.visible) {
-      if (this.raceEl) this.raceEl.style.display = "none";
+      if (this.raceEl) {
+        this.raceEl.style.display = "none";
+        this.raceEl.classList.remove("board");
+      }
       return;
     }
     this.raceEl ??= racePanel(this.o.hudRoot);
     this.raceEl.style.display = "";
+    this.raceEl.classList.toggle("board", board);
     if ((this.raceEl as HTMLDivElement & { _h?: string })._h !== html) {
       this.raceEl.innerHTML = onTouch(stripEmoji(html));
       (this.raceEl as HTMLDivElement & { _h?: string })._h = html;
@@ -805,7 +819,7 @@ export class EventSystem {
           }
         } else if (h) html += `<div style="margin-top:4px">No jumps left · final results at ${mmToClock(h.end)}</div>`;
       }
-      return this.hudPanel(html);
+      return this.hudPanel(html, a.phase === "result");
     }
     const r = this.rules.sledStatus(s);
     if (r) {
@@ -838,6 +852,7 @@ export class EventSystem {
         .slice(0, 4);
       return this.hudPanel(
         `${T(`🎤 KARAOKE NIGHT at ${this.P.karaoke.name}`)}<div>Walk up to the pink <b>KARAOKE</b> sign on the stage and press <b>E</b> to sing.<br>Hit <b>← ↓ ↑ →</b> on the beat; the crowd is the jury.</div><div style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v}</span>`).join(" · ")}</div>`,
+        true,
       );
     }
     this.hudPanel(null);
@@ -1161,8 +1176,8 @@ export class EventSystem {
       const drv = this.actors.get(`${h.id}:d${i}`, "local", "local", (l) => (l.hat = C(["#e0302a", "#2a62e0", "#ffd21a", "#29a84a", "#9a3ae0", "#ff8a1a"][i])));
       this.actors.set(drv, x - ux * 0.6, y + 0.45, z - uz * 0.6, yaw, "sit");
     }
-    this.props.banners.add(a[0], this.y(a[0], a[1]), a[1], yaw + Math.PI / 2);
-    this.props.banners.add(b[0], this.y(b[0], b[1]), b[1], yaw + Math.PI / 2);
+    this.props.banners.race.add(a[0], this.y(a[0], a[1]), a[1], yaw + Math.PI / 2);
+    this.props.banners.race.add(b[0], this.y(b[0], b[1]), b[1], yaw + Math.PI / 2);
     this.props.stalls.add(stand[0], this.y(stand[0], stand[1]), stand[1], yawOf(a[0] - stand[0], a[1] - stand[1]));
     const bk = this.actors.get(`${h.id}:bookie`, "local", "local", (l) => {
       l.hatType = 2;
@@ -1223,7 +1238,7 @@ export class EventSystem {
     this.props.huts.add(sx - sp[3] * 6, this.y(sx - sp[3] * 6, sz + sp[2] * 6), sz + sp[2] * 6, yawOf(sp[2], sp[3]));
     this.props.huts.add(sl.office[0], this.y(sl.office[0], sl.office[1]), sl.office[1], yawOf(fx - sl.office[0], fz - sl.office[1]));
     const fp = sl.path.at(sl.path.total - 2);
-    this.props.banners.add(fx, this.y(fx, fz), fz, yawOf(fp[2], fp[3]) + Math.PI / 2);
+    this.props.banners.slalom.add(fx, this.y(fx, fz), fz, yawOf(fp[2], fp[3]) + Math.PI / 2);
     if (!live) return;
     const L = this.slalomLine;
     const n = Math.floor((now - h.start) / 50);
@@ -1297,7 +1312,7 @@ export class EventSystem {
     })());
     if (bd > 0) {
       const [bx, bz] = doorFront(v, bd);
-      this.props.banners.add(bx, this.y(bx, bz), bz, by);
+      this.props.banners.foam.add(bx, this.y(bx, bz), bz, by);
     }
     for (let i = 0; i < 16; i++) {
       const a = this.actors.get(`${h.id}:d${i}`, i % 2 ? "ski" : "street", "partier");
@@ -1624,7 +1639,7 @@ export class EventSystem {
     const [tx, tz] = K.table,
       [ax, az] = K.land;
     this.props.stalls.add(tx, this.y(tx, tz), tz, yawOf(ax - tx, az - tz) + Math.PI);
-    this.props.banners.add(ax + dx * 18, this.y(ax + dx * 18, az + dz * 18), az + dz * 18, yaw + Math.PI / 2);
+    this.props.banners.air.add(ax + dx * 18, this.y(ax + dx * 18, az + dz * 18), az + dz * 18, yaw + Math.PI / 2);
     const fx = (ax - tx) / 16,
       fz = (az - tz) / 16;
     const rs = this.rules.airStatus(this.lastState!);
@@ -1736,7 +1751,7 @@ export class EventSystem {
     }
     const [sx, sz] = D.start,
       [dx, dz] = D.dir;
-    this.props.banners.add(sx, this.y(sx, sz), sz, yawOf(dx, dz) + Math.PI / 2);
+    this.props.banners.derby.add(sx, this.y(sx, sz), sz, yawOf(dx, dz) + Math.PI / 2);
     const [tx, tz] = D.tent;
     this.props.stalls.add(tx, this.y(tx, tz), tz, yawOf(sx - tx, sz - tz));
     const herder = this.actors.get(`${h.id}:herder`, "local", "local", (l) => {

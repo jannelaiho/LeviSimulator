@@ -431,7 +431,7 @@ export class ArmWrestle implements BarGame {
     else
       msg =
         this.pos > 0.5 ? `${this.friend ? "They're" : "He's"} going down… keep the rhythm!` : this.pos < -0.5 ? "Hold on! On the beat!" : "Push on the beat.";
-    ui.show(title, msg, "<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · mashing barely helps · <b>Esc</b> give up");
+    ui.show(title, msg, this.phase === "end" ? "" : "<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · mashing barely helps · <b>Esc</b> give up");
   }
 
   private playerPose(p: Pose, d: { x: number; y: number; z: number; yaw: number }): void {

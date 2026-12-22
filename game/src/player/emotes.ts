@@ -1,6 +1,8 @@
 import type { Pose } from "../npc/rig";
 import { EMOTE_EXT_BIT, EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
 import { NET_EMOTE, netPose } from "../fishnet/pose";
+import { CHOP_EMOTE, chopPose } from "../hut/pose";
+import { COLD_EMOTE, thermometerPose } from "../coldspot/pose";
 import { isListening, listenPose } from "../cutscene/listen";
 import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../../../places/levi/content/tours/pose"; // wire-only ids 13 / 14: on a dog sled, a passenger on a tour
 
@@ -378,6 +380,8 @@ function wormPose(p: Pose, at: number, dur: number): number {
 export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0): number {
   if (id === GAME_EMOTE) return gamePose(p, at);
   if (id === NET_EMOTE) return netPose(p, at);
+  if (id === CHOP_EMOTE) return chopPose(p, at);
+  if (id === COLD_EMOTE) return thermometerPose(p);
   if (id === PEE_EMOTE) return peePose(p, at);
   if (id === CUFF_EMOTE) return cuffPose(p, at);
   if (id === CONGA_EMOTE || id === CONGA_HEAD_EMOTE) return congaPose(p, id === CONGA_HEAD_EMOTE);
@@ -408,6 +412,12 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
 }
 
 const remoteEm = new Map<number, { id: number; t0: number; said: number }>();
+
+/** Seconds another player has been doing `id`, or -1 when they are not. */
+export function remoteEmoteFor(playerId: number, id: number, now = performance.now() / 1000): number {
+  const e = remoteEm.get(playerId);
+  return e?.id === id ? now - e.t0 : -1;
+}
 export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void) | null } = { onRemote: null };
 
 export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
@@ -423,6 +433,8 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       id !== GAME_EMOTE &&
       id !== NET_EMOTE &&
       id !== BUSK_EMOTE &&
+      id !== CHOP_EMOTE &&
+      id !== COLD_EMOTE &&
       !(id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE))
   ) {
     if (e) e.id = 0;

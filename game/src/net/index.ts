@@ -69,6 +69,7 @@ export interface NetOptions {
 }
 
 const OFFLINE_TOAST_MS = 6_000;
+const BACK_TOAST_MS = 5_000;
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 const _hsl = { h: 0, s: 0, l: 0 };
 const nickColor = (n: number) => {
@@ -98,6 +99,7 @@ export class Net {
   private offlineT = 0;
   private forgetT = 0;
   private offlineToasted = false;
+  private backT = 0;
   private hudT = 0;
   interiorFlags?: () => number;
   emoteBits?: () => number;
@@ -156,7 +158,7 @@ export class Net {
           this.resumed = !!w.re;
           clearTimeout(this.forgetT);
           if (!back) this.remotes.clear();
-          if (typeof w.t === "number") this.remotes.clock(w.t);
+          if (typeof w.t === "number") this.remotes.clock(w.t, true);
           for (const [from, to] of missedRenames(w.players, this.remotes.map)) this.onRename?.(from, to);
           const here = new Set<number>();
           for (const p of w.players) {
@@ -242,7 +244,7 @@ export class Net {
             this.onRename?.(from, nick);
           }
         },
-        notice: (_code, text) => this.chat.line("err", text),
+        notice: (code, text) => code !== "version" && this.chat.line("err", text),
         hit: (attacker, target, kind, ax, az, kmh) => this.onHit(attacker, target, kind, ax, az, kmh ?? 0),
         ping: (id, nick, x, z, label) => !this.client.watch && this.onPing?.(id, id === this.selfId ? "You" : nick, x, z, label),
         quest: (id, nick, op, qid, data) => !this.client.watch && this.questListeners.hear(id, nick, op, qid, data),
@@ -374,6 +376,12 @@ export class Net {
   private onStatus(s: NetStatus, why: string): void {
     if (s === "offline") {
       this.selfId = 0;
+      clearTimeout(this.backT);
+      if (why === "version") {
+        clearTimeout(this.offlineT);
+        this.offlineToasted = true;
+        this.o.toast({ text: "The game was updated. You can play on alone; reload the page to meet the others again.", kind: "info" });
+      }
       const toast = () => {
         if (this.offlineToasted || this.client.status === "online") return;
         this.offlineToasted = true;
@@ -402,8 +410,11 @@ export class Net {
       clearTimeout(this.offlineT);
       clearTimeout(this.forgetT);
       this.forgetT = 0;
-      if (this.offlineToasted) this.o.toast({ text: "Back online! Other skiers are visible again.", kind: "good" });
-      this.offlineToasted = false;
+      if (this.offlineToasted)
+        this.backT = window.setTimeout(() => {
+          this.offlineToasted = false;
+          this.o.toast({ text: "Back online! Other skiers are visible again.", kind: "good" });
+        }, BACK_TOAST_MS);
     }
   }
 

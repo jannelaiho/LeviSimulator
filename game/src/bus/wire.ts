@@ -11,6 +11,15 @@ export function joinFromWire(v: number): { kind: number; lift: number } | null {
   return { kind, lift: ((v >> 4) & 127) / 100 };
 }
 
+/** The JK another player rides or holds, 0 for none; in a car vcol is its paint, which can look like the tag. */
+export const joinKindOf = (c: { mode: string; interior: string; vcol: number }): number =>
+  (c.mode === "walk" || c.mode === "ski") && !c.interior && (c.vcol & JOIN_TAG_MASK) === JOIN_TAG ? c.vcol & 15 : 0;
+
+export function aboardBus(c: { mode: string; interior: string; vcol: number }): boolean {
+  const kind = joinKindOf(c);
+  return kind === JK.bus || kind === JK.coach;
+}
+
 /** Driving a sleigh in the reindeer derby: 0 to 1, how far the reindeer's head is down eating; -1 when not in a sleigh. */
 export const derbyFromWire = (v: number): number => ((v & (JOIN_TAG_MASK | 15)) === (JOIN_TAG | JK.derby) ? Math.min(1, ((v >> 4) & 127) / 100) : -1);
 

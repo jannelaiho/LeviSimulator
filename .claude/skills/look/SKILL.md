@@ -40,12 +40,13 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--weather <name>` | Holds the game's own weather at one moment, with the daylight and wind that go with it: `clear`, `overcast` (the most cloud the game has without snow, about half), `lightsnow`, `snow`, `heavysnow`, and `storm` (a blizzard at full strength). Village aurora and snowstorm events are left out while it is held; without it a picture taken after a time jump can still show the last event fading |
 | `--size WxH` | Viewport in CSS pixels (default 1280x720, phone 844x390). A small viewport makes a normal or high graphics picture cheap on software WebGL |
 | `--dpr n` | Device pixel ratio (default 1, phone 2). `--size 640x360 --dpr 2` gives a readable 1280x720 HUD picture. Under `run.sh` the harness sets it with `E2E_SCALE` instead |
+| `--title` | Only saves the main menu, at desktop and phone size, without the 3D view behind it; places and picture options are ignored |
 | `--freeze` | Renders the picture itself, with the game's own drawing held off. Code around the draw call in `game/src/boot/frame.ts` therefore does not show in the picture. With `--settle 0` the last `--do` and the render share one page call with no frame between, which catches an effect shorter than a software frame (about a second), such as breath or ski spray; a last `wait:` or `frames:` does not count. A `--do` that needs the game to run on (entering a venue, a teleport) wants the default settling. Needs software WebGL: on a Mac put `E2E_RENDER=software` in front of the whole command, `E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. Not with `--perf` or `--roots` |
 | `--cam x,y,z,lx,ly,lz` | With `--freeze`: puts the camera there and looks at the second point, in the world or the room being shown. Frames an exact spot inside a venue, where `@yaw/dist/pitch` stay behind the player and within the room |
 | `--low` | Low graphics (`&lowgfx=1`) |
 | `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |
 | `--flags=a,b` | Adds `?flags=`. It works on a dev server only; a frozen build needs `VITE_FLAGS=a npx vite build` |
-| `--style <id>` | Opens the game in that art style (`game/src/art/README.md`), finished or not |
+| `--style <id>` | Opens the game in that art style (`game/src/art/README.md`), finished or not. Without it you get the one new players get; `today` is the world without a style |
 | `--front` | Camera in front of the avatar (also `@front=1` on one stop) |
 | `--do <js>` | Repeatable, run in order; `wait:<ms>` waits real time and `frames:<n>` waits that many animation frames. An expression with `L` = `window.__levi`, run at each stop before the picture: emote, spawn an NPC at a distance, teleport, open an app. A returned value is printed under `do` |
 | `--shot <name>` | Saves `<out dir>/<name>.png`, or `<name>-<stop>.png` with several stops. Repeat it for several pictures in one start: each takes the `--do` steps given since the `--shot` before it, and `--date`, `--time`, `--weather` and `--cam` hold until given again (with several stops, give the first picture its own `--date`, `--time` and `--weather` if a later one has them). One line of output per picture; `--perf`, `--profile` and `--roots` measure once a stop, after the last |
@@ -67,8 +68,8 @@ creator: look.mjs does it. Needs a built `dist` served on a free port. For a qui
 
 ## Menus: use `look-menus.mjs` first
 
-For the menus and the HUD, `look-menus.mjs` opens every common state by itself on desktop and phone size, in the default
-look and every art style: title, creator, HUD, map and legend, Controls, pause menu, Settings (and each of its groups, where it has them), Today, day so
+For the menus and the HUD, `look-menus.mjs` opens every common state by itself on desktop and phone size, in
+every art style players can pick (`--style <id>` for another, `today` for the world without one): title, creator, HUD, map and legend, Controls, pause menu, Settings (and each of its groups, where it has them), Today, day so
 far, each phone app, the wheel, the touch menu or chat, driving and a bar order. It builds and serves the game itself.
 
 ```sh

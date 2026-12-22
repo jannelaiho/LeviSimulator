@@ -36,6 +36,7 @@ import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "./nameCrowd";
 import { titleOfLook } from "../titles/ladder";
+import { COLD_EMOTE } from "../coldspot/pose";
 import { emoteFromBits, remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
@@ -82,10 +83,22 @@ export interface RemoteCarView {
 }
 export const remoteCarModel: {
   fn:
-    | ((id: number, kind: VehicleKind, color: number, x: number, z: number, yaw: number, speed: number, flags: number, dt: number) => RemoteCarView | null)
+    | ((
+        id: number,
+        kind: VehicleKind,
+        color: number,
+        x: number,
+        z: number,
+        yaw: number,
+        speed: number,
+        flags: number,
+        dt: number,
+        dist: number,
+      ) => RemoteCarView | null)
     | null;
   drop: ((id: number) => void) | null;
 } = { fn: null, drop: null };
+const readsCold = (flags: number): boolean => emoteFromBits(flags) === COLD_EMOTE;
 const CAR_DETAIL_M = 150;
 const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
 
@@ -137,6 +150,7 @@ export const remoteMount: {
       ) => number | null)
     | null;
 } = { pose: null };
+export const remoteFooting: { onVehicle?: (x: number, y: number, z: number) => boolean } = {};
 export const remoteAboard: {
   rides: ((vcol: number) => boolean) | null;
   at: ((s: { x: number; y: number; z: number; yaw: number; vcol: number }) => void) | null;
@@ -705,7 +719,7 @@ export class RemotePlayer {
       if (climb || derbyFromWire(s.vcol) >= 0) y = s.y;
       if (s.y <= gb + 0.3 || (s.mode === "walk" && grounded && !climb)) this.aloft = false;
       if (climb?.on) this.aloft = true;
-      else if (y !== s.y && s.y > gb + 0.3) this.aloft ||= onTopOfSomething(world, s.x, s.y, s.z);
+      else if (y !== s.y && s.y > gb + 0.3) this.aloft ||= onTopOfSomething(world, s.x, s.y, s.z) || !!remoteFooting.onVehicle?.(s.x, s.y, s.z);
       if (this.aloft) y = s.y;
     } else if (s.mode !== "ski") this.aloft = false;
     return s.veh === 0 ? y - feetDrop(s.mode, s.x, y, s.z) : y;
@@ -930,7 +944,7 @@ export class RemotePlayer {
   private poseFeatures(fr: UpdFrame): void {
     const { s, mode, flags, time, dt, world, y, drunk } = fr;
     const tp = this.target;
-    if (mode === "walk") fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
+    if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
     if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) fr.rate = 14;
     const mounted = remoteMount.pose?.(this.id, s, mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down), tp, this.look, y, time, dt) ?? null;
     fr.mounted = mounted;
@@ -1038,7 +1052,8 @@ export class RemotePlayer {
         fr.mounted != null ||
         (this.held.at >= 0 && this.held.at < THROW_TOTAL) ||
         (mode === "walk" && climbFromWire(s.vcol) != null) ||
-        (mode === "walk" && emoteFromBits(flags) !== 0);
+        (mode === "walk" && emoteFromBits(flags) !== 0) ||
+        readsCold(flags);
       g.yaw = s.yaw;
       g.turn = mode === "walk" && s.speed < 0.4 && !(flags & F.seated);
       g.armed = fr.armed;
@@ -1085,7 +1100,7 @@ export class RemotePlayer {
     if (this.gondola) this.gondola.visible = gondola;
     let det: RemoteCarView | null = null;
     if (mode === "drive" && s.veh > 0 && remoteCarModel.fn && dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M))
-      det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt);
+      det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt, dist);
     if (!det && this.detailed) remoteCarModel.drop?.(this.id);
     this.detailed = !!det;
     const vk = s.veh > 0 && !det ? `${s.veh}:${s.vcol}` : "";
@@ -1308,8 +1323,8 @@ export class RemotePlayers {
     this.offset = null;
   }
 
-  clock(serverMs: number): void {
-    this.wall.heard(serverMs, Date.now());
+  clock(serverMs: number, fresh = false): void {
+    this.wall.heard(serverMs, Date.now(), fresh);
     const off = performance.now() - serverMs;
     if (this.offset === null || off < this.offset) this.offset = off;
     else this.offset += (off - this.offset) * 0.01;

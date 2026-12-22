@@ -10,6 +10,7 @@ export interface VoiceUi {
   live(show: boolean, on: boolean): void;
   cover(on: boolean): void;
   hint(text: string, again?: boolean): void;
+  closeZoom(): void;
 }
 
 const CSS = `
@@ -179,7 +180,7 @@ function mountSettingsBox(v: VoiceSystem): { box: HTMLDivElement; render: (fetch
       if ((el as HTMLInputElement).checked) void v.enable().then(() => render(true));
       else v.disable();
     } else if (k === "mode") void v.setMode(el.value as VoiceMode).then(() => render(true));
-    else if (k === "dev") void v.setDevice(el.value);
+    else if (k === "dev") v.setDevice(el.value);
     else if (k === "meet") v.setMeetOpen((el as HTMLInputElement).checked);
     else if (el.dataset.vcMute) v.setMuted(Number(el.dataset.vcMute), (el as HTMLInputElement).checked);
   });
@@ -237,6 +238,10 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       if (m) badge.textContent = m === "stop" ? "Sharing your screen · stop" : "Share screen on the wall";
       if (box.offsetParent === null || box.contains(document.activeElement)) return;
       render();
+    },
+    closeZoom() {
+      zoom.close();
+      zoom.sync();
     },
     cover(on) {
       if (on !== coverNow) document.documentElement.classList.toggle("vc-cov", (coverNow = on));

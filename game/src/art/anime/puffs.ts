@@ -48,14 +48,14 @@ export const ANIME_PUFF_FS = `
           if (f.x < 0.02) discard;
           gl_FragColor = vec4(vC.rgb * mix(uFleckShade, uFleckLit, f.y), f.x);${FINISH}`;
 
-/** A flame is a hot heart in one flat disc of its colour. */
+/** A flame is a hot heart in one flat disc of its colour. The faint wide glow round a torch would show as a hard-edged slab where the slope cuts it. */
 export const ANIME_FLAME_FS = `
         varying vec4 vC;
         void main() {
           float d = length(gl_PointCoord - 0.5);
           float w = fwidth(d);
           float a = 0.3 * smoothstep(0.44 + w, 0.44 - w, d) + 0.7 * smoothstep(0.2 + w, 0.2 - w, d);
-          gl_FragColor = vec4(vC.rgb * a * vC.a, 1.0);
+          gl_FragColor = vec4(vC.rgb * a * vC.a * step(0.25, vC.a), 1.0);
         }`;
 
 export const ANIME_BURST_FS = `

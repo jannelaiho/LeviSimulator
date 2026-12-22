@@ -43,22 +43,7 @@ const LEFT_SHOW_S = 4;
 const COME_MAX_S = 25;
 const COME_NONE_S = 45;
 
-const CSS = `
-.race-plate{position:fixed;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 44px));transform:translateX(-50%);z-index:40;display:none;align-items:baseline;gap:10px;
-  max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;
-  padding:6px 14px;border-radius:8px;background:var(--plate);color:var(--paper);font:500 13px/1.2 var(--f-body);font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
-/* phones: between the small map and the top-right buttons, clear of the quest card and the toasts */
-html.phone .race-plate{left:calc(env(safe-area-inset-left) + 312px);top:calc(env(safe-area-inset-top) + 8px);transform:none;white-space:normal;
-  max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 525px);min-width:140px;box-sizing:border-box;padding:5px 10px}
-html.phone .race-plate i{font-size:11px}
-@media (max-width:720px){html.phone .race-plate{flex-wrap:wrap;row-gap:2px}html.phone .race-plate span{white-space:normal}}
-.race-plate span{white-space:nowrap}
-.race-plate.on{display:flex}
-.race-plate.off{visibility:hidden}
-.race-plate b{font:600 20px/1 var(--f-display)}
-.race-plate i{font-style:normal;color:var(--muted);font-size:12px}
-.race-plate .me{color:var(--sign)}
-`;
+const CSS = `.race-plate .me{color:var(--sign)}`;
 
 type Act = "host" | "villagers" | "join" | "start" | "cancel" | "leave" | "done" | null;
 
@@ -90,7 +75,7 @@ function createPlate() {
   style.textContent = CSS;
   document.head.append(style);
   const el = document.createElement("div");
-  el.className = "race-plate";
+  el.className = "clock-plate race-plate";
   el.setAttribute("aria-live", "off");
   document.body.append(el);
   const set = (html: string): void => {
@@ -502,7 +487,7 @@ const onFrame = (k: Ctl, f: FrameInfo): void => {
   }
   k.plate.el.classList.toggle("off", f.paused);
   const online = k.net.client.isOnline;
-  if (online && !k.wasOnline) book.reconnected(t);
+  if (online && !k.wasOnline) k.net.resumed ? book.reconnected(t) : book.strangers(t);
   k.wasOnline = online;
   k.sample -= f.dt;
   if (k.sample > 0) return;

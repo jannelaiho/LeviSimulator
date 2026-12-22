@@ -3,7 +3,7 @@ import { findTagged } from "../place/venues";
 import { ARC_STEPS, ARCS } from "../legend/arcs";
 import { legendOf, openStepFor, stepOf } from "../legend/state";
 import { GIVERS, QUEST_BY_ID, type GiverId } from "../quests/defs";
-import { questsOf } from "../quests";
+import { questsOf, TALK_R } from "../quests";
 import { inAirport } from "../airport/model";
 import { active as stayActive, type WithStay } from "../hotelstay/model";
 import { givers, group, type Giver, type Input, type Place, type Row } from "./model";
@@ -77,7 +77,7 @@ function gather(qs: QSt): Input {
         giver: o.giverId,
         name: nameOf(o.giverId),
         role: roleOf(o.giverId),
-        place: { x: o.x, z: o.z, name: nameOf(o.giverId), icon: "❗" },
+        place: { x: o.x, z: o.z, reach: TALK_R, name: nameOf(o.giverId), icon: "❗" },
         begins: arc ? `${nameOf(arc.giver)}'s story` : null,
       };
     }),

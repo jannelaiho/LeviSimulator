@@ -196,9 +196,6 @@ export class GunGlue {
     );
     this.flash.visible = false;
     this.group.add(this.flash);
-    const st = document.createElement("style");
-    st.textContent = `.gun-ammo{position:fixed;right:16px;bottom:268px;padding:6px 9px 4px;background:var(--plate);font:600 15px/1 var(--f-display);color:var(--paper);pointer-events:none;z-index:30;display:none}`;
-    document.head.append(st);
     this.ret = new Reticle(o.hudRoot);
     this.ammoEl = document.createElement("div");
     this.ammoEl.className = "gun-ammo";
@@ -714,7 +711,7 @@ export class GunGlue {
       cand[i].animal = animal;
       (pts[i] ??= new THREE.Vector3()).set(tx, ty, tz);
     };
-    for (const b of this.o.npcs.hittables(HITTABLE)) {
+    for (const b of this.o.npcs.shootable(HITTABLE)) {
       if ((b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) || b.role === "dog" || b.role === "hunter" || b.role === "game") continue; // never the hunters, their dog or a kill
       const k = b.kind as string;
       const animal = k === "wild" || k === "deer" || k === "bear" || k === "moose" || b.role === "reindeer";
@@ -732,7 +729,7 @@ export class GunGlue {
     let bestT = range,
       hit: Hit = { k: "none" };
     if (!onlyLook) {
-      for (const b of this.o.npcs.hittables(HITTABLE)) {
+      for (const b of this.o.npcs.shootable(HITTABLE)) {
         if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) continue;
         const t = rayCyl(o, d, t0, b.x, b.y, b.z, b.r * 1.05 + 0.04, b.y + b.h + 0.12);
         if (t >= 0 && t < bestT) {
@@ -1111,7 +1108,7 @@ export class GunGlue {
 
   private flareHit(f: Flare, s: SimState): void {
     const d = V.copy(f.v).normalize();
-    for (const b of this.o.npcs.hittables(HITTABLE)) {
+    for (const b of this.o.npcs.shootable(HITTABLE)) {
       if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) continue;
       if (dist2(b.x - f.p.x, b.z - f.p.z) > b.r + 0.25 || f.p.y < b.y || f.p.y > b.y + b.h + 0.15) continue;
       const fl = dist2(d.x, d.z) || 1;

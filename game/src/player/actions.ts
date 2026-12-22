@@ -23,6 +23,8 @@ export interface ContextAction {
   minor?: boolean;
   ambient?: boolean;
   yields?: boolean;
+  /** While true, E offers nobody to talk to, give to or rob. */
+  mutesPeople?: (s: SimState) => boolean;
   ground?: boolean;
   at?(s: SimState): { x: number; y?: number; z: number; r?: number } | null;
 }
@@ -83,6 +85,7 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
     out.push({ a, label: l });
     if (a.blocks) break;
   }
+  if (key === "E" && actions.some((a) => a.mutesPeople?.(s))) for (let i = out.length - 1; i >= 0; i--) if (PEOPLE.has(out[i].a.id)) out.splice(i, 1);
   // a silent action that only has a hold variant (dig out / brush a snowy car) never outranks a labelled
   if (TOUCH && key === "E" && out.length > 1 && out[0].label === "" && out.some((e) => e.label && !e.a.minor)) {
     const silent = out.filter((e) => e.label === "" && !!e.a.hold);
@@ -189,12 +192,14 @@ let heldUnder: ContextAction | null = null;
 let heldOver: ContextAction | null = null;
 const NO_ACTION: ContextAction = { id: "", priority: 0, label: () => null, run: () => false };
 const underAlt: { a: ContextAction; label: string; hold?: boolean } = { a: NO_ACTION, label: "", hold: true };
+let givingNext: { for: ContextAction; alt: Avail } | null = null;
 function ownHold(a: ContextAction, s: SimState): string | null {
-  if (!a.hold || !a.holdLabel || (rival && rival.for === a && rival.alt.a.yields)) return null;
+  if (!a.hold || !a.holdLabel || givingNext?.for === a || (rival && rival.for === a && rival.alt.a.yields)) return null;
   return a.holdLabel(s);
 }
 function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: string; hold?: boolean } | null {
   if (ownHold(a, s)) return null;
+  if (givingNext?.for === a) return givingNext.alt;
   if (heldUnder && heldUnder !== a && (a.ambient || a === heldOver)) {
     const l = heldUnder.holdLabel ? heldUnder.holdLabel(s) : null;
     if (l) {
@@ -359,6 +364,7 @@ const rawLabel = (l: string): string | null => {
 const shows = (e: Avail, s: SimState): boolean => !!e.label || !!(e.a.hold && e.a.holdLabel && e.a.holdLabel(s));
 
 function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: boolean } | null {
+  givingNext = null;
   if (ladderClimbing(s)) {
     committed = null;
     challenger = null;
@@ -382,7 +388,10 @@ function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: b
       }
       if (shows(mine, s)) {
         if (!challenger || challenger.a !== top.a) challenger = { a: top.a, since: now };
-        if (now - challenger.since < SWITCH_S) return { e: mine, stale: false };
+        if (now - challenger.since < SWITCH_S) {
+          if (top.a.yields && isTheft(mine)) givingNext = { for: mine.a, alt: top };
+          return { e: mine, stale: false };
+        }
       }
     } else if (now - cur.seen < GRACE_S && cur.label) {
       return { e: { a: cur.a, label: cur.label }, stale: true };
@@ -475,9 +484,18 @@ export function promptFor(key: ActionKey, s: SimState, now = performance.now() /
 
 export class ActionKeys {
   // target is in reach (a getter), and a target that walks off during the hold must not leave hold() undefined
-  private pending: { key: ActionKey; a: ContextAction; t0: number; alt?: ContextAction; altHold?: boolean; hold?: ContextAction["hold"] } | null = null;
+  private pending: {
+    key: ActionKey;
+    a: ContextAction;
+    t0: number;
+    alt?: ContextAction;
+    altHold?: boolean;
+    hold?: ContextAction["hold"];
+    only?: boolean;
+  } | null = null;
   private held: { key: ActionKey; a: ContextAction } | null = null;
   latchHolds = false;
+  private only = false;
   private latched = false;
 
   constructor(private commands: Command[]) {}
@@ -486,7 +504,20 @@ export class ActionKeys {
     return this.held && this.held.key === key ? this.held.a : null;
   }
 
+  /** A press sent during `send` runs what the key does on a hold, at the next tick, and never what it does on a tap. False when the press was refused. */
+  holdOnly(send: () => void): boolean {
+    this.only = true;
+    try {
+      send();
+    } finally {
+      this.only = false;
+    }
+    return !!this.pending?.only;
+  }
+
   press(key: ActionKey, s: SimState, now = performance.now() / 1000): boolean {
+    const only = this.only;
+    const t0 = only ? -Infinity : now;
     // a hold that ended by itself (a stage finished, the item changed) no longer needs this press to end it
     if (this.latched && this.held?.key === key && this.held.a.latches?.(s)) {
       this.cancel(s);
@@ -497,6 +528,7 @@ export class ActionKeys {
     if (key === "E") {
       const picked = pick("E", s, now);
       const disp = shownE && now - shownE.t < 0.3 ? list.find((q) => q.a === shownE!.a) : undefined;
+      if (only && !disp) return false;
       const shown = disp ?? picked;
       if (!shown) return false;
       if (!disp && lastPick?.stale) list = ranked(list, s);
@@ -509,22 +541,23 @@ export class ActionKeys {
     const quietHold = !!a.hold && !!a.holdLabel && !hl && key === "E" && !!holdAlt(a, s);
     // a hold that is not on offer (holdLabel null) runs nothing: a long press is then just the tap
     if (a.hold && hl !== null && !quietHold) {
-      this.pending = { key, a, t0: now, hold: a.hold };
+      this.pending = { key, a, t0, hold: a.hold, only };
       return true;
     }
     const alt = key === "E" ? holdAlt(a, s) : null;
     if (alt) {
       if (alt.hold) alt.a.pressed?.(s);
-      this.pending = { key, a, t0: now, alt: alt.a, altHold: !!alt.hold };
+      this.pending = { key, a, t0, alt: alt.a, altHold: !!alt.hold, only };
       return true;
     }
-    return this.runFrom(list, s);
+    return !only && this.runFrom(list, s);
   }
 
   release(key: ActionKey, s: SimState): boolean {
     if (this.pending && this.pending.key === key) {
-      const a = this.pending.a;
+      const { a, only } = this.pending;
       this.pending = null;
+      if (only) return true;
       const list = available(key, s);
       const i = list.findIndex((q) => q.a === a);
       return i >= 0 && this.runFrom(list.slice(i), s);

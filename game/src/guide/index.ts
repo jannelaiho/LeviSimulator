@@ -11,8 +11,8 @@ import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type Interaction
 import { notify } from "../ui/notif";
 import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
-import { activeEntries, atNight, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
-import { tipBeats, tipTurn } from "./tipRules";
+import { activeEntries, atMark, atNight, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type GuideRun, type Pos } from "./catalogue";
+import { tipBeats, TipPace } from "./tipRules";
 import { onTouch } from "../ui/touchTexts";
 
 export interface GuideOptions {
@@ -41,7 +41,10 @@ export interface GuideOptions {
   lessons: () => readonly Pos[];
   helipad: () => Pos | null;
   cabins: () => readonly Pos[];
+  hut: () => Pos | null;
   dayRun: () => GuideRun | null;
+  coldPost: () => Pos | null;
+  coldNight: () => boolean;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
   live: (kind: string) => boolean;
@@ -59,8 +62,6 @@ export interface MapPoi {
 const RACK_REACH_M = 1.8;
 const STORE = "levi.guide.v1";
 const HINT_KEY = "levi.guide.hint";
-const FIRST_S = 120;
-const AFTER_ARRIVAL_S = 60;
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 
 const CSS = `
@@ -86,13 +87,9 @@ export class Guide {
   private body: HTMLElement | null = null;
   private crime: CrimeSpots | null = null;
   private pois: MapPoi[] | null = null;
-  private wp: { id: string; x: number; z: number; name: string } | null = null;
+  private wp: (Pos & { id: string; name: string }) | null = null;
   private pin: GuideTarget | null = null;
-  private playT = 0;
-  private lastTip = -1e9;
-  private tips = 0;
-  /** the arrival steps were on in this session */
-  private newcomer = false;
+  private readonly pace = new TipPace();
   private checkT = 0;
   private d: { tipped: string[] } = { tipped: [] };
   readonly log: string[] = [];
@@ -147,7 +144,10 @@ export class Guide {
       lessons: o.lessons,
       helipad: o.helipad,
       cabins: o.cabins,
+      hut: o.hut,
       dayRun: o.dayRun,
+      coldPost: o.coldPost,
+      coldNight: o.coldNight,
       crime: this.crime,
       online: o.online(),
       ach: (id) => {
@@ -339,7 +339,7 @@ export class Guide {
   }
 
   private mark(e: Pick<GuideEntry, "id" | "name" | "icon">, p: Pos): void {
-    this.wp = { id: e.id, x: p.x, z: p.z, name: e.name };
+    this.wp = { id: e.id, x: p.x, z: p.z, name: e.name, reach: p.reach };
     this.pin = { x: p.x, z: p.z, label: e.name, icon: e.icon };
     this.o.target(this.pin);
   }
@@ -387,25 +387,21 @@ export class Guide {
     const s = this.o.getState();
     // the player put their own pin on the big map instead
     if (this.wp && this.o.targeted() !== this.pin) this.unmark();
-    if (this.wp && Math.hypot(this.wp.x - s.player.x, this.wp.z - s.player.z) < 14) {
+    if (this.wp && atMark(this.wp, s.player, !!s.interior)) {
       const e = activeEntries().find((q) => q.id === this.wp!.id);
       this.unmark();
       if (e) this.o.toast(`${e.name}: you're here. ${e.how}`, "good");
     }
     if (paused) return;
-    this.playT += dt;
+    this.pace.play(s, dt);
     if ((this.checkT -= dt) > 0) return;
     this.checkT = 5;
     if (this.o.arriving()) {
-      this.newcomer = true;
-      this.playT = FIRST_S - AFTER_ARRIVAL_S;
-      this.lastTip = -1e9;
-      this.tips = 0;
+      this.pace.arriving();
       return;
     }
-    const sinceTip = this.playT - this.lastTip;
-    const turn = tipTurn(this.newcomer, atNight(hourOfDay(s)), sinceTip, this.tips);
-    if (this.playT < FIRST_S || turn === "none" || this.wp) return;
+    const turn = this.pace.turn(atNight(hourOfDay(s)));
+    if (turn === "none" || this.wp) return;
     if (s.blackout || s.player.mode === "drive") return;
     const c = this.ctx();
     let best: { e: GuideEntry; text: string; d: number; night: boolean } | null = null;
@@ -428,8 +424,7 @@ export class Guide {
     }
     if (!best) return;
     if (!notify({ app: "guide", key: "guide.tip", text: best.text, item: best.e.id, icon: "guide" })) return;
-    this.lastTip = this.playT;
-    this.tips++;
+    this.pace.tipped();
     this.log.push(best.text);
     this.d.tipped.push(best.e.id);
     try {

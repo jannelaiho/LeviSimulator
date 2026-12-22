@@ -1,4 +1,4 @@
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { Claim, doneEncounters, noteOn, saveNote } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { audio, type PlayOpts } from "../audio";
@@ -33,6 +33,7 @@ export const TREE_LINE = (eur: number) => `🌲 The road is open again. The driv
 const THANKS = ['"Kiitos! Finally!"', '"Tunnin odotus. Thank you, strong people!"', '"I almost drove around it. Through the forest."'];
 
 interface Spot {
+  id: string;
   start: number;
   x: number;
   z: number;
@@ -47,7 +48,7 @@ export class FallenTree {
   private readonly jobs = new Map<number, TreeJob>();
   private room = "";
   private readonly witness = new Witness();
-  private readonly claimed = loadClaimed(CLAIMED_KEY).split("|").filter(Boolean);
+  private readonly claimed = new Claim(CLAIMED_KEY);
   private readonly group = new THREE.Group();
   private readonly branches: THREE.Object3D[] = [];
   private readonly standing = new THREE.Group();
@@ -156,7 +157,7 @@ export class FallenTree {
     if (r === "jam") this.sound("creak", { pitch: 1.8 });
     if (r === "hit") {
       this.sound("saw");
-      this.remember(this.spot.start, j.mine);
+      saveNote(MINE_KEY, this.spot.id, `${this.spot.start}:${j.mine}`);
       this.refresh();
     }
     return true;
@@ -167,30 +168,20 @@ export class FallenTree {
     if (sp) audio.playOutdoors(name, sp.x, this.o.height(sp.x, sp.z) + 1.2, sp.z, opts);
   }
 
-  private remember(start: number, mine: number): void {
-    try {
-      const rest = this.saved().filter((e) => !e.startsWith(`${start}:`));
-      localStorage.setItem(MINE_KEY, [...rest, `${start}:${mine}`].slice(-KEEP).join(","));
-    } catch {}
-  }
-
-  private saved(): string[] {
-    return loadClaimed(MINE_KEY).split(",").filter(Boolean);
-  }
-
-  private recall(start: number): number {
+  private recall(id: string, start: number): number {
     return Number(
-      this.saved()
+      noteOn(MINE_KEY, id)
+        .split(",")
         .find((e) => e.startsWith(`${start}:`))
         ?.split(":")[1] ?? 0,
     );
   }
 
-  private jobFor(start: number, day: number): TreeJob {
+  private jobFor(id: string, start: number, day: number): TreeJob {
     const known = this.jobs.get(start);
     if (known) return known;
     const job = new TreeJob(day);
-    job.restore(this.recall(start));
+    job.restore(this.recall(id, start));
     this.jobs.set(start, job);
     if (this.jobs.size > KEEP) this.jobs.delete(this.jobs.keys().next().value as number);
     return job;
@@ -232,8 +223,8 @@ export class FallenTree {
   private place(h: Happening, now: number): void {
     this.witness.start(performance.now() / 1000, now - h.start < 1);
     const [tx, tz] = this.o.tangent(h.x, h.z);
-    this.spot = { start: Math.round(seedT(h)), x: h.x, z: h.z, tx, tz, ends: trunkEnds(h.x, h.z, tx, tz) };
-    this.job = this.jobFor(this.spot.start, seedDay(h));
+    this.spot = { id: h.id, start: Math.round(seedT(h)), x: h.x, z: h.z, tx, tz, ends: trunkEnds(h.x, h.z, tx, tz) };
+    this.job = this.jobFor(h.id, this.spot.start, seedDay(h));
     this.group.position.set(h.x, this.o.height(h.x, h.z), h.z);
     this.group.rotation.y = Math.atan2(-tx, -tz);
     this.shown = -1;
@@ -304,11 +295,9 @@ export class FallenTree {
     else doneEncounters.delete(h.id);
     const w = j.outgoing(dt);
     if (w >= 0 && !(this.o.send("prog", [j.day, w]) && (!j.cleared || this.o.send("done", [j.day])))) j.unsent();
-    if (j.due() && !this.claimed.includes(h.id)) {
-      this.claimed.push(h.id);
-      if (this.claimed.length > KEEP) this.claimed.shift();
+    if (j.due() && !this.claimed.has(h.id)) {
+      this.claimed.set(h.id);
       j.paid = true;
-      saveClaimed(CLAIMED_KEY, this.claimed.join("|"));
       const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine);
       this.o.pay(eur, TREE_LINE(eur));
       const sp = this.spot!;

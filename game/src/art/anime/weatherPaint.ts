@@ -114,10 +114,10 @@ function toEdge(to: C, key: keyof Edge, late: number, band: number): void {
 
 const sunOver = (p: typeof DAY, a: AirMix): number => lerp(lerp(p.overcast.sunI, p.snow.sunI, a.snow), p.storm.sunI, a.storm);
 
-/** Repaints a clear sky's colours and light for the weather. */
-export function animeWeather(sky: ArtSkyFrame, day: number): void {
+/** Repaints a clear sky's colours and light for the weather. `show` is how far an aurora event has begun, 0 to 1: the lid slides off for it. */
+export function animeWeather(sky: ArtSkyFrame, day: number, show: number): void {
   const drifting = smooth(sky.snow, 0.6, 1) * smooth(sky.wind, 3.5, 11) * 0.86;
-  const a = airMix(sky.cloud, sky.snow, Math.max(sky.blizzard, drifting), air);
+  const a = airMix(sky.cloud * (1 - show), sky.snow, Math.max(sky.blizzard, drifting), air);
   AIR.uLid.value = a.lid;
   AIR.uVeil.value = a.snow;
   AIR.uStorm.value = a.storm;

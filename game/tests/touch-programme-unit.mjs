@@ -34,14 +34,15 @@ const ok = (c, m) => {
 };
 
 const keys = new Set(["e", "q", "c", "space", "jump"]);
-const on = (html) => g.promptOnButtons(html, keys);
+const on = (html, action = html) => g.promptOnButtons(html, keys, action);
 ok(on("<b>E</b>: Bum a cigarette · <b>Hold E</b>: invite · give · ask the way · <b>C</b>: Skis on"), "a hold label with several things in it is on the button");
 ok(on("<b>E</b>: Open · Hold <b>Q</b>: throw"), "both ways of writing a hold are on the buttons");
 ok(on("<strong>Wheel</strong> pick"), "the wheel hint is on the buttons");
 ok(!on("<b>E</b>: Let go · 3 places free"), "news after a tap label still shows");
 ok(!on("<b>E</b>: Open · <b>M</b>: map"), "a key without a button still shows");
 ok(!on("IN THE LAKE! · <b>E</b>: climb"), "a line that starts with news still shows");
-ok(!on("<b>E</b>: Get out · <b>Hold Q</b>: max wipers · Stuck! <b>S</b> reverse"), "news after a hold on another button still shows");
+ok(!on("<b>E</b>: Get out · <b>Hold Q</b>: max wipers · Stuck! <b>S</b> reverse", "<b>E</b>: Get out"), "news after a hold on another button still shows");
+ok(!on("<b>Hold E</b>: Host a car race · Stuck! <b>S</b> reverse", "<b>Hold E</b>: Host a car race"), "a stuck car at a race start still tells how to get out");
 
 {
   const brief = g.touchText(g.GUIDE_BRIEF);
@@ -75,10 +76,12 @@ ok(!on("<b>E</b>: Get out · <b>Hold Q</b>: max wipers · Stuck! <b>S</b> revers
   const log = [];
   const keys = new g.ActionKeys([]);
   let t = 100;
+  let busy = false;
   const scene = (actions, held) => {
     const offs = [
       g.roundScoop(
         () => true,
+        () => !busy,
         () => !!log.push("scoop"),
       ),
       ...actions,
@@ -99,6 +102,65 @@ ok(!on("<b>E</b>: Get out · <b>Hold Q</b>: max wipers · Stuck! <b>S</b> revers
   ok(scene([], 0.1).startsWith("scoop"), "in a round a tap scoops");
   ok(scene([door], 0.1).startsWith("door"), "a door in reach comes before the scoop");
   ok(scene([give], 0.1).startsWith("scoop"), "a friend beside the player does not take the button from the scoop");
+  const talk = act("talk", g.PRIORITY.talk, { at: (q) => ({ x: q.player.x, z: q.player.z - 1 }) });
+  ok(scene([talk], 0.1).startsWith("scoop"), "a villager beside the player does not take the button from the scoop");
+  ok(scene([talk, door], 0.1).startsWith("door"), "a door still comes first with a villager near");
+  busy = true;
+  ok(scene([talk], 0.1).startsWith(" /"), "a tap in the middle of a scoop talks to nobody");
+  busy = false;
   ok(scene([pick], 0.1).startsWith("scoop") && scene([pick], 0.8).startsWith("pick"), "with a thing in reach a tap scoops and a hold picks it up");
+}
+{
+  const s = g.newState();
+  const log = [];
+  const keys = new g.ActionKeys([]);
+  Object.assign(s.player, { x: 0, z: 0, yaw: 0 });
+  const near = (dz) => (q) => ({ x: q.player.x, z: q.player.z - dz });
+  const offs = [
+    { id: "steal", priority: g.PRIORITY.vehicle, label: () => "Steal the car", at: near(1), run: () => !!log.push("steal") },
+    { id: "talk", priority: g.PRIORITY.talk, label: () => "Talk to the local", at: near(2), run: () => !!log.push("talk") },
+  ].map((a) => g.registerAction(a));
+  let t = 500;
+  const settle = () => {
+    let prompt = "";
+    for (let i = 0; i < 20; i++) prompt = g.promptFor("E", s, (t += 0.05));
+    log.length = 0;
+    return prompt.replace(/<[^>]+>/g, "");
+  };
+  const safe = () => keys.holdOnly(() => keys.press("E", s, t));
+  ok(settle() === "E: Steal the car · Hold E: Talk to the local", "a car to steal comes before the person behind it");
+  ok(safe(), "a tap on the shown prompt is taken");
+  keys.tick(s, (t += 0.016));
+  keys.release("E", s);
+  ok(log.join() === "talk", "a tap for the safe option talks at once");
+  settle();
+  safe();
+  keys.release("E", s);
+  ok(!log.length, "letting go before the next frame, as when the phone turns, runs nothing");
+  settle();
+  for (let i = 0; i < 4; i++) {
+    safe();
+    if (i % 2) keys.tick(s, (t += 0.016));
+    keys.release("E", s);
+  }
+  ok(!log.includes("steal"), "quick taps never steal");
+  settle();
+  const offGive = g.registerAction({ id: "give", priority: g.PRIORITY.vehicle + 5, label: () => "Give", at: near(1), run: () => !!log.push("give") });
+  t += 0.35;
+  ok(!safe(), "a tap on an old prompt is refused");
+  keys.tick(s, (t += 0.016));
+  keys.release("E", s);
+  ok(!log.length, "after a stall, when the button shows an old option, the tap runs nothing");
+  offGive();
+  offs[1]();
+  settle();
+  safe();
+  keys.tick(s, (t += 0.016));
+  keys.release("E", s);
+  ok(!log.length, "with the person gone the tap does not fall through to the car");
+  keys.press("E", s, t);
+  keys.release("E", s);
+  ok(log.join() === "steal", "an ordinary press still runs the car");
+  offs[0]();
 }
 process.exit(bad ? 1 : 0);

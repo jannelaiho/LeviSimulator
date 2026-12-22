@@ -17,7 +17,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { climbExtra } from "./src/sim/climb.ts"; export * as THREE from "three";`,
+    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { remoteFooting } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export * as THREE from "three";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -89,6 +89,26 @@ const feetAt = (mode, x, y, z) => {
   return r.held.y;
 };
 const near = (a, b) => Math.abs(a - b) < 0.35;
+for (const mode of ["walk", "ski"]) {
+  const real = performance.now;
+  let now = performance.now();
+  performance.now = () => now;
+  r = remotes.add(2, "x", look);
+  const arm = (bits) => {
+    for (let i = 0; i < 30; i++) {
+      now += 100;
+      remotes.ingest(now, [[2, 0, 0, 0, -1000, 0, M.MODES.indexOf(mode), 0, 0, F_GROUNDED | bits, 0, 0, 0, 0, ""]], 1);
+      remotes.update(0.1, 1, cam, 12, false);
+    }
+    return r.drawnPose.elbowR;
+  };
+  const down = arm(0);
+  ok(
+    Math.abs(arm(M.emoteToBits(M.COLD_EMOTE)) - 1.15) < 0.05 && Math.abs(arm(0) - down) < 0.1,
+    `${mode}: a friend holds the arm up while reading a thermometer, and only then`,
+  );
+  performance.now = real;
+}
 for (const mode of ["ski", "walk"]) {
   ok(near(feetAt(mode, 0, 7, -10), 7), `${mode}: someone on the ridge of a roof is drawn on it`);
   ok(near(feetAt(mode, 0, 5, -6.1), 5), `${mode}: and at its eaves`);
@@ -150,10 +170,49 @@ for (const mode of ["ski", "walk"]) {
   ok(near(show("walk", 30, 20, 3.25, ON_TOP), 3.25), "someone who climbed a bus is drawn on it");
   ok(near(show("ski", 30, 20, 3.25), 3.25) && near(show("ski", 45, 20, 3.3), 3.3), "and stays on it with skis on, while it drives");
   ok(near(show("walk", 45, 20, 3.25, ON_TOP), 3.25) && near(show("walk", 50, 20, 2), 0), "and is on the ground after coming down");
-  M.climbExtra.list[0] = { id: 1, x: 60, z: 20, c: 1, s: 0, hw: 1.3, hd: 6, circle: false, base: 0, h: 3.25, ck: 4 };
-  M.climbExtra.n = 1;
-  ok(near(show("ski", 60, 20, 3.25), 3.25), "a skier already on a bus nearby is drawn on it from the start");
-  M.climbExtra.n = 0;
+  const viewer = M.newState(500, 500);
+  const drive = M.driveOf(viewer);
+  const traffic = [];
+  const glue = new M.ClimbGlue({
+    world,
+    getState: () => viewer,
+    push: noop,
+    npcs: {
+      collisionBodies: [],
+      police: {},
+      traffic: {
+        activeTrafficCars: (out = []) => {
+          out.length = 0;
+          out.push(...traffic);
+          return out;
+        },
+      },
+    },
+  });
+  M.remoteFooting.onVehicle = glue.onVehicle;
+  const arriveAt = (x, z, y) => {
+    r = remotes.add(2, "x", look);
+    remotes.ingest((now += 100), [entry("ski", x, z, y)], 1);
+    remotes.update(0.1, 1, cam, 12, false);
+    return r.held.y;
+  };
+  drive.vehicles.push({ id: 7, kind: "car", x: 60, y: 0, z: 20, yaw: 0 }, { id: 8, kind: "pickup", x: 80, y: 0, z: 20, yaw: 1 });
+  traffic.push({ active: true, type: 2, x: 100, y: 0, z: 20, yaw: 0, box: [1.3, 6, 6] }, { active: true, type: 0, x: 140, y: 0, z: 20, yaw: 0 });
+  const all = () =>
+    [
+      [60, 1.45, 1.45],
+      [80, 1.85, 1.85],
+      [100, 3.25, 3.25],
+      [60, 4, 0],
+      [70, 1.45, 0],
+      [140, 1.45, 0],
+    ].every(([x, y, want]) => near(arriveAt(x, 20, y), want));
+  ok(all(), "a skier already on a parked car, a pickup or a bus is drawn on it from the first message");
+  for (const mode of ["drive", "lift"]) {
+    viewer.player.mode = mode;
+    ok(all(), `also for somebody far away who arrives by ${mode}`);
+  }
+  M.remoteFooting.onVehicle = undefined;
   show("walk", 50, 20, 0);
   ok(near(settleAt(-10, 7), 7) && near(settleAt(20, 0), 0) && near(settleAt(20, 2), 0), "once down, a height above open ground means the ground again");
   performance.now = real;

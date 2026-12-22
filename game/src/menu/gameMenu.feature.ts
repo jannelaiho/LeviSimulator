@@ -26,7 +26,7 @@ interface Entry {
 }
 
 export default defineFeature("gameMenu", {
-  after: ["profiles", "phone"],
+  after: ["profiles", "phone", "events"],
   mount(ctx) {
     const profiles = ctx.get("profiles");
     const press = (code: string): void => {
@@ -126,7 +126,7 @@ export default defineFeature("gameMenu", {
     addEventListener(
       "keydown",
       (e) => {
-        if (e.code === "Escape" && ctx.ui.overlayOpen()) overlayEscAt = performance.now();
+        if (e.code === "Escape" && (ctx.ui.overlayOpen() || ctx.get("events").todayOpen)) overlayEscAt = performance.now();
       },
       true,
     );
@@ -141,7 +141,9 @@ export default defineFeature("gameMenu", {
       // the window's blur can arrive just after the capture is released, so decide a moment later
       setTimeout(() => {
         const leftWindow = document.hidden || !document.hasFocus() || blurAt > lostAt - 1000;
-        if (lostAt - ctx.controls.unlockAskedAt > 1000 && lostAt - overlayEscAt > 1500 && !leftWindow && ctx.active() && !ctx.ui.overlayOpen()) show();
+        if (lostAt - ctx.controls.unlockAskedAt > 1000 && lostAt - overlayEscAt > 1500 && !leftWindow && ctx.active() && !ctx.ui.overlayOpen()) {
+          if (!ctx.get("events").closeToday()) show();
+        }
       }, 150);
     });
     ctx.debug("gameMenu", { show, close, entries: () => entries.map((e) => e.label) });

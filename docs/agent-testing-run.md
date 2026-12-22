@@ -39,6 +39,25 @@ export default async ({ A, B, players, browser, lib }) => {
 
 The result or the error of `NAME.mjs` lands in `NAME.out`. Save the file again to rerun it. Node keeps the first version of a helper a step imports by its path, so load your own helpers with `await import(path + "?" + Date.now())`. `lib.until` gives `null` when its time runs out and the step carries on, so check what it returned, or a condition that never came true reads as passed. Player A joined first, so it has the lowest id and is the keeper of shared villagers. `touch stop` in the folder ends the run, as do half an hour without a new step, two hours in all and a browser that crashed, and `ready.out` then says `ended`. A step may take ten minutes, and `stop` waits for it. End the run before any other browser run, because it holds the runner slot. After a code change, `rm -f rebuild.out; touch rebuild` in the folder: the client is type-checked and built again, the Worker picks up its own changes, and every player reloads and rejoins in the same browser (positions and set-up are lost); `rebuild.out` says `done`, or the type or build error.
 
+**Playing with real keys.** `lib.play` (`game/tests/e2e/helpers/play.mjs`) walks, talks, shops, skis and rides lifts with the keys a player presses, for a step file or a one-off script; do not write these again. Walks go round walls and standing villagers; a goal over 60 m away is first brought near with a teleport, so to time or test the way itself use `walk`, which never does. Each call throws, saying where the player stands and what the game offered, when it did not get there.
+
+```js
+export default async ({ A, lib }) => {
+  const { play } = lib;
+  await play.takeQuest(A, "teemu", "lonkero"); // walks up to him, E, skips his scene, picks from the wheel
+  await play.enter(A, "v28"); // a venue's id
+  await play.counter(A);
+  await play.buy(A, "lonkero");
+  await play.leave(A);
+  const pay = await play.handIn(A, "teemu", "lonkero");
+  await play.rideLift(A, "lift23483657"); // buys a pass when there is none, holds Space on the way
+  await play.wearSkis(A);
+  return { pay, run: await play.ski(A, await play.pisteLine(A, "piste33513164"), { top: 12 }) };
+};
+```
+
+`walk(page, { x, z }, { stop, run, max, cond })` goes anywhere on foot (it takes the skis off) and throws at once when an open wheel or phone would take the keys (`closeWheel(page)`); `cond` is a function run in the page that ends the walk. `goNear(page, point)` teleports to a free spot beside a point, and `toasts(page)` lists what the game has said since the last call. The player needs `state.stats.hasSkis` to ski, and an empty hand to carry a drink out.
+
 **A full room.** `node tests/e2e/helpers/crowd.mjs --server http://127.0.0.1:8798 --room NAME --players 39 --mix 6,2,2 --seconds 60` (from `game/`) puts simulated players (walkers, skiers, drivers) in a room of a local Worker and prints the messages and kB per player and minute by kind, sent and received. It refuses a server that is not local. In a step file import the same script: `fillRoom({ server: lib.BASE, room })` joins 39 of them (`count` sets another number; past 40 in all they go to the next room) with the open player (`window.__leviNet.client.room` is the room), `crowd.add({ path, job })` adds one on a line of your own, `player.leave(4000)` then `player.join(room)` is a dropped connection, and `tallyPage(page)` counts what a real player sends and receives. The simulated players only move and chat, so count a shared encounter with real ones.
 
 **Fingers.** `lib.touchHands(page)` plays a phone page with real touches, several fingers at once: `down(id, at)`, `move(id, at)`, `up(id)` and `tap(at)`, where `at` is a selector or `{ x, y }`. A step that holds the stick and jumps with a second finger:
@@ -61,6 +80,8 @@ export default async ({ A, lib }) => {
 **After a reload** use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button.
 
 **Quiet start for flow checks.** On software WebGL (a cloud container) `lib.mjs boot()` builds every world chunk first, which can stall the page past a click's timeout in an ad-hoc script. `startQuiet(page, { query, online })` starts a new trip instead with draws suppressed (only `shot()` frames and frames asked for with `window.__e2eDraw` are drawn), as `look.mjs` does through `suppressDraws(page)`. For two players in vehicles, `helpers/pair.mjs openVehiclePair({ kind })` returns `{ browser, A, B, close }`.
+
+**The title screen.** `node tests/e2e/look.mjs <url> <out> --title` (with a build served, as for any look) saves the main menu at desktop and phone size, `title-desktop.png` and `title-phone.png`, in about half a minute; the 3D view behind the menu is left out, since a screenshot with it times out on software WebGL.
 
 **Per-frame profile.** `tools/profile-frame.sh [--at frontslope] [--ski] [--profile 15] [--top 20]` (no arguments means `--ski` on the front slope) builds an unminified copy, serves it, enters the game quietly (reliable on software WebGL, about a minute end to end) and prints one JSON line with draw calls, triangles, CPU ms per frame and the top self-time functions. It is `look.mjs --profile <seconds>` (with `--ski` to ski the stop, holding W) behind a build and a server, so any look option (`--low`, `--gfx`, `--time`, `--weather`, `--yaw`) works. The GL draw calls are no-ops, so the numbers are JS and three's traversal, not GPU time; compare two builds by running it in each checkout. If the page crashes or stops answering, it measures once more; the peak memory of each run goes to stderr.
 

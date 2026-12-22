@@ -35,6 +35,23 @@ ok(
   "a date= in a boot query, with or without its leading & or ?, keeps the season on",
 );
 
+const start = fake(
+  "start",
+  `import { EventEmitter } from "node:events";
+import { tellingPageErrors } from ${JSON.stringify(lib)};
+const page = new EventEmitter();
+await tellingPageErrors(async function boot(p) {
+  p.emit("pageerror", new Error("feature order: cycle a → b → a"));
+  p.emit("console", { type: () => "error", text: () => "WebSocket closed" });
+  throw new Error("click timed out");
+})(page).catch((e) => console.log("THREW", e.message, page.listenerCount("pageerror")));`,
+);
+ok(
+  has(start, /^boot failed; errors on the page:$/) && has(start, /cycle a → b → a/) && has(start, /WebSocket closed/),
+  "a start that fails prints the page's errors",
+);
+ok(has(start, /^THREW click timed out 0$/), "and still fails with its own error, without leaving a listener on the page");
+
 const assert = fake("assert", `check(false, "wrong");\nawait finish();`);
 ok(assert.rc === 1 && has(assert, /^FAIL wrong$/) && has(assert, /^SOME FAILED$/), `a failed check exits 1 (rc ${assert.rc})`);
 

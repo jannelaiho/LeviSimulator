@@ -24,6 +24,7 @@ function dye(geo: THREE.BufferGeometry, color: (x: number, y: number, z: number,
     c.toArray(a, i * 3);
   }
   g.setAttribute("color", new THREE.BufferAttribute(a, 3));
+  g.setAttribute("lock", new THREE.BufferAttribute(new Float32Array(p.count).fill(-1), 1));
   return g;
 }
 const plain = (geo: THREE.BufferGeometry, hex: string) => dye(geo, (_x, _y, _z, _i, c) => c.set(hex));
@@ -43,6 +44,7 @@ function locks(top: number, bottom: number, rTop: number, rBottom: number, flat:
   const pos: number[] = [];
   const norm: number[] = [];
   const shade: number[] = [];
+  const along: number[] = [];
   const c = new THREE.Color();
   const v = new THREE.Vector3();
   const salt = seed * 100;
@@ -60,6 +62,7 @@ function locks(top: number, bottom: number, rTop: number, rBottom: number, flat:
     const wool = 0.84 + 0.28 * hash01(salt, i, 4);
     c.set(row === 0 ? FLEECE[2] : row === 1 ? FLEECE[1] : FLEECE[0]).multiplyScalar(row === 0 ? 0.62 : wool * (lock ? 1 : 0.8));
     shade.push(c.r, c.g, c.b);
+    along.push(row / 2);
   };
   for (let k = 0; k < n; k++)
     for (const row of [0, 1] as const) {
@@ -75,6 +78,7 @@ function locks(top: number, bottom: number, rTop: number, rBottom: number, flat:
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(norm, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(shade, 3));
+  g.setAttribute("lock", new THREE.Float32BufferAttribute(along, 1));
   return g;
 }
 
@@ -408,7 +412,7 @@ export class Costumes {
         "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uGoatGlow;",
       )}`;
     };
-    const mat = artMaterial("things", wool);
+    const mat = artMaterial("fleece", artMaterial("things", wool));
     const mesh = (geo: THREE.BufferGeometry, name: string, cap: number) => {
       const m = new THREE.InstancedMesh(geo, mat, cap);
       m.name = name;

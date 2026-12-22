@@ -34,6 +34,7 @@ import { PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks";
 import { tourSites } from "../../../places/levi/content/tours/sites";
 import { tourLights } from "../../../places/levi/content/tours/lights";
+import { hutClear } from "../hut/place";
 import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../sledhill/site";
 import { WorldQueries } from "./queries";
 import { KeepClear } from "./keepClear";
@@ -54,6 +55,8 @@ import { BUDGET } from "../render/budget";
 import { collideDyn, dynClimbShapes, setSolidSink } from "./thinSolids";
 import type { ClimbShape } from "../sim/climbShape";
 import type { RoofInfo } from "./roofs";
+import type { GableTop } from "../sim/climbShape";
+import { shapeDrawnRoof } from "./drawnRoofs";
 
 const EXPOSED_FROM = fellY(445);
 const EXPOSED_AT = fellY(505);
@@ -107,6 +110,8 @@ export interface WorldInternals {
   roofs: ReadonlyMap<string, RoofInfo>;
   windows: ReadonlyMap<string, readonly number[]>;
   doors: readonly DoorInfo[];
+  roofMaterial: THREE.MeshLambertMaterial;
+  shapeRoof(building: string, gable: GableTop): void;
   addSolids(solids: ExtraSolids): void;
   clearGround(x: number, z: number, r: number): void;
   buildDeferred(): void;
@@ -442,7 +447,7 @@ function addSiteAvoidance(root: THREE.Group, features: WorldFeatures, props: Pro
     props.avoid.push(...tuikku.clear);
     root.add(tuikku.group);
   }
-  props.avoid.push(...sledClear());
+  props.avoid.push(...sledClear(), ...hutClear());
 }
 
 function buildForestLayer(
@@ -633,6 +638,11 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     roofs: town.roofInfo,
     windows: town.windows,
     doors: town.doors,
+    roofMaterial: town.roofMat,
+    shapeRoof: (building, gable) => {
+      queries.shapeRoof(building, gable);
+      shapeDrawnRoof(features.buildings.find((b) => b.id === building)?.points[0], gable);
+    },
     addSolids: (solids) => void extras.push(solids),
     clearGround: (x, z, r) => dressing.clearGround(x, z, r),
     snowBanks: bankField,

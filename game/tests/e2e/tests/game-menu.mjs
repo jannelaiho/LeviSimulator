@@ -58,6 +58,7 @@ const dropLock = async () => {
   await until(page, () => !document.pointerLockElement, null, 3000);
   await page.waitForTimeout(400);
 };
+const listUp = () => page.evaluate(() => document.querySelector(".ev-panel.show") !== null);
 if (await relock()) {
   await page.waitForTimeout(1200);
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
@@ -70,6 +71,19 @@ if (await relock()) {
   await page.keyboard.press("Escape");
   await dropLock();
   check(!(await up()), "Esc that closes an overlay does not open the menu");
+  for (const [keydown, browserKind] of [
+    [true, "sends the key to the page"],
+    [false, "keeps the key"],
+  ]) {
+    await page.waitForTimeout(1200);
+    await relock();
+    await page.waitForTimeout(1200);
+    await page.keyboard.press("KeyJ");
+    check(await listUp(), "J opens today's list");
+    if (keydown) await page.keyboard.press("Escape");
+    await dropLock();
+    check(!(await listUp()) && !(await up()), `Esc closes today's list and not more, in a browser that ${browserKind}`);
+  }
   await page.waitForTimeout(1200);
   await relock();
   await page.waitForTimeout(1200);

@@ -28,6 +28,14 @@ export const GROUPS: { id: GroupId; name: string; line: string }[] = [
 export interface Pos {
   x: number;
   z: number;
+  /** metres that count as there, for a person out in the open; a place counts from further off */
+  reach?: number;
+}
+
+const PLACE_REACH_M = 14;
+export function atMark(m: Pos, p: Pos, indoors: boolean): boolean {
+  if (m.reach && indoors) return false;
+  return Math.hypot(m.x - p.x, m.z - p.z) < (m.reach ?? PLACE_REACH_M);
 }
 
 export interface GuideRun extends Pos {
@@ -50,7 +58,10 @@ export interface GuideCtx {
   lessons: () => readonly Pos[];
   helipad: () => Pos | null;
   cabins: () => readonly Pos[];
+  hut: () => Pos | null;
   dayRun: () => GuideRun | null;
+  coldPost: () => Pos | null;
+  coldNight: () => boolean;
   online: boolean;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
@@ -287,6 +298,21 @@ export const ENTRIES: GuideEntry[] = [
     tip: (c, d) => (c.hour >= 8 && c.hour < 15 ? `Hunting season is open. Licences at Erä-Pöllö (Ski Rental back counter), ${d}.` : null),
   },
   {
+    id: "cold",
+    group: "wild",
+    icon: "🌡️",
+    name: "The coldest hollow",
+    pitch: "Cold air runs downhill and lies down in the hollows. Go and lie down with it, briefly.",
+    where: "The tall thermometer by the village square. The cold itself is somewhere low, flat and quiet.",
+    when: "Still, clear nights",
+    price: "Free · the week's coldest reading hangs in the village with your name",
+    how: "E at the tall thermometer: take the small one · stop anywhere outdoors · Q: look at it · Q again: write it down",
+    at: (c) => c.coldPost(),
+    open: (c) => c.coldNight(),
+    done: (c) => c.pb("town.cold"),
+    tip: (c, d) => (c.coldNight() ? `The night is still and clear. The thermometer hangs by the square, ${d}, and the cold is in the hollows.` : null),
+  },
+  {
     id: "fish",
     group: "wild",
     icon: "🐟",
@@ -313,6 +339,20 @@ export const ENTRIES: GuideEntry[] = [
     at: (c) => c.ice,
     done: (c) => c.ach("net") || (c.s.fishnet?.lifted ?? 0) > 0,
     tip: (c, d) => (c.s.fishnet?.set == null ? `There is a net to borrow by Pilkki-Pekka's hut, ${d}. It fishes while you sleep.` : null),
+  },
+  {
+    id: "hut",
+    group: "wild",
+    icon: "🪵",
+    name: "The open hut",
+    pitch: "Far out on the fell and never locked. Whoever was there last may have left you dry wood, or an excuse.",
+    where: "On the open fell, more than a kilometre from the nearest lift.",
+    when: "Always · the guest book has news the day after you sign it",
+    price: "Free, but chop some wood",
+    how: "E at the block: chop · inside, E at the box, the stove and the guest book",
+    at: (c) => c.hut(),
+    done: (c) => c.ach("hutwood"),
+    tip: (c, d) => (c.s.hut?.signed ? null : `There is an open hut on the fell, ${d}. Somebody may have left wood in the box.`),
   },
   {
     id: "heli",

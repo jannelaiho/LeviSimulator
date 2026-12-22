@@ -36,16 +36,6 @@ const CARD_S = 25;
 const SLOW = 4;
 const OUT_S = 5;
 
-const PLATE_CSS = `
-.dayrun-plate{position:fixed;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 44px));transform:translateX(-50%);z-index:41;display:none;align-items:baseline;gap:10px;
-  max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;
-  padding:6px 14px;border-radius:8px;background:var(--plate);color:var(--paper);font:500 13px/1.2 var(--f-body);font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
-.dayrun-plate.on{display:flex}
-.dayrun-plate.off{visibility:hidden}
-.dayrun-plate b{font:600 20px/1 var(--f-display)}
-.dayrun-plate i{font-style:normal;color:var(--muted);font-size:12px}
-`;
-
 interface Rival {
   nick: string;
   run: Run;
@@ -91,7 +81,7 @@ class DayRun {
     private readonly courses: Map<string, RaceCourse>,
   ) {
     this.bodies = new GhostBodies(ctx, DAY_GHOSTS, "dayrun-ghosts");
-    this.plate.className = "dayrun-plate";
+    this.plate.className = "clock-plate dayrun-plate";
     document.body.append(this.plate);
     this.card.className = "dayrun pop-card";
     this.card.setAttribute("role", "dialog");
@@ -533,7 +523,7 @@ export default defineFeature(
     after: ["profiles", "scores", "events", "race", "ghost"],
     mount(ctx) {
       const style = document.createElement("style");
-      style.textContent = PLATE_CSS + CARD_CSS;
+      style.textContent = CARD_CSS;
       document.head.append(style);
       const run = new DayRun(ctx, dayCourses(ctx));
       const offs = run.actions();

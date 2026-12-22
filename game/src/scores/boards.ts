@@ -241,6 +241,17 @@ export const BOARDS: BoardDef[] = [
     how: "Hold E on open snow: base, middle, head. Walk the base along to make it bigger.",
   },
   {
+    id: "town.cold",
+    group: "Village",
+    title: "Coldest hollow found",
+    unit: "°C",
+    best: "min",
+    min: -80,
+    max: -10,
+    digits: 1,
+    how: "On a still, clear night: take the thermometer from the cold post by the square. One reading a night.",
+  },
+  {
     id: "event.torch",
     group: "Village",
     title: "Torchlight descent, time in formation",

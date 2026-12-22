@@ -6,7 +6,7 @@ globalThis.document.documentElement ??= { style: { setProperty() {} } };
 
 const out = await build({
   stdin: {
-    contents: `export * as THREE from "three"; export { artOwnsScreen, useArtStyle } from "./src/art/hooks.ts"; export { default as manga } from "./src/art/manga/index.ts";`,
+    contents: `export * as THREE from "three"; export { artOwnsScreen, useArtStyle } from "./src/art/hooks.ts"; export { default as manga } from "./src/art/manga/index.ts"; export { AIR } from "./src/art/manga/stocks.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -29,7 +29,7 @@ const ok = (condition, message) => {
 const today = await load("today");
 ok(today.artOwnsScreen() === false, "today's look keeps the canvas's own edge smoothing");
 
-const { THREE, artOwnsScreen, useArtStyle, manga } = await load("manga");
+const { THREE, artOwnsScreen, useArtStyle, manga, AIR } = await load("manga");
 useArtStyle(manga);
 ok(artOwnsScreen() === true, "manga draws the picture itself, so the canvas is made without edge smoothing");
 
@@ -84,7 +84,9 @@ ok(
 );
 screen.render(renderer, { ...frame, outdoor: false });
 ok(!inUse(), "rooms get no shadows from the village");
-screen.render(renderer, { ...frame, night: 1, focus: new THREE.Vector3(50, 0, 0) });
+AIR.night = 1;
+screen.render(renderer, { ...frame, focus: new THREE.Vector3(50, 0, 0) });
+AIR.night = 0;
 ok(!inUse() && renderer.uploads === 1, "at night, when no shadows are drawn, moving does not redraw them");
 screen.setSize(1280, 720, 4);
 ok(

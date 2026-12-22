@@ -43,25 +43,26 @@ vec4 lowContour( float w0, float dist ) {
   vec3 face = cross( across, up );
   float flat_ = step( 0.6, abs( ( mat3( uCam ) * face ).y ) / max( length( face ), 1e-9 ) );
 
-  float fade = 1.0 - 0.8 * smoothstep( 60.0, 300.0, reach ), small = 1.0 - smoothstep( 35.0, 130.0, reach );
+  float fade = 1.0 - 0.9 * smoothstep( 40.0, 180.0, reach ), small = 1.0 - smoothstep( 18.0, 60.0, reach );
   return vec4( smoothstep( 0.2, 1.0, heavy ) * fade, smoothstep( 0.2, 0.8, thin ) * small, smoothstep( 0.1, 0.4, lit.z ) * fade, flat_ );
 }
 
-// the shadow a thing throws on snow, pulled with the same dry brush as the shade of a slope
-float lowCast( vec4 g, vec3 v, float dist, vec2 pg ) {
+// the shadow a thing throws on snow: the flat middle tone that shaded snow has, paler in bad weather
+float lowCast( vec4 g, vec3 v, float dist ) {
   bool drawn = abs( g.a - 0.35 ) < 0.012;
   float mn = min( g.r, min( g.g, g.b ) );
   if ( uOutdoor < 0.5 || uNight > 0.5 || ( drawn ? g.g < 0.5 : g.a < 0.35 || mn < 0.45 ) ) return 0.0;
   float cut = castShade( uCamPos + mat3( uCam ) * ( v * dist ), dist );
-  return cut * dry( mat2( 0.985, -0.17, 0.17, 0.985 ) * pg, 0.62 ) * ( 1.0 - step( 90.0, dist ) );
+  return cut * 0.5 * ( 1.0 - uNight ) * mix( 1.0, 0.3, smoothstep( 0.2, 0.8, uAir.x ) ) * ( 1.0 - step( 90.0, dist ) );
 }
 `;
 
-/** Goes in the printing pass: a lone dot of ink, or the end of a dash two pixels long, is dirt on a phone. */
+/** Goes in the printing pass: a lone dot darker than all around it, or the end of a dash two pixels long, is dirt on a phone. */
 export const LOW_SPECKS = `
-if ( m > 0.5 && max( max( a, b ), max( c, d ) ) < 0.5 ) {
-  float e = texture2D( tInk, vUv + vec2( t.x, 0.0 ) ).r, w = texture2D( tInk, vUv - vec2( t.x, 0.0 ) ).r;
-  float n = texture2D( tInk, vUv + vec2( 0.0, t.y ) ).r, s = texture2D( tInk, vUv - vec2( 0.0, t.y ) ).r;
-  if ( e + w + n + s < 1.2 ) m = 0.25 * ( e + w + n + s ) * m;
+float round_ = max( max( a, b ), max( c, d ) );
+if ( m - round_ > 0.4 ) {
+  float beside = 0.25 * ( texture2D( tInk, vUv + vec2( t.x, 0.0 ) ).r + texture2D( tInk, vUv - vec2( t.x, 0.0 ) ).r
+    + texture2D( tInk, vUv + vec2( 0.0, t.y ) ).r + texture2D( tInk, vUv - vec2( 0.0, t.y ) ).r );
+  if ( beside - round_ < 0.3 ) m = beside;
 }
 `;

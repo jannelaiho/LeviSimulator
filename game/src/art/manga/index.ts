@@ -4,7 +4,7 @@ import type { ArtStyle } from "../hooks";
 import { inkFlakes, inkHalo, inkSmoke, inkSpindrift, inkSpray, setLamps } from "./air";
 import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./buildings";
 import { gigGear } from "./gear";
-import { groundMaterials, groundShaders, INK_CLOUD, INK_NIGHT } from "./ground";
+import { groundMaterials, groundShaders, INK_CLOUD, INK_INDOORS, INK_NIGHT } from "./ground";
 import { inkBoard, plainRoof, plainWall } from "./village";
 import { inkMap } from "./map";
 import { PAGE } from "./page";
@@ -12,6 +12,7 @@ import { patchChunks } from "./patch";
 import { inkLayout, inkMist, inkRoom, inkSign, inkWater } from "./interiors";
 import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
+import { keepLightUnderGlass } from "./seeThrough";
 import { AIR } from "./stocks";
 import { drawAnimal, drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
@@ -33,7 +34,10 @@ function repaint(m: THREE.Material, key: string, ink: (sh: Parameters<THREE.Mate
 }
 
 export default {
-  setup: patchChunks,
+  setup() {
+    patchChunks();
+    keepLightUnderGlass();
+  },
   css,
   screen: () => new MangaScreen(),
   onWorld: castWorld,
@@ -55,6 +59,7 @@ export default {
   onFrame(frame) {
     INK_NIGHT.value = frame.outdoor ? AIR.night : 0;
     INK_CLOUD.value = AIR.cloud;
+    INK_INDOORS.value = frame.outdoor ? 0 : 1;
   },
   shaders: groundShaders,
   values: {

@@ -22,6 +22,10 @@ export interface PlumeLight {
   readonly dir: THREE.DirectionalLight;
 }
 
+const SPRAY_CYCLES_PER_S = 0.45;
+const COUGH_LENGTH = 0.16;
+export const COUGH_S = 1 / SPRAY_CYCLES_PER_S;
+
 const LAMP = new THREE.Color("#ff9a4a");
 
 const SMOKE_V = `
@@ -68,7 +72,7 @@ const SMOKE_F = `
   gl_FragColor = vec4(uAmbient + uSun * lit * (0.75 + 0.5 * n) + uLamp * lamp, min(a * vA, 1.0));`;
 
 const SPRAY_V = `
-  float life = fract(uTime * 0.45 + seed);
+  float life = fract(uTime * ${SPRAY_CYCLES_PER_S} + seed);
   vec3 d = normalize(vec3(dir.x, 0.0, dir.z));
   vec3 side = vec3(-d.z, 0.0, d.x);
   float spread = (dir.y - 0.5);
@@ -100,7 +104,7 @@ export class Plumes {
   private readonly windAloft = new THREE.Vector2();
   private settled = false;
 
-  constructor(chimneys: number[], sprays: number[]) {
+  constructor(chimneys: number[], sprays: number[], coughing = false) {
     this.group.name = "plumes";
     const r = rng(23);
     if (chimneys.length) {
@@ -153,7 +157,7 @@ export class Plumes {
         dir[i * 3] = sprays[c + 3];
         dir[i * 3 + 1] = r();
         dir[i * 3 + 2] = sprays[c + 4];
-        seed[i] = r();
+        seed[i] = coughing ? 1 - r() * COUGH_LENGTH : r();
       }
       const mat = this.makeMat(
         { uBright: this.bright, uDrift: this.sprayDrift },
@@ -212,6 +216,19 @@ export class Plumes {
     p.name = name;
     p.renderOrder = 12;
     return p;
+  }
+
+  get coughs(): number {
+    return this.time.value / COUGH_S;
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    for (const p of this.group.children)
+      if (p instanceof THREE.Points) {
+        p.geometry.dispose();
+        (p.material as THREE.Material).dispose();
+      }
   }
 
   setLight(sky: PlumeLight, night: number, lamps: number): void {

@@ -155,6 +155,12 @@ skiTo(330);
 check(handle.active()?.id === "lower" && /first run saved/.test(plate.shows()), "the time stays up when the next piste starts right there");
 skiTo(420);
 check(handle.active()?.id === "lower" && plate.shows() === "", "it goes away after its seven seconds");
+skiTo(682);
+check(/first run saved/.test(plate.shows()), "the second piste shows its time too");
+skier.x = 300;
+play(0.1);
+skiTo(360);
+check(/^<b class="(ahead)?">/.test(plate.shows()), "the same piste again shows the gap to the ghost at once");
 
 console.log(failures ? "SOME FAILED" : "ALL OK");
 process.exit(failures ? 1 : 0);

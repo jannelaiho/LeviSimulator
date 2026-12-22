@@ -220,6 +220,7 @@ interface Live {
   sample: number;
   locked: boolean;
   resultT: number;
+  resultOf: string;
   lastX: number;
   lastZ: number;
   lastS: number;
@@ -228,7 +229,7 @@ interface Live {
   versus: string;
 }
 
-// the time of the run just finished stays up, also when the next piste starts right there
+// the time of the run just finished stays up, also when another piste starts right there
 const clearPlate = (k: Live): void => {
   if (k.resultT <= 0) k.plate.hide();
 };
@@ -258,6 +259,7 @@ const finish = (k: Live, c: Course, p: Skier): void => {
           : `best ${fmtTime(best.time)}`;
   k.plate.set(`<b>${fmtTime(run.time)}</b><i>${c.name ? `${c.name} · ` : ""}${verdict}</i>`);
   k.resultT = RESULT_S;
+  k.resultOf = c.id;
   k.course = null;
   k.ghost = null;
   k.body.show(false);
@@ -268,6 +270,7 @@ const follow = (k: Live, c: Course): void => {
   k.ghost = k.store.ghostFor(c.id);
   k.versus = k.store.versusOf(c.id);
   k.body.show(!!k.ghost);
+  if (c.id === k.resultOf) k.resultT = 0;
   if (!k.ghost) clearPlate(k);
 };
 
@@ -409,6 +412,7 @@ export default defineFeature("ghost", {
       sample: 0,
       locked: false,
       resultT: 0,
+      resultOf: "",
       lastX: 0,
       lastZ: 0,
       lastS: 0,

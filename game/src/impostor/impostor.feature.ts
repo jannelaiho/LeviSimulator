@@ -1,6 +1,8 @@
 import { deed } from "../sim/deeds";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import * as THREE from "three";
+import { audio, type PlayOpts } from "../audio";
+import { Repeat } from "../audio/repeat";
 import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { seedT } from "../events/schedule";
@@ -53,6 +55,7 @@ export class Impostor {
   private fleeFrom = -1;
   private forced = false;
   private claimed = loadClaimed(CLAIMED_KEY);
+  private readonly stride = new Repeat(0.2);
 
   constructor(
     private o: {
@@ -102,6 +105,11 @@ export class Impostor {
     this.mesh.forEach((m) => (m.visible = false));
   }
 
+  private sound(name: string, s: SantaState, h: number, opts: PlayOpts): void {
+    const g = this.o.heightAt(s.x, s.z);
+    audio.playOutdoors(name, s.x, (Number.isFinite(g) ? g : 0) + h, s.z, opts);
+  }
+
   private nearestIn(px: number, pz: number, range: number): number {
     let best = -1;
     let bd = range;
@@ -127,6 +135,7 @@ export class Impostor {
         const d = Math.hypot(s.x - px, s.z - pz) || 1;
         s.x += ((s.x - px) / d) * FLEE_SPEED * dt;
         s.z += ((s.z - pz) / d) * FLEE_SPEED * dt;
+        if (this.stride.tick(dt)) this.sound("step", s, 0, { variant: 0, speed: FLEE_SPEED });
         if (this.flee <= 0) {
           s.gone = true;
           m.visible = false;
@@ -143,6 +152,7 @@ export class Impostor {
       m.rotation.z = Math.sin(clock * 1.7 + i) * 0.025;
       if (i === near && !s.talked) {
         s.talked = true;
+        this.sound("hoho", s, 1.7, { gain: 0.9, pitch: 1.12 - i * 0.07, variant: s.fake ? 1 : 0 });
         this.o.say(lineFor(s.fake, i), "info");
       }
     }
@@ -182,15 +192,19 @@ export class Impostor {
       this.fleeFrom = i;
       this.flee = FLEE_S;
       const eur = caughtPay();
+      this.sound("grunt", s, 1.7, { pitch: 1.5 });
       this.remember();
       this.o.pay(eur, caughtLine(eur));
       return;
     }
     s.wrong = true;
+    this.sound("groan", s, 1.7, { gain: 0.6, pitch: 0.9 });
     this.mistakes++;
     this.o.say(wrongLine(this.mistakes - 1), "bad");
     if (this.mistakes >= MAX_WRONG) {
       this.o.say(GIVE_UP_LINE, "bad");
+      const fake = this.santas.find((o) => o.fake);
+      if (fake) this.sound("laugh", fake, 1.7, { delay: 0.8, ref: 8 });
       this.afterCaught();
     }
   }

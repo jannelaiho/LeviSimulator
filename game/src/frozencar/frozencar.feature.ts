@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
+import { audio } from "../audio";
+import { Repeat } from "../audio/repeat";
 import { aimAt, PRIORITY, registerAction } from "../player/actions";
 import { propsRegistry } from "../world/props";
 import { driveOf } from "../sim/vehicle";
@@ -47,6 +49,7 @@ const ZAP = ['"Careful! Not the battery!" Sparks fly off the terminal.', '"AAH! 
 const BLOWN = '"Okay, okay, stop! We\'ll call a tow truck. Thanks anyway."';
 const PUSH_LABEL = Array.from({ length: PUSHES }, (_, i) => `Push the car (${i}/${PUSHES})`);
 const GAUGE = Array.from({ length: CELLS }, (_, i) => `Black clamp on bare engine metal ${gaugeText(i)}`);
+const CRANK_S = 2.2;
 const GIVEN_UP = '"We called a tow truck. Thanks anyway!"';
 
 export class FrozenCar {
@@ -59,6 +62,8 @@ export class FrozenCar {
   private clamps = 0;
   private sparks = 0;
   private clock = 0;
+  private crankFree = 0;
+  private readonly crank = new Repeat(7, 13);
   private readonly done = new Set<number>();
   private readonly v = new THREE.Vector3();
   readonly dispose: () => void;
@@ -115,15 +120,24 @@ export class FrozenCar {
     if (now - this.lastPush < 250) return true;
     this.lastPush = now;
     if (!jump) {
-      if (++this.pushes < PUSHES) return true;
+      this.sound("grunt", c, 0.7);
+      if (++this.pushes < PUSHES) {
+        if (this.clock > this.crankFree) {
+          this.crankFree = this.clock + CRANK_S;
+          this.sound("crank", c, 0.5, 0.8);
+        }
+        return true;
+      }
     } else if (this.clamps < CLAMPS.length) {
       this.clamps++;
+      this.sound("clack", c, 0.5, 1.5);
       return true;
     } else if (!this.clampLast(s, c)) return true;
     const r = Math.random();
     const eur = jump ? jumpPay(r, this.sparks) : thanks(false, r);
     this.o.pay(eur, `The tourist presses €${eur} into your hand. Kiitos!`);
     s.stats.fun += jump ? 3 : 2;
+    this.sound("engine", c, 1);
     this.o.say(pickOne(jump ? JUMP : PUSH), this.at(c, 2.2));
     this.release(c);
     return true;
@@ -133,15 +147,21 @@ export class FrozenCar {
     const hit = clampAt(gaugeCell(this.clock));
     if (hit === "bolt") return true;
     if (hit === "slip") {
+      this.sound("scrape", c, 0.4, 1.3);
       return false;
     }
     this.sparks++;
+    this.sound("zap", c, 1);
     s.stats.fun = Math.max(0, s.stats.fun - 1);
     if (this.sparks >= MAX_SPARKS) {
       this.o.say(BLOWN, this.at(c, 2.2));
       this.release(c);
     } else this.o.say(pickOne(ZAP), this.at(c, 2.2));
     return false;
+  }
+
+  private sound(name: string, c: StallCar, gain: number, pitch = 1): void {
+    audio.playOutdoors(name, c.x, this.o.height(c.x, c.z) + 0.8, c.z, { gain, pitch });
   }
 
   private at(c: StallCar, h: number): THREE.Vector3 {
@@ -199,6 +219,7 @@ export class FrozenCar {
       if (this.clamps && !this.cables(s)) this.clamps = 0;
       this.age += dt;
       this.asked -= dt;
+      if (!this.clamps && this.crank.tick(dt)) this.sound("crank", c, 0.7);
       const d = Math.hypot(c.x - s.player.x, c.z - s.player.z);
       const out = this.taken(s, c);
       // indoors the player's coordinates belong to another scene, so only the patience runs out there

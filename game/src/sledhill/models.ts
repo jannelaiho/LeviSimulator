@@ -187,7 +187,7 @@ export function groundTilt(heightAt: (x: number, z: number) => number, x: number
     hb = heightAt(x - fx * len, z - fz * len) + bumpAt(x - fx * len, z - fz * len);
   const hr = heightAt(x + rx * 0.3, z + rz * 0.3),
     hl = heightAt(x - rx * 0.3, z - rz * 0.3);
-  return { pitch: Math.atan2(hf - hb, 2 * len), roll: Math.atan2(hl - hr, 0.6) };
+  return { pitch: Math.atan2(hf - hb, 2 * len), roll: Math.atan2(hr - hl, 0.6) };
 }
 
 const HUT_EAVE = 2.3;

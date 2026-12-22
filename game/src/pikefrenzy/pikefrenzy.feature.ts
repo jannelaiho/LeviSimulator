@@ -58,6 +58,7 @@ export default defineFeature("pikefrenzy", {
     let room = "";
     let claimKey = "";
     let wonKey = storedWin();
+    let dayShift = 0;
     const self = (): number => (net.client.isOnline ? net.selfId : 0);
     const winKey = (day: number): string => `${net.client.room}:${day}`;
     const live = (): boolean => !!pf.win && !pf.claims.decided(pf.win.day);
@@ -101,7 +102,8 @@ export default defineFeature("pikefrenzy", {
     ctx.onFrame("player", (f) => {
       if (!f.playing) return;
       // the room's day, not the trip's: two players on different trip days still see the same frenzy
-      const t = f.state.time + (net.client.isOnline ? worldClock.dayShift * 1440 : 0);
+      if (net.client.isOnline) dayShift = worldClock.dayShift;
+      const t = f.state.time + dayShift * 1440;
       nowT = t;
       const cur = pf.win;
       if (!cur || t < cur.start || t >= cur.end) pf.win = pf.forced && t >= pf.forced.start && t < pf.forced.end ? pf.forced : windowAt(t);

@@ -95,12 +95,12 @@ ok(!c.decided(3) && c.won(4), "another room's winner is forgotten, my own win is
 
 let clock = 1000;
 performance.now = () => clock * 1000;
-const player = (room) => {
+const player = (room, tripTime = 5000, dayShift = 0) => {
   const sent = [];
   const paid = [];
   const ice = { camp: null, setCrowd: noop };
   const net = { client: { isOnline: true, room }, selfId: 1, remotes: { map: new Map([[2, {}]]) }, sendQuest: (...q) => (sent.push(q), true) };
-  const handles = { net, events: {}, phone: { sceneShot: noop }, worldClock: { dayShift: 0 }, minigames: { whenLoaded: (fn) => fn(null, ice) } };
+  const handles = { net, events: {}, phone: { sceneShot: noop }, worldClock: { dayShift }, minigames: { whenLoaded: (fn) => fn(null, ice) } };
   let frame;
   const pf = R.feature.mount({
     get: (k) => handles[k],
@@ -110,13 +110,17 @@ const player = (room) => {
     onDispose: noop,
     debug: noop,
   });
-  pf.force(5000);
+  if (!dayShift) pf.force(tripTime);
   const tick = (sec = 0) => {
     clock += sec;
-    frame({ playing: true, state: { time: 5000 } });
+    frame({ playing: true, state: { time: tripTime } });
   };
   tick();
-  return { sent, paid, ice, net, pf, tick };
+  const online = (on) => {
+    net.client.isOnline = on;
+    handles.worldClock.dayShift = on ? dayShift : 0;
+  };
+  return { sent, paid, ice, net, pf, tick, online };
 };
 const DAY = 4;
 let A = player("a");
@@ -143,17 +147,22 @@ A.tick();
 A.tick(R.HOLD_S + 0.1);
 ok(!A.paid.length && A.sent.some((q) => q[2][1] === 1), "after a reload the winner is not paid again and still reminds the room");
 storage.removeItem("levi.pike.won");
-A = player("a");
-A.net.client.isOnline = false;
+const TRIP_DAY = 2;
+const NOON = 720;
+let roomDay = 50;
+while (!R.windowAt((roomDay - 1) * 1440 + NOON)) roomDay++;
+A = player("a", (TRIP_DAY - 1) * 1440 + NOON, roomDay - TRIP_DAY);
+A.online(false);
+A.tick();
 A.ice.onGiant(17);
 A.tick();
 A.tick(R.HOLD_S + 0.1);
-A.net.client.isOnline = true;
+A.online(true);
 A.sent.length = 0;
 A.tick(R.REMIND_S);
 ok(
-  A.paid.length === 1 && A.sent.length === 1 && storage.getItem("levi.pike.won") === `a:${DAY}`,
-  "a pike landed while the connection is down is told to the room afterwards",
+  A.paid.length === 1 && JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [roomDay, 1]]]) && storage.getItem("levi.pike.won") === `a:${roomDay}`,
+  "a pike landed while the connection is down counts on the room's day and is told to the room afterwards",
 );
 
 const s = { stats: { money: 10, fun: 5 } };

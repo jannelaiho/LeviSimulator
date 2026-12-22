@@ -221,6 +221,7 @@ export class EventSystem {
     this.rules.starAt = (h, out) => this.starAt(h, out);
     const net = o.net;
     if (net) this.rules.clock = () => (net.client.isOnline && net.remotes.clockKnown() ? net.remotes.serverNow() : Date.now()) / 1000;
+    if (net) this.rules.startSlot = () => this.startSlot(net);
     this.storm = new Storm(o.scene);
     const g = new THREE.Group();
     g.name = "events";
@@ -285,6 +286,14 @@ export class EventSystem {
     addEventListener("blur", () => this.held.clear());
   }
 
+  private startSlot(net: EventsNet): number {
+    const me = this.lastState?.player;
+    if (!me || !net.client.isOnline) return 0;
+    let before = 0;
+    for (const [id, r] of net.remotes.map) if (id < net.selfId && r.cur && Math.hypot(r.cur.x - me.x, r.cur.z - me.z) < 500) before++;
+    return before % 3;
+  }
+
   private sung(s: SimState, h: Happening): number {
     const k = (s as SimState & { happenings?: { kara?: { id: string; sung: number } | null } }).happenings?.kara;
     return k && k.id === h.id ? k.sung : 0;
@@ -322,7 +331,6 @@ export class EventSystem {
         this.karaoke.showBoard(rows);
       }
     }
-    this.rules.startSlot = (this.o.net?.selfId ?? 0) % 3;
     for (let i = s.events.length - 1; i >= before; i--) if (s.events[i].text.startsWith("📣")) s.events.splice(i, 1);
     this.togetherBonus(s);
   }

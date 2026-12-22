@@ -31,6 +31,7 @@ const happening = (kind, start, end, id = `3:${kind}:0`) => ({ id, kind, title: 
 const rulesWith = (places, h) => {
   const rules = new g.Rules(places);
   rules.around = () => [h];
+  rules.plan = () => [h];
   return rules;
 };
 const texts = (s) => s.events.map((e) => e.text).join(" ");
@@ -92,6 +93,76 @@ const DAY3 = 2 * 1440;
   const lost = later((winner + 1) % 6, h.end + 60);
   ok(lost.paid === 0 && !lost.bet && /reindeer feed/.test(lost.text), "a losing bet is settled when the clock skips the race");
   ok(later(winner, h.start + 5).bet !== null, "a bet waits while its race is still on");
+
+  const world = 624000;
+  const online = { ...h, id: `${world + 3}:reindeer:0`, wofs: world * 1440 };
+  const held = (bet, shift, now, plan) => {
+    const rules = rulesWith({ field: { stand: [0, 0] } }, h);
+    rules.shift = shift;
+    rules.plan = plan;
+    const s = g.newState();
+    rules.state(s).bet = { id: bet, deer: 0, amount: 20 };
+    rules.settleMissedBet(s, now);
+    return !!rules.state(s).bet;
+  };
+  const during = h.start + 5;
+  const offlinePlan = (day) => (day === 3 ? [h] : []);
+  ok(
+    held(online.id, world, during, () => [online]),
+    "an online bet waits for its race",
+  );
+  ok(held(online.id, 0, during, offlinePlan), "a dropped connection does not settle an online bet");
+  ok(
+    held(h.id, world, during, () => [online]),
+    "coming online does not settle an offline bet",
+  );
+  ok(!held(online.id, world, h.end + 5, () => [online]), "back online after the race the bet is settled");
+  ok(!held(online.id, world + 5, during, () => []), "a bet from days ago is settled");
+}
+
+{
+  const h = happening("sculpture", 0, 60);
+  const rules = rulesWith(
+    {
+      sculptures: [
+        [0, 0],
+        [30, 0],
+      ],
+    },
+    h,
+  );
+  const s = g.newState();
+  s.time = 30;
+  Object.assign(s.player, { x: 1, z: 0, mode: "walk" });
+  const vote = () => {
+    const fun = s.stats.fun;
+    rules.act(s, []);
+    return s.stats.fun - fun;
+  };
+  rules.attend = () => {};
+  ok(vote() > 0, "the first sculpture vote is fun");
+  ok(rules.action(s) === null, "the vote already given is not offered again");
+  s.player.x = 30;
+  ok(/Vote/.test(rules.action(s)?.label) && vote() === 0 && rules.state(s).vote.pick === 1, "a vote can be moved, for no more fun");
+}
+
+{
+  const at = (kind, act, places) => {
+    const h = happening(kind, 0, 1e9);
+    const rules = rulesWith(places, h);
+    const s = g.newState();
+    s.stats.hasSkis = true;
+    return [0, 1, 2].map((slot) => {
+      rules.startSlot = () => slot;
+      const commands = [];
+      rules[act](s, h, rules.state(s), commands);
+      return commands.find((c) => c.type === "teleport");
+    });
+  };
+  const apart = (spots) => spots.every((a, i) => spots.every((b, j) => i === j || Math.hypot(a.x - b.x, a.z - b.z) > 1.3));
+  ok(apart(at("bigair", "actBigair", { kicker: { start: [0, 0], dir: [0, 1] } })), "Big Air: players start side by side");
+  const slalom = { start: [0, 0], gates: [], path: { at: () => [0, 3, 0, 1] } };
+  ok(apart(at("slalom", "actSlalom", { slalom })), "slalom: players start side by side");
 }
 
 {
@@ -121,8 +192,7 @@ const DAY3 = 2 * 1440;
   rules.stepSled(s, 0.1);
   ok(!rules.state(s).sled && /DNF/.test(texts(s)), "that heat still ends");
   const grids = [0, 1, 2].map((slot) => {
-    rules.startSlot = slot;
-    return rules.derbyGrid(0).join();
+    return rules.derbyGrid(slot).join();
   });
   ok(new Set(grids).size === 3, "players in one heat start side by side");
 }

@@ -79,6 +79,7 @@ export interface SledRun {
   done: boolean;
   doneT: number;
   place: number;
+  slot?: number;
 }
 
 const SLALOM_PRIZES = [150, 80, 40];
@@ -96,6 +97,7 @@ export const DERBY_HEAT = 100,
   DERBY_CPS = 6;
 /** Sideways steps, in metres, that keep players who start together off each other's skis. */
 const START_SIDE = [0, 1.4, -1.4];
+const DERBY_SIDE = [-4, 6, -6];
 export const DERBY_LANES = [-4, -1.4, 1.4, 4];
 export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;
 
@@ -248,7 +250,7 @@ export class Rules {
 
   sledIn = { f: 0, r: 0 };
   /** 0 to 2: which of the side-by-side start places this player takes. */
-  startSlot = 0;
+  startSlot: () => number = () => 0;
   clock: () => number = () => Date.now() / 1000;
 
   starAt: (h: Happening, out: number[]) => number = () => STAR_FAR;
@@ -515,8 +517,12 @@ export class Rules {
   private settleMissedBet(s: S, now: number): void {
     const bet = this.state(s).bet;
     if (!bet) return;
-    for (const h of this.around(now)) if (h.id === bet.id && now < h.end + 3) return;
-    const winner = raceOrderOn(Number(bet.id.split(":")[0]))[0];
+    const raceDay = Number(bet.id.split(":")[0]);
+    // offline days count from the trip's start and online days from the world's: only a bet of the same count can be over
+    if (raceDay < this.shift / 2) return;
+    const race = this.plan(raceDay - this.shift).find((h) => h.id === bet.id);
+    if (now < (race ? race.end + 3 : (raceDay - this.shift) * 1440)) return;
+    const winner = raceOrderOn(raceDay)[0];
     const won = bet.deer === winner;
     this.toast(s, `🦌 You missed the reindeer race: ${REINDEER[winner]} won.${this.settleBet(s, bet, winner)}`, won ? "good" : "info");
   }
@@ -786,9 +792,9 @@ export class Rules {
   }
   heightAt: ((x: number, z: number) => number) | null = null;
 
-  derbyGrid(lane: number): [number, number] {
+  derbyGrid(slot = 0): [number, number] {
     const D = this.P.derby;
-    const l = (DERBY_LANES[lane] ?? 0) - (lane === 0 ? this.startSlot * 2 : 0);
+    const l = DERBY_SIDE[slot];
     return [D.start[0] - D.dir[0] * 4 - D.dir[1] * l, D.start[1] - D.dir[1] * 4 + D.dir[0] * l];
   }
   derbyCp(k: number, out: number[] = [0, 0, 0, 0]): number[] {
@@ -842,7 +848,7 @@ export class Rules {
       }
     }
     if (t < 0 && !r.done) {
-      [r.x, r.z] = this.derbyGrid(0);
+      [r.x, r.z] = this.derbyGrid(r.slot);
       r.yaw = Math.atan2(-D.dir[0], -D.dir[1]);
       r.vx = r.vz = 0;
     } else {
@@ -1122,7 +1128,7 @@ export class Rules {
     a.t = 0;
     a.prevD = -99;
     const K = this.P.kicker;
-    const side = START_SIDE[this.startSlot];
+    const side = START_SIDE[this.startSlot()];
     commands.push({ type: "teleport", x: K.start[0] - K.dir[1] * side, z: K.start[1] + K.dir[0] * side, yaw: Math.atan2(-K.dir[0], -K.dir[1]) });
     if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
     if (st.intox > 40) this.toast(s, "Judge Hansi sniffs. 'Liquid courage, ja? Very traditional. Go.'", "drunk");
@@ -1139,7 +1145,8 @@ export class Rules {
     const now = this.clock();
     let heat = Math.floor(now / DERBY_HEAT);
     if (now - heat * DERBY_HEAT > DERBY_LINEUP - 4) heat++;
-    const [gx, gz] = this.derbyGrid(0);
+    const slot = this.startSlot();
+    const [gx, gz] = this.derbyGrid(slot);
     hs.sled = {
       id: h.id,
       heat,
@@ -1156,6 +1163,7 @@ export class Rules {
       done: false,
       doneT: 0,
       place: 0,
+      slot,
     };
     if (s.player.mode === "ski") commands.push({ type: "toggleSkis" });
     const wait = Math.max(0, Math.round(heat * DERBY_HEAT + DERBY_LINEUP - now));
@@ -1177,7 +1185,7 @@ export class Rules {
     const [x, z] = this.P.slalom.start;
     const sp = this.P.slalom.path;
     const o = sp.at(3);
-    const side = START_SIDE[this.startSlot];
+    const side = START_SIDE[this.startSlot()];
     commands.push({ type: "teleport", x: o[0] - o[3] * side, z: o[1] + o[2] * side, yaw: Math.atan2(-o[2], -o[3]) });
     if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
     hs.run = { id: h.id, t: 0, next: 0, missed: 0, still: 0 };

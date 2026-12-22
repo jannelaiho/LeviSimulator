@@ -146,7 +146,21 @@ export function crashPre(s: SimState, v: VehicleState, w: SimWorld, dt: number):
   return false;
 }
 
+const CAR_LEDGE_M = 0.9;
+
+function stopAtLedge(v: VehicleState, w: SimWorld, dt: number): void {
+  const ox = v.x - v.vx * dt;
+  const oz = v.z - v.vz * dt;
+  const up = CAR_LEDGE_M + Math.hypot(v.vx, v.vz) * dt;
+  if (w.heightAt(v.x, v.z) - v.y <= up || w.heightAt(ox, oz) - v.y > up) return;
+  v.x = ox;
+  v.z = oz;
+  v.vx *= -0.2;
+  v.vz *= -0.2;
+}
+
 export function groundFollow(s: SimState, v: VehicleState, w: SimWorld, dt: number): void {
+  stopAtLedge(v, w, dt);
   const br = vehicleBankRide(v.kind, bankAt(w, v.x, v.z));
   const g = w.heightAt(v.x, v.z) + br;
   const vy = v.vy ?? 0;

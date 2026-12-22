@@ -13,6 +13,7 @@ import "./hunt";
 import "./huntparty";
 import "./husky";
 import "./hut";
+import "./icehole";
 import "./loyly";
 import "./liftstop";
 import "./minigames";

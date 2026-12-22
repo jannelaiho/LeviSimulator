@@ -1,3 +1,4 @@
+import { blockLedge, fallOffLedge } from "./ledge";
 import { crash } from "./crashState";
 import { climbGround, climbLand } from "./climb";
 import { bankSki } from "./snowBank";
@@ -299,6 +300,8 @@ function edgeGrip(p: SimState["player"], tech: number, lane: number, deep: boole
   }
 }
 
+const XC_ROAD_SHUFFLE = 1.2;
+
 function glideDrag(s: SimState, inp: SimInput, tech: number, lane: number, deep: boolean, stepping: boolean, v: number, dt: number): number {
   const p = s.player;
   const x = xcOf(s);
@@ -306,7 +309,7 @@ function glideDrag(s: SimState, inp: SimInput, tech: number, lane: number, deep:
   let mu = glideMu(T) * (lane === 1 ? 0.92 : 1);
   x.sink += ((deep ? clamp(0.55 + 0.1 * Math.sin(p.x * 0.7 + p.z * 0.5), 0, 1) : 0) - x.sink) * Math.min(1, 4 * dt);
   if (deep) mu = stepping ? 0.03 : 0.14 + 0.1 * x.sink;
-  else if (p.onRoad && !p.onPath && lane === 0 && !p.pisteId) mu = 0.4;
+  else if (p.onRoad && !p.onPath && lane === 0 && !p.pisteId) mu = inp.forward > 0.1 && v < XC_ROAD_SHUFFLE ? 0.03 : 0.4;
   if (p.plough) mu += 0.32;
   const drag = tech === XT.tuck ? 0.0034 : tech === XT.dpole ? 0.0052 : 0.0062;
   let nm = v - (mu * G * N.y + drag * v * v) * dt;
@@ -351,8 +354,11 @@ function moveAndLand(s: SimState, w: SimWorld, v: number, dt: number): boolean {
     crash(s, "Skinny skis meet plough bank.");
     return true;
   }
+  const ox = p.x,
+    oz = p.z;
   p.x += p.vx * dt;
   p.z += p.vz * dt;
+  blockLedge(w, p, ox, oz);
   const ny = p.y + p.vy * dt;
   let h = w.heightAt(p.x, p.z) + bankK;
   if (p.perch) h = climbGround(s, w, h, dt);
@@ -361,7 +367,7 @@ function moveAndLand(s: SimState, w: SimWorld, v: number, dt: number): boolean {
       p.grounded = false;
       p.airTime = 0;
       p.y = ny;
-    } else p.y = h;
+    } else if (!fallOffLedge(s, w, ox, oz)) p.y = h;
   } else if (ny <= h) {
     p.y = h;
     if (p.perch?.air !== undefined && climbLand(s, h)) return true;

@@ -277,6 +277,7 @@ function plunge(s: SimState, w: SimWorld, L: LakeInfo, x: number, z: number, r: 
   const p = s.player;
   const st = s.stats;
   const h = existing ?? addHole(s, x, z, r, L.lake.level, heavy ? "vehicle" : "player");
+  if (h.kind === "lead") h.kind = heavy ? "vehicle" : "player";
   const v = Math.hypot(p.vx, p.vz);
   const yaw = v > 0.3 ? Math.atan2(p.vx, p.vz) : p.yaw + Math.PI;
   ice.swim = {
@@ -479,7 +480,7 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
       z,
       hole.r,
       false,
-      hole.kind === "player"
+      hole.kind === "player" && !hole.theirs
         ? "You walk straight back into the hole you made earlier. A classic. The lake thanks you for your loyalty."
         : "You step into open water. It was right there. Dark, round, obviously a hole.",
       hole,

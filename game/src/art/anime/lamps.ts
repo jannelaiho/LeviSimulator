@@ -18,7 +18,8 @@ export function animeLamps(lay: InteriorLayout): LightDef[] {
   const tubes = props("tubeLights").some((p) => (p.n ?? 0) > 2);
   const chandeliers = props("chandelier");
   const pendants = props("pendant");
-  const reach = (l: LightDef) => (!hangs(l) ? 1 : l.fx ? SHOW_REACH : tubes ? TUBE_REACH : chandeliers.some((c) => near(c, l)) ? CHANDELIER_REACH : 1);
+  const reach = (l: LightDef) =>
+    !hangs(l) ? 1 : l.fx && l.fx !== "pulse" ? SHOW_REACH : tubes ? TUBE_REACH : chandeliers.some((c) => near(c, l)) ? CHANDELIER_REACH : 1;
   const lamps = lay.lights.map((l) => ({ ...l, dist: l.dist * reach(l) }));
   const underPendant = (c: { x: number; z: number }) => Number(pendants.some((p) => near(p, c)));
   for (const c of props("counter").sort((a, b) => underPendant(b) - underPendant(a))) {

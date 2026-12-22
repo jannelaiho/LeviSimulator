@@ -137,7 +137,12 @@ function markTex(mark: string): THREE.Texture {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const g = c.getContext("2d")!;
-  const col = mark === "?" ? v("--good", "#6fd3a3") : mark === "!" ? v("--sign", "#ff8a78") : v("--paper", "#ffffff");
+  const col =
+    mark === "?"
+      ? v("--mark-good", v("--good", "#6fd3a3"))
+      : mark === "!"
+        ? v("--mark-ring", v("--sign", "#ff8a78"))
+        : v("--mark-glyph", v("--paper", "#ffffff"));
   g.fillStyle = "rgba(35,42,51,0.55)";
   g.beginPath();
   g.arc(64, 64, 40, 0, TAU);

@@ -2377,6 +2377,7 @@ export class Props {
   private placeSnowbanks(): void {
     const r = rng(51);
     const crossKinds = new Set(["main", "street", "service", "path"]);
+    const CARRIAGEWAYS = new Set(["main", "street", "service"]);
     const PROF: [number, number, number, number][] = [
       [0.0, 0.0, -0.85, 0.53],
       [0.24, 0.46, -0.72, 0.69],
@@ -2419,6 +2420,7 @@ export class Props {
           const blocked =
             steep ||
             this.q.crossingRoad(px, pz, dx, dz, ri, kind === "service" ? 1.2 : 2.2, crossKinds) ||
+            (this.q.nearestRoad(px, pz, ri, CARRIAGEWAYS)?.edge ?? Infinity) < 0.8 * Wd ||
             this.q.nearBuilding(px, pz, 1.2) ||
             this.occ.hit(px, pz, 0.9) ||
             this.q.pisteAt(px, pz) !== null ||

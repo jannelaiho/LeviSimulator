@@ -873,7 +873,6 @@ export class Phone {
       }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") return;
       e.stopPropagation();
-      if (e.key === "Tab") e.preventDefault(); // focus stays in the field, so the next letters still type
       if (e.key === "Enter") {
         e.preventDefault();
         onEnter();

@@ -34,6 +34,7 @@ export function showInvite(parent: HTMLElement, fly: () => void, later: () => vo
   let done = false;
   const key = (e: KeyboardEvent) => {
     if (e.code !== "Enter" && e.code !== "Escape") return;
+    if (e.code === "Enter" && e.target instanceof HTMLButtonElement && el.contains(e.target)) return;
     // the title's own Enter handler stands down while this card is up (profiles' titleUp)
     e.preventDefault();
     e.stopImmediatePropagation();

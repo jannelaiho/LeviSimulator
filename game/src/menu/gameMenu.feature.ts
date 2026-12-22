@@ -26,12 +26,12 @@ interface Entry {
 }
 
 export default defineFeature("gameMenu", {
-  after: ["profiles", "phone", "events"],
+  after: ["profiles", "phone"],
   mount(ctx) {
     const profiles = ctx.get("profiles");
     const press = (code: string): void => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true }));
-      window.dispatchEvent(new KeyboardEvent("keyup", { code, bubbles: true }));
+      // on the body, like a real key: an event sent to the window itself skips the capture order the menus rely on
+      for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }));
     };
     const entries: Entry[] = [
       { label: "Resume", hint: "Esc", run: () => {} },
@@ -104,9 +104,10 @@ export default defineFeature("gameMenu", {
         e.preventDefault();
         if (e.repeat) return;
         if (e.code === "Escape") close(), ctx.controls.lock();
-        else if (e.code === "ArrowDown" || e.code === "KeyS") (sel = (sel + 1) % btns.length), mark();
-        else if (e.code === "ArrowUp" || e.code === "KeyW") (sel = (sel + btns.length - 1) % btns.length), mark();
+        else if (e.code === "ArrowDown" || e.code === "KeyS" || (e.code === "Tab" && !e.shiftKey)) (sel = (sel + 1) % btns.length), mark();
+        else if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Tab") (sel = (sel + btns.length - 1) % btns.length), mark();
         else if (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") btns[sel].click();
+        else btns[entries.findIndex((q) => e.code === `Key${q.hint}`)]?.click();
       },
       true,
     );
@@ -121,17 +122,8 @@ export default defineFeature("gameMenu", {
     // the browser drops the mouse capture when the window loses focus too, and that must not open the menu
     let blurAt = -Infinity;
     addEventListener("blur", () => (blurAt = performance.now()));
-    // Esc closing an overlay frees the mouse capture too
-    let overlayEscAt = -Infinity;
-    addEventListener(
-      "keydown",
-      (e) => {
-        if (e.code === "Escape" && (ctx.ui.overlayOpen() || ctx.get("events").todayOpen)) overlayEscAt = performance.now();
-      },
-      true,
-    );
 
-    // the mouse capture ended on its own (Esc) while playing with nothing else open: show the menu
+    // Chrome spends the first Esc on freeing the mouse and never sends the key, so the game plays it back
     document.addEventListener("pointerlockchange", () => {
       const locked = document.pointerLockElement === ctx.renderer.domElement;
       const lost = wasLocked && !locked;
@@ -141,9 +133,9 @@ export default defineFeature("gameMenu", {
       // the window's blur can arrive just after the capture is released, so decide a moment later
       setTimeout(() => {
         const leftWindow = document.hidden || !document.hasFocus() || blurAt > lostAt - 1000;
-        if (lostAt - ctx.controls.unlockAskedAt > 1000 && lostAt - overlayEscAt > 1500 && !leftWindow && ctx.active() && !ctx.ui.overlayOpen()) {
-          if (!ctx.get("events").closeToday()) show();
-        }
+        const asked = lostAt - ctx.controls.unlockAskedAt <= 1000;
+        const escArrived = lostAt - ctx.controls.escAt <= 1500;
+        if (!leftWindow && !asked && !escArrived && ctx.active()) press("Escape");
       }, 150);
     });
     ctx.debug("gameMenu", { show, close, entries: () => entries.map((e) => e.label) });

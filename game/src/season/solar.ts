@@ -65,3 +65,27 @@ export function sunAltAz(latDeg: number, noonElev: number, hoursFromNoon: number
   out.az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(decl) * Math.cos(lat));
   return out;
 }
+
+const TWILIGHT_FROM_DEG = -13;
+const TWILIGHT_DEG = 10;
+
+/** How far the sky has come from full night (0) to the light of a sun just under the horizon (1). */
+export function twilightOf(sunDeg: number): number {
+  const x = Math.min(1, Math.max(0, (sunDeg - TWILIGHT_FROM_DEG) / TWILIGHT_DEG));
+  return x * x * (3 - 2 * x);
+}
+
+const _at: SunPos = { alt: 0, az: 0 };
+export function twilightAt(latDeg: number, noon: number, noonElev: number, hour: number): number {
+  const fromNoon = ((((hour - noon + 12) % 24) + 24) % 24) - 12;
+  return twilightOf(sunAltAz(latDeg, noonElev, fromNoon, _at).alt / RAD);
+}
+
+/** The hour of the evening when the sun is `deg` degrees under the horizon (past 24 after midnight), or null on a night that never gets that dark. */
+export function sunkAt(latDeg: number, sun: Sun, deg: number): number | null {
+  const lat = latDeg * RAD;
+  const decl = lat + sun.maxElev - Math.PI / 2;
+  const cosH = (Math.sin(-deg * RAD) - Math.sin(lat) * Math.sin(decl)) / (Math.cos(lat) * Math.cos(decl));
+  if (cosH < -1) return null;
+  return sun.noon + Math.acos(Math.min(1, cosH)) / RAD / 15;
+}

@@ -263,9 +263,10 @@ export class Wheels {
       drop: (what) => this.drop?.run(what),
     });
 
-    o.avatar.emote = (t, mode) => {
+    const prevEmote = o.avatar.emote;
+    o.avatar.emote = (t, mode, time) => {
       const c = this.cur;
-      if (!c || mode !== "walk" || o.getState().interior) return null;
+      if (!c || mode !== "walk" || o.getState().interior) return prevEmote?.(t, mode, time) ?? null;
       return applyEmote(t, c.id, this.at(), !!o.getState().carry?.hand, o.rig.pitch - 0.3);
     };
     o.interiors.playerOverlay = (p) => {

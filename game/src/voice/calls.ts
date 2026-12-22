@@ -79,6 +79,11 @@ const NONE: ReadonlySet<number> = new Set();
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
+/** The clock is written apart from the buttons beside it: a button replaced while it is being pressed gets no click. */
+const setStatus = (el: Element, text: string) => {
+  if (el.textContent !== text) el.textContent = text;
+};
+
 export class CallManager {
   st: St = "idle";
   peer = 0;
@@ -87,6 +92,7 @@ export class CallManager {
   private adding = false;
   private nicks = new Map<number, string>();
   private pickEl: HTMLDivElement;
+  private infoHtml = "";
   private pickHtml = "";
   private note = "";
   private noteT = 0;
@@ -446,13 +452,10 @@ export class CallManager {
     if (this.pipHint) this.pipHint.textContent = ring ? "Enter answer · Backspace decline" : "P call screen";
     const age = Math.floor((performance.now() - this.t0) / 1000);
     const buttons = `<button data-c="answer" aria-label="Answer">✓</button><button data-c="hangup" aria-label="Decline">✕</button>`;
-    const html = ring
-      ? `<b>${esc(this.nick)}</b><span>${esc(this.line)}</span>${buttons}`
-      : `<b>${esc(this.nick)}</b><span>${this.muted ? "muted" : `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`}</span>` +
-        `<button data-c="hangup" aria-label="Hang up">✕</button>`;
-    if (html === this.pipHtml) return;
-    this.pipHtml = html;
-    line.innerHTML = html;
+    const status = ring ? this.line : this.muted ? "muted" : `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`;
+    const html = `<b>${esc(this.nick)}</b><span></span>${ring ? buttons : `<button data-c="hangup" aria-label="Hang up">✕</button>`}`;
+    if (html !== this.pipHtml) line.innerHTML = this.pipHtml = html;
+    setStatus(line.querySelector("span")!, status);
   }
 
   private get ringsInTile(): boolean {
@@ -493,8 +496,9 @@ export class CallManager {
         : "";
     const group = this.st === "live" && this.members.size > 1;
     const note = this.st === "live" && this.note ? `<div class="note">${esc(this.note)}</div>` : "";
-    const html = `<div class="who">${esc(group ? this.names() : this.nick)}</div><div class="st">${esc(st)}</div>${warn}${note}<div class="btns">${btns}</div><div class="keys">${keys}</div>`;
-    if (this.info.innerHTML !== html) this.info.innerHTML = html;
+    const html = `<div class="who">${esc(group ? this.names() : this.nick)}</div><div class="st"></div>${warn}${note}<div class="btns">${btns}</div><div class="keys">${keys}</div>`;
+    if (html !== this.infoHtml) this.info.innerHTML = this.infoHtml = html;
+    setStatus(this.info.querySelector(".st")!, st);
   }
 
   private renderPick(): void {

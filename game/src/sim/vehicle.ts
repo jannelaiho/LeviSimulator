@@ -524,16 +524,17 @@ export function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
     fz = -Math.cos(v.yaw);
   const rx = Math.cos(v.yaw),
     rz = -Math.sin(v.yaw);
-  let ox = v.x - rx * (spec.wid / 2 + 0.7),
-    oz = v.z - rz * (spec.wid / 2 + 0.7);
+  const side = spec.wid / 2 + (v.kind === "kicksled" || v.kind === "snowmobile" ? 0.5 : 0.7);
+  let ox = v.x - rx * side,
+    oz = v.z - rz * side;
   for (const [a, b] of [
     [-1, 0],
     [1, 0],
     [0, -1],
     [0, 1],
   ] as const) {
-    POS.x = v.x + rx * a * (spec.wid / 2 + 0.7) + fx * b * (spec.len / 2 + 0.8);
-    POS.z = v.z + rz * a * (spec.wid / 2 + 0.7) + fz * b * (spec.len / 2 + 0.8);
+    POS.x = v.x + rx * a * side + fx * b * (spec.len / 2 + 0.8);
+    POS.z = v.z + rz * a * side + fz * b * (spec.len / 2 + 0.8);
     const px = POS.x,
       pz = POS.z;
     if (!w.collide(POS, 0.4)) {
@@ -541,10 +542,6 @@ export function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
       oz = pz;
       break;
     }
-  }
-  if (v.kind === "kicksled" || v.kind === "snowmobile") {
-    ox = v.x - rx * (spec.wid / 2 + 0.5);
-    oz = v.z - rz * (spec.wid / 2 + 0.5);
   }
   POS.x = ox;
   POS.z = oz;

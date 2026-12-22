@@ -630,7 +630,7 @@ export class Phone {
     const t = driveOf(s).taxi;
     const status =
       !t || t.phase === "leaving"
-        ? `<div class="ph-card">📍 Pick-up: <b>right where you stand</b>.<br>Choose a drop-off below. You have <b>€${Math.round(s.stats.money)}</b>.</div>`
+        ? `<div class="ph-card">📍 Pick-up: <b>right where you stand</b>.<br>Choose a drop-off below. You have <b>€${Math.floor(s.stats.money)}</b>.</div>`
         : t.phase === "coming"
           ? `<div class="ph-card hi">🚕 Driver on the way to you · <b>${Math.round(Math.hypot(t.x - p.x, t.z - p.z))} m</b><br>Destination: ${esc(t.dest.name)} · €${t.fee}</div>${TAXI_CANCEL}`
           : t.phase === "waiting"

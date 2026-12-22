@@ -353,11 +353,11 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   const def = ITEMS[id];
   if (!def) return;
   if (id === "liftpass" && st.hasLiftPass) return say(s, "You already have a lift pass. The cashier admires your enthusiasm.");
-  if (id === "rental" && st.hasSkis && !st.xcSkis && !ownsBoard(st)) return say(s, "You already have skis. Two pairs would be greedy.");
-  if (id === "boardrental" && s.drive?.skis)
-    return say(s, `"Whose are those?" The teenager won't swap a board for the ${s.drive.skis.label}. Lose them first.`, "bad");
-  if (id === "boardrental" && ownsBoard(st)) return say(s, "You already have a board. The teenager suggests 'actually riding it'.");
   const xcKind = id === "xcclassic" ? "classic" : id === "xcskate" ? "skate" : null;
+  if ((id === "rental" || id === "boardrental" || xcKind) && s.drive?.skis)
+    return say(s, `"Whose are those?" The teenager rents you nothing while you carry the ${s.drive.skis.label}. Lose them first.`, "bad");
+  if (id === "rental" && st.hasSkis && !st.xcSkis && !ownsBoard(st)) return say(s, "You already have skis. Two pairs would be greedy.");
+  if (id === "boardrental" && ownsBoard(st)) return say(s, "You already have a board. The teenager suggests 'actually riding it'.");
   if (xcKind && st.hasSkis && st.xcSkis === xcKind) return say(s, "You already have those. The teenager suggests 'actually using them'.");
   if (id !== "liftpass" && id !== "rental" && id !== "boardrental" && !xcKind && bannedAt(s, s.player.venueId))
     return say(s, '"You\'re the one who was punching people outside. Not tonight." The bartender serves the next person.', "bad");

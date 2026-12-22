@@ -65,6 +65,24 @@ On software WebGL (cloud containers) it draws only the frames a picture needs (a
 `--roots` need every frame and are slow there. Normal or `--gfx high` pictures: use `--size 640x360` (or smaller), one `--at` stop and `--freeze` or a small `--settle`; a normal run on the fell takes minutes and a lot of memory in the cloud, so try low first. Don't write a `run.sh --one` script just to get past the character
 creator: look.mjs does it. Needs a built `dist` served on a free port. For a quick offline look: `sh tests/e2e/look-serve.sh [port]` from `game/` builds into a private temp directory, serves it with `vite preview` and prints vite's "Local:" URL line when ready; stop it by its process id, and its server stops with it. A second serve is refused by vite's command lock unless `--bypass-lock` is passed; the script passes it, as each serve has its own directory and port.
 
+## Rooms: use `rooms.mjs` first
+
+For how an interior looks (materials, lamps, an art style), `rooms.mjs` builds the room and draws it with the game's own
+render passes, without starting the game: about a second a picture, on normal or low graphics. It serves the working
+tree itself, so nothing has to be built first.
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@hour=23&from=0,2,2&to=0,2,-7" --gfx high,low --style anime
+```
+
+- `--room` repeats. It takes a venue id, `airport`, `cabin`, or any name with a kind (`"party@kind=cabin"`). After `@`: `from` and `to`
+  (camera and the point it looks at, room metres), `fov`, `hour` (21), `t` (seconds into the animations), `bar` (music bar, moves the club lights).
+  Without a camera it looks in from the door. The JSON line of a picture lists the rooms' extents and the lamps, to place one.
+- `--gfx high,low`, `--style <id>`, `--flags a,b`, `--size 800x450`, `--empty` (no people).
+- The same command (same rooms, same order) gives the same picture, byte for byte on software WebGL, so run it on both commits for a before and after pair.
+- By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=manga` (`people=0` for an empty room).
+- It leaves out the player, the HUD, steam, the sauna's ice-hole water, a club's house lights at closing time and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.
+
 ## Before and after pairs
 
 Give both runs the same `--seed 1` and the same other options, each on its own frozen build. Without it the

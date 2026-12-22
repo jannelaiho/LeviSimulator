@@ -262,6 +262,8 @@ export interface ShareDeps {
 
 export class NpcShare {
   classes: ClassSource | null = null;
+  /** I talk to the hunters another player walks with */
+  onFriendHunter: ((owner: number, x: number, z: number) => void) | null = null;
   private owned = new Map<Body, Owned>();
   private says: { b: Body; code: number; t: number }[] = [];
   private nextSlot = 0;
@@ -763,6 +765,8 @@ export class NpcShare {
   /** the people and the dog of my hunting parties, to every sharer within HUNT_SEE of one of them, each at most every CROWD_S */
   private pickHunters(px: number, pz: number): void {
     const t = this.audience;
+    // what the dog found is already picked with my other animals where I keep them
+    const picked = (a: SharedAnimal): boolean => a.kind !== "dog" && this.takers.length > 0 && !this.animalCeded(a.x, a.z);
     const reach = (b: Body): boolean => Math.hypot(b.x - px, b.z - pz) < KEEP_R;
     const dist = (x: number, z: number): number => {
       let d = Infinity;
@@ -784,7 +788,7 @@ export class NpcShare {
       },
       (a, b) => {
         const d = dist(a.x, a.z);
-        if (this.animalsOn && d < HUNT_SEE && reach(b) && fresh(b)) this.pick(b, null, NPC_KIND.animal, 2800 + d, false, 0, a);
+        if (this.animalsOn && d < HUNT_SEE && !picked(a) && reach(b) && fresh(b)) this.pick(b, null, NPC_KIND.animal, 2800 + d, false, 0, a);
       },
     );
     this.d.npcs.forest.shareableScenes((b, look) => {
@@ -1549,8 +1553,10 @@ export class NpcShare {
     if (!this.copies.size || this.hidden) return;
     for (const c of this.copies.values()) {
       const s = c.r.cur;
-      if (c.kind !== NPC_KIND.walker || !s) continue;
-      const p = (c.proxy ??= this.makeProxy(c));
+      const joined = c.locked && c.swaps;
+      if (!s || (c.kind !== NPC_KIND.walker && !joined)) continue;
+      if (!c.proxy || (c.proxy.role === "hunter") !== joined) c.proxy = joined ? this.hunterProxy(c) : this.makeProxy(c);
+      const p = c.proxy;
       p.x = s.x;
       p.y = s.y;
       p.z = s.z;
@@ -1561,6 +1567,44 @@ export class NpcShare {
       ctx.bodies.push(p);
     }
   };
+
+  /** a friend's hunter: nobody here can knock them over, but they can be talked to */
+  private hunterProxy(c: Copy): Body {
+    return {
+      x: 0,
+      y: 0,
+      z: 0,
+      yaw: 0,
+      r: 0.4,
+      h: 1.75,
+      role: "hunter",
+      kind: "person",
+      fight: null,
+      react: { strike: () => {}, launch: () => false },
+      onTalk: (x, z) => this.onFriendHunter?.(c.owner, x, z),
+    };
+  }
+
+  /** The nearest hunter another player walks with says this. */
+  hunterSay(owner: number, text: string, x: number, z: number, r = 90): boolean {
+    let best: Copy["r"]["cur"] = null,
+      bd = r;
+    for (const c of this.copies.values()) {
+      const s = c.r.cur;
+      if (!s || c.owner !== owner || !c.locked || !c.swaps) continue;
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < bd) (bd = d), (best = s);
+    }
+    if (!best || this.hidden) return false;
+    this.d.npcs.bubbles.say(text, this.sayAt.set(best.x, best.y + 2, best.z), { who: "Hunter" });
+    return true;
+  }
+
+  /** my moose or bear that the others see under this slot */
+  shownAs(slot: number, kind: number): Body | null {
+    for (const [b, o] of this.owned) if (o.slot === slot && o.kind === kind) return b;
+    return null;
+  }
 
   private makeProxy(c: Copy): Body {
     return {

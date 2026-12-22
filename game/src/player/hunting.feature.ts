@@ -13,7 +13,7 @@ declare module "../features/context" {
 
 // bear, moose and forest are listed because hunting wraps the forest event hooks they also wrap.
 export default defineFeature("hunt", {
-  after: ["bear", "moose", "forest", "crime", "net", "phone", "profiles"],
+  after: ["bear", "moose", "forest", "crime", "net", "phone", "profiles", "npcShare"],
   mount(ctx) {
     const crime = ctx.get("crime");
     const phone = ctx.get("phone");
@@ -27,12 +27,13 @@ export default defineFeature("hunt", {
       toast: ctx.toast,
       hudRoot: ctx.hud.root,
       lastShot: () => phone.lastShot,
+      share: ctx.get("npcShare"),
     });
     hunt.connectNet(ctx.get("net"));
     ctx.onDispose(addCounterExtra({ rows: (sub) => hunt.extendMenu(sub, []), pick: (e) => hunt.onPick(e) }));
     const profiles = ctx.get("profiles");
     let lastState: SimState | null = null;
-    ctx.onFrame("player", ({ state: s }) => {
+    ctx.onFrame("player", ({ state: s, dt }) => {
       if (s !== lastState && ctx.playing()) {
         lastState = s;
         if (s.hunt) s.hunt = cleanHunt(s.hunt);
@@ -43,7 +44,7 @@ export default defineFeature("hunt", {
             () => profiles.save(s, serialize(s)),
           );
       }
-      hunt.update();
+      hunt.update(dt);
     });
     ctx.debug("hunt", hunt);
     return hunt;

@@ -10,6 +10,7 @@ import "./hands";
 import "./heli";
 import "./horn";
 import "./hunt";
+import "./huntparty";
 import "./husky";
 import "./liftstop";
 import "./minigames";

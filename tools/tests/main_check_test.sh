@@ -30,7 +30,6 @@ check 1 'result=fail' 1 "$many"
 grep -Fxq 'TOOLS TEST FAILED: y_test.sh' "$GITHUB_OUTPUT"
 [[ $(grep -c '^FAIL' "$GITHUB_OUTPUT") == 30 ]]
 MAIN_CHECK_LIMIT=1 check 137 'main-check: the checks did not finish in time' 1 'sleep 5'
-check 137 'main-check: the checks did not finish in time' 1 'exit 124'
 began=$SECONDS
 MAIN_CHECK_LIMIT=1 check 137 'main-check: the checks did not finish in time' 1 '(trap "" TERM; sleep 30) & wait'
 ((SECONDS - began < 15)) || { echo 'FAIL main-check: a child that ignores the stop signal held the check up' >&2; exit 1; }

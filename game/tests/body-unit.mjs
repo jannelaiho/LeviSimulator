@@ -19,10 +19,12 @@ const out = await build({
       `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
       `export { idlePose, mixPose, walkPose } from "./src/npc/anim.ts";`,
+      `export { cleanCharLook, randomCharLook, toRigLook, toWire } from "./src/profiles/look.ts";`,
+      `export { toLook } from "./src/net/identity.ts";`,
       `export { climbPose } from "./src/player/climbPose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
-      `export { ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
+      `export { castOf, ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
       `export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";`,
       `export { Graphics } from "./src/render/index.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
@@ -232,4 +234,15 @@ for (const l of people)
     }
   }
 ok(widest < 0.22, `hands on a roof ladder stay between its rails (widest ${widest.toFixed(2)} m)`);
+
+const shapeOf = ({ jacketTint, hatTint, ...rest }) => JSON.stringify(rest);
+const faces = new Set();
+let mismatched = 0;
+for (let i = 0; i < 100; i++) {
+  const mine = M.cleanCharLook(M.randomCharLook());
+  const seen = shapeOf(M.castOf(M.toLook(M.toWire(mine))));
+  if (seen !== shapeOf(M.castOf(M.toRigLook(mine)))) mismatched++;
+  faces.add(seen);
+}
+ok(mismatched === 0 && faces.size > 60, `friends see the face a player made, and players differ (${mismatched} wrong, ${faces.size} faces)`);
 process.exit(failed ? 1 : 0);

@@ -1,5 +1,5 @@
 import { openTrip } from "../events/done";
-import { deserialize, newState, TICK } from "../sim";
+import { deserialize, leaveUnknownRoom, newState, TICK } from "../sim";
 import { hotelStartBlock } from "../sim/hotelStart";
 import { MEET_ID } from "../interiors/meetroom";
 import { TOUCH } from "../ui/device";
@@ -38,6 +38,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   }
   const loaded = !fresh && saved ? deserialize(saved) : null;
   const state = (run.state = loaded ?? newState(spawn.x, spawn.z));
+  leaveUnknownRoom(state, (id) => !!g.host.get("interiors").layout(id));
   openTrip(state);
   run.resumed = !!loaded;
   run.keepPlace &&= run.resumed;

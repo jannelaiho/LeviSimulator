@@ -149,6 +149,7 @@ export default {
     vehiclePart,
     parkedPart,
     sunLift: () => 0,
+    rocketFlicker: () => false,
     map: paintedMap,
     roofSnow,
     stormFogTint: () => 0,

@@ -3,6 +3,10 @@ import { type FeedComment, type FeedPost, FEED_COMMENT_PAGE, tagsFromColumn } fr
 export type FeedRow = Record<string, unknown>;
 export type FeedExec = (sql: string, ...args: unknown[]) => FeedRow[];
 
+function addColumn(exec: FeedExec, table: string, column: string): void {
+  if (!exec(`PRAGMA table_info(${table})`).some((c) => c.name === column)) exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
+}
+
 export function migrateFeed(exec: FeedExec): void {
   exec(`CREATE TABLE IF NOT EXISTS posts(
     id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, who TEXT NOT NULL, nick TEXT NOT NULL, col INTEGER NOT NULL,
@@ -12,9 +16,9 @@ export function migrateFeed(exec: FeedExec): void {
   exec(`CREATE TABLE IF NOT EXISTS flags(post INTEGER NOT NULL, who TEXT NOT NULL, kind INTEGER NOT NULL, PRIMARY KEY(post, who))`);
   exec(`CREATE TABLE IF NOT EXISTS ratelog(who TEXT NOT NULL, ts INTEGER NOT NULL)`);
   exec(`CREATE INDEX IF NOT EXISTS ratelog_who ON ratelog(who, ts)`);
-  exec(`CREATE TABLE IF NOT EXISTS rooms(name TEXT PRIMARY KEY, t INTEGER NOT NULL)`);
-  // tags came later: rows written before have none (""), and code from before never names the column
-  if (!exec(`PRAGMA table_info(posts)`).some((c) => c.name === "tags")) exec(`ALTER TABLE posts ADD COLUMN tags TEXT NOT NULL DEFAULT ''`);
+  // tags and net came later: rows written before have none (""), and code from before never names these columns
+  addColumn(exec, "posts", "tags");
+  addColumn(exec, "flags", "net");
   exec(`CREATE TABLE IF NOT EXISTS tagnotes(who TEXT NOT NULL, nick TEXT NOT NULL, ts INTEGER NOT NULL)`);
   exec(`CREATE TABLE IF NOT EXISTS notelog(src TEXT NOT NULL, ts INTEGER NOT NULL)`);
   exec(`CREATE TABLE IF NOT EXISTS comments(
@@ -22,6 +26,7 @@ export function migrateFeed(exec: FeedExec): void {
     col INTEGER NOT NULL, text TEXT NOT NULL, reports INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)`);
   exec(`CREATE INDEX IF NOT EXISTS comments_post ON comments(post, id)`);
   exec(`CREATE TABLE IF NOT EXISTS cflags(comment INTEGER NOT NULL, who TEXT NOT NULL, PRIMARY KEY(comment, who))`);
+  addColumn(exec, "cflags", "net");
   exec(`CREATE TABLE IF NOT EXISTS commentlog(who TEXT NOT NULL, ts INTEGER NOT NULL)`);
   exec(`CREATE INDEX IF NOT EXISTS commentlog_who ON commentlog(who, ts)`);
 }
@@ -31,6 +36,12 @@ export function dropComments(exec: FeedExec, post: number, only: boolean): void 
   exec(`DELETE FROM cflags WHERE comment IN (SELECT id FROM comments WHERE post ${op} ?)`, post);
   exec(`DELETE FROM comments WHERE post ${op} ?`, post);
 }
+
+/** the `net` of a report that hides the comment for its sender only */
+export const UNCOUNTED = "-";
+const REPORTERS = `COUNT(DISTINCT CASE net WHEN '' THEN who ELSE net END) AS n`;
+export const POST_REPORTS_SQL = `SELECT ${REPORTERS} FROM flags WHERE post = ? AND kind = 1`;
+export const COMMENT_REPORTS_SQL = `SELECT ${REPORTERS} FROM cflags WHERE comment = ? AND net <> '${UNCOUNTED}'`;
 
 export const COMMENT_COUNT_SQL = `SELECT COUNT(*) AS n FROM comments WHERE post = ? AND hidden = 0`;
 

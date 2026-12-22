@@ -1,18 +1,45 @@
-const IP_MIN_GAP_MS = 10_000;
-const IP_PER_HOUR = 40;
-const IP_COMMENTS_PER_HOUR = 120;
+import { localTest } from "./limits";
 
 export interface NetLimits {
   readonly ipMinGapMs: number;
   readonly ipPerHour: number;
+  readonly ipPerDay: number;
   readonly ipCommentsPerHour: number;
+  readonly ipCommentsPerDay: number;
+  readonly ipCommentsPerPost: number;
+  readonly ipReportsPerDay: number;
+  readonly ipLikesPerPost: number;
+  readonly ipActs: number;
   readonly countNet: boolean;
 }
 
-const LIVE: NetLimits = { ipMinGapMs: IP_MIN_GAP_MS, ipPerHour: IP_PER_HOUR, ipCommentsPerHour: IP_COMMENTS_PER_HOUR, countNet: true };
-const LOCAL_TEST: NetLimits = { ipMinGapMs: 0, ipPerHour: Number.POSITIVE_INFINITY, ipCommentsPerHour: Number.POSITIVE_INFINITY, countNet: false };
+const LIVE: NetLimits = {
+  ipMinGapMs: 10_000,
+  ipPerHour: 40,
+  ipPerDay: 60,
+  ipCommentsPerHour: 120,
+  ipCommentsPerDay: 300,
+  ipCommentsPerPost: 40,
+  ipReportsPerDay: 20,
+  ipLikesPerPost: 10,
+  ipActs: 30,
+  countNet: true,
+};
+const NONE = Number.POSITIVE_INFINITY;
+const LOCAL_TEST: NetLimits = {
+  ipMinGapMs: 0,
+  ipPerHour: NONE,
+  ipPerDay: NONE,
+  ipCommentsPerHour: NONE,
+  ipCommentsPerDay: NONE,
+  ipCommentsPerPost: NONE,
+  ipReportsPerDay: NONE,
+  ipLikesPerPost: NONE,
+  ipActs: NONE,
+  countNet: false,
+};
 
-export const feedDebug = (env: { FEED_DEBUG?: unknown }): boolean => env.FEED_DEBUG === "1";
+export const feedDebug = (env: { FEED_DEBUG?: unknown }): boolean => localTest(env);
 
 export const netLimits = (env: { FEED_DEBUG?: unknown }): NetLimits => (feedDebug(env) ? LOCAL_TEST : LIVE);
 

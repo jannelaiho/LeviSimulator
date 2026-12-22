@@ -95,9 +95,9 @@ def("step", 8, 0.35, (e, t, out, g, p, v, o) => {
   }
   if (v === 1) {
     const sink = 0.2 - 0.07 * run;
-    burst(e, t, out, "lowpass", rnd(420, 650) * p, 0.8, 0.3 * g, 0.025, sink, true);
-    burst(e, t + 0.02, out, "bandpass", rnd(800, 1200) * p, 1.1, 0.07 * g, 0.03, sink * 0.7);
-    for (let i = 0; i < 3; i++) burst(e, t + 0.06 + i * rnd(0.03, 0.06), out, "bandpass", rnd(1200, 2600) * p, 1.6, 0.035 * g, 0.004, rnd(0.03, 0.06));
+    burst(e, t, out, "lowpass", rnd(420, 650) * p, 0.8, 0.45 * g, 0.025, sink, true);
+    burst(e, t + 0.02, out, "bandpass", rnd(800, 1200) * p, 1.1, 0.11 * g, 0.03, sink * 0.7);
+    for (let i = 0; i < 3; i++) burst(e, t + 0.06 + i * rnd(0.03, 0.06), out, "bandpass", rnd(1200, 2600) * p, 1.6, 0.06 * g, 0.004, rnd(0.03, 0.06));
     return;
   }
   const roll = 0.13 - 0.07 * run;
@@ -107,18 +107,18 @@ def("step", 8, 0.35, (e, t, out, g, p, v, o) => {
   burst(e, t, out, "lowpass", 380 * p, 0.7, (0.08 + 0.08 * run) * g, 0.003, 0.05, true);
   for (let i = 0; i < n; i++) {
     const at = t + 0.008 + (roll * i) / n + rnd(0, 0.012);
-    burst(e, at, out, "bandpass", rnd(lo, hi) * p, 1.5, (v === 3 ? 0.11 : 0.15) * g * (1 - 0.1 * i) * (0.8 + 0.4 * run), 0.002, rnd(0.015, 0.04));
+    burst(e, at, out, "bandpass", rnd(lo, hi) * p, 1.5, (v === 3 ? 0.32 : 0.34) * g * (1 - 0.1 * i) * (0.8 + 0.4 * run), 0.002, rnd(0.015, 0.04));
   }
-  if (v === 0) tone(e, t + roll * 0.4, out, "triangle", rnd(1300, 2000) * p, 0.03 * g * (1 - 0.5 * run), 0.012, 0.05 + 0.03 * (1 - run), rnd(1600, 2400) * p);
+  if (v === 0) tone(e, t + roll * 0.4, out, "triangle", rnd(1300, 2000) * p, 0.06 * g * (1 - 0.5 * run), 0.012, 0.05 + 0.03 * (1 - run), rnd(1600, 2400) * p);
 });
 
 def("breath", 1, 0.6, (e, t, out, g, p, v) => {
-  burst(e, t, out, "bandpass", (v ? 1500 : 900) * p, 1.2, 0.07 * g, 0.12, v ? 0.3 : 0.4);
+  burst(e, t, out, "bandpass", (v ? 1500 : 900) * p, 1.2, 0.2 * g, 0.12, v ? 0.3 : 0.4);
 });
 
 def("pole", 2, 0.2, (e, t, out, g, p) => {
-  burst(e, t, out, "bandpass", 3200 * p, 3, 0.15 * g, 0.001, 0.03);
-  burst(e, t, out, "lowpass", 700, 0.7, 0.18 * g, 0.004, 0.08, true);
+  burst(e, t, out, "bandpass", 3200 * p, 3, 0.35 * g, 0.001, 0.03);
+  burst(e, t, out, "lowpass", 700, 0.7, 0.4 * g, 0.004, 0.08, true);
 });
 
 def("whoosh", 1, 0.6, (e, t, out, g, p) => {
@@ -146,8 +146,8 @@ def("tumble", 8, 1.3, (e, t, out, g) => {
 def("clatter", 8, 0.9, (e, t, out, g) => {
   for (let i = 0; i < 4; i++) {
     const s = t + i * rnd(0.07, 0.16);
-    burst(e, s, out, "bandpass", rnd(2500, 4200), 4, 0.25 * g, 0.001, 0.06);
-    tone(e, s, out, "square", rnd(900, 1800), 0.03 * g, 0.001, 0.09);
+    burst(e, s, out, "bandpass", rnd(2500, 4200), 4, 0.42 * g, 0.001, 0.06);
+    tone(e, s, out, "square", rnd(900, 1800), 0.05 * g, 0.001, 0.09);
   }
 });
 
@@ -189,8 +189,8 @@ def("creak", 1, 1.2, (e, t, out, g, p) => {
   o.frequency.linearRampToValueAtTime(rnd(26, 40), t + 0.5);
   o.frequency.linearRampToValueAtTime(rnd(14, 22), t + 1);
   gg.gain.setValueAtTime(0.0001, t);
-  gg.gain.linearRampToValueAtTime(0.4 * g, t + 0.3);
-  gg.gain.linearRampToValueAtTime(0.25 * g, t + 0.7);
+  gg.gain.linearRampToValueAtTime(0.55 * g, t + 0.3);
+  gg.gain.linearRampToValueAtTime(0.35 * g, t + 0.7);
   gg.gain.linearRampToValueAtTime(0.0001, t + 1);
 });
 
@@ -244,11 +244,11 @@ def("hiss", 2, 3.2, (e, t, out, g) => {
   const gg = e.gain(0, out);
   const hp = e.filter("highpass", 2200, 0.7, gg);
   gg.gain.setValueAtTime(0.0001, t);
-  gg.gain.linearRampToValueAtTime(0.5 * g, t + 0.05);
-  gg.gain.exponentialRampToValueAtTime(0.12 * g, t + 0.8);
+  gg.gain.linearRampToValueAtTime(0.22 * g, t + 0.05);
+  gg.gain.exponentialRampToValueAtTime(0.055 * g, t + 0.8);
   gg.gain.exponentialRampToValueAtTime(0.0001, t + 3);
   e.noise(t, 3, hp);
-  burst(e, t, out, "bandpass", 5000, 2, 0.15 * g, 0.01, 0.6);
+  burst(e, t, out, "bandpass", 5000, 2, 0.07 * g, 0.01, 0.6);
 });
 
 def("splash", 3, 1.5, (e, t, out, g) => {
@@ -264,7 +264,7 @@ def("fireCrackle", 2, 0.3, (e, t, out, g) => {
 
 def("laugh", 1, 1.0, (e, t, out, g, p) => {
   const f = rnd(190, 280) * p;
-  voice(e, t, out, f, f * 0.8, 780, 1250, 0.45 * g, 0.9, 5, 6.5);
+  voice(e, t, out, f, f * 0.8, 780, 1250, 0.85 * g, 0.9, 5, 6.5);
 });
 
 def("kippis", 12, 1.0, (e, t, out, g, p) => {
@@ -382,8 +382,8 @@ def("engine", 2, 1.4, (e, t, out, g, p) => {
 });
 
 def("brake", 2, 0.8, (e, t, out, g) => {
-  burst(e, t, out, "bandpass", 2600, 5, 0.25 * g, 0.02, 0.6);
-  tone(e, t, out, "sawtooth", 1900, 0.025 * g, 0.03, 0.6, 1500);
+  burst(e, t, out, "bandpass", 2600, 5, 0.42 * g, 0.02, 0.6);
+  tone(e, t, out, "sawtooth", 1900, 0.042 * g, 0.03, 0.6, 1500);
 });
 
 def("steal", 4, 0.8, (e, t, out, g) => {
@@ -399,9 +399,9 @@ def("cash", 5, 1.3, (e, t, out, g) => {
   burst(e, t, out, "bandpass", 1800, 2, 0.15 * g, 0.01, 0.12);
   tone(e, t + 0.05, out, "square", 180, 0.06 * g, 0.002, 0.06);
   for (const [f, a] of [
-    [2637, 0.18],
-    [3520, 0.12],
-    [5274, 0.06],
+    [2637, 0.1],
+    [3520, 0.07],
+    [5274, 0.035],
   ] as const)
     tone(e, t + 0.16, out, "sine", f, a * g, 0.002, 1.0);
 });
@@ -419,8 +419,8 @@ def("glass", 8, 0.8, (e, t, out, g, p, v) => {
 
 def("cutlery", 5, 0.5, (e, t, out, g, p) => {
   const hits = 2 + Math.floor(Math.random() * 2);
-  for (let i = 0; i < hits; i++) burst(e, t + i * rnd(0.05, 0.13), out, "bandpass", rnd(3800, 6200) * p, 9, 0.12 * g, 0.0005, rnd(0.02, 0.05));
-  tone(e, t, out, "sine", rnd(1100, 1500) * p, 0.02 * g, 0.001, 0.25);
+  for (let i = 0; i < hits; i++) burst(e, t + i * rnd(0.05, 0.13), out, "bandpass", rnd(3800, 6200) * p, 9, 0.3 * g, 0.0005, rnd(0.02, 0.05));
+  tone(e, t, out, "sine", rnd(1100, 1500) * p, 0.05 * g, 0.001, 0.25);
 });
 
 def("applause", 2, 3.4, (e, t, out, g) => {
@@ -505,7 +505,7 @@ def("sledDistant", 3, 10, (e, t, out, g, p) => {
 });
 
 def("click", 1, 0.06, (e, t, out, g, p) => {
-  tone(e, t, out, "sine", 1800 * p, 0.12 * g, 0.001, 0.03);
+  tone(e, t, out, "sine", 1800 * p, 0.17 * g, 0.001, 0.03);
 });
 
 def("open", 2, 0.15, (e, t, out, g) => {
@@ -528,12 +528,12 @@ def("toast", 2, 0.5, (e, t, out, g, _p, v) => {
   } else if (v === 3) {
     const o = tone(e, t, out, "triangle", 700, 0.12 * g, 0.01, 0.4, 350);
     e.osc("sine", 9, t, 0.4, e.gain(40, o.frequency));
-  } else tone(e, t, out, "sine", 1046, 0.07 * g, 0.002, 0.12);
+  } else tone(e, t, out, "sine", 1046, 0.11 * g, 0.002, 0.12);
 });
 
 def("beep", 2, 0.3, (e, t, out, g, _p, v) => {
   if (v === 1) {
-    tone(e, t, out, "square", 220, 0.05 * g, 0.002, 0.25);
+    tone(e, t, out, "square", 220, 0.08 * g, 0.002, 0.25);
     return;
   }
   tone(e, t, out, "sine", 1760, 0.12 * g, 0.002, 0.07);
@@ -571,13 +571,13 @@ def("gunshot", 6, 2.2, (e, t, out, g, p, v) => {
 });
 def("gunAction", 3, 0.5, (e, t, out, g, p, v) => {
   if (v === 2) {
-    burst(e, t, out, "bandpass", 3800 * p, 4, 0.3 * g, 0.001, 0.025);
+    burst(e, t, out, "bandpass", 3800 * p, 4, 0.75 * g, 0.001, 0.025);
     return;
   }
   const d = v === 1 ? 0.13 : 0.2;
-  burst(e, t, out, "bandpass", (v === 1 ? 1700 : 2600) * p, 3, 0.3 * g, 0.002, 0.04);
-  burst(e, t + d, out, "bandpass", (v === 1 ? 1400 : 2200) * p, 3, 0.35 * g, 0.002, 0.05);
-  tone(e, t + d, out, "square", 240 * p, 0.04 * g, 0.001, 0.03);
+  burst(e, t, out, "bandpass", (v === 1 ? 1700 : 2600) * p, 3, 0.65 * g, 0.002, 0.04);
+  burst(e, t + d, out, "bandpass", (v === 1 ? 1400 : 2200) * p, 3, 0.75 * g, 0.002, 0.05);
+  tone(e, t + d, out, "square", 240 * p, 0.09 * g, 0.001, 0.03);
 });
 
 def("congaDrum", 2, 0.35, (e, t, out, g, p) => {
@@ -615,17 +615,17 @@ def("foxBark", 2, 1.4, (e, t, out, g, p, v) => {
     voice(e, t, out, 900 * p, 520 * p, 1300, 2600, 0.32 * g, 1.1);
     return;
   }
-  for (let i = 0; i < 2; i++) voice(e, t + i * 0.32, out, 620 * p, 380 * p, 900, 1900, 0.35 * g, 0.16);
+  for (let i = 0; i < 2; i++) voice(e, t + i * 0.32, out, 620 * p, 380 * p, 900, 1900, 0.7 * g, 0.16);
 });
 
 def("squirrelChatter", 1, 1.0, (e, t, out, g, p) => {
   const n = 10 + Math.floor(Math.random() * 6);
-  for (let i = 0; i < n; i++) burst(e, t + i * 0.055, out, "bandpass", rnd(3200, 4200) * p, 5, 0.14 * g, 0.002, 0.03);
+  for (let i = 0; i < n; i++) burst(e, t + i * 0.055, out, "bandpass", rnd(3200, 4200) * p, 5, 0.35 * g, 0.002, 0.03);
 });
 
 def("jayCall", 2, 0.7, (e, t, out, g, p, v) => {
   if (v === 1) {
-    for (let i = 0; i < 4; i++) burst(e, t + i * 0.11, out, "bandpass", 2300 * p, 2.5, 0.16 * g, 0.004, 0.07);
+    for (let i = 0; i < 4; i++) burst(e, t + i * 0.11, out, "bandpass", 2300 * p, 2.5, 0.32 * g, 0.004, 0.07);
     return;
   }
   tone(e, t, out, "triangle", 1250 * p, 0.12 * g, 0.03, 0.35, 900 * p);
@@ -635,8 +635,8 @@ def("dogBark", 4, 1.4, (e, t, out, g, p, v) => {
   const n = 1 + Math.min(4, v);
   for (let i = 0; i < n; i++) {
     const s = t + i * rnd(0.2, 0.28);
-    burst(e, s, out, "bandpass", 1100 * p, 1.2, 0.2 * g, 0.004, 0.06);
-    voice(e, s, out, 560 * p, 380 * p, 800, 1700, 0.4 * g, 0.12);
+    burst(e, s, out, "bandpass", 1100 * p, 1.2, 0.4 * g, 0.004, 0.06);
+    voice(e, s, out, 560 * p, 380 * p, 800, 1700, 0.85 * g, 0.12);
   }
 });
 
@@ -667,6 +667,18 @@ def("canClank", 4, 0.4, (e, t, out, g, p) => {
   tone(e, t, out, "sine", rnd(3400, 4200) * p, 0.05 * g, 0.001, 0.08);
   burst(e, t, out, "bandpass", 3500 * p, 3, 0.18 * g, 0.001, 0.03);
   burst(e, t + rnd(0.06, 0.1), out, "bandpass", 4200 * p, 4, 0.06 * g, 0.001, 0.025);
+});
+
+def("whistle", 3, 0.9, (e, t, out, g, p) => {
+  const gg = e.gain(0, out);
+  const trill = e.gain(0.6, gg);
+  e.osc("sine", 31, t, 0.75, e.gain(0.4, trill.gain));
+  e.osc("triangle", 2350 * p, t, 0.75, trill);
+  e.noise(t, 0.75, e.filter("bandpass", 2500 * p, 4, e.gain(0.5, trill)));
+  gg.gain.setValueAtTime(0.0001, t);
+  gg.gain.linearRampToValueAtTime(0.12 * g, t + 0.03);
+  gg.gain.setValueAtTime(0.12 * g, t + 0.6);
+  gg.gain.linearRampToValueAtTime(0.0001, t + 0.75);
 });
 
 export const defSfx = def;

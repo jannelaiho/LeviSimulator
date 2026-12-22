@@ -25,3 +25,10 @@ export function readPictures(steps) {
   const [only] = pictures;
   return [{ ...next, do: [...(only?.do ?? []), ...next.do], ...(only ? { shot: only.shot } : {}) }];
 }
+
+/** At the next stop the first picture would inherit a time or weather that only a later one sets. */
+export function checkScenes(pictures, stopCount) {
+  if (stopCount < 2) return;
+  for (const k of ["time", "weather"])
+    if (!pictures[0][k] && pictures.some((p) => p[k])) throw new Error(`with several stops, give --${k} before the first --shot too`);
+}

@@ -17,7 +17,7 @@ import {
   watchErrors,
   worldTo,
 } from "./lib.mjs";
-import { readPictures } from "./look-pictures.mjs";
+import { checkScenes, readPictures } from "./look-pictures.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
 function selfTimes(profile, frames, top) {
@@ -150,6 +150,7 @@ if (!base || !outDir) {
 }
 if (!stops.length) stops.push(parseStop("square"));
 const pictures = readPictures(steps);
+checkScenes(pictures, stops.length);
 if (pictures.some((p) => p.weather && !Object.hasOwn(WEATHER, p.weather))) throw new Error(`--weather is one of ${Object.keys(WEATHER).join(", ")}`);
 if (stops.some((s) => s.venue) && (opt.ski || opt.roots)) throw new Error("--ski and --roots measure outdoors: leave out --venue");
 fs.mkdirSync(outDir, { recursive: true });

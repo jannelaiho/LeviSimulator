@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readPictures } from "./e2e/look-pictures.mjs";
+import { checkScenes, readPictures } from "./e2e/look-pictures.mjs";
 
 const test = (name, f) => {
   f();
@@ -55,3 +55,11 @@ test("two pictures with one name are refused", () =>
       ]),
     /two pictures/,
   ));
+
+const plainThenStorm = [{ do: [] }, { do: [], weather: "snow" }];
+test("weather that only a later picture sets is refused with several stops, where it would reach the next one", () =>
+  assert.throws(() => checkScenes(plainThenStorm, 2), /--weather before the first --shot/));
+test("the same pictures are fine at one stop, or when the first one sets the weather too", () => {
+  checkScenes(plainThenStorm, 1);
+  checkScenes([{ do: [], weather: "clear" }, plainThenStorm[1]], 2);
+});

@@ -4,7 +4,7 @@ import { installStorageStub } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { HeldSlots, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING, SeatPatience, SEAT_WAIT_S, BACK_WAIT_S } from "./src/net/resume.ts";`,
+    contents: `export { HeldSlots, hasPlace, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING, SeatPatience, SEAT_WAIT_S, BACK_WAIT_S } from "./src/net/resume.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -14,7 +14,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { HeldSlots, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING, SeatPatience, SEAT_WAIT_S, BACK_WAIT_S } = await import(
+const { HeldSlots, hasPlace, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING, SeatPatience, SEAT_WAIT_S, BACK_WAIT_S } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 
@@ -48,11 +48,25 @@ H.hold(slot("dddddddd", 7), 0);
 ok(H.take("dddddddd", RESUME_GRACE_MS) === null && H.map.size === 1, "a token back too late is a new arrival; its old slot waits to be announced as gone");
 ok(H.expire(RESUME_GRACE_MS)[0]?.id === 7 && H.map.size === 0, "and expire() announces it");
 
+const live = (n) => Array.from({ length: n }, (_, i) => ({ id: i + 1, tok: `page${i + 1}` }));
+const none = new HeldSlots();
+const one = new HeldSlots();
+one.hold(slot("dropped1", 40), 0);
+ok(hasPlace("newcomer", live(39), none, 40) && !hasPlace("newcomer", live(40), none, 40), "a room takes players up to its cap");
+ok(hasPlace("page7", live(40), none, 40), "a player whose old connection is still open comes back into a full room");
+ok(hasPlace("dropped1", live(39), one, 40), "so does one whose place is held");
+ok(!hasPlace("newcomer", live(39), one, 40), "a newcomer does not get a held place");
+ok(!hasPlace(undefined, live(40), none, 40), "a client that sends no page token is a newcomer");
+ok(hasPlace("newcomer", [...live(39), { id: 0 }, { id: 0, tok: "page7" }], none, 40), "a connection that has not joined takes no place");
+
 const room = flatSource(new URL("../worker/room.ts", import.meta.url));
 const client = flatSource(new URL("../src/net/client.ts", import.meta.url));
 ok(/this\.leave\(\w+,keepsSlot\(\w+\)\)/.test(room), "the room holds a slot only for a close that is not a goodbye");
 ok(/\.re=1/.test(room), "the room tells a resumed player it is a resume");
-ok(/this\.expireHeld\(\);let\w+/.test(room), "a hello first announces slots past their time, so none is dropped silently");
+ok(
+  /this\.expireHeld\(\);.{0,200}hasPlace\(.{0,300}this\.held\.take\(/s.test(room),
+  "a hello first announces slots past their time, so none is dropped silently",
+);
 ok(/failed\(\w+:string\):void\{this\.drop\(CLOSE_RECONNECTING\)/.test(client), "a client that gives up on a socket says it is coming back");
 ok(/if\(!\w+\.persisted\)\{?this\.drop\(\);/.test(client), "a page that goes away says goodbye with 1000");
 

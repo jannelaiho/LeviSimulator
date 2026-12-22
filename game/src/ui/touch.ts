@@ -2,6 +2,7 @@ import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { SKIS_OFF, skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
+import { MENU } from "../menu/names";
 import { touchFullscreenEntry } from "./pwa";
 import { stripEmoji } from "./theme";
 import { KEYCAP, namesKey, touchText } from "./touchTexts";
@@ -225,13 +226,6 @@ html.phone .ph .ph-top{padding-bottom:4px}
 const sndOpen = (): boolean => !!document.querySelector(".snd-panel.show");
 const closeSnd = (): void => document.querySelector<HTMLElement>(".snd-btn")?.click();
 
-const UTIL: [string, string][] = [
-  ["KeyM", "Map"],
-  ["KeyT", "Chat"],
-  ["KeyH", "Help"],
-  ["", "Options"],
-];
-
 export interface TouchWheels {
   touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none";
   canEmoteNow(): boolean;
@@ -291,6 +285,7 @@ export class TouchControls {
       camera?: () => THREE.Camera | null;
       heightAt?: (x: number, z: number) => number;
       cards?: [string, () => void][];
+      toTitle?: () => void;
       qIdle?: () => boolean;
     },
   ) {
@@ -312,9 +307,13 @@ export class TouchControls {
     };
     this.menuBtn.addEventListener("touchstart", swallow, { passive: false });
     this.menuBtn.addEventListener("touchend", (e) => (swallow(e), this.setMenu(!this.menuOpen)), { passive: false });
-    for (const [code, label] of UTIL) this.button(this.top, "", label, code, "tap");
+    this.menuEntry(MENU.map, () => tapKey("KeyM"));
+    this.menuEntry(MENU.chat, () => tapKey("KeyT"));
     for (const [label, open] of o.cards ?? []) this.menuEntry(label, open);
+    this.menuEntry(MENU.controls, () => tapKey("KeyH"));
+    this.menuEntry(MENU.settings, () => document.querySelector<HTMLElement>(".snd-btn")?.click());
     touchFullscreenEntry(this.top, () => this.setMenu(false));
+    if (o.toTitle) this.menuEntry(MENU.title, o.toTitle);
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.fBtn = this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
@@ -538,10 +537,8 @@ export class TouchControls {
       b.classList.remove("dn");
       if (b === this.eBtn && (this.eConf || !held.has(code))) return this.cancelConfirm();
       if (kind === "hold") sendKey(code, false);
-      else if (!code) document.querySelector<HTMLElement>(".snd-btn")?.click();
       else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code);
       else this.wheel(code);
-      if (parent === this.top) this.setMenu(false);
     };
     b.addEventListener("touchstart", down, { passive: false });
     b.addEventListener("touchend", up, { passive: false });

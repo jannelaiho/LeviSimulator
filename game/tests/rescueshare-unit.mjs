@@ -642,6 +642,22 @@ for (const gap of [1.8, 2, 2.2]) {
   ok(!c.job.cas && !c.paid.length, "back in touch, the third no longer sees the skier");
 }
 {
+  const w = new World();
+  const [a, b] = [w.join(1), w.join(2)];
+  w.run(1);
+  load(a);
+  w.run(1);
+  a.sledding = false;
+  w.run(3);
+  load(a);
+  w.run(1);
+  a.sledding = false;
+  w.run(3);
+  const last = w.sent.filter((m) => m[1] !== "mark").at(-1)[3];
+  b.job.hear(1, "done", [DAY, last - 2, 1]);
+  ok(b.job.cas?.phase === "down", "late news of an older end does not take away a skier the others have moved since");
+}
+{
   ok(M.helperPay(90, 0, 5) === 0 && M.helperPay(90, 1, 10) >= 35 && M.helperPay(90, 10, 10) === 90, "helper's pay grows with the care given");
   const s = (x, z, inside = "") => [x * 100, 0, z * 100, 0, 1, 0, 0, 0, 0, 0, 0, inside];
   const prog = [DAY, 1, 30, 10000, 10000];

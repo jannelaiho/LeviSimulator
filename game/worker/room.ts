@@ -1,6 +1,6 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
 import { pruneChat } from "./chatKeep";
-import { HeldSlots, keepsSlot, rosterOf, type Held, type RosterEntry } from "../src/net/resume";
+import { hasPlace, HeldSlots, keepsSlot, rosterOf, type Held, type RosterEntry } from "../src/net/resume";
 import { LOCAL_TEST_RESUME_GRACE_MS, feedDebug } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
@@ -192,6 +192,8 @@ const NICK_COOLDOWN_MS = 10_000;
 const MAX_STRIKES = 300;
 /** a joined socket silent this long is a ghost whose close never reached us; hidden tabs can ping once a minute */
 const SILENT_MS = 90_000;
+/** above ROOM_CAP, because only its hello tells whether a new socket belongs to a player who already has a place */
+const SOCKETS_MAX = ROOM_CAP * 2;
 const REAP_EVERY_MS = 10_000;
 /** the saved roster is written again this often while somebody plays, so that its age tells a restart from an old, empty room */
 const ROSTER_FRESH_MS = 600_000;
@@ -325,10 +327,8 @@ export class Room extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    if (this.ctx.getWebSockets().length > ROOM_CAP) {
-      server.send(JSON.stringify(["f", nextRoom(room)]));
-      server.close(4001, "Room full");
-      this.st.f("full");
+    if (this.ctx.getWebSockets().length > SOCKETS_MAX) {
+      this.turnAway(server, room);
       return new Response(null, { status: 101, webSocket: client });
     }
     const a: Attachment = { room, id: 0, nick: "", look: null, s: null, rx: 0 };
@@ -800,6 +800,12 @@ export class Room extends DurableObject<Env> {
     return c;
   }
 
+  private turnAway(ws: WebSocket, room: string): void {
+    this.send(ws, ["f", nextRoom(room)]);
+    ws.close(4001, "Room full");
+    this.st.f("full");
+  }
+
   private hello(ws: WebSocket, c: Conn, m: unknown[]): void {
     if (m[1] !== PROTO) {
       this.send(ws, ["e", "version", "The game was updated. Please reload the page."]);
@@ -817,6 +823,8 @@ export class Room extends DurableObject<Env> {
     // a watcher takes no player's slot back and leaves none behind: it has no page token here
     const tok = !watch && typeof m[4] === "string" && /^[a-z0-9]{8,32}$/.test(m[4]) ? m[4] : undefined;
     this.expireHeld(); // a slot past its time is announced as gone before this hello could take it
+    const others = [...this.conns].filter(([w]) => w !== ws).map(([, o]) => o.a);
+    if (!hasPlace(tok, others, this.held)) return this.turnAway(ws, c.a.room);
     let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number]; pk?: number[] } | null = this.held.take(
       tok,
       Date.now(),

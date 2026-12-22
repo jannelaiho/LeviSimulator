@@ -36,7 +36,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 |---|---|
 | How light falls on everything | `shaders.lightRamp`, `shaders.rimLight`, `shaders.hillShade`, or three's chunks in `setup()` |
 | Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
-| Rooms indoors | `values.roomPlan` (wall colours, lamps), `materials.room`, `materials.roomSign`, `values.signOrder`, `values.karaokeStrip`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze` |
+| Rooms indoors | `values.roomPlan` (wall colours, lamps), `values.lampBeat`, `materials.room`, `materials.roomSign`, `values.signOrder`, `values.karaokeStrip`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze` |
 | Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `skiTrails`, `snowPiles`, `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
 | Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks`, `signHalo`; `shaders.villageLight`; `values.stormFogTint`, `values.flakeShare` |
 | Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
@@ -51,6 +51,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Animals (`npc/beast`) | `materials.animals` |
 | The maps' own drawing (land, roads, runs, icons) | `values.map` |
 | The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
+| Ground shadows on Low graphics | `onWorld: castWorld`, then `castFrame` and `CAST_GLSL` from [castMap.ts](castMap.ts) |
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |
 
 `onSky`, `onFrame` and `models.layHeadlights` run every frame: allocate nothing in them.

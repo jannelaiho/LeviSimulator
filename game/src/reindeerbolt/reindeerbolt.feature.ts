@@ -187,7 +187,7 @@ export class BoltGlue {
     this.stage = "held";
     this.claimed = h.id;
     saveClaimed(CLAIMED_KEY, h.id);
-    this.news.tell(data, h.end);
+    this.news.say(data, h.end);
     saveClaimed(CATCH_KEY, [h.id, this.room.name(), ...data].join("|"));
     doneEncounters.add(h.id);
   }
@@ -259,7 +259,7 @@ export class BoltGlue {
       this.tie("held");
       const [id, room, ...data] = loadClaimed(CATCH_KEY).split("|");
       const told = data.map(Number);
-      if (id === h.id && room === this.room.name() && validBolt("done", told)) this.news.tell(told, h.end);
+      if (id === h.id && room === this.room.name() && validBolt("done", told)) this.news.say(told, h.end);
     } else if (now < h.start || now >= h.end) this.tie(now < h.start ? "tied" : "held");
     else {
       this.stage = "loose";

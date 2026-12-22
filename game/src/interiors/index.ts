@@ -1612,6 +1612,7 @@ export class InteriorSystem {
         g.cup = (c.flags & NF.cup) !== 0;
         remoteHands.pose(r.id, p, g);
       }
+      if (c.flags & NF.seated) this.life.remoteGame?.(r.id, p);
       if (c.flags & (32 | 8192 | 16384 | 32768 | 2 | 4 | 64)) this.fight.remoteHook(c.flags, p, time, r.id);
       if (c.flags & 32) {
         const k = (rp.carrier ??= { pose: newPose(), phase: 0, x: c.x, z: c.z });

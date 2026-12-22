@@ -6,4 +6,6 @@ export interface BarGameCommand {
   n?: number;
   badly?: boolean;
   vs?: string;
+  /** another player, who has the same bet on the table */
+  friend?: boolean;
 }

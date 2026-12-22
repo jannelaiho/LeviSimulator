@@ -6,10 +6,11 @@ import { INK_PASS } from "./page";
 /** 0 by day to 1 at night, through dusk. */
 export const INK_NIGHT = { value: 0 };
 export const INK_CLOUD = { value: 0 };
+export const INK_INDOORS = { value: 0 };
 
 // The ground inks itself: every mark is fixed to the snow in metres, so it stays put when the camera moves.
-// It hands the ink pass finished ink: alpha 0.35 means "already inked", green is bare paper. Blue is the mark alone, which is
-// what is left of the ink where a pool of light lowers the alpha. It stays below 1, so that nothing white is taken for a mark.
+// It hands the ink pass finished ink: alpha 0.35 means "already inked", green is bare paper. Blue is 0.8 less
+// the mark alone, which is what is left where a pool of light lowers the alpha. Nothing white or pure yellow comes near it.
 const LIB = `
 uniform float uInkNight, uInkCloud;
 vec2 mgX, mgY;
@@ -30,10 +31,6 @@ float mgDry(float along, float across, float pl, float pa, float thick, float co
   if (cov >= 0.99) return 1.0;
   return smoothstep(-w, w, 0.5 + 0.44 * (cov - 0.5) - n);
 }
-float mgBrush(vec2 wp, vec2 d, float thick, float cov) {
-  vec2 q = vec2(-d.y, d.x);
-  return mgDry(dot(wp, d), dot(wp, q), mgPx(d), mgPx(q), thick, cov);
-}
 float mgLine(float c, float w, float px) {
   float h = max(w, 1.4 * px) * 0.5;
   return 1.0 - smoothstep(h - 0.5 * px, h + 0.5 * px, abs(c));
@@ -47,23 +44,23 @@ float mgComb(float a, float l, float s0, float px, float on) {
   float gate = smoothstep(-0.02, 0.02, 0.5 + 0.44 * (on * keep - 0.5) - mgN(vec2(l / 60.0, id * s * 0.377)));
   return mgLine(a - id * s, 0.02, px) * gate;
 }
-float mgDark, mgCov, mgPlain = 0.0;
 // light level: x is shade to sun, y is lamplight
 vec2 mgLight(float a) { return a < 0.35 ? vec2(1.0, 1.0 - a / 0.3) : vec2((a - 0.4) / 0.6, 0.0); }
-void mgShade(vec2 light, float day, float night) {
+// how dark the bare snow is: 0 paper, 0.5 the middle tone, 1 ink. Flat areas only, so the ground stays the quietest thing.
+float mgShade(vec2 light) {
   float w = clamp(0.7 * fwidth(light.x), 0.0005, 0.02);
-  // a cast shadow is solid until cloud takes the sun
-  float cast_ = (1.0 - smoothstep(0.06 - w, 0.06 + w, light.x)) * mix(1.0, 0.3, smoothstep(0.2, 0.8, uInkCloud));
-  float byDay = max(cast_, day * smoothstep(0.42, 0.12, light.x));
-  mgCov = mix(byDay, night * (1.0 - smoothstep(0.05, 0.5, light.y)), uInkNight);
-  mgDark = mix(smoothstep(0.35, 0.5, cast_), smoothstep(0.35, 0.5, mgCov), smoothstep(0.3, 0.7, uInkNight));
+  float away = 1.0 - smoothstep(0.24 - w, 0.24 + w, light.x);
+  float cast_ = 1.0 - smoothstep(0.06 - w, 0.06 + w, light.x);
+  float byDay = max(0.16 * away, 0.5 * cast_) * mix(1.0, 0.3, smoothstep(0.2, 0.8, uInkCloud));
+  float byNight = mix(0.5 + 0.08 * away, 0.0, smoothstep(0.12, 0.2, light.y));
+  return mix(byDay, byNight, uInkNight);
 }
-// marks are ink on paper, and paper on ink
-float mgMix(float shade, float mark) {
-  mark = mgPlain = smoothstep(0.3, 0.7, mark);
-  return mix(max(shade, mark), shade * (1.0 - mark), mgDark);
+// a mark is only a little darker than the snow it is on, and gone before marks crowd together
+vec4 mgOut(float shade, float mark, float strength, float far) {
+  float fade = mix(1.0, far, smoothstep(0.03, 0.09, min(length(mgX), length(mgY))));
+  mark = smoothstep(0.3, 0.7, mark) * strength * fade;
+  return vec4(1.0, 1.0 - min(1.0, shade + mark), 0.8 * (1.0 - mark), 0.35);
 }
-vec4 mgOut(float ink) { return vec4(1.0, 1.0 - ink, 0.8 * mgPlain, 0.35); }
 `;
 
 const DETAIL_NOISE = "float mgN(vec2 p) { return textureLod(uDetail, p, 1.0).r; }\nfloat mgS(vec2 p) { return textureLod(uDetail, p, 4.0).r; }\n";
@@ -97,8 +94,7 @@ float fr = clamp(texture2D(uForest, suv).r * uForestGain, 0.0, 1.0);
 float yard = texture2D(uYard, suv).r;
 float off = (1.0 - pcov) * (1.0 - rmask) * (1.0 - lake);
 vec3 surfN = vec3(0.0);
-vec2 mgDir = vec2(0.8, 0.6);
-float mgThick = 0.05, mgDay = 0.44, mgNight = 0.64, mgMark = 0.0, mgTone = 0.0;
+float mgMark = 0.0, mgTone = 0.0;
 // wind drifts: a stroke only on the lee side of each, so they read as crescents
 float open = off * (1.0 - smoothstep(0.25, 0.45, fr)) * (1.0 - smoothstep(0.08, 0.4, yard)) * (1.0 - smoothstep(0.0, 0.3, sm.a));
 float dFade = open * (1.0 - smoothstep(70.0, 170.0, dist));
@@ -141,14 +137,11 @@ if (pcov > 0.0) {
   float sd = (fract(a / 4.6) - 0.5) * 4.6;
   float seam = mgLine(sd, 0.1 * nz(vec2(l / 23.0, floor(a / 4.6) * 0.37)), pa) * step(0.4, nz(vec2(l / 71.0, floor(a / 4.6) * 0.73)));
   seam *= 1.0 - smoothstep(0.3, 0.6, pa);
-  float comb = mgComb(a, l, 0.3, pa, 0.3) * (1.0 - smoothstep(60.0, 130.0, dist));
+  float comb = mgComb(a, l, 0.9, pa, 0.3) * (1.0 - smoothstep(20.0, 50.0, dist));
   float mog = smoothstep(0.17, 0.3, slope) * smoothstep(0.55, 0.62, nz(wp / 97.0)) * pcov;
   vec2 q = vec2(l, a) / 3.3;
   surfN.xz += (dir * cos(q.x * 6.2832 + sin(q.y * 2.0)) + perp * cos(q.y * 6.2832 + q.x)) * 0.6 * mog;
   mgMark = mix(mgMark, max(seam, comb) * (1.0 - mog) * (1.0 - uPowder), step(0.5, pcov));
-  mgDir = pcov > 0.5 ? dir : mgDir;
-  mgDay = mix(mgDay, 0.26, pcov);
-  mgNight = mix(mgNight, 0.42, pcov);
 }
 float eg = plen + (n1 - 0.5) * 0.16 - 0.54;
 mgMark = max(mgMark, mgLine(eg, 0.06 * n1, mgPx1(eg)) * step(0.42, nz(wp / 71.0)) * (1.0 - smoothstep(150.0, 400.0, dist)) * (1.0 - rmask));
@@ -176,8 +169,8 @@ float mgLamp = dot(villageLight(wp, uGlowStrength), vec3(0.4)) + (glow2.r * glow
 
 const TERRAIN_INK_OUT = `
 vec2 mgL = mgLight(gl_FragColor.a);
-mgShade(vec2(mgL.x, max(mgL.y, mgLamp)), mgDay, mgNight);
-gl_FragColor = mgOut(mgMix(mgBrush(wp, mgDir, mgThick, max(mgCov, mgTone)), mgMark));
+float mgS0 = mgShade(vec2(mgL.x, max(mgL.y, mgLamp)));
+gl_FragColor = mgOut(max(mgS0, mgS0 * 0.6 + 0.3 * smoothstep(0.35, 0.45, mgTone)), mgMark, 0.26, 0.0);
 `;
 
 const ROAD_INK = `
@@ -189,8 +182,7 @@ vec2 perp = vec2(-vDir.y, vDir.x);
 float n3 = nz(wp / 2.3), nf = nz(wp / 0.6);
 float ax = u * hw, gro = 0.0;
 float pa = mgPx1(ax), pv = mgPx1(v);
-float mgMark = 0.0, mgNight = 0.0;
-vec2 mgDir = vDir;
+float mgMark = 0.0;
 if (kind <= 2) {
   vec4 sw = uStreetBox.w > 0.5 ? texture2D(uStreetWear, clamp((wp - uStreetBox.xy) * uStreetBox.z, 0.0, 1.0)) : vec4(0.0);
   float fresh = uStreetWx.y;
@@ -225,12 +217,10 @@ if (kind <= 2) {
     mgMark = max(mgMark, (1.0 - smoothstep(0.85, 1.05, q)) * near);
   }
   mgMark = max(mgMark, mgDry(v, ax, pv, pa, 0.05, 0.22 * (1.0 - near)));
-  mgNight = 0.12;
 } else if (kind == 4) {
   if (abs(ax) > 0.66 + (nf - 0.5) * 0.1) discard;
   float rib = smoothstep(0.24 - pv * 2.0, 0.24 + pv * 2.0, abs(fract(v / 0.24) - 0.5)) * (1.0 - smoothstep(0.03, 0.06, pv));
   mgMark = max(step(abs(ax), 0.22) * rib, mgLine(abs(ax) - 0.55, 0.06, pa) * step(0.35, nz(vec2(v / 31.0, 0.3))));
-  mgNight = 0.12;
 } else {
   float bl = mgLine(1.32 - abs(v), 0.09, pv) * step(0.1, u) * step(u, 0.9);
   float tm = mgLine(abs(v) - 0.8, 0.2, pv) * step(u, 0.8) * mgDry(ax, v, pa, pv, 0.05, 0.4);
@@ -248,8 +238,7 @@ const ROAD_INK_LIGHT = `
 
 const RIBBON_INK_OUT = `
 vec2 mgL = mgLight(gl_FragColor.a);
-mgShade(mgL, 0.35, mgNight);
-gl_FragColor = mgOut(mgMix(mgBrush(wp, mgDir, 0.05, mgCov), mgMark));
+gl_FragColor = mgOut(mgShade(mgL), mgMark, 0.32, 0.6);
 `;
 
 const XC_INK = `
@@ -258,11 +247,10 @@ vec2 wp = vXW.xz;
 mgInit(wp);
 if (abs(u) / hw + (nz(wp / 0.5) - 0.5) * 0.06 > 0.93 || vL.z < 0.3) discard;
 float pa = mgPx1(u);
-float mgNight = 0.3, mgMark = 0.0;
+float mgMark = 0.0;
 for (int k = 0; k < 2; k++) mgMark = max(mgMark, mgLine(u - uc - (float(k) * 2.0 - 1.0) * 0.115, 0.075, pa));
 mgMark *= step(0.3, nz(vec2(v / 53.0, 0.7)));
 if (hw > 2.0) mgMark = max(mgMark, (1.0 - step(uc - 0.7, u)) * mgComb(u, v, 0.3, pa, 0.3) * (1.0 - smoothstep(0.1, 0.3, pa)));
-vec2 mgDir = vec2(0.8, 0.6);
 diffuseColor = vec4(0.8, 0.84, 0.92, 1.0);
 `;
 
@@ -271,13 +259,7 @@ const SNOW_INK_OUT = `
   vec3 mgC = sqrt(clamp(gl_FragColor.rgb, 0.0, 1.0));
   if (min(mgC.r, min(mgC.g, mgC.b)) > 0.55 && max(mgC.r, max(mgC.g, mgC.b)) - min(mgC.r, min(mgC.g, mgC.b)) < 0.22) {
     mgInit(vMgW.xz);
-    mgShade(mgLight(gl_FragColor.a), 0.85, 0.62);
-    // laid along the bank, one stroke above the other
-    vec3 mgT = cross(normalize(vMgN), vec3(0.0, 1.0, 0.0));
-    float mgA = floor(atan(mgT.z, mgT.x) / 0.3927 + 0.5) * 0.3927;
-    vec2 mgD = vec2(cos(mgA), sin(mgA));
-    float mgQ = vMgW.y * 1.5 + dot(vMgW.xz, vec2(-mgD.y, mgD.x)) * 0.5;
-    gl_FragColor = mgOut(mgDry(dot(vMgW.xz, mgD), mgQ, mgPx(mgD), mgPx1(mgQ), 0.04, mgCov));
+    gl_FragColor = mgOut(mgShade(mgLight(gl_FragColor.a)), 0.0, 0.0, 0.0);
   }
 }
 `;
@@ -317,13 +299,12 @@ const instead = (sh: Shader, chunk: string, code: string): void => void (sh.frag
 function snowPiles(m: THREE.Material): void {
   wrap(m, "snow", null, (sh) => {
     sh.vertexShader = swap(
-      swap(sh.vertexShader, "#include <common>", "#include <common>\nvarying vec3 vMgW, vMgN;"),
+      swap(sh.vertexShader, "#include <common>", "#include <common>\nvarying vec3 vMgW;"),
       "#include <project_vertex>",
       `#include <project_vertex>
-vMgW = (modelMatrix * vec4(transformed, 1.0)).xyz;
-vMgN = mat3(modelMatrix) * objectNormal;`,
+vMgW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
     );
-    sh.fragmentShader = swap(sh.fragmentShader, "#include <common>", "#include <common>\nvarying vec3 vMgW, vMgN;");
+    sh.fragmentShader = swap(sh.fragmentShader, "#include <common>", "#include <common>\nvarying vec3 vMgW;");
     addInk(sh, HASH_NOISE, SNOW_INK_OUT);
   });
 }
@@ -358,7 +339,7 @@ void main() {
   // an old track wears away in gaps
   m *= step(0.12 + 0.3 * fract(sin(floor(y * 2.3) * 12.9898 + vI.x) * 43758.5453) * step(vF.z, 0.4), vF.z);
   if (m < 0.02) discard;
-  gl_FragColor = vec4(0.0, m, 0.8 * m, 1.0);
+  gl_FragColor = vec4(0.0, 0.42 * m, 0.42 * m, 1.0);
 }
 `;
 
@@ -368,7 +349,7 @@ varying float vA;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   if (length(c) > 0.5 * sqrt(clamp(vA * 2.2, 0.0, 1.0))) discard;
-  gl_FragColor = vec4(1.0, 1.0 - step(0.12, c.y + c.x * 0.4), 0.0, 0.35);
+  gl_FragColor = vec4(1.0, vec2(0.0, 0.2) + vec2(1.0, 0.6) * step(c.y + c.x * 0.4, 0.12), 0.35);
 }
 `;
 
@@ -376,7 +357,7 @@ void main() {
 const MARKER_INK = `
 float mgRings = vColor.b > 0.3 && vColor.b > vColor.g ? 1.0 : vColor.r > 0.3 ? (vColor.g > 0.1 ? 4.0 : 2.0) : vColor.g > 0.1 ? 0.0 : 3.0;
 float mgRing = floor((1.5 - vMarkerHeight) / 0.13);
-gl_FragColor = vec4(1.0, step(0.0, mgRing) * step(mgRing, 2.0 * mgRings - 1.0) * (1.0 - mod(mgRing, 2.0)), 0.0, 0.35);
+gl_FragColor = vec4(1.0, vec2(0.0, 0.2) + vec2(1.0, 0.6) * step(0.0, mgRing) * step(mgRing, 2.0 * mgRings - 1.0) * (1.0 - mod(mgRing, 2.0)), 0.35);
 `;
 
 export const groundShaders = { snow: () => TERRAIN_INK, snowGlow: () => TERRAIN_INK_LIGHT };
@@ -405,11 +386,11 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
     );
   },
   snowPiles,
-  // Ink on paper and paper on ink: the blend flips what is under the mark, so a track shows in sun, in shadow and at night.
+  // The blend darkens what is under the mark, so a track shows in sun, in shadow and at night.
   tracks: (m) =>
     void Object.assign(m, {
       fragmentShader: TRACK_INK,
-      blendSrc: THREE.OneMinusDstColorFactor,
+      blendSrc: THREE.ZeroFactor,
       blendDst: THREE.OneMinusSrcColorFactor,
     }),
   skiSpray: (m) =>
@@ -430,11 +411,17 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
       addInk(sh, HASH_NOISE, MARKER_INK);
     }),
   footShadows(m) {
-    m.uniforms.uInkPass = INK_PASS;
-    m.fragmentShader = `uniform float uInkPass;\n${swap(
+    Object.assign(m.uniforms, { uInkPass: INK_PASS, uInkIndoors: INK_INDOORS });
+    // darkens like a track; only the ground outdoors keeps its marks in green and blue
+    m.fragmentShader = `uniform float uInkPass, uInkIndoors;\n${swap(
       m.fragmentShader,
       "gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * vA * uStrength);",
-      "a *= a * vA * uStrength;\n  gl_FragColor = vec4(0.0, 0.0, 0.0, uInkPass > 0.5 ? step(0.3, a) : a);",
+      `a *= a * vA * uStrength;
+  gl_FragColor = uInkPass > 0.5 ? vec4(mix(vec3(0.0, 0.45, 0.45), vec3(0.84), uInkIndoors) * step(0.3, a), 0.0) : vec4(0.0, 0.0, 0.0, a);`,
     )}`;
+    Object.assign(m, { blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    m.onBeforeRender = () => {
+      m.blending = INK_PASS.value === 1 ? THREE.CustomBlending : THREE.NormalBlending;
+    };
   },
 };

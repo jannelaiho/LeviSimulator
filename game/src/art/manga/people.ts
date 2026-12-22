@@ -1,11 +1,16 @@
 import type * as THREE from "three";
 
+// How big a person is on the page, measured at one point, so that all of them simplifies at once: 4.5 is about 11 m away.
+const AWAY = "flat varying float vAway;\n";
+const FAR = "vAway > 4.5";
+const away = (at: string): string => `vAway = -(viewMatrix * ${at}).z / projectionMatrix[1][1];\n`;
+
 /**
  * People in ink. The painted colours become three printable tones, skin stays on the paper, and faces are drawn again
  * with pen lines that keep their width as somebody walks away. Runs after shadeCharacter() and uses its varyings.
  * `mangaFloor` is the least light the key in patch.ts may leave here.
  */
-export const BODY_TONE = `
+const BODY_TONE = `
 #define MANGA_KEY
 float mangaFloor = 0.0;
 {
@@ -38,7 +43,7 @@ float mangaFloor = 0.0;
       float jaw = smoothstep(0.08, 0.066, h.y + hx * 0.1) * smoothstep(0.004, 0.02, h.y);
       lines += jaw * step(0.35, vFace.w) * step(0.012, abs(h.y - my) + max(0.0, hx - wide))
         * line(fract(h.y * 95.0 + hx * 20.0) - 0.5, 0.11) * step(0.5, fract(h.x * 70.0 + floor(h.y * 95.0 + hx * 20.0) * 0.37));
-      ink = step(0.5, gPx < 0.0035 ? max(ink, lines) : ink);
+      ink = step(0.5, vAway < 1.6 ? max(ink, lines) : ink);
       if (ink > 0.5) mangaFloor = 1.0;
     }
     diffuseColor.rgb = skin * (1.0 - clamp(ink, 0.0, 1.0));
@@ -88,19 +93,46 @@ float mangaFloor = 0.0;
     if (ao < 0.4) tone = 0.0;
     diffuseColor.rgb = vec3(tone * tone);
   }
+  if (${FAR}) {
+    // a few dozen pixels tall: flat black and paper shapes, no pen work
+    bool pale = vMat == 4 || vMat == 11 || vMat == 16 || bareSkin || (vMat != 1 && vMat != 9 && sqrt(own) > 0.42);
+    diffuseColor.rgb = pale ? PAPER : vec3(0.0);
+    mangaFloor = 1.0;
+  }
 }
 `;
 
 /** Things in hands and the simple figures of a far crowd: flat tones, lit like the people who hold them. */
-export const CROWD_TONE = `
+const CROWD_TONE = `
 #define MANGA_KEY
 float mangaFloor = 0.4;
 {
   float tone = sqrt(max(dot(vColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0));
-  tone = tone < 0.24 ? 0.0 : tone < 0.42 ? 0.36 : tone < 0.72 ? 0.5 : 0.85;
+  bool distant = ${FAR};
+  if (distant) mangaFloor = 1.0;
+  tone = distant ? (tone < 0.42 ? 0.0 : 0.85) : tone < 0.24 ? 0.0 : tone < 0.42 ? 0.36 : tone < 0.72 ? 0.5 : 0.85;
   diffuseColor.rgb = vec3(tone * tone);
 }
 `;
+
+type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
+const BODY_LINE = "shadeCharacter(diffuseColor.rgb, bodyRoughness);";
+const CROWD_LINE = "float roughnessFactor = vNpcRough;";
+
+function insert(code: string, line: string, after: string): string {
+  if (!code.includes(line)) throw new Error(`manga people: the shader has no "${line}"`);
+  return code.replace(line, () => line + after);
+}
+
+export function inkBody(sh: Shader): void {
+  sh.vertexShader = AWAY + insert(sh.vertexShader, "vBody = vec4(position, ao);", away("modelMatrix * boneAt(0.0) * vec4(0.0, HIP_Y, 0.0, 1.0)"));
+  sh.fragmentShader = AWAY + insert(sh.fragmentShader, BODY_LINE, BODY_TONE);
+}
+
+export function inkCrowd(sh: Shader): void {
+  sh.vertexShader = AWAY + insert(sh.vertexShader, "vNpcP = position;", away("modelMatrix * instanceMatrix[3]"));
+  sh.fragmentShader = AWAY + insert(sh.fragmentShader, CROWD_LINE, CROWD_TONE);
+}
 
 /** Places in the peopleParts list, which is indexed by PART in npc/rig.ts; a style must not import the rig. */
 export const INKED = { ski: 13, pole: 14, board: 15, farFigure: 27 } as const;

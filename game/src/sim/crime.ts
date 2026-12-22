@@ -238,7 +238,7 @@ function busk(s: SimState, cmd: Extract<CrimeCommand, { a: "busk" }>): void {
     c.busk = null;
     toast(
       s,
-      got > 0 ? `Set over. You made €${got.toFixed(2)} in coins and one button.` : "Set over. Tough crowd. It's −22 °C, to be fair.",
+      got > 0 ? `Set over. You made €${got.toFixed(2)} in coins and one button.` : "Set over. Tough crowd.",
       got > 0 ? "good" : "info",
     );
   }

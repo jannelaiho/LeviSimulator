@@ -72,7 +72,7 @@ export function applyCoatCommand(s: SimState, cmd: CoatCommand, w: SimWorld): vo
     overnight
       ? `Ticket #${c.ticket}: "Ah, the one that spent the night." Your jacket was held after closing. It looks rested. You don't.`
       : pick(s, [
-          `Ticket #${c.ticket}. The attendant finds it in four seconds. Jacket on, hat on: −24 °C, bring it.`,
+          `Ticket #${c.ticket}. The attendant finds it in four seconds. Jacket on, hat on: ${fmtTemp(wx.hereC)}, bring it.`,
           `#${c.ticket}: your jacket, warm from the radiator. Best feeling in Lapland.`,
         ]),
     "good",

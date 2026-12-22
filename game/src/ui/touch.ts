@@ -199,8 +199,6 @@ html.phone .net-chat{bottom:auto;top:calc(100% - 330px);left:160px}
 html.phone .hud-prompt{bottom:190px}
 html.phone .hud-bl,html.phone .drv-panel{left:250px}
 html.phone .minimap-zoom{display:none}
-html.phone .rwheel.show{transform:scale(.78)}
-html.phone .rwheel{transform:scale(.7)}
 html.phone .card{zoom:.8;max-height:118vh;overflow:auto;min-width:0}
 html.phone .map.card{zoom:1}
 html.phone .title-menu{padding:8px 0 8px calc(16px + env(safe-area-inset-left));width:min(440px,58vw)}

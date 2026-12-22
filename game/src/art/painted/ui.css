@@ -30,6 +30,10 @@
   --rule: rgba(243, 240, 228, 0.24);
   --frost: var(--shadow-light);
   --sign: var(--birch);
+  --wheel: var(--shadow);
+  --wheel-hub: var(--shadow-dark);
+  --wheel-soft: var(--muted);
+  --wheel-off: #b3bfc3;
   --info: #a9d2e2;
   --good: #abd8a0;
   --bad: #ffab97;
@@ -293,17 +297,8 @@
     box-shadow: none;
   }
 
-  .rwheel .ring {
-    background-color: var(--shadow) !important;
-  }
-  .rwheel .hub {
-    background: var(--shadow-dark);
-  }
   .rwheel :is(.slot, .mid) {
     text-shadow: none;
-  }
-  .rwheel .slot.off {
-    opacity: 0.55;
   }
 
   .tc {

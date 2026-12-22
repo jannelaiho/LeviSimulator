@@ -59,6 +59,7 @@ export class Mutes {
       const first = this.renamed.get(id);
       if (first !== undefined) this.named.delete(first);
       this.renamed.delete(id);
+      for (const [who, name] of this.renamed) if (name === n) this.renamed.delete(who);
     }
     for (const old of this.named) {
       if (this.named.size <= KEEP_MAX) break;

@@ -142,6 +142,11 @@ ok(net.isMuted(5), "also when they took a new name while the connection was down
 net.setMuted(5, false);
 ok(!net.isMuted(5) && !new Mutes().hasName("Rude"), "undoing it forgets the first name too");
 
+net.setMuted(5, true);
+get("n", 5, "Rude3");
+net.setMutedName("rude2", false);
+ok(!net.isMuted(5), "undoing it by the name on the list works after they took another");
+
 net.setMutedName("Watcher", true);
 {
   const before = lines().length;

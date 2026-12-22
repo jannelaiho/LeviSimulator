@@ -431,5 +431,14 @@ for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M
   ok(isGround(lit) && inkOf(lit) > 0.05, "a fresh track still shows in a headlight beam");
 }
 
+{
+  const hooksOf = async (id) => (await ART_STYLES.find((s) => s.id === id).load()).default.materials;
+  for (const id of ["anime", "manga"]) {
+    const { things, standing } = await hooksOf(id);
+    ok(things && standing === things, `${id} draws huts, posts and the helicopter pad like vehicles`);
+  }
+  ok(!(await hooksOf("painted")).standing, "painted gives no line to what stands still");
+}
+
 if (bad) process.exit(1);
 console.log("art styles: ok");

@@ -1,5 +1,5 @@
 import { ANIME_ENABLED } from "../../flags";
-import { animePeople } from "../../render/anime/people";
+import { animeBodyVertex, animePeople } from "../../render/anime/people";
 import type { Joints } from "./mesh";
 
 const TEXEL = 25 * 3;
@@ -115,7 +115,7 @@ vec4 build = cell(${TEXEL + 11});
 vec4 skull = cell(${TEXEL + 12});
 vWorn = cell(${TEXEL + 13});
 vFace = cell(${TEXEL + 14});
-int bits = int(wear.x + 0.5), hat = int(wear.y + 0.5), outfit = int(wear.z + 0.5), extras = int(wear.w + 0.5);
+int bits = int(wear.x), hat = int(wear.y + 0.5), outfit = int(wear.z + 0.5), extras = int(wear.w + 0.5);
 vBits = ivec3(bits, hat, outfit);
 vec3 tint = cell(${TEXEL} + colorSlot(mat)).rgb;
 vC2 = cell(${TEXEL + 7}).rgb;
@@ -508,10 +508,12 @@ interface Shader {
 }
 type Uniforms = Record<string, { value: unknown }>;
 
+const drawn = ANIME_ENABLED ? animeBodyVertex : (glsl: string): string => glsl;
+
 export function surfacePatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
   Object.assign(sh.uniforms, uniforms);
   sh.vertexShader = sh.vertexShader
-    .replace("#include <common>", `#include <common>\n${vertexHead(j)}`)
+    .replace("#include <common>", `#include <common>\n${drawn(vertexHead(j))}`)
     .replace("#include <beginnormal_vertex>", `${SKIN}vec3 objectNormal = mat3(skin) * normal;`)
     .replace("#include <begin_vertex>", POSITION);
   sh.fragmentShader = sh.fragmentShader
@@ -523,5 +525,5 @@ export function surfacePatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
 
 export function depthPatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
   Object.assign(sh.uniforms, uniforms);
-  sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${vertexHead(j)}`).replace("#include <begin_vertex>", SKIN + POSITION);
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${drawn(vertexHead(j))}`).replace("#include <begin_vertex>", SKIN + POSITION);
 }

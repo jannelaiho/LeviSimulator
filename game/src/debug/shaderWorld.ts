@@ -22,6 +22,7 @@ import { Graphics } from "../render";
 import { quality } from "../render/quality";
 import { makeUfo } from "../ufo/model";
 import { loadWorld } from "../world";
+import { panoramaShader } from "../world/tuikkuView";
 import { showBeasts } from "./beastShow";
 
 type World = Awaited<ReturnType<typeof loadWorld>>;
@@ -72,6 +73,19 @@ function clubRoom(): THREE.Scene {
   const room = new THREE.Scene();
   room.add(buildInterior(makeLayout({ id: "shader-check", kind: "club", name: "Bunker", area: 0 })).root);
   new AvantoWater(room, 0, 0, 1, 1, new THREE.Vector3(1, 1, 1));
+  // Only some venues have these two: a lit floor and the fell restaurant's painted view.
+  const floor = new THREE.InstancedMesh(new THREE.BufferGeometry(), artMaterial("danceFloor", new THREE.MeshBasicMaterial()), 1);
+  floor.setColorAt(0, new THREE.Color());
+  const view = new THREE.MeshBasicMaterial({ map: new THREE.Texture(), side: THREE.BackSide, fog: false, toneMapped: false });
+  view.onBeforeCompile = panoramaShader({
+    uNightMap: { value: null },
+    uAurora: { value: 0 },
+    uN: { value: 1 },
+    uSun: { value: 0 },
+    uCloud: { value: 0 },
+    uWhite: { value: 0 },
+  });
+  room.add(floor, new THREE.Mesh(new THREE.BufferGeometry(), artMaterial("panorama", view)));
   return room;
 }
 

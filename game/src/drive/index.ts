@@ -10,7 +10,7 @@ import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_
 import { NO_OFFERS, type Net, type RideOffer } from "../net";
 import { carSeat, remoteCarModel, type CarPose } from "../net/remotes";
 import { PROP_KIND } from "./propKinds";
-import { sameRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
+import { followRide, SEAT_WAIT_S, SeatPatience } from "../net/resume";
 import { RemoteCars } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
@@ -960,12 +960,7 @@ export class DriveSystem {
     }
     const c = this.net?.rideCar(r.driver) ?? null;
     const shaky = this.patience.tick(!!this.net?.client.isOnline, paused ? 0 : dt);
-    if (c && sameRide(r, c, this.net?.remotes.map.get(r.driver)?.nick)) {
-      r.x = c.x;
-      r.y = c.y;
-      r.z = c.z;
-      r.yaw = c.yaw;
-      r.speed = c.speed;
+    if (c && followRide(r, c, this.net?.remotes.map.get(r.driver)?.nick)) {
       this.rideLostT = 0;
     } else if (!paused) {
       if (!c) r.speed = 0;

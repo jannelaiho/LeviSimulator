@@ -92,6 +92,7 @@ export class Saves extends DurableObject<Env> {
     const row = this.head(id);
     if (!row) {
       if (!this.take(this.ipNew, ip, CLOUD_IP_NEW_PER_HOUR, HOUR / CLOUD_IP_NEW_PER_HOUR, now)) return err(429, "Lots of new characters from your network.");
+      this.prune(now);
       if (this.ctx.storage.sql.databaseSize > CLOUD_MAX_DB_BYTES) return err(507, "Backups are full right now.");
       if (!localTest(this.env) && !this.quota.spend("saves", tag, NEW_PER_DAY, now)) return err(429, "Lots of new characters from your network today.");
     }

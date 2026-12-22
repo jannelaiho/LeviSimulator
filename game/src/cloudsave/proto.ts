@@ -12,7 +12,8 @@ export const CLOUD_IP_READ_BURST = 60;
 export const CLOUD_IP_READ_REFILL_MS = 2_000;
 export const CLOUD_IP_NEW_PER_HOUR = 10;
 export const CLOUD_KEEP_MS = 400 * 24 * 3_600_000;
-export const CLOUD_MAX_DB_BYTES = 1_000_000_000;
+/** new backups stop here: the free plan ends an object at 1 GB, and those already kept must still be able to grow and be written */
+export const CLOUD_MAX_DB_BYTES = 800_000_000;
 
 export function newCloudKey(random: Uint8Array): string {
   let s = "";

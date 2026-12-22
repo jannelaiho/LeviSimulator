@@ -225,7 +225,7 @@ function feedAt() {
 
 function scoresAt() {
   const at = surroundings();
-  const scores = new W.Scores(at.ctx, at.env);
+  let scores = new W.Scores(at.ctx, at.env);
   const call = async (method, path, { k = 1, ip = "192.0.2.1", body, q = "" } = {}) => {
     const res = await scores.fetch(
       new Request(`https://x/api/scores${path}?c=c1${q}`, {
@@ -236,7 +236,43 @@ function scoresAt() {
     );
     return { status: res.status, ...(await res.json()) };
   };
-  return { ...at, call };
+  return { ...at, call, sleep: () => (scores = new W.Scores(at.ctx, at.env)) };
+}
+
+{
+  const s = scoresAt();
+  const run = s.sql.exec;
+  let scans = 0;
+  s.sql.exec = (q, ...a) => {
+    if (/^DELETE FROM scores WHERE period/.test(q)) scans++;
+    return run(q, ...a);
+  };
+  const put = (v) => s.call("POST", "/", { body: { nick: "Aino", c: "c1", s: [["ski.speed", v, ""]] } });
+  const periods = () =>
+    s.db
+      .prepare("SELECT period FROM scores ORDER BY period")
+      .all()
+      .map((r) => r.period);
+  await put(90);
+  const first = scans;
+  const old = periods();
+  for (let i = 1; i <= 5; i++) {
+    time.pass(3 * HOUR);
+    s.sleep();
+    ok((await put(90 + i)).res[0].ok, `a record after sleep ${i} is taken`);
+  }
+  ok(first === 2 && scans === first, "waking up does not look through all the records again");
+  time.pass(20 * 24 * HOUR);
+  s.sleep();
+  await put(99);
+  ok(
+    scans === 2 * first &&
+      old.length === 3 &&
+      periods()
+        .filter((p) => old.includes(p))
+        .join() === "a",
+    "days and weeks that are over are still thrown away",
+  );
 }
 
 {
@@ -396,6 +432,10 @@ const ride = (metres, seconds, from = 0) => {
     (await put(97, { ip: "192.0.2.4" })).status === 507 && (await put(1, { base: 2, ip: "192.0.2.4" })).rev === 3,
     "when the store is full only new backups are refused",
   );
+  const kept = () => at.db.prepare("SELECT COUNT(*) AS n FROM saves").get().n;
+  const before = kept();
+  time.pass(401 * 24 * HOUR);
+  ok((await put(96, { ip: "192.0.2.5" })).status === 507 && before > 1 && kept() === 0, "a refused new backup still clears out those unused for over a year");
 }
 
 {

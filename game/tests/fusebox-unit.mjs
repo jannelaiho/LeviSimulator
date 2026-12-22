@@ -180,6 +180,16 @@ reset();
   other.share.tick(CUT, 130);
   run(3000);
   ok(mover.share.knows(CUT.id) && !other.share.knows(CUT.id), "a fix from one room does not end the cut in another");
+  const listener = player("Listener", "", "main");
+  listener.share.tick(CUT, 100.5);
+  listener.share.receive("done", M.encodeFixed(CUT.id), "Fixer", false);
+  listener.where = "main-2";
+  listener.share.welcome("main-2");
+  listener.share.tick(CUT, 131);
+  other.share.welcome("main-2");
+  other.share.tick(CUT, 132);
+  run(3000);
+  ok(listener.share.knows(CUT.id) && !other.share.knows(CUT.id), "nor does one that was only heard of there");
 }
 reset();
 ok(M.decodeFixed("join", M.encodeFixed(CUT.id)) === null, "the previous client does not take a question for a fix");

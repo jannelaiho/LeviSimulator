@@ -159,5 +159,18 @@ function make(over = {}) {
   ok(share.viewers === 1, "the sharer counts only the links that take the picture");
 }
 
+{
+  const { st, share } = make();
+  const l = link(2, "sendonly");
+  let stopped = 0;
+  l.vtx.stop = () => stopped++;
+  st.links = [l];
+  const theirs = { currentDirection: "recvonly", receiver: { track: {} }, mid: "1", stop: () => stopped++ };
+  share.onTrack(l, theirs);
+  ok(stopped === 1 && l.vtx === theirs, "after two shares at once, the video that was never agreed on is stopped");
+  share.onTrack(l, { ...theirs, mid: "2" });
+  ok(stopped === 1, "a video that was agreed on is left running");
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

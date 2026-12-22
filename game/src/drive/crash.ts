@@ -733,7 +733,12 @@ export class CrashFx {
       const d = driveOf(s);
       if (d.msgCd <= 0 && imp > 3) {
         d.msgCd = 6;
-        toast(s, `You crashed into ${rp.nick}'s car. Exchanging insurance details is optional in this town.`, "bad");
+        const mine = Math.hypot(ax, az) >= Math.abs(car.speed);
+        toast(
+          s,
+          `${mine ? `You crashed into ${rp.nick}'s car` : `${rp.nick} crashed into you`}. Exchanging insurance details is optional in this town.`,
+          "bad",
+        );
       }
       registerImpact(s, v, Math.max(dv, imp * 0.5), bnx, bnz, ct.cx, ct.cz);
       this.stats.remoteHits++;

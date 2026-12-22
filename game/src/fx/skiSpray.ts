@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { SimState } from "../sim";
 import { onBoard } from "../sim/board";
 import { lowGradeUniforms } from "../render/lowGrade";
@@ -72,6 +73,7 @@ export class SkiSpray {
       depthWrite: false,
       fog: true,
     });
+    artMaterial("skiSpray", this.mat);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 13;

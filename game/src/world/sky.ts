@@ -269,7 +269,7 @@ export class Sky {
     sg.setAttribute("position", new THREE.BufferAttribute(sp, 3));
     sg.setAttribute("seed", new THREE.BufferAttribute(ss, 1));
     this.starMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 } },
+      uniforms: { ...lowGradeUniforms(), uTime: { value: 0 }, uAlpha: { value: 1 } },
       vertexShader: `
         attribute float seed;
         uniform float uTime;
@@ -289,6 +289,8 @@ export class Sky {
           vec2 c = gl_PointCoord - 0.5;
           float a = smoothstep(0.5, 0.1, length(c));
           gl_FragColor = vec4(vec3(0.85, 0.9, 1.0) * vB * a * uAlpha, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
       transparent: true,
       blending: THREE.AdditiveBlending,

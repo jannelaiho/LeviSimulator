@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { wx } from "../weather/state";
+import { lowGradeUniforms } from "../render/lowGrade";
 import { LOW_END } from "../ui/device";
 
 const WISPS = LOW_END ? 14 : 36;
@@ -52,7 +53,9 @@ const WATER_F = `
     float edge = smoothstep(0.85, 1.0, length(p));
     col = mix(col, vec3(0.5, 0.65, 0.75), edge * 0.5);
     gl_FragColor = vec4(col, 1.0);
-    #include <fog_fragment>
+    #include <fog_linear_fragment>
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`;
 
 export class AvantoWater {
@@ -75,7 +78,7 @@ export class AvantoWater {
     const g = new THREE.CircleGeometry(1, 28);
     g.rotateX(-Math.PI / 2);
     const m = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uSplash: { value: -1 }, uLamp: { value: lamp } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, lowGradeUniforms(), { uTime: { value: 0 }, uSplash: { value: -1 }, uLamp: { value: lamp } }]),
       vertexShader: WATER_V,
       fragmentShader: WATER_F,
       fog: true,

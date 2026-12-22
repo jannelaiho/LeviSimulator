@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { rng } from "./util";
 import { weather } from "../render/weather";
+import { lowGradeUniforms } from "../render/lowGrade";
 import { quality } from "../render/quality";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
 
@@ -28,6 +29,7 @@ export class Snowfall {
     g.setAttribute("seed", new THREE.BufferAttribute(seed, 1));
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
+        ...lowGradeUniforms(),
         uTime: { value: 0 },
         uCam: { value: new THREE.Vector3() },
         uWind: { value: new THREE.Vector3() },
@@ -89,6 +91,8 @@ export class Snowfall {
           float along = dot(offset, vFlakeAxis);
           float a = 1.0 - smoothstep(0.15, 0.5, length(vec2(across, along)));
           gl_FragColor = vec4(vec3(0.92, 0.95, 1.0) * uBright, a * vA * 0.85);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
       transparent: true,
       depthWrite: false,
@@ -120,6 +124,7 @@ export class Snowfall {
     g.setAttribute("seed", new THREE.BufferAttribute(seed, 1));
     const mat = new THREE.ShaderMaterial({
       uniforms: {
+        ...lowGradeUniforms(),
         uTime: { value: 0 },
         uCam: { value: new THREE.Vector3() },
         uWind: { value: new THREE.Vector3() },
@@ -154,6 +159,8 @@ export class Snowfall {
           // a soft painted disc with a slightly brighter rim (like a bokeh blob in key art)
           float a = smoothstep(0.5, 0.3, r) * (0.75 + 0.25 * smoothstep(0.15, 0.4, r));
           gl_FragColor = vec4(vec3(0.9, 0.94, 1.0) * uBright, a * vA * 0.55);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
       transparent: true,
       depthWrite: false,

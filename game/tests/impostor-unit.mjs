@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/impostor/rules.ts";`,
+    contents: `export * from "./src/impostor/rules.ts"; export * from "./src/impostor/model.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -49,4 +49,16 @@ ok(
 ok(M.caughtPay() === M.CATCH_FEE + M.LOOT_FEE && M.caughtPay() > 0, "catching him pays the fee and the wallets");
 ok(M.lineFor(true, 0) !== M.lineFor(false, 0), "the fake sounds different");
 ok(M.MAX_WRONG >= 2, "a player gets more than one wrong guess");
+
+const has = (g, hex) => {
+  const c = g.getAttribute("color");
+  const want = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  for (let i = 0; i < c.count; i++) if (want.every((v, k) => Math.abs(c.array[i * 3 + k] - v) < 1e-3)) return true;
+  return false;
+};
+const real = M.santaGeometry(false, 1);
+const fake = M.santaGeometry(true, 1);
+ok(real.groups.length === 0 && fake.groups.length === 0, "a Santa is one draw call");
+ok(has(real, "#16130f") && !has(real, "#e9edf0"), "a real Santa wears black boots");
+ok(has(fake, "#e9edf0") && has(fake, "#2f6fc0") && !has(fake, "#16130f"), "the fake wears white trainers with a stripe");
 process.exit(bad ? 1 : 0);

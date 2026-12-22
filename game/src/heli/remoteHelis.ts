@@ -4,6 +4,7 @@ import { SPOOL_DOWN_S } from "./pilot";
 import { RotorVoice, rotorEngine } from "./rotorSound";
 import type { Pose } from "./flight";
 import { parkedFromWire } from "./proto";
+import type { Tilted } from "./seats";
 import type { HeliWire } from "./wire";
 import { CROWD_S, nearPad, onPad, type Spot3 } from "./padShare";
 
@@ -23,11 +24,7 @@ const AIR_GONE_M = 2;
 /** how quickly the drawn tilt follows the wire, per second */
 const TILT_K = 6;
 
-export interface HeliPose {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  readonly yaw: number;
+export interface HeliPose extends Tilted {
   readonly landed: boolean;
 }
 
@@ -222,7 +219,7 @@ export class RemoteHelis {
           g.position.y -= s.air;
           s.y -= s.air;
           g.rotation.set(0, g.rotation.y, 0, "YXZ");
-          s.air = 0;
+          s.air = s.pitch = s.roll = 0;
         }
         s.landed = true;
       }

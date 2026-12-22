@@ -5,6 +5,7 @@ import "./flight";
 import "./husky";
 import "./impostor";
 import "./injured";
+import "./lastparcels";
 import "./lost";
 import "./luggage";
 import "./moose";

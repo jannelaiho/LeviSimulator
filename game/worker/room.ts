@@ -6,6 +6,7 @@ import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto";
 import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
+import { ROADMOOSE_QID, validRoadMoose } from "../src/roadmoose/proto";
 import { HANDS_QID, validHands } from "../src/hands/proto";
 import { TREE_QID, validTree } from "../src/fallentree/proto";
 import { HUSKY_QID, validHusky } from "../src/huskyrun/proto";
@@ -595,6 +596,7 @@ export class Room extends DurableObject<Env> {
     if (q.qid === RACE_QID && !validRace(q.op, q.data, c.a.id, c.a.s ?? null)) return;
     if (q.qid === BARGAME_QID && !validBarGame(q.op, q.data, c.a.s ?? null)) return;
     if (q.qid === ARM_QID && !validArmDuel(q.op, q.data, c.a.id, c.a.s ?? null)) return;
+    if (q.qid === ROADMOOSE_QID && !validRoadMoose(q.op, q.data)) return;
     if (q.qid === AVANTO_QID && !validAvanto(q.op, q.data, c.a.id, c.a.s ?? null)) return;
     if ((q.qid === MOLKKY_QID || q.qid === ICEFISH_QID) && !validMinigame(q.qid, q.op, q.data, c.a.id, c.a.s ?? null)) return;
     if (q.qid === TOURS_QID && !validTours(q.op, q.data, c.a.s ?? null)) return;

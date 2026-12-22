@@ -459,7 +459,8 @@ async function setScene(page, { date, time, weather }) {
     if (SEED === null) await page.waitForTimeout(ROADS_SETTLE_MS);
     else await frames(page, Math.ceil(ROADS_SETTLE_MS / SEED_STEP_MS));
     scene.roadsAt = date;
-    if (time) await setClock(page, time);
+    // the shared clock only goes forward: turning it back five minutes would take a day and end a storm
+    if (time && !(await page.evaluate(() => window.__levi.state.clockShared))) await setClock(page, time);
   }
 }
 

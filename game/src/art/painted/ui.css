@@ -508,6 +508,12 @@
     background-color: var(--birch);
     color: var(--ink);
   }
+  .wc-list button[aria-current="true"]:focus-visible {
+    outline-color: var(--ink);
+  }
+  .wc-list button :is(small, em, .wc-eyes) {
+    color: var(--snow);
+  }
   .wc-list button[aria-current="true"] :is(small, em, .wc-eyes) {
     color: var(--ink);
   }

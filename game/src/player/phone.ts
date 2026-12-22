@@ -799,7 +799,7 @@ export class Phone {
             return `<button class="ph-row" data-f="${i}" title="Call a taxi to ${esc(f.nick)}"><span class="ar">${rel}</span><span class="n"><b>${esc(f.nick)}</b>${f.where ? ` <span class="m">· ${esc(f.where)}</span>` : ""}</span><span class="m">${dist} ${COMPASS[oct(brg)]} 🚕</span></button>`;
           })
           .join("")
-      : `<div class="ph-card">${online ? "Nobody else online in this room. Forever alone, but with reindeer." : this.o.net.client.trying ? "No connection to the others right now. It is tried again by itself." : "Offline. Turn on “Play online” on the title screen to see friends."}</div>`;
+      : `<div class="ph-card">${online ? "Nobody else online in this room. Forever alone, but with reindeer." : this.o.net.client.trying ? "No connection to the others right now. It is tried again by itself." : this.o.net.client.outdated ? "The game was updated. Reload the page to meet the others again." : "Offline. Turn on “Play online” on the title screen to see friends."}</div>`;
     rows = `<div class="ph-sec">Online · ${online ? fr.length + 1 : 0}</div>` + rows;
     if (!full) {
       const tg = this.scr.querySelector<HTMLElement>(".ph-together");

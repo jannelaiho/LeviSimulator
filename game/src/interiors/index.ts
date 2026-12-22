@@ -574,7 +574,7 @@ export class InteriorSystem {
         console.warn("interior builder failed to load", err);
         this.fadeEl.style.opacity = "0";
         this.busy = false;
-        this.o.hooks.toast("The door is frozen shut: the room did not download. Check your connection and try again.", "bad");
+        this.o.hooks.toast("The door is frozen shut: the room did not download. Check your connection and try again, or reload the page.", "bad");
       },
     );
   }

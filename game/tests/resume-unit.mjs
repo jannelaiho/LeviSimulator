@@ -100,7 +100,7 @@ const net = await build({
 const { NetClient } = await import("data:text/javascript;base64," + Buffer.from(net.outputFiles[0].text).toString("base64"));
 
 const resumes = [];
-const nc = new NetClient({ welcome: (w) => resumes.push(!!w.re), status() {} }, () => ["P", [0, 0, 0]]);
+const nc = new NetClient({ welcome: (w) => resumes.push(!!w.re), status() {}, notice() {} }, () => ["P", [0, 0, 0]]);
 const hello = () => sockets.at(-1).onopen();
 const welcome = (re) => sockets.at(-1).onmessage({ data: JSON.stringify(["w", { room: "levi", ...(re ? { re: 1 } : {}) }]) });
 const lose = (after) => {
@@ -144,6 +144,15 @@ welcome(true);
 nc.stop();
 ok(resumes.at(-1) === true, "the silence is counted from the last word, not from the welcome");
 ok(last(20000, null, true) === true, "one late hello after an early lost one still resumes the held slot");
+
+nc.start();
+hello();
+sockets.at(-1).onmessage({ data: JSON.stringify(["e", "version", ""]) });
+sockets.at(-1).onclose({ code: 1008, reason: "" });
+ok(nc.outdated && !nc.trying, "an outdated page has stopped looking for a connection");
+nc.start();
+ok(!nc.outdated && nc.trying, "and looks again once it is started again");
+nc.stop();
 
 const lostThen = (away) => {
   nc.start();

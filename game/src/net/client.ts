@@ -168,7 +168,10 @@ export class NetClient {
     this.open();
   }
 
-  /** Not online, but still trying to be. */
+  get outdated(): boolean {
+    return this.fatal;
+  }
+
   get trying(): boolean {
     return !this.stopped && !this.fatal && !this.isOnline;
   }

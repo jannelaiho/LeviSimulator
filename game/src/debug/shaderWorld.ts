@@ -96,9 +96,10 @@ function checkPrograms(renderer: THREE.WebGLRenderer): void {
   if (gl.isContextLost()) throw new Error("the graphics context was lost, so nothing was checked");
 }
 
+const pageRenderer = () => new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: true });
+
 /** Compiles what the game draws, in the style that is on, and returns the number of shader programs. */
-export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>): Promise<number> {
-  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: true });
+export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>, renderer = pageRenderer()): Promise<number> {
   renderer.setSize(innerWidth, innerHeight);
   const scene = new THREE.Scene();
   const world = await loadWorld(scene, renderer);

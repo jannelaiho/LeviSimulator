@@ -293,7 +293,6 @@ export class DriveHud {
           `<div class="drv-control-row"><kbd>A/D</kbd><span>Steer</span></div>`,
           `<div class="drv-control-row"><kbd>Space</kbd><span>Handbrake</span></div>`,
           `<div class="drv-control-row"><kbd>Q</kbd><span>${controlFlags & 4 ? "Horn / hold: wipers" : "Horn"}</span></div>`,
-          `<div class="drv-control-row"><kbd>C</kbd><span>Warn: reindeer</span></div>`,
           `<div class="drv-control-row"><kbd>E</kbd><span>Get out</span></div>`,
         ];
         if (controlFlags & 2) rows.push(`<div class="drv-control-row"><kbd>K</kbd><span>Radio: low / loud / off</span></div>`);

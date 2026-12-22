@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RETRO, RETRO_OUT } from "./retro/retro";
 
 const R = 80;
 
@@ -65,6 +66,7 @@ export class Aurora {
         float n1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
         void main() {
           float u = vUv.x, v = vUv.y;
+          ${RETRO ? "u = floor(u * 110.0) / 110.0; v = floor(v * 26.0) / 26.0;" : ""}
           float t = uTime + vIdx * 17.0;
           float x = u * 12.0;
           // vertical rays drifting along the curtain
@@ -106,8 +108,9 @@ export class Aurora {
           #ifndef AURORA_LOW
           lit = lit / (1.0 + 0.45 * lit);
           #endif
-          gl_FragColor = vec4(lit, 1.0);
+          gl_FragColor = vec4(lit${RETRO ? " * vec3(0.1, 0.3, 0.16)" : ""}, 1.0);
           #include <colorspace_fragment>
+          ${RETRO ? RETRO_OUT : ""}
         }`,
       transparent: true,
       blending: THREE.AdditiveBlending,

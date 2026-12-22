@@ -1,3 +1,5 @@
+import { RETRO } from "../render/retro/retro";
+import { RETRO_EMISSIVE, RETRO_SURFACE } from "../render/retro/retroTerrain";
 import { FLOOD_TINT_GLSL } from "./lights";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { wxBareU, wxPowderU } from "../weather/state";
@@ -512,6 +514,7 @@ function terrainMaterial(
 ): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ map: texture });
   const isDetail = !!hf;
+  if (RETRO) mat.defines = { RETRO_SKIP: "" };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       ...u.villageLight,
@@ -566,7 +569,7 @@ vec3 objectNormal = normalize(vec3(hBil(dW - vec2(ec, 0.0)) - hBil(dW + vec2(ec,
           `float edgeD = max(abs(position.x), abs(position.z));
 float morph = smoothstep(uDetailR - 24.0, uDetailR - 3.0, edgeD);
 // small undulations (a few cm) so the snow is not perfectly planar between height samples
-float micro = (texture(uDetail, dW / 6.0).r - 0.5) * 0.12 + (texture(uDetail, dW / 1.7).r - 0.5) * 0.04;
+float micro = ${RETRO ? "0.0 *" : ""} (texture(uDetail, dW / 6.0).r - 0.5) * 0.12 + (texture(uDetail, dW / 1.7).r - 0.5) * 0.04;
 vec4 sRd = texture(uSurf, (dW + uHalf) / (2.0 * uHalf));
 float yardSnow = texture(uYard, (dW + uHalf) / (2.0 * uHalf)).r;
 micro *= (1.0 - smoothstep(0.0, 0.05, max(sRd.b, sRd.a))) * (1.0 - smoothstep(0.05, 0.4, yardSnow));
@@ -578,9 +581,9 @@ vWN = objectNormal;`,
     shader.vertexShader = vs;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\n" + COMMON_F)
-      .replace("#include <map_fragment>", "#include <map_fragment>\n" + SURFACE_F)
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + NORMAL_F)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + EMISSIVE_F);
+      .replace("#include <map_fragment>", RETRO ? RETRO_SURFACE : "#include <map_fragment>\n" + SURFACE_F)
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (RETRO ? "" : NORMAL_F))
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + (RETRO ? RETRO_EMISSIVE : EMISSIVE_F));
   };
   mat.customProgramCacheKey = () => (isDetail ? "terrain-detail" : "terrain-base");
   return mat;
@@ -666,7 +669,8 @@ export function buildTerrain(
   heightTex.minFilter = heightTex.magFilter = THREE.NearestFilter;
   heightTex.needsUpdate = true;
   const R = DETAIL_R;
-  const dgeo = new THREE.PlaneGeometry(2 * R, 2 * R, 2 * R, 2 * R).rotateX(-Math.PI / 2);
+  const RR = 19 * hf.cell;
+  const dgeo = (RETRO ? new THREE.PlaneGeometry(2 * RR, 2 * RR, 38, 38) : new THREE.PlaneGeometry(2 * R, 2 * R, 2 * R, 2 * R)).rotateX(-Math.PI / 2);
   const dmat = terrainMaterial(texture, uniforms, detailTex, hf.half, hf, heightTex);
   dmat.polygonOffset = true;
   dmat.polygonOffsetFactor = -1;
@@ -677,7 +681,7 @@ export function buildTerrain(
   detail.matrixAutoUpdate = false;
   const cull: TileCull[] = [];
   if ((m - 1) % TILE_QUADS === 0) cull.push(new TileCull(geo, m, { tileQuads: TILE_QUADS }));
-  cull.push(new TileCull(dgeo, 2 * R + 1, { tileQuads: DETAIL_TILE_QUADS, follow: true, nearExtra: DETAIL_TILE_NEAR }));
+  if (!RETRO) cull.push(new TileCull(dgeo, 2 * R + 1, { tileQuads: DETAIL_TILE_QUADS, follow: true, nearExtra: DETAIL_TILE_NEAR }));
   return { mesh, detail, uniforms, heightTex, detailTex, cull };
 }
 
@@ -692,5 +696,8 @@ export function updateTerrainDetail(u: TerrainUniforms, detail: THREE.Mesh, hf: 
   const on = above < 120;
   detail.visible = on;
   u.uDetailR.value = on ? DETAIL_R : 0;
-  u.uOff.value.set(Math.round(p.x), Math.round(p.z));
+  if (RETRO) {
+    const c = hf.cell;
+    u.uOff.value.set(Math.round((p.x + hf.half) / c) * c - hf.half, Math.round((p.z + hf.half) / c) * c - hf.half);
+  } else u.uOff.value.set(Math.round(p.x), Math.round(p.z));
 }

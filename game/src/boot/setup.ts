@@ -37,6 +37,7 @@ import { DEBUG, type Game } from "./game";
 import { openBooth, openCounter, overlayOpen, toggleMap } from "./overlays";
 import { mountPlaySettings } from "./settings";
 import { mountTouch } from "./touch";
+import { RETRO, RETRO_VIEW } from "../render/retro/retro";
 import { replayIntro, startTrip } from "./trip";
 
 export const saveGame = (g: Game): void => {
@@ -47,15 +48,16 @@ export async function bootCore(g: Game): Promise<void> {
   const app = document.getElementById("app")!;
   installStaticGroups();
   // Mobile WebKit is sensitive to GPU memory spikes at game start: no multisampling, pixel ratio 1 on touch.
-  const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH });
+  const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH && !RETRO });
   renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1 : 1.5));
   installOpaqueSort(renderer);
-  renderer.debug.checkShaderErrors = import.meta.env.DEV || location.search.includes("shadercheck");
+  renderer.debug.checkShaderErrors = RETRO || import.meta.env.DEV || location.search.includes("shadercheck");
   renderer.setSize(innerWidth, innerHeight);
   renderer.domElement.className = "gl";
+  if (RETRO) renderer.domElement.style.imageRendering = "pixelated";
   app.append(renderer.domElement);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(prefs.fov, innerWidth / innerHeight, 0.3, 8000);
+  const camera = new THREE.PerspectiveCamera(prefs.fov, innerWidth / innerHeight, 0.3, RETRO ? RETRO_VIEW + 15 : 8000);
   addEventListener("resize", () => {
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;

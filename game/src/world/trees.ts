@@ -8,6 +8,7 @@ import type { Heightfield } from "./terrain";
 import { rng } from "./util";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hiDetail, quality } from "../render/quality";
+import { RETRO } from "../render/retro/retro";
 import { ParkingGroup } from "../render/parking";
 import { ViewGate } from "../render/viewGate";
 import { TOUCH } from "../ui/device";
@@ -131,7 +132,46 @@ class G {
 
 const mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, t);
 
+function retroTree(type: TreeType, simple: boolean): THREE.BufferGeometry {
+  const g = new G();
+  const green = new THREE.Color(type === 2 ? "#2f6b4a" : "#1d5a48");
+  const deep = new THREE.Color(type === 2 ? "#1f4a3a" : "#123c3a");
+  const snow = new THREE.Color("#dfe8fb");
+  const segs = 5;
+  const cone = (y0: number, y1: number, r0: number, r1: number, c: THREE.Color, rot: number) => {
+    for (let s = 0; s < segs; s++) {
+      const p = (k: number, r: number, y: number) => {
+        const a = (k / segs) * Math.PI * 2 + rot;
+        return [Math.cos(a) * r, y, Math.sin(a) * r];
+      };
+      g.tri(p(s, r0, y0), p(s, r1, y1), p(s + 1, r0, y0), c);
+      if (r1 > 0) g.tri(p(s + 1, r0, y0), p(s, r1, y1), p(s + 1, r1, y1), c);
+    }
+  };
+  if (type === 3) {
+    g.tube(0.022, 0.012, 0, 0.7, 3, new THREE.Color("#c9c6d2"));
+    cone(0.34, 0.62, 0.05, 0.2, new THREE.Color("#8d8fb0"), 0);
+    cone(0.62, 1, 0.2, 0, new THREE.Color("#c3cbea"), 0);
+    return g.geometry();
+  }
+  g.tube(0.035, 0.03, 0, 0.2, 3, new THREE.Color("#5a3a2a"));
+  const tiers = simple ? 2 : type === 1 ? 4 : 3;
+  const width = type === 1 ? 0.21 : type === 2 ? 0.2 : 0.25;
+  for (let i = 0; i < tiers; i++) {
+    const f = i / tiers;
+    const y0 = 0.14 + f * 0.8;
+    const top = i === tiers - 1 ? 1 : 0.14 + ((i + 1.45) / tiers) * 0.8;
+    const r = width * (1 - f * 0.72);
+    const cut = type === 1 ? 0.25 : 0.5;
+    const ym = y0 + (top - y0) * cut;
+    cone(y0, ym, r, r * (1 - cut * 0.9), i % 2 ? green : deep, i * 0.6);
+    cone(ym, top, r * (1 - cut * 0.9), 0, snow, i * 0.6);
+  }
+  return g.geometry();
+}
+
 function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void, crown: SpruceShape = SPRUCE_LOW): THREE.BufferGeometry {
+  if (RETRO) return retroTree(type, lod === 1);
   const g = new G();
   const simple = lod === 1;
   if (type === 0) {
@@ -807,22 +847,23 @@ export class Forest {
     });
     this.geos = geos;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uSnowCover = this.snowCover;
-      sh.uniforms.uWind = this.wind;
-      sh.uniforms.uFill = this.fill;
-      sh.uniforms.uFillColor = this.fillColor;
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
-        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
-      sh.vertexShader = sh.vertexShader
-        .replace(
-          "#include <common>",
-          "#include <common>\nuniform float uWind; uniform float uSnowCover; uniform float uFill;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
-        )
-        .replace(
-          "#include <color_vertex>",
-          `#include <color_vertex>
+    if (!RETRO)
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uSnowCover = this.snowCover;
+        sh.uniforms.uWind = this.wind;
+        sh.uniforms.uFill = this.fill;
+        sh.uniforms.uFillColor = this.fillColor;
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
+          .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
+        sh.vertexShader = sh.vertexShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nuniform float uWind; uniform float uSnowCover; uniform float uFill;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
+          )
+          .replace(
+            "#include <color_vertex>",
+            `#include <color_vertex>
 #if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
 {
   vec3 ic = instanceColor.xyz;
@@ -844,10 +885,10 @@ export class Forest {
   vColor.rgb = cc * mix(ic, vec3(il), max(snowy * (1.0 - bare), smoothstep(0.0, 0.3, rime)));
 }
 #endif`,
-        )
-        .replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
+          )
+          .replace(
+            "#include <begin_vertex>",
+            `#include <begin_vertex>
 #ifdef USE_INSTANCING
 {
   // per-tree silhouette: ragged, asymmetric crown and a slightly curved stem
@@ -874,8 +915,8 @@ export class Forest {
   transformed.z += sway * 0.6 * cos(ph * 0.7);
 }
 #endif`,
-        );
-    };
+          );
+      };
     mat.customProgramCacheKey = () => "tree-wind";
     this.material = mat;
     this.impostorMat = this.makeImpostorMaterial();
@@ -1109,7 +1150,7 @@ gl_Position = projectionMatrix * mvPosition;`,
 }
 
 export function setForestNight(f: Forest, n: number): void {
-  f.material.color.setScalar(1 + 1.2 * n);
+  f.material.color.setScalar(1 + (RETRO ? 0.5 : 1.2) * n);
   f.impostorMat.color.setScalar(1 + 1.2 * n);
   f.fill.value = 1 - n;
   f.fillColor.value.setRGB(0.012 + 0.004 * n, 0.03 + 0.004 * n, 0.018 + 0.05 * n);

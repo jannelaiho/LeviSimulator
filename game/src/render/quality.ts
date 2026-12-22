@@ -2,6 +2,7 @@ import { LOW_END, TOUCH } from "../ui/device";
 import { addSettingToggle } from "../ui/settingToggle";
 import { adaptiveQuiet, quietDpr } from "./adaptiveQuiet";
 import { stylePrefs } from "./style";
+import { RETRO, retroPixelRatio } from "./retro/retro";
 import { FPS_CHOICES, type FpsChoice, frameCap } from "./frameCap";
 
 export type Tier = "low" | "medium" | "high";
@@ -84,7 +85,7 @@ class Quality {
   constructor() {
     const s = (typeof localStorage !== "undefined" && localStorage.getItem(KEY)) || "auto";
     this.setting = s === "low" || s === "medium" || s === "high" ? s : "auto";
-    this.tier = this.setting === "auto" ? this.autoGuess() : this.setting;
+    this.tier = RETRO ? "low" : this.setting === "auto" ? this.autoGuess() : this.setting;
   }
 
   get spec(): TierSpec {
@@ -92,6 +93,7 @@ class Quality {
   }
 
   get dpr(): number {
+    if (RETRO) return retroPixelRatio();
     return quietDpr(this.spec.dpr, adaptiveQuiet.step);
   }
 
@@ -111,7 +113,7 @@ class Quality {
   }
 
   private apply(t: Tier): void {
-    if (t === this.tier) return;
+    if (t === this.tier || RETRO) return;
     this.tier = t;
     console.info("[gfx] quality", t);
     for (const f of this.listeners) f(t);
@@ -131,7 +133,7 @@ class Quality {
   private probeSum = 0;
   private probeDone = false;
   probe(dtMs: number, active: boolean): void {
-    if (this.probeDone || this.setting !== "auto" || !active) return;
+    if (RETRO || this.probeDone || this.setting !== "auto" || !active) return;
     this.probeT += dtMs;
     if (this.probeT < 2500) return;
     if (dtMs > 200) return;

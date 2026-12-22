@@ -28,6 +28,7 @@ import {
   skisOnShoulder,
   type Gait,
 } from "../npc/anim";
+import { RETRO } from "../render/retro/retro";
 import { snowSoftness } from "../fx/snowDepth";
 import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim";
 import { bareLook, playerLook } from "../npc/look";
@@ -572,7 +573,7 @@ export class Avatar {
   private gait(p: PlayerState, dt: number): void {
     if (dt <= 0) return;
     // 120 / 144 Hz display the sim steps 0 or 1 times per frame, which made the stride phase stutter and feet slide
-    const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5, p.wade ?? 0);
+    const soft = RETRO ? 0 : Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5, p.wade ?? 0);
     gaitTrack(this.gt, this.root.position.x, this.root.position.z, p.yaw, dt, soft, Number.isFinite(p.speed) ? p.speed + 0.5 : 0);
   }
 

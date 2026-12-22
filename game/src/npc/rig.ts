@@ -5,6 +5,8 @@ import { box as roundBox } from "../world/mesh";
 import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth";
 import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
+import { RETRO } from "../render/retro/retro";
+import { retroParts } from "../render/retro/retroRig";
 import { skiless } from "../crime/skiless";
 import type { Look } from "./rigTypes";
 export type { Look } from "./rigTypes";
@@ -1490,6 +1492,7 @@ function geometries(): THREE.BufferGeometry[] {
     smallGeo(),
     rocketGeo(),
   ];
+  if (RETRO) Object.assign(GEOS, retroParts({ prep, fixed, merge, FEAT, PART, ACC, INST, CLOTH, BLINK, SWAY }));
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
   return GEOS;
 }
@@ -1498,7 +1501,7 @@ const NPC_TIME = { value: 0 };
 
 export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
-  m.defines = { ...(m.defines ?? {}), STYLE_RIM: "" };
+  m.defines = { ...(m.defines ?? {}), STYLE_RIM: "", ...(RETRO ? { RETRO_SKIP: "" } : {}) };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNpcGlow = glow;
     sh.uniforms.uNpcTime = NPC_TIME;
@@ -1618,9 +1621,15 @@ void main() {`,
         `#include <color_fragment>
 {
   // subtle fabric / skin mottling, faded out where it would alias (far away)
-  vec3 q = vNpcP * 34.0;
+  ${
+    RETRO
+      ? `vec3 q = floor(vNpcP * 44.0 + 0.01);
+  float lum = dot(diffuseColor.rgb, vec3(0.333));
+  if (length(fwidth(vNpcP)) < 0.06) diffuseColor.rgb *= 1.0 + (floor(npcHash(q) * 3.0) - 1.0) * 0.07 * smoothstep(0.0, 0.2, lum);`
+      : `vec3 q = vNpcP * 34.0;
   float fade = clamp(1.6 - length(fwidth(q)), 0.0, 1.0);
-  diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * 0.11 * fade;
+  diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * 0.11 * fade;`
+  }
 }`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vNpcRough;")
@@ -1641,7 +1650,7 @@ void main() {
   vA = length(instanceMatrix[1].xyz);
   vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
   vA *= smoothstep(70.0, 35.0, -mv.z);
-  mv.xyz += normalize(-mv.xyz) * 0.1;
+  mv.xyz += normalize(-mv.xyz) * ${RETRO ? "0.02" : "0.1"};
   gl_Position = projectionMatrix * mv;
 }`,
     fragmentShader: `uniform float uStrength;
@@ -1649,6 +1658,7 @@ varying vec2 vP;
 varying float vA;
 void main() {
   float r = length(vP);
+  ${RETRO ? "if (r > 0.62 || mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard; gl_FragColor = vec4(0.05, 0.08, 0.25, 1.0); return;" : ""}
   float a = 1.0 - smoothstep(0.1, 1.0, r);
   gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * vA * uStrength);
 }`,
@@ -1888,7 +1898,7 @@ export class CharacterBatch {
     }
     this.drawn++;
     const ground = y;
-    if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z);
+    if (!RETRO && this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z);
     this.curXZ.push(x, z);
     const sc = look.scale;
     let bits = (look.feat ?? DEFAULT_FEAT) & ~MOUTHS;

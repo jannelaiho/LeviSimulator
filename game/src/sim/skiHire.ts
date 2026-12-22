@@ -1,4 +1,5 @@
 import { ITEMS } from "./items";
+import { grantLiftPass } from "./liftPass";
 import { toast } from "./state";
 import type { SimState, SimWorld } from "./types";
 import type { MenuEntry } from "./items";
@@ -96,8 +97,8 @@ export function applySkiHireCommand(s: SimState, c: SkiHireCommand, _w: SimWorld
     bits.push(SKI_LABEL[c.kind]);
   }
   if (q.pass > 0) {
-    st.hasLiftPass = true;
-    bits.push("a lift pass");
+    grantLiftPass(s);
+    bits.push(st.passNextDay ? "a lift pass, good all of tomorrow too" : "a lift pass");
   }
   toast(s, `SkiBuddy: ${bits.length ? bits.join(" + ") : "a hug"} delivered. €${q.total} (incl. €${q.fee} delivery). ${SKIS_KEY} to put them on.`, "good");
 }

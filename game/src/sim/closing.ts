@@ -26,15 +26,7 @@ const owesThrowOut = (s: SimState): boolean => (s.brawl?.sinceBarBlow ?? Infinit
 const fighting = (s: SimState): boolean => !!s.brawl && (!!s.brawl.swing || s.brawl.calm < FIGHT_QUIET_S || owesThrowOut(s));
 
 const midway = (s: SimState): boolean =>
-  !!(
-    (fighting(s) && sinceClosing(s) < FIGHT_LIMIT_S) ||
-    s.blackout ||
-    s.shotski?.run ||
-    s.party?.contest ||
-    s.brawl?.eject ||
-    s.brawl?.putka ||
-    (s.brawl?.downT ?? 0) > 0
-  );
+  !!((fighting(s) && sinceClosing(s) < FIGHT_LIMIT_S) || s.blackout || s.shotski?.run || s.party?.contest || s.brawl?.eject || (s.brawl?.downT ?? 0) > 0);
 
 export function tickClosing(s: SimState, w: SimWorld): void {
   const p = s.player;

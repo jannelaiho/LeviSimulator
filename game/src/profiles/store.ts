@@ -7,6 +7,10 @@ export const MAX_CHARS = 4;
 const INDEX = "levisim.chars.v1";
 const OLD_SAVE = "levisim.save.v1";
 const OLD_ID = "levisim.net.v1";
+const NO_ROOM = "This browser has no room left for the character. Free some space and try again.";
+const GONE_KEEP = 20;
+const SLOTS_TAKEN = `All ${MAX_CHARS} character slots are taken. Delete one first.`;
+const PER_CHAR_KEYS = ["levi.race.results.", "levi.recap.mark.", "levi.voice.mutes.", "levi.voice.dnd."];
 const saveKey = (id: string) => `levisim.char.${id}.save`;
 
 export interface CharMeta {
@@ -38,6 +42,8 @@ interface Index {
   v: 1;
   active: string | null;
   list: CharMeta[];
+  /** Ids deleted lately, so that a tab still holding one does not write it back. */
+  gone?: string[];
 }
 
 const ls = {
@@ -65,8 +71,26 @@ const ls = {
 
 const newId = (): string => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 
+function readIndex(): Index | null {
+  try {
+    const raw = JSON.parse(ls.get(INDEX) ?? "null") as Index | null;
+    if (!raw || raw.v !== 1 || !Array.isArray(raw.list)) return null;
+    raw.list = raw.list
+      .filter((c) => c && typeof c.id === "string")
+      .map((c) => ({ ...c, name: cleanNick(c.name) || "Skier", look: cleanCharLook(c.look), cloud: cleanLink(c.cloud) }));
+    raw.gone = Array.isArray(raw.gone) ? raw.gone.filter((id) => typeof id === "string") : [];
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
 export class CharStore {
   private idx: Index;
+  private unwritten = new Map<string, Partial<CharMeta>>();
+  private removed = new Set<string>();
+  /** The character on the slopes in this tab, who outlives a delete in another one. */
+  playing: string | null = null;
   migrated = false;
 
   constructor() {
@@ -74,16 +98,8 @@ export class CharStore {
   }
 
   private load(): Index {
-    let idx: Index | null = null;
-    try {
-      const raw = JSON.parse(ls.get(INDEX) ?? "null") as Index | null;
-      if (raw && raw.v === 1 && Array.isArray(raw.list)) idx = raw;
-    } catch {}
+    let idx = readIndex();
     if (idx) {
-      idx.list = idx.list
-        .filter((c) => c && typeof c.id === "string")
-        .slice(0, MAX_CHARS)
-        .map((c) => ({ ...c, name: cleanNick(c.name) || "Skier", look: cleanCharLook(c.look), cloud: cleanLink(c.cloud) }));
       if (!idx.list.some((c) => c.id === idx!.active)) idx.active = idx.list[0]?.id ?? null;
       return idx;
     }
@@ -104,12 +120,40 @@ export class CharStore {
       this.migrated = true;
     }
     this.idx = idx;
-    this.flush();
+    this.write();
     return idx;
   }
 
-  private flush(): void {
-    ls.set(INDEX, JSON.stringify(this.idx));
+  private write(): void {
+    if (!ls.set(INDEX, JSON.stringify(this.idx))) return;
+    this.unwritten.clear();
+    this.removed.clear();
+  }
+
+  /** Other tabs share the stored list: take in what they did, then lay what this tab could not write yet on top. */
+  refresh(): void {
+    const disk = readIndex();
+    if (!disk) return;
+    const theirs = new Map(disk.list.map((c) => [c.id, c]));
+    const gone = new Set(disk.gone);
+    const list = this.idx.list.filter((c) => theirs.has(c.id) || c.id === this.playing || !gone.has(c.id));
+    for (const c of list) Object.assign(c, theirs.get(c.id), this.unwritten.get(c.id));
+    for (const c of disk.list) if (!this.removed.has(c.id) && !list.some((k) => k.id === c.id)) list.push(c);
+    this.idx.list = list;
+    this.idx.gone = [...gone, ...this.removed].filter((id) => !list.some((c) => c.id === id)).slice(-GONE_KEEP);
+  }
+
+  private change(id: string, patch: Partial<CharMeta>): void {
+    this.refresh();
+    const c = this.idx.list.find((x) => x.id === id);
+    if (!c) return;
+    Object.assign(c, patch);
+    this.unwritten.set(id, { ...this.unwritten.get(id), ...patch });
+    this.write();
+  }
+
+  isStored(id: string): boolean {
+    return !!readIndex()?.list.some((c) => c.id === id);
   }
 
   get list(): readonly CharMeta[] {
@@ -123,34 +167,36 @@ export class CharStore {
   }
   setActive(id: string): void {
     if (this.idx.list.some((c) => c.id === id)) {
+      this.refresh();
       this.idx.active = id;
-      this.flush();
+      this.write();
     }
   }
 
   create(name: string, look: CharLook): CharMeta | null {
+    this.refresh();
     if (this.full) return null;
     const c: CharMeta = { id: newId(), name: cleanNick(name) || "Skier", look, created: Date.now(), played: 0 };
     this.idx.list.push(c);
     this.idx.active = c.id;
-    this.flush();
+    this.write();
     return c;
   }
   update(id: string, patch: Partial<Pick<CharMeta, "name" | "look" | "sum" | "played" | "cloud">>): void {
-    const c = this.idx.list.find((x) => x.id === id);
-    if (!c) return;
-    if (patch.name !== undefined) c.name = cleanNick(patch.name) || c.name;
-    if (patch.look) c.look = patch.look;
-    if (patch.sum) c.sum = patch.sum;
-    if (patch.played !== undefined) c.played = patch.played;
-    if ("cloud" in patch) c.cloud = patch.cloud;
-    this.flush();
+    const { name, ...rest } = patch;
+    const nick = cleanNick(name);
+    this.change(id, nick ? { ...rest, name: nick } : rest);
   }
   remove(id: string): void {
+    this.refresh();
     this.idx.list = this.idx.list.filter((c) => c.id !== id);
+    this.idx.gone = [...(this.idx.gone ?? []), id].slice(-GONE_KEEP);
+    this.unwritten.delete(id);
+    this.removed.add(id);
     ls.del(saveKey(id));
+    for (const k of PER_CHAR_KEYS) ls.del(k + id);
     if (this.idx.active === id) this.idx.active = this.idx.list[0]?.id ?? null;
-    this.flush();
+    this.write();
   }
 
   readSave(id: string): string | null {
@@ -187,26 +233,30 @@ export class CharStore {
   }
 
   add(d: Packed): CharMeta {
-    if (this.full) throw new Error(`All ${MAX_CHARS} character slots are taken. Delete one first.`);
-    const c = this.create(d.name, d.look)!;
-    if (d.save) this.writeSave(c.id, d.save);
-    c.played = Date.now();
-    this.flush();
+    if (this.full) throw new Error(SLOTS_TAKEN);
+    const before = this.idx.active;
+    const c = this.create(d.name, d.look);
+    if (!c) throw new Error(SLOTS_TAKEN);
+    if (d.save && !this.writeSave(c.id, d.save)) {
+      this.remove(c.id);
+      if (before) this.setActive(before);
+      throw new Error(NO_ROOM);
+    }
+    this.change(c.id, { played: Date.now() });
     return c;
   }
 
   replace(id: string, d: Packed): void {
     const c = this.idx.list.find((x) => x.id === id);
     if (!c) return;
-    c.name = d.name;
-    c.look = d.look;
-    if (d.save) this.writeSave(id, d.save);
-    else this.clearSave(id);
-    this.flush();
+    if (d.save) {
+      if (!this.writeSave(id, d.save)) throw new Error(NO_ROOM);
+    } else this.clearSave(id);
+    this.change(id, { name: d.name, look: d.look });
   }
 
   async importCode(code: string): Promise<{ c: CharMeta; extra: Record<string, unknown> }> {
-    if (this.full) throw new Error(`All ${MAX_CHARS} character slots are taken. Delete one first.`);
+    if (this.full) throw new Error(SLOTS_TAKEN);
     const d = await this.decodeCode(code);
     return { c: this.add(d), extra: d.extra };
   }

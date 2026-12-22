@@ -17,7 +17,6 @@ export function brawlState(s: SimState): BrawlState {
       spam: 0,
       calm: 99,
       bans: {},
-      putka: null,
       policeComing: false,
       msgCd: 0,
       knockdowns: 0,

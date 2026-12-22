@@ -179,6 +179,7 @@
   }
   .drv-police {
     animation-name: manga-police;
+    animation-timing-function: steps(2, jump-none);
   }
   .fx-fade,
   .drv-fade {
@@ -397,6 +398,9 @@
     .dl-c.done .t b {
       text-decoration: line-through;
     }
+    .dl-c.done .t :is(b, span) {
+      opacity: 1;
+    }
     :is(.fg-like, .fg-cmt) svg {
       stroke: currentcolor;
     }
@@ -608,6 +612,10 @@
     background-color: var(--mi) !important;
     box-shadow: 0 0 0 1.5px var(--mp);
     opacity: 1;
+  }
+  .tc .tc-top .b.dn {
+    background-color: var(--mp) !important;
+    color: var(--mi);
   }
   .tc .b :is(small, .h) {
     opacity: 1 !important;

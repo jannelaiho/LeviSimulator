@@ -3,14 +3,16 @@ import type { ArtStyle } from "../hooks";
 import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./buildings";
 import { gigGear } from "./gear";
 import { inkBoard, plainRoof, plainWall } from "./village";
+import { inkMap } from "./map";
 import { groundMaterials, groundShaders, INK_NIGHT } from "./ground";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { inkLayout, inkMist, inkRoom, inkSign, inkWater } from "./interiors";
 import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
-import { drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
+import { drawAnimal, drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
+import css from "./ui.css?inline";
 
 /** The artist's sun never drops low: long shadows at noon in December would fill every page with black. */
 const LOWEST_SUN = 0.55;
@@ -26,6 +28,7 @@ function repaint(m: THREE.Material, key: string, ink: (sh: Parameters<THREE.Mate
 
 export default {
   setup: patchChunks,
+  css,
   screen: () => new MangaScreen(),
   onSky(sky) {
     PAGE.hour = sky.hours;
@@ -39,6 +42,7 @@ export default {
   shaders: groundShaders,
   values: {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: ROOF_SNOW_M }),
+    map: inkMap,
     shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
     buildings: () => mangaBuildings,
     roomPlan: inkLayout,
@@ -67,6 +71,7 @@ export default {
     },
     people: (m) => repaint(m, "manga-people", inkCrowd),
     body: (m) => repaint(m, "manga-body", inkBody),
+    animals: drawAnimal,
     things: drawThing,
     glass: drawThing,
     bubbles: drawBubble,

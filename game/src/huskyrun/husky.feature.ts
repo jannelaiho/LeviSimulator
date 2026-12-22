@@ -91,6 +91,7 @@ export class HuskyRunGlue {
       return;
     }
     if (this.runId !== h.id) {
+      if (this.calmedAt >= 0) this.claimed = this.runId;
       this.runId = h.id;
       this.calmedAt = -1;
       this.chased = 0;
@@ -143,7 +144,7 @@ export class HuskyRunGlue {
       if (step / dt < CHASE_SPEED_MAX) {
         const d = Math.hypot(this.view.lead.x - x, this.view.lead.z - z);
         if (d < CHASE_NEAR) this.chased += step;
-        if (d < HELP_NEAR) this.gained += Math.max(0, Math.hypot(this.view.lead.x - l.x, this.view.lead.z - l.z) - d);
+        if (d < HELP_NEAR) this.gained = Math.max(0, this.gained + Math.hypot(this.view.lead.x - l.x, this.view.lead.z - l.z) - d);
         this.approach += (step / dt - this.approach) * Math.min(1, dt * 3);
       }
     }

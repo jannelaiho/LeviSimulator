@@ -269,7 +269,8 @@ ok(
   ok(Math.abs(p.glue.calmedAt - earlier) < 0.01 && Math.abs(q.glue.calmedAt - earlier) < 0.01, "two catches at the same moment settle on the earlier one");
 
   const w = mk();
-  w.run(40, () => 500 + 0.4 * (w.c.time % 2));
+  let paces = 0;
+  w.run(150, () => 500 + 3 * Math.sin((paces += 0.05)));
   ok(w.glue.heard(day, at) === 0, "someone pottering about on the same road is not paid as a chaser");
 
   const drop = mk();
@@ -279,6 +280,15 @@ ok(
   drop.c.active = drop.c.h;
   drop.run(0.2, () => drop.lead.x);
   ok(drop.glue.heard(day, at) > 0, "a short disconnect does not lose the chase");
+
+  const flip = mk();
+  flip.run(40, chaser(flip.lead));
+  flip.glue.calm();
+  flip.c.active = { ...flip.c.h, id: "2:husky:0", wofs: 0 };
+  flip.run(1, () => 0);
+  flip.c.active = flip.c.h;
+  flip.run(1, () => 0);
+  ok(flip.glue.calm() === 0, "a disconnect during the handover does not bring the team back to be paid for again");
 
   const first = mk();
   first.run(40, chaser(first.lead));

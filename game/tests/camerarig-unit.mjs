@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { CameraRig } from "./src/player/cameraRig.ts"; import * as THREE from "three"; export { THREE };`,
+    contents: `export { CameraRig, overHead } from "./src/player/cameraRig.ts"; import * as THREE from "three"; export { THREE };`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -12,7 +12,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { CameraRig, THREE } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { CameraRig, overHead: roomHeight, THREE } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 const heightAt = () => 0;
 const wall = (_x, z) => z >= 0.8;
@@ -83,6 +83,15 @@ check(Math.abs(elev(aimJam.cam) - elev(aimOpen.cam)) < 0.05, "aiming against a w
     last = cam.position.z;
   }
   check(slid < 0.03, `raising a gun against a wall does not leave the view sliding (${slid.toFixed(2)} m)`);
+}
+
+{
+  const EYE = 1.5;
+  const at = (dist, ceiling = 3.2) => roomHeight(EYE, Math.sin(0.22), dist, ceiling);
+  check(at(0.35) - HEAD_TOP > NEAR_PLANE, `with the back to a wall indoors the camera is over the head (${at(0.35).toFixed(2)} m up)`);
+  check(at(0.35, 2.6) <= 2.35, `and under a low ceiling (${at(0.35, 2.6).toFixed(2)} m up)`);
+  check(Math.abs(at(0.999) - at(1.001)) < 0.02, "it climbs there without a jump");
+  check(at(3) === EYE + Math.sin(0.22) * 3, "with room behind the player nothing changes");
 }
 
 const DEG = 180 / Math.PI;

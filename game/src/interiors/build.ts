@@ -259,6 +259,7 @@ function chairGeo(b: GeoBag, color: string, fur: boolean, arm = false): void {
 }
 
 const STONE: Finish = { surface: "plaster" };
+const PLAIN: Finish = { surface: "none" };
 const clad =
   (finish: Finish, draw: PropFn): PropFn =>
   (c, p) =>
@@ -571,7 +572,7 @@ const PROPS: Record<string, PropFn> = {
   pelt(c, p) {
     const b = c.b;
     b.push(p.x, p.y ?? 1.8, p.z, p.yaw);
-    b.box(0, -0.6, 0.0, 0.9, 1.2, 0.03, "#a08a70");
+    b.as(PLAIN, () => b.box(0, -0.6, 0.0, 0.9, 1.2, 0.03, "#a08a70"));
     b.box(0, -0.5, -0.01, 0.6, 0.9, 0.03, "#e8dcc4");
     b.pop();
   },
@@ -884,7 +885,7 @@ const PROPS: Record<string, PropFn> = {
   },
   plant(c, p) {
     const b = c.b;
-    b.cyl(p.x, 0, p.z, 0.22, 0.4, "#8a5a3a", 10, "solid", 1.2);
+    b.as(STONE, () => b.cyl(p.x, 0, p.z, 0.22, 0.4, "#8a5a3a", 10, "solid", 1.2));
     for (let i = 0; i < 5; i++) b.cyl(p.x, 0.35, p.z, 0.25 - i * 0.04, 0.3, "#2a5a2a", 7, "solid", 0.1);
   },
   keyRack(c, p) {
@@ -935,8 +936,10 @@ const PROPS: Record<string, PropFn> = {
     b.sphere(0, 1.6, -0.34, 0.11, "#6a4a30", 6);
     for (const s of [-1, 1]) {
       b.sphere(s * 0.17, 1.86, -0.08, 0.08, "#4a3020", 6);
-      b.cyl(s * 0.18, 0, 0, 0.13, 0.6, "#4a3020", 7);
-      b.cyl(s * 0.35, 1.2, -0.15, 0.1, 0.5, "#4a3020", 7, "solid", 1, -1.0, -s * 0.3);
+      b.as(PLAIN, () => {
+        b.cyl(s * 0.18, 0, 0, 0.13, 0.6, "#4a3020", 7);
+        b.cyl(s * 0.35, 1.2, -0.15, 0.1, 0.5, "#4a3020", 7, "solid", 1, -1.0, -s * 0.3);
+      });
     }
     b.box(0, 0, 0, 0.9, 0.1, 0.8, "#3a2a1a");
     b.pop();
@@ -1502,7 +1505,7 @@ const VENUE_PROPS: Record<string, PropFn> = {
   pizzaOven(c, p) {
     const b = c.b;
     b.push(p.x, 0, p.z, p.yaw);
-    b.box(0, 0, 0, 1.4, 0.9, 1.1, "#8a5a3a");
+    b.as(STONE, () => b.box(0, 0, 0, 1.4, 0.9, 1.1, "#8a5a3a"));
     b.sphere(0, 0.9, 0.05, 0.7, "#b0563a", 12, "solid", 0.65);
     b.box(0, 0.95, -0.5, 0.5, 0.28, 0.12, "#ff7a2a", "glow");
     b.cyl(0.35, 1.25, 0.25, 0.1, 0.9, "#555", 8);

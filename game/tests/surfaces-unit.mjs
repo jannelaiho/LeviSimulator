@@ -8,7 +8,7 @@ const out = await build({
   stdin: {
     contents: `
 export * as THREE from "three";
-export { surfaceOf, surfaceAttributes, surfacePixels, surfaceMaterial, TILE, LOG_COURSE } from "./src/interiors/surfaces.ts";
+export { surfaceOf, surfaceAttributes, surfacePixels, surfaceMaterial, TILE, LOG_COURSE, UV_RANGE } from "./src/interiors/surfaces.ts";
 export { buildInterior } from "./src/interiors/build.ts";
 export { makeLayout } from "./src/interiors/layout.ts";
 `,
@@ -45,7 +45,7 @@ ok(M.surfaceOf("#6a3f22", 0.1) === "none", "a small brown thing stays plain");
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 const span = (attr, item, face) => {
-  const v = [0, 1, 2, 3].map((i) => attr.getComponent(face * 4 + i, item) * 16);
+  const v = [0, 1, 2, 3].map((i) => attr.getComponent(face * 4 + i, item) * M.UV_RANGE);
   return Math.max(...v) - Math.min(...v);
 };
 const near = (a, b) => Math.abs(a - b) < 0.002;
@@ -62,7 +62,7 @@ const FRONT = 4;
   const pos = box.getAttribute("position");
   const courses = [0, 1, 2, 3].map((i) => {
     const y = pos.getY(FRONT * 4 + i) * 2.7 + 1.35;
-    return grain.getY(FRONT * 4 + i) * 16 * 4 - y / M.LOG_COURSE;
+    return grain.getY(FRONT * 4 + i) * M.UV_RANGE * 4 - y / M.LOG_COURSE;
   });
   ok(
     courses.every((c) => Math.abs(c - Math.round(c)) < 0.01),

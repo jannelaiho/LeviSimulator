@@ -21,7 +21,7 @@ export const TILE: Record<Surface, readonly [number, number]> = {
   weave: [0.9, 0.6],
   wool: [0.45, 0.3],
 };
-const UV_RANGE = 16;
+export const UV_RANGE = 20;
 
 const hsl = { h: 0, s: 0, l: 0 };
 const probe = new THREE.Color();

@@ -217,7 +217,7 @@ export class QuestSystem {
     money: 0,
     blackout: false,
     flip: null as number | null,
-    init: false,
+    of: null as SimState | null,
   };
 
   constructor(private o: QuestOptions) {
@@ -524,8 +524,8 @@ export class QuestSystem {
     const plunge = s.ice?.plungeSeq ?? 0;
     const dips = s.dips ?? 0;
     const contest = !!s.party?.contest;
-    if (!L.init) {
-      Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, dips, contest, money: s.stats.money, blackout: !!s.blackout, init: true });
+    if (L.of !== s) {
+      Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, dips, contest, money: s.stats.money, blackout: !!s.blackout, flip: null, of: s });
     }
     c.drinks = pday !== L.pday ? today : Math.max(0, today - L.today);
     const mv = d2(p.x, p.z, L.x, L.z);
@@ -615,7 +615,7 @@ export class QuestSystem {
     let best: { g: GiverSpot; ready: boolean; d: number } | null = null;
     for (const g of this.givers) {
       const ready = !!this.turnInReady(s, g.id);
-      if (!ready && !QUESTS.some((d) => d.giver === g.id && !d.coop && this.available(s, d))) continue;
+      if (!ready && !QUESTS.some((d) => d.giver === g.id && !d.coop && this.offered(s, d))) continue;
       const at = this.giverNow(g.id, s);
       const d = d2(at.x, at.z, p.x, p.z) - (ready ? 1e12 : 0);
       if (!best || d < best.d) best = { g, ready, d };
@@ -655,6 +655,10 @@ export class QuestSystem {
     if (def.coop) return true;
     if (q.active.some((r) => r.id === def.id)) return false;
     return q.done[def.id] === undefined || q.done[def.id] < day(s);
+  }
+
+  private offered(s: SimState, def: QuestDef): boolean {
+    return this.available(s, def) && (def.inHours?.(s) ?? true);
   }
 
   label(s: SimState): string | null {
@@ -895,7 +899,7 @@ export class QuestSystem {
         : null;
     const offers: OfferRow[] = [];
     for (const def of QUESTS) {
-      if (def.coop || !this.available(s, def)) continue;
+      if (def.coop || !this.offered(s, def)) continue;
       const at = this.giverNow(def.giver, s);
       offers.push({
         id: def.id,
@@ -1008,7 +1012,7 @@ export class QuestSystem {
     const p = s.player;
     const mine = this.coop.mine();
     const offers = this.givers
-      .filter((g) => QUESTS.some((d) => d.giver === g.id && !d.coop && this.available(s, d)))
+      .filter((g) => QUESTS.some((d) => d.giver === g.id && !d.coop && this.offered(s, d)))
       .sort((a, b) => d2(p.x, p.z, a.rx, a.rz) - d2(p.x, p.z, b.rx, b.rz))
       .slice(0, NEAREST_OFFERS)
       .map((g) => g.id);

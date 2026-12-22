@@ -65,6 +65,26 @@ On software WebGL (cloud containers) it draws only the frames a picture needs (a
 `--roots` need every frame and are slow there. Normal or `--gfx high` pictures: use `--size 640x360` (or smaller), one `--at` stop and `--freeze` or a small `--settle`; a normal run on the fell takes minutes and a lot of memory in the cloud, so try low first. Don't write a `run.sh --one` script just to get past the character
 creator: look.mjs does it. Needs a built `dist` served on a free port. For a quick offline look: `sh tests/e2e/look-serve.sh [--dist DIR] [port]` from `game/` builds into a private temp directory, serves it with `vite preview` and prints vite's "Local:" URL line when ready (`--dist DIR` serves a build you already have instead, and `VITE_FLAGS=<name>` in front goes into the build it makes); stop it by its process id, and its server stops with it. A second serve is refused by vite's command lock unless `--bypass-lock` is passed; the script passes it, as each serve has its own directory and port.
 
+## Menus: use `look-menus.mjs` first
+
+For the menus and the HUD, `look-menus.mjs` opens every common state by itself on desktop and phone size, in the default
+look and every art style: title, creator, HUD, map and legend, Controls, pause menu, Settings and its groups, Today, day so
+far, each phone app, the wheel, the touch menu or chat, driving and a bar order. It builds and serves the game itself.
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus                                    # everything
+sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus --style manga --device phone        # one style, one size
+sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs /tmp/menus --only hud --only settings --base http://127.0.0.1:8895
+```
+
+- `index.html` shows the pictures with one column a style. `report.md` lists, per state, text under 11 px, text cut off,
+  overlapping plates and (phone) tap targets under 40 px. A fault the HUD already has is listed under the HUD only.
+- Each is a lead to check in the picture, not a verdict: a plate that meant to lie over another is listed too.
+- It exits 1 when a state did not open or the page logged an error. One style on a phone takes about two minutes on
+  software WebGL.
+- It serves offline, so the phone apps show their offline screens. Give `--base` with a Worker behind it for the online ones.
+- A new menu or phone app belongs in its `playStates` or `APPS` list.
+
 ## Rooms: use `rooms.mjs` first
 
 For how an interior looks (materials, lamps, an art style), `rooms.mjs` builds the room and draws it with the game's own

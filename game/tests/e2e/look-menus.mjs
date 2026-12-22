@@ -68,6 +68,22 @@ const shown = (selector) => (page) =>
   page.evaluate((s) => !!document.querySelector(s)?.checkVisibility({ visibilityProperty: true, opacityProperty: true }), selector);
 const marked = (name) => (page) => page.evaluate((n) => document.documentElement.classList.contains(n), name);
 const click = (page, selector) => page.evaluate((s) => document.querySelector(s).click(), selector);
+// these two sit in the pause menu, or inside Settings in builds from before Settings had groups
+const extra = (inSettings, label) => (page) =>
+  page.evaluate(
+    ([selector, label]) => {
+      const old = document.querySelector(selector);
+      if (old) {
+        document.querySelector(".snd-btn").click();
+        return void old.click();
+      }
+      window.__levi.gameMenu.show();
+      const entry = [...document.querySelectorAll(".gm button")].find((b) => b.textContent.startsWith(label));
+      if (!entry) throw new Error(`no "${label}" in the pause menu or Settings`);
+      entry.click();
+    },
+    [inSettings, label],
+  );
 const vehicle = (kind) => async (page) => {
   await page.evaluate((k) => window.__levi.setup.vehicle(k), kind);
 };
@@ -81,7 +97,7 @@ const driving = (page) => page.evaluate(() => window.__levi.state.player.mode !=
 function playStates(phone) {
   const act = async (page, selector, code) => (phone ? page.locator(selector).tap({ timeout: 10000 }) : press(page, code));
   return [
-    { name: "hud" },
+    { name: "hud", world: true },
     { name: "map", open: (p) => press(p, "KeyM"), is: shown(".map2"), close: (p) => press(p, "KeyM") },
     {
       name: "map-legend",
@@ -94,14 +110,24 @@ function playStates(phone) {
     },
     { name: "controls", open: (p) => press(p, "KeyH"), is: shown(".overlay.help.show"), close: (p) => press(p, "KeyH") },
     { name: "pause", open: (p) => p.evaluate(() => void window.__levi.gameMenu.show()), is: shown(".gm.show"), close: (p) => press(p, "Escape") },
-    { name: "settings", open: (p) => click(p, ".snd-btn"), is: shown(".snd-panel.show"), scroll: ".snd-panel", close: (p) => click(p, ".snd-btn") },
+    {
+      name: "settings",
+      open: (p) => click(p, ".snd-btn"),
+      is: shown(".snd-panel.show"),
+      scroll: ".snd-panel.show .snd-body, .snd-panel.show",
+      tabs: ".snd-panel .snd-tabs button",
+      close: (p) => click(p, ".snd-btn"),
+    },
     {
       name: "today",
-      open: async (p) => {
-        await click(p, ".snd-btn");
-        await click(p, ".today-open");
-      },
-      is: async (p) => !(await shown(".snd-panel.show")(p)),
+      open: extra(".snd-panel .today-open", "Today"),
+      is: shown(".today.show"),
+      close: (p) => press(p, "Escape"),
+    },
+    {
+      name: "day-so-far",
+      open: extra(".snd-panel .recap-open", "Day so far"),
+      is: shown(".recap.show"),
       close: (p) => press(p, "Escape"),
     },
     ...APPS.map((app) => ({
@@ -109,6 +135,7 @@ function playStates(phone) {
       open: (p) => p.evaluate((a) => void window.__levi.setup.app(a), app),
       is: shown(app === "selfie" ? ".ph-sf.show" : ".ph.show"),
       scroll: ".ph.show .ph-body",
+      world: app === "selfie",
       close: (p) => p.evaluate(() => void window.__levi.setup.closeApp()),
     })),
     {
@@ -135,10 +162,11 @@ function playStates(phone) {
               p.evaluate(() => void document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }))),
           },
         ]),
-    { name: "driving-car", open: vehicle("car"), is: driving, settle: 2500, close: leaveVehicle },
-    { name: "driving-snowmobile", open: vehicle("snowmobile"), is: driving, settle: 2500, close: leaveVehicle },
+    { name: "driving-car", world: true, open: vehicle("car"), is: driving, settle: 2500, close: leaveVehicle },
+    { name: "driving-snowmobile", world: true, open: vehicle("snowmobile"), is: driving, settle: 2500, close: leaveVehicle },
     {
       name: "bar-order",
+      world: true,
       open: async (p) => {
         const entered = await p.evaluate(() => window.__levi.setup.interior("v12", "bar"));
         if (entered !== true) throw new Error(entered);
@@ -168,9 +196,10 @@ async function draw(page) {
   });
 }
 
-async function picture(page, dir, name, settle = 500) {
+// on software WebGL the screenshot after a fresh frame costs seconds, so a menu lies over the frame drawn before it
+async function picture(page, dir, name, { settle = 500, world = false } = {}) {
   await page.waitForTimeout(settle);
-  await draw(page);
+  if (world) await draw(page);
   const file = `${dir}-${name}.jpg`;
   await page.screenshot({ path: path.join(out, file), type: "jpeg", quality: 85, timeout: 90000 });
   return file;
@@ -191,7 +220,8 @@ async function run(browser, base, style, device, results) {
   const dir = `${style}/${device}`;
   const wanted = (name) => !opt.only || opt.only.includes(name);
 
-  const take = async ({ name, open, is, close, scroll, settle }) => {
+  let drawn = false;
+  const take = async ({ name, open, is, close, scroll, tabs, settle, world }) => {
     if (!wanted(name)) return;
     const result = { style, device, name };
     results.push(result);
@@ -201,7 +231,8 @@ async function run(browser, base, style, device, results) {
         await page.waitForTimeout(1500);
         if (!(await is(page))) result.error = "did not open";
       }
-      result.file = await picture(page, dir, name, settle);
+      result.file = await picture(page, dir, name, { settle, world: world || !drawn });
+      drawn = true;
       result.faults = await page.evaluate(auditLayout, { phone });
       const more =
         scroll &&
@@ -212,6 +243,21 @@ async function run(browser, base, style, device, results) {
           return true;
         }, scroll));
       if (more) result.end = await picture(page, dir, `${name}-end`);
+      const count = tabs ? await page.locator(tabs).count() : 0;
+      for (let i = 1; i < count; i++) {
+        const label = await page.evaluate(
+          ([s, i]) => {
+            const tab = document.querySelectorAll(s)[i];
+            tab.click();
+            return tab.textContent.trim().toLowerCase();
+          },
+          [tabs, i],
+        );
+        const sub = { style, device, name: `${name}-${label}` };
+        results.push(sub);
+        sub.file = await picture(page, dir, sub.name);
+        sub.faults = await page.evaluate(auditLayout, { phone });
+      }
     } catch (e) {
       result.error = String(e.message ?? e).split("\n")[0];
     }
@@ -227,12 +273,13 @@ async function run(browser, base, style, device, results) {
   try {
     await page.goto(`${base}/?debug&noairport&season=off&wx=calm&date=2027-02-20T12:00&style=${style}`);
     await waitTitle(page);
-    await take({ name: "title", settle: 1500 });
+    await take({ name: "title", settle: 1500, world: true });
     await take({
       name: "creator",
       open: (p) => click(p, ".pf-acts [data-k=new], .pf-card.add, [data-a=new]"),
       is: shown("input[data-k=name]"),
       settle: 1500,
+      world: true,
       close: (p) =>
         p.evaluate(() => [...document.querySelectorAll("button")].find((b) => /^(Cancel|Back)/.test(b.textContent) && b.checkVisibility())?.click()),
     });
@@ -247,7 +294,7 @@ async function run(browser, base, style, device, results) {
     if (wanted("title-saved")) {
       await page.reload();
       await waitTitle(page);
-      await take({ name: "title-saved", settle: 1500 });
+      await take({ name: "title-saved", settle: 1500, world: true });
     }
   } catch (e) {
     results.push({ style, device, name: "run", error: String(e.message ?? e).split("\n")[0] });

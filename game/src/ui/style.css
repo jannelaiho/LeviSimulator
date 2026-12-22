@@ -305,10 +305,23 @@ kbd,
    already part the actions, so the dot between them gives way to a gap and never dangles at a line's end */
 .hud-prompt .pc {
   display: inline-block;
+  vertical-align: top;
   margin: 0 9px;
+}
+.hud-prompt .pc:first-child {
+  margin-left: 0;
+}
+.hud-prompt .pc:last-child {
+  margin-right: 0;
+}
+.hud-prompt .pd {
+  margin-left: 4px;
+  font-weight: 400;
+  opacity: 0.7;
 }
 .hud-prompt .pc-sep {
   font-size: 0;
+  line-height: 0;
 }
 .hud-prompt strong {
   color: var(--sign);
@@ -832,6 +845,9 @@ html:has(.overlay.help.show) .ui .hud-prompt {
 .pop-card button:focus-visible {
   background: var(--sign);
   color: var(--ink);
+}
+.pop-card button kbd {
+  margin: 0 -6px 0 6px;
 }
 
 /* the small clock at the top during a timed run: a race, a ghost, the Run of the day */

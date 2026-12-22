@@ -124,7 +124,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
     "You flush. The whole building hears it. A polite Finnish silence follows.",
   ],
   window: [
-    "Polar night. Snow, stars, the floodlit fell and, if you squint, the aurora. Worth every euro of the minibar.",
+    "Snow, the fell and, if you lean out far enough, the sky. Worth every euro of the minibar.",
     "You press your forehead against the cold glass. Somewhere out there, your skis are judging you.",
   ],
   dryer: [
@@ -843,7 +843,7 @@ export class InteriorSystem {
   }
 
   private pointLabel(p: Point, s: SimState): string {
-    if (p.kind === "bed" && s.clockShared) return "Power nap (online: the world never sleeps)";
+    if (p.kind === "bed" && s.clockShared) return "Have a power nap (online: the world never sleeps)";
     if (p.kind === "coat" && this.coatHook) return this.coatHook.label(s);
     return p.label;
   }

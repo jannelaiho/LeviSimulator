@@ -216,7 +216,7 @@ export class Profiles {
     const p = progOf(state);
     const levels: Record<string, number> = {};
     for (const k of SKILLS) levels[k.id] = levelOf(p.xp[k.id]);
-    this.store.update(c.id, { sum: { day: day(state), money: Math.round(state.stats.money), levels } });
+    this.store.update(c.id, { sum: { day: day(state), money: Math.floor(state.stats.money), levels } });
     this.cloud?.saved(c, document.hidden);
     return true;
   }
@@ -279,7 +279,7 @@ export class Profiles {
     const p = progOf(st);
     const levels: Record<string, number> = {};
     for (const k of SKILLS) levels[k.id] = levelOf(p.xp[k.id]);
-    this.store.update(c.id, { sum: { day: day(st), money: Math.round(st.stats.money), levels } });
+    this.store.update(c.id, { sum: { day: day(st), money: Math.floor(st.stats.money), levels } });
   }
 
   private noted(): void {

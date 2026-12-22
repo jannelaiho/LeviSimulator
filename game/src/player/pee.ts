@@ -236,7 +236,7 @@ export class PeeGlue {
     registerAction({
       id: "pee:busy",
       priority: 135,
-      label: (s) => (s.player.pee && !s.interior ? (s.player.pee.auto ? "" : "Zip up · WASD: write") : null),
+      label: (s) => (s.player.pee && !s.interior ? (s.player.pee.auto ? "" : "Zip up · <b>WASD</b>: Write") : null),
       run: (s, c) => void (s.player.pee && !s.player.pee.auto && c.push({ type: "pee", stop: true })),
     });
 

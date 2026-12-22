@@ -9,6 +9,8 @@ import { T as SLED_HILL } from "../sledhill/site";
 import { SKIS_KEY } from "../sim/keyNames";
 import { BUY_PRICE, RENT_NIGHTS, RENT_PRICE } from "../cabins/catalogue";
 import { DAY_RUN_ENABLED } from "../flags";
+import { season } from "../season";
+import { lightNight } from "../season/evening";
 import { FARE, FLY_FARE } from "../heli/fares";
 import { CLOSES_H, lessonsOpen, OPENS_H } from "../jobs/lesson";
 import { BASE_PAY, JOB_BOARDS, PAY_PER_KM } from "../jobs/rules";
@@ -280,7 +282,7 @@ export const ENTRIES: GuideEntry[] = [
   {
     night: true,
     ...tour("aurora", "🌌", "Out to the dark lake shore to wait for the northern lights. Nature guarantees nothing."),
-    tip: (c, d) => (between(c.hour, 17, 6) ? `The aurora hunt runs tonight until 06:00. The base is ${d}.` : null),
+    tip: (c, d) => (between(c.hour, 17, 6) && !lightNight(season().sun) ? `The aurora hunt runs tonight until 06:00. The base is ${d}.` : null),
   },
   {
     id: "hunt",
@@ -291,7 +293,7 @@ export const ENTRIES: GuideEntry[] = [
     where: "Licence + guns: Erä-Pöllö, the back counter of the Ski Rental. Hunters roam the woods outside the village.",
     when: "Hunters are out about 08:00–16:30, mostly late morning",
     price: "Hunting card €25 (once) + day permit €15 · moose share €60 · shotgun €110, rifle €160",
-    how: "Hold I: draw · G/right mouse aim · F/left mouse fire · E on a hunter: join · E on the kill: take it",
+    how: "Hold I: draw · G/right mouse aim · Q/left mouse fire · E on a hunter: join · E on the kill: take it",
     at: rental,
     open: (c) => c.hour >= 8 && c.hour < 16.5,
     done: (c) => c.ach("hunt") || !!c.s.hunt?.card,

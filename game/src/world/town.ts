@@ -1,6 +1,5 @@
 // Sirkka village: buildings (walls with window atlas, snow-loaded roofs, chimneys, doors, balconies),
 import * as THREE from "three";
-import { type ArtBend, artModel } from "../art/hooks";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -820,33 +819,7 @@ export class Town {
   }
   private sinking = false;
 
-  private addBuilding(...args: Parameters<Town["buildOne"]>): void {
-    const bend = artModel("bendBuilding");
-    if (!bend || args[0].points.length < 3) return this.buildOne(...args);
-    const [bd, hf, , walls, roofs, det, glo] = args;
-    const fine = args[12].fine;
-    const { low, high } = footprintRange(bd.points, hf);
-    const ground = Math.min(high, low + 2.5) + FLOOR_RAISE;
-    const w = bend(bd.points, ground, ground + Math.max(2.4, bd.height || bd.levels * 3 || 3));
-    const flat = [walls, roofs].map((b) => [b, b.pos.length] as const);
-    const chunks = [det, glo, fine].map((c) => c.at(w.x, w.z)).map((b) => [b, b.mark()] as const);
-    const signs = this.signs.length;
-    this.buildOne(...args);
-    for (const [b, from] of flat) {
-      w.split(b, from / 3);
-      for (let i = from; i < b.pos.length; i += 3) w.move(b.pos, i);
-    }
-    for (const [b, m] of chunks) b.bend(m, w.move);
-    for (const o of this.signs.slice(signs)) this.bendSign(o, w);
-  }
-
-  private bendSign(o: THREE.Object3D, w: ArtBend): void {
-    const p = [o.position.x, o.position.y, o.position.z];
-    w.move(p, 0);
-    o.position.set(p[0]!, p[1]!, p[2]!);
-  }
-
-  private buildOne(
+  private addBuilding(
     bd: BuildingData,
     hf: Heightfield,
     q: WorldQueries,

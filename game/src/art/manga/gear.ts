@@ -50,7 +50,7 @@ function shell(grow: number, thin: number): THREE.BufferGeometry {
   );
   const depth = 0.24 * thin;
   const bevel = thin === 1 ? { bevelThickness: 0.05, bevelSize: 0.05, bevelOffset: -0.05, bevelSegments: 2 } : { bevelEnabled: false };
-  return new THREE.ExtrudeGeometry(shape, { depth, curveSegments: 16, ...bevel }).translate(0, 0, -depth / 2);
+  return new THREE.ExtrudeGeometry(shape, { depth, curveSegments: 3, ...bevel }).translate(0, 0, -depth / 2);
 }
 
 /** A double bass in its hard case, with gig stickers and snow on its shoulders. Hangs behind a torso. */

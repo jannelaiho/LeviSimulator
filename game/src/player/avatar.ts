@@ -236,8 +236,10 @@ export class Avatar {
       rate = 16;
     }
     if (!fallen && (mode === "walk" || mode === "ski")) rate = this.landingAndWobble(t, p, mode, time, rate);
+    let tossing = false;
     if (!fallen) {
       const tr = this.toss?.(t, mode);
+      tossing = tr != null;
       if (tr != null) rate = tr;
     }
     const em = this.emote?.(t, mode, time);
@@ -288,12 +290,14 @@ export class Avatar {
     this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
     if (this.carries) {
-      const free = mode === "walk" && !fallen && !st.hasSkis && !p.bench && !p.clm && !p.pee && !this.bathing;
+      const free =
+        mode === "walk" && !fallen && !st.hasSkis && !t.sled && !t.boardCarry && !p.bench && !p.clm && !p.pee && !this.bathing && em == null && !(p.climb ?? 0);
       this.carries.back.visible = free;
       const m = this.carries.hand.matrix;
       const { 12: hx, 13: hy, 14: hz } = m.elements;
       m.makeRotationY(yaw).setPosition(hx, hy, hz);
-      this.carries.hand.visible = free && em == null && !fr?.swing && !fr?.guard && !ht.held && !h.cup && !h.smoke && !h.weapon && !h.gun && !(p.climb ?? 0);
+      this.carries.hand.visible =
+        free && !tossing && !fr?.swing && !fr?.guard && !ht.held && !h.cup && !h.smoke && !h.weapon && !h.gun && h.busk <= 0 && h.throwAt < 0;
     }
   }
 

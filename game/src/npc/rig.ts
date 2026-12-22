@@ -2014,6 +2014,7 @@ export class CharacterBatch {
     const sc = look.scale;
     const lk = look.limb ?? 1;
     placeBody(BODY, pose, look.stoop ?? 0);
+    this.follow?.torso.copy(Tm);
     this.blob(x, ground, z, yaw, pose, sc);
     this.put(PART.Pelvis, Pm, look.pants);
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
@@ -2042,6 +2043,7 @@ export class CharacterBatch {
       this.putLimb(PART.FArm, Em, look.jacket, lk);
       if (knit) this.bare = 0;
       if (!lite) this.put(PART.Glove, Em, look.glove);
+      if (L && this.follow) loc(this.follow.hand, Em, 0, -FARM, 0, 0, 0, 0, "XYZ");
       this.addHandGear(x, y, z, pose, look, L, FARM);
     }
   }

@@ -49,7 +49,7 @@ if ( kind <= 2 ) {
   float near = 1.0 - smoothstep( 0.02, 0.045, pv ), foot = 0.0;
   float n = floor( v / 0.68 ), way = mod( n, 2.0 ) * 2.0 - 1.0;
   if ( near > 0.0 ) foot = 1.0 - smoothstep( 0.85, 1.05, length( vec2( ( ax - way * 0.13 ) / 0.07, ( fract( v / 0.68 ) - 0.5 ) * 0.68 / 0.16 ) ) );
-  kuntaBase = mix( kuntaBase, ${glsl(INKS.concrete)}, foot * near );
+  kuntaBase = mix( kuntaBase, ${glsl(INKS.slush)}, foot * near );
   kuntaDash = penLine( ax, pa ) * penEnd( ( fract( v / 2.4 ) - 0.5 ) * 2.4, 0.6, pv ) * ( 1.0 - near ) * 0.7 * ( 1.0 - smoothstep( 120.0, 300.0, dist ) );
 } else if ( kind == 4 ) {
   if ( abs( ax ) > 0.75 ) discard;

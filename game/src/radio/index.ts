@@ -157,6 +157,10 @@ export class RadioSystem {
     } catch {}
   }
 
+  get volume(): number {
+    return this.pref.vol;
+  }
+
   inCab(s: SimState): boolean {
     const p = s.player;
     if (p.mode !== "drive") return false;
@@ -431,7 +435,7 @@ export class RadioSystem {
       if (!this.pref.hinted && vol > 0) {
         this.pref.hinted = true;
         this.save();
-        this.toastFn?.(`${STATION.name} ${STATION.freq} is on. ${TOUCH ? "Tap RADIO" : "K"}: louder / off.`);
+        this.toastFn?.(`${STATION.name} ${STATION.freq} is on. ${TOUCH ? "Menu, Radio" : "K"}: louder / off.`);
       }
       this.mix.car *= 0.25 + 0.75 * q;
       const st = (1 - q) * (1 - q) * 0.5 + (this.cutT > 0.6 ? 0.25 : 0);
@@ -610,7 +614,7 @@ export const radio = new RadioSystem();
 export function installRadio(w: RadioWiring): RadioSystem {
   radio.wire(w);
   audio.radio = radio;
-  setRadioCtl({ toggle: () => radio.toggle(), inCab: (s) => radio.inCab(s as SimState) });
+  setRadioCtl({ toggle: () => radio.toggle(), volume: () => radio.volume, inCab: (s) => radio.inCab(s as SimState) });
   if (typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug"))) Object.assign(window, { __leviRadio: radio });
   return radio;
 }

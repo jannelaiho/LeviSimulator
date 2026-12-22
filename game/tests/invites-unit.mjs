@@ -27,6 +27,7 @@ const net = {
     ]),
   },
   sendInvite: (to, act, _x, _z, interior) => (sent.push(`${to} ${act} ${interior}`), true),
+  onMute() {},
   withdrawInvite: (act) => (withdrawn.push(act), true),
 };
 const social = new SocialSystem({ net, hudRoot: element(), toast() {} });

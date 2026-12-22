@@ -11,6 +11,7 @@ export interface TouchCtx {
   gun: boolean;
   mode: string;
   passenger?: boolean;
+  speed?: number;
   skisWorn?: boolean;
   shotski?: boolean;
   xc?: boolean;

@@ -21,7 +21,7 @@ import { tickSoup } from "../peasoup/sim";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
 export * from "./types";
-export { newState, serialize, deserialize, clockString, day, hourOfDay, TICK } from "./state";
+export { newState, serialize, deserialize, leaveUnknownRoom, clockString, day, hourOfDay, TICK } from "./state";
 export { ITEMS, venueMenu } from "./items";
 export { BLACKOUT_FADE, BLACKOUT_TOTAL } from "./stats";
 export { bladderOf, canPee, PEE_SHOW, PEE_URGENT, PEE_DUR, PEE_BURST, peeReach, peeRecord, tempC } from "./pee";

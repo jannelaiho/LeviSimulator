@@ -1,0 +1,125 @@
+import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
+import { makeVehicleModel } from "../drive/models";
+import { Beacons } from "../events/beacons";
+import { Aurora, Fireworks, Sprites, Storm } from "../events/fx";
+import { EventProps } from "../events/props";
+import { Breath } from "../fx/breath";
+import { SkiSpray } from "../fx/skiSpray";
+import { SnowPuffs } from "../fx/snowPuff";
+import { Spindrift } from "../fx/spindrift";
+import { Tracks } from "../fx/tracks";
+import { buildHelicopter } from "../heli/model";
+import { AvantoWater } from "../interiors/avantoWater";
+import { buildInterior } from "../interiors/build";
+import { makeLayout } from "../interiors/layout";
+import { makeLook } from "../npc/look";
+import { CharacterBatch, newPose } from "../npc/rig";
+import { Rng } from "../npc/rng";
+import { Graphics } from "../render";
+import { quality } from "../render/quality";
+import { makeUfo } from "../ufo/model";
+import { loadWorld } from "../world";
+import { showBeasts } from "./beastShow";
+
+type World = Awaited<ReturnType<typeof loadWorld>>;
+
+async function thingsAt(x: number, y: number, z: number): Promise<THREE.Group> {
+  const things = new THREE.Group();
+  things.position.set(x, y, z);
+  await showBeasts(things, new URLSearchParams("kind=reindeer"));
+  const people = new CharacterBatch(1, "shader-check");
+  people.begin();
+  people.add(0, 0, 0, 0, newPose(), makeLook(new Rng(7), "ski"), 0);
+  people.end();
+  things.add(people.group, makeVehicleModel("car", "#b02a2a").root, buildHelicopter().group, makeUfo().root);
+  return things;
+}
+
+function addEffects(scene: THREE.Scene, world: World): void {
+  const heightAt = (x: number, z: number) => world.heightAt(x, z);
+  const { hf, detailTex } = world.ground;
+  new Breath(scene);
+  new SkiSpray(scene, heightAt);
+  new SnowPuffs(scene, heightAt);
+  new Tracks({ scene, world, npcs: null as never, remotes: () => [] });
+  scene.add(
+    new Spindrift(
+      detailTex,
+      (x, z) => hf.heightAt(x, z),
+      () => 0,
+    ).mesh,
+    new Beacons().group,
+    new Sprites(1, true, "flames").points,
+    new Sprites(1, false, "puffs").points,
+    new Fireworks().points,
+    new Aurora().mesh,
+    new Storm(scene).veil,
+    new EventProps().group,
+    // The season's own snow and breath need the whole game; they are plain points like these.
+    new THREE.Points(new THREE.BufferGeometry(), artMaterial("looseSnow", new THREE.PointsMaterial({ transparent: true }))),
+    new THREE.Points(new THREE.BufferGeometry(), artMaterial("coldBreath", new THREE.PointsMaterial({ transparent: true }))),
+  );
+}
+
+function clubRoom(): THREE.Scene {
+  const room = new THREE.Scene();
+  room.add(buildInterior(makeLayout({ id: "shader-check", kind: "club", name: "Bunker", area: 0 })).root);
+  new AvantoWater(room, 0, 0, 1, 1, new THREE.Vector3(1, 1, 1));
+  return room;
+}
+
+function checkPrograms(renderer: THREE.WebGLRenderer): void {
+  const gl = renderer.getContext();
+  for (const program of renderer.info.programs ?? []) {
+    // Three reports a shader error only when the program is first used.
+    program.getUniforms();
+    if (gl.getProgramParameter(program.program as WebGLProgram, gl.LINK_STATUS) !== true) console.error(`a shader program did not link: ${program.name}`);
+  }
+  if (gl.isContextLost()) throw new Error("the graphics context was lost, so nothing was checked");
+}
+
+/** Compiles what the game draws, in the style that is on, and returns the number of shader programs. */
+export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>): Promise<number> {
+  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  const scene = new THREE.Scene();
+  const world = await loadWorld(scene, renderer);
+  const gfx = new Graphics(renderer, scene);
+  const { x, z } = world.features.spawns[0];
+  const y = world.heightAt(x, z);
+  scene.add(await thingsAt(x, y, z));
+  addEffects(scene, world);
+  const room = clubRoom();
+
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 8000);
+  camera.position.set(x, y + 3, z + 9);
+  camera.lookAt(x, y + 1, z);
+  scene.updateMatrixWorld();
+  camera.updateMatrixWorld();
+
+  const compiled = new Set<string>();
+  for (const tier of ["high", "low"] as const) {
+    quality.set(tier);
+    for (const hour of [12, 23]) {
+      world.setTimeOfDay(hour);
+      world.update(1 / 60, camera);
+      gfx.setHour(hour);
+      gfx.update(1, camera.position, false);
+      renderer.compile(scene, camera);
+      // Drawing the whole village without a graphics card takes far longer than compiling its shaders.
+      world.root.visible = false;
+      gfx.render(scene, camera, true);
+      world.root.visible = true;
+      checkPrograms(renderer);
+    }
+    renderer.compile(room, camera);
+    gfx.render(room, camera, false);
+    checkPrograms(renderer);
+    for (const [slot, materials] of given)
+      if (materials.some((m) => (renderer.properties.get(m) as { currentProgram?: unknown }).currentProgram)) compiled.add(slot);
+  }
+  const missed = [...given.keys()].filter((slot) => !compiled.has(slot));
+  if (missed.length) console.error(`src/debug/shaderWorld.ts never draws these hooks, so their shaders were not checked: ${missed.join(", ")}`);
+  return renderer.info.programs?.length ?? 0;
+}

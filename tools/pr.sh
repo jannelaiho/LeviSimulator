@@ -248,12 +248,10 @@ fi
 [ "$game_changed" = true ] || unit_state='passed (tools tests, in T0)'
 
 # The unit tests never compile a shader, so a changed one can break an art style unseen.
-if [ "$game_changed" = true ]; then
-  say 'test:pr: art style shaders'
-  if ! (cd "$root/game" && node tests/e2e/art-shaders.mjs --since "$base"); then
-    summary 'test:pr: art style shaders FAILED (see above)'
-    exit 1
-  fi
+say 'test:pr: art style shaders'
+if ! (cd "$root/game" && node tests/e2e/art-shaders.mjs --since "$base"); then
+  summary 'test:pr: art style shaders FAILED (see above)'
+  exit 1
 fi
 
 # The E2E run's output is kept to find the tests that failed in the pool and passed on their one rerun, alone.

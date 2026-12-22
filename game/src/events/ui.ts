@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import * as THREE from "three";
 import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
@@ -124,8 +125,10 @@ export class EventsUi {
         return `<div class="row ${cls}${targetKey === h.id ? " tgt" : ""}"><span class="t">${mmToClock(h.start)}–${mmToClock(h.end)}</span><span>${escapeHtml(stripEmoji(h.title))} <small>${escapeHtml(h.place)}</small>${cls === "now" ? " · NOW" : ""}</span></div>`;
       })
       .join("");
-    const html = onTouch(
-      `<h3>Today in Levi · ${weekdayName(wday)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`,
+    const html = keyText(
+      onTouch(
+        `<h3>Today in Levi · ${weekdayName(wday)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`,
+      ),
     );
     if (html !== this.html) {
       this.html = html;

@@ -1,3 +1,4 @@
+import { keyText } from "../ui/keyLayout";
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim/state";
@@ -309,7 +310,7 @@ export class Guide {
       ["Where", esc(e.where) + (p ? ` <span class="m">(${this.distText(p, s)})</span>` : "")],
       ["When", when],
       ["Price", esc(e.price)],
-      ["How", esc(onTouch(e.how))],
+      ["How", esc(keyText(onTouch(e.how)))],
       ["Done", dn === null ? "Nobody's counting" : dn ? "Yes. Respect." : "Not yet"],
     ];
     let acts = "";

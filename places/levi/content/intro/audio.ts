@@ -95,6 +95,7 @@ export class IntroAudio {
   private songs = new Map<MusicSeg, Song>();
   private sources = new Set<AudioScheduledSourceNode>();
   private lastT = -1;
+  private settings: AudioSettings | null = null;
   private engine: Engine | null = null;
   private scoreIn: BiquadFilterNode | null = null;
   private noteIdx = 0;
@@ -119,18 +120,15 @@ export class IntroAudio {
     const ctx = env.ctx;
     this.ctx = ctx;
     this.bank = env.bank;
-    const s = env.settings;
     this.out = ctx.createGain();
-    this.out.gain.value = s.muted ? 0 : s.master * 0.8;
     this.out.connect(env.dest);
     this.duck = ctx.createGain();
     this.duck.connect(this.out);
     this.music = ctx.createGain();
-    this.music.gain.value = s.music * 0.9;
     this.music.connect(this.duck);
     this.sfx = ctx.createGain();
-    this.sfx.gain.value = s.sfx * 0.9;
     this.sfx.connect(this.out);
+    this.followSettings(env.settings);
     this.noise = env.noise;
     this.engine = env.engine;
     this.scoreIn = ctx.createBiquadFilter();
@@ -143,6 +141,14 @@ export class IntroAudio {
       this.sweeps = score.sweeps;
     }
     for (const seg of segs) this.songs.set(seg, makeSong(seg.genre, seg.seed));
+  }
+
+  private followSettings(s: AudioSettings): void {
+    if (s === this.settings) return;
+    this.settings = s;
+    this.out!.gain.value = s.muted ? 0 : s.master * 0.8;
+    this.music!.gain.value = s.music * 0.9;
+    this.sfx!.gain.value = s.sfx * 0.9;
   }
 
   get running(): boolean {
@@ -159,6 +165,7 @@ export class IntroAudio {
   update(T: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.running) return;
+    if (!this.offline) this.followSettings(this.engine!.settings);
     const now = ctx.currentTime;
     this.drift = Number.isFinite(this.offset) ? now - (T + this.offset) : 0;
     if (!Number.isFinite(this.offset) || Math.abs(now - (T + this.offset)) > 0.25) {

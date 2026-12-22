@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "./keyLayout";
 import { stripEmoji } from "./theme";
 
 const KEY_RE = /^(Hold )?([A-Z0-9]|WASD|Space|Shift|Esc|Enter|Tab|Backspace|Click|LMB|RMB|[←→↑↓]|[A-Z] ?\/ ?[A-Z])$/;
@@ -8,12 +9,14 @@ let lastIn = "",
   lastChunks = false,
   lastOut = "";
 
+withKeyLayout(() => (lastIn = ""));
+
 export function promptHtml(p: string, chunks = false): string {
   // the line is rebuilt every frame but changes rarely
   if (p === lastIn && chunks === lastChunks) return lastOut;
   lastIn = p;
   lastChunks = chunks;
-  lastOut = build(p, chunks);
+  lastOut = keyText(build(p, chunks));
   return lastOut;
 }
 

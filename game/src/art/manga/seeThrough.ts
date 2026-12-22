@@ -3,10 +3,13 @@ import { INK_PASS } from "./page";
 
 const keeping = new WeakSet<THREE.Material>();
 
+/** Name tags, quest marks and icons: they lie over the picture, or are sprites that no fog may dim. */
+const isSign = (m: THREE.Material): boolean => !m.depthTest || (m instanceof THREE.SpriteMaterial && !m.fog);
+
 /** Alpha carries the light level for the ink pass, so glass and smoke must leave the alpha under them alone. Added light may raise it: a beam is bare paper. */
 function keepLight(this: THREE.Material): void {
-  if (INK_PASS.value !== 1 || !this.transparent || !this.depthTest) {
-    // a team that has faded in is solid again, and solid things write their own light; so does a name tag, which lies over the picture
+  if (INK_PASS.value !== 1 || !this.transparent || isSign(this)) {
+    // a team that has faded in is solid again, and solid things write their own light; so does a sign
     if (keeping.delete(this)) this.blending = THREE.NormalBlending;
     return;
   }

@@ -24,7 +24,12 @@ file in `game/src/events/kinds/`, so two threads adding kinds touch different fi
 5. **Errands that share the village main road** (lost, stranded, flight, wedding) must not land on the same day:
    guard with `has(...)` in `plan`, and extend the clash checks in `barwalk-unit.mjs`.
 6. **Timers in real seconds** (`realSecs` in `huskyrun/sim.ts` converts a happening's game minutes).
-7. **Unit test** the rules in `game/tests/<name>-unit.mjs`; E2E is not needed.
+7. **Shared between players:** name the happening in a message with `seedDay(h)`, never `seedT(h)`. Online, scheduled
+   happenings start around minute 899,000,000 and `validQuest` cuts numbers at 10,000,000, so the receiver would drop
+   the message. Refuse a cut number in the kind's own check (`validHusky`, `validTree`) and send a realistic start
+   through `validQuest` in the unit test. Test with two players on a **scheduled** happening (move
+   `__leviClock.debugOffsetMs` to its start): a debug `force()` one has a small start time and hides the fault.
+8. **Unit test** the rules in `game/tests/<name>-unit.mjs`; E2E is not needed.
 
 Core scheduled kinds (torch, fireworks, bus, ...) still live in `schedule.ts`. Do not add one there: slots 0 to 18 are taken and a
 new kind belongs in `kinds/` with the next free hash.

@@ -43,14 +43,28 @@ export function animePalette(p: SkyPalette): void {
   for (const k of [NIGHT, TWILIGHT, SUNNY]) k.hemiI = 1;
 }
 
+type Tone = readonly [night: number, dusk: number, day: number];
+const LIT: readonly Tone[] = [
+  [0.03, 0.7, 1.0],
+  [0.055, 0.62, 0.9],
+  [0.05, 0.36, 0.6],
+];
+const DARK: readonly Tone[] = [
+  [0.006, 0.03, 0.045],
+  [0.014, 0.065, 0.1],
+  [0.015, 0.07, 0.11],
+];
+
+function toneAt(t: Tone, twilight: number, sun: number, overcast: number): number {
+  const a = t[0] + (t[1] - t[0]) * twilight;
+  return (a + (t[2] - a) * Math.min(1, sun * 1.5)) * (1 - 0.25 * overcast);
+}
+
+function paint(c: C, tones: readonly Tone[], twilight: number, sun: number, overcast: number): void {
+  c.setRGB(toneAt(tones[0], twilight, sun, overcast), toneAt(tones[1], twilight, sun, overcast), toneAt(tones[2], twilight, sun, overcast));
+}
+
 export function animeCloudTones(lit: C, dark: C, twilight: number, sun: number, overcast: number): void {
-  const mix = (c: C, night: [number, number, number], dusk: [number, number, number], day: [number, number, number]) => {
-    const k = (i: number) => {
-      const a = night[i] + (dusk[i] - night[i]) * twilight;
-      return (a + (day[i] - a) * Math.min(1, sun * 1.5)) * (1 - 0.25 * overcast);
-    };
-    c.setRGB(k(0), k(1), k(2));
-  };
-  mix(lit, [0.03, 0.055, 0.05], [0.7, 0.62, 0.36], [1.0, 0.9, 0.6]);
-  mix(dark, [0.006, 0.014, 0.015], [0.03, 0.065, 0.07], [0.045, 0.1, 0.11]);
+  paint(lit, LIT, twilight, sun, overcast);
+  paint(dark, DARK, twilight, sun, overcast);
 }

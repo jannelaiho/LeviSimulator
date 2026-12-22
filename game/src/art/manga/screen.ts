@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import { castFrame, castUniforms } from "../castMap";
 import type { ArtFrame, ArtScreen } from "../hooks";
+import { LOW_INK, LOW_SPECKS } from "./low";
 import { printMenus } from "./menus";
 import { INK_PASS } from "./page";
 import { clearHaze } from "./patch";
@@ -129,6 +131,10 @@ vec2 hand( vec2 pg ) {
   return ( slow * 8.0 + fast * 2.6 ) * uS / uRes;
 }
 
+#ifdef LOW
+${LOW_INK}
+#endif
+
 void main() {
   vec2 pg = ( vUv * uRes + uSlide ) / uS;
   gUv = vUv + hand( pg );
@@ -144,12 +150,20 @@ void main() {
   else if ( tone.a < 0.02 && tone.g > 0.97 && max( tone.r, tone.b ) < 0.004 ) ink = 0.5;
   else if ( sky ) ink = skyInk( normalize( mat3( uCam ) * v ), px, tone );
   else {
-    float flat_ = upFacing( gUv );
-    vec2 s = shape( tone, pg, flat_ );
+    #ifdef LOW
+      vec4 low = lowContour( w0, dist );
+      vec3 l = low.xyz;
+      float flat_ = low.w, reach = viewReach( dist );
+      vec2 s = shape( tone, pg, flat_ );
+      if ( flat_ > 0.5 ) s.x = max( s.x, lowCast( tone, v, dist ) );
+    #else
+      float flat_ = upFacing( gUv ), reach = dist;
+      vec2 s = shape( tone, pg, flat_ );
+      vec3 l = contour( w0, dist );
+    #endif
     ink = s.x;
-    vec3 l = contour( w0, dist );
     float hair = l.y * step( 0.34, vn( pg * 0.05 + 40.0 ) );
-    float cut = max( l.z, 0.9 * detail( dist ) * step( s.y, 0.5 ) );
+    float cut = max( l.z, 0.9 * detail( reach ) * step( s.y, 0.5 ) );
     ink = mix( ink, 1.0, max( l.x, hair * step( s.x, 0.85 ) ) );
     // full light on pure black is a line somebody already drew: cutting it would leave two hollow ones
     float drawn = step( 0.99, tone.a ) * step( max( tone.r, max( tone.g, tone.b ) ), 0.02 );
@@ -174,6 +188,9 @@ void main() {
   float m = texture2D( tInk, vUv ).r;
   float a = texture2D( tInk, vUv + vec2( -t.x, t.y ) ).r, b = texture2D( tInk, vUv + t ).r;
   float c = texture2D( tInk, vUv - t ).r, d = texture2D( tInk, vUv + vec2( t.x, -t.y ) ).r;
+  #ifdef LOW
+    ${LOW_SPECKS}
+  #endif
   float lo = min( m, min( min( a, b ), min( c, d ) ) ), hi = max( m, max( max( a, b ), max( c, d ) ) );
   if ( hi - lo > 0.06 ) {
     vec2 dir = vec2( ( c + d ) - ( a + b ), ( a + c ) - ( b + d ) );
@@ -191,8 +208,9 @@ export class MangaScreen implements ArtScreen {
   readonly rt: THREE.WebGLRenderTarget;
   readonly mat: THREE.ShaderMaterial;
   private plate = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RedFormat, depthBuffer: false });
-  private print: THREE.ShaderMaterial;
+  readonly print: THREE.ShaderMaterial;
   private quad: FullScreenQuad;
+  private low = false;
   private printQuad: FullScreenQuad;
 
   constructor() {
@@ -218,6 +236,7 @@ export class MangaScreen implements ArtScreen {
         uOutdoor: { value: 1 },
         uTime: { value: 0 },
         uS: { value: 1 },
+        ...castUniforms,
         ...airUniforms(),
       },
     });
@@ -243,14 +262,22 @@ export class MangaScreen implements ArtScreen {
       this.rt.dispose();
       this.rt.samples = samples;
     }
+    if (this.low !== (samples === 0)) {
+      this.low = samples === 0;
+      for (const m of [this.mat, this.print]) {
+        m.defines = this.low ? { LOW: 1 } : {};
+        m.needsUpdate = true;
+      }
+    }
     this.rt.setSize(w, h);
     this.plate.setSize(w, h);
     (this.mat.uniforms.uRes.value as THREE.Vector2).set(w, h);
     this.mat.uniforms.uS.value = Math.max(0.6, h / 900);
   }
 
-  render(renderer: THREE.WebGLRenderer, { scene, camera: view, outdoor, time, lightSteps }: ArtFrame): void {
+  render(renderer: THREE.WebGLRenderer, { scene, camera: view, focus, outdoor, time, lightSteps }: ArtFrame): void {
     const camera = view as THREE.PerspectiveCamera;
+    castFrame(focus, this.low && outdoor && AIR.night <= 0.5);
     renderer.setRenderTarget(this.rt);
     renderer.clear();
     lightSteps[3] = INK_PASS.value = 1;

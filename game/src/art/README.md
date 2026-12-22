@@ -1,6 +1,7 @@
 # Art styles
 
-A player can choose how the game looks on their own screen. `Today` is the game as it is and has no code here. Every
+A player can choose how the game looks on their own screen. Today's look (id `today`) is
+the game as it is, is called `Default` in the menus, and has no code here. Every
 other style is one folder, `art/<id>/`, whose `index.ts` exports an `ArtStyle` ([hooks.ts](hooks.ts) lists and types
 every hook).
 
@@ -25,7 +26,8 @@ because the game builds its shaders, colours and models as its modules load. So:
 ## Adding a style
 
 1. Make `art/<id>/index.ts` with `export default { … } satisfies ArtStyle;`.
-2. Add a line to `ART_STYLES` in [styles.ts](styles.ts) with `ready: false`.
+2. Add a line to `ART_STYLES` in [styles.ts](styles.ts) with `ready: false`. The name is one or two words that
+   say what the player will see, and never a real artist, studio or comic.
 3. When it is finished, set `ready: true`. That puts it in the settings and the main menu.
 
 ## The hooks
@@ -49,6 +51,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Animals (`npc/beast`) | `materials.animals` |
 | The maps' own drawing (land, roads, runs, icons) | `values.map` |
 | The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
+| Ground shadows on Low graphics | `onWorld: castWorld`, then `castFrame` and `CAST_GLSL` from [castMap.ts](castMap.ts) |
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |
 
 `onSky`, `onFrame` and `models.layHeadlights` run every frame: allocate nothing in them.

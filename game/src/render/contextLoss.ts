@@ -45,7 +45,7 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => void): v
         return;
       }
       show(
-        `<div style="font:600 26px/1 var(--f-display,sans-serif);">Graphics reset, reloading…</div><div style="color:var(--muted,#a9bed0)">${leftStyle ? "Going back to today's look." : lost >= 2 ? "Switching to the lightest graphics." : "Your trip is saved."}</div>`,
+        `<div style="font:600 26px/1 var(--f-display,sans-serif);">Graphics reset, reloading…</div><div style="color:var(--muted,#a9bed0)">${leftStyle ? "Going back to the default look." : lost >= 2 ? "Switching to the lightest graphics." : "Your trip is saved."}</div>`,
       );
       // give the browser a moment (a restore may come); reload either way: custom GPU resources don't come back
       reloadT = window.setTimeout(() => location.reload(), 1800);

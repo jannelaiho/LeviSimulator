@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { artOnWorld } from "../../art/hooks";
 import { defineFeature } from "../../features/context";
+import type { Body } from "../../npc/common";
 import { litSpruces } from "../../world/litSpruces";
 import { forestRegistry } from "../../world/trees";
 import { SUN_DISC } from "../atmosphere";
+import { castPeople } from "./castPeople";
 import { setSunHaze } from "./sunHaze";
 import { TerrainShade } from "./terrainShade";
 
@@ -38,7 +40,11 @@ export default defineFeature("renderNext", {
         for (let i = 0; i < litSpruces.length; i += 3)
           if (Math.hypot(litSpruces[i] - x, litSpruces[i + 1] - z) < r) fn(litSpruces[i], litSpruces[i + 1], 0.3, litSpruces[i + 2]);
       },
-      people: () => ctx.npcs.bodies,
+      people: castPeople({
+        hittables: (out) => ctx.npcs.hittables(out as Body[]),
+        remotes: () => ctx.maybe("net")?.remotes.list,
+        eachCopy: (fn) => ctx.maybe("npcShare")?.eachCopy(fn),
+      }),
       player: () => {
         const p = ctx.state().player;
         return p.mode === "walk" || p.mode === "ski" ? p : null;

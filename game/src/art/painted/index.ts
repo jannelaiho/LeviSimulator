@@ -1,5 +1,6 @@
 import { type IUniform, Matrix4 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
+import { drawAnimal } from "./animals";
 import { BRUSH_FS, SHOW_FS, UNLINED } from "./brush";
 import { dabTexture } from "./dabs";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
@@ -9,6 +10,7 @@ import { cloudCover, cloudPaints, PAINTED_SKY_MAIN, winterAir } from "./sky";
 import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "./snow";
 import { forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { repaint, TAG_TREE, tagged } from "./tag";
+import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
 
 function edit(text: string, from: string, to: string): string {
   if (!text.includes(from)) throw new Error(`painted: the game's shader changed near "${from}"`);
@@ -90,6 +92,12 @@ export default {
         sh.vertexShader = drawnPeopleVertex(sh.vertexShader);
       });
     },
+    things: drawThing,
+    glass: drawGlass,
+    bubbles: drawBubble,
+    lampPools: paintLampPool,
+    sparks: paintSpark,
+    animals: drawAnimal,
     outline(m) {
       m.fragmentShader = BRUSH_FS;
       Object.assign(m.uniforms, eye, { tDab: { value: dabTexture() } });
@@ -100,6 +108,8 @@ export default {
   },
   values: {
     outline: (today) => ({ ...today, line: today.allowed ? 1 : UNLINED, ao: 0 }),
+    vehiclePart,
+    parkedPart,
     sunLift: () => 0,
   },
   models: { tree: forestTree, villageSpruce },

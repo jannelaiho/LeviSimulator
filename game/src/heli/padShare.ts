@@ -7,7 +7,7 @@ const CLEAR_M = ROTOR_R * 2;
 const CLEAR_ABOVE_M = 4;
 
 /** metres from the pad within which helicopters are kept apart */
-export const STAND_MAX_M = 60;
+const STAND_MAX_M = 60;
 /** a stand needs only its rotor clear, which keeps it close to the pad */
 const STAND_FIT = { radius: ROTOR_R, room: 0, step: 3, maxR: STAND_MAX_M };
 /** seconds one left standing puts up with a pilot in its place: longer than one who boards beside it is drawn gliding across, and than a passenger takes to notice the pilot got out */
@@ -20,6 +20,8 @@ export interface Spot3 {
 }
 
 export const onPad = (pad: Spot3, h: Spot3): boolean => h.y - pad.y < CLEAR_ABOVE_M && Math.hypot(h.x - pad.x, h.z - pad.z) < CLEAR_M;
+
+export const nearPad = (pad: Spot3 | null, h: Spot3): pad is Spot3 => !!pad && Math.hypot(h.x - pad.x, h.z - pad.z) <= STAND_MAX_M;
 
 /** the nearest level, open ground beside the pad where no other helicopter stands */
 export const findStand = (pad: Spot3, p: Probes, occupied: (at: Spot3) => boolean): Site | null =>

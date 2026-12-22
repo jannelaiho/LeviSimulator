@@ -286,18 +286,18 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   const r = new m.RemoteHelis(() => 200);
   const seen = () => {
     r.see(4, pad.x, pad.y, pad.z, 0, w, DT);
-    r.frame(cam, DT);
+    r.frame(cam, DT, pad, null);
   };
   seen();
   check(r.outranks(7, pad) && !r.outranks(2, pad), "of two who rent at once, only the higher id moves off the pad");
   check(!r.outranks(7, { x: 40, y: 200, z: 20 }), "one standing elsewhere is left alone");
-  for (let i = 0; i < 3; i++) r.frame(cam, DT);
+  for (let i = 0; i < 3; i++) r.frame(cam, DT, pad, null);
   check(r.occupies(pad) && !r.outranks(7, pad), "one its pilot left takes the pad, but moves nobody");
   const other = (x, landed, frames) => {
     w.landed = landed;
     for (let i = 0; i < frames; i++) {
       r.see(9, x, pad.y + (landed ? 0 : 2), pad.z, 0, w, DT);
-      r.frame(cam, DT);
+      r.frame(cam, DT, pad, null);
     }
   };
   other(pad.x + 1, true, 30);
@@ -310,6 +310,25 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(r.pose(4), "nor one that stands beside it");
   other(pad.x + 1, true, 70);
   check(!r.pose(4) && r.pose(9) && r.crowds(pad), "a pilot who stays in its place replaces the one left there");
+}
+
+{
+  const pad = { x: 10, y: 200, z: 20 };
+  const cam = new m.PerspectiveCamera();
+  const w = { pitch: 0, roll: 0, rpm: 0, landed: true };
+  const left = (x, own) => {
+    const r = new m.RemoteHelis(() => 200);
+    cam.position.set(x, 202, 30);
+    r.see(4, x, 200, pad.z, 0, w, DT);
+    for (let i = 0; i < 90; i++) {
+      if (!own) r.see(9, x + 1, 200, pad.z, 0, w, DT);
+      r.frame(cam, DT, pad, own);
+    }
+    return !!r.pose(4);
+  };
+  check(!left(pad.x, { x: pad.x + 2, y: 200, z: 20 }), "the player's own helicopter replaces one left where it lands");
+  check(left(pad.x, { x: pad.x + 14, y: 200, z: 20 }), "but not one it stands beside");
+  check(!left(pad.x + 40, null) && left(pad.x + 500, null), "one left far from the pad stays, whoever lands by it");
 }
 
 {

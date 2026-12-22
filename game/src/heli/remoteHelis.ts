@@ -3,7 +3,7 @@ import { buildHelicopter, type Helicopter } from "./model";
 import { SPOOL_DOWN_S } from "./pilot";
 import { RotorVoice, rotorEngine } from "./rotorSound";
 import type { HeliWire } from "./wire";
-import { CROWD_S, onPad, type Spot3 } from "./padShare";
+import { CROWD_S, nearPad, onPad, type Spot3 } from "./padShare";
 
 /** metres from the camera beyond which a parked helicopter is taken away */
 const PARK_GONE_M = 150;
@@ -132,12 +132,13 @@ export class RemoteHelis {
     g.rotation.set(s.pitch, yaw, -s.roll, "YXZ");
   }
 
-  frame(camera: THREE.Camera, dt: number): void {
+  /** `pad`: near it, one left standing goes when a pilot takes its place; `own`: the player's own helicopter while they sit in it on the ground */
+  frame(camera: THREE.Camera, dt: number, pad: Spot3 | null, own: Spot3 | null): void {
     camera.getWorldPosition(_cam);
     for (const [id, s] of this.shown) {
       if (s.frame !== this.frameNo) {
         s.rpm = Math.max(0, s.rpm - dt / SPOOL_DOWN_S);
-        s.crowdT = this.crowds(s) ? s.crowdT + dt : 0;
+        s.crowdT = nearPad(pad, s) && ((own && onPad(s, own)) || this.crowds(s)) ? s.crowdT + dt : 0;
         if (s.air > AIR_GONE_M || s.crowdT > CROWD_S || _cam.distanceTo(s.heli.group.position) > PARK_GONE_M) {
           this.drop(id, s);
           continue;

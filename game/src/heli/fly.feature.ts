@@ -13,7 +13,7 @@ import { buildHelicopter, SKID_Y } from "./model";
 import { type Flight, LIFT_RPM, newFlight, type Probes, type Stick, SPOOL_DOWN_S, stepFlight } from "./pilot";
 import { SEAT_LIFT } from "./seats";
 import { PAD_R } from "./site";
-import { CROWD_S, padTaken, STAND_MAX_M } from "./padShare";
+import { CROWD_S, nearPad, padTaken } from "./padShare";
 import { RemoteHelis } from "./remoteHelis";
 import { FlatRotor } from "./rotorSound";
 import { heliFromWire, heliToWire, type HeliWire } from "./wire";
@@ -57,6 +57,9 @@ const HINT_SPOOL = "The rotors are winding up…";
 const HINT_LAND_FIRST = "Land first. It is a long way down.";
 /** seconds the land-first line shows after Get out is pressed in the air */
 const LAND_FIRST_S = 3;
+const HINT_FULL = "There is no room for another helicopter. Come back when one has left.";
+/** seconds the no-room line shows */
+const FULL_S = 5;
 /** one pad for the whole flight: swapping buttons under a held finger would leave its key held */
 const PAD = [
   { code: "Space", label: "Up" },
@@ -90,6 +93,7 @@ interface Fly {
   crowdT: number;
   engine: boolean;
   landFirstUntil: number;
+  fullUntil: number;
   camDist: number;
   pad: boolean;
   stick: Stick;
@@ -146,8 +150,7 @@ function board(k: Fly, s: SimState, f: Flight): void {
 
 /** moves a helicopter standing on or near the pad to free ground beside it; false when it stands elsewhere or there is none */
 function standAside(k: Fly, f: Flight): boolean {
-  const pad = k.heliPad.padPose;
-  if (!pad || Math.hypot(f.x - pad.x, f.z - pad.z) > STAND_MAX_M) return false;
+  if (!nearPad(k.heliPad.padPose, f)) return false;
   const at = k.heliPad.standBeside((h) => k.remote.occupies(h));
   if (!at) return false;
   f.x = at.x;
@@ -176,7 +179,7 @@ function start(k: Fly, s: SimState): boolean {
   const p = heliPad.padPose;
   const f = newFlight(p.x, p.y, p.z, p.yaw);
   if (k.remote.occupies(p) && !standAside(k, f)) {
-    ctx.toast("There is no room for another helicopter. Come back when one has left.", "bad");
+    k.fullUntil = performance.now() + FULL_S * 1000;
     return false;
   }
   s.stats.money -= FLY_FARE;
@@ -326,7 +329,7 @@ const onPlayerFrame = (k: Fly, f: FrameInfo): void => {
   }
 };
 
-function mountRemotes(ctx: Ctx, remote: RemoteHelis, heliPad: Handles["heli"]): typeof remoteMount.pose {
+function mountRemotes(ctx: Ctx, remote: RemoteHelis, heliPad: Handles["heli"], own: () => Flight | null): typeof remoteMount.pose {
   ctx.world.root.add(remote.root);
   const prevPose = remoteMount.pose;
   remoteMount.pose = (id, s, on, tp, look, y, time, dt) => {
@@ -338,8 +341,9 @@ function mountRemotes(ctx: Ctx, remote: RemoteHelis, heliPad: Handles["heli"]): 
   };
   let taken = false;
   ctx.onFrame("afterRemotes", (f) => {
-    remote.frame(ctx.camera, f.paused ? 0 : f.dt);
     const pad = heliPad.padPose;
+    const flight = own();
+    remote.frame(ctx.camera, f.paused ? 0 : f.dt, pad, flight?.landed ? flight : null);
     if (!pad) return;
     const now = padTaken(taken, remote.occupies(pad), ctx.camera.position.distanceTo(_probe.set(pad.x, pad.y, pad.z)), HOME_M);
     if (now === taken) return;
@@ -403,7 +407,7 @@ export default defineFeature("heliFly", {
     const ground = (x: number, z: number): number => world.heightAt(x, z);
 
     const remote = new RemoteHelis(ground);
-    const prevPose = mountRemotes(ctx, remote, heliPad);
+    const prevPose = mountRemotes(ctx, remote, heliPad, () => k.flight);
 
     const model = buildHelicopter();
     const rotor = new FlatRotor();
@@ -429,6 +433,7 @@ export default defineFeature("heliFly", {
       crowdT: 0,
       engine: true,
       landFirstUntil: 0,
+      fullUntil: 0,
       camDist: 0,
       pad: false,
       stick: { fwd: 0, turn: 0, lift: 0 },
@@ -471,7 +476,7 @@ export default defineFeature("heliFly", {
     ctx.onFrame("player", (f) => onPlayerFrame(k, f));
 
     ctx.onPromptOverride((s) => {
-      if (!k.flight || s !== k.bound) return null;
+      if (!k.flight || s !== k.bound) return performance.now() < k.fullUntil ? HINT_FULL : null;
       if (k.flight.rpm < LIFT_RPM) return HINT_SPOOL;
       if (performance.now() < k.landFirstUntil) return HINT_LAND_FIRST;
       return "";

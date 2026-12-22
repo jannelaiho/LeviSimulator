@@ -34,7 +34,10 @@ if ( styleL.w > 0.5 ) {
     #ifdef KUNTA_WALL
       diffuseColor.rgb *= max( 2.1, 0.055 / max( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ), 0.006 ) ); // timber stain is nearly black; painted from a list it is brick or brown
     #endif
-    vec3 kFlat = kOn ? ${glsl(INKS.butter)} : kuntaInk( diffuseColor.rgb );
+    vec3 kFlat = kuntaInk( diffuseColor.rgb );
+    #ifndef KUNTA_GROUND
+      if ( kOn ) kFlat = ${glsl(INKS.butter)};
+    #endif
     #ifdef KUNTA_WALL
       if ( kFlat.r < 0.13 ) kFlat = ${glsl(INKS.brick)};
     #endif

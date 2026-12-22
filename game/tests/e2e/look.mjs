@@ -537,8 +537,8 @@ try {
     }
     console.log(JSON.stringify(line));
   }
-  // an offline preview has no Worker, so its API calls fail with 502; a profile run still fails on real page errors
-  const errs = realErrors(page, opt.profile ? /Failed to load resource: the server responded with a status of 502/ : undefined);
+  // an offline preview has no Worker, so its API calls fail with 502
+  const errs = realErrors(page, /Failed to load resource: the server responded with a status of 502/);
   if (errs.length) {
     failed = true;
     console.log(JSON.stringify({ errors: errs.slice(0, 5) }));

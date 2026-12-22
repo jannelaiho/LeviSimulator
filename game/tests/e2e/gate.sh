@@ -12,6 +12,7 @@
 # for its slots is logged on stderr.
 #
 # E2E_GATE_SLOTS  how many browsers may run at once on the machine (default 5)
+# A high-graphics look run (look.mjs --gfx high) takes every slot when the machine has under 24 GB of memory.
 # E2E_GATE_NEED   slots this command takes (default: 1, or the worker count of a suite run); capped at E2E_GATE_SLOTS
 # E2E_GATE_DIR    where the slot locks live (default: a directory under the system temp dir, shared by all checkouts)
 SLOTS=${E2E_GATE_SLOTS:-5}
@@ -30,6 +31,13 @@ if [ "$suite" = 1 ]; then
     *) need=$last ;;
   esac
 fi
+# a high-graphics look run on software WebGL uses several GB: on a machine under 24 GB it takes every slot
+case " $* " in
+  *look.mjs*"--gfx high"* | *look.mjs*"--gfx=high"*)
+    mem_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null)
+    if [ -n "${mem_kb:-}" ] && [ "$mem_kb" -lt 25165824 ]; then need=$SLOTS; fi
+    ;;
+esac
 need=${E2E_GATE_NEED:-$need}
 [ "$need" -lt 1 ] && need=1
 [ "$need" -gt "$SLOTS" ] && need=$SLOTS

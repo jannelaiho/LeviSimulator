@@ -160,6 +160,7 @@ if (screen) {
     twilight: 0,
     sunDeg: 20,
     sun: 1 - (Number(q.get("night")) || 0),
+    sunClear: 1,
     cloud: 0,
     snow: 0,
     aurora: 0,

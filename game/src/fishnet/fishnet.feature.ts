@@ -254,6 +254,10 @@ function noteSaved(st: FishnetFeature, s: SimState): void {
   st.hasRing = findsOf(s).includes("ring");
 }
 
+function work(st: FishnetFeature, dt: number, s: SimState): void {
+  if (st.busyT > 0) st.busyT = atNet(st, s) ? st.busyT - dt : 0;
+}
+
 function update(st: FishnetFeature, dt: number, s: SimState, eye: THREE.Vector3): void {
   if (s !== st.state) {
     st.state = s;
@@ -266,10 +270,6 @@ function update(st: FishnetFeature, dt: number, s: SimState, eye: THREE.Vector3)
   if (st.dayT <= 0) {
     st.dayT = DAY_CHECK_S;
     st.today = dayOf(now(st.ctx));
-  }
-  if (st.busyT > 0) {
-    st.busyT -= dt;
-    if (!atNet(st, s)) st.busyT = 0;
   }
   if (st.lineT > 0) st.lineT = leftTheSpot(st, s) ? 0 : st.lineT - dt;
   const n = s.fishnet;
@@ -338,6 +338,8 @@ export default defineFeature("fishnet", {
     ctx.onPromptOverride(() => (st && st.lineT > 0 ? st.line : null));
     ctx.onFrame("afterNpcs", (f) => {
       if (!st) return;
+      // friends go on seeing this player while the map is open, so the work ends in real time
+      work(st, f.dt, f.state);
       update(st, f.paused ? 0 : f.dt, f.state, ctx.camera.position);
       if (holdsCatch(phaseOf(st, f.state))) eventMarkers.push(marker);
     });

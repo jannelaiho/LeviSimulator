@@ -260,15 +260,16 @@ export function surfacePixels(size: number): Uint8Array {
 }
 
 let shared: Painting | null = null;
-let uploaded = false;
+let texture: THREE.DataTexture | null = null;
 /** An idle job, so the first door opens without waiting for the texture. */
-export const prepareSurfaces = (): boolean => uploaded || paintRow((shared ??= blank(SIZE)));
+export const prepareSurfaces = (): boolean => !!texture || paintRow((shared ??= blank(SIZE)));
 
 function surfaceTexture(): THREE.DataTexture {
+  if (texture) return texture;
   while (!prepareSurfaces());
   const t = new THREE.DataTexture(shared!.pixels, SIZE, SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
   shared = null;
-  uploaded = true;
+  texture = t;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;

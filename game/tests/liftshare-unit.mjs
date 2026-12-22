@@ -95,11 +95,12 @@ const tick = (p, phase) => {
   for (const [ph, fn] of p.hooks.onTick) if (ph === phase) fn({ state: p.state });
 };
 const board = (p, lift, liftS) => Object.assign(p.state.player, { mode: "lift", liftId: lift, liftS });
-const run = (seconds) => {
+const run = (seconds, hidden = null) => {
   for (let n = Math.round(seconds / DT); n > 0; n--) {
     clock += DT * 1000;
     deliver();
     for (const p of room) {
+      if (p === hidden) continue;
       if (!p.paused && p.state.player.mode === "lift" && !p.state.liftStall) p.state.player.liftS += 5 * DT;
       for (const fn of p.hooks.onFrame) fn({ dt: DT, playing: true, paused: p.paused, state: p.state });
     }
@@ -157,7 +158,7 @@ reset();
   Object.assign(a.state.player, { mode: "walk", liftId: null });
   run(10);
   ok(a.stalled.has("north") && !a.stall.active, "the lift stands still for the others when one jumps off");
-  run(M.HOLD_S - 10);
+  run(M.HOLD_S + M.REST_S);
   b.paused = false;
   run(1);
   ok(!b.state.liftStall && !a.stalled.size && b.paid.length === 1, "a friend behind an open map starts again on time");
@@ -237,6 +238,35 @@ reset();
   b.net.client.isOnline = true;
   run(1);
   ok(!late.stalled.size, "a bail during a lost connection is told after it");
+}
+reset();
+{
+  const [a, b] = [player(1), player(2)];
+  board(a, "north", 300);
+  board(b, "north", 400);
+  run(DT);
+  run(35, b);
+  a.stall.force();
+  run(2, b);
+  run(14);
+  ok(b.state.liftStall && at(b) < 402, "a stop that began while the window was hidden lasts as long as for the others");
+  a.talk.run(a.state, []);
+  a.net.onWelcome("one", false);
+  a.net.onWelcome("two", false);
+  run(1);
+  ok(!a.state.liftStall && !a.paid.length, "leaving the room earns no tip");
+}
+reset();
+{
+  const [a, b] = [player(1, { time: 1500 }), player(2, { time: 1500 })];
+  board(a, "north", 0);
+  while (!a.state.liftStall) run(1);
+  while (a.state.liftStall) run(1);
+  a.state.player.liftS = 0;
+  board(b, "north", 0);
+  run(170);
+  const n = (p) => p.toasts.filter((t) => t === M.LINES.stop || t === M.LINES.hang).length;
+  ok(n(a) === 1 && n(b) === 0, "whoever boards after the day's fault does not stop the lift again");
 }
 reset();
 {

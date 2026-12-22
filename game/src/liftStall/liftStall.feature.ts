@@ -107,6 +107,13 @@ function endEncounter(st: StallSt, bail = false) {
   } else st.rider.visible = false;
 }
 
+function sinceSeen(st: StallSt): number {
+  const now = performance.now();
+  const passed = (now - st.seenAt) / 1000;
+  st.seenAt = now;
+  return passed;
+}
+
 function maybeStop(st: StallSt, s: SimState): void {
   const p = s.player;
   const path = p.mode === "lift" && p.liftId ? st.ctx.simWorld.liftPath(p.liftId) : null;
@@ -155,6 +162,7 @@ function installSharing(st: StallSt): void {
       const path = st.ctx.simWorld.liftPath(lift);
       const from = net.remotes.map.get(id)?.cur;
       if (path?.type !== "chair_lift" || (from && offLine(path.points, from.x, from.z) > BESIDE_M)) return;
+      st.stops.tick(sinceSeen(st));
       if (op === "done") return st.stops.end(lift);
       st.sayIn = SAY_AGAIN_S * (1 + Math.random() / 2);
       if (st.stops.begin(lift, (data[1] as number) / 10)) st.stoppedOn.set(lift, dayOf(st.ctx.state().time));
@@ -164,7 +172,10 @@ function installSharing(st: StallSt): void {
   const before = net.onWelcome;
   net.onWelcome = (name, resumed) => {
     before?.(name, resumed);
-    if (room && name !== room) st.stops.clear();
+    if (room && name !== room) {
+      st.stops.clear();
+      st.talked = false;
+    }
     room = name;
   };
   st.ctx.onDispose(() => {
@@ -186,9 +197,8 @@ function installFrame(st: StallSt): void {
     }
     const p = s.player;
     const riding = p.mode === "lift" ? p.liftId : null;
-    const now = performance.now();
-    const passed = st.net.client.isOnline ? (now - st.seenAt) / 1000 : f.paused || !f.playing ? 0 : f.dt;
-    st.seenAt = now;
+    const real = sinceSeen(st);
+    const passed = st.net.client.isOnline ? real : f.paused || !f.playing ? 0 : f.dt;
     st.stops.tick(passed);
     if (f.playing && !f.paused && !st.active) maybeStop(st, s);
     const stopped = st.stops.left(riding) > 0;
@@ -246,7 +256,7 @@ function installFrame(st: StallSt): void {
       return;
     }
     if (!stopped) {
-      const earned = st.talked && !!riding && st.stops.known(riding);
+      const earned = st.talked;
       st.hanging = null;
       jolt(p);
       endEncounter(st);

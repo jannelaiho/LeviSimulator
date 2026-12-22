@@ -1,4 +1,6 @@
 import { FLOOD_TINT_GLSL } from "./lights";
+import { PAINTED } from "../render/painted/on";
+import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "../render/painted/snow";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { wxBareU, wxPowderU } from "../weather/state";
 import * as THREE from "three";
@@ -436,12 +438,12 @@ if (uBare > 0.0) {
   col = mix(col, soil, bareM);
   surfN.xz *= 1.0 - bareM * 0.6;
 }
-diffuseColor.rgb = col;
+${PAINTED ? PAINTED_SNOW_F : ""}diffuseColor.rgb = col;
 `;
 
 const NORMAL_F = `
 normal = normalize(normal + mat3(viewMatrix) * vec3(surfN.x, 0.0, surfN.z) * 0.55 * (0.4 + 0.6 * uSnowDay));
-`;
+${PAINTED ? PAINTED_SNOW_NORMAL_F : ""}`;
 
 const EMISSIVE_F = `
 vec2 glow2 = texture2D(uGlowMap, suv).rg;
@@ -471,7 +473,7 @@ if (uHiDetail > 0.5) {
 #if NUM_DIR_LIGHTS > 0
   float snl = dot(normal, directionalLights[0].direction);
   float scatter = smoothstep(-0.45, 0.0, snl) * (1.0 - smoothstep(0.0, 0.5, snl));
-  totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.82) * scatter * uSnowDay * (1.0 - lake) * (1.0 - rmask) * (1.0 - fr * 0.6) * 0.2;
+  totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.82) * scatter * uSnowDay * (1.0 - lake) * (1.0 - rmask) * (1.0 - fr * 0.6) * ${PAINTED ? "0.0" : "0.2"};
 #endif
 }
 // sparkling snow crystals near the viewer, twinkling as the camera moves
@@ -489,7 +491,7 @@ if (uHiDetail > 0.5) {
   // a glint smaller than a pixel would shimmer: widen it and spend the same energy
   float pxC = length(fwidth(wp)) * 16.0;
   float rad = max(0.16, pxC * 0.9);
-  float gl = lobe * (1.0 - smoothstep(rad * 0.4, rad, length(gf))) * min(1.0, 0.0256 / (rad * rad));
+  float gl = ${PAINTED ? "0.0" : "1.0"} * lobe * (1.0 - smoothstep(rad * 0.4, rad, length(gf))) * min(1.0, 0.0256 / (rad * rad));
   float lit = clamp(dot(directionalLights[0].color, vec3(0.333)), 0.0, 1.0);
   gl *= (1.0 - smoothstep(10.0, 45.0, dist)) * (1.0 - rmask) * (1.0 - lake) * lit * (1.0 - smoothstep(0.3, 0.6, slope));
   vec3 gcol = mix(vec3(1.0, 0.97, 0.92), vec3(0.75, 0.9, 1.0), hsh(gc + 11.3));

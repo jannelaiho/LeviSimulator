@@ -1,5 +1,6 @@
 import { highWeather } from "../world/stormVisual";
 import * as THREE from "three";
+import { PAINTED } from "../render/painted/on";
 import { audio } from "../audio";
 import { Rng } from "../npc/rng";
 import { firePlan } from "./firePlan";
@@ -271,6 +272,7 @@ export class Aurora {
     this.mesh.renderOrder = -997;
     this.mesh.visible = false;
     this.mesh.name = "ev-aurora";
+    this.mat.visible = !PAINTED;
   }
   private geometry(): THREE.BufferGeometry {
     const pos: number[] = [],

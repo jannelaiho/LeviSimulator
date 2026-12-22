@@ -1,5 +1,7 @@
 // so the "Stylised lighting" toggle is one write per frame and never recompiles anything.
 import * as THREE from "three";
+import { dimLampsByDay } from "./painted/cel";
+import { PAINTED } from "./painted/on";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
 export const STYLE_L = new Float32Array([0, 0, 0, 0]);
@@ -14,9 +16,10 @@ float styleRamp( float x ) {
   // three soft steps (lit / half tone / shade) with smooth, not cel-hard, transitions
   float b = x * 3.0;
   float s = ( floor( b ) + smoothstep( 0.28, 0.72, fract( b ) ) ) / 3.0;
-  return mix( x, s, styleL.x );
+  return ${PAINTED ? "mix( smoothstep( 0.015, 0.2, x ), x, 0.35 )" : "mix( x, s, styleL.x )"};
 }
 `;
+if (PAINTED) dimLampsByDay();
 const DOT_NL = "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );";
 for (const k of ["lights_lambert_pars_fragment", "lights_phong_pars_fragment", "lights_physical_pars_fragment"]) {
   if (C[k].includes(DOT_NL)) C[k] = C[k].replace(DOT_NL, "float dotNL = styleRamp( saturate( dot( geometryNormal, directLight.direction ) ) );");

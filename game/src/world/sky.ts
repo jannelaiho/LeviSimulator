@@ -8,6 +8,8 @@ import { weather } from "../render/weather";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
 import { quality } from "../render/quality";
 import { place } from "../place";
+import { PAINTED } from "../render/painted/on";
+import { cloudPaints, PAINTED_SKY_MAIN, winterAir } from "../render/painted/sky";
 import { sunAltAz, type SunPos } from "../season/solar";
 
 const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
@@ -53,6 +55,7 @@ const LOW_SUN = {
   dir: new THREE.Color("#ff9448"),
   glow: new THREE.Color("#ffb47a"),
 };
+if (PAINTED) winterAir({ NIGHT, TWILIGHT, SUNNY, LOW_SUN });
 const _sunDir = new THREE.Vector3();
 const _pos: SunPos = { alt: 0, az: 0 };
 const DEG = Math.PI / 180;
@@ -76,7 +79,7 @@ const DAY_CLOUD = {
 };
 const _oc = new THREE.Color();
 const _aur = new THREE.Color("#5dffa0");
-const MID_NIGHT = new THREE.Color("#081232");
+const MID_NIGHT = new THREE.Color(PAINTED ? "#17303d" : "#081232");
 const MID_TWI = new THREE.Color("#6a88b6");
 const GLOW_AM = new THREE.Color("#f0d2a8");
 const GLOW_PM = new THREE.Color("#f6e6b8");
@@ -126,6 +129,8 @@ export class Sky {
         uCloudLit: { value: new THREE.Color() },
         uCloudDark: { value: new THREE.Color() },
         uCirrus: { value: 0 },
+        uDay: { value: 0 },
+        uAur: { value: 0 },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -140,7 +145,7 @@ export class Sky {
         uniform vec3 uMid;
         uniform float uRidge;
         uniform vec3 uSunDir, uCloudLit, uCloudDark;
-        uniform float uSunAmt, uCover, uOct, uCirrus;
+        uniform float uSunAmt, uCover, uOct, uCirrus, uDay, uAur;
         uniform vec2 uCloudOff;
         varying vec3 vDir;
         float hash(vec2 p) {
@@ -168,7 +173,10 @@ export class Sky {
           float h = 0.5 * sin(a * 3.0 + s) + 0.3 * sin(a * 7.0 + s * 2.3) + 0.17 * sin(a * 13.0 + s * 4.1) + 0.08 * sin(a * 29.0 + s * 1.7);
           return h * 0.5 + 0.5;
         }
-        void main() {
+        ${
+          PAINTED
+            ? PAINTED_SKY_MAIN
+            : `void main() {
           vec3 d = normalize(vDir);
           float el = max(d.y, 0.0);
           // painted gradient: horizon -> soft mid band -> zenith, with faint brush-like steps
@@ -242,6 +250,7 @@ export class Sky {
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
+        }`
         }`,
       side: THREE.BackSide,
       depthWrite: false,
@@ -301,7 +310,7 @@ export class Sky {
     this.group.add(stars);
 
     this.aurora = new Aurora(quality.tier === "low");
-    this.group.add(this.aurora.mesh);
+    if (!PAINTED) this.group.add(this.aurora.mesh);
 
     scene.add(this.group);
 
@@ -454,7 +463,8 @@ export class Sky {
     this.setClouds(t, S, cl, bz, grey, greyLight);
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
-    this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
+    if (PAINTED) this.domeMat.uniforms.uAur.value = this.auroraVis();
+    else this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
   }
 
   get zenithColor(): THREE.Color {
@@ -475,8 +485,12 @@ export class Sky {
       .copy(u.uMid.value as THREE.Color)
       .multiplyScalar(0.8)
       .lerp(lit, 0.12);
+    if (PAINTED) {
+      u.uDay.value = Math.max(t * 0.75, s);
+      cloudPaints(lit, u.uCloudDark.value as THREE.Color, u.uDay.value, cl);
+    }
     // wisps only by day: at night a clear sky stays cloudless, so the stars and aurora drawn over the dome are not covered
-    u.uCover.value = 0.92 * cl + 0.18 * (1 - cl) * Math.max(t, s);
+    u.uCover.value = PAINTED ? 0.3 + 0.7 * cl : 0.92 * cl + 0.18 * (1 - cl) * Math.max(t, s);
     u.uOct.value = quality.tier === "low" ? 3 : 5;
     // thin streaks by day and at dusk; a thick deck or a storm replaces them, and a night sky stays clear for the stars
     u.uCirrus.value = Math.max(t, s) * (1 - cl) * (1 - bz) * 0.8;

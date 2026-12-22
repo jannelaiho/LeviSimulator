@@ -1,3 +1,6 @@
+import { celFragment, celVertex } from "../../render/painted/cel";
+import { PAINTED } from "../../render/painted/on";
+import { drawnPeople, drawnPeopleVertex } from "../../render/painted/people";
 import type { Joints } from "./mesh";
 
 const TEXEL = 25 * 3;
@@ -516,9 +519,13 @@ export function surfacePatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
     .replace("#include <color_fragment>", "shadeCharacter(diffuseColor.rgb, bodyRoughness);")
     .replace("#include <roughnessmap_fragment>", "float roughnessFactor = bodyRoughness;")
     .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
+  if (!PAINTED) return;
+  sh.vertexShader = celVertex(drawnPeopleVertex(sh.vertexShader));
+  sh.fragmentShader = celFragment(drawnPeople(sh.fragmentShader));
 }
 
 export function depthPatch(sh: Shader, uniforms: Uniforms, j: Joints): void {
   Object.assign(sh.uniforms, uniforms);
   sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${vertexHead(j)}`).replace("#include <begin_vertex>", SKIN + POSITION);
+  if (PAINTED) sh.vertexShader = drawnPeopleVertex(sh.vertexShader);
 }

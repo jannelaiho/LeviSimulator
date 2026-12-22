@@ -41,6 +41,8 @@ import { NUM_KEYS, ROOT_KEYS } from "./poseKeys";
 import { kickSledPose, sledRidePose } from "./ridePose";
 import { climbPoseLocal } from "./climbPose";
 import { isHotTubSeat } from "../world/seats";
+import { PAINTED } from "../render/painted/on";
+import { carrierLook, PostRound } from "../render/painted/postRound";
 import type { GrabKind } from "../sim/tricks";
 
 const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1, roll: false, skiFall: false, nx: 0, ny: 1, nz: 0 };
@@ -95,7 +97,8 @@ function gondolaProp(): THREE.Group {
 export class Avatar {
   readonly root = new THREE.Group();
   private batch = new CharacterBatch(1, "player");
-  look = playerLook();
+  look = PAINTED ? carrierLook(playerLook()) : playerLook();
+  private post = PAINTED ? new PostRound() : null;
   private renderedHead = new THREE.Vector3();
   private target: Pose = newPose();
   pose: Pose = newPose();
@@ -151,6 +154,7 @@ export class Avatar {
     this.batch.glow.value = 0.12;
     this.root.add(this.batch.group, this.chair, this.gondola);
     this.chair.visible = this.gondola.visible = false;
+    if (this.post) this.root.add(this.post.group);
     if (features) for (const l of features.lifts) this.liftTypes.set(l.id, l.type);
   }
 
@@ -248,6 +252,11 @@ export class Avatar {
       this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
     }
 
+    const onRound = !!this.post && !fallen && (mode === "walk" || mode === "ski") && !p.bench && !p.clm;
+    if (onRound) {
+      this.post!.pose(t, this.look, p.speed, mode === "ski" ? p.steer : 0, time);
+      rate = 14;
+    }
     const cur = this.pose;
     const tgt = t;
     const a = snap ? 1 : 1 - Math.exp(-rate * dt);
@@ -279,6 +288,7 @@ export class Avatar {
     this.batch.begin();
     this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
+    this.post?.place(this.pose, this.renderedLook, yaw, mode === "ski" ? slopePitch : 0, onRound);
   }
 
   private trackMotion(p: PlayerState, st: Stats, mode: string, previousMode: string, dt: number): void {

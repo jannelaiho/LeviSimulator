@@ -5,6 +5,9 @@ import { SlimBloomPass } from "./bloom";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { FOG_A } from "./atmosphere";
 import { beginLowGrade, endLowGrade, GRADE_GLSL } from "./lowGrade";
+import { DAYLIGHT_FINAL_FS } from "./painted/gouache";
+import { PAINTED } from "./painted/on";
+import { PaintedPass } from "./painted/pass";
 import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style";
@@ -35,7 +38,9 @@ const FinalShader = {
   vertexShader: `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `
+  fragmentShader: PAINTED
+    ? DAYLIGHT_FINAL_FS
+    : `
     uniform sampler2D tDiffuse;
     uniform float uExposure, uNight, uAspect, uTime;
     uniform vec3 uLo, uHi, uLift;
@@ -100,6 +105,7 @@ export class Graphics {
   readonly styleDebug = { prefs: stylePrefs, tiers: TIERS };
   private grade: GradeKey = [0, [...NIGHT_KEY[1]], [...NIGHT_KEY[2]], 1.1, [...NIGHT_KEY[4]]];
   final: ShaderPass | null = null;
+  painted: PaintedPass | null = null;
   private light: THREE.DirectionalLight | null = null;
   private lastSet = new THREE.Vector3(NaN, 0, 0);
   private sunDir = new THREE.Vector3(0, 1, 0);
@@ -164,12 +170,15 @@ export class Graphics {
       this.final.uniforms.tBloom2.value = this.bloom.mip(1);
       this.final.uniforms.tBloom3.value = this.bloom.mip(2);
       this.composer.addPass(this.final);
+      if (PAINTED) this.composer.addPass((this.painted = new PaintedPass()));
     } else if (!s.post && this.composer) {
       this.composer.dispose();
       this.bloom?.dispose();
+      this.painted?.dispose();
+      this.painted = null;
       this.composer = this.renderPass = this.bloom = this.final = null;
     }
-    if (this.bloom) this.bloom.enabled = s.bloom;
+    if (this.bloom) this.bloom.enabled = s.bloom && !PAINTED;
     this.applyStyle();
     this.resize();
     const was = r.shadowMap.enabled;
@@ -214,8 +223,8 @@ export class Graphics {
         c.passes[0] = want ? this.style : this.renderPass!;
       }
       this.style.setSamples(s.msaa);
-      this.style.aoScale = stylePrefs.lighting ? s.ao : 0;
-      this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
+      this.style.aoScale = !PAINTED && stylePrefs.lighting ? s.ao : 0;
+      this.style.line = !PAINTED && s.outlines && stylePrefs.outlines ? 1 : 0;
       this.style.lineFar = s.ao > 0 ? 150 : 110;
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
@@ -353,7 +362,7 @@ export class Graphics {
       sunHaze = SUN_HAZE_DIR[3];
       TERRAIN_SHADE_P[2] = SUN_HAZE_DIR[3] = 0;
     }
-    const lit = this.spec.styleLight && stylePrefs.lighting;
+    const lit = !PAINTED && this.spec.styleLight && stylePrefs.lighting;
     STYLE_L[0] = lit ? 0.5 : 0;
     STYLE_L[1] = lit ? (outdoor ? 0.35 + 0.25 * this.night : 0.3) : 0;
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);
@@ -375,6 +384,13 @@ export class Graphics {
       if (this.style && this.composer.passes[0] === this.style) {
         this.style.scene = scene;
         this.style.camera = camera;
+      }
+      if (this.painted) {
+        const v = this.painted.uniforms;
+        v.tDepth.value = this.style?.rt.depthTexture ?? null;
+        v.tScene.value = this.style?.rt.texture ?? null;
+        v.uNight.value = u.uNight.value;
+        this.painted.camera = camera as THREE.PerspectiveCamera;
       }
       if (this.bloom) {
         const dayFade = outdoor ? Math.min(1, Math.max(0, (this.night - BLOOM_DAY_OFF) / BLOOM_DAY_RAMP)) : 1;

@@ -1,0 +1,171 @@
+import * as THREE from "three";
+import { rng } from "../../world/util";
+
+const DEEP = new THREE.Color("#22342f");
+const MID = new THREE.Color("#34503f");
+const TIP = new THREE.Color("#566f4c");
+const SNOW = new THREE.Color("#e6e7df");
+const BLUE = new THREE.Color("#b9cbd0");
+const BARK = new THREE.Color("#4b3f38");
+
+export interface Growth {
+  whorls: number;
+  boughs: number;
+  reach: number;
+  snow: number;
+  simple?: boolean;
+  seed: number;
+  low?: number;
+  even?: boolean;
+}
+export const FOREST: readonly (readonly Growth[])[] = [
+  [
+    { whorls: 21, boughs: 7, reach: 0.17, snow: 0.55, seed: 3 },
+    { whorls: 9, boughs: 5, reach: 0.17, snow: 0.6, seed: 4, simple: true },
+    { whorls: 14, boughs: 6, reach: 0.17, snow: 0.55, seed: 5, simple: true },
+  ],
+  [
+    { whorls: 21, boughs: 7, reach: 0.13, snow: 0.96, seed: 6 },
+    { whorls: 9, boughs: 5, reach: 0.13, snow: 1, seed: 7, simple: true },
+    { whorls: 14, boughs: 6, reach: 0.13, snow: 0.96, seed: 8, simple: true },
+  ],
+];
+export const SQUARE_SPRUCE: Growth = { whorls: 46, boughs: 19, reach: 0.2, snow: 0.4, seed: 11, low: 0.1, even: true };
+
+/** An old northern spruce: boughs hang like tired arms, each carrying what snow the wind has left it. Unit height. */
+export function paintedSpruce(g: Growth): THREE.BufferGeometry {
+  const r = rng(g.seed);
+  const pos: number[] = [],
+    nor: number[] = [],
+    col: number[] = [];
+  const n = new THREE.Vector3();
+  const put = (p: number[], c: THREE.Color, up: number) => {
+    pos.push(p[0], p[1], p[2]);
+    n.set(p[0], 0, p[2])
+      .normalize()
+      .multiplyScalar(1 - up);
+    n.y += up;
+    n.normalize();
+    nor.push(n.x, n.y, n.z);
+    col.push(c.r, c.g, c.b);
+  };
+  const tri = (a: number[], b: number[], c: number[], ca: THREE.Color, cb: THREE.Color, cc: THREE.Color, up: number) => {
+    put(a, ca, up);
+    put(b, cb, up);
+    put(c, cc, up);
+  };
+  const low = g.low ?? 0.07;
+  for (let s = 0; s < 5; s++) {
+    const a0 = (s / 5) * Math.PI * 2,
+      a1 = ((s + 1) / 5) * Math.PI * 2;
+    tri([Math.cos(a1) * 0.018, 0, Math.sin(a1) * 0.018], [Math.cos(a0) * 0.018, 0, Math.sin(a0) * 0.018], [0, 0.95, 0], BARK, BARK, DEEP, 0.1);
+    const w = g.reach * (g.simple ? 0.34 : 0.4);
+    const wide = low + 0.16;
+    const p0 = [Math.cos(a0) * w, wide, Math.sin(a0) * w],
+      p1 = [Math.cos(a1) * w, wide, Math.sin(a1) * w];
+    tri(p1, p0, [0, 0.93, 0], DEEP, DEEP, DEEP, 0.2);
+    tri(p0, p1, [0, low - 0.01, 0], DEEP, DEEP, DEEP, 0.1);
+  }
+  const tone = new THREE.Color();
+  for (let w = 0; w < g.whorls; w++) {
+    const f = w / (g.whorls - 1);
+    const y = low + 0.03 + f * (0.92 - low);
+    const count = Math.max(3, Math.round(g.boughs * (1 - f * 0.55)));
+    const turn = r() * 7;
+    for (let k = 0; k < count; k++) {
+      if (r() < 0.08) continue;
+      const a = turn + ((k + (r() - 0.5) * 0.7) / count) * Math.PI * 2;
+      const ca = Math.cos(a),
+        sa = Math.sin(a);
+      const L = g.reach * (1 - 0.88 * Math.pow(f, 0.8)) * (g.even ? 0.8 + r() * 0.3 : 0.62 + r() * 0.62) + 0.008;
+      const half = Math.min(L * 0.62, ((L * Math.PI) / count) * 1.6) * (0.8 + r() * 0.4);
+      const sag = L * (0.42 + 0.42 * (1 - f) + r() * 0.3);
+      const at = (along: number, side: number, lift = 0): number[] => {
+        const drop = sag * along * along * (1.15 - 0.25 * along) + Math.abs(side) * half * 0.35;
+        return [ca * L * along - sa * half * side, y - drop + lift, sa * L * along + ca * half * side];
+      };
+      const root = at(0.05, 0, 0.01),
+        l = at(0.55, -1),
+        m = at(0.62, 0),
+        q = at(0.55, 1);
+      const t0 = at(0.95, -0.55),
+        t1 = at(1.0, 0.05),
+        t2 = at(0.92, 0.62);
+      const c = tone
+        .copy(MID)
+        .lerp(r() < 0.5 ? DEEP : TIP, r() * 0.6)
+        .clone();
+      const tip = c.clone().lerp(TIP, 0.55);
+      tri(root, m, l, DEEP, c, c, 0.45);
+      tri(root, q, m, DEEP, c, c, 0.45);
+      tri(l, m, t0, c, c, tip, 0.35);
+      tri(m, q, t2, c, c, tip, 0.35);
+      tri(m, t1, l, c, tip, c, 0.35);
+      tri(m, q, t1, c, c, tip, 0.35);
+      if (r() > g.snow) continue;
+      const load = Math.min(0.02, L * 0.1) * (0.7 + r() * 0.6);
+      const push = 0.25 + r() * 0.25;
+      const s0 = at(g.even ? 0.32 : 0.12, 0, load * 1.6),
+        s1 = at(0.55, -0.72 * push * 2, load),
+        s2 = at(0.6, 0.66 * push * 2, load),
+        s3 = at(0.86, -0.1, load),
+        top = at(0.5, 0, load * 2.1);
+      tri(s0, top, s1, SNOW, SNOW, BLUE, 0.7);
+      tri(s0, s2, top, SNOW, BLUE, SNOW, 0.7);
+      if (g.simple) {
+        tri(s1, top, s3, BLUE, SNOW, BLUE, 0.6);
+        tri(top, s2, s3, SNOW, BLUE, BLUE, 0.6);
+        continue;
+      }
+      tri(s1, top, s3, SNOW, SNOW, SNOW, 0.6);
+      tri(top, s2, s3, SNOW, SNOW, SNOW, 0.6);
+      const under = at(0.9, -0.1, -load * 0.4);
+      tri(s1, s3, under, BLUE, BLUE, BLUE, 0.15);
+      tri(s3, s2, under, BLUE, BLUE, BLUE, 0.15);
+    }
+  }
+  tri([0.014, 0.9, 0], [-0.007, 0.9, 0.012], [0, 1, 0], MID, MID, TIP, 0.4);
+  tri([-0.007, 0.9, -0.012], [0.014, 0.9, 0], [0, 1, 0], MID, MID, TIP, 0.4);
+  tri([-0.007, 0.9, 0.012], [-0.007, 0.9, -0.012], [0, 1, 0], MID, MID, TIP, 0.4);
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  out.computeBoundingSphere();
+  return out;
+}
+
+export const PAINTED_TREE_COLOR = `#include <color_vertex>
+#if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
+{
+  float toneT = treeHash(instanceMatrix[3].xz + 5.1);
+  float white = smoothstep(0.3, 0.6, min(color.r, color.b));
+  vColor.rgb = color.rgb * mix(mix(vec3(0.82, 0.95, 1.02), vec3(1.18, 1.08, 0.86), toneT), vec3(1.0), white);
+}
+#endif`;
+
+export function paintSpruceCard(x: CanvasRenderingContext2D, W: number, H: number, crusted: boolean): void {
+  const r = rng(crusted ? 41 : 40);
+  const reach = crusted ? 0.3 : 0.4;
+  x.clearRect(0, 0, W, H);
+  x.fillStyle = "#4b3f38";
+  x.fillRect(W / 2 - 2, H - 22, 4, 22);
+  for (let i = 0; i < 60; i++) {
+    const f = i / 59;
+    const y = H - 18 - f * (H - 30);
+    const w = W * reach * (1 - 0.92 * Math.pow(f, 0.85)) * (0.6 + r() * 0.6) + 2;
+    const side = i % 2 ? 1 : -1;
+    x.fillStyle = ["#22342f", "#34503f", "#3d5945"][Math.floor(r() * 3)];
+    x.beginPath();
+    x.moveTo(W / 2, y - 9);
+    x.quadraticCurveTo(W / 2 + side * w * 0.8, y - 6, W / 2 + side * w, y + 9 + r() * 5);
+    x.quadraticCurveTo(W / 2 + side * w * 0.4, y + 9, W / 2 - side * 3, y + 4);
+    x.fill();
+    if (r() < (crusted ? 0.95 : 0.55)) {
+      x.fillStyle = r() < 0.6 ? "#e6e7df" : "#b9cbd0";
+      x.beginPath();
+      x.ellipse(W / 2 + side * w * (0.35 + r() * 0.3), y - 2, w * 0.34, 3.4, side * 0.45, 0, 7);
+      x.fill();
+    }
+  }
+}

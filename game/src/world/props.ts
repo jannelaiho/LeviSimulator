@@ -2773,6 +2773,7 @@ export class Props {
   private build(glowU: GlowUniforms): void {
     const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(solidMat, glowU, this.hf.half, { scale: 1.1 });
+    artMaterial("scenery", solidMat);
     this.solidMat = solidMat;
     const bankMat = this.makeBankMaterial(glowU);
     this.bankMat = bankMat;

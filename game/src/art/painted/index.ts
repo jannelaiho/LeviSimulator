@@ -14,6 +14,7 @@ import { drawnPeople, drawnPeopleVertex } from "./people";
 import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
 import { PAINTED_SKY_MAIN, paintSky } from "./sky";
 import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F, paintedGround } from "./snow";
+import { paintedScenery, sceneryDay } from "./scenery";
 import { cardAlpha, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { repaint, TAG_TREE, tagged } from "./tag";
 import css from "./ui.css?inline";
@@ -57,6 +58,7 @@ function onSky(sky: ArtSkyFrame): void {
   const storm = Math.max(sky.blizzard, 0.86 * drifting, Math.min(1, stormVeil.opacity / 0.32));
   uFall.value.set(sky.snow, storm * (1 - 0.5 * whiteout));
   paintSky(sky, storm, whiteout);
+  sceneryDay.value = sky.twilight;
 }
 
 export default {
@@ -115,6 +117,8 @@ export default {
       });
     },
     ground: paintedGround,
+    scenery: paintedScenery,
+    snowPiles: paintedScenery,
     walls: paintedWalls(false),
     logs: paintedWalls(true),
     roofs: paintedRoofs,

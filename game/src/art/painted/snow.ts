@@ -111,13 +111,13 @@ normal = normalize(normal + directionalLights[0].direction * 0.42 * uSnowDay);
 const BEFORE_SUN = "#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )";
 
 /** Under a floodlight the paint still shows: only the light is held back, never the difference between two tones. Direct sun and the sky in the lake ice stay as they are. */
-const LAMP_SHOULDER_F = `{
-  vec3 sunny = reflectedLight.directDiffuse - lampsNear, rest = outgoingLight - sunny, restC = rest / max(diffuseColor.rgb, vec3(0.02));
+export const lampShoulder = (sunny: string, share: string): string => `{
+  vec3 sunny = ${sunny}, rest = outgoingLight - sunny, restC = rest / max(diffuseColor.rgb, vec3(0.02));
   float most = max(restC.r, max(restC.g, restC.b));
   const float KNEE = 0.45, TOP = 0.86;
   if (most > KNEE) {
     float held = (KNEE + (TOP - KNEE) * (1.0 - exp(-(most - KNEE) / (TOP - KNEE)))) / most;
-    outgoingLight = sunny + rest * mix(held, 1.0, lake);
+    outgoingLight = sunny + rest * mix(1.0, held, ${share});
   }
 }
 #include <opaque_fragment>`;
@@ -131,7 +131,7 @@ export function paintedGround(m: THREE.Material): void {
         ["void main() {", `${HILL_GLSL}${RUN_GLSL}void main() {`],
         ["#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin],
         [BEFORE_SUN, `vec3 lampsNear = reflectedLight.directDiffuse;\n${BEFORE_SUN}`],
-        ["#include <opaque_fragment>", LAMP_SHOULDER_F],
+        ["#include <opaque_fragment>", lampShoulder("reflectedLight.directDiffuse - lampsNear", "1.0 - lake")],
       ]) {
         if (!sh.fragmentShader.includes(at)) throw new Error(`painted: the ground has no ${at}`);
         sh.fragmentShader = sh.fragmentShader.replace(at, by);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { artMaterial } from "../art/hooks";
 import { fellY, surveyM } from "./fell";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -113,25 +114,19 @@ function shrubGeo(birch = false): THREE.BufferGeometry {
   return merge(parts);
 }
 function saplingGeo(): THREE.BufferGeometry {
-  const G = new THREE.Color(0x16301f);
   const parts: THREE.BufferGeometry[] = [mound(0.32, 0.12)];
-  const tiers = 4;
+  const tiers = 3;
   for (let t = 0; t < tiers; t++) {
     const f = t / tiers;
     const w = 0.3 * (1 - f * 0.75),
       y0 = 0.05 + f * 0.78,
-      h = 0.34 - f * 0.08;
-    const g = new THREE.ConeGeometry(w, h, 7, 1, true).translate(0, y0 + h / 2, 0);
-    const pos = g.getAttribute("position");
-    const col = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const k = (pos.getY(i) - y0) / h;
-      const c = G.clone().lerp(new THREE.Color(SNOW), Math.min(1, 0.25 + k * 0.9));
-      col.set([c.r, c.g, c.b], i * 3);
-    }
-    g.deleteAttribute("uv");
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    parts.push(g.toNonIndexed());
+      h = 0.42 - f * 0.08;
+    // needles below and snow above, with an edge between them: a blend of the two is the grey of a stone
+    const line = 0.42;
+    parts.push(
+      prep(new THREE.CylinderGeometry(w * (1 - line), w, h * line, 5, 1, true), t % 2 ? 0x1f4029 : 0x18341f).translate(0, y0 + (h * line) / 2, 0),
+      prep(new THREE.ConeGeometry(w * (1 - line) * 1.06, h * (1 - line), 5, 1, true), SNOW).translate(0, y0 + h * (line + (1 - line) / 2), 0),
+    );
   }
   parts.push(prep(new THREE.ConeGeometry(0.035, 0.12, 4), SNOW).translate(0, 0.98, 0));
   return merge(parts);
@@ -376,7 +371,7 @@ export class ForestDressing {
   ) {
     this.group.name = "forest-dressing";
     this.skiTracks = xcNet(f);
-    const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const lit = artMaterial("scenery", new THREE.MeshLambertMaterial({ vertexColors: true }));
     const decal = new THREE.MeshLambertMaterial({
       color: 0x6f86a8,
       alphaMap: dimpleTexture(),

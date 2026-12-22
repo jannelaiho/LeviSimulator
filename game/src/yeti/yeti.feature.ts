@@ -7,7 +7,7 @@ import { BEAR_VILLAGE } from "../npc/bear";
 import { forestRegistry } from "../world/trees";
 import { fellY } from "../world/fell";
 import { YetiFigure } from "./model";
-import { foundIt, type Held, heldFor, NOTICE_M, stepYeti, wayRound, yetiDrop, type YetiBrain, type YetiEvent, type YetiState } from "./rules";
+import { foundIt, type Held, heldFor, isGoing, NOTICE_M, stepYeti, wayRound, yetiDrop, type YetiBrain, type YetiEvent, type YetiState } from "./rules";
 import type { Lair, Pose, ShareHost } from "./share";
 import { progOf } from "../sim/progress";
 import { toast as simToast } from "../sim/state";
@@ -284,6 +284,7 @@ export class YetiGlue implements ShareHost {
     const ox = b.x,
       oz = b.z;
     const ev = stepYeti(b, dt, px, pz, this.pspeed, this.pick, this.vehicle);
+    if (!isGoing(b)) this.held.s = 0;
     const line = ev && LINES[ev];
     if (ev) this.cry(ev);
     if (line) this.o.toast(line(this.seen), ev === "bolt" ? "bad" : "info");

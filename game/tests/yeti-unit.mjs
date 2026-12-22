@@ -102,6 +102,38 @@ ok(longest < 1.1, "trees passed on the way never count as being shut in");
 for (let i = 0; i < 300; i++) R.heldFor(held, walker, 1 / 60);
 ok(held.s > 4, "pushing at one spot does");
 
+{
+  const { installBrowserStubs } = await import("./helpers/browser.mjs");
+  installBrowserStubs();
+  const src = await build({
+    entryPoints: ["src/yeti/yeti.feature.ts"],
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "node",
+    nodePaths: ["node_modules"],
+    define: { "import.meta.env": "{}" },
+    logLevel: "silent",
+  });
+  const { YetiGlue } = await import("data:text/javascript;base64," + Buffer.from(src.outputFiles[0].text).toString("base64"));
+  const glue = Object.assign(Object.create(YetiGlue.prototype), {
+    brain: { ...mk(0, 0), tz: -500 },
+    held: { x: 0, z: 0, s: 0 },
+    pick: () => 0.5,
+    pspeed: 0,
+    vehicle: false,
+    nearTrunk: () => true,
+    cry() {},
+    o: { world: { heightAt: () => 0, isOnRoad: () => false, pisteAt: () => null, collide: () => false }, toast() {} },
+  });
+  for (let i = 0; i < 180; i++) glue.move(0, 200, 1 / 60);
+  glue.brain.state = "leave";
+  glue.move(0, 200, 1 / 60);
+  ok(glue.held.s < 0.05, `time spent at a tree before it leaves does not count (${glue.held.s.toFixed(2)} s)`);
+  for (let i = 0; i < 180; i++) glue.move(0, 200, 1 / 60);
+  ok(glue.held.s > 2.9, "time spent while it leaves does");
+}
+
 // loot: the first photo always drops the parka, later pieces are rare, in order, and never repeat
 const L = R.YETI_LOOT.map((l) => l.id);
 ok(R.yetiDrop([], 0.99)?.id === L[0], "first photo always drops the parka");

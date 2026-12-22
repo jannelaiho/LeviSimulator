@@ -37,10 +37,16 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
 | Buildings: paint, trim, the shape of a finished building | `values.buildings`, `models.bendBuilding`, `materials.walls`, `logs`, `roofs`, `fittings`, `signs` |
 | Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body` |
+| Menus, HUD, phone and map frames | `css`: `import css from "./ui.css?inline"`; see below |
+| Animals (`npc/beast`) | `materials.animals` |
 | The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |
 
 `onSky` and `onFrame` run every frame: allocate nothing in them.
+
+In `ui.css`, put every rule inside `:root[data-art="<id>"] { … }` so it wins over the game's sheets. Phone and touch rules
+are `&.phone …` and `&.touch …` there. `@keyframes` and `@font-face` go outside the block, with the style's id in their name. A rule the
+game marks `!important`, or sets from code, needs `!important` in yours too.
 
 **A hook is missing?** Add it to `hooks.ts` and call it with one line where the game builds that thing. Pass today's
 value in and use what comes back, so today's look cannot change. Do not write `if (anime)` in the game's code.

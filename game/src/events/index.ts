@@ -15,7 +15,7 @@ import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "../../../places/l
 import { doneEncounters } from "./done";
 import { eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
-import { EventProps, type InstBatch } from "./props";
+import { EventProps } from "./props";
 import {
   AIR_TRIES,
   DERBY_CPS,
@@ -906,7 +906,7 @@ export class EventSystem {
         continue;
       }
       let kept = 0;
-      const seq = new Map<InstBatch, number>();
+      const seq = new Map<object, number>();
       this.props.setGate((b, x, y, z) => {
         const n = seq.get(b) ?? 0;
         seq.set(b, n + 1);
@@ -1111,7 +1111,7 @@ export class EventSystem {
       const x = a[0] + ux * s + lx * lane,
         z = a[1] + uz * s + lz * lane;
       const y = this.y(x, z);
-      this.props.reindeer(x + ux * 2.2, y, z + uz * 2.2, yaw, this.time * 9 + i, run);
+      this.props.reindeer(x + ux * 2.2, y, z + uz * 2.2, yaw, this.time * 9 + i, run, i);
       this.props.sleighs.add(x - ux * 0.8, y, z - uz * 0.8, yaw);
       const drv = this.actors.get(`${h.id}:d${i}`, "local", "local", (l) => (l.hat = C(["#e0302a", "#2a62e0", "#ffd21a", "#29a84a", "#9a3ae0", "#ff8a1a"][i])));
       this.actors.set(drv, x - ux * 0.6, y + 0.45, z - uz * 0.6, yaw, "sit");
@@ -1323,7 +1323,7 @@ export class EventSystem {
     const walking = now < h.end - 1;
     for (let i = 0; i < HERD_SIZE; i++) {
       const m = herdAt(this.P, h, now, i, o6);
-      this.props.reindeer(m[0], this.y(m[0], m[1]), m[1], yawOf(m[2], m[3]), this.time * 3 + i * 1.7, walking ? 0.45 : 0);
+      this.props.reindeer(m[0], this.y(m[0], m[1]), m[1], yawOf(m[2], m[3]), this.time * 3 + i * 1.7, walking ? 0.45 : 0, i);
     }
     const lead = herdAt(this.P, h, now, 0, o2b);
     const x = lead[0],
@@ -1758,7 +1758,7 @@ export class EventSystem {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
     this.props.sleighs.add(x, y, z, yaw);
-    this.props.reindeer(x + fx * 3.0, y, z + fz * 3.0, yaw, this.time * 11 + i, run);
+    this.props.reindeer(x + fx * 3.0, y, z + fz * 3.0, yaw, this.time * 11 + i, run, i);
     const drv = this.actors.get(key, "local", "local", (l) => (l.hat = C(["#e0302a", "#2a62e0", "#29a84a"][i % 3])));
     this.actors.set(drv, x - fx * 0.3, y + 0.45, z - fz * 0.3, yaw, "sit");
   }

@@ -11,7 +11,7 @@ const STILL_M = 2.7;
 
 type Cut = [x: number, y: number, z: number, at: number];
 
-const stations = (long: number): number[] => (long < 9 ? [-0.4, 0.4] : long < 20 ? [-0.55, 0, 0.55] : [-0.66, -0.33, 0, 0.33, 0.66]);
+const stations = (long: number): number[] => (long < 5 ? [0] : long < 9 ? [-0.4, 0.4] : long < 20 ? [-0.55, 0, 0.55] : [-0.66, -0.33, 0, 0.33, 0.66]);
 
 /** The ridge hangs between its gables and pulls the eaves and the upper floors down with it. */
 export function sagBuilding(pts: Pt[], ground: number, top: number): ArtBend {
@@ -73,28 +73,48 @@ const VERT = 9;
 const ON_CUT_M = 0.03;
 const SLIVER_M = 0.07;
 
-/** Cuts the triangles from vertex `from` on along whole planes, so that neighbours still meet after the bend. */
+/** Cuts the faces from vertex `from` on along whole planes, so that neighbours still meet after the bend. */
 function slice(b: Builder, from: number, along: Cut[], across: Cut[]): void {
   const pos = b.pos.splice(from * 3),
     col = b.col.splice(from * 3),
     uv = b.uv.splice(from * 2),
     gnd = b.gnd.splice(from);
-  let tris: number[][] = [];
+  let faces: number[][] = [];
+  let last: number[] | null = null;
   for (let t = 0; t < gnd.length; t += 3) {
     const v: number[] = [];
     for (let i = t; i < t + 3; i++)
       v.push(pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!, col[i * 3]!, col[i * 3 + 1]!, col[i * 3 + 2]!, uv[i * 2]!, uv[i * 2 + 1]!, gnd[i]!);
-    if (!sliver(v)) tris.push(v);
+    if (sliver(v)) continue;
+    if (last && otherHalf(last, v)) {
+      last.push(...v.slice(2 * VERT));
+      last = null;
+    } else faces.push((last = v));
   }
-  for (const cut of along) tris = tris.flatMap((t) => cutTriangle(t, cut));
-  for (const cut of across) tris = tris.flatMap((t) => (upright(t) ? cutTriangle(t, cut) : [t]));
-  for (const t of tris)
-    for (let o = 0; o < t.length; o += VERT) {
-      b.pos.push(t[o]!, t[o + 1]!, t[o + 2]!);
-      b.col.push(t[o + 3]!, t[o + 4]!, t[o + 5]!);
-      b.uv.push(t[o + 6]!, t[o + 7]!);
-      b.gnd.push(t[o + 8]!);
-    }
+  for (const cut of along) faces = faces.flatMap((f) => cutFace(f, cut));
+  for (const cut of across) faces = faces.flatMap((f) => (upright(f) ? cutFace(f, cut) : [f]));
+  for (const f of faces)
+    for (let k = 2; k * VERT < f.length; k++)
+      for (const o of [0, (k - 1) * VERT, k * VERT]) {
+        b.pos.push(f[o]!, f[o + 1]!, f[o + 2]!);
+        b.col.push(f[o + 3]!, f[o + 4]!, f[o + 5]!);
+        b.uv.push(f[o + 6]!, f[o + 7]!);
+        b.gnd.push(f[o + 8]!);
+      }
+}
+
+/** Whether `b` completes `a` to a flat, convex four-sided face, which needs fewer triangles than two cut halves. */
+function otherHalf(a: number[], b: number[]): boolean {
+  for (let i = 0; i < VERT; i++) if (a[i] !== b[i] || a[2 * VERT + i] !== b[VERT + i]) return false;
+  const p = [a.slice(0, 3), a.slice(VERT, VERT + 3), a.slice(2 * VERT, 2 * VERT + 3), b.slice(2 * VERT, 2 * VERT + 3)];
+  const corners = p.map((_, k) => {
+    const [o, q, r] = [p[k]!, p[(k + 1) % 4]!, p[(k + 2) % 4]!];
+    const [ux, uy, uz, vx, vy, vz] = [q[0]! - o[0]!, q[1]! - o[1]!, q[2]! - o[2]!, r[0]! - q[0]!, r[1]! - q[1]!, r[2]! - q[2]!];
+    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const l = Math.hypot(...n) || 1;
+    return n.map((c) => c / l);
+  });
+  return corners.every((n) => n[0]! * corners[0]![0]! + n[1]! * corners[0]![1]! + n[2]! * corners[0]![2]! > 0.9999);
 }
 
 /** The painted edge between roof and snow is a hand wide: the pen never sees it. */
@@ -117,28 +137,26 @@ function upright(t: number[]): boolean {
   return Math.abs(ux * vz - uz * vx) < 0.02;
 }
 
-function cutTriangle(t: number[], [x, y, z, at]: Cut): number[][] {
-  const d = [0, 1, 2].map((k) => {
-    const v = t[k * VERT]! * x + t[k * VERT + 1]! * y + t[k * VERT + 2]! * z - at;
-    return Math.abs(v) < ON_CUT_M ? 0 : v;
-  });
-  if (Math.min(...d) >= 0 || Math.max(...d) <= 0) return [t];
-  const sides: number[][] = [[], []];
-  for (let k = 0; k < 3; k++) {
-    const n = (k + 1) % 3;
-    const p = t.slice(k * VERT, k * VERT + VERT);
-    if (d[k]! >= 0) sides[0]!.push(...p);
-    if (d[k]! <= 0) sides[1]!.push(...p);
+function cutFace(f: number[], [x, y, z, at]: Cut): number[][] {
+  const corners = f.length / VERT;
+  const d: number[] = [];
+  for (let o = 0; o < f.length; o += VERT) {
+    const v = f[o]! * x + f[o + 1]! * y + f[o + 2]! * z - at;
+    d.push(Math.abs(v) < ON_CUT_M ? 0 : v);
+  }
+  if (Math.min(...d) >= 0 || Math.max(...d) <= 0) return [f];
+  const sides: [number[], number[]] = [[], []];
+  for (let k = 0; k < corners; k++) {
+    const n = (k + 1) % corners;
+    const p = f.slice(k * VERT, k * VERT + VERT);
+    if (d[k]! >= 0) sides[0].push(...p);
+    if (d[k]! <= 0) sides[1].push(...p);
     if (d[k]! * d[n]! >= 0) continue;
-    const f = d[k]! / (d[k]! - d[n]!);
-    const m = p.map((v, i) => v + (t[n * VERT + i]! - v) * f);
+    const t = d[k]! / (d[k]! - d[n]!);
+    const m = p.map((v, i) => v + (f[n * VERT + i]! - v) * t);
     for (const s of sides) s.push(...m);
   }
-  return sides.flatMap((s) => {
-    const out: number[][] = [];
-    for (let k = 2; k * VERT < s.length; k++) out.push([...s.slice(0, VERT), ...s.slice((k - 1) * VERT, (k + 1) * VERT)]);
-    return out;
-  });
+  return sides;
 }
 
 const hash = (id: string): number => {

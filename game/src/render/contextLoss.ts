@@ -3,10 +3,8 @@
 import { styleCrashed } from "../art/styles";
 import { writeNote } from "../deviceNote";
 import { MIN_GFX_KEY } from "../ui/device";
-import { addCrash, mark } from "./crashLog";
+import { addCrash, LOST_KEY, mark } from "./crashLog";
 import { rememberSmoothTrouble } from "./smoothEdges";
-
-const LOST_KEY = "levisim.gfx.lost";
 
 export function watchContextLoss(canvas: HTMLCanvasElement, save: () => boolean | void): void {
   let note: HTMLDivElement | null = null;
@@ -33,7 +31,6 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => boolean 
       const saved = kept ? "Your trip is saved." : "This browser would not save your trip.";
       rememberSmoothTrouble();
       const stepBack = styleCrashed();
-      if (stepBack) mark(LOST_KEY, false);
       const lost = stepBack ? 1 : addCrash(LOST_KEY);
       if (lost >= 2) {
         mark(MIN_GFX_KEY, true);

@@ -6,9 +6,11 @@ const out = await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { Rules, DERBY_GRID, DERBY_HEAT, DERBY_HERDER, DERBY_LINEUP, freeStart } from "./src/events/rules.ts";`,
+      `export { Rules, DERBY_GRID, DERBY_HEAT, DERBY_HERDER, DERBY_LINEUP, freeStart, grazing } from "./src/events/rules.ts";`,
       `export { slalomField, bigairField, raceOrder, REINDEER_ODDS } from "./src/events/schedule.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
+      `export { EventJoin } from "./src/events/join.ts";`,
+      `export { derbyFromWire, JK, joinFromWire, joinToWire } from "./src/bus/wire.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -16,6 +18,7 @@ const out = await build({
   bundle: true,
   format: "esm",
   platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
   define: { "import.meta.env": '{"DEV":false}' },
@@ -246,6 +249,28 @@ const DAY3 = 2 * 1440;
   const swapped = bets("624003:reindeer:0", 0);
   ok(swapped.money === 0 && swapped.bet.id === h.id && /back/.test(swapped.text), "a new bet gives back the one still open on the other day count");
   ok(bets(h.id, 5).money === 5, "moving a bet costs nothing");
+}
+
+{
+  const { JK, joinToWire, joinFromWire, derbyFromWire } = g;
+  ok(derbyFromWire(joinToWire(JK.derby)) === 0, "a friend's sleigh is told apart on the wire");
+  ok(
+    derbyFromWire(joinToWire(JK.derby, 60)) === 0.6 && joinFromWire(joinToWire(JK.derby, 60)).kind === JK.derby,
+    "it says how far down the reindeer's head is",
+  );
+  const others = [0, ...[JK.bus, JK.coach, JK.torch, JK.lie, JK.sparkler].map((k) => joinToWire(k, 60)), 0x500006, 0x600006, 0x700006, 0xff0006];
+  ok(
+    others.every((v) => derbyFromWire(v) === -1),
+    "nothing else, nor the previous client, counts as a sleigh",
+  );
+  const happenings = { sled: { stop: 1.2 } };
+  const join = new g.EventJoin({ getState: () => ({ happenings }) }, {});
+  const said = join.local();
+  ok(derbyFromWire(joinToWire(said.kind, said.lift * 100)) === 1, "who drives a sleigh in the derby says so, and that the reindeer eats");
+  happenings.sled = null;
+  ok(join.local() === null, "and stops when the drive is over");
+  ok(joinToWire(JK.derby, 127) < 0x800000, "the server takes the value");
+  ok(g.grazing(0) === 0 && g.grazing(1.2) === 1 && g.grazing(0.1) < 0.5 && g.grazing(2.45) < 0.5, "the reindeer lowers its head to eat and lifts it again");
 }
 
 if (bad) process.exit(1);

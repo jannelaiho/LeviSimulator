@@ -1,3 +1,4 @@
+import { derbyFromWire } from "../bus/wire";
 import { ServerWall } from "../daily/clock";
 import { NUM_KEYS, REST_KEYS, ROOT_KEYS } from "../player/poseKeys";
 import * as THREE from "three";
@@ -701,7 +702,7 @@ export class RemotePlayer {
       if (s.mode === "walk" && !grounded && s.y > gb) y = s.y;
       if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y;
       const climb = s.mode === "ski" ? null : climbFromWire(s.vcol);
-      if (climb) y = s.y;
+      if (climb || derbyFromWire(s.vcol) >= 0) y = s.y;
       if (s.y <= gb + 0.3 || (s.mode === "walk" && grounded && !climb)) this.aloft = false;
       if (climb?.on) this.aloft = true;
       else if (y !== s.y && s.y > gb + 0.3) this.aloft ||= onTopOfSomething(world, s.x, s.y, s.z);
@@ -1135,6 +1136,7 @@ export class RemotePlayer {
       (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) &&
       s.veh === 0 &&
       !seated &&
+      derbyFromWire(s.vcol) < 0 &&
       y > world.heightAt(s.x, s.z) - 0.3;
     const onSkis = mode === "ski" && !(flags & F.seated);
     cy -= this.sink.update(

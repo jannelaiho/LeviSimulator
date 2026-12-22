@@ -1,6 +1,7 @@
-# Append-only lists (known failures, e2e time seed, happening-kind imports): two branches that each add a line merge by keeping both (local merges and rebases).
+# Append-only lists (known failures, e2e time seed, happening-kind and quest-check imports): two branches that each add a line merge by keeping both (local merges and rebases).
 game/tests/e2e/known-failures.txt merge=union
 game/tests/e2e/times-seed.txt merge=union
 game/src/events/kinds/index.ts merge=union
+game/worker/questChecks/index.ts merge=union
 game/src/npc/beast/list.ts merge=union
 game/src/npc/beast/forest.ts merge=union

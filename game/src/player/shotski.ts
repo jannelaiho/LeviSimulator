@@ -42,11 +42,12 @@ import { available, PRIORITY, registerAction } from "./actions";
 import { inSpot, outdoorCounter, scratchSpot, SPOT_SLACK, spotDistance } from "../world/spots";
 import { remoteSki, shotSkiPose, skiTip, type SkiPoseState } from "./shotskiPose";
 import { SHOTSKI_QID, wireToYaw, yawToWire } from "../net/protocol";
+import type { ListenQuest } from "../net/questListeners";
 
 interface NetLike {
   selfId: number;
   sendQuest(op: string, qid: string, data: (number | string)[]): boolean;
-  onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
+  readonly listenQuest: ListenQuest;
   remotes: { map: Map<number, { id: number; nick: string; cur: { x: number; y: number; z: number; interior: string; mode: string } | null }> };
 }
 
@@ -185,12 +186,7 @@ export class ShotSkiGlue {
     o.hudRoot.append(this.hud);
     this.mg = this.buildOverlay(o.hudRoot);
 
-    const net = o.net;
-    const prev = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === SHOTSKI_QID) this.receive(id, op, data);
-      else prev?.(id, nick, op, qid, data);
-    };
+    o.net.listenQuest(SHOTSKI_QID, (id, _nick, op, data) => this.receive(id, op, data));
 
     const prevEmote = o.avatar.emote;
     o.avatar.emote = (t, mode, time) => {

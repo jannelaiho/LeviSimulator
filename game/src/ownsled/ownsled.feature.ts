@@ -127,11 +127,9 @@ function shareSled(ctx: AppContext): (s: SimState) => void {
     prevWelcome?.(room, resumed);
     share.welcome();
   };
-  const prevQuest = net.onQuest;
-  net.onQuest = (id, nick, op, qid, data) => {
-    if (qid !== OWNSLED_QID) return prevQuest?.(id, nick, op, qid, data);
+  net.listenQuest(OWNSLED_QID, (id, _nick, op, data) => {
     if (id !== net.selfId) share.receive(id, op, data, performance.now());
-  };
+  });
   const online = (id: number) => net.remotes.map.has(id);
   const ridden = (id: number) => {
     const cur = net.remotes.map.get(id)?.cur;

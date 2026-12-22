@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
@@ -8,24 +8,14 @@ const root = new URL("..", import.meta.url).pathname;
 
 async function load(style) {
   const start = style ? `import { useArtStyle } from "./src/art/hooks.ts"; import style from "./src/art/${style}/index.ts"; useArtStyle(style);` : "";
-  const out = await build({
-    stdin: {
-      contents: `import "./use-style"; import * as THREE from "three"; import { StylePass } from "./src/render/style.ts"; import { artMaterial, artOnFrame, artModel, artValue } from "./src/art/hooks.ts";
+  const out = await buildArt({
+    contents: `import "./use-style"; import * as THREE from "three"; import { StylePass } from "./src/render/style.ts"; import { artMaterial, artOnFrame, artModel, artValue } from "./src/art/hooks.ts";
         import { surfacePatch } from "./src/npc/body/shader.ts"; import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts";
         import { Aurora } from "./src/render/aurora.ts"; import { treeColors } from "./src/art/painted/spruce.ts";
         import { mats } from "./src/interiors/buildKit.ts"; import { buildInterior } from "./src/interiors/build.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { lampFrame } from "./src/interiors/lamps.ts"; import { paintedPlan } from "./src/art/painted/room.ts";
         export { lampFrame, mats, buildInterior, makeLayout, paintedPlan, THREE, StylePass, artMaterial, artOnFrame, artModel, artValue, surfacePatch, parseBody, Sky, buildTerrain, Aurora, treeColors };`,
-      resolveDir: root,
-      loader: "ts",
-    },
-    bundle: true,
-    nodePaths: [`${root}node_modules`],
-    format: "esm",
     platform: "neutral",
     mainFields: ["module", "main"],
-    write: false,
-    loader: { ".css": "text" },
-    logLevel: "silent",
     plugins: [
       {
         name: "use-style",
@@ -92,13 +82,22 @@ camera.position.set(3, 4, 5);
 const picture = { uExposure: { value: 1.3 }, uBloomOn: { value: 1 } };
 const bloom = { skip: false };
 const lightSteps = new Float32Array([0.5, 0.35, 0, 0]);
-painted.artOnFrame()({ camera, picture, bloom, lightSteps });
+const scene = new T.Scene();
+painted.artOnFrame()({ scene, camera, picture, bloom, lightSteps });
 ok(bloom.skip && picture.uBloomOn.value === 0 && lightSteps.every((v) => v === 0), "there is no glow");
 ok(brush.uniforms.uCamWorld.value.elements[12] === 3 && brush.uniforms.uLight.value === 1.3, "the brush follows the camera and the exposure");
-painted.artOnFrame()({ camera, picture: null, bloom: null, lightSteps });
+painted.artOnFrame()({ scene, camera, picture: null, bloom: null, lightSteps });
 ok(brush.uniforms.uRoom.value === 1, "indoors the brush follows the boards");
-painted.artOnFrame()({ camera, picture, bloom, lightSteps, outdoor: true });
+painted.artOnFrame()({ scene, camera, picture, bloom, lightSteps, outdoor: true });
 ok(brush.uniforms.uRoom.value === 0, "outdoors it does not");
+const clearReach = brush.uniforms.uFog.value.x;
+scene.fog = new T.Fog(0, 4, 62);
+painted.artOnFrame()({ scene, camera, picture, bloom, lightSteps, outdoor: true });
+ok(clearReach > 1e5 && brush.uniforms.uFog.value.x === 4 && brush.uniforms.uFog.value.y === 62, "the brush knows how far the fog lets it see");
+ok(
+  /if \(open_\(d0\)\) \{ gl_FragColor = vec4\(sky\(/.test(brush.fragmentShader) && /-viewZ\(d\) >= uFog\.y/.test(brush.fragmentShader),
+  "what the fog hides is painted as sky",
+);
 
 const roomShader = (m) => {
   const { vertexShader, fragmentShader } = m.THREE.ShaderLib.lambert;

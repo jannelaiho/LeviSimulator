@@ -29,8 +29,10 @@ check 1 'result=fail' 1 "$many"
 [[ $(sed -n 3p "$GITHUB_OUTPUT") == 'UNIT FAILED: x-unit.mjs' ]]
 grep -Fxq 'TOOLS TEST FAILED: y_test.sh' "$GITHUB_OUTPUT"
 [[ $(grep -c '^FAIL' "$GITHUB_OUTPUT") == 30 ]]
-MAIN_CHECK_LIMIT=1 check 124 'main-check: the checks did not finish in time' 1 'sleep 5'
-MAIN_CHECK_LIMIT=1 MAIN_CHECK_KILL=1 check 137 'main-check: the checks did not finish in time' 1 'trap "" TERM; while :; do sleep 1; done'
+MAIN_CHECK_LIMIT=1 check 137 'main-check: the checks did not finish in time' 1 'sleep 5'
+began=$SECONDS
+MAIN_CHECK_LIMIT=1 check 137 'main-check: the checks did not finish in time' 1 '(trap "" TERM; sleep 30) & wait'
+((SECONDS - began < 15)) || { echo 'FAIL main-check: a child that ignores the stop signal held the check up' >&2; exit 1; }
 # A download that fails is tried again and says nothing about main; a lockfile that does not fit does.
 NPM_CODE=ECONNRESET NPM_FAILS=2 check 0 'result=pass' 3 ':'
 : >"$TRIES"; : >"$GITHUB_OUTPUT"

@@ -1,16 +1,5 @@
 import { audio } from "../audio";
 
-let ctx: AudioContext | null = null;
-function ac(): AudioContext | null {
-  try {
-    ctx ??= new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume();
-    return ctx;
-  } catch {
-    return null;
-  }
-}
-
 export function horn(kind: "car" | "snowmobile" | "kicksled" | "snowcat" = "car"): void {
   const pitch = kind === "kicksled" ? 2.2 : kind === "snowmobile" ? 1.4 : kind === "snowcat" ? 0.5 : 1;
   audio.play("horn", null, { pitch, gain: 0.9 });
@@ -23,8 +12,8 @@ export function stealSound(): void {
 export function siren(volume: number): void {
   const st = audio.getSettings();
   volume *= st.muted ? 0 : st.master * st.sfx;
-  const a = ac();
-  if (!a || volume <= 0.01) return;
+  const a = audio.e?.ctx;
+  if (a?.state !== "running" || volume <= 0.01) return;
   const t = a.currentTime;
   const g = a.createGain();
   g.gain.value = 0.05 * volume;

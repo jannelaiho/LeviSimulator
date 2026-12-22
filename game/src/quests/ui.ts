@@ -1,5 +1,6 @@
 import { stripEmoji } from "../ui/theme";
 import { escapeHtml } from "../ui/hud";
+import { onTouch } from "../ui/touchTexts";
 
 const CSS = `
 .qt{margin-top:12px;padding-top:10px;border-top:1px solid var(--rule);font:400 12.5px/1.35 var(--f-body);pointer-events:auto;cursor:pointer;display:none}
@@ -51,7 +52,7 @@ export class QuestTracker {
 
   set(v: TrackerView | null): void {
     const html = v
-      ? `<div class="qt-h">${escapeHtml(stripEmoji(v.header))}<span class="qt-x" title="Quit this quest (Backspace)">quit</span></div><div class="qt-t">${escapeHtml(stripEmoji(v.title))}</div><div class="qt-s">${escapeHtml(stripEmoji(v.step))}</div>${v.prog ? `<div class="qt-p">${escapeHtml(v.prog)}</div>` : ""}${v.who ? `<div class="qt-w">${escapeHtml(v.who)}</div>` : ""}`
+      ? `<div class="qt-h">${escapeHtml(onTouch(stripEmoji(v.header)))}<span class="qt-x" title="Quit this quest (Backspace)">quit</span></div><div class="qt-t">${escapeHtml(stripEmoji(v.title))}</div><div class="qt-s">${escapeHtml(onTouch(stripEmoji(v.step)))}</div>${v.prog ? `<div class="qt-p">${escapeHtml(v.prog)}</div>` : ""}${v.who ? `<div class="qt-w">${escapeHtml(v.who)}</div>` : ""}`
       : "";
     if (html === this.html) return;
     this.html = html;

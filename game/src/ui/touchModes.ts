@@ -63,6 +63,8 @@ export function modeOf(c: TouchCtx): TMode {
 }
 
 export const DANGER = /^(jump off|bail out|give up|abandon|quit|steal\b|.*\banyway$|leave the vip)/i;
+const LEAVE = /^<b>E<\/b>: (?:get|bail|jump) out\b(?!.*<b>Hold E<\/b>)/i;
+export const driveActionOf = (prompt: string): "exit" | "context" | "none" => (LEAVE.test(prompt) ? "exit" : prompt ? "context" : "none");
 export const CONFIRM_MS = 600;
 
 const S = String.raw;
@@ -86,10 +88,11 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .b.tc-emo{right:calc(214px*var(--u));bottom:22px}
 /* compact USE (driving, gun drawn): a pill above the cluster */
 /* The action above the driving dock is context-sensitive: exit actions stay quiet; a useful nearby action earns focus. */
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(126px*var(--u));height:40px;border-radius:12px;padding:0 10px;opacity:.92}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(126px*var(--u));height:44px;border-radius:12px;padding:0 10px;opacity:.92}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e:not(.dn){background:var(--plate);color:var(--paper)}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e .t{font-size:11px;line-height:1.05;-webkit-line-clamp:2}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e .h{display:none}
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger{height:44px;box-shadow:inset 0 0 0 1px var(--bad,#d9503f)}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger{box-shadow:inset 0 0 0 1px var(--bad,#d9503f)}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger .h{display:block;font-size:9px}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(168px*var(--u));height:50px;border-radius:14px;background:var(--sign);color:var(--ink);opacity:1}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e .t{font-size:13px;line-height:1.1;-webkit-line-clamp:2}
@@ -423,8 +426,7 @@ export class TouchModes {
     this.el.dataset.m = m;
     const fighting = (m === "foot" || m === "ski") && !!c.fighting;
     this.el.classList.toggle("tc-combat", fighting);
-    const driveAction =
-      m !== "drive" ? "Drive" : /\\b(bail out|get out|leave (?:the )?(?:car|vehicle)|exit vehicle)\\b/i.test(c.e) ? "exit" : c.e ? "context" : "none";
+    const driveAction = m === "drive" ? driveActionOf(c.e) : "none";
     if (this.el.dataset.driveAction !== driveAction) this.el.dataset.driveAction = driveAction;
     const g = c.mg ?? (c.game === "karaoke" ? "karaoke" : "");
     if (this.el.dataset.g !== g) this.el.dataset.g = g;

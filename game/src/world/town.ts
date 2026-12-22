@@ -5,6 +5,9 @@ import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeature
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
+import { hotelBuilding, picked } from "../roofstairs/plan";
+import { buildingClimb } from "../sim/climbShape";
+import { drawRoofLower } from "./drawnRoofs";
 import { type VenueSignPlacement, venueSignMesh } from "./venueSigns";
 import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { FAR_PROPS } from "./farTris";
@@ -359,6 +362,7 @@ interface DetailChunk {
 }
 
 const TRIM_CHUNK = 120;
+const CHIMNEY_SUNK_M = 0.4;
 
 interface EdgeFrame {
   ax: number;
@@ -564,6 +568,7 @@ export class Town {
   private lastDoor: [number, number] | null = null;
   private hanging: LK.SignItem[] = [];
   private lightsRef: LightSource[] = [];
+  private hotel: string | null = null;
 
   constructor(hf: Heightfield, f: WorldFeatures, q: WorldQueries, glow: GlowMap, lights: LightSource[], glowU: GlowUniforms) {
     this.group.name = "town";
@@ -594,6 +599,7 @@ export class Town {
 
     this.coreStreets = new LK.CoreStreets(f.roads);
     this.lightsRef = lights;
+    this.hotel = hotelBuilding(f.buildings, f.venues);
     for (const bd of f.buildings) {
       if (bd.was && !tuikkuSink(bd.id, hf.half)) {
         this.addRebuilt(bd, hf, q, walls, logs, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id));
@@ -746,7 +752,7 @@ export class Town {
       glow.village?.add(gx, gz, dx, dz, 8, 3.7, 0.55);
       signHalo.push(gx + dx * 0.6, gy + 3.0, gz + dz * 0.6);
     }
-    if (venueSigns.length) this.group.add(venueSignMesh(venueSigns, signBoard));
+    if (venueSigns.length) this.group.add(venueSignMesh(venueSigns, artModel("venueBoard") ?? signBoard));
     const signGlow = haloPoints(signHalo, "#ffb070", 5);
     artMaterial("signHalo", signGlow.material as THREE.PointsMaterial);
     this.group.add(signGlow);
@@ -829,7 +835,7 @@ export class Town {
     const fine = args[12].fine;
     const { low, high } = footprintRange(bd.points, hf);
     const ground = Math.min(high, low + 2.5) + FLOOR_RAISE;
-    const w = bend(bd.points, ground, ground + Math.max(2.4, bd.height || bd.levels * 3 || 3));
+    const w = bend(bd.points, ground, ground + Math.max(2.4, bd.height || bd.levels * 3 || 3), bd.id === this.hotel || picked(bd.id));
     const flat = [walls, roofs].map((b) => [b, b.pos.length] as const);
     const chunks = [det, glo, fine].map((c) => c.at(w.x, w.z)).map((b) => [b, b.mark()] as const);
     const signs = this.signs.length,
@@ -844,6 +850,11 @@ export class Town {
       for (let i = from; i < b.pos.length; i += 3) w.move(b.pos, i);
     }
     for (const [b, m] of chunks) b.bend(m, w.move);
+    if (w.feet !== undefined && !this.sinking)
+      drawRoofLower(
+        buildingClimb(bd, (x, z) => hf.heightAt(x, z)),
+        w.feet,
+      );
     const roof = this.roofInfo.get(bd.id);
     if (roof)
       roof.bend = (pos, i) => {
@@ -851,15 +862,23 @@ export class Town {
         w.move(pos, i);
       };
     for (const e of this.eaves.splice(eaves)) this.eaves.push(...bendEave(e, w));
-    for (let i = smoke; i < this.chimneys.length; i += 3) w.move(this.chimneys, i);
-    for (const o of this.signs.slice(signs)) this.bendSign(o.position, w);
+    const pot = roof?.chimneys[0];
+    if (pot && this.chimneys.length > smoke) {
+      const foot = [pot[0]!, pot[1]! - CHIMNEY_SUNK_M, pot[2]!];
+      const was = foot[1]!;
+      w.move(foot, 0);
+      this.chimneys[smoke + 1]! += foot[1]! - was;
+    }
+    for (const o of this.signs.slice(signs)) this.bendSign(o.position, w, o.userData.foot);
     for (const o of this.hanging.slice(hanging)) this.bendSign(o, w);
   }
 
-  private bendSign(at: { x: number; y: number; z: number }, w: ArtBend): void {
-    const p = [at.x, at.y, at.z];
+  private bendSign(at: { x: number; y: number; z: number }, w: ArtBend, foot = at.y): void {
+    const p = [at.x, foot, at.z];
     w.move(p, 0);
-    [at.x, at.y, at.z] = p as [number, number, number];
+    at.x = p[0]!;
+    at.y += p[1]! - foot;
+    at.z = p[2]!;
   }
 
   private buildOne(
@@ -1015,7 +1034,7 @@ export class Town {
       for (const ch of info.chimneys.slice(0, 1)) {
         if (bd.landmark === "chapel" || !(bd.kind === "cabin" || bd.kind === "house" || isLog || r() < 0.4)) continue;
         const [x, y, z, ty] = ch;
-        D.add(P.chimney, place(x, y - 0.4, z, 0, 1, ty - y + 0.4, 1, m));
+        D.add(P.chimney, place(x, y - CHIMNEY_SUNK_M, z, 0, 1, ty - y + CHIMNEY_SUNK_M, 1, m));
         this.chimneys.push(x, ty + 0.25, z);
       }
       if (r() < 0.45)

@@ -103,13 +103,6 @@ export function seasonFrame(wallMs: number, dt: number): Season {
   cur = next;
   tellSunDay();
   const now = season();
-  if (
-    prev.id !== now.id ||
-    prev.xmas !== now.xmas ||
-    prev.christmasEve !== now.christmasEve ||
-    prev.firstSunrise !== now.firstSunrise ||
-    prev.nuutti !== now.nuutti
-  )
-    for (const f of listeners) f(now, prev);
+  if (prev.id !== now.id || prev.dateKey !== now.dateKey) for (const f of listeners) f(now, prev);
   return season();
 }

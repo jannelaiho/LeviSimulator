@@ -64,6 +64,7 @@ html.touch .map2 .map2-ctl button,html.touch .map2-keybtn{min-width:48px;height:
 .map2-legend span,.map2-legend button{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .map2-legend button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;white-space:nowrap;border-radius:4px;margin:-3px -4px;padding:3px 4px;min-height:32px;cursor:pointer}
 .map2-legend button.on{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)}
+.map2-legend button:focus-visible{outline:2px solid var(--paper);outline-offset:1px}
 .map2-legend .sw{width:16px;height:6px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.55)}
 .map2-legend canvas{width:18px;height:18px;flex:none}
 .map2-legend .full{grid-column:1 / -1;color:var(--muted)}
@@ -78,7 +79,7 @@ html.phone .map2-legend button{min-height:40px}
 .map2-card.show{display:flex}
 .map2-card canvas{width:28px;height:28px;flex:none}
 .map2-card .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
-.map2-card b{font:600 18px/1.05 var(--f-display);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map2-card b{padding-bottom:.15em;margin-bottom:-.15em;font:600 18px/1.05 var(--f-display);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .map2-card small{font:500 13px/1.2 var(--f-body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .map2-card small.hop{color:#b9adff}
 .map2-card small.hop.no{color:var(--sign)}

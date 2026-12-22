@@ -15,7 +15,7 @@ import type { Pose } from "../../../../game/src/npc/rig";
 import { registerAction, PRIORITY, currentViewYaw } from "../../../../game/src/player/actions";
 import { emoteToBits } from "../../../../game/src/player/emotes";
 import { reportScore } from "../../../../game/src/scores/report";
-import { weather } from "../../../../game/src/render/weather";
+import { nightNow, weather } from "../../../../game/src/render/weather";
 import { audio } from "../../../../game/src/audio";
 import { TOUCH } from "../../../../game/src/ui/device";
 import { onTouch } from "../../../../game/src/ui/touchTexts";
@@ -1239,7 +1239,7 @@ export class ToursGlue {
     if (a.lineT <= 0 && near < 40) {
       a.lineT = 15;
       const h = hourOfDay(s);
-      const dusk = h > 7.6 && h < 16.4;
+      const dusk = nightNow(h) < 0.5;
       const set = dusk
         ? [AURORA_LINES.dusk]
         : weather.aurora > 0.3

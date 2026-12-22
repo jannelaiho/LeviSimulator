@@ -26,7 +26,7 @@ export interface BrawlState {
   strikeMiss: boolean;
   spam: number;
   calm: number;
-  sinceBarBlow?: number;
+  barBlow?: { venueId: string; since: number };
   bans: Record<string, number>;
   policeComing: boolean;
   msgCd: number;
@@ -71,6 +71,7 @@ export type BrawlCommand =
       move?: MoveId;
       onDowned?: boolean;
     }
+  | { a: "rowdy"; venueId: string }
   | { a: "eject"; why?: string }
   | {
       a: "getHit";

@@ -102,6 +102,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e .h{display:block}
 /* small phones: a message of several lines ends above the exit button */
 @media (max-width:720px) and (max-height:400px){.tc[data-m=drive][data-drive-action] .b.tc-e{bottom:161px}}
+@media (min-width:721px) and (max-height:360px){html.phone .tc[data-m=drive][data-drive-action] .b.tc-e{bottom:168px}html.phone .tc[data-m=drive] .b.x3.gas{height:142px!important}}
 @media (max-width:620px){.tc[data-m=drive] .b.x3.gas{height:114px!important}.tc[data-m=drive][data-drive-action] .b.tc-e{bottom:138px}}
 .tc[data-m=gun] .b.tc-e{right:16px;bottom:calc(178px*var(--u));width:calc(150px*var(--u));height:48px;border-radius:24px}
 .tc[data-m=gun] .b.tc-e .h{display:none}

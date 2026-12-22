@@ -24,7 +24,6 @@ import {
   DERBY_HEAT,
   DERBY_HERDER,
   DERBY_LANES,
-  freeStart,
   grazing,
   DERBY_LAPS,
   DERBY_LINEUP,
@@ -40,6 +39,7 @@ import {
   RAMP_L,
   Rules,
   SCULPTURES,
+  startPlace,
   STAR_AWAY,
   STAR_COMING,
   STAR_FAR,
@@ -77,6 +77,7 @@ import { TOUCH } from "../ui/device";
 import { PING_HERE, pingPlace } from "../social/pingPlace";
 import { racePanel } from "../ui/racePanel";
 import { raceActions } from "./raceActions";
+import { nightNow } from "../render/weather";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
 
@@ -122,8 +123,6 @@ const LATE_ALERT_MIN = 20;
 const ENTER_MAX = 40;
 const LAG_HERE = 0.25;
 const NOBODY: [] = [];
-/** Friends at one sign-up point, which reaches 12 m to each side. */
-const SIGN_UP_M = 25;
 const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 export interface LiveEncounter {
@@ -295,7 +294,7 @@ export class EventSystem {
       },
     });
     for (const a of raceActions(this.rules)) registerAction(a);
-    addEventListener("keydown", (e) => this.held.add(e.code));
+    addEventListener("keydown", (e) => !e.metaKey && this.held.add(e.code));
     addEventListener("keyup", (e) => this.held.delete(e.code));
     addEventListener("blur", () => this.held.clear());
   }
@@ -303,14 +302,9 @@ export class EventSystem {
   private startSlot(net: EventsNet, places: readonly (readonly number[])[]): number {
     const me = this.lastState?.player;
     if (!me || !net.client.isOnline) return 0;
-    const outside: { x: number; z: number }[] = [];
-    let signingUp = 0;
-    for (const [id, { cur }] of net.remotes.map) {
-      if (!cur || cur.interior) continue;
-      outside.push(cur);
-      if (id < net.selfId && Math.hypot(cur.x - me.x, cur.z - me.z) < SIGN_UP_M) signingUp++;
-    }
-    return freeStart(places, outside, signingUp);
+    const outside: { id: number; x: number; z: number }[] = [];
+    for (const [id, { cur }] of net.remotes.map) if (cur && !cur.interior) outside.push({ id, x: cur.x, z: cur.z });
+    return startPlace(places, { id: net.selfId, x: me.x, z: me.z }, outside);
   }
 
   private sung(s: SimState, h: Happening): number {
@@ -504,7 +498,7 @@ export class EventSystem {
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const hod = (((now % 1440) + 1440) % 1440) / 60;
-    this.night = 1 - smooth(1 - (Math.abs(hod - 12) - 1.8) / 2.6);
+    this.night = nightNow(hod);
     const vh = innerHeight * Math.min(devicePixelRatio, 1.5);
     const indoors = !!s.interior;
     if (paused !== this.hidden) {
@@ -703,7 +697,7 @@ export class EventSystem {
       vh,
       ((s.time % 1440) + 1440) % 1440,
     );
-    this.aurora.update(dt, indoors ? 0 : auroraOn * (0.4 + 0.6 * this.night), cam);
+    this.aurora.update(dt, indoors ? 0 : auroraOn * this.night, cam);
     this.storm.update(dt, indoors ? 0 : stormOn, cam, this.night);
 
     this.actors.end();
@@ -738,10 +732,6 @@ export class EventSystem {
   showScheduleIn(el: HTMLElement | null): void {
     this.ui.mirror = el;
     this.lastClock = 1;
-  }
-
-  get todayOpen(): boolean {
-    return this.ui.open;
   }
 
   closeToday(): boolean {

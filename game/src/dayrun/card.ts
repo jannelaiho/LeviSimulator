@@ -2,6 +2,7 @@ import { fmtTime } from "../ghost/model";
 import { escapeHtml } from "../ui/hud";
 import type { DayPlan } from "./plan";
 import type { DayRow } from "./proto";
+import { closeButton } from "../ui/closeButton";
 
 export interface CardModel {
   plan: DayPlan;
@@ -49,6 +50,6 @@ export function renderCard(m: CardModel): string {
     `<header><span class="no">${m.plan.no}</span><p>Run of the day<b>${escapeHtml(m.plan.title)}</b>${escapeHtml(m.course)}</p></header><div class="in">` +
     `<div class="t">${fmtTime(m.score)}</div><p class="at">${escapeHtml([m.note, m.standing].filter(Boolean).join(" · ") || "Your run counts.")}</p>` +
     `${rows ? `<ol>${rows}</ol>` : ""}<p class="next">${escapeHtml([m.streak, m.tomorrow].filter(Boolean).join(" "))}</p>` +
-    `<footer><button type="button" data-a="copy">Copy the result</button><button type="button" data-a="close">Close</button></footer></div>`
+    `<footer><button type="button" data-a="copy">Copy the result</button>${closeButton()}</footer></div>`
   );
 }

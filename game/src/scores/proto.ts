@@ -1,4 +1,4 @@
-import { place } from "../place/index.ts";
+import { helsinki, msToMidnight } from "../daily/clock";
 import { cleanChat, cleanNick } from "../net/protocol";
 import { boardOf, type BoardDef } from "./boards";
 
@@ -46,23 +46,6 @@ export function fmtScore(def: BoardDef, v: number, unit = true): string {
   return unit ? (def.unit.startsWith("/") ? n + def.unit : `${n} ${def.unit}`) : n;
 }
 
-const TZ = place.timeZone;
-let fmt: Intl.DateTimeFormat | null = null;
-function local(ms: number): { y: number; mo: number; d: number; secs: number } {
-  fmt ??= new Intl.DateTimeFormat("en-GB", {
-    timeZone: TZ,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
-  const p: Record<string, number> = {};
-  for (const x of fmt.formatToParts(new Date(ms))) if (x.type !== "literal") p[x.type] = Number(x.value);
-  return { y: p.year, mo: p.month, d: p.day, secs: (p.hour % 24) * 3600 + p.minute * 60 + p.second };
-}
 const p2 = (n: number) => String(n).padStart(2, "0");
 
 export interface PeriodInfo {
@@ -74,14 +57,13 @@ export interface PeriodInfo {
 }
 
 export function periodsAt(ms: number): PeriodInfo {
-  const t = local(ms);
-  const date = Date.UTC(t.y, t.mo - 1, t.d);
+  const t = helsinki(ms);
+  const date = Date.UTC(t.y, t.m - 1, t.d);
   const dow = (new Date(date).getUTCDay() + 6) % 7;
   const thu = date + (3 - dow) * 86_400_000;
   const wy = new Date(thu).getUTCFullYear();
   const week = 1 + Math.floor((thu - Date.UTC(wy, 0, 1)) / (7 * 86_400_000));
-  const dLeft = (86_400 - t.secs) * 1000;
-  return { d: `d${t.y}-${p2(t.mo)}-${p2(t.d)}`, w: `w${wy}-${p2(week)}`, a: "a", dLeft, wLeft: dLeft + (6 - dow) * 86_400_000 };
+  return { d: `d${t.y}-${p2(t.m)}-${p2(t.d)}`, w: `w${wy}-${p2(week)}`, a: "a", dLeft: msToMidnight(ms), wLeft: msToMidnight(ms, 6 - dow) };
 }
 
 export type ScoreRow = [number, string, number, string, number, 0 | 1];

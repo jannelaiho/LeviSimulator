@@ -123,7 +123,7 @@ const lampReach = (pace) => {
   const light = { color: { setHSL() {} }, position: { x: 0 }, intensity: 0 };
   let far = 0;
   for (let t = 0; t < 120; t += 1 / 60) {
-    m.lampFrame([{ fx: "disco", phase: 0, base: 1, light }], t * pace, pace / 60, m.CALM_PULSE, 0, 1);
+    m.lampFrame([{ fx: "disco", phase: 0, base: 1, light }], t, 1 / 60, m.CALM_PULSE, 0, 1, pace);
     far = Math.max(far, Math.abs(light.position.x));
   }
   return far;

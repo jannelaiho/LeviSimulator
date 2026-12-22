@@ -728,7 +728,7 @@ const PROPS: Record<string, PropFn> = {
     c.geos.push(g);
     c.materials.push(m);
     c.b.box(p.x, (p.y ?? 3.5) + 0.3, p.z, 0.01, 0.5, 0.01, "#333");
-    c.anims.push(({ t }) => (ball.rotation.y = t * 0.8));
+    c.anims.push(({ lampT: t }) => (ball.rotation.y = t * 0.8));
   },
   beams(c, p) {
     const bag = new GeoBag();
@@ -777,7 +777,7 @@ const PROPS: Record<string, PropFn> = {
     const w = p.w ?? 6,
       h = p.h ?? 2.5;
     plane(c, lw.texture, p.x, (p.y ?? 1) + h / 2, p.z, Math.PI, w, h);
-    c.anims.push(({ dt, beat }) => lw.update(dt, beat));
+    c.anims.push(({ dt, lampT, beat }) => lw.update(dt, lampT, beat));
   },
   vipArea(c, p) {
     const b = c.b;

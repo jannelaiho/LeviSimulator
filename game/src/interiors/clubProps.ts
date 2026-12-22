@@ -142,7 +142,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       x1 = W / 2 - 0.05,
       z0 = -D / 2 + 0.05,
       z1 = D / 2 - 0.05;
-    c.anims.push(({ t, beat }) => {
+    c.anims.push(({ lampT: t, beat }) => {
       const a = t * 0.8;
       const ca = Math.cos(a),
         sa = Math.sin(a);
@@ -209,7 +209,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     c.materials.push(m);
     const o = new THREE.Object3D();
     const techno = p.s === "techno";
-    c.anims.push(({ t, beat, bar }) => {
+    c.anims.push(({ lampT: t, beat, bar }) => {
       const b16 = Math.floor(bar * 4);
       for (let i = 0; i < n; i++) {
         let rx: number,
@@ -248,7 +248,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       ["OINK OINK BABY", "THIS IS IT!"],
     ];
     let acc = 1;
-    c.anims.push(({ dt, bar, beat }) => {
+    c.anims.push(({ dt, bar, songBar, beat }) => {
       acc += dt;
       if (acc < 1 / 10) return;
       acc = 0;
@@ -261,7 +261,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
         g.fillStyle = `rgba(255,255,255,${0.2 + ((i * 37 + Math.floor(bar * 4)) % 7) / 10})`;
         g.fillRect((i * 97) % 512, (i * 53) % 150, 2, 2);
       }
-      const bb = Number.isFinite(bar) ? Math.abs(bar) : 0;
+      const bb = Number.isFinite(songBar) ? Math.abs(songBar) : 0;
       const verse = LYR[Math.floor(bb / 2) % LYR.length] ?? LYR[0];
       const f = (bb % 2) / 2;
       g.font = "bold 40px sans-serif";

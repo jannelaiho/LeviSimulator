@@ -162,7 +162,7 @@ check(step() === "[A vehicle is coming, behind you]", "a car from behind is told
 check(step() === undefined, "and then not again at once");
 
 const MIDNIGHT = 1440;
-const show = m.midnightShow(1, { main: [[0, 0]], far: [], village: [] }, true);
+const show = m.midnightShow(1, { main: [[0, 0]], far: [], village: [] });
 const cam = new m.PerspectiveCamera();
 cam.position.set(0, 2, 60);
 const DT = 1 / 60;

@@ -1165,6 +1165,8 @@ export class Rules {
       place: 0,
       slot,
     };
+    s.player.x = gx;
+    s.player.z = gz;
     if (s.player.mode === "ski") commands.push({ type: "toggleSkis" });
     const wait = Math.max(0, Math.round(heat * DERBY_HEAT + DERBY_LINEUP - now));
     this.toast(

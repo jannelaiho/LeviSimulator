@@ -3,7 +3,7 @@ import type * as THREE from "three";
 import type { BuildingData, PisteData, Pt, RoadData, WorldFeatures } from "../types";
 import { distSqToSegment, pointInPolygon } from "./util";
 import { xcNet, type XcHit, type XcNet } from "../sim/xcTrack";
-import { buildingClimb, profileTop, type ClimbShape, type TopGrid } from "../sim/climbShape";
+import { buildingClimb, profileTop, type ClimbShape, type GableTop, type TopGrid } from "../sim/climbShape";
 
 const CELL = 50;
 const FINE = 12.5;
@@ -293,6 +293,11 @@ export class WorldQueries {
   private bClimb(i: number): ReturnType<typeof buildingClimb> {
     return (this.bClimbs[i] ??= buildingClimb(this.buildings[i], this.groundAt!));
   }
+  private gables = new Map<number, GableTop>();
+  shapeRoof(building: string, gable: GableTop): void {
+    const i = this.buildings.findIndex((b) => b.id === building);
+    if (i >= 0) this.gables.set(i, gable);
+  }
   private obsBase(o: Obstacle): number {
     return (o.base ??= this.groundAt ? this.groundAt(o.x, o.z) : 0);
   }
@@ -332,6 +337,7 @@ export class WorldQueries {
       sh.slick = o.ck === 5 ? 0.7 : 0;
       sh.cop = false;
       sh.grid = o.grid ?? null;
+      sh.gable = null;
     };
     const ol = this.obstacleGrid.at(x, z);
     if (ol) for (const id of ol) put(this.obstacles[id]);
@@ -361,6 +367,7 @@ export class WorldQueries {
         sh.slick = b.slick;
         sh.cop = false;
         sh.grid = null;
+        sh.gable = this.gables.get(i) ?? null;
       }
     return n;
   }
@@ -482,7 +489,8 @@ export class WorldQueries {
     const list = this.buildingGrid.at(pos.x, pos.z);
     if (!list) return hit;
     for (const i of list) {
-      if (feetY !== undefined && this.groundAt && feetY >= this.bClimb(i).base + this.bClimb(i).h - 0.15) continue;
+      if (feetY !== undefined && this.groundAt && feetY >= Math.min(this.bClimb(i).base + this.bClimb(i).h, this.gables.get(i)?.eaveY ?? Infinity) - 0.15)
+        continue;
       const pts = this.buildings[i].points;
       const px = pos.x,
         pz = pos.z;

@@ -1,5 +1,5 @@
-import type { ClimbShape, TopGrid } from "./climbShapeTypes";
-export type { ClimbShape, TopGrid } from "./climbShapeTypes";
+import type { ClimbShape, GableTop, TopGrid } from "./climbShapeTypes";
+export type { ClimbShape, GableTop, TopGrid } from "./climbShapeTypes";
 export const CK = {
   plain: 0,
   car: 1,
@@ -89,8 +89,14 @@ export function onShape(sh: ClimbShape, x: number, z: number, margin = 0): boole
   return Math.abs(L.lx) < sh.hw + margin && Math.abs(L.lz) < sh.hd + margin;
 }
 
+function gableTop(g: GableTop, x: number, z: number): number {
+  const out = Math.abs((x - g.x) * g.nx + (z - g.z) * g.nz);
+  return g.ridgeY - out * g.slope + (g.lift?.(x, z) ?? 0);
+}
+
 export function surfaceAt(sh: ClimbShape, x: number, z: number, margin = 0.1): number {
   if (!onShape(sh, x, z, margin)) return -Infinity;
+  if (sh.gable) return gableTop(sh.gable, x, z);
   if (sh.poly) {
     const inn = pip(x, z, sh.poly) ? edgeDist(x, z, sh.poly) : 0;
     return sh.base + sh.h + Math.min(inn * (sh.pitch ?? 0), sh.rise ?? 0);
@@ -101,6 +107,7 @@ export function surfaceAt(sh: ClimbShape, x: number, z: number, margin = 0.1): n
 }
 
 export function slopeAt(sh: ClimbShape, x: number, z: number): number {
+  if (sh.gable) return sh.gable.slope;
   if (!sh.poly || !sh.pitch) return 0;
   const inn = edgeDist(x, z, sh.poly);
   return inn * sh.pitch < (sh.rise ?? 0) ? sh.pitch : 0;

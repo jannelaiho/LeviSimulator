@@ -30,7 +30,7 @@ const check = (c, name) => {
 const KEY = "levisim.daily.v1";
 const NOW = Date.UTC(2026, 11, 23, 10);
 const NO_SERVER = { map: new Map(), clockKnown: () => false, serverDate: () => NOW };
-const open = (cardDue, onSave = () => {}, kept = () => true, remotes = NO_SERVER) => {
+const open = (cardDue, onSave = () => {}, kept = () => true, remotes = NO_SERVER, client = { isOnline: false, status: "offline" }) => {
   const state = newState(0, 0);
   const toasts = [];
   const daily = new Daily({
@@ -38,7 +38,7 @@ const open = (cardDue, onSave = () => {}, kept = () => true, remotes = NO_SERVER
     hud: { toast: (t) => toasts.push(t.text) },
     commands: [],
     net: {
-      client: { isOnline: false },
+      client,
       remotes,
       listenQuest: () => {},
       chat: { line: () => {} },
@@ -193,6 +193,32 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
   pass(10 * HOUR);
   check(dayNow() === today + 1, "a real midnight without a connection opens the next day");
   [Date.now, performance.now] = real;
+}
+
+{
+  storage.removeItem(KEY);
+  const DAY = 86_400_000;
+  let server = false;
+  const remotes = { map: new Map(), clockKnown: () => server, serverNow: () => NOW, serverDate: () => NOW + DAY };
+  const client = { isOnline: false, status: "connecting" };
+  const ahead = open(false, undefined, undefined, remotes, client);
+  ahead.step(0.3);
+  check(!ahead.daily.data.cur && told(ahead.toasts) === 0, "with the device clock a day ahead, nothing starts before the server has answered");
+  server = true;
+  client.status = "online";
+  ahead.step(0.3);
+  check(ahead.daily.data.cur.day === Math.floor(NOW / DAY) && told(ahead.toasts) === 1, "then today's challenges start and are announced");
+  client.status = "connecting";
+  server = false;
+  ahead.step(0.3);
+  check(ahead.daily.data.cur.day === Math.floor(NOW / DAY), "a later reconnect does not start tomorrow's either");
+
+  storage.removeItem(KEY);
+  const alone = open(false, undefined, undefined, remotes, { isOnline: false, status: "connecting" });
+  alone.step(0.3);
+  alone.daily.o.net.client.status = "offline";
+  alone.step(0.3);
+  check(told(alone.toasts) === 1, "with no server to be reached they are announced by the device's own clock");
 }
 
 process.exit(failures ? 1 : 0);

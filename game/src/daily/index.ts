@@ -163,6 +163,12 @@ export class Daily {
     return (remotes.clockKnown() ? remotes.serverNow() : remotes.serverDate()) + this.offset;
   }
 
+  /** Until the server answers, a new day may be only the device's own clock running ahead. */
+  private askingServer(): boolean {
+    const { client, remotes } = this.o.net;
+    return client.status === "connecting" && !remotes.clockKnown();
+  }
+
   streak(): StreakView {
     return this.streaks.view(this.o.chosen(), dayOf(this.now()));
   }
@@ -239,7 +245,9 @@ export class Daily {
     if ((this.t += dt) < POLL) return this.tick(dt);
     const step = this.t;
     this.t = 0;
-    if (this.book.roll(dayOf(this.now()))) {
+    const day = dayOf(this.now());
+    if (day !== this.data.cur?.day && this.askingServer()) return this.tick(dt);
+    if (this.book.roll(day)) {
       this.dirty = true;
       this.log.push(`day:${this.data.cur!.day}`);
       this.ui.refresh();

@@ -115,12 +115,13 @@ const player = (room, tripTime = 5000, dayShift = 0) => {
     clock += sec;
     frame({ playing: true, state: { time: tripTime } });
   };
+  const sleep = (min) => (tripTime += min);
   tick();
   const online = (on) => {
     net.client.isOnline = on;
     handles.worldClock.dayShift = on ? dayShift : 0;
   };
-  return { sent, paid, ice, net, pf, tick, online };
+  return { sent, paid, ice, net, pf, tick, online, sleep };
 };
 const DAY = 4;
 let A = player("a");
@@ -164,6 +165,61 @@ ok(
   A.paid.length === 1 && JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [roomDay, 1]]]) && storage.getItem("levi.pike.won") === `a:${roomDay}`,
   "a pike landed while the connection is down counts on the room's day and is told to the room afterwards",
 );
+
+storage.removeItem("levi.pike.won");
+let sleepDay = roomDay;
+while (!R.windowAt((sleepDay - 1) * 1440 + NOON) || !R.windowAt(sleepDay * 1440 + NOON)) sleepDay++;
+A = player("a", (TRIP_DAY - 1) * 1440 + NOON, sleepDay - TRIP_DAY);
+A.online(false);
+A.tick();
+A.sleep(1440);
+A.tick();
+A.ice.onGiant(17);
+A.tick();
+A.tick(R.HOLD_S + 0.1);
+ok(A.paid.length === 1 && storage.getItem("levi.pike.won") === null, "a pike landed after sleeping offline is paid but is not the room's next pike");
+
+storage.setItem("levi.pike.won", `a:${DAY}`);
+A = player("");
+A.online(false);
+A.ice.onGiant(17);
+A.tick();
+A.tick(R.HOLD_S + 0.1);
+A.net.client.room = "a";
+A.online(true);
+A.sent.length = 0;
+A.tick(R.REMIND_S);
+ok(
+  A.paid.length === 1 && storage.getItem("levi.pike.won") === `a:${DAY}` && A.sent.some((q) => q[2][1] === 1),
+  "a win before ever connecting leaves the win remembered for a room alone",
+);
+storage.removeItem("levi.pike.won");
+
+A = player("a");
+A.net.onQuest(2, "Two", "done", "pike", [DAY]);
+A.net.onQuest(3, "Three", "done", "pike", [DAY]);
+A.tick();
+ok(!A.sent.length, "a claim nobody has been paid for is not vouched for");
+A.net.onQuest(2, "Two", "done", "pike", [DAY, 1]);
+A.net.onQuest(1, "Me", "done", "pike", [DAY]);
+A.tick();
+ok(!A.sent.length, "nor is my own echo answered");
+A.net.onQuest(3, "Three", "done", "pike", [DAY]);
+A.tick();
+A.tick();
+ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 2]]]), "a player who saw the prize paid tells a newcomer so, once");
+A.net.client.room = "b";
+A.tick();
+A.sent.length = 0;
+A.net.onQuest(3, "Three", "done", "pike", [DAY]);
+A.tick();
+ok(!A.sent.length, "but not in another room");
+const newcomer = player("a");
+newcomer.ice.onGiant(17);
+newcomer.tick();
+newcomer.net.onQuest(9, "Nine", "done", "pike", [DAY, 2]);
+newcomer.tick(R.HOLD_S + 0.1);
+ok(!newcomer.paid.length, "and the newcomer is not paid, whoever has the lower id");
 
 const s = { stats: { money: 10, fun: 5 } };
 R.applyPikeCommand(s, { type: "pike", kg: 16 });

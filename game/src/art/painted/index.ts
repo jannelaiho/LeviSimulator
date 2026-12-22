@@ -6,7 +6,8 @@ import { paintedRoads, paintedRoofs, paintedWalls, roofSnow } from "./buildings"
 import { dabTexture } from "./dabs";
 import { dryGrass } from "./grass";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
-import { PAINTED_LOW_TONE, paintedTone, patchPaintedTone } from "./low";
+import { castWorld } from "../castMap";
+import { LowBrush, lowLine, patchLowShadows } from "./low";
 import { paintedMap } from "./map";
 import { drawnPeople, drawnPeopleVertex } from "./people";
 import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
@@ -48,10 +49,9 @@ export default {
   css,
   setup() {
     dimLampsByDay();
-    patchPaintedTone();
+    patchLowShadows();
   },
   shaders: {
-    lowTone: () => PAINTED_LOW_TONE,
     lightRamp: () => PAINTED_RAMP_GLSL,
     rimLight: () => "",
     snow: (today) => edit(today, "diffuseColor.rgb = col;", `${PAINTED_SNOW_F}diffuseColor.rgb = col;`),
@@ -120,7 +120,10 @@ export default {
     },
   },
   values: {
-    outline: (today) => ({ ...today, line: today.allowed ? 1 : UNLINED, ao: 0 }),
+    outline(today) {
+      lowLine.value = today.allowed ? 1 : UNLINED;
+      return { ...today, line: lowLine.value, ao: 0 };
+    },
     roomPlan: paintedPlan,
     lampBeat: () => LAMP_BEAT,
     vehiclePart,
@@ -131,7 +134,8 @@ export default {
   },
   models: { tree: forestTree, villageSpruce, groundPlant: dryGrass },
   paintSky: winterAir,
-  lowColor: paintedTone,
+  lowScreen: () => new LowBrush(),
+  onWorld: castWorld,
   onSky,
   onFrame,
 } satisfies ArtStyle;

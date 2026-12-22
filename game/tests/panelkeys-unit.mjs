@@ -7,6 +7,7 @@ globalThis.window = {
     for (const fn of handlers[e.type] ?? []) fn(e);
   },
 };
+globalThis.getComputedStyle = () => ({ visibility: "visible" });
 globalThis.location = { search: "" };
 globalThis.localStorage = { getItem: () => null };
 
@@ -25,8 +26,8 @@ class El {
     for (const c of children) c.parent = this;
     if (children.length) this.tabIndex = -1;
   }
-  checkVisibility() {
-    return this.shown && (this.parent?.checkVisibility() ?? true);
+  getClientRects() {
+    return this.shown && (this.parent?.getClientRects().length ?? 1) ? [{}] : [];
   }
   matches(s) {
     return s.split(",").includes(this.selector);

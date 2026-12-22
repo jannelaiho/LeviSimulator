@@ -8,8 +8,8 @@ const CARD = ".pop-card.show";
 const SETTINGS_BUTTON = ".snd-btn";
 const STOPS = "a[href],button,input,select,textarea,summary,[tabindex]";
 
-// opacity does not count: a card fades in from nothing after it opens
-const seen = (el: Element): boolean => el.checkVisibility({ visibilityProperty: true });
+// not checkVisibility: Safari has it only from 17.4. Opacity does not count: a card fades in from nothing after it opens
+const seen = (el: Element): boolean => el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible";
 
 let byKey = false;
 let reached: EventTarget | null = null;

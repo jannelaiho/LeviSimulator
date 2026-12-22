@@ -10,6 +10,8 @@ import type { Pt } from "../types";
 import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import { FALSE_M, FALSE_PENALTY_S, FALSE_S_PER_M, Judge, RaceBook, ordinal, type Offer, type Race } from "./model";
+import { audio } from "../audio";
+import { RaceEar } from "./raceEar";
 import { StartHold } from "./standStill";
 import { addResult, loadResults, resultOf } from "./results";
 import { resultsPage } from "./resultsPage";
@@ -42,6 +44,11 @@ const SAMPLE_S = 0.25;
 const LEFT_SHOW_S = 4;
 const COME_MAX_S = 25;
 const COME_NONE_S = 45;
+
+/** a line judge is heard over the whole start area and a little beyond */
+const LINE_REF = 8;
+/** a tab that wakes up in the middle of a race does not blow the start it missed */
+const LATE_S = 2;
 
 const CSS = `.race-plate .me{color:var(--sign)}`;
 
@@ -126,6 +133,7 @@ interface Ctl {
   hold: StartHold;
   held: number;
   lastRaw: number;
+  ear: RaceEar;
 }
 
 const rawNow = (): number => performance.now() / 1000;
@@ -363,7 +371,19 @@ function registerActions(k: Ctl): (() => void)[] {
 const follow = (k: Ctl, c: RaceCourse, x: number, z: number, s: number): Hit =>
   c.kind === "ski" ? project(c, x, z, k.hit) : projectSpan(c, x, z, s - BACK_M, s + AHEAD_M, k.hit);
 
-const aim = (k: Ctl, c: RaceCourse | null, s: number): void => {
+const atLine = (k: Ctl, p: Pt, pitch: number): void =>
+  void audio.playOutdoors("whistle", p[0], k.ctx.world.heightAt(p[0], p[1]) + 1.6, p[1], { gain: 0.6, ref: LINE_REF, pitch });
+
+const listen = (k: Ctl, t: number, paused: boolean): void => {
+  const r = k.book.race;
+  const heard = k.ear.hear(r);
+  const c = r && k.byId.get(r.course);
+  if (!heard || !r || !c || paused) return;
+  if (heard === "finish") atLine(k, c.pts[c.pts.length - 1], 0.8);
+  else if (t - r.goAt < LATE_S) atLine(k, c.pts[0], 1);
+};
+
+const aim = (k: Ctl, c: RaceCourse | null, s: number, paused = false): void => {
   const { target, events } = k;
   if (!c || !c.gates.length) {
     k.shownGate = -1;
@@ -372,6 +392,7 @@ const aim = (k: Ctl, c: RaceCourse | null, s: number): void => {
   }
   const g = Math.min(nextGate(c, s), c.gates.length - 1);
   if (g !== k.shownGate) {
+    if (k.shownGate >= 0 && g > k.shownGate && !paused) audio.play("beep", null, { gain: 0.6 });
     k.shownGate = g;
     pointAt(c, c.gates[g], k.gateAt);
     target.x = k.gateAt[0];
@@ -509,7 +530,8 @@ const onFrame = (k: Ctl, f: FrameInfo): void => {
   if (!c) return void (out(k), aim(k, null, 0));
   if (!trackRun(k, r, c, f, t)) return;
   const going = book.race?.phase === "count" || (book.race?.phase === "run" && !book.race.me.out && book.race.me.time === null);
-  aim(k, going ? c : null, book.race?.phase === "run" ? judge.s : 0);
+  aim(k, going ? c : null, book.race?.phase === "run" ? judge.s : 0, f.paused);
+  listen(k, t, f.paused);
   if (book.race) show(k, book.race, t);
   else k.plate.hide();
 };
@@ -566,6 +588,7 @@ export default defineFeature("race", {
       hold: new StartHold(),
       held: 0,
       lastRaw: rawNow(),
+      ear: new RaceEar(),
     };
     const offs = registerActions(k);
     ctx.onTick("beforeStep", (t) => holdAtStart(k, t));

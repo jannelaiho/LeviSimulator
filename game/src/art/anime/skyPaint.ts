@@ -1,5 +1,9 @@
 export const ANIME_SKY_MAIN = `
 uniform float uDay, uLid, uVeil, uBand;
+float fell(float a, float s) {
+  float h = 0.5 * sin(a * 3.0 + s) + 0.3 * sin(a * 7.0 + s * 2.3) + 0.17 * sin(a * 13.0 + s * 4.1) + 0.08 * sin(a * 29.0 + s * 1.7);
+  return h * 0.5 + 0.5;
+}
 // overcast is one flat lid drawn over the sky: it slides down from overhead and leaves a strip open along the fells
 vec3 lid(vec3 col, vec3 d, float az, float drift) {
   // noise sampled on a circle, so the edge meets itself behind the player

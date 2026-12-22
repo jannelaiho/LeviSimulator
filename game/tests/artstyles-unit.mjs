@@ -220,5 +220,38 @@ for (const f of all) {
   }
 }
 
+const manga = await build({
+  stdin: { contents: `export * from "./src/art/manga/things.ts"; export * from "three";`, resolveDir: process.cwd(), loader: "ts" },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import(`data:text/javascript;base64,${Buffer.from(manga.outputFiles[0].text).toString("base64")}`);
+const painted = (paint, material, lib) => {
+  paint(material);
+  const shader = { fragmentShader: M.ShaderLib[lib].fragmentShader };
+  material.onBeforeCompile(shader);
+  return shader.fragmentShader;
+};
+for (const [lib, Type] of Object.entries({ lambert: M.MeshLambertMaterial, phong: M.MeshPhongMaterial, standard: M.MeshStandardMaterial })) {
+  const text = painted(M.drawThing, new Type(), lib);
+  ok(text.indexOf("#define MANGA_KEY") > text.indexOf("#include <normal_fragment_begin>"), `the manga look reaches ${lib} paint, after its normal is known`);
+}
+ok(painted(M.drawBubble, new M.MeshLambertMaterial(), "lambert").includes("discard"), "the manga look reaches the lift hoods");
+for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M.PointsMaterial, sprite: M.SpriteMaterial }))
+  ok(painted(M.drawSpark, new Type(), lib).includes("discard"), `the manga look reaches ${lib} sparks`);
+for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M.PointsMaterial }))
+  ok(painted(M.drawLampPool, new Type(), lib).includes("gl_FragColor.a = 0.26"), `the manga look reaches ${lib} lamp pools`);
+{
+  const m = new M.MeshLambertMaterial();
+  m.onBeforeCompile = (sh) => (sh.fragmentShader += "// dirt");
+  ok(painted(M.drawThing, m, "lambert").endsWith("// dirt"), "the manga look keeps a material's own shader change");
+  const beam = new M.ShaderMaterial({ fragmentShader: fs.readFileSync(path.join(src, "events/beacons.ts"), "utf8") });
+  M.drawBeacon(beam);
+  ok(beam.fragmentShader.includes("fract(vY * 45.0)"), "the manga look finds the last line of the mission beam's shader");
+}
+
 if (bad) process.exit(1);
 console.log("art styles: ok");

@@ -1511,9 +1511,9 @@ export class Skiers {
     }
   }
 
-  shareable(fn: (sk: SharedSkier) => void): void {
+  shareable(fn: (sk: SharedSkier, resting: boolean) => void): void {
     for (const sk of this.skiers)
-      if (sk.active && !sk.fight && sk.out <= 0 && (sk.fallT > 0 || sk.v >= 0.5 || sk.patrol || sk.leader || sk.role === "instructor")) fn(sk);
+      if (sk.active && !sk.fight && sk.out <= 0) fn(sk, sk.fallT <= 0 && sk.v < 0.5 && !sk.patrol && !sk.leader && sk.role !== "instructor");
   }
 
   moving(out: Body[]): void {

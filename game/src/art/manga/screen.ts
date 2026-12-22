@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { ArtFrame, ArtScreen } from "../hooks";
+import { INK_PASS } from "./page";
 import { clearHaze } from "./patch";
 import { SKY_INK } from "./sky";
 import { stockAt } from "./stocks";
@@ -250,9 +251,9 @@ export class MangaScreen implements ArtScreen {
     const camera = view as THREE.PerspectiveCamera;
     renderer.setRenderTarget(this.rt);
     renderer.clear();
-    lightSteps[3] = 1;
+    lightSteps[3] = INK_PASS.value = 1;
     renderer.render(scene, camera);
-    lightSteps[3] = 0;
+    lightSteps[3] = INK_PASS.value = 0;
     const u = this.mat.uniforms;
     const P = camera.projectionMatrix.elements;
     const res = u.uRes.value as THREE.Vector2;

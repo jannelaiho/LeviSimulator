@@ -1,3 +1,5 @@
+import { loadBody } from "../npc/body/mesh";
+import { CHARACTER_BODY_ENABLED } from "../flags";
 import { quality } from "../render/quality";
 import { VillageLightMap } from "./villageLight";
 import { power } from "./power";
@@ -330,6 +332,7 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
     p.pistes.updateWeather();
     const night = 1 - p.sky.twilight;
     p.terrain.uniforms.uSnowDay.value = p.sky.twilight;
+    p.terrain.uniforms.uSunUp.value = p.sky.sunUp;
     // a power cut darkens the buildings, signs and lamp glow only; the sky and the forest keep their light
     const lit = night * (1 - power.cut);
     p.town.setNight(lit);
@@ -481,7 +484,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const t0 = performance.now();
   deferredMeshes.drawRange = BUDGET.on ? BUDGET.range : Infinity;
   await reportLoad("Downloading the map and terrain…", onProgress);
-  const { meta, features, heightBuf, terrainImg, forestBuf } = await fetchWorldAssets();
+  const [{ meta, features, heightBuf, terrainImg, forestBuf }] = await Promise.all([fetchWorldAssets(), CHARACTER_BODY_ENABLED ? loadBody() : null]);
   const stationBuildings = stationBuildingIds(features);
   features.buildings = features.buildings.filter((b) => !stationBuildings.has(b.id));
   await reportLoad("Preparing the forest…", onProgress);

@@ -8,6 +8,7 @@ import { seedT, type Happening } from "../events/schedule";
 import { TreeJob } from "./job";
 import { TREE_QID } from "./proto";
 import { blockers, bonus, fee, REACH, sawPhase, TRUNK, trunkDistance, trunkEnds } from "./rules";
+import { artMaterial } from "../art/hooks";
 
 declare module "../features/context" {
   interface Handles {
@@ -38,7 +39,7 @@ export class FallenTree {
   private readonly standing = new THREE.Group();
   private readonly logs = new THREE.Group();
   private readonly blade = new THREE.Group();
-  private readonly sawMat = new THREE.MeshLambertMaterial({ color: 0xc9ced4, flatShading: true });
+  private readonly sawMat = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0xc9ced4, flatShading: true }));
   private shown = -1;
   private pressedAt = -1;
   private forced: Happening | null = null;
@@ -88,8 +89,8 @@ export class FallenTree {
   }
 
   private build(): void {
-    const bark = new THREE.MeshLambertMaterial({ color: 0x4a3626, flatShading: true });
-    const needles = new THREE.MeshLambertMaterial({ color: 0x1f3d2a, flatShading: true });
+    const bark = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0x4a3626, flatShading: true }));
+    const needles = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0x1f3d2a, flatShading: true }));
     const snow = new THREE.MeshLambertMaterial({ color: 0xf2f6fa, flatShading: true });
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, TRUNK, 8), bark);
     trunk.rotation.z = Math.PI / 2;

@@ -21,6 +21,7 @@ if (!newFile || !scenario) throw new Error("--new and --scenario are required");
 
 const { installBrowserStubs } = await import(pathToFileURL(join(game, "tests/helpers/browser.mjs")));
 installBrowserStubs();
+const { installBeasts } = await import(pathToFileURL(join(game, "tests/helpers/beasts.mjs")));
 const THREE = await import(pathToFileURL(join(game, "node_modules/three/build/three.module.js")));
 const { build } = await import(pathToFileURL(join(game, "node_modules/esbuild/lib/main.js")));
 
@@ -31,7 +32,11 @@ const tmp = mkdtempSync(join(game, "node_modules/.refactor-diff-"));
 writeFileSync(oldFile, oldSrc);
 const load = async (file, name) => {
   const out = await build({
-    entryPoints: [file],
+    stdin: {
+      contents: `export * from ${JSON.stringify(file)}; export { BEASTS, installBeast } from ${JSON.stringify(join(game, "src/npc/beast/data.ts"))};`,
+      resolveDir: game,
+      loader: "ts",
+    },
     bundle: true,
     format: "esm",
     platform: "node",
@@ -41,7 +46,9 @@ const load = async (file, name) => {
   });
   const f = join(tmp, `${name}.mjs`);
   writeFileSync(f, out.outputFiles[0].text);
-  return import(pathToFileURL(f));
+  const mod = await import(pathToFileURL(f));
+  installBeasts(mod);
+  return mod;
 };
 let bad = 0;
 try {

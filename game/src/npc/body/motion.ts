@@ -137,7 +137,7 @@ function walk(s: State, p: Pose, k: number, free: number): void {
   s.armOut += 0.05 * k * free;
 }
 
-/** How far the collarbone lifts for an arm: none up to shoulder height, all the way for an arm straight up. */
+/** How far the collarbone lifts for an arm: none up to shoulder height, all the way well before the arm is upright. */
 const raised = (shoulder: number): number => {
   const k = clamp((shoulder - 1.3) / 0.9, 0, 1);
   return k * k * (3 - 2 * k);

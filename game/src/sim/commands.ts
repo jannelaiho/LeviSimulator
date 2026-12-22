@@ -12,7 +12,6 @@ import { applyClimbCommand } from "./climb";
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
 import { clamp, pick, toast, quip, skipTime } from "./state";
 import { sleep } from "./stats";
-import { deed } from "./deeds";
 import { applyDriveCommand } from "./vehicle";
 import { applyBrawlCommand, bannedAt, thrownOutOf } from "./brawl";
 import { doorLine, reopens, venueStrikes } from "./rep";
@@ -35,12 +34,6 @@ import { hopStart } from "./hop";
 import { hotspotById, landingAt } from "./hopSpots";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 import { LIFT_BOARD_M } from "../world/spots";
-
-declare module "./deeds" {
-  interface Deeds {
-    dip: true;
-  }
-}
 
 export function buttSlope(w: Pick<SimWorld, "heightAt" | "pisteAt" | "isOnRoad">, x: number, z: number): boolean {
   if (w.isOnRoad(x, z)) return false;
@@ -437,7 +430,7 @@ function act(s: SimState, action: string, w: SimWorld): void {
     case "sleep":
       return sleep(s);
     case "avanto":
-      deed(s, "dip");
+      s.dips = (s.dips ?? 0) + 1;
       st.warmth = clamp(st.warmth - 45, 0, 100);
       st.energy = clamp(st.energy + 12, 0, 100);
       st.intox = clamp(st.intox - 6, 0, 100);

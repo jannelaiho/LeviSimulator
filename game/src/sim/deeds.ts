@@ -11,5 +11,3 @@ export function deed(s: SimState, k: Deed): void {
   const deeds = ((s as DeedState).deeds ??= {});
   deeds[k] = (deeds[k] ?? 0) + 1;
 }
-
-export const deedCount = (s: SimState, k: Deed): number => (s as DeedState).deeds?.[k] ?? 0;

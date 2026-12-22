@@ -8,7 +8,6 @@ const out = await build({
       export { FINALES } from "./src/legend/finales.ts";
       export { FINALES_MORE } from "./src/legend/finales-more.ts";
       export { applyCommand } from "./src/sim/commands.ts";
-      export { deedCount } from "./src/sim/deeds.ts";
       export { newState } from "./src/sim/state.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -22,7 +21,7 @@ const out = await build({
 });
 installStorageStub();
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { QUEST_BY_ID, FINALES, FINALES_MORE, applyCommand, deedCount, newState } = M;
+const { QUEST_BY_ID, FINALES, FINALES_MORE, applyCommand, newState } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -47,7 +46,7 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
   const s = newState(0, 0, seed);
   s.player.mode = "inside";
   applyCommand(s, { type: "act", action: "avanto" }, {});
-  ok(deedCount(s, "dip") === 1, `seed ${seed}: an ice-hole dip is counted whatever line it shows ("${s.events.at(-1)?.text.slice(0, 40)}")`);
+  ok(s.dips === 1, `seed ${seed}: an ice-hole dip is counted whatever line it shows ("${s.events.at(-1)?.text.slice(0, 40)}")`);
 }
 
 for (const [id, step, name] of [

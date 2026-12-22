@@ -160,6 +160,7 @@ export interface SimState {
   sunExcuse?: boolean;
   sunSeen?: string;
   ice?: import("./iceTypes").IceState;
+  dips?: number;
   party?: import("./partyTypes").PartyState;
   crime?: import("./crimeTypes").CrimeState;
   pee?: import("./peeTypes").PeeState;

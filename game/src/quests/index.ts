@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers";
 import { day, type SimState } from "../sim";
-import { deedCount } from "../sim/deeds";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { shortLabel } from "../ui/choiceLayout";
 import type { NpcSystem } from "../npc";
@@ -523,7 +522,7 @@ export class QuestSystem {
     const pday = s.party?.day ?? 0;
     const today = s.party?.today ?? 0;
     const plunge = s.ice?.plungeSeq ?? 0;
-    const dips = deedCount(s, "dip");
+    const dips = s.dips ?? 0;
     const contest = !!s.party?.contest;
     if (!L.init) {
       Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, dips, contest, money: s.stats.money, blackout: !!s.blackout, init: true });

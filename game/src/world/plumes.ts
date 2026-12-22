@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { rng } from "./util";
-import { FOG_A, FOG_B } from "../render/atmosphere";
+import "../render/atmosphere";
+import { lowGradeUniforms } from "../render/lowGrade";
 import { weather } from "../render/weather";
 
 const SMOKE_REACH = 14;
@@ -20,7 +21,6 @@ export interface PlumeLight {
   readonly dir: THREE.DirectionalLight;
 }
 
-const LIVE_HAZE = { fogA: { value: FOG_A }, fogB: { value: FOG_B } };
 const LAMP = new THREE.Color("#ff9a4a");
 
 const SMOKE_V = `
@@ -169,7 +169,7 @@ export class Plumes {
 
   private makeMat(uniforms: Record<string, THREE.IUniform>, parsV: string, bodyV: string, parsF: string, bodyF: string): THREE.ShaderMaterial {
     return new THREE.ShaderMaterial({
-      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...LIVE_HAZE, uTime: this.time, uScale: this.scale, ...uniforms },
+      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...lowGradeUniforms(), uTime: this.time, uScale: this.scale, ...uniforms },
       vertexShader: `
         attribute float seed;
         uniform float uTime, uScale;
@@ -189,9 +189,9 @@ export class Plumes {
         #include <fog_pars_fragment>
         void main() {
           ${bodyF}
+          #include <fog_linear_fragment>
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
-          #include <fog_fragment>
         }`,
       transparent: true,
       depthWrite: false,

@@ -113,6 +113,7 @@ const hood = new THREE.MeshLambertMaterial({ transparent: true });
 drawBubble(hood);
 ok(markOf(hood, "lambert") === 0.24, "a chair's hood shows its riders");
 ok(hood.blendEquationAlpha === THREE.MaxEquation, "two walls of a hood do not fill the sky behind them");
+ok("USE_UV" in hood.defines && /vUv\.y.*turned/.test(compiled(hood, "lambert")), "a hood inks its own open edge and its outline, whatever is behind it");
 
 const beam = new THREE.MeshBasicMaterial({ transparent: true });
 drawLampPool(beam);

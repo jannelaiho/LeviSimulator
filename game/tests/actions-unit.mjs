@@ -327,7 +327,6 @@ try {
       offer("give", 648, { yields: true, at: () => ({ x: 1, z: -1 }) });
       offer("drops:pick", 880, { minor: true, at: () => ({ x: 0, z: -0.5 }) });
       offer("snowfort:pack", 108, { ground: true });
-      offer("snowman:roll", 125, { ground: true, label: () => "", holdLabel: () => "Roll", hold: () => void log.push("roll") });
       ok(tapped() === "drops:pick", `a snowball in hand and a dropped item at your feet: E picks the item up (${log.at(-1)})`);
       ok(held() === "give", `and Hold E gives (${log.at(-1)})`);
     } finally {

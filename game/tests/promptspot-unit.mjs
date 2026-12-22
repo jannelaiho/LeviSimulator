@@ -53,4 +53,6 @@ ok(tagText("Talk to the kid") === "Talk to the kid", "a short bubble is unchange
 ok(tagText("Buy your own snowmobile (€6900)") === "Buy your own snowmobile (€6900)", "a price stays on a longer bubble");
 ok(tagText("Borrow a toboggan from the rental hut by the hill") === "Borrow a toboggan from the rental hut…", "a long bubble ends after a whole word");
 
+ok(tagText("Ring the bell: a round for the whole bar (€40)") === "Ring the bell: a round for the… (€40)", "a price at the end stays when the words are cut");
+
 process.exit(failed ? 1 : 0);

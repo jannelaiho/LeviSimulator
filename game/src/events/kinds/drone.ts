@@ -8,7 +8,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "drone",
-  hash: 31,
   inToday: false,
   alert: { title: "Drone light show", text: "The evening drone show is on above the village square", at: true },
   plan: ({ day, P, add, rnd }) => {

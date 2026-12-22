@@ -10,7 +10,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "husky",
-  hash: 23,
   hideBeaconWhenDone: true,
   alert: { title: "Runaway husky team", text: "A sled team has slipped its stake on the main road", at: true },
   pos: (P, h, now, out) => {

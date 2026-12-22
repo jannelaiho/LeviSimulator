@@ -8,7 +8,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "impostor",
-  hash: 25,
   inToday: false,
   alert: {
     title: "Fake Santa on the square",

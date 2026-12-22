@@ -80,7 +80,7 @@ const compile = (m, lib) => {
 };
 const solid = compile(room.solid, "lambert");
 ok(solid.vertexShader.includes("vRoom = vec2("), "the shader knows how high up a wall it is");
-ok(solid.fragmentShader.includes("K_BELOW[ i ]") && !solid.fragmentShader.includes("uSurfaces"), "walls have a rail and no wood grain");
+ok(solid.vertexShader.includes("findWall( color.rgb );") && solid.fragmentShader.includes("? vBelow : vAbove") && !solid.fragmentShader.includes("uSurfaces"), "walls have a rail and no wood grain");
 ok(!room.shade.visible, "nothing in a room casts a soft shade");
 ok(compile(room.glow, "basic").fragmentShader.includes("= kuntaInk("), "lit strips are inks too");
 

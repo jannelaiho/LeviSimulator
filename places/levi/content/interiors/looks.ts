@@ -94,4 +94,200 @@ const bars: Record<string, VenueLook> = {
   },
 };
 
-export const VENUE_LOOKS: Record<string, VenueLook> = { ...bars };
+/** Metres of wall above the hatch to the kitchen: the first thing seen from the door. */
+function overTheHatch(room: MainRoom): { x: number; w: number } {
+  const [hatch] = room.usual("pass");
+  return { x: hatch.x, w: (hatch.x - room.x0) * 2 };
+}
+/** The hearth's place against the east wall. */
+const hearth = (room: MainRoom): Prop => room.usual("fireplace")[0];
+/** Middle of a thing `w` metres wide on the east wall, right beside the hearth. */
+const byTheHearth = (w: number): number => w / 2 - 0.7;
+
+const label = (room: MainRoom, side: "north" | "south" | "east" | "west", at: number, y: number, s: string): Prop =>
+  onWall(room, side, at, "notice", { y, w: 0.3 + s.length * 0.13, h: 0.34, s, c: "#22262a", c2: "#f1eee2" });
+
+const restaurants: Record<string, VenueLook> = {
+  v1: {
+    paint: "home",
+    counter: ["#6d8ea0", "#e2d9c2"],
+    seats: "#6d8ea0",
+    without: ["fireplace", "antlers", "stringLights"],
+    things: (room) => {
+      const w = room.x1 - room.x0;
+      return [
+        ...[-1.5, 0.1, 1.7].map((z): Prop => ({ t: "breadPole", x: 0.2, z, w: w - 1.6, y: 2.72, h: room.h })),
+        { ...hearth(room), t: "bakeOven", h: room.h },
+        { t: "ragRug", x: -0.6, z: 1.35, w: w - 2.4, d: 0.75 },
+        { t: "ragRug", x: 1.6, z: -1.25, w: 4.6, d: 0.75, n: 3 },
+      ];
+    },
+  },
+  v5: {
+    paint: "spruce",
+    counter: ["#8c2f2f", "#d2a03a"],
+    seats: "#8c2f2f",
+    without: ["stringLights"],
+    things: (room) => {
+      const w = room.x1 - room.x0;
+      return [
+        ...[-2.2, -0.7, 0.9].map((z): Prop => ({ t: "ties", x: 0, z, w: w - 2, y: room.h - 0.2 })),
+        onWall(room, "north", overTheHatch(room).x, "notice", { y: 2.6, w: 2.8, h: 0.7, s: "NO TIES.|WE HAVE SCISSORS." }),
+      ];
+    },
+  },
+  v6: {
+    paint: "local",
+    counter: ["#3c4043", "#c79a5b"],
+    seats: "#b5382c",
+    without: ["fireplace", "antlers", "pelt", "stringLights"],
+    things: (room) => [
+      { ...hearth(room), t: "bullwheel", h: room.h, w: room.x1 - room.x0 - 1.4 },
+      onWall(room, "north", overTheHatch(room).x, "notice", {
+        y: 2.6,
+        w: 3.2,
+        h: 0.7,
+        s: "THE LIFT IS CLOSED.|THE KITCHEN IS NOT.",
+        c: "#f1eee2",
+        c2: "#b5382c",
+      }),
+    ],
+  },
+  v7: {
+    paint: "rust",
+    built: { wall: "plaster", ceil: "plaster" },
+    counter: ["#e2ddcd", "#2f5f86"],
+    seats: "#2f5f86",
+    without: ["stringLights"],
+    things: (room) => [{ t: "crabLift", x: 0, z: -1.2, w: room.x1 - room.x0, y: room.h - 0.12 }],
+  },
+  v9: {
+    paint: "frost",
+    counter: ["#d8b98a", "#3d4a50"],
+    seats: "#3d6079",
+    without: ["antlers", "pelt"],
+    things: (room) => {
+      const { x, w } = overTheHatch(room);
+      return [
+        onWall(room, "north", x, "fellMural", { y: 2.62, w: w - 0.2, h: 1.0 }),
+        onWall(room, "east", byTheHearth(4.4), "fellMural", { y: 1.9, w: 4.4, h: 1.3 }),
+      ];
+    },
+  },
+  v11: {
+    paint: "chalk",
+    built: { wall: "plaster", ceil: "plaster" },
+    counter: ["#9ba3a6", "#c9ced0"],
+    seats: "#7a2f2c",
+    without: ["antlers", "pelt", "fur"],
+    things: (room) => {
+      const { x, w } = overTheHatch(room);
+      const s = "Aujourd'hui|-Oysters|-Soufflé|-Duck à l'orange|-Snails|-Bouillabaisse|-Crêpes|-Frogs|Reindeer|-Champagne";
+      return [
+        onWall(room, "north", x, "dishes", { y: 2.62, w: Math.min(6.2, w - 0.4), h: 0.95, s }),
+        onWall(room, "east", byTheHearth(3.4), "dishes", { y: 1.75, w: 3.4, h: 1.7, s: "Les vins|-Rouge|-Blanc|-Rosé|Brown" }),
+      ];
+    },
+  },
+  v13: {
+    paint: "heaven",
+    built: { wall: "plaster", ceil: "plaster" },
+    counter: ["#d8cfb8", "#d9ab3c"],
+    seats: "#d8cfb8",
+    without: ["antlers", "pelt", "stringLights"],
+    things: (room) => [{ t: "starCeiling", x: 0, z: 0, w: room.x1 - room.x0 - 0.6, d: room.z1 - room.z0 - 0.6, h: room.h }],
+  },
+  v16: {
+    paint: "tar",
+    counter: ["#8a6f4a", "#d8b35a"],
+    seats: "#8a6f4a",
+    without: ["antlers", "pelt", "stringLights"],
+    things: (room) => {
+      const { x, w } = overTheHatch(room);
+      return [
+        { t: "himmeli", x: 2.2, z: 0.2, y: 2.35, w: 1.25, h: room.h },
+        { t: "himmeli", x: -0.7, z: -0.9, y: 2.5, w: 0.9, h: room.h },
+        { t: "himmeli", x: -3.4, z: 1.2, y: 2.45, w: 1.05, h: room.h },
+        onWall(room, "north", x, "sheaves", { y: 2.2, w: w - 0.8 }),
+        onWall(room, "east", byTheHearth(3.6), "sheaves", { y: 1.75, w: 3.6 }),
+      ];
+    },
+  },
+  v19: {
+    paint: "barn",
+    counter: ["#6e5338", "#a5a097"],
+    seats: "#4f6b7a",
+    without: ["fireplace", "antlers"],
+    things: (room) => [
+      { ...hearth(room), t: "mill", h: room.h },
+      onWall(room, "north", overTheHatch(room).x, "notice", { y: 2.62, w: 3.4, h: 0.72, s: "GRANDPA GRINDS SLOWLY.|SO DOES THE KITCHEN." }),
+    ],
+  },
+  v27: {
+    paint: "harbour",
+    counter: ["#c4392a", "#e2ddcd"],
+    seats: "#c4392a",
+    without: ["stringLights"],
+    things: (room) => [
+      onWall(room, "north", overTheHatch(room).x + 0.9, "crabQueen", { y: 2.55, w: 2.7 }),
+      onWall(room, "east", byTheHearth(2.2) + 1.6, "crabQueen", { y: 2, w: 2.2 }),
+    ],
+  },
+  v30: {
+    paint: "parlour",
+    counter: ["#e4dcc8", "#4a2f2a"],
+    seats: "#e4dcc8",
+    without: ["antlers", "pelt", "stringLights"],
+    things: (room) => [
+      { t: "bones", x: 1, z: -0.95, y: 2.55, h: room.h },
+      onWall(room, "north", overTheHatch(room).x, "notice", { y: 2.6, w: 3.0, h: 0.7, s: "YESTERDAY'S SPECIAL" }),
+    ],
+  },
+  v31: {
+    paint: "brewery",
+    counter: ["#d5d2c6", "#57524a"],
+    seats: "#57705a",
+    without: ["antlers", "pelt"],
+    things: (room) => {
+      const { x } = overTheHatch(room);
+      const [bar] = room.usual("counter");
+      const fire = hearth(room);
+      return [
+        label(room, "north", x, 2.3, "KITCHEN"),
+        label(room, "east", 1, 1.8, "WALL"),
+        label(room, "west", 0.4, 2.55, "OTHER WALL"),
+        label(room, "south", -1, 2.6, "WINDOW"),
+        { ...label(room, "north", bar.x, 0.62, "COUNTER"), z: bar.z + 0.36 },
+        { ...label(room, "east", fire.z, 2.1, "CHIMNEY"), x: fire.x + 0.08 },
+        { ...label(room, "east", fire.z, 1.1, "FIRE"), x: fire.x - 0.28 },
+      ];
+    },
+  },
+  v36: {
+    paint: "chalk",
+    built: { wall: "plaster" },
+    counter: ["#b58a55", "#2a2622"],
+    seats: "#2a2622",
+    tables: "#b58a55",
+    without: ["antlers", "pelt", "fur", "stringLights"],
+    things: (room) => {
+      const { x } = overTheHatch(room);
+      return [
+        onWall(room, "east", byTheHearth(2.3), "paperMoon", { y: 1.75, w: 2.3 }),
+        ...[-2.3, 0, 2.3].map((dx): Prop => ({ t: "paperLantern", x: x + dx, z: room.z0 + 1.1, y: room.h })),
+      ];
+    },
+  },
+  v41: {
+    paint: "falu",
+    counter: ["#2f2b28", "#c79a5b"],
+    seats: "#2f2b28",
+    without: ["pelt"],
+    things: (room) => [
+      onWall(room, "east", byTheHearth(3.5), "steer", { y: 1.85, w: 3.5 }),
+      onWall(room, "north", overTheHatch(room).x, "steer", { y: 2.62, w: 1.85 }),
+    ],
+  },
+};
+
+export const VENUE_LOOKS: Record<string, VenueLook> = { ...bars, ...restaurants };

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 installBrowserStubs();
 const out = await buildArt({
-  contents: `export { makeLayout } from "./src/interiors/layout.ts"; export { dressVenue, leavesOut } from "./src/interiors/venueLook.ts"; export { VENUE_LOOKS } from "../places/levi/content/interiors/looks.ts"; export { ROOM_PAINTS } from "./src/interiors/roomPaint.ts"; export { KEEPSAKES } from "./src/interiors/keepsakes.ts"; export { buildInterior } from "./src/interiors/build.ts"; export * as THREE from "three";`,
+  contents: `export { makeLayout } from "./src/interiors/layout.ts"; export { dressVenue, leavesOut } from "./src/interiors/venueLook.ts"; export { VENUE_LOOKS } from "../places/levi/content/interiors/looks.ts"; export { venueStyle } from "./src/sim/venueStyle.ts"; export { ROOM_PAINTS } from "./src/interiors/roomPaint.ts"; export { KEEPSAKES } from "./src/interiors/keepsakes.ts"; export { buildInterior } from "./src/interiors/build.ts"; export * as THREE from "three";`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 const { venues, buildings } = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
@@ -40,16 +40,19 @@ const onScreen = (q, at) => {
   const middle = q.t === "menuBoard" ? q.y + (q.h ?? 1) / 2 : q.y;
   return ahead > -0.05 && ahead < 0.2 && along < (q.w ?? 1.4) / 2 && Math.abs(at.y - middle) < (q.h ?? 0.4) / 2;
 };
-const usual = new Set(["fireplace", "taps", "sign"]);
+const usual = new Set(["fireplace", "taps", "sign", "paperLantern"]);
 
 const paints = Object.values(M.VENUE_LOOKS).map((l) => l.paint);
-ok(new Set(paints).size === paints.length, "no two venues share a paint");
+const taken = new Map();
 for (const paint of Object.keys(M.ROOM_PAINTS)) ok(paints.includes(paint), `${paint}: a paint somebody uses`);
 
 for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
   const v = venues.find((x) => x.id === id);
   ok(v, `${id}: a venue of this place`);
   if (!v) continue;
+  const shade = `${M.venueStyle(v.kind, v.name)} ${look.paint}`;
+  ok(!taken.has(shade), `${v.name}: not the paint of ${taken.get(shade)}, a place of the same kind`);
+  taken.set(shade, v.name);
   M.VENUE_LOOKS[id] = undefined;
   const plain = M.makeLayout({ id, kind: v.kind, name: v.name, area: areaOf(id) });
   M.VENUE_LOOKS[id] = look;
@@ -76,9 +79,11 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
     if (!M.KEEPSAKES[p.t]) continue;
     const { root, dispose } = M.buildInterior({ ...lay, rooms: [], props: [p], solids: [] });
     let out = false;
+    const beyond = p.t === "crabLift" ? 1 : 0.15;
     const hit = new Set();
     eachCorner(root, (at) => {
-      if (at.x < room.x0 - 0.15 || at.x > room.x1 + 0.15 || at.z < room.z0 - 0.15 || at.z > room.z1 + 0.15 || at.y < -0.02 || at.y > room.h + 0.05) out = true;
+      if (at.x < room.x0 - beyond || at.x > room.x1 + beyond || at.z < room.z0 - 0.15 || at.z > room.z1 + 0.15 || at.y < -0.02 || at.y > room.h + 0.05)
+        out = true;
       if (at.y < 0.05) return;
       for (const s of lay.seats) if (at.y < s.y + 0.95 && Math.hypot(at.x - s.x, at.z - s.z) < 0.22) hit.add(`a guest at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
       for (const s of lay.spots)

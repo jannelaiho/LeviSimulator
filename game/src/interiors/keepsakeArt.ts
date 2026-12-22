@@ -115,3 +115,227 @@ export function noticeTexture(lines: string[], fg: string, bg: string, aspect: n
   });
   return tex(c);
 }
+
+const outline = (g: Pen, W: number, H: number, points: [number, number][], ink: string): void => {
+  g.fillStyle = ink;
+  g.beginPath();
+  g.moveTo(points[0][0] * W, points[0][1] * H);
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = points[i],
+      [nx, ny] = points[i + 1];
+    g.quadraticCurveTo(x * W, y * H, ((x + nx) / 2) * W, ((y + ny) / 2) * H);
+  }
+  const last = points[points.length - 1];
+  g.lineTo(last[0] * W, last[1] * H);
+  g.closePath();
+  g.fill();
+};
+
+/** Feet, knees, belly, chin and nose, read from the left as an ordinary row of fells. */
+const SLEEPER: [number, number][] = [
+  [0, 1],
+  [0, 0.86],
+  [0.07, 0.86],
+  [0.1, 0.52],
+  [0.125, 0.5],
+  [0.15, 0.78],
+  [0.24, 0.72],
+  [0.31, 0.5],
+  [0.38, 0.7],
+  [0.45, 0.66],
+  [0.52, 0.3],
+  [0.62, 0.3],
+  [0.68, 0.62],
+  [0.735, 0.66],
+  [0.755, 0.56],
+  [0.77, 0.6],
+  [0.785, 0.56],
+  [0.8, 0.36],
+  [0.815, 0.52],
+  [0.84, 0.46],
+  [0.88, 0.54],
+  [0.92, 0.82],
+  [1, 0.86],
+  [1, 1],
+];
+
+export function sleepingFell(aspect: number): THREE.CanvasTexture {
+  const H = 200,
+    W = Math.min(1024, Math.round(H * aspect));
+  const [c, g] = canvas(W, H);
+  for (const [y, h, ink] of [
+    [0, 0.42, "#5f7f92"],
+    [0.42, 0.2, "#93a6a4"],
+    [0.62, 0.14, "#d8b98a"],
+    [0.76, 0.24, "#e6cf9c"],
+  ] as const) {
+    g.fillStyle = ink;
+    g.fillRect(0, y * H, W, h * H + 1);
+  }
+  outline(
+    g,
+    W,
+    H,
+    [
+      [0, 1],
+      [0, 0.72],
+      [0.2, 0.6],
+      [0.4, 0.74],
+      [0.6, 0.62],
+      [0.86, 0.72],
+      [1, 0.6],
+      [1, 1],
+    ],
+    "#8d9d99",
+  );
+  outline(g, W, H, SLEEPER, "#e9e9df");
+  g.strokeStyle = "#3d4a50";
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(0.832 * W, 0.6 * H, 9, 0.25, Math.PI - 0.25);
+  g.stroke();
+  g.fillStyle = "#33463c";
+  for (let i = 0; i < W / 7; i++) {
+    const x = i * 7 + ((i * 13) % 5),
+      h = 12 + ((i * 29) % 17);
+    g.beginPath();
+    g.moveTo(x, H - 6 - h);
+    g.lineTo(x - h * 0.24, H);
+    g.lineTo(x + h * 0.24, H);
+    g.fill();
+  }
+  g.fillStyle = "#f1efe4";
+  for (const [x, y, size] of [
+    [0.775, 0.34, 26],
+    [0.75, 0.24, 34],
+    [0.72, 0.17, 44],
+  ] as const) {
+    g.font = `bold ${size}px Georgia, serif`;
+    g.fillText("z", x * W, y * H + size * 0.3);
+  }
+  return tex(c);
+}
+
+/** A board in columns: the first line is the heading, and a dish that starts with "-" is crossed out. */
+export function dishBoard([title, ...dishes]: string[], aspect: number): THREE.CanvasTexture {
+  const H = 192,
+    W = Math.min(1024, Math.round(H * aspect));
+  const [c, g] = canvas(W, H);
+  g.fillStyle = "#23282a";
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = "#e9e3d0";
+  g.textBaseline = "middle";
+  g.textAlign = "center";
+  g.font = "italic bold 36px Georgia, serif";
+  g.fillText(title, W / 2, 28);
+  const columns = Math.max(1, Math.round(W / 330)),
+    rows = Math.ceil(dishes.length / columns);
+  const step = (H - 60) / rows,
+    wide = W / columns;
+  g.textAlign = "left";
+  dishes.forEach((dish, i) => {
+    const gone = dish.startsWith("-"),
+      text = gone ? dish.slice(1) : dish;
+    const x = Math.floor(i / rows) * wide + 26,
+      y = 56 + step * ((i % rows) + 0.5);
+    g.font = `${gone ? "" : "bold "}${Math.min(30, step * 0.8)}px Georgia, serif`;
+    g.fillStyle = gone ? "#9a9c94" : "#f0c867";
+    g.fillText(text, x, y, wide - 40);
+    if (!gone) return;
+    g.strokeStyle = "#d8d3c2";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(x - 8, y + 4);
+    g.lineTo(x + Math.min(wide - 40, g.measureText(text).width) + 8, y - 4 + (i % 3) * 3);
+    g.stroke();
+  });
+  return tex(c);
+}
+
+const STEER: [number, number][] = [
+  [0.1, 0.4],
+  [0.06, 0.36],
+  [0.04, 0.3],
+  [0.1, 0.24],
+  [0.17, 0.17],
+  [0.27, 0.24],
+  [0.4, 0.2],
+  [0.6, 0.23],
+  [0.8, 0.19],
+  [0.88, 0.24],
+  [0.9, 0.42],
+  [0.87, 0.6],
+  [0.85, 0.72],
+  [0.855, 0.9],
+  [0.79, 0.9],
+  [0.78, 0.7],
+  [0.72, 0.62],
+  [0.5, 0.68],
+  [0.37, 0.65],
+  [0.36, 0.9],
+  [0.3, 0.9],
+  [0.29, 0.66],
+  [0.22, 0.56],
+  [0.18, 0.42],
+];
+const CUTS: [string, number, number][] = [
+  ["NECK", 0.225, 0.36],
+  ["CHUCK", 0.335, 0.33],
+  ["RIB", 0.45, 0.32],
+  ["SIRLOIN", 0.585, 0.33],
+  ["RUMP", 0.79, 0.34],
+  ["SHOULDER", 0.31, 0.52],
+  ["BRISKET", 0.47, 0.55],
+  ["FLANK", 0.66, 0.53],
+  ["ROUND", 0.81, 0.53],
+];
+
+/** The butcher's chart of a steer, with one part that is not on the menu. */
+export function steerChart(): THREE.CanvasTexture {
+  const W = 768,
+    H = 422;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = "#e6dcc0";
+  g.fillRect(0, 0, W, H);
+  outline(g, W, H, STEER, "#7a2f28");
+  g.strokeStyle = "#7a2f28";
+  g.lineCap = "round";
+  g.lineWidth = 7;
+  g.beginPath();
+  g.moveTo(0.885 * W, 0.24 * H);
+  g.quadraticCurveTo(0.96 * W, 0.3 * H, 0.94 * W, 0.62 * H);
+  g.stroke();
+  g.lineWidth = 9;
+  g.beginPath();
+  g.moveTo(0.13 * W, 0.22 * H);
+  g.quadraticCurveTo(0.1 * W, 0.1 * H, 0.16 * W, 0.08 * H);
+  g.stroke();
+  g.strokeStyle = "#e6dcc0";
+  g.lineWidth = 4;
+  for (const [x0, y0, x1, y1] of [
+    [0.19, 0.18, 0.25, 0.6],
+    [0.28, 0.2, 0.29, 0.44],
+    [0.4, 0.18, 0.4, 0.68],
+    [0.5, 0.18, 0.5, 0.44],
+    [0.69, 0.18, 0.72, 0.66],
+    [0.26, 0.44, 0.9, 0.44],
+    [0.57, 0.44, 0.57, 0.7],
+  ]) {
+    g.beginPath();
+    g.moveTo(x0 * W, y0 * H);
+    g.lineTo(x1 * W, y1 * H);
+    g.stroke();
+  }
+  g.fillStyle = "#f3ead2";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = 'bold 20px "Trebuchet MS", Arial, sans-serif';
+  for (const [name, x, y] of CUTS) g.fillText(name, x * W, y * H);
+  g.fillStyle = "#3a2a20";
+  g.font = "italic bold 21px Georgia, serif";
+  g.textAlign = "left";
+  g.fillText("face: has a name, not for sale", 0.02 * W, 0.955 * H);
+  g.textAlign = "right";
+  g.fillText("wags: free", 0.98 * W, 0.7 * H);
+  return tex(c);
+}

@@ -659,4 +659,4 @@ def("canClank", 4, 0.4, (e, t, out, g, p) => {
 });
 
 export const defSfx = def;
-export { burst as sfxBurst, tone as sfxTone };
+export { burst as sfxBurst, tone as sfxTone, voice as sfxVoice };

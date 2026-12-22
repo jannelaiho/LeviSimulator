@@ -41,7 +41,9 @@
   --hand: 7px 4px 8px 5px / 5px 8px 4px 7px;
   --line: 0 0 0 1.5px var(--ink);
   --stroke: url("./stroke.svg") 14 40 14 16 fill / 12px 32px 12px 14px / 4px 7px 5px 5px stretch;
-  --strokes: url("./sheet.svg") 0 34 0 20 fill / 0 30px 0 18px / 5px 10px 5px 8px stretch round;
+  --strokes: url("./sheet.svg") 0 34 0 20 fill / 0 30px 0 18px / 0 10px 0 8px stretch round;
+  /* covers the hairline that a zoomed phone page leaves between the parts of a border image */
+  --under: linear-gradient(var(--shadow), var(--shadow)) 0 0 / calc(100% - 9px) 100% no-repeat border-box;
   accent-color: var(--birch);
 
   .panel,
@@ -70,7 +72,7 @@
   .vc-share,
   .title .fine {
     border-image: var(--stroke);
-    background: none;
+    background: var(--under);
     box-shadow: none;
     text-shadow: none;
   }
@@ -84,7 +86,7 @@
   .map2-legend,
   .gift-card {
     border-image: var(--strokes);
-    background: none;
+    background: var(--under);
     box-shadow: none;
   }
   .hud-tl:has(.qt-t, .bar, .enc-line) {

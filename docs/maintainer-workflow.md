@@ -102,7 +102,7 @@ secret: a classic token with the `project` scope, and while the repository is pr
    GitHub's REST API, so they also work in sessions without GraphQL. Merge without waiting
    for a separate go-ahead.
 11. For screenshots, use `tools/pr-assets.sh --confirm BRANCH FILE...`; it publishes only to `pr-assets`.
-    `tools/release.sh` runs the release preflight. Draft release notes are maintained automatically by the
+    `tools/release.sh` runs the optional local preflight of a release made by hand. Draft release notes are maintained automatically by the
     repository workflow.
 12. After adding or moving a slope webcam (`game/src/webcams/cams.ts`), render the link-preview stills in
     `game/public/webcams/` again: serve a fresh build with `./start-local-env.sh --built` and run
@@ -111,10 +111,11 @@ secret: a classic token with the `project` scope, and while the repository is pr
 The code was reformatted once by Biome in a single commit, listed in `.git-blame-ignore-revs`. Run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so `git blame` looks past it; GitHub already does.
 
-## Before a release: the playtest checklist
+## The playtest checklist
 
 `tools/playtest-list.sh` prints what merged since the last published release and was not tried by hand, taken from
-each pull request's "Not verified" section. Run it when the owner is about to release.
+each pull request's "Not verified" section. Releases go out by themselves, so run it once a day with `--since` set to a day
+ago and give the owner the list.
 
 ## Open pull requests keep moving
 

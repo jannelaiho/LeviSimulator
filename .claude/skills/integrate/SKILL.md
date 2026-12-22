@@ -11,7 +11,7 @@ do not improvise around it.
 - A tool call that is denied is never retried, in another form or by another route. Report it and wait.
 - `main` moves only by one squash commit per pull request (`<pull request title> (#N)`, no body, no trailers): through the
   `ready to merge` label and its workflow (step 5), or `tools/merge-pr.sh`. Never use the merge or rebase button or
-  `gh pr merge`, and never push to `main` by hand. Never force-push `main`. Merging deploys only the preview; only a release deploys production (the `release` skill).
+  `gh pr merge`, and never push to `main` by hand. Never force-push `main`. A merge goes live by itself once `Check main` passes (the `release` skill).
 
 Batch independent checks (authorship, `git status`, review and record lookups) into one tool call, and let
 `ship-pr.sh` block rather than polling the pull request ("Fewer tool calls" in `docs/agent-workflow.md`).

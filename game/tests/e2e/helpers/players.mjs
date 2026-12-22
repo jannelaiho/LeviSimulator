@@ -37,7 +37,7 @@ const timed = (step) => {
 };
 const run = (command, args, env) => promisify(execFile)(command, args, { cwd: game, env: { ...process.env, ...env }, maxBuffer: 1 << 26 });
 const served = () =>
-  fetch(`${lib.BASE}/`)
+  fetch(`${lib.BASE}/`, { signal: AbortSignal.timeout(5000) })
     .then((r) => r.text())
     .catch(() => "");
 // vite must not empty the folder: wrangler dev answers 404 for everything once its assets folder has been removed
@@ -69,6 +69,7 @@ try {
   lib.check(players.length === count, `${count} players online`);
   report("ready", `${count} online`);
   const ran = new Map();
+  const addresses = new Map();
   let lastStep = Date.now();
   while (browser.isConnected() && !existsSync(stop) && Date.now() - lastStep < IDLE_MS) {
     if (existsSync(rebuild)) {
@@ -76,15 +77,16 @@ try {
       rmSync(outFile("rebuild"), { force: true });
       try {
         await run("npm", ["run", "typecheck"]);
-        // everyone leaves first: a player still connected when the Worker restarts would take A's place as the keeper
-        const addresses = players.map((page) => page.url());
-        for (const page of players) await page.goto("about:blank");
-        await build();
-        for (const [i, page] of players.entries()) {
-          await page.goto(addresses[i]);
+        await build(); // while the players stay where they are, so a failed build costs nothing
+        const open = players.filter((page) => !page.isClosed());
+        for (const page of open) if (!page.url().startsWith("about:")) addresses.set(page, page.url());
+        // everyone leaves before anyone returns, or one still connected would take A's place as the keeper
+        for (const page of open) await page.goto("about:blank");
+        for (const page of open) {
+          await page.goto(addresses.get(page));
           await lib.resumeGame(page, { online: true });
         }
-        report("rebuild", `done, ${players.length} players reloaded`);
+        report("rebuild", `done, ${open.length} players reloaded`);
       } catch (e) {
         report("rebuild", `ERROR ${e?.stdout ?? ""}${e?.stderr ?? ""}${e?.stack ?? e}`);
       }

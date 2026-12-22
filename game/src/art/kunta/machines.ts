@@ -45,9 +45,9 @@ export function drawBubble(m: THREE.MeshLambertMaterial): void {
     LAST,
     (chunk) => `${chunk}
 gl_FragColor.a = 0.24; // at 0.32 the strip fills the sky behind it solid, and a rider would see no sky
-float turned = abs( dot( normalize( normal ), normalize( vViewPosition ) ) );
-float rim = min( vUv.y / max( fwidth( vUv.y ), 1e-5 ), turned / max( fwidth( turned ), 1e-5 ) );
-if ( rim < 1.5 ) gl_FragColor = vec4( ${glsl(INKS.line)}, 1.0 );`,
+float turned = dot( normalize( normal ), normalize( vViewPosition ) );
+float rim = min( vUv.y / max( fwidth( vUv.y ), 1e-5 ), abs( turned ) / max( fwidth( turned ), 1e-5 ) );
+if ( rim < 1.5 ) gl_FragColor = vec4( ${glsl(INKS.line)}, 0.9 );`,
   );
 }
 

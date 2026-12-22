@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+fail() {
+  echo "FAIL $1" >&2
+  exit 1
+}
+mkdir -p "$tmp/tools" "$tmp/game/tests/e2e" "$tmp/game/node_modules/vite/bin" "$tmp/scratch" "$tmp/bin"
+cp "$root/tools/profile-frame.sh" "$tmp/tools/"
+cp "$root/game/tests/e2e/gate.sh" "$root/game/tests/e2e/look-serve.sh" "$tmp/game/tests/e2e/"
+
+cat >"$tmp/game/node_modules/vite/bin/vite.js" <<'EOF'
+const at = (name) => process.argv[process.argv.indexOf(name) + 1];
+if (process.argv[2] === "preview") {
+  const port = Number(at("--port"));
+  require("net").createServer().listen(port, "127.0.0.1", () => console.log(`Local: http://127.0.0.1:${port}/`));
+}
+EOF
+cat >"$tmp/bin/npx" <<'EOF'
+#!/bin/sh
+shift
+exec node node_modules/vite/bin/vite.js "$@"
+EOF
+chmod +x "$tmp/bin/npx"
+export PATH="$tmp/bin:$PATH" TMPDIR="$tmp/scratch" E2E_GATE_DIR="$tmp/gate"
+unset E2E_GATE_NEED E2E_GATE_SLOTS E2E_GATE_HELD
+cd "$tmp/game"
+
+: >tests/e2e/look.mjs
+slots() { env "$@" sh tests/e2e/gate.sh node tests/e2e/look.mjs 2>&1 | sed -n 's/.* for \([0-9]*\) of 5 .*/\1/p'; }
+[[ $(slots E2E_RENDER=software) == 5 ]] || fail 'a look run on software WebGL did not take every slot'
+[[ $(slots E2E_RENDER=gpu) == 1 ]] || fail 'a look run on a GPU did not take one slot'
+[[ $(slots E2E_RENDER=software E2E_GATE_NEED=2) == 2 ]] || fail 'E2E_GATE_NEED was ignored'
+[[ $(env E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/my-look.mjs 2>&1 | grep -c 'for 1 of 5') == 1 ]] || fail 'another script took every slot'
+nested=$(env E2E_RENDER=software sh tests/e2e/gate.sh sh -c 'sh tests/e2e/gate.sh node tests/e2e/look.mjs && echo done' 2>/dev/null & pid=$!; (sleep 20; kill $pid) 2>/dev/null >&2 & wait $pid)
+[[ $nested == done ]] || fail 'a gate inside a gate never ran'
+echo 'PASS look runs go one at a time on software WebGL only'
+
+listening() { node -e 'require("net").connect(process.argv[1], "127.0.0.1").on("connect", () => process.exit(0)).on("error", () => process.exit(1))' "$1"; }
+sh tests/e2e/look-serve.sh >"$tmp/serve.log" 2>&1 &
+serve=$!
+for _ in $(seq 1 100); do
+  grep -q Local "$tmp/serve.log" && break
+  sleep 0.1
+done
+port=$(sed -n 's/.*127.0.0.1:\([0-9]*\).*/\1/p' "$tmp/serve.log")
+listening "$port" || fail 'look-serve.sh never served'
+kill "$serve"
+wait "$serve" || true
+if listening "$port"; then fail 'the server outlived look-serve.sh'; fi
+[[ -z $(ls "$TMPDIR") ]] || fail 'look-serve.sh left its build directory'
+echo 'PASS stopping look-serve.sh stops its server and removes its build'
+
+cat >tests/e2e/look.mjs <<'EOF'
+import fs from "node:fs";
+fs.appendFileSync(process.env.RUNS, "x");
+const run = fs.readFileSync(process.env.RUNS, "utf8").length;
+if (run <= Number(process.env.FAILURES)) {
+  console.log(JSON.stringify({ error: process.env.ERROR }));
+  process.exit(1);
+}
+console.log(JSON.stringify({ run }));
+EOF
+profile() {
+  rm -f "$tmp/runs"
+  env RUNS="$tmp/runs" "$@" sh "$tmp/tools/profile-frame.sh" >"$tmp/out" 2>"$tmp/err"
+}
+profile FAILURES=1 ERROR='page.evaluate: Target crashed' || fail 'a crash was not measured again'
+[[ $(cat "$tmp/out") == '{"run":2}' ]] || fail 'the second measurement was not the only output'
+[[ $(grep -c 'peak memory [0-9]* MB' "$tmp/err") == 2 ]] || fail 'peak memory was not printed for each run'
+if profile FAILURES=9 ERROR='page.evaluate: Target crashed'; then fail 'two crashes passed'; fi
+[[ $(cat "$tmp/runs") == xx ]] || fail 'it did not stop after the second crash'
+if profile FAILURES=1 ERROR='unknown place "x"'; then fail 'an ordinary error passed'; fi
+[[ $(cat "$tmp/runs") == x ]] || fail 'an ordinary error was measured again'
+[[ -z $(ls "$TMPDIR") ]] || fail 'profile-frame.sh left files behind'
+echo 'PASS a crashed profile runs once more, an ordinary error does not'

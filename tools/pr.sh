@@ -28,7 +28,7 @@ has a record for the same patch and selection, the run is skipped, so a rebase t
 no rerun. --force runs anyway; --no-record neither skips nor posts. A --fix run posts a record only when the
 newest record is for REVIEWED_SHA's patch, since it tests only the delta on top of that run; it never skips.
 Before browser tests it stops when another pull request that conflicts with this one was reviewed clean first
-(tools/merge-order.sh): that one merges first, and this run would be thrown away. --ignore-order runs anyway.
+(tools/merge-order.sh): that one merges first, and this run would be thrown away. It stops as well when this branch conflicts with main. --ignore-order runs anyway.
 --log FILE sends the full output to FILE and prints only the stages and the closing summary.
 EOF
 }
@@ -196,7 +196,7 @@ if [ "$record" = true ] && [ "$fix" = false ] && [ "$ignore_order" = false ] && 
     0) ;;
     3)
       say "$order" >&2
-      say 'test:pr: no test was run: wait until the pull request above has merged, merge main in (tools/open-pr.sh --confirm --merge-main), have the conflict reviewed and run this again; --ignore-order runs now, for one that is stuck' >&2
+      say 'test:pr: no test was run (see above); --ignore-order runs now, for when the other pull request is stuck' >&2
       exit 3
       ;;
     *) say "test:pr: warning: could not tell whether another pull request goes first, so running anyway: $order" >&2 ;;

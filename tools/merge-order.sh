@@ -12,7 +12,10 @@ Of two pull requests whose changes conflict with each other, the one whose first
 test:pr run is not thrown away. npm run test:pr asks this before its browser tests. Another pull request counts only while its
 latest review is clean, it merges with main without a conflict itself and something happened on it within the last 2 hours
 (MERGE_ORDER_IDLE_SECONDS), so an abandoned one holds nobody up.
-Exit codes: 0 nothing goes first, 3 another one does (the output names it and the files), 75 GitHub was down, 2 any other error.
+One that conflicts with main loses its place until it has merged main in. A branch without a pull request of its own in the
+repository that is based on main (a fork's, a stacked one) waits for nobody.
+Exit codes: 0 nothing goes first, 3 another one does, or this branch itself conflicts with main (the output says what to do),
+any other: could not tell (75 when a call after the first found GitHub down).
 EOT
 }
 
@@ -42,24 +45,26 @@ branch=$(git branch --show-current)
 pulls=$(gh_list "repos/$repo/pulls?state=open&base=main&per_page=100") || exit $?
 mine=$(printf '%s\n' "$pulls" | jq -r --arg b "$branch" --arg r "$repo" \
   '[.[][] | select(.head.ref == $b and .head.repo.full_name == $r)][0].number // ""')
+[ -n "$mine" ] || { printf 'merge-order: %s has no open pull request on main in %s, so it waits for nobody\n' "$branch" "$repo"; exit 0; }
 others=$(printf '%s\n' "$pulls" | jq -r --arg b "$branch" --arg r "$repo" --argjson idle "${MERGE_ORDER_IDLE_SECONDS:-7200}" \
   '.[][] | select(.head.repo.full_name == $r and .head.ref != $b and (now - (.updated_at | fromdateiso8601)) < $idle) | .number')
-[ -n "$others" ] || exit 0
 
 refs=refs/merge-order/$$
-trap 'git for-each-ref --format="delete %(refname)" "$refs" | git update-ref --stdin' EXIT
+trap 'status=$?; git for-each-ref --format="delete %(refname)" "$refs" | git update-ref --stdin || :; exit "$status"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 set -- "+refs/heads/main:$refs/main"
 for n in $others; do set -- "$@" "+refs/pull/$n/head:$refs/$n"; done
 github_retry 'fetch the open pull requests' git fetch -q "https://github.com/$repo.git" "$@" || exit $?
 
-# conflicts A B prints the files in which A and B conflict, and answers 1 when there are none.
+# conflicts A B prints the files in which A and B conflict, and answers 1 when there are none, 2 when git could not try.
 conflicts() {
   conflict_status=0
   tried=$(git merge-tree --write-tree --name-only --no-messages "$1" "$2") || conflict_status=$?
   case "$conflict_status" in
     0) return 1 ;;
     1) printf '%s\n' "$tried" | sed 1d | sort -u ;;
-    *) fail "git could not try the merge of $1 and $2" ;;
+    *) printf 'merge-order: git could not try the merge of %s and %s\n' "$1" "$2" >&2; return 2 ;;
   esac
 }
 # clean_since PR prints when its first clean review was posted, or nothing when its latest review is not clean.
@@ -71,22 +76,46 @@ clean_since() {
     | if length > 0 and .[-1].clean then [.[] | select(.clean)][0].at else "" end'
 }
 
-my_time=
-[ -z "$mine" ] || my_time=$(clean_since "$mine") || exit $?
+indented() { printf '%s\n' "$1" | sed 's/^/  /'; }
+
+status=0
+files=$(conflicts HEAD "$refs/main") || status=$?
+if [ "$status" = 0 ]; then
+  printf 'merge-order: this branch conflicts with main in:\n%s\nmerge main in (tools/open-pr.sh --confirm --merge-main names the files too), have the conflict reviewed, then run again\n' "$(indented "$files")"
+  exit 3
+fi
+[ "$status" = 1 ] || exit "$status"
+
+my_time=$(clean_since "$mine") || exit $?
 first=0
-for n in $others; do
-  files=$(conflicts HEAD "$refs/$n") || { [ $? = 1 ] && continue || exit 2; }
+unknown=0
+# goes_first PR: whether it goes before this one. One that cannot be judged must not hide another that goes first.
+goes_first() {
+  files=$(conflicts HEAD "$refs/$1") || return $?
   status=0
-  conflicts "$refs/main" "$refs/$n" >/dev/null || status=$?
-  [ "$status" != 0 ] || continue
-  [ "$status" = 1 ] || exit 2
-  time=$(clean_since "$n") || exit $?
-  [ -n "$time" ] || continue
-  if [ -n "$my_time" ]; then
-    [ "$(printf '%s %09d\n' "$time" "$n" "$my_time" "$mine" | LC_ALL=C sort | head -n 1)" = "$(printf '%s %09d' "$time" "$n")" ] || continue
-  fi
-  first=3
-  printf 'merge-order: pull request %s goes first (reviewed clean at %s); this one conflicts with it in:\n%s\n' \
-    "https://github.com/$repo/pull/$n" "$time" "$(printf '%s\n' "$files" | sed 's/^/  /')"
+  conflicts "$refs/main" "$refs/$1" >/dev/null || status=$?
+  [ "$status" != 0 ] || return 1
+  [ "$status" = 1 ] || return "$status"
+  time=$(clean_since "$1") || { status=$?; [ "$status" != 1 ] || status=2; return "$status"; }
+  [ -n "$time" ] || return 1
+  [ -n "$my_time" ] || return 0
+  [ "$(printf '%s %09d\n' "$time" "$1" "$my_time" "$mine" | LC_ALL=C sort | head -n 1)" = "$(printf '%s %09d' "$time" "$1")" ]
+}
+for n in $others; do
+  answer=0
+  goes_first "$n" || answer=$?
+  case "$answer" in
+    0)
+      first=3
+      printf 'merge-order: pull request %s goes first (reviewed clean at %s); this one conflicts with it in:\n%s\n' \
+        "https://github.com/$repo/pull/$n" "$time" "$(indented "$files")"
+      ;;
+    1) ;;
+    *) unknown=$answer ;;
+  esac
 done
-exit "$first"
+if [ "$first" = 3 ]; then
+  echo 'wait until it has merged, merge main in (tools/open-pr.sh --confirm --merge-main), have the conflict reviewed, then run again'
+  exit 3
+fi
+exit "$unknown"

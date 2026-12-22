@@ -38,7 +38,7 @@ case "$*" in *"${DOWN_AT:-no such call}"*) echo 'gh: Service Unavailable (HTTP 5
 case "$*" in
   'api --paginate --slurp repos/up/project/pulls?state=open&base=main&per_page=100')
     jq -n --arg other "${OTHER_REPO:-up/project}" --argjson age "${AGE:-60}" --argjson mine "${MINE:-9}" '
-      [[{number: $mine, head: {ref: "mine", repo: {full_name: "up/project"}}, updated_at: (now | todate)}],
+      [[{number: $mine, head: {ref: (env.MINE_REF // "mine"), repo: {full_name: "up/project"}}, updated_at: (now | todate)}],
        [(1, 2, 3) | {number: ., head: {ref: "branch-\(.)", repo: {full_name: $other}}, updated_at: (now - $age | todate)}]]' ;;
   'api --paginate --slurp repos/up/project/pulls/'*'/reviews?per_page=100')
     n=${4#*pulls/}
@@ -100,9 +100,26 @@ sed -i.bak 's/b/MAIN/' list.ts && rm list.ts.bak
 git commit -q -am main
 git push -q "$hub" HEAD:refs/heads/main
 git checkout -q mine
+order 3 'this branch conflicts with main in:'
+grep -Fxq '  list.ts' "$tmp/output"
+! grep -Fq 'goes first' "$tmp/output" || exit 1
+git merge -q -X ours -m 'merge main' "$(git --git-dir="$hub" rev-parse main)"
 order 0 ''
+git reset -q --hard HEAD^
 DOWN_AT='pulls?state=open' order 75 'GitHub was down'
 git push -q -f "$hub" "$base:refs/heads/main"
 DOWN_AT=/reviews order 75 'GitHub was down'
+DOWN_AT=pulls/1/reviews order 75 'GitHub was down'
+MINE_REF=elsewhere order 0 'mine has no open pull request on main in up/project, so it waits for nobody'
+
+# One whose merge git cannot try is not "no conflict", and does not hide another one that goes first.
+unrelated=$(git commit-tree -m unrelated "$base^{tree}")
+git -c push.negotiate=false push -q -f "$hub" "$unrelated:refs/pull/2/head"
+order 3 'pull/1 goes first'
+grep -Fq 'git could not try the merge' "$tmp/output"
+rm "$REVIEWS/1"
+order 2 'git could not try the merge'
+git --git-dir="$hub" update-ref -d refs/pull/2/head
+order 1 'could not fetch the open pull requests'
 
 echo 'PASS merge-order names the conflicting pull requests that were reviewed clean first, and only those that can merge'

@@ -23,12 +23,15 @@ case "$*" in
     jq -n --argjson merged "${ALREADY_MERGED:-false}" --argjson draft "$DRAFT" --arg label "$LABEL" \
       '{state:"open",merged:$merged,draft:$draft,head:{sha:"abc123",ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
   'api repos/up/project/pulls/7 --jq .merged')
-    if labelled && [ "$OUTCOME" = merge ]; then echo true; else echo false; fi ;;
+    if labelled && { [ "$OUTCOME" = merge ] || [ "$(grep -c '^label$' "$CALLS")" -gt "${REFUSALS:-99}" ]; }; then echo true; else echo false; fi ;;
   'api --paginate --slurp repos/up/project/issues/7/comments?per_page=100')
     if labelled && [ "$OUTCOME" = refuse ]; then
-      jq -n --arg refusal "${REFUSAL:-Not merged: no passing test:pr record}" '[[{id:10,user:{login:"github-actions[bot]"},body:"Not merged: an old refusal"},
+      answers=$(grep -c '^label$' "$CALLS")
+      # SLOW: the first look after a second label still finds only the answer to the first one.
+      if [ -n "${SLOW:-}" ] && [ "$answers" = 2 ] && [ "$(echo look >>"$CALLS.looks"; wc -l <"$CALLS.looks")" -le 1 ]; then answers=1; fi
+      jq -n --argjson id "$((11 + answers))" --arg refusal "${REFUSAL:-Not merged: no passing test:pr record}" '[[{id:10,user:{login:"github-actions[bot]"},body:"Not merged: an old refusal"},
                {id:11,body:"<!-- test:pr record -->\n- Tested: `abc`\n- Selection: `smoke`",html_url:"https://example.invalid/r"},
-               {id:12,user:{login:"github-actions[bot]"},body:$refusal}]]'
+               {id:$id,user:{login:"github-actions[bot]"},body:$refusal}]]'
     elif [ -n "${NO_RECORD:-}" ]; then
       jq -n '[[]]'
     else
@@ -41,7 +44,8 @@ case "$*" in
   'api -X POST repos/up/project/pulls/7/ccr/ready_for_review') echo ready >>"$CALLS" ;;
   'api -X DELETE repos/up/project/issues/7/labels/ready%20to%20merge') echo unlabel >>"$CALLS"; lost unlabel
     [ "$(grep -c '^unlabel$' "$CALLS")" = 1 ] || { echo 'gh: Label does not exist (HTTP 404)' >&2; exit 1; } ;;
-  'api repos/up/project/issues/7/labels -f labels[]=ready to merge') echo label >>"$CALLS"; lost label ;;
+  'api repos/up/project/issues/7/labels -f labels[]=ready to merge') echo label >>"$CALLS"; lost label
+    [ -z "${MOVES_AFTER_LABEL:-}" ] || git -C "$HUB" update-ref refs/heads/main "$SECOND_MAIN" ;;
   'api repos/up/project/commits/abc123/check-runs?check_name=T0&filter=all&per_page=100')
     [ -n "${RETRY:-}" ] || ! labelled || { echo 'the T0 check was read after the label' >&2; exit 1; }
     jq -n --arg c "${T0:-success}" '{check_runs:[{id:1,name:"T0",status:"completed",conclusion:$c,app:{slug:"github-actions"},html_url:"https://example.invalid/actions/runs/5/job/6"}]}' ;;
@@ -62,16 +66,18 @@ second_main=$(commit second)
 branch_head=$(commit branch)
 git -C "$hub" update-ref refs/heads/main "$first_main"
 git -C "$hub" update-ref refs/pull/7/head "$branch_head"
+export HUB=$hub SECOND_MAIN=$second_main
 mkdir "$tmp/work"
 cd "$tmp/work"
 git init -q
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$tmp/hub/.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/
-export MERGE_CHECK_SCRIPT="$tmp/merge-check.mjs" CHECKS="$tmp/checks" MOVE_MAIN="git -C $hub update-ref refs/heads/main $second_main"
+export MERGE_CHECK_SCRIPT="$tmp/merge-check.mjs" CHECKS="$tmp/checks"
 cat >"$MERGE_CHECK_SCRIPT" <<'MOCK'
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 fs.appendFileSync(process.env.CHECKS, `${process.argv.slice(2).join(" ")}\n`);
-if (process.env.MAIN_MOVES) execSync(process.env.MOVE_MAIN);
+const checks = fs.readFileSync(process.env.CHECKS, "utf8").split("\n").length - 1;
+if (process.env.MOVES) execSync(process.env.MOVES.replaceAll("CHECK", String(checks)));
 process.exit(Number(process.env.CHECK_RC ?? 0));
 MOCK
 
@@ -99,9 +105,20 @@ CHECK_RC=3 ship 1 'NOT MERGED: the branch does not work with the newest main' --
 [ "$(paste -sd' ' "$CALLS")" = ready ]
 CHECK_RC=2 ship 2 'could not be checked (see above); run the same command again: tools/ship-pr.sh 7' --confirm
 [ "$(paste -sd' ' "$CALLS")" = ready ]
-MAIN_MOVES=1 ship 0 'MERGED' --confirm
+MOVES="git -C $hub update-ref refs/heads/main $second_main" ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main" ]
 git -C "$hub" update-ref refs/heads/main "$first_main"
+for n in 1 2 3 4 5 6 7 8 9; do git -C "$hub" update-ref "refs/next/$n" "$(commit "next $n")"; done
+MOVES="[ CHECK -gt 3 ] || git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 0 'MERGED' --confirm
+[ "$(wc -l <"$CHECKS")" -eq 4 ] && tail -1 "$CHECKS" | grep -q "^$(git -C "$hub" rev-parse refs/next/3) "
+git -C "$hub" update-ref refs/heads/main "$first_main"
+MOVES="git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 1 'NOT MERGED: main moved during each of 5 checks in a row' --confirm
+! grep -q '^label$' "$CALLS"
+git -C "$hub" update-ref refs/heads/main "$first_main"
+pushed_head=$(commit pushed)
+MOVES="git -C $hub update-ref refs/pull/7/head $pushed_head" ship 0 'MERGED' --confirm
+[ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $first_main $pushed_head" ]
+git -C "$hub" update-ref refs/pull/7/head "$branch_head"
 HEAD_REPO=stranger/project ship 2 'only branches of up/project can be merged here' --confirm
 [ ! -s "$CALLS" ] && [ ! -s "$CHECKS" ]
 DRAFT=false LABEL='ready to merge' ship 0 'MERGED' --confirm
@@ -109,6 +126,18 @@ DRAFT=false LABEL='ready to merge' ship 0 'MERGED' --confirm
 OUTCOME=refuse ship 1 'Not merged: no passing test:pr record' --confirm
 ! grep -Fq 'an old refusal' "$tmp/output"
 grep -Fq 'NOT MERGED: pull request 7 was refused' "$tmp/output"
+same_files='Not merged: merge-pr: main changed the same files after the label was added: a.ts (commit abc); run tools/ship-pr.sh'
+OUTCOME=refuse REFUSALS=1 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
+[ "$(paste -sd' ' "$CALLS")" = 'ready label label' ]
+MOVES_AFTER_LABEL=1 OUTCOME=refuse REFUSALS=1 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
+[ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main" ]
+git -C "$hub" update-ref refs/heads/main "$first_main"
+rm -f "$CALLS.looks"
+SLOW=1 OUTCOME=refuse REFUSALS=2 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
+[ "$(paste -sd' ' "$CALLS")" = 'ready label label label' ]
+[ "$(wc -l <"$CALLS.looks")" -ge 2 ]
+OUTCOME=refuse REFUSAL=${same_files/a.ts/merge_behind_test.sh} ship 1 'NOT MERGED: pull request 7 was refused' --confirm
+[ "$(paste -sd' ' "$CALLS")" = 'ready label label label label' ]
 OUTCOME=silent ship 1 'no answer from the merge workflow within 0 s' --confirm --timeout 0
 # A refusal about main moving retries only from the pull request's own branch (the mock reports none), so here it just fails.
 OUTCOME=refuse REFUSAL='Not merged: GitHub refused the squash merge; rebase it' ship 1 'NOT MERGED' --confirm

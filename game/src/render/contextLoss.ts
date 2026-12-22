@@ -7,7 +7,7 @@ import { rememberSmoothTrouble } from "./smoothEdges";
 
 const LOST_KEY = "levisim.gfx.lost";
 
-export function watchContextLoss(canvas: HTMLCanvasElement, save: () => void): void {
+export function watchContextLoss(canvas: HTMLCanvasElement, save: () => boolean | void): void {
   let note: HTMLDivElement | null = null;
   let reloadT = 0;
   const show = (html: string) => {
@@ -23,9 +23,13 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => void): v
     "webglcontextlost",
     (e) => {
       e.preventDefault();
+      let kept = false;
       try {
-        save();
-      } catch {}
+        kept = save() !== false;
+      } catch (e) {
+        console.warn("[gfx] could not save the trip", e);
+      }
+      const saved = kept ? "Your trip is saved." : "This browser would not save your trip.";
       rememberSmoothTrouble();
       const leftStyle = styleCrashed();
       if (leftStyle) mark(LOST_KEY, false);
@@ -39,13 +43,13 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => void): v
       console.warn(`[gfx] WebGL context lost (${lost} in 10 min)`);
       if (lost >= 3) {
         show(
-          `<div style="font:600 26px/1 var(--f-display,sans-serif);color:var(--sign,#ff8a78)">Graphics ran out of memory</div><div>Your trip is saved. Close other tabs or apps, then try again.</div><button style="padding:12px 22px;border:0;background:var(--sign,#ff8a78);color:#232a33;font:600 18px/1 var(--f-display,sans-serif);">Try again</button>`,
+          `<div style="font:600 26px/1 var(--f-display,sans-serif);color:var(--sign,#ff8a78)">Graphics ran out of memory</div><div>${saved} Close other tabs or apps, then try again.</div><button style="padding:12px 22px;border:0;background:var(--sign,#ff8a78);color:#232a33;font:600 18px/1 var(--f-display,sans-serif);">Try again</button>`,
         );
         note!.querySelector("button")!.addEventListener("click", () => location.reload());
         return;
       }
       show(
-        `<div style="font:600 26px/1 var(--f-display,sans-serif);">Graphics reset, reloading…</div><div style="color:var(--muted,#a9bed0)">${leftStyle ? "Going back to the default look." : lost >= 2 ? "Switching to the lightest graphics." : "Your trip is saved."}</div>`,
+        `<div style="font:600 26px/1 var(--f-display,sans-serif);">Graphics reset, reloading…</div><div style="color:var(--muted,#a9bed0)">${leftStyle ? "Going back to the default look." : lost >= 2 ? "Switching to the lightest graphics." : saved}</div>`,
       );
       // give the browser a moment (a restore may come); reload either way: custom GPU resources don't come back
       reloadT = window.setTimeout(() => location.reload(), 1800);

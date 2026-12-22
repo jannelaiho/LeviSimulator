@@ -5,7 +5,7 @@ import { drawAnimal } from "./animals";
 import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
 import { groundMaterials } from "./ground";
 import { INKS } from "./inks";
-import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawGuidingLight, drawLampPool, drawSpark } from "./machines";
+import { drawBeacon, drawBeaconIcon, drawBubble, drawFoam, drawGlass, drawGuidingLight, drawLampPool, drawSpark } from "./machines";
 import { townPlan } from "./map";
 import { venueBoard, villageExtras } from "./paperwork";
 import { minding } from "./queue";
@@ -45,6 +45,7 @@ export default {
     roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
     roomPlan: municipalLayout,
+    liftFloor: () => INKS.concrete,
     squareTree: () => ({ lean: () => 0, starY: 12.5, girth: 0.112 }),
     peopleParts: printParts,
     snowShoveller: snowMaster,
@@ -67,6 +68,7 @@ export default {
     glass: drawGlass,
     bubbles: drawBubble,
     sparks: drawSpark,
+    foam: drawFoam,
     lampPools: drawLampPool,
     beacons: drawBeacon,
     beaconIcons: drawBeaconIcon,

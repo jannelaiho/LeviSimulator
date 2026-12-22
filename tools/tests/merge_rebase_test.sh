@@ -492,6 +492,30 @@ moved_onto_main
 status=$(run_merge --rebased-after-review)
 reached_merge
 
+# A conflict in a document resolved by hand while moving to main keeps the review; the same in code does not.
+git -C "$tmp/worktree" reset -q --hard "$parent"
+printf 'x\nY-child\nz\n' >"$tmp/worktree/NOTES.md"
+echo child >"$tmp/worktree/child.ts"
+git -C "$tmp/worktree" add child.ts
+git -C "$tmp/worktree" commit -q -am "child with notes"
+reviewed=$(git -C "$tmp/worktree" rev-parse HEAD)
+union_parent_notes() { union_parent; printf 'x\nY-late\nz\n' >"$tmp/repo/NOTES.md"; }
+new_main union_parent_notes
+base_moved
+git -C "$tmp/worktree" reset -q --hard "$main"
+git -C "$tmp/worktree" cherry-pick "$reviewed" >/dev/null 2>&1 || true
+printf 'x\nY-late\nY-child\nz\n' >"$tmp/worktree/NOTES.md"
+git -C "$tmp/worktree" add NOTES.md
+git -C "$tmp/worktree" -c core.editor=true cherry-pick --continue >/dev/null
+set_head
+status=$(run_merge --rebased-after-review)
+reached_merge
+echo 'child, changed' >"$tmp/worktree/child.ts"
+git -C "$tmp/worktree" commit -q -am "code too"
+set_head
+status=$(run_merge --rebased-after-review)
+refused 'the head changed after the review|conflicts with the new base|are not the ones reviewed'
+
 # The switch-on commit on top of the reviewed head changes nothing about that.
 git -C "$tmp/worktree" reset -q --hard "$parent"
 echo 'use(THING_ENABLED)' >"$tmp/worktree/thing.ts"
@@ -527,5 +551,15 @@ sed -i.bak '/fetch origin/i\
 status=$(TEST_BROKEN_MERGE=merge-tree run_merge)
 test "$status" = 2
 grep -Fq 'git could not try the merge' "$tmp/output"
+moved_onto_main
+for record in "$TEST_RECORD" ''; do
+  status=$(TEST_RECORD="$record" TEST_BROKEN_MERGE=merge-tree run_merge --rebased-after-review)
+  test "$status" = 2 || { cat "$tmp/output" >&2; exit 1; }
+  grep -Fq "git could not replay $reviewed on the new base (exit 128, see above)" "$tmp/output"
+  grep -Fq 'fatal: broken' "$tmp/output"
+  echo '// remark' >>"$tmp/worktree/thing.ts"
+  git -C "$tmp/worktree" commit -q -am "remark"
+  set_head
+done
 
 printf '%s\n' 'PASS merge keeps a review and a test:pr record only for a patch-equivalent or cleanly replayed rebase, a stacked one included'

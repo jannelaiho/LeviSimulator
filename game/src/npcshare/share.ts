@@ -26,6 +26,7 @@ import {
   NPC_HEAD_LEN,
   NPC_KIND,
   NPC_FAR_RANGE_CM,
+  NPC_RELAY_CM,
   SKI_AKJA,
   SKI_PATROL,
   SKI_PUPIL,
@@ -59,6 +60,8 @@ const SKI_SEE = 160;
 const KEEP_R = NPC_FAR_RANGE_CM / 100 - 10;
 /** metres: a player this near me is a taker; stays under the room's relay range (NPC_RELAY_CM), past which nothing arrives */
 const TAKER_R = 450;
+/** the room passes villagers on this far (NPC_RELAY_CM), and a little more for how late a player far away is drawn */
+const HEAR_R = NPC_RELAY_CM / 100 + 100;
 /** seconds a skier copy may go without a pose: skiers move too fast to leave standing */
 const SKI_STALE_S = 5;
 /** seconds a skier copy coasts on along its last heading and speed (slowing) when its poses stop, before it holds still */
@@ -491,9 +494,11 @@ export class NpcShare {
     this.drawVans(dt, hidden);
   }
 
-  /** the room passes nothing on to a player who has not sent a position yet */
+  /** the room passes nothing on to a player who has not sent a position yet, or is too far away */
   private hasListener(): boolean {
-    for (const r of this.d.net.remotes.map.values()) if (r.cur) return true;
+    const { interior, player } = this.d.getState();
+    for (const { cur } of this.d.net.remotes.map.values())
+      if (cur && (interior || cur.interior || Math.hypot(cur.x - player.x, cur.z - player.z) < HEAR_R)) return true;
     return false;
   }
 

@@ -149,6 +149,12 @@ const DELAY_MAX = 700;
 const POSE_GAP_MS = 220;
 const MEAN_GAP_MS = 100;
 const IDLE_SLACK_MS = 40;
+/** a player far from everybody sends about every 500 ms (sendRule.ts); a longer silence is a stop */
+const APART_GAP_MS = 900;
+const APART_SLACK_MS = 60;
+const JUMP_M = 40;
+/** two poses further apart than this are a jump, not a movement */
+const jumpM = (gapMs: number): number => JUMP_M * Math.max(1, gapMs / 200);
 
 interface Sample {
   t: number;
@@ -553,21 +559,48 @@ export class RemotePlayer {
     if (last && this.cur) this.samples = [{ ...this.cur, t: last.t }];
   }
 
+  private slowGaps = 0;
+  private quickGaps = 0;
+  private apartNeed = 0;
+  private catchUp = false;
+
+  /** A real player's pose. Two long gaps in a row with movement across them are the slow rate; a single one is a stop and a start, or a hiccup. */
+  hear(s: Sample, now: number): void {
+    const last = this.samples[this.samples.length - 1];
+    const gap = s.t - this.lastRaw;
+    const quick = gap <= this.poseGapMs + IDLE_SLACK_MS;
+    const slow =
+      !!last &&
+      !quick &&
+      gap < APART_GAP_MS &&
+      last.interior === s.interior &&
+      Math.hypot(s.x - last.x, s.y - last.y, s.z - last.z) > Math.max(0.05, s.speed * 0.2);
+    this.quickGaps = quick ? this.quickGaps + 1 : 0;
+    if (!quick) this.slowGaps = slow ? this.slowGaps + 1 : 0;
+    if (slow && this.slowGaps > 1) this.apartNeed = Math.max(gap + Math.max(0, now - s.t) + APART_SLACK_MS, this.apartNeed * 0.99);
+    else if (this.apartNeed && (!quick || this.quickGaps > 1)) {
+      this.apartNeed = this.slowGaps = 0;
+      this.catchUp = true;
+    }
+    this.push(s, now);
+  }
+
   /** `guessed`: a sample made up here while poses are missing, which says nothing about how often they come */
   push(s: Sample, now?: number, guessed = false): void {
     const last = this.samples[this.samples.length - 1];
     if (last && s.t <= last.t) s.t = last.t + 1;
     const raw = s.t;
-    const idle = !!last && raw - this.lastRaw > this.poseGapMs + IDLE_SLACK_MS;
+    const apart = this.apartNeed > 0;
+    const idle = !!last && !apart && raw - this.lastRaw > this.poseGapMs + IDLE_SLACK_MS;
     if (idle) {
       this.samples.push({ ...last, t: s.t - 100 });
-    } else if (last && !guessed) {
+    } else if (last && !guessed && !apart) {
       // next time from the mean interval and only follow the measured time loosely (never later than it arrived).
       this.gapM += (Math.max(40, Math.min(this.poseGapMs, raw - this.lastRaw)) - this.gapM) * 0.05;
       const pred = last.t + this.gapM;
       s.t = Math.max(last.t + 20, Math.min(raw, pred + (raw - pred) * 0.15));
     }
-    if (last && now !== undefined && !guessed) {
+    if (last && now !== undefined && !guessed && !apart) {
       const need = Math.min(DELAY_MAX, Math.max(0, now - s.t) + (idle ? this.gapM : s.t - last.t));
       if (this.needM < 0) this.needM = need;
       this.needD += (Math.abs(need - this.needM) - this.needD) * 0.06;
@@ -601,7 +634,7 @@ export class RemotePlayer {
     const out = { ...a };
     if (b) {
       const k = Math.max(0, Math.min(1, (t - a.t) / Math.max(1, b.t - a.t)));
-      if (Math.abs(b.x - a.x) + Math.abs(b.z - a.z) > 40) return k < 0.5 ? out : { ...b };
+      if (Math.abs(b.x - a.x) + Math.abs(b.z - a.z) > jumpM(b.t - a.t)) return k < 0.5 ? out : { ...b };
       out.x = a.x + (b.x - a.x) * k;
       out.y = a.y + (b.y - a.y) * k;
       out.z = a.z + (b.z - a.z) * k;
@@ -612,7 +645,7 @@ export class RemotePlayer {
       const p = S[i - 1];
       const dt = Math.max(1, a.t - p.t);
       const e = Math.min(t - a.t, MAX_EXTRAP_MS) / dt;
-      if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 40 && a.speed > 0.2 && a.mode === p.mode) {
+      if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < jumpM(dt) && a.speed > 0.2 && a.mode === p.mode) {
         out.x += (a.x - p.x) * e;
         out.y += (a.y - p.y) * e;
         out.z += (a.z - p.z) * e;
@@ -622,7 +655,11 @@ export class RemotePlayer {
   }
 
   renderTime(now: number, dt: number): number {
-    const want = this.needM < 0 ? INTERP_MS : Math.max(DELAY_MIN, Math.min(DELAY_MAX, this.needM + 2.5 * this.needD + 10));
+    const want = this.apartNeed
+      ? Math.min(APART_GAP_MS, this.apartNeed)
+      : this.needM < 0
+        ? INTERP_MS
+        : Math.max(DELAY_MIN, Math.min(DELAY_MAX, this.needM + 2.5 * this.needD + 10));
     const S = this.samples,
       n = S.length;
     if (n > 1 && S[n - 1].x === S[n - 2].x && S[n - 1].z === S[n - 2].z && S[n - 1].y === S[n - 2].y && now - Math.max(this.delay, want) >= S[n - 2].t) {
@@ -630,8 +667,9 @@ export class RemotePlayer {
       return now - this.delay;
     }
     const d = want - this.delay;
-    // up fast (render clock at >= 0.75x), down slowly (1.04x) so motion never visibly speeds up
-    this.delay += d > 0 ? Math.min(d, dt * 250) : Math.max(d, -dt * 40);
+    if (d >= 0) this.catchUp = false;
+    // up fast (render clock at >= 0.75x), down slowly (1.04x) so motion never visibly speeds up, but faster (1.2x) for one coming near from afar
+    this.delay += d > 0 ? Math.min(d, dt * 250) : Math.max(d, -dt * (this.catchUp ? 200 : 40));
     return now - this.delay;
   }
 
@@ -1300,7 +1338,7 @@ export class RemotePlayers {
       if (id === selfId) continue;
       const r = this.map.get(id);
       if (!r) continue;
-      r.push(sampleFrom(serverMs - (e[1] as number), e.slice(2) as WireState), this.serverNow());
+      r.hear(sampleFrom(serverMs - (e[1] as number), e.slice(2) as WireState), this.serverNow());
     }
   }
 

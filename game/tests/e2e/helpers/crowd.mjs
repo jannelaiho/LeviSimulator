@@ -3,11 +3,13 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { DEFAULT_ROOM, F, MODES, PROTO, ROOM_CAP, SERVER_FX, VEHICLES, yawToWire } from "../../../src/net/protocol.ts";
+import { sendGap, stateDue } from "../../../src/net/sendRule.ts";
 import { fellY } from "../../../src/world/fell.ts";
 
 const SEND_MS = 100;
 const PING_MS = 4000;
 const JOIN_MS = 10_000;
+const SPREAD_PATHS = 24;
 const WORLD = new URL("../../../public/world/", import.meta.url);
 const SQUARE = { x: -1414, z: -1834 };
 export const MIX = { walk: 6, ski: 2, drive: 2 };
@@ -97,16 +99,17 @@ function loadHeights() {
 const gap = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const lengthOf = (points) => points.reduce((sum, p, i) => (i ? sum + gap(points[i - 1], p) : 0), 0);
 
-function loadPaths(centre) {
+function loadPaths(centre, spread) {
   const { roads, pistes } = JSON.parse(readFileSync(new URL("features.json", WORLD), "utf8"));
   const away = (r) => Math.min(...r.points.map((p) => gap(p, [centre.x, centre.z])));
-  const nearest = (list, most) =>
-    list
+  const nearest = (list, most) => {
+    const all = list
       .filter((r) => lengthOf(r.points) > 40)
       .map((r) => ({ points: r.points, away: away(r) }))
-      .sort((a, b) => a.away - b.away)
-      .slice(0, most)
-      .map((r) => r.points);
+      .sort((a, b) => a.away - b.away);
+    const chosen = spread ? all.filter((_, i) => i % Math.ceil(all.length / SPREAD_PATHS) === 0) : all.slice(0, most);
+    return chosen.map((r) => r.points);
+  };
   const kinds = (...names) => roads.filter((r) => names.includes(r.kind));
   const slopes = pistes.filter((p) => p.type === "downhill" && !p.area);
   return { walk: nearest(kinds("path"), 3), ski: nearest(slopes, 4), drive: nearest(kinds("street", "main"), 5) };
@@ -146,6 +149,7 @@ class CrowdPlayer {
   id = 0;
   room = "";
   roster = new Set();
+  others = new Map();
   hops = [];
   heard = [];
   closed = null;
@@ -168,6 +172,7 @@ class CrowdPlayer {
       this.abandon = (why) => reject(new Error(`crowd: ${why}`));
       timer = setTimeout(() => reject(new Error(`crowd: ${this.nick} got no answer from room ${room}. ${this.notice}`)), JOIN_MS);
       this.roster.clear();
+      this.others.clear();
       const ws = new WebSocket(`${this.url}?room=${encodeURIComponent(room)}`);
       this.ws = ws;
       ws.onopen = () => this.send(["h", PROTO, this.nick, this.look, this.session, [0, 0, 0, "crowd", 1], SERVER_FX]);
@@ -196,15 +201,30 @@ class CrowdPlayer {
       this.id = m[1].id;
       this.room = m[1].room;
       this.resumed = m[1].re === 1;
+      this.fx = m[1].fx ?? 0;
+      this.watchers = m[1].wt ?? 0;
       this.closed = null;
-      for (const p of m[1].players) this.roster.add(p.id);
+      for (const p of m[1].players) this.meet(p.id, p.s);
       this.abandon = null;
       this.start();
       resolve(this);
-    } else if (m[0] === "j") this.roster.add(m[1]);
-    else if (m[0] === "l") this.roster.delete(m[1]);
+    } else if (m[0] === "j") this.meet(m[1]);
+    else if (m[0] === "S") for (const e of m[2]) this.see(e[0], e.slice(2));
+    else if (m[0] === "E") this.watchers = m[1];
+    else if (m[0] === "l") this.roster.delete(m[1]), this.others.delete(m[1]);
     else if (m[0] === "c") this.heard.push(m[3]);
     else if (m[0] === "e") this.notice = String(m[2]);
+  }
+
+  meet(id, s) {
+    this.roster.add(id);
+    this.others.set(id, { samples: [] });
+    if (s) this.see(id, s);
+  }
+
+  see(id, s) {
+    const other = this.others.get(id);
+    if (other) other.samples = [{ x: s[0] / 100, z: s[2] / 100, speed: s[5] / 100, interior: s[11] }];
   }
 
   send(m) {
@@ -237,10 +257,15 @@ class CrowdPlayer {
   start() {
     this.stopTimers();
     let last = "";
+    let lastAt = 0;
     const step = () => {
-      const s = ["s", ...this.state()];
-      if (String(s) !== last) this.send(s);
+      const s = this.state();
+      const now = performance.now();
+      const gap = this.fullRate ? 0 : sendGap(this.fx, this.watchers, s, [...this.others.values()]);
+      if (!stateDue(String(s) !== last, now - lastAt, gap)) return;
+      this.send(["s", ...s]);
       last = String(s);
+      lastAt = now;
     };
     step();
     this.timers = [setInterval(step, SEND_MS), setInterval(() => this.send("ping"), PING_MS)];
@@ -267,12 +292,21 @@ class CrowdPlayer {
   }
 }
 
-export async function fillRoom({ server, room = DEFAULT_ROOM, count = ROOM_CAP - 1, mix = MIX, centre = SQUARE, moving = true }) {
+export async function fillRoom({
+  server,
+  room = DEFAULT_ROOM,
+  count = ROOM_CAP - 1,
+  mix = MIX,
+  centre = SQUARE,
+  moving = true,
+  spread = false,
+  fullRate = false,
+}) {
   const url = localServer(server);
   const jobs = mixJobs(mix);
   if (!jobs.length) throw new Error("crowd: the mix is empty");
   const heightAt = loadHeights();
-  const paths = loadPaths(centre);
+  const paths = loadPaths(centre, spread);
   const tally = new Tally();
   const t0 = performance.now();
   const players = [];
@@ -282,7 +316,7 @@ export async function fillRoom({ server, room = DEFAULT_ROOM, count = ROOM_CAP -
     add({ room: into = room, ...spec } = {}) {
       const i = players.length;
       const job = spec.job ?? pick(jobs, i);
-      const p = new CrowdPlayer(i, job, pick(paths[job], i), { url, heightAt, tally, t0, moving, ...spec });
+      const p = new CrowdPlayer(i, job, pick(paths[job], i), { url, heightAt, tally, t0, moving, fullRate, ...spec });
       players.push(p);
       return p.join(into);
     },
@@ -316,6 +350,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       mix: { type: "string", default: Object.values(MIX).join(",") },
       seconds: { type: "string", default: "60" },
       still: { type: "boolean", default: false },
+      spread: { type: "boolean", default: false },
+      "full-rate": { type: "boolean", default: false },
     },
   });
   const [walk = 0, ski = 0, drive = 0] = values.mix.split(",").map(Number);
@@ -325,6 +361,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     count: Number(values.players),
     mix: { walk, ski, drive },
     moving: !values.still,
+    spread: values.spread,
+    fullRate: values["full-rate"],
   });
   console.log(`crowd: ${crowd.players.length} players in, for ${values.seconds} s`);
   await new Promise((r) => setTimeout(r, Number(values.seconds) * 1000));

@@ -31,7 +31,7 @@ globalThis.WebSocket = class {
 
 const out = await build({
   stdin: {
-    contents: `export { NetClient } from "./src/net/client.ts"; export { isAlone, stateDue, watchersIn } from "./src/net/sendRule.ts"; export { FX_AUDIENCE, FX_TALK, SERVER_FX, helloFx } from "./src/net/protocol.ts";`,
+    contents: `export { NetClient } from "./src/net/client.ts"; export { sendGap, stateDue, watchersIn } from "./src/net/sendRule.ts"; export { FX_AUDIENCE, FX_TALK, SERVER_FX, helloFx } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -41,17 +41,40 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { NetClient, isAlone, stateDue, watchersIn, FX_AUDIENCE, FX_TALK, SERVER_FX, helloFx } = await import(
+const { NetClient, sendGap, stateDue, watchersIn, FX_AUDIENCE, FX_TALK, SERVER_FX, helloFx } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 
 ok((SERVER_FX & FX_AUDIENCE) !== 0 && helloFx(FX_AUDIENCE) === FX_AUDIENCE, "the server announces and keeps the audience bit");
-ok(isAlone(FX_AUDIENCE, 0, 0), "nobody else in the room is alone");
-ok(!isAlone(FX_AUDIENCE, 1, 0) && !isAlone(FX_AUDIENCE, 0, 1), "a player or a webcam watcher is company");
-ok(!isAlone(FX_TALK, 0, 0), "an older server that says nothing about watchers never counts as an empty room");
-ok(stateDue(true, 100, false) && !stateDue(false, 100, false), "in company every change goes out, and nothing without one");
-ok(!stateDue(true, 2900, true) && stateDue(true, 3000, true), "alone a change waits three seconds");
-ok(stateDue(false, 20_001, true) && stateDue(false, 20_001, false), "the keepalive goes out either way");
+const me = (x, z, { speed = 0, interior = "" } = {}) => [x * 100, 0, z * 100, 0, 0, speed * 100, 0, 0, 0, 0, 0, interior];
+const other = (x, z, speed = 0, interior = "") => ({
+  samples: [
+    { x: 9e9, z: 0, speed: 0, interior: "" },
+    { x, z, speed, interior },
+  ],
+});
+const gapTo = (mine, ...others) => sendGap(FX_AUDIENCE, 0, mine, others);
+const APART = gapTo(me(0, 0), other(5000, 0));
+ok(gapTo(me(0, 0)) === 3000, "nobody else in the room: a position every three seconds");
+ok(sendGap(FX_AUDIENCE, 1, me(0, 0), []) === 0 && sendGap(FX_AUDIENCE, 1, me(0, 0), [other(5000, 0)]) === 0, "a webcam watcher brings the full rate");
+ok(
+  sendGap(FX_TALK, 0, me(0, 0), []) === 0 && sendGap(FX_TALK, 0, me(0, 0), [other(5000, 0)]) === 0,
+  "an older server that says nothing about watchers always gets the full rate",
+);
+ok(APART > 400 && APART <= 500, "a friend kilometres away: about twice a second");
+ok(gapTo(me(0, 0), other(449, 0)) === 0 && gapTo(me(0, 0), other(0, 451)) === APART, "the full rate starts at 450 m");
+ok(gapTo(me(0, 0), other(5000, 0), other(20, 0)) === 0, "one near player among far ones is enough");
+ok(gapTo(me(0, 0), { samples: [] }) === 0, "a player not heard yet counts as near");
+ok(gapTo(me(0, 0, { speed: 40 }), other(680, 0, 40)) === 0, "two fast cars get the full rate seconds before they are within 450 m");
+ok(gapTo(me(3, 3, { interior: "v12" }), other(4, 4, 0, "v12")) === 0, "two in the same room are near");
+ok(
+  gapTo(me(3, 3, { interior: "v12" }), other(4, 4)) === APART && gapTo(me(3, 3), other(4, 4, 0, "v12")) === APART,
+  "indoor and outdoor coordinates are not compared",
+);
+ok(stateDue(true, 100, 0) && !stateDue(false, 100, 0), "near others every change goes out, and nothing without one");
+ok(!stateDue(true, 400, APART) && stateDue(true, 500, APART) && !stateDue(false, 500, APART), "apart a change waits for its turn");
+ok(!stateDue(true, 2900, 3000) && stateDue(true, 3000, 3000), "alone a change waits three seconds");
+ok(stateDue(false, 20_001, 3000) && stateDue(false, 20_001, 0), "the keepalive goes out either way");
 
 ok(watchersIn({ wt: 2 }) === 2 && watchersIn({}) === 0 && watchersIn({ wt: "2" }) === 0, "a welcome without a watcher count means none");
 
@@ -94,6 +117,9 @@ ok(
     .join() === "s,c",
   "another message is preceded by the state it is checked against",
 );
+const before = sockets.at(-1).sent.length;
+nc.send(["l"]);
+ok(sockets.at(-1).sent.length === before + 1, "a villager message is not");
 nc.beforeSend = null;
 hear(["S", 1, []]);
 nc.send(["s", 1]);

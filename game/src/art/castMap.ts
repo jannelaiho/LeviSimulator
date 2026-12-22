@@ -44,7 +44,8 @@ float castShade( vec3 p, float dist ) {
     float side = abs( d.x * castAxis.y - d.z * castAxis.x );
     if ( side > 0.4 || along < 0.12 ) continue;
     float h = ( d.y + along * castPlace.z ) / max( c.w, 0.01 );
-    float w = h < 0.46 ? 0.15 : h < 0.8 ? 0.26 - 0.09 * smoothstep( 0.72, 0.8, h ) : 0.15 * sqrt( max( 1.0 - pow( ( h - 0.9 ) * 9.0, 2.0 ), 0.0 ) );
+    float k = ( h - 0.9 ) * 9.0;
+    float w = h < 0.46 ? 0.15 : h < 0.8 ? 0.26 - 0.09 * smoothstep( 0.72, 0.8, h ) : 0.15 * sqrt( max( 1.0 - k * k, 0.0 ) );
     shade = max( shade, step( side, w * c.w * 0.6 ) * step( -0.1, h ) );
   }
   return shade;

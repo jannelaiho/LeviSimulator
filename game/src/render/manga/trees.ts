@@ -31,7 +31,7 @@ class Lumps {
       }
   }
   /** A ragged black skirt with an off-centre load of snow slumped over it. */
-  bough(c: V, r: number, h: number, seg: number, turn: number, load: number): void {
+  bough(c: V, r: number, h: number, seg: number, turn: number, load: number, round: boolean): void {
     const [x, y, z] = c;
     const rim = (j: number, k: number, dy: number, jag: number): V => {
       const a = (j / seg) * Math.PI * 2 + turn;
@@ -40,13 +40,16 @@ class Lumps {
       return [x + Math.cos(a) * q, y + dy - 0.35 * h * (lop - 0.72) + (j % 2 ? jag * h * 0.5 : 0), z + Math.sin(a) * q];
     };
     const top: V = [x, y + h * 0.8, z];
-    for (let j = 0; j < seg; j++) this.tri(top, rim(j + 1, 1, 0, 0.4), rim(j, 1, 0, 0.4), INK);
-    if (!load) return;
     const crown: V = [x + r * 0.08, y + h, z];
     for (let j = 0; j < seg; j++) {
+      this.tri(top, rim(j + 1, 1, 0, 0.4), rim(j, 1, 0, 0.4), INK);
       const a = rim(j, load, h * 0.42, 0.12),
-        b = rim(j + 1, load, h * 0.42, 0.12),
-        A = rim(j, load * 0.66, h * 0.8, 0),
+        b = rim(j + 1, load, h * 0.42, 0.12);
+      if (!round) {
+        this.tri(crown, b, a, SNOW);
+        continue;
+      }
+      const A = rim(j, load * 0.66, h * 0.8, 0),
         B = rim(j + 1, load * 0.66, h * 0.8, 0);
       this.tri(crown, B, A, SNOW);
       this.tri(A, B, a, SNOW);
@@ -64,75 +67,71 @@ class Lumps {
 
 const stem = (t: number): V => [droop(t), drop(t), 0];
 
-function lance(c: Lumps, tiers: number, r: number, seg: number, load: number): void {
-  c.tube(stem, (t) => 0.014 * (1 - t * 0.8), 6, 4, INK);
+function lance(c: Lumps, tiers: number, r: number, seg: number, load: number, round: boolean): void {
+  c.tube(stem, (t) => 0.014 * (1 - t * 0.8), round ? 4 : 1, 3, INK);
   for (let i = 0; i < tiers; i++) {
     const t = 0.1 + (0.84 * i) / (tiers - 1);
     const q = r * (1 - 0.68 * t) * (0.86 + 0.28 * ((i * 0.618) % 1));
-    c.bough(stem(t), q, (2.3 / tiers) * (1 - 0.3 * t), seg, i * 1.9, load * (0.8 + 0.3 * ((i * 0.37) % 1)));
+    c.bough(stem(t), q, (2.3 / tiers) * (1 - 0.3 * t), seg, i * 1.9, load * (0.8 + 0.3 * ((i * 0.37) % 1)), round);
   }
 }
 
-/** The top fell's trees vanish inside their snow: a crowd of hunched backs. */
-function hunched(c: Lumps, seg: number): void {
-  const n = 9;
-  const at = (t: number): V => [0.3 * t ** 2.6, 0.98 * t - 0.16 * t ** 5, 0.05 * Math.sin(t * 4)];
-  c.tube(at, (t) => Math.max(0.001, 0.17 * (1 - t ** 3) * (0.78 + 0.22 * Math.sin(t * 17 + 1))), n, seg, SNOW);
-  for (const [t, a] of [
-    [0.22, 0.4],
-    [0.45, 2.6],
-    [0.6, 4.4],
-  ] as const) {
+/** The top fell's trees vanish inside their snow: hunched backs, with the tree showing only as black under each fold. */
+function hunched(c: Lumps, folds: number, seg: number, round: boolean): void {
+  for (let i = 0; i < folds; i++) {
+    const t = i / folds;
+    const x = 0.26 * t ** 2.2;
+    c.bough([x, 0.02 + 0.8 * t, 0.03 * Math.sin(i * 2.4)], 0.2 * (1 - 0.62 * t), 1.55 / folds, seg, 0.7 + i * 2.1, 0.97, round);
+  }
+}
+
+function pine(c: Lumps, seg: number, round: boolean): void {
+  const at = (t: number): V => [0.09 * Math.sin(t * 5), t * 0.86, 0.04 * Math.sin(t * 3)];
+  c.tube(at, (t) => 0.024 * (1 - 0.5 * t), round ? 5 : 2, 3, INK);
+  const pads = [
+    [0.98, -0.02, 0.05, 0.17],
+    [0.74, -0.12, -0.05, 0.16],
+    [0.58, 0.12, 0.03, 0.13],
+    [0.86, 0.11, -0.06, 0.14],
+  ] as const;
+  for (const [t, dx, dz, r] of round ? pads : pads.slice(0, 2)) {
     const [x, y, z] = at(t);
-    c.bough([x + Math.cos(a) * 0.12, y, z + Math.sin(a) * 0.12], 0.075, 0.07, 5, a, 0);
+    c.bough([x + dx, y, z + dz], r, 0.12, seg, t * 9, 0.95, round);
+    if (round) c.tri([x, y - 0.09, z], [x, y - 0.06, z], [x + dx, y + 0.03, z + dz], INK);
+  }
+}
+
+/** A birch bowed until its crown touches the ground, as heavy rime does to them. */
+function bowedBirch(c: Lumps, round: boolean): void {
+  for (const [s, reach, high] of (
+    [
+      [1, 0.75, 0.62],
+      [-1, 0.42, 0.44],
+    ] as const
+  ).slice(0, round ? 2 : 1)) {
+    const at = (t: number): V => [s * reach * (1 - Math.cos(t * 2.75)) * 0.5, high * Math.sin(t * 2.75) ** 0.9 + 0.02, 0.06 * Math.sin(t * 3 + s)];
+    c.tube(at, (t) => 0.015 * (1 - 0.7 * t), round ? 7 : 4, round ? 3 : 2, INK);
+    const twigs = round ? 7 : 4;
+    for (let i = 0; i < twigs; i++) {
+      const [x, y, z] = at(0.3 + (0.62 * i) / (twigs - 1));
+      c.tri([x - 0.018, y, z], [x + 0.018, y, z], [x + 0.02 * Math.sin(i * 3), y - 0.17, z + 0.03 * Math.sin(i * 2)], i % 2 ? INK : SNOW);
+    }
   }
 }
 
 export function mangaTree(type: 0 | 1 | 2 | 3, far = false): THREE.BufferGeometry {
   const c = new Lumps();
-  if (type === 0) lance(c, far ? 5 : 8, 0.15, far ? 5 : 7, 0.74);
-  else if (type === 1) hunched(c, far ? 5 : 9);
-  else if (type === 2) {
-    const at = (t: number): V => [0.09 * Math.sin(t * 5), t * 0.86, 0.04 * Math.sin(t * 3)];
-    c.tube(at, (t) => 0.024 * (1 - 0.5 * t), 7, 5, INK);
-    for (const [t, dx, dz, r] of [
-      [0.62, 0.13, 0.03, 0.14],
-      [0.74, -0.13, -0.05, 0.16],
-      [0.88, 0.09, -0.06, 0.15],
-      [0.98, -0.02, 0.05, 0.17],
-    ] as const) {
-      const [x, y, z] = at(t);
-      c.bough([x + dx, y, z + dz], r, 0.1, far ? 5 : 8, t * 9, 0.95);
-    }
-  } else {
-    // a birch bowed until its crown touches the ground, as heavy rime does to them
-    const bow =
-      (s: number, reach: number, high: number) =>
-      (t: number): V => [s * reach * (1 - Math.cos(t * 2.75)) * 0.5, high * Math.sin(t * 2.75) ** 0.9 + 0.02, 0.06 * Math.sin(t * 3 + s)];
-    for (const [s, reach, high] of [
-      [1, 0.75, 0.62],
-      [-1, 0.42, 0.44],
-    ] as const) {
-      const at = bow(s, reach, high);
-      c.tube(at, (t) => 0.015 * (1 - 0.7 * t), 10, 4, INK);
-      for (let i = 0; i < (far ? 3 : 7); i++) {
-        const [x, y, z] = at(0.3 + i * (far ? 0.25 : 0.1));
-        c.tube(
-          (t) => [x + 0.02 * Math.sin(t * 6 + i), y - 0.17 * t, z + 0.03 * Math.sin(i * 2)],
-          (t) => 0.012 * (1 - t),
-          3,
-          3,
-          i % 2 ? INK : SNOW,
-        );
-      }
-    }
-  }
+  const seg = far ? 4 : 6;
+  if (type === 0) lance(c, far ? 3 : 7, far ? 0.17 : 0.15, seg, 0.74, !far);
+  else if (type === 1) hunched(c, far ? 3 : 5, seg, !far);
+  else if (type === 2) pine(c, seg, !far);
+  else bowedBirch(c, !far);
   return c.build();
 }
 
 export function mangaSpruce(h: number): THREE.BufferGeometry {
   const c = new Lumps();
-  lance(c, 13, 0.25, 18, 0.84);
+  lance(c, 11, 0.25, 12, 0.84, true);
   return c.build().scale(h, h, h);
 }
 

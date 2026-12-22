@@ -41,6 +41,7 @@ const PHRASES: [RegExp, string][] = [
   [/\bHold I to\b/g, "Tap the bag to"],
   [/\bHold I: draw/g, "Tap the bag: draw"],
   [/\(hold I\)/g, "(tap the bag)"],
+  [/\bShift\+C\b/g, "the bag: Butt-slide"],
   [/\bHold Y: emotes/g, "The bag: emotes"],
   [/\(hold Y\)/g, "(the bag, then Emotes)"],
   [/Hold T to talk \(touch: the TALK pill\) · chat stays on Enter/g, "Hold TALK to talk · chat is in the menu"],

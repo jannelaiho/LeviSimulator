@@ -613,7 +613,8 @@ export function validTours(op: string, data: QuestData, s: WireState | null): bo
  * Cabin guests (src/cabins/guests.ts) ride on the quest relay with questId "cabin"; the invitation itself is an
  * ordinary "v" invite with act "cabin" and the host's room id ("cabin1:k3x9q2") as its interior:
  *   join  [room]          a guest asks the host of that room for its decorations
- *   prog  [room, mask]    the host's decorations, one bit each in catalogue order (sent on a join or a change)
+ *   prog  [room, mask, finds?]  the host's decorations, one bit each in catalogue order (sent on a join or a change),
+ *                         and since the fishing net the finds on their shelf, one bit each in FINDS order (src/fishnet/finds.ts)
  * The generic validQuest check is all the server does; a guest takes a room's decorations from the player who
  * invited them into it, and only without an invitation (reloaded inside) from a player standing in the room.
  */
@@ -841,6 +842,8 @@ export function validAvanto(op: string, data: QuestData, sender: number, s: Wire
  * flags (hasSkis, board, plough) and it is drawn as a skiing remote player. A ski patroller adds SKI_PATROL, and
  * SKI_AKJA when it pulls a rescue sled with a hurt skier on it (the receiver makes the hurt skier's look from the
  * patroller's look seed). Both sit in weapon-extension bits that a skier with no weapon bits never reads otherwise.
+ * SKI_PUPIL (a third such bit) marks a child of the ski class the sender teaches (src/jobs): it is sent to every player near it, whoever keeps the area, and
+ * without F.hasSkis while it walks home after the lesson. A client that does not know the bit shows an ordinary skier.
  * With FX_ANIMALS: an animal is a forest animal of the sender's woods. Its flags: species (ANIMAL_KINDS index; 15 is a marker that says only "I send animals") in the low
  * 4 bits, posture from bit 4 (2 bits), scale in percent from bit 8 (8 bits), height above the ground in decimetres from bit 16.
  * With FX_HUNTERS: a hunter is a member of the sender's hunting party, shown like a walker (flags as a walker's, plus the held rifle in the weapon bits and the throw bit when the sender has joined the party: that party cannot be taken; older senders send neither, and their parties are never taken). A take entry with newSlot 256 names the whole party of that hunter slot within 25 m: the sender ends it; a hunting party's dog is an animal entry, which a client without FX_HUNTERS also receives.
@@ -863,6 +866,7 @@ export const npcKindOk = (fx: number, kind: number): boolean =>
             : !!(fx & FX_CROWD) || kind < NPC_KIND.van;
 export const SKI_PATROL = 1 << 24;
 export const SKI_AKJA = 1 << 25;
+export const SKI_PUPIL = 1 << 26;
 export const NPC_ENTRIES = 4;
 export const NPC_ENTRIES_MAX = 16;
 export const NPC_MSG_MAX = 2560;

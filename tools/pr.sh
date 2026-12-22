@@ -13,6 +13,7 @@ Usage:
   tools/pr.sh --fix REVIEWED_SHA [--full-selection REGEX] [--log FILE]
 
 The default runs T0 (skipped when the T0 check on GitHub already passed for the head commit; --force runs it) and the affected E2E tests plus smoke once for the pull request.
+Between them it compiles every art style's shaders in a browser, when a changed file can affect them (game/tests/e2e/art-shaders.mjs, about 40 seconds).
 A change with no file under game/ runs only formatting, lint and the tools tests, and no E2E test.
 --fix reruns T0 and only E2E tests mapped to changes since REVIEWED_SHA, without smoke. When a rebase left REVIEWED_SHA
   outside the history, the commit on the branch with the same patch stands in for it; with none, the run stops.
@@ -119,6 +120,18 @@ else
   base=origin/main
 fi
 tested_sha=$(git -C "$root" rev-parse HEAD)
+# Prints the reasons in test-record.sh's error output FILE, each after the first on its own indented line.
+record_errors() {
+  sed -n '/; trying again in /d; s/^test-record: //p' "$1" | sed '2,$s/^/  /'
+}
+# The tests have not started, so an outage here costs nothing: without the records the run could repeat a passed one or not count.
+stop_if_down() {
+  [ "$1" = 75 ] || return 0
+  say "test:pr: no test was run: $(record_errors "$2")" >&2
+  say 'test:pr: run the same command again in a few minutes (--no-record runs without the records)' >&2
+  rm -f "$2"
+  exit 2
+}
 record_note='not posted (--no-record)'
 fixed_selection=
 if [ "$record" = true ] && [ "$fix" = true ]; then
@@ -126,10 +139,11 @@ if [ "$record" = true ] && [ "$fix" = true ]; then
   err=$(mktemp)
   rc=0
   fixed_selection=$(sh "$root/tools/test-record.sh" selection-of "$reviewed_sha" 2>"$err") || rc=$?
+  stop_if_down "$rc" "$err"
   if [ "$rc" != 0 ]; then
     record=false
     record_note="not posted: the newest test:pr record is not for $reviewed_sha's patch, so a full npm run test:pr is needed"
-    [ "$rc" = 1 ] || record_note="not posted: $(sed 's/^test-record: //' "$err")"
+    [ "$rc" = 1 ] || record_note="not posted: $(record_errors "$err")"
   fi
   rm -f "$err"
 fi
@@ -156,10 +170,16 @@ fi
 recorded_selection=${selection:-none}
 [ "$selection" != FULL ] || recorded_selection=$full_selection
 
-if [ "$record" = true ] && [ "$fix" = false ] && [ "$force" = false ] &&
-  url=$(sh "$root/tools/test-record.sh" find "$recorded_selection" 2>/dev/null); then
-  say "test:pr: PASSED earlier on this patch with the same selection ($url); skipped. --force runs it again."
-  exit 0
+if [ "$record" = true ] && [ "$fix" = false ] && [ "$force" = false ]; then
+  err=$(mktemp)
+  rc=0
+  url=$(sh "$root/tools/test-record.sh" find "$recorded_selection" 2>"$err") || rc=$?
+  stop_if_down "$rc" "$err"
+  rm -f "$err"
+  if [ "$rc" = 0 ]; then
+    say "test:pr: PASSED earlier on this patch with the same selection ($url); skipped. --force runs it again."
+    exit 0
+  fi
 fi
 
 # A change with no file under game/ (tools, docs, rules, workflows) cannot change the game, so T0 skips its
@@ -246,12 +266,20 @@ if [ "$t0_state" = FAILED ]; then
 fi
 [ "$game_changed" = true ] || unit_state='passed (tools tests, in T0)'
 
+# The unit tests never compile a shader, so a changed one can break an art style unseen.
+say 'test:pr: art style shaders'
+if ! (cd "$root/game" && node tests/e2e/art-shaders.mjs --since "$base"); then
+  summary 'test:pr: art style shaders FAILED (see above)'
+  exit 1
+fi
+
 # The E2E run's output is kept to find the tests that failed in the pool and passed on their one rerun, alone.
 e2e_log=$(mktemp)
 e2e_rc=$(mktemp)
 unit_log=$(mktemp)
 unit_rc=$(mktemp)
-trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc"' EXIT
+record_err=$(mktemp)
+trap 'rm -f "$e2e_log" "$e2e_rc" "$unit_log" "$unit_rc" "$record_err"' EXIT
 # On a roomy machine (8+ cores) the unit tests run beside the browser tests: one browser leaves about 40% of the CPU
 # idle. On a smaller one (the cloud container has 4 cores) they run first, alone: beside them the browser starved for
 # CPU and memory and a page died with "Target crashed". Beside the browser their output is printed after the browser run.
@@ -323,10 +351,10 @@ fi
 if [ "$record" = true ]; then
   # A fix run's record carries the full run's selection with the delta's, so it stays apart from a full run's.
   [ "$fix" = false ] || recorded_selection="$fixed_selection, then fix since $(git -C "$root" rev-parse --short "$reviewed_sha"): $recorded_selection"
-  if url=$(sh "$root/tools/test-record.sh" post "$tested_sha" "$recorded_selection" "$t0_kind" "$retried" --confirm 2>&1); then
+  if url=$(sh "$root/tools/test-record.sh" post "$tested_sha" "$recorded_selection" "$t0_kind" "$retried" --confirm 2>"$record_err"); then
     record_note="posted $url"
   else
-    record_note="not posted: ${url#test-record: }"
+    record_note="not posted: $(record_errors "$record_err")"
   fi
 fi
 summary "test:pr: PASSED ($t0_kind, E2E: $recorded_selection)"

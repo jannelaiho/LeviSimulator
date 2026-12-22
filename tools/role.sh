@@ -33,7 +33,11 @@ while [ "$#" -gt 0 ]; do
 done
 
 # REST only: the GraphQL calls behind `gh repo view` are refused in some sessions.
-if [ -z "$repo" ]; then
+if [ -z "$repo" ] && [ "$print_repo" = true ]; then
+  GH_LIST_WHO=role
+  . "$(dirname "$0")/gh-list.sh"
+  repo=$(github_retry 'read the canonical repository' gh api 'repos/{owner}/{repo}' --jq 'if .fork then .parent.full_name else .full_name end') || exit 1
+elif [ -z "$repo" ]; then
   repo=$(gh api 'repos/{owner}/{repo}' --jq 'if .fork then .parent.full_name else .full_name end' 2>/dev/null) || repo=
 fi
 [ "$print_repo" = false ] || { [ -n "$repo" ] || exit 1; printf '%s\n' "$repo"; exit 0; }

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { WorldFeatures } from "../types";
 import type { TuikkuPlan } from "./tuikkuPlan";
 import { quality } from "../render/quality";
@@ -412,19 +413,8 @@ export interface PanoUniforms {
   uWhite: { value: number };
 }
 
-export function panoramaMaterial(): { mat: THREE.MeshBasicMaterial; u: PanoUniforms } | null {
-  const tex = tuikkuPanorama();
-  if (!tex) return null;
-  const u: PanoUniforms = {
-    uNightMap: { value: tex.night },
-    uAurora: { value: 0 },
-    uN: { value: 1 },
-    uSun: { value: 0 },
-    uCloud: { value: 0 },
-    uWhite: { value: 0 },
-  };
-  const mat = new THREE.MeshBasicMaterial({ map: tex.day, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false });
-  mat.onBeforeCompile = (sh) => {
+export function panoramaShader(u: PanoUniforms): (sh: THREE.WebGLProgramParametersWithUniforms) => void {
+  return (sh) => {
     Object.assign(sh.uniforms, u);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform sampler2D uNightMap;\nuniform float uN, uSun, uCloud, uWhite, uAurora;")
@@ -442,6 +432,22 @@ export function panoramaMaterial(): { mat: THREE.MeshBasicMaterial; u: PanoUnifo
         diffuseColor.rgb *= c;`,
       );
   };
+}
+
+export function panoramaMaterial(): { mat: THREE.MeshBasicMaterial; u: PanoUniforms } | null {
+  const tex = tuikkuPanorama();
+  if (!tex) return null;
+  const u: PanoUniforms = {
+    uNightMap: { value: tex.night },
+    uAurora: { value: 0 },
+    uN: { value: 1 },
+    uSun: { value: 0 },
+    uCloud: { value: 0 },
+    uWhite: { value: 0 },
+  };
+  const mat = new THREE.MeshBasicMaterial({ map: tex.day, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false });
+  mat.onBeforeCompile = panoramaShader(u);
   mat.customProgramCacheKey = () => "tuikku-pano";
+  artMaterial("panorama", mat);
   return { mat, u };
 }

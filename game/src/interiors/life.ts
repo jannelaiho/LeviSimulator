@@ -515,6 +515,8 @@ export class InteriorLife {
   pGame: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
   npcGame: ((role: string, p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
   remoteGame: ((id: number, p: Pose) => void) | null = null;
+  /** somebody standing here would hide the bar game from its camera */
+  inTheWay: ((x: number, z: number) => boolean) | null = null;
   npcFight: ((spot: Spot, p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => void) | null = null;
   pFight: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => boolean) | null = null;
   private gd = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -978,6 +980,7 @@ export class InteriorLife {
       n.dy = y;
       n.dz = z;
       if (this.playerGroup >= 0 && this.groupAt(x, z) !== this.playerGroup) continue;
+      if (this.inTheWay?.(x, z)) continue;
       b.add(x, y, z, yaw, p, n.look, 0);
     }
     b.end();

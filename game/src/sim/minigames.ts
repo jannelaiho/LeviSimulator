@@ -35,6 +35,18 @@ export const coolerValue = (m: MinigameState, where: "hut" | "kitchen"): number 
 
 export const fishName = (f: Fish): string => `${FISH[f.sp].fi} (${FISH[f.sp].en}), ${f.kg.toFixed(2)} kg`;
 
+const COOLER_MAX = 30;
+const fishValue = (f: Fish): number => f.kg * FISH[f.sp].price;
+
+export function putInCooler(s: SimState, f: Fish): void {
+  const { cooler } = minigamesOf(s);
+  cooler.push(f);
+  if (cooler.length <= COOLER_MAX) return;
+  let worst = 0;
+  for (let i = 1; i < cooler.length; i++) if (fishValue(cooler[i]) < fishValue(cooler[worst])) worst = i;
+  cooler.splice(worst, 1);
+}
+
 export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
   const m = minigamesOf(s);
   const st = s.stats;
@@ -51,9 +63,8 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
       const d = FISH[c.sp];
       if (!d || !m.pilkki || !(c.kg > 0)) return;
       const kg = Math.round(clamp(c.kg, d.min, d.max) * 100) / 100;
-      m.cooler.push({ sp: c.sp, kg });
+      putInCooler(s, { sp: c.sp, kg });
       reportScore("fish.big", kg, `${d.fi} (${d.en.replace(/ \(.*/, "")})`);
-      if (m.cooler.length > 30) m.cooler.shift();
       m.caught++;
       const prev = m.best[c.sp] ?? 0;
       let fun = 2 + kg * 1.5 + (c.sp === "kultaahven" ? 25 : 0);

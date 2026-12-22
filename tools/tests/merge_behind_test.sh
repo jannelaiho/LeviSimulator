@@ -54,12 +54,29 @@ case "$*" in
     jq -n --arg sha "$head" \
       '{state:"open",title:"fix: add the feature",base:{ref:"main"},head:{ref:"feature",sha:$sha,repo:{full_name:"upstream/project"}},user:{login:"author"},body:""}' ;;
   'api -X PUT repos/upstream/project/pulls/42/merge -f merge_method=squash -f sha='*' -f commit_title=fix: add the feature (#42) -f commit_message=')
+    echo put >>"$TEST_PUTS"
+    first=false
+    [ "$(wc -l <"$TEST_PUTS")" -gt 1 ] || first=true
+    outage() { echo 'gh: Service Unavailable (HTTP 503)' >&2; exit 1; }
+    case "${TEST_OUTAGE:-}:$first" in
+      long:*|short:true) outage ;;
+      closed:true) : >"$TEST_MERGED.closed"; outage ;;
+      moved:true)
+        moved=$(GIT_AUTHOR_NAME=Person GIT_AUTHOR_EMAIL=1+person@users.noreply.github.com \
+          GIT_COMMITTER_NAME=Person GIT_COMMITTER_EMAIL=1+person@users.noreply.github.com \
+          $origin commit-tree 'feature^{tree}' -p feature -m moved)
+        $origin update-ref refs/heads/feature "$moved"
+        outage ;;
+    esac
+    [ "$8" = "sha=$($origin rev-parse feature)" ] || { echo 'gh: Head branch was modified (HTTP 409)' >&2; exit 1; }
+    [ ! -f "$TEST_MERGED" ] || { echo 'gh: Pull Request is not mergeable (HTTP 405)' >&2; exit 1; }
     tree=$($origin merge-tree --write-tree main feature) || { echo "gh: Merge conflict (HTTP 405)" >&2; exit 1; }
     commit=$(GIT_AUTHOR_NAME=Person GIT_AUTHOR_EMAIL=1+person@users.noreply.github.com \
       GIT_COMMITTER_NAME=Web GIT_COMMITTER_EMAIL=noreply@github.com \
       $origin commit-tree "$tree" -p main -m 'fix: add the feature (#42)')
     $origin update-ref refs/heads/main "$commit"
-    : >"$TEST_MERGED" ;;
+    : >"$TEST_MERGED"
+    case "${TEST_OUTAGE:-}:$first" in lost:true|stale:true) outage ;; esac ;;
   'api --paginate repos/upstream/project/pulls?state=open&base=feature&per_page=100 --jq .[].number') echo "${TEST_STACKED:-}" ;;
   'api -X PATCH repos/upstream/project/pulls/43 -f base=main')
     [ "${TEST_RETARGET:-ok}" = ok ] || { echo 'gh: Validation Failed (HTTP 422)' >&2; exit 1; }
@@ -71,16 +88,17 @@ case "$*" in
       '[[{commit_id:$sha,state:"COMMENTED",user:{login:"reviewer"},body:"Verdict: no blocking findings",author_association:"OWNER"}]]' ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') $origin rev-parse feature ;;
   'api repos/upstream/project/pulls/42 --jq if .merged then "merged" else .state end')
-    if [ -f "$TEST_MERGED" ]; then echo merged; else echo open; fi ;;
+    if [ "${TEST_OUTAGE:-}" = stale ] && [ "$(echo read >>"$TEST_PUTS.reads"; wc -l <"$TEST_PUTS.reads")" -le 3 ]; then echo open; exit 0; fi
+    if [ -f "$TEST_MERGED" ]; then echo merged; elif [ -f "$TEST_MERGED.closed" ]; then echo closed; else echo open; fi ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 EOF2
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" TEST_ORIGIN="$tmp/origin.git" TEST_MERGED="$tmp/merged"
+export PATH="$tmp/bin:$PATH" GH_RETRY_SECONDS=0 TEST_ORIGIN="$tmp/origin.git" TEST_MERGED="$tmp/merged" TEST_PUTS="$tmp/puts"
 
 run_merge() {
   local status=0
-  rm -f "$TEST_MERGED"
+  rm -f "$TEST_MERGED" "$TEST_MERGED.closed" "$TEST_PUTS" "$TEST_PUTS.reads"
   (cd "$tmp/repo" && "$root/tools/merge-pr.sh" 42 --repo upstream/project --worktree "$tmp/merge-pr-42" \
     --reviewed-sha "$TEST_REVIEWED" --checks-passed --confirm) >"$tmp/output" 2>&1 || status=$?
   printf '%s' "$status"
@@ -125,4 +143,25 @@ status=$(run_merge)
   echo 'FAIL a refused merge changed main or the branch' >&2
   exit 1
 }
+# A short outage at the merge itself. "lost" merges and loses the answer: the next attempt must not send a second merge.
+outage() {
+  local mode=$1 expected=$2 puts=$3 commits=$4 message=$5 count
+  setup feature_file
+  status=$(TEST_OUTAGE=$mode run_merge)
+  count=$(git --git-dir="$tmp/origin.git" rev-list --count main)
+  [[ $status == "$expected" && $(wc -l <"$TEST_PUTS") -eq $puts && $count == "$commits" ]] && grep -Fq "$message" "$tmp/output" || {
+    cat "$tmp/output" >&2
+    echo "FAIL outage at the merge ($mode): status $status, $(wc -l <"$TEST_PUTS") merge requests, $count commits on main" >&2
+    exit 1
+  }
+}
+outage short 0 2 3 'Squash-merged PR #42'
+outage lost 0 1 3 'Squash-merged PR #42'
+# GitHub still says open for a while after a merge whose answer was lost, and refuses the second request.
+outage stale 0 2 3 'Squash-merged PR #42'
+outage long 2 6 2 'merge-pr: the squash merge request failed: GitHub was down: could not squash-merge'
+outage moved 3 2 2 'GitHub refused the squash merge'
+outage closed 2 1 2 'the pull request is now closed'
+printf '%s\n' 'PASS merge rides out an outage at the merge request without merging twice, a moved head or a closed pull request'
+
 printf '%s\n' 'PASS merge squashes a branch that is only behind main and refuses one that conflicts'

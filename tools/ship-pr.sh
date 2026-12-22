@@ -134,6 +134,8 @@ fi
 # The merge check runs the branch's code on this machine.
 [ "$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')" = "$repo" ] ||
   fail "only branches of $repo can be merged here; a fork's pull request goes through tools/fork-pr.sh"
+links_issue "$pr_json" ||
+  fail "NOT MERGED: the description links no issue; add a \`Closes #N\` (or \`Related to #N\`) line for its issue (tools/open-pr.sh --confirm --body-file PATH) and run ship-pr again" 1
 
 test_summary() {
   gh_list "repos/$repo/issues/$pr/comments?per_page=100" | jq -r \

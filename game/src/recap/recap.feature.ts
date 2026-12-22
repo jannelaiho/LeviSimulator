@@ -19,20 +19,15 @@ const KEY = "levi.recap.mark.";
 const SHOW_S = 12;
 
 const CSS = `
-.recap{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:55;width:min(340px,calc(100vw - 24px));
-  box-sizing:border-box;padding:12px 14px 10px;background:var(--plate-solid);color:var(--paper);border-top:4px solid var(--sign);
-  font:400 13px/1.35 var(--f-body);opacity:0;pointer-events:none;transition:opacity .6s}
-.recap.show{opacity:1;pointer-events:auto;transition:opacity .2s}
-.recap h2{margin:0 0 8px;font:600 15px/1.2 var(--f-display)}
+.recap{width:min(340px,calc(100vw - 24px));padding:12px 14px}
+.recap h2{margin-bottom:8px}
 .recap dl{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0}
 .recap dl div{display:flex;flex-direction:column-reverse}
 .recap dd{margin:0;font:600 20px/1.1 var(--f-display);font-variant-numeric:tabular-nums}
-.recap dt{color:var(--muted);font-size:12px}
+.recap dt{color:var(--muted);font-size:var(--t-small)}
 .recap p{margin:8px 0 0}
 .recap .rc-line,.recap .rc-none{color:var(--muted)}
 .recap footer{display:flex;justify-content:flex-end;margin-top:6px}
-.recap button{min-height:36px;padding:0 12px;border:1px solid var(--rule);background:transparent;color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
-.recap button:hover,.recap button:focus-visible{background:var(--sign);color:var(--ink)}
 `;
 
 const markOf = (s: SimState): DayMark => ({
@@ -51,7 +46,7 @@ export default defineFeature("recap", {
     style.textContent = CSS;
     document.head.append(style);
     const card = document.createElement("div");
-    card.className = "recap";
+    card.className = "recap pop-card";
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-label", "Day recap");
     ctx.hud.root.append(card);

@@ -9,6 +9,7 @@ const out = await build({
       `export * from "./src/rescue/rules.ts";`,
       `export { Rescue, default as rescueFeature } from "./src/rescue/rescue.feature.ts";`,
       `export { SledHill } from "./src/sledhill/index.ts";`,
+      `export { newCtl, newSled } from "./src/sledhill/physics.ts";`,
       `export { actionById } from "./src/player/actions.ts";`,
       `export { Actors } from "./src/events/actors.ts";`,
       `export { Group } from "three";`,
@@ -155,6 +156,8 @@ const apart = (a, b) => Math.hypot(a.job.cas.x - b.job.cas.x, a.job.cas.z - b.jo
   ok(phases(w) === "loaded,loaded,loaded" && !b.job.canTake(b.x, b.z), "one player loads the skier: the others see it and cannot take them too");
   ok(b.lines.length === 1 && b.lines[0].includes("P1") && !a.lines.length, "a friend beside them is told once who has the skier");
   ok(!a.job.canCare(a.x, a.z), "the driver is not asked to hold the skier's hand");
+  ok(a.job.hauledBy(null) && !b.job.hauledBy(null) && !c.job.hauledBy(null), "only the one with the skier on the sled is let past the ski patrol");
+  ok(b.job.hauledBy(1) && !b.job.hauledBy(3), "and the friend who sits behind them");
   let most = 0;
   w.tow(a, 70, () => {
     b.x = a.x;
@@ -164,6 +167,7 @@ const apart = (a, b) => Math.hypot(a.job.cas.x - b.job.cas.x, a.job.cas.z - b.jo
   });
   ok(most < 1, `the skier is in the same place on every screen all the way (${most.toFixed(2)} m)`);
   ok(phases(w) === "none,none,none", "the skier is safe for everybody");
+  ok(!a.job.hauledBy(null) && !b.job.hauledBy(1), "and afterwards the patrol's rules hold again");
   ok(
     a.paid.length === 1 && a.paid[0].eur === M.TOW_FEE + M.companyBonus(M.TOW_FEE) && a.paid[0].text.includes("P2"),
     "the driver gets the fee and more for the company",
@@ -557,7 +561,35 @@ for (const gap of [1.8, 2, 2.2]) {
   ok(hill({ behind: null, hold: true }).driving && hill({ behind: null, hold: false }).driving, "an own sled counts as driving, also while it waits");
   ok(!hill({ behind: 4 }).driving && !hill(null).driving, "a passenger or somebody on foot drives none");
   const free = hill({ behind: null, hold: false });
-  ok(free.waitForPush() && free.ride.hold && !free.towable, "a sled can be told to wait for the push");
+  ok(free.waitForPush() && free.ride.hold && free.towable, "a sled can be told to wait for the push, and a rope may start it instead");
+  const world = {
+    heightAt: () => 0,
+    normalAt: (_x, _z, o) => Object.assign(o, { x: 0, y: 1, z: 0 }),
+    collide: () => false,
+    pisteAt: () => null,
+    isOnRoad: () => false,
+  };
+  const starts = (yaw, race) => {
+    const ride = { behind: null, hold: true, t: 0, still: 0, ctl: M.newCtl(), sled: M.newSled(0, 900, 0, 900, 0) };
+    const h = hill(ride);
+    Object.assign(h, { race });
+    h.o = { net: { towDriver: () => 3, towYaw: () => yaw }, world };
+    const s = { player: { x: 900, y: 0, z: 900, vx: 0, vy: 0, vz: 0 }, stats: { fun: 0 }, record: { topSpeed: 0 } };
+    h.step(s, { right: 0, forward: 0 }, world, DT);
+    return !ride.hold;
+  };
+  ok(starts(0, null) && !starts(null, null), "a taut rope starts the waiting sled, a slack one does not");
+  ok(!starts(0, { go: false, done: false, mine: -1 }), "and never in a race");
+  const fined = (behind, hauler) => {
+    const h = hill({ behind, piste: 0 });
+    Object.assign(h, { pisteT: 0, skierT: 99, time: 0, patrolWarned: -999, stats: { warns: 0, fines: 0 }, rescuing: (d) => d === hauler });
+    h.o = { toast() {} };
+    const s = { player: { x: 900, z: 900, pisteId: "p", speed: 5 }, stats: { money: 100 }, cooldown: { patrol: 0 } };
+    for (let t = 0; t < 30; t += DT) h.pisteRules(s, h.ride, DT);
+    return h.stats.warns + h.stats.fines > 0 && s.stats.money < 100;
+  };
+  ok(fined(null, 7) && fined(4, 7), "the ski patrol fines a sled on a piste");
+  ok(!fined(null, null) && !fined(4, 4), "but neither the rescuer nor the friend sitting behind them");
   const roped = hill({ behind: null, hold: false }, 3);
   ok(!roped.waitForPush() && !roped.ride.hold && roped.towable, "but not behind a snowmobile, which would lose it");
 }

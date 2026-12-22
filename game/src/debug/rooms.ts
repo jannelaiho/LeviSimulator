@@ -121,9 +121,8 @@ function draw(shot: RoomShot) {
 
   const bar = shot.bar ?? 4.1;
   const beat = Math.max(0, 1 - ((bar * 4) % 1) * 5);
-  const kiuas = lay.kind === "sauna" ? lay.points.find((p) => p.kind === "kiuas") : undefined;
-  if (kiuas && shot.steam > 0) {
-    steam = makeSteam(kiuas);
+  steam = shot.steam > 0 ? makeSteam(lay) : null;
+  if (steam) {
     (steam.material as THREE.PointsMaterial).opacity = 0.55 * shot.steam;
     driftSteam(steam, t);
     scene.add(steam);

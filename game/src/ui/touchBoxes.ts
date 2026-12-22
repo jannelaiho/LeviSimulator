@@ -18,7 +18,7 @@ export class TouchBoxes {
     const o = origin.getBoundingClientRect();
     this.left = o.left;
     this.top = o.top;
-    for (const el of document.querySelectorAll<HTMLElement>(".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick")) {
+    for (const el of document.querySelectorAll<HTMLElement>(".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick, .ev-race")) {
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1 || getComputedStyle(el).visibility === "hidden") continue;
       this.boxes.add(r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top);

@@ -223,14 +223,27 @@ const main = [path.join(ROOT, "src/main.ts"), ...fs.readdirSync(bootDir).map((n)
 const published = new Set([...main.matchAll(/host\.provide\(\s*"(\w+)"/g)].map((m) => m[1]));
 const ids = new Map();
 const afters = [];
+const nodes = [];
 for (const f of files) {
   const src = fs.readFileSync(f, "utf8");
   for (const m of src.matchAll(/defineFeature\(\s*"(\w+)"/g)) {
     ok(!ids.has(m[1]), `feature id "${m[1]}" is unique (${path.relative(ROOT, f)})`);
     ids.set(m[1], f);
+    const spec = src.slice(m.index).split("mount")[0];
+    const after = /after:\s*\[([^\]]*)\]/.exec(spec)?.[1] ?? "";
+    nodes.push(n(m[1], ...[...after.matchAll(/"(\w+)"/g)].map((a) => a[1])));
   }
   for (const m of src.matchAll(/after:\s*\[([^\]]*)\]/g)) for (const a of m[1].matchAll(/"(\w+)"/g)) afters.push([path.relative(ROOT, f), a[1]]);
 }
+let order = "";
+try {
+  topoOrder(nodes);
+} catch (e) {
+  order = `: ${e.message}`;
+}
+const read = nodes.reduce((sum, { after }) => sum + after.length, 0);
+ok(read > 100, `the \`after\` lists of ${nodes.length} features were read (${read} names)`);
+ok(!order, `no loop between the features' \`after\` lists${order}`);
 for (const id of ids.keys()) ok(!published.has(id), `main.ts does not also publish feature id "${id}"`);
 const unlisted = [];
 for (const f of files) {

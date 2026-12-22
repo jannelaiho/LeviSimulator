@@ -93,7 +93,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e:not(.dn){background:var(--plate);color:var(--paper)}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e .t{font-size:11px;line-height:1.05;-webkit-line-clamp:2}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e .h{display:none}
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger{box-shadow:inset 0 0 0 1px var(--bad,#d9503f)}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger{width:calc(152px*var(--u));box-shadow:inset 0 0 0 1px var(--bad,#d9503f)}
 .tc[data-m=drive][data-drive-action=exit] .b.tc-e.danger .h{display:block;font-size:11px}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(168px*var(--u));height:50px;border-radius:14px;background:var(--sign);color:var(--ink);opacity:1}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e .t{font-size:13px;line-height:1.1;-webkit-line-clamp:2}

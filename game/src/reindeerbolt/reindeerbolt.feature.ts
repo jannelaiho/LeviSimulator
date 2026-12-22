@@ -14,11 +14,13 @@ import { currentVehicle } from "../sim/vehicle";
 import { BOLT_FROM, BOLT_TO, boltSpot, CutWatch, FieldFrame } from "./field";
 import { Herd, ME } from "./herd";
 import { BoltLink } from "./link";
+import { BoltNoise } from "./noise";
 import { BOLT_QID, decodeDeer, encodeDeer, packPanics, validBolt } from "./proto";
 import {
   catchPay,
   FLIGHT_R,
   goTo,
+  HELP_MIN_M,
   helperPay,
   HOME,
   newBolter,
@@ -195,7 +197,7 @@ export class BoltGlue {
   private payFor(h: Happening, centisecs: number, mine: boolean, panics: number): number {
     const whole = realSecs(h.end - h.start);
     const full = catchPay(whole - centisecs / 100, whole, panics);
-    if (mine) return full;
+    if (mine) return this.herd.tookOver(ME) ? helperPay(HELP_MIN_M, full) : full;
     const near = this.out && Math.hypot(this.me.s - this.deer.s, this.me.l - this.deer.l) < HELP_R;
     return near ? helperPay(this.herd.gained(ME), full) : 0;
   }
@@ -208,6 +210,16 @@ export class BoltGlue {
 
   private timely(h: Happening | null, day: number, centisecs: number): h is Happening {
     return !!h && seedDay(h) === day && centisecs / 100 <= Math.min(realSecs(h.end - h.start), realSecs(this.now - h.start) + CLOCK_SLACK_SECS);
+  }
+
+  /** The race whose deer is loose now, or "" */
+  get chase(): string {
+    return this.stage === "loose" ? this.id : "";
+  }
+
+  /** Real seconds since the deer got loose. */
+  get looseFor(): number {
+    return this.live ? realSecs(this.now - this.live.start) : 0;
   }
 
   concerns(data: readonly number[]): boolean {
@@ -309,6 +321,7 @@ export default defineFeature("reindeerbolt", {
     const ground = (x: number, z: number) => ctx.world.heightAt(x, z);
     const view = new BoltView(ground);
     ctx.scene.add(view.group);
+    const noise = new BoltNoise(ground);
     const foot = { x: 0, z: 0 };
     const slide: Slide = (b, s0, l0, dt) => {
       foot.x = f.x(s0, l0);
@@ -352,7 +365,10 @@ export default defineFeature("reindeerbolt", {
     let marked = false;
     const cuts = new CutWatch();
 
-    const say = (text: string): void => ctx.npcs.bubbles.say(text, mouth, { who: "Handler", range: 150 });
+    const say = (text: string, shoutDt = 0): void => {
+      ctx.npcs.bubbles.say(text, mouth, { who: "Handler", range: 150 });
+      noise.shout(shoutDt, mouth.x, mouth.y, mouth.z);
+    };
     const mark = (on: boolean): void => {
       if (on === marked) return;
       marked = on;
@@ -382,6 +398,7 @@ export default defineFeature("reindeerbolt", {
         const c = net.remotes.map.get(id)?.cur;
         return !!c && nearField(c.x, c.z, SAY_R);
       },
+      watch: (witness, now) => witness.watch(net.remotes.map, now, f.x(glue.deer.s, glue.deer.l), f.z(glue.deer.s, glue.deer.l)),
       send: (op, data) => net.sendQuest(op, BOLT_QID, data),
       paid: (eur, lead) => gain(eur, lead === self() ? CAUGHT(eur) : HELPED(net.remotes.map.get(lead)?.nick ?? "A friend", eur)),
     });
@@ -392,7 +409,7 @@ export default defineFeature("reindeerbolt", {
     };
     const talk = (dt: number, gap: number): void => {
       if (glue.stage !== stage) {
-        if (glue.stage === "loose" && stage === "tied") say(LINES.bolt[turn++ % 2]);
+        if (glue.stage === "loose" && stage === "tied") say(LINES.bolt[turn++ % 2], dt);
         else if (glue.stage === "held" && stage === "homing") say(LINES.home[0]);
         stage = glue.stage;
         quiet = 4;
@@ -405,7 +422,7 @@ export default defineFeature("reindeerbolt", {
       if (gap > 90 || (quiet > 0 && !(turned && quiet < 5))) return;
       mood = now;
       quiet = 8;
-      say(handlerLine(now, turn++));
+      say(handlerLine(now, turn++), now === "lured" ? 0 : dt);
     };
 
     ctx.onFrame("afterNpcs", (fr) => {
@@ -448,6 +465,7 @@ export default defineFeature("reindeerbolt", {
         const tied = glue.stage === "tied" || glue.stage === "held" || glue.stage === "off";
         const holding = tied && Math.hypot(d.s - HOME.s, d.l - HOME.l) < 2;
         view.show(x, z, f.yaw(d.dir + glue.shift.dir), d.v, glue.stage === "held" && holding ? 1 : 0, dt, ctx.camera.position, holding ? hand : null);
+        noise.update(dt, glue.stage, d, x, z);
         const a = actors.get("bolt:handler", "local", "local");
         const far = glue.stage === "loose" && gap > FLIGHT_R;
         actors.set(a, hx, mouth.y - 2.1, hz, f.yaw(Math.atan2(d.l - HANDLER.l, d.s - HANDLER.s)), far ? "wave" : "idle");

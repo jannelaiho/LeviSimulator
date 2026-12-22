@@ -183,7 +183,7 @@ export class ArmDuel {
   leaveRoom(now: number): void {
     this.giveUp(now);
     const b = this.bout;
-    if (b?.role === "guest" && b.yieldedAt && !b.winner) this.ended = { kind: "gaveUp", secs: this.secs(now) };
+    if (b?.role === "guest" && b.yieldedAt && !b.winner) this.concede(b, now, FRESH_S + YIELD_WAIT_S);
     this.clear();
   }
 
@@ -239,11 +239,11 @@ export class ArmDuel {
       return;
     }
     if (b.role !== "host" && now - b.heardHost > SILENT_S) {
-      if (b.yieldedAt) this.settle(b.host, this.secs(now), now);
+      if (b.yieldedAt) this.concede(b, now);
       else this.lose();
       return;
     }
-    if (b.role === "guest" && b.yieldedAt && now - b.yieldedAt > YIELD_WAIT_S) return this.settle(b.host, this.secs(now), now);
+    if (b.role === "guest" && b.yieldedAt && now - b.yieldedAt > YIELD_WAIT_S) return this.concede(b, now);
     const pulling = this.stage(now) === "pull";
     if (b.role !== "watch" && pulling && now - this.lastMark >= MARK_EVERY_S) this.sendMark(b, now);
     if (b.role !== "host") return;
@@ -323,6 +323,12 @@ export class ArmDuel {
     b.overAt = now;
     if (b.role === "watch") this.onWatched?.(winner, secs);
     else this.ended = { kind: winner === b.self ? "won" : b.yieldedAt ? "gaveUp" : "lost", secs };
+  }
+
+  /** the host has not answered a guest who let go: if it was silent for a while before that too, nobody is there to win */
+  private concede(b: Bout, now: number, silent = FRESH_S): void {
+    if (b.yieldedAt - b.heardHost > silent) this.lose();
+    else this.settle(b.host, this.secs(now), now);
   }
 
   private stop(why: "nobody" | "gone"): void {

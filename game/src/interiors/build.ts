@@ -11,6 +11,8 @@ import { CLUB_PROPS } from "./clubProps";
 import { TUIKKU_PROPS } from "./tuikku";
 import { MEET_PROPS } from "./meetroom";
 import { AIRPORT_PROPS } from "../airport/props";
+import { isFind } from "../fishnet/finds";
+import { drawShelf } from "../fishnet/models";
 
 const WALL_T = 0.12;
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
@@ -883,6 +885,11 @@ const PROPS: Record<string, PropFn> = {
     for (let y = 0.15; y < 1.9; y += 0.45)
       for (let x = -0.6; x < 0.6; x += 0.07 + c.r.next() * 0.03) b.box(x, y, -0.02, 0.06, 0.25 + c.r.next() * 0.12, 0.2, c.r.pick(BRIGHT));
     b.pop();
+  },
+  findShelf(c, p) {
+    c.b.push(p.x, 0, p.z, p.yaw);
+    drawShelf(c.b, (p.s ?? "").split(" ").filter(isFind));
+    c.b.pop();
   },
   plant(c, p) {
     const b = c.b;

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { L, FACE, exitDoor, PANELLED_ROOM, PLASTERED_ROOM, STOOL_Y } from "./layoutKit";
 import type { Rand, InteriorLayout, LayoutInput, Prop } from "./layout";
 import { plane, shade, type Ctx } from "./buildKit";
-import { ITEMS, type MenuEntry } from "../sim/items";
+import { ITEMS, soupEntry, type MenuEntry } from "../sim/items";
 import type { ItemId } from "../sim/types";
 import { wx } from "../weather/state";
 import { weather } from "../render/weather";
@@ -32,7 +32,7 @@ export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number,
     return {
       sub: "self-service line",
       items: [
-        ...(soup ? [{ ...it("hernekeitto", ITEMS.hernekeitto.name), short: ITEMS.hernekeitto.short }] : []),
+        ...(soup ? [soupEntry()] : []),
         it("munkki", "Fresh munkki (sugar doughnut), still warm"),
         it("coffee", "Coffee & a cinnamon bun"),
         it("kaakao", "Hot chocolate with whipped cream"),

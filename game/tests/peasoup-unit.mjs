@@ -11,6 +11,8 @@ export { MustardRow } from "./src/peasoup/row.ts";
 export { seasonAt } from "./src/season/calendar.ts";
 export { wx } from "./src/weather/state.ts";
 export { styleMenu } from "./src/sim/items.ts";
+export { counterChoices, COUNTER_GROUPS, COUNTER_REST } from "./src/ui/counterChoices.ts";
+export { layoutChoices } from "./src/ui/choiceLayout.ts";
 export { newState, serialize, deserialize } from "./src/sim/state.ts";
 export { applyCommand } from "./src/sim/commands.ts";
 export { makeLayout, makeCollider } from "./src/interiors/layout.ts";
@@ -57,6 +59,17 @@ ok(
   M.tuikkuMenu("bar", () => 0, 12).items.every((e) => e.id !== "hernekeitto"),
   "its bar does not",
 );
+
+const extras = ["hunt:sell", "crime:shift"].map((id) => ({ kind: "action", id, label: id }));
+const menus = [...["lappish", "cafe", "kiosk"].map((q) => M.styleMenu(q, 12)), M.tuikkuMenu("counter", () => 0, 12).items];
+for (const menu of menus) {
+  const choices = M.counterChoices([...menu, ...extras], 100, () => 1);
+  const first = M.layoutChoices(choices, M.COUNTER_GROUPS, M.COUNTER_REST)?.[0];
+  ok(
+    first?.kind === "item" && choices[first.item].id === "hernekeitto",
+    `the soup is the first choice at the counter, not inside a group (${menu.length} dishes)`,
+  );
+}
 
 ok(M.soupQueue(THURSDAY, 11) && !M.soupQueue(THURSDAY, 15) && !M.soupQueue(FRIDAY, 11), "people queue at lunch on Thursday");
 ok(M.soupQueue(EVE, 11) && !M.soupQueue(EVE, 12), "on Christmas Eve the queue goes home at noon");

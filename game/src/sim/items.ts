@@ -800,6 +800,7 @@ export interface MenuEntry {
 }
 
 const item = (id: ItemId): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price });
+export const soupEntry = (): MenuEntry => ({ ...item("hernekeitto"), group: "today" });
 const act = (id: string, label: string, more: Partial<MenuEntry> = {}): MenuEntry => ({ kind: "action", id, label, ...more });
 
 export function happyHour(kind: VenueKind | "booth" | string | undefined, hour: number | undefined): boolean {
@@ -1066,7 +1067,7 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
   ];
   if (club) return [...clubMenu(club).map((id) => (ITEMS[id].intox ? d(id) : item(id))), party[0], party[2], act("dance", "Dance floor")];
   const menu = nightMenu(style, d, party) ?? foodMenu(style, d);
-  if (menu && isLunchPlace(style) && soupServed(wx.season, hour)) menu.unshift(item("hernekeitto"));
+  if (menu && isLunchPlace(style) && soupServed(wx.season, hour)) menu.unshift(soupEntry());
   return menu ?? venueMenu(style as VenueKind, hour);
 }
 

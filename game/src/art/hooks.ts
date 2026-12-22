@@ -14,6 +14,19 @@ export interface ArtMaterials {
   eventAurora: THREE.ShaderMaterial;
   ground: THREE.MeshLambertMaterial;
   roads: THREE.MeshLambertMaterial;
+  /** Cross-country tracks. */
+  skiTrails: THREE.MeshLambertMaterial;
+  /** Heaps standing on the ground: snowbanks, drifts against walls, jumps and shaped turns. */
+  snowPiles: THREE.Material;
+  /** Ski, tyre and foot marks, multiplied onto the snow. */
+  tracks: THREE.ShaderMaterial;
+  skiSpray: THREE.ShaderMaterial;
+  /** Snow thrown up by falls and wheels; one material per puff. */
+  snowPuffs: THREE.SpriteMaterial;
+  pisteMarkers: THREE.MeshLambertMaterial;
+  lampHalos: THREE.PointsMaterial;
+  /** The soft dark patch under each person's feet. */
+  footShadows: THREE.ShaderMaterial;
   trees: THREE.MeshLambertMaterial;
   treeCards: THREE.MeshLambertMaterial;
   walls: THREE.MeshLambertMaterial;
@@ -24,6 +37,8 @@ export interface ArtMaterials {
   things: THREE.Material;
   /** Windows of vehicles, see-through or not. */
   glass: THREE.Material;
+  /** The see-through hoods on lift chairs. */
+  bubbles: THREE.MeshLambertMaterial;
   /** Additive flames, sparks and small lamps. */
   sparks: THREE.Material;
   /** Headlight beams, halos round lamps and the glow round a fire. */
@@ -34,6 +49,8 @@ export interface ArtMaterials {
   beaconIcons: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
+  /** Draws the new people's shadows: a style that moves their vertices does it here too. */
+  bodyShadow: THREE.MeshDepthMaterial;
   /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
   room: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>;
   animals: THREE.MeshLambertMaterial;

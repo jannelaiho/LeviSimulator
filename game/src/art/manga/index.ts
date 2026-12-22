@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
 import { gigGear } from "./gear";
+import { groundMaterials, groundShaders, INK_NIGHT } from "./ground";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
+import { drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 
 /** The artist's sun never drops low: long shadows at noon in December would fill every page with black. */
@@ -28,7 +30,10 @@ export default {
     const p = sky.light.position;
     p.y = Math.max(p.y, LOWEST_SUN * Math.hypot(p.x, p.z));
   },
-  shaders: { snowNormal: (today) => `surfN.xz *= 0.12;\n${today}` },
+  onFrame(frame) {
+    INK_NIGHT.value = frame.outdoor && frame.night > 0.5 ? 1 : 0;
+  },
+  shaders: groundShaders,
   values: {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: 1.15 }),
     shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
@@ -36,6 +41,7 @@ export default {
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
   },
   materials: {
+    ...groundMaterials,
     flames: (m) => void Object.assign(m, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending }),
     trees(m) {
       m.onBeforeCompile = () => {};
@@ -43,6 +49,13 @@ export default {
     },
     people: (m) => repaint(m, "manga-people", inkCrowd),
     body: (m) => repaint(m, "manga-body", inkBody),
+    things: drawThing,
+    glass: drawThing,
+    bubbles: drawBubble,
+    sparks: drawSpark,
+    lampPools: drawLampPool,
+    beacons: drawBeacon,
+    beaconIcons: drawBeaconIcon,
   },
   models: {
     tree: (type, lod) => mangaTree(type as 0 | 1 | 2 | 3, lod > 0),

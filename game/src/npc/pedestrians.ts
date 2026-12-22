@@ -1,6 +1,7 @@
 import { wxCrowd } from "../weather/runtime";
 import { venueHasTag } from "../place/venues";
 import * as THREE from "three";
+import { artValue } from "../art/hooks";
 import type { RoadKind, VenueData, World } from "../types";
 import { IDLE_WARM_HANDS, crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim";
 import { isApres, isNightlife, lodFor, spawnHidden, streetLife, tierDt, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common";
@@ -1059,7 +1060,7 @@ export class Pedestrians {
         look.jacket = HIVIS;
         look.gear = C("#2a5aa8");
         look.hatType = r.chance(0.5) ? 2 : 0;
-        out.push(this.stander(r, p.x, p.z, outYaw + r.range(-1, 1), look, "shovel", "local"));
+        out.push(this.stander(r, p.x, p.z, outYaw + r.range(-1, 1), artValue("snowShoveller", look), "shovel", "local"));
         return out;
       }
       case "angel": {

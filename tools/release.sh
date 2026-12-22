@@ -71,6 +71,11 @@ release_data=$(gh api "repos/{owner}/{repo}/releases?per_page=100")
 last_tag=$(printf '%s\n' "$release_data" |
   jq -r '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | last | .tag_name // empty')
 if [ -n "$last_tag" ]; then
+  # a release published since the fetch above has a tag this checkout lacks
+  git -C "$wt" fetch origin "refs/tags/$last_tag:refs/tags/$last_tag" || {
+    echo "release: could not fetch the tag $last_tag of the last published release" >&2
+    exit 1
+  }
   affected_base=$last_tag
 else
   affected_base=$(git -C "$wt" rev-list --max-parents=0 origin/main | head -n 1)

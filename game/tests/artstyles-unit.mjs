@@ -5,7 +5,11 @@ import { build } from "esbuild";
 import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
 
 const out = await build({
-  stdin: { contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts";`, resolveDir: process.cwd(), loader: "ts" },
+  stdin: {
+    contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts"; export * from "./src/art/titleStyles.ts";`,
+    resolveDir: process.cwd(),
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "node",
@@ -13,7 +17,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { ART_STYLES, activeStyle, addressWithoutStyle, loadArtStyle, pickStyle, styleOptions, switchStyle, takeCarryOn, hooks } = await import(
+const { ART_STYLES, activeStyle, addressWithoutStyle, loadArtStyle, pickStyle, mountTitleStyles, styleOptions, switchStyle, takeCarryOn, hooks } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -109,6 +113,46 @@ const first = `?style=${ART_STYLES[0].id}`;
   at(`https://x.fi/?style=${other}`);
   switchStyle("done", false);
   ok(go.pop() === "https://x.fi/" && !takeCarryOn(), "a style in the address makes way for the choice, and the title screen stays");
+  {
+    const node = () => ({
+      kids: [],
+      attrs: {},
+      on: {},
+      setAttribute(k, v) {
+        this.attrs[k] = v;
+      },
+      addEventListener(k, f) {
+        this.on[k] = f;
+      },
+      append(...kids) {
+        this.kids.push(...kids);
+      },
+    });
+    const page = globalThis.document;
+    globalThis.document = { ...page, createElement: node };
+    const slot = node();
+    mountTitleStyles(slot);
+    globalThis.document = page;
+    const buttons = slot.kids[0].kids.slice(1);
+    const pressed = () => buttons.filter((b) => b.attrs["aria-pressed"] === "true").map((b) => b.textContent);
+    const options = styleOptions(activeStyle());
+    ok(buttons.map((b) => b.textContent).join() === options.map((o) => o[1]).join(), "the main menu offers the same styles as the settings");
+    ok(pressed().join() === options.find((o) => o[0] === activeStyle())[1], "the main menu marks the style in use");
+    at("https://x.fi/");
+    const i = options.findIndex((o) => o[0] === other);
+    buttons.find((b) => pressed().includes(b.textContent)).on.click();
+    ok(!go.length && !buttons.some((b) => b.disabled), "picking the style in use changes nothing");
+    buttons[i].on.click();
+    ok(go.pop() === "reload" && saved.getItem("levisim.gfx.style") === other, "picking a style in the main menu saves it and reloads");
+    ok(
+      buttons.every((b) => b.disabled),
+      "a second pick waits for the reload",
+    );
+    let stopped = 0;
+    slot.kids[0].on.keydown({ stopPropagation: () => stopped++ });
+    ok(stopped === 1, "Tab and Space on the styles stay away from the game's keys");
+    ok(pressed().join() === options[i][1] && !takeCarryOn(), "the picked style is marked at once, and the reload stays on the main menu");
+  }
   const full = () => {
     throw new Error("no storage");
   };
@@ -392,20 +436,26 @@ for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M
 
 {
   const text = fs.readFileSync(path.join(src, "art/manga/screen.ts"), "utf8");
-  const when = /if \( (g\.a > 0\.03 .*) \) \{/.exec(text)?.[1];
-  const mark = /step\( ([\d.]+), g\.b \)/.exec(text)?.[1];
-  ok(when && mark, "the ink pass still draws ground marks in a pool of light");
+  const [, when, level] = /if \( (g\.a > 0\.03 .*?) \) return vec2\( (.*?), 1\.0 \);/.exec(text) ?? [];
+  ok(when && level, "the ink pass still draws ground marks in a pool of light");
   const isGround = new Function("g", `return ${when};`);
+  const inkOf = new Function("g", `const max = Math.max; return ${level};`);
   const pool = 0.05;
   const ground = fs.readFileSync(path.join(src, "art/manga/ground.ts"), "utf8");
-  const blue = Number(/1\.0 - ink, ([\d.]+) \* mgPlain/.exec(ground)?.[1]);
-  ok(isGround({ r: 1, g: 0, b: blue, a: pool }) && blue > Number(mark), "a tyre rut in a headlight beam is ink");
-  ok(isGround({ r: 1, g: 1, b: 0, a: pool }) && 0 < Number(mark), "bare snow in a headlight beam is paper");
+  const blue = Number(/shade \+ mark\), ([\d.]+) \* \(1\.0 - mark\)/.exec(ground)?.[1]);
+  const rut = { r: 1, g: 0.2, b: blue * 0.7, a: pool };
+  ok(isGround(rut) && inkOf(rut) > 0 && inkOf(rut) < 0.5, "a tyre rut in a headlight beam is a soft mark");
+  const bare = { r: 1, g: 0.5, b: blue, a: pool };
+  ok(isGround(bare) && inkOf(bare) === 0, "bare snow in a headlight beam is paper");
   ok(!isGround({ r: 1, g: 1, b: 1, a: pool }), "a white lens in its own glow is not taken for a tyre rut");
+  ok(!isGround({ r: 1, g: 1, b: 0, a: pool }), "thrown snow in a headlight beam is not taken for a tyre rut");
   ok(!isGround({ r: 1, g: 1, b: blue, a: 0.35 }) && !isGround({ r: 1, g: 1, b: blue, a: 0 }), "only ground in a pool of light is drawn by its marks alone");
   const red = Number(/vec3\( ([\d.]+), 1\.0, 1\.0 \) \);/.exec(fs.readFileSync(path.join(src, "art/manga/patch.ts"), "utf8"))?.[1]);
   ok(red < 1 && Math.sqrt(red) > 0.985 && !isGround({ r: red, g: 0.9, b: 0.72, a: 0.23 }), "a cream lens under a street lamp is not taken for a tyre rut");
-  ok(ground.includes(`gl_FragColor = vec4(0.0, m, ${blue} * m, 1.0);`), "a fresh track flips the mark under it as well as the ink");
+  const track = Number(/gl_FragColor = vec4\(0\.0, ([\d.]+) \* m, \1 \* m, 1\.0\);/.exec(ground)?.[1]);
+  ok(track > 0.2 && track < 0.6, "a fresh track darkens the snow without turning it to ink");
+  const lit = { ...bare, b: blue * (1 - track) };
+  ok(isGround(lit) && inkOf(lit) > 0.05, "a fresh track still shows in a headlight beam");
 }
 
 if (bad) process.exit(1);

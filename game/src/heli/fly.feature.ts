@@ -13,7 +13,8 @@ import { buildHelicopter, SKID_Y } from "./model";
 import { type Flight, LIFT_RPM, newFlight, type Probes, type Stick, SPOOL_DOWN_S, stepFlight } from "./pilot";
 import { SEAT_LIFT } from "./seats";
 import { PAD_R } from "./site";
-import { CROWD_S, nearPad, padTaken } from "./padShare";
+import { CROWD_S, goesHome, HOME_M, nearPad, padTaken } from "./padShare";
+import { HELI_QID, ParkedCall } from "./proto";
 import { RemoteHelis } from "./remoteHelis";
 import { FlatRotor } from "./rotorSound";
 import { heliFromWire, heliToWire, type HeliWire } from "./wire";
@@ -43,9 +44,8 @@ const YIELD_S = 4;
 const BODY_R = 2.4;
 /** metres the player may be from the pinned seat before something else is taken to have moved them */
 const MOVED_M = 5;
-/** metres from a parked helicopter at which E gets back in, and from the camera at which it goes home */
+/** metres from a parked helicopter at which E gets back in */
 const BOARD_M = 5;
-const HOME_M = 110;
 /** metres: the chase camera's distance while flying */
 const CAM_DIST = 16;
 /** metres kept inside the world's edge */
@@ -319,7 +319,7 @@ const onPlayerFrame = (k: Fly, f: FrameInfo): void => {
   model.group.rotation.set(0, parked.yaw, 0);
   model.spin(dt, parked.rpm);
   rotor.update(parked.rpm, 0, 0, f.paused, Math.max(0, 1 - ctx.camera.position.distanceTo(model.group.position) / 80));
-  if (ctx.camera.position.distanceTo(model.group.position) > HOME_M) {
+  if (goesHome(parked, f.state.player)) {
     k.parked = null;
     model.group.visible = false;
     k.heliPad.lend(false);
@@ -396,7 +396,7 @@ function debugHandle(k: Fly) {
 }
 
 export default defineFeature("heliFly", {
-  after: ["heli", "net", "ride"],
+  after: ["heli", "net", "ride", "quests"],
   mount(ctx) {
     const heliPad = ctx.get("heli");
     const net = ctx.get("net");
@@ -436,8 +436,15 @@ export default defineFeature("heliFly", {
       held: null,
       pin: { x: 0, y: 0, z: 0 },
     };
+    const prevQuest = net.onQuest;
+    net.onQuest = (id, nick, op, qid, data) => {
+      if (qid === HELI_QID) remote.hear(id, net.selfId, op, data, rest);
+      else prevQuest?.(id, nick, op, qid, data);
+    };
+    const call = new ParkedCall((op, data) => net.sendQuest(op, HELI_QID, data));
     ctx.onDispose(() => {
       net.mountBits = prevBits;
+      net.onQuest = prevQuest;
       if (k.pad) touchPad.release("heliFly");
       remoteMount.pose = prevPose;
       remote.clear();
@@ -459,6 +466,8 @@ export default defineFeature("heliFly", {
 
     // a pilot who came too late to see the parked one starts in its place, so the empty one makes room
     ctx.onFrame("afterRemotes", (f) => {
+      remote.keepReports(net.remotes.map);
+      call.update(k.parked, !!k.flight, performance.now());
       if (!k.parked) return;
       k.crowdT = remote.crowds(k.parked) ? k.crowdT + (f.paused ? 0 : f.dt) : 0;
       if (k.crowdT <= CROWD_S) return;

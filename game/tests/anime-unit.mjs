@@ -66,6 +66,41 @@ const anime = await load("anime");
 ok(!Object.values(today.THREE.ShaderChunk).some((c) => /anime/i.test(c)) && !/anime/i.test(today.person), "today's look carries no anime code");
 ok(new today.EventAurora().mesh.material.visible, "today's look keeps the aurora event's own aurora");
 
+{
+  const out = await build({
+    stdin: {
+      contents: `import "./probe"; import "./src/world/sky.ts"; export { palette } from "./probe"; export { animePalette } from "./src/art/anime/palette.ts";`,
+      resolveDir: new URL("..", import.meta.url).pathname,
+      loader: "ts",
+    },
+    bundle: true,
+    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
+    format: "esm",
+    platform: "neutral",
+    mainFields: ["module", "main"],
+    write: false,
+    logLevel: "silent",
+    plugins: [
+      {
+        name: "probe",
+        setup(b) {
+          b.onResolve({ filter: /^\.\/probe$/ }, () => ({ path: "probe", namespace: "test" }));
+          b.onLoad({ filter: /.*/, namespace: "test" }, () => ({
+            contents: `import { useArtStyle } from "./src/art/hooks.ts"; export let palette; useArtStyle({ paintSky: (p) => { palette = p; } });`,
+            resolveDir: new URL("..", import.meta.url).pathname,
+          }));
+        },
+      },
+    ],
+  });
+  const { palette, animePalette } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+  const before = Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, JSON.stringify(v)]));
+  animePalette(palette);
+  // The glow and dusk tints fit the style as they are; animeCloudTones paints the clouds every frame.
+  const kept = ["MID_TWI", "GLOW_AM", "GLOW_PM", "GLOW_DUSK", "CLOUD_LIT_NIGHT", "CLOUD_LIT_TWI", "CLOUD_LIT_SUN", "CLOUD_LIT_GREY"];
+  const missed = Object.keys(palette).filter((k) => JSON.stringify(palette[k]) === before[k] && !kept.includes(k));
+  ok(missed.length === 0, `every sky colour is repainted or kept on purpose${missed.length ? `: ${missed} is neither` : ""}`);
+}
 const coat = (m) => {
   const { vertexShader, fragmentShader } = m.THREE.ShaderLib.lambert;
   const shader = { uniforms: {}, vertexShader, fragmentShader };
@@ -124,6 +159,7 @@ ok(
 
 const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);
+ok(sky.hemi.intensity <= 1.01, `midwinter noon keeps the style's own dim shade light (${sky.hemi.intensity.toFixed(2)})`);
 ok(sky.domeMat.fragmentShader.includes("vec3 bars(") && sky.domeMat.uniforms.uDay.value > 0.5, "the painted sky is drawn and knows it is day");
 const noonLight = [sky.dir.intensity, sky.dir.color.r - sky.dir.color.b];
 sky.setTimeOfDay(9);

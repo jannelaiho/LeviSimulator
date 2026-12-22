@@ -793,6 +793,22 @@ for (const [where, events] of [
   }
   {
     const r = walkedOff();
+    for (const id of [9, 11]) r.g.others[0].remotes.set(id, { cur: { x: 0, z: 0, interior: "", mode: "ski" } });
+    const { x, z } = r.stray.r.cur;
+    const take = (by, owner, slot, as) =>
+      r.W.share.onWire(["L", by, r.g.clock, [slot, m.NPC_KIND.take, Math.round(x * 100), 20000, Math.round(z * 100), 0, as, owner]]);
+    take(9, 7, r.stray.slot, 4);
+    take(9, 11, 40, 5);
+    r.pose(9, 4, "walker", BEHIND);
+    check(r.one(), "nor when the third player takes something of a fourth right after");
+    take(11, 9, 4, 6);
+    r.pose(11, 6, "walker", BEHIND);
+    check(r.one(), "nor when the fourth takes him from the third");
+    r.pose(11, 6, "person", z + 1);
+    check(r.one() && !r.stray.stray && r.stray.owner === 11, "whose fight with him he then joins");
+  }
+  {
+    const r = walkedOff();
     r.g.T.on = false;
     r.W.gone = [7];
     r.g.run(0.2);

@@ -187,11 +187,36 @@ ok(stop(10, { from: 0, shared: false }).after === 0, "offline the chairs catch u
   mine.update(STEP_S, null);
   mine.stall(chair.id);
   mine.update(STEP_S, null);
+  const before = stoppedChairs(mine);
   mine.update(STEP_S, EPOCH);
+  ok(apart(before, stoppedChairs(mine)) === 0, "stopped chairs stay put when the player goes online");
   mine.stall(null);
-  for (let i = 1; i <= 8; i++) mine.update(STEP_S, EPOCH + i * STEP_S);
-  theirs.update(STEP_S, EPOCH + 8 * STEP_S);
-  ok(apart(chairsOf(theirs), chairsOf(mine)) === 0, "going online during a stop does not count as a long stop");
+  let t = EPOCH;
+  let fastest = 0;
+  const loop = mine.loopLength(mine.byId.get(chair.id));
+  for (const end = t + loop / 2 / 1.1; t < end; ) {
+    const was = stoppedChairs(mine);
+    t += STEP_S;
+    mine.update(STEP_S, t);
+    fastest = Math.max(fastest, ...gaps(was, stoppedChairs(mine)));
+  }
+  theirs.update(STEP_S, t);
+  ok(apart(chairsOf(theirs), chairsOf(mine)) === 0 && fastest <= 6.5 * STEP_S, "and then ease into step with the other players");
+}
+
+{
+  const mine = freshLifts();
+  const theirs = freshLifts();
+  const rt = mine.byId.get(chair.id);
+  const loop = mine.loopLength(rt);
+  mine.update(STEP_S, EPOCH);
+  mine.stall(chair.id);
+  let t = EPOCH + (loop - 20) / rt.spec.speed;
+  mine.update(STEP_S, t);
+  mine.stall(null);
+  for (let i = 0; i < 30 / STEP_S; i++) mine.update(STEP_S, (t += STEP_S));
+  theirs.update(STEP_S, t);
+  ok(apart(chairsOf(theirs), chairsOf(mine)) === 0, "chairs almost a whole lap behind wait for the others instead of chasing the lap");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

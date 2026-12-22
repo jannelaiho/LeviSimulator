@@ -870,7 +870,6 @@ export class Lifts {
   }
 
   private stalled: LiftRuntime | null = null;
-  private shared = false;
 
   stall(id: string | null): void {
     this.stalled = id ? (this.byId.get(id) ?? null) : null;
@@ -878,13 +877,17 @@ export class Lifts {
 
   advance(dt: number, sharedSec: number | null = null): void {
     const next = sharedSec ?? this.time + dt;
-    const shared = sharedSec !== null;
-    const passed = shared === this.shared ? next - this.time : 0;
-    this.shared = shared;
+    const passed = next - this.time;
     this.time = next;
     for (const rt of this.lifts) {
-      if (rt === this.stalled) rt.lag = Math.max(0, rt.lag + passed * rt.spec.speed) % this.loopLength(rt);
-      else if (rt.lag > 0 && passed > 0) rt.lag = Math.max(0, rt.lag - passed * rt.spec.speed * CATCH_UP);
+      const loop = this.loopLength(rt);
+      const moved = passed * rt.spec.speed;
+      if (rt === this.stalled) rt.lag = (((rt.lag + moved) % loop) + loop) % loop;
+      else if (rt.lag > 0 && moved > 0) {
+        const step = moved * CATCH_UP;
+        const left = Math.min(rt.lag, loop - rt.lag);
+        rt.lag = left <= step ? 0 : rt.lag * 2 > loop ? rt.lag + step : rt.lag - step;
+      }
     }
   }
 
@@ -897,7 +900,7 @@ export class Lifts {
       const tTop = rt.topTurn?.length ?? 0;
       const loop = this.loopLength(rt);
       const surface = rt.spec.surface;
-      const start = rt.offset + this.time * rt.spec.speed - rt.lag;
+      const start = rt.offset + this.time * rt.spec.speed + loop - rt.lag;
       for (let k = 0; k < rt.carrierCount; k++) {
         const g = rt.groups;
         let s = (start + (g ? Math.floor(k / g[1]) * (loop / g[0]) + (k % g[1]) * 3.5 : k * rt.spec.spacing)) % loop;

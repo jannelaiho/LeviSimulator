@@ -243,7 +243,7 @@ ok(painted(M.drawBubble, new M.MeshLambertMaterial(), "lambert").includes("disca
 for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M.PointsMaterial, sprite: M.SpriteMaterial }))
   ok(painted(M.drawSpark, new Type(), lib).includes("discard"), `the manga look reaches ${lib} sparks`);
 for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M.PointsMaterial }))
-  ok(painted(M.drawLampPool, new Type(), lib).includes("gl_FragColor.a = 0.26"), `the manga look reaches ${lib} lamp pools`);
+  ok(painted(M.drawLampPool, new Type(), lib).includes("gl_FragColor.a = 0.05"), `the manga look reaches ${lib} lamp pools`);
 {
   const m = new M.MeshLambertMaterial();
   m.onBeforeCompile = (sh) => (sh.fragmentShader += "// dirt");

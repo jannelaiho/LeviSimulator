@@ -7,7 +7,8 @@ import { INK_PASS } from "./page";
 export const INK_NIGHT = { value: 0 };
 
 // The ground inks itself: every mark is fixed to the snow in metres, so it stays put when the camera moves.
-// It hands the ink pass finished ink: alpha 0.35 means "already inked", green is bare paper.
+// It hands the ink pass finished ink: alpha 0.35 means "already inked", green is bare paper. Blue is the mark alone, which is
+// what is left of the ink where a pool of light lowers the alpha.
 const LIB = `
 uniform float uInkNight;
 vec2 mgX, mgY;
@@ -45,7 +46,7 @@ float mgComb(float a, float l, float s0, float px, float on) {
   float gate = smoothstep(-0.02, 0.02, 0.5 + 0.44 * (on * keep - 0.5) - mgN(vec2(l / 60.0, id * s * 0.377)));
   return mgLine(a - id * s, 0.02, px) * gate;
 }
-float mgSolid, mgCov;
+float mgSolid, mgCov, mgPlain = 0.0;
 // light level: x is shade to sun, y is lamplight
 vec2 mgLight(float a) { return a < 0.35 ? vec2(1.0, 1.0 - a / 0.3) : vec2((a - 0.4) / 0.6, 0.0); }
 void mgShade(vec2 light, float day, float night) {
@@ -57,10 +58,10 @@ void mgShade(vec2 light, float day, float night) {
 float mgMix(float shade, float mark) {
   float dark = uInkNight > 0.5 ? smoothstep(0.35, 0.5, mgCov) : mgSolid;
   shade = max(shade, mgSolid);
-  mark = smoothstep(0.3, 0.7, mark);
+  mark = mgPlain = smoothstep(0.3, 0.7, mark);
   return mix(max(shade, mark), shade * (1.0 - mark), dark);
 }
-vec4 mgOut(float ink) { return vec4(1.0, 1.0 - ink, 0.0, 0.35); }
+vec4 mgOut(float ink) { return vec4(1.0, 1.0 - ink, mgPlain, 0.35); }
 `;
 
 const DETAIL_NOISE = "float mgN(vec2 p) { return textureLod(uDetail, p, 1.0).r; }\nfloat mgS(vec2 p) { return textureLod(uDetail, p, 4.0).r; }\n";
@@ -354,7 +355,7 @@ void main() {
   // an old track wears away in gaps
   m *= step(0.12 + 0.3 * fract(sin(floor(y * 2.3) * 12.9898 + vI.x) * 43758.5453) * step(vF.z, 0.4), vF.z);
   if (m < 0.02) discard;
-  gl_FragColor = vec4(0.0, m, 0.0, 1.0);
+  gl_FragColor = vec4(0.0, m, m, 1.0);
 }
 `;
 

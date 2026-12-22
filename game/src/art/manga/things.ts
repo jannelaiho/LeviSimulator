@@ -57,7 +57,7 @@ gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );`,
   );
 }
 
-/** A pool of light colours nothing: it only marks what it falls on as lamplit, never as shade on the way there. */
+/** A pool of light colours nothing: it only marks what it falls on as lamplit, never as shade on the way there. It stops short of 0, the mark of a lamp itself. */
 export function drawLampPool(m: THREE.Material): void {
   Object.assign(m, {
     blending: THREE.CustomBlending,
@@ -69,7 +69,7 @@ export function drawLampPool(m: THREE.Material): void {
     m,
     "manga-lamp-pool",
     "#include <opaque_fragment>",
-    (chunk) => `${chunk}\nif ( gl_FragColor.a < 0.015 ) discard;\ngl_FragColor.a = 0.26 * smoothstep( 0.12, 0.015, gl_FragColor.a );`,
+    (chunk) => `${chunk}\nif ( gl_FragColor.a < 0.015 ) discard;\ngl_FragColor.a = 0.05 + 0.21 * smoothstep( 0.12, 0.015, gl_FragColor.a );`,
   );
 }
 

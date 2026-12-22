@@ -49,14 +49,6 @@ export default {
     },
     people: (m) => repaint(m, "manga-people", inkCrowd),
     body: (m) => repaint(m, "manga-body", inkBody),
-    body(m) {
-      const today = m.onBeforeCompile;
-      m.onBeforeCompile = (sh, renderer) => {
-        today.call(m, sh, renderer);
-        sh.fragmentShader = sh.fragmentShader.replace("shadeCharacter(diffuseColor.rgb, bodyRoughness);", (line) => line + BODY_TONE);
-      };
-      m.customProgramCacheKey = () => "manga-body";
-    },
     animals: drawAnimal,
     things: drawThing,
     glass: drawThing,

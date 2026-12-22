@@ -2,6 +2,8 @@ import type * as THREE from "three";
 import type { BodyData } from "../npc/body/mesh";
 import type { SlimBloomPass } from "../render/bloom";
 import type { SkyPalette } from "../world/sky";
+import type { MatClass } from "../interiors/geo";
+import type { InteriorLayout } from "../interiors/layoutTypes";
 
 export interface ArtMaterials {
   sky: THREE.ShaderMaterial;
@@ -30,6 +32,8 @@ export interface ArtMaterials {
   beaconIcons: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
+  /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
+  room: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>;
   animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
@@ -54,6 +58,10 @@ export interface ArtValues {
   squareTree: { lean(height: number): number; starY: number };
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
   outline: { line: number; lineFar: number; ao: number; allowed: boolean };
+  /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
+  roomPlan: InteriorLayout;
+  /** How far each layer of contact shade reaches out from a wall or a piece of furniture, in metres. */
+  roomShade: number[];
   /** The new people's meshes, once, as they load. */
   body: BodyData;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */

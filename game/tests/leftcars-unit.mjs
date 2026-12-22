@@ -262,6 +262,224 @@ const drive = (p, v) => {
   run();
   ok(each(1) && room.every((p) => p.d.vehicles[0].x === 30), "an owner who has lost the car does not refuse it to the next one");
 
+  const one = (x) => each(1) && room.every((p) => p.d.vehicles[0].x === x);
+  const hold = (fn) => {
+    const forget = room.map((p) => p.cars.forget);
+    for (const p of room) p.cars.forget = () => {};
+    fn();
+    room.forEach((p, i) => (p.cars.forget = forget[i]));
+  };
+  const act = (p) => {
+    g.standLeftCars(p.s, p.cars, flat, now);
+    p.cars.tick(p.d.vehicles, p.d.current, p.id, now);
+  };
+
+  fresh(A, 20);
+  drive(B, B.d.vehicles[0]);
+  online.delete(1);
+  act(B);
+  online.add(1);
+  A.d.vehicles[0].damage = 9;
+  act(A);
+  run();
+  out(B, 40);
+  run();
+  ok(one(40), "a report of the owner's that crosses the claim leaves one car");
+
+  fresh(A, 20);
+  A.cars.welcome(true);
+  A.cars.tick(A.d.vehicles, -1, 1, now);
+  ok(!B.cars.others.size, "somebody back in the room has not told of their car yet");
+  drive(B, B.d.vehicles[0]);
+  act(B);
+  run();
+  out(B, 40);
+  run();
+  ok(one(40), "a car taken in that moment is claimed all the same");
+
+  fresh(A, 20);
+  drive(A, A.d.vehicles[0]);
+  A.cars.receive(2, 1, "leave", [A.d.current, 1], now, A.d.current);
+  run(3);
+  out(A, 45);
+  act(A);
+  A.cars.receive(2, 1, "leave", [A.d.vehicles[0].id, 1], now, -1);
+  run();
+  ok(one(45), "a second claim sent before the owner's refusal was heard does not take the car");
+
+  hold(() => {
+    fresh(A, 20);
+    drive(B, B.d.vehicles[0]);
+    online.delete(1);
+    run(4);
+    drive(A, A.d.vehicles[0]);
+    online.add(1);
+    A.cars.welcome(true);
+    online.delete(2);
+    run(4);
+    online.add(2);
+    B.cars.welcome(true);
+    run();
+    out(B, 40);
+    run();
+    out(A, 30);
+    run();
+    ok(one(30), "a refusal that got lost with the connection is heard after it comes back");
+
+    fresh(A, 20);
+    drive(B, B.d.vehicles[0]);
+    online.delete(1);
+    run(4);
+    drive(A, A.d.vehicles[0]);
+    out(A, 50);
+    online.add(1);
+    A.cars.welcome(true);
+    run();
+    out(B, 40);
+    run();
+    ok(one(40), "an owner who moved the car while cut off leaves it to the friend who took it meanwhile");
+
+    fresh(A, 20);
+    online.delete(3);
+    drive(C, C.d.vehicles[0]);
+    g.standLeftCars(C.s, C.cars, flat, now);
+    drive(B, B.d.vehicles[0]);
+    run();
+    online.add(3);
+    C.cars.welcome(true);
+    run();
+    out(C, 60);
+    out(B, 40);
+    run();
+    ok(one(40), "one who took it out of touch hears that somebody else has it");
+  });
+
+  fresh(A, 20);
+  online.delete(1);
+  drive(B, B.d.vehicles[0]);
+  hold(() => run(4));
+  run();
+  A.id = 7;
+  online.add(7);
+  A.cars.welcome(false);
+  run();
+  out(B, 40);
+  run();
+  ok(one(40), "an owner who comes back as another player hears that the car was taken");
+  online.delete(7);
+  A.id = 1;
+  online.add(1);
+  A.cars.welcome(false);
+  run();
+
+  const reload = (p) => {
+    Object.assign(p, player(p.id));
+    connect(p);
+  };
+  const spots = (p) =>
+    p.d.vehicles
+      .map((o) => o.x)
+      .sort((a, b) => a - b)
+      .join();
+
+  reload(A);
+  fresh(A, 20);
+  drive(B, B.d.vehicles[0]);
+  run();
+  online.delete(1);
+  hold(() => run(3));
+  online.add(1);
+  reload(A);
+  drive(A, g.makeVehicle(A.s, "car", 20, 5, 0, "#334455", flat));
+  out(A, 20);
+  run();
+  out(B, 40);
+  run();
+  for (const p of room) p.s.player.x = 0;
+  run();
+  ok(
+    room.every((p) => spots(p) === "20,40"),
+    `an owner who reloads the page keeps the next car with the same number and look ${room.map(spots).join(" | ")}`,
+  );
+
+  reload(A);
+  fresh(A, 20);
+  drive(B, B.d.vehicles[0]);
+  run();
+  online.delete(1);
+  run();
+  out(B, 40);
+  reload(C);
+  drive(C, g.makeVehicle(C.s, "car", 20, 5, 0, "#334455", flat));
+  out(C, 20);
+  run();
+  for (const p of room) p.s.player.x = 0;
+  run();
+  ok(
+    spots(B) === "20,40" && spots(C) === "20,40",
+    `another player's car of the same number and look is not taken for the one whose owner left ${spots(B)} | ${spots(C)}`,
+  );
+
+  const [first, , last] = room;
+  first.id = 3;
+  last.id = 1;
+  online.add(1).add(3);
+  reload(A);
+  reload(C);
+  fresh(A, 20);
+  drive(C, C.d.vehicles[0]);
+  run();
+  online.delete(1);
+  hold(() => run(2));
+  hold(() => {
+    online.delete(3);
+    run(2);
+    online.add(3);
+    reload(A);
+    drive(A, g.makeVehicle(A.s, "car", 50, 5, 0, "#0000ff", flat));
+    out(A, 50);
+    run();
+    drive(
+      B,
+      B.d.vehicles.find((o) => o.x === 50),
+    );
+    run();
+    online.add(1);
+    C.cars.welcome(true);
+    run();
+    out(B, 60);
+    run();
+  });
+  ok(
+    room.filter((p) => p.d.vehicles.some((o) => o.color === "#0000ff")).length === 3,
+    `a late claim to a car from before the reload does not take the next one of that number ${room.map(spots).join(" | ")}`,
+  );
+  first.id = 1;
+  last.id = 3;
+  reload(C);
+
+  online.add(1);
+  reload(A);
+  fresh(A, 20);
+  online.delete(1);
+  drive(B, B.d.vehicles[0]);
+  hold(() => run(4));
+  run();
+  drive(A, A.d.vehicles[0]);
+  out(A, 25);
+  A.id = 7;
+  online.add(7);
+  A.cars.welcome(false);
+  run();
+  out(B, 40);
+  run();
+  ok(one(40), "an owner who moved the car while away and comes back as another player gives it up too");
+  online.delete(7);
+  A.id = 1;
+  online.add(1);
+  A.cars.welcome(false);
+  run();
+
   for (const p of room) p.d.vehicles = [];
   run();
   for (let i = 0; i < 6; i++) {
@@ -426,7 +644,8 @@ const drive = (p, v) => {
     hear(4, "join", [], 100_000 + i * 400);
     tick(100_000 + i * 400);
   }
-  ok(sent.filter((q) => q[0] === "mark").length <= 6, "somebody who keeps asking does not keep me answering");
+  const heard = sent.map((q) => q[0]);
+  ok(heard.includes("mark") && heard.length <= 10, `somebody who keeps asking does not keep me answering (${heard.length} messages)`);
 }
 
 {

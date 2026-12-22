@@ -1,5 +1,6 @@
 /** The worst words only: slurs, sexual violence and Nazi names. Ordinary swearing passes. */
 const ANYWHERE = [
+  "hitler",
   "nigger",
   "nigga",
   "neekeri",
@@ -25,7 +26,7 @@ const LOOKS_LIKE: Readonly<Record<string, string>> = { "0": "o", "1": "i", "3": 
 
 const plain = (s: string): string => s.replace(/[013457]/g, (c) => LOOKS_LIKE[c]);
 
-const HARMLESS = /rapeseed/gi;
+const HARMLESS = /[Rr]ape[Ss]eed|(?<![a-z])[Ww]hitler|(?<=[a-z])Whitler/g;
 
 export function badName(name: string): boolean {
   const nick = name.replace(HARMLESS, "");
@@ -40,5 +41,5 @@ export function badName(name: string): boolean {
   const run = plain(low.normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, ""));
   const pairs = run.replace(/(.)\1{2,}/gu, "$1$1");
   const singles = run.replace(/(.)\1{2,}/gu, "$1");
-  return (singles.includes("hitler") && !/^whitler[a-z]?$/.test(singles)) || ANYWHERE.some((w) => pairs.includes(w) || singles.includes(w));
+  return ANYWHERE.some((w) => pairs.includes(w) || singles.includes(w));
 }

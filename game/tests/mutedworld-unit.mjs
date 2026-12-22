@@ -56,13 +56,14 @@ const ski = (muted) => {
 };
 ok(ski(false) === 1 && ski(true) === 0, "you ski through a muted player, and into any other");
 
-const snowball = (muted, match, mine = null) => {
+const fightWith = (joined) => ({ matchOfFighter: () => null, teamOf: () => (joined ? 0 : -1) });
+const snowball = (muted, mine = null, joined = false) => {
   let flying = 0;
   const glue = as(M.SnowballGlue, {
     o: { net: netWith(remote(muted)), getState: () => ({ interior: "", player: { x: 0, z: 0 } }) },
     now: () => 1000,
     balls: { list: [], launch: () => flying++ },
-    fight: { matchOfFighter: () => match },
+    fight: fightWith(joined),
     myMatch: () => mine,
     wind: () => [0, 0],
     anim: () => ({}),
@@ -71,15 +72,16 @@ const snowball = (muted, match, mine = null) => {
   glue.recvSnow(2, "prog", [1, 0, 100, 0, 0, 0, 100, 1000]);
   return flying;
 };
-ok(snowball(false, null) === 1 && snowball(true, null) === 0, "a muted player's snowball never flies at you");
 const match = { key: 5 };
-ok(snowball(true, match, match) === 1, "but in a snow fight you are both in they play on, so a mute is no shield there");
-ok(snowball(true, match) === 0, "a fight you are not in gives them no way to pelt you");
+ok(snowball(false) === 1 && snowball(true) === 0, "a muted player's snowball never flies at you");
+ok(snowball(true, match, true) === 1, "but in a snow fight you are both in they play on, so a mute is no shield there");
+ok(snowball(true, match) === 0 && snowball(true, null, true) === 0, "a fight that one of you is not in gives them no way to pelt you");
 
-const throwAt = (muted, match, cur = { z: 15 }) => {
+const throwAt = (muted, { match = null, joined = false, vx = 0, ...cur } = {}) => {
   const sent = [];
   const glue = as(M.SnowballGlue, {
-    o: { net: netWith(remote(muted, cur)) },
+    o: { net: netWith(Object.assign(remote(muted, { z: 15, ...cur }), { velocityX: vx })) },
+    fight: fightWith(joined),
     now: () => 1000,
     wind: () => [0, 0],
     myMatch: () => match,
@@ -88,15 +90,13 @@ const throwAt = (muted, match, cur = { z: 15 }) => {
     stats: { thrown: 0, sent: 0 },
     send: (op) => (sent.push(op), true),
   });
-  glue.fire({ interior: "", stats: { intox: 0 } }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1, length: () => 1 });
+  glue.fire({ interior: "", stats: { intox: 0 } }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 14, length: () => 14 });
   return sent.length;
 };
-ok(throwAt(false, null) === 1 && throwAt(true, null) === 0, "nor does yours reach a muted player nearby");
-ok(throwAt(true, match) === 1, "except in a snow fight");
-ok(
-  throwAt(true, null, { x: 15, z: 0 }) === 1 && throwAt(true, null, { z: 15, interior: "v12" }) === 1,
-  "a muted player off to the side or indoors does not stop your snowballs",
-);
+ok(throwAt(false) === 1 && throwAt(true) === 0, "nor does yours reach a muted player in its way");
+ok(throwAt(true, { match, joined: true }) === 1 && throwAt(true, { match }) === 0, "except one who is in the same snow fight");
+ok(throwAt(true, { x: 15, z: 0 }) === 1 && throwAt(true, { interior: "v12" }) === 1, "a muted player off to the side or indoors does not stop your snowballs");
+ok(throwAt(true, { x: -9, vx: 8 }) === 0, "a throw ahead of a muted skier does not reach them either");
 
 const sled = (muted) => {
   const r = remote(muted, { mode: "ski", flags: M.F.seated, vcol: M.sledToWire({ kind: 0 }), x: -1, z: 0 });

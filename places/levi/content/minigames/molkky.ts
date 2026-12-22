@@ -918,39 +918,37 @@ export class Molkky implements Minigame {
       Hh = 96;
     g.clearRect(0, 0, W, Hh);
     const st = this.site!;
-    const cx = st.x + st.dx * (LINE_DIST + 0.15),
-      cz = st.z + st.dz * (LINE_DIST + 0.15);
     const rx = -st.dz,
       rz = st.dx;
-    let ml = 0.3,
-      ma = 0.15;
+    let l0 = Infinity,
+      l1 = -Infinity,
+      a0 = Infinity,
+      a1 = -Infinity;
     for (const p of this.pins) {
-      ml = Math.max(ml, Math.abs((p.x - cx) * rx + (p.z - cz) * rz));
-      ma = Math.max(ma, Math.abs((p.x - cx) * st.dx + (p.z - cz) * st.dz));
+      const across = p.x * rx + p.z * rz,
+        along = p.x * st.dx + p.z * st.dz;
+      l0 = Math.min(l0, across);
+      l1 = Math.max(l1, across);
+      a0 = Math.min(a0, along);
+      a1 = Math.max(a1, along);
     }
     const zoom = CANVAS_TEXT_PX / 11;
-    const sc = Math.min(110 * zoom * zoom, 88 / ml, 38 / ma);
+    const r = 7 * zoom;
+    const sc = Math.min(110 * zoom * zoom, (200 - 2 * r) / Math.max(0.1, l1 - l0), (Hh - 2 * r) / Math.max(0.1, a1 - a0));
     g.fillStyle = "rgba(230,240,250,0.12)";
     g.fillRect(0, 0, 200, Hh);
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.font = `bold ${zoom > 1 ? CANVAS_TEXT_PX : 10}px sans-serif`;
-    for (let i = 0; i < this.pins.length * 2; i++) {
-      const p = this.pins[i % this.pins.length];
-      const lx = (p.x - cx) * rx + (p.z - cz) * rz;
-      const ly = (p.x - cx) * st.dx + (p.z - cz) * st.dz;
-      const X = 100 + lx * sc,
-        Y = Hh / 2 - ly * sc;
-      if (X < 0 || X > 200 || Y < 0 || Y > Hh) continue;
-      if (i < this.pins.length) {
-        g.fillStyle = p.up ? "#e9dcb6" : "#8a7e66";
-        g.beginPath();
-        g.arc(X, Y, 7 * zoom, 0, TAU);
-        g.fill();
-      } else {
-        g.fillStyle = "#2a1408";
-        g.fillText(String(p.n), X, Y + 0.5);
-      }
+    for (const p of this.pins) {
+      const X = 100 + (p.x * rx + p.z * rz - (l0 + l1) / 2) * sc,
+        Y = Hh / 2 - (p.x * st.dx + p.z * st.dz - (a0 + a1) / 2) * sc;
+      g.fillStyle = p.up ? "#e9dcb6" : "#8a7e66";
+      g.beginPath();
+      g.arc(X, Y, r, 0, TAU);
+      g.fill();
+      g.fillStyle = "#2a1408";
+      g.fillText(String(p.n), X, Y + 0.5);
     }
     g.textAlign = "left";
     g.fillStyle = "#cfe0f0";

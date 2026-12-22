@@ -718,7 +718,21 @@ export class Vehicles {
     return pushed;
   }
 
+  private herdWithin(x: number, z: number, r: number): boolean {
+    for (let i = 0; i < this.herd.length; i += 2) if (dist2(this.herd[i] - x, this.herd[i + 1] - z) < r) return true;
+    return false;
+  }
+
+  private turningAtHerd(fx: number, fz: number): boolean {
+    const p = this.herd;
+    if (p.length < 4) return false;
+    const dx = p[0] - p[2],
+      dz = p[1] - p[3];
+    return Math.abs(dx * fx + dz * fz) < 0.9 * dist2(dx, dz);
+  }
+
   private clearAt(x: number, z: number, r: number): boolean {
+    if (this.herdWithin(x, z, r + 6)) return false;
     for (const o of this.list) if (o.active && dist2(o.x - x, o.z - z) < r + footOf(o)[1] + 3) return false;
     if (this.police && dist2(this.police.x - x, this.police.z - z) < r + 6) return false;
     for (const o of this.solids) if (dist2(o.x - x, o.z - z) < r + 6) return false;
@@ -882,7 +896,7 @@ export class Vehicles {
     free = freeOnLine(obs, obs.length, v.x, v.z, fx, fz, half, 1.5, free);
     free = freeOnLine(this.others, this.others.length, v.x, v.z, fx, fz, half, 1.8, free);
     free = freeOnLine(this.fixed, this.fixed.length, v.x, v.z, fx, fz, half, 1.8, free);
-    free = freeOnLine(this.herd, this.herd.length, v.x, v.z, fx, fz, half, 1.8, free);
+    free = freeOnLine(this.herd, this.herd.length, v.x, v.z, fx, fz, half, this.turningAtHerd(fx, fz) ? 10 : 1.8, free);
     free = freeAt(c.px, c.pz, v.x, v.z, fx, fz, half, 1.8, free);
     free = Math.min(free, this.gapAhead(v));
     if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && dist2(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
@@ -969,7 +983,7 @@ export class Vehicles {
       let cap = v.vmax * wx.traffic;
       if (v.slot! >= 0) {
         const sl = f.slots[v.slot!];
-        if (f.due(sl, t) - sl.s > 12 && unseen(c, v.x, v.y, v.z, 600)) {
+        if (f.due(sl, t) - sl.s > 12 && !this.herdWithin(v.x, v.z, 300) && unseen(c, v.x, v.y, v.z, 600)) {
           f.move(sl, f.due(sl, t) - sl.s);
           this.putOn(v, sl);
         }

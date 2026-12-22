@@ -1,5 +1,6 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { build } from "esbuild";
+import { readFileSync } from "node:fs";
 
 installBrowserStubs();
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -10,6 +11,7 @@ export { Vehicles } from "./src/npc/vehicles.ts";
 export { HerdWalk, herdAt } from "./src/events/herd.ts";
 export { HERD_SIZE } from "./src/events/schedule.ts";
 export { Path } from "./src/events/path.ts";
+export { TourBus } from "./src/events/bus.ts";
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -147,6 +149,83 @@ const scene = () => {
   const v = S.car(-200, 1);
   for (let t = 0; t < 20; t += DT) S.step(false);
   ok(v.v < 0.1 && v.z > -260, "a fallen tree still stops the car");
+}
+
+{
+  const traffic = { solids: [], fixed: [], herd: [1.25, -30, 1.25, -33.5] };
+  const bus = Object.assign(Object.create(M.TourBus.prototype), { o: { npcs: { bodies: [], traffic } }, box: [1.28, 6.5, 6.1] });
+  const coach = { x: 1.475, z: 0, yaw: 0 };
+  const s = { interior: { id: "v1" }, player: {} };
+  const free = bus.freeAhead(coach, s);
+  ok(free > 20 && free < 24, `the tour coach sees the herd in its lane (${free.toFixed(1)} m free)`);
+  ok(bus.freeAhead({ x: -1.475, z: -60, yaw: Math.PI }, s) === 60, "and not from the oncoming lane");
+  traffic.herd.length = 0;
+  ok(bus.freeAhead(coach, s) === 60, "and drives on without one");
+}
+
+{
+  const roads = JSON.parse(readFileSync(`${ROOT}public/world/features.json`, "utf8")).roads;
+  const main = roads.find((r) => r.id === "r50918622").points;
+  const clipped = new Set();
+  let jumps = 0,
+    queued = 0;
+  for (let walkNo = 0; walkNo < 12; walkNo++) {
+    const path = new M.Path(walkNo % 2 ? main : main.slice().reverse());
+    const P = { bus: { path, stop: path.total / 2, wid: [] } };
+    const mid = path.at(P.bus.stop);
+    const traffic = new M.Vehicles({ ...world, features: { ...world.features, roads } }, 1);
+    let t = 1_765_000_000 + walkNo * 77;
+    traffic.clock = () => t;
+    traffic.gameAt = () => 720;
+    const walk = new M.HerdWalk();
+    const c = {
+      dt: DT,
+      hour: 12,
+      budget: 1,
+      fill: true,
+      px: mid[0] + 25,
+      pz: mid[1],
+      pmode: "walk",
+      cam: { x: mid[0] + 25, y: 2, z: mid[1] },
+      frustum: { intersectsSphere: () => false },
+      obstacles: [],
+      bodies: [],
+    };
+    const m = [0, 0, 0, 0];
+    const was = new Map();
+    for (let now = h.start - 5; now < h.end; now += DT * TIME_SCALE, t += DT) {
+      traffic.herd.length = 0;
+      const deer = [];
+      if (now >= h.start)
+        for (let i = 0; i < M.HERD_SIZE; i++) {
+          walk.place(P, h, now, i, m, DT, now < h.start + DT, traffic);
+          walk.block(i, traffic.herd);
+          deer.push([m[0], m[1]]);
+        }
+      c.bodies.length = 0;
+      traffic.update(c);
+      c.fill = false;
+      for (const v of traffic.list) {
+        const old = was.get(v);
+        if (v.active && old?.slot === v.slot && Math.hypot(v.x - old.x, v.z - old.z) > 5 && deer.some((d) => Math.hypot(d[0] - v.x, d[1] - v.z) < 20)) jumps++;
+        was.set(v, { x: v.x, z: v.z, slot: v.active ? v.slot : -2 });
+        if (!v.active || now < h.start + 2) continue;
+        const [hw, nose, tail] = traffic.footprint(v);
+        const fx = -Math.sin(v.yaw),
+          fz = -Math.cos(v.yaw);
+        for (const d of deer) {
+          const along = (d[0] - v.x) * fx + (d[1] - v.z) * fz,
+            side = Math.abs((d[1] - v.z) * fx - (d[0] - v.x) * fz);
+          if (along < nose && along > -tail && side < hw) clipped.add(`${walkNo}:${v.slot}`);
+          if (along > 0 && along < nose + 6 && side < 2.5 && v.v < 1.5) queued++;
+        }
+      }
+    }
+  }
+  ok(queued > 0, "shared traffic queues behind the herd on the real road");
+  ok(jumps === 0, `no car out of sight jumps to its timetable next to the herd (${jumps})`);
+  // a car turning at a junction beside the herd sees it only after the turn
+  ok(clipped.size <= 2, `and hardly any touches a reindeer in twelve walks (${clipped.size} cars)`);
 }
 
 process.exit(bad ? 1 : 0);

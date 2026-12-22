@@ -173,6 +173,7 @@ try {
   check(await until(page, () => window.__levi.state.player.mode === "drive", null, 8000), "in the car");
   await sleep(500);
   check((await layoutOk("driving")) === "drive", "driving layout (pedals)");
+  check(await until(page, () => document.querySelector(".tc").dataset.driveAction === "exit", null, 3000), "Get out is the quiet button");
   check(
     await page.evaluate(() => {
       const el = document.querySelector(".drv-controls");

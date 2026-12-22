@@ -1,0 +1,33 @@
+name: Go back a version
+
+# Puts an earlier release live again and pauses automatic releases, so that the fault does not come straight back.
+# Turn them on again with "Enable workflow" on the Release workflow once the fix has passed Check main.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to go back to, such as v1.0.49 (empty for the one before the live one)
+        default: ""
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: rollback
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+          persist-credentials: false
+      - run: sh tools/auto-release.sh rollback "$VERSION" --confirm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}

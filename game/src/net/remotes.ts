@@ -142,7 +142,10 @@ export const INTERP_MS = 120;
 const MAX_EXTRAP_MS = 250;
 const DELAY_MIN = 110;
 const DELAY_MAX = 700;
-const IDLE_GAP_MS = 260;
+/** milliseconds between a player's poses at the slowest, and how much later one may be before it counts as a start after standing still */
+const POSE_GAP_MS = 220;
+const MEAN_GAP_MS = 100;
+const IDLE_SLACK_MS = 40;
 
 interface Sample {
   t: number;
@@ -512,25 +515,40 @@ export class RemotePlayer {
   }
 
   delay = INTERP_MS;
+  private poseGapMs = POSE_GAP_MS;
   private needM = -1;
   private needD = 25; // prior: a little slack until real samples say otherwise
   private lastRaw = -Infinity;
-  private gapM = 100;
+  private gapM = MEAN_GAP_MS;
 
-  push(s: Sample, now?: number): void {
+  /** poses come every `meanMs`, at the slowest every `slowestMs` */
+  setPace(meanMs = MEAN_GAP_MS, slowestMs = POSE_GAP_MS): void {
+    if (this.poseGapMs === slowestMs) return;
+    this.poseGapMs = slowestMs;
+    this.gapM = meanMs;
+  }
+
+  /** the next pose starts from where it is shown now, not from the last pose (a skier is shown a little past it) */
+  settle(): void {
+    const last = this.samples[this.samples.length - 1];
+    if (last && this.cur) this.samples = [{ ...this.cur, t: last.t }];
+  }
+
+  /** `guessed`: a sample made up here while poses are missing, which says nothing about how often they come */
+  push(s: Sample, now?: number, guessed = false): void {
     const last = this.samples[this.samples.length - 1];
     if (last && s.t <= last.t) s.t = last.t + 1;
     const raw = s.t;
-    const idle = !!last && raw - this.lastRaw > IDLE_GAP_MS;
+    const idle = !!last && raw - this.lastRaw > this.poseGapMs + IDLE_SLACK_MS;
     if (idle) {
       this.samples.push({ ...last, t: s.t - 100 });
-    } else if (last) {
+    } else if (last && !guessed) {
       // next time from the mean interval and only follow the measured time loosely (never later than it arrived).
-      this.gapM += (Math.max(40, Math.min(220, raw - this.lastRaw)) - this.gapM) * 0.05;
+      this.gapM += (Math.max(40, Math.min(this.poseGapMs, raw - this.lastRaw)) - this.gapM) * 0.05;
       const pred = last.t + this.gapM;
       s.t = Math.max(last.t + 20, Math.min(raw, pred + (raw - pred) * 0.15));
     }
-    if (last && now !== undefined) {
+    if (last && now !== undefined && !guessed) {
       const need = Math.min(DELAY_MAX, Math.max(0, now - s.t) + (idle ? this.gapM : s.t - last.t));
       if (this.needM < 0) this.needM = need;
       this.needD += (Math.abs(need - this.needM) - this.needD) * 0.06;
@@ -623,10 +641,9 @@ export class RemotePlayer {
       if (s.mode === "walk" && !grounded && s.y > gb) y = s.y;
       if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y;
       if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol)) y = s.y;
-      if (y !== s.y) {
-        this.aloft = s.y > gb + 0.3 && (this.aloft || onTopOfSomething(world, s.x, s.y, s.z));
-        if (this.aloft) y = s.y;
-      }
+      if (s.y <= gb + 0.3) this.aloft = false;
+      else if (y !== s.y) this.aloft ||= onTopOfSomething(world, s.x, s.y, s.z);
+      if (this.aloft) y = s.y;
     } else if (s.mode !== "ski") this.aloft = false;
     return s.veh === 0 ? y - feetDrop(s.mode, s.x, y, s.z) : y;
   }

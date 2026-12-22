@@ -1,5 +1,6 @@
-export type Moment = "aurora" | "storm" | "bluebird" | "mate" | "bear" | "steam";
+export type Moment = "aurora" | "storm" | "bluebird" | "mate" | "bear" | "steam" | "sunrise";
 // "steam" (a snap just after climbing out of the avanto) is added by src/avanto, which knows when that was
+// "sunrise" is added by src/firstSunrise
 
 export const MATE_RANGE = 14;
 export const BEAR_RANGE = 55;

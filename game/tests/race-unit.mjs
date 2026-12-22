@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/race/model.ts"; export * from "./src/race/routes.ts"; export * from "./src/race/results.ts"; export { validRace, RACE_MAX } from "./src/net/protocol.ts";`,
+    contents: `export * from "./src/race/model.ts"; export * from "./src/race/routes.ts"; export * from "./src/race/results.ts"; export { validRace, RACE_MAX } from "./src/net/protocol.ts"; export { StartHold } from "./src/race/standStill.ts"; export { stepSki } from "./src/sim/physics.ts"; export { newState, TICK } from "./src/sim/state.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -473,6 +473,51 @@ const advance = (s, ...ps) => {
   book.leave(t);
   book.leave(t);
   check(book.host("piste1", 0, 0, 5, t) === null, "a player race still needs a connection");
+}
+
+{
+  const wait = (deg, { v = 0, input: keys = () => ({}), held = true, xc = false, s = 20 } = {}) => {
+    const t = Math.tan((deg * Math.PI) / 180);
+    const l = Math.hypot(t, 1);
+    const slope = {
+      features: { venues: [], lifts: [], pistes: [], roads: [], spawns: [], buildings: [], water: [], trails: [] },
+      heightAt: (_x, z) => z * t,
+      normalAt: (_x, _z, o) => Object.assign(o, { x: 0, y: 1 / l, z: -t / l }),
+      pisteAt: () => ({ id: "p1" }),
+      isOnRoad: () => false,
+      collide: () => false,
+      liftPath: () => null,
+    };
+    const st = m.newState();
+    st.stats.hasSkis = true;
+    st.stats.xcSkis = xc ? "classic" : undefined;
+    const hold = new m.StartHold();
+    const p = Object.assign(st.player, { mode: "ski", x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: -v, yaw: 0, grounded: true, speed: v });
+    for (let i = 0; i < s / m.TICK; i++) {
+      const input = { forward: 0, right: 0, run: false, jump: false, camYaw: 0, ...keys(i * m.TICK) };
+      if (held) hold.step(st, input, m.TICK);
+      m.stepSki(st, input, slope, m.TICK);
+    }
+    return { m: Math.hypot(p.x, p.z), yaw: p.yaw };
+  };
+  check(
+    wait(25, { held: false }).m > 60 && wait(12, { v: 1, held: false }).m > 60,
+    "a skier left alone on a steep piste, or gliding on an easy one, slides away",
+  );
+  check(
+    [5, 12, 25, 35].every((deg) => wait(deg).m < 0.5),
+    "at a race start the same skier stands, however steep it is",
+  );
+  check(wait(25, { v: 0.5 }).m < 0.5, "and one who drifts a little stops at once");
+  check(wait(12, { v: 4 }).m < 8 && wait(25, { v: 8 }).m < 25, "one who comes in at a glide stops in a few metres");
+  const tap = (t) => ({ forward: t < 0.3 ? 1 : 0 });
+  check(wait(25, { input: tap }).m < 5 && wait(25, { input: tap, xc: true }).m < 40, "a tap on the push key does not send them down a steep start");
+  check(wait(12, { input: () => ({ forward: 1 }), s: 3 }).m > 3, "pushing off still works");
+  const taps = (t) => ({ forward: t % 0.8 < 0.3 ? 1 : 0 });
+  const glide = (held) => wait(0, { xc: true, input: taps, held, s: 8 }).m;
+  check(glide(true) > 5 && Math.abs(glide(true) - glide(false)) < 0.01, "a cross-country skier who pushes in strokes glides between them");
+  const steer = (held) => wait(5, { v: 8, input: () => ({ right: 1 }), held, s: 1 }).yaw;
+  check(Math.abs(steer(true) - steer(false)) < 0.1, "and one who comes in steering does not skid round");
 }
 
 if (failures) {

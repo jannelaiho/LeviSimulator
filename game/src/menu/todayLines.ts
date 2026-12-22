@@ -1,4 +1,5 @@
 import type { DailyData } from "../daily/book";
+import type { StreakView } from "../daily/streak";
 
 export interface TodayLine {
   id: string;
@@ -47,18 +48,21 @@ export interface GoalsNow {
   known: boolean;
   done: number;
   of: number;
-  streak: number;
+  streak: Pick<StreakView, "n" | "kept" | "forgiven">;
 }
 
-export function goalsNow(data: Pick<DailyData, "top" | "cur">, today: number, streak: number): GoalsNow {
+export function goalsNow(data: Pick<DailyData, "top" | "cur">, today: number, streak: GoalsNow["streak"]): GoalsNow {
   const done = data.cur?.day === today ? data.cur.done : null;
   return { known: data.top > 0, done: done ? done.filter(Boolean).length : 0, of: done ? done.length : 3, streak };
 }
 
 export function goalsLine(g: GoalsNow): string | null {
   if (!g.known) return null;
-  const streak = g.streak > 0 ? `${g.streak} day streak` : "";
+  const streak = g.streak.n > 0 ? `${g.streak.n} day streak` : "";
+  if (g.of > 0 && g.done >= g.of && streak && !g.streak.kept) return `Today's goals done · play today to keep your ${streak}`;
   if (g.of > 0 && g.done >= g.of) return `Today's goals done${streak ? ` · ${streak}` : ""}`;
   const head = g.done > 0 ? `${g.done} of ${g.of} goals done today` : "Three new goals today";
-  return streak ? `${head} · keep your ${streak}` : head;
+  if (!streak) return head;
+  if (g.streak.kept) return `${head} · ${streak}`;
+  return `${head} · ${g.streak.forgiven ? "yesterday is forgiven, " : ""}keep your ${streak}`;
 }

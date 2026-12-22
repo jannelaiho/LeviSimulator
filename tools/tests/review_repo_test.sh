@@ -22,8 +22,7 @@ case "$*" in
   'api repos/upstream/project/pulls/43')
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/43/reviews') echo '[[]]' ;;
-  'api repos/upstream/project/pulls/42/reviews --input -') cat >"$POSTED" ;;
-  'api repos/upstream/project/pulls/42/reviews --input '*) echo '{}' ;;
+  'api repos/upstream/project/pulls/42/reviews --input - --jq .html_url') cat >"$POSTED"; echo review-link ;;
   'api repos/{owner}/{repo} --jq '*) echo upstream/project ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
@@ -40,7 +39,7 @@ re=$("$root/tools/review-pr.sh" handoff 42 --repo upstream/project --re-review)
 grep -Fq 'Follow-up review after old' <<<"$re"
 defaulted=$("$root/tools/review-pr.sh" handoff 42)
 grep -Fq 'Follow-up review after old' <<<"$defaulted"
-"$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.json" --confirm >/dev/null
+[[ $("$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/review.json" --confirm) == review-link ]]
 grep -Fq 'api repos/upstream/project/pulls/42' "$GH_CALLS"
 grep -Fq 'api repos/upstream/project/pulls/42/reviews' "$GH_CALLS"
 printf '%s\n' '## Independent review of abcdef1234567' '' 'Verdict: no blocking findings, see `run()`' 'Independent agent review: a separate agent' >"$tmp/review.md"

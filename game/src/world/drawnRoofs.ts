@@ -1,0 +1,53 @@
+import { type ClimbShape, surfaceAt } from "../sim/climbShape";
+
+interface DrawnRoof {
+  shape: ClimbShape;
+  feet: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+const roofs: DrawnRoof[] = [];
+/** Someone hanging from the eaves or standing in the doorway is not on the roof. */
+const ON_ROOF_M = 0.6;
+
+/** An art style draws this roof lower than the game stands people on it: their feet belong at `feet`. */
+export function drawRoofLower(climb: { base: number; h: number; pitch: number; rise: number; poly: number[] }, feet: number): void {
+  const xs = climb.poly.filter((_, i) => i % 2 === 0),
+    zs = climb.poly.filter((_, i) => i % 2 === 1);
+  roofs.push({
+    shape: { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, ck: 0, ...climb },
+    feet,
+    minX: Math.min(...xs) - 0.1,
+    maxX: Math.max(...xs) + 0.1,
+    minZ: Math.min(...zs) - 0.1,
+    maxZ: Math.max(...zs) + 0.1,
+  });
+}
+
+let surface = 0;
+function roofUnder(x: number, y: number, z: number): DrawnRoof | null {
+  let best: DrawnRoof | null = null;
+  for (let i = 0; i < roofs.length; i++) {
+    const r = roofs[i];
+    if ((best && r.feet <= best.feet) || y < r.feet || x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+    const top = surfaceAt(r.shape, x, z);
+    if (top <= r.feet || y <= top - ON_ROOF_M) continue;
+    best = r;
+    surface = top;
+  }
+  return best;
+}
+
+/** How far below their real height to draw someone at this point. Only for the picture: never send it, save it or simulate with it. */
+export function roofDrop(x: number, y: number, z: number): number {
+  const r = roofUnder(x, y, z);
+  return r ? surface - r.feet : 0;
+}
+
+/** Where to draw a thing that lies at this height. */
+export function lyingAt(x: number, y: number, z: number): number {
+  return roofUnder(x, y, z)?.feet ?? y;
+}

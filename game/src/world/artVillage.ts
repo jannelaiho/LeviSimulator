@@ -3,6 +3,7 @@ import type { WorldFeatures } from "../types";
 import { isVirtualStop, stopKerb } from "./busStopKerb";
 import type { KeepClear } from "./keepClear";
 import type { Props } from "./props";
+import { spotTaken } from "./takenSpots";
 
 const WALL_M = 0.6;
 /** Ploughed snow lies this far out from the edge of the carriageway. */
@@ -58,6 +59,7 @@ function thingsOf(f: WorldFeatures, props: Props, roadEdge: (x: number, z: numbe
 export function artVillage(f: WorldFeatures, props: Props, g: ArtGround): ArtVillage {
   const free = (x: number, z: number, r: number): boolean =>
     !g.placement.occHit(x, z, r) &&
+    !spotTaken(x, z, r) &&
     !g.placement.obstacleNear(x, z, r) &&
     !g.placement.nearBuilding(x, z, r + WALL_M) &&
     g.placement.roadEdge(x, z) > r + SNOWBANK_M &&

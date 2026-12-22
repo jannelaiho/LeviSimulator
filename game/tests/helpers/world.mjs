@@ -26,9 +26,10 @@ export { seasonSpots } from "./src/season/mount.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
 `;
 
-export const bundleWorld = async (extraExports = "") => {
+/** `style` is a file that puts an art style in place, which has to happen before the game's modules load. */
+export const bundleWorld = async (extraExports = "", style = "") => {
   const out = await build({
-    stdin: { contents: WORLD_EXPORTS + extraExports, resolveDir: ROOT, loader: "ts" },
+    stdin: { contents: (style && `import "${style}";`) + WORLD_EXPORTS + extraExports, resolveDir: ROOT, loader: "ts" },
     bundle: true,
     format: "esm",
     platform: "node",

@@ -119,6 +119,7 @@ const _m = new THREE.Matrix4();
 
 class Register {
   readonly put: { kind: Kind; x: number; z: number; yaw: number }[] = [];
+  private readonly held: [number, number, number][] = [];
   private readonly faces: THREE.BufferGeometry[] = [];
   private readonly frames: THREE.BufferGeometry[] = [];
 
@@ -128,9 +129,14 @@ class Register {
     return this.put.every((p) => (kind && p.kind !== kind) || Math.hypot(p.x - x, p.z - z) >= d);
   }
 
+  /** Keeps ground free for something that arrives later. */
+  hold(x: number, z: number, r: number): void {
+    this.held.push([x, z, r]);
+  }
+
   place(kind: Kind, x: number, z: number, yaw: number): boolean {
     const { w, h, up }: Plate = PLATES[kind];
-    if (!this.village.free(x, z, w / 2)) return false;
+    if (!this.village.free(x, z, w / 2) || this.held.some(([hx, hz, r]) => Math.hypot(hx - x, hz - z) < r + w / 2)) return false;
     const ground = this.village.stand(x, z, yaw, w / 2, POST_M, up + h / 2);
     this.put.push({ kind, x, z, yaw });
     const row = KINDS.indexOf(kind);
@@ -168,7 +174,7 @@ function signSquare(village: ArtVillage, signs: Register): void {
   beside("tree", [tx, tz], 4.6, [0, 0.5, -0.5, 1, -1, 2, 3]);
   for (const at of village.fires) beside("fire", at, 1.4, [1.6, -1.6, 0]);
   if (village.benches[1]) beside("bench", village.benches[1], 1.8, [1.6, -1.6]);
-  if (village.sculpture) beside("sculpture", village.sculpture, 6.2, [2.6, -2.6, 1.6, 0]);
+  if (village.sculpture) beside("sculpture", village.sculpture, 6.2, [2.6, -2.6, 2.1, -2.1, 1.6, -1.6, 1, -1, 0]);
   for (const at of village.snowmen) if (signs.far(at[0], at[1], 4, "snowman")) beside("snowman", at, 1.6, [1.6, -1.6]);
 }
 
@@ -202,7 +208,11 @@ export function villageExtras(village: ArtVillage): THREE.Group {
   group.name = "kunta-signs";
   const signs = new Register(village);
   signSquare(village, signs);
-  const line = formQueue(village, (x, z, yaw) => signs.place("queue", x, z, yaw));
+  const line = formQueue(
+    village,
+    (x, z, yaw) => signs.place("queue", x, z, yaw),
+    (x, z, r) => signs.hold(x, z, r),
+  );
   if (line) group.add(line);
   signVillage(village, signs);
   group.userData.signs = signs.put;

@@ -157,6 +157,8 @@ export interface ArtBend {
   split(mesh: Builder, from: number, peak: number): void;
   /** Moves the point that starts at `pos[i]`. */
   move(pos: number[], i: number): void;
+  /** Set by `split` where the finished roof is lower than the one people stand on: the height to draw their feet at. */
+  feet?: number;
 }
 
 /** Things standing on the village square, each as [x, z]. */
@@ -200,8 +202,8 @@ export interface ArtModels {
   /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */
   playerCarries(): { back: THREE.Object3D; hand: THREE.Object3D };
   /**
-   * Called once for each building in the village. The game stands people on today's roof, not on the bent one:
-   * where `climbed` is true there may be a ladder or stairs, so keep the drawn snow at their feet.
+   * Called once for each building in the village. The game stands people on today's roof, not on the bent one.
+   * Where `climbed` is true there may be a ladder or stairs, so keep the drawn snow at their feet; elsewhere set `feet`.
    */
   bendBuilding(points: Pt[], ground: number, top: number, climbed: boolean): ArtBend;
 }

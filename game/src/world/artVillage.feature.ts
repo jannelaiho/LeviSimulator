@@ -11,7 +11,7 @@ export default defineFeature("artVillage", {
     const extras = artModel("villageExtras");
     if (!extras) return;
     let placed = false;
-    // on the first frame every feature has already chosen its spots, so theirs are the same in every style
+    // on the first frame every feature has chosen the spots it takes at the start, so those are the same in every style
     ctx.onFrame("sky", () => {
       if (placed) return;
       placed = true;

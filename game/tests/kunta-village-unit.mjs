@@ -2,13 +2,21 @@ import { installBrowserStubs } from "./helpers/browser.mjs";
 import { buildWorld, bundleWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
-const M = await bundleWorld(`
+const M = await bundleWorld(
+  `
 export * as THREE from "three";
+export { buildingClimb, surfaceAt } from "./src/sim/climbShape.ts";
+export { picked } from "./src/roofstairs/plan.ts";
+export { lyingAt, roofDrop } from "./src/world/drawnRoofs.ts";
+export { lootSpots } from "./src/loot/spots.ts";
+export { takeSpot } from "./src/world/takenSpots.ts";
 export { Builder } from "./src/world/roofs.ts";
 export { artVillage } from "./src/world/artVillage.ts";
 export { flattenBuilding } from "./src/art/kunta/buildings.ts";
 export { venueBoard, villageExtras } from "./src/art/kunta/paperwork.ts";
-`);
+`,
+  "./tests/helpers/kuntaRoofs.ts",
+);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -94,6 +102,58 @@ const ok = (c, m) => {
 
 const w = buildWorld(M);
 const { f, props, q, world, keepClear, town } = w;
+
+{
+  const roofs = f.buildings.filter((b) => b.points.length > 2).map((b) => ({ b, c: M.buildingClimb(b, w.hf.heightAt.bind(w.hf)) }));
+  const middle = (b) => [0, 1].map((k) => b.points.reduce((s, p) => s + p[k], 0) / b.points.length);
+  const shapes = (x, z, r, out) => q.climbShapes(x, z, r, out);
+  const roofLoot = M.lootSpots({ ...world, climbShapes: shapes }).filter((s) => s.cat === "roof");
+  const under = (s) => roofs.filter(({ c }) => Math.abs(c.base + c.h + c.rise - s.y) < 0.01).sort((a, b) => far(a, s) - far(b, s))[0];
+  const far = ({ b }, s) => Math.hypot(middle(b)[0] - s.x, middle(b)[1] - s.z);
+  const lowered = roofLoot.map((s) => ({ s, y: M.lyingAt(s.x, s.y, s.z), c: under(s)?.c })).filter(({ s, y }) => y < s.y);
+  const wall = (c) => c.base + c.h;
+  ok(
+    lowered.length > 5 && lowered.every(({ y, c }) => c && y > wall(c) + 0.2 && y < wall(c) + 0.57),
+    `loot lies on the flat roofs (${lowered.length} of ${roofLoot.length})`,
+  );
+  ok(
+    lowered.every(({ s, c }) =>
+      [1, 0.5].every((k) => {
+        const [x, z] = [0, 1].map((i) => c.poly[i] + ([s.x, s.z][i] - c.poly[i]) * k);
+        const feet = M.surfaceAt({ ...c, x, z }, x, z);
+        const y = feet - M.roofDrop(x, feet, z);
+        return y > wall(c) - 0.3 && y < wall(c) + 0.57;
+      }),
+    ),
+    "and people walk on them",
+  );
+
+  const kept = roofs.filter(({ b, c }) => M.picked(b.id) && c.rise > 1);
+  ok(
+    kept.length > 20 && kept.every(({ b, c }) => M.roofDrop(...((m) => [m[0], c.base + c.h + c.rise, m[1]])(middle(b))) === 0),
+    "nobody is moved on a roof with a ladder",
+  );
+  const { s: spot, c: low } = lowered[0];
+  ok(M.roofDrop(spot.x, low.base, spot.z) === 0 && M.roofDrop(spot.x + 500, spot.y, spot.z + 500) === 0, "nor inside the house or beside it");
+
+  const names = [];
+  town.group.traverse((o) => o.userData.foot !== undefined && names.push(o));
+  const mill = roofs.find(({ b }) => b.landmark === "myllyn");
+  ok(names.length === 1 && names[0].position.y - 0.4 > mill.c.base + mill.c.h + 0.56, "the names on the mill's tower stand clear of the snow");
+  const flat = roofs.filter(({ b, c }) => M.roofDrop(...middle(b).toSpliced(1, 0, c.base + c.h + c.rise)) > 1.5);
+  const over = flat.flatMap(({ b, c }) => {
+    const pot = town.roofInfo.get(b.id).chimneys[0];
+    const i = pot ? town.chimneys.findIndex((v, k) => k % 3 === 0 && Math.abs(v - pot[0]) < 0.01 && Math.abs(town.chimneys[k + 2] - pot[2]) < 0.01) : -1;
+    return i < 0 ? [] : [town.chimneys[i + 1] - wall(c)];
+  });
+  ok(over.length > 100 && Math.max(...over) < 4.5, `smoke leaves from the chimneys that are left (${over.length})`);
+}
+for (const [list, r] of [
+  [w.season.stalls, 2.2],
+  [w.season.trees, 1.3],
+  [w.season.chairs, 1],
+])
+  for (const [x, z] of list) M.takeSpot(x, z, r);
 const before = props.knockables().length;
 const boxes = [];
 const village = M.artVillage(f, props, {
@@ -111,6 +171,7 @@ const village = M.artVillage(f, props, {
   keepClear,
 });
 const group = M.villageExtras(village);
+for (let i = 0; i < 100 && boxes.length < group.userData.signs.length + 3; i++) await new Promise((r) => setTimeout(r, 20));
 const signs = group.userData.signs;
 const count = (kind) => signs.filter((s) => s.kind === kind).length;
 
@@ -125,6 +186,10 @@ ok(
 ok(
   boxes.every((b) => world.placement.roadEdge(b.x, b.z) > b.hw + 2 && !world.pisteAt(b.x, b.z) && !q.onXc(b.x, b.z, b.hw)),
   "none stands on a road, a path, a piste or a ski track",
+);
+ok(
+  [...w.season.trees, ...w.season.stalls].every(([x, z]) => boxes.every((b) => Math.hypot(b.x - x, b.z - z) >= 1.3 + b.hw)),
+  "none stands in a Christmas tree or a stall",
 );
 ok(props.knockables().length === before, "nothing that other players can knock over is added or renumbered");
 const meshes = group.children.filter((o) => o.isMesh);

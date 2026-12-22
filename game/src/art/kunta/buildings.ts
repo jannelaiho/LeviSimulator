@@ -16,6 +16,7 @@ const BOARD_LOW_M = -0.28,
 const STEEP = 1.6;
 /** Everything that stood on the old roof ends here, inside the new one. */
 const BURIED_M = 0.2;
+const TRODDEN_M = 0.06;
 
 const ink = (hex: string) => new THREE.Color(hex);
 const BOARDS = [INKS.slush, INKS.concrete, INKS.bark, INKS.navy, INKS.spruce, INKS.slush].map(ink);
@@ -72,7 +73,7 @@ export function flattenBuilding(points: Pt[], ground: number, top: number, climb
   let steep = false,
     walls = true,
     flat: number[] | null = null;
-  return {
+  const bend: ArtBend = {
     x,
     z,
     split(mesh, from, peak) {
@@ -89,6 +90,7 @@ export function flattenBuilding(points: Pt[], ground: number, top: number, climb
       mesh.uv.length = from * 2;
       const plan = THREE.ShapeUtils.area(points.map(([px, pz]) => new THREE.Vector2(px, pz))) > 0 ? points.slice().reverse() : points;
       slab(mesh, grown(plan, EAVES_M), top, board);
+      bend.feet = top + BOARD_HIGH_M + SNOW_M - TRODDEN_M;
     },
     move(pos, i) {
       if (climbed) {
@@ -97,4 +99,5 @@ export function flattenBuilding(points: Pt[], ground: number, top: number, climb
       } else if (!steep && pos !== flat) pos[i + 1] = Math.min(pos[i + 1]!, top + BURIED_M);
     },
   };
+  return bend;
 }

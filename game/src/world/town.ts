@@ -6,6 +6,8 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
 import { hotelBuilding, picked } from "../roofstairs/plan";
+import { buildingClimb } from "../sim/climbShape";
+import { drawRoofLower } from "./drawnRoofs";
 import { type VenueSignPlacement, venueSignMesh } from "./venueSigns";
 import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { FAR_PROPS } from "./farTris";
@@ -848,6 +850,11 @@ export class Town {
       for (let i = from; i < b.pos.length; i += 3) w.move(b.pos, i);
     }
     for (const [b, m] of chunks) b.bend(m, w.move);
+    if (w.feet !== undefined && !this.sinking)
+      drawRoofLower(
+        buildingClimb(bd, (x, z) => hf.heightAt(x, z)),
+        w.feet,
+      );
     const roof = this.roofInfo.get(bd.id);
     if (roof)
       roof.bend = (pos, i) => {
@@ -862,14 +869,16 @@ export class Town {
       w.move(foot, 0);
       this.chimneys[smoke + 1]! += foot[1]! - was;
     }
-    for (const o of this.signs.slice(signs)) this.bendSign(o.position, w);
+    for (const o of this.signs.slice(signs)) this.bendSign(o.position, w, o.userData.foot);
     for (const o of this.hanging.slice(hanging)) this.bendSign(o, w);
   }
 
-  private bendSign(at: { x: number; y: number; z: number }, w: ArtBend): void {
-    const p = [at.x, at.y, at.z];
+  private bendSign(at: { x: number; y: number; z: number }, w: ArtBend, foot = at.y): void {
+    const p = [at.x, foot, at.z];
     w.move(p, 0);
-    [at.x, at.y, at.z] = p as [number, number, number];
+    at.x = p[0]!;
+    at.y += p[1]! - foot;
+    at.z = p[2]!;
   }
 
   private buildOne(

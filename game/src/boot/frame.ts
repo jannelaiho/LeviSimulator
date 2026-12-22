@@ -1,3 +1,4 @@
+import { roofDrop } from "../world/drawnRoofs";
 import * as THREE from "three";
 import { hourOfDay, step, TICK, type PlayerState } from "../sim";
 import { climbBusy } from "../sim/climb";
@@ -239,6 +240,8 @@ export class FrameLoop {
     const a = paused ? 1 : run.acc / TICK;
     if (Math.abs(p.x - prev.x) + Math.abs(p.z - prev.z) > 20) pos.set(p.x, p.y, p.z);
     else pos.set(prev.x + (p.x - prev.x) * a, prev.y + (p.y - prev.y) * a, prev.z + (p.z - prev.z) * a);
+
+    if (!state.interior && (p.mode === "walk" || p.mode === "crashed")) pos.y -= roofDrop(pos.x, pos.y, pos.z);
 
     avatar.root.position.copy(pos);
     {

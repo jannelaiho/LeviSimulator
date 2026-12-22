@@ -44,6 +44,7 @@ import type { VehicleKind } from "../sim/driveTypes";
 import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth";
 import { benchPose } from "../player/sit";
 import { remoteFightPose } from "../combat/remotePose";
+import { roofDrop } from "../world/drawnRoofs";
 import { seatHeightAt } from "../world/seats";
 import { climbFromWire, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
@@ -620,6 +621,7 @@ export class RemotePlayer {
       if (s.mode === "walk" && !grounded && s.y > gb) y = s.y;
       if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y;
       if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol)) y = s.y;
+      y -= roofDrop(s.x, y, s.z);
     }
     return y;
   }

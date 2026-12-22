@@ -57,6 +57,22 @@ export function book(s: SimState, id: TourId, sled = false): boolean {
   return true;
 }
 
+export function punchTicket(s: SimState): void {
+  const t = toursOf(s);
+  if (t.booked) t.riding = t.booked;
+  t.booked = null;
+  t.rideHome = true;
+}
+
+export function returnTicket(s: SimState): TourId | null {
+  const t = toursOf(s);
+  const ticket = t.riding;
+  t.riding = undefined;
+  if (!ticket || t.booked) return null;
+  t.booked = ticket;
+  return ticket.id;
+}
+
 export function remember(s: SimState, key: string): string | null {
   const t = toursOf(s);
   if (t.memories.includes(key)) return null;

@@ -166,7 +166,10 @@ export const SURPRISE_NEWS: Record<string, [now: string, over: string]> = {
     "A husky team has slipped its stake on the main road. The dogs describe it as the best day of their lives.",
     "The runaway huskies are no longer news. The dogs have declined to comment.",
   ],
-  moose: ["A moose is standing on the main road. It was there first and it knows it.", "The moose has left the main road, at a time of its own choosing."],
+  moose: [
+    "A moose is standing on the main road. It was there first and it knows it.",
+    "An update on the moose on the main road: it has stopped just standing there. We will say no more.",
+  ],
   herd: [
     "A reindeer herd is using the main road. Traffic may proceed when the herd has finished thinking.",
     "The reindeer herd has moved off the main road. Drivers may now unclench.",
@@ -205,7 +208,7 @@ export const SURPRISE_NEWS: Record<string, [now: string, over: string]> = {
   ],
   whiteout: [
     "A family is lost off-piste in a whiteout. If you hear shouting on the fell, follow it.",
-    "The search for the family on the fell is over. They would like a sauna and no questions.",
+    "The search for the family on the fell has ended. The fell is giving no interviews.",
   ],
   celeb: [
     "A celebrity has been sighted in the village. Please queue for selfies in an orderly Finnish manner.",

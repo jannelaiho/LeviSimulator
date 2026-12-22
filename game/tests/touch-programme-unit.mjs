@@ -9,6 +9,9 @@ const out = await build({
       `export { touchText } from "./src/ui/touchTexts.ts";`,
       `export { GUIDE_BRIEF } from "../places/levi/content/tours/defs.ts";`,
       `export { Rules } from "./src/events/rules.ts";`,
+      `export { raceActions } from "./src/events/raceActions.ts";`,
+      `export { roundScoop } from "./src/snowball/roundScoop.ts";`,
+      `export { ActionKeys, available, registerAction, promptFor, PRIORITY } from "./src/player/actions.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -38,6 +41,7 @@ ok(on("<strong>Wheel</strong> pick"), "the wheel hint is on the buttons");
 ok(!on("<b>E</b>: Let go · 3 places free"), "news after a tap label still shows");
 ok(!on("<b>E</b>: Open · <b>M</b>: map"), "a key without a button still shows");
 ok(!on("IN THE LAKE! · <b>E</b>: climb"), "a line that starts with news still shows");
+ok(!on("<b>E</b>: Get out · <b>Hold Q</b>: max wipers · Stuck! <b>S</b> reverse"), "news after a hold on another button still shows");
 
 {
   const brief = g.touchText(g.GUIDE_BRIEF);
@@ -49,8 +53,52 @@ ok(!on("IN THE LAKE! · <b>E</b>: climb"), "a line that starts with news still s
   const s = g.newState();
   ok(!rules.sledding(s), "nobody is in a sleigh at first");
   rules.state(s).sled = { done: false };
+  const offs = [
+    ...g.raceActions(rules),
+    { id: "host", priority: g.PRIORITY.lift - 10, label: () => "Host a race", run: () => true },
+    { id: "skis", key: "C", priority: g.PRIORITY.skis, label: () => "Skis on", run: () => true },
+  ].map((a) => g.registerAction(a));
+  const ids = (key) =>
+    g
+      .available(key, s)
+      .map((e) => e.a.id)
+      .join();
+  ok(ids("E") === "event:giveup" && ids("C") === "event:no-skis", "in the sleigh only giving up is offered, no race to host and no skis");
   ok(rules.sledding(s) && rules.giveUpLabel(s) === "give up the heat", "in a derby heat the sleigh has the player");
   rules.state(s).sled.done = true;
   ok(!rules.sledding(s) && rules.giveUpLabel(s) === null, "after the finish the player is free");
+  ok(ids("E") === "host" && ids("C") === "skis", "after the finish the other actions are back");
+  for (const off of offs) off();
+}
+{
+  const s = g.newState();
+  const log = [];
+  const keys = new g.ActionKeys([]);
+  let t = 100;
+  const scene = (actions, held) => {
+    const offs = [
+      g.roundScoop(
+        () => true,
+        () => !!log.push("scoop"),
+      ),
+      ...actions,
+    ].map((a) => g.registerAction(a));
+    let prompt = "";
+    for (let i = 0; i < 20; i++) prompt = g.promptFor("E", s, (t += 0.05));
+    log.length = 0;
+    keys.press("E", s, t);
+    for (const end = t + held; t < end; ) keys.tick(s, (t += 0.05));
+    keys.release("E", s);
+    for (const off of offs) off();
+    return `${log.join()} / ${prompt.replace(/<[^>]+>/g, "")}`;
+  };
+  const act = (id, priority, more = {}) => ({ id, priority, label: () => id, run: () => !!log.push(id), ...more });
+  const door = act("door", g.PRIORITY.door);
+  const give = act("give", g.PRIORITY.talk - 2, { yields: true });
+  const pick = act("pick", g.PRIORITY.pickUp, { minor: true });
+  ok(scene([], 0.1).startsWith("scoop"), "in a round a tap scoops");
+  ok(scene([door], 0.1).startsWith("door"), "a door in reach comes before the scoop");
+  ok(scene([give], 0.1).startsWith("scoop"), "a friend beside the player does not take the button from the scoop");
+  ok(scene([pick], 0.1).startsWith("scoop") && scene([pick], 0.8).startsWith("pick"), "with a thing in reach a tap scoops and a hold picks it up");
 }
 process.exit(bad ? 1 : 0);

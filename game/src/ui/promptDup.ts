@@ -12,7 +12,7 @@ export function promptOnButtons(html: string, keys: ReadonlySet<string>): boolea
       continue;
     }
     if (!keys.has(key)) return false;
-    hold = HOLD.test(part);
+    hold = key === "e" && HOLD.test(part);
   }
   return true;
 }

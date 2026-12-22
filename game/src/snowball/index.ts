@@ -23,6 +23,7 @@ import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
 import { racePanel } from "../ui/racePanel";
+import { roundScoop } from "./roundScoop";
 import { reportScore } from "../scores/report";
 import { WORLD_EPOCH_MIN } from "../net/worldClock";
 import { TIME_SCALE } from "../sim/state";
@@ -316,15 +317,12 @@ export class SnowballGlue {
       release: () => this.release(),
       latches: () => !!this.scoop?.holding,
     });
-    registerAction({
-      id: "snowball:round-scoop",
-      priority: PRIORITY.event - 1,
-      label: (s) => (TOUCH && this.inRound() && this.canScoop(s) ? "Scoop a snowball" : null),
-      run: (s) => this.startScoop(s, false, false),
-      hold: (s) => void this.startScoop(s, false, true),
-      release: () => this.release(),
-      latches: () => !!this.scoop?.holding,
-    });
+    registerAction(
+      roundScoop(
+        (s) => TOUCH && this.inRound() && this.canScoop(s),
+        (s) => this.startScoop(s, false, false),
+      ),
+    );
     registerAction({
       id: "snowball:fight",
       priority: PRIORITY.event,

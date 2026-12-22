@@ -73,6 +73,7 @@ import { onTouch } from "../ui/touchTexts";
 import { TOUCH } from "../ui/device";
 import { PING_HERE, pingPlace } from "../social/pingPlace";
 import { racePanel } from "../ui/racePanel";
+import { raceActions } from "./raceActions";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
 
@@ -284,23 +285,7 @@ export class EventSystem {
         audio.play("cheer", null, { bus: "ui", gain: 0.3 });
       },
     });
-    registerAction({
-      id: "event:giveup",
-      priority: PRIORITY.event + 5,
-      blocks: true,
-      label: (s) => (this.rules.giveUpLabel(s) ? "" : null),
-      run: () => false,
-      holdLabel: (s) => this.rules.giveUpLabel(s),
-      hold: (s) => void this.rules.giveUp(s),
-    });
-    registerAction({
-      id: "event:no-skis",
-      key: "C",
-      priority: PRIORITY.event,
-      blocks: true,
-      label: (s) => (this.rules.sledding(s) ? "" : null),
-      run: () => false,
-    });
+    for (const a of raceActions(this.rules)) registerAction(a);
     addEventListener("keydown", (e) => this.held.add(e.code));
     addEventListener("keyup", (e) => this.held.delete(e.code));
     addEventListener("blur", () => this.held.clear());

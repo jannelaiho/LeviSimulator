@@ -97,12 +97,17 @@ const ordinal = (n: number): string => {
 
 export const CROWD = 10;
 
-export function standing(place: number, n: number): string {
+export function standing(place: number, n: number, when = "today"): string {
   if (!(place > 0) || n < 1) return "";
-  if (n === 1) return "first one down today";
-  if (place === 1) return `fastest of ${n} today`;
+  if (n === 1) return `first one down ${when}`;
+  if (place === 1) return `fastest of ${n} ${when}`;
   const better = Math.floor((100 * (n - place)) / (n - 1));
-  return n >= CROWD && better > 0 ? `better than ${better} % today` : `${ordinal(place)} of ${n} today`;
+  return n >= CROWD && better > 0 ? `better than ${better} % ${when}` : `${ordinal(place)} of ${n} ${when}`;
+}
+
+export function nextLine(day: number, today: number): string {
+  const next = planOf(Math.max(day + 1, today));
+  return next ? `${next.day > today ? "Tomorrow" : "Today"}: ${next.title}${isSled(next) ? ", on a kick sled" : ""}.` : "";
 }
 
 export function shareText(p: DayPlan, score: string, note: string, place: string, url: string): string {

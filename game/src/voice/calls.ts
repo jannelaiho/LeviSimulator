@@ -18,16 +18,17 @@ const RING_S = 20;
 
 const CSS = `
 .vc-call{position:absolute;left:12px;right:12px;top:34px;bottom:12px;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
-  background:#f2f4f6;box-shadow:inset 0 0 0 3px #171c23;color:#1d2414;font:700 15px/1.3 var(--f-body,sans-serif);text-align:center;padding:14px}
+  background:#f2f4f6;box-shadow:inset 0 0 0 3px #171c23;color:#1d2414;font:700 15px/1.3 var(--f-body,sans-serif);text-align:center;padding:14px;border-radius:18px;overflow:hidden}
 .vc-call.show{display:flex}
 .vc-call .who{font-size:22px}
 .vc-call .st{font-weight:400;font-size:14px}
 .vc-call .warn{font-weight:400;font-size:13px;color:#7a1d10}
 .vc-call .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
-.vc-call button{font:700 14px/1 var(--f-body,sans-serif);padding:10px 14px;border:2px solid #1d2414;background:#dfe6c8;color:#1d2414;cursor:pointer;min-width:84px}
+.vc-call button{font:700 14px/1 var(--f-body,sans-serif);padding:10px 14px;border:2px solid #1d2414;background:#dfe6c8;color:#1d2414;cursor:pointer;min-width:84px;white-space:nowrap}
 .vc-call button.go{background:#2e8b57;color:#fff}
 .vc-call button.stop{background:#b3261e;color:#fff}
 .vc-call .keys{font-weight:400;font-size:12px;opacity:.75}
+html.touch .vc-call .keys{display:none}
 .vc-call .note{font-weight:400;font-size:13px}
 .vc-call .pick{position:absolute;left:12px;right:12px;bottom:84px;z-index:2;display:none;flex-direction:column;gap:4px;max-height:150px;overflow:auto;padding:6px;box-sizing:border-box;background:#f2f4f6;box-shadow:0 0 0 3px #171c23}
 .vc-call .pick.show{display:flex}
@@ -42,21 +43,21 @@ const CSS = `
 .vc-call.vid .vc-info .note{color:#f2f4f6}
 .vc-call.vid .st{right:0;width:64px;box-sizing:border-box;text-align:right;font-variant-numeric:tabular-nums;background:#232a33d9}
 .vc-call.vid .warn{position:absolute;left:8px;right:8px;top:34px;padding:5px 7px;background:#f2f4f6;color:#7a1d10}
-.vc-call.vid .btns{margin:0;padding:8px 6px 4px;background:#232a33;width:100%;box-sizing:border-box;flex-wrap:nowrap}
+.vc-call.vid .btns{margin:0;padding:8px 6px;background:#232a33;width:100%;box-sizing:border-box;flex-wrap:nowrap}
 .vc-call.vid .keys{padding:0 6px 7px;background:#232a33;color:#f2f4f6;width:100%;box-sizing:border-box}
 /* the phone put away mid-call: a small handset at the phone's place, out of the way of movement */
 .vc-pip{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:29;display:none;flex-direction:column;width:100px;padding:5px 5px 6px;box-sizing:border-box;
   border-radius:12px 12px 14px 14px;background:#171c23;border:2px solid #3a434f;pointer-events:auto;cursor:pointer;color:#f2f4f6;font:600 12px/1.15 var(--f-display,sans-serif)}
 .vc-pip.show{display:flex}
 .vc-pip canvas{display:block;width:100%;aspect-ratio:3/4;background:#232a33;box-shadow:inset 0 0 0 2px #171c23}
-.vc-pip .ln{display:flex;align-items:center;gap:4px;padding:4px 1px 0}
-.vc-pip .ln b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
-.vc-pip .ln span{font-variant-numeric:tabular-nums;opacity:.8}
+.vc-pip .ln{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px 1px 0}
+.vc-pip .ln b{flex:1 0 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.vc-pip .ln span{flex:1;font-variant-numeric:tabular-nums;opacity:.8}
 .vc-pip .ln button{all:unset;width:22px;height:18px;display:grid;place-items:center;background:#b3261e;color:#fff;font:700 12px/1 var(--f-body,sans-serif);cursor:pointer}
 .vc-pip .ln button:focus-visible{outline:2px solid #f2f4f6}
 .vc-pip .hint{padding-top:3px;font:500 10.5px/1.1 var(--f-body,sans-serif);opacity:.65}
 html.touch .vc-pip .hint{display:none}
-html.phone .vc-pip{top:calc(70px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:92px}
+html.phone .vc-pip{top:calc(50px + env(safe-area-inset-top));transform:none;right:calc(12px + env(safe-area-inset-right));width:92px}
 `;
 
 const videoCanvas = (cls: string): HTMLCanvasElement => {

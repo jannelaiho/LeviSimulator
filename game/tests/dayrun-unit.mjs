@@ -9,7 +9,7 @@ const out = await build({
   stdin: {
     contents: `export * from "./src/dayrun/plan.ts"; export * from "./src/dayrun/proto.ts"; export * from "./worker/dayrunDb.ts";
       export * from "./src/dayrun/store.ts"; export { renderCard } from "./src/dayrun/card.ts";
-      export { buildRoutes } from "./src/race/routes.ts"; export { packRun } from "./src/ghost/proto.ts"; export { dayOf } from "./src/daily/clock.ts";
+      export { buildRoutes } from "./src/race/routes.ts"; export { packRun } from "./src/ghost/proto.ts"; export { dayOf, ServerWall } from "./src/daily/clock.ts";
       export { Scores } from "./worker/scores.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -154,6 +154,44 @@ one.put(mine);
 two.put({ ...mine, who: "v", day: D + 1 });
 const later = new M.DayStore();
 ok(later.of("w", D) && later.of("v", D + 1) && later.unsent(D + 1).who === "w", "another tab, character or day does not erase an unsent run");
+
+const tab = new M.DayStore();
+ok(!tab.putFirst({ ...mine, score: 20 }) && tab.of("w", D).score === 60, "a second run of the day does not replace the first one");
+const other = new M.DayStore();
+other.put({ ...mine, who: "x", score: 50 });
+ok(
+  !tab.of("x", D) && !tab.putFirst({ ...mine, who: "x", score: 20 }) && tab.of("x", D).score === 50,
+  "nor does one from a tab that has not heard of the first",
+);
+other.put({ ...mine, who: "y" });
+tab.sync();
+ok(tab.of("y", D), "a tab can catch up with a run from another tab");
+ok(tab.putFirst({ ...mine, who: "z" }) && new M.DayStore().of("z", D), "a first run is saved");
+disk.clear();
+const early = new M.DayStore();
+early.put({ ...mine, day: D + 1 });
+ok(
+  early.unsent(D) === null && early.unsent(D + 1) && early.unsent(D + 2) && early.unsent(D + 3) === null,
+  "a run dated tomorrow by a fast clock waits for its day",
+);
+
+ok(M.nextLine(D, D) === `Tomorrow: ${M.planOf(D + 1).title}.`, "before midnight the card names tomorrow's run");
+ok(M.nextLine(D, D + 1) === `Today: ${M.planOf(D + 1).title}.`, "a run finished after midnight names the one that has just opened");
+ok(M.nextLine(D + 2, D + 2).endsWith(", on a kick sled."), "a kick sled day says so");
+ok(
+  M.standing(1, 5, "yesterday") === "fastest of 5 yesterday" && M.standing(4, 11, "yesterday") === "better than 70 % yesterday",
+  "yesterday's place is not called today's",
+);
+ok(early.putFirst({ ...mine, day: D + 1, id: "b" }), "a course changed by an update can be run on the same day");
+
+const HOUR = 3_600_000;
+const wall = new M.ServerWall();
+ok(wall.at(5) === 5, "before the server is heard the device's own clock is used");
+wall.heard(100 * HOUR, 101 * HOUR);
+ok(wall.at(102 * HOUR) === 101 * HOUR, "a fast device clock is set right, also with no connection");
+ok(wall.at(149 * HOUR) === 148 * HOUR, "time asleep counts");
+wall.heard(148 * HOUR - 400, 149 * HOUR);
+ok(Math.abs(wall.at(149 * HOUR) - 148 * HOUR) < 10, "a late message hardly moves the clock");
 
 const today = M.dayOf(Date.now());
 const course = M.COURSES.find((c) => c.rule === "time");

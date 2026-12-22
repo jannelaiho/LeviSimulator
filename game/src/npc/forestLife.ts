@@ -3114,12 +3114,12 @@ export class ForestLife {
     this.beasts.get(a.kind)!.add(_M, BEAST_POSE, f.coat(a), f.wears?.(a) ?? 0, BeastBatch.level(Math.hypot(a.x - c.cam.x, a.y - c.cam.y, a.z - c.cam.z)));
   }
 
-  nearestDeer(x: number, z: number, r: number, out: { x: number; z: number }): number {
+  nearestDeer(x: number, z: number, r: number, out: { x: number; z: number }, fits: (x: number, z: number) => boolean = () => true): number {
     let best = r;
     for (const d of this.deer) {
       if (!d.active) continue;
       const q = Math.hypot(d.x - x, d.z - z);
-      if (q >= best) continue;
+      if (q >= best || !fits(d.x, d.z)) continue;
       best = q;
       out.x = d.x;
       out.z = d.z;

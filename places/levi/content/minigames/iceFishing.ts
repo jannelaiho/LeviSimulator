@@ -1124,8 +1124,8 @@ export class IceFishing implements Minigame {
       rw = 156;
     g.textAlign = "left";
     g.font = `${CANVAS_TEXT_PX}px sans-serif`;
-    g.fillStyle = "#cfe0f0";
-    g.fillText("JIG ON THE BEAT", rx, 12);
+    g.fillStyle = this.ui.ink;
+    g.fillText("JIG ON THE BEAT", rx, 14);
     const ph = ((((now - this.beat0) % BEAT) + BEAT) % BEAT) / BEAT;
     g.fillStyle = "#1a2638";
     g.fillRect(rx, 18, rw, 14);
@@ -1138,13 +1138,13 @@ export class IceFishing implements Minigame {
       g.fillRect(rx + ph * rw - 2, 16, 4, 18);
     }
     if (now - this.lastJig < 0.35) {
-      g.fillStyle = this.jigOk > 0 ? "#7dff6a" : "#ff6a5a";
+      g.fillStyle = this.jigOk > 0 ? this.ui.ink : "#ff6a5a";
       g.textAlign = "right";
       g.fillText(this.jigOk > 0 ? "nice jig!" : "off-beat", rx + rw, 46);
       g.textAlign = "left";
     }
     const bar = (y: number, label: string, v: number, col: string) => {
-      g.fillStyle = "#cfe0f0";
+      g.fillStyle = this.ui.ink;
       g.fillText(label, rx, y);
       g.fillStyle = "#1a2638";
       g.fillRect(rx, y + 4, rw, 9);
@@ -1162,7 +1162,7 @@ export class IceFishing implements Minigame {
       g.font = "bold 22px sans-serif";
       g.fillText("STRIKE!", rx + 30, 170);
     } else if (this.nibbleT > 0) {
-      g.fillStyle = "#ffe680";
+      g.fillStyle = this.ui.ink;
       g.font = `bold ${CANVAS_TEXT_PX + 2}px sans-serif`;
       g.fillText("nibble…", rx + 50, 170);
     }

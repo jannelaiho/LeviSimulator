@@ -12,7 +12,7 @@ document.addEventListener = listen;
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export * from "./src/render/smoothEdges.ts"; export { MIN_GFX_KEY } from "./src/ui/device.ts"; export { quality } from "./src/render/quality.ts"; export { watchContextLoss } from "./src/render/contextLoss.ts";`,
+    contents: `export * from "./src/render/smoothEdges.ts"; export { MIN_GFX_KEY } from "./src/ui/device.ts"; export { quality } from "./src/render/quality.ts"; export { frameCap } from "./src/render/frameCap.ts"; export { adaptiveQuiet } from "./src/render/adaptiveQuiet.ts"; export { watchContextLoss } from "./src/render/contextLoss.ts";`,
     resolveDir: ROOT,
     loader: "ts",
   },
@@ -23,7 +23,8 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const boot = (n) => import("data:text/javascript;base64," + Buffer.from(`${out.outputFiles[0].text}\n//${n}`).toString("base64"));
+const M = await boot(0);
 
 let bad = 0;
 const ok = (c, m) => {
@@ -32,6 +33,7 @@ const ok = (c, m) => {
 };
 const freshVisitor = () => {
   globalThis.localStorage = memStorage();
+  window.name = "";
   document.hidden = false;
 };
 const phoneBoot = () => M.smoothEdgesAtBoot(true, "low");
@@ -94,7 +96,26 @@ globalThis.localStorage = {
   },
 };
 M.watchSmoothRun();
-ok(phoneBoot(), "blocked storage does not stop the game from starting");
+ok(!phoneBoot(), "a page that died on screen is remembered in the tab when storage is blocked");
+
+window.name = "";
+const refuse = () => {
+  throw new Error("blocked");
+};
+Object.defineProperty(globalThis, "localStorage", { get: refuse, configurable: true });
+const blocked = await boot(1);
+ok(
+  blocked.quality.setting === "auto" && blocked.frameCap.fps === 60 && blocked.adaptiveQuiet.enabled,
+  "blocked storage does not stop the game from starting on automatic graphics",
+);
+blocked.quality.set("high");
+blocked.frameCap.set(30);
+blocked.adaptiveQuiet.setEnabled(false);
+const reloaded = await boot(2);
+ok(
+  reloaded.quality.setting === "high" && reloaded.frameCap.fps === 30 && !reloaded.adaptiveQuiet.enabled,
+  "picked picture settings outlive a reload with blocked storage",
+);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

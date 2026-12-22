@@ -247,6 +247,11 @@ try {
     for (const off of crowd.splice(0)) off();
     crowd.push(person("social:give", 300, 0, -0.5), person("join:bus-board", 300, 0, -2.5));
     ok(first() === "join:bus-board", `boarding the bus gets E with a friend standing nearer (${first()})`);
+    for (const off of crowd.splice(0)) off();
+    crowd.push(person("cabin:door", 500, 0, -0.5));
+    ok(first() === "cabin:door", `a clear cabin door gets E (${first()})`);
+    crowd.push(person("roofload:door", 300, 0, -1.5));
+    ok(first() === "roofload:door", `a cabin door behind fallen snow is dug free first (${first()})`);
   } finally {
     for (const off of crowd) off();
     log.length = 0;

@@ -26,9 +26,14 @@ const pass = (ms) => {
     next.f();
   }
 };
+const every = (f, ms) => {
+  const t = after(() => (f(), t.off || timers.push(Object.assign(t, { at: now + ms }))), ms);
+  return t;
+};
 const cancel = (t) => (timers = timers.filter((x) => x !== t));
-globalThis.window = { setTimeout: after, setInterval: () => 0, addEventListener() {} };
+globalThis.window = { setTimeout: after, setInterval: every, addEventListener() {} };
 globalThis.clearTimeout = cancel;
+globalThis.clearInterval = (t) => t && ((t.off = true), cancel(t));
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 globalThis.location = { search: "", protocol: "https:", host: "levi.test" };
 let serve = () => {};
@@ -42,7 +47,9 @@ globalThis.WebSocket = class {
     sockets.push(this);
     after(() => serve(this), 1);
   }
-  send() {}
+  send(m) {
+    if (m === "ping" && this.awake) after(() => this.onmessage?.({ data: "pong" }), 1);
+  }
   close() {}
   hear(m) {
     this.onmessage?.({ data: JSON.stringify(m) });
@@ -83,7 +90,8 @@ const client = () => {
   return { nc, said };
 };
 const HOUR = 3_600_000;
-const welcome = (ws) => (ws.onopen(), ws.hear(["w", { room: "levi" }]));
+const letIn = (ws) => (ws.onopen(), ws.hear(["w", { room: "levi" }]));
+const welcome = (ws) => ((ws.awake = true), letIn(ws));
 const triesIn = (ms) => {
   const n = urls.length;
   pass(ms);
@@ -128,6 +136,19 @@ const triesIn = (ms) => {
   nc.failed("lost");
   pass(1100);
   ok(urls.length === at + 1, "after a steady minute a lost connection is tried again within a second");
+  nc.stop();
+}
+
+for (const watching of [true, false]) {
+  const { nc } = client();
+  nc.watch = watching;
+  serve = letIn;
+  nc.start();
+  const n = triesIn(HOUR);
+  ok(n > 5 && n < 50, `a ${watching ? "watcher" : "player"} calls a server that lets them in and never speaks again less and less often (${n} in an hour)`);
+  nc.start();
+  const again = triesIn(60_000);
+  ok(again >= 2, `starting anew forgets that (${again} in the first minute)`);
   nc.stop();
 }
 

@@ -4,6 +4,7 @@ import type { Net } from "../net";
 import type { InteriorSystem } from "../interiors";
 import type { Controls } from "../player/controls";
 import { prefs, setPrefs } from "../ui/prefs";
+import { keyIndex } from "../ui/wheelKeys";
 import { lakeAt } from "../sim/iceField";
 import { freeSpotNear } from "./freeSpot";
 
@@ -176,7 +177,7 @@ export class SpawnNear {
     this.o.controls.unlock();
     this.keyH = (e) => {
       if (this.phase !== "pick") return;
-      const n = Number(e.key);
+      const n = keyIndex(e.code) + 1;
       if (n >= 1 && n <= this.choices.length) {
         this.sel = n - 1;
         this.confirm();

@@ -13,4 +13,5 @@ Old clients and old servers talk to new ones, and saves and other players refere
 3. Validate the new field in `game/worker/room.ts` (a quest message: in `game/worker/questChecks/`) and treat a missing field as the old behaviour.
 4. Ids for venues, lifts, pistes, roads and spawns are append-only.
 5. Add or update a unit test in `game/tests` that decodes a message without the new field.
-6. Server or multiplayer changes count as risky: the review adds the silent-failure-hunter and pr-test-analyzer agents (see the review skill).
+6. Play the change with the last release and this checkout in one room, started from each side, with `tools/run-e2e.sh --versions` ("Old and new version together" in docs/agent-testing-run.md).
+7. Server or multiplayer changes count as risky: the review adds the silent-failure-hunter and pr-test-analyzer agents (see the review skill).

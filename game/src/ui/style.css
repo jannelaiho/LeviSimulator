@@ -827,8 +827,8 @@ html:has(.overlay.help.show) .ui .hud-prompt {
 }
 .pop-card footer {
   position: sticky;
-  bottom: 0;
-  padding: 6px 0;
+  bottom: -12px;
+  padding: 6px 0 12px;
   background: inherit;
 }
 .pop-card button {
@@ -845,6 +845,9 @@ html:has(.overlay.help.show) .ui .hud-prompt {
 .pop-card button:focus-visible {
   background: var(--sign);
   color: var(--ink);
+}
+.pop-card button kbd {
+  margin: 0 -6px 0 6px;
 }
 
 /* the small clock at the top during a timed run: a race, a ghost, the Run of the day */

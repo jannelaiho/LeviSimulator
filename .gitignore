@@ -4,7 +4,7 @@
 .dev.vars*
 
 # dependencies and build output
-node_modules/
+node_modules
 dist/
 .wrangler/
 

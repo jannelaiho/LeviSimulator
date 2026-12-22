@@ -9,7 +9,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "moose",
-  hash: 22,
   destination: false,
   inToday: false,
   alert: { title: "Moose on the road", text: "A moose is standing on the main road and the cars are queuing", at: true },

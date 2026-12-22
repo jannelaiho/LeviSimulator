@@ -214,6 +214,29 @@ const finishRelay = (p) => {
 };
 
 {
+  const { a, b, c, d, pass } = relayOfFour();
+  const offered = () => {
+    b.tick();
+    return b.as(() => b.coop.passTarget(b.s)?.id);
+  };
+  b.ski(120);
+  Object.assign(a, { x: b.x + 1, z: b.z });
+  Object.assign(c, { x: b.x + 5, z: b.z });
+  d.z = b.z + 200;
+  assert.equal(offered(), 3, "the baton is offered to who still needs a leg, not to a nearer friend who is done");
+  c.z = b.z + 200;
+  assert.equal(offered(), 1, "with nobody else near, a friend who is done can hold it");
+  assert.ok(b.pass(c));
+  pass(1);
+  c.ski(120);
+  assert.ok(c.pass(d));
+  pass(1);
+  finishRelay(d);
+  pass(2);
+  assert.deepEqual([a.paid, b.paid, c.paid, d.paid], Array(4).fill(["relay"]), "four friends finish the relay and are paid once each");
+}
+
+{
   const { a, b, pass, refused } = relay();
   b.reload(15);
   assert.equal(b.group()?.holder, 2, "a reloaded baton holder still holds it");

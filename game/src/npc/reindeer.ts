@@ -143,6 +143,8 @@ export class Reindeer {
   private blockCooldown = 20;
   /** x, z pairs: places where drivers have warned about reindeer. A herd nobody sees moves to each. */
   readonly called: number[] = [];
+  /** x, z pairs: called places the player has been at, whose herd may move on to the next one */
+  private readonly passed: number[] = [];
   private callT = 0;
 
   constructor(
@@ -287,12 +289,12 @@ export class Reindeer {
     }
   }
 
-  nearest(x: number, z: number, r: number, out: { x: number; z: number }): number {
+  nearest(x: number, z: number, r: number, out: { x: number; z: number }, fits: (x: number, z: number) => boolean = () => true): number {
     let best = r;
     for (const d of this.deer) {
       if (!d.active || d.dead || d.ridden) continue;
       const q = dist2(d.x - x, d.z - z);
-      if (q >= best) continue;
+      if (q >= best || !fits(d.x, d.z)) continue;
       best = q;
       out.x = d.x;
       out.z = d.z;
@@ -304,27 +306,49 @@ export class Reindeer {
     this.callT -= c.dt;
     if (!this.called.length || this.callT > 0) return;
     this.callT = CALL_CHECK_S;
+    this.notePassed(c);
     for (let i = 0; i < this.called.length; i += 2) this.bringHerd(c, this.called[i], this.called[i + 1]);
   }
 
+  private notePassed(c: Ctx): void {
+    const { called, passed } = this;
+    for (let i = passed.length - 2; i >= 0; i -= 2) if (dist2(passed[i] - c.px, passed[i + 1] - c.pz) > CALL_MAX_M) passed.splice(i, 2);
+    for (let i = 0; i < called.length; i += 2) {
+      const x = called[i],
+        z = called[i + 1];
+      if (dist2(x - c.px, z - c.pz) < CALL_TAKE_M && !this.hasPassed(x, z)) passed.push(x, z);
+    }
+  }
+
+  private hasPassed(x: number, z: number): boolean {
+    for (let i = 0; i < this.passed.length; i += 2) if (this.passed[i] === x && this.passed[i + 1] === z) return true;
+    return false;
+  }
+
   private bringHerd(c: Ctx, x: number, z: number): void {
-    if (dist2(x - c.px, z - c.pz) > CALL_MAX_M || this.world.pisteAt(x, z)) return;
+    if (dist2(x - c.px, z - c.pz) > CALL_MAX_M || this.hasPassed(x, z) || this.world.pisteAt(x, z)) return;
     if (this.deer.some((d) => d.active && dist2(d.x - x, d.z - z) < CALL_THERE_M)) return;
     // spawnHidden also looks 4 s ahead, so it never lets a herd in for a driver coming straight at the place
     const far = dist2(x - c.cam.x, z - c.cam.z) > CALL_FAR_M;
     if (!c.fill && !far && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) return;
-    for (let h = 0; h < HERDS; h++) {
-      if (!this.deer.every((d) => !d.active || d.herd !== h || (this.unwatched(c, d) && !this.calledTo(d)))) continue;
-      for (const d of this.deer) if (d.herd === h) d.active = false;
-      this.herdX[h] = x;
-      this.herdZ[h] = z;
-      this.placeHerd(h, x, z, 3 + this.rng.int(5));
-      return;
-    }
+    let h = this.freeHerd(c, true);
+    if (h < 0) h = this.freeHerd(c, false);
+    if (h < 0) return;
+    for (const d of this.deer) if (d.herd === h) d.active = false;
+    this.herdX[h] = x;
+    this.herdZ[h] = z;
+    this.placeHerd(h, x, z, 3 + this.rng.int(5));
   }
 
-  private calledTo(d: Deer): boolean {
-    for (let i = 0; i < this.called.length; i += 2) if (dist2(this.called[i] - d.x, this.called[i + 1] - d.z) < CALL_THERE_M) return true;
+  private freeHerd(c: Ctx, keepPassed: boolean): number {
+    for (let h = 0; h < HERDS; h++) if (this.deer.every((d) => !d.active || d.herd !== h || (this.unwatched(c, d) && !this.calledTo(d, keepPassed)))) return h;
+    return -1;
+  }
+
+  private calledTo(d: Deer, evenPassed: boolean): boolean {
+    const { called } = this;
+    for (let i = 0; i < called.length; i += 2)
+      if (dist2(called[i] - d.x, called[i + 1] - d.z) < CALL_THERE_M && (evenPassed || !this.hasPassed(called[i], called[i + 1]))) return true;
     return false;
   }
 

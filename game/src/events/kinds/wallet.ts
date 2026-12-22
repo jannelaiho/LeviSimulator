@@ -9,7 +9,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "wallet",
-  hash: 20,
   destination: false,
   inToday: false,
   alert: { title: "Lost wallet on the street", text: "Somebody dropped it on the village main road", at: true },

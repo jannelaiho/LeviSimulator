@@ -20,7 +20,8 @@ Usage:
   build, Worker, lock and gate, without a header or a change to the job list. --gfx defaults to low.
 --players keeps N (1 to 4) online players open in one room and runs each step file (NAME.mjs) saved into --steps
   (default: a new folder, printed at the start), writing its result to NAME.out; a file named "stop" there ends it. See
-  game/tests/e2e/helpers/players.mjs and docs/agent-testing-run.md.
+  game/tests/e2e/helpers/players.mjs and docs/agent-testing-run.md. A file named "rebuild" there builds the code again and
+  reloads the players.
 --phone opens every --players player as a phone (844x390, touch).
 --webkit opens the --players players in WebKit, Safari's engine; with --phone, as an iPhone.
 --query adds to every --players page address, such as "&date=2026-12-24".
@@ -313,6 +314,7 @@ assets=
 if [ -n "${E2E_FLAGS:-}" ]; then
   VITE_FLAGS=$E2E_FLAGS npx vite build --outDir "$tmp/dist" --emptyOutDir
   assets="$tmp/dist"
+  export E2E_DIST="$assets"
 fi
 pid=
 turn_pid=

@@ -76,6 +76,8 @@ export interface EventsNet {
   readonly remotes: {
     readonly map: Map<number, { nick: string; cur: { x: number; z: number; interior: string; mode: string } | null }>;
     readonly list: readonly { cur: { x: number; z: number; interior: string; mode: string } | null }[];
+    clockKnown(): boolean;
+    serverNow(): number;
   };
   readonly client: { readonly isOnline: boolean };
   readonly chat: { line(kind: "chat" | "sys" | "err", text: string, nick?: string, color?: string): void };
@@ -217,6 +219,8 @@ export class EventSystem {
     planExits(this.P.barWalk, ENTOURAGE);
     this.rules = new Rules(this.P);
     this.rules.starAt = (h, out) => this.starAt(h, out);
+    const net = o.net;
+    if (net) this.rules.clock = () => (net.client.isOnline && net.remotes.clockKnown() ? net.remotes.serverNow() : Date.now()) / 1000;
     this.storm = new Storm(o.scene);
     const g = new THREE.Group();
     g.name = "events";
@@ -318,8 +322,7 @@ export class EventSystem {
         this.karaoke.showBoard(rows);
       }
     }
-    const net = this.o.net;
-    void net;
+    this.rules.startSlot = (this.o.net?.selfId ?? 0) % 3;
     for (let i = s.events.length - 1; i >= before; i--) if (s.events[i].text.startsWith("📣")) s.events.splice(i, 1);
     this.togetherBonus(s);
   }
@@ -545,7 +548,7 @@ export class EventSystem {
       auroraOn = 0,
       stormOn = 0;
     for (const h of list) {
-      const live = now >= h.start && now < h.end;
+      const live = now >= h.start && (now < h.end || this.rules.inHeat(s, h));
       // only within the first game minutes of it, so a reload or a clock jump into the middle of one stays quiet
       const alert = kindDef(h.kind)?.alert;
       const alertOn = !!alert && (alert.only?.(s) ?? true);

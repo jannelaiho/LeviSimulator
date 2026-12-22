@@ -13,6 +13,7 @@ import {
   dayPlan,
   mmToClock,
   raceOrder,
+  raceOrderOn,
   REINDEER,
   REINDEER_ODDS,
   sculptureWinner,
@@ -31,7 +32,7 @@ export interface HappState {
   bet?: { id: string; deer: number; amount: number } | null;
   vote?: { id: string; pick: number } | null;
   run?: { id: string; t: number; next: number; missed: number; still: number } | null;
-  best?: { id: string; t: number; paid: boolean } | null;
+  best?: { id: string; t: number; paid: boolean; won?: number } | null;
   dares?: { id: string; n: number; cd: number } | null;
   air?: AirRun | null;
   sled?: SledRun | null;
@@ -59,6 +60,7 @@ export interface AirRun {
   prevD: number;
   best: number;
   paid: boolean;
+  won?: number;
   last: AirResult | null;
 }
 export interface SledRun {
@@ -79,6 +81,8 @@ export interface SledRun {
   place: number;
 }
 
+const SLALOM_PRIZES = [150, 80, 40];
+const AIR_PRIZES = [200, 100, 50];
 export const AIR_TRIES = 3;
 export const RAMP_L = 7,
   RAMP_H = 1.9;
@@ -90,6 +94,8 @@ export const DERBY_HEAT = 100,
   DERBY_LINEUP = 12,
   DERBY_LAPS = 2,
   DERBY_CPS = 6;
+/** Sideways steps, in metres, that keep players who start together off each other's skis. */
+const START_SIDE = [0, 1.4, -1.4];
 export const DERBY_LANES = [-4, -1.4, 1.4, 4];
 export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;
 
@@ -171,6 +177,16 @@ const DARES = [
   },
 ] as const;
 
+/** What a podium still owes: a better place later in the same contest pays only the difference. */
+function podiumPay(rec: { paid: boolean; won?: number }, prizes: readonly number[], place: number): number {
+  const won = rec.won ?? (rec.paid ? prizes[0] : 0);
+  const prize = prizes[place - 1] ?? 0;
+  if (prize <= won) return 0;
+  rec.won = prize;
+  rec.paid = true;
+  return prize - won;
+}
+
 const near = (s: SimState, x: number, z: number, r: number) => Math.hypot(s.player.x - x, s.player.z - z) <= r;
 const outdoors = (s: SimState) => !s.interior && s.player.mode !== "inside" && !s.blackout;
 const dayOfTime = (t: number) => Math.floor(t / 1440) + 1;
@@ -231,6 +247,8 @@ export class Rules {
   private lastNow = -1;
 
   sledIn = { f: 0, r: 0 };
+  /** 0 to 2: which of the side-by-side start places this player takes. */
+  startSlot = 0;
   clock: () => number = () => Date.now() / 1000;
 
   starAt: (h: Happening, out: number[]) => number = () => STAR_FAR;
@@ -324,6 +342,7 @@ export class Rules {
     this.lastNow = now;
     const st = s.stats;
     const out = outdoors(s);
+    this.settleMissedBet(s, now);
     for (const h of this.around(now)) {
       if (h.announce >= 0 && now >= h.announce && now < h.start && this.once(hs, h.id + ":a"))
         this.toast(s, `📣 ${mmToClock(h.start)} ${h.title}${h.title.includes(h.place.replace(/^(at|on|in) /, "")) ? "" : " " + h.place} — ${h.blurb}`);
@@ -477,18 +496,29 @@ export class Rules {
       ];
       const bet = hs.bet && hs.bet.id === h.id ? hs.bet : null;
       let msg = `🦌 Reindeer race result: ${REINDEER[w]} wins! ${lines[Math.floor(hash01(seedT(h), 9) * 3)]}`;
-      if (bet) {
-        if (bet.deer === w) {
-          const win = bet.amount * REINDEER_ODDS[w];
-          s.stats.money += win;
-          s.stats.fun += 20;
-          msg += ` Your bet pays €${win}!`;
-          this.achieve(s, "deer");
-        } else msg += ` Your €${bet.amount} on ${REINDEER[bet.deer]} is now reindeer feed.`;
-        hs.bet = null;
-      }
+      if (bet) msg += this.settleBet(s, bet, w);
       if (bet || close) this.toast(s, msg, bet && bet.deer === w ? "good" : "info");
     }
+  }
+
+  private settleBet(s: S, bet: NonNullable<HappState["bet"]>, winner: number): string {
+    this.state(s).bet = null;
+    if (bet.deer !== winner) return ` Your €${bet.amount} on ${REINDEER[bet.deer]} is now reindeer feed.`;
+    const win = bet.amount * REINDEER_ODDS[winner];
+    s.stats.money += win;
+    s.stats.fun += 20;
+    this.achieve(s, "deer");
+    return ` Your bet pays €${win}!`;
+  }
+
+  /** Sleep, a blackout or time away can carry the clock past the whole race. */
+  private settleMissedBet(s: S, now: number): void {
+    const bet = this.state(s).bet;
+    if (!bet) return;
+    for (const h of this.around(now)) if (h.id === bet.id && now < h.end + 3) return;
+    const winner = raceOrderOn(Number(bet.id.split(":")[0]))[0];
+    const won = bet.deer === winner;
+    this.toast(s, `🦌 You missed the reindeer race: ${REINDEER[winner]} won.${this.settleBet(s, bet, winner)}`, won ? "good" : "info");
   }
 
   private tickSculpture(s: S, h: Happening, now: number, close: boolean): void {
@@ -558,17 +588,17 @@ export class Rules {
       const field = slalomField(h, sl.path.total);
       const place = field.filter((f) => f.t < time).length + 1;
       const prev = hs.best && hs.best.id === h.id ? hs.best : null;
-      if (!prev || time < prev.t) hs.best = { id: h.id, t: time, paid: prev?.paid ?? false };
+      if (!prev || time < prev.t) hs.best = { id: h.id, t: time, paid: prev?.paid ?? false, won: prev?.won };
       const best = hs.best!;
       let msg = `⛷️ FINISH: ${time.toFixed(2)} s${run.missed ? ` (${run.missed} missed gate${run.missed > 1 ? "s" : ""})` : ""} — place ${place}/${field.length + 1}.`;
       s.stats.fun += 12;
       this.attend(s, h);
-      if (place <= 3 && !best.paid) {
-        const prize = [150, 80, 40][place - 1];
-        best.paid = true;
-        s.stats.money += prize;
-        s.stats.fun += 20;
-        msg += ` Podium! €${prize} prize money.`;
+      const first = !best.paid;
+      const pay = podiumPay(best, SLALOM_PRIZES, place);
+      if (pay > 0) {
+        s.stats.money += pay;
+        if (first) s.stats.fun += 20;
+        msg += first ? ` Podium! €${pay} prize money.` : ` A better podium place: €${pay} more.`;
         this.achieve(s, "podium");
       } else if (place > 3) msg += ` Leader: ${field[0].name} ${field[0].t.toFixed(2)} s.`;
       const prize = place === 1 ? this.onSlalomWin?.(s) : null;
@@ -721,12 +751,12 @@ export class Rules {
     st.fun += 6 + total * 0.6;
     this.attend(s, h);
     let msg = `🎿 ${name}, ${air.toFixed(1)} s air. Judges: ${JUDGES.map((j, i) => `${j.split(" ")[0]} ${judges[i].toFixed(1)}`).join(" · ")} = ${total.toFixed(1)}/30. Best so far: ${a.best.toFixed(1)}, place ${place}/${field.length + 1}.`;
-    if (place <= 3 && !a.paid) {
-      const prize = [200, 100, 50][place - 1];
-      a.paid = true;
-      st.money += prize;
-      st.fun += 20;
-      msg += ` Podium! €${prize}.`;
+    const first = !a.paid;
+    const pay = podiumPay(a, AIR_PRIZES, place);
+    if (pay > 0) {
+      st.money += pay;
+      if (first) st.fun += 20;
+      msg += first ? ` Podium! €${pay}.` : ` A better podium place: €${pay} more.`;
       this.achieve(s, "air");
     }
     msg +=
@@ -758,7 +788,7 @@ export class Rules {
 
   derbyGrid(lane: number): [number, number] {
     const D = this.P.derby;
-    const l = DERBY_LANES[lane] ?? 0;
+    const l = (DERBY_LANES[lane] ?? 0) - (lane === 0 ? this.startSlot * 2 : 0);
     return [D.start[0] - D.dir[0] * 4 - D.dir[1] * l, D.start[1] - D.dir[1] * 4 + D.dir[0] * l];
   }
   derbyCp(k: number, out: number[] = [0, 0, 0, 0]): number[] {
@@ -780,14 +810,20 @@ export class Rules {
     return best;
   }
 
+  /** A heat signed up for before the derby closes is still run to its end. */
+  inHeat(s: S, h: Happening): boolean {
+    const r = s.happenings?.sled;
+    return !!r && r.id === h.id;
+  }
+
   stepSled(s: S, dt: number): void {
     const hs = this.state(s);
     const r = hs.sled;
     if (!r) return;
     const p = s.player;
     const D = this.P.derby;
-    const h = this.active(s.time, "derby");
-    if (!h || h.id !== r.id) {
+    const h = this.around(s.time).find((q) => q.id === r.id);
+    if (!h) {
       hs.sled = null;
       if (!r.done) this.toast(s, "The derby is over. The herders take the reindeer home. Yours looks relieved.", "info");
       return;
@@ -985,7 +1021,7 @@ export class Rules {
         case "sculpture":
           if (now >= h.end - 60) {
             const i = this.nearestSculpture(s, 8);
-            if (i >= 0) return { label: `Vote for "${SCULPTURES[i % SCULPTURES.length]}"`, h };
+            if (i >= 0 && !(hs.vote?.id === h.id && hs.vote.pick === i)) return { label: `Vote for "${SCULPTURES[i % SCULPTURES.length]}"`, h };
           }
           break;
         case "santa":
@@ -1086,7 +1122,8 @@ export class Rules {
     a.t = 0;
     a.prevD = -99;
     const K = this.P.kicker;
-    commands.push({ type: "teleport", x: K.start[0], z: K.start[1], yaw: Math.atan2(-K.dir[0], -K.dir[1]) });
+    const side = START_SIDE[this.startSlot];
+    commands.push({ type: "teleport", x: K.start[0] - K.dir[1] * side, z: K.start[1] + K.dir[0] * side, yaw: Math.atan2(-K.dir[0], -K.dir[1]) });
     if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
     if (st.intox > 40) this.toast(s, "Judge Hansi sniffs. 'Liquid courage, ja? Very traditional. Go.'", "drunk");
     this.toast(
@@ -1140,7 +1177,8 @@ export class Rules {
     const [x, z] = this.P.slalom.start;
     const sp = this.P.slalom.path;
     const o = sp.at(3);
-    commands.push({ type: "teleport", x: o[0], z: o[1], yaw: Math.atan2(-o[2], -o[3]) });
+    const side = START_SIDE[this.startSlot];
+    commands.push({ type: "teleport", x: o[0] - o[3] * side, z: o[1] + o[2] * side, yaw: Math.atan2(-o[2], -o[3]) });
     if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
     hs.run = { id: h.id, t: 0, next: 0, missed: 0, still: 0 };
     this.toast(
@@ -1156,9 +1194,10 @@ export class Rules {
   private actSculpture(s: S, h: Happening, hs: HappState): boolean {
     const st = s.stats;
     const i = this.nearestSculpture(s, 8);
+    const first = hs.vote?.id !== h.id;
     hs.vote = { id: h.id, pick: i };
     this.toast(s, `You voted for "${SCULPTURES[i % SCULPTURES.length]}". Results at 17:00.`, "good");
-    st.fun += 3;
+    if (first) st.fun += 3;
     this.attend(s, h);
     return true;
   }

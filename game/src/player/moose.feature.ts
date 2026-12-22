@@ -32,7 +32,9 @@ export default defineFeature("moose", {
       sound: (kind, x, y, z) => horn(kind, { x, y: y + 1, z }),
     });
     ctx.drive.honkListeners.push((v) => friends.honk(v.kind, v.x, v.z));
-    ctx.onFrame("afterNpcs", () => friends.watch(net.remotes.list));
+    ctx.onFrame("afterNpcs", (f) => {
+      if (!f.paused) friends.watch(net.remotes.list);
+    });
     ctx.onDispose(
       net.listenQuest(HORN_QID, (id, _nick, op, data) => {
         if (id !== net.selfId && validHornCall(op, data)) friends.heard(net.remotes.map.get(id));

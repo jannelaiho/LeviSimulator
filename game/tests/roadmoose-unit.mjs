@@ -600,15 +600,20 @@ for (const [how, go] of [
   near.b.friends.honk("van", near.b.x, near.b.z);
   ok(near.r.honks === 1, "honking at a moose that already runs is not sent");
 
-  ok(scare(100, honk("car")).r.honks === 0, "a horn that no moose hears is not sent");
+  const out = scare(85, honk("car"));
+  ok(out.copy === "stand" && out.r.honks === 0, "a horn that no moose hears is not sent");
   ok(scare(30, honk("kicksled")).r.honks === 0, "a kicksled bell is not heard 30 m away");
   ok(scare(15, honk("kicksled")).state === "flee", "but it is at 15 m");
   const alone = scare(100, honk("car"));
-  alone.a.friends.honk("car", ...far(10));
-  ok(alone.r.honks === 0, "a player who runs the moose need not tell the others to scare it");
+  alone.a.mode = "drive";
+  alone.a.car = "car";
+  alone.a.friends.honk("car", alone.a.x, alone.a.z);
+  ok(alone.r.honks === 1 && alone.b.horns.length === 1, "the others also hear the horn of the player who runs the moose");
 
   const lies = scare(30, (r, b) => r.clients[0].friends.heard({ cur: b.cur() }));
   ok(lies.state !== "flee" && !lies.a.horns.length, "a horn from somebody who is not driving is ignored");
+  const parked = scare(30, (r, b) => r.clients[0].friends.heard({ cur: { ...b.cur(), mode: "drive", veh: 1, interior: "bar" } }));
+  ok(parked.state !== "flee", "so is one from indoors");
   const gone = scare(30, (r) => r.clients[0].friends.heard(undefined));
   ok(gone.state !== "flee", "and so is one from somebody who has left");
 
@@ -616,6 +621,16 @@ for (const [how, go] of [
   ok(scare(40, gesture(1)).state === "flee", "a friend's loud gesture 40 m away scares it");
   ok(scare(40, gesture(2)).state !== "flee", "a quiet one does not");
   ok(scare(50, gesture(1)).state !== "flee", "nor does a loud one further off");
+  const held = scare(60, gesture(1));
+  [held.b.x, held.b.z] = far(30, -1);
+  held.r.run(1);
+  ok(own(held.a)[0].state !== "flee", "a gesture is heard where it starts, not where a friend still making it goes");
+  const driver = scare(40, (_r, b) => {
+    b.mode = "drive";
+    b.car = "car";
+    b.emote = 1;
+  });
+  ok(driver.state !== "flee", "one from somebody at the wheel does not count");
   const indoors = scare(40, (_r, b) => {
     b.interior = true;
     b.emote = 1;

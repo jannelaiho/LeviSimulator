@@ -14,7 +14,7 @@ interface Friend {
 }
 
 interface Deps {
-  herd: { readonly mirrors: readonly Moose[]; noise(x: number, z: number, r: number): void };
+  herd: { readonly list: readonly Moose[]; readonly mirrors: readonly Moose[]; noise(x: number, z: number, r: number): void };
   kinds: readonly VehicleKind[];
   send: () => void;
   sound: (kind: VehicleKind, x: number, y: number, z: number) => void;
@@ -26,14 +26,11 @@ export class FriendNoise {
 
   constructor(private readonly o: Deps) {}
 
-  /** This player sounds the horn: worth telling only when it reaches a moose that somebody else runs. */
+  /** This player sounds the horn: the others are told only when it reaches a moose. */
   honk(kind: VehicleKind, x: number, z: number): void {
-    const reach = hornReach(kind);
-    for (const m of this.o.herd.mirrors)
-      if (m.active && !GONE.has(m.state) && Math.hypot(m.x - x, m.z - z) < reach) {
-        this.o.send();
-        return;
-      }
+    const { list, mirrors } = this.o.herd;
+    const hears = (m: Moose): boolean => m.active && !GONE.has(m.state) && Math.hypot(m.x - x, m.z - z) < hornReach(kind);
+    if (mirrors.some(hears) || list.some(hears)) this.o.send();
   }
 
   heard(from: Friend | undefined): void {

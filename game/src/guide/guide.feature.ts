@@ -26,6 +26,7 @@ export default defineFeature("guide", {
       openGuide: (id) => phone.openAt("guide", id),
       closePhone: () => phone.close(),
       openApp: (a) => (a === "map" ? (phone.close(), ctx.ui.toggleMap(true)) : phone.openAt(a === "friends" ? "calls" : a)),
+      arriving: () => !!ctx.maybe("arrival")?.now(),
       online: () => net.client.isOnline,
       tourStart: (id) => tours.startOf(id),
       tourDesk: () => tours.desk ?? null,

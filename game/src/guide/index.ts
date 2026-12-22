@@ -25,6 +25,8 @@ export interface GuideOptions {
   openGuide: (id?: string) => void;
   closePhone: () => void;
   openApp: (app: GuideApp) => void;
+  /** the arrival steps are still showing the way */
+  arriving: () => boolean;
   online: () => boolean;
   tourStart: ((id: TourId) => Pos | null) | null;
   tourDesk: () => Pos | null;
@@ -366,6 +368,7 @@ export class Guide {
     if ((this.checkT -= dt) > 0) return;
     this.checkT = 5;
     if (this.playT < FIRST_S || this.tips >= MAX_TIPS || this.playT - this.lastTip < GAP_S || this.wp) return;
+    if (this.o.arriving()) return;
     if (s.blackout || s.player.mode === "drive") return;
     const c = this.ctx();
     let best: { e: GuideEntry; text: string; d: number } | null = null;

@@ -461,16 +461,49 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
   joins.run(M.realSecs(2037 - joins.now) - 1);
   ok(after.glue.stage === "held" && after.pay === 0, "one who joins after the catcher left, even with the driver's old id, finds it caught and is not paid");
 
-  forget();
-  const quit = game([3, 8]);
-  const [watcher, driver] = quit.clients;
-  watcher.me = { s: 34, l: 60 };
-  driver.me = { s: -6, l: 16 };
-  while (homeOf(driver.glue.deer) > 8 || quit.now < 2010) quit.run(TICK, drive(driver));
-  driver.on = false;
-  driver.me = null;
-  quit.run(12);
-  ok(watcher.glue.stage === "held" && watcher.pay === 0, "somebody who only watched is not paid when the driver drops out just before the end");
+  const watched = [
+    [34, 60],
+    [30, 18],
+    [34, 30],
+    [36, 32],
+    [44, 30],
+  ].map(([s, l]) => {
+    forget();
+    const quit = game([3, 8]);
+    const [watcher, driver] = quit.clients;
+    watcher.me = { s, l };
+    driver.me = { s: -6, l: 16 };
+    while (homeOf(driver.glue.deer) > 8 || quit.now < 2010) quit.run(TICK, drive(driver));
+    driver.on = false;
+    driver.me = null;
+    quit.run(M.realSecs(2036 - quit.now));
+    return `${watcher.glue.stage} ${watcher.pay}`;
+  });
+  ok(
+    watched.every((w) => w === "held 0"),
+    `somebody who only watched, wherever they stood, is not paid when the driver drops out just before the end (${watched})`,
+  );
+  {
+    const push = (herd, id, from, secs) => {
+      for (let i = 0; i < secs / DT; i++) {
+        herd.put(id, from, 32, false);
+        herd.pick({ ...M.newBolter(), s: 60, l: 32 }, DT);
+      }
+    };
+    const all = () => true;
+    const scare = new M.Herd();
+    push(scare, 8, 66, 5);
+    push(scare, 3, 66, 1);
+    ok(scare.best(all) === 8 && scare.best((id) => id === 3) === null, "when nobody drove it far, it is the catch of the one it ran from longest");
+    const jumpy = new M.Herd();
+    const at = { ...M.newBolter(), s: 60, l: 32 };
+    push(jumpy, 8, 68, 1);
+    at.s = 61;
+    jumpy.moved();
+    jumpy.put(8, 68, 32, false);
+    jumpy.pick(at, DT);
+    ok(jumpy.closing < 0.1, "the room putting the deer elsewhere is not somebody charging at it");
+  }
 
   forget();
   const nap = game([3, 8]);
@@ -510,7 +543,9 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
   goes.me = { s: -6, l: 16 };
   while (goes.glue.stage !== "held" && roam.now < 2036) roam.run(TICK, drive(goes));
   goes.room = "other";
+  const credit = goes.glue.herd.gained(M.ME);
   roam.run(9);
+  ok(credit > M.HELP_MIN_M && goes.glue.herd.gained(M.ME) === 0, "what was driven in one room does not count in the next");
   ok(goes.pay >= M.PAY_MIN && there.glue.stage === "loose", "moving to another room does not end the chase there");
 
   ok(M.helperPay(M.HELP_MIN_M - 1, 80) === 0 && M.helperPay(M.HELP_MIN_M, 80) === 40, "a helper has to have driven it some way");
@@ -562,6 +597,11 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
   lone.update(day("w:bolt"), 2010 + TICK / 2, TICK, null);
   link.frame(TICK, 2010, true);
   ok(link.keeper.id === 3 && lone.follows && Math.abs(lone.deer.s - 50) < 2, "but from a player by the field, who then decides when it is caught");
+  const beside = { s: lone.deer.s + 9, l: lone.deer.l, loud: false };
+  lone.update(day("w:bolt"), 2010.05, TICK, beside);
+  link.hear(3, "prog", lone.word().with(2, Math.round(lone.deer.s * 100) + 90));
+  lone.update(day("w:bolt"), 2010.05, TICK, beside);
+  ok(lone.herd.closing < 1, "the keeper moving the deer nearer to somebody is not a charge");
   lone.deer.s = HOME.s + 1;
   lone.deer.l = HOME.l;
   lone.update(day("w:bolt"), 2010.1, TICK, null);

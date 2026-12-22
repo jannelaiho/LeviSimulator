@@ -272,7 +272,8 @@ export class Wheels {
       const c = this.cur;
       if (c) applyEmote(p, c.id, this.at(), !!o.getState().carry?.hand, o.rig.pitch - 0.3);
     };
-    o.net.emoteBits = () => (this.cur ? emoteToBits(this.cur.id) : 0);
+    const prevBits = o.net.emoteBits;
+    o.net.emoteBits = () => (this.cur ? emoteToBits(this.cur.id) : (prevBits?.() ?? 0));
     emoteEvents.onRemote = (id, em) => this.remoteBubble(id, em);
 
     document.addEventListener(

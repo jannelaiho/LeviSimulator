@@ -58,6 +58,10 @@ async function serve() {
 
 const key = (page, code, type) =>
   page.evaluate(([code, type]) => void document.body.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true })), [code, type]);
+const openGear = async (page) => {
+  await page.locator(".tc .tc-menu").tap({ timeout: 10000 });
+  await page.locator(".tc-top .b", { hasText: "Gear and emotes" }).tap({ timeout: 5000 });
+};
 const press = async (page, code) => {
   await key(page, code, "keydown");
   await key(page, code, "keyup");
@@ -169,7 +173,7 @@ function playStates(phone) {
     })),
     {
       name: "wheel",
-      open: (p) => (phone ? p.locator(".tc .tc-items").tap({ timeout: 10000 }) : key(p, "Tab", "keydown")),
+      open: (p) => (phone ? openGear(p) : key(p, "Tab", "keydown")),
       is: marked("wheel-open"),
       close: async (p) => (phone ? press(p, "Escape") : key(p, "Tab", "keyup")),
     },

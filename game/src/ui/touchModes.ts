@@ -169,7 +169,6 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc-gp .b{border-radius:50%;padding:3px 0 0;font-size:14px}
 .tc-gp .b.big{background:var(--sign);color:var(--ink);font-size:15px}
 .tc-gp .b.big.dn{background:var(--paper)}
-.tc-gp .b small{display:block;font:500 11px/1 var(--f-body);text-transform:none;letter-spacing:0;opacity:.8;margin-top:2px}
 .tc-gp .b{flex-direction:column}
 .tc-gp :is(.r2,.r3){font-size:26px;line-height:.8}
 .tc-gp .r1{right:16px;bottom:16px;width:calc(88px*var(--u));height:calc(88px*var(--u))!important}
@@ -194,30 +193,30 @@ html.tc-game .hud-tl{visibility:hidden}
 .tc:not([data-m=foot]):not([data-m=ski]):not([data-m=seated]) .tc-tags{display:none}
 `;
 
-type PadBtn = { code: string; label: string; sub?: string; pos: string; kind: "hold" | "tap" | "confirm"; big?: boolean };
+type PadBtn = { code: string; label: string; pos: string; kind: "hold" | "tap" | "confirm"; big?: boolean };
 
 export function padFor(mg: string): PadBtn[] | null {
   switch (mg) {
     case "darts":
       return [
-        { code: "Space", label: "Throw", sub: "drag to aim", pos: "r1", kind: "tap", big: true },
+        { code: "Space", label: "Throw", pos: "r1", kind: "tap", big: true },
         { code: "Escape", label: "Quit", pos: "quit", kind: "confirm" },
       ];
     case "arm":
       return [
-        { code: "Space", label: "Pull", sub: "on the pulse", pos: "r1", kind: "tap", big: true },
+        { code: "Space", label: "Pull", pos: "r1", kind: "tap", big: true },
         { code: "Escape", label: "Give up", pos: "quit", kind: "confirm" },
       ];
     case "molkky":
       return [
-        { code: "Space", label: "Throw", sub: "drag: aim", pos: "r1", kind: "tap", big: true },
-        { code: "KeyW", label: "+", sub: "power", pos: "r2", kind: "hold" },
-        { code: "KeyS", label: "−", sub: "power", pos: "r3", kind: "hold" },
+        { code: "Space", label: "Throw", pos: "r1", kind: "tap", big: true },
+        { code: "KeyW", label: "+", pos: "r2", kind: "hold" },
+        { code: "KeyS", label: "−", pos: "r3", kind: "hold" },
         { code: "Escape", label: "Quit", pos: "quit", kind: "confirm" },
       ];
     case "ice":
       return [
-        { code: "Space", label: "Jig", sub: "hold: reel", pos: "r1", kind: "hold", big: true },
+        { code: "Space", label: "Jig", pos: "r1", kind: "hold", big: true },
         { code: "Escape", label: "Stand up", pos: "quit", kind: "tap" },
       ];
     case "karaoke":
@@ -230,7 +229,7 @@ export function padFor(mg: string): PadBtn[] | null {
       ];
     case "avanto":
       return [
-        { code: "Space", label: "Breathe", sub: "on the cue", pos: "r1", kind: "tap", big: true },
+        { code: "Space", label: "Breathe", pos: "r1", kind: "tap", big: true },
         { code: "KeyE", label: "Climb out", pos: "quit", kind: "tap" },
       ];
     case "pick":
@@ -299,7 +298,7 @@ export class TouchModes {
     this.holBtn = this.btn("gun hol", "Holster", (d) => d && h.guns?.holster());
     this.rldBtn = this.btn("gun rld", "Reload", (d) => d && h.guns?.reloadKey());
     this.scpBtn = this.btn("gun scp", "Scope", (d) => d && this.cycleScope());
-    this.brtBtn = this.btn("gun brt", "Hold<br>breath", (d) => h.guns?.setBreath(d));
+    this.brtBtn = this.btn("gun brt", "Breath", (d) => h.guns?.setBreath(d));
     this.sidBtn = this.btn("gun sid", "⇄", (d) => d && h.guns?.swapShoulder());
     this.btn("mnt big", "Gallop", (d) => ((this.gallop = d), h.restick()));
     this.btn("dby big", "Hyvä<br>poro!", (d) => h.send("KeyW", d));
@@ -488,7 +487,7 @@ export class TouchModes {
     this.el.classList.toggle("tc-aimed", aimed);
     this.el.classList.toggle("tc-scoped", aimed && g.scoped);
     this.aimBtn.classList.toggle("lit", aimed);
-    this.aimBtn.textContent = aimed ? "Aimed" : "Aim";
+    this.aimBtn.textContent = "Aim";
     vis(this.fireBtn, true);
     vis(this.holBtn, !aimed);
     vis(this.aimBtn, true);
@@ -526,7 +525,7 @@ export class TouchModes {
     this.gp.innerHTML = "";
     for (const k of spec) {
       const b = div(`b ${k.pos}${k.big ? " big" : ""}`, this.gp);
-      b.innerHTML = `${esc(k.label)}${k.sub ? `<small>${esc(k.sub)}</small>` : ""}${k.kind === "confirm" ? '<i class="ring"></i>' : ""}`;
+      b.innerHTML = `${esc(k.label)}${k.kind === "confirm" ? '<i class="ring"></i>' : ""}`;
       b.dataset.code = k.code;
       let id = -1,
         timer = 0;

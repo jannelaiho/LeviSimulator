@@ -603,7 +603,7 @@
       0 0 0 3px var(--mi);
   }
   .tc .tc-top .b:not(.dn),
-  .tc .tc-act .b:is(.tc-ph, .tc-items):not(.dn),
+  .tc .tc-act .b.tc-ph:not(.dn),
   &.touch .snd-btn {
     background-color: var(--mi) !important;
     box-shadow: 0 0 0 1.5px var(--mp);

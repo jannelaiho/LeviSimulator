@@ -674,7 +674,7 @@
     background: var(--k-blue);
     color: var(--k-paper);
   }
-  .tc.arc :is(.tc-ph, .tc-items, .tc-menu):not(.dn) {
+  .tc.arc :is(.tc-ph, .tc-menu):not(.dn) {
     border-color: var(--k-line);
     background: var(--k-paper);
     background-clip: padding-box;

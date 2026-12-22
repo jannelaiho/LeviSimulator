@@ -1140,8 +1140,8 @@ export class NpcShare {
     if (!isInstructorLook(c.r.look) && inClass(c)) {
       for (const q of this.copies.values())
         if (isInstructorLook(q.r.look) && this.sameClass(c, q)) {
-          if (q.age < SEND_S * 3) return;
-          lead = q;
+          if (q.age >= SEND_S * 3) lead = q;
+          else if (c.age < SKI_STALE_S - 0.5) return;
         }
       if (lead === c) leader = this.adoptedInstructor(c.owner, s.x, s.z);
     }
@@ -1210,9 +1210,9 @@ export class NpcShare {
   private twinOf(id: number, look: Look, x: number, z: number): "none" | "swapped" | "held" {
     for (const [k, q] of this.copies) {
       const s = q.r.cur;
-      if (q.kind !== NPC_KIND.skier || q.owner === id || !s || !sameLook(q.r.look, look)) continue;
+      if (q.kind !== NPC_KIND.skier || q.owner === id || !sameLook(q.r.look, look)) continue;
       if (q.age < SEND_S * 3 && q.owner < id) return "held";
-      const near = Math.hypot(s.x - x, s.z - z) < SAME_R;
+      const near = !s || Math.hypot(s.x - x, s.z - z) < SAME_R;
       if (!near && !unseen(this.sight, s.x, s.y, s.z)) return "held";
       this.dropCopy(k, q);
       return near ? "swapped" : "none";

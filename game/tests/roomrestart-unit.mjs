@@ -50,14 +50,14 @@ class Socket {
   close() {}
 }
 
-/** The room of one server; `restart` throws the object and its connections away and keeps only what was stored. */
+/** The room of one server; `start` throws the object away and keeps what was stored, and the given connections (hibernation). */
 class Server {
   disk = new Map();
   constructor() {
     this.sockets = [];
   }
-  async start() {
-    this.sockets = [];
+  async start(sockets = []) {
+    this.sockets = sockets;
     timers = [];
     let ready;
     const ctx = {
@@ -128,5 +128,62 @@ srv.sockets = [];
 wait(31_000);
 await srv.start();
 ok(!srv.join("Aino", TOK.a).w.players.length, "a room everybody left holds nobody after a restart");
+
+const room = async (...who) => {
+  const s = new Server();
+  await s.start();
+  const ps = who.map((n) => s.join(n, n.toLowerCase().repeat(3)));
+  wait(3000);
+  return [s, ...ps];
+};
+const left = (p) => p.ws.sent.filter((m) => m[0] === "l").join();
+const TWO = ["Aino", "Boris"];
+const tok = (n) => n.toLowerCase().repeat(3);
+{
+  const [s, p] = await room(...TWO);
+  await s.start(s.sockets);
+  wait(40_000);
+  ok(!left(p) && !s.room.held.map.size, "a room that only slept, with everyone still connected, waits for nobody and says nobody left");
+}
+{
+  const [s, p] = await room(...TWO);
+  await s.room.webSocketClose(p.ws, 1000, "");
+  wait(1000);
+  await s.start();
+  ok(names(s.join("Doris", "dddddddddd").w) === "2:Boris", "who said goodbye just before a restart is not waited for");
+}
+{
+  const [s] = await room(...TWO);
+  await s.start();
+  s.join("Boris", tok("Boris"));
+  wait(3000);
+  await s.start();
+  ok(s.join("Aino", tok("Aino")).w.re === 1, "who was still on the way back at a second restart keeps the place");
+}
+{
+  const [s] = await room(...TWO);
+  await s.start();
+  wait(32_000);
+  ok(!s.disk.get("roster").players.length, "a restarted room nobody comes back to forgets them by itself");
+}
+{
+  const [s] = await room(...TWO);
+  now += 86_400_000;
+  await s.start();
+  const w = s.join("Aino", "newtabnewtab").w;
+  ok(w.nick === "Aino" && !w.players.length, "the next day nobody is waited for and the name is free");
+}
+{
+  const [s, p] = await room(...TWO);
+  s.room.conns.get(p.ws).a.s = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""];
+  for (let i = 0; i < 200; i++) {
+    await s.say(p.ws, ["s", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""]);
+    now += 11_000;
+    for (const c of s.room.conns.values()) c.a.rx = now;
+    wait(1000);
+  }
+  await s.start();
+  ok(s.join("Aino", tok("Aino")).w.re === 1, "after a long quiet evening a restart still finds everyone");
+}
 
 process.exit(bad ? 1 : 0);

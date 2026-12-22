@@ -63,11 +63,10 @@ export class HeldSlots {
   }
 
   /** holds everyone in a saved roster who has no live connection; true when there was someone */
-  holdLost(roster: unknown, liveIds: ReadonlySet<number>, now: number): boolean {
-    if (!Array.isArray(roster)) return false;
+  holdLost(roster: readonly RosterEntry[], liveIds: ReadonlySet<number>, now: number): boolean {
     let any = false;
-    for (const e of roster as RosterEntry[]) {
-      if (!e || typeof e.tok !== "string" || !(e.id > 0) || liveIds.has(e.id) || this.hasId(e.id)) continue;
+    for (const e of roster) {
+      if (liveIds.has(e.id) || this.hasId(e.id)) continue;
       this.hold({ ...rosterEntry(e), s: null, rx: now }, now);
       any = true;
     }

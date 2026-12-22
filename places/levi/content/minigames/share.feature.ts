@@ -24,8 +24,12 @@ const RETRY_MAX = 4;
 const ASK_S = 4;
 
 type Net = Handles["net"];
+/** a guest's own throw until its result is heard, with the seat's score before it */
+type OwnThrow = { data: number[]; at: number; score: number; misses: number };
 type Link = ReturnType<typeof createLink>;
 
+/** a throw the host has not answered for this long never reached it */
+const RESEND_S = 8;
 /** how long a player whose own connection is away keeps their place in a friend's game; the room holds their id a little longer */
 const AWAY_S = 25;
 
@@ -47,6 +51,8 @@ function createLink(ctx: AppContext, net: Net, molkky: Molkky, ice: IceFishing) 
     askedT: -99,
     opens: 0,
     awayAt: 0,
+    id: 0,
+    mine: null as OwnThrow | null,
   };
 }
 
@@ -55,8 +61,7 @@ function online(w: Link): boolean {
 }
 
 function send(w: Link, op: string, qid: string, data: (number | string)[]): void {
-  // a throw made while the connection is away still counts if it comes back in time
-  if (!online(w) && op !== "mark") return;
+  if (!online(w)) return;
   if (!w.net.sendQuest(op, qid, data) && w.retry.length < RETRY_MAX) w.retry.push([op, qid, data]);
 }
 
@@ -90,8 +95,11 @@ function installMolkkyShare(w: Link): void {
     threw: (seat, yaw, power, from) => {
       const g = w.follow.game;
       const head = w.molkky.guest && g ? [g.host, g.run] : w.run ? [w.net.selfId, w.run] : null;
-      if (head)
-        send(w, "mark", MOLKKY_QID, [...head, seat, Math.round(yaw * 1000), Math.round(power * 1000), Math.round(from.x * 100), Math.round(from.z * 100)]);
+      if (!head) return;
+      const data = [...head, seat, Math.round(yaw * 1000), Math.round(power * 1000), Math.round(from.x * 100), Math.round(from.z * 100)];
+      const own = w.molkky.guest && g ? g.seats[seat] : null;
+      w.mine = own ? { data, at: now(), score: own.score, misses: own.misses } : null;
+      send(w, "mark", MOLKKY_QID, data);
     },
     resolved: (seat, next, winner, pts) => {
       if (!w.run) return;
@@ -126,6 +134,23 @@ function toMyGame(w: Link, id: number, nick: string, op: string, data: unknown[]
   } else if (op === "leave" && seat >= 3) w.molkky.friendGone(seat, true);
 }
 
+/** Sends a lost throw again; true when the throw did count but the whole round after it was missed, so it is our turn anew. */
+function missedRound(w: Link, g: HeardGame): boolean {
+  const o = w.mine;
+  if (!o || w.molkky.phase !== "wait") return false;
+  const seat = g.seats[o.data[2]];
+  const answered = !seat || seat.score !== o.score || seat.misses !== o.misses;
+  if (o.data[0] !== g.host || o.data[1] !== g.run || g.turn !== o.data[2] || answered) {
+    w.mine = null;
+    return answered;
+  }
+  if (now() - o.at >= RESEND_S) {
+    o.at = now();
+    send(w, "mark", MOLKKY_QID, o.data);
+  }
+  return false;
+}
+
 function onMolkky(w: Link, id: number, nick: string, op: string, data: unknown[]): void {
   if (id === w.net.selfId) return;
   if (data[0] === w.net.selfId) return w.run && data[1] === w.run ? toMyGame(w, id, nick, op, data) : undefined;
@@ -143,7 +168,7 @@ function onMolkky(w: Link, id: number, nick: string, op: string, data: unknown[]
       const g = m.game;
       if (w.molkky.hosting && givesUpPitch(w.net.selfId, w.molkky.seatsNow(), g)) w.molkky.giveUpPitch();
       w.molkky.othersGame(true, !before || before.host !== g.host || before.run !== g.run);
-      if (w.molkky.guest) w.molkky.guestRoster(g, names(w, g));
+      if (w.molkky.guest) w.molkky.guestRoster(g, names(w, g), missedRound(w, g));
       else if (w.askedHost === g.host && w.askedRun === g.run && w.follow.mySeat() >= 0) {
         w.askedHost = w.askedRun = 0;
         if (w.molkky.active || distToPitch(w, p.x, p.z) > JOIN_M * 1.5 || !w.molkky.joinGame(g, w.follow.mySeat(), names(w, g)))
@@ -161,6 +186,7 @@ function onMolkky(w: Link, id: number, nick: string, op: string, data: unknown[]
       if (near || w.molkky.guest) w.molkky.remoteThrow(m.seat, m.yaw, m.power, m.x, m.z);
       return;
     case "done":
+      if (m.seat === w.mine?.data[2]) w.mine = null;
       if (near || w.molkky.guest) w.molkky.remoteResult(m);
       return;
     case "leave":
@@ -207,26 +233,36 @@ function join(w: Link, s: SimState): void {
   send(w, "join", MOLKKY_QID, [g.host, g.run]);
 }
 
+function dropGame(w: Link, t: number): void {
+  if (!w.follow.expire(t)) return;
+  w.mine = null;
+  w.molkky.hostGone();
+  w.molkky.othersGame(false, false);
+}
+
 function frame(w: Link): void {
   while (w.retry.length && w.net.sendQuest(w.retry[0][0], w.retry[0][1], w.retry[0][2])) w.retry.shift();
   const t = now();
   if (!online(w)) {
-    w.awayAt ||= t;
-    if (t - w.awayAt < AWAY_S) return;
-  } else if (w.awayAt) {
-    w.awayAt = 0;
-    if (w.follow.game) w.follow.game.heard = t;
+    // the wall clock, since performance.now() stands still while a phone sleeps
+    const wall = Date.now() / 1000;
+    w.awayAt ||= wall;
+    if (wall - w.awayAt >= AWAY_S) dropGame(w, Infinity);
+    return;
   }
-  if (online(w) && w.molkky.hosting) {
+  if (w.awayAt) {
+    w.awayAt = 0;
+    // the host knows us by our id: back under another one, the seat is no longer ours
+    if (!w.net.resumed || w.net.selfId !== w.id) dropGame(w, Infinity);
+    else if (w.follow.game) w.follow.game.heard = t;
+  }
+  w.id = w.net.selfId;
+  if (w.molkky.hosting) {
     if (!w.run) w.run = 1 + Math.floor(Math.random() * 999_999);
     if (t - w.lastOpen >= OPEN_EVERY_S) sendOpen(w);
-  } else if (w.run && !w.molkky.hosting) w.run = 0;
-  // not heard for a while, whichever side dropped: a friend's game is over for us, with the stake back
-  if (w.follow.expire(t)) {
-    if (!online(w)) w.retry.length = 0;
-    w.molkky.hostGone();
-    w.molkky.othersGame(false, false);
-  }
+  } else if (w.run) w.run = 0;
+  // not heard for a while: a friend's game is over for us, with the stake back
+  dropGame(w, t);
 }
 
 function wire(ctx: AppContext, net: Net, molkky: Molkky, ice: IceFishing) {

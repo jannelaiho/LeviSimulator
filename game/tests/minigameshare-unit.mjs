@@ -291,35 +291,116 @@ check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "a
 
 {
   const clock = performance.now;
+  const wall = Date.now;
   let t = 1e6;
+  let slept = 0;
   performance.now = () => t;
+  Date.now = () => t + slept;
   let gone = 0;
+  const turns = [];
   const { net } = handles;
-  Object.assign(game, { hosting: false, guest: true, active: true, phase: "wait", guestRoster: noop, hostGone: () => gone++ });
-  net.sendQuest = (...q) => net.client.isOnline && !!sent.push(q);
-  net.hearQuest(2, "Two", "open", "molkky", open(2, 1, { seats: kept, f1: 5 }));
-  sent.length = 0;
-  net.client.isOnline = false;
-  net.selfId = 0;
-  frame();
-  t += 20_000;
-  game.share.threw(3, 0.1, 0.5, { x: 1, z: 1 });
-  frame();
-  check(!gone && !sent.length, "a friend whose connection is away for 20 s stays in the game");
-  net.client.isOnline = true;
-  net.selfId = 5;
-  frame();
-  check(sent.length === 1 && sent[0][0] === "mark", "and the throw they made meanwhile is sent when it is back");
-  t += 10_000;
+  net.resumed = true;
+  net.sendQuest = (...q) => !!sent.push(q);
+  Object.assign(game, {
+    hosting: false,
+    guest: true,
+    active: true,
+    phase: "aim",
+    hostGone: () => gone++,
+    remoteResult: noop,
+    guestRoster: (_g, _n, again) => turns.push(again),
+  });
+  const me = (score, misses) => ({ seats: m.packSeats([...fresh.seats, { score, misses, out: false }]), turn: 3, f1: 5 });
+  const hostSays = (extra) => net.hearQuest(2, "Two", "open", "molkky", open(2, 1, extra));
+  const drop = (secs) => {
+    Object.assign(net, { selfId: 0 });
+    net.client.isOnline = false;
+    frame();
+    t += secs * 1000;
+    frame();
+  };
+  const back = (id = 5, resumed = true) => {
+    Object.assign(net, { selfId: id, resumed });
+    net.client.isOnline = true;
+    frame();
+  };
+  const marks = () => sent.splice(0).filter((q) => q[0] === "mark");
+  const start = () => {
+    gone = 0;
+    game.phase = "aim";
+    net.hearQuest(2, "Two", "leave", "molkky", [2, 1]);
+    gone = 0;
+    back();
+    hostSays(me(12, 0));
+    marks();
+  };
+  const throwOne = () => {
+    game.share.threw(3, 0.1, 0.5, { x: 1, z: 1 });
+    game.phase = "wait";
+  };
+
+  start();
+  drop(20);
+  check(!gone, "a friend whose connection is away for 20 s stays in the game");
+  throwOne();
+  check(!marks().length, "a throw made meanwhile cannot be sent yet");
+  back();
+  t += 9000;
   frame();
   check(!gone, "the host then has a while to be heard again");
-  net.client.isOnline = false;
-  frame();
-  t += 26_000;
-  frame();
+  hostSays(me(12, 0));
+  const again = marks();
+  check(again.length === 1 && again[0][2][2] === 3, "the host still waits for the throw, so it is sent");
+  t += 3000;
+  hostSays(me(12, 0));
+  check(!marks().length, "but not with every word from the host");
+  t += 6000;
+  hostSays(me(12, 0));
+  check(marks().length === 1, "until it is answered it is tried again, since the room may have refused it");
+  net.hearQuest(2, "Two", "done", "molkky", [2, 1, 3, ...m.packPins([]), me(15, 0).seats, m.resultCode(0, -1), 3]);
+  t += 9000;
+  hostSays({ ...me(15, 0), turn: 0 });
+  check(!marks().length, "after its result it is not");
+
+  start();
+  throwOne();
+  marks();
+  drop(20);
+  back();
+  turns.length = 0;
+  hostSays(me(12, 1));
+  hostSays(me(12, 1));
+  check(!marks().length && turns.join() === "true,false", "a friend who missed a whole round gets a new turn, once");
+
+  start();
+  drop(26);
   check(gone === 1, "away for too long, they get their stake back");
-  net.client.isOnline = true;
+  start();
+  drop(5);
+  back(8);
+  check(gone === 1, "so do they when they come back under another id, which the host does not know");
+  start();
+  drop(5);
+  back(5, false);
+  check(gone === 1, "or as somebody new");
+  start();
+  drop(0);
+  slept += 60_000;
+  frame();
+  check(gone === 1, "time a phone spent asleep counts");
+  back();
   performance.now = clock;
+  Date.now = wall;
+}
+{
+  const g = Object.create(m.Molkky.prototype);
+  let begun = 0;
+  Object.assign(g, { guest: true, mySeat: 3, turn: 3, phase: "wait", players: [{}, {}, {}, {}], beginTurn: () => begun++ });
+  const heard = { turn: 3, friends: [5, 0], seats };
+  g.guestRoster(heard, []);
+  check(!begun, "a friend waiting for their own throw's result does not throw again");
+  g.guestRoster(heard, [], true);
+  check(begun === 1, "but does when the result was missed and it is their turn anew");
 }
 
 if (failures) {

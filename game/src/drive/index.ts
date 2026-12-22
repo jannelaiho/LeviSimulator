@@ -966,7 +966,8 @@ export class DriveSystem {
     }
     const c = this.net?.rideCar(r.driver) ?? null;
     const shaky = this.patience.tick(!!this.net?.client.isOnline, paused ? 0 : dt);
-    if (c && (shaky || Math.hypot(c.x - r.x, c.z - r.z) < 30)) {
+    const sameDriver = shaky && this.net?.remotes.map.get(r.driver)?.nick === r.nick;
+    if (c && (sameDriver || Math.hypot(c.x - r.x, c.z - r.z) < 30)) {
       r.x = c.x;
       r.y = c.y;
       r.z = c.z;
@@ -974,6 +975,7 @@ export class DriveSystem {
       r.speed = c.speed;
       this.rideLostT = 0;
     } else if (!paused) {
+      if (!c) r.speed = 0;
       this.rideLostT += dt;
       if (this.rideLostT > (shaky ? SEAT_WAIT_S : 1.2) && !this.rideOutSent && this.cmds) {
         this.rideOutSent = true;

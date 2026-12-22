@@ -1,6 +1,6 @@
 /** One Durable Object per room id; uses WebSocket hibernation, so per-connection data lives in the socket attachment. */
 import { pruneChat } from "./chatKeep";
-import { HeldSlots, keepsSlot, rosterOf, type Held } from "../src/net/resume";
+import { HeldSlots, keepsSlot, rosterOf, type Held, type RosterEntry } from "../src/net/resume";
 import { LOCAL_TEST_RESUME_GRACE_MS, feedDebug } from "./feedLimits";
 import { DurableObject } from "cloudflare:workers";
 import { rosterFor } from "../src/net/feedProto";
@@ -193,6 +193,8 @@ const MAX_STRIKES = 300;
 /** a joined socket silent this long is a ghost whose close never reached us; hidden tabs can ping once a minute */
 const SILENT_MS = 90_000;
 const REAP_EVERY_MS = 10_000;
+/** the saved roster is written again this often while somebody plays, so that its age tells a restart from an old, empty room */
+const ROSTER_FRESH_MS = 600_000;
 const HIT_RATE = 3;
 const DRIVE_MODE = MODES.indexOf("drive");
 const INSIDE_MODE = MODES.indexOf("inside");
@@ -221,6 +223,7 @@ export class Room extends DurableObject<Env> {
   private lastFlush = 0;
   private parked = new Map<number, [number, ...WireParked]>();
   private parkedSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private rosterSavedT = 0;
   private rosterSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private snow = new SnowKeep();
   private snowSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -232,6 +235,7 @@ export class Room extends DurableObject<Env> {
   private reapT = 0;
   private drops = new DropTable();
   private dropsSaved = 0;
+  private dropsSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private dpHolder: WebSocket | null = null;
   private held: HeldSlots;
   private heldTimer: ReturnType<typeof setTimeout> | null = null;
@@ -262,7 +266,8 @@ export class Room extends DurableObject<Env> {
         live.add(c.a.id);
         for (const propId of c.a.pk ?? []) owned.add(propId);
       }
-      if (this.held.holdLost(await ctx.storage.get("roster"), live, Date.now())) this.armHeld();
+      const roster = await ctx.storage.get<{ at: number; players: RosterEntry[] }>("roster");
+      if (roster && Date.now() - roster.at < ROSTER_FRESH_MS * 1.5 && this.held.holdLost(roster.players, live, Date.now())) this.armHeld();
       for (const h of this.held.map.values()) for (const propId of h.pk ?? []) owned.add(propId);
       if (dh < 0) this.drops.restore(await ctx.storage.get<DropSnap>("drops"));
       this.dropsSaved = this.drops.ver;
@@ -628,11 +633,13 @@ export class Room extends DurableObject<Env> {
       }
     }
     this.parked.set(pk[0], [now, ...pk]);
+    let ownersChanged = !!c.a.pk?.includes(pk[0]) !== !!(pk[8] & PK.taken);
     for (const [otherWs, other] of this.conns) {
       if (!other.a.pk?.includes(pk[0])) continue;
       other.a.pk = other.a.pk.filter((id) => id !== pk[0]);
       if (!other.a.pk.length) delete other.a.pk;
       if (otherWs !== ws) {
+        ownersChanged = true;
         try {
           otherWs.serializeAttachment(other.a);
         } catch {}
@@ -640,7 +647,7 @@ export class Room extends DurableObject<Env> {
     }
     if (pk[8] & PK.taken) (c.a.pk ??= []).push(pk[0]);
     ws.serializeAttachment(c.a);
-    if (!(pk[8] & PK.moving)) this.saveRoster();
+    if (ownersChanged) this.saveRoster();
     if (!(pk[8] & PK.moving)) this.saveParked();
     this.st.f("park");
     this.broadcast(["K", c.a.id, ...pk], ws);
@@ -890,6 +897,7 @@ export class Room extends DurableObject<Env> {
     const now = Date.now();
     this.reapT = now;
     this.expireHeld();
+    if (now - this.rosterSavedT > ROSTER_FRESH_MS) this.saveRoster();
     for (const [w, o] of [...this.conns]) {
       if (w === self || o.a.id <= 0) continue;
       let last = Math.max(o.born, o.a.rx);
@@ -1086,10 +1094,12 @@ export class Room extends DurableObject<Env> {
   }
 
   private dropsStash(): void {
-    if (this.drops.ver !== this.dropsSaved) {
-      this.dropsSaved = this.drops.ver;
-      void this.ctx.storage.put("drops", this.drops.snapshot());
-    }
+    if (this.drops.ver !== this.dropsSaved)
+      this.dropsSaveTimer ??= setTimeout(() => {
+        this.dropsSaveTimer = null;
+        this.dropsSaved = this.drops.ver;
+        void this.ctx.storage.put("drops", this.drops.snapshot());
+      }, 2000);
     try {
       let h: WebSocket | null = this.dpHolder && this.conns.get(this.dpHolder)?.a.id ? this.dpHolder : null;
       if (!h) for (const [w, o] of this.conns) if (o.a.id > 0) h = w;
@@ -1178,8 +1188,9 @@ export class Room extends DurableObject<Env> {
   private saveRoster(): void {
     this.rosterSaveTimer ??= setTimeout(() => {
       this.rosterSaveTimer = null;
+      this.rosterSavedT = Date.now();
       const live = [...this.conns.values()].filter((c) => !c.a.w).map((c) => c.a);
-      void this.ctx.storage.put("roster", rosterOf(live, this.held));
+      void this.ctx.storage.put("roster", { at: this.rosterSavedT, players: rosterOf(live, this.held) });
     }, 500);
   }
 

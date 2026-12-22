@@ -1170,7 +1170,7 @@ export class Molkky implements Minigame {
     return true;
   }
 
-  guestRoster(g: HeardGame, names: string[]): void {
+  guestRoster(g: HeardGame, names: string[], newTurn = false): void {
     if (!this.guest || this.phase === "end") return;
     this.friends = [g.friends[0], g.friends[1]];
     g.seats.forEach((q, i) => {
@@ -1186,7 +1186,7 @@ export class Molkky implements Minigame {
           friend: i >= FRIEND_SEAT0 ? g.friends[i - FRIEND_SEAT0] : 0,
         };
     });
-    if (this.phase === "wait" && g.turn !== this.turn) {
+    if (this.phase === "wait" && (newTurn || g.turn !== this.turn)) {
       this.turn = g.turn;
       this.beginTurn();
     }

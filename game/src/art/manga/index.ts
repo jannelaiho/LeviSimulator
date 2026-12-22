@@ -5,7 +5,7 @@ import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { BODY_TONE } from "./people";
 import { MangaScreen } from "./screen";
-import { drawBeacon, drawBeaconIcon, drawLampPool, drawSpark, drawThing } from "./things";
+import { drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 
 /** The artist's sun never drops low: long shadows at noon in December would fill every page with black. */
@@ -42,6 +42,7 @@ export default {
     },
     things: drawThing,
     glass: drawThing,
+    bubbles: drawBubble,
     sparks: drawSpark,
     lampPools: drawLampPool,
     beacons: drawBeacon,

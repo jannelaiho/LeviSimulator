@@ -36,6 +36,7 @@ import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
 import { NAME_FADE, type NameBox, nameRank, newNameBox, PLATE_ROWS, placeName, thinNames } from "./nameCrowd";
 import { titleOfLook } from "../titles/ladder";
+import { COLD_EMOTE } from "../coldspot/pose";
 import { emoteFromBits, remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { airPose, poleStroke } from "../player/avatar";
@@ -97,6 +98,7 @@ export const remoteCarModel: {
     | null;
   drop: ((id: number) => void) | null;
 } = { fn: null, drop: null };
+const readsCold = (flags: number): boolean => emoteFromBits(flags) === COLD_EMOTE;
 const CAR_DETAIL_M = 150;
 const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
 
@@ -943,7 +945,7 @@ export class RemotePlayer {
   private poseFeatures(fr: UpdFrame): void {
     const { s, mode, flags, time, dt, world, y, drunk } = fr;
     const tp = this.target;
-    if (mode === "walk") fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
+    if (mode === "walk" || readsCold(flags)) fr.rate = remoteEmote(this.id, flags, tp, fr.rate, (flags & F.cup) !== 0);
     if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) fr.rate = 14;
     const mounted = remoteMount.pose?.(this.id, s, mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down), tp, this.look, y, time, dt) ?? null;
     fr.mounted = mounted;
@@ -1051,7 +1053,8 @@ export class RemotePlayer {
         fr.mounted != null ||
         (this.held.at >= 0 && this.held.at < THROW_TOTAL) ||
         (mode === "walk" && climbFromWire(s.vcol) != null) ||
-        (mode === "walk" && emoteFromBits(flags) !== 0);
+        (mode === "walk" && emoteFromBits(flags) !== 0) ||
+        readsCold(flags);
       g.yaw = s.yaw;
       g.turn = mode === "walk" && s.speed < 0.4 && !(flags & F.seated);
       g.armed = fr.armed;

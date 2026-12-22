@@ -1,14 +1,14 @@
 import type { Material } from "three";
-import { ART_STYLES, activeStyle, loadArtStyle } from "../art/styles";
+import { ART_STYLES, activeStyle, loadArtStyle, NO_STYLE } from "../art/styles";
 
 const asked = new URLSearchParams(location.search).get("style") ?? "";
 const choice = ART_STYLES.find((s) => s.id === asked);
-if (!choice) throw new Error(`no art style "${asked}"`);
+if (!choice && asked !== NO_STYLE) throw new Error(`no art style "${asked}"`);
 
 /** The materials the style was given, by hook. */
 const given = new Map<string, Material[]>();
 // The game's modules build their materials as they load, so the hooks are watched before any of them does.
-const hooks = ((await choice.load()).default.materials ?? {}) as Record<string, (today: Material | Record<string, Material>) => void>;
+const hooks = ((choice && (await choice.load()).default.materials) ?? {}) as Record<string, (today: Material | Record<string, Material>) => void>;
 for (const [slot, change] of Object.entries(hooks)) {
   const seen: Material[] = [];
   given.set(slot, seen);

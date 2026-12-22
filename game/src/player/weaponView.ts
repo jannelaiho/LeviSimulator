@@ -418,6 +418,11 @@ export class WeaponView {
     return out.set(0, -FARM - 0.03, 0).applyMatrix4(RIGHT.fore);
   }
 
+  handOf(out: THREE.Vector3, x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): THREE.Vector3 {
+    handFrame(x, y, z, yaw, pose, look);
+    return out.set(0, -FARM - 0.03, 0).applyMatrix4(RIGHT.fore);
+  }
+
   private rightHand(yaw: number): void {
     const av = this.avatar;
     handFrame(av.root.position.x, av.root.position.y, av.root.position.z, yaw, av.pose, av.look);

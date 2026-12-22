@@ -95,13 +95,16 @@ void main() {
       bool dyed = max( own.r, max( own.g, own.b ) ) - min( own.r, min( own.g, own.b ) ) > 0.25;
       c = mix( c, dyed ? min( own, 1.0 ) : mix( ${glsl(INKS.paper)}, vec3( 0.52, 0.62, 0.70 ), uNight ), puff );
       vec2 t = 1.3 * uS / uRes;
-      float lo = 1.0, hi = 0.0;
+      float lo = 1.0, hi = 0.0, close = w0;
       for ( int i = 0; i < 4; i++ ) {
         vec2 o = i < 2 ? vec2( i == 0 ? t.x : -t.x, 0.0 ) : vec2( 0.0, i == 2 ? t.y : -t.y );
         float a = smoothstep( 0.14, 0.32, texture2D( tColor, uv + o ).a );
+        close = max( close, invZ( uv + o ) );
         lo = min( lo, a ); hi = max( hi, a );
       }
       c = mix( c, LINE, ( hi - lo ) * step( dp, 1.0 ) );
+      // the soft rim of a house is lost in the snow together with the house
+      if ( close > w0 * 1.01 ) c = mix( c, uSky, sheets( uReach / close ) );
     } else c = uSky;
   } else {
     if ( uOutdoor > 0.5 ) c = mix( c, ${glsl(INKS.paper)}, 0.4 * smoothstep( 45.0, 320.0, dist ) );
@@ -131,7 +134,7 @@ void main() {
   // beside drawn ink, such as lettering, a second line would only thicken it
   seam *= smoothstep( 0.6, 0.9, darkest ) * step( 0.02, abs( g.a - 0.9 ) ) * ( 1.0 - smoothstep( 18.0, 60.0, dist ) );
   edge *= 1.0 - 0.82 * smoothstep( 30.0, 160.0, dist );
-  c = mix( c, LINE, max( edge, seam ) * ( 1.0 - sheets( uReach / nearest ) ) );
+  c = mix( c, LINE, max( edge, seam ) * ( 1.0 - smoothstep( 0.25, 0.85, uReach / nearest ) ) );
   if ( uAir > 0.5 ) {
     vec4 air = texture2D( tAir, uv );
     if ( air.a > 0.01 ) c = mix( c, min( air.rgb / air.a, 1.0 ), min( air.a * 2.0, 1.0 ) );

@@ -2,10 +2,12 @@ import * as THREE from "three";
 import type { GroundItem, SimState } from "../sim";
 import type { Avatar } from "./avatar";
 import { FARM, MOUTH, newArmFrame, newBodyFrame, placeArm, placeFigure } from "../npc/skeleton";
+import { CHARACTER_BODY_ENABLED } from "../flags";
 import { audio } from "../audio";
 import { drinkModel, skiModel } from "./propModels";
 import type { World } from "../types";
 
+const EXHALE = CHARACTER_BODY_ENABLED ? MOUTH : new THREE.Vector3(0, 0.12, -0.14);
 const DRAG_T = 1.6;
 
 const _e = new THREE.Euler();
@@ -118,7 +120,7 @@ export class CarryView {
       this.cig.matrixAutoUpdate = true;
       this.hand.set(0, 0, -0.088).applyMatrix4(this.cig.matrix);
       (this.tip.material as THREE.MeshBasicMaterial).color.setHSL(0.05, 1, 0.45 + 0.2 * dr + 0.05 * Math.sin(time * 9));
-      this.mouth.copy(MOUTH).applyMatrix4(BODY.head);
+      this.mouth.copy(EXHALE).applyMatrix4(BODY.head);
       this.fwd.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
       this.emitAcc += dt * 7;
       while (this.emitAcc > 1) {

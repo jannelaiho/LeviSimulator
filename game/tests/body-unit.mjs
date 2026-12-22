@@ -20,6 +20,7 @@ const out = await build({
       `export { drawnMotion } from "./src/npc/body/motion.ts";`,
       `export { walkPose } from "./src/npc/anim.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
+      `export { Graphics } from "./src/render/index.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
       `export { Vector3 } from "three";`,
     ].join("\n"),
@@ -109,6 +110,19 @@ looks.forEach((l, i) => {
   worst = Math.max(worst, held.distanceTo(new M.Vector3(...drawn)));
 });
 ok(worst < 1e-4, `a held item sits where the hand is drawn, for a crowd that outgrew the first texture (${worst.toExponential(1)} m)`);
+
+const scene = { traverse: (f) => batch.group.traverse(f) };
+M.Graphics.prototype.flagShadows.call({ scene }, new M.Vector3(5000, 0, 5000), true);
+ok(
+  batch.body.meshes.every((m) => m.castShadow),
+  "people cast a sun shadow in every level of detail",
+);
+
+const second = new M.CharacterBatch(2, "t2");
+second.begin();
+second.add(0, 0, 0, 0, M.walkPose(M.newPose(), 2, 1.5), looks[0]);
+second.end();
+ok(batch.body.motions.get(looks[0]) !== second.body.motions.get(looks[0]), "a look drawn in two places moves on its own in each");
 
 clock += 1000;
 ok(M.drawnMotion(poses[0]).pose === poses[0], "someone no longer drawn is placed by the pose alone");

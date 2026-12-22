@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Look } from "../rigTypes";
+import type { Motions } from "./motion";
 import { depthPatch, surfacePatch } from "./shader";
 
 type V3 = readonly [number, number, number];
@@ -130,6 +131,7 @@ const NO_COLOR = new THREE.Color("#4a3426");
 
 export class BodyMeshes {
   readonly meshes: THREE.Mesh[] = [];
+  readonly motions: Motions = new WeakMap();
   private readonly rows: THREE.InstancedBufferAttribute[] = [];
   private readonly counts: number[] = [];
   private readonly bones: { value: THREE.DataTexture };
@@ -167,6 +169,7 @@ export class BodyMeshes {
       const m = new THREE.Mesh(g, surface);
       m.customDepthMaterial = depth;
       m.frustumCulled = false;
+      m.userData.crowd = true;
       m.visible = false;
       m.name = `${name}-body-${i}`;
       this.rows.push(row);

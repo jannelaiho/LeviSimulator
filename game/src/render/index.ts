@@ -268,10 +268,11 @@ export class Graphics {
         mat.needsUpdate = true;
       }
       const n = m.name;
-      const big = m.geometry.boundingSphere ? m.geometry.boundingSphere.radius > 1500 : false;
+      const crowd = m.userData.crowd === true;
+      const big = !crowd && m.geometry.boundingSphere ? m.geometry.boundingSphere.radius > 1500 : false;
       const bs = m.geometry.boundingSphere;
       let far = false;
-      if (cullFar && bs && !(m as THREE.InstancedMesh).isInstancedMesh) {
+      if (cullFar && bs && !crowd && !(m as THREE.InstancedMesh).isInstancedMesh) {
         _c.copy(bs.center).applyMatrix4(m.matrixWorld);
         const dx = _c.x - focus.x;
         const dz = _c.z - focus.z;

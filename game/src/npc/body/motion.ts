@@ -25,7 +25,8 @@ interface State extends Motion {
 
 const WRIST_REST = 0.2;
 const RELAXED = { hipX: 0, hipRoll: 0, headRoll: 0, shrug: 0, armOut: 0, wristL: WRIST_REST, wristR: WRIST_REST };
-const states = new WeakMap<Look, State>();
+/** One per batch: the same look can be drawn by two batches in a frame. */
+export type Motions = WeakMap<Look, State>;
 const drawn = new WeakMap<Pose, State>();
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
@@ -38,7 +39,7 @@ function spring(s: Spring, target: number, stiffness: number, damping: number, d
   }
 }
 
-function stateOf(look: Look, src: Pose, time: number): State {
+function stateOf(states: Motions, look: Look, src: Pose, time: number): State {
   let s = states.get(look);
   if (!s) {
     s = { ...RELAXED, pose: { ...src }, time, weight: { x: 0, v: 0 }, nod: { x: 0, v: 0 }, roll: { x: 0, v: 0 }, swing: 0 };
@@ -48,8 +49,8 @@ function stateOf(look: Look, src: Pose, time: number): State {
 }
 
 /** Weight, lag and breath layered on top of a pose, which is left as it was. `time` is in real seconds. */
-export function moved(src: Pose, look: Look, time: number): Motion {
-  const s = stateOf(look, src, time);
+export function moved(states: Motions, src: Pose, look: Look, time: number): Motion {
+  const s = stateOf(states, look, src, time);
   const p = Object.assign(s.pose, src);
   Object.assign(s, RELAXED);
   const dt = clamp(time - s.time, 0, 0.1);

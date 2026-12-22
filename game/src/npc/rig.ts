@@ -1776,7 +1776,7 @@ export class CharacterBatch {
     this.blobs.name = name + "-shadows";
     this.blobs.userData.noShadow = true;
     this.group.add(this.blobs);
-    const body = bodyData();
+    const body = CHARACTER_BODY_ENABLED ? bodyData() : null;
     if (body) {
       this.body = new BodyMeshes(Math.max(1, capacity), name, body, { glow: this.glow, time: NPC_TIME });
       this.group.add(...this.body.meshes);
@@ -1979,7 +1979,7 @@ export class CharacterBatch {
     head: THREE.Vector3 | undefined,
     level: number,
   ): void {
-    const m = level < 2 ? moved(src, look, NPC_TIME.value) : undefined;
+    const m = level < 2 ? moved(body.motions, src, look, NPC_TIME.value) : undefined;
     if (!m) unmoved(src);
     const pose = m?.pose ?? src;
     this.setRoot(x, y, z, yaw, pose, look.scale);

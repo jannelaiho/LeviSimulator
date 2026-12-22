@@ -92,7 +92,7 @@ Tests that failed only in checks listed as known failures on main follow as `; k
 | Start the shared world at this minute of the day (for a test that needs a set time of day; e.g. `20` = just after midnight) | | `E2E_WORLD_AT` | real world time |
 
 Output: `<out>/<test>.log` per test, `<out>/summary.md` (the result table), `<out>/times.txt` (exit code and seconds per test, total), and
-screenshots in `<out>/shots/<test>_<label>.png`.
+screenshots in `<out>/shots/<test>_<label>.png`; the next run of a test moves its pictures to `<out>/shots-previous/`.
 
 To test a specific commit without touching your working tree, build it in a git worktree and start
 `wrangler dev` from that worktree's `game/` directory; pass `--persist-to <dir>` to keep the server's state

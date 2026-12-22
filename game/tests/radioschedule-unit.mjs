@@ -70,6 +70,18 @@ for (const [season, date] of [
   ok(again > 25, `${season}: a joke rests for a while (${again.toFixed(0)} minutes)`);
 }
 
+const first = dayOf("2026-12-10");
+const heard = new Map();
+let soonest = { gap: Infinity };
+for (let k = first; k < first + 400 * DAY; k++)
+  for (const it of M.blockItems(k)) {
+    if (it.kind !== "song") continue;
+    const gap = (it.start - (heard.get(it.song) ?? -Infinity)) / 60;
+    if (gap < soonest.gap) soonest = { gap, at: new Date(it.start * 1000).toISOString() };
+    heard.set(it.song, it.start);
+  }
+ok(soonest.gap > 20, `no record comes back within 20 minutes in 400 days, midnights too (${soonest.gap.toFixed(1)} at ${soonest.at})`);
+
 const late = dayOf("2026-12-10") + 70;
 const other = await load("second");
 ok(JSON.stringify(other.blockItems(late)) === JSON.stringify(M.blockItems(late)), "somebody who tunes in late hears the same programme");

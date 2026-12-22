@@ -269,6 +269,9 @@ const AD_BED: Record<AdKind, GenreId> = { safari: "polka", bar: "schlager", hire
 const BLOCKS_A_DAY = 96;
 /** the share of a pile of records that is played before one of them comes round again */
 const REST = 0.65;
+/** seconds between two starts of the same record, over midnight too */
+const GAP = 22 * 60;
+const SEAM = Math.ceil(GAP / BLOCK);
 
 interface Day {
   blocks: Item[][];
@@ -277,6 +280,9 @@ interface Day {
   order: number;
   nth: Map<string, number>;
   ads: number;
+  played: Map<number, number>;
+  /** when the next day first plays each record it opens with */
+  tomorrow: Map<number, number>;
 }
 
 const days = new Map<number, Day>();
@@ -291,7 +297,22 @@ function newDay(day: number): Day {
     }
     return a;
   };
-  return { blocks: [], plain: shuffled(false), xmas: shuffled(true), order: 0, nth: new Map(), ads: Math.floor(r() * ADS.length) };
+  return {
+    blocks: [],
+    plain: shuffled(false),
+    xmas: shuffled(true),
+    order: 0,
+    nth: new Map(),
+    ads: Math.floor(r() * ADS.length),
+    played: new Map(),
+    tomorrow: new Map(),
+  };
+}
+
+function openingOf(d: number): Map<number, number> {
+  const day = newDay(d);
+  for (let i = 0; i < SEAM; i++) buildBlock(d * BLOCKS_A_DAY + i, day);
+  return day.played;
 }
 
 /** A block depends on what the day has played before it, so the day is built from its start. Every listener gets the same. */
@@ -302,22 +323,25 @@ export function blockItems(k: number): Item[] {
     if (days.size > 2) days.clear();
     days.set(d, (day = newDay(d)));
   }
-  while (day.blocks.length <= k - d * BLOCKS_A_DAY) day.blocks.push(buildBlock(d * BLOCKS_A_DAY + day.blocks.length, day));
+  while (day.blocks.length <= k - d * BLOCKS_A_DAY) {
+    if (day.blocks.length === BLOCKS_A_DAY - SEAM) day.tomorrow = openingOf(d + 1);
+    day.blocks.push(buildBlock(d * BLOCKS_A_DAY + day.blocks.length, day));
+  }
   return day.blocks[k - d * BLOCKS_A_DAY];
 }
 
 /** The record that has waited longest and fits in `left` seconds, or a longer one to fade out. Takes it off the pile and puts it at the back. */
-function takeSong(day: Day, xmas: boolean, left: number): { song: number; fade?: number } {
-  const pile = xmas ? day.xmas : day.plain;
-  const rested = Math.ceil(pile.length * (1 - REST));
+function takeSong(day: Day, xmas: boolean, now: number, left: number): { song: number; fade?: number } {
+  const free = (i: number) => now - (day.played.get(i) ?? -Infinity) > GAP && (day.tomorrow.get(i) ?? Infinity) - now > GAP;
+  const pile = xmas && day.xmas.some(free) ? day.xmas : day.plain;
+  const rested = pile.slice(0, Math.ceil(pile.length * (1 - REST))).filter(free);
+  const from = rested.length ? rested : pile.filter(free);
   const lasts = (i: number) => songOf(i).dur + 0.4;
   const fits = (i: number) => lasts(i) <= left - 3.6;
-  let at = pile.findIndex((i, n) => n < rested && fits(i));
-  if (at < 0) at = pile.findIndex((i) => lasts(i) > left);
-  if (at < 0) at = pile.findIndex(fits);
-  if (at < 0) at = 0;
-  const [song] = pile.splice(at, 1);
+  const song = from.find(fits) ?? from.find((i) => lasts(i) > left) ?? from[0] ?? pile[0];
+  pile.splice(pile.indexOf(song), 1);
   pile.push(song);
+  day.played.set(song, now);
   return fits(song) ? { song } : { song, fade: Math.max(0, lasts(song) - left) };
 }
 
@@ -351,7 +375,7 @@ function buildBlock(k: number, day: Day): Item[] {
   push({ kind: "news", dur: 40 + Math.floor(r() * 8), presenter: "unto", bed: "ambient" });
   while (BLOCK - t >= 60) {
     const left = BLOCK - t;
-    const { song, fade } = takeSong(day, festive && day.order++ % 3 === 2, left);
+    const { song, fade } = takeSong(day, festive && day.order++ % 3 === 2, t0 + t, left);
     const before = out[out.length - 1];
     if (before.kind === "link" || before.kind === "special") before.next = song;
     push({ kind: "song", dur: fade !== undefined ? left : songOf(song).dur + 0.4, song, fade });

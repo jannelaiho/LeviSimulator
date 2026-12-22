@@ -104,6 +104,25 @@ M.audio.still = true;
 M.audio.slideSounds(0.1, skier, undefined, false);
 ok(beds.hiss === 0 && beds.powder === 0, "and not while the map is open and the skier stands still");
 M.audio.still = false;
+
+const runner = { player: { x: 0, y: 0, z: 0, mode: "walk", speed: 5, walkPhase: 0 } };
+const run = () => {
+  heard.length = 0;
+  for (let t = 0; t < 10; t += 0.05) M.audio.footstepSounds(0.05, runner, {}, false);
+  return heard.filter((h) => h.name === "breath").length;
+};
+ok(run() > 5, "a runner pants");
+M.audio.still = true;
+ok(run() === 0, "and not while the map is open");
+
+M.audio.L = { mach: { set: (v) => (beds.mach = v) }, machPan: null };
+M.audio.stations = [{ x: 5, y: 0, z: 0, type: "chair_lift" }];
+const rider = { player: { x: 0, y: 0, z: 0, mode: "lift", liftS: 0 } };
+heard.length = 0;
+for (let t = 0; t < 20; t += 0.05) M.audio.liftSounds(0.05, rider, "chair_lift");
+ok(heard.length === 0 && beds.mach === 0, "a lift neither hums nor creaks while the map is open");
+M.audio.still = false;
+M.audio.stations = [];
 M.audio.L = quietL;
 
 const actors = new M.Actors();

@@ -1132,6 +1132,7 @@ export class GameAudio {
   }
 
   private footstepSounds(dt: number, s: SimState, inside: boolean): void {
+    if (this.still) return;
     const p = s.player;
     const mode = p.mode;
     if (mode === "walk" || (inside && mode === "inside")) {
@@ -1562,6 +1563,10 @@ export class GameAudio {
 
   private liftSounds(dt: number, s: SimState, lt: LiftType | undefined): void {
     const L = this.L;
+    if (this.still) {
+      L.mach.set(0);
+      return;
+    }
     const p = s.player;
     let best: Station | null = null,
       bd = 80 * 80;

@@ -46,7 +46,7 @@ import {
   TOURS,
   type TourId,
 } from "./defs";
-import { book, bookBlock, fmtLap, isOpen, priceOf, remember, toursOf, MEMORIES } from "./state";
+import { book, bookBlock, fmtLap, isOpen, priceOf, punchTicket, remember, returnTicket, toursOf, MEMORIES } from "./state";
 import { tourSites, type TourSites } from "./sites";
 import { pathAt, pathNear, type PathHit, type PathPt } from "./path";
 import { FINISH_BEFORE, newHuskyRun, remount, stepHusky, type HuskyInput, type HuskyRun } from "./husky";
@@ -82,6 +82,7 @@ export interface ToursOptions {
 }
 
 export { PADDOCK_R };
+const START_AGAIN_R = 6;
 export const TOUR_SLED_NAME = "Overpromise rental snowmobile";
 export const HERD = ["Raili", "Pertti", "Sirpa", "Urho", "Lumi"];
 
@@ -154,6 +155,7 @@ export class ToursGlue {
   private barkT = 2;
   private bellT = 0;
   private cleanT = 0;
+  private playedState: SimState | null = null;
   private lastGuide = "";
 
   constructor(private o: ToursOptions) {
@@ -248,6 +250,21 @@ export class ToursGlue {
     if (a.kind === "reindeer") return a.phase === "ride";
     if (a.kind === "aurora") return a.phase === "sled";
     return false;
+  }
+
+  /** Someone still at the farm after the sleigh ride is free to leave or to take another tour. */
+  private get engaged(): boolean {
+    const a = this.active;
+    return !!a && !(a.kind === "reindeer" && a.phase === "farm");
+  }
+
+  get feeding(): boolean {
+    const a = this.active;
+    return a?.kind === "reindeer" && a.phase === "farm" && a.lichen > 0;
+  }
+
+  private get seated(): boolean {
+    return this.riding && !this.huskyRiding;
   }
 
   private placeDesk(): { x: number; z: number; yaw: number } | null {
@@ -416,7 +433,7 @@ export class ToursGlue {
   shuttleToTour(s: SimState): boolean {
     const t = toursOf(s);
     const b = t.booked;
-    if (!b || this.active) return false;
+    if (!b || this.engaged) return false;
     if (b.id === "aurora" && !b.sled) return this.startAurora(s, false);
     const e = this.sites.entrance;
     if (Math.hypot(e.x - s.player.x, e.z - s.player.z) < 150) return (this.o.toast("You are at the safari base. Follow the signs.", "info"), false);
@@ -426,7 +443,7 @@ export class ToursGlue {
 
   shuttleHome(s: SimState): boolean {
     const t = toursOf(s);
-    if (!t.rideHome || this.active) return false;
+    if (!t.rideHome || this.engaged) return false;
     const dk = this.desk ?? { x: this.o.world.stats.square[0], z: this.o.world.stats.square[1], yaw: 0 };
     const x = dk.x - Math.sin(dk.yaw) * 7,
       z = dk.z - Math.cos(dk.yaw) * 7;
@@ -449,7 +466,8 @@ export class ToursGlue {
   }
 
   private startLabel(s: SimState, id: TourId): string | null {
-    if (this.active) return null;
+    if (this.engaged) return null;
+    if (id === "reindeer" && this.active?.kind === "reindeer" && !this.active.steppedAway) return null;
     const b = toursOf(s).booked;
     const d = TOURS[id];
     if (id === "safari" && (b?.id === id || !b) && isOpen(s, id) && this.remotes.startBusy())
@@ -462,7 +480,7 @@ export class ToursGlue {
 
   private startHere(s: SimState, id: TourId): void {
     const t = toursOf(s);
-    if (this.active) return;
+    if (this.engaged) return;
     if (!isOpen(s, id)) return;
     if (id === "safari" && this.remotes.startBusy()) return;
     if (t.booked?.id !== id) {
@@ -476,6 +494,7 @@ export class ToursGlue {
 
   private registerActions(): void {
     this.registerDeskActions();
+    this.registerSeatActions();
     this.registerHuskyActions();
     this.registerSafariActions();
     this.registerReindeerActions();
@@ -507,6 +526,24 @@ export class ToursGlue {
         run: (s) => this.startHere(s, id),
       });
     }
+  }
+
+  private registerSeatActions(): void {
+    registerAction({
+      id: "tours:seat",
+      priority: PRIORITY.seat,
+      blocks: true,
+      label: () => (this.seated ? "" : null),
+      run: () => {},
+    });
+    registerAction({
+      id: "tours:no-skis",
+      key: "C",
+      priority: PRIORITY.drive,
+      blocks: true,
+      label: () => (this.riding ? "" : null),
+      run: () => false,
+    });
   }
 
   private registerHuskyActions(): void {
@@ -543,9 +580,8 @@ export class ToursGlue {
       raw: true,
       blocks: true,
       label: (s) => {
-        const a = this.active;
-        if (a?.kind !== "husky" || a.run.phase === "off") return null;
-        // on the runners Q uses what you hold; with empty hands it stays idle (no punching)
+        if (!this.riding) return null;
+        // on a tour Q uses what you hold; with empty hands it stays idle (no punching)
         if (inHand(s, null, HINT_EQ).kind !== "empty") return null;
         return "";
       },
@@ -671,7 +707,7 @@ export class ToursGlue {
       priority: PRIORITY.talk - 10,
       focus: "static",
       label: (s) => {
-        if (this.active || !toursOf(s).rideHome) return null;
+        if (this.engaged || !toursOf(s).rideHome) return null;
         const e = t.entrance,
           sp = t.aurora.spot;
         return this.near(s, e.x, e.z, 5) || this.near(s, sp.x + 1.4, sp.z, 3) ? "Shuttle back to the village (included)" : null;
@@ -700,6 +736,7 @@ export class ToursGlue {
       this.wasFwd = false;
       return;
     }
+    this.keepSkisOff();
     if (a.kind === "husky") {
       const fwd = input.forward > 0.35;
       this.inp.steer = clamp(input.right * (TOUCH ? 1.6 : 1), -1, 1);
@@ -717,10 +754,19 @@ export class ToursGlue {
     input.jumpHeld = false;
   }
 
+  /** Shift+C, the item wheel and the plastic sled push the command past the action list. */
+  private keepSkisOff(): void {
+    const { commands } = this.o;
+    for (let i = commands.length - 1; i >= 0; i--) if (commands[i].type === "toggleSkis") commands.splice(i, 1);
+  }
+
   tick(s: SimState, dt: number): void {
+    if (this.playedState && this.playedState !== s) this.active = null;
+    this.playedState = s;
     const a = this.active;
     this.cleanT -= dt;
     if (!a) {
+      if (toursOf(s).riding) this.handBackTicket(s);
       if (this.cleanT <= 0) (this.cleanT = 2), this.cleanup(s);
       return;
     }
@@ -729,6 +775,11 @@ export class ToursGlue {
     else if (a.kind === "safari") this.tickSafari(s, a, dt);
     else if (a.kind === "reindeer") this.tickSleigh(s, a, dt);
     else this.tickAurora(s, a, dt);
+  }
+
+  private handBackTicket(s: SimState): void {
+    const id = returnTicket(s);
+    if (id) this.o.toast(`The ${TOURS[id].name.toLowerCase()} stopped when you left the game. Your ticket is good for another go.`, "info");
   }
 
   private cleanup(s: SimState): void {
@@ -748,7 +799,7 @@ export class ToursGlue {
     if (!a) return;
     if (a.kind === "safari") this.dropSled(s, a);
     this.active = null;
-    toursOf(s).rideHome = true;
+    toursOf(s).riding = undefined;
     this.o.toast(why, "bad");
   }
 
@@ -766,7 +817,7 @@ export class ToursGlue {
   private finish(s: SimState, id: TourId, value: number | null, detail: string, better: (a: number, b: number) => boolean): boolean {
     const t = toursOf(s);
     t.done[id] = (t.done[id] ?? 0) + 1;
-    t.rideHome = true;
+    t.riding = undefined;
     let pb = false;
     if (value !== null) {
       const old = t.best[id];
@@ -779,7 +830,7 @@ export class ToursGlue {
   }
 
   private startHusky(s: SimState): void {
-    toursOf(s).booked = null;
+    punchTicket(s);
     const run = newHuskyRun(this.sites.husky.loop);
     this.active = { kind: "husky", run, dist: 0, age: 0 };
     this.wasFwd = true; // W held while pressing E must not release the hook at once
@@ -847,7 +898,7 @@ export class ToursGlue {
     const r = a.run;
     this.active = null;
     if (!done) {
-      toursOf(s).rideHome = true;
+      toursOf(s).riding = undefined;
       if (why) this.o.toast(why, "info");
       return;
     }
@@ -868,7 +919,7 @@ export class ToursGlue {
     const p = s.player;
     const w = this.o.world;
     if (d.current >= 0 || d.ride) return;
-    toursOf(s).booked = null;
+    punchTicket(s);
     for (let i = d.vehicles.length - 1; i >= 0; i--) if (d.vehicles[i].name === TOUR_SLED_NAME) d.vehicles.splice(i, 1);
     const loop = this.sites.safari.loop;
     const [x, z, yaw] = playerSlot(loop, 0);
@@ -949,8 +1000,10 @@ export class ToursGlue {
       else if (ev === "off") this.guideSay(this.pickGuide(GUIDE_OFF));
       else if (ev === "slow") this.guideSay(this.pickGuide(GUIDE_SLOW));
       else if (ev === "close" || ev === "bump") this.guideSay(ev === "bump" ? "That was my sled. I felt that." : GUIDE_CLOSE[0]);
-      else if (ev === "break") this.guideSay(GUIDE_BREAK);
-      else if (ev === "resume") {
+      else if (ev === "break") {
+        v.speed = v.vx = v.vz = 0;
+        this.guideSay(GUIDE_BREAK);
+      } else if (ev === "resume") {
         if (!r.ate) this.guideSay("No sausage? More for me. Helmets on, same order back.");
       } else if (ev === "kill") this.killed(s, a, v, GUIDE_KILL);
       else if (ev === "finish") this.endSafari(s, a, v);
@@ -972,7 +1025,7 @@ export class ToursGlue {
     v.speed = v.vx = v.vz = 0;
     a.over = true;
     s.stats.fun += 6;
-    toursOf(s).rideHome = true;
+    toursOf(s).riding = undefined;
     const m = remember(s, "killswitch");
     this.o.toast(`${text}${m ? ` Memory: ${tag(m)}.` : ""}`, "bad");
     this.log.push({ id: "safari", board: TOURS.safari.board, value: null, detail: "killed" });
@@ -998,7 +1051,7 @@ export class ToursGlue {
   }
 
   private startSleigh(s: SimState): void {
-    toursOf(s).booked = null;
+    punchTicket(s);
     for (const d of this.herd) d.fed = false;
     const a: SleighAct = {
       kind: "reindeer",
@@ -1014,6 +1067,7 @@ export class ToursGlue {
       fedAll: false,
       juice: false,
       farmT: 0,
+      steppedAway: false,
       x: 0,
       z: 0,
       yaw: 0,
@@ -1041,6 +1095,7 @@ export class ToursGlue {
     if (a.phase === "ride") {
       if (p.mode !== "walk") {
         a.phase = "farm";
+        toursOf(s).riding = undefined;
         return;
       }
       const left = loop.len - 0.3 - a.s;
@@ -1087,6 +1142,8 @@ export class ToursGlue {
       return;
     }
     a.farmT += dt;
+    const start = this.sites.reindeer.loop;
+    if (!a.steppedAway) a.steppedAway = Math.hypot(p.x - start.xs[0], p.z - start.zs[0]) > START_AGAIN_R;
     if (a.feedT >= 0 && !a.fedAll) a.feedT += dt;
     const pd = this.sites.reindeer.paddock;
     const far = Math.hypot(p.x - pd.x, p.z - pd.z) > 120;
@@ -1136,7 +1193,7 @@ export class ToursGlue {
       this.o.toast("The minibus picks you up on foot, outdoors.", "info");
       return false;
     }
-    toursOf(s).booked = null;
+    punchTicket(s);
     this.active = a;
     return true;
   }
@@ -1279,7 +1336,7 @@ export class ToursGlue {
     let target: { x: number; z: number; label: string; icon: string } | null = null;
     const b = toursOf(s).booked;
     if (!off) {
-      if (!a && b) {
+      if (!this.engaged && b) {
         const at = this.startOf(b.id);
         target = { x: at.x, z: at.z, label: TOURS[b.id].startLabel, icon: "🛷" };
       } else if (a?.kind === "husky" && a.run.phase === "off" && p.mode === "walk") target = { x: a.run.x, z: a.run.z, label: "Your dog team", icon: "🐕" };
@@ -1446,7 +1503,7 @@ export class ToursGlue {
       render: (body: HTMLElement, full: boolean): void => {
         const s = this.o.getState();
         const t = toursOf(s);
-        const a = this.active;
+        const a = this.engaged ? this.active : null;
         const k = `${t.booked?.id ?? ""}:${t.booked?.sled ?? ""}:${a?.kind ?? ""}:${t.rideHome ? 1 : 0}:${Math.floor(hourOfDay(s))}:${Math.round(s.stats.money)}:${t.memories.length}`;
         if (!full && k === key) return;
         key = k;

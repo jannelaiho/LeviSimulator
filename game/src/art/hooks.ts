@@ -19,6 +19,8 @@ export interface ArtMaterials {
   eventAurora: THREE.ShaderMaterial;
   ground: THREE.MeshLambertMaterial;
   roads: THREE.MeshLambertMaterial;
+  /** The square's stones, worn through the snow; its `uv` counts 4 m. */
+  paving: THREE.MeshLambertMaterial;
   /** Cross-country tracks. */
   skiTrails: THREE.MeshLambertMaterial;
   /** Heaps standing on the ground: snowbanks, drifts against walls, jumps and shaped turns. */

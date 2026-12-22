@@ -115,8 +115,11 @@ export function advance(s: SimState, questId: string): Advance | null {
   if (!open) return null;
   if (open.step === ARC_STEPS - 1 && !finaleOpen(s, questId)) return null;
   const before = titleOf(s);
-  legendOf(s).steps[open.arc.giver] = open.step + 1;
-  return { arc: open.arc, step: open.step + 1, standing: standingOf(s), before, after: titleOf(s) };
+  const done = (s as S).quests?.done ?? {};
+  let step = open.step + 1;
+  while (step < ARC_STEPS - 1 && open.arc.steps[step].quests.some((id) => done[id] !== undefined)) step++;
+  legendOf(s).steps[open.arc.giver] = step;
+  return { arc: open.arc, step, standing: standingOf(s), before, after: titleOf(s) };
 }
 
 const GATE_LINE = '"I could use help with something bigger. Once people round here know your face."';

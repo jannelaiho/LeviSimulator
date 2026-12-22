@@ -430,6 +430,7 @@ function act(s: SimState, action: string, w: SimWorld): void {
     case "sleep":
       return sleep(s);
     case "avanto":
+      s.dips = (s.dips ?? 0) + 1;
       st.warmth = clamp(st.warmth - 45, 0, 100);
       st.energy = clamp(st.energy + 12, 0, 100);
       st.intox = clamp(st.intox - 6, 0, 100);

@@ -34,8 +34,8 @@ function room() {
       for (const p of all) if (p.online) p.as(() => p.net.hearQuest(from.id, from.nick, m.op, m.qid, m.data));
     }
   };
-  const player = (id) => {
-    const p = { id, nick: `P${id}`, tab: new Map(), online: true, paid: [], toasts: [], x: 500, z: 500, mode: "walk" };
+  const player = (id, nick = `P${id}`) => {
+    const p = { id, nick, tab: new Map(), online: true, held: false, limited: false, paid: [], toasts: [], x: 500, z: 500, mode: "walk" };
     p.as = (fn) => {
       tab = p.tab;
       return fn();
@@ -45,7 +45,9 @@ function room() {
       p.net = {
         listenQuest,
         hearQuest,
-        selfId: id,
+        get selfId() {
+          return p.id;
+        },
         client: {
           get isOnline() {
             return p.online;
@@ -54,8 +56,9 @@ function room() {
         chat: { line() {} },
         remotes: { map: new Map() },
         sendQuest(op, qid, data) {
+          if (!p.online || p.limited) return false;
           const m = validQuest(op, qid, data);
-          if (m) queue.push([p, m]);
+          if (m) queue.push([{ id: p.id, nick: p.nick }, m]);
           else refused.push([op, qid, data]);
           return true;
         },
@@ -67,11 +70,10 @@ function room() {
     p.tick = (o = {}) =>
       p.as(() => {
         const map = p.net.remotes.map;
-        for (const q of all) {
-          if (q === p) continue;
-          if (q.online && p.online) map.set(q.id, { nick: q.nick, cur: { x: q.x, z: q.z, interior: "", mode: q.mode, flags: 0, veh: 0, vcol: 0 } });
-          else map.delete(q.id);
-        }
+        map.clear();
+        for (const q of all)
+          if (q !== p && (q.online || q.held) && p.online)
+            map.set(q.id, { nick: q.nick, cur: { x: q.x, z: q.z, interior: "", mode: q.mode, flags: 0, veh: 0, vcol: 0 } });
         const s = { player: { x: p.x, z: p.z, mode: p.mode }, interior: null, stats: { hasSkis: true } };
         p.coop.tick(s, { s, dt: 0.5, moved: 0, drinks: 0, places: { frontBase: BASE, summit: TOP }, giver: () => BASE, nearestBar: () => null, ...o });
         p.s = s;
@@ -98,21 +100,44 @@ function room() {
       for (let d = 0; d < m; d += 10) p.tick({ moved: 10 });
       flush();
     };
-    p.reload = (seconds) => {
+    // a closed page frees its number, and whoever comes next gets the lowest free one
+    p.close = () => {
       p.online = false;
-      pass(seconds, [p]);
+      p.closed = true;
+      p.id = 0;
+    };
+    p.open = () => {
+      const taken = new Set(all.map((q) => q.id));
+      p.id = 1;
+      while (taken.has(p.id)) p.id++;
       p.online = true;
+      p.closed = false;
       p.boot();
+    };
+    p.reload = (seconds) => {
+      p.close();
+      pass(seconds);
+      p.open();
+      pass(3);
+    };
+    // a lost connection keeps its number for 30 s, so the others still see the player
+    p.drop = () => {
+      p.online = false;
+      p.held = true;
+    };
+    p.resume = () => {
+      p.online = true;
+      p.held = false;
       pass(3);
     };
     all.push(p);
     p.boot();
     return p;
   };
-  const pass = (seconds, except = []) => {
+  const pass = (seconds) => {
     for (let t = 0; t < seconds; t += 0.5) {
       clock += 500;
-      for (const p of all) if (!except.includes(p)) p.tick();
+      for (const p of all) if (!p.closed) p.tick();
       flush();
     }
   };
@@ -174,11 +199,7 @@ const finishRelay = (p) => {
 
 {
   const { a, b, pass, player } = relay();
-  a.online = false;
-  pass(41, [a]);
-  a.online = true;
-  a.boot();
-  pass(3);
+  a.reload(41);
   assert.equal(b.group()?.host, 2, "a leader back after too long hands the lead over");
   assert.equal(a.group(), null);
   const c = player(3);
@@ -206,7 +227,9 @@ const finishRelay = (p) => {
   pass(2);
   c.join();
   pass(1);
+  c.limited = true;
   c.leave();
+  c.limited = false;
   assert.ok(c.as(() => c.coop.joinable("instructor")).length, "the giver offers the group again at once");
   pass(20);
   assert.equal(c.group(), null, "a later member list does not pull them back in");
@@ -268,5 +291,209 @@ const finishRelay = (p) => {
   b.leave();
   pass(1);
   assert.equal(b.tab.size, 0, "and forgotten when they leave");
+}
+
+const views = (...ps) => ps.map((p) => [p.group()?.host, p.group()?.holder, [...(p.group()?.members ?? [])].sort((x, y) => x - y)]);
+const agree = (msg, ...ps) => {
+  const v = views(...ps);
+  const { id } = ps[0];
+  assert.ok(v[0][2].includes(id), `${msg}: still in the group`);
+  for (const q of v) assert.deepEqual(q, v[0], `${msg}: everyone sees the same leader, baton holder and members`);
+  assert.deepEqual(
+    v[0][2],
+    ps.map((p) => p.id).sort((x, y) => x - y),
+    `${msg}: nobody is missing or left over`,
+  );
+};
+const three = (qid) => {
+  const r = room();
+  const ps = [r.player(1), r.player(2), r.player(3)];
+  r.pass(1);
+  ps[0].start(qid);
+  ps[1].join();
+  ps[2].join();
+  r.pass(1);
+  return { ...r, a: ps[0], b: ps[1], c: ps[2] };
+};
+const ski3 = (r) => {
+  const { a, b, c, pass } = r;
+  const who = [a, b, c];
+  for (let i = 0; i < 6 && !a.paid.length; i++) {
+    const h = who.find((p) => p.group()?.holder === p.id);
+    assert.ok(h, "somebody holds the baton");
+    h.ski(120);
+    const next = who.find((p) => p !== h && !(h.group().legs.get(p.id) >= 100));
+    if (next) assert.ok(h.pass(next));
+    else {
+      Object.assign(h, BASE);
+      pass(2);
+    }
+  }
+  assert.deepEqual([a.paid, b.paid, c.paid], [["relay"], ["relay"], ["relay"]], "the relay is finished, paid once each");
+};
+
+for (const [first, second] of [
+  ["a", "b"],
+  ["b", "a"],
+  ["c", "a"],
+  ["b", "c"],
+]) {
+  const r = three("relay");
+  r.a.ski(120);
+  r.a.pass(r.b);
+  r.pass(1);
+  r[first].close();
+  r[second].close();
+  r.pass(6);
+  r[first].open();
+  r.pass(12);
+  r[second].open();
+  r.pass(3);
+  agree(`${first} and ${second} reload at once`, r.a, r.b, r.c);
+  ski3(r);
+}
+
+{
+  const r = three("relay");
+  r.a.ski(120);
+  r.a.pass(r.b);
+  r.pass(1);
+  for (const p of [r.a, r.b, r.c]) p.close();
+  r.pass(5);
+  for (const p of [r.c, r.b, r.a]) {
+    p.open();
+    r.pass(4);
+  }
+  agree("all three reload and swap numbers", r.a, r.b, r.c);
+  ski3(r);
+}
+
+{
+  const r = three("relay");
+  r.a.drop();
+  r.pass(2);
+  r.a.resume();
+  agree("the leader's connection drops", r.a, r.b, r.c);
+  r.a.ski(120);
+  r.a.pass(r.b);
+  r.b.ski(120);
+  r.a.drop();
+  r.pass(3);
+  assert.ok(r.b.pass(r.a), "the baton can go to a player who has just dropped");
+  r.pass(5);
+  r.a.resume();
+  agree("the leader misses a pass", r.a, r.b, r.c);
+  ski3(r);
+}
+
+for (const back of ["resume", "open"]) {
+  const r = three("group_photo");
+  for (const p of [r.a, r.b]) Object.assign(p, TOP);
+  r.pass(1);
+  r.b.drop();
+  r.pass(3);
+  Object.assign(r.c, TOP);
+  r.pass(5);
+  assert.deepEqual([r.a.paid, r.b.paid, r.c.paid], [["group_photo"], [], ["group_photo"]], "the photo is taken while b is away");
+  if (back === "open") {
+    r.b.held = false;
+    r.b.close();
+    r.pass(2);
+  }
+  r.b[back]();
+  r.pass(20);
+  assert.deepEqual([r.a.paid, r.b.paid, r.c.paid], [["group_photo"], ["group_photo"], ["group_photo"]], `b is paid once on return (${back})`);
+  assert.equal(r.b.group(), null);
+}
+
+for (const back of ["reload", "drop"]) {
+  const r = three("conga");
+  if (back === "reload") r.b.close();
+  else r.b.drop();
+  r.pass(3);
+  r.a.leave();
+  r.pass(3);
+  if (back === "reload") r.b.open();
+  else r.b.resume();
+  r.pass(5);
+  agree(`the leader leaves while the next leader is away (${back})`, r.b, r.c);
+}
+
+{
+  const r = three("conga");
+  const d = r.player(4);
+  r.pass(1);
+  r.a.drop();
+  r.pass(3);
+  assert.ok(d.join());
+  r.pass(3);
+  r.a.resume();
+  agree("somebody joins while the leader is away", r.a, r.b, r.c, d);
+}
+
+{
+  const r = three("conga");
+  r.a.drop();
+  r.pass(2);
+  r.a.leave();
+  r.pass(2);
+  assert.equal(r.a.tab.size, 0, "a quest left while offline does not come back after a reload");
+  r.a.resume();
+  agree("the leader leaves while offline", r.b, r.c);
+}
+
+{
+  const r = three("relay");
+  r.a.ski(120);
+  r.a.pass(r.b);
+  r.b.close();
+  r.pass(3);
+  const d = r.player(2, "Newcomer");
+  r.pass(3);
+  r.b.open();
+  r.pass(3);
+  agree("a newcomer gets the baton holder's number", r.a, r.b, r.c);
+  assert.equal(d.group(), null, "the newcomer is not in the group");
+  ski3(r);
+}
+
+{
+  const r = three("conga");
+  r.a.close();
+  r.pass(3);
+  r.player(1, "Newcomer");
+  r.pass(50);
+  agree("a newcomer gets the number of a leader who never returns", r.b, r.c);
+}
+
+{
+  const r = three("relay");
+  r.a.ski(60);
+  r.pass(1);
+  r.a.reload(10);
+  r.a.ski(50);
+  assert.ok(r.a.pass(r.b));
+  assert.ok(r.b.group().legs.get(1) >= 100, "metres skied before a reload count");
+}
+
+{
+  const r = room();
+  const ps = Array.from({ length: 7 }, (_, i) => r.player(i + 1));
+  r.pass(1);
+  ps[0].start("relay");
+  for (const p of ps.slice(1)) p.join();
+  for (let i = 0; i < 6; i++) {
+    ps[i].ski(120);
+    assert.ok(ps[i].pass(ps[i + 1]));
+  }
+  r.pass(20);
+  assert.deepEqual(r.refused, [], "the state of a full relay fits the messages");
+}
+
+{
+  const p = { ...room().player(1) };
+  p.tab.set("levisim.coop", JSON.stringify({ at: Date.now(), qid: "relay", self: 1, host: 1, members: [1] }));
+  p.boot();
+  assert.equal(p.tab.size, 0, "a broken save is thrown away");
 }
 console.log("coop-unit: ok");

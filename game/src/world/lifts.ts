@@ -6,7 +6,7 @@ import { liftStation } from "./spots";
 import { addThinPole } from "./thinSolids";
 import { hiDetail, quality } from "../render/quality";
 import { featureAnchor } from "../place/anchors.ts";
-import { artMaterial } from "../art/hooks";
+import { artMaterial, artValue } from "../art/hooks";
 
 const STEP = 2;
 
@@ -398,7 +398,7 @@ function stationGeo(st: StationShape, gondoliDetail = false): THREE.BufferGeomet
     dark = "#2a2c30";
   // a plinth and long posts under the deck: where the ground falls away under a station it stands on them
   const parts = [
-    colored(new THREE.BoxGeometry(W, 0.6, L).translate(0, -0.15, 0), "#4a4e55"),
+    colored(new THREE.BoxGeometry(W, 0.6, L).translate(0, -0.15, 0), artValue("liftFloor", "#4a4e55")),
     colored(new THREE.BoxGeometry(W - 1, 5.5, L - 1).translate(0, -3.2, 0), "#6b6f75"),
   ];
   const postH = roof + 6;

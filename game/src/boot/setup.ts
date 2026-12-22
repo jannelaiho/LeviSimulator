@@ -174,7 +174,7 @@ export async function bootCore(g: Game): Promise<void> {
     playing: () => g.run.playing,
     active: () => g.run.playing && !g.run.introPlaying,
     push: (c) => g.commands.push(c),
-    toast: (text, kind = "info") => g.hud.toast({ text, kind }),
+    toast: (text, kind = "info", life) => g.hud.toast({ text, kind, life }),
     ui: {
       overlayOpen: () => overlayOpen(g),
       choice: g.choice,
@@ -208,6 +208,11 @@ export function bootSystems(g: Game): void {
     avatar,
     net,
     start: (fresh) => void startTrip(g, fresh),
+    unsaved: () =>
+      hud.toast({
+        text: "This browser won't save your trip: its storage is full or blocked. Free some space and saving goes on by itself.",
+        kind: "bad",
+      }),
     needsNewPage: (how) => needsNewPage(g.run, g.profiles.activeSave(), how),
     openNewPage,
     controls,

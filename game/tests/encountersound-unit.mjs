@@ -17,6 +17,7 @@ const out = await build({
       `export { WORK } from "./src/fallentree/rules.ts";`,
       `export { HuskyNoise } from "./src/huskyrun/noise.ts";`,
       `export { BoltNoise } from "./src/reindeerbolt/noise.ts";`,
+      `export { BoltGlue } from "./src/reindeerbolt/reindeerbolt.feature.ts";`,
       `export { newBolter } from "./src/reindeerbolt/sim.ts";`,
       `export { seedDay } from "./src/events/schedule.ts";`,
       `export { Actors } from "./src/events/actors.ts";`,
@@ -190,7 +191,7 @@ const deer = M.newBolter();
 const bolt = new M.BoltNoise(() => 0);
 const runDeer = (secs) => {
   heard.length = 0;
-  for (let t = 0; t < secs; t += 0.05) bolt.update(0.05, deer, 7, 0);
+  for (let t = 0; t < secs; t += 0.05) bolt.update(0.05, "loose", deer, 7, 0);
 };
 const hooves = () => names().filter((n) => n === "hoof").length;
 runDeer(3);
@@ -203,6 +204,26 @@ runDeer(10);
 ok(walking > 5 && hooves() > walking * 2 && hooves() < 60, "its hooves are heard in step with its speed");
 deer.v = 0;
 deer.mood = "panic";
-bolt.update(0.05, deer, 7, 0);
+bolt.update(0.05, "loose", deer, 7, 0);
 ok(names().at(-1) === "snort", "a scared reindeer snorts");
+heard.length = 0;
+bolt.shout(0, 1, 2, 3);
+ok(heard.length === 0, "the handler does not shout while the game is paused");
+bolt.shout(0.1, 1, 2, 3);
+ok(names()[0] === "hail", "the handler's shout is heard otherwise");
+
+const race = new M.BoltGlue();
+race.force(1000);
+const today = race.pick([], 1000);
+const chase = (happening, secs) => {
+  heard.length = 0;
+  for (let t = 0; t < secs; t += 0.05) {
+    race.update(happening, 1000 + t / 2, 0.05, null);
+    bolt.update(0.05, race.stage, race.deer, 7, 0);
+  }
+};
+chase(today, 5);
+ok(hooves() > 5, "the loose reindeer is heard running");
+chase(null, 20);
+ok(race.deer.v > 0 && heard.length === 0, "and is silent once the encounter is gone, even if that cut it off mid-run");
 process.exit(bad ? 1 : 0);

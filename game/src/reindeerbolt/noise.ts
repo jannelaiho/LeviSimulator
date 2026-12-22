@@ -1,5 +1,6 @@
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
+import type { Stage } from "./reindeerbolt.feature";
 import type { Bolter, Mood } from "./sim";
 
 const STRIDE = 1.1;
@@ -12,8 +13,8 @@ export class BoltNoise {
 
   constructor(private readonly ground: (x: number, z: number) => number) {}
 
-  update(dt: number, deer: Readonly<Bolter>, x: number, z: number): void {
-    if (dt <= 0) return;
+  update(dt: number, stage: Stage, deer: Readonly<Bolter>, x: number, z: number): void {
+    if (dt <= 0 || stage === "off") return;
     this.walked += deer.v * dt;
     if (this.walked > STRIDE + STRIDE_PER_V * deer.v) {
       this.walked = 0;
@@ -24,7 +25,8 @@ export class BoltNoise {
     if (this.snort.tick(dt) || scared) this.at("snort", x, z, 5, scared ? 1.1 : 0.7);
   }
 
-  shout(x: number, y: number, z: number): void {
+  shout(dt: number, x: number, y: number, z: number): void {
+    if (dt <= 0) return;
     audio.playOutdoors("hail", x, y, z, { ref: 9, gain: 0.9, pitch: 0.9 });
   }
 

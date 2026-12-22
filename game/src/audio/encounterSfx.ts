@@ -101,7 +101,7 @@ defSfx("dogTeam", 3, 1.5, (e, t, out, g, p, _v, o) => {
   for (let i = 0; i < paws; i++) burst(e, t + (i / paws) * 1.15 + rnd(0, 0.05), out, "lowpass", rnd(420, 760) * p, 0.9, rnd(0.16, 0.3) * g, 0.004, 0.05);
 });
 
-defSfx("hoof", 8, 0.35, (e, t, out, g, p) => {
+defSfx("hoof", 3, 0.35, (e, t, out, g, p) => {
   burst(e, t, out, "lowpass", rnd(300, 420) * p, 1, 0.6 * g, 0.004, 0.1);
   tone(e, t, out, "sine", 95 * p, 0.3 * g, 0.003, 0.08, 55);
   burst(e, t + 0.07, out, "bandpass", rnd(2900, 3500) * p, 7, 0.5 * g, 0.001, 0.014);

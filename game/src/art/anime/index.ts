@@ -4,6 +4,7 @@ import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
 import { animeHeads } from "./heads";
 import { edit, newMain } from "./edit";
 import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
+import { animeLamps, animeRoomPaint } from "./lamps";
 import { ANIME_LOW_TONE, animeTone, patchAnimeTone } from "./lowTier";
 import { animeCloudTones, animePalette } from "./palette";
 import { animePeople } from "./people";
@@ -80,6 +81,7 @@ export default {
         shader.fragmentShader = animePeople(shader.fragmentShader);
       };
     },
+    room: animeRoomPaint,
     outline(m) {
       m.fragmentShader = newMain(m.fragmentShader, ANIME_INK_MAIN);
       m.uniforms.uStorm = AIR.uStorm;
@@ -95,6 +97,8 @@ export default {
     outline: (today) => ({ ...today, line: today.allowed ? 1 : 0, lineFar: 420, ao: 0 }),
     body: animeHeads,
     stormFogTint: () => 0,
+    roomPlan: (today) => ({ ...today, lights: animeLamps(today) }),
+    roomShade: () => [0.06],
   },
   paintSky: animePalette,
   lowColor: animeTone,

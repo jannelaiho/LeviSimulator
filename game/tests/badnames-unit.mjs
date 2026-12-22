@@ -23,10 +23,31 @@ const refused = [
   "Rapist",
   "Pedo",
   "Huora",
+  "Nazis",
+  "RAPISTS",
+  "n_a_z_i",
 ];
 const allowed = [
   ...["Aino", "Väinö", "Nazim", "Nazira", "Grape", "GrapeFan", "Scunthorpe", "Kikerö", "Raccoon", "Nigeria", "Niger", "Fagerholm", "Pedro", "Pedersen"],
-  ...["Tycoon", "Drape", "Therapist", "Perkele", "Saatana", "Skier", "TipsyLemming42", "FrostyPtarmigan1", "Guest412", "4x4", "007", "Анна", "雪"],
+  ...[
+    "Tycoon",
+    "MaineCoon",
+    "Whitler",
+    "Rapeseed",
+    "J.R.",
+    "Drape",
+    "Therapist",
+    "Perkele",
+    "Saatana",
+    "Skier",
+    "TipsyLemming42",
+    "FrostyPtarmigan1",
+    "Guest412",
+    "4x4",
+    "007",
+    "Анна",
+    "雪",
+  ],
 ];
 const passed = refused.filter((n) => !badName(n));
 ok(!passed.length, `the worst words are refused, also in disguise (${passed.join() || "all"})`);

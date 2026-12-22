@@ -315,7 +315,14 @@ export class SocialSystem {
   }
 
   get others(): number {
-    return this.o.net.client.isOnline ? this.o.net.remotes.map.size : 0;
+    if (!this.o.net.client.isOnline) return 0;
+    let n = 0;
+    for (const r of this.o.net.remotes.map.values()) if (!r.muted) n++;
+    return n;
+  }
+
+  private firstOther(): string {
+    return this.o.net.remotes.list.find((r) => !r.muted)?.nick ?? "";
   }
 
   offer(act: string, x: number, z: number, interior = "", opts: SocialOffer = {}): boolean {
@@ -333,11 +340,7 @@ export class SocialSystem {
     this.lastInviteT = t;
     if (!to) this.lastInviteAllT = t;
     this.outgoing.set(a, { t: now(), seen: false });
-    const who = to
-      ? (this.o.net.remotes.map.get(to)?.nick ?? "them")
-      : this.others === 1
-        ? [...this.o.net.remotes.map.values()][0].nick
-        : `the ${this.others} others online`;
+    const who = to ? (this.o.net.remotes.map.get(to)?.nick ?? "them") : this.others === 1 ? this.firstOther() : `the ${this.others} others online`;
     if (!opts.quiet) this.o.toast(`Invited ${who}: ${label}.`, "good");
     if (to) this.pendingAnswers.set(to, label);
     else for (const id of this.o.net.remotes.map.keys()) this.pendingAnswers.set(id, label);
@@ -393,7 +396,7 @@ export class SocialSystem {
     this.show({
       kind: "propose",
       key: `propose:${act}`,
-      html: `${escapeHtml(label)}<em> · invite ${n === 1 ? escapeHtml([...this.o.net.remotes.map.values()][0].nick) : `the ${n} others online`}?</em>`,
+      html: `${escapeHtml(label)}<em> · invite ${n === 1 ? escapeHtml(this.firstOther()) : `the ${n} others online`}?</em>`,
       until: now() + T.show,
       ids: [],
       offer,

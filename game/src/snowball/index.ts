@@ -40,6 +40,8 @@ import { FIGHT_QID, SNOW_QID, modT, unwrapT } from "./proto";
 import { WEAPONS } from "../combat/weapons";
 import { filmPlaying } from "../cutscene/holdSkip";
 
+/** metres: farther than a packed ball flies */
+const MUTED_REACH = 60;
 const THROW_EARLY_MS = 1500;
 const THROW_LATE_MS = 5000;
 const THROWS_EACH = 12;
@@ -533,6 +535,7 @@ export class SnowballGlue {
     this.stats.thrown++;
     audio.play("whoosh", { x, y, z }, { gain: 0.45, pitch: big ? 1 : 1.3 });
     if (
+      (m || !this.mutedNear(x, z)) &&
       this.send(
         "prog",
         SNOW_QID,
@@ -551,6 +554,11 @@ export class SnowballGlue {
     )
       this.stats.sent++;
     return true;
+  }
+
+  /** The one who is hit works out the hit, so a ball that could reach a muted player is not told to the others. */
+  private mutedNear(x: number, z: number): boolean {
+    return this.o.net.remotes.list.some((r) => r.muted && !!r.cur && Math.hypot(r.cur.x - x, r.cur.z - z) < MUTED_REACH);
   }
 
   private npcThrowBack(b: Body, tx: number, ty: number, tz: number, err: number): void {
@@ -774,6 +782,7 @@ export class SnowballGlue {
       if (s.interior || Math.hypot(x - s.player.x, z - s.player.z) > 300) return;
       const [wx, wz] = this.wind(t0);
       const m = this.fight.matchOfFighter(x, z);
+      if (!m && this.o.net.isMuted(id)) return;
       this.balls.launch({
         owner: id,
         npc: -1,

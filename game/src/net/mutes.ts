@@ -37,10 +37,13 @@ function load(): Set<string> {
 /** The players this device wants nothing from. By name, since the server gives players no lasting id; a new name in the same visit does not help them. */
 export class Mutes {
   private readonly named = load();
-  private readonly renamed = new Map<number, string>();
+  private readonly renamed = new Map<number, { first: string; now: string }>();
 
   hasName(nick: string): boolean {
-    return this.named.has(nick.toLowerCase());
+    const n = nick.toLowerCase();
+    if (this.named.has(n)) return true;
+    for (const r of this.renamed.values()) if (r.now === n) return true;
+    return false;
   }
 
   has(id: number, nick: string): boolean {
@@ -56,10 +59,11 @@ export class Mutes {
     this.named.delete(n);
     if (on) this.named.add(n);
     else {
-      const first = this.renamed.get(id);
-      if (first !== undefined) this.named.delete(first);
-      this.renamed.delete(id);
-      for (const [who, name] of this.renamed) if (name === n) this.renamed.delete(who);
+      for (const [who, r] of this.renamed) {
+        if (who !== id && r.first !== n && r.now !== n) continue;
+        this.named.delete(r.first);
+        this.renamed.delete(who);
+      }
     }
     for (const old of this.named) {
       if (this.named.size <= KEEP_MAX) break;
@@ -70,12 +74,18 @@ export class Mutes {
     } catch {}
   }
 
-  /** The player `id` was called `from` until now. */
-  rename(id: number, from: string): void {
-    if (!this.renamed.has(id) && this.hasName(from)) this.renamed.set(id, from.toLowerCase());
+  rename(id: number, from: string, to: string): void {
+    const known = this.renamed.get(id);
+    if (known) known.now = to.toLowerCase();
+    else if (this.hasName(from)) this.renamed.set(id, { first: from.toLowerCase(), now: to.toLowerCase() });
   }
 
   forget(id: number): void {
     this.renamed.delete(id);
+  }
+
+  /** Another room or a long break: the numbers belong to other players there. */
+  forgetIds(): void {
+    this.renamed.clear();
   }
 }

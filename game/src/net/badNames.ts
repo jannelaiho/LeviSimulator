@@ -5,7 +5,6 @@ const ANYWHERE = [
   "neekeri",
   "faggot",
   "tranny",
-  "hitler",
   "pedofiili",
   "pedophile",
   "paedophile",
@@ -20,7 +19,7 @@ const ANYWHERE = [
   "killjews",
 ];
 /** Inside other words and names these are harmless (Nazim, grape, Kikerö), so only as a word of their own. */
-const ALONE = new Set(["nazi", "natsi", "rape", "rapes", "rapist", "kike", "pedo", "fag", "coon", "cunt", "huora", "ryssä", "ryssa", "kkk"]);
+const ALONE = /^(?:nazi|natsi|rape|rapist|kike|pedo|fag|cunt|huora|ryss[äa]|kkk)s?$/u;
 
 const LOOKS_LIKE: Readonly<Record<string, string>> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t" };
 
@@ -32,10 +31,11 @@ export function badName(nick: string): boolean {
     .replace(/([\p{L}])\d+$/u, "$1")
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
+  if (words.length > 2 && words.every((w) => w.length === 1)) words.push(words.join(""));
   const camel = nick.match(/\p{Lu}?\p{Ll}+|\p{Lu}+(?!\p{Ll})/gu) ?? [];
-  if (words.some((w) => ALONE.has(plain(w))) || camel.some((w) => ALONE.has(w.toLowerCase()))) return true;
+  if (words.some((w) => ALONE.test(plain(w))) || camel.some((w) => ALONE.test(w.toLowerCase()))) return true;
   const run = plain(low.normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, ""));
   const pairs = run.replace(/(.)\1{2,}/gu, "$1$1");
   const singles = run.replace(/(.)\1{2,}/gu, "$1");
-  return ANYWHERE.some((w) => pairs.includes(w) || singles.includes(w));
+  return /(?<!w)hitler/.test(singles) || ANYWHERE.some((w) => pairs.includes(w) || singles.includes(w));
 }

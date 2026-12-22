@@ -1259,7 +1259,7 @@ export class InteriorSystem {
       return true;
     }
     for (const r of this.remotes()) {
-      if (r.id !== id || !r.cur || r.cur.interior !== this.cur) continue;
+      if (r.id !== id || r.muted || !r.cur || r.cur.interior !== this.cur) continue;
       const figure = this.remotePoses.get(id);
       if (!figure) {
         this.pendingRemoteChat.push({ id, remote: r, nick, text, room, generation: roomGeneration });

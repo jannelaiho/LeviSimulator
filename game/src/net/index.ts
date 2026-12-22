@@ -165,7 +165,7 @@ export class Net {
           this.welcomeRoom = w.room;
           this.resumed = !!w.re;
           clearTimeout(this.forgetT);
-          if (!back) this.remotes.clear();
+          if (!back) this.clearRemotes();
           if (typeof w.t === "number") this.remotes.clock(w.t, true);
           const renames = missedRenames(w.players, this.remotes.map);
           for (const [from, to] of renames) this.onRename?.(from, to);
@@ -174,7 +174,7 @@ export class Net {
             here.add(p.id);
             const had = this.remotes.map.get(p.id);
             if (had && had.nick !== p.nick) {
-              if (renames.some(([from, to]) => from === had.nick && to === p.nick)) this.mutes.rename(p.id, had.nick);
+              if (renames.some(([from, to]) => from === had.nick && to === p.nick)) this.mutes.rename(p.id, had.nick, p.nick);
               else this.mutes.forget(p.id);
             }
             const r = had?.nick === p.nick ? had : this.remotes.add(p.id, p.nick, p.look);
@@ -209,8 +209,10 @@ export class Net {
         join: (id, nick, look) => {
           const had = this.remotes.map.get(id);
           if (had?.nick === nick) return;
-          if (had) this.onRename?.(had.nick, nick);
-          this.mutes.forget(id);
+          if (had) {
+            this.onRename?.(had.nick, nick);
+            this.mutes.rename(id, had.nick, nick);
+          } else this.mutes.forget(id);
           const r = this.remotes.add(id, nick, look);
           r.muted = this.mutes.has(id, nick);
           if (!r.muted) this.chat.line("sys", `${nick} arrived in Sirkka`);
@@ -257,7 +259,7 @@ export class Net {
           const r = this.remotes.map.get(id);
           if (r) {
             const from = r.nick;
-            this.mutes.rename(id, from);
+            this.mutes.rename(id, from, nick);
             r.muted = this.mutes.has(id, nick);
             if (!r.muted) this.chat.line("sys", `${from} is now known as ${nick}`);
             r.rename(nick);
@@ -425,6 +427,11 @@ export class Net {
     });
   }
 
+  private clearRemotes(): void {
+    this.remotes.clear();
+    this.mutes.forgetIds();
+  }
+
   private leaveRemote(id: number): void {
     this.onParkedLeave?.(id);
     const r = this.remotes.map.get(id);
@@ -457,12 +464,12 @@ export class Net {
         clearTimeout(this.forgetT);
         this.forgetT = 0;
         this.welcomeRoom = "";
-        this.remotes.clear();
+        this.clearRemotes();
       } else if (!this.forgetT) {
         this.offlineT = window.setTimeout(toast, this.everOnline ? OFFLINE_TOAST_MS : 0);
         this.forgetT = window.setTimeout(() => {
           this.forgetT = 0;
-          if (this.client.status !== "online") this.remotes.clear();
+          if (this.client.status !== "online") this.clearRemotes();
         }, RESUME_GRACE_MS);
       }
       if (why && why !== "stopped") console.info("[net] offline:", why);
@@ -529,7 +536,7 @@ export class Net {
           if (!r) return this.chat.line("err", "Room names: a-z, 0-9 and -, up to 32 characters.");
           if (!this.id.online) return this.chat.line("err", "Turn on “Play online” first.");
           this.chat.line("sys", `Moving to room ${r}…`);
-          this.remotes.clear();
+          this.clearRemotes();
           return this.client.switchRoom(r);
         }
         return this.chat.line(

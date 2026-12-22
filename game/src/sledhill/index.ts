@@ -230,7 +230,7 @@ export class SledHill {
     // an old server relays this unchecked: only a sled we can see riding right next to ours can push us
     const rp = this.o.net.remotes.map.get(from);
     const push = bumpPush(
-      rp?.visible ? rp.cur : null,
+      rp?.visible && !rp.muted ? rp.cur : null,
       rp?.velocityX ?? 0,
       rp?.velocityZ ?? 0,
       rp?.delay ?? 0,
@@ -956,7 +956,7 @@ export class SledHill {
     }
     for (const [id, rp] of this.o.net.remotes.map) {
       const c = rp.cur;
-      if (!rp.visible || !c || c.mode !== "ski" || c.interior) continue;
+      if (rp.muted || !rp.visible || !c || c.mode !== "ski" || c.interior) continue;
       const w = sledFromWire(c.vcol);
       if (!w || w.carry || w.passenger) continue;
       const lim = SLED_R[b.kind] + SLED_R[w.kind];

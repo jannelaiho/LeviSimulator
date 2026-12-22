@@ -23,4 +23,4 @@
 export const CHARACTER_BODY_ENABLED: boolean = false;
 
 /** Two friends on one tow rope: it follows a reversing driver, they keep apart, and a towed sled's passenger adds to the load (src/tow). */
-export const TOW_TANDEM_ENABLED: boolean = false;
+export const TOW_TANDEM_ENABLED: boolean = true;

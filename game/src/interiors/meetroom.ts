@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { findTagged } from "../place/venues";
-import { L, FACE, exitDoor } from "./layoutKit";
+import { L, FACE, exitDoor, PLASTERED_ROOM } from "./layoutKit";
 import type { InteriorLayout, LayoutInput, Point, Prop } from "./layoutTypes";
 import type { Rand } from "./layout";
 import { plane, type Ctx } from "./buildKit";
@@ -167,7 +167,7 @@ function textTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => vo
 export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   const l = new L(r);
   const site = meetSite(inp.id) ?? MEET_SITES[0];
-  l.room("Kokoustila", -W / 2, -D / 2, W / 2, D / 2, HGT, "#6f747a", "#e6e3db", "#f1f0ea", { carpet: true });
+  l.room("Kokoustila", -W / 2, -D / 2, W / 2, D / 2, HGT, "#6f747a", "#e6e3db", "#f1f0ea", { ...PLASTERED_ROOM, floor: "carpet" });
   const doorX = -2.8;
   exitDoor(l, doorX, D, 1.3, "#555c64");
   l.prop("mtTable", TX, TZ, { w: TW, d: TL });

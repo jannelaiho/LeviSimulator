@@ -480,7 +480,7 @@ const holdAtStart = (k: Ctl, { state, input, dt }: TickInfo): void => {
   const r = k.book.race;
   if (!r || (r.phase !== "gather" && r.phase !== "count") || k.byId.get(r.course)?.kind !== "ski") return k.hold.reset();
   const p = state.player;
-  if (Math.hypot(p.x - r.x, p.z - r.z) <= NEAR_R) k.hold.step(p, input, dt);
+  if (Math.hypot(p.x - r.x, p.z - r.z) <= NEAR_R) k.hold.step(state, input, dt);
 };
 
 const onFrame = (k: Ctl, f: FrameInfo): void => {

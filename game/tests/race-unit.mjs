@@ -490,12 +490,12 @@ const advance = (s, ...ps) => {
     };
     const st = m.newState();
     st.stats.hasSkis = true;
-    st.stats.xcSkis = xc;
+    st.stats.xcSkis = xc ? "classic" : undefined;
     const hold = new m.StartHold();
     const p = Object.assign(st.player, { mode: "ski", x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: -v, yaw: 0, grounded: true, speed: v });
     for (let i = 0; i < s / m.TICK; i++) {
       const input = { forward: 0, right: 0, run: false, jump: false, camYaw: 0, ...keys(i * m.TICK) };
-      if (held) hold.step(p, input, m.TICK);
+      if (held) hold.step(st, input, m.TICK);
       m.stepSki(st, input, slope, m.TICK);
     }
     return { m: Math.hypot(p.x, p.z), yaw: p.yaw };
@@ -508,7 +508,10 @@ const advance = (s, ...ps) => {
     [5, 12, 25, 35].every((deg) => wait(deg).m < 0.5),
     "at a race start the same skier stands, however steep it is",
   );
-  check(wait(12, { v: 4 }).m < 8, "one who comes in at a glide stops in a few metres");
+  check(wait(25, { v: 0.5 }).m < 0.5, "and one who drifts a little stops at once");
+  check(wait(12, { v: 4 }).m < 8 && wait(25, { v: 8 }).m < 25, "one who comes in at a glide stops in a few metres");
+  const tap = (t) => ({ forward: t < 0.3 ? 1 : 0 });
+  check(wait(25, { input: tap }).m < 5 && wait(25, { input: tap, xc: true }).m < 40, "a tap on the push key does not send them down a steep start");
   check(wait(12, { input: () => ({ forward: 1 }), s: 3 }).m > 3, "pushing off still works");
   const taps = (t) => ({ forward: t % 0.8 < 0.3 ? 1 : 0 });
   const glide = (held) => wait(0, { xc: true, input: taps, held, s: 8 }).m;

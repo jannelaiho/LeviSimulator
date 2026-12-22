@@ -1,23 +1,27 @@
-import type { PlayerState, SimInput } from "../sim/types";
+import type { SimInput, SimState } from "../sim/types";
 
 const PUSH_OFF = 0.1;
 const STEER = 0.3;
-const SETTLED_V = 1;
-const GLIDE_S = 1.5;
+const BRAKE = 5;
+const STROKE_S = 1.5;
 
-/** Lets a skier who waits at a race start brake and then stand, however steep it is, unless they pushed a moment ago. */
+/** Stops a skier who waits at a race start and is not pushing, however steep it is; on cross-country skis they may glide between strokes. */
 export class StartHold {
-  private sincePush = GLIDE_S;
+  private sincePush = STROKE_S;
 
   reset(): void {
-    this.sincePush = GLIDE_S;
+    this.sincePush = STROKE_S;
   }
 
-  step(p: PlayerState, i: SimInput, dt: number): void {
+  step(s: SimState, i: SimInput, dt: number): void {
+    const p = s.player;
     const push = i.forward > PUSH_OFF || i.jump || i.jumpHeld || i.jumpRelease;
     this.sincePush = push ? 0 : this.sincePush + dt;
-    if (this.sincePush < GLIDE_S || p.mode !== "ski" || p.butt || !p.grounded) return;
+    if (push || (s.stats.xcSkis && this.sincePush < STROKE_S) || p.mode !== "ski" || p.butt || !p.grounded) return;
     if (Math.abs(i.right) <= STEER) i.forward = -1;
-    if (p.speed < SETTLED_V) p.vx = p.vy = p.vz = 0;
+    const keep = Math.max(0, 1 - (BRAKE * dt) / Math.max(p.speed, 1e-3));
+    p.vx *= keep;
+    p.vy *= keep;
+    p.vz *= keep;
   }
 }

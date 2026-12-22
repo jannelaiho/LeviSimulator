@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { audio } from "../../../game/src/audio";
+import { Repeat } from "../../../game/src/audio/repeat";
 import { defineFeature } from "../../../game/src/features/context";
 import { notify } from "../../../game/src/ui/notif";
 import { registerAction } from "../../../game/src/player/actions";
@@ -39,6 +41,7 @@ export class UfoGlue {
   private readonly zone = { x: 0, z: 0, r: 0, a: 1 };
   readonly zones: { x: number; z: number; r: number; a: number }[] = [];
   private shown = false;
+  private readonly hum = new Repeat(3.1);
   private sighting: Sighting | null = null;
   private notified = 0;
   private forced: { x: number; z: number } | null = null;
@@ -68,7 +71,7 @@ export class UfoGlue {
     return this.shown;
   }
 
-  update(time: number, clock: number, px: number, pz: number, playing: boolean): void {
+  update(time: number, clock: number, px: number, pz: number, playing: boolean, dt = 0): void {
     const s = this.forced ? this.sighting : ufoAt(time);
     this.sighting = s;
     if (!s) {
@@ -98,6 +101,7 @@ export class UfoGlue {
     const leave = this.forced ? 0 : Math.max(0, time - (s.end - LEAVE_MIN)) / LEAVE_MIN;
     this.y = (Number.isFinite(g) ? g : 250) + ALTITUDE + Math.sin(clock * 0.7) * 3 + leave * leave * 1500;
     this.shown = true;
+    if (playing && this.hum.tick(dt)) audio.playOutdoors("ufoHum", this.x, this.y, this.z, { gain: 0.8, ref: 60 });
     const root = this.rig.root;
     root.visible = true;
     root.position.set(this.x, this.y, this.z);
@@ -175,7 +179,7 @@ export default defineFeature("ufo", {
     ctx.scene.add(ufo.rig.root);
     ctx.onFrame("afterNpcs", (f) => {
       const p = f.state.player;
-      ufo.update(f.state.time, f.clock, p.x, p.z, f.playing && !f.paused);
+      ufo.update(f.state.time, f.clock, p.x, p.z, f.playing && !f.paused, f.dt);
     });
     // at the wheel the seat action holds E, so the driver's photo ranks above it (as the Yeti's does)
     for (const [id, priority, driving] of [

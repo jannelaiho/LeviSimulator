@@ -17,6 +17,7 @@ import {
   watchErrors,
   worldTo,
 } from "./lib.mjs";
+import { WEATHER } from "./look-weather.mjs";
 
 function selfTimes(profile, frames, top) {
   const per = (profile.endTime - profile.startTime) / 1000 / profile.samples.length;
@@ -71,7 +72,8 @@ function allocators(head, seconds, frames, top) {
 const args = process.argv.slice(2);
 const pos = [];
 const opt = {
-  at: [],
+  at: null,
+  venue: null,
   flags: "",
   weather: "",
   time: "",
@@ -99,6 +101,7 @@ const opt = {
 };
 const WITH_VALUE = new Set([
   "at",
+  "venue",
   "flags",
   "weather",
   "time",
@@ -117,6 +120,7 @@ const WITH_VALUE = new Set([
   "size",
   "cam",
 ]);
+const stops = [];
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -126,19 +130,24 @@ for (let i = 0; i < args.length; i++) {
   const [, k, inline] = m;
   if (!(k in opt)) throw new Error(`unknown option --${k}`);
   if (!WITH_VALUE.has(k)) opt[k] = true;
-  else if (k === "at" || k === "do") opt[k].push(inline ?? args[++i]);
+  else if (k === "at" || k === "venue") stops.push(parseStop(inline ?? args[++i], k === "venue"));
+  else if (k === "do") opt.do.push(inline ?? args[++i]);
   else opt[k] = inline ?? args[++i];
 }
 const [base, outDir] = pos;
 if (!base || !outDir) {
-  console.error("usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--yaw r] [--dist m] [--pitch r]");
   console.error(
-    "       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather clear|snow|overcast] [--low] [--phone] [--flags=a,b] [--front] [--gfx low|medium|high]",
+    "usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--venue <id>[:<point>]]... [--yaw r] [--dist m] [--pitch r]",
+  );
+  console.error(
+    `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--front] [--gfx low|medium|high]`,
     "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name] [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--roots]",
   );
   process.exit(2);
 }
-if (!opt.at.length) opt.at.push("square");
+if (!stops.length) stops.push(parseStop("square"));
+if (opt.weather && !Object.hasOwn(WEATHER, opt.weather)) throw new Error(`--weather is one of ${Object.keys(WEATHER).join(", ")}`);
+if (stops.some((s) => s.venue) && (opt.ski || opt.roots)) throw new Error("--ski and --roots measure outdoors: leave out --venue");
 fs.mkdirSync(outDir, { recursive: true });
 
 const PLACES = {
@@ -155,18 +164,16 @@ const PLACES = {
   },
   liftbottom: (L) => L.world.features.lifts[0].points[0],
 };
-const WEATHER = { clear: { snow: 0, cloud: 0 }, snow: { snow: 1, cloud: 1 }, overcast: { snow: 0, cloud: 1 } };
 
-function parseStop(s) {
+function parseStop(s, venue = false) {
   const [where, extra = ""] = s.split("@");
-  const stop = { label: where.replace(/[^\w.-]+/g, "_"), where };
+  const stop = { label: where.replace(/[^\w.-]+/g, "_"), where, venue };
   for (const kv of extra.split(",").filter(Boolean)) {
     const [k, v] = kv.split("=");
     stop[k] = Number(v);
   }
   return stop;
 }
-const stops = opt.at.map(parseStop);
 // two stops at the same place must not overwrite each other's picture
 stops.forEach((s, i) => {
   if (stops.some((o, j) => j !== i && o.label === s.label)) s.label += `_${i + 1}`;
@@ -281,8 +288,59 @@ async function profileFrames(page, ctx, stop, target) {
   };
 }
 
+async function leaveVenue(page) {
+  if (!(await page.evaluate(() => !!window.__levi.state.interior))) return true;
+  await page.evaluate(() => window.__levi.commands.push({ type: "leave" }));
+  return until(page, () => !window.__levi.state.interior, null, 10000);
+}
+
+// the game gives up on a door after 450 ms, which one slow software-WebGL frame can use up, so a shut door gets a second try
+async function enterVenue(page, where) {
+  const [id, point = ""] = where.split(":");
+  let result;
+  for (let i = 0; i < 2; i++) {
+    result = await page.evaluate(([id, point]) => window.__levi.setup.interior(id, point), [id, point]);
+    if (result === true || !/door would not open/.test(result)) break;
+  }
+  return result;
+}
+
+async function goOutdoors(page, stop, target) {
+  const coords = /^(-?[\d.]+),(-?[\d.]+)$/.exec(stop.where);
+  if (coords) [target.x, target.z] = [Number(coords[1]), Number(coords[2])];
+  else {
+    if (!PLACES[stop.where]) throw new Error(`unknown place "${stop.where}": ${Object.keys(PLACES).join(", ")} or x,z`);
+    const p = await page.evaluate(`(${PLACES[stop.where]})(window.__levi)`);
+    [target.x, target.z] = Array.isArray(p) ? p : [p.x, p.z];
+  }
+  const cam = {
+    yaw: stop.yaw ?? num(opt.yaw) ?? 0,
+    front: stop.front === 1 || (opt.front && stop.front !== 0),
+    dist: stop.dist ?? num(opt.dist),
+    pitch: stop.pitch ?? num(opt.pitch),
+  };
+  await page.evaluate(
+    ({ x, z, cam }) => {
+      const L = window.__levi;
+      L.commands.push({ type: "teleport", x, z, yaw: cam.yaw });
+    },
+    { ...target, cam },
+  );
+  const arrived = await until(page, ({ x, z }) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, target, 10000);
+  if (!arrived) throw new Error(`the player never reached ${stop.where}`);
+  await page.evaluate((cam) => {
+    const rig = window.__levi.rig;
+    rig.yaw = cam.front ? cam.yaw + Math.PI : cam.yaw; // the camera sits behind the rig's yaw, so +PI looks at the avatar's face
+    if (cam.pitch !== null) rig.pitch = cam.pitch;
+    if (cam.dist !== null) rig.dist = cam.dist;
+    rig.autoFollow = false;
+    rig.snap();
+  }, cam);
+}
+
 const browser = await chromium.launch({ args: GPU_ARGS });
 let failed = false;
+let page;
 try {
   const view = SIZE ? { width: Number(SIZE[1]), height: Number(SIZE[2]) } : opt.phone ? { width: 844, height: 390 } : { width: 1280, height: 720 };
   const ctx = await browser.newContext(
@@ -290,13 +348,13 @@ try {
       ? { viewport: view, deviceScaleFactor: Number(opt.dpr || 2), isMobile: true, hasTouch: true }
       : { viewport: view, deviceScaleFactor: Number(opt.dpr || 1) },
   );
-  const page = watchErrors(await ctx.newPage());
+  page = watchErrors(await ctx.newPage());
   // software WebGL keeps the page busy for tens of seconds at a time; Playwright's 30 s click limit then fails at Create
   page.setDefaultTimeout(120000 * SLOW);
   // the quality setting, since automatic picks the low tier on software WebGL
   if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
   if (!opt.perf && !opt.roots) await suppressDraws(page);
-  const query = `${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
+  const query = `&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
   await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
   await startNew(page);
@@ -311,43 +369,27 @@ try {
     } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
   }
   if (opt.weather) {
-    if (!WEATHER[opt.weather]) throw new Error(`--weather is one of ${Object.keys(WEATHER).join(", ")}`);
-    await page.evaluate((f) => (window.__leviWeather.force = f), WEATHER[opt.weather]);
+    await page.evaluate(({ at, snow, cloud }) => {
+      const w = window.__leviWeather;
+      // the game adds offsetMs to the clock, so this holds its schedule at one moment; daylight and wind follow from it
+      Object.defineProperty(w, "offsetMs", { configurable: true, get: () => at - Date.now() });
+      w.force = { snow, cloud };
+    }, WEATHER[opt.weather]);
   }
 
   for (const stop of stops) {
     const line_do = [];
     const target = { x: 0, z: 0 };
-    const coords = /^(-?[\d.]+),(-?[\d.]+)$/.exec(stop.where);
-    if (coords) [target.x, target.z] = [Number(coords[1]), Number(coords[2])];
-    else {
-      if (!PLACES[stop.where]) throw new Error(`unknown place "${stop.where}": ${Object.keys(PLACES).join(", ")} or x,z`);
-      const p = await page.evaluate(`(${PLACES[stop.where]})(window.__levi)`);
-      [target.x, target.z] = Array.isArray(p) ? p : [p.x, p.z];
-    }
-    const cam = {
-      yaw: stop.yaw ?? num(opt.yaw) ?? 0,
-      front: stop.front === 1 || (opt.front && stop.front !== 0),
-      dist: stop.dist ?? num(opt.dist),
-      pitch: stop.pitch ?? num(opt.pitch),
-    };
-    await page.evaluate(
-      ({ x, z, cam }) => {
-        const L = window.__levi;
-        L.commands.push({ type: "teleport", x, z, yaw: cam.yaw });
-      },
-      { ...target, cam },
-    );
-    const arrived = await until(page, ({ x, z }) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, target, 10000);
-    if (!arrived) throw new Error(`the player never reached ${stop.where}`);
-    await page.evaluate((cam) => {
-      const rig = window.__levi.rig;
-      rig.yaw = cam.front ? cam.yaw + Math.PI : cam.yaw; // the camera sits behind the rig's yaw, so +PI looks at the avatar's face
-      if (cam.pitch !== null) rig.pitch = cam.pitch;
-      if (cam.dist !== null) rig.dist = cam.dist;
-      rig.autoFollow = false;
-      rig.snap();
-    }, cam);
+    if (!(await leaveVenue(page))) throw new Error(`could not leave the venue before ${stop.where}`);
+    if (stop.venue) {
+      const entered = await enterVenue(page, stop.where);
+      if (entered !== true) {
+        failed = true;
+        console.log(JSON.stringify({ stop: stop.label, error: entered }));
+        continue;
+      }
+      Object.assign(target, await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z })));
+    } else await goOutdoors(page, stop, target);
     for (const code of opt.do) {
       const wait = /^(wait|frames):(\d+)$/.exec(code);
       if (wait) {
@@ -386,6 +428,7 @@ try {
     const seen = await page.evaluate(() => {
       const { camera, state, rig } = window.__levi;
       const p = state.player;
+      if (state.interior) return {};
       return { cam: +Math.hypot(camera.position.x - p.x, camera.position.z - p.z).toFixed(1), rig: +rig.dist.toFixed(1) };
     });
     const line = {
@@ -427,6 +470,7 @@ try {
       await page.screenshot({ path: file, timeout: 30000 * SLACK });
       line.shot = file;
     }
+    if (opt.shot) Object.assign(line, await page.evaluate(() => (({ calls, triangles }) => ({ calls, triangles }))(window.__levi.renderer.info.render)));
     if (Number(opt.perf) > 0) {
       Object.assign(
         line,
@@ -537,16 +581,17 @@ try {
     }
     console.log(JSON.stringify(line));
   }
-  // an offline preview has no Worker, so its API calls fail with 502
-  const errs = realErrors(page, /Failed to load resource: the server responded with a status of 502/);
-  if (errs.length) {
-    failed = true;
-    console.log(JSON.stringify({ errors: errs.slice(0, 5) }));
-  }
 } catch (e) {
   failed = true;
   console.log(JSON.stringify({ error: String(e.message ?? e) }));
 } finally {
+  // an offline preview has no Worker, so its API calls fail with 502
+  const errs = page ? realErrors(page, /Failed to load resource: the server responded with a status of 502/) : [];
+  if (errs.length) {
+    failed = true;
+    const isShader = (e) => /THREE\.WebGLProgram/.test(e);
+    console.log(JSON.stringify({ errors: [...errs.filter(isShader), ...errs.filter((e) => !isShader(e))].slice(0, 5) }));
+  }
   await browser.close();
 }
 process.exit(failed ? 1 : 0);

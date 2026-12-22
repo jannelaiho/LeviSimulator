@@ -28,6 +28,6 @@ for _ in $(seq 1 60); do
 done
 grep -q "127.0.0.1:$port" "$log" || { cat "$log" >&2; exit 1; }
 if [ $# -eq 0 ]; then set -- --ski; fi
-case " $* " in *" --at"*) ;; *) set -- "$@" --at frontslope ;; esac
+case " $* " in *" --at"* | *" --venue"*) ;; *) set -- "$@" --at frontslope ;; esac
 case " $* " in *" --profile"*) ;; *) set -- "$@" --profile 15 ;; esac
 sh tests/e2e/gate.sh node tests/e2e/look.mjs "http://127.0.0.1:$port" "${TMPDIR:-/tmp}/levi-profile-frame-out" "$@"

@@ -1,5 +1,5 @@
 import { MANGA } from "../../render/manga/mode";
-import { BODY_TONE } from "../../render/manga/patch";
+import { BODY_TONE } from "../../render/manga/people";
 import type { Joints } from "./mesh";
 
 const TEXEL = 25 * 3;

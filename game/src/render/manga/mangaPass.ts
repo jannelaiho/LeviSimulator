@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
-import { PAGE } from "./mode";
+import { SKY_INK } from "./sky";
+import { stockAt } from "./stocks";
 
 const FS = `
 uniform sampler2D tColor, tDepth;
@@ -27,60 +28,7 @@ float dry( vec2 p, float cov ) {
   return smoothstep( -0.05, 0.05, n - 0.78 + 0.6 * cov );
 }
 
-float ripple( float a, float s ) { return 0.5 * sin( a * 3.0 + s ) + 0.3 * sin( a * 7.0 + s * 2.3 ) + 0.2 * sin( a * 15.0 + s * 4.1 ); }
-
-// Levi: one broad bald hump, forest up to the tree line, pistes cut straight down through it
-float hill( vec3 d, float az, float px, float sky ) {
-  float el = d.y;
-  float farTop = 0.03 + 0.012 * ripple( az, 2.0 );
-  if ( abs( el - farTop ) < px * 1.1 && sin( az * 31.0 ) > -0.7 ) sky = 1.0 - uNight;
-  else if ( el < farTop ) sky = 0.0;
-  float x = az - 0.95;
-  x = mod( x + 3.14159, 6.28318 ) - 3.14159;
-  float hump = 0.135 * exp( -pow( abs( x ) / 0.85, 2.6 ) );
-  float x2 = mod( az + 2.0 + 3.14159, 6.28318 ) - 3.14159;
-  hump = max( hump, 0.075 * exp( -pow( abs( x2 ) / 0.7, 2.4 ) ) ) + 0.003 * ripple( az * 2.0, 1.0 ) * smoothstep( 0.004, 0.03, hump );
-  if ( el > hump ) return sky;
-  float tree = hump * 0.74 + 0.006 * vn( vec2( az * 160.0, 1.0 ) ) + 0.012 * ripple( az * 3.0, 5.0 );
-  if ( el > tree ) return hump - el < px * 1.6 ? 1.0 - uNight : 0.0;
-  float ink = 1.0;
-  for ( int i = 0; i < 9; i++ ) {
-    float fi = float( i );
-    float c = 0.95 + ( fi - 4.0 ) * 0.17 + 0.05 * sin( fi * 9.0 ) + ( tree - el ) * 1.7 * sin( fi * 4.7 );
-    float w = 0.008 + 0.012 * hash( vec2( fi, 2.0 ) ) + ( tree - el ) * 0.09;
-    float e = abs( mod( az - c + 3.14159, 6.28318 ) - 3.14159 ) - w + 0.004 * vn( vec2( el * 500.0, fi ) );
-    if ( e < 0.0 ) ink = 0.0;
-  }
-  return ink;
-}
-
-float skyInk( vec3 d, float px ) {
-  float el = asin( clamp( d.y, -1.0, 1.0 ) ), az = atan( d.x, -d.z );
-  vec2 q = vec2( az, el ) * uRes.y / ( 2.0 * uProj.y ) / uS;
-  float ink;
-  if ( uNight > 0.5 ) {
-    ink = 1.0;
-    vec2 sp = d.xz / ( d.y + 0.4 ) * 13.0, c = floor( sp ), f = fract( sp ) - 0.5;
-    float h = hash( c + 7.1 );
-    f -= ( vec2( hash( c + 1.3 ), hash( c + 5.9 ) ) - 0.5 ) * 0.7;
-    if ( h > 0.74 && el > 0.13 && length( f ) < 0.018 + 0.03 * h * h * h ) ink = 0.0;
-    // the aurora is two pulls of a wide, nearly dry brush
-    for ( int i = 0; i < 2; i++ ) {
-      float fi = float( i ), t = uTime * 0.02 + fi * 2.3;
-      float a = az - 0.1 + fi * 0.5;
-      float mid = 0.52 + fi * 0.26 + 0.17 * sin( a * 1.5 + t ) + 0.06 * sin( a * 4.2 - t );
-      float half_ = ( 0.13 - 0.04 * fi ) * ( 0.75 + 0.35 * sin( a * 2.1 + 1.0 + fi ) );
-      float v = ( el - mid ) / half_;
-      if ( abs( v ) > 1.0 ) continue;
-      float run = smoothstep( -1.7, -1.35, a ) * smoothstep( 1.9, 0.2, a );
-      float bristle = 0.65 * vn( vec2( a * 1.6 + fi * 9.0, v * 24.0 ) ) + 0.35 * vn( vec2( a * 9.0, v * 61.0 + 3.0 ) );
-      if ( bristle < 0.12 + 0.66 * run * ( 1.0 - 0.45 * v * v ) ) ink = 0.0;
-    }
-  } else {
-    ink = dry( q * vec2( 1.0, 0.75 ), 0.44 * smoothstep( 0.3, 0.95, el ) );
-  }
-  return hill( d, az, px, ink );
-}
+${SKY_INK}
 
 // short pen strokes for the half shade, pulled in bundles that never quite line up
 float strokes( vec2 pg, float cov ) {
@@ -198,20 +146,6 @@ void main() {
   gl_FragColor = vec4( mix( uPaper, uInk, ink ), 1.0 );
 }`;
 
-const rgb = (hex: number) => new THREE.Vector3(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
-interface Stock {
-  until: number;
-  paper: THREE.Vector3;
-  ink: THREE.Vector3;
-}
-const NIGHT_STOCK: Stock = { until: 24, paper: rgb(0xe9b93a), ink: rgb(0x10161f) };
-const STOCKS: Stock[] = [
-  { until: 10.2, paper: rgb(0xd3cfc2), ink: rgb(0x2b1a16) },
-  { until: 13.5, paper: rgb(0xb9c7a4), ink: rgb(0x13241f) },
-  { until: 24, paper: rgb(0xd98a72), ink: rgb(0x1c1430) },
-];
-const INDOOR: Stock = { until: 24, paper: rgb(0xd3cfc2), ink: rgb(0x2b1a16) };
-
 const _d = new THREE.Vector3();
 
 export class MangaPass {
@@ -237,8 +171,8 @@ export class MangaPass {
         uCam: { value: new THREE.Matrix4() },
         uCamPos: { value: new THREE.Vector3() },
         uLight: { value: new THREE.Vector2(-0.7, 0.7) },
-        uPaper: { value: INDOOR.paper },
-        uInk: { value: INDOOR.ink },
+        uPaper: { value: stockAt(0, false).paper },
+        uInk: { value: stockAt(0, false).ink },
         uNight: { value: 0 },
         uOutdoor: { value: 1 },
         uTime: { value: 0 },
@@ -268,7 +202,7 @@ export class MangaPass {
     // the brush streaks turn with the camera, so panning does not slide the world under a fixed grid
     const focal = res.y * 0.5 * P[5];
     (u.uSlide.value as THREE.Vector2).set(Math.atan2(_d.x, -_d.z) * focal, Math.asin(_d.y) * focal);
-    const stock = !outdoor ? INDOOR : night > 0.5 ? NIGHT_STOCK : STOCKS.find((q) => PAGE.hour < q.until)!;
+    const stock = stockAt(night, outdoor);
     u.uPaper.value = stock.paper;
     u.uInk.value = stock.ink;
     u.uNight.value = outdoor && night > 0.5 ? 1 : 0;

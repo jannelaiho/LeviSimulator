@@ -7,6 +7,7 @@ import { deerPose } from "../npc/beast/deer";
 import { newBeastPose } from "../npc/beast/pose";
 import { setThinSolids } from "../world/thinSolids";
 import { artMaterial } from "../art/hooks";
+import { bannerGeo, bannerTexture, type BannerUse } from "./banner";
 
 export function protoGeo(parts: Part[]): THREE.BufferGeometry {
   const p = new Proto(parts);
@@ -182,15 +183,6 @@ function hut(): THREE.BufferGeometry {
     { geo: box(3.1, 0.12, 0.5).translate(0, 0.95, -1.4), color: wood },
   ]);
 }
-function banner(): THREE.BufferGeometry {
-  const pc = C("#333333");
-  return protoGeo([
-    { geo: cyl(0.06, 0.06, 4, 6).translate(-3, 2, 0), color: pc },
-    { geo: cyl(0.06, 0.06, 4, 6).translate(3, 2, 0), color: pc },
-    { geo: box(6, 0.9, 0.05).translate(0, 3.5, 0), color: C("#d11a2a") },
-    { geo: box(5.6, 0.2, 0.06).translate(0, 3.5, 0), color: C("#ffffff") },
-  ]);
-}
 function snowBlock(): THREE.BufferGeometry {
   return protoGeo([{ geo: box(1, 1, 1).translate(0, 0.5, 0), color: C("#f4f8ff") }]);
 }
@@ -309,7 +301,7 @@ export class EventProps {
   readonly flags: InstBatch;
   readonly cases: InstBatch;
   readonly huts: InstBatch;
-  readonly banners: InstBatch;
+  readonly banners: Record<BannerUse, InstBatch>;
   readonly blocks: InstBatch;
   readonly sculpt: InstBatch[];
   readonly foam: InstBatch;
@@ -334,7 +326,9 @@ export class EventProps {
     hookFlagMesh(this.flags.mesh, flagDepthMaterial("gate", gateCloth));
     this.cases = new InstBatch(suitcase(), caseMat, 40, "ev-cases");
     this.huts = new InstBatch(hut(), fixed, 4, "ev-huts");
-    this.banners = new InstBatch(banner(), fixed, 6, "ev-banners");
+    const bannerMat = artMaterial("standing", new THREE.MeshLambertMaterial({ vertexColors: true, map: bannerTexture() }));
+    const hang = (use: BannerUse) => new InstBatch(bannerGeo(use), bannerMat, 2, `ev-banner-${use}`);
+    this.banners = { race: hang("race"), slalom: hang("slalom"), foam: hang("foam"), air: hang("air"), derby: hang("derby") };
     this.blocks = new InstBatch(snowBlock(), snow, 24, "ev-blocks");
     this.sculpt = sculptureGeos().map((g, i) => new InstBatch(g, snow, 1, "ev-sculpture-" + i));
     const foamMat = artMaterial("foam", new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#556070") }));
@@ -344,7 +338,7 @@ export class EventProps {
     this.kickers = new InstBatch(kicker(), snow, 1, "ev-kicker");
     this.stalls.solid = [0, 0, 1.3, 0.45, -1.25, 0.4, 0.06, 0, 1.25, 0.4, 0.06, 0];
     this.huts.solid = [0, 0, 1.5, 1.2, 0, -1.4, 1.55, 0.25];
-    this.banners.solid = [-3, 0, 0.07, 0, 3, 0, 0.07, 0];
+    for (const b of Object.values(this.banners)) b.solid = [-3, 0, 0.07, 0, 3, 0, 0.07, 0];
     this.blocks.solid = [0, 0, 0.5, 0.5];
     this.stalls.solidH = [1.0, 0, 0];
     this.huts.solidH = [2.6, 1.0];
@@ -364,7 +358,7 @@ export class EventProps {
       this.flags,
       this.cases,
       this.huts,
-      this.banners,
+      ...Object.values(this.banners),
       this.blocks,
       ...this.sculpt,
       this.foam,

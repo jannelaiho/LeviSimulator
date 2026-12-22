@@ -1163,8 +1163,8 @@ export class EventSystem {
       const drv = this.actors.get(`${h.id}:d${i}`, "local", "local", (l) => (l.hat = C(["#e0302a", "#2a62e0", "#ffd21a", "#29a84a", "#9a3ae0", "#ff8a1a"][i])));
       this.actors.set(drv, x - ux * 0.6, y + 0.45, z - uz * 0.6, yaw, "sit");
     }
-    this.props.banners.add(a[0], this.y(a[0], a[1]), a[1], yaw + Math.PI / 2);
-    this.props.banners.add(b[0], this.y(b[0], b[1]), b[1], yaw + Math.PI / 2);
+    this.props.banners.race.add(a[0], this.y(a[0], a[1]), a[1], yaw + Math.PI / 2);
+    this.props.banners.race.add(b[0], this.y(b[0], b[1]), b[1], yaw + Math.PI / 2);
     this.props.stalls.add(stand[0], this.y(stand[0], stand[1]), stand[1], yawOf(a[0] - stand[0], a[1] - stand[1]));
     const bk = this.actors.get(`${h.id}:bookie`, "local", "local", (l) => {
       l.hatType = 2;
@@ -1225,7 +1225,7 @@ export class EventSystem {
     this.props.huts.add(sx - sp[3] * 6, this.y(sx - sp[3] * 6, sz + sp[2] * 6), sz + sp[2] * 6, yawOf(sp[2], sp[3]));
     this.props.huts.add(sl.office[0], this.y(sl.office[0], sl.office[1]), sl.office[1], yawOf(fx - sl.office[0], fz - sl.office[1]));
     const fp = sl.path.at(sl.path.total - 2);
-    this.props.banners.add(fx, this.y(fx, fz), fz, yawOf(fp[2], fp[3]) + Math.PI / 2);
+    this.props.banners.slalom.add(fx, this.y(fx, fz), fz, yawOf(fp[2], fp[3]) + Math.PI / 2);
     if (!live) return;
     const L = this.slalomLine;
     const n = Math.floor((now - h.start) / 50);
@@ -1299,7 +1299,7 @@ export class EventSystem {
     })());
     if (bd > 0) {
       const [bx, bz] = doorFront(v, bd);
-      this.props.banners.add(bx, this.y(bx, bz), bz, by);
+      this.props.banners.foam.add(bx, this.y(bx, bz), bz, by);
     }
     for (let i = 0; i < 16; i++) {
       const a = this.actors.get(`${h.id}:d${i}`, i % 2 ? "ski" : "street", "partier");
@@ -1626,7 +1626,7 @@ export class EventSystem {
     const [tx, tz] = K.table,
       [ax, az] = K.land;
     this.props.stalls.add(tx, this.y(tx, tz), tz, yawOf(ax - tx, az - tz) + Math.PI);
-    this.props.banners.add(ax + dx * 18, this.y(ax + dx * 18, az + dz * 18), az + dz * 18, yaw + Math.PI / 2);
+    this.props.banners.air.add(ax + dx * 18, this.y(ax + dx * 18, az + dz * 18), az + dz * 18, yaw + Math.PI / 2);
     const fx = (ax - tx) / 16,
       fz = (az - tz) / 16;
     const rs = this.rules.airStatus(this.lastState!);
@@ -1738,7 +1738,7 @@ export class EventSystem {
     }
     const [sx, sz] = D.start,
       [dx, dz] = D.dir;
-    this.props.banners.add(sx, this.y(sx, sz), sz, yawOf(dx, dz) + Math.PI / 2);
+    this.props.banners.derby.add(sx, this.y(sx, sz), sz, yawOf(dx, dz) + Math.PI / 2);
     const [tx, tz] = D.tent;
     this.props.stalls.add(tx, this.y(tx, tz), tz, yawOf(sx - tx, sz - tz));
     const herder = this.actors.get(`${h.id}:herder`, "local", "local", (l) => {

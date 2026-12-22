@@ -1,7 +1,6 @@
 import type { CharAch } from "../achievements/engine";
 import { freshChar, cleanChar } from "../achievements/engine";
 import type { DailyGen, Pick } from "./gen";
-import { cleanStreak, type Streak } from "./streak";
 import { TPL_BY_ID, type Tier, type Tpl } from "./templates";
 
 export interface DailyOwed {
@@ -43,11 +42,6 @@ export function cleanData(x: unknown): DailyData {
     hist: Array.isArray(d.hist) ? d.hist.filter((n) => typeof n === "number").slice(-60) : [],
     owed: Array.isArray(d.owed) ? d.owed.filter((o) => o && typeof o.why === "string") : f.owed,
   };
-}
-
-export function oldStreak(x: unknown): Streak {
-  const d = (x && typeof x === "object" ? x : {}) as { streak?: unknown; best?: unknown; lastAll?: unknown };
-  return cleanStreak({ n: d.streak, best: d.best, last: d.lastAll });
 }
 
 export function rewardOf(tier: Tier): { money: number } {

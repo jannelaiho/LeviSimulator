@@ -1,6 +1,7 @@
 import { refreshTodayLines } from "../menu/todayLines";
 import { defineFeature } from "../features/context";
 import { serialize } from "../sim";
+import { StreakStore } from "../daily/streak";
 import type { Daily } from "../daily";
 import type { Achievements } from "./index";
 
@@ -16,6 +17,14 @@ export default defineFeature("achvLoader", {
     const profiles = ctx.get("profiles");
     const scores = ctx.get("scores");
     const phone = ctx.get("phone");
+    const streaks = new StreakStore(profiles.store.list.map((c) => c.id));
+    profiles.carry("streak", {
+      read: (id) => streaks.peek(id),
+      write: (id, v) => {
+        streaks.adopt(id, v);
+        refreshTodayLines();
+      },
+    });
     let achv: Achievements | null = null;
     let daily: Daily | null = null;
     const save = () => {
@@ -52,8 +61,8 @@ export default defineFeature("achvLoader", {
               hud: ctx.hud,
               getState: ctx.state,
               char: () => profiles.playing,
+              streaks,
               chosen: () => (profiles.playing ?? profiles.store.active)?.id ?? "",
-              charIds: () => profiles.store.list.map((c) => c.id),
               runs: () => !!ctx.maybe("dayrun")?.today(),
               ran: (char, day) => !!ctx.maybe("dayrun")?.ran(char, day),
               save,
@@ -61,14 +70,6 @@ export default defineFeature("achvLoader", {
               tile: phone.achvApp,
             });
             ctx.provide("daily", daily);
-            const { streaks } = daily;
-            profiles.carry("streak", {
-              read: (id) => streaks.peek(id),
-              write: (id, v) => {
-                streaks.adopt(id, v);
-                refreshTodayLines();
-              },
-            });
             refreshTodayLines();
           })
           .catch((e) => console.warn("[daily] failed to load", e));

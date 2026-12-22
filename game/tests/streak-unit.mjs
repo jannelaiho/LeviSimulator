@@ -78,6 +78,46 @@ ok(tab.view("moved", D + 9).n === 1 && tab.peek("moved").best === 9, "an ended s
 tab.adopt("broken", { n: "9", last: Number.NaN });
 ok(tab.view("broken", D).n === 0, "a broken record is no streak");
 
+const met = (a, b) => M.mergeStreaks({ best: a.n, forgiven: 0, ...a }, { best: b.n, forgiven: 0, ...b });
+const joined = met({ n: 10, last: D - 2 }, { n: 1, last: D });
+ok(joined.n === 11 && joined.forgiven === D - 1 && M.keepDay(joined, D + 2).n === 1, "joining two devices counts the late day and uses up the forgiven one");
+ok(met({ n: 10, last: D - 1 }, { n: 1, last: D }).n === 11 && met({ n: 3, last: D - 1 }, { n: 4, last: D }).n === 4, "a day is counted once when they join");
+
+const ahead = { n: 4, best: 4, last: D + 30, forgiven: D + 29 };
+ok(!M.viewStreak(ahead, D).kept && M.viewStreak(ahead, D).n === 4 && M.keepDay(ahead, D).last === D, "a clock that ran ahead does not freeze the streak");
+ok(/start a streak/.test(M.streakRule(M.viewStreak(M.freshStreak(), D), true)), "without a streak it says how to start one");
+
+const fair = new M.StreakStore([], M.freshStreak());
+const none = () => false;
+const ranOn =
+  (...days) =>
+  (id, day) =>
+    id === "x" && days.includes(day);
+ok(fair.credit("x", D, false, none).length === 0, "a day with nothing done is not credited");
+ok(
+  fair.credit("x", D, false, ranOn(D))[0].n === 1 && fair.credit("x", D, true, ranOn(D)).length === 0,
+  "the run keeps the day, and the three do not count it again",
+);
+const night = fair.credit("x", D + 2, true, ranOn(D + 1));
+ok(night.length === 2 && night[1].n === 3 && !night[1].forgave, "a run finished after midnight counts for its own day");
+ok(fair.credit("x", D + 4, true, none)[0].forgave, "coming back after a missed day tells that it was forgiven");
+ok(fair.credit("y", D + 4, true, ranOn(D))[0].n === 1, "another character of the browser gets the day of the three, not the runs");
+
+const full = {
+  ...globalThis.localStorage,
+  setItem: () => {
+    throw new Error("full");
+  },
+};
+const room = globalThis.localStorage;
+globalThis.localStorage = { ...full, getItem: () => null };
+const warn = console.warn;
+console.warn = () => {};
+const kept = new M.StreakStore(["a"], M.oldStreak(old));
+console.warn = warn;
+globalThis.localStorage = room;
+ok(!kept.saved && kept.old.n === 6 && store.saved, "a full browser storage is noticed, so the old streak is kept");
+
 const book = new M.DailyBook(M.cleanData(old), new M.DailyGen({}));
 book.roll(D);
 for (const p of book.d.cur.picks) p.n = 0;

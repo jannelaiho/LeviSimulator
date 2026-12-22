@@ -202,6 +202,53 @@ check(warned === 1, `a failed write warns once in the console (${warned})`);
   check(dayNow() === today, "nor in a longer drop once the server has been reached again");
   pass(10 * HOUR);
   check(dayNow() === today + 1, "a real midnight without a connection opens the next day");
+
+  storage.removeItem(KEY);
+  const alone = new RemotePlayers(new Scene(), { heightAt: () => 0 });
+  const solo = open(true, undefined, undefined, alone);
+  const soloDay = () => {
+    solo.step(0.3);
+    return solo.daily.data.cur.day;
+  };
+  server = Date.UTC(2026, 11, 23, 14);
+  setForward = 0;
+  alone.clock(server, true);
+  const before = soloDay();
+  setForward = 10 * HOUR;
+  pass(4000);
+  alone.caughtUp();
+  pass(4000);
+  alone.clock(server);
+  alone.clear();
+  pass(5 * 60_000);
+  check(soloDay() === before, "a clock set forward while alone online keeps today's challenges through minutes offline");
+  alone.clock(server, true);
+  alone.clear();
+  server += 10 * HOUR;
+  check(soloDay() === before + 1, "a device that slept past midnight gets the new day");
+
+  storage.removeItem(KEY);
+  const sleeper = new RemotePlayers(new Scene(), { heightAt: () => 0 });
+  const late = () => Math.abs(sleeper.serverDate() - server);
+  server = Date.UTC(2026, 11, 23, 21, 50);
+  setForward = 0;
+  sleeper.clock(server, true);
+  pass(4000);
+  sleeper.caughtUp();
+  const waiting = server;
+  server += 20 * 60_000;
+  sleeper.clock(waiting);
+  check(late() < 15_000, `a message that waited while the device slept does not turn the date back (${late()} ms)`);
+  sleeper.clock(server, true);
+  sleeper.caughtUp();
+  const waitingToo = server;
+  pass(20 * 60_000);
+  sleeper.clock(waitingToo);
+  check(late() < 15_000, `also where the page's own timer runs on through the sleep (${late()} ms)`);
+  sleeper.caughtUp();
+  check(late() < 15_000, "nor does an answer right after the sleep");
+  sleeper.clock(server);
+  check(late() === 0, "the first message after it gives the exact date");
   [Date.now, performance.now] = real;
 }
 

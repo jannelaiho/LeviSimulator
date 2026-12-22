@@ -46,7 +46,12 @@ function room(ids, teacherId, buildings = []) {
   const world = { ...slope, features: { ...slope.features, buildings } };
   const g = { clock: 1000, players: [] };
   for (const id of ids) {
-    const p = { id, on: true, map: false, x: 0, z: id === teacherId ? -4 : 30, interior: null, inbox: [], bodies: [], sent: [], batch: 0 };
+    const p = { id, on: true, map: false, x: 0, z: id === teacherId ? -4 : 30, interior: null, inbox: [], outbox: [], bodies: [], sent: [], batch: 0 };
+    p.flush = () => {
+      if (p.choked) return;
+      // the room stamps a message when it gets it
+      for (const l of p.outbox.splice(0)) for (const o of g.players) if (o !== p && p.on && o.on) o.inbox.push(["L", p.id, g.clock, ...l]);
+    };
     p.camera = new m.PerspectiveCamera(60, 1.6, 0.1, 2000);
     p.skiers = new m.Skiers(world, id);
     p.actors = new m.Actors();
@@ -91,7 +96,8 @@ function room(ids, teacherId, buildings = []) {
       send: (msg) => {
         const list = m.validNpcEntries(msg, 1, (x, z, kind) => m.npcInRange(kind, Math.hypot(p.x * 100 - x, p.z * 100 - z)));
         p.sent = list;
-        for (const o of g.players) if (o !== p && p.on && o.on) o.inbox.push(["L", p.id, g.clock, ...list]);
+        p.outbox.push(list);
+        p.flush();
         return true;
       },
       openText: () => null,
@@ -117,14 +123,14 @@ function room(ids, teacherId, buildings = []) {
     T.lesson.end();
     T.job = null;
   };
-  g.run = (seconds, { speed = 0, each } = {}) => {
-    for (let i = 0; i < Math.round(seconds * 10); i++) {
-      g.clock += 100;
+  g.run = (seconds, { speed = 0, each, dt: tick = 0.1 } = {}) => {
+    for (let i = 0; i < Math.round(seconds / tick); i++) {
+      g.clock += tick * 1000;
       // performance.now() times who was heard lately
-      wall += 100;
+      wall += tick * 1000;
       if (!T.map) {
-        T.z -= speed * 0.1;
-        if (T.job) T.place.cls.step(0.1, 0, T.z, speed, true, false);
+        T.z -= speed * tick;
+        if (T.job) T.place.cls.step(tick, 0, T.z, speed, true, false);
       }
       for (const p of g.players) {
         for (const o of g.players)
@@ -135,8 +141,8 @@ function room(ids, teacherId, buildings = []) {
           continue;
         }
         wire(p, p.look);
-        const dt = p.map ? 0 : 0.1;
-        for (const k of p.skiers.skiers) if (k.active && dt) k.z -= 0.3;
+        const dt = p.map ? 0 : tick;
+        for (const k of p.skiers.skiers) if (k.active && dt) k.z -= 3 * tick;
         if (dt) {
           p.actors.begin();
           if (p !== T && p.job) for (const l of p.lesson.led) p.actors.get(l.key, "kid", "kid");
@@ -390,7 +396,7 @@ for (const leads of [true, false]) {
   check(g.count(W) === 4 && !W.place.shown, "a second teacher's child is shown, also when it looks like one of the first class");
 }
 /** a lesson that ends at the friend's feet, then `seconds` of the way home: what the friend sees move, come and go in view */
-function walkHome({ buildings, before = 6, seconds, behind = false, cutOff = false, events = [] }) {
+function walkHome({ buildings, before = 6, seconds, dt = 0.1, behind = false, cutOff = false, events = [] }) {
   const g = room([7, 3], 7, buildings);
   const { T } = g;
   const [W] = g.others;
@@ -409,8 +415,9 @@ function walkHome({ buildings, before = 6, seconds, behind = false, cutOff = fal
   let looked = W.look;
   let t = 0;
   g.run(seconds, {
+    dt,
     each: () => {
-      t += 0.1;
+      t += dt;
       const c0 = g.seen(W).copies.find((c) => c.r.look.seed === first);
       if (behind && c0) {
         const { x, z, yaw } = c0.r.cur;
@@ -560,14 +567,36 @@ for (const [name, away] of [
   g.run(4, { each: () => (copies = Math.max(copies, g.seen(W).copies.length)) });
   check(copies === 0 && g.seen(W).mine.length === 3, "children who ski on in the friend's view stay there when the teacher is back without a class");
 }
-for (const [name, on, off, step] of [
-  ["one long stall", 60, 0.9, 0.3],
-  ["many short ones", 1.7, 0.8, 0.4],
+for (const [side, name] of [
+  ["stalled", "friend's"],
+  ["choked", "teacher's"],
 ]) {
-  const events = [];
-  for (let t = 2; t < 30; t += on) events.push([t, (_T, W) => (W.stalled = true)], [t + off, (_T, W) => (W.stalled = false)]);
-  const r = walkHome({ seconds: 30, events });
-  check(r.step < step && r.back < 0.02 && !r.came && !r.went && r.most === 3, `${name} of the connection throws no child back`);
+  let ok = true;
+  for (const [every, off] of [
+    [60, 0.6],
+    [60, 0.9],
+    [60, 1.2],
+    [60, 1.4],
+    [1.7, 0.8],
+  ])
+    for (let phase = 0; phase < 0.4; phase += 0.13) {
+      const events = [];
+      const of = (T, W) => (side === "stalled" ? W : T);
+      for (let t = 2 + phase; t < 15; t += every)
+        events.push(
+          [t, (T, W) => (of(T, W)[side] = true)],
+          [
+            t + off,
+            (T, W) => {
+              of(T, W)[side] = false;
+              T.flush();
+            },
+          ],
+        );
+      const r = walkHome({ seconds: 16, dt: 0.035, events });
+      ok &&= r.step < 0.15 && r.back < 0.01 && !r.came && !r.went && r.most === 3;
+    }
+  check(ok, `stalls of the ${name} connection throw no child back`);
 }
 {
   const r = walkHome({

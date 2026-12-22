@@ -1120,6 +1120,7 @@ export class NpcShare {
   private stroll(c: Copy, now: number): void {
     const l = c.last as number[];
     const step = STROLL_MPS * (c.age - c.strolledAge);
+    if (step <= 0) return;
     c.strolledAge = c.age;
     l[0] -= Math.sin(l[3]) * step;
     l[2] -= Math.cos(l[3]) * step;
@@ -1159,10 +1160,16 @@ export class NpcShare {
   private keepsStroll(key: number, e: number[], ms: number, look: Look | null, pupil: boolean): boolean {
     if (!pupil) return true;
     let c = this.copies.get(key);
-    // poses held up on the way: the child has already walked past where they put it
-    if (c && c.strolledAge > 0 && ms <= c.lastMs + c.strolledAge * 1000) {
-      c.missed = 0;
-      return true;
+    if (c?.last && c.strolledAge > 0 && onFoot(c)) {
+      const [lx, , lz, yaw] = c.last;
+      const ahead = (e[2] / 100 - lx) * Math.sin(yaw) + (e[4] / 100 - lz) * Math.cos(yaw);
+      if (ahead > 0 && c.age < STALE_S) {
+        // held up on the way: the child has walked past there already, and waits for the poses to catch up
+        c.age = c.missed = 0;
+        c.lastMs = ms;
+        c.strolledAge = ahead / STROLL_MPS;
+        return true;
+      }
     }
     if (!c && look) {
       const owner = Math.floor(key / 256);
@@ -1252,9 +1259,9 @@ export class NpcShare {
         this.dropCopy(key, c);
         continue;
       }
-      if (c.last && !waits && c.age > 0.5 && (onFoot(c) || c.age < SKI_STALE_S)) {
+      if (c.last && !waits && (onFoot(c) ? c.age > CROWD_S : c.age > 0.5 && c.age < SKI_STALE_S)) {
         c.coastT += dt;
-        if (c.coastT >= 0.1) {
+        if (c.coastT >= 0.1 || (onFoot(c) && c.strolledAge === 0)) {
           c.coastT = 0;
           if (onFoot(c)) this.stroll(c, now);
           else this.coast(c, now);

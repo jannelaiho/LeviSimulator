@@ -98,8 +98,7 @@
   }
   .card,
   .gm,
-  .recap,
-  .today,
+  .pop-card,
   .title-menu {
     border: 0;
     border-radius: var(--r);
@@ -129,8 +128,7 @@
   .qt-t,
   .card h2,
   .gm h2,
-  .recap h2,
-  .today h2,
+  .pop-card h2,
   .loading .msg,
   .wc-name b {
     font-family: var(--f-display);
@@ -161,8 +159,7 @@
   .help-rule,
   .enc-line,
   .map-todo .q button,
-  .recap button,
-  .today button,
+  .pop-card button,
   .snd-panel .pwa-row button,
   .fg-sheet button,
   .pf-seg button,
@@ -189,8 +186,7 @@
   .btn.primary:hover {
     background: var(--k-green-lit);
   }
-  .recap button:is(:hover, :focus-visible),
-  .today button:is(:hover, :focus-visible),
+  .pop-card button:is(:hover, :focus-visible),
   .snd-panel .pwa-row button:is(:hover, :focus-visible),
   .map-todo .q button:is(:hover, :focus-visible, .on),
   .pf-seg button.on,
@@ -352,8 +348,7 @@
     color: var(--k-paper);
   }
   .pf-menu,
-  .recap,
-  .today,
+  .pop-card,
   .ev-race {
     border-top: 0;
   }
@@ -390,8 +385,7 @@
     color: var(--k-line) !important;
     color-scheme: light;
   }
-  .recap button,
-  .today button {
+  .pop-card button {
     letter-spacing: 0;
     text-transform: none;
   }

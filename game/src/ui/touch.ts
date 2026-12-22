@@ -74,7 +74,7 @@ html.touch .menu-foot span:first-child{display:none}
 html.touch .map-zoom button{width:44px;height:44px}
 html.touch .map-btn{min-height:44px}
 html.touch .snd-btn{display:none}
-html.touch .pop-card{z-index:75}
+html.phone:has(.today.show) .tc-e .tx{visibility:hidden}
 html.touch .snd-panel{left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:min(420px,calc(100% - 24px));max-height:min(460px,calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));z-index:75}
 html.touch .snd-panel .snd-x{min-width:44px;height:44px;margin:-12px -14px -10px auto;font-size:26px}
 html.touch .snd-panel .snd-tabs button{min-height:44px;font-size:15px}
@@ -202,7 +202,7 @@ html.phone .hud-prompt{bottom:190px}
 html.phone .hud-bl,html.phone .drv-panel{left:250px}
 html.phone .minimap-zoom{display:none}
 html.phone .card{zoom:.8;max-height:118vh;overflow:auto;min-width:0}
-html.phone .map.card{zoom:1}
+html.phone :is(.map.card,.air-invite .card){zoom:1}
 html.phone .title-menu{padding:8px 0 8px calc(16px + env(safe-area-inset-left));width:min(440px,58vw)}
 html.phone .pf-chars{zoom:.72}
 /* 56 px is 40 px on the glass after the .72 zoom */

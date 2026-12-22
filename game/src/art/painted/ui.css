@@ -81,8 +81,7 @@
   }
   .card,
   .gm,
-  .recap,
-  .today,
+  .pop-card,
   .snd-panel,
   .fg-sheet,
   .map2-card,
@@ -484,7 +483,7 @@
     border-width: 0;
   }
   .snd-panel :is(select, .pwa-row button, .vc-set button),
-  :is(.recap, .today) button,
+  .pop-card button,
   .vc-call button,
   .pf-more,
   .wc-list button {
@@ -497,7 +496,7 @@
     text-transform: none;
   }
   .snd-panel :is(.pwa-row button, .vc-set button):hover,
-  :is(.recap, .today) button:hover,
+  .pop-card button:hover,
   .wc-list button:hover {
     background-color: var(--face-lit);
   }

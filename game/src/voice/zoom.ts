@@ -1,7 +1,7 @@
 import type { ScreenShare } from "./screen";
 
 export const ZOOM_CSS = `
-.vc-zoomb{position:fixed;left:54px;bottom:84px;z-index:60;height:34px;padding:0 10px;display:none;align-items:center;background:var(--plate);
+.vc-zoomb{position:fixed;left:54px;bottom:84px;z-index:60;height:34px;padding:0 10px;border-radius:var(--r);display:none;align-items:center;background:var(--plate);
   color:var(--paper);font:600 13px/1 var(--f-display);cursor:pointer}
 .vc-zoomb.show{display:flex}
 html.touch .vc-zoomb{left:50%;bottom:140px;transform:translateX(-50%);height:42px;padding:0 14px;font-size:14px;white-space:nowrap}
@@ -9,7 +9,7 @@ html.tc-cov .vc-zoomb,html.tc-menu-open .vc-zoomb{display:none}
 .vc-zoom{position:fixed;inset:0;z-index:200;display:none;flex-direction:column;background:rgba(3,6,10,.94)}
 .vc-zoom.show{display:flex}
 .vc-zoom header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;color:var(--paper);font:600 14px/1 var(--f-display)}
-.vc-zoom button{height:36px;padding:0 14px;background:var(--sign);color:var(--ink);border:0;font:600 13px/1 var(--f-display);cursor:pointer}
+.vc-zoom button{height:36px;padding:0 14px;background:var(--sign);color:var(--ink);border:0;border-radius:var(--r-sm);font:600 13px/1 var(--f-display);cursor:pointer}
 .vc-zoom video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
 `;
 

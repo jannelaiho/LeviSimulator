@@ -38,7 +38,7 @@ const CSS = `
 .fg-sheet input{font:inherit;font-size:14px;padding:6px 8px;border-radius:var(--r-sm) var(--r-sm) 0 0;border:0;border-bottom:2px solid var(--paper);background:rgba(255,255,255,.08);color:var(--paper);outline:none;min-width:0}
 .fg-sheet input:focus{border-bottom-color:var(--sign)}
 .fg-sheet .row{display:flex;gap:6px}
-.fg-sheet button{all:unset;cursor:pointer;padding:8px 11px 6px;font:600 15px/1 var(--f-display);background:rgba(255,255,255,.1);text-align:center}
+.fg-sheet button{all:unset;cursor:pointer;border-radius:var(--r-sm);padding:8px 11px 6px;font:600 15px/1 var(--f-display);background:rgba(255,255,255,.1);text-align:center}
 .fg-sheet button.go{background:var(--sign);color:var(--ink)}
 .fg-sheet button:focus-visible,.fg-sheet button:hover{outline:2px solid var(--paper)}
 .fg-sheet button[disabled]{opacity:.5;cursor:default}

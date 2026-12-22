@@ -382,6 +382,7 @@ export class RadialWheel {
 
   private paint(): void {
     const n = this.slots.length || 1;
+    this.el.classList.toggle("picked", this.sel >= 0);
     const els = this.slotsEl.children;
     for (let i = 0; i < els.length; i++) els[i].classList.toggle("sel", i === this.sel);
     if (this.sel >= 0) {

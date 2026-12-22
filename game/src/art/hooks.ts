@@ -46,6 +46,8 @@ export interface ArtMaterials {
   flames: THREE.MeshBasicMaterial;
   /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs, event sleighs and suitcases. Called for each material. */
   things: THREE.Material;
+  /** The shaggy coats and masks of the goats on 13 January, after `things`. `lock` runs 0 to 1 down each tuft of wool and is -1 elsewhere; a coat's own colour is its instance colour, which a mask lacks. */
+  fleece: THREE.MeshLambertMaterial;
   /** What stands still but is no building: event huts and poles, fuse cabinets, the sled hill's hut and posts, the helicopter pad. Called for each material. */
   standing: THREE.Material;
   /** Windows of vehicles, see-through or not. */
@@ -83,6 +85,10 @@ export interface ArtMaterials {
   eventPuffs: THREE.ShaderMaterial;
   eventVeil: THREE.MeshBasicMaterial;
   fireworks: THREE.ShaderMaterial;
+  /** The sparks of the New Year show and of players' own rockets; `fireworks` is the village event. See `art/burst.ts`. */
+  rocketSparks: THREE.ShaderMaterial;
+  /** The line behind each of those sparks, not drawn on Low graphics. */
+  rocketStreaks: THREE.LineBasicMaterial;
   /** Draws the new people's shadows: a style that moves their vertices does it here too. */
   bodyShadow: THREE.MeshDepthMaterial;
   /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
@@ -145,6 +151,8 @@ export interface ArtValues {
   postRound: boolean;
   /** How many of today's snowflakes are drawn, 0 to 1. */
   flakeShare: number;
+  /** Whether the sparks of the New Year show and of players' rockets flicker. */
+  rocketFlicker: boolean;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
   sunLift: number;
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */

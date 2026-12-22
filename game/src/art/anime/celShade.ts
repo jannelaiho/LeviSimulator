@@ -17,13 +17,16 @@ vec3 animePool( vec3 c, float day ) {
   float k = 1.5 * smoothstep( 0.5, 0.56, q ) + 1.7 * smoothstep( 2.6, 2.8, q );
   return c * ( k * ( 1.0 - 0.96 * day ) / max( q, 1e-4 ) );
 }
-// Every shadow is one of two paints: ink for things, snow shade for whatever is painted white.
-// Ink would hide a dark yard or a whole room, so there it keeps some of the thing's own colour: indoors, and at night close to the camera.
-vec3 animeShade( vec3 albedo, vec3 sky, float day, float dist ) {
+float animeWhite( vec3 albedo ) {
   float hi = max( albedo.r, max( albedo.g, albedo.b ) ), lo = min( albedo.r, min( albedo.g, albedo.b ) );
-  float white = smoothstep( 0.42, 0.5, lo ) * ( 1.0 - smoothstep( 0.22, 0.34, hi - lo ) );
+  return smoothstep( 0.42, 0.5, lo ) * ( 1.0 - smoothstep( 0.22, 0.34, hi - lo ) );
+}
+// Every shadow is one of two paints: ink for things, snow shade for whatever is painted white.
+// Ink would hide a dark yard or a whole room, so there it keeps some of the thing's own colour: indoors, at night close to the camera, and under a cloud lid (styleL.w), where hardly any wall is in the light.
+vec3 animeShade( vec3 albedo, vec3 sky, float day, float dist ) {
+  float white = animeWhite( albedo );
   vec3 ink = vec3( 0.006, 0.0095, 0.013 ) + sky * 0.045;
-  vec3 dusk = ink + albedo * sky * mix( mix( 0.35, 1.0, 1.0 - smoothstep( 4.0, 18.0, dist ) ), 0.06, day );
+  vec3 dusk = ink + albedo * sky * mix( mix( 0.35, 1.0, 1.0 - smoothstep( 4.0, 18.0, dist ) ), mix( 0.06, 0.6, styleL.w ), day );
   return mix( mix( dusk, sky, white ), animeRoom( albedo, sky ), styleL.z );
 }
 `;

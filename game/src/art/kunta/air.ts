@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flatSparks, flatStreak } from "../burst";
 import type { ArtSkyFrame, ArtStyle } from "../hooks";
 import { AIR } from "./hour";
 import { glsl, INKS } from "./inks";
@@ -81,6 +82,25 @@ function flakes(m: THREE.ShaderMaterial, size: string): void {
   asFleck(m);
 }
 
+/** The show's colours and the ink each is printed in; between two of them the nearer one wins. */
+const SPARK_INKS: [string, string][] = [
+  ["1.0, 1.0, 1.0", INKS.paper],
+  ["1.0, 0.65, 0.23", INKS.ochre],
+  ["1.0, 0.45, 0.08", INKS.rust],
+  ["1.0, 0.12, 0.08", INKS.rust],
+  ["0.25, 1.0, 0.3", INKS.corridor],
+  ["0.22, 0.42, 1.0", INKS.workBlue],
+  ["0.78, 0.3, 1.0", INKS.putty],
+];
+const SPARK_INK = `
+vec3 sparkInk( vec3 hue ) {
+  vec3 pick = vec3( 1.0 );
+  float best = 9.0, d;
+  ${SPARK_INKS.map(([hue, ink]) => `d = distance( hue, vec3( ${hue} ) ); if ( d < best ) { best = d; pick = ${glsl(ink)}; }`).join("\n  ")}
+  return pick;
+}
+`;
+
 const puff = (worn: string) => `
     varying float vA;
     void main() {
@@ -89,11 +109,11 @@ const puff = (worn: string) => `
       ${BODY(PAPER, `0.44 * ${worn} - length( c )`)}
     }`;
 
-export const patched = (m: THREE.Material, key: string, code: string) => {
+export const patched = (m: THREE.Material, key: string, code: string, pars = "") => {
   lift(m);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, PLATE);
-    sh.fragmentShader = swap(swap(sh.fragmentShader, "#include <opaque_fragment>", code), "void main() {", `${PARS}\nvoid main() {`);
+    sh.fragmentShader = swap(swap(sh.fragmentShader, "#include <opaque_fragment>", code), "void main() {", `${PARS}${pars}\nvoid main() {`);
   };
   m.customProgramCacheKey = () => key;
 };
@@ -168,6 +188,20 @@ export const inTheAir = {
         ${FLECK("min( vC, 1.0 )", "0.1 + 0.3 * vA - length( gl_PointCoord - 0.5 )")}
       }`,
     );
+    asFleck(m);
+  },
+  /** Printed dots, each in the nearest of the strip's own inks, with no pen line round them. */
+  rocketSparks(m) {
+    flatSparks(m, "behind( 0.9 );\nfloat fleck = 0.5 * spark();\ngl_FragColor = vec4( sparkInk( vC ) * fleck, fleck );", {
+      grow: 1.3,
+      least: 0.011,
+      pars: SPARK_INK,
+    });
+    redraw(m, m.fragmentShader);
+    asFleck(m);
+  },
+  rocketStreaks(m) {
+    patched(m, "kunta-rocket-streaks", `behind( 0.9 );\n${flatStreak("gl_FragColor = vec4( sparkInk( hue ) * 0.5, 0.5 );")}`, SPARK_INK);
     asFleck(m);
   },
   /** A lamp is a small butter-coloured disc. */

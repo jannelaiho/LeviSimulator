@@ -858,7 +858,7 @@ export class SeasonWx {
       g.setDrawRange(0, n);
       (g.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
     }
-    const cold = wx.tempC < -15 && !indoors;
+    const cold = wx.hereC < -15 && !indoors;
     this.breath.visible = cold;
     if (cold) {
       this.breathT -= dt;
@@ -891,7 +891,7 @@ export class SeasonWx {
         this.breathPos[i * 3 + 2] += this.breathDir[1] * sp * dt;
       }
       const m = this.breath.material as THREE.PointsMaterial;
-      m.opacity = 0.18 + 0.25 * Math.min(1, (-wx.tempC - 15) / 15);
+      m.opacity = 0.18 + 0.25 * Math.min(1, (-wx.hereC - 15) / 15);
       (this.breath.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
     }
   }

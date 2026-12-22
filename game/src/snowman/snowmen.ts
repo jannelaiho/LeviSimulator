@@ -8,7 +8,7 @@ import { propPhysicsRegistry } from "../world/propPhysics";
 import { toast } from "../sim/state";
 import { reportScore } from "../scores/report";
 import { audio } from "../audio";
-import { angOf, type KnockNet } from "../props/knockNet";
+import { angOf, KEPT_LIFE_S, type KnockNet } from "../props/knockNet";
 import { SNOW_ROOM_ID } from "./keep";
 
 export interface Snowman {
@@ -26,6 +26,8 @@ export interface Snowman {
   down: number;
   born: number;
   melt: boolean;
+  kept: boolean;
+  listed: boolean;
 }
 
 const R = [0.45, 0.33, 0.24];
@@ -82,6 +84,9 @@ export class Snowmen {
   constructor(private o: SnowmenOptions) {
     this.group.name = "snowmen";
     o.scene.add(this.group);
+    o.net?.onRejoin.push(() => this.rejoin());
+    o.net?.onListed.push(() => this.listed());
+    o.net?.onEcho.push((d) => this.echo(d));
     registerAction({
       id: "snowman:roll",
       priority: 125,
@@ -107,6 +112,37 @@ export class Snowmen {
         return c ? { x: c.x, z: c.z, r: R[0] * c.size } : null;
       },
     });
+  }
+
+  private rejoin(): void {
+    for (const c of this.list.slice()) {
+      if (c.owner !== 0) this.drop(c, false);
+      else c.listed = false;
+    }
+  }
+
+  private listed(): void {
+    for (const c of this.list.slice()) if (c.owner === 0 && c.kept && !c.listed) this.drop(c, false);
+    this.announceAll();
+  }
+
+  private echo(d: number[]): void {
+    if (d[0] !== 2) return;
+    const c = this.list.find((m) => m.owner === 0 && m.sid === d[1]);
+    if (c) c.kept = (d[4] & 3) === 3;
+  }
+
+  private listedOwn(id: number, d: number[]): Snowman | undefined {
+    const net = this.o.net;
+    if (!net?.listing) return undefined;
+    const c = this.list.find(
+      (m) => m.owner === 0 && (id === net.selfId ? m.sid === d[1] : id === SNOW_ROOM_ID && Math.round(m.x * 100) === d[2] && Math.round(m.z * 100) === d[3]),
+    );
+    if (!c) return undefined;
+    c.listed = true;
+    c.kept = (d[4] & 3) === 3;
+    if ((d[4] >> 2) & 8) c.down = 1;
+    return c;
   }
 
   canBuild(s: SimState): boolean {
@@ -173,6 +209,8 @@ export class Snowmen {
         down: 0,
         born: performance.now(),
         melt: false,
+        kept: false,
+        listed: false,
       };
       this.list.push(c);
       this.cur = c;
@@ -263,7 +301,7 @@ export class Snowmen {
   }
 
   announce(c: Snowman): void {
-    if (c.owner !== 0 || !this.o.net) return;
+    if (c.owner !== 0 || !this.o.net || this.o.net.listing) return;
     this.o.net.send(
       [
         2,
@@ -274,7 +312,7 @@ export class Snowmen {
         Math.round(c.size * 100),
       ],
       c.key,
-      60,
+      KEPT_LIFE_S,
     );
   }
   announceAll(): void {
@@ -283,7 +321,9 @@ export class Snowmen {
 
   receive(id: number, d: number[]): void {
     if (d[0] === 2 && d.length >= 6) {
-      const key = `${id}:${d[1]}`;
+      if (this.listedOwn(id, d)) return;
+      const mine = id === this.o.net?.selfId;
+      const key = mine ? `me:${d[1]}` : `${id}:${d[1]}`;
       let c = this.list.find((m) => m.key === key);
       const x = d[2] / 100,
         z = d[3] / 100;
@@ -292,7 +332,7 @@ export class Snowmen {
         if (this.list.length >= MAX_ALL) this.dropOldestRemote();
         c = {
           key,
-          owner: id,
+          owner: mine ? 0 : id,
           sid: d[1],
           x,
           z,
@@ -305,6 +345,8 @@ export class Snowmen {
           down: 0,
           born: performance.now(),
           melt: false,
+          kept: mine,
+          listed: mine,
         };
         this.list.push(c);
       }
@@ -352,7 +394,7 @@ export class Snowmen {
       this.rolling = false;
     }
     this.killView(c.key);
-    if (tell && c.owner === 0) this.o.net?.send([4, c.sid]);
+    if (tell && c.owner === 0) this.o.net?.send([4, c.sid], undefined, KEPT_LIFE_S);
   }
 
   near2(x: number, z: number, r: number, out: Snowman[] = []): Snowman[] {
@@ -384,7 +426,7 @@ export class Snowmen {
     }
     if (relay && this.o.net) {
       const owner = c.owner === 0 ? this.o.net.selfId : c.owner;
-      this.o.net.send([3, owner, c.sid, angOf(dx, dz), Math.min(999, Math.round(speed * 10)) + (head ? 2000 : 0)]);
+      this.o.net.send([3, owner, c.sid, angOf(dx, dz), Math.min(999, Math.round(speed * 10)) + (head ? 2000 : 0)], undefined, KEPT_LIFE_S);
     }
     this.stats.knocked++;
     if (head) {

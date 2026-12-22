@@ -18,6 +18,7 @@ import { KnockNet, HOW_NAME, dirOf } from "./knockNet";
 import { Snowmen, type Snowman } from "../snowman/snowmen";
 import { setThinSolids } from "../world/thinSolids";
 import type { SnowballGlue } from "../snowball";
+import type { BuiltForts } from "../snowfort/builtForts";
 
 interface FootSpec {
   need: number;
@@ -96,6 +97,7 @@ export interface FootKnockOptions {
 export class FootKnock {
   readonly snowmen: Snowmen;
   readonly relay: KnockNet | null;
+  builtForts: Pick<BuiltForts, "strike"> | null = null;
   private seq = -1;
   private external = false;
   private applying = false;
@@ -160,11 +162,11 @@ export class FootKnock {
       const d = knockDist(k, tx, tz);
       if (d < r && d < bd) (bd = d), (best = k);
     }
-    if (!best) return this.meleeNear(origin.x, origin.z, ux, uz, reach + 0.25, impulse, kind);
+    if (!best) return this.meleeNear(origin.x, origin.y ?? this.o.world.heightAt(origin.x, origin.z), origin.z, ux, uz, reach + 0.25, impulse, kind);
     return this.hitProp(best, ux, uz, impulse, kind, true);
   }
 
-  private meleeNear(x: number, z: number, fx: number, fz: number, reach: number, imp: number, move: string): boolean {
+  private meleeNear(x: number, y: number, z: number, fx: number, fz: number, reach: number, imp: number, move: string): boolean {
     const pp = propPhysicsRegistry.current;
     if (!pp) return false;
     for (let d = 0.3; d <= reach + 1e-6; d += 0.15) {
@@ -175,7 +177,7 @@ export class FootKnock {
       for (const k of [...pp.near(qx, qz, 0.6, NEAR), ...pp.partial(qx, qz, 0.6, HALF)])
         if (knockDist(k, qx, qz) < 0.2) return this.hitProp(k, fx, fz, imp, move, true);
     }
-    return false;
+    return this.builtForts?.strike(x, y, z, fx, fz, reach, imp, isKick(move as MoveId)) ?? false;
   }
 
   hitProp(k: Knockable, ux: number, uz: number, impulse: number, kind: string, local: boolean): boolean {
@@ -484,7 +486,7 @@ export class FootKnock {
         const ahead = (t.x - p.x) * fx + (t.z - p.z) * fz;
         if (ahead > 0 && ahead < reach + t.r && Math.abs((t.x - p.x) * fz - (t.z - p.z) * fx) < t.r + 0.3) return;
       }
-      if (this.meleeNear(p.x, p.z, fx, fz, reach, imp, move)) this.stats.melee++;
+      if (this.meleeNear(p.x, p.y, p.z, fx, fz, reach, imp, move)) this.stats.melee++;
       return;
     }
     const ref = h.ref as Knockable | Snowman | Body;

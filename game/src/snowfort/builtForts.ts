@@ -7,8 +7,20 @@ import { InstBatch } from "../events/props";
 import { fortBlockGeo, fortChunkGeo, fortSnowMat } from "../snowball/forts";
 import { audio } from "../audio";
 import { currentVehicle } from "../sim/vehicle";
-import type { KnockNet } from "../props/knockNet";
-import { FORT_BD, FORT_BH, FORT_BW, FORT_COLS, FORT_ROOM_ID, FORT_SLOTS, breakBits, placedMask, slotPose, standingCount } from "../snowman/fortKeep";
+import { KEPT_LIFE_S, type KnockNet } from "../props/knockNet";
+import {
+  FORT_BD,
+  FORT_BH,
+  FORT_BW,
+  FORT_COLS,
+  FORT_KEEP_MIN,
+  FORT_ROOM_ID,
+  FORT_SLOTS,
+  breakBits,
+  placedMask,
+  slotPose,
+  standingCount,
+} from "../snowman/fortKeep";
 
 export interface BuiltFort {
   key: string;
@@ -22,6 +34,8 @@ export interface BuiltFort {
   hits: Uint8Array;
   pose: Float32Array;
   born: number;
+  kept: boolean;
+  listed: boolean;
 }
 
 interface Chunk {
@@ -43,6 +57,7 @@ const FIRST_AHEAD = 1.3;
 const CHUNK_CAP = 120;
 const CHUNK_LIFE = 25;
 const CAR_KNOCK = 2;
+const FIRM_HIT = 2;
 const RUN_KNOCK = 5;
 const SKI_KNOCK = 4.2;
 const SLIDE_KNOCK = 1.6;
@@ -85,6 +100,41 @@ export class BuiltForts {
       label: (s) => (this.canPack(s) ? (this.wallFor(s) ? "Add the snowball to your fort" : "Pack the snowball into a fort wall") : null),
       run: (s) => this.pack(s),
     });
+    o.net?.onRejoin.push(() => this.rejoin());
+    o.net?.onListed.push(() => this.listed());
+    o.net?.onEcho.push((d) => this.echo(d));
+  }
+
+  private rejoin(): void {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      if (this.list[i].owner !== 0) this.list.splice(i, 1);
+      else this.list[i].listed = false;
+    }
+    this.dirty = true;
+  }
+
+  private listed(): void {
+    for (const f of this.list.slice()) {
+      if (f.owner !== 0) continue;
+      if (f.kept && !f.listed) this.drop(f, false);
+      else this.announce(f);
+    }
+  }
+
+  private echo(d: number[]): void {
+    if (d[0] !== 7) return;
+    const f = this.list.find((e) => e.owner === 0 && e.fid === d[1]);
+    if (f) f.kept = standingCount(d[5], d[6]) >= FORT_KEEP_MIN;
+  }
+
+  private listedOwn(id: number, d: number[]): BuiltFort | undefined {
+    const net = this.o.net;
+    if (!net?.listing) return undefined;
+    const f = this.list.find(
+      (e) => e.owner === 0 && (id === net.selfId ? e.fid === d[1] : id === FORT_ROOM_ID && Math.round(e.x * 100) === d[2] && Math.round(e.z * 100) === d[3]),
+    );
+    if (f) f.listed = f.kept = true;
+    return f;
   }
 
   private mine(): BuiltFort[] {
@@ -166,6 +216,8 @@ export class BuiltForts {
       hits: new Uint8Array(FORT_SLOTS),
       pose: new Float32Array(FORT_SLOTS * 4),
       born: performance.now(),
+      kept: false,
+      listed: false,
     };
     const w = this.o.world;
     for (let i = 0; i < FORT_SLOTS; i++) {
@@ -181,15 +233,19 @@ export class BuiltForts {
   }
 
   private announce(f: BuiltFort): void {
-    if (f.owner !== 0 || !this.o.net || f.n === 0) return;
+    if (f.owner !== 0 || !this.o.net || this.o.net.listing || f.n === 0) return;
     this.stats.sent++;
-    this.o.net.send([7, f.fid, Math.round(f.x * 100), Math.round(f.z * 100), Math.round(f.yaw * 1000), f.n, f.mask & placedMask(f.n)], `fort:${f.fid}`, 60);
+    this.o.net.send(
+      [7, f.fid, Math.round(f.x * 100), Math.round(f.z * 100), Math.round(f.yaw * 1000), f.n, f.mask & placedMask(f.n)],
+      `fort:${f.fid}`,
+      KEPT_LIFE_S,
+    );
   }
 
   private drop(f: BuiltFort, tell: boolean): void {
     const i = this.list.indexOf(f);
     if (i >= 0) this.list.splice(i, 1);
-    if (tell && f.owner === 0) this.o.net?.send([9, f.fid]);
+    if (tell && f.owner === 0) this.o.net?.send([9, f.fid], undefined, KEPT_LIFE_S);
     this.dirty = true;
   }
 
@@ -201,14 +257,19 @@ export class BuiltForts {
     if (d[0] < 7 || d[0] > 10) return false;
     this.stats.recv++;
     if (d[0] === 7 && d.length >= 7) {
-      const key = `${id}:${d[1]}`;
-      let f = this.list.find((e) => e.key === key);
+      const key = this.keyOf(id, d[1]);
+      let f = this.listedOwn(id, d) ?? this.list.find((e) => e.key === key);
       if (!f) {
         if (this.list.length >= MAX_ALL && !this.dropOldestRemote()) return true;
         const x = d[2] / 100,
           z = d[3] / 100;
         if (!Number.isFinite(x + z)) return true;
-        f = this.add(id, d[1], x, z, d[4] / 1000, 0, 0);
+        const n = Math.max(0, Math.min(FORT_SLOTS, d[5])),
+          mask = d[6] & placedMask(n);
+        if (standingCount(n, mask) === 0) return true;
+        const mine = id === this.o.net?.selfId;
+        f = this.add(mine ? 0 : id, d[1], x, z, d[4] / 1000, n, mask);
+        f.kept = f.listed = mine;
       }
       f.n = Math.max(f.n, Math.min(FORT_SLOTS, d[5]));
       this.knockBits(f, d[6], 0, 0, false);
@@ -247,7 +308,7 @@ export class BuiltForts {
     for (let i = 0; i < FORT_SLOTS; i++) if (fresh & (1 << i)) this.tumble(f, i, fx, fz);
     this.stats.broke++;
     this.dirty = true;
-    if (relay && this.o.net) this.o.net.send([8, f.owner === 0 ? this.o.net.selfId : f.owner, f.fid, fresh]);
+    if (relay && this.o.net) this.o.net.sendBits([8, f.owner === 0 ? this.o.net.selfId : f.owner, f.fid, fresh], `fortknock:${f.key}`);
     if (standingCount(f.n, f.mask) === 0) {
       if (f.owner === 0) this.drop(f, true);
       else this.drop(f, false);
@@ -331,6 +392,39 @@ export class BuiltForts {
     if (f.hits[i] < BLOCK_HP) return false;
     this.breakSlot(f, i, fx, fz, mine);
     return true;
+  }
+
+  strike(x: number, y: number, z: number, fx: number, fz: number, reach: number, impulse: number, kick: boolean): boolean {
+    for (let d = 0; d <= reach + 1e-6; d += 0.15) {
+      const idx = this.columnBlock(x + fx * d, y, z + fz * d, kick);
+      if (idx < 0) continue;
+      const f = this.list[Math.floor(idx / FORT_SLOTS)],
+        i = idx % FORT_SLOTS;
+      const at = { x: f.pose[i * 4], y: f.pose[i * 4 + 1], z: f.pose[i * 4 + 2] };
+      if (!this.damage(idx, impulse >= FIRM_HIT ? BLOCK_HP : 1, fx, fz, true)) audio.play("thump", at, { gain: 0.5, pitch: 0.9 });
+      return true;
+    }
+    return false;
+  }
+
+  private columnBlock(x: number, y: number, z: number, lowest: boolean): number {
+    for (let k = 0; k < this.list.length; k++) {
+      const f = this.list[k];
+      if (Math.abs(f.x - x) > 6 || Math.abs(f.z - z) > 6 || Math.abs(f.pose[1] - y) > 1.6) continue;
+      let found = -1;
+      for (let i = 0; i < f.n; i++) {
+        if (!this.standing(f, i)) continue;
+        const dx = x - f.pose[i * 4],
+          dz = z - f.pose[i * 4 + 2],
+          c = Math.cos(f.pose[i * 4 + 3]),
+          sn = Math.sin(f.pose[i * 4 + 3]);
+        if (Math.abs(dx * c - dz * sn) > FORT_BW / 2 || Math.abs(dx * sn + dz * c) > FORT_BD / 2) continue;
+        found = i;
+        if (lowest) break;
+      }
+      if (found >= 0) return k * FORT_SLOTS + found;
+    }
+    return -1;
   }
 
   private ram(x: number, z: number, r: number, ux: number, uz: number): boolean {

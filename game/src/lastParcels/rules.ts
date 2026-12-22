@@ -86,7 +86,7 @@ export const LINES = {
     '"The reindeer went home at noon. They have a better union."',
     '"I can see the next house. I can see two of it."',
   ],
-  start: 'Joulupukki gives you the sack. "The four houses with no candle. Knock and run, nobody may see you."',
+  start: 'Joulupukki gives you the sack. "Four houses with no candle. Knock, and run."',
   after: ['"Zzz. No thank you. Just a small one."', '"Hyvää joulua." He is not looking at you, but he means it.'],
   unseen: [
     '"Isä! There is a parcel and NOBODY there!"',
@@ -94,5 +94,5 @@ export const LINES = {
     '"Äiti, he came! He came and we were in the sauna!"',
   ],
   seen: ['"Äiti, Joulupukki is wearing ski boots."', '"You are not Joulupukki. You were in the bar yesterday."', '"He is smaller than on television."'],
-  done: (eur: number) => `The sack is empty, except for €${eur} and three rockets with a note: "For New Year. Not indoors."`,
+  done: (eur: number) => `In the empty sack: €${eur}, three rockets and a note. "Not indoors."`,
 } as const;

@@ -12,6 +12,7 @@ export interface CardModel {
   rows: readonly DayRow[];
   place: number;
   nick: string;
+  streak: string;
   tomorrow: string;
 }
 
@@ -50,7 +51,7 @@ export function renderCard(m: CardModel): string {
   return (
     `<header><span class="no">${m.plan.no}</span><p>Run of the day<b>${escapeHtml(m.plan.title)}</b>${escapeHtml(m.course)}</p></header><div class="in">` +
     `<div class="t">${fmtTime(m.score)}</div><p class="at">${escapeHtml([m.note, m.standing].filter(Boolean).join(" · ") || "Your run counts.")}</p>` +
-    `${rows ? `<ol>${rows}</ol>` : ""}<p class="next">${escapeHtml(m.tomorrow)}</p>` +
+    `${rows ? `<ol>${rows}</ol>` : ""}<p class="next">${escapeHtml([m.streak, m.tomorrow].filter(Boolean).join(" "))}</p>` +
     `<footer><button type="button" data-a="copy">Copy the result</button><button type="button" data-a="close">Close</button></footer></div>`
   );
 }

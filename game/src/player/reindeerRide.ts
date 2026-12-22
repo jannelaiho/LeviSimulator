@@ -70,12 +70,14 @@ interface Cand {
   tint: number;
   spooked: boolean;
   name: string;
+  mine?: boolean;
 }
 
 interface Ride {
   ref: object;
   kind: Kind;
   name: string;
+  mine: boolean;
   ds: number;
   tint: number;
   herded: boolean;
@@ -264,6 +266,24 @@ export class ReindeerRide {
           name: HERD[i] ?? "",
         };
       });
+      for (const d of t.boarders) {
+        const dd = Math.hypot(d.x - x, d.z - z);
+        if (!d.mine || d.ridden || d.eatT > 0 || dd >= bd) continue;
+        bd = dd;
+        best = {
+          kind: "paddock",
+          ref: d,
+          x: d.x,
+          z: d.z,
+          yaw: d.yaw,
+          v: d.v,
+          scale: d.scale,
+          tint: d.tint,
+          spooked: d.spook > 0,
+          name: d.name,
+          mine: true,
+        };
+      }
     }
     return best;
   }
@@ -324,7 +344,11 @@ export class ReindeerRide {
       label: (s) => {
         const m = this.target(s);
         if (!m) return null;
-        return m.kind === "paddock" ? `Ride ${m.name || "the farm reindeer"}` : m.kind === "wild" ? "Try to ride the reindeer" : "Ride the herder's reindeer";
+        return m.kind === "paddock"
+          ? `Ride ${m.name || (m.mine ? "your reindeer" : "the farm reindeer")}`
+          : m.kind === "wild"
+            ? "Try to ride the reindeer"
+            : "Ride the herder's reindeer";
       },
       aim: (s) => {
         const m = this.target(s);
@@ -409,6 +433,7 @@ export class ReindeerRide {
       ref: m.ref,
       kind: m.kind,
       name: m.name,
+      mine: !!m.mine,
       ds: m.scale,
       tint: m.tint,
       herded: tame,
@@ -452,13 +477,15 @@ export class ReindeerRide {
     this.o.toast(
       rodeo
         ? pick(RODEO)
-        : m.kind === "paddock"
-          ? `${m.name || "The farm reindeer"} lets you on without even looking up. ${HERDER} looks up, though.`
-          : m.kind === "forest"
-            ? "The herder's reindeer lets you on. Somewhere behind the trees a snowmobile stops."
-            : m.kind === "herder"
-              ? MOUNT_HERD
-              : pick(MOUNT_OK),
+        : m.mine
+          ? `${m.name || "Your reindeer"} lets you on. It was yours all along, so nobody shouts.`
+          : m.kind === "paddock"
+            ? `${m.name || "The farm reindeer"} lets you on without even looking up. ${HERDER} looks up, though.`
+            : m.kind === "forest"
+              ? "The herder's reindeer lets you on. Somewhere behind the trees a snowmobile stops."
+              : m.kind === "herder"
+                ? MOUNT_HERD
+                : pick(MOUNT_OK),
       "good",
     );
     if (s.stats.hasSkis && !rodeo) this.o.toast("Your skis ride across your lap. Nobody has ever looked this Lappish.", "info");
@@ -477,7 +504,7 @@ export class ReindeerRide {
       const h = m.kind === "forest" ? this.o.npcs.forest.rideHerder?.() : null;
       if (h) this.shout("Herder", pick(FOREST_SHOUT), h.x, h.z);
     }
-    if (m.kind === "paddock")
+    if (m.kind === "paddock" && !m.mine)
       this.shout(
         HERDER,
         pick([`${m.name} doesn't do tours. Inside the fence, please.`, "Ride her round the paddock if you must. Round. The. Paddock."]),
@@ -549,7 +576,7 @@ export class ReindeerRide {
     r.fig.dispose();
     r.gait.hop = -1;
     this.release(r, spook);
-    if (r.dist >= 50 && !this.dryRun) reportScore("town.reindeer", Math.round(r.dist), r.name ? `on ${r.name}` : "");
+    if (r.dist >= 50 && !this.dryRun) reportScore("town.reindeer", Math.round(r.dist), r.mine ? "on their own reindeer" : r.name ? `on ${r.name}` : "");
   }
 
   private throwOff(s: SimState, vx: number, vz: number, vy: number, spook: number, why = "thrown"): void {
@@ -614,7 +641,7 @@ export class ReindeerRide {
     const gallop = inp.gallop || (held && this.touchGait === 3);
     this.desiredSpeed(r, slope, held, dt);
     let homeRate = 0;
-    if (r.kind === "paddock" && this.o.tours) homeRate = this.homesick(s, r, dt, (k) => (this.want = Math.min(this.want, k)));
+    if (r.kind === "paddock" && !r.mine && this.o.tours) homeRate = this.homesick(s, r, dt, (k) => (this.want = Math.min(this.want, k)));
     const avoidRate = this.avoidObstacles(r, inp, gallop, dt);
     this.bankHop(r, fx, fz, w);
     const dv = this.want - r.v;

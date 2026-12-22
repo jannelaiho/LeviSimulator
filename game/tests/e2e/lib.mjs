@@ -374,6 +374,16 @@ export async function resumeGame(page, { online = false, timeoutMs = 45000 * SLA
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;
 }
+/** A waiting ski class, or another player's skier or walker, only appears out of view: turns the camera round for a moment, then back. Stand at least 12 m from the spot, or the turned camera still sees it. */
+export async function lookAway(page, seconds = 1.5) {
+  const turn = (by) =>
+    page.evaluate((a) => {
+      window.__levi.rig.yaw += a;
+    }, by);
+  await turn(Math.PI);
+  await simWait(page, seconds);
+  await turn(-Math.PI);
+}
 /**
  * Presses E and returns the id of the action that ran, also when the prompt has faded. With `want`, waits for that
  * action to be the one E would run and throws, without pressing, naming the one offered instead.

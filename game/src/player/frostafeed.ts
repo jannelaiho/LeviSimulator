@@ -46,7 +46,8 @@ const CSS = `
 .fg-sheet .st.bad{color:var(--bad)}
 .fg-tabs{margin-left:auto;display:flex;gap:4px}
 .ph-head .fg-tabs button.on{background:var(--sign)}
-html.touch .ph-head .fg-tabs button{padding:0 9px;font-size:15px}
+html.touch .ph-head .fg-tabs button{padding:0 11px;font-size:14px}
+html.phone .ph-head .fg-tabs button.on{display:none}
 html.phone .ph-head:has(.fg-tabs)>span:not(.fg-tabs){display:none}
 .fg-list{display:flex;flex-direction:column;gap:12px}
 .fg-post{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:#fff;border:1px solid rgba(35,42,51,.09)}

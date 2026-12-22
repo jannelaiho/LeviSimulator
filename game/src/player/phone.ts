@@ -309,9 +309,16 @@ export class Phone {
       this.guideApp.focus(item);
       return this.app ? this.show("guide") : this.open("guide");
     }
-    const more: Partial<Record<string, App>> = { tours: "tours", taxi: "taxi", ski: "ski", achv: "achv" };
+    const more: Partial<Record<string, App>> = { tours: "tours", taxi: "taxi", ski: "ski", achv: "achv", cabins: "cabins" };
     const mo = more[app];
-    if (mo && (mo === "taxi" || (mo === "tours" && this.toursApp) || (mo === "ski" && this.skiApp) || (mo === "achv" && this.achvApp)))
+    if (
+      mo &&
+      (mo === "taxi" ||
+        (mo === "tours" && this.toursApp) ||
+        (mo === "ski" && this.skiApp) ||
+        (mo === "achv" && this.achvApp) ||
+        (mo === "cabins" && this.cabinsApp))
+    )
       return this.app ? this.show(mo) : this.open(mo);
     if (app === "feed" && typeof item === "number") this.feed.focus(item);
     const to: App =

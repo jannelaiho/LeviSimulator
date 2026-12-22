@@ -41,7 +41,7 @@ import { FEATURES } from "../features/registry";
 import { DEBUG, type Game } from "./game";
 import { openBooth, openCounter, overlayOpen, toggleMap } from "./overlays";
 import { Cover } from "./cover";
-import { mountArtSetting, mountPlaySettings } from "./settings";
+import { mountArtSetting, mountCredits, mountPlaySettings } from "./settings";
 import { mountTouch } from "./touch";
 import { replayIntro, startTrip } from "./trip";
 
@@ -228,6 +228,7 @@ export function bootSystems(g: Game): void {
 export function bootUi(g: Game): void {
   const { world, npcs, hud, net, commands, choice, map, help, controls, renderer, host, drive, rig, avatar, police } = g;
   mountPlaySettings(g);
+  mountCredits(world.meta.attribution);
   const events = host.get("events");
 
   renderer.domElement.addEventListener("click", () => {

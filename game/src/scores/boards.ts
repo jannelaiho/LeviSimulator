@@ -312,7 +312,7 @@ export const BOARDS: BoardDef[] = [
     min: 1,
     max: 3650,
     quiet: true,
-    how: "Days in a row with all three daily challenges done.",
+    how: "Days in a row with the three daily challenges or the Run of the day done. One missed day a week is forgiven.",
   },
 ];
 

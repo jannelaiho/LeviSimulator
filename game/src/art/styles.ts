@@ -1,5 +1,5 @@
 import { readNote, writeNote } from "../deviceNote";
-import { addCrash, diedOnScreen, isSet, mark, watchRun } from "../render/crashLog";
+import { addCrash, diedOnScreen, isSet, LOST_KEY, mark, watchRun } from "../render/crashLog";
 import { LOW_END, MIN_GFX_KEY } from "../ui/device";
 import { type ArtStyle, useArtStyle } from "./hooks";
 
@@ -23,8 +23,6 @@ const MAX_CRASHES = 2;
 
 export const ART_STYLES: readonly ArtChoice[] = [
   { id: "painted", name: "Painted", ready: true, load: () => import("./painted") },
-  { id: "anime", name: "Anime", ready: false, load: () => import("./anime") },
-  { id: "manga", name: "Manga", ready: false, load: () => import("./manga") },
   { id: "kunta", name: "Comic strip", ready: true, load: () => import("./kunta") },
 ];
 
@@ -77,6 +75,7 @@ function notify(text: string): void {
 
 function stepBack(id: string): string {
   mark(CRASHES, false);
+  mark(LOST_KEY, false);
   if (readSaved() === id) mark(KEY, false);
   history.replaceState(history.state, "", addressWithoutStyle(location.href));
   const next = pickStyle("", readSaved());

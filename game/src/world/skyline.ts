@@ -73,7 +73,7 @@ vec3 skyline(vec3 col, vec3 dir, vec2 way, vec3 haze) {
   vec3 sunlit = mix(snow, mix(vec3(1.0, 0.98, 0.95), uGlow, 0.35), uSunAmt * 0.9);
   vec3 plain = haze;
   if (slope < 0.0) {
-    float reach = max(uEye.y - ${PLAIN.toFixed(1)}, 8.0) / -slope;
+    float reach = max(uEye.y - SKYLINE_PLAIN, 8.0) / -slope;
     vec2 at = uEye.xz + way * reach;
     float open = smoothstep(0.6, 0.8, vnoise(at * vec2(0.0013, 0.0019)) * 0.6 + vnoise(at * 0.0051) * 0.4);
     float stand = vnoise(at * vec2(0.0006, 0.0009) + 7.0);
@@ -89,13 +89,13 @@ vec3 skyline(vec3 col, vec3 dir, vec2 way, vec3 haze) {
     float cover = 1.0 - smoothstep(f.top - soft, f.top + soft * 0.6, y);
     if (cover <= 0.0) continue;
     float rough = vnoise(vec2(f.turn * f.radius * 0.012, y * 0.008));
-    float bare = smoothstep(-0.12, 0.12, (y - f.treeLine) / max(f.treeLine - ${PLAIN.toFixed(1)}, 1.0) + (rough - 0.5) * 0.5);
+    float bare = smoothstep(-0.12, 0.12, (y - f.treeLine) / max(f.treeLine - SKYLINE_PLAIN, 1.0) + (rough - 0.5) * 0.5);
     float light = clamp(0.5 + 0.4 * facing - 1.6 * f.lean * across + (rough - 0.5) * 0.3, 0.0, 1.0);
     vec3 land = mix(forest * (0.85 + 0.3 * rough), mix(snow, sunlit, light), bare);
     float mist = farHaze(range);
-    mist += (1.0 - mist) * 0.4 * exp(-max(y - ${PLAIN.toFixed(1)}, 0.0) / 220.0);
+    mist += (1.0 - mist) * 0.4 * exp(-max(y - SKYLINE_PLAIN, 0.0) / 220.0);
     land = mix(land, haze, mist);
-    land = mix(plain, land, smoothstep(${(PLAIN - 20).toFixed(1)}, ${(PLAIN + 40).toFixed(1)}, y));
+    land = mix(plain, land, smoothstep(SKYLINE_PLAIN - 20.0, SKYLINE_PLAIN + 40.0, y));
     col = mix(col, land, cover * uRidge);
   }
   return col;

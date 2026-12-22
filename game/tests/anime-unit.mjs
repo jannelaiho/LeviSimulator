@@ -140,7 +140,7 @@ const always = new anime.Aurora(true);
 event.mesh.material.uniforms.uAmt.value = 1;
 sky.setTimeOfDay(23);
 ok(always.mesh.material.uniforms.uEvent.value === 1, "the aurora event makes the one aurora stronger");
-ok(sky.domeMat.fragmentShader.includes("fellAt(i, way)") && !sky.domeMat.fragmentShader.includes("float fell("), "the anime horizon shows the real fells");
+ok(/void main\(\) \{[^]*col = fells\(col, d,/.test(sky.domeMat.fragmentShader), "the anime horizon shows the real fells");
 ok(new anime.StylePass(0).compMat.fragmentShader.includes("float inkAt("), "the ink lines replace today's outlines");
 const at = (hours, set) => {
   Object.assign(anime.weather, { snow: 0, cloud: 0, windX: 0.5, windZ: 0, wxKind: null, wxK: 0, visibility: 1, daylight: 1, sunElev: 0.04, activity: 1 }, set);

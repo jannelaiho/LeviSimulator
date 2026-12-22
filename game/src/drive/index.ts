@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artModel } from "../art/hooks";
 import { vehicleBankRide } from "../sim/snowBank";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
@@ -44,6 +45,7 @@ type Target =
   | { t: "skisOff"; label: string }
   | { t: "ride"; o: RideOffer; seat: number };
 
+const LAY_HEADLIGHTS = artModel("layHeadlights");
 const PROP_KIND: Record<string, VehicleKind | undefined> = {
   car: "car",
   van: "van",
@@ -709,6 +711,7 @@ export class DriveSystem {
         const loss = visibilityLoss(v);
         (m.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark * (1 - 0.75 * loss);
         m.beam.scale.set(1, 1, 1 - 0.55 * (v.snow ?? 0));
+        if (m.beam.visible) LAY_HEADLIGHTS?.(m.beam, this.d.world);
       }
       if (!paused && isCur && Math.abs(v.speed) > 11 && (v.snow ?? 0) > 0.05 && Math.random() < dt * 25 * (v.snow ?? 0)) {
         V3.set((Math.random() - 0.5) * 1.4, 1.6, 1 + Math.random());

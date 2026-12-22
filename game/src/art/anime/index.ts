@@ -8,6 +8,7 @@ import { animeCloudTones, animePalette } from "./palette";
 import { animePeople } from "./people";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
 import { ANIME_SNOW_F } from "./snow";
+import { animeGlass, animeLampPools, animeLayHeadlights, animeThings, animeVehiclePart } from "./vehicles";
 
 function edit(text: string, from: string, to: string): string {
   if (!text.includes(from)) throw new Error(`anime: the game's shader changed near "${from}"`);
@@ -80,6 +81,9 @@ export default {
         shader.fragmentShader = animePeople(shader.fragmentShader);
       };
     },
+    glass: animeGlass,
+    things: animeThings,
+    lampPools: animeLampPools,
     outline(m) {
       m.fragmentShader = newMain(m.fragmentShader, ANIME_INK_MAIN);
       m.uniforms.uInk.value.setRGB(0.16, 0.24, 0.25);
@@ -93,7 +97,9 @@ export default {
     shadow: (today) => ({ ...today, bias: -0.0008, normalBias: 0.14, radius: 1.1 }),
     outline: (today) => ({ ...today, line: today.allowed ? 1 : 0, lineFar: 420, ao: 0 }),
     body: animeHeads,
+    vehiclePart: animeVehiclePart,
   },
+  models: { layHeadlights: animeLayHeadlights },
   paintSky: animePalette,
   lowColor: animeTone,
   onSky,

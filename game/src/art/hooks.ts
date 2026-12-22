@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { Role } from "../drive/vehicleLook";
 import type { BodyData } from "../npc/body/mesh";
 import type { SlimBloomPass } from "../render/bloom";
 import type { SkyPalette } from "../world/sky";
@@ -45,6 +46,8 @@ export interface ArtShaders {
 }
 
 export interface ArtValues {
+  /** Each part of a vehicle, once, with today's colours painted in; `dirt` runs 0..1 down the bodywork. */
+  vehiclePart: { geometry: THREE.BufferGeometry; role: Role; color: THREE.Color };
   roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
   shadow: { size: number; bias: number; normalBias: number; radius: number };
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
@@ -59,6 +62,8 @@ export interface ArtModels {
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near. */
   tree(type: number, lod: number): THREE.BufferGeometry;
   treeCards(): THREE.Texture;
+  /** Runs every frame at night with the player's own headlight pool: allocate nothing. */
+  layHeadlights(beam: THREE.Mesh, world: { heightAt(x: number, z: number): number }): void;
   /** A spruce standing in the village, 5 m tall, with vertex colours. */
   villageSpruce(seed: number): THREE.BufferGeometry;
 }

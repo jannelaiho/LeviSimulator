@@ -1,4 +1,7 @@
 // so the "Stylised lighting" toggle is one write per frame and never recompiles anything.
+import "../clay/shading";
+import { CLAY } from "../clay/on";
+import { ClayFocus } from "../clay/dof";
 import * as THREE from "three";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
@@ -19,7 +22,13 @@ float styleRamp( float x ) {
 `;
 const DOT_NL = "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );";
 for (const k of ["lights_lambert_pars_fragment", "lights_phong_pars_fragment", "lights_physical_pars_fragment"]) {
-  if (C[k].includes(DOT_NL)) C[k] = C[k].replace(DOT_NL, "float dotNL = styleRamp( saturate( dot( geometryNormal, directLight.direction ) ) );");
+  if (C[k].includes(DOT_NL))
+    C[k] = C[k].replace(
+      DOT_NL,
+      CLAY
+        ? "float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + 0.22 ) / 1.22 );"
+        : "float dotNL = styleRamp( saturate( dot( geometryNormal, directLight.direction ) ) );",
+    );
   else console.warn("[style] ramp chunk not found in", k);
 }
 C.lights_fragment_end += `
@@ -113,6 +122,16 @@ void main() {
   gl_FragColor = vec4( sum / max( wsum, 1e-4 ), c.y, 0.0, 1.0 );
 }`;
 
+const CAVITY = `
+    vec2 t3 = t * 2.0;
+    float sl = -1.0 / viewZ( texture2D( tDepth, uv0 - vec2( t3.x, 0.0 ) ).r ) + -1.0 / viewZ( texture2D( tDepth, uv0 + vec2( t3.x, 0.0 ) ).r ) - 2.0 * w0;
+    float sd = -1.0 / viewZ( texture2D( tDepth, uv0 - vec2( 0.0, t3.y ) ).r ) + -1.0 / viewZ( texture2D( tDepth, uv0 + vec2( 0.0, t3.y ) ).r ) - 2.0 * w0;
+    float cav = ( sl + sd ) / w0;
+    float step3 = max( abs( wl - wr ), abs( wd - wu ) ) / w0;
+    float mag = smoothstep( 0.0015, 0.012, abs( cav ) ) * ( 1.0 - smoothstep( 0.03, 0.08, abs( cav ) ) ) * ( 1.0 - smoothstep( 0.05, 0.12, step3 ) );
+    c.rgb *= 1.0 + mag * ( cav < 0.0 ? 0.24 : -0.34 ) * ( 1.0 - smoothstep( 40.0, 130.0, 1.0 / wmax ) );
+    edge = 0.0;`;
+
 const COMP_FS = `
 ${DEPTH_FNS}
 uniform sampler2D tColor, tAO;
@@ -143,6 +162,7 @@ void main() {
     float lap = abs( wl + wr - 2.0 * w0 ) + abs( wd + wu - 2.0 * w0 );
     float e = lap / wmax;
     float edge = smoothstep( 0.04, 0.16, e );
+    ${CLAY ? CAVITY : ""}
     // snow on snow (and other same-coloured neighbours) only gets a faint line; silhouettes on sky stay
     vec3 cl = texture2D( tColor, vUv - vec2( t.x, 0.0 ) ).rgb, cr = texture2D( tColor, vUv + vec2( t.x, 0.0 ) ).rgb;
     vec3 cd = texture2D( tColor, vUv - vec2( 0.0, t.y ) ).rgb, cu = texture2D( tColor, vUv + vec2( 0.0, t.y ) ).rgb;
@@ -175,6 +195,7 @@ export class StylePass extends Pass {
   private blurMat: THREE.ShaderMaterial;
   private compMat: THREE.ShaderMaterial;
   private quad: FullScreenQuad;
+  clay: ClayFocus | null = CLAY ? new ClayFocus() : null;
   private w = 1;
   private h = 1;
 
@@ -245,6 +266,7 @@ export class StylePass extends Pass {
     this.w = w;
     this.h = h;
     this.rt.setSize(w, h);
+    this.clay?.setSize(w, h);
     (this.aoMat.uniforms.uDepthSize.value as THREE.Vector2).set(w, h);
     this.sizeAO();
     (this.compMat.uniforms.uTexel.value as THREE.Vector2).set(1 / w, 1 / h);
@@ -290,12 +312,14 @@ export class StylePass extends Pass {
     this.quad.material = this.compMat;
     renderer.setRenderTarget(this.renderToScreen ? null : read);
     this.quad.render(renderer);
+    this.clay?.render(renderer, read.texture, this.rt.depthTexture!, cam);
     renderer.info.render.calls = info.calls;
     renderer.info.render.triangles = info.tris;
     renderer.autoClear = oldAuto;
   }
 
   dispose(): void {
+    this.clay?.dispose();
     this.rt.depthTexture?.dispose();
     this.rt.dispose();
     this.aoRT.dispose();

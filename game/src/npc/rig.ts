@@ -1,5 +1,7 @@
 import { loc } from "./localMatrix";
 import * as THREE from "three";
+import { CLAY, clayTick } from "../clay/on";
+import { ANKLE, EYE_Y, LEG_K, clayFigure } from "../clay/figure";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box as roundBox } from "../world/mesh";
 import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth";
@@ -1490,6 +1492,24 @@ function geometries(): THREE.BufferGeometry[] {
     smallGeo(),
     rocketGeo(),
   ];
+  if (CLAY)
+    GEOS = clayFigure(
+      GEOS,
+      {
+        prep,
+        merge,
+        loft,
+        rough,
+        part: PART,
+        feat: FEAT,
+        src: { INST, FIXED, ACC, TWO, CLOTH, BLINK, SWAY, WOBBLE },
+        farm: FARM,
+        uarm: UARM,
+        thigh: THIGH,
+        shin: SHIN,
+      },
+      { pack: torsoBackpack(), pass: torsoPass(), overalls: torsoOveralls(torsoYs()) },
+    );
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
   return GEOS;
 }
@@ -1498,7 +1518,7 @@ const NPC_TIME = { value: 0 };
 
 export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
-  m.defines = { ...(m.defines ?? {}), STYLE_RIM: "" };
+  m.defines = { ...(m.defines ?? {}), ...(CLAY ? { CLAY_FIGURE: "", CLAY_STILL: "" } : { STYLE_RIM: "" }) };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNpcGlow = glow;
     sh.uniforms.uNpcTime = NPC_TIME;
@@ -1518,6 +1538,7 @@ attribute vec3 npcBareN;
 attribute float npcMat;
 varying float vNpcRough;
 varying vec3 vNpcP;
+varying vec3 vNpcN;
 uniform float uNpcTime;
 float npcBit(float m, float b) { return float((int(m) >> int(b)) & 1); }
 uniform vec2 uFlagPh;
@@ -1556,6 +1577,7 @@ vColor.rgb *= color;
 if (iParams.w > 0.99) vColor.rgb *= npcBare.w;
 vNpcRough = npcMat;
 vNpcP = position;
+vNpcN = normal;
 {
   vec3 ic = instanceColor.rgb;
   float src = mod(npcTone.x, 4.0);
@@ -1587,7 +1609,7 @@ if (iParams.w > 0.99) transformed += npcBare.xyz;
   float an = npcTone.z;
   if (an > 0.5 && an < 1.5) {
     float bl = step(0.955, fract(uNpcTime * 0.29 + iParams.y * 7.0));
-    transformed.y = mix(transformed.y, 0.13, bl * 0.85);
+    transformed.y = mix(transformed.y, ${CLAY ? EYE_Y : "0.13"}, bl * 0.85);
   } else if (an > 1.5 && an < 3.5) {
     float wob = an > 2.5 ? 1.0 : 0.0;
     float ph = uNpcTime * mix(4.2, 7.5, wob) + iParams.y * 40.0;
@@ -1605,6 +1627,7 @@ if (iParams.w > 0.99) transformed += npcBare.xyz;
         `uniform float uNpcGlow;
 varying float vNpcRough;
 varying vec3 vNpcP;
+varying vec3 vNpcN;
 float npcHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float npcNoise(vec3 p) {
   vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -1620,7 +1643,7 @@ void main() {`,
   // subtle fabric / skin mottling, faded out where it would alias (far away)
   vec3 q = vNpcP * 34.0;
   float fade = clamp(1.6 - length(fwidth(q)), 0.0, 1.0);
-  diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * 0.11 * fade;
+  diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * ${CLAY ? "0.0" : "0.11"} * fade;
 }`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vNpcRough;")
@@ -1655,6 +1678,39 @@ void main() {
     transparent: true,
     depthWrite: false,
   });
+}
+
+const LEG_SCALE = CLAY ? LEG_K : 1;
+const hipHeight = (crouch: number): number => (CLAY ? ANKLE + (HIP_H - (HIP_H - THIGH - SHIN) - crouch) * LEG_K : HIP_H - crouch);
+interface Held {
+  step: number;
+  pose: Pose;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+const heldFigures = new WeakMap<Look, Held>();
+/** Animated on twos: the figure keeps its last pose and small steps until the next film frame. */
+function onTwos(look: Look, pose: Pose, x: number, y: number, z: number, yaw: number): Held {
+  const step = clayTick();
+  let h = heldFigures.get(look);
+  if (!h) {
+    h = { step: -1, pose: newPose(), x, y, z, yaw };
+    heldFigures.set(look, h);
+  }
+  const far = Math.abs(h.x - x) + Math.abs(h.z - z) > 0.4 || Math.abs(h.y - y) > 0.3;
+  if (h.step !== step) {
+    Object.assign(h.pose, pose);
+    h.yaw = yaw;
+  }
+  if (h.step !== step || far) {
+    h.x = x;
+    h.y = y;
+    h.z = z;
+    h.step = step;
+  }
+  return h;
 }
 
 const _e = new THREE.Euler();
@@ -1887,6 +1943,16 @@ export class CharacterBatch {
       pose.poles = false;
     }
     this.drawn++;
+    if (CLAY && lod < 2) {
+      const h = onTwos(look, pose, x, y, z, yaw);
+      pose = h.pose;
+      yaw = h.yaw;
+      if (this.capacity > 1) {
+        x = h.x;
+        y = h.y;
+        z = h.z;
+      }
+    }
     const ground = y;
     if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z);
     this.curXZ.push(x, z);
@@ -1945,7 +2011,7 @@ export class CharacterBatch {
 
   private addMid(x: number, ground: number, z: number, yaw: number, pose: Pose, look: Look, head?: THREE.Vector3): void {
     const sc = look.scale;
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
+    loc(Pm, R, 0, hipHeight(pose.crouch), 0, 0, pose.pelvisYaw, 0, "XYZ");
     this.blob(x, ground, z, yaw, pose, sc);
     loc(Tm, Pm, 0, 0.05, 0, -pose.torsoPitch, pose.torsoYaw, pose.torsoRoll, "XZY");
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
@@ -1974,7 +2040,7 @@ export class CharacterBatch {
     const sc = look.scale;
     const stoop = look.stoop ?? 0;
     const lk = look.limb ?? 1;
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
+    loc(Pm, R, 0, hipHeight(pose.crouch), 0, 0, pose.pelvisYaw, 0, "XYZ");
     this.blob(x, ground, z, yaw, pose, sc);
     this.put(PART.Pelvis, Pm, look.pants);
     loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
@@ -2061,10 +2127,10 @@ export class CharacterBatch {
       const out = L ? pose.legOutL : pose.legOutR;
       loc(Lm, Pm, s * HIP_X, 0, 0, hip, 0, s * out, "ZXY");
       this.putLimb(PART.Thigh, Lm, look.pants, lk);
-      loc(Km, Lm, 0, -THIGH, 0, -knee, 0, 0, "XYZ");
+      loc(Km, Lm, 0, -THIGH * LEG_SCALE, 0, -knee, 0, 0, "XYZ");
       this.putLimb(PART.Shin, Km, look.bare ? look.skin : look.pants, lk);
       {
-        loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
+        loc(Am, Km, 0, -SHIN * LEG_SCALE, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
         this.put(PART.Boot, Am, look.boot);
         if (pose.skis === 1 && pose.xc) this.xcSki(Am, R, L ? pose.skiYawL : pose.skiYawR, pose.footPitch + (L ? pose.xcSkiL : pose.xcSkiR), look.gear);
         else if (pose.skis === 1) this.put(PART.Ski, Am, look.gear);

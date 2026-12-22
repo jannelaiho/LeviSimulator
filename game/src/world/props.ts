@@ -5,6 +5,8 @@ import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
+import { CLAY } from "../clay/on";
+import { clayTree } from "../clay/trees";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -535,6 +537,7 @@ function poleProto(h: number, r = 0.04, color = C("#8a9098")): Proto {
 }
 
 function winterSpruce(seed: number): Proto {
+  if (CLAY) return new Proto([{ geo: clayTree(0, 3).scale(5.4, 5.3, 5.4), color: C("#ffffff"), vertexColors: true }]);
   const random = rng(seed);
   const parts: Part[] = [{ geo: cyl(0.09, 0.16, 4.8, 7, 0, 2.2, 0), color: C("#483327") }];
   for (let tier = 0; tier < 13; tier++) {
@@ -568,6 +571,7 @@ function winterSpruce(seed: number): Proto {
 }
 
 function spruceProto(h: number, seed: number): Proto {
+  if (CLAY) return new Proto([{ geo: clayTree(0, 3).scale(h * 1.05, h, h * 1.05), color: C("#ffffff"), vertexColors: true }]);
   const r = rng(seed);
   const up = new THREE.Vector3(0, 1, 0);
   const dir = new THREE.Vector3();

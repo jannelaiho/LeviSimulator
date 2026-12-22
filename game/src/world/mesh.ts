@@ -1,5 +1,6 @@
 // Geometry helpers for merged, vertex-coloured static meshes (props, building details).
 import * as THREE from "three";
+import { CLAY } from "../clay/on";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { setShown } from "../render/parking";
 import { FarLod, type FarTier, farTrisFrame } from "./farTris";
@@ -256,7 +257,7 @@ export const PAINT = new THREE.Color(1, 0, 1);
 export function box(w: number, h: number, d: number, x = 0, y = 0, z = 0): THREE.BufferGeometry {
   const m = Math.min(w, h, d);
   if (m < 0.06) return new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-  return bevelBox(w, h, d, Math.min(0.09, m * 0.2)).translate(x, y, z);
+  return bevelBox(w, h, d, CLAY ? Math.min(0.2, m * 0.36) : Math.min(0.09, m * 0.2)).translate(x, y, z);
 }
 
 const bevelCache = new Map<string, THREE.BufferGeometry>();

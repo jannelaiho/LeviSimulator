@@ -2,6 +2,7 @@ import { FLOOD_TINT_GLSL } from "./lights";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { wxBareU, wxPowderU } from "../weather/state";
 import * as THREE from "three";
+import { CLAY } from "../clay/on";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
@@ -440,7 +441,7 @@ diffuseColor.rgb = col;
 `;
 
 const NORMAL_F = `
-normal = normalize(normal + mat3(viewMatrix) * vec3(surfN.x, 0.0, surfN.z) * 0.55 * (0.4 + 0.6 * uSnowDay));
+normal = normalize(normal + mat3(viewMatrix) * vec3(surfN.x, 0.0, surfN.z) * ${CLAY ? "0.2" : "0.55"} * (0.4 + 0.6 * uSnowDay));
 `;
 
 const EMISSIVE_F = `
@@ -512,6 +513,7 @@ function terrainMaterial(
 ): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ map: texture });
   const isDetail = !!hf;
+  if (CLAY) mat.defines = { ...(mat.defines ?? {}), CLAY_STILL: "", CLAY_SNOW: "" };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       ...u.villageLight,
@@ -566,7 +568,7 @@ vec3 objectNormal = normalize(vec3(hBil(dW - vec2(ec, 0.0)) - hBil(dW + vec2(ec,
           `float edgeD = max(abs(position.x), abs(position.z));
 float morph = smoothstep(uDetailR - 24.0, uDetailR - 3.0, edgeD);
 // small undulations (a few cm) so the snow is not perfectly planar between height samples
-float micro = (texture(uDetail, dW / 6.0).r - 0.5) * 0.12 + (texture(uDetail, dW / 1.7).r - 0.5) * 0.04;
+float micro = ${CLAY ? "(texture(uDetail, dW / 9.0).r - 0.68) * 0.3 + (texture(uDetail, dW / 21.0).r - 0.6) * 0.24" : "(texture(uDetail, dW / 6.0).r - 0.5) * 0.12 + (texture(uDetail, dW / 1.7).r - 0.5) * 0.04"};
 vec4 sRd = texture(uSurf, (dW + uHalf) / (2.0 * uHalf));
 float yardSnow = texture(uYard, (dW + uHalf) / (2.0 * uHalf)).r;
 micro *= (1.0 - smoothstep(0.0, 0.05, max(sRd.b, sRd.a))) * (1.0 - smoothstep(0.05, 0.4, yardSnow));

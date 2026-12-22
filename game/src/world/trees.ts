@@ -1,5 +1,7 @@
 // Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
 import * as THREE from "three";
+import { CLAY } from "../clay/on";
+import { clayTree, clayTreeCard } from "../clay/trees";
 import { season } from "../season";
 import { alpineModel, loadAlpine } from "./alpine";
 import { surveyM } from "./fell";
@@ -345,6 +347,14 @@ function impostorTexture(): THREE.CanvasTexture {
   c.height = H;
   const x = c.getContext("2d")!;
   const r = rng(8);
+  if (CLAY) {
+    clayTreeCard(x, W, H);
+    const card = new THREE.CanvasTexture(c);
+    card.colorSpace = THREE.SRGBColorSpace;
+    card.generateMipmaps = false;
+    card.minFilter = THREE.LinearFilter;
+    return card;
+  }
   const hex = (col: THREE.Color) => "#" + col.getHexString();
   const k4 = (t: number) => (t % 3 === 0 ? "#cbd6e4" : "#e9eff7");
   {
@@ -802,6 +812,7 @@ export class Forest {
     forestRegistry.current = this;
 
     const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => {
+      if (CLAY) return [clayTree(t, 0), clayTree(t, 1), clayTree(t, 2)];
       const hi = treeGeometry(t, 0);
       return [hi, treeGeometry(t, 1), t === 0 ? treeGeometry(0, 0, undefined, SPRUCE_LOW_FAR) : hi];
     });
@@ -814,7 +825,7 @@ export class Forest {
       sh.uniforms.uFillColor = this.fillColor;
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
-        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor * ${CLAY ? "0.0" : "1.0"};`);
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <common>",
@@ -841,7 +852,7 @@ export class Forest {
   float rime = foliage * uSnowCover * clamp((0.5 + 0.3 * smoothstep(250.0, 470.0, instanceMatrix[3].y)) * (0.85 + 0.3 * load) * (0.8 + 0.5 * position.y), 0.0, 0.96);
   cc = mix(cc, vec3(0.76, 0.8, 0.95) * (0.86 + 0.14 * patchy), rime);
   cc *= mix(vec3(1.0), vec3(1.2, 1.75, 1.3), uFill * (1.0 - snowy) * (1.0 - rime) * step(color.b, 0.2) * step(color.r * 1.1, color.g));
-  vColor.rgb = cc * mix(ic, vec3(il), max(snowy * (1.0 - bare), smoothstep(0.0, 0.3, rime)));
+  ${CLAY ? "vColor.rgb = color.rgb * mix(vec3(1.0), ic, 0.45 * (1.0 - snowy));" : "vColor.rgb = cc * mix(ic, vec3(il), max(snowy * (1.0 - bare), smoothstep(0.0, 0.3, rime)));"}
 }
 #endif`,
         )
@@ -857,8 +868,7 @@ export class Forest {
   float k = 1.0 + 0.11 * sin(ang * 2.0 + th * 40.0 + position.y * 7.0) + 0.06 * sin(ang * 3.0 - th * 17.0 + position.y * 19.0);
   float snowAmt = smoothstep(0.3, 0.75, max(color.r, color.b)) * step(color.r * 1.03, color.b);
   float lump = sin(position.x * 78.0 + th * 30.0) * sin(position.z * 83.0 + th * 20.0) * sin(position.y * 61.0 + th * 9.0);
-  k *= 1.0 + snowAmt * 0.3 * lump;
-  transformed.y += snowAmt * 0.025 * lump;
+  ${CLAY ? "k = 1.0;" : "k *= 1.0 + snowAmt * 0.3 * lump; transformed.y += snowAmt * 0.025 * lump;"}
   transformed.xz *= mix(1.0, k, smoothstep(0.025, 0.06, rxz));
   float tw = (fract(th * 3.7) - 0.5) * 0.9 * position.y;
   transformed.xz = mat2(cos(tw), sin(tw), -sin(tw), cos(tw)) * transformed.xz;
@@ -1018,7 +1028,7 @@ export class Forest {
   }
 
   private applyHd(force?: boolean): void {
-    const on = force ?? hiDetail();
+    const on = !CLAY && (force ?? hiDetail());
     this.hdActive = on;
     if (on && !this.requestedModels && typeof window !== "undefined") {
       this.requestedModels = true;

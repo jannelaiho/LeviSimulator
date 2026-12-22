@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { CLAY } from "../clay/on";
+import { CLAY_AURORA } from "../clay/sky";
 
 const R = 80;
 
@@ -67,6 +69,7 @@ export class Aurora {
           float u = vUv.x, v = vUv.y;
           float t = uTime + vIdx * 17.0;
           float x = u * 12.0;
+          ${CLAY ? CLAY_AURORA : ""}
           // vertical rays drifting along the curtain
           #ifdef AURORA_LOW
             float rays = n1(x * 10.0 + t * 0.3);

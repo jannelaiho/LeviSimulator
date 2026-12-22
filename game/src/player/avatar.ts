@@ -1,6 +1,7 @@
 import { localFightPose } from "../combat/localPose";
 import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
+import { CLAY, clayTick } from "../clay/on";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
@@ -101,6 +102,8 @@ export class Avatar {
   pose: Pose = newPose();
   private bathing = false;
   private lean = 0;
+  private filmStep = -1;
+  private filmAt = new THREE.Vector3();
   private tuckAmt = 0;
   private grabAmt = 0;
   private drawYaw = 0;
@@ -277,7 +280,23 @@ export class Avatar {
     this.chair.position.set(0, 0.0, 0);
     this.gondola.position.set(0, 0.2, 0);
     this.batch.begin();
-    this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
+    let ox = 0,
+      oy = 0,
+      oz = 0;
+    if (CLAY) {
+      const at = this.root.position,
+        film = clayTick();
+      if (film !== this.filmStep) {
+        this.filmStep = film;
+        this.filmAt.copy(at);
+      }
+      if (this.filmAt.distanceToSquared(at) < 0.09 && !fallen) {
+        ox = this.filmAt.x - at.x;
+        oy = this.filmAt.y - at.y;
+        oz = this.filmAt.z - at.z;
+      }
+    }
+    this.batch.add(ox, oy, oz, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
   }
 

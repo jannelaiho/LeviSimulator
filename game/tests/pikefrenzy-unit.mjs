@@ -96,6 +96,19 @@ ok(!c.decided(3) && c.won(4), "another room's winner is forgotten, my own win is
 
 let clock = 1000;
 performance.now = () => clock * 1000;
+const POND = (x) => ({
+  id: `p${x}`,
+  kind: "pond",
+  area: 1000,
+  inlets: [],
+  level: 0,
+  outline: [
+    [x - 100, -100],
+    [x + 100, -100],
+    [x + 100, 100],
+    [x - 100, 100],
+  ],
+});
 const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
   const sent = [];
   const paid = [];
@@ -105,6 +118,7 @@ const player = (room, tripTime = 5000, dayShift = 0, isOnline = true) => {
   let frame;
   const pf = R.feature.mount({
     get: (k) => handles[k],
+    world: { heightAt: () => 0, features: { lakes: [POND(0), POND(2000)] } },
     push: (q) => paid.push(q),
     toast: noop,
     onFrame: (_stage, fn) => (frame = fn),
@@ -274,6 +288,62 @@ newcomer.tick();
 newcomer.net.hearQuest(9, "Nine", "done", "pike", [DAY, 1, 1]);
 newcomer.tick(R.HOLD_S + 0.1);
 ok(!newcomer.paid.length, "and the newcomer is not paid, whoever has the lower id");
+
+const watcher = ({ sawIt = true, at = 5000, who = 9, inside = "" } = {}) => {
+  const w = player("a");
+  w.ice.camp = { x: 0, z: 0 };
+  const cur = (x) => ({ cur: { x, z: 0, interior: "" } });
+  w.net.remotes.map.set(who, { cur: { x: at, z: 0, interior: inside } });
+  w.pf.win = null;
+  w.pf.forced = { day: DAY, start: sawIt ? 5000 : 4900, end: 5200 };
+  for (let i = 0; i < 20; i++) w.tick(1);
+  w.move = (x) => w.net.remotes.map.set(who, cur(x));
+  w.says = (...data) => w.net.hearQuest(who, "Nine", "done", "pike", data);
+  w.taken = () => w.pf.claims.decided(DAY);
+  return w;
+};
+let W = watcher();
+W.says(DAY);
+W.says(DAY, 1);
+W.says(DAY, 1, 1);
+ok(!W.taken(), "nobody who was on no lake all along can end the frenzy");
+W = watcher({ at: 2050 });
+W.says(DAY);
+ok(W.taken(), "a giant landed on another lake counts");
+W = watcher({ at: 2105 });
+W.says(DAY);
+ok(W.taken(), "also when its winner is seen just off the ice");
+W = watcher({ at: 50 });
+W.says(DAY);
+ok(W.taken(), "a claim from the camp counts");
+W = watcher({ at: 50 });
+W.move(5000);
+W.tick(1);
+W.says(DAY, 1);
+ok(W.taken(), "so does the reminder of a winner who has gone home since");
+W = watcher({ at: 2050 });
+for (let x = 2050; x < 2500; x += 20) {
+  W.move(x);
+  W.tick(1);
+}
+W.says(DAY, 1);
+ok(W.taken(), "also when they were seen walking off the ice all the way");
+W = watcher({ inside: "hut" });
+W.move(5000);
+W.tick(1);
+W.says(DAY, 1);
+ok(W.taken(), "and of one who was indoors until just now");
+W = watcher();
+W.net.remotes.map.delete(9);
+W.says(DAY);
+ok(W.taken(), "and the claim of somebody whose place is not known");
+W = watcher({ sawIt: false });
+W.says(DAY, 1, 1);
+ok(W.taken(), "who came in the middle believes a witness");
+W = watcher();
+W.net.onWelcome("a", true);
+W.says(DAY, 1);
+ok(W.taken(), "and after a lost connection nobody is doubted");
 
 const reopened = (character) => {
   R.openTrip(character);

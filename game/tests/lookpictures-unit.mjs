@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { checkScenes, readPictures } from "./e2e/look-pictures.mjs";
+import * as THREE from "three";
+import { installPictureView } from "./e2e/helpers/pictureView.mjs";
+import { checkScenes, readCrop, readPictures } from "./e2e/look-pictures.mjs";
 
 const test = (name, f) => {
   f();
@@ -62,4 +64,107 @@ test("weather that only a later picture sets is refused with several stops, wher
 test("the same pictures are fine at one stop, or when the first one sets the weather too", () => {
   checkScenes(plainThenStorm, 1);
   checkScenes([{ do: [], weather: "clear" }, plainThenStorm[1]], 2);
+});
+
+test("hidden meshes and a crop are for one picture only", () =>
+  assert.deepEqual(
+    readPictures([
+      ["hide", "roads"],
+      ["hide", "town"],
+      ["crop", "0,0,10,10"],
+      ["shot", "a"],
+      ["shot", "b"],
+      ["only", "roads"],
+      ["shot", "c"],
+    ]),
+    [
+      { do: [], hide: ["roads", "town"], crop: "0,0,10,10", shot: "a" },
+      { do: [], shot: "b" },
+      { do: [], only: ["roads"], shot: "c" },
+    ],
+  ));
+test("with one --shot, meshes named on either side of it are hidden", () =>
+  assert.deepEqual(
+    readPictures([
+      ["hide", "roads"],
+      ["shot", "a"],
+      ["hide", "town"],
+    ]),
+    [{ do: [], hide: ["roads", "town"], shot: "a" }],
+  ));
+test("hiding a mesh without a picture is refused", () => assert.throws(() => readPictures([["hide", "roads"]]), /--shot/));
+
+const screen = { width: 1280, height: 720 };
+test("a crop is drawn as large as fits, in the shape that was asked for", () => {
+  assert.deepEqual(readCrop("100,50,320,180", screen), {
+    offset: [1280, 720, 100, 50, 320, 180],
+    clip: { x: 0, y: 0, width: 1280, height: 720 },
+  });
+  assert.deepEqual(readCrop("600,300,90,90", screen), {
+    offset: [1280, 720, 565, 300, 160, 90],
+    clip: { x: 280, y: 0, width: 720, height: 720 },
+  });
+});
+test("a crop outside the picture or with a missing number is refused", () => {
+  for (const bad of ["1200,0,100,100", "0,0,10", "0,0,0,10", "a,0,10,10"]) assert.throws(() => readCrop(bad, screen), /--crop is/);
+});
+
+const named = (object, name) => Object.assign(object, { name });
+function world() {
+  const scene = new THREE.Scene();
+  const roads = named(new THREE.Group(), "roads");
+  const [asphalt, manhole, unnamed] = [named(new THREE.Mesh(), "asphalt"), named(new THREE.Mesh(), "manhole"), new THREE.Mesh()];
+  roads.add(asphalt, manhole, unnamed);
+  const sky = named(new THREE.Mesh(), "sky");
+  const sun = new THREE.DirectionalLight();
+  sun.castShadow = true;
+  sun.shadow.autoUpdate = false;
+  scene.add(roads, sky, sun);
+  const meshes = { asphalt, manhole, unnamed, sky };
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9);
+  const drawn = [];
+  class Gfx {
+    render() {
+      const seen = Object.keys(meshes).filter((k) => meshes[k].layers.test(camera.layers));
+      drawn.push({ seen, view: camera.view?.enabled ? camera.view.width : null, shadow: sun.shadow.needsUpdate });
+      sun.shadow.needsUpdate = false;
+      if (this.broken) throw new Error("lost context");
+    }
+  }
+  const head = [];
+  const win = {
+    __gfx: new Gfx(),
+    __levi: { renderer: { domElement: { dataset: {} } } },
+    document: { createElement: () => ({ remove: () => head.pop() }), head: { append: (e) => head.push(e) } },
+  };
+  const draw = (view) => {
+    installPictureView(win, view);
+    win.__gfx.render(scene, camera, true);
+    return { ...drawn.at(-1), ...win.__pictureView.report() };
+  };
+  return { win, scene, camera, sun, meshes, head, drawn, draw };
+}
+test("a hidden name takes what is under it, a pattern takes several, and #n takes one mesh", () => {
+  assert.deepEqual(world().draw({ hide: ["roads"] }).seen, ["sky"]);
+  assert.deepEqual(world().draw({ hide: ["*hal*", "sk*"] }).seen, ["manhole", "unnamed"]);
+  assert.deepEqual(world().draw({ hide: ["roads#3"] }).seen, ["asphalt", "manhole", "sky"]);
+  assert.deepEqual(world().draw({ only: ["roads"], hide: ["manhole"] }).seen, ["asphalt", "unnamed"]);
+  assert.deepEqual(world().draw({ only: ["roads#1", "sky"] }).seen, ["asphalt", "sky"]);
+});
+test("a name that is not there is reported with the names that are", () => {
+  const { missing, names } = world().draw({ hide: ["raods", "roads#4", "sky"] });
+  assert.deepEqual(missing, ["raods", "roads#4"]);
+  assert.deepEqual(names, ["asphalt", "manhole", "roads", "sky"]);
+});
+test("everything is back after the draw, also after one that failed, and shadows are drawn again both times", () => {
+  const w = world();
+  w.win.__gfx.broken = true;
+  assert.throws(() => w.draw({ hide: ["roads"], offset: [1280, 720, 100, 50, 320, 180] }), /lost context/);
+  assert.deepEqual([w.drawn[0].view, w.drawn[0].shadow, w.head.length], [320, true, 1]);
+  assert.ok(Object.values(w.meshes).every((m) => m.layers.mask === 1));
+  assert.ok(w.sun.shadow.needsUpdate && !w.camera.view.enabled);
+  w.win.__gfx.broken = false;
+  w.win.__pictureView.remove();
+  w.win.__gfx.render();
+  assert.deepEqual([w.drawn[1].seen.length, w.drawn[1].view, w.head.length, "__pictureView" in w.win], [4, null, 0, false]);
 });

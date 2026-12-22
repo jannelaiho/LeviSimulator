@@ -115,9 +115,10 @@ void drawCloth(inout vec3 col) {
   const vec3 W = vec3(0.3, 0.59, 0.11);
   float own = max(dot(vC1, W), 1e-3), now = dot(col, W);
   vec3 hue = abs(col / max(now, 1e-3) - vC1 / own);
-  vec3 trimHue = abs(col / max(now, 1e-3) - vC2 / max(dot(vC2, W), 1e-3));
+  float trim = max(dot(vC2, W), 1e-3);
+  vec3 trimHue = abs(col / max(now, 1e-3) - vC2 / trim);
   if (now < own * 1.6 && max(hue.r, max(hue.g, hue.b)) < 0.35) col = vC1;
-  else if (now > 0.03 && max(trimHue.r, max(trimHue.g, trimHue.b)) < 0.35) col = vC2;
+  else if (now > 0.03 && now < trim * 1.6 && max(trimHue.r, max(trimHue.g, trimHue.b)) < 0.35) col = vC2;
   else kPenned = now < 0.03 && own > 0.03;
   if (vMat != 0 || CLOTH != 3 && CLOTH != 4 || kPx > 0.006) return;
   // a quilted coat is a few short strokes, not a pattern

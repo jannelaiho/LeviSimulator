@@ -1,4 +1,5 @@
 import {
+  ON_MIN_MS,
   callLinked,
   callOp,
   dropCall,
@@ -62,7 +63,6 @@ export interface VoiceRoom {
 export const BUDGET_ROOM = "~voice-budget";
 const SIG_RATE = 2;
 const SIG_BURST = 12;
-const ON_MIN_MS = 1500;
 
 const API_TIMEOUT_MS = 5000;
 let fellBack = false;

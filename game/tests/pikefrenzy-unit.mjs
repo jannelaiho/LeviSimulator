@@ -97,7 +97,10 @@ ok(!c.decided(3) && c.won(4), "another room's winner is forgotten, my own win is
 let clock = 1000;
 performance.now = () => clock * 1000;
 const POND = (x) => ({
-  name: `p${x}`,
+  id: `p${x}`,
+  kind: "pond",
+  area: 1000,
+  inlets: [],
   level: 0,
   outline: [
     [x - 100, -100],

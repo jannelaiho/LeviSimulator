@@ -23,8 +23,8 @@ function tether(): THREE.BufferGeometry {
   return protoGeo([
     { geo: cyl(0.06, 0.075, 1.5, 7).translate(0, 0.65, 0), color: wood },
     { geo: box(0.2, 0.05, 0.2).translate(0, 1.42, 0), color: C("#f4f8ff") },
-    { geo: cyl(0.19, 0.15, 0.32, 10).translate(0.75, 0.16, 0.2), color: tin },
-    { geo: sphere(0.17, 8, 5, 0.75, 0.31, 0.2), color: lichen },
+    { geo: cyl(0.19, 0.15, 0.32, 10).translate(1.5, 0.16, -1.15), color: tin },
+    { geo: sphere(0.17, 8, 5, 1.5, 0.31, -1.15), color: lichen },
   ]);
 }
 

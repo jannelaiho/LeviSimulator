@@ -2,7 +2,8 @@ import { clamp } from "../sim/state";
 import { angDiff } from "../npc/rng";
 
 /** Everything here is in the race field's own metres: `s` along the course from the start line, `l` across it towards the betting stand, which is the open side. */
-export const HOME = { s: 32, l: 21 };
+/** Where the reindeer is tied, a step up the course from its handler. */
+export const HOME = { s: 34, l: 22.5 };
 export const GROUND = { s0: -14, s1: 112, l0: 19, l1: 44 };
 const LOOP = { s: 74, l: 32, rs: 24, rl: 10 };
 const LOOP_AT_START = -2.6;

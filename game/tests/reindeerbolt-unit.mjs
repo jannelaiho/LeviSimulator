@@ -169,6 +169,20 @@ ok(M.doneEncounters.has(h.id), "its beacon goes once it is caught");
 const again = new M.BoltGlue();
 again.update(h, 1012, DT, null);
 ok(again.stage === "held", "after a reload it is still caught");
+const early = new M.BoltGlue();
+early.update(h, 990, DT, null);
+early.update(h, 1000.1, DT, null);
+ok(early.stage === "held", "once caught it does not bolt again when the same day comes round");
+const past = new M.BoltGlue();
+past.update({ ...h, id: "8:bolt" }, 1010, 0, null);
+past.deer.s = HOME.s - 3.4;
+past.deer.l = HOME.l + 0.2;
+let closest = Infinity;
+for (let now = 1010; now < 1020; now += DT / 2) {
+  past.update({ ...h, id: "8:bolt" }, now, DT, null);
+  closest = Math.min(closest, Math.hypot(past.deer.s - HOME.s + 2.2, past.deer.l - HOME.l));
+}
+ok(closest > 0.9 && homeOf(past.deer) < 0.3, `caught behind the handler, it walks round to its place (${closest.toFixed(1)} m clear)`);
 
 M.boltSpot.start = 5;
 M.boltSpot.x = 50;

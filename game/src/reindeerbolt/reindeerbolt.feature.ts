@@ -8,6 +8,7 @@ import { animalMove, NAV } from "../npc/animalNav";
 import { angDiff } from "../npc/rng";
 import { unseen, type Sight } from "../npc/sight";
 import type { SimState } from "../sim/types";
+import { currentVehicle } from "../sim/vehicle";
 import { BOLT_FROM, BOLT_TO, boltSpot, FieldFrame } from "./field";
 import { catchPay, FLIGHT_R, goTo, HOME, newBolter, resetBolter, runAlone, stepBolter, type Bolter, type Chaser, type Mood, type Slide } from "./sim";
 import { BoltView } from "./view";
@@ -26,8 +27,9 @@ const BEFORE = 65,
   AFTER = 18;
 const SEE = 420;
 const MARK_R = 70;
-const TIED = { s: HOME.s + 2.2, l: HOME.l + 1.5, dir: Math.PI };
-const HANDLER = { s: HOME.s, l: HOME.l + 1.5 };
+const HANDLER = { s: HOME.s - 2.2, l: HOME.l };
+const POST = { s: HANDLER.s, l: HANDLER.l - 1.5 };
+const AROUND = 3;
 const HAND_H = 1.05;
 
 export const LINES = {
@@ -60,7 +62,6 @@ export class BoltGlue {
 
   constructor(private readonly slide?: Slide) {}
 
-  /** The day's bolt from setting up to packing up, or null. */
   pick(list: readonly Happening[], now: number): Happening | null {
     if (this.forced && now < this.forced.end + AFTER) return this.forced;
     this.forced = null;
@@ -68,7 +69,7 @@ export class BoltGlue {
     return null;
   }
 
-  /** Moves everything on by one frame. Returns what to pay when the deer has just been caught. */
+  /** Returns what to pay when the deer has just been caught. */
   update(h: Happening | null, now: number, dt: number, player: { s: number; l: number; loud: boolean } | null): number {
     if (!h) {
       this.stage = "off";
@@ -80,16 +81,19 @@ export class BoltGlue {
       if (this.stage !== "tied") this.tie("tied");
       return 0;
     }
+    if (this.stage === "tied" && this.claimed === h.id) this.stage = "held";
     if (this.stage === "tied") {
       this.stage = "loose";
       resetBolter(this.deer);
-      this.deer.s = TIED.s;
-      this.deer.l = TIED.l;
+      this.deer.s = HOME.s;
+      this.deer.l = HOME.l;
     }
     if (this.stage === "loose" && now >= h.end) this.stage = "homing";
     if (this.stage === "homing" || this.stage === "held") {
-      const there = goTo(this.deer, dt, TIED.s, TIED.l, this.stage === "homing" ? 5.5 : 1.6, TIED.dir, this.slide);
-      if (there) this.stage = "held";
+      const d = this.deer;
+      const behind = d.s < HOME.s - 1;
+      const l = behind ? HOME.l + (d.l < HANDLER.l ? -AROUND : AROUND) : HOME.l;
+      if (goTo(d, dt, HOME.s, l, this.stage === "homing" ? 5.5 : 1.6, Math.PI, this.slide) && !behind) this.stage = "held";
       return 0;
     }
     if (dt <= 0 || !stepBolter(this.deer, dt, this.watch(player, dt), this.closing, this.slide)) return 0;
@@ -117,9 +121,9 @@ export class BoltGlue {
   private tie(stage: Stage): void {
     this.stage = stage;
     resetBolter(this.deer);
-    this.deer.s = TIED.s;
-    this.deer.l = TIED.l;
-    this.deer.dir = TIED.dir;
+    this.deer.s = HOME.s;
+    this.deer.l = HOME.l;
+    this.deer.dir = Math.PI;
   }
 
   private watch(player: { s: number; l: number; loud: boolean } | null, dt: number): Chaser | null {
@@ -195,7 +199,7 @@ export default defineFeature("reindeerbolt", {
       hz = f.z(HANDLER.s, HANDLER.l);
     const mouth = new THREE.Vector3(hx, ground(hx, hz) + 2.1, hz);
     const hand = new THREE.Vector3(f.x(HANDLER.s + 0.4, HANDLER.l), ground(hx, hz) + HAND_H, f.z(HANDLER.s + 0.4, HANDLER.l));
-    view.placePost(f.x(HOME.s, HOME.l), f.z(HOME.s, HOME.l), f.yaw(0));
+    view.placePost(f.x(POST.s, POST.l), f.z(POST.s, POST.l), f.yaw(0));
     const target = { x: hx, z: hz, label: "The reindeer's handler", icon: "🪣" };
     const at = { s: 0, l: 0, loud: false };
     let minute = -1;
@@ -217,7 +221,7 @@ export default defineFeature("reindeerbolt", {
       if (s.interior || s.blackout || GONE.has(s.player.mode)) return null;
       at.s = f.s(s.player.x, s.player.z);
       at.l = f.l(s.player.x, s.player.z);
-      at.loud = !QUIET.has(s.player.mode);
+      at.loud = !QUIET.has(s.player.mode) && !(s.player.mode === "drive" && currentVehicle(s)?.kind === "kicksled");
       return at;
     };
     const talk = (dt: number, gap: number): void => {
@@ -263,13 +267,14 @@ export default defineFeature("reindeerbolt", {
       talk(dt, gap);
 
       const near = Math.hypot(hx - ctx.camera.position.x, hz - ctx.camera.position.z) < SEE;
-      // the pair stays until nobody is looking at where it stood
-      const linger = shown && near && !!sight && !unseen(sight, hx, mouth.y, hz);
-      shown = near && !s.interior && (glue.stage !== "off" || linger);
+      // the pair comes and goes only while nobody is looking, but a loose deer is always there to be chased
+      const hidden = !sight || unseen(sight, hx, mouth.y, hz);
+      const due = glue.stage === "loose" || glue.stage === "homing" || (glue.stage !== "off" && hidden);
+      shown = near && !s.interior && (due || (shown && (glue.stage !== "off" || !hidden)));
       actors.begin();
       if (shown) {
         const tied = glue.stage === "tied" || glue.stage === "held" || glue.stage === "off";
-        const holding = tied && Math.hypot(d.s - TIED.s, d.l - TIED.l) < 2;
+        const holding = tied && Math.hypot(d.s - HOME.s, d.l - HOME.l) < 2;
         view.show(x, z, f.yaw(d.dir), d.v, glue.stage === "held" && holding ? 1 : 0, dt, ctx.camera.position, holding ? hand : null);
         const a = actors.get("bolt:handler", "local", "local");
         const far = glue.stage === "loose" && gap > FLIGHT_R;

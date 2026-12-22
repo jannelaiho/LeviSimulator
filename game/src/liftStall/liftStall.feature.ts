@@ -5,7 +5,9 @@ import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
 import { hash01 } from "../npc/rng";
 import type { SimState } from "../sim";
+import { LIFTSTOP_QID, validLiftStop } from "./proto";
 import { AHEAD_M, HOLD_S, MIN_GAP_S, LINES, PANIC_PER_S, START_PANIC, crossed, dayOf, stallAt, stalls, talk, tip } from "./rules";
+import { LiftStops } from "./stops";
 import { artMaterial } from "../art/hooks";
 
 declare module "../features/context" {
@@ -15,6 +17,8 @@ declare module "../features/context" {
 }
 
 const SEED = 0x6c73;
+const SAY_AGAIN_S = 10;
+const STATION_M = 20;
 
 type StallSt = ReturnType<typeof createState>;
 
@@ -40,10 +44,16 @@ function createState(ctx: AppContext) {
   ctx.scene.add(rider);
   return {
     ctx,
+    net: ctx.get("net"),
+    stops: new LiftStops((lift, stopped) => ctx.world.stallLift(lift, stopped)),
+    seenAt: performance.now(),
+    started: null as string | null,
+    sayIn: 0,
+    sayDone: null as string | null,
+    hanging: null as string | null,
     rider,
     active: false,
     panic: 0,
-    left: 0,
     clock: 0,
     lastTalk: -99,
     moan: 0,
@@ -86,15 +96,80 @@ function jolt(p: SimState["player"]): void {
   audio.playOutdoors("creak", p.x, p.y + 3, p.z, { gain: 0.9, pitch: 0.8, delay: 0.15 });
 }
 
-function stop(st: StallSt, s: SimState, bail = false) {
+function endEncounter(st: StallSt, bail = false) {
   st.active = false;
-  s.liftStall = false;
-  st.ctx.world.stallLift(null);
   if (bail && st.rider.visible) {
     st.fallT = 5;
     st.fallV = 0;
     st.fallY = st.rider.position.y;
   } else st.rider.visible = false;
+}
+
+function isChairlift(st: StallSt, id: string): boolean {
+  return st.ctx.simWorld.liftPath(id)?.type === "chair_lift";
+}
+
+function maybeStop(st: StallSt, s: SimState): void {
+  const p = s.player;
+  const path = p.mode === "lift" && p.liftId ? st.ctx.simWorld.liftPath(p.liftId) : null;
+  if (!path || !p.liftId || path.type !== "chair_lift") return;
+  const day = dayOf(s.time);
+  if (day === st.doneDay || !(st.forced || stalls(day, hash01(day, 1, SEED)))) return;
+  if (!crossed(p.liftS, st.forced ? p.liftS : stallAt(path.total, hash01(day, 2, SEED)))) return;
+  if (!st.stops.begin(p.liftId, HOLD_S)) return;
+  st.forced = false;
+  st.started = p.liftId;
+  st.sayIn = 0;
+}
+
+function tellOthers(st: StallSt, riding: string | null, dt: number): void {
+  if (!st.net.client.isOnline) {
+    st.sayDone = null;
+    return;
+  }
+  if (st.sayDone && st.net.sendQuest("done", LIFTSTOP_QID, [st.sayDone])) st.sayDone = null;
+  st.sayIn -= dt;
+  const left = st.stops.left(st.started);
+  if (!st.started || riding !== st.started || left <= 0 || st.sayIn > 0) return;
+  if (st.net.sendQuest("open", LIFTSTOP_QID, [st.started, Math.max(1, Math.round(left * 10))])) st.sayIn = SAY_AGAIN_S;
+}
+
+function hang(st: StallSt, s: SimState, lift: string): void {
+  const p = s.player;
+  st.hanging = lift;
+  jolt(p);
+  const path = st.ctx.simWorld.liftPath(lift);
+  if (!path || p.liftS < STATION_M || p.liftS > path.total - STATION_M) return st.ctx.toast(LINES.hang, "info");
+  st.doneDay = dayOf(s.time);
+  st.active = true;
+  st.fallT = 0;
+  st.panic = START_PANIC;
+  st.lastTalk = st.clock - MIN_GAP_S;
+  st.moan = 6;
+  st.ctx.toast(LINES.stop, "info");
+}
+
+function installSharing(st: StallSt): void {
+  const { net } = st;
+  st.ctx.onDispose(
+    net.listenQuest(LIFTSTOP_QID, (id, _nick, op, data) => {
+      if (id === net.selfId || !validLiftStop(op, data)) return;
+      const lift = data[0] as string;
+      if (!isChairlift(st, lift)) return;
+      if (op === "done") st.stops.end(lift);
+      else st.stops.begin(lift, (data[1] as number) / 10);
+    }),
+  );
+  let room = "";
+  const before = net.onWelcome;
+  net.onWelcome = (name, resumed) => {
+    before?.(name, resumed);
+    if (room && name !== room) st.stops.clear();
+    room = name;
+  };
+  st.ctx.onDispose(() => {
+    net.onWelcome = before;
+  });
 }
 
 function installFrame(st: StallSt): void {
@@ -103,9 +178,22 @@ function installFrame(st: StallSt): void {
     if (s !== st.lastState) {
       st.lastState = s;
       st.active = false;
-      st.ctx.world.stallLift(null);
+      st.hanging = null;
+      st.started = null;
+      st.sayDone = null;
+      st.stops.clear();
       st.rider.visible = false;
     }
+    const p = s.player;
+    const riding = p.mode === "lift" ? p.liftId : null;
+    const now = performance.now();
+    const passed = st.net.client.isOnline ? (now - st.seenAt) / 1000 : f.paused || !f.playing ? 0 : f.dt;
+    st.seenAt = now;
+    st.stops.tick(passed);
+    if (f.playing && !f.paused && !st.active) maybeStop(st, s);
+    const stopped = st.stops.left(riding) > 0;
+    if (!!s.liftStall !== stopped) s.liftStall = stopped;
+    tellOthers(st, riding, passed);
     if (f.paused || !f.playing) return;
     st.clock += f.dt;
     if (st.fallT > 0 && !st.active) {
@@ -120,35 +208,22 @@ function installFrame(st: StallSt): void {
       st.rider.position.y = st.fallY;
       if (st.fallT <= 0) st.rider.visible = false;
     }
-    const p = s.player;
+    if (st.hanging && riding !== st.hanging) st.hanging = null;
+    if (riding && stopped && !st.hanging) hang(st, s, riding);
     if (!st.active) {
-      if (s.liftStall) s.liftStall = false;
-      const path = p.mode === "lift" && p.liftId ? st.ctx.simWorld.liftPath(p.liftId) : null;
-      if (!path || path.type !== "chair_lift") return;
-      const day = dayOf(s.time);
-      if (day === st.doneDay || !(st.forced || stalls(day, hash01(day, 1, SEED)))) return;
-      if (!crossed(p.liftS, st.forced ? p.liftS : stallAt(path.total, hash01(day, 2, SEED)))) return;
-      st.forced = false;
-      st.doneDay = day;
-      st.active = true;
-      s.liftStall = true;
-      st.ctx.world.stallLift(p.liftId);
-      st.fallT = 0;
-      st.panic = START_PANIC;
-      st.left = HOLD_S;
-      st.lastTalk = st.clock - MIN_GAP_S;
-      st.moan = 6;
-      st.ctx.toast(LINES.stop, "info");
-      jolt(p);
+      if (st.hanging && !stopped) {
+        st.hanging = null;
+        jolt(p);
+      }
+      return;
     }
     if (p.mode !== "lift") {
       riderSound(st, "hail", 0.8, 1.2);
       st.ctx.npcs.bubbles.say(LINES.left, st.at.set(p.x, p.y + 2, p.z), { who: "Rider" });
-      stop(st, s);
+      endEncounter(st);
       return;
     }
     st.panic = Math.min(100, st.panic + PANIC_PER_S * f.dt);
-    st.left -= f.dt;
     const sp = riderSpot(st, s, AHEAD_M);
     if (sp) {
       st.rider.visible = true;
@@ -165,13 +240,16 @@ function installFrame(st: StallSt): void {
     if (st.panic >= 100) {
       st.ctx.toast(LINES.bail, "info");
       riderSound(st, "hail", 1, 1.35);
-      stop(st, s, true);
+      endEncounter(st, true);
+      if (riding) st.stops.end(riding);
+      st.sayDone = riding;
       return;
     }
-    if (st.left <= 0) {
+    if (!stopped) {
       const eur = tip(st.panic);
+      st.hanging = null;
       jolt(p);
-      stop(st, s);
+      endEncounter(st);
       st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.tip(eur), kind: "good" } });
     }
   });
@@ -203,14 +281,16 @@ function installTalk(st: StallSt): void {
 }
 
 export default defineFeature("liftStall", {
+  after: ["net"],
   mount(ctx) {
     const st = createState(ctx);
     installFrame(st);
     installTalk(st);
+    installSharing(st);
     ctx.onDispose(() => {
       const s = ctx.state();
       s.liftStall = false;
-      ctx.world.stallLift(null);
+      st.stops.clear();
       ctx.scene.remove(st.rider);
       st.rider.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
     });
@@ -223,6 +303,7 @@ export default defineFeature("liftStall", {
       },
       force() {
         st.doneDay = 0;
+        st.stops.clear();
         st.forced = true;
       },
     };

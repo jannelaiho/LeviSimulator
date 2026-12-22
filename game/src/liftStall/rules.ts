@@ -32,6 +32,7 @@ export function tip(panic: number): number {
 
 export const LINES = {
   stop: 'The chair lurches and stops. The loudspeaker: "Technical fault. Please stay seated. Please stay calm." The rider ahead is gripping the bar with both hands.',
+  hang: 'The lift stops. The loudspeaker: "Technical fault. Please stay seated. Please stay calm."',
   talk: [
     '"Look, a ptarmigan. It does not care about the lift. Be the ptarmigan."',
     '"Breathe in, breathe out. You are basically at a very high sofa."',

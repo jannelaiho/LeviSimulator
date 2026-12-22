@@ -871,10 +871,11 @@ export class Lifts {
     this.stationMat.emissiveIntensity = 0.06 * n;
   }
 
-  private stalled: LiftRuntime | null = null;
+  private stalled = new Set<string>();
 
-  stall(id: string | null): void {
-    this.stalled = id ? (this.byId.get(id) ?? null) : null;
+  stall(id: string, stopped: boolean): void {
+    if (stopped) this.stalled.add(id);
+    else this.stalled.delete(id);
   }
 
   advance(dt: number, sharedSec: number | null = null): void {
@@ -884,7 +885,7 @@ export class Lifts {
     for (const rt of this.lifts) {
       const loop = this.loopLength(rt);
       const moved = passed * rt.spec.speed;
-      if (rt === this.stalled) rt.lag = (((rt.lag + moved) % loop) + loop) % loop;
+      if (this.stalled.has(rt.data.id)) rt.lag = (((rt.lag + moved) % loop) + loop) % loop;
       else if (rt.lag > 0 && moved > 0) {
         const step = moved * CATCH_UP;
         const left = Math.min(rt.lag, loop - rt.lag);

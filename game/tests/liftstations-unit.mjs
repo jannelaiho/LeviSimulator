@@ -158,15 +158,15 @@ function stop(seconds, { from = EPOCH, shared = true, again = false } = {}) {
   run(2);
   fastest = 0;
   const before = chairsOf(mine);
-  mine.stall(chair.id);
+  mine.stall(chair.id, true);
   run(seconds);
   const during = { moved: apart(before, chairsOf(mine)), off: apart(chairsOf(theirs), chairsOf(mine)) };
-  mine.stall(null);
+  mine.stall(chair.id, false);
   if (again) {
     run(5);
-    mine.stall(chair.id);
+    mine.stall(chair.id, true);
     run(seconds);
-    mine.stall(null);
+    mine.stall(chair.id, false);
   }
   run(seconds);
   const midway = apart(chairsOf(theirs), chairsOf(mine));
@@ -185,12 +185,12 @@ ok(stop(10, { from: 0, shared: false }).after === 0, "offline the chairs catch u
   const mine = freshLifts();
   const theirs = freshLifts();
   mine.update(STEP_S, null);
-  mine.stall(chair.id);
+  mine.stall(chair.id, true);
   mine.update(STEP_S, null);
   const before = stoppedChairs(mine);
   mine.update(STEP_S, EPOCH);
   ok(apart(before, stoppedChairs(mine)) === 0, "stopped chairs stay put when the player goes online");
-  mine.stall(null);
+  mine.stall(chair.id, false);
   let t = EPOCH;
   let fastest = 0;
   const loop = mine.loopLength(mine.byId.get(chair.id));
@@ -210,10 +210,10 @@ ok(stop(10, { from: 0, shared: false }).after === 0, "offline the chairs catch u
   const rt = mine.byId.get(chair.id);
   const loop = mine.loopLength(rt);
   mine.update(STEP_S, EPOCH);
-  mine.stall(chair.id);
+  mine.stall(chair.id, true);
   let t = EPOCH + (loop - 20) / rt.spec.speed;
   mine.update(STEP_S, t);
-  mine.stall(null);
+  mine.stall(chair.id, false);
   for (let i = 0; i < 30 / STEP_S; i++) mine.update(STEP_S, (t += STEP_S));
   theirs.update(STEP_S, t);
   ok(apart(chairsOf(theirs), chairsOf(mine)) === 0, "chairs almost a whole lap behind wait for the others instead of chasing the lap");

@@ -37,6 +37,8 @@ export interface ArtMaterials {
   things: THREE.Material;
   /** Windows of vehicles, see-through or not. */
   glass: THREE.Material;
+  /** The see-through hoods on lift chairs. */
+  bubbles: THREE.MeshLambertMaterial;
   /** Additive flames, sparks and small lamps. */
   sparks: THREE.Material;
   /** Headlight beams, halos round lamps and the glow round a fire. */
@@ -47,8 +49,17 @@ export interface ArtMaterials {
   beaconIcons: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
+  /** Draws the new people's shadows: a style that moves their vertices does it here too. */
+  bodyShadow: THREE.MeshDepthMaterial;
   /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
   room: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>;
+  /** Signs, menus, screens and neon inside a room, one material each. */
+  roomSign: THREE.MeshLambertMaterial | THREE.MeshBasicMaterial;
+  iceHole: THREE.ShaderMaterial;
+  /** Sauna steam and the mist over the ice hole: soft round points whose `opacity` changes as they fade. */
+  roomMist: THREE.PointsMaterial;
+  /** The lit haze that drifts over a techno dance floor. */
+  clubHaze: THREE.ShaderMaterial;
   animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
@@ -73,6 +84,8 @@ export interface ArtValues {
   parkedPart: Part & { role: Role };
   roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
   shadow: { size: number; bias: number; normalBias: number; radius: number };
+  /** `renderOrder` of the signs in a room: above 4 draws them after glass, beams and haze. */
+  signOrder: number;
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
   squareTree: { lean(height: number): number; starY: number };
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */

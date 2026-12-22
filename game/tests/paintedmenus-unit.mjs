@@ -45,7 +45,10 @@ for (const file of ["stroke.svg", "sheet.svg", "title.svg"]) {
   ok(paints.size === 3, `${file} is painted in three tones`);
   for (const paint of paints) for (const text of ["snow", "muted", "birch", "good", "bad", "info", "drunk"]) reads(colour(text), paint, file);
 }
-reads(colour("snow"), colour("face"), "a button");
+for (const face of ["face", "face-lit", "mitten"]) reads(colour("snow"), colour(face), "a button");
+ok(contrast(colour("mitten"), colour("birch")) >= 3, "the hold-to-confirm ring stands out on the birch button");
+const rule = (selector) => css.slice(css.indexOf(`\n  ${selector} {`)).split("}")[0];
+ok(rule('.wc-list button[aria-current="true"] :is(small, em, .wc-eyes)').includes("var(--ink)"), "the chosen camera's small print is dark on birch");
 reads(colour("ink"), colour("birch"), "the main button");
 reads(colour("ink"), colour("snow-shade"), "the phone");
 

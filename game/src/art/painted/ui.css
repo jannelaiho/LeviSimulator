@@ -12,7 +12,7 @@
   --snow-shade: #dcdad0;
   --face: #446073;
   --face-dark: #2f4555;
-  --face-lit: #55748a;
+  --face-lit: #4f6d82;
   --birch: #ecc077;
   --birch-dark: #b98743;
   --coat: #2c4a3a;
@@ -69,7 +69,6 @@
   .map2-hint,
   .map2-scale,
   .vc-hint,
-  .vc-share,
   .title .fine {
     border-image: var(--stroke);
     background: var(--under);
@@ -116,8 +115,7 @@
   kbd,
   .kc,
   .so-line .k b,
-  .bg-hud .opt b,
-  .hold-skip b {
+  .bg-hud .opt b {
     border-radius: 4px 3px 5px 3px / 3px 5px 3px 4px;
     background: var(--snow);
     box-shadow:
@@ -175,6 +173,9 @@
   }
   .btn.primary,
   .btn.primary:hover,
+  .vc-share,
+  .fg-sheet button:is(.go, .on),
+  .fg-sheet button:is(.go, .on):hover,
   .gift-row button:not(.gift-later),
   .map-todo .q button.on {
     background: var(--birch);
@@ -197,9 +198,29 @@
       inset 0 3px 0 var(--birch-dark),
       var(--line);
   }
-  :is(.btn, .map-btn, .map-zoom button, .map2-ctl button, .map2-keybtn, .snd-btn, .enc-line):focus-visible {
+  :is(.btn, .map-btn, .map-zoom button, .map2-ctl button, .map2-keybtn, .map-todo .q button, .fg-sheet button, .snd-btn, .enc-line):focus-visible {
     outline: 2px solid var(--snow);
     outline-offset: 2px;
+  }
+  .fg-sheet button[disabled],
+  .map2-card button:disabled {
+    opacity: 0.5;
+  }
+  .vc-share {
+    border-radius: var(--hand);
+  }
+  .hold-skip b {
+    background: var(--ink);
+  }
+  .hold-skip b i {
+    background: var(--birch);
+  }
+  .drv-police,
+  .wanted.chase {
+    border-image: none;
+  }
+  .wanted.chase {
+    background: var(--shadow);
   }
   .help-rule {
     background: var(--shadow-dark);
@@ -316,7 +337,7 @@
   }
   .tc .b.tc-e.danger {
     box-shadow:
-      inset 0 0 0 3px var(--bad),
+      inset 0 0 0 4px var(--mitten),
       var(--line);
   }
   .tc.arc :is(.tc-ph, .tc-items, .tc-menu):not(.dn) {
@@ -487,6 +508,9 @@
     background-color: var(--birch);
     color: var(--ink);
   }
+  .wc-list button[aria-current="true"] :is(small, em, .wc-eyes) {
+    color: var(--ink);
+  }
   .gm button:is(:hover, :focus-visible, .sel) {
     border-radius: var(--hand);
     box-shadow: var(--line);
@@ -500,6 +524,9 @@
   .vc-call .warn {
     background: none;
     color: var(--bad);
+  }
+  .vc-call.vid .warn {
+    background: var(--shadow);
   }
   .vc-call button.go {
     background-color: #35684a;
@@ -538,10 +565,10 @@
     color: var(--snow);
   }
   .conga-cue.hit {
-    color: var(--good);
+    color: var(--good) !important;
   }
   .conga-cue.miss {
-    color: var(--bad);
+    color: var(--bad) !important;
   }
   .tc .b.x3.gas,
   .shotski-mg .marker {

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { audio, type PlayOpts } from "../audio";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, keepStarted, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, keepStarted, recallClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { pickFar } from "../lostTourist/rules";
 import { hash01 } from "../npc/rng";
@@ -45,14 +45,12 @@ function createState(ctx: AppContext) {
   const couple = buildCouple();
   couple.visible = false;
   ctx.scene.add(couple);
-  const claimed = loadClaimed(CLAIMED_KEY);
-  if (claimed) doneEncounters.add(claimed);
   return {
     ctx,
     events,
     P: events.places,
     couple,
-    claimed,
+    claimed: recallClaimed(CLAIMED_KEY),
     forced: null as Happening | null,
     today: null as Happening | null,
     stage: null as Stage | null,

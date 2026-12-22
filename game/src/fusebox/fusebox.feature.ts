@@ -4,7 +4,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, loadClaimed, recallClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { hash01 } from "../npc/rng";
 import { power } from "../world/power";
@@ -114,7 +114,7 @@ function createState(ctx: AppContext) {
         online: () => net.client.isOnline,
         heard: (id, nick): void => heardFixed(st, id, nick),
       },
-      { id: loadClaimed(FIXED_KEY), room: loadClaimed(ROOM_KEY) },
+      { id: recallClaimed(FIXED_KEY), room: loadClaimed(ROOM_KEY) },
     ),
     boxX: 0,
     boxZ: 0,

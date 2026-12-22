@@ -17,6 +17,8 @@ const CSS = `
 .bg-hud .h b{color:var(--paper)}
 .bg-hud .opt{display:block;margin:3px 0;color:var(--paper)}
 .bg-hud .opt b{display:inline-block;min-width:18px;margin-right:6px;padding:2px 4px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:600 14px/16px var(--f-display)}
+html.phone.touch .bg-hud:has(.opt){min-width:480px}
+html.phone.touch .bg-hud .opt{display:inline-flex;width:calc(50% - 8px);min-height:67px;margin:4px;box-sizing:border-box;vertical-align:top} /* 44 px under the phone zoom (.66) */
 .bg-ret{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border:2px solid rgba(255,255,255,.9);border-radius:50%;display:none;z-index:5;pointer-events:none;box-shadow:0 0 0 1px #000}
 .bg-ret:before,.bg-ret:after{content:"";position:absolute;background:var(--bad)}
 .bg-ret:before{left:13px;top:-6px;width:2px;height:38px}

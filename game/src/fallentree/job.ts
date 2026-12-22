@@ -7,6 +7,7 @@ export class TreeJob {
   paid = false;
   private others = new Map<string, number>();
   private theirs = 0;
+  private opened = false;
   private lastBeat = -1e9;
   private jamUntil = -1e9;
   private sendIn = 0;
@@ -21,11 +22,11 @@ export class TreeJob {
   }
 
   get cleared(): boolean {
-    return this.work >= WORK;
+    return this.opened || this.work >= WORK;
   }
 
   get progress(): number {
-    return this.work / WORK;
+    return this.cleared ? 1 : this.work / WORK;
   }
 
   jamLeft(t: number): number {
@@ -48,8 +49,31 @@ export class TreeJob {
   restore(mine: number): void {
     if (this.mine > 0 || !Number.isFinite(mine) || mine <= 0) return;
     this.mine = Math.min(WORK, Math.floor(mine));
-    this.dirty = true;
+    this.reconnected(true);
+  }
+
+  reconnected(sameRoom: boolean): void {
+    this.dirty = this.mine > 0;
     this.catchUp = CATCH_UP;
+    if (sameRoom) return;
+    this.others.clear();
+    this.theirs = 0;
+    this.opened = false;
+  }
+
+  renamed(from: string, to: string): void {
+    const n = this.others.get(from);
+    if (n === undefined) return;
+    this.opened = this.cleared;
+    this.others.delete(from);
+    this.theirs -= n;
+    this.receive(to, this.day, n);
+  }
+
+  open(day: number): boolean {
+    if (day !== this.day || this.cleared) return false;
+    this.opened = true;
+    return true;
   }
 
   receive(from: string, day: number, theirMine: number): boolean {

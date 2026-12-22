@@ -27,8 +27,8 @@ file in `game/src/events/kinds/`, so two threads adding kinds touch different fi
 7. **Shared between players:** name the happening in a message with `seedDay(h)`, never `seedT(h)`. Online, scheduled
    happenings start around minute 899,000,000 and `validQuest` cuts numbers at 10,000,000, so the receiver would drop
    the message. Refuse a cut number in the kind's own check (`validHusky`, `validTree`) and send a realistic start
-   through `validQuest` in the unit test. Test with two players on a **scheduled** happening (move
-   `__leviClock.debugOffsetMs` to its start): a debug `force()` one has a small start time and hides the fault.
+   through `validQuest` in the unit test. Test with two players on a **scheduled** happening (`toScheduled(pages, "<kind>")` in
+   `game/tests/e2e/helpers/scheduled.mjs` moves the clocks there): a debug `force()` one has a small start time and hides the fault.
 8. **Unit test** the rules in `game/tests/<name>-unit.mjs`; E2E is not needed.
 
 Core scheduled kinds (torch, fireworks, bus, ...) still live in `schedule.ts`. Do not add one there: slots 0 to 18 are taken and a

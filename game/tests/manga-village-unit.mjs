@@ -1,22 +1,13 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
 globalThis.location = { search: "" };
-const out = await build({
-  stdin: {
-    contents: `
+const out = await buildArt({
+  contents: `
 export { ROOF_SNOW_M, sagBuilding } from "./src/art/manga/buildings.ts";
 export { mangaTree, mangaSpruce } from "./src/art/manga/trees.ts";
 export { Builder } from "./src/world/roofs.ts";
 export { surfaceAt } from "./src/sim/climbShape.ts";
 `,
-    resolveDir: new URL("..", import.meta.url).pathname,
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 

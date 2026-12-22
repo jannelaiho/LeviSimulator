@@ -9,6 +9,7 @@ import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
 import { HANDS_QID, validHands } from "../src/hands/proto";
 import { TREE_QID, validTree } from "../src/fallentree/proto";
 import { HUSKY_QID, validHusky } from "../src/huskyrun/proto";
+import { BOLT_QID, validBolt } from "../src/reindeerbolt/proto";
 import { HELI_QID, validHeli } from "../src/heli/proto";
 import { KNOCK_QID, SnowKeep, type SnowKeepSave, type SnowOut } from "../src/snowman/keep";
 import { budgetFetch, voiceMessage, voiceOff, type VoiceConn, type VoiceEnv, type VoiceRoom, type WireCall } from "./voice";
@@ -590,6 +591,7 @@ export class Room extends DurableObject<Env> {
     if (q.qid === HUNT_QID && !validHunt(q.op, q.data, c.a.s ?? null)) return;
     if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return;
     if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return;
+    if (q.qid === BOLT_QID && !validBolt(q.op, q.data)) return;
     if (q.qid === RACE_QID && !validRace(q.op, q.data, c.a.id, c.a.s ?? null)) return;
     if (q.qid === BARGAME_QID && !validBarGame(q.op, q.data, c.a.s ?? null)) return;
     if (q.qid === ARM_QID && !validArmDuel(q.op, q.data, c.a.id, c.a.s ?? null)) return;
@@ -606,7 +608,7 @@ export class Room extends DurableObject<Env> {
     }
     if (q.qid === TREE_QID && !validTree(q.op, q.data, now - c.born)) return;
     if (q.qid === HUSKY_QID && !validHusky(q.op, q.data)) return;
-    if (q.qid === HELI_QID && !validHeli(q.op, q.data, c.a.s ?? null)) return;
+    if (q.qid === HELI_QID && !validHeli(q.op, q.data, c.a.s ?? null, c.a.out)) return;
     if (q.qid === HANDS_QID && !validHands(q.op, q.data, c.a.s ?? null)) return;
     let snowOut: SnowOut[] = [];
     if (q.qid === KNOCK_QID) {

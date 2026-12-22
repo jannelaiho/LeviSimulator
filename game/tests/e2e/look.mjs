@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
+import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { installPictureView } from "./helpers/pictureView.mjs";
 import { installSeed } from "./helpers/seededPage.mjs";
 import {
@@ -574,6 +575,7 @@ try {
   page = watchErrors(await ctx.newPage());
   // software WebGL keeps the page busy for tens of seconds at a time; Playwright's 30 s click limit then fails at Create
   page.setDefaultTimeout(120000 * SLOW);
+  if (SOFTWARE && process.env.E2E_POINTER_LOCK !== "real") await page.addInitScript(fakePointerLock);
   // the quality setting, since automatic picks the low tier on software WebGL
   if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
   if (SEED !== null || (!opt.perf && !opt.roots)) await suppressDraws(page);

@@ -31,6 +31,8 @@ export interface Carry {
   write(id: string, v: unknown): void;
 }
 
+const LEAVE_WAIT_MS = 2500;
+
 export type StartHow = "play" | "fresh" | "hotel";
 
 export interface ProfilesOptions {
@@ -39,8 +41,9 @@ export interface ProfilesOptions {
   avatar: Avatar;
   net: Net;
   start: (fresh: boolean) => void;
-  /** True when this trip needs a new page first, which then starts it. */
   needsNewPage?: (how: StartHow) => boolean;
+  /** Leaves for a page that starts this trip by itself; false when it cannot. */
+  openNewPage?: (how: StartHow, id: string) => boolean;
   controls?: { enabled: boolean; unlock(): void };
   watchIntro?: () => void;
   hotel?: { name: string; block: (save: string) => string | null; start: () => void };
@@ -125,6 +128,10 @@ export class Profiles {
   get hasActive(): boolean {
     return !!this.store.active;
   }
+  choose(id: string): boolean {
+    if (this.store.active?.id !== id) this.select(id);
+    return this.store.active?.id === id;
+  }
   ensure(): boolean {
     if (this.store.active) return true;
     void this.newCharacter();
@@ -135,6 +142,7 @@ export class Profiles {
     const c = this.store.active;
     if (!c) return;
     this.playing = c;
+    this.store.playing = c.id;
     if (fresh) {
       const old = this.store.readSave(c.id);
       const prev = old ? deserialize(old) : null;
@@ -207,28 +215,39 @@ export class Profiles {
 
   private startWith(how: StartHow, run: () => void): void {
     if (this.starting) return;
-    const c = this.store.active;
-    if (this.o.needsNewPage?.(how)) {
-      this.starting = true;
-      return;
-    }
-    if (!this.cloud || !c) return run();
     this.starting = true;
-    this.cloud.note = "";
     const btn = this.box.querySelector<HTMLButtonElement>(".pf-play");
     if (btn) {
       btn.disabled = true;
       btn.textContent = "Checking backup…";
     }
-    void this.cloud
-      .beforePlay(c)
-      .catch((e) => console.warn("[cloudsave] check before play failed", e))
-      .finally(() => {
+    void this.beforeStart(how)
+      .catch((e) => (console.warn("[profiles] checks before play failed", e), false))
+      .then((left) => {
+        if (left) return;
         this.starting = false;
-        this.refreshSummary(c);
-        // the check may have brought a newer trip from another device
-        if (!this.o.needsNewPage?.(how)) run();
+        run();
       });
+  }
+
+  private async beforeStart(how: StartHow): Promise<boolean> {
+    const c = this.store.active;
+    if (!c) return false;
+    if (await this.toNewPage(how, c)) return true;
+    if (!this.cloud) return false;
+    this.cloud.note = "";
+    await this.cloud.beforePlay(c).catch((e) => console.warn("[cloudsave] check before play failed", e));
+    this.refreshSummary(c);
+    // the check may have brought a newer trip from another device
+    return this.toNewPage(how, c);
+  }
+
+  private async toNewPage(how: StartHow, c: CharMeta): Promise<boolean> {
+    const o = this.o;
+    // a character that storage would not take lives in this page only
+    if (!o.needsNewPage?.(how) || !this.store.isStored(c.id)) return false;
+    await this.cloud?.settled(LEAVE_WAIT_MS);
+    return !!o.openNewPage?.(how, c.id);
   }
 
   private refreshSummary(c: CharMeta): void {
@@ -247,6 +266,7 @@ export class Profiles {
 
   toTitle(): void {
     this.playing = null;
+    this.store.playing = null;
     this.preview.restore();
     this.menuOpen = false;
     this.confirm = "";
@@ -347,7 +367,7 @@ export class Profiles {
     on("play", () => this.play());
     on("intro", () => this.watchIntro());
     this.box.querySelectorAll<HTMLButtonElement>("[data-x]").forEach((b) => (b.onclick = () => this.runLink(Number(b.dataset.x))));
-    on("hotel", () => this.startAtHotel());
+    on("hotel", () => void this.startAtHotel());
     on("menu", () => this.toggleMenu());
     on("no", () => {
       this.confirm = "";
@@ -500,10 +520,10 @@ export class Profiles {
       : `<button class="pf-link pf-hotel" data-k="hotel">Start at ${esc(h.name)} <kbd>K</kbd></button>`;
   }
 
-  private startAtHotel(): void {
+  private startAtHotel(): boolean {
     const h = this.o.hotel;
     const save = this.activeSave();
-    if (!h || !save || h.block(save)) return;
+    if (!h || !save || h.block(save)) return false;
     this.menuOpen = false;
     this.confirm = "";
     this.releasePreview();
@@ -512,6 +532,7 @@ export class Profiles {
       if (again && !h.block(again)) h.start();
       else this.o.start(!again);
     });
+    return true;
   }
 
   addTitleLink(code: string, key: string, label: string, run: () => void): void {
@@ -529,8 +550,7 @@ export class Profiles {
 
   playActive(how: StartHow = "play"): void {
     if (how === "fresh") this.playFresh();
-    else if (how === "hotel") this.startAtHotel();
-    else this.play();
+    else if (how !== "hotel" || !this.startAtHotel()) this.play();
   }
 
   private runLink(i: number): void {

@@ -43,7 +43,7 @@ import { openBooth, openCounter, overlayOpen, toggleMap } from "./overlays";
 import { Cover } from "./cover";
 import { mountArtSetting, mountCredits, mountPlaySettings } from "./settings";
 import { mountTouch } from "./touch";
-import { needsNewPage, startOnNewPage } from "./newPage";
+import { needsNewPage, openNewPage } from "./newPage";
 import { replayIntro, startTrip } from "./trip";
 
 export const saveGame = (g: Game): boolean => !g.run.playing || g.profiles.save(g.run.state, serialize(g.run.state));
@@ -194,7 +194,7 @@ export function bootSystems(g: Game): void {
   const { f, world, hud, scene, host, commands, npcs, controls, avatar, drive, map } = g;
   g.run.guideFirst = null;
   const hotelName = findTagged(f.venues, "playerHotel")?.name.replace(/\s*\(your hotel\)/i, "") ?? "your hotel";
-  g.title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(g, fresh));
+  g.title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => g.profiles.playActive(fresh ? "fresh" : "play"));
   initPwa(g.title.slot.parentElement);
   host.provide("title", g.title);
 
@@ -207,11 +207,8 @@ export function bootSystems(g: Game): void {
     avatar,
     net,
     start: (fresh) => void startTrip(g, fresh),
-    needsNewPage: (how) => {
-      if (!needsNewPage(g.run, g.profiles.activeSave(), how)) return false;
-      startOnNewPage(how);
-      return true;
-    },
+    needsNewPage: (how) => needsNewPage(g.run, g.profiles.activeSave(), how),
+    openNewPage,
     controls,
     watchIntro: () => void replayIntro(g),
     hotel: {

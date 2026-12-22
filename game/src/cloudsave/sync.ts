@@ -110,6 +110,11 @@ export class CloudSync {
     else void this.push(c, true);
   }
 
+  /** Waits, for a moment at most, until no backup is on its way: closing the page would cut a large one off. */
+  async settled(ms: number): Promise<void> {
+    for (const end = Date.now() + ms; (this.busy.size || this.again.size) && Date.now() < end; ) await new Promise((r) => setTimeout(r, 50));
+  }
+
   async push(c: CharMeta, keepalive = false): Promise<boolean> {
     if (!this.works || this.busy.has(c.id)) return false;
     this.busy.add(c.id);
@@ -225,6 +230,7 @@ export class CloudSync {
         return have;
       }
     }
+    store.refresh();
     if (store.full) throw new Error("All character slots are taken. Delete one first.");
     if (have) this.fork(have);
     const c = store.add(d);

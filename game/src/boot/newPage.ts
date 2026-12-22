@@ -4,25 +4,33 @@ import type { Run } from "./game";
 
 const KEY = "levisim.start";
 
+export interface Start {
+  how: StartHow;
+  id: string;
+}
+
 /** Jobs, bets, rides and deliveries live in the running page, so only the trip that was just left may go on in it. */
 export function needsNewPage(run: Pick<Run, "left">, save: string | null, how: StartHow): boolean {
   return run.left !== null && (how === "fresh" || save !== run.left);
 }
 
-export function startOnNewPage(how: StartHow): void {
+export function openNewPage(how: StartHow, id: string): boolean {
   try {
-    sessionStorage.setItem(KEY, how);
+    sessionStorage.setItem(KEY, JSON.stringify({ how, id }));
   } catch {
-    // without storage the new page stops at the title, and the player presses play once more
+    return false;
   }
   leaveBehindLoading("Flying to Kittilä…", () => location.reload());
+  return true;
 }
 
-export function takeStart(): StartHow | null {
+/** Names the character, because another tab may have changed which one is chosen since. */
+export function takeStart(): Start | null {
   try {
-    const how = sessionStorage.getItem(KEY);
+    const s = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Partial<Start> | null;
     sessionStorage.removeItem(KEY);
-    return how === "play" || how === "fresh" || how === "hotel" ? how : null;
+    if (!s || typeof s.id !== "string") return null;
+    return s.how === "play" || s.how === "fresh" || s.how === "hotel" ? { how: s.how, id: s.id } : null;
   } catch {
     return null;
   }

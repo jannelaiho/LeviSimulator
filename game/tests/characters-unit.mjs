@@ -13,6 +13,9 @@ const storage = (m) => ({
 });
 globalThis.localStorage = storage(disk);
 globalThis.sessionStorage = storage(tab);
+globalThis.requestAnimationFrame = () => 0;
+const el = () => ({ textContent: "", classList: { add() {} }, append() {}, querySelector: el });
+globalThis.document = { createElement: el, body: el() };
 globalThis.location = { search: "", href: "http://localhost/", reload() {} };
 globalThis.addEventListener ??= () => {};
 
@@ -34,7 +37,7 @@ const M = await load(`
   export { CharStore, packBody } from "./src/profiles/store";
   export { CloudSync } from "./src/cloudsave/sync";
   export { randomCharLook } from "./src/profiles/look";
-  export { needsNewPage, takeStart } from "./src/boot/newPage";
+  export { needsNewPage, openNewPage, takeStart } from "./src/boot/newPage";
   export { cleanHunt, cleanBait, huntOf } from "./src/player/huntSave";
   export { takeBrowserWide } from "./src/player/browserWide";
   export { GiveNet, GIVE_QID } from "./src/social/give";
@@ -72,19 +75,60 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   ok(names(new M.CharStore()) === "Aino2", "a character deleted in one tab does not come back from the other");
   ok(![...disk.keys()].some((k) => k.includes(bertta.id)), "nothing of a deleted character is left in the browser");
 
+  one.playing = aino.id;
   two.remove(aino.id);
+  const eero = two.create("Eero", look);
   one.writeSave(aino.id, `{"a":2}`);
   one.update(aino.id, { played: 9 });
-  ok(names(new M.CharStore()) === "Aino2", "a character still being played outlives a delete in another tab");
+  ok(
+    ["Aino2", "Eero"].every((n) => names(new M.CharStore()).includes(n)),
+    "a character still being played outlives a delete in another tab",
+  );
+  two.update(eero.id, { played: 3 });
+  ok(new M.CharStore().list.length === 2, "and the other tab leaves it be");
+
+  two.update(aino.id, { cloud: link(6) });
+  one.update(aino.id, { played: 10 });
+  ok(new M.CharStore().list.find((c) => c.id === aino.id).cloud?.rev === 6, "a save writes only what it changed, not this tab's older link");
 
   full = true;
   one.update(aino.id, { name: "Aino3" });
   full = false;
+  two.update(eero.id, { name: "Eero2" });
   one.setActive(aino.id);
-  ok(new M.CharStore().list[0].name === "Aino3", "a change that did not fit is written later, not lost to the older copy");
+  ok(
+    ["Aino3", "Eero2"].every((n) => names(new M.CharStore()).includes(n)),
+    "a change that did not fit is written later, beside what the other tab did meanwhile",
+  );
 
-  for (const n of ["B", "C", "D"]) two.create(n, look);
+  full = true;
+  const lost = one.create("Lost", look);
+  ok(!one.isStored(lost.id) && one.isStored(aino.id), "a character that did not fit is known to live in this page only");
+  one.remove(lost.id);
+  full = false;
+
+  // a tab still running the version before this one writes its whole old list
+  const old = JSON.parse(disk.get("levisim.chars.v1"));
+  delete old.gone;
+  const uusi = two.create("Uusi", look);
+  disk.set("levisim.chars.v1", JSON.stringify(old));
+  two.update(uusi.id, { played: 4 });
+  ok(names(new M.CharStore()).includes("Uusi"), "a new character without a save survives an older tab's write");
+
+  for (const n of ["C"]) two.create(n, look);
   ok(one.create("E", look) === null && one.list.length === 4, "slots filled in another tab count");
+  one.playing = uusi.id;
+  two.remove(uusi.id);
+  two.create("D", look);
+  one.update(uusi.id, { played: 5 });
+  ok(new M.CharStore().list.length === 5 && new M.CharStore().full, "five characters are all read back rather than one cut off");
+  let why = "";
+  try {
+    one.add({ name: "F", look, save: null, extra: {} });
+  } catch (e) {
+    why = e.message;
+  }
+  ok(/slots are taken/.test(why), "a restore with no slot free says so");
 }
 
 {
@@ -94,8 +138,12 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   ok(M.needsNewPage(run("{a}"), "{b}", "play"), "another character needs a new page");
   ok(M.needsNewPage(run("{a}"), null, "play"), "a new character needs a new page");
   ok(M.needsNewPage(run("{a}"), "{a}", "fresh"), "a new trip needs a new page");
-  tab.set("levisim.start", "hotel");
-  ok(M.takeStart() === "hotel" && M.takeStart() === null, "the new page starts the trip once");
+  ok(M.openNewPage("hotel", "aino"), "leaves for a new page");
+  const s = M.takeStart();
+  ok(s?.how === "hotel" && s.id === "aino" && M.takeStart() === null, "the new page starts the trip once, as the character that was chosen");
+  full = true;
+  ok(!M.openNewPage("play", "aino"), "stays when the choice cannot be carried over");
+  full = false;
   tab.set("levisim.start", "junk");
   ok(M.takeStart() === null, "junk starts nothing");
 }
@@ -165,10 +213,15 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   await until(() => puts.length === 1);
   store.writeSave(c.id, `{"money":2}`);
   cloud.leave(c);
+  let settled = false;
+  void cloud.settled(5000).then(() => (settled = true));
   answer();
   ok(await until(() => puts.length === 2), "leaving during a backup sends the newer trip after it");
+  await new Promise((r) => setTimeout(r, 120));
+  ok(!settled, "the page waits for both");
   answer();
   await until(() => c.cloud?.rev === 2);
+  ok(await until(() => settled), "and may close then");
   ok(c.cloud?.rev === 2 && puts[1].keepalive === true && JSON.parse(puts[1].body).base === 1, "on top of the first, and it outlives the page");
   cloud.saved(c, false);
   cloud.leave(c);

@@ -643,6 +643,11 @@ export class Rules {
     return null;
   }
 
+  sledding(s: S): boolean {
+    const r = this.state(s).sled;
+    return !!r && !r.done;
+  }
+
   giveUp(s: S): boolean {
     const hs = this.state(s);
     if (hs.run) {

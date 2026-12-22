@@ -2,6 +2,7 @@ import { keyCodeOf } from "../social/keyHint";
 import { ARC_CSS, MENU_ICON } from "./touchArc";
 import { SKIS_OFF, skisPillLabel, skisPillShown } from "./skisPill";
 import { equipShown } from "../equip/slot";
+import { promptOnButtons } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
 import { touchFullscreenEntry } from "./pwa";
@@ -471,12 +472,7 @@ export class TouchControls {
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
-      const dup =
-        !!pr &&
-        ((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML).split(" · ").every((h) => {
-          const m = /^\s*(?:Hold )?<b>(?:Hold )?([^<]+)<\/b>/i.exec(h);
-          return (!!m && keys.has(m[1].trim().toLowerCase())) || /^\s*<strong>Wheel<\/strong>/i.test(h);
-        });
+      const dup = !!pr && promptOnButtons((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys);
       document.documentElement.classList.toggle("tc-dup", dup);
       const jl = c.shotski
         ? "Drink"

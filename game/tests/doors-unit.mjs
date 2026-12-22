@@ -199,6 +199,16 @@ function feedAt() {
     time.pass(2100);
   }
   ok(count(all, 201) === lim.ipCommentsPerPost && /Leave some room/.test(all.at(-1).error), "one network cannot fill a photo's comments");
+  const said = new Set();
+  for (let p = 0; p < 8; p++) {
+    const other = (await f.photo({ k: 70 + p, ip: `198.51.100.${p}` })).post.id;
+    for (let k = 1; k <= 42; k++) {
+      const r = await f.call("POST", `/${other}/comments`, { k: 1000 + p * 100 + k, body: { text: "hei", nick: "Pasi" } });
+      if (r.error) said.add(r.error);
+      time.pass(31_000);
+    }
+  }
+  ok(said.has("Lots of comments from your network today. Try again tomorrow."), "and after 300 in a day it is told to come back tomorrow");
 }
 
 {

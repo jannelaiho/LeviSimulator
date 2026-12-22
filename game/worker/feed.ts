@@ -269,7 +269,7 @@ export class Feed extends DurableObject<Env> {
     if (ipl.length >= lim.ipCommentsPerHour) return err(429, "Lots of comments from your network. Try again in a bit.");
     if (!this.quota.fits(`comments:${post}`, postTag, lim.ipCommentsPerPost, now))
       return err(429, "Lots of comments on this photo from your network. Leave some room for the others.");
-    if (!this.quota.spend("comments", dayTag, lim.ipCommentsPerDay, now)) return err(429, "Lots of comments from your network this.quota. Try again tomorrow.");
+    if (!this.quota.spend("comments", dayTag, lim.ipCommentsPerDay, now)) return err(429, "Lots of comments from your network today. Try again tomorrow.");
     this.quota.spend(`comments:${post}`, postTag, lim.ipCommentsPerPost, now);
     const nick = cleanNick(body.nick) || "Tourist";
     const col = typeof body.col === "number" && Number.isInteger(body.col) && body.col >= 0 && body.col <= 0xffffff ? body.col : 0x888888;

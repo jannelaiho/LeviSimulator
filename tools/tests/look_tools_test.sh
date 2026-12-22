@@ -70,6 +70,7 @@ wait "$serve" || true
 if listening "$port"; then fail 'the server outlived look-serve.sh'; fi
 [[ -z $(ls "$TMPDIR") ]] || fail 'look-serve.sh left its build directory'
 mkdir "$tmp/dist"
+if sh tests/e2e/look-serve.sh 1 --dist "$tmp/dist" >/dev/null 2>&1; then fail '--dist after the port was ignored'; fi
 if sh tests/e2e/look-serve.sh --dist "$tmp/dist" >/dev/null 2>&1; then fail 'a directory without a build was served'; fi
 : >"$tmp/dist/index.html"
 sh tests/e2e/look-serve.sh --dist "$tmp/dist" "$port" >"$tmp/serve2.log" 2>&1 &

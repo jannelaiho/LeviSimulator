@@ -10,6 +10,7 @@ if [ "${1-}" = --dist ]; then
   [ -f "$dist/index.html" ] || { echo "look-serve: no build in '$dist'" >&2; exit 2; }
   shift 2
 fi
+[ "$#" -le 1 ] || { echo "look-serve: usage: look-serve.sh [--dist DIR] [port]" >&2; exit 2; }
 dir=$(mktemp -d "${TMPDIR:-/tmp}/look-dist.XXXXXX")
 child=
 cleanup() {

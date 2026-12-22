@@ -423,7 +423,8 @@ const holdOffWeatherEvents = (page) =>
     rules.around = (now) => around(now).filter((h) => h.kind !== "aurora" && h.kind !== "storm");
   });
 
-const scene = { date: pictures[0].date, time: null, weather: null };
+const ROADS_SETTLE_MS = 10_000;
+const scene = { date: pictures[0].date, roadsAt: undefined, time: null, weather: null };
 async function setScene(page, { date, time, weather }) {
   if (date && date !== scene.date) {
     if (!(await page.evaluate((d) => window.__leviSeason.setDate(d), date))) throw new Error(`--date ${date} is not YYYY-MM-DD[THH:MM] or MM-DD`);
@@ -452,6 +453,13 @@ async function setScene(page, { date, time, weather }) {
       }
     }, WEATHER[weather]);
     scene.weather = weather;
+  }
+  if (date !== scene.roadsAt) {
+    // the roads thaw or freeze towards the season over about ten seconds, after the start too
+    if (SEED === null) await page.waitForTimeout(ROADS_SETTLE_MS);
+    else await frames(page, Math.ceil(ROADS_SETTLE_MS / SEED_STEP_MS));
+    scene.roadsAt = date;
+    if (time) await setClock(page, time);
   }
 }
 

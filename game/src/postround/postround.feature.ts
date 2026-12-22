@@ -33,15 +33,15 @@ export class PostRound {
   private late = 0;
   private day = -1;
   private hold = 0;
+  private carrier: Actor | null = null;
 
   constructor(private readonly ctx: AppContext) {
-    const { world, scene, npcs } = ctx;
+    const { world, npcs } = ctx;
     this.actors.brawl = npcs.brawl;
     this.actors.onDrawn = (_key, a, pose) => {
-      this.things.park(a, this.slope(a));
       this.things.carry(a, pose, a.look, a.gsp ?? 0);
     };
-    scene.add(this.things.group);
+    npcs.root.add(this.things.group);
     npcs.extras.push(this.draw);
     const clear = (x: number, z: number): boolean => !wallsOf(world).pushOut(x, z, WALL_CLEAR_M);
     const houses = pickHouses(world.doors, place.core.x, place.core.z, clear);
@@ -78,17 +78,18 @@ export class PostRound {
 
   private readonly draw = (c: Ctx): void => {
     this.actors.begin();
-    if (this.secs >= 0) this.stand(c);
+    this.carrier = this.secs >= 0 ? this.stand(c) : null;
     this.actors.end();
     this.things.letGo();
     this.actors.draw(c);
+    if (this.carrier && !this.carrier.fight) this.things.park(this.carrier, this.slope(this.carrier));
   };
 
-  private stand(c: Ctx): void {
+  private stand(c: Ctx): Actor | null {
     const p = this.spot;
     const y = c.world.heightAt(p.x, p.z);
     const fresh = !this.actors.placed(KEY);
-    if (fresh && !c.fill && !unseen(c, p.x, y, p.z, SEEN_M)) return;
+    if (fresh && !c.fill && !unseen(c, p.x, y, p.z, SEEN_M)) return null;
     const a = this.actors.get(KEY, "local", "local", dressCarrier);
     if (fresh) {
       a.own = this.pose;
@@ -96,6 +97,7 @@ export class PostRound {
     }
     const yaw = fresh ? p.yaw : a.yaw + angDiff(a.yaw, p.yaw) * Math.min(1, c.dt * TURN_RATE);
     this.actors.set(a, p.x, y, p.z, yaw, p.walking ? "walk" : "idle", p.walking ? PACE : 0);
+    return a;
   }
 
   private slope(a: Actor): number {
@@ -112,7 +114,7 @@ export class PostRound {
     const { extras } = this.ctx.npcs;
     const i = extras.indexOf(this.draw);
     if (i >= 0) extras.splice(i, 1);
-    this.ctx.scene.remove(this.things.group);
+    this.things.group.removeFromParent();
     this.things.dispose();
   }
 }

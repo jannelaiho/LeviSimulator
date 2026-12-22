@@ -14,6 +14,7 @@ import type { Collider, InteriorLayout } from "../interiors/layout";
 import type { AttackMod } from "../combat/weapons";
 import { remoteToss } from "../net/remotes";
 import { SnowPuffs } from "../fx/snowPuff";
+import { landingNormal, landingY, landsInSnow, thrownIntoSide } from "../world/landing";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
 import { VEHICLE_SPECS } from "../sim/vehicle";
@@ -61,16 +62,16 @@ interface Env {
   room: string | null;
   parent: THREE.Object3D;
   floor(x: number, z: number, yPrev: number): number;
-  normal(x: number, z: number, out: THREE.Vector3): THREE.Vector3;
-  soft(x: number, z: number): boolean;
-  wall(pos: THREE.Vector3, r: number, n: THREE.Vector3): { car: boolean } | null;
+  normal(x: number, z: number, yPrev: number, out: THREE.Vector3): THREE.Vector3;
+  soft(x: number, z: number, yPrev: number): boolean;
+  wall(pos: THREE.Vector3, r: number, n: THREE.Vector3, yPrev: number): { car: boolean } | null;
   ceil(x: number, z: number): number;
 }
 
 const NEAR: Knockable[] = [];
 const _v = new THREE.Vector3();
 
-function outdoorEnv(world: World, parent: THREE.Object3D, getState: () => SimState): Env {
+export function outdoorEnv(world: World, parent: THREE.Object3D, getState: () => SimState): Env {
   const cars = () => getState().drive?.vehicles ?? [];
   const roofH = (k: string): number =>
     k === "van" || k === "police" ? 1.95 : k === "snowcat" ? 2.8 : k === "snowmobile" ? 0.95 : k === "kicksled" ? 0.85 : k === "pickup" ? 1.7 : 1.45;
@@ -81,29 +82,30 @@ function outdoorEnv(world: World, parent: THREE.Object3D, getState: () => SimSta
       fz = -Math.cos(v.yaw);
     return [dx * fx + dz * fz, dx * -fz + dz * fx];
   };
+  const carTop = (x: number, z: number, yPrev: number): number => {
+    let g = Number.NEGATIVE_INFINITY;
+    for (const v of cars()) {
+      if (Math.abs(v.x - x) > 4 || Math.abs(v.z - z) > 4) continue;
+      const sp = VEHICLE_SPECS[v.kind];
+      if (!sp) continue;
+      const [a, c] = local(v, x, z);
+      const top = v.y + roofH(v.kind);
+      if (Math.abs(a) < sp.len / 2 - 0.15 && Math.abs(c) < sp.wid / 2 - 0.1 && yPrev >= top - 0.12) g = Math.max(g, top);
+    }
+    return g;
+  };
   return {
     indoor: false,
     room: null,
     parent,
-    floor(x, z, yPrev) {
-      let g = world.heightAt(x, z);
-      for (const v of cars()) {
-        if (Math.abs(v.x - x) > 4 || Math.abs(v.z - z) > 4) continue;
-        const sp = VEHICLE_SPECS[v.kind];
-        if (!sp) continue;
-        const [a, c] = local(v, x, z);
-        const top = v.y + roofH(v.kind);
-        if (Math.abs(a) < sp.len / 2 - 0.15 && Math.abs(c) < sp.wid / 2 - 0.1 && yPrev >= top - 0.12) g = Math.max(g, top);
-      }
-      return g;
-    },
-    normal: (x, z, out) => world.normalAt(x, z, out),
-    soft: (x, z) => !world.isOnRoad(x, z),
-    wall(pos, r, n) {
+    floor: (x, z, yPrev) => Math.max(landingY(world, x, z, yPrev), carTop(x, z, yPrev)),
+    normal: (x, z, yPrev, out) => landingNormal(world, x, z, yPrev, out),
+    soft: (x, z, yPrev) => landsInSnow(world, x, z, yPrev) && carTop(x, z, yPrev) < world.heightAt(x, z),
+    wall(pos, r, n, yPrev) {
       const g = world.heightAt(pos.x, pos.z);
       if (pos.y < g + 8) {
         _v.set(pos.x, 0, pos.z);
-        if (world.collide(_v, r)) {
+        if (thrownIntoSide(world, _v, r, Math.max(pos.y, yPrev))) {
           n.set(_v.x - pos.x, 0, _v.z - pos.z);
           pos.x = _v.x;
           pos.z = _v.z;
@@ -176,7 +178,7 @@ function indoorEnv(room: string, lay: InteriorLayout, col: Collider, parent: THR
       for (const { b, h } of tops) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && yPrev >= g + h - 0.08) g = Math.max(g, col.floorAt(x, z) + h);
       return g;
     },
-    normal: (_x, _z, out) => out.set(0, 1, 0),
+    normal: (_x, _z, _yPrev, out) => out.set(0, 1, 0),
     soft: () => false,
     wall(pos, r, n) {
       const fl = col.floorAt(pos.x, pos.z);
@@ -388,9 +390,10 @@ class Arc {
       V.y -= G * H * 2;
       P.addScaledVector(V, H * 2);
       t += H * 2;
-      const g = env.floor(P.x, P.z, P.y + 0.1);
+      const was = P.y - V.y * H * 2;
+      const g = env.floor(P.x, P.z, was);
       A_C.copy(P);
-      if (P.y <= g || env.wall(A_C, 0.08, A_N) || P.y > env.ceil(P.x, P.z) - 0.05) {
+      if (P.y <= g || env.wall(A_C, 0.08, A_N, was) || P.y > env.ceil(P.x, P.z) - 0.05) {
         const y = Math.max(P.y, g);
         this.ring.position.set(P.x, y + 0.03 - (env.indoor ? 0 : flightDrop(P.x, y, P.z)), P.z);
         this.ring.visible = P.y <= g + 0.05;
@@ -992,7 +995,7 @@ export class ThrowGlue {
     if (f.phase !== "fly") return;
     const rad = Math.min(0.32, Math.max(0.06, (f.half.x + f.half.z) * 0.5));
     V2.copy(p);
-    const wall = env.wall(V2, rad, N1);
+    const wall = env.wall(V2, rad, N1, P0.y);
     if (wall) {
       N1.normalize();
       const vn = v.dot(N1);
@@ -1024,14 +1027,15 @@ export class ThrowGlue {
       const wx = p.x + R1.x,
         wy = p.y + R1.y,
         wz = p.z + R1.z;
-      const g = env.floor(wx, wz, P0.y + R1.y + 0.02);
+      const was = P0.y + R1.y + 0.02;
+      const g = env.floor(wx, wz, was);
       const d = g - wy;
       if (d <= 0) continue;
       n++;
       gy = g;
       if (d > depth) depth = d;
-      env.normal(wx, wz, N1);
-      soft = env.soft(wx, wz) && g < env.floor(wx, wz, -1e9) + 0.01;
+      env.normal(wx, wz, was, N1);
+      soft = env.soft(wx, wz, was);
       V3.crossVectors(w, R1).add(v);
       const vn = V3.dot(N1);
       if (vn >= 0) continue;
@@ -1184,7 +1188,7 @@ export class ThrowGlue {
         f.restT = GHOST_KEEP - 15;
         return;
       }
-      const g = this.o.world.heightAt(p.x, p.z);
+      const g = landingY(this.o.world, p.x, p.z, p.y);
       this.o.commands.push({ type: "carry", cmd: { a: "tossLand", item: f.item, x: p.x, y: g, z: p.z, yaw: Math.atan2(-f.v.x, -f.v.z) || 0, total: f.total } });
       f.landed = true;
       return;

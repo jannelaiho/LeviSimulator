@@ -48,6 +48,8 @@ export interface GroundItem {
   sips?: number;
   total?: number;
   stolen?: StolenSkis | null;
+  /** Lies on a roof or another top, at `y`. Everything else lies on the ground. */
+  high?: boolean;
 }
 
 export interface HeldDrink {

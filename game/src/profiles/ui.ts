@@ -3,6 +3,7 @@ import { cleanNick, NICK_MAX } from "../net/protocol";
 import { showCloudKey } from "../cloudsave/proto";
 import { randomNick } from "../net/identity";
 import { REWARDS } from "../sim/progress";
+import { nextStop } from "../ui/panelKeys";
 import {
   ACCENT_COLOURS,
   BOOT_STYLES,
@@ -58,6 +59,8 @@ export function guard(el: HTMLElement): void {
   for (const ev of ["click", "mousedown", "pointerdown", "keydown", "keyup", "wheel"]) el.addEventListener(ev, (e) => e.stopPropagation());
 }
 
+const CHOICE_ROW = "[data-sw],[data-seg],[data-bool]";
+
 export interface CreatorResult {
   name: string;
   look: CharLook;
@@ -85,10 +88,12 @@ export class Creator {
   ) {
     this.o = document.createElement("div");
     this.o.className = "overlay pf-creator";
+    this.o.tabIndex = -1;
     parent.append(this.o);
     guard(this.o);
     this.o.addEventListener("keydown", (e) => {
       if (e.key === "Escape") this.finish(null);
+      else this.arrowPick(e);
     });
   }
 
@@ -117,6 +122,7 @@ export class Creator {
     };
     this.renderForm();
     this.o.classList.add("show");
+    this.o.focus({ preventScroll: true });
     this.showPreview(this.o.querySelector<HTMLElement>(".pf-stage")!, touchDevice);
     return new Promise((res) => (this.done = res));
   }
@@ -148,7 +154,28 @@ export class Creator {
     d?.(r);
   }
 
+  /** One row of choices is one Tab stop, and the arrows pick in it. */
+  private arrowPick(e: KeyboardEvent): void {
+    const step = e.code === "ArrowRight" || e.code === "ArrowDown" ? 1 : e.code === "ArrowLeft" || e.code === "ArrowUp" ? -1 : 0;
+    const row = (e.target as HTMLElement).closest<HTMLElement>(CHOICE_ROW);
+    if (!step || !row) return;
+    e.preventDefault();
+    const at = [...this.o.querySelectorAll(CHOICE_ROW)].indexOf(row);
+    const choices = [...row.querySelectorAll<HTMLButtonElement>("button")];
+    const to = nextStop(choices.indexOf(e.target as HTMLButtonElement), step, choices.length);
+    choices[to].click();
+    this.o.querySelectorAll(CHOICE_ROW)[at]?.querySelectorAll<HTMLButtonElement>("button")[to]?.focus();
+  }
+
+  private markStops(): void {
+    for (const row of this.o.querySelectorAll(CHOICE_ROW)) {
+      const stop = row.querySelector(".on") ?? row.firstElementChild;
+      for (const b of row.querySelectorAll("button")) b.tabIndex = b === stop ? 0 : -1;
+    }
+  }
+
   private refreshPreview(): void {
+    this.markStops();
     this.preview.setLook(toRigLook(effectiveLook(this.look, this.unlocked)));
   }
 
@@ -214,7 +241,10 @@ export class Creator {
       nameIn.classList.toggle("bad", !n || n !== nameIn.value);
     });
     nameIn.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") this.submit();
+      if (e.key !== "Enter") return;
+      // or the same press goes on to the Play button, which has the focus by then
+      e.preventDefault();
+      this.submit();
     });
     form.querySelectorAll<HTMLInputElement>("input[data-r]").forEach((r) =>
       r.addEventListener("input", () => {
@@ -275,8 +305,10 @@ export class Creator {
   private rerender(): void {
     const form = this.o.querySelector<HTMLDivElement>(".pf-form")!;
     const top = form.scrollTop;
+    const at = [...form.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
     this.renderForm();
     form.scrollTop = top;
+    if (at >= 0) form.querySelectorAll("button")[at]?.focus({ preventScroll: true });
   }
 }
 
@@ -287,6 +319,9 @@ export class CodeDialog {
     this.o.className = "overlay pf-code";
     parent.append(this.o);
     guard(this.o);
+    this.o.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") this.hide();
+    });
   }
 
   show(name: string, code: string, cloud?: { key: string; backedUp: number }): void {

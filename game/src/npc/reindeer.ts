@@ -289,12 +289,12 @@ export class Reindeer {
     }
   }
 
-  nearest(x: number, z: number, r: number, out: { x: number; z: number }): number {
+  nearest(x: number, z: number, r: number, out: { x: number; z: number }, fits: (x: number, z: number) => boolean = () => true): number {
     let best = r;
     for (const d of this.deer) {
       if (!d.active || d.dead || d.ridden) continue;
       const q = dist2(d.x - x, d.z - z);
-      if (q >= best) continue;
+      if (q >= best || !fits(d.x, d.z)) continue;
       best = q;
       out.x = d.x;
       out.z = d.z;

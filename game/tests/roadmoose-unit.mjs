@@ -108,7 +108,8 @@ class Room {
   leave(c) {
     this.clients.splice(this.clients.indexOf(c), 1);
   }
-  step(h = this.h) {
+  /** `dt` 0: everybody has the map open, which stops their world */
+  step(h = this.h, dt = DT) {
     this.now += DT / 2;
     for (const c of this.clients) {
       c.x += c.vx * DT;
@@ -122,7 +123,7 @@ class Room {
       const cam = new M.Vector3(c.x, world.heightAt(c.x, c.z) + 2, c.z);
       const frustum = new M.Frustum();
       c.herd.update({
-        dt: DT,
+        dt,
         hour: 12,
         px: c.x,
         pz: c.z,
@@ -609,6 +610,12 @@ for (const [how, go] of [
   alone.a.car = "car";
   alone.a.friends.honk("car", alone.a.x, alone.a.z);
   ok(alone.r.honks === 1 && alone.b.horns.length === 1, "the others also hear the horn of the player who runs the moose");
+
+  const paused = scare(30, (r, b) => {
+    honk("car")(r, b);
+    r.step(r.h, 0);
+  });
+  ok(paused.state === "flee", "a horn that sounds while the map is open is heard when it closes");
 
   const lies = scare(30, (r, b) => r.clients[0].friends.heard({ cur: b.cur() }));
   ok(lies.state !== "flee" && !lies.a.horns.length, "a horn from somebody who is not driving is ignored");

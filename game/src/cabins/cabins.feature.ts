@@ -32,8 +32,15 @@ import {
   toggleDecor,
   type CabinDef,
 } from "./catalogue";
+import { drawnDoor } from "./door";
 import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, Guests, inOwnRoom, parseRoom, roomId, type Pass } from "./guests";
 import { CATALOGUE_AT, cabinLayout } from "./layout";
+
+declare module "../features/context" {
+  interface Handles {
+    cabins: { doors: readonly { id: string; door: [number, number]; yaw: number }[] };
+  }
+}
 
 interface Placed {
   def: CabinDef;
@@ -102,42 +109,6 @@ class CabinSign {
     this.tex.dispose();
     for (const c of this.group.children) if (c instanceof THREE.Mesh && c.material instanceof THREE.MeshLambertMaterial && c.material.map) c.material.dispose();
   }
-}
-
-/** metres a drawn door may sit from the building's outline and still be that building's */
-const DOOR_ON_WALL_M = 1.2;
-
-function drawnDoor(
-  pts: [number, number][],
-  doors: readonly { x: number; z: number; nx: number; nz: number }[],
-  collide: (p: THREE.Vector3, r: number) => boolean,
-): { door: [number, number]; yaw: number } | null {
-  let best: (typeof doors)[number] | null = null;
-  let bd = DOOR_ON_WALL_M;
-  for (const d of doors) {
-    for (let i = 0; i < pts.length; i++) {
-      const [ax, az] = pts[i],
-        [bx, bz] = pts[(i + 1) % pts.length];
-      const len2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
-      const t = Math.max(0, Math.min(1, ((d.x - ax) * (bx - ax) + (d.z - az) * (bz - az)) / len2));
-      const dist = Math.hypot(ax + (bx - ax) * t - d.x, az + (bz - az) * t - d.z);
-      if (dist < bd) {
-        bd = dist;
-        best = d;
-      }
-    }
-  }
-  if (!best) return null;
-  const p = new THREE.Vector3();
-  let x = best.x + best.nx * 0.8,
-    z = best.z + best.nz * 0.8;
-  for (let k = 0.8; k < 4; k += 0.3) {
-    x = best.x + best.nx * k;
-    z = best.z + best.nz * k;
-    p.set(x, 0, z);
-    if (!collide(p, 0.5)) break;
-  }
-  return { door: [x, z], yaw: Math.atan2(-best.nx, -best.nz) };
 }
 
 const idAfter = (e: MenuEntry, verb: string): string | null => (e.id.startsWith(`${PREFIX}${verb}:`) ? e.id.slice(PREFIX.length + verb.length + 1) : null);
@@ -391,7 +362,7 @@ function doorMenu(ctx: AppContext, guests: Guests, placed: Placed[], rooms: Room
       ctx.toast(
         rent
           ? `${name} is yours ${rentLeftText(s) ?? "for now"}. The key was under the mat, like the owner said.`
-          : `${name} is yours. The owner shakes your hand and leaves the sauna wood.`,
+          : `${name} is yours. The owner shakes your hand, leaves the sauna wood and points at the empty snowmobile place outside.`,
         "good",
       );
       return true;
@@ -579,5 +550,6 @@ export default defineFeature("cabins", {
       catalogueAt: CATALOGUE_AT,
     });
     ctx.onDispose(dispose);
+    return { doors: placed.map((p) => ({ id: p.def.id, door: p.door, yaw: p.yaw })) };
   },
 });

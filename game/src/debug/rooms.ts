@@ -1,0 +1,151 @@
+import * as THREE from "three";
+import { gigOn } from "../../../places/levi/content/interiors/band";
+import { airportLayout } from "../airport/layout";
+import { ART_STYLES } from "../art/styles";
+import { cabinLayout } from "../cabins/layout";
+import { type BuiltInterior, buildInterior } from "../interiors/build";
+import { lampFrame } from "../interiors/lamps";
+import { makeCollider, makeLayout } from "../interiors/layout";
+import { InteriorLife } from "../interiors/life";
+import type { InteriorLayout, LayoutInput } from "../interiors/layoutTypes";
+import { loadBody } from "../npc/body/mesh";
+import { venueHasTag } from "../place/venues";
+import { Graphics } from "../render";
+import { configureRenderer } from "../render/configure";
+import { quality, type Tier } from "../render/quality";
+import type { WorldFeatures } from "../types";
+import { holdStill } from "./holdStill";
+
+type Vec = [number, number, number];
+
+/** One picture, read from an address such as /rooms.html?room=v12&from=2,1.9,4&to=-1,1.2,-3&style=anime */
+interface RoomShot {
+  /** A venue id, "airport", "cabin", or any other name together with `kind`. */
+  room: string;
+  kind?: LayoutInput["kind"];
+  from?: Vec;
+  to?: Vec;
+  fov?: number;
+  hour?: number;
+  gfx?: Tier;
+  people: boolean;
+  /** Seconds and music bars into the animations. */
+  t?: number;
+  bar?: number;
+}
+
+const style = new URLSearchParams(location.search).get("style") ?? "today";
+if (style !== "today" && !ART_STYLES.some((s) => s.id === style))
+  throw new Error(`no art style "${style}": ${ART_STYLES.map((s) => s.id).join(", ")} or today`);
+await loadBody();
+const features: WorldFeatures = await (await fetch("/world/features.json")).json();
+const canvas = document.getElementById("c") as HTMLCanvasElement;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.info.autoReset = false;
+configureRenderer(renderer);
+const scene = new THREE.Scene();
+const gfx = new Graphics(renderer, scene);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 200);
+const life = new InteriorLife();
+scene.add(life.batch.group);
+let built: BuiltInterior | null = null;
+
+function layoutOf({ room, kind }: RoomShot): InteriorLayout {
+  if (room === "airport") return airportLayout();
+  if (room === "cabin") return cabinLayout("c1", "Cabin", []);
+  const v = features.venues.find((q) => q.id === room);
+  if (!v) {
+    if (!kind) throw new Error(`no venue "${room}": use an id from features.json, airport, cabin, or give a kind`);
+    return makeLayout({ id: room, kind, name: room, area: 0 });
+  }
+  const outline = features.buildings.find((q) => q.venueId === room)?.points ?? [];
+  const area = Math.abs(THREE.ShapeUtils.area(outline.map(([x, y]) => new THREE.Vector2(x, y))));
+  return makeLayout({ id: room, kind: v.kind, name: v.name, area, own: venueHasTag(room, "playerHotel") });
+}
+
+function draw(shot: RoomShot) {
+  const t = shot.t ?? 1.2;
+  holdStill(t);
+  if (shot.gfx && shot.gfx !== quality.tier) quality.set(shot.gfx);
+  const lay = layoutOf(shot);
+  built?.root.removeFromParent();
+  built?.dispose();
+  built = buildInterior(lay);
+  scene.add(built.root);
+  scene.background = new THREE.Color(lay.background);
+
+  const { x, z, yaw } = lay.spawn;
+  const ahead = (d: number, y: number): Vec => [x - Math.sin(yaw) * d, y, z - Math.cos(yaw) * d];
+  camera.fov = shot.fov ?? 60;
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  camera.position.set(...(shot.from ?? ahead(0.3, 1.9)));
+  camera.lookAt(...(shot.to ?? ahead(6, 1.1)));
+  camera.updateMatrixWorld();
+
+  const bar = shot.bar ?? 4.1;
+  const beat = Math.max(0, 1 - ((bar * 4) % 1) * 5);
+  const hour = shot.hour ?? 21;
+  life.setLayout(lay);
+  life.setHour(hour);
+  life.bandPlaying = lay.music === "arena" && gigOn(hour);
+  life.see(camera, makeCollider(lay));
+  life.update(t, beat);
+  life.batch.group.visible = shot.people;
+  for (const a of built.anims) a({ t, dt: 1 / 60, beat, bar });
+  lampFrame(built.lights, t, 1 / 60, beat, bar, 1);
+  gfx.setHour(hour);
+  scene.updateMatrixWorld(true);
+  renderer.info.reset();
+  gfx.render(scene, camera, false);
+  return {
+    room: shot.room,
+    name: lay.name,
+    gfx: quality.tier,
+    calls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    rooms: lay.rooms.map((r) => ({ name: r.name, x: [r.x0, r.x1], z: [r.z0, r.z1], h: r.h })),
+    lights: lay.lights,
+  };
+}
+
+function readShot(query: string): RoomShot {
+  const q = new URLSearchParams(query);
+  const numbers = (key: string, count: number): number[] | undefined => {
+    const text = q.get(key);
+    if (text === null) return undefined;
+    const list = text.split(",").map(Number);
+    if (list.length !== count || !list.every(Number.isFinite)) throw new Error(`${key}=${text} should be ${count} number(s)`);
+    return list;
+  };
+  const tier = q.get("gfx");
+  if (tier !== null && tier !== "low" && tier !== "medium" && tier !== "high") throw new Error(`gfx=${tier} should be low, medium or high`);
+  return {
+    room: q.get("room") ?? "",
+    kind: (q.get("kind") as LayoutInput["kind"] | null) ?? undefined,
+    from: numbers("from", 3) as Vec | undefined,
+    to: numbers("to", 3) as Vec | undefined,
+    fov: numbers("fov", 1)?.[0],
+    hour: numbers("hour", 1)?.[0],
+    gfx: tier ?? undefined,
+    people: q.get("people") !== "0",
+    t: numbers("t", 1)?.[0],
+    bar: numbers("bar", 1)?.[0],
+  };
+}
+
+Object.assign(window, {
+  __rooms: {
+    draw: (query: string) => draw(readShot(query)),
+    png: () => canvas.toDataURL("image/png"),
+    scene,
+    camera,
+    gfx,
+  },
+});
+if (location.search.includes("room=")) {
+  const shot = readShot(location.search);
+  console.info("[rooms]", draw(shot));
+  addEventListener("resize", () => draw(shot));
+}
+document.body.dataset.ready = "1";

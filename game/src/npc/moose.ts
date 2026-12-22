@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { rollWeight } from "./gameWeight";
-import { hideRig, mergeOrThrow, playerHeading, prep } from "./animalRig";
+import { mergeOrThrow, playerHeading, prep } from "./animalRig";
+import { BeastBatch } from "./beast/batch";
+import { CALF_COAT, MOOSE_COAT, moosePose, mooseWears, type MooseMood, mooseStride } from "./beast/moose";
+import { newBeastPose } from "./beast/pose";
 import type { World } from "../types";
 import { lodFor, unseen, type Body, type BodyReact, type Ctx } from "./common";
 import type { PlayerHit } from "./fight";
@@ -113,235 +116,7 @@ export interface Moose extends Body, NavMem {
   held: boolean;
   kicks: number;
   bluffs: number;
-  meshes: MooseMeshes;
-}
-
-interface MooseMeshes {
-  root: THREE.Group;
-  hip: THREE.Group;
-  torso: THREE.Group;
-  head: THREE.Group;
-  ears: THREE.Object3D[];
-  hackle: THREE.Object3D;
-  legs: THREE.Object3D[];
-  antlers: THREE.Mesh[];
-  all: THREE.Mesh[];
-}
-
-const merge = (gs: THREE.BufferGeometry[]): THREE.BufferGeometry => mergeOrThrow(gs, "moose");
-const UP = new THREE.Vector3(0, 1, 0);
-function seg(a: [number, number, number], b: [number, number, number], ra: number, rb: number, c: THREE.ColorRepresentation, rs = 8): THREE.BufferGeometry {
-  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  const len = d.length();
-  const g = prep(new THREE.CylinderGeometry(rb, ra, len, rs, 2), c).translate(0, len / 2, 0);
-  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()));
-  return g.translate(a[0], a[1], a[2]);
-}
-function ball(
-  r: number,
-  sx: number,
-  sy: number,
-  sz: number,
-  x: number,
-  y: number,
-  z: number,
-  c: THREE.ColorRepresentation,
-  w = 10,
-  h = 7,
-): THREE.BufferGeometry {
-  return prep(new THREE.SphereGeometry(r, w, h), c)
-    .scale(sx, sy, sz)
-    .translate(x, y, z);
-}
-function coat(g: THREE.BufferGeometry, amp: number, vary = 0.12): THREE.BufferGeometry {
-  const p = g.getAttribute("position") as THREE.BufferAttribute;
-  const n = g.getAttribute("normal") as THREE.BufferAttribute;
-  const c = g.getAttribute("color") as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i);
-    const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
-    const r = h - Math.floor(h);
-    const d = (r - 0.4) * amp;
-    p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, z + n.getZ(i) * d);
-    const k = 1 + (r - 0.5) * vary * 2 + Math.max(0, n.getY(i)) * 0.06;
-    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-const BODY = 0x54402f,
-  DARK = 0x3f2f22,
-  MANE = 0x2e2219,
-  LEG = 0xa89c8c,
-  LEG_D = 0x7a6e62,
-  FACE = 0x5c4634,
-  MUZ = 0x6a523e,
-  NOSE = 0x14100c,
-  HOOF = 0x1b1712,
-  ANT = 0xc2b08c,
-  EAR = 0x553f2e;
-const HIP_Y = 1.32,
-  HIP_Z = 0.6;
-const NECK = [0, 1.64, -0.74] as const;
-const FRONT_PIV = [0.2, 1.22, -0.56] as const;
-
-function torsoGeo(): THREE.BufferGeometry {
-  const parts = [
-    prep(new THREE.CapsuleGeometry(0.42, 0.9, 6, 14), BODY)
-      .rotateX(Math.PI / 2)
-      .scale(0.8, 1.08, 1)
-      .translate(0, 1.36, 0.06),
-    ball(0.36, 0.85, 1.05, 1.0, 0, 1.42, -0.5, DARK),
-    ball(0.3, 0.72, 0.85, 1.75, 0, 1.64, -0.42, MANE),
-    ball(0.3, 0.8, 1.0, 0.8, 0, 1.18, -0.7, DARK),
-    ball(0.36, 0.84, 0.92, 0.9, 0, 1.42, 0.62, BODY),
-    ball(0.38, 0.78, 0.66, 1.55, 0, 1.12, 0.04, DARK),
-    prep(new THREE.ConeGeometry(0.05, 0.14, 5), DARK)
-      .rotateX(-2.6)
-      .translate(0, 1.52, 0.97),
-  ];
-  return coat(merge(parts), 0.025).translate(0, -HIP_Y, -HIP_Z);
-}
-function hackleGeo(): THREE.BufferGeometry {
-  return coat(merge([ball(0.1, 0.55, 1, 5.5, 0, 0.05, 0, MANE, 8, 6), ball(0.08, 0.5, 0.9, 3, 0, 0.03, 0.55, MANE, 8, 6)]), 0.03, 0.2);
-}
-function headGeo(): THREE.BufferGeometry {
-  const parts = [
-    seg([0, 1.54, -0.64], [0, 1.76, -1.0], 0.28, 0.2, BODY, 10),
-    ball(0.1, 0.5, 1.2, 3.2, 0, 1.86, -0.8, MANE, 8, 6),
-    ball(0.17, 0.85, 1.0, 1.15, 0, 1.8, -1.1, FACE),
-    seg([0, 1.8, -1.14], [0, 1.5, -1.5], 0.14, 0.125, FACE, 10),
-    ball(0.15, 1.0, 0.95, 1.25, 0, 1.44, -1.56, MUZ),
-    ball(0.11, 1.1, 0.75, 1.0, 0, 1.36, -1.64, MUZ),
-    ball(0.08, 0.9, 0.6, 2.0, 0, 1.38, -1.42, DARK),
-    ball(0.09, 0.45, 1.7, 1.3, 0, 1.5, -1.08, DARK),
-    ball(0.05, 0.6, 1.4, 0.9, 0, 1.33, -1.06, DARK, 6, 5),
-  ];
-  for (const s of [-1, 1]) {
-    parts.push(ball(0.028, 1, 1.2, 1, s * 0.06, 1.42, -1.72, NOSE, 6, 4));
-    parts.push(ball(0.026, 1, 1, 1, s * 0.125, 1.78, -1.2, NOSE, 6, 4));
-  }
-  return coat(merge(parts), 0.012, 0.08).translate(-NECK[0], -NECK[1], -NECK[2]);
-}
-function earGeo(): THREE.BufferGeometry {
-  return merge([ball(0.065, 0.62, 2.2, 0.36, 0, 0.13, 0, EAR, 8, 6), ball(0.045, 0.45, 1.8, 0.2, 0, 0.12, -0.012, 0xb4a48e, 6, 5)]);
-}
-function antlerGeo(kind: 1 | 2): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (const s of [-1, 1]) {
-    const base: [number, number, number] = [s * 0.09, 1.93, -1.06];
-    parts.push(ball(0.035, 1, 0.8, 1, base[0], base[1], base[2], ANT, 6, 4));
-    if (kind === 1) parts.push(seg(base, [s * 0.3, 2.1, -1.02], 0.03, 0.012, ANT, 6));
-    else {
-      const mid: [number, number, number] = [s * 0.27, 2.03, -1.04];
-      parts.push(seg(base, mid, 0.032, 0.025, ANT, 6));
-      parts.push(seg(mid, [s * 0.43, 2.17, -0.98], 0.024, 0.01, ANT, 5));
-      parts.push(seg(mid, [s * 0.35, 2.2, -1.14], 0.022, 0.01, ANT, 5));
-      parts.push(ball(0.06, 1.4, 0.35, 1, s * 0.29, 2.06, -1.04, ANT, 7, 4));
-    }
-  }
-  return merge(parts).translate(-NECK[0], -NECK[1], -NECK[2]);
-}
-function frontLegGeo(): THREE.BufferGeometry {
-  const L = FRONT_PIV[1];
-  const parts = [
-    ball(0.15, 0.85, 1.6, 1.05, 0, -0.08, 0, DARK),
-    seg([0, -0.05, 0], [0, -0.56, 0.02], 0.12, 0.075, BODY, 8),
-    ball(0.065, 1, 1.1, 1, 0, -0.57, 0.01, LEG_D, 7, 5),
-    seg([0, -0.57, 0.01], [0, -L + 0.12, 0], 0.06, 0.045, LEG, 7),
-    seg([0, -L + 0.13, 0], [0, -L, -0.07], 0.045, 0.068, HOOF, 7),
-  ];
-  return coat(merge(parts), 0.01, 0.06);
-}
-function hindLegGeo(): THREE.BufferGeometry {
-  const L = HIP_Y;
-  const parts = [
-    ball(0.2, 0.8, 1.9, 1.15, 0, -0.22, 0.02, BODY),
-    seg([0, -0.22, 0], [0, -0.64, 0.2], 0.13, 0.075, BODY, 8),
-    ball(0.06, 1, 1.2, 1.1, 0, -0.65, 0.21, LEG_D, 7, 5),
-    seg([0, -0.65, 0.21], [0, -L + 0.12, 0.07], 0.06, 0.045, LEG, 7),
-    seg([0, -L + 0.13, 0.07], [0, -L, 0.0], 0.045, 0.068, HOOF, 7),
-  ];
-  return coat(merge(parts), 0.01, 0.06);
-}
-
-let GEO: {
-  torso: THREE.BufferGeometry;
-  head: THREE.BufferGeometry;
-  ear: THREE.BufferGeometry;
-  hackle: THREE.BufferGeometry;
-  front: THREE.BufferGeometry;
-  hind: THREE.BufferGeometry;
-  spikes: THREE.BufferGeometry;
-  forks: THREE.BufferGeometry;
-  adult: THREE.MeshLambertMaterial;
-  calf: THREE.MeshLambertMaterial;
-} | null = null;
-function makeMeshes(): MooseMeshes {
-  GEO ??= {
-    torso: torsoGeo(),
-    head: headGeo(),
-    ear: earGeo(),
-    hackle: hackleGeo(),
-    front: frontLegGeo(),
-    hind: hindLegGeo(),
-    spikes: antlerGeo(1),
-    forks: antlerGeo(2),
-    adult: new THREE.MeshLambertMaterial({ vertexColors: true }),
-    calf: new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(1.45, 1.18, 0.95) }),
-  };
-  const g = GEO;
-  const all: THREE.Mesh[] = [];
-  const mesh = (geo: THREE.BufferGeometry) => {
-    const m = new THREE.Mesh(geo, g.adult);
-    all.push(m);
-    return m;
-  };
-  const root = new THREE.Group();
-  root.name = "moose";
-  const hip = new THREE.Group();
-  hip.position.set(0, HIP_Y, HIP_Z);
-  root.add(hip);
-  const torso = new THREE.Group();
-  hip.add(torso);
-  torso.add(mesh(g.torso));
-  const hackle = new THREE.Group();
-  hackle.position.set(0, 1.84 - HIP_Y, -0.5 - HIP_Z);
-  hackle.add(mesh(g.hackle));
-  torso.add(hackle);
-  const head = new THREE.Group();
-  head.position.set(NECK[0], NECK[1] - HIP_Y, NECK[2] - HIP_Z);
-  head.add(mesh(g.head));
-  torso.add(head);
-  const ears: THREE.Object3D[] = [];
-  for (const s of [-1, 1]) {
-    const e = new THREE.Group();
-    e.position.set(s * 0.11, 1.9 - NECK[1], -0.98 - NECK[2]);
-    e.add(mesh(g.ear));
-    head.add(e);
-    ears.push(e);
-  }
-  const antlers = [mesh(g.spikes), mesh(g.forks)];
-  for (const a of antlers) head.add(a);
-  const legs: THREE.Object3D[] = [];
-  for (const s of [-1, 1]) {
-    const l = new THREE.Group();
-    l.position.set(s * FRONT_PIV[0], FRONT_PIV[1] - HIP_Y, FRONT_PIV[2] - HIP_Z);
-    l.add(mesh(g.front));
-    torso.add(l);
-    legs.push(l);
-  }
-  for (const s of [-1, 1]) {
-    const l = new THREE.Group();
-    l.position.set(s * 0.19, -0.02, 0.02);
-    l.add(mesh(g.hind));
-    hip.add(l);
-    legs.push(l);
-  }
-  hideRig(root);
-  return { root, hip, torso, head, ears, hackle, legs, antlers, all };
+  shown: boolean;
 }
 
 function signGeo(): THREE.BufferGeometry {
@@ -367,18 +142,40 @@ function signGeo(): THREE.BufferGeometry {
     box(0.025, 0.14, 0.07, -0.13),
     box(0.025, 0.14, 0.12, -0.13),
   ];
-  return merge(parts);
+  return mergeOrThrow(parts, "moose sign");
 }
 
-const V = new THREE.Vector3();
 const KICK_LINES = [
   "The moose kicks you with a front hoof. You lie in the snow and reconsider your approach to wildlife.",
   "A moose hoof, delivered at speed. You are now part of the snowbank.",
   "The moose makes its point. Its point is a hoof.",
 ];
 
+const POSE = newBeastPose();
+const MOOD: MooseMood = {
+  phase: 0,
+  v: 0,
+  time: 0,
+  seed: 0,
+  headPitch: 0,
+  headYaw: 0,
+  earBack: 0,
+  rear: 0,
+  roll: 0,
+  kicking: false,
+  stamp: 0,
+  kick: -1,
+  stumble: 0,
+};
+const AT = new THREE.Matrix4();
+const E = new THREE.Euler();
+const Q = new THREE.Quaternion();
+const V = new THREE.Vector3();
+const SIZE = new THREE.Vector3();
+
 export class MooseHerd {
   readonly group = new THREE.Group();
+  private readonly batch = new BeastBatch("moose", MAX_MOOSE + MAX_MIRRORS, "moose-herd");
   readonly list: Moose[] = [];
   /** other players' moose (src/npcshare): drawn like the herd, never stepped, never in the bodies */
   readonly mirrors: Moose[] = [];
@@ -412,12 +209,11 @@ export class MooseHerd {
   ) {
     this.rng = new Rng(seed);
     this.group.name = "moose";
+    this.group.add(this.batch.group);
     this.net = new RoadNet(world.features.roads, ["main", "street", "track"]);
     this.nextT = this.rng.range(MOOSE_INTERVAL_MIN[0], MOOSE_INTERVAL_MIN[1]) * 60;
     for (let i = 0; i < 8; i++) this.noises.push({ x: 0, z: 0, r: 0 });
     for (let i = 0; i < MAX_MOOSE; i++) {
-      const meshes = makeMeshes();
-      this.group.add(meshes.root);
       const m: Moose = {
         active: false,
         x: 0,
@@ -466,7 +262,7 @@ export class MooseHerd {
         held: false,
         kicks: 0,
         bluffs: 0,
-        meshes,
+        shown: false,
       };
       m.react = this.reactFor(m);
       m.onTalk = () => {
@@ -475,10 +271,7 @@ export class MooseHerd {
       this.list.push(m);
     }
     for (let i = 0; i < MAX_MIRRORS; i++) {
-      const meshes = makeMeshes();
-      this.group.add(meshes.root);
-      meshes.root.visible = false;
-      const m: Moose = { ...this.list[0], active: false, meshes, react: null, onTalk: undefined };
+      const m: Moose = { ...this.list[0], active: false, react: null, onTalk: undefined };
       this.mirrors.push(m);
       this.aims.push({ key: -1, x: 0, y: 0, z: 0, yaw: 0, age: 0 });
     }
@@ -503,9 +296,6 @@ export class MooseHerd {
       m.calf = calf;
       m.scale = clamp(scale, 0.5, 1.5);
       m.antlers = calf ? 0 : antlers;
-      for (const o of m.meshes.all) o.material = calf ? GEO!.calf : GEO!.adult;
-      m.meshes.root.scale.setScalar(m.scale);
-      this.showAntlers(m);
     }
     const a = this.aims[i];
     const m = this.mirrors[i];
@@ -525,7 +315,7 @@ export class MooseHerd {
     if (i < 0) return;
     this.aims[i].key = -1;
     this.mirrors[i].active = false;
-    this.mirrors[i].meshes.root.visible = false;
+    this.mirrors[i].shown = false;
   }
 
   eachMirror(fn: (key: number, m: Moose, age: number) => void): void {
@@ -557,7 +347,7 @@ export class MooseHerd {
     m.hackle += ((angry ? 1 : 0) - m.hackle) * j;
     m.kickT = s === "kick" ? (Math.max(0, m.kickT) + dt / 1.2) % 1 : -1;
     if (s === "agitated") m.stampT += dt;
-    m.phase = (m.phase + (m.v * dt * Math.PI * 2) / (m.v > 2.6 ? 3.6 : 2.2)) % (Math.PI * 200);
+    m.phase = (m.phase + (m.v * dt * Math.PI * 2) / (mooseStride(m.v) * m.scale)) % (Math.PI * 200);
   }
 
   get activeCount(): number {
@@ -627,7 +417,7 @@ export class MooseHerd {
       this.signs.push(x, z, yaw);
     }
     if (!gs.length) return;
-    const mesh = new THREE.Mesh(merge(gs), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(mergeOrThrow(gs, "moose signs"), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     mesh.name = "moose-signs";
     this.group.add(mesh);
   }
@@ -673,10 +463,7 @@ export class MooseHerd {
     m.sighted = m.roadSaid = m.held = false;
     m.kicks = 0;
     m.bluffs = 0;
-    const mm = m.meshes;
-    for (const o of mm.all) o.material = calf ? GEO!.calf : GEO!.adult;
-    mm.root.scale.setScalar(m.scale);
-    mm.root.visible = false;
+    m.shown = false;
     this.stats.spawned++;
   }
 
@@ -699,7 +486,6 @@ export class MooseHerd {
       a.scale = 1.03 * (1 + (w.size - 1) * 0.8);
       a.r = 1.0 * a.scale;
       a.h = 2.1 * a.scale;
-      a.meshes.root.scale.setScalar(a.scale);
     }
     if (kind === "cow" && b) {
       const fx = -Math.sin(a.yaw),
@@ -709,14 +495,7 @@ export class MooseHerd {
       a.young = b;
       b.pauseOnRoad = false;
     }
-    this.showAntlers(a);
-    if (b && b.active) this.showAntlers(b);
     return a;
-  }
-
-  private showAntlers(m: Moose): void {
-    m.meshes.antlers[0].visible = m.antlers === 1;
-    m.meshes.antlers[1].visible = m.antlers === 2;
   }
 
   private pickKind(): "cow" | "lone" | "bull" {
@@ -792,7 +571,7 @@ export class MooseHerd {
   private clearAll(): void {
     for (const m of this.list) {
       m.active = false;
-      m.meshes.root.visible = false;
+      m.shown = false;
     }
   }
 
@@ -981,7 +760,7 @@ export class MooseHerd {
       if (Math.hypot(n.x - m.x, n.z - m.z) < n.r && m.state !== "down" && m.state !== "flee" && m.state !== "kick" && m.state !== "killed")
         this.toFlee(m, "scared");
     }
-    if (!m.roadSaid && m.meshes.root.visible && d < 140 && c.world.isOnRoad(m.x, m.z)) {
+    if (!m.roadSaid && m.shown && d < 140 && c.world.isOnRoad(m.x, m.z)) {
       m.roadSaid = true;
       if (!m.calf) this.onEvent?.("road", m);
     }
@@ -1058,8 +837,7 @@ export class MooseHerd {
     if (m.roll > 0.3) want = 0;
     m.v += (want - m.v) * k(want > m.v ? 1.8 : 3.5);
     this.move(c, m, -Math.sin(m.yaw) * m.v * dt, -Math.cos(m.yaw) * m.v * dt);
-    const stride = m.v > 2.6 ? 3.6 : 2.2;
-    m.phase = (m.phase + (m.v * dt * Math.PI * 2) / (stride * m.scale)) % (Math.PI * 200);
+    m.phase = (m.phase + (m.v * dt * Math.PI * 2) / (mooseStride(m.v) * m.scale)) % (Math.PI * 200);
   }
 
   private stepState(m: Moose): void {
@@ -1410,7 +1188,7 @@ export class MooseHerd {
 
   private retire(m: Moose): void {
     m.active = false;
-    m.meshes.root.visible = false;
+    m.shown = false;
     if (m.young) m.young.lead = null;
     if (m.lead) m.lead.young = null;
   }
@@ -1426,7 +1204,7 @@ export class MooseHerd {
     m.hackle += ((P === "agitated" || P === "kick" ? 1 : 0) - m.hackle) * k;
     m.v = P === "walk" ? 1.6 : P === "trot" ? 7 : 0;
     if (P === "kick") m.kickT = (m.kickT < 0 ? 0 : m.kickT + dt / 1.2) % 1;
-    m.phase = (m.phase + (m.v * dt * Math.PI * 2) / (m.v > 2.6 ? 3.6 : 2.2)) % (Math.PI * 200);
+    m.phase = (m.phase + (m.v * dt * Math.PI * 2) / (mooseStride(m.v) * m.scale)) % (Math.PI * 200);
   }
 
   private mvX = 0;
@@ -1466,13 +1244,10 @@ export class MooseHerd {
 
   render(c: Ctx): void {
     MOOSE_BLIPS.length = 0;
+    this.batch.begin();
     for (const m of this.drawn) {
-      const mm = m.meshes;
-      if (!m.active || lodFor(c, m.x, m.y, m.z, 450) < 0) {
-        mm.root.visible = false;
-        continue;
-      }
-      mm.root.visible = true;
+      m.shown = m.active && lodFor(c, m.x, m.y, m.z, 450) >= 0;
+      if (!m.shown) continue;
       const dp = Math.hypot(m.x - c.px, m.z - c.pz);
       if (dp < 70 && m.state !== "killed") {
         const b = BLIP_POOL[MOOSE_BLIPS.length];
@@ -1484,47 +1259,32 @@ export class MooseHerd {
         m.sighted = true;
         if (!m.calf) this.onEvent?.("sight", m);
       }
-      const t = c.time;
-      const fx = -Math.sin(m.yaw),
-        fz = -Math.cos(m.yaw);
-      const w = this.world;
-      const pitch = clamp(Math.atan2(w.heightAt(m.x + fx * 1.4, m.z + fz * 1.4) - w.heightAt(m.x - fx * 1.4, m.z - fz * 1.4), 2.8), -0.4, 0.4);
-      const run = clamp((m.v - 2.4) / 2.5, 0, 1);
-      const walk = clamp(m.v / 1.0, 0, 1);
-      const ph = m.phase;
-      const bob = Math.abs(Math.sin(ph)) * 0.06 * run + Math.abs(Math.sin(ph * 2)) * 0.02 * walk * (1 - run);
-      const stumble = m.state === "stumble" ? Math.sin(t * 3.1) * 0.1 * clamp(1 - m.st / 9, 0, 1) : 0;
-      mm.root.position.set(m.x, m.y + bob * m.scale + m.roll * 0.2 * m.scale, m.z);
-      mm.root.rotation.set(pitch * (1 - m.roll), m.yaw, m.roll * 1.4 * m.rollSide + stumble, "YXZ");
-      const breathe = Math.sin(t * 1.4) * 0.01;
-      mm.torso.rotation.set(m.rear * 0.42 + breathe, 0, Math.sin(ph * 0.5) * 0.03 * walk * (1 - run));
-      mm.head.rotation.set(-m.headPitch - m.rear * 0.3, m.headYaw, 0, "YXZ");
-      for (let e = 0; e < 2; e++) {
-        const s = e === 0 ? -1 : 1;
-        mm.ears[e].rotation.set(m.earBack * 1.15 - 0.15, 0, s * (0.75 - m.earBack * 0.35) + Math.sin(t * 0.7 + e * 2) * 0.05, "XYZ");
-      }
-      mm.hackle.scale.set(1, 1 + m.hackle * 1.6, 1);
-      const amp = 0.3 * walk * (1 - run) + 0.62 * run;
-      const off = [0, Math.PI, Math.PI * 1.5, Math.PI * 0.5];
-      const offT = [0, Math.PI, Math.PI, 0];
-      for (let k = 0; k < 4; k++) {
-        const o = off[k] * (1 - run) + offT[k] * run;
-        let a = Math.sin(ph + o) * amp;
-        if (k < 2) {
-          a += -m.rear * 0.42;
-          if (m.state === "agitated" && k === 1) a += Math.max(0, Math.sin(m.stampT * 7)) * 0.45;
-        }
-        if (m.roll > 0.01) a = a * (1 - m.roll) + m.roll * (0.5 + Math.sin(t * 8 + k * 1.9) * 0.35 * (m.st < 1.4 ? 1 : 0.15));
-        if (m.state === "stumble" && k < 2) a += Math.sin(t * 5 + k) * 0.12;
-        mm.legs[k].rotation.set(a, 0, 0);
-      }
-      if (m.state === "kick" && m.kickT >= 0) {
-        const s = m.kickT;
-        const lift = s < 0.45 ? s / 0.45 : s < 0.6 ? 1 - (s - 0.45) / 0.15 : 0;
-        const strike = s < 0.45 ? 0 : s < 0.6 ? (s - 0.45) / 0.15 : 1 - (s - 0.6) / 0.4;
-        mm.legs[0].rotation.set(lift * 1.1 + strike * 0.7 - m.rear * 0.42, 0, 0);
-        mm.legs[1].rotation.set(lift * 1.3 + strike * 0.9 - m.rear * 0.42, 0, 0);
-      }
+      this.draw(c, m);
     }
+    this.batch.end();
+  }
+
+  private draw(c: Ctx, m: Moose): void {
+    const fx = -Math.sin(m.yaw),
+      fz = -Math.cos(m.yaw);
+    const w = this.world;
+    const pitch = clamp(Math.atan2(w.heightAt(m.x + fx * 1.4, m.z + fz * 1.4) - w.heightAt(m.x - fx * 1.4, m.z - fz * 1.4), 2.8), -0.4, 0.4);
+    MOOD.stumble = m.state === "stumble" ? clamp(1 - m.st / 9, 0, 1) : 0;
+    MOOD.phase = m.phase / (Math.PI * 2);
+    MOOD.v = m.v;
+    MOOD.time = c.time;
+    MOOD.seed = m.scale * 9;
+    MOOD.headPitch = m.headPitch;
+    MOOD.headYaw = m.headYaw;
+    MOOD.earBack = m.earBack;
+    MOOD.rear = m.rear;
+    MOOD.roll = m.roll;
+    MOOD.kicking = m.st < 1.4;
+    MOOD.stamp = m.state === "agitated" ? Math.max(0, Math.sin(m.stampT * 7)) : 0;
+    MOOD.kick = m.state === "kick" ? m.kickT : -1;
+    E.set(pitch * (1 - m.roll), m.yaw, m.roll * 1.4 * m.rollSide + Math.sin(c.time * 3.1) * 0.1 * MOOD.stumble, "YXZ");
+    AT.compose(V.set(m.x, m.y + m.roll * 0.2 * m.scale, m.z), Q.setFromEuler(E), SIZE.setScalar(m.scale));
+    const level = BeastBatch.level(Math.hypot(m.x - c.cam.x, m.y - c.cam.y, m.z - c.cam.z));
+    this.batch.add(AT, moosePose(POSE, MOOD), m.calf ? CALF_COAT : MOOSE_COAT, mooseWears(m.antlers, m.hackle), level);
   }
 }

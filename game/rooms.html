@@ -1,0 +1,3 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Room gallery (dev only)</title><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas><script type="module">import { holdStill } from "/src/debug/holdStill.ts"; import { loadArtStyle } from "/src/art/styles.ts"; holdStill(0); await loadArtStyle(); await import("/src/debug/rooms.ts");</script></body></html>

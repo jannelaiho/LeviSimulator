@@ -95,7 +95,8 @@ void animeFace(inout vec3 col, inout float ro) {
   bool shaved = !on(5);
   bare = shaved ? max(bare, h.y - 0.15) : min(bare, fringe - h.y);
   // no blending: half skin, half grey hair would count as a white thing and get a pale shadow
-  if ((!shaved || kind > 0) && bare < 0.0) col = hair;
+  bool ring = shaved && hat == 3 && kind == ${kind("kid")};
+  if ((!shaved || kind > 0) && !ring && bare < 0.0) col = hair;
 
   if (h.z < -0.005) {
     float ink = 0.0;

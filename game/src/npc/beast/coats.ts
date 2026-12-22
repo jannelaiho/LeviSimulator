@@ -2,7 +2,7 @@ import { Color } from "three";
 
 /** Colours for the slots a body is painted with: back, flank, pale, face, leg, dark, horn, nose. */
 export type Coat = readonly Color[];
-const coat = (...hex: string[]): Coat => hex.map((h) => new Color(h));
+export const coat = (...hex: string[]): Coat => hex.map((h) => new Color(h));
 
 export const REINDEER_COATS: readonly Coat[] = [
   coat("#6a5a4d", "#8b7b6c", "#d5cbbb", "#54463c", "#4d4036", "#1d1815", "#a08a68", "#1d1815"),

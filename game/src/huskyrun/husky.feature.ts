@@ -83,7 +83,7 @@ export class HuskyRunGlue {
     if (this.calmedAt < 0) {
       const t = realSecs(time - h.start);
       this.musher.on = false;
-      this.view.show(road, stop, runDistance(t, len), runSpeed(t, len), 0, camX, camZ);
+      this.view.show(road, stop, runDistance(t, len), runSpeed(t, len), 0, camX, camZ, realSecs(time));
       this.track(time, camX, camZ, onFoot);
       return;
     }
@@ -102,7 +102,7 @@ export class HuskyRunGlue {
       speed = d.speed;
       fade = Math.min(1, (MUSHER_TOTAL_SECS - c) / MUSHER_FADE_SECS);
     }
-    this.view.show(road, stop, dist, speed, drive > 0 ? 0 : 1, camX, camZ, fade);
+    this.view.show(road, stop, dist, speed, drive > 0 ? 0 : 1, camX, camZ, realSecs(time), fade);
     dogAtDist(road, stop, dist - (drive > 0 ? MUSHER_HOLD : musherGap(c)), 0, this.a);
     m.on = this.view.group.visible && fade > 0.2;
     m.x = this.a[0];

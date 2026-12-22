@@ -94,6 +94,12 @@ const paint = M.animePeople(surface.fragmentShader);
 ok(paint.includes("animeFace(col, ro);") && !/if \(vMat == 4\) face\(/.test(paint), "faces are painted by the style");
 for (const [name, sh] of Object.entries({ surface, shadow }))
   ok(M.animeBodyVertex(sh.vertexShader).includes("animeHead(h, m, show);"), `hair is cut the same in the ${name}`);
+ok(M.animeBodyVertex(surface.vertexShader).includes("h = mix(grown, h, loose);"), "hair under a hat keeps to the head");
+ok(
+  paint.includes("animeCloth(col, ro);") && paint.includes("gFine = 0.0;") && paint.includes("col *= animeFur();"),
+  "clothes are flat paint without weave, and fur is drawn",
+);
+ok(paint.indexOf("float hardAo()") < paint.indexOf("void animeCloth("), "the pen helpers come before the clothes that use them");
 const rows = Number(/A_EYE\[(\d+)\]/.exec(paint)?.[1]);
 ok(rows > M.KINDS.length, `every kind of person has a row of its own, with more for the rest (${rows})`);
 const faces = paint

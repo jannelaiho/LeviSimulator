@@ -272,7 +272,7 @@ export { HERD_REACH };
 export const HERD_SIZE = 6;
 
 export function auroraForecast(plan: Happening[]): string {
-  if (lightNight(season().sun)) return "Aurora forecast: none until autumn, the nights are too light";
+  if (lightNight(season().sun)) return "Aurora forecast: none, the nights are too light";
   return plan.some((h) => h.kind === "aurora")
     ? "Aurora forecast: KP 5 — good chance after dark, look north"
     : "Aurora forecast: KP 1 — cloudy with a chance of disappointment";

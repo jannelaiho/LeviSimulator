@@ -12,6 +12,7 @@ export { auroraForecast, dayPlan } from "./src/events/schedule.ts";
 export { dayOf, msToMidnight, msToReset } from "./src/daily/clock.ts";
 export { periodsAt } from "./src/scores/proto.ts";
 export { nightNow, weather } from "./src/render/weather.ts";
+export { tourWeatherBlock } from "./src/weather/runtime.ts";
 export { place } from "./src/place/index.ts";
 export { lineFor } from "./src/npc/talk.ts";
 export { Rng } from "./src/npc/rng.ts";
@@ -124,7 +125,12 @@ ok(M.msToReset(Date.UTC(2027, 0, 20, 10)) === 12 * H, "an ordinary noon has twel
 
 ok(/no sun until January/.test(M.welcomeLine(seasonOf(12, 25))), "in December a new player hears that there is no sun");
 ok(/up 1[12]:\d\d–1[23]:\d\d today/.test(M.welcomeLine(seasonOf(1, 2))), "on 2 January when it is up");
-ok(/stays up/.test(M.welcomeLine(seasonOf(6, 1))) === seasonOf(6, 1).sun.half >= 12, "and never a sunset on a day without one");
+ok(/up 2:\d\d–0:\d\d today/.test(M.welcomeLine(seasonOf(5, 24))), "in late May that it sets after midnight");
+ok(/stays up/.test(M.welcomeLine(seasonOf(5, 31))), "and on 31 May that it does not set");
+M.wx.season = seasonOf(5, 20);
+const [hunt, husky] = [M.tourWeatherBlock("aurora"), M.tourWeatherBlock("husky")];
+M.wx.season = seasonOf(2, 24);
+ok(/too light/.test(hunt) && !husky && !M.tourWeatherBlock("aurora"), "no aurora hunt is sold in the light nights");
 
 const talk = (mo, d, role, hour) => {
   M.wx.season = seasonOf(mo, d);
@@ -141,6 +147,7 @@ ok(
 );
 ok(/20 hours long/.test(talk(12, 25, "partier", 23)) && !/20 hours long/.test(talk(3, 1, "partier", 23)), "the night is 20 hours long only in the polar night");
 ok(/aurora/.test(talk(2, 24, "kid", 23)) && !/for the aurora/.test(talk(5, 1, "kid", 23)), "nobody waits for the northern lights in May");
+ok(/come up anyway/.test(talk(12, 25, "skier", 23)) && !/come up anyway/.test(talk(1, 15, "skier", 23)), "the sun does come up on 15 January");
 
 console.log(bad ? `spring-evenings-unit: ${bad} failed` : "spring-evenings-unit: ok");
 process.exit(bad ? 1 : 0);

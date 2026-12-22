@@ -1,5 +1,6 @@
 import { baseTemp, eventAt, eventOfDay, fmtTemp, forcedEvent, forecastLine, WARN_LEAD, type WxEvent, type WxKind } from "./events";
 import { seasonFrame } from "../season";
+import { lightNight } from "../season/evening";
 import { eveBustle, EVE_SHUT_H } from "../season/christmasEve";
 import { clearSkies } from "../season/firstSunrise";
 import { worldMinutes } from "../net/worldClock";
@@ -347,7 +348,8 @@ export function npcLiftClosedAt(x: number, z: number): boolean {
   return false;
 }
 
-export function tourWeatherBlock(_id: string): string | null {
+export function tourWeatherBlock(id: string): string | null {
+  if (id === "aurora" && lightNight(wx.season.sun)) return "No aurora hunt now: the nights are too light. Aila is asleep, with the curtains taped shut.";
   if (wx.kind === "blizzard" && wx.k > 0.2) return "Cancelled: blizzard. The dogs refuse and the guide agrees with the dogs. Come back when it has blown over.";
   if (wx.phase === "warning" && wx.ev?.kind === "blizzard") return "Not now: a blizzard is coming in. The guides are tying everything down.";
   return null;

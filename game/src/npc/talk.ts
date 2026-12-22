@@ -340,11 +340,11 @@ const NIGHT: Partial<Record<Role, string[]>> = {
   kid: ["I'm not tired. I'm just resting my eyes for the aurora."],
 };
 
-const POLAR_NIGHT: Partial<Record<Role, string>> = {
-  partier: "The night is young! The night is also 20 hours long here.",
-  skier: "Who needs sleep when the sun doesn't come up anyway?",
+/** Said while half the day's length is at most `half` hours. */
+const POLAR_NIGHT: Partial<Record<Role, { half: number; line: string }>> = {
+  partier: { half: 2, line: "The night is young! The night is also 20 hours long here." },
+  skier: { half: 0, line: "Who needs sleep when the sun doesn't come up anyway?" },
 };
-const SHORT_DAY_H = 2;
 
 const AMBIENT_MORE = ["Kippis kippis!", "Ihan sama.", "Noh.", "Jaaha.", "Voi ei!", "Kaamos!", "Sisu!", "Hyvä hyvä."];
 
@@ -373,8 +373,8 @@ export function lineFor(role: Role, rng: Rng, hour?: number): string {
   if (evening && rng.next() < 0.4) return rng.pick(evening);
   const night = NIGHT[role];
   if (night && hour !== undefined && (hour >= 21 || hour < 4) && !lightNight(season.sun) && rng.next() < 0.4) {
-    const polar = season.sun.half < SHORT_DAY_H ? POLAR_NIGHT[role] : undefined;
-    return polar && rng.next() < 0.5 ? polar : rng.pick(night);
+    const polar = POLAR_NIGHT[role];
+    return polar && season.sun.half <= polar.half && rng.next() < 0.5 ? polar.line : rng.pick(night);
   }
   const soup = soupServed(season, hour) ? SOUP_DAY[role] : undefined;
   if (soup && rng.next() < 0.3) return rng.pick(soup);

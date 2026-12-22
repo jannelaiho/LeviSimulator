@@ -5,7 +5,7 @@ import { plane, shade, type Ctx } from "./buildKit";
 import { ITEMS, soupEntry, type MenuEntry } from "../sim/items";
 import type { ItemId } from "../sim/types";
 import { wx } from "../weather/state";
-import { weather } from "../render/weather";
+import { nightNow, weather } from "../render/weather";
 import { PANO, panoramaMaterial } from "../world/tuikkuView";
 import { venueHasTag } from "../place/venues";
 import { COUNTER_LINES as SOUP_LINES, soupServed } from "../peasoup/rules";
@@ -371,10 +371,7 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
     let t = 0;
     const set = () => {
       const hr = (((wx.now % 1440) + 1440) % 1440) / 60;
-      const x = 1 - (Math.abs(hr - 12) - 1.8) / 2.6;
-      const tw = Math.min(1, Math.max(0, x));
-      const day = tw * tw * (3 - 2 * tw);
-      pm.u.uN.value = 1 - day;
+      pm.u.uN.value = nightNow(hr);
       pm.u.uSun.value = wx.daylight;
       pm.u.uCloud.value = weather.cloud;
       pm.u.uAurora.value = weather.aurora;

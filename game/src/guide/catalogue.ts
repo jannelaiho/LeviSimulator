@@ -320,7 +320,7 @@ export const ENTRIES: GuideEntry[] = [
     group: "wild",
     icon: "🪵",
     name: "The open hut",
-    pitch: "A hut far out on the fell, never locked. Whoever was there last may have left you dry wood, or an excuse.",
+    pitch: "Far out on the fell and never locked. Whoever was there last may have left you dry wood, or an excuse.",
     where: "On the open fell, more than a kilometre from the nearest lift.",
     when: "Always · the guest book has news the day after you sign it",
     price: "Free, but chop some wood",

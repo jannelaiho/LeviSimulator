@@ -67,7 +67,7 @@ ok(
   "every row is in a group",
 );
 
-for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery", "cabin"]) {
+for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery", "cabin", "hut"]) {
   const e = row(id);
   ok(!!e, `${id} is in the guide`);
   if (!e) continue;

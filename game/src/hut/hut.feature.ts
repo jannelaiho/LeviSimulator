@@ -40,9 +40,12 @@ const NEWS_S = 11;
 const BOOK_S = 60;
 const ENTER_AGE_MS = 4000;
 const FRIEND_JITTER_MS = 1500;
+const SPOTS = [STOVE_AT, BOX_AT, BOOK_AT] as const;
+const FRIEND_GAP_MS = 5000;
 const AXES = 3;
 const SHOULDER_M = 1.42;
 const ARM_M = 0.58;
+const FULL_DAY = "The book has no room for new names today. Tomorrow it has a clean page.";
 const NO_ANSWER = "Your fingers are too cold to manage it. Try again in a moment.";
 
 const beenToday = ({ me }: HutReply): boolean => me.left > 0 || me.took > 0 || me.line !== NO_LINE;
@@ -66,7 +69,10 @@ class Hut {
   private checkT = 0;
   private swing = 0;
   private struck = false;
+  /** saved only after the sim has run the commands that go with it */
+  private unsaved = false;
   private saveSoon = false;
+  private friendAt = 0;
   private signedBefore = false;
   private wasIn = false;
   private shownWood = 0;
@@ -74,11 +80,13 @@ class Hut {
   private listenT = 0;
 
   constructor(private readonly ctx: AppContext) {
-    this.client = new HutClient(
-      ctx,
-      () => dayOf(ctx.maybe("daily")?.now() ?? Date.now()),
-      (r) => this.heard(r),
-    );
+    const profiles = ctx.get("profiles");
+    this.client = new HutClient({
+      link: ctx.get("scores").link,
+      who: () => (profiles.playing ?? profiles.store.active)?.id ?? "",
+      day: () => dayOf(ctx.maybe("daily")?.now() ?? Date.now()),
+      heard: (r) => this.heard(r),
+    });
     const y = ctx.world.heightAt(HUT_AT.x, HUT_AT.z);
     this.model = hutModel(y);
     this.blockY = y + 0.465;
@@ -167,7 +175,7 @@ class Hut {
     if (it?.id !== HUT_ID) return false;
     const d = Math.hypot(it.x - q.x, it.z - q.z);
     if (d > q.r) return false;
-    for (const o of [STOVE_AT, BOX_AT, BOOK_AT]) if (o !== q && Math.hypot(it.x - o.x, it.z - o.z) < d) return false;
+    for (const o of SPOTS) if (o !== q && Math.hypot(it.x - o.x, it.z - o.z) < d) return false;
     return true;
   }
 
@@ -223,7 +231,8 @@ class Hut {
 
   private async useBox(s: SimState): Promise<void> {
     const r = this.hutNow(s);
-    if (!r || this.client.busy) return;
+    if (!r) return;
+    if (this.client.busy) return this.say("One thing at a time. It is cold.");
     const have = armful(s);
     if (!have) return this.lookInBox(r);
     const n = fits(have, r.wood, r.me.left);
@@ -238,6 +247,7 @@ class Hut {
     const got = await this.client.act({ a: "stack", n });
     if (s !== this.state) return;
     if (!got) return this.say(NO_ANSWER);
+    if (got.full) return this.say(FULL_DAY);
     if (!got.done) return this.say("The box is full. Somebody was faster.");
     this.ctx.push({ type: "hut", cmd: { a: "stack", n: got.done, first: got.me.left === got.done } });
     this.stacked(got.done);
@@ -246,12 +256,18 @@ class Hut {
 
   private stacked(n: number): void {
     audio.play("woodKnock", null, { gain: 0.6 });
-    this.say(`${n === 1 ? "One log" : `${n} logs`} for whoever comes next. The guest book is on the table.`);
+    const put = n === 1 ? "One log" : `${n} logs`;
+    this.say(
+      this.client.shared()
+        ? `${put} for whoever comes next. The guest book is on the table.`
+        : `${put} in the box. You are offline, so the next one to come is you.`,
+    );
   }
 
   private async useStove(s: SimState): Promise<void> {
     const r = this.hutNow(s);
-    if (!r || this.client.busy) return;
+    if (!r) return;
+    if (this.client.busy) return this.say("One thing at a time. It is cold.");
     if (stoveBurns(s)) {
       const min = Math.max(1, Math.round((s.hut?.fire ?? 0) / 60));
       const by = r.lit && r.lit !== this.ctx.get("scores").link.nick() ? ` ${r.lit} lit it.` : "";
@@ -268,7 +284,9 @@ class Hut {
     const got = await this.client.act({ a: "light" });
     if (s !== this.state) return;
     if (!got) return this.say(NO_ANSWER);
+    if (got.full) return this.say(FULL_DAY);
     if (!got.done) return this.say(got.fire > 0 ? `${got.lit || "Somebody"} was faster with the matches.` : "The wood ran out before you got it lit.");
+    this.ctx.push({ type: "hut", cmd: { a: "lit", s: got.fire / 1000 } });
     this.caught(thanks);
     this.tellOthers();
   }
@@ -318,25 +336,30 @@ class Hut {
     else {
       const got = await this.client.act({ a: "sign", line });
       if (s !== this.state) return;
+      if (got?.full) return this.say(FULL_DAY);
       if (!got?.done) return this.say(got ? "The page changed while you were writing. Try again." : NO_ANSWER);
       this.ctx.push({ type: "hut", cmd: { a: "signed", day: got.day } });
       this.tellOthers();
     }
     this.news = null;
-    this.say(`You wrote: "${lineText(line)}" Come back tomorrow and see who was here after you.`, NEWS_S);
-    this.saveSoon = true;
+    const after = this.client.shared() ? "Come back tomorrow and see who was here after you." : "You are offline, so only you will read it.";
+    this.say(`You wrote: "${lineText(line)}" ${after}`, NEWS_S);
+    this.unsaved = true;
   }
 
   private tellOthers(): void {
     this.ctx.get("net").sendQuest("mark", HUT_QID, []);
-    this.saveSoon = true;
+    this.unsaved = true;
   }
 
-  friendActed(): void {
-    const s = this.ctx.state();
-    if (s.interior?.id !== HUT_ID) return;
-    clearTimeout(this.listenT);
-    this.listenT = window.setTimeout(() => void this.client.read(0), Math.random() * FRIEND_JITTER_MS);
+  private friendActed(id: number): void {
+    if (this.listenT || id === this.ctx.get("net").selfId || this.ctx.state().interior?.id !== HUT_ID) return;
+    const wait = Math.max(Math.random() * FRIEND_JITTER_MS, this.friendAt + FRIEND_GAP_MS - Date.now());
+    this.listenT = window.setTimeout(() => {
+      this.listenT = 0;
+      this.friendAt = Date.now();
+      void this.client.read(0);
+    }, wait);
   }
 
   private heard(r: HutReply): void {
@@ -348,13 +371,9 @@ class Hut {
     if (this.pop.isOpen()) this.drawBook(r);
   }
 
-  private wood(s: SimState): number {
-    return this.client.now(s)?.wood ?? 0;
-  }
-
   layout() {
     const s = this.ctx.state();
-    this.shownWood = this.wood(s);
+    this.shownWood = this.client.woodNow(s);
     this.shownLit = stoveBurns(s);
     return hutLayout(this.shownWood, this.shownLit);
   }
@@ -377,7 +396,7 @@ class Hut {
       if (inside) void this.stepIn(s);
     }
     if (this.pop.isOpen() && !this.at(s, BOOK_AT)) this.pop.hide();
-    if (inside && (this.shownLit !== stoveBurns(s) || this.shownWood !== this.wood(s))) this.ctx.get("interiors").refreshRoom(HUT_ID);
+    if (inside && (this.shownLit !== stoveBurns(s) || this.shownWood !== this.client.woodNow(s))) this.ctx.get("interiors").refreshRoom(HUT_ID);
   }
 
   private check(s: SimState): void {
@@ -386,9 +405,9 @@ class Hut {
     else if (this.signedBefore) void this.client.readNews();
     if (!s.interior) {
       const lit = stoveBurns(s);
-      if (lit !== this.shownLit || this.shownWood !== this.wood(s)) {
+      if (lit !== this.shownLit || this.shownWood !== this.client.woodNow(s)) {
         this.shownLit = lit;
-        this.shownWood = this.wood(s);
+        this.shownWood = this.client.woodNow(s);
         this.ctx.get("interiors").refreshRoom(HUT_ID);
       }
     }
@@ -396,6 +415,10 @@ class Hut {
 
   tick(s: SimState, dt: number): void {
     tickHut(s, dt);
+    if (this.unsaved) {
+      this.unsaved = false;
+      this.saveSoon = true;
+    }
     if (this.swing <= 0 || !this.atBlock(s)) return;
     const p = s.player;
     const want = Math.atan2(p.x - BLOCK_AT.x, p.z - BLOCK_AT.z);
@@ -437,7 +460,7 @@ class Hut {
       since = CHOP_S - this.swing;
       this.placeAxe(this.axes[i++], p.x, p.y, p.z, p.yaw, since);
     }
-    for (const r of this.ctx.get("net").remotes.map.values()) {
+    for (const r of this.ctx.get("net").remotes.list) {
       if (i >= AXES) break;
       const c = r.cur;
       if (!r.visible || !c || c.interior) continue;
@@ -447,7 +470,8 @@ class Hut {
       if (since < 0) since = at % CHOP_S;
     }
     const fallen = since < 0 ? 0 : THREE.MathUtils.clamp((since / CHOP_S - HIT_AT) / 0.16, 0, 1);
-    for (const [k, half] of this.log.halves.entries()) half.rotation.z = (k ? -1 : 1) * fallen * 1.35;
+    this.log.halves[0].rotation.z = fallen * 1.35;
+    this.log.halves[1].rotation.z = -fallen * 1.35;
   }
 
   frame(s: SimState, dt: number, realDt: number): void {
@@ -536,7 +560,7 @@ class Hut {
         (s) => this.useBook(s),
       ),
       addTodayLine({ id: "hut", order: 6, text: () => this.todayLine() }),
-      ctx.get("net").listenQuest(HUT_QID, () => this.friendActed()),
+      ctx.get("net").listenQuest(HUT_QID, (id) => this.friendActed(id)),
     ];
     this.installPose();
     ctx.onDispose(() => {

@@ -8,7 +8,8 @@ export const BOX_MAX = 24;
 export const WARDEN_LOGS = 6;
 export const BOOK_ROWS = 12;
 export const BOOK_DAYS = 30;
-export const VISITS_DAY_MAX = 400;
+export const VISITS_DAY_MAX = 200;
+export const PAGES_MAX = 300;
 
 export type HutAct = { a: "light" } | { a: "stack"; n: number } | { a: "sign"; line: number };
 
@@ -22,7 +23,6 @@ export interface HutReply {
   from: string;
   /** milliseconds the stove still burns */
   fire: number;
-  /** who lit it */
   lit: string;
   me: { left: number; took: number; line: number };
   rows: HutRow[];
@@ -30,6 +30,8 @@ export interface HutReply {
   since: { n: number; wood: number; warmed: string } | null;
   /** answer to an act: how many logs, or 1; 0 when it was not possible */
   done?: number;
+  /** 1 when the book takes no new names today */
+  full?: 1;
 }
 
 export const readableHut = (r: unknown): r is HutReply => {

@@ -1,5 +1,17 @@
 import { maySign, NO_LINE } from "../src/hut/lines";
-import { BOOK_DAYS, BOOK_ROWS, FIRE_LOGS, FIRE_MS, type HutAct, type HutReply, type HutRow, VISITS_DAY_MAX, WARDEN_LOGS, ARMS_MAX } from "../src/hut/proto";
+import {
+  BOOK_DAYS,
+  BOOK_ROWS,
+  FIRE_LOGS,
+  FIRE_MS,
+  type HutAct,
+  type HutReply,
+  type HutRow,
+  PAGES_MAX,
+  VISITS_DAY_MAX,
+  WARDEN_LOGS,
+  ARMS_MAX,
+} from "../src/hut/proto";
 import { fits, mayBurn } from "../src/hut/limits";
 import type { DayExec } from "./dayrunDb";
 
@@ -17,6 +29,7 @@ export function migrateHut(exec: DayExec): void {
     day INTEGER NOT NULL, who TEXT NOT NULL, nick TEXT NOT NULL, line INTEGER NOT NULL, stacked INTEGER NOT NULL, remain INTEGER NOT NULL,
     took INTEGER NOT NULL, warmed TEXT NOT NULL, warmedAt INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(day, who)) WITHOUT ROWID`);
   exec(`CREATE INDEX IF NOT EXISTS hut_who ON hut(who)`);
+  exec(`CREATE INDEX IF NOT EXISTS hut_ts ON hut(ts)`);
   exec(`CREATE TABLE IF NOT EXISTS hutfire(id INTEGER PRIMARY KEY, until INTEGER NOT NULL, nick TEXT NOT NULL)`);
 }
 
@@ -42,6 +55,8 @@ const fireNow = (exec: DayExec, now: number): { ms: number; nick: string } => {
   const ms = Math.max(0, num(f, "until") - now);
   return { ms, nick: ms ? String(f?.nick ?? "") : "" };
 };
+
+export const cameToday = (exec: DayExec, who: string, day: number): boolean => !!one(exec, `SELECT 1 AS n FROM hut WHERE day = ? AND who = ?`, day, who);
 
 function visit(exec: DayExec, v: HutVisitor): { stacked: number; took: number } | null {
   const had = one(exec, `SELECT stacked, took FROM hut WHERE day = ? AND who = ?`, v.day, v.who);
@@ -80,11 +95,11 @@ export function cleanAct(body: Record<string, unknown> | null): HutAct | null {
   return null;
 }
 
-/** Returns how many logs moved, or 1 for a signature; 0 when it is not possible now. */
-export function actInHut(exec: DayExec, act: HutAct, v: HutVisitor): number {
+/** Returns how many logs moved, or 1 for a signature; 0 when it is not possible now, null when the book is full for today. */
+export function actInHut(exec: DayExec, act: HutAct, v: HutVisitor): number | null {
   wardenCame(exec, v.day, v.now);
   const mine = visit(exec, v);
-  if (!mine) return 0;
+  if (!mine) return null;
   const wood = woodIn(exec, v.day);
   let done = 1;
   if (act.a === "light") {
@@ -104,6 +119,7 @@ export function actInHut(exec: DayExec, act: HutAct, v: HutVisitor): number {
     exec(`UPDATE hut SET line = ? WHERE day = ? AND who = ?`, act.line, v.day, v.who);
   }
   exec(`DELETE FROM hut WHERE day < ?`, v.day - BOOK_DAYS);
+  exec(`DELETE FROM hut WHERE ts < (SELECT ts FROM hut ORDER BY ts DESC LIMIT 1 OFFSET ?)`, PAGES_MAX - 1);
   return done;
 }
 
@@ -121,28 +137,69 @@ function sinceLast(exec: DayExec, who: string): HutReply["since"] {
   return { n: num(after, "n"), wood: num(after, "wood"), warmed: String(warmed?.warmed ?? "") };
 }
 
-export function readHut(exec: DayExec, who: string, day: number, now: number): HutReply {
-  wardenCame(exec, day, now);
-  const fire = fireNow(exec, now);
-  const next = one(exec, `SELECT nick FROM hut WHERE day >= ? AND remain > 0 ORDER BY day, ts, who LIMIT 1`, day - BOOK_DAYS);
-  const mine = who ? one(exec, `SELECT stacked, took, line FROM hut WHERE day = ? AND who = ?`, day, who) : undefined;
-  const rows = exec(
-    `SELECT day, who, nick, line, stacked, took, warmed FROM hut WHERE day >= ? AND (line >= 0 OR took > 0 OR stacked > 0) ORDER BY ts DESC, who LIMIT ?`,
-    day - BOOK_DAYS,
-    BOOK_ROWS,
-  );
-  return {
-    day,
-    wood: woodIn(exec, day),
-    from: String(next?.nick ?? ""),
-    fire: fire.ms,
-    lit: fire.nick,
-    me: { left: num(mine, "stacked"), took: num(mine, "took"), line: mine ? num(mine, "line") : NO_LINE },
-    rows: rows.map((r): HutRow => {
-      const own = !!who && r.who === who;
-      const signed = Number(r.line) >= 0;
-      return [Number(r.day), signed || own ? String(r.nick) : "", Number(r.line), Number(r.stacked), Number(r.took), own ? 1 : 0, own ? String(r.warmed) : ""];
-    }),
-    since: who ? sinceLast(exec, who) : null,
-  };
+interface Page {
+  day: number;
+  wood: number;
+  from: string;
+  rows: Record<string, unknown>[];
+}
+
+/** Keeps what is the same for every reader in memory: the free plan counts every row a query looks at. */
+export class HutBook {
+  private page: Page | null = null;
+
+  constructor(private readonly exec: DayExec) {}
+
+  /** Something in the table changed. */
+  turn(): void {
+    this.page = null;
+  }
+
+  private open(day: number, now: number): Page {
+    if (this.page?.day === day) return this.page;
+    const { exec } = this;
+    wardenCame(exec, day, now);
+    const next = one(exec, `SELECT nick FROM hut WHERE day >= ? AND remain > 0 ORDER BY day, ts, who LIMIT 1`, day - BOOK_DAYS);
+    const rows = exec(
+      `SELECT day, who, nick, line, stacked, took, warmed FROM hut WHERE day >= ? AND (line >= 0 OR took > 0 OR stacked > 0) ORDER BY ts DESC, who LIMIT ?`,
+      day - BOOK_DAYS,
+      BOOK_ROWS,
+    );
+    this.page = { day, wood: woodIn(exec, day), from: String(next?.nick ?? ""), rows };
+    return this.page;
+  }
+
+  act(act: HutAct, v: HutVisitor): number | null {
+    this.turn();
+    return actInHut(this.exec, act, v);
+  }
+
+  read(who: string, day: number, now: number): HutReply {
+    const { exec } = this;
+    const { wood, from, rows } = this.open(day, now);
+    const fire = fireNow(exec, now);
+    const mine = who ? one(exec, `SELECT stacked, took, line FROM hut WHERE day = ? AND who = ?`, day, who) : undefined;
+    return {
+      day,
+      wood,
+      from,
+      fire: fire.ms,
+      lit: fire.nick,
+      me: { left: num(mine, "stacked"), took: num(mine, "took"), line: mine ? num(mine, "line") : NO_LINE },
+      rows: rows.map((r): HutRow => {
+        const own = !!who && r.who === who;
+        const signed = Number(r.line) >= 0;
+        return [
+          Number(r.day),
+          signed || own ? String(r.nick) : "",
+          Number(r.line),
+          Number(r.stacked),
+          Number(r.took),
+          own ? 1 : 0,
+          own ? String(r.warmed) : "",
+        ];
+      }),
+      since: who ? sinceLast(exec, who) : null,
+    };
+  }
 }

@@ -9,7 +9,6 @@ export interface OwnHut {
 
 export interface HutState {
   v: 1;
-  /** chopped logs in the player's arms */
   logs: number;
   /** real seconds the stove still burns */
   fire: number;
@@ -22,6 +21,7 @@ export type HutCommand =
   | { a: "chop" }
   | { a: "stack"; n: number; first: boolean }
   | { a: "fire"; s: number }
+  | { a: "lit"; s: number }
   | { a: "signed"; day: number }
   | { a: "ownLight"; day: number }
   | { a: "ownStack"; day: number }

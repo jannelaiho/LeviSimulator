@@ -160,7 +160,6 @@ export function axeModel(): THREE.Group {
   return b.build(hutMats());
 }
 
-/** A log standing on the block, in two halves so that it can fall open. */
 export function logModel(): { group: THREE.Group; halves: [THREE.Object3D, THREE.Object3D] } {
   const group = new THREE.Group();
   const half = (s: number): THREE.Object3D => {

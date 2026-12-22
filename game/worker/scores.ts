@@ -40,7 +40,7 @@ import {
   type SummaryReply,
 } from "../src/scores/proto";
 import { dayCourse, type DayExec, dayOpen, migrateDayRuns, onCourse, putDayRun, readDay } from "./dayrunDb";
-import { actInHut, cleanAct, migrateHut, readHut } from "./hutDb";
+import { cameToday, cleanAct, HutBook, migrateHut } from "./hutDb";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -48,6 +48,8 @@ const IP_BURST = 30;
 const IP_REFILL_MS = 1000;
 const GHOST_BODY_MAX = 120_000;
 const HUT_BODY_MAX = 512;
+const HUT_NEW_BURST = 12;
+const HUT_NEW_MS = 10 * 60_000;
 const GHOST_PISTES = new Set<string>(ghostPisteIds);
 
 const json = (o: unknown, status = 200) =>
@@ -76,6 +78,7 @@ export class Scores extends DurableObject<Env> {
   private ipRate = new Map<string, Bucket>();
   private pruned = 0;
   private readonly exec: DayExec = (q, ...args) => this.sql.exec<Row>(q, ...args).toArray();
+  private readonly hut = new HutBook(this.exec);
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -124,7 +127,7 @@ export class Scores extends DurableObject<Env> {
       if (path === "/ghost") return await this.ghostList(url.searchParams.get("p"), who);
       if (path === "/ghost/run") return await this.ghostRun(url.searchParams.get("p"), url.searchParams.get("id"));
       if (path === "/dayrun") return this.dayGet(url.searchParams, who, now);
-      if (path === "/hut") return json(readHut(this.exec, who, dayOf(now), now));
+      if (path === "/hut") return json(this.hut.read(who, dayOf(now), now));
       return err(404, "Not found");
     }
     if (req.method !== "POST") return err(405, "Method not allowed");
@@ -173,7 +176,7 @@ export class Scores extends DurableObject<Env> {
     this.sql.exec(`UPDATE scores SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
     this.sql.exec(`UPDATE ghosts SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
     this.sql.exec(`UPDATE dayruns SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
-    this.sql.exec(`UPDATE hut SET nick = ? WHERE who = ? AND nick <> ?`, nick, who, nick);
+    if (this.exec(`UPDATE hut SET nick = ? WHERE who = ? AND nick <> ? RETURNING day`, nick, who, nick).length) this.hut.turn();
 
     const res: SubmitResult[] = [];
     const pushes: { board: string; value: number; period: Period }[] = [];
@@ -428,8 +431,11 @@ export class Scores extends DurableObject<Env> {
     if (!act) return err(400, "Nobody does that in the hut");
     const who = await hashWho(key, char);
     const day = dayOf(now);
-    const done = this.ctx.storage.transactionSync(() => actInHut(this.exec, act, { who, nick: cleanNick(body?.nick) || "Tourist", day, now }));
-    return json({ ...readHut(this.exec, who, day, now), done });
+    const ip = req.headers.get("cf-connecting-ip") ?? "local";
+    const crowded = !this.localTest && !cameToday(this.exec, who, day) && !this.take(this.ipRate, `n${ip}`, HUT_NEW_BURST, HUT_NEW_MS, wall);
+    const visitor = { who, nick: cleanNick(body?.nick) || "Tourist", day, now };
+    const done = crowded ? null : this.ctx.storage.transactionSync(() => this.hut.act(act, visitor));
+    return json({ ...this.hut.read(who, day, now), done: done ?? 0, ...(done === null && { full: 1 }) });
   }
 
   private ghostIndex(): Response {

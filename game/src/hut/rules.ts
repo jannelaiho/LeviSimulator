@@ -76,8 +76,11 @@ export function applyHutCommand(s: SimState, c: HutCommand): void {
       return;
     case "stack":
       return stacked(s, h, Math.min(h.logs, Math.max(0, Math.floor(c.n))), c.first);
+    case "lit":
+      s.stats.fun += FUN_LIGHT;
+      h.fire = Math.max(0, Math.min(FIRE_S, c.s));
+      return;
     case "fire":
-      if (c.s > 0 && h.fire <= 0) s.stats.fun += FUN_LIGHT;
       h.fire = Math.max(0, Math.min(FIRE_S, c.s));
       return;
     case "signed":

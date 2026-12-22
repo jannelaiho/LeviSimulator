@@ -5,7 +5,7 @@ import { drawAnimal } from "./animals";
 import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
 import { groundMaterials } from "./ground";
 import { INKS } from "./inks";
-import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawLampPool, drawSpark } from "./machines";
+import { drawBeacon, drawBeaconIcon, drawBubble, drawGlass, drawGuidingLight, drawLampPool, drawSpark } from "./machines";
 import { townPlan } from "./map";
 import { venueBoard, villageExtras } from "./paperwork";
 import { minding } from "./queue";
@@ -69,6 +69,7 @@ export default {
     lampPools: drawLampPool,
     beacons: drawBeacon,
     beaconIcons: drawBeaconIcon,
+    guidingLight: drawGuidingLight,
     people: drawCrowd,
     signs: mark("KUNTA_RAW"),
     room: paintRoomMaterials,

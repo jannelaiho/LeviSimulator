@@ -17,7 +17,18 @@ const ok = (c, m) => {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-const LIVE = { ipMinGapMs: 10_000, ipPerHour: 40, ipCommentsPerHour: 120, countNet: true };
+const LIVE = {
+  ipMinGapMs: 10_000,
+  ipPerHour: 40,
+  ipPerDay: 60,
+  ipCommentsPerHour: 120,
+  ipCommentsPerDay: 300,
+  ipCommentsPerPost: 40,
+  ipReportsPerDay: 20,
+  ipLikesPerPost: 10,
+  ipActs: 30,
+  countNet: true,
+};
 for (const [env, what] of [
   [{}, "no FEED_DEBUG var"],
   [{ FEED_DEBUG: undefined }, "FEED_DEBUG undefined"],
@@ -35,7 +46,10 @@ for (const [env, what] of [
 const dbg = netLimits({ FEED_DEBUG: "1" });
 ok(feedDebug({ FEED_DEBUG: "1" }), 'FEED_DEBUG "1": a test worker');
 ok(
-  dbg.ipMinGapMs === 0 && dbg.ipPerHour === Number.POSITIVE_INFINITY && dbg.ipCommentsPerHour === Number.POSITIVE_INFINITY && dbg.countNet === false,
+  dbg.ipMinGapMs === 0 &&
+    dbg.countNet === false &&
+    Object.entries(dbg).every(([k, v]) => k === "ipMinGapMs" || k === "countNet" || v === Number.POSITIVE_INFINITY) &&
+    same(Object.keys(dbg), Object.keys(LIVE)),
   'FEED_DEBUG "1": the network does not count',
 );
 ok(same(netLimits({}), LIVE), "asking with FEED_DEBUG on leaves the production limits as they were");

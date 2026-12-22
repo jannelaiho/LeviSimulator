@@ -6,7 +6,8 @@ import { alpineModel, loadAlpine } from "./alpine";
 import { surveyM } from "./fell";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
-import { rng } from "./util";
+import { softEdges } from "./softEdges";
+import { reseedableRng, rng } from "./util";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hiDetail, quality } from "../render/quality";
 import { ParkingGroup } from "../render/parking";
@@ -442,7 +443,7 @@ function vnoise(x: number, z: number, scale: number, seed: number): number {
   return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
 }
 
-function avoidMask(f: WorldFeatures, half: number, res: number, circles: number[], blurred?: { data: Uint8ClampedArray | null }): Uint8ClampedArray {
+function avoidMask(f: WorldFeatures, half: number, res: number, circles: number[]): Uint8ClampedArray {
   const c = document.createElement("canvas");
   c.width = c.height = res;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
@@ -478,14 +479,6 @@ function avoidMask(f: WorldFeatures, half: number, res: number, circles: number[
     ctx.beginPath();
     ctx.arc(X(circles[i]), X(circles[i + 1]), Math.max(1, circles[i + 2] * s), 0, Math.PI * 2);
     ctx.fill();
-  }
-  if (blurred) {
-    const b = document.createElement("canvas");
-    b.width = b.height = res;
-    const bctx = b.getContext("2d", { willReadFrequently: true })!;
-    bctx.filter = "blur(5px)";
-    bctx.drawImage(c, 0, 0);
-    blurred.data = bctx.getImageData(0, 0, res, res).data;
   }
   return ctx.getImageData(0, 0, res, res).data;
 }
@@ -663,15 +656,15 @@ export class Forest {
     this.maskGain = maskGain;
     this.densityAt = density;
     const MRES = 2048;
-    const soft: { data: Uint8ClampedArray | null } = { data: null };
-    const mask = avoidMask(f, half, MRES, avoidCircles, soft);
+    const mask = avoidMask(f, half, MRES, avoidCircles);
+    const soft = softEdges(mask, MRES);
     const mIdx = (x: number, z: number) => {
       const u = Math.min(MRES - 1, Math.max(0, Math.floor(((x + half) / (2 * half)) * MRES)));
       const v = Math.min(MRES - 1, Math.max(0, Math.floor(((z + half) / (2 * half)) * MRES)));
       return (v * MRES + u) * 4;
     };
     const blocked = (x: number, z: number) => mask[mIdx(x, z)] > 100;
-    const edgeAt = (x: number, z: number) => (soft.data ? soft.data[mIdx(x, z)] / 255 : 0);
+    const edgeAt = (x: number, z: number) => soft(((x + half) / (2 * half)) * MRES, ((z + half) / (2 * half)) * MRES);
     const clumpAt = (x: number, z: number) => vnoise(x, z, 70, 11) * 0.65 + vnoise(x, z, 23, 12) * 0.35;
     const ageAt = (x: number, z: number) => vnoise(x, z, 260, 13);
     this.isBlocked = blocked;
@@ -703,30 +696,34 @@ export class Forest {
     const sdim = Math.ceil((half * 2) / SMALL);
     const bdim = Math.ceil(sdim / GROUP);
     const buckets: number[][][] = Array.from({ length: sdim * sdim }, () => Array.from({ length: TYPES }, () => []));
+    // Every tree has its own dice: with one shared sequence, a pixel drawn differently by another browser would move every tree after it.
+    const dice = reseedableRng();
+    const roll = dice.next;
     for (let i = 0; i < cand.length; i += 4) {
-      if (r() > cand[i + 2] * k) continue;
       const x = cand[i],
         z = cand[i + 1],
         e = cand[i + 3];
+      dice.seed(hash2(Math.floor(x * 8), Math.floor(z * 8), 14) * 4294967296);
+      if (roll() > cand[i + 2] * k) continue;
       const up = THREE.MathUtils.smoothstep(e, 300, 415);
       const edge = THREE.MathUtils.smoothstep(edgeAt(x, z), 0.08, 0.45);
       const age = ageAt(x, z),
         cl = clumpAt(x, z);
       const birchP = 0.1 + 0.16 * edge + 0.08 * (1 - age) + 0.24 * THREE.MathUtils.smoothstep(vnoise(x, z, 45, 31), 0.62, 0.8) * (1 - up);
-      const roll = r();
+      const kind = roll();
       let type: TreeType;
-      if (roll < up * 0.82) type = 1;
-      else if (roll < up * 0.82 + birchP) type = 3;
-      else if (roll < up * 0.82 + birchP + 0.14 * (1 - up) * (0.4 + age)) type = 2;
+      if (kind < up * 0.82) type = 1;
+      else if (kind < up * 0.82 + birchP) type = 3;
+      else if (kind < up * 0.82 + birchP + 0.14 * (1 - up) * (0.4 + age)) type = 2;
       else type = 0;
       let h: number;
-      if (type === 1) h = 3 + r() * 4.5 * (1 - up * 0.4);
-      else if (type === 2) h = 9 + r() * 8;
-      else if (type === 3) h = 5 + r() * 7 * (1 - up * 0.6);
-      else h = (5 + r() * r() * 12) * (1 - up * 0.45);
+      if (type === 1) h = 3 + roll() * 4.5 * (1 - up * 0.4);
+      else if (type === 2) h = 9 + roll() * 8;
+      else if (type === 3) h = 5 + roll() * 7 * (1 - up * 0.6);
+      else h = (5 + roll() * roll() * 12) * (1 - up * 0.45);
       h *= (0.75 + 0.45 * age) * (0.85 + 0.3 * cl) * (1 - 0.3 * edge);
-      if (type !== 2 && r() < 0.07 + 0.2 * edge) h = 1.1 + r() * 2.6;
-      let w = h * (type === 1 ? 0.7 + r() * 0.35 : h < 4 ? 1.0 + r() * 0.4 : 0.8 + r() * 0.4);
+      if (type !== 2 && roll() < 0.07 + 0.2 * edge) h = 1.1 + roll() * 2.6;
+      let w = h * (type === 1 ? 0.7 + roll() * 0.35 : h < 4 ? 1.0 + roll() * 0.4 : 0.8 + roll() * 0.4);
       const vh = hash2(Math.floor(x * 5.1), Math.floor(z * 5.1), 51);
       w *= 0.86 + 0.3 * hash2(Math.floor(x * 5.1), Math.floor(z * 5.1), 52);
       if (type === 0 && h > 6 && vh < 0.14) {
@@ -735,7 +732,7 @@ export class Forest {
       }
       const cx = Math.min(sdim - 1, Math.floor((x + half) / SMALL));
       const cz = Math.min(sdim - 1, Math.floor((z + half) / SMALL));
-      buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, r() * Math.PI * 2, w, h, 0.8 + r() * 0.32);
+      buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, roll() * Math.PI * 2, w, h, 0.8 + roll() * 0.32);
     }
 
     {

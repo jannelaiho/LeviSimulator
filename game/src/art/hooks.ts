@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { BodyData } from "../npc/body/mesh";
 import type { SlimBloomPass } from "../render/bloom";
 import type { SkyPalette } from "../world/sky";
 
@@ -29,14 +30,19 @@ export interface ArtShaders {
   snow: string;
   snowNormal: string;
   snowGlow: string;
+  /** Low graphics only: the lines that turn `gl_FragColor` into finished colour. Pair it with `lowColor`. */
+  lowTone: string;
 }
 
 export interface ArtValues {
   roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
   shadow: { size: number; bias: number; normalBias: number; radius: number };
-  outline: { line: number; lineFar: number; ao: number };
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
   squareTree: { lean(height: number): number; starY: number };
+  /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
+  outline: { line: number; lineFar: number; ao: number; allowed: boolean };
+  /** The new people's meshes, once, as they load. */
+  body: BodyData;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
 }
@@ -99,6 +105,8 @@ export interface ArtStyle {
   /** Change the colours and strengths in place, once, before the sky is built. */
   paintSky?(palette: SkyPalette): void;
   screen?(): ArtScreen;
+  /** `shaders.lowTone` for a colour that reaches the screen without a shader. */
+  lowColor?(from: THREE.Color, exposure: number, out: THREE.Color): THREE.Color;
   onSky?(sky: ArtSkyFrame): void;
   onFrame?(frame: ArtFrame): void;
 }
@@ -132,6 +140,8 @@ export function artPaintSky(palette: SkyPalette): void {
 }
 
 export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? null;
+
+export const artLowColor = (): ArtStyle["lowColor"] => ask("lowColor")?.lowColor;
 
 export const artOnSky = (): ArtStyle["onSky"] => ask("onSky")?.onSky?.bind(style);
 

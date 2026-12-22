@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { Role } from "../drive/vehicleLook";
 import type { BodyData } from "../npc/body/mesh";
+import type { Look } from "../npc/rigTypes";
 import type { ClimbShape } from "../sim/climbShapeTypes";
 import type { SlimBloomPass } from "../render/bloom";
 import type { MapLook } from "../maps/mapPaint";
@@ -154,6 +155,8 @@ export interface ArtValues {
   karaokeStrip: boolean;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
+  /** Whoever clears the snow in front of a hotel or a shop, once each time somebody starts. */
+  snowShoveller: Look;
 }
 
 /** Changes the shape of a finished building: walls, roof, doors, windows and signs all move together. */
@@ -200,6 +203,8 @@ export interface ArtModels {
 export interface ArtSkyFrame {
   hours: number;
   twilight: number;
+  /** Height of the real sun in degrees, below zero under the horizon, whatever the weather or the season. */
+  sunDeg: number;
   sun: number;
   cloud: number;
   snow: number;

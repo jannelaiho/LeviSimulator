@@ -305,4 +305,17 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
+{
+  disk.clear();
+  const s = new M.CharStore();
+  const c = s.create("Aino", look);
+  s.writeSave(c.id, `{"a":1}`);
+  full = true;
+  ok(!s.writeSave(c.id, `{"a":2}`) && !s.isKept(c.id), "a save the storage refuses is reported");
+  ok(s.readSave(c.id) === `{"a":2}` && s.packJson(c.id, {}).includes(`"a":2`), "going on, a code and a backup still have the refused save");
+  ok(new M.CharStore().readSave(c.id) === `{"a":1}`, "the older save is still on disk");
+  full = false;
+  ok(s.writeSave(c.id, `{"a":3}`) && s.isKept(c.id) && new M.CharStore().readSave(c.id) === `{"a":3}`, "with room again the next save is written");
+}
+
 process.exit(bad ? 1 : 0);

@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { audio } from "../audio";
-import type { Command, SimState } from "../sim/types";
-import { LAST_SONG, LAST_SONG_H, type ClubConcept } from "../sim/clubs";
+import type { Command, ItemId, SimState } from "../sim/types";
+import { ROUND_PRICE } from "../sim/party";
+import { CLUB_CLOSE_H, CLUB_OPEN_H, LAST_SONG, LAST_SONG_H, type ClubConcept } from "../sim/clubs";
 import type { InteriorLayout, Point } from "./layout";
 import type { BuiltInterior } from "./buildTypes";
 
@@ -16,6 +17,7 @@ export function strobeLevel(bar: number, beat: number): number {
 export interface ClubFxHooks {
   push(cmd: Command): void;
   toast(text: string, kind?: "info" | "good" | "bad"): void;
+  sells(item: ItemId): boolean;
   startAnim(kind: string, dur: number): void;
   sfx(kind: "bell" | "knock"): void;
   parent: HTMLElement;
@@ -92,16 +94,19 @@ export class ClubFx {
       }
       case "roundbell": {
         H.sfx("bell");
+        H.push({ type: "act", action: "kippis" });
+        if (s.stats.money < ROUND_PRICE) return true;
         window.setTimeout(() => H.sfx("bell"), 260);
         audio.play("kippis", null, { gain: 0.9, delay: 0.5 });
         audio.play("cheer", null, { delay: 0.9, gain: 0.9 });
-        H.push({ type: "act", action: "kippis" });
         return true;
       }
       case "luge": {
+        const pours = H.sells("jaalasi");
+        H.push({ type: "buy", item: "jaalasi" });
+        if (!pours) return true;
         audio.play("glass", null, { gain: 0.6 });
         audio.play("gulp", null, { gain: 0.7, delay: 0.7 });
-        H.push({ type: "buy", item: "jaalasi" });
         H.toast(
           "The ice bartender pours kossu into the top of the luge. It slides down the ice, round a curve, into your mouth. Your teeth file a complaint.",
           "info",
@@ -123,7 +128,9 @@ export class ClubFx {
           H.toast('"Not in that state. VIP means Very Important Posture."', "bad");
           return true;
         }
+        const served = H.sells("magnum");
         H.push({ type: "buy", item: "magnum" });
+        if (!served) return true;
         audio.play("cheer", null, { gain: 0.7, delay: 0.4 });
         if (g) {
           const plat = lay.platforms.reduce<(typeof lay.platforms)[number] | null>((a, q) => (!a || q.h > a.h ? q : a), null);
@@ -146,13 +153,13 @@ export class ClubFx {
     const c = lay.concept as ClubConcept | undefined;
     if (!c) return;
     const h = ((hour % 24) + 24) % 24;
-    const last = h >= LAST_SONG_H && h < LAST_SONG_H + 0.5;
+    const last = h >= LAST_SONG_H && h < CLUB_CLOSE_H;
     if (last && this.lastSongDay !== day) {
       this.lastSongDay = day;
       this.h.toast(LAST_SONG[c], "info");
       audio.play("cheer", null, { gain: 0.7 });
     }
-    const want = last ? Math.max(0, (h - LAST_SONG_H - 0.15) / 0.35) : h >= LAST_SONG_H + 0.5 && h < 6 ? 1 : 0;
+    const want = last ? Math.max(0, (h - LAST_SONG_H - 0.15) / 0.35) : h >= CLUB_CLOSE_H && h < CLUB_OPEN_H ? 1 : 0;
     this.houseK += (want - this.houseK) * Math.min(1, dt * 0.8);
     const hemi = this.hemi(built);
     if (hemi) {

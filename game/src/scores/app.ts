@@ -2,6 +2,7 @@ import { BOARDS, boardOf, type BoardDef } from "./boards";
 import { fmtScore, PERIOD_NAME, PERIODS, type BoardReply, type Period, type SummaryReply } from "./proto";
 import type { Pb } from "./store";
 import { TOUCH } from "../ui/device";
+import { onTouch } from "../ui/touchTexts";
 
 export interface PhoneScoresApp {
   name: string;
@@ -251,7 +252,7 @@ export class ScoresApp {
         const pick = [...open.slice(k), ...open.slice(0, k)].slice(0, 3);
         html += `<div class="ph-sec">${s ? "Up for grabs" : "Try next"}</div>`;
         for (const def of pick)
-          html += `<button class="sc-b" data-b="${def.id}"><span class="n"><b>${esc(def.title)}</b><small>${esc(def.how ?? "")}</small></span></button>`;
+          html += `<button class="sc-b" data-b="${def.id}"><span class="n"><b>${esc(def.title)}</b><small>${esc(onTouch(def.how ?? ""))}</small></span></button>`;
       }
     }
     this.h.extras?.().forEach((extra, i) => {
@@ -280,7 +281,7 @@ export class ScoresApp {
   private async drawBoard(body: HTMLElement, gen: number, def: BoardDef): Promise<void> {
     const online = this.h.online();
     const pb = this.h.pbs()[def.id];
-    const head = `<div class="sc-h"><b>${esc(def.title)}</b>${def.how ? `<small>${esc(def.how)}</small>` : ""}</div>`;
+    const head = `<div class="sc-h"><b>${esc(def.title)}</b>${def.how ? `<small>${esc(onTouch(def.how))}</small>` : ""}</div>`;
     const best = pb ? `<span>Best <b>${fmtScore(def, pb.v)}</b></span>` : "";
     if (!online) {
       body.innerHTML = `${head}<div class="sc-you"><span>${pb ? "Offline: the table needs a connection." : "No best yet."}</span>${best}</div>`;

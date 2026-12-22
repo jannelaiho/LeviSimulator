@@ -236,7 +236,7 @@ export class Hud {
 
   toast(t: Toast): void {
     const text = stripEmoji(t.text);
-    if ((this.cur && this.cur.e.textContent === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
+    if ((this.cur && stripEmoji(this.cur.t.text) === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
     if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);
     if (this.cur && t.kind === "bad" && !t.after) {
       this.hideCur(0);

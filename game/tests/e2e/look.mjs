@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
+import { installPictureView } from "./helpers/pictureView.mjs";
 import { installSeed } from "./helpers/seededPage.mjs";
 import {
   GPU_ARGS,
@@ -19,7 +20,7 @@ import {
   watchErrors,
   worldTo,
 } from "./lib.mjs";
-import { checkScenes, readPictures } from "./look-pictures.mjs";
+import { checkScenes, readCrop, readPictures } from "./look-pictures.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
 function selfTimes(profile, frames, top) {
@@ -103,6 +104,9 @@ const opt = {
   size: "",
   freeze: false,
   cam: null,
+  hide: null,
+  only: null,
+  crop: null,
 };
 const WITH_VALUE = new Set([
   "at",
@@ -126,10 +130,13 @@ const WITH_VALUE = new Set([
   "dpr",
   "size",
   "cam",
+  "hide",
+  "only",
+  "crop",
 ]);
 const stops = [];
 const steps = [];
-const STEPS = new Set(["do", "shot", "time", "weather", "cam"]);
+const STEPS = new Set(["do", "shot", "time", "weather", "cam", "hide", "only", "crop"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -150,7 +157,7 @@ if (!base || !outDir) {
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--style <id>] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
   );
   process.exit(2);
 }
@@ -192,6 +199,8 @@ stops.forEach((s, i) => {
 const SIZE = /^(\d+)x(\d+)$/.exec(opt.size || "");
 if (opt.size && !SIZE) throw new Error("--size is WIDTHxHEIGHT, e.g. 640x360");
 for (const p of pictures) if (p.cam) p.cam = p.cam.split(",").map(Number);
+const view = SIZE ? { width: Number(SIZE[1]), height: Number(SIZE[2]) } : opt.phone ? { width: 844, height: 390 } : { width: 1280, height: 720 };
+for (const p of pictures) if (p.crop) p.crop = readCrop(p.crop, view);
 const cams = pictures.flatMap((p) => (p.cam ? [p.cam] : []));
 if (cams.some((c) => c.length !== 6 || c.some(Number.isNaN))) throw new Error("--cam is x,y,z,lookX,lookY,lookZ");
 if (opt.freeze && (!SOFTWARE || opt.perf || opt.roots))
@@ -449,7 +458,20 @@ async function runSteps(page, codes) {
   return results;
 }
 
-async function takePicture(page, { shot, cam = null, last = null }, stop) {
+async function takePicture(page, picture, stop) {
+  const { hide, only, crop } = picture;
+  if (!pictures.some((p) => p.hide || p.only || p.crop)) return drawPicture(page, picture, stop);
+  await page.evaluate(`(${installPictureView})(window, ${JSON.stringify({ hide, only, offset: crop?.offset })})`);
+  try {
+    // where the game draws every frame itself, the next ones have to be drawn this way first
+    if (!SOFTWARE && SEED === null) await frames(page, 3);
+    return await drawPicture(page, picture, stop);
+  } finally {
+    await page.evaluate(() => window.__pictureView.remove());
+  }
+}
+
+async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) {
   let result = null;
   if (opt.freeze) {
     // the last step and the render share one page call: a frame between them would lose a short effect
@@ -489,16 +511,17 @@ async function takePicture(page, { shot, cam = null, last = null }, stop) {
   }
   if (SEED !== null) await page.evaluate(() => window.__seed.settleHud());
   const file = path.join(outDir, `${shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
-  await page.screenshot({ path: file, timeout: 30000 * SLACK });
+  const view = await page.evaluate(() => window.__pictureView?.report());
+  if (view?.missing.length) throw new Error(`no mesh called ${view.missing.join(", ")} at ${stop.where}; names there: ${view.names.join(", ")}`);
+  await page.screenshot({ path: file, timeout: 30000 * SLACK, ...(crop ? { clip: crop.clip } : {}) });
   const drawn = await page.evaluate(() => (({ calls, triangles }) => ({ calls, triangles }))(window.__levi.renderer.info.render));
-  return { line: { shot: file, ...drawn }, result };
+  return { line: { shot: file, ...(view?.hidden ? { hidden: view.hidden } : {}), ...drawn }, result };
 }
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 let failed = false;
 let page;
 try {
-  const view = SIZE ? { width: Number(SIZE[1]), height: Number(SIZE[2]) } : opt.phone ? { width: 844, height: 390 } : { width: 1280, height: 720 };
   const ctx = await browser.newContext(
     opt.phone
       ? { viewport: view, deviceScaleFactor: Number(opt.dpr || 2), isMobile: true, hasTouch: true }

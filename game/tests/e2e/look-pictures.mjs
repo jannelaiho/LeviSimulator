@@ -1,6 +1,9 @@
+const LISTS = new Set(["do", "hide", "only"]);
+const ONE_PICTURE = ["hide", "only", "crop"];
+
 /**
  * Groups look.mjs's ordered steps ([option, value]) into pictures: each --shot takes the steps given since the one before
- * it, and --time, --weather and --cam hold until they are given again. With one --shot the order does not matter.
+ * it, and only --time, --weather and --cam hold until they are given again. With one --shot the order does not matter.
  */
 export function readPictures(steps) {
   const pictures = [];
@@ -11,19 +14,40 @@ export function readPictures(steps) {
       if (pictures.some((p) => p.shot === v)) throw new Error(`two pictures are called ${v}`);
       pictures.push({ ...next, shot: v });
       next = { ...next, do: [] };
+      for (const one of ONE_PICTURE) delete next[one];
       trailing = "";
       continue;
     }
     trailing = k;
-    if (k === "do") next.do.push(v);
+    if (LISTS.has(k)) next[k] = [...(next[k] ?? []), v];
     else next[k] = v;
   }
   if (pictures.length > 1) {
     if (trailing) throw new Error(`--${trailing} after the last --shot does nothing: put it before the picture it is for`);
     return pictures;
   }
-  const [only] = pictures;
-  return [{ ...next, do: [...(only?.do ?? []), ...next.do], ...(only ? { shot: only.shot } : {}) }];
+  const picture = { ...pictures[0], ...next };
+  for (const k of LISTS) if (picture[k]) picture[k] = [...(pictures[0]?.[k] ?? []), ...(next[k] ?? [])];
+  const given = ONE_PICTURE.find((k) => picture[k]);
+  if (given && !picture.shot) throw new Error(`--${given} changes a picture: give a --shot too`);
+  return [picture];
+}
+
+/**
+ * --crop x,y,w,h (CSS pixels of the whole picture) drawn as large as the viewport allows: the part of the view to render,
+ * which has the viewport's shape, and the part of that to save.
+ */
+export function readCrop(text, view) {
+  const [x, y, w, h] = text.split(",").map(Number);
+  if (text.split(",").length !== 4 || !(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= view.width && y + h <= view.height))
+    throw new Error(`--crop is x,y,width,height within the ${view.width}x${view.height} picture`);
+  const scale = Math.min(view.width / w, view.height / h);
+  const [width, height] = [view.width / scale, view.height / scale];
+  const [left, top] = [(width - w) / 2, (height - h) / 2];
+  return {
+    offset: [view.width, view.height, x - left, y - top, width, height],
+    clip: { x: left * scale, y: top * scale, width: w * scale, height: h * scale },
+  };
 }
 
 /** At the next stop the first picture would inherit a time or weather that only a later one sets. */

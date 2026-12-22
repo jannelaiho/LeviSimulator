@@ -21,21 +21,21 @@ export class FieldFrame {
     this.z0 = a[1];
   }
   x(s: number, l: number): number {
-    return this.x0 + this.ux * s + this.uz * l;
+    return this.x0 + this.ux * s - this.uz * l;
   }
   z(s: number, l: number): number {
-    return this.z0 + this.uz * s - this.ux * l;
+    return this.z0 + this.uz * s + this.ux * l;
   }
   s(x: number, z: number): number {
     return (x - this.x0) * this.ux + (z - this.z0) * this.uz;
   }
   l(x: number, z: number): number {
-    return (x - this.x0) * this.uz - (z - this.z0) * this.ux;
+    return (z - this.z0) * this.ux - (x - this.x0) * this.uz;
   }
   /** The world yaw of something facing `dir` in the field's own frame. */
   yaw(dir: number): number {
     const c = Math.cos(dir),
       n = Math.sin(dir);
-    return Math.atan2(-(this.ux * c + this.uz * n), -(this.uz * c - this.ux * n));
+    return Math.atan2(-(this.ux * c - this.uz * n), -(this.uz * c + this.ux * n));
   }
 }

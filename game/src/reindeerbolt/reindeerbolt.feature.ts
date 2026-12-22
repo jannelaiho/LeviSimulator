@@ -4,10 +4,12 @@ import { Actors } from "../events/actors";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import type { Happening } from "../events/schedule";
 import { realSecs } from "../huskyrun/sim";
+import { animalMove, NAV } from "../npc/animalNav";
+import { angDiff } from "../npc/rng";
 import { unseen, type Sight } from "../npc/sight";
 import type { SimState } from "../sim/types";
 import { BOLT_FROM, BOLT_TO, boltSpot, FieldFrame } from "./field";
-import { catchPay, FLIGHT_R, goTo, HOME, newBolter, resetBolter, runAlone, stepBolter, type Bolter, type Chaser, type Mood } from "./sim";
+import { catchPay, FLIGHT_R, goTo, HOME, newBolter, resetBolter, runAlone, stepBolter, type Bolter, type Chaser, type Mood, type Slide } from "./sim";
 import { BoltView } from "./view";
 
 declare module "../features/context" {
@@ -47,12 +49,16 @@ export const handlerLine = (mood: Mood, turn: number): string => {
 export class BoltGlue {
   stage: Stage = "off";
   readonly deer: Bolter = newBolter();
+  /** Set when the day has to be looked up again at once. */
+  stale = false;
   private id = "";
   private claimed = loadClaimed(CLAIMED_KEY);
   private forced: Happening | null = null;
   private readonly chaser: Chaser = { s: 0, l: 0, loud: false };
   private lastNear = -1;
   private closing = 0;
+
+  constructor(private readonly slide?: Slide) {}
 
   /** The day's bolt from setting up to packing up, or null. */
   pick(list: readonly Happening[], now: number): Happening | null {
@@ -82,11 +88,11 @@ export class BoltGlue {
     }
     if (this.stage === "loose" && now >= h.end) this.stage = "homing";
     if (this.stage === "homing" || this.stage === "held") {
-      const there = goTo(this.deer, dt, TIED.s, TIED.l, this.stage === "homing" ? 5.5 : 1.6, TIED.dir);
+      const there = goTo(this.deer, dt, TIED.s, TIED.l, this.stage === "homing" ? 5.5 : 1.6, TIED.dir, this.slide);
       if (there) this.stage = "held";
       return 0;
     }
-    if (dt <= 0 || !stepBolter(this.deer, dt, this.watch(player, dt), this.closing)) return 0;
+    if (dt <= 0 || !stepBolter(this.deer, dt, this.watch(player, dt), this.closing, this.slide)) return 0;
     this.stage = "held";
     this.claimed = h.id;
     saveClaimed(CLAIMED_KEY, h.id);
@@ -104,7 +110,7 @@ export class BoltGlue {
     } else if (now < h.start || now >= h.end) this.tie(now < h.start ? "tied" : "held");
     else {
       this.stage = "loose";
-      runAlone(this.deer, realSecs(now - h.start));
+      runAlone(this.deer, realSecs(now - h.start), this.slide);
     }
   }
 
@@ -137,6 +143,7 @@ export class BoltGlue {
   force(now: number, lead = 0): void {
     this.claimed = "";
     this.id = "";
+    this.stale = true;
     this.forced = {
       id: `debug:bolt:${now}`,
       kind: "bolt",
@@ -165,7 +172,18 @@ export default defineFeature("reindeerbolt", {
     const ground = (x: number, z: number) => ctx.world.heightAt(x, z);
     const view = new BoltView(ground);
     ctx.scene.add(view.group);
-    const glue = new BoltGlue();
+    const foot = { x: 0, z: 0 };
+    const slide: Slide = (b, s0, l0, dt) => {
+      foot.x = f.x(s0, l0);
+      foot.z = f.z(s0, l0);
+      if (!animalMove(ctx.world, foot, f.x(b.s, b.l) - foot.x, f.z(b.s, b.l) - foot.z, 0.6, null, dt)) return;
+      b.s = f.s(foot.x, foot.z);
+      b.l = f.l(foot.x, foot.z);
+      const along = Math.atan2(f.l(NAV.x - NAV.nz, NAV.z + NAV.nx) - f.l(NAV.x, NAV.z), f.s(NAV.x - NAV.nz, NAV.z + NAV.nx) - f.s(NAV.x, NAV.z));
+      const turn = angDiff(b.dir, along);
+      b.dir += (Math.abs(turn) > Math.PI / 2 ? angDiff(b.dir, along + Math.PI) : turn) * Math.min(1, dt * 8);
+    };
+    const glue = new BoltGlue(slide);
     const actors = new Actors();
     actors.brawl = ctx.npcs.brawl;
     let sight: Sight | null = null;
@@ -224,8 +242,9 @@ export default defineFeature("reindeerbolt", {
       const s = fr.state;
       const now = s.time;
       const m = Math.floor(now);
-      if (m !== minute) {
+      if (m !== minute || glue.stale) {
         minute = m;
+        glue.stale = false;
         today = glue.pick(events.rules.around(now), now);
       }
       const dt = fr.paused || !fr.playing ? 0 : Math.min(fr.dt, 0.1);

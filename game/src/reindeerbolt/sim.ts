@@ -1,10 +1,10 @@
 import { clamp } from "../sim/state";
 import { angDiff } from "../npc/rng";
 
-/** Everything here is in the race field's own metres: `s` along the course from the start line, `l` across it, away from the betting stand. */
-export const HOME = { s: 4, l: 21 };
-export const GROUND = { s0: -14, s1: 112, l0: 19, l1: 48 };
-const LOOP = { s: 56, l: 33, rs: 28, rl: 10 };
+/** Everything here is in the race field's own metres: `s` along the course from the start line, `l` across it towards the betting stand, which is the open side. */
+export const HOME = { s: 32, l: 21 };
+export const GROUND = { s0: -14, s1: 112, l0: 19, l1: 44 };
+const LOOP = { s: 74, l: 32, rs: 24, rl: 10 };
 const LOOP_AT_START = -2.6;
 
 export const FLIGHT_R = 13;
@@ -52,8 +52,11 @@ const freeSpeed = (age: number): number => {
   return 5 - 3 * tired;
 };
 
+/** Puts a step that ran into a trunk or a wall right, given where it began. */
+export type Slide = (b: Bolter, s0: number, l0: number, dt: number) => void;
+
 /** `closing` is how fast the chaser is coming nearer in metres a second. Returns true when the deer has reached its handler. */
-export function stepBolter(b: Bolter, dt: number, chaser: Chaser | null, closing: number): boolean {
+export function stepBolter(b: Bolter, dt: number, chaser: Chaser | null, closing: number, slide?: Slide): boolean {
   if (dt <= 0) return false;
   b.age += dt;
   b.panicT = Math.max(0, b.panicT - dt);
@@ -111,19 +114,22 @@ export function stepBolter(b: Bolter, dt: number, chaser: Chaser | null, closing
 
   b.dir += clamp(angDiff(b.dir, Math.atan2(toL, toS)), -turn * dt, turn * dt);
   b.v += clamp(want - b.v, -6 * dt, 7 * dt);
+  const s0 = b.s,
+    l0 = b.l;
   b.s = clamp(b.s + Math.cos(b.dir) * b.v * dt, GROUND.s0, GROUND.s1);
   b.l = clamp(b.l + Math.sin(b.dir) * b.v * dt, GROUND.l0, GROUND.l1);
+  slide?.(b, s0, l0, dt);
   return b.age > 8 && b.mood !== "panic" && Math.hypot(HOME.s - b.s, HOME.l - b.l) < CATCH_R;
 }
 
 /** Where it has got to by itself after `secs`, for a player who turns up in the middle of it. */
-export function runAlone(b: Bolter, secs: number): void {
+export function runAlone(b: Bolter, secs: number, slide?: Slide): void {
   resetBolter(b);
-  for (let t = 0; t + 0.05 <= secs; t += 0.05) stepBolter(b, 0.05, null, 0);
+  for (let t = 0; t + 0.05 <= secs; t += 0.05) stepBolter(b, 0.05, null, 0, slide);
 }
 
 /** Trots or walks to a spot and stands there; true once it has arrived. */
-export function goTo(b: Bolter, dt: number, s: number, l: number, speed: number, face: number): boolean {
+export function goTo(b: Bolter, dt: number, s: number, l: number, speed: number, face: number, slide?: Slide): boolean {
   const ds = s - b.s,
     dl = l - b.l;
   const d = Math.hypot(ds, dl);
@@ -134,8 +140,11 @@ export function goTo(b: Bolter, dt: number, s: number, l: number, speed: number,
   if (there) b.v = 0;
   else {
     const step = Math.min(d, b.v * dt);
+    const s0 = b.s,
+      l0 = b.l;
     b.s += (ds / d) * step;
     b.l += (dl / d) * step;
+    slide?.(b, s0, l0, dt);
   }
   return there;
 }

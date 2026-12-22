@@ -1,17 +1,22 @@
 import { deed } from "../sim/deeds";
+import { Actors } from "../events/actors";
+import { FEAT, type Look } from "../npc/rig";
+import { disposeCake, PieceView } from "./model";
+import { SPAN_M } from "./barrow";
+import { wallsOf } from "../npc/walls";
+import { piecePose } from "./pose";
+import { CakeShare } from "./share";
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { audio, type PlayOpts } from "../audio";
 import { PRIORITY, registerAction } from "../player/actions";
 import { doneEncounters, keepStarted, recallClaimed, saveClaimed } from "../events/done";
-import { seedT, type Happening } from "../events/schedule";
+import { seedDay, seedT, type Happening } from "../events/schedule";
 import { pickFar } from "../lostTourist/rules";
 import { hash01 } from "../npc/rng";
 import { driveOf } from "../sim/vehicle";
-import { CRASH_HIT, DRIVE_WOBBLE_CAP, LINES, payout, REACH, SHOP_REACH, type Stage, TAXI_HIT, WARN, wobbleRate } from "./rules";
+import { CRASH_HIT, DRIVE_WOBBLE_CAP, LINES, payout, REACH, sharedPayout, SHOP_REACH, type Stage, TAXI_HIT, WARN, wobbleRate } from "./rules";
 import { onFoot } from "../player/onFoot";
-import { addMesh } from "../render/addMesh";
-import { artMaterial } from "../art/hooks";
 
 declare module "../sim/deeds" {
   interface Deeds {
@@ -21,26 +26,32 @@ declare module "../sim/deeds" {
 
 declare module "../features/context" {
   interface Handles {
-    weddingCake: { stage: Stage | null; cake: number };
+    weddingCake: { stage: Stage | null; cake: number; share: CakeShare };
   }
 }
 
 const CLAIMED_KEY = "levi.weddingcake.claimed";
 
-const mat = (c: string) => artMaterial("things", new THREE.MeshLambertMaterial({ color: c }));
+const col = (hex: string) => new THREE.Color(hex);
 
-function buildCouple(): THREE.Group {
-  const g = new THREE.Group();
-  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => addMesh(g, geo, m, x, y, z);
-  const skin = mat("#e0ac8a");
-  add(new THREE.CylinderGeometry(0.2, 0.55, 1.1, 12), mat("#f6f2ea"), -0.5, 0.55, 0);
-  add(new THREE.CylinderGeometry(0.22, 0.2, 0.5, 10), mat("#f6f2ea"), -0.5, 1.35, 0);
-  add(new THREE.SphereGeometry(0.15, 10, 8), skin, -0.5, 1.72, 0);
-  add(new THREE.BoxGeometry(0.4, 0.75, 0.3), mat("#1d1f2b"), 0.5, 1.1, 0);
-  add(new THREE.BoxGeometry(0.36, 0.7, 0.26), mat("#1d1f2b"), 0.5, 0.35, 0);
-  add(new THREE.SphereGeometry(0.15, 10, 8), skin, 0.5, 1.68, 0);
-  add(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 10), mat("#111"), 0.5, 1.86, 0);
-  return g;
+function brideLook(l: Look): void {
+  l.jacket = col("#f1eee6");
+  l.pants = col("#f1eee6");
+  l.boot = col("#8a7a66");
+  l.glove = col("#b0302c");
+  l.hair = col("#7a3a1e");
+  l.hatless = true;
+  l.feat = FEAT.HAIR | FEAT.BRAIDS | FEAT.MITTEN | FEAT.FUR_TRIM | FEAT.MOUTH_O;
+}
+
+function groomLook(l: Look): void {
+  l.jacket = col("#17191e");
+  l.pants = col("#17191e");
+  l.accent = col("#e6e4de");
+  l.scarf = col("#e6e4de");
+  l.hatless = true;
+  l.scale = 1.06;
+  l.feat = FEAT.HAIR | FEAT.REFLECT | FEAT.GLOVE;
 }
 
 type Sim = ReturnType<AppContext["state"]>;
@@ -48,14 +59,15 @@ type WeddingSt = ReturnType<typeof createState>;
 
 function createState(ctx: AppContext) {
   const events = ctx.get("events");
-  const couple = buildCouple();
-  couple.visible = false;
-  ctx.scene.add(couple);
+  const actors = new Actors();
+  ctx.npcs.extras.push(actors.draw);
   return {
     ctx,
     events,
     P: events.places,
-    couple,
+    actors,
+    share: null as CakeShare | null,
+    piece: null as PieceView | null,
     claimed: recallClaimed(CLAIMED_KEY),
     forced: null as Happening | null,
     today: null as Happening | null,
@@ -69,7 +81,8 @@ function createState(ctx: AppContext) {
     cake: 100,
     secs: 0,
     metres: 0,
-    ruined: 0,
+    /** asked the couple, so without the long cake there is still one to fetch */
+    wanted: false,
     warned: 0,
     wasCrashed: false,
     wasTaxi: false,
@@ -90,6 +103,21 @@ function aim(st: WeddingSt, x: number, z: number, label: string, icon: string) {
   st.target.label = label;
   st.target.icon = icon;
   st.events.setErrand("wedding", st.target);
+}
+
+const shopFor = (st: WeddingSt, h: Happening): [number, number] => {
+  const [x, z] = pickFar(st.P.shops, [h.x, h.z], hash01(seedT(h), 89, 0x7764));
+  return [x, z];
+};
+
+function toShop(st: WeddingSt) {
+  const h = live(st);
+  if (!h) return reset(st);
+  st.stage = "fetch";
+  st.stageId = h.id;
+  st.started = true;
+  st.shop = shopFor(st, h);
+  aim(st, st.shop[0], st.shop[1], "Shop: wedding cake", "🎂");
 }
 
 function reset(st: WeddingSt) {
@@ -118,7 +146,7 @@ function hurt(st: WeddingSt, by: number) {
   st.cake = Math.max(0, st.cake - by);
   if (st.cake <= 0) {
     st.stage = "fetch";
-    st.ruined++;
+    if (st.share) st.share.job.ruined++;
     aim(st, st.shop[0], st.shop[1], "Shop: another cake", "🎂");
     st.ctx.toast(LINES.ruined, "bad");
     sound(st, "splat", p.x, p.z);
@@ -133,12 +161,146 @@ function hurt(st: WeddingSt, by: number) {
   }
 }
 
+function drawCouple(st: WeddingSt, s: Sim, h: Happening | null): void {
+  st.actors.begin();
+  if (h) {
+    const yaw = Math.atan2(h.x - s.player.x, h.z - s.player.z);
+    for (let side = -1; side <= 1; side += 2) {
+      const x = h.x + Math.cos(yaw) * 0.42 * side;
+      const z = h.z - Math.sin(yaw) * 0.42 * side;
+      const a = side < 0 ? st.actors.get("wedding:bride", "local", "local", brideLook) : st.actors.get("wedding:groom", "local", "local", groomLook);
+      st.actors.set(a, x, st.ctx.world.heightAt(x, z), z, yaw + side * 0.25, "idle");
+    }
+  }
+  st.actors.end();
+}
+
+function drawPiece(st: WeddingSt, s: Sim, pos: THREE.Vector3): void {
+  const shown = st.stage === "carry" && !s.interior && s.player.mode === "walk";
+  if (shown && !st.piece) {
+    st.piece = new PieceView();
+    st.ctx.scene.add(st.piece.root);
+  }
+  if (!st.piece) return;
+  st.piece.root.visible = shown;
+  if (shown) st.piece.set(pos.x, pos.y, pos.z, s.player.yaw, st.cake);
+}
+
+function startCarry(st: WeddingSt, h: Happening, cond: number, secs: number): void {
+  st.stage = "carry";
+  st.cake = cond;
+  st.secs = secs;
+  st.warned = WARN.filter((w) => cond <= w).length;
+  st.wasCrashed = false;
+  st.wasTaxi = false;
+  aim(st, h.x, h.z, "Wedding", "💒");
+}
+
+function tripMetres(st: WeddingSt, h: Happening): number {
+  const [x, z] = shopFor(st, h);
+  return Math.hypot(x - h.x, z - h.z);
+}
+
+function claim(st: WeddingSt, h: Happening, eur: number, text: string): void {
+  st.claimed = h.id;
+  doneEncounters.add(h.id);
+  saveClaimed(CLAIMED_KEY, h.id);
+  sound(st, "cheer", h.x, h.z, { gain: 0.8 });
+  sound(st, "applause", h.x, h.z, { gain: 0.8, delay: 0.4 });
+  reset(st);
+  deed(st.ctx.state(), "cake");
+  st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } });
+}
+
+function createShare(st: WeddingSt): CakeShare {
+  const { ctx } = st;
+  const say = (text: string, kind: "info" | "bad" = "info") => ctx.toast(text, kind);
+  return new CakeShare(ctx, {
+    dropped: (b) => {
+      say(LINES.dropped, "bad");
+      sound(st, "splat", b.x, b.z, { gain: 0.6 });
+    },
+    lost: (why, b) => {
+      if (why === "ruined") {
+        sound(st, "splat", b.x, b.z);
+        say(st.wanted ? LINES.ruined : LINES.ruinedOther, "bad");
+      } else if (why === "gone") say(st.wanted ? LINES.gone : LINES.goneOther);
+      if (st.wanted) toShop(st);
+      else reset(st);
+    },
+    inherited: () => say(LINES.inherited),
+    delivered: (b, _mate, ruined) => {
+      const h = live(st);
+      if (!h) {
+        reset(st);
+        return say(LINES.helped);
+      }
+      const eur = sharedPayout(b.cond, b.secs, tripMetres(st, h), ruined);
+      claim(st, h, eur, LINES.doneShared(eur, b.cond));
+    },
+    handsFull: () => st.stage === "carry",
+    alone: (b) => {
+      const h = live(st);
+      if (!h) return reset(st);
+      say(LINES.cut);
+      st.shop = shopFor(st, h);
+      st.metres = tripMetres(st, h);
+      startCarry(st, h, b.cond, b.secs);
+    },
+  });
+}
+
+/** While a long cake is under way the marker shows the couple, or the cake when it lies somewhere. */
+function followShare(st: WeddingSt, share: CakeShare): void {
+  const b = share.job.current;
+  const h = st.today;
+  if (!b || !h) return;
+  if (st.stage !== "share") {
+    st.wanted = st.stage !== null;
+    st.stage = "share";
+    st.stageId = h.id;
+    st.started = true;
+    st.warned = 0;
+  }
+  if (share.job.held) aim(st, h.x, h.z, "Wedding", "💒");
+  else aim(st, b.x, b.z, "The cake", "🎂");
+  for (let i = st.warned; i < WARN.length; i++) {
+    if (b.cond > WARN[i]) return;
+    st.warned = i + 1;
+    st.ctx.toast(LINES.warn[i], "info");
+    sound(st, "cutlery", b.x, b.z);
+  }
+}
+
+function installShare(st: WeddingSt): void {
+  const share = createShare(st);
+  st.share = share;
+  st.ctx.onFrame("afterRemotes", (f) => {
+    if (!f.playing) return;
+    const h = st.today;
+    share.job.sync(h ? seedDay(h) : -1, h?.x ?? 0, h?.z ?? 0);
+    // with others around the world goes on behind an open map
+    share.update(f.paused && !st.ctx.get("net").client.isOnline ? 0 : f.dt, f.state);
+    followShare(st, share);
+    share.draw(f.dt, f.pos);
+    drawPiece(st, f.state, f.pos);
+  });
+  const { avatar } = st.ctx;
+  const prev = avatar.emote;
+  avatar.emote = (t, mode, time) => {
+    const em = prev?.(t, mode, time) ?? null;
+    if (st.stage === "carry" && mode === "walk") piecePose(t);
+    return em;
+  };
+}
+
 function installFrame(st: WeddingSt): void {
   st.ctx.onFrame("afterNpcs", (f) => {
     if (f.paused || !f.playing) return;
     const s = f.state;
     if (s !== st.lastState) {
       st.lastState = s;
+      st.share?.job.clear();
       reset(st);
       st.forced = null;
       st.lastMinute = -1;
@@ -151,11 +313,9 @@ function installFrame(st: WeddingSt): void {
       if (st.stage && (!st.today || st.today.id !== st.stageId)) reset(st);
     }
     const h = live(st);
-    st.couple.visible = !!h;
+    drawCouple(st, s, h ?? (st.share?.job.current ? st.today : null));
     if (!h) return;
     const y = st.ctx.world.heightAt(h.x, h.z);
-    st.couple.position.set(h.x, y, h.z);
-    st.couple.rotation.y = Math.atan2(s.player.x - h.x, s.player.z - h.z);
     if (st.stage === "carry") {
       st.secs += f.dt;
       const p = s.player;
@@ -194,27 +354,14 @@ function installCoupleAction(st: WeddingSt): void {
         const h = live(st);
         if (!h || !atCouple(st, s)) return false;
         if (st.stage === null) {
-          const [x, z] = pickFar(st.P.shops, [h.x, h.z], hash01(seedT(h), 89, 0x7764));
-          st.shop = [x, z];
-          st.stage = "fetch";
-          st.stageId = h.id;
-          st.started = true;
-          st.ruined = 0;
-          aim(st, x, z, "Shop: wedding cake", "🎂");
+          if (st.share) st.share.job.ruined = 0;
+          toShop(st);
           st.ctx.toast(LINES.ask, "info");
           return;
         }
         if (st.stage !== "carry") return false;
-        const eur = payout(st.cake, st.secs, st.metres, st.ruined);
-        st.claimed = h.id;
-        doneEncounters.add(h.id);
-        saveClaimed(CLAIMED_KEY, h.id);
-        const left = st.cake;
-        sound(st, "cheer", h.x, h.z, { gain: 0.8 });
-        sound(st, "applause", h.x, h.z, { gain: 0.8, delay: 0.4 });
-        reset(st);
-        deed(st.ctx.state(), "cake");
-        st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.done(eur, left), kind: "good" } });
+        const eur = payout(st.cake, st.secs, st.metres, st.share?.job.ruined ?? 0);
+        claim(st, h, eur, LINES.done(eur, st.cake));
       },
       at: () => {
         const h = live(st);
@@ -224,6 +371,25 @@ function installCoupleAction(st: WeddingSt): void {
   );
 }
 
+const withFriend = (st: WeddingSt): boolean => !!st.share?.friendNear(st.shop[0], st.shop[1]);
+
+/** The barrow comes out with one end at the player, turned to where neither end stands in a wall. */
+function takeOut(st: WeddingSt, s: Sim): boolean {
+  const { x, z, yaw } = s.player;
+  const walls = wallsOf(st.ctx.world);
+  const half = SPAN_M / 2;
+  let to = yaw;
+  for (let i = 0; i < 8; i++) {
+    to = yaw + (i * Math.PI) / 4;
+    const dx = -Math.sin(to) * half;
+    const dz = -Math.cos(to) * half;
+    if (!walls.pushOut(x + dx, z + dz, 0.6) && !walls.pushOut(x + dx * 2, z + dz * 2, 0.6)) break;
+  }
+  if (!st.share?.job.start(x - Math.sin(to) * half, z - Math.cos(to) * half, to)) return false;
+  st.ctx.toast(LINES.long, "info");
+  return true;
+}
+
 function installShopAction(st: WeddingSt): void {
   st.ctx.onDispose(
     registerAction({
@@ -231,19 +397,14 @@ function installShopAction(st: WeddingSt): void {
       key: "E",
       priority: PRIORITY.event - 10,
       blocks: true,
-      label: (s) => (atShop(st, s) ? "Collect the wedding cake" : null),
+      label: (s) => (atShop(st, s) ? (withFriend(st) ? "Take the long cake out" : "Collect the wedding cake") : null),
       run: (s) => {
         const h = live(st);
         if (!h || !atShop(st, s)) return false;
-        st.stage = "carry";
         sound(st, "door", st.shop[0], st.shop[1], { variant: 1 });
-        st.cake = 100;
-        st.secs = 0;
-        st.warned = 0;
-        st.wasCrashed = false;
-        st.wasTaxi = false;
+        if (withFriend(st) && takeOut(st, s)) return;
+        startCarry(st, h, 100, 0);
         st.metres = Math.hypot(st.shop[0] - h.x, st.shop[1] - h.z);
-        aim(st, h.x, h.z, "Wedding", "💒");
         st.ctx.toast(LINES.take, "info");
       },
       at: () => (st.stage === "fetch" ? { x: st.shop[0], y: st.ctx.world.heightAt(st.shop[0], st.shop[1]), z: st.shop[1] } : null),
@@ -252,10 +413,11 @@ function installShopAction(st: WeddingSt): void {
 }
 
 export default defineFeature("weddingCake", {
-  after: ["events"],
+  after: ["events", "net", "sledHill", "join", "conga", "hands"],
   mount(ctx) {
     const st = createState(ctx);
     installFrame(st);
+    installShare(st);
     installCoupleAction(st);
     installShopAction(st);
     const handle = {
@@ -264,6 +426,9 @@ export default defineFeature("weddingCake", {
       },
       get cake() {
         return st.cake;
+      },
+      get share() {
+        return st.share as CakeShare;
       },
       force(x: number, z: number) {
         const now = st.ctx.state().time;
@@ -289,12 +454,11 @@ export default defineFeature("weddingCake", {
     ctx.debug("weddingCake", handle);
     ctx.onDispose(() => {
       reset(st);
-      ctx.scene.remove(st.couple);
-      st.couple.traverse((m) => {
-        const o = m as THREE.Mesh;
-        o.geometry?.dispose();
-        (o.material as THREE.Material | undefined)?.dispose();
-      });
+      ctx.npcs.extras.splice(ctx.npcs.extras.indexOf(st.actors.draw), 1);
+      if (st.piece) {
+        ctx.scene.remove(st.piece.root);
+        disposeCake(st.piece.root);
+      }
     });
     return handle;
   },

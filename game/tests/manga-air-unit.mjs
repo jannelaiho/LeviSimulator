@@ -17,7 +17,8 @@ const compiled = (m) => {
   return sh.fragmentShader;
 };
 
-const vertexShader = "attribute float aSize; uniform float uScale; void main() { gl_PointSize = uScale * aSize; }";
+const twinkle = "a *= 0.65 + 0.35 * sin(age * 31.0 + aDir.w * 7.0);";
+const vertexShader = `attribute float aSize; uniform float uScale; void main() { gl_PointSize = uScale * aSize; ${twinkle} }`;
 for (const slot of ["breath", "skiSpray", "eventFlames", "eventPuffs", "fireworks"]) {
   const m = new THREE.ShaderMaterial({
     vertexShader,
@@ -26,6 +27,7 @@ for (const slot of ["breath", "skiSpray", "eventFlames", "eventPuffs", "firework
     blending: THREE.AdditiveBlending,
   });
   manga.materials[slot](m);
+  if (slot === "fireworks") ok(!m.vertexShader.includes("sin("), "a firework fades without blinking");
   const written = colours(m.fragmentShader);
   ok(m.blending === THREE.NoBlending, `${slot}: replaces what is under it, so no glow is left around it`);
   ok(written.length === 1 && /, 1\.0, .*, 0\.0$/.test(written[0]), `${slot}: writes only the marks of paper and the middle tone, not ${written}`);

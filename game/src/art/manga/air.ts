@@ -187,6 +187,7 @@ export function inkFlames(mat: THREE.ShaderMaterial): void {
 /** Pale sparks are paper and the deep colours the middle tone. They shrink away and do not twinkle. */
 export function inkFireworks(mat: THREE.ShaderMaterial): void {
   mark(mat);
+  mat.vertexShader = swap(mat.vertexShader, "a *= 0.65 + 0.35 * sin(age * 31.0 + aDir.w * 7.0);", "");
   mat.fragmentShader = `
     varying vec3 vC;
     varying float vA;

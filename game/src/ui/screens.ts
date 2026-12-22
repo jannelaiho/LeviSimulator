@@ -18,13 +18,18 @@ export class LoadingScreen {
       "loading show",
       `<div class="msg"></div>
        <div class="status" role="status" aria-live="polite"></div>
+       <div class="amount" aria-hidden="true"></div>
        <div class="plane" aria-hidden="true"></div>
        <div class="err" role="alert"></div>`,
     );
     this.o.querySelector(".msg")!.textContent = message;
+    document.getElementById("first-load")?.remove();
   }
-  progress(message: string): void {
-    this.o.querySelector(".status")!.textContent = message;
+  progress(message: string, amount = ""): void {
+    // the number is no part of the status line, or a screen reader would read out every change
+    const status = this.o.querySelector(".status")!;
+    if (status.textContent !== message) status.textContent = message;
+    this.o.querySelector(".amount")!.textContent = amount;
   }
   error(msg: string): void {
     this.o.classList.add("failed");

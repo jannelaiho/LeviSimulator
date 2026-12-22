@@ -28,7 +28,19 @@ const indoors = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, "v12"];
 
 /** players in one bar behind the real room check, each message arriving LAG later */
 function bar(...ids) {
-  const w = { now: 100, wire: [], sent: [], refused: 0, down: new Set(), limited: new Set(), asleep: new Set(), elsewhere: new Set(), p: {} };
+  const w = {
+    now: 100,
+    wire: [],
+    lag: {},
+    arrived: {},
+    sent: [],
+    refused: 0,
+    down: new Set(),
+    limited: new Set(),
+    asleep: new Set(),
+    elsewhere: new Set(),
+    p: {},
+  };
   for (const id of ids) {
     const d = new m.ArmDuel();
     const seen = { watched: [], challenges: [], ends: [] };
@@ -38,7 +50,8 @@ function bar(...ids) {
         const q = m.validQuest(op, m.ARM_QID, data);
         if (!q || !m.validArmDuel(q.op, q.data, id, indoors)) return (w.refused++, true);
         w.sent.push([id, op, q.data]);
-        w.wire.push({ at: w.now + LAG, from: id, op, data: q.data });
+        w.arrived[id] = Math.max(w.arrived[id] ?? 0, w.now + (w.lag[id]?.(w.now) ?? LAG));
+        w.wire.push({ at: w.arrived[id], from: id, op, data: q.data });
         return true;
       },
       selfId: () => (w.down.has(id) ? 0 : id),
@@ -140,6 +153,34 @@ for (const [host, guest] of [
     if (w.p[1].seen.ends[0].kind === "won") hostWins++;
   }
   check(hostWins > 420 && hostWins < 580, `equal players win about as often from either chair (host ${hostWins} of 1000)`);
+}
+for (const slow of [1, 2]) {
+  let slowWins = 0;
+  let bouts = 0;
+  for (let k = 0; k < 1000; k++) {
+    const w = bar(1, 2);
+    // a phone on a lift: 0.3 to 0.8 s there and back, and every eight seconds or so nothing at all for a while
+    const from = Math.random() * 8;
+    const mobile = (now) => 0.15 + Math.random() * 0.25 + Math.max(0, 1.5 - ((now + from) % 8));
+    w.lag = { [slow]: mobile };
+    w.p[1].d.challenge(10, w.now);
+    w.run(3);
+    w.p[2].d.join(w.now);
+    w.run(6);
+    w.run(50, (i) => {
+      if (i % 10 === 0) for (const id of [1, 2]) w.p[id].d.push([0.025, 0.085, 0.13][Math.floor(Math.random() * 3)], w.now);
+    });
+    const end = w.p[slow].seen.ends[0]?.kind;
+    if (end !== "won" && end !== "lost") continue;
+    bouts++;
+    if (end === "won") slowWins++;
+  }
+  const share = slowWins / bouts;
+  check(bouts > 900, `a slow connection does not break the bout off (${bouts} of 1000 decided)`);
+  check(
+    share > 0.4 && share < 0.6,
+    `the ${slow === 1 ? "host" : "guest"} on a slow connection wins about as often as an equal player (${Math.round(share * 100)} %)`,
+  );
 }
 {
   const w = started(1, 2);
@@ -347,6 +388,31 @@ for (const [gone, left] of [
   w.p[1].d.challenge(5, w.now);
   w.run(m.CHALLENGE_S + 1);
   check(w.p[1].seen.ends[0]?.why === "nobody" && !w.p[2].d.bout, "a challenge nobody takes ends by itself");
+}
+for (const held of [1, 3]) {
+  let hostWins = 0;
+  for (let k = 0; k < 1000; k++) {
+    const w = started(1, 2);
+    const until = w.now + 1.5 + held;
+    w.lag[2] = (now) => Math.max(LAG, until - now);
+    w.run(1.5);
+    w.run(50, (i) => {
+      if (i % 10 === 0) for (const id of [1, 2]) w.p[id].d.push([0.025, 0.085, 0.13][Math.floor(Math.random() * 3)], w.now);
+    });
+    if (w.p[1].seen.ends[0].kind === "won") hostWins++;
+  }
+  check(hostWins > 400 && hostWins < 600, `a stall of ${held} s right at GO favours neither (host ${hostWins} of 1000)`);
+}
+{
+  const w = started(1, 2);
+  w.run(2);
+  w.run(m.PULL_MAX_S + 6, pulls(w, { 1: 0.085, 2: 0.085 }));
+  w.p[1].d.challenge(0, w.now);
+  w.run(1);
+  w.p[2].d.join(w.now);
+  w.run(3);
+  w.run(12, pulls(w, { 1: 0.02, 2: 0.13 }));
+  check(w.p[2].seen.ends[1]?.kind === "won", "nothing of the first bout counts in a rematch");
 }
 {
   const w = started(1, 2);

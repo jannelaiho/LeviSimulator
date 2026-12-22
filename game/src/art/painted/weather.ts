@@ -227,7 +227,7 @@ const puffShader: THREE.Material["onBeforeCompile"] = (shader) => {
     `
   vec2 c = (vMapUv - 0.5) * 2.0;
   float a = puff(c, 11.0, clamp(1.0 - opacity * 1.9, 0.0, 1.0)) * 0.88;
-  if (a < 0.02) discard;
+  if (a < 0.22) discard;
   diffuseColor = vec4(mix(uAirShade * 1.2, uAirLit, smoothstep(-0.25, -0.1, c.y + (n2(c * 3.0) - 0.5) * 0.7)), a);`,
   );
 };
@@ -240,7 +240,7 @@ const looseShader: THREE.Material["onBeforeCompile"] = (shader) => {
     "#include <map_particle_fragment>",
     `
   float a = dab(turned((gl_PointCoord - 0.5) * 2.0, (vId - 0.5) * 2.4), 0.5);
-  if (a < 0.02) discard;
+  if (a < 0.22) discard;
   diffuseColor = vec4(mix(uAirShade * 1.3, uFlake, step(0.35, vId)), a);`,
   );
 };

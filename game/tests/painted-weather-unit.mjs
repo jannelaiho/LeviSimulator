@@ -161,8 +161,18 @@ const compiled = (m, lib) => {
 };
 const thrown = new painted.SnowPuffs(new T.Scene(), () => 0).puffs[0].s.material;
 const loose = painted.artMaterial("looseSnow", new T.PointsMaterial());
-ok(marksAir(thrown) && compiled(thrown, "sprite").fragmentShader.includes("puff(c, 11.0"), "thrown snow is painted and marked as air");
-ok(marksAir(loose) && compiled(loose, "points").fragmentShader.includes("uFlake, step(0.35, vId)"), "loose snow is painted and marked as air");
+ok(
+  marksAir(thrown) &&
+    compiled(thrown, "sprite").fragmentShader.includes(`if (a < ${THINNEST}) discard;`) &&
+    compiled(thrown, "sprite").fragmentShader.includes("puff(c, 11.0"),
+  "thrown snow is painted and marked as air",
+);
+ok(
+  marksAir(loose) &&
+    compiled(loose, "points").fragmentShader.includes(`if (a < ${THINNEST}) discard;`) &&
+    compiled(loose, "points").fragmentShader.includes("uFlake, step(0.35, vId)"),
+  "loose snow is painted and marked as air",
+);
 
 const scene = new T.Scene();
 const storm = new painted.Storm(scene);

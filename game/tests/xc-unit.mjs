@@ -157,7 +157,7 @@ const longTrack = {
   ],
 };
 for (const style of ["classic", "skate"])
-  for (const grade of [0, 0.03, 0.04, 0.044, 0.046, 0.05, 0.055, 0.06, 0.064, 0.066, 0.07, 0.08, 0.1, 0.12]) {
+  for (const grade of [0, 0.03, 0.04, 0.044, 0.046, 0.05, 0.055, 0.06, 0.062, 0.064, 0.066, 0.07, 0.08, 0.1, 0.12]) {
     const hill = {
       ...flat,
       features: { ...flat.features, pistes: [longTrack] },
@@ -170,25 +170,42 @@ for (const style of ["classic", "skate"])
         return o;
       },
     };
-    const pace = (make) => {
+    const pace = (make, strength = 100, after = 300, during = 100) => {
       const s = skier();
       s.stats.xcSkis = style;
+      xcOf(s).stam = strength;
       let from = 0;
-      for (let i = 0; i < 400 / DT; i++) {
-        if (i === Math.round(300 / DT)) from = s.player.z;
+      for (let i = 0; i < (after + during) / DT; i++) {
+        if (i === Math.round(after / DT)) from = s.player.z;
         stepXc(s, input(make(i * DT)), hill, DT);
         tickXc(s, hill, DT);
       }
-      return { speed: (from - s.player.z) / 100, onTrail: xcOf(s).lane > 0 };
+      return { speed: (from - s.player.z) / during, onTrail: xcOf(s).lane > 0 };
     };
     const held = pace(() => 1);
     check(
       held.onTrail && held.speed > 1,
       `${style}, ${(grade * 100).toFixed(1)}% uphill: after five minutes of holding W you still move (${held.speed.toFixed(2)} m/s)`,
     );
+    const spent = [0, 15].map((strength) => pace(() => 1, strength, 5).speed);
+    check(
+      Math.min(...spent) > 0.98,
+      `${style}, ${(grade * 100).toFixed(1)}%: starting out worn out still moves (${spent.map((v) => v.toFixed(2)).join(", ")} m/s)`,
+    );
+    const firstMinute = pace(() => 1, 0, 0, 60).speed;
+    check(firstMinute > 1, `${style}, ${(grade * 100).toFixed(1)}%: with no strength left the first minute is no crawl (${firstMinute.toFixed(2)} m/s)`);
+    if (grade === 0.03) {
+      const rested = pace(() => 1, 20, 0, 60).speed;
+      check(rested > 2, `${style}, ${(grade * 100).toFixed(1)}%: with some strength left strides still carry from standstill (${rested.toFixed(2)} m/s)`);
+    }
     const beat = style === "skate" ? 0.82 : 0.72;
     const tapped = pace((t) => (t % beat < 0.1 ? 1 : 0));
     check(tapped.speed > held.speed, `${style}, ${(grade * 100).toFixed(1)}%: kicking in rhythm is faster (${tapped.speed.toFixed(2)} m/s)`);
+    // these hills lie between where a tired skier's strides carry and where they do not
+    if (style === "classic" ? grade === 0.055 : grade === 0.04) {
+      const pushed = pace((t) => (t % 0.8 < 0.55 ? 1 : 0), 10, 0);
+      check(pushed.speed > 2, `${style}, ${(grade * 100).toFixed(1)}%: long pushes in rhythm carry a tired skier too (${pushed.speed.toFixed(2)} m/s)`);
+    }
   }
 
 if (failed) {

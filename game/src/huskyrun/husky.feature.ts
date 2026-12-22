@@ -1,4 +1,4 @@
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { Claim, doneEncounters, noteOn, saveNote } from "../events/done";
 import { defineFeature } from "../features/context";
 import { registerAction, PRIORITY } from "../player/actions";
 import { seedDay, type Happening } from "../events/schedule";
@@ -38,8 +38,6 @@ declare module "../features/context" {
 export const CALM_R = 4.5;
 const CLAIMED_KEY = "levi.husky.calmed";
 const CATCH_KEY = "levi.husky.catch";
-/** One online and one offline team can be running at the same time. */
-const KEEP = 2;
 export const line = (eur: number): string =>
   `🐕 The dogs flop down panting at your feet. A musher jogs up, out of breath, and drives the team home. She presses €${eur} into your hand.`;
 export const helperLine = (nick: string, eur: number): string => `🐕 ${nick} calms the dogs. The musher saw you chasing them too and slips you €${eur}.`;
@@ -60,7 +58,9 @@ export class HuskyRunGlue {
   live: Happening | null = null;
   calmedAt = -1;
   private calmTime = 0;
-  private readonly claimed = new Set(loadClaimed(CLAIMED_KEY).split("|").filter(Boolean));
+  private readonly claimed = new Claim(CLAIMED_KEY);
+  /** Handed over to the musher in front of the player, which takes some seconds after the claim. */
+  private readonly gone = new Set<string>();
   private forced: Happening | null = null;
   private runId = "";
   private chased = 0;
@@ -91,7 +91,7 @@ export class HuskyRunGlue {
     if (this.forced && time >= this.forced.end) this.forced = null;
     // a calm in the last seconds still plays out the handover after the happening itself has ended
     const h = this.forced ?? this.o.active() ?? (this.calmedAt >= 0 ? this.live : null);
-    if (!h || this.claimed.has(h.id)) {
+    if (!h || this.gone.has(h.id) || (this.runId !== h.id && this.claimed.has(h.id))) {
       // a reload after calming it: the team is gone, so its beacon and marker are too
       if (h) {
         doneEncounters.add(h.id);
@@ -104,7 +104,7 @@ export class HuskyRunGlue {
       return;
     }
     if (this.runId !== h.id) {
-      if (this.calmedAt >= 0) this.claimed.add(this.runId);
+      if (this.calmedAt >= 0) this.gone.add(this.runId);
       this.runId = h.id;
       this.calmedAt = -1;
       this.chased = 0;
@@ -189,18 +189,16 @@ export class HuskyRunGlue {
     const centisecs = Math.round(realSecs(this.calmedAt) * 100);
     this.toldId = h.id;
     this.news.tell(seedDay(h), centisecs, h.end);
-    saveClaimed(CATCH_KEY, [...this.catches(), `${h.id}|${centisecs}`].slice(-KEEP).join(","));
+    saveNote(CATCH_KEY, h.id, `${h.id}|${centisecs}`);
     return calmPay({ chased: this.chased, teamSpeed: runSpeed(realSecs(this.calmedAt), realSecs(h.end - h.start)), approachSpeed: this.approach });
-  }
-
-  private catches(): string[] {
-    return loadClaimed(CATCH_KEY).split(",").filter(Boolean);
   }
 
   private resumeNews(h: Happening): void {
     if (this.toldId === h.id) return;
     this.toldId = h.id;
-    const mine = this.catches().find((c) => c.startsWith(`${h.id}|`));
+    const mine = noteOn(CATCH_KEY, h.id)
+      .split(",")
+      .find((c) => c.startsWith(`${h.id}|`));
     if (mine) this.news.tell(seedDay(h), Number(mine.split("|")[1]), h.end);
   }
 
@@ -223,13 +221,12 @@ export class HuskyRunGlue {
   private settle(h: Happening, at: number): void {
     this.calmedAt = at;
     this.calmTime = h.start + at;
-    this.remember(h.id);
     // the HUD line, beacon and map marker stop following the leader at once
-    doneEncounters.add(h.id);
+    this.claimed.set(h.id);
   }
 
   private finish(h: Happening): void {
-    this.claimed.add(h.id);
+    this.gone.add(h.id);
     doneEncounters.add(h.id);
     this.live = null;
     this.forced = null;
@@ -238,12 +235,9 @@ export class HuskyRunGlue {
     this.view.hide();
   }
 
-  private remember(id: string): void {
-    saveClaimed(CLAIMED_KEY, [...this.claimed, id].slice(-KEEP).join("|"));
-  }
-
   force(time: number, secs = 180): void {
-    this.claimed.clear();
+    this.claimed.forget();
+    this.gone.clear();
     this.calmedAt = -1;
     this.forced = {
       id: `debug:husky:${time}`,

@@ -111,10 +111,16 @@ export interface FightOptions {
   send: (op: string, data: number[]) => boolean;
   npcThrow: (m: Match, slot: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, t0: number, lob: boolean, aim: number) => void;
   me: () => { x: number; y: number; z: number } | null;
+  near: (id: number, at: Spot, metres: number) => boolean;
   other: (id: number) => { x: number; y: number; z: number } | null;
   say: (text: string, x: number, y: number, z: number) => void;
 }
 
+/** an opener stands at the spot; what others send may be this late or early */
+const OPENER_M = 60;
+const EARLY_S = 5;
+const EACH_ROSTER = 40;
+const EACH_LOG = 200;
 const LINES_HIT = ["Ouch!", "Got me!", "Argh!", "Lucky shot!", "Brrr!", "Not the face!"];
 const LINES_THROW = ["Take that!", "Incoming!", "Hah!", "Lumisota!", "Eat snow!"];
 const NAMES_SPOT = ["the village square", "the hotel yard", "the front slope bottom"];
@@ -425,7 +431,7 @@ export class Fight {
     if (!spot || have) return have ?? null;
     const other = this.at(spot.id);
     if (other) {
-      if (other.key <= key) return null;
+      if (other.key <= key || other.key <= this.o.now()) return null;
       this.matches.delete(other.key);
       if (this.joined === other.key) this.joined = 0;
     }
@@ -434,18 +440,41 @@ export class Fight {
     return m;
   }
 
+  private believesOpen(id: number, d: number[], key: number): boolean {
+    if (!this.mayBeOn(key, d[3], d[4])) return false;
+    const spot = this.spots[d[0]];
+    return !!spot && this.o.near(id, spot, OPENER_M);
+  }
+  /** Whether a match somebody tells about can be on now. */
+  mayBeOn(key: number, rounds: number, roundS: number): boolean {
+    const since = (this.o.now() - key) / 1000;
+    return rounds <= ROUNDS && roundS <= ROUND_S && since > -(GATHER_S + EARLY_S) && since < rounds * (roundS + BREAK_S) + RESULT_S;
+  }
+  /** Every player's own entries are few, and none of them is from the future or from before the match. */
+  private believes(m: Match, id: number, t: number): boolean {
+    if (t > this.o.now() + EARLY_S * 1000 || t < m.key - 2 * GATHER_S * 1000) return false;
+    let entries = 0,
+      events = 0;
+    for (const r of m.roster) if (r.id === id) entries++;
+    for (const e of m.log) if (e.k !== "hitP" && (e.k === "hitN" ? e.by : e.who) === id) events++;
+    return entries < EACH_ROSTER && events < EACH_LOG;
+  }
+
   receive(id: number, op: string, d: number[], unwrap: (tMod: number) => number): void {
     if (op === "open") {
+      if (!this.believesOpen(id, d, unwrap(d[1]))) return;
       const known = this.matches.size;
       if (this.ensure(d[0], unwrap(d[1]), d[2], d[3], d[4], false, id) && this.matches.size > known) this.stats.opened++;
       return;
     }
     const m = this.matches.get(unwrap(d[0]));
     if (!m) return;
-    if (op === "join") this.enter(m, { id, team: d[1] ? 1 : 0, t: unwrap(d[2] ?? 0) });
-    else if (op === "leave") this.enter(m, { id, team: -1, t: unwrap(d[1] ?? 0) });
+    const t = unwrap((op === "join" ? d[2] : op === "leave" ? d[1] : d[4]) ?? 0);
+    if (!this.believes(m, id, t)) return;
+    if (op === "join") this.enter(m, { id, team: d[1] ? 1 : 0, t });
+    else if (op === "leave") this.enter(m, { id, team: -1, t });
     else if (op === "mark") {
-      const t = unwrap(d[4]);
+      if (d[2] >= (d[1] === 1 ? 2 * SIDE : 2)) return;
       if (d[1] === 1) this.note(m, { t, k: "hitN", slot: d[2], by: id, head: !!d[3] });
       else this.note(m, { t, k: d[1] === 2 ? "grab" : d[1] === 3 ? "cap" : "drop", who: id, team: d[2] });
     }

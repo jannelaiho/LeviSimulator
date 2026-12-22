@@ -146,11 +146,11 @@ function installFrame(st: SlalomSt): void {
       st.sl.run = null;
       return;
     }
-    if (!st.marked && !st.events.holdSurprises()) {
+    if (!st.marked) {
       st.marked = true;
       st.marker.x = c.gates[0][0];
       st.marker.z = c.gates[0][1];
-      st.events.setErrand("iceslalom", st.marker);
+      st.events.setErrand("iceslalom", st.marker, true);
     }
     if (st.alerted !== w.day && t - w.start < 30) {
       st.alerted = w.day;

@@ -197,7 +197,7 @@ case "$mode" in
         fail "the heading of the review does not name a commit as \"## Independent review of <hash>\"; the head is $head_sha. If the review covers it, write that heading or leave the heading out and it is added"
       # A Markdown review carries no commit_id, so without a heading any other commit it names may be the one it covers.
       if [ -z "$reviewed" ] && [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" != '{' ]; then
-        for hash in $(printf '%s\n' "$lower_text" | tr -c '0-9a-z' '\n' | grep -Ex '[0-9a-f]{7,40}' || true); do
+        for hash in $(printf '%s\n' "$lower_text" | grep -v '^<!-- reviewed against: ' | tr -c '0-9a-z' '\n' | grep -Ex '[0-9a-f]{7,40}' || true); do
           case "$head_sha" in
             "$hash"*) ;;
             *) fail "the review has no heading and names $hash, not the pull request head $head_sha; if it covers the head, start it with \"## Independent review of $head_sha\"" ;;

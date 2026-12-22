@@ -169,23 +169,27 @@ for (const [action, price] of [
     buskCrowdT: 0,
     rng: { next: () => 0, pick: (list) => list[turn++ % list.length], chance: () => false },
     o: { npcs: { bodies: [someone(1), someone(2)], say() {} } },
-    cmd: (c) => c.a === "coin" && coins.push(c),
+    target: () => ({ k: "busk" }),
+    cmd: (c) => {
+      if (c.a === "coin") coins.push(c);
+      else s.crime.busk = c.on ? { t: 0, coins: 0, x: 0, z: 0 } : null;
+    },
   });
   const s = m.newState();
-  s.crime = { busk: { t: 0, coins: 0, x: 0, z: 0 } };
-  s.player.x = s.player.z = 0;
+  s.crime = { busk: null };
+  s.player.x = s.player.z = s.player.speed = 0;
   const sing = (secs) => {
     for (let i = 0; i < secs; i++) glue.tickBusk(s, 1);
     return coins.length;
   };
+  glue.interact(s);
   check(sing(40) === 4, `two listeners give two coins each (${coins.length})`);
   glue.o.npcs.bodies.push(someone(3));
   check(sing(20) === 6, `someone new who stops to listen gives as well (${coins.length})`);
-  const set = s.crime.busk;
-  s.crime.busk = null;
+  glue.interact(s);
   sing(3);
-  s.crime.busk = set;
-  check(sing(20) === 6, `stopping and starting again at once pays nothing more (${coins.length})`);
+  glue.interact(s);
+  check(!!s.crime.busk && sing(20) === 6, `stopping and starting again at once pays nothing more (${coins.length})`);
   check(sing(40) === 12, `after a minute and a half the same people pay again (${coins.length})`);
 }
 

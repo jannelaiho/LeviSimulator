@@ -796,7 +796,7 @@ export class MooseHerd {
         if (c.world.isOnRoad(m.x + fx, m.z + fz)) c.obstacles.push(m.x + fx, m.z + fz);
       }
     }
-    this.noiseN = 0;
+    if (dt > 0) this.noiseN = 0;
   }
 
   private step(c: Ctx, m: Moose, s: MooseSense | null): void {

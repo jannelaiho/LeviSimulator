@@ -610,7 +610,7 @@ export class DriveSystem {
 
   private honk(v: VehicleState): void {
     for (const l of this.honkListeners) l(v);
-    horn(v.kind === "snowmobile" || v.kind === "kicksled" || v.kind === "snowcat" ? v.kind : "car");
+    horn(v.kind);
     const y = v.y + (v.kind === "snowcat" ? 4 : 2.2);
     this.d.npcs.say(v.kind === "kicksled" ? "*ring ring*" : v.kind === "snowcat" ? "BWAAAAMP" : "TÖÖÖT!", v.x, y, v.z);
     const fx = -Math.sin(v.yaw),

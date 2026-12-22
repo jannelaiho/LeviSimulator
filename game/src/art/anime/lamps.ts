@@ -1,4 +1,4 @@
-import type * as THREE from "three";
+import type { ArtMaterials } from "../hooks";
 import { ROOM_LIGHTS, type InteriorLayout, type LightDef } from "../../interiors/layoutTypes";
 
 const LOW_FIRE_Y = 1.9;
@@ -29,13 +29,15 @@ export function animeLamps(lay: InteriorLayout): LightDef[] {
 }
 
 /** Walls that face different ways get their own tone, so a corner reads without a line in it. */
-export function animeWallTones(root: THREE.Object3D): void {
-  const mesh = root.getObjectByName("interior-solid") as THREE.Mesh | undefined;
-  if (!mesh) return;
-  const n = mesh.geometry.getAttribute("normal"),
-    c = mesh.geometry.getAttribute("color");
-  for (let i = 0; i < c.count; i++) {
-    const k = Math.abs(n.getX(i)) > 0.8 ? SIDE_TONE : n.getY(i) < -0.8 ? CEILING_TONE : 1;
-    if (k < 1) c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
-  }
+export function animeRoomPaint(room: ArtMaterials["room"]): void {
+  room.shade.opacity = 0.5;
+  room.solid.onBeforeCompile = (shader) => {
+    const from = "#include <color_vertex>";
+    if (!shader.vertexShader.includes(from)) throw new Error("anime: the room material changed");
+    shader.vertexShader = shader.vertexShader.replace(
+      from,
+      `${from}
+vColor.rgb *= abs( normal.x ) > 0.8 ? ${SIDE_TONE} : normal.y < -0.8 ? ${CEILING_TONE} : 1.0;`,
+    );
+  };
 }

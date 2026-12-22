@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { GeoBag, MatClass } from "./geo";
 import type { Rand } from "./layout";
 import type { InteriorLayout, Prop } from "./layoutTypes";
@@ -6,7 +7,7 @@ import type { Animator } from "./buildTypes";
 
 export const shade = (c: string, k: number) => "#" + new THREE.Color(c).multiplyScalar(k).getHexString();
 
-let sharedMats: Record<MatClass, THREE.Material> | null = null;
+let sharedMats: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial> | null = null;
 export function mats(): Record<MatClass, THREE.Material> {
   if (!sharedMats) {
     sharedMats = {
@@ -31,6 +32,7 @@ export function mats(): Record<MatClass, THREE.Material> {
         side: THREE.DoubleSide,
       }),
     };
+    artMaterial("room", sharedMats);
   }
   return sharedMats;
 }

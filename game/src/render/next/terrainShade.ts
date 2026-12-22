@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ANIME_ENABLED } from "../../flags";
+import { artShader } from "../../art/hooks";
 import { place } from "../../place";
 import { TOUCH } from "../../ui/device";
 
@@ -31,8 +31,8 @@ export function patchTerrainShade(): void {
     `${at}
 		#ifdef USE_FOG
 		if ( UNROLLED_LOOP_INDEX == 0 && uTerrShadeP.z > 0.0 ) {
-			float terrShade = texture2D( uTerrShade, ( vFogWorld.xz + uTerrShadeP.x ) * uTerrShadeP.y ).r;${ANIME_ENABLED ? "\n\t\t\tterrShade = smoothstep( 0.42, 0.5, terrShade );" : ""}
-			directLight.color *= 1.0 - uTerrShadeP.z * ( 1.0 - terrShade );
+			float terrShade = texture2D( uTerrShade, ( vFogWorld.xz + uTerrShadeP.x ) * uTerrShadeP.y ).r;
+			${artShader("hillShade", "directLight.color *= 1.0 - uTerrShadeP.z * ( 1.0 - terrShade );")}
 		}
 		#endif`,
   );

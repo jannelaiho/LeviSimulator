@@ -13,7 +13,7 @@ export * from "./src/world/spots.ts";
 export { pointSpot, pointReach } from "./src/interiors/counterFaces.ts";
 export { makeLayout, makeCollider } from "./src/interiors/layout.ts";
 export { ROOM_LIGHTS } from "./src/interiors/layoutTypes.ts";
-export { animeLamps } from "./src/render/anime/lamps.ts";
+export { animeLamps } from "./src/art/anime/lamps.ts";
 export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
 export { WorldQueries } from "./src/world/queries.ts";
 export { GlowMap } from "./src/world/lights.ts";

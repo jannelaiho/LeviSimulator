@@ -1,26 +1,11 @@
 import type * as THREE from "three";
+import type { SkyPalette } from "../../world/sky";
 
 type C = THREE.Color;
-interface Sky {
-  zenith: C;
-  horizon: C;
-  hemiSky: C;
-  hemiGround: C;
-  hemiI: number;
-  dir: C;
-  dirI: number;
-  fogFar: number;
-}
-
-export function animePalette(p: {
-  NIGHT: Sky;
-  TWILIGHT: Sky;
-  SUNNY: Sky & { mid: C };
-  DAY_CLOUD: Record<"zenith" | "mid" | "horizon" | "lit" | "hemiSky" | "dir", C> & { hemiI: number };
-  OVERCAST: Record<"night" | "nightH" | "day" | "dayH", C>;
-  LOW_SUN: Record<"horizon" | "mid" | "zenith" | "hemiSky" | "hemiGround" | "dir" | "glow", C>;
-}): void {
-  const { NIGHT, TWILIGHT, SUNNY, LOW_SUN, DAY_CLOUD, OVERCAST } = p;
+export function animePalette(p: SkyPalette): void {
+  const { NIGHT, TWILIGHT, SUNNY, LOW_SUN, DAY_CLOUD, OVERCAST, MID_NIGHT, AURORA_LIGHT } = p;
+  MID_NIGHT.set("#0a2224");
+  AURORA_LIGHT.amount = 0;
   NIGHT.zenith.set("#04100f");
   NIGHT.horizon.set("#2a4a3e");
   NIGHT.hemiSky.set("#34565c");

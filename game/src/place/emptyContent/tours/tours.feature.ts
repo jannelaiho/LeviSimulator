@@ -5,6 +5,7 @@ import type { ToursGlue } from "../../../../../places/levi/content/tours";
 const none = {
   riding: false,
   huskyRiding: false,
+  feeding: false,
   active: null,
   desk: null,
   herd: [],

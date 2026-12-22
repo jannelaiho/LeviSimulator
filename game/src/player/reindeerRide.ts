@@ -245,7 +245,7 @@ export class ReindeerRide {
       best = { kind: "forest", ref: f.ref, x: f.x, z: f.z, yaw: f.yaw, v: f.v, scale: f.scale, tint: f.tint, spooked: false, name: "" };
     }
     const t = this.o.tours;
-    if (t) {
+    if (t && !t.feeding) {
       t.herd.forEach((d, i) => {
         if (d.ridden || d.eatT > 0 || d.out) return;
         const dd = Math.hypot(d.x - x, d.z - z);

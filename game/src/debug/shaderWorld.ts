@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { artMaterial, artModel } from "../art/hooks";
 import { makeVehicleModel } from "../drive/models";
+import { lampGlow } from "../drive/vehicleLook";
 import { Beacons } from "../events/beacons";
 import { Aurora, Fireworks, Sprites, Storm } from "../events/fx";
 import { EventProps } from "../events/props";
@@ -42,6 +43,7 @@ function addEffects(scene: THREE.Scene, world: World): void {
   const { hf, detailTex } = world.ground;
   const traffic = new Vehicles(world, 7);
   artModel("layHeadlights")?.(traffic.beams, world);
+  lampGlow.flush();
   new Breath(scene);
   new SkiSpray(scene, heightAt);
   new SnowPuffs(scene, heightAt);
@@ -110,6 +112,7 @@ export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>): 
   scene.updateMatrixWorld();
   camera.updateMatrixWorld();
 
+  const undrawn = new THREE.Group();
   for (const tier of ["high", "low"] as const) {
     quality.set(tier);
     for (const hour of [12, 23]) {
@@ -127,7 +130,6 @@ export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>): 
     renderer.compile(room, camera);
     gfx.render(room, camera, false);
     checkPrograms(renderer);
-    const undrawn = new THREE.Group();
     for (const m of new Set([...given.values()].flat())) if (!isCompiled(renderer, m)) undrawn.add(holderFor(m));
     renderer.compile(undrawn, camera, scene);
     checkPrograms(renderer);

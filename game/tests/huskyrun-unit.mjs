@@ -349,12 +349,44 @@ ok(
   ok(calmHere() > 0, "so is the offline one");
   two.c.active = home;
   ok(calmHere() === 0 && two.c.hidden, "back online the first team stays gone");
+  ok(two.glue.news.outgoing(0, two.c.time)?.[0] === WORLD_DAY, "and the catcher goes on telling the online room about it");
   const reload = mk(2, true);
   reload.run(5, () => 0);
   ok(reload.glue.calm() === 0 && reload.c.hidden, "also after a reload");
   reload.c.active = { ...home, id: "2:husky:0", wofs: 0 };
   reload.run(1, () => 0);
   ok(reload.c.hidden, "and so does the second");
+  reload.c.active = home;
+  reload.run(1, () => 0);
+  ok(reload.glue.news.outgoing(0, reload.c.time)?.[0] === WORLD_DAY, "a reload by way of the offline day still tells the online room");
+
+  const hid = mk();
+  hid.c.others = [[4, () => [500, 400]]];
+  hid.run(30, () => 0);
+  hid.c.time += 5;
+  hid.run(5, () => 0);
+  hid.glue.heard(4, WORLD_DAY, 3500);
+  ok(hid.glue.calmedAt >= 0, "a catch made while my own game was paused is believed");
+
+  const slow = mk();
+  let off = false;
+  slow.c.others = [[4, (l) => (off ? [l.x, 100] : [l.x + 3, l.z])]];
+  slow.run(30, () => 0);
+  off = true;
+  slow.run(10, () => 0);
+  slow.glue.heard(4, WORLD_DAY, 3300);
+  ok(slow.glue.calmedAt >= 0, "a catcher whose clock runs three seconds ahead is believed");
+
+  const next = mk();
+  next.c.others = [[4, () => [500, 400]]];
+  next.run(170, () => 0);
+  next.c.time = next.c.h.start;
+  next.c.active = { ...next.c.h, id: `${WORLD_DAY}:husky:1` };
+  next.run(4, () => 0);
+  next.c.others = [[4, (l) => [l.x + 3, l.z]]];
+  next.run(20, () => 0);
+  next.glue.heard(4, WORLD_DAY, 2300);
+  ok(next.glue.calmedAt >= 0, "being far from an earlier team does not count against a player at the next one");
 
   const s = (over, player) => ({ interior: null, blackout: null, brawl: null, ...over, player: { mode: "walk", bench: null, ...player } });
   ok(M.freeHands(s({}, {})) && M.freeHands(s({}, { mode: "ski" })), "on foot or skis outdoors you can calm the dogs");

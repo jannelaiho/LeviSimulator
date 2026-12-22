@@ -37,7 +37,8 @@ declare module "../features/context" {
 export const CALM_R = 4.5;
 const CLAIMED_KEY = "levi.husky.calmed";
 const CATCH_KEY = "levi.husky.catch";
-const CLAIMED_KEEP = 4;
+/** One online and one offline team can be running at the same time. */
+const KEEP = 2;
 export const line = (eur: number): string =>
   `🐕 The dogs flop down panting at your feet. A musher jogs up, out of breath, and drives the team home. She presses €${eur} into your hand.`;
 export const helperLine = (nick: string, eur: number): string => `🐕 ${nick} calms the dogs. The musher saw you chasing them too and slips you €${eur}.`;
@@ -63,7 +64,7 @@ export class HuskyRunGlue {
   private runId = "";
   private chased = 0;
   private gained = 0;
-  private resumed = false;
+  private toldId = "";
   private approach = 0;
   private last = { x: 0, z: 0, t: -1 };
   private readonly a = [0, 0, 0, 0];
@@ -185,17 +186,21 @@ export class HuskyRunGlue {
     if (!h || this.calmedAt >= 0) return 0;
     this.settle(h, this.o.time() - h.start);
     const centisecs = Math.round(realSecs(this.calmedAt) * 100);
-    this.resumed = true;
+    this.toldId = h.id;
     this.news.tell(seedDay(h), centisecs, h.end);
-    saveClaimed(CATCH_KEY, `${h.id}|${centisecs}`);
+    saveClaimed(CATCH_KEY, [...this.catches(), `${h.id}|${centisecs}`].slice(-KEEP).join(","));
     return calmPay({ chased: this.chased, teamSpeed: runSpeed(realSecs(this.calmedAt), realSecs(h.end - h.start)), approachSpeed: this.approach });
   }
 
+  private catches(): string[] {
+    return loadClaimed(CATCH_KEY).split(",").filter(Boolean);
+  }
+
   private resumeNews(h: Happening): void {
-    if (this.resumed) return;
-    this.resumed = true;
-    const [id, centisecs] = loadClaimed(CATCH_KEY).split("|");
-    if (id === h.id && centisecs) this.news.tell(seedDay(h), Number(centisecs), h.end);
+    if (this.toldId === h.id) return;
+    this.toldId = h.id;
+    const mine = this.catches().find((c) => c.startsWith(`${h.id}|`));
+    if (mine) this.news.tell(seedDay(h), Number(mine.split("|")[1]), h.end);
   }
 
   heard(from: number, day: number, centisecs: number): number {
@@ -233,7 +238,7 @@ export class HuskyRunGlue {
   }
 
   private remember(id: string): void {
-    saveClaimed(CLAIMED_KEY, [...this.claimed, id].slice(-CLAIMED_KEEP).join("|"));
+    saveClaimed(CLAIMED_KEY, [...this.claimed, id].slice(-KEEP).join("|"));
   }
 
   force(time: number, secs = 180): void {

@@ -13,7 +13,7 @@ interface Sighting {
 
 /**
  * Remembers since when each other player has been far from the team, in real seconds of the run. Only a player seen
- * far away without a break is doubted: a catch made during a lost connection cannot be told from a false one.
+ * far away without a break is doubted: a jump or a gap may hide a real catch made during a lost connection.
  */
 export class Witness {
   private readonly seen = new Map<number, Sighting>();

@@ -169,6 +169,27 @@ herd.paused = true;
 herd.render(view);
 check(drawnDeer() === 0, "a paused forest hides its reindeer");
 
+const BIRDS = ["ptarmigan", "jay", "raven", "capercaillie", "owl"];
+const sky = new m.ForestLife(world, 26);
+view.dt = 0.05;
+BIRDS.forEach((kind, i) => sky.mirror(256 + i, kind, 4, 0, i, 0, 6, 5, 1, kind === "owl" ? 1 : 0, true));
+sky.render(view);
+const calls = (kind) => sky.group.getObjectByName(`forest-${kind}`).children.filter((k) => k.visible).length;
+check(
+  BIRDS.every((kind) => calls(kind) === 1),
+  "every bird is drawn, one draw call for each species",
+);
+check(
+  sky.mirrors.filter((a) => a.active).every((a) => a.wings === 1),
+  "a copy that appears in the air has its wings open",
+);
+BIRDS.forEach((kind, i) => sky.mirror(256 + i, kind, 4, 0, i, 0, 0, 0, 1, 0, true));
+for (let i = 0; i < 40; i++) sky.render(view);
+check(
+  sky.mirrors.filter((a) => a.active).every((a) => a.wings < 0.01),
+  "on the ground it folds them",
+);
+
 if (failures) {
   console.log(`animalshare-unit: ${failures} failed`);
   process.exit(1);

@@ -91,6 +91,8 @@ export interface UiServices {
   overlayOpen(): boolean;
   readonly choice: ChoiceWheel;
   toggleMap(on: boolean): void;
+  /** Runs `go`, which moves the player far away, behind a loading screen that stays until the new place is drawn. */
+  jump(message: string, go: () => void): void;
   openCounter(title: string, idle: string, line: string | undefined, rows: () => MenuEntry[], keep?: () => boolean): void;
 }
 

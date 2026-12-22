@@ -171,9 +171,11 @@ function installHop(st: MapSt): void {
     return b === "cooldown" ? `recharging, ready in ${waitText(hopWait(s) / TIME_SCALE)}` : HOP_BLOCK_TEXT[b];
   };
   st.big.onHop = (h) => {
-    st.ctx.push({ type: "hop", id: h.id });
+    st.ctx.ui.jump(`Teleporting to ${h.name}…`, () => {
+      st.ctx.push({ type: "hop", id: h.id });
+      st.ctx.rig.snap();
+    });
     st.ctx.ui.toggleMap(false);
-    st.ctx.rig.snap();
   };
   st.mini.onTap = () => {
     if (st.ctx.active() && !st.ctx.ui.overlayOpen()) st.ctx.ui.toggleMap(true);

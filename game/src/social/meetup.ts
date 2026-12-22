@@ -37,6 +37,7 @@ export interface MeetupOptions {
   net: Net;
   interiors: InteriorSystem;
   commands: Command[];
+  jump: (message: string, go: () => void) => void;
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
   busy?: () => string | null;
@@ -138,8 +139,11 @@ export class Meetup {
       return true;
     }
     if (!m.beam) return (this.o.toast(`No beam: ${m.beamWhy}.`, "info"), false);
-    this.o.commands.push({ type: "crime", cmd: { a: "pay", amount: BEAM_FEE, text: "" } });
-    this.o.commands.push({ type: "teleport", x: m.beam.x, z: m.beam.z, yaw: m.beam.yaw });
+    const { x, z, yaw } = m.beam;
+    this.o.jump(`Beaming to ${nick}…`, () => {
+      this.o.commands.push({ type: "crime", cmd: { a: "pay", amount: BEAM_FEE, text: "" } });
+      this.o.commands.push({ type: "teleport", x, z, yaw });
+    });
     const lines = [
       `Beamed to ${nick}. €${BEAM_FEE}. Your atoms arrived in roughly the right order.`,
       `Bzzt. You're next to ${nick}. €${BEAM_FEE}, and one sock stayed behind.`,

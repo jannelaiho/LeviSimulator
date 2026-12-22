@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
@@ -8,23 +8,14 @@ const root = new URL("..", import.meta.url).pathname;
 
 async function load(style) {
   const start = style ? `import { useArtStyle } from "./src/art/hooks.ts"; import style from "./src/art/${style}/index.ts"; useArtStyle(style);` : "";
-  const out = await build({
-    stdin: {
-      contents: `import "./use-style"; import * as THREE from "three"; import { artMaterial, artModel, artValue } from "./src/art/hooks.ts"; import { quality } from "./src/render/quality.ts";
+  const out = await buildArt({
+    contents: `import "./use-style"; import * as THREE from "three"; import { artMaterial, artModel, artValue } from "./src/art/hooks.ts"; import { quality } from "./src/render/quality.ts";
         import { highDetailMaterial } from "./src/world/buildingMaterial.ts"; import { applyTimberGlass } from "./src/world/timberGlass.ts"; import { applyRoofSnow } from "./src/world/roofSnow.ts"; import { applyGlow } from "./src/world/lights.ts";
         import plants from "./src/world/groundPlants.feature.ts"; import { cardAlpha } from "./src/art/painted/spruce.ts";
         export { THREE, artMaterial, artModel, artValue, quality, highDetailMaterial, applyTimberGlass, applyRoofSnow, applyGlow, plants, cardAlpha };`,
-      resolveDir: root,
-      loader: "ts",
-    },
-    bundle: true,
-    format: "esm",
     define: { "import.meta.env": "{}" },
     platform: "neutral",
     mainFields: ["module", "main"],
-    write: false,
-    loader: { ".css": "text" },
-    logLevel: "silent",
     plugins: [
       {
         name: "use-style",
@@ -142,10 +133,11 @@ const mount = (m) => {
   const scene = new m.THREE.Scene();
   const frames = [];
   const world = {
-    stats: { square: [0, 500] },
+    stats: { square: [-40, 0] },
     features: { lakes: [] },
     heightAt: () => 5,
     isOnRoad: (x) => x > 0,
+    roadDeckAt: (_x, z) => (z > 20 ? 0.075 : 0),
     isOnPath: () => false,
     pisteAt: () => null,
     placement: { obstacleNear: () => false, nearBuilding: () => false },
@@ -160,12 +152,15 @@ const field = mount(painted);
 field.frames[0]({ dt: 0.016, paused: false });
 const grass = field.scene.children[0];
 const at = new T.Matrix4();
-let onRoad = 0;
+let onRoad = 0,
+  onLaid = 0;
 for (let i = 0; i < grass.count; i++) {
   grass.getMatrixAt(i, at);
   if (at.elements[12] > 0 || at.elements[13] !== 5) onRoad++;
+  if (at.elements[14] > 20 || Math.hypot(at.elements[12] + 40, at.elements[14]) < 26) onLaid++;
 }
 ok(grass.count > 5 && onRoad === 0, `dry grass stands on open snow and never on a road (${grass.count} tufts of ${tris(grass.geometry)} triangles)`);
+ok(onLaid === 0, "no grass on parking bays, ski tracks or the square");
 const version = grass.instanceMatrix.version;
 field.camera.position.set(1, 0, 1);
 field.frames[0]({ dt: 0.5, paused: false });

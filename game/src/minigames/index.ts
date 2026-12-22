@@ -14,10 +14,7 @@ export class Minigames {
   private froze = false;
   private cam = new THREE.Vector3();
 
-  private reserve = [new THREE.PointLight(0, 0), new THREE.PointLight(0, 0)];
-
   constructor(private c: MgCtx & { avatar: Avatar; net?: Net }) {
-    c.scene.add(...this.reserve);
     const prev = c.avatar.emote;
     c.avatar.emote = (t, mode, time) => {
       const g = this.current;
@@ -56,7 +53,6 @@ export class Minigames {
     for (const spec of specs) this.byId.set(spec.id, spec.create(this.c));
     this.list = [...this.byId.values()];
     void this.molkky?.spot;
-    for (const l of this.reserve) l.removeFromParent();
     for (const fn of this.loaded.splice(0)) this.notify(fn);
   }
 

@@ -1,3 +1,4 @@
+import { roofDrop } from "../world/drawnRoofs";
 import * as THREE from "three";
 import { WEAPONS, isGun, type WeaponId } from "../combat/weapons";
 import type { Body, NpcSystem } from "../npc";
@@ -642,7 +643,14 @@ export class ThrowGlue {
     return it ? { x: it.x, y: it.y, z: it.z, yaw: it.yaw } : { x: s.player.x, y: s.player.y, z: s.player.z, yaw: s.player.yaw };
   }
 
+  /** From the real height, also where the hand is drawn lower. */
   private launchPoint(s: SimState, k: ThrowKind, out: THREE.Vector3): THREE.Vector3 {
+    this.handPoint(s, k, out);
+    if (!s.interior) out.y += roofDrop(s.player.x, s.player.y, s.player.z);
+    return out;
+  }
+
+  private handPoint(s: SimState, k: ThrowKind, out: THREE.Vector3): THREE.Vector3 {
     const m = this.me(s);
     const handYaw = s.interior ? m.yaw : this.o.avatar.renderedYaw;
     const fx = -Math.sin(handYaw),

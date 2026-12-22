@@ -204,7 +204,8 @@ EOF
 tools/review-pr.sh post <number> --repo <owner>/<repo> --review-file "$dir/review.json" --confirm
 ```
 
-- `post` needs `--repo`, `--review-file` and `--confirm`. The heading `## Independent review of <hash>` must name
+- `post` needs `--repo`, `--review-file` and `--confirm`. It adds the heading
+  `## Independent review of <hash>` when the review has none. A heading that is there must name
   the pull request's current head (7+ hex digits): the merge gate reads the **latest** review, so a review for an
   older commit posted late would override a newer clean one, and `post` refuses it. If the head moved while you
   reviewed, handoff again and review the new head; `--force` skips the check only when the review really covers

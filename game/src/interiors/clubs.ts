@@ -1,4 +1,4 @@
-import { exitDoor, FACE, L, STOOL_Y } from "./layoutKit";
+import { CLUB_ROOM, exitDoor, FACE, L, LOG_ROOM, STOOL_Y, TILED_ROOM } from "./layoutKit";
 import type { Rand } from "./layout";
 import type { InteriorLayout, LayoutInput, Spot } from "./layoutTypes";
 import type { ClubConcept } from "../sim/clubs";
@@ -12,7 +12,7 @@ function toilets(l: L, r: Rand, side: "east" | "west", wallX: number, z0: number
   const s = side === "east" ? 1 : -1;
   const x0 = side === "east" ? wallX : wallX - 3.2,
     x1 = side === "east" ? wallX + 3.2 : wallX;
-  l.room("Toilets", x0, z0, x1, z1, 3.0, "#2a2a30", "#3a3f48", "#202024");
+  l.room("Toilets", x0, z0, x1, z1, 3.0, "#2a2a30", "#3a3f48", "#202024", TILED_ROOM);
   l.door(wallX, doorZ, "z", 1.0, "#303030");
   l.prop("sign", wallX - s * 0.06, doorZ - 1.0, { y: 2.0, yaw: side === "east" ? FACE.east : FACE.west, s: "WC", c: "#ffffff", c2: "#222", w: 0.5, h: 0.3 });
   const far = side === "east" ? x1 : x0;
@@ -66,7 +66,7 @@ const disco: Builder = (inp, r, seed) => {
   const W = 20,
     D = 15,
     h = 4.8;
-  l.room("Club", -W / 2, -D / 2, W / 2, D / 2, h, "#24142e", "#4a2470", "#1a0e24");
+  l.room("Club", -W / 2, -D / 2, W / 2, D / 2, h, "#24142e", "#4a2470", "#1a0e24", CLUB_ROOM);
   const doorX = -W / 2 + 3;
   exitDoor(l, doorX, D, 1.6, "#3a1030");
   l.prop("neon", doorX, D / 2 - 0.07, { y: 2.85, s: "EXIT → SNOW", c: "#36ff7a", w: 1.6, h: 0.35, yaw: 0 });
@@ -213,7 +213,7 @@ const techno: Builder = (inp, r, seed) => {
   const W = 22,
     D = 17,
     h = 6.5;
-  l.room("Club", -W / 2, -D / 2, W / 2, D / 2, h, "#38383a", "#46464a", "#0b0b0d");
+  l.room("Club", -W / 2, -D / 2, W / 2, D / 2, h, "#38383a", "#46464a", "#0b0b0d", CLUB_ROOM);
   const doorX = W / 2 - 3.2;
   exitDoor(l, doorX, D, 1.6, "#111111");
   l.prop("neon", doorX, D / 2 - 0.07, { y: 2.75, s: "EXIT", c: "#ff2a2a", w: 0.9, h: 0.32, yaw: 0 });
@@ -363,7 +363,7 @@ function lodgeCtx(inp: LayoutInput, r: Rand, seed: number) {
   const W = 16,
     D = 12.5,
     h = 3.8;
-  l.room("Hissi", -W / 2, -D / 2, W / 2, D / 2, h, "#6a4a2e", "#7a5232", "#4a3220", { logs: true });
+  l.room("Hissi", -W / 2, -D / 2, W / 2, D / 2, h, "#6a4a2e", "#7a5232", "#4a3220", LOG_ROOM);
   const doorX = -W / 2 + 3.2;
   exitDoor(l, doorX, D, 1.6, "#5a3a22");
   l.prop("neon", doorX, D / 2 - 0.07, { y: 2.65, s: "ULOS · OUT", c: "#36ff7a", w: 1.4, h: 0.32, yaw: 0 });
@@ -498,7 +498,7 @@ function lodgeWallDecor(c: LodgeCtx): void {
 
 function lodgeIceBar(c: LodgeCtx): void {
   const { l, r, W, ix0, ix1, iz0, iz1 } = c;
-  l.room("Ice bar", ix0, iz0, ix1, iz1, 3.0, "#cfd6d8", "#9ec8e0", "#dceaf2");
+  l.room("Ice bar", ix0, iz0, ix1, iz1, 3.0, "#cfd6d8", "#9ec8e0", "#dceaf2", TILED_ROOM);
   l.door(ix0, -3.2, "z", 1.3, "#9ec8e0");
   l.prop("neon", W / 2 - 0.07, -3.2, { y: 2.55, s: "JÄÄBAARI −5°C", c: "#6ad8ff", w: 1.8, h: 0.38, yaw: FACE.east });
   l.prop("iceWalls", (ix0 + ix1) / 2, (iz0 + iz1) / 2, { w: ix1 - ix0, d: iz1 - iz0, h: 3.0 });

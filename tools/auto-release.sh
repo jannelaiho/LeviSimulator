@@ -1,0 +1,276 @@
+#!/bin/sh
+set -eu
+
+usage() {
+  cat <<'EOF'
+Release main without a person, and go back when a release is bad. The "Check main", "Release" and "Go back a version"
+workflows run it.
+
+Usage:
+  tools/auto-release.sh start SHA --confirm        start the Release workflow for a commit, unless releases are paused
+  tools/auto-release.sh pick [SHA]                 print the commit to release, or nothing
+  tools/auto-release.sh publish [SHA] --confirm    publish that commit with its notes
+  tools/auto-release.sh deploy --confirm           make sure the newest published release is live; wait for it
+  tools/auto-release.sh report pass|fail --confirm file one urgent issue that a release failed (RUN_URL), or close it
+  tools/auto-release.sh rollback [TAG] --confirm   pause automatic releases and deploy TAG (default: the version before the live one)
+
+SHA is a commit that passed "Check main" (default: the newest one that did). A commit is released only when it is on main, newer
+than the published release, and changes something players get: docs, tools and tests alone make no release.
+A deploy that fails twice pauses automatic releases. They are on while the "Release" workflow is enabled in the Actions tab.
+Needs GITHUB_REPOSITORY; pick and publish need a checkout of main with its full history.
+EOF
+}
+
+GH_LIST_WHO=auto-release
+here=$(dirname "$0")
+. "$here/gh-list.sh"
+
+fail() {
+  printf 'auto-release: %s\n' "$*" >&2
+  exit 1
+}
+
+command=${1:-}
+case "$command" in
+  start|pick|publish|deploy|report|rollback) shift ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+target=
+confirm=false
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --confirm) confirm=true ;;
+    -*) fail "unknown option: $1" ;;
+    *) [ -z "$target" ] || fail "one value only"; target=$1 ;;
+  esac
+  shift
+done
+[ "$command" = pick ] || [ "$confirm" = true ] || fail "$command requires --confirm"
+repo=${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}
+workflows="repos/$repo/actions/workflows"
+release_page="https://github.com/$repo/actions/workflows/auto-release.yml"
+rollback_page="https://github.com/$repo/actions/workflows/rollback.yml"
+
+published_tags() {
+  releases=$(github_retry 'read the releases' gh api "repos/$repo/releases?per_page=100") || return 1
+  printf '%s\n' "$releases" | jq -r '
+    [.[] | select(.draft == false and .prerelease == false) | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] |
+    sort_by(.tag_name[1:] | split(".") | map(tonumber)) | reverse | .[].tag_name'
+}
+
+newest_published() {
+  tags=$(published_tags) || return 1
+  [ -n "$tags" ] || { echo 'auto-release: no published release found' >&2; return 1; }
+  printf '%s\n' "$tags" | head -n 1
+}
+
+# Prints true or false; a state that cannot be read is an error, never "not paused".
+paused() {
+  state=$(github_retry 'read whether releases are paused' gh api "$workflows/auto-release.yml" --jq .state) || return 1
+  case "$state" in
+    active) echo false ;;
+    disabled_*) echo true ;;
+    *) echo "auto-release: unknown state of the Release workflow: $state" >&2; return 1 ;;
+  esac
+}
+
+# Someone may have pressed "Go back a version" since this run started.
+stop_when_paused() {
+  is_paused=$(paused) || exit 1
+  [ "$is_paused" = true ] || return 0
+  echo "auto-release: automatic releases are paused; not going on. Turn them on at $release_page" >&2
+  exit 0
+}
+
+pause() {
+  github_retry 'pause automatic releases' gh api -X PUT "$workflows/auto-release.yml/disable" >/dev/null
+}
+
+# The conclusion of the check job of "Check main" on commit $1. The run as a whole may still be going, or have failed to start
+# the release.
+check_result() {
+  github_retry 'read the check of the commit' gh api "repos/$repo/commits/$1/check-runs?check_name=check&filter=latest" \
+    --jq '[.check_runs[] | select(.app.slug == "github-actions")][0].conclusion // empty'
+}
+
+pick() {
+  sha=$target
+  if [ -z "$sha" ]; then
+    checked=$(github_retry 'read the checks of main' gh api "$workflows/main-check.yml/runs?branch=main&per_page=20" \
+      --jq '.workflow_runs[].head_sha') || return 1
+    for commit in $checked; do
+      passed=$(check_result "$commit") || return 1
+      [ "$passed" != success ] || { sha=$commit; break; }
+    done
+    [ -n "$sha" ] || { echo 'auto-release: no commit has passed Check main lately' >&2; return 0; }
+  else
+    passed=$(check_result "$sha") || return 1
+    [ "$passed" = success ] || fail "$sha has not passed Check main"
+  fi
+  published=$(newest_published) || return 1
+  github_retry 'fetch main and the published tag' git fetch -q origin main "refs/tags/$published:refs/tags/$published" >&2 || return 1
+  git merge-base --is-ancestor "$sha" origin/main || fail "$sha is not on main"
+  published_sha=$(git rev-parse "$published^{commit}") || return 1
+  if git merge-base --is-ancestor "$sha" "$published_sha"; then
+    echo "auto-release: $published already has $sha" >&2
+    return 0
+  fi
+  git merge-base --is-ancestor "$published_sha" "$sha" || fail "$published is not on main, so nothing can follow it by itself"
+  # places/ holds the village's data and texts, which the game and the Worker are built with.
+  changed=$(git diff --name-only "$published_sha" "$sha" -- game places .github/workflows/deploy.yml \
+    ':(exclude)game/tests' ':(exclude,glob)game/**/*.md' ':(exclude,glob)places/**/*.md') || return 1
+  [ -n "$changed" ] || { echo "auto-release: nothing players get has changed since $published" >&2; return 0; }
+  printf '%s\n' "$sha"
+}
+
+publish() {
+  sha=$(pick) || return 1
+  [ -n "$sha" ] || return 0
+  RELEASE_SHA=$sha sh "$here/update-draft-release.sh" >&2 || return 1
+  draft=$(github_retry 'read the draft release' gh api "repos/$repo/releases?per_page=100") || return 1
+  draft=$(printf '%s\n' "$draft" | jq -r --arg sha "$sha" \
+    '[.[] | select(.draft and .target_commitish == $sha)] | sort_by(.created_at) | last // empty | "\(.id) \(.tag_name)"')
+  [ -n "$draft" ] || fail "no draft release for $sha"
+  github_retry "publish ${draft#* }" gh api -X PATCH "repos/$repo/releases/${draft%% *}" -F draft=false -f make_latest=true >/dev/null || return 1
+  echo "auto-release: published ${draft#* } from $sha"
+}
+
+# The newest deploy of tag $1, whoever started it: "ID STATUS CONCLUSION".
+deploy_run() {
+  gh api "$workflows/deploy.yml/runs?branch=$1&per_page=10" \
+    --jq "[.workflow_runs[] | select(.head_branch == \"$1\")][0] // empty | \"\(.id) \(.status) \(.conclusion)\""
+}
+
+# The tag players have: a deploy whose health check failed has put its version live all the same, one whose build failed has not.
+live_tag() {
+  recent=$(github_retry 'read the deploys' gh api "$workflows/deploy.yml/runs?per_page=20" \
+    --jq '.workflow_runs[] | select(.status == "completed") | "\(.id) \(.head_branch)"') || return 1
+  printf '%s\n' "$recent" | while read -r run tag; do
+    [ -n "$run" ] || continue
+    step=$(github_retry 'read the steps of a deploy' gh api "repos/$repo/actions/runs/$run/jobs" \
+      --jq '[.jobs[].steps[] | select(.name == "Deploy").conclusion][0] // empty') || return 1
+    [ "$step" != success ] || { printf '%s\n' "$tag"; return 0; }
+  done
+}
+
+# One attempt: start a deploy of tag $1, or join the one that is going, and wait for it.
+deploy_once() {
+  before=$(github_retry 'read the deploys' deploy_run "$1") || return 1
+  case "$before" in
+    ''|*' completed '*)
+      # The release is published with the workflow token, which starts no workflow, so the deploy is started here.
+      github_retry "start the deploy of $1" gh api -X POST "$workflows/deploy.yml/dispatches" -f ref="$1" >/dev/null || return 1
+      ;;
+    *) before= ;;
+  esac
+  checks=${DEPLOY_CHECKS:-90}
+  while [ "$checks" -gt 0 ]; do
+    checks=$((checks - 1))
+    sleep "${DEPLOY_PAUSE:-10}"
+    run=$(github_retry 'read the deploys' deploy_run "$1") || return 1
+    [ -n "$run" ] && [ "${run%% *}" != "${before%% *}" ] || continue
+    case "$run" in
+      *' completed success') return 0 ;;
+      *' completed '*) echo "auto-release: the deploy of $1 did not succeed: https://github.com/$repo/actions/runs/${run%% *}" >&2; return 1 ;;
+    esac
+  done
+  echo "auto-release: the deploy of $1 did not finish in time" >&2
+  return 1
+}
+
+# While releases are on, the newest one is live: this makes up for a run that died between publishing and deploying, and brings
+# the newest version back when releases are turned on again after going back.
+deploy_newest() {
+  for attempt in 1 2; do
+    stop_when_paused
+    tag=$(newest_published) || return 1
+    live=$(live_tag) || return 1
+    last=$(github_retry 'read the deploys' deploy_run "$tag") || return 1
+    if [ "$live" = "$tag" ] && [ "${last#* }" = 'completed success' ]; then
+      echo "auto-release: $tag is live already"
+      return 0
+    fi
+    if deploy_once "$tag"; then
+      echo "auto-release: $tag is live"
+      return 0
+    fi
+  done
+  stop_when_paused
+  pause || echo "auto-release: automatic releases are still on" >&2
+  fail "$tag did not go live"
+}
+
+rollback() {
+  tags=$(published_tags) || return 1
+  if [ -z "$target" ]; then
+    live=$(live_tag) || return 1
+    target=$(printf '%s\n' "$tags" | grep -Fx -A1 -- "$live" | sed -n 2p)
+    [ -n "$target" ] || fail "cannot tell which version was before ${live:-the live one}; name a version"
+  fi
+  printf '%s\n' "$tags" | grep -Fxq -- "$target" || fail "$target is not a published release"
+  state='automatic releases are paused'
+  pause || state="automatic releases are still ON: press Disable workflow at $release_page"
+  deploy_once "$target" || deploy_once "$target" || fail "$target did not deploy cleanly; $state"
+  echo "auto-release: $target is live and $state. Turn them on with Enable workflow at $release_page once the fix has passed Check main"
+  case "$state" in *' ON'*) return 1 ;; esac
+}
+
+marker='<!-- release report -->'
+open_reports() {
+  reports=$(gh_list_once "repos/$repo/issues?state=open&per_page=100") || return 1
+  printf '%s\n' "$reports" | jq -r --arg m "$marker" \
+    '.[][] | select(.pull_request == null and .user.login == "github-actions[bot]") | select((.body // "") | startswith($m)) | .number'
+}
+
+file_report() {
+  if [ "$GITHUB_TRY" -gt 1 ]; then
+    filed=$(open_reports) || return 1
+    [ -z "$filed" ] || { printf '%s\n' "$filed"; return 0; }
+  fi
+  gh api "repos/$repo/issues" -f title='A release failed' -f body="$1" --jq .number
+}
+
+report() {
+  known=$(github_retry 'read the open issues' open_reports) || return 1
+  if [ "$target" = pass ]; then
+    [ -n "$known" ] || return 0
+    # A run that stopped because releases are paused released nothing.
+    is_paused=$(paused) || return 1
+    [ "$is_paused" = false ] || { echo "auto-release: releases are paused; issue #$known stays open"; return 0; }
+    for issue in $known; do
+      github_retry "close issue #$issue" gh api -X PATCH "repos/$repo/issues/$issue" -f state=closed -f state_reason=completed >/dev/null || return 1
+      echo "auto-release: releases work again; closed issue #$issue"
+    done
+    return 0
+  fi
+  [ -z "$known" ] || { echo "auto-release: issue #$known is already open"; return 0; }
+  is_paused=$(paused) || is_paused=unknown
+  case "$is_paused" in
+    true) now="Automatic releases are paused, so nothing goes live until someone presses \"Enable workflow\" at $release_page" ;;
+    false) now='Automatic releases are still on: the next merge tries again.' ;;
+    *) now="Whether automatic releases are paused could not be read; see $release_page" ;;
+  esac
+  body=$(printf '%s\n## Problem\n\nA release of `main` failed: [run log](%s). Players may have the old version, or a new one that does not answer.\n\n%s\n\n## Spec\n\n- **Goal:** the newest release is live and automatic releases are on.\n- If the game is down, [go back a version](%s).\n- Read the log, fix the cause on `main` and wait for `Check main`, then enable the Release workflow if it is paused and run it once.\n- This issue closes itself after a release that works.' \
+    "$marker" "${RUN_URL:-not known}" "$now" "$rollback_page")
+  issue=$(github_retry 'file the issue' file_report "$body") || return 1
+  echo "auto-release: filed issue #$issue"
+  GH_REPO=$repo bash "$here/set_priority.sh" --confirm "$issue" urgent ||
+    echo "auto-release: could not set the priority of issue #$issue" >&2
+}
+
+case "$command" in
+  start)
+    [ -n "$target" ] || fail 'start needs a commit'
+    stop_when_paused
+    github_retry 'start the release' gh api -X POST "$workflows/auto-release.yml/dispatches" -f ref=main -f "inputs[sha]=$target" >/dev/null
+    ;;
+  pick) pick ;;
+  publish) stop_when_paused; publish ;;
+  deploy) [ -z "$target" ] || fail 'deploy takes no tag'; deploy_newest ;;
+  report)
+    case "$target" in pass|fail) ;; *) fail 'report needs pass or fail' ;; esac
+    report
+    ;;
+  rollback) rollback ;;
+esac

@@ -12,6 +12,7 @@ import { notify } from "../ui/notif";
 import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../../../places/levi/content/tours/defs";
 import { activeEntries, GROUPS, type GuideApp, type GuideCtx, type GuideEntry, type Pos } from "./catalogue";
+import { onTouch } from "../ui/touchTexts";
 
 export interface GuideOptions {
   scene: THREE.Scene;
@@ -285,7 +286,7 @@ export class Guide {
       ["Where", esc(e.where) + (p ? ` <span class="m">(${this.distText(p, s)})</span>` : "")],
       ["When", when],
       ["Price", esc(e.price)],
-      ["How", esc(e.how)],
+      ["How", esc(onTouch(e.how))],
       ["Done", dn === null ? "Nobody's counting" : dn ? "Yes. Respect." : "Not yet"],
     ];
     let acts = "";
@@ -297,7 +298,7 @@ export class Guide {
     if (e.app) acts += `<button class="ph-btn alt" data-a="app">${esc(e.app.label)}</button>`;
     body.innerHTML =
       `<div class="gd-hero"><small>${esc(group?.name ?? "")}</small><b>${esc(e.name)}</b></div>` +
-      `<div class="ph-card">${esc(e.pitch)}</div>` +
+      `<div class="ph-card">${esc(onTouch(e.pitch))}</div>` +
       `<dl class="gd-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>` +
       `<div class="gd-acts">${acts}</div>`;
     const btn = (a: string) => body.querySelector<HTMLButtonElement>(`[data-a="${a}"]`);

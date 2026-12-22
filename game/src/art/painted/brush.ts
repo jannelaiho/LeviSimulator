@@ -1,3 +1,11 @@
+import type { Fog, Scene, Vector2 } from "three";
+
+export function fogReach(out: Vector2, scene: Scene): void {
+  const fog = scene.fog as Fog | null;
+  if (fog) out.set(fog.near, fog.far);
+  else out.set(1e6, 2e6);
+}
+
 /** The outline strength that keeps the brush but leaves out the drawn lines, when the player has turned outlines off. */
 export const UNLINED = 0.01;
 
@@ -7,6 +15,7 @@ precision highp float;
 uniform sampler2D tColor, tDepth, tDab;
 uniform vec2 uTexel;
 uniform vec4 uProj;
+uniform vec2 uFog;
 uniform mat4 uCamWorld, uViewProj;
 uniform float uLight, uLine, uRoom;
 varying vec2 vUv;
@@ -27,6 +36,8 @@ vec3 world(vec2 uv, float z) { return uCamWorld[3].xyz + mat3(uCamWorld) * (vec3
 float alive(float a) { return step(0.38, a) * step(a, 0.62); }
 // smoke, breath and falling snow are painted by hand already
 float air(float a) { return step(1.6, a); }
+float veil(float z) { return smoothstep(uFog.x, uFog.y, z); }
+bool open_(float d) { return d >= 0.99999 || -viewZ(d) >= uFog.y; }
 
 vec3 dab(vec2 uv, vec3 P, vec3 T, vec3 B, vec2 q, float size, float z0, float a0, float loose, out vec4 st) {
   st = texture2D(tDab, q / size);
@@ -49,7 +60,7 @@ vec3 sky(vec2 uv, vec3 raw) {
     vec2 c = q + off;
     vec4 cp = uViewProj * vec4(uCamWorld[3].xyz + vec3(sin(c.x) * cos(c.y), sin(c.y), -cos(c.x) * cos(c.y)) * 1000.0, 1.0);
     vec2 cuv = cp.xy / cp.w * 0.5 + 0.5;
-    if (cuv != clamp(cuv, 0.0, 1.0) || texture2D(tDepth, cuv).r < 0.99999) continue;
+    if (cuv != clamp(cuv, 0.0, 1.0) || !open_(texture2D(tDepth, cuv).r) || abs(texture2D(tColor, cuv).a - 1.0) > 0.005) continue;
     vec3 k = paintAt(cuv) * (1.0 + (st.a - 0.5) * 0.035 + (st.b - 0.5) * 0.02);
     best = i == 0 ? k : mix(best, k, smoothstep(0.03, 0.09, abs(lum(best) - lum(raw))));
   }
@@ -77,7 +88,7 @@ vec3 drawn(vec2 uv, vec3 raw, float z0) {
   step_ = smoothstep(0.018, 0.045, lap);
   float ink = max(max(outside, step_), smoothstep(0.42, 0.62, hue) * 0.8);
   ink *= step(0.05, uLine);
-  ink *= 1.0 - 0.75 * smoothstep(14.0, 70.0, z0);
+  ink *= (1.0 - 0.75 * smoothstep(14.0, 70.0, z0)) * (1.0 - veil(z0));
   vec3 pen = mix(raw * 0.32, vec3(0.17, 0.13, 0.12), 0.45);
   return mix(raw, pen, ink * 0.88);
 }
@@ -88,7 +99,8 @@ void main() {
   vec3 raw = paintAt(uv);
   float a0 = texture2D(tColor, uv).a;
   if (air(a0) > 0.5) { gl_FragColor = vec4(raw, 1.0); return; }
-  if (d0 >= 0.99999) { gl_FragColor = vec4(sky(uv, raw), 1.0); return; }
+  // what the fog has closed over is part of the sky, or its strokes would still show where it stands
+  if (open_(d0)) { gl_FragColor = vec4(sky(uv, raw), 1.0); return; }
   float z0 = -viewZ(d0);
   if (alive(a0) > 0.5) { gl_FragColor = vec4(drawn(uv, raw, z0), 1.0); return; }
   bool tree = a0 > 0.15 && a0 < 0.35;
@@ -133,10 +145,10 @@ void main() {
   c = mix(c, raw, smoothstep(tree ? 0.2 : 0.07, tree ? 0.5 : 0.2, mix(miss1, miss2, first)) * (tree ? 0.6 : 0.92));
   vec4 st = first > 0.5 ? s2 : s1;
   float mid = 1.0 - abs(lum(c) * 2.0 - 1.0);
-  float far_ = 1.0 - smoothstep(150.0, 900.0, z0);
-  c *= 1.0 + ((st.a - 0.5) * mix(0.035, 0.17, mid) + (st.b - 0.5) * mix(0.02, 0.05, mid)) * mix(0.35, 1.0, far_) / small_;
+  float far_ = 1.0 - smoothstep(150.0, 900.0, z0), seen = 1.0 - veil(z0);
+  c *= 1.0 + seen * ((st.a - 0.5) * mix(0.035, 0.17, mid) + (st.b - 0.5) * mix(0.02, 0.05, mid)) * mix(0.35, 1.0, far_) / small_;
   float warm = fract(st.a * 7.31) - 0.5;
-  c += vec3(0.022, 0.004, -0.024) * warm * mix(0.35, 1.5, mid) * far_;
+  c += vec3(0.022, 0.004, -0.024) * warm * mix(0.35, 1.5, mid) * far_ * seen;
   gl_FragColor = vec4(c, 1.0);
 }`;
 

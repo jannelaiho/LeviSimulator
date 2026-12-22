@@ -1,7 +1,7 @@
-import { type IUniform, Matrix4 } from "three";
+import { type IUniform, MathUtils, Matrix4, Vector2 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { drawAnimal } from "./animals";
-import { BRUSH_FS, SHOW_FS, UNLINED } from "./brush";
+import { BRUSH_FS, SHOW_FS, UNLINED, fogReach } from "./brush";
 import { paintedRoads, paintedRoofs, paintedWalls, roofSnow } from "./buildings";
 import { dabTexture } from "./dabs";
 import { dryGrass } from "./grass";
@@ -11,20 +11,28 @@ import { LowBrush, lowLine, patchLowShadows } from "./low";
 import { paintedMap } from "./map";
 import { drawnPeople, drawnPeopleVertex } from "./people";
 import { LAMP_BEAT, paintedPlan, paintedRoom } from "./room";
-import { cloudCover, cloudPaints, PAINTED_SKY_MAIN, winterAir } from "./sky";
+import { PAINTED_SKY_MAIN, paintSky } from "./sky";
 import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "./snow";
 import { cardAlpha, forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { repaint, TAG_TREE, tagged } from "./tag";
 import css from "./ui.css?inline";
 import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
+import { weather } from "./weather";
 
 function edit(text: string, from: string, to: string): string {
   if (!text.includes(from)) throw new Error(`painted: the game's shader changed near "${from}"`);
   return text.replace(from, () => to);
 }
 
-const eye = { uCamWorld: { value: new Matrix4() }, uViewProj: { value: new Matrix4() }, uLight: { value: 1 }, uRoom: { value: 0 } };
+const eye = {
+  uCamWorld: { value: new Matrix4() },
+  uViewProj: { value: new Matrix4() },
+  uLight: { value: 1 },
+  uRoom: { value: 0 },
+  uFog: { value: new Vector2(1e6, 2e6) },
+};
 let skyUniforms: Record<string, IUniform> | null = null;
+let stormVeil = { opacity: 0 };
 
 function onFrame(f: ArtFrame): void {
   f.lightSteps.fill(0);
@@ -33,16 +41,15 @@ function onFrame(f: ArtFrame): void {
   f.picture.uBloomOn.value = 0;
   eye.uLight.value = f.picture.uExposure.value;
   eye.uRoom.value = f.outdoor ? 0 : 1;
+  fogReach(eye.uFog.value, f.scene);
   f.camera.updateMatrixWorld();
   eye.uCamWorld.value.copy(f.camera.matrixWorld);
   eye.uViewProj.value.multiplyMatrices(f.camera.projectionMatrix, f.camera.matrixWorldInverse);
 }
 
 function onSky(sky: ArtSkyFrame): void {
-  const u = sky.uniforms;
-  u.uDay.value = Math.max(sky.twilight * 0.75, sky.sun);
-  u.uCover.value = cloudCover(sky.cloud);
-  cloudPaints(u.uCloudLit.value, u.uCloudDark.value, u.uDay.value, sky.cloud);
+  const drifting = MathUtils.smoothstep(sky.snow, 0.6, 1) * MathUtils.smoothstep(sky.wind, 3.5, 11) * 0.86;
+  paintSky(sky, Math.max(sky.blizzard, drifting, Math.min(1, stormVeil.opacity / 0.32)));
 }
 
 export default {
@@ -65,6 +72,10 @@ export default {
       m.fragmentShader = m.fragmentShader.slice(0, at) + PAINTED_SKY_MAIN;
       m.uniforms.uDay = { value: 0 };
       m.uniforms.uAur = { value: 0 };
+      m.uniforms.uAurEvent = { value: 0 };
+      m.uniforms.uLid = { value: 0 };
+      m.uniforms.uDrive = { value: 0 };
+      m.uniforms.uSunUp = { value: 0 };
       skyUniforms = m.uniforms;
     },
     aurora(m) {
@@ -73,6 +84,12 @@ export default {
     },
     eventAurora(m) {
       m.visible = false;
+      if (skyUniforms) skyUniforms.uAurEvent = m.uniforms.uAmt;
+    },
+    ...weather,
+    eventVeil(m) {
+      stormVeil = m;
+      weather.eventVeil(m);
     },
     trees(m) {
       repaint(m, (sh) => {
@@ -131,9 +148,9 @@ export default {
     sunLift: () => 0,
     map: paintedMap,
     roofSnow,
+    stormFogTint: () => 0,
   },
   models: { tree: forestTree, villageSpruce, groundPlant: dryGrass },
-  paintSky: winterAir,
   lowScreen: () => new LowBrush(),
   onWorld: castWorld,
   onSky,

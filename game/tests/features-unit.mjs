@@ -79,6 +79,34 @@ const feat = (id, after, extra = {}) => defineFeature(id, { after, mount: (ctx) 
   throws(() => host.provide("late", 3), /feature id/, "main.ts cannot publish a feature's id");
 }
 {
+  globalThis.window = {};
+  let late;
+  const host = new FeatureHost(
+    [
+      feat("first", [], {
+        mount: (ctx) => {
+          late = ctx;
+          ctx.debug("early", 1);
+          ctx.debugGlobal("__leviEarly", 2);
+        },
+      }),
+      feat("lazy", ["chunk"], { mount: (ctx) => ctx.debug("mountedLate", 5) }),
+      defineFeature("waits", { after: ["chunk"], enabled: false }),
+    ],
+    { debugOn: true },
+  );
+  host.start();
+  const levi = {};
+  throws(() => host.finish(levi), /could not mount/, "finish names a feature still waiting");
+  host.provide("chunk", 0);
+  host.finish(levi);
+  ok(levi.early === 1 && levi.mountedLate === 5 && window.__leviEarly === 2, "handles registered before finish are published by it");
+  late.debug("late", 3);
+  late.debugGlobal("__leviLate", 4);
+  ok(levi.late === 3 && window.__leviLate === 4, "handles registered after finish are published at once");
+  delete globalThis.window;
+}
+{
   const host = new FeatureHost(
     [defineFeature("tracks", { mount: () => ({ paw: 1 }) }), defineFeature("forest", { after: ["tracks"], mount: (ctx) => ({ got: ctx.get("tracks").paw }) })],
     core(),

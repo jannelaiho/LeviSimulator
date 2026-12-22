@@ -28,6 +28,7 @@ export interface VehicleState {
   braking: boolean;
   drift: number;
   stolen: boolean;
+  own?: boolean;
   dent?: number[];
   bumper?: number[];
   airbag?: boolean;

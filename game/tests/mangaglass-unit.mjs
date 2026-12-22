@@ -1,16 +1,7 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
-const out = await build({
-  stdin: {
-    contents: `export { keepLightUnderGlass } from "./src/art/manga/seeThrough.ts"; export { INK_PASS } from "./src/art/manga/page.ts"; export * as THREE from "three";`,
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
+const out = await buildArt({
+  contents: `export { keepLightUnderGlass } from "./src/art/manga/seeThrough.ts"; export { INK_PASS } from "./src/art/manga/page.ts"; export * as THREE from "three";`,
 });
 const { keepLightUnderGlass, INK_PASS, THREE } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 

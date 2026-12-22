@@ -40,6 +40,8 @@ export interface Race {
   overAt: number;
   me: Racer;
   inRoster: boolean;
+  /** against villagers: nothing of it is sent, and it ends when the player is out */
+  solo: boolean;
 }
 
 export interface Offer {
@@ -106,6 +108,39 @@ export class RaceBook {
     return r;
   }
 
+  against(names: readonly string[], course: string, x: number, z: number, now: number): Race | null {
+    if (this.race || !names.length) return null;
+    const r = this.newRace(0, this.self().nick, 0, course, x, z, now, 0);
+    r.solo = true;
+    names.forEach((n, i) => {
+      r.racers.push(this.racer(-1 - i, n, now));
+    });
+    this.race = r;
+    return r;
+  }
+
+  villager(id: number, s: number, now: number): void {
+    const r = this.race;
+    const q = r?.solo ? r.racers.find((o) => o.id === id) : undefined;
+    if (!r || !q || r.phase !== "run" || q.time !== null || q.out) return;
+    q.heard = now;
+    if (s > q.s) q.moved = now;
+    q.s = s;
+  }
+
+  villagerDone(id: number, time: number, now: number): void {
+    const r = this.race;
+    const q = r?.solo ? r.racers.find((o) => o.id === id) : undefined;
+    if (!r || !q || r.phase !== "run" || q.time !== null || q.out) return;
+    q.time = Math.round(time * 1000) / 1000;
+    this.settle(r, now);
+  }
+
+  dropVillager(id: number): void {
+    const r = this.race;
+    if (r?.solo && r.phase === "gather") r.racers = r.racers.filter((q) => q.id !== id);
+  }
+
   join(o: Offer, now: number): Race | null {
     const me = this.self();
     if (this.race || !me.id || o.host === me.id) return null;
@@ -121,7 +156,7 @@ export class RaceBook {
   start(now: number): boolean {
     const r = this.race;
     if (!r || r.phase !== "gather" || r.host !== r.me.id || r.racers.length < 2) return false;
-    if (!this.send("prog", [r.host, r.run, COUNT_S * 1000])) return false;
+    if (!this.tell(r, "prog", [r.host, r.run, COUNT_S * 1000])) return false;
     this.go(r, now, COUNT_S);
     this.progT = now;
     return true;
@@ -130,7 +165,7 @@ export class RaceBook {
   leave(now: number): void {
     const r = this.race;
     if (!r) return;
-    this.send("leave", [r.host, r.run]);
+    this.tell(r, "leave", [r.host, r.run]);
     if (r.phase === "gather") {
       this.race = null;
       return;
@@ -149,7 +184,7 @@ export class RaceBook {
     r.me.heard = now;
     if (now - this.markT >= MARK_S) {
       this.markT = now;
-      this.send("mark", [r.host, r.run, Math.round(s)]);
+      this.tell(r, "mark", [r.host, r.run, Math.round(s)]);
     }
   }
 
@@ -160,8 +195,8 @@ export class RaceBook {
     const ms = Math.round(time * 1000);
     r.me.time = ms / 1000;
     r.me.heard = now;
-    this.done = { host: r.host, run: r.run, ms, t: now, until: now + DONE_KEEP_S };
-    this.send("done", [r.host, r.run, ms]);
+    if (!r.solo) this.done = { host: r.host, run: r.run, ms, t: now, until: now + DONE_KEEP_S };
+    this.tell(r, "done", [r.host, r.run, ms]);
     this.settle(r, now);
   }
 
@@ -268,7 +303,7 @@ export class RaceBook {
     if (!r) return null;
     const hosting = r.me.id === r.host;
     if (r.phase === "gather") {
-      if (hosting && now - this.openT >= OPEN_S) {
+      if (hosting && !r.solo && now - this.openT >= OPEN_S) {
         this.openT = now;
         this.sendOpen(r);
         this.sendRoster(r);
@@ -279,7 +314,7 @@ export class RaceBook {
     if (r.phase === "count" && hosting && now - this.progT >= 1 && now < r.goAt) {
       // repeated through the countdown, so a joiner whose connection blinked still starts
       this.progT = now;
-      this.send("prog", [r.host, r.run, Math.round((r.goAt - now) * 1000)]);
+      this.tell(r, "prog", [r.host, r.run, Math.round((r.goAt - now) * 1000)]);
     }
     if (r.phase === "count" && now >= r.goAt) {
       r.phase = "run";
@@ -291,7 +326,7 @@ export class RaceBook {
         if (q !== r.me && now - q.heard > STALE_S) q.out = true;
         else if (now - q.moved > STALL_S) {
           q.out = true;
-          if (q === r.me) this.send("leave", [r.host, r.run]);
+          if (q === r.me) this.tell(r, "leave", [r.host, r.run]);
         }
       }
       this.settle(r, now);
@@ -300,9 +335,13 @@ export class RaceBook {
     return this.race;
   }
 
+  private tell(r: Race, op: string, data: QuestData): boolean {
+    return r.solo || this.send(op, data);
+  }
+
   private settle(r: Race, now: number): void {
     if (r.phase === "over" || r.phase === "gather") return;
-    if (r.racers.every((q) => q.time !== null || q.out)) {
+    if ((r.solo && r.me.out) || r.racers.every((q) => q.time !== null || q.out)) {
       r.phase = "over";
       r.overAt = now;
     }
@@ -314,9 +353,9 @@ export class RaceBook {
     for (const q of r.racers) q.heard = q.moved = now;
   }
 
-  private newRace(host: number, hostNick: string, run: number, course: string, x: number, z: number, now: number): Race {
+  private newRace(host: number, hostNick: string, run: number, course: string, x: number, z: number, now: number, id = this.self().id): Race {
     const me = this.self();
-    const mine = this.racer(me.id, me.nick, now);
+    const mine = this.racer(id, me.nick, now);
     return {
       host,
       run,
@@ -325,11 +364,12 @@ export class RaceBook {
       z,
       hostNick,
       phase: "gather",
-      racers: host === me.id ? [mine] : [this.racer(host, hostNick, now)],
+      racers: host === id ? [mine] : [this.racer(host, hostNick, now)],
       goAt: 0,
       overAt: 0,
       me: mine,
-      inRoster: host === me.id,
+      inRoster: host === id,
+      solo: false,
     };
   }
 

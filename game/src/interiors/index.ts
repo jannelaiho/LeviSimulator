@@ -1354,11 +1354,12 @@ export class InteriorSystem {
     const kick = this.lampPulse.level(live ? audio.musicBeat() : Math.max(0, 1 - (((clock * 126) / 60) % 1) * 5), dt);
     const bar = calm ? clock / CALM_BAR_S : songBar;
     const beat = calm ? CALM_PULSE : kick;
-    const lampT = calm ? t * CALM_PACE : t;
-    for (const a of b.anims) a({ t: lampT, dt, beat, bar });
+    const pace = calm ? CALM_PACE : 1;
+    const lampT = t * pace;
+    for (const a of b.anims) a({ t, lampT, dt, beat, bar });
     if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440));
     const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1;
-    lampFrame(b.lights, lampT, dt, beat, bar, house);
+    lampFrame(b.lights, lampT, dt * pace, beat, bar, house);
     this.swingDoors(dt, b, e.lay);
     const sr = e.lay.rooms.find((r) => r.name === "Sauna");
     this.inSauna = !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1;

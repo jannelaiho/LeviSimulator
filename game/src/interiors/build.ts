@@ -697,7 +697,7 @@ const PROPS: Record<string, PropFn> = {
     c.materials.push(m);
     c.b.box(p.x, -0.02, p.z, w + 0.1, 0.03, d + 0.1, "#050505");
     const col = new THREE.Color();
-    c.anims.push(({ t, beat, bar }) => {
+    c.anims.push(({ lampT: t, beat, bar }) => {
       let j = 0;
       const mode = Math.floor(bar / 4) % 3;
       for (let a = 0; a < w; a++)
@@ -749,7 +749,7 @@ const PROPS: Record<string, PropFn> = {
       c.b.box(grp.position.x, grp.position.y - 0.25, grp.position.z, 0.25, 0.25, 0.25, "#222");
     }
     c.geos.push(cone);
-    c.anims.push(({ t, beat }) => {
+    c.anims.push(({ lampT: t, beat }) => {
       groups.forEach((g, i) => {
         g.rotation.x = Math.sin(t * (0.7 + i * 0.13) + i) * 0.6;
         g.rotation.z = Math.cos(t * (0.9 + i * 0.11) + i * 2) * 0.6;
@@ -1657,7 +1657,7 @@ function lasers(c: Ctx, p: Prop): void {
   c.root.add(grp);
   c.b.box(p.x, (p.y ?? 3) - 0.1, p.z, 0.3, 0.2, 0.3, "#222");
   const base = p.yaw ?? 0;
-  c.anims.push(({ t, beat }) => {
+  c.anims.push(({ lampT: t, beat }) => {
     grp.rotation.y = base + Math.sin(t * 0.6) * 0.5;
     grp.rotation.x = 0.35 + Math.sin(t * 1.3) * 0.2;
     grp.visible = beat > 0.25 || Math.floor(t * 4) % 3 !== 0;

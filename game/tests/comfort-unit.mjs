@@ -27,7 +27,8 @@ const m = await load(`
   export { prefs, setPrefs } from "./src/ui/prefs.ts";
   export { CameraRig } from "./src/player/cameraRig.ts";
   export { PerspectiveCamera, Vector3 } from "three";
-  export { LampPulse, MAX_FLASHES_A_SECOND, CALM_PULSE, CALM_BAR_S } from "./src/comfort/flashes.ts";
+  export { LampPulse, MAX_FLASHES_A_SECOND, CALM_PULSE, CALM_BAR_S, CALM_PACE } from "./src/comfort/flashes.ts";
+  export { lampFrame } from "./src/interiors/lamps.ts";
   export { strobeLevel } from "./src/interiors/clubFx.ts";
   export { biggerPx, biggerStyle } from "./src/comfort/bigText.ts";
   export { RUN_SHAPE, TARGET_SHAPE } from "./src/comfort/shapes.ts";
@@ -118,6 +119,16 @@ for (const [what, loop, kicks] of [
   check(s >= 1 && s <= m.MAX_FLASHES_A_SECOND, `strobe: ${s} flashes in the worst second (${what})`);
 }
 check(flashes((t) => m.strobeLevel(t / m.CALM_BAR_S, m.CALM_PULSE)) < 1, "and never with calmer motion");
+const lampReach = (pace) => {
+  const light = { color: { setHSL() {} }, position: { x: 0 }, intensity: 0 };
+  let far = 0;
+  for (let t = 0; t < 120; t += 1 / 60) {
+    m.lampFrame([{ fx: "disco", phase: 0, base: 1, light }], t * pace, pace / 60, m.CALM_PULSE, 0, 1);
+    far = Math.max(far, Math.abs(light.position.x));
+  }
+  return far;
+};
+check(lampReach(m.CALM_PACE) < lampReach(1) + 0.1, "slowed disco lamps stay over the floor");
 
 check(
   m.biggerPx(11) === 14 && m.biggerPx(13) === 16 && m.biggerPx(16) === 20 && m.biggerPx(26) === 26,

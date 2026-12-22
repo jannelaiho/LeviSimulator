@@ -140,7 +140,7 @@ function draw(shot: RoomShot) {
   life.see(camera, makeCollider(lay));
   life.update(t, beat);
   life.batch.group.visible = shot.people;
-  for (const a of built.anims) a({ t, dt: 1 / 60, beat, bar });
+  for (const a of built.anims) a({ t, lampT: t, dt: 1 / 60, beat, bar });
   lampFrame(built.lights, t, 1 / 60, beat, bar, 1);
   scene.updateMatrixWorld(true);
   renderer.info.reset();

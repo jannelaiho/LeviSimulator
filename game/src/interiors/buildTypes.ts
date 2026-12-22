@@ -27,6 +27,8 @@ export interface SwingDoor {
 export interface AnimCtx {
   t: number;
   dt: number;
+  /** `t` for lights that move or blink: runs slower with calmer motion. */
+  lampT: number;
   beat: number;
   bar: number;
 }

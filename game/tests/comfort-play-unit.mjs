@@ -161,15 +161,15 @@ room = true;
 check(step() === "[A vehicle is coming, behind you]", "a car from behind is told as soon as there is room for the line");
 check(step() === undefined, "and then not again at once");
 
+const MIDNIGHT = 1440;
 const show = m.midnightShow(1, { main: [[0, 0]], far: [], village: [] }, true);
-const T0 = show[0].t;
 const cam = new m.PerspectiveCamera();
 cam.position.set(0, 2, 60);
 const DT = 1 / 60;
 const worst = (gated) => {
   const fw = new m.FireworksShow(() => 0, true);
   if (!gated) fw.flashes.pass = () => true;
-  const due = show.map((l) => ({ ...l, at: (l.t - T0) / 0.5 })).filter((l) => l.at >= m.FINALE_S);
+  const due = show.map((l) => ({ ...l, at: (l.t - MIDNIGHT) / 0.5 })).filter((l) => l.at >= m.FINALE_S);
   const rises = [];
   let last = 0;
   let next = 0;

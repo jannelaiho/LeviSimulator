@@ -15,7 +15,7 @@ const SOUND_WORDS: Readonly<Record<string, string>> = {
 
 /** Sounds that come from everywhere and still tell something. */
 const EVERYWHERE: ReadonlySet<string> = new Set(["herdBell", "whistle"]);
-const GROWL_BELOW = 0.6;
+const GROWL_BELOW = 0.7;
 
 /** What to write for a sound, or undefined for one that needs no words. */
 export function wordsFor(name: string, pitch: number, placed: boolean): string | undefined {

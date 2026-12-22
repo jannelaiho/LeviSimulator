@@ -16,7 +16,7 @@ export { ROADMOOSE_QID, validRoadMoose } from "./src/roadmoose/proto.ts";
 export { validQuest } from "./src/net/protocol.ts";
 export { doneEncounters } from "./src/events/done.ts";
 export { seedDay } from "./src/events/schedule.ts";
-export { MOOSE_STATES, MooseHerd } from "./src/npc/moose.ts";
+export { MOOSE_STATES, mooseEngaged, MooseHerd } from "./src/npc/moose.ts";
 export { BEASTS } from "./src/npc/beast/list.ts";
 export { installBeast } from "./src/npc/beast/data.ts";
 export { Frustum, Vector3 } from "three";
@@ -55,7 +55,9 @@ class Room {
   clients = [];
   now;
   h;
-  constructor(h = happening()) {
+  constructor(h = happening(), name = "sirkka") {
+    this.name = name;
+    this.sends = 0;
     this.h = h;
     this.now = h.start + 5;
   }
@@ -70,8 +72,8 @@ class Room {
     c.glue = new M.RoadMooseGlue({
       herd: c.herd,
       spotTangent: () => [at[2], at[3]],
-      self: () => id,
-      present: (o) => this.clients.some((k) => k.id === o),
+      self: () => (c.offline ? 0 : c.id),
+      room: () => c.room ?? this.name,
       pay: (eur, lead) => c.pays.push([eur, lead]),
     });
     this.clients.push(c);
@@ -103,23 +105,22 @@ class Room {
         frustum,
       });
       const speed = Math.hypot(c.vx, c.vz);
-      c.glue.update(this.now, DT, { x: c.x, z: c.z, speed, onFoot: !c.interior && c.mode === "walk" }, h);
+      c.glue.update(this.now, DT, { x: c.x, z: c.z, speed, onFoot: !c.interior && c.mode === "walk" }, h, c.interior);
       c.herd.companyN = 0;
       if (!c.interior && c.glue.runs(c.x, c.z))
         for (const o of this.clients)
           if (o !== c && !o.interior && o.mode === "walk") {
             c.herd.meet(o.id, o.x, o.z, Math.atan2(-o.vx, -o.vz), Math.hypot(o.vx, o.vz), false);
           }
-      const news = c.glue.news.outgoing(DT, this.now);
+      const news = c.glue.outgoing(DT, this.now);
       if (news) this.relay(c, news);
     }
+    for (const c of this.clients) c.herd.eachMirror((key, _m, age) => age > 5 && c.herd.unmirror(key));
     for (const c of this.clients)
       for (const o of this.clients) {
-        if (o === c) continue;
-        o.herd.eachMirror((key, _m, age) => age > 5 && o.herd.unmirror(key));
-        if (c.interior || c.herd.suppress(X, Z)) continue;
+        if (o === c || c.interior || Math.hypot(o.x - c.x, o.z - c.z) > 150) continue;
         c.herd.list.forEach((m, i) => {
-          if (m.active && Math.hypot(m.x - c.x, m.z - c.z) < 140)
+          if (m.active && Math.hypot(m.x - c.x, m.z - c.z) < 140 && (M.mooseEngaged(m) || m.crowd || !c.herd.suppress(m.x, m.z)))
             o.herd.mirror(c.id * 256 + i, m.x, m.y, m.z, m.yaw, m.v, M.MOOSE_STATES.indexOf(m.state), m.scale, m.calf, m.antlers);
         });
       }
@@ -128,6 +129,7 @@ class Room {
     const q = M.validQuest("done", M.ROADMOOSE_QID, data);
     if (!q || !M.validRoadMoose(q.op, q.data)) return ok(false, `the relay takes ${JSON.stringify(data)}`);
     this.sent = q.data;
+    this.sends++;
     for (const o of this.clients) if (o !== from) o.glue.heard(q.data[0], q.data[1], Math.hypot(from.x - X, from.z - Z) < 200);
   }
   run(secs) {
@@ -174,7 +176,7 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
   again.now = r.now;
   const back = again.join(3, ...far(40));
   again.run(2);
-  ok(own(back).length === 0 && again.sent?.[1] === 1, "after a reload the moose stays gone and the news goes on");
+  ok(own(back).length === 0 && again.sent?.[1] === 3, "after a reload the moose stays gone and the news goes on, under the new id");
 }
 {
   fresh();
@@ -194,13 +196,18 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
   );
   ok(a.pays.length === 0, "the player who only watched gets nothing");
   ok(!a.told.includes("calmLeave"), "and no line about it");
-  const c = r.join(3, ...far(300));
-  r.run(12);
+  r.run(10);
   r.leave(a);
+  r.run(40);
+  [b.x, b.z] = far(300);
+  const told = r.sends;
+  const c = r.join(3, ...far(300));
+  r.run(22);
+  ok(r.sends > told, "with the first teller gone, somebody else goes on telling it");
   r.leave(b);
   [c.x, c.z] = far(40);
-  r.run(12);
-  ok(own(c).length === 0, "a player who comes later finds no moose, even alone");
+  r.run(6);
+  ok(own(c).length === 0 && seen(c).length === 0, "so a player who joins later finds no moose, even alone");
 }
 {
   fresh();
@@ -354,5 +361,137 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
     /\w+\.qid===ROADMOOSE_QID&&!validRoadMoose\(\w+\.op,\w+\.data\)\)return/.test(flatSource(new URL("../worker/room.ts", import.meta.url))),
     "the room checks it before relaying",
   );
+}
+{
+  fresh();
+  const r = new Room();
+  const b = r.join(2, ...far(12));
+  r.run(1);
+  ok(own(b)[0].state === "alert", "a moose already looks at the player who runs it");
+  const a = r.join(1, ...far(200, -1));
+  r.run(0.1);
+  [a.x, a.z] = far(120, -1);
+  r.run(0.2);
+  b.mode = "drive";
+  [a.x, a.z] = far(8, -1);
+  r.run(1);
+  ok(own(a).length === 0 && own(b)[0]?.who === 1, "a lower id who walks in gets no second moose, and it minds them");
+  r.run(6);
+  ok(a.pays[0]?.join() === `${fee},0` && !b.pays.length, `and they can calm it (${JSON.stringify([a.pays, b.pays])})`);
+}
+{
+  fresh();
+  const r = new Room();
+  const b = r.join(2, ...far(135));
+  r.run(0.1);
+  [b.x, b.z] = far(100);
+  r.run(1);
+  [b.x, b.z] = far(135);
+  const c = r.join(3, ...far(6, -1));
+  r.run(6);
+  ok(c.pays.length === 1, "it minds a friend for as long as they see it, up to 140 m from the player who runs it");
+}
+{
+  fresh();
+  const r = new Room();
+  const a = r.join(1, ...far(30));
+  const b = r.join(2, ...far(28));
+  r.step();
+  const m = b.herd.spawnAt(X, Z, X + 30, Z, "bull", "stand");
+  m.held = m.crowd = true;
+  b.glue.mine = b.glue.spawned = m;
+  ok(own(a).length === 1 && own(b).length === 1, "two players can come with a moose each");
+  r.run(0.2);
+  ok(own(a).length === 1 && own(b).length === 0 && seen(b).length === 1, "one gives theirs up at once");
+}
+for (const [how, go] of [
+  ["gets into a car", (c) => (c.mode = "drive")],
+  ["goes indoors", (c) => (c.interior = true)],
+  ["walks far away", (c) => ([c.x, c.z] = far(80))],
+]) {
+  fresh();
+  const r = new Room();
+  const a = r.join(1, ...far(30));
+  r.run(1);
+  [a.x, a.z] = far(12);
+  r.run(1);
+  go(a);
+  r.run(12);
+  ok(!a.pays.length, `who stands by it for a second and then ${how} is not paid`);
+}
+{
+  fresh();
+  const r = new Room();
+  const a = r.join(1, ...far(30));
+  const b = r.join(2, ...far(40, -1));
+  r.run(1);
+  [a.x, a.z] = far(12);
+  r.run(1);
+  a.interior = true;
+  r.run(8);
+  ok(own(b)[0]?.held && !r.sent, "somebody who goes indoors does not end the moose for the others");
+  r.walk(b, 7);
+  r.run(6);
+  ok(b.pays[0]?.[0] === fee && !a.pays.length, "and the friend outside gets the whole fee");
+}
+{
+  fresh();
+  const r = new Room();
+  const a = r.join(1, ...far(8));
+  const b = r.join(2, ...far(14, -1));
+  r.run(1);
+  r.leave(b);
+  r.run(1);
+  a.offline = true;
+  const h2 = r.sends;
+  r.run(6);
+  ok(a.pays.length === 1 && r.sends === h2, "calmed while the connection is down: paid, and the news waits");
+  a.offline = false;
+  a.id = 4;
+  r.run(1);
+  ok(r.sent?.[1] === 4, "then it goes out under the id the player has now");
+  a.room = "elsewhere";
+  const n = r.sends;
+  r.run(20);
+  ok(r.sends === n, "but never into another room");
+}
+{
+  fresh();
+  const r = new Room();
+  const a = r.join(1, ...far(30));
+  const b = r.join(2, ...far(6, -1));
+  r.run(1);
+  [a.x, a.z] = far(8);
+  r.run(1.4);
+  b.interior = true;
+  r.run(4);
+  ok(r.sent?.[1] === 1 && a.pays[0]?.[0] === fee, "a friend who has left the spot does not take the lead");
+}
+{
+  fresh();
+  const r = new Room();
+  const a = r.join(1, ...far(8));
+  const b = r.join(2, ...far(40, -1));
+  r.run(2.5);
+  [b.x, b.z] = far(12, -1);
+  r.run(4);
+  ok(a.pays.length === 1 && !b.pays.length, "a friend who only came at the last second gets nothing");
+}
+{
+  fresh();
+  const r = new Room();
+  const a = r.join(1, ...far(60));
+  const b = r.join(2, ...far(10, -1));
+  r.run(1);
+  const m = own(a)[0];
+  for (let i = 0; i < 400 && m.state !== "charge"; i++) {
+    b.vx = i % 40 < 20 ? 5 : -5;
+    r.step();
+  }
+  const was = m.state;
+  a.told.length = 0;
+  r.leave(b);
+  r.run(3);
+  ok(was === "charge" && m.state === "leave" && !a.told.length, "when the friend it charges at is gone it gives up, without a word to the others");
 }
 process.exit(bad ? 1 : 0);

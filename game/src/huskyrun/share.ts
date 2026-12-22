@@ -27,6 +27,11 @@ export class CatchNews {
     return this.data;
   }
 
+  /** Somebody else is telling it: stay quiet for a while. */
+  hush(secs: number): void {
+    this.sendIn = secs;
+  }
+
   unsent(): void {
     this.sendIn = RETRY_SECS;
   }

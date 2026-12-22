@@ -409,6 +409,7 @@ export class MooseHerd {
         continue;
       }
       const away = Math.hypot(p.x - m.x, p.z - m.z);
+      if (away > NOTICE + 15) continue;
       const pd = away - (m.who === p.id ? 1 : 0);
       const pr = away < MOOSE_THREAT && p.speed >= MOOSE_CALM_SPEED;
       if (pr === rush ? pd < bestD : pr) {
@@ -783,7 +784,7 @@ export class MooseHerd {
     for (const m of this.list) {
       if (!m.active) continue;
       if (dt > 0) this.step(c, m, sense);
-      if (m.active && this.suppress && !mooseEngaged(m) && this.suppress(m.x, m.z) && unseen(c, m.x, m.y, m.z)) this.retire(m);
+      if (m.active && this.suppress && !mooseEngaged(m) && !m.crowd && this.suppress(m.x, m.z) && unseen(c, m.x, m.y, m.z)) this.retire(m);
       if (!m.active) continue;
       c.bodies.push(m);
       if (c.world.isOnRoad(m.x, m.z)) c.obstacles.push(m.x, m.z);
@@ -814,6 +815,7 @@ export class MooseHerd {
     if (m.crowd) {
       const p = this.minds(m, dHere, s ? Math.hypot(s.vx, s.vz) : 0, onFoot);
       const who = p ? p.id : 0;
+      if (m.who !== 0 && !p && m.state === "charge") this.setState(m, "leave");
       if (who !== m.who) m.lastD = 1e9;
       m.who = who;
       if (p) {

@@ -18,11 +18,15 @@ const OVER_KEY = "levi.roadmoose.over";
 /** the player must be this close to the spot for the moose to be spawned here */
 const SPAWN_R = 110;
 const SPOT_R = 14;
-/** the moose here is the one the others see only while its player is this near; under MOOSE_R in npcshare */
-const SHOWN_R = 130;
+/** MOOSE_R in npcshare: the others see the moose that is run here while its player is this near */
+const SHOWN_R = 140;
+/** who goes further than this, or gets into a car, has given up on it */
+const STAY_R = 45;
 /** somebody who says it was calmed must be this near the spot for it to pay */
 const SAY_R = 200;
 const HELP_MIN_SECS = 1.5;
+/** the news goes on without whoever told it first: the lowest id left takes over after this long, plus a second per id */
+const SILENT_SECS = 20;
 const END_SLACK = 0.2;
 const ME = -1;
 
@@ -40,18 +44,28 @@ export interface Walker {
   onFoot: boolean;
 }
 
+interface Told {
+  data: [number, number];
+  /** this player calmed it: their id is filled in when the news is sent, since a reconnect may change it */
+  led: boolean;
+  /** ids mean nothing in another room, and that room may still have its moose */
+  room: string;
+}
+
 interface Deps {
   herd: MooseHerd;
   spotTangent: (x: number, z: number) => [number, number];
   /** this player's id in the room, 0 when alone */
   self: () => number;
-  present: (id: number) => boolean;
+  /** the room last joined, "" when none was */
+  room: () => string;
   /** `lead` is the id of the friend who calmed it, or 0 when it was this player */
   pay: (eur: number, lead: number) => void;
 }
 
 export class RoadMooseGlue {
-  readonly news = new CatchNews();
+  private readonly news = new CatchNews();
+  private told: Told | null = null;
   private live: Happening | null = null;
   private entered = "";
   /** the event whose moose has already moved on, so a scared or paid-off moose is not replaced */
@@ -89,27 +103,35 @@ export class RoadMooseGlue {
   /** Whether the moose the others see is the one that is run here. */
   runs(px: number, pz: number): boolean {
     const h = this.live;
-    return !!h && !!this.spawned?.active && Math.hypot(px - h.x, pz - h.z) < SHOWN_R && !this.o.herd.suppress?.(h.x, h.z);
+    return !!h && !!this.spawned?.active && Math.hypot(px - h.x, pz - h.z) < SHOWN_R;
   }
 
-  update(now: number, dt: number, me: Walker, h: Happening | null): void {
+  update(now: number, dt: number, me: Walker, h: Happening | null, indoors = false): void {
     this.live = h;
     if (this.mine && (!h || now >= h.end - END_SLACK || !this.mine.active)) this.letGo();
     if (!h) return;
     if (this.entered !== h.id) this.enter(h);
+    if (indoors) {
+      // nobody sees it now, so it must not decide anything for the others
+      if (this.mine) this.o.herd.retire(this.mine);
+      this.mine = null;
+      this.calm.clear();
+      return;
+    }
     if (now >= h.end - END_SLACK) return;
     const ceded = !!this.o.herd.suppress?.(h.x, h.z);
     if (ceded && this.mine?.held) this.swap(this.mine, h);
     let m = this.find(h);
     if (!m && !ceded && this.ended !== h.id && Math.hypot(me.x - h.x, me.z - h.z) < SPAWN_R) m = this.spawn(h);
     if (!m) return;
-    if (WAITING.has(m.state)) {
-      this.credit(ME, m, me, dt);
-      if (m === this.mine) {
-        const { company, companyN } = this.o.herd;
-        for (let i = 0; i < companyN; i++) this.credit(company[i].id, m, company[i], dt);
-      }
-    } else if (m === this.mine) {
+    const waits = WAITING.has(m.state);
+    if (waits || m === this.mine) this.credit(ME, m, me, waits ? dt : 0);
+    if (m === this.mine) {
+      const { company, companyN } = this.o.herd;
+      for (let i = 0; i < companyN; i++) this.credit(company[i].id, m, company[i], waits ? dt : 0);
+    }
+    if (waits) return;
+    if (m === this.mine) {
       this.mine = null;
       this.decide(h, m.state === "leave");
     } else this.over(h);
@@ -118,35 +140,59 @@ export class RoadMooseGlue {
   private enter(h: Happening): void {
     this.entered = h.id;
     this.calm.clear();
-    const [id, ...told] = loadClaimed(OVER_KEY).split("|");
+    const [id, room, led, ...rest] = loadClaimed(OVER_KEY).split("|");
     if (id === h.id || this.claimed === h.id) this.over(h);
-    const data = told.map(Number);
-    if (id === h.id && validRoadMoose("done", data)) this.news.tell(data, h.end);
+    const data = rest.map(Number);
+    if (id === h.id && validRoadMoose("done", data)) this.tell(h, { data, led: led === "me", room });
+  }
+
+  private tell(h: Happening, told: Told): void {
+    this.told = told;
+    this.news.tell(told.data, h.end);
+    saveClaimed(OVER_KEY, [h.id, told.room, told.led ? "me" : "", ...told.data].join("|"));
+  }
+
+  /** What to tell the room now, if anything. */
+  outgoing(dt: number, now: number): number[] | null {
+    const t = this.told;
+    if (!t || !this.o.self() || !t.room || t.room !== this.o.room()) return null;
+    const data = this.news.outgoing(dt, now);
+    return data && t.led ? [data[0], this.o.self()] : data;
+  }
+
+  unsent(): void {
+    this.news.unsent();
   }
 
   private credit(id: number, m: Moose, who: Walker, dt: number): void {
-    if (!who.onFoot || who.speed >= MOOSE_CALM_SPEED || Math.hypot(who.x - m.x, who.z - m.z) >= MOOSE_THREAT) return;
-    this.calm.set(id, (this.calm.get(id) ?? 0) + dt);
+    const d = Math.hypot(who.x - m.x, who.z - m.z);
+    if (!who.onFoot || d > STAY_R) this.calm.delete(id);
+    else if (who.speed < MOOSE_CALM_SPEED && d < MOOSE_THREAT) this.calm.set(id, (this.calm.get(id) ?? 0) + dt);
   }
 
   private calmest(): number | null {
     let top: number | null = null,
       most = 0;
     for (const [id, secs] of this.calm)
-      if (secs > most && (id === ME || this.o.present(id))) {
+      if (secs > most && (id === ME || this.isOut(id))) {
         most = secs;
         top = id;
       }
     return top;
   }
 
+  private isOut(id: number): boolean {
+    const { company, companyN } = this.o.herd;
+    for (let i = 0; i < companyN; i++) if (company[i].id === id) return true;
+    return false;
+  }
+
   private decide(h: Happening, calmed: boolean): void {
     const top = calmed ? this.calmest() : null;
-    const data = [seedDay(h), top === ME ? this.o.self() : (top ?? 0)];
+    const lead = top === null || top === ME ? 0 : top;
     this.over(h);
-    this.news.tell(data, h.end);
-    saveClaimed(OVER_KEY, [h.id, ...data].join("|"));
-    if (top !== null) this.settle(h, top === ME, data[1]);
+    this.tell(h, { data: [seedDay(h), lead], led: top === ME, room: this.o.room() });
+    if (top !== null) this.settle(h, top === ME, lead);
   }
 
   private over(h: Happening): void {
@@ -166,11 +212,10 @@ export class RoadMooseGlue {
   heard(day: number, lead: number, near: boolean): void {
     const h = this.live;
     if (!h || seedDay(h) !== day) return;
-    if (this.ended !== h.id) {
-      this.over(h);
-      saveClaimed(OVER_KEY, h.id);
-    }
+    this.over(h);
     this.letGo();
+    if (this.told?.data[0] !== day || this.told.room !== this.o.room()) this.tell(h, { data: [day, lead], led: false, room: this.o.room() });
+    this.news.hush(SILENT_SECS + this.o.self());
     if (near && lead) this.settle(h, lead === this.o.self(), lead);
   }
 
@@ -239,10 +284,11 @@ export default defineFeature("roadMoose", {
         return [out[2], out[3]];
       },
       self: () => (net.client.isOnline ? net.selfId : 0),
-      present: (id) => net.remotes.map.has(id),
+      room: () => room,
       pay: (eur, lead) =>
         ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: lead ? HELPER_LINE(nickOf(lead), eur) : MOOSE_LINE(eur), kind: "good" } }),
     });
+    let room = "";
     let lastMinute = -1;
     let today: Happening | null = null;
     const prevQ = net.onQuest;
@@ -264,6 +310,7 @@ export default defineFeature("roadMoose", {
     ctx.onFrame("afterNpcs", (f) => {
       const s = f.state,
         p = s.player;
+      if (net.client.isOnline) room = net.client.room;
       // looked up about once a game minute: it builds the day's list
       const minute = Math.floor(s.time);
       if (minute !== lastMinute) {
@@ -274,11 +321,11 @@ export default defineFeature("roadMoose", {
       me.z = p.z;
       me.speed = Math.hypot(p.vx, p.vz);
       me.onFoot = !s.interior && !s.blackout && (p.mode === "walk" || p.mode === "ski");
-      glue.update(s.time, f.paused ? 0 : f.dt, me, today && s.time < today.end ? today : null);
+      glue.update(s.time, f.paused ? 0 : f.dt, me, today && s.time < today.end ? today : null, !!s.interior);
       herd.companyN = 0;
       if (!s.interior && glue.runs(p.x, p.z)) gather();
-      const news = glue.news.outgoing(f.dt, s.time);
-      if (news && !net.sendQuest("done", ROADMOOSE_QID, news)) glue.news.unsent();
+      const news = glue.outgoing(f.dt, s.time);
+      if (news && !net.sendQuest("done", ROADMOOSE_QID, news)) glue.unsent();
     });
     ctx.debug("roadMoose", glue);
     ctx.onDispose(() => {

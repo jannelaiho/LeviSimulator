@@ -23,7 +23,7 @@ float zAt(vec2 uv) { return -viewZ(texture2D(tDepth, uv).r); }
 vec3 world(vec2 uv, float z) { return uCamWorld[3].xyz + mat3(uCamWorld) * (vec3((uv * 2.0 - 1.0) * uProj.xy, -1.0) * z); }
 float alive(float a) { return step(0.38, a) * step(a, 0.62); }
 // smoke, breath and falling snow are painted by hand already
-float air(float a) { return step(0.64, a) * step(a, 0.9); }
+float air(float a) { return step(1.6, a); }
 
 vec3 dab(vec2 uv, vec3 P, vec3 T, vec3 B, vec2 q, float size, float z0, float a0, float loose, out vec4 st) {
   st = texture2D(tDab, q / size);

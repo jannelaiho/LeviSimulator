@@ -60,6 +60,10 @@ case "$*" in
       $origin commit-tree "$tree" -p main -m 'fix: add the feature (#42)')
     $origin update-ref refs/heads/main "$commit"
     : >"$TEST_MERGED" ;;
+  'api --paginate repos/upstream/project/pulls?state=open&base=feature&per_page=100 --jq .[].number') echo "${TEST_STACKED:-}" ;;
+  'api -X PATCH repos/upstream/project/pulls/43 -f base=main')
+    [ "${TEST_RETARGET:-ok}" = ok ] || { echo 'gh: Validation Failed (HTTP 422)' >&2; exit 1; }
+    $origin rev-parse --verify -q refs/heads/feature >/dev/null && : >"$TEST_MERGED.retargeted" ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') jq -n '[[{filename:"feature.ts"}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits') jq -n '[[{author:{login:"author"}}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
@@ -93,6 +97,20 @@ status=$(run_merge)
   echo 'FAIL the merged branch was not deleted' >&2
   exit 1
 }
+
+setup feature_file
+rm -f "$TEST_MERGED.retargeted"
+status=$(TEST_STACKED=43 run_merge)
+[[ $status == 0 && -f $TEST_MERGED.retargeted ]] || { cat "$tmp/output" >&2; echo 'FAIL a stacked pull request was not moved to main while its base branch still existed' >&2; exit 1; }
+! git --git-dir="$tmp/origin.git" rev-parse --verify -q refs/heads/feature >/dev/null || {
+  echo 'FAIL the branch stayed although its stacked pull request had moved' >&2; exit 1; }
+
+setup feature_file
+status=$(TEST_STACKED=43 TEST_RETARGET=refused run_merge)
+[[ $status == 0 ]] && grep -Fq 'kept the remote branch feature' "$tmp/output" || {
+  cat "$tmp/output" >&2; echo 'FAIL a stacked pull request that could not move was not reported' >&2; exit 1; }
+git --git-dir="$tmp/origin.git" rev-parse --verify -q refs/heads/feature >/dev/null || {
+  echo 'FAIL the branch was deleted under a stacked pull request' >&2; exit 1; }
 
 setup feature_conflict
 main_before=$(git --git-dir="$tmp/origin.git" rev-parse main)

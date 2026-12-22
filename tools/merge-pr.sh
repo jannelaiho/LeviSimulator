@@ -27,6 +27,7 @@ If an independent agent posted under a contributor's account, pass --same-accoun
 only after verifying its independence and the review's "Independent agent review:" attestation.
 A head that adds only the switch-on commit (one flag, which the reviewed change mentions) after the reviewed commit (game/src/flags.ts, flags turned from false to
 true, nothing else) keeps the review without --rebased-after-review, unless a rebase came after the review; test:pr must still pass on that head.
+Open pull requests based on the merged branch are moved to main before it is deleted, or deleting it would close them.
 --comment-only skips review and local checks for a change of comments and blank lines in .ts, .mjs, .js and .py files
 only, proved by tools/comment-only-check.mjs (code tokens identical to the merge base); the T0 check still runs.
 --docs-only is limited to Markdown, .claude/skills/ and docs/ changes; it skips code review and local checks.
@@ -47,6 +48,9 @@ refuse() {
   printf 'merge-pr: %s\n' "$*" >&2
   exit 3
 }
+
+GH_LIST_WHO=merge-pr
+. "$(dirname "$0")/gh-list.sh"
 
 pr=
 worktree=
@@ -156,7 +160,8 @@ head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
 [ "$state" = open ] || refuse "pull request is not open"
 [ "$base" = main ] || refuse "pull request base must be main"
 
-pr_files=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100" | jq -r '.[][].filename')
+pr_files=$(gh_list "repos/$repo/pulls/$pr/files?per_page=100")
+pr_files=$(printf '%s\n' "$pr_files" | jq -r '.[][].filename')
 if [ "$comment_only" = true ]; then
   :
 elif [ "$docs_only" = true ]; then
@@ -317,10 +322,11 @@ remote_sha=${remote_sha%%[[:space:]]*}
 [ "$remote_sha" = "$head_sha" ] || refuse "remote PR branch does not match the reviewed head"
 
 if [ "$docs_only" != true ]; then
-  contributors=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/commits" |
+  commits=$(gh_list "repos/$repo/pulls/$pr/commits")
+  contributors=$(printf '%s\n' "$commits" |
     jq --arg author "$(printf '%s\n' "$pr_json" | jq -r '.user.login')" \
       '[ $author, (.[][] | .author.login // "") ] | map(ascii_downcase) | unique')
-  reviews=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews")
+  reviews=$(gh_list "repos/$repo/pulls/$pr/reviews")
   review_count=$(printf '%s\n' "$reviews" | jq --arg sha "$reviewed_sha" --argjson contributors "$contributors" \
     --argjson same_account "$same_account_agent_review" \
     '[.[][] | select(.commit_id == $sha and .state == "COMMENTED"
@@ -414,9 +420,21 @@ for issue in $(printf '%s\n' "$pr_json" | jq -r '.body // ""' |
 done
 
 if [ "$head_repo" = "$repo" ]; then
+  # Deleting a branch closes the pull requests based on it, so those move to main first.
+  keep_branch=false
+  stacked=$(gh api --paginate "repos/$repo/pulls?state=open&base=$branch&per_page=100" --jq '.[].number') || keep_branch=true
+  for child in $stacked; do
+    if gh api -X PATCH "repos/$repo/pulls/$child" -f base=main >/dev/null; then
+      printf 'merge-pr: pull request #%s was based on %s; its base is now main\n' "$child" "$branch"
+    else
+      keep_branch=true
+    fi
+  done
   remote_branch=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
   # The "Delete merged branch" workflow may remove the branch between the check and the delete.
-  if [ -n "$remote_branch" ] && ! git -C "$worktree" push origin --delete "$branch"; then
+  if [ "$keep_branch" = true ]; then
+    printf 'merge-pr: kept the remote branch %s: could not move every pull request based on it to main; do that by hand, then delete the branch\n' "$branch" >&2
+  elif [ -n "$remote_branch" ] && ! git -C "$worktree" push origin --delete "$branch"; then
     # --exit-code answers 2 only when the ref is really gone, not when the check itself fails.
     gone=0
     git -C "$worktree" ls-remote --exit-code origin "refs/heads/$branch" >/dev/null || gone=$?

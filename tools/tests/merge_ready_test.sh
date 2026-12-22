@@ -20,7 +20,9 @@ MOCK
 cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in
+  *"/${BROKEN:-none}?per_page=100"|*"/${BROKEN:-none}") echo '[{"message":"Server Error"}]' ;;
   'api repos/upstream/project/pulls/42')
+    [ "${BROKEN:-}" != pull ] || exit 1
     jq -n --argjson draft "$DRAFT" --argjson merged "${MERGED:-false}" --arg body "$BODY" --arg login "$LOGIN" --arg title "${TITLE:-fix: a change}" \
       '{title:$title,draft:$draft,merged:$merged,body:$body,user:{login:$login},head:{ref:"feature",sha:"head",repo:{full_name:(env.HEAD_REPO // "upstream/project")}}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100')
@@ -112,3 +114,7 @@ grep -Fq 'verdict is blocking findings' "$tmp/output"
 # A clean review without the independence attestation is refused with its own message.
 ATTEST=0 expect 3 'lacks the line "Independent agent review'
 printf '%s\n' 'PASS merge-when-ready leaves merged pull requests alone and refuses drafts, workflow changes, unlinked issues, AI trailers, missing test:pr records, outsiders and blocking verdicts, with or without bold'
+export GH_LIST_RETRY_SECONDS=0
+BROKEN=comments expect 2 'merge-ready: GitHub did not answer with a list: gh api repos/upstream/project/issues/42/comments'
+BROKEN=pull expect 1 'merge-ready: stopped by an unexpected error'
+echo 'PASS a failed GitHub reply is named, never a refusal without a reason'

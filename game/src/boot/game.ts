@@ -12,7 +12,8 @@ import type { ScreenEffects } from "../player/effects";
 import type { Hud } from "../ui/hud";
 import type { ChoiceWheel } from "../ui/choiceWheel";
 import type { BigMap } from "../maps/bigMap";
-import type { HelpScreen, TitleScreen } from "../ui/screens";
+import type { Cover } from "./cover";
+import type { HelpScreen, LoadingScreen, TitleScreen } from "../ui/screens";
 import type { Net } from "../net";
 import type { WorldClock } from "../net/worldClock";
 import type { ActionKeys } from "../player/actions";
@@ -50,6 +51,8 @@ export interface Game {
   spawn: { x: number; z: number };
   simWorld: ReturnType<typeof import("../player/worldAdapter").makeSimWorld>;
   pisteById: Map<string, PisteData>;
+  loading: LoadingScreen;
+  cover: Cover;
   effects: ScreenEffects;
   hud: Hud;
   choice: ChoiceWheel;

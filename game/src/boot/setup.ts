@@ -4,7 +4,7 @@ import { findTagged } from "../place/venues";
 import { loadBeasts } from "../npc/beast/data";
 import { loadWorld } from "../world";
 import type { PisteData } from "../types";
-import { deserialize, newState, serialize, type Command, type SimInput } from "../sim";
+import { deserialize, newState, serialize, TICK, type Command, type SimInput } from "../sim";
 import { HOTEL_BLOCK_TEXT, hotelStartBlock } from "../sim/hotelStart";
 import { makeSimWorld } from "../player/worldAdapter";
 import { Controls } from "../player/controls";
@@ -17,7 +17,7 @@ import { ScreenEffects } from "../player/effects";
 import { Hud } from "../ui/hud";
 import { ChoiceWheel } from "../ui/choiceWheel";
 import { BigMap } from "../maps/bigMap";
-import { HelpScreen, LoadingScreen, TitleScreen } from "../ui/screens";
+import { HelpScreen, LoadingScreen, styleMessage, TitleScreen } from "../ui/screens";
 import { Net } from "../net";
 import { WorldClock } from "../net/worldClock";
 import { mountAudioSettings } from "../ui/audioSettings";
@@ -34,11 +34,13 @@ import { initPwa } from "../ui/pwa";
 import { watchContextLoss } from "../render/contextLoss";
 import { quality } from "../render/quality";
 import { artOwnsScreen } from "../art/hooks";
+import { switchedStyle } from "../art/styles";
 import { smoothEdgesAtBoot, watchSmoothRun } from "../render/smoothEdges";
 import { FeatureHost } from "../features/host";
 import { FEATURES } from "../features/registry";
 import { DEBUG, type Game } from "./game";
 import { openBooth, openCounter, overlayOpen, toggleMap } from "./overlays";
+import { Cover } from "./cover";
 import { mountArtSetting, mountPlaySettings } from "./settings";
 import { mountTouch } from "./touch";
 import { replayIntro, startTrip } from "./trip";
@@ -70,7 +72,8 @@ export async function bootCore(g: Game): Promise<void> {
   g.scene = scene;
   g.camera = camera;
 
-  const loading = new LoadingScreen(app);
+  const switched = switchedStyle();
+  const loading = (g.loading = new LoadingScreen(switched ? styleMessage(switched) : undefined));
   let world: Awaited<ReturnType<typeof loadWorld>>;
   try {
     const beasts = loadBeasts();
@@ -80,7 +83,6 @@ export async function bootCore(g: Game): Promise<void> {
     loading.error(e instanceof Error ? e.message : String(e));
     throw e;
   }
-  loading.hide();
   g.world = world;
   g.gfx = new Graphics(renderer, scene);
 
@@ -90,6 +92,18 @@ export async function bootCore(g: Game): Promise<void> {
   g.simWorld = makeSimWorld(world);
   g.pisteById = new Map<string, PisteData>(f.pistes.map((p) => [p.id, p]));
 
+  g.cover = new Cover({
+    show: (message) => {
+      const screen = new LoadingScreen(message);
+      return () => screen.hide();
+    },
+    stepNow: () => {
+      g.run.acc = TICK;
+    },
+    // Phones keep their memory for what is drawn: the first picture builds just that, behind the loading screen.
+    playing: () => g.run.playing,
+    warm: () => (TOUCH ? Promise.resolve() : g.gfx.warm(scene, camera)),
+  });
   g.effects = new ScreenEffects(renderer.domElement, app);
   g.hud = new Hud(app);
   g.choice = new ChoiceWheel(g.hud.root, {
@@ -161,6 +175,7 @@ export async function bootCore(g: Game): Promise<void> {
       overlayOpen: () => overlayOpen(g),
       choice: g.choice,
       toggleMap: (on) => toggleMap(g, on),
+      jump: (message, go) => g.cover.jump(message, go),
       openCounter: (title, idle, line, rows, keep) => openCounter(g, title, idle, line, rows, { keep }),
     },
   });
@@ -241,9 +256,11 @@ export function bootUi(g: Game): void {
     }
   };
   map.onTeleport = (x, z, name) => {
-    commands.push({ type: "teleport", x, z });
+    g.cover.jump(`Teleporting to ${name}…`, () => {
+      commands.push({ type: "teleport", x, z });
+      rig.snap();
+    });
     toggleMap(g, false);
-    rig.snap();
     hud.toast({ text: `Teleported to ${name}. (Dev magic. Don't tell the taxi drivers.)`, kind: "info" });
   };
 

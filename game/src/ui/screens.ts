@@ -12,15 +12,17 @@ function keycaps(k: string): string {
 
 export class LoadingScreen {
   private o: HTMLDivElement;
-  constructor(parent: HTMLElement) {
+  constructor(message = "Flying to Kittilä…") {
+    // In the body, above the settings button, the touch buttons and the phone, which are not inside #app.
     this.o = overlay(
-      parent,
+      document.body,
       "loading show",
-      `<div class="msg">Flying to Kittilä…</div>
-       <div class="status" role="status" aria-live="polite">Downloading the map and terrain…</div>
+      `<div class="msg"></div>
+       <div class="status" role="status" aria-live="polite"></div>
        <div class="plane" aria-hidden="true"></div>
        <div class="err" role="alert"></div>`,
     );
+    this.o.querySelector(".msg")!.textContent = message;
   }
   progress(message: string): void {
     this.o.querySelector(".status")!.textContent = message;
@@ -34,6 +36,17 @@ export class LoadingScreen {
   hide(): void {
     this.o.remove();
   }
+}
+
+export const styleMessage = (name: string): string => `Changing the look to ${name}…`;
+
+let leaving = false;
+/** Shows the loading screen, then runs `go`, which reloads the page. */
+export function leaveBehindLoading(message: string, go: () => void): void {
+  if (leaving) return;
+  leaving = true;
+  new LoadingScreen(message);
+  requestAnimationFrame(() => requestAnimationFrame(go));
 }
 
 export class TitleScreen {

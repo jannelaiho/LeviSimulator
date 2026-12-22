@@ -596,9 +596,19 @@ export const visibleCentre = (page, selector) =>
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }, selector);
 
-// WebKit has no CDP touch input, so the page makes the events, and the click that a still finger ends in
+// WebKit has no CDP touch input, so the page makes the pointer and touch events, and the click that a still finger ends in
 function syntheticFinger([type, id, p]) {
-  window.__e2eFingers ??= new Map();
+  const POINTER_BASE = 1000;
+  if (!window.__e2eFingers) {
+    window.__e2eFingers = new Map();
+    // WebKit throws for a pointer it did not make itself
+    for (const name of ["setPointerCapture", "releasePointerCapture"]) {
+      const real = Element.prototype[name];
+      Element.prototype[name] = function (pointer) {
+        if (pointer < POINTER_BASE) real.call(this, pointer);
+      };
+    }
+  }
   const fingers = window.__e2eFingers;
   if (type === "touchStart") {
     fingers.set(id, { target: document.elementFromPoint(p.x, p.y) ?? document.body, x0: p.x, y0: p.y, alone: true });
@@ -609,6 +619,17 @@ function syntheticFinger([type, id, p]) {
   // WebKit refuses new Touch(), so these are plain objects on a plain event
   const touch = ([identifier, f]) => ({ identifier, target: f.target, clientX: f.x, clientY: f.y, pageX: f.x + scrollX, pageY: f.y + scrollY });
   const list = (touches) => Object.assign(touches, { item: (i) => touches[i] ?? null });
+  const at = { bubbles: true, cancelable: true, composed: true, clientX: p.x, clientY: p.y };
+  finger.target.dispatchEvent(
+    new PointerEvent({ touchStart: "pointerdown", touchMove: "pointermove", touchEnd: "pointerup" }[type], {
+      ...at,
+      pointerId: POINTER_BASE + id,
+      pointerType: "touch",
+      isPrimary: finger.alone,
+      button: type === "touchMove" ? -1 : 0,
+      buttons: type === "touchEnd" ? 0 : 1,
+    }),
+  );
   const changed = touch([id, finger]);
   if (type === "touchEnd") fingers.delete(id);
   const down = [...fingers];
@@ -619,7 +640,9 @@ function syntheticFinger([type, id, p]) {
   });
   const plain = finger.target.dispatchEvent(event);
   if (type === "touchStart") finger.held = !plain;
-  if (type === "touchEnd" && plain && !finger.held && finger.alone && Math.hypot(p.x - finger.x0, p.y - finger.y0) < 10) finger.target.click?.();
+  if (type === "touchEnd" && plain && !finger.held && finger.alone && Math.hypot(p.x - finger.x0, p.y - finger.y0) < 10)
+    // an event, since a tap on an icon lands on an svg, which has no click()
+    finger.target.dispatchEvent(new MouseEvent("click", at));
 }
 
 // each event names one finger only: a finger left out of a touchMove stays down, and a touchEnd lifts just the one it names

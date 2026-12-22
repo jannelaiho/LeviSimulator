@@ -27,6 +27,12 @@ import {
 } from "./lesson";
 import { SharedLesson, type WaitingClass } from "./lessonShare";
 
+declare module "../features/context" {
+  interface Handles {
+    lesson: { boards: readonly { x: number; z: number }[] };
+  }
+}
+
 const MEET_M = 6;
 const PULL_UP_M = 3.2;
 const DRAW_M = 420;
@@ -363,5 +369,6 @@ export default defineFeature("lesson", {
       share.classes = null;
       st.boards.dispose();
     });
+    return { boards: st.places };
   },
 });

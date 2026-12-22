@@ -1,0 +1,104 @@
+import { installStorageStub } from "./helpers/browser.mjs";
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const root = new URL("..", import.meta.url).pathname;
+const dir = mkdtempSync(join(tmpdir(), "levi-guide-"));
+const outfile = join(dir, "bundle.mjs");
+await build({
+  stdin: {
+    contents: [
+      `import "./src/render/flagSim.ts";`,
+      `export { ENTRIES, GROUPS } from "./src/guide/catalogue.ts";`,
+      `export { touchText, namesKey } from "./src/ui/touchTexts.ts";`,
+      `export { ACH_BY_ID } from "./src/achievements/catalogue.ts";`,
+      `export { rentCabin } from "./src/cabins/catalogue.ts";`,
+      `export { newState } from "./src/sim/state.ts";`,
+    ].join("\n"),
+    resolveDir: root,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  nodePaths: [`${root}node_modules`],
+  outfile,
+  write: true,
+  logLevel: "silent",
+});
+installStorageStub();
+const g = await import(pathToFileURL(outfile).href);
+rmSync(dir, { recursive: true, force: true });
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const features = JSON.parse(readFileSync(`${root}public/world/features.json`, "utf8"));
+const square = [-1460, -1770];
+const asked = new Set();
+const ctx = (over = {}) => ({
+  s: g.newState(),
+  world: { features, stats: { square } },
+  hour: 12,
+  ice: { x: 5, z: 6 },
+  lessons: () => [
+    { x: 700, z: 2500 },
+    { x: -1000, z: -1600 },
+  ],
+  helipad: () => ({ x: 1, z: 2 }),
+  cabins: () => [],
+  dayRun: () => null,
+  ach: (id) => (asked.add(id), false),
+  ...over,
+});
+const row = (id) => g.ENTRIES.find((e) => e.id === id);
+
+const ids = g.ENTRIES.map((e) => e.id);
+ok(new Set(ids).size === ids.length, "every row has its own id");
+ok(
+  g.ENTRIES.every((e) => g.GROUPS.some((q) => q.id === e.group)),
+  "every row is in a group",
+);
+
+for (const id of ["dayrun", "race", "lesson", "net", "heli", "fort", "delivery", "cabin"]) {
+  const e = row(id);
+  ok(!!e, `${id} is in the guide`);
+  if (!e) continue;
+  const left = [e.how, e.pitch].map((t) => g.touchText(t)).filter(g.namesKey);
+  ok(!left.length, `  and names no keyboard key on a touch screen${left.length ? `: ${left}` : ""}`);
+  if (e.done) ok(e.done(ctx()) === false, "  and is not done by a new player");
+}
+ok(
+  [...asked].every((id) => g.ACH_BY_ID.has(id)),
+  `the achievements that count as done exist (${[...asked].join(", ")})`,
+);
+
+const near = row("lesson").at(ctx());
+ok(near.x === -1000, "the ski class points at the board nearest the square");
+ok(row("lesson").at(ctx({ lessons: () => [] })) === null, "and nowhere when there is no board");
+ok(row("lesson").open(ctx({ hour: 10 })) && !row("lesson").open(ctx({ hour: 22 })), "the ski school closes for the night");
+const board = row("delivery").at(ctx());
+ok(!!board && Math.hypot(board.x - square[0], board.z - square[1]) < 300, "the delivery board is one of the real ones near the square");
+
+const run = { x: 3, z: 4, result: "" };
+ok(row("dayrun").at(ctx({ dayRun: () => run })) === run && row("dayrun").daily, "the run of the day points at today's start and stays off the cached map list");
+ok(row("dayrun").done(ctx({ dayRun: () => ({ ...run, result: "1:02.3" }) })), "and is done once today's try is in");
+
+const c = ctx();
+ok(/net to borrow/.test(row("net").tip(c, "1 km north")), "a player without a net hears of it");
+c.s.fishnet = { set: 20_000, lifted: 0 };
+ok(row("net").tip(c, "1 km north") === null, "one whose net is in the water does not");
+c.s.fishnet = { set: null, lifted: 1 };
+ok(row("net").done(c), "a lifted net counts");
+c.s.stats.money = 500;
+g.rentCabin(c.s, "cabin1");
+ok(row("cabin").done(c), "a rented cabin counts");
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

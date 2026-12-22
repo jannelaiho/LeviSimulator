@@ -16,11 +16,6 @@ export function animePalette(p: SkyPalette): void {
   TWILIGHT.hemiSky.set("#4d6f78");
   TWILIGHT.dir.set("#ffe9b0");
   TWILIGHT.dirI = 4;
-  POLAR_NOON.hemiSky.copy(TWILIGHT.hemiSky);
-  POLAR_NOON.hemiGround.copy(TWILIGHT.hemiGround);
-  POLAR_NOON.hemiI = 1;
-  POLAR_NOON.dir.copy(TWILIGHT.dir);
-  POLAR_NOON.dirI = TWILIGHT.dirI;
   SUNNY.zenith.set("#1c464d");
   SUNNY.mid.set("#5f8f88");
   SUNNY.horizon.set("#e9dba4");

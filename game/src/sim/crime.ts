@@ -4,7 +4,7 @@ import { applyBrawlCommand, brawlState } from "./brawl";
 import { carryOf, noteHand } from "./carryState";
 import { pick, rand, toast, TIME_SCALE } from "./state";
 import type { SimState, SimWorld } from "./types";
-import { addHeat, clearWanted, escalate, wantedOf, wantedStars } from "./wanted";
+import { addHeat, clearWanted, escalate, pursuitActive, wantedOf, wantedStars } from "./wanted";
 import { bribeOutcome } from "../social/bribe";
 import { policeMarks } from "./rep";
 import { hourOfDay } from "./state";
@@ -329,7 +329,7 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld | 
       buskCoin(s, cmd.generous);
       return;
     case "police":
-      if (!w) return;
+      if (!w || !chatting(s)) return;
       if (cmd.choice === "bribe") policeBribe(s, cmd.amount ?? 0, cmd.officer ?? NaN, w, cmd.tired);
       else policeTalk(s, cmd.choice, w);
       return;
@@ -450,6 +450,11 @@ export function buskCoin(s: SimState, generous: number): number {
 
 const SUN_EXCUSE =
   'You hand over the note. The officer reads "Because of the sun" and is quiet for a while. "I was on shift. Was it good?" No fine for {why}. They keep the note.';
+
+function chatting(s: SimState): boolean {
+  const q = wantedOf(s);
+  return !!q.talk && !q.bust && pursuitActive(s);
+}
 
 function policeTalk(s: SimState, choice: PoliceChoice, w: SimWorld): void {
   const st = s.stats;

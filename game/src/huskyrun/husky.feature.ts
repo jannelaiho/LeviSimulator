@@ -26,7 +26,7 @@ import {
 import { HUSKY_QID } from "./proto";
 import { CatchNews, listenForCatches } from "./share";
 import { HuskyRunView } from "./view";
-import { Witness } from "./witness";
+import { Witness } from "../net/witness";
 
 declare module "../features/context" {
   interface Handles {

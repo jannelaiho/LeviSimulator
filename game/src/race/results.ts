@@ -8,6 +8,7 @@ export interface RaceResult {
   place: number;
   of: number;
   time: number;
+  villagers?: true;
 }
 
 const KEY = "levi.race.results.";
@@ -16,7 +17,9 @@ export const KEEP = 30;
 export function resultOf(r: Race, day: number, name: string): RaceResult | null {
   const t = r.me.time;
   if (t === null || r.me.out || r.racers.length < 2) return null;
-  return { day, course: r.course, name, place: rank(r.racers).indexOf(r.me) + 1, of: r.racers.length, time: t };
+  const res: RaceResult = { day, course: r.course, name, place: rank(r.racers).indexOf(r.me) + 1, of: r.racers.length, time: t };
+  if (r.solo) res.villagers = true;
+  return res;
 }
 
 export function cleanResults(v: unknown): RaceResult[] {
@@ -24,11 +27,11 @@ export function cleanResults(v: unknown): RaceResult[] {
   const out: RaceResult[] = [];
   for (const o of v as Partial<Record<keyof RaceResult, unknown>>[]) {
     if (!o || typeof o !== "object") continue;
-    const { day, course, name, place, of, time } = o;
+    const { day, course, name, place, of, time, villagers } = o;
     const n = (x: unknown, lo: number, hi: number): x is number => typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi;
     if (!n(day, 1, 1e6) || typeof course !== "string" || typeof name !== "string" || !n(place, 1, 99) || !n(of, 2, 99) || !n(time, 0, 1e5) || place > of)
       continue;
-    out.push({ day, course: course.slice(0, 80), name: name.slice(0, 80), place, of, time });
+    out.push({ day, course: course.slice(0, 80), name: name.slice(0, 80), place, of, time, ...(villagers === true ? { villagers } : {}) });
   }
   return out.slice(-KEEP);
 }

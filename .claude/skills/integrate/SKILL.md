@@ -67,8 +67,7 @@ only GitHub's REST API; `gh pr` commands need GraphQL, which cloud sessions do n
 
 ## 3. Rebase only if needed
 
-A branch that is only behind `main` needs no rebase from you: the merge rebases it onto `main` itself when
-that applies cleanly and leaves the patch unchanged (step 5). Rebase by hand when it conflicts. If the patch
+A branch that is only behind `main` needs no rebase: GitHub builds the squash commit on the newest `main`. Rebase by hand when it conflicts. If the patch
 is unchanged, keep its review and local test evidence. A semantic conflict resolution changes code and requires a delta review and the relevant tests.
 
 ## 4. Push the rebased branch
@@ -81,7 +80,7 @@ to do nothing in cloud sessions.
 git push --force-with-lease origin <branch>
 ```
 
-There is no hosted CI run. The PR carries the command results from `npm run test:pr`.
+GitHub runs only the T0 check; browser tests run locally. The PR carries the command results from `npm run test:pr`.
 
 ## 5. Merge
 
@@ -98,8 +97,8 @@ The "Merge when ready" workflow runs `tools/merge-ready-pr.sh`, which checks the
 line for the issue (Dependabot's pull requests excepted) and the commit trailers and agent authors against GitHub and squash-merges the head into `main`. A branch that is
 behind `main` needs no rebase; a conflict is refused. It does not check that
 the author is the contributor: run the authorship check in step 1 yourself before adding the label. If it refuses, it comments the reason on the pull request and
-removes the label: fix that and add the label again. It cannot merge a change to `.github/workflows/`; tell
-the owner, who merges it with `tools/merge-pr.sh`.
+removes the label: fix that and add the label again. It cannot merge a change to `.github/workflows/`; it
+goes into the owner's daily batch (`docs/agent-pull-requests.md`).
 
 A session that may merge can instead run `tools/merge-pr.sh` (docs/maintainer-workflow.md), which ends in a squash merge
 pinned to the sha of the branch head, the head on which the local checks passed. Never `gh pr merge`, never the

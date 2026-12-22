@@ -43,7 +43,6 @@ function reword(jump: string): void {
   }
 }
 
-/** Keeps keyboard keys out of the messages on a touch screen: rewords a message before the frame it first shows in. */
 export class TouchWords {
   private readonly held = new WeakSet<Element>();
   // observers run before the next paint, a timer up to a quarter of a second after it

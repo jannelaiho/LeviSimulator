@@ -7,6 +7,7 @@ import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
 import { STREET_GLSL, buildStreetWear, streetUniforms, updateStreets, type StreetStats } from "./streets";
 import { RoadDeck } from "./roadDeck";
+import { RoadOverlap, TUCK } from "./roadOverlap";
 
 const KIND: Record<RoadKind, number> = { main: 0, street: 1, service: 2, path: 3, track: 4 };
 const PARK = 5;
@@ -15,6 +16,9 @@ const ROAD_CHUNK = 900,
   PATH_CHUNK = 450;
 const PATH_RANGE = 750;
 const ROAD_RANGE = 3200;
+const SINK = 0.03;
+
+const liftOf = (kind: number, seed: number) => LIFT[kind] + ((seed * 7) % 3) * 0.004;
 
 export interface ParkingBay {
   x: number;
@@ -31,6 +35,7 @@ class Buf {
   r: number[] = [];
   d: number[] = [];
   idx: number[] = [];
+  over: number[] = [];
   get verts(): number {
     return this.pos.length / 3;
   }
@@ -46,6 +51,8 @@ export class RoadSurface {
   private pathBufs = new Map<number, Buf>();
   streets: StreetStats | null = null;
   readonly deck: RoadDeck;
+  private overlap: RoadOverlap;
+  private self = -1;
 
   constructor(
     private hf: Heightfield,
@@ -59,14 +66,23 @@ export class RoadSurface {
   ) {
     this.group.name = "roads";
     this.deck = new RoadDeck(hf.half);
+    this.overlap = new RoadOverlap(
+      f.roads.map((r, i) => {
+        const rank = KIND[r.kind] ?? 2;
+        return rank <= 2 && r.points.length > 1 ? { points: r.points, hw: r.width / 2 + 0.25, rank, lift: liftOf(rank, i) } : null;
+      }),
+    );
     f.roads.forEach((r, i) => {
       if (r.points.length < 2) return;
       const k = KIND[r.kind] ?? 2;
       const wide = k === 3 && r.name !== undefined && WIDE_STREETS.has(r.name) && Math.hypot(r.points[0][0] + 1460, r.points[0][1] + 1770) < 330;
-      const km = this.ribbon(r.points, k, (wide ? Math.max(r.width, 8) : r.width) / 2 + (k <= 2 ? 0.25 : 0), i) / 1000;
+      const hw = (wide ? Math.max(r.width, 8) : r.width) / 2 + (k <= 2 ? 0.25 : 0);
+      this.self = k <= 2 && this.overlap.touches(i, r.points, hw) ? i : -1;
+      const km = this.ribbon(r.points, k, hw, i) / 1000;
       if (k <= 2) this.counts.roadKm += km;
       else this.counts.pathKm += km;
     });
+    this.self = -1;
     for (const d of doors) {
       let x = d.x,
         z = d.z,
@@ -238,19 +254,63 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     return b;
   }
 
-  private vert(b: Buf, x: number, z: number, lift: number, u: number, v: number, kind: number, hw: number, dx: number, dz: number): number {
+  private vert(b: Buf, x: number, z: number, lift: number, u: number, v: number, kind: number, hw: number, dx: number, dz: number, cap = false): number {
+    let over = -1,
+      open = 0;
+    if (this.self >= 0) {
+      const p = this.overlap.probe(this.self, x, z);
+      over = cap ? p.any : p.over;
+      open = Math.min(0.8, Math.max(0, p.any)) / 2;
+      lift -= SINK * Math.min(1, Math.max(0, over / TUCK));
+    }
+    b.over.push(over);
     this.hf.normalAt(x, z, _n);
     b.pos.push(x, this.hf.heightAt(x, z) + lift, z);
     b.nor.push(_n.x, _n.y, _n.z);
-    b.r.push(u, v, kind, hw);
+    // the fraction of kind carries how far the point is inside another road, saving an attribute
+    b.r.push(u, v, kind + open, hw);
     b.d.push(dx, dz, lift);
     return b.verts - 1;
+  }
+
+  private tri(b: Buf, i0: number, i1: number, i2: number): void {
+    const o = b.over;
+    const inside = +(o[i0] > TUCK) + +(o[i1] > TUCK) + +(o[i2] > TUCK);
+    if (inside === 3) return;
+    if (!inside) {
+      b.idx.push(i0, i1, i2);
+      return;
+    }
+    const t = [i0, i1, i2],
+      out: number[] = [];
+    for (let k = 0; k < 3; k++) {
+      const a = t[k],
+        c = t[(k + 1) % 3];
+      if (o[a] <= TUCK) out.push(a);
+      if (o[a] > TUCK !== o[c] > TUCK) out.push(a < c ? this.cut(b, a, c) : this.cut(b, c, a));
+    }
+    for (let k = 2; k < out.length; k++) b.idx.push(out[0], out[k - 1], out[k]);
+  }
+
+  private cut(b: Buf, a: number, c: number): number {
+    const t = (TUCK - b.over[a]) / (b.over[c] - b.over[a]);
+    for (const [arr, n] of [
+      [b.pos, 3],
+      [b.nor, 3],
+      [b.r, 4],
+      [b.d, 3],
+      [b.over, 1],
+    ] as [number[], number][])
+      for (let k = 0; k < n; k++) arr.push(arr[a * n + k] + (arr[c * n + k] - arr[a * n + k]) * t);
+    const i = b.verts - 1;
+    b.pos[i * 3 + 1] = this.hf.heightAt(b.pos[i * 3], b.pos[i * 3 + 2]) + b.d[i * 3 + 2];
+    return i;
   }
 
   private fan(b: Buf, x: number, z: number, tx: number, tz: number, hw: number, v0: number, kind: number, lift: number, full: boolean): void {
     const nx = -tz,
       nz = tx;
-    const c = this.vert(b, x, z, lift, 0, v0, kind, hw, tx, tz);
+    const c = this.vert(b, x, z, lift, 0, v0, kind, hw, tx, tz, !full);
     const segs = full ? 14 : 8;
     const a0 = full ? -Math.PI : -Math.PI / 2,
       a1 = Math.PI / 2;
@@ -259,8 +319,8 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       const a = a0 + ((a1 - a0) * i) / segs;
       const ca = Math.cos(a),
         sa = Math.sin(a);
-      const r = this.vert(b, x + hw * (tx * ca + nx * sa), z + hw * (tz * ca + nz * sa), lift, sa, v0 + hw * ca, kind, hw, tx, tz);
-      if (prev >= 0) b.idx.push(c, r, prev);
+      const r = this.vert(b, x + hw * (tx * ca + nx * sa), z + hw * (tz * ca + nz * sa), lift, sa, v0 + hw * ca, kind, hw, tx, tz, !full);
+      if (prev >= 0) this.tri(b, c, r, prev);
       prev = r;
     }
     if (full) {
@@ -268,8 +328,8 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
         const a = Math.PI / 2 + (Math.PI / 2) * (i / 4);
         const ca = Math.cos(a),
           sa = Math.sin(a);
-        const r = this.vert(b, x + hw * (tx * ca + nx * sa), z + hw * (tz * ca + nz * sa), lift, sa, v0 + hw * ca, kind, hw, tx, tz);
-        b.idx.push(c, r, prev);
+        const r = this.vert(b, x + hw * (tx * ca + nx * sa), z + hw * (tz * ca + nz * sa), lift, sa, v0 + hw * ca, kind, hw, tx, tz, !full);
+        this.tri(b, c, r, prev);
         prev = r;
       }
     }
@@ -351,7 +411,23 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       : [[-1, 0, 1]];
     let curved = false;
     for (let i = 0; i < n && !curved; i++) for (const [lo, mid, hi] of probes) if (Math.abs(H(i, mid) - (H(i, lo) + H(i, hi)) / 2) > 0.05) curved = true;
-    const across = wide ? (curved ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1]) : curved ? [-1, 0, 1] : [-1, 1];
+    const joins = this.self >= 0,
+      broad = joins && hw > 3;
+    const across = wide ? (curved || broad ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1]) : curved ? [-1, 0, 1] : [-1, 1];
+    const fields: number[][] = [];
+    if (joins)
+      for (const s of across) {
+        const any: number[] = [],
+          over: number[] = [];
+        for (let i = 0; i < n; i++) {
+          const x = xs[i] - tz[i] * hw * mit[i] * s,
+            z = zs[i] + tx[i] * hw * mit[i] * s;
+          const p = this.overlap.probe(this.self, x, z);
+          any.push(Math.min(1, Math.max(-0.5, p.any)));
+          over.push(Math.min(1, Math.max(-0.5, p.over)));
+        }
+        fields.push(any, over);
+      }
     const keep: number[] = [0];
     let k = 0;
     while (k < n - 1) {
@@ -371,6 +447,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
               break;
             }
           }
+          for (const f of fields) if (Math.abs(f[m] - f[k] - (f[j] - f[k]) * t) > 0.3) ok = false;
         }
         if (!ok) break;
         best = j;
@@ -378,7 +455,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       keep.push(best);
       k = best;
     }
-    const lift0 = LIFT[kind] + ((seed * 7) % 3) * 0.004;
+    const lift0 = liftOf(kind, seed);
     this.deck.polyline(pts, hw, lift0, closed ? 0 : 8, 0.015);
     const mid = keep[Math.floor(keep.length / 2)];
     const b = this.buf(kind, xs[mid], zs[mid]);
@@ -400,15 +477,16 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
             bb = prevRow + c + 1,
             d = row + c,
             e = row + c + 1;
-          b.idx.push(a, bb, d, bb, e, d);
+          this.tri(b, a, bb, d);
+          this.tri(b, bb, e, d);
         }
       prevRow = row;
       if (sharp[i] && hw > 1.2) this.fan(b, xs[i], zs[i], tx[i], tz[i], hw, vs[i], kind, lift - 0.002, true);
     }
     if (caps && !closed) {
       const l0 = lift0 - 0.017;
+      const s0 = b.r.length;
       this.fan(b, xs[0], zs[0], -tx[0], -tz[0], hw, 0, kind, l0, false);
-      const s0 = b.r.length - 4 * 10;
       for (let j = s0; j < b.r.length; j += 4) {
         b.r[j + 1] = -b.r[j + 1];
         b.r[j] = -b.r[j];
@@ -480,7 +558,8 @@ if (kind <= 2) {
     col = mix(col, vec3(0.6, 0.47, 0.14), cl * 0.38);
   }
   // loose plough spill along the edges, meeting the snowbanks
-  float ed = smoothstep(0.84, 0.99, abs(u) + (nf - 0.5) * 0.1);
+  float shut = 1.0 - smoothstep(0.1, 0.6, (vR.z - float(kind)) * 2.0);
+  float ed = smoothstep(0.84, 0.99, abs(u) + (nf - 0.5) * 0.1) * shut;
   col = mix(col, vec3(0.68, 0.7, 0.75) * (0.95 + 0.1 * nf), ed);
   // High tier: grey-brown slush in the tyre ruts, a packed darker band where the plough blade ran
   if (uHiDetail > 0.5) {
@@ -499,7 +578,7 @@ if (kind <= 2) {
     gro *= 1.0 - sl * 0.6;
     float eu = abs(u) + (nf - 0.5) * 0.08 + (n3 - 0.5) * 0.06;
     float pk = smoothstep(0.64, 0.76, eu) * (1.0 - smoothstep(0.88, 0.95, eu));
-    col = mix(col, col * vec3(0.86, 0.85, 0.85) * (0.94 + 0.12 * nz(wp / 0.8)), pk * 0.8);
+    col = mix(col, col * vec3(0.86, 0.85, 0.85) * (0.94 + 0.12 * nz(wp / 0.8)), pk * 0.8 * shut);
   }
 } else if (kind == 3) {
   // trodden footpath with footprints of a couple of walkers

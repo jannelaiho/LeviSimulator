@@ -71,6 +71,9 @@
   .pf-card {
     background-origin: border-box;
   }
+  .pf-card.add {
+    box-shadow: none;
+  }
   .hud-tr:not(.idle) {
     box-shadow:
       var(--line),

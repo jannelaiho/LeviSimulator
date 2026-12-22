@@ -280,12 +280,23 @@ try {
       offer("vehicle", 200, { label: () => "Get in the taxi", at: () => ({ x: 5, z: 5 }) });
       offer("door", 900, { at: () => ({ x: 0, z: -1 }) });
       ok(tapped() === "door", `a taxi across the yard leaves E to the door you face (${log.at(-1)})`);
-      for (const id of ["voice-mute", "pee"]) {
+      for (const id of ["voice-mute", "pee", "pee:urgent"]) {
         clear();
-        offer("give", 900, { yields: true });
-        offer(id, 400);
+        offer("give", 648, { yields: true });
+        offer(id, 450);
         ok(tapped() === "give", `${id} does not take E from giving (${log.at(-1)})`);
+        offer("snow", 300, { minor: true, ambient: true });
+        ok(tapped() === "snow", `nor from lying in the snow beside a friend (${log.at(-1)})`);
+        clear();
+        offer("give", 648, { yields: true });
+        offer(id, 450);
+        offer("pack", 108);
+        ok(tapped() === "pack", `nor from a small job giving stepped aside for (${log.at(-1)})`);
       }
+      clear();
+      offer("give", 648, { yields: true, at: () => ({ x: 0, z: -1.7 }) });
+      offer("vehicle", 800, { label: () => "Steal the car", at: () => ({ x: 3, z: 0 }) });
+      ok(tapped() === "give", `someone's parked car does not take E from giving (${log.at(-1)})`);
     } finally {
       clear();
     }

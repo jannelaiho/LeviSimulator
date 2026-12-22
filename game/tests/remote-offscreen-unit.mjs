@@ -96,4 +96,32 @@ for (const mode of ["ski", "walk"]) {
   ok(near(feetAt(mode, 10, 2, -10), 0), `${mode}: as it does in the open`);
   ok(near(feetAt(mode, 20, 2.5, -10), 0), `${mode}: and by a wall nobody can stand on`);
 }
+{
+  r = remotes.add(2, "x", look);
+  const at = (z, y, flags) => [2, 0, 0, y * 100, z * 100, 0, M.MODES.indexOf("ski"), 400, 0, flags, 0, 0, 0, 0, ""];
+  const t = performance.now();
+  const path = [];
+  for (let i = 0; i < 40; i++) {
+    const z = -9 + i * 0.4;
+    const y = z <= -6 ? 5 + Math.min(2, (-6 - z) * 0.5) : Math.max(0, 5 - 4.9 * ((z + 6) / 4) ** 2);
+    path.push(at(z, y, z <= -6 || y === 0 ? F_GROUNDED : 0));
+  }
+  const real = performance.now;
+  const heights = [];
+  let now = t;
+  performance.now = () => now;
+  for (let k = 0; k < 250; k++) {
+    now = t + k * 16;
+    if (k % 6 === 0 && k / 6 < path.length) remotes.ingest(now, [path[k / 6]], 1);
+    remotes.update(0.016, 1, cam, 12, false);
+    if (Number.isFinite(r.held.y)) heights.push(r.held.y);
+  }
+  performance.now = real;
+  const steps = heights.slice(1).map((y, i) => y - heights[i]);
+  ok(heights.some((y) => y > 4.8) && near(heights.at(-1), 0), "a skier goes over the eaves and lands");
+  ok(
+    steps.slice(30).every((d) => d < 0.15 && d > -0.6),
+    `without a flash of the street on the way (${Math.min(...steps.slice(30)).toFixed(2)}, ${Math.max(...steps.slice(30)).toFixed(2)})`,
+  );
+}
 process.exit(bad ? 1 : 0);

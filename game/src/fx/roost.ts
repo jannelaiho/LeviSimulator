@@ -3,6 +3,7 @@ import { LOW_END } from "../ui/device";
 import type { VehicleState } from "../sim/driveTypes";
 import { wheelPositions } from "../sim/vehicle";
 import { carTraits } from "../sim/snowCar";
+import { artMaterial } from "../art/hooks";
 
 const POOL = LOW_END ? 48 : 140;
 const RATE = LOW_END ? 45 : 140;
@@ -47,6 +48,7 @@ export class Roost {
     const map = softTexture();
     for (let i = 0; i < POOL; i++) {
       const m = new THREE.SpriteMaterial({ map, color: 0xf4f7fc, transparent: true, depthWrite: false, opacity: 0 });
+      artMaterial("snowPuff", m);
       const s = new THREE.Sprite(m);
       s.visible = false;
       s.frustumCulled = false;

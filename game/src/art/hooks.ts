@@ -18,6 +18,20 @@ export interface ArtMaterials {
   flames: THREE.MeshBasicMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
+  snowfall: THREE.ShaderMaterial;
+  snowfallNear: THREE.ShaderMaterial;
+  smoke: THREE.ShaderMaterial;
+  cannonSpray: THREE.ShaderMaterial;
+  breath: THREE.ShaderMaterial;
+  skiSpray: THREE.ShaderMaterial;
+  /** Loose snow kicked up by feet, snowballs and wheels. Every puff has its own; `opacity` falls as it ages. */
+  snowPuff: THREE.SpriteMaterial;
+  /** Snow blown along the ground, and villagers' breath. */
+  looseSnow: THREE.PointsMaterial;
+  eventFlames: THREE.ShaderMaterial;
+  eventPuffs: THREE.ShaderMaterial;
+  eventVeil: THREE.MeshBasicMaterial;
+  fireworks: THREE.ShaderMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
 }
@@ -30,6 +44,8 @@ export interface ArtShaders {
   snow: string;
   snowNormal: string;
   snowGlow: string;
+  /** `vec3 villageLight(vec2 xz, float glow)`: light from windows and lamps on the ground and walls at night. */
+  villageLight: string;
   /** Low graphics only: the lines that turn `gl_FragColor` into finished colour. Pair it with `lowColor`. */
   lowTone: string;
 }
@@ -59,11 +75,17 @@ export interface ArtSkyFrame {
   twilight: number;
   sun: number;
   cloud: number;
+  snow: number;
+  /** Metres per second. */
+  wind: number;
+  blizzard: number;
   uniforms: Record<string, THREE.IUniform>;
   stars: Record<string, THREE.IUniform>;
   hemi: THREE.HemisphereLight;
   light: THREE.DirectionalLight;
   fog: THREE.Fog;
+  /** The glow of the horizon seen through the fog (rgb) and the density of the valley haze. */
+  haze: Float32Array;
   group: THREE.Group;
 }
 

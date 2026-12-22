@@ -345,11 +345,15 @@ export class Sky {
       twilight: 0,
       sun: 0,
       cloud: 0,
+      snow: 0,
+      wind: 0,
+      blizzard: 0,
       uniforms: this.domeMat.uniforms,
       stars: this.starMat.uniforms,
       hemi: this.hemi,
       light: this.dir,
       fog: this.fog,
+      haze: FOG_A,
       group: this.group,
     };
   }
@@ -501,6 +505,9 @@ export class Sky {
       a.twilight = t;
       a.sun = S;
       a.cloud = cl;
+      a.snow = weather.snow;
+      a.wind = Math.hypot(weather.windX, weather.windZ);
+      a.blizzard = bz;
       this.artOnSky(a);
     }
   }

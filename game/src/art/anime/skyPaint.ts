@@ -1,5 +1,22 @@
 export const ANIME_SKY_MAIN = `
-uniform float uDay;
+uniform float uDay, uLid, uVeil, uBand;
+// overcast is one flat lid drawn over the sky: it slides down from overhead and leaves a strip open along the fells
+vec3 lid(vec3 col, vec3 d, float az, float drift) {
+  float tilt = 0.06 * sin(az + 0.8) + 0.05 * sin(az * 2.0 - drift * 0.6) + 0.02 * sin(az * 5.0 + drift);
+  float torn = (vnoise(vec2(az * 9.0 + 40.0, 1.0)) - 0.5) * 0.035 + (vnoise(vec2(az * 34.0 + 110.0, 5.0)) - 0.5) * 0.012;
+  float edge = mix(1.3, 0.17, uLid) + tilt * uLid + torn - 0.4 * uVeil;
+  float over = d.y - edge;
+  float w = max(fwidth(d.y), 0.0008);
+  vec2 p = d.xz / (max(d.y, 0.0) + 0.16) + vec2(drift * 1.6, drift * 0.5) + 60.0;
+  float k = vnoise(p * vec2(0.9, 3.1)) * 0.62 + vnoise(p * vec2(2.3, 8.7) + 5.0) * 0.38;
+  float kw = max(fwidth(k), 0.004);
+  vec3 c = mix(uCloudDark, uCloudLit, smoothstep(0.56 - kw, 0.56 + kw, k));
+  float lip = 0.018 + 0.03 * vnoise(vec2(az * 15.0 + 70.0, 9.0));
+  c = mix(mix(uCloudLit, uHorizon, 0.38), c, smoothstep(lip - w, lip + w, over));
+  // the far end of the lid sinks into the falling snow in one cut
+  c = mix(c, uHorizon, uVeil * smoothstep(0.16 + w, 0.16 - w, d.y + torn));
+  return mix(col, c, smoothstep(-w, w, over));
+}
 // a stencilled cloud bar: a long lens cut hard along its top, with ragged strokes trailing under it
 vec3 bars(vec3 col, float az, float el, float drift) {
   for (int i = 0; i < 9; i++) {
@@ -29,6 +46,17 @@ void main() {
   float e2 = pow(el, 0.55);
   vec3 col = e2 < 0.42 ? mix(uHorizon, uMid, smoothstep(0.02, 0.42, e2)) : mix(uMid, uZenith, smoothstep(0.42, 0.95, e2));
   float night = 1.0 - uDay;
+  if (uBand > 0.0) {
+    // before sunrise and after sunset the sky is three flat washes, the lowest one tallest where the sun is
+    float wash = (vnoise(vec2(az * 6.0 + 50.0, 2.0)) - 0.5) * 0.03 + (vnoise(vec2(az * 27.0 + 90.0, 7.0)) - 0.5) * 0.008;
+    float side = 0.5 + 0.5 * cos(az - 3.14159265);
+    float w = max(fwidth(d.y), 0.0008);
+    float low = 0.05 + 0.16 * side * side + wash;
+    vec3 flatSky = mix(uHorizon, uMid, smoothstep(low - w, low + w, d.y));
+    float high = low + 0.24 + wash * 2.0;
+    flatSky = mix(flatSky, uZenith, smoothstep(high - w, high + w, d.y));
+    col = mix(col, flatSky, uBand);
+  }
   vec3 flat_ = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-4));
   float south = max(flat_.z, 0.0);
   col += uGlow * uGlowAmt * 0.32 * pow(south, 3.0) * exp(-el * 6.0);
@@ -41,7 +69,11 @@ void main() {
   float disc = smoothstep(0.99855, 0.99862, m);
   float sea = smoothstep(0.52, 0.58, vnoise(d.xz * 38.0 + 4.0));
   col = mix(col, mix(vec3(1.0, 0.98, 0.88), vec3(0.82, 0.84, 0.92), sea) * 1.5, disc * uMoonAmt * night);
-  if (d.y > 0.0) col = bars(col, az, el, drift);
+  if (d.y > 0.0 && uLid < 0.98) col = mix(bars(col, az, el, drift), col, uLid);
+  if (uLid > 0.0) {
+    col = mix(col, uHorizon, uLid * smoothstep(0.5, 0.25, d.y));
+    col = lid(col, d, az, drift);
+  }
   // flat paper-cut fells, each with one lit snow plane
   if (uRidge > 0.0 && d.y < 0.18) {
     float a2 = atan(d.z, d.x);
@@ -64,6 +96,7 @@ void main() {
 }`;
 
 export const ANIME_AURORA_MAIN = `
+uniform float uNoAurora, uEvent;
 void main() {
   float u = vUv.x, v = vUv.y;
   float t = uTime + vIdx * 17.0;
@@ -71,12 +104,12 @@ void main() {
   float h = v - 0.04 - 0.05 * n1(x * 0.9 + t * 0.06);
   // blades of one green paint, lit from behind: hard at the foot, airbrushed out at the tip
   float cell = floor(x * 7.0);
-  float tall = 0.2 + 0.7 * pow(n1(cell * 0.37 + floor(t * 0.7) * 0.05), 2.0);
+  float tall = 0.2 + (0.7 + 0.1 * uEvent) * pow(n1(cell * 0.37 + floor(t * 0.7) * 0.05), mix(2.0, 1.1, uEvent));
   float body = smoothstep(0.0, 0.006, h) * (1.0 - smoothstep(tall * 0.2, tall, h));
   float hot = smoothstep(0.03, 0.026, h);
   float only = step(vIdx, 0.5) * smoothstep(0.02, 0.2, u) * smoothstep(0.98, 0.8, u);
   vec3 col = mix(vec3(0.3, 0.85, 0.3), vec3(0.95, 1.0, 0.7) * 1.5, hot);
-  gl_FragColor = vec4(col * body * only * uStrength * 0.8, 1.0);
+  gl_FragColor = vec4(col * body * only * max(uStrength, uEvent) * (1.0 - uNoAurora) * 0.8, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;

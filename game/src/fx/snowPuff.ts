@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 
 const POOL = 64;
 
@@ -40,6 +41,7 @@ export class SnowPuffs {
     const map = softTexture();
     for (let i = 0; i < POOL; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xf2f6fb, transparent: true, depthWrite: false, opacity: 0 }));
+      artMaterial("snowPuff", s.material);
       s.visible = false;
       this.group.add(s);
       this.puffs.push({ s, t: 0, life: 1, vx: 0, vy: 0, vz: 0, size: 1 });

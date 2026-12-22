@@ -5,6 +5,7 @@ import { weather } from "../render/weather";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { quality } from "../render/quality";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
+import { artMaterial } from "../art/hooks";
 
 export class Snowfall {
   readonly points: THREE.Points;
@@ -98,6 +99,7 @@ export class Snowfall {
       depthWrite: false,
       fog: false,
     });
+    artMaterial("snowfall", this.mat);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 20;
@@ -166,6 +168,7 @@ export class Snowfall {
       depthWrite: false,
       fog: false,
     });
+    artMaterial("snowfallNear", mat);
     const points = new THREE.Points(g, mat);
     points.frustumCulled = false;
     points.renderOrder = 21;

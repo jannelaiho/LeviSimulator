@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { cueHand } from "../hands/cue";
 import type { SimState } from "../sim/types";
 import type { World } from "../types";
@@ -402,6 +403,7 @@ export class SeasonWx {
       dg,
       new THREE.PointsMaterial({ color: "#e8eef8", size: 0.14, transparent: true, opacity: 0.8, depthWrite: false, map: softDot(), fog: false }),
     );
+    artMaterial("looseSnow", this.drift.material as THREE.PointsMaterial);
     this.drift.frustumCulled = false;
     this.drift.visible = false;
     for (let i = 0; i < this.driftN; i++) this.driftPos[i * 3 + 1] = -9999;
@@ -413,6 +415,7 @@ export class SeasonWx {
       bg,
       new THREE.PointsMaterial({ color: "#dfe8f4", size: 0.35, transparent: true, opacity: 0.35, depthWrite: false, map: softDot() }),
     );
+    artMaterial("looseSnow", this.breath.material as THREE.PointsMaterial);
     this.breath.frustumCulled = false;
     this.breath.visible = false;
 

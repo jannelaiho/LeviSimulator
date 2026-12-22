@@ -3,6 +3,7 @@ import type { SimState } from "../sim";
 import { onBoard } from "../sim/board";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { LOW_END } from "../ui/device";
+import { artMaterial } from "../art/hooks";
 
 const SPRAY = LOW_END ? 160 : 640;
 const DUST = LOW_END ? 30 : 110;
@@ -72,6 +73,7 @@ export class SkiSpray {
       depthWrite: false,
       fog: true,
     });
+    artMaterial("skiSpray", this.mat);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 13;

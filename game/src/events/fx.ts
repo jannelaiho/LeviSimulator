@@ -50,6 +50,7 @@ export class Sprites {
       depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
+    artMaterial(additive ? "eventFlames" : "eventPuffs", this.mat);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 25;
@@ -157,6 +158,7 @@ export class Fireworks {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    artMaterial("fireworks", this.mat);
     this.points = new THREE.Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 30;
@@ -340,6 +342,7 @@ export class Storm {
   private col = new THREE.Color();
   constructor(private scene: THREE.Scene) {
     this.veilMat = new THREE.MeshBasicMaterial({ color: "#c8d2e0", transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, fog: false });
+    artMaterial("eventVeil", this.veilMat);
     this.veil = new THREE.Mesh(new THREE.SphereGeometry(170, 16, 10), this.veilMat);
     this.veil.frustumCulled = false;
     this.veil.renderOrder = 40;

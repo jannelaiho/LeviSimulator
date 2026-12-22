@@ -11,9 +11,10 @@ async function load(style) {
   const out = await build({
     stdin: {
       contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import { StylePass } from "./src/render/style.ts";
+        import { weather } from "./src/render/weather.ts"; import { VILLAGE_LIGHT_GLSL } from "./src/world/villageLight.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Breath } from "./src/fx/breath.ts";
         import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
         import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
-        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, Sky, Aurora, EventAurora };`,
+        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, Sky, Aurora, EventAurora, weather, VILLAGE_LIGHT_GLSL, Snowfall, Breath };`,
       resolveDir: new URL("..", import.meta.url).pathname,
       loader: "ts",
     },
@@ -82,6 +83,56 @@ const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);
 ok(sky.domeMat.fragmentShader.includes("vec3 bars(") && sky.domeMat.uniforms.uDay.value > 0.5, "the painted sky is drawn and knows it is day");
 ok(new anime.StylePass(0).compMat.fragmentShader.includes("float inkAt("), "the ink lines replace today's outlines");
+const at = (hours, set) => {
+  Object.assign(anime.weather, { snow: 0, cloud: 0, windX: 0.5, windZ: 0, wxKind: null, wxK: 0, visibility: 1, daylight: 1, sunElev: 0.04, activity: 1 }, set);
+  sky.setTimeOfDay(hours);
+  const u = sky.domeMat.uniforms;
+  const lightness = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  return {
+    lid: u.uLid.value,
+    band: u.uBand.value,
+    noAurora: u.uNoAurora.value,
+    horizon: u.uHorizon.value.getHex(),
+    sky: lightness(u.uCloudDark.value),
+    shade: lightness(sky.hemi.color),
+    far: sky.fog.far,
+    high: sky.dir.position.y / sky.dir.position.length(),
+    stars: sky.starMat.uniforms.uAlpha.value,
+    values: [...sky.fog.color.toArray(), ...sky.hemi.color.toArray(), ...sky.dir.color.toArray(), sky.dir.intensity, sky.fog.far, sky.fog.near],
+  };
+};
+const blizzard = { snow: 1, cloud: 1, windX: 12, wxKind: "blizzard", wxK: 1 };
+const clear = at(12, {});
+const overcast = at(12, { cloud: 0.48 });
+const light = at(12, { snow: 0.24, cloud: 0.66 });
+const heavy = at(12, { snow: 0.88, cloud: 0.97 });
+const storm = at(12, blizzard);
+ok(clear.lid === 0 && overcast.lid === 1, "a clear sky has no cloud lid and overcast is covered");
+ok(overcast.high > clear.high + 0.3, "light comes from above through the clouds, so shadows shrink");
+ok(overcast.sky < light.sky && light.sky < heavy.sky && heavy.sky < storm.sky, "the sky pales from overcast to storm");
+ok(clear.far > light.far && light.far > heavy.far && heavy.far > storm.far && storm.far < 100, "each heavier weather is seen less far through");
+const night = at(23, {});
+const cloudyNight = at(23, { cloud: 0.48 });
+ok(night.noAurora === 0 && night.stars > 0.9, "a clear night shows the aurora and stars");
+ok(cloudyNight.noAurora === 1 && cloudyNight.stars === 0, "clouds hide the aurora and stars");
+const dawn = at(9, {});
+const dusk = at(15.2, {});
+ok(dawn.band > 0.3 && dusk.band > 0.3 && dawn.horizon !== dusk.horizon && dawn.shade > dusk.shade, "dawn and dusk are painted differently, dusk darker");
+for (let h = 0; h < 24; h += 0.5)
+  for (const set of [{}, { cloud: 0.3 }, { snow: 0.5, cloud: 0.9 }, blizzard]) {
+    const { values } = at(h, set);
+    if (values.some((v) => !Number.isFinite(v) || v < 0)) ok(false, `the light is a real colour at ${h}:00`);
+  }
+
+const flakes = new anime.Snowfall(8).points;
+const breath = new anime.Breath(new anime.THREE.Scene()).points;
+ok(
+  [flakes, flakes.children[0], breath].every((p) => p.material.fragmentShader.includes("vec2 fleck(")),
+  "falling snow and breath are drawn as flat shapes",
+);
+ok(!/fleck/.test(new today.Snowfall(8).points.material.fragmentShader), "today's look keeps its soft flakes");
+ok(/spill = 0\.42/.test(anime.VILLAGE_LIGHT_GLSL) && !/spill = 0\.42/.test(today.VILLAGE_LIGHT_GLSL), "light from windows lands with a hard edge");
+
 const grey = anime.finishColor(new anime.THREE.Color().setRGB(0.4, 0.4, 0.4, anime.THREE.LinearSRGBColorSpace), 1, new anime.THREE.Color());
 ok(Math.abs(grey.r - 0.4) < 1e-6, "fog on low graphics takes the same tone curve");
 

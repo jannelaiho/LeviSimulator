@@ -123,11 +123,11 @@ export async function bootCore(g: Game): Promise<void> {
   g.map = new BigMap(g.hud.root, world);
   g.help = new HelpScreen(g.hud.root);
   mountAudioSettings();
-  mountQualitySetting();
   mountArtSetting(
     () => g.run.playing,
     () => saveGame(g),
   );
+  mountQualitySetting();
   g.controls = new Controls(renderer.domElement);
   g.avatar = new Avatar(f);
   g.avatar.heightAt = (x, z) => world.heightAt(x, z);

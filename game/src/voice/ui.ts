@@ -1,6 +1,7 @@
 import type { VoiceSystem } from "./index";
 import type { VoiceMode } from "./indexTypes";
 import { TOUCH } from "../ui/device";
+import { settingGroup } from "../ui/settingToggle";
 import { mountZoom, ZOOM_CSS } from "./zoom";
 import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
 
@@ -12,9 +13,8 @@ export interface VoiceUi {
 }
 
 const CSS = `
-.vc-set{border-top:1px solid var(--rule,rgba(255,255,255,.15));margin-top:8px;padding-top:6px}
+.vc-set{border-top:1px solid var(--rule,rgba(255,255,255,.15));margin-top:4px;padding-top:4px}
 .vc-set .vc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
-.vc-set select{max-width:140px}
 .vc-set .vc-st{color:var(--muted);font-size:12px;margin:4px 0}
 .vc-set .vc-list{max-height:120px;overflow:auto}
 .vc-chip{position:fixed;left:54px;bottom:164px;z-index:60;height:34px;padding:0 9px;display:none;align-items:center;gap:6px;background:var(--plate);
@@ -88,7 +88,7 @@ function mountShareBadge(v: VoiceSystem, hint: VoiceUi["hint"]): HTMLDivElement 
       return void hint(
         v.settings.on
           ? "Voice chat isn't connected right now, so there is nobody to share with. Try again in a moment."
-          : "Turn on voice chat in Sound & settings to share your screen.",
+          : "Turn on voice chat in Settings, under Online, to share your screen.",
         true,
       );
     const done = () => badge.classList.toggle("show", shareBadgeState(v) !== "");
@@ -142,7 +142,7 @@ function mountSettingsBox(v: VoiceSystem): { box: HTMLDivElement; render: (fetch
   const box = document.createElement("div");
   box.className = "vc-set";
   const mount = () => {
-    const extra = document.querySelector(".snd-panel .extra");
+    const extra = settingGroup("online");
     if (extra && box.parentElement !== extra) extra.append(box);
   };
   mount();

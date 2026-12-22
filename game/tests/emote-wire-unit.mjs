@@ -3,7 +3,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { emoteToBits, emoteFromBits, emoteDef, EMOTES, SIX_SEVEN_EMOTE, PEE_EMOTE, GAME_EMOTE, BUSK_EMOTE, remoteEmote } from "./src/player/emotes.ts"; export { NET_EMOTE } from "./src/fishnet/pose.ts"; export { newPose } from "./src/npc/rig.ts"; export { EMOTE_EXT_BIT, EMOTE_MAX, FLAGS_MAX, FX_EMOTE_EXT, SERVER_FX, helloFx, validState, withoutExtEmote } from "./src/net/protocol.ts";`,
+    contents: `export { emoteToBits, emoteFromBits, emoteDef, EMOTES, SIX_SEVEN_EMOTE, PEE_EMOTE, GAME_EMOTE, BUSK_EMOTE, remoteEmote, remoteEmoteFor } from "./src/player/emotes.ts"; export { NET_EMOTE } from "./src/fishnet/pose.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export { newPose } from "./src/npc/rig.ts"; export { EMOTE_EXT_BIT, EMOTE_MAX, FLAGS_MAX, FX_EMOTE_EXT, SERVER_FX, helloFx, validState, withoutExtEmote } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -53,6 +53,16 @@ ok((M.emoteToBits(16) & ~M.EMOTE_EXT_BIT) === 0, "Six Seven sets only the second
   const q = M.newPose();
   M.remoteEmote(2, 5, q, 3, false, 1);
   ok(JSON.stringify(q) === still, "until the set is over");
+}
+{
+  const flags = M.emoteToBits(M.COLD_EMOTE) | 5;
+  ok(M.emoteFromBits(flags) === M.COLD_EMOTE && flags <= M.FLAGS_MAX, "reading a thermometer round-trips on the second page");
+  ok(M.withoutExtEmote(flags) === 5 && M.emoteDef(M.COLD_EMOTE) === null, "an older server gets a standing player, and it is not on the emote wheel");
+  const p = M.newPose();
+  M.remoteEmote(3, flags, p, 3, false, 0);
+  ok(p.shR > 0.5 && p.elbowR > 1 && M.remoteEmoteFor(3, M.COLD_EMOTE, 1) === 1, "a friend who reads holds the arm up");
+  M.remoteEmote(3, 5, M.newPose(), 3, false, 2);
+  ok(M.remoteEmoteFor(3, M.COLD_EMOTE, 3) === -1, "until the thermometer goes away");
 }
 ok(M.emoteFromBits(0) === 0 && M.emoteFromBits(M.emoteToBits(M.PEE_EMOTE) | 0x1ff) === M.PEE_EMOTE, "no emote and unrelated low flags are left alone");
 ok(M.emoteDef(M.SIX_SEVEN_EMOTE)?.name === "Six Seven" && M.emoteDef(9) === null, "emoteDef finds ids by value");

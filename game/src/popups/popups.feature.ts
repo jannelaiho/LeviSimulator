@@ -1,4 +1,4 @@
-import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
+import { Claim } from "../events/done";
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { registerAction } from "../player/actions";
@@ -28,7 +28,7 @@ export class PopupsGlue {
   private live: Happening | null = null;
   forceCut: number | null = null;
   private forcedWallet: Happening | null = null;
-  private claimed = recallClaimed(CLAIMED_KEY);
+  private readonly claim = new Claim(CLAIMED_KEY);
 
   constructor(
     private o: {
@@ -49,7 +49,7 @@ export class PopupsGlue {
     power.cut = this.forceCut ?? (cut ? blackoutLevel(cut, time) : 0);
 
     const h = this.forcedWallet ?? this.o.active(time, "wallet");
-    this.live = h && h.id !== this.claimed ? h : null;
+    this.live = h && !this.claim.has(h.id) ? h : null;
     this.wallet.visible = !!this.live;
     if (!this.live) return;
     const g = this.o.world.heightAt(this.live.x, this.live.z);
@@ -59,7 +59,7 @@ export class PopupsGlue {
   }
 
   spawnWallet(x: number, z: number): void {
-    this.claimed = "";
+    this.claim.forget();
     this.forcedWallet = {
       id: "debug:wallet",
       kind: "wallet",
@@ -83,12 +83,10 @@ export class PopupsGlue {
   take(): { eur: number; owner: number } | null {
     const h = this.live;
     if (!h) return null;
-    this.claimed = h.id;
-    doneEncounters.add(h.id);
+    this.claim.set(h.id);
     this.forcedWallet = null;
     this.live = null;
     this.wallet.visible = false;
-    saveClaimed(CLAIMED_KEY, h.id);
     return { eur: walletReward(h), owner: walletOwner(h) };
   }
 }

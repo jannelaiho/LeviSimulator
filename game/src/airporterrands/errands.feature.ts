@@ -1,7 +1,7 @@
 import type * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, keepStarted, recallClaimed, saveClaimed } from "../events/done";
+import { Claim, doneEncounters, keepStarted } from "../events/done";
 import type { Happening } from "../events/schedule";
 import { DESK_AT } from "../airport/layout";
 import { AIRPORT_ID, callBack, collect, inAirport, newAirport, type WithAirport } from "../airport/model";
@@ -35,7 +35,7 @@ function createState(ctx: AppContext) {
     gx,
     gz,
     tourist,
-    claimed: recallClaimed(CLAIMED_KEY),
+    claimed: new Claim(CLAIMED_KEY),
     forced: null as Happening | null,
     flight: null as Happening | null,
     luggage: null as Happening | null,
@@ -54,14 +54,12 @@ function owed(st: ErrSt, s: Sim) {
 }
 
 function claim(st: ErrSt, id: string) {
-  st.claimed = id;
-  doneEncounters.add(id);
-  saveClaimed(CLAIMED_KEY, id);
+  st.claimed.set(id);
 }
 
 function nearTourist(st: ErrSt, s: Sim) {
   const h = st.flight;
-  if (!h || st.run || st.claimed === h.id || !onFoot(s)) return false;
+  if (!h || st.run || st.claimed.has(h.id) || !onFoot(s)) return false;
   return Math.hypot(s.player.x - h.x, s.player.z - h.z) < TOURIST_REACH;
 }
 
@@ -140,7 +138,7 @@ function installFrame(st: ErrSt): void {
         st.run.z += (dz / d) * step;
       }
     }
-    const h = st.flight && st.claimed !== st.flight.id ? st.flight : null;
+    const h = st.flight && !st.claimed.has(st.flight.id) ? st.flight : null;
     st.tourist.visible = !!h;
     if (h) {
       const tx = st.run && st.run.id === h.id ? st.run.x : h.x,
@@ -191,7 +189,7 @@ function installTouristAction(st: ErrSt): void {
         st.ctx.toast(LINES.start(limit), "info");
       },
       at: () =>
-        st.flight && !st.run && st.claimed !== st.flight.id ? { x: st.flight.x, z: st.flight.z, y: st.ctx.world.heightAt(st.flight.x, st.flight.z) } : null,
+        st.flight && !st.run && !st.claimed.has(st.flight.id) ? { x: st.flight.x, z: st.flight.z, y: st.ctx.world.heightAt(st.flight.x, st.flight.z) } : null,
     }),
   );
 }
@@ -233,7 +231,7 @@ export default defineFeature("airporterrands", {
       },
       forceFlight(x: number, z: number) {
         const now = st.ctx.state().time;
-        st.claimed = "";
+        st.claimed.forget();
         st.forced = {
           id: `debug:flight:${Math.round(now)}`,
           kind: "flight",

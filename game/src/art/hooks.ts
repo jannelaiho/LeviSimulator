@@ -136,6 +136,8 @@ export interface ArtValues {
   stormFogTint: number;
   /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
   roomPlan: InteriorLayout;
+  /** A fixed 0 to 1 beat for every lamp in a room, so none of them jumps with the music. Null follows the music. */
+  lampBeat: number | null;
   /** How far each layer of contact shade reaches out from a wall or a piece of furniture, in metres. */
   roomShade: number[];
   /** The new people's meshes, once, as they load. */
@@ -293,6 +295,9 @@ export function artPaintSky(palette: SkyPalette): void {
 export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? null;
 
 export const artLowColor = (): ArtStyle["lowColor"] => ask("lowColor")?.lowColor;
+
+/** The style draws the final picture itself, so the canvas needs no edge smoothing of its own. */
+export const artOwnsScreen = (): boolean => !!ask("screen")?.screen;
 
 export const artOnWorld = (): ArtStyle["onWorld"] => ask("onWorld")?.onWorld?.bind(style);
 

@@ -1,4 +1,5 @@
 import { type IUniform, Vector3 } from "three";
+import { castWorld } from "../castMap";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { animeAnimals } from "./animals";
 import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
@@ -6,7 +7,7 @@ import { animeHeads } from "./heads";
 import { edit, newMain } from "./edit";
 import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
 import { animeLamps, animeRoomPaint } from "./lamps";
-import { lowShadeFrame, lowShadeWorld, patchLowShade } from "./lowShade";
+import { lowShadeFrame, patchLowShade } from "./lowShade";
 import { ANIME_LOW_TONE, animeTone, patchAnimeTone, patchLowInk } from "./lowTier";
 import { animeCloudTones, animePalette } from "./palette";
 import { animeBodyVertex, animePeople } from "./people";
@@ -129,7 +130,7 @@ export default {
   models: { layHeadlights: animeLayHeadlights },
   paintSky: animePalette,
   lowColor: animeTone,
-  onWorld: lowShadeWorld,
+  onWorld: castWorld,
   onSky,
   onFrame,
 } satisfies ArtStyle;

@@ -9,6 +9,9 @@ const IDLE_MS = 30 * 60_000;
 const STEP_MS = 10 * 60_000;
 const dir = path.resolve(process.env.E2E_STEPS);
 const count = Number(process.env.E2E_PLAYERS ?? 2);
+const view = process.env.E2E_PHONE
+  ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
+  : { viewport: { width: 1280, height: 720 } };
 const stop = path.join(dir, "stop");
 const outFile = (name) => path.join(dir, `${name}.out`);
 mkdirSync(dir, { recursive: true });
@@ -36,7 +39,7 @@ const browser = await chromium.launch({ args: lib.GPU_ARGS });
 try {
   const players = [];
   for (let i = 0; i < count; i++) {
-    const page = lib.watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
+    const page = lib.watchErrors(await (await browser.newContext(view)).newPage());
     players.push(await lib.startQuiet(page, { online: true, query: "&noairport" }));
   }
   const [A, B, C, D] = players;

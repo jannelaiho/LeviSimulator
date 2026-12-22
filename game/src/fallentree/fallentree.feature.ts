@@ -294,12 +294,12 @@ export class FallenTree {
     if (!j) return;
     this.animate();
     if (j.cleared) doneEncounters.add(h.id);
+    else doneEncounters.delete(h.id);
     const w = j.outgoing(dt);
     if (w >= 0 && !(this.o.send("prog", [j.day, w]) && (!j.cleared || this.o.send("done", [j.day])))) j.unsent();
     if (j.due() && !this.claimed.includes(h.id)) {
       this.claimed.push(h.id);
       if (this.claimed.length > KEEP) this.claimed.shift();
-      doneEncounters.add(h.id);
       j.paid = true;
       saveClaimed(CLAIMED_KEY, this.claimed.join("|"));
       const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine);

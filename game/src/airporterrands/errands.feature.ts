@@ -1,7 +1,7 @@
 import type * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, keepStarted, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, keepStarted, recallClaimed, saveClaimed } from "../events/done";
 import type { Happening } from "../events/schedule";
 import { DESK_AT } from "../airport/layout";
 import { AIRPORT_ID, callBack, collect, inAirport, newAirport, type WithAirport } from "../airport/model";
@@ -35,7 +35,7 @@ function createState(ctx: AppContext) {
     gx,
     gz,
     tourist,
-    claimed: loadClaimed(CLAIMED_KEY),
+    claimed: recallClaimed(CLAIMED_KEY),
     forced: null as Happening | null,
     flight: null as Happening | null,
     luggage: null as Happening | null,

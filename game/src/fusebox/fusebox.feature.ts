@@ -4,7 +4,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, loadClaimed, recallClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { hash01 } from "../npc/rng";
 import { power } from "../world/power";
@@ -28,10 +28,10 @@ const LOOK_AGAIN_SECS = 3;
 
 function buildCabinet(): { group: THREE.Group; lamp: THREE.MeshBasicMaterial } {
   const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.5), artMaterial("things", new THREE.MeshLambertMaterial({ color: "#95a0aa" })));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.5), artMaterial("standing", new THREE.MeshLambertMaterial({ color: "#95a0aa" })));
   body.position.y = 0.75;
   body.castShadow = true;
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.2, 0.04), artMaterial("things", new THREE.MeshLambertMaterial({ color: "#b4bec6" })));
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.2, 0.04), artMaterial("standing", new THREE.MeshLambertMaterial({ color: "#b4bec6" })));
   door.position.set(0, 0.8, 0.27);
   const lamp = new THREE.MeshBasicMaterial({ color: "#ff3b30" });
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), lamp);
@@ -114,7 +114,7 @@ function createState(ctx: AppContext) {
         online: () => net.client.isOnline,
         heard: (id, nick): void => heardFixed(st, id, nick),
       },
-      { id: loadClaimed(FIXED_KEY), room: loadClaimed(ROOM_KEY) },
+      { id: recallClaimed(FIXED_KEY), room: loadClaimed(ROOM_KEY) },
     ),
     boxX: 0,
     boxZ: 0,

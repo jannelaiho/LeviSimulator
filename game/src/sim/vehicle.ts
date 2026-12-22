@@ -725,6 +725,8 @@ function finishDrive(s: SimState, v: VehicleState, w: SimWorld, vl: number, dept
 
 // a groomer's tracks are driven, not freewheeling: it stops when the driver lets go
 const TRACKS_HOLD = 2.5;
+/** m/s² lost by a snowmobile with the throttle let go. */
+const SLED_TRACK_DRAG = 0.8;
 
 function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, dt: number): void {
   if (crashPre(s, v, w, dt)) return;
@@ -769,6 +771,7 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   } else if (v.kind === "snowmobile" && onRoad) {
     resist += 0.4;
   }
+  if (v.kind === "snowmobile" && Math.abs(inp.forward) < 0.1) resist += SLED_TRACK_DRAG;
   if (v.kind === "kicksled" && onRoad) maxV = sp.maxV;
   const resist0 = resist;
   resist += bankDrag(w, v);

@@ -18,7 +18,7 @@ cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in
   'api user --jq .login') echo me ;;
-  'api repos/o/r/pulls?state=open&head=me:feature&base=main --jq .[0] // empty') [ -z "${EXISTING:-}" ] || printf '%s\n' "$EXISTING" | sed "s/HEADSHA/$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)/" ;;
+  'api repos/o/r/pulls?state=open&head=me:feature') if [ -n "${EXISTING:-}" ]; then printf '[%s]\n' "$EXISTING" | sed "s/HEADSHA/$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)/" | jq --arg base "${PR_BASE:-main}" 'map(.base = {ref: $base})'; else echo '[]'; fi ;;
   'api repos/{owner}/{repo} --jq '*) echo o/r ;;
   'api repos/o/r --jq .clone_url') echo "$REMOTE" ;;
   'api repos/o/r/issues/'*' --jq .number') echo 7 ;;
@@ -72,6 +72,12 @@ grep -Fq 'nothing was pushed' "$tmp/out"
 [[ $(git rev-parse HEAD) = "$before" && ! -d .git/rebase-merge && ! -d .git/rebase-apply && -z $(git status --porcelain) ]] ||
   { echo 'FAIL a conflicting rebase was left behind' >&2; exit 1; }
 
+# A pull request that goes into another base is named, and nothing is pushed or opened beside it.
+PR_BASE=stack run 2 --no-rebase
+grep -Fq '#5 goes into stack, not into main' "$tmp/out" || { cat "$tmp/out" >&2; echo 'FAIL the other base is not named' >&2; exit 1; }
+PR_BASE=stack run 2 --no-rebase --title 'feat: a change' --body-file "$tmp/body.md" --issue 7
+grep -Fq '#5 goes into stack' "$tmp/out"
+
 # --no-rebase pushes the branch as it is; a branch rewritten by hand with the same patches is pushed with a lease.
 run 0 --no-rebase --title 'chore: t'
 g commit -q --amend -m 'feat: a change, reworded'
@@ -123,6 +129,15 @@ g checkout -q -b scratch && g checkout -q --detach && g branch -q scratch2
 run 2 --no-rebase
 grep -Fq 'pass --branch NAME' "$tmp/out"
 g branch -q -D scratch scratch2 && g checkout -q feature
+
+# A check that cannot run stops the push.
+mkdir -p "$tmp/tools" && cp "$root/tools/open-pr.sh" "$root/tools/role.sh" "$tmp/tools/"
+printf 'x\n' >check.txt && g add check.txt && g commit -qm 'feat: check'
+pushed=$(git ls-remote "$REMOTE" refs/heads/feature | cut -f1)
+! "$tmp/tools/open-pr.sh" --confirm --repo o/r --no-rebase >"$tmp/out" 2>&1 || { echo 'FAIL pushed without the check' >&2; exit 1; }
+grep -Fq 'could not check the commits' "$tmp/out"
+[[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$pushed" ]] || { echo 'FAIL pushed without the check' >&2; exit 1; }
+run 0 --no-rebase
 
 # A commit that credits an agent is refused before the push, and the command the refusal names clears it.
 printf 'agent\n' >agent.txt && g add agent.txt

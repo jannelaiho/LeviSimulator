@@ -27,6 +27,9 @@ git commit -q --allow-empty -m 'feat: clean' -m 'Prose about a Claude-Session: t
 tool 0 check main
 [[ ! -s "$tmp/out" ]] || die 'a clean branch was reported'
 
+signed=$(git cat-file commit HEAD | awk '/^$/ && !done { print "gpgsig fake"; done = 1 } { print }' | git hash-object -t commit -w --stdin --literally)
+git reset -q --hard "$signed"
+
 agent_ids='noreply@anthropic.com claude@anthropic.com 209825114+claude[bot]@users.noreply.github.com 198982749+Copilot@users.noreply.github.com'
 for id in $agent_ids; do
   as "$id" pat@example.invalid "feat: author $id"
@@ -58,8 +61,10 @@ tool 2 fix main
 [[ $(git rev-parse HEAD) = "$before" ]] || die 'a checkout that commits as an agent was rewritten'
 git config user.email pat@example.invalid
 
-tool 0 fix main
+tool 0 fix main~1
+grep -Fq "git reset --hard $before" "$tmp/out" || die 'fix does not say how to undo it'
 tool 0 check main
+git merge-base --is-ancestor "$signed" HEAD || die 'fix rewrote a clean signed commit older than the first bad one'
 [[ $(git rev-parse 'HEAD^{tree}') = "$tree" && $(cat caller.txt) = 'call(new)' && -z $(git status --porcelain) ]] || die 'fix changed files'
 [[ $(git rev-parse HEAD^2) = "$main" && $(git rev-list --count HEAD) = "$count" ]] || die 'fix changed the shape of the history'
 [[ $(git log --format=%ae main..HEAD | sort -u | tr '\n' ' ') = 'mate@example.invalid pat@example.invalid ' ]] || die 'fix changed the wrong authors'
@@ -72,6 +77,15 @@ tool 1 fix main
 grep -Fq 'reword the subject' "$tmp/out" || die 'the subject was not reported'
 [[ $(git log -1 --format=%s) = 'feat: trees generated with noise' ]] || die 'fix edited a subject'
 
+# A message in another encoding keeps all its lines.
+printf 'feat: latin\n\none\ncaf\351\nClaude-Session: x\nthree\n' >"$tmp/latin"
+git reset -q --hard HEAD~1
+clean=$(git rev-parse HEAD)
+git -c i18n.commitEncoding=ISO-8859-1 commit -q --allow-empty -F "$tmp/latin"
+LC_ALL=C.UTF-8 tool 0 fix HEAD~1
+[[ $(git cat-file commit HEAD | LC_ALL=C sed '1,/^$/d' | LC_ALL=C grep -Ec '^(feat: latin|one|caf.+|three)$') = 4 ]] || die 'fix lost a line in another encoding'
+git reset -q --hard "$clean" && git commit -q --allow-empty -m 'feat: placeholder'
+
 # In a shallow clone main's old commits look like the branch's own; fix fetches the rest and leaves them alone.
 git reset -q --hard HEAD~1
 git commit -q --allow-empty -m 'feat: agent' -m 'Claude-Session: x'
@@ -81,5 +95,16 @@ git config user.name 'Pat Person' && git config user.email pat@example.invalid
 git fetch -q --depth 1 origin "+refs/heads/main:refs/remotes/origin/main"
 tool 0 fix origin/main
 [[ $(git rev-parse HEAD^^2) = "$main" ]] || die 'fix rewrote main in a shallow clone'
+
+# A cut above the bad commit hides it; check and fix fetch the history rather than report a clean branch.
+cd "$tmp/work" && git commit -q --allow-empty -m 'feat: clean on top' && git commit -q --allow-empty -m 'feat: clean on top again'
+for command in check fix; do
+  git clone -q --depth 1 "file://$tmp/work" "$tmp/$command" 2>/dev/null
+  cd "$tmp/$command"
+  git config user.name 'Pat Person' && git config user.email pat@example.invalid
+  git fetch -q --depth 1 origin "+refs/heads/main:refs/remotes/origin/main"
+  if [[ $command = check ]]; then tool 1 check origin/main; else tool 0 fix origin/main; fi
+done
+tool 0 check origin/main
 tool 2 check no-such-base
 printf '%s\n' 'PASS agent-commits finds commits that credit an agent and cleans them without touching files, merges or other authors'

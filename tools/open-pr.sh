@@ -133,7 +133,13 @@ case "$branch" in claude/*) merge_main=true ;; esac
 login=$(gh api user --jq .login)
 [ -n "$head_owner" ] || head_owner=$login
 
-existing=$(gh api "repos/$repo/pulls?state=open&head=$head_owner:$branch&base=$base" --jq '.[0] // empty')
+open_prs=$(gh api "repos/$repo/pulls?state=open&head=$head_owner:$branch")
+existing=$(printf '%s\n' "$open_prs" | jq -c --arg base "$base" 'map(select(.base.ref == $base))[0] // empty')
+if [ -z "$existing" ]; then
+  elsewhere=$(printf '%s\n' "$open_prs" | jq -r '.[0] // empty | "#\(.number) goes into \(.base.ref)"')
+  [ -z "$elsewhere" ] ||
+    fail "nothing was pushed: this branch's open pull request $elsewhere, not into $base (was its base changed?). Pass --base with that branch, or change the pull request's base first"
+fi
 if [ -z "$existing" ]; then
   [ -n "$title" ] || fail "--title is required to open a pull request"
   [ -n "$body_file" ] || fail "--body-file is required to open a pull request"

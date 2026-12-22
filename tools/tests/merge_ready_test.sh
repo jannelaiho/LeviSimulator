@@ -84,6 +84,7 @@ PREFIX='**Verdict:** ' VERDICT='blocking findings' expect 3 "verdict is blocking
 PREFIX='Looks fine: ' REVIEWED=newest expect 0 '--reviewed-sha older --rebased-after-review'
 MESSAGE=$'fix: a change\n\nCo-authored-by: Bot <bot@example.invalid>' expect 3 'Co-authored-by trailer'
 MESSAGE=$'fix: a change\n\nClaude-Session: https://example.invalid/s' expect 3 'Claude-Session trailer'
+EMAIL=claude@anthropic.com expect 3 'authored or committed by an agent'
 EMAIL=noreply@anthropic.com expect 3 'authored or committed by an agent'
 COMMITTER=noreply@anthropic.com expect 3 'authored or committed by an agent'
 EMAIL=198982749+Copilot@users.noreply.github.com expect 3 'authored or committed by an agent'

@@ -672,7 +672,7 @@ export class NpcShare {
     if (p.kind === NPC_KIND.bear) {
       const r = b as Bear;
       const code = Math.max(0, BEAR_STATES.indexOf(r.state));
-      const size = Math.round(Math.max(0.6, Math.min(1.8, r.meshes.root.scale.x)) * 100);
+      const size = Math.round(Math.max(0.6, Math.min(1.8, r.scale)) * 100);
       return [o.slot, p.kind, cm(b.x), cm(b.y), cm(b.z), yaw, cm(Math.max(0, r.v)), code | (size << 8)];
     }
     if (p.kind === NPC_KIND.van) {

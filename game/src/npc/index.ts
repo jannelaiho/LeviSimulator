@@ -451,6 +451,16 @@ export class NpcSystem {
     return out;
   }
 
+  /** what a bullet can hit: the hittables and the copies of other players' moose and bears */
+  shootable(out: Body[] = []): Body[] {
+    this.hittables(out);
+    if (this.enabled) {
+      this.moose.copies(out);
+      this.bears.copies(out);
+    }
+    return out;
+  }
+
   launch(b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
     if (b.kind === "deer" && this.deer.owns(b)) {
       const hs = dist2(vx, vz);

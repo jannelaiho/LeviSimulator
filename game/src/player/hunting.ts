@@ -12,7 +12,10 @@ import type { Command, SimState, ToastKind } from "../sim";
 import type { MenuEntry } from "../sim/items";
 import type { World } from "../types";
 import type { Net } from "../net";
-import { HUNT_QID } from "../net/protocol";
+import { HUNT_QID, NPC_KIND } from "../net/protocol";
+import type { NpcShare } from "../npcshare/share";
+import { HuntParty, type Down, type Hit, type PartyEnd } from "./huntParty";
+import { DOWN, NEWS, PARTY_QID } from "./huntPartyWire";
 import { audio } from "../audio";
 import { fmtKg, GAME_KG, type WeightKind } from "../npc/gameWeight";
 import { reportScore } from "../scores/report";
@@ -37,6 +40,11 @@ const CARD_PRICE = 25;
 const PERMIT_PRICE = 15;
 const MOOSE_PRICE = 60;
 const MEAT_EURO = 12;
+const MOOSE_SHARE_KG = 25;
+/** metres: further off than this, a player did not shoot the animal they say they shot */
+const SHOT_R = 280;
+const NO_CARD = "No card, no hunt. Erä-Pöllö sells the metsästyskortti. We'll wait. We're good at waiting.";
+const NO_CARD_HELP = "To join the hunt you need a hunting licence: metsästyskortti + day permit at Erä-Pöllö (Ski Rental, back counter).";
 
 const CHEERS = ["Hyvä! Clean shot.", "Nice. The dog says thank you.", "That's dinner. Well done.", "Kippis later. Good shot.", "Hyvä laukaus! (Good shot!)"];
 const FOUND = [
@@ -78,6 +86,9 @@ export class HuntGlue {
   private bearCharged = new Set<Bear>();
   private toastT = -99;
   readonly log: string[] = [];
+  readonly party: HuntParty;
+  /** the friend whose shot is hitting an animal of mine right now, and the party they may shoot it for */
+  private by: { id: number; party: number } | null = null;
 
   constructor(
     private o: {
@@ -90,9 +101,27 @@ export class HuntGlue {
       toast: (text: string, kind: ToastKind) => void;
       hudRoot: HTMLElement;
       lastShot?: () => string | null;
+      share?: NpcShare;
     },
   ) {
     const f = o.npcs.forest;
+    this.party = new HuntParty({
+      self: () => (this.net?.client.isOnline ? this.net.selfId : 0),
+      send: (op, data) => !!this.net?.sendQuest(op, PARTY_QID, data),
+      friend: (id) => this.net?.remotes.map.get(id)?.cur ?? null,
+      nick: (id) => this.nick(id),
+      permit: () => this.moosePermit,
+      leads: () => f.joinedHunt() !== null,
+      onIn: (id, drive) => this.friendTakesMe(id, drive),
+      onOut: (id, why) => this.friendParts(id, why),
+      onMember: (id, permit, fresh) => this.friendJoins(id, permit, fresh),
+      onNews: (what) => this.dogNews(what),
+      onHit: (from, h) => this.friendHit(from, h),
+      onDown: (d, mine) => this.friendDown(d, mine),
+    });
+    if (o.share) o.share.onFriendHunter = (owner, x, z) => this.friendHunterTalk(owner, x, z);
+    o.npcs.moose.onCopyShot = (key, dmg, fx, fz) => this.copyShot("moose", key, dmg, fx, fz);
+    o.npcs.bears.onCopyShot = (key, dmg, fx, fz) => this.copyShot("bear", key, dmg, fx, fz);
     o.guns.hunt = {
       shot: (x, z, gun, remote) => this.shot(x, z, gun, remote),
       deer: (b, k, gun, fx, fz) => this.deer(b, k, gun, fx, fz),
@@ -107,12 +136,12 @@ export class HuntGlue {
     };
     const prevB = o.npcs.bears.onEvent;
     o.npcs.bears.onEvent = (e, b) => {
-      prevB?.(e, b);
+      if (!this.by || e === "chase" || e === "swipe") prevB?.(e, b);
       this.bearEvent(e, b);
     };
     const prevM = o.npcs.moose.onEvent;
     o.npcs.moose.onEvent = (e, m) => {
-      prevM?.(e, m);
+      if (!this.by) prevM?.(e, m);
       this.mooseEvent(e, m);
     };
     this.hud = document.createElement("div");
@@ -146,7 +175,7 @@ export class HuntGlue {
     this.o.toast(text, kind);
   }
   private hunters(text: string, x: number, z: number): boolean {
-    return this.o.npcs.forest.hunterSay(text, x, z);
+    return this.o.npcs.forest.hunterSay(text, x, z) || !!(this.party.leader && this.o.share?.hunterSay(this.party.leader, text, x, z));
   }
   private pick<T>(a: readonly T[]): T {
     return a[Math.floor(Math.random() * a.length)];
@@ -172,7 +201,7 @@ export class HuntGlue {
         this.roadWarnT = now;
         this.say("Shooting next to a road is illegal in Finland (and in common sense). 150 m from roads and houses, please.", "bad", true);
       }
-    } else if (!this.toldScare && !f.joinedHunt()) {
+    } else if (!this.toldScare && !this.party.in) {
       this.toldScare = true;
       this.spoke = true;
       this.say("BANG. For a hundred and fifty metres around, every animal just remembered an appointment elsewhere.", "info");
@@ -268,14 +297,15 @@ export class HuntGlue {
     const overkill = gun === "rifle" && k.kind !== "fox";
     this.log.push(`legal ${k.kind}${overkill ? " overkill" : ""}`);
     this.legal.add(k.ref);
-    if (k.hunt) {
+    const inHunt = k.hunt || this.party.in;
+    if (inHunt) {
       this.hunters(this.pick(CHEERS), k.x, k.z);
       audio.play("cheer", null, { gain: 0.35 });
     }
     this.say(
       overkill
         ? `A ${name}, with a hunting rifle. Legal. There's not a lot left to cook, mind. E to take it.`
-        : `A clean shot: one ${name}, legally, with a licence. E on it to take it.${k.hunt ? " The hunters nod. From Finns, that's a standing ovation." : ""}` +
+        : `A clean shot: one ${name}, legally, with a licence. E on it to take it.${inHunt ? " The hunters nod. From Finns, that's a standing ovation." : ""}` +
             how,
       "good",
       true,
@@ -305,7 +335,7 @@ export class HuntGlue {
     let kg = MEAT[k.kind] ?? 0.5;
     if (weighed) kg = Math.max(0.1, Math.round(((kg * k.kg * 2) / (GAME_KG[wk].lo + GAME_KG[wk].hi)) * 10) / 10);
     if (this.overkill.delete(k.kind)) kg *= 0.4;
-    const share = this.o.npcs.forest.joinedHunt() ? 1 : 0;
+    const share = this.party.in ? 1 : 0;
     this.d.meat = Math.round((this.d.meat + kg) * 10) / 10;
     this.say(
       `You take the ${NAME[k.kind]}${scale}: ${kg.toFixed(1)} kg of game meat in your pack (${this.d.meat} kg).${off} Restaurant kitchens buy it; or grill some at a laavu fire.${share ? " The hunters show you how to dress it. You pretend you knew." : ""}`,
@@ -324,12 +354,13 @@ export class HuntGlue {
         return;
       }
       if (!this.licensed) {
-        this.hunters("No card, no hunt. Erä-Pöllö sells the metsästyskortti. We'll wait. We're good at waiting.", x, z);
-        this.say("To join the hunt you need a hunting licence: metsästyskortti + day permit at Erä-Pöllö (Ski Rental, back counter).", "info", true);
+        this.hunters(NO_CARD, x, z);
+        this.say(NO_CARD_HELP, "info", true);
         return;
       }
       const moose = this.moosePermit;
       if (f.joinHunt(p.x, p.z, true, moose)) {
+        this.party.quit();
         this.log.push("joined");
         this.hunters(
           moose
@@ -345,10 +376,11 @@ export class HuntGlue {
         );
       }
     } else if (e === "dogFound") {
-      this.hunters(this.pick(FOUND), p.x, p.z);
+      this.party.news(NEWS.small, x, z);
+      this.dogNews(NEWS.small);
     } else if (e === "huntMoose") {
-      this.hunters("Hirvi! A bull, coming across. Wait for him. Safe backstop!", p.x, p.z);
-      this.say("The dog has a moose moving! A bull is coming across ahead of the line. A rifle, a clean shot, a safe backstop.", "info", true);
+      this.party.news(NEWS.moose, x, z);
+      this.dogNews(NEWS.moose);
     } else if (e === "huntLeft") {
       this.say("You wandered off from the hunting party. They carry on without you, the way Finns carry on without everyone.", "info", true);
     } else if (e === "makkara" && this.d.meat >= 0.4) {
@@ -370,56 +402,99 @@ export class HuntGlue {
     if (e === "wounded") {
       if (this.bearHurt.has(b)) return;
       this.bearHurt.add(b);
+      if (this.by) {
+        this.say(`${this.nick(this.by.id)} wounded the bear. The bear has decided it was you. Shoot straight or run like you mean it.`, "bad", true);
+        return;
+      }
       this.say("You wounded the bear. It is not running away. It is coming for you. Shoot straight or run like you mean it.", "bad", true);
       this.log.push("bear wounded");
     } else if (e === "killed") {
-      const p = this.o.getState().player;
-      this.lastKill = { kind: "bear", x: b.x, z: b.z, t: performance.now() / 1000 };
-      this.o.blood.splat(b.x, b.z, 0.5);
-      // was: `&& b.wound < 7`, which is never true here (a bear dies at wound >= BEAR_KILL = 13), so every bear
-      const selfDefence = this.bearCharged.has(b) && !this.bearShotFirst.has(b);
+      const killer = this.by?.id ?? 0;
+      // whoever it charged, and whoever helps a player out whose wounded bear it is, defends somebody
+      const defence = this.bearCharged.has(b) || (this.bearShotFirst.get(b) ?? killer) !== killer;
       this.bearCharged.delete(b);
       this.bearShotFirst.delete(b);
-      this.log.push(selfDefence ? "bear selfdefence" : "bear poached");
-      if (selfDefence) {
-        this.heat(10, "shooting a bear (self-defence: reported)");
-        reportScore("hunt.bear", b.kg, "it charged first");
-        this.say(
-          `The bear is down: ${fmtKg("bear", b.kg)} of it. Self-defence: you'll have to report it, and the paperwork will take longer than the bear did.`,
-          "info",
-          true,
-        );
-      } else {
-        this.heat(65, "poaching a bear");
-        this.say(
-          "You killed a bear without a permit. That is poaching, in a country that counts its bears one by one. The poliisi want a word. Several words.",
-          "bad",
-          true,
-        );
-        this.hunters(this.pick(ANGRY), p.x, p.z);
-      }
+      const down = { shooter: killer || this.me, party: 0, kind: "bear" as const, x: b.x, z: b.z, kg: b.kg, flags: defence ? DOWN.defence : 0 };
+      this.party.down(down);
+      this.bearDown(down, !killer);
     }
   }
-  private bearShotFirst = new Set<Bear>();
+
+  private get me(): number {
+    return this.net?.client.isOnline ? this.net.selfId : 0;
+  }
+  private nick(id: number): string {
+    return this.net?.remotes.map.get(id)?.nick || "Your friend";
+  }
+
+  private fell(d: Down, mine: boolean): void {
+    this.o.blood.splat(d.x, d.z, 0.5);
+    if (mine) this.lastKill = { kind: d.kind, x: d.x, z: d.z, t: performance.now() / 1000 };
+  }
+
+  private bearDown(d: Down, mine: boolean): void {
+    this.fell(d, mine);
+    if (!mine) return;
+    const p = this.o.getState().player;
+    const selfDefence = (d.flags & DOWN.defence) !== 0;
+    this.log.push(selfDefence ? "bear selfdefence" : "bear poached");
+    if (selfDefence) {
+      this.heat(10, "shooting a bear (self-defence: reported)");
+      reportScore("hunt.bear", d.kg, "it charged first");
+      this.say(
+        `The bear is down: ${fmtKg("bear", d.kg)} of it. Self-defence: you'll have to report it, and the paperwork will take longer than the bear did.`,
+        "info",
+        true,
+      );
+    } else {
+      this.heat(65, "poaching a bear");
+      this.say(
+        "You killed a bear without a permit. That is poaching, in a country that counts its bears one by one. The poliisi want a word. Several words.",
+        "bad",
+        true,
+      );
+      this.hunters(this.pick(ANGRY), p.x, p.z);
+    }
+  }
+  /** who drew first blood from a bear that had not charged: a friend's id, or 0 for me */
+  private bearShotFirst = new Map<Bear, number>();
   private bearHurt = new Set<Bear>();
 
   private mooseEvent(e: MooseEvent, m: Moose): void {
     if (e !== "killed") return;
-    const f = this.o.npcs.forest;
-    this.lastKill = { kind: "moose", x: m.x, z: m.z, t: performance.now() / 1000 };
-    this.o.blood.splat(m.x, m.z, 0.5);
-    if (this.moosePermit && f.joinedHunt()) {
-      const kg = 25;
-      this.d.meat = Math.round((this.d.meat + kg) * 10) / 10;
+    const killer = this.by?.id ?? 0;
+    const legal = killer ? this.by!.party > 0 : this.moosePermit && this.party.in;
+    const down = {
+      shooter: killer || this.me,
+      party: killer ? this.by!.party : legal ? this.party.id : 0,
+      kind: "moose" as const,
+      x: m.x,
+      z: m.z,
+      kg: m.kg,
+      flags: (m.calf ? DOWN.calf : 0) | (m.antlers ? DOWN.young : 0),
+    };
+    this.party.down(down);
+    this.mooseDown(down, !killer, legal);
+  }
+
+  private mooseDown(d: Down, mine: boolean, legal: boolean): void {
+    this.fell(d, mine);
+    if (!mine) {
+      if (d.party > 0 && d.party === this.party.id) this.mooseShare(d);
+      return;
+    }
+    const calf = (d.flags & DOWN.calf) !== 0;
+    if (legal) {
+      const kg = this.addShare();
       this.d.kills.moose = (this.d.kills.moose ?? 0) + 1;
       const st = this.o.getState().stats;
       st.fun += 30;
       this.log.push("moose legal");
-      reportScore("hunt.moose", m.kg, m.calf ? "a calf. Really?" : m.antlers ? "young bull" : "");
-      this.hunters("HIRVI KAATUI! The moose is down! Peijaiset tonight!", m.x, m.z);
+      reportScore("hunt.moose", d.kg, calf ? "a calf. Really?" : d.flags & DOWN.young ? "young bull" : "");
+      this.hunters("HIRVI KAATUI! The moose is down! Peijaiset tonight!", d.x, d.z);
       audio.play("cheer", null, { gain: 0.5 });
       this.say(
-        `The ${m.calf ? "calf" : "moose"} is down: ${fmtKg("mooseBull", m.kg)}, clean and legal. The party cheers (quietly, they're Finnish), gets the tractor, and your share is ${kg} kg of meat (${this.d.meat} kg in your pack). (+fun)`,
+        `The ${calf ? "calf" : "moose"} is down: ${fmtKg("mooseBull", d.kg)}, clean and legal. The party cheers (quietly, they're Finnish), gets the tractor, and your share is ${kg} kg of meat (${this.d.meat} kg in your pack). (+fun)`,
         "good",
         true,
       );
@@ -430,10 +505,133 @@ export class HuntGlue {
     this.say(
       this.moosePermit
         ? "A moose permit is for the hunting party, not for you alone in a forest. This is poaching with paperwork. (+heat)"
-        : `You killed a moose without a permit. That's ${Math.round(m.kg) || 450} kg of poaching. The whole village will know by supper. (+heat)`,
+        : `You killed a moose without a permit. That's ${Math.round(d.kg) || 450} kg of poaching. The whole village will know by supper. (+heat)`,
       "bad",
       true,
     );
+  }
+
+  private addShare(): number {
+    this.d.meat = Math.round((this.d.meat + MOOSE_SHARE_KG) * 10) / 10;
+    return MOOSE_SHARE_KG;
+  }
+
+  private mooseShare(d: Down): void {
+    const nick = this.nick(d.shooter);
+    this.hunters("HIRVI KAATUI! The moose is down! Peijaiset tonight!", d.x, d.z);
+    audio.play("cheer", null, { gain: 0.5 });
+    if (!this.moosePermit) {
+      this.log.push("moose no share");
+      this.say(`${nick} brings down the moose. The meat goes to those with a moose permit. You get a very good cup of coffee.`, "info", true);
+      return;
+    }
+    const kg = this.addShare();
+    this.o.getState().stats.fun += 15;
+    this.log.push("moose share");
+    this.say(
+      `${nick} brings down the moose, clean and legal. The party shares it out: ${kg} kg for you (${this.d.meat} kg in your pack). (+fun)`,
+      "good",
+      true,
+    );
+  }
+
+  private dogNews(what: number): void {
+    const p = this.o.getState().player;
+    if (what !== NEWS.moose) {
+      this.hunters(this.pick(FOUND), p.x, p.z);
+      return;
+    }
+    this.hunters("Hirvi! A bull, coming across. Wait for him. Safe backstop!", p.x, p.z);
+    this.say(
+      this.moosePermit
+        ? "The dog has a moose moving! A bull is coming across ahead of the line. A rifle, a clean shot, a safe backstop."
+        : "The dog has a moose moving! You have no moose permit, so leave this one to those who do.",
+      "info",
+      true,
+    );
+  }
+
+  private friendHunterTalk(owner: number, x: number, z: number): void {
+    if (this.party.in) {
+      this.o.share?.hunterSay(owner, this.pick(QUIET), x, z);
+      return;
+    }
+    if (!this.licensed) {
+      this.o.share?.hunterSay(owner, NO_CARD, x, z);
+      this.say(NO_CARD_HELP, "info", true);
+      return;
+    }
+    this.party.ask(owner);
+  }
+
+  private friendTakesMe(id: number, drive: boolean): void {
+    const p = this.o.getState().player;
+    this.log.push("guest");
+    this.hunters(
+      drive ? "Moose permit? Good. Walk with us. When the dog has him, you'll hear it." : "Licence? Good. Walk with us, eight metres apart.",
+      p.x,
+      p.z,
+    );
+    this.say(
+      `You join the hunting party ${this.nick(id)} walks with.${
+        drive
+          ? " A moose drive today: whoever has the clean shot takes it, and everyone with a permit gets a share."
+          : this.moosePermit
+            ? " They have had their moose today. The dog is still looking for hares."
+            : ""
+      } Walk with the line, keep the orange on, shoot only what the dog finds, never towards a person.`,
+      "good",
+      true,
+    );
+  }
+
+  private friendParts(id: number, why: PartyEnd): void {
+    this.log.push(`party ${why}`);
+    this.say(
+      why === "left"
+        ? "You wandered off from the hunting party. They carry on without you, the way Finns carry on without everyone."
+        : why === "over"
+          ? `${this.nick(id)} is no longer walking with the hunters. Talk to them if you want to go on.`
+          : `The hunters look at ${this.nick(id)}, who hasn't noticed you. Give it a moment and ask again.`,
+      "info",
+      true,
+    );
+  }
+
+  private friendJoins(id: number, permit: boolean, fresh: boolean): boolean {
+    const p = this.o.getState().player;
+    const drive = this.o.npcs.forest.armMoose(permit);
+    if (!fresh) return drive;
+    this.log.push("friend joined");
+    this.hunters(`${this.nick(id)}? Good. Eight metres apart, all of you.`, p.x, p.z);
+    return drive;
+  }
+
+  private copyShot(kind: Hit["kind"], key: number, dmg: number, fx: number, fz: number): void {
+    if (key < 0) return;
+    this.party.shoot(Math.floor(key / 256), { slot: key % 256, kind, dmg, fx, fz, party: this.moosePermit ? this.party.id : 0 });
+  }
+
+  private friendHit(from: number, h: Hit): void {
+    const b = this.o.share?.shownAs(h.slot, NPC_KIND[h.kind]) as (Bear | Moose) | null | undefined;
+    const at = this.net?.remotes.map.get(from)?.cur;
+    if (!b?.active || !at || Math.hypot(at.x - b.x, at.z - b.z) > SHOT_R) return;
+    const whole = b.wound <= 0;
+    this.by = { id: from, party: h.party };
+    try {
+      b.react?.strike(h.dmg, h.fx, h.fz, true);
+    } finally {
+      this.by = null;
+    }
+    if (h.kind === "bear" && whole && b.wound > 0 && b.state !== "killed" && !this.bearCharged.has(b as Bear)) this.bearShotFirst.set(b as Bear, from);
+  }
+
+  private friendDown(d: Down, mine: boolean): void {
+    const p = this.o.getState().player;
+    d.kg = Math.min(d.kg, GAME_KG[d.kind === "bear" ? "bear" : "mooseBull"].rec);
+    if (Math.hypot(d.x - p.x, d.z - p.z) > SHOT_R + 120) return;
+    if (d.kind === "bear") this.bearDown(d, mine);
+    else this.mooseDown(d, mine, d.party > 0);
   }
 
   extendMenu(sub: string, entries: MenuEntry[]): MenuEntry[] {
@@ -538,6 +736,7 @@ export class HuntGlue {
   private net: Net | null = null;
   connectNet(net: Net): void {
     this.net = net;
+    net.listenQuest(PARTY_QID, (id, _nick, op, data) => this.party.hear(id, op, data));
     net.listenQuest(HUNT_QID, (id, _nick, op, data) => {
       if (op !== "mark" || id === net.selfId) return;
       const x = Number(data[0]) / 100,
@@ -549,21 +748,23 @@ export class HuntGlue {
     });
   }
 
-  update(): void {
+  update(dt = 0): void {
     const s = this.o.getState();
     const f = this.o.npcs.forest;
+    const inParty = this.party.in;
+    this.party.update(dt, s.player.x, s.player.z, !s.interior && s.player.mode !== "drive" && s.player.mode !== "inside");
     const gun = this.o.guns.drawn(s);
     for (const b of this.o.npcs.bears.list) {
-      if (b.active && b.wound > 0 && !this.bearCharged.has(b)) this.bearShotFirst.add(b);
+      if (b.active && b.wound > 0 && !this.bearCharged.has(b) && !this.bearShotFirst.has(b)) this.bearShotFirst.set(b, 0);
       else if (!b.active) this.bearCharged.delete(b), this.bearShotFirst.delete(b), this.bearHurt.delete(b);
     }
-    const show = !s.interior && (!!gun || !!f.joinedHunt() || (this.d.meat > 0 && f.stats.inWoods));
+    const show = !s.interior && (!!gun || inParty || (this.d.meat > 0 && f.stats.inWoods));
     const lic = this.licensed ? `licence <b>✓</b>${this.moosePermit ? " · moose <b>✓</b>" : ""}` : gun ? "no hunting licence" : "";
-    const key = show ? `${lic}|${this.d.meat}|${f.joinedHunt() ? 1 : 0}` : "";
+    const key = show ? `${lic}|${this.d.meat}|${inParty ? 1 : 0}` : "";
     if (key !== this.hudKey) {
       this.hudKey = key;
       this.hud.style.display = show && (lic || this.d.meat > 0) ? "block" : "none";
-      this.hud.innerHTML = [lic, f.joinedHunt() ? "hunting party" : "", this.d.meat > 0 ? `game ${this.d.meat} kg` : ""].filter(Boolean).join(" · ");
+      this.hud.innerHTML = [lic, inParty ? "hunting party" : "", this.d.meat > 0 ? `game ${this.d.meat} kg` : ""].filter(Boolean).join(" · ");
     }
     const shot = this.o.lastShot?.() ?? null;
     if (shot && shot !== this.lastShot && this.lastKill) {
@@ -585,7 +786,15 @@ export class HuntGlue {
   }
 
   debug(): Record<string, unknown> {
-    return { ...this.d, licensed: this.licensed, moosePermit: this.moosePermit, joined: !!this.o.npcs.forest.joinedHunt(), log: this.log.slice(-12) };
+    return {
+      ...this.d,
+      licensed: this.licensed,
+      moosePermit: this.moosePermit,
+      joined: !!this.o.npcs.forest.joinedHunt(),
+      leader: this.party.leader,
+      members: this.party.size,
+      log: this.log.slice(-12),
+    };
   }
   licence(moose = false): void {
     this.d.card = true;

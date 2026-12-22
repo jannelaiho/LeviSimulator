@@ -24,7 +24,10 @@ ok(!skisPillShown("walk", "Skis on", true), "no pill when E already says it");
 ok(skisPillShown("ski", "Skis off", false), "skiing keeps the pill");
 ok(!skisPillShown("drive", "Skis on", false), "not while driving");
 ok(skisPillLabel(true, "", "") === "Skis off", "skiing fast still labels the pill Skis off");
-ok(skisPillLabel(true, "", "Snowboard off") === "Snowboard off", "a snowboard keeps its own label");
+ok(
+  skisPillLabel(true, "", "Snowboard off") === "Board off" && skisPillLabel(false, "Snowboard on", "") === "Board on",
+  "a snowboard has its own label, short enough for the round button",
+);
 ok(skisPillLabel(false, "Get up", "Skis off") === "Get up", "the live label wins");
 ok(skisPillLabel(false, "", "Skis off") === "", "no label on a sled or while walking");
 process.exit(failed ? 1 : 0);

@@ -14,6 +14,9 @@ const PUFFS = 4;
 const HEAD_M = 1.5;
 const COLD_FROM_C = -1;
 const COLD_FULL_C = -18;
+const THICK_FROM_C = -25;
+const THICK_TO_C = -48;
+const THICKER = 0.8;
 const LIFE_S = 1.5;
 
 export class Breath {
@@ -76,7 +79,8 @@ export class Breath {
   }
 
   private cold(): number {
-    return THREE.MathUtils.clamp((COLD_FROM_C - wx.tempC) / (COLD_FROM_C - COLD_FULL_C), 0, 1);
+    const c = wx.hereC;
+    return THREE.MathUtils.clamp((COLD_FROM_C - c) / (COLD_FROM_C - COLD_FULL_C), 0, 1) + THICKER * THREE.MathUtils.smoothstep(-c, -THICK_FROM_C, -THICK_TO_C);
   }
 
   update(dt: number, s: SimState, camera: THREE.PerspectiveCamera, viewportH: number, remotes?: Iterable<RemotePlayer>): void {

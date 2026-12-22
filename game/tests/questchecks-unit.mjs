@@ -27,6 +27,14 @@ const CASES = [
   ["horn", "mark", [], driving, outdoors, { a: { ...driving.a, s: at(0, 5) } }, { a: { ...driving.a, s: at(0, 5, "v1", 1) } }, unseen, [1]],
   ["peasoup", "mark", [], { a: { ...outdoors.a, s: at(0, 1) } }, outdoors, inBar, { a: { ...outdoors.a, s: at(0, 1, "v1") } }, unseen, [1]],
   ["hunt", "mark", [0, 0, 0], outdoors, inBar, far, unseen, [0, 0, 99]],
+  ["huntparty", "join", [8, 1], outdoors, inBar, unseen, [ME, 1], [8], [8, 2], [0, 1]],
+  ["huntparty", "roster", [8, 1], inBar, unseen, [8], [8, 2]],
+  ["huntparty", "leave", [8], inBar, unseen, [0], [8, 1]],
+  ["huntparty", "prog", [0, 0, 0], outdoors, inBar, far, unseen, [2, 0, 0], [0, 0]],
+  ["huntparty", "pass", [8, 3, 0, 600, 100, 0, 8], outdoors, inBar, unseen, [ME, 3, 0, 600, 100, 0, 8], [8, 256, 0, 600, 100, 0, 8], [8, 3, 2, 600, 100, 0, 8]],
+  ["huntparty", "pass", [8, 3, 0, 600, 100, 0, 0], outdoors, [8, 3, 0, 5001, 100, 0, 0], [8, 3, 0, 600, 101, 0, 0], [8, 3, 0, 600, 100, 0]],
+  ["huntparty", "done", [8, 0, 0, 0, 0, 4500, 0], outdoors, far, unseen, [0, 0, 0, 0, 0, 4500, 0], [8, 0, 0, 0, 0, 4500, 8], [8, 0, 0, 0, 0, 4500]],
+  ["huntparty", "done", [8, 7, 1, 0, 0, 1800, 4], inBar, [8, 7, 2, 0, 0, 1800, 4]],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeOn: true }, outdoors, { ...far, peeOn: true }, { ...outdoors, peeT: 1 }],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeT: 1e6 - 10 }, { ...inBar, peeT: 1e6 - 10 }],
   ["congaline", "roster", [ME, 1, 8], outdoors, unseen, [8, 1, ME], [ME, 1, ME]],
@@ -66,6 +74,8 @@ const CASES = [
   ["weddingcake", "done", [600, 8, 900, 400, 0], outdoors, [600, 0, 900, 400, 0], [600, 8, 0, 400, 0]],
   ["weddingcake", "leave", [600, 8, 2], outdoors, [600, 8], [600, 8, 3]],
   ["weddingcake", "join", [600, 8], outdoors, [600], [600, 0]],
+  ["roofload", "mark", [2, 5, 80, 1000, 2000], outdoors, inBar, far, unseen, [2, 5, 0, 1000, 2000]],
+  ["roofload", "done", [2, 1000, 2000], outdoors, inBar, far, unseen, [32, 1000, 2000]],
   ["prizedeer", "prog", [1, 5, "TmFsbGU"], unseen, [1, 5], [9, 5, "TmFsbGU"], [1, 5, "PGI-"]],
 ];
 

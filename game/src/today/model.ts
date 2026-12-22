@@ -11,6 +11,7 @@ export interface GoalIn {
 export interface Spot {
   x: number;
   z: number;
+  reach?: number;
 }
 
 export interface TodayHappening extends Spot {

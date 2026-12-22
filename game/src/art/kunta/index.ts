@@ -41,6 +41,7 @@ export default {
   shaders: { snow: () => SNOW, snowGlow: () => SNOW_GLOW, snowNormal: () => "" },
   values: {
     flakeShare: () => 0.45,
+    rocketFlicker: () => false,
     map: townPlan,
     roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),

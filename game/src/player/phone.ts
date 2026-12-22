@@ -18,6 +18,7 @@ import { feedJpeg, FrostaFeed } from "./frostafeed";
 import { ICON_CSS, ICONS, iconHtml } from "./phoneIcons";
 import { downloadPhoto, keepPhoto } from "./photoFile";
 import { phoneTaxiVenues } from "./phoneTaxi";
+import { turnWithBody } from "./selfieTurn";
 import { keysHint, namedKeys } from "../ui/wheelKeys";
 import { IOS } from "../ui/device";
 import { drawFiltered } from "../canvasFilter";
@@ -114,7 +115,7 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph-sf[data-lens=front] .vf::before{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
 html.touch .ph-sf .hint{display:none}
 html.touch .ph-sf .bar .emo:nth-of-type(n+6){display:none} /* four emotes fit a phone's bar; the keys reach all eight */
-html.touch:has(.ph-sf.show) .tc .x3{display:none!important} /* kick / guard / pedals must not fire (or flip the lens) behind the frame */
+html.touch:has(.ph-sf.show:not(.sheetonly)) .tc .x3{display:none!important} /* kick / guard / pedals must not fire (or flip the lens) behind the frame */
 html:has(.ph-sf.show) :is(.hud-prompt,.hud-equip,.hud-tl,.hud-bl,.drv-heat,.tc-tags){visibility:hidden} /* a clear frame to walk and shoot in */
 .ph-sf .bar button.lens{padding:0 10px}
 .ph-sf.sheetonly>:not(.fg-sheet){display:none}
@@ -203,6 +204,7 @@ export class Phone {
   private look = 0;
   private lens: "front" | "back" = "front";
   private lensOff = Math.PI;
+  private bodyYaw = 0;
   private zoomK = 1;
   private sideWas = 1;
   camBlocked: (() => string | null) | null = null;
@@ -869,6 +871,7 @@ export class Phone {
     const r = this.o.rig;
     if (!this.saved) this.saved = { pitch: r.pitch, dist: r.dist, follow: r.autoFollow };
     this.look = s.interior ? s.interior.yaw : s.player.yaw;
+    this.bodyYaw = s.player.yaw;
     r.autoFollow = false;
     this.setLens(this.lens);
     this.lastShot = null;
@@ -920,7 +923,8 @@ export class Phone {
     const s = this.o.getState();
     const r = this.o.rig;
     const c = this.o.controls;
-    this.look = r.yaw - this.lensOff;
+    this.look = r.yaw - this.lensOff + turnWithBody(s.player.mode, !!s.interior, this.bodyYaw, s.player.yaw);
+    this.bodyYaw = s.player.yaw;
     c.arrowLook = true;
     if (!this.o.wheels().isOpen) c.enabled = true;
     if (c.enabled) {

@@ -21,6 +21,7 @@ import { BOARDS, boardOf, type BoardDef } from "../src/scores/boards";
 import {
   cleanDetail,
   cleanNick,
+  lateBy,
   PERIODS,
   periodsAt,
   SCORE_CHAR_RE,
@@ -28,6 +29,7 @@ import {
   SCORES_BATCH,
   SCORES_BURST,
   SCORES_KEEP,
+  SCORES_LATE_MS,
   SCORES_REFILL_MS,
   SCORES_TOP,
   validScore,
@@ -187,9 +189,11 @@ export class Scores extends DurableObject<Env> {
         res.push({ b: String(a[0] ?? "").slice(0, 32), ok: false });
         continue;
       }
-      const r = this.put(ok.def, ok.value, cleanDetail(a[2]), who, nick, now, P);
+      const age = lateBy(a[3]);
+      const made = periodsAt(now - age);
+      const r = this.put(ok.def, ok.value, cleanDetail(a[2]), who, nick, now, made, age < SCORES_LATE_MS ? PERIODS : ["a"]);
       res.push(r);
-      const p = (["a", "w"] as const).find((q) => r.took?.[q]);
+      const p = (["a", "w"] as const).find((q) => r.took?.[q] && made[q] === P[q]);
       if (p) pushes.push({ board: ok.def.id, value: ok.value, period: p });
     }
     this.prune(now);
@@ -197,10 +201,10 @@ export class Scores extends DurableObject<Env> {
     return json({ res } satisfies SubmitReply);
   }
 
-  private put(def: BoardDef, value: number, detail: string, who: string, nick: string, now: number, P: PeriodInfo): SubmitResult {
+  private put(def: BoardDef, value: number, detail: string, who: string, nick: string, now: number, P: PeriodInfo, periods = PERIODS): SubmitResult {
     const rv = def.best === "max" ? -value : value;
     const out: SubmitResult = { b: def.id, ok: true, r: {}, up: [], took: {} };
-    for (const p of PERIODS) {
+    for (const p of periods) {
       const pk = P[p];
       const lead = this.sql.exec<Row>(`SELECT who, nick FROM scores WHERE board = ? AND period = ? ORDER BY rv, ts LIMIT 1`, def.id, pk).toArray()[0];
       const mine = this.sql.exec<Row>(`SELECT rv, ts FROM scores WHERE board = ? AND period = ? AND who = ?`, def.id, pk, who).toArray()[0];

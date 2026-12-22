@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GeoBag, LedWall, menuTexture, signTexture, SkiTv, viewTexture } from "./geo";
 import { Rand, type InteriorLayout, type Prop, type Room } from "./layout";
+import { ROOM_LIGHTS } from "./layoutTypes";
 import { styleMenu, ITEMS } from "../sim/items";
 import { STYLE_COPY } from "../sim/venueStyle";
 import { BOARD_R, dartboardTexture } from "./dartboard";
@@ -1627,7 +1628,7 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
   const doors = swingDoors(c);
 
   const lights: BuiltInterior["lights"] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < ROOM_LIGHTS; i++) {
     const d = lay.lights[i];
     const L = new THREE.PointLight(d?.color ?? "#ffffff", d ? d.i : 0, d?.dist ?? 1, 1.2);
     if (d) L.position.set(d.x, d.y, d.z);

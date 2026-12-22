@@ -152,6 +152,7 @@ export interface Prop {
   s?: string;
 }
 
+export const ROOM_LIGHTS = 4;
 export interface LightDef {
   x: number;
   y: number;

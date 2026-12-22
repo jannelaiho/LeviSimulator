@@ -115,7 +115,7 @@ export class L {
       points: this.points,
       spots: this.spots,
       props: this.props,
-      lights: this.lights.slice(0, 4),
+      lights: this.lights,
       ...extra,
     };
   }

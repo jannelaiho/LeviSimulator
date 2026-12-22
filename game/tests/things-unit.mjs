@@ -75,6 +75,13 @@ s.things.atm = { bank: ATM.BANK_START, debt: 0, wdDay: 0, parentsDay: 0, odDay: 
   );
   applyThingsCommand(g, { a: "atm", id: "atm:withdraw", tag: 2 });
   ok(g.things.atm.debt === 0 && g.things.atm.bank === 0 && g.stats.money === ATM.OD_CASH + left - ATM.FEE, "a withdrawal pays the overdraft back first");
+  g.stats.money = 0;
+  g.things.atm.wdDay = 0;
+  g.things.atm.bank = g.things.atm.debt = 240;
+  const offers = (id) => atmMenu(g).some((e) => e.id === id);
+  ok(offers("atm:repay") && !offers("atm:withdraw") && !offers("atm:parents"), "an account that is all owed can pay the overdraft off");
+  applyThingsCommand(g, { a: "atm", id: "atm:repay", tag: 3 });
+  ok(g.things.atm.debt === 0 && g.things.atm.bank === 0 && offers("atm:parents") && !offers("atm:repay"), "and the parents can help again after it");
 }
 
 const m0 = s.stats.money;

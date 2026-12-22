@@ -136,12 +136,26 @@ for (const [action, price] of [
     spots: [{ role: "arm wrestler", seat: 1 }],
   };
   const life = { playerBatch: { group: {} }, playerSeats: new Set(), lookForRole: () => null };
-  const core = new m.BarGamesCore({ push() {}, scene: new m.Scene(), layout: () => layout, life, duel: { offer: null, bout: null } }, { append() {} });
+  const duel = { offer: null, bout: null };
+  const core = new m.BarGamesCore({ push() {}, scene: new m.Scene(), layout: () => layout, life, duel }, { append() {} });
   core.ui.pick = (_title, line, opts) => menus.push({ line, stakes: opts.map((o) => o.v).join() });
   core.arm.open(s);
   s.time += 1440;
   core.arm.open(s);
   check(menus[0].stakes === "0" && /enough money/.test(menus[0].line), "after that the arm wrestler plays for honour only, and says why");
+  s.time -= 1440;
+  bout(20);
+  bout(20);
+  bout(20);
+  check(m.armBetsLeft(s) === 0, "his bets are used up again");
+  duel.link = { company: () => true, nick: () => "" };
+  core.ui.pick = (_title, line, opts, done) => {
+    menus.push({ line, stakes: opts.map((o) => o.v).join() });
+    if (menus.length === 3) done(opts.at(-1).v);
+  };
+  core.arm.open(s);
+  check(menus[3]?.stakes === "0,5,10,20", `a friend can still be challenged for money (${menus[3]?.stakes})`);
+  s.time += 1440;
   check(menus[1].stakes === "0,5,10,20" && m.armBetsLeft(s) === 3, "the next day he bets again");
 }
 
@@ -152,9 +166,10 @@ for (const [action, price] of [
   const glue = Object.assign(Object.create(m.CrimeGlue.prototype), {
     buskT: 0,
     buskGave: new Map(),
+    buskCrowdT: 0,
     rng: { next: () => 0, pick: (list) => list[turn++ % list.length], chance: () => false },
     o: { npcs: { bodies: [someone(1), someone(2)], say() {} } },
-    cmd: (c) => coins.push(c),
+    cmd: (c) => c.a === "coin" && coins.push(c),
   });
   const s = m.newState();
   s.crime = { busk: { t: 0, coins: 0, x: 0, z: 0 } };
@@ -166,6 +181,12 @@ for (const [action, price] of [
   check(sing() === 4, `two listeners give two coins each in a busking set (${coins.length})`);
   glue.o.npcs.bodies.push(someone(3));
   check(sing() === 6, `someone new who stops to listen gives as well (${coins.length})`);
+  glue.startBusk();
+  check(sing() === 12, `a new set after a full one is paid again (${coins.length})`);
+  glue.buskCrowdT = 10;
+  glue.startBusk();
+  for (let i = 0; i < 10; i++) glue.tickBusk(s, 1.5);
+  check(coins.length === 12, `stopping and starting again at once pays nothing more (${coins.length})`);
 }
 
 {

@@ -146,6 +146,7 @@ const BEHIND = 0.5;
 
 /** coins one passer-by gives in a set; without a limit, standing still and singing earns more than any job */
 const BUSK_COINS_EACH = 2;
+const BUSK_CROWD_FORGETS = 90;
 
 export class CrimeGlue implements StrikeHooks {
   readonly blood: BloodFx;
@@ -169,6 +170,7 @@ export class CrimeGlue implements StrikeHooks {
   private syncT = 0;
   private buskT = 0;
   private buskGave = new Map<Body, number>();
+  private buskCrowdT = 0;
   private throwCd = 0;
   private throwing: { w: WeaponId; at: number; fired: boolean } | null = null;
   private otherFired = new Set<number>();
@@ -744,9 +746,7 @@ export class CrimeGlue implements StrikeHooks {
           this.o.hooks.toast("Stand still first. Busking at a jog is just shouting.", "info");
           return true;
         }
-        this.cmd({ a: "busk", on: true });
-        this.buskT = 1.5;
-        this.buskGave.clear();
+        this.startBusk();
         return true;
     }
   }
@@ -853,7 +853,16 @@ export class CrimeGlue implements StrikeHooks {
     }
   }
 
+  private startBusk(): void {
+    this.cmd({ a: "busk", on: true });
+    this.buskT = 1.5;
+    if (this.buskCrowdT < BUSK_CROWD_FORGETS) return;
+    this.buskCrowdT = 0;
+    this.buskGave.clear();
+  }
+
   private tickBusk(s: SimState, dt: number): void {
+    this.buskCrowdT += dt;
     if (!s.crime?.busk) return;
     this.buskT -= dt;
     if (this.buskT > 0) return;

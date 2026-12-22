@@ -54,6 +54,7 @@ const STEADY_MS = 30_000;
 // a weak connection that keeps dropping still comes back at once, within the room's grace
 const FREE_BOUNCES = 4;
 const PONG_TIMEOUT_MS = 13_000;
+const PROMPT_PONG_MS = 10_000;
 /** how far the device clock and performance.now() may drift apart while the page is awake */
 export const CLOCKS_AGREE_MS = 1000;
 const ANSWER_TIMEOUT_MS = 13_000;
@@ -305,7 +306,8 @@ export class NetClient {
       const [sent, sentAt] = this.pings.shift() ?? [performance.now(), Number.NaN];
       const rtt = performance.now() - sent;
       this.ping = this.ping < 0 ? rtt : this.ping * 0.7 + rtt * 0.3;
-      if (Math.abs(Date.now() - sentAt - rtt) < CLOCKS_AGREE_MS) this.h.awake?.();
+      // performance.now() runs on through a sleep on some devices, so a long round trip may hold one
+      if (rtt < PROMPT_PONG_MS && Math.abs(Date.now() - sentAt - rtt) < CLOCKS_AGREE_MS) this.h.awake?.();
       return;
     }
     this.askedAt = 0;

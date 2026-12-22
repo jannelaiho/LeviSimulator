@@ -194,6 +194,10 @@ ok(trusted === 2, "nor does one that is read only after the next ping went out")
 now += 50;
 pong();
 ok(trusted === 3, "the answer to that next ping does");
+beat();
+now += 20 * 60_000;
+pong();
+ok(trusted === 3, "one that took as long as a sleep does not, also where the page's own timer runs on");
 pong();
 ok(trusted === 3, "an answer nobody asked for is ignored");
 pinger.stop();

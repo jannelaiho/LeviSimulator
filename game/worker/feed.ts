@@ -1,6 +1,22 @@
 import { DurableObject } from "cloudflare:workers";
-import { COMMENT_COUNT_SQL, COMMENTS_SQL, commentFromRow, dropComments, type FeedExec, LIST_SQL, migrateFeed, postFromRow } from "./feedDb";
+import {
+  COMMENT_COUNT_SQL,
+  COMMENT_REPORTS_SQL,
+  COMMENTS_SQL,
+  commentFromRow,
+  dropComments,
+  type FeedExec,
+  LIST_SQL,
+  migrateFeed,
+  POST_REPORTS_SQL,
+  postFromRow,
+  UNCOUNTED,
+} from "./feedDb";
 import { feedDebug, netLimits } from "./feedLimits";
+import { Buckets, netOfReq, readObject } from "./limits";
+import { Quota } from "./quota";
+import { err, json } from "./reply";
+import { RoomBook } from "./roomBook";
 import { place as pack } from "../src/place/index.ts";
 import { cleanRoom } from "../src/net/protocol";
 import {
@@ -37,10 +53,11 @@ import {
 
 const HOUR = 3_600_000;
 const ACT_BURST = 10;
-
-const json = (o: unknown, status = 200, extra?: HeadersInit) =>
-  new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });
-const err = (status: number, error: string) => json({ error }, status);
+const ACT_REFILL_MS = 1000;
+const NET_ACT_REFILL_MS = 2000;
+const POST_BODY_MAX = Math.ceil(FEED_IMG_MAX * 1.4) + 4096;
+const COMMENT_BODY_MAX = 4096;
+const FLAG_BODY_MAX = 256;
 
 export function jpegSize(b: Uint8Array): { w: number; h: number } | null {
   if (b.length < 128 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return null;
@@ -88,7 +105,12 @@ export class Feed extends DurableObject<Env> {
   private ipLog = new Map<string, number[]>();
   private ipTags = new Map<string, number[]>();
   private ipComments = new Map<string, number[]>();
-  private act = new Map<string, { tok: number; t: number }>();
+  private act = new Buckets();
+  private netAct = new Buckets();
+  private netLikes = new Buckets();
+  private likesTold = new Buckets();
+  private rooms: RoomBook;
+  private quota: Quota;
   private run: FeedExec;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -96,6 +118,8 @@ export class Feed extends DurableObject<Env> {
     this.sql = ctx.storage.sql;
     this.run = (q, ...a) => this.sql.exec<Row>(q, ...a).toArray();
     migrateFeed(this.run);
+    this.rooms = new RoomBook(this.run, feedDebug(this.vars));
+    this.quota = new Quota(this.run);
   }
 
   private get vars(): { FEED_DEBUG?: unknown } {
@@ -114,20 +138,22 @@ export class Feed extends DurableObject<Env> {
     if (!FEED_KEY_RE.test(key)) return err(400, "Missing feed key");
     const who = await hashKey(key);
     const room = cleanRoom(url.searchParams.get("room"));
-    if (room) this.sql.exec(`INSERT INTO rooms(name, t) VALUES(?, ?) ON CONFLICT(name) DO UPDATE SET t = excluded.t`, room, now);
+    const net = netOfReq(req);
+    if (room) this.rooms.seen(room, net, now);
 
     if (path === "/" && req.method === "GET")
       return this.list(who, Number(url.searchParams.get("before")) || 0, Number(url.searchParams.get("n")) || FEED_PAGE);
-    if (path === "/" && req.method === "POST") return this.post(req, who, now, room);
+    if (path === "/" && req.method === "POST") return this.post(req, who, net, now, room);
     if (path === "/debug/fill" && req.method === "POST") return this.debugFill(Math.min(400, Number(url.searchParams.get("n")) || 0), who, now);
 
     const cm = /^\/(\d{1,9})\/comments(?:\/(\d{1,9})(\/flag)?)?$/.exec(path);
-    if (cm) return this.comments(req, who, now, Number(cm[1]), cm[2] ? Number(cm[2]) : 0, !!cm[3]);
+    if (cm) return this.comments(req, who, net, now, room, Number(cm[1]), cm[2] ? Number(cm[2]) : 0, !!cm[3]);
 
     const m = /^\/(\d{1,9})(\/like|\/flag)?$/.exec(path);
     if (!m) return err(404, "Not found");
     const id = Number(m[1]);
     if (!m[2] && req.method === "DELETE") {
+      if (!this.actOk(who, net, now)) return err(429, "Slow down a little.");
       const r = this.sql.exec(`DELETE FROM posts WHERE id = ? AND who = ?`, id, who);
       if (!r.rowsWritten) return err(404, "Not your post (or already gone)");
       this.sql.exec(`DELETE FROM likes WHERE post = ?`, id);
@@ -136,32 +162,50 @@ export class Feed extends DurableObject<Env> {
       return json({ ok: true });
     }
     if (req.method !== "POST" || !m[2]) return err(405, "Method not allowed");
-    if (!this.actOk(who, now)) return err(429, "Slow down a little.");
+    if (!this.actOk(who, net, now)) return err(429, "Slow down a little.");
+    if (m[2] === "/flag") return this.flag(req, who, now, id);
     const p = this.sql.exec<Row>(`SELECT id, who, likes, hidden FROM posts WHERE id = ?`, id).toArray()[0];
     if (!p) return err(404, "That post is gone");
-    if (m[2] === "/like") {
-      const had = this.sql.exec(`DELETE FROM likes WHERE post = ? AND who = ?`, id, who).rowsWritten > 0;
-      if (!had) this.sql.exec(`INSERT INTO likes(post, who) VALUES(?, ?)`, id, who);
-      const likes = Math.max(0, Number(p.likes) + (had ? -1 : 1));
-      this.sql.exec(`UPDATE posts SET likes = ? WHERE id = ?`, likes, id);
-      if (!had && p.who !== who) {
-        const nick = cleanNick(url.searchParams.get("nick")) || "Someone";
-        this.push(["l", id, nick, likes], now);
-      }
-      return json({ liked: !had, likes });
+    const had = this.sql.exec(`DELETE FROM likes WHERE post = ? AND who = ?`, id, who).rowsWritten > 0;
+    if (!had) {
+      if (!this.netLikes.take(`${net}|${id}`, netLimits(this.vars).ipLikesPerPost, HOUR, now)) return err(429, "Your network likes this one a lot already.");
+      this.sql.exec(`INSERT INTO likes(post, who) VALUES(?, ?)`, id, who);
     }
-    let kind = 0;
-    try {
-      kind = ((await req.json()) as { kind?: string }).kind === "report" ? 1 : 0;
-    } catch {}
+    const likes = Math.max(0, Number(p.likes) + (had ? -1 : 1));
+    this.sql.exec(`UPDATE posts SET likes = ? WHERE id = ?`, likes, id);
+    if (!had && p.who !== who && this.likesTold.take(`${who}|${id}`, 1, HOUR, now)) {
+      const nick = cleanNick(url.searchParams.get("nick")) || "Someone";
+      this.push(["l", id, nick, likes], now, room);
+    }
+    return json({ liked: !had, likes });
+  }
+
+  private async reporter(req: Request, who: string, about: string): Promise<{ net: string; day: string }> {
+    if (!netLimits(this.vars).countNet) return { net: who, day: who };
+    return { net: await this.quota.tag(req, about), day: await this.quota.tag(req, "report") };
+  }
+
+  private mayReport(day: string, now: number): boolean {
+    if (this.quota.spend("report", day, netLimits(this.vars).ipReportsPerDay, now)) return true;
+    console.warn("[feed] a report was over its network's daily limit: hidden for its sender only");
+    return false;
+  }
+
+  private async flag(req: Request, who: string, now: number, id: number): Promise<Response> {
+    const got = await readObject(req, FLAG_BODY_MAX);
+    const from = await this.reporter(req, who, `post:${id}`);
+    const p = this.sql.exec<Row>(`SELECT who, hidden FROM posts WHERE id = ?`, id).toArray()[0];
+    if (!p) return err(404, "That post is gone");
     if (p.who === who) return err(400, "That's your own post: delete it instead.");
     const prev = this.sql.exec<Row>(`SELECT kind FROM flags WHERE post = ? AND who = ?`, id, who).toArray()[0];
-    if (!prev) this.sql.exec(`INSERT INTO flags(post, who, kind) VALUES(?, ?, ?)`, id, who, kind);
-    else if (kind > Number(prev.kind)) this.sql.exec(`UPDATE flags SET kind = ? WHERE post = ? AND who = ?`, kind, id, who);
+    const already = Number(prev?.kind ?? 0) === 1;
+    const kind = got.status === 200 && got.body.kind === "report" && !already && this.mayReport(from.day, now) ? 1 : 0;
+    if (!prev) this.sql.exec(`INSERT INTO flags(post, who, kind, net) VALUES(?, ?, ?, ?)`, id, who, kind, from.net);
+    else if (kind) this.sql.exec(`UPDATE flags SET kind = 1, net = ? WHERE post = ? AND who = ?`, from.net, id, who);
     let hidden = Number(p.hidden) === 1;
-    if (kind === 1 && (!prev || Number(prev.kind) === 0)) {
-      const reports = Number(this.sql.exec<Row>(`SELECT COUNT(*) AS n FROM flags WHERE post = ? AND kind = 1`, id).one().n);
-      hidden = reports >= FEED_REPORT_HIDE;
+    if (kind) {
+      const reports = Number(this.run(POST_REPORTS_SQL, id)[0].n);
+      hidden ||= reports >= FEED_REPORT_HIDE;
       this.sql.exec(`UPDATE posts SET reports = ?, hidden = ? WHERE id = ?`, reports, hidden ? 1 : 0, id);
     }
     return json({ ok: true, hidden });
@@ -171,7 +215,7 @@ export class Feed extends DurableObject<Env> {
     return Number(this.sql.exec<Row>(COMMENT_COUNT_SQL, post).one().n);
   }
 
-  private async comments(req: Request, who: string, now: number, post: number, cid: number, flag: boolean): Promise<Response> {
+  private async comments(req: Request, who: string, net: string, now: number, room: string, post: number, cid: number, flag: boolean): Promise<Response> {
     const p = this.sql.exec<Row>(`SELECT who FROM posts WHERE id = ? AND hidden = 0`, post).toArray()[0];
     if (!p) return err(404, "That post is gone");
     const owner = p.who === who;
@@ -179,8 +223,8 @@ export class Feed extends DurableObject<Env> {
       const comments = this.run(COMMENTS_SQL, who, post, who).map(commentFromRow).reverse();
       return json({ comments, count: this.commentCount(post), owner });
     }
-    if (!this.actOk(who, now)) return err(429, "Slow down a little.");
-    if (!cid && req.method === "POST") return this.addComment(req, who, now, post);
+    if (!this.actOk(who, net, now)) return err(429, "Slow down a little.");
+    if (!cid && req.method === "POST") return this.addComment(req, who, net, now, room, post);
     if (cid && !flag && req.method === "DELETE") {
       // the post's author may clear any comment under it; everyone else only their own
       const r = owner
@@ -191,13 +235,15 @@ export class Feed extends DurableObject<Env> {
       return json({ ok: true, count: this.commentCount(post) });
     }
     if (cid && flag && req.method === "POST") {
+      const from = await this.reporter(req, who, `comment:${cid}`);
       const c = this.sql.exec<Row>(`SELECT who FROM comments WHERE id = ? AND post = ?`, cid, post).toArray()[0];
       if (!c) return err(404, "That comment is gone");
       if (c.who === who) return err(400, "That's your own comment: delete it instead.");
-      const added = this.sql.exec(`INSERT OR IGNORE INTO cflags(comment, who) VALUES(?, ?)`, cid, who).rowsWritten > 0;
+      const had = this.run(`SELECT 1 FROM cflags WHERE comment = ? AND who = ? AND net <> ?`, cid, who, UNCOUNTED).length > 0;
       let hidden = false;
-      if (added) {
-        const reports = Number(this.sql.exec<Row>(`SELECT COUNT(*) AS n FROM cflags WHERE comment = ?`, cid).one().n);
+      if (!had) {
+        this.sql.exec(`INSERT OR REPLACE INTO cflags(comment, who, net) VALUES(?, ?, ?)`, cid, who, this.mayReport(from.day, now) ? from.net : UNCOUNTED);
+        const reports = Number(this.run(COMMENT_REPORTS_SQL, cid)[0].n);
         hidden = reports >= FEED_REPORT_HIDE;
         this.sql.exec(`UPDATE comments SET reports = ?, hidden = ? WHERE id = ?`, reports, hidden ? 1 : 0, cid);
       }
@@ -206,15 +252,11 @@ export class Feed extends DurableObject<Env> {
     return err(405, "Method not allowed");
   }
 
-  private async addComment(req: Request, who: string, now: number, post: number): Promise<Response> {
-    let body: Record<string, unknown>;
-    try {
-      const text = await req.text();
-      if (text.length > 4096) return err(413, "That comment is too long.");
-      body = JSON.parse(text) as Record<string, unknown>;
-    } catch {
-      return err(400, "Bad request");
-    }
+  private async addComment(req: Request, who: string, net: string, now: number, room: string, post: number): Promise<Response> {
+    const got = await readObject(req, COMMENT_BODY_MAX);
+    if (got.status !== 200) return got.status === 413 ? err(413, "That comment is too long.") : err(400, "Bad request");
+    const { body } = got;
+    const [dayTag, postTag] = [await this.quota.tag(req, "comments"), await this.quota.tag(req, `comments:${post}`)];
     const text = cleanComment(body.text);
     if (!text) return err(400, "Write something first.");
     this.sql.exec(`DELETE FROM commentlog WHERE ts < ?`, now - HOUR);
@@ -223,18 +265,21 @@ export class Feed extends DurableObject<Env> {
     const no = commentRefusal(mine, count, now);
     if (no) return err(count >= FEED_COMMENTS_PER_POST ? 409 : 429, no);
     const lim = netLimits(this.vars);
-    const ip = req.headers.get("cf-connecting-ip") ?? "local";
-    const ipl = (this.ipComments.get(ip) ?? []).filter((t) => now - t < HOUR);
+    const ipl = (this.ipComments.get(net) ?? []).filter((t) => now - t < HOUR);
     if (ipl.length >= lim.ipCommentsPerHour) return err(429, "Lots of comments from your network. Try again in a bit.");
+    if (!this.quota.fits(`comments:${post}`, postTag, lim.ipCommentsPerPost, now))
+      return err(429, "Lots of comments on this photo from your network. Leave some room for the others.");
+    if (!this.quota.spend("comments", dayTag, lim.ipCommentsPerDay, now)) return err(429, "Lots of comments from your network today. Try again tomorrow.");
+    this.quota.spend(`comments:${post}`, postTag, lim.ipCommentsPerPost, now);
     const nick = cleanNick(body.nick) || "Tourist";
     const col = typeof body.col === "number" && Number.isInteger(body.col) && body.col >= 0 && body.col <= 0xffffff ? body.col : 0x888888;
     this.sql.exec(`INSERT INTO comments(post, ts, who, nick, col, text) VALUES(?, ?, ?, ?, ?, ?)`, post, now, who, nick, col, text);
     const id = Number(this.sql.exec<Row>(`SELECT last_insert_rowid() AS id`).one().id);
     this.sql.exec(`INSERT INTO commentlog(who, ts) VALUES(?, ?)`, who, now);
     ipl.push(now);
-    this.ipComments.set(ip, ipl);
+    this.ipComments.set(net, ipl);
     if (this.ipComments.size > 2000) for (const [k, v] of this.ipComments) if (!v.length || now - v[v.length - 1] > HOUR) this.ipComments.delete(k);
-    this.push(commentPush(post, nick, count + 1), now);
+    this.push(commentPush(post, nick, count + 1), now, room);
     const comment: FeedComment = { id, ts: now, nick, col, text, mine: true };
     return json({ comment, count: count + 1 }, 201);
   }
@@ -256,29 +301,33 @@ export class Feed extends DurableObject<Env> {
     return json({ posts, more, cap: FEED_CAP });
   }
 
-  private async post(req: Request, who: string, now: number, room: string): Promise<Response> {
-    const len = Number(req.headers.get("content-length") ?? 0);
-    if (len > FEED_IMG_MAX * 1.4 + 4096) return err(413, "That photo is too big.");
+  /** Why this player or network may not post now, or "". Asked again just before the photo is kept, since reading it takes a while. */
+  private tooSoon(who: string, net: string, now: number): string {
     const lim = netLimits(this.vars);
-    this.sql.exec(`DELETE FROM ratelog WHERE ts < ?`, now - HOUR);
-    const mine = this.sql
-      .exec<Row>(`SELECT ts FROM ratelog WHERE who = ? ORDER BY ts DESC`, who)
-      .toArray()
-      .map((r) => Number(r.ts));
-    if (mine.length && now - mine[0] < FEED_MIN_GAP_MS) return err(429, `One post every ${FEED_MIN_GAP_MS / 1000} s. Admire the last one a bit.`);
-    if (mine.length >= FEED_PER_HOUR) return err(429, `That's ${FEED_PER_HOUR} posts this hour. The fell needs a break.`);
-    const ip = req.headers.get("cf-connecting-ip") ?? "local";
-    const ipl = (this.ipLog.get(ip) ?? []).filter((t) => now - t < HOUR);
+    const mine = this.posted(who);
+    if (mine.length && now - mine[0] < FEED_MIN_GAP_MS) return `One post every ${FEED_MIN_GAP_MS / 1000} s. Admire the last one a bit.`;
+    if (mine.length >= FEED_PER_HOUR) return `That's ${FEED_PER_HOUR} posts this hour. The fell needs a break.`;
+    const ipl = this.netPosts(net, now);
     if ((ipl.length && now - ipl[ipl.length - 1] < lim.ipMinGapMs) || ipl.length >= lim.ipPerHour)
-      return err(429, "Lots of posts from your network. Try again in a bit.");
-    let body: Record<string, unknown>;
-    try {
-      const text = await req.text();
-      if (text.length > FEED_IMG_MAX * 1.4 + 4096) return err(413, "That photo is too big.");
-      body = JSON.parse(text) as Record<string, unknown>;
-    } catch {
-      return err(400, "Bad request");
-    }
+      return "Lots of posts from your network. Try again in a bit.";
+    return "";
+  }
+
+  private posted(who: string): number[] {
+    return this.run(`SELECT ts FROM ratelog WHERE who = ? ORDER BY ts DESC`, who).map((r) => Number(r.ts));
+  }
+
+  private netPosts(net: string, now: number): number[] {
+    return (this.ipLog.get(net) ?? []).filter((t) => now - t < HOUR);
+  }
+
+  private async post(req: Request, who: string, net: string, now: number, room: string): Promise<Response> {
+    this.sql.exec(`DELETE FROM ratelog WHERE ts < ?`, now - HOUR);
+    const early = this.tooSoon(who, net, now);
+    if (early) return err(429, early);
+    const got = await readObject(req, POST_BODY_MAX);
+    if (got.status !== 200) return got.status === 413 ? err(413, "That photo is too big.") : err(400, "Bad request");
+    const { body } = got;
     const img = typeof body.img === "string" ? b64decode(body.img) : null;
     if (!img) return err(400, "No photo");
     if (img.length > FEED_IMG_MAX) return err(413, "That photo is too big.");
@@ -297,12 +346,16 @@ export class Feed extends DurableObject<Env> {
       .exec<Row>(`SELECT ts FROM notelog WHERE src = ?`, byNick)
       .toArray()
       .map((r) => Number(r.ts));
-    const quiet = postQuiet(mine, nickTs, lim.countNet ? ipl : [], now);
     const asked = cleanTags(body.tags, nick);
     const ft = readFeedToken(body.ft);
     const tags = asked.length && room && ft ? await this.inRoom(room, nick, ft, asked) : [];
-    const again = this.sql.exec<Row>(`SELECT MAX(ts) AS t FROM ratelog WHERE who = ?`, who).one().t;
-    if (asked.length && again !== null && Date.now() - Number(again) < FEED_MIN_GAP_MS) return err(429, "One post at a time.");
+    const dayTag = await this.quota.tag(req, "posts");
+    const late = this.tooSoon(who, net, now);
+    if (late) return err(429, late);
+    const lim = netLimits(this.vars);
+    if (!this.quota.spend("posts", dayTag, lim.ipPerDay, now)) return err(429, "Lots of photos from your network today. Try again tomorrow.");
+    const ipl = this.netPosts(net, now);
+    const quiet = postQuiet(this.posted(who), nickTs, lim.countNet ? ipl : [], now);
 
     const buf = img.buffer.slice(img.byteOffset, img.byteOffset + img.byteLength) as ArrayBuffer;
     this.sql.exec(
@@ -322,11 +375,11 @@ export class Feed extends DurableObject<Env> {
     this.sql.exec(`INSERT INTO ratelog(who, ts) VALUES(?, ?)`, who, now);
     this.sql.exec(`INSERT INTO notelog(src, ts) VALUES(?, ?)`, byNick, now);
     ipl.push(now);
-    this.ipLog.set(ip, ipl);
+    this.ipLog.set(net, ipl);
     if (this.ipLog.size > 2000) for (const [k, v] of this.ipLog) if (!v.length || now - v[v.length - 1] > HOUR) this.ipLog.delete(k);
     this.rotate();
-    const told = this.toldNow([who, byNick], ip, tags, now);
-    this.push(postPush(id, nick, [], quiet), now, room ? { room, m: postPush(id, nick, told, quiet) } : undefined);
+    const told = this.toldNow([who, byNick], net, tags, now);
+    this.push(postPush(id, nick, [], quiet), now, room, postPush(id, nick, told, quiet));
     const post: FeedPost = { id, ts: now, nick, col, cap, filter, place, gtime, likes: 0, liked: false, mine: true, ...(tags.length ? { tags } : {}) };
     return json({ post }, 201);
   }
@@ -353,7 +406,7 @@ export class Feed extends DurableObject<Env> {
     return out;
   }
 
-  private toldNow(sources: string[], ip: string, tags: string[], now: number): string[] {
+  private toldNow(sources: string[], net: string, tags: string[], now: number): string[] {
     if (!tags.length) return tags;
     this.sql.exec(`DELETE FROM tagnotes WHERE ts < ?`, now - FEED_TAG_GAP_MS);
     if (this.ipTags.size > 5000) for (const [k, ts] of this.ipTags) if (!ts.some((t) => now - t < FEED_TAG_GAP_MS)) this.ipTags.delete(k);
@@ -361,7 +414,7 @@ export class Feed extends DurableObject<Env> {
     const out: string[] = [];
     for (const t of tags) {
       const n = t.toLowerCase();
-      const byIp = `${ip}|${n}`;
+      const byIp = `${net}|${n}`;
       const fromNet = (this.ipTags.get(byIp) ?? []).filter((x) => now - x < FEED_TAG_GAP_MS);
       const fromAuthor: number[] = [];
       for (const src of sources)
@@ -385,25 +438,17 @@ export class Feed extends DurableObject<Env> {
     dropComments(this.run, id, false);
   }
 
-  private actOk(who: string, now: number): boolean {
-    const a = this.act.get(who) ?? { tok: ACT_BURST, t: now };
-    a.tok = Math.min(ACT_BURST, a.tok + (now - a.t) / 1000);
-    a.t = now;
-    this.act.set(who, a);
-    if (this.act.size > 5000) this.act.clear();
-    if (a.tok < 1) return false;
-    a.tok -= 1;
-    return true;
+  private actOk(who: string, net: string, now: number): boolean {
+    return this.netAct.take(net, netLimits(this.vars).ipActs, NET_ACT_REFILL_MS, now) && this.act.take(who, ACT_BURST, ACT_REFILL_MS, now);
   }
 
-  private push(m: unknown[], now: number, own?: { room: string; m: unknown[] }): void {
-    const rooms = this.sql.exec<Row>(`SELECT name FROM rooms WHERE t > ? ORDER BY t DESC LIMIT 20`, now - 2 * HOUR).toArray();
-    this.sql.exec(`DELETE FROM rooms WHERE t <= ?`, now - 2 * HOUR);
+  /** `inOwn` is what the sender's own room hears, when that is something else. */
+  private push(m: unknown[], now: number, room: string, inOwn = m): void {
     const all = JSON.stringify(["F", ...m]);
-    const mine = own ? JSON.stringify(["F", ...own.m]) : all;
-    for (const r of rooms) {
-      const stub = this.env.ROOMS.get(this.env.ROOMS.idFromName(String(r.name)));
-      const body = own && String(r.name) === own.room ? mine : all;
+    const mine = JSON.stringify(["F", ...inOwn]);
+    for (const name of this.rooms.told(now, room)) {
+      const stub = this.env.ROOMS.get(this.env.ROOMS.idFromName(name));
+      const body = name === room ? mine : all;
       this.ctx.waitUntil(
         stub.fetch("https://room/feed-notify", { method: "POST", body }).then(
           () => {},

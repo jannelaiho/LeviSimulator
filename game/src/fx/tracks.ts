@@ -1,3 +1,4 @@
+import { blurGrey, canvasFilters } from "../canvasFilter";
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import { runIdle } from "../idle";
@@ -223,6 +224,15 @@ function addLugTiles(tile: TileAdd): void {
   });
 }
 
+function softened(x: CanvasRenderingContext2D, blur: number): Uint8ClampedArray {
+  const { width: w, height: h } = x.canvas;
+  const px = x.getImageData(0, 0, w, h).data;
+  const grey = Float32Array.from({ length: w * h }, (_, i) => px[i * 4]);
+  blurGrey(grey, w, h, blur);
+  for (let i = 0; i < grey.length; i++) px[i * 4] = grey[i];
+  return px;
+}
+
 function makeAtlas(): THREE.DataTexture {
   const W = TILE * COLS,
     H = TILE * ROWS;
@@ -246,7 +256,7 @@ function makeAtlas(): THREE.DataTexture {
     x.filter = blur > 0 ? `blur(${blur}px)` : "none";
     if (tiled) for (let k = 0; k < 3; k++) draw(x, 0, k * TILE);
     else draw(x, 0, 0);
-    const d = x.getImageData(0, tiled ? TILE : 0, TILE, TILE).data;
+    const d = canvasFilters || !blur ? x.getImageData(0, tiled ? TILE : 0, TILE, TILE).data : softened(x, blur).subarray(tiled ? TILE * TILE * 4 : 0);
     const tx = (index % COLS) * TILE,
       ty = Math.floor(index / COLS) * TILE;
     for (let y = 0; y < TILE; y++)

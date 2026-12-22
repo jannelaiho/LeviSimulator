@@ -21,7 +21,7 @@ export const ART_STYLES: readonly ArtChoice[] = [
   { id: "anime", name: "Anime", ready: true, load: () => import("./anime") },
   { id: "manga", name: "Manga", ready: true, load: () => import("./manga") },
   { id: "painted", name: "Painted", ready: true, load: () => import("./painted") },
-  { id: "kunta", name: "Comic strip", ready: false, load: () => import("./kunta") },
+  { id: "kunta", name: "Comic strip", ready: true, load: () => import("./kunta") },
 ];
 
 export function pickStyle(search: string, saved: string | null, styles = ART_STYLES): ArtChoice | null {

@@ -285,7 +285,7 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
   }
   w.inDoor = inside;
 
-  const busy = !!b.putka || !!s.blackout;
+  const busy = !!s.blackout;
   if (w.bust) return;
   switch (w.phase) {
     case "none":

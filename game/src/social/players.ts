@@ -9,6 +9,7 @@ import { GiveNet, GIVE_QID, GIVE_RANGE, describe, giveables, type GiveItem } fro
 export interface PlayerGiveDeps {
   net: Net;
   getState: () => SimState;
+  playing?: () => boolean;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
   commands: Command[];
   choice: ChoiceWheel;
@@ -33,6 +34,7 @@ export class PlayerGive {
       send: (op, qid, data) => net.sendQuest(op, qid, data),
       selfId: () => net.selfId,
       getState: d.getState,
+      playing: d.playing,
       toast: d.toast,
       cigOut: (nick) => void d.commands.push({ type: "carry", cmd: { a: "giveCig", player: nick } }),
       cigIn: (nick) => void d.commands.push({ type: "carry", cmd: { a: "gotCig", player: nick } }),

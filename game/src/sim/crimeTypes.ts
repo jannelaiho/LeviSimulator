@@ -32,7 +32,18 @@ export type CrimeCommand =
   | { a: "pack" }
   | { a: "toss" }
   | { a: "tossLand"; w: WeaponId; x: number; y: number; z: number; q: number[]; dur: number; interior?: string | null }
-  | { a: "gain"; amount: number; text: string; kind?: ToastKind; heat?: number; reason?: string; crime?: boolean; key?: string; respawn?: number }
+  | {
+      a: "gain";
+      amount: number;
+      text: string;
+      kind?: ToastKind;
+      heat?: number;
+      reason?: string;
+      crime?: boolean;
+      wallet?: boolean;
+      key?: string;
+      respawn?: number;
+    }
   | { a: "pay"; amount: number; text: string }
   | { a: "heat"; amount: number; reason: string }
   | { a: "empties"; n: number; key?: string; respawn?: number }

@@ -179,6 +179,8 @@ export interface QuestDef {
   progress?(r: QuestRun, c: QCtx): string;
   onTurnIn?(r: QuestRun, c: QCtx): string;
   blocked?(c: QCtx): string | null;
+  /** false while the quest cannot be done: it gets no mark, phone row or Today line, and its giver says why */
+  inHours?(s: SimState): boolean;
   story?: true;
   done: string;
 }
@@ -190,6 +192,8 @@ const giverT = (c: QCtx, id: GiverId, icon = "❗"): Target => ({ ...c.giver(id)
 export const REINDEER_PACE = 8;
 export const lostT = (r: QuestRun, name: string, icon: string): Target => ({ x: r.x, z: r.z, label: `${name} (go back for him)`, icon });
 const inVenue = (s: SimState, id: string) => s.player.venueId === id || (!!s.interior?.id && s.interior.id.split(":")[0] === id);
+
+const happyHourAhead = (s: SimState): boolean => hourOfDay(s) >= 12 && hourOfDay(s) < 17;
 
 export const QUESTS: QuestDef[] = [
   {
@@ -368,6 +372,9 @@ export const QUESTS: QuestDef[] = [
     pitch: '"Happy hour: 15 to 18. Five drinks inside it, and you stay vertical. No blackout. Regulars do it every day. Respect the craft."',
     steps: ["Have 5 drinks during happy hour (15:00–18:00) without blacking out"],
     reward: { money: 30, fun: 25 },
+    // five drinks need about two real minutes, so the last hour is too late to start
+    inHours: happyHourAhead,
+    blocked: (c) => (happyHourAhead(c.s) ? null : '"Happy hour is 15 to 18. Come and find me between noon and five and we do it properly."'),
     tick(r, c) {
       const h = hourOfDay(c.s);
       if (c.blackout && r.n > 0) {

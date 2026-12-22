@@ -282,7 +282,8 @@ export class BrawlGlue {
     npcs.onArrest = (x, z) => {
       const s = this.getState();
       const m = s.player.mode;
-      if (m === "inside" || m === "lift" || m === "drive" || s.blackout || s.brawl?.putka) return;
+      if (m === "inside" || m === "lift" || s.blackout) return;
+      if (m === "drive") commands.push({ type: "drive", cmd: { a: s.drive?.ride ? "hopOut" : "exit" } });
       commands.push({ type: "brawl", cmd: { a: "arrested", vx: x, vz: z } });
       npcs.dismissPolice();
     };
@@ -693,6 +694,7 @@ export class BrawlGlue {
         cmd: {
           a: "landed",
           hit: r.hit && !r.blocked && !r.warned,
+          blocked: r.hit && r.blocked && !r.warned,
           knockedDown: r.knockedDown,
           deer: false,
           venueId,

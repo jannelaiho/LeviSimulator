@@ -30,3 +30,10 @@ export function parsePrompt(html: string): { label: string; hold: string } {
   }
   return { label, hold };
 }
+
+/** The small line on the action button. A risky action needs a hold to confirm, so its second option moves to a short tap. */
+export function buttonNote(label: string, hold: string, risky: boolean): string {
+  if (!label) return "hold the button";
+  if (risky) return hold ? `hold to confirm · tap: ${hold}` : "hold to confirm";
+  return hold ? `hold: ${hold}` : "";
+}

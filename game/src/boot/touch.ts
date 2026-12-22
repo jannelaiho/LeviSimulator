@@ -23,6 +23,7 @@ export const mountTouch = (g: Game): TouchControls | null => {
     canvas: g.renderer.domElement,
     wheels,
     qIdle: () => !current("Q", g.run.state),
+    holdOnly: (send) => g.keys.holdOnly(send),
     ctx: () => ({
       playing: run.playing && !run.introPlaying,
       overlay: overlayOpen(g) && !phone.selfie,

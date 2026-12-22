@@ -123,6 +123,7 @@ export function filterSdp(sdp: unknown): { sdp: string; relay: number } | null {
   if (typeof sdp !== "string" || sdp.length > VOICE_SDP_MAX || !sdp.startsWith("v=0")) return null;
   const out: string[] = [];
   let relay = 0;
+  let formats: string[] | null = null;
   for (const raw of sdp.split(/\r?\n/)) {
     const line = raw.trimEnd();
     if (!line) continue;
@@ -144,6 +145,10 @@ export function filterSdp(sdp: unknown): { sdp: string; relay: number } | null {
       continue;
     }
     if (/^a=rtcp:/i.test(line)) continue;
+    if (line.startsWith("m=")) formats = /^m=(audio|video) /.test(line) ? line.split(" ").slice(3) : null;
+    // Firefox keeps the feedback lines of the formats it was told to leave out, and Chrome refuses the whole offer for them
+    const about = formats && /^a=(?:rtpmap|fmtp|rtcp-fb):(\d+) /.exec(line);
+    if (about && !formats?.includes(about[1])) continue;
     out.push(line);
   }
   return { sdp: out.join("\r\n") + "\r\n", relay };

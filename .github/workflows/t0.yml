@@ -39,4 +39,4 @@ jobs:
       # A pull request that changes nothing under game/ and no tool a unit test names still passes quickly:
       # biome and the tools tests are cheap. Skipping the job instead would leave no check to read.
       - name: Format, lint, type-checks, build and unit tests
-        run: bash tools/main-check.sh
+        run: sh tools/check.sh

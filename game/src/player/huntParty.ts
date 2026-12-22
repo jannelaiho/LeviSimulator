@@ -25,7 +25,7 @@ const KEEP_S = 10;
 /** seconds in which the party's leader tells the others of my new id; they take no news of a kill before that */
 const NEW_ID_S = 2;
 /** seconds in which the same dead animal is not shared again: a second player may tell of it as late as their queue keeps it */
-const SAME_DOWN_S = KEEP_DOWN_S + NEW_ID_S;
+const SAME_DOWN_S = 2 * KEEP_DOWN_S;
 
 export type PartyEnd = "left" | "over" | "silent";
 
@@ -344,8 +344,12 @@ export class HuntParty {
           continue;
         }
         if (held && op === "leave" && i > 0) break;
-        for (const at of op === "done" ? DONE_IDS : op === "pass" ? PASS_IDS : NO_IDS) if (data[at] === ME) data[at] = self;
-        if (!this.o.send(op, data)) break;
+        let mine = 0;
+        for (const at of op === "done" ? DONE_IDS : op === "pass" ? PASS_IDS : NO_IDS) if (data[at] === ME) (data[at] = self), (mine |= 1 << at);
+        if (!this.o.send(op, data)) {
+          for (let at = 0; mine >> at; at++) if ((mine >> at) & 1) data[at] = ME;
+          break;
+        }
         this.out.splice(i, 1);
       }
     for (let i = this.out.length - 1; i >= 0; i--) {

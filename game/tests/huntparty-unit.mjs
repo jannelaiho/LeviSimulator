@@ -872,6 +872,24 @@ const goes = (p) => {
 
 {
   const { room, lead, friend, third } = three();
+  bull(lead);
+  room.run(1);
+  room.busy = 1e6;
+  lead.npcs.moose.list[0].react.strike(12, 1, 0, true);
+  room.run(0.5);
+  goes(lead);
+  room.busy = 0;
+  room.run(1);
+  returns(room, lead, 9);
+  room.run(4);
+  check(
+    [lead, friend, third].every((q) => q.state.hunt.meat === 25),
+    "a kill the server had no room for goes out under the new id",
+  );
+}
+
+{
+  const { room, lead, friend, third } = three();
   bull(friend);
   bull(lead);
   room.run(1);

@@ -1,7 +1,7 @@
 import type { Pose } from "../npc/rig";
 import type { PlayerState } from "../sim";
 import { RAISE_OUT } from "../npc/skeleton";
-import { CA, type ClimbAct } from "../sim/climb";
+import { CA, type ClimbAct, climbExtra } from "../sim/climb";
 import { CK, surfaceAt, type ClimbShape } from "../sim/climbShape";
 
 export const CLIMB_TAG = 0x700000;
@@ -209,6 +209,7 @@ export function onTopOfSomething(w: LadderLookup, x: number, y: number, z: numbe
     const sh = near[i];
     if (sh.ck !== CK.wall && sh.ck !== CK.ladder && Math.abs(y - surfaceAt(sh, x, z)) < FEET_OFF_TOP_M) return true;
   }
+  for (let i = 0; i < climbExtra.n; i++) if (Math.abs(y - surfaceAt(climbExtra.list[i], x, z)) < FEET_OFF_TOP_M) return true;
   return false;
 }
 

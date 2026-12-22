@@ -127,6 +127,7 @@ function gainMoney(s: SimState, cmd: Extract<CrimeCommand, { a: "gain" }>): void
     c.earned += amt;
     st.fun += 1;
   }
+  if (cmd.wallet) c.wallets++;
   if (cmd.key) c.taken[cmd.key] = s.time + (cmd.respawn ?? 120) * TIME_SCALE;
   if (cmd.text) toast(s, cmd.text, cmd.kind ?? (cmd.crime ? "drunk" : "good"));
   if (cmd.heat) addHeat(s, cmd.heat, cmd.reason);

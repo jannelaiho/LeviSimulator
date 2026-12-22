@@ -111,5 +111,10 @@ ok(s.stats.money === once, "answering again after it is settled costs nothing");
 ok(chat({ talk: false }).stats.money === 1000, "no fine from a chat that turned into a chase");
 ok(chat({ bust: { stage: "cuff", t: 0 } }).stats.money === 1000, "no second fine while being booked");
 
+const thief = M.newState(0, 0, 3);
+M.applyCrimeCommand(thief, { a: "gain", amount: 20, crime: true, wallet: true, text: "" }, null);
+M.applyCrimeCommand(thief, { a: "gain", amount: 20, crime: true, text: "" }, null);
+ok(thief.crime.wallets === 1, "a lifted wallet counts for the achievement and the daily tasks, other loot does not");
+
 console.log(bad ? `${bad} FAILED` : "ALL PASSED");
 process.exit(bad ? 1 : 0);

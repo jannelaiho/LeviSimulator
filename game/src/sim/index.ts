@@ -17,6 +17,7 @@ import { progressAfter, progressBefore } from "./progress";
 import { stepSit } from "./sit";
 import { tickClimb } from "./climb";
 import { tickThings } from "../things/sim";
+import { tickSoup } from "../peasoup/sim";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
 export * from "./types";
@@ -78,6 +79,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     tickClosing(s, w);
     tickCoat(s, w, dt);
     tickThings(s, w, dt);
+    tickSoup(s, dt);
     s.stats.energy = 100;
     s.stats.warmth = 100;
     if (p.butt && p.mode !== "ski") p.butt = false;

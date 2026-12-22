@@ -16,6 +16,7 @@ import "./liftstop";
 import "./minigames";
 import "./nuutti";
 import "./pee";
+import "./peasoup";
 import "./prizedeer";
 import "./race";
 import "./rescue";

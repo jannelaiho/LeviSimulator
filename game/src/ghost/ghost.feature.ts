@@ -23,6 +23,7 @@ import {
 } from "./model";
 import { packRun, unpackRun, type GhostPutReply, type GhostRow, type GhostRun } from "./proto";
 import { RivalsView } from "./rivals";
+import { soupSim } from "../peasoup/sim";
 
 declare module "../features/context" {
   interface Handles {
@@ -230,6 +231,7 @@ interface Live {
   lastZ: number;
   lastS: number;
   state: unknown;
+  soupGained: number;
   versus: string;
 }
 
@@ -243,11 +245,13 @@ const stop = (k: Live): void => {
 const finish = (k: Live, c: Course, p: Skier): void => {
   const run = k.rec.finish(k.t, p.x, p.z, p.yaw, c.len, flagsOf(k.ctx.avatar.board, p), leanOf(p));
   const best = k.store.book[c.id];
-  const faster = run.d.length > 0 && (!best || run.time < best.time);
+  const assisted = soupSim.gained > k.soupGained;
+  const faster = !assisted && run.d.length > 0 && (!best || run.time < best.time);
   if (faster) k.store.keepBest(c.id, run);
   const rv = k.store.rivalOf(c.id);
-  const verdict =
-    rv && run.time < rv.time
+  const verdict = assisted
+    ? "wind-assisted, does not count"
+    : rv && run.time < rv.time
       ? `beat ${esc(rv.nick)}, ${fmtGap(run.time - rv.time)} s`
       : !best
         ? "first run saved"
@@ -281,6 +285,7 @@ const begin = (k: Live, p: Skier): void => {
   k.lastZ = p.z;
   k.lastS = 0;
   k.rec.start();
+  k.soupGained = soupSim.gained;
   k.resultT = 0;
 };
 
@@ -410,6 +415,7 @@ export default defineFeature("ghost", {
       lastZ: 0,
       lastS: 0,
       state: null,
+      soupGained: 0,
       versus: "",
     };
     ctx.onFrame("afterNpcs", (f) => onFrame(k, f));

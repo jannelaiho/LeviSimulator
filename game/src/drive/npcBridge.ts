@@ -24,8 +24,8 @@ export const NPC_REFUSALS: Record<number, string> = {
   6: "Steal the POLIISI van? Even you are not that drunk. Yet.",
 };
 
-export function npcCars(n: NpcSystem): NpcCar[] {
-  return n.traffic.activeTrafficCars();
+export function npcCars(n: NpcSystem, out?: NpcCar[]): NpcCar[] {
+  return n.traffic.activeTrafficCars(out);
 }
 
 export function npcBodies(n: NpcSystem): NpcBody[] {

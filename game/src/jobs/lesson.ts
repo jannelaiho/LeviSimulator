@@ -5,6 +5,7 @@ export const GAP_M = 3.2;
 export const STAND_M = 1.7;
 export const CALM_MPS = 4.2;
 export const PUPIL_MAX_MPS = 8;
+export const FULL_OF_SOUP_MPS = 3.2;
 /** how fast each pupil dares to go: the last in line is the first to lose it */
 export const DARES_MPS: readonly number[] = [6.1, 5.7, 5.3];
 export const DOWN_S = 14;
@@ -159,6 +160,7 @@ export class SkiClass {
   readonly pupils: readonly Pupil[] = Array.from({ length: PUPILS }, newPupil);
   readonly trail = new Trail();
   leading = false;
+  full = false;
   secs = 0;
   falls = 0;
   private apart = 0;
@@ -186,7 +188,8 @@ export class SkiClass {
     }
   }
 
-  start(x: number, z: number): void {
+  start(x: number, z: number, full = false): void {
+    this.full = full;
     this.trail.reset();
     for (let i = PUPILS - 1; i >= 0; i--) {
       const p = this.pupils[i];
@@ -215,7 +218,7 @@ export class SkiClass {
         continue;
       }
       const behind = this.trail.length - GAP_M * (i + 1) - p.s;
-      const keenest = Math.min(PUPIL_MAX_MPS, Math.max(CALM_MPS, this.leaderV + 0.3));
+      const keenest = this.full ? FULL_OF_SOUP_MPS : Math.min(PUPIL_MAX_MPS, Math.max(CALM_MPS, this.leaderV + 0.3));
       const want = Math.min(keenest, Math.max(0, behind * 0.9));
       p.v += Math.min(2.5 * dt, Math.max(-5 * dt, want - p.v));
       p.s += Math.min(p.v * dt, Math.max(0, behind));
@@ -277,6 +280,13 @@ export const LINES = {
   take: (pay: number) => `Three beginners wait at the top of the slope. Lead them down slowly, they ski in your tracks. €${pay}, and a tip if nobody falls.`,
   noSkis: "A ski instructor without skis. Rent a pair first.",
   start: '"Pizza, not french fries!" Keep it under 18 km/h and look behind you.',
+  startFull: '"Pizza, not french fries!" They have just had pea soup, so they ski slowly. Do not lose them.',
+  full: [
+    (other: string) => `"${other}, was that you?"`,
+    (other: string) => `"It was ${other}!"`,
+    () => '"I had two pancakes."',
+    () => '"My tummy is skiing slower than me."',
+  ],
   scared: ['"Too fast!"', '"Wait for me!"', '"I can\'t find the brake!"'],
   fell: ['"I made a snow angel. With my face."', '"My ski went home without me."', '"I am a pizza now."'],
   copied: "The class does exactly what you do. All of it.",

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { surfaceAttributes, type Finish } from "./surfaces";
 
 export type MatClass = "solid" | "glow" | "glass" | "additive" | "shade";
 
@@ -9,6 +10,8 @@ const _e = new THREE.Euler();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _c = new THREE.Color();
+const _c0 = new THREE.Vector3();
+const BARE: Finish = { surface: "none" };
 
 const boxCache = new THREE.BoxGeometry(1, 1, 1);
 const cylCache = new Map<string, THREE.BufferGeometry>();
@@ -23,6 +26,7 @@ function cylBase(seg: number, rTop: number): THREE.BufferGeometry {
 export class GeoBag {
   private lists: Record<MatClass, THREE.BufferGeometry[]> = { solid: [], glow: [], glass: [], additive: [], shade: [] };
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
+  private finish: Finish = {};
 
   get top(): THREE.Matrix4 {
     return this.stack[this.stack.length - 1];
@@ -36,7 +40,21 @@ export class GeoBag {
     if (this.stack.length > 1) this.stack.pop();
   }
 
-  private add(base: THREE.BufferGeometry, local: THREE.Matrix4, color: THREE.ColorRepresentation, mat: MatClass): void {
+  as(finish: Finish, draw: () => void): void {
+    const outer = this.finish;
+    this.finish = finish;
+    draw();
+    this.finish = outer;
+  }
+
+  private add(
+    base: THREE.BufferGeometry,
+    local: THREE.Matrix4,
+    color: THREE.ColorRepresentation,
+    mat: MatClass,
+    size: readonly [number, number, number],
+    finish: Finish = this.finish,
+  ): void {
     const g = base.clone();
     g.deleteAttribute("uv");
     g.applyMatrix4(_m.multiplyMatrices(this.top, local));
@@ -49,6 +67,12 @@ export class GeoBag {
       a[i * 3 + 2] = _c.b;
     }
     g.setAttribute("color", new THREE.BufferAttribute(a, 3));
+    if (mat === "solid") {
+      const { x, y, z } = _c0.setFromMatrixPosition(local);
+      const s = surfaceAttributes(base, size, [x, y, z], color, finish);
+      g.setAttribute("aGrain", s.grain);
+      g.setAttribute("aSurf", s.surf);
+    }
     this.lists[mat].push(g);
   }
 
@@ -67,7 +91,7 @@ export class GeoBag {
   ): void {
     _q.setFromEuler(_e.set(rx, ry, rz));
     const l = new THREE.Matrix4().compose(_p.set(x, y + h / 2, z), _q, _s.set(w, h, d));
-    this.add(boxCache, l, color, mat);
+    this.add(boxCache, l, color, mat, [w, h, d]);
   }
   boxC(
     x: number,
@@ -84,7 +108,7 @@ export class GeoBag {
   ): void {
     _q.setFromEuler(_e.set(rx, ry, rz));
     const l = new THREE.Matrix4().compose(_p.set(x, y, z), _q, _s.set(w, h, d));
-    this.add(boxCache, l, color, mat);
+    this.add(boxCache, l, color, mat, [w, h, d]);
   }
   cyl(
     x: number,
@@ -105,13 +129,13 @@ export class GeoBag {
       const off = new THREE.Vector3(0, h / 2, 0).applyQuaternion(_q);
       l.setPosition(x + off.x, y + off.y, z + off.z);
     }
-    this.add(cylBase(seg, rTopK), l, color, mat);
+    this.add(cylBase(seg, rTopK), l, color, mat, [r, h, r]);
   }
   sphere(x: number, y: number, z: number, r: number, color: THREE.ColorRepresentation, seg = 8, mat: MatClass = "solid", sy = 1): void {
     let g = sphCache.get(seg);
     if (!g) sphCache.set(seg, (g = new THREE.SphereGeometry(1, seg, Math.max(4, Math.round(seg * 0.6)))));
     const l = new THREE.Matrix4().compose(_p.set(x, y, z), _q.identity(), _s.set(r, r * sy, r));
-    this.add(g, l, color, mat);
+    this.add(g, l, color, mat, [r, r, r], BARE);
   }
   geo(
     g: THREE.BufferGeometry,
@@ -128,7 +152,7 @@ export class GeoBag {
   ): void {
     _q.setFromEuler(_e.set(rx, ry, 0));
     const l = new THREE.Matrix4().compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
-    this.add(g, l, color, mat);
+    this.add(g, l, color, mat, [sx, sy, sz], BARE);
   }
 
   build(mats: Record<MatClass, THREE.Material>): THREE.Group {

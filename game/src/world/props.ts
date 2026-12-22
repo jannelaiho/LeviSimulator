@@ -5,7 +5,7 @@ import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
-import { type ArtSpots, artMaterial, artModel, artValue } from "../art/hooks";
+import { artMaterial, artModel, artValue } from "../art/hooks";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -109,10 +109,13 @@ const GEAR_COLORS = ["#e8452e", "#1f6fd1", "#f2c200", "#111111", "#e8e8e8", "#2b
 function shapeProto(kind: ShapeKind, variant = 1, detailed = false): Proto {
   const sh = vehicleShape(kind, variant, true);
   const src = [...sh.parts, ...placedWheelParts(sh, 0)].filter((p) => detailed || keepParkedPart(p, BUDGET.on));
-  const parts: Part[] = src.map((p) => ({
-    geo: p.geo.clone().rotateY(Math.PI),
-    color: p.role === "paint" ? PAINT : new THREE.Color(ROLE_HEX[p.role]),
-  }));
+  const parts: Part[] = src.map((p) =>
+    artValue("parkedPart", {
+      geo: p.geo.clone().rotateY(Math.PI),
+      color: p.role === "paint" ? PAINT : new THREE.Color(ROLE_HEX[p.role]),
+      role: p.role,
+    }),
+  );
   return new Proto(parts);
 }
 const carProtos = new Map<string, Proto>();
@@ -898,8 +901,6 @@ export class Props {
 
     const t0 = performance.now();
     this.square = this.placeSquare();
-    const extras = artModel("squareExtras")?.(this.spots);
-    if (extras) this.group.add(extras);
     this.placeBusStops();
     this.placeLiftBases();
     this.placeLeviBlackBanner();
@@ -1505,8 +1506,6 @@ export class Props {
     this.count("decoratedTrees");
   }
 
-  private readonly spots: ArtSpots = { tree: [0, 0, 0], sculpture: null, fires: [], benches: [], snowmen: [], heightAt: (x, z) => this.y(x, z) };
-
   private placeSquare(): [number, number] {
     const ZP: [number, number] = [-1345, -1668];
     let best: [number, number] = [ZP[0], ZP[1]],
@@ -1538,18 +1537,17 @@ export class Props {
     const [x, z] = best;
     const g = this.y(x, z);
     this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
-    const tree = artValue("squareTree", { lean: () => 0, starY: 12.3, girth: 0.2 });
+    const tree = artValue("squareTree", { lean: () => 0, starY: 12.3 });
     this.glowB
       .at(x, z)
       .add(
         new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(tree.lean(1), tree.starY, 0), color: C("#fff2b0") }]),
         place(x, g, z, 0, 1, 1, 1, this.m),
       );
-    this.spots.tree = [x, g, z];
     const turns = 7;
     for (let i = 0; i < 520; i++) {
       const t = i / 520;
-      const rad = 12 * tree.girth * (1 - t * 0.82) + 0.12;
+      const rad = 12 * 0.2 * (1 - t * 0.82) + 0.12;
       const a = t * turns * Math.PI * 2;
       const c = MULTI[i % MULTI.length];
       this.xmasPos.push(x + Math.cos(a) * rad + tree.lean(0.14 + t * 0.8), g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
@@ -1566,17 +1564,13 @@ export class Props {
       const a = i * (Math.PI / 2) + 0.4;
       const fx = x + Math.cos(a) * 6.2,
         fz = z + Math.sin(a) * 6.2;
-      if (this.free(fx, fz, 0.6, 0.6)) {
-        this.fire(fx, fz, "basket", (i * 0.37) % 1, i < 2);
-        this.spots.fires.push([fx, this.y(fx, fz), fz]);
-      }
+      if (this.free(fx, fz, 0.6, 0.6)) this.fire(fx, fz, "basket", (i * 0.37) % 1, i < 2);
       const bx = x + Math.cos(a + 0.6) * 7.5,
         bz = z + Math.sin(a + 0.6) * 7.5;
       if (this.free(bx, bz, 1.0, 0.6)) {
         const yaw = Math.atan2(x - bx, z - bz);
         this.kBegin(bx, bz);
         this.put(bench, bx, bz, yaw);
-        this.spots.benches.push([bx, this.y(bx, bz), bz]);
         this.q.addBox(bx, bz, 0.9, 0.3, yaw, 0.85);
         this.kEnd("bench", 0.35, yaw, 0.85);
         this.occ.add(bx, bz, 1.0);
@@ -1598,7 +1592,6 @@ export class Props {
         const gy = this.y(sx, sz);
         if (kind === "sculpture") {
           this.put(P.reindeer, sx, sz, yaw + Math.PI / 2, { dy: -0.2, builder: this.far });
-          this.spots.sculpture = [sx, gy, sz];
           this.q.addCircle(sx, sz, 3.2);
           this.signQuad("sculpture", 2.4, 0.6, sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, gy + 0.9, yaw, false);
           this.q.addBox(sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, 1.2, 0.06, yaw, 1.0);
@@ -1642,7 +1635,6 @@ export class Props {
       if (this.free(sx, sz, 0.8, 0.5)) {
         this.kBegin(sx, sz);
         this.put(P.snowman[i % 4], sx, sz, Math.atan2(x - sx, z - sz) + (r() - 0.5));
-        this.spots.snowmen.push([sx, this.y(sx, sz), sz]);
         this.q.addCircle(sx, sz, SNOWMAN.r, SNOWMAN.h, SNOWMAN.ck);
         this.kEnd("snowman", 0.5);
         this.occ.add(sx, sz, 0.9);
@@ -2747,7 +2739,7 @@ export class Props {
   private build(glowU: GlowUniforms): void {
     const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(solidMat, glowU, this.hf.half, { scale: 1.1 });
-    this.solidMat = solidMat;
+    this.solidMat = artMaterial("props", solidMat);
     const bankMat = this.makeBankMaterial(glowU);
     this.bankMat = bankMat;
     const signMat = new THREE.MeshLambertMaterial({
@@ -2757,6 +2749,7 @@ export class Props {
       emissiveIntensity: 0.25,
     });
     applyGlow(signMat, glowU, this.hf.half, { scale: 0.8 });
+    artMaterial("signs", signMat);
     this.signMat = signMat;
     this.sm.texture.anisotropy = 8;
     this.mapMat = new THREE.MeshLambertMaterial({
@@ -2871,6 +2864,7 @@ float bankNoise(vec2 p) {
         );
     };
     bankMat.customProgramCacheKey = () => "snowbanks-glow-2";
+    artMaterial("snowPiles", bankMat);
     return bankMat;
   }
 

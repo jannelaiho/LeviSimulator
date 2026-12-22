@@ -1,6 +1,10 @@
 import * as THREE from "three";
-import { gaitW, sampleDeerLeg, strideHz } from "../npc/deerGait";
-import { reindeerGeometries } from "../npc/reindeer";
+import { BeastBatch } from "../npc/beast/batch";
+import { reindeerCoat } from "../npc/beast/coats";
+import { antlersOf, deerPose, deerStunt, type DeerMood, type DeerStunt } from "../npc/beast/deer";
+import { BONE } from "../npc/beast/data";
+import { newBeastPose } from "../npc/beast/pose";
+import { gaitW, strideHz } from "../npc/deerGait";
 import { resetPose, HIP_H, type Pose } from "../npc/rig";
 import { rideArmIK, rideLegIK } from "./ridePose";
 
@@ -35,126 +39,68 @@ export function advanceGait(g: DeerGait, v: number, bucking: boolean, graze: boo
   g.turn += (turn - g.turn) * (1 - Math.exp(-5 * dt));
 }
 
-let GEO: ReturnType<typeof reindeerGeometries> | null = null;
 const M = new THREE.Matrix4();
-const T = new THREE.Matrix4();
-const R = new THREE.Matrix4();
-const L = new THREE.Matrix4();
 const E = new THREE.Euler();
 const Q = new THREE.Quaternion();
 const P = new THREE.Vector3();
 const S = new THREE.Vector3();
-const LG = { a: 0, l: 0 };
+const POSE = newBeastPose();
+const MOOD: DeerMood = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
+const STUNT: DeerStunt = { buck: 0, buckAt: 0, hop: -1, hopH: 0, land: 0, turn: 0 };
 
 export class DeerFigure {
-  readonly group = new THREE.Group();
-  private mat: THREE.MeshLambertMaterial;
-  private body: THREE.Mesh;
-  private head: THREE.Mesh;
-  private legs: THREE.Mesh[] = [];
+  readonly group: THREE.Group;
+  private readonly batch = new BeastBatch("reindeer", 1, "ridden-reindeer");
   scale = 1;
+  private tint = 0;
   readonly saddle = new THREE.Vector3();
   pitch = 0;
   buckP = 0;
 
-  constructor(scale: number, tint: THREE.Color) {
-    GEO ??= reindeerGeometries();
-    this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    this.group.name = "ridden-reindeer";
-    this.body = new THREE.Mesh(GEO.body, this.mat);
-    this.head = new THREE.Mesh(GEO.head, this.mat);
-    for (const m of [this.body, this.head]) this.group.add(m);
-    for (let k = 0; k < 4; k++) {
-      const m = new THREE.Mesh(GEO.leg, this.mat);
-      this.legs.push(m);
-      this.group.add(m);
-    }
-    for (const m of this.group.children) {
-      m.matrixAutoUpdate = false;
-      m.castShadow = true;
-    }
+  constructor(scale: number, tint: number) {
+    this.group = this.batch.group;
     this.setLook(scale, tint);
   }
 
-  setLook(scale: number, tint: THREE.Color): void {
+  setLook(scale: number, tint: number): void {
     this.scale = scale;
-    this.mat.color.copy(tint);
+    this.tint = tint;
   }
 
   dispose(): void {
     this.group.removeFromParent();
-    this.mat.dispose();
+    this.batch.dispose();
   }
 
-  place(x: number, y: number, z: number, yaw: number, slope: number, g: DeerGait, time: number, ridden: boolean): void {
+  place(x: number, y: number, z: number, yaw: number, slope: number, g: DeerGait, time: number, ridden: boolean, distance = 0): void {
     const s = this.scale;
-    const weights = gaitW(g.v);
-    const [ww, tw, gw] = weights;
-    const mv = Math.min(1, Math.abs(g.v) / 1.2);
-    const ph = g.phase * TAU;
-    let bob = (ww * 0.012 + tw * 0.035) * Math.cos(2 * ph) * mv + gw * 0.07 * Math.sin(ph);
-    let rock = gw * 0.085 * Math.sin(ph + 1.2) + tw * 0.012 * Math.sin(2 * ph);
-    const b = g.buck,
-      sb = Math.sin(g.bt);
-    let buckP = 0;
-    if (b > 0.01) {
-      buckP = b * (sb > 0 ? 0.42 * sb : 0.33 * sb);
-      bob += b * 0.22 * Math.abs(Math.sin(g.bt));
-      rock *= 1 - b;
+    const lean = clamp(slope, -0.4, 0.4);
+    P.set(x, y, z);
+    E.set(lean, yaw, -g.turn * 0.08 * Math.min(1, Math.abs(g.v) / 6), "YXZ");
+    M.compose(P, Q.setFromEuler(E), S.setScalar(s));
+    MOOD.phase = g.phase;
+    MOOD.v = g.v;
+    MOOD.time = time;
+    MOOD.seed = this.tint + s * 40;
+    MOOD.graze = ridden ? 0 : g.graze;
+    MOOD.slope = lean;
+    deerPose(POSE, MOOD);
+    if (ridden) {
+      POSE.neckYaw *= 0.3;
+      POSE.headYaw *= 0.3;
     }
-    const hp = g.hop >= 0 && g.hop <= 1 ? g.hop : -1,
-      hh = hp >= 0 ? Math.sin(Math.PI * hp) : 0;
-    if (hp >= 0) {
-      bob += (g.hopH ?? 0.5) * hh;
-      rock = rock * (1 - hh) + 0.32 * Math.cos(Math.PI * hp) * hh;
-    } else if (g.land > 0) bob -= 0.1 * Math.sin(Math.PI * g.land);
-    const pitch = clamp(slope, -0.4, 0.4) + rock;
-    this.pitch = pitch + buckP;
-    this.buckP = buckP;
-    const fx = -Math.sin(yaw),
-      fz = -Math.cos(yaw);
-    P.set(x + fx * SADDLE.z * s, y + bob * s, z + fz * SADDLE.z * s);
-    E.set(pitch, yaw, -g.turn * 0.08 * Math.min(1, Math.abs(g.v) / 6), "YXZ");
-    Q.setFromEuler(E);
-    S.setScalar(s);
-    M.compose(P, Q, S);
-    if (buckP !== 0) {
-      const pz = buckP > 0 ? 0.5 : -0.45;
-      T.makeTranslation(0, 0, pz);
-      R.makeRotationX(buckP);
-      L.makeTranslation(0, 0, -pz);
-      M.multiply(T).multiply(R).multiply(L);
-    }
-    this.body.matrix.copy(M);
-    // matrices written by hand: mark them, as the group above never moves and so never forces a recompute
-    this.body.matrixWorldNeedsUpdate = true;
-    this.head.matrixWorldNeedsUpdate = true;
-    const nod = ww * 0.05 * Math.sin(2 * ph) * mv + gw * 0.1 * Math.sin(ph + 2.2) + tw * 0.03 * Math.sin(2 * ph + 0.5);
-    const headP = ridden ? -0.12 + nod - b * 0.3 * sb : -1.15 * g.graze + nod;
-    E.set(headP, g.turn * -0.35 + (ridden ? 0 : Math.sin(time * 0.4) * 0.3 * (1 - g.graze)), 0, "YXZ");
-    T.makeRotationFromEuler(E).setPosition(0, 1.12, -0.55);
-    this.head.matrix.multiplyMatrices(M, T);
-    for (let k = 0; k < 4; k++) {
-      const front = k < 2,
-        side = k % 2 ? 1 : -1;
-      sampleDeerLeg(g.phase, k, weights, LG);
-      let a = LG.a * mv;
-      let l = LG.l * mv;
-      if (b > 0.01) {
-        if (front) a = a * (1 - b) + b * (sb > 0 ? -1.1 * sb : 0.25);
-        else a = a * (1 - b) + b * (sb > 0 ? 0.35 * sb : -0.9 * -sb);
-        l = l * (1 - b) + b * (front && sb > 0 ? 0.6 * sb : 0);
-      }
-      if (hh > 0) {
-        a = a * (1 - hh) + hh * (front ? -1.2 : 0.8);
-        l = l * (1 - hh) + hh * (front ? 0.7 : 0.2);
-      }
-      T.makeRotationX(a).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
-      if (l > 0) T.multiply(L.makeScale(1, 1 - 0.2 * l, 1));
-      this.legs[k].matrix.multiplyMatrices(M, T);
-      this.legs[k].matrixWorldNeedsUpdate = true;
-    }
-    this.saddle.set(0, SADDLE.y, SADDLE.z).applyMatrix4(M);
+    STUNT.buck = g.buck;
+    STUNT.buckAt = g.bt;
+    STUNT.hop = g.hop;
+    STUNT.hopH = g.hopH;
+    STUNT.land = g.land;
+    STUNT.turn = g.turn;
+    this.buckP = deerStunt(POSE, STUNT);
+    this.pitch = lean + POSE.hips + POSE.chest;
+    this.batch.begin();
+    this.saddle.set(0, SADDLE.y, SADDLE.z);
+    this.batch.add(M, POSE, reindeerCoat(this.tint), antlersOf(this.tint, s), BeastBatch.level(distance), BONE.chest, this.saddle);
+    this.batch.end();
   }
 }
 

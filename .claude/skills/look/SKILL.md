@@ -10,7 +10,7 @@ measuring frames at each. Use it instead of writing another ad-hoc look script.
 
 ## Rules
 
-- **Run it through the gate**, always: `sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. It takes one browser slot; `--gfx high` takes every slot on a machine under 24 GB, so those run one at a time.
+- **Run it through the gate**, always: `sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. On software WebGL (cloud containers) it takes every browser slot, so look runs there wait for each other instead of timing out; with a GPU it takes one.
 - **One browser per script.** Several places are several `--at` stops of one run, not several runs.
 - **A frozen build**, never a hot-reloading dev server and never another checkout's `dist`:
   `npx vite build --outDir <dir>`, and your own `npx wrangler dev --port <free port> --ip 127.0.0.1 --persist-to <fresh dir> --var FEED_DEBUG:1`
@@ -37,10 +37,10 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--yaw`, `--dist`, `--pitch` | Camera for every stop. The yaw is the player's: forward is `(-sin yaw, -cos yaw)`, and the camera sits behind. Default yaw 0 |
 | `--date YYYY-MM-DD[THH:MM]` | Day of the year, for the season and the sun (`?date=`; also `MM-DD`). The optional `THH:MM` is the Helsinki wall-clock time on that date for the date parser (default 12:00); the game-world time of day is the separate `--time` |
 | `--time HH:MM` | World time of day. Offline (no Worker) it is set directly instead of waiting for the shared clock |
-| `--weather <name>` | Holds the game's own weather at one moment, with the daylight and wind that go with it: `clear`, `overcast` (the most cloud the game has without snow, about half), `lightsnow`, `snow`, `heavysnow`. Village aurora and snowstorm events are left out while it is held; without it a picture taken after a time jump can still show the last event fading |
+| `--weather <name>` | Holds the game's own weather at one moment, with the daylight and wind that go with it: `clear`, `overcast` (the most cloud the game has without snow, about half), `lightsnow`, `snow`, `heavysnow`, and `storm` (a blizzard at full strength). Village aurora and snowstorm events are left out while it is held; without it a picture taken after a time jump can still show the last event fading |
 | `--size WxH` | Viewport in CSS pixels (default 1280x720, phone 844x390). A small viewport makes a normal or high graphics picture cheap on software WebGL |
 | `--dpr n` | Device pixel ratio (default 1, phone 2). `--size 640x360 --dpr 2` gives a readable 1280x720 HUD picture. Under `run.sh` the harness sets it with `E2E_SCALE` instead |
-| `--freeze` | Renders the picture itself, with the game's own drawing held off. With `--settle 0` the last `--do` and the render share one page call with no frame between, which catches an effect shorter than a software frame (about a second), such as breath or ski spray; a last `wait:` or `frames:` does not count. A `--do` that needs the game to run on (entering a venue, a teleport) wants the default settling. Software WebGL |
+| `--freeze` | Renders the picture itself, with the game's own drawing held off. With `--settle 0` the last `--do` and the render share one page call with no frame between, which catches an effect shorter than a software frame (about a second), such as breath or ski spray; a last `wait:` or `frames:` does not count. A `--do` that needs the game to run on (entering a venue, a teleport) wants the default settling. Needs software WebGL: on a Mac put `E2E_RENDER=software` in front of the whole command, `E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. Not with `--perf` or `--roots` |
 | `--cam x,y,z,lx,ly,lz` | With `--freeze`: puts the camera there and looks at the second point, in the world or the room being shown. Frames an exact spot inside a venue, where `@yaw/dist/pitch` stay behind the player and within the room |
 | `--low` | Low graphics (`&lowgfx=1`) |
 | `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |
@@ -49,14 +49,39 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--front` | Camera in front of the avatar (also `@front=1` on one stop) |
 | `--do <js>` | Repeatable, run in order; `wait:<ms>` waits real time and `frames:<n>` waits that many animation frames. An expression with `L` = `window.__levi`, run at each stop before the picture: emote, spawn an NPC at a distance, teleport, open an app. A returned value is printed under `do` |
 | `--shot <name>` | Saves `<out dir>/<name>.png`, or `<name>-<stop>.png` with several stops. Repeat it for several pictures in one start: each takes the `--do` steps given since the `--shot` before it, and `--time`, `--weather` and `--cam` hold until given again (with several stops, give the first picture its own `--time` and `--weather` if a later one has them). One line of output per picture; `--perf`, `--profile` and `--roots` measure once a stop, after the last |
+| `--hide <mesh>` | Repeatable. Leaves out every mesh under objects of that name, for the next `--shot` only. `*` stands for any letters (`"tuikku*"`), and `roads#2` is the second mesh under `roads`, for one without a name. Shadows go too. The line gets `hidden`, the number of meshes left out; a name that is not there stops the run and lists the names that are |
+| `--only <mesh>` | Repeatable. Draws nothing but those meshes, for the next `--shot` only; same names as `--hide`, which can take some out again |
+| `--crop x,y,w,h` | Draws that part of the picture (CSS pixels of the whole one) as large as fits, without the HUD, for the next `--shot` only. It is rendered again at that size, not enlarged. On `--gfx high` the soft corner shading of an off-centre crop is a little off |
+| `--no-hud` | Every picture shows only the 3D view: no HUD, map, prompts, menus or phone |
 | `--perf <seconds>` | Measures drawn frames at each stop |
 | `--profile <seconds>` | CPU profile of the game's per-frame JS with GL draws stubbed: `profile.{frames,calls,triangles,cpuMsPerFrame,top}`. `--ski` skis the stop (holds W) and `--top n` sets the list length. Use `tools/profile-frame.sh`, which builds unminified and serves |
 | `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30, or 120 with `--seed`) |
 | `--seed <n>` | Same characters, positions, clock and draw counts on every run with the same options: use it for every before and after pair (see below) |
 
+To find which mesh causes a glitch, take one picture per suspect in one run:
+`--crop 600,300,80,45 --shot all --crop 600,300,80,45 --hide roads --shot no-roads --crop 600,300,80,45 --only roads --shot roads`.
+
 On software WebGL (cloud containers) it draws only the frames a picture needs (about a minute a stop); `--perf` and
 `--roots` need every frame and are slow there. Normal or `--gfx high` pictures: use `--size 640x360` (or smaller), one `--at` stop and `--freeze` or a small `--settle`; a normal run on the fell takes minutes and a lot of memory in the cloud, so try low first. Don't write a `run.sh --one` script just to get past the character
-creator: look.mjs does it. Needs a built `dist` served on a free port. For a quick offline look: `sh tests/e2e/look-serve.sh [port]` from `game/` builds into a private temp directory, serves it with `vite preview` and prints vite's "Local:" URL line when ready; stop it by its process id. A second serve is refused by vite's command lock unless `--bypass-lock` is passed; the script passes it, as each serve has its own directory and port.
+creator: look.mjs does it. Needs a built `dist` served on a free port. For a quick offline look: `sh tests/e2e/look-serve.sh [port]` from `game/` builds into a private temp directory, serves it with `vite preview` and prints vite's "Local:" URL line when ready; stop it by its process id, and its server stops with it. A second serve is refused by vite's command lock unless `--bypass-lock` is passed; the script passes it, as each serve has its own directory and port.
+
+## Rooms: use `rooms.mjs` first
+
+For how an interior looks (materials, lamps, an art style), `rooms.mjs` builds the room and draws it with the game's own
+render passes, without starting the game: about a second a picture, on normal or low graphics. It serves the working
+tree itself, so nothing has to be built first.
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@hour=23&from=0,2,2&to=0,2,-7" --gfx high,low --style anime
+```
+
+- `--room` repeats. It takes a venue id, `airport`, `cabin`, or any name with a kind (`"party@kind=cabin"`). After `@`: `from` and `to`
+  (camera and the point it looks at, room metres), `fov`, `hour` (21), `t` (seconds into the animations), `bar` (music bar, moves the club lights).
+  Without a camera it looks in from the door. The JSON line of a picture lists the rooms' extents and the lamps, to place one.
+- `--gfx high,low`, `--style <id>`, `--flags a,b`, `--size 800x450`, `--empty` (no people).
+- The same command (same rooms, same order) gives the same picture, byte for byte on software WebGL, so run it on both commits for a before and after pair.
+- By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=manga` (`people=0` for an empty room).
+- It leaves out the player, the HUD, steam, the sauna's ice-hole water, a club's house lights at closing time and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.
 
 ## Before and after pairs
 

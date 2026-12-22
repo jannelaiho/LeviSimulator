@@ -24,6 +24,7 @@ import {
 } from "./vehicleLook";
 import { snowLook, snowShell } from "./snowShell";
 import { BUDGET } from "../render/budget";
+import { artMaterial } from "../art/hooks";
 
 const MAT = {
   dark: new THREE.MeshLambertMaterial({ color: 0x1c2026 }),
@@ -41,6 +42,7 @@ const MAT = {
 };
 const KIT_MAT = VMAT.matte.clone();
 KIT_MAT.side = THREE.DoubleSide;
+for (const m of [...Object.values(MAT), KIT_MAT]) artMaterial("things", m);
 
 const updates = new Map<VehicleModel, (() => void)[]>();
 function refreshDetails() {
@@ -352,7 +354,7 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
   const body = new THREE.Group();
   root.add(body);
   const pc = kind === "police" ? "#f4f6f8" : kind === "taxi" && !color ? "#111214" : color || "#c9ccd1";
-  const paint = kind === "kicksled" ? new THREE.MeshLambertMaterial({ color: pc }) : paintMaterial(pc);
+  const paint = kind === "kicksled" ? artMaterial("things", new THREE.MeshLambertMaterial({ color: pc })) : paintMaterial(pc);
   const m: VehicleModel = {
     root,
     body,
@@ -399,6 +401,7 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
       polygonOffsetUnits: -4,
       opacity: 0.5,
     });
+    artMaterial("lampPools", beamMat);
     const len = kind === "snowmobile" ? 12 : 18;
     const beam = new THREE.Mesh(new THREE.PlaneGeometry(kind === "snowmobile" ? 3.5 : 5, len).rotateX(-Math.PI / 2).translate(0, 0.25, -len / 2 - 2), beamMat);
     beam.renderOrder = 2;
@@ -466,10 +469,10 @@ export class Runner {
   private legs: THREE.Object3D[] = [];
   private arms: THREE.Object3D[] = [];
   constructor(jacket: string) {
-    const j = new THREE.MeshLambertMaterial({ color: jacket });
-    const pants = new THREE.MeshLambertMaterial({ color: 0x24262c });
-    const skin = new THREE.MeshLambertMaterial({ color: 0xe8c0a0 });
-    const hat = new THREE.MeshLambertMaterial({ color: ["#d12a2a", "#1f6fd1", "#f2c200", "#2bb673"][Math.floor(Math.random() * 4)] });
+    const j = artMaterial("things", new THREE.MeshLambertMaterial({ color: jacket }));
+    const pants = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0x24262c }));
+    const skin = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0xe8c0a0 }));
+    const hat = artMaterial("things", new THREE.MeshLambertMaterial({ color: ["#d12a2a", "#1f6fd1", "#f2c200", "#2bb673"][Math.floor(Math.random() * 4)] }));
     box(this.root, 0.46, 0.62, 0.3, 0, 1.12, 0, j);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), skin);
     head.position.set(0, 1.6, 0);

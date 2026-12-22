@@ -20,7 +20,7 @@ import type { Phone } from "../player/phone";
 import type { BrawlGlue } from "../player/brawl";
 import type { InteriorSystem } from "../interiors";
 import type { Game } from "./game";
-import { MEET_START } from "./trip";
+import { staysPut } from "./trip";
 import { jumpBlocked, tickPunchHold } from "./input";
 import { openVenueCounter, overlayOpen } from "./overlays";
 import type { PromptLine } from "./promptLine";
@@ -354,7 +354,7 @@ export class FrameLoop {
     const { pos } = this;
     const idle = paused || !run.playing;
     if (net.arrivePending && performance.now() - net.arrivePending > 120_000) net.arrivePending = 0;
-    if (MEET_START || run.hotelStart) net.arrivePending = 0;
+    if (staysPut(run)) net.arrivePending = 0;
     if (net.arrivePending && run.playing && !paused && state.player.mode === "walk" && !state.interior && [...net.remotes.map.values()].some((r) => r.cur)) {
       net.arrivePending = 0;
       this.arriveByTaxi();

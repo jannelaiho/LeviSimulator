@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/liftStall/rules.ts";`,
+    contents: `export * from "./src/liftStall/rules.ts"; export { Recorder, replay } from "./src/sim/replay.ts"; export { step } from "./src/sim/index.ts"; export { newState, serialize, TICK } from "./src/sim/state.ts"; export { wx } from "./src/weather/state.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -42,5 +42,49 @@ ok(p < 100, "talking every few seconds outlasts the stall");
 ok(M.START_PANIC + M.PANIC_PER_S * M.HOLD_S >= 100, "doing nothing makes the rider bail");
 ok(M.tip(10) > M.tip(50) && M.tip(50) > M.tip(90) && M.tip(90) > 0, "a calmer rider tips more");
 ok(M.LINES.tip(70).includes("70"), "the tip line names the payout");
+
+const lift = {
+  type: "chair_lift",
+  total: 1000,
+  points: [
+    { x: 0, y: 5, z: 0 },
+    { x: 0, y: 205, z: -980 },
+  ],
+  cum: [0, 1000],
+};
+const world = {
+  features: { venues: [], lifts: [], pistes: [], roads: [], spawns: [] },
+  heightAt: (_x, z) => -0.2 * z,
+  normalAt: (_x, _z, o) => Object.assign(o, { x: 0, y: 1, z: 0 }),
+  pisteAt: () => null,
+  isOnRoad: () => false,
+  collide: () => false,
+  liftPath: () => lift,
+};
+const idle = { forward: 0, right: 0, run: false, jump: false, jumpHeld: false, jumpCharge: false, jumpRelease: false, camYaw: 0 };
+const STOP_AT = 200;
+const GO_AT = 500;
+const s = M.newState(0, 0, 11);
+s.stats.hasLiftPass = true;
+const rec = new M.Recorder(s, M.TICK, undefined, M.wx);
+const rode = [];
+for (let t = 0; t < 700; t++) {
+  if (t === STOP_AT) s.liftStall = true;
+  if (t === GO_AT) s.liftStall = false;
+  const before = { state: M.serialize(s), wx: M.wx };
+  const commands = t === 0 ? [{ type: "rideLift", liftId: "l" }] : t === STOP_AT + 50 ? [{ type: "fastForward", on: true }] : [];
+  const sent = commands.slice();
+  M.step(s, idle, commands, world, M.TICK);
+  rec.tick(idle, sent, s, before);
+  s.events.length = 0;
+  rode.push(s.player.liftS);
+}
+ok(
+  rode[STOP_AT - 1] > 0 && rode[GO_AT - 1] === rode[STOP_AT - 1] && rode.at(-1) > rode[GO_AT],
+  "the rider hangs still during the stop, also when fast-forwarding, and rides on after it",
+);
+const tape = rec.finish();
+ok(M.replay(tape, world).ok, "a recorded ride with a stop replays without diverging");
+ok(!M.replay({ ...tape, frames: tape.frames.map(({ sync, ...f }) => f) }, world).ok, "without the recorded stop the same ride parts");
 
 process.exit(bad ? 1 : 0);

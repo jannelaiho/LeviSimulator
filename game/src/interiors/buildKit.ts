@@ -1,16 +1,18 @@
 import * as THREE from "three";
+import { artMaterial, artValue } from "../art/hooks";
 import type { GeoBag, MatClass } from "./geo";
 import type { Rand } from "./layout";
 import type { InteriorLayout, Prop } from "./layoutTypes";
 import type { Animator } from "./buildTypes";
+import { surfaceMaterial } from "./surfaces";
 
 export const shade = (c: string, k: number) => "#" + new THREE.Color(c).multiplyScalar(k).getHexString();
 
-let sharedMats: Record<MatClass, THREE.Material> | null = null;
+let sharedMats: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial> | null = null;
 export function mats(): Record<MatClass, THREE.Material> {
   if (!sharedMats) {
     sharedMats = {
-      solid: new THREE.MeshLambertMaterial({ vertexColors: true }),
+      solid: surfaceMaterial(),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
       glass: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false }),
       shade: new THREE.MeshBasicMaterial({
@@ -31,6 +33,7 @@ export function mats(): Record<MatClass, THREE.Material> {
         side: THREE.DoubleSide,
       }),
     };
+    artMaterial("room", sharedMats);
   }
   return sharedMats;
 }
@@ -66,7 +69,9 @@ export function plane(
         depthWrite: !opts.additive && !opts.transparent,
         blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
       });
+  artMaterial("roomSign", m);
   const mesh = new THREE.Mesh(g, m);
+  mesh.renderOrder = artValue("signOrder", 0);
   mesh.position.set(x, y, z);
   mesh.rotation.y = yaw + Math.PI;
   c.root.add(mesh);

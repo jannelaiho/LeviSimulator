@@ -1,6 +1,7 @@
-import { artModel, artOnSky, artScreen } from "../art/hooks";
+import { artOnSky, artScreen } from "../art/hooks";
 import * as THREE from "three";
-import { reindeerBody, reindeerLeg, sleigh } from "../events/props";
+import { STYLE_L } from "../render/style";
+import { sleigh } from "../events/props";
 import { makeVehicleModel } from "../drive/models";
 import { buildHelicopter } from "../heli/model";
 import { Jet } from "../../../places/levi/content/intro/props";
@@ -8,8 +9,7 @@ import { CharacterBatch, FEAT, newPose, type Look, type RestPose } from "../npc/
 import { bareLook, makeLook, playerLook, type Outfit } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
-import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
-
+import { showBeasts } from "./beastShow";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { castLook, type RoleName } from "../npc/body/cast";
 import { loadBody } from "../npc/body/mesh";
@@ -40,21 +40,6 @@ sun.position.set(-3, 4, Number(q.get("sunz")) || -2);
 scene.add(sun);
 const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
-function reindeer(low: boolean, phase: number, run: number): THREE.Group {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(reindeerBody(low), mat));
-  const leg = reindeerLeg(low);
-  let k = 0;
-  for (const along of [-0.55, 0.55])
-    for (const side of [-0.22, 0.22]) {
-      const m = new THREE.Mesh(leg, mat);
-      m.position.set(side, 0.95, along);
-      m.rotation.x = run * Math.sin(phase + (k++ % 2 ? Math.PI : 0) + (along > 0 ? 0.5 : 0)) * 0.7;
-      g.add(m);
-    }
-  return g;
-}
-
 const pick = (key: string, i: number): string | undefined => q.get(key)?.split(",")[i % q.get(key)!.split(",").length];
 function dressed(l: Look, wear: string | undefined): Look {
   const feat = l.feat ?? 0;
@@ -66,12 +51,10 @@ function dressed(l: Look, wear: string | undefined): Look {
   return l;
 }
 
-const phase = Number(q.get("phase")) || 0;
-const run = Number(q.get("run")) || 0;
 const items: THREE.Object3D[] = [];
-const set = q.get("set") ?? "reindeer";
-if (set === "reindeer") {
-  items.push(reindeer(false, phase, run), reindeer(true, phase, run));
+const set = q.get("set") ?? "beasts";
+if (set === "beasts") {
+  await showBeasts(scene, q);
 } else if (set === "sleigh") {
   items.push(new THREE.Mesh(sleigh(), mat));
 } else if (set === "vehicles") {
@@ -85,7 +68,7 @@ if (set === "reindeer") {
   const jet = new Jet(holder);
   jet.place(0, 0, 0, 0, 0, 0, 0, 0);
   items.push(holder);
-} else if (set === "people") {
+} else {
   const batch = new CharacterBatch(24, "gallery-people");
   const outfits: Outfit[] = q.get("o") ? (q.get("o")!.split(",") as Outfit[]) : ["ski", "street", "local", "kid", "ski", "street", "local", "street"];
   const n = Number(q.get("n")) || 6;
@@ -132,18 +115,7 @@ if (set === "reindeer") {
       const fig = { saddle, pitch: 0, buckP: 0 };
       astridePose(pose, { sc: l.scale, bulk: l.bulk, ds: 1, x: 0, y: 0, z: 0, yaw: 0, fig: fig as never, gait: newGait(), time: 1, seed: i });
     }
-    if (q.get("player")) {
-      looks[i] = l = playerLook();
-      artModel("dressPlayer")?.(l);
-      artModel("posePlayer")?.(pose, act === "ski" ? "ski" : "walk", act === "walk" ? 1.5 : 0);
-      const gear = artModel("playerCarries")?.();
-      if (gear) {
-        gear.back.matrixAutoUpdate = gear.hand.matrixAutoUpdate = false;
-        batch.follow = { torso: gear.back.matrix, hand: gear.hand.matrix };
-        scene.add(gear.back);
-        if (act !== "ski") scene.add(gear.hand);
-      }
-    }
+    if (q.get("player")) looks[i] = l = playerLook();
     const role = pick("role", i);
     if (role) l = castLook(l, "street", role as RoleName);
     batch.add(
@@ -155,18 +127,12 @@ if (set === "reindeer") {
       dressed(l, pick("wear", i)),
       Number(pick("lod", i)) || 0,
     );
-    if (batch.follow) {
-      const { 12: hx, 13: hy, 14: hz } = batch.follow.hand.elements;
-      batch.follow.hand.makeRotationY(Number(pick("yaw", i) ?? 0.5)).setPosition(hx, hy, hz);
-    }
   });
   batch.end();
   scene.add(batch.group);
-} else {
-  for (const geo of [hareGeo, foxGeo, wolverineGeo, dogGeo]) items.push(new THREE.Mesh(geo(), mat));
 }
 items.forEach((o, i) => {
-  o.position.x = (i - (items.length - 1) / 2) * (set === "reindeer" ? 4.4 : set === "vehicles" ? 5 : 1.6);
+  o.position.x = (i - (items.length - 1) / 2) * (set === "vehicles" ? 5 : 1.6);
   o.rotation.y = -Math.PI / 2 + Number(q.get("yaw") || 0.6);
   scene.add(o);
 });
@@ -182,6 +148,10 @@ if (screen) {
     twilight: 0,
     sun: 1,
     cloud: 0,
+    snow: 0,
+    wind: 0,
+    blizzard: 0,
+    haze: new Float32Array(4),
     uniforms: {},
     stars: {},
     hemi: new THREE.HemisphereLight(),
@@ -191,7 +161,7 @@ if (screen) {
   };
   artOnSky()?.({ hours: Number(q.get("hour")) || 12, ...day });
   camera.updateMatrixWorld();
-  screen.setSize(width, height);
+  screen.setSize(width, height, 4);
   const none = new Float32Array(4);
   const night = Number(q.get("night")) || 0;
   screen.render(renderer, {
@@ -202,14 +172,11 @@ if (screen) {
     time: 1,
     dt: 0,
     focus: new THREE.Vector3(),
-    lightSteps: none,
+    lightSteps: STYLE_L,
     rim: none,
     bloom: null,
     picture: null,
   });
 } else renderer.render(scene, camera);
-const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute("position").count) / 3;
-document.body.dataset.tris = JSON.stringify(
-  set === "reindeer" ? { full: tris(reindeerBody(false)) + 4 * tris(reindeerLeg(false)), low: tris(reindeerBody(true)) + 4 * tris(reindeerLeg(true)) } : {},
-);
+document.body.dataset.tris = String(renderer.info.render.triangles);
 document.body.dataset.ready = "1";

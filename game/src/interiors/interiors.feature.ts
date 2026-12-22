@@ -1,11 +1,14 @@
 import { defineFeature } from "../features/context";
 import { InteriorSystem } from "./index";
+import { prepareSurfaces } from "./surfaces";
+import { runIdle } from "../idle";
 import { coatLook } from "../player/coatCheck";
 import { withCounterExtras } from "../ui/counterExtras";
 
 export default defineFeature("interiors", {
   after: ["net", "maps"],
   mount(ctx) {
+    runIdle(prepareSurfaces);
     const net = ctx.get("net");
     const interiors = new InteriorSystem({
       world: ctx.world,

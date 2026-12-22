@@ -374,7 +374,7 @@ export const ROLES = {
 export type RoleName = keyof typeof ROLES;
 
 /** The place in this list goes over the network: append, never reorder. */
-const KINDS = [
+export const KINDS = [
   "none",
   "bobbleHat",
   "plainHat",

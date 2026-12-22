@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
+import { installPictureView } from "./helpers/pictureView.mjs";
 import { installSeed } from "./helpers/seededPage.mjs";
 import {
   GPU_ARGS,
@@ -11,15 +12,15 @@ import {
   hudLive,
   neutralQuery,
   realErrors,
+  setClock,
   skipIntro,
   startNew,
   suppressDraws,
   until,
   waitTitle,
   watchErrors,
-  worldTo,
 } from "./lib.mjs";
-import { checkScenes, readPictures } from "./look-pictures.mjs";
+import { checkScenes, readCrop, readPictures } from "./look-pictures.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
 function selfTimes(profile, frames, top) {
@@ -103,6 +104,10 @@ const opt = {
   size: "",
   freeze: false,
   cam: null,
+  hide: null,
+  only: null,
+  crop: null,
+  "no-hud": false,
 };
 const WITH_VALUE = new Set([
   "at",
@@ -126,12 +131,15 @@ const WITH_VALUE = new Set([
   "dpr",
   "size",
   "cam",
+  "hide",
+  "only",
+  "crop",
 ]);
 const stops = [];
 const steps = [];
-const STEPS = new Set(["do", "shot", "time", "weather", "cam"]);
+const STEPS = new Set(["do", "shot", "time", "weather", "cam", "hide", "only", "crop"]);
 for (let i = 0; i < args.length; i++) {
-  const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
+  const m = /^--([a-z-]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
     pos.push(args[i]);
     continue;
@@ -150,7 +158,7 @@ if (!base || !outDir) {
   );
   console.error(
     `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--style <id>] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--no-hud] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
   );
   process.exit(2);
 }
@@ -192,10 +200,13 @@ stops.forEach((s, i) => {
 const SIZE = /^(\d+)x(\d+)$/.exec(opt.size || "");
 if (opt.size && !SIZE) throw new Error("--size is WIDTHxHEIGHT, e.g. 640x360");
 for (const p of pictures) if (p.cam) p.cam = p.cam.split(",").map(Number);
+const view = SIZE ? { width: Number(SIZE[1]), height: Number(SIZE[2]) } : opt.phone ? { width: 844, height: 390 } : { width: 1280, height: 720 };
+for (const p of pictures) if (p.crop) p.crop = readCrop(p.crop, view);
 const cams = pictures.flatMap((p) => (p.cam ? [p.cam] : []));
 if (cams.some((c) => c.length !== 6 || c.some(Number.isNaN))) throw new Error("--cam is x,y,z,lookX,lookY,lookZ");
-if (opt.freeze && (!SOFTWARE || opt.perf || opt.roots))
-  throw new Error("--freeze needs the draw-less software WebGL mode (no GPU, --perf or --roots): otherwise the game draws over it");
+if (opt.freeze && !SOFTWARE) throw new Error("--freeze needs software WebGL, or the game draws over it: put E2E_RENDER=software in front of the command");
+if (opt.freeze && (opt.perf || opt.roots)) throw new Error("--freeze does not go with --perf or --roots: they let the game draw every frame, over the picture");
+if (opt["no-hud"] && !pictures.some((p) => p.shot)) throw new Error("--no-hud changes a picture: give a --shot too");
 if (cams.length && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
 const SEED = opt.seed === null ? null : Number(opt.seed);
 if (SEED !== null && !(Number.isInteger(SEED) && SEED >= 0 && opt.seed !== "")) throw new Error("--seed is a whole number, e.g. --seed 1");
@@ -408,20 +419,26 @@ const holdOffWeatherEvents = (page) =>
 const scene = { time: null, weather: null };
 async function setScene(page, { time, weather }) {
   if (time && time !== scene.time) {
-    const [h, m = 0] = time.split(":").map(Number);
-    // the shared world clock only runs online; a frozen build on the local clock is set directly
-    const shared = await page.evaluate(() => !!window.__levi.state.clockShared);
-    if (shared) {
-      if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${time}`);
-    } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
+    await setClock(page, time);
     scene.time = time;
+    // the storm was started at the old time of day, and may be over at this one
+    if (WEATHER[scene.weather]?.blizzard) scene.weather = null;
   }
   if (weather && weather !== scene.weather) {
-    await page.evaluate(({ at, snow, cloud }) => {
+    // the storm starts from the game's own minute, which the weather reads once a frame
+    if (WEATHER[weather].blizzard) await frames(page, 2);
+    await page.evaluate(({ at, snow, cloud, blizzard }) => {
       const w = window.__leviWeather;
       // the game adds offsetMs to the clock, so this holds its schedule at one moment; daylight and wind follow from it
       Object.defineProperty(w, "offsetMs", { configurable: true, get: () => at - Date.now() });
       w.force = { snow, cloud };
+      const wx = window.__leviWx;
+      // begun an hour ago, so it is at full strength
+      if (blizzard) wx.force("blizzard", -60);
+      else if (wx.forced) {
+        wx.force(null);
+        wx.calm = true;
+      }
     }, WEATHER[weather]);
     scene.weather = weather;
   }
@@ -449,7 +466,35 @@ async function runSteps(page, codes) {
   return results;
 }
 
-async function takePicture(page, { shot, cam = null, last = null }, stop) {
+async function takePicture(page, picture, stop) {
+  const { hide, only, crop } = picture;
+  const bare = opt["no-hud"] || !!crop;
+  if (!bare && !pictures.some((p) => p.hide || p.only || p.crop)) return drawPicture(page, picture, stop);
+  await page.evaluate(`(${installPictureView})(window, ${JSON.stringify({ hide, only, offset: crop?.offset, bare })})`);
+  try {
+    // where the game draws every frame itself, the next ones have to be drawn this way first
+    if (!SOFTWARE && SEED === null) await frames(page, 3);
+    return await drawPicture(page, picture, stop);
+  } finally {
+    await page.evaluate(() => window.__pictureView.remove());
+  }
+}
+
+// the middle of the picture, clear of the HUD at its edges; answers the colour when every pixel there is nearly it
+function singleColour(page, png) {
+  return page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const [w, h] = [image.width >> 1, image.height >> 1];
+    const g = new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: true });
+    g.drawImage(image, image.width >> 2, image.height >> 2, w, h, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data;
+    for (let i = 4; i < px.length; i += 4) for (let c = 0; c < 3; c++) if (Math.abs(px[i + c] - px[c]) > 2) return null;
+    return [px[0], px[1], px[2]].join(",");
+  }, png.toString("base64"));
+}
+
+async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) {
   let result = null;
   if (opt.freeze) {
     // the last step and the render share one page call: a frame between them would lose a short effect
@@ -464,6 +509,11 @@ async function takePicture(page, { shot, cam = null, last = null }, stop) {
           L.camera.updateMatrixWorld();
         }
         const indoors = !!L.state.interior;
+        // the sky and the unseen ground follow the camera the game last drew with, not this one
+        if (cam && !indoors) {
+          L.world.update(0, L.camera);
+          L.world.cullTerrain(L.camera);
+        }
         window.__e2eDraw = (window.__e2eDraw ?? 0) + 1;
         window.__gfx.render(indoors ? L.interiors.scene : L.scene, L.camera, !indoors);
         return r;
@@ -489,16 +539,22 @@ async function takePicture(page, { shot, cam = null, last = null }, stop) {
   }
   if (SEED !== null) await page.evaluate(() => window.__seed.settleHud());
   const file = path.join(outDir, `${shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
-  await page.screenshot({ path: file, timeout: 30000 * SLACK });
+  const view = await page.evaluate(() => window.__pictureView?.report());
+  if (view?.missing.length) throw new Error(`no mesh called ${view.missing.join(", ")} at ${stop.where}; names there: ${view.names.join(", ")}`);
+  const png = await page.screenshot({ path: file, timeout: 30000 * SLACK, ...(crop ? { clip: crop.clip } : {}) });
+  // a crop may rightly be one flat wall
+  const flat = crop ? null : await singleColour(page, png);
+  const blank = flat && (await page.evaluate(() => window.__levi.camera.position.toArray().map((v) => +v.toFixed(1))));
   const drawn = await page.evaluate(() => (({ calls, triangles }) => ({ calls, triangles }))(window.__levi.renderer.info.render));
-  return { line: { shot: file, ...drawn }, result };
+  if (flat) failed = true;
+  const error = flat ? { error: `the picture is a single colour (rgb ${flat}), camera at ${blank}` } : {};
+  return { line: { shot: file, ...(view?.hidden ? { hidden: view.hidden } : {}), ...drawn, ...error }, result };
 }
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 let failed = false;
 let page;
 try {
-  const view = SIZE ? { width: Number(SIZE[1]), height: Number(SIZE[2]) } : opt.phone ? { width: 844, height: 390 } : { width: 1280, height: 720 };
   const ctx = await browser.newContext(
     opt.phone
       ? { viewport: view, deviceScaleFactor: Number(opt.dpr || 2), isMobile: true, hasTouch: true }

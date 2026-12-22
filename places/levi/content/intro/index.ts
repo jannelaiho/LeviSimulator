@@ -39,7 +39,7 @@ type WxKey = "snow" | "cloud" | "activity" | "windX" | "windZ" | "visibility" | 
 const WX_KEYS: WxKey[] = ["snow", "cloud", "activity", "windX", "windZ", "visibility", "aurora"];
 
 const HIDE_NAMES =
-  /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
+  /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|tours-(dogs|dog-legs|lines|deer|dogsled|sleigh|reki))$/i;
 
 function hideSceneForIntro(scene: THREE.Scene, root: THREE.Object3D, extra?: THREE.Object3D[]) {
   const toHide = new Set<THREE.Object3D>(extra ?? []);

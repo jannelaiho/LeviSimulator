@@ -5,6 +5,7 @@ import { iceField, lakeAt } from "../sim/iceField";
 import { reportScore } from "../scores/report";
 import { notify } from "../ui/notif";
 import { atGate, CONE_OFF, fmt, GATES, layout, lightEnough, parFor, prizeFor, PRIZE_FUN, stepRun, windowAt, type Course, type Run, type Window } from "./rules";
+import { artMaterial } from "../art/hooks";
 
 declare module "../features/context" {
   interface Handles {
@@ -41,7 +42,11 @@ const storedDay = (): number => {
 };
 
 function createState(ctx: AppContext) {
-  const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(0.45, 1.1, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), GATES * 2);
+  const cones = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(0.45, 1.1, 6),
+    artMaterial("things", new THREE.MeshLambertMaterial({ color: 0xffffff })),
+    GATES * 2,
+  );
   cones.visible = false;
   cones.frustumCulled = false;
   ctx.scene.add(cones);

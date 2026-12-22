@@ -1,5 +1,6 @@
 // Wind-blown snow heaped against buildings: soft, uneven drifts on the lee walls (prevailing wind
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -41,6 +42,7 @@ export class WallDrifts {
   ) {
     this.group.name = "wall-drifts";
     applyGlow(this.material, glowU, hf.half, { scale: 1 });
+    artMaterial("snowPiles", this.material);
     const set = new Chunked(CHUNK, hf.half);
     const dg = new Map<number, DoorInfo[]>();
     const dk = (x: number, z: number) => Math.floor(z / 16) * 100003 + Math.floor(x / 16);

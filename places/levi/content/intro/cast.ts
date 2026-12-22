@@ -5,7 +5,10 @@ import { CharacterBatch, newPose, type Look, type Pose } from "../../../../game/
 import { makeLook, playerLook, type Outfit } from "../../../../game/src/npc/look";
 import { Rng } from "../../../../game/src/npc/rng";
 import { makeVehicleModel, disposeModel, setModelLights, type VehicleModel } from "../../../../game/src/drive/models";
-import { reindeerGeometries } from "../../../../game/src/npc/reindeer";
+import { BeastBatch } from "../../../../game/src/npc/beast/batch";
+import { reindeerCoat } from "../../../../game/src/npc/beast/coats";
+import { deerPose, type DeerMood } from "../../../../game/src/npc/beast/deer";
+import { newBeastPose } from "../../../../game/src/npc/beast/pose";
 import type { VehicleKind } from "../../../../game/src/sim/driveTypes";
 
 export const yawOf = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
@@ -181,67 +184,56 @@ export class BlueWash {
   }
 }
 
+const DEER_AT = new THREE.Matrix4();
+const DEER_TURN = new THREE.Euler(0, 0, 0, "YXZ");
+const DEER_SIZE = new THREE.Vector3();
+const DEER_POSE = newBeastPose();
+const DEER_MOOD: DeerMood = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
+const BIG_ANTLERS = 0b0011;
+
 export class Deer {
-  readonly root = new THREE.Group();
-  private head: THREE.Mesh;
-  private legs: THREE.Mesh[] = [];
-  private static geo: ReturnType<typeof reindeerGeometries> | null = null;
-  private static mat: THREE.MeshLambertMaterial | null = null;
-  static readonly glow = { value: 0 };
-  static material(): THREE.MeshLambertMaterial {
-    if (!Deer.mat) {
-      const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-      m.onBeforeCompile = (sh) => {
-        sh.uniforms.uDeerGlow = Deer.glow;
-        sh.fragmentShader = sh.fragmentShader
-          .replace("void main() {", "uniform float uDeerGlow;\nvoid main() {")
-          .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uDeerGlow;");
-      };
-      m.customProgramCacheKey = () => "intro-deer-glow";
-      Deer.mat = m;
-    }
-    return Deer.mat;
-  }
-  constructor(parent: THREE.Object3D, tint = 1) {
-    const g = (Deer.geo ??= reindeerGeometries());
-    const mat = Deer.material();
-    const body = new THREE.Mesh(g.body, mat);
-    this.head = new THREE.Mesh(g.head, mat);
-    this.head.position.set(0, 1.12, -0.55);
-    this.head.rotation.order = "YXZ";
-    this.root.add(body, this.head);
-    for (let k = 0; k < 4; k++) {
-      const leg = new THREE.Mesh(g.leg, mat);
-      const front = k < 2,
-        side = k % 2 ? 1 : -1;
-      leg.position.set(side * 0.17, 0.82, front ? -0.45 : 0.5);
-      this.legs.push(leg);
-      this.root.add(leg);
-    }
-    this.root.scale.setScalar(tint);
-    this.root.traverse((o) => ((o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).castShadow = true) : 0));
+  private readonly batch = new BeastBatch("reindeer", 1, "intro-deer");
+  readonly root = this.batch.group;
+  constructor(
+    parent: THREE.Object3D,
+    private readonly size: number,
+    private readonly tint: number,
+  ) {
     this.root.visible = false;
     parent.add(this.root);
   }
+  /** `graze` lowers the head, 1 to the ground, and `look` turns it. */
   place(world: World, x: number, z: number, yaw: number, phase: number, v: number, graze: number, look: number, t: number): void {
-    const r = this.root;
-    r.visible = true;
+    this.root.visible = true;
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
-    const pitch = Math.atan2(world.heightAt(x + fx, z + fz) - world.heightAt(x - fx, z - fz), 2);
-    r.position.set(x, world.heightAt(x, z) + Math.abs(Math.sin(phase)) * 0.02 * v, z);
-    r.rotation.set(Math.max(-0.4, Math.min(0.4, pitch)), yaw, 0, "YXZ");
-    const chew = Math.sin(t * 6) * 0.03 * graze;
-    this.head.rotation.set(-1.15 * graze + chew, look, 0, "YXZ");
-    for (let k = 0; k < 4; k++) {
-      const front = k < 2,
-        side = k % 2 ? 1 : -1;
-      const ph = phase + (front ? 0 : Math.PI) + (side > 0 ? Math.PI : 0);
-      this.legs[k].rotation.set(Math.sin(ph) * 0.45 * Math.min(1, v), 0, 0);
-    }
+    const slope = Math.max(-0.4, Math.min(0.4, Math.atan2(world.heightAt(x + fx, z + fz) - world.heightAt(x - fx, z - fz), 2)));
+    DEER_AT.makeRotationFromEuler(DEER_TURN.set(slope, yaw, 0, "YXZ"))
+      .scale(DEER_SIZE.setScalar(this.size))
+      .setPosition(x, world.heightAt(x, z), z);
+    DEER_MOOD.phase = phase / (Math.PI * 2);
+    DEER_MOOD.v = v;
+    DEER_MOOD.time = t;
+    DEER_MOOD.seed = this.tint;
+    DEER_MOOD.slope = slope;
+    deerPose(DEER_POSE, DEER_MOOD);
+    DEER_POSE.neck += (-1.78 - DEER_POSE.neck) * graze;
+    DEER_POSE.head += (0.72 - DEER_POSE.head) * graze;
+    DEER_POSE.neckYaw = look * 0.65;
+    DEER_POSE.headYaw = look * 0.35;
+    this.batch.begin();
+    this.batch.add(DEER_AT, DEER_POSE, reindeerCoat(this.tint), BIG_ANTLERS);
+    this.batch.end();
+  }
+  glow(k: number): void {
+    this.batch.glow.value = k;
   }
   hide(): void {
     this.root.visible = false;
+  }
+  dispose(): void {
+    this.root.removeFromParent();
+    this.batch.dispose();
   }
 }
 

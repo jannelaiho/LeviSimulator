@@ -1,14 +1,18 @@
 import { build } from "esbuild";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/world/tallSolids.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { PerspectiveCamera } from "three"; export * from "./src/world/tallSolids.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
   bundle: true,
   format: "esm",
   platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });
@@ -239,6 +243,99 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
   check(m.hitsTallSolid(10, 60, 20, 2.4), "a mast blocks the helicopter at 60 m");
   check(!m.hitsTallSolid(10, 105, 20, 2.4), "the helicopter clears the mast top");
   check(!m.hitsTallSolid(30, 60, 20, 2.4), "the helicopter passes beside a mast");
+}
+
+{
+  const pad = { x: 10, y: 200, z: 20 };
+  check(m.onPad(pad, { x: 10, y: 200, z: 20 }) && m.onPad(pad, { x: 17, y: 201, z: 24 }), "a helicopter on the pad, or with its rotor over it, takes the pad");
+  check(!m.onPad(pad, { x: 10, y: 206, z: 20 }), "one flying over the parked rotor does not");
+  check(!m.onPad(pad, { x: 22, y: 200, z: 20 }), "one standing clear of the pad does not");
+  check(m.padTaken(false, true, 5, 110) && m.padTaken(true, false, 109, 110), "the pad's own stays away while the camera could see it return");
+  check(!m.padTaken(true, false, 111, 110) && !m.padTaken(false, false, 5, 110), "it returns out of sight, and never leaves an empty pad for nothing");
+}
+
+{
+  const pad = { x: 10, y: 200, z: 20 };
+  const open = { heightAt: () => 200, clear: () => true };
+  const others = [];
+  const occupied = (at) => others.some((h) => m.onPad(at, h));
+  for (let i = 0; i < 3; i++) {
+    const at = m.findStand(pad, open, occupied);
+    const h = { x: at.x, y: 200, z: at.z };
+    check(!m.onPad(pad, h) && !occupied(h) && Math.hypot(h.x - pad.x, h.z - pad.z) < 40, `helicopter ${i + 2} stands beside the pad, clear of the others`);
+    others.push(h);
+  }
+  const east = m.findStand(pad, { heightAt: () => 200, clear: (x) => x > 60 }, () => false);
+  check(east.x > 60, "it stands only on open ground");
+  check(m.findStand(pad, { heightAt: () => 200, clear: () => false }, () => false) === null, "with no open ground there is no stand");
+  let room = Infinity;
+  const narrow = (x, z, r) => {
+    room = Math.min(room, r);
+    return true;
+  };
+  m.findStand(pad, { heightAt: () => 200, clear: narrow }, () => false);
+  check(room >= 5.2, "a stand has room for the whole rotor");
+  check(m.findStand(pad, { heightAt: () => 200, clear: (x) => x > 90 }, () => false) === null, "open ground far from the pad is no stand");
+}
+
+{
+  const pad = { x: 10, y: 200, z: 20 };
+  const cam = new m.PerspectiveCamera();
+  cam.position.set(10, 202, 30);
+  const w = { pitch: 0, roll: 0, rpm: 0, landed: true };
+  const r = new m.RemoteHelis(() => 200);
+  const seen = () => {
+    r.see(4, pad.x, pad.y, pad.z, 0, w, DT);
+    r.frame(cam, DT, pad, null);
+  };
+  seen();
+  check(r.outranks(7, pad) && !r.outranks(2, pad), "of two who rent at once, only the higher id moves off the pad");
+  check(!r.outranks(7, { x: 40, y: 200, z: 20 }), "one standing elsewhere is left alone");
+  for (let i = 0; i < 3; i++) r.frame(cam, DT, pad, null);
+  check(r.occupies(pad) && !r.outranks(7, pad), "one its pilot left takes the pad, but moves nobody");
+  const other = (x, landed, frames) => {
+    w.landed = landed;
+    for (let i = 0; i < frames; i++) {
+      r.see(9, x, pad.y + (landed ? 0 : 2), pad.z, 0, w, DT);
+      r.frame(cam, DT, pad, null);
+    }
+  };
+  other(pad.x + 1, true, 30);
+  other(pad.x + 40, true, 5);
+  other(pad.x + 1, true, 40);
+  check(r.pose(4), "one that only glides across it, twice, takes nobody's place");
+  other(pad.x + 1, false, 90);
+  check(r.pose(4) && !r.crowds(pad) && !r.outranks(12, pad), "nor does one hovering low over it");
+  other(pad.x + 12, true, 90);
+  check(r.pose(4), "nor one that stands beside it");
+  other(pad.x + 1, true, 70);
+  check(!r.pose(4) && r.pose(9) && r.crowds(pad), "a pilot who stays in its place replaces the one left there");
+}
+
+{
+  const pad = { x: 10, y: 200, z: 20 };
+  const cam = new m.PerspectiveCamera();
+  const w = { pitch: 0, roll: 0, rpm: 0, landed: true };
+  const left = (x, own) => {
+    const r = new m.RemoteHelis(() => 200);
+    cam.position.set(x, 202, 30);
+    r.see(4, x, 200, pad.z, 0, w, DT);
+    for (let i = 0; i < 90; i++) {
+      if (!own) r.see(9, x + 1, 200, pad.z, 0, w, DT);
+      r.frame(cam, DT, pad, own);
+    }
+    return !!r.pose(4);
+  };
+  check(!left(pad.x, { x: pad.x + 2, y: 200, z: 20 }), "the player's own helicopter replaces one left where it lands");
+  check(left(pad.x, { x: pad.x + 14, y: 200, z: 20 }), "but not one it stands beside");
+  check(!left(pad.x + 40, null) && left(pad.x + 500, null), "one left far from the pad stays, whoever lands by it");
+}
+
+{
+  const pad = { x: 10, y: 200, z: 20 };
+  const p = m.heliAt(pad, { x: 2000, y: 700, z: 0 }, 1, 2, m.filmStart(true, true), () => 200, { x: 0, y: 0, z: 0, yaw: 0 });
+  check(!m.onPad(pad, p) && p.x === pad.x && p.z === pad.z, "the scenic film opens well above a helicopter on the pad");
+  check(m.filmStart(true, false) === 0 && m.filmStart(false, false) > 0, "it opens on the pad when the pad's own is there, and in the air from the airport");
 }
 
 console.log(failures ? "SOME FAILED" : "ALL OK");

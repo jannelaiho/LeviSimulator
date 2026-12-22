@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { LOW_END } from "../ui/device";
 import { Chunked, type MeshBuilder, Proto } from "../world/mesh";
+import type { RoofInfo } from "../world/roofs";
 import { LADDER, type LadderPlan, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
 
 const CHUNK = 250;
@@ -38,6 +39,7 @@ export class RoofStairsView {
     list: readonly RoofAccess[],
     half: number,
     private readonly range = LOW_END ? RANGE_LOW : RANGE,
+    private readonly roofs?: ReadonlyMap<string, Pick<RoofInfo, "bend">>,
   ) {
     this.group.name = "roof-stairs";
     const cube = new THREE.BoxGeometry(1, 1, 1);
@@ -153,7 +155,15 @@ export class RoofStairsView {
       this.bar(mb, this.steel, a, s, d, a.foot - 0.3, s, d, yTop, 0.1, 0.1);
   }
 
-  private ladder(mb: MeshBuilder, l: LadderPlan): void {
+  private onDrawnRoof(l: LadderPlan, d: number, y: number): number {
+    const [x, z] = toWorld(l, 0, d);
+    const p = [x, y, z];
+    this.roofs?.get(l.building)?.bend?.(p, 0);
+    return p[1];
+  }
+
+  private ladder(mb: MeshBuilder, plan: LadderPlan): void {
+    const l = { ...plan, step: this.onDrawnRoof(plan, plan.eave, plan.step), ridgeY: this.onDrawnRoof(plan, -plan.ridge, plan.ridgeY) };
     const h = LADDER.half;
     const yTop = l.step + LADDER.above;
     for (const s of [-h, h]) {

@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import { CAUGHT_R, dreaming, watched, type Dream } from "../sim/dream";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { reindeerGeometries } from "../npc/reindeer";
+import { frozenBeast } from "../npc/beast/batch";
+import { newBeastPose } from "../npc/beast/pose";
 
 const FOG = new THREE.Color(0x2b2f38);
 const FOG_NEAR = 2;
@@ -47,15 +47,11 @@ export class DreamView {
     private o: Deps,
     private remotes: () => Hideable | null,
   ) {
-    const g = reindeerGeometries();
-    const parts: THREE.BufferGeometry[] = [g.body, g.head.clone().rotateX(-0.25).translate(0, 1.12, -0.55)];
-    for (let k = 0; k < 4; k++) parts.push(g.leg.clone().translate((k % 2 ? 1 : -1) * 0.17, 0.82, k < 2 ? -0.45 : 0.5));
-    const merged = mergeGeometries(parts, false)!;
-    merged.deleteAttribute("color");
-    for (const p of parts) p.dispose();
-    g.leg.dispose();
-    merged.scale(SIZE, SIZE, SIZE);
-    this.thing = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ color: 0x050505 }));
+    const pose = newBeastPose();
+    pose.neck = -0.18;
+    const body = frozenBeast("reindeer", pose, 0b0011);
+    body.scale(SIZE, SIZE, SIZE);
+    this.thing = new THREE.Mesh(body, new THREE.MeshLambertMaterial({ color: 0x050505 }));
     this.thing.name = "dream-thing";
     this.thing.visible = false;
 

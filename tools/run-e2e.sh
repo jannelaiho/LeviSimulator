@@ -11,14 +11,18 @@ Run browser tests against a fresh local Worker through the shared browser gate.
 Usage:
   tools/run-e2e.sh --tests REGEX [--workers N] [--port PORT] [--out DIR]
   tools/run-e2e.sh --script PATH [--gfx low|full] [--workers N] [--port PORT] [--out DIR]
+  tools/run-e2e.sh --players N [--steps DIR] [--gfx low|full] [--port PORT] [--out DIR]
   tools/run-e2e.sh --affected [--base REF] [--full-selection REGEX] [--no-smoke] [--workers N] [--port PORT] [--out DIR]
 
 --tests runs the feature tests selected by the contributor.
   The regex is matched against test names; a leading ^ or trailing $ is accepted ('^legend$').
 --script runs one uncommitted script (it imports lib.mjs as '../lib.mjs', like the scripts in tests/) through the same
   build, Worker, lock and gate, without a header or a change to the job list. --gfx defaults to low.
+--players keeps N (1 to 4) online players open in one room and runs each step file (NAME.mjs) saved into --steps
+  (default: a new folder, printed at the start), writing its result to NAME.out; a file named "stop" there ends it. See
+  game/tests/e2e/helpers/players.mjs and docs/agent-testing-run.md.
 --turn starts a local TURN relay (game/tests/e2e/turn.mjs) and gives the Worker VOICE_DEV_TURN, so the voice test
-  checks signalling and media instead of skipping them. It works with --tests and --script.
+  checks signalling and media instead of skipping them. It works with --tests, --script and --players.
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
   --full-selection overrides the default of the smoke set plus the tests mapped to the other changed files. When no game code
   changed (NONE), it runs nothing.
@@ -46,6 +50,8 @@ port=8798
 output=
 script=
 script_gfx=low
+players=
+steps=
 turn=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -61,6 +67,19 @@ while [ "$#" -gt 0 ]; do
       [ -z "$mode" ] || fail "choose one of --tests, --script or --affected"
       mode=script
       script=$2
+      shift 2
+      ;;
+    --players)
+      [ "$#" -ge 2 ] || fail "--players requires a number from 1 to 4"
+      [ -z "$mode" ] || fail "choose one of --tests, --script, --players or --affected"
+      case "$2" in [1-4]) ;; *) fail "--players must be a number from 1 to 4" ;; esac
+      mode=script
+      players=$2
+      shift 2
+      ;;
+    --steps)
+      [ "$#" -ge 2 ] || fail "--steps requires a directory"
+      steps=$2
       shift 2
       ;;
     --turn)
@@ -116,10 +135,22 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-[ -n "$mode" ] || fail "choose --tests, --script or --affected"
+[ -n "$mode" ] || fail "choose --tests, --script, --players or --affected"
+[ -z "$steps" ] || [ -n "$players" ] || fail "--steps requires --players"
+if [ -n "$players" ]; then
+  script=$(cd "$(dirname "$0")/.." && pwd)/game/tests/e2e/helpers/players.mjs
+  steps=${steps:-$(mktemp -d "${TMPDIR:-/tmp}/levi-steps.XXXXXX")}
+  case "$steps" in /*) ;; *) steps="$start_dir/$steps" ;; esac
+  # another run may still be using that folder, or its old ready.out would be taken for this run's
+  for used in "$steps/ready.out" "$steps/stop"; do
+    [ ! -e "$used" ] || fail "--steps: $used is left from another run; choose a new folder"
+  done
+  printf 'e2e: save step files into %s\n' "$steps"
+  export E2E_PLAYERS=$players E2E_STEPS=$steps E2E_TEST_TIMEOUT="${E2E_TEST_TIMEOUT:-7200}" E2E_RETRY=0
+fi
 [ -n "$selection" ] || [ "$mode" != tests ] || fail "--tests requires a regular expression"
-[ "$turn" = false ] || [ "$mode" != affected ] || fail "--turn works with --tests or --script"
-[ "$mode" = script ] || [ "$script_gfx" = low ] || fail "--gfx requires --script"
+[ "$turn" = false ] || [ "$mode" != affected ] || fail "--turn works with --tests, --script or --players"
+[ "$mode" = script ] || [ "$script_gfx" = low ] || fail "--gfx requires --script or --players"
 case "$script_gfx" in low|full) ;; *) fail "--gfx is low or full" ;; esac
 if [ "$mode" = script ]; then
   [ -f "$script" ] || fail "--script: no such file: $script"
@@ -217,14 +248,31 @@ if [ "${LEVI_E2E_RUNNER_HELD:-}" != 1 ]; then
   [ "$turn" = false ] || set -- "$@" --turn
   [ -z "$output" ] || set -- "$@" --out "$output"
   export LEVI_E2E_RUNNER_HELD=1
+  lock_pid=
+  # in the background: a shell that waits for a foreground command acts on a signal only when that command ends
+  locked() {
+    sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@" &
+    lock_pid=$!
+    wait "$lock_pid"
+  }
+  stop() {
+    trap '' HUP INT TERM
+    [ -z "$lock_pid" ] || kill "$lock_pid" 2>/dev/null || true
+    [ -z "$lock_pid" ] || wait "$lock_pid" 2>/dev/null || true
+    exit "$1"
+  }
+  trap 'stop 129' HUP
+  trap 'stop 130' INT
+  trap 'stop 143' TERM
   rc=0
-  sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@" || rc=$?
+  locked "$@" || rc=$?
   if [ "$rc" -lt 128 ] && [ -n "$flag_list" ] && [ -n "$flag_tests" ] && [ -z "${E2E_FLAGS:-}" ]; then
     printf 'e2e: second pass with %s switched on, for the tests of a flag this change edits (%s)\n' "$flag_list" "$flag_tests"
     rc2=0
     set -- --tests "$flag_tests" --workers "$workers" --port "$((port + 1))"
     [ -z "$output" ] || set -- "$@" --out "$output-flags"
-    E2E_FLAGS=$flag_list sh "$root/tools/e2e-runner-lock.sh" sh "$root/tools/run-e2e.sh" "$@" || rc2=$?
+    export E2E_FLAGS="$flag_list"
+    locked "$@" || rc2=$?
     [ "$rc" != 0 ] || rc=$rc2
   fi
   exit "$rc"

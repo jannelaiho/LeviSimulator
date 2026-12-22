@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { runIdle } from "../idle";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
@@ -497,6 +498,7 @@ export class Tracks {
       toneMapped: false,
       fog: false,
     });
+    artMaterial("tracks", mat);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.name = "snow-tracks";
     this.mesh.frustumCulled = false;

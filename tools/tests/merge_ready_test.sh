@@ -20,7 +20,9 @@ MOCK
 cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
 case "$*" in
+  *"/${BROKEN:-none}?per_page=100"|*"/${BROKEN:-none}") echo '[{"message":"Server Error"}]' ;;
   'api repos/upstream/project/pulls/42')
+    [ "${BROKEN:-}" != pull ] || exit 1
     jq -n --argjson draft "$DRAFT" --argjson merged "${MERGED:-false}" --arg body "$BODY" --arg login "$LOGIN" --arg title "${TITLE:-fix: a change}" \
       '{title:$title,draft:$draft,merged:$merged,body:$body,user:{login:$login},head:{ref:"feature",sha:"head",repo:{full_name:(env.HEAD_REPO // "upstream/project")}}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100')
@@ -83,9 +85,12 @@ PREFIX='**Verdict:** ' expect 0 '--reviewed-sha head --tested-sha'
 PREFIX='**Verdict:** ' VERDICT='blocking findings' expect 3 "verdict is blocking findings"
 PREFIX='Looks fine: ' REVIEWED=newest expect 0 '--reviewed-sha older --rebased-after-review'
 MESSAGE=$'fix: a change\n\nCo-authored-by: Bot <bot@example.invalid>' expect 3 'Co-authored-by trailer'
+MESSAGE=$'fix: a change\n\nClaude-Session: https://example.invalid/s' expect 3 'Claude-Session trailer'
+EMAIL=claude@anthropic.com expect 3 'authored or committed by an agent'
 EMAIL=noreply@anthropic.com expect 3 'authored or committed by an agent'
 COMMITTER=noreply@anthropic.com expect 3 'authored or committed by an agent'
 EMAIL=198982749+Copilot@users.noreply.github.com expect 3 'authored or committed by an agent'
+EMAIL='209825114+claude[bot]@users.noreply.github.com' expect 3 'authored or committed by an agent'
 FILE=README.md MESSAGE=$'docs: a change\n\nCo-authored-by: Bot <bot@example.invalid>' expect 3 'Co-authored-by trailer'
 FILE=.claude/settings.json OLDER= RECORD='' expect 3 'no passing test:pr record'
 REVIEWED=older expect 0 '--reviewed-sha older --rebased-after-review'
@@ -109,3 +114,10 @@ grep -Fq 'verdict is blocking findings' "$tmp/output"
 # A clean review without the independence attestation is refused with its own message.
 ATTEST=0 expect 3 'lacks the line "Independent agent review'
 printf '%s\n' 'PASS merge-when-ready leaves merged pull requests alone and refuses drafts, workflow changes, unlinked issues, AI trailers, missing test:pr records, outsiders and blocking verdicts, with or without bold'
+export GH_LIST_RETRY_SECONDS=0
+BROKEN=comments expect 2 'merge-ready: GitHub did not answer with a list: gh api repos/upstream/project/issues/42/comments'
+# the workflow comments only the last "merge-ready:" line
+grep '^merge-ready: ' "$tmp/output" | tail -1 | grep -q 'did not answer' || {
+  echo 'FAIL a later line hid the name of the failed GitHub call' >&2; exit 1; }
+BROKEN=pull expect 1 'merge-ready: stopped by an unexpected error'
+echo 'PASS a failed GitHub reply is named, never a refusal without a reason'

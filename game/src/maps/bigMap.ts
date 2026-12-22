@@ -3,10 +3,9 @@ import type { RemotePlayer } from "../net/remotes";
 import { eventMarkers } from "../events/markers";
 import { SKI_POIS } from "../ui/skiPois";
 import { PHONE, TOUCH } from "../ui/device";
-import { DIFFICULTY_COLOR } from "../types";
 import { type EdgeOut, LabelBoxes, type MapView, clampView, distanceKey, distanceText, edgeArrow, fitMpp, panBy, screenX, screenY, zoomAt } from "./mapMath";
 import type { Place, PlaceKind } from "./mapData";
-import { FONT, PAL, PLACE_COLOR, PLACE_NAME, TARGET_COLOR, drawMe, drawPlaceIcon, drawPlayerDot, drawTarget, haloText } from "./mapPaint";
+import { FONT, LOOK, PAL, PLACE_COLOR, PLACE_NAME, TARGET_COLOR, drawMe, drawPlaceIcon, drawPlayerDot, drawTarget, haloText } from "./mapPaint";
 import { drawLabels, LabelFonts } from "./mapLabels";
 import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
@@ -719,7 +718,7 @@ export class BigMap {
       if (zx + zr < 0 || zy + zr < 0 || zx - zr > this.dyn.width || zy - zr > this.dyn.height) continue;
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 450);
       c.globalAlpha = (0.38 + 0.12 * pulse) * zn.a;
-      c.fillStyle = "#a78bff";
+      c.fillStyle = LOOK.marks.hop;
       c.beginPath();
       c.arc(zx, zy, zr, 0, TAU);
       c.fill();
@@ -731,7 +730,7 @@ export class BigMap {
       c.setLineDash([]);
       c.globalAlpha = zn.a;
       c.fillStyle = "#fff";
-      c.strokeStyle = "#3a2a7a";
+      c.strokeStyle = LOOK.marks.hopInk;
       c.lineWidth = 4 * pr;
       c.font = this.fontZone;
       c.textAlign = "center";
@@ -739,7 +738,7 @@ export class BigMap {
       c.strokeText("?", zx, zy);
       c.fillText("?", zx, zy);
       c.font = this.fontZoneLabel;
-      haloText(c, "Search area", zx, zy + zr + 14 * pr, "#3a2a7a", 3 * pr);
+      haloText(c, "Search area", zx, zy + zr + 14 * pr, LOOK.marks.hopInk, 3 * pr);
       c.globalAlpha = 1;
     }
     c.textAlign = "left";
@@ -1068,14 +1067,14 @@ export class BigMap {
       s.append(text);
       el.append(s);
     };
-    row(DIFFICULTY_COLOR.novice, "Novice run");
-    row(DIFFICULTY_COLOR.easy, "Easy run");
-    row(DIFFICULTY_COLOR.intermediate, "Intermediate");
-    row(DIFFICULTY_COLOR.advanced, "Advanced");
-    row(PAL.lift, "Lift");
+    row(LOOK.runs.novice.swatch, "Novice run");
+    row(LOOK.runs.easy.swatch, "Easy run");
+    row(LOOK.runs.intermediate.swatch, "Intermediate");
+    row(LOOK.runs.advanced.swatch, "Advanced");
+    row(LOOK.liftSwatch || PAL.lift, "Lift");
     const latu = document.createElement("i");
     latu.className = "sw";
-    latu.style.background = `repeating-linear-gradient(90deg,${PAL.latu} 0 4px,transparent 4px 7px)`;
+    latu.style.background = LOOK.trackSwatch || `repeating-linear-gradient(90deg,${PAL.latu} 0 4px,transparent 4px 7px)`;
     row(latu, "Ski track");
     for (const k of ["home", "hop", "bar", "food", "shop", "rental", "hotel", "sauna", "atm", "cabin", "bus", "taxi", "heli", "activity"] as const) {
       const cv = document.createElement("canvas");

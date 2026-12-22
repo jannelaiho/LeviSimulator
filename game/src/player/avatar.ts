@@ -5,6 +5,7 @@ import { artModel } from "../art/hooks";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
+import { RAISE_OUT } from "../npc/skeleton";
 import {
   buttPose,
   crashPose,
@@ -101,8 +102,6 @@ export class Avatar {
   private target: Pose = newPose();
   pose: Pose = newPose();
   private bathing = false;
-  private readonly styleDress = artModel("dressPlayer");
-  private readonly stylePose = artModel("posePlayer");
   private readonly carries = artModel("playerCarries")?.();
   private lean = 0;
   private tuckAmt = 0;
@@ -199,7 +198,6 @@ export class Avatar {
 
   update(p: PlayerState, st: Stats, dt: number, slopePitch: number, time: number): void {
     const mode = p.mode;
-    this.styleDress?.(this.look);
     this.bathing = mode === "walk" && !!p.bench && isHotTubSeat(p.bench.key);
     this.root.visible = mode !== "inside";
     const trickQ = _fq2.copy(this.root.quaternion);
@@ -239,8 +237,10 @@ export class Avatar {
       rate = 16;
     }
     if (!fallen && (mode === "walk" || mode === "ski")) rate = this.landingAndWobble(t, p, mode, time, rate);
+    let tossing = false;
     if (!fallen) {
       const tr = this.toss?.(t, mode);
+      tossing = tr != null;
       if (tr != null) rate = tr;
     }
     const em = this.emote?.(t, mode, time);
@@ -277,8 +277,6 @@ export class Avatar {
     hp.heldL = ht.heldL;
     hp.heldTilt = ht.heldTilt;
 
-    if (!fallen) this.stylePose?.(this.pose, mode, p.speed);
-
     let yaw = p.yaw;
     if (this.board && !p.butt) {
       const boardRiding = mode === "ski" || (mode === "lift" && liftType && liftType !== "chair_lift" && liftType !== "gondola" && liftType !== "other");
@@ -293,12 +291,14 @@ export class Avatar {
     this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
     if (this.carries) {
-      const free = mode === "walk" && !fallen && !st.hasSkis && !p.bench && !p.clm && !p.pee && !this.bathing;
-      this.carries.back.visible = free || (!!this.carries.back.userData.always && !fallen && !this.bathing);
+      const free =
+        mode === "walk" && !fallen && !st.hasSkis && !t.sled && !t.boardCarry && !p.bench && !p.clm && !p.pee && !this.bathing && em == null && !(p.climb ?? 0);
+      this.carries.back.visible = free;
       const m = this.carries.hand.matrix;
       const { 12: hx, 13: hy, 14: hz } = m.elements;
       m.makeRotationY(yaw).setPosition(hx, hy, hz);
-      this.carries.hand.visible = free && em == null && !fr?.swing && !fr?.guard && !ht.held && !h.cup && !h.smoke && !h.weapon && !h.gun && !(p.climb ?? 0);
+      this.carries.hand.visible =
+        free && !tossing && !fr?.swing && !fr?.guard && !ht.held && !h.cup && !h.smoke && !h.weapon && !h.gun && h.busk <= 0 && h.throwAt < 0;
     }
   }
 
@@ -463,6 +463,7 @@ export class Avatar {
       t.rootPitch = 0.12;
       t.shR = 2.6;
       t.elbowR = 0.5;
+      t.armOutR += RAISE_OUT;
       t.torsoPitch = 0.1;
     }
   }

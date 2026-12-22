@@ -38,11 +38,27 @@ cleanup() { git -C "$root" worktree remove --force "$tmp/wt" 2>/dev/null || true
 trap cleanup EXIT
 git -C "$root" fetch -q origin pr-assets
 git -C "$root" worktree add -q --detach "$tmp/wt" origin/pr-assets
-mkdir -p "$tmp/wt/pr/$branch"
-for f in "$@"; do
-  cp "$f" "$tmp/wt/pr/$branch/"
+attempt=1
+while :; do
+  mkdir -p "$tmp/wt/pr/$branch"
+  for f in "$@"; do
+    cp "$f" "$tmp/wt/pr/$branch/"
+  done
+  git -C "$tmp/wt" add pr
+  if git -C "$tmp/wt" diff --cached --quiet; then
+    echo "pr-assets: already on pr-assets, nothing to push" >&2
+    break
+  fi
+  git -C "$tmp/wt" commit -q -m "docs: add screenshots for $branch"
+  git -C "$tmp/wt" push -q origin HEAD:pr-assets && break
+  if [ "$attempt" -gt 3 ]; then
+    echo "pr-assets: push failed $attempt times, giving up" >&2
+    exit 1
+  fi
+  echo "pr-assets: push failed, retrying on the latest pr-assets ($attempt of 3)" >&2
+  sleep "$attempt"
+  attempt=$((attempt + 1))
+  git -C "$root" fetch -q origin pr-assets
+  git -C "$tmp/wt" reset -q --hard origin/pr-assets
 done
-git -C "$tmp/wt" add pr
-git -C "$tmp/wt" commit -q -m "docs: add screenshots for $branch"
-git -C "$tmp/wt" push -q origin HEAD:pr-assets
 git -C "$tmp/wt" log -1 --format='%h %ae %s'

@@ -28,8 +28,10 @@ import {
   YAW_DOWN,
   BANK_S,
 } from "./site";
+import { artMaterial } from "../art/hooks";
 
-const lam = (color: THREE.ColorRepresentation, extra: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+const lam = (color: THREE.ColorRepresentation, extra: THREE.MeshLambertMaterialParameters = {}) =>
+  artMaterial("things", new THREE.MeshLambertMaterial({ color, ...extra }));
 
 export function textTexture(
   lines: string[],
@@ -436,9 +438,9 @@ export class HillView {
         l.position.y = 0.1;
         g.add(l);
       }
-      const flameMat = new THREE.MeshBasicMaterial({ color: "#ffb347", transparent: true, opacity: 0.9, toneMapped: false });
+      const flameMat = artMaterial("sparks", new THREE.MeshBasicMaterial({ color: "#ffb347", transparent: true, opacity: 0.9, toneMapped: false }));
       this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 7).translate(0, 0.55, 0), flameMat);
-      const innerMat = new THREE.MeshBasicMaterial({ color: "#fff3b0", transparent: true, opacity: 0.9, toneMapped: false });
+      const innerMat = artMaterial("sparks", new THREE.MeshBasicMaterial({ color: "#fff3b0", transparent: true, opacity: 0.9, toneMapped: false }));
       this.flameLight = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 6).translate(0, 0.4, 0), innerMat);
       g.add(this.flame, this.flameLight);
       for (let i = 0; i < 3; i++) {

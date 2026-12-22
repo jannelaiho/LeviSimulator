@@ -29,10 +29,32 @@ e2e_lock_release() {
   [ -z "$e2e_lock_held" ] || rm -rf "$e2e_lock_held"
   e2e_lock_held=
 }
-# Pass a stop on to the command, so a stopped wrapper never leaves a run going without its slot.
+e2e_lock_tree() {
+  echo "$1"
+  for e2e_lock_next in $(pgrep -P "$1" 2>/dev/null || true); do
+    e2e_lock_tree "$e2e_lock_next"
+  done
+}
+# Stop everything the command started, so a stopped wrapper never leaves a run going without its slot. The whole tree is
+# listed before the first kill: a child whose parent has gone can no longer be found.
 e2e_lock_stop() {
-  [ -z "$e2e_lock_child" ] || kill "$e2e_lock_child" 2>/dev/null || true
-  [ -z "$e2e_lock_child" ] || wait "$e2e_lock_child" 2>/dev/null || true
+  # a second signal must not start over: the tree can no longer be listed once its top has gone
+  trap '' HUP INT TERM
+  if [ -n "$e2e_lock_child" ]; then
+    e2e_lock_pids=$(e2e_lock_tree "$e2e_lock_child")
+    kill $e2e_lock_pids 2>/dev/null || true
+    for _ in $(seq 20); do
+      e2e_lock_left=
+      for e2e_lock_next in $e2e_lock_pids; do
+        ! kill -0 "$e2e_lock_next" 2>/dev/null || e2e_lock_left="$e2e_lock_left $e2e_lock_next"
+      done
+      e2e_lock_pids=$e2e_lock_left
+      [ -n "$e2e_lock_pids" ] || break
+      sleep 0.5
+    done
+    [ -z "$e2e_lock_pids" ] || kill -9 $e2e_lock_pids 2>/dev/null || true
+    wait "$e2e_lock_child" 2>/dev/null || true
+  fi
   e2e_lock_release
   exit "$1"
 }

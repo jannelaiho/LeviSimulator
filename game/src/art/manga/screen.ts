@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { ArtFrame, ArtScreen } from "../hooks";
+import { printMenus } from "./menus";
+import { INK_PASS } from "./page";
 import { clearHaze } from "./patch";
 import { SKY_INK } from "./sky";
 import { stockAt } from "./stocks";
@@ -59,6 +61,11 @@ float upFacing( vec2 uv ) {
 vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
   // a material that draws its own ink writes this alpha; green is paper
   if ( abs( g.a - 0.35 ) < 0.012 ) return vec2( 1.0 - g.g, 1.0 );
+  // the same under a headlight or by a fire: its shade goes and its marks, in blue, stay
+  if ( g.a > 0.03 && g.a < 0.3 && g.r > 0.995 && g.b < 0.9 ) {
+    float lit = smoothstep( 0.0, 0.32, 1.0 - g.a / 0.3 );
+    return vec2( max( step( 0.5, g.b ), ( 1.0 - g.g ) * step( lit, 0.2 + 0.7 * vn( pg * 0.08 ) ) ), 1.0 );
+  }
   vec3 a = sqrt( clamp( g.rgb, 0.0, 1.0 ) );
   float lum = dot( a, vec3( 0.32, 0.53, 0.15 ) );
   float lamp = g.a < 0.35 ? clamp( 1.0 - g.a / 0.3, 0.0, 1.0 ) : 0.0;
@@ -148,13 +155,16 @@ void main() {
   if ( sky ) ink = skyInk( normalize( mat3( uCam ) * v ), px );
   else {
     float flat_ = upFacing( gUv );
-    vec2 s = shape( texture2D( tColor, gUv ), dist, pg, flat_ );
+    vec4 g = texture2D( tColor, gUv );
+    vec2 s = shape( g, dist, pg, flat_ );
     ink = s.x;
     vec3 l = contour( w0, dist );
     float hair = l.y * step( 0.34, vn( pg * 0.05 + 40.0 ) );
     float cut = max( l.z, 0.9 * detail( dist ) * step( s.y, 0.5 ) );
     ink = mix( ink, 1.0, max( l.x, hair * ( 1.0 - s.x ) ) );
-    ink = mix( ink, 1.0 - s.x, max( cut * s.x, cut * ( 1.0 - s.x ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
+    // full light on pure black is a line somebody already drew: cutting it would leave two hollow ones
+    float drawn = step( 0.99, g.a ) * step( max( g.r, max( g.g, g.b ) ), 0.02 );
+    ink = mix( ink, 1.0 - s.x, max( cut * s.x * ( 1.0 - drawn ), cut * ( 1.0 - s.x ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
   }
   gl_FragColor = vec4( ink, 0.0, 0.0, 1.0 );
 }`;
@@ -191,11 +201,11 @@ export class MangaScreen implements ArtScreen {
   private quad: FullScreenQuad;
   private printQuad: FullScreenQuad;
 
-  constructor(samples = 4) {
+  constructor() {
     clearHaze();
     const depth = new THREE.DepthTexture(1, 1);
     depth.type = THREE.UnsignedIntType;
-    this.rt = new THREE.WebGLRenderTarget(1, 1, { samples, depthTexture: depth });
+    this.rt = new THREE.WebGLRenderTarget(1, 1, { depthTexture: depth });
     this.mat = new THREE.ShaderMaterial({
       depthTest: false,
       depthWrite: false,
@@ -232,18 +242,24 @@ export class MangaScreen implements ArtScreen {
     this.printQuad = new FullScreenQuad(this.print);
   }
 
-  setSize(w: number, h: number): void {
+  setSize(w: number, h: number, samples: number): void {
+    if (samples !== this.rt.samples) {
+      this.rt.dispose();
+      this.rt.samples = samples;
+    }
     this.rt.setSize(w, h);
     this.plate.setSize(w, h);
     (this.mat.uniforms.uRes.value as THREE.Vector2).set(w, h);
     this.mat.uniforms.uS.value = Math.max(0.6, h / 900);
   }
 
-  render(renderer: THREE.WebGLRenderer, { scene, camera: view, night, outdoor, time }: ArtFrame): void {
+  render(renderer: THREE.WebGLRenderer, { scene, camera: view, night, outdoor, time, lightSteps }: ArtFrame): void {
     const camera = view as THREE.PerspectiveCamera;
     renderer.setRenderTarget(this.rt);
     renderer.clear();
+    lightSteps[3] = INK_PASS.value = 1;
     renderer.render(scene, camera);
+    lightSteps[3] = INK_PASS.value = 0;
     const u = this.mat.uniforms;
     const P = camera.projectionMatrix.elements;
     const res = u.uRes.value as THREE.Vector2;
@@ -257,6 +273,7 @@ export class MangaScreen implements ArtScreen {
     const stock = stockAt(night, outdoor);
     this.print.uniforms.uPaper.value = stock.paper;
     this.print.uniforms.uInk.value = stock.ink;
+    printMenus(stock);
     u.uNight.value = outdoor && night > 0.5 ? 1 : 0;
     u.uOutdoor.value = outdoor ? 1 : 0;
     u.uTime.value = time;

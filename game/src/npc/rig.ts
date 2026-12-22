@@ -1608,7 +1608,7 @@ void main() {`,
 
 let BLOB_GEO: THREE.BufferGeometry | null = null;
 function blobMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  const m = new THREE.ShaderMaterial({
     uniforms: { uStrength: { value: 0.62 } },
     vertexShader: `varying vec2 vP;
 varying float vA;
@@ -1631,6 +1631,8 @@ void main() {
     transparent: true,
     depthWrite: false,
   });
+  artMaterial("footShadows", m);
+  return m;
 }
 
 const _e = new THREE.Euler();
@@ -1746,9 +1748,7 @@ export class CharacterBatch {
       this.group.add(im);
     }
     BLOB_GEO ??= new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2);
-    const feet = blobMaterial();
-    artMaterial("feet", feet);
-    this.blobs = new THREE.InstancedMesh(BLOB_GEO, feet, Math.max(8, capacity));
+    this.blobs = new THREE.InstancedMesh(BLOB_GEO, blobMaterial(), Math.max(8, capacity));
     this.blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.blobs.frustumCulled = false;
     this.blobs.count = 0;
@@ -2016,6 +2016,7 @@ export class CharacterBatch {
     const sc = look.scale;
     const lk = look.limb ?? 1;
     placeBody(BODY, pose, look.stoop ?? 0);
+    this.follow?.torso.copy(Tm);
     this.blob(x, ground, z, yaw, pose, sc);
     this.put(PART.Pelvis, Pm, look.pants);
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
@@ -2044,6 +2045,7 @@ export class CharacterBatch {
       this.putLimb(PART.FArm, Em, look.jacket, lk);
       if (knit) this.bare = 0;
       if (!lite) this.put(PART.Glove, Em, look.glove);
+      if (L && this.follow) loc(this.follow.hand, Em, 0, -FARM, 0, 0, 0, 0, "XYZ");
       this.addHandGear(x, y, z, pose, look, L, FARM);
     }
   }

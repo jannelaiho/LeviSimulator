@@ -87,6 +87,12 @@ export function seatFor(friends: readonly number[], id: number, over: boolean): 
   return free < 0 ? -1 : FRIEND_SEAT0 + free;
 }
 
+const untouched = (g: { turn: number; seats: readonly SeatScore[] }): boolean => g.turn === 0 && g.seats.every((q) => !q.score && !q.misses);
+
+/** two games on one pitch: one where nobody has scored yet gives way to one under way, or else to the lower id */
+export const givesUpPitch = (self: number, mine: { turn: number; seats: readonly SeatScore[] }, rival: HeardGame): boolean =>
+  untouched(mine) && (!untouched(rival) || rival.host < self);
+
 export class MolkkyFollow {
   game: HeardGame | null = null;
 
@@ -156,6 +162,11 @@ export class MolkkyFollow {
     if (!this.game || now - this.game.heard < GAME_LOST_S) return false;
     this.game = null;
     return true;
+  }
+
+  keepsMySeat(): boolean {
+    const seat = this.mySeat();
+    return seat >= 0 && !this.game?.seats[seat]?.out;
   }
 
   mySeat(): number {

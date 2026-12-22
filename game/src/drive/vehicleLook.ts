@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bevelBox } from "../world/mesh";
+import { artMaterial, artValue } from "../art/hooks";
 
 export type Role =
   | "paint"
@@ -286,7 +287,7 @@ export function colorize(g: THREE.BufferGeometry, role: Role, dirtTop = 0.75, di
   }
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.setAttribute("dirt", new THREE.BufferAttribute(dirt, 1));
-  return g;
+  return artValue("vehiclePart", { geometry: g, role, color: base }).geometry;
 }
 
 class B {
@@ -2189,7 +2190,7 @@ export function paintMaterial(color: THREE.ColorRepresentation, vertexColors = f
     dirtyHooked = true;
   }
   paints.add(m);
-  return m;
+  return artMaterial("things", m);
 }
 void dirtyHooked;
 const paints = new Set<THREE.MeshLambertMaterial>();
@@ -2215,6 +2216,8 @@ export const VMAT = {
   }),
   snow: new THREE.MeshLambertMaterial({ color: 0xf2f6fc }),
 };
+for (const m of [VMAT.matte, VMAT.shiny, VMAT.snow]) artMaterial("things", m);
+artMaterial("glass", VMAT.glass);
 let shinyEnvSet = false;
 function ensureEnv(): void {
   if (shinyEnvSet) return;
@@ -2279,7 +2282,7 @@ export function plateMaterial(text: string): THREE.MeshLambertMaterial {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  m = new THREE.MeshLambertMaterial({ map: t });
+  m = artMaterial("things", new THREE.MeshLambertMaterial({ map: t }));
   plateCache.set(text, m);
   return m;
 }
@@ -2312,6 +2315,7 @@ class LampGlow {
     this.points.renderOrder = 3;
     this.points.visible = false;
     this.points.name = "lampGlow";
+    artMaterial("lampPools", this.points.material as THREE.Material);
   }
   on = false;
   add(x: number, y: number, z: number, tail: boolean, k = 1): void {

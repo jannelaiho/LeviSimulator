@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 // Materials write flat albedo plus a light level instead of shaded colour; the ink pass turns both into ink.
+// styleL.w is 1 only while the ink pass draws: portraits and video pictures keep normal shading.
 // Alpha: 0.4..1 is shade..sunlit, 0.3..0 is lamplight. Normal blending pulls alpha towards 1, which stays "sunlit".
 export function patchChunks(): void {
   const C = THREE.ShaderChunk as Record<string, string>;
@@ -10,7 +11,7 @@ vec3 mangaE = reflectedLight.directDiffuse * PI / max( material.diffuseColor, ve
 `;
   C.opaque_fragment += `
 #ifdef MANGA_LIT
-{
+if ( styleL.w > 0.5 ) {
   vec3 pAlb = max( diffuseColor.rgb, vec3( 2e-3 ) );
   #if NUM_DIR_LIGHTS > 0
     vec3 pDir = max( directionalLights[ 0 ].color, vec3( 1e-3 ) );
@@ -31,7 +32,8 @@ vec3 mangaE = reflectedLight.directDiffuse * PI / max( material.diffuseColor, ve
   pLamp += max( 0.0, pEm.r - pEm.b );
   float pGlow = max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) );
   if ( pGlow > 0.55 ) pLamp = max( pLamp, 4.0 );
-  gl_FragColor.rgb = clamp( pGlow > 0.55 ? totalEmissiveRadiance / pGlow : diffuseColor.rgb, 0.0, 1.0 );
+  // full red is kept for the ground, which inks itself: under a lamp the ink pass tells the two apart by it
+  gl_FragColor.rgb = clamp( pGlow > 0.55 ? totalEmissiveRadiance / pGlow : diffuseColor.rgb, vec3( 0.0 ), vec3( 0.98, 1.0, 1.0 ) );
   #ifdef OPAQUE
     gl_FragColor.a = pLamp > pMin ? 0.3 * ( 1.0 - clamp( pLamp * 0.25, 0.0, 1.0 ) ) : 0.4 + 0.6 * clamp( pSun, 0.0, 1.0 );
   #endif

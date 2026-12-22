@@ -14,14 +14,17 @@ const out = await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { CharacterBatch, newPose } from "./src/npc/rig.ts";`,
+      `export { CharacterBatch, FEAT, newPose } from "./src/npc/rig.ts";`,
       `export * from "./src/npc/skeleton.ts";`,
       `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
       `export { idlePose, mixPose, walkPose } from "./src/npc/anim.ts";`,
+      `export { cleanCharLook, randomCharLook, toRigLook, toWire } from "./src/profiles/look.ts";`,
+      `export { toLook } from "./src/net/identity.ts";`,
+      `export { climbPose } from "./src/player/climbPose.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
-      `export { ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
+      `export { castOf, ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
       `export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";`,
       `export { Graphics } from "./src/render/index.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
@@ -214,4 +217,41 @@ const palm = (left) => {
   return new M.Vector3(0, -M.FARM, 0).applyMatrix4(a.fore);
 };
 ok(palm(true).x < -0.12 && palm(false).x > 0.12, "two raised arms clear the head instead of crossing in front of it");
+
+const climb = (y) => {
+  const p = M.newPose();
+  M.climbPose(p, 7, 0, 0, 0, 0, false, y);
+  return p;
+};
+let widest = 0;
+for (const l of people)
+  for (let y = 0; y < 3; y += 0.1) {
+    const m = M.moved(new WeakMap(), climb(y), l, 1);
+    for (const left of [true, false]) {
+      const a = M.newArmFrame();
+      M.placeArm(a, new M.Matrix4(), m.pose, left, l.bulk, m);
+      widest = Math.max(widest, Math.abs(new M.Vector3(0, -M.FARM, 0).applyMatrix4(a.fore).x) * l.scale);
+    }
+  }
+ok(widest < 0.22, `hands on a roof ladder stay between its rails (widest ${widest.toFixed(2)} m)`);
+
+const shapeOf = ({ jacketTint, hatTint, ...rest }) => JSON.stringify(rest);
+const faces = new Set();
+let mismatched = 0;
+for (let i = 0; i < 100; i++) {
+  const mine = M.cleanCharLook(M.randomCharLook());
+  const seen = shapeOf(M.castOf(M.toLook(M.toWire(mine))));
+  if (seen !== shapeOf(M.castOf(M.toRigLook(mine)))) mismatched++;
+  faces.add(seen);
+}
+const made = M.cleanCharLook(M.randomCharLook());
+const taller = { ...made, height: 0.93, build: 1.1 };
+ok(shapeOf(M.castOf(M.toRigLook(made))) === shapeOf(M.castOf(M.toRigLook(taller))), "the height and build sliders leave the face alone");
+ok(mismatched === 0 && faces.size > 40, `friends see the face a player made, and players differ (${mismatched} wrong, ${faces.size} faces)`);
+
+const source = fs.readFileSync("src/npc/body/shader.ts", "utf8");
+const read = /int bits = int\(wear\.x( \+ [\d.]+)?\)/.exec(source);
+const asShaderReads = (bits) => Math.trunc(Math.fround(Math.fround(bits) + Number(read[1]?.slice(3) ?? 0)));
+const laced = M.FEAT.LACES | M.FEAT.TWO_TONE;
+ok(read && asShaderReads(laced) === laced && asShaderReads(0xffffff) === 0xffffff, "laces and a two-tone jacket do not grow a beard in the shader");
 process.exit(failed ? 1 : 0);

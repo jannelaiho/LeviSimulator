@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 
 export interface UfoRig {
   root: THREE.Group;
@@ -23,19 +24,19 @@ export function makeUfo(): UfoRig {
       ],
       28,
     ),
-    new THREE.MeshStandardMaterial({ color: 0x9aa4ad, metalness: 0.8, roughness: 0.35 }),
+    artMaterial("things", new THREE.MeshStandardMaterial({ color: 0x9aa4ad, metalness: 0.8, roughness: 0.35 })),
   );
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0x9dffd8, transparent: true, opacity: 0.55 }),
+    artMaterial("sparks", new THREE.MeshBasicMaterial({ color: 0x9dffd8, transparent: true, opacity: 0.55 })),
   );
   dome.position.y = 1;
-  const lights = new THREE.Mesh(new THREE.TorusGeometry(12, 0.6, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffe9a0 }));
+  const lights = new THREE.Mesh(new THREE.TorusGeometry(12, 0.6, 6, 28), artMaterial("sparks", new THREE.MeshBasicMaterial({ color: 0xffe9a0 })));
   lights.rotation.x = Math.PI / 2;
   lights.position.y = -0.1;
   const beam = new THREE.Mesh(
     new THREE.CylinderGeometry(3, 16, 90, 20, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xa8ffe0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }),
+    artMaterial("lampPools", new THREE.MeshBasicMaterial({ color: 0xa8ffe0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide })),
   );
   beam.position.y = -46;
   root.add(hull, dome, lights, beam);

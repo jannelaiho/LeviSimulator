@@ -5,10 +5,13 @@ export const FLIGHT_FEE = 50;
 export const FLIGHT_TIP = 40;
 /** metres from the tourist that E reaches them, and from the airport door that the hall opens */
 export const TOURIST_REACH = 3.5;
-export const DOOR_REACH = 5;
+export const DOOR_REACH = 3.5;
 /** seconds of running a player gets: the walk at a jog, and some slack */
 export const SLACK_S = 25;
 export const JOG_MPS = 3.5;
+/** real seconds in the village before the airport rings: a call during the ride there makes no sense */
+export const SETTLE_S = 60;
+export const settling = (left: number, inVillage: boolean, dt: number): number => (inVillage ? Math.max(0, left - dt) : SETTLE_S);
 /** metres the tourist trails behind the player */
 export const TRAIL_M = 1.6;
 

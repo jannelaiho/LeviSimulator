@@ -85,6 +85,8 @@ export interface ArtMaterials {
   animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
+  /** The glow in front of the venue signs; it goes through `lampHalos` first. */
+  signHalo: THREE.PointsMaterial;
 }
 
 export interface ArtShaders {
@@ -123,6 +125,8 @@ export interface ArtValues {
   signOrder: number;
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
   squareTree: { lean(height: number): number; starY: number };
+  /** How many of today's snowflakes are drawn, 0 to 1. */
+  flakeShare: number;
   /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
   sunLift: number;
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
@@ -175,6 +179,8 @@ export interface ArtSkyFrame {
   sun: number;
   cloud: number;
   snow: number;
+  /** How strongly northern lights show, 0 to 1. */
+  aurora: number;
   /** Metres per second. */
   wind: number;
   blizzard: number;

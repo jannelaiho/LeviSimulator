@@ -1615,8 +1615,8 @@ export class Town {
   }
 
   setNight(n: number): void {
-    this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = JAPAN ? 1.7 + 0.9 * n : 0.8 + 1.0 * n;
-    this.wallMat.color.setScalar(1.15 + 0.75 * n);
+    this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = JAPAN ? 1.15 + 0.5 * n : 0.8 + 1.0 * n;
+    this.wallMat.color.setScalar((JAPAN ? 0.95 : 1.15) + 0.75 * n);
     this.logMat.color.setScalar(1.25 + 0.9 * n);
     this.roofMat.color.setScalar(1 + 0.15 * n);
     this.detailMat.color.setScalar(1 + 0.6 * n);

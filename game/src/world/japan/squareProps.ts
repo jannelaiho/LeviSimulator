@@ -76,17 +76,17 @@ export function snowRabbit(): Proto {
       geo: leaf
         .rotateX(-1.12)
         .rotateY(s * 0.3)
-        .translate(s * 1.15, 4.75, -0.5),
+        .translate(s * 1.0, 4.15, -0.5),
       color: C("#2f5a3a"),
     });
     parts.push({
       geo: box(0.07, 4.2, 0.06)
         .rotateX(-1.12)
         .rotateY(s * 0.3)
-        .translate(s * 1.15, 4.88, -0.5),
+        .translate(s * 1.0, 4.28, -0.5),
       color: C("#7d9a62"),
     });
-    parts.push({ geo: sphere(0.34, 12, 9, s * 1.16, 2.5, 2.75), color: C("#b3201c") });
+    parts.push({ geo: sphere(0.3, 14, 10, s * 0.72, 2.45, 2.8), color: C("#b3201c") });
   }
   return new Proto(parts);
 }

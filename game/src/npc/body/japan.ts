@@ -122,7 +122,7 @@ export function crestTexture(): THREE.CanvasTexture {
   g.textBaseline = "middle";
   g.lineJoin = "round";
   g.font = `900 168px ${FACE}`;
-  g.lineWidth = 9;
+  g.lineWidth = 3;
   g.fillText("湯", 128, 134);
   g.strokeText("湯", 128, 134);
   g.font = `700 37px ${FACE}`;

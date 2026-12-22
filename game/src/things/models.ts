@@ -41,7 +41,7 @@ function face(w: number, h: number, x: number, y: number, z: number, uv: [number
 function bodyParts(kind: MachineKind): THREE.BufferGeometry[] {
   if (kind === "atm")
     return [
-      box(0.78, 1.55, 0.6, 0, 0.775, 0, JAPAN ? "#3a2a20" : "#4e5f4c"),
+      box(0.78, 1.55, 0.6, 0, 0.775, 0, JAPAN ? "#6d5238" : "#4e5f4c"),
       box(0.84, 0.12, 0.66, 0, 1.6, 0, JAPAN ? "#5a4230" : "#8f978c"),
       box(0.84, 0.36, 0.08, 0, 1.86, -0.27, "#e6e7e2"),
       box(0.6, 0.06, 0.18, 0, 1.0, 0.36, "#2a2e33"),

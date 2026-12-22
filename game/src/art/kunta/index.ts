@@ -1,12 +1,7 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
-<<<<<<< HEAD
-import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
-import { HOUR } from "./hour";
-=======
-import { flattenBuilding } from "./buildings";
 import { inTheAir, readSky } from "./air";
->>>>>>> 32ec37f6 (feat: draw sky, weather and night in the kunta art style)
+import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
 import { INKS } from "./inks";
 import { squareExtras } from "./paperwork";
 import { patchChunks } from "./patch";
@@ -36,12 +31,8 @@ export default {
   },
   shaders: { snow: (today) => today + SNOW, snowNormal: () => "" },
   values: {
-<<<<<<< HEAD
-    roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),
-=======
     flakeShare: () => 0.45,
-    roofSnow: () => ({ color: paper(), shade: paper(), depth: 0.5 }),
->>>>>>> 32ec37f6 (feat: draw sky, weather and night in the kunta art style)
+    roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
     squareTree: () => ({ lean: () => 0, starY: 12.5, girth: 0.112 }),
   },
@@ -58,7 +49,7 @@ export default {
     body: drawBody,
     signs: mark("KUNTA_RAW"),
     tracks: closeWith("gl_FragColor = vec4( vec3( d * depthW > 0.3 ? 0.42 : 0.5 ), 1.0 );"),
-    footShadows: hide,
+    footShadows: (m) => void (m.visible = false),
   },
   models: {
     tree: (type, lod) => stripTree(type, lod > 0),

@@ -15,14 +15,10 @@ const out = await build({
       `await import("./src/render/flagSim.ts");`,
       `const { BodyMeshes, parseBody } = await import("./src/npc/body/mesh.ts");`,
       `const { ShaderLib } = await import("three");`,
-<<<<<<< HEAD
-      `export { BodyMeshes, INKS, ROOF_SNOW_M, ShaderLib, drawBody, flattenBuilding, parseBody, squareExtras };`,
-=======
       `export * as air from "./src/art/kunta/air.ts";`,
       `export { AIR, Backdrop } from "./src/art/kunta/hour.ts";`,
       `export * as THREE from "three";`,
-      `export { BodyMeshes, INKS, ShaderLib, drawBody, parseBody, squareExtras };`,
->>>>>>> 32ec37f6 (feat: draw sky, weather and night in the kunta art style)
+      `export { BodyMeshes, INKS, ROOF_SNOW_M, ShaderLib, drawBody, flattenBuilding, parseBody, squareExtras };`,
       `export const body = () => drawn;`,
     ].join("\n"),
     resolveDir: process.cwd(),
@@ -40,11 +36,7 @@ Object.assign(globalThis, {
   location: { search: "", hash: "", href: "http://x/" },
   document: { createElement: () => ({ getContext: () => pen }) },
 });
-<<<<<<< HEAD
-const { BodyMeshes, INKS, ROOF_SNOW_M, ShaderLib, body, drawBody, flattenBuilding, parseBody, squareExtras } = await import(
-=======
-const { AIR, Backdrop, BodyMeshes, INKS, ShaderLib, THREE, air, body, drawBody, parseBody, squareExtras } = await import(
->>>>>>> 32ec37f6 (feat: draw sky, weather and night in the kunta art style)
+const { AIR, Backdrop, BodyMeshes, INKS, ROOF_SNOW_M, ShaderLib, THREE, air, body, drawBody, flattenBuilding, parseBody, squareExtras } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 

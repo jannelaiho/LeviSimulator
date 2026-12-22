@@ -9,7 +9,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "lost",
-  hash: 28,
   inToday: false,
   alert: { title: "Lost tourist", text: "Somebody on the main road cannot find their hotel", at: true },
   plan: ({ day, P, add, rnd }) => {

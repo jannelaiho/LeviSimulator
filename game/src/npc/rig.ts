@@ -7,6 +7,9 @@ import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import type { Look } from "./rigTypes";
+import { STORYBOOK } from "../render/storybook/on";
+import { paintTag, TAG_PERSON } from "../render/storybook/tag";
+import { storybookGeos } from "../render/storybook/characterGeos";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
@@ -88,14 +91,16 @@ const PER_CHAR = [
   1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
 ];
 
-export const HIP_H = 0.92;
-export const THIGH = 0.42;
-export const SHIN = 0.42;
-const UARM = 0.29;
-const FARM = 0.27;
-const SHOULDER_X = 0.2;
+export const HIP_H = STORYBOOK ? 0.7 : 0.92;
+export const THIGH = STORYBOOK ? 0.31 : 0.42;
+export const SHIN = STORYBOOK ? 0.31 : 0.42;
+export const UARM = STORYBOOK ? 0.22 : 0.29;
+export const FARM = STORYBOOK ? 0.21 : 0.27;
+const SHOULDER_X = STORYBOOK ? 0.19 : 0.2;
+const SHOULDER_Y = STORYBOOK ? 0.36 : 0.48;
 const HIP_X = 0.1;
-const NECK_Y = 0.6;
+const NECK_Y = STORYBOOK ? 0.47 : 0.6;
+const CROUCH = STORYBOOK ? 0.74 : 1;
 
 export interface Pose {
   rootPitch: number;
@@ -297,20 +302,20 @@ const MOUTHS = FEAT.SMILE | FEAT.MOUTH_O | FEAT.FLAT;
 const DEFAULT_FEAT = FEAT.HAIR | FEAT.MITTEN | FEAT.SMILE | FEAT.LACES;
 const DEFAULT_HAIR = new THREE.Color("#4a3426");
 
-const WHITE = new THREE.Color(1, 1, 1);
+export const WHITE = new THREE.Color(1, 1, 1);
 const INST = 0,
-  FIXED = 1,
-  ACC = 2,
+  FIXED = 1;
+export const ACC = 2,
   TWO = 3;
-const CLOTH = 31;
-const BLINK = 1,
-  SWAY = 2,
+export const CLOTH = 31;
+const BLINK = 1;
+export const SWAY = 2,
   WOBBLE = 3;
 const FLUTTER = 4;
 function bitIndex(f: number): number {
   return f ? Math.round(Math.log2(f)) : 0;
 }
-function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation = WHITE, src = INST, feat = 0, anim = 0, pivot = 0): THREE.BufferGeometry {
+export function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation = WHITE, src = INST, feat = 0, anim = 0, pivot = 0): THREE.BufferGeometry {
   if (!g.index) {
     const n = g.getAttribute("position").count;
     const idx: number[] = [];
@@ -341,13 +346,13 @@ function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation = WHITE, src
   g.setAttribute("npcTone", new THREE.BufferAttribute(t, 4));
   return g;
 }
-const fixed = (g: THREE.BufferGeometry, c: THREE.ColorRepresentation, feat = 0, anim = 0, pivot = 0) => prep(g, c, FIXED, feat, anim, pivot);
-function merge(...gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
+export const fixed = (g: THREE.BufferGeometry, c: THREE.ColorRepresentation, feat = 0, anim = 0, pivot = 0) => prep(g, c, FIXED, feat, anim, pivot);
+export function merge(...gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const m = mergeGeometries(gs, false);
   if (!m) throw new Error("npc: geometry merge failed");
   return m;
 }
-interface Ring {
+export interface Ring {
   y: number;
   w: number;
   d: number;
@@ -360,7 +365,7 @@ function sel(t: number, p: number): [number, number] {
     s = Math.sin(t);
   return [Math.sign(c) * Math.pow(Math.abs(c), 2 / p), Math.sign(s) * Math.pow(Math.abs(s), 2 / p)];
 }
-function loft(rings: Ring[], seg: number, botDy: number | null = 0, topDy: number | null = 0): THREE.BufferGeometry {
+export function loft(rings: Ring[], seg: number, botDy: number | null = 0, topDy: number | null = 0): THREE.BufferGeometry {
   const pos: number[] = [];
   const idx: number[] = [];
   for (const r of rings) {
@@ -459,7 +464,7 @@ function shade(g: THREE.BufferGeometry, f: (x: number, y: number, z: number) => 
   return g;
 }
 /** Roughness for the vertices that don't have one yet (force = overwrite). */
-function rough(g: THREE.BufferGeometry, r: number, force = false): THREE.BufferGeometry {
+export function rough(g: THREE.BufferGeometry, r: number, force = false): THREE.BufferGeometry {
   const a = g.getAttribute("npcMat") as THREE.BufferAttribute;
   for (let i = 0; i < a.count; i++) if (force || a.getX(i) < 0) a.setX(i, r);
   return g;
@@ -1490,6 +1495,7 @@ function geometries(): THREE.BufferGeometry[] {
     smallGeo(),
     rocketGeo(),
   ];
+  if (STORYBOOK) storybookGeos(GEOS);
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
   return GEOS;
 }
@@ -1625,6 +1631,7 @@ void main() {`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vNpcRough;")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
+    sh.fragmentShader = paintTag(sh.fragmentShader, TAG_PERSON);
   };
   m.customProgramCacheKey = () => "npc-crowd-5-pbr";
   return m;
@@ -1945,7 +1952,7 @@ export class CharacterBatch {
 
   private addMid(x: number, ground: number, z: number, yaw: number, pose: Pose, look: Look, head?: THREE.Vector3): void {
     const sc = look.scale;
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
+    loc(Pm, R, 0, HIP_H - pose.crouch * CROUCH, 0, 0, pose.pelvisYaw, 0, "XYZ");
     this.blob(x, ground, z, yaw, pose, sc);
     loc(Tm, Pm, 0, 0.05, 0, -pose.torsoPitch, pose.torsoYaw, pose.torsoRoll, "XZY");
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
@@ -1974,7 +1981,7 @@ export class CharacterBatch {
     const sc = look.scale;
     const stoop = look.stoop ?? 0;
     const lk = look.limb ?? 1;
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
+    loc(Pm, R, 0, HIP_H - pose.crouch * CROUCH, 0, 0, pose.pelvisYaw, 0, "XYZ");
     this.blob(x, ground, z, yaw, pose, sc);
     this.put(PART.Pelvis, Pm, look.pants);
     loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
@@ -2003,7 +2010,7 @@ export class CharacterBatch {
         Sm,
         Tm,
         s * SHOULDER_X * look.bulk,
-        0.48,
+        SHOULDER_Y,
         0,
         L ? pose.shL : pose.shR,
         s * (L ? pose.twistL : pose.twistR),
@@ -2074,7 +2081,8 @@ export class CharacterBatch {
 
   private addGear(pose: Pose, look: Look): void {
     if (pose.skis === 2) {
-      loc(Bm, Tm, 0.15 * look.bulk, 0.66, 0.02, 0.3, 0.1, 0.25, "XYZ");
+      if (STORYBOOK) loc(Bm, Tm, 0.12, 0.34, 0.3, 1.45, 0, 0.35, "XYZ");
+      else loc(Bm, Tm, 0.15 * look.bulk, 0.66, 0.02, 0.3, 0.1, 0.25, "XYZ");
       this.put(PART.Ski, Bm, look.gear);
       loc(Xm, Bm, 0.07, 0, 0, 0, 0, 0, "XYZ");
       this.put(PART.Ski, Xm, look.gear);

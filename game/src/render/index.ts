@@ -4,6 +4,9 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { SlimBloomPass } from "./bloom";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { FOG_A } from "./atmosphere";
+import "./storybook/wobble";
+import { STORYBOOK } from "./storybook/on";
+import { StorybookPass } from "./storybook/pass";
 import { quality, TIERS, type TierSpec } from "./quality";
 import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style";
@@ -103,6 +106,7 @@ export class Graphics {
   readonly styleDebug = { prefs: stylePrefs, tiers: TIERS };
   private grade: GradeKey = [0, [...NIGHT_KEY[1]], [...NIGHT_KEY[2]], 1.1, [...NIGHT_KEY[4]]];
   final: ShaderPass | null = null;
+  story: StorybookPass | null = null;
   private light: THREE.DirectionalLight | null = null;
   private lastSet = new THREE.Vector3(NaN, 0, 0);
   private sunDir = new THREE.Vector3(0, 1, 0);
@@ -167,9 +171,15 @@ export class Graphics {
       this.final.uniforms.tBloom2.value = this.bloom.mip(1);
       this.final.uniforms.tBloom3.value = this.bloom.mip(2);
       this.composer.addPass(this.final);
+      if (STORYBOOK) {
+        this.story = new StorybookPass();
+        this.composer.addPass(this.story);
+      }
     } else if (!s.post && this.composer) {
       this.composer.dispose();
       this.bloom?.dispose();
+      this.story?.dispose();
+      this.story = null;
       this.composer = this.renderPass = this.bloom = this.final = null;
     }
     if (this.bloom) this.bloom.enabled = s.bloom;
@@ -218,7 +228,7 @@ export class Graphics {
       }
       this.style.setSamples(s.msaa);
       this.style.aoScale = stylePrefs.lighting ? s.ao : 0;
-      this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
+      this.style.line = !STORYBOOK && s.outlines && stylePrefs.outlines ? 1 : 0;
       this.style.lineFar = s.ao > 0 ? 150 : 110;
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
@@ -384,6 +394,15 @@ export class Graphics {
       if (this.style && this.composer.passes[0] === this.style) {
         this.style.scene = scene;
         this.style.camera = camera;
+      }
+      if (this.story) {
+        const v = this.story.uniforms;
+        v.tDepth.value = this.style?.rt.depthTexture ?? null;
+        v.tScene.value = this.style?.rt.texture ?? null;
+        v.uNight.value = u.uNight.value;
+        v.uTime.value = this.time;
+        v.uSun.value.copy(this.sunDir);
+        this.story.camera = camera as THREE.PerspectiveCamera;
       }
       if (this.bloom) {
         const dayFade = outdoor ? Math.min(1, Math.max(0, (this.night - BLOOM_DAY_OFF) / BLOOM_DAY_RAMP)) : 1;

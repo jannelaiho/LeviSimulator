@@ -6,6 +6,9 @@ import { surveyM } from "./fell";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import { rng } from "./util";
+import { paintTag, TAG_TREE, TAG_TREE_OR_BARK } from "../render/storybook/tag";
+import { STORYBOOK } from "../render/storybook/on";
+import { paintSpruceCard, STORY_TREE_COLOR, STORY_TREE_SHAPE, storybookSpruce } from "../render/storybook/trees";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hiDetail, quality } from "../render/quality";
 import { ParkingGroup } from "../render/parking";
@@ -413,6 +416,7 @@ function impostorTexture(): THREE.CanvasTexture {
     x.fillStyle = "#222";
     for (let k = 0; k < 10; k++) x.fillRect(cx - 4, H - 20 - k * 18, 5, 3);
   }
+  if (STORYBOOK) paintSpruceCard(x, W, H);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.generateMipmaps = false;
@@ -802,6 +806,7 @@ export class Forest {
     forestRegistry.current = this;
 
     const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => {
+      if (STORYBOOK && t < 2) return [storybookSpruce(0), storybookSpruce(1), storybookSpruce(2)];
       const hi = treeGeometry(t, 0);
       return [hi, treeGeometry(t, 1), t === 0 ? treeGeometry(0, 0, undefined, SPRUCE_LOW_FAR) : hi];
     });
@@ -815,6 +820,7 @@ export class Forest {
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
         .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
+      sh.fragmentShader = paintTag(sh.fragmentShader, TAG_TREE_OR_BARK);
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <common>",
@@ -822,7 +828,9 @@ export class Forest {
         )
         .replace(
           "#include <color_vertex>",
-          `#include <color_vertex>
+          STORYBOOK
+            ? STORY_TREE_COLOR
+            : `#include <color_vertex>
 #if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
 {
   vec3 ic = instanceColor.xyz;
@@ -847,7 +855,9 @@ export class Forest {
         )
         .replace(
           "#include <begin_vertex>",
-          `#include <begin_vertex>
+          STORYBOOK
+            ? STORY_TREE_SHAPE
+            : `#include <begin_vertex>
 #ifdef USE_INSTANCING
 {
   // per-tree silhouette: ragged, asymmetric crown and a slightly curved stem
@@ -1018,7 +1028,7 @@ export class Forest {
   }
 
   private applyHd(force?: boolean): void {
-    const on = force ?? hiDetail();
+    const on = STORYBOOK ? false : (force ?? hiDetail());
     this.hdActive = on;
     if (on && !this.requestedModels && typeof window !== "undefined") {
       this.requestedModels = true;
@@ -1041,6 +1051,7 @@ export class Forest {
   private makeImpostorMaterial(): THREE.MeshLambertMaterial {
     const mat = new THREE.MeshLambertMaterial({ map: impostorTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = paintTag(sh.fragmentShader, TAG_TREE);
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <defaultnormal_vertex>",

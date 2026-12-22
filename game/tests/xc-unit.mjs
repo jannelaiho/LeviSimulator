@@ -157,7 +157,7 @@ const longTrack = {
   ],
 };
 for (const style of ["classic", "skate"])
-  for (const grade of [0, 0.03, 0.04, 0.044, 0.046, 0.05, 0.055, 0.06, 0.064, 0.066, 0.07, 0.08, 0.1, 0.12]) {
+  for (const grade of [0, 0.03, 0.04, 0.044, 0.046, 0.05, 0.055, 0.06, 0.062, 0.064, 0.066, 0.07, 0.08, 0.1, 0.12]) {
     const hill = {
       ...flat,
       features: { ...flat.features, pistes: [longTrack] },
@@ -170,12 +170,13 @@ for (const style of ["classic", "skate"])
         return o;
       },
     };
-    const pace = (make) => {
+    const pace = (make, strength = 100, after = 300) => {
       const s = skier();
       s.stats.xcSkis = style;
+      xcOf(s).stam = strength;
       let from = 0;
-      for (let i = 0; i < 400 / DT; i++) {
-        if (i === Math.round(300 / DT)) from = s.player.z;
+      for (let i = 0; i < (after + 100) / DT; i++) {
+        if (i === Math.round(after / DT)) from = s.player.z;
         stepXc(s, input(make(i * DT)), hill, DT);
         tickXc(s, hill, DT);
       }
@@ -185,6 +186,11 @@ for (const style of ["classic", "skate"])
     check(
       held.onTrail && held.speed > 1,
       `${style}, ${(grade * 100).toFixed(1)}% uphill: after five minutes of holding W you still move (${held.speed.toFixed(2)} m/s)`,
+    );
+    const spent = [0, 15].map((strength) => pace(() => 1, strength, 5).speed);
+    check(
+      Math.min(...spent) > 0.98,
+      `${style}, ${(grade * 100).toFixed(1)}%: starting out worn out still moves (${spent.map((v) => v.toFixed(2)).join(", ")} m/s)`,
     );
     const beat = style === "skate" ? 0.82 : 0.72;
     const tapped = pace((t) => (t % beat < 0.1 ? 1 : 0));

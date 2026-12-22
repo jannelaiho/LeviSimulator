@@ -15,7 +15,7 @@ const othersCleared = (roof: number, day: number): number => day - ((((day + roo
 
 export function snowAge(rec: RoofRecord | undefined, roof: number, part: number, day: number): number {
   const seen = rec?.days[part] ?? 0;
-  if (seen > 0) return Math.max(0, Math.min(OVERDUE_DAYS, day - seen));
+  if (seen > 0 && seen <= day + 1) return Math.max(0, Math.min(OVERDUE_DAYS, day - seen));
   return day - othersCleared(roof, day);
 }
 

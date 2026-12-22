@@ -57,7 +57,6 @@ function areaOf(points: readonly (readonly number[])[]): number {
   return Math.abs(a) / 2;
 }
 
-/** Null when the building has no plain two-sided roof. */
 export function planRoof(key: string, index: number, b: BuildingData, info: RoofInfo | undefined, doors: readonly DoorInfo[]): LoadedRoof | null {
   const r = info?.ridge;
   if (!info || !r || info.eaves.length !== 2) return null;
@@ -102,7 +101,6 @@ export const partWidth = (f: Face): number => f.length / f.parts;
 export const faceOf = (r: LoadedRoof, part: number): Face => (part >= r.faces[1].first ? r.faces[1] : r.faces[0]);
 export const partMiddle = (f: Face, part: number): number => (part - f.first + 0.5) * partWidth(f);
 
-/** The face of the roof over this point, or null beside the roof. */
 export function faceAt(r: LoadedRoof, x: number, z: number): Face | null {
   for (const f of r.faces) {
     const u = upOf(f, x, z);

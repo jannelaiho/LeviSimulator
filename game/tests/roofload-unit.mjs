@@ -15,7 +15,9 @@ export { fallenHeight } from "./src/roofload/fallen.ts";
 export { validRoof } from "./src/roofload/wire.ts";
 export { planRoofAccess, worldProbes, toWorld } from "./src/roofstairs/plan.ts";
 export { RoofSolids } from "./src/roofstairs/solids.ts";
-export { surfaceAt } from "./src/sim/climbShape.ts";
+export { surfaceAt, SWEPT_ID } from "./src/sim/climbShape.ts";
+export { landingY } from "./src/world/landing.ts";
+export { default as feature } from "./src/roofload/roofload.feature.ts";
 export { newState } from "./src/sim/state.ts";
 export { step } from "./src/sim/index.ts";
 `);
@@ -41,7 +43,10 @@ const DAY = 20809;
     Snow.snowAge(rec, 0, 0, DAY) === 0 && Snow.snowAge(rec, 0, 0, DAY + 3) === 3 && Snow.snowAge(rec, 0, 0, DAY + 90) === 7,
     "a cleared part grows for a week and stays",
   );
-  ok(Snow.snowAge(rec, 0, 0, DAY - 5) === 0, "a device clock set back does not make snow");
+  ok(
+    Snow.snowAge(rec, 0, 0, DAY - 1) === 0 && Snow.snowAge(rec, 3, 0, DAY - 400) === Snow.snowAge(undefined, 3, 0, DAY - 400),
+    "a day ahead makes no snow, and a clearing from far in the future is forgotten",
+  );
   const depths = [0, 1, 2, 4, 7].map((a) => Snow.snowDepth(a, DAY + 40));
   ok(
     depths[0] === 0 && depths.every((d, i) => !i || d > depths[i - 1]) && depths[4] > 0.7 && depths[4] < 1.3,
@@ -71,6 +76,10 @@ const cut = (s, part, cm, paid = true, day = DAY) => Book.applyRoofCommand(s, { 
     s.stats.money === money + owed && s.drive.vehicles[0].damage === 99 && s.brawl.heat > 0,
     "a car under the roof eats the pay, is dented but not wrecked, and the police hear of it",
   );
+  Book.applyRoofCommand(s, { a: "harm", roof: "r", what: "person" });
+  Book.applyRoofCommand(s, { a: "door", roof: "r", day: DAY });
+  ok(s.roofload.r.fine === 15 && s.roofload.r.door === DAY, "a person under it costs 15 euros, and the door remembers the day it was freed");
+  s.roofload.r.fine = 0;
   for (const c of [{ part: -1 }, { part: 24 }, { part: 1.5 }]) Book.applyRoofCommand(s, { a: "clear", roof: "r", day: DAY + 1, cm: 10, paid: true, ...c });
   ok(s.roofload.r.owed === 0, "a part that is not there pays nothing");
   s.roofload = { r: { days: ["x", -4, DAY], fell: null, owed: 1e9, fine: Number.NaN }, q: null };
@@ -96,6 +105,9 @@ const cut = (s, part, cm, paid = true, day = DAY) => Book.applyRoofCommand(s, { 
       ["mark", [-1, 5, 80, 0, 0], here],
       ["mark", ["2", 5, 80, 0, 0], here],
       ["mark", fine.slice(1), here],
+      ["mark", [32, 5, 80, 1000, 2000], here],
+      ["done", [2, 1000, 2000], [...here.slice(0, 11), "v1"]],
+      ["done", [2, 1000, 20_000], here],
       ["done", fine, here],
       ["open", fine, here],
     ].some((a) => M.validRoof(...a)),
@@ -149,6 +161,33 @@ const top = (x, z) => {
   ok(worst < 0.2, `people stand on the ridge from gable to gable (${worst.toFixed(2)} m off)`);
 }
 
+{
+  const { roof } = roofs[0];
+  const n = q.climbShapes(roof.x, roof.z, 0, near);
+  let had = false,
+    clean = true;
+  for (let i = 0; i < n; i++) had ||= !!near[i].gable;
+  for (let x = roof.x - 60; x < roof.x + 60; x += 3)
+    for (let i = 0, m = q.climbShapes(x, roof.z, 2, near); i < m; i++) if (near[i].gable && !near[i].poly) clean = false;
+  ok(had && clean, "a post that reuses a roof's slot does not keep its gable");
+
+  let through = 0;
+  for (const { roof } of roofs) {
+    const f0 = roof.faces[0];
+    for (const end of [-1, 1])
+      for (const above of [1, 1.5, 2.5]) {
+        if (above > f0.run * f0.slope - 1) continue;
+        let stopped = false;
+        for (let d = f0.length / 2 + 6; d > f0.length / 2 - 4 && !stopped; d -= 0.3) {
+          const p = new M.THREE.Vector3(roof.x + f0.sx * end * d, f0.eaveY + above, roof.z + f0.sz * end * d);
+          stopped = q.collide(p, 0.06, p.y, true) || M.landingY(w.world, p.x, p.z, p.y) > w.world.heightAt(p.x, p.z) + 0.5;
+        }
+        if (!stopped) through++;
+      }
+  }
+  ok(through === 0, `a snowball at a gable hits the wall (${through} flew through)`);
+}
+
 const normal = new M.THREE.Vector3();
 const world = {
   ...w.world,
@@ -160,6 +199,7 @@ const world = {
 };
 const keys = (o = {}) => ({ forward: 0, right: 0, run: false, jump: false, camYaw: 0, ...o });
 depth = 1;
+ok(roofs.filter((r) => r.way.kind === "ladder").length === 5, "five of them have a ladder");
 for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
   const s = M.newState(0, 0, 1);
   const p = s.player;
@@ -206,12 +246,13 @@ for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
     const u = Faces.upOf(fa, p.x, p.z);
     const cmd = { a: "swept", x: p.x + fa.nx * u, y: fa.eaveY, z: p.z + fa.nz * u, nx: fa.nx, nz: fa.nz, seconds: 1.5 };
     M.step(s, keys(), [{ type: "roofload", cmd }], world, 1 / 60);
+    const swept = p.clm?.id === M.SWEPT_ID;
     go(
       5,
       () => keys({ camYaw: yaw, forward: 1 }),
       () => p.mode === "crashed" || (s.brawl?.downT ?? 0) > 0,
     );
-    ok(p.y < fa.eaveY - 1.5 && p.mode === "crashed", `${roof.key}: whoever rides the slab down ${where} ends up in the snow below`);
+    ok(swept && p.y < fa.eaveY - 1.5 && p.mode === "crashed", `${roof.key}: whoever rides the slab down ${where} ends up in the snow below`);
   };
   ride("from the ridge");
   Object.assign(p, { mode: "walk", x, z, y: w.world.heightAt(x, z), yaw, grounded: true, perch: null, crashT: 0, vx: 0, vz: 0 });
@@ -245,9 +286,18 @@ for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
   for (; t < 12 && slabs.busy; t += 1 / 30) slabs.update(1 / 30);
   ok(landed === 24 && harmed === 24 && over === 1 && !slabs.mesh.visible, `every lump lands once and the slab is over (${t.toFixed(1)} s)`);
   ok(out > 1.5 && out < 6, `it lands ${out.toFixed(1)} m out at most`);
-  for (let i = 0; i < 3; i++) slabs.release(roof, undefined, roof.faces[1], roof.faces[1].first + i, 0.5, false);
+  const [, far] = roof.faces;
+  const drop = (n) => slabs.release(roof, undefined, far, far.first + n, 0.5, false);
+  drop(0);
+  for (let i = 0; i < 120 && landed < 30; i++) slabs.update(1 / 30);
+  drop(1);
+  drop(2);
+  ok(
+    over === 2 && !slabs.falling(roof, far.first) && slabs.falling(roof, far.first + 1) && slabs.falling(roof, far.first + 2),
+    "a third slab at once takes the place of the one furthest along",
+  );
   for (let i = 0; i < 400; i++) slabs.update(1 / 30);
-  ok(over === 4 && !slabs.busy, "a third slab at once takes the place of the one furthest along");
+  ok(over === 4 && !slabs.busy, "and the others land");
   const secs = Slab.slideSeconds(roof.faces[0].run, roof.faces[0].slope);
   ok(secs > 1 && secs < 5, `from the ridge it slides ${secs.toFixed(1)} s`);
 }
@@ -272,6 +322,134 @@ for (const { roof, way } of roofs.filter((r) => r.way.kind === "ladder")) {
   ok(
     M.fallenHeight(fa, fell, mid, 1.5) > 0.6 && M.fallenHeight(fa, fell, mid, 4.3) === 0 && M.fallenHeight(fa, fell, mid + 8, 1.5) === 0,
     "the heap lies under its own part",
+  );
+}
+{
+  let work = null,
+    frame = null,
+    heard = null;
+  const sent = [],
+    toasts = [],
+    cmds = [],
+    launched = [];
+  const s = M.newState(0, 0, 1);
+  const p = s.player;
+  const villager = { x: 0, y: 0, z: 0, role: "tourist", kind: "walker" };
+  const net = {
+    selfId: "me",
+    sendQuest: (op, _qid, data) => sent.push([op, data]),
+    listenQuest: (_qid, fn) => {
+      heard = fn;
+      return () => {};
+    },
+  };
+  const ctx = {
+    world: { ...world, isOnRoad: () => false, roofs: town.roofInfo, doors: town.doors, roofMaterial: new M.THREE.MeshLambertMaterial(), shapeRoof() {} },
+    scene: new M.THREE.Scene(),
+    get: (k) => (k === "net" ? net : { plan }),
+    maybe: (k) => (k === "daily" ? { now: () => (DAY + 0.5) * 86_400_000 } : undefined),
+    state: () => s,
+    push: (c) => {
+      cmds.push(c.cmd);
+      if (c.type === "roofload") Book.applyRoofCommand(s, c.cmd);
+    },
+    toast: (t) => toasts.push(t),
+    npcs: {
+      snowPuff() {},
+      say() {},
+      hittables: (out) => {
+        out.length = 0;
+        out.push(villager);
+        return out;
+      },
+      launch: (b) => launched.push(b) > 0,
+    },
+    avatar: { emote: null },
+    onFrame: (_k, fn) => {
+      frame = fn;
+      return () => {};
+    },
+    onDispose() {},
+    debug: (_k, v) => {
+      work = v;
+    },
+  };
+  M.feature.mount(ctx);
+  const run = (sec) => {
+    for (let t = 0; t < sec; t += 1 / 20) frame({ playing: true, paused: false, dt: 1 / 20, state: s });
+  };
+  const site = work.sites[1];
+  const { roof } = site;
+  const shiftTo = (index, age) => {
+    for (let n = 0; n < 8; n++, work.setDayShift(work.dayShift + 1)) if (Snow.snowAge(undefined, index, 0, work.day) === age) return;
+  };
+  const spot = (part, u) => {
+    const f = Faces.faceOf(roof, part),
+      mid = Faces.partMiddle(f, part);
+    return { x: f.x + f.sx * mid - f.nx * u, z: f.z + f.sz * mid - f.nz * u, y: f.eaveY + u * f.slope, yaw: Math.atan2(-f.nx, -f.nz) };
+  };
+  const cutPart = (part) => {
+    Object.assign(p, spot(part, Faces.faceOf(roof, part).run * 0.8), { mode: "walk", grounded: true, clm: null });
+    run(0.1);
+    let strokes = 0;
+    while (site.ages[part] >= 2 && strokes < 9) {
+      work.dig(s);
+      strokes++;
+      run(0.6);
+    }
+    return strokes;
+  };
+  const day0 = work.day;
+  shiftTo(1, 5);
+  ok(work.sites.length === 6 && day0 - DAY <= 1 && day0 >= DAY, "the day comes from the server's clock, not the device's");
+
+  const { x: vx, z: vz } = spot(0, -2.2);
+  Object.assign(villager, { x: vx, z: vz, y: w.world.heightAt(vx, vz) });
+  s.drive = { ...(s.drive ?? {}), vehicles: [{ id: 9, kind: "car", name: "rental", damage: 0, x: vx, z: vz }] };
+  const strokes = cutPart(0);
+  run(6);
+  ok(
+    strokes === 4 && sent.length === 1 && sent[0][0] === "mark" && sent[0][1][0] === 1 && sent[0][1][1] === 0,
+    `four strokes cut a part and tell the friends (${strokes})`,
+  );
+  ok(
+    launched.length === 1 && s.roofload[roof.key].fine === 55 && s.drive.vehicles[0].damage === 22,
+    "a villager and a car below are hit once each, 55 euros together",
+  );
+  villager.x = s.drive.vehicles[0].x = 0;
+
+  heard("me", "", "mark", [1, 1, 60, 0, 0]);
+  for (let i = 0; i < 2; i++) heard("b", "", "mark", [1, 1, 60, 0, 0]);
+  heard("b", "", "mark", [1, 23, 60, 0, 0]);
+  heard("b", "", "mark", [31, 1, 60, 0, 0]);
+  const clears = cmds.filter((c) => c.a === "clear");
+  ok(clears.length === 2 && clears[1].part === 1 && !clears[1].paid && sent.length === 1, "a friend's slab comes down once here, unpaid and not told again");
+
+  const money = s.stats.money;
+  for (let part = 2; part < roof.parts; part++) cutPart(part);
+  run(7);
+  const { owed, fine } = s.roofload[roof.key];
+  ok(owed > fine && s.stats.money === money && toasts.length === 1, "a clear roof pays nothing while the door is buried, and says so once");
+  const { door } = roof;
+  Object.assign(p, { x: door.x, z: door.z, y: w.world.heightAt(door.x, door.z) });
+  for (let i = 0; i < 3; i++) {
+    work.digDoor(s);
+    run(0.6);
+  }
+  run(1);
+  ok(
+    sent.at(-1)[0] === "done" && s.stats.money === money + owed - fine && !work.doorLabel(s),
+    "three strokes free the door, and the roof is paid less the damage",
+  );
+
+  const lone = work.sites[4].roof;
+  shiftTo(4, 7);
+  Object.assign(p, { x: lone.x + 20, z: lone.z, y: w.world.heightAt(lone.x + 20, lone.z) });
+  const seen = cmds.length;
+  run(100);
+  ok(
+    cmds.slice(seen).some((c) => c.a === "clear" && c.roof === lone.key && !c.paid),
+    "a part left for a week comes down by itself, unpaid",
   );
 }
 if (bad) process.exitCode = 1;

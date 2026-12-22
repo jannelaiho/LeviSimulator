@@ -65,6 +65,7 @@ const CASES = [
   ["weddingcake", "leave", [600, 8, 2], outdoors, [600, 8], [600, 8, 3]],
   ["weddingcake", "join", [600, 8], outdoors, [600], [600, 0]],
   ["roofload", "mark", [2, 5, 80, 1000, 2000], outdoors, inBar, far, unseen, [2, 5, 0, 1000, 2000]],
+  ["roofload", "done", [2, 1000, 2000], outdoors, inBar, far, unseen, [32, 1000, 2000]],
   ["prizedeer", "prog", [1, 5, "TmFsbGU"], unseen, [1, 5], [9, 5, "TmFsbGU"], [1, 5, "PGI-"]],
 ];
 

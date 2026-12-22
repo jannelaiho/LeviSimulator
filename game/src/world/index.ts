@@ -110,7 +110,6 @@ export interface WorldInternals {
   windows: ReadonlyMap<string, readonly number[]>;
   doors: readonly DoorInfo[];
   roofMaterial: THREE.MeshLambertMaterial;
-  /** Lets people walk on this building's roof as it is drawn. */
   shapeRoof(building: string, gable: GableTop): void;
   addSolids(solids: ExtraSolids): void;
   clearGround(x: number, z: number, r: number): void;

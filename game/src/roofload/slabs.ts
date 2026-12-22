@@ -22,7 +22,6 @@ export interface Slab {
   mine: boolean;
   left: number;
   hitPlayer: boolean;
-  /** What this slab has already landed on. */
   hit: unknown[];
 }
 

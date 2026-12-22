@@ -104,10 +104,10 @@ class RoofWork {
     );
     scene.add(this.slabs.mesh);
     const access = ctx.get("roofStairs").plan.list;
-    for (const [key, id] of Object.entries(anchorFiles.roofs.features ?? {})) {
+    for (const [index, [key, id]] of Object.entries(anchorFiles.roofs.features ?? {}).entries()) {
       const b = world.features.buildings.find((q) => q.id === id);
       const way = access.find((a) => a.building === id);
-      const roof = b && way && planRoof(key, this.sites.length, b, world.roofs.get(id), world.doors);
+      const roof = b && way && planRoof(key, index, b, world.roofs.get(id), world.doors);
       if (!roof) {
         console.warn(`[roofload] ${key} has no roof to clear`);
         continue;
@@ -150,7 +150,7 @@ class RoofWork {
   }
 
   private readDay(): void {
-    this.day = dayOf(Date.now()) + this.dayShift;
+    this.day = dayOf(this.ctx.maybe("daily")?.now() ?? Date.now()) + this.dayShift;
     this.snowy = season().snowCover >= SNOW_COVER;
   }
 
@@ -267,7 +267,7 @@ class RoofWork {
   }
 
   hear(op: string, data: readonly unknown[]): void {
-    const site = this.sites[data[0] as number];
+    const site = this.sites.find((q) => q.roof.index === data[0]);
     if (!site) return;
     if (op === "done") return this.cmd({ a: "door", roof: site.roof.key, day: this.day });
     const part = data[1] as number,
@@ -411,11 +411,13 @@ class RoofWork {
     const settle = this.settleTick.tick(dt),
       knock = this.knocks.tick(dt);
     const { x, z } = s.player;
-    for (const site of this.sites) {
+    for (let i = 0; i < this.sites.length; i++) {
+      const site = this.sites[i];
       const { roof } = site;
       const away = Math.hypot(roof.x - x, roof.z - z);
       site.load.cull(x, z);
       site.fallen.cull(x, z);
+      this.boards.signs[i].visible = this.snowy && away < NEAR_M;
       if (s.interior || away > NEAR_M) continue;
       this.refresh(site);
       if (away < GOES_NEAR_M) this.goByItself(site, dt, s);

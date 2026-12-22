@@ -36,21 +36,28 @@ function isItem(v: unknown): v is NetItem {
   return typeof f.sp === "string" && Object.hasOwn(FISH, f.sp) && typeof f.kg === "number" && f.kg > 0 && Number.isFinite(f.kg);
 }
 
+const FIND_ID = /^[a-z]{1,20}$/;
+const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const count = (v: unknown): number => (isDay(v) && v > 0 ? v : 0);
 
 export function cleanFishnet(s: SimState): void {
   if (s.fishnet === undefined) return;
   const raw: Partial<Record<keyof FishnetState, unknown>> = s.fishnet && typeof s.fishnet === "object" ? { ...s.fishnet } : {};
-  const left = Array.isArray(raw.left) ? raw.left.filter(isItem) : [];
+  const left = listOf(raw.left).filter(isItem);
+  const ids = new Set([...listOf(raw.finds), ...listOf(raw.later)].filter((v): v is string => typeof v === "string" && FIND_ID.test(v)));
+  const later = [...ids].filter((id) => !isFind(id));
+  // a net already being lifted that holds nothing this version knows is an empty net, not one to roll again
+  const emptied = listOf(raw.left).length > 0 && !left.length;
   s.fishnet = {
     v: 1,
-    set: isDay(raw.set) ? raw.set : null,
+    set: isDay(raw.set) && !emptied ? raw.set : null,
     left: left.length ? left : null,
     last: isItem(raw.last) ? raw.last : null,
     pulls: count(raw.pulls),
     lifted: count(raw.lifted),
     dry: count(raw.dry),
-    finds: Array.isArray(raw.finds) ? [...new Set(raw.finds.filter(isFind))] : [],
+    finds: [...ids].filter(isFind),
+    ...(later.length ? { later } : {}),
   };
 }
 
@@ -58,8 +65,9 @@ export function fishnetOf(s: SimState): FishnetState {
   return (s.fishnet ??= { v: 1, set: null, left: null, last: null, pulls: 0, lifted: 0, dry: 0, finds: [] });
 }
 
-export const findsOf = (s: SimState): readonly FindId[] => s.fishnet?.finds ?? NO_FINDS;
 const NO_FINDS: readonly FindId[] = [];
+/** A room can be laid out from a loaded save before cleanFishnet runs. */
+export const findsOf = (s: SimState): readonly FindId[] => (Array.isArray(s.fishnet?.finds) ? s.fishnet.finds : NO_FINDS);
 
 export function netPhase(n: FishnetState | undefined, today: number): NetPhase {
   if (!n) return "none";

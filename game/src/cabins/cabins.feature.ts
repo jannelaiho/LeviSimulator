@@ -536,6 +536,10 @@ export default defineFeature("cabins", {
       if (finds !== shelf) {
         shelf = finds;
         refreshRooms();
+        for (const r of net.remotes.map.values()) {
+          const room = r.cur?.interior;
+          if (room && parseRoom(room) && inOwnRoom(s, room)) decor.oweDecor(room);
+        }
       }
       for (const p of placed) p.sign.show(hasKey(s, p.def.id));
       if (guests) {

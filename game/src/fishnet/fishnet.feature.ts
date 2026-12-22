@@ -23,6 +23,7 @@ const DAY_CHECK_S = 1;
 const PULL_S = 1.3;
 const SET_S = 2.4;
 const LINE_S = 5;
+const LINE_LEAVE_M = 2.5;
 const LOOK_S = 6;
 /** While the net is coming up the line gives way to "Keep pulling" again. */
 const MORE_FISH_S = 1.8;
@@ -45,7 +46,10 @@ interface FishnetFeature {
   setting: boolean;
   line: string;
   lineT: number;
+  saidAt: { x: number; z: number; room: string };
   pulls: number;
+  set: number | null;
+  hasRing: boolean;
   state: SimState | null;
   found: { model: THREE.Group; t: number } | null;
   shelfAt: number;
@@ -57,6 +61,15 @@ const phaseOf = (st: FishnetFeature, s: SimState): NetPhase => netPhase(s.fishne
 function say(st: FishnetFeature, text: string, seconds = LINE_S): void {
   st.line = text;
   st.lineT = seconds;
+  const s = st.ctx.state();
+  const me = s.interior ?? s.player;
+  st.saidAt = { x: me.x, z: me.z, room: s.interior?.id ?? "" };
+}
+
+function leftTheSpot(st: FishnetFeature, s: SimState): boolean {
+  const { x, z, room } = st.saidAt;
+  const me = s.interior ?? s.player;
+  return (s.interior?.id ?? "") !== room || Math.hypot(me.x - x, me.z - z) > LINE_LEAVE_M;
 }
 
 const LABEL: Record<NetPhase, string> = {
@@ -203,11 +216,17 @@ function installPose(st: FishnetFeature): void {
   avatar.emote = (t, mode, time) => (st.busyT > 0 && mode === "walk" ? workPose(st, t, time) : prev ? prev(t, mode, time) : null);
 }
 
+function noteSaved(st: FishnetFeature, s: SimState): void {
+  st.pulls = s.fishnet?.pulls ?? 0;
+  st.set = s.fishnet?.set ?? null;
+  st.hasRing = findsOf(s).includes("ring");
+}
+
 function update(st: FishnetFeature, dt: number, s: SimState, eye: THREE.Vector3): void {
   if (s !== st.state) {
     st.state = s;
     cleanFishnet(s);
-    st.pulls = s.fishnet?.pulls ?? 0;
+    noteSaved(st, s);
     st.dayT = st.busyT = st.lineT = 0;
     st.shelfAt = -1;
   }
@@ -220,11 +239,11 @@ function update(st: FishnetFeature, dt: number, s: SimState, eye: THREE.Vector3)
     st.busyT -= dt;
     if (!atNet(st, s)) st.busyT = 0;
   }
-  if (st.lineT > 0) st.lineT -= dt;
+  if (st.lineT > 0) st.lineT = leftTheSpot(st, s) ? 0 : st.lineT - dt;
   const n = s.fishnet;
-  if (n && n.pulls !== st.pulls) {
-    st.pulls = n.pulls;
-    pulled(st, s);
+  if (n && (n.pulls !== st.pulls || n.set !== st.set || n.finds.includes("ring") !== st.hasRing)) {
+    if (n.pulls !== st.pulls) pulled(st, s);
+    noteSaved(st, s);
     st.ctx.get("profiles").save(s);
   }
   if (st.found) {
@@ -255,7 +274,10 @@ function mountNet(ctx: AppContext, ice: IceFishing): FishnetFeature | null {
     setting: false,
     line: "",
     lineT: 0,
+    saidAt: { x: 0, z: 0, room: "" },
     pulls: 0,
+    set: null,
+    hasRing: false,
     state: null,
     found: null,
     shelfAt: -1,

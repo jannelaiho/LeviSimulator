@@ -18,6 +18,7 @@ await build({
       `export { drawShelf, findModel } from "./src/fishnet/models.ts";`,
       `export { GeoBag } from "./src/interiors/geo.ts";`,
       `export { cabinLayout, SHELF_AT } from "./src/cabins/layout.ts";`,
+      `export { buildInterior } from "./src/interiors/build.ts";`,
       `export { makeCollider } from "./src/interiors/layout.ts";`,
       `export { Guests, roomId, decorMask } from "./src/cabins/guests.ts";`,
       `export { validQuest } from "./src/net/protocol.ts";`,
@@ -32,6 +33,7 @@ await build({
   bundle: true,
   format: "esm",
   platform: "node",
+  nodePaths: [`${root}node_modules`],
   outfile,
   write: true,
   logLevel: "silent",
@@ -93,6 +95,21 @@ const liftAll = (s, today) => {
   ok(phase(t, DAY) === "waiting", "a clock a little ahead does not make it ready at once");
 }
 {
+  const s = fresh(4);
+  set(s, DAY);
+  liftAll(s, DAY + 1);
+  set(s, DAY + 1);
+  const was = { ...s.fishnet, dry: 2 };
+  s.fishnet.dry = 2;
+  const back = g.deserialize(g.serialize(s));
+  g.cleanFishnet(back);
+  ok(phase(back, DAY + 1) === "waiting" && phase(back, DAY + 2) === "ready", "a waiting net survives closing the game");
+  ok(
+    ["set", "pulls", "lifted", "dry"].every((k) => back.fishnet[k] === was[k]) && back.fishnet.finds.join() === was.finds.join() && was.lifted === 1,
+    "and so do the finds and the count of nets",
+  );
+}
+{
   const s = fresh(5);
   set(s, DAY);
   pull(s, DAY + 1);
@@ -116,11 +133,13 @@ const liftAll = (s, today) => {
   let fish = 0;
   let euros = 0;
   let inRange = true;
+  let fewest = 99;
   let first = null;
   while (g.findsOf(s).length < g.NETTED.length && nets < 500) {
     set(s, DAY + nets);
     const items = liftAll(s, DAY + nets + 1);
     const finds = items.filter((i) => "find" in i);
+    fewest = Math.min(fewest, items.length - finds.length);
     first ??= finds.length;
     dry = finds.length ? 0 : dry + 1;
     worst = Math.max(worst, dry);
@@ -137,6 +156,7 @@ const liftAll = (s, today) => {
   ok(worst <= g.DRY_MAX, `never more than ${g.DRY_MAX} nets in a row without a find until all are found (worst ${worst})`);
   ok(new Set(g.findsOf(s)).size === g.NETTED.length && !g.findsOf(s).includes("photo"), `every find turns up once, after ${nets} nets`);
   ok(nets >= 20 && nets <= 60, "the collection takes weeks, not days or years");
+  ok(fewest >= 3, `the poorest net held ${fewest} fish: a find never takes the place of one`);
   ok(inRange, "every fish has a weight its kind can have");
   ok(fish / nets >= 3 && fish / nets <= 7, `a net holds ${(fish / nets).toFixed(1)} fish on average`);
   ok(euros / nets > 20 && euros / nets < 90, `and sells for about €${Math.round(euros / nets)}`);
@@ -149,6 +169,16 @@ const liftAll = (s, today) => {
     s.minigames.cooler.length <= 30 && Object.keys(s.minigames.best).length === 0 && s.minigames.caught === 0,
     "net fish fill the cooler but set no rod record",
   );
+}
+{
+  const s = fresh(2);
+  set(s, DAY);
+  const fish = liftAll(s, DAY + 1).filter((i) => "fish" in i);
+  ok(JSON.stringify(s.minigames.cooler) === JSON.stringify(fish.map((i) => i.fish)), "the cooler holds exactly the fish that came up");
+  s.minigames.cooler = [{ sp: "kultaahven", kg: 2.6 }, ...Array.from({ length: 29 }, () => ({ sp: "ahven", kg: 0.1 }))];
+  set(s, DAY + 1);
+  liftAll(s, DAY + 2);
+  ok(s.minigames.cooler.length === 30 && s.minigames.cooler[0].sp === "kultaahven", "a full cooler loses its cheapest fish, never the best");
 }
 {
   const s = fresh(2);
@@ -193,7 +223,15 @@ const liftAll = (s, today) => {
     finds: ["boot", "boot", "crown", "ski"],
   };
   g.cleanFishnet(s);
-  ok(s.fishnet.left.length === 1 && s.fishnet.last === null && s.fishnet.finds.join() === "boot,ski", "unknown things are dropped and the rest is kept");
+  ok(s.fishnet.left.length === 1 && s.fishnet.last === null && s.fishnet.finds.join() === "boot,ski", "unknown things are left out and the rest is kept");
+  ok(s.fishnet.set === DAY && s.fishnet.pulls === 4 && s.fishnet.lifted === 2 && s.fishnet.dry === 1, "the counts are kept");
+  const again = g.deserialize(g.serialize(s));
+  g.cleanFishnet(again);
+  ok(again.fishnet.later.join() === "crown", "a find from a newer game stays in the save for it");
+  again.fishnet.left = [{ find: "crown" }];
+  g.cleanFishnet(again);
+  ok(phase(again, DAY + 1) === "none", "a net with only things from a newer game left is empty, not new");
+  ok(g.findsOf({ fishnet: { finds: "boot" } }).length === 0, "a broken list of finds reads as empty before it is mended");
 }
 {
   ok(
@@ -206,6 +244,7 @@ const liftAll = (s, today) => {
   const room = g.roomId("cabin1", "abc123");
   G.invited(7, "Anna", room);
   const sent = g.validQuest("prog", "cabin", [room, g.decorMask(["bear"]), g.findsMask(["boot", "ski"])]);
+  ok(g.findsFromMask(g.validQuest("prog", "cabin", [room, 0, g.findsMask(all)]).data[2]).join() === all.join(), "a full shelf fits the relay's number limit");
   ok(sent && G.decorFrom(7, sent.data[0], sent.data[1], false, sent.data[2]), "the server passes the finds on");
   ok(G.findsOf(room).join() === "boot,ski" && G.decorOf(room).join() === "bear", "a guest sees the host's finds and decorations");
   ok(!G.decorFrom(7, room, g.decorMask(["bear"]), false, g.findsMask(["boot", "ski"])), "the same again changes nothing");
@@ -223,6 +262,21 @@ const liftAll = (s, today) => {
   const lay = g.cabinLayout("cabin1", "Kelo cabin", [], all);
   const has = (l) => l.props.some((p) => p.t === "findShelf");
   ok(!has(bare) && has(lay), "the shelf goes up with the first find");
+  ok(
+    lay.props
+      .find((p) => p.t === "findShelf")
+      .s.split(" ")
+      .join() === all.join(),
+    "and is given every find",
+  );
+  const { root: room3d } = g.buildInterior({ ...lay, props: lay.props.filter((p) => p.t === "findShelf") });
+  const { root: bare3d } = g.buildInterior({ ...bare, props: [] });
+  const verts = (o) => {
+    let n = 0;
+    o.traverse((q) => (n += q.geometry?.attributes.position.count ?? 0));
+    return n;
+  };
+  ok(verts(room3d) > verts(bare3d) + 2000, "the built room shows it");
   const c = g.makeCollider(lay);
   ok(!c.collide({ x: g.SHELF_AT.x, y: 0, z: g.SHELF_AT.z }, 0.25), "there is room to stand in front of it");
   ok(!c.collide({ x: lay.spawn.x, y: 0, z: lay.spawn.z }, 0.25), "and the way in stays free");
@@ -255,6 +309,13 @@ const liftAll = (s, today) => {
   ok(p && [p.near, p.far].every((q) => g.lakeAt(f, q.x, q.z) === L && g.thicknessAt(L, q.x, q.z).t >= 25), "both holes are on thick ice of the hut's lake");
   ok(p && Math.hypot(p.near.x - hut.x, p.near.z - hut.z) < 20, "near the hut");
   ok(p && taken.every((q) => Math.hypot(q.x - p.near.x, q.z - p.near.z) > 3), "and clear of the fishing holes");
+  const line = (q, k) => ({ x: q.near.x + (q.far.x - q.near.x) * k, z: q.near.z + (q.far.z - q.near.z) * k });
+  for (const k of [0, 0.5, 1]) {
+    const seat = line(p, k);
+    const moved = g.netPlace(f, hut, [...taken, seat]);
+    const gap = Math.min(...[0, 0.25, 0.5, 0.75, 1].map((j) => Math.hypot(line(moved, j).x - seat.x, line(moved, j).z - seat.z)));
+    ok(gap > 2.5, `a fisher sitting ${k * 100}% along the line moves the net (${gap.toFixed(1)} m clear)`);
+  }
   ok(g.netPlace(f, { x: 1e6, z: 1e6 }, []) === null, "no lake, no net");
 }
 

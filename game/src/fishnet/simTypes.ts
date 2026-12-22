@@ -14,6 +14,8 @@ export interface FishnetState {
   lifted: number;
   dry: number;
   finds: FindId[];
+  /** ids from a newer game, kept so that an older tab does not throw them away */
+  later?: string[];
 }
 
 /** `today` is the Helsinki day number, passed in because the simulation has no real clock. */

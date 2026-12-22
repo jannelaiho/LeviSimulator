@@ -217,9 +217,7 @@ function hole(b: GeoBag, z: number): void {
 
 export interface NetSite {
   group: THREE.Group;
-  /** the poles, line and floats of a net in the water */
   down: THREE.Group;
-  /** the folded net in its crate */
   crate: THREE.Group;
 }
 

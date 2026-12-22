@@ -446,6 +446,13 @@ export class IceFishing implements Minigame {
             ]),
           );
       },
+      holdLabel: (s) => {
+        const m = s.minigames;
+        return m?.cooler.length && (!m.pilkki || !m.auger) ? `Rent a pilkki rod + ice auger (€${GEAR_PRICE})` : null;
+      },
+      hold: (s, cmds) => {
+        if (s.minigames?.cooler.length) cmds.push({ type: "minigame", cmd: { a: "buyGear" } });
+      },
     });
     registerAction({
       id: "outgames:sitHole",

@@ -106,7 +106,6 @@ export interface WorldInternals {
   windows: ReadonlyMap<string, readonly number[]>;
   doors: readonly DoorInfo[];
   addSolids(solids: ExtraSolids): void;
-  /** Keeps shrubs and snow mounds out of a circle. */
   clearGround(x: number, z: number, r: number): void;
   buildDeferred(): void;
   ground: {

@@ -38,6 +38,12 @@ import {
 } from "./rules";
 import { isHome, lanternSpots } from "./spots";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    parcels: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     lastParcels: LastParcels;

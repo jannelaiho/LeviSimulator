@@ -1,3 +1,4 @@
+import { timeLeft } from "../encounterline/pick";
 export interface Place {
   x: number;
   z: number;
@@ -59,7 +60,7 @@ export interface Sections {
   live: Row[];
 }
 
-export const leftText = (m: number): string => (Number.isFinite(m) && m > 0 ? `${Math.ceil(m)} min left` : "");
+export const leftText = (m: number): string => (Number.isFinite(m) && m > 0 ? `${timeLeft(m)} left` : "");
 
 export function group(i: Input): Sections {
   const main: Row[] = [];

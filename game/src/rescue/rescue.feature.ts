@@ -33,6 +33,12 @@ import {
 } from "./rules";
 import { artMaterial } from "../art/hooks";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    skier: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     rescue: Rescue;

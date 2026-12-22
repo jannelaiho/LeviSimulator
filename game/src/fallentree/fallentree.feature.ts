@@ -13,6 +13,12 @@ import { TREE_QID, validTree } from "./proto";
 import { blockers, bonus, fee, REACH, sawPhase, TRUNK, trunkDistance, trunkEnds } from "./rules";
 import { artMaterial } from "../art/hooks";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    tree: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     fallenTree: FallenTree;

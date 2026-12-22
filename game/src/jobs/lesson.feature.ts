@@ -27,6 +27,12 @@ import {
 } from "./lesson";
 import { SharedLesson, type WaitingClass } from "./lessonShare";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    lesson: true;
+  }
+}
+
 const MEET_M = 6;
 const PULL_UP_M = 3.2;
 const DRAW_M = 420;

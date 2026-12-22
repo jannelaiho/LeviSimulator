@@ -165,7 +165,10 @@ export class LeftCars {
     } else if (op === "leave" && Array.isArray(data) && Number.isInteger(data[0])) {
       const owner = Number.isInteger(data[1]) ? data[1] : from;
       if (owner === self && data[2] !== undefined && data[2] !== this.page) return;
-      if (owner !== self) this.left(leftKey(owner, data[0]), from, self, owner, data.length > 1);
+      const key = leftKey(owner, data[0]);
+      const page = this.taken.get(key)?.page ?? this.from.get(key);
+      if (owner !== self && data[2] !== undefined && page !== undefined && data[2] !== page) return;
+      if (owner !== self) this.left(key, from, self, owner, data.length > 1);
       else if (data[0] === current && !this.lost.has(current)) this.refuse.add(current);
       // tick then says it is gone as well, which overrules a last report of mine that crossed this message
       else if (this.said.has(data[0])) this.lost.add(data[0]);

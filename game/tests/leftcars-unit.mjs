@@ -404,6 +404,44 @@ const drive = (p, v) => {
     `another player's car of the same number and look is not taken for the one whose owner left ${spots(B)} | ${spots(C)}`,
   );
 
+  const [first, , last] = room;
+  first.id = 3;
+  last.id = 1;
+  online.add(1).add(3);
+  reload(A);
+  reload(C);
+  fresh(A, 20);
+  drive(C, C.d.vehicles[0]);
+  run();
+  online.delete(1);
+  hold(() => run(2));
+  hold(() => {
+    online.delete(3);
+    run(2);
+    online.add(3);
+    reload(A);
+    drive(A, g.makeVehicle(A.s, "car", 50, 5, 0, "#0000ff", flat));
+    out(A, 50);
+    run();
+    drive(
+      B,
+      B.d.vehicles.find((o) => o.x === 50),
+    );
+    run();
+    online.add(1);
+    C.cars.welcome(true);
+    run();
+    out(B, 60);
+    run();
+  });
+  ok(
+    room.filter((p) => p.d.vehicles.some((o) => o.color === "#0000ff")).length === 3,
+    `a late claim to a car from before the reload does not take the next one of that number ${room.map(spots).join(" | ")}`,
+  );
+  first.id = 1;
+  last.id = 3;
+  reload(C);
+
   online.add(1);
   reload(A);
   fresh(A, 20);

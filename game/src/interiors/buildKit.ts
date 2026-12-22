@@ -3,6 +3,7 @@ import type { GeoBag, MatClass } from "./geo";
 import type { Rand } from "./layout";
 import type { InteriorLayout, Prop } from "./layoutTypes";
 import type { Animator } from "./buildTypes";
+import { surfaceMaterial } from "./surfaces";
 
 export const shade = (c: string, k: number) => "#" + new THREE.Color(c).multiplyScalar(k).getHexString();
 
@@ -10,7 +11,7 @@ let sharedMats: Record<MatClass, THREE.Material> | null = null;
 export function mats(): Record<MatClass, THREE.Material> {
   if (!sharedMats) {
     sharedMats = {
-      solid: new THREE.MeshLambertMaterial({ vertexColors: true }),
+      solid: surfaceMaterial(),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
       glass: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false }),
       shade: new THREE.MeshBasicMaterial({

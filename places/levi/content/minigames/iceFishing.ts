@@ -12,6 +12,7 @@ import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "../.
 import { biteMul } from "../../../../game/src/sim/progress";
 import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../../../../game/src/world/spots";
 import { setThinSolids } from "../../../../game/src/world/thinSolids";
+import { newFight, stepFight } from "./lineFight";
 
 const HOLE_LIFE = 900;
 const MAX_HOLES = 14;
@@ -178,12 +179,8 @@ export class IceFishing implements Minigame {
   private flash = "";
   private flashT = 0;
   private hooked: Hooked | null = null;
-  private line = 0;
   private depth = 6;
-  private tension = 0;
-  private slack = 0;
-  private surgeT = 0;
-  private surgeCd = 2;
+  private fight = newFight(this.depth);
   private reeling = false;
   private showT = 0;
   private drillT = 0;
@@ -701,11 +698,7 @@ export class IceFishing implements Minigame {
       this.hooked = { sp: "hauki", kg: this.giantKg(), junk: null, giant: true };
     }
     this.phase = "reel";
-    this.line = this.depth;
-    this.tension = 25;
-    this.slack = 0;
-    this.surgeCd = rnd(0.8, 2);
-    this.surgeT = 0;
+    this.fight = newFight(this.depth);
     this.reeling = false;
     this.say(this.hooked.giant ? "HOOKED! Something HUGE is on the line!" : "HOOKED! Hold to reel, let go when the line strains!", 1.6);
     audio.play("thump", null, { bus: "ui", gain: 0.5 });
@@ -879,27 +872,11 @@ export class IceFishing implements Minigame {
         break;
       case "reel": {
         const h = this.hooked!;
-        this.surgeCd -= dt;
-        if (this.surgeCd <= 0 && this.surgeT <= 0) {
-          this.surgeT = rnd(0.5, 1.1);
-          this.surgeCd = rnd(1.2, 3);
-        }
-        const surging = this.surgeT > 0;
-        this.surgeT -= dt;
-        const pull = clamp(10 + h.kg * 9, 12, 92) * (surging ? 1.9 : 1);
-        if (this.reeling) {
-          this.tension += (pull * 0.9 + 8) * dt;
-          this.line -= 1.15 * dt * (surging ? 0.3 : 1);
-          this.slack = Math.max(0, this.slack - dt * 2);
-        } else {
-          this.tension = Math.max(0, this.tension - 55 * dt);
-          this.line += pull * 0.012 * dt;
-          if (this.tension < 6) this.slack += dt;
-        }
-        if (this.tension >= 100) return this.lost(`SNAP! The line breaks. Something ${h.kg > 3 ? "huge" : "angry"} swims off with your jig.`);
-        if (this.slack > 2.3) return this.lost("Slack line — the fish spits the hook out.");
-        if (this.line > this.depth + 6) return this.lost("It ran with all your line and got away.");
-        if (this.line <= 0) this.landed();
+        const end = stepFight(this.fight, h.kg, this.depth, this.reeling, dt);
+        if (end === "snapped") return this.lost(`SNAP! The line breaks. Something ${h.kg > 3 ? "huge" : "angry"} swims off with your jig.`);
+        if (end === "slack") return this.lost("Slack line — the fish spits the hook out.");
+        if (end === "ran") return this.lost("It ran with all your line and got away.");
+        if (end === "landed") this.landed();
         break;
       }
       case "show":
@@ -997,7 +974,7 @@ export class IceFishing implements Minigame {
     pitch += Math.max(0, 1 - this.hopT / 0.25) * 0.28;
     if (this.nibbleT > 0) pitch -= Math.sin(now * 60) * 0.04;
     if (this.phase === "bite") pitch -= 0.3 + Math.sin(now * 40) * 0.05;
-    if (this.phase === "reel") pitch = -0.2 + (this.tension / 100) * -0.45 + Math.sin(now * 30) * 0.02 * (this.tension / 50);
+    if (this.phase === "reel") pitch = -0.2 + (this.fight.tension / 100) * -0.45 + Math.sin(now * 30) * 0.02 * (this.fight.tension / 50);
     this.rod.rotation.x = pitch;
     this.rod.rotation.z = this.phase === "reel" ? Math.sin(now * 7) * 0.08 : 0;
     this.rod.updateMatrixWorld(true);
@@ -1082,7 +1059,7 @@ export class IceFishing implements Minigame {
     g.fillStyle = "#0a1822";
     g.fillRect(hx - 6, 0, 12, 22);
     const maxD = 10;
-    const lureDepth = this.phase === "reel" ? clamp(this.line, 0, maxD) : this.phase === "drill" ? 0 : this.depth;
+    const lureDepth = this.phase === "reel" ? clamp(this.fight.line, 0, maxD) : this.phase === "drill" ? 0 : this.depth;
     const hop = Math.max(0, 1 - this.hopT / 0.25) * 10;
     const ly = 24 + (lureDepth / maxD) * (H - 40) - hop + (this.phase === "bite" ? 6 : 0);
     if (this.phase !== "drill") {
@@ -1154,9 +1131,9 @@ export class IceFishing implements Minigame {
     };
     bar(60, "Fish interest", this.attraction, "#4fd8ff");
     if (this.phase === "reel") {
-      const tc = this.tension > 80 ? "#ff3b2a" : this.tension > 55 ? "#ffb02a" : "#7dff6a";
-      bar(88, `Line tension${this.slack > 1 ? " — SLACK!" : ""}`, this.tension, tc);
-      bar(114, `Line out ${this.line.toFixed(1)} m`, (this.line / (this.depth + 6)) * 100, "#c9b3e0");
+      const tc = this.fight.tension > 80 ? "#ff3b2a" : this.fight.tension > 55 ? "#ffb02a" : "#7dff6a";
+      bar(88, `Line tension${this.fight.slack > 1 ? " — SLACK!" : ""}`, this.fight.tension, tc);
+      bar(114, `Line out ${this.fight.line.toFixed(1)} m`, (this.fight.line / (this.depth + 6)) * 100, "#c9b3e0");
     }
     if (this.phase === "bite") {
       g.fillStyle = "#ff4f4f";

@@ -1,3 +1,4 @@
+import { paintLines } from "../world/signFace";
 import * as THREE from "three";
 import { findTagged } from "../place/venues";
 import { L, FACE, exitDoor, PLASTERED_ROOM } from "./layoutKit";
@@ -122,13 +123,17 @@ export function meetMarker(world: World, m: NonNullable<ReturnType<typeof meetDo
       map: textTex(512, 136, (c) => {
         c.fillStyle = "#1d2a3a";
         c.fillRect(0, 0, 512, 136);
-        c.fillStyle = "#ffe7a8";
-        c.textAlign = "center";
-        c.font = "bold 52px 'Trebuchet MS', sans-serif";
-        c.fillText(site.title, 256, 62, 480);
-        c.font = "26px 'Trebuchet MS', sans-serif";
-        c.fillStyle = "#cfe3ff";
-        c.fillText("meeting room · daily stand-ups · pulla", 256, 108);
+        const [kind, name] = site.title.split(" ");
+        paintLines(
+          c,
+          { x: 16, y: 6, w: 480, h: 124 },
+          [
+            { text: `${kind} · meeting room`, px: 26, color: "#cfe3ff" },
+            { text: name, px: 54, color: "#ffe7a8", bold: true },
+            { text: "daily stand-ups · pulla", px: 24, color: "#cfe3ff" },
+          ],
+          "'Trebuchet MS', sans-serif",
+        );
       }),
     }),
   );

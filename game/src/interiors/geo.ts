@@ -247,7 +247,7 @@ export function menuTexture(title: string, lines: [string, string][]): THREE.Can
   g.fillStyle = "#f4f0e0";
   g.font = 'bold 34px "Comic Sans MS", "Trebuchet MS", sans-serif';
   g.textAlign = "center";
-  g.fillText(title, 256, 46);
+  g.fillText(title, 256, 46, 460);
   g.font = '22px "Comic Sans MS", "Trebuchet MS", sans-serif';
   lines.slice(0, 6).forEach(([a, b], i) => {
     const y = 86 + i * 30;

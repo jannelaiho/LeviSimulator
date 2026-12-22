@@ -362,7 +362,8 @@ function leaveCall(a: CallSide, ca: CallState, find: CallFind, now: number, lost
     if (!o || !c) continue;
     if (c.st === "live") {
       const rest = callOthers(c).filter((x) => x !== a.id);
-      if (rest.length === callOthers(c).length) continue;
+      const invited = ca.st === "in" && !!ca.g;
+      if (rest.length === callOthers(c).length && !invited) continue;
       if (rest.length) setOthers(c, rest);
       else o.s.call = null;
     } else if (c.peer === a.id) o.s.call = null;

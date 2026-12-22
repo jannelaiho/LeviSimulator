@@ -150,7 +150,7 @@ function village(...nicks) {
     run(seconds) {
       for (let t = 0; t < seconds * 1000; t += 500) {
         now += 500;
-        for (const p of players) p.calls.tick();
+        for (const p of players) if (!p.asleep) p.calls.tick();
       }
     },
     states: () => players.map((p) => `${p.calls.st}${[...p.calls.livePeers].sort().join("")}`).join(" "),
@@ -482,6 +482,37 @@ for (const [how, end] of [
   v.join(b);
   v.run(1);
   ok(a.calls.st === "idle" && a.micClosed === 1, "turning voice off while waiting ends the call and closes the microphone");
+}
+
+for (const [when, seconds] of [
+  ["before the break is noticed", 0],
+  ["while waiting", 2],
+]) {
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  v.drop(b);
+  v.run(seconds);
+  b.asleep = true;
+  v.run(300);
+  b.asleep = false;
+  v.join(b);
+  v.run(20);
+  ok(v.states() === "idle idle" && a.phoneOpened === 0 && !asks(v).length, `a device that falls asleep ${when} rings nobody on waking (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, , c] = v.players;
+  talk(v);
+  v.drop(c);
+  v.run(1);
+  c.calls.hangup();
+  v.join(c);
+  v.run(4);
+  ok(c.calls.st === "idle", "a friend who hung up while away turns the group's own invitation down");
+  a.calls.invite(c.id);
+  ok(c.calls.st === "in", "but is rung when somebody adds them by hand");
 }
 
 for (const n of [4, 5, 6]) {

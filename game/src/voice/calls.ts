@@ -6,7 +6,7 @@ import { FX_GROUPCALL } from "../net/protocol";
 import { CALL_MAX } from "./proto";
 import type { CallVideo } from "./video";
 import { VIDEO_H, VIDEO_W } from "./selfie";
-import { CallKeep } from "./callKeep";
+import { CallKeep, KEEP_MS } from "./callKeep";
 
 export interface PhoneLike {
   open(): void;
@@ -120,6 +120,8 @@ export class CallManager {
   private answers = 0;
   private home = "";
   private links = 0;
+  /** by the wall clock, because performance.now() can stand still while the device sleeps */
+  private tickedAt = Date.now();
 
   constructor(
     private v: VoiceSystem,
@@ -216,7 +218,8 @@ export class CallManager {
     if (!r) return this.render();
     if (!(this.v.net.serverFx & FX_GROUPCALL)) return this.say("This server cannot do group calls yet.");
     this.v.net.client.send(["z", "invite", id]);
-    this.keep.hold(performance.now());
+    this.asked = 0;
+    this.keep.hold(Date.now());
     this.say(`Calling ${r.nick}…`);
   }
 
@@ -268,7 +271,7 @@ export class CallManager {
     const op = this.st === "out" ? "cancel" : this.st === "in" ? "decline" : "hangup";
     if (this.st === "back") this.withdraw();
     else this.v.net.client.send(["z", op, this.peer]);
-    for (const id of this.members) this.keep.leave(id, this.nickOf(id), performance.now());
+    for (const id of this.members) this.keep.leave(id, this.nickOf(id), Date.now());
     this.members.clear();
     this.end(this.st === "in" ? "Declined" : "Call ended");
   }
@@ -288,9 +291,8 @@ export class CallManager {
         const nick = String(m[3] ?? this.v.net.remotes.map.get(id)?.nick ?? "Someone").slice(0, 24);
         const group = m[4] === "g";
         this.noticeBreak();
-        if (this.st === "idle" && m[5] === "u" && this.keep.hasLeft(id, nick, performance.now()))
-          return void this.v.net.client.send(["z", group ? "decline" : "hangup", id]);
-        if (this.st === "back" && this.keep.expects(id, nick, performance.now())) {
+        if (this.st === "idle" && m[5] === "u" && this.keep.hasLeft(id, nick, Date.now())) return void this.v.net.client.send(["z", "hangup", id]);
+        if (this.st === "back" && this.keep.expects(id, nick, Date.now())) {
           this.asked = this.answers = id;
           return this.answerFriend();
         }
@@ -306,7 +308,7 @@ export class CallManager {
         return;
       }
       case "ringing":
-        if (id === this.asked) this.keep.ringing(id, performance.now());
+        if (id === this.asked) this.keep.ringing(id, Date.now());
         if (this.st === "out" && id === this.peer) (this.line = "Ringing…"), this.startTone("back"), this.render();
         return;
       case "fail": {
@@ -327,7 +329,7 @@ export class CallManager {
       }
       case "accept":
       case "live":
-        if (this.st === "back" ? this.keep.expects(id, this.nickOf(id), performance.now()) : (this.st === "out" || this.st === "in") && id === this.peer) {
+        if (this.st === "back" ? this.keep.expects(id, this.nickOf(id), Date.now()) : (this.st === "out" || this.st === "in") && id === this.peer) {
           const again = this.st === "back";
           this.stopTone();
           this.st = "live";
@@ -377,7 +379,11 @@ export class CallManager {
   }
 
   private leave(id: number, lost = false): void {
-    if (!this.members.has(id)) return this.keep.gone(id);
+    if (!this.members.has(id)) {
+      if (!lost) this.keep.gone(id);
+      else if (this.keep.expects(id, this.nickOf(id), Date.now())) this.lose(id);
+      return;
+    }
     const nick = this.nicks.get(id) ?? "Someone";
     if (lost) this.lose(id);
     this.members.delete(id);
@@ -388,7 +394,7 @@ export class CallManager {
 
   private lose(id: number): void {
     if (id === this.asked) this.asked = 0;
-    this.keep.lose(id, this.nickOf(id), performance.now());
+    this.keep.lose(id, this.nickOf(id), Date.now());
     this.v.lostTouch(id);
   }
 
@@ -408,7 +414,7 @@ export class CallManager {
   }
 
   private loseMembers(): void {
-    for (const id of this.members) this.keep.lose(id, this.nickOf(id), performance.now());
+    for (const id of this.members) this.keep.lose(id, this.nickOf(id), this.tickedAt);
   }
 
   private noticeBreak(): void {
@@ -488,7 +494,7 @@ export class CallManager {
 
   private end(line: string): void {
     this.stopVideo();
-    this.keep.quit(performance.now());
+    this.keep.quit(Date.now());
     this.asked = 0;
     this.v.callEnded();
     this.stopTone();
@@ -504,19 +510,25 @@ export class CallManager {
   }
 
   private tick(): void {
+    const wall = Date.now();
+    const slept = wall - this.tickedAt > KEEP_MS;
+    if (this.st === "live" || this.st === "back") {
+      this.noticeBreak();
+      if (slept) this.hangup();
+    }
+    this.tickedAt = wall;
     if (this.st === "idle") return;
     const now = performance.now();
     const age = (now - this.t0) / 1000;
-    this.noticeBreak();
-    this.keep.expire(now);
-    if ((this.st as St) === "back") return this.tickBack(now);
+    this.keep.expire(wall);
+    if (this.st === "back") return this.tickBack(wall);
     if (this.st === "live") for (const id of this.members) if (!this.v.net.remotes.map.has(id)) this.leave(id);
     if ((this.st as St) === "idle") return;
     if (!this.v.net.client.isOnline || !this.v.net.remotes.map.has(this.peer) || (!this.v.settings.on && this.st !== "in") || !this.v.inTrip) {
       if (this.v.net.client.isOnline) this.v.net.client.send(["z", this.st === "out" ? "cancel" : this.st === "in" ? "decline" : "hangup", this.peer]);
       return this.end("Call ended");
     }
-    if (this.st === "live") this.askBack(now);
+    if (this.st === "live") this.askBack(wall);
     if (this.note && performance.now() - this.noteT > 4000) (this.note = ""), this.render();
     if (this.st === "out" && age > RING_S) {
       this.v.net.client.send(["z", "cancel", this.peer]);

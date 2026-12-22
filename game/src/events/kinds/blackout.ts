@@ -8,7 +8,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "blackout",
-  hash: 19,
   destination: false,
   alert: { title: "Power cut in Sirkka", text: "The fuse box near the square tripped. Fix it and the village pays", at: false },
   plan: ({ day, P, add, rnd }) => {

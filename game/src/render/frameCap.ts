@@ -1,3 +1,4 @@
+import { readNote, writeNote } from "../deviceNote";
 import { adaptiveQuiet, EARLY_FPS, quietFps } from "./adaptiveQuiet";
 
 export const FPS_CHOICES = [30, 60, 0] as const;
@@ -11,7 +12,7 @@ const CAP_KEY = "levisim.cap40";
 const FAST_DISPLAY_MS = 9.5;
 
 export function readCapFast(): boolean {
-  return typeof localStorage === "undefined" || localStorage.getItem(CAP_KEY) !== "0";
+  return readNote(CAP_KEY) !== "0";
 }
 
 export function capFastFps(fps: number, display: number, on: boolean): number {
@@ -19,7 +20,7 @@ export function capFastFps(fps: number, display: number, on: boolean): number {
 }
 
 export function readFpsSetting(): FpsChoice {
-  const s = typeof localStorage !== "undefined" ? localStorage.getItem(KEY) : null;
+  const s = readNote(KEY);
   const v = Number(s);
   return s !== null && (FPS_CHOICES as readonly number[]).includes(v) ? (v as FpsChoice) : DEFAULT_FPS;
 }
@@ -41,12 +42,12 @@ export class FrameCap {
   set(fps: FpsChoice): void {
     this.fps = fps;
     adaptiveQuiet.reset();
-    localStorage.setItem(KEY, String(fps));
+    writeNote(KEY, String(fps));
   }
 
   setCapFast(on: boolean): void {
     this.capFast = on;
-    localStorage.setItem(CAP_KEY, on ? "1" : "0");
+    writeNote(CAP_KEY, on ? "1" : "0");
   }
 
   limit(quiet: boolean): number {

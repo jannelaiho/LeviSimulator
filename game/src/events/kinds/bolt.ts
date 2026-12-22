@@ -11,7 +11,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "bolt",
-  hash: 33,
   hideBeaconWhenDone: true,
   alert: {
     title: "Runaway racing reindeer",

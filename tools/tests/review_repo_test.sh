@@ -9,7 +9,7 @@ cat >"$tmp/bin/gh" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >>"$GH_CALLS"
 case "$*" in
-  'api repos/upstream/project/pulls/42 --jq .head.sha') echo abcdef1234567 ;;
+  'api repos/upstream/project/pulls/42 --jq .head.sha') echo "${HEAD_SHA:-abcdef1234567}" ;;
   'api repos/upstream/project/pulls/42 --jq .head.ref') echo some-branch ;;
   'api repos/upstream/project/pulls/42 --jq .base.ref') echo "${BASE_REF:-main}" ;;
   'api repos/upstream/project/compare/parent-branch...abcdef1234567 --jq .merge_base_commit.sha') echo "${COMPARED:-}" ;;
@@ -17,7 +17,7 @@ case "$*" in
   'api repos/upstream/project/pulls/42')
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
-    echo '[[{"state":"COMMENTED","commit_id":"old","body":"Verdict: blocking findings"}]]' ;;
+    printf '[[{"state":"COMMENTED","commit_id":"%s","body":"Verdict: blocking findings"}]]\n' "${REVIEWED_SHA:-old}" ;;
   'api --paginate --slurp repos/upstream/project/pulls/43/files?per_page=100') cat "$BIG" ;;
   'api repos/upstream/project/pulls/43')
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
@@ -91,6 +91,65 @@ jq -e '.body | contains("reviewed against") | not' "$POSTED" >/dev/null
 ! BASE_REF=parent-branch "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/nohash.md" --confirm 2>"$tmp/err"
 grep -Fq 'did not name the commit' "$tmp/err"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/stale.md" --confirm --force >/dev/null
+# A review of the branch before main was merged in is accepted on the new head, and only then.
+repo=$tmp/repo
+git init -q -b main "$repo"
+cd "$repo"
+git config user.name t
+git config user.email t@example.com
+save() { git add -A && git commit -qm "$1" && git rev-parse HEAD; }
+{ seq 1 40; seq 11 40; } >a.txt
+echo b >b.txt
+save base >/dev/null
+git checkout -q -b some-branch
+sed -i.bak '20s/.*/twenty/' a.txt && rm a.txt.bak
+reviewed=$(save change)
+git checkout -q main
+sed -i.bak 's/^2$/two/' a.txt && rm a.txt.bak
+save 'main moves' >/dev/null
+git update-ref refs/remotes/origin/main HEAD
+git checkout -q some-branch
+git merge -q --no-edit main
+merged=$(git rev-parse HEAD)
+accepts() {
+  : >"$POSTED"
+  HEAD_SHA=$1 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$2" --confirm >/dev/null 2>"$tmp/err" ||
+    { echo "FAIL refused $2:" >&2; cat "$tmp/err" >&2; exit 1; }
+  jq -e --arg sha "$1" '.commit_id == $sha' "$POSTED" >/dev/null
+}
+refuses() {
+  : >"$POSTED"
+  if HEAD_SHA=$1 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$2" --confirm >/dev/null 2>"$tmp/err"; then
+    echo "FAIL accepted $2 on $1" >&2
+    exit 1
+  fi
+  [[ ! -s $POSTED ]]
+  grep -Fq "$3" "$tmp/err" || { echo "FAIL refused $2 without \"$3\":" >&2; cat "$tmp/err" >&2; exit 1; }
+}
+printf '%s\n' "## Independent review of ${reviewed:0:9}" '' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/before-main.md"
+accepts "$merged" "$tmp/before-main.md"
+grep -Fq "the review is of $reviewed; the head $merged only took in main" "$tmp/err"
+jq -Rs --arg sha "$reviewed" '{commit_id: $sha, event: "COMMENT", body: ., comments: [{path: "b.txt", line: 1}]}' "$tmp/before-main.md" >"$tmp/before-main.json"
+accepts "$merged" "$tmp/before-main.json"
+jq '.comments[0].path = "a.txt"' "$tmp/before-main.json" >"$tmp/moved-lines.json"
+refuses "$merged" "$tmp/moved-lines.json" 'line numbers may be off'
+REVIEWED_SHA=$merged refuses "$merged" "$tmp/before-main.md" 'already has a review of its own'
+BASE_REF=parent-branch refuses "$merged" "$tmp/before-main.md" 'pull request head is now'
+echo more >>b.txt
+refuses "$(save 'a change nobody reviewed')" "$tmp/before-main.md" 'pull request head is now'
+git checkout -q -b rewritten origin/main
+sed -i.bak '20s/.*/twenty/' a.txt && rm a.txt.bak
+refuses "$(save 'the same change, not on top of the reviewed commit')" "$tmp/before-main.md" 'pull request head is now'
+git checkout -q -B some-branch "$reviewed"
+git merge -q --no-commit --no-ff main
+sed -i.bak -e '20s/.*/20/' -e '50s/.*/twenty/' a.txt && rm a.txt.bak
+refuses "$(save 'a merge that moves the reviewed line to a twin place')" "$tmp/before-main.md" 'pull request head is now'
+git checkout -q -B some-branch "$reviewed"
+git merge -q --no-commit --no-ff main
+echo slipped >>b.txt
+refuses "$(save 'a merge that also changes something')" "$tmp/before-main.md" 'pull request head is now'
+cd "$root"
+
 # A pull request with thousands of long file names must not overflow the argument limit.
 jq -n '[[range(0;4000) | {filename: ("game/src/" + ("d" * 80) + "/" + tostring + ".ts"), additions: 1, deletions: 0}]]' >"$tmp/big.json"
 "$root/tools/review-pr.sh" handoff 43 --repo upstream/project | grep -Fq 'Initial independent review of abcdef1234567'

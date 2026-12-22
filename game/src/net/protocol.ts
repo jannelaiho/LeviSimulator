@@ -768,6 +768,39 @@ export function validBarGame(op: string, data: QuestData, s: WireState | null): 
 }
 
 /**
+ * Two players arm wrestling each other in a bar (src/interiors/armDuel.ts): questId "armduel". data[0] is the host, who
+ * put up the challenge, data[1] the bout's token:
+ *   open  [host, run, bet, guest]     host: the other chair is free (guest 0) or taken by that player; resent as a heartbeat
+ *   join  [host, run]                 a player asks for the chair
+ *   mark  [host, run, pulled]         a player's own pushes so far, in thousandths of the way to the table
+ *   done  [host, run, winner, secs]   host: the bout is decided
+ *   leave [host, run, conceded]       the host called it off / the guest got up; 1 only from a guest who gives up the bout and its stake
+ * The room checks the shape and who may send what; a player already out of the door may still send done and leave.
+ * Clients compare interiors. Old servers relay it unchecked and old clients ignore it.
+ */
+export const ARM_QID = "armduel";
+export function validArmDuel(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
+  const n = (i: number, lo: number, hi: number) =>
+    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  if (!s || !n(0, 1, 1e7) || !n(1, 1, 1e7)) return false;
+  const host = data[0] === sender;
+  const indoors = !!s[11];
+  switch (op) {
+    case "open":
+      return host && indoors && data.length === 4 && n(2, 0, 20) && n(3, 0, 1e7) && data[3] !== sender;
+    case "join":
+      return !host && indoors && data.length === 2;
+    case "mark":
+      return indoors && data.length === 3 && n(2, 0, 100_000);
+    case "done":
+      return host && data.length === 4 && n(2, 1, 1e7) && n(3, 0, 60);
+    case "leave":
+      return data.length === 3 && n(2, 0, host ? 0 : 1);
+  }
+  return false;
+}
+
+/**
  * Players in the same sauna taking the avanto dare together (src/avanto/together.ts has the messages): questId
  * "avanto". The room checks the shape, that only the host opens, and that the sender is indoors (the receivers
  * compare interiors).
@@ -836,9 +869,10 @@ export const NPC_MSG_MAX = 2560;
 export const NPC_LOOK_LEN = 18;
 export const NPC_RATE = 6;
 export const NPC_RANGE_CM = 15_000;
-/** a skier leaves its sender behind quickly, so it may be further off (an older server drops it past NPC_RANGE_CM) */
-export const NPC_SKI_RANGE_CM = 40_000;
-export const npcInRange = (kind: number, cm: number): boolean => cm <= (kind === NPC_KIND.skier ? NPC_SKI_RANGE_CM : NPC_RANGE_CM);
+/** skiers, hunters and other forest walkers, and animals (a hunting party's dog) are left behind by their sender, so they may be further off (an older server drops them past NPC_RANGE_CM) */
+export const NPC_FAR_RANGE_CM = 40_000;
+const FAR_KINDS: ReadonlySet<number> = new Set([NPC_KIND.skier, NPC_KIND.hunter, NPC_KIND.animal]);
+export const npcInRange = (kind: number, cm: number): boolean => cm <= (FAR_KINDS.has(kind) ? NPC_FAR_RANGE_CM : NPC_RANGE_CM);
 export const NPC_RELAY_CM = 50_000;
 const NPC_HEAD: [number, number][] = [
   [0, 255],

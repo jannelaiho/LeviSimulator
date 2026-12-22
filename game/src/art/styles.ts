@@ -4,7 +4,7 @@ import { type ArtStyle, useArtStyle } from "./hooks";
 export interface ArtChoice {
   id: string;
   name: string;
-  /** Shown in the settings. Until then only `?style=<id>` opens it. */
+  /** Shown in the settings and the main menu. Until then only `?style=<id>` opens it. */
   ready: boolean;
   load(): Promise<{ default: ArtStyle }>;
 }
@@ -19,8 +19,9 @@ const MAX_CRASHES = 2;
 
 export const ART_STYLES: readonly ArtChoice[] = [
   { id: "anime", name: "Anime", ready: true, load: () => import("./anime") },
-  { id: "manga", name: "Manga cartoon", ready: true, load: () => import("./manga") },
-  { id: "kunta", name: "Kunta", ready: false, load: () => import("./kunta") },
+  { id: "manga", name: "Manga", ready: true, load: () => import("./manga") },
+  { id: "painted", name: "Painted", ready: true, load: () => import("./painted") },
+  { id: "kunta", name: "Comic strip", ready: false, load: () => import("./kunta") },
 ];
 
 export function pickStyle(search: string, saved: string | null, styles = ART_STYLES): ArtChoice | null {
@@ -30,7 +31,7 @@ export function pickStyle(search: string, saved: string | null, styles = ART_STY
 }
 
 export function styleOptions(active: string, styles = ART_STYLES): [string, string][] {
-  return [[TODAY, "Today"], ...styles.filter((s) => s.ready || s.id === active).map((s): [string, string] => [s.id, s.name])];
+  return [[TODAY, "Default"], ...styles.filter((s) => s.ready || s.id === active).map((s): [string, string] => [s.id, s.name])];
 }
 
 export function addressWithoutStyle(href: string): string {
@@ -67,7 +68,7 @@ function goBackToToday(id: string): void {
   forgetStyle();
   const name = ART_STYLES.find((s) => s.id === id)?.name ?? id;
   try {
-    sessionStorage.setItem(NOTICE, `Back to today's look: ${name} kept crashing on this device.`);
+    sessionStorage.setItem(NOTICE, `Back to the default look: ${name} kept crashing on this device.`);
   } catch {}
   history.replaceState(history.state, "", addressWithoutStyle(location.href));
 }

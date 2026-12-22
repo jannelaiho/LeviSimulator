@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
-import { flattenBuilding } from "./buildings";
+import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
 import { HOUR } from "./hour";
 import { INKS } from "./inks";
 import { venueBoard, villageExtras } from "./paperwork";
@@ -37,7 +37,7 @@ export default {
   onFrame: minding,
   shaders: { snow: (today) => today + SNOW, snowNormal: () => "" },
   values: {
-    roofSnow: () => ({ color: paper(), shade: paper(), depth: 0.5 }),
+    roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
     squareTree: () => ({ lean: () => 0, starY: 12.5, girth: 0.112 }),
   },
@@ -62,10 +62,7 @@ export default {
     breath: flatPuff,
     skiSpray: flatPuff,
     tracks: closeWith("gl_FragColor = vec4( vec3( d * depthW > 0.3 ? 0.42 : 0.5 ), 1.0 );"),
-    footShadows(m) {
-      m.fragmentShader = `varying vec2 vP; void main() { if ( length( vP ) > 0.62 ) discard; gl_FragColor = vec4( 0.812, 0.827, 0.812, 0.4 ); }`;
-      m.transparent = false;
-    },
+    footShadows: hide,
   },
   models: {
     tree: (type, lod) => stripTree(type, lod > 0),

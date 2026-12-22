@@ -4,6 +4,10 @@ import type { Builder } from "../../world/roofs";
 import type { ArtBend } from "../hooks";
 import { INKS } from "./inks";
 
+export const ROOF_SNOW_M = 0.75;
+/** People climb roofs where today's look has them, so no roof sinks further than its snow is deep: they stand in snow, not on air. */
+const MAX_DROP_M = ROOF_SNOW_M - 0.1;
+
 const EAVES_M = 0.45;
 const BOARD_LOW_M = -0.28,
   BOARD_HIGH_M = 0.32,
@@ -60,8 +64,8 @@ function slab(mesh: Builder, plan: Pt[], top: number, board: THREE.Color): void 
   level(BOARD_HIGH_M + SNOW_M, SNOW, 1);
 }
 
-/** Every roof is taken off and replaced with the flat one the municipality approved in 1974. */
-export function flattenBuilding(points: Pt[], ground: number, top: number): ArtBend {
+/** Roofs are taken off and replaced with the flat one the municipality approved in 1974, except where people climb: those only sink as far as the snow allows. */
+export function flattenBuilding(points: Pt[], ground: number, top: number, climbed: boolean): ArtBend {
   const x = points.reduce((s, p) => s + p[0], 0) / points.length;
   const z = points.reduce((s, p) => s + p[1], 0) / points.length;
   const board = BOARDS[Math.abs(Math.round(x * 7 + z * 13)) % BOARDS.length]!;
@@ -72,6 +76,7 @@ export function flattenBuilding(points: Pt[], ground: number, top: number): ArtB
     x,
     z,
     split(mesh, from, peak) {
+      if (climbed) return;
       steep = peak - top > STEEP * (top - ground);
       if (steep) return;
       if (walls) {
@@ -86,7 +91,10 @@ export function flattenBuilding(points: Pt[], ground: number, top: number): ArtB
       slab(mesh, grown(plan, EAVES_M), top, board);
     },
     move(pos, i) {
-      if (!steep && pos !== flat) pos[i + 1] = Math.min(pos[i + 1]!, top + BURIED_M);
+      if (climbed) {
+        const over = pos[i + 1]! - top;
+        if (over > 0) pos[i + 1]! -= Math.min(over * 0.87, MAX_DROP_M);
+      } else if (!steep && pos !== flat) pos[i + 1] = Math.min(pos[i + 1]!, top + BURIED_M);
     },
   };
 }

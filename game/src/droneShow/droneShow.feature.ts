@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { defineFeature, type AppContext, type FrameInfo, type Handles } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -282,6 +283,7 @@ const settle = (k: Show, take: Take): void => {
   doneEncounters.add(h.id);
   saveClaimed(CLAIMED_KEY, h.id);
   k.taken = take;
+  deed(k.ctx.state(), "drone");
   const text = take === "return" ? (wreck ? LINES.returnedWreck(eur) : LINES.returned(eur)) : wreck ? LINES.soldWreck(eur) : LINES.sold(eur);
   k.held = null;
   k.events.setErrand("drone", null);

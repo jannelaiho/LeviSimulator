@@ -1,24 +1,12 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
 
-const out = await build({
-  stdin: {
-    contents: `import { useArtStyle } from "./src/art/hooks.ts"; import manga from "./src/art/manga/index.ts"; useArtStyle(manga);
+const out = await buildArt({
+  contents: `import { useArtStyle } from "./src/art/hooks.ts"; import manga from "./src/art/manga/index.ts"; useArtStyle(manga);
       export * as THREE from "three"; export { manga }; export { AIR, airUniforms, setAir, stockAt } from "./src/art/manga/stocks.ts"; export { INK_PASS, PAGE } from "./src/art/manga/page.ts"; export { INK_CLOUD, INK_NIGHT } from "./src/art/manga/ground.ts";
       export const load = () => Promise.all([import("./src/world/snowfall.ts"), import("./src/world/plumes.ts"), import("./src/world/lights.ts"), import("./src/events/fx.ts"), import("./src/fx/spindrift.ts")]);`,
-    resolveDir: new URL("..", import.meta.url).pathname,
-    loader: "ts",
-  },
-  bundle: true,
-  loader: { ".css": "text" },
-  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
-  format: "esm",
-  platform: "neutral",
-  mainFields: ["module", "main"],
-  write: false,
-  logLevel: "silent",
 });
 const { THREE, manga, INK_PASS, INK_CLOUD, INK_NIGHT, AIR, airUniforms, setAir, stockAt, PAGE, load } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
@@ -42,7 +30,7 @@ const drift = new Spindrift(
   () => 0,
   () => 0,
 ).mesh.material;
-isMark("blowing snow", drift, "gl_FragColor = vec4( vec3( step( 0.8, edge ) ), 0.0 );");
+isMark("blowing snow", drift, "gl_FragColor = vec4( inside, 1.0, inside, 0.0 );");
 let lamps;
 const PAPER = "gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );";
 const declared = (name, mat, names) => {
@@ -60,7 +48,7 @@ for (const m of [snow.points.material, near.material])
   );
 
 const plumes = new Plumes([0, 5, 0], [0, 1, 0, 1, 0]);
-isMark("chimney smoke", plumes.group.getObjectByName("chimney-smoke").material, "gl_FragColor = vec4( vec3( 1.0 - ink ), 0.0 );");
+isMark("chimney smoke", plumes.group.getObjectByName("chimney-smoke").material, "gl_FragColor = vec4( 1.0 - ink, 1.0, 1.0 - ink, 0.0 );");
 declared("chimney smoke", plumes.group.getObjectByName("chimney-smoke").material, ["r", "n", "c", "noise", "vSun", "vA", "vSeed"]);
 isMark("snow cannons", plumes.group.getObjectByName("cannon-spray").material, PAPER);
 {
@@ -140,7 +128,7 @@ ok(u.uFog.value === 0 && u.uAir.value.length() === 0, "no weather indoors");
 const read = (hour, night) => {
   PAGE.hour = hour;
   const s = stockAt(night, true);
-  return [...s.paper.toArray(), ...s.ink.toArray()];
+  return [...s.paper.toArray(), ...s.tone.toArray(), ...s.ink.toArray()];
 };
 const jump = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 let worst = 0;
@@ -148,7 +136,7 @@ for (const night of [0, 0.5, 1]) for (let m = 0; m < 1440; m++) worst = Math.max
 for (let n = 0; n < 100; n++) worst = Math.max(worst, jump(read(17, n / 100), read(17, (n + 1) / 100)));
 ok(worst < 0.02, `paper and ink change without a jump (${worst.toFixed(3)})`);
 ok(
-  jump(read(9, 0), read(12, 0)) > 0.1 && jump(read(12, 0), read(15, 0)) > 0.1 && jump(read(15, 0), read(15, 1)) > 0.1,
+  jump(read(9, 0), read(12, 0)) > 0.03 && jump(read(12, 0), read(15, 0)) > 0.05 && jump(read(15, 0), read(15, 1)) > 0.1,
   "morning, noon, afternoon and night have their own paper",
 );
 

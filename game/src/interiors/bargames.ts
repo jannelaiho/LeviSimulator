@@ -3,32 +3,36 @@ import type { SimState } from "../sim/types";
 import { registerAction, PRIORITY } from "../player/actions";
 import type { CameraRig } from "../player/cameraRig";
 
+import { ArmDuel } from "./armDuel";
 import type { BarGamesCore } from "./barGamesCore";
 import type { BarCtx, BarShare } from "./bargamesTypes";
 export type { BarCtx, BarGame, BarShare } from "./bargamesTypes";
 
 export class BarGames {
   share: BarShare | null = null;
+  readonly duel = new ArmDuel();
+  private readonly ctx: BarCtx;
   private core: BarGamesCore | null = null;
   private load: Promise<void> | null = null;
 
   constructor(
-    private ctx: BarCtx,
+    ctx: Omit<BarCtx, "duel">,
     private parent: HTMLElement,
   ) {
+    this.ctx = { ...ctx, duel: this.duel };
     registerAction({
       id: "bar:darts",
       priority: PRIORITY.interior + 5,
       where: "indoors",
       label: (s) => {
         const c = this.core;
-        return c ? (c.busy ? "" : c.darts.available(s) ? `🎯 Darts: ${c.darts.offer(s)}` : null) : null;
+        return c ? (c.busy ? "" : c.darts.available(s) && !c.arm.invited(s) ? `🎯 Darts: ${c.darts.offer(s)}` : null) : null;
       },
       run: (s) => {
         const c = this.core;
         if (!c) return false;
         if (c.busy) return true;
-        if (!c.darts.available(s)) return false;
+        if (!c.darts.available(s) || c.arm.invited(s)) return false;
         c.darts.open(s);
       },
     });
@@ -38,7 +42,7 @@ export class BarGames {
       where: "indoors",
       label: (s) => {
         const c = this.core;
-        return c ? (c.busy ? "" : c.arm.available(s) ? `💪 Arm wrestle ${c.arm.offer(s)}` : null) : null;
+        return c ? (c.busy ? "" : c.arm.available(s) ? `💪 ${c.arm.offer(s)}` : null) : null;
       },
       run: (s) => {
         const c = this.core;
@@ -80,6 +84,7 @@ export class BarGames {
   }
 
   abort(): void {
+    this.duel.leaveRoom(performance.now() / 1000);
     this.core?.abort();
   }
 }

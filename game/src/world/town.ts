@@ -5,6 +5,7 @@ import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeature
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
+import { hotelBuilding, picked } from "../roofstairs/plan";
 import { type VenueSignPlacement, venueSignMesh } from "./venueSigns";
 import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { FAR_PROPS } from "./farTris";
@@ -565,6 +566,7 @@ export class Town {
   private lastDoor: [number, number] | null = null;
   private hanging: LK.SignItem[] = [];
   private lightsRef: LightSource[] = [];
+  private hotel: string | null = null;
 
   constructor(hf: Heightfield, f: WorldFeatures, q: WorldQueries, glow: GlowMap, lights: LightSource[], glowU: GlowUniforms) {
     this.group.name = "town";
@@ -595,6 +597,7 @@ export class Town {
 
     this.coreStreets = new LK.CoreStreets(f.roads);
     this.lightsRef = lights;
+    this.hotel = hotelBuilding(f.buildings, f.venues);
     for (const bd of f.buildings) {
       if (bd.was && !tuikkuSink(bd.id, hf.half)) {
         this.addRebuilt(bd, hf, q, walls, logs, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id));
@@ -830,7 +833,7 @@ export class Town {
     const fine = args[12].fine;
     const { low, high } = footprintRange(bd.points, hf);
     const ground = Math.min(high, low + 2.5) + FLOOR_RAISE;
-    const w = bend(bd.points, ground, ground + Math.max(2.4, bd.height || bd.levels * 3 || 3));
+    const w = bend(bd.points, ground, ground + Math.max(2.4, bd.height || bd.levels * 3 || 3), bd.id === this.hotel || picked(bd.id));
     const flat = [walls, roofs].map((b) => [b, b.pos.length] as const);
     const chunks = [det, glo, fine].map((c) => c.at(w.x, w.z)).map((b) => [b, b.mark()] as const);
     const signs = this.signs.length,

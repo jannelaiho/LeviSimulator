@@ -25,7 +25,7 @@ const ok = (c, m) => {
   ];
   const TOP = 105;
   const build = (peak, points = house) => {
-    const bend = M.flattenBuilding(points, 100, TOP);
+    const bend = M.flattenBuilding(points, 100, TOP, false);
     const walls = new M.Builder(),
       roofs = new M.Builder();
     const c = new M.THREE.Color(1, 1, 1);

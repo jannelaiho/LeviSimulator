@@ -1,5 +1,6 @@
+import { deed } from "../sim/deeds";
 import { defineFeature, type AppContext, type FrameInfo, type Handles } from "../features/context";
-import { buildCourse, fmtTime, project, type Hit } from "../ghost/model";
+import { buildCourse, FINISH_R, fmtTime, project, type Hit } from "../ghost/model";
 import { RACE_MAX, RACE_QID } from "../net/protocol";
 import { registerAction, PRIORITY } from "../player/actions";
 import { day as dayOf } from "../sim/state";
@@ -11,6 +12,7 @@ import { escapeHtml } from "../ui/hud";
 import { FALSE_M, FALSE_PENALTY_S, FALSE_S_PER_M, Judge, RaceBook, ordinal, type Offer, type Race } from "./model";
 import { addResult, loadResults, resultOf } from "./results";
 import { resultsPage } from "./resultsPage";
+import { drawField, type Entrant } from "./villagers";
 import { AHEAD_M, BACK_M, OFF_ROUTE, buildRoutes, nextGate, pointAt, projectSpan, raceKindOf, type RaceCourse, type RaceKind } from "./routes";
 
 declare module "../features/context" {
@@ -30,6 +32,8 @@ const LEAVE_R = 60;
 const SAME_START_M = 3;
 const NEAR_R = START_R + 15;
 const SAMPLE_S = 0.25;
+const COME_MAX_S = 25;
+const COME_NONE_S = 45;
 
 const CSS = `
 .race-plate{position:fixed;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 44px));transform:translateX(-50%);z-index:40;display:none;align-items:baseline;gap:10px;
@@ -42,12 +46,11 @@ const CSS = `
 .race-plate .me{color:var(--sign)}
 `;
 
-type Act = "host" | "join" | "start" | "cancel" | "leave" | "done" | null;
+type Act = "host" | "villagers" | "join" | "start" | "cancel" | "leave" | "done" | null;
 
 const RIDE: Record<RaceKind, string> = { ski: "", snowmobile: "snowmobile ", kicksled: "kick-sled ", car: "car " };
 const OFFER: Record<RaceKind, string> = { ski: "Race", snowmobile: "Snowmobile race", kicksled: "Kick-sled race", car: "Car race" };
 
-const now = (): number => performance.now() / 1000;
 const along = (c: RaceCourse | undefined): string => (!c || c.kind === "ski" ? `down ${escapeHtml(c?.name || "the piste")}` : `along ${escapeHtml(c.name)}`);
 
 const rideOf = (s: SimState): RaceKind | null => {
@@ -88,6 +91,13 @@ function createPlate() {
   return { el, set, hide, dispose };
 }
 
+interface Field {
+  race: Race;
+  entrants: Entrant[];
+  since: number;
+  going: boolean;
+}
+
 interface Ctl {
   ctx: AppContext;
   net: Handles["net"];
@@ -112,7 +122,14 @@ interface Ctl {
   target: { x: number; z: number; label: string; icon: string; text: string };
   gateAt: Pt;
   shownGate: number;
+  field: Field | null;
+  held: number;
+  lastRaw: number;
 }
+
+const rawNow = (): number => performance.now() / 1000;
+// stands still while a race against villagers is paused, as they do
+const now = (k: Ctl): number => rawNow() - k.held;
 
 // a race leaves one result line per player, whether they wait for the standings or walk away after their own finish
 const keep = (k: Ctl, r: Race, s: SimState): void => {
@@ -120,7 +137,10 @@ const keep = (k: Ctl, r: Race, s: SimState): void => {
   if (k.kept.has(r) || !who) return;
   k.kept.add(r);
   const res = resultOf(r, dayOf(s), k.byId.get(r.course)?.name || "the course");
-  if (res) addResult(who, res);
+  if (!res) return;
+  addResult(who, res);
+  deed(s, "race");
+  k.profiles.save(s);
 };
 
 const nameOf = (k: Ctl, id: number, nick: string): string =>
@@ -142,7 +162,8 @@ const pickJoin = (k: Ctl, s: SimState, ride: RaceKind): string | null => {
 const pickHost = (k: Ctl, s: SimState, ride: RaceKind): string | null => {
   const p = s.player;
   const v = ride === "ski" ? null : currentVehicle(s);
-  if ((v ? Math.abs(v.speed) : p.speed) > 4 || k.net.remotes.map.size === 0) return null;
+  const alone = k.net.remotes.map.size === 0;
+  if ((v ? Math.abs(v.speed) : p.speed) > 4 || (alone && ride !== "ski")) return null;
   const yaw = v ? v.yaw : p.yaw;
   const fx = -Math.sin(yaw);
   const fz = -Math.cos(yaw);
@@ -160,30 +181,103 @@ const pickHost = (k: Ctl, s: SimState, ride: RaceKind): string | null => {
     k.actCourse = c;
   }
   if (!k.actCourse) return null;
+  if (alone) return ((k.act = "villagers"), `Race the villagers ${along(k.actCourse)}`);
   return ((k.act = "host"), `Host a ${RIDE[ride]}race ${along(k.actCourse)}`);
 };
 
 const pick = (k: Ctl, s: SimState): string | null => {
   k.act = null;
-  if (!k.net.client.isOnline) return null;
   const r = k.book.race;
+  const online = k.net.client.isOnline;
+  if (!online && (r ? !r.solo : k.net.remotes.map.size > 0)) return null;
   // a racer can always walk away from their race, even lying in the snow after the finish
   if (r) {
     // finished or out: free to go before the slowest racer is down
     if (r.phase === "over" || ((r.phase === "run" || r.phase === "count") && (r.me.out || r.me.time !== null))) return ((k.act = "done"), "Leave the race");
     if (r.phase !== "gather") return null;
     if (r.me.id !== r.host) return ((k.act = "leave"), `Leave ${escapeHtml(r.hostNick)}'s race`);
-    if (r.racers.length > 1) return ((k.act = "start"), `Start the race (${r.racers.length} racers)`);
+    if (r.racers.length > 1 && !r.solo) return ((k.act = "start"), `Start the race (${r.racers.length} racers)`);
     return ((k.act = "cancel"), "Call off the race");
   }
   const ride = rideOf(s);
   if (!ride) return null;
-  return pickJoin(k, s, ride) ?? pickHost(k, s, ride);
+  return (online ? pickJoin(k, s, ride) : null) ?? pickHost(k, s, ride);
+};
+
+const callVillagers = (k: Ctl, s: SimState, c: RaceCourse, t: number): boolean => {
+  const entrants = drawField(c.len);
+  const skiers = k.ctx.npcs.pisteSkiers;
+  if (
+    !skiers.callRacers(
+      c.id,
+      entrants.map((e) => e.racer),
+      s.player.x,
+      s.player.z,
+    )
+  )
+    return false;
+  const race = k.book.against(
+    entrants.map((e) => e.who.name),
+    c.id,
+    c.pts[0][0],
+    c.pts[0][1],
+    t,
+  );
+  if (!race) {
+    for (const e of entrants) skiers.freeRacer(e.racer);
+    return false;
+  }
+  k.field = { race, entrants, since: t, going: false };
+  return true;
+};
+
+const gatherField = (k: Ctl, f: Field, t: number): void => {
+  const missing = f.entrants.filter((e) => e.racer.phase !== "ready");
+  const waited = t - f.since;
+  if (missing.length && (waited < COME_MAX_S || (missing.length === f.entrants.length && waited < COME_NONE_S))) return;
+  for (const e of missing) {
+    k.book.dropVillager(-1 - f.entrants.indexOf(e));
+    k.ctx.npcs.pisteSkiers.freeRacer(e.racer);
+  }
+  if (!k.book.start(t)) return k.book.leave(t);
+  const talker = f.entrants.find((e) => e.racer.phase === "ready");
+  if (talker) talker.racer.line = talker.who.hello;
+};
+
+const runField = (k: Ctl, f: Field, t: number): void => {
+  if (!f.going) {
+    f.going = true;
+    k.ctx.npcs.pisteSkiers.startRacers();
+  }
+  const len = k.byId.get(f.race.course)?.len ?? 0;
+  for (let i = 0; i < f.entrants.length; i++) {
+    const { racer, who } = f.entrants[i];
+    if (racer.phase !== "run") continue;
+    if (racer.s < len - FINISH_R) {
+      k.book.villager(-1 - i, racer.s, t);
+      continue;
+    }
+    k.book.villagerDone(-1 - i, t - f.race.goAt, t);
+    const first = k.book.ranking()[0]?.id === -1 - i;
+    racer.line = first ? who.win : who.done;
+    racer.phase = "done";
+  }
+};
+
+const syncField = (k: Ctl, t: number): void => {
+  const f = k.field;
+  if (!f) return;
+  const { race } = f;
+  if (k.book.race === race && race.phase === "gather") gatherField(k, f, t);
+  else if (k.book.race === race && race.phase === "run") runField(k, f, t);
+  if (k.book.race === race && race.phase !== "over") return;
+  for (const e of f.entrants) if (e.racer.phase !== "done") k.ctx.npcs.pisteSkiers.freeRacer(e.racer);
+  k.field = null;
 };
 
 const doAct = (k: Ctl, s: SimState): boolean => {
   pick(k, s);
-  const t = now();
+  const t = now(k);
   switch (k.act) {
     case "host": {
       const c = k.actCourse!;
@@ -195,6 +289,8 @@ const doAct = (k: Ctl, s: SimState): boolean => {
       });
       return true;
     }
+    case "villagers":
+      return callVillagers(k, s, k.actCourse!, t);
     case "join":
       return !!k.book.join(k.actOffer!, t);
     case "start":
@@ -229,11 +325,24 @@ function registerActions(k: Ctl): (() => void)[] {
         label: (s) => {
           if (s.player.mode === "drive") return null;
           const l = pick(k, s);
-          return leaving(k) === leaves ? l : null;
+          return leaving(k) === leaves && k.act !== "villagers" ? l : null;
         },
         run: (s) => doAct(k, s),
       }),
     );
+  offs.push(
+    registerAction({
+      id: "race:villagers",
+      key: "E",
+      priority: PRIORITY.lift - 10,
+      label: (s) => {
+        if (s.player.mode !== "ski") return null;
+        const l = pick(k, s);
+        return k.act === "villagers" ? l : null;
+      },
+      run: (s) => doAct(k, s),
+    }),
+  );
   // At the wheel a tap of E stays "Get out" (the seat action, which also drops the driver from a gathering race), so
   offs.push(
     registerAction({
@@ -274,12 +383,16 @@ const aim = (k: Ctl, c: RaceCourse | null, s: number): void => {
 };
 
 const out = (k: Ctl): void => {
-  k.book.leave(now());
+  k.book.leave(now(k));
   k.social.withdraw("race");
 };
 
 const showGather = (k: Ctl, r: Race, c: RaceCourse | undefined): void => {
   const n = r.racers.length;
+  if (r.solo) {
+    const here = k.field ? k.field.entrants.filter((e) => e.racer.phase === "ready").length + 1 : n;
+    return k.plate.set(`<b>${here}/${n}</b><i>${escapeHtml(c?.name || "the piste")} · the villagers are on their way</i>`);
+  }
   const who = r.me.id === r.host ? "Your race" : `${escapeHtml(r.hostNick)}'s race`;
   k.plate.set(
     `<b>${n}/${RACE_MAX}</b><i>${who} · ${escapeHtml(c?.name || "the piste")} · ${r.me.id === r.host ? "waiting for racers" : "waiting for the start"}</i>`,
@@ -298,6 +411,7 @@ const showRun = (k: Ctl, r: Race, c: RaceCourse | undefined, t: number, rank: Ra
 };
 
 const showStandings = (k: Ctl, r: Race, rank: Race["racers"]): void => {
+  if (r.solo && r.me.out) return k.plate.set(`<b>out</b><i>${escapeHtml(k.byId.get(r.course)?.name || "the piste")}</i>`);
   let line = "";
   for (let i = 0; i < rank.length && i < RACE_MAX; i++) {
     const q = rank[i];
@@ -350,7 +464,10 @@ const trackRun = (k: Ctl, r: Race, c: RaceCourse, f: FrameInfo, t: number): bool
 
 const onFrame = (k: Ctl, f: FrameInfo): void => {
   const { book, judge } = k;
-  const t = now();
+  const raw = rawNow();
+  if (book.race?.solo) k.held += raw - k.lastRaw - (f.paused ? 0 : f.dt);
+  k.lastRaw = raw;
+  const t = now(k);
   if (f.state !== k.state) {
     // a new trip or a loaded save: whatever race was on is over for this player
     k.state = f.state;
@@ -364,7 +481,9 @@ const onFrame = (k: Ctl, f: FrameInfo): void => {
   if (k.sample > 0) return;
   k.sample = SAMPLE_S;
 
-  const r = book.tick(t);
+  book.tick(t);
+  syncField(k, t);
+  const r = book.race;
   if (r?.phase === "over") keep(k, r, f.state);
   if (!r) {
     k.tracking = null;
@@ -403,7 +522,7 @@ export default defineFeature("race", {
     );
     const prevQ = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === RACE_QID) book.onMsg(id, nick, op, data, now());
+      if (qid === RACE_QID) book.onMsg(id, nick, op, data, now(k));
       else prevQ?.(id, nick, op, qid, data);
     };
 
@@ -431,6 +550,9 @@ export default defineFeature("race", {
       target: { x: 0, z: 0, label: "", icon: "", text: "" },
       gateAt: [0, 0],
       shownGate: -1,
+      field: null,
+      held: 0,
+      lastRaw: rawNow(),
     };
     const offs = registerActions(k);
     ctx.onFrame("afterNpcs", (f) => onFrame(k, f));

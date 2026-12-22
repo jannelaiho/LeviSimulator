@@ -27,7 +27,7 @@ Headless browsers are heavy on this game, and several agents may share one machi
 
 **One-off script through the runner.** `tools/run-e2e.sh --script PATH [--gfx low|full]` runs one uncommitted script through the same build, Worker, lock and gate as a listed test, with no header and no change to `tests/`. The script imports the helpers as `../lib.mjs`, like the ones in `tests/` (the runner copies it beside `tests/` for the run and removes the copy). `--tests '<regex>'` instead runs committed scripts whose `// e2e: <name> <low|full>` header name matches. End it with `check(...)` calls and `await finish(browser)`: a script with no check counts as failed. The runner exports `ONLY`, so a script must not read a variable of that name for itself (every step would be skipped without a word). `run.sh --one NAME GFX SCRIPT` is the lower-level route; it takes the name and graphics tier as arguments and does not read the header.
 
-**Several players, many tries.** `tools/run-e2e.sh --players 2 --steps DIR` opens the players once (about a minute after the build) and keeps them open, so each further try takes seconds. Start it detached, wait until `DIR/ready.out` says `2 online`, then save step files into the folder (files already there run at once). Use a new folder for every run:
+**Several players, many tries.** `tools/run-e2e.sh --players 2 --steps DIR` opens the players once (about a minute after the build) and keeps them open, so each further try takes seconds. Start it detached, wait until `DIR/ready.out` says `2 online` (stop waiting also when it says `ended`, or when the runner exits before the file appears, as after a failed build), then save step files into the folder (files already there run at once). Use a new folder for every run:
 
 ```js
 export default async ({ A, B, players, browser, lib }) => {
@@ -37,7 +37,7 @@ export default async ({ A, B, players, browser, lib }) => {
 };
 ```
 
-The result or the error of `NAME.mjs` lands in `NAME.out`. Save the file again to rerun it. Player A joined first, so it has the lowest id and is the keeper of shared villagers. `touch stop` in the folder ends the run, as do half an hour without a new step and two hours in all, and `ready.out` then says `ended`. A step may take ten minutes, and `stop` waits for it. End the run before any other browser run, because it holds the runner slot. The players run the build made at the start: restart after a code change.
+The result or the error of `NAME.mjs` lands in `NAME.out`. Save the file again to rerun it. Player A joined first, so it has the lowest id and is the keeper of shared villagers. `touch stop` in the folder ends the run, as do half an hour without a new step, two hours in all and a browser that crashed, and `ready.out` then says `ended`. A step may take ten minutes, and `stop` waits for it. End the run before any other browser run, because it holds the runner slot. The players run the build made at the start: restart after a code change.
 
 **After a reload** use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button.
 
@@ -56,6 +56,10 @@ The result or the error of `NAME.mjs` lands in `NAME.out`. Save the file again t
 **Job order.** Jobs run longest first from `node_modules/.cache/e2e-times.txt`; a fresh checkout falls back to the committed `tests/e2e/times-seed.txt`. Refresh it with `node tests/e2e/jobs.mjs seed > tests/e2e/times-seed.txt` after a full run.
 
 **One run at a time, and finish it before the turn ends.** A run that is still going when an agent's turn ends can be stopped with the session, which wastes the ten minutes. Start `test:pr` detached as under "Detached start", its output in a log (`npm run test:pr -- --log /tmp/test-pr.log` prints only the stages and a closing summary of each stage, the failing tests and the record), and do not end the turn (a status reply included) until it has printed `test:pr: PASSED` or a failure. Block on the log in the foreground with the longest shell timeout (600000 ms in a cloud session), and again if that call times out before the run ends, for example `for i in $(seq 1 39); do grep -q "^test:pr: \(PASSED\|.*FAILED\)" /tmp/test-pr.log && break; sleep 15; done` (about 590 s, no `timeout` needed, so it works on macOS), as often as it takes. Never start a second run, or kill a runner, while one is going: two runs share one worker port and one memory limit, and killing a worker by pattern takes the other run's server down.
+
+**Pointer lock.** On software WebGL the runner, `startQuiet` and `look.mjs` give the page a pretend pointer lock: a real one floods
+headless Chromium with pointer events and the page drops to about a frame a second. A Playwright script outside them needs
+`await page.addInitScript(fakePointerLock)` (`game/tests/e2e/helpers/pointerLock.mjs`) before `goto`. `E2E_POINTER_LOCK=real` in front of a run keeps the browser's own.
 
 **Waiting on background work:** wait on a process id (`while kill -0 $PID`) or a marker line in a log, always
 with a time limit. Never loop on `pgrep -f <pattern>`: the loop's own command line matches the pattern and

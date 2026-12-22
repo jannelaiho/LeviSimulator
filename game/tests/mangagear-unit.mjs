@@ -1,19 +1,10 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, location: { search: "", hash: "", href: "http://x/" } });
 
 const bundle = async () => {
-  const out = await build({
-    stdin: {
-      contents: `export { CharacterBatch, newPose } from "./src/npc/rig.ts"; export { playerLook } from "./src/npc/look.ts"; export { gigGear } from "./src/art/manga/gear.ts"; export { Matrix4, Vector3 } from "three";`,
-      resolveDir: process.cwd(),
-      loader: "ts",
-    },
-    bundle: true,
-    format: "esm",
-    platform: "node",
-    write: false,
-    logLevel: "silent",
+  const out = await buildArt({
+    contents: `export { CharacterBatch, newPose } from "./src/npc/rig.ts"; export { playerLook } from "./src/npc/look.ts"; export { gigGear } from "./src/art/manga/gear.ts"; export { Matrix4, Vector3 } from "three";`,
     loader: { ".bin": "dataurl" },
   });
   return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);

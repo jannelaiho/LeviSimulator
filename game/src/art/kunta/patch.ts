@@ -45,7 +45,10 @@ if ( styleL.w > 0.5 ) {
       diffuseColor.rgb *= KUNTA_WALL / max( diffuse.r, 0.1 );
       diffuseColor.rgb *= max( 2.1, 0.055 / max( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ), 0.006 ) ); // timber stain is nearly black; painted from a list it is brick or brown
     #endif
-    vec3 kFlat = kOn ? ${glsl(INKS.butter)} : kuntaInk( diffuseColor.rgb );
+    vec3 kFlat = kuntaInk( diffuseColor.rgb );
+    #ifndef KUNTA_GROUND
+      if ( kOn ) kFlat = ${glsl(INKS.butter)};
+    #endif
     #ifdef KUNTA_WALL
       if ( kFlat.r < 0.13 ) kFlat = ${glsl(INKS.brick)};
       if ( kFlat.r > 0.8 && kFlat.b > 0.6 ) kFlat = ${glsl(INKS.butter)}; // white houses would vanish into the snow

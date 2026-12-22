@@ -1,30 +1,21 @@
 import { readFileSync } from "node:fs";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
-const out = await build({
-  stdin: {
-    contents: [
-      `import * as hooks from "./src/art/hooks.ts";`,
-      `import { INKED, inkBody, inkCrowd, inkParts } from "./src/art/manga/people.ts";`,
-      `let parts;`,
-      `const drawn = {};`,
-      `const keep = (name) => (m) => void (drawn[name] = m);`,
-      `hooks.useArtStyle({ values: { peopleParts: (p) => (parts = inkParts(p)) }, materials: { people: keep("people"), body: keep("body") } });`,
-      `await import("./src/render/flagSim.ts");`,
-      `const { CharacterBatch, PART } = await import("./src/npc/rig.ts");`,
-      `new CharacterBatch(1);`,
-      `const { BodyMeshes, parseBody } = await import("./src/npc/body/mesh.ts");`,
-      `const { ShaderLib } = await import("three");`,
-      `export { BodyMeshes, INKED, PART, ShaderLib, drawn, inkBody, inkCrowd, parseBody, parts };`,
-    ].join("\n"),
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
+const out = await buildArt({
+  contents: [
+    `import * as hooks from "./src/art/hooks.ts";`,
+    `import { INKED, inkBody, inkCrowd, inkParts } from "./src/art/manga/people.ts";`,
+    `let parts;`,
+    `const drawn = {};`,
+    `const keep = (name) => (m) => void (drawn[name] = m);`,
+    `hooks.useArtStyle({ values: { peopleParts: (p) => (parts = inkParts(p)) }, materials: { people: keep("people"), body: keep("body") } });`,
+    `await import("./src/render/flagSim.ts");`,
+    `const { CharacterBatch, PART } = await import("./src/npc/rig.ts");`,
+    `new CharacterBatch(1);`,
+    `const { BodyMeshes, parseBody } = await import("./src/npc/body/mesh.ts");`,
+    `const { ShaderLib } = await import("three");`,
+    `export { BodyMeshes, INKED, PART, ShaderLib, drawn, inkBody, inkCrowd, parseBody, parts };`,
+  ].join("\n"),
 });
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, location: { search: "", hash: "", href: "http://x/" } });
 const { BodyMeshes, INKED, PART, ShaderLib, drawn, inkBody, inkCrowd, parseBody, parts } = await import(

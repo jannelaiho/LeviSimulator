@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -5,7 +6,9 @@ import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { hash01 } from "../npc/rng";
 import { power } from "../world/power";
-import { blownFuse, decodeFixed, encodeFixed, FUSEBOX_QID, FUSES, LINES, LOCKOUT_SECS, payFor, REACH } from "./rules";
+import { blownFuse, FUSEBOX_QID, FUSES, LINES, LOCKOUT_SECS, payFor, REACH } from "./rules";
+import { FixShare } from "./share";
+import { Witness } from "../net/witness";
 import { onFoot } from "../player/onFoot";
 import { artMaterial } from "../art/hooks";
 
@@ -16,7 +19,10 @@ declare module "../features/context" {
 }
 
 const FIXED_KEY = "levi.fusebox.fixed";
+const ROOM_KEY = "levi.fusebox.room";
 const OFFSET: [number, number] = [-8, -6];
+/** The fix is told only once, and the fixer is drawn a moment late. */
+const LOOK_AGAIN_SECS = 3;
 
 function buildCabinet(): { group: THREE.Group; lamp: THREE.MeshBasicMaterial } {
   const group = new THREE.Group();
@@ -41,14 +47,14 @@ export default defineFeature("fusebox", {
     installAction(st);
     const handle = {
       get fixed() {
-        return st.state.fixed;
+        return st.share.own.id;
       },
       get wrong() {
         return st.state.wrong;
       },
       force(x: number, z: number) {
         const now = st.ctx.state().time;
-        st.state.fixed = "";
+        st.share.forget();
         st.state.wrong = 0;
         st.lockUntil = 0;
         st.forced = {
@@ -89,22 +95,31 @@ function createState(ctx: AppContext) {
   const { group, lamp } = buildCabinet();
   group.visible = false;
   ctx.scene.add(group);
-  return {
+  const net = ctx.get("net");
+  const st = {
     ctx,
-    net: ctx.get("net"),
+    net,
     events: ctx.get("events"),
     group,
     lamp,
     target: { x: 0, z: 0, label: "Fuse box", icon: "🔌" },
     state: {
-      fixed: loadClaimed(FIXED_KEY),
       wrong: 0,
     },
-    remoteFixed: "",
-    unsent: "",
+    share: new FixShare(
+      {
+        send: (op, data) => net.sendQuest(op, FUSEBOX_QID, data),
+        online: () => net.client.isOnline,
+        heard: (id, nick): void => heardFixed(st, id, nick),
+      },
+      { id: loadClaimed(FIXED_KEY), room: loadClaimed(ROOM_KEY) },
+    ),
     boxX: 0,
     boxZ: 0,
     wrongId: "",
+    witness: new Witness(),
+    watchedId: "",
+    doubted: new Map<number, { nick: string; op: string; data: unknown[]; at: number }>(),
     lockUntil: 0,
     live: null as Happening | null,
     forced: null as Happening | null,
@@ -112,6 +127,12 @@ function createState(ctx: AppContext) {
     lastMinute: -1,
     flip: 0,
   };
+  return st;
+}
+
+function heardFixed(st: FuseSt, id: string, nick: string | null): void {
+  doneEncounters.add(id);
+  if (nick !== null && st.live?.id === id) st.ctx.toast(LINES.fixedByOther(nick), "good");
 }
 
 function near(st: FuseSt, s: Sim) {
@@ -149,10 +170,11 @@ function open(st: FuseSt) {
       if (!cur || cur.id !== h.id) return;
       if (Number(c.id) === blown) {
         const eur = payFor(st.state.wrong);
-        st.state.fixed = cur.id;
+        st.share.fix(cur.id);
+        deed(st.ctx.state(), "fuse");
         saveClaimed(FIXED_KEY, cur.id);
+        saveClaimed(ROOM_KEY, st.share.own.room);
         doneEncounters.add(cur.id);
-        st.unsent = cur.id;
         power.cut = 0;
         hide(st);
         st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.fixed(eur), kind: "good" } });
@@ -163,6 +185,24 @@ function open(st: FuseSt) {
       st.ctx.toast(LINES.wrong, "bad");
     },
   });
+}
+
+function watch(st: FuseSt, h: Happening | null, time: number): void {
+  const t = performance.now() / 1000;
+  const id = h?.id ?? "";
+  if (id !== st.watchedId) {
+    st.watchedId = id;
+    st.doubted.clear();
+    st.witness.start(t, !!h && time - h.start < 1);
+  }
+  if (!h) return;
+  st.witness.watch(st.net.remotes.map, t, h.x + OFFSET[0], h.z + OFFSET[1]);
+  if (!st.doubted.size) return;
+  for (const [from, d] of st.doubted) {
+    if (t < d.at) continue;
+    st.doubted.delete(from);
+    if (st.net.remotes.map.has(from) && !st.witness.neverNear(from, t)) st.share.receive(d.op, d.data, d.nick, false);
+  }
 }
 
 function installFrame(st: FuseSt): void {
@@ -176,7 +216,8 @@ function installFrame(st: FuseSt): void {
         st.forced = null;
         st.state.wrong = 0;
         st.lockUntil = 0;
-        st.unsent = "";
+        st.share.newTrip();
+        st.watchedId = "";
         hide(st);
       }
       const minute = Math.floor(s.time);
@@ -186,8 +227,9 @@ function installFrame(st: FuseSt): void {
         if (h?.id !== st.wrongId) st.state.wrong = 0;
         st.wrongId = h?.id ?? "";
       }
-      if (st.unsent && (!st.net.client.isOnline || st.net.sendQuest("done", FUSEBOX_QID, encodeFixed(st.unsent)))) st.unsent = "";
-      if (h && (st.state.fixed === h.id || st.remoteFixed === h.id)) {
+      watch(st, h, s.time);
+      if (f.playing) st.share.tick(h, s.time);
+      if (h && st.share.knows(h.id)) {
         power.cut = 0;
         hide(st);
         return;
@@ -220,14 +262,22 @@ function installNet(st: FuseSt): void {
       prevQ?.(id, nick, op, qid, data);
       return;
     }
-    const fixedId = decodeFixed(op, data);
-    if (!fixedId || fixedId === st.remoteFixed) return;
-    st.remoteFixed = fixedId;
-    doneEncounters.add(fixedId);
-    if (st.live?.id === fixedId) st.ctx.toast(LINES.fixedByOther(nick), "good");
+    const t = performance.now() / 1000;
+    if (op === "done" && st.witness.neverNear(id, t)) {
+      if (!st.doubted.has(id)) st.doubted.set(id, { nick, op, data, at: t + LOOK_AGAIN_SECS });
+    } else st.share.receive(op, data, nick, id === st.net.selfId);
+  };
+  const prevW = st.net.onWelcome;
+  st.net.onWelcome = (room, resumed) => {
+    prevW?.(room, resumed);
+    st.witness.missedSome();
+    st.doubted.clear();
+    st.share.welcome(room);
   };
   st.ctx.onDispose(() => {
     st.net.onQuest = prevQ;
+    st.net.onWelcome = prevW;
+    st.share.dispose();
   });
 }
 

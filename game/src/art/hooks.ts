@@ -190,8 +190,8 @@ export interface ArtModels {
   villageExtras(village: ArtVillage): THREE.Object3D;
   /** The board over a venue's door, 112 pixels high for a sign of 1.1 m. */
   venueBoard(venue: VenueData): HTMLCanvasElement;
-  /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near. */
-  tree(type: number, lod: number): THREE.BufferGeometry;
+  /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
+  tree(type: number, lod: number): THREE.BufferGeometry | null;
   treeCards(): THREE.Texture;
   /** Runs every frame at night with the player's own headlight pool: allocate nothing. */
   layHeadlights(beam: THREE.Mesh, world: { heightAt(x: number, z: number): number }): void;
@@ -199,8 +199,11 @@ export interface ArtModels {
   villageSpruce(seed: number): THREE.BufferGeometry;
   /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */
   playerCarries(): { back: THREE.Object3D; hand: THREE.Object3D };
-  /** Called once for each building in the village. */
-  bendBuilding(points: Pt[], ground: number, top: number): ArtBend;
+  /**
+   * Called once for each building in the village. The game stands people on today's roof, not on the bent one:
+   * where `climbed` is true there may be a ladder or stairs, so keep the drawn snow at their feet.
+   */
+  bendBuilding(points: Pt[], ground: number, top: number, climbed: boolean): ArtBend;
 }
 
 /** One object, reused every frame: read it, do not keep it. */
@@ -323,6 +326,9 @@ export function artPaintSky(palette: SkyPalette): void {
 export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? null;
 
 export const artLowColor = (): ArtStyle["lowColor"] => ask("lowColor")?.lowColor;
+
+/** The style draws the final picture itself, so the canvas needs no edge smoothing of its own. */
+export const artOwnsScreen = (): boolean => !!ask("screen")?.screen;
 
 export const artOnWorld = (): ArtStyle["onWorld"] => ask("onWorld")?.onWorld?.bind(style);
 

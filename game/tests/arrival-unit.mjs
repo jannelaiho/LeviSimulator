@@ -48,6 +48,16 @@ check(!/<script/.test(m.renderPanel(m.begin(P()), { just: null, finished: false,
 const h = m.begin(P());
 m.complete(h, "gear");
 m.complete(h, "lift");
+check(m.isQuiet(true, 60) && !m.isQuiet(true, m.QUIET_S) && !m.isQuiet(false, 60), "surprises wait for the steps, but not for ever");
+const g = m.begin(P());
+m.complete(g, "gear");
+const view = { just: null, finished: false, marked: false };
+check(m.renderPanel(g, view).includes("Take any lift"), "the lift step says to take a lift");
+const stormy = m.renderPanel(g, { ...view, liftsBack: "15:45" });
+check(stormy.includes("storm") && stormy.includes("15:45") && !stormy.includes("Take any lift"), "in a storm it says when the lifts run again");
+check(!m.renderPanel(m.begin(P()), { ...view, liftsBack: "15:45" }).includes("storm"), "the other steps do not mention the storm");
+check(m.renderPanel(g, view).includes('data-a="mark"') && m.renderPanel(g, view).includes('data-a="skip"'), "the panel has its two buttons");
+check(!m.renderPanel(g, { ...view, noButtons: true }).includes("data-a="), "and none while the mouse is held by the game");
 const hp = m.renderPanel(h, { just: null, finished: false, marked: false, checkin: true });
 check(hp.includes("Check in") && !hp.includes("First run") && hp.includes("2 / 5"), "a heli arrival with gear sees check-in next");
 check(

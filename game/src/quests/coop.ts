@@ -45,6 +45,7 @@ export interface Group {
   rejoinT: number;
   joinedAt: Map<number, number>;
   backAt: number;
+  newT: number;
 }
 
 interface MemberState {
@@ -95,6 +96,9 @@ const AWAY_GRACE = 45;
 const REJOIN_MAX = 40;
 const TOMB_S = 60;
 const JOIN_FRESH = 5;
+/** in a join, with the seconds since the player asked at the giver, so nobody takes them for a friend who went missing before; a text, because older versions read any number as a return */
+const NEWCOMER = "new:";
+const NEWCOMER_SLACK = 2;
 const LEAVE_REPEAT = 2;
 const FINISHED_S = 60;
 const REJOIN_ANSWER = 8;
@@ -124,6 +128,7 @@ interface SavedGroup {
   prog: [number, number][];
   myProg: number;
   started: boolean;
+  newFor?: number;
 }
 
 function readSaved(): SavedGroup | null {
@@ -191,6 +196,7 @@ export class Coop {
     g.prog = new Map(v.prog);
     g.myProg = v.myProg;
     g.started = v.started;
+    g.newT = t - ago - (v.newFor ?? AWAY_GRACE);
     this.lastSelf = v.self;
     this.offSince = t - ago;
     this.offToasted = true;
@@ -223,6 +229,7 @@ export class Coop {
       prog: [...g.prog],
       myProg: g.myProg,
       started: g.started,
+      newFor: Math.min(AWAY_GRACE, t - g.newT),
     });
   }
 
@@ -262,7 +269,8 @@ export class Coop {
   join(g: Group): boolean {
     if (this.mine()) return false;
     this.dropped = null;
-    const ok = this.send("join", g.qid, [g.host]);
+    const ok = this.send("join", g.qid, [g.host, `${NEWCOMER}0`]);
+    if (ok) g.newT = now();
     if (ok) this.pending = { op: "join", qid: g.qid, t: now() };
     else this.h.toast("Couldn't reach the server. Try again in a moment.", "bad");
     return ok;
@@ -321,7 +329,7 @@ export class Coop {
     g.members = g.members.map((m) => (m === oldId ? id : m)).filter((m, i, a) => a.indexOf(m) === i);
     if (!g.members.includes(id)) g.members.push(id);
     if (g.holder === oldId) g.holder = id;
-    for (const map of [g.legs, g.prog, g.marks, g.nicks] as Map<number, unknown>[]) {
+    for (const map of [g.legs, g.prog, g.marks, g.nicks, g.joinedAt] as Map<number, unknown>[]) {
       if (map.has(oldId)) {
         map.set(id, map.get(oldId));
         map.delete(oldId);
@@ -410,6 +418,7 @@ export class Coop {
       warnT: 0,
       warned: false,
       rosterT: 0,
+      newT: -99,
       rosterAt: -99,
       leaderAt: now(),
       seen: now(),
@@ -525,7 +534,7 @@ export class Coop {
     const self = this.self;
     const returning = typeof data[1] === "number";
     if (id !== self && returning && data[1] !== id && g.members.includes(id) && !this.same(g, id, nick)) this.vacate(g, id);
-    const before = id === self ? 0 : this.formerId(g, id, nick, returning ? (data[1] as number) : 0);
+    const before = id === self ? 0 : this.formerId(g, id, nick, data[1]);
     if (before) this.swapId(g, before, id);
     if (id !== self || !g.rejoinT) g.nicks.set(id, nick);
     if (before && g.members.includes(self)) this.h.toast(`📡 ${nick} is back in '${def.title}'.`, "good");
@@ -552,12 +561,23 @@ export class Coop {
     return;
   }
 
-  private formerId(g: Group, id: number, nick: string, oldId: number): number {
+  private formerId(g: Group, id: number, nick: string, told: unknown): number {
     if (g.members.includes(id)) return 0;
     const byNick = g.members.find((m) => m !== this.self && g.nicks.get(m) === nick && !this.present(g, m));
     if (byNick) return byNick;
-    if (!oldId && g.members.includes(-id) && now() - g.backAt < JOIN_FRESH) return -id;
+    const oldId = Number(told) || 0;
+    if (!oldId && g.members.includes(-id) && !this.joinedAfter(g, -id, told) && now() - g.backAt < JOIN_FRESH) return -id;
     return oldId && oldId !== this.self && g.members.includes(oldId) && this.same(g, oldId, nick) ? oldId : 0;
+  }
+
+  private plainJoin(g: Group): (number | string)[] {
+    const age = Math.floor(now() - g.newT);
+    return age < AWAY_GRACE ? [g.host, `${NEWCOMER}${age}`] : [g.host];
+  }
+
+  private joinedAfter(g: Group, missing: number, told: unknown): boolean {
+    if (typeof told !== "string" || !told.startsWith(NEWCOMER)) return false;
+    return Number(told.slice(NEWCOMER.length)) < now() - (g.joinedAt.get(missing) ?? -99) - NEWCOMER_SLACK;
   }
 
   private answerJoin(host: number, g: Group, returning: boolean): void {
@@ -566,7 +586,7 @@ export class Coop {
     if (g.host === self) this.sendRoster(g);
     else if (returning) {
       g.joinedAt.set(self, now());
-      this.send("join", g.qid, [g.host]);
+      this.send("join", g.qid, this.plainJoin(g));
       this.sendRelay(g);
     }
   }
@@ -889,7 +909,7 @@ export class Coop {
       }
       if (g.host !== self && !g.away.size && t - g.leaderAt > LEADER_SILENT) {
         g.leaderAt = t;
-        this.send("join", g.qid, [g.host]);
+        this.send("join", g.qid, this.plainJoin(g));
       }
       if (g.doneSent && t - g.doneT > 5) g.doneSent = false;
       if (!g.started || g.doneSent || g.rejoinT) continue;

@@ -49,6 +49,7 @@ const ZAP = ['"Careful! Not the battery!" Sparks fly off the terminal.', '"AAH! 
 const BLOWN = '"Okay, okay, stop! We\'ll call a tow truck. Thanks anyway."';
 const PUSH_LABEL = Array.from({ length: PUSHES }, (_, i) => `Push the car (${i}/${PUSHES})`);
 const GAUGE = Array.from({ length: CELLS }, (_, i) => `Black clamp on bare engine metal ${gaugeText(i)}`);
+const CRANK_S = 2.2;
 const GIVEN_UP = '"We called a tow truck. Thanks anyway!"';
 
 export class FrozenCar {
@@ -61,6 +62,7 @@ export class FrozenCar {
   private clamps = 0;
   private sparks = 0;
   private clock = 0;
+  private crankFree = 0;
   private readonly crank = new Repeat(7, 13);
   private readonly done = new Set<number>();
   private readonly v = new THREE.Vector3();
@@ -119,8 +121,13 @@ export class FrozenCar {
     this.lastPush = now;
     if (!jump) {
       this.sound("grunt", c, 0.7);
-      this.sound("crank", c, 0.5, 0.8);
-      if (++this.pushes < PUSHES) return true;
+      if (++this.pushes < PUSHES) {
+        if (this.clock > this.crankFree) {
+          this.crankFree = this.clock + CRANK_S;
+          this.sound("crank", c, 0.5, 0.8);
+        }
+        return true;
+      }
     } else if (this.clamps < CLAMPS.length) {
       this.clamps++;
       this.sound("clack", c, 0.5, 1.5);

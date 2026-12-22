@@ -6,7 +6,7 @@ installBrowserStubs();
 const out = await build({
   stdin: {
     contents: [
-      `export { audio } from "./src/audio/index.ts";`,
+      `export { audio, ROTOR } from "./src/audio/index.ts";`,
       `export { hasSfx } from "./src/audio/sfx.ts";`,
       `export { Repeat } from "./src/audio/repeat.ts";`,
       `export { Rescue } from "./src/rescue/rescue.feature.ts";`,
@@ -71,6 +71,21 @@ M.audio.indoors = false;
 heard.length = 0;
 const names = () => heard.map((h) => h.name);
 
+const engine = { active: true, type: M.ROTOR, x: 1, y: 0, z: 0, v: 5 };
+M.audio.motors.push(engine);
+const slot = () => ({ eng: { set() {} }, tyre: { set() {} }, ref: null });
+const driven = [];
+M.audio.veh = [slot(), slot(), slot()];
+M.audio.driveSlot = (_slot, v) => driven.push(v);
+const walker = { player: { x: 0, z: 0, mode: "walk" } };
+const quietL = { siren: { set() {} } };
+M.audio.L = quietL;
+M.audio.trafficSounds(0.1, walker, null, true);
+ok(driven.length === 0, "an encounter's engine is silent while the game is paused");
+M.audio.trafficSounds(0.1, walker, null, false);
+ok(driven[0] === engine, "and is heard when it goes on");
+M.audio.motors.length = 0;
+
 const actors = new M.Actors();
 const rescue = new M.Rescue({
   heightAt: () => 0,
@@ -124,6 +139,8 @@ const h = tree.force(10, 0, 100);
 tree.update(0.1, null, 100);
 ok(heard.length === 0, "a tree already on the road makes no sound of its own");
 tree.receive("a", "prog", [M.seedDay(h), 1]);
+ok(heard.length === 0, "sawing done before a player joined is not heard again");
+tree.receive("a", "prog", [M.seedDay(h), 2]);
 ok(names().includes("saw") && heard[0].x === 10, "a friend's saw is heard at the tree");
 tree.receive("a", "prog", [M.seedDay(h), M.WORK]);
 ok(names().includes("treeCrack") && names().includes("crunch"), "the last stroke breaks the trunk");

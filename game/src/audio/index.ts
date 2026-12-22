@@ -710,7 +710,7 @@ export class GameAudio {
 
     this.liftSounds(dt, state, lt);
 
-    this.trafficSounds(dt, state, info.npcs);
+    this.trafficSounds(dt, state, info.npcs, info.paused);
     this.ambientOneShots(dt, p, mode, inside, hour, night);
 
     this.lastMode = mode;
@@ -1600,7 +1600,7 @@ export class GameAudio {
     }
   }
 
-  private trafficSounds(dt: number, s: SimState, npcs: unknown): void {
+  private trafficSounds(dt: number, s: SimState, npcs: unknown, paused = false): void {
     const L = this.L;
     const p = s.player;
     const lx = p.x,
@@ -1658,7 +1658,7 @@ export class GameAudio {
     if (Array.isArray(list)) for (const v of list) consider(v);
     if (Array.isArray(groomers)) for (const v of groomers) if (!list || !list.includes(v)) consider(v);
     if (Array.isArray(vs?.vehicles?.props)) for (const v of vs.vehicles.props) consider(v);
-    if (!this.indoors) for (const v of this.motors) consider(v);
+    if (!this.indoors && !paused) for (const v of this.motors) consider(v);
 
     for (let i = 0; i < 3; i++) {
       const slot = this.veh[i];

@@ -52,6 +52,10 @@ export class TreeJob {
     this.catchUp = CATCH_UP;
   }
 
+  heardFrom(from: string): boolean {
+    return this.others.has(from);
+  }
+
   receive(from: string, day: number, theirMine: number): boolean {
     if (day !== this.day || !Number.isFinite(theirMine)) return false;
     const n = Math.max(0, Math.min(WORK, Math.round(theirMine)));

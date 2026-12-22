@@ -101,7 +101,7 @@ export class UfoGlue {
     const leave = this.forced ? 0 : Math.max(0, time - (s.end - LEAVE_MIN)) / LEAVE_MIN;
     this.y = (Number.isFinite(g) ? g : 250) + ALTITUDE + Math.sin(clock * 0.7) * 3 + leave * leave * 1500;
     this.shown = true;
-    if (playing && this.hum.tick(dt)) audio.playOutdoors("ufoHum", this.x, this.y, this.z, { gain: 0.8, ref: 90 });
+    if (playing && this.hum.tick(dt)) audio.playOutdoors("ufoHum", this.x, this.y, this.z, { gain: 0.8, ref: 60 });
     const root = this.rig.root;
     root.visible = true;
     root.position.set(this.x, this.y, this.z);

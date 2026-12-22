@@ -181,8 +181,11 @@ export class FallenTree {
 
   receive(from: string, op: string, data: unknown[]): void {
     if (op !== "prog" || !this.job || data.length < 2) return;
+    // a first count may be sawing done long before this player joined
+    const sawing = this.job.heardFrom(from);
     if (this.job.receive(from, Number(data[0]), Number(data[1]))) {
-      this.sound("saw", { pitch: 0.92 });
+      if (sawing) this.sound("saw", { pitch: 0.92 });
+      else this.shown = -1;
       this.refresh();
     }
   }

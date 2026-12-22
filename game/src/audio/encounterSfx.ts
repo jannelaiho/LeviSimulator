@@ -71,14 +71,11 @@ defSfx("splat", 4, 0.6, (e, t, out, g, p) => {
   for (const d of [0.09, 0.19]) burst(e, t + d, out, "bandpass", rnd(900, 1600) * p, 4, 0.2 * g, 0.006, 0.07);
 });
 
-defSfx("ufoHum", 4, 4.6, (e, t, out, g, p) => {
+defSfx("ufoHum", 2, 4.6, (e, t, out, g, p) => {
   const gg = e.gain(0, out);
   e.osc("sine", 82 * p, t, 4.5, e.gain(0.6, gg));
-  e.osc("triangle", 123.5 * p, t, 4.5, e.gain(0.3, gg));
   const o = e.osc("sine", 390 * p, t, 4.5, e.gain(0.16, gg));
-  o.frequency.linearRampToValueAtTime(470 * p, t + 2.2);
-  o.frequency.linearRampToValueAtTime(390 * p, t + 4.5);
-  e.osc("sine", 5.2, t, 4.5, e.gain(11, o.frequency));
+  for (let i = 1; i <= 24; i++) o.frequency.linearRampToValueAtTime((390 + 80 * Math.sin((i / 24) * Math.PI) + (i % 2 ? 11 : -11)) * p, t + i * 0.1875);
   gg.gain.setValueAtTime(0.0001, t);
   gg.gain.linearRampToValueAtTime(0.7 * g, t + 1.3);
   gg.gain.setValueAtTime(0.7 * g, t + 3.2);

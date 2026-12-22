@@ -27,7 +27,8 @@ import {
   type Target,
 } from "./defs";
 import { RudolfView } from "./rudolf";
-import { PHONE } from "../ui/device";
+import { PHONE, TOUCH } from "../ui/device";
+import { GEAR_TOP } from "../ui/audioSettings";
 import { QuestTracker } from "./ui";
 import { spotTaken } from "../world/takenSpots";
 import { weather } from "../render/weather";
@@ -188,6 +189,8 @@ function makeBoot(): THREE.Group {
 
 type QuestView = { title: string; step: string; prog: string; who: string; target: Target | null };
 
+const DAY_LIST_PADDING = 20;
+
 export class QuestSystem {
   readonly places: QuestPlaces;
   readonly coop: Coop;
@@ -208,6 +211,7 @@ export class QuestSystem {
   private v = new THREE.Vector3();
   private camPos = new THREE.Vector3();
   private hudT = 0;
+  private dayListTall = "";
   private time = 0;
   private last = {
     x: 0,
@@ -1161,6 +1165,11 @@ export class QuestSystem {
         const top = Math.max(150, tl.offsetTop + tl.offsetHeight + 8);
         const want = `${top}px`;
         if (ev.style.top !== want) ev.style.top = want;
+        const tall = TOUCH ? "" : `min(56vh, ${Math.max(180, innerHeight - GEAR_TOP - DAY_LIST_PADDING - 8 - top)}px)`;
+        if (tall !== this.dayListTall) {
+          this.dayListTall = tall;
+          ev.style.maxHeight = tall;
+        }
       }
     }
   }

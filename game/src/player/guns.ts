@@ -226,7 +226,8 @@ export class GunGlue {
     );
     window.addEventListener("keydown", (e) => {
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = true;
-      if (e.code === "KeyG" && !e.repeat && keysOk() && this.drawn() && !this.keysTaken?.()) this.aimHeld = prefs.aimToggle && !TOUCH ? !this.aimHeld : true;
+      if (e.code === "KeyG" && !e.repeat && !e.metaKey && keysOk() && this.drawn() && !this.keysTaken?.())
+        this.aimHeld = prefs.aimToggle && !TOUCH ? !this.aimHeld : true;
     });
     window.addEventListener("keyup", (e) => {
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = false;

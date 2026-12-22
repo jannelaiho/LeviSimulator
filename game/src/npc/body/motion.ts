@@ -12,6 +12,8 @@ export interface Motion {
   armOut: number;
   wristL: number;
   wristR: number;
+  raiseL: number;
+  raiseR: number;
 }
 interface Spring {
   x: number;
@@ -27,7 +29,7 @@ interface State extends Motion {
 }
 
 const WRIST_REST = 0.2;
-const RELAXED = { hipX: 0, hipRoll: 0, headRoll: 0, shrug: 0, armOut: 0, wristL: WRIST_REST, wristR: WRIST_REST };
+const RELAXED = { hipX: 0, hipRoll: 0, headRoll: 0, shrug: 0, armOut: 0, wristL: WRIST_REST, wristR: WRIST_REST, raiseL: 0, raiseR: 0 };
 /** One per batch: the same look can be drawn by two batches in a frame. */
 export type Motions = WeakMap<Look, State>;
 const drawn = new WeakMap<Pose, State>();
@@ -61,6 +63,9 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   drawn.set(src, s);
   s.rest += clamp(resting(src) - s.rest, -dt * 7, dt * 4);
 
+  s.raiseL = raised(p.shL);
+  s.raiseR = raised(p.shR);
+
   const seed = look.seed ?? 0.37;
   const upright = Math.abs(p.rootPitch) < 0.6 && Math.abs(p.rootRoll) < 0.9 && p.hipL + p.hipR < 1.8 && !p.board && !p.xc;
   const skiing = upright && p.skis === 1;
@@ -86,8 +91,9 @@ export function moved(states: Motions, src: Pose, look: Look, time: number): Mot
   s.wristR = WRIST_REST - lag;
   const c = castOf(look);
   if (!skiing) bear(s, p, c, standing, walking);
+  if (c.stance && s.rest > 0) restArms(p, STANCES[c.stance], s.rest);
   if (walking > 0) walk(s, p, walking, 1 - armsBusy);
-  if (standing > 0) stand(s, p, standing, time, seed, c);
+  if (standing > 0) stand(s, p, standing, time, seed);
   if (skiing) ski(s, p, time, seed);
   return s;
 }
@@ -131,6 +137,12 @@ function walk(s: State, p: Pose, k: number, free: number): void {
   s.armOut += 0.05 * k * free;
 }
 
+/** How far the collarbone lifts for an arm: none up to shoulder height, all the way for an arm straight up. */
+const raised = (shoulder: number): number => {
+  const k = clamp((shoulder - 1.3) / 0.9, 0, 1);
+  return k * k * (3 - 2 * k);
+};
+
 /** How free the arms are: not at all once something is held or a pose has moved them on purpose. */
 function resting(p: RestPose & HandPose & SmokePose): number {
   if (!p.rest || p.cup || p.phone || p.poles || p.flag || p.shovel || p.held || p.cig) return 0;
@@ -171,9 +183,8 @@ function restArms(p: Pose, [l, r]: readonly [Arm | null, Arm | null], k: number)
   }
 }
 
-function stand(s: State, p: Pose, k: number, time: number, seed: number, c: Cast): void {
+function stand(s: State, p: Pose, k: number, time: number, seed: number): void {
   const lean = Math.tanh(Math.sin(time * 0.16 + seed * 20) * 5) * k;
-  if (c.stance && s.rest > 0) restArms(p, STANCES[c.stance], s.rest);
   const turn = Math.sin(time * 0.31 + seed * 11);
   s.hipX += lean * 0.06;
   s.hipRoll += lean * 0.16;

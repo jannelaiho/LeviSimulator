@@ -18,14 +18,14 @@ const out = await build({
       `export * from "./src/npc/skeleton.ts";`,
       `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
-      `export { idlePose, walkPose } from "./src/npc/anim.ts";`,
+      `export { idlePose, mixPose, walkPose } from "./src/npc/anim.ts";`,
       `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
       `export { ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
       `export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";`,
       `export { Graphics } from "./src/render/index.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
-      `export { Vector3 } from "three";`,
+      `export { Matrix4, Vector3 } from "three";`,
     ].join("\n"),
     resolveDir: process.cwd(),
     loader: "ts",
@@ -191,4 +191,27 @@ for (let i = 0; i < 90; i++) {
 }
 ok(Math.abs(last - copy.pose.elbowR) > 0.05, "a villager another player runs rests their arms here too");
 ok(jump < 0.3, `somebody who stops walking eases into it (largest step ${jump.toFixed(2)})`);
+
+const crossed = people.find((l) => l.cast.stance === 4);
+const off = new WeakMap();
+let step = 0;
+let prior = null;
+for (let i = 0; i < 60; i++) {
+  const p = M.idlePose(M.newPose(), 2, 5, 1);
+  if (i > 20) M.mixPose(p, M.walkPose(M.newPose(), (i - 20) * 0.2, 1.5), Math.min(1, (i - 20) / 8));
+  const now = M.moved(off, p, crossed, (clock += 16) / 1000).pose.elbowR;
+  if (prior !== null) step = Math.max(step, Math.abs(now - prior));
+  prior = now;
+}
+ok(step < 0.25, `somebody with crossed arms sets off without a snap (largest step ${step.toFixed(2)})`);
+
+const broad = people.find((l) => l.cast.wide > 0.9);
+const up = Object.assign(M.newPose(), { shL: 2.8, shR: 2.8, elbowL: 0.25, elbowR: 0.25, armOutL: 0.18, armOutR: 0.18 });
+const lifted = M.moved(new WeakMap(), up, broad, 1);
+const palm = (left) => {
+  const a = M.newArmFrame();
+  M.placeArm(a, new M.Matrix4(), lifted.pose, left, 1, lifted);
+  return new M.Vector3(0, -M.FARM, 0).applyMatrix4(a.fore);
+};
+ok(palm(true).x < -0.12 && palm(false).x > 0.12, "two raised arms clear the head instead of crossing in front of it");
 process.exit(failed ? 1 : 0);

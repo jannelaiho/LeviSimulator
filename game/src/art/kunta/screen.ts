@@ -5,6 +5,9 @@ import { Air } from "./air";
 import { AIR, Backdrop } from "./hour";
 import { glsl, INKS } from "./inks";
 import { clearHaze } from "./patch";
+import { SUN_GLSL } from "../sunDisc";
+
+export const SUN_R = 0.05;
 
 const VS = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }";
 const FS = `
@@ -12,7 +15,8 @@ uniform sampler2D tColor, tDepth, tAir;
 uniform vec4 uProj;
 uniform vec2 uRes, uSlide;
 uniform mat4 uCam;
-uniform vec3 uSky, uHill, uSun;
+uniform vec3 uSky, uHill;
+uniform vec4 uSun; // see placeSun
 uniform float uNight, uOutdoor, uS, uAir;
 uniform vec4 uWeather; // lid of cloud, row of clouds, falling snow, aurora curtain
 uniform float uReach, uQueue;
@@ -32,6 +36,14 @@ float sheets( float far ) { return 0.4 * smoothstep( 0.25, 0.32, far ) + 0.35 * 
 
 // lamplight marks alpha without adding colour: over the sky that is no smoke
 float puffAt( vec4 t ) { return smoothstep( 0.14, 0.32, t.a ) * step( 0.02, max( t.r, max( t.g, t.b ) ) ); }
+
+${SUN_GLSL}
+// the fells are bald, round and few
+float fells( float az ) {
+  float ridge = 0.028 + 0.010 * sin( az * 3.0 + 2.0 ) + 0.007 * sin( az * 7.0 + 4.6 );
+  float x = mod( az - 0.95 + 3.14159, 6.28318 ) - 3.14159, x2 = mod( az + 2.0 + 3.14159, 6.28318 ) - 3.14159;
+  return max( ridge, max( 0.13 * exp( -pow( abs( x ) / 0.85, 2.6 ) ), 0.072 * exp( -pow( abs( x2 ) / 0.7, 2.4 ) ) ) );
+}
 
 vec3 backcloth( vec3 d, float px ) {
   float el = asin( clamp( d.y, -1.0, 1.0 ) ), az = atan( d.x, -d.z );
@@ -55,10 +67,9 @@ vec3 backcloth( vec3 d, float px ) {
       c = mix( c, LINE, ink );
     }
   }
-  if ( uNight < 0.99 ) {
-    vec3 s = normalize( vec3( uSun.x, 0.17, uSun.z ) );
-    float r = acos( clamp( dot( d, s ), -1.0, 1.0 ) ) - 0.05;
-    c = mix( c, mix( r < 0.0 ? ${glsl(INKS.butter)} : c, LINE, pen( r, px, 1.1 * uS ) ), ( 1.0 - uNight ) * open );
+  if ( uNight < 0.99 && uSun.w > 0.02 ) {
+    float r = toSun( d, uSun, fells( uSun.x ) ) - ${SUN_R};
+    c = mix( c, mix( r < 0.0 ? ${glsl(INKS.butter)} : c, LINE, pen( r, px, 1.1 * uS ) ), ( 1.0 - uNight ) * open * smoothstep( 0.02, 0.12, uSun.w ) );
   }
   // clouds are all of one approved size, and wait in a row
   if ( uWeather.y > 0.02 && el > 0.2 && el < 0.5 ) {
@@ -72,10 +83,7 @@ vec3 backcloth( vec3 d, float px ) {
       c = mix( c, mix( body < 0.0 ? fill : c, LINE, pen( body, px, 1.0 * uS ) ), ( 1.0 - uWeather.z ) * smoothstep( 0.45, 0.65, grown ) );
     }
   }
-  // the fells are bald, round and few
-  float ridge = 0.028 + 0.010 * sin( az * 3.0 + 2.0 ) + 0.007 * sin( az * 7.0 + 4.6 );
-  float x = mod( az - 0.95 + 3.14159, 6.28318 ) - 3.14159, x2 = mod( az + 2.0 + 3.14159, 6.28318 ) - 3.14159;
-  ridge = max( ridge, max( 0.13 * exp( -pow( abs( x ) / 0.85, 2.6 ) ), 0.072 * exp( -pow( abs( x2 ) / 0.7, 2.4 ) ) ) );
+  float ridge = fells( az );
   if ( el < ridge ) c = uHill;
   return mix( c, LINE, pen( el - ridge, px, 0.9 * uS ) * ( 1.0 - uWeather.z ) );
 }
@@ -190,7 +198,7 @@ export class StripScreen implements ArtScreen {
   private readonly air: Air;
   private readonly cloth = new Backdrop();
 
-  constructor(private readonly sun: THREE.Vector3) {
+  constructor() {
     clearHaze();
     const depth = new THREE.DepthTexture(1, 1);
     depth.type = THREE.UnsignedIntType;
@@ -216,7 +224,7 @@ export class StripScreen implements ArtScreen {
         uCam: { value: new THREE.Matrix4() },
         uSky: { value: this.cloth.sky },
         uHill: { value: this.cloth.hill },
-        uSun: { value: this.sun },
+        uSun: { value: AIR.sun },
         uNight: { value: 0 },
         uOutdoor: { value: 1 },
         uS: { value: 1 },

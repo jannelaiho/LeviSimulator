@@ -12,12 +12,13 @@ import { minding } from "./queue";
 import { patchChunks } from "./patch";
 import { calmFloor, cutMist, inkPanorama, inkWater, municipalLayout, paintRoomMaterials, printSign } from "./rooms";
 import { drawBody, drawCrowd, printParts, snowMaster } from "./people";
-import { StripScreen } from "./screen";
+import { StripScreen, SUN_R } from "./screen";
+import { placeSun } from "../sunDisc";
+import { AIR } from "./hour";
 import { SNOW, SNOW_GLOW } from "./snow";
 import css from "./ui.css?inline";
 import { squareSpruce, stripTree, treeCards } from "./trees";
 
-const sun = new THREE.Vector3(0, 1, 0);
 const mark =
   (name: string, value = "") =>
   (m: THREE.Material) => {
@@ -29,12 +30,12 @@ const paper = () => new THREE.Color(INKS.paper);
 export default {
   setup: patchChunks,
   css,
-  screen: () => new StripScreen(sun),
+  screen: () => new StripScreen(),
   onSky(sky) {
     readSky(sky);
     sky.group.visible = false;
     sky.light.castShadow = false;
-    sun.copy(sky.light.position).normalize();
+    placeSun(sky, SUN_R, AIR.sun);
   },
   onFrame: minding,
   shaders: { snow: () => SNOW, snowGlow: () => SNOW_GLOW, snowNormal: () => "" },

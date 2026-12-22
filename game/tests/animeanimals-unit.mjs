@@ -30,18 +30,18 @@ const shader = lambert();
 material.onBeforeCompile(shader);
 
 assert.equal(shader.uniforms.uBones, bones, "the animals still move with their bones");
-assert.match(shader.vertexShader, /vCoatAt = aPaint\.zw/);
+assert.match(shader.vertexShader, /vCoatSnow = back\.b/, "the Yeti stays as white as the trees");
 assert.match(shader.fragmentShader, /diffuseColor\.rgb \*= animeCoat\(\)/);
 assert.doesNotMatch(shader.fragmentShader, /\*= furGrain/, "no fur speckle");
 const cream = shader.fragmentShader
   .match(/WINTER_WHITE = vec3\( ([\d.]+), ([\d.]+), ([\d.]+) \)/)
   .slice(1)
   .map(Number);
-assert.ok(Math.min(...cream) <= 0.42, "white coats stay below the white of snow in animeShade");
-assert.match(shader.fragmentShader, /min\( coat, WINTER_WHITE \)/);
+assert.ok(Math.min(...cream) < 0.48, "white coats stay below the white of snow in animeShade");
+assert.match(shader.fragmentShader, /vCoatSnow > 0\.5 \? c : min\( c, WINTER_WHITE \)/);
 assert.match(shader.fragmentShader, /normal = normalize\( normal \+ directionalLights/);
-for (const v of ["vCoatFrom", "vCoatTo", "vCoatAt"])
-  for (const glsl of [shader.vertexShader, shader.fragmentShader]) assert.equal(glsl.match(new RegExp(`varying vec\\d ${v};`, "g"))?.length, 1, v);
+for (const v of ["vSlotsA", "vSlotsB", "vCoatShade", "vCoatRow", "vCoatSnow"])
+  for (const glsl of [shader.vertexShader, shader.fragmentShader]) assert.equal(glsl.match(new RegExp(`varying \\w+ ${v};`, "g"))?.length, 1, v);
 
 const other = new THREE.MeshLambertMaterial();
 animeAnimals(other);

@@ -194,4 +194,94 @@ reset();
 reset();
 ok(M.decodeFixed("join", M.encodeFixed(CUT.id)) === null, "the previous client does not take a question for a fix");
 ok(M.decodeFixed("done", M.encodeAnswer(CUT.id)) === CUT.id, "the previous client reads an answer as a fix");
+{
+  const glue = await build({
+    stdin: {
+      contents: `export { default as feature } from "./src/fusebox/fusebox.feature.ts";`,
+      resolveDir: new URL("..", import.meta.url).pathname,
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    mainFields: ["module", "main"],
+    write: false,
+    logLevel: "silent",
+  });
+  const G = await import(`data:text/javascript;base64,${Buffer.from(glue.outputFiles[0].text).toString("base64")}`);
+  const cut = { id: "620000:blackout:0", kind: "blackout", x: 100, z: 50, start: 600, end: 700 };
+  const box = { x: 92, z: 44 };
+  const realNow = performance.now;
+  let secs = 1000;
+  performance.now = () => secs * 1000;
+  const game = (from) => {
+    const people = new Map();
+    const state = { time: from };
+    let frame = null;
+    const net = { client: { isOnline: true }, selfId: 1, remotes: { map: people }, sendQuest: () => true };
+    const services = { net, events: { rules: { active: () => cut }, setErrand() {} } };
+    G.feature.mount({
+      scene: { add() {}, remove() {} },
+      world: { heightAt: () => 0 },
+      get: (k) => services[k],
+      onFrame: (_when, f) => (frame = f),
+      state: () => state,
+      toast: () => {},
+      debug() {},
+      onDispose() {},
+      push() {},
+    });
+    net.onWelcome("levi-1", false);
+    const wait = (n) => {
+      for (let i = 0; i < n * 4; i++) {
+        secs += 0.25;
+        state.time += 0.125;
+        frame({ state, dt: 0.25, paused: true, playing: true });
+      }
+    };
+    return { net, people, wait, news: () => net.onQuest(4, "Ben", "done", M.FUSEBOX_QID, [cut.id]) };
+  };
+  const known = async (g) => {
+    let asked = 0;
+    g.net.sendQuest = (op) => (op === "done" && asked++, true);
+    g.net.onQuest(9, "Dan", "join", M.FUSEBOX_QID, [cut.id]);
+    run(3000);
+    return asked > 0;
+  };
+  const far = game(600);
+  far.people.set(4, { cur: { x: box.x + 400, z: box.z } });
+  far.wait(20);
+  far.news();
+  far.wait(5);
+  ok(!(await known(far)), "a fix told by a player who was never near the box is ignored");
+  const lag = game(600);
+  const ben = { cur: { x: box.x + 400, z: box.z } };
+  lag.people.set(4, ben);
+  lag.wait(20);
+  lag.news();
+  ok(!(await known(lag)), "one by a player still drawn far away is not believed at once");
+  ben.cur.x = box.x + 1;
+  lag.wait(4);
+  ok(await known(lag), "but it is as soon as they are seen at the box");
+  const quit = game(600);
+  quit.people.set(4, { cur: { x: box.x + 400, z: box.z } });
+  quit.wait(20);
+  quit.news();
+  quit.people.delete(4);
+  quit.wait(5);
+  ok(!(await known(quit)), "nor one by a player who was far away and left at once");
+  const back = game(600);
+  back.people.set(4, { cur: { x: box.x + 400, z: box.z } });
+  back.wait(20);
+  back.net.onWelcome("levi-1", true);
+  back.net.onQuest(4, "Ben", "done", M.FUSEBOX_QID, [cut.id, 1]);
+  ok(await known(back), "after a lost connection anyone may pass the news on");
+  const joined = game(630);
+  joined.people.set(4, { cur: { x: box.x + 400, z: box.z } });
+  joined.wait(20);
+  joined.news();
+  ok(await known(joined), "a player who came during the power cut believes anyone");
+  performance.now = realNow;
+}
+
 process.exit(bad ? 1 : 0);

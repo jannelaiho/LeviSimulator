@@ -1,8 +1,9 @@
 import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
-import { remoteAboard } from "../net/remotes";
+import { remoteAboard, remoteMount } from "../net/remotes";
+import { benchPose } from "../player/sit";
 import { PRIORITY, registerAction } from "../player/actions";
 import type { SimState } from "../sim";
-import { freeSeat, SEAT_LIFT, seatAt } from "./seats";
+import { freeSeat, lean, SEAT_LIFT, seatAt, tiltedSeat } from "./seats";
 import type { HeliPose, RemoteHelis } from "./remoteHelis";
 import { freezeInput } from "../player/freezeInput";
 import { PAX_SEATS, paxFromWire, paxToWire, type PaxWire } from "./wire";
@@ -23,13 +24,17 @@ const CAM_DIST = 16;
 const OUT_M = 3.4;
 /** seconds a line about the ride stays on the prompt line */
 const NOTE_S = 4;
+/** how quickly a passenger's body follows the cabin's lean, per second: at once, or it would swing out through the shell */
+const LEAN_K = 60;
+/** metres: the bench in the back over the cabin floor */
+const BENCH_M = 0.3;
 
 /** marks a save taken mid-ride, so loading it puts the player on the ground instead of in the sky */
 type Marked = SimState & { heliRide?: 1 };
 
 const _pax: PaxWire = { pilot: 0, seat: 0 };
 const _seat = { x: 0, z: 0 };
-const _own = { x: 0, y: 0, z: 0, yaw: 0, landed: true };
+const _own = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, landed: true };
 const _at = { x: 0, y: 0, z: 0, r: 3 };
 
 interface Ride {
@@ -64,6 +69,8 @@ const heliOf = (k: Ride, id: number): HeliPose | null => {
     _own.y = f.y;
     _own.z = f.z;
     _own.yaw = f.yaw;
+    _own.pitch = f.pitch;
+    _own.roll = f.roll;
     _own.landed = f.landed;
     return _own;
   }
@@ -273,17 +280,24 @@ function mountWire(k: Ride): void {
     if (!paxFromWire(s.vcol, _pax)) return;
     const h = heliOf(k, _pax.pilot);
     if (!h) return;
-    seatAt(h.x, h.z, h.yaw, _pax.seat, _seat);
-    s.x = _seat.x;
-    s.z = _seat.z;
-    s.y = h.y + SEAT_LIFT;
+    tiltedSeat(h, _pax.seat, s);
     s.yaw = h.yaw;
+  };
+
+  const prevPose = remoteMount.pose;
+  remoteMount.pose = (id, s, on, tp, look, y, time, dt) => {
+    const h = on && paxFromWire(s.vcol, _pax) ? heliOf(k, _pax.pilot) : null;
+    if (!h) return prevPose?.(id, s, on, tp, look, y, time, dt) ?? null;
+    benchPose(tp, time, id, BENCH_M, look.scale);
+    lean(h, tp);
+    return LEAN_K;
   };
 
   const prevBits = net.mountBits;
   net.mountBits = () => (k.pilot >= 0 && k.bound?.player.mode === "walk" ? paxToWire(k.pilot, k.seat) : (prevBits?.() ?? 0));
   ctx.onDispose(() => {
     net.mountBits = prevBits;
+    remoteMount.pose = prevPose;
     remoteAboard.rides = null;
     remoteAboard.at = null;
     if (k.pilot >= 0) {

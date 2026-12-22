@@ -8,6 +8,7 @@ import { hash01 } from "../npc/rng";
 import { power } from "../world/power";
 import { blownFuse, FUSEBOX_QID, FUSES, LINES, LOCKOUT_SECS, payFor, REACH } from "./rules";
 import { FixShare } from "./share";
+import { Witness } from "../net/witness";
 import { onFoot } from "../player/onFoot";
 import { artMaterial } from "../art/hooks";
 
@@ -20,6 +21,8 @@ declare module "../features/context" {
 const FIXED_KEY = "levi.fusebox.fixed";
 const ROOM_KEY = "levi.fusebox.room";
 const OFFSET: [number, number] = [-8, -6];
+/** The fix is told only once, and the fixer is drawn a moment late. */
+const LOOK_AGAIN_SECS = 3;
 
 function buildCabinet(): { group: THREE.Group; lamp: THREE.MeshBasicMaterial } {
   const group = new THREE.Group();
@@ -114,6 +117,9 @@ function createState(ctx: AppContext) {
     boxX: 0,
     boxZ: 0,
     wrongId: "",
+    witness: new Witness(),
+    watchedId: "",
+    doubted: new Map<number, { nick: string; op: string; data: unknown[]; at: number }>(),
     lockUntil: 0,
     live: null as Happening | null,
     forced: null as Happening | null,
@@ -181,6 +187,24 @@ function open(st: FuseSt) {
   });
 }
 
+function watch(st: FuseSt, h: Happening | null, time: number): void {
+  const t = performance.now() / 1000;
+  const id = h?.id ?? "";
+  if (id !== st.watchedId) {
+    st.watchedId = id;
+    st.doubted.clear();
+    st.witness.start(t, !!h && time - h.start < 1);
+  }
+  if (!h) return;
+  st.witness.watch(st.net.remotes.map, t, h.x + OFFSET[0], h.z + OFFSET[1]);
+  if (!st.doubted.size) return;
+  for (const [from, d] of st.doubted) {
+    if (t < d.at) continue;
+    st.doubted.delete(from);
+    if (st.net.remotes.map.has(from) && !st.witness.neverNear(from, t)) st.share.receive(d.op, d.data, d.nick, false);
+  }
+}
+
 function installFrame(st: FuseSt): void {
   st.ctx.onFrame(
     "afterNpcs",
@@ -193,6 +217,7 @@ function installFrame(st: FuseSt): void {
         st.state.wrong = 0;
         st.lockUntil = 0;
         st.share.newTrip();
+        st.watchedId = "";
         hide(st);
       }
       const minute = Math.floor(s.time);
@@ -202,6 +227,7 @@ function installFrame(st: FuseSt): void {
         if (h?.id !== st.wrongId) st.state.wrong = 0;
         st.wrongId = h?.id ?? "";
       }
+      watch(st, h, s.time);
       if (f.playing) st.share.tick(h, s.time);
       if (h && st.share.knows(h.id)) {
         power.cut = 0;
@@ -236,11 +262,16 @@ function installNet(st: FuseSt): void {
       prevQ?.(id, nick, op, qid, data);
       return;
     }
-    st.share.receive(op, data, nick, id === st.net.selfId);
+    const t = performance.now() / 1000;
+    if (op === "done" && st.witness.neverNear(id, t)) {
+      if (!st.doubted.has(id)) st.doubted.set(id, { nick, op, data, at: t + LOOK_AGAIN_SECS });
+    } else st.share.receive(op, data, nick, id === st.net.selfId);
   };
   const prevW = st.net.onWelcome;
   st.net.onWelcome = (room, resumed) => {
     prevW?.(room, resumed);
+    st.witness.missedSome();
+    st.doubted.clear();
     st.share.welcome(room);
   };
   st.ctx.onDispose(() => {

@@ -1332,6 +1332,11 @@ export class NpcShare {
     this.copies.delete(key);
   }
 
+  /** Copies that are not in the crowd's list of bodies: walkers already are. */
+  eachCopy(fn: (r: RemotePlayer) => void): void {
+    for (const c of this.copies.values()) if (c.kind !== NPC_KIND.walker) fn(c.r);
+  }
+
   /** each walker copy stands in the crowd as a body (src/npc pushes these into its list every frame) */
   private readonly pushProxies = (ctx: { bodies: Body[] }): void => {
     if (!this.copies.size || this.hidden) return;

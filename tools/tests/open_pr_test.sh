@@ -139,6 +139,19 @@ grep -Fq 'ctx.txt' "$tmp/out"
 [[ $(git rev-parse HEAD) = "$before" && ! -f .git/MERGE_HEAD && -z $(git status --porcelain) ]] ||
   { echo 'FAIL a conflicting --merge-main was left behind' >&2; exit 1; }
 
+# A new description alone leaves a branch that is behind as it is; asking for the merge, or a conflict, does not.
+(cd "$tmp/other" && g reset -q --hard HEAD~1 && printf 'y\n' >behind.txt && g add behind.txt && g commit -qm 'chore: behind' && g push -q -f origin m:main)
+export GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid
+before=$(git rev-parse HEAD)
+run 0 --body-file "$tmp/body.md"
+[[ $(git rev-parse HEAD) = "$before" && ! -f behind.txt ]] || { echo 'FAIL a new description moved the branch' >&2; exit 1; }
+(cd "$tmp/other" && sed -i.bak 's/l4/clash/' ctx.txt && rm ctx.txt.bak && g commit -qam 'fix: l4 again' && g push -q -f origin m:main)
+run 2 --body-file "$tmp/body.md"
+grep -Fq 'ctx.txt' "$tmp/out"
+(cd "$tmp/other" && g reset -q --hard HEAD~1 && g push -q -f origin m:main)
+run 0 --body-file "$tmp/body.md" --merge-main
+[[ $(git rev-parse HEAD) != "$before" && -f behind.txt ]] || { echo 'FAIL --merge-main was ignored with a new description' >&2; exit 1; }
+
 # A detached HEAD that sits at exactly one local branch is published as that branch; with none, the error names --branch.
 g checkout -q --detach
 run 0 --no-rebase

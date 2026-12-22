@@ -23,6 +23,8 @@ The issue lines go below the leading attribution lines (an HTML comment or "_Req
 --issue may be given more than once; --relation related writes "Related to #N" for a slice of an epic.
 If the branch is behind the base it is rebased onto it first. On a conflict the rebase is aborted, the branch is
   left as it was, and the conflicting files are listed. --no-rebase pushes the branch as it is.
+A run that only changes the title or description (no new commit, no conflict with the base) leaves the branch alone, so its
+  checks and review stay on the head; --merge-main brings it up to date anyway.
 A branch rewritten since its last push (a rebase) is pushed with --force-with-lease, and only when every commit
   on the remote branch is in HEAD, so it never drops a commit pushed from elsewhere.
 --merge-main (the default on claude/… branches) brings a branch that is behind the base up to date by merging the base in (committed as you, pushed with a
@@ -131,6 +133,7 @@ if [ -z "$branch" ]; then
   fi
 fi
 [ "$branch" != "$base" ] || fail "cannot open a pull request from the base branch"
+merge_asked=$merge_main
 case "$branch" in claude/*) merge_main=true ;; esac
 [ -z "$(git -C "$root" status --porcelain)" ] || fail "the worktree must be clean; commit or stash first"
 login=$(github_retry 'read who is signed in' gh api user --jq .login) || exit 2
@@ -159,6 +162,11 @@ case "$(git -C "$root" config user.email 2>/dev/null || true)" in
   ''|*@anthropic.com) sh "$(dirname "$0")/set-git-identity.sh" >&2 || true ;;
 esac
 start_head=$(git -C "$root" rev-parse HEAD)
+if [ -n "$existing" ] && [ -n "$title$body_file" ] && [ "$merge_asked" = false ] &&
+  [ "$start_head" = "$(printf '%s\n' "$existing" | jq -r .head.sha)" ] &&
+  git -C "$root" merge-tree --write-tree "$base_sha" HEAD >/dev/null 2>&1; then
+  rebase=false
+fi
 if [ "$merge_main" = true ] && [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
   printf 'open-pr: merging %s/%s into the branch\n' "$repo" "$base" >&2
   if ! merge_err=$(git -C "$root" merge -q --no-ff --no-edit "$base_sha" 2>&1); then

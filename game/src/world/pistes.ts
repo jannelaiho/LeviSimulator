@@ -1,5 +1,6 @@
 // Piste extras: coloured marker poles and evening-skiing floodlights.
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { DIFFICULTY_COLOR, type WorldFeatures } from "../types";
 import { type GlowMap, type LightSource, haloPoints } from "./lights";
 import { polylineLength, walkPolyline } from "./util";
@@ -71,6 +72,7 @@ totalEmissiveRadiance += mix(vec3(0.74), diffuseColor.rgb, 0.44) * smoothstep(1.
         );
     };
     markerMat.customProgramCacheKey = () => "piste-marker-storm";
+    artMaterial("pisteMarkers", markerMat);
     const mMesh = new THREE.InstancedMesh(mGeo, markerMat, markers.length);
     mMesh.name = "piste-markers";
     const m = new THREE.Matrix4();

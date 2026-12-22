@@ -12,6 +12,7 @@ import { snowInTheAir } from "./airMaterials";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
 import { ANIME_SNOW_F } from "./snow";
 import { AIR, animeWeather, hardVillageLight } from "./weatherPaint";
+import { animeGlass, animeLampPools, animeLayHeadlights, animeParkedPart, animeProps, animeThings, animeVehiclePart } from "./vehicles";
 
 const rush = { value: 0 };
 let auroraEvent: IUniform<number> | null = null;
@@ -82,6 +83,10 @@ export default {
         shader.fragmentShader = animePeople(shader.fragmentShader);
       };
     },
+    glass: animeGlass,
+    things: animeThings,
+    lampPools: animeLampPools,
+    props: animeProps,
     room: animeRoomPaint,
     outline(m) {
       m.fragmentShader = newMain(m.fragmentShader, ANIME_INK_MAIN);
@@ -98,9 +103,12 @@ export default {
     outline: (today) => ({ ...today, line: today.allowed ? 1 : 0, lineFar: 420, ao: 0 }),
     body: animeHeads,
     stormFogTint: () => 0,
+    vehiclePart: animeVehiclePart,
+    parkedPart: animeParkedPart,
     roomPlan: (today) => ({ ...today, lights: animeLamps(today) }),
     roomShade: () => [0.06],
   },
+  models: { layHeadlights: animeLayHeadlights },
   paintSky: animePalette,
   lowColor: animeTone,
   onSky,

@@ -221,7 +221,7 @@ ok(
   "event flames and fireworks are painted",
 );
 for (const [slot, material, lib] of [
-  ["snowPuff", new anime.THREE.SpriteMaterial(), "sprite"],
+  ["snowPuffs", new anime.THREE.SpriteMaterial(), "sprite"],
   ["looseSnow", new anime.THREE.PointsMaterial(), "points"],
 ]) {
   anime.artMaterial(slot, material);

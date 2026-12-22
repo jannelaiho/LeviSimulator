@@ -48,7 +48,7 @@ export class Roost {
     const map = softTexture();
     for (let i = 0; i < POOL; i++) {
       const m = new THREE.SpriteMaterial({ map, color: 0xf4f7fc, transparent: true, depthWrite: false, opacity: 0 });
-      artMaterial("snowPuff", m);
+      artMaterial("snowPuffs", m);
       const s = new THREE.Sprite(m);
       s.visible = false;
       s.frustumCulled = false;

@@ -75,7 +75,7 @@ export const snowInTheAir = {
     m.vertexShader = atEnd(m.vertexShader, ANIME_SPRAY_PARS_VS, ANIME_SPRAY_VS);
     paint(m, ANIME_SPRAY_FS);
   },
-  snowPuff(m) {
+  snowPuffs(m) {
     m.onBeforeCompile = dabShader;
   },
   spindrift(m) {

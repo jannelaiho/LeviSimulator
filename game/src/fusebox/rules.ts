@@ -23,6 +23,9 @@ export const LINES = {
 };
 
 export const FUSEBOX_QID = "fusebox";
+const readId = (data: unknown): string | null => (Array.isArray(data) && typeof data[0] === "string" && /^[\w:.-]{1,32}$/.test(data[0]) ? data[0] : null);
 export const encodeFixed = (id: string): string[] => [id];
-export const decodeFixed = (op: string, data: unknown): string | null =>
-  op === "done" && Array.isArray(data) && typeof data[0] === "string" && /^[\w:.-]{1,32}$/.test(data[0]) ? data[0] : null;
+export const encodeAnswer = (id: string): (string | number)[] => [id, 1];
+export const isAnswer = (data: unknown): boolean => Array.isArray(data) && data[1] === 1;
+export const decodeFixed = (op: string, data: unknown): string | null => (op === "done" ? readId(data) : null);
+export const decodeAsk = (op: string, data: unknown): string | null => (op === "join" ? readId(data) : null);

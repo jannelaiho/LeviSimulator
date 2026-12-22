@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { ActionKeys, available, promptFor, registerAction, HOLD_S } from "./src/player/actions.ts";`,
+    contents: `export { ActionKeys, available, debugAction, promptFor, registerAction, HOLD_S } from "./src/player/actions.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -12,7 +12,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { ActionKeys, available, promptFor, registerAction, HOLD_S } = await import(
+const { ActionKeys, available, debugAction, promptFor, registerAction, HOLD_S } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -199,6 +199,22 @@ try {
     log.length = 0;
   } finally {
     plain();
+  }
+  const door = registerAction({ id: "test:door", priority: 500, label: () => "Door", run: () => false });
+  try {
+    for (const now of [100, 101]) {
+      keys.press("E", state, now);
+      keys.release("E", state);
+    }
+    const before = debugAction(state);
+    ok(before.offered === "test:door", `the debug handle names the action E offers (${before.offered})`);
+    keys.press("E", state, 102);
+    keys.release("E", state);
+    const after = debugAction(state);
+    ok(after.ran === "test:e" && after.runs === before.runs + 1, `it names the action that ran, not one that declined (${after.ran})`);
+    log.length = 0;
+  } finally {
+    door();
   }
 } finally {
   e();

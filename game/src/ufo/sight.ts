@@ -3,10 +3,10 @@ import type { LandingWorld } from "../world/landing";
 
 type SightWorld = Pick<LandingWorld, "heightAt" | "climbShapes">;
 
-const FINE_M = 1;
+const FINE_M = 2;
 const COARSE_M = 15;
 /** no building stands higher above the ground than this */
-const TALLEST_M = 40;
+const TALLEST_M = 30;
 
 const near: ClimbShape[] = [];
 

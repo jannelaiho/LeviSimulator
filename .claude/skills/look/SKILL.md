@@ -48,7 +48,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--flags=a,b` | Adds `?flags=`. It works on a dev server only; a frozen build needs `VITE_FLAGS=a npx vite build` |
 | `--style <id>` | Opens the game in that art style (`game/src/art/README.md`), finished or not. Without it you get the one new players get; `today` is the world without a style |
 | `--front` | Camera in front of the avatar (also `@front=1` on one stop) |
-| `--do <js>` | Repeatable, run in order; `wait:<ms>` waits real time and `frames:<n>` waits that many animation frames. An expression with `L` = `window.__levi`, run at each stop before the picture: emote, spawn an NPC at a distance, teleport, open an app. A returned value is printed under `do` |
+| `--do <js>` | Repeatable, run in order; `wait:<ms>` waits real time and `frames:<n>` waits that many animation frames. An expression with `L` = `window.__levi`, run at each stop before the picture: emote, spawn an NPC at a distance, teleport, open an app. A returned value is printed under `do`. It is read when its step runs, before the settle frames: for a value that matches the picture, such as the prompt line at a new place, put a `--do frames:60` before the step that reads it |
 | `--shot <name>` | Saves `<out dir>/<name>.png`, or `<name>-<stop>.png` with several stops. Repeat it for several pictures in one start: each takes the `--do` steps given since the `--shot` before it, and `--date`, `--time`, `--weather` and `--cam` hold until given again (with several stops, give the first picture its own `--date`, `--time` and `--weather` if a later one has them). One line of output per picture; `--perf`, `--profile` and `--roots` measure once a stop, after the last |
 | `--hide <mesh>` | Repeatable. Leaves out every mesh under objects of that name, for the next `--shot` only. `*` stands for any letters (`"tuikku*"`), and `roads#2` is the second mesh under `roads`, for one without a name. Shadows go too. The line gets `hidden`, the number of meshes left out; a name that is not there stops the run and lists the names that are |
 | `--only <mesh>` | Repeatable. Draws nothing but those meshes, for the next `--shot` only; same names as `--hide`, which can take some out again |
@@ -64,7 +64,7 @@ To find which mesh causes a glitch, take one picture per suspect in one run:
 
 On software WebGL (cloud containers) it draws only the frames a picture needs (about a minute a stop); `--perf` and
 `--roots` need every frame and are slow there. Normal or `--gfx high` pictures: use `--size 640x360` (or smaller), one `--at` stop and `--freeze` or a small `--settle`; a normal run on the fell takes minutes and a lot of memory in the cloud, so try low first. Don't write a `run.sh --one` script just to get past the character
-creator: look.mjs does it. Needs a built `dist` served on a free port. For a quick offline look: `sh tests/e2e/look-serve.sh [--dist DIR] [port]` from `game/` builds into a private temp directory, serves it with `vite preview` and prints vite's "Local:" URL line when ready (`--dist DIR` serves a build you already have instead, and `VITE_FLAGS=<name>` in front goes into the build it makes); stop it by its process id, and its server stops with it. A second serve is refused by vite's command lock unless `--bypass-lock` is passed; the script passes it, as each serve has its own directory and port.
+creator: look.mjs does it. Needs a built `dist` served on a free port. For a quick offline look: `sh tests/e2e/look-serve.sh [--dist DIR] [port]` from `game/` builds into a private temp directory, serves it with `vite preview` and prints vite's "Local:" URL line when ready (`--dist DIR` serves a build you already have instead, and `VITE_FLAGS=<name>` in front goes into the build it makes); stop it by its process id, and its server stops with it. A port that is already in use is refused before the build, so an old server cannot answer in place of yours. A second serve is refused by vite's command lock unless `--bypass-lock` is passed; the script passes it, as each serve has its own directory and port.
 
 ## Menus: use `look-menus.mjs` first
 
@@ -110,6 +110,18 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
 
 `gallery.html` (every person and animal in a row) and `rooms.html` exist only on the dev server (`npm run dev`). A built
 preview silently opens the game at those addresses instead.
+
+## A whole day in one style: `style-day.mjs`
+
+After a change to an art style, `style-day.mjs` walks one game day (square, lift, run, cabin, night drive, storm, party, sky, dream, club, phone, sunrise, goats) and puts Painted beside Comic strip (`kunta`, the only other style it takes) in `sheet.jpg`. It is a hand tool, not part of `test:pr`.
+
+```sh
+sh tests/e2e/look-serve.sh 8901                                               # in the background
+node tests/e2e/style-day.mjs http://127.0.0.1:8901 /tmp/day kunta             # everything, about half an hour in the cloud
+node tests/e2e/style-day.mjs http://127.0.0.1:8901 /tmp/day kunta storm club  # some groups; an unknown name lists them
+```
+
+A group that has all its pictures is not shot again, so a stopped run goes on where it was. Give each build its own out directory. A group whose step fails, such as on a renamed debug handle, keeps no pictures and the run exits 1.
 
 ## Moving pictures
 

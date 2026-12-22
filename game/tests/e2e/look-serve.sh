@@ -11,6 +11,10 @@ if [ "${1-}" = --dist ]; then
   shift 2
 fi
 [ "$#" -le 1 ] || { echo "look-serve: usage: look-serve.sh [--dist DIR] [port]" >&2; exit 2; }
+if [ -n "${1-}" ] && ! node -e 'require("net").createServer().once("error",()=>process.exit(1)).listen(Number(process.argv[1]),"127.0.0.1",function(){this.close()})' "$1"; then
+  echo "look-serve: port $1 is in use. Pictures from it would show the build its server has, not yours: stop it or pick another port." >&2
+  exit 2
+fi
 dir=$(mktemp -d "${TMPDIR:-/tmp}/look-dist.XXXXXX")
 child=
 cleanup() {

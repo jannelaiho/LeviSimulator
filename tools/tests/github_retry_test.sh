@@ -19,6 +19,8 @@ Get "https://api.github.com/repos/o/r": net/http: TLS handshake timeout
 Get "https://api.github.com/repos/o/r": read tcp 10.0.0.1:1->2.2.2.2:443: read: operation timed out
 Get "https://api.github.com/repos/o/r": EOF
 Get "https://api.github.com/repos/o/r": http2: client connection lost
+Get "https://api.github.com/repos/o/r": Bad Gateway
+fatal: unable to access 'https://github.com/o/r.git/': CONNECT tunnel failed, response 502
 unexpected EOF
 fatal: unable to access 'https://github.com/o/r.git/': The requested URL returned error: 503
 fatal: unable to access 'https://github.com/o/r.git/': Could not resolve host: github.com

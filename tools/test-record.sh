@@ -79,7 +79,8 @@ post_record() {
   [ "$(git -C "$root" rev-parse HEAD)" = "$sha" ] || { echo 'HEAD moved' >&2; return 1; }
   posted=$(gh_list_once "repos/$repo/issues/$pr/comments?per_page=100") || return 1
   posted=$(printf '%s\n' "$posted" | newest_record |
-    jq -r --arg b "$body" 'select(.body == $b or (.body | startswith($b + "\n"))) | .html_url') || return 1
+    jq -r --arg b "$body" 'def retried: contains("\n- Passed on retry: ");
+      select((.body + "\n" | startswith($b + "\n")) and (.body | retried) == ($b | retried)) | .html_url') || return 1
   [ -z "$posted" ] || { printf '%s\n' "$posted"; return 0; }
   gh api "repos/$repo/issues/$pr/comments" -f body="$body" --jq .html_url
 }

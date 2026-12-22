@@ -94,6 +94,7 @@ DOWN=99 DOWN_AT=ready ship 2 'could not mark pull request 7 ready for review' --
 DRAFT=false LABEL='ready to merge' DOWN=99 DOWN_AT='-X DELETE' ship 2 'could not take the old label off' --confirm
 ! grep -q '^label$' "$CALLS"
 DOWN=2 DOWN_AT='--jq .merged' ship 0 'MERGED pull request 7' --confirm
+OUTCOME=refuse REFUSAL='Merged, but the clean-up after it failed' DOWN=999 DOWN_AT='--jq .merged' ship 1 'GitHub did not confirm it within 0 s' --confirm --timeout 0
 unset DOWN_WITH
 DRAFT=false LABEL='ready to merge' LOST=unlabel ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CALLS")" = 'unlabel unlabel label' ]

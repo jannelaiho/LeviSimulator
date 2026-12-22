@@ -133,6 +133,10 @@ LOST=footer rec post "$head" 'smoke|lift' T0 '' --confirm >/dev/null 2>&1
 # The later command does not post again either.
 rec post "$head" 'smoke|lift' T0 '' --confirm >/dev/null
 [ "$(posts)" = 1 ]
+# A clean rerun replaces a record that says "Passed on retry".
+rec post "$head" 'smoke|lift' T0 lift --confirm >/dev/null
+rec post "$head" 'smoke|lift' T0 '' --confirm >/dev/null
+[ "$(posts)" = 3 ] && ! grep -Fq 'Passed on retry' "$POSTED"
 down
 : >"$POSTED"
 LOST=dropped rec post "$head" 'smoke|lift' T0 '' --confirm >/dev/null 2>&1

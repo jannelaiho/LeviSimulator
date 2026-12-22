@@ -173,7 +173,10 @@ while :; do
       | select((.body // "") | startswith("Not merged:") or startswith("Merged, but"))][-1].body // ""')
   if [ -n "$answer" ]; then
     # "Merged, but the clean-up failed" comes once GitHub reports the merge, so the next check sees it merged.
-    case "$answer" in "Merged, but"*) [ -n "$cleanup" ] || printf '%s\n' "$answer"; cleanup=$answer; continue ;; esac
+    case "$answer" in "Merged, but"*) [ -n "$cleanup" ] || printf '%s\n' "$answer"; cleanup=$answer
+      [ "$waited" -ge "$timeout" ] || continue
+      fail "the workflow says it merged, but GitHub did not confirm it within $timeout s; look at https://github.com/$repo/pull/$pr" 1 ;;
+    esac
     test_summary
     printf '%s\n' "$answer"
     case "$answer" in *'GitHub was down'*) fail "NOT MERGED: GitHub was down; nothing needs fixing. Run the same command again in a few minutes: $again" 1 ;; esac

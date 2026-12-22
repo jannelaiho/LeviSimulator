@@ -273,7 +273,7 @@ cd "$root"
 if [ -z "$existing" ]; then
   gh api "repos/$repo/pulls" -f title="$title" -f head="$head_owner:$branch" -f base="$base" \
     -F body=@"$body_with_issue" -F draft="$draft" --jq .html_url ||
-    fail "the branch is pushed, but GitHub did not confirm the pull request; run the same command again"
+    fail "the branch is pushed, but GitHub did not confirm the pull request; fix the refusal above if there is one, else run the same command again"
 else
   number=$(printf '%s\n' "$existing" | jq -r .number)
   update="update the title or description of pull request $number"

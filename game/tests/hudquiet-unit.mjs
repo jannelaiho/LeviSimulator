@@ -21,14 +21,18 @@ ok(isMoving(true, 2) && !isMoving(true, 0.5), "once moving it stays so until it 
 ok(isMoving(false, -3), "reversing is moving too");
 
 const fold = new TaskFold();
-ok(!fold.update("", 0), "no task, nothing opens");
-ok(fold.update("Skis|Rent skis, 120 m|", 1000), "a new task opens in full");
-ok(!fold.update("Skis|Rent skis, 90 m|", 1000 + TASK_OPEN_MS), "it folds after a while, and a distance counting down does not open it");
-ok(fold.update("Skis|Buy a pass, 90 m|", 20_000), "it opens again when the task moves on");
-ok(!fold.update("Skis|Buy a pass, 90 m|", 40_000), "and folds again");
+const after = (task, now) => {
+  fold.read(task, now);
+  return fold.isOpen(now);
+};
+ok(!after("", 0), "no task, nothing opens");
+ok(after("Skis|Rent skis, 120 m|", 1000), "a new task opens in full");
+ok(!after("Skis|Rent skis, 90 m|", 1000 + TASK_OPEN_MS), "it folds after a while, and a distance counting down does not open it");
+ok(after("Skis|Buy a pass, 90 m|", 20_000), "it opens again when the task moves on");
+ok(!after("Skis|Buy a pass, 90 m|", 40_000), "and folds again");
 fold.open(50_000);
-ok(fold.update("Skis|Buy a pass, 90 m|", 50_100), "a tap opens it");
-ok(!fold.update("", 60_000), "a finished task opens nothing");
+ok(after("Skis|Buy a pass, 90 m|", 50_100), "a tap opens it");
+ok(!after("", 60_000), "a finished task opens nothing");
 
 const queue = [{ after: true }, { life: 2000 }];
 ok(nextAt(queue, true) === 1, "while driving an achievement waits and other messages pass it");

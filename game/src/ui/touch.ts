@@ -370,9 +370,6 @@ export class TouchControls {
     };
     this.menuBtn.addEventListener("touchstart", swallow, { passive: false });
     this.menuBtn.addEventListener("touchend", (e) => (swallow(e), this.setMenu(!this.menuOpen)), { passive: false });
-    this.bailEntry = this.menuEntry("Bail out", () => {
-      if (driveActionOf(this.c.e) === "bail" || driveActionOf(this.c.e) === "exit") tapKey("KeyE");
-    });
     this.radioEntry = this.menuEntry(
       MENU.radio,
       () => {
@@ -388,6 +385,9 @@ export class TouchControls {
     this.menuEntry(MENU.settings, () => document.querySelector<HTMLElement>(".snd-btn")?.click());
     touchFullscreenEntry(this.top, () => this.setMenu(false));
     if (o.toTitle) this.menuEntry(MENU.title, o.toTitle);
+    this.bailEntry = this.menuEntry("Bail out", () => {
+      if (driveActionOf(this.c.e) === "bail" || driveActionOf(this.c.e) === "exit") tapKey("KeyE");
+    });
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.fBtn = this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
@@ -664,8 +664,7 @@ export class TouchControls {
       this.wordsT = 0;
     }
     root.toggle("drive-moving", this.m3.moving);
-    const open = this.fold.update(this.task, performance.now());
-    root.toggle("task-open", quiet && open);
+    root.toggle("task-open", quiet && this.fold.isOpen(performance.now()));
     const bail = mode === "drive" && driveActionOf(c.e) === "bail";
     show(this.bailEntry, bail);
     show(this.radioEntry, !!c.radio);
@@ -675,14 +674,17 @@ export class TouchControls {
     if (bail && name !== this.bailName) this.bailEntry.textContent = this.bailName = name;
   }
 
-  private task = "";
   private fold = new TaskFold();
+  /** Reads what the cards hold, not what shows: folding hides some, which would count as a new task. */
   private readTask(): void {
     let task = "";
-    for (const q of document.querySelectorAll<HTMLElement>(".hud-tl .qt")) {
-      if (q.offsetParent) task += `${q.querySelector(".qt-t")?.textContent ?? ""}|${q.querySelector(".qt-s")?.textContent ?? ""}|`;
+    for (const q of document.querySelectorAll<HTMLElement>(".hud-tl .qt.show")) {
+      if (q.style.display === "none") continue;
+      task = `${q.querySelector(".qt-t")?.textContent ?? ""}|${q.querySelector(".qt-s")?.textContent ?? ""}`;
+      break;
     }
-    this.task = task;
+    this.fold.read(task, performance.now());
+    document.documentElement.classList.toggle("has-task", !!task);
   }
 
   private onTask = (e: Event): void => {
@@ -1227,6 +1229,7 @@ function shortQ(label: string): string {
 export const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICON = {
   door: svg('<path d="M6 21V3h12v18M3 21h18M14.5 12h.5"/>'),
+  out: svg('<path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4"/>'),
   car: svg('<path d="M3 16v-4l2.2-5h13.6L21 12v4zM3 12h18"/><circle cx="7" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/>'),
   lift: svg('<path d="M2 4l20 3M12 5.6V11M7 11h10v4H7zM8.5 15v4M15.5 15v4"/>'),
   talk: svg('<path d="M4 5h16v11H9.5L5 20v-4H4z"/>'),
@@ -1259,6 +1262,7 @@ export const ICON = {
 };
 export type IconName = keyof typeof ICON;
 const E_ICONS: [RegExp, IconName][] = [
+  [/^get out$/, "out"],
   [/\b(jump off|let go|get off|stand up|bail out|step down)\b/, "down"],
   [/\b(get in|get out|drive|hop in|steal|ride along|taxi|take the wheel|bonnet|brush)\b/, "car"],
   [/\b(ride|lift|gondola|chairlift|board)\b/, "lift"],

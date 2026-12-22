@@ -93,16 +93,28 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .tc-g{right:calc(232px*var(--u));bottom:calc(104px*var(--u))}
 .tc .b.tc-emo{right:calc(214px*var(--u));bottom:22px}
 /* compact USE (driving, gun drawn): a pill above the cluster */
-/* Driving dock: three equal columns from the right (gas; brake with the handbrake on it; horn). Every small button is one size,
-   and the way out sits on top of the gas. An action worth stopping for is two columns wide and bright. */
-.tc[data-m=drive]{--w:calc(84px*var(--u));--s:max(44px,calc(44px*var(--u)));--p:calc(var(--w) + 8px + var(--s))}
-.tc[data-m=drive] .b:is(.tc-e,.tc-h,.drv){width:var(--w);height:var(--s)!important;padding:0 4px;border-radius:12px;font:600 13px/1.1 var(--f-body);letter-spacing:0;text-transform:none}
-@media (max-width:620px){.tc[data-m=drive]{--u:.82}.tc[data-m=drive] .b.hb{padding:0;font-size:12px}}
-.tc[data-m=drive] .b.tc-e{right:16px;bottom:calc(24px + var(--p));justify-content:center}
+/* Driving: buttons are drawn small, so the road shows. The invisible ::after around each keeps what a thumb can hit large;
+   the areas meet between two buttons and never overlap. */
+.tc[data-m=drive]{--big:max(44px,calc(52px*var(--u)));--row:calc(18px + var(--big) + 14px);--col:calc(var(--big) + 28px)}
+.tc[data-m=drive] .b:is(.tc-e,.tc-h,.hb){width:44px;height:44px!important;padding:0;border:2px solid transparent;border-radius:50%;background-clip:padding-box;justify-content:center}
+.tc[data-m=drive] .b:is(.tc-e,.tc-h,.hb) .ic{width:20px;height:20px}
+.tc[data-m=drive] .b:is(.gas,.brk){bottom:18px;width:var(--big);height:var(--big)!important;padding:0;border-radius:50%;font:600 12px/1 var(--f-body);letter-spacing:0;text-transform:none}
+.tc[data-m=drive] .b:is(.tc-e,.tc-h,.hb,.gas,.brk)::after{content:"";position:absolute;inset:-6px}
+.tc[data-m=drive] .b.gas{right:18px;background:var(--sign);color:var(--ink)}
+.tc[data-m=drive] .b.gas.dn{background:var(--paper)}
+.tc[data-m=drive] .b.gas::after{inset:-26px -18px -18px -14px}
+.tc[data-m=drive] .b.brk{right:calc(18px + var(--col))}
+.tc[data-m=drive] .b.brk::after{inset:-12px -14px -18px}
+.tc[data-m=drive] .b.hb{right:calc(18px + var(--col) + (var(--big) - 44px)/2);bottom:var(--row)}
+.tc[data-m=drive] .b.hb::after{inset:-10px -10px 0}
+.tc[data-m=drive] .b.tc-h{right:calc(18px + 2*var(--col));bottom:18px}
+.tc[data-m=drive] .b.tc-h::after{inset:-14px -6px -18px -14px}
+.tc[data-m=drive] .tc-h .cap{display:none}
+.tc[data-m=drive] .b.tc-e{right:calc(18px + (var(--big) - 44px)/2);bottom:calc(var(--row) + 20px)}
 .tc[data-m=drive] .b.tc-e .t{font-size:13px;line-height:1.1}
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e:not(.dn){background:var(--plate);color:var(--paper)}
-.tc[data-m=drive][data-drive-action=exit] .b.tc-e :is(.ic,.h),.tc[data-m=drive][data-drive-action=bail] .b.tc-e{display:none!important}
-.tc[data-m=drive][data-drive-action=context] .b.tc-e{width:calc(2*var(--w) + 8px);height:max(48px,var(--s))!important;padding:0 10px;justify-content:flex-start}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e:not(.dn){background-color:var(--plate);color:var(--paper)}
+.tc[data-m=drive][data-drive-action=exit] .b.tc-e .tx,.tc[data-m=drive][data-drive-action=bail] .b.tc-e{display:none!important}
+.tc[data-m=drive][data-drive-action=context] .b.tc-e{width:auto;max-width:176px;padding:0 12px;border-radius:22px;justify-content:flex-start}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e .t{-webkit-line-clamp:2}
 .tc[data-m=gun] .b.tc-e{right:16px;bottom:calc(178px*var(--u));width:calc(150px*var(--u));height:48px;border-radius:24px}
 .tc[data-m=gun] .b.tc-e .h{display:none}
@@ -123,17 +135,11 @@ html.phone:has(.tc[data-m=gun]) .fg-sheet{left:auto;right:calc(220px + env(safe-
 .tc:is([data-m=derby],[data-m=conga],[data-m=crashed]) .tc-h{display:none!important}
 .tc[data-m=gun] .b.tc-h{right:26px;bottom:calc(112px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))}
 .tc[data-m=gun] .tc-h .cap{font-size:11px}
-.tc[data-m=drive] .b.tc-h{right:calc(32px + 2*var(--w));bottom:16px}
-.tc[data-m=drive] .tc-h .cap{display:none}
 /* ---- extra buttons (only in their mode) */
 .tc .x3{display:none}
 .tc .b.x3{}
 .tc[data-m=drive] .x3.drv,.tc[data-m=gun] .x3.gun.on,.tc[data-m=mount] .x3.mnt,.tc[data-m=derby] .x3.dby{display:flex}
 .tc.tc-passenger[data-m=drive] .x3.drv:is(.gas,.brk,.hb){display:none}
-.tc[data-m=drive] .b.gas{right:16px;bottom:16px;height:var(--p)!important;font-size:16px;background:var(--sign);color:var(--ink)}
-.tc[data-m=drive] .b.gas.dn{background:var(--paper)}
-.tc[data-m=drive] .b.brk{right:calc(24px + var(--w));bottom:16px;height:var(--w)!important;font-size:16px}
-.tc[data-m=drive] .b.hb{right:calc(24px + var(--w));bottom:calc(24px + var(--w))}
 /* Walking stays quiet. Combat controls appear only during an active exchange. */
 .tc:is([data-m=foot],[data-m=ski]).tc-combat .x3.ft{display:flex}
 .tc[data-m=foot].tc-combat .b.x3.grd{font-size:11px}
@@ -233,6 +239,7 @@ export function padFor(mg: string): PadBtn[] | null {
   return null;
 }
 
+const HANDBRAKE = `<span class="ic" role="img" aria-label="Handbrake"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M10.4 15V9h2a1.7 1.7 0 0 1 0 3.5h-2M4.6 6.6a9.5 9.5 0 0 0 0 10.8M19.4 6.6a9.5 9.5 0 0 1 0 10.8"/></svg></span>`;
 const V = new THREE.Vector3();
 
 export class TouchModes {
@@ -284,7 +291,7 @@ export class TouchModes {
     this.el.prepend(this.tagsEl);
     this.btn("drv pedal gas", "Gas", (d) => ((this.gas = d), h.restick()));
     this.brakeBtn = this.btn("drv pedal brk", "Brake", (d) => ((this.brake = d), h.restick()));
-    this.handBtn = this.btn("drv hb", "Handbrake", (d) => h.send("Space", d));
+    this.handBtn = this.btn("drv hb", HANDBRAKE, (d) => h.send("Space", d));
     this.fireBtn = this.btn("gun fire", "Fire", () => {});
     this.fireButton(this.fireBtn);
     this.aimBtn = this.btn("gun aim", "Aim", (d) => d && this.setAim(!this.aimOn));
@@ -445,7 +452,7 @@ export class TouchModes {
     if (m === "gun") this.gunUpdate();
     this.moving = m === "drive" && isMoving(this.moving, c.speed ?? 0);
     this.handBtn.classList.toggle("hide", !this.moving && !this.handBtn.classList.contains("dn"));
-    const brake = this.moving && (c.speed ?? 0) > 0 ? "Brake" : "Reverse";
+    const brake = this.moving && (c.speed ?? 0) > 0 ? "Brake" : "Back";
     if (brake !== this.brakeLabel) this.brakeBtn.textContent = this.brakeLabel = brake;
     if (this.talkBtn) {
       const unheard = m === "foot" || m === "ski" || m === "lift" || (m === "drive" && !voiceApi.touchTalking?.() && !voiceApi.heard?.());

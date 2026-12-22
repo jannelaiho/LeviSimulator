@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { questNet } from "./helpers/questNet.mjs";
 
 const out = await build({
   stdin: {
@@ -218,7 +219,7 @@ ok(M.decodeFixed("done", M.encodeAnswer(CUT.id)) === CUT.id, "the previous clien
     const people = new Map();
     const state = { time: from };
     let frame = null;
-    const net = { client: { isOnline: true }, selfId: 1, remotes: { map: people }, sendQuest: () => true };
+    const net = { client: { isOnline: true }, selfId: 1, remotes: { map: people }, sendQuest: () => true, ...questNet() };
     const services = { net, events: { rules: { active: () => cut }, setErrand() {} } };
     G.feature.mount({
       scene: { add() {}, remove() {} },
@@ -239,12 +240,12 @@ ok(M.decodeFixed("done", M.encodeAnswer(CUT.id)) === CUT.id, "the previous clien
         frame({ state, dt: 0.25, paused: true, playing: true });
       }
     };
-    return { net, people, wait, news: () => net.onQuest(4, "Ben", "done", M.FUSEBOX_QID, [cut.id]) };
+    return { net, people, wait, news: () => net.hearQuest(4, "Ben", "done", M.FUSEBOX_QID, [cut.id]) };
   };
   const known = async (g) => {
     let asked = 0;
     g.net.sendQuest = (op) => (op === "done" && asked++, true);
-    g.net.onQuest(9, "Dan", "join", M.FUSEBOX_QID, [cut.id]);
+    g.net.hearQuest(9, "Dan", "join", M.FUSEBOX_QID, [cut.id]);
     run(3000);
     return asked > 0;
   };
@@ -274,7 +275,7 @@ ok(M.decodeFixed("done", M.encodeAnswer(CUT.id)) === CUT.id, "the previous clien
   back.people.set(4, { cur: { x: box.x + 400, z: box.z } });
   back.wait(20);
   back.net.onWelcome("levi-1", true);
-  back.net.onQuest(4, "Ben", "done", M.FUSEBOX_QID, [cut.id, 1]);
+  back.net.hearQuest(4, "Ben", "done", M.FUSEBOX_QID, [cut.id, 1]);
   ok(await known(back), "after a lost connection anyone may pass the news on");
   const joined = game(630);
   joined.people.set(4, { cur: { x: box.x + 400, z: box.z } });

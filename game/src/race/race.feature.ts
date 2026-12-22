@@ -520,11 +520,7 @@ export default defineFeature("race", {
         return !!c && !c.interior && Math.hypot(c.x - r.x, c.z - r.z) <= NEAR_R;
       },
     );
-    const prevQ = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === RACE_QID) book.onMsg(id, nick, op, data, now(k));
-      else prevQ?.(id, nick, op, qid, data);
-    };
+    const stopListening = net.listenQuest(RACE_QID, (id, nick, op, data) => book.onMsg(id, nick, op, data, now(k)));
 
     const k: Ctl = {
       ctx,
@@ -567,7 +563,7 @@ export default defineFeature("race", {
     ctx.debug("race", handle);
     ctx.onDispose(() => {
       for (const o of offs) o();
-      net.onQuest = prevQ;
+      stopListening();
       const at = scores.extras.indexOf(page);
       if (at >= 0) scores.extras.splice(at, 1);
       aim(k, null, 0);

@@ -42,13 +42,10 @@ export default defineFeature("barShare", {
       interiors.chatBubble(winner, nickOf(winner), resultLine(GAME_ARM, 1, secs)!, false);
     };
 
-    const prev = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === ARM_QID) {
-        if (op === "leave" || op === "done" || sameRoom(id)) duel.onMsg(id, op, data, performance.now() / 1000);
-        return;
-      }
-      if (qid !== BARGAME_QID) return prev?.(id, nick, op, qid, data);
+    const stopArm = net.listenQuest(ARM_QID, (id, _nick, op, data) => {
+      if (op === "leave" || op === "done" || sameRoom(id)) duel.onMsg(id, op, data, performance.now() / 1000);
+    });
+    const stopBarGame = net.listenQuest(BARGAME_QID, (id, nick, op, data) => {
       if (id === net.selfId || !sameRoom(id)) return;
       if (op === "mark" && data.length === 3) {
         const [, u, v] = data as number[];
@@ -58,7 +55,7 @@ export default defineFeature("barShare", {
         const line = resultLine(data[0], data[1], data[2]);
         if (line) interiors.chatBubble(id, nick || net.remotes.map.get(id)?.nick || "A friend", line, false);
       }
-    };
+    });
 
     interiors.bar.share = {
       dart: (u, v) => send("mark", [0, boardMm(u), boardMm(v)]),
@@ -72,6 +69,8 @@ export default defineFeature("barShare", {
       duel.tick(f.dt, performance.now() / 1000);
     });
     ctx.onDispose(() => {
+      stopArm();
+      stopBarGame();
       interiors.bar.share = null;
       duel.link = duel.onChallenge = duel.onWatched = null;
       events.karaoke.onSung = null;

@@ -43,7 +43,7 @@ The real files are the best examples: `src/player/bear.feature.ts` (publishes a 
   something you only read later and that may not exist yet.
 - **`after`** lists what must exist before `mount()` runs: feature ids, or names `main.ts` publishes with
   `host.provide()`. Use it for real dependencies and for order that matters: hook chains (a feature that wraps
-  `net.onQuest` after another), and E / Q actions of equal priority, which tie in registration order. A
+  `net.onWelcome` after another), and E / Q actions of equal priority, which tie in registration order. A
   feature that is switched off counts as done. A cycle or a name nobody provides stops the game at startup
   with the names involved, and `tests/features-unit.mjs` checks every feature file for it.
 - **Flags.** Import the flag from `src/flags.ts` and pass `FLAG && { … }`. With the flag a constant `false`

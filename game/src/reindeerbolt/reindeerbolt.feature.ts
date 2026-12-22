@@ -385,11 +385,7 @@ export default defineFeature("reindeerbolt", {
       send: (op, data) => net.sendQuest(op, BOLT_QID, data),
       paid: (eur, lead) => gain(eur, lead === self() ? CAUGHT(eur) : HELPED(net.remotes.map.get(lead)?.nick ?? "A friend", eur)),
     });
-    const prevQ = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === BOLT_QID) link.hear(id, op, data);
-      else prevQ?.(id, nick, op, qid, data);
-    };
+    const stopListening = net.listenQuest(BOLT_QID, (id, _nick, op, data) => link.hear(id, op, data));
     const talk = (dt: number, gap: number): void => {
       if (glue.stage !== stage) {
         if (glue.stage === "loose" && stage === "tied") say(LINES.bolt[turn++ % 2]);
@@ -459,7 +455,7 @@ export default defineFeature("reindeerbolt", {
     });
     ctx.debug("reindeerbolt", glue);
     ctx.onDispose(() => {
-      net.onQuest = prevQ;
+      stopListening();
       mark(false);
       ctx.scene.remove(view.group);
       view.dispose();

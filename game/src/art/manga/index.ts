@@ -3,13 +3,22 @@ import type { ArtStyle } from "../hooks";
 import { gigGear } from "./gear";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
-import { BODY_TONE } from "./people";
 import { inkLayout, inkMist, inkRoom, inkSign, inkWater } from "./interiors";
+import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 
 /** The artist's sun never drops low: long shadows at noon in December would fill every page with black. */
 const LOWEST_SUN = 0.55;
+
+function repaint(m: THREE.Material, key: string, ink: (sh: Parameters<THREE.Material["onBeforeCompile"]>[0]) => void): void {
+  const today = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, renderer) => {
+    today.call(m, sh, renderer);
+    ink(sh);
+  };
+  m.customProgramCacheKey = () => key;
+}
 
 export default {
   setup: patchChunks,
@@ -27,6 +36,7 @@ export default {
     roomPlan: inkLayout,
     roomShade: () => [0.04],
     signOrder: () => 5,
+    peopleParts: inkParts,
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
   },
   materials: {
@@ -40,14 +50,8 @@ export default {
       m.onBeforeCompile = () => {};
       m.customProgramCacheKey = () => "manga-tree";
     },
-    body(m) {
-      const today = m.onBeforeCompile;
-      m.onBeforeCompile = (sh, renderer) => {
-        today.call(m, sh, renderer);
-        sh.fragmentShader = sh.fragmentShader.replace("shadeCharacter(diffuseColor.rgb, bodyRoughness);", (line) => line + BODY_TONE);
-      };
-      m.customProgramCacheKey = () => "manga-body";
-    },
+    people: (m) => repaint(m, "manga-people", inkCrowd),
+    body: (m) => repaint(m, "manga-body", inkBody),
   },
   models: {
     tree: (type, lod) => mangaTree(type as 0 | 1 | 2 | 3, lod > 0),

@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import type { Kind } from "./route";
+import { artMaterial } from "../art/hooks";
 
 const mats: Record<string, THREE.MeshStandardMaterial> = {};
-const mat = (c: string, rough = 0.6, metal = 0.1): THREE.MeshStandardMaterial =>
-  (mats[c] ??= new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal }));
+const mat = (c: string, rough = 0.6, metal = 0.1, slot: "things" | "glass" = "things"): THREE.MeshStandardMaterial =>
+  (mats[c] ??= artMaterial(slot, new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal })));
 const lamp = new THREE.MeshBasicMaterial({ color: "#fff2c4" });
 const tail = new THREE.MeshBasicMaterial({ color: "#d4271f" });
 
@@ -20,7 +21,7 @@ export function buildRoadCar(kind: Kind): THREE.Group {
   const w = bus ? 2.5 : 1.8;
   const len = bus ? 12 : 4.6;
   const body = mat(bus ? "#2f6f4f" : "#e8c53a");
-  const glass = mat("#1d2a33", 0.15, 0.5);
+  const glass = mat("#1d2a33", 0.15, 0.5, "glass");
   const dark = mat("#1b1d20", 0.9, 0);
   box(g, w, bus ? 2.3 : 0.8, len, body, 0, bus ? 1.55 : 0.75, 0);
   if (bus) {

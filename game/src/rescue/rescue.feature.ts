@@ -28,6 +28,7 @@ import {
   type Casualty,
   type PatrolRun,
 } from "./rules";
+import { artMaterial } from "../art/hooks";
 
 declare module "../features/context" {
   interface Handles {
@@ -44,10 +45,10 @@ const DRIVER_Z = 0.3;
 const PILLION_Z = 0.95;
 
 const mats = {
-  ski: new THREE.MeshLambertMaterial({ color: "#2f6f8f" }),
-  shell: new THREE.MeshLambertMaterial({ color: "#e8701a" }),
-  rail: new THREE.MeshLambertMaterial({ color: "#2a2d31" }),
-  blanket: new THREE.MeshLambertMaterial({ color: "#c8372d" }),
+  ski: artMaterial("things", new THREE.MeshLambertMaterial({ color: "#2f6f8f" })),
+  shell: artMaterial("things", new THREE.MeshLambertMaterial({ color: "#e8701a" })),
+  rail: artMaterial("things", new THREE.MeshLambertMaterial({ color: "#2a2d31" })),
+  blanket: artMaterial("things", new THREE.MeshLambertMaterial({ color: "#c8372d" })),
 };
 const col = (hex: string) => new THREE.Color(hex);
 

@@ -139,8 +139,17 @@ const first = `?style=${ART_STYLES[0].id}`;
     ok(pressed().join() === options.find((o) => o[0] === activeStyle())[1], "the main menu marks the style in use");
     at("https://x.fi/");
     const i = options.findIndex((o) => o[0] === other);
+    buttons.find((b) => pressed().includes(b.textContent)).on.click();
+    ok(!go.length && !buttons.some((b) => b.disabled), "picking the style in use changes nothing");
     buttons[i].on.click();
     ok(go.pop() === "reload" && saved.getItem("levisim.gfx.style") === other, "picking a style in the main menu saves it and reloads");
+    ok(
+      buttons.every((b) => b.disabled),
+      "a second pick waits for the reload",
+    );
+    let stopped = 0;
+    slot.kids[0].on.keydown({ stopPropagation: () => stopped++ });
+    ok(stopped === 1, "Tab and Space on the styles stay away from the game's keys");
     ok(pressed().join() === options[i][1] && !takeCarryOn(), "the picked style is marked at once, and the reload stays on the main menu");
   }
   const full = () => {

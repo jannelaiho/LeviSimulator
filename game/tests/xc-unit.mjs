@@ -134,11 +134,17 @@ for (const grade of [0.12, 0.18]) {
   };
   const tapped = skier();
   for (let i = 0; i < 10 / DT; i++) stepXc(tapped, input((i * DT) % 0.52 < 0.1 ? 1 : 0), hill, DT);
-  check(tapped.player.speed < 2.4, `tapping W on the beat up ${(grade * 100).toFixed(1)}% is still slower than walking (${tapped.player.speed.toFixed(2)} m/s)`);
+  check(
+    tapped.player.speed < 2.4,
+    `tapping W on the beat up ${(grade * 100).toFixed(1)}% is still slower than walking (${tapped.player.speed.toFixed(2)} m/s)`,
+  );
   const s = skier();
   for (let i = 0; i < 10 / DT; i++) stepXc(s, input(1), hill, DT);
   check(xcOf(s).tech === XT.herring, `holding W up a ${(grade * 100).toFixed(1)}% hill is a herringbone climb`);
-  check(s.player.speed > 1.8 && s.player.speed < 2.4, `herringbone at ${(grade * 100).toFixed(1)}% is brisk but slower than walking (${s.player.speed.toFixed(2)} m/s)`);
+  check(
+    s.player.speed > 1.8 && s.player.speed < 2.4,
+    `herringbone at ${(grade * 100).toFixed(1)}% is brisk but slower than walking (${s.player.speed.toFixed(2)} m/s)`,
+  );
   check(80 - s.player.z > 18, `herringbone makes real progress uphill (${(80 - s.player.z).toFixed(1)} m in 10 s)`);
 }
 
@@ -176,7 +182,10 @@ for (const style of ["classic", "skate"])
       return { speed: (from - s.player.z) / 100, onTrail: xcOf(s).lane > 0 };
     };
     const held = pace(() => 1);
-    check(held.onTrail && held.speed > 1, `${style}, ${(grade * 100).toFixed(1)}% uphill: after five minutes of holding W you still move (${held.speed.toFixed(2)} m/s)`);
+    check(
+      held.onTrail && held.speed > 1,
+      `${style}, ${(grade * 100).toFixed(1)}% uphill: after five minutes of holding W you still move (${held.speed.toFixed(2)} m/s)`,
+    );
     const beat = style === "skate" ? 0.82 : 0.72;
     const tapped = pace((t) => (t % beat < 0.1 ? 1 : 0));
     check(tapped.speed > held.speed, `${style}, ${(grade * 100).toFixed(1)}%: kicking in rhythm is faster (${tapped.speed.toFixed(2)} m/s)`);

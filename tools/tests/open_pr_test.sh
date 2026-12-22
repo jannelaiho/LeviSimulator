@@ -144,6 +144,7 @@ grep -Fq 'ctx.txt' "$tmp/out"
 export GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid
 before=$(git rev-parse HEAD)
 run 0 --body-file "$tmp/body.md"
+grep -Fq 'run with --merge-main to take it in' "$tmp/out" || { echo 'FAIL a branch left behind main is not mentioned' >&2; exit 1; }
 [[ $(git rev-parse HEAD) = "$before" && ! -f behind.txt ]] || { echo 'FAIL a new description moved the branch' >&2; exit 1; }
 (cd "$tmp/other" && sed -i.bak 's/l4/clash/' ctx.txt && rm ctx.txt.bak && g commit -qam 'fix: l4 again' && g push -q -f origin m:main)
 run 2 --body-file "$tmp/body.md"
@@ -193,6 +194,13 @@ grep -Fxq '  left over.ts' "$tmp/out" && ! grep -Fq 'notes.md' "$tmp/out" || { c
 [[ $(git ls-remote "$REMOTE" refs/heads/feature | cut -f1) = "$pushed" ]] || { echo 'FAIL conflict markers were pushed' >&2; exit 1; }
 printf '%s\n' ours theirs '>>>>>>> main' >'left over.ts' && g commit -qam 'fix: half resolved'
 run 2 --no-rebase
+printf '%s\n' ours '||||||| base' theirs >'left over.ts' && g commit -qam 'fix: a third resolved'
+run 2 --no-rebase
+printf '#!/bin/sh\ncase "$*" in *" -G"*) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" >"$tmp/bin/git" && chmod +x "$tmp/bin/git"
+hash -r
+run 2 --no-rebase
+grep -Fq 'could not look for conflict markers' "$tmp/out"
+rm "$tmp/bin/git" && hash -r
 printf '%s\n' ours theirs >'left over.ts' && g commit -qam 'fix: resolved'
 run 0 --no-rebase
 

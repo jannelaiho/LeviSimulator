@@ -19,6 +19,8 @@ that is there must name that head (7 or more hex digits);
 post refuses a review written for an older commit, because the merge gate reads the latest review. --force
 skips that check, for a review that really covers the head although its heading names another commit.
 --repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork).
+A review of a pull request based on another branch than main gets a last line naming the commit it was compared with,
+which lets tools/merge-pr.sh keep the review after the parent is merged.
 Reviews are always posted as COMMENT events. This tool does not make review judgments.
 --re-review is for a fix delta: the handoff fails unless an earlier review exists, then scopes the review to the
 commits since it. Without the flag a follow-up is detected the same way.
@@ -172,10 +174,11 @@ case "$mode" in
       missing="$missing a line \"Independent agent review: <who reviewed>, with no part in writing this change.\";"
     [ -z "$missing" ] || fail "the review needs$missing see the template in the review skill"
     head_sha=$(github_retry 'read the pull request head' gh api "repos/$repo/pulls/$pr" --jq .head.sha) || exit 2
+    lower_text=$(printf '%s\n' "$review_text" | tr 'A-Z' 'a-z')
     has_heading=false
-    ! printf '%s\n' "$review_text" | grep -Eiq '^[[:space:]]*(#+[[:space:]]*Independent review([[:space:]]|$)|Independent review of )' || has_heading=true
+    ! printf '%s\n' "$lower_text" | grep -Eq '^[[:space:]>]*#+.*review|^[[:space:]>]*([a-z-]+ ){0,3}review(ed)? (of|commit) ' || has_heading=true
     # A push can take a few seconds to show on the pull request; wait for the head the review names.
-    named=$(printf '%s\n' "$review_text" | sed -n 's/^[[:space:]]*#*[[:space:]]*Independent review of `\{0,1\}\([0-9a-fA-F]\{7,40\}\).*/\1/p' | head -n 1 | tr 'A-F' 'a-f')
+    named=$(printf '%s\n' "$lower_text" | sed -n 's/^[[:space:]]*#*[[:space:]]*independent review of `\{0,1\}\([0-9a-f]\{7,40\}\).*/\1/p' | head -n 1)
     tries=0
     delay=${REVIEW_PR_RETRY_DELAY:-4}
     while [ -n "$named" ] && [ "$force" != true ] && [ "$tries" -lt 3 ]; do
@@ -189,9 +192,9 @@ case "$mode" in
       if [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" = '{' ]; then
         jq -e 'type == "object"' "$review_file" >/dev/null 2>&1 || fail "$review_file starts with { but is not valid JSON"
       fi
-      reviewed=$(printf '%s\n' "$review_text" | sed -n 's/^[[:space:]]*#*[[:space:]]*Independent review of `\{0,1\}\([0-9a-fA-F]\{7,40\}\).*/\1/p' | head -n 1 | tr 'A-F' 'a-f')
+      reviewed=$named
       [ -n "$reviewed" ] || [ "$has_heading" = false ] ||
-        fail "the heading of the review names no commit; write \"## Independent review of $head_sha\", or leave the heading out and it is added"
+        fail "the heading of the review does not name a commit as \"## Independent review of <hash>\"; the head is $head_sha. If the review covers it, write that heading or leave the heading out and it is added"
       case "$head_sha" in
         "$reviewed"*) ;;
         *) fail "the review is for $reviewed but the pull request head is now $head_sha; review the new head, or pass --force if it still covers it" ;;
@@ -209,18 +212,29 @@ case "$mode" in
       heading="## Independent review of $head_sha"
       printf 'review-pr: added the heading "%s"\n' "$heading" >&2
     fi
+    # The merge gate compares a stacked pull request with what the reviewer saw, so record the base when it is not main.
+    base_ref=$(github_retry 'read the pull request base' gh api "repos/$repo/pulls/$pr" --jq .base.ref) || exit 2
+    record=
+    if [ "$base_ref" != main ]; then
+      record=$(github_retry 'compare the head with its base' gh api "repos/$repo/compare/$base_ref...$head_sha" --jq .merge_base_commit.sha) || exit 2
+      printf '%s\n' "$record" | grep -Eq '^[0-9a-f]{40}$' || fail "GitHub did not name the commit the head and $base_ref share"
+      record="<!-- reviewed against: $record -->"
+    fi
+    complete='def complete: split("\n") | map(select(startswith("<!-- reviewed against: ") | not)) | join("\n")
+      | (if $heading == "" then . else $heading + "\n\n" + . end)
+      | (if $record == "" then . else sub("\\s*$"; "") + "\n\n" + $record + "\n" end);'
     # A file that starts with { is JSON; one that does not parse is refused, never posted as text.
     if [ "$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/^\(.\).*/\1/p;q;}' "$review_file")" = '{' ]; then
       jq -e 'type == "object"' "$review_file" >/dev/null 2>&1 || fail "$review_file starts with { but is not valid JSON"
       jq -e --arg sha "$head_sha" '.event == "COMMENT" and .commit_id == $sha' "$review_file" >/dev/null ||
         fail "the JSON review must have \"event\": \"COMMENT\" and \"commit_id\": \"$head_sha\" (the current head)"
-      jq --arg heading "$heading" 'if $heading == "" then . else .body = $heading + "\n\n" + .body end' "$review_file" |
-        gh api "repos/$repo/pulls/$pr/reviews" --input -
+      payload=$(jq --arg heading "$heading" --arg record "$record" "$complete .body |= complete" "$review_file") ||
+        fail "could not prepare the review"
     else
-      jq -Rs --arg sha "$head_sha" --arg heading "$heading" \
-        '{commit_id: $sha, event: "COMMENT", body: (if $heading == "" then . else $heading + "\n\n" + . end)}' "$review_file" |
-        gh api "repos/$repo/pulls/$pr/reviews" --input -
+      payload=$(jq -Rs --arg sha "$head_sha" --arg heading "$heading" --arg record "$record" \
+        "$complete {commit_id: \$sha, event: \"COMMENT\", body: complete}" "$review_file") || fail "could not prepare the review"
     fi
+    printf '%s\n' "$payload" | gh api "repos/$repo/pulls/$pr/reviews" --input -
     ;;
   -h|--help)
     usage

@@ -167,6 +167,8 @@ if [ -n "$existing" ] && [ -n "$title$body_file" ] && [ "$merge_asked" = false ]
   [ "$start_head" = "$(printf '%s\n' "$existing" | jq -r .head.sha)" ] &&
   git -C "$root" merge-tree --write-tree "$base_sha" HEAD >/dev/null 2>&1; then
   rebase=false
+  git -C "$root" merge-base --is-ancestor "$base_sha" HEAD ||
+    printf 'open-pr: the branch does not have the latest %s; run with --merge-main to take it in\n' "$base" >&2
 fi
 if [ "$merge_main" = true ] && [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
   printf 'open-pr: merging %s/%s into the branch\n' "$repo" "$base" >&2

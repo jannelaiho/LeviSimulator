@@ -11,6 +11,8 @@ printf '%s\n' "$*" >>"$GH_CALLS"
 case "$*" in
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo abcdef1234567 ;;
   'api repos/upstream/project/pulls/42 --jq .head.ref') echo some-branch ;;
+  'api repos/upstream/project/pulls/42 --jq .base.ref') echo "${BASE_REF:-main}" ;;
+  'api repos/upstream/project/compare/parent-branch...abcdef1234567 --jq .merge_base_commit.sha') echo "${COMPARED:-}" ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') echo '[[]]' ;;
   'api repos/upstream/project/pulls/42')
     printf '%s\n' '{"html_url":"u","base":{"ref":"main"},"head":{"ref":"feature","sha":"abcdef1234567"}}' ;;
@@ -63,7 +65,24 @@ jq -e '(.body | startswith("## Independent review of abcdef1234567\n\nVerdict:")
 jq -e '.body | startswith("## Independent review of abcdef1\n\nVerdict:")' "$POSTED" >/dev/null
 printf '%s\n' '## Independent review of <hash>' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/placeholder.md"
 ! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/placeholder.md" --confirm 2>"$tmp/err"
-grep -Fq 'names no commit' "$tmp/err"
+grep -Fq 'does not name a commit' "$tmp/err"
+for heading in '## Independent review: 1111111' '## Independent re-review of 1111111' '## Delta review of 1111111' '> ## Independent review of 1111111' 'Reviewed commit 1111111' 'Follow-up review of 1111111'; do
+  printf '%s\n' "$heading" '' 'Verdict: no blocking findings' 'Independent agent review: a separate agent' >"$tmp/stale-words.md"
+  : >"$POSTED"
+  ! "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/stale-words.md" --confirm 2>"$tmp/err" || { echo "FAIL posted: $heading" >&2; exit 1; }
+  [[ ! -s $POSTED ]]
+done
+# A review of a stacked pull request records the commit it was compared with; one against main records nothing.
+compared=0123456789abcdef0123456789abcdef01234567
+for file in nohash.md nohash.json; do
+  BASE_REF=parent-branch COMPARED=$compared "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/$file" --confirm 2>"$tmp/err"
+  jq -e --arg line "<!-- reviewed against: $compared -->" '.body | rtrimstr("\n") | endswith("\n" + $line)' "$POSTED" >/dev/null
+done
+{ cat "$tmp/nohash.md"; printf '<!-- reviewed against: %s -->\n' "$compared"; } >"$tmp/copied.md"
+"$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/copied.md" --confirm 2>"$tmp/err"
+jq -e '.body | contains("reviewed against") | not' "$POSTED" >/dev/null
+! BASE_REF=parent-branch "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/nohash.md" --confirm 2>"$tmp/err"
+grep -Fq 'did not name the commit' "$tmp/err"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/stale.md" --confirm --force >/dev/null
 # A pull request with thousands of long file names must not overflow the argument limit.
 jq -n '[[range(0;4000) | {filename: ("game/src/" + ("d" * 80) + "/" + tostring + ".ts"), additions: 1, deletions: 0}]]' >"$tmp/big.json"

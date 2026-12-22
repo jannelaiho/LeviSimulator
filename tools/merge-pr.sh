@@ -20,8 +20,9 @@ new base without a conflict and gives exactly the head's files (main changed lin
 the branch's own). A conflict resolved by hand in Markdown (not CLAUDE.md, AGENTS.md or .claude/) or in a shared e2e test list
 (covers.json, known-failures.txt) that is exactly git's union of both sides, or a Markdown-only difference, keeps the review
 too; any other hand-resolved conflict or change still requires a review of the current head.
-A pull request stacked on another keeps its review under the same rule after the parent is squash-merged and its own
-commits are moved to main: the reviewed patch is then taken from the last commit of the merged parent.
+A review posted while the pull request was based on another branch records the commit it was compared with. After the
+parent is squash-merged and the pull request's own commits are moved to main, the reviewed patch is taken from there, so
+the same rule compares exactly the change the reviewer saw.
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
 the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above
 (a Markdown-only difference or conflict resolution also counts; test list changes do not).
@@ -290,23 +291,19 @@ same_patch() {
   # Only a review survives a comment-only fix: test:pr also checks formatting, which a comment can break.
   [ "$comment_fix_ok" = true ] && sh "$(dirname "$0")/comment-only-delta.sh" "$worktree" "${replayed%%"$NL"*}" "$head_tree" || return 2
 }
-# stack_base OLD: the newest commit of OLD's history that came from a pull request the head's base holds as a squash commit.
-# What OLD has beyond it is the stacked pull request's own change.
+# stack_base OLD: the base the clean review of OLD was posted against, when tools/review-pr.sh recorded one other than main.
 stack_base() {
-  for commit in $(git -C "$worktree" rev-list --topo-order --max-count=50 "$1" "^$main_sha"); do
-    merges=$(github_retry "read the pull requests of $commit" gh api "repos/$repo/commits/$commit/pulls?per_page=100" \
-      --jq '.[] | select(.merged_at != null and .base.ref == "main") | .merge_commit_sha') || {
-      [ $? != 75 ] || return 75
-      continue
-    }
-    for merge in $merges; do
-      git -C "$worktree" merge-base --is-ancestor "$merge" "$head_base" 2>/dev/null || continue
-      [ "$commit" != "$1" ] || return 1
-      printf '%s\n' "$commit"
-      return 0
-    done
-  done
-  return 1
+  stack_reviews=$(gh_list "repos/$repo/pulls/$pr/reviews") || return 2
+  recorded=$(printf '%s\n' "$stack_reviews" | jq -r --arg sha "$1" '[.[][]
+    | select(.commit_id == $sha and .state == "COMMENTED"
+      and ((.body // "") | gsub("[*_]"; "") | contains("Verdict: no blocking findings"))
+      and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))
+    | .body][-1] // ""') || return 2
+  recorded=$(printf '%s\n' "$recorded" | tr -d '\r' | sed -n 's/^<!-- reviewed against: \([0-9a-f]\{40\}\) -->$/\1/p' | tail -n 1)
+  [ -n "$recorded" ] || return 0
+  [ "$recorded" != "$1" ] && git -C "$worktree" merge-base --is-ancestor "$recorded" "$1" 2>/dev/null ||
+    refuse "the review of $1 records the base $recorded, which is not in its history; review the new head $head_sha"
+  printf '%s\n' "$recorded"
 }
 if [ "$head_sha" != "$reviewed_sha" ] && sh "$(dirname "$0")/flag-flip-delta.sh" "$worktree" "$reviewed_sha" "$head_sha" "$main_sha"; then
   :
@@ -318,15 +315,8 @@ elif [ "$head_sha" != "$reviewed_sha" ]; then
   same=0
   comment_fix_ok=true
   delta_kind=lists
-  same_patch "$reviewed_sha" || same=$?
-  if [ "$same" != 0 ]; then
-    stacked=0
-    parent_tip=$(stack_base "$reviewed_sha") || stacked=$?
-    [ "$stacked" != 75 ] || exit 2
-    if [ "$stacked" = 0 ] && same_patch "$reviewed_sha" "$parent_tip"; then
-      same=0
-    fi
-  fi
+  reviewed_base=$(stack_base "$reviewed_sha") || exit $?
+  same_patch "$reviewed_sha" "$reviewed_base" || same=$?
   [ "$same" != 1 ] ||
     refuse "the reviewed patch conflicts with the new base; post a delta review of the conflict resolution on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
   [ "$same" = 0 ] ||

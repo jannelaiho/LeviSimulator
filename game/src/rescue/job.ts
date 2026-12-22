@@ -51,6 +51,8 @@ const MAX_FIRST_STEP = 5000;
 /** after this many clashes with one rival over one step the ids alone decide, since ages near TIE_S can look different to each side */
 const MAX_CLASHES = 3;
 const AGE_SLACK_S = 1.5;
+/** a sled needs this long to stop at the base */
+const HOME_S = 10;
 const NOTICE_M = 60;
 /** a rope let go this late still counts as having pulled the sled to the base */
 const LET_GO_S = 5;
@@ -131,6 +133,8 @@ export class RescueJob {
   private age = 0;
   private over = false;
   private lead = NOBODY;
+  /** seconds left of the slide out after the skier was brought in */
+  private homeIn = 0;
   /** who had the skier when they fell silent */
   private lost = NOBODY;
   /** the skier's place comes from whoever let them go, not from where a silent driver was last seen */
@@ -210,6 +214,7 @@ export class RescueJob {
     this.clock += dt;
     this.me.x = px;
     this.me.z = pz;
+    this.homeIn = Math.max(0, this.homeIn - dt);
     this.checkRoom();
     if (this.cas) this.witness.watch(this.friends.players, this.clock, this.cas.x, this.cas.z);
     this.age += dt;
@@ -286,9 +291,15 @@ export class RescueJob {
     return this.by > NOBODY || this.helper !== NOBODY;
   }
 
-  /** the player, or the friend whose sled they sit on, has the skier with them */
+  /** the player, or the friend whose sled they sit on, has the skier with them or has just brought them in */
   hauledBy(driver: number | null): boolean {
-    return this.by === (driver ?? ME) && this.cas?.phase === "loaded";
+    const who = driver ?? ME;
+    return (this.by === who && this.cas?.phase === "loaded") || (this.homeIn > 0 && this.lead === who);
+  }
+
+  /** The page stood still, as on a locked phone, while time went on for the others. */
+  slept(secs: number): void {
+    this.setAge(this.age + secs);
   }
 
   /** somebody has answered the skier since they last asked, so they lie still */
@@ -368,6 +379,7 @@ export class RescueJob {
     this.cas = null;
     this.claim.set(this.id);
     this.sayIn = by === ME ? 0 : this.later();
+    if (towed) this.homeIn = HOME_S;
     if (towed && cas) this.o.sound?.("home", cas.x, cas.z);
     const fee = towed ? TOW_FEE : PATROL_FEE;
     if (by === ME) {
@@ -479,7 +491,7 @@ export class RescueJob {
         else this.agree(c, from, x, z, sure);
         return;
       }
-      if (this.by === ME && age < this.age) {
+      if (this.by === ME && step === this.step + 1 && age < this.age) {
         // let go while this player had them: the others took this player for gone
         this.step = step + 1;
         this.age = 0;

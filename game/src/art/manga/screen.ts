@@ -179,8 +179,8 @@ void main() {
   vec4 tone = oneSurface( gUv );
   bool sky = dp >= 0.999999 && uOutdoor > 0.5;
   float ink;
-  // a mark in the air (art/manga/air.ts): alpha 0, white for paper, green for the middle tone and black for ink
-  if ( tone.a < 0.02 && ( min( tone.r, min( tone.g, tone.b ) ) > 0.97 || max( tone.r, max( tone.g, tone.b ) ) < 0.004 ) ) ink = 1.0 - step( 0.5, tone.r );
+  // a mark in the air (art/manga/air.ts): alpha 0, white for paper and green for the middle tone; black there is a dark window pane
+  if ( tone.a < 0.02 && min( tone.r, min( tone.g, tone.b ) ) > 0.97 ) ink = 0.0;
   else if ( tone.a < 0.02 && tone.g > 0.97 && max( tone.r, tone.b ) < 0.004 ) ink = 0.5;
   else if ( sky ) ink = skyInk( normalize( mat3( uCam ) * v ), px, tone );
   else {

@@ -60,6 +60,15 @@ export function mergeStreaks(a: Streak, b: Streak): Streak {
   return { n: won.n, best: Math.max(a.best, b.best, won.n), last: late.last, forgiven: Math.max(a.forgiven, b.forgiven, won.forgiven) };
 }
 
+export function joinStreaks(a: Streak, b: Streak, day: number): Streak {
+  const [x, y] = [dated(a, day), dated(b, day)];
+  // with both dated ahead, the clock of this device is the likelier one to be wrong
+  if ((x === a) === (y === b)) return mergeStreaks(a, b);
+  const joined = mergeStreaks(x, y);
+  const [ahead, other] = x === a ? [b, a] : [a, b];
+  return ahead.n > other.n && ahead.n >= joined.n ? { ...ahead, best: joined.best } : joined;
+}
+
 export function viewStreak(was: Streak, day: number): StreakView {
   const s = dated(was, day);
   const n = streakOn(s, day);
@@ -165,9 +174,9 @@ export class StreakStore {
     return out;
   }
 
-  adopt(id: string, x: unknown): void {
+  adopt(id: string, x: unknown, day: number): void {
     const s = cleanStreak(x);
     const had = this.read()?.[id] ?? this.all[id];
-    this.put(id, had ? mergeStreaks(had, s) : s);
+    this.put(id, had ? joinStreaks(had, s, day) : s);
   }
 }

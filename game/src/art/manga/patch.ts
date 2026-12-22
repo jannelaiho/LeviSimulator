@@ -32,7 +32,8 @@ if ( styleL.w > 0.5 ) {
   pLamp += max( 0.0, pEm.r - pEm.b );
   float pGlow = max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) );
   if ( pGlow > 0.55 ) pLamp = max( pLamp, 4.0 );
-  gl_FragColor.rgb = clamp( pGlow > 0.55 ? totalEmissiveRadiance / pGlow : diffuseColor.rgb, 0.0, 1.0 );
+  // full red is kept for the ground, which inks itself: under a lamp the ink pass tells the two apart by it
+  gl_FragColor.rgb = clamp( pGlow > 0.55 ? totalEmissiveRadiance / pGlow : diffuseColor.rgb, vec3( 0.0 ), vec3( 0.98, 1.0, 1.0 ) );
   #ifdef OPAQUE
     gl_FragColor.a = pLamp > pMin ? 0.3 * ( 1.0 - clamp( pLamp * 0.25, 0.0, 1.0 ) ) : 0.4 + 0.6 * clamp( pSun, 0.0, 1.0 );
   #endif

@@ -11,7 +11,7 @@ Usage:
 It marks the pull request ready for review, checks that its merge with the newest main still type-checks and passes the tests that both sides touch
 (tools/merge-check.mjs: 10 to 90 seconds for most changes, about 3 minutes for one that many tests depend on; nothing when the branch holds the newest main), waits for the T0 check on GitHub and stops when that did not pass (when GitHub
 starts none within 3 minutes, or leaves it unfinished for 30, it goes on with the recorded local run), adds the `ready to merge` label once (taking an old one off first,
-since only a new label starts the workflow), waits for the workflow's answer and prints it with the pull
+since only a new label starts the workflow; when main changed one of the same files right after that, it checks and labels again, three times at most), waits for the workflow's answer and prints it with the pull
 request's newest test:pr record. It warns up front when a pull request that changes more than documents or comments has no
 test:pr record yet (a tools-only change needs one too). It exits 0 once the pull request is merged and 1 with the workflow's reason when
 it is refused or nothing happens within the timeout (default 900 s, counted from the label). When the refusal says the branch is behind
@@ -69,6 +69,17 @@ merge_check() {
     3) fail "NOT MERGED: the branch does not work with the newest main (see above); merge main in (tools/open-pr.sh --confirm --merge-main, or by hand after a conflict), fix it, have the fix reviewed and run ship-pr again" 1 ;;
     *) fail "NOT MERGED: the merge with the newest main could not be checked (see above); run the same command again: $again" ;;
   esac
+}
+# main may move during a check that takes a minute, so repeat it until a check found nothing new.
+merge_check_until_current() {
+  rounds=0
+  while [ "$rounds" -lt 5 ]; do
+    rounds=$((rounds + 1))
+    checked_before=$checked_main:$checked_head
+    merge_check
+    [ "$checked_before" != "$checked_main:$checked_head" ] || return 0
+  done
+  fail "NOT MERGED: main moved during each of $rounds checks in a row; nothing needs fixing. Run the same command again: $again" 1
 }
 
 again="tools/ship-pr.sh $*"
@@ -169,7 +180,6 @@ fi
 
 merge_check
 wait_for_t0 "$(printf '%s\n' "$pr_json" | jq -r .head.sha)"
-merge_check
 
 # The workflow answers with a comment; only comments newer than this one count.
 read_last_comment() {
@@ -180,7 +190,6 @@ read_last_comment() {
 add_label() {
   github_retry 'add the label' gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$label" >/dev/null || gh_failed $?
 }
-read_last_comment
 if printf '%s\n' "$pr_json" | jq -e --arg l "$label" 'any(.labels[]; .name == $l)' >/dev/null; then
   unlabel=0
   unlabel_error=$(github_retry 'take the old label off' gh api -X DELETE "repos/$repo/issues/$pr/labels/ready%20to%20merge" 2>&1 >/dev/null) || unlabel=$?
@@ -190,12 +199,15 @@ if printf '%s\n' "$pr_json" | jq -e --arg l "$label" 'any(.labels[]; .name == $l
     *) printf '%s\n' "$unlabel_error" >&2; gh_failed "$unlabel" ;;
   esac
 fi
+merge_check_until_current
+read_last_comment
 add_label
 printf 'ship-pr: added the "%s" label; waiting for the merge workflow (up to %s s)\n' "$label" "$timeout"
 
 waited=0
 cleanup=
 retried=${SHIP_PR_NO_RETRY:+1}
+rechecks=0
 # The workflow is at work already, so a refused read here (a rate limit) only waits for the next round.
 while :; do
   sleep "$poll"
@@ -219,6 +231,18 @@ while :; do
     test_summary
     printf '%s\n' "$answer"
     case "$answer" in *'GitHub was down'*) fail "NOT MERGED: GitHub was down; nothing needs fixing. Run the same command again in a few minutes: $again" 1 ;; esac
+    case "$answer" in *'main changed the same files after the label was added'*)
+      if [ "$rechecks" -lt 3 ]; then
+        rechecks=$((rechecks + 1))
+        printf 'ship-pr: checking the branch with the newest main and adding the label again\n'
+        merge_check_until_current
+        read_last_comment
+        add_label
+        waited=0
+        continue
+      fi
+      retried=1 ;;
+    esac
     if [ -z "$retried" ] && printf '%s\n' "$answer" | grep -Eqi 'refused the squash merge|behind|rebase it'; then
       retried=1
       branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
@@ -232,7 +256,7 @@ while :; do
           pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed $?
           merge_check
           wait_for_t0 "$(git rev-parse HEAD)"
-          merge_check
+          merge_check_until_current
           read_last_comment
           add_label
           waited=0

@@ -53,6 +53,9 @@ case "$*" in
         [{body:$record,author_association:$who}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits?per_page=100')
     jq -n --arg m "$MESSAGE" --arg e "$EMAIL" '[[{commit:{message:$m,author:{email:$e},committer:{email:env.COMMITTER}}}]]' ;;
+  'api --paginate --slurp repos/upstream/project/issues/42/events?per_page=100')
+    jq -n --arg label "${EVENT_LABEL:-ready to merge}" '[[{event:"labeled",created_at:"2026-01-01T00:00:00Z",label:{name:$label}}],
+      [{event:"labeled",created_at:"2026-01-02T00:00:00Z",label:{name:$label}},{event:"labeled",created_at:"2026-01-03T00:00:00Z",label:{name:"bug"}},{event:"closed",created_at:"2026-01-04T00:00:00Z"}]]' ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') echo head ;;
   'api repos/upstream/project/commits/head/check-runs?check_name=T0&filter=all&per_page=100')
     : >"$T0_READ"
@@ -84,6 +87,10 @@ export COMMITTER=noreply@github.com EMAIL=person@example.invalid MESSAGE='fix: a
 export OLDER=$'<!-- test:pr record -->\n- Tested: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`\n- Patch: `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`'
 export RECORD=$'<!-- test:pr record -->\r\n`npm run test:pr` passed.\r\n\r\n- Tested: `'$tested$'`\r\n- Patch: `'$patch$'`\r\n- Selection: `smoke`'
 expect 0 "--reviewed-sha head --tested-sha $tested --tested-patch $patch --same-account-agent-review --confirm"
+grep -Fq -- "--labelled-at 1767312000 " "$MERGE_ARGS"
+FILE=README.md expect 0 '--labelled-at'
+EVENT_LABEL=other expect 2 'merge-ready: GitHub lists no time at which the "ready to merge" label was added'
+[ ! -e "$MERGE_ARGS" ]
 RECORD_BY=NONE expect 0 '--tested-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --tested-patch bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
 RECORD=$'<!-- test:pr record -->\n- Tested: `'$tested'`' expect 0 "--tested-sha $tested --same-account-agent-review"
 RECORD='- Tested: `'$tested'`' expect 0 '--tested-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
@@ -150,7 +157,7 @@ MEANWHILE=unlabelled expect 3 'merge-ready: the "ready to merge" label was taken
 MEANWHILE=merged expect 0 'was merged during the wait'
 [ ! -e "$MERGE_ARGS" ]
 BROKEN=pull expect 2 'merge-ready: could not read the pull request'
-for at in 'api repos/upstream/project/pulls/42' /files '/commits?' /check-runs /comments /reviews; do
+for at in 'api repos/upstream/project/pulls/42' /files '/commits?' /check-runs /events /comments /reviews; do
   echo 0 >"$DOWN_COUNT"
   DOWN=2 DOWN_AT=$at expect 0 "--reviewed-sha head --tested-sha $tested --tested-patch $patch"
 done

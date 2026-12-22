@@ -832,4 +832,43 @@ for (const wait of [0, 3, 30, 60]) {
   agree(`a friend changes name while the leader is away, ${wait} s into the relay`, r.a, r.b, r.c);
   ski3(r);
 }
+
+const says = (r, id, nick, op, qid, data) => r.all.forEach((p) => p.as(() => p.net.hearQuest(id, nick, op, qid, data)));
+
+{
+  const r = room();
+  const a = r.player(1);
+  r.player(9);
+  r.pass(1);
+  a.start("group_photo");
+  says(r, 9, "Mallory", "done", "group_photo", [1]);
+  assert.deepEqual(a.paid, [], "a stranger cannot finish a group that has not even started");
+  assert.ok(a.group(), "and the group goes on");
+}
+
+{
+  const r = three("group_photo");
+  r.player(9);
+  r.pass(1);
+  for (const p of [r.a, r.b, r.c]) Object.assign(p, BASE);
+  says(r, 9, "Mallory", "done", "group_photo", [1]);
+  says(r, 1, "P1", "done", "group_photo", [1]);
+  assert.deepEqual([r.b.paid, r.c.paid], [[], []], "nor can anyone pay me for a photo when I am nowhere near the summit");
+  Object.assign(r.c, TOP);
+  r.pass(1);
+  r.c.as(() => r.c.net.hearQuest(2, "P2", "done", "group_photo", [1]));
+  assert.deepEqual(r.c.paid, [], "a member who does not lead does not decide it");
+  r.c.as(() => r.c.net.hearQuest(1, "P1", "done", "group_photo", [1]));
+  assert.deepEqual(r.c.paid, ["group_photo"], "the leader does");
+}
+
+{
+  const r = relay();
+  says(r, 1, "P1", "done", "relay", [1]);
+  says(r, 9, "Mallory", "pass", "relay", [1, 9, 100]);
+  r.pass(1);
+  assert.deepEqual([r.b.paid, r.b.group()?.holder], [[], 2], "only the baton's holder ends a relay, and a stranger cannot take the baton");
+  says(r, 2, "P2", "done", "relay", [1]);
+  assert.deepEqual(r.a.paid, ["relay"], "who has skied their leg is paid when the holder ends it");
+}
 console.log("coop-unit: ok");

@@ -137,6 +137,8 @@ export interface ArtValues {
   body: BodyData;
   /** The colours and run lines of both maps. */
   map: MapLook;
+  /** Sung karaoke words as dark letters on a bright strip, for a look that cannot tell them apart by colour. */
+  karaokeStrip: boolean;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
 }

@@ -49,6 +49,7 @@ export default {
     sunLift: () => 0,
     roomShade: () => [0.04],
     signOrder: () => 5,
+    karaokeStrip: () => true,
     peopleParts: inkParts,
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
   },

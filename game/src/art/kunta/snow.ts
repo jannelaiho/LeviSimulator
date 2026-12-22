@@ -33,12 +33,12 @@ float slope = 1.0 - clamp( vWN.y, 0.0, 1.0 );
 bool run = edge > 0.0, wild = !run && road < 0.5 && lake < 0.5;
 vec3 kuntaBase = ${glsl(INKS.paper)};
 float kuntaDash = 0.0;
+float wood = woods + ( nz( wp / 37.0 ) - 0.5 ) * 0.25 - 0.38, wide = max( fwidth( wood ), 0.01 );
+float rock = nz( wp / 23.0 ) * 0.65 + nz( wp / 7.0 ) * 0.35 + slope * 0.9 - 0.72 - 0.3 * ( 1.0 - smoothstep( ${fellY(468).toFixed(1)}, ${fellY(500).toFixed(1)}, vWPos.y ) );
+float rw = max( fwidth( rock ), 0.002 );
 if ( wild ) {
   // past the last drawn tree the woods are one flat ink
-  float wood = woods + ( nz( wp / 37.0 ) - 0.5 ) * 0.25 - 0.38, wide = max( fwidth( wood ), 0.01 );
   kuntaBase = mix( kuntaBase, ${glsl(INKS.corridor)}, smoothstep( -wide, wide, wood ) * smoothstep( 500.0, 900.0, dist ) );
-  float rock = nz( wp / 23.0 ) * 0.65 + nz( wp / 7.0 ) * 0.35 + slope * 0.9 - 0.72 - 0.3 * ( 1.0 - smoothstep( ${fellY(468).toFixed(1)}, ${fellY(500).toFixed(1)}, vWPos.y ) );
-  float rw = max( fwidth( rock ), 0.002 );
   kuntaBase = mix( kuntaBase, ${glsl(INKS.concrete)}, smoothstep( -rw, rw, rock ) );
   kuntaDash = penLine( rock, rw ) * ( 1.0 - smoothstep( 60.0, 200.0, dist ) );
   vec2 cell = floor( wp / 2.7 );

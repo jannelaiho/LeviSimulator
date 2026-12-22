@@ -65,6 +65,12 @@ ok(/transformed\.xz \*= max\(/.test(shaders.pisteMarkers.vertexShader), "run mar
 for (const slot of ["roads", "skiTrails"])
   ok(!shaders[slot].fragmentShader.includes("#include <map_fragment>"), `${slot}: the ink takes the place of today's surface`);
 
+for (const [slot, list] of [
+  ["roads", ["vec2 wp", "perp = ", "gro = "]],
+  ["ground", ["vec2 wp", "vec2 suv"]],
+])
+  for (const local of list) ok(shaders[slot].fragmentShader.includes(local), `${slot}: later chunks of the game's shader still find "${local}"`);
+
 const names = (text) => new Set(text.match(/\b[uv][A-Z]\w*/g));
 const drift = (slot, text, ...files) => {
   const known = names(files.map(source).join());

@@ -95,15 +95,15 @@ vec3 kSnowC = pow( clamp( diffuseColor.rgb, 0.0, 1.0 ), vec3( 0.4545 ) );
 bool kSnow = min( kSnowC.r, min( kSnowC.g, kSnowC.b ) ) > 0.45 && max( kSnowC.r, max( kSnowC.g, kSnowC.b ) ) - min( kSnowC.r, min( kSnowC.g, kSnowC.b ) ) < 0.22;
 vec3 kuntaBase = kSnow ? ${glsl(INKS.paper)} : kuntaInk( diffuseColor.rgb );
 float kuntaDash = 0.0;
-if ( kSnow ) {
+{
   vec3 kN = normalize( vKuntaN );
-  float steep = smoothstep( 0.93, 0.85, abs( kN.y ) );
-  float face = floor( atan( kN.z, kN.x ) / 0.7854 + 0.5 ) * 0.7854;
+  float steep = 1.0 - smoothstep( 0.85, 0.93, abs( kN.y ) );
+  float face = floor( atan( kN.z, kN.x + 1e-5 ) / 0.7854 + 0.5 ) * 0.7854;
   float along = dot( vKuntaW.xz, vec2( -sin( face ), cos( face ) ) );
   float px = max( length( vec2( dFdx( along ), dFdy( along ) ) ), 1e-5 );
   float id = floor( along / 0.8 );
   float at = ( fract( along / 0.8 ) - 0.3 - 0.4 * fract( sin( id * 12.9898 ) * 43758.5453 ) ) * 0.8;
-  kuntaDash = penLine( at, px ) * steep * ( 1.0 - smoothstep( 0.08, 0.16, px ) ) * step( 0.35, fract( vKuntaW.y * 0.9 + fract( id * 0.618 ) ) );
+  if ( kSnow ) kuntaDash = penLine( at, px ) * steep * ( 1.0 - smoothstep( 0.08, 0.16, px ) ) * step( 0.35, fract( vKuntaW.y * 0.9 + fract( id * 0.618 ) ) );
 }
 `;
 
@@ -139,7 +139,7 @@ void main() {
 export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K]) => void } = {
   ground: (m) => redraw(m, "snow", () => {}, addPen),
   roads(m) {
-    Object.assign(m, { transparent: false, depthWrite: true });
+    m.transparent = false;
     redraw(
       m,
       "road",
@@ -151,7 +151,7 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
     );
   },
   skiTrails(m) {
-    Object.assign(m, { transparent: false, depthWrite: true });
+    m.transparent = false;
     redraw(m, "xc", (sh) => instead(sh, "map_fragment", SKI_TRAILS), addPen);
   },
   snowPiles: (m) =>

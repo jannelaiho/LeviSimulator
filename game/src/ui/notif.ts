@@ -241,14 +241,22 @@ export class Notifier {
 
   update(dt: number, s: SimState | null, playing: boolean): void {
     const now = Date.now();
-    if (this.shown && (now >= this.shown.until || this.o.covered() || this.racing())) this.hide();
+    if (this.shown && (now >= this.shown.until || this.o.covered())) this.hide();
+    if (this.shown && this.racing()) {
+      this.holdBack(this.shown.it);
+      this.hide();
+    }
     if ((this.t += dt) < 0.25) return;
     this.t = 0;
     if (this.listed.size && !document.querySelector(".nt-list")) {
       for (let i = this.items.length - 1; i >= 0; i--) if (this.listed.has(this.items[i].id)) this.items.splice(i, 1);
       this.listed.clear();
     }
-    if (playing && !this.racing()) this.hold.release(now / 1000, this.holdAlerts());
+    if (this.racing())
+      for (const [k, q] of this.queue) {
+        if (this.holdBack(q)) this.queue.delete(k);
+      }
+    else if (playing) this.hold.release(now / 1000, this.holdAlerts());
     this.badges(playing);
     if (this.mode !== "on" || !playing || !s) return;
     for (const [k, q] of this.queue) if (now - q.t0 > MAX_WAIT_MS) this.queue.delete(k);
@@ -259,6 +267,12 @@ export class Notifier {
     this.lastBanner = now;
     this.lastKey.set(pick.key, now);
     this.show(pick, now, s);
+  }
+
+  /** Keeps an alert that was on its way for after the race; it is on the phone's list already. */
+  private holdBack(it: Item): boolean {
+    if (it.alert) this.hold.add(it.key, it.alert, () => void enqueue(this.queue, it, Date.now(), ++this.seq));
+    return !!it.alert;
   }
 
   private show(it: Item, now: number, s?: SimState): void {
@@ -299,7 +313,7 @@ export class Notifier {
 
   /** On a touch screen a banner would lie over the score panel of a race or match. */
   private racing(): boolean {
-    return this.o.hudRoot.classList.contains("racing");
+    return this.o.hudRoot.classList.contains("racing") && !this.o.hudRoot.querySelector(".ev-race.board");
   }
 
   private calm(s: SimState): boolean {

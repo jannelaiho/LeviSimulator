@@ -744,13 +744,18 @@ export class EventSystem {
   }
 
   private raceEl: HTMLDivElement | null = null;
-  private hudPanel(html: string | null): void {
+  /** `board`: a list of results that stands there for a while, not a run to steer by, so news may show. */
+  private hudPanel(html: string | null, board = false): void {
     if (html === null || this.karaoke.visible) {
-      if (this.raceEl) this.raceEl.style.display = "none";
+      if (this.raceEl) {
+        this.raceEl.style.display = "none";
+        this.raceEl.classList.remove("board");
+      }
       return;
     }
     this.raceEl ??= racePanel(this.o.hudRoot);
     this.raceEl.style.display = "";
+    this.raceEl.classList.toggle("board", board);
     if ((this.raceEl as HTMLDivElement & { _h?: string })._h !== html) {
       this.raceEl.innerHTML = onTouch(stripEmoji(html));
       (this.raceEl as HTMLDivElement & { _h?: string })._h = html;
@@ -805,7 +810,7 @@ export class EventSystem {
           }
         } else if (h) html += `<div style="margin-top:4px">No jumps left · final results at ${mmToClock(h.end)}</div>`;
       }
-      return this.hudPanel(html);
+      return this.hudPanel(html, a.phase === "result");
     }
     const r = this.rules.sledStatus(s);
     if (r) {
@@ -838,6 +843,7 @@ export class EventSystem {
         .slice(0, 4);
       return this.hudPanel(
         `${T(`🎤 KARAOKE NIGHT at ${this.P.karaoke.name}`)}<div>Walk up to the pink <b>KARAOKE</b> sign on the stage and press <b>E</b> to sing.<br>Hit <b>← ↓ ↑ →</b> on the beat; the crowd is the jury.</div><div style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v}</span>`).join(" · ")}</div>`,
+        true,
       );
     }
     this.hudPanel(null);

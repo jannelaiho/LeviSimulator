@@ -28,22 +28,31 @@ const ok = (condition, message) => {
   if (!condition) failed++;
 };
 
-const run = () => {
-  const classes = new Set(["racing"]);
-  const n = new Notifier({ hudRoot: { classList: { contains: (c) => classes.has(c) } }, open() {}, phoneOpen: () => false, covered: () => false });
+const run = (...at) => {
+  const classes = new Set(at);
+  let board = false;
+  const n = new Notifier({
+    hudRoot: { classList: { contains: (c) => classes.has(c) }, querySelector: () => (board ? {} : null) },
+    open() {},
+    phoneOpen: () => false,
+    covered: () => false,
+  });
   const shown = [];
   n.badges = () => {};
-  n.show = (it) => shown.push(it.key);
+  n.show = (it) => {
+    shown.push(it.key);
+    n.shown = { it, until: clock + 7000 };
+  };
   let clock = 1e12;
   Date.now = () => clock;
   const wait = (seconds) => {
     for (let t = 0; t < seconds; t++, clock += 1000) n.update(1, newState(), true);
   };
-  return { classes, n, shown, wait };
+  return { classes, n, shown, wait, boardUp: () => (board = true) };
 };
 
 {
-  const { classes, n, shown, wait } = run();
+  const { classes, n, shown, wait } = run("racing");
   n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
   wait(200);
   ok(!shown.length, "news waits while a race is on, however long it takes");
@@ -52,7 +61,7 @@ const run = () => {
   ok(shown.join() === "car", "and is told once after the race");
 }
 {
-  const { classes, n, shown, wait } = run();
+  const { classes, n, shown, wait } = run("racing");
   n.push({ app: "maps", key: "own", text: "Your errand", alert: { title: "Errand", own: true, still: () => true } });
   n.push({ app: "maps", key: "old", text: "Over already", alert: { title: "Old", still: () => false } });
   n.push({ app: "feed", key: "like", text: "Somebody liked your photo" });
@@ -64,13 +73,37 @@ const run = () => {
 }
 
 {
-  const { classes, n, shown, wait } = run();
+  const { classes, n, shown, wait } = run("racing");
   n.holdAlerts = () => true;
   n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
   n.push({ app: "maps", key: "own", text: "Your errand", alert: { title: "Errand", own: true, still: () => true } });
   classes.clear();
   wait(60);
   ok(shown.join() === "own", "a new player still in the arrival steps hears of the own errand after the race, and of nothing else");
+}
+
+{
+  const { classes, n, shown, wait } = run();
+  const alert = { title: "Frozen car", still: () => true };
+  n.push({ app: "maps", key: "early", text: "Just before", alert });
+  classes.add("racing");
+  wait(200);
+  ok(!shown.length, "news queued just before a race waits too");
+  classes.clear();
+  wait(6);
+  ok(shown.join() === "early", "and is not lost in a long match");
+  classes.add("racing");
+  wait(200);
+  classes.clear();
+  wait(60);
+  ok(shown.join() === "early,early", "a banner cut short by a race start is told again");
+}
+{
+  const { n, shown, wait, boardUp } = run("racing");
+  boardUp();
+  n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
+  wait(20);
+  ok(shown.join() === "car", "a board of results holds nothing back");
 }
 
 process.exit(failed ? 1 : 0);

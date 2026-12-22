@@ -48,6 +48,7 @@ ok(promptSpot(room(1920, null)).width === 880, "without an item box the line has
 }
 
 ok(tagText("🎅 Sit on Joulupukki's lap (you are an adult)") === "Sit on Joulupukki's lap", "a bubble leaves out the aside and shows every word");
+ok(tagText("Get in the taxi (€25)") === "Get in the taxi (€25)", "a price that fits stays");
 ok(tagText("Talk to the kid") === "Talk to the kid", "a short bubble is unchanged");
 ok(tagText("Borrow a toboggan from the rental hut by the hill") === "Borrow a toboggan from the…", "a long bubble ends after a whole word");
 

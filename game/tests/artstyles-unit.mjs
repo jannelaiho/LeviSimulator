@@ -182,10 +182,10 @@ const first = `?style=${ART_STYLES[0].id}`;
       },
     ],
   });
-  const start = async (keepPlace, search) => {
+  const start = async (keepPlace, search, saved = true) => {
     globalThis.location = { href: `https://x.fi/${search}`, search };
     const { startTrip, staysPut, newState, serialize } = await import(
-      `data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${keepPlace}${search}`).toString("base64")}`
+      `data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${keepPlace}${search}${saved}`).toString("base64")}`
     );
     const calls = [];
     const any = () => new Proxy(() => {}, { get: () => any(), apply: () => undefined });
@@ -197,7 +197,7 @@ const first = `?style=${ART_STYLES[0].id}`;
     const run = { playing: false, introPlaying: false, hotelStart: false, keepPlace };
     const g = {
       run,
-      ...Object.fromEntries("hud title controls net".split(" ").map((k) => [k, any()])),
+      ...Object.fromEntries("hud title controls net cover avatar npcs".split(" ").map((k) => [k, any()])),
       world: { heightAt: () => 0 },
       f: { venues: [] },
       spawn: { x: 0, z: 0 },
@@ -205,7 +205,7 @@ const first = `?style=${ART_STYLES[0].id}`;
       rig: { snap: () => {} },
       renderer: {},
       gfx: { warm: async () => {} },
-      profiles: { ensure: () => true, activeSave: () => serialize(newState(120, 340)), begin: () => {} },
+      profiles: { ensure: () => true, activeSave: () => (saved ? serialize(newState(120, 340)) : null), begin: () => {} },
       host: { get: (k) => parts[k], maybe: (k) => parts[k] },
     };
 
@@ -219,7 +219,12 @@ const first = `?style=${ART_STYLES[0].id}`;
   const usual = await start(false, "?meet");
   ok(usual.x > 800 && usual.calls === "spawnNear", `any other start still places the player: ${JSON.stringify([usual.x, usual.calls])}`);
   const plain = await start(false, "");
-  ok(plain.calls === "airport,spawnNear" && !plain.stays, `a usual start lets the arrival place the player: ${JSON.stringify(plain)}`);
+  ok(
+    plain.calls === "airport,spawnNear" && plain.x === 120 && plain.stays,
+    `a resumed trip starts where it was left, with no taxi to the others: ${JSON.stringify(plain)}`,
+  );
+  const fresh = await start(false, "", false);
+  ok(fresh.calls === "airport,spawnNear" && !fresh.stays, `a new trip lets the arrival place the player: ${JSON.stringify(fresh)}`);
 }
 
 {

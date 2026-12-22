@@ -7,7 +7,7 @@ import { spawnYaw as facingDoor } from "./spawnFacing";
 
 export const MEET_START = new URLSearchParams(location.search).has("meet");
 
-export const staysPut = (run: Game["run"]): boolean => MEET_START || run.hotelStart || run.keepPlace;
+export const staysPut = (run: Game["run"]): boolean => MEET_START || run.resumed;
 
 export const spawnYaw = (g: Game): number => facingDoor(g.f.venues, g.spawn);
 
@@ -35,7 +35,8 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   }
   const loaded = !fresh && saved ? deserialize(saved) : null;
   const state = (run.state = loaded ?? newState(spawn.x, spawn.z));
-  run.keepPlace &&= !!loaded;
+  run.resumed = !!loaded;
+  run.keepPlace &&= run.resumed;
   if (!loaded) state.player.yaw = spawnYaw(g);
   state.player.y = world.heightAt(state.player.x, state.player.z);
   profiles.begin(state, !loaded);

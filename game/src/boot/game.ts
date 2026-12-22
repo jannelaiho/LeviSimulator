@@ -32,6 +32,8 @@ export interface Run {
   introPlaying: boolean;
   last: number;
   acc: number;
+  /** The trip came from a save: its player starts where they left off, or where they chose to. */
+  resumed: boolean;
   hotelStart: boolean;
   /** The page reloaded in the middle of this trip (a new art style): nothing may move the player. */
   keepPlace: boolean;

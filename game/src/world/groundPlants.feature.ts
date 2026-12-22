@@ -43,6 +43,7 @@ export default defineFeature("groundPlants", {
       !place?.obstacleNear(x, z, 0.25) &&
       !place?.nearBuilding(x, z, 0.3) &&
       !w.isOnRoad(x, z) &&
+      !((w.roadDeckAt?.(x, z) ?? 0) > 0.01) &&
       !w.isOnPath?.(x, z) &&
       !w.pisteAt(x, z) &&
       !lakeAt(w.features, x, z);

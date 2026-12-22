@@ -44,13 +44,17 @@ const walls = (logs: boolean): string => `
 export const paintedWalls =
   (logs: boolean) =>
   (m: THREE.MeshLambertMaterial): void => {
-    repaint(m, (sh) => {
-      let f = swap(sh.fragmentShader, "#include <common>", PAINT_NOISE);
-      f = swap(f, "#include <color_fragment>", `#include <color_fragment>${walls(logs)}`);
-      // no wood grain and no mirror in the panes: only the high tier has them
-      f = f.replace("diffuseColor.rgb *= 1.0 + timber * fade *", "diffuseColor.rgb *= 1.0 + 0.0 *");
-      sh.fragmentShader = f.replace("float reflection = glass", "float reflection = 0.0 * glass");
-    });
+    repaint(
+      m,
+      (sh) => {
+        let f = swap(sh.fragmentShader, "#include <common>", PAINT_NOISE);
+        f = swap(f, "#include <color_fragment>", `#include <color_fragment>${walls(logs)}`);
+        // no wood grain and no mirror in the panes: only the high tier has them
+        f = f.replace("diffuseColor.rgb *= 1.0 + timber * fade *", "diffuseColor.rgb *= 1.0 + 0.0 *");
+        sh.fragmentShader = f.replace("float reflection = glass", "float reflection = 0.0 * glass");
+      },
+      logs ? "logs" : "walls",
+    );
   };
 
 /** Snow on a roof is the snow on the ground, a little cleaner; tin and shingle get the walls' two coats. */
@@ -65,10 +69,14 @@ const ROOF = `
 }`;
 
 export function paintedRoofs(m: THREE.MeshLambertMaterial): void {
-  repaint(m, (sh) => {
-    const f = swap(sh.fragmentShader, "#include <common>", PAINT_NOISE);
-    sh.fragmentShader = swap(f, "#include <color_fragment>", `#include <color_fragment>${ROOF}`);
-  });
+  repaint(
+    m,
+    (sh) => {
+      const f = swap(sh.fragmentShader, "#include <common>", PAINT_NOISE);
+      sh.fragmentShader = swap(f, "#include <color_fragment>", `#include <color_fragment>${ROOF}`);
+    },
+    "roofs",
+  );
 }
 
 export const roofSnow = (today: { color: THREE.Color; shade: THREE.Color; depth: number | null }) => ({
@@ -90,9 +98,13 @@ const ROAD = `
 #include <color_fragment>`;
 
 export function paintedRoads(m: THREE.MeshLambertMaterial): void {
-  repaint(m, (sh) => {
-    let f = swap(sh.fragmentShader, "#include <color_fragment>", ROAD);
-    f = swap(f, "* gro * 0.1", "* gro * 0.0");
-    sh.fragmentShader = f.replace("float sh = clamp(", "float sh = 0.0 * clamp(");
-  });
+  repaint(
+    m,
+    (sh) => {
+      let f = swap(sh.fragmentShader, "#include <color_fragment>", ROAD);
+      f = swap(f, "* gro * 0.1", "* gro * 0.0");
+      sh.fragmentShader = swap(f, "float sh = clamp(", "float sh = 0.0 * clamp(");
+    },
+    "roads",
+  );
 }

@@ -98,6 +98,10 @@ for (const tier of ["low", "high"]) {
   }
 }
 for (const m of [today, painted]) m.quality.set("low");
+const plainGlow = new T.MeshLambertMaterial();
+painted.applyGlow(plainGlow, {}, 100, { groundAttr: false });
+const keys = [plainGlow, ...["walls", "logs", "roofs"].map((slot) => village(painted, slot))].map((m) => m.customProgramCacheKey());
+ok(new Set(keys).size === 4, "walls, logs and roofs never share a compiled shader with each other or with plain trim");
 const wall = village(painted, "walls");
 const keyLow = wall.customProgramCacheKey();
 painted.quality.set("high");
@@ -108,16 +112,20 @@ ok(
 );
 
 const roadSource = await readFile(new URL("../src/world/roads.ts", import.meta.url), "utf8");
+const streetSource = await readFile(new URL("../src/world/streets.ts", import.meta.url), "utf8");
 const road = new T.MeshLambertMaterial();
 road.onBeforeCompile = (sh) => {
   sh.fragmentShader = sh.fragmentShader.replace(
     "#include <normal_fragment_maps>",
-    roadSource.match(/normal = normalize\(normal \+ mat3\(viewMatrix\) \* vec3\(perp.*/)[0],
+    streetSource.match(/float sh = clamp\(.*/)[0] + roadSource.match(/normal = normalize\(normal \+ mat3\(viewMatrix\) \* vec3\(perp.*/)[0],
   );
 };
 painted.artMaterial("roads", road);
 const roadShader = compile(painted, road);
-ok(roadShader.includes("float along = nz(") && roadShader.includes("* gro * 0.0"), "roads are laid in long strokes, without tyre grooves");
+ok(
+  roadShader.includes("float along = nz(") && roadShader.includes("* gro * 0.0") && roadShader.includes("float sh = 0.0 * clamp("),
+  "roads are laid in long strokes, without tyre grooves or a wet sheen",
+);
 ok(
   ["float ax = ", "float u = vR.x, v = vR.y", "vec2 wp = "].every((s) => roadSource.includes(s)),
   "the road shader still names what the strokes follow",

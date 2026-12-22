@@ -96,6 +96,9 @@ check(f.onMsg(2, "mark", [2, 76, 1, 0, 500, 0, 0], 2) === null, "a throw from an
 check(f.mySeat() === -1, "we have no seat before the host gives one");
 r = f.onMsg(2, "open", open(2, 77, { seats: m.packSeats(seats), f1: me }), 3);
 check(f.mySeat() === 3, "the host's roster gives us seat 3");
+const noId = new m.MolkkyFollow(() => 0);
+noId.onMsg(2, "open", open(2, 77, { seats: m.packSeats(seats), f1: me }), 3);
+check(noId.mySeat() === -1, "a player without an id does not take the free seat");
 check(f.onMsg(me, "mark", [2, 77, 3, 0, 500, 0, 0], 3)?.seat === 3, "a friend throws from their own seat");
 check(f.onMsg(me, "mark", [2, 77, 0, 0, 500, 0, 0], 3) === null, "but not from the host's");
 const done = [2, 77, 1, a, b, m.packSeats(seats), m.resultCode(3, -1), 7];
@@ -266,10 +269,11 @@ const game = {
   hostGone: noop,
 };
 handles.minigames = { whenLoaded: (fn) => fn(game, {}) };
+let frame = noop;
 m.shareFeature.mount({
   get: (k) => handles[k],
   state: () => ({ player: { x: 0, z: 0, mode: "walk" }, stats: { money: 100 } }),
-  onFrame: noop,
+  onFrame: (_at, fn) => (frame = fn),
   onDispose: noop,
   debug: noop,
 });
@@ -284,6 +288,39 @@ sent.length = 0;
 const kept = m.packSeats([...fresh.seats, { score: 0, misses: 0, out: false }]);
 handles.net.hearQuest(2, "Two", "open", "molkky", open(2, 1, { seats: kept, f1: 5 }));
 check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "a refunded friend tells the returning host they are gone");
+
+{
+  const clock = performance.now;
+  let t = 1e6;
+  performance.now = () => t;
+  let gone = 0;
+  const { net } = handles;
+  Object.assign(game, { hosting: false, guest: true, active: true, phase: "wait", guestRoster: noop, hostGone: () => gone++ });
+  net.sendQuest = (...q) => net.client.isOnline && !!sent.push(q);
+  net.hearQuest(2, "Two", "open", "molkky", open(2, 1, { seats: kept, f1: 5 }));
+  sent.length = 0;
+  net.client.isOnline = false;
+  net.selfId = 0;
+  frame();
+  t += 20_000;
+  game.share.threw(3, 0.1, 0.5, { x: 1, z: 1 });
+  frame();
+  check(!gone && !sent.length, "a friend whose connection is away for 20 s stays in the game");
+  net.client.isOnline = true;
+  net.selfId = 5;
+  frame();
+  check(sent.length === 1 && sent[0][0] === "mark", "and the throw they made meanwhile is sent when it is back");
+  t += 10_000;
+  frame();
+  check(!gone, "the host then has a while to be heard again");
+  net.client.isOnline = false;
+  frame();
+  t += 26_000;
+  frame();
+  check(gone === 1, "away for too long, they get their stake back");
+  net.client.isOnline = true;
+  performance.now = clock;
+}
 
 if (failures) {
   console.log(`\n${failures} check(s) failed`);

@@ -26,6 +26,9 @@ const ASK_S = 4;
 type Net = Handles["net"];
 type Link = ReturnType<typeof createLink>;
 
+/** how long a player whose own connection is away keeps their place in a friend's game; the room holds their id a little longer */
+const AWAY_S = 25;
+
 const now = (): number => performance.now() / 1000;
 
 function createLink(ctx: AppContext, net: Net, molkky: Molkky, ice: IceFishing) {
@@ -43,6 +46,7 @@ function createLink(ctx: AppContext, net: Net, molkky: Molkky, ice: IceFishing) 
     askedRun: 0,
     askedT: -99,
     opens: 0,
+    awayAt: 0,
   };
 }
 
@@ -51,7 +55,8 @@ function online(w: Link): boolean {
 }
 
 function send(w: Link, op: string, qid: string, data: (number | string)[]): void {
-  if (!online(w)) return;
+  // a throw made while the connection is away still counts if it comes back in time
+  if (!online(w) && op !== "mark") return;
   if (!w.net.sendQuest(op, qid, data) && w.retry.length < RETRY_MAX) w.retry.push([op, qid, data]);
 }
 
@@ -204,20 +209,21 @@ function join(w: Link, s: SimState): void {
 
 function frame(w: Link): void {
   while (w.retry.length && w.net.sendQuest(w.retry[0][0], w.retry[0][1], w.retry[0][2])) w.retry.shift();
-  if (!online(w)) {
-    // our own connection dropped: a friend's game is over for us, with the stake back
-    if (w.follow.game && w.follow.expire(Infinity)) {
-      w.molkky.hostGone();
-      w.molkky.othersGame(false, false);
-    }
-    return;
-  }
   const t = now();
-  if (w.molkky.hosting) {
+  if (!online(w)) {
+    w.awayAt ||= t;
+    if (t - w.awayAt < AWAY_S) return;
+  } else if (w.awayAt) {
+    w.awayAt = 0;
+    if (w.follow.game) w.follow.game.heard = t;
+  }
+  if (online(w) && w.molkky.hosting) {
     if (!w.run) w.run = 1 + Math.floor(Math.random() * 999_999);
     if (t - w.lastOpen >= OPEN_EVERY_S) sendOpen(w);
-  } else if (w.run) w.run = 0;
+  } else if (w.run && !w.molkky.hosting) w.run = 0;
+  // not heard for a while, whichever side dropped: a friend's game is over for us, with the stake back
   if (w.follow.expire(t)) {
+    if (!online(w)) w.retry.length = 0;
     w.molkky.hostGone();
     w.molkky.othersGame(false, false);
   }

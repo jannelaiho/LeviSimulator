@@ -86,7 +86,11 @@ class Server {
   }
 }
 const TOK = { a: "aaaaaaaaaa", b: "bbbbbbbbbb", c: "cccccccccc" };
-const names = (w) => w.players.map((p) => `${p.id}:${p.nick}`).sort().join();
+const names = (w) =>
+  w.players
+    .map((p) => `${p.id}:${p.nick}`)
+    .sort()
+    .join();
 
 const srv = new Server();
 await srv.start();

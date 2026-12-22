@@ -83,8 +83,19 @@ const joined = met({ n: 10, last: D - 2 }, { n: 1, last: D });
 ok(joined.n === 11 && joined.forgiven === D - 1 && M.keepDay(joined, D + 2).n === 1, "joining two devices counts the late day and uses up the forgiven one");
 ok(met({ n: 10, last: D - 1 }, { n: 1, last: D }).n === 11 && met({ n: 3, last: D - 1 }, { n: 4, last: D }).n === 4, "a day is counted once when they join");
 
+const shared = met({ n: 10, last: D - 2 }, { n: 2, last: D });
+ok(shared.n === 12 && shared.forgiven === 0, "days the other device played are not taken for missed ones");
+ok(
+  met({ n: 10, last: D - 3 }, { n: 2, last: D }).n === 12 && met({ n: 10, last: D - 3 }, { n: 2, last: D }).forgiven === D - 2,
+  "nor is the missed one forgotten",
+);
+ok(
+  met({ n: 5, last: D - 1 }, { n: 6, last: D }).n === 6 && met({ n: 5, last: D - 9 }, { n: 2, last: D }).n === 2,
+  "one history seen twice stays as it is, and an ended one stays ended",
+);
+
 const ahead = { n: 4, best: 4, last: D + 30, forgiven: D + 29 };
-ok(!M.viewStreak(ahead, D).kept && M.viewStreak(ahead, D).n === 4 && M.keepDay(ahead, D).last === D, "a clock that ran ahead does not freeze the streak");
+ok(!M.viewStreak(ahead, D).kept && M.viewStreak(ahead, D).n === 4, "a clock that ran ahead does not freeze the streak");
 ok(/start a streak/.test(M.streakRule(M.viewStreak(M.freshStreak(), D), true)), "without a streak it says how to start one");
 
 const fair = new M.StreakStore([], M.freshStreak());
@@ -103,6 +114,14 @@ ok(night.length === 2 && night[1].n === 3 && !night[1].forgave, "a run finished 
 ok(fair.credit("x", D + 4, true, none)[0].forgave, "coming back after a missed day tells that it was forgiven");
 ok(fair.credit("y", D + 4, true, ranOn(D))[0].n === 1, "another character of the browser gets the day of the three, not the runs");
 
+globalThis.localStorage = memStorage();
+const early = new M.StreakStore([], M.freshStreak());
+for (const d of [D - 1, D]) early.credit("x", d, false, ranOn(d));
+early.credit("x", D + 1, true, none);
+ok(early.credit("x", D, false, ranOn(D - 1, D)).length === 0 && early.peek("x").n === 3, "a clock a day ahead does not count the days before it again");
+early.adopt("z", { ...ahead });
+ok(early.keep("z", D).last === D, "a day can be kept after a clock that ran far ahead");
+
 const full = {
   ...globalThis.localStorage,
   setItem: () => {
@@ -116,7 +135,7 @@ console.warn = () => {};
 const kept = new M.StreakStore(["a"], M.oldStreak(old));
 console.warn = warn;
 globalThis.localStorage = room;
-ok(!kept.saved && kept.old.n === 6 && store.saved, "a full browser storage is noticed, so the old streak is kept");
+ok(!kept.saved && kept.peek("a").n === 6 && store.saved, "a full browser storage is noticed, so the old streak is kept");
 
 const book = new M.DailyBook(M.cleanData(old), new M.DailyGen({}));
 book.roll(D);

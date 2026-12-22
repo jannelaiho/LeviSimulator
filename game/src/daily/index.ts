@@ -265,8 +265,8 @@ export class Daily {
     if (!force && !this.dirty && !this.st) return; // while playing the metrics move all the time: saved every few seconds
     this.dirty = false;
     try {
-      const { saved, old } = this.streaks;
-      localStorage.setItem(KEY, JSON.stringify(saved ? this.data : { ...this.data, streak: old.n, best: old.best, lastAll: old.last }));
+      const now = this.streaks.saved ? null : this.streaks.peek(this.o.chosen());
+      localStorage.setItem(KEY, JSON.stringify(now ? { ...this.data, streak: now.n, best: now.best, lastAll: now.last } : this.data));
     } catch {}
   }
 

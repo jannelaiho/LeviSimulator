@@ -44,8 +44,7 @@ export function streakOn(was: Streak, day: number): number {
   return s.last >= day - 1 || (s.last === day - 2 && forgives(s, day - 1)) ? s.n : 0;
 }
 
-export function keepDay(was: Streak, day: number): Streak | null {
-  const s = dated(was, day);
+export function keepDay(s: Streak, day: number): Streak | null {
   if (day <= s.last) return null;
   const had = streakOn(s, day);
   const n = had + 1;
@@ -54,7 +53,10 @@ export function keepDay(was: Streak, day: number): Streak | null {
 
 export function mergeStreaks(a: Streak, b: Streak): Streak {
   const [old, late] = a.last <= b.last ? [a, b] : [b, a];
-  const on = keepDay(old, late.last) ?? old;
+  const lateFrom = late.last - late.n + (late.forgiven > late.last - late.n ? 0 : 1);
+  const from = Math.max(old.last + 1, lateFrom);
+  const joint = from <= late.last ? keepDay(old, from) : null;
+  const on = joint ? { ...joint, n: joint.n + late.last - from } : old;
   const won = on.n > late.n ? on : late;
   return { n: won.n, best: Math.max(a.best, b.best, won.n), last: late.last, forgiven: Math.max(a.forgiven, b.forgiven, won.forgiven) };
 }
@@ -105,10 +107,7 @@ export class StreakStore {
   private all: Record<string, Streak>;
   saved = true;
 
-  constructor(
-    ids: readonly string[],
-    readonly old = readOld(),
-  ) {
+  constructor(ids: readonly string[], old = readOld()) {
     const had = this.read();
     this.all = had ?? {};
     if (had) return;
@@ -150,9 +149,9 @@ export class StreakStore {
     return viewStreak(this.all[id] ?? freshStreak(), day);
   }
 
-  keep(id: string, day: number): Streak | null {
-    if (this.all[id] && !keepDay(this.all[id], day)) return null;
-    const next = keepDay(this.read()?.[id] ?? this.all[id] ?? freshStreak(), day);
+  keep(id: string, day: number, today = day): Streak | null {
+    if (this.all[id] && !keepDay(dated(this.all[id], today), day)) return null;
+    const next = keepDay(dated(this.read()?.[id] ?? this.all[id] ?? freshStreak(), today), day);
     if (next) this.put(id, next);
     else this.all = { ...this.all, ...this.read() };
     return next;
@@ -161,7 +160,7 @@ export class StreakStore {
   credit(id: string, today: number, threeDone: boolean, ran: (id: string, day: number) => boolean): Credit[] {
     const out: Credit[] = [];
     for (const day of [today - 1, today]) {
-      const s = ran(id, day) || (threeDone && day === today) ? this.keep(id, day) : null;
+      const s = ran(id, day) || (threeDone && day === today) ? this.keep(id, day, today) : null;
       if (s) out.push({ n: s.n, forgave: s.forgiven === day - 1 });
     }
     return out;

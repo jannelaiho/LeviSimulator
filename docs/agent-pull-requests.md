@@ -27,7 +27,7 @@ has tried; once a try shows a fault, that fault is a leftover too.
 
 ## Workflow changes are batched for the owner
 
-The merge workflow cannot change `.github/workflows/`, so the owner merges those pull requests by hand. To keep that
+The merge workflow cannot change `.github/workflows/`, so those pull requests are merged by hand, after the owner's yes. To keep that
 to one decision a day and keep code moving:
 
 - A change to `.github/workflows/` goes in its own pull request (`ci: ...`), never mixed with code, so the code half
@@ -53,7 +53,7 @@ tools/review-pr.sh post N --repo "$REPO" --review-file PATH --confirm
 tools/ship-pr.sh N --confirm
 ```
 
-`tools/open-pr.sh --merge-main` merges main into a branch instead of rebasing it; a rerun that only changes the title or description of an open pull request needs it to take in main (the script says when the branch is behind); `ship-pr.sh` uses it on `claude/…` branches, which may not be force-pushed, and says whether the patch stayed the same.
+`tools/open-pr.sh --merge-main` merges main into a branch instead of rebasing it. A rerun that only changes the title or description leaves the branch alone, also when it is behind main; add `--merge-main` to take main in as well. `ship-pr.sh` uses it on `claude/…` branches, which may not be force-pushed, and says whether the patch stayed the same.
 
 ## What a pull request must say
 
@@ -97,8 +97,8 @@ with its own data; run it again with `-f action=delete` to remove it. A preview 
   it marks it ready, checks the branch merged with the newest main (`tools/merge-check.mjs`: types, lint and the tests that both sides touch, usually 10 to 90 seconds, about 3 minutes for a change that many tests depend on; a merge that would break main is refused with the files), waits for the T0 check on GitHub (a red one stops the merge, whatever passed locally), adds the `ready to merge` label and waits for the workflow (it refuses when `main` changed one of the same files after the label; `ship-pr.sh` then checks and labels again), which squash-merges it as one
   commit titled with the pull request title plus ` (#N)`, so the title must be a `type: summary` subject. Merge only
   that way or with `tools/merge-pr.sh`, never `gh pr merge` or the merge or rebase button, and without waiting for
-  another go-ahead (the `integrate` skill). A pull request that changes `.github/workflows/` is merged by the owner
-  in a daily batch.
+  another go-ahead (the `integrate` skill). A pull request that changes `.github/workflows/` waits
+  for the owner's yes in the daily batch.
 - A short GitHub outage needs nothing from you: `test:pr`, `ship-pr.sh` and the merge workflow retry for about 2.5
   minutes per call. When they still end with `GitHub was down`, run the command they print a few minutes later; never
   repeat a passed `test:pr` run for it.

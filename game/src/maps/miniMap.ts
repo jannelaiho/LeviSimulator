@@ -207,10 +207,11 @@ export class MiniMap {
     if (!this.watching) this.placeDirty = true;
     const o = ui.getBoundingClientRect();
     let right = 0;
+    const quiet = document.documentElement.classList.contains("hud-quiet");
     const tl = ui.querySelector<HTMLElement>(".hud-tl");
-    if (tl?.offsetParent) right = tl.getBoundingClientRect().right - o.left;
+    if (!quiet && tl?.offsetParent) right = tl.getBoundingClientRect().right - o.left;
     for (const b of document.querySelectorAll<HTMLElement>(".tc.on .b")) {
-      if (!b.offsetParent) continue;
+      if (quiet || !b.offsetParent) continue;
       const r = b.getBoundingClientRect();
       if (r.width > 0 && r.left - o.left < 120 && r.top - o.top < 140 && r.bottom - o.top > 0) right = Math.max(right, r.right - o.left);
     }
@@ -377,7 +378,7 @@ export class MiniMap {
     const x = (e.x + SIZE / 2) * pr,
       y = (e.y + SIZE / 2) * pr;
     drawPlayerDot(c, x, y, jacketCss(rp), (e.inside ? 4 : 3) * pr, !e.inside || this.spot.inside);
-    if (!e.inside || PHONE) return;
+    if (!e.inside || PHONE || rp.muted) return;
     let w = this.nickW.get(rp.nick);
     if (w === undefined) {
       w = c.measureText(rp.nick).width / pr;

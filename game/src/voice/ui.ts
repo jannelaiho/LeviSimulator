@@ -116,15 +116,20 @@ function settingsHtml(v: VoiceSystem, devs: MediaDeviceInfo[], on: boolean): str
     if (v.inMeet && s.mode !== "listen")
       html += `<label class="vc-row">Open mic in this room<input type="checkbox" data-vc="meet" ${s.meetOpen ? "checked" : ""}></label>`;
     html += shareHtml(v);
-    const list = v.roster();
+    const list = v.roster().filter((r) => !r.muted);
     if (list.length)
       html += `<div class="vc-list">${list
         .map(
           (r) =>
-            `<label class="vc-row"><span>${esc(r.nick)}${r.connected ? " ·))" : ""}</span><span>Mute <input type="checkbox" data-vc-mute="${r.id}" ${r.muted ? "checked" : ""}></span></label>`,
+            `<label class="vc-row"><span>${esc(r.nick)}${r.connected ? " ·))" : ""}</span><span>Mute <input type="checkbox" data-vc-mute="${esc(r.nick)}" ${r.muted ? "checked" : ""}></span></label>`,
         )
         .join("")}</div>`;
   }
+  const muted = v.net.mutes.names;
+  if (muted.length)
+    html += `<div class="vc-st">Muted players: no chat, calls, invites or photos from them.</div><div class="vc-list">${muted
+      .map((n) => `<label class="vc-row"><span>${esc(n)}</span><span>Mute <input type="checkbox" data-vc-mute="${esc(n)}" checked></span></label>`)
+      .join("")}</div>`;
   if (st) html += `<div class="vc-st">${esc(st)}</div>`;
   return html;
 }
@@ -182,7 +187,7 @@ function mountSettingsBox(v: VoiceSystem): { box: HTMLDivElement; render: (fetch
     } else if (k === "mode") void v.setMode(el.value as VoiceMode).then(() => render(true));
     else if (k === "dev") v.setDevice(el.value);
     else if (k === "meet") v.setMeetOpen((el as HTMLInputElement).checked);
-    else if (el.dataset.vcMute) v.setMuted(Number(el.dataset.vcMute), (el as HTMLInputElement).checked);
+    else if (el.dataset.vcMute) v.net.setMutedName(el.dataset.vcMute, (el as HTMLInputElement).checked);
   });
   return { box, render };
 }

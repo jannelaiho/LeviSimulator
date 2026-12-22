@@ -73,7 +73,7 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   ok(one.active === aino && one.list[0] === aino, "the character being played stays the same object");
 
   disk.set(`levi.race.results.${bertta.id}`, "[]");
-  disk.set(`levi.voice.mutes.${bertta.id}`, "[]");
+  disk.set(`levi.voice.dnd.${bertta.id}`, "1");
   one.remove(bertta.id);
   two.setActive(aino.id);
   ok(names(new M.CharStore()) === "Aino2", "a character deleted in one tab does not come back from the other");

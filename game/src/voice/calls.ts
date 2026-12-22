@@ -253,6 +253,11 @@ export class CallManager {
     this.render();
   }
 
+  /** Ends the call with a player who is now muted; a group call goes on without their voice. */
+  part(id: number): void {
+    if (this.st !== "idle" && id === this.peer && this.members.size <= 1) this.hangup();
+  }
+
   hangup(): void {
     if (this.st === "idle") return;
     const op = this.st === "out" ? "cancel" : this.st === "in" ? "decline" : "hangup";

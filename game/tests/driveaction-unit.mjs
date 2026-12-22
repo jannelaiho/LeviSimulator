@@ -14,8 +14,8 @@ let failed = 0;
 for (const [label, want] of [
   ["<b>E</b>: Get out", "exit"],
   ["<b>E</b>: Get out (landed)", "exit"],
-  ["<b>E</b>: Bail out (63 km/h!)", "exit"],
-  ["<b>E</b>: Jump out (at 41 km/h!)", "exit"],
+  ["<b>E</b>: Bail out (63 km/h!)", "bail"],
+  ["<b>E</b>: Jump out (at 41 km/h!)", "bail"],
   ["<b>E</b>: Get out · <b>Hold E</b>: Start the Run of the day", "context"],
   ["<b>E</b>: Crawl out", "context"],
   ["<b>E</b>: Abandon the vehicle", "context"],

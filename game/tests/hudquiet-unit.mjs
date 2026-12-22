@@ -1,0 +1,42 @@
+import { build } from "./helpers/build.mjs";
+
+const out = await build({
+  stdin: { contents: `export * from "./src/ui/hudQuiet.ts"; export * from "./src/ui/toastQueue.ts";`, resolveDir: process.cwd(), loader: "ts" },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const { isMoving, TaskFold, TASK_OPEN_MS, nextAt } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+let failed = 0;
+const ok = (good, what) => {
+  console.log(`${good ? "PASS" : "FAIL"} ${what}`);
+  if (!good) failed++;
+};
+
+ok(!isMoving(false, 0) && !isMoving(false, 2) && isMoving(false, 3), "a vehicle counts as moving from a brisk walk up");
+ok(isMoving(true, 2) && !isMoving(true, 0.5), "once moving it stays so until it nearly stands, so buttons do not blink");
+ok(isMoving(false, -3), "reversing is moving too");
+
+const fold = new TaskFold();
+const after = (task, now) => {
+  fold.read(task, now);
+  return fold.isOpen(now);
+};
+ok(!after("", 0), "no task, nothing opens");
+ok(after("Skis|Rent skis, 120 m|", 1000), "a new task opens in full");
+ok(!after("Skis|Rent skis, 90 m|", 1000 + TASK_OPEN_MS), "it folds after a while, and a distance counting down does not open it");
+ok(after("Skis|Buy a pass, 90 m|", 20_000), "it opens again when the task moves on");
+ok(!after("Skis|Buy a pass, 90 m|", 40_000), "and folds again");
+fold.open(50_000);
+ok(after("Skis|Buy a pass, 90 m|", 50_100), "a tap opens it");
+ok(!after("", 60_000), "a finished task opens nothing");
+
+const queue = [{ after: true }, { life: 2000 }];
+ok(nextAt(queue, true) === 1, "while driving an achievement waits and other messages pass it");
+ok(nextAt([{ after: true }], true) === -1 && nextAt([{ after: true }], false) === 0, "it shows once the vehicle is slow");
+
+if (failed) process.exit(1);
+console.log("ALL OK");

@@ -1262,7 +1262,7 @@ export class InteriorSystem {
       return true;
     }
     for (const r of this.remotes()) {
-      if (r.id !== id || !r.cur || r.cur.interior !== this.cur) continue;
+      if (r.id !== id || r.muted || !r.cur || r.cur.interior !== this.cur) continue;
       const figure = this.remotePoses.get(id);
       if (!figure) {
         this.pendingRemoteChat.push({ id, remote: r, nick, text, room, generation: roomGeneration });
@@ -1705,8 +1705,8 @@ export class InteriorSystem {
       rp.flags = c.flags;
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
       rp.tag.scale.set(h * 4, h, 1);
-      rp.tag.visible = !hidden;
-      rp.hidden = hidden;
+      rp.tag.visible = !hidden && !r.muted;
+      rp.hidden = hidden || !!r.muted;
       rp.talking = r.talking ?? false;
     }
     rb.end();

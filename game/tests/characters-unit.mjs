@@ -117,11 +117,11 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   two.update(uusi.id, { played: 4 });
   ok(names(new M.CharStore()).includes("Uusi"), "a new character without a save survives an older tab's write");
 
-  for (const n of ["C"]) two.create(n, look);
+  for (const n of ["Cilla"]) two.create(n, look);
   ok(one.create("E", look) === null && one.list.length === 4, "slots filled in another tab count");
   one.playing = uusi.id;
   two.remove(uusi.id);
-  two.create("D", look);
+  two.create("Dora", look);
   one.update(uusi.id, { played: 5 });
   ok(new M.CharStore().list.length === 5 && new M.CharStore().full, "five characters are all read back rather than one cut off");
   full = true;
@@ -133,6 +133,26 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
   }
   full = false;
   ok(/no room/.test(room) && two.list.some((c) => c.name === "Eero2"), "a newer trip that does not fit is refused, and the old one stays whole");
+  two.remove(two.list.find((c) => c.name === "Dora").id);
+  two.remove(two.list.find((c) => c.name === "Cilla").id);
+  two.setActive(two.list[1].id);
+  const chosen = two.active;
+  const count = two.list.length;
+  const put = localStorage.setItem;
+  localStorage.setItem = (k, v) => {
+    if (k.endsWith(".save")) throw new Error("full");
+    put(k, v);
+  };
+  room = "";
+  try {
+    two.add({ name: "G", look, save: "{}", extra: {} });
+  } catch (e) {
+    room = e.message;
+  }
+  localStorage.setItem = put;
+  ok(/no room/.test(room) && two.list.length === count && two.active === chosen, "a restore that does not fit changes neither the list nor the choice");
+  two.create("Cilla", look);
+  two.create("Dora", look);
   let why = "";
   try {
     one.add({ name: "F", look, save: null, extra: {} });

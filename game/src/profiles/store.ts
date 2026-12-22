@@ -234,10 +234,12 @@ export class CharStore {
 
   add(d: Packed): CharMeta {
     if (this.full) throw new Error(SLOTS_TAKEN);
+    const before = this.idx.active;
     const c = this.create(d.name, d.look);
     if (!c) throw new Error(SLOTS_TAKEN);
     if (d.save && !this.writeSave(c.id, d.save)) {
       this.remove(c.id);
+      if (before) this.setActive(before);
       throw new Error(NO_ROOM);
     }
     this.change(c.id, { played: Date.now() });

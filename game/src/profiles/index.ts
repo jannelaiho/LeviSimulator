@@ -219,7 +219,7 @@ export class Profiles {
     if (this.starting) return;
     const chosen = this.store.active;
     this.store.refresh();
-    if (chosen && this.store.active !== chosen) return this.render();
+    if (chosen && this.store.active !== chosen) return this.refuseStart();
     this.busyStarting(true);
     const btn = this.box.querySelector<HTMLButtonElement>(".pf-play");
     if (btn) {
@@ -232,8 +232,13 @@ export class Profiles {
         if (left) return;
         this.busyStarting(false);
         if (this.store.active === chosen) run();
-        else this.render();
+        else this.refuseStart();
       });
+  }
+
+  private refuseStart(): void {
+    this.flyIn = false;
+    this.render();
   }
 
   private busyStarting(on: boolean): void {
@@ -560,6 +565,7 @@ export class Profiles {
   }
 
   playActive(how: StartHow = "play"): void {
+    if (this.starting) return;
     this.flyIn = how === "fly";
     if (how === "fresh") this.playFresh();
     else if (how !== "hotel" || !this.startAtHotel()) this.play();

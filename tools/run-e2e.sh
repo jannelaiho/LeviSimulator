@@ -11,14 +11,18 @@ Run browser tests against a fresh local Worker through the shared browser gate.
 Usage:
   tools/run-e2e.sh --tests REGEX [--workers N] [--port PORT] [--out DIR]
   tools/run-e2e.sh --script PATH [--gfx low|full] [--workers N] [--port PORT] [--out DIR]
+  tools/run-e2e.sh --players N [--steps DIR] [--gfx low|full] [--port PORT] [--out DIR]
   tools/run-e2e.sh --affected [--base REF] [--full-selection REGEX] [--no-smoke] [--workers N] [--port PORT] [--out DIR]
 
 --tests runs the feature tests selected by the contributor.
   The regex is matched against test names; a leading ^ or trailing $ is accepted ('^legend$').
 --script runs one uncommitted script (it imports lib.mjs as '../lib.mjs', like the scripts in tests/) through the same
   build, Worker, lock and gate, without a header or a change to the job list. --gfx defaults to low.
+--players keeps N (1 to 4) online players open in one room and runs each step file (NAME.mjs) saved into --steps
+  (default /tmp/levi-steps), writing its result to NAME.out; a file named "stop" there ends it. See
+  game/tests/e2e/helpers/players.mjs and docs/agent-testing-run.md.
 --turn starts a local TURN relay (game/tests/e2e/turn.mjs) and gives the Worker VOICE_DEV_TURN, so the voice test
-  checks signalling and media instead of skipping them. It works with --tests and --script.
+  checks signalling and media instead of skipping them. It works with --tests, --script and --players.
 --affected runs test:affected and its smoke-set selection. When it returns FULL,
   --full-selection overrides the default of the smoke set plus the tests mapped to the other changed files. When no game code
   changed (NONE), it runs nothing.
@@ -46,6 +50,8 @@ port=8798
 output=
 script=
 script_gfx=low
+players=
+steps=
 turn=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -61,6 +67,19 @@ while [ "$#" -gt 0 ]; do
       [ -z "$mode" ] || fail "choose one of --tests, --script or --affected"
       mode=script
       script=$2
+      shift 2
+      ;;
+    --players)
+      [ "$#" -ge 2 ] || fail "--players requires a number from 1 to 4"
+      [ -z "$mode" ] || fail "choose one of --tests, --script, --players or --affected"
+      case "$2" in [1-4]) ;; *) fail "--players must be a number from 1 to 4" ;; esac
+      mode=script
+      players=$2
+      shift 2
+      ;;
+    --steps)
+      [ "$#" -ge 2 ] || fail "--steps requires a directory"
+      steps=$2
       shift 2
       ;;
     --turn)
@@ -116,10 +135,17 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-[ -n "$mode" ] || fail "choose --tests, --script or --affected"
+[ -n "$mode" ] || fail "choose --tests, --script, --players or --affected"
+[ -z "$steps" ] || [ -n "$players" ] || fail "--steps requires --players"
+if [ -n "$players" ]; then
+  script=$(cd "$(dirname "$0")/.." && pwd)/game/tests/e2e/helpers/players.mjs
+  steps=${steps:-/tmp/levi-steps}
+  case "$steps" in /*) ;; *) steps="$start_dir/$steps" ;; esac
+  export E2E_PLAYERS=$players E2E_STEPS=$steps E2E_TEST_TIMEOUT="${E2E_TEST_TIMEOUT:-7200}" E2E_RETRY=0
+fi
 [ -n "$selection" ] || [ "$mode" != tests ] || fail "--tests requires a regular expression"
-[ "$turn" = false ] || [ "$mode" != affected ] || fail "--turn works with --tests or --script"
-[ "$mode" = script ] || [ "$script_gfx" = low ] || fail "--gfx requires --script"
+[ "$turn" = false ] || [ "$mode" != affected ] || fail "--turn works with --tests, --script or --players"
+[ "$mode" = script ] || [ "$script_gfx" = low ] || fail "--gfx requires --script or --players"
 case "$script_gfx" in low|full) ;; *) fail "--gfx is low or full" ;; esac
 if [ "$mode" = script ]; then
   [ -f "$script" ] || fail "--script: no such file: $script"

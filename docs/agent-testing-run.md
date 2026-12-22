@@ -25,6 +25,20 @@ Headless browsers are heavy on this game, and several agents may share one machi
 
 **One-off script through the runner.** `tools/run-e2e.sh --script PATH [--gfx low|full]` runs one uncommitted script through the same build, Worker, lock and gate as a listed test, with no header and no change to `tests/`. The script imports the helpers as `../lib.mjs`, like the ones in `tests/` (the runner copies it beside `tests/` for the run and removes the copy). `--tests '<regex>'` instead runs committed scripts whose `// e2e: <name> <low|full>` header name matches. `run.sh --one NAME GFX SCRIPT` is the lower-level route; it takes the name and graphics tier as arguments and does not read the header.
 
+**Several players, many tries.** `tools/run-e2e.sh --players 2 --steps /tmp/levi-steps` opens the players once (about a minute after the build) and keeps them open, so each further try takes seconds. Start it detached, wait for `ready.out`, then save step files into the folder:
+
+```js
+export default async ({ A, B, players, browser, lib }) => {
+  await B.reload();
+  await lib.resumeGame(B, { online: true });
+  return B.evaluate(() => window.__leviNet.selfId);
+};
+```
+
+The result or the error of `NAME.mjs` lands in `NAME.out`. Save the file again to rerun it. Player A joined first, so it has the lowest id and is the keeper of shared villagers. `touch stop` in the folder ends the run, as does half an hour without a new step; end it before any other browser run, because it holds the runner slot. The players run the build made at the start: restart after a code change.
+
+**After a reload** use `resumeGame(page, { online })`, not `enterGame`, which looks for the new-character button.
+
 **Quiet start for flow checks.** On software WebGL (a cloud container) `lib.mjs boot()` builds every world chunk first, which can stall the page past a click's timeout in an ad-hoc script. `startQuiet(page, { query, online })` starts a new trip instead with draws suppressed (only `shot()` frames and frames asked for with `window.__e2eDraw` are drawn), as `look.mjs` does through `suppressDraws(page)`. For two players in vehicles, `helpers/pair.mjs openVehiclePair({ kind })` returns `{ browser, A, B, close }`.
 
 **Per-frame profile.** `tools/profile-frame.sh [--at frontslope] [--ski] [--profile 15] [--top 20]` (no arguments means `--ski` on the front slope) builds an unminified copy, serves it, enters the game quietly (reliable on software WebGL, about a minute end to end) and prints one JSON line with draw calls, triangles, CPU ms per frame and the top self-time functions. It is `look.mjs --profile <seconds>` (with `--ski` to ski the stop, holding W) behind a build and a server, so any look option (`--low`, `--gfx`, `--time`, `--weather`, `--yaw`) works. The GL draw calls are no-ops, so the numbers are JS and three's traversal, not GPU time; compare two builds by running it in each checkout. If the page crashes or stops answering, it measures once more; the peak memory of each run goes to stderr.

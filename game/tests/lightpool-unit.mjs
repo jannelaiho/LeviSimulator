@@ -38,6 +38,22 @@ pool.add(lamp(500));
 camera.position.set(495, 0, 0);
 pool.update(1, camera);
 ok(shining() === "500", "a lamp added later shines when the player is near it");
+const torch = lamp(1000);
+const lantern = lamp(2000);
+const pinned = () => {
+  pool.update(1, camera);
+  return shining();
+};
+pool.pin(torch);
+pool.pin(lantern, true);
+ok(pinned() === "500,1000", "a torch in the hand keeps its light beside a lantern");
+pool.pin(null);
+ok(pinned() === "500,2000", "the lantern shines when the torch is out");
+pool.pin(torch);
+pool.pin(null, true);
+ok(pinned() === "500,1000", "a lantern carried away leaves the torch alone");
+pool.pin(null);
+ok(pinned() === "500", "and nothing stays behind");
 ok(scene.children.length === 2, "the number of lights in the scene stays the same");
 
 const MAY_MAKE_LIGHTS = ["src/world/lights.ts", "src/season/fireworks.ts", "src/interiors/build.ts"];

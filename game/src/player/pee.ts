@@ -665,7 +665,7 @@ export class PeeGlue {
   private contest(d: Done): void {
     const me = this.myDone;
     if (!me || Math.abs(me.t - d.t) > CONTEST_S * 1000 || dist2(me.x - d.x, me.z - d.z) > CONTEST_R) return;
-    const key = `${d.id}:${Math.round(d.t)}`;
+    const key = `${d.id}:${Math.round(me.t)}`;
     if (this.contested.has(key)) return;
     this.contested.add(key);
     const cmd: PeeCommand = { type: "pee", vs: { nick: d.nick || "someone", me: me.reach, them: d.reach } };

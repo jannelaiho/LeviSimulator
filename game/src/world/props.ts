@@ -1564,13 +1564,10 @@ export class Props {
     const g = this.y(x, z);
     this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
     litSpruces.push(x, z, 12);
-    const tree = artValue("squareTree", { lean: () => 0, starY: 12.3, girth: 0.2 });
+    const tree = artValue("squareTree", { starY: 12.3, girth: 0.2 });
     this.glowB
       .at(x, z)
-      .add(
-        new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(tree.lean(1), tree.starY, 0), color: C("#fff2b0") }]),
-        place(x, g, z, 0, 1, 1, 1, this.m),
-      );
+      .add(new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(0, tree.starY, 0), color: C("#fff2b0") }]), place(x, g, z, 0, 1, 1, 1, this.m));
     this.squareSpots.tree = [x, z];
     const turns = 7;
     for (let i = 0; i < 520; i++) {
@@ -1578,7 +1575,7 @@ export class Props {
       const rad = 12 * tree.girth * (1 - t * 0.82) + 0.12;
       const a = t * turns * Math.PI * 2;
       const c = MULTI[i % MULTI.length];
-      this.xmasPos.push(x + Math.cos(a) * rad + tree.lean(0.14 + t * 0.8), g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
+      this.xmasPos.push(x + Math.cos(a) * rad, g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
       this.xmasCol.push(c.r, c.g, c.b);
     }
     this.q.addCircle(x, z, 2.9);
@@ -2776,7 +2773,7 @@ export class Props {
   private build(glowU: GlowUniforms): void {
     const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(solidMat, glowU, this.hf.half, { scale: 1.1 });
-    this.solidMat = artMaterial("props", solidMat);
+    this.solidMat = solidMat;
     const bankMat = this.makeBankMaterial(glowU);
     this.bankMat = bankMat;
     const signMat = new THREE.MeshLambertMaterial({
@@ -2957,7 +2954,7 @@ float bankNoise(vec2 p) {
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace("#include <fog_vertex>", "gl_PointSize = max(gl_PointSize, 1.6);\n#include <fog_vertex>");
     };
-    this.xmasMat = artMaterial("fairyLights", m);
+    this.xmasMat = m;
     const bulbs = new THREE.Group();
     bulbs.name = "christmas-lights";
     this.group.add(bulbs);

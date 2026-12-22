@@ -646,6 +646,18 @@ const drive = (p, v) => {
   }
   const heard = sent.map((q) => q[0]);
   ok(heard.includes("mark") && heard.length <= 10, `somebody who keeps asking does not keep me answering (${heard.length} messages)`);
+  for (let i = 0; i < 100; i++) {
+    if (i < 5) hear(4, "join", [], 300_000 + i * 10);
+    tick(300_100 + i * 400);
+  }
+  sent.length = 0;
+  hear(4, "join", [], 341_000);
+  hear(5, "join", [], 341_100);
+  for (let i = 0; i < 10; i++) tick(341_200 + i * 400);
+  ok(
+    sent.some((q) => q[0] === "mark"),
+    "nor keeps an answer from somebody new",
+  );
 }
 
 {

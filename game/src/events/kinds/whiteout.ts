@@ -10,7 +10,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "whiteout",
-  hash: 32,
   inToday: false,
   destination: false,
   hideBeaconWhenDone: true,

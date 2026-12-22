@@ -32,8 +32,7 @@ import { artMaterial } from "../art/hooks";
 
 const lam = (color: THREE.ColorRepresentation, extra: THREE.MeshLambertMaterialParameters = {}) =>
   artMaterial("things", new THREE.MeshLambertMaterial({ color, ...extra }));
-const fixed = (color: THREE.ColorRepresentation, extra: THREE.MeshLambertMaterialParameters = {}) =>
-  artMaterial("standing", new THREE.MeshLambertMaterial({ color, ...extra }));
+const fixed = (color: THREE.ColorRepresentation, extra: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 
 export function textTexture(
   lines: string[],

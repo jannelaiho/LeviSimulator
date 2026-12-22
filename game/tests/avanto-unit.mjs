@@ -116,13 +116,13 @@ ok(
   "a friend's dare is joinable only in the same room, for a few seconds",
 );
 ok(M.matches(P, [7, 3, 0]) && !M.matches(P, [7, 4]) && !M.matches(P, [8, 3]) && !M.matches(null, [7, 3]), "messages match their dare by host and run");
-M.hear(P, 1, 9, "join", [7, 3]);
-M.hear(P, 1, 1, "join", [7, 3]);
+M.hear(P, 1, 9, "join", [7, 3], 104);
+M.hear(P, 1, 1, "join", [7, 3], 104);
 ok(M.friendsIn(P) === 2 && !P.friends.has(1), "the host and a joiner count as in, never yourself");
 ok(M.outlasted(P, 40) === null, "out with friends still in: the result waits");
-M.hear(P, 1, 9, "done", [7, 3, 255]);
+M.hear(P, 1, 9, "done", [7, 3, 255], 126);
 ok(M.friendsIn(P) === 1 && P.friends.get(9) === 25.5, "a climb-out takes the friend out at their time");
-M.hear(P, 1, 9, "join", [7, 3]);
+M.hear(P, 1, 9, "join", [7, 3], 104);
 ok(P.friends.get(9) === 25.5, "a repeated join does not put an out friend back in");
 M.gone(P, 7, 50);
 ok(M.friendsIn(P) === 0 && M.outlasted(P, 40) === false && M.outlasted(P, 50.1) === true, "a friend who left counts as out then; the last one in wins");
@@ -130,10 +130,16 @@ ok(M.outlasted(P, 25.5) === false && M.outlasted(P, 25.54) === false, "a tie in 
 ok(!M.joinable(P, "v44", 105), "once everyone is out the dare cannot be joined");
 const Q = M.newParty(7, 4, seed, "v44", 0);
 Q.friends.set(7, -1);
-M.hear(Q, 1, 8, "done", [7, 4, 100]);
-M.hear(Q, 1, 7, "done", [7, 4, -5]);
-M.hear(Q, 1, 7, "done", [7, 4, M.AVANTO_DONE_MAX + 1]);
+M.hear(Q, 1, 8, "done", [7, 4, 100], 20);
+M.hear(Q, 1, 7, "done", [7, 4, -5], 20);
+M.hear(Q, 1, 7, "done", [7, 4, M.AVANTO_DONE_MAX + 1], 20);
 ok(!Q.friends.has(8) && Q.friends.get(7) === -1, "a climb-out from someone not in the dare, or out of range, is ignored");
+M.hear(Q, 1, 7, "done", [7, 4, 900], 20);
+ok(Q.friends.get(7) === -1, "nor is a stay longer than the dare has lasted");
+M.hear(Q, 1, 9, "join", [7, 4], M.JOIN_S + 10);
+ok(!Q.friends.has(9), "and nobody joins a dare long begun, to keep it from ending");
+M.hear(Q, 1, 9, "join", [7, 4], M.JOIN_S + 2);
+ok(Q.friends.has(9), "a join that took two seconds on the way counts");
 ok(M.outlasted(null, 1) === true && M.outlasted(M.newParty(1, 1, 1, "v44", 0), 1) === true, "alone, only the sauna-goers count");
 ok(M.tenths(25.54) === 255 && M.tenths(-1) === 0 && M.tenths(1e6) === M.AVANTO_DONE_MAX, "a stay travels in whole tenths, held in range");
 

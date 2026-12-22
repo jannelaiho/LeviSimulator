@@ -32,30 +32,29 @@ because the game builds its shaders, colours and models as its modules load. So:
 2. Add a line to `ART_STYLES` in [styles.ts](styles.ts) with `ready: false`. The name is one or two words that
    say what the player will see, and never a real artist, studio or comic.
 3. When it is finished, set `ready: true`. That puts it in the settings and the main menu.
-   To drop a style, set `ready: false` again: players who had picked it get `FIRST_STYLE`.
+   To drop a style, set `ready: false` again or remove it: players who had picked it get `FIRST_STYLE`.
 
 ## The hooks
 
 | You want to change | Use |
 |---|---|
-| How light falls on everything | `shaders.lightRamp`, `shaders.rimLight`, `shaders.hillShade`, or three's chunks in `setup()` |
+| How light falls on everything | `shaders.lightRamp`, `shaders.rimLight`, or three's chunks in `setup()` |
 | Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
-| Rooms indoors | `values.roomPlan` (wall colours, lamps; a room's `built` says what floor, walls and ceiling are made of, so new colours alone never change the construction), `values.lampBeat`, `materials.room`, `materials.roomSign`, `values.signOrder`, `values.karaokeStrip`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze`, `materials.danceFloor`, `materials.panorama` (the view from the fell-top restaurant) |
+| Rooms indoors | `values.roomPlan` (wall colours, lamps; a room's `built` says what floor, walls and ceiling are made of, so new colours alone never change the construction), `values.lampBeat`, `materials.room`, `materials.roomSign`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze`, `materials.danceFloor`, `materials.panorama` (the view from the fell-top restaurant) |
 | Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `paving`, `skiTrails`, `snowPiles`, `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
-| Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks` (the village event), `rocketSparks` and `rocketStreaks` (New Year and players' rockets, with [burst.ts](burst.ts)), `signHalo`; `shaders.villageLight`; `values.stormFogTint`, `values.flakeShare`, `values.rocketFlicker` |
+| Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks` (the village event), `rocketSparks` and `rocketStreaks` (New Year and players' rockets, with [burst.ts](burst.ts)), `signHalo`; `values.stormFogTint`, `values.flakeShare`, `values.rocketFlicker` |
 | Roofs lower than the game's | set `feet` on what `bendBuilding` returns; people and loot are then drawn standing there ([drawnRoofs.ts](../world/drawnRoofs.ts)) |
 | More things in the village | `models.villageExtras`: ask `free()` for a clear spot, then `stand()` claims it |
 | A postal carrier with a kick sled who does a daily round | `values.postRound` ([postround](../postround)) |
 | The board over each venue's door | `models.venueBoard` |
 | Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
-| Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog); a style that draws its own sun places it with [sunDisc.ts](sunDisc.ts) |
+| Sky colours | `materials.sky`, and `onSky` whenever the sky changes (also the light and the fog); a style that draws its own sun places it with [sunDisc.ts](sunDisc.ts) |
 | Shadows, outlines, snow on roofs | `values` |
-| Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
 | Buildings: paint, trim, the shape of a finished building | `values.buildings`, `models.bendBuilding`, `materials.walls`, `logs`, `roofs`, `fittings`, `signs` |
 | Dry grass standing in the snow (none today) | `models.groundPlant` |
-| Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body`, `values.snowShoveller` |
-| Vehicles, lifts and event props | `values.vehiclePart`, `materials.things` (called for each paint), `fleece` (the coats and masks of the goats on 13 January, after `things`), `standing` (event huts and poles, the sled hill's hut, the helicopter pad), `glass`, `bubbles`, `sparks`, `fairyLights` (Christmas bulbs); `materials.lampPools` and `models.layHeadlights` for the light they throw; mission markers are `beacons` and `beaconIcons`; a dream's light is `guidingLight` |
-| Parked cars and other village props | `values.parkedPart`, `materials.props` |
+| Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.snowShoveller` |
+| Vehicles, lifts and event props | `values.vehiclePart`, `materials.things` (called for each paint), `fleece` (the coats and masks of the goats on 13 January, after `things`), `glass`, `bubbles`, `sparks`; `materials.lampPools` for the light they throw; mission markers are `beacons` and `beaconIcons`; a dream's light is `guidingLight` |
+| Parked cars | `values.parkedPart` |
 | Menus, HUD, phone and map frames | `css`: `import css from "./ui.css?inline"`; see below |
 | Animals (`npc/beast`) | `materials.animals` |
 | The maps' own drawing (land, roads, runs, icons) | `values.map` |
@@ -64,12 +63,11 @@ because the game builds its shaders, colours and models as its modules load. So:
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |
 | The final picture on Low graphics only | `lowScreen()`; ground shadows there come from [castMap.ts](castMap.ts), with `onWorld: castWorld` |
 
-`onSky`, `onFrame` and `models.layHeadlights` run every frame: allocate nothing in them. `layHeadlights` gets one car's pool or the
-instanced mesh of all traffic's.
+`onSky` and `onFrame` run every frame: allocate nothing in them.
 
 In `ui.css`, put every rule inside `:root[data-art="<id>"] { … }` so it wins over the game's sheets. Phone and touch rules
 are `&.phone …` and `&.touch …` there. `@keyframes` and `@font-face` go outside the block, with the style's id in their name. A rule the
 game marks `!important`, or sets from code, needs `!important` in yours too.
 
 **A hook is missing?** Add it to `hooks.ts` and call it with one line where the game builds that thing. Pass today's
-value in and use what comes back, so today's look cannot change. Do not write `if (anime)` in the game's code.
+value in and use what comes back, so today's look cannot change. Do not write `if (painted)` in the game's code.

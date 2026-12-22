@@ -9,11 +9,13 @@ import * as lib from "../lib.mjs";
 // the runner starts a copy of this file from a folder beside helpers/, hence "../helpers/"
 import { shiftedClock } from "../helpers/shiftedClock.mjs";
 import { formatResult } from "../helpers/stepResult.mjs";
+import { openVersions } from "../helpers/versions.mjs";
 
 const IDLE_MS = 30 * 60_000;
 const STEP_MS = 10 * 60_000;
 const dir = path.resolve(process.env.E2E_STEPS);
-const count = Number(process.env.E2E_PLAYERS ?? 2);
+const versions = process.env.E2E_VERSIONS ? process.env.E2E_VERSIONS.split(",") : [];
+const count = versions.length || Number(process.env.E2E_PLAYERS ?? 2);
 const engine = process.env.E2E_WEBKIT ? webkit : chromium;
 const PHONE =
   engine === webkit ? devices["iPhone 13 landscape"] : { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
@@ -61,18 +63,42 @@ const stepFiles = () =>
     .sort();
 
 // also when a step or the watchdog kills this process, so nobody waits for a dead run
-process.on("exit", (code) => report("ready", `ended (exit ${code})`));
-const browser = await engine.launch(engine === chromium ? { args: lib.GPU_ARGS } : {});
+let mix = null;
+process.on("exit", (code) => {
+  mix?.kill();
+  report("ready", `ended (exit ${code})`);
+});
+for (const [signal, code] of [
+  ["SIGHUP", 129],
+  ["SIGINT", 130],
+  ["SIGTERM", 143],
+])
+  process.once(signal, () => process.exit(code));
+if (versions.length) {
+  const servers = (process.env.E2E_SERVER || versions.at(-1)).split(",");
+  mix = openVersions({
+    names: [...versions, ...servers],
+    here: game,
+    base: lib.BASE,
+    data: process.env.E2E_DATA,
+    log: path.join(dir, "server.log"),
+    turn: process.env.E2E_TURN,
+  });
+  await mix.server(servers[0]);
+}
+const microphone = process.env.E2E_TURN ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] : [];
+const browser = await engine.launch(engine === chromium ? { args: [...lib.GPU_ARGS, ...microphone] } : {});
 try {
   const players = [];
-  const join = async (options) => {
+  const join = async (options, version = versions.at(-1)) => {
     const context = await browser.newContext(options);
     await shifted?.install(context);
     const page = lib.watchErrors(await context.newPage());
+    if (mix) await mix.front(page, version);
     players.push(await lib.startQuiet(page, { online: true, query }));
     return page;
   };
-  const openPhone = () => join(PHONE);
+  const openPhone = (version) => join(PHONE, version);
   const clock = (iso) => {
     if (!shifted) throw new Error("clock: start the run with --clock to move the server's clock");
     return shifted.set(
@@ -80,9 +106,9 @@ try {
       players.filter((page) => !page.isClosed()),
     );
   };
-  for (let i = 0; i < count; i++) await join(view);
+  for (let i = 0; i < count; i++) await join(view, versions[i]);
   lib.check(players.length === count, `${count} players online`);
-  report("ready", `${count} online`);
+  report("ready", `${count} online${mix ? `: ${versions.join(", ")}` : ""}`);
   const ran = new Map();
   const addresses = new Map();
   let lastStep = Date.now();
@@ -91,6 +117,7 @@ try {
       rmSync(rebuild);
       rmSync(outFile("rebuild"), { force: true });
       try {
+        if (mix) throw new Error("rebuild does not work with --versions: start a new run");
         await run("npm", ["run", "typecheck"]);
         await build(); // while the players stay where they are, so a failed build costs nothing
         const open = players.filter((page) => !page.isClosed());
@@ -118,7 +145,7 @@ try {
       try {
         const { default: step } = await import(`${pathToFileURL(full).href}?at=${at}`);
         const [A, B, C, D] = players;
-        report(name, formatResult(await timed(step({ A, B, C, D, players, browser, lib, openPhone, clock }))));
+        report(name, formatResult(await timed(step({ A, B, C, D, players, browser, lib, openPhone, clock, server: mix?.server }))));
       } catch (e) {
         report(name, `ERROR ${e?.stack ?? e}`);
       }

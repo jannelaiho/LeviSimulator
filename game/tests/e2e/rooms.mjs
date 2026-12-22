@@ -1,5 +1,5 @@
 // Pictures of rooms, drawn by the game's own render passes without starting the game (about a second each); see the look skill.
-//   node tests/e2e/rooms.mjs <out dir> --room v12 --room "v40@hour=23&from=0,2,2&to=0,2,-7" [--gfx high,low] [--style anime] [--empty] [--size 800x450] [--flags a,b]
+//   node tests/e2e/rooms.mjs <out dir> --room v12 --room "v40@hour=23&from=0,2,2&to=0,2,-7" [--gfx high,low] [--style kunta] [--empty] [--size 800x450] [--flags a,b]
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -21,7 +21,7 @@ const { values: opt, positionals } = parseArgs({
 const [out] = positionals;
 if (!out || !opt.room)
   throw new Error(
-    'usage: node tests/e2e/rooms.mjs <out dir> --room "v12@from=2,1.9,4&to=-1,1.2,-3" [--gfx high,low] [--style anime] [--empty] [--size 800x450] [--flags a,b]',
+    'usage: node tests/e2e/rooms.mjs <out dir> --room "v12@from=2,1.9,4&to=-1,1.2,-3" [--gfx high,low] [--style kunta] [--empty] [--size 800x450] [--flags a,b]',
   );
 const [width, height] = opt.size.split("x").map(Number);
 

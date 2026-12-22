@@ -1025,6 +1025,16 @@ const DEFS: AchDef[] = [
     pts: [25],
     rw: [H],
   },
+  {
+    id: "parcels",
+    group: "Village life",
+    name: "Deputy Pukki",
+    desc: "Finish Joulupukki's last parcels on Christmas Eve. He needed a little sit.",
+    m: "deed:parcels",
+    n: [1],
+    pts: [25],
+    rw: [H],
+  },
 ];
 
 export const ACHIEVEMENTS: AchDef[] = DEFS.filter((d) => d.on !== false);

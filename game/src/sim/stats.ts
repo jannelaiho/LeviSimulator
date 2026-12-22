@@ -157,7 +157,7 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld, dream: DreamEnd | null = n
   if (dream) msg = DREAM_WAKE[dream] + msg;
   const lost = dream === "home" ? 0 : Math.min(st.money, Math.floor(rand(s) * 40));
   st.money -= lost;
-  if (lost > 5) msg += ` Your wallet is €${lost} lighter. Receipt says: "Glögi ×14".`;
+  if (lost > 0) msg += ` Your wallet is €${lost} lighter. Receipt says: "Glögi ×14".`;
   p.x = x;
   p.z = z;
   p.y = w.heightAt(x, z);

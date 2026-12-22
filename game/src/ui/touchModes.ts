@@ -159,6 +159,7 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc-gp .b.big.dn{background:var(--paper)}
 .tc-gp .b small{display:block;font:500 11px/1 var(--f-body);text-transform:none;letter-spacing:0;opacity:.8;margin-top:2px}
 .tc-gp .b{flex-direction:column}
+.tc-gp :is(.r2,.r3){font-size:26px;line-height:.8}
 .tc-gp .r1{right:16px;bottom:16px;width:calc(88px*var(--u));height:calc(88px*var(--u))!important}
 .tc-gp .r2{right:calc(26px*var(--u));bottom:calc(118px*var(--u));width:calc(62px*var(--u));height:calc(62px*var(--u))!important}
 .tc-gp .r3{right:calc(118px*var(--u));bottom:24px;width:calc(62px*var(--u));height:calc(62px*var(--u))!important}
@@ -198,8 +199,8 @@ export function padFor(mg: string): PadBtn[] | null {
     case "molkky":
       return [
         { code: "Space", label: "Throw", sub: "drag: aim", pos: "r1", kind: "tap", big: true },
-        { code: "KeyW", label: "Power +", pos: "r2", kind: "hold" },
-        { code: "KeyS", label: "Power −", pos: "r3", kind: "hold" },
+        { code: "KeyW", label: "+", sub: "power", pos: "r2", kind: "hold" },
+        { code: "KeyS", label: "−", sub: "power", pos: "r3", kind: "hold" },
         { code: "Escape", label: "Quit", pos: "quit", kind: "confirm" },
       ];
     case "ice":

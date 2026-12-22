@@ -17,7 +17,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export * as THREE from "three";`,
+    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { climbExtra } from "./src/sim/climb.ts"; export * as THREE from "three";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -137,6 +137,24 @@ for (const mode of ["ski", "walk"]) {
     }
     return r.held.y;
   };
+  const ON_TOP = 0x710000;
+  const entry = (mode, x, z, y, vcol = 0) => [2, 0, x * 100, y * 100, z * 100, 0, M.MODES.indexOf(mode), 0, 0, F_GROUNDED, 0, 0, vcol, 0, ""];
+  const show = (mode, x, z, y, vcol) => {
+    for (let i = 0; i < 20; i++) {
+      now += 100;
+      remotes.ingest(now, [entry(mode, x, z, y, vcol)], 1);
+      remotes.update(0.1, 1, cam, 12, false);
+    }
+    return r.held.y;
+  };
+  ok(near(show("walk", 30, 20, 3.25, ON_TOP), 3.25), "someone who climbed a bus is drawn on it");
+  ok(near(show("ski", 30, 20, 3.25), 3.25) && near(show("ski", 45, 20, 3.3), 3.3), "and stays on it with skis on, while it drives");
+  ok(near(show("walk", 45, 20, 3.25, ON_TOP), 3.25) && near(show("walk", 50, 20, 2), 0), "and is on the ground after coming down");
+  M.climbExtra.list[0] = { id: 1, x: 60, z: 20, c: 1, s: 0, hw: 1.3, hd: 6, circle: false, base: 0, h: 3.25, ck: 4 };
+  M.climbExtra.n = 1;
+  ok(near(show("ski", 60, 20, 3.25), 3.25), "a skier already on a bus nearby is drawn on it from the start");
+  M.climbExtra.n = 0;
+  show("walk", 50, 20, 0);
   ok(near(settleAt(-10, 7), 7) && near(settleAt(20, 0), 0) && near(settleAt(20, 2), 0), "once down, a height above open ground means the ground again");
   performance.now = real;
 }

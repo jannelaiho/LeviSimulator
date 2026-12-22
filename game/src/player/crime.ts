@@ -24,6 +24,7 @@ import { audio } from "../audio";
 import type { Command, SimState, ToastKind } from "../sim";
 import { bannedAt, type SwingKind } from "../sim/brawl";
 import { REACH_UP } from "../sim/carry";
+import { clubsClosed } from "../sim/closing";
 import { spawnTaken, type CrimeCommand, type PoliceChoice } from "../sim/crime";
 import type { MenuEntry } from "../sim/items";
 import { wantedOf } from "../sim/wanted";
@@ -171,7 +172,7 @@ export class CrimeGlue implements StrikeHooks {
   private talkOpen = false;
   private talkPending = false;
   private talkChosen = false;
-  private shift: { left: number; tips: number; name: string; id: string; order: BarOrder; t0: number; good: number } | null = null;
+  private shift: { left: number; tips: number; name: string; id: string; room: string | null; order: BarOrder; t0: number; good: number } | null = null;
   private net: Net | null = null;
   snowballThrow: ((s: SimState, from: THREE.Vector3, yaw: number) => boolean) | null = null;
   snowballBusy: (() => boolean) | null = null;
@@ -911,7 +912,7 @@ export class CrimeGlue implements StrikeHooks {
       if (bannedAt(s, id)) this.o.hooks.toast('The manager remembers your last visit. "You? Behind MY bar? Ei."', "bad");
       else if (spawnTaken(s, `bar:${id}`)) this.o.hooks.toast('"Shift\'s covered, thanks. Come back later."', "info");
       else {
-        this.shift = { left: 5, tips: 0, name: title, id, order: BAR_DRINKS[0], t0: 0, good: 0 };
+        this.shift = { left: 5, tips: 0, name: title, id, room: this.venueId(s), order: BAR_DRINKS[0], t0: 0, good: 0 };
         this.nextOrder();
       }
     } else if (e.id.startsWith("crime:bt:")) this.serve(Number(e.id.slice(9)));
@@ -968,6 +969,18 @@ export class CrimeGlue implements StrikeHooks {
     }
     sh.left--;
     if (sh.left > 0) return this.nextOrder();
+    this.payShift(sh, `Shift over at ${sh.name}`);
+  }
+
+  private shiftPutOut(s: SimState): void {
+    const sh = this.shift;
+    if (!sh || this.venueId(s) === sh.room) return;
+    if (clubsClosed(s) && s.player.mode === "walk" && !s.blackout && !s.brawl?.downT) return this.payShift(sh, `Closing time ends your shift at ${sh.name}`);
+    this.walkOut();
+    this.o.hooks.choice.close();
+  }
+
+  private payShift(sh: NonNullable<CrimeGlue["shift"]>, how: string): void {
     const pay = 15 + sh.tips + (sh.good === 5 ? 5 : 0);
     this.shift = null;
     this.o.hooks.choice.close();
@@ -976,7 +989,7 @@ export class CrimeGlue implements StrikeHooks {
       amount: pay,
       key: `bar:${sh.id}`,
       respawn: 120,
-      text: `Shift over at ${sh.name}: ${sh.good}/5 orders right. €15 wage + €${sh.tips} tips${sh.good === 5 ? ' + €5 "employee of the hour" bonus' : ""}. The manager offers you a job. You decline. You're on holiday.`,
+      text: `${how}: ${sh.good}/5 orders right. €15 wage + €${sh.tips} tips${sh.good === 5 ? ' + €5 "employee of the hour" bonus' : ""}. The manager offers you a job. You decline. You're on holiday.`,
     });
   }
 
@@ -1167,6 +1180,7 @@ export class CrimeGlue implements StrikeHooks {
     }
     if (this.talkOpen && !this.o.hooks.choice.isOpen) this.saySilent();
     if (this.shift && !this.o.hooks.choice.isOpen) this.walkOut();
+    this.shiftPutOut(s);
     this.syncT -= dt;
     if (this.syncT <= 0) {
       this.syncT = 0.25;

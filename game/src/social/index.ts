@@ -14,6 +14,8 @@ import { audio } from "../audio";
 import type { Meetup, MeetDest } from "./meetup";
 import { BEAM_FEE } from "./meetup";
 import { pingPlace } from "./pingPlace";
+import { keyHint } from "./keyHint";
+import { TOUCH } from "../ui/device";
 
 export const ACTS: Record<string, { icon: string; name: string; follow?: boolean }> = {
   meet: { icon: "📍", name: "meet up" },
@@ -135,7 +137,10 @@ const CSS = `
 .so-line .k{flex:none;font:600 12px/1 var(--f-display);color:var(--muted)}
 .so-line .k b{display:inline-block;min-width:16px;margin-right:4px;padding:2px 4px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:600 13px/14px var(--f-display);text-align:center}
 html.touch .so-line{gap:12px;padding:6px 8px 6px 10px}
-html.touch .so-line .k b{pointer-events:auto;min-width:52px;padding:10px 8px 8px;font-size:18px;line-height:20px;margin-right:6px}
+html.touch .so-line .k b{pointer-events:auto;min-width:52px;padding:10px 8px 8px;font-size:18px;line-height:20px;margin-right:0;position:relative}
+html.touch .so-line .k b::first-letter{text-transform:uppercase}
+html.phone .so-line .k b{padding:14px 14px 12px}
+html.phone .so-line .k b::after{content:"";position:absolute;inset:-9px -6px}
 .ph-tg{display:flex;align-items:center;gap:6px;padding:5px 4px;border-bottom:1px solid rgba(28,36,24,.25)}
 .ph-tg .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ph-tg .m{opacity:.75;font-size:11.5px}
@@ -489,7 +494,7 @@ export class SocialSystem {
     const plan = m.plan(dest, this.o.getState());
     if (!plan.taxi && !plan.beam) return false;
     // the prices sit on the keys: on a phone the text is cut short, the keys never are
-    const keys = `${plan.taxi ? `<span class="k"><b>U</b>taxi €${plan.taxi.fee}</span>` : ""}${plan.beam ? `<span class="k"><b>B</b>beam €${BEAM_FEE}</span>` : ""}<span class="k"><b>K</b>${no}</span>`;
+    const keys = `${plan.taxi ? keyHint("U", `taxi €${plan.taxi.fee}`) : ""}${plan.beam ? keyHint("B", `beam €${BEAM_FEE}`) : ""}${keyHint("K", no)}`;
     const note = m.offerNote(plan);
     this.line = null;
     this.show({
@@ -512,8 +517,8 @@ export class SocialSystem {
       if (!plan.beam) return void m.go("beam", l.meet);
       l.beamAsk = now() + BEAM_ASK_S;
       l.until = Math.max(l.until, l.beamAsk);
-      l.html = `Beam next to ${escapeHtml(m.nickOf(l.meet))} for €${BEAM_FEE}?<em> · B again to go</em>`;
-      l.keys = `<span class="k"><b>B</b>beam €${BEAM_FEE}</span><span class="k"><b>K</b>no</span>`;
+      l.html = `Beam next to ${escapeHtml(m.nickOf(l.meet))} for €${BEAM_FEE}?<em> · ${TOUCH ? "tap" : "B"} again to go</em>`;
+      l.keys = keyHint("B", `beam €${BEAM_FEE}`) + keyHint("K", "no");
       this.paintT = 0;
       return;
     }
@@ -916,12 +921,12 @@ export class SocialSystem {
       : l.keys
         ? l.keys
         : l.kind === "invite"
-          ? `<span class="k"><b>U</b>join</span><span class="k"><b>K</b>no</span>`
+          ? keyHint("U", "join") + keyHint("K", "no")
           : l.kind === "propose"
-            ? `<span class="k"><b>U</b>invite</span><span class="k"><b>K</b>no</span>`
+            ? keyHint("U", "invite") + keyHint("K", "no")
             : l.kind === "taxi"
-              ? `<span class="k"><b>U</b>taxi</span><span class="k"><b>K</b>walk</span>`
-              : `<span class="k"><b>U</b>go</span><span class="k"><b>K</b>skip</span>`;
+              ? keyHint("U", "taxi") + keyHint("K", "walk")
+              : keyHint("U", "go") + keyHint("K", "skip");
     const html = l ? `<i class="sq"></i><span class="t">${l.html}</span>${keys}` : "";
     if (html !== this.html) {
       this.html = html;

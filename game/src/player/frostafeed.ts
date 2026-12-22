@@ -380,7 +380,11 @@ export class FrostaFeed {
       try {
         j = (await res.json()) as Record<string, unknown>;
       } catch {
-        j = { error: res.ok ? undefined : `Server said ${res.status}` };
+        // not the feed's own answer: a refusal from in front of it, or a crash
+        if (!res.ok) {
+          this.lastError = String(res.status);
+          return null;
+        }
       }
       if (!res.ok) this.lastError = String(j.error ?? res.status);
       return { ...(j as T), status: res.status } as T & { error?: string; status?: number };

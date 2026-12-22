@@ -15,7 +15,7 @@ const PHRASES: [RegExp, string][] = [
   [/Mouse \/ WASD aim · <b>Click<\/b> \/ F \/ Space throw/g, "Drag to aim · THROW"],
   [/Tap W\/Space on the beat to jig/g, "Tap JIG on the beat"],
   [/Mouse \/ <b>A D<\/b> aim · <b>W S<\/b> power · Space \/ click throw/g, "Drag to aim · Power + and − · THROW"],
-  [/<b>1<\/b>–<b>\d+<\/b> choose/g, "Tap one to choose"],
+  [/<b>1<\/b>(?:–<b>\d+<\/b>)? choose/g, "Tap one to choose"],
   [/Press (<b>[^<]*<\/b>) \(or <b>D F J K<\/b>\)/g, "Tap $1"],
   [/(?: · )?Esc(?::| \/ E)? (?:never mind|give up|quit|get up|stand up|flee the stage|to close)/g, ""],
   [/(Snow tube|Toboggan): E sit/g, "$1 · E sit"],
@@ -81,7 +81,7 @@ const PRESSED = word("(press|pressing|tap|hold) (E|Q|C|Space)", "gi");
 const TO_DO = word("([EQC])(?=(?: again)? to )");
 const AFTER_A_NAME = String.raw`(?<!\p{Lu}\p{L}+ )`;
 const NAMED = word(String.raw`(${AFTER_A_NAME}[EQCWS](?!\.\d)|A ?/ ?D|Space|SPACE)(?=( [\p{Ll}-]+)?)`);
-const JOINS = /^ (?:at|on|near|next|behind|right|when|again|in|of|for|and|or|to|starts|button)$/;
+const JOINS = /^ (?:at|on|near|next|behind|right|when|again|in|of|for|and|or|to|starts|still|button)$/;
 const STARTS = /(?:^|[.!?"“]|[.!?>"“] |· |\) |>)$/;
 
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);

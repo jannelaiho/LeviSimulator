@@ -1,3 +1,4 @@
+import { openTrip } from "../events/done";
 import { deserialize, newState, TICK } from "../sim";
 import { hotelStartBlock } from "../sim/hotelStart";
 import { MEET_ID } from "../interiors/meetroom";
@@ -35,6 +36,7 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   }
   const loaded = !fresh && saved ? deserialize(saved) : null;
   const state = (run.state = loaded ?? newState(spawn.x, spawn.z));
+  openTrip(state);
   run.resumed = !!loaded;
   run.keepPlace &&= run.resumed;
   if (!loaded) state.player.yaw = spawnYaw(g);

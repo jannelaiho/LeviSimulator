@@ -4,7 +4,7 @@ import { audio, ROTOR } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { defineFeature, type AppContext, type FrameInfo, type Handles } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
+import { Claim } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { hash01 } from "../npc/rng";
@@ -82,7 +82,7 @@ interface Show {
   col: Float32Array;
   geo: THREE.BufferGeometry;
   points: THREE.Points;
-  claimed: string;
+  claimed: Claim;
   forced: Happening | null;
   today: Happening | null;
   lastMinute: number;
@@ -105,7 +105,7 @@ interface Show {
   motor: { active: boolean; type: number; x: number; y: number; z: number; v: number };
 }
 
-const live = (k: Show): Happening | null => (k.today && k.claimed !== k.today.id ? k.today : null);
+const live = (k: Show): Happening | null => (k.today && !k.claimed.has(k.today.id) ? k.today : null);
 const dist = (s: S, x: number, z: number): number => Math.hypot(s.player.x - x, s.player.z - z);
 
 const open = (k: Show, x: number, z: number, near: number): boolean => {
@@ -304,9 +304,7 @@ const settle = (k: Show, take: Take): void => {
   if (!h || k.held === null) return;
   const wreck = k.held === "wreck";
   const eur = payout(take, wreck);
-  k.claimed = h.id;
-  doneEncounters.add(h.id);
-  saveClaimed(CLAIMED_KEY, h.id);
+  k.claimed.set(h.id);
   k.taken = take;
   const [x, z] = take === "return" ? k.crewAt : k.collectorAt;
   const y = k.ctx.world.heightAt(x, z) + 1.4;
@@ -367,7 +365,7 @@ function registerActions(k: Show): void {
 
 const forceShow = (k: Show): void => {
   const now = k.ctx.state().time;
-  k.claimed = "";
+  k.claimed.forget();
   reset(k);
   k.forced = {
     id: `debug:drone:${Math.round(now)}`,
@@ -422,7 +420,7 @@ function createShow(ctx: AppContext): Show {
     col,
     geo,
     points,
-    claimed: recallClaimed(CLAIMED_KEY),
+    claimed: new Claim(CLAIMED_KEY),
     forced: null,
     today: null,
     lastMinute: -1,

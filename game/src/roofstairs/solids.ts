@@ -107,6 +107,7 @@ export class RoofSolids {
       o.slick = 0;
       o.cop = false;
       o.grid = sh.grid ?? null;
+      o.gable = null;
     }
     return n;
   }

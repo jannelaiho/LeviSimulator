@@ -8,9 +8,9 @@ const out = await build({
       `const beacons = [];`,
       `hooks.useArtStyle({ materials: { beacons: (m) => (drawBeacon(m), beacons.push(m)), beaconIcons: drawBeaconIcon } });`,
       `const { Beacons } = await import("./src/events/beacons.ts");`,
-      `new Beacons();`,
+      `const markers = new Beacons();`,
       `import * as THREE from "three";`,
-      `export { THREE, beacons, drawBeacon, drawBubble, drawGlass, drawLampPool, drawSpark };`,
+      `export { THREE, beacons, markers, drawBeacon, drawBubble, drawGlass, drawLampPool, drawSpark };`,
     ].join("\n"),
     resolveDir: process.cwd(),
     loader: "ts",
@@ -27,7 +27,7 @@ Object.assign(globalThis, {
   location: { search: "", hash: "", href: "http://x/" },
   document: { createElement: () => ({ getContext: () => pen }) },
 });
-const { THREE, beacons, drawBeacon, drawBubble, drawGlass, drawLampPool, drawSpark } = await import(
+const { THREE, beacons, markers, drawBeacon, drawBubble, drawGlass, drawLampPool, drawSpark } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -46,18 +46,31 @@ const compiled = (material, shader) => {
 const [mission] = beacons;
 ok(mission && !mission.transparent && mission.blending === THREE.NormalBlending, "a mission marker is solid, not a glow");
 ok(!mission.fragmentShader.includes("core * fade * wave"), "a mission marker has no gradient left");
-ok(mission.fragmentShader.includes("vUp > vTop") && mission.vertexShader.includes("vTop ="), "a mission marker ends at its icon");
+const top = /vTop = ([\d.]+) \+ max\(0\.0, wide - ([\d.]+)\) \* ([\d.]+);/.exec(mission.vertexShader)?.slice(1).map(Number);
+ok(top && mission.fragmentShader.includes("vUp > vTop"), "a mission marker has an end");
+const eye = new THREE.Vector3();
+for (const d of [60, 150, 300]) {
+  markers.begin(0);
+  markers.add(d, 0, 0, "🚩", "quest", eye, true);
+  markers.end({ x: d, z: 0, key: "quest" });
+  const [staff, icon] = markers.group.children;
+  const end = top[0] + Math.max(0, staff.scale.x - top[1]) * top[2];
+  ok(
+    staff.visible && Math.abs(end - (icon.position.y - staff.position.y)) < 0.01,
+    `a mission marker ${d} m away ends at its icon (${end} m, icon at ${icon.position.y} m)`,
+  );
+}
 
 const windows = new THREE.MeshPhongMaterial({ transparent: true });
 drawGlass(windows);
 ok(/#ifndef OPAQUE\s+gl_FragColor\.a = /.test(compiled(windows, "phong")), "a see-through window stays see-through");
-ok(windows.blendSrcAlpha === THREE.ZeroFactor && windows.blendDstAlpha === THREE.OneFactor, "a window keeps the lamp mark of what is behind it");
+ok(windows.blendEquationAlpha === THREE.MaxEquation, "a window keeps the lamp mark of what is behind it");
 const solid = new THREE.MeshPhongMaterial();
 drawGlass(solid);
 ok(solid.blending === THREE.NormalBlending, "a solid window is drawn solid");
 const hood = new THREE.MeshLambertMaterial({ transparent: true });
 drawBubble(hood);
-ok(hood.blendDstAlpha === THREE.OneFactor && compiled(hood, "lambert").includes("gl_FragColor.a = 0.4;"), "a chair's hood shows its riders");
+ok(hood.blendEquationAlpha === THREE.MaxEquation && compiled(hood, "lambert").includes("gl_FragColor.a = 0.24;"), "a chair's hood shows its riders");
 
 const beam = new THREE.MeshBasicMaterial({ transparent: true });
 drawLampPool(beam);

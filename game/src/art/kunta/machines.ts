@@ -4,10 +4,9 @@ import { glsl, INK_GLSL, INKS } from "./inks";
 
 const LAST = "#include <opaque_fragment>";
 
-/** The strip reads alpha as "a lamp reaches this", so what is seen through must not change it. */
-const keepMark = { blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+/** The strip reads alpha as "a lamp reaches this", so what is seen through must not lower it. Over bare sky it is 0, which hides the pane. */
+const keepMark = { blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, blendEquationAlpha: THREE.MaxEquation };
 
-/** Windows are a pale blue wash: whoever sits inside still shows. */
 export function drawGlass(m: THREE.Material): void {
   if (m.transparent) Object.assign(m, { blending: THREE.CustomBlending, ...keepMark });
   repaint(
@@ -22,13 +21,11 @@ gl_FragColor.rgb = ${glsl(INKS.workBlue)};
   );
 }
 
-/** The hood of a chair keeps the colour of its lift. */
 export function drawBubble(m: THREE.MeshLambertMaterial): void {
   Object.assign(m, { blending: THREE.CustomBlending, ...keepMark });
-  repaint(m, "bubble", LAST, (chunk) => `${chunk}\ngl_FragColor.a = 0.4;`);
+  repaint(m, "bubble", LAST, (chunk) => `${chunk}\ngl_FragColor.a = 0.24; // at 0.32 the strip fills the sky behind it solid, and a rider would see no sky`);
 }
 
-/** Flames, sparks and small lamps are cut out with scissors. */
 export function drawSpark(m: THREE.Material): void {
   Object.assign(m, { transparent: false, depthWrite: true, blending: THREE.NormalBlending });
   repaint(
@@ -56,7 +53,12 @@ export function drawLampPool(m: THREE.Material): void {
     m,
     "lamp-pool",
     LAST,
-    () => `${round}if ( diffuseColor.a * max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) < 0.1 ) discard;
+    () => `#ifdef USE_MAP
+  const float LAMP_EDGE = 0.1;
+#else
+  const float LAMP_EDGE = 0.02;
+#endif
+${round}if ( diffuseColor.a * max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) < LAMP_EDGE ) discard;
 gl_FragColor = vec4( 0.0, 0.0, 0.0, 1.0 );`,
   );
 }

@@ -5,7 +5,7 @@ import { takeCarryOn, takeStyleNotice } from "./art/styles";
 import { frameCap } from "./render/frameCap";
 import { startBackgroundTicker } from "./ui/bgTicker";
 import { bindInput } from "./boot/input";
-import { DEBUG, toast, type Game } from "./boot/game";
+import { DEBUG, type Game } from "./boot/game";
 import { FrameLoop } from "./boot/frame";
 import { PromptLine } from "./boot/promptLine";
 import { bootCore, bootSystems, bootUi, saveGame } from "./boot/setup";
@@ -62,10 +62,9 @@ async function main(): Promise<void> {
   else g.host.finish(null);
   const notice = takeStyleNotice();
   if (notice) g.title.say(notice);
-  if (takeCarryOn() && g.profiles.hasActive) {
+  if (takeCarryOn() && !notice && g.profiles.hasActive) {
     g.run.keepPlace = true;
     g.profiles.playActive();
-    if (notice) toast(g, notice);
   }
 }
 

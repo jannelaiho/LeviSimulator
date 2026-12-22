@@ -237,6 +237,7 @@ const first = `?style=${ART_STYLES[0].id}`;
       style: m.activeStyle(),
       notice: m.takeStyleNotice(),
       hide: () => ((document.hidden = true), fire("visibilitychange")),
+      loseThenDie: () => fire("webglcontextlost"),
       lose: () => (fire("webglcontextlost"), here.reload?.()),
     };
   };
@@ -265,6 +266,10 @@ const first = `?style=${ART_STYLES[0].id}`;
   ok((await visit()).style === anime.id, "a page that died on a phone once reopens in the style");
   const dead = await visit();
   ok(dead.style === "today" && dead.notice, "a page that died on a phone twice goes back to today's look");
+
+  player(anime.id);
+  (await visit()).loseThenDie();
+  ok((await visit()).style === anime.id, "a phone that kills the page right after losing the graphics counts as one crash");
 
   player(anime.id);
   await visit(false);

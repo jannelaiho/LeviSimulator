@@ -73,6 +73,7 @@ function goBackToToday(id: string): void {
 
 /** Call when the graphics crash. True when the style has crashed too often and the next load uses today's look. */
 export function styleCrashed(): boolean {
+  mark(RUNNING, false);
   if (active === TODAY || addCrash(CRASHES) < MAX_CRASHES) return false;
   goBackToToday(active);
   return true;

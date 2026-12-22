@@ -1,5 +1,6 @@
 import { eventOfDay } from "../weather/events";
 import { season } from "../season";
+import { keepsChristmasPeace } from "../season/christmasEve";
 import { hash01 } from "../npc/rng";
 import type { Pt } from "../types";
 import "./kinds";
@@ -241,8 +242,8 @@ export function dayPlan(day: number, P: Places): Happening[] {
     if (storm && storm[1] / 60 > a0 - 1) a0 = Math.max(a0, storm[1] / 60 + 1);
     add("aurora", "🌌", "Revontulet (northern lights)", "in the northern sky", "look north!", P.square, a0, a0 + 1.5 + r(day, "aurora", 2) * 1.5, 0, true);
   }
-  out.sort((a, b) => a.start - b.start);
-  return out;
+  const plan = season().christmasEve ? out.filter((h) => keepsChristmasPeace(h.kind, (h.start - D) / 60)) : out;
+  return plan.sort((a, b) => a.start - b.start);
 }
 
 export const BLACKOUT_FLICKER = 3;

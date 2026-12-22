@@ -17,7 +17,7 @@ html.touch .drv-controls{display:none!important}
 .drv-dmg>div{height:100%;background:var(--bad)}
 .drv-tag{font:600 13px/1 var(--f-display);margin-top:6px;color:var(--sign)}
 .drv-heat{position:absolute;left:264px;top:16px;padding:7px 10px 5px;font:600 15px/1 var(--f-display);color:var(--paper);display:none}
-.drv-police{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:9px 18px 6px;font:600 26px/1 var(--f-display);display:none;animation:drvflash .5s steps(2) infinite}
+.drv-police{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:9px 18px 6px;font:600 26px/1 var(--f-display);display:none;animation:drvflash .5s steps(2,jump-none) infinite}
 @keyframes drvflash{0%{background:#1f4fd8;color:#fff}100%{background:#e0202c;color:#fff}}
 .drv-fade{position:fixed;inset:0;background:#000;opacity:0;visibility:hidden;pointer-events:none;z-index:50;transition:none}
 .drv-ring{position:absolute;left:50%;bottom:132px;transform:translateX(-50%);display:none;text-align:center;font:600 14px/1 var(--f-display);color:var(--paper);text-shadow:var(--outline)}

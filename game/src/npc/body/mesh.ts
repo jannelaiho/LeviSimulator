@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { artMaterial, artValue } from "../../art/hooks";
 import { FEAT, type Look } from "../rigTypes";
-import { castOf, ownHat, ownJacket } from "./cast";
+import { castOf, HAT, ownHat, ownJacket } from "./cast";
 import type { Motions } from "./motion";
 import { depthPatch, surfacePatch } from "./shader";
 
@@ -264,9 +264,11 @@ export class BodyMeshes {
     const c = castOf(look);
     a[o++] = flames ? 1 : 0;
     a[o++] = c.kind;
-    a[o++] = (expression === 1 ? features | FEAT.MOUTH_O : features & ~FEAT.MOUTH_O) & 0xffffff; // a float holds 24 bits exactly
+    const hat = look.hatless && !look.bare ? HAT.none : ownHat(c, look) && !look.bare ? c.hat : look.hatType;
+    const shown = hat === HAT.hood ? features & ~FEAT.PONYTAIL : features;
+    a[o++] = (expression === 1 ? shown | FEAT.MOUTH_O : shown & ~FEAT.MOUTH_O) & 0xffffff; // a float holds 24 bits exactly
     const dressed = ownJacket(c, look);
-    a[o++] = look.hatless && !look.bare ? 3 : ownHat(c, look) && !look.bare ? c.hat : look.hatType;
+    a[o++] = hat;
     a[o++] = look.bare ? 2 : look.knit ? 1 : 0;
     a[o++] = c.scarf + c.glasses * 2;
     a[o++] = c.belly;

@@ -14,7 +14,7 @@ const out = await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { CharacterBatch, newPose } from "./src/npc/rig.ts";`,
+      `export { CharacterBatch, FEAT, newPose } from "./src/npc/rig.ts";`,
       `export * from "./src/npc/skeleton.ts";`,
       `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
       `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
@@ -248,4 +248,10 @@ const made = M.cleanCharLook(M.randomCharLook());
 const taller = { ...made, height: 0.93, build: 1.1 };
 ok(shapeOf(M.castOf(M.toRigLook(made))) === shapeOf(M.castOf(M.toRigLook(taller))), "the height and build sliders leave the face alone");
 ok(mismatched === 0 && faces.size > 40, `friends see the face a player made, and players differ (${mismatched} wrong, ${faces.size} faces)`);
+
+const source = fs.readFileSync("src/npc/body/shader.ts", "utf8");
+const read = /int bits = int\(wear\.x( \+ [\d.]+)?\)/.exec(source);
+const asShaderReads = (bits) => Math.trunc(Math.fround(Math.fround(bits) + Number(read[1]?.slice(3) ?? 0)));
+const laced = M.FEAT.LACES | M.FEAT.TWO_TONE;
+ok(read && asShaderReads(laced) === laced && asShaderReads(0xffffff) === 0xffffff, "laces and a two-tone jacket do not grow a beard in the shader");
 process.exit(failed ? 1 : 0);

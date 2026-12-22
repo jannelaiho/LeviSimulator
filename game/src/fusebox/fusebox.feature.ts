@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
@@ -164,6 +165,7 @@ function open(st: FuseSt) {
       if (Number(c.id) === blown) {
         const eur = payFor(st.state.wrong);
         st.share.fix(cur.id);
+        deed(st.ctx.state(), "fuse");
         saveClaimed(FIXED_KEY, cur.id);
         saveClaimed(ROOM_KEY, st.share.own.room);
         doneEncounters.add(cur.id);

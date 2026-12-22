@@ -711,7 +711,6 @@ export class DriveSystem {
         const loss = visibilityLoss(v);
         (m.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark * (1 - 0.75 * loss);
         m.beam.scale.set(1, 1, 1 - 0.55 * (v.snow ?? 0));
-        if (m.beam.visible) LAY_HEADLIGHTS?.(m.beam, this.d.world);
       }
       if (!paused && isCur && Math.abs(v.speed) > 11 && (v.snow ?? 0) > 0.05 && Math.random() < dt * 25 * (v.snow ?? 0)) {
         V3.set((Math.random() - 0.5) * 1.4, 1.6, 1 + Math.random());
@@ -722,6 +721,7 @@ export class DriveSystem {
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt);
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life));
+      if (m.beam?.visible) LAY_HEADLIGHTS?.(m.beam, w);
       if (!paused && isCur && !v.flip && !v.air && carTraits(v))
         this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }

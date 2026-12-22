@@ -134,8 +134,6 @@ export const animeLayHeadlights: ArtModels["layHeadlights"] = (beam, world) => {
   const pos = beam.geometry.getAttribute("position") as THREE.BufferAttribute;
   beam.updateWorldMatrix(true, false);
   const e = beam.matrixWorld.elements;
-  // a car on its side has no ground under its lamps to lay them on
-  if (e[5] < 0.4) return;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
       y = pos.getY(i),

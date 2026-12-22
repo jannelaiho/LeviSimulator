@@ -226,9 +226,7 @@ function decorSync(ctx: AppContext, guests: Guests) {
     prevWithdrawn?.(id, act);
     if (act === CABIN_ACT) guests.withdrawn(id);
   };
-  const prevQuest = net.onQuest;
-  net.onQuest = (id, nick, op, qid, data) => {
-    if (qid !== CABIN_QID) return prevQuest?.(id, nick, op, qid, data);
+  net.listenQuest(CABIN_QID, (id, _nick, op, data) => {
     if (id === net.selfId || !Array.isArray(data)) return;
     const room = data[0];
     if (op === "join") {
@@ -237,7 +235,7 @@ function decorSync(ctx: AppContext, guests: Guests) {
       const inRoom = net.remotes.map.get(id)?.cur?.interior === room;
       if (guests.decorFrom(id, room, data[1], inRoom, data[2])) interiors.refreshRoom(room as string);
     }
-  };
+  });
   return { sendDecor, oweDecor };
 }
 

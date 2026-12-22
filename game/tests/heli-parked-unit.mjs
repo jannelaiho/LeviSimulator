@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
+import { questNet } from "./helpers/questNet.mjs";
 
 installBrowserStubs();
 
@@ -57,7 +58,7 @@ function open(state) {
     selfId: 2,
     remotes: { map: new Map([[7, {}]]) },
     mountBits: null,
-    onQuest: null,
+    ...questNet(),
     sendQuest: (op, _qid, d) => !!sent.push([op, ...d]),
   };
   const g = { state };
@@ -159,14 +160,14 @@ e.run(0.1);
 check(!e.heli().parked && !e.g.state.heliParked && !e.lent(), "another trip opened while flying does not get it");
 
 const c = open(load(saved));
-c.net.onQuest(7, "Friend", "mark", "heli", [0, 0, 0]);
+c.net.hearQuest(7, "Friend", "mark", "heli", [0, 0, 0]);
 c.run(1.5);
 check(c.heli().parked.x === 14 && c.g.state.heliParked.x === 14, "it makes room for one that was left in its place meanwhile");
 const d = open(newState());
 d.run(0.1);
 d.heli().start();
 d.heli().out();
-d.net.onQuest(7, "Friend", "mark", "heli", [0, 0, 0]);
+d.net.hearQuest(7, "Friend", "mark", "heli", [0, 0, 0]);
 d.run(1.5);
 check(d.heli().parked.x === 0, "one that was there all along does not");
 
@@ -175,7 +176,7 @@ r.run(0.1);
 r.press("heliFly:board");
 r.run(0.1);
 r.heli().out();
-r.net.onQuest(7, "Friend", "mark", "heli", [0, 0, 0]);
+r.net.hearQuest(7, "Friend", "mark", "heli", [0, 0, 0]);
 r.run(1.5);
 check(r.heli().parked.x === 0, "nor does one flown again after the reload");
 

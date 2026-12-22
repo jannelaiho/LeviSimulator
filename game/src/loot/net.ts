@@ -18,13 +18,11 @@ export class LootNet {
   takenNow: ((day: number, room: number) => number[]) | null = null;
 
   constructor(private net: Net) {
-    const prev = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== LOOT_QID) return prev?.(id, nick, op, qid, data);
+    net.listenQuest(LOOT_QID, (id, _nick, op, data) => {
       if (id === net.selfId || !Array.isArray(data) || !data.every((v) => Number.isInteger(v))) return;
       this.stats.recv++;
       this.recv(id, op, data as number[]);
-    };
+    });
   }
 
   get online(): boolean {

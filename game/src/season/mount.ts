@@ -513,9 +513,7 @@ export class SeasonWx {
     audio.play("cash", null, { bus: "ui" });
   }
   private relayRockets(net: Net): void {
-    const prev = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== "rocket") return prev?.(id, nick, op, qid, data);
+    net.listenQuest("rocket", (id, _nick, op, data) => {
       if (id === net.selfId || op !== "prog" || data.length < 4 || !data.every((v) => Number.isInteger(v))) return;
       const [xc, zc, k, seed, lean] = data as number[];
       const x = xc / 100,
@@ -526,7 +524,7 @@ export class SeasonWx {
         0,
         this.camPos,
       );
-    };
+    });
   }
   private lightRocket(s: SimState): void {
     const n = rocketCount(s);

@@ -359,11 +359,9 @@ export default defineFeature("fallenTree", {
       },
     });
     const findTree = (now: number): Happening | null => events.rules.active(now, "tree");
-    const prevQ = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== TREE_QID) return prevQ?.(id, nick, op, qid, data);
+    const stopListening = net.listenQuest(TREE_QID, (id, nick, op, data) => {
       if (id !== net.selfId) tree.receive(id, nick, op, data);
-    };
+    });
     const prevW = net.onWelcome;
     net.onWelcome = (room, resumed) => {
       prevW?.(room, resumed);
@@ -387,7 +385,7 @@ export default defineFeature("fallenTree", {
       force: (x: number, z: number) => tree.force(x, z, ctx.state().time),
     });
     ctx.onDispose(() => {
-      net.onQuest = prevQ;
+      stopListening();
       net.onWelcome = prevW;
       net.onRename = prevR;
       tree.dispose();

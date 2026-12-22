@@ -194,12 +194,9 @@ export class ToursGlue {
     }
     this.registerActions();
 
-    const prevQ = o.net.onQuest;
-    o.net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === TOURS_QID) {
-        if (id !== o.net.selfId) this.remotes.receive(id, op, data);
-      } else prevQ?.(id, nick, op, qid, data);
-    };
+    o.net.listenQuest(TOURS_QID, (id, _nick, op, data) => {
+      if (id !== o.net.selfId) this.remotes.receive(id, op, data);
+    });
     const prevBits = o.net.emoteBits;
     o.net.emoteBits = () => {
       const id = this.wireEmote(o.getState());

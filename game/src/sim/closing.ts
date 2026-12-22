@@ -21,7 +21,10 @@ const FIGHT_BEFORE_S = 15;
 
 const sinceClosing = (s: SimState): number => ((hourOfDay(s) - CLUB_CLOSE_H) * 60) / TIME_SCALE;
 
-const owesThrowOut = (s: SimState): boolean => (s.brawl?.sinceBarBlow ?? Infinity) < sinceClosing(s) + FIGHT_BEFORE_S;
+const owesThrowOut = (s: SimState): boolean => {
+  const blow = s.brawl?.barBlow;
+  return !!blow && blow.venueId === s.player.venueId && blow.since < sinceClosing(s) + FIGHT_BEFORE_S;
+};
 
 const fighting = (s: SimState): boolean => !!s.brawl && (!!s.brawl.swing || s.brawl.calm < FIGHT_QUIET_S || owesThrowOut(s));
 

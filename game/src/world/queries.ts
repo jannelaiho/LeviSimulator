@@ -3,7 +3,7 @@ import type * as THREE from "three";
 import type { BuildingData, PisteData, Pt, RoadData, WorldFeatures } from "../types";
 import { distSqToSegment, pointInPolygon } from "./util";
 import { xcNet, type XcHit, type XcNet } from "../sim/xcTrack";
-import { buildingClimb, gableTop, profileTop, type ClimbShape, type GableTop, type TopGrid } from "../sim/climbShape";
+import { bareGableTop, buildingClimb, profileTop, type ClimbShape, type GableTop, type TopGrid } from "../sim/climbShape";
 
 const CELL = 50;
 const FINE = 12.5;
@@ -299,7 +299,7 @@ export class WorldQueries {
     const { base, h } = this.bClimb(i);
     const gable = this.gables.get(i);
     if (!gable) return base + h - WALL_TOP_M;
-    if (thrown) return Math.max(gable.eaveY - WALL_TOP_M, gableTop(gable, pos.x, pos.z) - THROWN_SINK_M);
+    if (thrown) return Math.max(gable.eaveY - WALL_TOP_M, bareGableTop(gable, pos.x, pos.z) - THROWN_SINK_M);
     return Math.min(base + h, gable.eaveY) - WALL_TOP_M;
   }
   private gables = new Map<number, GableTop>();

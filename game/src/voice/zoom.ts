@@ -39,8 +39,11 @@ export function mountZoom(sh: ScreenShare): ZoomView {
   document.body.append(btn, box);
 
   const stopEvt = (e: Event) => e.stopPropagation();
+  // a mouse press here must stay a press: it is what closes the pause menu, which would take Enter from a call
+  btn.addEventListener("pointerdown", stopEvt);
+  btn.addEventListener("mousedown", (e) => (e.preventDefault(), e.stopPropagation()));
+  box.addEventListener("pointerdown", (e) => (e.preventDefault(), e.stopPropagation()));
   for (const el of [btn, box]) {
-    el.addEventListener("pointerdown", (e) => (e.preventDefault(), e.stopPropagation()));
     el.addEventListener("touchstart", stopEvt, { passive: true });
     el.addEventListener("keydown", stopEvt);
   }

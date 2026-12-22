@@ -1,6 +1,7 @@
 import type { SimState, SimWorld } from "../sim/types";
 import { clamp, pick, toast } from "../sim/state";
 import { noteHand } from "../sim/carry";
+import { grantLiftPass } from "../sim/liftPass";
 import { applyCrimeCommand, crimeOf } from "../sim/crime";
 import { addHeat } from "../sim/wanted";
 import { brawlState } from "../sim/brawl";
@@ -174,7 +175,7 @@ function usePocketItem(s: SimState, cmd: Extract<LootCommand, { a: "use" }>, w: 
     case "skipass":
       spend();
       if (!st.hasLiftPass) {
-        st.hasLiftPass = true;
+        grantLiftPass(s);
         toast(s, "You clip the lost day pass to your jacket. The lifts beep green. The photo is a bearded man called Teuvo. Act natural.", "good");
       } else
         applyCrimeCommand(

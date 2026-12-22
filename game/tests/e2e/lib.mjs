@@ -390,10 +390,15 @@ export async function lookAway(page, seconds = 1.5) {
  */
 export async function pressAction(page, want = null, { timeout = 5000 } = {}) {
   if (want) await until(page, (id) => window.__leviAction().offered === id, want, timeout);
-  const before = await page.evaluate(() => ({ ...window.__leviAction(), near: window.__leviTargets().map((t) => t.id) }));
-  const offered = `E offers ${before.offered ?? "nothing"} (in reach: ${before.near.join(", ") || "nothing"})`;
+  const before = await page.evaluate(() => {
+    const { choice, phone } = window.__levi;
+    const menu = choice?.isOpen ? `the menu "${choice.title}"` : phone?.isOpen ? "the phone" : null;
+    return { ...window.__leviAction(), near: window.__leviTargets().map((t) => t.id), menu };
+  });
+  // an open menu takes the key, while the prompt line still offers the action
+  const offered = `E offers ${before.offered ?? "nothing"} (in reach: ${before.near.join(", ") || "nothing"})${before.menu ? ` and ${before.menu} is open` : ""}`;
   if (want && before.offered !== want) throw new Error(`pressAction: wanted ${want}, but ${offered}`);
-  await page.keyboard.press("KeyE");
+  await page.keyboard.press("KeyE", { delay: 90 }); // a quest giver's menu does not stay open after an instant press
   const ran = await until(page, (n) => window.__leviAction().runs > n && window.__leviAction().ran, before.runs, timeout);
   if (!ran) throw new Error(`pressAction: E ran no action; before the press ${offered}`);
   if (want && ran !== want) throw new Error(`pressAction: wanted ${want}, but ${ran} ran`);
@@ -602,8 +607,10 @@ export async function touchHands(page) {
 }
 
 // the shared world clock only runs online; a build served without the Worker reads its own
+/** `time` is "HH:MM" or minutes from midnight. */
 export async function setClock(page, time) {
-  const [h, m = 0] = time.split(":").map(Number);
+  const [h, m = 0] = typeof time === "number" ? [0, time] : String(time).split(":").map(Number);
+  if (!Number.isFinite(h * 60 + m)) throw new Error(`setClock: wanted "HH:MM" or minutes from midnight, got ${JSON.stringify(time)}`);
   if (await page.evaluate(() => !!window.__levi.state.clockShared)) {
     if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${time}`);
   } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);

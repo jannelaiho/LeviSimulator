@@ -22,6 +22,6 @@ export function hotelStartBlock(s: SimState, stolenOk = false): HotelBlock | nul
   if (!stolenOk && (d?.skis || carriedOf(s))) return "stolen";
   if (s.ice?.swim || s.ice?.rescue) return "ice";
   if (s.coat?.at && s.coat.at === s.interior?.id) return "coat";
-  if (mode === "crashed" || s.brawl?.putka || s.shotski?.run) return "busy";
+  if (mode === "crashed" || s.shotski?.run) return "busy";
   return null;
 }

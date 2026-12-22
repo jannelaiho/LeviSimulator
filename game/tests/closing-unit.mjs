@@ -6,6 +6,8 @@ const out = await build({
       `export { newState } from "./src/sim/state.ts";`,
       `export { tickClosing } from "./src/sim/closing.ts";`,
       `export { applyCommand } from "./src/sim/commands.ts";`,
+      `export { stepBrawl } from "./src/sim/brawl.ts";`,
+      `export { TIME_SCALE } from "./src/sim/state.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -16,7 +18,9 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { newState, tickClosing, applyCommand } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const { newState, tickClosing, applyCommand, stepBrawl, TIME_SCALE } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
 
 let bad = 0;
 const ok = (condition, message) => {
@@ -27,7 +31,7 @@ const ok = (condition, message) => {
 const venue = (id, kind, x) => ({ id, name: id, kind, x: x - 6, z: 0, door: [x, 0] });
 const venues = [venue("club", "club", 10), venue("bar", "bar", 40)];
 const room = (id) => ({ id, name: id, greeting: "", door: { x: 0, z: 0, yaw: 1 }, spawn: { x: 0, z: 0, yaw: 0 }, seats: [], floorAt: () => 0 });
-const world = { features: { venues }, interior: room, heightAt: () => 0 };
+const world = { features: { venues }, interior: room, heightAt: () => 0, collide: () => false };
 const DAY = 1440;
 const inside = (id, time) => {
   const s = newState(venues.find((v) => v.id === id).door[0], 0, 7);
@@ -69,6 +73,56 @@ ok(isIn(brawler), "a fight under way is finished before closing");
 brawler.brawl.calm = 4;
 tickClosing(brawler, world);
 ok(!isIn(brawler), "once the fight is over the club closes");
+
+const landed = (more) => ({
+  type: "brawl",
+  cmd: { a: "landed", hit: true, knockedDown: false, deer: false, venueId: "club", venueName: "club", indoor: true, ...more },
+});
+const fighter = (secondsBeforeClosing, more) => {
+  const s = inside("club", DAY + 210 - secondsBeforeClosing * TIME_SCALE);
+  applyCommand(s, landed(more), world);
+  s.events = [];
+  return s;
+};
+const STEP = 0.1;
+const run = (s, seconds, each = () => {}) => {
+  let t = 0;
+  for (; t < seconds && isIn(s); t += STEP) {
+    each(t);
+    stepBrawl(s, world, STEP);
+    s.time += STEP * TIME_SCALE;
+    tickClosing(s, world);
+  }
+  return t;
+};
+const strikes = (s) => s.rep?.venues?.club?.n ?? s.brawl.barOut?.club ?? 0;
+
+const slowStaff = fighter(1);
+run(slowStaff, 12);
+ok(isIn(slowStaff), "after a blow just before 03:30 the club waits for the bouncer");
+applyCommand(slowStaff, { type: "brawl", cmd: { a: "eject", why: "for throwing punches" } }, world);
+run(slowStaff, 12);
+ok(!isIn(slowStaff) && said(slowStaff).includes("Thrown out of club for throwing punches"), "and the bouncer throws the fighter out");
+ok(strikes(slowStaff) > 0, "with the usual strike");
+
+const noStaff = fighter(1);
+const took = run(noStaff, 60);
+ok(!isIn(noStaff) && took < 32 && said(noStaff).includes("Thrown out"), `a fight nobody came to break up still ends in a throw-out (${took.toFixed(0)} s)`);
+ok(strikes(noStaff) > 0, "strike included");
+
+const blockedBlow = fighter(1, { hit: false, blocked: true });
+run(blockedBlow, 60);
+ok(said(blockedBlow).includes("Thrown out"), "a blow that was blocked counts as fighting");
+
+const settled = fighter(120);
+run(settled, 180);
+ok(!isIn(settled) && !said(settled).includes("Thrown out"), "a blow long before closing is not brought up again");
+
+const shadow = inside("club", DAY + 209.9);
+applyCommand(shadow, landed({ hit: false }), world);
+const boxed = run(shadow, 120, () => applyCommand(shadow, landed({ hit: false }), world));
+ok(!isIn(shadow) && boxed > 15 && boxed < 25, `punching the air holds the club open for a while only (${boxed.toFixed(0)} s)`);
+ok(!said(shadow).includes("Thrown out"), "and ends in the polite walk to the door");
 
 const checked = inside("club", DAY - 60);
 checked.stats.money = 100;

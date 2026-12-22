@@ -22,7 +22,9 @@ const SQUARE = { x: -1336.5, z: -1662 };
 const styleIds = [...fs.readFileSync(path.join(GAME, "src/art/styles.ts"), "utf8").matchAll(/\{ id: "(\w+)", name:/g)].map((m) => m[1]);
 
 // the phone's own list, so a new app is pictured too and none is asked for that the phone does not have
-const APPS = [.../^type App = (.+);$/m.exec(fs.readFileSync(path.join(GAME, "src/player/phone.ts"), "utf8"))[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+const appUnion = /^type App =([^;]+);/m.exec(fs.readFileSync(path.join(GAME, "src/player/phone.ts"), "utf8"))?.[1];
+if (!appUnion) throw new Error("look-menus: no `type App = ...;` in src/player/phone.ts");
+const APPS = [...appUnion.matchAll(/"(\w+)"/g)].map((m) => m[1]);
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,

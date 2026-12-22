@@ -25,7 +25,7 @@ run 1
 grep -Fxq fine "$tmp/output"
 grep -Fxq 'the reason' "$tmp/output"
 grep -Fxq 'TOOLS TEST FAILED: b_test.sh' "$tmp/output"
-! grep -Fq 'FAILED: a_test.sh' "$tmp/output"
+[[ $(grep -c 'TOOLS TEST FAILED' "$tmp/output") == 1 ]]
 echo 'kill -9 $PPID' >"$tmp/tools/tests/b_test.sh"
 run 1
 grep -Fxq 'TOOLS TEST FAILED: b_test.sh (did not finish)' "$tmp/output"

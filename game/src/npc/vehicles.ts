@@ -30,6 +30,7 @@ import { trafficCrowdAt, trafficSpeedAt, wxCrowd } from "../weather/runtime";
 import { wx } from "../weather/state";
 import { TIME_SCALE } from "../sim/state";
 import { dist2 } from "../sim/dist";
+import { artMaterial } from "../art/hooks";
 
 type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 const CAP = [34, 8, 4, 10, 2, 6, 2];
@@ -392,6 +393,7 @@ export class Vehicles {
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
     });
+    artMaterial("lampPools", this.beamMat);
     const bg = new THREE.PlaneGeometry(5, 18).rotateX(-Math.PI / 2).translate(0, 0.2, -11);
     this.beams = new THREE.InstancedMesh(bg, this.beamMat, MAX_VEHICLES + MAX_GROOMERS + 2);
     this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

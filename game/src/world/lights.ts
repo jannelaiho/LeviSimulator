@@ -234,7 +234,7 @@ export function haloPoints(positions: number[], color: THREE.ColorRepresentation
     blending: THREE.AdditiveBlending,
     fog: true,
   });
-  artMaterial("halos", m);
+  artMaterial("lampHalos", m);
   const p = new THREE.Points(g, m);
   p.renderOrder = 10;
   return p;

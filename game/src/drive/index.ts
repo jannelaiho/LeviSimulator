@@ -41,6 +41,7 @@ import { SLED_ANCHOR } from "../player/ridePose";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
 import { TOUCH } from "../ui/device";
+import { prefs } from "../ui/prefs";
 
 export interface DriveDeps {
   scene: THREE.Scene;
@@ -173,6 +174,7 @@ export class DriveSystem {
   readonly netTaken = new Set<number>();
   private hood = false;
   private wasDriving = false;
+  turnLag = 0;
   private camYaw = 0;
   private camPitch = 0.18;
   private orbit = 0;
@@ -706,7 +708,7 @@ export class DriveSystem {
         m,
         isCur ? pos.x : v.x,
         isCur ? pos.z : v.z,
-        v.yaw,
+        isCur ? v.yaw + this.turnLag : v.yaw,
         v.kind,
         v.steer,
         isCur ? v.speed : 0,
@@ -792,7 +794,7 @@ export class DriveSystem {
       }
       const t = d.taxi;
       const riding = t.phase === "riding" && p.mode === "drive";
-      this.place(this.taxi, riding ? pos.x : t.x, riding ? pos.z : t.z, t.yaw, "taxi", 0, t.speed, dt);
+      this.place(this.taxi, riding ? pos.x : t.x, riding ? pos.z : t.z, riding ? t.yaw + this.turnLag : t.yaw, "taxi", 0, t.speed, dt);
       setModelLights(this.taxi, true, dark);
       if (this.taxi.beam) {
         this.taxi.beam.visible = dark > 0.05;
@@ -882,7 +884,7 @@ export class DriveSystem {
             x: om.root.position.x,
             y: om.root.position.y + (seatY !== undefined ? seatY - 0.97 : VEHICLE_SPECS[cur.kind].enclosed ? -0.15 : 0),
             z: om.root.position.z,
-            yaw: cur.yaw,
+            yaw: cur.yaw + this.turnLag,
             speed: cur.speed,
             kind: cur.kind,
             seatZ: om.shape?.seatZ,
@@ -1161,7 +1163,7 @@ export class DriveSystem {
     if (p.mode !== "drive") {
       if (this.wasDriving) {
         this.wasDriving = false;
-        cam.fov = 65;
+        cam.fov = prefs.fov;
         cam.updateProjectionMatrix();
         this.d.rig.yaw = this.camYaw + this.orbit;
         this.d.rig.snap();
@@ -1171,7 +1173,7 @@ export class DriveSystem {
     const v = currentVehicle(s);
     const ride = !v && d.ride ? d.ride : null;
     const m = v ? this.models.get(v.id) : ride ? this.rideCam : this.taxi;
-    const yaw = v ? v.yaw - THREE.MathUtils.clamp((v.slip ?? 0) * 0.5, -0.45, 0.45) : ride ? ride.yaw : (d.taxi?.yaw ?? p.yaw);
+    const yaw = v ? v.yaw + this.turnLag - THREE.MathUtils.clamp((v.slip ?? 0) * 0.5, -0.45, 0.45) : ride ? ride.yaw : (d.taxi?.yaw ?? p.yaw) + this.turnLag;
     const speed = v ? v.speed : ride ? ride.speed : (d.taxi?.speed ?? 0);
     if (!m) return false;
     if (!this.wasDriving) {

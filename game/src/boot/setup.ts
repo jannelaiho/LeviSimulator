@@ -38,13 +38,11 @@ import { FeatureHost } from "../features/host";
 import { FEATURES } from "../features/registry";
 import { DEBUG, type Game } from "./game";
 import { openBooth, openCounter, overlayOpen, toggleMap } from "./overlays";
-import { mountPlaySettings } from "./settings";
+import { mountArtSetting, mountPlaySettings } from "./settings";
 import { mountTouch } from "./touch";
 import { replayIntro, startTrip } from "./trip";
 
-export const saveGame = (g: Game): void => {
-  if (g.run.playing) g.profiles.save(g.run.state, serialize(g.run.state));
-};
+export const saveGame = (g: Game): boolean => !g.run.playing || g.profiles.save(g.run.state, serialize(g.run.state));
 
 export async function bootCore(g: Game): Promise<void> {
   const app = document.getElementById("app")!;
@@ -110,6 +108,10 @@ export async function bootCore(g: Game): Promise<void> {
   g.help = new HelpScreen(g.hud.root);
   mountAudioSettings();
   mountQualitySetting();
+  mountArtSetting(
+    () => g.run.playing,
+    () => saveGame(g),
+  );
   g.controls = new Controls(renderer.domElement);
   g.avatar = new Avatar(f);
   g.avatar.heightAt = (x, z) => world.heightAt(x, z);
@@ -126,6 +128,7 @@ export async function bootCore(g: Game): Promise<void> {
     last: performance.now(),
     acc: 0,
     hotelStart: false,
+    keepPlace: false,
     timeScale: 1,
     virtMs: 0,
     guideFirst: null,
@@ -255,7 +258,7 @@ export function bootUi(g: Game): void {
     choice.close();
     if (map.isOpen) toggleMap(g, false);
     if (help.isOpen) help.toggle(false);
-    g.run.playing = false;
+    g.run.playing = g.run.keepPlace = false;
     controls.unlock();
     controls.enabled = true;
     host.get("brawl").resetSequence();

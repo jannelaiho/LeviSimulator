@@ -16,7 +16,8 @@ import type { Role } from "./talk";
 import { BeastBatch } from "./beast/batch";
 import { reindeerCoat, reindeerTintOf } from "./beast/coats";
 import { antlersOf, deerPose } from "./beast/deer";
-import { newBeastPose } from "./beast/pose";
+import { FOREST_BEASTS } from "./beast/forest";
+import { newBeastPose, resetBeastPose } from "./beast/pose";
 import * as M from "./forestModels";
 import { animalMove, navBusy, navFace, NAV, type NavMem } from "./animalNav";
 import { place } from "../place/index.ts";
@@ -148,7 +149,7 @@ export interface SharedAnimal {
 export const animalPosture = (a: SharedAnimal): number =>
   a.kind === "owl" && (a.state === "fly" || a.state === "glide") ? 1 : a.kind === "fox" && a.state === "buried" ? 3 : 0;
 
-interface Animal extends NavMem {
+export interface Animal extends NavMem {
   active: boolean;
   kind: AnimalKind;
   x: number;
@@ -295,6 +296,7 @@ interface Site {
 }
 
 const DEER_POSE = newBeastPose();
+const BEAST_POSE = newBeastPose();
 const DEER_MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0 };
 const ORANGE = new THREE.Color("#ff6a10");
 const ORANGE2 = new THREE.Color("#ff8a1a");
@@ -379,6 +381,7 @@ export class ForestLife {
   private perchMesh: THREE.InstancedMesh;
   private perches: { live: boolean; x: number; y: number; z: number; yaw: number; snag: number }[] = [];
   private deerBatch: BeastBatch;
+  private beasts = new Map<AnimalKind, BeastBatch>();
   private props: THREE.InstancedMesh[] = [];
   private beams: THREE.InstancedMesh;
   private nl = 0;
@@ -478,6 +481,13 @@ export class ForestLife {
     for (let i = 0; i < MAX_PERCHES; i++) this.perches.push({ live: false, x: 0, y: 0, z: 0, yaw: 0, snag: 0 });
     this.deerBatch = new BeastBatch("reindeer", MAX_DEER, "forest-reindeer");
     this.group.add(this.deerBatch.group);
+    for (const k of ANIMAL_KINDS) {
+      const f = FOREST_BEASTS[k];
+      if (!f) continue;
+      const batch = new BeastBatch(f.body, SLOTS, `forest-${k}`, f.solve);
+      this.beasts.set(k, batch);
+      this.group.add(batch.group);
+    }
     this.props = [mk(M.rifleGeo(), MAX_PEOPLE), mk(M.stickGeo(), MAX_PEOPLE), mk(M.tripodGeo(), MAX_PEOPLE)];
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0xfff2d0,
@@ -3026,6 +3036,7 @@ export class ForestLife {
     for (const k of ANIMAL_KINDS) this.kindN.set(k, 0);
     this.nl = this.nw = this.nb = this.nof = this.npr = 0;
     this.deerBatch.begin();
+    for (const b of this.beasts.values()) b.begin();
     this.np[0] = this.np[1] = this.np[2] = 0;
     if (show) {
       this.drawAnimals(c);
@@ -3051,6 +3062,7 @@ export class ForestLife {
     for (let i = 0; i < 3; i++) finishMesh(this.props[i], this.np[i]);
     finishMesh(this.beams, this.nb);
     this.deerBatch.end();
+    for (const b of this.beasts.values()) b.end();
   }
 
   private drawPerches(c: Ctx, show: boolean): void {
@@ -3082,6 +3094,7 @@ export class ForestLife {
     for (const a of this.drawn) {
       if (!a.active) continue;
       if (lodFor(c, a.x, a.y + a.alt, a.z, DRAW_ANIMAL) < 0) continue;
+      if (this.drawBeast(c, a)) continue;
       const owlFlying = a.kind === "owl" && (a.state === "fly" || a.state === "glide");
       const im = owlFlying ? this.owlFly : this.kindMesh.get(a.kind)!;
       const i = owlFlying ? this.nof : this.kindN.get(a.kind)!;
@@ -3115,6 +3128,17 @@ export class ForestLife {
       this.drawLegs(a, c.time);
       this.drawWings(a, c.time);
     }
+  }
+
+  private drawBeast(c: Ctx, a: Animal): boolean {
+    const batch = this.beasts.get(a.kind);
+    const f = FOREST_BEASTS[a.kind];
+    if (!batch || !f) return false;
+    _P.set(a.x, a.y + a.alt - a.sink, a.z);
+    _M.compose(_P, _Q.setFromEuler(_E.set(a.pitch, a.yaw, a.roll, "YXZ")), _V.setScalar(a.scale));
+    f.pose(resetBeastPose(BEAST_POSE), a, c.time);
+    batch.add(_M, BEAST_POSE, f.coat(a), f.wears?.(a) ?? 0, BeastBatch.level(Math.hypot(a.x - c.cam.x, a.y - c.cam.y, a.z - c.cam.z)));
+    return true;
   }
 
   private drawLegs(a: Animal, t: number): void {

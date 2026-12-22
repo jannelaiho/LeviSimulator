@@ -6,7 +6,7 @@ installBrowserStubs();
 const out = await build({
   stdin: {
     contents: `import { useArtStyle } from "./src/art/hooks.ts"; import manga from "./src/art/manga/index.ts"; useArtStyle(manga);
-      export * as THREE from "three"; export { manga }; export { AIR, airUniforms, setAir, stockAt } from "./src/art/manga/stocks.ts"; export { PAGE } from "./src/art/manga/page.ts";
+      export * as THREE from "three"; export { manga }; export { AIR, airUniforms, setAir, stockAt } from "./src/art/manga/stocks.ts"; export { INK_PASS, PAGE } from "./src/art/manga/page.ts"; export { INK_CLOUD, INK_NIGHT } from "./src/art/manga/ground.ts";
       export const load = () => Promise.all([import("./src/world/snowfall.ts"), import("./src/world/plumes.ts"), import("./src/world/lights.ts"), import("./src/events/fx.ts"), import("./src/fx/spindrift.ts")]);`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
@@ -19,7 +19,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { THREE, manga, AIR, airUniforms, setAir, stockAt, PAGE, load } = await import(
+const { THREE, manga, INK_PASS, INK_CLOUD, INK_NIGHT, AIR, airUniforms, setAir, stockAt, PAGE, load } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 const [{ Snowfall }, { Plumes }, { haloPoints }, { Aurora, Storm }, { Spindrift }] = await load();
@@ -67,6 +67,7 @@ isMark("snow cannons", plumes.group.getObjectByName("cannon-spray").material, PA
   const sh = { uniforms: {}, fragmentShader: THREE.ShaderLib.points.fragmentShader };
   m.onBeforeCompile(sh);
   ok(sh.fragmentShader.includes(PAPER), "a lamp's halo is a disc of paper");
+  ok(sh.uniforms.uInkPass === INK_PASS && /uInkPass \) discard;/.test(sh.fragmentShader), "portraits and video get no paper discs");
   lamps = sh.uniforms.uLampsUp;
   ok(m.fog && sh.fragmentShader.includes("vFogDepth > fogFar"), "falling snow hides far lamps");
   const big = haloPoints([0, 0, 0], "#fff", 10).material;
@@ -104,6 +105,11 @@ ok(AIR.night === 1 && AIR.aurora === 0.8 && !aurora.mesh.material.visible, "a no
 ok(lamps.value === 1, "lamps are up at night");
 manga.onSky({ ...sky, sun: 1 });
 ok(lamps.value === 0, "no lamp discs by day");
+manga.onSky({ ...sky, sun: 0.6, cloud: 0.7 });
+manga.onFrame({ outdoor: true });
+ok(INK_NIGHT.value === AIR.night && Math.abs(INK_NIGHT.value - 0.4) < 1e-9 && INK_CLOUD.value === 0.7, "the ground follows dusk and cloud with the sky");
+manga.onFrame({ outdoor: false });
+ok(INK_NIGHT.value === 0, "no night ink indoors");
 const cam = new THREE.Vector3();
 for (let i = 0; i < 600; i++) storm.update(0.05, 1, cam, 0);
 manga.onSky(sky);

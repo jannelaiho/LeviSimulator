@@ -11,10 +11,7 @@ import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
 import { foxGeo, hareGeo, dogGeo, wolverineGeo } from "../npc/forestModels";
 
-import { BeastBatch } from "../npc/beast/batch";
-import { REINDEER_COATS } from "../npc/beast/coats";
-import { loadBeasts } from "../npc/beast/data";
-import { BEAST_STANCES } from "./beastStances";
+import { showBeasts } from "./beastShow";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { castLook, type RoleName } from "../npc/body/cast";
 import { loadBody } from "../npc/body/mesh";
@@ -59,24 +56,7 @@ function dressed(l: Look, wear: string | undefined): Look {
 const items: THREE.Object3D[] = [];
 const set = q.get("set") ?? "beasts";
 if (set === "beasts") {
-  await loadBeasts();
-  const acts = (q.get("act") ?? "stand").split(",");
-  const batch = new BeastBatch("reindeer", 24, "gallery-beasts");
-  batch.begin();
-  acts.forEach((act, i) => {
-    const world = new THREE.Matrix4()
-      .makeRotationY(Number(pick("yaw", i) ?? 1.2))
-      .setPosition((i - (acts.length - 1) / 2) * (Number(q.get("gap")) || 2.6), 0, 0);
-    batch.add(
-      world,
-      BEAST_STANCES[act](Number(pick("at", i)) || 0),
-      REINDEER_COATS[Number(pick("coat", i)) || 0],
-      Number(pick("wears", i) ?? 3),
-      Number(pick("lod", i)) || 0,
-    );
-  });
-  batch.end();
-  scene.add(batch.group);
+  await showBeasts(scene, q);
 } else if (set === "sleigh") {
   items.push(new THREE.Mesh(sleigh(), mat));
 } else if (set === "vehicles") {

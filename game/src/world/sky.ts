@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { type ArtSkyFrame, artMaterial, artOnSky, artPaintSky } from "../art/hooks";
 import { rng } from "./util";
+import { makeSkylineTexture, SKYLINE_GLSL } from "./skyline";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
 import { lowGradeUniforms } from "../render/lowGrade";
 import { Aurora } from "../render/aurora";
@@ -161,6 +162,8 @@ export class Sky {
         uCloudLit: { value: new THREE.Color() },
         uCloudDark: { value: new THREE.Color() },
         uCirrus: { value: 0 },
+        uSkyline: { value: makeSkylineTexture() },
+        uEye: { value: new THREE.Vector3() },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -198,11 +201,7 @@ export class Sky {
           }
           return s;
         }
-        // periodic fell profile along the azimuth (integer frequencies wrap seamlessly)
-        float fell(float a, float s) {
-          float h = 0.5 * sin(a * 3.0 + s) + 0.3 * sin(a * 7.0 + s * 2.3) + 0.17 * sin(a * 13.0 + s * 4.1) + 0.08 * sin(a * 29.0 + s * 1.7);
-          return h * 0.5 + 0.5;
-        }
+        ${SKYLINE_GLSL}
         void main() {
           vec3 d = normalize(vDir);
           float el = max(d.y, 0.0);
@@ -249,28 +248,9 @@ export class Sky {
           float sunVis = uSunAmt * step(0.0, d.y) * (1.0 - cloudA * 0.9);
           col += vec3(1.0, 0.93, 0.8) * sunVis * (smoothstep(0.99994, 0.999958, sm) * 7.0 + pow(max(sm, 0.0), 400.0) * 1.2 + pow(max(sm, 0.0), 40.0) * 0.1 + pow(max(sm, 0.0), 14.0) * 0.03)
             + vec3(1.0, 0.72, 0.45) * uSunAmt * (1.0 - cloudA * 0.6) * pow(max(sm, 0.0), 5.0) * 0.05;
-          // layered fells fading into the blue haze: nearer layers darker and bluer, far ones paler
-          if (uRidge > 0.0 && d.y < 0.107) {
-            float az = atan(d.z, d.x);
+          if (uRidge > 0.0 && d.y < SKYLINE_TOP) {
             float glowTint = uGlowAmt * (0.35 + 0.65 * pow(south, 3.0));
-            vec3 haze = uHorizon + uGlow * glowTint * 0.5;
-            float lit0 = max(-dot(flat_.xz, normalize(uSunDir.xz + vec2(1e-4))), 0.0);
-            for (int i = 0; i < 4; i++) {
-              float fi = float(i);
-              float fh = fell(az, 1.7 + fi * 3.9);
-              float plateau = smoothstep(0.3, 0.68, fh);
-              float top = mix(0.105, 0.04, fi / 3.0) * (0.35 + 0.65 * mix(fh, plateau, 0.7));
-              float cover = 1.0 - smoothstep(top - 0.0016, top + 0.0012, d.y);
-              vec3 rc = mix(haze, uZenith * 0.7, 0.2 + 0.17 * fi);
-              float foot = 1.0 - smoothstep(0.0, top * 0.9 + 0.004, d.y);
-              float rel = clamp(d.y / top, 0.0, 1.0);
-              float gully = sin(az * (90.0 + fi * 40.0) + fh * 9.0) * sin(az * 61.0 + fi * 5.0);
-              rc *= 1.0 - 0.025 * gully * smoothstep(0.35, 0.95, rel) * (1.0 - fi * 0.2);
-              rc = mix(rc, rc * vec3(0.8, 0.86, 0.92), smoothstep(0.55, 0.15, rel) * 0.55);
-              rc = mix(rc, haze, 0.55 * foot * (1.0 - fi * 0.25));
-              rc = mix(rc, vec3(0.96, 0.9, 0.84), uSunAmt * lit0 * smoothstep(top * 0.45, top, d.y) * 0.45 * (1.0 - fi * 0.25));
-              col = mix(col, rc, cover * uRidge);
-            }
+            col = skyline(col, d, flat_.xz, uHorizon + uGlow * glowTint * 0.5);
           }
           float m = dot(d, uMoonDir);
           col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (1.0 - cloudA) * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
@@ -563,6 +543,7 @@ export class Sky {
   update(dt: number, camera: THREE.Camera): void {
     this.time += dt;
     this.group.position.copy(camera.position);
+    (this.domeMat.uniforms.uEye.value as THREE.Vector3).copy(camera.position);
     this.starMat.uniforms.uTime.value = this.time;
     this.cloudX += dt * (0.004 + 0.003 * weather.windX);
     this.cloudZ += dt * (0.0015 + 0.003 * weather.windZ);

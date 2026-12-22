@@ -81,7 +81,18 @@ export interface RemoteCarView {
 }
 export const remoteCarModel: {
   fn:
-    | ((id: number, kind: VehicleKind, color: number, x: number, z: number, yaw: number, speed: number, flags: number, dt: number) => RemoteCarView | null)
+    | ((
+        id: number,
+        kind: VehicleKind,
+        color: number,
+        x: number,
+        z: number,
+        yaw: number,
+        speed: number,
+        flags: number,
+        dt: number,
+        dist: number,
+      ) => RemoteCarView | null)
     | null;
   drop: ((id: number) => void) | null;
 } = { fn: null, drop: null };
@@ -1084,7 +1095,7 @@ export class RemotePlayer {
     if (this.gondola) this.gondola.visible = gondola;
     let det: RemoteCarView | null = null;
     if (mode === "drive" && s.veh > 0 && remoteCarModel.fn && dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M))
-      det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt);
+      det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt, dist);
     if (!det && this.detailed) remoteCarModel.drop?.(this.id);
     this.detailed = !!det;
     const vk = s.veh > 0 && !det ? `${s.veh}:${s.vcol}` : "";

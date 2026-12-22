@@ -96,6 +96,8 @@ export interface VehicleModel {
   screenSnow: THREE.Mesh | null;
   bury: THREE.Mesh | null;
   buryOf: { kind: ShapeKind; color: string; propId: number } | null;
+  parts: THREE.Mesh[];
+  whole: THREE.Mesh[] | null;
 }
 
 function box(g: THREE.Object3D, w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material): THREE.Mesh {
@@ -182,6 +184,41 @@ function buildShape(shape: VShape) {
   return out;
 }
 
+const isBodywork = (b: BuiltMesh): boolean => b.mat === "paint" || b.mat === "matte" || b.mat === "shiny" || b.mat === "glass";
+
+const wholeCache = new Map<VShape, { paint: THREE.BufferGeometry | null; rest: THREE.BufferGeometry | null }>();
+function wholeShape(shape: VShape) {
+  const hit = wholeCache.get(shape);
+  if (hit) return hit;
+  const paint: VPart[] = [];
+  const rest: VPart[] = [];
+  for (const b of buildShape(shape).meshes)
+    if (isBodywork(b)) (b.mat === "paint" ? paint : rest).push({ geo: b.geo.clone().translate(b.pos.x, b.pos.y, b.pos.z), role: "black" });
+  for (const w of shape.wheels) {
+    const { tyre, rim } = wheelGeos(w.r, w.w, 0, shape.rim);
+    for (const geo of [tyre, rim]) rest.push({ geo: geo.clone().translate(w.x, w.r, w.z), role: "black" });
+  }
+  const out = { paint: mergeParts(paint), rest: mergeParts(rest) };
+  for (const part of [...paint, ...rest]) part.geo.dispose();
+  for (const geo of [out.paint, out.rest]) if (geo) geo.userData.shared = true;
+  wholeCache.set(shape, out);
+  return out;
+}
+
+/** Far away the bodywork, glass and wheels are drawn as two meshes that do not steer, spin or dent. */
+export function setModelWhole(m: VehicleModel, on: boolean): void {
+  if (!m.shape || on === !!m.whole?.[0]?.visible) return;
+  if (!m.whole) {
+    const { paint, rest } = wholeShape(m.shape);
+    m.whole = [];
+    if (paint) m.whole.push(new THREE.Mesh(paint, m.paint));
+    if (rest) m.whole.push(new THREE.Mesh(rest, VMAT.matte));
+    if (m.whole.length) m.body.add(...m.whole);
+  }
+  for (const o of m.whole) o.visible = on;
+  for (const o of m.parts) o.visible = !on;
+}
+
 let modelSeed = 1;
 function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
   const g = m.body;
@@ -207,6 +244,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
                     : MAT.snow;
     const mesh = new THREE.Mesh(bm.geo, mat);
     mesh.position.copy(bm.pos);
+    if (isBodywork(bm)) m.parts.push(mesh);
     if (bm.pivot) {
       let gr = groups.get(bm.pivot);
       if (!gr) {
@@ -248,6 +286,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
         set = { tyres, rims, plain: geos.rim, wheels: [], rimLocal: [] };
         sets.set(key, set);
         g.add(tyres, rims);
+        m.parts.push(tyres, rims);
       }
       const pivot = new THREE.Group();
       pivot.position.set(w.x, w.r, w.z);
@@ -286,6 +325,7 @@ function fromShape(m: VehicleModel, shape: VShape, kind: ShapeKind): void {
     pm.position.set(p.x, p.y, p.z);
     if (p.face < 0) pm.rotation.y = Math.PI;
     g.add(pm);
+    m.parts.push(pm);
   }
   for (const l of shape.labels) {
     const lm = new THREE.Mesh(new THREE.PlaneGeometry(l.w, l.h), labelMat(l.text, l.bg, l.fg));
@@ -387,6 +427,8 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
     screenSnow: null,
     bury: null,
     buryOf: null,
+    parts: [],
+    whole: null,
     eye: new THREE.Vector3(0, 1.3, 0),
     cam: [7, 2.6],
     engine: new THREE.Vector3(0, 1, -1.5),

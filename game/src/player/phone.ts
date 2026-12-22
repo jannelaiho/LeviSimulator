@@ -18,6 +18,7 @@ import { feedJpeg, FrostaFeed } from "./frostafeed";
 import { ICON_CSS, ICONS, iconHtml } from "./phoneIcons";
 import { downloadPhoto, keepPhoto } from "./photoFile";
 import { phoneTaxiVenues } from "./phoneTaxi";
+import { turnWithBody } from "./selfieTurn";
 import { keysHint, namedKeys } from "../ui/wheelKeys";
 import { IOS } from "../ui/device";
 import { drawFiltered } from "../canvasFilter";
@@ -203,6 +204,7 @@ export class Phone {
   private look = 0;
   private lens: "front" | "back" = "front";
   private lensOff = Math.PI;
+  private bodyYaw = 0;
   private zoomK = 1;
   private sideWas = 1;
   camBlocked: (() => string | null) | null = null;
@@ -869,6 +871,7 @@ export class Phone {
     const r = this.o.rig;
     if (!this.saved) this.saved = { pitch: r.pitch, dist: r.dist, follow: r.autoFollow };
     this.look = s.interior ? s.interior.yaw : s.player.yaw;
+    this.bodyYaw = s.player.yaw;
     r.autoFollow = false;
     this.setLens(this.lens);
     this.lastShot = null;
@@ -920,7 +923,8 @@ export class Phone {
     const s = this.o.getState();
     const r = this.o.rig;
     const c = this.o.controls;
-    this.look = r.yaw - this.lensOff;
+    this.look = r.yaw - this.lensOff + turnWithBody(s.player.mode, !!s.interior, this.bodyYaw, s.player.yaw);
+    this.bodyYaw = s.player.yaw;
     c.arrowLook = true;
     if (!this.o.wheels().isOpen) c.enabled = true;
     if (c.enabled) {

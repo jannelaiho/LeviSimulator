@@ -1,58 +1,62 @@
 import { onPrefs, prefs } from "../ui/prefs";
 
 const GROW_BELOW = 24;
-const PX = /^([\d.]+)px$/;
+const PX = /(?:^|\s)([\d.]+)px(?=\s|\/|$)/;
 /** The labels of touch buttons fill their buttons already. */
 const FIXED = /\.tc(\b|-)/;
 
 export const biggerPx = (px: number): number => (px >= GROW_BELOW ? px : Math.max(14, Math.round(px * 1.25)));
 
-interface Grown {
-  style: CSSStyleDeclaration;
-  prop: string;
-  was: string;
-  priority: string;
+type RuleList = CSSStyleSheet | CSSGroupingRule | CSSStyleRule;
+type Style = Pick<CSSStyleDeclaration, "getPropertyValue" | "getPropertyPriority"> & Iterable<string>;
+
+/** The declarations that make the text of a rule bigger, or "" when it sets no size in px. */
+export function biggerStyle(style: Style): string {
+  const out: string[] = [];
+  const grow = (from: string, to: string): void => {
+    const px = Number(PX.exec(style.getPropertyValue(from))?.[1]);
+    if (px && biggerPx(px) !== px) out.push(`${to}:${biggerPx(px)}px${style.getPropertyPriority(from) && " !important"}`);
+  };
+  // the size inside a `font` that names a variable can be read from the shorthand only
+  grow(style.getPropertyValue("font-size") ? "font-size" : "font", "font-size");
+  for (const name of style) if (name.startsWith("--t-")) grow(name, name);
+  return out.join(";");
 }
 
-const grown: Grown[] = [];
-const seen = new WeakSet<CSSStyleSheet>();
+const added: { list: RuleList; rule: CSSRule }[] = [];
+let seen = new WeakSet<CSSStyleSheet>();
 let watcher: MutationObserver | null = null;
 
-function grow(style: CSSStyleDeclaration, prop: string): void {
-  const was = style.getPropertyValue(prop).trim();
-  const px = Number(PX.exec(was)?.[1]);
-  if (!px || biggerPx(px) === px) return;
-  const priority = style.getPropertyPriority(prop);
-  grown.push({ style, prop, was, priority });
-  style.setProperty(prop, `${biggerPx(px)}px`, priority);
-}
-
-function growRules(rules: CSSRuleList): void {
-  for (const rule of rules) {
-    if (rule instanceof CSSStyleRule && !FIXED.test(rule.selectorText)) {
-      grow(rule.style, "font-size");
-      for (const name of rule.style) if (name.startsWith("--t-")) grow(rule.style, name);
-    }
-    const inner = (rule as CSSGroupingRule).cssRules;
-    if (inner?.length) growRules(inner);
+/** Puts a rule of the same weight right after each rule that sets a small size, so taking it out again leaves no trace. */
+function growRules(list: RuleList): void {
+  for (let i = list.cssRules.length - 1; i >= 0; i--) {
+    const rule = list.cssRules[i];
+    if ((rule as CSSGroupingRule).cssRules?.length) growRules(rule as CSSGroupingRule);
+    if (!(rule instanceof CSSStyleRule) || FIXED.test(rule.selectorText)) continue;
+    const bigger = biggerStyle(rule.style);
+    if (!bigger) continue;
+    list.insertRule(`${rule.selectorText}{${bigger}}`, i + 1);
+    added.push({ list, rule: list.cssRules[i + 1] });
   }
 }
 
 function growAll(): void {
   for (const sheet of document.styleSheets) {
     if (seen.has(sheet)) continue;
+    let ready = false;
     try {
-      growRules(sheet.cssRules);
-      seen.add(sheet);
+      ready = !!sheet.cssRules;
     } catch {
       // a style sheet that is still loading, or one of a browser extension, cannot be read
     }
+    if (!ready) continue;
+    seen.add(sheet);
+    growRules(sheet);
   }
 }
 
 function set(on: boolean): void {
   if (on === !!watcher) return;
-  document.documentElement.classList.toggle("big-text", on);
   if (on) {
     growAll();
     watcher = new MutationObserver(growAll);
@@ -61,8 +65,8 @@ function set(on: boolean): void {
   }
   watcher?.disconnect();
   watcher = null;
-  for (const g of grown.splice(0)) g.style.setProperty(g.prop, g.was, g.priority);
-  for (const sheet of document.styleSheets) seen.delete(sheet);
+  for (const { list, rule } of added.splice(0)) list.deleteRule([...list.cssRules].indexOf(rule));
+  seen = new WeakSet();
 }
 
 export function mountBigText(): void {

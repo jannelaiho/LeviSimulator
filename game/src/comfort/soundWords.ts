@@ -13,7 +13,8 @@ export const SOUND_WORDS: Readonly<Record<string, string>> = {
   whistle: "A whistle",
 };
 
-export const HEARD_WITHIN = 120;
+/** How far a sound is told of, in times its full-volume distance. */
+export const HEARD_REFS = 15;
 /** A vehicle this close and coming nearer is worth a word when it is not in the picture. */
 export const VEHICLE_NEAR = 45;
 const CLOSING = 3;

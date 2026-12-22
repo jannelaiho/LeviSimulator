@@ -145,6 +145,11 @@ try {
     winding = false;
     ok(!latch.goesOn("C", "test:wind", false, state) && !latch.holding("C"), "and ends by itself when there is nothing left to do");
     winding = true;
+    latch.cancel(state);
+    latch.holdOnly(() => latch.press("C", state, 33));
+    latch.tick(state, 34);
+    latch.release("C", state);
+    ok(!latch.holding("C"), "a hold that a touch button keeps going ends when the button says so");
     let over = false;
     const spent = registerAction({
       id: "test:spent",

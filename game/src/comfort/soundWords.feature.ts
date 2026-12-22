@@ -3,19 +3,17 @@ import { type NpcCar, npcCars } from "../drive/npcBridge";
 import { defineFeature } from "../features/context";
 import { prefs } from "../ui/prefs";
 import { type Sub, subtitles } from "../ui/subtitles";
-import { comesUnseen, HEARD_WITHIN, sideOf, SOUND_WORDS, soundLine } from "./soundWords";
+import { comesUnseen, HEARD_REFS, sideOf, SOUND_WORDS, soundLine } from "./soundWords";
 
 const LOOK_EVERY_S = 0.5;
 const VEHICLE_GAP_S = 8;
 const SIREN_GAP_S = 8;
+const SIREN_WITHIN = 120;
 const LIFE_S = 2.5;
-
-type Place = { x: number; z: number };
 
 export default defineFeature("soundWords", {
   mount(ctx) {
     const live: Sub[] = [];
-    const before = new WeakMap<object, Place>();
     const cars: NpcCar[] = [];
     const eye = ctx.camera.matrixWorld.elements;
     let look = 0;
@@ -29,25 +27,18 @@ export default defineFeature("soundWords", {
       if (sub) live.push(sub);
     };
 
-    audio.heard = (name, pos) => {
+    audio.heard = (name, pos, ref) => {
       if (prefs.subtitles !== "sounds" || !pos) return;
       const what = SOUND_WORDS[name];
-      if (what && Math.hypot(pos.x - eye[12], pos.z - eye[14]) <= HEARD_WITHIN) say(what, pos.x, pos.z);
+      if (what && Math.hypot(pos.x - eye[12], pos.z - eye[14]) <= ref * HEARD_REFS) say(what, pos.x, pos.z);
     };
 
     const watchRoad = (): void => {
       npcCars(ctx.npcs, cars);
       const flat = Math.hypot(eye[8], eye[10]) || 1;
       for (const v of cars) {
-        const was = before.get(v);
-        if (!was) {
-          before.set(v, { x: v.x, z: v.z });
-          continue;
-        }
-        const vx = (v.x - was.x) / LOOK_EVERY_S;
-        const vz = (v.z - was.z) / LOOK_EVERY_S;
-        was.x = v.x;
-        was.z = v.z;
+        const vx = -Math.sin(v.yaw) * v.v;
+        const vz = -Math.cos(v.yaw) * v.v;
         if (vehicleWait > 0 || !comesUnseen(v.x - eye[12], v.z - eye[14], vx, vz, -eye[8] / flat, -eye[10] / flat)) continue;
         vehicleWait = VEHICLE_GAP_S;
         say("A vehicle is coming", v.x, v.z);
@@ -71,7 +62,7 @@ export default defineFeature("soundWords", {
       const s = f.state;
       if (s.player.mode === "walk" && !s.interior) watchRoad();
       const police = s.drive?.police;
-      if (police?.phase === "chase" && sirenWait <= 0 && Math.hypot(police.x - eye[12], police.z - eye[14]) <= HEARD_WITHIN) {
+      if (police?.phase === "chase" && sirenWait <= 0 && Math.hypot(police.x - eye[12], police.z - eye[14]) <= SIREN_WITHIN) {
         sirenWait = SIREN_GAP_S;
         say("Police siren", police.x, police.z);
       }

@@ -132,6 +132,10 @@ export class Controls {
     if (this.locked) document.exitPointerLock?.();
   }
 
+  stopGoing(): void {
+    this.onward.stop();
+  }
+
   armJump(): void {
     this.jumpArmed = this.enabled && this.keys.has("Space");
   }

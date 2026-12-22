@@ -29,7 +29,7 @@ const m = await load(`
   export { PerspectiveCamera, Vector3 } from "three";
   export { LampPulse, MAX_FLASHES_A_SECOND, CALM_PULSE, CALM_BAR_S } from "./src/comfort/flashes.ts";
   export { strobeLevel } from "./src/interiors/clubFx.ts";
-  export { biggerPx } from "./src/comfort/bigText.ts";
+  export { biggerPx, biggerStyle } from "./src/comfort/bigText.ts";
   export { RUN_SHAPE, TARGET_SHAPE } from "./src/comfort/shapes.ts";
   export { comesUnseen, sideOf, soundLine, SOUND_WORDS } from "./src/comfort/soundWords.ts";
   export { KeepGoing } from "./src/comfort/keepGoing.ts";
@@ -124,6 +124,18 @@ check(
   "bigger text grows small text and leaves headings alone",
 );
 
+const style = (props) => ({
+  getPropertyValue: (p) => props[p] ?? "",
+  getPropertyPriority: () => "",
+  *[Symbol.iterator]() {
+    yield* Object.keys(props);
+  },
+});
+check(m.biggerStyle(style({ "font-size": "12px" })) === "font-size:15px", "a plain size grows");
+check(m.biggerStyle(style({ font: "600 14px/1.1 var(--f-body)" })) === "font-size:18px", "so does one inside a font that names a variable");
+check(m.biggerStyle(style({ font: "600 var(--t-small)/1 var(--f-body)" })) === "", "a size from a token is left to the token");
+check(m.biggerStyle(style({ "--t-small": "12px", "--r": "8px" })) === "--t-small:15px", "and only text tokens grow");
+
 const line = (d) => `${m.RUN_SHAPE[d].width} ${m.RUN_SHAPE[d].dash}`;
 const grades = ["novice", "easy", "intermediate", "advanced"];
 check(new Set(grades.map(line)).size === 4, "every grade of a run has a line of its own");
@@ -147,6 +159,9 @@ feet.press("KeyW");
 check(feet.on, "with the setting one press goes on");
 feet.press("KeyD");
 check(feet.on, "steering does not stop it");
+feet.press("KeyE");
+check(!feet.on, "using something does, so a seat or a bar game is not left again at once");
+feet.press("KeyW");
 feet.press("KeyW");
 check(!feet.on, "the next press stops");
 feet.press("ArrowUp");

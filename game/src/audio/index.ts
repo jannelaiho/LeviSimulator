@@ -312,10 +312,10 @@ export class GameAudio {
   }
 
   /** Told of every named sound, also when the sound itself is off. */
-  heard: ((name: string, pos: Vec3Like | null | undefined) => void) | null = null;
+  heard: ((name: string, pos: Vec3Like | null | undefined, ref: number) => void) | null = null;
 
   play(name: string, pos?: Vec3Like | null, opts: PlayOpts = {}): boolean {
-    this.heard?.(name, pos);
+    this.heard?.(name, pos, opts.ref ?? 5);
     const e = this.e;
     if (!e || !hasSfx(name)) return false;
     if (e.ctx.state !== "running" && !(e.ctx instanceof OfflineAudioContext)) return false;

@@ -9,6 +9,12 @@ import { JobBoards } from "./board";
 import { boardOf, JOB_BOARDS, type JobBoard, pickRun, type Run, settle, timeLeft, type Venue } from "./rules";
 import { onFoot } from "../player/onFoot";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    delivery: true;
+  }
+}
+
 interface Placed {
   board: JobBoard;
   venue: Venue;

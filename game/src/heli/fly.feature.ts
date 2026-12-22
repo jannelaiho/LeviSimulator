@@ -21,6 +21,12 @@ import { RemoteHelis } from "./remoteHelis";
 import { FlatRotor } from "./rotorSound";
 import { heliFromWire, heliToWire, type HeliWire } from "./wire";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    heli: true;
+  }
+}
+
 export interface HeliFly {
   readonly flight: Flight | null;
   start(s: SimState): boolean;

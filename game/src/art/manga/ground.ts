@@ -15,8 +15,6 @@ float mgPx(vec2 d) { return length(vec2(dot(mgX, d), dot(mgY, d))); }
 float mgPx1(float c) { return max(length(vec2(dFdx(c), dFdy(c))), 1e-5); }
 // a brush running dry along its stroke; the strokes double in size with every doubling of distance
 float mgDry(float along, float across, float pl, float pa, float thick, float cov) {
-  if (cov <= 0.01) return 0.0;
-  if (cov >= 0.99) return 1.0;
   // each patch changes size at its own distance, so no ring of changing strokes runs ahead of the camera
   float k = max(0.0, log2(max(pa * 5.0, pl * 0.8) / thick) + 3.0 * (mgS(vec2(along / 240.0, across / 90.0)) - 0.5));
   float k0 = floor(k), f = smoothstep(0.2, 0.8, k - k0);
@@ -25,6 +23,8 @@ float mgDry(float along, float across, float pl, float pa, float thick, float co
   float b = f > 0.0 ? mgN(vec2(along / (s * 380.0), across / (s * 16.0))) : a;
   float n = 0.5 + (mix(a, b, f) - 0.5) / sqrt(f * f + (1.0 - f) * (1.0 - f));
   float w = clamp(0.7 * mgPx1(n), 0.001, 0.03);
+  if (cov <= 0.01) return 0.0;
+  if (cov >= 0.99) return 1.0;
   return smoothstep(-w, w, 0.5 + 0.44 * (cov - 0.5) - n);
 }
 float mgBrush(vec2 wp, vec2 d, float thick, float cov) {
@@ -280,13 +280,18 @@ const SNOW_INK_OUT = `
 
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
+/** Replaces a piece of today's shader, and says so when that piece is no longer there. */
+function swap(text: string, piece: string, by: string): string {
+  if (!text.includes(piece)) throw new Error(`manga ground: today's shader no longer has "${piece}"`);
+  return text.replace(piece, by);
+}
+
 function addInk(sh: Shader, noise: string, out: string): void {
   sh.uniforms.uInkNight = INK_NIGHT;
   // after the material's own helpers, which define the noise texture
-  sh.fragmentShader = sh.fragmentShader
-    .replace("void main() {", `${noise}${LIB}\nvoid main() {`)
-    .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${out}`)
-    .replace(/#include <fog(_linear)?_fragment>/g, "");
+  let f = swap(sh.fragmentShader, "void main() {", `${noise}${LIB}\nvoid main() {`);
+  f = swap(f, "#include <opaque_fragment>", `#include <opaque_fragment>\n${out}`);
+  sh.fragmentShader = f.replace(/#include <fog(_linear)?_fragment>/g, "");
 }
 
 /** Wraps today's shader: `before` may take the place of a chunk today's shader would fill, `after` adds the ink. */
@@ -301,18 +306,19 @@ function wrap(m: THREE.Material, key: string, before: ((sh: Shader) => void) | n
   m.customProgramCacheKey = () => `${todayKey}-ink-${key}`;
 }
 
-const instead = (sh: Shader, chunk: string, code: string): void => void (sh.fragmentShader = sh.fragmentShader.replace(`#include <${chunk}>`, code));
+const instead = (sh: Shader, chunk: string, code: string): void => void (sh.fragmentShader = swap(sh.fragmentShader, `#include <${chunk}>`, code));
 
 /** Lets a snow material (banks, drifts, jumps) draw its own shade; anything on it that is not snow-coloured is left alone. */
 function snowPiles(m: THREE.Material): void {
   wrap(m, "snow", null, (sh) => {
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vMgW, vMgN;").replace(
+    sh.vertexShader = swap(
+      swap(sh.vertexShader, "#include <common>", "#include <common>\nvarying vec3 vMgW, vMgN;"),
       "#include <project_vertex>",
       `#include <project_vertex>
 vMgW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vMgN = mat3(modelMatrix) * objectNormal;`,
     );
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vMgW, vMgN;");
+    sh.fragmentShader = swap(sh.fragmentShader, "#include <common>", "#include <common>\nvarying vec3 vMgW, vMgN;");
     addInk(sh, HASH_NOISE, SNOW_INK_OUT);
   });
 }
@@ -403,7 +409,7 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
     }),
   skiSpray: (m) =>
     void Object.assign(m, {
-      vertexShader: m.vertexShader.replace("uScale * aSize", "uScale * aSize * 1.8"),
+      vertexShader: swap(m.vertexShader, "uScale * aSize", "uScale * aSize * 1.8"),
       fragmentShader: SPRAY_INK,
       transparent: false,
       depthWrite: true,
@@ -415,12 +421,28 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
   },
   pisteMarkers: (m) =>
     wrap(m, "marker", null, (sh) => {
-      sh.vertexShader = sh.vertexShader.replace("vMarkerHeight = position.y;", "vMarkerHeight = position.y;\ntransformed.xz *= 1.9;");
+      sh.vertexShader = swap(sh.vertexShader, "vMarkerHeight = position.y;", "vMarkerHeight = position.y;\ntransformed.xz *= 1.9;");
       addInk(sh, HASH_NOISE, MARKER_INK);
     }),
-  lampHalos: (m) =>
+  // solid marks, not see-through ones: blending would change the alpha that tells the ink pass the snow is already inked
+  lampHalos(m) {
+    m.blending = THREE.NoBlending;
     wrap(m, "halo", null, (sh) => {
       sh.uniforms.uInkNight = INK_NIGHT;
-      sh.fragmentShader = sh.fragmentShader.replace("void main() {", "uniform float uInkNight;\nvoid main() {\n  if (uInkNight < 0.5) discard;");
-    }),
+      sh.fragmentShader = swap(sh.fragmentShader, "void main() {", "uniform float uInkNight;\nvoid main() {\n  if (uInkNight < 0.5) discard;");
+      sh.fragmentShader = swap(
+        sh.fragmentShader,
+        "#include <opaque_fragment>",
+        "#include <opaque_fragment>\nif (diffuseColor.a < 0.5) discard;\ngl_FragColor = vec4(1.0, 1.0, 0.0, 0.35);",
+      ).replace(/#include <fog(_linear)?_fragment>/g, "");
+    });
+  },
+  footShadows(m) {
+    m.blending = THREE.NoBlending;
+    m.fragmentShader = swap(
+      m.fragmentShader,
+      "gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * vA * uStrength);",
+      "if (a * a * vA * uStrength < 0.3) discard;\n  gl_FragColor = vec4(1.0, 0.0, 0.0, 0.35);",
+    );
+  },
 };

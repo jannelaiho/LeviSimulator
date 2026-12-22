@@ -20,6 +20,8 @@ export interface ArtMaterials {
   snowPuffs: THREE.SpriteMaterial;
   pisteMarkers: THREE.MeshLambertMaterial;
   lampHalos: THREE.PointsMaterial;
+  /** The soft dark patch under each person's feet. */
+  footShadows: THREE.ShaderMaterial;
   trees: THREE.MeshLambertMaterial;
   treeCards: THREE.MeshLambertMaterial;
   walls: THREE.MeshLambertMaterial;

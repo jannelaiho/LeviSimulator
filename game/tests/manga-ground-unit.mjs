@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { build } from "esbuild";
 
 const out = await build({
@@ -40,10 +41,8 @@ const compile = (slot, patch = () => {}) => {
   return { m, sh };
 };
 
-for (const slot of ["ground", "roads", "skiTrails", "snowPiles", "pisteMarkers"]) {
-  const { sh } = compile(slot, (s) => {
-    if (slot === "pisteMarkers") s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvMarkerHeight = position.y;");
-  });
+for (const slot of ["ground", "roads", "skiTrails", "snowPiles"]) {
+  const { sh } = compile(slot);
   ok(sh.uniforms.uInkNight, `${slot}: knows when it is night`);
   ok(sh.fragmentShader.indexOf("gl_FragColor") > sh.fragmentShader.indexOf("#include <opaque_fragment>"), `${slot}: writes ink over today's colour`);
   ok(!/fog(_linear)?_fragment/.test(sh.fragmentShader), `${slot}: no haze over the ink`);
@@ -51,6 +50,36 @@ for (const slot of ["ground", "roads", "skiTrails", "snowPiles", "pisteMarkers"]
 ok(!compile("roads").sh.fragmentShader.includes("#include <map_fragment>"), "roads: the ink takes the place of today's surface");
 ok(!compile("skiTrails").sh.fragmentShader.includes("#include <map_fragment>"), "ski trails: the ink takes the place of today's surface");
 ok(compile("lampHalos").sh.fragmentShader.includes("discard"), "lamp halos are left out by day");
+
+const source = (file) => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+const markerLine = source("world/pistes.ts").match(/vMarkerHeight = .*;/)[0];
+const marker = compile(
+  "pisteMarkers",
+  (s) => void (s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n${markerLine}`)),
+);
+ok(marker.sh.vertexShader.includes("transformed.xz *= 1.9"), "marker poles are drawn thicker");
+
+const varyings = (text) => [...text.matchAll(/^varying (\w+ \w+);/gm)].map((v) => v[1]);
+const drawn = { vertexShader: "", fragmentShader: "" };
+groundMaterials.tracks(drawn);
+const sent = varyings(source("fx/tracks.ts"));
+ok(
+  varyings(drawn.fragmentShader).length === 4 && varyings(drawn.fragmentShader).every((v) => sent.includes(v)),
+  "tracks: today's vertex shader sends all the ink reads",
+);
+const spray = { vertexShader: source("fx/skiSpray.ts"), fragmentShader: "" };
+groundMaterials.skiSpray(spray);
+ok(spray.vertexShader.includes("aSize * 1.8") && spray.vertexShader.includes("varying float vA;"), "ski spray is drawn as bigger lumps");
+const feet = { fragmentShader: source("npc/rig.ts"), blending: THREE.NormalBlending };
+groundMaterials.footShadows(feet);
+ok(feet.blending === THREE.NoBlending && feet.fragmentShader.includes("vec4(1.0, 0.0, 0.0, 0.35)"), "foot shadows are solid ink");
+let threw = false;
+try {
+  groundMaterials.skiSpray({ vertexShader: "", fragmentShader: "" });
+} catch {
+  threw = true;
+}
+ok(threw, "a game shader that changed under the ink is reported");
 
 for (const slot of Object.keys(groundMaterials)) ok(manga.materials[slot] === groundMaterials[slot], `the manga style uses the ${slot} ink`);
 for (const name of Object.keys(groundShaders)) ok(manga.shaders[name] === groundShaders[name], `the manga style uses the ${name} shader`);

@@ -14,6 +14,7 @@ import "./minigames";
 import "./pee";
 import "./prizedeer";
 import "./race";
+import "./rescue";
 import "./roadmoose";
 import "./shotski";
 import "./snowball";

@@ -63,6 +63,8 @@ function addEffects(scene: THREE.Scene, world: World): void {
     new Aurora().mesh,
     new Storm(scene).veil,
     new EventProps().group,
+    // A dream needs the whole game; its light is a plain sprite.
+    new THREE.Sprite(artMaterial("guidingLight", new THREE.SpriteMaterial({ map: new THREE.Texture(), transparent: true }))),
     // The season's own snow and breath need the whole game; they are plain points like these.
     new THREE.Points(new THREE.BufferGeometry(), artMaterial("looseSnow", new THREE.PointsMaterial({ transparent: true }))),
     new THREE.Points(new THREE.BufferGeometry(), artMaterial("coldBreath", new THREE.PointsMaterial({ transparent: true }))),

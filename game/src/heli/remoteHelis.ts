@@ -2,11 +2,18 @@ import * as THREE from "three";
 import { buildHelicopter, type Helicopter } from "./model";
 import { SPOOL_DOWN_S } from "./pilot";
 import { RotorVoice, rotorEngine } from "./rotorSound";
+import type { Pose } from "./flight";
 import type { HeliWire } from "./wire";
 import { CROWD_S, nearPad, onPad, type Spot3 } from "./padShare";
 
 /** metres from the camera beyond which a parked helicopter is taken away */
 const PARK_GONE_M = 150;
+/** and within which one its owner reports is drawn */
+const PARK_SEEN_M = 140;
+/** seconds without a word from its owner after which a reported one counts as merely left behind */
+const REPORT_S = 16;
+/** metres a flown helicopter must be from where it was reported parked for the report to be out of date: more than it is drawn late */
+const REPORT_OLD_M = 15;
 /** metres over the ground beyond which a helicopter whose pilot stopped sending is taken away at once */
 const AIR_GONE_M = 2;
 /** how quickly the drawn tilt follows the wire, per second */
@@ -18,6 +25,10 @@ export interface HeliPose {
   readonly z: number;
   readonly yaw: number;
   readonly landed: boolean;
+}
+
+interface Report extends Pose {
+  age: number;
 }
 
 interface Shown {
@@ -42,10 +53,13 @@ interface Shown {
 }
 
 const _cam = new THREE.Vector3();
+const _at = new THREE.Vector3();
+const STANDING: HeliWire = { pitch: 0, roll: 0, rpm: 0, landed: true };
 
 export class RemoteHelis {
   readonly root = new THREE.Group();
   private shown = new Map<number, Shown>();
+  private reports = new Map<number, Report>();
   private spare: Helicopter[] = [];
   private frameNo = 0;
 
@@ -100,15 +114,59 @@ export class RemoteHelis {
     return best;
   }
 
+  /** where the owner `id` says their empty helicopter stands */
+  report(id: number, at: Pose): void {
+    this.reports.set(id, { ...at, age: 0 });
+    // one left behind here that its owner no longer reports would stand inside this one
+    for (const [other, s] of this.shown) if (other !== id && !this.flown(other) && !this.reports.has(other) && onPad(at, s)) this.drop(other, s);
+  }
+
+  /** the owner's went back to the company: the copy here stays until nobody is near enough to see it go */
+  unreport(id: number): void {
+    this.reports.delete(id);
+  }
+
+  private add(id: number, x: number, y: number, z: number, yaw: number, w: HeliWire): Shown {
+    const heli = this.spare.pop() ?? buildHelicopter();
+    this.root.add(heli.group);
+    const s: Shown = {
+      id,
+      heli,
+      yaw,
+      landed: w.landed,
+      frame: -1,
+      rpm: w.rpm,
+      pitch: w.pitch,
+      roll: w.roll,
+      air: 0,
+      crowdT: 0,
+      x,
+      y,
+      z,
+      speed: 0,
+      climb: 0,
+      voice: null,
+    };
+    this.shown.set(id, s);
+    return s;
+  }
+
+  private stand(s: Shown, at: Pose): void {
+    s.x = at.x;
+    s.y = at.y;
+    s.z = at.z;
+    s.yaw = at.yaw;
+    s.air = s.pitch = s.roll = 0;
+    s.heli.group.visible = true;
+    s.heli.group.position.set(at.x, at.y, at.z);
+    s.heli.group.rotation.set(0, at.yaw, 0, "YXZ");
+  }
+
   /** a pilot's pose this frame: x / z / yaw as remotes.ts interpolated them, `y` the skids' height */
   see(id: number, x: number, y: number, z: number, yaw: number, w: HeliWire, dt: number): void {
-    let s = this.shown.get(id);
-    if (!s) {
-      const heli = this.spare.pop() ?? buildHelicopter();
-      this.root.add(heli.group);
-      s = { id, heli, yaw, landed: w.landed, frame: 0, rpm: w.rpm, pitch: w.pitch, roll: w.roll, air: 0, crowdT: 0, x, y, z, speed: 0, climb: 0, voice: null };
-      this.shown.set(id, s);
-    }
+    const s = this.shown.get(id) ?? this.add(id, x, y, z, yaw, w);
+    const r = this.reports.get(id);
+    if (r && Math.hypot(r.x - x, r.z - z) > REPORT_OLD_M) this.reports.delete(id);
     s.frame = this.frameNo;
     s.crowdT = 0;
     const k = 1 - Math.exp(-TILT_K * dt);
@@ -135,10 +193,17 @@ export class RemoteHelis {
   /** `pad`: near it, one left standing goes when a pilot takes its place; `own`: the player's own helicopter while they sit in it on the ground */
   frame(camera: THREE.Camera, dt: number, pad: Spot3 | null, own: Spot3 | null): void {
     camera.getWorldPosition(_cam);
+    for (const [id, r] of this.reports) {
+      r.age += dt;
+      if (r.age > REPORT_S) this.reports.delete(id);
+      else if (!this.shown.has(id) && _cam.distanceTo(_at.set(r.x, r.y, r.z)) < PARK_SEEN_M) this.add(id, r.x, r.y, r.z, r.yaw, STANDING);
+    }
     for (const [id, s] of this.shown) {
       if (s.frame !== this.frameNo) {
+        const r = this.reports.get(id);
+        if (r) this.stand(s, r);
         s.rpm = Math.max(0, s.rpm - dt / SPOOL_DOWN_S);
-        s.crowdT = nearPad(pad, s) && ((own && onPad(s, own)) || this.crowds(s)) ? s.crowdT + dt : 0;
+        s.crowdT = !r && nearPad(pad, s) && ((own && onPad(s, own)) || this.crowds(s)) ? s.crowdT + dt : 0;
         if (s.air > AIR_GONE_M || s.crowdT > CROWD_S || _cam.distanceTo(s.heli.group.position) > PARK_GONE_M) {
           this.drop(id, s);
           continue;
@@ -179,5 +244,6 @@ export class RemoteHelis {
 
   clear(): void {
     for (const [id, s] of this.shown) this.drop(id, s);
+    this.reports.clear();
   }
 }

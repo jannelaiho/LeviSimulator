@@ -14,6 +14,7 @@ import { type Flight, LIFT_RPM, newFlight, type Probes, type Stick, SPOOL_DOWN_S
 import { SEAT_LIFT } from "./seats";
 import { PAD_R } from "./site";
 import { CROWD_S, nearPad, padTaken } from "./padShare";
+import { HELI_QID, ParkedCall, parkedFromWire } from "./proto";
 import { RemoteHelis } from "./remoteHelis";
 import { FlatRotor } from "./rotorSound";
 import { heliFromWire, heliToWire, type HeliWire } from "./wire";
@@ -436,8 +437,18 @@ export default defineFeature("heliFly", {
       held: null,
       pin: { x: 0, y: 0, z: 0 },
     };
+    const prevQuest = net.onQuest;
+    net.onQuest = (id, nick, op, qid, data) => {
+      if (qid !== HELI_QID) return prevQuest?.(id, nick, op, qid, data);
+      if (id === net.selfId) return;
+      const at = op === "mark" ? parkedFromWire(data) : null;
+      if (at) remote.report(id, at);
+      else if (op === "leave") remote.unreport(id);
+    };
+    const call = new ParkedCall((op, data) => net.sendQuest(op, HELI_QID, data));
     ctx.onDispose(() => {
       net.mountBits = prevBits;
+      net.onQuest = prevQuest;
       if (k.pad) touchPad.release("heliFly");
       remoteMount.pose = prevPose;
       remote.clear();
@@ -459,6 +470,7 @@ export default defineFeature("heliFly", {
 
     // a pilot who came too late to see the parked one starts in its place, so the empty one makes room
     ctx.onFrame("afterRemotes", (f) => {
+      call.update(k.parked, !!k.flight, performance.now());
       if (!k.parked) return;
       k.crowdT = remote.crowds(k.parked) ? k.crowdT + (f.paused ? 0 : f.dt) : 0;
       if (k.crowdT <= CROWD_S) return;

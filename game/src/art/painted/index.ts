@@ -4,11 +4,13 @@ import { BRUSH_FS, SHOW_FS } from "./brush";
 import { dabTexture } from "./dabs";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
 import { PAINTED_LOW_TONE, paintedTone, patchPaintedTone } from "./low";
+import { paintedMap } from "./map";
 import { drawnPeople, drawnPeopleVertex } from "./people";
 import { cloudCover, cloudPaints, PAINTED_SKY_MAIN, winterAir } from "./sky";
 import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "./snow";
 import { forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
 import { repaint, TAG_TREE, tagged } from "./tag";
+import css from "./ui.css?inline";
 
 function edit(text: string, from: string, to: string): string {
   if (!text.includes(from)) throw new Error(`painted: the game's shader changed near "${from}"`);
@@ -37,6 +39,7 @@ function onSky(sky: ArtSkyFrame): void {
 }
 
 export default {
+  css,
   setup() {
     dimLampsByDay();
     patchPaintedTone();
@@ -101,6 +104,7 @@ export default {
   values: {
     outline: (today) => ({ ...today, line: 1, ao: 0 }),
     sunLift: () => 0,
+    map: paintedMap,
   },
   models: { tree: forestTree, villageSpruce },
   paintSky: winterAir,

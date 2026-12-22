@@ -521,6 +521,11 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   align-self: stretch;
   max-width: 300px;
 }
+.title .title-today {
+  margin: -8px 0 16px;
+  font: 500 13px / 1.45 var(--f-body);
+  color: var(--paper);
+}
 .title .title-slot {
   align-self: stretch;
 }
@@ -725,6 +730,9 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   }
   .title p {
     margin-bottom: 12px;
+  }
+  .title .title-today {
+    margin: 2px 0 8px;
   }
   .title .fine {
     bottom: 8px;

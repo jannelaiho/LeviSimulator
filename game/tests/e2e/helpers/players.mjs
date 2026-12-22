@@ -44,7 +44,7 @@ try {
   report("ready", `${count} online`);
   const ran = new Map();
   let lastStep = Date.now();
-  while (!existsSync(stop) && Date.now() - lastStep < IDLE_MS) {
+  while (browser.isConnected() && !existsSync(stop) && Date.now() - lastStep < IDLE_MS) {
     for (const file of stepFiles()) {
       if (existsSync(stop)) break;
       const full = path.join(dir, file);
@@ -63,6 +63,7 @@ try {
     }
     await lib.sleep(300);
   }
+  lib.check(browser.isConnected(), "the browser stayed open to the end");
 } catch (e) {
   await lib.exception(e);
 }

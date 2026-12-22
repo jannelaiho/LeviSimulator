@@ -6,7 +6,7 @@ globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/huskyrun/sim.ts"; export { Path } from "./src/events/path.ts"; export * from "./src/huskyrun/proto.ts"; export * from "./src/huskyrun/share.ts"; export * from "./src/huskyrun/witness.ts"; export { HuskyRunGlue, freeHands } from "./src/huskyrun/husky.feature.ts"; export { validQuest } from "./src/net/protocol.ts";`,
+    contents: `export * from "./src/huskyrun/sim.ts"; export { Path } from "./src/events/path.ts"; export * from "./src/huskyrun/proto.ts"; export * from "./src/huskyrun/share.ts"; export * from "./src/net/witness.ts"; export { HuskyRunGlue, freeHands } from "./src/huskyrun/husky.feature.ts"; export { validQuest } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },

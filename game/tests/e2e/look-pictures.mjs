@@ -3,7 +3,7 @@ const ONE_PICTURE = ["hide", "only", "crop"];
 
 /**
  * Groups look.mjs's ordered steps ([option, value]) into pictures: each --shot takes the steps given since the one before
- * it, and only --time, --weather and --cam hold until they are given again. With one --shot the order does not matter.
+ * it, and only --date, --time, --weather and --cam hold until they are given again. With one --shot the order does not matter.
  */
 export function readPictures(steps) {
   const pictures = [];
@@ -50,9 +50,9 @@ export function readCrop(text, view) {
   };
 }
 
-/** At the next stop the first picture would inherit a time or weather that only a later one sets. */
+/** At the next stop the first picture would inherit a date, time or weather that only a later one sets. */
 export function checkScenes(pictures, stopCount) {
   if (stopCount < 2) return;
-  for (const k of ["time", "weather"])
+  for (const k of ["date", "time", "weather"])
     if (!pictures[0][k] && pictures.some((p) => p[k])) throw new Error(`with several stops, give --${k} before the first --shot too`);
 }

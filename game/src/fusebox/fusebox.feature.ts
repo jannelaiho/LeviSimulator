@@ -268,7 +268,7 @@ function installFrame(st: FuseSt): void {
       st.lamp.color.setHex(Math.floor(st.flip * 2) % 2 ? 0xff3b30 : 0x5a1410);
       st.target.x = st.boxX;
       st.target.z = st.boxZ;
-      st.events.setErrand("fusebox", st.target);
+      st.events.setErrand("fusebox", st.target, true);
     },
     { after: ["popups"] },
   );

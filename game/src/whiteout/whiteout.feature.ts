@@ -93,7 +93,7 @@ function aim(st: WhiteoutState, x: number, z: number, label: string, icon: strin
   st.target.z = z;
   st.target.label = label;
   st.target.icon = icon;
-  st.events.setErrand("whiteout", st.target);
+  st.events.setErrand("whiteout", st.target, st.stage === "search");
 }
 
 function reset(st: WhiteoutState) {

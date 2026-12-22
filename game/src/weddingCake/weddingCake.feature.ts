@@ -102,7 +102,8 @@ function aim(st: WeddingSt, x: number, z: number, label: string, icon: string) {
   st.target.z = z;
   st.target.label = label;
   st.target.icon = icon;
-  st.events.setErrand("wedding", st.target);
+  const theirs = st.stage === "share" && !st.wanted && !st.share?.job.held;
+  st.events.setErrand("wedding", st.target, theirs);
 }
 
 const shopFor = (st: WeddingSt, h: Happening): [number, number] => {

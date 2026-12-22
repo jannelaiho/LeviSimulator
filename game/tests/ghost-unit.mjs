@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { anything, loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 
 const out = await build({
   stdin: {
@@ -110,6 +111,56 @@ check(
   "a ghost knows how fast it goes, and that it stopped",
 );
 check(m.ghostSpeed({ ...moving, d: [] }, 0) === 0, "an empty run does not move");
+
+const { M: F } = await loadFeature(`export { default as ghost } from "./src/ghost/ghost.feature.ts";`);
+const plates = [];
+document.createElement = () => {
+  const on = new Set();
+  const el = {
+    style: {},
+    innerHTML: "",
+    setAttribute() {},
+    append() {},
+    remove() {},
+    classList: { add: (c) => on.add(c), remove: (c) => on.delete(c), toggle: (c, want) => (want ? on.add(c) : on.delete(c)) },
+    shows: () => (on.has("on") ? el.innerHTML : ""),
+  };
+  plates.push(el);
+  return el;
+};
+document.head = document.body = { append() {}, appendChild() {} };
+const line = (id, from, to) => ({
+  id,
+  type: "downhill",
+  name: id,
+  points: [
+    [from, 0],
+    [(from + to) / 2, 0],
+    [to, 0],
+  ],
+});
+const world = anything({ heightAt: (x) => 1000 - x * 0.3, features: { pistes: [line("upper", 0, 300), line("lower", 300, 700)] } });
+const skier = { x: 0, z: 0, yaw: -Math.PI / 2, mode: "ski", speed: 15, tuck: false, plough: false, steer: 0 };
+const { handle, run: play } = mountFeature(F.ghost, { player: skier }, { own: { world } });
+const plate = plates.find((e) => e.className?.includes("ghost-plate"));
+const skiTo = (x) => {
+  while (skier.x < x) {
+    skier.x += 1.5;
+    play(0.1);
+  }
+};
+skiTo(282);
+check(/first run saved/.test(plate.shows()), "the time shows at the bottom");
+skiTo(330);
+check(handle.active()?.id === "lower" && /first run saved/.test(plate.shows()), "the time stays up when the next piste starts right there");
+skiTo(420);
+check(handle.active()?.id === "lower" && plate.shows() === "", "it goes away after its seven seconds");
+skiTo(682);
+check(/first run saved/.test(plate.shows()), "the second piste shows its time too");
+skier.x = 300;
+play(0.1);
+skiTo(360);
+check(/^<b class="(ahead)?">/.test(plate.shows()), "the same piste again shows the gap to the ghost at once");
 
 console.log(failures ? "SOME FAILED" : "ALL OK");
 process.exit(failures ? 1 : 0);

@@ -31,7 +31,7 @@ export const HAT_STYLES = ["Beanie", "Helmet & goggles", "Fur hat"];
 export const HAND_STYLES = ["Mittens", "Gloves"];
 export const BOOT_STYLES = ["Laced", "Ski boots", "Gaiters"];
 export const OFF_ON = ["None", "On"];
-export const SUIT_STYLES = ["Jacket & pants", "Overalls"];
+export const SUIT_STYLES = ["Jacket & trousers", "Overalls"];
 
 export interface CharLook {
   skin: number;

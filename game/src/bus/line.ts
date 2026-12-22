@@ -525,7 +525,7 @@ export class BusLine {
         const c = this.coaches[r.ci];
         if (c.door >= 0) return `Get off here (${this.stopName(c.door)})`;
         const ns = this.nextStop(c.s + 0.7);
-        return r.want ? `Getting off at ${this.stopName(ns.j)} (stay on)` : `Get off at the next stop (${this.stopName(ns.j)})`;
+        return r.want ? `Stay on the bus (getting off at ${this.stopName(ns.j)})` : `Get off at the next stop (${this.stopName(ns.j)})`;
       },
       run: (s) => {
         const r = this.ride;

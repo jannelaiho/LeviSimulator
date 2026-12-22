@@ -80,7 +80,7 @@ const EMPTY = [
   "Nobody yet. It is yours for the taking.",
   "Empty. Even the reindeer haven't tried.",
   "No entries. Be the first.",
-  "Blank, like a fresh piste at 9:00.",
+  "Blank, like a fresh piste at 09:00.",
 ];
 const HEADLINE = ["ski.speed", "ski.jump", "ski.trick", "hunt.moose", "fish.big", "town.karaoke", "town.crawl", "town.fun", "tours.husky", "ski.slalom"];
 const RECORDS = 5;

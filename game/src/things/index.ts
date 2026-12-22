@@ -553,7 +553,7 @@ export class ThingsGlue {
     yard(
       "things:mail",
       ["mailboxes", "mailboxRacks"],
-      () => "Peek in the mailbox",
+      () => "Peek in the letterbox",
       (s, _q, c) => {
         c.push({ type: "things", cmd: { a: "mail", tag: this.nextTag(s) } });
       },

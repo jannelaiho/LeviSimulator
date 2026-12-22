@@ -414,7 +414,7 @@ export class Wheels {
   private remoteBubble(id: number, em: number): void {
     const def = emoteDef(em);
     const r = this.o.net.remotes.map.get(id);
-    if (!def?.say || !r) return;
+    if (!def?.say || !r || r.muted) return;
     const text = pick(def.say);
     if (this.o.interiors.chatBubble(id, r.nick, text, false)) return;
     if (!r.visible) return;

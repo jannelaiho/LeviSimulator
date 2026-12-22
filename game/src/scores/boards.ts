@@ -174,7 +174,7 @@ export const BOARDS: BoardDef[] = [
     min: 6,
     max: 90,
     digits: 2,
-    how: "On a marked day, take a snowmobile or kicksled through every cone gate on the frozen lake, in order.",
+    how: "On a marked day, take a snowmobile or kick sled through every cone gate on the frozen lake, in order.",
   },
   {
     id: "town.crawl",

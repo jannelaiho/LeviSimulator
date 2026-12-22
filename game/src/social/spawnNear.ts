@@ -108,7 +108,7 @@ export class SpawnNear {
       return;
     }
     if (this.phase === "roster") {
-      const all = [...net.remotes.map.values()];
+      const all = [...net.remotes.map.values()].filter((r) => !r.muted);
       const ready = all.filter((r) => r.cur);
       if (!all.length && this.t > 0.3) return this.finish("Nobody else here yet: starting where you left off.", true);
       if (all.length === 1 && this.t < FRESH_WAIT) return;

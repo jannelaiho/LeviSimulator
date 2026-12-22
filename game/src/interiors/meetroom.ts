@@ -492,7 +492,7 @@ const AGENDA = [
   "1. Agree on the agenda",
   "2. Discuss whether this needs a meeting",
   "3. Pulla (non-negotiable)",
-  "4. AOB: who took the last pulla",
+  "4. Anything else: who took the last pulla",
   "5. Schedule a follow-up meeting",
 ];
 

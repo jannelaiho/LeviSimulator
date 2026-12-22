@@ -73,6 +73,7 @@ export class TitleScreen {
        <div class="fine">${finePrint(attribution)}</div>`,
     );
     this.o.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest("a")) return;
       const a = (e.target as HTMLElement).dataset.a;
       if (a === "new") onStart(true);
       else if (a === "continue" || !hasSave) onStart(!hasSave);

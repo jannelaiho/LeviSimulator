@@ -19,7 +19,7 @@ Usage:
 --script runs one uncommitted script (it imports lib.mjs as '../lib.mjs', like the scripts in tests/) through the same
   build, Worker, lock and gate, without a header or a change to the job list. --gfx defaults to low.
 --players keeps N (1 to 4) online players open in one room and runs each step file (NAME.mjs) saved into --steps
-  (default /tmp/levi-steps), writing its result to NAME.out; a file named "stop" there ends it. See
+  (default: a new folder, printed at the start), writing its result to NAME.out; a file named "stop" there ends it. See
   game/tests/e2e/helpers/players.mjs and docs/agent-testing-run.md.
 --turn starts a local TURN relay (game/tests/e2e/turn.mjs) and gives the Worker VOICE_DEV_TURN, so the voice test
   checks signalling and media instead of skipping them. It works with --tests, --script and --players.
@@ -139,8 +139,13 @@ done
 [ -z "$steps" ] || [ -n "$players" ] || fail "--steps requires --players"
 if [ -n "$players" ]; then
   script=$(cd "$(dirname "$0")/.." && pwd)/game/tests/e2e/helpers/players.mjs
-  steps=${steps:-/tmp/levi-steps}
+  steps=${steps:-$(mktemp -d "${TMPDIR:-/tmp}/levi-steps.XXXXXX")}
   case "$steps" in /*) ;; *) steps="$start_dir/$steps" ;; esac
+  # another run may still be using that folder, or its old ready.out would be taken for this run's
+  for used in "$steps/ready.out" "$steps/stop"; do
+    [ ! -e "$used" ] || fail "--steps: $used is left from another run; choose a new folder"
+  done
+  printf 'e2e: save step files into %s\n' "$steps"
   export E2E_PLAYERS=$players E2E_STEPS=$steps E2E_TEST_TIMEOUT="${E2E_TEST_TIMEOUT:-7200}" E2E_RETRY=0
 fi
 [ -n "$selection" ] || [ "$mode" != tests ] || fail "--tests requires a regular expression"

@@ -7,14 +7,11 @@ import * as lib from "../lib.mjs";
 
 const IDLE_MS = 30 * 60_000;
 const STEP_MS = 10 * 60_000;
-const dir = path.resolve(process.env.E2E_STEPS ?? "/tmp/levi-steps");
+const dir = path.resolve(process.env.E2E_STEPS);
 const count = Number(process.env.E2E_PLAYERS ?? 2);
 const stop = path.join(dir, "stop");
 const outFile = (name) => path.join(dir, `${name}.out`);
-const ready = outFile("ready");
 mkdirSync(dir, { recursive: true });
-rmSync(stop, { force: true });
-rmSync(ready, { force: true });
 
 const report = (name, text) => {
   writeFileSync(`${outFile(name)}.part`, `${text}\n`);
@@ -33,6 +30,8 @@ const stepFiles = () =>
     .filter((f) => f.endsWith(".mjs"))
     .sort();
 
+// also when a step or the watchdog kills this process, so nobody waits for a dead run
+process.on("exit", (code) => report("ready", `ended (exit ${code})`));
 const browser = await chromium.launch({ args: lib.GPU_ARGS });
 try {
   const players = [];
@@ -64,9 +63,7 @@ try {
     }
     await lib.sleep(300);
   }
-  report("ready", "ended");
 } catch (e) {
-  report("ready", `ERROR ${e?.stack ?? e}`);
   await lib.exception(e);
 }
 await lib.finish(browser);

@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { hitsTallSolid } from "../world/tallSolids";
 import { defineFeature, type AppContext, type FrameInfo, type Handles, type TickInfo } from "../features/context";
@@ -13,7 +14,7 @@ import { buildHelicopter, SKID_Y } from "./model";
 import { type Flight, LIFT_RPM, newFlight, type Probes, type Stick, SPOOL_DOWN_S, stepFlight } from "./pilot";
 import { SEAT_LIFT } from "./seats";
 import { PAD_R } from "./site";
-import { CROWD_S, nearPad, padTaken } from "./padShare";
+import { CROWD_S, goesHome, HOME_M, nearPad, padTaken } from "./padShare";
 import { HELI_QID, ParkedCall } from "./proto";
 import { RemoteHelis } from "./remoteHelis";
 import { FlatRotor } from "./rotorSound";
@@ -44,9 +45,8 @@ const YIELD_S = 4;
 const BODY_R = 2.4;
 /** metres the player may be from the pinned seat before something else is taken to have moved them */
 const MOVED_M = 5;
-/** metres from a parked helicopter at which E gets back in, and from the camera at which it goes home */
+/** metres from a parked helicopter at which E gets back in */
 const BOARD_M = 5;
-const HOME_M = 110;
 /** metres: the chase camera's distance while flying */
 const CAM_DIST = 16;
 /** metres kept inside the world's edge */
@@ -258,8 +258,10 @@ const onAfterStep = (k: Fly, t: TickInfo): void => {
       else k.yieldT = 0;
     }
   }
+  const grounded = k.flight.landed;
   const r = stepFlight(k.flight, k.stick, k.probes, t.dt, k.engine);
   if (r === "crash") return leave(k, s, "crash");
+  if (grounded && !k.flight.landed) deed(s, "heli");
   pinPlayer(k, s);
 };
 
@@ -320,7 +322,7 @@ const onPlayerFrame = (k: Fly, f: FrameInfo): void => {
   model.group.rotation.set(0, parked.yaw, 0);
   model.spin(dt, parked.rpm);
   rotor.update(parked.rpm, 0, 0, f.paused, Math.max(0, 1 - ctx.camera.position.distanceTo(model.group.position) / 80));
-  if (ctx.camera.position.distanceTo(model.group.position) > HOME_M) {
+  if (goesHome(parked, f.state.player)) {
     k.parked = null;
     model.group.visible = false;
     k.heliPad.lend(false);

@@ -102,6 +102,7 @@ Give both runs the same `--seed 1` and the same other options, each on its own f
 outfits, the crowd and the draw counts differ on every run; with it two runs of one build give the same picture, so what
 differs is the change. The random numbers come from the seed and every frame is 1/60 s, counted instead of timed.
 
+- Take both pictures with the same version of the tool: a change to `look.mjs` can move the camera or the crowd a little.
 - A seeded run always plays offline, even with a Worker behind the build: a room's clock and players differ every run.
 - `wait:<ms>` is counted in frames too. For a short effect use `--freeze --settle 0`, as the default settling is two seconds.
 - Toasts are hidden, and `--perf` measures the same frames each run (12 on software WebGL, whatever the seconds).

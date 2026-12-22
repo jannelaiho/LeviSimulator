@@ -30,6 +30,9 @@ const wrap = (a: number): number => ((((a + Math.PI) % (2 * Math.PI)) + 2 * Math
 /** Seconds to fly `dist` metres: a lift, a cruise at about 150 m/s that a film would call a short hop, a landing. */
 export const flightSeconds = (dist: number): number => Math.min(34, Math.max(14, 8 + dist / 150));
 
+/** the fraction the film opens at: on the pad when its own helicopter stands there, else already in the air */
+export const filmStart = (fromPad: boolean, gaveWay: boolean): number => (fromPad && !gaveWay ? 0 : LIFT_U);
+
 export function heliAt(a: Spot, b: Spot, parkYaw: number, endYaw: number, u: number, ground: (x: number, z: number) => number, out: Pose): Pose {
   const h = smooth(LIFT_U, 1 - SETTLE_U, u);
   const dx = b.x - a.x;

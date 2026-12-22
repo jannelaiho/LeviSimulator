@@ -6,7 +6,7 @@ globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v
 const ROOT = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export * from "./src/world/sky.ts"; export { weather } from "./src/render/weather.ts"; export { seasonAt } from "./src/season/calendar.ts"; export { Scene } from "three";`,
+    contents: `export * from "./src/world/sky.ts"; export { SUN_DISC } from "./src/render/atmosphere.ts"; export { quality } from "./src/render/quality.ts"; export { weather } from "./src/render/weather.ts"; export { seasonAt } from "./src/season/calendar.ts"; export { Scene } from "three";`,
     resolveDir: ROOT,
     loader: "ts",
   },
@@ -26,7 +26,9 @@ const ok = (c, m) => {
 
 const sky = new M.Sky(new M.Scene());
 const groundLight = (sun) => {
-  const k = sun * sky.dir.intensity * sky.dir.position.clone().normalize().y;
+  const toSun = sky.dir.position.clone().normalize();
+  toSun.y += M.SUN_DISC.lift;
+  const k = sun * sky.dir.intensity * toSun.normalize().y;
   return ["r", "g", "b"].map((c) => sky.hemi.color[c] * sky.hemi.intensity + sky.dir.color[c] * k);
 };
 const look = (date, hour, cloud, snow = 0) => {
@@ -52,6 +54,7 @@ const look = (date, hour, cloud, snow = 0) => {
     midday: u.uMid.value.clone(),
     horizonColor: u.uHorizon.value.clone(),
     sunUp: sky.sunUp,
+    lift: M.SUN_DISC.lift,
     lit: groundLight(1),
     shade: groundLight(0),
   };
@@ -94,6 +97,18 @@ ok(look("2026-12-22", 15, 0).sunUp < 0.05, "polar-night afternoons stay blue");
 const evening = look(FEB, 16, 0).horizonColor;
 ok(evening.r > 1.5 * evening.b, "the horizon stays warm near sunset");
 ok(look(FEB, 12, 0).sunUp > 0.7 && look(FEB, 19, 0).sunUp < 0.05, "snow brightens with the sun and not in the dusk");
+
+M.quality.tier = "high";
+for (const hour of [10.5, 13]) {
+  const { lit, shade, lift } = look(FEB, hour, 0);
+  ok(lift > 0.3 && lit[1] > 1.9 * shade[1], `level snow is far brighter than a shadow on it in ${FEB} at ${hour} (${(lit[1] / shade[1]).toFixed(2)})`);
+}
+ok(look(FEB, 12, 0.5).lift === 0 && look(FEB, 12, 0.9, 0.55).lift === 0, "clouds leave the light as it was");
+ok(look(FEB, 22, 0).lift === 0, "moonlight keeps its real height");
+ok(look("2027-05-20", 13, 0).lift < 0.05, "a high spring sun keeps its real height");
+M.quality.tier = "low";
+ok(look(FEB, 10.5, 0).lift === 0, "low graphics has no shadows and keeps its light");
+M.quality.tier = "high";
 
 const dark = look(FEB, 0, 0);
 ok(dark.sunUp === 0 && sky.hemi.intensity === 1.25 && sky.dir.intensity === 1.5, "the night light is unchanged by the daylight look");

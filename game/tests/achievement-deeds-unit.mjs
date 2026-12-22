@@ -29,7 +29,7 @@ const play = (e, s) => {
   return e.evaluate().map((g) => `${g.def.id}:${g.tier}`);
 };
 
-const one = { santa: "fake_santa", drone: "drone_down", cake: "cake", skier: "rescue", fuse: "fuse", heli: "heli" };
+const one = { santa: "fake_santa", drone: "drone_down", cake: "cake", skier: "rescue", fuse: "fuse", heli: "heli", parcels: "parcels" };
 const tiered = { delivery: "delivery", lesson: "lesson", race: "race" };
 
 for (const [k, id] of Object.entries({ ...one, ...tiered })) {

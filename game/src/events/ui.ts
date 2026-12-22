@@ -7,18 +7,25 @@ import { mmToClock, weekdayName, type Happening } from "./schedule";
 import { onTouch } from "../ui/touchTexts";
 
 const CSS = `
-.ev-panel{position:absolute;left:16px;top:150px;width:300px;max-height:56vh;overflow:auto;font:400 12.5px/1.35 var(--f-body);padding:10px 12px;display:none}
-.ev-panel.show{display:block}
+.ev-panel{position:absolute;z-index:5;left:16px;top:150px;width:300px;max-height:56vh;overflow:auto;font:400 12.5px/1.35 var(--f-body);padding:10px 12px;display:none}
+.ev-panel.show{display:block;pointer-events:auto}
 .ev-panel h3{margin:0 0 8px;padding-top:2px;font:600 18px/1 var(--f-display);color:var(--paper)}
+.ev-panel .ev-x{position:sticky;top:0;float:right;display:flex;align-items:center;gap:6px;height:32px;margin:-6px -6px 0 8px;padding:0 6px;border:0;border-radius:var(--r-sm);
+  background:var(--plate-solid);color:var(--paper);font:400 22px/1 var(--f-body);cursor:pointer;pointer-events:auto}
+.ev-panel .ev-x:is(:hover,:focus-visible){background:var(--sign);color:var(--ink);outline:none}
+html.touch .ev-panel .ev-x{min-width:44px;height:44px;justify-content:center}
+html.touch .ev-panel .ev-x kbd{display:none}
+html.phone .ev-panel .ev-x::after{content:"";position:absolute;inset:-4px -6px -20px -18px}
 .ev-panel .row{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--rule);color:var(--muted)}
 .ev-panel .row .t{width:74px;flex:none;font:600 14px/17px var(--f-display);font-variant-numeric:tabular-nums}
 .ev-panel .row small{color:var(--muted);font-size:11.5px}
 .ev-panel .row.now{color:var(--paper);font-weight:600}
 .ev-panel .row.now .t{color:var(--sign)}
 .ev-panel .row.past{opacity:.45;text-decoration:line-through}
+.ev-panel:not(.ev-mirror) .row.past{display:none}
 .ev-panel .row.tgt{background:rgba(255,196,0,.14)}
 .ev-panel .foot{margin-top:6px;color:var(--muted);font-size:11.5px}
-.ev-panel.ev-mirror{position:static;display:block;width:auto;max-height:none;padding:10px 0 0;background:none}
+.ev-panel.ev-mirror{position:static;z-index:auto;display:block;width:auto;max-height:none;padding:10px 0 0;background:none}
 .ev-race{line-height:1.4}
 .ev-race>div:first-child{font:600 20px/1.1 var(--f-display)!important;padding:3px 0 4px}
 .ev-race b{color:var(--sign)}
@@ -45,6 +52,7 @@ export interface ArrowTarget {
 
 export class EventsUi {
   readonly panel: HTMLDivElement;
+  private body: HTMLDivElement;
   private arrow: HTMLDivElement;
   private arr: HTMLSpanElement;
   private tag: HTMLSpanElement;
@@ -66,6 +74,17 @@ export class EventsUi {
     }
     this.panel = document.createElement("div");
     this.panel.className = "panel ev-panel";
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "ev-x";
+    x.setAttribute("aria-label", "Close today's list");
+    x.innerHTML = "<kbd>Esc</kbd>×";
+    x.addEventListener("click", () => {
+      x.blur();
+      this.close();
+    });
+    this.body = document.createElement("div");
+    this.panel.append(x, this.body);
     this.arrow = document.createElement("div");
     this.arrow.className = "ev-arrow";
     this.arr = document.createElement("span");
@@ -74,18 +93,17 @@ export class EventsUi {
     this.tag.className = "tag";
     this.arrow.append(this.arr, this.tag);
     parent.append(this.panel, this.arrow);
-    try {
-      this.open = localStorage.getItem("levisim.events.panel") === "1";
-    } catch {}
-    this.panel.classList.toggle("show", this.open);
   }
 
   toggle(): void {
     this.open = !this.open;
     this.panel.classList.toggle("show", this.open);
-    try {
-      localStorage.setItem("levisim.events.panel", this.open ? "1" : "0");
-    } catch {}
+  }
+
+  close(): boolean {
+    if (!this.open) return false;
+    this.toggle();
+    return true;
   }
 
   setVisible(on: boolean): void {
@@ -107,7 +125,7 @@ export class EventsUi {
     );
     if (html !== this.html) {
       this.html = html;
-      this.panel.innerHTML = html;
+      this.body.innerHTML = html;
     }
     if (this.mirror && this.mirror.innerHTML !== html) this.mirror.innerHTML = html;
   }

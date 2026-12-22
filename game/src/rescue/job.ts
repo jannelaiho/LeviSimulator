@@ -15,6 +15,7 @@ import {
   PATROL_LINE,
   PATROL_WAIT_S,
   LET_GO_LINE,
+  PULLER_LINE,
   TAKEN_LINE,
   TEND_S,
   TOW_FEE,
@@ -25,6 +26,7 @@ import {
   delivered,
   helperPay,
   planPatrol,
+  pullerPay,
   trail,
   type Casualty,
   type PatrolRun,
@@ -50,6 +52,8 @@ const MAX_FIRST_STEP = 5000;
 const MAX_CLASHES = 3;
 const AGE_SLACK_S = 1.5;
 const NOTICE_M = 60;
+/** a rope let go this late still counts as having pulled the sled to the base */
+const LET_GO_S = 5;
 const ASKS_PER_STEP = 1001;
 const PATROL_END_S = PATROL_WAIT_S + TEND_S + LEAVE_S;
 
@@ -69,11 +73,21 @@ export interface Friends {
   nick(id: number): string;
   /** where that player is now; false when they are not to be seen */
   motion(id: number, out: Mover): boolean;
+  /** that player hangs on a rope behind this player's snowmobile */
+  pulled(id: number): boolean;
   players: Parameters<Witness["watch"]>[0];
   send(op: RescueOp, data: number[]): boolean;
 }
 
-export const ALONE: Friends = { self: () => 0, room: () => "", nick: () => "", motion: () => false, players: new Map(), send: () => false };
+export const ALONE: Friends = {
+  self: () => 0,
+  room: () => "",
+  nick: () => "",
+  motion: () => false,
+  pulled: () => false,
+  players: new Map(),
+  send: () => false,
+};
 
 export interface JobDeps {
   base: () => { x: number; z: number };
@@ -132,6 +146,8 @@ export class RescueJob {
   private answered = 0;
   private mine = 0;
   private helper = NOBODY;
+  /** seconds since the sled with the skier last hung on this player's rope */
+  private slack = Infinity;
   private noticed = "";
   private forced = false;
   private claimed = recallClaimed(CLAIMED_KEY);
@@ -197,6 +213,7 @@ export class RescueJob {
     this.checkRoom();
     if (this.cas) this.witness.watch(this.friends.players, this.clock, this.cas.x, this.cas.z);
     this.age += dt;
+    this.slack = this.by > NOBODY && this.friends.pulled(this.by) ? 0 : this.slack + dt;
     if (this.cas?.phase === "loaded") {
       if (this.by === ME) this.tow(this.cas, dt, px, pz, vx, vz, sledding);
       else this.follow(this.cas, dt);
@@ -333,6 +350,7 @@ export class RescueJob {
     this.step = step;
     this.age = age;
     this.silent = 0;
+    this.slack = Infinity;
     this.clashes.clear();
     this.lost = NOBODY;
     this.sayIn = by === ME ? 0 : Infinity;
@@ -363,6 +381,10 @@ export class RescueJob {
       const eur = helperPay(fee, this.answered, this.asked);
       if (towed) this.o.addStanding();
       this.o.pay(eur, HELPER_LINE(this.friends.nick(by), eur, towed));
+    } else if (by !== NOBODY && towed && this.slack < LET_GO_S) {
+      const eur = pullerPay(fee);
+      this.o.addStanding();
+      this.o.pay(eur, PULLER_LINE(this.friends.nick(by), eur));
     }
   }
 

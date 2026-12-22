@@ -365,6 +365,9 @@ interface DetailChunk {
 const TRIM_CHUNK = 120;
 const CHIMNEY_SUNK_M = 0.4;
 const SIGN_UP_M = 4.1;
+const HANG_UNDER_BOARD_M = 3.55;
+/** With no board over the door the hanging sign can clear the snow on the porch. */
+const HANG_OWN_M = 4;
 /** A venue the map puts out in the open, with no house, has its sign on two posts. */
 const POST_SIGN_UP_M = 2.1;
 /** How far below the top of the wall a roof edge can hang, and how far out it reaches past a sign on the wall. */
@@ -1145,10 +1148,9 @@ export class Town {
       else if (lm === "chapel") LK.chapelTower(lc);
       else if (lm === "panorama") LK.panorama(lc);
       else if (lm === "oldpals") LK.oldPals(lc);
-      else if (lm === "iihku") {
-        LK.iihku(lc);
-        if (venue) this.ownSigns.add(venue.id);
-      } else if (lm === "levintori") LK.hotelBlade(lc);
+      else if (lm === "iihku") LK.iihku(lc);
+      else if (lm === "levintori") LK.hotelBlade(lc);
+      if (venue && (lm === "oldpals" || lm === "iihku")) this.ownSigns.add(venue.id);
     }
     if (lm === "myllyn") LK.myllyn(lc);
     if (coreAll && !lm && !this.sinking) {
@@ -1156,7 +1158,7 @@ export class Town {
       if (venue && style.core.has(doorEdge) && LK.hashStr(bd.id, 11) % 100 < 40) LK.coreArcade(lc);
     }
     if (venue && (coreAll || lm === "oldpals") && lm !== "iihku" && !this.sinking) {
-      const at = LK.hangingBracket(lc);
+      const at = LK.hangingBracket(lc, this.ownSigns.has(venue.id) ? HANG_OWN_M : HANG_UNDER_BOARD_M);
       if (at) this.hanging.push(LK.hangingSignItem(venue.name, LK.hashStr(bd.id, 5) % 2 === 0, at));
     }
   }

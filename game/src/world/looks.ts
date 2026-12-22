@@ -385,11 +385,11 @@ export function coreArcade(c: LookCtx): void {
   for (let s = s0 + 1.5; s < s1; s += 3) c.glow.add(F.ax + F.ux * s + F.nx * 2.5, F.az + F.uz * s + F.nz * 2.5, 3.5, 0.3);
 }
 
-export function hangingBracket(c: LookCtx): { x: number; y: number; z: number; yaw: number } | null {
+export function hangingBracket(c: LookCtx, up: number): { x: number; y: number; z: number; yaw: number } | null {
   if (c.doorEdge < 0) return null;
   const F = frameOf(c.pts, c.doorEdge);
   const s = c.doorS + (c.doorS + 2.2 < F.len - 0.4 ? 1.9 : -1.9);
-  const y = c.doorY + 3.55;
+  const y = c.doorY + up;
   const bracket = new Proto([
     { geo: box(0.05, 0.05, 1.15, 0, 0.42, 0.58), color: LOOK.fascia },
     { geo: rod(new THREE.Vector3(0, -0.1, 0.02), new THREE.Vector3(0, 0.4, 0.9), 0.022, 4), color: LOOK.fascia },

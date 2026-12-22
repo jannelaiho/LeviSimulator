@@ -272,6 +272,7 @@ function enterVehicle(s: SimState, c: Extract<DriveCommand, { a: "enterProp" | "
     toast(s, `The ${v.name} is unlocked, keys in the ignition. This is Lapland. You are now a car thief.`);
   }
   v.entered = true;
+  d.vehicles.push(d.vehicles.splice(d.vehicles.indexOf(v), 1)[0]);
   enterHints(s, v, kind);
   d.current = v.id;
   seatPlayer(s, v, kind);
@@ -1140,6 +1141,24 @@ export function registerImpact(s: SimState, v: VehicleState, speed: number, nx?:
   }
 }
 
+const KEEP_HIJACKED = 8;
+const FORGET_M = 400;
+
+const forgettable = (v: VehicleState, current: number): boolean =>
+  v.propId < 0 && !!v.entered && !v.own && !v.leftBy && !v.impounded && !v.rolling && !v.loose && (!v.flip || v.flip.rest) && v.id !== current;
+
+/** `vehicles` is in the order they were last entered. A parked car stays: its prop is gone from the world for good. */
+function forgetHijacked(d: DriveState, p: { x: number; z: number }): void {
+  let extra = -KEEP_HIJACKED;
+  for (const v of d.vehicles) if (forgettable(v, d.current)) extra++;
+  for (let i = 0; i < d.vehicles.length && extra > 0; i++) {
+    const v = d.vehicles[i];
+    if (!forgettable(v, d.current) || Math.hypot(v.x - p.x, v.z - p.z) < FORGET_M) continue;
+    d.vehicles.splice(i--, 1);
+    extra--;
+  }
+}
+
 export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   const d = driveOf(s);
   const p = s.player;
@@ -1184,6 +1203,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     const q = d.vehicles[i];
     if (q.impounded && q.id !== d.current && Math.hypot(q.x - p.x, q.z - p.z) > 700) d.vehicles.splice(i, 1);
   }
+  forgetHijacked(d, p);
   if (d.police) stepPolice(s, w, dt);
   if (d.taxi) stepTaxi(s, w, dt);
   if (d.chaser) stepChaser(s, dt);

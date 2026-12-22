@@ -57,7 +57,7 @@ case "$*" in
 esac
 EOF
 chmod +x "$tmp/bin/git" "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" TEST_HEAD="$head" TEST_REVIEWED="$reviewed" TEST_MAIN="$main"
+export PATH="$tmp/bin:$PATH" GH_RETRY_SECONDS=0 TEST_HEAD="$head" TEST_REVIEWED="$reviewed" TEST_MAIN="$main"
 
 run_merge() {
   local status=0

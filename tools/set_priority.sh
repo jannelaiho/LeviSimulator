@@ -33,7 +33,7 @@ while (($#)); do
 done
 ((${#args[@]} == 2)) || fail "expected ISSUE and PRIORITY"
 issue=${args[0]}
-priority=${args[1]}
+priority=$(printf '%s' "${args[1]}" | tr '[:upper:]' '[:lower:]')
 [[ "$issue" =~ ^[0-9]+$ ]] || fail "ISSUE must be a number"
 case "$priority" in
   urgent|high|medium|low) ;;

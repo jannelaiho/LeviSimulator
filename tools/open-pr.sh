@@ -23,6 +23,8 @@ The issue lines go below the leading attribution lines (an HTML comment or "_Req
 --issue may be given more than once; --relation related writes "Related to #N" for a slice of an epic.
 If the branch is behind the base it is rebased onto it first. On a conflict the rebase is aborted, the branch is
   left as it was, and the conflicting files are listed. --no-rebase pushes the branch as it is.
+A run that only changes the title or description (no new commit, no conflict with the base) leaves the branch alone, so its
+  checks and review stay on the head; --merge-main brings it up to date anyway.
 A branch rewritten since its last push (a rebase) is pushed with --force-with-lease, and only when every commit
   on the remote branch is in HEAD, so it never drops a commit pushed from elsewhere.
 --merge-main (the default on claude/… branches) brings a branch that is behind the base up to date by merging the base in (committed as you, pushed with a
@@ -41,6 +43,9 @@ fail() {
   printf 'open-pr: %s\n' "$*" >&2
   exit 2
 }
+
+GH_LIST_WHO=open-pr
+. "$(dirname "$0")/gh-list.sh"
 
 warn() {
   printf 'open-pr: warning: %s\n' "$*" >&2
@@ -98,8 +103,8 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ "$confirm" = true ] || fail "pushing and opening a pull request requires --confirm"
-[ -n "$repo" ] || repo=$(sh "$(dirname "$0")/role.sh" --print-repo 2>/dev/null) || repo=
-[ -n "$repo" ] || fail "--repo is required: the canonical repository could not be read from the git remotes"
+[ -n "$repo" ] || repo=$(sh "$(dirname "$0")/role.sh" --print-repo) ||
+  fail "the canonical repository could not be read (see above); pass --repo OWNER/REPO, or run this again if GitHub was down"
 case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
 case "$relation" in closes|related) ;; *) fail "--relation must be closes or related" ;; esac
 if [ -n "$body_file" ]; then
@@ -128,12 +133,13 @@ if [ -z "$branch" ]; then
   fi
 fi
 [ "$branch" != "$base" ] || fail "cannot open a pull request from the base branch"
+merge_asked=$merge_main
 case "$branch" in claude/*) merge_main=true ;; esac
 [ -z "$(git -C "$root" status --porcelain)" ] || fail "the worktree must be clean; commit or stash first"
-login=$(gh api user --jq .login)
+login=$(github_retry 'read who is signed in' gh api user --jq .login) || exit 2
 [ -n "$head_owner" ] || head_owner=$login
 
-open_prs=$(gh api "repos/$repo/pulls?state=open&head=$head_owner:$branch")
+open_prs=$(github_retry "read the branch's pull requests" gh api "repos/$repo/pulls?state=open&head=$head_owner:$branch") || exit 2
 existing=$(printf '%s\n' "$open_prs" | jq -c --arg base "$base" 'map(select(.base.ref == $base))[0] // empty')
 if [ -z "$existing" ]; then
   elsewhere=$(printf '%s\n' "$open_prs" | jq -r '.[0] // empty | "#\(.number) goes into \(.base.ref)"')
@@ -145,8 +151,8 @@ if [ -z "$existing" ]; then
   [ -n "$body_file" ] || fail "--body-file is required to open a pull request"
 fi
 
-base_url=$(gh api "repos/$repo" --jq .clone_url)
-git -C "$root" fetch -q "$base_url" "$base"
+base_url=$(github_retry 'read the repository' gh api "repos/$repo" --jq .clone_url) || exit 2
+github_retry "fetch $base" git -C "$root" fetch -q "$base_url" "$base" || exit 2
 base_sha=$(git -C "$root" rev-parse FETCH_HEAD)
 # Keep origin/<base> current: test:pr and reviewers diff against it, and a rebase onto another remote leaves it stale.
 git -C "$root" update-ref "refs/remotes/origin/$base" "$base_sha" 2>/dev/null || true
@@ -156,6 +162,11 @@ case "$(git -C "$root" config user.email 2>/dev/null || true)" in
   ''|*@anthropic.com) sh "$(dirname "$0")/set-git-identity.sh" >&2 || true ;;
 esac
 start_head=$(git -C "$root" rev-parse HEAD)
+if [ -n "$existing" ] && [ -n "$title$body_file" ] && [ "$merge_asked" = false ] &&
+  [ "$start_head" = "$(printf '%s\n' "$existing" | jq -r .head.sha)" ] &&
+  git -C "$root" merge-tree --write-tree "$base_sha" HEAD >/dev/null 2>&1; then
+  rebase=false
+fi
 if [ "$merge_main" = true ] && [ "$rebase" = true ] && ! git -C "$root" merge-base --is-ancestor "$base_sha" HEAD; then
   printf 'open-pr: merging %s/%s into the branch\n' "$repo" "$base" >&2
   if ! merge_err=$(git -C "$root" merge -q --no-ff --no-edit "$base_sha" 2>&1); then
@@ -204,7 +215,11 @@ if [ -n "$body_file" ]; then
   fi
   [ -n "$refs" ] || fail "every pull request must link an issue with \"Closes #N\": pass --issue NUMBER (or put the line in the body file); file one with tools/create_issue.sh if none exists"
   for n in $(printf '%s\n' "$refs" | grep -Eo '[0-9]+$'); do
-    gh api "repos/$repo/issues/$n" --jq .number >/dev/null || fail "issue #$n does not exist in $repo"
+    if ! issue_error=$(github_retry "read issue #$n" gh api "repos/$repo/issues/$n" --jq .number 2>&1 >/dev/null); then
+      case "$issue_error" in *'HTTP 404'*) fail "issue #$n does not exist in $repo" ;; esac
+      printf '%s\n' "$issue_error" >&2
+      fail "nothing was pushed: could not check issue #$n"
+    fi
   done
   # Leading attribution lines (and blanks between them) stay first; the issue lines follow them, once. The lines
   # reach awk through the environment: BSD awk (macOS) refuses a newline in a -v value.
@@ -232,7 +247,8 @@ done
 [ -n "$remote" ] || remote=$(git -C "$root" remote | head -n 1)
 [ -n "$remote" ] || fail "no git remote to push to"
 
-remote_sha=$(git -C "$root" ls-remote "$remote" "refs/heads/$branch" | cut -f1)
+remote_sha=$(github_retry 'read the remote branch' git -C "$root" ls-remote "$remote" "refs/heads/$branch") || exit 2
+remote_sha=${remote_sha%%[[:space:]]*}
 if [ -n "$existing" ]; then
   pr_head=$(printf '%s\n' "$existing" | jq -r .head.sha)
   [ -z "$remote_sha" ] || [ "$remote_sha" = "$pr_head" ] || fail "the remote branch moved since GitHub last saw it; fetch it and look before pushing"
@@ -256,17 +272,19 @@ fi
 cd "$root"
 if [ -z "$existing" ]; then
   gh api "repos/$repo/pulls" -f title="$title" -f head="$head_owner:$branch" -f base="$base" \
-    -F body=@"$body_with_issue" -F draft="$draft" --jq .html_url
+    -F body=@"$body_with_issue" -F draft="$draft" --jq .html_url ||
+    fail "the branch is pushed, but GitHub did not confirm the pull request; fix the refusal above if there is one, else run the same command again"
 else
   number=$(printf '%s\n' "$existing" | jq -r .number)
+  update="update the title or description of pull request $number"
   [ "$draft" = false ] || warn "--draft is ignored for an open pull request"
   [ -n "$body_file" ] || [ -z "$issues" ] || warn "--issue is ignored without --body-file; the description is unchanged"
   if [ -n "$title" ] && [ -n "$body_file" ]; then
-    gh api -X PATCH "repos/$repo/pulls/$number" -f title="$title" -F body=@"$body_with_issue" --jq .html_url
+    github_retry "$update" gh api -X PATCH "repos/$repo/pulls/$number" -f title="$title" -F body=@"$body_with_issue" --jq .html_url
   elif [ -n "$title" ]; then
-    gh api -X PATCH "repos/$repo/pulls/$number" -f title="$title" --jq .html_url
+    github_retry "$update" gh api -X PATCH "repos/$repo/pulls/$number" -f title="$title" --jq .html_url
   elif [ -n "$body_file" ]; then
-    gh api -X PATCH "repos/$repo/pulls/$number" -F body=@"$body_with_issue" --jq .html_url
+    github_retry "$update" gh api -X PATCH "repos/$repo/pulls/$number" -F body=@"$body_with_issue" --jq .html_url
   else
     printf '%s\n' "$existing" | jq -r .html_url
   fi

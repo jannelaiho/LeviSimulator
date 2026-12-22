@@ -33,7 +33,7 @@ fail() {
   exit 2
 }
 
-# gh_list has named the failed call itself
+# github_retry has named the failed call itself
 gh_failed() {
   reason_given=true
   exit 2
@@ -99,7 +99,7 @@ case "$pr" in
 esac
 case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
 
-pr_json=$(gh api "repos/$repo/pulls/$pr")
+pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed
 # A second label add after the merge starts another run; there is nothing left to do, and failing would make the
 # workflow report a clean-up failure that did not happen.
 if [ "$(printf '%s\n' "$pr_json" | jq -r .merged)" = true ]; then
@@ -153,7 +153,7 @@ worktree="$root/../merge-pr-$pr"
 
 if [ "$docs_only" = true ]; then
   finish_unmet
-  git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch"
+  github_retry 'fetch the branch' git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch" || gh_failed
   git -C "$root" worktree add -q "$worktree" "$branch"
   exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" \
     --reviewed-sha "$head_sha" --docs-only --confirm
@@ -164,12 +164,13 @@ fi
 # runs from this checkout of main and only parses the pull request's files) needs no review or test:pr record, but
 # its T0 check must have passed on the head.
 if [ "$code_files_only" = true ] && [ -z "$unmet" ]; then
-  if gh api "repos/$repo/commits/$head_sha/check-runs?per_page=100" |
+  checks=$(github_retry 'read the T0 check' gh api "repos/$repo/commits/$head_sha/check-runs?per_page=100") || gh_failed
+  if printf '%s\n' "$checks" |
     jq -e '[.check_runs[] | select(.name == "T0")] | length > 0 and all(.conclusion == "success")' >/dev/null; then
     [ -e "$root/game/node_modules/esbuild/package.json" ] ||
       npm ci --prefix "$root/game" --ignore-scripts --no-audit --no-fund >&2 ||
       printf 'merge-ready: could not install the game dependencies for the comment-only check\n' >&2
-    git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch"
+    github_retry 'fetch the branch' git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch" || gh_failed
     git -C "$root" worktree add -q "$worktree" "$branch"
     base_sha=$(git -C "$root" merge-base origin/main "$head_sha")
     if node "$root/tools/comment-only-check.mjs" "$worktree" "$base_sha" "$head_sha" >&2; then
@@ -210,12 +211,13 @@ else
 fi
 finish_unmet
 
-git -C "$root" fetch -q origin "$tested_sha" 2>/dev/null || true
-git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch"
+# The tested commit may never have been pushed; merge-pr.sh then goes by its patch id.
+github_retry 'fetch the tested commit' git -C "$root" fetch -q origin "$tested_sha" || [ $? != 75 ] || gh_failed
+github_retry 'fetch the branch' git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch" || gh_failed
 git -C "$root" worktree add -q "$worktree" "$branch"
 rebased=
 if [ "$reviewed_sha" != "$head_sha" ]; then
-  git -C "$root" fetch origin "$reviewed_sha" || fail "the reviewed commit $reviewed_sha is not available"
+  github_retry "fetch the reviewed commit $reviewed_sha" git -C "$root" fetch origin "$reviewed_sha" || gh_failed
   rebased=--rebased-after-review
 fi
 # Cloud agents author and review under the owner's account; merge-pr.sh then requires the review's

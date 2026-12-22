@@ -42,5 +42,10 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "wrangler": "4.171.1"
+  },
+  "overrides": {
+    "flatted": "3.4.2",
+    "js-yaml": "3.15.3",
+    "log4js": "6.9.1"
   }
 }

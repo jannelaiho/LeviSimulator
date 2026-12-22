@@ -48,23 +48,20 @@ export function ropePull(px: number, pz: number, pvx: number, pvz: number, hx: n
   return out;
 }
 
-const MAX_HOOK_STEP_SPEED = 60;
+export const pullYaw = (pull: RopePull): number | null => (pull.ax || pull.az ? Math.atan2(-pull.ax, -pull.az) : null);
+
+const MIN_HOOK_STEP = 0.005;
+const REVERSE_MAX_SPEED = 4;
 
 export interface Planar {
   x: number;
   z: number;
 }
 
-export function smoothVelocity(prev: Planar, cur: Planar, dt: number, v: Planar, tracked: boolean): void {
-  if (!tracked || dt <= 0 || Math.hypot(cur.x - prev.x, cur.z - prev.z) > MAX_HOOK_STEP_SPEED * dt) {
-    v.x = v.z = 0;
-  } else {
-    const k = Math.min(1, dt * 8);
-    v.x += ((cur.x - prev.x) / dt - v.x) * k;
-    v.z += ((cur.z - prev.z) / dt - v.z) * k;
-  }
-  prev.x = cur.x;
-  prev.z = cur.z;
+export function isReversing(prev: Planar, cur: Planar, yaw: number, speed: number, was: boolean): boolean {
+  if (speed > REVERSE_MAX_SPEED) return false;
+  const along = -(cur.x - prev.x) * Math.sin(yaw) - (cur.z - prev.z) * Math.cos(yaw);
+  return Math.abs(along) < MIN_HOOK_STEP ? was : along < 0;
 }
 
 export function canGrab(kind: string, speed: number, dist: number, behind: number, towed: number): boolean {
@@ -79,23 +76,36 @@ interface Seen {
   cur?: { mode: string; vcol: number } | null;
 }
 
-export function towedRiders(remotes: ReadonlyMap<number, Seen>, driver: number, selfId: number, selfTowing: number): number {
+type Remotes = ReadonlyMap<number, Seen>;
+
+const skiCodeOf = (r: Seen | undefined): number => (r?.cur?.mode === "ski" ? r.cur.vcol : 0);
+
+function ropeOf(remotes: Remotes, code: number, selfId: number, selfTowing: number): number {
+  const host = passengerHostOf(code);
+  if (host < 0) return towerOf(code);
+  return host === selfId ? selfTowing : towerOf(skiCodeOf(remotes.get(host)));
+}
+
+export function towedRiders(remotes: Remotes, driver: number, selfId: number, selfTowing: number): number {
   let n = selfTowing === driver ? 1 : 0;
-  for (const r of remotes.values()) {
-    const c = r.cur;
-    if (!c || c.mode !== "ski") continue;
-    if (towerOf(c.vcol) === driver) {
-      n++;
-      continue;
-    }
-    const host = passengerHostOf(c.vcol);
-    if (host < 0) continue;
-    if (host === selfId) {
-      if (selfTowing === driver) n++;
-      continue;
-    }
-    const h = remotes.get(host)?.cur;
-    if (h && h.mode === "ski" && towerOf(h.vcol) === driver) n++;
-  }
+  for (const r of remotes.values()) if (ropeOf(remotes, skiCodeOf(r), selfId, selfTowing) === driver) n++;
   return n;
+}
+
+export function ridesTogether(remotes: Remotes, selfId: number, selfCode: number, otherId: number): boolean {
+  const other = skiCodeOf(remotes.get(otherId));
+  if (passengerHostOf(selfCode) === otherId || passengerHostOf(other) === selfId) return true;
+  const selfTowing = towerOf(selfCode);
+  const rope = ropeOf(remotes, selfCode, selfId, selfTowing);
+  return rope >= 0 && rope === ropeOf(remotes, other, selfId, selfTowing);
+}
+
+const MATE_SIDE = 1.3;
+const MATE_ALONG = 4;
+const MATE_ACCEL = 6;
+
+export function mateSpread(side: number, along: number, tieRight: boolean): number {
+  if (Math.abs(side) >= MATE_SIDE || Math.abs(along) >= MATE_ALONG) return 0;
+  const right = Math.abs(side) < 0.05 ? tieRight : side < 0;
+  return (right ? 1 : -1) * MATE_ACCEL * (1 - Math.abs(side) / MATE_SIDE);
 }

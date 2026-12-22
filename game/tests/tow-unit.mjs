@@ -99,19 +99,18 @@ ok(!M.canGrab("snowcat", 5, 1, -2, 0), "groomer grab limit is lower");
 ok(M.mustRelease("snowmobile", M.TOW_MAX_SPEED + 1, 5) && M.mustRelease("snowmobile", 1, M.ROPE_SNAP + 1), "slip and snap release");
 ok(!M.mustRelease("snowmobile", 5, 5) && !M.mustRelease("snowcat", 1, 1), "no release in normal towing");
 
-const prev = { x: 0, z: 0 },
-  vel = { x: 0, z: 0 },
-  cur = { x: 0, z: 0 };
-M.smoothVelocity(prev, cur, 1 / 60, vel, false);
-ok(vel.x === 0 && vel.z === 0, "first sample has no velocity");
-for (let i = 1; i <= 120; i++) {
-  cur.z = i * (3 / 60);
-  M.smoothVelocity(prev, cur, 1 / 60, vel, true);
-}
-ok(Math.abs(vel.z - 3) < 0.1, `reversing hook is measured moving +z (${vel.z.toFixed(2)})`);
-cur.z += 50;
-M.smoothVelocity(prev, cur, 1 / 60, vel, true);
-ok(vel.x === 0 && vel.z === 0, "a teleporting hook is not read as speed");
+ok(M.pullYaw({ ax: 0, az: 0, dist: 1 }) === null, "a slack rope turns nothing");
+ok(
+  Math.abs(M.pullYaw({ ax: 0, az: -5, dist: 6 })) < 1e-9 && Math.abs(M.pullYaw({ ax: -5, az: 0, dist: 6 }) - Math.PI / 2) < 1e-9,
+  "a taut rope points the way it pulls",
+);
+
+const at = (x, z) => ({ x, z });
+ok(M.isReversing(at(0, 0), at(0, 0.05), 0, 2, false), "a hook moving +z behind a machine facing -z is reversing");
+ok(!M.isReversing(at(0, 0), at(0, -0.05), 0, 2, true), "a hook moving the way the machine faces is not");
+ok(M.isReversing(at(0, 0), at(0.05, 0), Math.PI / 2, 2, false), "the machine's heading decides, not the compass");
+ok(M.isReversing(at(0, 0), at(0, 0), 0, 2, true) && !M.isReversing(at(0, 0), at(0, 0), 0, 2, false), "a repeated pose keeps the last direction");
+ok(!M.isReversing(at(0, 0), at(0, 0.05), 0, 12, true), "a late packet that steps a fast machine back is not reversing");
 
 const skiCode = (v) => ({ cur: { mode: "ski", vcol: v } });
 const hostSled = M.sledToWire({ kind: 0, towedBy: 7 });
@@ -130,5 +129,18 @@ ok(
   "my passenger adds nothing when I am not towed",
 );
 ok(M.towedRiders(new Map([[5, { cur: { mode: "walk", vcol: hostSled } }]]), 7, 1, -1) === 0, "only skiing players count");
+
+const together = (map, code, other) => M.ridesTogether(new Map(map), 1, code, other);
+ok(together([[8, skiCode(M.towToWire(7))]], M.towToWire(7), 8), "two skiers on one rope ride together");
+ok(!together([[8, skiCode(M.towToWire(9))]], M.towToWire(7), 8), "skiers on different ropes do not");
+ok(!together([[8, skiCode(0)]], 0, 8) && !together([], M.towToWire(7), 8), "untowed or unknown players do not");
+ok(together([[5, skiCode(M.sledToWire({ kind: 0 }))]], seated, 5), "a passenger rides with the sled's driver");
+ok(together([[6, skiCode(M.sledToWire({ kind: 0, passenger: true, driver: 1 }))]], M.sledToWire({ kind: 0 }), 6), "and the driver with the passenger");
+ok(together([...remotes], M.towToWire(7), 6) && !together([...remotes], 0, 6), "a towed sled's passenger rides with the skier on the same rope");
+ok(!together([[8, { cur: { mode: "walk", vcol: M.towToWire(7) } }]], M.towToWire(7), 8), "a player on foot rides with nobody");
+
+ok(M.mateSpread(0.5, 0, false) < 0 && M.mateSpread(-0.5, 0, false) > 0, "rope mates drift away from each other");
+ok(M.mateSpread(0, 0, true) === -M.mateSpread(0, 0, false), "mates on the same line pick opposite sides");
+ok(M.mateSpread(2, 0, true) === 0 && M.mateSpread(0.2, 6, true) === 0, "mates with room are left alone");
 if (fails) process.exit(1);
 console.log("tow-unit ok");

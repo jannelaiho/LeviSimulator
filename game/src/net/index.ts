@@ -109,6 +109,7 @@ export class Net {
   sledBits?: () => number;
   towBits?: () => number;
   towDriver?: () => number;
+  towYaw?: () => number | null;
   joinBits?: () => number;
   onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw" | "shot", nick: string, ax: number, az: number, weapon: number, attacker?: number) => void;
   onRobbed?: (robber: number, nick: string) => void;

@@ -107,6 +107,7 @@ const NEAR: Sledder[] = [];
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const BUMP_SAME_S = 0.6;
+const TOW_TURN = 5;
 const colorOf = (kind: SledKind, i: number): THREE.Color => (kind === TUBE ? TUBE_COLORS[i % TUBE_COLORS.length] : TOBOGGAN_COLORS[i % TOBOGGAN_COLORS.length]);
 
 export class SledHill {
@@ -637,6 +638,8 @@ export class SledHill {
       b.spinRate *= 0.9;
     }
     r.jumpHold = c.push > 0.3;
+    const towYaw = this.o.net.towYaw?.() ?? null;
+    if (towYaw !== null && b.kind === TOBOGGAN) b.heading += angDiff(b.heading, towYaw) * Math.min(1, dt * TOW_TURN);
     if (!r.hold) stepSled(b, c, w, dt, EV);
     else {
       EV.spill = EV.hit = EV.landed = 0;
@@ -668,7 +671,7 @@ export class SledHill {
     }
     if (v > 2.5) r.moved = true;
     r.still = v < 0.3 && b.grounded ? r.still + dt : 0;
-    if (r.moved && r.still > 1.4 && !r.hold) {
+    if (r.moved && r.still > 1.4 && !r.hold && (this.o.net.towDriver?.() ?? -1) < 0) {
       this.finish(s, true);
       this.standUp(s, true);
     }
@@ -704,6 +707,9 @@ export class SledHill {
     p.y = w.heightAt(p.x, p.z);
     p.vx = (p.x - ox) / dt;
     p.vz = (p.z - oz) / dt;
+    const slow = Math.min(1, (c.speed + 2) / Math.max(0.01, Math.hypot(p.vx, p.vz)));
+    p.vx *= slow;
+    p.vz *= slow;
     p.vy = 0;
     p.yaw = c.yaw;
     p.grounded = true;

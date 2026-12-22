@@ -217,7 +217,7 @@ export class QuestSystem {
     money: 0,
     blackout: false,
     flip: null as number | null,
-    init: false,
+    of: null as SimState | null,
   };
 
   constructor(private o: QuestOptions) {
@@ -524,8 +524,8 @@ export class QuestSystem {
     const plunge = s.ice?.plungeSeq ?? 0;
     const dips = s.dips ?? 0;
     const contest = !!s.party?.contest;
-    if (!L.init) {
-      Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, dips, contest, money: s.stats.money, blackout: !!s.blackout, init: true });
+    if (L.of !== s) {
+      Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, dips, contest, money: s.stats.money, blackout: !!s.blackout, flip: null, of: s });
     }
     c.drinks = pday !== L.pday ? today : Math.max(0, today - L.today);
     const mv = d2(p.x, p.z, L.x, L.z);

@@ -929,9 +929,6 @@ export class Props {
     this.yardGlowU = null;
     dressOpenYards(this.yardKit(true));
     this.placeFellSkiRacks();
-    // last: other players' knocked things are found by the order in which props took their places
-    const extras = artModel("squareExtras")?.(this.squareSpots);
-    if (extras) this.group.add(extras);
     this.build(g);
   }
 

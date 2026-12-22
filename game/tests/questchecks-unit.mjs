@@ -36,6 +36,7 @@ const CASES = [
   ["lumisota", "join", [1, 0, 1], outdoors, inBar, unseen, [1, 2, 1]],
   ["treefall", "prog", [600, 9], LONG_AGO, { born: 1e6 }, [600]],
   ["husky", "done", [600, 5], unseen, [600], [-1, 5]],
+  ["roadmoose", "done", [600, 0], unseen, [600], [600, 1e7]],
   ["heli", "mark", [0, 0, 0], outdoors, far, unseen, [0, 0, 4096]],
   ["heli", "mark", [0, 0, 0], { a: { ...inBar.a, out: [0, 0] } }, { a: { ...inBar.a, out: [9e6, 0] } }],
   ["hands", "pass", [1, 1, -1, 0], outdoors, unseen, [0, 1, -1, 0]],

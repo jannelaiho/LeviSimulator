@@ -11,6 +11,7 @@ import "./husky";
 import "./minigames";
 import "./pee";
 import "./race";
+import "./roadmoose";
 import "./shotski";
 import "./snowball";
 import "./tours";

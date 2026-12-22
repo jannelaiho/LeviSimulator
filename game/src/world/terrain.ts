@@ -2,6 +2,7 @@ import { FLOOD_TINT_GLSL } from "./lights";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { wxBareU, wxPowderU } from "../weather/state";
 import * as THREE from "three";
+import { CARTOON } from "../render/cartoon";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
@@ -435,6 +436,17 @@ if (uBare > 0.0) {
   col = mix(col, col * vec3(0.8, 0.82, 0.84), wet * 0.6);
   col = mix(col, soil, bareM);
   surfN.xz *= 1.0 - bareM * 0.6;
+}
+if (${CARTOON}) {
+  float tl = dot(col, vec3(0.3, 0.59, 0.11));
+  float blot = smoothstep(0.52, 0.56, nz(wp / 17.0) * 0.7 + nz(wp / 5.0) * 0.3);
+  vec3 flatSnow = mix(vec3(0.8, 0.88, 1.0), vec3(0.89, 0.94, 1.0), blot);
+  flatSnow = mix(flatSnow, vec3(0.9, 0.95, 1.0), pcov);
+  vec3 ink = mix(vec3(0.22, 0.24, 0.5), vec3(0.6, 0.66, 0.92), smoothstep(0.1, 0.4, tl));
+  col = mix(ink, flatSnow, smoothstep(0.38, 0.5, tl));
+  col = mix(col, vec3(0.62, 0.63, 0.86), rmask * 0.8);
+  col = mix(col, vec3(0.38, 0.78, 0.95), lake * 0.8);
+  surfN *= 0.25;
 }
 diffuseColor.rgb = col;
 `;

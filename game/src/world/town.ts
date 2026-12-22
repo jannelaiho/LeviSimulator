@@ -1,5 +1,7 @@
 // Sirkka village: buildings (walls with window atlas, snow-loaded roofs, chimneys, doors, balconies),
 import * as THREE from "three";
+import { CARTOON } from "../render/cartoon";
+import { toonPaint, toonPaintRange, wonkOf, wonkPoint, type Wonk } from "./cartoonWorld";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -819,7 +821,31 @@ export class Town {
   }
   private sinking = false;
 
-  private addBuilding(
+  private addBuilding(...args: Parameters<Town["buildOne"]>): void {
+    if (!CARTOON || args[0].points.length < 3) return this.buildOne(...args);
+    const [bd, hf, , walls, roofs, det, glo] = args;
+    const fine = args[12].fine;
+    const { low, high } = footprintRange(bd.points, hf);
+    const ground = Math.min(high, low + 2.5) + FLOOR_RAISE;
+    const w = wonkOf(bd.points, ground, ground + Math.max(2.4, bd.height || bd.levels * 3 || 3));
+    const flat = [walls, roofs].map((b) => [b, b.pos.length] as const);
+    const chunks = [det, glo, fine].map((c) => c.at(w.cx, w.cz)).map((b) => [b, b.mark()] as const);
+    const paint = walls.col.length;
+    const signs = this.signs.length;
+    this.buildOne(...args);
+    for (const [b, from] of flat) for (let i = from; i < b.pos.length; i += 3) wonkPoint(w, b.pos, i);
+    toonPaintRange(walls.col, paint, w);
+    for (const [b, m] of chunks) b.bend(m, (p, i) => wonkPoint(w, p, i));
+    for (const o of this.signs.slice(signs)) this.wonkSign(o, w);
+  }
+
+  private wonkSign(o: THREE.Object3D, w: Wonk): void {
+    const p = [o.position.x, o.position.y, o.position.z];
+    wonkPoint(w, p, 0);
+    o.position.set(p[0]!, p[1]!, p[2]!);
+  }
+
+  private buildOne(
     bd: BuildingData,
     hf: Heightfield,
     q: WorldQueries,
@@ -870,6 +896,7 @@ export class Town {
     const roofCol = new THREE.Color(bd.roofColor ?? ["#2b2d30", "#3a3d42", "#4a3328"][Math.floor(r() * 3)]);
     const variedRoof = lm ? undefined : roofColorFor(bd.id, bd.kind);
     if (variedRoof) roofCol.set(variedRoof);
+    if (CARTOON) toonPaint(roofCol, 1.8, 0.2);
     const shed = area < 25;
     const pitch = bd.pitch ?? (bd.kind === "industrial" ? 12 : bd.kind === "cabin" || bd.kind === "house" || area < 160 ? 36 : 20);
     const trimPick = r();

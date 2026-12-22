@@ -1,3 +1,4 @@
+import { CARTOON } from "./cartoon";
 import { LOW_END, TOUCH } from "../ui/device";
 import { addSettingToggle } from "../ui/settingToggle";
 import { adaptiveQuiet, quietDpr } from "./adaptiveQuiet";
@@ -71,6 +72,12 @@ export const TIERS: Record<Tier, TierSpec> = {
   },
 };
 
+const TOON_TIERS: Record<Tier, TierSpec> = {
+  low: TIERS.low,
+  medium: { ...TIERS.medium, outlines: true, styleLight: true },
+  high: { ...TIERS.high, ao: 0 },
+};
+
 const KEY = "levisim.gfx";
 const AUTO_KEY = "levisim.gfx.auto";
 
@@ -88,7 +95,7 @@ class Quality {
   }
 
   get spec(): TierSpec {
-    return TIERS[this.tier];
+    return CARTOON ? TOON_TIERS[this.tier] : TIERS[this.tier];
   }
 
   get dpr(): number {

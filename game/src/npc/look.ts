@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { FEAT, type Look } from "./rig";
+import { CARTOON } from "../render/cartoon";
 import type { Rng } from "./rng";
 
 const C = (h: string) => new THREE.Color(h);
@@ -162,7 +163,7 @@ export function playerLook(): Look {
     jacket: C("#ff5a1f"),
     pants: C("#23324f"),
     hat: C("#1fd1c1"),
-    glove: C("#1a1a1a"),
+    glove: C(CARTOON ? "#1fd1c1" : "#1a1a1a"),
     boot: C("#ffe14a"),
     scarf: C("#ff2fae"),
     skin: C("#f0c8a8"),

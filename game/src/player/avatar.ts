@@ -3,7 +3,8 @@ import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
-import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
+import { CharacterBatch, newPose, type HandPose, type Pose, type ToonPose } from "../npc/rig";
+import { CARTOON } from "../render/cartoon";
 import {
   buttPose,
   crashPose,
@@ -148,6 +149,7 @@ export class Avatar {
 
   constructor(features?: WorldFeatures) {
     this.root.name = "player";
+    if (typeof location !== "undefined" && location.search.includes("debug")) Object.assign(window, { __avatar: this, __signatureLook: playerLook });
     this.batch.glow.value = 0.12;
     this.root.add(this.batch.group, this.chair, this.gondola);
     this.chair.visible = this.gondola.visible = false;
@@ -276,9 +278,22 @@ export class Avatar {
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
     this.chair.position.set(0, 0.0, 0);
     this.gondola.position.set(0, 0.2, 0);
+    if (CARTOON) this.springy(p, dt);
     this.batch.begin();
     this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead);
     this.batch.end();
+  }
+
+  private stretch = 0;
+  private stretchV = 0;
+  private springy(p: PlayerState, dt: number): void {
+    const charge = p.jumpCharge && p.grounded ? jumpLevel(p.jumpCharge.t) : 0;
+    const goal = p.grounded ? -0.2 * charge : Math.min(0.28, Math.abs(p.vy) * 0.045);
+    if (this.absorbT <= dt) this.stretchV -= 5 * this.absorbA;
+    const h = Math.min(dt, 1 / 30);
+    this.stretchV += ((goal - this.stretch) * 260 - this.stretchV * 13) * h;
+    this.stretch += this.stretchV * h;
+    (this.pose as ToonPose).stretch = this.stretch;
   }
 
   private trackMotion(p: PlayerState, st: Stats, mode: string, previousMode: string, dt: number): void {

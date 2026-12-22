@@ -5,6 +5,8 @@ import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
+import { CARTOON } from "../render/cartoon";
+import { toonSpruceParts } from "./cartoonWorld";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -1489,7 +1491,7 @@ export class Props {
     for (let i = 0; i < pts; i++) {
       const t = i / pts;
       const yy = g + h * (0.18 + t * 0.78);
-      const rad = h * 0.2 * (1 - t * 0.85) * 1.02 + 0.05;
+      const rad = h * (CARTOON ? 0.3 : 0.2) * (1 - t * 0.85) * 1.02 + 0.05;
       const a = t * turns * Math.PI * 2 + seed * 10;
       const c = pal[i % pal.length];
       this.xmasPos.push(x + Math.cos(a) * rad, yy, z + Math.sin(a) * rad);
@@ -1539,7 +1541,7 @@ export class Props {
     const turns = 7;
     for (let i = 0; i < 520; i++) {
       const t = i / 520;
-      const rad = 12 * 0.2 * (1 - t * 0.82) + 0.12;
+      const rad = 12 * (CARTOON ? 0.3 : 0.2) * (1 - t * 0.82) + 0.12;
       const a = t * turns * Math.PI * 2;
       const c = MULTI[i % MULTI.length];
       this.xmasPos.push(x + Math.cos(a) * rad, g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
@@ -2895,7 +2897,7 @@ float bankNoise(vec2 p) {
   private addChristmasBulbs(): void {
     if (!(this.xmasPos.length || this.yardBulbs?.size)) return;
     const m = new THREE.PointsMaterial({
-      size: 0.42,
+      size: CARTOON ? 0.95 : 0.42,
       map: haloTexture(),
       vertexColors: true,
       transparent: true,
@@ -2993,7 +2995,7 @@ const P = {
     return (seed: number, detailed: boolean) => {
       const k = detailed ? seed + 10 : seed;
       let p = cache.get(k);
-      if (!p) cache.set(k, (p = detailed ? winterSpruce(100 + seed) : spruceProto(5, 100 + seed)));
+      if (!p) cache.set(k, (p = CARTOON ? new Proto(toonSpruceParts(5)) : detailed ? winterSpruce(100 + seed) : spruceProto(5, 100 + seed)));
       return p;
     };
   })(),

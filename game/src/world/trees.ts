@@ -1,5 +1,7 @@
 // Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
 import * as THREE from "three";
+import { CARTOON } from "../render/cartoon";
+import { toonTree, toonTreeSprite } from "./cartoonWorld";
 import { season } from "../season";
 import { alpineModel, loadAlpine } from "./alpine";
 import { surveyM } from "./fell";
@@ -122,6 +124,7 @@ class G {
     const v = new THREE.Vector3();
     for (let i = 0; i < n.count; i++) {
       v.set(p.getX(i), 0.35, p.getZ(i)).normalize();
+      if (CARTOON) continue;
       n.setXYZ(i, n.getX(i) * 0.4 + v.x * 0.6, n.getY(i) * 0.4 + v.y * 0.6, n.getZ(i) * 0.4 + v.z * 0.6);
     }
     g.computeBoundingSphere();
@@ -134,6 +137,10 @@ const mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, t);
 function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void, crown: SpruceShape = SPRUCE_LOW): THREE.BufferGeometry {
   const g = new G();
   const simple = lod === 1;
+  if (CARTOON) {
+    toonTree(g, type, simple);
+    return g.geometry();
+  }
   if (type === 0) {
     if (!simple) g.tube(0.018, 0.012, 0, 0.14, 4, BARK);
     spruceCrown((x, y, z, ca, cb, cc) => g.tri(x, y, z, ca, cb, cc), simple ? SPRUCE_MID : crown, SPRUCE_PALETTE, simple);
@@ -291,6 +298,7 @@ function hdClump(g: G, x: number, y: number, z: number, w: number, ht: number, r
 const SPRUCE_PALETTE: SprucePalette = { mix, green: GREEN, green2: GREEN2, under: UNDER, snow: SNOW, shade: SNOW_SHADE, clump: CLUMP };
 
 function treeGeometryHd(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
+  if (CARTOON) return treeGeometry(type, lod);
   const g = new G();
   if (type === 0 && lod === 0) {
     g.tube(0.018, 0.012, 0, 0.14, 4, BARK);
@@ -344,10 +352,11 @@ function impostorTexture(): THREE.CanvasTexture {
   c.width = W * TYPES;
   c.height = H;
   const x = c.getContext("2d")!;
+  if (CARTOON) toonTreeSprite(x, W, H);
   const r = rng(8);
   const hex = (col: THREE.Color) => "#" + col.getHexString();
   const k4 = (t: number) => (t % 3 === 0 ? "#cbd6e4" : "#e9eff7");
-  {
+  if (!CARTOON) {
     const cx = W / 2;
     x.fillStyle = hex(BARK);
     x.fillRect(cx - 3, H - 30, 6, 30);
@@ -373,7 +382,7 @@ function impostorTexture(): THREE.CanvasTexture {
       }
     }
   }
-  {
+  if (!CARTOON) {
     const cx = W + W / 2;
     for (let t = 0; t < 9; t++) {
       const f = t / 9;
@@ -384,7 +393,7 @@ function impostorTexture(): THREE.CanvasTexture {
       x.fill();
     }
   }
-  {
+  if (!CARTOON) {
     const cx = 2 * W + W / 2;
     x.fillStyle = hex(PINE_BARK);
     x.fillRect(cx - 4, H - 200, 8, 200);
@@ -402,7 +411,7 @@ function impostorTexture(): THREE.CanvasTexture {
       x.fill();
     }
   }
-  {
+  if (!CARTOON) {
     const cx = 3 * W + W / 2;
     x.fillStyle = "rgba(74,61,63,0.9)";
     x.beginPath();
@@ -826,6 +835,7 @@ export class Forest {
 #if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
 {
   vec3 ic = instanceColor.xyz;
+  if (${CARTOON}) { vColor.rgb = color.rgb * mix(vec3(1.0), ic / max(0.2, dot(ic, vec3(0.333))), 0.5); } else {
   float il = dot(ic, vec3(0.333));
   float snowy = smoothstep(0.3, 0.75, max(color.r, color.b));
   vec3 cc = color.rgb;
@@ -842,6 +852,7 @@ export class Forest {
   cc = mix(cc, vec3(0.76, 0.8, 0.95) * (0.86 + 0.14 * patchy), rime);
   cc *= mix(vec3(1.0), vec3(1.2, 1.75, 1.3), uFill * (1.0 - snowy) * (1.0 - rime) * step(color.b, 0.2) * step(color.r * 1.1, color.g));
   vColor.rgb = cc * mix(ic, vec3(il), max(snowy * (1.0 - bare), smoothstep(0.0, 0.3, rime)));
+  }
 }
 #endif`,
         )
@@ -855,7 +866,7 @@ export class Forest {
   float rxz = length(position.xz);
   float ang = atan(position.z, position.x);
   float k = 1.0 + 0.11 * sin(ang * 2.0 + th * 40.0 + position.y * 7.0) + 0.06 * sin(ang * 3.0 - th * 17.0 + position.y * 19.0);
-  float snowAmt = smoothstep(0.3, 0.75, max(color.r, color.b)) * step(color.r * 1.03, color.b);
+  float snowAmt = ${CARTOON ? "0.0" : "1.0"} * smoothstep(0.3, 0.75, max(color.r, color.b)) * step(color.r * 1.03, color.b);
   float lump = sin(position.x * 78.0 + th * 30.0) * sin(position.z * 83.0 + th * 20.0) * sin(position.y * 61.0 + th * 9.0);
   k *= 1.0 + snowAmt * 0.3 * lump;
   transformed.y += snowAmt * 0.025 * lump;
@@ -1033,7 +1044,7 @@ export class Forest {
     const species = ["Spruce", "Tykky", "Pine", "Birch"] as const;
     for (const e of this.lodMeshes) {
       let geometry = set[e.t][e.lod];
-      if (on && e.lod === 0 && e.t !== 0) geometry = alpineModel(species[e.t]) ?? geometry;
+      if (!CARTOON && on && e.lod === 0 && e.t !== 0) geometry = alpineModel(species[e.t]) ?? geometry;
       e.m.geometry = geometry;
     }
   }

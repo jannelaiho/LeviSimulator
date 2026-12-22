@@ -1,5 +1,6 @@
 // so the "Stylised lighting" toggle is one write per frame and never recompiles anything.
 import * as THREE from "three";
+import { CARTOON } from "./cartoon";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
 export const STYLE_L = new Float32Array([0, 0, 0, 0]);
@@ -11,6 +12,7 @@ C.lights_pars_begin += `
 uniform vec4 styleL;
 uniform vec4 styleRim;
 float styleRamp( float x ) {
+  if ( ${CARTOON} ) return 0.74 * smoothstep( 0.02, 0.1, x ) + 0.26 * smoothstep( 0.5, 0.62, x );
   // three soft steps (lit / half tone / shade) with smooth, not cel-hard, transitions
   float b = x * 3.0;
   float s = ( floor( b ) + smoothstep( 0.28, 0.72, fract( b ) ) ) / 3.0;
@@ -142,14 +144,14 @@ void main() {
     float wmax = max( w0, max( max( wl, wr ), max( wd, wu ) ) );
     float lap = abs( wl + wr - 2.0 * w0 ) + abs( wd + wu - 2.0 * w0 );
     float e = lap / wmax;
-    float edge = smoothstep( 0.04, 0.16, e );
+    float edge = smoothstep( ${CARTOON ? "0.03, 0.07" : "0.04, 0.16"}, e );
     // snow on snow (and other same-coloured neighbours) only gets a faint line; silhouettes on sky stay
     vec3 cl = texture2D( tColor, vUv - vec2( t.x, 0.0 ) ).rgb, cr = texture2D( tColor, vUv + vec2( t.x, 0.0 ) ).rgb;
     vec3 cd = texture2D( tColor, vUv - vec2( 0.0, t.y ) ).rgb, cu = texture2D( tColor, vUv + vec2( 0.0, t.y ) ).rgb;
     float lmin = min( min( lum( cl ), lum( cr ) ), min( lum( cd ), lum( cu ) ) );
     float lmx = max( max( lum( cl ), lum( cr ) ), max( lum( cd ), lum( cu ) ) );
     float contrast = ( max( lmx, l0 ) - min( lmin, l0 ) ) / ( max( lmx, l0 ) + 0.06 );
-    edge *= mix( 0.15, 1.0, smoothstep( 0.08, 0.35, contrast ) );
+    edge *= mix( ${CARTOON ? "0.35" : "0.15"}, 1.0, smoothstep( 0.08, 0.35, contrast ) );
     float zn = 1.0 / wmax; // nearest of the taps
     edge *= 1.0 - smoothstep( uLineFar * 0.35, uLineFar, zn );
     // ink: a deep blue multiply rather than black, so lines stay soft in the twilight palette
@@ -229,7 +231,7 @@ export class StylePass extends Pass {
         uLineFar: { value: 140 },
         uLineW: { value: 1 },
         uDebug: { value: 0 },
-        uInk: { value: new THREE.Color(0.1, 0.11, 0.24) },
+        uInk: { value: CARTOON ? new THREE.Color(0.03, 0.015, 0.09) : new THREE.Color(0.1, 0.11, 0.24) },
       },
     });
     this.quad = new FullScreenQuad(this.aoMat);
@@ -248,7 +250,7 @@ export class StylePass extends Pass {
     (this.aoMat.uniforms.uDepthSize.value as THREE.Vector2).set(w, h);
     this.sizeAO();
     (this.compMat.uniforms.uTexel.value as THREE.Vector2).set(1 / w, 1 / h);
-    this.compMat.uniforms.uLineW.value = Math.max(1, Math.round(h / 900));
+    this.compMat.uniforms.uLineW.value = Math.max(1, Math.round((h / 900) * (CARTOON ? 2 : 1)));
   }
 
   private sizeAO(): void {

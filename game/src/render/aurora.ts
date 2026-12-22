@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CARTOON } from "./cartoon";
 
 const R = 80;
 
@@ -102,6 +103,14 @@ export class Aurora {
           col = mix(col, violet, smoothstep(0.58, 0.7, v));
           #endif
           col += vec3(0.9, 0.1, 0.45) * lower * smoothstep(0.6, 1.0, uActivity) * 0.35 * (1.0 - smoothstep(0.0, 0.04, v - edge0 + 0.04));
+          if (${CARTOON}) {
+            float wave = edge0 + 0.03 * sin(u * 40.0 + t * 0.3);
+            float h = 0.45 + 0.4 * sin(u * 13.0 + vIdx * 2.0 + t * 0.2);
+            float q = (v - wave) / max(h, 0.1);
+            float s = smoothstep(0.0, 0.015, q) * (1.0 - smoothstep(0.98, 1.0, q));
+            col = q < 0.22 ? vec3(0.55, 1.0, 0.55) : q < 0.5 ? vec3(0.1, 0.85, 0.6) : q < 0.76 ? vec3(0.1, 0.5, 0.8) : vec3(0.45, 0.2, 0.75);
+            a = s * smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.94, u) * uStrength * (0.55 - 0.3 * q);
+          }
           vec3 lit = col * a * (1.0 + 0.8 * lower);
           #ifndef AURORA_LOW
           lit = lit / (1.0 + 0.45 * lit);

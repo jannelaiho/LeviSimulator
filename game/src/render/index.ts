@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CARTOON } from "./cartoon";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { SlimBloomPass } from "./bloom";
@@ -64,6 +65,12 @@ const FinalShader = {
       c += uLift * (1.0 - smoothstep(0.0, 0.12, l));
       // a little more colour
       c = max(mix(vec3(l), c, uSat), 0.0);
+      if (${CARTOON}) {
+        c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.14), 0.0) * uExposure;
+        c = c * (1.0 + c * 0.25) / (1.0 + c * 0.37);
+        gl_FragColor = sRGBTransferOETF(vec4(clamp(c, 0.0, 1.0), 1.0));
+        return;
+      }
       // soft vignette
       vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
       c *= 1.0 - (0.22 + 0.1 * uNight) * smoothstep(0.25, 1.05, length(d));
@@ -219,7 +226,7 @@ export class Graphics {
       this.style.setSamples(s.msaa);
       this.style.aoScale = stylePrefs.lighting ? s.ao : 0;
       this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
-      this.style.lineFar = s.ao > 0 ? 150 : 110;
+      this.style.lineFar = CARTOON ? 95 : s.ao > 0 ? 150 : 110;
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
     const samples = want ? 0 : s.msaa;
@@ -356,7 +363,7 @@ export class Graphics {
       TERRAIN_SHADE_P[2] = SUN_HAZE_DIR[3] = 0;
     }
     const lit = this.spec.styleLight && stylePrefs.lighting;
-    STYLE_L[0] = lit ? 0.5 : 0;
+    STYLE_L[0] = lit ? (CARTOON ? 1 : 0.5) : 0;
     STYLE_L[1] = lit ? (outdoor ? 0.35 + 0.25 * this.night : 0.3) : 0;
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);
     else STYLE_RIM.set([1.0, 0.62, 0.34, 0]);

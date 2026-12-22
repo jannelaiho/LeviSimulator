@@ -36,7 +36,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 |---|---|
 | How light falls on everything | `shaders.lightRamp`, `shaders.rimLight`, `shaders.hillShade`, or three's chunks in `setup()` |
 | Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
-| Rooms indoors | `values.roomPlan` (wall colours, lamps), `values.lampBeat`, `materials.room`, `materials.roomSign`, `values.signOrder`, `values.karaokeStrip`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze`, `materials.danceFloor`, `materials.panorama` (the view from the fell-top restaurant) |
+| Rooms indoors | `values.roomPlan` (wall colours, lamps; a room's `built` says what floor, walls and ceiling are made of, so new colours alone never change the construction), `values.lampBeat`, `materials.room`, `materials.roomSign`, `values.signOrder`, `values.karaokeStrip`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze`, `materials.danceFloor`, `materials.panorama` (the view from the fell-top restaurant) |
 | Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `skiTrails`, `snowPiles`, `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
 | Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks`, `signHalo`; `shaders.villageLight`; `values.stormFogTint`, `values.flakeShare` |
 | More things on the village square | `models.squareExtras`: `stand()` claims a free spot for each post |
@@ -46,7 +46,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
 | Buildings: paint, trim, the shape of a finished building | `values.buildings`, `models.bendBuilding`, `materials.walls`, `logs`, `roofs`, `fittings`, `signs` |
 | Dry grass standing in the snow (none today) | `models.groundPlant` |
-| Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body` |
+| Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body`, `values.snowShoveller` |
 | Vehicles, lifts and event props | `values.vehiclePart`, `materials.things` (called for each paint), `standing` (event huts and poles, the sled hill's hut, the helicopter pad), `glass`, `bubbles`, `sparks`; `materials.lampPools` and `models.layHeadlights` for the light they throw; mission markers are `beacons` and `beaconIcons` |
 | Parked cars and other village props | `values.parkedPart`, `materials.props` |
 | Menus, HUD, phone and map frames | `css`: `import css from "./ui.css?inline"`; see below |

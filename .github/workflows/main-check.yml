@@ -1,0 +1,66 @@
+name: Check main
+
+# Two pull requests that each passed T0 alone can fail together, so the same checks run on main after a merge. When they
+# fail, tools/main-check-report.sh files one urgent issue naming the check and the merges since main last passed, and closes
+# it when main passes again.
+# The merge workflow dispatches this after a label merge: a push made with the workflow token starts no workflow.
+# The repository is public, so these minutes are free (about 2.5 min a run); if it ever goes private they count against the
+# 2,000 min/month Free quota.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A run is never cancelled, or steady merging would keep one from ever finishing. Of the runs that wait only the newest is kept.
+concurrency:
+  group: check-main
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+      lines: ${{ steps.check.outputs.lines }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      # tools/main-check.sh gives no verdict when the downloads fail: the run is red, but no issue is filed.
+      - name: Install, then format, lint, type-checks, build and unit tests
+        id: check
+        run: bash tools/main-check.sh
+
+  # Its own job, so that the code under test never runs with a token that may write issues.
+  report:
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.result != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+          persist-credentials: false
+      - name: File or close the issue about main
+        run: >-
+          sh tools/main-check-report.sh "$RESULT" --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"
+          --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --lines "$LINES_FOUND" --confirm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.check.outputs.result }}
+          LINES_FOUND: ${{ needs.check.outputs.lines }}

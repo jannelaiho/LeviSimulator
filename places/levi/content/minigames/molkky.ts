@@ -1045,7 +1045,7 @@ export class Molkky implements Minigame {
     if (!st || Math.hypot(x - st.x, z - st.z) > 30) return;
     // a host only plays its own friend's throw (share.feature.ts routes those); a player choosing a stake takes none
     if (this.active && !this.guest && (!this.hosting || this.phase !== "remote" || this.turn !== seat)) return;
-    if (this.guest && seat === this.mySeat) return;
+    if (this.guest && (seat === this.mySeat || this.phase === "end")) return;
     if (!this.active && !this.othersPlaying) return;
     const from = new THREE.Vector3(x, this.c.world.heightAt(x, z) + 0.55, z);
     const l = this.players[seat]?.npc ?? (seat === 1 || seat === 2 ? this.locals[seat - 1] : null);
@@ -1062,7 +1062,7 @@ export class Molkky implements Minigame {
   }
 
   remoteResult(r: { pins: { n: number; across: number; along: number }[]; seats: SeatScore[]; seat: number; next: number; winner: number; pts: number }): void {
-    if (this.active && !this.guest) return;
+    if (this.active && (!this.guest || this.phase === "end")) return;
     this.pending = r;
     this.pendingT = 0;
     if (this.guest ? this.phase !== "fly" : !this.watchFly) this.applyResult();
@@ -1136,7 +1136,7 @@ export class Molkky implements Minigame {
   }
 
   remotePins(pins: readonly { n: number; across: number; along: number }[]): void {
-    if (this.watchFly || this.pending || (this.active && (!this.guest || this.phase === "fly"))) return;
+    if (this.watchFly || this.pending || (this.active && (!this.guest || this.phase === "fly" || this.phase === "end"))) return;
     this.setPins(pins);
   }
 

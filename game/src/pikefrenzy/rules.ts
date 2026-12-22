@@ -72,6 +72,11 @@ export class Claims {
     return true;
   }
 
+  /** another room has its own pike, but one player lands only one a day */
+  changeRoom(): void {
+    for (const [day, id] of this.winner) if (id !== MINE) this.winner.delete(day);
+  }
+
   restore(day: number): void {
     this.mine.delete(day);
     this.winner.set(day, MINE);

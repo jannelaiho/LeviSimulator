@@ -38,7 +38,6 @@ function createLink(ctx: AppContext, net: Net, molkky: Molkky, ice: IceFishing) 
     follow: new MolkkyFollow(() => (online() ? net.selfId : 0)),
     retry: [] as [string, string, (number | string)[]][],
     run: 0,
-    runT: 0,
     lastOpen: -99,
     askedHost: 0,
     askedRun: 0,
@@ -137,7 +136,7 @@ function onMolkky(w: Link, id: number, nick: string, op: string, data: unknown[]
   switch (m.op) {
     case "open": {
       const g = m.game;
-      if (w.molkky.hosting && givesUpPitch(w.net.selfId, id, w.run ? now() - w.runT : 0)) w.molkky.giveUpPitch();
+      if (w.molkky.hosting && givesUpPitch(w.net.selfId, w.molkky.seatsNow(), g)) w.molkky.giveUpPitch();
       w.molkky.othersGame(true, !before || before.host !== g.host || before.run !== g.run);
       if (w.molkky.guest) w.molkky.guestRoster(g, names(w, g));
       else if (w.askedHost === g.host && w.askedRun === g.run && w.follow.mySeat() >= 0) {
@@ -215,10 +214,7 @@ function frame(w: Link): void {
   }
   const t = now();
   if (w.molkky.hosting) {
-    if (!w.run) {
-      w.run = 1 + Math.floor(Math.random() * 999_999);
-      w.runT = t;
-    }
+    if (!w.run) w.run = 1 + Math.floor(Math.random() * 999_999);
     if (t - w.lastOpen >= OPEN_EVERY_S) sendOpen(w);
   } else if (w.run) w.run = 0;
   if (w.follow.expire(t)) {

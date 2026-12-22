@@ -1,15 +1,21 @@
+import { installBrowserStubs, memStorage, noop } from "./helpers/browser.mjs";
 import { build } from "esbuild";
+
+const storage = memStorage();
+installBrowserStubs({ storage });
 
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: 'export * from "./src/pikefrenzy/rules.ts"; export * from "./src/pikefrenzy/sim.ts";',
+    contents:
+      'export * from "./src/pikefrenzy/rules.ts"; export * from "./src/pikefrenzy/sim.ts"; export { default as feature } from "./src/pikefrenzy/pikefrenzy.feature.ts";',
     resolveDir: root,
     loader: "ts",
   },
   bundle: true,
   format: "esm",
-  platform: "neutral",
+  platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });
@@ -80,6 +86,62 @@ ok(c.won(3) && c.decided(3) && !c.land(3, 7, 0) && !c.won(4), "a winner who relo
 c = new R.Claims();
 c.heard(3, 5, 7);
 ok(!c.won(3), "a friend's win is not mine");
+
+c = new R.Claims();
+c.heard(3, 5, 7);
+c.restore(4);
+c.changeRoom();
+ok(!c.decided(3) && c.won(4), "another room's winner is forgotten, my own win is not");
+
+let clock = 1000;
+performance.now = () => clock * 1000;
+const player = (room) => {
+  const sent = [];
+  const paid = [];
+  const ice = { camp: null, setCrowd: noop };
+  const net = { client: { isOnline: true, room }, selfId: 1, remotes: { map: new Map([[2, {}]]) }, sendQuest: (...q) => (sent.push(q), true) };
+  const handles = { net, events: {}, phone: { sceneShot: noop }, worldClock: { dayShift: 0 }, minigames: { whenLoaded: (fn) => fn(null, ice) } };
+  let frame;
+  const pf = R.feature.mount({
+    get: (k) => handles[k],
+    push: (q) => paid.push(q),
+    toast: noop,
+    onFrame: (_stage, fn) => (frame = fn),
+    onDispose: noop,
+    debug: noop,
+  });
+  pf.force(5000);
+  const tick = (sec = 0) => {
+    clock += sec;
+    frame({ playing: true, state: { time: 5000 } });
+  };
+  tick();
+  return { sent, paid, ice, net, pf, tick };
+};
+const DAY = 4;
+let A = player("a");
+A.ice.onGiant(17);
+A.tick();
+A.net.client.isOnline = false;
+A.tick(R.HOLD_S);
+A.net.client.isOnline = true;
+ok(A.paid.length === 1 && storage.getItem("levi.pike.won") === `a:${DAY}`, "a win is remembered even when the connection drops during the hold");
+A.sent.length = 0;
+A.tick(R.REMIND_S);
+ok(JSON.stringify(A.sent) === JSON.stringify([["done", "pike", [DAY, 1]]]), "the winner reminds the room");
+A.tick(1);
+ok(A.sent.length === 1, "but not every frame");
+A.net.onQuest(2, "Two", "done", "pike", [DAY]);
+A.tick();
+ok(A.sent.length === 2, "and answers a rival's claim at once");
+A.net.client.room = "b";
+A.tick(R.REMIND_S);
+ok(A.sent.length === 2 && A.pf.claims.won(DAY), "a win does not end the frenzy in another room");
+A = player("a");
+A.ice.onGiant(17);
+A.tick();
+A.tick(R.HOLD_S);
+ok(!A.paid.length && A.sent.some((q) => q[2][1] === 1), "after a reload the winner is not paid again and still reminds the room");
 
 const s = { stats: { money: 10, fun: 5 } };
 R.applyPikeCommand(s, { type: "pike", kg: 16 });

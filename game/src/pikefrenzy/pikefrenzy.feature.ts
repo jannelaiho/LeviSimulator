@@ -55,6 +55,9 @@ export default defineFeature("pikefrenzy", {
     let unsent = false;
     let remindAt = 0;
     let restored: Window | null = null;
+    let room = "";
+    let claimKey = "";
+    let wonKey = storedWin();
     const self = (): number => (net.client.isOnline ? net.selfId : 0);
     const winKey = (day: number): string => `${net.client.room}:${day}`;
     const live = (): boolean => !!pf.win && !pf.claims.decided(pf.win.day);
@@ -103,19 +106,27 @@ export default defineFeature("pikefrenzy", {
       const cur = pf.win;
       if (!cur || t < cur.start || t >= cur.end) pf.win = pf.forced && t >= pf.forced.start && t < pf.forced.end ? pf.forced : windowAt(t);
       const w = pf.win;
+      if (net.client.isOnline && net.client.room !== room) {
+        room = net.client.room;
+        pf.claims.changeRoom();
+      }
       if (w && w !== restored && net.client.isOnline) {
         restored = w;
-        if (storedWin() === winKey(w.day)) pf.claims.restore(w.day);
+        if (wonKey.endsWith(`:${w.day}`)) pf.claims.restore(w.day);
       }
-      if (w && nowSec() >= remindAt && pf.claims.won(w.day) && net.remotes.map.size && net.sendQuest("done", PIKE_QID, [w.day, 1]))
-        remindAt = nowSec() + REMIND_S;
+      if (w && nowSec() >= remindAt && pf.claims.won(w.day)) {
+        const here = net.remotes.map.size > 0 && wonKey === winKey(w.day);
+        if (!here || net.sendQuest("done", PIKE_QID, [w.day, 1])) remindAt = nowSec() + REMIND_S;
+      }
       if (unsent && landed && (!net.client.isOnline || net.sendQuest("done", PIKE_QID, [landed]))) {
         unsent = false;
+        claimKey = net.client.isOnline ? winKey(landed) : "";
         pf.claims.rehold(landed, nowSec());
       }
       // settled against the day it was landed on: the window may have closed during the hold
       if (landed && !unsent && pf.claims.settle(landed, nowSec())) {
-        if (net.client.isOnline) storeWin(winKey(landed));
+        wonKey = claimKey;
+        if (claimKey) storeWin(claimKey);
         landed = 0;
         ctx.push({ type: "pike", kg: landedKg });
         ctx.toast("You landed the giant pike first! The whole lake saw it.", "good");

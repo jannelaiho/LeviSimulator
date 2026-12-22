@@ -328,8 +328,8 @@ const onFrame = (k: Live, f: FrameInfo): void => {
     stop(k);
     k.resultT = 0;
   }
-  // a live race against other players has its own readout (src/race): no ghost alongside it
-  if (k.ctx.maybe("race")?.busy()) {
+  // a live race and the run of the day have their own readout: no ghost alongside them
+  if (k.ctx.maybe("race")?.busy() || k.ctx.maybe("dayrun")?.busy()) {
     if (k.course || k.resultT > 0) stop(k);
     k.resultT = 0;
     return;

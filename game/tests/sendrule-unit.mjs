@@ -130,7 +130,8 @@ const room = Object.assign(Object.create(Room.prototype), {
   history: [],
   dpHolder: null,
 });
-for (const quiet of ["expireHeld", "snowSweep", "snowSent", "statsTick", "reap", "releaseCars", "viewersSoon", "broadcast"]) room[quiet] = () => {};
+for (const quiet of ["expireHeld", "snowSweep", "snowSent", "statsTick", "reap", "releaseCars", "viewersSoon", "broadcast", "saveRoster"])
+  room[quiet] = () => {};
 const enter = (name, fx, watch) => {
   const ws = { name, serializeAttachment() {} };
   const conn = { a: { room: "levi", id: 0, nick: "", look: null, s: null, rx: 0 } };

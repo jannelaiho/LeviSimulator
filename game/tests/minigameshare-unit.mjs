@@ -96,6 +96,9 @@ check(f.onMsg(2, "mark", [2, 76, 1, 0, 500, 0, 0], 2) === null, "a throw from an
 check(f.mySeat() === -1, "we have no seat before the host gives one");
 r = f.onMsg(2, "open", open(2, 77, { seats: m.packSeats(seats), f1: me }), 3);
 check(f.mySeat() === 3, "the host's roster gives us seat 3");
+const noId = new m.MolkkyFollow(() => 0);
+noId.onMsg(2, "open", open(2, 77, { seats: m.packSeats(seats), f1: me }), 3);
+check(noId.mySeat() === -1, "a player without an id does not take the free seat");
 check(f.onMsg(me, "mark", [2, 77, 3, 0, 500, 0, 0], 3)?.seat === 3, "a friend throws from their own seat");
 check(f.onMsg(me, "mark", [2, 77, 0, 0, 500, 0, 0], 3) === null, "but not from the host's");
 const done = [2, 77, 1, a, b, m.packSeats(seats), m.resultCode(3, -1), 7];
@@ -266,10 +269,11 @@ const game = {
   hostGone: noop,
 };
 handles.minigames = { whenLoaded: (fn) => fn(game, {}) };
+let frame = noop;
 m.shareFeature.mount({
   get: (k) => handles[k],
   state: () => ({ player: { x: 0, z: 0, mode: "walk" }, stats: { money: 100 } }),
-  onFrame: noop,
+  onFrame: (_at, fn) => (frame = fn),
   onDispose: noop,
   debug: noop,
 });
@@ -284,6 +288,145 @@ sent.length = 0;
 const kept = m.packSeats([...fresh.seats, { score: 0, misses: 0, out: false }]);
 handles.net.hearQuest(2, "Two", "open", "molkky", open(2, 1, { seats: kept, f1: 5 }));
 check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "a refunded friend tells the returning host they are gone");
+
+{
+  const clock = performance.now;
+  const wall = Date.now;
+  let t = 1e6;
+  let slept = 0;
+  performance.now = () => t;
+  Date.now = () => t + slept;
+  let gone = 0;
+  const turns = [];
+  const { net } = handles;
+  net.resumed = true;
+  net.sendQuest = (...q) => !!sent.push(q);
+  Object.assign(game, {
+    hosting: false,
+    guest: true,
+    active: true,
+    phase: "aim",
+    hostGone: () => gone++,
+    remoteResult: noop,
+    guestRoster: (_g, _n, again) => turns.push(again),
+  });
+  const me = (score, misses) => ({ seats: m.packSeats([...fresh.seats, { score, misses, out: false }]), turn: 3, f1: 5 });
+  const hostSays = (extra) => net.hearQuest(2, "Two", "open", "molkky", open(2, 1, extra));
+  const drop = (secs) => {
+    Object.assign(net, { selfId: 0 });
+    net.client.isOnline = false;
+    frame();
+    t += secs * 1000;
+    frame();
+  };
+  const back = (id = 5, resumed = true) => {
+    Object.assign(net, { selfId: id, resumed });
+    net.client.isOnline = true;
+    frame();
+  };
+  const marks = () => sent.splice(0).filter((q) => q[0] === "mark");
+  const start = () => {
+    gone = 0;
+    game.phase = "aim";
+    net.hearQuest(2, "Two", "leave", "molkky", [2, 1]);
+    gone = 0;
+    back();
+    hostSays(me(12, 0));
+    marks();
+  };
+  const throwOne = () => {
+    game.share.threw(3, 0.1, 0.5, { x: 1, z: 1 });
+    game.phase = "wait";
+  };
+
+  start();
+  drop(20);
+  check(!gone, "a friend whose connection is away for 20 s stays in the game");
+  throwOne();
+  check(!marks().length, "a throw made meanwhile cannot be sent yet");
+  back();
+  t += 9000;
+  frame();
+  check(!gone, "the host then has a while to be heard again");
+  hostSays(me(12, 0));
+  const again = marks();
+  check(again.length === 1 && again[0][2][2] === 3, "the host still waits for the throw, so it is sent");
+  t += 3000;
+  hostSays(me(12, 0));
+  check(!marks().length, "but not with every word from the host");
+  t += 6000;
+  hostSays(me(12, 0));
+  check(marks().length === 1, "until it is answered it is tried again, since the room may have refused it");
+  net.hearQuest(2, "Two", "done", "molkky", [2, 1, 3, ...m.packPins([]), me(15, 0).seats, m.resultCode(0, -1), 3]);
+  t += 9000;
+  hostSays({ ...me(15, 0), turn: 0 });
+  check(!marks().length, "after its result it is not");
+
+  start();
+  throwOne();
+  marks();
+  drop(20);
+  back();
+  turns.length = 0;
+  hostSays(me(12, 1));
+  hostSays(me(12, 1));
+  check(!marks().length && turns.join() === "true,false", "a friend who missed a whole round gets a new turn, once");
+
+  start();
+  throwOne();
+  marks();
+  t += 1000;
+  drop(2);
+  back();
+  hostSays(me(12, 0));
+  check(marks().length === 1, "a throw from just before the drop is sent as soon as the host is heard again");
+
+  start();
+  throwOne();
+  marks();
+  turns.length = 0;
+  hostSays({ ...me(12, 3), seats: m.packSeats([...fresh.seats, { score: 12, misses: 3, out: true }]) });
+  check(turns.join() === "false", "a throw that put them out gives no new turn");
+
+  start();
+  drop(26);
+  check(gone === 1, "away for too long, they get their stake back");
+  start();
+  drop(5);
+  back(8);
+  check(gone === 1, "so do they when they come back under another id, which the host does not know");
+  start();
+  drop(5);
+  back(5, false);
+  check(gone === 1, "or as somebody new");
+  start();
+  drop(0);
+  slept += 60_000;
+  frame();
+  check(gone === 1, "time a phone spent asleep counts");
+  back();
+  performance.now = clock;
+  Date.now = wall;
+}
+{
+  const g = Object.create(m.Molkky.prototype);
+  let begun = 0;
+  Object.assign(g, { guest: true, mySeat: 3, turn: 3, phase: "wait", players: [{}, {}, {}, {}], beginTurn: () => begun++ });
+  const heard = { turn: 3, friends: [5, 0], seats: seats.map(() => ({ score: 5, misses: 0, out: false })) };
+  g.guestRoster(heard, []);
+  check(!begun, "a friend waiting for their own throw's result does not throw again");
+  g.guestRoster(heard, [], true);
+  check(begun === 1, "but does when the result was missed and it is their turn anew");
+  const wonBy = (seat) => ({ ...heard, seats: heard.seats.map((q, i) => (i === seat ? { ...q, score: 50 } : q)) });
+  let t = table({ phase: "wait", turn: 3 });
+  t.g.guestRoster(wonBy(3), [], true);
+  t.g.hostGone();
+  check(t.ends().length === 1 && t.ends()[0].won && t.ends()[0].pot === 40, "a friend who missed the news of their own win gets the pot, once");
+  t = table({ phase: "wait", turn: 3 });
+  t.g.guestRoster(wonBy(1), []);
+  t.g.hostGone();
+  check(t.ends().length === 1 && !t.ends()[0].won && !t.ends()[0].refund, "and one who missed somebody else's has lost");
+}
 
 if (failures) {
   console.log(`\n${failures} check(s) failed`);

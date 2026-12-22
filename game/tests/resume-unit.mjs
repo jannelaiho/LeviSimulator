@@ -4,7 +4,7 @@ import { installStorageStub } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { HeldSlots, hasPlace, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING } from "./src/net/resume.ts";`,
+    contents: `export { HeldSlots, hasPlace, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING, SeatPatience, SEAT_WAIT_S, BACK_WAIT_S, sameRide } from "./src/net/resume.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -14,7 +14,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { HeldSlots, hasPlace, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING } = await import(
+const { HeldSlots, hasPlace, keepsSlot, RESUME_GRACE_MS, CLOSE_RECONNECTING, SeatPatience, SEAT_WAIT_S, BACK_WAIT_S, sameRide } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 
@@ -163,6 +163,22 @@ const asleep = () => {
 ok(lostThen(asleep) === false, "time a phone spent asleep counts");
 ok(lostThen(() => (nc.stop(), nc.start())) === false, "leaving on purpose gives the slot up at once");
 ok(lostThen(() => (nc.switchRoom("other"), undefined)) === false, "so does changing rooms");
+
+const ride = { x: 0, z: 0, kind: "car", nick: "Aino" };
+ok(sameRide(ride, { x: 20, z: 0, kind: "car" }, "Aino2"), "the car beside us is ours, whatever its driver is called now");
+ok(sameRide(ride, { x: 400, z: 0, kind: "car" }, "Aino"), "a driver back from a lost connection far ahead still has us aboard");
+ok(!sameRide(ride, { x: 400, z: 0, kind: "car" }, "Boris"), "a stranger with the driver's old id does not");
+ok(!sameRide(ride, { x: 400, z: 0, kind: "snowmobile" }, "Aino"), "nor does the driver in something else far away");
+
+const seat = new SeatPatience();
+ok(!seat.tick(true, 1), "with a steady connection a lost ride is not waited for");
+ok(seat.tick(false, 1) && seat.tick(false, 60), "while the connection is away nothing seen of the ride counts");
+ok(seat.tick(true, 1) && seat.tick(true, BACK_WAIT_S - 1.5), "nor in the first moments back");
+ok(!seat.tick(true, 1), "after that the ride counts again");
+seat.tick(false, 1);
+seat.reset();
+ok(!seat.tick(true, 0), "a new ride starts without the old one's trouble");
+ok(SEAT_WAIT_S * 1000 < RESUME_GRACE_MS, "a seat is given up before the room gives up the player");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

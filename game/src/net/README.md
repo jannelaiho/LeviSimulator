@@ -35,8 +35,12 @@ their id and nick are not given to anyone else, and a newcomer's welcome lists t
   session in the stats. A hello after that is a new arrival.
 
 The expiry is a `setTimeout`, which keeps the Durable Object awake (not hibernated) for at most the grace after
-a drop. If the object is evicted anyway (a deploy), every socket closes with it, and each client's next welcome
-rebuilds its roster, so a lost hold leaves no frozen player behind.
+a drop.
+
+- **Restart:** a deploy closes every socket and starts the room again. The room keeps its roster (page token, id,
+  nick, look and parked cars) in storage, and a room that starts without the connections in it holds those slots for a
+  fresh grace. A release is then the same as a short drop for everyone: ids, passengers, group quests and bets carry on,
+  and nobody "flies home". What lies on the ground (`drops`) is kept in storage too.
 
 The client ignores `re` after two late greetings in a row (`NetClient.lateHellos`): the first made a new slot and its
 welcome was lost, so what the room did not keep is gone although the second one resumes.

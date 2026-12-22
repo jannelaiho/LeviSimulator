@@ -231,6 +231,7 @@ const RIVAL_NEAR = 4;
 const KEEP_BONUS = 0.8;
 let rival: { for: ContextAction; alt: Avail } | null = null;
 const PEOPLE = new Set(["talk", "bum", "social:give", "crime:pickpocket"]);
+const DOORS = new Set(["door", "cabin:door"]);
 function hasAction(cand: { e: Avail }[], id: string): boolean {
   for (const q of cand) if (q.e.a.id === id) return true;
   return false;
@@ -249,8 +250,8 @@ function targetCost(e: Avail, s: SimState): { c: number; d: number; x: number; z
   const d = Math.max(0.25, Math.hypot(p.x - me.x, p.z - me.z) - (p.r ?? 0));
   const f = aimAt(me.x, me.z, me.yaw, p.x, p.z);
   let c = d / (0.3 + f);
-  const faced = e.a.id === "door" && ((f >= DOOR_AIM && d < DOOR_NEAR) || (d < DOOR_TOUCH && f >= 0.25));
-  if (faced) c *= DOOR_BONUS;
+  const faced = DOORS.has(e.a.id) && ((f >= DOOR_AIM && d < DOOR_NEAR) || (d < DOOR_TOUCH && f >= 0.25));
+  if (faced && e.a.id === "door") c *= DOOR_BONUS;
   if (committed && committed.a === e.a) c *= KEEP_BONUS;
   return { c, d, x: p.x, z: p.z, faced };
 }
@@ -273,6 +274,7 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   if (cand.length < 2) return list;
   if (cand.some((q) => q.e.a.id === "door" && (q.faced || q.d < DOOR_TOUCH))) for (const q of cand) if (q.e.a.id === "crime:pickpocket") q.c += 1e3;
   if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
+  if (cand.some((q) => q.e.a.id === "cabin:door" && q.faced)) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   if (hasAction(cand, "conga:join")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   // are about equal, so the prompt already showing kept E: walking up before they lit up never offered it.
   if (hasAction(cand, "bum")) for (const q of cand) if (q.e.a.id === "talk") q.c += 1e3;

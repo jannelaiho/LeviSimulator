@@ -235,6 +235,12 @@ try {
     ok(first() === "quest", `a quest giver beside a parked car, a passer-by, someone asking for a cigarette and a busking spot gets E (${first()})`);
     crowd.push(person("door", 500, 0, -1.5));
     ok(first() === "door", `a door you face still beats the quest giver behind you (${first()})`);
+    crowd.splice(0).forEach((off) => off());
+    crowd.push(person("social:give", 648, 0.2, -0.4), person("cabin:door", 610, 0, -1));
+    ok(first() === "cabin:door", `a cabin door you face beats the friend beside you (${first()})`);
+    crowd.pop()();
+    crowd.push(person("cabin:door", 610, 0, 1));
+    ok(first() === "social:give", `a cabin door behind you leaves E to the friend (${first()})`);
   } finally {
     for (const off of crowd) off();
     log.length = 0;

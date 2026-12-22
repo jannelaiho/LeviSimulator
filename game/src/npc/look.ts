@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { MINIMAL } from "../render/minimal";
 import { FEAT, type Look } from "./rig";
 import type { Rng } from "./rng";
 
@@ -157,6 +158,17 @@ export function setLookTweak(f: ((l: Look, outfit: Outfit) => Look) | null): voi
   lookTweak = f;
 }
 
+const MINIMAL_LOOK: Partial<Look> = {
+  jacket: C("#d94f3a"),
+  pants: C("#262d42"),
+  hat: C("#f0a83c"),
+  glove: C("#262d42"),
+  boot: C("#262d42"),
+  scarf: C("#fbf7f0"),
+  gear: C("#f0a83c"),
+  bulk: 1,
+  feat: 0,
+};
 export function playerLook(): Look {
   return {
     jacket: C("#ff5a1f"),
@@ -177,6 +189,7 @@ export function playerLook(): Look {
     stoop: 0,
     limb: 1,
     seed: 0.61,
+    ...(MINIMAL ? MINIMAL_LOOK : {}),
   };
 }
 

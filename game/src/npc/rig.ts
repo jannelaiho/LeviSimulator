@@ -1,5 +1,6 @@
 import { loc } from "./localMatrix";
 import * as THREE from "three";
+import { MINIMAL } from "../render/minimal";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box as roundBox } from "../world/mesh";
 import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth";
@@ -1449,6 +1450,59 @@ function pelvisGeo(): THREE.BufferGeometry {
   return rough(setBare(prep(c), b), 0.8);
 }
 
+const MIN_BELL = [
+  [0.0, -0.3],
+  [0.25, -0.3],
+  [0.262, -0.27],
+  [0.245, -0.05],
+  [0.21, 0.2],
+  [0.17, 0.42],
+  [0.115, 0.56],
+  [0.06, 0.62],
+];
+function minimalParts(): [number, THREE.BufferGeometry][] {
+  const INK = 0x262d42;
+  const lathe = (pts: number[][], seg: number) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
+  const bell = (seg: number) => prep(lathe(MIN_BELL, seg)).scale(1, 1, 0.84);
+  const limb = (r0: number, r1: number, len: number) => prep(lathe([[0, -len - r1], [r1 * 0.75, -len - r1 * 0.66], [r1, -len], [r0, 0], [r0 * 0.75, r0 * 0.66], [0, r0]], 14));
+  const dome = (r: number, y: number, src = INST) => prep(new THREE.SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), WHITE, src).translate(0, y, 0);
+  const head = (w: number, h: number) => prep(new THREE.SphereGeometry(0.15, w, h)).translate(0, 0.14, 0);
+  const eye = (x: number) => fixed(new THREE.SphereGeometry(0.017, 10, 8), INK, 0, BLINK).translate(x, 0.13, -0.144);
+  const beard = prep(new THREE.SphereGeometry(0.125, 16, 10), WHITE, ACC, FEAT.BEARD).scale(1, 1.05, 0.7).translate(0, 0.03, -0.085);
+  const cap = (r: number) => dome(r, 0).scale(1, 1.12, 1).rotateX(0.16).translate(0, 0.168, 0.004);
+  const ski = merge(
+    prep(new THREE.CylinderGeometry(0.045, 0.045, 0.018, 16)).scale(1, 1, 1.6).translate(0, -0.117, 0.72),
+    prep(new THREE.BoxGeometry(0.09, 0.018, 1.5)).translate(0, -0.117, -0.03),
+    prep(new THREE.BoxGeometry(0.09, 0.018, 0.2)).rotateX(0.4).translate(0, -0.08, -0.87),
+  );
+  const leg = prep(new THREE.CapsuleGeometry(0.078, 0.78, 3, 10)).translate(0, -0.45, 0);
+  const lowArm = (x: number) => prep(new THREE.CapsuleGeometry(0.064, 0.42, 3, 8)).translate(x, 0.255, 0);
+  return [
+    [PART.Pelvis, prep(new THREE.SphereGeometry(0.16, 14, 10))],
+    [PART.Torso, bell(28)],
+    [PART.Scarf, prep(new THREE.TorusGeometry(0.095, 0.042, 10, 24)).rotateX(Math.PI / 2).translate(0, 0.585, 0)],
+    [PART.Head, merge(head(26, 18), eye(-0.05), eye(0.05), beard)],
+    [PART.Beanie, merge(cap(0.16), prep(new THREE.SphereGeometry(0.042, 14, 10)).translate(0, 0.37, 0.034))],
+    [PART.Helmet, cap(0.168)],
+    [PART.Fur, merge(cap(0.16), prep(new THREE.TorusGeometry(0.145, 0.034, 8, 22)).rotateX(Math.PI / 2 + 0.16).translate(0, 0.18, 0.004))],
+    [PART.UArm, limb(0.068, 0.062, UARM)],
+    [PART.FArm, limb(0.062, 0.055, FARM - 0.03)],
+    [PART.Glove, prep(new THREE.SphereGeometry(0.06, 14, 10)).translate(0, -FARM - 0.03, 0)],
+    [PART.Thigh, limb(0.09, 0.076, THIGH)],
+    [PART.Shin, limb(0.076, 0.066, SHIN - 0.04)],
+    [PART.Boot, dome(1, 0).scale(0.078, 0.13, 0.135).translate(0, -0.105, -0.035)],
+    [PART.Ski, ski],
+    [PART.Pole, merge(fixed(new THREE.CylinderGeometry(0.01, 0.01, 1.1, 6), INK).translate(0, -0.53, 0), fixed(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 14), INK).translate(0, -1.0, 0))],
+    [PART.LowBody, merge(bell(14), lowArm(-0.2), lowArm(0.2))],
+    [PART.LowHead, merge(head(12, 8), prep(new THREE.SphereGeometry(0.16, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), WHITE, ACC).translate(0, 0.17, 0.004))],
+    [PART.LowLeg, leg],
+    [
+      PART.LowFull,
+      merge(bell(10).translate(0, 0.97, 0), head(8, 6).translate(0, 1.57, 0), prep(new THREE.CapsuleGeometry(0.08, 0.6, 1, 6), 0x404040).translate(-0.09, 0.4, 0), prep(new THREE.CapsuleGeometry(0.08, 0.6, 1, 6), 0x404040).translate(0.09, 0.4, 0)),
+    ],
+  ];
+}
+
 let GEOS: THREE.BufferGeometry[] | null = null;
 function geometries(): THREE.BufferGeometry[] {
   if (GEOS) return GEOS;
@@ -1490,6 +1544,7 @@ function geometries(): THREE.BufferGeometry[] {
     smallGeo(),
     rocketGeo(),
   ];
+  if (MINIMAL) for (const [part, g] of minimalParts()) GEOS[part] = g;
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
   return GEOS;
 }
@@ -1619,7 +1674,7 @@ void main() {`,
 {
   // subtle fabric / skin mottling, faded out where it would alias (far away)
   vec3 q = vNpcP * 34.0;
-  float fade = clamp(1.6 - length(fwidth(q)), 0.0, 1.0);
+  float fade = ${MINIMAL ? "0.0" : "clamp(1.6 - length(fwidth(q)), 0.0, 1.0)"};
   diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * 0.11 * fade;
 }`,
       )

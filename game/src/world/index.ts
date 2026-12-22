@@ -6,6 +6,7 @@ import { SlopeJumps } from "./slopeJumps";
 import { SlopeShapes } from "./slopeShapes";
 import { findMegaJumps } from "./megaJumps";
 import * as THREE from "three";
+import { MINIMAL } from "../render/minimal";
 import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../types";
 import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
 import { fellY } from "./fell";
@@ -507,7 +508,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const lightSources: LightSource[] = [];
   await reportLoad("Building Sirkka…", onProgress);
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
-  if (place.snow) applyRoofSnow(town.roofMat, terrain.detailTex);
+  if (place.snow && !MINIMAL) applyRoofSnow(town.roofMat, terrain.detailTex);
   const tuikku = TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group);
   let liftClock: number | null = null;
   const lifts = new Lifts(hf, features, glow, lightSources);
@@ -537,8 +538,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const sky = new Sky(scene);
   terrain.uniforms.uIceHorizon.value = sky.fog.color;
   terrain.uniforms.uIceZenith.value = sky.zenithColor;
-  applyTimberGlass(town.wallMat, terrain.detailTex, sky.fog.color, false);
-  applyTimberGlass(town.logMat, terrain.detailTex, sky.fog.color, true);
+  if (!MINIMAL) {
+    applyTimberGlass(town.wallMat, terrain.detailTex, sky.fog.color, false);
+    applyTimberGlass(town.logMat, terrain.detailTex, sky.fog.color, true);
+  }
   lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z)));
   const pool = new LightPool(scene, lightSources, 8);
   const extras: ExtraSolids[] = [];

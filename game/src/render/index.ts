@@ -11,6 +11,9 @@ import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
 import { TERRAIN_SHADE_P } from "./next/terrainShade";
+import { MINIMAL, declutter, patchMinimalChunks } from "./minimal";
+
+if (MINIMAL) patchMinimalChunks();
 
 export { quality, mountQualitySetting } from "./quality";
 
@@ -67,7 +70,7 @@ const FinalShader = {
       // soft vignette
       vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
       c *= 1.0 - (0.22 + 0.1 * uNight) * smoothstep(0.25, 1.05, length(d));
-      gl_FragColor = vec4(lsAces(c * uExposure), 1.0);
+      ${MINIMAL ? "c = clamp(texture2D(tDiffuse, vUv).rgb, 0.0, 1.0); gl_FragColor = vec4(c, 1.0);" : "gl_FragColor = vec4(lsAces(c * uExposure), 1.0);"}
       gl_FragColor = sRGBTransferOETF(gl_FragColor);
       // ordered-ish dither against banding in the sky gradient
       float n = fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453);
@@ -112,6 +115,7 @@ export class Graphics {
   private shadowCadence = new ShadowCadence();
   private lastFocus = new THREE.Vector3(NaN, 0, 0);
   night = 0;
+  private declutterIn = 0;
   spec: TierSpec;
 
   constructor(
@@ -172,7 +176,7 @@ export class Graphics {
       this.bloom?.dispose();
       this.composer = this.renderPass = this.bloom = this.final = null;
     }
-    if (this.bloom) this.bloom.enabled = s.bloom;
+    if (this.bloom) this.bloom.enabled = s.bloom && !MINIMAL;
     this.applyStyle();
     this.resize();
     const was = r.shadowMap.enabled;
@@ -218,7 +222,8 @@ export class Graphics {
       }
       this.style.setSamples(s.msaa);
       this.style.aoScale = stylePrefs.lighting ? s.ao : 0;
-      this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
+      this.style.ao = MINIMAL ? 0.5 : 1;
+      this.style.line = !MINIMAL && s.outlines && stylePrefs.outlines ? 1 : 0;
       this.style.lineFar = s.ao > 0 ? 150 : 110;
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
@@ -355,7 +360,11 @@ export class Graphics {
       sunHaze = SUN_HAZE_DIR[3];
       TERRAIN_SHADE_P[2] = SUN_HAZE_DIR[3] = 0;
     }
-    const lit = this.spec.styleLight && stylePrefs.lighting;
+    const lit = !MINIMAL && this.spec.styleLight && stylePrefs.lighting;
+    if (MINIMAL && this.declutterIn-- <= 0) {
+      this.declutterIn = 30;
+      declutter(this.scene);
+    }
     STYLE_L[0] = lit ? 0.5 : 0;
     STYLE_L[1] = lit ? (outdoor ? 0.35 + 0.25 * this.night : 0.3) : 0;
     if (outdoor) STYLE_RIM.set([0.42 + 0.2 * (1 - this.night), 0.58 + 0.1 * (1 - this.night), 1.0, 0]);

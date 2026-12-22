@@ -1,6 +1,7 @@
 import { VILLAGE_LIGHT_GLSL } from "./villageLight";
 import { WIDE_STREETS } from "../place/venues";
 import * as THREE from "three";
+import { MINIMAL, MIN_ROAD } from "../render/minimal";
 import type { Pt, RoadKind, WorldFeatures } from "../types";
 import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -103,6 +104,7 @@ export class RoadSurface {
 
     const mk = (paths: boolean) => {
       const m = new THREE.MeshLambertMaterial({ transparent: paths, depthWrite: !paths });
+      if (MINIMAL) m.defines = { ...m.defines, MIN_RAW: "" };
       m.polygonOffset = true;
       m.polygonOffsetFactor = -2;
       m.polygonOffsetUnits = -6;
@@ -164,7 +166,7 @@ float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.
 float nz(vec2 p) { return texture2D(uDetail, p).r; }${STREET_GLSL.common}
 ${VILLAGE_LIGHT_GLSL}`,
           )
-          .replace("#include <map_fragment>", ROAD_F + STREET_GLSL.frag)
+          .replace("#include <map_fragment>", ROAD_F + STREET_GLSL.frag + (MINIMAL ? MIN_ROAD : ""))
           .replace(
             "#include <normal_fragment_maps>",
             `#include <normal_fragment_maps>

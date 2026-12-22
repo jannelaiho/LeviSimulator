@@ -2,6 +2,7 @@ import { FLOOD_TINT_GLSL } from "./lights";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { wxBareU, wxPowderU } from "../weather/state";
 import * as THREE from "three";
+import { MINIMAL, MIN_TERRAIN, MIN_TERRAIN_EMISSIVE } from "../render/minimal";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
@@ -512,6 +513,7 @@ function terrainMaterial(
 ): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ map: texture });
   const isDetail = !!hf;
+  if (MINIMAL) mat.defines = { ...mat.defines, MIN_RAW: "" };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       ...u.villageLight,
@@ -578,9 +580,9 @@ vWN = objectNormal;`,
     shader.vertexShader = vs;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\n" + COMMON_F)
-      .replace("#include <map_fragment>", "#include <map_fragment>\n" + SURFACE_F)
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + NORMAL_F)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + EMISSIVE_F);
+      .replace("#include <map_fragment>", "#include <map_fragment>\n" + (MINIMAL ? MIN_TERRAIN : SURFACE_F))
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (MINIMAL ? "" : NORMAL_F))
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + (MINIMAL ? MIN_TERRAIN_EMISSIVE : EMISSIVE_F));
   };
   mat.customProgramCacheKey = () => (isDetail ? "terrain-detail" : "terrain-base");
   return mat;

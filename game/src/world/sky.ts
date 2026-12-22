@@ -1,5 +1,6 @@
 // Polar-night sky: gradient dome with moon, stars, aurora, lights and fog.
 import * as THREE from "three";
+import { MINIMAL, MIN_SKY, MIN_SKY_VARS, minimalLight, minimalUniforms } from "../render/minimal";
 import { rng } from "./util";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
 import { Aurora } from "../render/aurora";
@@ -115,6 +116,7 @@ export class Sky {
         uCloudLit: { value: new THREE.Color() },
         uCloudDark: { value: new THREE.Color() },
         uCirrus: { value: 0 },
+        ...(MINIMAL ? minimalUniforms() : {}),
       },
       vertexShader: `
         varying vec3 vDir;
@@ -132,6 +134,7 @@ export class Sky {
         uniform float uSunAmt, uCover, uOct, uCirrus;
         uniform vec2 uCloudOff;
         varying vec3 vDir;
+        ${MINIMAL ? MIN_SKY_VARS : ""}
         float hash(vec2 p) {
           p = fract(p * vec2(123.34, 456.21));
           p += dot(p, p + 45.32);
@@ -232,6 +235,7 @@ export class Sky {
           }
           float m = dot(d, uMoonDir);
           col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (1.0 - cloudA) * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
+          ${MINIMAL ? MIN_SKY : ""}
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -430,6 +434,7 @@ export class Sky {
     u.uSunAmt.value = S * (1 - cl) * (1 - cl) * (1 - bz) * THREE.MathUtils.smoothstep(_pos.alt / DEG, 0, 1.5);
     if (S > 0.001) this.sunDir.copy(_sunDir).normalize();
     this.setClouds(t, S, cl, bz);
+    if (MINIMAL) minimalLight(Math.min(1, Math.max(t * 0.75, S * 1.4)));
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
     this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());

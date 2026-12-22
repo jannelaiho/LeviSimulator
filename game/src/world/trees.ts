@@ -1,5 +1,6 @@
 // Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
 import * as THREE from "three";
+import { MINIMAL, MIN_COL, MIN_TREE, minimalTree, paintMinimalImpostors } from "../render/minimal";
 import { season } from "../season";
 import { alpineModel, loadAlpine } from "./alpine";
 import { surveyM } from "./fell";
@@ -12,6 +13,12 @@ import { ParkingGroup } from "../render/parking";
 import { ViewGate } from "../render/viewGate";
 import { TOUCH } from "../ui/device";
 import { SPRUCE_HD, SPRUCE_LOW, SPRUCE_LOW_FAR, SPRUCE_MID, spruceCrown, type SpruceShape, type SprucePalette } from "./spruce";
+
+const MIN_CROWN = `
+#include <color_vertex>
+#ifdef USE_INSTANCING
+vColor.rgb = color.r > 0.5 ? minTree(instanceMatrix[3].xz, instanceMatrix[3].y, floor(color.g * 4.0 + 0.5)) : ${MIN_COL.trunk};
+#endif`;
 
 const SMALL = 225;
 const GROUP = 3;
@@ -132,6 +139,7 @@ class G {
 const mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, t);
 
 function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void, crown: SpruceShape = SPRUCE_LOW): THREE.BufferGeometry {
+  if (MINIMAL) return minimalTree(type);
   const g = new G();
   const simple = lod === 1;
   if (type === 0) {
@@ -291,6 +299,7 @@ function hdClump(g: G, x: number, y: number, z: number, w: number, ht: number, r
 const SPRUCE_PALETTE: SprucePalette = { mix, green: GREEN, green2: GREEN2, under: UNDER, snow: SNOW, shade: SNOW_SHADE, clump: CLUMP };
 
 function treeGeometryHd(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
+  if (MINIMAL) return minimalTree(type);
   const g = new G();
   if (type === 0 && lod === 0) {
     g.tube(0.018, 0.012, 0, 0.14, 4, BARK);
@@ -413,6 +422,7 @@ function impostorTexture(): THREE.CanvasTexture {
     x.fillStyle = "#222";
     for (let k = 0; k < 10; k++) x.fillRect(cx - 4, H - 20 - k * 18, 5, 3);
   }
+  if (MINIMAL) paintMinimalImpostors(x, W, H);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.generateMipmaps = false;
@@ -807,7 +817,12 @@ export class Forest {
     });
     this.geos = geos;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    mat.onBeforeCompile = (sh) => {
+    if (MINIMAL) {
+      mat.defines = { MIN_RAW: "" };
+      mat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + MIN_TREE).replace("#include <color_vertex>", MIN_CROWN);
+      };
+    } else mat.onBeforeCompile = (sh) => {
       sh.uniforms.uSnowCover = this.snowCover;
       sh.uniforms.uWind = this.wind;
       sh.uniforms.uFill = this.fill;
@@ -1033,14 +1048,16 @@ export class Forest {
     const species = ["Spruce", "Tykky", "Pine", "Birch"] as const;
     for (const e of this.lodMeshes) {
       let geometry = set[e.t][e.lod];
-      if (on && e.lod === 0 && e.t !== 0) geometry = alpineModel(species[e.t]) ?? geometry;
+      if (!MINIMAL && on && e.lod === 0 && e.t !== 0) geometry = alpineModel(species[e.t]) ?? geometry;
       e.m.geometry = geometry;
     }
   }
 
   private makeImpostorMaterial(): THREE.MeshLambertMaterial {
     const mat = new THREE.MeshLambertMaterial({ map: impostorTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
+    if (MINIMAL) mat.defines = { MIN_RAW: "" };
     mat.onBeforeCompile = (sh) => {
+      if (MINIMAL) sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + MIN_TREE);
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <defaultnormal_vertex>",
@@ -1049,7 +1066,7 @@ vec3 toCam = cameraPosition - impP; toCam.y = 0.0; toCam = normalize(toCam + vec
 vec3 transformedNormal = normalize((viewMatrix * vec4(normalize(toCam * 0.45 + vec3(0.0, 0.9, 0.0)), 0.0)).xyz);`,
         )
         .replace("#include <uv_vertex>", `vMapUv = vec2((floor(instanceColor.g * 3.0 + 0.5) + uv.x) / 4.0, uv.y);`)
-        .replace("#include <color_vertex>", "vColor.rgb = vec3(instanceColor.r);")
+        .replace("#include <color_vertex>", MINIMAL ? "vColor.rgb = minTree(instanceMatrix[3].xz, instanceMatrix[3].y, floor(instanceColor.g * 3.0 + 0.5));" : "vColor.rgb = vec3(instanceColor.r);")
         .replace(
           "#include <project_vertex>",
           `vec3 impR = vec3(toCam.z, 0.0, -toCam.x);
@@ -1109,6 +1126,7 @@ gl_Position = projectionMatrix * mvPosition;`,
 }
 
 export function setForestNight(f: Forest, n: number): void {
+  if (MINIMAL) return;
   f.material.color.setScalar(1 + 1.2 * n);
   f.impostorMat.color.setScalar(1 + 1.2 * n);
   f.fill.value = 1 - n;

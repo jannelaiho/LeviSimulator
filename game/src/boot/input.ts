@@ -95,6 +95,15 @@ export const bindInput = (g: Game): void => {
     if (button === 0) brawl.swing(controls.down("ShiftLeft") || controls.down("ShiftRight") ? "haymaker" : "punch");
     else if (button === 2) brawl.swing("shove");
   };
+  controls.onLost = () => {
+    const { state } = run;
+    fHold = -1;
+    host.get("throws").cancel();
+    keys.cancel(state);
+    brawl.letGo();
+    host.get("snowball").release();
+    if (state.player.fastForward) commands.push({ type: "fastForward", on: false });
+  };
   controls.onRelease = (code) => {
     const { state } = run;
     wheels.onRelease(code);

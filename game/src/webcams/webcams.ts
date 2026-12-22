@@ -351,6 +351,7 @@ export class Webcams {
     else if (c === "KeyA" && !e.repeat) this.setAuto(!this.auto);
     else if ((c === "Enter" || c === "NumpadEnter" || c === "KeyT") && !e.repeat) this.d.net.openChat();
     else if (c === "KeyL" && !e.repeat) void this.share();
+    else if (c === "Tab") used = true;
     else if (c === "Escape" || c === "Backspace") {
       if (this.root.classList.contains("listing")) this.toggleList(false);
       else this.close();

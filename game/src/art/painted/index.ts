@@ -80,7 +80,7 @@ export default {
     people: drawn,
     body(m) {
       repaint(m, (sh) => {
-        sh.vertexShader = drawnPeopleVertex(sh.vertexShader);
+        sh.vertexShader = drawnPeopleVertex(sh.vertexShader, sh.fragmentShader);
         sh.fragmentShader = drawnPeople(sh.fragmentShader);
       });
       drawn(m);

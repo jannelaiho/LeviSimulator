@@ -307,6 +307,8 @@ export class NpcShare {
   private vans = new Map<number, VanCopy>();
   /** owner-slot keys of walkers I took over, and when: the owner's last poses of them are still on the way */
   private taken = new Map<number, number>();
+  /** taker -> the player whose villager it took last: that one may still walk off here */
+  private tookFrom = new Map<number, number>();
   /** take entries for the next message */
   private takes: number[][] = [];
   private toAdopt: Copy[] = [];
@@ -437,6 +439,7 @@ export class NpcShare {
     this.animalKeepers.length = 0;
     this.owned.clear();
     this.taken.clear();
+    this.tookFrom.clear();
     this.skiAdopted.clear();
     this.takes.length = 0;
     this.says.length = 0;
@@ -955,7 +958,7 @@ export class NpcShare {
       if (c && pupil) this.classes?.giveWay(e[2] / 100, e[4] / 100);
       if (!c) {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
-        if ((home || villager) && this.strayShown(id, look, kind)) continue;
+        if ((home || !pupil) && this.strayShown(id, look, kind)) continue;
         const twin = kind === NPC_KIND.skier ? this.twinOf(id, look, e[2] / 100, e[4] / 100, pupil, home) : "none";
         if (twin === "held" || (kind === NPC_KIND.skier && !pupil && this.classes?.teaches(look, sameLook))) continue;
         if (pupil) this.classes?.giveWay(e[2] / 100, e[4] / 100);
@@ -1090,6 +1093,7 @@ export class NpcShare {
     if (c) this.dropCopy(key, c);
     this.d.npcs.forest.unmirror(key);
     this.taken.set(key, this.time);
+    this.tookFrom.set(this.lastFrom, owner);
   }
 
   private freshParty(id: number, x: number, z: number, within = PARTY_FRESH_S): boolean {
@@ -1321,7 +1325,7 @@ export class NpcShare {
   }
 
   private isStrayOf(q: Copy, id: number, look: Look): boolean {
-    return q.stray && sameLook(q.r.look, look) && (q.owner === id || !this.d.net.remotes.map.has(q.owner));
+    return q.stray && sameLook(q.r.look, look) && (q.owner === id || !this.d.net.remotes.map.has(q.owner) || (q.grown && this.tookFrom.get(id) === q.owner));
   }
 
   /** a grown-up I had walk off fights again near where I see it: the same copy goes back to its owner's slot */

@@ -553,7 +553,7 @@ export class FrostaFeed {
       ? "Loading…"
       : v.list.children.length
         ? "That's all. Go make memories."
-        : "No posts yet. Be the first: Camera, Space, Post.";
+        : `No posts yet. Be the first: Camera, ${TOUCH ? "Snap" : "Space"}, Post.`;
     if (this.hasMore)
       requestAnimationFrame(() => {
         if (this.view !== v || gen !== this.gen) return;

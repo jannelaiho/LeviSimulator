@@ -40,7 +40,8 @@ import { readGrayPng } from "./grayPng";
 import { VenueWindows } from "./venueWindows";
 import { TuikkuSite } from "./tuikku";
 import { place } from "../place";
-import { Plumes, Snowfall } from "./snowfall";
+import { Plumes } from "./plumes";
+import { Snowfall } from "./snowfall";
 import { imagePixels, loadImage } from "./util";
 import { TOUCH } from "../ui/device";
 import { BUDGET } from "../render/budget";
@@ -338,7 +339,7 @@ function makeSetTimeOfDay(p: TimeOfDayParts): (hours: number) => void {
     p.roadside.setNight(night);
     p.wallDrifts.setNight(night);
     if (place.snow) p.snowfall.setNight(night);
-    p.plumes.setNight(night);
+    p.plumes.setLight(p.sky, night, lit);
     p.lifts.setNight(night);
     p.xcTracks.setNight(night);
     setForestNight(p.forest, night);

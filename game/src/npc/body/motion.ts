@@ -1,0 +1,151 @@
+import type { Pose } from "../rig";
+import type { Look } from "../rigTypes";
+
+export interface Motion {
+  pose: Pose;
+  hipX: number;
+  hipRoll: number;
+  headRoll: number;
+  shrug: number;
+  armOut: number;
+  wristL: number;
+  wristR: number;
+}
+interface Spring {
+  x: number;
+  v: number;
+}
+interface State extends Motion {
+  time: number;
+  weight: Spring;
+  nod: Spring;
+  roll: Spring;
+  swing: number;
+}
+
+const WRIST_REST = 0.2;
+const RELAXED = { hipX: 0, hipRoll: 0, headRoll: 0, shrug: 0, armOut: 0, wristL: WRIST_REST, wristR: WRIST_REST };
+/** One per batch: the same look can be drawn by two batches in a frame. */
+export type Motions = WeakMap<Look, State>;
+const drawn = new WeakMap<Pose, State>();
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+
+function spring(s: Spring, target: number, stiffness: number, damping: number, dt: number): void {
+  const steps = Math.max(1, Math.ceil(dt / 0.017));
+  const h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    s.v += (stiffness * stiffness * (target - s.x) - 2 * damping * stiffness * s.v) * h;
+    s.x += s.v * h;
+  }
+}
+
+function stateOf(states: Motions, look: Look, src: Pose, time: number): State {
+  let s = states.get(look);
+  if (!s) {
+    s = { ...RELAXED, pose: { ...src }, time, weight: { x: 0, v: 0 }, nod: { x: 0, v: 0 }, roll: { x: 0, v: 0 }, swing: 0 };
+    states.set(look, s);
+  }
+  return s;
+}
+
+/** Weight, lag and breath layered on top of a pose, which is left as it was. `time` is in real seconds. */
+export function moved(states: Motions, src: Pose, look: Look, time: number): Motion {
+  const s = stateOf(states, look, src, time);
+  const p = Object.assign(s.pose, src);
+  Object.assign(s, RELAXED);
+  const dt = clamp(time - s.time, 0, 0.1);
+  s.time = time;
+  drawn.set(src, s);
+
+  const seed = look.seed ?? 0.37;
+  const upright = Math.abs(p.rootPitch) < 0.6 && Math.abs(p.rootRoll) < 0.9 && p.hipL + p.hipR < 1.8 && !p.board && !p.xc;
+  const skiing = upright && p.skis === 1;
+  const stride = Math.max(Math.abs(p.hipL - p.hipR), Math.abs(p.kneeL - p.kneeR) * 0.6);
+  const walking = upright && !skiing ? clamp(stride * 1.6, 0, 1) : 0;
+  const armsBusy = clamp(Math.max(Math.abs(p.shL), Math.abs(p.shR)) * 1.4 - 0.7, 0, 1);
+  const standing = upright && !skiing && p.hipL + p.hipR < 0.6 ? (1 - clamp(stride * 5, 0, 1)) * (1 - armsBusy) : 0;
+
+  spring(s.weight, walking > 0 ? clamp((p.kneeL - p.kneeR) * 1.1, -1, 1) : 0, 13, 0.55, dt);
+  spring(s.nod, clamp(p.crouch * 3 - 0.1, -0.5, 1) * 0.5, 14, 0.55, dt);
+  spring(s.roll, upright ? -(p.rootRoll + p.torsoRoll) - s.weight.x * 0.05 : 0, 11, 0.55, dt);
+  const swing = (p.shR - p.shL) * 0.5;
+  const lag = dt > 0 ? clamp((swing - s.swing) / Math.max(dt, 0.008), -8, 8) * 0.03 : 0;
+  s.swing = swing;
+  if (!upright) return s;
+
+  const weight = s.weight.x;
+  s.hipX = weight * 0.026 * (0.4 + 0.6 * walking);
+  s.hipRoll = weight * 0.085;
+  s.headRoll = clamp(s.roll.x * 0.9, -0.35, 0.35);
+  s.shrug = Math.sin(time * 1.6 + seed * 9) * 0.007 + Math.abs(s.nod.v) * 0.004;
+  s.wristL = WRIST_REST + lag;
+  s.wristR = WRIST_REST - lag;
+  if (walking > 0) walk(s, p, walking, 1 - armsBusy);
+  if (standing > 0) stand(s, p, standing, time, seed);
+  if (skiing) ski(s, p, time, seed);
+  return s;
+}
+
+function walk(s: State, p: Pose, k: number, free: number): void {
+  const mid = (p.shL + p.shR) / 2;
+  const wide = 1 + 0.42 * k * free;
+  p.shL = mid + (p.shL - mid) * wide;
+  p.shR = mid + (p.shR - mid) * wide;
+  p.elbowL += 0.18 * k * free;
+  p.elbowR += 0.18 * k * free;
+  p.torsoRoll -= s.weight.x * 0.05 * k;
+  p.torsoPitch += 0.05 * k;
+  p.torsoYaw *= 1 + 0.35 * k * free;
+  p.headPitch += s.nod.x * 0.25 * k;
+  p.headYaw *= 1 + 0.2 * k;
+  p.crouch -= 0.012 * k * Math.abs(s.weight.x);
+  s.armOut += 0.05 * k * free;
+}
+
+function stand(s: State, p: Pose, k: number, time: number, seed: number): void {
+  const lean = Math.tanh(Math.sin(time * 0.55 + seed * 20) * 3) * k;
+  const turn = Math.sin(time * 0.31 + seed * 11);
+  s.hipX += lean * 0.03;
+  s.hipRoll += lean * 0.07;
+  if (lean > 0) {
+    p.kneeL += 0.16 * lean;
+    p.hipL += 0.09 * lean;
+  } else {
+    p.kneeR -= 0.16 * lean;
+    p.hipR -= 0.09 * lean;
+  }
+  p.torsoYaw += turn * 0.12 * k;
+  p.headPitch += Math.sin(time * 0.9 + seed) * 0.06 * k;
+  s.headRoll += Math.tanh(turn * 3) * 0.1 * k;
+  s.shrug += Math.max(0, Math.sin(time * 2.3)) * 0.008 * k;
+}
+
+function ski(s: State, p: Pose, time: number, seed: number): void {
+  const lean = p.rootRoll;
+  const chatter = Math.sin(time * 7 + seed) * 0.012 + Math.sin(time * 11.3) * 0.008;
+  p.crouch += chatter;
+  p.kneeL += chatter * 3;
+  p.kneeR += chatter * 3;
+  p.hipL += chatter * 1.5;
+  p.hipR += chatter * 1.5;
+  p.torsoRoll -= lean * 0.42;
+  p.torsoYaw -= lean * 0.4;
+  p.armOutL += 0.22;
+  p.armOutR += 0.22;
+  p.shL += 0.1;
+  p.shR += 0.1;
+  s.hipX = -lean * 0.1;
+  s.headRoll = -(p.rootRoll + p.torsoRoll) * 0.8;
+}
+
+let still: Motion | null = null;
+export const unmoved = (pose: Pose): boolean => drawn.delete(pose);
+
+/** The motion a pose is drawn with now, so that what a hand holds follows the hand; a hidden person has none. */
+export function drawnMotion(pose: Pose): Motion {
+  const m = drawn.get(pose);
+  if (m && performance.now() / 1000 - m.time < 0.2) return m;
+  still ??= { ...RELAXED, pose };
+  still.pose = pose;
+  return still;
+}

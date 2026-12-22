@@ -93,6 +93,7 @@ export class ChoiceWheel {
   private ring: Ring[] = [];
   private shownIds: string[] = [];
   private keyed = false;
+  private refused = -1;
   private dirty = false;
   private money = Number.NaN;
   private geo: WheelGeometry = { w: DESKTOP_MAX, h: DESKTOP_MAX, hubW: DESKTOP_MAX * HUB, hubH: DESKTOP_MAX * HUB, rx: 180, ry: 180 };
@@ -110,6 +111,12 @@ export class ChoiceWheel {
     this.w = new RadialWheel(parent, "", "", { cls: "choice", hover: true, maxArcDeg: HIGHLIGHT_MAX_DEG });
     this.w.onClick = (i) => this.choose(i);
     this.w.onOffClick = (i) => this.refuse(i);
+    this.w.element.addEventListener("pointermove", (e) => {
+      if (this.refused < 0 || (!e.movementX && !e.movementY) || this.w.pointAt(e.clientX, e.clientY, true) === this.refused) return;
+      const at = this.w.selected;
+      this.retitle();
+      this.w.highlight(at);
+    });
     this.w.onCentre = () => this.back(true);
     addEventListener("resize", () => this.spec && this.place());
   }
@@ -295,6 +302,7 @@ export class ChoiceWheel {
 
   private retitle(why = ""): void {
     const s = this.spec!;
+    this.refused = -1;
     const touch = document.documentElement.classList.contains("touch");
     const g = this.grp ? this.groupNode(this.grp) : null;
     const canBack = !!g || !!s.onBack;
@@ -331,6 +339,7 @@ export class ChoiceWheel {
     const r = this.ring[j];
     if (!this.spec || !r || !this.slotOff(j)) return;
     this.retitle(refusal(this.spec.choices[r.choice], this.money));
+    this.refused = j;
   }
 
   private back(hub: boolean): void {

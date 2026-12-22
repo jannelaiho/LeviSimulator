@@ -168,6 +168,14 @@ const tok = (n) => n.toLowerCase().repeat(3);
 }
 {
   const [s] = await room(...TWO);
+  const { at } = s.disk.get("roster");
+  for (let i = 0; i < 20; i++) {
+    now += 20_000;
+    await s.start(s.sockets);
+    await s.say(s.sockets[0], ["s"]);
+    wait(1000);
+  }
+  ok(s.disk.get("roster").at === at, "a room that wakes for every message of a lone player does not save the list each time");
   now += 86_400_000;
   await s.start();
   const w = s.join("Aino", "newtabnewtab").w;

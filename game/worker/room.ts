@@ -270,6 +270,7 @@ export class Room extends DurableObject<Env> {
         for (const propId of c.a.pk ?? []) owned.add(propId);
       }
       const roster = await ctx.storage.get<{ at: number; players: RosterEntry[] }>("roster");
+      this.rosterSavedT = roster?.at ?? 0;
       if (roster && Date.now() - roster.at < ROSTER_FRESH_MS * 1.5 && this.held.holdLost(roster.players, live, Date.now())) this.armHeld();
       for (const h of this.held.map.values()) for (const propId of h.pk ?? []) owned.add(propId);
       if (dh < 0) this.drops.restore(await ctx.storage.get<DropSnap>("drops"));

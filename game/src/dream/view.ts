@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
 import type { SimState } from "../sim";
 import { CAUGHT_R, dreaming, watched, type Dream } from "../sim/dream";
+import { subtitles } from "../ui/subtitles";
 import { frozenBeast } from "../npc/beast/batch";
 import { newBeastPose } from "../npc/beast/pose";
 
@@ -13,9 +14,9 @@ const LIGHT_Y = 2.4;
 const LIGHT_SIZE = 9;
 const LINE_S = 8;
 
-const OPEN = "Find the warm light. It moves only when your back is turned.";
+const OPEN = "Walk to the warm light. Something is following you.";
 const LINES = [
-  "Every window in Sirkka is dark but one.",
+  "Every door in Sirkka is locked but one.",
   "The lift queue goes on forever. Everyone in it is you.",
   "Your ski boots are full of glögi. Warm glögi.",
   "Somewhere a karaoke machine is calling your name.",
@@ -23,8 +24,10 @@ const LINES = [
   "Your phone has 1 % battery and 400 messages from a reindeer.",
 ];
 const CLOSE = "It is right behind you.";
-const AWAY = ["sky", "events"];
+const AWAY = ["sky", "events", "kunta-queue"];
 const WATCHED = "It stands still while you look at it.";
+
+const CSS = `html.dreaming .ui,html.dreaming .chat-bubble,html.dreaming .sub-cue{visibility:hidden}html.dreaming .hud-prompt{visibility:visible}`;
 
 interface Deps {
   scene: THREE.Scene;
@@ -119,6 +122,7 @@ export class DreamView {
 
   private start(): void {
     this.on = true;
+    this.quiet(true);
     this.thing.visible = this.light.visible = true;
     this.prevBg = this.o.scene.background;
     this.o.scene.background = FOG;
@@ -141,11 +145,23 @@ export class DreamView {
 
   private stop(): void {
     this.on = false;
+    this.quiet(false);
     this.thing.visible = this.light.visible = false;
     this.o.scene.background = this.prevBg;
     for (let i = 0; i < this.away.length; i++) this.away[i].visible = this.wasShown[i];
     const r = this.remotes();
     if (r) r.visible = this.prevRemotes;
+  }
+
+  private quiet(on: boolean): void {
+    if (on && !document.getElementById("dream-css")) {
+      const st = document.createElement("style");
+      st.id = "dream-css";
+      st.textContent = CSS;
+      document.head.append(st);
+    }
+    document.documentElement.classList.toggle("dreaming", on);
+    subtitles.solo(on);
   }
 
   dispose = (): void => {

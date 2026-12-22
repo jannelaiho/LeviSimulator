@@ -72,7 +72,7 @@ const CSS = `
 .gd-tk.on{opacity:1;background:currentColor}
 .gd-tk.on::after{content:"";position:absolute;left:2px;top:-1px;width:3px;height:6px;border:solid #f2f4f6;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .gd-tk.na{border-style:dotted}
-.gd-open{font:600 10px/1 var(--f-display);padding:2px 6px 1px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.gd-open{font:600 11px/1 var(--f-display);padding:2px 6px 1px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
 .gd-open.no{opacity:.5}
 .gd-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;font-size:12.5px}
 .gd-dl dt{font:600 11px/1.5 var(--f-display);opacity:.65}

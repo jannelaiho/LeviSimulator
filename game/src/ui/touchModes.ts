@@ -123,9 +123,8 @@ html.phone:has(.tc[data-m=gun]) .fg-sheet{left:auto;right:calc(220px + env(safe-
 .tc:is([data-m=derby],[data-m=conga],[data-m=crashed]) .tc-h{display:none!important}
 .tc[data-m=gun] .b.tc-h{right:26px;bottom:calc(112px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))}
 .tc[data-m=gun] .tc-h .cap{font-size:11px}
-.tc[data-m=drive] .b.tc-h{right:calc(232px*var(--u));bottom:6px;width:calc(72px*var(--u));height:44px;padding:2px 0 0;border-radius:12px}
+.tc[data-m=drive] .b.tc-h{right:calc(232px*var(--u));bottom:calc(26px*var(--u));width:calc(58px*var(--u));height:calc(58px*var(--u));border-radius:16px}
 .tc[data-m=drive] .tc-h .cap{font-size:11px}
-.tc[data-m=drive] .b.tc-c{right:calc(232px*var(--u));bottom:56px;width:calc(72px*var(--u));padding:0;font-size:11px!important;letter-spacing:0;border-radius:12px} /* low enough to leave the middle of the view clear */
 /* ---- extra buttons (only in their mode) */
 .tc .x3{display:none}
 .tc .b.x3{}
@@ -185,7 +184,7 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc-gp .quit .ring,.tc-gp .b .ring{position:absolute;inset:-4px;border-radius:26px;pointer-events:none;box-shadow:0 0 0 3px var(--bad,#d9503f);clip-path:inset(0 100% 0 0);opacity:0}
 .tc-gp .b.conf .ring{opacity:1;transition:clip-path ${CONFIRM_MS}ms linear;clip-path:inset(0 0 0 0)}
 html.tc-game .hud-tl{visibility:hidden}
-.tc[data-m=game][data-g=karaoke] .tc-stick{display:none}
+.tc[data-m=game]:is([data-g=karaoke],[data-g=ice],[data-g=pick],[data-g=arm],[data-g=avanto]) .tc-stick{display:none}
 /* ---- world tags */
 .tc-tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .tc-tag{position:absolute;left:0;top:0;pointer-events:auto;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0 4px;transform:translate(-50%,-100%);touch-action:none}

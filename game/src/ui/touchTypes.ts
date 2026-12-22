@@ -1,6 +1,7 @@
 export interface TouchCtx {
   playing: boolean;
   overlay: boolean;
+  card?: boolean;
   camera?: boolean;
   wheel: boolean;
   game: null | "game" | "karaoke";

@@ -165,7 +165,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
 
 {
   const G = await import(`data:text/javascript;base64,${Buffer.from(glue.outputFiles[0].text).toString("base64")}`);
-  const mk = () => {
+  const mk = (players = new Map()) => {
     const rec = { fixed: [], sent: [], paid: [], said: 0, ok: true };
     const scene = { add() {}, remove() {} };
     const tree = new G.FallenTree({
@@ -173,6 +173,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
       height: () => 0,
       tangent: () => [1, 0],
       fixed: rec.fixed,
+      players,
       send: (op, d) => (rec.sent.push([op, ...d]), rec.ok),
       say: () => rec.said++,
       pay: (e) => rec.paid.push(e),
@@ -185,7 +186,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   ok(rec.fixed.length === 0 && !tree.job, "no tree, no block");
   tree.update(1, h, 610);
   ok(rec.fixed.length === 14 && tree.job.day === 1, "a live tree blocks the road");
-  tree.receive("p5", "prog", [1, 24]);
+  tree.receive(2, "p5", "prog", [1, 24]);
   ok(rec.fixed.length === 0 && tree.job.cleared, "friends clearing it frees the road");
   tree.update(1, h, 611);
   ok(rec.paid.length === 0, "a bystander is not paid");
@@ -193,11 +194,11 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   ok(!tree.job && rec.fixed.length === 0, "the event's end removes it");
   const b = mk();
   b.tree.update(1, h, 610);
-  b.tree.receive("p5", "nope", [1, 20]);
-  b.tree.receive("p5", "prog", [1]);
+  b.tree.receive(2, "p5", "nope", [1, 20]);
+  b.tree.receive(2, "p5", "prog", [1]);
   ok(!b.tree.job.cleared, "other ops and short data are ignored");
   for (let i = 1; i <= 3; i++) b.tree.job.press(beat(i));
-  b.tree.receive("p5", "prog", [1, 24]);
+  b.tree.receive(2, "p5", "prog", [1, 24]);
   b.tree.update(1, h, 612);
   b.tree.update(1, h, 613);
   ok(b.rec.paid.length === 1, "a helper is paid exactly once");
@@ -221,7 +222,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     const relay = (from, to, nick) => {
       const [op, ...data] = from.rec.sent.at(-1);
       const q = validQuest(op, TREE_QID, data);
-      if (q && validTree(q.op, q.data, 9e5)) to.tree.receive(nick, q.op, q.data);
+      if (q && validTree(q.op, q.data, 9e5)) to.tree.receive(2, nick, q.op, q.data);
     };
     for (let i = 1; i <= 4; i++) anna.tree.job.press(beat(i));
     for (let i = 1; i <= 3; i++) ben.tree.job.press(beat(i));
@@ -239,14 +240,14 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     const v = mk();
     v.tree.welcome("levi-1");
     v.tree.update(1, world, 710);
-    v.tree.receive("Ben", "prog", [G.seedDay(world), 9]);
+    v.tree.receive(2, "Ben", "prog", [G.seedDay(world), 9]);
     v.tree.job.press(beat(1));
     v.tree.update(1, world, 710.5);
     v.tree.renamed("Ben", "Benny");
     ok(v.tree.job.work === 10, "a rename keeps the strokes at once");
-    v.tree.receive("Benny", "prog", [G.seedDay(world), 9]);
+    v.tree.receive(2, "Benny", "prog", [G.seedDay(world), 9]);
     ok(v.tree.job.work === 10, "a friend who renames is not counted twice");
-    v.tree.receive("Benny", "prog", [G.seedDay(world), 10]);
+    v.tree.receive(2, "Benny", "prog", [G.seedDay(world), 10]);
     ok(v.tree.job.work === 11, "and goes on adding under the new name");
     v.tree.update(1, null, 711);
     v.tree.update(1, alone, 712);
@@ -263,9 +264,9 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     ok(v.rec.sent.length === 2, "soon repeated, in case the room refused them");
     v.tree.welcome("levi-2");
     ok(v.tree.job.work === 1, "in another room only my own strokes count");
-    v.tree.receive("Benny", "prog", [G.seedDay(world), 9]);
+    v.tree.receive(2, "Benny", "prog", [G.seedDay(world), 9]);
     ok(v.tree.job.work === 10, "and a friend met there again counts from the start");
-    v.tree.receive("Benny", "done", [G.seedDay(world)]);
+    v.tree.receive(2, "Benny", "done", [G.seedDay(world)]);
     const open = v.rec.fixed.length === 0;
     v.tree.welcome("levi-3");
     ok(open && !v.tree.job.cleared && v.rec.fixed.length === 14, "a road opened in one room is still blocked in the next");
@@ -275,29 +276,29 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     const gone = mk();
     gone.tree.update(1, h, 610);
     gone.tree.job.press(beat(1));
-    gone.tree.receive("Ben", "prog", [day, 23]);
+    gone.tree.receive(2, "Ben", "prog", [day, 23]);
     gone.tree.update(1, h, 611);
     ok(gone.rec.sent.at(-1).join() === `done,${day}`, "a helper tells the room that the road is open");
     const same = mk();
     same.tree.update(1, h, 610);
-    same.tree.receive("Ben", "prog", [day, 14]);
-    same.tree.receive("Cia", "prog", [day, 10]);
+    same.tree.receive(2, "Ben", "prog", [day, 14]);
+    same.tree.receive(2, "Cia", "prog", [day, 10]);
     same.tree.renamed("Cia", "Ben");
     ok(same.tree.job.cleared, "a rename never closes an open road again");
     const shy = mk();
     shy.tree.update(1, h, 610);
     shy.tree.job.press(beat(1));
-    shy.tree.receive("Ben", "prog", [day, 23]);
+    shy.tree.receive(2, "Ben", "prog", [day, 23]);
     shy.tree.o.send = (op) => (shy.rec.sent.push([op]), op !== "done");
     shy.tree.update(1, h, 611);
     shy.tree.update(1.1, h, 612);
     ok(shy.rec.sent.filter(([op]) => op === "done").length === 2, "news of the open road that the relay refused is sent again");
     const late = mk();
     late.tree.update(1, h, 612);
-    late.tree.receive("Anna", "prog", [day, 1]);
-    late.tree.receive("Anna", "done", [day + 1]);
+    late.tree.receive(2, "Anna", "prog", [day, 1]);
+    late.tree.receive(2, "Anna", "done", [day + 1]);
     ok(!late.tree.job.cleared, "news of another tree opens nothing");
-    late.tree.receive("Anna", "done", [day]);
+    late.tree.receive(2, "Anna", "done", [day]);
     ok(late.tree.job.cleared && late.rec.fixed.length === 0, "so a late joiner finds it open although Ben has left");
     late.tree.update(1, h, 640);
     ok(late.rec.paid.length === 0 && late.rec.sent.length === 0, "without pay, and without telling others");
@@ -315,14 +316,15 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
       ).join();
     ok(missed("Benny", "Cia") === "Ben,Benny", "a friend who renamed while I was offline is found in the roster");
     ok(missed("Cia", "Ben") === "" && missed("Cia") === "" && missed("Ben", "Cia", "Dan") === "", "friends given each other's ids after a restart are not");
-    const net = { client: { isOnline: true, watch: false }, selfId: 1, sendQuest: () => true };
+    const net = { remotes: { map: new Map() }, client: { isOnline: true, watch: false }, selfId: 1, sendQuest: () => true };
+    let frame = null;
     const services = { net, events: { places: { bus: { path: { at: () => {} }, stop: 0 } }, rules: { active: () => null } } };
     const ctx = {
       scene: { add() {}, remove() {} },
       world: { heightAt: () => 0 },
       npcs: { traffic: { fixed: [] }, bubbles: {} },
       get: (k) => services[k],
-      onFrame() {},
+      onFrame: (_when, f) => (frame = f),
       debug() {},
       onDispose() {},
     };
@@ -337,6 +339,65 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     ok(tree.job.work === 9, "the game passes a rename on to the tree");
     net.onWelcome("levi-2", false);
     ok(tree.job.work === 0, "and a new room, also when the knock relay listens after it");
+
+    const realNow = performance.now;
+    let secs = 5000;
+    performance.now = () => secs * 1000;
+    const next = { ...h, start: 700, end: 880 };
+    tree.update(1, next, 700);
+    net.remotes.map.set(2, { cur: { x: h.x + 300, z: h.z } });
+    for (let i = 0; i < 40; i++) {
+      secs += 0.25;
+      frame({ paused: true, playing: true });
+    }
+    net.onQuest(2, "Benny", "prog", TREE_QID, [day, 9]);
+    ok(tree.job.work === 0, "the game watches the other players, also while the map is open");
+    performance.now = realNow;
+  }
+
+  {
+    const realNow = performance.now;
+    let secs = 1000;
+    performance.now = () => secs * 1000;
+    const day = G.seedDay(h);
+    const bar = { cur: { x: h.x + 300, z: h.z } };
+    const beside = { cur: { x: h.x + 3, z: h.z } };
+    const watching = (from, people) => {
+      const w = mk(new Map(people));
+      w.wait = (n) => {
+        for (let i = 0; i < n * 4; i++) {
+          secs += 0.25;
+          w.tree.look();
+          w.tree.update(0.25, h, from + (secs - w.t0) / 2);
+        }
+      };
+      w.t0 = secs;
+      w.tree.update(0.25, h, from);
+      return w;
+    };
+    const w = watching(600, [
+      [4, { ...bar }],
+      [5, { ...beside }],
+      [6, { cur: { ...beside.cur } }],
+    ]);
+    w.wait(20);
+    w.tree.receive(4, "Liar", "prog", [day, 9]);
+    w.tree.receive(4, "Liar", "done", [day]);
+    ok(w.tree.job.work === 0 && !w.tree.job.cleared, "strokes and news from a player who was never near the tree are ignored");
+    w.tree.receive(5, "Ben", "prog", [day, 9]);
+    ok(w.tree.job.work === 9, "those of a player beside it count");
+    w.tree.o.players.get(6).cur.x += 500;
+    w.wait(20);
+    w.tree.receive(6, "Cia", "prog", [day, 4]);
+    ok(w.tree.job.work === 13, "so do those of a player who has left it since");
+    w.tree.welcome("levi-1");
+    w.tree.receive(4, "Liar", "prog", [day, 2]);
+    ok(w.tree.job.work === 2, "after a lost connection everybody is believed again");
+    const later = watching(620, [[4, { ...bar }]]);
+    later.wait(20);
+    later.tree.receive(4, "Dan", "prog", [day, 5]);
+    ok(later.tree.job.work === 5, "a player who came after the tree fell cannot know who sawed, and believes them");
+    performance.now = realNow;
   }
 
   const kept = new Map();
@@ -366,7 +427,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     const at = { ...h, id, start, end: start + 180 };
     p.tree.update(1, at, start + 10);
     for (let i = 1; i <= 3; i++) p.tree.job.press(beat(i));
-    p.tree.receive("Ben", "prog", [1, 24]);
+    p.tree.receive(2, "Ben", "prog", [1, 24]);
     p.tree.update(1, at, start + 11);
     return p.rec.paid.length;
   };

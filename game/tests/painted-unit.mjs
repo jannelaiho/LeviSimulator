@@ -13,11 +13,13 @@ async function load(style) {
       contents: `import "./use-style"; import * as THREE from "three"; import { StylePass } from "./src/render/style.ts"; import { artMaterial, artOnFrame, artModel, artValue } from "./src/art/hooks.ts";
         import { surfacePatch } from "./src/npc/body/shader.ts"; import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts";
         import { Aurora } from "./src/render/aurora.ts"; import { treeColors } from "./src/art/painted/spruce.ts";
-        export { THREE, StylePass, artMaterial, artOnFrame, artModel, artValue, surfacePatch, parseBody, Sky, buildTerrain, Aurora, treeColors };`,
+        import { mats } from "./src/interiors/buildKit.ts"; import { buildInterior } from "./src/interiors/build.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { lampFrame } from "./src/interiors/lamps.ts"; import { paintedPlan } from "./src/art/painted/room.ts";
+        export { lampFrame, mats, buildInterior, makeLayout, paintedPlan, THREE, StylePass, artMaterial, artOnFrame, artModel, artValue, surfacePatch, parseBody, Sky, buildTerrain, Aurora, treeColors };`,
       resolveDir: root,
       loader: "ts",
     },
     bundle: true,
+    nodePaths: [`${root}node_modules`],
     format: "esm",
     platform: "neutral",
     mainFields: ["module", "main"],
@@ -93,6 +95,46 @@ painted.artOnFrame()({ camera, picture, bloom, lightSteps });
 ok(bloom.skip && picture.uBloomOn.value === 0 && lightSteps.every((v) => v === 0), "there is no glow");
 ok(brush.uniforms.uCamWorld.value.elements[12] === 3 && brush.uniforms.uLight.value === 1.3, "the brush follows the camera and the exposure");
 painted.artOnFrame()({ camera, picture: null, bloom: null, lightSteps });
+ok(brush.uniforms.uRoom.value === 1, "indoors the brush follows the boards");
+painted.artOnFrame()({ camera, picture, bloom, lightSteps, outdoor: true });
+ok(brush.uniforms.uRoom.value === 0, "outdoors it does not");
+
+const roomShader = (m) => {
+  const { vertexShader, fragmentShader } = m.THREE.ShaderLib.lambert;
+  const shader = { uniforms: {}, vertexShader, fragmentShader };
+  m.mats().solid.onBeforeCompile(shader);
+  return shader;
+};
+const roomPaint = roomShader(painted);
+ok(
+  roomPaint.fragmentShader.includes("vec3 lifted = paint") && roomPaint.vertexShader.includes("aGrain.xy * 20.0, 0.0);"),
+  "rooms are painted in shade, room light and lamp pools, without floor shine",
+);
+ok(!roomShader(today).fragmentShader.includes("vec3 lifted = paint"), "today's rooms stay");
+const venues = [
+  { id: "v12", kind: "bar", name: "Bar", area: 0 },
+  { id: "v2", kind: "hotel", name: "Hotel", area: 0 },
+  { id: "v18", kind: "club", name: "Taiga", area: 0 },
+  { id: "v44", kind: "sauna", name: "Sauna", area: 0 },
+];
+const brightness = (m, venue, beat, bar, t) => {
+  const { lights } = m.buildInterior(m.makeLayout(venue));
+  m.lampFrame(lights, t, 1 / 60, beat, bar, 1);
+  return lights.map((l) => l.light.intensity.toFixed(3)).join();
+};
+for (const venue of venues) {
+  const plan = painted.makeLayout(venue);
+  const before = JSON.stringify(plan);
+  const lay = painted.paintedPlan(plan);
+  ok(JSON.stringify(plan) === before && lay.lights.length === plan.lights.length, `${venue.id}: the game's own plan is left alone`);
+  ok(brightness(painted, venue, 0, 4, 0) === brightness(painted, venue, 1, 4.6, 0.37), `${venue.id}: every lamp burns steadily`);
+}
+ok(brightness(today, venues[2], 0, 4, 0) !== brightness(today, venues[2], 1, 4.6, 0.37), "today's club lamps follow the music");
+const lodge = painted.makeLayout({ id: "v34", kind: "club", name: "Hissi", area: 0 });
+const floorOf = (lay) => lay.rooms.find((r) => r.name === "Ice bar").floor;
+ok(floorOf(painted.paintedPlan(lodge)) === floorOf(lodge), "the ice bar keeps its tiles");
+const lobby = painted.makeLayout(venues[1]);
+ok(painted.paintedPlan(lobby).rooms[0].wall !== lobby.rooms[0].wall, "log walls turn silver");
 
 const sky = new painted.Sky(new T.Scene());
 sky.setTimeOfDay(12);

@@ -132,6 +132,7 @@ const makeTree = () =>
     height: () => 0,
     tangent: () => [0, 1],
     fixed: [],
+    players: new Map(),
     send: () => true,
     say() {},
     pay() {},
@@ -139,17 +140,17 @@ const makeTree = () =>
 const late = makeTree();
 const old = late.force(10, 0, 100);
 late.update(0.1, null, 100);
-late.receive("a", "prog", [M.seedDay(old), 4]);
-late.receive("a", "done", [M.seedDay(old)]);
+late.receive(7, "a", "prog", [M.seedDay(old), 4]);
+late.receive(7, "a", "done", [M.seedDay(old)]);
 ok(late.job.cleared && heard.length === 0, "a tree cleared before a player joined falls silently for them");
 const tree = makeTree();
 const h = tree.force(10, 0, 100);
 tree.update(0.1, null, 100);
 ok(heard.length === 0, "a tree already on the road makes no sound of its own");
-tree.receive("a", "prog", [M.seedDay(h), 1]);
+tree.receive(7, "a", "prog", [M.seedDay(h), 1]);
 ok(heard.length === 0, "sawing done before a player joined is not heard again");
-tree.receive("a", "prog", [M.seedDay(h), 2]);
+tree.receive(7, "a", "prog", [M.seedDay(h), 2]);
 ok(names().includes("saw") && heard[0].x === 10, "a friend's saw is heard at the tree");
-tree.receive("a", "prog", [M.seedDay(h), M.WORK]);
+tree.receive(7, "a", "prog", [M.seedDay(h), M.WORK]);
 ok(names().includes("treeCrack") && names().includes("crunch"), "the last stroke breaks the trunk");
 process.exit(bad ? 1 : 0);

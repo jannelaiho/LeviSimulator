@@ -1675,6 +1675,7 @@ export function buildInterior(plan: InteriorLayout): BuiltInterior {
   root.add(hemi);
   return {
     root,
+    background: lay.background,
     anims: c.anims,
     doors,
     lights,

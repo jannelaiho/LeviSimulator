@@ -72,7 +72,7 @@ function draw(shot: RoomShot) {
   built?.dispose();
   built = buildInterior(lay);
   scene.add(built.root);
-  scene.background = new THREE.Color(lay.background);
+  scene.background = new THREE.Color(built.background);
 
   const { x, z, yaw } = lay.spawn;
   const ahead = (d: number, y: number): Vec => [x - Math.sin(yaw) * d, y, z - Math.cos(yaw) * d];

@@ -605,7 +605,7 @@ export class InteriorSystem {
     for (const [k, v] of this.built) v.root.visible = k === id;
     this.cur = id;
     this.roomGeneration++;
-    this.scene.background = new THREE.Color(e.lay.background);
+    this.scene.background = new THREE.Color(b.background);
     this.fog.color.set(e.lay.background);
     this.fog.near = 500;
     this.fog.far = 1000;

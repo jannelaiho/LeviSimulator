@@ -78,6 +78,7 @@ function createState(ctx: AppContext) {
     asked: 0,
     shop: [0, 0] as [number, number],
     started: false,
+    carried: false,
     cake: 100,
     secs: 0,
     metres: 0,
@@ -102,7 +103,7 @@ function aim(st: WeddingSt, x: number, z: number, label: string, icon: string) {
   st.target.z = z;
   st.target.label = label;
   st.target.icon = icon;
-  const theirs = st.stage === "share" && !st.wanted && !st.share?.job.held;
+  const theirs = st.stage === "share" && !st.wanted && !st.carried;
   st.events.setErrand("wedding", st.target, theirs);
 }
 
@@ -259,11 +260,13 @@ function followShare(st: WeddingSt, share: CakeShare): void {
   if (!b || !h) return;
   if (st.stage !== "share") {
     st.wanted = st.stage !== null;
+    st.carried = false;
     st.stage = "share";
     st.stageId = h.id;
     st.started = true;
     st.warned = 0;
   }
+  if (share.job.held) st.carried = true;
   if (share.job.held) aim(st, h.x, h.z, "Wedding", "💒");
   else aim(st, b.x, b.z, "The cake", "🎂");
   for (let i = st.warned; i < WARN.length; i++) {

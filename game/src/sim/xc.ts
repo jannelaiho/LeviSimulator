@@ -71,6 +71,8 @@ function angleDiff(a: number, b: number): number {
   return d;
 }
 
+/** Seconds: longer than any beat, so a long push in rhythm never counts as only holding W. */
+const HELD_FOR = 1.1;
 const IDEAL = [0.8, 0.72, 1.05, 0.82, 0.5, 1, 1, 0.75];
 const VMAX = [0, 7.2, 8.6, 9.2, 2.2, 0, 0, 2.4];
 const KICK = [0, 0.72, 0.86, 0.9, 0.55, 0, 0, 0.42];
@@ -147,9 +149,9 @@ function pickTech(s: SimState, w: SimWorld, inp: SimInput, style: XcStyle, deep:
   const stalled = v < 1 && x.q < 0.6;
   // tired skiers step up a hill they could stride when fresh; striding on would bring them to a halt
   const weary = (wDown || x.sinceKick < 0.9) && x.stam < 30 && (v < 1.6 || x.tech === XT.herring);
-  // whoever only holds W stalls on gentler hills the more tired they are; kicking in rhythm still carries there
-  const spent = weary && x.hold > 0.5 ? 0.0005 * (30 - x.stam) + 0.002 : 0;
-  const steep = style === "skate" ? (weary ? 0.045 - spent : 0.14) : weary ? 0.065 - spent : 0.115;
+  // whoever only holds W and is brought almost to a halt steps up any hill; kicking in rhythm still carries there
+  const spent = weary && x.hold > HELD_FOR && (v < 1 || x.tech === XT.herring);
+  const steep = spent ? 0.015 : style === "skate" ? (weary ? 0.045 : 0.14) : weary ? 0.065 : 0.115;
   const climbAt = steep - (x.tech === XT.herring ? (x.q < 0.6 ? 0.02 : 0.01) : 0) - (stalled && !weary ? 0.045 : 0);
   const climbing = Math.max(rise, riseAhead) > climbAt;
   p.plough = inp.forward < -0.1 && v > 0.4;

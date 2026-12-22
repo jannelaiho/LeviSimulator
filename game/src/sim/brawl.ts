@@ -140,6 +140,7 @@ function strikeLanded(s: SimState, c: Extract<BrawlCommand, { a: "landed" }>): v
   const p = s.player;
   const st = s.stats;
   b.calm = 0;
+  if (c.indoor && (c.hit || c.blocked)) b.sinceBarBlow = 0;
   const mv = c.move ?? b.strikeMove;
   if (b.swing) b.swing.hit = c.hit;
   if (!c.hit && b.swing && mv && (mv === "haymaker" || isKick(mv)) && !b.swing.fell) {
@@ -311,6 +312,7 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
   const p = s.player;
   b.msgCd -= dt;
   b.calm += dt;
+  if (b.sinceBarBlow !== undefined) b.sinceBarBlow += dt;
   b.spam = Math.max(0, b.spam - dt * 1.2);
 
   if (b.putka) {
@@ -507,6 +509,7 @@ function throwOut(s: SimState, w: SimWorld, b: BrawlState, iw: InteriorWorld): v
   const why = b.eject?.why ? ` ${b.eject.why}` : "";
   const v = w.features.venues.find((q) => q.id === id);
   b.eject = null;
+  b.sinceBarBlow = undefined;
   b.swing = null;
   if (s.crime?.weapon) s.crime.weapon = null;
   p.mode = "walk";

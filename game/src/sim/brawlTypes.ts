@@ -26,6 +26,7 @@ export interface BrawlState {
   strikeMiss: boolean;
   spam: number;
   calm: number;
+  sinceBarBlow?: number;
   bans: Record<string, number>;
   putka: { applied: boolean } | null;
   policeComing: boolean;
@@ -66,6 +67,7 @@ export type BrawlCommand =
       venueId: string | null;
       venueName: string | null;
       indoor?: boolean;
+      blocked?: boolean;
       weapon?: boolean;
       move?: MoveId;
       onDowned?: boolean;

@@ -57,9 +57,10 @@ export async function shot(page, label, timeout = 30000) {
 const drawView = ({ at, offset, fov }) => {
   const L = window.__levi;
   const indoors = !!L.state.interior;
-  const x = at?.x ?? L.state.player.x;
-  const z = at?.z ?? L.state.player.z;
-  const y = at?.y ?? (indoors ? 1 : L.world.heightAt(x, z) + 1);
+  // indoors the player's position stays at the door they came in by
+  const me = L.state.interior ?? L.state.player;
+  const { x, z } = at ?? me;
+  const y = at ? (at.y ?? (indoors ? me.y : L.world.heightAt(x, z)) + 1) : me.y + 1;
   const camera = new L.camera.constructor().copy(L.camera, false);
   camera.fov = fov;
   camera.updateProjectionMatrix();
@@ -80,7 +81,7 @@ export async function warmCloseUps(page) {
   await page.evaluate(drawView, { offset: [4, 2, 4], fov: 45 });
 }
 /**
- * Saves a picture of the point `at` ({ x, z, y? }, the player when null) from each camera offset in `views` ({ name: [dx, dy, dz] }),
+ * Saves a picture of the point `at` ({ x, z, y? }, the floor or ground without y; the player at their height when null) from each camera offset in `views` ({ name: [dx, dy, dz] }),
  * without moving the game camera. Returns { name: file }.
  */
 export async function closeUps(page, label, at, views, { fov = 45 } = {}) {

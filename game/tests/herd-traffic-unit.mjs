@@ -32,6 +32,7 @@ const ok = (c, m) => {
 };
 
 const TIME_SCALE = 0.5;
+const WALKS = 24;
 const DT = 1 / 30;
 const road = { id: "r1", kind: "main", width: 7.5, points: Array.from({ length: 41 }, (_, i) => [0, -i * 20]) };
 const world = { features: { roads: [road], lifts: [], pistes: [], venues: [], buildings: [] }, heightAt: () => 0, isOnRoad: () => true };
@@ -169,7 +170,7 @@ const scene = () => {
   const clipped = new Set();
   let jumps = 0,
     queued = 0;
-  for (let walkNo = 0; walkNo < 12; walkNo++) {
+  for (let walkNo = 0; walkNo < WALKS; walkNo++) {
     const path = new M.Path(walkNo % 2 ? main : main.slice().reverse());
     const P = { bus: { path, stop: path.total / 2, wid: [] } };
     const mid = path.at(P.bus.stop);
@@ -224,8 +225,66 @@ const scene = () => {
   }
   ok(queued > 0, "shared traffic queues behind the herd on the real road");
   ok(jumps === 0, `no car out of sight jumps to its timetable next to the herd (${jumps})`);
-  // a car turning at a junction beside the herd sees it only after the turn
-  ok(clipped.size <= 2, `and hardly any touches a reindeer in twelve walks (${clipped.size} cars)`);
+  ok(clipped.size === 0, `and none touches a reindeer in ${WALKS} walks (${clipped.size} cars)`);
+}
+
+{
+  const side = { id: "r2", kind: "main", width: 7.5, points: Array.from({ length: 11 }, (_, i) => [i * 20, -200]) };
+  const T = { ...world, features: { ...world.features, roads: [road, side] } };
+  const arrive = (seed, herd) => {
+    const traffic = new M.Vehicles(T, seed);
+    const c = { dt: DT, px: 1e6, pz: 1e6, pmode: "walk", obstacles: [], bodies: [] };
+    const v = traffic.list[0];
+    Object.assign(v, { active: true, type: 0, style: 0, wreck: null, slot: -1, v: 14, vmax: 14, x: 120, z: -201.875, yaw: Math.PI / 2, honkT: 0, stopT: 0 });
+    v.cur = { r: 1, i: 6, dir: -1, t: 0 };
+    v.turns.reset(seed);
+    if (herd) traffic.herd.push(...herd);
+    for (let t = 0; t < 14; t += DT) traffic.drive(v, c, 1e6, v.vmax);
+    return v;
+  };
+  const ways = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => [seed, arrive(seed).z]);
+  const north = ways.find(([, z]) => z < -230)[0];
+  const south = ways.find(([, z]) => z > -170)[0];
+  const ahead = [1.875, -212, 1.875, -215];
+  const waits = arrive(north, ahead);
+  const gap = Math.hypot(waits.x - ahead[0], waits.z - ahead[1]);
+  ok(waits.v < 0.5 && gap > 4 && gap < 9, `a car that turns into the herd's road waits behind it (${gap.toFixed(1)} m)`);
+  ok(arrive(south, ahead).v > 5, "one that turns the other way does not wait");
+}
+
+{
+  const long = { ...road, points: Array.from({ length: 101 }, (_, i) => [0, -i * 20]) };
+  const land = (herdAt) => {
+    const traffic = new M.Vehicles({ ...world, features: { ...world.features, roads: [long] } }, 1);
+    let t = 1_765_000_000;
+    traffic.clock = () => t;
+    traffic.gameAt = () => 720;
+    const c = {
+      dt: DT,
+      hour: 12,
+      budget: 1,
+      fill: true,
+      px: 20,
+      pz: -1000,
+      pmode: "walk",
+      cam: { x: 20, y: 2, z: -1000 },
+      frustum: { intersectsSphere: () => false },
+      obstacles: [],
+      bodies: [],
+    };
+    for (let i = 0; i < 60 && !traffic.sharedCars().length; i++, t += 10) traffic.update(c);
+    c.fill = false;
+    const v = traffic.list.find((q) => q.active && q.slot >= 0);
+    const sl = traffic.fleet.slots[v.slot];
+    const out = [0, 0, 0, 0];
+    traffic.fleet.landing(sl, 400, out);
+    traffic.herd.push(...herdAt(out));
+    const lands = traffic.landsAtHerd(sl, 400);
+    traffic.fleet.move(sl, 400);
+    traffic.fleet.place(sl);
+    return Math.hypot(sl.x - out[0], sl.z - out[1]) < 1e-6 ? lands : "elsewhere";
+  };
+  ok(land((o) => [o[0], o[1] + 5]) === true && land((o) => [o[0], o[1] + 500]) === false, "a car that is late does not jump to where the herd is");
 }
 
 process.exit(bad ? 1 : 0);

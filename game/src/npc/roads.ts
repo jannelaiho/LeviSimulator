@@ -18,6 +18,13 @@ export interface Cursor {
 
 const CELL = 100;
 
+export function copyCursor(to: Cursor, from: Cursor): void {
+  to.r = from.r;
+  to.i = from.i;
+  to.dir = from.dir;
+  to.t = from.t;
+}
+
 export class RoadNet {
   readonly roads: NetRoad[] = [];
   readonly links: number[][] = [];
@@ -118,6 +125,8 @@ export class RoadNet {
     out[3] = dz / l;
   }
 
+  private readonly cands: number[] = [];
+
   advance(c: Cursor, dist: number, rng: Rng, weight?: (k: RoadKind) => number): boolean {
     let ok = true;
     let guard = 0;
@@ -129,22 +138,24 @@ export class RoadNet {
       const road = this.roads[c.r];
       const v = c.i + c.dir;
       const node = road.node[v];
-      let choice: Cursor | null = null;
+      const { r, i } = c;
+      let chosen = false;
       if (node >= 0) {
         const ln = this.links[node];
         let total = 0;
-        const cands: number[] = [];
+        const cands = this.cands;
+        cands.length = 0;
         for (let k = 0; k < ln.length; k += 2) {
           const r2 = ln[k],
             i2 = ln[k + 1];
           const rr = this.roads[r2];
           const w = weight ? weight(rr.kind) : 1;
           if (w <= 0) continue;
-          for (const d of [1, -1] as const) {
+          for (let d = 1; d >= -1; d -= 2) {
             const j = i2 + d;
             if (j < 0 || j >= rr.n) continue;
-            if (r2 === c.r && j === c.i) continue;
-            const straight = r2 === c.r ? 2.5 : 1;
+            if (r2 === r && j === i) continue;
+            const straight = r2 === r ? 2.5 : 1;
             cands.push(r2, i2, d, w * straight);
             total += w * straight;
           }
@@ -154,19 +165,19 @@ export class RoadNet {
           for (let k = 0; k < cands.length; k += 4) {
             x -= cands[k + 3];
             if (x <= 0 || k + 4 >= cands.length) {
-              choice = { r: cands[k], i: cands[k + 1], dir: cands[k + 2] as 1 | -1, t: c.t };
+              c.r = cands[k];
+              c.i = cands[k + 1];
+              c.dir = cands[k + 2] as 1 | -1;
+              chosen = true;
               break;
             }
           }
         }
       } else if (v + c.dir >= 0 && v + c.dir < road.n) {
-        choice = { r: c.r, i: v, dir: c.dir, t: c.t };
+        c.i = v;
+        chosen = true;
       }
-      if (choice) {
-        c.r = choice.r;
-        c.i = choice.i;
-        c.dir = choice.dir;
-      } else {
+      if (!chosen) {
         c.i = v;
         c.dir = -c.dir as 1 | -1;
         ok = false;

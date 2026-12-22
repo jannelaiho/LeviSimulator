@@ -27,7 +27,7 @@ const check = (c, name) => {
 
 const KEY = "levisim.daily.v1";
 const NOW = Date.UTC(2026, 11, 23, 10);
-const open = (cardDue, onSave = () => {}) => {
+const open = (cardDue, onSave = () => {}, kept = () => true) => {
   const state = newState(0, 0);
   const toasts = [];
   const daily = new Daily({
@@ -47,6 +47,7 @@ const open = (cardDue, onSave = () => {}) => {
     runs: () => false,
     ran: () => false,
     save: () => onSave(state),
+    kept,
     cardDue: () => cardDue,
     achv: { setToday: () => {} },
   });
@@ -78,8 +79,85 @@ paid.daily.data.owed.push({ money: 265 });
 paid.daily.flush(true);
 const before = paid.state.stats.money;
 for (let i = 0; i < 40 && !paid.daily.log.includes("paid:265e"); i++) paid.step(0.3);
-check(saved === before + 265, `an owed reward is paid into the saved game: ${before} -> ${saved}`);
+const allowance = paid.daily.cash.amt;
+check(allowance > 0 && saved === before + allowance + 265, `an owed reward and the allowance are in the saved game: ${before} -> ${saved}`);
 check(owedAtSave === 1, "it is still owed on disk until the game is saved, so a crash never loses it");
 check(JSON.parse(storage.getItem(KEY)).owed.length === 0, "and is no longer owed the moment the game is saved");
+
+const CASH = "levisim.dailycash.v1";
+const cashTop = () => JSON.parse(storage.getItem(CASH) ?? '{"top":-1}').top;
+const owedOnDisk = () => JSON.parse(storage.getItem(KEY)).owed.reduce((n, o) => n + o.money, 0);
+
+storage.removeItem(KEY);
+storage.removeItem(CASH);
+let room = false;
+let atSave = null;
+const tight = open(
+  true,
+  (s) => (atSave ??= { money: s.stats.money, day: s.dailyCash?.top, top: cashTop() }),
+  () => room,
+);
+const start = tight.state.stats.money;
+for (let i = 0; i < 20 && !atSave; i++) tight.step(0.3);
+check(atSave?.money > start && atSave.day > 0, "the game is saved with the allowance and its day together, so no moment has one without the other");
+check(atSave?.top === -1 && cashTop() === -1, "a refused save leaves the allowance unpaid on disk");
+const withCash = tight.state.stats.money;
+tight.daily.data.owed.push({ why: "test", money: 265 });
+for (let i = 0; i < 40 && !tight.daily.log.includes("paid:265e"); i++) tight.step(0.3);
+check(tight.state.stats.money === withCash + 265, "with storage refusing, a reward is still paid in the session");
+for (let i = 0; i < 40; i++) tight.step(0.3);
+check(tight.state.stats.money === withCash + 265, "and only once");
+check(owedOnDisk() === 265, "a refused save keeps the debt on disk");
+room = true;
+tight.daily.flush(true);
+check(owedOnDisk() === 0 && cashTop() > 0, "both are settled once the game is saved");
+
+storage.removeItem(KEY);
+storage.removeItem(CASH);
+room = false;
+const quit = open(
+  true,
+  () => {},
+  () => room,
+);
+quit.daily.update(0.3, quit.state, true);
+quit.daily.data.owed.push({ why: "test", money: 265 });
+for (let i = 0; i < 40 && !quit.daily.log.includes("paid:265e"); i++) quit.step(0.3);
+check(quit.daily.cash.top > 0, "the allowance was paid in the trip that could not be saved");
+quit.daily.update(0.3, quit.state, false);
+room = true;
+quit.daily.flush(true);
+check(
+  owedOnDisk() === 265 && quit.daily.cash.top === -1,
+  "leaving a trip that was never saved owes its rewards and allowance again, also when the next save fits",
+);
+
+room = false;
+quit.daily.update(0.3, quit.state, true);
+for (let i = 0; i < 40 && quit.daily.data.owed.length; i++) quit.step(0.3);
+check(owedOnDisk() === 265, "played on, the reward stays owed while saving is refused");
+room = true;
+quit.daily.update(0.01, quit.state, true);
+check(owedOnDisk() === 0, "and is settled in the first frame after a save is written");
+quit.daily.data.owed.push({ why: "test", money: 50 });
+room = false;
+for (let i = 0; i < 40 && quit.daily.data.owed.length; i++) quit.step(0.3);
+room = true;
+quit.daily.update(0.01, quit.state, false);
+check(owedOnDisk() === 0, "a last save written on the way to the title settles it on disk at once");
+room = false;
+
+const { setItem } = storage;
+const warn = console.warn;
+let warned = 0;
+console.warn = () => warned++;
+storage.setItem = () => {
+  throw new Error("full");
+};
+tight.daily.flush(true);
+tight.daily.flush(true);
+storage.setItem = setItem;
+console.warn = warn;
+check(warned === 1, `a failed write warns once in the console (${warned})`);
 
 process.exit(failures ? 1 : 0);

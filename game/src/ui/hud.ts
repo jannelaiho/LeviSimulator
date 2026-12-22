@@ -3,7 +3,7 @@ import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { promptHtml } from "./promptHtml";
 import { stripEmoji } from "./theme";
 import { PHONE, TOUCH } from "./device";
-import { backAt, joinAt, nextAt } from "./toastQueue";
+import { backAt, isBeat, joinAt, nextAt, takeTurn } from "./toastQueue";
 import { sledSim } from "../sledhill/simHook";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html = ""): HTMLElementTagNameMap[K] {
@@ -251,6 +251,11 @@ export class Hud {
     const text = stripEmoji(t.text);
     if ((this.cur && stripEmoji(this.cur.t.text) === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
     if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);
+    if (this.cur && isBeat(t)) {
+      if (isBeat(this.cur.t)) this.hideCur(0);
+      else this.holdCur();
+      return this.show(t);
+    }
     if (this.cur && t.kind === "bad" && !t.after) {
       this.hideCur(0);
       return this.show(t);
@@ -263,7 +268,8 @@ export class Hud {
       this.hideCur(Math.max(0, this.cur.at + read - performance.now()));
       return;
     }
-    this.show(t);
+    const next = t.kind === "bad" || isBeat(t) || !this.queue.length ? t : takeTurn(this.queue, t, lesserWait());
+    if (next) this.show(next);
   }
 
   private show(t: Toast): void {
@@ -287,7 +293,7 @@ export class Hud {
     if (!c) return;
     this.cur = null;
     c.e.remove();
-    this.queue.splice(backAt(this.queue), 0, c.t);
+    this.queue.splice(c.t.after ? backAt(this.queue) : 0, 0, c.t);
   }
 
   private hideCur(ms: number): void {

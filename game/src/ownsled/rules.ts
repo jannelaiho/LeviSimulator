@@ -99,8 +99,7 @@ export function buySled(s: SimState, cabin: string, paint: number, at: SledSpot,
 const isLost = (v: VehicleState | null): boolean => !v || !!v.impounded;
 const isBroken = (v: VehicleState): boolean => v.damage >= WRECKED || !!v.flip;
 
-/** Still sliding or tumbling. A sled that came to rest on its side keeps `loose`, so that alone says nothing. */
-export const isMoving = (v: VehicleState): boolean => !v.flip?.rest && (Math.abs(v.speed) > 0.1 || !!v.loose || !!v.rolling || !!v.air);
+export { isMoving } from "../sim/vehicleBase";
 
 export const fetchPrice = (s: SimState): number => {
   const v = ownVehicle(s);

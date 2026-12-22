@@ -6,6 +6,7 @@ import { glsl, INK_GLSL, INKS } from "./inks";
 const LAST = "#include <opaque_fragment>";
 
 const GLASS_MARK = 0.42;
+const ROUND = "if ( length( gl_PointCoord - 0.5 ) > 0.5 ) discard;\n";
 
 /**
  * The strip reads alpha as "a lamp reaches this" or "this is ground" (patch.ts). A pane adds its own mark to what is behind it:
@@ -53,11 +54,12 @@ if ( rim < 1.5 ) gl_FragColor = vec4( ${glsl(INKS.line)}, 0.9 );`,
 
 export function drawSpark(m: THREE.Material): void {
   Object.assign(m, { transparent: false, depthWrite: true, blending: THREE.NormalBlending });
+  const round = (m as THREE.PointsMaterial).isPointsMaterial ? ROUND : "";
   repaint(
     m,
     "spark",
     LAST,
-    () => `float kPeak = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
+    () => `${round}float kPeak = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
 if ( diffuseColor.a * kPeak < 0.4 ) discard;
 gl_FragColor = vec4( pow( diffuseColor.rgb / kPeak, vec3( 0.4545 ) ), 1.0 );`,
   );
@@ -75,7 +77,7 @@ export function drawLampPool(m: THREE.Material): void {
     blendDstAlpha: THREE.OneFactor,
     blendEquationAlpha: THREE.MaxEquation,
   });
-  const round = points ? "if ( length( gl_PointCoord - 0.5 ) > 0.5 ) discard;\n" : "";
+  const round = points ? ROUND : "";
   repaint(
     m,
     "lamp-pool",
@@ -88,6 +90,30 @@ export function drawLampPool(m: THREE.Material): void {
 ${round}if ( diffuseColor.a * max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) < LAMP_EDGE ) discard;
 gl_FragColor = vec4( 0.0, 0.0, 0.0, ${mark.toFixed(2)} );`,
   );
+}
+
+const BUBBLES = `
+float foamHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+float foamRing( vec3 at ) {
+  vec3 side = abs( at );
+  float px = 1.2 * length( fwidth( at ) );
+  vec2 p = 2.0 * ( side.y > max( side.x, side.z ) ? at.xz : side.x > side.z ? at.yz : at.xy );
+  vec2 id = floor( p );
+  float r = foamHash( id + 2.1 ) < 0.55 ? 0.0 : 0.09 + 0.2 * foamHash( id );
+  if ( r == 0.0 ) return 0.0;
+  vec2 middle = 0.5 + ( 0.46 - r ) * ( 2.0 * vec2( foamHash( id + 5.3 ), foamHash( id + 9.7 ) ) - 1.0 );
+  return ( 1.0 - smoothstep( 0.4, 1.4, abs( length( p - id - middle ) - r ) / px ) ) * ( 1.0 - smoothstep( 0.12, 0.3, px ) );
+}`;
+
+/** White heaps on white snow say nothing: foam gets its bubbles drawn. */
+export function drawFoam(m: THREE.Material): void {
+  repaint(m, "foam", LAST, (chunk) => `${chunk}\ngl_FragColor.rgb = mix( gl_FragColor.rgb, ${glsl(INKS.concrete)}, foamRing( vFoam ) );`);
+  const inked = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, renderer) => {
+    inked.call(m, sh, renderer);
+    sh.vertexShader = `varying vec3 vFoam;\n${replaced(sh.vertexShader, "foam", "#include <begin_vertex>", (v) => `${v}\nvFoam = position;`)}`;
+    sh.fragmentShader = `varying vec3 vFoam;\n${BUBBLES}\n${sh.fragmentShader}`;
+  };
 }
 
 const STAFF = 0.3;

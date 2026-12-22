@@ -86,6 +86,25 @@ for (const y of [200, 205, 205.4, 207, 212]) {
   ok(at[1] <= y && y - at[1] < ROOF_SNOW_M, `a roof at ${y} m stays within its snow, so a climber does not stand on air (${at[1]})`);
 }
 
+const plan = [
+  [0, 0],
+  [10, 0],
+  [10, 8],
+  [0, 8],
+];
+const levelRoof = flattenBuilding(plan, 200, 205, true);
+levelRoof.split({}, 0, 205 + 0.25 + ROOF_SNOW_M);
+const lowered = (roof, y) => {
+  const at = [5, y, 4];
+  roof.move(at, 0);
+  return at[1];
+};
+const [snow, parapet] = [lowered(levelRoof, 205 + 0.25 + ROOF_SNOW_M), lowered(levelRoof, 205.55)];
+ok(snow > 205 && snow < parapet, `the snow on a level roof lies inside its parapet (${snow}, ${parapet})`);
+const gable = flattenBuilding(plan, 200, 205, true);
+gable.split({}, 0, 208);
+ok(lowered(gable, 207) === lowered(house, 207), "a pitched roof with a ladder keeps its pitch");
+
 const file = readFileSync("src/npc/body/character.bin");
 new BodyMeshes(1, "test", parseBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)), { glow: { value: 0 }, time: { value: 0 } });
 const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };

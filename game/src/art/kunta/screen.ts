@@ -58,7 +58,7 @@ vec3 backcloth( vec3 d, float px ) {
     float pull = uWeather.w * uNight;
     if ( pull > 0.02 ) {
       float w = 2.6 * pull, a = az + 1.15, t = a / pull - 1.25;
-      float hem = 0.44 + 0.13 * sin( t * 1.7 + 0.4 ) + 0.02 * abs( sin( t * 9.0 ) );
+      float hem = 0.2 + 0.06 * sin( t * 1.7 + 0.4 ) + 0.015 * abs( sin( t * 9.0 ) );
       float top = hem + 0.34 + 0.07 * sin( t * 2.6 + 2.0 );
       float in_ = min( min( el - hem, top - el ), min( a, w - a ) );
       if ( in_ > 0.0 ) c = ${glsl("#7fc29a")};

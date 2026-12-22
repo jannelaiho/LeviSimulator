@@ -14,6 +14,10 @@ case "$*" in
 esac
 case "$*" in
   'api repos/up/project/pulls/7 --jq .merged') echo "$MERGED" ;;
+  'api repos/up/project/actions/runs/9 --jq .run_started_at // .created_at') echo 2026-12-22T10:00:05Z ;;
+  'api --paginate --slurp repos/up/project/issues/7/events?per_page=100')
+    jq -n --arg at "${LABELLED_AT:-2026-12-22T10:00:03Z}" --arg event "${EVENT:-labeled}" --arg label "${LABEL:-ready to merge}" \
+      '[[{event:"closed",created_at:"2026-12-22T11:00:00Z"}],[{event:$event,label:{name:$label},created_at:$at}]]' ;;
   'workflow run '*' --repo up/project --ref main') echo "$3" >>"$CALLS" ;;
   'api -X DELETE repos/up/project/issues/7/labels/ready%20to%20merge') echo unlabel >>"$CALLS"; [ -z "${NO_LABEL:-}" ] || { echo 'gh: Label does not exist (HTTP 404)' >&2; exit 1; } ;;
   'api --paginate --slurp repos/up/project/issues/7/comments?per_page=100') jq -n --rawfile b "$COMMENT" '[[{body:$b}]]' ;;
@@ -30,7 +34,7 @@ export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" COMMENT="$tmp/comment" DOWN_COUN
 follow() {
   local expected=$1 calls=$2 comment=$3 rc=$4 status=0
   : >"$CALLS"; : >"$COMMENT"; echo 0 >"$DOWN_COUNT"
-  "$root/tools/merge-followup.sh" 7 --repo up/project --rc "$rc" --log "$tmp/log" --run-url https://run.invalid --confirm >"$tmp/output" 2>&1 || status=$?
+  "$root/tools/merge-followup.sh" 7 --repo up/project --rc "$rc" --log "$tmp/log" --run-url "${RUN_URL:-https://run.invalid}" --confirm >"$tmp/output" 2>&1 || status=$?
   if [[ $status -ne $expected || $(paste -sd' ' "$CALLS") != "$calls" ]] || { [ -n "$comment" ] && ! grep -Fq -- "$comment" "$COMMENT"; }; then
     cat "$tmp/output" "$CALLS" "$COMMENT" >&2
     printf 'FAIL merge-followup rc %s: expected %s, calls "%s", comment "%s"\n' "$rc" "$expected" "$calls" "$comment" >&2
@@ -49,6 +53,18 @@ printf 'merge-ready: not merged; unmet requirements:\n- one\n- two\n' >"$tmp/log
 follow 0 'unlabel comment' '- two' 3
 rm "$tmp/log"
 follow 0 'unlabel comment' 'Not merged: the merge step did not finish' ''
+
+# A label put on again after this run started belongs to a newer run, which gives the answer.
+export RUN_URL=https://github.com/up/project/actions/runs/9
+follow 0 'unlabel comment' 'Not merged:' 3
+LABELLED_AT=2026-12-22T10:04:00Z follow 0 '' '' 3
+grep -Fq 'the newer run answers' "$tmp/output"
+[ ! -s "$COMMENT" ]
+LABELLED_AT=2026-12-22T10:04:00Z LABEL=other follow 0 'unlabel comment' 'Not merged:' 3
+LABELLED_AT=2026-12-22T10:04:00Z EVENT=unlabeled follow 0 'unlabel comment' 'Not merged:' 3
+LABELLED_AT=2026-12-22T10:04:00Z DOWN=99 DOWN_AT=/events follow 0 'unlabel comment' 'Not merged:' 3
+MERGED=true LABELLED_AT=2026-12-22T10:04:00Z follow 0 "$started comment" 'Merged, but' 2
+unset RUN_URL
 
 # A short outage at any call changes nothing; a lost answer does not comment twice.
 for at in 'pulls/7' 'workflow run' '-f body='; do

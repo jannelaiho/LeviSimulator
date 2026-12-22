@@ -73,6 +73,12 @@ for heading in '## Independent review: 1111111' '## Independent re-review of 111
 done
 { cat "$tmp/nohash.md"; echo '**Checked:** abcdef1'; } >"$tmp/names-head.md"
 "$root/tools/review-pr.sh" post 42 --repo upstream/project --review-file "$tmp/names-head.md" --confirm 2>"$tmp/err"
+for order in '1111111 abcdef1' 'abcdef1 1111111'; do
+  { cat "$tmp/nohash.md"; echo "Checked $order"; } >"$tmp/names-both.md"
+  : >"$POSTED"
+  "$root/tools/review-pr.sh" post 42 --repo upstream/project --body-file "$tmp/names-both.md" --confirm 2>"$tmp/err"
+  jq -e '.body | startswith("## Independent review of abcdef1234567\n")' "$POSTED" >/dev/null
+done
 # A review of a stacked pull request records the commit it was compared with; one against main records nothing.
 compared=0123456789abcdef0123456789abcdef01234567
 for file in nohash.md nohash.json; do

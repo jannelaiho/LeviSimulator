@@ -198,10 +198,16 @@ function launch(s: SimState, v: VehicleState, hs: number): void {
 
 const P: Vec3 = { x: 0, y: 0, z: 0 };
 
+function landUpright(s: SimState, v: VehicleState): void {
+  v.flip = null;
+  if (driveOf(s).current !== v.id) v.loose = true;
+}
+
 export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number): void {
   const f = v.flip ?? (v.flip = { roll: 0, pitch: 0, vr: 0, vp: 0, rest: false, push: 0, q: 0 });
   if (f.rest) {
     v.vx = v.vz = v.speed = 0;
+    v.loose = false;
     v.y = w.heightAt(v.x, v.z);
     return;
   }
@@ -253,7 +259,7 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
     emit({ vid: v.id, kind: "roll", x: v.x, y: v.y, z: v.z, nx: 0, nz: 0, speed: Math.max(3, hs2), zone: 4, glass });
   }
   if (Math.abs(f.vr) < 1.2 && Math.abs(f.vp) < 1.2 && up > 0.85) {
-    v.flip = null;
+    landUpright(s, v);
     return;
   }
   if (hs2 < 2.2 && Math.abs(f.vr) < 2.6 && Math.abs(f.vp) < 2.6) {
@@ -273,11 +279,12 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
       const u = upY(f);
       const mine = driveOf(s).current === v.id;
       if (u > 0.7) {
-        v.flip = null;
+        landUpright(s, v);
         if (mine) toast(s, "…and it lands back on its wheels. Somehow. The engine is still running.", "good");
       } else {
         f.rest = true;
         v.vx = v.vz = v.speed = 0;
+        v.loose = false;
         f.roll = Math.atan2(Math.sin(f.roll), Math.cos(f.roll));
         f.pitch = Math.atan2(Math.sin(f.pitch), Math.cos(f.pitch));
         if (mine) {
@@ -304,7 +311,7 @@ function land(s: SimState, v: VehicleState, f: FlipState, g: number): void {
     fz = -Math.cos(v.yaw);
   const hs = Math.hypot(v.vx, v.vz);
   if (up > 0.82 && Math.abs(f.vr) < 2.2 && Math.abs(f.vp) < 2.2) {
-    v.flip = null;
+    landUpright(s, v);
     if (impact > 4.5) {
       v.damage += (impact - 4.5) * 3.5;
       const dent = v.dent ?? (v.dent = [0, 0, 0, 0]);

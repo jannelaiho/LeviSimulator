@@ -192,12 +192,14 @@ let heldUnder: ContextAction | null = null;
 let heldOver: ContextAction | null = null;
 const NO_ACTION: ContextAction = { id: "", priority: 0, label: () => null, run: () => false };
 const underAlt: { a: ContextAction; label: string; hold?: boolean } = { a: NO_ACTION, label: "", hold: true };
+let givingNext: { for: ContextAction; alt: Avail } | null = null;
 function ownHold(a: ContextAction, s: SimState): string | null {
-  if (!a.hold || !a.holdLabel || (rival && rival.for === a && rival.alt.a.yields)) return null;
+  if (!a.hold || !a.holdLabel || givingNext?.for === a || (rival && rival.for === a && rival.alt.a.yields)) return null;
   return a.holdLabel(s);
 }
 function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: string; hold?: boolean } | null {
   if (ownHold(a, s)) return null;
+  if (givingNext?.for === a) return givingNext.alt;
   if (heldUnder && heldUnder !== a && (a.ambient || a === heldOver)) {
     const l = heldUnder.holdLabel ? heldUnder.holdLabel(s) : null;
     if (l) {
@@ -362,6 +364,7 @@ const rawLabel = (l: string): string | null => {
 const shows = (e: Avail, s: SimState): boolean => !!e.label || !!(e.a.hold && e.a.holdLabel && e.a.holdLabel(s));
 
 function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: boolean } | null {
+  givingNext = null;
   if (ladderClimbing(s)) {
     committed = null;
     challenger = null;
@@ -385,7 +388,10 @@ function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: b
       }
       if (shows(mine, s)) {
         if (!challenger || challenger.a !== top.a) challenger = { a: top.a, since: now };
-        if (now - challenger.since < SWITCH_S) return { e: mine, stale: false };
+        if (now - challenger.since < SWITCH_S) {
+          if (top.a.yields && isTheft(mine)) givingNext = { for: mine.a, alt: top };
+          return { e: mine, stale: false };
+        }
       }
     } else if (now - cur.seen < GRACE_S && cur.label) {
       return { e: { a: cur.a, label: cur.label }, stale: true };

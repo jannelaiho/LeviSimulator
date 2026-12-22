@@ -130,8 +130,10 @@ export class Bears {
   readonly group = new THREE.Group();
   private readonly batch = new BeastBatch("bear", MAX_BEARS + MAX_MIRRORS, "bears");
   readonly list: Bear[] = [];
-  /** other players' bears (src/npcshare): drawn like the others, never stepped, never in the bodies */
+  /** other players' bears (src/npcshare): drawn like the others, never stepped, never in the bodies; only my shots find them (`copies`) */
   readonly mirrors: Bear[] = [];
+  /** I shot the copy `key` of another player's bear */
+  onCopyShot: ((key: number, dmg: number, fx: number, fz: number) => void) | null = null;
   private aims: MirrorAim[] = [];
   private drawn: Bear[] | null = null;
   private rng: Rng;
@@ -205,8 +207,10 @@ export class Bears {
       this.list.push(b);
     }
     for (let i = 0; i < MAX_MIRRORS; i++) {
-      this.mirrors.push({ ...this.list[0], active: false, react: undefined, onTalk: undefined });
-      this.aims.push({ key: -1, x: 0, y: 0, z: 0, yaw: 0, age: 0 });
+      const aim: MirrorAim = { key: -1, x: 0, y: 0, z: 0, yaw: 0, age: 0 };
+      const react: BodyReact = { strike: (dmg, fx, fz, weapon) => void (weapon && this.onCopyShot?.(aim.key, dmg, fx, fz)), launch: () => false };
+      this.mirrors.push({ ...this.list[0], active: false, react, onTalk: undefined });
+      this.aims.push(aim);
     }
   }
 
@@ -239,6 +243,10 @@ export class Bears {
     this.mirrors[i].v = v;
     this.mirrors[i].state = next;
     return true;
+  }
+
+  copies(out: Body[]): void {
+    for (const b of this.mirrors) if (b.active && b.state !== "killed") out.push(b);
   }
 
   unmirror(key: number): void {

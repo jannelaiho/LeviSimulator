@@ -193,8 +193,10 @@ export class MooseHerd {
   readonly group = new THREE.Group();
   private readonly batch = new BeastBatch("moose", MAX_MOOSE + MAX_MIRRORS, "moose-herd");
   readonly list: Moose[] = [];
-  /** other players' moose (src/npcshare): drawn like the herd, never stepped, never in the bodies */
+  /** other players' moose (src/npcshare): drawn like the herd, never stepped, never in the bodies; only my shots find them (`copies`) */
   readonly mirrors: Moose[] = [];
+  /** I shot the copy `key` of another player's moose */
+  onCopyShot: ((key: number, dmg: number, fx: number, fz: number) => void) | null = null;
   private aims: MirrorAim[] = [];
   suppress: ((x: number, z: number) => boolean) | null = null;
   private rng: Rng;
@@ -293,8 +295,10 @@ export class MooseHerd {
     }
     for (let i = 0; i < MAX_MIRRORS; i++) {
       const m: Moose = { ...this.list[0], active: false, react: null, onTalk: undefined };
+      const aim: MirrorAim = { key: -1, x: 0, y: 0, z: 0, yaw: 0, age: 0 };
+      m.react = { strike: (dmg, fx, fz, weapon) => void (weapon && this.onCopyShot?.(aim.key, dmg, fx, fz)), launch: () => false };
       this.mirrors.push(m);
-      this.aims.push({ key: -1, x: 0, y: 0, z: 0, yaw: 0, age: 0 });
+      this.aims.push(aim);
     }
     this.placeSigns();
   }
@@ -317,6 +321,8 @@ export class MooseHerd {
       m.calf = calf;
       m.scale = clamp(scale, 0.5, 1.5);
       m.antlers = calf ? 0 : antlers;
+      m.r = m.scale;
+      m.h = 2.1 * m.scale;
     }
     const a = this.aims[i];
     const m = this.mirrors[i];
@@ -329,6 +335,10 @@ export class MooseHerd {
     m.v = v;
     m.state = MOOSE_STATES[code] ?? "stand";
     return true;
+  }
+
+  copies(out: Body[]): void {
+    for (const m of this.mirrors) if (m.active && m.state !== "killed") out.push(m);
   }
 
   unmirror(key: number): void {

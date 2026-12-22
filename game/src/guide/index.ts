@@ -41,7 +41,10 @@ export interface GuideOptions {
   lessons: () => readonly Pos[];
   helipad: () => Pos | null;
   cabins: () => readonly Pos[];
+  hut: () => Pos | null;
   dayRun: () => GuideRun | null;
+  coldPost: () => Pos | null;
+  coldNight: () => boolean;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
   live: (kind: string) => boolean;
@@ -147,7 +150,10 @@ export class Guide {
       lessons: o.lessons,
       helipad: o.helipad,
       cabins: o.cabins,
+      hut: o.hut,
       dayRun: o.dayRun,
+      coldPost: o.coldPost,
+      coldNight: o.coldNight,
       crime: this.crime,
       online: o.online(),
       ach: (id) => {

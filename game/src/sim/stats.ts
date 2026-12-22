@@ -1,3 +1,4 @@
+import { roomWarmth } from "../hut/rules";
 import { dreaming, rollDream, type DreamEnd } from "./dream";
 import { PATROL_LINES } from "./items";
 import { passMidnight, takeLiftPass } from "./liftPass";
@@ -20,7 +21,7 @@ export function tickStats(s: SimState, w: SimWorld, dt: number): void {
   const h = hourOfDay(s);
   const night = h < 9.5 || h > 15;
 
-  if (inside) st.warmth += 3 * m;
+  if (inside) st.warmth += roomWarmth(s) * m;
   else {
     let loss = 0.12 + (night ? 0.08 : 0);
     if (p.mode === "ski") loss += p.speed * 0.006;

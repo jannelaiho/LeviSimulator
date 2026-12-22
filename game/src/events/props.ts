@@ -337,7 +337,8 @@ export class EventProps {
     this.banners = new InstBatch(banner(), fixed, 6, "ev-banners");
     this.blocks = new InstBatch(snowBlock(), snow, 24, "ev-blocks");
     this.sculpt = sculptureGeos().map((g, i) => new InstBatch(g, snow, 1, "ev-sculpture-" + i));
-    this.foam = new InstBatch(foamBlob(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#556070") }), 160, "ev-foam");
+    const foamMat = artMaterial("foam", new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#556070") }));
+    this.foam = new InstBatch(foamBlob(), foamMat, 160, "ev-foam");
     this.stalls = new InstBatch(stall(), fixed, 4, "ev-stalls");
     this.stoves = new InstBatch(steamStack(), fixed, 2, "ev-stoves");
     this.kickers = new InstBatch(kicker(), snow, 1, "ev-kicker");

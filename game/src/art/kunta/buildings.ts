@@ -17,6 +17,9 @@ const STEEP = 1.6;
 /** Everything that stood on the old roof ends here, inside the new one. */
 const BURIED_M = 0.2;
 const TRODDEN_M = 0.06;
+/** On a level roof the game puts the snow a whole metre up and the parapet half a metre; a pitched one rises more than this. */
+const LEVEL_M = 1.05,
+  PARAPET_M = 0.56;
 
 const ink = (hex: string) => new THREE.Color(hex);
 const BOARDS = [INKS.slush, INKS.concrete, INKS.bark, INKS.navy, INKS.spruce, INKS.slush].map(ink);
@@ -72,12 +75,16 @@ export function flattenBuilding(points: Pt[], ground: number, top: number, climb
   const board = BOARDS[Math.abs(Math.round(x * 7 + z * 13)) % BOARDS.length]!;
   let steep = false,
     walls = true,
+    level = false,
     flat: number[] | null = null;
   const bend: ArtBend = {
     x,
     z,
     split(mesh, from, peak) {
-      if (climbed) return;
+      if (climbed) {
+        level = peak - top < LEVEL_M;
+        return;
+      }
       steep = peak - top > STEEP * (top - ground);
       if (steep) return;
       if (walls) {
@@ -95,7 +102,9 @@ export function flattenBuilding(points: Pt[], ground: number, top: number, climb
     move(pos, i) {
       if (climbed) {
         const over = pos[i + 1]! - top;
-        if (over > 0) pos[i + 1]! -= Math.min(over * 0.87, MAX_DROP_M);
+        if (over <= 0) return;
+        if (level) pos[i + 1] = top + (over < MAX_DROP_M ? Math.min(over, PARAPET_M) : over - MAX_DROP_M);
+        else pos[i + 1]! -= Math.min(over * 0.87, MAX_DROP_M);
       } else if (!steep && pos !== flat) pos[i + 1] = Math.min(pos[i + 1]!, top + BURIED_M);
     },
   };

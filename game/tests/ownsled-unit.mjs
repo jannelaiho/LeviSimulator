@@ -141,11 +141,30 @@ const away = (s) => {
   const early = ridden(3);
   clock(early, 4, 6.1);
   ok(g.keepSled(early, spotOf, flat) && g.standsAt(early, HOME), "one left in the small hours comes home the same morning");
-  const sunk = ridden(5.9);
-  g.driveOf(sunk).vehicles = [];
-  g.keepSled(sunk, spotOf, flat);
-  clock(sunk, 4, 6.1);
-  ok(g.keepSled(sunk, spotOf, flat) && g.standsAt(sunk, HOME), "one sunk just before the rounds is back in the morning, as promised");
+  for (const [hour, home] of [
+    [3.98, true],
+    [4, false],
+  ]) {
+    const edge = ridden(hour);
+    clock(edge, 4, 6.1);
+    ok(g.keepSled(edge, spotOf, flat) === home, `left at ${hour}: ${home ? "home the same morning" : "it waits for the next one"}`);
+  }
+  for (const [what, harm] of [
+    ["sunk", (q) => (g.driveOf(q).vehicles = [])],
+    ["wrecked", (q) => (g.ownVehicle(q).damage = 80)],
+    ["flipped", (q) => (g.ownVehicle(q).flip = { rest: true })],
+  ]) {
+    const q = ridden(5.9);
+    harm(q);
+    g.keepSled(q, spotOf, flat);
+    clock(q, 4, 6.1);
+    ok(g.keepSled(q, spotOf, flat) && g.standsAt(q, HOME), `one ${what} just before the rounds is back in the morning, as promised`);
+  }
+  const back = ridden(5.9);
+  clock(back, 1, 3);
+  g.keepSled(back, spotOf, flat);
+  clock(back, 1, 6.1);
+  ok(g.keepSled(back, spotOf, flat) && g.standsAt(back, HOME), "a clock set back does not keep it out for days");
 }
 for (const [what, harm] of [
   ["wrecked", { damage: 80 }],
@@ -201,6 +220,16 @@ for (const [what, harm, told] of [
   g.keepSled(s, spotOf, flat);
   g.keepSled(s, spotOf, flat);
   ok(g.ownVehicle(s).x === 900 && s.events.length === told, `${what} with its place taken: ${told ? "the player is told once" : "it stays without a word"}`);
+}
+{
+  const s = owner();
+  g.ownVehicle(s).damage = 80;
+  g.driveOf(s).vehicles.push({ id: 99, kind: "car", x: 2.9, z: 0 });
+  away(s);
+  tomorrow(s);
+  s.events = [];
+  g.keepSled(s, spotOf, flat);
+  ok(!s.events.length, "nobody claims to have brought a wreck that lies at the cabin already");
 }
 {
   const still = { speed: 0 };

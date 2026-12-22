@@ -27,7 +27,7 @@ export interface OwnSled {
   paint: number;
   /** the cabin it is taken back to */
   cabin: string;
-  /** the day, counted from one morning round to the next, it was last ridden or brought home */
+  /** the day, counted from one morning round to the next, it was last ridden or brought home; tomorrow when ridden shortly before the round */
   day: number;
   /** under the ice or with the police */
   gone?: true;
@@ -165,7 +165,7 @@ export function keepSled(s: SimState, spotOf: SpotOf, w: SimWorld): boolean {
   if (beingTowed(s, v)) return false;
   if (blocked(s, at)) {
     o.day = today;
-    if (lost || broken)
+    if (lost || (broken && !standsAt(s, at)))
       toast(s, `The neighbour came by with your ${SLED_NAME}, but something is parked on its place. Move it and he tries again tomorrow.`, "bad");
     return true;
   }

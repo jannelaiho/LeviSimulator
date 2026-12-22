@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { TouchCtx } from "./touchTypes";
+import { tagText } from "./tagText";
 import { toggleRadio } from "../radio/api";
 import { voiceApi } from "../voice/flag";
 
@@ -175,7 +176,7 @@ html.tc-game .hud-tl{visibility:hidden}
 /* ---- world tags */
 .tc-tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .tc-tag{position:absolute;left:0;top:0;pointer-events:auto;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0 4px;transform:translate(-50%,-100%);touch-action:none}
-.tc-tag span{display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px 4px;background:var(--plate);color:var(--paper);border-radius:14px;font:600 12px/1.1 var(--f-body);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.tc-tag span{display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px 4px;background:var(--plate);color:var(--paper);border-radius:14px;font:600 12px/1.1 var(--f-body);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 .tc-tag.top span{background:var(--sign);color:var(--ink)}
 .tc-tag.dn span{background:var(--paper);color:var(--ink)}
 .tc-tag:after{content:"";position:absolute;left:50%;bottom:2px;width:2px;height:6px;margin-left:-1px;background:rgba(255,255,255,.7)}
@@ -641,15 +642,6 @@ export class TouchModes {
   }
 }
 
-function tagText(label: string): string {
-  const t = label
-    .replace(/<[^>]*>/g, "")
-    // biome-ignore lint/suspicious/noMisleadingCharacterClass: U+FE0F is listed on purpose, to strip variation selectors left beside the emoji
-    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return t.length > 22 ? t.slice(0, 21) + "…" : t;
-}
 function esc(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }

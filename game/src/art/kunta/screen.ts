@@ -78,7 +78,7 @@ void main() {
         lo = min( lo, a ); hi = max( hi, a );
       }
       c = mix( c, LINE, ( hi - lo ) * step( dp, 1.0 ) );
-    } else c = uSky;
+    } else c = g.rgb; // a room brings its own backdrop (rooms.ts), with whatever hangs in the air in front of it
   } else {
     if ( uOutdoor > 0.5 ) c = mix( c, ${glsl(INKS.paper)}, 0.4 * smoothstep( 45.0, 320.0, dist ) );
     if ( uNight > 0.5 ) {

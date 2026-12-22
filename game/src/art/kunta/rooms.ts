@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { InteriorLayout, Room } from "../../interiors/layoutTypes";
 import type { ArtMaterials } from "../hooks";
-import { INDOOR, NIGHT } from "./hour";
+import { NIGHT } from "./hour";
 import { glsl, INK_GLSL, INKS, vec } from "./inks";
 
 type Ink = keyof typeof INKS;
@@ -60,9 +60,14 @@ function paintRoom(kind: InteriorLayout["kind"], room: Room): Room {
   };
 }
 
+/** What shows where a room has no wall. The strip screen takes the scene's linear colour as it is, so the ink goes in as linear. */
+const asLinear = (ink: THREE.Vector3): string => `#${new THREE.Color(ink.x, ink.y, ink.z).getHexString()}`;
+const YARD = asLinear(NIGHT.sky);
+const BEHIND = asLinear(vec(INKS.corridor));
+const backdropOf = (lay: InteriorLayout): string => (lay.rooms.some((r) => r.outdoor) ? YARD : BEHIND);
+
 export function municipalLayout(lay: InteriorLayout): InteriorLayout {
-  INDOOR.sky = lay.rooms.some((r) => r.outdoor) ? NIGHT.sky : vec(INKS.corridor);
-  return { ...lay, rooms: lay.rooms.map((r) => paintRoom(lay.kind, r)) };
+  return { ...lay, background: backdropOf(lay), rooms: lay.rooms.map((r) => paintRoom(lay.kind, r)) };
 }
 
 const linear = (hex: string): string => {

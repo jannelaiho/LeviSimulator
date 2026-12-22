@@ -3,10 +3,23 @@ import { buildArt } from "./helpers/art.mjs";
 
 installBrowserStubs();
 const out = await buildArt({
-  contents: `export { makeLayout } from "./src/interiors/layout.ts"; export * from "./src/art/kunta/rooms.ts"; export { INDOOR } from "./src/art/kunta/hour.ts"; export { INKS } from "./src/art/kunta/inks.ts"; export { surfaceMaterial } from "./src/interiors/surfaces.ts"; export * as THREE from "three";`,
+  contents: `export { makeLayout } from "./src/interiors/layout.ts"; export * from "./src/art/kunta/rooms.ts"; export { NIGHT } from "./src/art/kunta/hour.ts"; export { panoramaShader } from "./src/world/tuikkuView.ts"; export { INKS } from "./src/art/kunta/inks.ts"; export { surfaceMaterial } from "./src/interiors/surfaces.ts"; export * as THREE from "three";`,
 });
-const { makeLayout, municipalLayout, paintOf, paintRoomMaterials, printSign, cutMist, inkPanorama, PAINTS, INDOOR, INKS, surfaceMaterial, THREE } =
-  await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+const {
+  makeLayout,
+  municipalLayout,
+  paintOf,
+  paintRoomMaterials,
+  printSign,
+  cutMist,
+  inkPanorama,
+  PAINTS,
+  NIGHT,
+  INKS,
+  panoramaShader,
+  surfaceMaterial,
+  THREE,
+} = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let bad = 0;
 const ok = (cond, msg) => {
@@ -39,8 +52,8 @@ for (const [kind, name] of places) {
   const before = JSON.stringify(today);
   const plan = municipalLayout(today);
   ok(JSON.stringify(today) === before, `${kind} ${name}: today's plan is not changed`);
-  const shape = (l) => JSON.stringify({ ...l, rooms: l.rooms.map((r) => ({ ...r, wall: 0, floor: 0, ceil: 0 })) });
-  ok(shape(plan) === shape(today), `${kind} ${name}: only the colours of the shell differ`);
+  const shape = (l) => JSON.stringify({ ...l, background: 0, rooms: l.rooms.map((r) => ({ ...r, wall: 0, floor: 0, ceil: 0 })) });
+  ok(shape(plan) === shape(today), `${kind} ${name}: only the colours of the shell and the backdrop differ`);
   plan.rooms.forEach((r, i) => {
     const old = today.rooms[i];
     if (r.outdoor) ok(r === old, `${kind}: the yard keeps its snow`);
@@ -48,7 +61,9 @@ for (const [kind, name] of places) {
       ok(r.wall === paintOf(kind, old).wall && apart(r.wall, r.floor) > 0.05, `${kind} ${r.name}: the wall stands clear of the floor`);
     ok((r.floor === "#cfd6d8") === (old.floor === "#cfd6d8"), `${kind} ${r.name}: a tiled floor stays tiled and no other becomes it`);
   });
-  ok(INDOOR.sky.x < 0.3 === today.rooms.some((r) => r.outdoor), `${kind}: only a room with a yard has the night sky behind it`);
+  const sky = new THREE.Color(plan.background);
+  const night = Math.abs(sky.r - NIGHT.sky.x) + Math.abs(sky.g - NIGHT.sky.y) + Math.abs(sky.b - NIGHT.sky.z) < 0.02;
+  ok(night === today.rooms.some((r) => r.outdoor), `${kind}: a room with a yard, and no other, has the night sky behind it`);
 }
 
 const basic = () => new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -80,11 +95,11 @@ cutMist(mist);
 ok(compile(mist, "points").fragmentShader.includes("discard;"), "steam is cut out, not faded");
 
 const view = basic();
-view.onBeforeCompile = (s) => {
-  s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "vec4 nT = vec4( 1.0 );");
-};
+view.onBeforeCompile = panoramaShader({});
 inkPanorama(view);
-ok(compile(view, "basic").fragmentShader.includes("bool hill = "), "the fell view is drawn in the inks on top of the game's own hour and weather");
+const drawn = compile(view, "basic").fragmentShader;
+for (const name of ["vec4 dT = ", "vec4 nT = ", "uN,", "uWhite,", "uAurora;"]) ok(drawn.includes(name), `the game's fell view still has ${name}`);
+ok(drawn.includes("bool hill = "), "the fell view is drawn in the inks on top of the game's own hour and weather");
 const strange = basic();
 inkPanorama(strange);
 let refused = false;

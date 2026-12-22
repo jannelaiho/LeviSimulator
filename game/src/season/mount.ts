@@ -952,9 +952,9 @@ export class SeasonWx {
       c.fillText(status, 16, 98);
       c.fillStyle = "#e8eef8";
       c.font = "22px sans-serif";
-      wrap(c, lines[2], 16, 140, 480, 26);
-      let y = wrap(c, lines[3], 16, 176, 480, 26);
-      y = wrap(c, lines[4], 16, y + 8, 480, 26);
+      wrap(c, lines[2], 16, 132, 480, 26);
+      let y = wrap(c, lines[3], 16, 164, 480, 26);
+      y = wrap(c, lines[4], 16, y + 30, 480, 26);
       c.fillStyle = "#9fb4d0";
       c.fillText(lines[5], 16, Math.min(306, y + 30));
       b.tex.needsUpdate = true;

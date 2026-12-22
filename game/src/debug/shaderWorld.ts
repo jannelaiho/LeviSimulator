@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { artMaterial } from "../art/hooks";
+import { artMaterial, artModel } from "../art/hooks";
 import { makeVehicleModel } from "../drive/models";
 import { Beacons } from "../events/beacons";
 import { Aurora, Fireworks, Sprites, Storm } from "../events/fx";
@@ -16,6 +16,7 @@ import { makeLayout } from "../interiors/layout";
 import { makeLook } from "../npc/look";
 import { CharacterBatch, newPose } from "../npc/rig";
 import { Rng } from "../npc/rng";
+import { Vehicles } from "../npc/vehicles";
 import { Graphics } from "../render";
 import { quality } from "../render/quality";
 import { makeUfo } from "../ufo/model";
@@ -39,11 +40,14 @@ async function thingsAt(x: number, y: number, z: number): Promise<THREE.Group> {
 function addEffects(scene: THREE.Scene, world: World): void {
   const heightAt = (x: number, z: number) => world.heightAt(x, z);
   const { hf, detailTex } = world.ground;
+  const traffic = new Vehicles(world, 7);
+  artModel("layHeadlights")?.(traffic.beams, world);
   new Breath(scene);
   new SkiSpray(scene, heightAt);
   new SnowPuffs(scene, heightAt);
   new Tracks({ scene, world, npcs: null as never, remotes: () => [] });
   scene.add(
+    traffic.group,
     new Spindrift(
       detailTex,
       (x, z) => hf.heightAt(x, z),
@@ -67,6 +71,14 @@ function clubRoom(): THREE.Scene {
   room.add(buildInterior(makeLayout({ id: "shader-check", kind: "club", name: "Bunker", area: 0 })).root);
   new AvantoWater(room, 0, 0, 1, 1, new THREE.Vector3(1, 1, 1));
   return room;
+}
+
+const isCompiled = (renderer: THREE.WebGLRenderer, m: THREE.Material): boolean => !!(renderer.properties.get(m) as { currentProgram?: unknown }).currentProgram;
+
+function holderFor(m: THREE.Material): THREE.Object3D {
+  if (m instanceof THREE.PointsMaterial) return new THREE.Points(new THREE.BufferGeometry(), m);
+  if (m instanceof THREE.SpriteMaterial) return new THREE.Sprite(m);
+  return new THREE.Mesh(new THREE.BufferGeometry(), m);
 }
 
 function checkPrograms(renderer: THREE.WebGLRenderer): void {
@@ -98,7 +110,6 @@ export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>): 
   scene.updateMatrixWorld();
   camera.updateMatrixWorld();
 
-  const compiled = new Set<string>();
   for (const tier of ["high", "low"] as const) {
     quality.set(tier);
     for (const hour of [12, 23]) {
@@ -116,10 +127,12 @@ export async function compileAll(given: ReadonlyMap<string, THREE.Material[]>): 
     renderer.compile(room, camera);
     gfx.render(room, camera, false);
     checkPrograms(renderer);
-    for (const [slot, materials] of given)
-      if (materials.some((m) => (renderer.properties.get(m) as { currentProgram?: unknown }).currentProgram)) compiled.add(slot);
+    const undrawn = new THREE.Group();
+    for (const m of new Set([...given.values()].flat())) if (!isCompiled(renderer, m)) undrawn.add(holderFor(m));
+    renderer.compile(undrawn, camera, scene);
+    checkPrograms(renderer);
   }
-  const missed = [...given.keys()].filter((slot) => !compiled.has(slot));
-  if (missed.length) console.error(`src/debug/shaderWorld.ts never draws these hooks, so their shaders were not checked: ${missed.join(", ")}`);
+  const missed = [...given].filter(([, materials]) => !materials.length || !materials.every((m) => isCompiled(renderer, m))).map(([slot]) => slot);
+  if (missed.length) console.error(`src/debug/shaderWorld.ts never builds these hooks, so their shaders were not checked: ${missed.join(", ")}`);
   return renderer.info.programs?.length ?? 0;
 }

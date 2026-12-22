@@ -346,7 +346,7 @@ export class LootGlue {
           who: -1,
           gid: this.dropSeq++,
           kind: out.id,
-          extra: out.owner ?? 0,
+          extra: out.id === "wallet" ? (out.owner ?? 0) : out.n,
           x: p.x - Math.sin(p.yaw) * 0.7,
           y: p.y,
           z: p.z - Math.cos(p.yaw) * 0.7,
@@ -355,7 +355,7 @@ export class LootGlue {
         this.cmd({ a: "remove", i: 0 });
         this.o.toast(`Pockets full: you leave ${POCKET[out.id].a} here instead.`);
       }
-      this.cmd({ a: "pocket", id: kind, owner });
+      this.cmd({ a: "pocket", id: kind, owner, ...(t.k === "drop" && kind !== "wallet" ? { left: owner } : {}) });
       audio.play("click", null, { gain: 0.6 });
     }
     if (t.k === "spot") {

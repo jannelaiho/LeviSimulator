@@ -205,6 +205,12 @@ ok(M.inHours(23, [15, 3]) && M.inHours(2, [15, 3]) && !M.inHours(3, [15, 3]) && 
   ok(E.cur === null, "nobody stops a player whose E prompt is about something else");
   seat();
   for (let k = 0; k < 5; k++) M.promptFor("E", s, 302 + k * 0.1);
+  s.player.x = 9;
+  s.player.yaw = Math.PI / 2;
+  E.update(0.1, s, false);
+  ok(E.cur === null, "nobody asks from behind the player's back");
+  E.wait = 0;
+  s.player.yaw = -Math.PI / 2;
   E.update(0.1, s, false);
   ok(E.cur !== null && E.cur.b.role === "tourist", "walking past with nothing else on E, a tourist stops you");
   E.dispose();

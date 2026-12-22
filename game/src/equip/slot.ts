@@ -1,3 +1,4 @@
+import { WEAPONS } from "../combat/weapons";
 import type { Equipped } from "../sim/equipped";
 
 export const equipShown: { icon: SlotIcon; verb: string } = { icon: "hand", verb: "" };
@@ -33,7 +34,8 @@ export function slotVerb(e: Equipped, qId: string | null, qLabel: string | null)
       case "snowball":
         return "Throw";
       case "weapon":
-        return "Swing";
+        if (e.id === "slingshot") return "Shoot";
+        return e.id && WEAPONS[e.id as keyof typeof WEAPONS]?.throwOnly ? "Throw" : "Swing";
       case "smoke":
         return "Drag";
       case "drink":

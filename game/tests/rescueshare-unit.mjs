@@ -559,7 +559,7 @@ for (const gap of [1.8, 2, 2.2]) {
   ok(hill({ behind: null, hold: true }).driving && hill({ behind: null, hold: false }).driving, "an own sled counts as driving, also while it waits");
   ok(!hill({ behind: 4 }).driving && !hill(null).driving, "a passenger or somebody on foot drives none");
   const free = hill({ behind: null, hold: false });
-  ok(free.waitForPush() && free.ride.hold && !free.towable, "a sled can be told to wait for the push");
+  ok(free.waitForPush() && free.ride.hold && free.towable, "a sled can be told to wait for the push, and a rope may start it instead");
   const roped = hill({ behind: null, hold: false }, 3);
   ok(!roped.waitForPush() && !roped.ride.hold && roped.towable, "but not behind a snowmobile, which would lose it");
 }

@@ -425,7 +425,7 @@ if [ "$head_repo" = "$repo" ]; then
   stacked=$(gh api --paginate "repos/$repo/pulls?state=open&base=$branch&per_page=100" --jq '.[].number') || keep_branch=true
   for child in $stacked; do
     if gh api -X PATCH "repos/$repo/pulls/$child" -f base=main >/dev/null; then
-      printf 'merge-pr: pull request #%s was based on %s; its base is now main; push to it to start its T0 check\n' "$child" "$branch"
+      printf 'merge-pr: pull request #%s was based on %s; its base is now main\n' "$child" "$branch"
     else
       keep_branch=true
     fi

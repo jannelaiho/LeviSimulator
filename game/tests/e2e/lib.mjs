@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox, webkit } from "playwright";
+import { fakePointerLock } from "./helpers/pointerLock.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const BASE = (process.env.E2E_BASE ?? "http://127.0.0.1:8787").replace(/\/$/, "");
@@ -414,6 +415,7 @@ export async function startQuiet(page, { query = "", online = false, airport = f
     } catch {}
   });
   await suppressDraws(page);
+  if (SOFTWARE && process.env.E2E_POINTER_LOCK !== "real") await page.addInitScript(fakePointerLock);
   await page.goto(`${BASE}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
   await enterGame(page);

@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { audio } from "../audio";
 import { type AppContext, defineFeature } from "../features/context";
@@ -125,6 +126,7 @@ function deliver(st: JobSt, s: SimState): boolean {
   const b = boardOf(st.run.board);
   const r = settle(st.run);
   s.stats.money += r.paid + r.tip;
+  deed(s, "delivery");
   audio.play("cash", null, { gain: 0.6 });
   st.profiles.save(s);
   const what = b?.what ?? "delivery";

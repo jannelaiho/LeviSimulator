@@ -5,10 +5,9 @@ const EVERY_MS = 250;
 const FADED = 0.05;
 const TOUCH_PARTS = ".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick, .ev-race";
 const PLATES =
-  ".panel, .minimap, .context-guide, .drv-controls, .drv-ring, .ev-race, .snd-btn, .vc-chip, .so-line, .sub-line, .net-chat .ln, .net-chat-in, .nt-ban, .pop-card, .ph, .vc-pip";
+  ".panel, .minimap, .context-guide, .drv-controls, .drv-ring, .ev-race, .snd-btn, .vc-chip, .so-line, .sub-line, .net-chat.open, .net-chat:not(.open) .ln, .net-chat-in, .gun-ammo, .hunt-lic, .clock-plate, .mm2-zoom, .xc-hud, .snd-panel, .vc-share, .vc-zoomb, .nt-ban, .pop-card, .ph, .vc-pip";
 const SELECTOR = [TOUCH && TOUCH_PARTS, !PHONE && PLATES].filter(Boolean).join(", ");
 
-/** Where the fixed plates and touch buttons are, measured a few times a second, relative to `origin`. */
 export class PlateBoxes {
   readonly boxes = new Boxes();
   left = 0;

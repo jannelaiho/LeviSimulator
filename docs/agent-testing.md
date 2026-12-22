@@ -40,7 +40,8 @@ Testing comes in four tiers. Each stage runs its tier once:
 | T3 | the full e2e suite | only when the owner asks for it |
 
 Run one unit test with `npm run test:unit -- <part of its name>`, not `node tests/<name>-unit.mjs`: run directly, a crash
-prints the whole base64 bundle and buries the error.
+prints the whole base64 bundle and buries the error. Judge a run by its exit code: a test that crashes halfway has printed only PASS lines, so a search for FAIL
+looks clean.
 
 - **The affected tests are picked for you:** `npm run test:affected` (or `npm run test:affected -- <tag>` for
   a release) prints the tests with the files that chose them and ends with the `ONLY=` value to run, `FULL`

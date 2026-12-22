@@ -54,7 +54,7 @@ export function applyCoatCommand(s: SimState, cmd: CoatCommand, w: SimWorld): vo
     toast(
       s,
       pick(s, [
-        `Narikka #${c.ticket}. €${COAT_FEE}. Jacket on a hanger, hat in the sleeve. You are now 40 % lighter and 100 % more dance-ready.`,
+        `Narikka #${c.ticket}. €${COAT_FEE}. Jacket on a hanger, hat in the sleeve. You are now 40% lighter and 100% more dance-ready.`,
         `€${COAT_FEE}, ticket #${c.ticket}. The attendant folds your mittens into the sleeve like a Finnish grandmother.`,
         `Ticket #${c.ticket}. Your jacket joins forty identical black ones. Yours is the ${c.ticket === 666 ? "cursed" : "colourful"} one.`,
       ]),
@@ -99,7 +99,7 @@ export function coatAfterAct(s: SimState, action: string, w: SimWorld): void {
       toast(
         s,
         pick(s, [
-          "Jacket in the narikka, arms free: your dancing is 30 % better. (Source: you.)",
+          "Jacket in the narikka, arms free: your dancing is 30% better. (Source: you.)",
           "No down jacket = full range of motion. You attempt a spin. It works!",
           "Hoodie mode: you dance without overheating. The Finns nod in silent respect.",
         ]),

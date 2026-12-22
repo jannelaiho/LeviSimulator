@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { anything, loadFeature, mountFeature } from "./helpers/featureCtx.mjs";
 
 const out = await build({ entryPoints: ["src/ufo/rules.ts"], bundle: true, write: false, format: "esm", platform: "node" });
 const R = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
@@ -46,6 +47,58 @@ for (let t = 0; t < 600; t += 3) {
   R.ufoDrift(t, o);
   ok(Math.abs(o[0]) <= 70 && Math.abs(o[1]) <= 35, "drift stays within its figure of eight");
 }
+
+const { M: F, storage } = await loadFeature(
+  `export { default as ufo } from "../places/levi/content/ufo.feature.ts"; export { openTrip } from "./src/events/done.ts";`,
+);
+const WORLD_DAY = 624_300;
+let day = WORLD_DAY;
+while (!R.ufoOfDay(day)) day++;
+const night = R.ufoOfDay(day);
+const watch = (tripDay, { online = true, camera } = {}) => {
+  const state = { time: (tripDay - 1) * 1440 + ((night.start + 30) % 1440), player: { x: 0, z: 0, mode: "walk" } };
+  const handles = {
+    net: { client: { isOnline: online } },
+    worldClock: { dayShift: day - tripDay },
+    events: { holdSurprises: () => false },
+  };
+  const game = mountFeature(F.ufo, state, {
+    own: { world: anything({ heightAt: () => 0 }), ...(camera && { camera }), scene: anything({ fog: null }) },
+    handles,
+  });
+  game.run(0.2);
+  return { ...game, state };
+};
+const early = watch(3).handle;
+const late = watch(9).handle;
+const at = (u) => [u.zones[0]?.x, u.zones[0]?.z].join();
+ok(early.active && late.active && at(early) === at(late), "two friends on different trip days see the same craft at the same place");
+
+const trip = {};
+F.openTrip(trip);
+const camera = { position: { x: 0, y: 0, z: 0 }, getWorldDirection: (v) => v.set(VIEW[0], VIEW[1], VIEW[2]) };
+const VIEW = [0, 0, 0];
+const snap = watch(3, { camera });
+const craft = snap.handle.rig.root.position;
+camera.position.x = craft.x + 200;
+camera.position.z = craft.z;
+VIEW[0] = -200;
+VIEW[1] = craft.y;
+const len = Math.hypot(VIEW[0], VIEW[1]);
+VIEW[0] /= len;
+VIEW[1] /= len;
+ok(snap.handle.canPhoto(), "a craft in view can be photographed");
+snap.handle.markPhotographed();
+snap.run(0.2);
+ok(!snap.handle.canPhoto(), "the same craft is paid for once");
+ok(storage.getItem("levi.ufo.photographed") === `${day}:ufo`, "a photo online is remembered on this device");
+let own = 2;
+while (!R.ufoOfDay(own)) own++;
+const alone = R.ufoOfDay(own);
+const offline = mountFeature(F.ufo, { time: alone.start + 30, player: { x: 0, z: 0 } }, { handles: { net: { client: { isOnline: false } } } });
+offline.run(0.2);
+offline.handle.markPhotographed();
+ok(Object.values(trip.claims ?? {}).includes(`${own}:ufo`), "a photo offline is remembered in the trip, so a new trip can take its own");
 
 if (fail) process.exit(1);
 console.log("ufo-unit ok");

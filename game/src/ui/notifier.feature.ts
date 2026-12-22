@@ -1,3 +1,4 @@
+import { filmPlaying } from "../cutscene/holdSkip";
 import { defineFeature } from "../features/context";
 import { TOUCH } from "./device";
 import { Notifier } from "./notif";
@@ -19,7 +20,7 @@ export default defineFeature("notifier", {
       hudRoot: ctx.hud.root,
       open: (app, item) => phone.openAt(app, item),
       phoneOpen: () => phone.isOpen,
-      covered: () => ctx.ui.overlayOpen() || popCardOpen() || wheels.isOpen || (TOUCH && chat.isOpen),
+      covered: () => filmPlaying() || ctx.ui.overlayOpen() || popCardOpen() || wheels.isOpen || (TOUCH && chat.isOpen),
     });
     phone.homeExtra = (scr) => notifier.fillHome(scr);
     phone.notifKey = () => notifier.openKey();

@@ -147,6 +147,7 @@ export class ChatUi {
       ln.append(ts, " ");
     }
     if (nick) {
+      ln.dataset.nick = nick.toLowerCase();
       const b = document.createElement("b");
       b.textContent = `${nick}: `;
       if (color) b.style.color = color;
@@ -187,6 +188,11 @@ export class ChatUi {
       else next = Math.min(next, Number(ln.dataset.goneAt));
     }
     if (next < Infinity) this.fadeTimer = window.setTimeout(() => this.refresh(), Math.max(16, next - Date.now() + 5));
+  }
+
+  dropLinesOf(nick: string): void {
+    const low = nick.toLowerCase();
+    for (const ln of [...this.log.children] as HTMLElement[]) if (ln.dataset.nick === low) ln.remove();
   }
 
   setStatus(text: string, show: boolean): void {

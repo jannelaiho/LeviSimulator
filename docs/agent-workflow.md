@@ -103,6 +103,8 @@ deleted; say which in the pull request or to its owner. `pr-assets` is the one p
 ## Commits and decisions
 
 - Commits are atomic: one feature or fix each, and the tree type-checks at every commit.
+- Remove every conflict marker before you run the formatter: `biome check --write` on a file that still has some can delete code
+  without a word.
 - Decide and keep going: when fairly sure which option is right, take it, say which and why, and carry on. Ask the
   person you work for only about a step that cannot be undone or reaches outside the repository (a release, a workflow merge,
   rewriting history, a message to someone) or a choice that changes what the task is for. Ask once, with your

@@ -197,7 +197,7 @@ export class QuestSystem {
   readonly sections: ((s: SimState) => string)[] = [];
   story: QuestStory | null = null;
   readonly giverActs = new Map<GiverId, Act>();
-  readonly cast: (QuestExtra & { yaw: number })[] = [];
+  readonly cast: (QuestExtra & { yaw: number; as?: GiverId })[] = [];
   quiet = false;
   private givers: GiverSpot[] = [];
   private actors = new Actors();
@@ -1017,6 +1017,18 @@ export class QuestSystem {
     this.updateTracker(dt, q, focus, views, hidden);
   }
 
+  private giverActor(id: GiverId): Actor {
+    return this.actors.get(
+      `quest:${id}`,
+      GIVERS[id].outfit,
+      id === "tourist" ? "tourist" : id === "instructor" ? "instructor" : id === "bartender" ? "bartender" : "local",
+      (l) => {
+        if (id === "guide") l.hatType = 1;
+        if (id === "herder") l.hatType = 2;
+      },
+    );
+  }
+
   private updateGivers(dt: number, s: SimState, camera: THREE.Camera, hidden: boolean): void {
     const cam = this.camPos;
     const w = this.o.world;
@@ -1045,15 +1057,7 @@ export class QuestSystem {
       const dc = d2(cam.x, cam.z, g.rx, g.rz);
       const gy = w.heightAt(g.rx, g.rz);
       if (dc < 260) {
-        const a = this.actors.get(
-          `quest:${g.id}`,
-          GIVERS[g.id].outfit,
-          g.id === "tourist" ? "tourist" : g.id === "instructor" ? "instructor" : g.id === "bartender" ? "bartender" : "local",
-          (l) => {
-            if (g.id === "guide") l.hatType = 1;
-            if (g.id === "herder") l.hatType = 2;
-          },
-        );
+        const a = this.giverActor(g.id);
         g.actor = a;
         const yaw = spd > 0.4 ? yawOf(mx, mz) : dp < 10 ? yawOf(p.x - g.rx, p.z - g.rz) : g.yaw;
         const act =
@@ -1115,7 +1119,7 @@ export class QuestSystem {
         }
       }
       for (const e of this.cast) {
-        const a = this.actors.get(`quest-c:${e.key}`, e.outfit, e.role);
+        const a = e.as ? this.giverActor(e.as) : this.actors.get(`quest-c:${e.key}`, e.outfit, e.role);
         this.actors.set(a, e.x, w.heightAt(e.x, e.z), e.z, e.yaw, e.act, 0);
       }
     }

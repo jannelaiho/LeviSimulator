@@ -10,7 +10,7 @@ import { skiless } from "../crime/skiless";
 import { FEAT, type Look } from "./rigTypes";
 import { CHARACTER_BODY_ENABLED } from "../flags";
 import { BodyMeshes, BONE, bodyData } from "./body/mesh";
-import { moved, unmoved, type Motion } from "./body/motion";
+import { moved, seated, unmoved, type Motion } from "./body/motion";
 import { FARM, HEAD_TOP, HIP_H, HIP_X, LEG, newArmFrame, newBodyFrame, placeArm, placeBody, placeRoot, MOUTH, SHIN, THIGH, UARM } from "./skeleton";
 export { FEAT } from "./rigTypes";
 export type { Look } from "./rigTypes";
@@ -1974,7 +1974,7 @@ export class CharacterBatch {
       this.bodyArm(body, i, x, y, z, pose, look, m);
       this.bodyLeg(body, i, pose, look, m);
     }
-    body.commit(level, look, this.bits, pose.expr, (this.bits & FEAT.FLAMES) !== 0, this.sway);
+    body.commit(level, look, this.bits, pose.expr, (this.bits & FEAT.FLAMES) !== 0, this.sway, seated(pose));
     if (pose.badge) {
       loc(Xm, Tm, 0, 0, -0.012, 0, 0, 0, "XYZ");
       this.put(PART.Badge, Xm, WHITE);

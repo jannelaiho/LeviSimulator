@@ -2,7 +2,7 @@ import { feetDrop } from "../world/drawnRoofs";
 import * as THREE from "three";
 import { hourOfDay, step, TICK, type PlayerState } from "../sim";
 import { climbBusy } from "../sim/climb";
-import { dreaming } from "../sim/dream";
+import { DREAM_HOUR, dreaming } from "../sim/dream";
 import { skisAway } from "../sim/skiStash";
 import { onBoard } from "../sim/board";
 import { audio } from "../audio";
@@ -316,7 +316,8 @@ export class FrameLoop {
     const { run, world, net, worldClock, camera, host, police, map, help } = this.g;
     const { state } = run;
     weatherFrame(state, dt, net.remotes.serverNow(), run.playing && !paused, (k) => !!host.get("events").rules.active(state.time, k));
-    this.skyHour = worldClock.skyHour(hourOfDay(state), dt);
+    const hour = worldClock.skyHour(hourOfDay(state), dt);
+    this.skyHour = dreaming(state) ? DREAM_HOUR : hour;
     world.setTimeOfDay(this.skyHour);
     if (bg || (this.indoors && state.interior)) world.updateIndoors(dt);
     else world.update(dt, camera);

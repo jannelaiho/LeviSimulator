@@ -906,7 +906,7 @@ export class BigMap {
       y = screenY(v, this.spot.z) * pr;
     if (x < -30 || y < -30 || x > this.dyn.width + 30 || y > this.dyn.height + 30) return;
     drawPlayerDot(this.dctx, x, y, jacketCss(rp), 6 * pr, this.spot.inside);
-    haloText(this.dctx, rp.nick, x, y - 11 * pr, PAL.text, 3 * pr);
+    if (!rp.muted) haloText(this.dctx, rp.nick, x, y - 11 * pr, PAL.text, 3 * pr);
   };
 
   private updateScale(): void {
@@ -982,7 +982,7 @@ export class BigMap {
 
   private syncWaypoint(): void {
     const p = this.picked;
-    if (p) this.wpBtn.textContent = this.isWaypoint(p) ? "Clear waypoint" : "Set waypoint";
+    if (p) this.wpBtn.textContent = this.isWaypoint(p) ? "Remove marker" : "Set marker";
   }
 
   private toggleWaypoint(): void {

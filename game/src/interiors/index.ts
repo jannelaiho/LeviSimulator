@@ -32,7 +32,7 @@ import type { BuiltInterior } from "./build";
 import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Spot } from "./layout";
 import { pointReach } from "./counterFaces";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
-import { InteriorLife, dancePose, sitPose } from "./life";
+import { InteriorLife, dancePose, sitForward, sitPose } from "./life";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { carryPose, weaponFromBits } from "../combat/weapons";
@@ -144,7 +144,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   salmiakki: [
     "You try salmiakki. Your face folds in on itself like a deck chair. A Finn nods with pride.",
     "Salty liquorice: the taste of Finnish resilience. You'll be tasting it until Tuesday.",
-    '"Turkinpippuri" extra strong. Your tongue files for divorce.',
+    '"Tulipippuri" extra strong. Your tongue files for divorce.',
   ],
   shelf: ["You browse. Rye bread, sausage, more rye bread. A fine selection of rye bread.", "Hand warmers: €9. Your hands cost less than that."],
   tv: [
@@ -190,7 +190,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
 const CLUB_DJ: Record<ClubConcept, string[]> = {
   disco: [
     '"Something from 1994? Everything I own is from 1994." The DJ flips the record.',
-    "You request ABBA-but-not-ABBA. The DJ plays a eurodance cover of a humppa classic. The students lose it.",
+    "You request the Swedes. You know the ones. The DJ plays a eurodance cover of a humppa classic. The students lose it.",
   ],
   techno: [
     'You ask for "something with words". The DJ stares at you through sunglasses for 32 bars.',
@@ -656,7 +656,7 @@ export class InteriorSystem {
       this.o.hooks.toast(
         gigOn(hourOfDay(s))
           ? `LIVE TONIGHT: ${BAND_NAME}! The whole hall is jumping.`
-          : `Live tonight 21–01: ${BAND_NAME}. Right now a sound engineer says "yksi, yksi" into a mic.`,
+          : `Live tonight 21:00–01:00: ${BAND_NAME}. Right now a sound engineer says "yksi, yksi" into a mic.`,
         "good",
       );
     if (e.lay.kind === "cabin") this.music.play("humppa", 0.9);
@@ -1021,7 +1021,7 @@ export class InteriorSystem {
         this.music.sfx("bell");
         return say("bell");
       case "band": {
-        if (!gigOn(hourOfDay(s))) return H.toast("The stage is empty. A roadie tapes down a setlist: live music 21–01.", "info");
+        if (!gigOn(hourOfDay(s))) return H.toast("The stage is empty. A roadie tapes down a setlist: live music 21:00–01:00.", "info");
         H.push({ type: "act", action: "request" });
         if (s.stats.money < SONG_TIP) return;
         return H.toast(`Up next: "${bandNow().next.name}". Excellent choice. (They had no choice.)`, "info");
@@ -1071,7 +1071,7 @@ export class InteriorSystem {
         lay.name,
         "reception · ski storage",
         [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })],
-        '"Welcome! Breakfast is 7–10, the sauna is on floor -1. Skis? The ski storage behind me rents them too."',
+        '"Welcome! Breakfast is 7–10, the sauna is on floor −1. Skis? The ski storage behind me rents them too."',
       );
     if (kind === "rental")
       return H.openCounter(
@@ -1265,7 +1265,7 @@ export class InteriorSystem {
       return true;
     }
     for (const r of this.remotes()) {
-      if (r.id !== id || !r.cur || r.cur.interior !== this.cur) continue;
+      if (r.id !== id || r.muted || !r.cur || r.cur.interior !== this.cur) continue;
       const figure = this.remotePoses.get(id);
       if (!figure) {
         this.pendingRemoteChat.push({ id, remote: r, nick, text, room, generation: roomGeneration });
@@ -1602,6 +1602,7 @@ export class InteriorSystem {
       const c = r.cur;
       if (!c || c.interior !== this.cur) continue;
       seen.add(r.id);
+      let forward = 0;
       let rp = this.remotePoses.get(r.id);
       if (!rp) {
         rp = {
@@ -1635,23 +1636,26 @@ export class InteriorSystem {
       } else if (c.flags & NF.seated) {
         let sy = 0.46,
           best = 1.2;
+        let on = "";
         for (const st of lay.seats) {
           const d = Math.hypot(st.x - c.x, st.z - c.z);
           if (d < best) {
             best = d;
             sy = st.y;
+            on = st.type;
           }
         }
         sitPose(p, time, r.id, sy, (c.flags & NF.cup) !== 0);
         y = c.y - sy;
+        forward = sitForward(on);
       } else if (c.speed > 0.25) {
         rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200);
         walkPose(p, rp.phase, c.speed);
       } else {
         idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 0, r.id);
       }
-      let cx = c.x,
-        cz = c.z;
+      let cx = c.x - Math.sin(c.yaw) * forward,
+        cz = c.z - Math.cos(c.yaw) * forward;
       if (c.flags & NF.plunge) {
         y -= 1.1;
         if (hole && Math.hypot(hole.x - c.x, hole.z - c.z) < 3.5) {
@@ -1708,8 +1712,8 @@ export class InteriorSystem {
       rp.flags = c.flags;
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
       rp.tag.scale.set(h * 4, h, 1);
-      rp.tag.visible = !hidden;
-      rp.hidden = hidden;
+      rp.tag.visible = !hidden && !r.muted;
+      rp.hidden = hidden || !!r.muted;
       rp.talking = r.talking ?? false;
     }
     rb.end();

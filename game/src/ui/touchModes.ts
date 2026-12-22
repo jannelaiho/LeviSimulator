@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import type { TouchCtx } from "./touchTypes";
 import { PHONE } from "./device";
-import { prefs } from "./prefs";
 import { tagText } from "./tagText";
 import { toggleRadio } from "../radio/api";
 import { voiceApi } from "../voice/flag";
@@ -219,7 +218,7 @@ export function padFor(mg: string): PadBtn[] | null {
       ];
     case "ice":
       return [
-        { code: "Space", label: "Jig", sub: prefs.holdToggle ? "tap: reel" : "hold: reel", pos: "r1", kind: "hold", big: true },
+        { code: "Space", label: "Jig", pos: "r1", kind: "hold", big: true },
         { code: "Escape", label: "Stand up", pos: "quit", kind: "tap" },
       ];
     case "karaoke":

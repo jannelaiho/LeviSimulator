@@ -3,7 +3,7 @@ import { dreaming } from "../sim/dream";
 import { calmMotion } from "../comfort/motion";
 
 const DREAM_IN = 1.2;
-const DREAM_FILTER = "saturate(0.45) contrast(1.2) brightness(0.65)";
+const DREAM_FILTER = "saturate(0.65) contrast(1.15) brightness(0.85)";
 
 export const screenExtra = { blur: 0, drain: 0 };
 

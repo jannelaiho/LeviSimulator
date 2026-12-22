@@ -7,7 +7,7 @@ export type { BumCommand, BumState } from "./bumTypes";
 export const BUM_ASK_AGAIN = 45 * TIME_SCALE; // 45 real seconds, in game minutes
 const MOOCH_DECAY = 20 * TIME_SCALE;
 const NEVER: Record<string, string[]> = {
-  police: ['"Sir. We are the poliisi. We are not a kiosk."', '"No. And put that lighter away, there are children on this street."'],
+  police: ['"Hei. We are the poliisi. We are not a kiosk."', '"No. And put that lighter away, there are children on this street."'],
   patrol: ["\"I'm on duty. Also I don't smoke. Also: no.\"", '"Ski patrol. We carry bandages, not cigarettes."'],
   bouncer: ['"No." He doesn\'t even look at you.', '"Do I look like a vending machine?" He looks like a wardrobe. A no-smoking wardrobe.'],
 };

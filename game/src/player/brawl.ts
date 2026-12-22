@@ -693,6 +693,7 @@ export class BrawlGlue {
         cmd: {
           a: "landed",
           hit: r.hit && !r.blocked && !r.warned,
+          blocked: r.hit && r.blocked && !r.warned,
           knockedDown: r.knockedDown,
           deer: false,
           venueId,

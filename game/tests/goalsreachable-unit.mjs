@@ -4,7 +4,7 @@ import fs from "node:fs";
 
 const out = await build({
   stdin: {
-    contents: `export { AchEngine, freshChar, TOAST_KEYS } from "./src/achievements/engine.ts"; export { ACHIEVEMENTS } from "./src/achievements/catalogue.ts"; export { CONGA_NPC_MAX } from "./src/sim/conga.ts"; export { dateOf } from "./src/daily/clock.ts";`,
+    contents: `export { AchEngine, freshChar, TOAST_KEYS } from "./src/achievements/engine.ts"; export { ACHIEVEMENTS } from "./src/achievements/catalogue.ts"; export { CONGA_NPC_MAX } from "./src/sim/conga.ts"; export { dateOf } from "./src/daily/clock.ts"; export { ForestLife } from "./src/npc/forestLife.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -17,7 +17,7 @@ const out = await build({
 });
 installStorageStub();
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { AchEngine, freshChar, TOAST_KEYS, ACHIEVEMENTS, CONGA_NPC_MAX, dateOf } = M;
+const { AchEngine, freshChar, TOAST_KEYS, ACHIEVEMENTS, CONGA_NPC_MAX, dateOf, ForestLife } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -57,6 +57,16 @@ photos.feedStat({ k: "post", day: "2026-12-12", subject: "moose", moments: ["bea
 ok(photos.val("fg_animals") === 2, "a bear and a moose are kinds of animal");
 photos.feedStat({ k: "post", day: "2026-12-12", subject: "moose", moments: ["bear"] });
 ok(photos.val("fg_animals") === 2, "the same animals again are not new kinds");
+
+const moose = (x, state = "browse") => ({ x, y: 0, z: 0, shown: true, state });
+const hare = { x: 20, y: 0, z: 0, alt: 0, active: true, state: "sit", kind: "hare" };
+const seen = (list, mirrors = [], drawn = []) =>
+  ForestLife.prototype.animalInFrame.call({ frustum: { intersectsSphere: () => true }, cam: { x: 0, z: 0 }, drawn, deer: [], moose: { list, mirrors } }, 30);
+ok(seen([moose(18)]) === "moose" && seen([], [moose(18)]) === "moose", "a moose of this player or a friend is in the picture");
+ok(seen([moose(40)]) === null, "a moose far away is not");
+ok(seen([moose(10, "killed")]) === null, "a dead moose is no animal photo");
+ok(seen([moose(10, "killed")], [], [hare]) === "hare", "a dead moose does not hide the hare behind it");
+ok(seen([moose(10)], [], [hare]) === "moose", "the nearest animal is the subject");
 
 const hunter = engine();
 hunter.report("hunt.moose", 200);

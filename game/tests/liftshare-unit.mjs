@@ -215,12 +215,25 @@ reset();
   run(30);
   ok(!a.state.liftStall && !b.state.liftStall && !a.paid.length && !b.paid.length, "nor when the news of the bail comes before their own rider does");
   board(b, "south", 400);
-  a.net.remotes.map.set(2, { id: 2, cur: { mode: "lift", x: 300, z: -400 } });
+  a.net.remotes.map.set(2, { id: 2, cur: { mode: "lift", x: 0, z: -400 }, samples: [{ x: 300, z: -400 }] });
   a.net.hearQuest(2, "P2", "open", "liftstop", ["south", 450]);
   ok(!a.stalled.size, "a player nowhere near a lift cannot stop it");
-  a.net.remotes.map.set(2, { id: 2, cur: { mode: "lift", x: 10, z: -400 } });
+  a.net.remotes.map.set(2, { id: 2, cur: { mode: "walk", x: 300, z: -400 }, samples: [{ x: 10, z: -400 }] });
   a.net.hearQuest(2, "P2", "open", "liftstop", ["south", 450]);
-  ok(a.stalled.has("south"), "one who rides it can");
+  ok(a.stalled.has("south"), "one who rides it can, also when still drawn where they stood before");
+}
+reset();
+{
+  const [a, b] = [player(1), player(2)];
+  board(a, "north", 400);
+  board(b, "south", 400);
+  a.stall.force();
+  run(8);
+  b.stall.force();
+  run(1);
+  const late = player(3);
+  run(3);
+  ok(late.stalled.has("north"), "news of another lift does not hold back the news of your own");
 }
 reset();
 {

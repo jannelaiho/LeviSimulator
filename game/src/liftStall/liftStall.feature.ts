@@ -160,11 +160,11 @@ function installSharing(st: StallSt): void {
       if (id === net.selfId || !validLiftStop(op, data)) return;
       const lift = data[0] as string;
       const path = st.ctx.simWorld.liftPath(lift);
-      const from = net.remotes.map.get(id)?.cur;
+      const from = net.remotes.map.get(id)?.samples.at(-1);
       if (path?.type !== "chair_lift" || (from && offLine(path.points, from.x, from.z) > BESIDE_M)) return;
       st.stops.tick(sinceSeen(st));
       if (op === "done") return st.stops.end(lift);
-      st.sayIn = SAY_AGAIN_S * (1 + Math.random() / 2);
+      if (lift === st.ctx.state().player.liftId) st.sayIn = SAY_AGAIN_S * (1 + Math.random() / 2);
       if (st.stops.begin(lift, (data[1] as number) / 10)) st.stoppedOn.set(lift, dayOf(st.ctx.state().time));
     }),
   );

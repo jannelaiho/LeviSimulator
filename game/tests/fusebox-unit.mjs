@@ -1,4 +1,7 @@
 import { build } from "esbuild";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
 
 const out = await build({
   stdin: {
@@ -205,6 +208,7 @@ ok(M.decodeFixed("done", M.encodeAnswer(CUT.id)) === CUT.id, "the previous clien
     format: "esm",
     platform: "neutral",
     mainFields: ["module", "main"],
+    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
     write: false,
     logLevel: "silent",
   });

@@ -261,7 +261,7 @@
   .qa-c,
   .ac-owed,
   .cb-c,
-  .cb-btn.alt,
+  .cb-btn.alt:not(.sure),
   .sc-b.more,
   .sc-seg button.on {
     background-color: var(--snow);

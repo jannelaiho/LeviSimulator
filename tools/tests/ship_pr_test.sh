@@ -99,6 +99,7 @@ unset DOWN_WITH
 DRAFT=false LABEL='ready to merge' LOST=unlabel ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CALLS")" = 'unlabel unlabel label' ]
 DRAFT=false LOST=label ship 0 'MERGED' --confirm
+OUTCOME=refuse REFUSAL='Merge state unknown: GitHub was down, so this run cannot say' ship 1 "nothing needs fixing. $again" --confirm
 OUTCOME=refuse REFUSAL='Not merged: merge-ready: GitHub was down: could not read the pull request' ship 1 "NOT MERGED: GitHub was down; nothing needs fixing. $again" --confirm
 
 printf '%s\n' 'PASS ship-pr marks ready, relabels once, and reports the merge, the refusal, the timeout or an outage'

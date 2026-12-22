@@ -141,11 +141,13 @@ const EVENING = {
   cloudLit: new THREE.Color("#ab957a"),
   glow: new THREE.Color("#94643a"),
 };
-const FALLING = { night: new THREE.Color("#444a46"), dusk: new THREE.Color("#74827f"), day: new THREE.Color("#c4c8c0") };
+const FALLING = { night: new THREE.Color("#444a46"), dusk: new THREE.Color("#8d9a96"), day: new THREE.Color("#c4c8c0") };
 const DRIVEN = { night: new THREE.Color("#28353a"), dusk: new THREE.Color("#53646a"), day: new THREE.Color("#8d9a9a") };
+const WHITE = { night: new THREE.Color("#4d5a5e"), dusk: new THREE.Color("#a3afad"), day: new THREE.Color("#d2d6d1") };
 const HAZE = new THREE.Color("#f4d1a7").multiplyScalar(0.84);
-const HEAVY_M = 340;
-const STORM_M = 62;
+const HEAVY_M = 170;
+const STORM_M = 56;
+const WHITEOUT_M = 40;
 
 const blank = (): Mood => {
   const m = { airI: 0, sunI: 0 } as Mood;
@@ -179,7 +181,7 @@ const NIGHT_FLAKE = new THREE.Color("#a3a698");
 const step = THREE.MathUtils.smoothstep;
 
 /** Every sky is mixed from the seven moods above; nothing of the game's own sky colours is left. */
-export function paintSky(sky: ArtSkyFrame, storm: number): void {
+export function paintSky(sky: ArtSkyFrame, storm: number, whiteout: number): void {
   const u = sky.uniforms;
   const dusk = sky.twilight;
   const rise = step(sky.sunDeg, -5, 1);
@@ -217,6 +219,13 @@ export function paintSky(sky: ArtSkyFrame, storm: number): void {
   open.cloudLit.lerp(veil, storm * 0.75);
   open.cloudDark.lerp(veil, storm * 0.55);
 
+  through(WHITE, dusk, light);
+  open.zenith.lerp(veil, whiteout);
+  open.mid.lerp(veil, whiteout);
+  open.horizon.lerp(veil, whiteout);
+  open.cloudLit.lerp(veil, whiteout);
+  open.cloudDark.lerp(veil, whiteout);
+
   u.uZenith.value.copy(open.zenith);
   u.uMid.value.copy(open.mid);
   u.uHorizon.value.copy(open.horizon);
@@ -234,7 +243,7 @@ export function paintSky(sky: ArtSkyFrame, storm: number): void {
 
   sky.hemi.color.copy(open.air);
   sky.hemi.groundColor.copy(open.bounce);
-  sky.hemi.intensity = open.airI * (1 - 0.22 * storm * light);
+  sky.hemi.intensity = open.airI * (1 - 0.22 * storm * (1 - whiteout) * light) * (1 + 0.5 * whiteout);
   sky.light.color.copy(open.sun);
   sky.light.intensity = open.sunI * (1 - 0.5 * Math.max(falling, storm) * closed);
 
@@ -242,6 +251,7 @@ export function paintSky(sky: ArtSkyFrame, storm: number): void {
   sky.fog.color.copy(open.horizon);
   sky.fog.far = Math.min(sky.fog.far, THREE.MathUtils.lerp(sky.fog.far, HEAVY_M, step(sky.snow, 0.15, 0.85)));
   sky.fog.far = Math.min(sky.fog.far, THREE.MathUtils.lerp(sky.fog.far, STORM_M, storm));
+  sky.fog.far = Math.min(sky.fog.far, THREE.MathUtils.lerp(sky.fog.far, WHITEOUT_M, whiteout));
   sky.fog.near = sky.fog.far * 0.06;
   const haze = Math.max(rise * 0.5, day) * (1 - closed);
   sky.haze[0] = HAZE.r * haze;

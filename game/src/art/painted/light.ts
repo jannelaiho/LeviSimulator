@@ -12,7 +12,7 @@ export function dimLampsByDay(): void {
     at,
     `${at}
 #if NUM_DIR_LIGHTS > 0 && NUM_HEMI_LIGHTS > 0
-		directLight.color *= 1.0 - 0.88 * smoothstep( 1.5, 3.5, directionalLights[ 0 ].color.r + 2.0 * hemisphereLights[ 0 ].skyColor.r );
+		directLight.color *= 1.0 - 0.88 * smoothstep( 1.5, 3.5, directionalLights[ 0 ].color.r + 3.0 * hemisphereLights[ 0 ].skyColor.r );
 #endif`,
   );
 }

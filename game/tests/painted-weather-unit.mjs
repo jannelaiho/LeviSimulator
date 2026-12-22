@@ -44,6 +44,7 @@ const FEBRUARY = { sunElev: 0.185, sunNoon: 12.58, sunHalf: 4.16, daylight: 0.7 
 const DECEMBER = { sunElev: -0.022, sunNoon: 12.35, sunHalf: 0, daylight: 0 };
 const CALM = { snow: 0, cloud: 0, windX: 0.5, windZ: 0.2, visibility: 1, activity: 0, wxKind: null, wxK: 0 };
 const STORM = { snow: 1, cloud: 1, windX: 10, windZ: 5, visibility: 0.1, wxKind: "blizzard", wxK: 1 };
+const WHITEOUT = { ...STORM, windX: 9, windZ: 5, wxKind: null, wxK: 0 };
 
 const sky = new painted.Sky(new T.Scene());
 const u = sky.domeMat.uniforms;
@@ -69,6 +70,7 @@ const skies = {
   "light snow": at(12, { cloud: 0.66, snow: 0.24, visibility: 0.84 }),
   "heavy snow": at(12, { cloud: 0.97, snow: 0.88, visibility: 0.23 }),
   storm: at(12, STORM),
+  whiteout: at(12, WHITEOUT),
   dawn: at(8, {}),
   "polar dusk": at(14.5, {}, DECEMBER),
   night: at(23, {}),
@@ -86,6 +88,7 @@ ok(
   skies.storm.fog < 90 && skies["heavy snow"].fog < 400 && skies["heavy snow"].fog > 3 * skies.storm.fog && skies["light snow"].fog > 2000,
   "a storm hides more than heavy snow, and light snow hides little",
 );
+ok(skies.whiteout.fog < skies.storm.fog && skies.whiteout.horizon.g > 1.5 * skies.storm.horizon.g, "a whiteout is paler and closer than a storm");
 ok(
   ["night", "snowy night", "stormy night"].every((n) => skies[n].snow.g > 0.18),
   "no night is too dark to walk in",

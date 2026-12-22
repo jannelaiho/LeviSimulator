@@ -36,6 +36,8 @@ function keepsTag(m: THREE.Material): void {
 }
 
 const uRise = { value: 0 };
+/** How much snow falls and how hard it is driven, on every graphics tier. */
+export const uFall = { value: new THREE.Vector2() };
 const RISE_M = [25, 60, 140, 300] as const;
 const flood: { uFloodMap: THREE.IUniform<THREE.Texture | null>; uFlood: THREE.IUniform<THREE.Vector2> } = {
   uFloodMap: { value: null },
@@ -77,7 +79,7 @@ float idOf(float n) { return fract(n * 0.61803 + 0.13); }
 
 /** One touch of a round brush: blunt where it lands, frayed where it lifts off. \`c\` runs from -1 to 1. */
 const DAB_F = `
-uniform vec3 uAirLit, uAirShade, uFlake, uFlakeHigh;
+uniform vec3 uAirLit, uAirShade, uFlake, uFlakeHigh, uVeil;
 varying float vPx, vId;
 varying vec3 vFlood;
 float h1(float n) { return fract(sin(n * 91.73) * 4375.85); }
@@ -116,17 +118,18 @@ function paint(m: THREE.ShaderMaterial, main: string, pars = "", litAt = NEAR_EY
 
 /** Fewer and bigger flakes than today: white against the ground, grey against the sky. */
 function paintFlakes(m: THREE.ShaderMaterial): void {
-  m.uniforms.uRise = uRise;
-  let v = m.vertexShader;
-  v = swap(v, "varying float vA;", "uniform float uRise;\nvarying float vA, vHigh;");
+  Object.assign(m.uniforms, { uRise, uFall });
+  let v = m.vertexShader.replaceAll("uSnowStyle", "uFall");
+  v = swap(v, "varying float vA;", "uniform float uRise;\nvarying float vA, vHigh, vWhite;");
   v = swap(
     v,
     "gl_PointSize = clamp(flakeSize * vStretch, 1.0, 14.0);",
-    `float rare = fract(seed * 91.7), few = mix(1.0, mix(0.9, 0.4, uSnowStyle.x), smoothstep(4.0, 26.0, d));
-          vStretch *= 1.0 + 1.1 * uSnowStyle.y;
+    `float rare = fract(seed * 91.7), few = mix(1.0, mix(0.9, mix(0.4, 0.75, uFall.y), uFall.x), smoothstep(4.0, 26.0, d));
+          vStretch *= 1.0 + 1.9 * uFall.y;
+          vWhite = smoothstep(0.05, 0.4, uFall.x);
           vHigh = smoothstep(-0.04, 0.1, (p.y - uCam.y) / max(length(p - uCam), 0.1) - uRise);
           vA = smoothstep(0.0, 0.2, vA) * step(rare, few);
-          gl_PointSize = vA > 0.0 ? clamp(flakeSize * vStretch * mix(3.0, 2.3, uSnowStyle.x) * (1.0 - smoothstep(few * 0.8, few, rare)), uScale * 0.011, uScale * mix(0.035, 0.075, uSnowStyle.y)) : 0.0;`,
+          gl_PointSize = vA > 0.0 ? clamp(flakeSize * vStretch * mix(3.0, 2.0, uFall.x) * (1.0 - smoothstep(few * 0.8, few, rare)), uScale * 0.011, uScale * mix(0.035, 0.1, uFall.y)) : 0.0;`,
   );
   m.vertexShader = v;
   paint(
@@ -137,8 +140,10 @@ function paintFlakes(m: THREE.ShaderMaterial): void {
   float a = dab(c, min(0.62, 1.15 / vStretch)) * vA;
   if (a < 0.22) discard;
   vec3 col = mix(uFlake * 1.04 + vFlood, uFlakeHigh * mix(vec3(0.44, 0.49, 0.52), vec3(0.76, 0.81, 0.83), vId), vHigh);
+  // under a dark sky the snow is the brightest thing in the air; against a bright one it stays grey
+  col = mix(col, max(uVeil * mix(1.35, 1.9, vId), uFlake) + vFlood, vWhite * (1.0 - vHigh * smoothstep(0.42, 0.55, uVeil.g)));
   gl_FragColor = vec4(col, a);`,
-    "varying float vA, vStretch, vHigh;\nvarying vec2 vFlakeAxis;",
+    "varying float vA, vStretch, vHigh, vWhite;\nvarying vec2 vFlakeAxis;",
   );
 }
 

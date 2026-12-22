@@ -17,7 +17,7 @@ import { cardAlpha, forestTree, paintCards, treeColors, villageSpruce } from "./
 import { repaint, TAG_TREE, tagged } from "./tag";
 import css from "./ui.css?inline";
 import { drawBubble, drawGlass, drawThing, paintLampPool, paintSpark, parkedPart, vehiclePart } from "./vehicles";
-import { weatherOverGround, weather } from "./weather";
+import { uFall, weatherOverGround, weather } from "./weather";
 
 function edit(text: string, from: string, to: string): string {
   if (!text.includes(from)) throw new Error(`painted: the game's shader changed near "${from}"`);
@@ -51,7 +51,10 @@ function onFrame(f: ArtFrame): void {
 
 function onSky(sky: ArtSkyFrame): void {
   const drifting = MathUtils.smoothstep(sky.snow, 0.6, 1) * MathUtils.smoothstep(sky.wind, 3.5, 11) * 0.86;
-  paintSky(sky, Math.max(sky.blizzard, drifting, Math.min(1, stormVeil.opacity / 0.32)));
+  const whiteout = drifting * (1 - sky.blizzard);
+  const storm = Math.max(sky.blizzard, drifting, Math.min(1, stormVeil.opacity / 0.32));
+  uFall.value.set(sky.snow, storm * (1 - 0.6 * whiteout));
+  paintSky(sky, storm, whiteout);
 }
 
 export default {
@@ -89,6 +92,9 @@ export default {
       if (skyUniforms) skyUniforms.uAurEvent = m.uniforms.uAmt;
     },
     ...weather,
+    signHalo(m) {
+      m.visible = false;
+    },
     eventVeil(m) {
       stormVeil = m;
       weather.eventVeil(m);
@@ -149,6 +155,8 @@ export default {
     vehiclePart,
     parkedPart,
     sunLift: () => 0,
+    flakeCount: () => (amount, most) => amount ** 0.7 * most,
+    signLightWarmth: () => 0.88,
     rocketFlicker: () => false,
     map: paintedMap,
     roofSnow,

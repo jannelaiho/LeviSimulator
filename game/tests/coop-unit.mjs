@@ -23,6 +23,7 @@ export { validQuest } from "./src/net/protocol.ts";`);
 
 const BASE = { x: 0, z: 0 };
 const TOP = { x: 900, z: 900 };
+const HALL = { x: -900, z: -900 };
 
 function room() {
   const all = [];
@@ -88,7 +89,7 @@ function room() {
         },
       };
       p.as(() => {
-        p.coop = new Coop(p.net, { toast: (t) => p.toasts.push(t), reward: (def) => p.paid.push(def.id) });
+        p.coop = new Coop(p.net, { toast: (t) => p.toasts.push(t), reward: (def, _extra, bonus) => (p.paid.push(def.id), (p.bonus = bonus)) });
       });
     };
     p.tick = (o = {}) =>
@@ -98,14 +99,25 @@ function room() {
         for (const q of all)
           if (q !== p && (q.online || q.held) && p.online)
             map.set(q.id, { nick: q.nick, cur: { x: q.x, z: q.z, interior: "", mode: q.mode, flags: 0, veh: 0, vcol: 0 } });
-        const s = { player: { x: p.x, z: p.z, mode: p.mode }, interior: null, stats: { hasSkis: true } };
-        p.coop.tick(s, { s, dt: 0.5, moved: 0, drinks: 0, places: { frontBase: BASE, summit: TOP }, giver: () => BASE, nearestBar: () => null, ...o });
+        const s = { player: { x: p.x, z: p.z, mode: p.mode, venueId: p.venueId }, interior: null, stats: { hasSkis: true } };
+        p.coop.tick(s, {
+          s,
+          dt: 0.5,
+          moved: 0,
+          drinks: 0,
+          places: { frontBase: BASE, summit: TOP, areena: HALL },
+          giver: () => BASE,
+          nearestBar: () => null,
+          ...o,
+        });
         p.s = s;
       });
     p.group = () => p.as(() => p.coop.mine());
     p.start = (qid) => (p.as(() => p.coop.start(QUEST_BY_ID.get(qid))), flush());
     p.join = () => {
-      const g = p.as(() => p.coop.joinable("instructor").concat(p.coop.joinable("sculptor"), p.coop.joinable("tourist")))[0];
+      const g = p.as(() =>
+        p.coop.joinable("instructor").concat(p.coop.joinable("sculptor"), p.coop.joinable("tourist"), p.coop.joinable("teemu"), p.coop.joinable("bartender")),
+      )[0];
       if (g) p.as(() => p.coop.join(g));
       flush();
       return !!g;
@@ -836,4 +848,97 @@ for (const [away, back] of [
     agree(`a friend changes name while the leader is away, ${wait} s into the relay (${away})`, r.a, r.b, r.c);
     ski3(r);
   }
+
+const tell = (p, id, op, qid, data = [1]) => p.as(() => p.net.hearQuest(id, `P${id}`, op, qid, data));
+const says = (r, id, _nick, op, qid, data) => r.all.forEach((p) => p.id !== id && tell(p, id, op, qid, data));
+
+{
+  const r = room();
+  const a = r.player(1);
+  r.player(9);
+  r.pass(1);
+  a.start("group_photo");
+  says(r, 9, "Mallory", "done", "group_photo", [1]);
+  assert.deepEqual(a.paid, [], "a stranger cannot finish a group that has not even started");
+  assert.ok(a.group(), "and the group goes on");
+}
+
+{
+  const r = three("group_photo");
+  r.player(9);
+  r.pass(1);
+  for (const p of [r.a, r.b, r.c]) Object.assign(p, BASE);
+  says(r, 9, "Mallory", "done", "group_photo", [1]);
+  says(r, 1, "P1", "done", "group_photo", [1]);
+  assert.deepEqual([r.b.paid, r.c.paid], [[], []], "nor can anyone pay me for a photo when I am nowhere near the summit");
+  Object.assign(r.c, TOP);
+  r.pass(1);
+  r.c.as(() => r.c.net.hearQuest(2, "P2", "done", "group_photo", [1]));
+  assert.deepEqual(r.c.paid, [], "a member who does not lead does not decide it");
+  r.c.as(() => r.c.net.hearQuest(1, "P1", "done", "group_photo", [1]));
+  assert.deepEqual(r.c.paid, ["group_photo"], "the leader does");
+}
+
+{
+  const r = relay();
+  tell(r.b, 1, "done", "relay");
+  assert.deepEqual(r.b.paid, [], "nobody ends a relay before I have skied my leg");
+  tell(r.b, 9, "pass", "relay", [1, 9, 100]);
+  assert.equal(r.b.group()?.holder, 2, "a stranger cannot take the baton");
+  r.b.ski(120);
+  tell(r.b, 1, "done", "relay");
+  tell(r.a, 9, "done", "relay");
+  assert.deepEqual([r.a.paid, r.b.paid], [[], []], "nor without the baton");
+  tell(r.a, 2, "done", "relay");
+  assert.deepEqual(r.a.paid, ["relay"], "who has skied their leg is paid when the holder ends it");
+}
+
+{
+  const { a, b, pass } = relay();
+  b.ski(20);
+  tell(a, 2, "done", "relay");
+  assert.deepEqual(a.paid, ["relay"], "the holder's word is enough for who has done their part");
+  tell(b, 1, "done", "relay");
+  pass(1);
+  assert.deepEqual(b.paid, [], "and not for who has not");
+}
+
+{
+  const r = three("carpool");
+  tell(r.c, 1, "done", "carpool");
+  assert.deepEqual(r.c.paid, [], "no car pool ends far from the hall");
+  Object.assign(r.c, HALL);
+  r.pass(1);
+  tell(r.c, 1, "done", "carpool");
+  assert.deepEqual(r.c.paid, ["carpool"], "one at the hall does");
+}
+
+{
+  const r = three("butt_race");
+  tell(r.c, 9, "done", "butt_race", [1, 3]);
+  assert.deepEqual(r.c.paid, [], "a stranger does not end a race");
+  tell(r.c, 2, "done", "butt_race", [1, 3]);
+  assert.deepEqual([r.c.paid, r.c.bonus], [["butt_race"], 0], "nobody else can say that I won");
+  r.b.as(() => r.b.coop.done(r.b.coop.mine(), 2));
+  r.pass(1);
+  assert.equal(r.b.bonus, 20, "who wins gets the prize");
+}
+
+for (const lost of [false, true]) {
+  const r = three("shared_round");
+  tell(r.c, 1, "done", "shared_round");
+  assert.deepEqual(r.c.paid, [], "a round I did not drink is not paid");
+  const hear = r.c.net.hearQuest;
+  if (lost) r.c.net.hearQuest = (id, ...m) => id !== 3 && hear(id, ...m);
+  for (const p of [r.c, r.b, r.a]) {
+    Object.assign(p, { mode: "inside", venueId: "bar1" });
+    p.tick({ drinks: 1 });
+  }
+  r.pass(2);
+  assert.deepEqual(
+    [r.a.paid, r.b.paid, r.c.paid],
+    [["shared_round"], ["shared_round"], ["shared_round"]],
+    `a shared round pays all${lost ? ", also when the room's answer to my drink was lost" : ""}`,
+  );
+}
 console.log("coop-unit: ok");

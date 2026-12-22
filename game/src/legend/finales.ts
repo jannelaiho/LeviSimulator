@@ -4,7 +4,7 @@ import { handsFull } from "../quests/defs";
 const TASTING_S = 40;
 const FIND_R = 6;
 const TASTING_R = 14;
-const DEMO_M = 500;
+const DEMO_M = 400;
 const CROWD_R = 25;
 const JUDGES = 3;
 

@@ -37,6 +37,8 @@ export interface ChoiceSpec<C extends Choice = Choice> {
   onLeave?(): void;
 }
 
+const REFUSED_MS = 2500;
+
 export interface ChoiceHooks {
   shown(spec: ChoiceSpec): void;
   opened(): void;
@@ -93,7 +95,7 @@ export class ChoiceWheel {
   private ring: Ring[] = [];
   private shownIds: string[] = [];
   private keyed = false;
-  private refused = -1;
+  private refusedUntil = 0;
   private dirty = false;
   private money = Number.NaN;
   private geo: WheelGeometry = { w: DESKTOP_MAX, h: DESKTOP_MAX, hubW: DESKTOP_MAX * HUB, hubH: DESKTOP_MAX * HUB, rx: 180, ry: 180 };
@@ -111,12 +113,6 @@ export class ChoiceWheel {
     this.w = new RadialWheel(parent, "", "", { cls: "choice", hover: true, maxArcDeg: HIGHLIGHT_MAX_DEG });
     this.w.onClick = (i) => this.choose(i);
     this.w.onOffClick = (i) => this.refuse(i);
-    this.w.element.addEventListener("pointermove", (e) => {
-      if (this.refused < 0 || (!e.movementX && !e.movementY) || this.w.pointAt(e.clientX, e.clientY, true) === this.refused) return;
-      const at = this.w.selected;
-      this.retitle();
-      this.w.highlight(at);
-    });
     this.w.onCentre = () => this.back(true);
     addEventListener("resize", () => this.spec && this.place());
   }
@@ -162,6 +158,13 @@ export class ChoiceWheel {
     if (s.keep && !s.keep()) return this.end(true);
     if (s.rebuild && Math.floor(money) !== Math.floor(this.money)) this.dirty = true;
     this.money = money;
+    if (this.refusedUntil && performance.now() > this.refusedUntil) {
+      const at = this.w.selected;
+      const keyed = this.keyed;
+      this.retitle();
+      this.w.highlight(at);
+      this.keyed = keyed;
+    }
     if (this.dirty && s.rebuild) {
       this.dirty = false;
       s.choices = s.rebuild();
@@ -302,7 +305,7 @@ export class ChoiceWheel {
 
   private retitle(why = ""): void {
     const s = this.spec!;
-    this.refused = -1;
+    this.refusedUntil = 0;
     const touch = document.documentElement.classList.contains("touch");
     const g = this.grp ? this.groupNode(this.grp) : null;
     const canBack = !!g || !!s.onBack;
@@ -339,7 +342,7 @@ export class ChoiceWheel {
     const r = this.ring[j];
     if (!this.spec || !r || !this.slotOff(j)) return;
     this.retitle(refusal(this.spec.choices[r.choice], this.money));
-    this.refused = j;
+    this.refusedUntil = performance.now() + REFUSED_MS;
   }
 
   private back(hub: boolean): void {

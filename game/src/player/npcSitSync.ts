@@ -5,7 +5,7 @@ import type { WxSample } from "../npc/sitSchedule";
 import { worldNow } from "../weather/runtime";
 import { wx } from "../weather/state";
 import { weather, weatherAt } from "../render/weather";
-import { baseTemp, eventAt } from "../weather/events";
+import { baseTemp, eventAt, stillNight } from "../weather/events";
 import { WORLD_EPOCH_MIN, worldMinutes } from "../net/worldClock";
 import { TIME_SCALE } from "../sim/state";
 
@@ -23,9 +23,10 @@ export function initNpcSitSync(o: { npcs: NpcSystem; net: Net; getState: () => S
     const w = weatherAt(((m - WORLD_EPOCH_MIN) * 1000) / TIME_SCALE - dbgOffset() + weather.offsetMs);
     const season = wx.season?.id ?? null;
     const ev = eventAt(m, season);
+    const hush = stillNight(m);
     return {
-      snow: w.snow,
-      wind: Math.hypot(w.windX, w.windZ),
+      snow: w.snow * (1 - hush),
+      wind: Math.hypot(w.windX, w.windZ) * (1 - 0.9 * hush),
       kind: ev && ev.phase !== "warning" ? ev.ev.kind : null,
       k: ev ? ev.k : 0,
       tempC: ev ? undefined : baseTemp(m, season),

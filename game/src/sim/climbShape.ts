@@ -90,10 +90,13 @@ export function onShape(sh: ClimbShape, x: number, z: number, margin = 0): boole
   return Math.abs(L.lx) < sh.hw + margin && Math.abs(L.lz) < sh.hd + margin;
 }
 
-export function gableTop(g: GableTop, x: number, z: number): number {
+/** Without the snow on it, which `gableTop` adds. */
+export function bareGableTop(g: GableTop, x: number, z: number): number {
   const out = Math.abs((x - g.x) * g.nx + (z - g.z) * g.nz);
-  return g.ridgeY - out * g.slope + (g.lift?.(x, z) ?? 0);
+  return g.ridgeY - out * g.slope;
 }
+
+export const gableTop = (g: GableTop, x: number, z: number): number => bareGableTop(g, x, z) + (g.lift?.(x, z) ?? 0);
 
 export function surfaceAt(sh: ClimbShape, x: number, z: number, margin = 0.1): number {
   if (!onShape(sh, x, z, margin)) return -Infinity;

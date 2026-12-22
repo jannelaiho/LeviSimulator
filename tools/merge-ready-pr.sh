@@ -23,6 +23,7 @@ the arguments for tools/merge-pr.sh from the pull request itself:
   T0 check has passed, with no review or test:pr record;
 - any other change needs a passing test:pr record (the comment `npm run test:pr` posts) and a posted
   review whose verdict is "no blocking findings", each on the head or on a commit with the same patch;
+- a merge is refused when main changed one of the same files, documents aside, after the label was added;
 - any merge first waits for the T0 check on GitHub and is refused when it did not pass (tools/t0-gate.sh).
 Exit codes: 0 merged, 3 refused (the pull request does not meet a requirement), 2 any other error.
 EOF2
@@ -128,6 +129,11 @@ printf '%s\n' "$pr_json" | jq -e 'any(.labels[]; .name == "ready to merge")' >/d
 [ "$(printf '%s\n' "$pr_json" | jq -r .head.sha)" = "$head_sha" ] ||
   refuse "the head moved during the wait for the T0 check; add the label again for the new head"
 [ "$(printf '%s\n' "$pr_json" | jq -r .draft)" = false ] || refuse "pull request was made a draft during the wait for the T0 check"
+# What main gained after the label was not in the check that tools/ship-pr.sh ran before adding it.
+label_events=$(gh_list "repos/$repo/issues/$pr/events?per_page=100") || gh_failed
+labelled_at=$(printf '%s\n' "$label_events" | jq -r \
+  '[.[][] | select(.event == "labeled" and .label.name == "ready to merge") | .created_at | fromdateiso8601] | max // empty')
+[ -n "$labelled_at" ] || fail "GitHub lists no time at which the \"ready to merge\" label was added; add it again"
 # merge-pr.sh reads the check again; when there is none, the wait for one is over.
 export T0_APPEAR_SECONDS=0
 # Every pull request but Dependabot's links its issue, with the words tools/open-pr.sh writes: Closes #N, or
@@ -174,7 +180,7 @@ if [ "$docs_only" = true ]; then
   finish_unmet
   github_retry 'fetch the branch' git -C "$root" fetch origin "+refs/heads/$branch:refs/heads/$branch" || gh_failed
   git -C "$root" worktree add -q "$worktree" "$branch"
-  exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" \
+  exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" --labelled-at "$labelled_at" \
     --reviewed-sha "$head_sha" --docs-only --confirm
 fi
 
@@ -193,7 +199,7 @@ if [ "$code_files_only" = true ] && [ -z "$unmet" ]; then
     git -C "$root" worktree add -q "$worktree" "$branch"
     base_sha=$(git -C "$root" merge-base origin/main "$head_sha")
     if node "$root/tools/comment-only-check.mjs" "$worktree" "$base_sha" "$head_sha" >&2; then
-      exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" \
+      exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" --labelled-at "$labelled_at" \
         --reviewed-sha "$head_sha" --comment-only --confirm
     fi
     git -C "$root" worktree remove --force "$worktree"
@@ -241,6 +247,6 @@ if [ "$reviewed_sha" != "$head_sha" ]; then
 fi
 # Cloud agents author and review under the owner's account; merge-pr.sh then requires the review's
 # "Independent agent review:" attestation.
-exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" \
+exec sh "${MERGE_PR_SCRIPT:-$root/tools/merge-pr.sh}" "$pr" --repo "$repo" --worktree "$worktree" --labelled-at "$labelled_at" \
   --reviewed-sha "$reviewed_sha" $rebased --tested-sha "$tested_sha" ${tested_patch:+--tested-patch "$tested_patch"} \
   --same-account-agent-review --confirm

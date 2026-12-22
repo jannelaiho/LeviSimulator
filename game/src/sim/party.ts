@@ -77,14 +77,7 @@ export function onBought(s: SimState, id: ItemId, w: SimWorld): void {
   }
 }
 
-const LOCALS = [
-  "Jussi (reindeer herder)",
-  "Pirkko (retired ski instructor)",
-  "Big Pekka",
-  "Tuomas from the lift crew",
-  "a silent man called Esa",
-  "Hannele from Rovaniemi",
-];
+const LOCALS = ["Jussi (reindeer herder)", "Pirkko (retired ski instructor)", "Big Pekka", "Tuomas from the lift crew", "Silent Esa", "Hannele from Rovaniemi"];
 
 export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
   const st = s.stats;

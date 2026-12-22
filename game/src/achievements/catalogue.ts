@@ -969,7 +969,7 @@ const DEFS: AchDef[] = [
     desc: "Make {n} for money. The tip was for speed, not care.",
     m: "deed:delivery",
     n: [1, 10, 30],
-    unit: "deliveries",
+    unit: "delivery runs",
     pts: T3,
     rw: R3,
   },

@@ -26,6 +26,7 @@ export type ItemId =
   | "pontikka"
   | "flask"
   | "lohikeitto"
+  | "hernekeitto"
   | "leipajuusto"
   | "nieria"
   | "poropizza"

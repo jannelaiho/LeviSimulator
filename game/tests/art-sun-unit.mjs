@@ -1,21 +1,11 @@
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
-const out = await build({
-  stdin: {
-    contents: `
+const out = await buildArt({
+  contents: `
       export { placeSun } from "./src/art/sunDisc.ts";
       export { skylineSlope } from "./src/world/skyline.ts";
       export * as THREE from "three";`,
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  nodePaths: [`${process.cwd()}/node_modules`],
   define: { "import.meta.env": '{"DEV":false}' },
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
 });
 const { placeSun, skylineSlope, THREE } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 

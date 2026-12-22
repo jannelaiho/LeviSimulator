@@ -141,11 +141,11 @@ class Strip {
   private placeTouch(root: HTMLDivElement): void {
     const W = innerWidth,
       H = innerHeight;
-    const MINW = 190,
+    const MINW = Math.min(190, W * 0.28),
       PAD = 10;
     const obs: DOMRect[] = [];
     for (const el of document.querySelectorAll<HTMLElement>(
-      ".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick, .hud-bl, .drv-panel, .hud-prompt, .q-tracker, .ev-arrow",
+      ".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick, .hud-bl, .drv-panel, .hud-prompt, .q-tracker, .ev-arrow, .ph.show, .net-chat .ln:not(.gone)",
     )) {
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1 || r.bottom < H * 0.5 || getComputedStyle(el).visibility === "hidden") continue;

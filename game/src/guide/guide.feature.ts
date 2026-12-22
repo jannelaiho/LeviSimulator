@@ -45,6 +45,7 @@ export default defineFeature("guide", {
       lessons: () => ctx.maybe("lesson")?.boards ?? [],
       helipad: () => ctx.maybe("heli")?.pad ?? null,
       cabins: () => (ctx.maybe("cabins")?.doors ?? []).map((d) => ({ x: d.door[0], z: d.door[1] })),
+      hut: () => ctx.maybe("hut")?.at ?? null,
       dayRun: () => ctx.maybe("dayrun")?.today() ?? null,
       coldPost: () => ctx.maybe("coldspot")?.post() ?? null,
       coldNight: () => ctx.maybe("coldspot")?.night() ?? false,

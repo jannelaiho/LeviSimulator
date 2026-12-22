@@ -8,6 +8,7 @@ import { bareLook, makeLook, playerLook } from "../npc/look";
 import { shirtLook } from "../npc/shirt";
 import { Rng } from "../npc/rng";
 import { lateHour } from "./arrival";
+import { soupQueue } from "../peasoup/rules";
 import { quality } from "../render/quality";
 import type { Collider, InteriorKind, InteriorLayout, Rect, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "../../../places/levi/content/interiors/band";
@@ -339,6 +340,12 @@ const ROLE_LINES: Record<string, string[]> = {
     "\"Someone's been in there for 40 minutes. We think he's living there now.\"",
     '"*crosses legs harder*"',
   ],
+  "soup queue": [
+    '"The soup is the same every week. That is why I come."',
+    '"I take a small one. Then I take another small one."',
+    '"On Thursdays I book nothing for the afternoon. Nothing indoors, anyway."',
+    '"You go in the soup or on the edge? Think before you answer."',
+  ],
   chef: ['"YES CHEF! (I am the chef.)"', '"The secret ingredient is butter. And more butter."'],
   waiter: ['"Table for one? Or for one and your hangover?"'],
   barista: ['"Oat milk? This is Lapland. We have reindeer milk. Kidding. Probably."'],
@@ -578,6 +585,7 @@ export class InteriorLife {
         if (n.spot.role === "DJ") return djOn;
         if (n.spot.role === "singer") return o >= n.spot.p && (h >= 20 || h < 3);
         if (BAND_ROLES.has(n.spot.role)) return gigOn(h);
+        if (n.spot.soup && !soupQueue(wx.season, h)) return false;
         if (n.spot.lowOff && n.spot.seat === undefined && quality.tier === "low") return false;
         return n.spot.p <= 0 || this.occAtLate(occAt, hour, n) >= n.spot.p;
       })

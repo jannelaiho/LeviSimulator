@@ -34,14 +34,14 @@ const ok = (c, m) => {
 };
 
 const keys = new Set(["e", "q", "c", "space", "jump"]);
-const on = (html) => g.promptOnButtons(html, keys);
+const on = (html, action = html) => g.promptOnButtons(html, keys, action);
 ok(on("<b>E</b>: Bum a cigarette · <b>Hold E</b>: invite · give · ask the way · <b>C</b>: Skis on"), "a hold label with several things in it is on the button");
 ok(on("<b>E</b>: Open · Hold <b>Q</b>: throw"), "both ways of writing a hold are on the buttons");
 ok(on("<strong>Wheel</strong> pick"), "the wheel hint is on the buttons");
 ok(!on("<b>E</b>: Let go · 3 places free"), "news after a tap label still shows");
 ok(!on("<b>E</b>: Open · <b>M</b>: map"), "a key without a button still shows");
 ok(!on("IN THE LAKE! · <b>E</b>: climb"), "a line that starts with news still shows");
-ok(!on("<b>E</b>: Get out · <b>Hold Q</b>: max wipers · Stuck! <b>S</b> reverse"), "news after a hold on another button still shows");
+ok(!on("<b>E</b>: Get out · <b>Hold Q</b>: max wipers · Stuck! <b>S</b> reverse", "<b>E</b>: Get out"), "news after a hold on another button still shows");
 
 {
   const brief = g.touchText(g.GUIDE_BRIEF);

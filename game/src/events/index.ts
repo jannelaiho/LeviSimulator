@@ -24,6 +24,7 @@ import {
   DERBY_HERDER,
   DERBY_LANES,
   freeStart,
+  grazing,
   DERBY_LAPS,
   DERBY_LINEUP,
   derbyHeat,
@@ -63,6 +64,7 @@ import { kindDef } from "./kinds/registry";
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
 import { registerAction, PRIORITY } from "../player/actions";
 import { hash01 } from "../npc/rng";
+import { derbyOf } from "../bus/wire";
 import { HerdWalk } from "./herd";
 import { EventsUi, type ArrowTarget } from "./ui";
 import type { Outfit } from "../npc/look";
@@ -81,7 +83,12 @@ export interface EventsNet {
   selfId: number;
   readonly remotes: {
     readonly map: Map<number, { nick: string; cur: { x: number; z: number; interior: string; mode: string } | null }>;
-    readonly list: readonly { cur: { x: number; z: number; interior: string; mode: string } | null }[];
+    readonly list: readonly {
+      readonly visible: boolean;
+      readonly velocityX: number;
+      readonly velocityZ: number;
+      cur: { x: number; z: number; yaw: number; vcol: number; interior: string; mode: string } | null;
+    }[];
     clockKnown(): boolean;
     serverNow(): number;
   };
@@ -113,6 +120,7 @@ const NEAR = 600;
 const LATE_ALERT_MIN = 20;
 const ENTER_MAX = 40;
 const LAG_HERE = 0.25;
+const NOBODY: [] = [];
 /** Friends at one sign-up point, which reaches 12 m to each side. */
 const SIGN_UP_M = 25;
 const C = (h: string) => new THREE.Color(h);
@@ -523,6 +531,7 @@ export class EventSystem {
     if (this.questTarget) this.pinTarget(this.questTarget, this.questTarget.key, "quest", false);
     const list = this.rules.around(now);
     this.scanHappenings(list, s, camera, now, indoors);
+    if (!indoors) this.friendSleds(dt);
     this.windDown(s, now, camera, dt);
     this.tour.update(dt, now, s, camera, list);
     this.markPersonalTargets(cam);
@@ -1782,16 +1791,32 @@ export class EventSystem {
     const r = this.rules.sledStatus(this.lastState!);
     if (r) {
       const sp = Math.hypot(r.vx, r.vz);
-      const fx = -Math.sin(r.yaw),
-        fz = -Math.cos(r.yaw);
-      const x = this.at ? this.at.x : r.x,
-        z = this.at ? this.at.z : r.z;
-      const y = this.y(x, z);
-      this.props.sleighs.add(x + fx * 0.2, y, z + fz * 0.2, r.yaw);
-      this.props.reindeer(x + fx * 3.0, y, z + fz * 3.0, r.yaw, this.time * (4 + sp * 1.1), sp > 0.5 && r.stop <= 0 ? Math.min(1, sp / 4) : 0);
+      this.playerSled(this.at ? this.at.x : r.x, this.at ? this.at.z : r.z, r.yaw, sp, grazing(r.stop), 0);
     }
     if (t > 0 && t < 70)
       this.chant(`${h.id}:fans`, ["PORO! PORO!", "Go left! LEFT!", "Hyvä poro!", "That one's eating the course!"], tx, this.y(tx, tz) + 2.4, tz, 3.5);
+  }
+
+  /** Also after the derby has closed, while a friend finishes the last heat. */
+  private friendSleds(dt: number): void {
+    const friends = this.o.net?.remotes.list ?? NOBODY;
+    for (let i = 0; i < friends.length; i++) {
+      const f = friends[i],
+        c = f.cur;
+      if (!c || !f.visible) continue;
+      const graze = derbyOf(c);
+      // friends move on after this in the frame, so the sleigh is put where its driver is about to be
+      if (graze >= 0) this.playerSled(c.x + f.velocityX * dt, c.z + f.velocityZ * dt, c.yaw, Math.hypot(f.velocityX, f.velocityZ), graze, i + 1);
+    }
+  }
+
+  private playerSled(x: number, z: number, yaw: number, speed: number, graze: number, who: number): void {
+    const y = this.y(x, z);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    this.props.sleighs.add(x + fx * 0.5, y, z + fz * 0.5, yaw);
+    const run = speed > 0.5 && graze <= 0 ? Math.min(1, speed / 4) : 0;
+    this.props.reindeer(x + fx * 3.3, y, z + fz * 3.3, yaw, this.time * 11 + who, run, who, graze);
   }
 
   private sled(key: string, x: number, z: number, yaw: number, run: number, i: number): void {

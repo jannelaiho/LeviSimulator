@@ -25,6 +25,7 @@ const LONG_AGO = { born: 1e6 - 6e5 };
 const CASES = [
   ["shotski", "open", [ME, 1, 0, 0, 0, 4, ""], outdoors, far, unseen, [8, 1, 0, 0, 0, 4, ""]],
   ["horn", "mark", [], driving, outdoors, { a: { ...driving.a, s: at(0, 5) } }, { a: { ...driving.a, s: at(0, 5, "v1", 1) } }, unseen, [1]],
+  ["peasoup", "mark", [], { a: { ...outdoors.a, s: at(0, 1) } }, outdoors, inBar, { a: { ...outdoors.a, s: at(0, 1, "v1") } }, unseen, [1]],
   ["hunt", "mark", [0, 0, 0], outdoors, inBar, far, unseen, [0, 0, 99]],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeOn: true }, outdoors, { ...far, peeOn: true }, { ...outdoors, peeT: 1 }],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeT: 1e6 - 10 }, { ...inBar, peeT: 1e6 - 10 }],
@@ -41,6 +42,7 @@ const CASES = [
   ["icefish", "mark", [0, 0], outdoors, inBar, far, [0]],
   ["fishnet", "mark", [0, 0, 3], outdoors, inBar, far, unseen, [0, 0], [0, 0, 64], [0, 0, 3, 1], [1001, 0, 3]],
   ["fishnet", "done", [0, 0, 2, 900], outdoors, inBar, far, unseen, [0, 0, 2], [0, 0, 16, 900], [0, 0, 2, 0], [0, 0, 2, 50_001]],
+  ["hut", "mark", [], { a: { ...inBar.a, s: at(0, 3, "hut") } }, outdoors, inBar, unseen, [1]],
   ["cannon", "mark", [0, 0, 10, 950, 2500], unseen, [0, 0], [0, 0, 10, 950, 9999], [0, 0, 10, 950, 2500, 1]],
   ["tours", "prog", [40, 1], outdoors, inBar, unseen, [40, 2]],
   ["snowball", "pass", [4, 0, 0, 1], outdoors, inBar, far, [4, 0, 0, 41]],

@@ -23,6 +23,7 @@ import {
 } from "./model";
 import { packRun, unpackRun, type GhostPutReply, type GhostRow, type GhostRun } from "./proto";
 import { RivalsView } from "./rivals";
+import { soupSim } from "../peasoup/sim";
 
 declare module "../features/context" {
   interface Handles {
@@ -46,15 +47,7 @@ const SAMPLE_S = 0.25;
 const RESULT_S = 7;
 const LOCK_M = 40;
 
-const CSS = `
-.ghost-plate{position:fixed;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 44px));transform:translateX(-50%);z-index:40;display:none;align-items:baseline;gap:10px;
-  padding:6px 14px;border-radius:8px;background:var(--plate);color:var(--paper);font:500 13px/1.2 var(--f-body);font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
-.ghost-plate.on{display:flex}
-.ghost-plate.off{visibility:hidden}
-.ghost-plate b{font:600 20px/1 var(--f-display)}
-.ghost-plate i{font-style:normal;color:var(--muted);font-size:12px}
-.ghost-plate .ahead{color:var(--sign)}
-`;
+const CSS = `.ghost-plate .ahead{color:var(--sign)}`;
 
 interface Rival {
   id: string;
@@ -194,7 +187,7 @@ function createPlate() {
   style.textContent = CSS;
   document.head.append(style);
   const el = document.createElement("div");
-  el.className = "ghost-plate";
+  el.className = "clock-plate ghost-plate";
   el.setAttribute("aria-live", "off");
   document.body.append(el);
   const set = (html: string): void => {
@@ -230,6 +223,7 @@ interface Live {
   lastZ: number;
   lastS: number;
   state: unknown;
+  soupGained: number;
   versus: string;
 }
 
@@ -243,11 +237,13 @@ const stop = (k: Live): void => {
 const finish = (k: Live, c: Course, p: Skier): void => {
   const run = k.rec.finish(k.t, p.x, p.z, p.yaw, c.len, flagsOf(k.ctx.avatar.board, p), leanOf(p));
   const best = k.store.book[c.id];
-  const faster = run.d.length > 0 && (!best || run.time < best.time);
+  const assisted = soupSim.gained > k.soupGained;
+  const faster = !assisted && run.d.length > 0 && (!best || run.time < best.time);
   if (faster) k.store.keepBest(c.id, run);
   const rv = k.store.rivalOf(c.id);
-  const verdict =
-    rv && run.time < rv.time
+  const verdict = assisted
+    ? "wind-assisted, does not count"
+    : rv && run.time < rv.time
       ? `beat ${esc(rv.nick)}, ${fmtGap(run.time - rv.time)} s`
       : !best
         ? "first run saved"
@@ -281,6 +277,7 @@ const begin = (k: Live, p: Skier): void => {
   k.lastZ = p.z;
   k.lastS = 0;
   k.rec.start();
+  k.soupGained = soupSim.gained;
   k.resultT = 0;
 };
 
@@ -410,6 +407,7 @@ export default defineFeature("ghost", {
       lastZ: 0,
       lastS: 0,
       state: null,
+      soupGained: 0,
       versus: "",
     };
     ctx.onFrame("afterNpcs", (f) => onFrame(k, f));

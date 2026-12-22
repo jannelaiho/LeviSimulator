@@ -378,6 +378,7 @@ export function wxPanelLines(): string[] {
   if (wx.season.id === "nye") out.push("🎆 Every midnight: New Year countdown on the square, fireworks over the front slope (rockets at Raketti-Rasse)");
   else if (wx.season.christmasEve) out.push(`🕯️ Christmas peace from noon, the market shuts at ${EVE_SHUT_H}`);
   else if (wx.season.xmas >= 0.75) out.push("🎄 Christmas market on the square 10–21, tonttu elves with gifts");
+  if (wx.season.soupDay) out.push(`🥣 Thursday: pea soup and pancake at the lunch places${wx.season.christmasEve ? ` until ${EVE_SHUT_H}` : ""}`);
   return out;
 }
 

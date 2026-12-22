@@ -34,6 +34,7 @@ import { PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks";
 import { tourSites } from "../../../places/levi/content/tours/sites";
 import { tourLights } from "../../../places/levi/content/tours/lights";
+import { hutClear } from "../hut/place";
 import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../sledhill/site";
 import { WorldQueries } from "./queries";
 import { KeepClear } from "./keepClear";
@@ -442,7 +443,7 @@ function addSiteAvoidance(root: THREE.Group, features: WorldFeatures, props: Pro
     props.avoid.push(...tuikku.clear);
     root.add(tuikku.group);
   }
-  props.avoid.push(...sledClear());
+  props.avoid.push(...sledClear(), ...hutClear());
 }
 
 function buildForestLayer(

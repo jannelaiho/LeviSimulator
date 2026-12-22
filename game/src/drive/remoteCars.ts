@@ -3,8 +3,9 @@ import type { VehicleKind, VehicleState } from "../sim/driveTypes";
 import { VEHICLE_SPECS } from "../sim/vehicle";
 import { F } from "../net/protocol";
 import type { RemoteCarView } from "../net/remotes";
-import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, type VehicleModel } from "./models";
+import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, setModelWhole, type VehicleModel } from "./models";
 import { applyDamageLook } from "./crash";
+import { quality } from "../render/quality";
 
 type Place = (m: VehicleModel, x: number, z: number, yaw: number, kind: VehicleKind, steer: number, speed: number, dt: number) => void;
 type IsSoft = (x: number, z: number) => boolean;
@@ -23,6 +24,7 @@ interface Entry {
   px: number;
   pz: number;
   seen: number;
+  whole: boolean;
 }
 
 const DENT: readonly (readonly [number, number, number, number])[] = [
@@ -32,10 +34,21 @@ const DENT: readonly (readonly [number, number, number, number])[] = [
   [1, 0.5, 0.35, 0.3],
 ];
 
+const WHOLE_M = { low: 25, medium: 60, high: 90 } as const;
+const WHOLE_BAND_M = 5;
+const PLAIN_TAN = Math.tan((65 * Math.PI) / 360);
+
+/** `zoom`: how much larger the view shows things than with the plain camera, as through binoculars. */
+export const drawnWhole = (dist: number, was: boolean, tier: keyof typeof WHOLE_M, zoom: number): boolean =>
+  dist / Math.max(1, zoom) > WHOLE_M[tier] + (was ? 0 : WHOLE_BAND_M);
+
+export const viewZoom = (fov: number, zoom: number): number => (zoom * PLAIN_TAN) / Math.tan((fov * Math.PI) / 360);
+
 export class RemoteCars {
   private cars = new Map<number, Entry>();
   dark = 0;
   time = 0;
+  zoom = 1;
   private frame = 0;
 
   constructor(
@@ -49,7 +62,18 @@ export class RemoteCars {
     return this.cars.size;
   }
 
-  draw(id: number, kind: VehicleKind, color: number, x: number, z: number, yaw: number, speed: number, flags: number, dt: number): RemoteCarView | null {
+  draw(
+    id: number,
+    kind: VehicleKind,
+    color: number,
+    x: number,
+    z: number,
+    yaw: number,
+    speed: number,
+    flags: number,
+    dt: number,
+    dist: number,
+  ): RemoteCarView | null {
     const key = `${kind}:${color}`;
     let e = this.cars.get(id);
     if (e && e.key !== key) {
@@ -61,7 +85,7 @@ export class RemoteCars {
       const m = makeVehicleModel(kind, hex);
       this.group.add(m.root);
       const v = { id: 100000 + id, kind, dent: [0, 0, 0, 0], bumper: [0, 0], cracked: false, airbag: false, flip: null, air: false } as VehicleState;
-      e = { key, m, v, yaw, speed, steer: 0, brake: 0, roll: 0, off: 0, sink: 0, px: x, pz: z, seen: 0 };
+      e = { key, m, v, yaw, speed, steer: 0, brake: 0, roll: 0, off: 0, sink: 0, px: x, pz: z, seen: 0, whole: false };
       this.cars.set(id, e);
     }
     e.seen = this.frame;
@@ -101,6 +125,8 @@ export class RemoteCars {
     v.bumper = tier >= 3 ? [2, 1] : tier >= 2 ? [1, 0] : null;
     v.cracked = tier >= 2;
     v.flip = e.roll > 0.001 ? { roll: e.roll, pitch: 0, rest: e.roll >= Math.PI - 0.01 } : null;
+    e.whole = drawnWhole(dist, e.whole, quality.tier, this.zoom);
+    setModelWhole(m, e.whole && !tier && !v.flip && !m.root.userData.crash);
     applyDamageLook(m, e.v, y, dt);
     m.tail.color.setHex(e.brake > 0 ? 0xff1a10 : 0xb01010);
     setModelLights(m, true, this.dark);

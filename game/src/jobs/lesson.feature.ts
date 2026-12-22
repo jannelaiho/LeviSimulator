@@ -8,6 +8,9 @@ import { PRIORITY, registerAction } from "../player/actions";
 import { onFoot } from "../player/onFoot";
 import { BOARD_REACH } from "../player/reach";
 import type { SimState } from "../sim/types";
+import { hourOfDay } from "../sim/state";
+import { fullOfSoup } from "../peasoup/rules";
+import { wx } from "../weather/state";
 import type { LiftData } from "../types";
 import { JobBoards } from "./board";
 import {
@@ -45,6 +48,7 @@ const DRAW_M = 420;
 const STATION_M = 16;
 const SCARED_AT = 0.35;
 const SCARED_EVERY_S = 4;
+const SOUP_EVERY_S = 13;
 
 interface Place extends WaitingClass {
   school: School;
@@ -189,6 +193,13 @@ function speak(st: LessonSt, p: Place, i: number, text: string): void {
 }
 const anyOf = (list: readonly string[]): string => list[Math.floor(Math.random() * list.length)];
 
+function soupTalk(st: LessonSt, p: Place): void {
+  const loud = Math.floor(Math.random() * PUPILS);
+  const k = p.cls.pupils[loud];
+  audio.play("toot", st.mouth.set(k.x, st.ctx.world.heightAt(k.x, k.z) + 0.6, k.z), { pitch: 1.5, variant: 2, gain: 0.7 });
+  speak(st, p, (loud + 1) % PUPILS, LINES.full[Math.floor(Math.random() * LINES.full.length)](p.names[loud]));
+}
+
 function installActions(st: LessonSt): void {
   const { ctx } = st;
   ctx.onDispose(
@@ -219,13 +230,13 @@ function installActions(st: LessonSt): void {
       run: (s) => {
         const p = classAt(st, s);
         if (!p || !onSkis(s)) return false;
-        p.cls.start(s.player.x, s.player.z);
+        p.cls.start(s.player.x, s.player.z, fullOfSoup(wx.season, hourOfDay(s)));
         st.shared.start(
           p.keys,
           p.keys.map((k) => pupilActor(st, k)),
           p.cls.pupils,
         );
-        ctx.toast(LINES.start, "info");
+        ctx.toast(p.cls.full ? LINES.startFull : LINES.start, "info");
       },
     }),
   );
@@ -273,7 +284,10 @@ function lead(st: LessonSt, s: SimState, p: Place, dt: number): void {
     else speak(st, p, Math.log2(fell & -fell), anyOf(LINES.fell));
   }
   st.scaredT -= dt;
-  if (st.scaredT <= 0)
+  if (st.scaredT <= 0 && cls.full) {
+    st.scaredT = SOUP_EVERY_S;
+    soupTalk(st, p);
+  } else if (st.scaredT <= 0)
     for (let i = 0; i < PUPILS; i++)
       if (cls.pupils[i].fear > SCARED_AT) {
         st.scaredT = SCARED_EVERY_S;

@@ -58,6 +58,7 @@ audio.play(name, pos?, opts?);   // returns false if skipped (unknown name, voic
 | `crank`, `zap`, `saw` | a starter motor that will not catch, electric sparks, one stroke of a hand saw | |
 | `hoho`, `hail`, `sob` | Santa's laugh, a shout for help from far off, crying | `hoho` 1 = the voice cracks |
 | `splat` | a cake hitting the ground | |
+| `toot` | what pea soup does to a skier | `0` plain, `1` long, `2` short |
 | `dogTeam`, `pant` | sled runners and paws at a run (takes `opts.speed`), dogs out of breath | |
 | `cannonHum`, `cannonKnock` | a snow cannon running well (overlap with a `Repeat`), and one with ice in its fan | |
 | `hoof`, `snort` | a reindeer's step in snow with its tendon click, a reindeer blowing | |

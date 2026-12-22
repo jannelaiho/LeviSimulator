@@ -131,6 +131,7 @@ export class Sky {
   private readonly artSky: ArtSkyFrame;
   twilight = 0;
   sunUp = 0;
+  sunDeg = 0;
   private wisps = 1;
   private inSun = 1;
 
@@ -350,6 +351,7 @@ export class Sky {
     // Twilight is the sun between 13 and 3 degrees below the horizon, whatever the season's day length.
     const dh0 = ((((h - (weather.sunNoon ?? 12) + 12) % 24) + 24) % 24) - 12;
     const sunDeg = sunAltAz(place.latitude, weather.sunElev ?? -0.03, dh0, _pos).alt / DEG;
+    this.sunDeg = sunDeg;
     const t = twilightOf(sunDeg);
     this.twilight = t;
     const noon0 = t * (1 - THREE.MathUtils.smoothstep(Math.abs(dh0), 1, 3)) * (1 - 0.4 * weather.cloud);

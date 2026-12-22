@@ -896,7 +896,10 @@ export class Props {
     this.sm = slopeMapTexture(LOW_END ? 0.5 : 1);
 
     for (const d of town.doors) this.occ.add(d.x + d.nx * 1.2, d.z + d.nz * 1.2, d.venue ? 1.3 : 1.2);
-    for (let i = 0; i < town.lamps.length; i += 2) this.occ.add(town.lamps[i], town.lamps[i + 1], 0.5);
+    for (let i = 0; i < town.dealtLamps.length; i += 2) this.occ.add(town.dealtLamps[i], town.dealtLamps[i + 1], 0.5);
+    this.afterDressing.push(() => {
+      for (let i = 0; i < town.lamps.length; i += 2) if (town.lamps[i] !== town.dealtLamps[i]) this.occ.add(town.lamps[i], town.lamps[i + 1], 0.5);
+    });
     for (const l of f.lifts) {
       if (l.type !== "gondola" && l.type !== "chair_lift") {
         this.occ.add(l.points[0][0], l.points[0][1], 8);
@@ -937,12 +940,16 @@ export class Props {
   }
 
   private yardGlowU: GlowUniforms | null = null;
+  /** The dressing numbers what it places by what is already in the way, so things moved off a road leave their old place only after it. */
+  private readonly afterDressing: (() => void)[] = [];
   finishOpenYards(): void {
     const g = this.yardGlowU;
     if (!g) return;
     this.yardGlowU = null;
     dressOpenYards(this.yardKit(true));
     this.placeFellSkiRacks();
+    for (const settle of this.afterDressing) settle();
+    this.afterDressing.length = 0;
     this.build(g);
   }
 
@@ -958,6 +965,8 @@ export class Props {
       avoid: this.avoid,
       glow: this.glow,
       chimneys: this.town.chimneys,
+      lamps: this.town.lamps,
+      afterDressing: (settle) => this.afterDressing.push(settle),
       parkingBays: this.parkingBays,
       square: this.square,
       keepOut: [],
@@ -2230,7 +2239,7 @@ export class Props {
     const nearHotel = (x: number, z: number) => hotels.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 70 * 70);
     const nearHub = (x: number, z: number) => hubs.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 75 * 75);
     const post = heaterPostProto();
-    const moved: { car: ParkedCar; bay: Bay; id: number }[] = [];
+    const moved: { car: ParkedCar; bay: Bay; id: number; onLane: boolean }[] = [];
     const spare: Bay[] = [];
     const parked: number[] = [];
     const fits = (x: number, z: number, yaw: number): boolean => {
@@ -2292,6 +2301,7 @@ export class Props {
             return;
           }
           run++;
+          const onLane = [-1.05, 1.05].some((a) => [-2.3, 0, 2.3].some((b) => this.q.onCarriageway(cx + dx * a + nx * b, cz + dz * a + nz * b)));
           this.parkingBays.push({ x: cx, z: cz, dx, dz, nx, nz });
           const yaw = Math.atan2(nx, nz);
           const occupied = r() < 0.3;
@@ -2328,12 +2338,12 @@ export class Props {
               const yawJitter = (r() - 0.5) * 0.12;
               car = { kind, pc, yawJitter, cable: r() < 0.45 };
             }
-            if (this.carBlocksDoor(car, bay)) {
+            if (onLane || this.carBlocksDoor(car, bay)) {
               const id = this.takeRecs.length;
               this.takeRecs.length = id + 1;
-              moved.push({ car, bay, id });
+              moved.push({ car, bay, id, onLane });
             } else this.parkCar(car, bay, -1, true);
-          } else if (!this.keep.hitBox(cx, cz, yaw, SPARE_HW, SPARE_HL)) spare.push(bay);
+          } else if (!onLane && !this.keep.hitBox(cx, cz, yaw, SPARE_HW, SPARE_HL)) spare.push(bay);
           this.occ.add(cx, cz, 1.5);
         });
       }
@@ -2355,6 +2365,11 @@ export class Props {
         parked.push(best.cx, best.cz, Math.atan2(best.nx, best.nz));
       }
       this.parkCar(m.car, best ?? m.bay, m.id, !best);
+      if (best && m.onLane) {
+        const box = this.q.obstacleCount - 1;
+        this.q.moveObstacle(box, m.bay.cx, m.bay.cz);
+        this.afterDressing.push(() => this.q.moveObstacle(box, best.cx, best.cz));
+      }
       this.count("carsMovedFromDoors");
     }
   }
@@ -2662,7 +2677,12 @@ export class Props {
             this.count("sledges");
           }
         }
-        if (r() < 0.25) this.fire(...at(-1.4, 1.2), "candle", r());
+        if (r() < 0.25) {
+          const [x, z] = at(-1.4, 1.2);
+          const seed = r();
+          if (!this.q.onCarriageway(x, z) && !this.q.nearBuilding(x, z, 0.3)) this.fire(x, z, "candle", seed);
+          else this.occ.add(x, z, 0.4);
+        }
         if (r() < 0.22) {
           const fo = 7 + r() * 3;
           for (let s = -9; s <= 9; s += 2.1) {

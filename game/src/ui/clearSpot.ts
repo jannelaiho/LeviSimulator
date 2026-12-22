@@ -7,7 +7,7 @@ export interface Spot {
 }
 
 export class Boxes {
-  readonly at = new Float32Array(4 * 32);
+  readonly at = new Float32Array(4 * 48);
   n = 0;
 
   clear(): void {

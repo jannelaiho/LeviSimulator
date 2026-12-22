@@ -1,3 +1,5 @@
+import { readNote } from "../deviceNote";
+
 function detect(): boolean {
   if (typeof window === "undefined") return false;
   const q = location.search;
@@ -18,15 +20,8 @@ export const MIN_GFX_KEY = "levisim.gfx.min";
 const memGB = (typeof navigator !== "undefined" && (navigator as Navigator & { deviceMemory?: number }).deviceMemory) || 0;
 export const LOW_END =
   typeof window !== "undefined" &&
-  (PHONE || IOS || (memGB > 0 && memGB <= 4) || /[?&]lowgfx\b/.test(location.search) || safeGet(MIN_GFX_KEY) === "1") &&
+  (PHONE || IOS || (memGB > 0 && memGB <= 4) || /[?&]lowgfx\b/.test(location.search) || readNote(MIN_GFX_KEY) === "1") &&
   !/[?&]fullgfx\b/.test(location.search);
-function safeGet(k: string): string | null {
-  try {
-    return localStorage.getItem(k);
-  } catch {
-    return null;
-  }
-}
 
 if (TOUCH && typeof document !== "undefined") {
   document.documentElement.classList.add("touch");

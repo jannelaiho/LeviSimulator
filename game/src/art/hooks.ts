@@ -24,6 +24,10 @@ export interface ArtMaterials {
   /** Signs, menus, screens and neon inside a room, one material each. */
   roomSign: THREE.MeshLambertMaterial | THREE.MeshBasicMaterial;
   iceHole: THREE.ShaderMaterial;
+  /** Sauna steam and the mist over the ice hole: soft round points whose `opacity` changes as they fade. */
+  roomMist: THREE.PointsMaterial;
+  /** The lit haze that drifts over a techno dance floor. */
+  clubHaze: THREE.ShaderMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
 }
@@ -46,6 +50,8 @@ export interface ArtValues {
   roomPlan: InteriorLayout;
   /** How far each layer of contact shade reaches out from a wall or a piece of furniture, in metres. */
   roomShade: number[];
+  /** `renderOrder` of the signs in a room: above 4 draws them after glass, beams and haze. */
+  signOrder: number;
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
   squareTree: { lean(height: number): number; starY: number };
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */

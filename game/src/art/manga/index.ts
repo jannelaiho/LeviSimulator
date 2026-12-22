@@ -4,7 +4,7 @@ import { gigGear } from "./gear";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { BODY_TONE } from "./people";
-import { inkLayout, inkRoom, inkSign, inkWater } from "./interiors";
+import { inkLayout, inkMist, inkRoom, inkSign, inkWater } from "./interiors";
 import { MangaScreen } from "./screen";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 
@@ -26,6 +26,7 @@ export default {
     shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
     roomPlan: inkLayout,
     roomShade: () => [0.04],
+    signOrder: () => 5,
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
   },
   materials: {
@@ -33,6 +34,8 @@ export default {
     room: inkRoom,
     roomSign: inkSign,
     iceHole: inkWater,
+    roomMist: inkMist,
+    clubHaze: (m) => void (m.visible = false),
     trees(m) {
       m.onBeforeCompile = () => {};
       m.customProgramCacheKey = () => "manga-tree";

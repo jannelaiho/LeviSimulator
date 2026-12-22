@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { artMaterial } from "../art/hooks";
+import { artMaterial, artValue } from "../art/hooks";
 import type { GeoBag, MatClass } from "./geo";
 import type { Rand } from "./layout";
 import type { InteriorLayout, Prop } from "./layoutTypes";
@@ -71,6 +71,7 @@ export function plane(
       });
   artMaterial("roomSign", m);
   const mesh = new THREE.Mesh(g, m);
+  mesh.renderOrder = artValue("signOrder", 0);
   mesh.position.set(x, y, z);
   mesh.rotation.y = yaw + Math.PI;
   c.root.add(mesh);

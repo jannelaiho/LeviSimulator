@@ -103,6 +103,7 @@ export class AvantoWater {
     cg.fillStyle = gr;
     cg.fillRect(0, 0, 64, 64);
     const mm = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(cv), size: 0.9, transparent: true, opacity: 0, depthWrite: false, color: "#dfe9f0" });
+    artMaterial("roomMist", mm);
     this.mist = new THREE.Points(mg, mm);
     this.mist.frustumCulled = false;
     this.mist.name = "avanto-mist";

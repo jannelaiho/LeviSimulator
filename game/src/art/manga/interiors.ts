@@ -15,7 +15,7 @@ const ROOM_TONES = `
   float lamp = dot( mangaE, vec3( 0.333 ) ) + min( 0.2, 0.13 * dot( room, vec3( 0.333 ) ) );
   bool top = up > 0.7 && y > 0.25;
   float floor_ = max( lum, top ? 0.62 : 0.36 );
-  if ( lum > 0.09 || top ) a = mix( a, vec3( 1.0, 0.94, 0.72 ), ( floor_ - lum ) / ( 1.0 - lum ) );
+  if ( lum > 0.09 || top ) a = mix( a, vec3( 1.0, 0.94, 0.72 ), ( floor_ - lum ) / max( 1.0 - lum, 1e-3 ) );
   lum = dot( a, vec3( 0.32, 0.53, 0.15 ) );
   float light = lamp * ( abs( up ) < 0.5 ? 1.0 - 0.85 * smoothstep( 1.9, 3.1, y ) : 1.0 ) * smoothstep( 0.1, 0.62, lum );
   float need = mix( 1.1, 0.27, smoothstep( 0.14, 0.6, lum ) );
@@ -33,26 +33,30 @@ export function inkRoom(m: ArtMaterials["room"]): void {
 }
 
 // screen.ts prints alpha 0.35 as it is: green 1 is paper, green 0 is ink
+const SIGN_TONE = "float signTone( vec3 a ) { return 0.6 * dot( a, vec3( 0.32, 0.53, 0.15 ) ) + 0.4 * max( a.r, max( a.g, a.b ) ); }\n";
 const SIGN = `
 #include <opaque_fragment>
 {
   vec3 a = sqrt( gl_FragColor.rgb );
-  float bright = 0.6 * dot( a, vec3( 0.32, 0.53, 0.15 ) ) + 0.4 * max( a.r, max( a.g, a.b ) );
-  gl_FragColor = vec4( vec3( smoothstep( 0.58, 0.66, bright ) ), 0.35 );
+  float bright = signTone( a ), board = signTone( sqrt( texture2D( map, vec2( 0.01, 0.99 ) ).rgb ) );
+  float paper = board > 0.66 ? step( abs( bright - board ), 0.13 ) : step( 0.62, bright );
+  gl_FragColor = vec4( vec3( paper ), 0.35 );
 }
 `;
 const NEON = `
 if ( diffuseColor.a < 0.08 ) discard;
-gl_FragColor = vec4( vec3( smoothstep( 0.55, 0.75, diffuseColor.a ) ), 0.35 );
+gl_FragColor = vec4( vec3( step( 0.65, diffuseColor.a ) ), 0.35 );
 `;
 
-/** Lettering is pure paper on pure ink. Neon carries its own ink around it, so it also reads on a lit wall. */
+/** Lettering is ink on a light board and paper on a dark one. Neon carries its own ink around it, so it also reads on a lit wall. */
 export function inkSign(m: ArtMaterials["roomSign"]): void {
   const neon = m.blending === THREE.AdditiveBlending;
-  if (neon) Object.assign(m, { blending: THREE.NormalBlending, transparent: false, depthWrite: true });
-  if (m.transparent) return;
+  if (m.transparent && !neon) return;
+  // drawn last (signOrder) and unblended: glass, haze and light beams in front would change the alpha that means "ink"
+  Object.assign(m, { blending: THREE.NoBlending, transparent: true, depthWrite: true });
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", neon ? NEON : SIGN);
+    const main = neon ? "void main() {" : `${SIGN_TONE}void main() {`;
+    s.fragmentShader = s.fragmentShader.replace("void main() {", main).replace("#include <opaque_fragment>", neon ? NEON : SIGN);
   };
   m.customProgramCacheKey = () => (neon ? "manga-neon" : "manga-sign");
 }
@@ -65,15 +69,35 @@ export function inkWater(m: ArtMaterials["iceHole"]): void {
   );
 }
 
+// a puff is one wavering stroke of the pen, ink with paper beside it, that shortens as the puff fades
+const STEAM = `
+vec2 q = gl_PointCoord - 0.5;
+float off = abs( q.x - 0.06 * sin( q.y * 15.0 ) ), thin = 1.0 - abs( q.y ) / min( 0.48, 0.8 * opacity );
+if ( off > 0.028 * thin ) discard;
+gl_FragColor = vec4( vec3( step( 0.013 * thin, off ) ), 0.35 );
+`;
+
+export function inkMist(m: ArtMaterials["roomMist"]): void {
+  m.blending = THREE.NoBlending;
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", STEAM);
+  };
+  m.customProgramCacheKey = () => "manga-mist";
+}
+
 const _c = new THREE.Color();
 const _paper = new THREE.Color("#e6bf82");
 const lift = (hex: string, k: number) => "#" + _c.set(hex).lerp(_paper, k).getHexString();
 
 /** Walls behind people are light, so dark coats stand out; clubs stay black and their people carry the light. */
 export function inkLayout(lay: InteriorLayout): InteriorLayout {
-  // a flickering or strobing lamp would flip whole walls between ink and paper, so those two burn steadily
-  const lights = lay.lights.map((l) => (l.fx === "flicker" ? { ...l, fx: undefined } : l.fx === "strobe" ? { ...l, fx: undefined, i: l.i * 0.4 } : l));
-  if (lay.kind === "club") return { ...lay, lights };
+  const club = lay.kind === "club";
+  // a lamp that changes with the beat would flip light walls between ink and paper, so lamps burn steadily; the black
+  // walls of a club stay black under its slower disco lamps
+  const lights = lay.lights.map((l) =>
+    l.fx === "strobe" ? { ...l, fx: undefined, i: l.i * 0.4 } : l.fx === "flicker" || (l.fx && !club) ? { ...l, fx: undefined } : l,
+  );
+  if (club) return { ...lay, lights };
   return {
     ...lay,
     lights,

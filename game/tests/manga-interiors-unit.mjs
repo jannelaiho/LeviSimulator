@@ -39,7 +39,10 @@ for (const [kind, name] of places) {
   strobes += today.lights.filter((l) => l.fx === "strobe" || l.fx === "flicker").length;
   const ink = inkLayout(today);
   ok(JSON.stringify(today) === before, `${kind} ${name}: today's plan is not changed`);
-  ok(!ink.lights.some((l) => l.fx === "strobe" || l.fx === "flicker"), `${kind} ${name}: no lamp flashes whole walls between ink and paper`);
+  ok(
+    !ink.lights.some((l) => (kind === "club" ? l.fx === "strobe" || l.fx === "flicker" : l.fx)),
+    `${kind} ${name}: no lamp flashes whole walls between ink and paper`,
+  );
   ok(ink.lights.length === today.lights.length, `${kind} ${name}: the same lamps`);
   const shape = (l) => JSON.stringify({ ...l, lights: 0, rooms: l.rooms.map((r) => ({ ...r, wall: 0, floor: 0 })) });
   ok(shape(ink) === shape(today), `${kind} ${name}: only wall and floor colours and lamps differ`);

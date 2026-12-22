@@ -11,7 +11,7 @@ const out = await build({
   stdin: {
     contents: `
 export * from "./src/reindeerbolt/sim.ts";
-export { BOLT_FROM, BOLT_TO, boltSpot, FieldFrame, RACE_HOUR } from "./src/reindeerbolt/field.ts";
+export { BOLT_FROM, BOLT_TO, boltSpot, CutWatch, FieldFrame, RACE_HOUR } from "./src/reindeerbolt/field.ts";
 export * from "./src/reindeerbolt/proto.ts";
 export * from "./src/reindeerbolt/share.ts";
 export { Herd, ME } from "./src/reindeerbolt/herd.ts";
@@ -437,6 +437,16 @@ ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, 
   const today = M.seedDay(day("w:bolt"));
   ok(w.heardCaught([today, 7000, 5, 0]) === 0 && w.stage === "loose", "and so is a catch from the future");
   ok(w.heardCaught([today, 1500, 5, 0]) >= M.PAY_MIN && w.heardCaught([today, 1500, 5, 0]) === 0, "the one named as the driver is paid, once");
+}
+
+{
+  const cuts = new M.CutWatch();
+  ok(cuts.cut(0, 0, 500, false), "the first frame is a cut");
+  ok(!cuts.cut(0.2, 0, 500.02, false), "a common frame is not");
+  ok(cuts.cut(0.2, 0, 845, false), "the room's clock arriving is one, so the handler is there at once");
+  ok(!cuts.cut(0.2, 0, 845.02, false) && cuts.cut(60, 0, 845.04, false), "so is a jump of the camera");
+  cuts.cut(60, 0, 845.06, true);
+  ok(cuts.cut(60, 0, 845.08, false) && !cuts.cut(60, 0, 845.1, false), "and stepping out of a door");
 }
 
 process.exit(bad ? 1 : 0);

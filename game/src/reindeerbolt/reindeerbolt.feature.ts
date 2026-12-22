@@ -436,7 +436,7 @@ export default defineFeature("reindeerbolt", {
 
       const cam = ctx.camera.position;
       const near = Math.hypot(hx - cam.x, hz - cam.z) < SEE;
-      const cut = cuts.cut(cam.x, cam.z, !!s.interior);
+      const cut = cuts.cut(cam.x, cam.z, now, !!s.interior);
       // the pair comes and goes only while nobody is looking, but a loose deer is always there to be chased
       const hidden = cut || !sight || unseen(sight, hx, mouth.y, hz);
       const due = glue.stage === "loose" || glue.stage === "homing" || (glue.stage !== "off" && hidden);

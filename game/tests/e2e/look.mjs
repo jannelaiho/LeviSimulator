@@ -20,6 +20,7 @@ import {
   waitTitle,
   watchErrors,
 } from "./lib.mjs";
+import { watchRun } from "./look-memory.mjs";
 import { checkScenes, readCrop, readPictures } from "./look-pictures.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
@@ -369,6 +370,11 @@ async function enterVenue(page, where) {
   return result;
 }
 
+// the picture would show the black fade of a door instead of the world
+async function doorFadeOver(page) {
+  if (!(await untilTrue(page, () => !window.__levi.interiors.busy, null, 10000))) throw new Error("a door's black fade never ended");
+}
+
 async function goOutdoors(page, stop, target) {
   const coords = /^(-?[\d.]+),(-?[\d.]+)$/.exec(stop.where);
   if (coords) [target.x, target.z] = [Number(coords[1]), Number(coords[2])];
@@ -551,6 +557,11 @@ async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) 
   return { line: { shot: file, ...(view?.hidden ? { hidden: view.hidden } : {}), ...drawn, ...error }, result };
 }
 
+const watch = watchRun((error) => {
+  console.log(JSON.stringify({ error }));
+  // Playwright kills its browser when this process ends; a browser out of memory may never answer close()
+  process.exit(1);
+});
 const browser = await chromium.launch({ args: GPU_ARGS });
 let failed = false;
 let page;
@@ -574,9 +585,11 @@ try {
   }
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
-  const query = `&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
+  const query = `&noairport&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
   await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
+  watch.at("loading the game");
   await waitTitle(page);
+  watch.at("starting the trip");
   if (SEED === null) await startNew(page);
   if (!(SEED === null ? await skipIntro(page, { synthetic: opt.phone }) : await enterSeeded(page))) throw new Error("the HUD never came up");
 
@@ -585,6 +598,7 @@ try {
   const home = await page.evaluate(() => ({ dist: window.__levi.rig.dist, pitch: window.__levi.rig.pitch }));
   for (const stop of stops) {
     const target = { x: 0, z: 0 };
+    watch.at(`going to ${stop.where}`);
     if (!(await leaveVenue(page))) throw new Error(`could not leave the venue before ${stop.where}`);
     if (stop.venue) {
       const entered = await enterVenue(page, stop.where);
@@ -595,10 +609,12 @@ try {
       }
       Object.assign(target, await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z })));
     } else await goOutdoors(page, stop, target);
+    await doorFadeOver(page);
     await aimCamera(page, stop, home);
     let line;
     for (const picture of pictures) {
       if (line) console.log(JSON.stringify(line));
+      watch.at(`${picture.shot ? `preparing picture ${picture.shot}` : "settling"} at ${stop.where}`);
       await setScene(page, picture);
       const codes = [...picture.do];
       const instant = opt.freeze && picture.shot && SETTLE === 0 && codes.length > 0 && !WAIT.test(codes.at(-1));
@@ -616,6 +632,7 @@ try {
         if (state.interior) return {};
         return { cam: +Math.hypot(camera.position.x - p.x, camera.position.z - p.z).toFixed(1), rig: +rig.dist.toFixed(1) };
       });
+      if (picture.shot) watch.at(`drawing picture ${picture.shot} at ${stop.where}`);
       const taken = picture.shot ? await takePicture(page, { ...picture, last }, stop) : null;
       if (taken && taken.result !== undefined && taken.result !== null) done.push(taken.result);
       line = {
@@ -629,6 +646,7 @@ try {
         ...taken?.line,
       };
     }
+    if (Number(opt.perf) > 0 || opt.roots || Number(opt.profile) > 0) watch.at(`measuring ${stop.where}`);
     if (Number(opt.perf) > 0) {
       // the frames before were not drawn: keep shader compiles and uploads out of the measured ones
       if (SEED !== null && SOFTWARE)
@@ -756,6 +774,8 @@ try {
     }
     console.log(JSON.stringify(line));
   }
+  if (!pictures.some((p) => p.shot || p.do.length) && !Number(opt.perf) && !Number(opt.profile) && !opt.roots)
+    console.error("no picture was saved: add --shot NAME");
 } catch (e) {
   failed = true;
   console.log(JSON.stringify({ error: String(e.message ?? e) }));
@@ -768,5 +788,6 @@ try {
     console.log(JSON.stringify({ errors: [...errs.filter(isShader), ...errs.filter((e) => !isShader(e))].slice(0, 5) }));
   }
   await browser.close();
+  watch.stop();
 }
 process.exit(failed ? 1 : 0);

@@ -83,6 +83,19 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
 - By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=manga` (`people=0` for an empty room).
 - It leaves out the player, the HUD, steam, the sauna's ice-hole water, a club's house lights at closing time and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.
 
+`gallery.html` (every person and animal in a row) and `rooms.html` exist only on the dev server (`npm run dev`). A built
+preview silently opens the game at those addresses instead.
+
+## Moving pictures
+
+To picture movement at speed, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
+
+```sh
+--do "L.setup.ski()" --do wait:2000 --do "void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))" --do frames:40 --shot moving
+```
+
+The key stays down for the pictures after it, until a `keyup` of the same code.
+
 ## Before and after pairs
 
 Give both runs the same `--seed 1` and the same other options, each on its own frozen build. Without it the
@@ -100,6 +113,8 @@ differs is the change. The random numbers come from the seed and every frame is 
 One line of JSON per stop (per picture with several `--shot`): `stop`, `x`, `z`, `low`, `phone`, `cam` (the camera's real distance from the player
 in metres), `rig` (the distance asked for), `shot` (the path, with the `calls` and `triangles` of that picture) and, with `--perf`, `frames`, `medianMs`, `p90Ms`,
 `worstMs`, `calls` and `triangles` (medians per frame), `textures` and `geometries` (the renderer's counts).
+On stderr, a run that spends over a minute on one step says which step, and how much memory the browser holds. In the cloud a
+run stops with an `error` that names the step and the memory when under 1.5 GB is left on the machine, instead of hanging or crashing the page.
 A last line `{"errors": …}` or `{"error": …}` and exit code 1 mean page errors or a failed step.
 A shader that does not compile is a page error and comes first in `errors`; its picture is not worth reading.
 

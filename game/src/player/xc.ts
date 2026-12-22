@@ -23,7 +23,7 @@ export interface XcGlueOpts {
 
 const CSS = `
 .xc-hud{position:absolute;left:50%;bottom:134px;transform:translateX(-50%);display:none;gap:10px;align-items:center;
- background:rgba(35,42,51,.72);color:#eef3f8;padding:6px 12px;border-radius:3px;font:600 12px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
+ background:rgba(35,42,51,.72);color:#eef3f8;padding:6px 12px;border-radius:var(--r-sm);font:600 12px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
 .xc-hud.on{display:flex}
 .xc-hud .t{min-width:96px;color:var(--sign)}
 .xc-hud .bar{position:relative;width:90px;height:8px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden}

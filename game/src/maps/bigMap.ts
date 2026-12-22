@@ -44,12 +44,12 @@ const LEGEND_STORE = "levisim.mapLegend.v1";
 
 const CSS = `
 .overlay.map2{align-items:stretch;justify-content:stretch;gap:12px;padding:16px;box-sizing:border-box;background:rgba(8,11,16,.6)}
-.map2-stage{position:relative;flex:1;min-width:0;background:${PAL.snow};border-top:6px solid var(--sign);overflow:hidden;user-select:none;-webkit-user-select:none}
+.map2-stage{position:relative;flex:1;min-width:0;background:${PAL.snow};overflow:hidden;user-select:none;-webkit-user-select:none}
 .map2-stage>canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;cursor:grab;will-change:transform}
 .map2-stage>canvas.drag{cursor:grabbing}
 .map2-stage>canvas.dyn{pointer-events:none}
 .map2-ctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
-.map2 .map2-ctl button,.map2-keybtn{min-width:40px;height:40px;padding:0 8px;border:0;border-radius:0;background:var(--ink);color:var(--paper);font:600 22px/1 var(--f-display);cursor:pointer;display:grid;place-items:center}
+.map2 .map2-ctl button,.map2-keybtn{min-width:40px;height:40px;padding:0 8px;border:0;border-radius:var(--r);background:var(--ink);color:var(--paper);font:600 22px/1 var(--f-display);cursor:pointer;display:grid;place-items:center}
 .map2 .map2-ctl button:hover,.map2-keybtn:hover{background:var(--sign);color:var(--ink)}
 .map2 .map2-ctl svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2}
 .map2 .map2-ctl .wide{font-size:14px;}
@@ -57,9 +57,9 @@ html.touch .map2 .map2-ctl button,html.touch .map2-keybtn{min-width:48px;height:
 .map2-bl{position:absolute;left:10px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
 .map2-bl>*{pointer-events:auto}
 .map2-keybtn{font-size:14px;}
-.map2-scale{background:var(--plate);color:var(--paper);font:600 12px/1 var(--f-display);padding:4px 8px 3px;display:flex;flex-direction:column;gap:3px}
+.map2-scale{background:var(--plate);color:var(--paper);border-radius:var(--r-sm);font:600 var(--t-small)/1 var(--f-display);padding:4px 8px;display:flex;flex-direction:column;gap:3px}
 .map2-scale i{display:block;height:4px;border:2px solid var(--paper);border-top:0}
-.map2-legend{display:none;background:var(--plate-solid);color:var(--paper);padding:8px 10px;font:600 12px/1.2 var(--f-display);max-width:330px}
+.map2-legend{display:none;background:var(--plate-solid);color:var(--paper);padding:8px 10px;border-radius:var(--r);font:600 var(--t-small)/1.2 var(--f-display);max-width:330px}
 .map2-legend.show{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px}
 .map2-legend span,.map2-legend button{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .map2-legend button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;white-space:nowrap;border-radius:4px;margin:-3px -4px;padding:3px 4px;min-height:32px;cursor:pointer}
@@ -67,14 +67,14 @@ html.touch .map2 .map2-ctl button,html.touch .map2-keybtn{min-width:48px;height:
 .map2-legend .sw{width:16px;height:6px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.55)}
 .map2-legend canvas{width:18px;height:18px;flex:none}
 .map2-legend .full{grid-column:1 / -1;color:var(--muted)}
-.map2-hint{position:absolute;right:10px;bottom:10px;background:var(--plate);color:var(--paper);font:600 12px/1 var(--f-display);padding:5px 8px 3px;pointer-events:none}
+.map2-hint{position:absolute;right:10px;bottom:10px;background:var(--plate);color:var(--paper);border-radius:var(--r-sm);font:600 var(--t-small)/1 var(--f-display);padding:5px 8px;pointer-events:none}
 .map2-hint kbd{display:inline-block;min-width:12px;padding:2px 4px 0;margin:0 2px;background:var(--paper);color:var(--ink);font:600 12px/1 var(--f-display);text-align:center;border-radius:2px}
 html.touch .map2-hint{display:none}
-.map2-credit{position:absolute;right:0;bottom:0;background:var(--plate);color:var(--paper);font:500 11px/1 var(--f-body);padding:3px 6px;pointer-events:none}
+.map2-credit{position:absolute;right:0;bottom:0;background:var(--plate);color:var(--paper);font:500 var(--t-note)/1 var(--f-body);padding:3px 6px;pointer-events:none}
 html.phone .map2-bl{top:10px;justify-content:flex-end}
 html.phone .map2-legend{position:absolute;left:calc(100% + 8px);bottom:0;width:max-content;max-height:100%;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 html.phone .map2-legend button{min-height:40px}
-.map2-card{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;display:none;align-items:center;gap:10px;background:var(--plate-solid);color:var(--paper);padding:10px 12px;border-left:5px solid var(--sign);max-width:calc(100% - 24px);box-sizing:border-box}
+.map2-card{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;display:none;align-items:center;gap:10px;background:var(--plate-solid);color:var(--paper);padding:10px 12px;border-radius:var(--r);max-width:calc(100% - 24px);box-sizing:border-box}
 .map2-card.show{display:flex}
 .map2-card canvas{width:28px;height:28px;flex:none}
 .map2-card .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -104,7 +104,7 @@ html.touch .map-tab{min-height:44px;display:inline-flex;align-items:center;paddi
 .map-todo .q b{font:600 14px/1.2 var(--f-display);color:var(--paper)}
 .map-todo .q small{font-size:12px;color:var(--muted)}
 .map-todo .q .p{font:600 12px/1.3 var(--f-display);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--paper)}
-.map-todo .q button{all:unset;box-sizing:border-box;cursor:pointer;margin-top:3px;padding:5px 9px;min-height:30px;font:600 12px/1.2 var(--f-display);color:var(--paper);background:rgba(255,255,255,.1)}
+.map-todo .q button{all:unset;box-sizing:border-box;cursor:pointer;margin-top:3px;padding:5px 9px;min-height:30px;border-radius:var(--r-sm);font:600 var(--t-small)/1.2 var(--f-display);color:var(--paper);background:rgba(255,255,255,.1)}
 .map-todo .q button:hover,.map-todo .q button:focus-visible{background:var(--sign);color:var(--ink)}
 .map-todo .q button.on{box-shadow:inset 0 0 0 1px var(--sign)}
 html.touch .map-todo .q button{min-height:44px;min-width:44px}

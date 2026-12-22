@@ -1,14 +1,13 @@
 import * as THREE from "three";
 import { artMaterial } from "../art/hooks";
-import { makeVehicleModel } from "../drive/models";
+import { disposeModel, makeVehicleModel, type VehicleModel } from "../drive/models";
 import { FEAT, type Look } from "../npc/rig";
 
-const SEAT_AHEAD_M = 0.12;
+export const SEAT_AHEAD_M = 0.12;
 export const SEAT_Y = -0.1;
 const COAT = "#8f1d1a";
 const FLEECE = "#e4ddcd";
 
-/** A grey-bearded man in a red felt coat and fur, as on a Lapland farm, not the shop-window one. */
 export function dressJoulupukki(l: Look): void {
   l.jacket = new THREE.Color(COAT);
   l.pants = new THREE.Color("#4b3a2c");
@@ -39,7 +38,6 @@ export function parcelMesh(): THREE.Group {
   return g;
 }
 
-/** Slumped where it stands, pushed out by corners, open at the top. */
 function lumpySack(): THREE.BufferGeometry {
   const profile = [
     [0.3, 0],
@@ -61,10 +59,16 @@ function lumpySack(): THREE.BufferGeometry {
   return g;
 }
 
-/** The kicksled he sits on, with the potato sack on its runners. */
-export function kicksledWithSack(): { group: THREE.Group; sack: THREE.Object3D } {
+export interface Kicksled {
+  group: THREE.Group;
+  sack: THREE.Object3D;
+  model: VehicleModel;
+}
+
+export function kicksledWithSack(): Kicksled {
   const group = new THREE.Group();
-  group.add(makeVehicleModel("kicksled", "#5b4630").root);
+  const model = makeVehicleModel("kicksled", "#5b4630");
+  group.add(model.root);
   const sack = new THREE.Group();
   const cloth = mat("#8d7650");
   const belly = new THREE.Mesh(lumpySack(), cloth);
@@ -77,7 +81,18 @@ export function kicksledWithSack(): { group: THREE.Group; sack: THREE.Object3D }
   sack.add(belly, parcel);
   group.add(sack);
   group.visible = false;
-  return { group, sack };
+  return { group, sack, model };
 }
 
-export const seatOffset = (yaw: number): [number, number] => [-Math.sin(yaw) * SEAT_AHEAD_M, -Math.cos(yaw) * SEAT_AHEAD_M];
+export function freeMeshes(o: THREE.Object3D): void {
+  o.traverse((m) => {
+    if (!(m instanceof THREE.Mesh)) return;
+    m.geometry.dispose();
+    (m.material as THREE.Material).dispose();
+  });
+}
+
+export function freeKicksled(k: Kicksled): void {
+  disposeModel(k.model);
+  freeMeshes(k.sack);
+}

@@ -41,7 +41,6 @@ const flat =
     out.set(hex);
   };
 
-/** Brightest beside the flame, gone at the rim. */
 const candleThrough =
   (flameY: number, reach: number, hot: string): Paint =>
   (_x, y, _z, out) => {
@@ -51,7 +50,6 @@ const candleThrough =
 
 const flame = (y: number, r: number, h: number) => painted(new THREE.ConeGeometry(r, h, 5).translate(0, y + h / 2, 0), flat("#ffd890"));
 
-/** Water frozen in a bucket and tipped out before the middle set: thick walls and a torn rim. */
 function iceBucket(grow: number): THREE.BufferGeometry {
   const profile = [
     [0.15, 0],
@@ -81,7 +79,6 @@ function roundBall(size: number): THREE.BufferGeometry {
   return g;
 }
 
-/** Rings of snowballs stacked with gaps, one candle in the middle. */
 function snowballPile(): THREE.BufferGeometry {
   const balls: THREE.BufferGeometry[] = [];
   const rings = [8, 7, 5, 3, 1];

@@ -1,4 +1,5 @@
 import { season } from "../../season";
+import { END_H, START_H } from "../../lastParcels/rules";
 import { registerKind } from "./registry";
 
 declare module "./registry" {
@@ -21,8 +22,8 @@ registerKind({
       "by the village square",
       "every house offered him a glass, and four parcels are left: take them round (E)",
       P.santa,
-      14,
-      24,
+      START_H,
+      END_H,
       0,
       true,
     );

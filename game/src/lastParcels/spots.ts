@@ -9,7 +9,6 @@ export interface LanternSpot {
   kind: LanternKind;
   size: number;
   yaw: number;
-  /** Index of the door it belongs to. */
   door: number;
 }
 
@@ -29,7 +28,6 @@ const MOST = 5;
 
 export const isHome = (d: LanternDoor): boolean => !d.venue && (d.kind === "house" || d.kind === "cabin");
 
-/** Every household lights its own way: one to five of the same kind, by the step and out along the path. */
 export function lanternSpots(doors: readonly LanternDoor[], free: (x: number, z: number) => boolean): LanternSpot[] {
   const out: LanternSpot[] = [];
   doors.forEach((d, door) => {

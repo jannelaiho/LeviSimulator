@@ -9,6 +9,7 @@ export { seasonFrame } from "./src/season/index.ts";
 export { dayPlan } from "./src/events/schedule.ts";
 export * from "./src/lastParcels/rules.ts";
 export * from "./src/lastParcels/spots.ts";
+export { gigOn } from "../places/levi/content/interiors/band.ts";
 export { Vector3 } from "three";
 `);
 
@@ -27,6 +28,7 @@ const at = (h) => 5 * 1440 + h * 60;
 ok(M.eveBustle(at(9)) === 1 && M.eveBustle(at(12)) === 1, "the streets are as busy as ever until the Christmas peace at noon");
 ok(M.eveBustle(at(13.5)) < 1 && M.eveBustle(at(13.5)) > M.eveBustle(at(15)), "they empty bit by bit");
 ok(M.eveBustle(at(15)) === M.eveBustle(at(23)) && M.eveBustle(at(23)) < 0.5, "and stay quiet for the evening");
+ok(M.eveBustle(at(24.1)) === M.eveBustle(at(23)) && M.eveBustle(at(29)) < 0.5 && M.eveBustle(at(30)) === 1, "through the night until morning");
 ok(!M.eveCandles(at(13)) && M.eveCandles(at(14)) && M.eveCandles(at(24.5)) && !M.eveCandles(at(28)), "candles burn from 14:00 into the night");
 
 const r = buildWorld(M);
@@ -87,13 +89,25 @@ ok(
 
 ok(M.pay(0) === 40 && M.pay(4) === 80 && M.pay(9) === 80, "pay rises with every house that saw nobody");
 ok(M.gotAway(M.HIDE_M) && !M.gotAway(M.HIDE_M - 0.1), "away means the full distance");
-const round = { id: "619000:lastparcels:0", delivered: 0b1011, unseen: 2, paid: false };
-ok(JSON.stringify(M.loadRound(M.saveRound(round))) === JSON.stringify(round), "a started round survives a reload");
+const round = { day: 619000, delivered: 0b1011, unseen: 2, paid: false };
+ok(JSON.stringify(M.readRound(JSON.parse(JSON.stringify(round)))) === JSON.stringify(round), "a started round survives a reload");
 ok(M.deliveredCount(round) === 3 && !M.isDelivered(round, 2), "and knows which house is left");
+const damaged = [undefined, null, "x", {}, { ...round, day: -1 }, { ...round, delivered: 99 }, { ...round, unseen: 9 }, { ...round, delivered: 1.5 }];
 ok(
-  ["", "x", "x|99|0|0", "x|-1|0|0", "x|1|9|0", "x|1.5|0|0"].every((t) => M.loadRound(t) === null),
-  "a damaged save is ignored",
+  damaged.every((v) => M.readRound(v) === null),
+  "a new character has no round, and a damaged save is ignored",
 );
+const onDay = (h) => (round.day - 1) * 1440 + h * 60;
+M.seasonFrame(helsinki(12, 25, 0), 1);
+ok(M.isUnderWay(round, onDay(14)) && M.isUnderWay(round, onDay(26.9)), "a round goes on after the 24th has ended, three hours past midnight");
+ok(!M.isUnderWay(round, onDay(27)) && !M.isUnderWay(round, onDay(13.9)) && !M.isUnderWay(round, 700), "but not the next day, nor in another world");
+ok(!M.isUnderWay({ ...round, paid: true }, onDay(15)) && !M.isUnderWay(null, onDay(15)), "a paid round is over");
+ok(M.newRound(5).delivered === 0 && !M.newRound(5).paid, "a new round starts empty");
+
+M.seasonFrame(helsinki(12, 24, 12), 1);
+ok(![21, 23, 0.5].some(M.gigOn), "no gig in the arena on the 24th");
+M.seasonFrame(helsinki(12, 25, 12), 1);
+ok([21, 23, 0.5].every(M.gigOn) && !M.gigOn(15), "the band is back on the 25th");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

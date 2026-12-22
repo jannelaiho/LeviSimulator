@@ -6,6 +6,9 @@ export const STEP_REACH_M = 2.6;
 export const KNOCK_S = 5;
 export const HIDE_M = 10;
 export const ROCKETS = 3;
+export const START_H = 14;
+export const END_H = 24;
+const GRACE_MIN = 180;
 const FEE = 40;
 const UNSEEN_TIP = 10;
 const NEAREST_M = 60;
@@ -21,7 +24,7 @@ export interface HouseDoor {
 }
 
 export interface Round {
-  id: string;
+  day: number;
   delivered: number;
   unseen: number;
   paid: boolean;
@@ -29,7 +32,6 @@ export interface Round {
 
 const metres = (a: HouseDoor, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
 
-/** Homes for today's parcels, in an order that makes a sensible walk. */
 export function pickHouses(homes: readonly HouseDoor[], from: { x: number; z: number }, seed: number): HouseDoor[] {
   const left = homes.filter((h) => metres(h, from) >= NEAREST_M && metres(h, from) <= FARTHEST_M);
   const out: HouseDoor[] = [];
@@ -56,15 +58,22 @@ export const pay = (unseen: number): number => FEE + UNSEEN_TIP * Math.min(HOUSE
 
 export const gotAway = (metresFromDoor: number): boolean => metresFromDoor >= HIDE_M;
 
-export const saveRound = (r: Round): string => [r.id, r.delivered, r.unseen, r.paid ? 1 : 0].join("|");
+export const newRound = (day: number): Round => ({ day, delivered: 0, unseen: 0, paid: false });
 
-export function loadRound(text: string): Round | null {
-  const [id, delivered, unseen, paid] = text.split("|");
-  const mask = Number(delivered);
-  const count = Number(unseen);
-  if (!id || !Number.isInteger(mask) || mask < 0 || mask >= 1 << HOUSES) return null;
-  if (!Number.isInteger(count) || count < 0 || count > HOUSES) return null;
-  return { id, delivered: mask, unseen: count, paid: paid === "1" };
+const isCount = (v: unknown, below: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < below;
+
+export function readRound(saved: unknown): Round | null {
+  if (typeof saved !== "object" || saved === null) return null;
+  const { day, delivered, unseen, paid } = saved as Partial<Record<keyof Round, unknown>>;
+  if (!isCount(day, Number.MAX_SAFE_INTEGER) || !isCount(delivered, 1 << HOUSES) || !isCount(unseen, HOUSES + 1)) return null;
+  return { day, delivered, unseen, paid: paid === true };
+}
+
+/** `now` is the shared world's clock in game minutes, so the answer does not depend on today's plan or on the season. */
+export function isUnderWay(r: Round | null, now: number): boolean {
+  if (!r || r.paid) return false;
+  const start = (r.day - 1) * 1440 + START_H * 60;
+  return now >= start && now < start + (END_H - START_H) * 60 + GRACE_MIN;
 }
 
 export const LINES = {

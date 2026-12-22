@@ -2,15 +2,17 @@ export const EVE_PEACE_H = 12;
 export const EVE_SHUT_H = 15;
 export const EVE_CANDLES_H = 14;
 const EVE_CANDLES_OUT_H = 3;
+const MORNING_H = 6;
 const QUIET = 0.25;
 
 const LOUD = new Set(["foam", "polttarit", "fireworks", "live", "bigair", "celeb", "impostor"]);
 
 const hourOf = (now: number): number => (((now % 1440) + 1440) % 1440) / 60;
 
-/** How busy the streets are on Christmas Eve, 1 being a usual day. */
 export function eveBustle(now: number): number {
-  const done = (hourOf(now) - EVE_PEACE_H) / (EVE_SHUT_H - EVE_PEACE_H);
+  const h = hourOf(now);
+  if (h < MORNING_H) return QUIET;
+  const done = (h - EVE_PEACE_H) / (EVE_SHUT_H - EVE_PEACE_H);
   return 1 - (1 - QUIET) * Math.min(1, Math.max(0, done));
 }
 

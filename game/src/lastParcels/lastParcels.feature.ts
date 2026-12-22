@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { audio } from "../audio";
 import { Actors } from "../events/actors";
-import { doneEncounters, keepStarted, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters } from "../events/done";
 import { seedDay, type Happening } from "../events/schedule";
 import { type AppContext, defineFeature } from "../features/context";
 import { cueHand } from "../hands/cue";
@@ -13,7 +13,7 @@ import { eveCandles } from "../season/christmasEve";
 import { rocketCount } from "../season/rockets";
 import type { SimState } from "../sim/types";
 import { wx } from "../weather/state";
-import { dressJoulupukki, kicksledWithSack, parcelMesh, SEAT_Y, seatOffset } from "./joulupukki";
+import { dressJoulupukki, freeKicksled, freeMeshes, type Kicksled, kicksledWithSack, parcelMesh, SEAT_AHEAD_M, SEAT_Y } from "./joulupukki";
 import { Lanterns } from "./lanterns";
 import {
   deliveredCount,
@@ -23,13 +23,14 @@ import {
   isDelivered,
   KNOCK_S,
   LINES,
-  loadRound,
+  isUnderWay,
+  newRound,
   pay,
   pickHouses,
+  readRound,
   REACH_M,
   ROCKETS,
   type Round,
-  saveRound,
   STEP_REACH_M,
 } from "./rules";
 import { isHome, lanternSpots } from "./spots";
@@ -40,29 +41,29 @@ declare module "../features/context" {
   }
 }
 
-const SAVE_KEY = "levisim.lastparcels";
 const OWNER = "lastparcels";
 const STEP_M = 0.9;
 const TALK_M = 12;
 const TALK_EVERY_S = 22;
 const LANTERN_VILLAGE_M = 420;
 const DRUNK = 0.7;
+const SLED_GONE_M = 80;
 const _free = new THREE.Vector3();
 
 const pickLine = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)];
 
 export class LastParcels {
-  round: Round | null = loadRound(loadClaimed(SAVE_KEY));
+  round: Round | null = null;
   houses: HouseDoor[] = [];
   today: Happening | null = null;
   lanterns: Lanterns | null = null;
   private readonly actors = new Actors();
-  private readonly sled = kicksledWithSack();
-  private readonly parcel = parcelMesh();
+  private sled: Kicksled | null = null;
+  private parcel: THREE.Group | null = null;
   private readonly events;
   private readonly target = { x: 0, z: 0, label: "", icon: "🎁" };
   private readonly at = new THREE.Vector3();
-  private housesFor = "";
+  private housesFor = -1;
   private houseDoors: number[] = [];
   private lastMinute = -1;
   private lastState: SimState | null = null;
@@ -72,17 +73,15 @@ export class LastParcels {
 
   constructor(private readonly ctx: AppContext) {
     this.events = ctx.get("events");
-    ctx.scene.add(this.sled.group, this.parcel);
     ctx.npcs.extras.push(this.actors.draw as (c: Ctx) => void);
-    if (this.round?.paid) doneEncounters.add(this.round.id);
   }
 
   private get carrying(): boolean {
-    return !!this.round && !this.round.paid && this.round.id === this.today?.id;
+    return isUnderWay(this.round, wx.now);
   }
 
   private get finished(): boolean {
-    return !!this.round?.paid && this.round.id === this.today?.id;
+    return !!this.round?.paid && !!this.today && this.round.day === seedDay(this.today);
   }
 
   update(dt: number, s: SimState): void {
@@ -90,12 +89,14 @@ export class LastParcels {
       this.lastState = s;
       this.lastMinute = -1;
       this.knocked = -1;
-      this.parcel.visible = false;
+      this.round = readRound(s.lastParcels);
+      if (this.parcel) this.parcel.visible = false;
     }
     const minute = Math.floor(s.time);
     if (minute !== this.lastMinute) {
       this.lastMinute = minute;
-      this.today = keepStarted(this.events.rules.active(s.time, "lastparcels"), this.today, this.carrying, s.time);
+      this.today = this.events.rules.active(s.time, "lastparcels");
+      this.markDone();
       this.layHouses();
       this.point(s);
     }
@@ -109,13 +110,20 @@ export class LastParcels {
     return !!this.round && this.houses.length > 0 && deliveredCount(this.round) >= this.houses.length;
   }
 
+  private markDone(): void {
+    if (!this.today) return;
+    if (this.finished) doneEncounters.add(this.today.id);
+    else doneEncounters.delete(this.today.id);
+  }
+
   private layHouses(): void {
-    const h = this.today;
-    if (!h || this.housesFor === h.id) return;
-    this.housesFor = h.id;
+    const day = this.carrying ? this.round!.day : this.today ? seedDay(this.today) : -1;
+    if (day < 0 || this.housesFor === day) return;
+    this.housesFor = day;
     const doors = this.ctx.world.doors;
     const homes = doors.filter((d) => isHome(d) && this.clear(d.x + d.nx * STEP_M * 2, d.z + d.nz * STEP_M * 2, 0.5));
-    this.houses = pickHouses(homes, h, seedDay(h));
+    const [x, z] = this.events.places.santa;
+    this.houses = pickHouses(homes, { x, z }, day);
     this.houseDoors = this.houses.map((o) => doors.findIndex((d) => d.x === o.x && d.z === o.z));
   }
 
@@ -147,7 +155,7 @@ export class LastParcels {
   }
 
   private readonly isDark = (door: number): boolean => {
-    if (!this.today || this.finished) return false;
+    if (this.finished || (!this.today && !this.carrying)) return false;
     const i = this.houseDoors.indexOf(door);
     return i >= 0 && !(this.carrying && isDelivered(this.round!, i));
   };
@@ -155,18 +163,20 @@ export class LastParcels {
   private updateJoulupukki(dt: number, s: SimState): void {
     const h = this.today;
     this.actors.begin();
-    this.sled.group.visible = !!h && !s.interior;
-    if (h && !s.interior) {
+    if (h) this.buildModels();
+    const sled = this.sled;
+    if (sled && !h && Math.hypot(s.player.x - sled.group.position.x, s.player.z - sled.group.position.z) > SLED_GONE_M) sled.group.visible = false;
+    if (h && sled && !s.interior) {
       const W = this.ctx.world;
       const [sx, sz] = this.events.places.square;
       const yaw = Math.atan2(h.x - sx, h.z - sz);
       const y = W.heightAt(h.x, h.z);
-      this.sled.group.position.set(h.x, y, h.z);
-      this.sled.group.rotation.y = yaw;
-      this.sled.sack.visible = !this.carrying && !this.finished;
+      sled.group.visible = true;
+      sled.group.position.set(h.x, y, h.z);
+      sled.group.rotation.y = yaw;
+      sled.sack.visible = !this.carrying && !this.finished;
       const a = this.actors.get("joulupukki", "local", "local", dressJoulupukki);
-      const [ox, oz] = seatOffset(yaw);
-      this.actors.set(a, h.x + ox, y + SEAT_Y, h.z + oz, yaw, "sit");
+      this.actors.set(a, h.x - Math.sin(yaw) * SEAT_AHEAD_M, y + SEAT_Y, h.z - Math.cos(yaw) * SEAT_AHEAD_M, yaw, "sit");
       a.drunk = DRUNK;
       this.hush -= dt;
       if (this.hush <= 0 && onFoot(s) && Math.hypot(s.player.x - h.x, s.player.z - h.z) < TALK_M) {
@@ -175,6 +185,12 @@ export class LastParcels {
       }
     }
     this.actors.end();
+  }
+
+  private buildModels(): void {
+    if (this.sled) return;
+    this.sled = kicksledWithSack();
+    this.ctx.scene.add(this.sled.group);
   }
 
   private say(text: string, x: number, z: number, who: string): void {
@@ -216,8 +232,8 @@ export class LastParcels {
 
   take(s: SimState): boolean {
     if (!this.canTake(s)) return false;
-    this.round = { id: this.today!.id, delivered: 0, unseen: 0, paid: false };
-    this.save();
+    this.round = newRound(seedDay(this.today!));
+    this.save(s);
     cueHand({ kind: "take", item: "gift", at: this.today, pocket: true });
     this.ctx.toast(LINES.start, "info");
     this.point(s);
@@ -235,9 +251,13 @@ export class LastParcels {
     const x = d.x + d.nx * STEP_M;
     const z = d.z + d.nz * STEP_M;
     this.round!.delivered |= 1 << i;
-    this.save();
+    this.save(s);
     this.knocked = i;
     this.knockLeft = KNOCK_S;
+    if (!this.parcel) {
+      this.parcel = parcelMesh();
+      this.ctx.scene.add(this.parcel);
+    }
     this.parcel.position.set(x, this.ctx.world.heightAt(x, z), z);
     this.parcel.rotation.y = Math.atan2(d.nx, d.nz) + 0.3;
     this.parcel.visible = true;
@@ -252,38 +272,45 @@ export class LastParcels {
     if (this.knockLeft > 0) return;
     const d = this.houses[this.knocked];
     this.knocked = -1;
-    this.parcel.visible = false;
+    if (this.parcel) this.parcel.visible = false;
     const unseen = gotAway(Math.hypot(s.player.x - d.x, s.player.z - d.z));
     if (!this.round) return;
     if (unseen) this.round.unseen++;
     this.sound("door", d);
     this.say(pickLine(unseen ? LINES.unseen : LINES.seen), d.x, d.z, "Child");
     if (this.allDelivered) this.finish(s);
-    else this.save();
+    else this.save(s);
   }
 
   private finish(s: SimState): void {
     const round = this.round!;
     round.paid = true;
-    doneEncounters.add(round.id);
+    this.markDone();
     this.events.setErrand(OWNER, null);
     s.seasonRockets = rocketCount(s) + ROCKETS;
     const amount = pay(round.unseen);
     this.ctx.push({ type: "crime", cmd: { a: "gain", amount, text: LINES.done(amount), kind: "good" } });
-    this.save();
+    this.save(s);
   }
 
   private sound(name: string, d: HouseDoor): void {
     audio.play(name, this.at.set(d.x, this.ctx.world.heightAt(d.x, d.z) + 1.2, d.z));
   }
 
-  private save(): void {
-    if (this.round) saveClaimed(SAVE_KEY, saveRound(this.round));
+  private save(s: SimState): void {
+    if (this.round) s.lastParcels = { ...this.round };
   }
 
   dispose(): void {
     this.events.setErrand(OWNER, null);
-    this.ctx.scene.remove(this.sled.group, this.parcel);
+    if (this.sled) {
+      this.ctx.scene.remove(this.sled.group);
+      freeKicksled(this.sled);
+    }
+    if (this.parcel) {
+      this.ctx.scene.remove(this.parcel);
+      freeMeshes(this.parcel);
+    }
     if (this.lanterns) {
       this.ctx.scene.remove(this.lanterns.group);
       this.lanterns.dispose();

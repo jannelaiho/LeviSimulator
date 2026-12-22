@@ -35,7 +35,7 @@
  *   ["l", entry, …]                          village NPCs I own right now (validNpcEntries; only with FX_NPCS)
  * Server -> client
  *   ["w", Welcome]                           you joined: your id/nick + roster + chat history
- *   ["f", nextRoom]                          room full, try nextRoom (socket then closes)
+ *   ["f", nextRoom]                          room full, try nextRoom (socket then closes); sent before or after the hello
  *   ["j", id, nick, look]                    player joined
  *   ["l", id]                                player left
  *   ["S", serverMs, [[id, ageMs, ...WireState], ...]]   state batch (~10 Hz, only changed players)

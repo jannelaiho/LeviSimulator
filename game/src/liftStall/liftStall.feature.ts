@@ -116,7 +116,7 @@ function sinceSeen(st: StallSt): number {
   return passed;
 }
 
-/** Whoever rides past the fault point has had the day's stop, even if it was before we joined the room. */
+/** Whoever rides past the fault point is taken to have had the day's stop, perhaps before we joined the room. */
 function someoneIsPast(st: StallSt, path: NonNullable<ReturnType<AppContext["simWorld"]["liftPath"]>>, fault: number): boolean {
   if (!st.net.client.isOnline) return false;
   for (const r of st.net.remotes.map.values()) {

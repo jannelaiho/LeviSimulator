@@ -131,6 +131,7 @@ function installMolkkyShare(w: Link): void {
       const g = w.molkky.seatsNow();
       const data = [w.net.selfId || w.id, w.run, seat, a, b, packSeats(g.seats), resultCode(next, winner), pts];
       send(w, "done", MOLKKY_QID, data);
+      if (online(w)) w.toldAt = wallNow();
       const t = now();
       if (winner !== -1 && (g.friends[0] || g.friends[1])) w.result = { data, next: t + RESULT_EVERY_S, until: t + AWAY_S + RESULT_EVERY_S };
     },
@@ -203,13 +204,19 @@ function stakesOf(w: Link, run: number): Link["stakes"] {
   return st;
 }
 
-/** A friend who went out while we were offline has most likely quit: we only missed their goodbye. */
+/**
+ * A friend who was in the room and goes out while we are offline has most likely quit: we only missed their goodbye.
+ * Not one with two misses, whom the third puts out with the stake still theirs to take back.
+ */
 function noteOuts(w: Link, g: HeardGame): void {
   const st = stakesOf(w, g.run);
   g.friends.forEach((id, i) => {
     if (!id) return;
-    if (!g.seats[FRIEND_SEAT0 + i]?.out) return void st.playing.add(id);
-    if (st.playing.delete(id) && w.missed) st.quitUnheard.add(id);
+    const seat = g.seats[FRIEND_SEAT0 + i];
+    const was = st.playing.delete(id);
+    if (seat && !seat.out) {
+      if (seat.misses < 2 && w.net.remotes.map.has(id)) st.playing.add(id);
+    } else if (was && w.missed) st.quitUnheard.add(id);
   });
   w.missed = false;
 }
@@ -256,7 +263,7 @@ function onMolkky(w: Link, id: number, nick: string, op: string, data: unknown[]
   if (op === "open" && (!hc || hc.interior || distToPitch(w, hc.x, hc.z) > JOIN_M * 2)) return;
   const m = w.follow.onMsg(id, op, data, now());
   if (!m) return;
-  if ((m.op === "open" || m.op === "done") && w.follow.game) noteOuts(w, w.follow.game);
+  if ((m.op === "open" || m.op === "done") && w.follow.game && !w.molkky.hosting) noteOuts(w, w.follow.game);
   const p = w.ctx.state().player;
   // a host plays only its own game; another game's throws and results are not for it
   const near = distToPitch(w, p.x, p.z) <= WATCH_M && !w.molkky.hosting;

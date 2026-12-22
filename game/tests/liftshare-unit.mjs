@@ -322,6 +322,19 @@ for (const [gap, seen] of [
   ok(stopsOf(a) === 1 && stopsOf(c) === 1, "that day's fault does not come back for them, and a player on another lift has their own");
 }
 reset();
+{
+  const p = player(1, { time: 1500 });
+  board(p, "north", 280);
+  for (const [id, o] of [
+    [7, { mode: "ski", z: -900 }],
+    [8, { x: 40, z: -900 }],
+    [9, { z: -200 }],
+  ])
+    p.net.remotes.map.set(id, { id, samples: [{ mode: "lift", x: 0, ...o }] });
+  run(90);
+  ok(p.toasts.includes(M.LINES.stop), "a skier under the line, a rider on another lift or one still below does not cancel the day's stop");
+}
+reset();
 
 const arrive = (p) => {
   const q = p.state.player;
@@ -377,11 +390,11 @@ const sees = (p, others) => {
   Object.assign(next.state.player, { mode: "ski", liftId: null, liftS: 400, x: 0, z: -400 });
   board(next, "north", 400);
   tick(next, "preStep");
-  Object.assign(next.state.player, { mode: "ski", liftId: null, x: 0, z: -400 });
-  sees(next, [{ id: 7, mode: "ski", x: 0, z: -400 }]);
-  tick(next, "afterStep");
-  ok(next.state.player.x === 0, "jumping off halfway is left alone");
   next.walled = false;
+  Object.assign(next.state.player, { mode: "ski", liftId: null, x: 0.6, z: -400 });
+  sees(next, [{ id: 7, mode: "ski", x: 0.6, z: -400 }]);
+  tick(next, "afterStep");
+  ok(next.state.player.x === 0.6, "jumping off a chair halfway is left alone");
   const stepOut = (p, liftS, off = 3) => {
     const q = p.state.player;
     board(p, "cabin", liftS);

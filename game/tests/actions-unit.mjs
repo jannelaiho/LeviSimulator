@@ -367,6 +367,15 @@ try {
       keys.release("E", state);
       now += 1;
       ok(log.at(-1) === "give", `a hold started in that moment gives (${log.at(-1)})`);
+      turn(atCar);
+      const gun = { key: "Q", holdLabel: () => "put it away", hold: () => void log.push("holster") };
+      offer("gun", 500, gun);
+      Object.assign(spot, atFriend);
+      promptFor("E", state, (now += 0.05));
+      ok(/Hold Q<\/b>: put it away/.test(promptFor("Q", state, now)), "the thing in your hand keeps its Hold Q meanwhile");
+      clear();
+      offer("vehicle", 800, { label: () => "Steal the car anyway", at: () => ({ x: 0, z: -2.5, r: 2 }), ...brush });
+      ok(held() === "brush", `with the friend gone, Hold E brushes again (${log.at(-1)})`);
       clear();
       offer("give", 648, { yields: true, at: () => ({ x: 1, z: -1 }) });
       offer("vehicle", 800, { label: () => "Steal the car", at: () => ({ x: 2, z: 0 }) });

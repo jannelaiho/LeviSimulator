@@ -189,14 +189,14 @@ let heldUnder: ContextAction | null = null;
 let heldOver: ContextAction | null = null;
 const NO_ACTION: ContextAction = { id: "", priority: 0, label: () => null, run: () => false };
 const underAlt: { a: ContextAction; label: string; hold?: boolean } = { a: NO_ACTION, label: "", hold: true };
-let givingNext: Avail | null = null;
+let givingNext: { for: ContextAction; alt: Avail } | null = null;
 function ownHold(a: ContextAction, s: SimState): string | null {
-  if (!a.hold || !a.holdLabel || givingNext || (rival && rival.for === a && rival.alt.a.yields)) return null;
+  if (!a.hold || !a.holdLabel || givingNext?.for === a || (rival && rival.for === a && rival.alt.a.yields)) return null;
   return a.holdLabel(s);
 }
 function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: string; hold?: boolean } | null {
   if (ownHold(a, s)) return null;
-  if (givingNext) return givingNext;
+  if (givingNext?.for === a) return givingNext.alt;
   if (heldUnder && heldUnder !== a && (a.ambient || a === heldOver)) {
     const l = heldUnder.holdLabel ? heldUnder.holdLabel(s) : null;
     if (l) {
@@ -386,7 +386,7 @@ function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: b
       if (shows(mine, s)) {
         if (!challenger || challenger.a !== top.a) challenger = { a: top.a, since: now };
         if (now - challenger.since < SWITCH_S) {
-          if (top.a.yields && isTheft(mine)) givingNext = top;
+          if (top.a.yields && isTheft(mine)) givingNext = { for: mine.a, alt: top };
           return { e: mine, stale: false };
         }
       }

@@ -46,7 +46,7 @@ const TIE_S = 2;
 const MAX_JUMP = 100;
 /** for somebody who has heard nothing yet; far below the highest step, so there is always a next one */
 const MAX_FIRST_STEP = 5000;
-/** after this many clashes over one step the ids alone decide, since ages near TIE_S can look different to each side */
+/** after this many clashes with one rival over one step the ids alone decide, since ages near TIE_S can look different to each side */
 const MAX_CLASHES = 3;
 const AGE_SLACK_S = 1.5;
 const NOTICE_M = 60;
@@ -110,6 +110,8 @@ export class RescueJob {
   id = "";
   private day = 0;
   private step = 0;
+  /** the highest step another player has told of; a higher one is only this player's word */
+  private heardOf = 0;
   private by = NOBODY;
   /** seconds since this step began */
   private age = 0;
@@ -123,7 +125,7 @@ export class RescueJob {
   private readonly unsentMark = { step: -1, ask: -1 };
   private sayIn = Infinity;
   private silent = 0;
-  private clashes = 0;
+  private readonly clashes = new Map<number, number>();
   private askKey = -1;
   private calmedKey = -1;
   private asked = 0;
@@ -165,7 +167,7 @@ export class RescueJob {
     this.sure = true;
     this.told = false;
     this.unsentMark.step = -1;
-    this.age = this.step = this.asked = this.answered = this.mine = this.silent = 0;
+    this.age = this.step = this.heardOf = this.asked = this.answered = this.mine = this.silent = 0;
     this.askKey = this.calmedKey = -1;
     this.noticed = "";
     this.sayIn = Infinity;
@@ -326,7 +328,7 @@ export class RescueJob {
     this.step = step;
     this.age = age;
     this.silent = 0;
-    this.clashes = 0;
+    this.clashes.clear();
     this.lost = NOBODY;
     this.sayIn = by === ME ? 0 : Infinity;
     this.patrol = null;
@@ -399,6 +401,7 @@ export class RescueJob {
     if (step > (this.step ? this.step + MAX_JUMP : MAX_FIRST_STEP) || this.witness.neverNear(from, this.clock)) return;
     if (op === "mark") return this.heardCare(from, step, third);
     if (op === "done") return this.heardDone(step, third);
+    this.heardOf = Math.max(this.heardOf, step);
     if (this.over) {
       if (step <= this.step && this.sayIn < Infinity) this.sayIn = Math.min(this.sayIn, this.soon());
       return;
@@ -421,7 +424,9 @@ export class RescueJob {
     if (this.by === ME || (lead && this.witness.neverNear(lead, this.clock))) return;
     // a driver who fell silent and brought the skier in all the same is one step behind those who saw them put down
     const found = this.by === NOBODY && this.lost !== NOBODY && lead === this.lost && step === this.step - 1;
-    if (step < this.step && !found) return;
+    // steps nobody else heard of were taken out of touch, while the others brought the skier in
+    const missed = this.by === NOBODY && step >= this.heardOf;
+    if (step < this.step && !found && !missed) return;
     if (found) this.by = lead;
     this.step = Math.max(this.step, step);
     if (this.over) {
@@ -429,7 +434,8 @@ export class RescueJob {
       return;
     }
     const towed = this.cas?.phase !== "patrol";
-    if (lead !== this.by) this.by = NOBODY;
+    // a patrol comes whoever called it, and its caller may be back under another id
+    if (lead !== this.by) this.by = towed ? NOBODY : lead && lead !== this.friends.self() ? lead : this.by;
     this.finish(towed);
     this.lead = lead;
     if (this.patrol && !this.patrol.loaded) this.patrol.loaded = true;
@@ -477,7 +483,11 @@ export class RescueJob {
       }
       const rival = this.by === ME ? this.friends.self() : this.by;
       const held = this.age - age;
-      const keeps = Math.abs(held) > TIE_S && this.clashes++ < MAX_CLASHES ? held > 0 : rival < from;
+      const clashes = this.clashes.get(from) ?? 0;
+      this.clashes.set(from, clashes + 1);
+      // with three or more claims, age with its ties can go round in a circle until nobody keeps the skier
+      const byAge = Math.abs(held) > TIE_S && clashes < MAX_CLASHES && this.clashes.size < 2;
+      const keeps = byAge ? held > 0 : rival < from;
       if (keeps && !(this.by !== ME && this.silent > YIELD_S)) {
         this.correct();
         return;

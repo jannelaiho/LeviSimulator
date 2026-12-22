@@ -581,6 +581,67 @@ for (const gap of [1.8, 2, 2.2]) {
 }
 
 {
+  let nobody = 0;
+  for (const gap of [0.7, 1, 1.5, 2.2, 3])
+    for (const order of [
+      [1, 2, 3, 4],
+      [4, 3, 2, 1],
+      [2, 4, 1, 3],
+      [3, 1, 4, 2],
+    ])
+      for (let i = 0; i < 5; i++) {
+        const w = new World();
+        const four = [1, 2, 3, 4].map((id) => w.join(id));
+        w.run(1);
+        for (const p of four) p.online = false;
+        for (const id of order) {
+          load(four[id - 1]);
+          w.run(gap);
+        }
+        for (const p of four) p.online = true;
+        w.run(12);
+        if (phases(w) !== "loaded,loaded,loaded,loaded") nobody++;
+      }
+  ok(!nobody, `of four who each took the skier while out of touch, one keeps them (${nobody} times nobody)`);
+}
+{
+  let unpaid = "";
+  for (const before of [2, 3, 4, 5])
+    for (const away of [0.5, 1, 1.5, 2, 3]) {
+      const w = new World();
+      const [a, b] = [w.join(1), w.join(2)];
+      w.run(1);
+      a.job.call();
+      const care = () => beside(b, SKIER);
+      w.run(M.PATROL_WAIT_S + M.LOADED_AT_S - before, care);
+      a.online = false;
+      b.asleep = true;
+      w.run(0.4);
+      b.asleep = false;
+      w.run(away, care);
+      a.id = 3;
+      a.online = true;
+      w.run(10, care);
+      if (a.paid.length !== 1 || b.paid.length !== 1) unpaid += ` ${before}/${away}:${a.paid.length}+${b.paid.length}`;
+    }
+  ok(!unpaid, `a helper is paid when the patrol's caller comes back under another id just before the pickup${unpaid}`);
+}
+{
+  const w = new World();
+  const [a, b, c] = [w.join(1), w.join(2), w.join(3)];
+  w.run(1);
+  c.online = false;
+  load(c);
+  w.run(2);
+  c.job.update(DT, c.x, c.z, 0, 0, false);
+  load(a);
+  w.tow(a, 70);
+  ok(a.paid.length === 1 && !b.job.cas && c.job.cas?.phase === "down", "two finish a rescue while a third has taken and dropped the skier out of touch");
+  c.online = true;
+  w.run(40);
+  ok(!c.job.cas && !c.paid.length, "back in touch, the third no longer sees the skier");
+}
+{
   ok(M.helperPay(90, 0, 5) === 0 && M.helperPay(90, 1, 10) >= 35 && M.helperPay(90, 10, 10) === 90, "helper's pay grows with the care given");
   const s = (x, z, inside = "") => [x * 100, 0, z * 100, 0, 1, 0, 0, 0, 0, 0, 0, inside];
   const prog = [DAY, 1, 30, 10000, 10000];

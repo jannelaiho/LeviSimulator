@@ -160,6 +160,7 @@ export class BodyMeshes {
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     depth.onBeforeCompile = (sh) => depthPatch(sh, shared, body.joints);
     depth.customProgramCacheKey = () => "character-body-depth";
+    artMaterial("bodyShadow", depth);
     body.levels.forEach((level, i) => {
       const g = new THREE.InstancedBufferGeometry();
       g.index = level.index;
@@ -260,10 +261,10 @@ export class BodyMeshes {
     o = this.color(o, look.hair ?? NO_COLOR);
     a[o++] = look.seed ?? 0.37;
     a[o++] = sway;
-    a[o++] = flames ? 1 : 0;
-    a[o++] = 0;
-    a[o++] = (expression === 1 ? features | FEAT.MOUTH_O : features & ~FEAT.MOUTH_O) & 0xffffff; // a float holds 24 bits exactly
     const c = castOf(look);
+    a[o++] = flames ? 1 : 0;
+    a[o++] = c.kind;
+    a[o++] = (expression === 1 ? features | FEAT.MOUTH_O : features & ~FEAT.MOUTH_O) & 0xffffff; // a float holds 24 bits exactly
     const dressed = ownJacket(c, look);
     a[o++] = look.hatless && !look.bare ? 3 : ownHat(c, look) && !look.bare ? c.hat : look.hatType;
     a[o++] = look.bare ? 2 : look.knit ? 1 : 0;

@@ -1,5 +1,6 @@
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { build } from "esbuild";
+import { questNet } from "./helpers/questNet.mjs";
 
 installBrowserStubs();
 
@@ -250,7 +251,7 @@ const remotes = new Map([
   [2, { nick: "Two", cur: { x: 0, z: 0, interior: "" } }],
   [9, { nick: "Nine", cur: { x: 0, z: 0, interior: "" } }],
 ]);
-handles.net = { client: { isOnline: true }, selfId: 5, remotes: { map: remotes }, sendQuest: (...q) => (sent.push(q), true) };
+handles.net = { client: { isOnline: true }, selfId: 5, remotes: { map: remotes }, sendQuest: (...q) => (sent.push(q), true), ...questNet() };
 const mine = { ...fresh, bet: 10, friends: [0, 0] };
 const game = {
   site: { x: 0, z: 0 },
@@ -273,15 +274,15 @@ m.shareFeature.mount({
   debug: noop,
 });
 const zero = m.packSeats(fresh.seats);
-handles.net.onQuest(9, "Nine", "open", "molkky", open(9, 1, { seats: zero }));
+handles.net.hearQuest(9, "Nine", "open", "molkky", open(9, 1, { seats: zero }));
 check(!calls.length, "a host keeps the pitch against a higher id's untouched game");
-handles.net.onQuest(9, "Nine", "leave", "molkky", [9, 1]);
-handles.net.onQuest(2, "Two", "open", "molkky", open(2, 1, { seats: zero }));
+handles.net.hearQuest(9, "Nine", "leave", "molkky", [9, 1]);
+handles.net.hearQuest(2, "Two", "open", "molkky", open(2, 1, { seats: zero }));
 check(calls.join() === "giveUp", "and gives it up to a lower id's");
 Object.assign(game, { hosting: false, active: false, phase: "idle" });
 sent.length = 0;
 const kept = m.packSeats([...fresh.seats, { score: 0, misses: 0, out: false }]);
-handles.net.onQuest(2, "Two", "open", "molkky", open(2, 1, { seats: kept, f1: 5 }));
+handles.net.hearQuest(2, "Two", "open", "molkky", open(2, 1, { seats: kept, f1: 5 }));
 check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "a refunded friend tells the returning host they are gone");
 
 if (failures) {

@@ -1,6 +1,6 @@
 import { defineFeature } from "../features/context";
-import { statsOptOut } from "./optout";
 import { cleanData, cohortOf, newSteps, visitEvent, type EngageData, type Progress } from "./engage";
+import { countsHere, send } from "./send";
 
 const KEY = "levisim.eng.v1";
 const CHECK_S = 2;
@@ -10,16 +10,10 @@ const ymd = (): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-function send(events: string[], uid?: string): void {
-  try {
-    if (events.length) navigator.sendBeacon("/api/ev", new Blob([JSON.stringify(uid ? { e: events, u: uid } : { e: events })], { type: "text/plain" }));
-  } catch {}
-}
-
 export default defineFeature("engage", {
   mount(ctx) {
     // test and debug sessions and local builds must not pollute the numbers
-    if (statsOptOut() || ctx.debugOn || /^(localhost|127\.|\[::1\])/.test(location.hostname)) return;
+    if (!countsHere(ctx.debugOn)) return;
     const today = ymd();
     let raw: unknown = null;
     let stored = false;

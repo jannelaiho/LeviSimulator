@@ -123,7 +123,17 @@ const SP_OUT: number[] = [],
   SP_SCR: number[] = [];
 const TRAIL_PEEK = 8;
 
-function makeVehicle(s: SimState, kind: VehicleKind, x: number, z: number, yaw: number, color: string, w: SimWorld, propId = -1, name?: string): VehicleState {
+export function makeVehicle(
+  s: SimState,
+  kind: VehicleKind,
+  x: number,
+  z: number,
+  yaw: number,
+  color: string,
+  w: SimWorld,
+  propId = -1,
+  name?: string,
+): VehicleState {
   const d = driveOf(s);
   const id = d.nextId++;
   const nm =

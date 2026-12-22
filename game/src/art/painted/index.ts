@@ -1,7 +1,7 @@
-import { type IUniform, MathUtils, Matrix4 } from "three";
+import { type IUniform, MathUtils, Matrix4, Vector2 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { drawAnimal } from "./animals";
-import { BRUSH_FS, SHOW_FS, UNLINED } from "./brush";
+import { BRUSH_FS, SHOW_FS, UNLINED, fogReach } from "./brush";
 import { paintedRoads, paintedRoofs, paintedWalls, roofSnow } from "./buildings";
 import { dabTexture } from "./dabs";
 import { dryGrass } from "./grass";
@@ -24,7 +24,13 @@ function edit(text: string, from: string, to: string): string {
   return text.replace(from, () => to);
 }
 
-const eye = { uCamWorld: { value: new Matrix4() }, uViewProj: { value: new Matrix4() }, uLight: { value: 1 }, uRoom: { value: 0 } };
+const eye = {
+  uCamWorld: { value: new Matrix4() },
+  uViewProj: { value: new Matrix4() },
+  uLight: { value: 1 },
+  uRoom: { value: 0 },
+  uFog: { value: new Vector2(1e6, 2e6) },
+};
 let skyUniforms: Record<string, IUniform> | null = null;
 let stormVeil = { opacity: 0 };
 
@@ -35,6 +41,7 @@ function onFrame(f: ArtFrame): void {
   f.picture.uBloomOn.value = 0;
   eye.uLight.value = f.picture.uExposure.value;
   eye.uRoom.value = f.outdoor ? 0 : 1;
+  fogReach(eye.uFog.value, f.scene);
   f.camera.updateMatrixWorld();
   eye.uCamWorld.value.copy(f.camera.matrixWorld);
   eye.uViewProj.value.multiplyMatrices(f.camera.projectionMatrix, f.camera.matrixWorldInverse);

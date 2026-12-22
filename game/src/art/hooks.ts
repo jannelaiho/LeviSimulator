@@ -1,8 +1,6 @@
 import type * as THREE from "three";
 import type { SlimBloomPass } from "../render/bloom";
 import type { SkyPalette } from "../world/sky";
-import type { Builder } from "../world/roofs";
-import type { Pt } from "../types";
 
 export interface ArtMaterials {
   sky: THREE.ShaderMaterial;
@@ -43,17 +41,6 @@ export interface ArtValues {
   peopleParts: THREE.BufferGeometry[];
 }
 
-/** Changes the shape of a finished building: walls, roof, doors, windows and signs all move together. */
-export interface ArtBend {
-  /** The middle of the building. */
-  x: number;
-  z: number;
-  /** Cuts long triangles from this vertex on, so that there is something to move. */
-  split(mesh: Builder, from: number): void;
-  /** Moves the point that starts at `pos[i]`. */
-  move(pos: number[], i: number): void;
-}
-
 export interface ArtModels {
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near. */
   tree(type: number, lod: number): THREE.BufferGeometry;
@@ -62,8 +49,6 @@ export interface ArtModels {
   villageSpruce(seed: number): THREE.BufferGeometry;
   /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */
   playerCarries(): { back: THREE.Object3D; hand: THREE.Object3D };
-  /** Called once for each building in the village. */
-  bendBuilding(points: Pt[], ground: number, top: number): ArtBend;
 }
 
 /** One object, reused every frame: read it, do not keep it. */
@@ -99,7 +84,8 @@ export interface ArtFrame {
 
 /** Draws the whole picture instead of the game's own passes, on every graphics tier. */
 export interface ArtScreen {
-  setSize(width: number, height: number): void;
+  /** `samples` is the edge smoothing of the graphics tier: 0 on Low. */
+  setSize(width: number, height: number, samples: number): void;
   render(renderer: THREE.WebGLRenderer, frame: ArtFrame): void;
 }
 

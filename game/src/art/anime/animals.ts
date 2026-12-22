@@ -31,8 +31,9 @@ vec3 animeCoat() {
     if ( share[ i ] > share[ top ] ) { next = top; top = i; }
     else if ( share[ i ] > share[ next ] ) next = i;
   }
+  float tooth = furTooth() - 0.4;
   int low = min( top, next ), high = max( top, next );
-  float lead = share[ high ] - share[ low ] + ( share[ next ] > 0.0 ? ( furTooth() - 0.4 ) * 0.6 : 0.0 );
+  float lead = share[ high ] - share[ low ] + ( share[ next ] > 0.0 ? tooth * 0.6 : 0.0 );
   float w = clamp( fwidth( lead ) * 0.5, 1e-4, 0.15 );
   return mix( coatSlot( low ), coatSlot( high ), smoothstep( - w, w, lead ) ) * mix( 0.5, 1.0, step( 0.35, vCoatShade ) );
 }

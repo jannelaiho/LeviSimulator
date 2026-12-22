@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artValue } from "../art/hooks";
 import { GeoBag, LedWall, menuTexture, signTexture, SkiTv, viewTexture } from "./geo";
 import { Rand, type InteriorLayout, type Prop, type Room } from "./layout";
 import { ROOM_LIGHTS } from "./layoutTypes";
@@ -200,7 +201,7 @@ function roomOwning(lay: InteriorLayout, o: { x: number; z: number }): Room | un
   return lay.rooms.find((r) => !r.outdoor && o.x >= r.x0 - 0.05 && o.x <= r.x1 + 0.05 && o.z >= r.z0 - 0.05 && o.z <= r.z1 + 0.05);
 }
 
-const SHADE_LAYERS = [0.04, 0.12, 0.24];
+const SHADE_LAYERS = artValue("roomShade", [0.04, 0.12, 0.24]);
 
 function contactShade(c: Ctx): void {
   const b = c.b;
@@ -1635,7 +1636,8 @@ function laserBeam(): THREE.BufferGeometry {
 }
 VENUE_PROPS.lasers = lasers;
 
-export function buildInterior(lay: InteriorLayout): BuiltInterior {
+export function buildInterior(plan: InteriorLayout): BuiltInterior {
+  const lay = artValue("roomPlan", plan);
   const root = new THREE.Group();
   root.name = "interior-" + lay.id;
   const c: Ctx = { b: new GeoBag(), root, anims: [], r: new Rand(lay.seed ^ 0x5bd1e995), lay, textures: [], materials: [], geos: [] };

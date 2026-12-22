@@ -6,7 +6,8 @@ import { installBeasts } from "./helpers/beasts.mjs";
 const out = await build({
   stdin: {
     contents: `
-      export { BEASTS, BONE, BONES, installBeast } from "./src/npc/beast/data.ts";
+      export { BEASTS } from "./src/npc/beast/list.ts";
+      export { BONE, BONES, installBeast } from "./src/npc/beast/data.ts";
       export { newBeastPose, resetBeastPose, solveBeast } from "./src/npc/beast/pose.ts";
       export { antlersOf, deerPose, deerStunt, fallenDeerPose } from "./src/npc/beast/deer.ts";
       export { REINDEER_COATS, reindeerTintOf } from "./src/npc/beast/coats.ts";`,

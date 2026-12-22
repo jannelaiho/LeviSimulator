@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, F, SKI_PATROL, SKI_AKJA } from "./src/net/protocol.ts"; export { weaponFromBits } from "./src/combat/weapons.ts";`,
+    contents: `export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, F, SKI_PATROL, SKI_AKJA } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -11,6 +11,7 @@ const out = await build({
   platform: "node",
   write: false,
   logLevel: "silent",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
 });
 const noop = () => {};
 globalThis.window = globalThis;
@@ -52,10 +53,11 @@ patrol.v = 0;
 rester.v = 0.2;
 cruiser.v = 5;
 const sent = new Set();
-ski.shareable((s) => sent.add(s));
+const resting = new Set();
+ski.shareable((s, rests) => (rests ? resting : sent).add(s));
 check(sent.has(instructor) && sent.has(kid), "a ski class is shared, instructor and kids, even while it stands");
 check(sent.has(patrol), "a ski patroller with a rescue sled is shared");
-check(sent.has(cruiser) && !sent.has(rester), "a resting ordinary skier is still left out; a moving one is shared");
+check(sent.has(cruiser) && resting.has(rester) && resting.size === 1, "only an ordinary skier standing still is marked as resting");
 check(!sent.has(fighter) && !sent.has(walker), "a patroller in a fight and an instructor walking off the piste are not sent");
 
 const look = m.makeLook(new m.Rng(42), "ski");
@@ -75,6 +77,66 @@ const bits = m.F.grounded | m.F.hasSkis | m.SKI_PATROL | m.SKI_AKJA;
 check(m.validNpcEntries(["l", [1, 7, 0, 0, 0, 0, 0, bits]], 1, () => true)?.[0][7] === bits, "the patrol and sled bits pass the room's entry check");
 check(m.weaponFromBits(bits).id === null, "an older client reads no weapon from a patroller's bits");
 for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA)) === 0, `the patrol bits do not overlap F.${k}`);
+
+{
+  const pool = Array.from({ length: 14 }, (_, i) => {
+    const k = ski.skiers[20 + i];
+    Object.assign(k, { active: true, x: i * 3, y: 0, z: 10, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" });
+    return k;
+  });
+  for (const k of ski.skiers) if (!pool.includes(k)) k.active = false;
+  const none = { list: [], eachMirror: noop, shareable: noop };
+  const out = [];
+  const share = new m.NpcShare({
+    npcs: {
+      moose: { ...none },
+      bears: { ...none },
+      walkers: { ...none },
+      pisteSkiers: ski,
+      forest: { ...none, clearMirrors: noop, shareableHunters: noop, shareableScenes: noop },
+      police: { shared: noop },
+      collisionBodies: [],
+      extras: [],
+      batch: { resume: () => false },
+    },
+    net: {
+      client: { isOnline: true, watch: false },
+      serverFx: m.FX_NPCS | m.FX_CROWD | m.FX_SKIERS,
+      selfId: 1,
+      remotes: { map: new Map([[2, { cur: { x: 20, z: 0, interior: "", mode: "walk" } }]]), serverNow: () => 0 },
+    },
+    world,
+    scene: { add: noop },
+    camera: new m.PerspectiveCamera(),
+    getState: () => ({ interior: null, player: { x: 0, y: 0, z: 0, yaw: 0, mode: "walk" } }),
+    send: (msg) => out.push(...msg.slice(1)),
+    openText: () => null,
+  });
+  share.frame(0.1, false, false);
+  share.onWire(["L", 2, 0]);
+  const run = (seconds) => {
+    out.length = 0;
+    for (let i = 0; i < seconds * 10; i++) share.frame(0.1, true, false);
+    return out.filter((e) => e[1] === m.NPC_KIND.skier);
+  };
+  const first = run(2);
+  const looks = first.filter((e) => e.length > m.NPC_HEAD_LEN);
+  check(new Set(looks.map((e) => e[0])).size === pool.length, "every skier of a crowded slope is sent with its look within two seconds");
+  check(looks.length === pool.length, "a look is not sent again with every pose");
+  const swapped = first.find((e) => e[2] === 1500)[0];
+  pool[5].look = m.makeLook(new m.Rng(99), "ski");
+  check(
+    run(1).some((e) => e[0] === swapped && e.length > m.NPC_HEAD_LEN),
+    "a pooled skier that became someone else sends the new look at once",
+  );
+  pool[0].v = 0;
+  pool[1].v = 0;
+  const slot = first.find((e) => e[2] === 0)[0];
+  check(run(6).filter((e) => e[0] === slot).length > 10, "a skier that stops for a rest goes on being sent, so it does not vanish from the other screens");
+  const stranger = ski.skiers[40];
+  Object.assign(stranger, { active: true, x: -30, y: 0, z: 10, v: 0, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" });
+  check(!run(2).some((e) => e[2] === -3000), "a skier never seen moving is not sent while it rests");
+}
 
 if (failures) {
   console.log(`skiershare-unit: ${failures} failed`);

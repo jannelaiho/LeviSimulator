@@ -1,0 +1,343 @@
+/*
+ * Menus and HUD as painted cels: every plate is one flat paint with one hard-edged shadow across its lower right corner,
+ * closed by an ink line. Colours come from palette.ts: the plates are the noon sky, text is lit snow, yellow is the low
+ * sun. The one red thing on screen is the main action.
+ */
+:root[data-art="anime"] {
+  --ink: #071a1c;
+  --teal: #1c464d;
+  --teal-dark: #0f2c31;
+  --teal-light: #2b5f64;
+  --snow: #f1efdd;
+  --snow-shade: #cfdcd7;
+  --coat: #b0342b;
+  --coat-dark: #6d1a1c;
+
+  --blue: var(--teal-dark);
+  --red: var(--coat);
+  --spruce: #2c5a45;
+  --plate: linear-gradient(166deg, var(--teal) 0 calc(100% - 15px), var(--teal-dark) 0);
+  --plate-solid: linear-gradient(166deg, var(--teal) 0 calc(100% - 34px), var(--teal-dark) 0);
+  --sheet: var(--plate-solid);
+  --paper: var(--snow);
+  --muted: #b1c7bd;
+  --rule: rgba(177, 199, 189, 0.32);
+  --frost: var(--teal-light);
+  --sign: #f3d480;
+  --info: #a5d3dc;
+  --good: #a6dba0;
+  --bad: #ff9c86;
+  --drunk: #d8bdf0;
+  --r: 3px;
+  --r-sm: 2px;
+  --f-display: Optima, Candara, "Noto Sans", var(--f-body);
+  --outline: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink), 1px 2px var(--ink);
+  --line: 0 0 0 2px var(--ink);
+  accent-color: var(--sign);
+
+  .panel,
+  .card,
+  .hud-tr,
+  .hud-prompt,
+  .hud-equip,
+  .toast,
+  .context-guide,
+  .drv-controls,
+  .enc-line,
+  .gm,
+  .recap,
+  .today,
+  .snd-btn,
+  .snd-panel,
+  .nt-ban,
+  .nt-chip,
+  .so-line,
+  .race-plate,
+  .ghost-plate,
+  .gun-ammo,
+  .hunt-lic,
+  .fg-sheet,
+  .pf-card,
+  .pf-menu,
+  .map2-card,
+  .map2-legend,
+  .map2-hint,
+  .map2-scale,
+  .wc-list button,
+  .tc .b {
+    box-shadow: var(--line);
+  }
+  .toast,
+  .pf-card {
+    background-origin: border-box;
+  }
+  .pf-card.add {
+    box-shadow: none;
+  }
+  .tc .b.tc-e.danger {
+    box-shadow:
+      var(--line),
+      inset 0 0 0 3px var(--coat);
+  }
+  .wc-list button[aria-current="true"] {
+    box-shadow:
+      var(--line),
+      inset 4px 0 0 var(--sign);
+  }
+  .hud-tr:not(.idle) {
+    box-shadow:
+      var(--line),
+      inset 0 0 0 2px var(--sign);
+  }
+
+  .title h1,
+  .card h2,
+  .hud-clock,
+  .hud-money,
+  .hud-speed,
+  .qt-t,
+  .loading .msg {
+    font-family: var(--f-display);
+    font-weight: 700;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .hud-prompt b,
+  .help-rule kbd,
+  .kc,
+  .context-guide-row kbd,
+  .drv-control-row kbd,
+  .hud-equip .hk kbd,
+  .so-line .k b,
+  .bg-hud .opt b,
+  .map2-hint kbd {
+    border-radius: 3px;
+    background: linear-gradient(var(--snow) 0 calc(100% - 4px), #8fb0ab 0);
+    color: var(--ink);
+  }
+  .context-guide,
+  .drv-controls,
+  .enc-line {
+    border: 0;
+    border-radius: var(--r);
+    background: var(--plate);
+  }
+  .sub-line,
+  .sub-cue {
+    background: var(--ink);
+    text-shadow: none;
+  }
+  .chat-bubble {
+    border: 2px solid var(--ink);
+    box-shadow: none;
+    background: var(--teal);
+  }
+  .chat-bubble::after {
+    border-color: var(--ink);
+    background: var(--teal);
+  }
+
+  .btn,
+  .map-btn {
+    background: var(--teal-light);
+  }
+  .btn:hover,
+  .map-btn:hover {
+    background: #437d80;
+  }
+  .btn.primary {
+    background: linear-gradient(166deg, var(--coat) 0 calc(100% - 15px), var(--coat-dark) 0);
+    box-shadow: var(--line);
+    color: var(--snow);
+  }
+  .btn.primary:hover {
+    background: linear-gradient(166deg, #c94236 0 calc(100% - 15px), var(--coat-dark) 0);
+  }
+
+  .help-rule span,
+  .pf-card.add small,
+  .pf-add .pf-link {
+    color: var(--snow-shade);
+  }
+  .snd-panel .recap-open,
+  .snd-panel .today-open,
+  .recap button,
+  .today button {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .overlay {
+    background: rgba(7, 26, 28, 0.6);
+  }
+  .overlay.title {
+    --menu-w: min(460px, 44vw);
+    background: linear-gradient(97deg, rgba(7, 26, 28, 0.94) 0 calc(var(--menu-w) + 5vw + 12vh), transparent 0);
+  }
+  &.phone .overlay.title {
+    --menu-w: min(440px, 58vw);
+  }
+  .title .fine {
+    background: var(--ink);
+  }
+  .overlay.loading {
+    background: var(--ink);
+  }
+  .loading .plane {
+    height: 6px;
+    border-radius: 0;
+    background: var(--teal);
+  }
+  .pf-card img {
+    background: var(--teal-light);
+  }
+  .pf-stage {
+    background: linear-gradient(166deg, var(--teal-light) 0 68%, var(--teal-dark) 0);
+  }
+
+  .rwheel .ring {
+    background-color: rgba(7, 26, 28, 0.86) !important;
+  }
+  .rwheel .hub {
+    background: rgba(7, 26, 28, 0.5);
+  }
+  .rwheel .slot {
+    text-shadow: none;
+  }
+  .rwheel .mid {
+    text-shadow: var(--outline);
+  }
+  .tc .b.x3.gas,
+  .shotski-mg .marker,
+  .vc-chip.live i {
+    box-shadow: none;
+  }
+  .tc.arc :is(.tc-ph, .tc-items, .tc-menu):not(.dn) {
+    border-color: var(--ink);
+    background: var(--teal);
+    background-clip: padding-box;
+    box-shadow: none;
+  }
+  .tc-stick {
+    background: rgba(7, 26, 28, 0.45);
+    box-shadow: inset 0 0 0 2px var(--snow);
+  }
+
+  .minimap.mm2 {
+    border: 3px solid var(--ink);
+    box-shadow: none;
+  }
+  &.phone .minimap.mm2 {
+    border-width: 2px;
+  }
+  .map2-stage {
+    border-top-color: var(--ink);
+  }
+
+  .ph {
+    --pr: 3px;
+    --pline: rgba(7, 26, 28, 0.28);
+    border: 0;
+    border-radius: 14px;
+    background: linear-gradient(166deg, #24383a 0 calc(100% - 60px), var(--ink) 0);
+    box-shadow: var(--line);
+    color: var(--ink);
+  }
+  .ph-top {
+    color: var(--snow);
+  }
+  .ph-scr {
+    border-radius: 4px;
+    background: var(--snow-shade);
+    box-shadow: var(--line);
+  }
+  .ph-head,
+  .ph-card,
+  .ph-in input,
+  .ph-log div:not(.sys),
+  .ph-btn.alt,
+  .fg-post,
+  .dl,
+  .qa-c,
+  .ac-owed,
+  .cb-c,
+  .cb-btn.alt:not(.sure),
+  .sc-b.more,
+  .sc-seg button.on {
+    background-color: var(--snow);
+    color: var(--ink);
+  }
+  .ph-card,
+  .ph-row,
+  .ph-in input,
+  .ph-btn,
+  .ph-log div:not(.sys),
+  .fg-post,
+  .dl,
+  .qa-c,
+  .qa-btn,
+  .ac-btn,
+  .ac-owed,
+  .ac-g,
+  .cb-top,
+  .cb-c,
+  .cb-btn,
+  .sc-b,
+  .sc-seg,
+  .sc-seg button,
+  .gd-hero,
+  .qa-top,
+  .ac-top,
+  .sc-you {
+    border-radius: 3px;
+  }
+  .ph-card.hi,
+  .gd-hero,
+  .cb-top,
+  .qa-top,
+  .ac-top,
+  .sc-you,
+  .dl-h {
+    background: var(--plate);
+    box-shadow: none;
+    color: var(--snow);
+  }
+  .ph-btn:not(.alt),
+  .qa-btn:not(.alt, .sure),
+  .cb-btn:not(.alt, .sure),
+  .pf-sheet .rw button:not(.off),
+  .ac-btn:not(.lite) {
+    background: var(--teal);
+  }
+  .ph-btn:not(.alt):is(:hover, :focus-visible),
+  .qa-btn:not(.alt, .sure):is(:hover, :focus-visible),
+  .cb-btn:not(.alt, .sure):is(:hover, :focus-visible),
+  .ac-btn:not(.lite):is(:hover, :focus-visible) {
+    background: var(--teal-light);
+  }
+  .ph-scr :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 1px;
+  }
+  .ac-a:not(.lock) .m,
+  .dl-c:not(.done) .m,
+  .sc-row.p1:not(.me) .r {
+    color: #6b4a00;
+  }
+  .ph-foot,
+  .ph-sec,
+  .qa-h,
+  .ac-sec {
+    color: #35535a;
+  }
+  .pi {
+    border-radius: 18%;
+    box-shadow: none;
+  }
+  .ph-app:hover,
+  .ph-app:focus-visible {
+    border-radius: 3px;
+    background: var(--snow);
+    box-shadow: none;
+  }
+}

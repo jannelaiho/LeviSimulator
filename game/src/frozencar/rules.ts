@@ -71,7 +71,7 @@ export function gaugeText(cell: number): string {
   let out = "";
   for (let i = 0; i < CELLS; i++) {
     const c = clampAt(i);
-    const g = c === "spark" ? "⚡" : c === "bolt" ? "🔩" : "·";
+    const g = c === "spark" ? "✗" : c === "bolt" ? "★" : "·";
     out += i === cell ? `[${g}]` : g;
   }
   return out;

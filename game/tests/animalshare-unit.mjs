@@ -3,7 +3,7 @@ import { installBeasts } from "./helpers/beasts.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { ForestLife } from "./src/npc/forestLife.ts"; export { BEASTS, installBeast } from "./src/npc/beast/data.ts";`,
+    contents: `export { ForestLife } from "./src/npc/forestLife.ts"; export { BEASTS } from "./src/npc/beast/list.ts"; export { installBeast } from "./src/npc/beast/data.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },

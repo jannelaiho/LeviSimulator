@@ -1,5 +1,9 @@
 export const ANIME_SKY_MAIN = `
 uniform float uDay;
+float fell(float a, float s) {
+  float h = 0.5 * sin(a * 3.0 + s) + 0.3 * sin(a * 7.0 + s * 2.3) + 0.17 * sin(a * 13.0 + s * 4.1) + 0.08 * sin(a * 29.0 + s * 1.7);
+  return h * 0.5 + 0.5;
+}
 // a stencilled cloud bar: a long lens cut hard along its top, with ragged strokes trailing under it
 vec3 bars(vec3 col, float az, float el, float drift) {
   for (int i = 0; i < 9; i++) {

@@ -87,6 +87,7 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA)
   for (const k of ski.skiers) if (!pool.includes(k)) k.active = false;
   const none = { list: [], eachMirror: noop, shareable: noop };
   const out = [];
+  const watcher = { x: 20, z: 0, interior: "", mode: "walk" };
   const share = new m.NpcShare({
     npcs: {
       moose: { ...none },
@@ -103,7 +104,7 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA)
       client: { isOnline: true, watch: false },
       serverFx: m.FX_NPCS | m.FX_CROWD | m.FX_SKIERS,
       selfId: 1,
-      remotes: { map: new Map([[2, { cur: { x: 20, z: 0, interior: "", mode: "walk" } }]]), serverNow: () => 0 },
+      remotes: { map: new Map([[2, { cur: watcher }]]), serverNow: () => 0 },
     },
     world,
     scene: { add: noop },
@@ -136,6 +137,41 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA)
   const stranger = ski.skiers[40];
   Object.assign(stranger, { active: true, x: -30, y: 0, z: 10, v: 0, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" });
   check(!run(2).some((e) => e[2] === -3000), "a skier never seen moving is not sent while it rests");
+
+  watcher.x = 160;
+  stranger.active = false;
+  const poses = (k) => run(1).filter((e) => e[2] === k.x * 100 && e[4] === k.z * 100).length;
+  const leaver = pool[6];
+  leaver.x = 110;
+  check(poses(leaver) >= 2, "a skier near the edge of my area is sent");
+  let kept = true;
+  for (let x = 115; x <= 220; x += 5) {
+    leaver.x = x;
+    kept &&= poses(leaver) >= 2;
+  }
+  check(kept, "a skier that skis out of my area goes on being sent past a watching player");
+  leaver.v = 0;
+  check(poses(leaver) >= 2, "it is still sent when it rests out there");
+  leaver.v = 4;
+  const outsider = ski.skiers[41];
+  Object.assign(outsider, { active: true, x: 150, y: 0, z: 20, v: 4, fallT: 0, out: 0, fight: null, leader: null, patrol: false, role: "skier" });
+  check(poses(outsider) === 0, "a skier that was never in my area is not sent, so it does not double the watcher's own");
+  leaver.look = m.makeLook(new m.Rng(100), "ski");
+  check(poses(leaver) === 0, "a pooled skier that respawns out there as someone new is not sent");
+  const far = pool[7];
+  far.x = 118;
+  run(1);
+  far.x = -119;
+  far.z = 0;
+  run(1);
+  far.x = -125;
+  check(poses(far) === 0, "a skier out of my area and far from every player stops being sent");
+  watcher.x = 420;
+  const follower = pool[8];
+  follower.x = 119;
+  check(poses(follower) === 0, "a skier too far from the watcher is not sent");
+  watcher.x = 390;
+  check(poses(follower) >= 2, "a watcher further off than my area still sees the skiers in it");
 }
 
 if (failures) {

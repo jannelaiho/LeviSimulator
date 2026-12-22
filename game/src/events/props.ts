@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import { box, C, cyl, deform, Proto, sphere, type Part } from "../world/mesh";
 import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
-import { LOW_END } from "../ui/device";
+import { BeastBatch } from "../npc/beast/batch";
+import { RED_NOSED_COATS } from "../npc/beast/coats";
+import { deerPose } from "../npc/beast/deer";
+import { newBeastPose } from "../npc/beast/pose";
 import { setThinSolids } from "../world/thinSolids";
 import { artMaterial } from "../art/hooks";
 
@@ -25,7 +28,7 @@ const _s = new THREE.Vector3();
 export class InstBatch {
   readonly mesh: THREE.InstancedMesh;
   n = 0;
-  gate: ((b: InstBatch, x: number, y: number, z: number) => boolean) | null = null;
+  gate: ((b: { mesh: { name: string } }, x: number, y: number, z: number) => boolean) | null = null;
   ok = false;
   solid: number[] | null = null;
   private sol: number[] = [];
@@ -100,67 +103,6 @@ function fullBlob(r: number, sx: number, sy: number, sz: number, x: number, y: n
   return deform(sphere(r, seg, Math.max(5, seg - 2)), (v) => v.set(v.x * sx, v.y * sy, v.z * sz)).translate(x, y, z);
 }
 
-const lowTaper: typeof fullTaper = (a, b, ra, rb, seg = 6) => fullTaper(a, b, ra, rb, Math.max(3, seg - 2));
-const lowBlob: typeof fullBlob = (r, sx, sy, sz, x, y, z, seg = 8) => fullBlob(r, sx, sy, sz, x, y, z, Math.max(5, seg - 3));
-
-export function reindeerBody(low = false): THREE.BufferGeometry {
-  const blob = low ? lowBlob : fullBlob;
-  const taper = low ? lowTaper : fullTaper;
-  const brown = C("#6b4a2e"),
-    warm = C("#7a5636"),
-    light = C("#e2d6bd"),
-    dark = C("#3b2a1c"),
-    antler = C("#cdb98f"),
-    antlerTip = C("#e6d8b4");
-  const parts: Part[] = [
-    { geo: blob(0.5, 0.74, 0.78, 1.55, 0, 1.05, 0.08, 10), color: brown },
-    { geo: blob(0.36, 0.95, 1, 1, 0, 1.08, -0.5), color: warm },
-    { geo: blob(0.34, 0.95, 0.95, 1, 0, 1.05, 0.6), color: brown },
-    { geo: blob(0.4, 0.55, 0.3, 1.4, 0, 0.78, 0.02), color: light },
-    { geo: blob(0.3, 0.8, 0.9, 0.9, 0, 1.1, -0.66), color: light },
-    { geo: taper([0, 1.18, -0.55], [0, 1.62, -0.98], 0.23, 0.14), color: brown },
-    { geo: blob(0.17, 0.8, 1, 0.9, 0, 1.42, -0.84, 7), color: light },
-    { geo: blob(0.2, 0.8, 0.85, 1.3, 0, 1.73, -1.08), color: brown },
-    { geo: taper([0, 1.7, -1.2], [0, 1.64, -1.42], 0.115, 0.075, 7), color: warm },
-    { geo: sphere(0.075, 7, 5, 0, 1.63, -1.45), color: C("#c01818") },
-    { geo: blob(0.1, 1, 1, 0.5, 0, 1.2, 0.9, 6), color: light },
-  ];
-  for (const s of [-1, 1]) {
-    parts.push({ geo: sphere(0.03, 5, 4, s * 0.125, 1.78, -1.2), color: C("#16110c") });
-    parts.push({
-      geo: new THREE.ConeGeometry(0.07, 0.2, 5)
-        .rotateZ(-s * 1.0)
-        .rotateX(-0.2)
-        .translate(s * 0.2, 1.9, -0.98),
-      color: warm,
-    });
-    parts.push({ geo: box(0.08, 0.05, 0.16).translate(s * 0.13, 1.88, -1.0), color: dark });
-    const beam: [number, number, number][] = [
-      [s * 0.12, 1.9, -1.0],
-      [s * 0.26, 2.2, -1.02],
-      [s * 0.4, 2.5, -0.9],
-      [s * 0.42, 2.78, -0.62],
-    ];
-    for (let i = 0; i < 3; i++) parts.push({ geo: taper(beam[i], beam[i + 1], 0.06 - i * 0.01, 0.048 - i * 0.01, 5), color: antler });
-    parts.push({ geo: taper(beam[0], [s * 0.2, 2.18, -1.32], 0.032, 0.018, 5), color: antlerTip });
-    parts.push({ geo: taper(beam[1], [s * 0.36, 2.52, -1.12], 0.028, 0.016, 5), color: antlerTip });
-    if (low) continue;
-    parts.push({ geo: taper(beam[2], [s * 0.58, 2.82, -0.92], 0.026, 0.014, 5), color: antlerTip });
-    parts.push({ geo: taper(beam[3], [s * 0.42, 3.02, -0.5], 0.024, 0.012, 5), color: antlerTip });
-  }
-  return protoGeo(parts);
-}
-export function reindeerLeg(low = false): THREE.BufferGeometry {
-  const blob = low ? lowBlob : fullBlob;
-  const taper = low ? lowTaper : fullTaper;
-  const hide = C("#5a3d26");
-  return protoGeo([
-    { geo: taper([0, 0, 0], [0, -0.46, 0.04], 0.095, 0.055, 6), color: hide },
-    { geo: taper([0, -0.46, 0.04], [0, -0.86, 0], 0.05, 0.042, 5), color: hide },
-    ...(low ? [] : [{ geo: blob(0.07, 1, 1.2, 1, 0, -0.86, 0.01, 6), color: C("#e8e0d0") }]),
-    { geo: cyl(0.045, 0.065, 0.1, 6, 0, -0.93, 0), color: C("#2a1d14") },
-  ]);
-}
 export function sleigh(): THREE.BufferGeometry {
   const red = C("#b3121b"),
     deep = C("#8c0d15"),
@@ -349,14 +291,17 @@ function kicker(len = 7, H = 1.9, W = 4.6): THREE.BufferGeometry {
   ]);
 }
 
-const DEER_FAR = 45;
+const DEER_SIZE = 1.12;
+const BIG_ANTLERS = 0b0011;
+const COW_ANTLERS = 0b1100;
+const POSE = newBeastPose();
+const MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0 };
 
 export class EventProps {
   readonly group = new THREE.Group();
-  readonly deer: InstBatch;
-  readonly legs: InstBatch;
-  readonly deerFar: InstBatch;
-  readonly legsFar: InstBatch;
+  private readonly deer = new BeastBatch("reindeer", 16, "ev-deer");
+  private readonly deerKey = { mesh: { name: "ev-deer" } };
+  private gate: InstBatch["gate"] = null;
   private readonly viewer = new THREE.Vector3();
   readonly sleighs: InstBatch;
   readonly bus: InstBatch;
@@ -379,10 +324,6 @@ export class EventProps {
     const flagMat = new THREE.MeshLambertMaterial({ vertexColors: false, side: THREE.DoubleSide });
     const caseMat = artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true }));
     const snow = snowMat();
-    this.deer = new InstBatch(reindeerBody(LOW_END), lam, 16, "ev-deer");
-    this.legs = new InstBatch(reindeerLeg(LOW_END), lam, 64, "ev-deer-legs");
-    this.deerFar = new InstBatch(reindeerBody(true), lam, 16, "ev-deer-far");
-    this.legsFar = new InstBatch(reindeerLeg(true), lam, 64, "ev-deer-legs-far");
     this.sleighs = new InstBatch(sleigh(), lam, 10, "ev-sleigh");
     this.bus = new InstBatch(bus(), lam, 2, "ev-bus");
     this.poles = new InstBatch(pole(), lam, 80, "ev-poles");
@@ -415,10 +356,6 @@ export class EventProps {
     ];
     this.sculpt.forEach((b, i) => (b.solid = sculptSolid[i] ?? null));
     this.all = [
-      this.deer,
-      this.deerFar,
-      this.legsFar,
-      this.legs,
       this.sleighs,
       this.bus,
       this.poles,
@@ -435,6 +372,7 @@ export class EventProps {
     ];
     for (const b of [this.flags, this.cases]) b.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.cap * 3), 3);
     for (const b of this.all) this.group.add(b.mesh);
+    this.group.add(this.deer.group);
   }
 
   setViewer(p: THREE.Vector3): void {
@@ -442,12 +380,15 @@ export class EventProps {
   }
   begin(): void {
     for (const b of this.all) b.begin();
+    this.deer.begin();
   }
   setGate(g: InstBatch["gate"]): void {
+    this.gate = g;
     for (const b of this.all) b.gate = g;
   }
   end(): void {
     for (const b of this.all) b.end();
+    this.deer.end();
   }
   tint(b: InstBatch, c: THREE.Color): void {
     const idx = b.n - 1;
@@ -457,25 +398,15 @@ export class EventProps {
     }
   }
 
-  reindeer(x: number, y: number, z: number, yaw: number, phase: number, run: number): void {
-    const bob = run * Math.abs(Math.sin(phase)) * 0.12;
-    const dx = x - this.viewer.x,
-      dz = z - this.viewer.z;
-    const far = !LOW_END && !this.deer.gate && dx * dx + dz * dz > DEER_FAR * DEER_FAR;
-    const deer = far ? this.deerFar : this.deer;
-    const legs = far ? this.legsFar : this.legs;
-    deer.add(x, y + bob, z, yaw, 1, 1, 1, run * Math.sin(phase) * 0.05);
-    const fx = -Math.sin(yaw),
-      fz = -Math.cos(yaw),
-      rx = Math.cos(yaw),
-      rz = -Math.sin(yaw);
-    let k = 0;
-    for (const along of [-0.55, 0.55])
-      for (const side of [-0.22, 0.22]) {
-        const lx = x + fx * along + rx * side,
-          lz = z + fz * along + rz * side;
-        const sw = run * Math.sin(phase + (k++ % 2 ? Math.PI : 0) + (along > 0 ? 0.5 : 0)) * 0.7;
-        legs.add(lx, y + 0.95 + bob, lz, yaw, 1, 1, 1, sw);
-      }
+  /** `run` 0 stands, about 0.45 walks and 1 gallops. */
+  reindeer(x: number, y: number, z: number, yaw: number, phase: number, run: number, who = 0): void {
+    if (this.gate && !this.gate(this.deerKey, x, y, z)) return;
+    _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, yaw, 0, "YXZ")), _s.setScalar(DEER_SIZE));
+    MOOD.phase = phase / (Math.PI * 2);
+    MOOD.v = run < 0.6 ? run * 3.6 : 2.2 + (run - 0.6) * 20;
+    MOOD.time = phase / 10;
+    MOOD.seed = who;
+    const level = BeastBatch.level(Math.hypot(x - this.viewer.x, y - this.viewer.y, z - this.viewer.z));
+    this.deer.add(_m, deerPose(POSE, MOOD), RED_NOSED_COATS[who % RED_NOSED_COATS.length], who % 3 === 2 ? COW_ANTLERS : BIG_ANTLERS, level);
   }
 }

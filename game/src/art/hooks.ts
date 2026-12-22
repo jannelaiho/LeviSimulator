@@ -4,6 +4,8 @@ import type { BodyData } from "../npc/body/mesh";
 import type { SlimBloomPass } from "../render/bloom";
 import type { Part } from "../world/mesh";
 import type { SkyPalette } from "../world/sky";
+import type { MatClass } from "../interiors/geo";
+import type { InteriorLayout } from "../interiors/layoutTypes";
 
 export interface ArtMaterials {
   sky: THREE.ShaderMaterial;
@@ -32,6 +34,9 @@ export interface ArtMaterials {
   beaconIcons: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
+  /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
+  room: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>;
+  animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
 }
@@ -57,6 +62,10 @@ export interface ArtValues {
   shadow: { size: number; bias: number; normalBias: number; radius: number };
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
   outline: { line: number; lineFar: number; ao: number; allowed: boolean };
+  /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
+  roomPlan: InteriorLayout;
+  /** How far each layer of contact shade reaches out from a wall or a piece of furniture, in metres. */
+  roomShade: number[];
   /** The new people's meshes, once, as they load. */
   body: BodyData;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
@@ -113,6 +122,8 @@ export interface ArtScreen {
 export interface ArtStyle {
   /** Changes to three's own shader chunks go here, not at import, so a style that fails to load leaves nothing behind. */
   setup?(): void;
+  /** Menus and HUD: the style's own sheet, `import css from "./ui.css?inline"`. How to write it: README.md. */
+  css?: string;
   shaders?: { [K in keyof ArtShaders]?: (today: ArtShaders[K]) => ArtShaders[K] };
   materials?: { [K in keyof ArtMaterials]?: (material: ArtMaterials[K]) => void };
   values?: { [K in keyof ArtValues]?: (today: ArtValues[K]) => ArtValues[K] };

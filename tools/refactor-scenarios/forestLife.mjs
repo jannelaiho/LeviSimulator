@@ -74,7 +74,7 @@ export default (M, seed, THREE, world) => {
       batch.h = 0;
       f.render(c);
       log.push(
-        `render,${batch.n},${batch.h.toFixed(3)},${f.legs.count},${sum(f.legs.instanceMatrix.array, f.legs.count * 16)},${f.wings.count},${sum(f.wings.instanceMatrix.array, f.wings.count * 16)},${f.deerBody.count},${sum(f.deerBody.instanceMatrix.array, f.deerBody.count * 16)},${f.beams.count},${f.perchMesh.count},${f.owlFly.count},${f.props.map((p) => p.count).join("/")}`,
+        `render,${batch.n},${batch.h.toFixed(3)},${f.legs.count},${sum(f.legs.instanceMatrix.array, f.legs.count * 16)},${f.wings.count},${sum(f.wings.instanceMatrix.array, f.wings.count * 16)},${f.deerBatch.n},${sum(f.deerBatch.array, f.deerBatch.n * f.deerBatch.texture.image.width * 4)},${f.beams.count},${f.perchMesh.count},${f.owlFly.count},${f.props.map((p) => p.count).join("/")}`,
       );
     }
     log.push(

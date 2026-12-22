@@ -18,14 +18,6 @@ export function mergeOrThrow(gs: THREE.BufferGeometry[], name: string): THREE.Bu
   return m;
 }
 
-export function hideRig(root: THREE.Object3D): void {
-  root.traverse((o) => {
-    o.frustumCulled = false;
-    (o as THREE.Mesh).castShadow = false;
-  });
-  root.visible = false;
-}
-
 export function playerHeading(c: Ctx): [number, number] {
   let fx = -Math.sin(c.pyaw),
     fz = -Math.cos(c.pyaw);

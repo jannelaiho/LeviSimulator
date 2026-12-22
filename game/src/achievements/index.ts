@@ -247,8 +247,7 @@ export class Achievements {
       if (got.look) looks.push(got.look);
       if (ow.pass && e.c.owed.includes(ow)) passWaits = true;
     }
-    this.o.save();
-    this.store.flush(true);
+    if (this.o.save() || !this.store.stored) this.store.flush(true);
     const name = (id: string) => REWARDS.find((r) => r.id === id)?.name ?? id;
     const parts = [rewardText(sum, name), ...looks.map(name)].filter(Boolean).join(" · ");
     if (parts) audio.play("cash", null, { bus: "ui", gain: 0.5 });

@@ -63,6 +63,14 @@ function mayEarn(): boolean {
   return local && /[?&](dailytest|achvtest)\b/.test(q);
 }
 
+function readCash(): CashRec {
+  try {
+    return cleanCash(JSON.parse(localStorage.getItem(CASH_KEY) ?? "null"));
+  } catch {
+    return cleanCash(null);
+  }
+}
+
 interface Kept extends Credit {
   milestone: DailyOwed | null;
 }
@@ -89,7 +97,8 @@ export class Daily {
   readonly cash: CashRec;
   private calmT = 0;
   /** Paid in the running game only: still owed on disk until that character's save is written. */
-  private unsaved = new Map<string, DailyOwed[]>();
+  private unsaved: { id: string; owed: DailyOwed[] } | null = null;
+  private cashDirty = false;
   private refused = false;
   readonly log: string[] = [];
 
@@ -102,13 +111,7 @@ export class Daily {
     }
     this.data = cleanData(raw);
     this.streaks = o.streaks;
-    let cashRaw: unknown = null;
-    try {
-      cashRaw = JSON.parse(localStorage.getItem(CASH_KEY) ?? "null");
-    } catch {
-      cashRaw = null;
-    }
-    this.cash = cleanCash(cashRaw);
+    this.cash = readCash();
     this.book = new DailyBook(this.data, this.gen);
     this.engine = new AchEngine(this.data.ach, { lifts: 0, venues: 0 }, { keys: DAILY_KEYS, stamp: "daily" });
     this.env = this.makeEnv();
@@ -225,6 +228,7 @@ export class Daily {
   update(dt: number, state: SimState, playing: boolean): void {
     const ch = playing ? this.o.char() : null;
     if (!ch) {
+      if (this.st) this.left();
       this.st = null;
       return;
     }
@@ -271,7 +275,7 @@ export class Daily {
     if (!force && !this.dirty && !this.st) return; // while playing the metrics move all the time: saved every few seconds
     this.settle();
     const now = this.streaks.saved ? null : this.streaks.peek(this.o.chosen());
-    const data = { ...this.data, owed: [...this.data.owed, ...[...this.unsaved.values()].flat()] };
+    const data = { ...this.data, owed: [...this.data.owed, ...(this.unsaved?.owed ?? [])] };
     this.dirty = !this.write(KEY, now ? { ...data, streak: now.n, best: now.best, lastAll: now.last } : data);
   }
 
@@ -288,16 +292,24 @@ export class Daily {
   }
 
   private hold(owed: DailyOwed[]): void {
-    const id = this.o.char()!.id;
-    this.unsaved.set(id, [...(this.unsaved.get(id) ?? []), ...owed]);
+    this.unsaved = { id: this.o.char()!.id, owed: [...(this.unsaved?.owed ?? []), ...owed] };
   }
 
   private settle(): void {
-    for (const id of this.unsaved.keys())
-      if (this.o.kept(id)) {
-        this.unsaved.delete(id);
-        this.write(CASH_KEY, this.cash);
-      }
+    if (this.unsaved && this.o.kept(this.unsaved.id)) {
+      this.unsaved = null;
+      this.cashDirty = true;
+    }
+    if (this.cashDirty) this.cashDirty = !this.write(CASH_KEY, this.cash);
+  }
+
+  /** Back at the title an unsaved trip is gone, and what it was paid with it, so that is owed again. */
+  private left(): void {
+    this.settle();
+    if (!this.unsaved) return;
+    this.data.owed.push(...this.unsaved.owed);
+    this.unsaved = null;
+    Object.assign(this.cash, readCash());
   }
 
   private done(evs: DailyEvent[], kept: Kept | null): void {

@@ -89,7 +89,7 @@ export class CharStore {
   private idx: Index;
   private unwritten = new Map<string, Partial<CharMeta>>();
   private removed = new Set<string>();
-  private unkept = new Map<string, string>();
+  private unkept = new Set<string>();
   /** The character on the slopes in this tab, who outlives a delete in another one. */
   playing: string | null = null;
   migrated = false;
@@ -201,15 +201,15 @@ export class CharStore {
   }
 
   readSave(id: string): string | null {
-    return this.unkept.get(id) ?? ls.get(saveKey(id));
+    return ls.get(saveKey(id));
   }
-  /** A refused save lives on in this page, so that a backup, a code or going on after the title still has it. */
   writeSave(id: string, json: string): boolean {
     const kept = ls.set(saveKey(id), json);
     if (kept) this.unkept.delete(id);
-    else this.unkept.set(id, json);
+    else this.unkept.add(id);
     return kept;
   }
+  /** Whether the last save of that character reached the disk. */
   isKept(id: string): boolean {
     return !this.unkept.has(id);
   }

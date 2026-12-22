@@ -112,6 +112,28 @@ room = true;
 tight.daily.flush(true);
 check(owedOnDisk() === 0 && cashTop() > 0, "both are settled once the game is saved");
 
+storage.removeItem(KEY);
+storage.removeItem(CASH);
+room = false;
+const quit = open(
+  true,
+  () => {},
+  () => room,
+);
+quit.daily.update(0.3, quit.state, true);
+quit.daily.data.owed.push({ why: "test", money: 265 });
+for (let i = 0; i < 40 && !quit.daily.log.includes("paid:265e"); i++) quit.step(0.3);
+check(quit.daily.cash.top > 0, "the allowance was paid in the trip that could not be saved");
+quit.daily.update(0.3, quit.state, false);
+room = true;
+quit.daily.flush(true);
+check(
+  owedOnDisk() === 265 && quit.daily.cash.top === -1,
+  "leaving a trip that was never saved owes its rewards and allowance again, also when the next save fits",
+);
+room = false;
+tight.daily.data.owed.length = 0;
+
 const { setItem } = storage;
 const warn = console.warn;
 let warned = 0;

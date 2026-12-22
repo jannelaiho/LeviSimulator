@@ -146,6 +146,7 @@ export class Profiles {
     const c = this.store.active;
     if (!c) return;
     this.playing = c;
+    this.warned = false;
     this.store.playing = c.id;
     if (fresh) {
       const old = this.store.readSave(c.id);
@@ -791,7 +792,7 @@ export class Profiles {
       <div class="ph-sec" style="margin-top:8px">Feedback</div><div data-fb></div>
       <div class="ph-sec" style="margin-top:8px">Record</div>
       <div class="ph-sec" style="margin-top:8px">Character</div>
-      <div class="rw"><span class="n">${c && !this.store.isKept(c.id) ? "Not saved, no room in this browser. Switch, then ⋯ and Save code keeps a copy." : "Saved. Play someone else?"}</span><button data-quit>Switch character</button></div>
+      <div class="rw"><span class="n">${c && !this.store.isKept(c.id) ? "Not saved: no room in this browser." : "Saved. Play someone else?"}</span><button data-quit>Switch character</button></div>
       <div class="st">Day ${day(s)} · quests ${q} · drinks ${s.record.drinks}<br>${(s.record.distanceSkied / 1000).toFixed(1)} km skied · top ${Math.round(s.record.topSpeed * 3.6)} km/h · best combo ${st.best}${peeLine(s)}</div></div>`;
     const fbRoot = body.querySelector<HTMLElement>("[data-fb]");
     if (fbRoot) renderFeedback(fbRoot);

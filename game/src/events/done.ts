@@ -31,6 +31,7 @@ let trip: Pick<SimState, "claims"> = {};
 
 export function openTrip(s: Pick<SimState, "claims">): void {
   trip = s;
+  for (const id of doneEncounters) if (ofTrip(id)) doneEncounters.delete(id);
   for (const id of Object.values(s.claims ?? {})) doneEncounters.add(id);
 }
 

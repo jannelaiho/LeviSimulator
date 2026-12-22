@@ -4,7 +4,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { audio } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
-import { Claim, doneEncounters, loadClaimed, saveNote } from "../events/done";
+import { Claim, doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedT, type Happening } from "../events/schedule";
 import { hash01 } from "../npc/rng";
 import { power } from "../world/power";
@@ -193,7 +193,7 @@ function open(st: FuseSt) {
         st.share.fix(cur.id);
         deed(st.ctx.state(), "fuse");
         st.claimed.set(cur.id);
-        saveNote(ROOM_KEY, cur.id, st.share.own.room);
+        if (st.claimed.world === cur.id) saveClaimed(ROOM_KEY, st.share.own.room);
         power.cut = 0;
         hide(st);
         st.ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text: LINES.fixed(eur), kind: "good" } });
@@ -237,6 +237,7 @@ function installFrame(st: FuseSt): void {
         st.state.wrong = 0;
         st.lockUntil = 0;
         st.share.newTrip();
+        if (st.share.own.id !== st.claimed.world) st.share.forget();
         st.watchedId = "";
         hide(st);
       }

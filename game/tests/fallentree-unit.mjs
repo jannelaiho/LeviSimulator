@@ -451,7 +451,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     return p.rec.paid.length;
   };
   ok(
-    paidTwice("620000:tree:0", 40) === 1 && paidTwice("8:tree:0", 50) === 1 && paidTwice("620000:tree:0", 40) === 0,
+    paidTwice("620000:tree:0", 40) === 1 && paidTwice("8:tree:0", 50) === 1 && paidTwice("620000:tree:0", 40) === 0 && paidTwice("8:tree:0", 50) === 0,
     "a reload pays neither the online nor the offline tree again",
   );
   kept.set("levi.fallentree.mine", "600:6");

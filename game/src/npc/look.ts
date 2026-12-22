@@ -143,7 +143,7 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
     bulk,
     accent,
     hair: senior ? r.pick(GREY_HAIR) : r.pick(HAIR),
-    feat: f,
+    feat: MINIMAL ? f & ~FEAT.CAN : f,
     mouth,
     stoop: senior ? r.range(0.1, 0.2) : 0,
     limb,
@@ -160,17 +160,17 @@ export function setLookTweak(f: ((l: Look, outfit: Outfit) => Look) | null): voi
 
 const MINIMAL_LOOK: Partial<Look> = {
   jacket: C("#141617"),
-  pants: C("#141617"),
+  pants: C("#c9cfce"),
   hat: C("#141617"),
-  glove: C("#7a7f80"),
-  boot: C("#141617"),
+  glove: C("#141617"),
+  boot: C("#ffffff"),
   scarf: C("#141617"),
   gear: C("#141617"),
-  skin: C("#c98a6b"),
-  accent: C("#e1251b"),
-  hatType: 2,
-  bulk: 1.1,
-  feat: FEAT.STRIPE | FEAT.REFLECT | FEAT.GAITER | FEAT.MUSTACHE,
+  skin: C("#dba78c"),
+  accent: C("#ff4a6e"),
+  hatType: 0,
+  bulk: 0.92,
+  feat: FEAT.REFLECT | FEAT.CAN,
 };
 export function playerLook(): Look {
   return {

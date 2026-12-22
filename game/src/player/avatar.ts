@@ -93,26 +93,25 @@ function gondolaProp(): THREE.Group {
   return g;
 }
 
-function standHeavy(t: Pose): void {
-  t.rootRoll = 0.05;
-  t.torsoRoll = -0.13;
-  t.torsoPitch = 0.16;
-  t.torsoYaw = 0.12;
-  t.headYaw = -0.55;
-  t.headPitch = -0.02;
-  t.legOutR = 0.2;
-  t.hipR = 0.22;
-  t.kneeR = 0.3;
-  t.legOutL = 0.05;
-  t.hipL = 0;
-  t.kneeL = 0.02;
-  t.shR = -0.25;
-  t.armOutR = 0.75;
-  t.elbowR = 1.6;
-  t.twistR = 1.3;
-  t.shL = 0.12;
-  t.armOutL = 0.16;
-  t.elbowL = 0.25;
+function standTired(t: Pose): void {
+  t.rootRoll = -0.05;
+  t.torsoRoll = 0.13;
+  t.torsoPitch = 0.26;
+  t.torsoYaw = 0;
+  t.headYaw = -0.12;
+  t.headPitch = 0.04;
+  t.legOutR = 0.03;
+  t.hipR = 0;
+  t.kneeR = 0.04;
+  t.legOutL = 0.14;
+  t.hipL = 0.24;
+  t.kneeL = 0.42;
+  t.shR = 0.2;
+  t.armOutR = 0.05;
+  t.elbowR = 0.1;
+  t.shL = 0.26;
+  t.armOutL = 0.07;
+  t.elbowL = 0.16;
 }
 
 export class Avatar {
@@ -401,7 +400,7 @@ export class Avatar {
       benchPose(t, time, 0.3, p.bench.h, this.look.scale);
       rate = 9;
     }
-    if (MINIMAL && mode === "walk" && !p.bench && p.grounded && p.speed < 0.2) standHeavy(t);
+    if (MINIMAL && mode === "walk" && !p.bench && p.grounded && p.speed < 0.2) standTired(t);
     if (mode === "walk" && p.clm) rate = climbPoseLocal(t, p.clm, p.y, time, drunk);
 
     return rate;

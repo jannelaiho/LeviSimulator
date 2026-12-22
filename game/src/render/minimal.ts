@@ -131,6 +131,10 @@ vec3 minInk( vec3 c ) {
   #ifndef MIN_CROWD
     if ( m > 0.5 && n < m * 0.1 ) { minSeen = 1.0; return c; }
   #endif
+  #ifdef MIN_CROWD
+    if ( l > 0.8 ) return ${glsl("#b9bdb9")};
+    if ( l > 0.64 ) return ${glsl("#62696a")};
+  #endif
   if ( minWall < 0.5 && l > 0.72 ) return ${glsl(SNOW)};
   return l > 0.42 ? ${glsl(COAL)} : ${glsl(BLACK)};
 }
@@ -152,7 +156,7 @@ ${C.map_fragment}
     base = base.r > 0.62 ? ${glsl(SNOW)} : ${glsl(BLACK)};
   #elif defined( MIN_CROWD )
     float cm = max( base.r, max( base.g, base.b ) );
-    if ( cm > 150.0 ) { base /= 10000.0; minSeen = 1.0; }
+    if ( cm > 150.0 ) { base /= 10000.0; base = cm < 100.0 * 4.0 ? vec3( 0.88 ) : base * max( 1.0, 0.75 / ( cm / 10000.0 ) ); minSeen = 1.0; }
     else if ( cm > 1.5 ) base /= 100.0;
     else base = minInk( base );
   #elif ! defined( MIN_RAW ) && ! ( defined( USE_MAP ) && ! defined( USE_COLOR ) )

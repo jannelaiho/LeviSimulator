@@ -66,6 +66,7 @@ try {
   log("in game");
   await page.evaluate(() => {
     const L = window.__levi;
+    L.avatar.look.jacket.set(new URLSearchParams(location.search).get("jacket") ?? "#ff4a6e");
 
     // software WebGL queues every draw's vertices; finishing as it goes keeps the fell inside a cloud container's memory
     const gl = L.renderer.getContext();

@@ -1453,11 +1453,10 @@ function pelvisGeo(): THREE.BufferGeometry {
 function minimalParts(): [number, THREE.BufferGeometry][] {
   const seen = (h: string) => new THREE.Color(h).multiplyScalar(10000);
   const TAPE = seen("#f1f4ec");
-  const VIS = seen("#d8ea1c");
+  const RENTAL = seen("#ff4a6e");
   const OWN = new THREE.Color(10000, 10000, 10000);
   const SKIN = new THREE.Color(100, 100, 100);
-  const INK = 0x101213;
-  const FROST = 0xf4f4f0;
+  const INK = 0x141617;
   type Row = [number, number, number, number?];
   const block = (rows: Row[], seg = 20, p = 3.2) =>
     loft(
@@ -1475,7 +1474,7 @@ function minimalParts(): [number, THREE.BufferGeometry][] {
       const [, w, d, cz] = at(rows, y);
       return [y, w + 0.006, d + 0.006, cz];
     };
-    return fixed(block([grow(y0), ...rows.filter((r) => r[0] > y0 && r[0] < y1).map((r) => grow(r[0])), grow(y1)]), c, feat);
+    return prep(block([grow(y0), ...rows.filter((r) => r[0] > y0 && r[0] < y1).map((r) => grow(r[0])), grow(y1)]), c, c === OWN ? INST : FIXED, feat);
   };
   const BODY: Row[] = [
     [-0.2, 0.19, 0.15],
@@ -1504,7 +1503,7 @@ function minimalParts(): [number, THREE.BufferGeometry][] {
     [0.06, 0.106, 0.13],
   ];
   const SHI: Row[] = [
-    [-SHIN + 0.03, 0.118, 0.125, 0.01],
+    [-SHIN + 0.09, 0.112, 0.118, 0.01],
     [-0.28, 0.108, 0.116],
     [0.02, 0.098, 0.106],
     [0.05, 0.06, 0.07],
@@ -1525,36 +1524,52 @@ function minimalParts(): [number, THREE.BufferGeometry][] {
   const HOOD: Row[] = [
     [-0.05, 0.13, 0.12, 0.05],
     [0.08, 0.128, 0.125, 0.06],
-    [0.2, 0.115, 0.135, 0.045],
-    [0.27, 0.075, 0.12, 0.06],
-    [0.33, 0.02, 0.05, 0.13],
+    [0.2, 0.124, 0.14, 0.045],
+    [0.27, 0.105, 0.125, 0.055],
+    [0.31, 0.062, 0.085, 0.075],
   ];
   const body = prep(block(BODY, 24));
   const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-  const brace = (x: number, z: number, tilt: number) =>
-    fixed(box(0.05, 0.34, 0.012), TAPE, FEAT.GAITER)
-      .rotateX(tilt)
-      .translate(x, 0.29, z);
-  const tag = prep(new THREE.CylinderGeometry(0.036, 0.036, 0.008, 16), OWN, ACC)
+  const tired = FEAT.CAN;
+  const hem = prep(
+    block([
+      [-0.26, 0.23, 0.2],
+      [-0.22, 0.255, 0.22],
+      [-0.1, 0.25, 0.21, -0.01],
+      [0.04, 0.235, 0.19, -0.02],
+    ]),
+    WHITE,
+    INST,
+    tired,
+  );
+  const rentalBoot = (x: number, y: number, z: number, turn: number) =>
+    [
+      fixed(box(0.115, 0.2, 0.13), WHITE, tired).translate(0, 0.1, 0.03),
+      fixed(box(0.115, 0.08, 0.27), WHITE, tired).translate(0, 0.01, -0.03),
+      fixed(box(0.125, 0.03, 0.29), INK, tired).translate(0, -0.045, -0.03),
+      fixed(box(0.121, 0.024, 0.136), RENTAL, tired).translate(0, 0.15, 0.03),
+      fixed(box(0.121, 0.024, 0.136), RENTAL, tired).translate(0, 0.085, 0.03),
+    ].map((g) => g.rotateX(0.5).rotateY(turn).translate(x, y, z));
+  const strap = fixed(box(0.03, 0.012, 0.44), RENTAL, tired).translate(0.15, 0.565, -0.01);
+  const strapFront = fixed(box(0.03, 0.2, 0.012), RENTAL, tired).translate(0.15, 0.47, -0.225);
+  const strapBack = fixed(box(0.03, 0.2, 0.012), RENTAL, tired).translate(0.15, 0.47, 0.205);
+  const backPrint = prep(box(0.24, 0.1, 0.01), OWN, INST, tired).translate(-0.04, 0.3, 0.178);
+  const tag = prep(new THREE.CylinderGeometry(0.036, 0.036, 0.008, 16), OWN, INST)
     .rotateX(Math.PI / 2)
-    .translate(-0.13, -0.27, -0.185);
-  const string = fixed(box(0.006, 0.15, 0.006), INK).translate(-0.13, -0.165, -0.186);
-  const bag = fixed(box(0.1, 0.17, 0.2), 0x7a7f80, FEAT.GAITER).translate(0.275, -0.14, 0.02);
-  const wrench = fixed(box(0.028, 0.2, 0.016), FROST, FEAT.GAITER)
-    .rotateX(0.2)
-    .translate(0.275, 0.0, 0.05);
+    .translate(-0.13, -0.3, -0.245);
+  const string = fixed(box(0.006, 0.15, 0.006), INK).translate(-0.13, -0.2, -0.245);
   const torso = merge(
     body,
-    band(BODY, 0.02, 0.075, TAPE, FEAT.STRIPE),
-    band(BODY, 0.4, 0.575, VIS, FEAT.GAITER),
-    brace(-0.115, -0.203, 0.2),
-    brace(0.115, -0.203, 0.2),
-    brace(-0.115, 0.178, 0.05),
-    brace(0.115, 0.178, 0.05),
+    band(BODY, 0.02, 0.075, OWN, FEAT.STRIPE),
+    hem,
+    ...rentalBoot(0.15, 0.2, -0.27, 0.5),
+    ...rentalBoot(0.15, 0.17, 0.27, 2.6),
+    strap,
+    strapFront,
+    strapBack,
+    backPrint,
     tag,
     string,
-    bag,
-    wrench,
   );
   const nose = prep(new THREE.ConeGeometry(0.03, 0.075, 4), SKIN)
     .rotateY(Math.PI / 4)
@@ -1564,7 +1579,20 @@ function minimalParts(): [number, THREE.BufferGeometry][] {
     fixed(box(0.034, 0.008, 0.01), INK)
       .rotateZ(tilt)
       .translate(x, 0.133, -0.098);
-  const tache = fixed(box(0.088, 0.024, 0.03), new THREE.Color("#6d655e").multiplyScalar(100), FEAT.MUSTACHE).translate(0, 0.062, -0.104);
+  const shade = new THREE.Color("#b07a68").multiplyScalar(100);
+  const bagUnder = (x: number) => fixed(box(0.036, 0.007, 0.01), shade, tired).translate(x, 0.115, -0.099);
+  const mouth = fixed(box(0.03, 0.007, 0.01), INK).translate(0.012, 0.05, -0.105);
+  const fringe = [
+    [-0.055, 0.075, 0.25],
+    [-0.02, 0.1, 0.12],
+    [0.02, 0.07, -0.1],
+    [0.055, 0.055, -0.3],
+  ].map(([x, len, tilt]) =>
+    fixed(box(0.034, len * 0.8, 0.012), new THREE.Color("#6b4a35").multiplyScalar(100), tired)
+      .translate(0, -len * 0.4, 0)
+      .rotateZ(tilt)
+      .translate(x, 0.215, -0.112),
+  );
   const beard = prep(
     block([
       [-0.12, 0.035, 0.03, -0.07],
@@ -1575,23 +1603,13 @@ function minimalParts(): [number, THREE.BufferGeometry][] {
     ACC,
     FEAT.BEARD,
   );
-  const head = merge(prep(block(HEAD), SKIN), nose, slit(-0.04, 0.12), slit(0.04, -0.12), tache, beard);
+  const head = merge(prep(block(HEAD), SKIN), nose, slit(-0.04, 0.12), slit(0.04, -0.12), bagUnder(-0.04), bagUnder(0.04), mouth, ...fringe, beard);
   const flap = (side: number, lift: number) =>
     prep(box(0.02, 0.15, 0.1))
       .translate(0, -0.075, 0)
       .rotateZ(side * lift)
       .translate(side * 0.112, 0.2, 0.01);
-  const fur = merge(
-    prep(block(CAP)),
-    flap(1, 1.25),
-    flap(-1, 0.22),
-    fixed(box(0.17, 0.095, 0.02), 0x7a7f80)
-      .rotateX(-0.08)
-      .translate(0, 0.225, -0.128),
-    fixed(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 12), seen("#fff3c4"), FEAT.GAITER)
-      .rotateX(Math.PI / 2)
-      .translate(0.02, 0.24, -0.15),
-  );
+  const fur = merge(prep(block(CAP)), flap(1, 1.25), flap(-1, 0.22));
   const helmet = merge(
     prep(new THREE.SphereGeometry(0.135, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.6))
       .scale(0.95, 1.05, 1.15)
@@ -1600,13 +1618,26 @@ function minimalParts(): [number, THREE.BufferGeometry][] {
       .scale(1, 1, 1.12)
       .translate(0, 0.142, 0),
   );
+  const ankle = (w: number, c: THREE.ColorRepresentation, feat: number) =>
+    prep(
+      block(
+        [
+          [-SHIN, w, w + 0.008],
+          [-SHIN + 0.13, w, w + 0.008],
+        ],
+        10,
+      ),
+      c,
+      c === SKIN ? INST : FIXED,
+      feat,
+    );
   const boot = prep(
     block(
       [
         [-0.105, 0.075, 0.15, -0.045],
         [-0.03, 0.078, 0.145, -0.04],
-        [0.0, 0.07, 0.09, 0.0],
-        [0.08, 0.075, 0.085, 0.005],
+        [0.0, 0.068, 0.085, 0.0],
+        [0.025, 0.064, 0.075, 0.005],
       ],
       18,
       3.6,
@@ -1617,7 +1648,7 @@ function minimalParts(): [number, THREE.BufferGeometry][] {
     prep(box(0.08, 0.02, 0.22))
       .rotateX(0.5)
       .translate(0, -0.07, -0.95),
-    fixed(box(0.082, 0.022, 0.16), VIS)
+    fixed(box(0.082, 0.022, 0.16), RENTAL)
       .rotateX(0.5)
       .translate(0, -0.07, -0.95),
   );
@@ -1627,8 +1658,8 @@ function minimalParts(): [number, THREE.BufferGeometry][] {
   );
   const lowArm = (s: number) => prep(new THREE.CapsuleGeometry(0.08, 0.38, 2, 6)).translate(s * 0.24, 0.24, 0);
   const lowTag = tag.clone();
-  const lowBody = merge(prep(block(BODY, 10)), lowArm(-1), lowArm(1), band(BODY, 0.02, 0.075, TAPE, FEAT.STRIPE), lowTag);
-  const lowHead = merge(prep(block(HEAD, 10), SKIN), prep(block(HOOD, 10), 0x101213, FIXED));
+  const lowBody = merge(prep(block(BODY, 10)), lowArm(-1), lowArm(1), band(BODY, 0.02, 0.075, OWN, FEAT.STRIPE), lowTag);
+  const lowHead = merge(prep(block(HEAD, 10), SKIN), prep(block(HOOD, 10), INK, FIXED));
   const lowLeg = prep(
     block(
       [
@@ -1641,7 +1672,7 @@ function minimalParts(): [number, THREE.BufferGeometry][] {
   );
   const far = merge(
     prep(block(BODY, 8)).translate(0, 0.97, 0),
-    prep(block(HOOD, 8), 0x101213, FIXED).translate(0, 1.57, 0),
+    prep(block(HOOD, 8), INK, FIXED).translate(0, 1.57, 0),
     fixed(
       block(
         [
@@ -1681,7 +1712,7 @@ function minimalParts(): [number, THREE.BufferGeometry][] {
     [PART.Helmet, helmet],
     [PART.Fur, fur],
     [PART.UArm, prep(block(UP, 16))],
-    [PART.FArm, merge(prep(block(FORE, 16)), band(FORE, -0.17, -0.12, TAPE, FEAT.REFLECT))],
+    [PART.FArm, merge(prep(block(FORE, 16)), band(FORE, -0.17, -0.12, OWN, FEAT.REFLECT))],
     [
       PART.Glove,
       prep(
@@ -1693,7 +1724,16 @@ function minimalParts(): [number, THREE.BufferGeometry][] {
       ),
     ],
     [PART.Thigh, prep(block(THI, 16))],
-    [PART.Shin, merge(prep(block(SHI, 16)), band(SHI, -0.32, -0.27, TAPE, FEAT.GAITER), band(SHI, -0.22, -0.17, TAPE, FEAT.STRIPE))],
+    [
+      PART.Shin,
+      merge(
+        prep(block(SHI, 16)),
+        ankle(0.052, INK, 0),
+        ankle(0.058, SKIN, tired),
+        band(SHI, -0.32, -0.27, TAPE, FEAT.GAITER),
+        band(SHI, -0.22, -0.17, TAPE, FEAT.STRIPE),
+      ),
+    ],
     [PART.Boot, boot],
     [PART.Ski, ski],
     [PART.Pole, pole],

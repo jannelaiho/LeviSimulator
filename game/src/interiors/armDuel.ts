@@ -7,6 +7,10 @@ export const JOIN_WAIT_S = 4;
 export const CHALLENGE_S = 90;
 export const OVER_S = 2.2;
 export const YIELD_WAIT_S = 3;
+/** without a report from the guest this recent the host decides nothing: the guest may be gone */
+export const FRESH_S = 1.5;
+/** a host whose page slept longer than this mid-bout cannot tell what it missed */
+export const ASLEEP_S = 4;
 const LEAD_EASE = 8;
 /** most a player can add per second at first: a perfect push on each of the two beats */
 const PULL_RATE = 0.26;
@@ -67,6 +71,7 @@ export class ArmDuel {
   private unsent: [string, number[]][] = [];
   private lastOpen = 0;
   private lastMark = 0;
+  private lastTick = 0;
   /** the host's own sum as last reported, so both sides are judged on reports of the same age */
   private reported = 0;
   private lead = 0;
@@ -155,21 +160,21 @@ export class ArmDuel {
   /** stand up from the table: calls a challenge off, or gives up the bout if the hands are already pulling */
   giveUp(now: number): void {
     if (this.asked) {
-      this.post("leave", [this.asked.host, this.asked.run]);
+      this.post("leave", [this.asked.host, this.asked.run, 0]);
       this.asked = null;
       return;
     }
     const b = this.bout;
     if (!b || b.role === "watch" || b.winner || b.yieldedAt) return;
     if (this.stage(now) !== "pull") {
-      this.post("leave", [b.host, b.run]);
+      this.post("leave", [b.host, b.run, 0]);
       this.clear();
     } else if (b.role === "host") {
       b.yieldedAt = now;
       this.decide(b.guest, now);
     } else {
       b.yieldedAt = now;
-      this.post("leave", [b.host, b.run]);
+      this.post("leave", [b.host, b.run, 1]);
     }
   }
 
@@ -203,11 +208,8 @@ export class ArmDuel {
     } else if (op === "leave") {
       if (id === b.host) this.callOff("gone");
       else if (id === b.guest && b.role === "host" && !b.winner) {
-        if (this.stage(now) === "pull") this.decide(b.host, now);
-        else {
-          this.post("leave", [b.host, b.run]);
-          this.callOff("gone");
-        }
+        if (data[2] === 1) this.decide(b.host, now);
+        else this.stop("gone");
       }
     } else if (op === "done") {
       const [, , winner, secs] = data;
@@ -220,13 +222,15 @@ export class ArmDuel {
     if (!this.self) this.unsent.length = 0;
     while (this.unsent.length && this.link?.send(...this.unsent[0])) this.unsent.shift();
     if (this.asked && now - this.asked.at > JOIN_WAIT_S) {
-      this.post("leave", [this.asked.host, this.asked.run]);
+      this.post("leave", [this.asked.host, this.asked.run, 0]);
       this.asked = null;
       this.ended = { kind: "off", why: "gone" };
     }
+    const asleep = now - this.lastTick > ASLEEP_S;
+    this.lastTick = now;
     const b = this.bout;
     if (!b) return;
-    if (b.self !== this.self) return this.callOff("gone");
+    if (b.self !== this.self) return this.lose();
     const target = b.winner ? (b.winner === b.host ? 1 : -1) : Math.max(-0.97, Math.min(0.97, b.hostPull - b.guestPull));
     this.lead += (target - this.lead) * (1 - Math.exp(-LEAD_EASE * dt));
     if (b.winner) {
@@ -235,11 +239,7 @@ export class ArmDuel {
     }
     if (b.role !== "host" && now - b.heardHost > SILENT_S) {
       if (b.yieldedAt) this.settle(b.host, this.secs(now), now);
-      else {
-        this.callOff("gone");
-        // a host whose tab slept may still be sitting there when it wakes
-        this.closed = "";
-      }
+      else this.lose();
       return;
     }
     if (b.role === "guest" && b.yieldedAt && now - b.yieldedAt > YIELD_WAIT_S) return this.settle(b.host, this.secs(now), now);
@@ -251,8 +251,8 @@ export class ArmDuel {
       if (now - b.born > CHALLENGE_S) this.stop("nobody");
       return;
     }
-    if (now - b.heardGuest > SILENT_S) return this.stop("gone");
-    if (!pulling) return;
+    if (asleep || now - b.heardGuest > SILENT_S) return this.stop("gone");
+    if (!pulling || now - b.heardGuest > FRESH_S) return;
     const lead = this.reported - b.guestPull;
     if (lead >= 1) this.decide(b.host, now);
     else if (lead <= -1) this.decide(b.guest, now);
@@ -268,7 +268,7 @@ export class ArmDuel {
       const replaced = b.host === host;
       const mineStands = b.guest || b.winner || (!guest && b.host < host);
       if (!replaced && mineStands) return;
-      if (b.role === "host") this.post("leave", [b.host, b.run]);
+      if (b.role === "host") this.post("leave", [b.host, b.run, 0]);
       this.callOff("taken");
       b = null;
     }
@@ -283,7 +283,7 @@ export class ArmDuel {
     if (!guest || b.guest) return;
     if (guest === self) {
       // a seat given to a player who stopped waiting for it
-      if (!mine) return this.post("leave", [host, run]);
+      if (!mine) return this.post("leave", [host, run, 0]);
       this.asked = null;
       this.bout = b = { ...b, role: "guest" };
     } else if (mine) {
@@ -325,8 +325,14 @@ export class ArmDuel {
   }
 
   private stop(why: "nobody" | "gone"): void {
-    this.post("leave", [this.bout!.host, this.bout!.run]);
+    this.post("leave", [this.bout!.host, this.bout!.run, 0]);
     this.callOff(why);
+  }
+
+  /** out of touch, not over: the host may still be sitting there when it is heard again */
+  private lose(): void {
+    this.callOff("gone");
+    this.closed = "";
   }
 
   private callOff(why: "nobody" | "taken" | "gone"): void {
@@ -340,7 +346,8 @@ export class ArmDuel {
   }
 
   private clear(): void {
-    if (this.bout) this.closed = `${this.bout.host}:${this.bout.run}`;
+    const b = this.bout;
+    if (b && (b.role !== "watch" || b.winner)) this.closed = `${b.host}:${b.run}`;
     this.bout = null;
     this.asked = null;
     this.lead = 0;

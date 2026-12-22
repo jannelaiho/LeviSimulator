@@ -19,19 +19,22 @@ const check = (c, name) => {
   if (!c) failures++;
 };
 
+let seed = 7;
+Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+
 const DT = 0.05;
 const LAG = 0.1;
 const indoors = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, "v12"];
 
 /** players in one bar behind the real room check, each message arriving LAG later */
 function bar(...ids) {
-  const w = { now: 100, wire: [], sent: [], refused: 0, down: new Set(), p: {} };
+  const w = { now: 100, wire: [], sent: [], refused: 0, down: new Set(), limited: new Set(), asleep: new Set(), elsewhere: new Set(), p: {} };
   for (const id of ids) {
     const d = new m.ArmDuel();
     const seen = { watched: [], challenges: [], ends: [] };
     d.link = {
       send(op, data) {
-        if (w.down.has(id)) return false;
+        if (w.down.has(id) || w.limited.has(id)) return false;
         const q = m.validQuest(op, m.ARM_QID, data);
         if (!q || !m.validArmDuel(q.op, q.data, id, indoors)) return (w.refused++, true);
         w.sent.push([id, op, q.data]);
@@ -40,7 +43,7 @@ function bar(...ids) {
       },
       selfId: () => (w.down.has(id) ? 0 : id),
       nick: String,
-      inRoom: () => true,
+      inRoom: (other) => !w.elsewhere.has(other),
       company: () => true,
     };
     d.onWatched = (winner) => seen.watched.push(winner);
@@ -55,6 +58,7 @@ function bar(...ids) {
       for (const q of due) for (const id of ids) if (id !== q.from && !w.down.has(id)) w.p[id].d.onMsg(q.from, q.op, q.data, w.now);
       each?.(i);
       for (const id of ids) {
+        if (w.asleep.has(id)) continue;
         const { d, seen } = w.p[id];
         d.tick(DT, w.now);
         const e = d.takeEnd();
@@ -112,17 +116,108 @@ function started(...ids) {
   check(w.p[1].seen.ends.length === 1 && w.p[2].seen.ends.length === 1, "an even bout ends at the time limit");
   check(w.p[1].seen.ends[0].kind !== w.p[2].seen.ends[0].kind, "an even bout has one winner");
 }
+for (const [host, guest] of [
+  [0.087, 0.085],
+  [0.085, 0.087],
+]) {
+  const w = started(1, 2);
+  w.run(2);
+  w.run(m.PULL_MAX_S + 2, pulls(w, { 1: host, 2: guest }));
+  const [h, g] = [w.p[1].seen.ends[0], w.p[2].seen.ends[0]];
+  check(
+    h?.secs === m.PULL_MAX_S && h.kind === (host > guest ? "won" : "lost") && g?.kind === (host > guest ? "lost" : "won"),
+    "at the time limit whoever is ahead wins",
+  );
+}
 {
   let hostWins = 0;
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 1000; k++) {
     const w = started(1, 2);
     w.run(2);
-    w.run(50, (i) => {
+    w.run(48, (i) => {
       if (i % 10 === 0) for (const id of [1, 2]) w.p[id].d.push([0.025, 0.085, 0.13][Math.floor(Math.random() * 3)], w.now);
     });
     if (w.p[1].seen.ends[0].kind === "won") hostWins++;
   }
-  check(hostWins > 8 && hostWins < 32, `equal players win about as often from either chair (host ${hostWins} of 40)`);
+  check(hostWins > 420 && hostWins < 580, `equal players win about as often from either chair (host ${hostWins} of 1000)`);
+}
+{
+  const w = started(1, 2);
+  w.run(3);
+  const { run } = w.p[1].d.bout;
+  for (const winner of [1, 2, 1]) w.p[2].d.onMsg(1, "done", [1, run, winner, 3], w.now);
+  w.run(1);
+  check(w.p[2].seen.ends.length === 1 && w.p[2].seen.ends[0].kind === "lost", "a repeated result counts once");
+}
+{
+  const w = started(1, 2);
+  w.run(3);
+  w.down.add(1);
+  w.p[2].d.giveUp(w.now);
+  w.run(5);
+  check(w.p[2].seen.ends[0]?.kind === "gaveUp", "a guest who lets go loses even if the host never answers");
+}
+{
+  const w = started(1, 2);
+  w.run(3);
+  w.p[2].d.leaveRoom(w.now);
+  check(w.p[2].d.takeEnd()?.kind === "gaveUp", "a guest who leaves the room mid-pull loses at once");
+  w.run(1);
+  check(w.p[1].seen.ends[0]?.kind === "won", "and the host wins");
+}
+{
+  const w = started(1, 2);
+  w.run(3);
+  w.limited.add(1);
+  w.p[1].d.giveUp(w.now);
+  w.run(1);
+  check(!w.p[2].seen.ends.length, "a result held back by the relay's rate");
+  w.limited.delete(1);
+  w.run(1);
+  check(w.p[2].seen.ends[0]?.kind === "won", "is sent as soon as it can be");
+}
+for (const away of [1, 3, 30]) {
+  const w = started(1, 2);
+  w.run(3);
+  w.down.add(2);
+  w.run(away, pulls(w, { 1: 0.05 }));
+  w.down.delete(2);
+  w.run(10, pulls(w, { 1: 0.05 }));
+  check(w.p[1].seen.ends[0]?.kind === "off" && w.p[2].seen.ends[0]?.kind === "off", `a guest gone for ${away} s is no win for a host who pushes on`);
+}
+for (const nap of [5, 9, 12, 16]) {
+  const w = started(1, 2);
+  w.run(3);
+  w.asleep.add(1);
+  w.run(nap, pulls(w, { 2: 0.05 }));
+  w.asleep.delete(1);
+  w.run(10, pulls(w, { 2: 0.05 }));
+  check(w.p[1].seen.ends[0]?.kind === "off" && w.p[2].seen.ends[0]?.kind === "off", `a host asleep for ${nap} s leaves no result on either side`);
+}
+{
+  const w = started(1, 2);
+  while (w.p[1].d.stage(w.now) !== "pull") w.run(DT);
+  check(w.p[2].d.stage(w.now) === "grip", "the guest hears GO a moment later");
+  w.p[2].d.giveUp(w.now);
+  w.run(1);
+  check(w.p[1].seen.ends[0]?.kind === "off" && !w.p[2].seen.ends.length, "getting up in that moment pays nobody");
+}
+{
+  const w = bar(1, 2);
+  w.p[1].d.challenge(5, w.now);
+  w.run(0.5);
+  w.p[2].d.leaveRoom(w.now);
+  w.run(4);
+  check(w.p[2].d.offer?.bet === 5, "someone who steps out and back is offered the chair again");
+  w.down.add(2);
+  w.run(1);
+  w.down.delete(2);
+  w.run(4);
+  check(w.p[2].d.offer?.bet === 5, "and so is someone who lost the connection for a moment");
+  w.elsewhere.add(2);
+  w.p[2].d.join(w.now);
+  w.run(1);
+  check(!w.p[1].d.bout.guest, "a player in another room is not seated");
 }
 {
   const w = started(1, 2, 3);
@@ -241,22 +336,33 @@ for (const [gone, left] of [
   );
   check(!V("open", [1, 5, 5, 1], 1, indoors) && !V("open", [1, 5, 5, 0], 1, out) && !V("open", [1, 5, 5, 0], 1, null), "not against oneself, not outdoors");
   check(V("join", [1, 5], 2, indoors) && !V("join", [1, 5], 1, indoors) && !V("join", [1, 5], 2, out), "someone else joins, indoors");
+  check(
+    !V("mark", [1, 5, 900], 2, out) && !V("mark", [0, 5, 900], 2, indoors) && !V("mark", [1, 0.5, 900], 2, indoors),
+    "no pulling from outdoors or in a bout without a proper name",
+  );
   check(V("mark", [1, 5, 900], 2, indoors) && !V("mark", [1, 5, -1], 2, indoors) && !V("mark", [1, 5, 1.5], 2, indoors), "a pull is a whole positive sum");
   check(
     V("done", [1, 5, 2, 9], 1, out) && !V("done", [1, 5, 2, 9], 2, indoors) && !V("done", [1, 5, 2, 61], 1, indoors),
     "only the host decides, also from the doorstep",
   );
-  check(V("leave", [1, 5], 2, out) && !V("leave", [1, 5, 0], 2, indoors) && !V("roster", [1, 5], 1, indoors), "leaving passes, unused ops do not");
+  check(
+    V("leave", [1, 5, 1], 2, out) &&
+      V("leave", [1, 5, 0], 1, indoors) &&
+      !V("leave", [1, 5, 1], 1, indoors) &&
+      !V("leave", [1, 5], 2, indoors) &&
+      !V("roster", [1, 5], 1, indoors),
+    "leaving passes, only a guest concedes, unused ops do not",
+  );
 }
 {
-  const play = (outcome, inside = true) => {
+  const play = (outcome, { inside = true, money = 50, friend = true } = {}) => {
     const s = m.newState(0, 0, 1);
-    s.stats.money = 50;
+    s.stats.money = money;
     if (inside) {
       s.player.mode = "inside";
       s.interior = { id: "v12", x: 0, y: 0, z: 0, yaw: 0, seat: -1 };
     }
-    m.applyBarGameCommand(s, { type: "bargame", game: "arm", outcome, bet: 10, n: 9, vs: "Aino", friend: true });
+    m.applyBarGameCommand(s, { type: "bargame", game: "arm", outcome, bet: 10, n: 9, vs: "Aino", friend });
     return s;
   };
   const won = play("win"),
@@ -267,7 +373,10 @@ for (const [gone, left] of [
     [won, lost, quit].every((s) => /Aino/.test(s.venueLine)),
     "the lines name the other player",
   );
-  check(play("quit", false).stats.money === 40, "a bout given up at the door is still paid");
+  check(play("quit", { inside: false }).stats.money === 40, "a bout given up at the door is still paid");
+  check(play("quit", { inside: false, friend: false }).stats.money === 50, "a bout against the local still needs the bar");
+  check(play("lose", { money: 4 }).stats.money === 0, "nobody pays more than they have");
+  check(won.venueLine !== play("win", { friend: false }).venueLine, "a friend's bout has its own lines");
 }
 
 if (failures) {

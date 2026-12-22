@@ -774,7 +774,7 @@ export function validBarGame(op: string, data: QuestData, s: WireState | null): 
  *   join  [host, run]                 a player asks for the chair
  *   mark  [host, run, pulled]         a player's own pushes so far, in thousandths of the way to the table
  *   done  [host, run, winner, secs]   host: the bout is decided
- *   leave [host, run]                 the host called it off / the guest got up
+ *   leave [host, run, conceded]       the host called it off / the guest got up; 1 only from a guest who gives up the bout and its stake
  * The room checks the shape and who may send what; a player already out of the door may still send done and leave.
  * Clients compare interiors. Old servers relay it unchecked and old clients ignore it.
  */
@@ -795,7 +795,7 @@ export function validArmDuel(op: string, data: QuestData, sender: number, s: Wir
     case "done":
       return host && data.length === 4 && n(2, 1, 1e7) && n(3, 0, 60);
     case "leave":
-      return data.length === 2;
+      return data.length === 3 && n(2, 0, host ? 0 : 1);
   }
   return false;
 }

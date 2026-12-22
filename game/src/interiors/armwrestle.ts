@@ -139,13 +139,21 @@ export class ArmWrestle implements BarGame {
     const opts = this.stakes(s);
     if (this.ctx.duel.link?.company()) opts.push({ label: "Challenge a player", v: CHALLENGE });
     this.ui.pick("💪 Arm wrestling", `${nm} is ${desc}.${you}<br>`, opts, (v) => {
-      if (v === null) return;
+      if (v === null || this.tableGone(s)) return;
       if (v === CHALLENGE)
         this.ui.pick("💪 Arm wrestling", `${nm} gives up his chair and will be the referee.<br>`, this.stakes(s), (bet) => {
-          if (bet !== null) this.challengeFriend(s, bet);
+          if (bet !== null && !this.tableGone(s)) this.challengeFriend(s, bet);
         });
       else this.start(s, v, nm, sz);
     });
+  }
+
+  /** another player's challenge can arrive while the menu is open */
+  private tableGone(s: SimState): boolean {
+    if (!this.ctx.duel.bout && this.available(s)) return false;
+    this.ui.show("💪 Arm wrestling", OFF_LINE.taken);
+    this.ui.linger(3);
+    return true;
   }
 
   private stakes(s: SimState): { label: string; v: number }[] {

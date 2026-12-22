@@ -19,5 +19,8 @@
  * the server half of a flag.
  */
 
+/** Anime art style prototype: cel shading, ink outlines, painted sky and anime characters (src/render/anime, src/npc/animeHead.ts). */
+export const ANIME_ENABLED: boolean = false;
+
 /** The tow rope follows the machine's measured motion, so a reversing driver no longer drags the skier the wrong way (src/tow). */
 export const TOW_TANDEM_ENABLED: boolean = false;

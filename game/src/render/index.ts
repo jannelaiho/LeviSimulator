@@ -9,6 +9,8 @@ import { yardRange } from "../world/yards";
 import { StylePass, STYLE_L, STYLE_RIM, stylePrefs } from "./style";
 import { dropsFromShadowPass, SHADOW_FLAG_INTERVAL_S } from "./shadowCull";
 import { SHADOW_IDLE_INTERVAL_S, SHADOW_IDLE_SPEED, SHADOW_INTERVAL_S, ShadowCadence } from "./shadowCadence";
+import { ANIME_ENABLED } from "../flags";
+import { ANIME_FINAL_FS } from "./anime/inkPass";
 import { SUN_HAZE_DIR } from "./next/sunHaze";
 import { TERRAIN_SHADE_P } from "./next/terrainShade";
 
@@ -30,11 +32,14 @@ const FinalShader = {
     tBloom3: { value: null as THREE.Texture | null },
     uBloomW: { value: new THREE.Vector3(0, 0, 0) },
     uBloomOn: { value: 0 },
+    uRush: { value: 0 },
   },
   vertexShader: `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `
+  fragmentShader: ANIME_ENABLED
+    ? ANIME_FINAL_FS
+    : `
     uniform sampler2D tDiffuse;
     uniform float uExposure, uNight, uAspect, uTime;
     uniform vec3 uLo, uHi, uLift;
@@ -112,6 +117,8 @@ export class Graphics {
   private shadowCadence = new ShadowCadence();
   private lastFocus = new THREE.Vector3(NaN, 0, 0);
   night = 0;
+  rush = 0;
+  private rushFrom = new THREE.Vector3();
   spec: TierSpec;
 
   constructor(
@@ -191,9 +198,9 @@ export class Graphics {
         c.near = 1;
         c.far = 900;
         c.updateProjectionMatrix();
-        L.shadow.bias = -0.0004;
-        L.shadow.normalBias = 0.05;
-        L.shadow.radius = s.shadowRadius;
+        L.shadow.bias = ANIME_ENABLED ? -0.0008 : -0.0004;
+        L.shadow.normalBias = ANIME_ENABLED ? 0.14 : 0.05;
+        L.shadow.radius = ANIME_ENABLED ? 1.1 : s.shadowRadius;
         L.shadow.needsUpdate = true;
         this.shadowCadence.reset();
       }
@@ -217,9 +224,9 @@ export class Graphics {
         c.passes[0] = want ? this.style : this.renderPass!;
       }
       this.style.setSamples(s.msaa);
-      this.style.aoScale = stylePrefs.lighting ? s.ao : 0;
+      this.style.aoScale = stylePrefs.lighting && !ANIME_ENABLED ? s.ao : 0;
       this.style.line = s.outlines && stylePrefs.outlines ? 1 : 0;
-      this.style.lineFar = s.ao > 0 ? 150 : 110;
+      this.style.lineFar = ANIME_ENABLED ? 420 : s.ao > 0 ? 150 : 110;
     }
     // Three allocates different framebuffers for multisampling. Dispose before changing the count.
     const samples = want ? 0 : s.msaa;
@@ -314,6 +321,12 @@ export class Graphics {
 
   update(dt: number, focus: THREE.Vector3, probeQuality = true): void {
     this.time += dt;
+    if (ANIME_ENABLED && dt > 0) {
+      const speed = this.rushFrom.distanceTo(focus) / dt;
+      this.rushFrom.copy(focus);
+      const want = speed < 80 ? THREE.MathUtils.smoothstep(speed, 8, 22) : 0;
+      this.rush += (want - this.rush) * Math.min(1, dt * 3);
+    }
     if (probeQuality) quality.probe(dt * 1000, true);
     const s = this.spec;
     const L = this.findLight();
@@ -396,6 +409,14 @@ export class Graphics {
           this.bloom.strength *= 1.0;
         } else this.bloom.radius = 0.35;
         u.uBloomOn.value = this.bloom.enabled && !this.bloom.skip ? 1 : 0;
+        if (ANIME_ENABLED) {
+          this.bloom.skip = false;
+          this.bloom.threshold = outdoor ? 2.6 - 1.2 * this.night : 1.2;
+          this.bloom.strength = outdoor ? 0.16 + 0.12 * this.night : 0.25;
+          this.bloom.radius = 0.7;
+          u.uBloomOn.value = this.bloom.enabled ? 1 : 0;
+          u.uRush.value = outdoor ? this.rush : 0;
+        }
         this.bloom.weights(u.uBloomW.value as THREE.Vector3);
       }
       this.renderer.info.autoReset = false;

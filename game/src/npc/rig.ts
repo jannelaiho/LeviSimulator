@@ -6,6 +6,8 @@ import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth
 import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
+import { ANIME_ENABLED } from "../flags";
+import { ANIME_HEAD_SCALE, animeFace, EYE_SHUT_Y } from "./animeHead";
 import type { Look } from "./rigTypes";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
@@ -465,7 +467,7 @@ function rough(g: THREE.BufferGeometry, r: number, force = false): THREE.BufferG
   return g;
 }
 const quilt = (y: number, period: number) => Math.abs(Math.cos((Math.PI * y) / period));
-const quiltShade = (y: number, period: number) => 0.8 + 0.2 * Math.min(1, quilt(y, period) * 2.6);
+const quiltShade = (y: number, period: number) => (ANIME_ENABLED ? (quilt(y, period) < 0.2 ? 0.55 : 1) : 0.8 + 0.2 * Math.min(1, quilt(y, period) * 2.6));
 
 const TORSO_C: [number, number, number, number][] = [
   [-0.17, 0.156, 0.116, 2.3],
@@ -484,6 +486,13 @@ const TORSO_C: [number, number, number, number][] = [
   [0.565, 0.115, 0.083, 2.2],
   [0.585, 0.076, 0.07, 2.1],
 ];
+if (ANIME_ENABLED)
+  for (const r of TORSO_C) {
+    const y = r[0];
+    const k = y < -0.12 ? 1 : 0.88;
+    r[1] *= k;
+    r[2] *= k;
+  }
 const TORSO_B: [number, number, number, number][] = [
   [-0.17, 0.138, 0.098, 2.2],
   [-0.15, 0.147, 0.104, 2.2],
@@ -846,31 +855,45 @@ function headGeo(): THREE.BufferGeometry {
       .rotateX(0.45)
       .translate(0, 0.12, 0.095),
   );
-  const g = merge(
-    skull,
-    jaw,
-    chin,
-    bridge,
-    tip,
-    wingL,
-    wingR,
-    earL,
-    earR,
-    ...eyes,
-    browL,
-    browR,
-    neck,
-    smile,
-    oMouth,
-    flat,
-    beard,
-    tache,
-    hair,
-    burnL,
-    burnR,
-    ...braids,
-    pony,
-  );
+  const anime = ANIME_ENABLED
+    ? animeFace({
+        skin: (g, c = WHITE, feat = 0) => prep(g, c, INST, feat),
+        hair: (g, c = WHITE, feat = 0) => prep(g, c, ACC, feat),
+        fixed: (g, c, feat = 0) => fixed(g, c, feat),
+        eye: (g, c) => fixed(g, c, 0, BLINK, EYE_SHUT_Y),
+        HAIR: FEAT.HAIR,
+        SMILE: FEAT.SMILE,
+        MOUTH_O: FEAT.MOUTH_O,
+        FLAT: FEAT.FLAT,
+      })
+    : null;
+  const g = anime
+    ? merge(...anime, beard, tache, ...braids, pony)
+    : merge(
+        skull,
+        jaw,
+        chin,
+        bridge,
+        tip,
+        wingL,
+        wingR,
+        earL,
+        earR,
+        ...eyes,
+        browL,
+        browR,
+        neck,
+        smile,
+        oMouth,
+        flat,
+        beard,
+        tache,
+        hair,
+        burnL,
+        burnR,
+        ...braids,
+        pony,
+      );
   rough(g, 0.62);
   return g;
 }
@@ -924,6 +947,7 @@ function beanieGeo(): THREE.BufferGeometry {
     .rotateX(-0.45)
     .translate(0, 0.186, -0.116);
   const g = merge(dome, cuff, stripe, trim, pom, gStrap, gFrame, gLens, flameBand, ...hatFlames).translate(0, 0.04, 0);
+  if (ANIME_ENABLED) return rough(g.scale(0.98, 1.02, 1.04).translate(0, 0.024, 0.006), 0.95);
   return rough(g.scale(0.84, 1, 0.93), 0.95);
 }
 function lensShade(g: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -1496,8 +1520,10 @@ function geometries(): THREE.BufferGeometry[] {
 
 const NPC_TIME = { value: 0 };
 
-export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
+export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMaterial | THREE.MeshLambertMaterial {
+  const m = ANIME_ENABLED
+    ? new THREE.MeshLambertMaterial({ vertexColors: true })
+    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
   m.defines = { ...(m.defines ?? {}), STYLE_RIM: "" };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNpcGlow = glow;
@@ -1565,7 +1591,7 @@ vNpcP = position;
   // dyed-fabric grade: take the edge off saturated / pure-white palette colours (looks from any module)
   if (src < 0.5 || src > 1.5) {
     float l = dot(ic, vec3(0.299, 0.587, 0.114));
-    ic = mix(vec3(l), ic, 0.9) * 0.96;
+    ic = mix(vec3(l), ic, ${ANIME_ENABLED ? "1.12" : "0.9"}) * 0.96;
   }
   vColor.rgb *= ic;
 }`,
@@ -1587,7 +1613,7 @@ if (iParams.w > 0.99) transformed += npcBare.xyz;
   float an = npcTone.z;
   if (an > 0.5 && an < 1.5) {
     float bl = step(0.955, fract(uNpcTime * 0.29 + iParams.y * 7.0));
-    transformed.y = mix(transformed.y, 0.13, bl * 0.85);
+    transformed.y = mix(transformed.y, npcTone.w > 0.0 ? npcTone.w : 0.13, bl * 0.85);
   } else if (an > 1.5 && an < 3.5) {
     float wob = an > 2.5 ? 1.0 : 0.0;
     float ph = uNpcTime * mix(4.2, 7.5, wob) + iParams.y * 40.0;
@@ -1620,13 +1646,13 @@ void main() {`,
   // subtle fabric / skin mottling, faded out where it would alias (far away)
   vec3 q = vNpcP * 34.0;
   float fade = clamp(1.6 - length(fwidth(q)), 0.0, 1.0);
-  diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * 0.11 * fade;
+  diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * ${ANIME_ENABLED ? "0.0" : "0.11"} * fade;
 }`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vNpcRough;")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
   };
-  m.customProgramCacheKey = () => "npc-crowd-5-pbr";
+  m.customProgramCacheKey = () => (ANIME_ENABLED ? "npc-crowd-anime" : "npc-crowd-5-pbr");
   return m;
 }
 
@@ -1951,6 +1977,7 @@ export class CharacterBatch {
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
     this.put(PART.LowBody, Xm, look.jacket);
     loc(Hm, Tm, 0, NECK_Y, 0, -pose.headPitch, pose.headYaw, 0, "YXZ");
+    if (ANIME_ENABLED) Hm.scale(_s.setScalar(ANIME_HEAD_SCALE));
     this.put(PART.LowHead, Hm, look.skin, look.hat);
     if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
     for (let s = -1; s <= 1; s += 2) {
@@ -1973,10 +2000,11 @@ export class CharacterBatch {
   private addNear(x: number, y: number, z: number, yaw: number, ground: number, pose: Pose, look: Look, head: THREE.Vector3 | undefined, lite: boolean): void {
     const sc = look.scale;
     const stoop = look.stoop ?? 0;
-    const lk = look.limb ?? 1;
+    const lk = (look.limb ?? 1) * (ANIME_ENABLED ? 0.86 : 1);
     loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
     this.blob(x, ground, z, yaw, pose, sc);
-    this.put(PART.Pelvis, Pm, look.pants);
+    if (ANIME_ENABLED) this.put(PART.Pelvis, Xm.copy(Pm).scale(_s.set(0.84, 1, 0.8)), look.pants);
+    else this.put(PART.Pelvis, Pm, look.pants);
     loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
     const knit = look.knit && !look.bare ? 1 : 0;
@@ -1986,6 +2014,7 @@ export class CharacterBatch {
     if (!look.bare && !knit) this.put(PART.Scarf, Tm, look.scarf);
     if (pose.badge) this.put(PART.Badge, Xm, WHITE);
     loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
+    if (ANIME_ENABLED) Hm.scale(_s.setScalar(ANIME_HEAD_SCALE));
     if (lite) this.put(PART.LowHead, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
     else this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
     if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
@@ -2002,7 +2031,7 @@ export class CharacterBatch {
       loc(
         Sm,
         Tm,
-        s * SHOULDER_X * look.bulk,
+        s * SHOULDER_X * look.bulk * (ANIME_ENABLED ? 0.87 : 1),
         0.48,
         0,
         L ? pose.shL : pose.shR,

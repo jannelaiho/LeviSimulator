@@ -7,6 +7,9 @@ import { weather } from "../render/weather";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
 import { quality } from "../render/quality";
 import { place } from "../place";
+import { ANIME_ENABLED } from "../flags";
+import { animePalette, animeCloudTones } from "../render/anime/palette";
+import { ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "../render/anime/skyPaint";
 import { sunAltAz, type SunPos } from "../season/solar";
 
 const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
@@ -52,6 +55,7 @@ const LOW_SUN = {
   dir: new THREE.Color("#ff9448"),
   glow: new THREE.Color("#ffb47a"),
 };
+if (ANIME_ENABLED) animePalette({ NIGHT, TWILIGHT, SUNNY, LOW_SUN });
 const _sunDir = new THREE.Vector3();
 const _pos: SunPos = { alt: 0, az: 0 };
 const DEG = Math.PI / 180;
@@ -115,6 +119,7 @@ export class Sky {
         uCloudLit: { value: new THREE.Color() },
         uCloudDark: { value: new THREE.Color() },
         uCirrus: { value: 0 },
+        uDay: { value: 0 },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -129,7 +134,7 @@ export class Sky {
         uniform vec3 uMid;
         uniform float uRidge, uPaint;
         uniform vec3 uSunDir, uCloudLit, uCloudDark;
-        uniform float uSunAmt, uCover, uOct, uCirrus;
+        uniform float uSunAmt, uCover, uOct, uCirrus, uDay;
         uniform vec2 uCloudOff;
         varying vec3 vDir;
         float hash(vec2 p) {
@@ -157,7 +162,10 @@ export class Sky {
           float h = 0.5 * sin(a * 3.0 + s) + 0.3 * sin(a * 7.0 + s * 2.3) + 0.17 * sin(a * 13.0 + s * 4.1) + 0.08 * sin(a * 29.0 + s * 1.7);
           return h * 0.5 + 0.5;
         }
-        void main() {
+        ${
+          ANIME_ENABLED
+            ? ANIME_SKY_MAIN
+            : `void main() {
           vec3 d = normalize(vDir);
           float el = max(d.y, 0.0);
           vec3 col = mix(uHorizon, uZenith, pow(el, 0.45));
@@ -235,6 +243,7 @@ export class Sky {
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
+        }`
         }`,
       side: THREE.BackSide,
       depthWrite: false,
@@ -271,11 +280,13 @@ export class Sky {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           ${FAR_Z}
           float big = step(0.93, seed);
-          gl_PointSize = 1.4 + big * 1.6;
+          gl_PointSize = ${ANIME_ENABLED ? "2.4 + big * (5.0 + 9.0 * fract(seed * 91.0))" : "1.4 + big * 1.6"};
           vB = (0.35 + 0.65 * fract(seed * 13.7)) * (0.75 + 0.25 * sin(uTime * (1.5 + seed * 4.0) + seed * 40.0));
           vB *= smoothstep(0.0, 0.25, position.y / 90.0);
         }`,
-      fragmentShader: `
+      fragmentShader: ANIME_ENABLED
+        ? ANIME_STAR_FRAGMENT
+        : `
         uniform float uAlpha;
         varying float vB;
         void main() {
@@ -441,6 +452,7 @@ export class Sky {
 
   private setClouds(t: number, s: number, cl: number, bz: number): void {
     const u = this.domeMat.uniforms;
+    u.uDay.value = Math.max(t, s);
     const lit = u.uCloudLit.value as THREE.Color;
     lit
       .copy(CLOUD_LIT_NIGHT)
@@ -452,6 +464,7 @@ export class Sky {
       .copy(u.uMid.value as THREE.Color)
       .multiplyScalar(0.8)
       .lerp(lit, 0.12);
+    if (ANIME_ENABLED) animeCloudTones(lit, u.uCloudDark.value as THREE.Color, t, s, cl);
     // wisps only by day: at night a clear sky stays cloudless, so the stars and aurora drawn over the dome are not covered
     u.uCover.value = 0.92 * cl + 0.18 * (1 - cl) * Math.max(t, s);
     u.uOct.value = quality.tier === "low" ? 3 : 5;

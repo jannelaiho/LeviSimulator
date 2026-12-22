@@ -1,5 +1,8 @@
 // so the "Stylised lighting" toggle is one write per frame and never recompiles anything.
 import * as THREE from "three";
+import { ANIME_ENABLED } from "../flags";
+import { CEL_RAMP_GLSL, patchCelShading } from "./anime/celShade";
+import { ANIME_COMPOSE_FS } from "./anime/inkPass";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
 export const STYLE_L = new Float32Array([0, 0, 0, 0]);
@@ -10,13 +13,18 @@ const C = THREE.ShaderChunk as Record<string, string>;
 C.lights_pars_begin += `
 uniform vec4 styleL;
 uniform vec4 styleRim;
-float styleRamp( float x ) {
+${
+  ANIME_ENABLED
+    ? CEL_RAMP_GLSL
+    : `float styleRamp( float x ) {
   // three soft steps (lit / half tone / shade) with smooth, not cel-hard, transitions
   float b = x * 3.0;
   float s = ( floor( b ) + smoothstep( 0.28, 0.72, fract( b ) ) ) / 3.0;
   return mix( x, s, styleL.x );
+}`
 }
 `;
+if (ANIME_ENABLED) patchCelShading();
 const DOT_NL = "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );";
 for (const k of ["lights_lambert_pars_fragment", "lights_phong_pars_fragment", "lights_physical_pars_fragment"]) {
   if (C[k].includes(DOT_NL)) C[k] = C[k].replace(DOT_NL, "float dotNL = styleRamp( saturate( dot( geometryNormal, directLight.direction ) ) );");
@@ -216,7 +224,7 @@ export class StylePass extends Pass {
     });
     this.compMat = new THREE.ShaderMaterial({
       ...common,
-      fragmentShader: COMP_FS,
+      fragmentShader: ANIME_ENABLED ? DEPTH_FNS + ANIME_COMPOSE_FS : COMP_FS,
       uniforms: {
         tColor: { value: this.rt.texture },
         tDepth: { value: depth },
@@ -248,7 +256,7 @@ export class StylePass extends Pass {
     (this.aoMat.uniforms.uDepthSize.value as THREE.Vector2).set(w, h);
     this.sizeAO();
     (this.compMat.uniforms.uTexel.value as THREE.Vector2).set(1 / w, 1 / h);
-    this.compMat.uniforms.uLineW.value = Math.max(1, Math.round(h / 900));
+    this.compMat.uniforms.uLineW.value = ANIME_ENABLED ? h / 900 : Math.max(1, Math.round(h / 900));
   }
 
   private sizeAO(): void {

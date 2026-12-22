@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { ANIME_ENABLED } from "../flags";
+import { ANIME_AURORA_MAIN } from "./anime/skyPaint";
 
 const R = 80;
 
@@ -63,7 +65,10 @@ export class Aurora {
         varying float vFold;
         float h1(float n) { return fract(sin(n) * 43758.5453); }
         float n1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
-        void main() {
+        ${
+          ANIME_ENABLED
+            ? ANIME_AURORA_MAIN
+            : `void main() {
           float u = vUv.x, v = vUv.y;
           float t = uTime + vIdx * 17.0;
           float x = u * 12.0;
@@ -108,6 +113,7 @@ export class Aurora {
           #endif
           gl_FragColor = vec4(lit, 1.0);
           #include <colorspace_fragment>
+        }`
         }`,
       transparent: true,
       blending: THREE.AdditiveBlending,

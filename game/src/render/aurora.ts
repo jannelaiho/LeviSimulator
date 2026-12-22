@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { lowGradeUniforms } from "./lowGrade";
 
 const R = 80;
 
@@ -26,7 +27,7 @@ export class Aurora {
   constructor(low = false) {
     this.low = low;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uStrength: { value: 1 }, uActivity: { value: 0.8 } },
+      uniforms: { ...lowGradeUniforms(), uTime: { value: 0 }, uStrength: { value: 1 }, uActivity: { value: 0.8 } },
       defines: low ? { AURORA_LOW: 1 } : {},
       vertexShader: `
         attribute vec4 curtain; // a0, a1, base, height
@@ -107,6 +108,7 @@ export class Aurora {
           lit = lit / (1.0 + 0.45 * lit);
           #endif
           gl_FragColor = vec4(lit, 1.0);
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
       transparent: true,

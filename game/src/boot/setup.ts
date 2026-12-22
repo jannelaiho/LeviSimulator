@@ -262,7 +262,8 @@ export function bootUi(g: Game): void {
       toggleMap(g, false);
       host.get("phone").openApp("taxi");
     } else {
-      events.onKey(a === "ping" ? "KeyL" : "KeyJ", { shiftKey: a === "arrow" } as KeyboardEvent, state, commands);
+      if (a === "ping") events.dropPing(state);
+      else events.onKey("KeyJ", { shiftKey: a === "arrow" } as KeyboardEvent, state, commands);
       for (const t of state.events) hud.toast(t);
       state.events.length = 0;
     }

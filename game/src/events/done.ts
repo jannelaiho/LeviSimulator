@@ -16,6 +16,12 @@ export function loadClaimed(key: string): string {
   }
 }
 
+export function recallClaimed(key: string): string {
+  const id = loadClaimed(key);
+  if (id) doneEncounters.add(id);
+  return id;
+}
+
 export function saveClaimed(key: string, id: string): void {
   try {
     localStorage.setItem(key, id);

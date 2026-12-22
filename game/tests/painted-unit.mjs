@@ -92,13 +92,22 @@ camera.position.set(3, 4, 5);
 const picture = { uExposure: { value: 1.3 }, uBloomOn: { value: 1 } };
 const bloom = { skip: false };
 const lightSteps = new Float32Array([0.5, 0.35, 0, 0]);
-painted.artOnFrame()({ camera, picture, bloom, lightSteps });
+const scene = new T.Scene();
+painted.artOnFrame()({ scene, camera, picture, bloom, lightSteps });
 ok(bloom.skip && picture.uBloomOn.value === 0 && lightSteps.every((v) => v === 0), "there is no glow");
 ok(brush.uniforms.uCamWorld.value.elements[12] === 3 && brush.uniforms.uLight.value === 1.3, "the brush follows the camera and the exposure");
-painted.artOnFrame()({ camera, picture: null, bloom: null, lightSteps });
+painted.artOnFrame()({ scene, camera, picture: null, bloom: null, lightSteps });
 ok(brush.uniforms.uRoom.value === 1, "indoors the brush follows the boards");
-painted.artOnFrame()({ camera, picture, bloom, lightSteps, outdoor: true });
+painted.artOnFrame()({ scene, camera, picture, bloom, lightSteps, outdoor: true });
 ok(brush.uniforms.uRoom.value === 0, "outdoors it does not");
+const clearReach = brush.uniforms.uFog.value.x;
+scene.fog = new T.Fog(0, 4, 62);
+painted.artOnFrame()({ scene, camera, picture, bloom, lightSteps, outdoor: true });
+ok(clearReach > 1e5 && brush.uniforms.uFog.value.x === 4 && brush.uniforms.uFog.value.y === 62, "the brush knows how far the fog lets it see");
+ok(
+  /if \(open_\(d0\)\) \{ gl_FragColor = vec4\(sky\(/.test(brush.fragmentShader) && /-viewZ\(d\) >= uFog\.y/.test(brush.fragmentShader),
+  "what the fog hides is painted as sky",
+);
 
 const roomShader = (m) => {
   const { vertexShader, fragmentShader } = m.THREE.ShaderLib.lambert;

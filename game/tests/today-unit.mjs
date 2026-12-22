@@ -72,6 +72,7 @@ const model = {
     when: "in 5 min",
     live: false,
   },
+  run: null,
   quest: { id: "m", name: "Jonna", x: 0, z: 0, ready: true },
 };
 const html = renderToday(model, acts);
@@ -80,4 +81,12 @@ check(html.includes("Do &lt;it&gt;"), "text is escaped");
 check(html.includes("Taxi there · €12") && html.split("Taxi there").length === 2, "taxi shows only where a fare exists");
 check(html.includes("Clear marker") && html.includes("waiting for your report"), "a marked spot offers to clear; a ready quest says so");
 check(!renderToday({ ...model, haveGoals: false, happening: null, quest: null }, acts).includes("Next happening"), "no happening, no section");
+const run = { id: "dayrun", title: "Down & out", course: "Piste 1", rule: "Fastest.", result: "", x: 9, z: 0 };
+const before = renderToday({ ...model, run }, acts);
+check(
+  before.includes("Down &amp; out") && /data-a="taxi" data-id="dayrun"/.test(before) && !before.includes('data-a="run"'),
+  "the run of the day can be found before it is done",
+);
+const after = renderToday({ ...model, run: { ...run, result: "1:02.3" } }, acts);
+check(after.includes("1:02.3") && after.includes('data-a="run"') && !after.includes('data-id="dayrun"'), "a finished run shows its result instead");
 process.exit(failures ? 1 : 0);

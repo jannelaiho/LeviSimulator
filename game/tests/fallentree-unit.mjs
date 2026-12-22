@@ -17,7 +17,7 @@ const out = await build({
 });
 const glue = await build({
   stdin: {
-    contents: `export { FallenTree, default as feature } from "./src/fallentree/fallentree.feature.ts"; export { KnockNet } from "./src/props/knockNet.ts"; export { missedRenames } from "./src/net/renames.ts"; export { seedDay } from "./src/events/schedule.ts";`,
+    contents: `export { FallenTree, default as feature } from "./src/fallentree/fallentree.feature.ts"; export { KnockNet } from "./src/props/knockNet.ts"; export { missedRenames } from "./src/net/renames.ts"; export { seedDay } from "./src/events/schedule.ts"; export { doneEncounters } from "./src/events/done.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -268,7 +268,11 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     ok(v.tree.job.work === 10, "and a friend met there again counts from the start");
     v.tree.receive(2, "Benny", "done", [G.seedDay(world)]);
     const open = v.rec.fixed.length === 0;
+    v.tree.update(1, world, 715);
+    ok(G.doneEncounters.has(world.id), "an open road counts as dealt with");
     v.tree.welcome("levi-3");
+    v.tree.update(1, world, 716);
+    ok(!G.doneEncounters.has(world.id), "and no longer does in a room where the tree still lies there");
     ok(open && !v.tree.job.cleared && v.rec.fixed.length === 14, "a road opened in one room is still blocked in the next");
   }
   {
@@ -330,6 +334,19 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     };
     const tree = G.feature.mount(ctx);
     new G.KnockNet(net);
+    {
+      const st = {};
+      const paid = [];
+      ctx.npcs.bubbles.say = () => {};
+      Object.assign(ctx, { state: () => st, push: (c) => paid.push(c) });
+      const own = { ...h, id: "9:tree:0", start: 5000, end: 5180 };
+      tree.update(1, own, 5010);
+      for (let i = 1; i <= 3; i++) tree.job.press(beat(i));
+      tree.job.open(tree.job.day);
+      tree.update(1, own, 5011);
+      tree.update(1, own, 5012);
+      ok(st.deeds?.tree === 1 && paid.length === 1, "helping to clear the tree pays once and counts towards the achievement once");
+    }
     tree.update(1, h, 610);
     const day = G.seedDay(h);
     net.onWelcome("levi-1", false);

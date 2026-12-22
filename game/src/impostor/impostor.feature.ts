@@ -1,5 +1,5 @@
 import { deed } from "../sim/deeds";
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
 import * as THREE from "three";
 import { audio, type PlayOpts } from "../audio";
 import { Repeat } from "../audio/repeat";
@@ -54,7 +54,7 @@ export class Impostor {
   private flee = 0;
   private fleeFrom = -1;
   private forced = false;
-  private claimed = loadClaimed(CLAIMED_KEY);
+  private claimed = recallClaimed(CLAIMED_KEY);
   private readonly stride = new Repeat(0.2);
 
   constructor(

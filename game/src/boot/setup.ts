@@ -35,6 +35,7 @@ import { Profiles } from "../profiles";
 import { initPwa } from "../ui/pwa";
 import { watchContextLoss } from "../render/contextLoss";
 import { quality } from "../render/quality";
+import { artOwnsScreen } from "../art/hooks";
 import { smoothEdgesAtBoot, watchSmoothRun } from "../render/smoothEdges";
 import { FeatureHost } from "../features/host";
 import { FEATURES } from "../features/registry";
@@ -51,7 +52,7 @@ export const saveGame = (g: Game): void => {
 export async function bootCore(g: Game): Promise<void> {
   const app = document.getElementById("app")!;
   installStaticGroups();
-  const antialias = smoothEdgesAtBoot(TOUCH, quality.tier);
+  const antialias = !artOwnsScreen() && smoothEdgesAtBoot(TOUCH, quality.tier);
   if (TOUCH && antialias) watchSmoothRun();
   // Mobile WebKit is sensitive to GPU memory spikes at game start: pixel ratio 1 on touch.
   const renderer = new THREE.WebGLRenderer({ antialias });

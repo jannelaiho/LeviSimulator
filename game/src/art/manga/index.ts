@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { castWorld } from "../castMap";
 import type { ArtStyle } from "../hooks";
 import { gigGear } from "./gear";
 import { PAGE } from "./page";
@@ -13,6 +14,7 @@ const LOWEST_SUN = 0.55;
 export default {
   setup: patchChunks,
   screen: () => new MangaScreen(),
+  onWorld: castWorld,
   onSky(sky) {
     PAGE.hour = sky.hours;
     sky.group.visible = false;

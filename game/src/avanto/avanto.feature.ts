@@ -3,7 +3,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { screenExtra } from "../player/effects";
 import { reportScore } from "../scores/report";
 import { TOUCH } from "../ui/device";
-import { prefs } from "../ui/prefs";
+import { swayOn } from "../comfort/motion";
 import { typesIntoField } from "../ui/typing";
 import {
   AVANTO_BOARD,
@@ -317,13 +317,13 @@ function installLate(st: AvantoState): void {
   // after the camera is placed for the frame, so the rig overwrites the shiver again next frame
   st.ctx.onFrame("late", (f) => {
     if (!st.dare) {
-      if (st.wobble > 0 && prefs.shake) st.ctx.camera.rotation.z += wobbleRoll(st.wobble, f.clock);
+      if (st.wobble > 0 && swayOn()) st.ctx.camera.rotation.z += wobbleRoll(st.wobble, f.clock);
       return;
     }
     if (st.jolt > 0) st.jolt -= f.dt;
     const k = Math.min(1, shiver(st.dare) + (st.jolt > 0 ? (st.jolt / JOLT) * 0.5 : 0));
     setBlur(st, Math.round(Math.max(0, (k - BLUR_FROM) / (1 - BLUR_FROM)) * BLUR_STEPS));
-    if (!prefs.shake || k <= 0) return;
+    if (!swayOn() || k <= 0) return;
     const t = f.clock * SHIVER_RATE;
     const a = k * SHIVER_ROT;
     st.ctx.camera.rotation.z += Math.sin(t) * a;

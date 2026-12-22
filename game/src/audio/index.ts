@@ -311,7 +311,11 @@ export class GameAudio {
     this.startBeds();
   }
 
+  /** Told of every named sound, also when the sound itself is off. */
+  heard: ((name: string, pos: Vec3Like | null | undefined) => void) | null = null;
+
   play(name: string, pos?: Vec3Like | null, opts: PlayOpts = {}): boolean {
+    this.heard?.(name, pos);
     const e = this.e;
     if (!e || !hasSfx(name)) return false;
     if (e.ctx.state !== "running" && !(e.ctx instanceof OfflineAudioContext)) return false;

@@ -1,4 +1,5 @@
 import { prefs } from "../ui/prefs";
+import { calmMotion, swayOn } from "../comfort/motion";
 import * as THREE from "three";
 import type { PlayerState } from "../sim";
 
@@ -155,7 +156,7 @@ export class CameraRig {
     dist *= 1 - SPEED_CLOSE * sk;
     if (aim > 0) dist += (2.1 - dist) * aim;
     this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
-    const big = skiing && !p.grounded && aim <= 0 && this.idle > 0.8 && p.airTime > BIG_AIR_T && py - heightAt(px, pz) > BIG_AIR_H;
+    const big = !calmMotion() && skiing && !p.grounded && aim <= 0 && this.idle > 0.8 && p.airTime > BIG_AIR_T && py - heightAt(px, pz) > BIG_AIR_H;
     if (big && this.bigK < 0.02) this.bigSide = (p.trick?.sv ?? 0) < 0 ? -1 : 1;
     this.bigK += ((big ? 1 : 0) - this.bigK) * (1 - Math.exp(-(big ? 2.2 : 3) * dt));
     if (this.bigK < 1e-3) this.bigK = 0;
@@ -177,7 +178,7 @@ export class CameraRig {
     this.rollAndShake(p, skiing, sk, dt, time);
     this.updateFov(sk, dt);
     const d = intox / 100;
-    if (d > 0.1) {
+    if (d > 0.1 && swayOn()) {
       const roll = Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4;
       this.camera.rotateZ(roll * (d - 0.1) * 0.25);
     }
@@ -314,7 +315,7 @@ export class CameraRig {
     if (cy < ground) cy = ground;
 
     const d = intox / 100;
-    if (d > 0.15 && prefs.shake) {
+    if (d > 0.15 && swayOn()) {
       const a = (d - 0.15) * 1.2;
       cx += Math.sin(time * 0.9) * a;
       cy += Math.sin(time * 1.3 + 1) * a * 0.4;
@@ -349,7 +350,7 @@ export class CameraRig {
       this.airT += dt;
       this.airVy = Math.min(this.airVy, p.vy);
     } else {
-      if (skiing && this.airT > 0.2) this.dipV -= Math.min(2.4, Math.max(0, -this.airVy - 1) * 0.22);
+      if (skiing && this.airT > 0.2 && !calmMotion()) this.dipV -= Math.min(2.4, Math.max(0, -this.airVy - 1) * 0.22);
       this.airT = 0;
       this.airVy = 0;
     }
@@ -378,9 +379,9 @@ export class CameraRig {
   }
 
   private rollAndShake(p: PlayerState, skiing: boolean, sk: number, dt: number, time: number): void {
-    this.roll += ((skiing && p.grounded ? -p.steer * sk * 0.045 : 0) - this.roll) * (1 - Math.exp(-4 * dt));
+    this.roll += ((skiing && p.grounded && !calmMotion() ? -p.steer * sk * 0.045 : 0) - this.roll) * (1 - Math.exp(-4 * dt));
     if (Math.abs(this.roll) > 1e-4) this.camera.rotateZ(this.roll);
-    if (skiing && p.grounded && sk > 0.01 && prefs.shake) {
+    if (skiing && p.grounded && sk > 0.01 && swayOn()) {
       const vx = p.vx,
         vz = p.vz,
         sp = Math.hypot(vx, vz);
@@ -411,7 +412,7 @@ export class CameraRig {
       this.camera.updateProjectionMatrix();
       this.fovBase = 0;
     } else {
-      this.fovAdd += (SPEED_FOV * sk - this.fovAdd) * (1 - Math.exp(-2 * dt));
+      this.fovAdd += ((calmMotion() ? 0 : SPEED_FOV * sk) - this.fovAdd) * (1 - Math.exp(-2 * dt));
       const add = this.fovAdd > 0.02 ? this.fovAdd : 0;
       if (add !== this.fovSet) {
         this.camera.fov = prefs.fov + add;

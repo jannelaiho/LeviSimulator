@@ -1,3 +1,5 @@
+import { prefs } from "./prefs";
+
 export interface Sub {
   el: HTMLDivElement;
   key: string;
@@ -69,6 +71,7 @@ class Strip {
   }
 
   offer(text: string, who: string | undefined, prio: number, seconds: number): Sub | null {
+    if (prefs.subtitles === "off") return null;
     const now = performance.now() / 1000;
     const key = (who ?? "") + "|" + text;
     const same = this.live.find((s) => s.key === key && !s.dying);

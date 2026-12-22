@@ -9,6 +9,8 @@ import { STYLE_COPY } from "../sim/venueStyle";
 import { CLUB_COPY, type ClubConcept } from "../sim/clubs";
 import { ClubFx } from "./clubFx";
 import { lampFrame } from "./lamps";
+import { CALM_BAR_S, CALM_PULSE, LampPulse } from "../comfort/flashes";
+import { calmMotion, swayOn } from "../comfort/motion";
 import { venueHasTag } from "../place/venues";
 import { wx } from "../weather/state";
 import { isTuikku, tuikkuMenu } from "./tuikku";
@@ -290,6 +292,7 @@ export class InteriorSystem {
   readonly bar: BarGames;
   readonly fight: BarFight;
   private clubFx: ClubFx;
+  private lampPulse = new LampPulse();
   private musicBar0 = 0;
   private musicIdle = 99;
 
@@ -1346,8 +1349,11 @@ export class InteriorSystem {
     this.musicIdle = mBar !== this.musicBar0 ? 0 : this.musicIdle + dt;
     this.musicBar0 = mBar;
     const live = this.musicIdle < 0.5 && this.music.currentId !== "sauna";
-    const beat = live ? audio.musicBeat() : Math.max(0, 1 - (((clock * 126) / 60) % 1) * 5);
-    const bar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // never negative / NaN (count-ins)
+    const calm = calmMotion();
+    const songBar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // never negative / NaN (count-ins)
+    const kick = this.lampPulse.level(live ? audio.musicBeat() : Math.max(0, 1 - (((clock * 126) / 60) % 1) * 5), dt);
+    const bar = calm ? clock / CALM_BAR_S : songBar;
+    const beat = calm ? CALM_PULSE : kick;
     for (const a of b.anims) a({ t, dt, beat, bar });
     if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440));
     const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1;
@@ -1481,7 +1487,7 @@ export class InteriorSystem {
       cz = tgt.z + sz * dist;
     const floor = e.col.floorAt(cx, cz) + 0.35;
     if (cy < floor) cy = floor;
-    const dr = intox / 100;
+    const dr = swayOn() ? intox / 100 : 0;
     if (dr > 0.15) {
       const a = (dr - 0.15) * 0.4;
       cx += Math.sin(time * 0.9) * a;

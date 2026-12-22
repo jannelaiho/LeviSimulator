@@ -10,7 +10,7 @@ import { SKI_POIS } from "../ui/skiPois";
 import { LOW_END, PHONE } from "../ui/device";
 import { type EdgeOut, LabelBoxes, type MapView, distanceKey, distanceText, edgeArrow, screenX, screenY } from "./mapMath";
 import type { Place } from "./mapData";
-import { FONT, LOOK, PAL, TARGET_COLOR, drawMe, drawPlaceIcon, drawPlayerDot, drawTarget, haloText } from "./mapPaint";
+import { FONT, LOOK, PAL, TARGET_COLOR, drawMe, drawPlaceIcon, drawPlayerDot, drawTarget, haloText, traceMark } from "./mapPaint";
 import { drawLabels, LabelFonts } from "./mapLabels";
 import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
@@ -310,8 +310,7 @@ export class MiniMap {
       const x = screenX(v, m.x) * pr,
         y = screenY(v, m.z) * pr;
       if (x < 0 || y < 0 || x > S || y > S) continue;
-      c.beginPath();
-      c.arc(x, y, 4 * pr, 0, TAU);
+      traceMark(c, m.kind, x, y, 4 * pr);
       c.fillStyle = TARGET_COLOR[m.kind] ?? "#fff";
       c.fill();
       c.lineWidth = 1.2 * pr;
@@ -472,7 +471,7 @@ export class MiniMap {
     const x = (e.x + SIZE / 2) * pr,
       y = (e.y + SIZE / 2) * pr;
     if (e.inside) {
-      drawTarget(c, x, y, col, 5 * pr, performance.now() / 1000);
+      drawTarget(c, x, y, col, 5 * pr, performance.now() / 1000, tg.kind);
       return;
     }
     c.save();

@@ -1,5 +1,6 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { build } from "esbuild";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 installBrowserStubs();
@@ -10,7 +11,10 @@ const out = await build({
 export * as THREE from "three";
 export { surfaceOf, surfaceAttributes, surfacePixels, surfaceMaterial, TILE, LOG_COURSE, UV_RANGE } from "./src/interiors/surfaces.ts";
 export { buildInterior } from "./src/interiors/build.ts";
-export { makeLayout } from "./src/interiors/layout.ts";
+export { makeLayout, Rand } from "./src/interiors/layout.ts";
+export { airportLayout } from "./src/airport/layout.ts";
+export { meetLayout } from "./src/interiors/meetroom.ts";
+export { cabinLayout } from "./src/cabins/layout.ts";
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -109,6 +113,82 @@ const FRONT = 4;
     const used = [0, 1, 2, 3].filter((k) => solid.some((g) => g.getAttribute("aSurf").array.some((s, i) => (i & 3) === k && s > 0)));
     ok(solid.length > 0 && whole && used.length > 0, `${v.kind}: every solid mesh carries its surfaces (${used})`);
     built.dispose();
+  }
+}
+
+{
+  const LOGS = "boards logs panels";
+  const TILES = "tiles plaster plaster";
+  const PAINTED = "paintedBoards plaster plaster";
+  const CLUB = "smooth plaster plaster";
+  const KNOWN = {
+    "Bar apres": LOGS,
+    "Bar pub": "boards panels panels",
+    "Bar karaoke": PAINTED,
+    WC: TILES,
+    Games: LOGS,
+    "Dining room": LOGS,
+    Kitchen: TILES,
+    Café: "boards plaster plaster",
+    Grilli: TILES,
+    Lobby: LOGS,
+    Room: "boards plaster plaster",
+    Club: CLUB,
+    Toilets: TILES,
+    "Ice bar": TILES,
+    Hissi: LOGS,
+    Areena: PAINTED,
+    "Panorama hall": "boards panels panels",
+    "Fell buffet": "boards plaster panels",
+    Shop: "slabs plaster plaster",
+    Rental: PAINTED,
+    "Changing room": LOGS,
+    Sauna: LOGS,
+    Avanto: "snow none none",
+    Mökki: LOGS,
+    "Kittilä Airport · Arrivals": "paintedBoards plaster panels",
+    Kokoustila: "carpet plaster plaster",
+  };
+  const { venues } = JSON.parse(readFileSync(ROOT + "public/world/features.json", "utf8"));
+  const lays = venues.map((v) => M.makeLayout({ id: v.id, kind: v.kind, name: v.name, area: v.area ?? 200 }));
+  for (const style of ["apres", "pub", "karaoke"]) lays.push(M.makeLayout({ id: style, kind: "bar", name: "Testi", area: 200, style }));
+  lays.push(M.airportLayout(), M.meetLayout({ id: "meet", kind: "hotel", name: "Testi", area: 0 }, new M.Rand(1), 1), M.cabinLayout("cabin1:x", "Mökki", []));
+  const seen = new Set();
+  const wrong = new Set();
+  for (const lay of lays)
+    for (const r of lay.rooms) {
+      const key = r.name === "Bar" ? `Bar ${lay.style}` : r.name;
+      const { floor, wall, ceil } = r.built;
+      seen.add(key);
+      if (KNOWN[key] !== `${floor} ${wall} ${ceil}`) wrong.add(`${key}: ${floor} ${wall} ${ceil}`);
+    }
+  ok(!wrong.size, `every room is made of what it was made of before rooms named it (${[...wrong].join(", ")})`);
+  const missing = Object.keys(KNOWN).filter((k) => !seen.has(k));
+  ok(!missing.length, `every known room was looked at (${missing.join(", ")})`);
+
+  const FLOOR_TOP = 0.002;
+  const make = (lay) => {
+    const built = M.buildInterior(lay);
+    const hash = createHash("sha256");
+    built.root.traverse((o) => {
+      if (o.name !== "interior-solid") return;
+      const pos = o.geometry.getAttribute("position");
+      const surf = o.geometry.getAttribute("aSurf");
+      hash.update(new Uint8Array(pos.array.buffer));
+      for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getY(i) - FLOOR_TOP) < 5e-4) hash.update(`${surf.getX(i)} ${surf.getZ(i)} ${surf.getW(i)};`);
+    });
+    built.dispose();
+    return hash.digest("hex");
+  };
+  const repaint = (lay, color) => ({ ...lay, rooms: lay.rooms.map((r) => ({ ...r, floor: color, wall: color, ceil: color })) });
+  const picked = new Map();
+  for (const lay of lays) for (const r of lay.rooms) if (!picked.has(r.name)) picked.set(r.name, lay);
+  for (const lay of new Set(picked.values())) {
+    const today = make(lay);
+    ok(
+      ["#cfd6d8", "#6a4a2e"].every((color) => make(repaint(lay, color)) === today),
+      `${lay.kind} ${lay.name}: new paint does not change what is built`,
+    );
   }
 }
 

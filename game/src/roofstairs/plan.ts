@@ -465,14 +465,7 @@ function balconyWall(b: BuildingData, len: number, longest: number): boolean {
   return (b.kind === "apartments" || b.kind === "hotel" || b.landmark === "levintori") && b.levels >= 2 && len >= 7 && len >= longest * 0.6;
 }
 
-export function planRoofAccess(
-  buildings: readonly BuildingData[],
-  venues: readonly VenueData[],
-  roofs: ReadonlyMap<string, RoofLines>,
-  pr: PlanProbes,
-  windows: ReadonlyMap<string, readonly number[]> = new Map(),
-): PlanResult {
-  const nb = new Neighbours(buildings);
+export function hotelBuilding(buildings: readonly BuildingData[], venues: readonly VenueData[]): string | null {
   const hotelVenue = findTagged(venues, "playerHotel");
   let hotel: string | null = null;
   if (hotelVenue) {
@@ -485,6 +478,18 @@ export function planRoofAccess(
       }
     }
   }
+  return hotel;
+}
+
+export function planRoofAccess(
+  buildings: readonly BuildingData[],
+  venues: readonly VenueData[],
+  roofs: ReadonlyMap<string, RoofLines>,
+  pr: PlanProbes,
+  windows: ReadonlyMap<string, readonly number[]> = new Map(),
+): PlanResult {
+  const nb = new Neighbours(buildings);
+  const hotel = hotelBuilding(buildings, venues);
   const list: RoofAccess[] = [];
   const skipped: string[] = [];
   buildings.forEach((b, bi) => {

@@ -52,14 +52,18 @@ for (const [kind, name] of places) {
   const before = JSON.stringify(today);
   const plan = municipalLayout(today);
   ok(JSON.stringify(today) === before, `${kind} ${name}: today's plan is not changed`);
-  const shape = (l) => JSON.stringify({ ...l, background: 0, rooms: l.rooms.map((r) => ({ ...r, wall: 0, floor: 0, ceil: 0 })) });
-  ok(shape(plan) === shape(today), `${kind} ${name}: only the colours of the shell and the backdrop differ`);
+  const shape = (l) => JSON.stringify({ ...l, background: 0, rooms: l.rooms.map((r) => ({ ...r, wall: 0, floor: 0, ceil: 0, built: 0 })) });
+  ok(shape(plan) === shape(today), `${kind} ${name}: only the paint and lining of the shell and the backdrop differ`);
   plan.rooms.forEach((r, i) => {
     const old = today.rooms[i];
     if (r.outdoor) ok(r === old, `${kind}: the yard keeps its snow`);
-    else if (r.wall !== old.wall)
+    else if (r.name !== "Ice bar")
+      ok(
+        r.built.floor === old.built.floor && r.built.wall !== "panels" && (r.built.wall === "logs") === (old.built.wall === "logs"),
+        `${kind} ${r.name}: floor and logs stay, panels are painted over`,
+      );
+    if (!r.outdoor && r.wall !== old.wall)
       ok(r.wall === paintOf(kind, old).wall && apart(r.wall, r.floor) > 0.05, `${kind} ${r.name}: the wall stands clear of the floor`);
-    ok((r.floor === "#cfd6d8") === (old.floor === "#cfd6d8"), `${kind} ${r.name}: a tiled floor stays tiled and no other becomes it`);
   });
   const sky = new THREE.Color(plan.background);
   const night = Math.abs(sky.r - NIGHT.sky.x) + Math.abs(sky.g - NIGHT.sky.y) + Math.abs(sky.b - NIGHT.sky.z) < 0.02;

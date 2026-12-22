@@ -120,10 +120,10 @@ export function laavuGeo(): THREE.BufferGeometry {
     parts.push(prep(new THREE.CylinderGeometry(0.1, 0.12, 2.6, 6), LOG2).translate(s * (w / 2), 1.3, zb - 1.9));
   }
   const roof = prep(new THREE.BoxGeometry(w + 0.6, 0.12, 2.6), ROOF)
-    .rotateX(-0.42)
+    .rotateX(0.42)
     .translate(0, 1.95, zb - 0.95);
   const roofSnow = prep(new THREE.BoxGeometry(w + 0.7, 0.25, 2.65), SNOW)
-    .rotateX(-0.42)
+    .rotateX(0.42)
     .translate(0, 2.13, zb - 0.9);
   parts.push(roof, roofSnow);
   parts.push(prep(new THREE.BoxGeometry(w - 0.3, 0.12, 1.2), 0x7a5a3e).translate(0, 0.35, zb - 0.75));

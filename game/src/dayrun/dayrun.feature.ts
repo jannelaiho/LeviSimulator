@@ -24,7 +24,7 @@ import { type Answer, DayStore, merged, type Mine, readable, RETRY_MAX_MS, RETRY
 
 declare module "../features/context" {
   interface Handles {
-    dayrun: { busy: () => boolean; today: () => TodayRun | null; showResult: () => void };
+    dayrun: { busy: () => boolean; today: () => TodayRun | null; ran: (who: string, day: number) => boolean; showResult: () => void };
   }
 }
 
@@ -305,6 +305,7 @@ class DayRun {
     this.stop();
     this.store.put({ who: this.who(), day: plan.day, id: plan.id, score, note: this.tally.note(plan.rule), unsent: { time, run: packRun(run) } });
     countDeed("dayrun", this.ctx.debugOn);
+    this.ctx.maybe("daily")?.ranToday();
     this.wait = RETRY_MIN_MS;
     this.showResult(true);
     refreshTodayLines();
@@ -424,6 +425,10 @@ class DayRun {
     };
   }
 
+  ran(who: string, day: number): boolean {
+    return !!this.store.of(who, day);
+  }
+
   line(): string | null {
     const t = this.today();
     if (!t) return null;
@@ -454,6 +459,7 @@ class DayRun {
       rows: m.table?.rows ?? [],
       place: m.table?.place ?? 0,
       nick: this.ctx.get("scores").link.nick(),
+      streak: this.ctx.maybe("daily")?.streakResult() ?? "",
       tomorrow: this.tomorrow(),
     });
     this.card.onclick = (e) => {
@@ -521,7 +527,7 @@ export default defineFeature(
         run.dispose();
         style.remove();
       });
-      return { busy: () => run.phase !== "idle", today: () => run.today(), showResult: () => run.showResult() };
+      return { busy: () => run.phase !== "idle", today: () => run.today(), ran: (who, day) => run.ran(who, day), showResult: () => run.showResult() };
     },
   },
 );

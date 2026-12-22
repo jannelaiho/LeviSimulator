@@ -40,7 +40,7 @@ export interface TodayModel {
   goals: GoalIn[];
   haveGoals: boolean;
   left: string;
-  streak: number;
+  streak: string;
   happening: TodayHappening | null;
   quest: TodayQuest | null;
   run: TodayRun | null;
@@ -115,7 +115,7 @@ export function renderToday(m: TodayModel, a: Acts): string {
     ? `<section><h3>Nearest quest</h3><p><b>${esc(m.quest.name)}</b> <span>${m.quest.ready ? "is waiting for your report" : "has a job for you"}</span></p>${acts(m.quest.id, m.quest, a)}</section>`
     : "";
   return (
-    `<header><h2>Today</h2><span>${m.haveGoals ? `new three in ${esc(m.left)}${m.streak ? ` · streak ${m.streak}` : ""}` : ""}</span></header>` +
+    `<header><h2>Today</h2><span>${m.haveGoals ? `new three in ${esc(m.left)}${m.streak ? ` · ${esc(m.streak)}` : ""}` : ""}</span></header>` +
     `<ul class="td-goals">${goals}</ul>${run}${hap}${q}<footer><button type="button" data-a="close">Close</button></footer>`
   );
 }

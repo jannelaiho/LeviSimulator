@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/race/model.ts"; export * from "./src/race/routes.ts"; export * from "./src/race/results.ts"; export { validRace, RACE_MAX } from "./src/net/protocol.ts";`,
+    contents: `export * from "./src/race/model.ts"; export * from "./src/race/routes.ts"; export * from "./src/race/results.ts"; export { validRace, RACE_MAX } from "./src/net/protocol.ts"; export { standStill } from "./src/race/standStill.ts"; export { stepSki } from "./src/sim/physics.ts"; export { newState, TICK } from "./src/sim/state.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -479,4 +479,35 @@ if (failures) {
   console.log(`\n${failures} check(s) failed`);
   process.exit(1);
 }
+{
+  const wait = (deg, { v = 0, forward = 0, held = true, s = 20 } = {}) => {
+    const t = Math.tan((deg * Math.PI) / 180);
+    const l = Math.hypot(t, 1);
+    const slope = {
+      features: { venues: [], lifts: [], pistes: [], roads: [], spawns: [] },
+      heightAt: (_x, z) => z * t,
+      normalAt: (_x, _z, o) => Object.assign(o, { x: 0, y: 1 / l, z: -t / l }),
+      pisteAt: () => ({ id: "p1" }),
+      isOnRoad: () => false,
+      collide: () => false,
+      liftPath: () => null,
+    };
+    const st = m.newState();
+    const p = Object.assign(st.player, { mode: "ski", x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: -v, yaw: 0, grounded: true, speed: v });
+    for (let i = 0; i < s / m.TICK; i++) {
+      const input = { forward, right: 0, run: false, jump: false, camYaw: 0 };
+      if (held) m.standStill(p, input);
+      m.stepSki(st, input, slope, m.TICK);
+    }
+    return Math.hypot(p.x, p.z);
+  };
+  check(wait(25, { held: false }) > 60 && wait(12, { v: 1, held: false }) > 60, "a skier left alone on a steep piste, or gliding on an easy one, slides away");
+  check(
+    [5, 12, 25, 35].every((deg) => wait(deg) < 0.5),
+    "at a race start the same skier stands, however steep it is",
+  );
+  check(wait(12, { v: 4 }) < 8, "one who comes in at a glide stops in a few metres");
+  check(wait(12, { forward: 1, s: 3 }) > 3, "and pushing off still works");
+}
+
 console.log("\nall race checks passed");

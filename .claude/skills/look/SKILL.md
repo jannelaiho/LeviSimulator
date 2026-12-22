@@ -52,6 +52,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--hide <mesh>` | Repeatable. Leaves out every mesh under objects of that name, for the next `--shot` only. `*` stands for any letters (`"tuikku*"`), and `roads#2` is the second mesh under `roads`, for one without a name. Shadows go too. The line gets `hidden`, the number of meshes left out; a name that is not there stops the run and lists the names that are |
 | `--only <mesh>` | Repeatable. Draws nothing but those meshes, for the next `--shot` only; same names as `--hide`, which can take some out again |
 | `--crop x,y,w,h` | Draws that part of the picture (CSS pixels of the whole one) as large as fits, without the HUD, for the next `--shot` only. It is rendered again at that size, not enlarged. On `--gfx high` the soft corner shading of an off-centre crop is a little off |
+| `--no-hud` | Every picture shows only the 3D view: no HUD, map, prompts, menus or phone |
 | `--perf <seconds>` | Measures drawn frames at each stop |
 | `--profile <seconds>` | CPU profile of the game's per-frame JS with GL draws stubbed: `profile.{frames,calls,triangles,cpuMsPerFrame,top}`. `--ski` skis the stop (holds W) and `--top n` sets the list length. Use `tools/profile-frame.sh`, which builds unminified and serves |
 | `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30, or 120 with `--seed`) |

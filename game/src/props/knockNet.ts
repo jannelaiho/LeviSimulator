@@ -10,10 +10,13 @@ export const angOf = (dx: number, dz: number): number => Math.round(Math.atan2(d
 export const dirOf = (a: number): [number, number] => [Math.sin(a / 1000), Math.cos(a / 1000)];
 
 const LIST_MS = 2000;
+const RETRY_TOK = 0.7;
 export const KEPT_LIFE_S = 60;
 
+type Message = number[] | (() => number[] | null);
+
 interface Pending {
-  data: number[];
+  data: Message;
   until: number;
   key?: string;
 }
@@ -26,7 +29,9 @@ export class KnockNet {
   private listUntil = 0;
   readonly stats = { sent: 0, recv: 0, dropped: 0 };
   onMsg: ((id: number, d: number[]) => void) | null = null;
-  readonly onRejoin: (() => void)[] = [];
+  readonly onRejoin: ((sameRoom: boolean) => void)[] = [];
+  private room = "";
+  resumed = false;
   readonly onListed: (() => void)[] = [];
   readonly onEcho: ((d: number[]) => void)[] = [];
 
@@ -42,12 +47,15 @@ export class KnockNet {
       this.stats.recv++;
       this.onMsg?.(id, data as number[]);
     };
-    net.onWelcome = () => {
+    net.onWelcome = (room, resumed) => {
       if (net.client.watch) return;
       this.queue.length = 0;
       this.knocks.length = 0;
       this.listUntil = performance.now() + LIST_MS;
-      for (const f of this.onRejoin) f();
+      this.resumed = resumed;
+      const same = room === this.room;
+      this.room = room;
+      for (const f of this.onRejoin) f(same);
     };
   }
 
@@ -68,7 +76,7 @@ export class KnockNet {
     if (this.knocks.length > 30) this.knocks.splice(0, this.knocks.length - 30);
   }
 
-  send(data: number[], key?: string, life = 6): void {
+  send(data: Message, key?: string, life = 6): void {
     if (!this.online) return;
     const until = performance.now() + life * 1000;
     if (key) {
@@ -84,12 +92,6 @@ export class KnockNet {
       this.stats.dropped++;
     }
     this.queue.push({ data, until, key });
-  }
-
-  sendBits(data: number[], key: string): void {
-    const q = this.queue.find((e) => e.key === key);
-    if (q) data[data.length - 1] |= q.data[q.data.length - 1];
-    this.send(data, key, KEPT_LIFE_S);
   }
 
   flush(): void {
@@ -113,9 +115,18 @@ export class KnockNet {
         this.queue.shift();
         this.stats.dropped++;
       }
-      const data = n ? [1, ...this.knocks.slice(0, n)] : this.queue[0]?.data;
-      // refused when other features spent the shared quest budget: keep it for a later frame
-      if (!data || !this.net.sendQuest("mark", KNOCK_QID, data)) break;
+      const next = this.queue[0]?.data;
+      const data = n ? [1, ...this.knocks.slice(0, n)] : typeof next === "function" ? next() : next;
+      if (!data) {
+        if (!next) break;
+        this.queue.shift();
+        continue;
+      }
+      if (!this.net.sendQuest("mark", KNOCK_QID, data)) {
+        // refused when other features spent the shared quest budget: try again a little later
+        this.tok = RETRY_TOK;
+        break;
+      }
       if (n) this.knocks.splice(0, n);
       else this.queue.shift();
       this.tok -= 1;

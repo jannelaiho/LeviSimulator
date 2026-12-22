@@ -178,7 +178,7 @@ export class Net {
               "sys",
               `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press ${voiceTakesT() ? "Enter" : "T"} to chat.`,
             );
-          this.onWelcome?.();
+          this.onWelcome?.(w.room, this.resumed);
         },
         join: (id, nick, look) => {
           if (this.remotes.map.get(id)?.nick === nick) return;
@@ -549,7 +549,7 @@ export class Net {
   private questTok = 5.5;
   private questT = 0;
 
-  onWelcome?: () => void;
+  onWelcome?: (room: string, resumed: boolean) => void;
   onParked?: (id: number, p: WireParked) => void;
   onParkedLeave?: (id: number) => void;
   sendParked(p: WireParked): boolean {

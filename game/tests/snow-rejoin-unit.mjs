@@ -64,10 +64,10 @@ function player(tok) {
   room.players.push(p);
   return p;
 }
-const join = (p, id) => {
+const join = (p, id, { resumed = false, roomName = "levi" } = {}) => {
   p.net.selfId = id;
   p.net.client.isOnline = true;
-  p.net.onWelcome();
+  p.net.onWelcome(roomName, resumed);
   for (const [by, d] of room.keep.joinMessages()) p.net.onQuest(by, "", "mark", "knock", d);
 };
 const drop = (p) => {
@@ -104,8 +104,10 @@ const man = (p, sid, x, stage = 3) => {
     down: 0,
     born: 0,
     melt: false,
-    kept: false,
+    told: false,
     listed: false,
+    mySid: 0,
+    turn: sid,
   };
   p.men.list.push(c);
   p.men.announce(c);
@@ -166,7 +168,8 @@ a.forts.breakSlot(
 );
 run(5);
 join(b, 3);
-ok(!keys(b).includes("-1:"), `B's own things are not doubled by the room's copies (${keys(b)})`);
+const spots = [...b.forts.debug(), ...b.men.debug()].map((e) => e.x);
+ok(new Set(spots).size === spots.length, `B's own things are not doubled by the room's copies (${keys(b)})`);
 run(8);
 ok(keys(b) === "1:11=12 me:31=12 me:41=3", `what others flattened while B was away stays gone for B (${keys(b)})`);
 ok(keys(a) === "3:31=12 3:41=3 me:11=12", `and B does not bring it back for A (${keys(a)})`);
@@ -228,6 +231,155 @@ const [hx, , hz] = at(2);
 ok(!c.forts.strike(hx, 5, hz, ...toward(2), 1.3, 2.2, true), "nor does one from far above");
 run(4);
 ok(keys(a).includes("3:32=9"), `the others see the kicked blocks fall (${keys(a)})`);
+
+const fresh = (n) => {
+  room.keep = new M.SnowKeep(() => -12);
+  room.players = [];
+  const ps = [];
+  for (let i = 0; i < n; i++) {
+    const p = player(`tok${i}abcdef`);
+    join(p, i + 1);
+    ps.push(p);
+  }
+  run(3);
+  return ps;
+};
+const runWithout = (p, s) => {
+  for (let t = 0; t < s; t += 0.25) {
+    now += 250;
+    for (const q of room.players) if (q !== p) q.relay.flush();
+  }
+};
+
+{
+  const [d, e] = fresh(2);
+  fort(e, 30, -10);
+  man(e, 40, -30);
+  man(e, 41, -35);
+  run(6);
+  drop(e);
+  expire(2);
+  join(e, 3);
+  flatten(d, -10);
+  d.men.knock(
+    d.men.list.find((c) => c.x === -30),
+    0,
+    1,
+    5,
+    0,
+    true,
+  );
+  d.men.knock(
+    d.men.list.find((c) => c.x === -35),
+    0,
+    1,
+    5,
+    2,
+    true,
+  );
+  runWithout(e, 10);
+  ok(keys(e) === "-1:2=3h", `a hidden tab hears what is flattened before it settles (${keys(e)})`);
+  run(8);
+  ok(keys(e) === "me:41=3h" && keys(d) === "3:41=3h", `and brings none of it back (${keys(e)} | ${keys(d)})`);
+}
+
+{
+  const [d, e] = fresh(2);
+  fort(e, 30, -10);
+  man(e, 40, -30);
+  run(6);
+  drop(e);
+  expire(2);
+  join(e, 3);
+  flatten(e, -10);
+  e.men.knock(e.men.list[0], 0, 1, 5, 0, true);
+  run(8);
+  ok(
+    keys(e) === "" && keys(d) === "" && !room.keep.forts.list.length && !room.keep.list.length,
+    `what you flatten right after coming back is gone for all (${keys(d)})`,
+  );
+}
+
+{
+  const [d, e] = fresh(2);
+  fort(e, 30, -10);
+  man(e, 40, -30);
+  run(6);
+  drop(e);
+  flatten(e, -10);
+  e.men.knock(e.men.list[0], 0, 1, 5, 0, true);
+  join(e, 2, { resumed: true });
+  run(8);
+  ok(keys(e) === "" && keys(d) === "", `what you flatten of your own while offline is gone for all (${keys(e)} | ${keys(d)})`);
+}
+
+{
+  const [d, e] = fresh(2);
+  fort(e, 30, -10, 2);
+  man(e, 40, -30, 2);
+  run(6);
+  drop(e);
+  expire(2);
+  join(e, 3);
+  run(6);
+  ok(keys(e) === "me:30=2 me:40=2" && keys(d) === "3:30=2 3:40=2", `unfinished things, which the room does not keep, are announced again (${keys(d)})`);
+  drop(e);
+  flatten(d, -10);
+  run(3);
+  join(e, 3, { resumed: true });
+  run(6);
+  ok(keys(e) === "me:40=2" && keys(d) === "3:40=2", `but one flattened during a short drop stays gone (${keys(e)})`);
+}
+
+{
+  const [, e] = fresh(2);
+  fort(e, 30, -10);
+  man(e, 40, -30);
+  run(6);
+  drop(e);
+  room.keep = new M.SnowKeep(() => -12);
+  join(e, 1, { roomName: "other" });
+  run(6);
+  ok(keys(e) === "me:30=15 me:40=3" && room.keep.forts.list.length === 1 && room.keep.list.length === 1, `your things come along to another room (${keys(e)})`);
+}
+
+{
+  const all = fresh(7);
+  for (let i = 0; i < 7; i++) {
+    fort(all[i], 100 + i, i * 5);
+    fort(all[i], 200 + i, i * 5 + 0.5);
+    run(4);
+  }
+  const last = all[6];
+  ok(room.keep.forts.list.length === 12 && !room.keep.forts.list.some((f) => f.owner === 7), "a room full of builders does not keep the last one's forts");
+  drop(last);
+  join(last, 7, { resumed: true });
+  run(6);
+  ok(last.forts.debug().filter((f) => f.key.startsWith("me:")).length === 2, "and its builder does not lose them on a short drop");
+}
+
+{
+  const [d, e] = fresh(2);
+  fort(e, 30, -10);
+  run(6);
+  d.net.budget = 0;
+  d.forts.breakSlot(d.forts.list[0], 0, 0, 1, true);
+  d.relay.knock(5, 0, 1, 3, "full");
+  run(10);
+  drop(e);
+  expire(2);
+  const got = [];
+  const prev = d.net.sendQuest;
+  d.net.sendQuest = (op, qid, data) => {
+    const sent = prev(op, qid, data);
+    if (sent) got.push(data[0]);
+    return sent;
+  };
+  d.net.budget = Infinity;
+  run(5);
+  ok(got.includes(1) && got.includes(8), `knocks outlive a long spell without budget (${got})`);
+  ok(room.keep.forts.list[0].mask === 1057, "and find the fort although it changed hands meanwhile");
+}
 
 if (fails) {
   console.error(`${fails} failed`);

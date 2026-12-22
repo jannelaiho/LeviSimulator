@@ -14,6 +14,7 @@ import {
   FORT_BW,
   FORT_COLS,
   FORT_KEEP_MIN,
+  FORT_ROOM_CAP,
   FORT_ROOM_ID,
   FORT_SLOTS,
   breakBits,
@@ -34,8 +35,9 @@ export interface BuiltFort {
   hits: Uint8Array;
   pose: Float32Array;
   born: number;
-  kept: boolean;
+  told: boolean;
   listed: boolean;
+  myFid: number;
 }
 
 interface Chunk {
@@ -84,6 +86,7 @@ export class BuiltForts {
   private lumps: InstBatch;
   private chunks: Chunk[] = [];
   private dirty = true;
+  private gone: number[] = [];
   private solids: number[] = [];
   private reT = REANNOUNCE_S;
   readonly stats = { placed: 0, broke: 0, sent: 0, recv: 0 };
@@ -100,40 +103,58 @@ export class BuiltForts {
       label: (s) => (this.canPack(s) ? (this.wallFor(s) ? "Add the snowball to your fort" : "Pack the snowball into a fort wall") : null),
       run: (s) => this.pack(s),
     });
-    o.net?.onRejoin.push(() => this.rejoin());
+    o.net?.onRejoin.push((same) => this.rejoin(same));
     o.net?.onListed.push(() => this.listed());
     o.net?.onEcho.push((d) => this.echo(d));
   }
 
-  private rejoin(): void {
+  private rename(f: BuiltFort, owner: number, fid: number, myFid: number): void {
+    f.owner = owner;
+    f.fid = fid;
+    f.myFid = myFid;
+    f.key = owner === 0 ? `me:${fid}` : `${owner}:${fid}`;
+  }
+
+  private rejoin(sameRoom: boolean): void {
     for (let i = this.list.length - 1; i >= 0; i--) {
-      if (this.list[i].owner !== 0) this.list.splice(i, 1);
-      else this.list[i].listed = false;
+      const f = this.list[i];
+      if (f.myFid) this.rename(f, 0, f.myFid, 0);
+      if (f.owner !== 0) this.list.splice(i, 1);
+      f.listed = false;
+      f.told &&= sameRoom;
     }
     this.dirty = true;
   }
 
   private listed(): void {
+    this.gone.length = 0;
+    // a full room shows a new fort without keeping it, so a missing one may still be standing
+    const full = this.list.filter((f) => f.owner !== 0 || f.listed).length >= FORT_ROOM_CAP;
     for (const f of this.list.slice()) {
-      if (f.owner !== 0) continue;
-      if (f.kept && !f.listed) this.drop(f, false);
+      const wouldKeep = this.o.net?.resumed || standingCount(f.n, f.mask) >= FORT_KEEP_MIN;
+      if (f.owner === 0 && !f.listed && f.told && wouldKeep && !full) this.drop(f, false);
       else this.announce(f);
     }
   }
 
   private echo(d: number[]): void {
     if (d[0] !== 7) return;
-    const f = this.list.find((e) => e.owner === 0 && e.fid === d[1]);
-    if (f) f.kept = standingCount(d[5], d[6]) >= FORT_KEEP_MIN;
+    const f = this.list.find((e) => (e.owner === 0 ? e.fid : e.myFid) === d[1]);
+    if (!f) return;
+    f.told = true;
+    if (f.myFid) this.rename(f, 0, f.myFid, 0);
   }
 
+  // the room's copy of an own fort goes by the room's id until the room has given it back
   private listedOwn(id: number, d: number[]): BuiltFort | undefined {
     const net = this.o.net;
     if (!net?.listing) return undefined;
     const f = this.list.find(
       (e) => e.owner === 0 && (id === net.selfId ? e.fid === d[1] : id === FORT_ROOM_ID && Math.round(e.x * 100) === d[2] && Math.round(e.z * 100) === d[3]),
     );
-    if (f) f.listed = f.kept = true;
+    if (!f) return undefined;
+    f.listed = true;
+    if (id === FORT_ROOM_ID) this.rename(f, FORT_ROOM_ID, d[1], f.fid);
     return f;
   }
 
@@ -216,8 +237,9 @@ export class BuiltForts {
       hits: new Uint8Array(FORT_SLOTS),
       pose: new Float32Array(FORT_SLOTS * 4),
       born: performance.now(),
-      kept: false,
+      told: false,
       listed: false,
+      myFid: 0,
     };
     const w = this.o.world;
     for (let i = 0; i < FORT_SLOTS; i++) {
@@ -233,11 +255,13 @@ export class BuiltForts {
   }
 
   private announce(f: BuiltFort): void {
-    if (f.owner !== 0 || !this.o.net || this.o.net.listing || f.n === 0) return;
+    const net = this.o.net;
+    if ((f.owner !== 0 && !f.myFid) || !net || net.listing || f.n === 0) return;
     this.stats.sent++;
-    this.o.net.send(
-      [7, f.fid, Math.round(f.x * 100), Math.round(f.z * 100), Math.round(f.yaw * 1000), f.n, f.mask & placedMask(f.n)],
-      `fort:${f.fid}`,
+    const fid = f.myFid || f.fid;
+    net.send(
+      () => (this.list.includes(f) ? [7, fid, Math.round(f.x * 100), Math.round(f.z * 100), Math.round(f.yaw * 1000), f.n, f.mask & placedMask(f.n)] : null),
+      `fort:${fid}`,
       KEPT_LIFE_S,
     );
   }
@@ -245,7 +269,10 @@ export class BuiltForts {
   private drop(f: BuiltFort, tell: boolean): void {
     const i = this.list.indexOf(f);
     if (i >= 0) this.list.splice(i, 1);
-    if (tell && f.owner === 0) this.o.net?.send([9, f.fid], undefined, KEPT_LIFE_S);
+    if (tell && f.owner === 0) {
+      this.gone.push(f.fid);
+      this.o.net?.send([9, f.fid], undefined, KEPT_LIFE_S);
+    }
     this.dirty = true;
   }
 
@@ -268,8 +295,12 @@ export class BuiltForts {
           mask = d[6] & placedMask(n);
         if (standingCount(n, mask) === 0) return true;
         const mine = id === this.o.net?.selfId;
+        if (mine && this.gone.includes(d[1])) {
+          this.o.net?.send([9, d[1]], undefined, KEPT_LIFE_S);
+          return true;
+        }
         f = this.add(mine ? 0 : id, d[1], x, z, d[4] / 1000, n, mask);
-        f.kept = f.listed = mine;
+        f.told = f.listed = mine;
       }
       f.n = Math.max(f.n, Math.min(FORT_SLOTS, d[5]));
       this.knockBits(f, d[6], 0, 0, false);
@@ -308,7 +339,8 @@ export class BuiltForts {
     for (let i = 0; i < FORT_SLOTS; i++) if (fresh & (1 << i)) this.tumble(f, i, fx, fz);
     this.stats.broke++;
     this.dirty = true;
-    if (relay && this.o.net) this.o.net.sendBits([8, f.owner === 0 ? this.o.net.selfId : f.owner, f.fid, fresh], `fortknock:${f.key}`);
+    const net = this.o.net;
+    if (relay && net) net.send(() => [8, f.owner === 0 ? net.selfId : f.owner, f.fid, f.mask & placedMask(f.n)], `fortknock:${f.key}`, KEPT_LIFE_S);
     if (standingCount(f.n, f.mask) === 0) {
       if (f.owner === 0) this.drop(f, true);
       else this.drop(f, false);

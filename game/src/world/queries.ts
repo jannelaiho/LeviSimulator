@@ -3,13 +3,15 @@ import type * as THREE from "three";
 import type { BuildingData, PisteData, Pt, RoadData, WorldFeatures } from "../types";
 import { distSqToSegment, pointInPolygon } from "./util";
 import { xcNet, type XcHit, type XcNet } from "../sim/xcTrack";
-import { buildingClimb, profileTop, type ClimbShape, type TopGrid } from "../sim/climbShape";
+import { buildingClimb, gableTop, profileTop, type ClimbShape, type GableTop, type TopGrid } from "../sim/climbShape";
 
 const CELL = 50;
 const FINE = 12.5;
 const MARGIN = 2;
 const FINE_BODY = 0.6;
 const CLIMB_STEP = 0.45;
+const WALL_TOP_M = 0.15;
+const THROWN_SINK_M = 0.3;
 
 class Grid {
   readonly cells: (number[] | undefined)[];
@@ -293,6 +295,18 @@ export class WorldQueries {
   private bClimb(i: number): ReturnType<typeof buildingClimb> {
     return (this.bClimbs[i] ??= buildingClimb(this.buildings[i], this.groundAt!));
   }
+  private wallTop(i: number, pos: THREE.Vector3, thrown: boolean): number {
+    const { base, h } = this.bClimb(i);
+    const gable = this.gables.get(i);
+    if (!gable) return base + h - WALL_TOP_M;
+    if (thrown) return Math.max(gable.eaveY - WALL_TOP_M, gableTop(gable, pos.x, pos.z) - THROWN_SINK_M);
+    return Math.min(base + h, gable.eaveY) - WALL_TOP_M;
+  }
+  private gables = new Map<number, GableTop>();
+  shapeRoof(building: string, gable: GableTop): void {
+    const i = this.buildings.findIndex((b) => b.id === building);
+    if (i >= 0) this.gables.set(i, gable);
+  }
   private obsBase(o: Obstacle): number {
     return (o.base ??= this.groundAt ? this.groundAt(o.x, o.z) : 0);
   }
@@ -332,6 +346,7 @@ export class WorldQueries {
       sh.slick = o.ck === 5 ? 0.7 : 0;
       sh.cop = false;
       sh.grid = o.grid ?? null;
+      sh.gable = null;
     };
     const ol = this.obstacleGrid.at(x, z);
     if (ol) for (const id of ol) put(this.obstacles[id]);
@@ -361,6 +376,7 @@ export class WorldQueries {
         sh.slick = b.slick;
         sh.cop = false;
         sh.grid = null;
+        sh.gable = this.gables.get(i) ?? null;
       }
     return n;
   }
@@ -482,7 +498,7 @@ export class WorldQueries {
     const list = this.buildingGrid.at(pos.x, pos.z);
     if (!list) return hit;
     for (const i of list) {
-      if (feetY !== undefined && this.groundAt && feetY >= this.bClimb(i).base + this.bClimb(i).h - 0.15) continue;
+      if (feetY !== undefined && this.groundAt && feetY >= this.wallTop(i, pos, thrown)) continue;
       const pts = this.buildings[i].points;
       const px = pos.x,
         pz = pos.z;

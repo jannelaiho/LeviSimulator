@@ -1,4 +1,4 @@
-import { type ClimbShape, surfaceAt } from "../sim/climbShape";
+import { type ClimbShape, type GableTop, surfaceAt } from "../sim/climbShape";
 
 interface DrawnRoof {
   shape: ClimbShape;
@@ -25,6 +25,10 @@ export function drawRoofLower(climb: { base: number; h: number; pitch: number; r
     minZ: Math.min(...zs) - 0.1,
     maxZ: Math.max(...zs) + 0.1,
   });
+}
+
+export function shapeDrawnRoof(corner: readonly number[] | undefined, gable: GableTop): void {
+  for (const r of roofs) if (r.shape.poly?.[0] === corner?.[0] && r.shape.poly?.[1] === corner?.[1]) r.shape.gable = gable;
 }
 
 let surface = 0;

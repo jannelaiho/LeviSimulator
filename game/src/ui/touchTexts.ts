@@ -81,7 +81,7 @@ const PRESSED = word("(press|pressing|tap|hold) (E|Q|C|Space)", "gi");
 const TO_DO = word("([EQC])(?=(?: again)? to )");
 const AFTER_A_NAME = String.raw`(?<!\p{Lu}\p{L}+ )`;
 const NAMED = word(String.raw`(${AFTER_A_NAME}[EQCWS](?!\.\d)|A ?/ ?D|Space|SPACE)(?=( [\p{Ll}-]+)?)`);
-const JOINS = /^ (?:at|on|near|next|behind|right|when|again|in|of|for|and|or|to|starts|button)$/;
+const JOINS = /^ (?:at|on|near|next|behind|right|when|again|in|of|for|and|or|to|starts|still|button)$/;
 const STARTS = /(?:^|[.!?"“]|[.!?>"“] |· |\) |>)$/;
 
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);

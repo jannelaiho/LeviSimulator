@@ -377,15 +377,11 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     };
     for (let i = 0; i < n; i++) {
       let a: [number, number], c: [number, number];
-      if (i === 0)
-        a = c = closed
-          ? (() => {
-              const d0 = dirAt(n - 2),
-                d1 = dirAt(0);
-              return [d0[0] + d1[0], d0[1] + d1[1]] as [number, number];
-            })()
-          : dirAt(0);
-      else if (i === n - 1) a = c = closed ? [tx[0], tz[0]] : dirAt(n - 2);
+      if (closed && (i === 0 || i === n - 1)) {
+        a = dirAt(n - 2);
+        c = dirAt(0);
+      } else if (i === 0) a = c = dirAt(0);
+      else if (i === n - 1) a = c = dirAt(n - 2);
       else {
         a = dirAt(i - 1);
         c = dirAt(i);

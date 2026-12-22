@@ -127,6 +127,38 @@ const cases = {
       [60, 0],
     ]),
   ],
+  stub: [
+    main("a", [
+      [0, 0],
+      [1.2, 0],
+      [8, 7],
+      [30, 25],
+    ]),
+    {
+      id: "b",
+      kind: "street",
+      width: 9,
+      points: [
+        [-4, -60],
+        [-4, 60],
+      ],
+    },
+  ],
+  ring: [
+    main(
+      "a",
+      [...Array(17)].map((_, i) => [15 * Math.cos((i % 16) * (Math.PI / 8)), 15 * Math.sin((i % 16) * (Math.PI / 8))]),
+    ),
+    {
+      id: "b",
+      kind: "street",
+      width: 6,
+      points: [
+        [60, 1],
+        [15, 1],
+      ],
+    },
+  ],
 };
 
 for (const [name, roads] of Object.entries(cases)) {

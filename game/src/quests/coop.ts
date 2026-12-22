@@ -45,6 +45,7 @@ export interface Group {
   rejoinT: number;
   joinedAt: Map<number, number>;
   backAt: number;
+  newHere?: boolean;
 }
 
 interface MemberState {
@@ -95,7 +96,7 @@ const AWAY_GRACE = 45;
 const REJOIN_MAX = 40;
 const TOMB_S = 60;
 const JOIN_FRESH = 5;
-/** says in a join that the player asked at the giver, so nobody takes them for a missing friend; a text, because older versions read any number as a return */
+/** says in a join that the player asked at the giver and no leader has listed them yet, so nobody takes them for a missing friend; a text, because older versions read any number as a return */
 const NEWCOMER = "new";
 const LEAVE_REPEAT = 2;
 const FINISHED_S = 60;
@@ -265,6 +266,7 @@ export class Coop {
     if (this.mine()) return false;
     this.dropped = null;
     const ok = this.send("join", g.qid, [g.host, NEWCOMER]);
+    g.newHere = ok;
     if (ok) this.pending = { op: "join", qid: g.qid, t: now() };
     else this.h.toast("Couldn't reach the server. Try again in a moment.", "bad");
     return ok;
@@ -513,7 +515,10 @@ export class Coop {
       this.h.toast(full ? this.fullText(def) : `👥 You're no longer in '${def.title}'. Talk to ${GIVERS[def.giver].name} to join again.`, "bad");
       return;
     }
-    if (list.includes(self)) g.rejoinT = 0;
+    if (list.includes(self)) {
+      g.rejoinT = 0;
+      g.newHere = false;
+    }
     this.checkStart(g);
     return;
   }
@@ -569,7 +574,7 @@ export class Coop {
     if (g.host === self) this.sendRoster(g);
     else if (returning) {
       g.joinedAt.set(self, now());
-      this.send("join", g.qid, [g.host]);
+      this.send("join", g.qid, g.newHere ? [g.host, NEWCOMER] : [g.host]);
       this.sendRelay(g);
     }
   }
@@ -892,7 +897,7 @@ export class Coop {
       }
       if (g.host !== self && !g.away.size && t - g.leaderAt > LEADER_SILENT) {
         g.leaderAt = t;
-        this.send("join", g.qid, [g.host]);
+        this.send("join", g.qid, g.newHere ? [g.host, NEWCOMER] : [g.host]);
       }
       if (g.doneSent && t - g.doneT > 5) g.doneSent = false;
       if (!g.started || g.doneSent || g.rejoinT) continue;

@@ -89,6 +89,7 @@ const _q = new THREE.Quaternion(),
   _c = new THREE.Vector3(),
   _Z = new THREE.Vector3(0, 0, 1);
 
+const DAY_INK = 0.7;
 const BLOOM_DAY_OFF = 0.04;
 const BLOOM_DAY_RAMP = 0.12;
 
@@ -375,6 +376,7 @@ export class Graphics {
       if (this.style && this.composer.passes[0] === this.style) {
         this.style.scene = scene;
         this.style.camera = camera;
+        this.style.ink = outdoor ? DAY_INK + (1 - DAY_INK) * this.night : 1;
       }
       if (this.bloom) {
         const dayFade = outdoor ? Math.min(1, Math.max(0, (this.night - BLOOM_DAY_OFF) / BLOOM_DAY_RAMP)) : 1;

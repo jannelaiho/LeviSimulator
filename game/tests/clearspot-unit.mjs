@@ -70,6 +70,42 @@ clearSpot(stuck, w, h, full, maxX, maxY, null);
 ok(same(stuck, { x: 100, y: 100 }), "with no free place it stays put");
 
 for (let i = 0; i < 100; i++) full.add(0, 0, 1, 1);
-ok(full.n === 32, "more buttons than there is room for are left out");
+ok(full.n === 48, "more buttons than there is room for are left out");
+
+for (const [vw, vh] of [
+  [1280, 720],
+  [1440, 900],
+  [2560, 1080],
+]) {
+  const plates = new Boxes();
+  plates.add(16, 16, 306, 127);
+  plates.add(vw - 99, 16, vw - 16, 46);
+  plates.add(vw - 192, vh - 252, vw - 18, vh - 78);
+  plates.add(vw - 356, vh - 150, vw - 206, vh - 76);
+  plates.add(vw - 111, vh - 37, vw - 16, vh - 16);
+  plates.add(16, vh - 198, 50, vh - 164);
+  plates.add(vw / 2 - 140, vh - 121, vw / 2 + 140, vh - 85);
+  const lw = 268,
+    lh = 23;
+  const edge = (x, y) => {
+    const s = { x: Math.max(6, Math.min(vw - lw - 6, x - lw / 2)), y: y - 12 };
+    const from = { ...s };
+    clearSpot(s, lw, lh, plates, vw - lw - 6, vh - lh - 6, null);
+    return { clear: !plates.hits(s.x, s.y, lw, lh), far: Math.hypot(s.x - from.x, s.y - from.y) };
+  };
+  const edges = { left: [], right: [], top: [], bottom: [] };
+  for (let y = 60; y <= vh - 60; y += 4) {
+    edges.left.push(edge(60, y));
+    edges.right.push(edge(vw - 60, y));
+  }
+  for (let x = 60; x <= vw - 60; x += 4) {
+    edges.top.push(edge(x, 60));
+    edges.bottom.push(edge(x, vh - 60));
+  }
+  for (const [name, spots] of Object.entries(edges)) {
+    const far = Math.max(...spots.map((s) => s.far));
+    ok(spots.every((s) => s.clear) && far < 260, `${vw}x${vh}: a label on the ${name} edge stops beside the plates (moved ${far.toFixed(0)} at most)`);
+  }
+}
 if (failed) process.exit(1);
 console.log("ALL OK");

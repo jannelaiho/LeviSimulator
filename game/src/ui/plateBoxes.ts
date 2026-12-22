@@ -1,0 +1,34 @@
+import { PHONE, TOUCH } from "./device";
+import { Boxes } from "./clearSpot";
+
+const EVERY_MS = 250;
+const FADED = 0.05;
+const TOUCH_PARTS = ".tc.on .b, .tc.on .tc-e .tx, .tc.on .tc-stick, .ev-race";
+const PLATES =
+  ".panel, .minimap, .context-guide, .drv-controls, .drv-ring, .ev-race, .snd-btn, .vc-chip, .so-line, .sub-line, .net-chat .ln, .net-chat-in, .nt-ban, .pop-card, .ph, .vc-pip";
+const SELECTOR = [TOUCH && TOUCH_PARTS, !PHONE && PLATES].filter(Boolean).join(", ");
+
+/** Where the fixed plates and touch buttons are, measured a few times a second, relative to `origin`. */
+export class PlateBoxes {
+  readonly boxes = new Boxes();
+  left = 0;
+  top = 0;
+  private measuredAt = -Infinity;
+
+  update(origin: HTMLElement): void {
+    const now = performance.now();
+    if (now - this.measuredAt < EVERY_MS) return;
+    this.measuredAt = now;
+    this.boxes.clear();
+    const o = origin.getBoundingClientRect();
+    this.left = o.left;
+    this.top = o.top;
+    for (const el of document.querySelectorAll<HTMLElement>(SELECTOR)) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const css = getComputedStyle(el);
+      if (css.visibility === "hidden" || Number(css.opacity) < FADED) continue;
+      this.boxes.add(r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top);
+    }
+  }
+}

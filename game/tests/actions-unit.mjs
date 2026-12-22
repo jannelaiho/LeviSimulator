@@ -332,6 +332,33 @@ try {
       ok(tapped() === "give", `facing the friend with the car at your side, E gives (${log.at(-1)})`);
       ok(held() === "vehicle", `and Hold E is the car (${log.at(-1)})`);
       clear();
+      const spot = { car: { x: 0, z: -2.5, r: 2 }, friend: { x: 1, z: -0.6 } };
+      offer("give", 648, { yields: true, at: () => spot.friend });
+      offer("vehicle", 800, { label: () => "Steal the car anyway", at: () => spot.car, ...brush });
+      const turn = (to) => {
+        Object.assign(spot, to);
+        const seen = new Set();
+        for (let t = 0; t < 0.6; t += 0.05) seen.add(promptFor("E", state, (now += 0.05)));
+        return [...seen];
+      };
+      const atCar = { car: { x: 0, z: -2.5, r: 2 }, friend: { x: 1, z: -0.6 } };
+      const atFriend = { car: { x: 2.5, z: 0, r: 2 }, friend: { x: 0, z: -1 } };
+      turn(atCar);
+      for (const [to, where] of [
+        [atFriend, "from a snowy car to your friend"],
+        [atCar, "and back"],
+      ]) {
+        const seen = turn(to);
+        ok(seen.length === 2 && !seen.some((q) => /Brush/.test(q)), `turning ${where} never offers the brush (${seen.join(" | ")})`);
+      }
+      turn(atCar);
+      Object.assign(spot, atFriend);
+      keys.press("E", state, (now += 0.05));
+      keys.tick(state, now + HOLD_S + 0.1);
+      keys.release("E", state);
+      now += 1;
+      ok(log.at(-1) === "give", `a hold started in that moment gives (${log.at(-1)})`);
+      clear();
       offer("give", 648, { yields: true, at: () => ({ x: 1, z: -1 }) });
       offer("vehicle", 800, { label: () => "Steal the car", at: () => ({ x: 2, z: 0 }) });
       offer("lift", 500, { at: () => ({ x: 0, z: -1 }) });

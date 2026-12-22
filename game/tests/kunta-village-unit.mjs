@@ -7,7 +7,7 @@ const M = await bundleWorld(
 export * as THREE from "three";
 export { buildingClimb, surfaceAt } from "./src/sim/climbShape.ts";
 export { picked } from "./src/roofstairs/plan.ts";
-export { feetDrop, lyingAt, roofDrop } from "./src/world/drawnRoofs.ts";
+export { feetDrop, flightDrop, lyingAt, roofDrop } from "./src/world/drawnRoofs.ts";
 export { lootSpots } from "./src/loot/spots.ts";
 export { takeSpot } from "./src/world/takenSpots.ts";
 export { Builder } from "./src/world/roofs.ts";
@@ -140,6 +140,20 @@ const { f, props, q, world, keepClear, town } = w;
   );
   const { s: spot, c: low } = lowered[0];
   ok(M.roofDrop(spot.x, low.base, spot.z) === 0 && M.roofDrop(spot.x + 500, spot.y, spot.z + 500) === 0, "nor inside the house or beside it");
+
+  const top = M.surfaceAt({ ...lowered[0].c, x: high.x, z: high.z }, high.x, high.z);
+  const drawnY = (y) => y - M.flightDrop(high.x, y, high.z);
+  const hand = top + 1.5;
+  ok(Math.abs(drawnY(hand) - (hand - M.feetDrop("walk", high.x, top, high.z))) < 0.01, "a thing thrown on a flat roof leaves the drawn hand");
+  ok(Math.abs(drawnY(top) - M.lyingAt(high.x, top, high.z)) < 0.01, "and lands on the drawn snow");
+  const climb = Array.from({ length: 120 }, (_, i) => drawnY(top + i * 0.1));
+  ok(
+    climb.every((y, i) => !i || (y > climb[i - 1] && y - climb[i - 1] < 0.25)) && drawnY(top + 9) === top + 9,
+    "high above it is drawn where it is, with no jump on the way",
+  );
+  const [ex, ez] = lowered[0].c.poly;
+  const out = Array.from({ length: 60 }, (_, i) => high.y + 1 - M.flightDrop(high.x + (ex - high.x) * (i / 50), high.y + 1, high.z + (ez - high.z) * (i / 50)));
+  ok(out.every((y, i) => !i || Math.abs(y - out[i - 1]) < 0.6) && out.at(-1) === high.y + 1, "nor where it flies out over the eaves");
 
   const names = [];
   town.group.traverse((o) => o.userData.foot !== undefined && names.push(o));

@@ -107,6 +107,10 @@ export function surfaceAt(sh: ClimbShape, x: number, z: number, margin = 0.1): n
   return sh.base + profile(sh, L.lx, sh.grid ? L.lz : Math.min(sh.hd, Math.abs(L.lz)));
 }
 
+const FEET_OFF_TOP_M = 0.6;
+
+export const feetOn = (sh: ClimbShape, x: number, y: number, z: number): boolean => Math.abs(y - surfaceAt(sh, x, z)) < FEET_OFF_TOP_M;
+
 export function slopeAt(sh: ClimbShape, x: number, z: number): number {
   if (sh.gable) return sh.gable.slope;
   if (!sh.poly || !sh.pitch) return 0;

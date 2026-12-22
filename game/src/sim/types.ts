@@ -161,6 +161,7 @@ export interface SimState {
   nuutti?: import("../nuutti/rules").NuuttiState;
   sunExcuse?: boolean;
   sunSeen?: string;
+  soup?: import("../peasoup/simTypes").SoupState;
   ice?: import("./iceTypes").IceState;
   dips?: number;
   party?: import("./partyTypes").PartyState;

@@ -18,6 +18,7 @@ import { applyBrawlCommand, bannedAt, thrownOutOf } from "./brawl";
 import { doorLine, reopens, venueStrikes } from "./rep";
 import { applyCarryCommand, buyToHand, noteHand } from "./carry";
 import { consumeKind } from "../hands/timing";
+import { eatSoup } from "../peasoup/sim";
 import { applyCrimeCommand } from "./crime";
 import { applyPeeCommand } from "./pee";
 import { applyMinigameCommand } from "./minigames";
@@ -377,6 +378,7 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   st.fun += def.fun ?? 0;
   if ((def.intox ?? 0) > 0) s.record.drinks++;
   if (id === "liftpass") grantLiftPass(s);
+  if (id === "hernekeitto") line0 = eatSoup(s);
   if (id === "carrot") st.carrots = (st.carrots ?? 0) + 1;
   if (id === "rental") {
     if (st.xcSkis) line0 = "You hand back the skinny skis for proper downhill ones. ";

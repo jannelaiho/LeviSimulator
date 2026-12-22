@@ -25,6 +25,7 @@ const LONG_AGO = { born: 1e6 - 6e5 };
 const CASES = [
   ["shotski", "open", [ME, 1, 0, 0, 0, 4, ""], outdoors, far, unseen, [8, 1, 0, 0, 0, 4, ""]],
   ["horn", "mark", [], driving, outdoors, { a: { ...driving.a, s: at(0, 5) } }, { a: { ...driving.a, s: at(0, 5, "v1", 1) } }, unseen, [1]],
+  ["peasoup", "mark", [], { a: { ...outdoors.a, s: at(0, 1) } }, outdoors, inBar, { a: { ...outdoors.a, s: at(0, 1, "v1") } }, unseen, [1]],
   ["hunt", "mark", [0, 0, 0], outdoors, inBar, far, unseen, [0, 0, 99]],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeOn: true }, outdoors, { ...far, peeOn: true }, { ...outdoors, peeT: 1 }],
   ["pee", "mark", [0, 0, "AAA"], { ...outdoors, peeT: 1e6 - 10 }, { ...inBar, peeT: 1e6 - 10 }],

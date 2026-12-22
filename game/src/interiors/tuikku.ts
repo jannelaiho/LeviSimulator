@@ -200,7 +200,7 @@ function selfServiceCounter(c: TuikkuLayoutCtx): void {
   l.prop("coffeeMachine", -W / 2 + 0.4, cz0 + 2.5, { y: 0.9, yaw: FACE.west });
   l.prop("backShelf", -W / 2 + 0.25, (cz0 + cz1) / 2, { w: cz1 - cz0 - 0.4, h: 0.9, yaw: FACE.west });
   l.prop("tkMenuBoard", -W / 2 + 0.07, (cz0 + cz1) / 2, { y: 2.05, yaw: FACE.west, w: 2.8, h: 1.25 });
-  l.point("counter", cx + 1.0, (cz0 + cz1) / 2, (cz1 - cz0) / 2, "Self-service: munkki, soup, burgers, coffee");
+  l.point("counter", cx + 1.0, (cz0 + cz1) / 2, (cz1 - cz0) / 2, "Order munkki, soup, burgers or coffee");
   l.light(-4.8, 3.0, 1.8, "#ffc890", 7, 15);
   l.spot(-W / 2 + 0.85, cz0 + 1.6, -H_PI, "staff", 0, "cook", { outfit: "staff" });
   l.spot(-W / 2 + 0.85, cz0 + 3.9, -H_PI, "staff", 0.3, "cashier", { outfit: "staff" });
@@ -222,7 +222,7 @@ function barAndDj(c: TuikkuLayoutCtx): void {
     l.prop("stool", bx - 0.8, z, { c: "#2b2b2b" });
     l.seatNpc(bx - 0.8, z, FACE.east, STOOL_Y, "stool", 0.1 + r.next() * 0.8, "après-skier", "sit", "ski");
   }
-  l.point("bar", bx - 0.95, (bz0 + bz1) / 2, (bz1 - bz0) / 2, "After-ski bar");
+  l.point("bar", bx - 0.95, (bz0 + bz1) / 2, (bz1 - bz0) / 2, "Order at the after-ski bar");
   l.spot(W / 2 - 1.1, (bz0 + bz1) / 2, H_PI, "staff", 0, "bartender", { outfit: "staff" });
   l.spot(W / 2 - 1.1, bz0 + 1.0, H_PI, "staff", 0.45, "bartender", { outfit: "staff" });
   l.light(4.8, 3.0, 1.6, "#ffb870", 7, 15);
@@ -246,7 +246,7 @@ function stairsDown(c: TuikkuLayoutCtx): void {
   const { l, sx, sz, BX, BZ, BW, BD } = c;
   l.prop("tkStairwell", sx, sz, { w: 1.4, d: 2.2 });
   l.solid(sx, sz, 1.6, 2.4);
-  l.point("lift", sx, sz - 1.55, 0.9, "Stairs down to the fell buffet", { x: BX + BW / 2 - 2.6, z: BZ + BD / 2 - 3.1, yaw: 0 });
+  l.point("lift", sx, sz - 1.55, 0.9, "Take the stairs down to the fell buffet", { x: BX + BW / 2 - 2.6, z: BZ + BD / 2 - 3.1, yaw: 0 });
 }
 
 function fellBuffet(c: TuikkuLayoutCtx): void {
@@ -265,7 +265,7 @@ function fellBuffet(c: TuikkuLayoutCtx): void {
   l.prop("tkStoneWall", BX, z0 + 0.06, { w: BW, h: bh, yaw: PI });
   l.prop("tkBuffet", BX - 1.0, z0 + 1.4, { w: 7.0 });
   l.solid(BX - 1.0, z0 + 1.4, 7.2, 1.1);
-  l.point("counter", BX - 1.0, z0 + 2.4, 3.4, "Fell buffet: salads, soup, hot dishes, pizza");
+  l.point("counter", BX - 1.0, z0 + 2.4, 3.4, "Order at the fell buffet");
   l.spot(BX - 3.5, z0 + 0.45, PI, "staff", 0.2, "cook", { outfit: "staff" });
   for (let k = 0; k < 3; k++) l.spot(BX - 3.6 + k * 1.3, z0 + 2.3, 0, "queue", 0.2 + k * 0.25, "hungry skier", { outfit: "ski", lowOff: k >= 1 });
   for (const [x, z] of [
@@ -297,7 +297,7 @@ function fellBuffet(c: TuikkuLayoutCtx): void {
   l.prop("wallSkis", x1 - 0.08, BZ + 3.2, { y: 2.0, yaw: FACE.east, c: "#2a6fdb" });
   l.prop("tkStairwell", x1 - 2.6, z1 - 1.3, { w: 1.4, d: 2.0 });
   l.solid(x1 - 2.6, z1 - 1.3, 1.6, 2.2);
-  l.point("lift", x1 - 2.6, z1 - 2.7, 0.9, "Stairs up to the panorama hall", { x: sx, z: sz - 1.9, yaw: 0 });
+  l.point("lift", x1 - 2.6, z1 - 2.7, 0.9, "Take the stairs up to the panorama hall", { x: sx, z: sz - 1.9, yaw: 0 });
   l.light(BX - 1.0, bh - 0.6, BZ - 1.8, "#ffd0a0", 10, 16);
 }
 

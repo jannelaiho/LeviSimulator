@@ -242,7 +242,7 @@ function installDoors(st: AirportSt): void {
       id: "airport:doors",
       priority: PRIORITY.interior + 5,
       where: "indoors",
-      label: (s) => (near(s, DOORS_AT) && !st.riding ? "Out to the buses and taxis to Levi" : null),
+      label: (s) => (near(s, DOORS_AT) && !st.riding ? "Go out to the buses and taxis to Levi" : null),
       run: () =>
         st.ctx.ui.openCounter(
           "Kittilä Airport",

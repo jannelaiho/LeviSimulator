@@ -125,7 +125,7 @@ const disco: Builder = (inp, r, seed) => {
   l.prop("lyricScreen", -1.2, -D / 2 + 0.1, { y: 1.15, w: 4.2, h: 2.0, yaw: PI });
   l.prop("micStand", -1.2, sz1 - 0.6, { y: 0.55 });
   l.spot(-1.2, sz1 - 1.0, PI, "sing", 0.35, "singer", { y: 0.55, outfit: "retro" });
-  l.point("stage", -1.2, sz1 + 0.2, 1.3, "Grab the mic: karaoke-disco");
+  l.point("stage", -1.2, sz1 + 0.2, 1.3, "Grab the mic (karaoke-disco)");
   l.prop("retroDj", 2.7, -D / 2 + 1.1, { y: 0.55 });
   l.solid(2.7, -D / 2 + 1.1, 2.2, 1.0);
   l.spot(2.7, -D / 2 + 0.45, PI, "dj", 0, "DJ", { y: 0.55, outfit: "retro" });
@@ -172,7 +172,7 @@ const disco: Builder = (inp, r, seed) => {
   l.prop("photoBooth", -W / 2 + 0.85, 2.4, { yaw: FACE.west });
   l.solid(-W / 2 + 0.8, 2.4, 1.5, 1.4);
   l.prop("neon", -W / 2 + 0.07, 2.4, { y: 2.65, s: "FROSTA-BOOTH", c: "#ffd23a", w: 1.9, h: 0.38, yaw: FACE.west });
-  l.point("photo", -W / 2 + 2.0, 2.4, 0.9, "Photo booth: pose for Frostagram");
+  l.point("photo", -W / 2 + 2.0, 2.4, 0.9, "Pose in the photo booth");
   l.spot(-W / 2 + 2.3, 3.4, -2.2, "phone", 0.3, "clubber", { outfit: "retro" });
 
   coatSouth(l, D, -5.0, -1.9, "#3a1048", "#ffd23a", "NARIKKA €3", "#ffd23a");
@@ -301,7 +301,7 @@ const techno: Builder = (inp, r, seed) => {
   l.solid((stX0 + W / 2) / 2, gz1 + 2.2, W / 2 - stX0, 0.25);
   l.prop("velvetRope", (stX0 + W / 2) / 2, gz1 + 2.25, { w: W / 2 - stX0 });
   l.spot(stX0 - 0.6, gz1 + 2.6, PI * 0.8, "stand", 0, "bouncer", { outfit: "black" });
-  l.point("bottle", (stX0 + W / 2) / 2, gz1 + 2.9, 1.0, "VIP gallery: bottle service (€120), the rope opens");
+  l.point("bottle", (stX0 + W / 2) / 2, gz1 + 2.9, 1.0, "Order VIP bottle service (€120)");
   l.point("lift", (stX0 + W / 2) / 2, gz1 - 0.5, 0.8, "Leave the VIP gallery (past the rope)", { x: (stX0 + W / 2) / 2 - 0.4, z: gz1 + 3.2, yaw: PI });
   for (const [i, z] of [-D / 2 + 1.5, -D / 2 + 4.4].entries()) {
     const x = W / 2 - 1.3;
@@ -480,7 +480,7 @@ function lodgeBar(c: LodgeCtx): void {
   l.spot(W / 2 - 1.1, (bz0 + bz1) / 2, H_PI, "staff", 0, "bartender", { outfit: "staff" });
   l.spot(W / 2 - 1.1, bz0 + 1.0, H_PI, "staff", 0.4, "bartender", { outfit: "staff" });
   l.prop("roundBell", bx - 0.1, bz0 + 0.35, { y: 2.2 });
-  l.point("roundbell", bx - 0.85, bz0 + 0.4, 0.8, "Ring the bell: a round for the whole bar (€40)");
+  l.point("roundbell", bx - 0.85, bz0 + 0.4, 0.8, "Ring the bell and buy the whole bar a round (€40)");
 }
 
 function lodgeWallDecor(c: LodgeCtx): void {
@@ -507,7 +507,7 @@ function lodgeIceBar(c: LodgeCtx): void {
   l.solid(icx, (iz0 + iz1) / 2 + 0.3, 0.8, 3.2);
   l.prop("iceLuge", icx, (iz0 + iz1) / 2 - 0.6, { y: 1.1, yaw: -H_PI });
   l.spot(ix1 - 0.55, (iz0 + iz1) / 2 + 0.3, H_PI, "staff", 0, "ice bartender", { outfit: "local" });
-  l.point("luge", icx - 0.85, (iz0 + iz1) / 2 - 0.6, 0.8, "Ice luge shot (€9): kossu down an ice slide");
+  l.point("luge", icx - 0.85, (iz0 + iz1) / 2 - 0.6, 0.8, "Take an ice luge shot (€9)");
   l.point("bar", icx - 0.85, (iz0 + iz1) / 2 + 0.9, 0.8, "Order at the ice bar");
   for (const x of [ix0 + 0.9, ix0 + 2.3]) {
     l.prop("iceBench", x, iz0 + 0.5, { w: 1.2 });

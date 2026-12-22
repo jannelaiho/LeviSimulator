@@ -843,7 +843,7 @@ export class InteriorSystem {
   }
 
   private pointLabel(p: Point, s: SimState): string {
-    if (p.kind === "bed" && s.clockShared) return "Power nap (online: the world never sleeps)";
+    if (p.kind === "bed" && s.clockShared) return "Have a power nap (online: the world never sleeps)";
     if (p.kind === "coat" && this.coatHook) return this.coatHook.label(s);
     return p.label;
   }

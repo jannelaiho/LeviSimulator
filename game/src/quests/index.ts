@@ -668,7 +668,7 @@ export class QuestSystem {
     const g = this.nearGiver(s);
     if (!g) return null;
     const gv = GIVERS[g.id];
-    return `Talk to ${escapeText(gv.label)}${this.turnInReady(s, g.id) ? " · hand in quest" : ""}`;
+    return `${this.turnInReady(s, g.id) ? "Hand in the quest to" : "Talk to"} ${escapeText(gv.label)}`;
   }
 
   interact(s: SimState): boolean {

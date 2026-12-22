@@ -173,7 +173,9 @@ function registerLiftActions(d: BuiltinDeps): void {
     focus: "static",
     label: (s) => {
       const lift = liftHere(s);
-      return lift ? `Ride ${escapeHtml(lift.name)}${s.stats.hasLiftPass ? "" : " (buy a lift pass)"}${escapeHtml(liftGateNote(lift))}` : null;
+      return lift
+        ? `Ride ${escapeHtml(lift.name)}${s.stats.hasLiftPass || liftClosedReason(lift) ? "" : " (buy a lift pass)"}${escapeHtml(liftGateNote(lift))}`
+        : null;
     },
     at: (s) => liftEntry(s),
     run: (s, c) => {
@@ -193,7 +195,7 @@ function registerLiftActions(d: BuiltinDeps): void {
     id: "lift:booth",
     priority: PRIORITY.door + 10,
     focus: "static",
-    label: (s) => (boothHere(s) ? "Lift tickets · ticket booth" : null),
+    label: (s) => (boothHere(s) ? "Buy a lift pass at the ticket booth" : null),
     at: (s) => boothHere(s),
     run: (s) => {
       const sp = boothHere(s);

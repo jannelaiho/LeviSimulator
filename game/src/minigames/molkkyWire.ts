@@ -93,6 +93,10 @@ const untouched = (g: { turn: number; seats: readonly SeatScore[] }): boolean =>
 export const givesUpPitch = (self: number, mine: { turn: number; seats: readonly SeatScore[] }, rival: HeardGame): boolean =>
   untouched(mine) && (!untouched(rival) || rival.host < self);
 
+const clampBet = (bet: number): number => Math.max(0, Math.min(20, bet));
+
+const hasWon = (seats: readonly SeatScore[], seat: number): boolean => seats[seat].score === 50 || seats.every((q, i) => q.out === (i !== seat));
+
 export class MolkkyFollow {
   game: HeardGame | null = null;
 
@@ -121,7 +125,9 @@ export class MolkkyFollow {
       const [bet, turn, f1, f2] = [data[2], data[3], data[5], data[6]];
       if (!seats || typeof bet !== "number" || typeof turn !== "number" || typeof f1 !== "number" || typeof f2 !== "number") return null;
       if (turn < 0 || turn >= seats.length) return null;
-      const game: HeardGame = { host, run, bet: Math.max(0, Math.min(20, bet)), turn, seats, friends: [f1, f2], heard: now };
+      // the stake we saw when we joined is the stake we pay
+      if (g?.host === host && g.run === run && g.bet !== clampBet(bet)) return null;
+      const game: HeardGame = { host, run, bet: clampBet(bet), turn, seats, friends: [f1, f2], heard: now };
       this.game = game;
       return { op, game };
     }
@@ -150,6 +156,7 @@ export class MolkkyFollow {
       if (!pins || !seats || typeof seat !== "number" || typeof code !== "number" || typeof pts !== "number") return null;
       const { next, winner } = readCode(code);
       if (next < 0 || next >= seats.length || winner < -2 || winner >= seats.length) return null;
+      if (seats.length > g.seats.length || Math.abs(pts) > PIN_COUNT || (winner >= 0 && !hasWon(seats, winner))) return null;
       g.seats = seats;
       g.turn = next;
       g.heard = now;

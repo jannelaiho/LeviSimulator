@@ -34,7 +34,7 @@ const ok = (c, m) => {
 const DT = 0.1;
 const ME = 1;
 const FRIEND = 2;
-const DAY = 600;
+const DAY = 620_000;
 const COUPLE = [0, 0];
 const SHOP = [0, 150];
 

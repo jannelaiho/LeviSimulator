@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
 import { Actors } from "../events/actors";
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { Claim, doneEncounters, noteOn, saveNote } from "../events/done";
 import { seedDay, type Happening } from "../events/schedule";
 import { CatchNews } from "../huskyrun/share";
 import { realSecs } from "../huskyrun/sim";
@@ -111,7 +111,7 @@ export class BoltGlue {
   private droveFor = "";
   private live: Happening | null = null;
   private now = 0;
-  private claimed = loadClaimed(CLAIMED_KEY);
+  private readonly claimed = new Claim(CLAIMED_KEY);
   private forced: Happening | null = null;
   private chaser: Chaser | null = null;
   private readonly me: Person = { s: 0, l: 0, loud: false };
@@ -152,7 +152,7 @@ export class BoltGlue {
       if (this.stage !== "tied") this.tie("tied");
       return 0;
     }
-    if (this.stage === "tied" && this.claimed === h.id) this.stage = "held";
+    if (this.stage === "tied" && this.claimed.has(h.id)) this.stage = "held";
     if (this.stage === "tied") {
       this.stage = "loose";
       resetBolter(this.deer);
@@ -187,11 +187,9 @@ export class BoltGlue {
 
   private settle(h: Happening, data: number[]): void {
     this.stage = "held";
-    this.claimed = h.id;
-    saveClaimed(CLAIMED_KEY, h.id);
+    this.claimed.set(h.id);
     this.news.say(data, h.end);
-    saveClaimed(CATCH_KEY, [h.id, this.room.name(), ...data].join("|"));
-    doneEncounters.add(h.id);
+    saveNote(CATCH_KEY, h.id, [h.id, this.room.name(), ...data].join("|"));
   }
 
   private payFor(h: Happening, centisecs: number, mine: boolean, panics: number): number {
@@ -248,7 +246,7 @@ export class BoltGlue {
     const [day, centisecs, lead, panics] = data;
     if (!this.timely(h, day, centisecs) || this.stage === "off" || this.stage === "tied") return 0;
     const mine = lead > 0 && lead === this.room.self() && this.herd.minded(ME);
-    const fresh = this.claimed !== h.id;
+    const fresh = !this.claimed.has(h.id);
     if (fresh) this.settle(h, data);
     this.news.hush(quiet);
     return fresh ? this.payFor(h, centisecs, mine, panics) : 0;
@@ -266,10 +264,10 @@ export class BoltGlue {
     if (this.droveFor !== h.id) this.herd.reset();
     this.droveFor = h.id;
     this.shift.s = this.shift.l = this.shift.dir = 0;
-    if (this.claimed === h.id) {
+    if (this.claimed.has(h.id)) {
       doneEncounters.add(h.id);
       this.tie("held");
-      const [id, room, ...data] = loadClaimed(CATCH_KEY).split("|");
+      const [id, room, ...data] = noteOn(CATCH_KEY, h.id).split("|");
       const told = data.map(Number);
       if (id === h.id && room === this.room.name() && validBolt("done", told)) this.news.say(told, h.end);
     } else if (now < h.start || now >= h.end) this.tie(now < h.start ? "tied" : "held");
@@ -286,7 +284,7 @@ export class BoltGlue {
   }
 
   force(now: number, lead = 0): void {
-    this.claimed = "";
+    this.claimed.forget();
     this.id = "";
     this.stale = true;
     this.forced = {

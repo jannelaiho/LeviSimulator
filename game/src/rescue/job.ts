@@ -1,4 +1,4 @@
-import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
+import { Claim } from "../events/done";
 import { seedDay } from "../events/schedule";
 import { Witness } from "../net/witness";
 import { validRescue, type RescueOp } from "./proto";
@@ -15,6 +15,7 @@ import {
   PATROL_LINE,
   PATROL_WAIT_S,
   LET_GO_LINE,
+  PULLER_LINE,
   TAKEN_LINE,
   TEND_S,
   TOW_FEE,
@@ -25,6 +26,7 @@ import {
   delivered,
   helperPay,
   planPatrol,
+  pullerPay,
   trail,
   type Casualty,
   type PatrolRun,
@@ -50,6 +52,8 @@ const MAX_FIRST_STEP = 5000;
 const MAX_CLASHES = 3;
 const AGE_SLACK_S = 1.5;
 const NOTICE_M = 60;
+/** a rope let go this late still counts as having pulled the sled to the base */
+const LET_GO_S = 5;
 const ASKS_PER_STEP = 1001;
 const PATROL_END_S = PATROL_WAIT_S + TEND_S + LEAVE_S;
 
@@ -69,11 +73,21 @@ export interface Friends {
   nick(id: number): string;
   /** where that player is now; false when they are not to be seen */
   motion(id: number, out: Mover): boolean;
+  /** that player hangs on a rope behind this player's snowmobile */
+  pulled(id: number): boolean;
   players: Parameters<Witness["watch"]>[0];
   send(op: RescueOp, data: number[]): boolean;
 }
 
-export const ALONE: Friends = { self: () => 0, room: () => "", nick: () => "", motion: () => false, players: new Map(), send: () => false };
+export const ALONE: Friends = {
+  self: () => 0,
+  room: () => "",
+  nick: () => "",
+  motion: () => false,
+  pulled: () => false,
+  players: new Map(),
+  send: () => false,
+};
 
 export interface JobDeps {
   base: () => { x: number; z: number };
@@ -132,9 +146,11 @@ export class RescueJob {
   private answered = 0;
   private mine = 0;
   private helper = NOBODY;
+  /** seconds since the sled with the skier last hung on this player's rope */
+  private slack = Infinity;
   private noticed = "";
   private forced = false;
-  private claimed = recallClaimed(CLAIMED_KEY);
+  private readonly claim = new Claim(CLAIMED_KEY);
   private room = "";
   private clock = 0;
   private me = { x: NaN, z: NaN };
@@ -161,7 +177,7 @@ export class RescueJob {
   private enter(h: Spot, now: number): void {
     this.id = h.id;
     this.day = h.start === undefined ? 0 : seedDay(h as Parameters<typeof seedDay>[0]);
-    this.over = h.id === this.claimed;
+    this.over = this.claim.has(h.id);
     this.cas = this.over ? null : { x: h.x, z: h.z, yaw: 0, phase: "down", wait: 0 };
     this.by = this.lead = this.lost = this.helper = NOBODY;
     this.sure = true;
@@ -197,6 +213,7 @@ export class RescueJob {
     this.checkRoom();
     if (this.cas) this.witness.watch(this.friends.players, this.clock, this.cas.x, this.cas.z);
     this.age += dt;
+    this.slack = this.by > NOBODY && this.friends.pulled(this.by) ? 0 : this.slack + dt;
     if (this.cas?.phase === "loaded") {
       if (this.by === ME) this.tow(this.cas, dt, px, pz, vx, vz, sledding);
       else this.follow(this.cas, dt);
@@ -333,6 +350,7 @@ export class RescueJob {
     this.step = step;
     this.age = age;
     this.silent = 0;
+    this.slack = Infinity;
     this.clashes.clear();
     this.lost = NOBODY;
     this.sayIn = by === ME ? 0 : Infinity;
@@ -348,10 +366,8 @@ export class RescueJob {
     this.by = NOBODY;
     this.over = true;
     this.cas = null;
-    this.claimed = this.id;
+    this.claim.set(this.id);
     this.sayIn = by === ME ? 0 : this.later();
-    doneEncounters.add(this.id);
-    saveClaimed(CLAIMED_KEY, this.id);
     if (towed && cas) this.o.sound?.("home", cas.x, cas.z);
     const fee = towed ? TOW_FEE : PATROL_FEE;
     if (by === ME) {
@@ -363,6 +379,10 @@ export class RescueJob {
       const eur = helperPay(fee, this.answered, this.asked);
       if (towed) this.o.addStanding();
       this.o.pay(eur, HELPER_LINE(this.friends.nick(by), eur, towed));
+    } else if (by !== NOBODY && towed && this.slack < LET_GO_S) {
+      const eur = pullerPay(fee);
+      this.o.addStanding();
+      this.o.pay(eur, PULLER_LINE(this.friends.nick(by), eur));
     }
   }
 
@@ -551,7 +571,7 @@ export class RescueJob {
   }
 
   force(x: number, z: number): void {
-    this.claimed = "";
+    this.claim.forget();
     this.patrol = null;
     this.enter({ id: `debug:${x}:${z}`, x, z }, 0);
     this.forced = true;

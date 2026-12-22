@@ -103,6 +103,7 @@ export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[
       sh.rise = 0;
       sh.slick = 0;
       sh.cop = false;
+      sh.grid = null;
     }
   }
   return n;

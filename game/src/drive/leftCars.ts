@@ -15,6 +15,7 @@ const ANSWER_MIN_MS = 300;
 const ANSWER_SPREAD_MS = 1500;
 const MAX_CM = 1_000_000;
 const MAX_LEFT = 6;
+const MAX_ORPHANS = 20;
 const DENT_STEPS = 15;
 
 export interface LeftCar {
@@ -87,6 +88,7 @@ export function decodeLeft(owner: number, data: unknown): LeftCar | null {
   };
 }
 
+const orphanKey = (c: { car: number; said: string }): string => `${c.car}:${c.said}`;
 export const leftKey = (owner: number, car: number): string => `${owner}:${car}`;
 
 /** One of mine that friends cannot know about any other way: parked world props go through parkedSync, my own snowmobile through src/ownsled. */
@@ -119,13 +121,16 @@ export class LeftCars {
     private random: () => number = Math.random,
   ) {}
 
+  /** Claims whose owner left the room or whose room I left, by car and last report: the owner may come back under another id. */
+  private orphans = new Map<string, number>();
+
   welcome(resumed: boolean): void {
     this.others.clear();
     this.said.clear();
     this.handed.clear();
     this.refuse.clear();
     if (resumed) for (const t of this.taken.values()) t.due = true;
-    else this.taken.clear();
+    else for (const k of this.taken.keys()) this.orphan(k);
     this.ask = true;
     this.answerAt = 0;
   }
@@ -133,6 +138,7 @@ export class LeftCars {
   receive(from: number, self: number, op: string, data: unknown, now: number, current: number): void {
     if (op === "join") {
       for (const [k, c] of this.others) if (c.owner === from) this.others.delete(k);
+      for (const t of this.taken.values()) if (t.owner === from) t.due = true;
       this.answerAt ||= now + ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS;
     } else if (op === "mark") {
       const c = decodeLeft(from, data);
@@ -147,14 +153,14 @@ export class LeftCars {
   }
 
   private marked(key: string, c: LeftCar): void {
+    const vehicle = this.orphans.get(orphanKey(c));
+    if (vehicle !== undefined && !this.taken.has(key)) this.claim(key, vehicle, c.said);
     const t = this.taken.get(key);
-    if (t?.said === c.said) {
+    if (t) {
+      // the owner has not heard of my claim yet, or the report crossed it
+      t.said = c.said;
       t.due = true;
       return;
-    }
-    if (t) {
-      if (!t.heard) this.lost.add(t.vehicle);
-      this.taken.delete(key);
     }
     let count = 0;
     for (const o of this.others.values()) if (o.owner === c.owner) count++;
@@ -171,24 +177,37 @@ export class LeftCars {
     if (from === owner ? claimed || !t.heard : from < self) {
       this.lost.add(t.vehicle);
       this.taken.delete(key);
-    }
+    } else if (from !== owner) t.due = true; // they were out of touch when I claimed it
   }
 
   /** The car is mine from now on, as my vehicle; everybody else hears it on a later tick. */
-  take(key: string, vehicle: number, now: number): void {
-    const c = this.others.get(key);
-    if (!c) {
-      if (this.handed.has(key)) this.lost.add(vehicle);
+  take(by: { key: string; said: string }, vehicle: number, now: number): void {
+    const c = this.others.get(by.key);
+    if (!c && this.handed.has(by.key)) {
+      this.lost.add(vehicle);
       return;
     }
-    this.others.delete(key);
+    this.others.delete(by.key);
     this.drivenAt.set(vehicle, now);
-    this.taken.set(key, { car: c.car, owner: c.owner, vehicle, said: c.said, heard: false, due: true });
+    // no report just after somebody has come back: it is on its way, and the car still stands here
+    this.claim(by.key, vehicle, c?.said ?? by.said);
+  }
+
+  private claim(key: string, vehicle: number, said: string): void {
+    const [owner, car] = key.split(":").map(Number);
+    this.taken.set(key, { car, owner, vehicle, said, heard: false, due: true });
+  }
+
+  private orphan(key: string): void {
+    const t = this.taken.get(key)!;
+    this.taken.delete(key);
+    this.orphans.set(orphanKey(t), t.vehicle);
+    if (this.orphans.size > MAX_ORPHANS) this.orphans.delete(this.orphans.keys().next().value!);
   }
 
   forget(online: (id: number) => boolean, connected: boolean): void {
     for (const [k, c] of this.others) if (!online(c.owner)) this.others.delete(k);
-    if (connected) for (const [k, t] of this.taken) if (!online(t.owner)) this.taken.delete(k);
+    if (connected) for (const [k, t] of this.taken) if (!online(t.owner)) this.orphan(k);
   }
 
   /** At most one message a call: the relay takes three a second from a player, for every feature together. */

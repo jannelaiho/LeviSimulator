@@ -2,3 +2,5 @@
 game/tests/e2e/known-failures.txt merge=union
 game/tests/e2e/times-seed.txt merge=union
 game/src/events/kinds/index.ts merge=union
+game/src/npc/beast/list.ts merge=union
+game/src/npc/beast/forest.ts merge=union

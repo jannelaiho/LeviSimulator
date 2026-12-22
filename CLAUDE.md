@@ -43,7 +43,8 @@ The rules agents break most often:
 
 ## Never do these
 
-- **Never release or deploy on your own initiative** (`wrangler deploy`, `gh release create`). Each release needs an explicit go-ahead in the current session (`release` skill).
+- **Every merge to `main` goes live by itself** a few minutes later, once `Check main` passes, so merge only what players may get now (unfinished work stays behind its flag).
+  Never publish, deploy, pause, resume or go back a version on your own initiative (`wrangler deploy`, `gh release create`, the Release and Go back a version workflows): each needs an explicit go-ahead in the current session (`release` skill).
 - **Never read, print, copy or commit secrets** (`.env`, `.dev.vars`, production Worker secret values); naming one is fine. No Cloudflare account APIs.
 - **Never call the National Land Survey API or run `tools/fetch_nls.py`;** rebuilding from `data/raw` is fine.
 - **Never use real names for made-up things.** Bars, brands, songs, artists and characters are parodies; no real celebrities, logos or artwork. Real place names, streets and piste numbers are fine. A reference photo is for shapes and colours only.

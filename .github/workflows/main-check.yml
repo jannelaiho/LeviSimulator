@@ -64,3 +64,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ needs.check.outputs.result }}
           LINES_FOUND: ${{ needs.check.outputs.lines }}
+
+  # Starts the release of the checked commit, unless automatic releases are paused (the Release workflow is disabled).
+  release:
+    needs: check
+    if: needs.check.outputs.result == 'pass'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+          persist-credentials: false
+      - run: sh tools/auto-release.sh start "$GITHUB_SHA" --confirm
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: failure()
+        run: sh tools/auto-release.sh report fail --confirm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

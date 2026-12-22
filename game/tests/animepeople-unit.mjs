@@ -1,25 +1,16 @@
 import fs from "node:fs";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { search: "", hash: "", href: "http://x/" };
-const out = await build({
-  stdin: {
-    contents: [
-      `export { animeHeads, HAT_RIM } from "./src/art/anime/heads.ts";`,
-      `export { animeBodyVertex, animePeople } from "./src/art/anime/people.ts";`,
-      `export { depthPatch, surfacePatch } from "./src/npc/body/shader.ts";`,
-      `export { parseBody } from "./src/npc/body/mesh.ts";`,
-      `export { KINDS } from "./src/npc/body/cast.ts";`,
-    ].join("\n"),
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
+const out = await buildArt({
+  contents: [
+    `export { animeHeads, HAT_RIM } from "./src/art/anime/heads.ts";`,
+    `export { animeBodyVertex, animePeople } from "./src/art/anime/people.ts";`,
+    `export { depthPatch, surfacePatch } from "./src/npc/body/shader.ts";`,
+    `export { parseBody } from "./src/npc/body/mesh.ts";`,
+    `export { KINDS } from "./src/npc/body/cast.ts";`,
+  ].join("\n"),
   define: { "import.meta.url": '"file:///"' },
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);

@@ -2,6 +2,7 @@ import { wxPanelLines } from "../weather/runtime";
 import { stripEmoji } from "../ui/theme";
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
+import { TIME_SCALE } from "../sim/timeScale";
 import type { NpcSystem } from "../npc";
 import type { World } from "../types";
 import { audio } from "../audio";
@@ -28,7 +29,6 @@ import {
   JUDGES,
   entourageAt,
   livePos,
-  herdAt,
   polttaritAt,
   RACE_BETS,
   RACE_END,
@@ -61,6 +61,7 @@ import { kindDef } from "./kinds/registry";
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
 import { registerAction, PRIORITY } from "../player/actions";
 import { hash01 } from "../npc/rng";
+import { HerdWalk } from "./herd";
 import { EventsUi, type ArrowTarget } from "./ui";
 import type { Outfit } from "../npc/look";
 import type { Role } from "../npc/talk";
@@ -149,6 +150,8 @@ export class EventSystem {
   private P: Places;
   private actors = new Actors();
   private props = new EventProps();
+  private herdWalk = new HerdWalk();
+  private herdFrame = -2;
   private flames = new Sprites(160, true, "ev-flames");
   private puffs = new Sprites(220, false, "ev-puffs");
   private fireworks = new Fireworks();
@@ -486,6 +489,7 @@ export class EventSystem {
     eventMarkers.length = 0;
     this.targets.length = 0;
     this.encounterN = 0;
+    this.o.npcs.traffic.herd.length = 0;
 
     const race = this.rules.slalomStatus(s);
     this.raceHud(race);
@@ -496,8 +500,8 @@ export class EventSystem {
     if (this.questTarget) this.pinTarget(this.questTarget, this.questTarget.key, "quest", false);
     const list = this.rules.around(now);
     this.scanHappenings(list, s, camera, now, indoors);
-    this.tour.update(dt, now, s, camera, list);
     this.windDown(s, now, camera, dt);
+    this.tour.update(dt, now, s, camera, list);
     this.markPersonalTargets(cam);
     this.finishFrame(dt, s, camera, paused, vh, indoors, now);
     const ms = performance.now() - t0;
@@ -895,7 +899,9 @@ export class EventSystem {
       const pd = s.interior ? Infinity : Math.hypot(p.x - L.x, p.z - L.z);
       const engaged = pd < ENGAGE || (!!qt && Math.hypot(qt.x - L.x, qt.z - L.z) < 40 && pd < 80);
       const pos = [L.x, L.z, 0, 0];
-      if (L.leave === 0 && engaged && L.hold < HOLD_MAX) {
+      const herd = L.h.kind === "herd";
+      if (herd) L.t += this.dt * TIME_SCALE;
+      if (!herd && L.leave === 0 && engaged && L.hold < HOLD_MAX) {
         L.hold += dt;
         this.scene(L.h, L.t, L.t < L.h.end, pos, 0, false);
         continue;
@@ -1320,14 +1326,19 @@ export class EventSystem {
   }
 
   private herd(h: Happening, now: number): void {
-    const walking = now < h.end - 1;
+    const traffic = this.o.npcs.traffic;
+    const fresh = this.herdFrame < this.frame - 1;
+    this.herdFrame = this.frame;
+    let x = 0,
+      z = 0;
     for (let i = 0; i < HERD_SIZE; i++) {
-      const m = herdAt(this.P, h, now, i, o6);
-      this.props.reindeer(m[0], this.y(m[0], m[1]), m[1], yawOf(m[2], m[3]), this.time * 3 + i * 1.7, walking ? 0.45 : 0, i);
+      const m = this.herdWalk.place(this.P, h, now, i, o6, this.dt, fresh, traffic);
+      if (this.props.reindeer(m[0], this.y(m[0], m[1]), m[1], yawOf(m[2], m[3]), this.time * 3 + i * 1.7, 0.45, i)) this.herdWalk.block(i, traffic.herd);
+      if (i === 0) {
+        x = m[0];
+        z = m[1];
+      }
     }
-    const lead = herdAt(this.P, h, now, 0, o2b);
-    const x = lead[0],
-      z = lead[1];
     this.chant(h.id, HERD_CHANT, x, this.y(x, z) + 2.6, z, 5);
   }
 

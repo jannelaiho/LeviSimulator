@@ -97,6 +97,11 @@ export function drawAnimal(m: THREE.MeshLambertMaterial): void {
     "#include <emissivemap_fragment>",
     (chunk) => `${chunk}
 vec2 tuft = vec2( vFur.y + vFur.x * 0.6 + 0.35 * vFur.z, vFur.z - vFur.y * 0.45 ) * vec2( 30.0, 5.0 );
-normal = normalize( normal + vec3( -0.58, 0.5, 0.64 ) * ( furNoise( tuft ) - 0.5 ) * 0.9 * ( 1.0 - smoothstep( 0.15, 0.5, fwidth( tuft.x ) ) ) );`,
+vec3 mangaKey = vec3( -0.58, 0.5, 0.64 );
+float mangaTuft = ( furNoise( tuft ) - 0.5 ) * ( 1.0 - smoothstep( 0.15, 0.5, fwidth( tuft.x ) ) );
+// the lit side of a brown-black coat is the dark tone, not ink, or a leg in front of the body would be lost. Blue-black feathers stay ink
+float mangaBrown = step( 1.3 * diffuseColor.b, diffuseColor.r );
+diffuseColor.rgb += mangaBrown * smoothstep( 0.45, 0.6, dot( normalize( normal ), mangaKey ) + 0.5 * mangaTuft ) * max( 0.0, 0.036 - dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) );
+normal = normalize( normal + mangaKey * mangaTuft * 0.9 );`,
   );
 }

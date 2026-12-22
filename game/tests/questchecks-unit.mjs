@@ -32,6 +32,8 @@ const CASES = [
   ["molkky", "open", [ME, 1, 0, 0, "A", 0, 0], outdoors, [8, 1, 0, 0, "A", 0, 0]],
   ["molkky", "mark", [ME, 1, 0, 0, 0, 0, 0], outdoors, inBar, far, unseen, [ME, 1, 0, 0, 0, 0]],
   ["icefish", "mark", [0, 0], outdoors, inBar, far, [0]],
+  ["fishnet", "mark", [0, 0, 3], outdoors, inBar, far, unseen, [0, 0], [0, 0, 64], [0, 0, 3, 1], [1001, 0, 3]],
+  ["fishnet", "done", [0, 0, 2, 900], outdoors, inBar, far, unseen, [0, 0, 2], [0, 0, 16, 900], [0, 0, 2, 0], [0, 0, 2, 50_001]],
   ["tours", "prog", [40, 1], outdoors, inBar, unseen, [40, 2]],
   ["snowball", "pass", [4, 0, 0, 1], outdoors, inBar, far, [4, 0, 0, 41]],
   ["lumisota", "join", [1, 0, 1], outdoors, inBar, unseen, [1, 2, 1]],

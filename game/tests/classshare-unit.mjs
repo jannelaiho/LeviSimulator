@@ -82,7 +82,7 @@ function room(ids, teacherId, buildings = []) {
         bears: { ...none },
         walkers: { ...none },
         pisteSkiers: p.skiers,
-        forest: { ...none, clearMirrors: noop, shareableHunters: noop, shareableScenes: noop },
+        forest: { ...none, clearMirrors: noop, unmirror: noop, shareableHunters: noop, shareableScenes: noop },
         police: { shared: noop },
         collisionBodies: p.bodies,
         extras: [],
@@ -686,6 +686,121 @@ for (const [where, events] of [
   m.lookToWire(g.seen(W).copies[0].r.look, e);
   W.share.onWire(["L", 9, g.clock, e]);
   check(g.seen(W).copies.length === 4, "another teacher's child walking home is shown, also when it looks like one the friend still watches");
+}
+{
+  const villager = (seed) => ({ x: 0, y: 200, z: -12, yaw: 0, kind: "person", fight: { mode: "angry" }, look: m.makeLook(new m.Rng(seed), "street") });
+  const brawl = ({ away, dt = 0.035, aside = 0, look = 0, door = false }) => {
+    const g = room([7, 3], 7);
+    const { T } = g;
+    const [W] = g.others;
+    const v = villager(5);
+    T.bodies.push(v);
+    if (door) W.bodies.push({ ...v, fight: null });
+    const r = { fewest: 9, most: 0, step: 0, far: 0, swaps: 0, W, g, v };
+    let was = null;
+    const watch = {
+      dt,
+      each: () => {
+        const list = [...W.share.copies.values()];
+        r.fewest = Math.min(r.fewest, list.length);
+        r.most = Math.max(r.most, list.length);
+        const at = list[0]?.r.cur;
+        if (at && was) r.step = Math.max(r.step, Math.hypot(at.x - was.x, at.z - was.z));
+        if (was && was.of !== list[0]) r.swaps++;
+        r.off = at ? Math.hypot(at.x - v.x, at.z - v.z) : Infinity;
+        was = at && { x: at.x, z: at.z, of: list[0] };
+      },
+    };
+    g.run(5, { dt });
+    g.run(2, watch);
+    T.interior = "bar";
+    g.run(away, watch);
+    r.walked = r.off;
+    W.look = look;
+    T.interior = null;
+    v.x += aside;
+    g.run(1, watch);
+    r.soon = r.off;
+    g.run(7, watch);
+    r.after = r.off;
+    r.again = () => {
+      T.interior = "bar";
+      g.run(9, watch);
+      r.walked = r.off;
+      T.interior = null;
+      g.run(8, watch);
+      r.after = r.off;
+    };
+    return r;
+  };
+  for (const away of [3, 6, 9, 14]) {
+    const r = brawl({ away });
+    check(
+      r.fewest === 1 && r.most === 1 && r.swaps === 0 && r.step < 0.035 * 5 && r.after < 0.5 && (away < 6 || r.walked > 0.5),
+      `a villager whose fight goes quiet for ${away} s walks off, and is one and the same in the next fight (${r.walked.toFixed(1)} m off, then ${r.after.toFixed(1)} m)`,
+    );
+  }
+  const far = brawl({ away: 9, aside: 25 });
+  check(far.fewest === 1 && far.most === 1 && far.soon < 0.5 && far.after < 0.5, "one who fights again far from there is shown there, and only there");
+  const behind = brawl({ away: 9, look: Math.PI });
+  check(behind.most === 1 && behind.after < 0.5, "nor is there a second one behind the friend's back");
+  const door = brawl({ away: 14, door: true });
+  check(
+    door.fewest === 0 && door.most === 1 && door.walked === Infinity && door.after < 0.5,
+    "a bouncer who stands at the door in the friend's game does not also walk down the street",
+  );
+
+  const thrice = brawl({ away: 9 });
+  thrice.again();
+  check(
+    thrice.fewest === 1 && thrice.most === 1 && thrice.swaps === 0 && thrice.walked > 0.5 && thrice.after < 0.5,
+    "a villager walks off and comes back a second time too",
+  );
+
+  const walkedOff = () => {
+    const r = brawl({ away: 9 });
+    r.v.fight = null;
+    r.g.T.interior = "bar";
+    r.g.run(8);
+    const [c] = r.W.share.copies.values();
+    r.stray = c;
+    r.pose = (id, slot, kind, z, flags = m.F.grounded) => {
+      const e = [slot, m.NPC_KIND[kind], Math.round(c.r.cur.x * 100), 20000, Math.round(z * 100), 0, 130, flags];
+      m.lookToWire(r.v.look, e);
+      r.W.share.onWire(["L", id, r.g.clock, e]);
+    };
+    r.one = () => r.W.share.copies.size === 1 && [...r.W.share.copies.values()][0] === c;
+    return r;
+  };
+  const BEHIND = 45;
+  for (const [kind, flags] of [
+    ["walker", m.F.grounded],
+    ["skier", m.F.grounded | m.F.hasSkis],
+  ]) {
+    const r = walkedOff();
+    r.pose(7, 77, kind, BEHIND, flags);
+    check(r.stray.stray && r.stray.flags === 0 && r.one(), `no second one appears behind the friend when his owner sends him on as a ${kind}`);
+  }
+  {
+    const r = walkedOff();
+    r.g.others[0].remotes.set(9, { cur: { x: 0, z: 0, interior: "", mode: "ski" } });
+    const { x, z } = r.stray.r.cur;
+    r.W.share.onWire(["L", 9, r.g.clock, [r.stray.slot, m.NPC_KIND.take, Math.round(x * 100), 20000, Math.round(z * 100), 0, 4, 7]]);
+    r.pose(9, 4, "walker", BEHIND);
+    check(r.one(), "nor when a third player takes him over");
+    r.pose(9, 4, "person", z + 1);
+    check(r.one() && !r.stray.stray && r.stray.owner === 9, "whose fight with him he then joins");
+  }
+  {
+    const r = walkedOff();
+    r.g.T.on = false;
+    r.W.gone = [7];
+    r.g.run(0.2);
+    r.pose(12, 5, "person", r.stray.r.cur.z + 1);
+    check(r.one() && !r.stray.stray && r.stray.owner === 12 && r.stray.slot === 5, "an owner who reconnected with a new id gets the same one back");
+    r.g.run(7);
+    check(r.one() && r.stray.stray, "and when they go quiet he walks off again");
+  }
 }
 for (const kind of ["walker", "hunter"]) {
   const g = room([7, 3], 7);

@@ -1,13 +1,13 @@
-// Menu pictures: every common menu and HUD state, on desktop and phone, in every art style, with the layout faults of each.
-//   sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs <out dir> [--style today|<id>]... [--device desktop|phone]... [--only state]... [--base url]
-// Without --base it builds the game and serves it offline itself. Writes <style>/<device>-<state>.jpg, index.html and report.md.
+// Menu pictures: every common menu and HUD state, on desktop and phone, in every art style players can pick, with the layout faults of each.
+//   sh tests/e2e/gate.sh node tests/e2e/look-menus.mjs <out dir> [--style today|<id>]... [--device desktop|phone]... [--only state]... [--base url] [--webkit]
+// --webkit takes them in Safari's engine, to set beside a run without it. Without --base it builds the game and serves it offline itself. Writes <style>/<device>-<state>.jpg, index.html and report.md.
 // Exits 1 when a state could not be opened or the page logged an error; layout faults alone do not fail the run.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, stripVTControlCharacters } from "node:util";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { fakePointerLock } from "./helpers/pointerLock.mjs";
 import { GPU_ARGS, SOFTWARE, realErrors, setClock, skipIntro, startNew, suppressDraws, until, waitTitle, watchErrors } from "./lib.mjs";
 import { auditLayout } from "./look-menus-audit.mjs";
@@ -19,7 +19,8 @@ const DEVICES = {
 };
 const SQUARE = { x: -1336.5, z: -1662 };
 
-const styleIds = [...fs.readFileSync(path.join(GAME, "src/art/styles.ts"), "utf8").matchAll(/\{ id: "(\w+)", name:/g)].map((m) => m[1]);
+const styleLines = [...fs.readFileSync(path.join(GAME, "src/art/styles.ts"), "utf8").matchAll(/\{ id: "(\w+)", name: "[^"]+", ready: (\w+)/g)];
+const styleIds = styleLines.map((m) => m[1]);
 
 // the phone's own list, so a new app is pictured too and none is asked for that the phone does not have
 const appUnion = /^type App =([^;]+);/m.exec(fs.readFileSync(path.join(GAME, "src/player/phone.ts"), "utf8"))?.[1];
@@ -33,10 +34,11 @@ const { values: opt, positionals } = parseArgs({
     device: { type: "string", multiple: true },
     only: { type: "string", multiple: true },
     base: { type: "string" },
+    webkit: { type: "boolean" },
   },
 });
 const out = positionals[0];
-const styles = opt.style ?? ["today", ...styleIds];
+const styles = opt.style ?? styleLines.filter((m) => m[2] === "true").map((m) => m[1]);
 const devices = opt.device ?? Object.keys(DEVICES);
 async function serve() {
   const child = spawn("sh", ["tests/e2e/look-serve.sh"], { cwd: GAME, stdio: ["ignore", "pipe", "inherit"] });
@@ -87,6 +89,7 @@ const MENUS = {
   "pause menu": ".gm.show",
   Settings: ".snd-panel.show",
   Today: ".today.show",
+  "day list": ".ev-panel.show",
   "day so far": ".recap.show",
   phone: ".ph.show",
   camera: ".ph-sf.show",
@@ -125,6 +128,12 @@ function playStates(phone) {
       },
       is: shown(".map2-legend.show"),
       close: (p) => press(p, "KeyM"),
+    },
+    {
+      name: "day-list",
+      open: (p) => press(p, "KeyJ"),
+      is: shown(".ev-panel.show"),
+      close: (p) => (phone ? p.locator(".ev-x").tap({ timeout: 60000 }) : p.locator(".ev-x").click({ timeout: 60000 })),
     },
     { name: "controls", open: (p) => press(p, "KeyH"), is: shown(".overlay.help.show"), close: (p) => press(p, "KeyH") },
     { name: "pause", open: (p) => p.evaluate(() => void window.__levi.gameMenu.show()), is: shown(".gm.show"), close: (p) => press(p, "Escape") },
@@ -210,7 +219,7 @@ const unknown = opt.only?.filter((name) => !STATES.includes(name)) ?? [];
 if (unknown.length) console.error(`no state called ${unknown.join(", ")}: ${STATES.join(", ")}`);
 if (!out || unknown.length || styles.some((s) => s !== "today" && !styleIds.includes(s)) || devices.some((d) => !(d in DEVICES))) {
   console.error(
-    `usage: node tests/e2e/look-menus.mjs <out dir> [--style today|${styleIds.join("|")}]... [--device desktop|phone]... [--only state]... [--base url]`,
+    `usage: node tests/e2e/look-menus.mjs <out dir> [--style today|${styleIds.join("|")}]... [--device desktop|phone]... [--only state]... [--base url] [--webkit]`,
   );
   process.exit(2);
 }
@@ -313,7 +322,7 @@ async function run(browser, base, style, device, results) {
     await take({ name: "title", settle: 1500, world: true });
     await take({
       name: "creator",
-      open: (p) => click(p, ".pf-acts [data-k=new], .pf-card.add, [data-a=new]"),
+      open: (p) => click(p, ".pf-acts [data-k=new], .pf-card.add"),
       is: shown("input[data-k=name]"),
       settle: 1500,
       world: true,
@@ -342,7 +351,13 @@ async function run(browser, base, style, device, results) {
   await ctx.close().catch(() => {});
 }
 
-const KINDS = { small: "text under 11 px", cut: "text cut off", targets: "tap targets under 40 px", overlaps: "overlapping plates" };
+const KINDS = {
+  small: "text under 11 px",
+  cut: "text cut off",
+  tails: "letters cut off at the bottom",
+  targets: "tap targets under 40 px",
+  overlaps: "overlapping plates",
+};
 
 function report(results, finished) {
   const md = ["# Menu pictures", ""];
@@ -388,7 +403,7 @@ let finished = 0;
 // written first, so a build or a browser that fails to start leaves no earlier run's report behind
 report(results, finished);
 const server = opt.base ? { url: opt.base.replace(/\/$/, ""), stop: () => {} } : await serve();
-const browser = await chromium.launch({ args: GPU_ARGS });
+const browser = opt.webkit ? await webkit.launch() : await chromium.launch({ args: GPU_ARGS });
 try {
   for (const style of styles) {
     for (const device of devices) {

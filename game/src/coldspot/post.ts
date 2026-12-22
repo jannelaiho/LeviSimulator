@@ -12,16 +12,16 @@ const TOP_C = 5;
 const BOTTOM_C = -55;
 const SCALE_TOP = 170;
 const PX_PER_C = 11.6;
-const TUBE_X = 104;
-const TAG_X = 134;
-const TAG_W = 176;
-const TAG_H = 74;
+const TUBE_X = 88;
+const TAG_X = 110;
+const TAG_W = 202;
+const TAG_H = 124;
 
 const ENAMEL = "#ece3cc";
 const GREEN = "#1f3a2e";
 const INK = "#211d18";
 const SPIRIT = "#a8201a";
-const CARD = "#c9a873";
+const CARD = "#f0bd4a";
 const PEG = "#e2c794";
 const WOOD = "#75695a";
 const SNOW = "#e9eef3";
@@ -41,7 +41,7 @@ function drawScale(g: CanvasRenderingContext2D, villageC: number): void {
     const len = long ? 22 : c % 5 === 0 ? 15 : 8;
     g.fillRect(TUBE_X - 12 - len, yOf(c) - (long ? 2 : 1), len, long ? 4 : 2);
     if (!long) continue;
-    g.font = `bold 30px ${FONT}`;
+    g.font = `bold 28px ${FONT}`;
     g.fillText(String(Math.abs(c)), TUBE_X - 40, yOf(c) + 1);
   }
   g.fillStyle = "#fbf8ef";
@@ -66,10 +66,10 @@ function drawTag(g: CanvasRenderingContext2D, nick: string, c: number): void {
   g.fillRect(0, -TAG_H, TAG_W, TAG_H);
   g.fillStyle = INK;
   g.textAlign = "center";
-  g.font = `bold 34px ${FONT}`;
-  g.fillText(degrees(c), TAG_W / 2 + 4, -TAG_H + 24, TAG_W - 20);
-  g.font = `28px ${FONT}`;
-  g.fillText(nick, TAG_W / 2 + 4, -18, TAG_W - 16);
+  g.font = `bold 58px ${FONT}`;
+  g.fillText(degrees(c), TAG_W / 2 + 4, -TAG_H + 36, TAG_W - 20);
+  g.font = `bold 42px ${FONT}`;
+  g.fillText(nick, TAG_W / 2 + 4, -30, TAG_W - 18);
   g.fillStyle = PEG;
   g.fillRect(-10, -TAG_H + 8, 14, 46);
   g.fillStyle = WOOD;
@@ -103,7 +103,7 @@ function draw(g: CanvasRenderingContext2D, villageC: number, week: Week): void {
   g.fillStyle = ENAMEL;
   g.font = `bold 52px ${FONT}`;
   g.fillText("PAKKANEN", W / 2, 56, W - 56);
-  g.font = `25px ${FONT}`;
+  g.font = `bold 32px ${FONT}`;
   g.fillText("coldest this week", W / 2, 102, W - 50);
   drawScale(g, villageC);
   g.textAlign = "left";
@@ -164,7 +164,7 @@ export class ColdPost {
     b.boxC(0, 3.05, 0.12, 1.12, 0.1, 0.3, SNOW, "solid", 0, 0.32);
     b.boxC(0, 3.05, -0.14, 1.12, 0.1, 0.3, SNOW, "solid", 0, -0.32);
     b.box(0.43, 1.52, 0.07, 0.014, 0.014, 0.06, "#2a2a2a");
-    const face = artMaterial("signs", new THREE.MeshLambertMaterial({ map: this.tex, emissiveMap: this.tex, emissive: "#ffffff", emissiveIntensity: 0.16 }));
+    const face = artMaterial("signs", new THREE.MeshLambertMaterial({ map: this.tex, emissiveMap: this.tex, emissive: "#ffffff", emissiveIntensity: 0.3 }));
     this.plate = new THREE.Mesh(new THREE.PlaneGeometry(PLATE_W, PLATE_H), face as THREE.MeshLambertMaterial);
     this.plate.position.set(0, PLATE_Y + PLATE_H / 2, 0.03);
     this.small.position.set(0.43, 1.52, 0.085);

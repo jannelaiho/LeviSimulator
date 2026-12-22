@@ -76,7 +76,7 @@ export class PromptLine {
       [
         { id: eId, html: parts[0], standing: standingE, ambient: ambientE },
         { id: "Q:" + (currentAction("Q", state)?.id ?? ""), html: parts[1], standing: true },
-        { id: "info", html: parts[2], standing: /^riding with/.test(parts[2]) },
+        { id: "info", html: parts[2], standing: /^Riding with/.test(parts[2]) },
         { id: "lift:ff", html: parts[3] ?? "", standing: true },
         { id: "fight", html: fightHint, standing: false },
       ],

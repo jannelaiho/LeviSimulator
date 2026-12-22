@@ -197,7 +197,7 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
   l.point("flipchart", -W / 2 + 1.5, -D / 2 + 1.5, 1.0, "Study the burndown chart");
   l.prop("mtCoffee", W / 2 - 0.32, 2.7, { yaw: FACE.east });
   l.solid(W / 2 - 0.32, 2.7, 0.6, 1.8);
-  l.point("pulla", W / 2 - 1.1, 2.7, 1.1, "Coffee and pulla");
+  l.point("pulla", W / 2 - 1.1, 2.7, 1.1, "Have coffee and pulla");
   l.prop("window", W / 2 - 0.05, -1.4, { yaw: FACE.east, w: 2.4, h: 1.35, y: 0.95, s: "view" });
   l.prop("plant", -W / 2 + 0.45, D / 2 - 0.45);
   l.solid(-W / 2 + 0.45, D / 2 - 0.45, 0.5, 0.5);
@@ -522,7 +522,7 @@ export class Standup {
 
   label(p: Point, _s: SimState): string | null {
     if (!MEET_POINTS.has(p.kind)) return null;
-    if (p.kind === "speakerphone" && voiceApi.roomOpenMic) return `Open mic in this room: ${voiceApi.roomOpenMic.get() ? "on" : "off"}`;
+    if (p.kind === "speakerphone" && voiceApi.roomOpenMic) return `Turn the open mic ${voiceApi.roomOpenMic.get() ? "off" : "on"}`;
     if (p.kind !== "screen") return p.label;
     const c = this.cur;
     if (!c || c.done) return "Start the meeting (board + clock)";

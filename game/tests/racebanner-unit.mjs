@@ -117,4 +117,16 @@ const run = (...at) => {
   ok(!shown.length, "news read on the phone during the race is not told again");
 }
 
+{
+  const { classes, n, shown, wait } = run();
+  n.push({ app: "maps", key: "car", text: "A car is stuck", alert: { title: "Frozen car", still: () => true } });
+  classes.add("racing");
+  wait(5);
+  for (const it of n.items) n.listed.add(it.id);
+  wait(5);
+  classes.clear();
+  wait(60);
+  ok(!shown.length, "nor news read in the phone's list");
+}
+
 process.exit(failed ? 1 : 0);

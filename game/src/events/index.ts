@@ -77,6 +77,7 @@ import { TOUCH } from "../ui/device";
 import { PING_HERE, pingPlace } from "../social/pingPlace";
 import { racePanel } from "../ui/racePanel";
 import { raceActions } from "./raceActions";
+import { nightNow } from "../render/weather";
 
 export { eventMarkers, drawEventMarkers } from "./markers";
 
@@ -295,7 +296,7 @@ export class EventSystem {
       },
     });
     for (const a of raceActions(this.rules)) registerAction(a);
-    addEventListener("keydown", (e) => this.held.add(e.code));
+    addEventListener("keydown", (e) => !e.metaKey && this.held.add(e.code));
     addEventListener("keyup", (e) => this.held.delete(e.code));
     addEventListener("blur", () => this.held.clear());
   }
@@ -504,7 +505,7 @@ export class EventSystem {
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const hod = (((now % 1440) + 1440) % 1440) / 60;
-    this.night = 1 - smooth(1 - (Math.abs(hod - 12) - 1.8) / 2.6);
+    this.night = nightNow(hod);
     const vh = innerHeight * Math.min(devicePixelRatio, 1.5);
     const indoors = !!s.interior;
     if (paused !== this.hidden) {
@@ -703,7 +704,7 @@ export class EventSystem {
       vh,
       ((s.time % 1440) + 1440) % 1440,
     );
-    this.aurora.update(dt, indoors ? 0 : auroraOn * (0.4 + 0.6 * this.night), cam);
+    this.aurora.update(dt, indoors ? 0 : auroraOn * this.night, cam);
     this.storm.update(dt, indoors ? 0 : stormOn, cam, this.night);
 
     this.actors.end();
@@ -738,6 +739,10 @@ export class EventSystem {
   showScheduleIn(el: HTMLElement | null): void {
     this.ui.mirror = el;
     this.lastClock = 1;
+  }
+
+  closeToday(): boolean {
+    return this.ui.close();
   }
 
   setHudVisible(on: boolean): void {

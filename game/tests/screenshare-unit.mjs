@@ -9,6 +9,7 @@ const out = await build({
   logLevel: "silent",
 });
 globalThis.document = { createElement: () => ({ play: () => Promise.resolve(), readyState: 4 }) };
+globalThis.RTCRtpReceiver = {};
 globalThis.MediaStream = class {
   constructor(t) {
     this.t = t;

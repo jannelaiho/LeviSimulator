@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { CK, type ClimbShape, surfaceAt } from "../sim/climbShape";
+import { bareGableTop, CK, type ClimbShape, surfaceAt } from "../sim/climbShape";
 
 export interface LandingWorld {
   heightAt(x: number, z: number): number;
@@ -28,7 +28,8 @@ export function landingY(w: LandingWorld, x: number, z: number, was: number): nu
     const sh = near[i];
     if (sh.ck === CK.wall || sh.ck === CK.ladder) continue;
     const top = surfaceAt(sh, x, z, 0);
-    if (top <= best || top > was + (sh.poly ? SINK_IN_SLOPE_M : SINK_M)) continue;
+    const reached = sh.gable ? bareGableTop(sh.gable, x, z) : top;
+    if (top <= best || reached > was + (sh.poly ? SINK_IN_SLOPE_M : SINK_M)) continue;
     best = top;
     under = sh;
   }

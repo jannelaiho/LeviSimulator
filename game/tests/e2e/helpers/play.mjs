@@ -82,8 +82,10 @@ function installPlay() {
     const p = mover();
     const away = line.map(([x, z]) => Math.hypot(x - p.x, z - p.z));
     const closest = Math.min(...away);
-    // the first near point: on a course out and back the way home runs beside the way out
-    Object.assign(ski, { on: true, line, top, push, next: away.findIndex((d) => d < closest + 8) });
+    // the first near stretch: on a course out and back the way home runs beside the way out
+    let next = away.findIndex((d) => d < closest + 8);
+    while (away[next + 1] <= away[next]) next++;
+    Object.assign(ski, { on: true, line, top, push, next, wheel: L.state.drive?.current ?? -1, lost: false });
     aim();
     return ski.on;
   };
@@ -100,6 +102,12 @@ function installPlay() {
   };
   const carve = () => {
     if (!ski.on) return;
+    const { mode } = L.state.player;
+    if (ski.wheel >= 0 ? L.state.drive.current !== ski.wheel : mode !== "ski" && mode !== "crashed") {
+      ski.lost = true;
+      ski.end();
+      return;
+    }
     const p = mover();
     const speed = aim();
     if (!ski.on) return;
@@ -509,9 +517,11 @@ async function follow(page, line, { top, push, max, cond, what }) {
     let still = 0;
     let falls = 0;
     while (Date.now() - t0 < max * 1000) {
+      const { on, lost } = await page.evaluate(() => ({ on: window.__play.ski.on, lost: window.__play.ski.lost }));
       if (cond && (await page.evaluate(cond))) return { end: "cond", seconds: seconds(), falls };
-      if (!(await page.evaluate(() => window.__play.ski.on))) return { end: "end", seconds: seconds(), falls };
       const now = await place(page);
+      if (lost) throw new Error(`${what}: ended before the end of the line, at ${at(now)}`);
+      if (!on) return { end: "end", seconds: seconds(), falls };
       if (now.mode === "crashed" && last?.mode !== "crashed") falls++;
       still = last && Math.hypot(now.x - last.x, now.z - last.z) < 0.1 ? still + 1 : 0;
       last = now;
@@ -527,7 +537,7 @@ async function follow(page, line, { top, push, max, cond, what }) {
 /**
  * Skis along a line with W, A, S and D, from the first point near the player to its end: brakes above `top` m/s and pushes
  * below `push` (use 8 on cross-country skis). `cond` as in walk. Returns { end: "end" | "cond", seconds, falls }; throws
- * when the player is stuck or `max` seconds have passed.
+ * when the player is stuck, takes the skis off or `max` seconds have passed.
  */
 export async function ski(page, line, { top = 13, push = 6, max = 120, cond = null } = {}) {
   await ready(page);
@@ -548,14 +558,15 @@ export const trailCourse = (page, step = 6) =>
     });
   }, step);
 
-/** Drives the vehicle the player sits in along a line, as ski does. It backs off by itself when it stands against something. */
+/** Drives the vehicle the player sits in along a line, as ski does. It backs off by itself when it stands against something, and throws when the player is no longer at the wheel. */
 export async function drive(page, line, { top = 12, max = 240, cond = null } = {}) {
   await ready(page);
-  if (!(await page.evaluate(() => window.__levi.state.player.mode === "drive"))) throw new Error("drive: the player is not at a wheel");
+  if (!(await page.evaluate(() => window.__levi.state.player.mode === "drive" && window.__levi.state.drive.current >= 0)))
+    throw new Error("drive: the player is not at a wheel");
   return follow(page, line, { top, push: top, max, cond, what: "drive" });
 }
 
-/** Holds a key for some seconds of game time: E for the second offer, C to plant the skis. */
+/** Holds a key for some seconds of game time: E for the second offer, C to plant the skis. It does not check what came of it. */
 export async function holdKey(page, code, seconds = 0.7) {
   await page.keyboard.down(code);
   try {
@@ -565,7 +576,9 @@ export async function holdKey(page, code, seconds = 0.7) {
   }
 }
 
-/** Takes a toboggan (or a snow tube, by holding E) from the sled hill's rack and rides down one lane. Returns as ski does. */
+const RUN_OUT = 92; // TRAP_S in src/sledhill/site.ts
+
+/** Takes a toboggan (or a snow tube, by holding E) from the sled hill's rack and rides down one lane. Returns as ski does; throws when the player falls off or stops before the run-out. */
 export async function sledRun(page, { tube = false, lane = "family" } = {}) {
   await outdoors(page, "sledRun");
   await page.evaluate(HILL);
@@ -601,7 +614,13 @@ export async function sledRun(page, { tube = false, lane = "family" } = {}) {
       }),
     across,
   );
-  return follow(page, line, { top: 30, push: 3, max: 60, cond: () => !window.__levi.sled.riding, what: "sledRun" });
+  const spills = () => page.evaluate(() => window.__levi.sled.debug().spills);
+  const before = await spills();
+  const run = await follow(page, line, { top: 30, push: 3, max: 60, cond: () => !window.__levi.sled.riding, what: "sledRun" });
+  const s = await page.evaluate(() => window.__levi.sled.debug().s);
+  if ((await spills()) > before) throw new Error(`sledRun: fell off, ${s.toFixed(0)} m down the hill`);
+  if (s < RUN_OUT) throw new Error(`sledRun: got off ${s.toFixed(0)} m down the hill, before the run-out`);
+  return run;
 }
 
 /**

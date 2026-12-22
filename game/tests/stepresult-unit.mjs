@@ -23,13 +23,18 @@ await runStep("bad", async () => {
   throw new Error("in the step");
 });
 assert.match(reports.pop()[1], /^ERROR Error: in the step/);
+const acts = [];
 await runStep("forgotten", async () => {
   void Promise.reject(new Error("nobody waits"));
   await soon(50);
-  return "never seen";
+  acts.push("forgotten");
+  return "played on";
 });
+await runStep("after", async () => acts.push("after"));
+assert.deepEqual(acts, ["forgotten", "after"], "a step with a background error still ends before the next begins");
+assert.deepEqual(reports.pop(), ["after", "2"]);
 assert.equal(reports.length, 1, "a step is reported once");
-assert.match(reports.pop()[1], /^ERROR in the background: Error: nobody waits/);
+assert.match(reports.pop()[1], /^ERROR in the background: Error: nobody waits[\s\S]*\n"played on"$/);
 await runStep("timer", async () => {
   setTimeout(() => {
     throw new Error("too late");
@@ -37,9 +42,14 @@ await runStep("timer", async () => {
   return "done early";
 });
 assert.deepEqual(reports.pop(), ["timer", '"done early"']);
-await soon(60);
-assert.match(reports.pop()[1], /^"done early"\nERROR in the background: Error: too late/, "an error after the step is added to its report");
-await runStep("next", async () => 1);
-assert.deepEqual(reports, [["next", "1"]], "and the run goes on");
+await runStep("innocent", async () => {
+  await soon(60);
+  return "fine";
+});
+assert.deepEqual(reports.pop(), ["innocent", '"fine"']);
+const [name, text] = reports.pop();
+assert.equal(name, "timer", "a late error goes to the step that caused it");
+assert.match(text, /^ERROR in the background: Error: too late[\s\S]*\n"done early"$/);
+assert.deepEqual(reports, []);
 
 console.log("step result unit: ALL OK");

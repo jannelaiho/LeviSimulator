@@ -30,7 +30,16 @@ const SURE = "sure?";
 
 declare module "../features/context" {
   interface Handles {
-    arrival: { now(): { done: number; total: number; step: Step; id: string; place: { x: number; z: number } | null } | null };
+    arrival: {
+      now(): {
+        done: number;
+        total: number;
+        step: Step;
+        id: string;
+        place: { x: number; z: number } | null;
+      } | null /** the steps are on and began in this session, not in a save from before */;
+      firstDay(): boolean;
+    };
   }
 }
 
@@ -48,6 +57,7 @@ export default defineFeature("arrival", {
 
     const probe: Probe = { hasSkis: false, hasPass: false, mode: "walk", distance: 0, drinks: 0 };
     let seenState: WithArrival | null = null;
+    let begun: ArrivalState | null = null;
     let sinceCheck = 0;
     let justT = 0;
     let just: Step | null = null;
@@ -159,7 +169,7 @@ export default defineFeature("arrival", {
       sinceCheck += f.dt;
       if (sinceCheck < CHECK_S) return;
       sinceCheck = 0;
-      if (!s.arrival) s.arrival = begin(read(s));
+      if (!s.arrival) s.arrival = begun = begin(read(s));
       const a = s.arrival;
       if (isOn(a)) {
         const p = read(s);
@@ -173,6 +183,10 @@ export default defineFeature("arrival", {
     ctx.debug("arrival", { get: () => (ctx.state() as WithArrival).arrival, finish: (id: StepId) => finishStep(ctx.state() as WithArrival, id) });
     ctx.onDispose(() => el.remove());
     return {
+      firstDay() {
+        const a = (ctx.state() as WithArrival).arrival;
+        return !!a && a === begun && isOn(a);
+      },
       now() {
         const a = (ctx.state() as WithArrival).arrival;
         const c = a && isOn(a) ? stepNow(a) : null;

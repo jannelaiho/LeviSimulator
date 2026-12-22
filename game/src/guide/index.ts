@@ -378,6 +378,8 @@ export class Guide {
     this.checkT = 5;
     if (this.o.arriving()) {
       this.playT = FIRST_S - AFTER_ARRIVAL_S;
+      this.lastTip = -1e9;
+      this.tips = 0;
       return;
     }
     if (this.playT < FIRST_S || this.tips >= MAX_TIPS || this.playT - this.lastTip < GAP_S || this.wp) return;

@@ -182,7 +182,7 @@ export default defineFeature("today", {
       if (activeS < ARRIVE_DELAY_S || ctx.ui.overlayOpen()) return;
       activeS = 0;
       // the arrival steps show the card themselves when they are done
-      if (ctx.maybe("arrival")?.now()) return;
+      if (ctx.maybe("arrival")?.firstDay()) return;
       arrived = true;
       if (seenToday() || ctx.debugOn) return;
       show(true);

@@ -506,6 +506,7 @@
   .tc .tc-act .b:is(.tc-ph, .tc-items),
   &.touch .snd-btn {
     background-color: var(--mi) !important;
+    box-shadow: 0 0 0 1.5px var(--mp);
     opacity: 1;
   }
   .tc .b :is(small, .h) {

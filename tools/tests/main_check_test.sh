@@ -19,6 +19,8 @@ check() { # exit code, text in the outputs, tries, body of check.sh
   : >"$TRIES"; : >"$GITHUB_OUTPUT"
   printf '%s\n' "$4" >"$tmp/tools/check.sh"
   "$tmp/tools/main-check.sh" >"$tmp/log" 2>&1 || status=$?
+  # After a KILL some builds of timeout answer 124 and others 137.
+  [[ $status -eq 124 && $1 == 137 ]] && status=137
   [[ $status -eq $1 && $(wc -l <"$TRIES") -eq $3 ]] && grep -Fq -- "$2" "$GITHUB_OUTPUT" || {
     cat "$tmp/log" "$GITHUB_OUTPUT" >&2; echo "FAIL main-check: exit $status, expected $1 with \"$2\"" >&2; exit 1; }
 }

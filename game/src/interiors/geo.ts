@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { surfaceAttributes, type Finish } from "./surfaces";
 
+export type Vec3 = readonly [number, number, number];
 export type MatClass = "solid" | "glow" | "glass" | "additive" | "shade";
 
 const _m = new THREE.Matrix4();
@@ -129,6 +130,15 @@ export class GeoBag {
       const off = new THREE.Vector3(0, h / 2, 0).applyQuaternion(_q);
       l.setPosition(x + off.x, y + off.y, z + off.z);
     }
+    this.add(cylBase(seg, rTopK), l, color, mat, [r, h, r]);
+  }
+  /** A round bar between two points. */
+  rod(from: Vec3, to: Vec3, r: number, color: THREE.ColorRepresentation, seg = 5, mat: MatClass = "solid", rTopK = 1): void {
+    const a = new THREE.Vector3(...from),
+      span = new THREE.Vector3(...to).sub(a);
+    const h = span.length();
+    _q.setFromUnitVectors(_c0.set(0, 1, 0), span.clone().normalize());
+    const l = new THREE.Matrix4().compose(a.addScaledVector(span, 0.5), _q, _s.set(r, h, r));
     this.add(cylBase(seg, rTopK), l, color, mat, [r, h, r]);
   }
   sphere(x: number, y: number, z: number, r: number, color: THREE.ColorRepresentation, seg = 8, mat: MatClass = "solid", sy = 1): void {

@@ -1,3 +1,4 @@
+import { keyText, withKeyLayout } from "../ui/keyLayout";
 import type { SimState } from "../sim";
 import { isGun } from "../combat/weapons";
 import { AT_HUB, RadialWheel, type WheelSlot } from "../ui/radialWheel";
@@ -98,6 +99,12 @@ export class TabWheel {
     this.tabsEl = document.createElement("div");
     this.tabsEl.className = "tabbar";
     this.tabsEl.innerHTML = `<b data-tab="gear"><span class="k">I</span>Gear</b><span class="sw">Q · RMB</span><b data-tab="emotes"><span class="k">Y</span>Emotes</b>`;
+    const sw = this.tabsEl.querySelector(".sw")!;
+    const emotesKey = this.tabsEl.querySelector("[data-tab=emotes] .k")!;
+    withKeyLayout(() => {
+      sw.textContent = keyText("Q · RMB");
+      emotesKey.textContent = keyText("Y");
+    });
     el.append(this.tabsEl);
     this.tabEls = { gear: this.tabsEl.children[0] as HTMLElement, emotes: this.tabsEl.children[2] as HTMLElement };
     el.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -463,7 +470,7 @@ export class TabWheel {
         ? "Swipe here: tab · ‹ ›: next in a stack"
         : "Swipe here: tab · tap here: close"
       : `${keysHint(n)} · RMB / Q: tab${stacks ? " · ↑↓ / wheel: stack" : ""}`;
-    this.w.retitle("", hint, "…");
+    this.w.retitle("", keyText(hint), "…");
     const s = this.host.getState();
     this.tabEls.gear.classList.toggle("on", op.focus === "gear");
     this.tabEls.emotes.classList.toggle("on", op.focus === "emotes");

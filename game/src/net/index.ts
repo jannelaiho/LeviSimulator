@@ -108,7 +108,9 @@ export class Net {
   mountBits?: () => number;
   sledBits?: () => number;
   towBits?: () => number;
+  sledHost?: () => number;
   towDriver?: () => number;
+  towYaw?: () => number | null;
   joinBits?: () => number;
   onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw" | "shot", nick: string, ax: number, az: number, weapon: number, attacker?: number) => void;
   onRobbed?: (robber: number, nick: string) => void;
@@ -178,6 +180,7 @@ export class Net {
               "sys",
               `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press ${voiceTakesT() ? "Enter" : "T"} to chat.`,
             );
+          this.onWelcome?.(w.room, this.resumed);
         },
         join: (id, nick, look) => {
           if (this.remotes.map.get(id)?.nick === nick) return;
@@ -548,6 +551,7 @@ export class Net {
   private questTok = 5.5;
   private questT = 0;
 
+  onWelcome?: (room: string, resumed: boolean) => void;
   onParked?: (id: number, p: WireParked) => void;
   onParkedLeave?: (id: number) => void;
   sendParked(p: WireParked): boolean {

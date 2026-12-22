@@ -76,6 +76,7 @@ const opt = {
   at: null,
   venue: null,
   flags: "",
+  style: "",
   weather: null,
   time: null,
   yaw: null,
@@ -104,6 +105,7 @@ const WITH_VALUE = new Set([
   "at",
   "venue",
   "flags",
+  "style",
   "weather",
   "time",
   "date",
@@ -143,7 +145,7 @@ if (!base || !outDir) {
     "usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--venue <id>[:<point>]]... [--yaw r] [--dist m] [--pitch r]",
   );
   console.error(
-    `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--front] [--gfx low|medium|high]`,
+    `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--style <id>] [--front] [--gfx low|medium|high]`,
     "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--roots]",
   );
   process.exit(2);
@@ -453,7 +455,7 @@ try {
   if (!opt.perf && !opt.roots) await suppressDraws(page);
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
-  const query = `&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
+  const query = `&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
   await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
   await startNew(page);

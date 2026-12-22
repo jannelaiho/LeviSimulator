@@ -144,10 +144,6 @@ export class HuntGlue {
       if (!this.by) prevM?.(e, m);
       this.mooseEvent(e, m);
     };
-    const st = document.createElement("style");
-    st.textContent = `.hunt-lic{position:fixed;right:16px;bottom:300px;padding:5px 9px 3px;background:var(--plate);font:600 13px/1.1 var(--f-display);color:var(--paper);pointer-events:none;z-index:30;display:none}
-.hunt-lic b{color:#ff8a3a;font-weight:700}`;
-    document.head.append(st);
     this.hud = document.createElement("div");
     this.hud.className = "hunt-lic";
     o.hudRoot.append(this.hud);

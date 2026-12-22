@@ -30,6 +30,8 @@ export class Controls {
   private touchLock = false;
 
   escAt = -Infinity;
+  /** true while a blur event sent by the game itself, not by the window, is handled */
+  lettingGo = false;
 
   constructor(private canvas: HTMLCanvasElement) {
     // first of all key listeners, so a game that keeps Esc for itself cannot hide it
@@ -38,7 +40,11 @@ export class Controls {
       if (typesIntoField(e) || pressesControl(e)) return;
       // macOS sends no keyup while Cmd is down, so a key held there would stay down for good
       if (e.metaKey) {
-        if (this.keys.size) window.dispatchEvent(new Event("blur"));
+        if (this.keys.size) {
+          this.lettingGo = true;
+          window.dispatchEvent(new Event("blur"));
+          this.lettingGo = false;
+        }
         return;
       }
       // Tab must never reach the browser (it moves focus to the address bar), repeats included

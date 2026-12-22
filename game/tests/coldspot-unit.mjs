@@ -9,6 +9,11 @@ export * from "./src/coldspot/rules.ts";
 export { validScore } from "./src/scores/proto.ts";
 export { postSolid } from "./src/coldspot/post.ts";
 export { setThinSolids } from "./src/world/thinSolids.ts";
+export { outlook } from "./src/coldspot/outlook.ts";
+export { stillNight, forecastLine, eventOfDay } from "./src/weather/events.ts";
+export { weatherFrame, weather } from "./src/render/weather.ts";
+export { setLive, liveWx } from "./src/weather/live.ts";
+export { wx, forceWx } from "./src/weather/runtime.ts";
 export { newState } from "./src/sim/state.ts";
 `);
 
@@ -59,6 +64,56 @@ ok(M.stillness(0.8, 0.4, 23, 0) < M.STILL_ENOUGH && M.stillness(0, 5, 23, 0) < M
 ok(M.stillness(0, 0.4, 13, 0) < M.STILL_ENOUGH, "by day there is no hunt");
 ok(M.nightOf(1440 * 5 + 23 * 60) === M.nightOf(1440 * 6 + 5 * 60), "one night runs over midnight");
 ok(M.nightOf(1440 * 5 + 23 * 60) !== M.nightOf(1440 * 6 + 20 * 60), "the next evening is another night");
+
+{
+  const D = 600_000;
+  const evening = (d, h = 22) => (d - 1) * 1440 + h * 60;
+  const nights = Array.from({ length: 9 }, (_, i) => M.stillNight(evening(D + i)));
+  ok(nights.join() === "1,0,0,1,0,0,1,0,0", "every third night is still and clear");
+  ok(M.stillNight(evening(D, 28)) === 1 && M.stillNight(evening(D, 19)) === 1, "from dusk to the small hours");
+  ok(M.stillNight(evening(D, 16)) === 0 && M.stillNight(evening(D, 33)) === 0, "never by day");
+  const plain = (d) => !M.eventOfDay(d, "kaamos") && !M.eventOfDay(d - 1, "kaamos");
+  let d = D;
+  while (!plain(d)) d += 3;
+  ok(M.forecastLine(d, "kaamos").endsWith("still and clear after dark") && !M.forecastLine(d + 1, "kaamos").includes("after dark"), "the forecast says so");
+  const noCold = (a) => [0, 1, 2, 3].every((i) => M.eventOfDay(a + i, "kaamos")?.kind !== "cold");
+  while (!noCold(d) || !noCold(d - 2)) d += 3;
+  ok(M.outlook(evening(d, 12), "kaamos") === "Tonight will be still and clear. Come back at 18:00.", "the post says it is tonight");
+  ok(M.outlook(evening(d - 1, 23), "kaamos").includes("night comes tomorrow at 18:00"), "or tomorrow");
+  ok(M.outlook(evening(d - 2, 23), "kaamos").includes("the day after tomorrow"), "or the day after");
+  const stormy = Array.from({ length: 6000 }, (_, i) => D + i * 3).filter((q) => M.stillNight(evening(q, 22)) === 1);
+  for (const kind of ["blizzard", "bluebird"]) {
+    const some = stormy.filter((q) => M.eventOfDay(q, "kaamos")?.kind === kind);
+    ok(some.length > 0 && some.every((q) => M.forecastLine(q, "kaamos").endsWith("still and clear after dark")), `the forecast says so on a ${kind} day too`);
+  }
+  const late = stormy.map((q) => M.eventOfDay(q, "kaamos")).filter((e) => e?.kind === "blizzard" && e.end % 1440 > 18 * 60);
+  ok(late.length > 0, "some blizzards end after 18:00 on a still night");
+  ok(
+    late.every((e) => {
+      const at = `Tonight will be still and clear. Come back at ${Math.ceil((e.end % 1440) / 60)}:00.`;
+      return M.outlook(e.end - 180, "kaamos") === at && M.outlook(e.end - 5, "kaamos") === at;
+    }),
+    "and the post then names the hour after the blizzard",
+  );
+  let told = 0;
+  for (let i = 0; i < 400; i++) for (const h of [1, 9, 17, 23]) told += M.outlook(evening(D + i, h), "spring").includes("Wind or cloud") ? 0 : 1;
+  ok(told === 1600, "there is always a night to wait for");
+}
+{
+  const frame = (night, h, storm = false) => {
+    const s = M.newState();
+    s.time = (night - 1) * 1440 + h * 60;
+    const now = Date.now();
+    M.setLive({ tempC: -8, windMs: 7, windFromDeg: 200, snowCm: 0.5, cloud: 100, code: 73, at: now });
+    for (let i = 0; i < 80; i++) M.weatherFrame(s, 1, now, false, (kind) => storm && kind === "storm");
+    return { still: M.wx.still, cloud: M.weather.cloud, wind: M.wx.windMs };
+  };
+  let d = 600;
+  while (M.eventOfDay(d, "kaamos") || M.eventOfDay(d - 1, "kaamos") || M.eventOfDay(d + 1, "kaamos")) d += 3;
+  ok(frame(d, 23).still > 0.9 && frame(d, 27).cloud < 0.05, "a still night clears an overcast, windy real sky");
+  ok(frame(d + 1, 23).still === 0 && frame(d, 14).still < M.STILL_ENOUGH, "the next night and the day keep it");
+  ok(frame(d, 23, true).still < M.STILL_ENOUGH, "a storm in the village still comes");
+}
 
 {
   let c = -20;

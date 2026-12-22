@@ -10,7 +10,9 @@ import { CLUB_COPY, type ClubConcept } from "../sim/clubs";
 import { ClubFx } from "./clubFx";
 import { lampFrame } from "./lamps";
 import { venueHasTag } from "../place/venues";
+import { wx } from "../weather/state";
 import { isTuikku, tuikkuMenu } from "./tuikku";
+import { COUNTER_LINES as SOUP_LINES, isLunchPlace, soupServed } from "../peasoup/rules";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SIPS } from "../sim/carry";
@@ -23,7 +25,7 @@ import { bareLook } from "../npc/look";
 import { Bubbles } from "../npc/talk";
 import { audio } from "../audio";
 import type { BuiltInterior } from "./build";
-import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point } from "./layout";
+import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Spot } from "./layout";
 import { pointReach } from "./counterFaces";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
 import { InteriorLife, dancePose, sitPose } from "./life";
@@ -109,6 +111,7 @@ export interface IndoorFigure {
 
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
 const PLUNGE_SPLASH_S = 0.8;
+const STEAM_S = 5;
 const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096 };
 let BOUNCER_LOOK: Look | null = null;
 
@@ -243,6 +246,8 @@ export class InteriorSystem {
   private hourT = 0;
   private steam: THREE.Points | null = null;
   private steamT = 0;
+  private inSauna = false;
+  onLoyly: (() => void) | null = null;
   private avantoWater: AvantoWater | null = null;
   private fog = new THREE.Fog("#000000", 500, 1000);
   private bubbles: Bubbles;
@@ -942,7 +947,7 @@ export class InteriorSystem {
     };
     if (this.dareHook?.use(p, s) || this.meetHook?.use(p, s)) return;
     if ((p.kind === "bar" || p.kind === "counter") && isTuikku(this.cur ?? "")) {
-      const m = tuikkuMenu(p.kind, (n) => Math.floor(this.rnd.next() * n) % n);
+      const m = tuikkuMenu(p.kind, (n) => Math.floor(this.rnd.next() * n) % n, hourOfDay(s));
       return H.openCounter(lay.name, m.sub, m.items, m.line);
     }
     switch (p.kind) {
@@ -980,8 +985,8 @@ export class InteriorSystem {
       case "kiuas":
         if (kind === "cabin") return H.toast('Teemu: "Sauna\'s almost warm! Ten more minutes." He has said this for two hours.', "info");
         this.startAnim("loyly", 1.5);
-        this.steamT = 5;
-        audio.play("hiss", null, { gain: 0.9 });
+        this.loyly();
+        this.onLoyly?.();
         return H.push({ type: "act", action: "sauna" });
       case "avanto":
         this.startAnim("plunge", 3.5);
@@ -1074,7 +1079,7 @@ export class InteriorSystem {
       lay.name,
       copy.sub,
       styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item"),
-      this.pickLine(copy.line),
+      this.pickLine(isLunchPlace(st) && soupServed(wx.season, hourOfDay(s)) ? SOUP_LINES : copy.line),
     );
   }
 
@@ -1347,7 +1352,8 @@ export class InteriorSystem {
     lampFrame(b.lights, t, dt, beat, bar, house);
     this.swingDoors(dt, b, e.lay);
     const sr = e.lay.rooms.find((r) => r.name === "Sauna");
-    this.updateSteam(dt, !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1);
+    this.inSauna = !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1;
+    this.updateSteam(dt);
     this.avantoWater?.update(dt);
 
     try {
@@ -1745,17 +1751,25 @@ export class InteriorSystem {
     if (this.steam) {
       this.steam.removeFromParent();
       this.steam.geometry.dispose();
+      const m = this.steam.material as THREE.PointsMaterial;
+      m.map?.dispose();
+      m.dispose();
       this.steam = null;
     }
-    const k = lay.points.find((p) => p.kind === "kiuas");
-    if (!k || lay.kind !== "sauna") return;
-    this.steam = makeSteam(k);
-    this.scene.add(this.steam);
+    this.steamT = 0;
+    this.steam = makeSteam(lay);
+    if (this.steam) this.scene.add(this.steam);
+  }
+  /** Water on the stove of the room the player is in, thrown by them or by a friend. */
+  loyly(): void {
+    if (!this.steam) return;
+    this.steamT = STEAM_S;
+    audio.play("hiss", null, { gain: this.inSauna ? 0.9 : 0.35 });
   }
   puffSteam(seconds: number): void {
-    this.steamT = Math.max(this.steamT, Math.min(5, seconds));
+    this.steamT = Math.max(this.steamT, Math.min(STEAM_S, seconds));
   }
-  private updateSteam(dt: number, inRoom: boolean): void {
+  private updateSteam(dt: number): void {
     const st = this.steam;
     if (!st) {
       this.fog.near = 500;
@@ -1765,8 +1779,12 @@ export class InteriorSystem {
     this.steamT = Math.max(0, this.steamT - dt);
     const a = Math.min(1, this.steamT / 2);
     (st.material as THREE.PointsMaterial).opacity = 0.55 * a;
-    steamFog(this.fog, inRoom ? a : 0);
-    if (a > 0) driftSteam(st, 5 - this.steamT);
+    steamFog(this.fog, this.inSauna ? a : 0);
+    if (a > 0) driftSteam(st, this.t);
+  }
+
+  sayFrom(spot: Spot, who: string, text: string): void {
+    this.bubbles.say(text, new THREE.Vector3(spot.x, this.lastLocal.y + 1.9, spot.z), { who, seconds: 3.4, worldBubble: true, speaker: spot });
   }
 
   get currentId(): string | null {

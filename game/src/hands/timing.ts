@@ -102,7 +102,7 @@ const BUNS = new Set([
   "burger",
 ]);
 const SAUSAGES = new Set(["makkara", "sausage", "makkaraperunat", "kebab"]);
-const MEALS = new Set(["stew", "lohikeitto", "nieria", "poropizza", "kingcrab", "muikku", "loimulohi", "ramen", "sushi", "gyoza"]);
+const MEALS = new Set(["stew", "lohikeitto", "hernekeitto", "nieria", "poropizza", "kingcrab", "muikku", "loimulohi", "ramen", "sushi", "gyoza"]);
 const CARDS = new Set(["liftpass", "rental", "boardrental", "xcclassic", "xcskate", "card"]);
 
 export function vesselOf(item: string): Vessel {

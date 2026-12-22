@@ -229,6 +229,7 @@ function createShare(st: WeddingSt): CakeShare {
       else reset(st);
     },
     inherited: () => say(LINES.inherited),
+    returned: () => say(LINES.returned),
     delivered: (b, _mate, ruined) => {
       const h = live(st);
       if (!h) {

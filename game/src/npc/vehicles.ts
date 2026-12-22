@@ -308,8 +308,8 @@ const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
   ORANGE_OFF = new THREE.Color(0.4, 0.15, 0.02);
 
 export class Vehicles {
-  activeTrafficCars(): NpcTrafficCar[] {
-    const out: NpcTrafficCar[] = [];
+  activeTrafficCars(out: NpcTrafficCar[] = []): NpcTrafficCar[] {
+    out.length = 0;
     for (const car of this.list) if (car.active) out.push(car);
     for (const car of this.groomers) if (car.active) out.push(car);
     if (this.police) out.push(this.police);

@@ -2,12 +2,13 @@ import * as THREE from "three";
 import { L, FACE, exitDoor, PANELLED_ROOM, PLASTERED_ROOM, STOOL_Y } from "./layoutKit";
 import type { Rand, InteriorLayout, LayoutInput, Prop } from "./layout";
 import { plane, shade, type Ctx } from "./buildKit";
-import { ITEMS, type MenuEntry } from "../sim/items";
+import { ITEMS, soupEntry, type MenuEntry } from "../sim/items";
 import type { ItemId } from "../sim/types";
 import { wx } from "../weather/state";
 import { weather } from "../render/weather";
 import { PANO, panoramaMaterial } from "../world/tuikkuView";
 import { venueHasTag } from "../place/venues";
+import { COUNTER_LINES as SOUP_LINES, soupServed } from "../peasoup/rules";
 
 const PI = Math.PI,
   H_PI = PI / 2;
@@ -25,11 +26,13 @@ const BAR_LINES = [
   '"After-ski starts when the sun goes behind the fell. In December that\'s 13:00. Ish."',
   "Someone in ski boots is standing on a bench conducting the DJ. The bartender doesn't even look up.",
 ];
-export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number): { sub: string; items: MenuEntry[]; line: string } {
+export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number, hour?: number): { sub: string; items: MenuEntry[]; line: string } {
   if (kind === "counter") {
+    const soup = soupServed(wx.season, hour);
     return {
       sub: "self-service line",
       items: [
+        ...(soup ? [soupEntry()] : []),
         it("munkki", "Fresh munkki (sugar doughnut), still warm"),
         it("coffee", "Coffee & a cinnamon bun"),
         it("kaakao", "Hot chocolate with whipped cream"),
@@ -41,7 +44,7 @@ export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number)
         it("glogi", "Glögi (alcohol-free)"),
         it("water", ITEMS.water.name),
       ],
-      line: COUNTER_LINES[pick(COUNTER_LINES.length)],
+      line: soup ? SOUP_LINES[pick(SOUP_LINES.length)] : COUNTER_LINES[pick(COUNTER_LINES.length)],
     };
   }
   return {
@@ -75,6 +78,7 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   barAndDj(c);
   stairsDown(c);
   fellBuffet(c);
+  soupQueueEnd(c);
   return tuikkuFinish(c);
 }
 
@@ -174,6 +178,10 @@ function centreColumn(c: TuikkuLayoutCtx): void {
     l.table(x, z, 4, { round: true, top: "#7a5230", chair: "#4a2e1a", pBase: 0.12 });
     l.prop("pendant", x, z, { y: h, c: "#ffcf80" });
   }
+}
+
+function soupQueueEnd({ l, W }: TuikkuLayoutCtx): void {
+  for (let k = 0; k < 2; k++) l.spot(-W / 2 + 2.75, 1.4 - k, PI, "queue", 0, "soup queue", { outfit: k ? "ski" : "local", soup: true });
 }
 
 function selfServiceCounter(c: TuikkuLayoutCtx): void {

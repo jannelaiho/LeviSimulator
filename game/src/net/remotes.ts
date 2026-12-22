@@ -1,3 +1,4 @@
+import { derbyFromWire } from "../bus/wire";
 import { ServerWall } from "../daily/clock";
 import { NUM_KEYS, REST_KEYS, ROOT_KEYS } from "../player/poseKeys";
 import * as THREE from "three";
@@ -81,7 +82,18 @@ export interface RemoteCarView {
 }
 export const remoteCarModel: {
   fn:
-    | ((id: number, kind: VehicleKind, color: number, x: number, z: number, yaw: number, speed: number, flags: number, dt: number) => RemoteCarView | null)
+    | ((
+        id: number,
+        kind: VehicleKind,
+        color: number,
+        x: number,
+        z: number,
+        yaw: number,
+        speed: number,
+        flags: number,
+        dt: number,
+        dist: number,
+      ) => RemoteCarView | null)
     | null;
   drop: ((id: number) => void) | null;
 } = { fn: null, drop: null };
@@ -136,6 +148,7 @@ export const remoteMount: {
       ) => number | null)
     | null;
 } = { pose: null };
+export const remoteFooting: { onVehicle?: (x: number, y: number, z: number) => boolean } = {};
 export const remoteAboard: {
   rides: ((vcol: number) => boolean) | null;
   at: ((s: { x: number; y: number; z: number; yaw: number; vcol: number }) => void) | null;
@@ -701,10 +714,10 @@ export class RemotePlayer {
       if (s.mode === "walk" && !grounded && s.y > gb) y = s.y;
       if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y;
       const climb = s.mode === "ski" ? null : climbFromWire(s.vcol);
-      if (climb) y = s.y;
+      if (climb || derbyFromWire(s.vcol) >= 0) y = s.y;
       if (s.y <= gb + 0.3 || (s.mode === "walk" && grounded && !climb)) this.aloft = false;
       if (climb?.on) this.aloft = true;
-      else if (y !== s.y && s.y > gb + 0.3) this.aloft ||= onTopOfSomething(world, s.x, s.y, s.z);
+      else if (y !== s.y && s.y > gb + 0.3) this.aloft ||= onTopOfSomething(world, s.x, s.y, s.z) || !!remoteFooting.onVehicle?.(s.x, s.y, s.z);
       if (this.aloft) y = s.y;
     } else if (s.mode !== "ski") this.aloft = false;
     return s.veh === 0 ? y - feetDrop(s.mode, s.x, y, s.z) : y;
@@ -1084,7 +1097,7 @@ export class RemotePlayer {
     if (this.gondola) this.gondola.visible = gondola;
     let det: RemoteCarView | null = null;
     if (mode === "drive" && s.veh > 0 && remoteCarModel.fn && dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M))
-      det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt);
+      det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt, dist);
     if (!det && this.detailed) remoteCarModel.drop?.(this.id);
     this.detailed = !!det;
     const vk = s.veh > 0 && !det ? `${s.veh}:${s.vcol}` : "";
@@ -1135,6 +1148,7 @@ export class RemotePlayer {
       (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) &&
       s.veh === 0 &&
       !seated &&
+      derbyFromWire(s.vcol) < 0 &&
       y > world.heightAt(s.x, s.z) - 0.3;
     const onSkis = mode === "ski" && !(flags & F.seated);
     cy -= this.sink.update(

@@ -1,8 +1,8 @@
 import type { Pose } from "../npc/rig";
 import type { PlayerState } from "../sim";
 import { RAISE_OUT } from "../npc/skeleton";
-import { CA, type ClimbAct, climbExtra } from "../sim/climb";
-import { CK, surfaceAt, type ClimbShape } from "../sim/climbShape";
+import { CA, type ClimbAct } from "../sim/climb";
+import { CK, feetOn, type ClimbShape } from "../sim/climbShape";
 
 export const CLIMB_TAG = 0x700000;
 export const CLIMB_TAG_MASK = 0xf00000;
@@ -201,15 +201,12 @@ export function hangOnLadder(w: LadderLookup, x: number, y: number, z: number): 
   return false;
 }
 
-const FEET_OFF_TOP_M = 0.6;
-
 export function onTopOfSomething(w: LadderLookup, x: number, y: number, z: number): boolean {
   const n = w.climbShapes ? w.climbShapes(x, z, 0.5, near) : 0;
   for (let i = 0; i < n; i++) {
     const sh = near[i];
-    if (sh.ck !== CK.wall && sh.ck !== CK.ladder && Math.abs(y - surfaceAt(sh, x, z)) < FEET_OFF_TOP_M) return true;
+    if (sh.ck !== CK.wall && sh.ck !== CK.ladder && feetOn(sh, x, y, z)) return true;
   }
-  for (let i = 0; i < climbExtra.n; i++) if (Math.abs(y - surfaceAt(climbExtra.list[i], x, z)) < FEET_OFF_TOP_M) return true;
   return false;
 }
 

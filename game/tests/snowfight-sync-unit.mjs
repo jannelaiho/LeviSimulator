@@ -465,4 +465,34 @@ for (const wait of [1, 1.7, 2.4, 3.1]) {
   fresh();
 }
 
+{
+  const a = enter("Aino");
+  const spot = a.fight.spots[0];
+  run(60);
+  const said = (id, op, d) => a.hear(id, op, d);
+  const at = (s) => M.modT(now + s * 1000);
+  said(9, "roster", [at(5), 0, 1, 2, 60, 0]);
+  ok(a.fight.matches.size === 0, "a match nobody asked about is not believed");
+  said(9, "open", [0, at(400), 1, 2, 60]);
+  said(9, "open", [0, at(8), 1, 5, 600]);
+  ok(a.fight.matches.size === 0, "nor one far ahead, or one that takes the spot for an hour");
+  a.fight.o.other = () => ({ x: spot.x + 300, y: 0, z: spot.z });
+  said(9, "open", [0, at(8), 1, 2, 60]);
+  ok(a.fight.matches.size === 0, "nor one opened from across the map");
+  const m = a.fight.open(spot);
+  a.fight.join(m);
+  run(12);
+  a.fight.o.other = () => null;
+  said(9, "open", [0, M.modT(m.key - 1000), 1, 2, 60]);
+  ok(only(a) === m && a.fight.joined === m.key, "a match under way is not replaced");
+  for (let i = 0; i < 1000; i++) {
+    said(9, "join", [M.modT(m.key), 0, M.modT(now - i)]);
+    said(9, "mark", [M.modT(m.key), 1, 3, 0, M.modT(now - i)]);
+  }
+  said(9, "mark", [M.modT(m.key), 1, 15, 0, at(0)]);
+  said(9, "mark", [M.modT(m.key), 3, 7, 0, at(0)]);
+  ok(m.roster.length <= 45 && m.log.length <= 210 && !m.log.some((e) => e.slot > 11 || e.team > 1), "one player cannot fill the match's history");
+  fresh();
+}
+
 if (bad) process.exit(1);

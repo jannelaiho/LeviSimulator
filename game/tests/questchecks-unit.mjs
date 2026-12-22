@@ -41,6 +41,7 @@ const CASES = [
   ["heli", "mark", [0, 0, 0], outdoors, far, unseen, [0, 0, 4096]],
   ["heli", "mark", [0, 0, 0], { a: { ...inBar.a, out: [0, 0] } }, { a: { ...inBar.a, out: [9e6, 0] } }],
   ["hands", "pass", [1, 1, -1, 0], outdoors, unseen, [0, 1, -1, 0]],
+  ["prizedeer", "prog", [1, 5, "TmFsbGU"], unseen, [1, 5], [9, 5, "TmFsbGU"], [1, 5, "PGI-"]],
 ];
 
 for (const [qid, op, data, sender, ...refused] of CASES) {

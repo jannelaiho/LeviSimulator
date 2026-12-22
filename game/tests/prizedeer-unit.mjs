@@ -1,6 +1,5 @@
 import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
-import { flatSource } from "./flat-source.mjs";
 
 const out = await build({
   stdin: {
@@ -118,10 +117,6 @@ ok(g.REINDEER_TINTS === g.REINDEER_COATS.length, "every coat can be won");
   ok(
     g.validPrizeDeer("leave", []) && !g.validPrizeDeer("leave", [1]) && g.validQuest("leave", g.PRIZE_DEER_QID, []),
     "both servers relay that a reindeer is gone",
-  );
-  ok(
-    /\w+\.qid===PRIZE_DEER_QID&&!validPrizeDeer\(\w+\.op,\w+\.data\)\)return/.test(flatSource(new URL("../worker/room.ts", import.meta.url))),
-    "the room checks them",
   );
 }
 {

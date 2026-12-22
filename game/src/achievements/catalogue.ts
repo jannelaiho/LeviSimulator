@@ -1026,6 +1026,17 @@ const DEFS: AchDef[] = [
     rw: R3,
   },
   {
+    id: "hutwood",
+    group: "Wilderness and hunting",
+    name: "Left It Warm",
+    desc: "Leave firewood for the next visitor in the open hut on {n}.",
+    m: "deed:hutwood",
+    n: [1, 5, 20],
+    unit: "days",
+    pts: T3,
+    rw: R3,
+  },
+  {
     id: "heli",
     group: "Vehicles",
     name: "Rotor Licence, Sort Of",

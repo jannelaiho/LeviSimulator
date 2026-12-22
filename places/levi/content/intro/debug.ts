@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { loadBeasts } from "../../../../game/src/npc/beast/data";
 import { loadWorld } from "../../../../game/src/world/index";
 import { playIntro } from "./index";
 
@@ -17,7 +18,7 @@ addEventListener("resize", () => {
 
 const ui = document.getElementById("ui")!;
 const status = document.getElementById("status")!;
-const world = await loadWorld(scene, renderer);
+const [world] = await Promise.all([loadWorld(scene, renderer), loadBeasts()]);
 world.setTimeOfDay(11);
 
 let idle = true;

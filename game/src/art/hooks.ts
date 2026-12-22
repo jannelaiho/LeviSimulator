@@ -22,6 +22,7 @@ export interface ArtMaterials {
   body: THREE.MeshStandardMaterial;
   /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
   room: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>;
+  animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
 }

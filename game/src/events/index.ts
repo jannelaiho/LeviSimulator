@@ -107,7 +107,8 @@ interface Ping {
 const NEAR = 600;
 const ENTER_MAX = 40;
 const LAG_HERE = 0.25;
-const SIGN_UP_M = 12;
+/** Friends at one sign-up point, which reaches 12 m to each side. */
+const SIGN_UP_M = 25;
 const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 export interface LiveEncounter {

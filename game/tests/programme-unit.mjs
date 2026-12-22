@@ -207,8 +207,8 @@ const DAY3 = 2 * 1440;
   ok(g.freeStart(places, [], 0) === 0, "an empty start gives the first place");
   ok(g.freeStart(places, on([20, 0], [0, 9]), 0) === 0, "bystanders do not matter");
   ok(g.freeStart(places, on([0.2, 0]), 0) === 1, "a place somebody stands on is skipped");
-  ok(g.freeStart(places, on([1.4, 0]), 1) === 2, "the search goes on from the place asked for");
-  ok(g.freeStart(places, on([-1.4, 0]), 2) === 0, "the search wraps round to the first place");
+  ok(g.freeStart(places, on([0, 0]), 1) === 2, "friends who sign up in the same moment part, also when a place is taken");
+  ok(g.freeStart(places, on([-1.4, 0]), 2) === 0, "more friends than free places still get a free one");
   ok(g.freeStart(places, on([0, 0], [1.4, 0], [-1.4, 0]), 4) === 1, "a full start still gives a place");
 }
 

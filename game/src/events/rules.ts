@@ -110,13 +110,10 @@ export const DERBY_HERDER = 0.25;
 const COURSE_LIMIT_M = 8;
 const ON_PLACE_M = 1.2;
 
-/** The first start place nobody stands on, counting from `first` so that friends who sign up in the same moment part. */
-export function freeStart(places: readonly (readonly number[])[], players: readonly { x: number; z: number }[], first: number): number {
-  for (let i = 0; i < places.length; i++) {
-    const k = (first + i) % places.length;
-    if (!players.some((p) => Math.hypot(p.x - places[k][0], p.z - places[k][1]) < ON_PLACE_M)) return k;
-  }
-  return first % places.length;
+/** A start place nobody stands on: `turn` parts friends who sign up in the same moment, before they see each other move. */
+export function freeStart(places: readonly (readonly number[])[], players: readonly { x: number; z: number }[], turn: number): number {
+  const free = places.map((_, i) => i).filter((i) => !players.some((p) => Math.hypot(p.x - places[i][0], p.z - places[i][1]) < ON_PLACE_M));
+  return free.length ? free[turn % free.length] : turn % places.length;
 }
 export const DERBY_LANES = [-4, -1.4, 1.4, 4];
 export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;

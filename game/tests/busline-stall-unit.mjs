@@ -192,7 +192,7 @@ if (found) {
   const seats = {};
   for (const me of ids) {
     const map = new Map();
-    for (const id of ids) if (id !== me) map.set(id, { id, cur: { x: c0.x + 1, z: c0.z, vcol: JOIN_TAG | JK.bus } });
+    for (const id of ids) if (id !== me) map.set(id, { id, cur: { x: c0.x + 1, z: c0.z, mode: "walk", interior: "", vcol: JOIN_TAG | JK.bus } });
     const view = new BusLine({
       world,
       npcs: { ...npcs, traffic: { ...npcs.traffic, props: [] } },
@@ -204,7 +204,7 @@ if (found) {
     view.clock = () => T;
     view.update(1 / 60, s);
     const vc = view.coaches[0];
-    for (const r of map.values()) r.cur = { x: vc.x + 1, z: vc.z, vcol: JOIN_TAG | JK.bus };
+    for (const r of map.values()) r.cur = { x: vc.x + 1, z: vc.z, mode: "walk", interior: "", vcol: JOIN_TAG | JK.bus };
     view.ride = { ci: 0, seat: 0, want: false, slept: false, lastDoor: -1, bx: 0, bz: 0, t: 0 };
     seats[me] = ids.map((id) => view.seatOf(id, vc)).join();
   }
@@ -214,6 +214,34 @@ if (found) {
     all.every((v) => v === all[0]),
     `every client seats them alike (${all.join(" | ")})`,
   );
+}
+
+{
+  const BLUE = 0x1f5fd1;
+  const friend = { id: 2, cur: null };
+  const net = { selfId: 1, client: { isOnline: true }, remotes: { list: [friend], map: new Map([[2, friend]]) } };
+  const view = new BusLine({ world, npcs: { ...npcs, traffic: { ...npcs.traffic, props: [] } }, net, getState: () => s, toast() {}, tour: null });
+  view.clock = () => T;
+  view.update(1 / 60, s);
+  const c = view.coaches[0];
+  const ahead = (cur) => {
+    friend.cur = { x: c.x - Math.sin(c.yaw) * 15, z: c.z - Math.cos(c.yaw) * 15, interior: "", ...cur };
+    return view.freeAhead(c, s);
+  };
+  const free = ahead({ mode: "walk", vcol: JOIN_TAG | JK.bus });
+  ok(free > 50, `the bus does not stop for a friend sitting in it (${free.toFixed(1)} m free)`);
+  ok(ahead({ mode: "walk", vcol: JOIN_TAG | JK.coach }) > 50 && ahead({ mode: "ski", vcol: JOIN_TAG | JK.bus }) > 50, "nor for one in the tour coach");
+  const red = ahead({ mode: "drive", vcol: 0xd12a2a });
+  const blue = ahead({ mode: "drive", vcol: BLUE });
+  ok(red < 15 && blue === red, `it stops for a friend's blue car as for a red one (${blue.toFixed(1)} and ${red.toFixed(1)} m)`);
+  ok(!view.takenSeats(friend.cur.x, friend.cur.z).size, "and a blue car takes no seat in the coach");
+  const alone = view.seatOf(17, c);
+  friend.cur = { x: c.x, z: c.z, interior: "", mode: "drive", vcol: BLUE };
+  friend.id = 3;
+  ok(view.seatOf(17, c) === alone, "nor on the bus");
+  friend.cur.mode = "walk";
+  friend.cur.vcol = JOIN_TAG | JK.bus;
+  ok(view.seatOf(17, c) !== alone, "where a friend who rides does take one");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

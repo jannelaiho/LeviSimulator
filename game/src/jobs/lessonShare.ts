@@ -15,8 +15,6 @@ export interface WaitingClass {
   shown: boolean;
   /** seconds until a new class may wait here, after another player led one away */
   away: number;
-  /** the class shown here is the one that other player leads now */
-  given: boolean;
 }
 
 interface Led {
@@ -50,10 +48,7 @@ export class SharedLesson implements ClassSource {
   }
 
   frame(dt: number): void {
-    for (const p of this.places) {
-      p.away = Math.max(0, p.away - dt);
-      if (!p.away) p.given = false;
-    }
+    for (const p of this.places) p.away = Math.max(0, p.away - dt);
     let kept = 0;
     for (const l of this.led) {
       const { body: b, pupil } = l;
@@ -78,17 +73,12 @@ export class SharedLesson implements ClassSource {
     return this.led.some((l) => same(l.body.look, look));
   }
 
-  giveWay(x: number, z: number): boolean {
+  giveWay(x: number, z: number): void {
     for (const p of this.places) {
       const [tx, tz] = p.school.top;
       if (Math.hypot(tx - x, tz - z) > NEAR_TOP_M || p === this.own()) continue;
       p.away = AWAY_S;
-      if (p.shown) {
-        p.given = true;
-        this.clear(p);
-      }
-      return p.given;
+      if (p.shown) this.clear(p);
     }
-    return false;
   }
 }

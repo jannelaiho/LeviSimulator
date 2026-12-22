@@ -119,7 +119,6 @@ function placeSchools(st: LessonSt): void {
       names: CLASS_NAMES[n % CLASS_NAMES.length],
       shown: false,
       away: 0,
-      given: false,
       batch: 0,
       keys: keysOf(school.lift, 0),
       x,

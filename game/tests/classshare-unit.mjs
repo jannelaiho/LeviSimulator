@@ -56,7 +56,7 @@ function room(ids, teacherId) {
     p.camera = new m.PerspectiveCamera(60, 1.6, 0.1, 2000);
     p.skiers = new m.Skiers(world, id);
     p.actors = new m.Actors();
-    p.place = { school, cls: new m.SkiClass(school), shown: true, away: 0, given: false };
+    p.place = { school, cls: new m.SkiClass(school), shown: true, away: 0 };
     p.job = null;
     p.remotes = new Map();
     g.players.push(p);
@@ -247,21 +247,23 @@ for (const [away, name, long] of [
   }
   check(ok && most === 3 && mine === 0, `a friend who was ${name} for ${long} s sees each child once, with the teacher`);
 }
-{
+for (const leads of [true, false]) {
   const g = room([7, 3], 7);
   const { T } = g;
   const [W] = g.others;
-  W.place.cls.start(0, -4);
-  W.lesson.start(
-    g.keys(),
-    g.keys().map((k) => W.actors.get(k, "kid", "kid")),
-    W.place.cls.pupils,
-  );
   W.job = W.place;
+  if (leads)
+    W.lesson.start(
+      g.keys(),
+      g.keys().map((k) => W.actors.get(k, "kid", "kid")),
+      W.place.cls.pupils,
+    );
   g.begin();
-  W.look = Math.PI;
-  g.run(4, { speed: 3 });
-  check(g.seen(W).copies.length === 3 && g.seen(T).copies.length === 3, "two friends who teach at the same school see each other's class");
+  g.run(4, { speed: 3, each: follow(g) });
+  check(
+    g.seen(W).copies.length === 3 && g.seen(T).copies.length === (leads ? 3 : 0) && W.place.shown,
+    `a friend who ${leads ? "leads a class" : "has a class waiting"} at the same school sees yours while skiing behind you`,
+  );
 }
 {
   const g = room([7, 3], 7);
@@ -393,7 +395,7 @@ for (const [away, name, long] of [
   check(g.count(W) === 4 && !W.place.shown, "a second teacher's child is shown, also when it looks like one of the first class");
 }
 {
-  const place = { school, shown: true, away: 0, given: false };
+  const place = { school, shown: true, away: 0 };
   let job = place;
   const lesson = new m.SharedLesson(
     new m.Actors(),
@@ -402,12 +404,15 @@ for (const [away, name, long] of [
     () => false,
     (p) => (p.shown = false),
   );
-  check(!lesson.giveWay(0, 0) && place.shown, "the class I came to teach does not give way to another player's");
+  lesson.giveWay(0, 0);
+  check(place.shown && !place.away, "the class I came to teach does not give way to another player's");
   job = null;
-  check(!lesson.giveWay(0, -100) && place.shown, "a class further down the slope leaves mine waiting");
-  check(lesson.giveWay(0, -2) && !place.shown && lesson.giveWay(0, -3), "each child of the other class may take its place");
+  lesson.giveWay(0, -100);
+  check(place.shown, "a class further down the slope leaves mine waiting");
+  lesson.giveWay(0, -2);
+  check(!place.shown && place.away > 0, "a class at the top takes the place of mine");
   lesson.frame(21);
-  check(place.away === 0 && !lesson.giveWay(0, -2), "later a new class may wait there, and nothing appears in view without one to replace");
+  check(place.away === 0, "later a new class may wait there");
 }
 
 if (failures) {

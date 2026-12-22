@@ -9,6 +9,7 @@ import { BEAR_STATES, type Bear } from "../npc/bear";
 import { MOOSE_STATES, mooseEngaged, type Moose } from "../npc/moose";
 import { CharacterBatch, newPose, type Look } from "../npc/rig";
 import { unseen, type Sight } from "../npc/sight";
+import { keepOut } from "../npc/walls";
 import type { Net } from "../net";
 import {
   F,
@@ -209,8 +210,8 @@ export interface ClassSource {
   shareable(fn: (b: SharedSkier) => void): void;
   /** a child of mine looks like this: another player's version of it is not drawn beside it */
   teaches(look: Look, same: (a: Look, b: Look) => boolean): boolean;
-  /** another player's class is at (x, z): the one that waits there on my screen goes. True when theirs takes its place in view. */
-  giveWay(x: number, z: number): boolean;
+  /** another player's class is at (x, z): the one that waits there on my screen goes */
+  giveWay(x: number, z: number): void;
 }
 
 export interface ShareDeps {
@@ -876,11 +877,11 @@ export class NpcShare {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
         const twin = kind === NPC_KIND.skier ? this.twinOf(id, look, e[2] / 100, e[4] / 100, pupil) : "none";
         if (twin === "held" || (kind === NPC_KIND.skier && !pupil && this.classes?.teaches(look, sameLook))) continue;
-        const replaces = pupil && this.classes?.giveWay(e[2] / 100, e[4] / 100);
-        // a walker appears only where nobody is looking (a fight, an officer: they come with their reason)
+        if (pupil) this.classes?.giveWay(e[2] / 100, e[4] / 100);
+        // a walker appears only where nobody is looking (a fight, an officer, a friend's ski class: they come with their reason)
         if (
           twin === "none" &&
-          !replaces &&
+          !pupil &&
           (kind === NPC_KIND.walker || kind === NPC_KIND.skier || (kind === NPC_KIND.hunter && !this.freshParty(id, e[2] / 100, e[4] / 100))) &&
           !unseen(this.sight, e[2] / 100, e[3] / 100, e[4] / 100) &&
           Math.hypot(e[2] / 100 - this.sight.cam.x, e[4] / 100 - this.sight.cam.z) < POP_R
@@ -1096,6 +1097,12 @@ export class NpcShare {
     const dist = l[4] * (walks ? c.age : t - (t * t) / (2 * SKI_COAST_S));
     const x = l[0] - Math.sin(l[3]) * dist,
       z = l[2] - Math.cos(l[3]) * dist;
+    if (walks && l[4] > 0 && c.r.cur && keepOut(this.d.world, x, z)) {
+      l[0] = c.r.cur.x;
+      l[2] = c.r.cur.z;
+      l[4] = 0;
+      return;
+    }
     const ws: WireState = [
       Math.round(x * 100),
       Math.round(this.d.world.heightAt(x, z) * 100),

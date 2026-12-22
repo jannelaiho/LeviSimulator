@@ -2,7 +2,6 @@ import type { Net } from "../net";
 import { cleanNick, FEED_TAG_MAX, readPostPush } from "../net/feedProto";
 import type { FeedTagging } from "../player/frostafeed";
 import { notify } from "../ui/notif";
-import { readVoiceMutes, voiceMutesKey } from "../voice/mutes";
 import { chipRefuge, chipStep, postNotice, tagCandidates, toggleTag } from "./rules";
 
 const CSS = `
@@ -20,7 +19,6 @@ html.touch .fg-sheet .fg-tagrow button{padding:8px 10px 7px}
 export interface FeedTagsOptions {
   net: Net;
   pos: () => { x: number; z: number };
-  profileId: () => string;
   mine: (id: number) => boolean;
   seen: () => number;
 }
@@ -124,19 +122,14 @@ export class FeedTags implements FeedTagging {
     target?.focus();
   }
 
-  mutesKey(): string {
-    return voiceMutesKey(this.o.profileId());
-  }
-
   post(m: unknown[], viewOpen: boolean): boolean {
     const p = readPostPush(m);
     if (!p) return false;
     const nick = cleanNick(p.nick) || "Someone";
-    const mutes = readVoiceMutes(this.o.profileId());
     const kind = postNotice(p, {
       nick: this.o.net.id.nick,
       mine: this.o.mine,
-      muted: (n) => mutes.has(n.toLowerCase()),
+      muted: (n) => this.o.net.mutes.hasName(n),
       seen: this.o.seen(),
       viewOpen,
     });

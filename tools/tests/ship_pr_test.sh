@@ -21,7 +21,7 @@ labelled() { grep -q '^label$' "$CALLS"; }
 case "$*" in
   'api repos/up/project/pulls/7')
     jq -n --argjson merged "${ALREADY_MERGED:-false}" --argjson draft "$DRAFT" --arg label "$LABEL" \
-      '{state:"open",merged:$merged,draft:$draft,head:{sha:"abc123",ref:"feature"},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
+      '{state:"open",merged:$merged,draft:$draft,head:{sha:"abc123",ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
   'api repos/up/project/pulls/7 --jq .merged')
     if labelled && [ "$OUTCOME" = merge ]; then echo true; else echo false; fi ;;
   'api --paginate --slurp repos/up/project/issues/7/comments?per_page=100')
@@ -53,10 +53,30 @@ MOCK
 chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DOWN_COUNT="$tmp/down" SHIP_PR_POLL=0 GH_RETRY_SECONDS=0
 
+# The fetch of main and the branch goes to a local copy of up/project.
+hub=$tmp/hub/up/project.git
+git init -q --bare "$hub"
+commit() { git -C "$hub" -c user.name=Tester -c user.email=test@example.invalid commit-tree -m "$1" "$(git -C "$hub" hash-object -t tree -w /dev/null)"; }
+first_main=$(commit first)
+second_main=$(commit second)
+branch_head=$(commit branch)
+git -C "$hub" update-ref refs/heads/main "$first_main"
+git -C "$hub" update-ref refs/pull/7/head "$branch_head"
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$tmp/hub/.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/
+export MERGE_CHECK_SCRIPT="$tmp/merge-check.mjs" CHECKS="$tmp/checks" MOVE_MAIN="git -C $hub update-ref refs/heads/main $second_main"
+cat >"$MERGE_CHECK_SCRIPT" <<'MOCK'
+import { execSync } from "node:child_process";
+import fs from "node:fs";
+fs.appendFileSync(process.env.CHECKS, `${process.argv.slice(2).join(" ")}\n`);
+if (process.env.MAIN_MOVES) execSync(process.env.MOVE_MAIN);
+process.exit(Number(process.env.CHECK_RC ?? 0));
+MOCK
+
 ship() {
   local expected=$1 message=$2 status=0
   shift 2
   : >"$CALLS"
+  : >"$CHECKS"
   echo 0 >"$DOWN_COUNT"
   "$root/tools/ship-pr.sh" 7 --repo up/project "$@" >"$tmp/output" 2>&1 || status=$?
   if [[ $status -ne $expected ]] || ! grep -Fq -- "$message" "$tmp/output"; then
@@ -71,6 +91,16 @@ ship 2 'merging requires --confirm'
 ship 0 'MERGED pull request 7' --confirm
 [ "$(paste -sd' ' "$CALLS")" = 'ready label' ]
 grep -Fq '  - Selection: `smoke`' "$tmp/output"
+[ "$(cat "$CHECKS")" = "$first_main $branch_head" ]
+CHECK_RC=3 ship 1 'NOT MERGED: the branch does not work with the newest main' --confirm
+[ "$(paste -sd' ' "$CALLS")" = ready ]
+CHECK_RC=2 ship 2 'could not be checked (see above); run the same command again: tools/ship-pr.sh 7' --confirm
+[ "$(paste -sd' ' "$CALLS")" = ready ]
+MAIN_MOVES=1 ship 0 'MERGED' --confirm
+[ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main" ]
+git -C "$hub" update-ref refs/heads/main "$first_main"
+HEAD_REPO=stranger/project ship 2 'only branches of up/project can be merged here' --confirm
+[ ! -s "$CALLS" ] && [ ! -s "$CHECKS" ]
 DRAFT=false LABEL='ready to merge' ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CALLS")" = 'unlabel label' ]
 OUTCOME=refuse ship 1 'Not merged: no passing test:pr record' --confirm
@@ -125,4 +155,4 @@ DRAFT=false LOST=label ship 0 'MERGED' --confirm
 OUTCOME=refuse REFUSAL='Merge state unknown: GitHub was down, so this run cannot say' ship 1 "nothing needs fixing. $again" --confirm
 OUTCOME=refuse REFUSAL='Not merged: merge-ready: GitHub was down: could not read the pull request' ship 1 "NOT MERGED: GitHub was down; nothing needs fixing. $again" --confirm
 
-printf '%s\n' 'PASS ship-pr marks ready, relabels once, and reports the merge, the refusal, a red T0 check, the timeout or an outage'
+printf '%s\n' 'PASS ship-pr marks ready, relabels once, and reports the merge, the refusal, a red T0 check, a merge that would break main, the timeout or an outage'

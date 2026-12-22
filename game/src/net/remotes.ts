@@ -623,10 +623,9 @@ export class RemotePlayer {
       if (s.mode === "walk" && !grounded && s.y > gb) y = s.y;
       if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y;
       if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol)) y = s.y;
-      if (y !== s.y) {
-        this.aloft = s.y > gb + 0.3 && (this.aloft || onTopOfSomething(world, s.x, s.y, s.z));
-        if (this.aloft) y = s.y;
-      }
+      if (s.y <= gb + 0.3) this.aloft = false;
+      else if (y !== s.y) this.aloft ||= onTopOfSomething(world, s.x, s.y, s.z);
+      if (this.aloft) y = s.y;
     } else if (s.mode !== "ski") this.aloft = false;
     return s.veh === 0 ? y - feetDrop(s.mode, s.x, y, s.z) : y;
   }

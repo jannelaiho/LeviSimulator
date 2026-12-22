@@ -706,6 +706,37 @@ for (const before of [0, 1, 6]) {
   assert.ok(!r.a.group().legs.get(d.id), `which stays theirs alone (${when})`);
 }
 
+for (const [who, reload] of [
+  ["b", 0],
+  ["a", 3],
+  ["a", 6],
+]) {
+  const how = reload ? `the newcomer reloads for ${reload} s before the leader is back` : "a member is back and hears the newcomer before the leader";
+  const r = three("relay");
+  r.a.ski(120);
+  assert.ok(r.a.pass(r.c));
+  r.c.ski(120);
+  assert.ok(r.c.pass(r.a));
+  r.pass(2);
+  r.c.close();
+  r.pass(1);
+  const d = r.player(3, "Newcomer");
+  r.all.unshift(r.all.pop());
+  r.pass(16);
+  r[who].drop();
+  r.pass(2);
+  assert.ok(d.join());
+  r.pass(2);
+  if (reload) d.reload(reload);
+  r[who].resume();
+  r.pass(1);
+  assert.ok(r[who].group().members.includes(-3) && !r[who].group().legs.get(3), `a newcomer is not taken for the friend when ${how}`);
+  r.c.open();
+  r.pass(5);
+  agree(`everyone has a place when ${how}`, r.a, r.b, r.c, d);
+  assert.ok(r.a.group().legs.get(r.c.id) >= 100 && !r.b.group().legs.get(d.id), `and the leg stays with the friend when ${how}`);
+}
+
 for (const [away, back] of [
   ["close", "open"],
   ["drop", "resume"],
@@ -787,17 +818,18 @@ for (const who of ["a", "c"]) {
   agree(`${who} comes back in a new tab`, ...["a", "b", "c"].filter((k) => k !== who).map((k) => r[k]));
 }
 
-{
+for (const wait of [0, 3, 30, 60]) {
   const r = three("relay");
   r.a.ski(120);
   r.a.pass(r.b);
+  r.pass(wait);
   r.a.drop();
   r.pass(2);
   r.b.nick = "Renamed";
   r.pass(2);
   r.a.resume();
   r.pass(2);
-  agree("a friend changes name while the leader is away", r.a, r.b, r.c);
+  agree(`a friend changes name while the leader is away, ${wait} s into the relay`, r.a, r.b, r.c);
   ski3(r);
 }
 console.log("coop-unit: ok");

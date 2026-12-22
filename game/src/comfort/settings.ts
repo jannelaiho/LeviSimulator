@@ -1,4 +1,5 @@
 import { addSettingSelect, addSettingToggle } from "../ui/audioSettings";
+import { TOUCH } from "../ui/device";
 import { type CalmChoice, onPrefs, prefs, type SubtitleChoice, setPrefs } from "../ui/prefs";
 import { mountBigText } from "./bigText";
 import "./comfort.css";
@@ -38,6 +39,13 @@ export function mountComfortSettings(): void {
     () => prefs.shapes,
     (on) => setPrefs({ shapes: on }),
   );
+  if (!TOUCH)
+    addSettingToggle(
+      "controls",
+      "Go forward without holding",
+      () => prefs.keepGoing,
+      (on) => setPrefs({ keepGoing: on }),
+    );
   mountBigText();
   const markShapes = () => document.documentElement.classList.toggle("shapes", prefs.shapes);
   markShapes();

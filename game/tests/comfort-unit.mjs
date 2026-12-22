@@ -32,6 +32,7 @@ const m = await load(`
   export { biggerPx } from "./src/comfort/bigText.ts";
   export { RUN_SHAPE, TARGET_SHAPE } from "./src/comfort/shapes.ts";
   export { comesUnseen, sideOf, soundLine, SOUND_WORDS } from "./src/comfort/soundWords.ts";
+  export { KeepGoing } from "./src/comfort/keepGoing.ts";
   export { subtitles } from "./src/ui/subtitles.ts";
 `);
 
@@ -137,5 +138,22 @@ check(m.comesUnseen(0, 30, 0, -10, ...north), "a car that comes from behind is t
 check(!m.comesUnseen(0, 30, 0, 10, ...north) && !m.comesUnseen(0, -30, 0, 10, ...north), "one that drives away or is in the picture is not");
 m.setPrefs({ subtitles: "off" });
 check(m.subtitles.offer("Moi!", "Teemu", 2, 2) === null, "subtitles off shows no line");
+
+const feet = new m.KeepGoing();
+feet.press("KeyW");
+check(!feet.on, "a tap forward goes nowhere by itself by default");
+m.setPrefs({ keepGoing: true });
+feet.press("KeyW");
+check(feet.on, "with the setting one press goes on");
+feet.press("KeyD");
+check(feet.on, "steering does not stop it");
+feet.press("KeyW");
+check(!feet.on, "the next press stops");
+feet.press("ArrowUp");
+feet.press("KeyS");
+check(!feet.on, "and so does a press back");
+feet.press("KeyW");
+m.setPrefs({ keepGoing: false });
+check(!feet.on, "switching the setting off stops too");
 
 process.exit(bad ? 1 : 0);

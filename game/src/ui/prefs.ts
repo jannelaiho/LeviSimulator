@@ -18,6 +18,7 @@ export interface Prefs {
   bigText: boolean;
   shapes: boolean;
   subtitles: SubtitleChoice;
+  keepGoing: boolean;
 }
 
 const KEY = "levi.prefs";
@@ -38,6 +39,7 @@ const DEFAULTS: Prefs = {
   bigText: false,
   shapes: false,
   subtitles: "speech",
+  keepGoing: false,
 };
 const subs: ((p: Prefs) => void)[] = [];
 

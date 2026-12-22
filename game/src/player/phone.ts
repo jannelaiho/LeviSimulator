@@ -87,7 +87,7 @@ html.touch .ph-home+.ph-foot{display:none} /* the key hints mean nothing to a fi
 .ph-card.hi{background:linear-gradient(160deg,#313b47,#1f252d);border-radius:12px;box-shadow:0 1px 2px rgba(35,42,51,.18);color:#f2f4f6;border-color:transparent}
 .ph-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 8px;border-radius:10px;border-bottom:1px solid var(--pline)}
 .ph-row:hover,.ph-row:focus-visible{background:rgba(35,42,51,.07)}
-.ph-row[disabled]{opacity:.4;cursor:default}
+.ph-row[disabled]{opacity:.62;cursor:default}
 .ph-row>span:first-child:empty{display:none}
 .ph-row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ph-row small{font-size:11px}

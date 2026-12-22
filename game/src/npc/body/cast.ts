@@ -437,6 +437,12 @@ function dress(look: Look, kind: number): Look {
   return { ...look, cast };
 }
 
+/** The same look with some of the person changed, in the clothes it wears now. */
+export const recast = (look: Look, changes: Partial<Cast>): Look => ({
+  ...look,
+  cast: { ...castOf(look), ...changes, jacketTint: tint(look.jacket), hatTint: tint(look.hat) },
+});
+
 /** Turns a rolled look into somebody: colours, clothes, build, face and bearing that belong together. */
 export function castLook(look: Look, outfit: string, name?: RoleName): Look {
   const seed = seedOf(look);

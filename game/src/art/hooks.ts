@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { Role } from "../drive/vehicleLook";
 import type { BodyData } from "../npc/body/mesh";
+import type { Look } from "../npc/rigTypes";
 import type { ClimbShape } from "../sim/climbShapeTypes";
 import type { SlimBloomPass } from "../render/bloom";
 import type { MapLook } from "../maps/mapPaint";
@@ -41,8 +42,10 @@ export interface ArtMaterials {
   /** Every board with writing on it: venue names, shop fronts, hanging signs, street and piste signs. */
   signs: THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
   flames: THREE.MeshBasicMaterial;
-  /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs and the props of events. Called for each material. */
+  /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs, event sleighs and suitcases. Called for each material. */
   things: THREE.Material;
+  /** What stands still but is no building: event huts and poles, fuse cabinets, the sled hill's hut and posts, the helicopter pad. Called for each material. */
+  standing: THREE.Material;
   /** Windows of vehicles, see-through or not. */
   glass: THREE.Material;
   /** The see-through hoods on lift chairs. */
@@ -152,6 +155,8 @@ export interface ArtValues {
   karaokeStrip: boolean;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
+  /** Whoever clears the snow in front of a hotel or a shop, once each time somebody starts. */
+  snowShoveller: Look;
 }
 
 /** Changes the shape of a finished building: walls, roof, doors, windows and signs all move together. */
@@ -198,6 +203,8 @@ export interface ArtModels {
 export interface ArtSkyFrame {
   hours: number;
   twilight: number;
+  /** Height of the real sun in degrees, below zero under the horizon, whatever the weather or the season. */
+  sunDeg: number;
   sun: number;
   cloud: number;
   snow: number;

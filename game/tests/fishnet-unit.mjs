@@ -319,5 +319,19 @@ const liftAll = (s, today) => {
   ok(g.netPlace(f, { x: 1e6, z: 1e6 }, []) === null, "no lake, no net");
 }
 
+{
+  const s = fresh();
+  const line = (today) => g.netLine(g.serialize(s), today);
+  ok(g.netLine(null, DAY) === null && g.netLine("broken", DAY) === null, "no save, or a broken one, says nothing in the menu");
+  ok(line(DAY) === null, "a character without a net has no menu line");
+  set(s, DAY);
+  ok(line(DAY) === null, "a net set today has no menu line yet");
+  ok(line(DAY + 1) === "Something is in your net" && line(DAY + 30) === line(DAY + 1), "a ready net has a menu line, however long it waits");
+  pull(s, DAY + 1);
+  ok(line(DAY + 1) === "Something is in your net", "a half-lifted net still has its menu line");
+  liftAll(s, DAY + 1);
+  ok(line(DAY + 1) === null, "an emptied net has no menu line");
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

@@ -170,7 +170,7 @@ while :; do
   comments=$(gh_list "repos/$repo/issues/$pr/comments?per_page=100") || { [ $? != 75 ] || gh_failed 75; comments='[]'; }
   answer=$(printf '%s\n' "$comments" | jq -r --argjson after "$last_comment" \
     '[.[][] | select(.id > $after and (.user.login // "") == "github-actions[bot]")
-      | select((.body // "") | startswith("Not merged:") or startswith("Merged, but"))][-1].body // ""')
+      | select((.body // "") | startswith("Not merged:") or startswith("Merged, but") or startswith("Merge state unknown:"))][-1].body // ""')
   if [ -n "$answer" ]; then
     # "Merged, but the clean-up failed" comes once GitHub reports the merge, so the next check sees it merged.
     case "$answer" in "Merged, but"*) [ -n "$cleanup" ] || printf '%s\n' "$answer"; cleanup=$answer

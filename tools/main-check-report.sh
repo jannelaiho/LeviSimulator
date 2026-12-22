@@ -1,0 +1,106 @@
+#!/bin/sh
+set -eu
+
+usage() {
+  cat <<'EOF'
+Tell people when main breaks, with one issue that closes itself when main passes again.
+
+Usage:
+  tools/main-check-report.sh pass|fail --repo OWNER/REPO --sha SHA --run-url URL [--lines TEXT] --confirm
+
+The "Check main" workflow runs it after the checks. fail files one urgent bug that names the failing checks (TEXT, the failure
+lines of tools/check.sh) and the merges since main last passed; while that issue is open it files no other. pass closes it.
+EOF
+}
+
+fail() {
+  printf 'main-check: %s\n' "$*" >&2
+  exit 2
+}
+
+GH_LIST_WHO=main-check
+. "$(dirname "$0")/gh-list.sh"
+
+result=${1:-}
+case "$result" in
+  pass|fail) shift ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+repo=
+sha=
+run_url=
+lines=
+confirm=false
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --repo|--sha|--run-url|--lines)
+      [ "$#" -ge 2 ] || fail "$1 requires a value"
+      case "$1" in --repo) repo=$2 ;; --sha) sha=$2 ;; --run-url) run_url=$2 ;; --lines) lines=$2 ;; esac
+      shift 2
+      ;;
+    --confirm) confirm=true; shift ;;
+    *) fail "unknown option: $1" ;;
+  esac
+done
+[ "$confirm" = true ] || fail "filing or closing an issue requires --confirm"
+case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
+[ -n "$sha" ] || fail "--sha is required"
+
+marker='<!-- main check -->'
+open_reports() {
+  reports=$(gh_list_once "repos/$repo/issues?state=open&per_page=100") || return 1
+  printf '%s\n' "$reports" | jq -r --arg m "$marker" \
+    '.[][] | select(.pull_request == null and .user.login == "github-actions[bot]") | select((.body // "") | startswith($m)) | .number'
+}
+known=$(github_retry 'read the open issues' open_reports) || exit 2
+
+if [ "$result" = pass ]; then
+  for issue in $known; do
+    github_retry "comment on issue #$issue" gh api "repos/$repo/issues/$issue/comments" -f body="main passes again at $sha." >/dev/null || true
+    github_retry "close issue #$issue" gh api -X PATCH "repos/$repo/issues/$issue" -f state=closed -f state_reason=completed >/dev/null || exit 2
+    printf 'main-check: main passes again; closed issue #%s\n' "$issue"
+  done
+  exit 0
+fi
+
+if [ -n "$known" ]; then
+  printf 'main-check: main is still broken; issue #%s is already open\n' "$(printf '%s' "$known" | tr '\n' ' ')"
+  exit 0
+fi
+
+[ -n "$lines" ] || lines='No failure line was found; see the run log.'
+# The merges that could have broken it: everything since the last commit this check passed on.
+good=$(github_retry 'read the last passing run' gh api "repos/$repo/actions/workflows/main-check.yml/runs?branch=main&status=success&per_page=1" \
+  --jq '.workflow_runs[0].head_sha // empty') || good=
+merges="- the newest commit is $sha; the last passing one is not known"
+if [ "$good" = "$sha" ]; then
+  merges="- none: this same commit $sha passed before, so the check may be flaky"
+elif [ -n "$good" ]; then
+  merges=$(github_retry 'read the merges since then' gh api "repos/$repo/compare/$good...$sha" \
+    --jq '.commits | reverse | .[:20][] | "- " + (.commit.message | split("\n")[0])') ||
+    merges="- $sha fails and $good passed; the merges between them could not be read"
+fi
+
+title="main is broken: $(printf '%s\n' "$lines" | sed -n 's/^UNIT FAILED: *//p; s/^TOOLS TEST FAILED: *//p; s/^check\.sh: failed: *//p; s/^main-check: *//p' | head -n 1 | cut -c1-80)"
+[ "$title" != 'main is broken: ' ] || title='main is broken'
+body=$(printf '%s\n## Problem\n\nThe checks fail on `main`, so every branch that merges `main` in fails too.\n\n```\n%s\n```\n\n[Run log](%s)\n\nMerged since `main` last passed, newest first:\n\n%s\n\n## Spec\n\n- **Goal:** `sh tools/check.sh` passes on `main` again.\n- Two merges that each passed alone can fail together. Fix forward, or revert the merge that broke it.\n- This issue closes itself when `main` passes.' \
+  "$marker" "$lines" "$run_url" "$merges")
+
+# One attempt, for github_retry: an attempt whose answer was lost may have filed the issue.
+file_report() {
+  if [ "$GITHUB_TRY" -gt 1 ]; then
+    filed=$(open_reports) || return 1
+    [ -z "$filed" ] || { printf '%s\n' "$filed"; return 0; }
+  fi
+  gh api "repos/$repo/issues" -f title="$title" -f type=Bug -f body="$body" --jq .number 2>"$refused" && return 0
+  # The workflow token may not be allowed to set a type; an issue without one still tells people.
+  grep -Eq 'HTTP (403|422)' "$refused" || { cat "$refused" >&2; return 1; }
+  gh api "repos/$repo/issues" -f title="$title" -f body="$body" --jq .number
+}
+refused=$(mktemp)
+trap 'rm -f "$refused"' EXIT
+issue=$(github_retry 'file the issue' file_report) || exit 2
+printf 'main-check: filed issue #%s\n' "$issue"
+GH_REPO=$repo bash "$(dirname "$0")/set_priority.sh" --confirm "$issue" urgent ||
+  printf 'main-check: could not set the priority of issue #%s\n' "$issue" >&2

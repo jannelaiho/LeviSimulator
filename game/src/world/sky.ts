@@ -335,6 +335,7 @@ export class Sky {
     this.artSky = {
       hours: 0,
       twilight: 0,
+      sunDeg: 0,
       sun: 0,
       cloud: 0,
       snow: 0,
@@ -512,6 +513,7 @@ export class Sky {
       const a = this.artSky;
       a.hours = h;
       a.twilight = t;
+      a.sunDeg = sunDeg;
       a.sun = S;
       a.cloud = cl;
       a.snow = weather.snow;

@@ -244,5 +244,8 @@ for (let i = 0; i < 100; i++) {
   if (seen !== shapeOf(M.castOf(M.toRigLook(mine)))) mismatched++;
   faces.add(seen);
 }
-ok(mismatched === 0 && faces.size > 60, `friends see the face a player made, and players differ (${mismatched} wrong, ${faces.size} faces)`);
+const made = M.cleanCharLook(M.randomCharLook());
+const taller = { ...made, height: 0.93, build: 1.1 };
+ok(shapeOf(M.castOf(M.toRigLook(made))) === shapeOf(M.castOf(M.toRigLook(taller))), "the height and build sliders leave the face alone");
+ok(mismatched === 0 && faces.size > 40, `friends see the face a player made, and players differ (${mismatched} wrong, ${faces.size} faces)`);
 process.exit(failed ? 1 : 0);

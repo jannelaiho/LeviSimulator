@@ -198,7 +198,7 @@ export function featOf(l: CharLook): number {
 }
 
 /** A player's face follows from what every other player also receives, so that friends see the face its owner sees. */
-const faceSeed = (skin: number, height: number, build: number): number => ((skin * 7919 + height * 263 + build * 4099) % 65536) / 65536;
+const faceSeed = (skin: number, hair: number): number => ((skin * 7919 + hair * 263) % 65521) / 65521;
 
 export function toRigLook(l: CharLook): Look {
   const c = (n: number) => new THREE.Color(n);
@@ -220,7 +220,7 @@ export function toRigLook(l: CharLook): Look {
     mouth: FEAT.SMILE,
     stoop: 0,
     limb: 0.9 + (l.build - 0.95) * 0.9,
-    seed: CHARACTER_BODY_ENABLED ? faceSeed(l.skin, q(l.height, 0.9, 1.1), q(l.build, 0.95, 1.18)) : 0.61,
+    seed: CHARACTER_BODY_ENABLED ? faceSeed(l.skin, l.hair) : 0.61,
   };
 }
 
@@ -245,7 +245,7 @@ export function wireExtras(look: Look, w: WireLook): Look {
   look.bulk = uq(w[10]!, 0.95, 1.18);
   look.limb = 0.9 + (look.bulk - 0.95) * 0.9;
   look.accent = new THREE.Color(w[11]!);
-  if (CHARACTER_BODY_ENABLED) look.seed = faceSeed(w[5], w[9]!, w[10]!);
+  if (CHARACTER_BODY_ENABLED) look.seed = faceSeed(w[5], w[7]!);
   return look;
 }
 

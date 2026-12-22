@@ -6,6 +6,7 @@ installBrowserStubs();
 const out = await buildArt({
   contents: `export { default as liftStall } from "./src/liftStall/liftStall.feature.ts";
 export { default as liftTop } from "./src/liftTop/liftTop.feature.ts";
+export { actionById } from "./src/player/actions.ts";
 export { validLiftStop } from "./src/liftStall/proto.ts";
 export { validQuest } from "./src/net/protocol.ts";
 export { GAP_M } from "./src/liftTop/rules.ts";
@@ -36,11 +37,18 @@ const path = (type) => ({
 const PATHS = { north: path("chair_lift"), south: path("chair_lift"), tow: path("t-bar") };
 
 const room = [];
-const player = (id, { online = true, old = false } = {}) => {
+const wire = [];
+const deliver = () => {
+  for (let i = 0; i < wire.length; ) {
+    if (wire[i].at > clock) i++;
+    else wire.splice(i, 1)[0].go();
+  }
+};
+const player = (id, { online = true, old = false, time = 100 } = {}) => {
   const hooks = { onFrame: [], onTick: [] };
-  const state = { time: 100, player: { mode: "walk", liftId: null, liftS: 0, x: 0, y: 0, z: 0 } };
+  const state = { time, player: { mode: "walk", liftId: null, liftS: 0, x: 0, y: 0, z: 0 } };
   const stalled = new Set();
-  const p = { id, state, hooks, stalled, toasts: [], paid: [], paused: false, old, sent: [] };
+  const p = { id, state, hooks, stalled, toasts: [], paid: [], paused: false, old, sent: [], delay: 0, ground: () => 0, road: () => false };
   p.net = {
     ...questNet(),
     selfId: id,
@@ -50,15 +58,17 @@ const player = (id, { online = true, old = false } = {}) => {
       const q = M.validQuest(op, qid, data);
       if (!q || !M.validLiftStop(q.op, q.data)) ok(false, `the server accepts ${op} ${JSON.stringify(data)}`);
       p.sent.push(op);
-      for (const o of room) if (o.net.client.isOnline && !o.old) o.net.hearQuest(id, `P${id}`, op, qid, q.data);
+      for (const o of room)
+        if (o.net.client.isOnline && !o.old) wire.push({ at: clock + (o === p ? 0 : p.delay), go: () => o.net.hearQuest(id, `P${id}`, op, qid, q.data) });
+      deliver();
       return true;
     },
   };
   const simWorld = {
     liftPath: (l) => PATHS[l] ?? null,
-    heightAt: () => 0,
+    heightAt: (x, z) => p.ground(x, z),
     collide: (at) => at.x > 1 && at.x < 2.5 && p.walled,
-    isOnRoad: () => false,
+    isOnRoad: (x, z) => p.road(x, z),
   };
   const ctx = {
     scene: new M.Scene(),
@@ -75,6 +85,7 @@ const player = (id, { online = true, old = false } = {}) => {
     debug: noop,
   };
   p.stall = M.liftStall.mount(ctx);
+  p.talk = M.actionById("liftStall.talk");
   M.liftTop.mount(ctx);
   room.push(p);
   for (const fn of hooks.onFrame) fn({ dt: 0, playing: true, paused: false, state });
@@ -87,6 +98,7 @@ const board = (p, lift, liftS) => Object.assign(p.state.player, { mode: "lift", 
 const run = (seconds) => {
   for (let n = Math.round(seconds / DT); n > 0; n--) {
     clock += DT * 1000;
+    deliver();
     for (const p of room) {
       if (!p.paused && p.state.player.mode === "lift" && !p.state.liftStall) p.state.player.liftS += 5 * DT;
       for (const fn of p.hooks.onFrame) fn({ dt: DT, playing: true, paused: p.paused, state: p.state });
@@ -128,10 +140,10 @@ const near = (a, b, d = 0.6) => Math.abs(a - b) <= d;
     "when one rider bails the lift starts for everybody",
   );
   ok(near(at(a) - sa, at(b) - sb), "and the friends ride on side by side");
-  ok(!a.paid.length && !b.paid.length, "nobody who let the rider bail is tipped");
-  const before = at(b);
-  run(20);
-  ok(at(b) > before + 90 && b.toasts.filter((t) => t === M.LINES.stop).length === 1, "it does not stop again");
+  ok(
+    [a, b, late].every((p) => !p.paid.length),
+    "nobody who let the rider bail is tipped, nor who only waited",
+  );
 }
 reset();
 {
@@ -140,6 +152,7 @@ reset();
   board(b, "north", 380);
   a.stall.force();
   run(1);
+  b.talk.run(b.state, []);
   b.paused = true;
   Object.assign(a.state.player, { mode: "walk", liftId: null });
   run(10);
@@ -167,11 +180,12 @@ reset();
   run(DT);
   ok(!a.state.liftStall, "a lift that has just stopped cannot be stopped again");
   run(M.REST_S);
-  a.net.hearQuest(2, "P2", "open", "liftstop", ["south", 450]);
+  a.net.hearQuest(2, "P2", "open", "liftstop", ["north", 450]);
+  ok(a.stalled.has("north"), "later it can");
   a.net.onWelcome("one", false);
-  ok(a.stalled.has("south"), "coming online keeps a stop");
+  ok(a.stalled.has("north"), "coming online keeps a stop");
   a.net.onWelcome("one", true);
-  ok(a.stalled.has("south"), "and so does a lost connection");
+  ok(a.stalled.has("north"), "and so does a lost connection");
   a.net.onWelcome("two", false);
   ok(!a.stalled.size, "another room has its own lifts");
 }
@@ -186,6 +200,58 @@ reset();
   a.paused = false;
   run(1);
   ok(a.state.liftStall && a.stall.active && !a.sent.length, "alone, the stop waits behind a pause and nothing is sent");
+}
+reset();
+
+{
+  const [a, b] = [player(1), player(2)];
+  a.delay = 300;
+  board(a, "north", 400);
+  board(b, "north", 400);
+  a.stall.force();
+  run(1);
+  a.delay = 100;
+  run(30);
+  ok(!a.state.liftStall && !b.state.liftStall && !a.paid.length && !b.paid.length, "nor when the news of the bail comes before their own rider does");
+  board(b, "south", 400);
+  a.net.remotes.map.set(2, { id: 2, cur: { mode: "lift", x: 300, z: -400 } });
+  a.net.hearQuest(2, "P2", "open", "liftstop", ["south", 450]);
+  ok(!a.stalled.size, "a player nowhere near a lift cannot stop it");
+  a.net.remotes.map.set(2, { id: 2, cur: { mode: "lift", x: 10, z: -400 } });
+  a.net.hearQuest(2, "P2", "open", "liftstop", ["south", 450]);
+  ok(a.stalled.has("south"), "one who rides it can");
+}
+reset();
+{
+  const [a, b] = [player(1), player(2)];
+  board(a, "north", 400);
+  board(b, "north", 400);
+  a.stall.force();
+  run(1);
+  Object.assign(a.state.player, { mode: "walk", liftId: null });
+  const late = player(3);
+  run(16);
+  ok(late.stalled.has("north"), "whoever still hangs there tells the newcomers when the first one has jumped off");
+  a.net.client.isOnline = b.net.client.isOnline = false;
+  run(12);
+  b.net.client.isOnline = true;
+  run(1);
+  ok(!late.stalled.size, "a bail during a lost connection is told after it");
+}
+reset();
+{
+  const DAY_2 = 1500;
+  const [a, b] = [player(1, { time: DAY_2 }), player(2, { time: DAY_2 })];
+  const stopsOf = (p) => p.toasts.filter((t) => t === M.LINES.stop || t === M.LINES.hang).length;
+  board(a, "north", 0);
+  board(b, "north", 3);
+  run(160);
+  ok(stopsOf(a) === 1 && stopsOf(b) === 1 && near(at(b) - at(a), 3), "on a day with a fault the lift stops once for both");
+  board(a, "north", 0);
+  const c = player(3, { time: DAY_2 });
+  board(c, "south", 0);
+  run(M.REST_S + 90);
+  ok(stopsOf(a) === 1 && stopsOf(c) === 1, "that day's fault does not come back for them, and a player on another lift has their own");
 }
 reset();
 
@@ -222,6 +288,21 @@ const sees = (p, others) => {
     { id: 8, mode: "walk", x: 1.8, z: -1006 },
   ]);
   ok(arrive(next).x === -1.8, "a friend already standing there keeps the place");
+  sees(next, [{ id: 0, z: -900 }]);
+  ok(arrive(next).x === 0, "nor does a friend far down the line move you");
+  sees(next, [
+    { id: 7, mode: "drive", x: 0, z: -1006 },
+    { id: 8, mode: "walk", interior: "v1", x: 0, z: -1006 },
+  ]);
+  ok(arrive(next).x === 0, "nor one in a car or indoors");
+  sees(next, [{ id: 7, mode: "ski", x: 0, z: -1006 }]);
+  next.ground = (x) => (x > 0 ? -5 : -x / 4);
+  const low = arrive(next);
+  ok(low.x === -1.8 && low.y === 0.45, "nobody gets off over a drop, and you stand on the snow");
+  next.ground = () => 0;
+  next.road = (x) => x > 0;
+  ok(arrive(next).x === -1.8, "or on a road");
+  next.road = () => false;
   next.walled = true;
   sees(next, [{ id: 7, mode: "ski", x: 0, z: -1006 }]);
   ok(arrive(next).x === -1.8, "nobody gets off inside a wall");

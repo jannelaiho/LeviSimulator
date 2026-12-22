@@ -1,4 +1,4 @@
-export const REST_S = 120;
+export const REST_S = 75;
 
 interface Stop {
   lift: string;
@@ -12,7 +12,7 @@ export class LiftStops {
   constructor(private show: (lift: string, stopped: boolean) => void) {}
 
   begin(lift: string, seconds: number): boolean {
-    if (this.stops.some((q) => q.lift === lift)) return false;
+    if (this.known(lift)) return false;
     this.stops.push({ lift, left: seconds, age: 0 });
     this.show(lift, true);
     return true;
@@ -25,6 +25,11 @@ export class LiftStops {
   left(lift: string | null): number {
     for (const q of this.stops) if (q.lift === lift) return q.left;
     return 0;
+  }
+
+  known(lift: string): boolean {
+    for (const q of this.stops) if (q.lift === lift) return true;
+    return false;
   }
 
   tick(dt: number): void {

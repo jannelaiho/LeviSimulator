@@ -21,6 +21,19 @@ export function crossed(liftS: number, at: number): boolean {
   return liftS >= at && liftS < at + 8;
 }
 
+/** How far x, z is from a lift's line, seen from above. */
+export function offLine(points: readonly { x: number; z: number }[], x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const dx = points[i].x - a.x;
+    const dz = points[i].z - a.z;
+    const f = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    best = Math.min(best, Math.hypot(x - a.x - dx * f, z - a.z - dz * f));
+  }
+  return best;
+}
+
 export function talk(panic: number, sinceLast: number): number {
   const next = sinceLast < MIN_GAP_S ? panic + SPAM : panic - CALM;
   return Math.min(100, Math.max(0, next));

@@ -219,5 +219,19 @@ ok(stop(10, { from: 0, shared: false }).after === 0, "offline the chairs catch u
   ok(apart(chairsOf(theirs), chairsOf(mine)) === 0, "chairs almost a whole lap behind wait for the others instead of chasing the lap");
 }
 
+{
+  const mine = freshLifts();
+  const other = f.lifts.find((l) => l.type === "chair_lift" && l !== chair);
+  const two = [chair, other];
+  const lag = (l) => mine.byId.get(l.id).lag;
+  mine.update(STEP_S, null);
+  for (const l of two) mine.stall(l.id, true);
+  mine.update(1, null);
+  const [a, b] = two.map(lag);
+  mine.stall(chair.id, false);
+  mine.update(1, null);
+  ok(a > 0 && b > 0 && lag(chair) < a && lag(other) > b, "two lifts can stand still at once, and start one by one");
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

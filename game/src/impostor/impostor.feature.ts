@@ -1,5 +1,5 @@
 import { deed } from "../sim/deeds";
-import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
+import { Claim } from "../events/done";
 import * as THREE from "three";
 import { audio, type PlayOpts } from "../audio";
 import { Repeat } from "../audio/repeat";
@@ -60,7 +60,7 @@ export class Impostor {
   private flee = 0;
   private fleeFrom = -1;
   private forced = false;
-  private claimed = recallClaimed(CLAIMED_KEY);
+  private readonly claim = new Claim(CLAIMED_KEY);
   private readonly stride = new Repeat(0.2);
 
   constructor(
@@ -83,7 +83,7 @@ export class Impostor {
 
   sync(h: { id: string; x: number; z: number; start: number; wofs?: number } | null): void {
     if (this.forced || this.flee > 0) return;
-    if (!h || h.id === this.claimed) {
+    if (!h || this.claim.has(h.id)) {
       this.reset();
       return;
     }
@@ -165,9 +165,7 @@ export class Impostor {
   }
 
   private remember(): void {
-    this.claimed = this.id;
-    doneEncounters.add(this.id);
-    saveClaimed(CLAIMED_KEY, this.id);
+    this.claim.set(this.id);
   }
 
   private afterCaught(): void {
@@ -216,7 +214,7 @@ export class Impostor {
   }
 
   force(x: number, z: number): void {
-    this.claimed = "";
+    this.claim.forget();
     this.flee = 0;
     this.forced = false;
     this.id = `debug:${x}:${z}`;

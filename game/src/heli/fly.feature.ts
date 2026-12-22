@@ -397,7 +397,7 @@ function debugHandle(k: Fly) {
 }
 
 export default defineFeature("heliFly", {
-  after: ["heli", "net", "ride"],
+  after: ["heli", "net", "ride", "quests"],
   mount(ctx) {
     const heliPad = ctx.get("heli");
     const net = ctx.get("net");

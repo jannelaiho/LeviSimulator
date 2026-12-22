@@ -4,6 +4,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { BOARD_REACH, DOOR_REACH } from "../player/reach";
 import type { SimState } from "../sim/types";
+import { JobBoards } from "./board";
 import { boardOf, JOB_BOARDS, type JobBoard, pickRun, type Run, settle, timeLeft, type Venue } from "./rules";
 import { onFoot } from "../player/onFoot";
 
@@ -20,36 +21,6 @@ interface Placed {
 
 const GIVE_UP_S = 180;
 
-function makeSign(text: string, post: THREE.BufferGeometry, postMat: THREE.Material, board: THREE.BufferGeometry): THREE.Group {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 224;
-  const g = canvas.getContext("2d");
-  if (g) {
-    g.fillStyle = "#f3d23c";
-    g.fillRect(0, 0, 512, 224);
-    g.strokeStyle = "#1d1a14";
-    g.lineWidth = 10;
-    g.strokeRect(10, 10, 492, 204);
-    g.fillStyle = "#1d1a14";
-    g.textAlign = "center";
-    g.font = "700 44px system-ui, sans-serif";
-    g.fillText(text, 256, 96, 470);
-    g.font = "34px system-ui, sans-serif";
-    g.fillText("paid per run · tips for speed", 256, 160, 470);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const group = new THREE.Group();
-  const p = new THREE.Mesh(post, postMat);
-  p.position.y = 0.7;
-  const b = new THREE.Mesh(board, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
-  b.position.set(0, 1.25, 0.07);
-  group.add(p, b);
-  group.name = "job-board";
-  return group;
-}
-
 type JobSt = ReturnType<typeof createState>;
 
 function createState(ctx: AppContext) {
@@ -58,10 +29,7 @@ function createState(ctx: AppContext) {
     events: ctx.get("events"),
     profiles: ctx.get("profiles"),
     venues: ctx.world.features.venues,
-    post: new THREE.CylinderGeometry(0.05, 0.05, 1.4, 6),
-    postMat: new THREE.MeshLambertMaterial({ color: "#3a2a1c" }),
-    boardGeo: new THREE.PlaneGeometry(1.1, 0.48),
-    signs: [] as THREE.Group[],
+    boards: new JobBoards(ctx.scene),
     placed: [] as Placed[],
     probe: new THREE.Vector3(),
     run: null as Run | null,
@@ -94,11 +62,7 @@ function placeBoards(st: JobSt): void {
         break;
       }
     }
-    const sign = makeSign(b.sign, st.post, st.postMat, st.boardGeo);
-    sign.position.set(x, st.ctx.world.heightAt(x, z), z);
-    sign.rotation.y = Math.atan2(-ox, -oz) + Math.PI;
-    st.ctx.scene.add(sign);
-    st.signs.push(sign);
+    st.boards.add(b.sign, "paid per run · tips for speed", x, st.ctx.world.heightAt(x, z), z, Math.atan2(-ox, -oz) + Math.PI);
     st.placed.push({
       board: b,
       venue: v,
@@ -115,7 +79,7 @@ function placeBoards(st: JobSt): void {
 function clear(st: JobSt) {
   st.run = null;
   st.from = null;
-  st.events.jobTarget = null;
+  if (st.events.jobTarget === st.target) st.events.jobTarget = null;
 }
 
 function boardAt(st: JobSt, s: SimState): Placed | null {
@@ -133,6 +97,10 @@ function atDoor(st: JobSt, s: SimState): boolean {
 }
 
 function take(st: JobSt, s: SimState, p: Placed): boolean {
+  if (!st.run && st.events.jobTarget) {
+    st.ctx.toast("You have a ski class on the slope. Three parents will ask where you went.", "info");
+    return true;
+  }
   const r = pickRun(p.venue, st.venues, Math.random(), st.last);
   if (!r) return false;
   const dropped = st.run ? boardOf(st.run.board) : undefined;
@@ -254,17 +222,7 @@ export default defineFeature("jobs", {
     });
     ctx.onDispose(() => {
       clear(st);
-      for (const s of st.signs) {
-        s.removeFromParent();
-        for (const c of s.children)
-          if (c instanceof THREE.Mesh && c.material instanceof THREE.MeshLambertMaterial && c.material.map) {
-            c.material.map.dispose();
-            c.material.dispose();
-          }
-      }
-      st.post.dispose();
-      st.postMat.dispose();
-      st.boardGeo.dispose();
+      st.boards.dispose();
     });
   },
 });

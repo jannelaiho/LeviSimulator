@@ -1,8 +1,12 @@
 import type { Net } from "../net";
+import { HeardLimit, senderNear } from "../net/heard";
 
 export const LOOT_QID = "loot";
 const BITS = 23;
 const MASKS = 6;
+/** a message may wait a while in the sender's queue */
+const NEAR_M = 80;
+const ANSWER_MS = 20_000;
 export const ROSTER_SPOTS = BITS * MASKS;
 
 export class LootNet {
@@ -12,9 +16,12 @@ export class LootNet {
   private answerAt = 0;
   private answerDay = -1;
   private wasOnline = false;
+  private askedAt = -Infinity;
+  private readonly marks = new HeardLimit(20, 60);
   readonly stats = { sent: 0, recv: 0 };
   onTaken: ((day: number, room: number, idx: number[]) => void) | null = null;
   onEvent: ((from: number, kind: number, d: number[]) => void) | null = null;
+  spotAt: ((i: number) => { x: number; z: number } | undefined) | null = null;
   takenNow: ((day: number, room: number) => number[]) | null = null;
 
   constructor(private net: Net) {
@@ -31,14 +38,16 @@ export class LootNet {
 
   private recv(from: number, op: string, d: number[]): void {
     const [day, room] = d;
-    if (op === "prog") return this.onEvent?.(from, d[0], d.slice(1));
-    if (op === "mark")
-      this.onTaken?.(
-        day,
-        room,
-        d.slice(2).filter((i) => i >= 0 && i < 512),
-      );
-    else if (op === "roster") {
+    if (op === "prog") {
+      if (d[0] === 1 && !this.near(from, { x: d[1] / 100, z: d[3] / 100 })) return;
+      return this.onEvent?.(from, d[0], d.slice(1));
+    }
+    if (op === "mark") {
+      const idx = d.slice(2).filter((i) => this.near(from, this.spotAt?.(i)));
+      if (idx.length && this.marks.ok(from)) this.onTaken?.(day, room, idx);
+    } else if (op === "roster") {
+      if (performance.now() - this.askedAt > ANSWER_MS) return;
+      this.askedAt = -Infinity;
       const idx: number[] = [];
       for (let j = 0; j < MASKS; j++) {
         const m = d[2 + j] ?? 0;
@@ -56,6 +65,10 @@ export class LootNet {
     }
   }
   private answerRoom = 0;
+
+  near(from: number, at: { x: number; z: number } | undefined): boolean {
+    return !!at && senderNear(this.net.remotes.map, from, at.x, at.z, NEAR_M);
+  }
 
   private push(op: string, data: number[], life = 20): void {
     if (!this.online) return;
@@ -86,6 +99,7 @@ export class LootNet {
     const on = this.online;
     if (on && !this.wasOnline) {
       this.push("join", [day, room]);
+      this.askedAt = performance.now();
       const mine = this.takenNow?.(day, room) ?? [];
       if (mine.length) this.roster(day, room, mine);
     }

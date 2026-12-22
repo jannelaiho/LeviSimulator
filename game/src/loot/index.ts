@@ -69,6 +69,7 @@ type Target = { k: "spot"; sp: LootSpot; st: Stocked } | { k: "drop"; d: Drop };
 
 const SCATTER = ["AAH!", "Mitä?!", "Gunshots?!", "Not again!", "PERKELE!", "Was that a bear?!"];
 const V = new THREE.Vector3();
+const DROPS_EACH = 8;
 const dropId = (d: Drop) => `d${d.who}:${d.gid}`;
 
 interface LampFx {
@@ -111,6 +112,7 @@ export class LootGlue {
     }
     this.relay = new LootNet(o.net);
     this.relay.takenNow = (day, room) => (day === this.day && room === this.room ? this.takenList(o.getState()) : []);
+    this.relay.spotAt = (i) => this.spots?.[i];
     this.relay.onTaken = (day, room, idx) => {
       if (day !== this.day || room !== this.room || !idx.length) return;
       this.cmd({ a: "taken", key: this.key(), idx });
@@ -422,22 +424,31 @@ export class LootGlue {
         y = d[3] / 100,
         z = d[4] / 100;
       if (!k || !Number.isFinite(x + y + z) || this.drops.some((q) => q.who === from && q.gid === d[0])) return;
-      if (this.drops.length > 40) this.drops.shift();
+      const theirs = this.drops.filter((q) => q.who === from);
+      const over = theirs.length >= DROPS_EACH ? theirs[0] : this.drops.length > 40 ? this.drops[0] : null;
+      if (over) this.gone(over, false);
       this.drops.push({ who: from, gid: d[0], kind: k, extra: d[5] | 0, x, y, z, t: this.time });
     } else if (kind === 3 && d.length >= 2) {
       const [owner, gid] = d;
       if (owner === self) {
         if (gid >= GROUND_GID) {
+          if (
+            !this.relay.near(
+              from,
+              this.o.getState().crime?.ground.find((q) => q.id === gid - GROUND_GID),
+            )
+          )
+            return;
           this.announced.delete(gid - GROUND_GID);
           this.cmd({ a: "unground", id: gid - GROUND_GID });
         } else {
           const mine = this.drops.find((q) => q.who < 0 && q.gid === gid);
-          if (mine) this.gone(mine, false);
+          if (mine && this.relay.near(from, mine)) this.gone(mine, false);
         }
         return;
       }
       const dr = this.drops.find((q) => q.who === owner && q.gid === gid);
-      if (dr) this.gone(dr, false);
+      if (dr && (from === owner || this.relay.near(from, dr))) this.gone(dr, false);
     }
   }
 

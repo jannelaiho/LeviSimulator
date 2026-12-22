@@ -100,8 +100,8 @@ vec2 tuft = vec2( vFur.y + vFur.x * 0.6 + 0.35 * vFur.z, vFur.z - vFur.y * 0.45 
 vec3 mangaKey = vec3( -0.58, 0.5, 0.64 );
 float mangaTuft = ( furNoise( tuft ) - 0.5 ) * ( 1.0 - smoothstep( 0.15, 0.5, fwidth( tuft.x ) ) );
 // the lit side of a brown-black coat is the dark tone, not ink, or a leg in front of the body would be lost. Blue-black feathers stay ink
-float mangaBlack = step( 1.3 * diffuseColor.b, diffuseColor.r ) * ( 1.0 - smoothstep( 0.015, 0.03, dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ) );
-diffuseColor.rgb = max( diffuseColor.rgb, vec3( 0.036 * mangaBlack * smoothstep( 0.55, 0.57, dot( normalize( normal ), mangaKey ) + 0.5 * mangaTuft ) ) );
+float mangaBrown = step( 1.3 * diffuseColor.b, diffuseColor.r );
+diffuseColor.rgb = max( diffuseColor.rgb, vec3( 0.036 * mangaBrown * smoothstep( 0.45, 0.6, dot( normalize( normal ), mangaKey ) + 0.5 * mangaTuft ) ) );
 normal = normalize( normal + mangaKey * mangaTuft * 0.9 );`,
   );
 }

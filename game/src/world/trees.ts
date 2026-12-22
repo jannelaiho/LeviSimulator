@@ -8,6 +8,7 @@ import type { Heightfield } from "./terrain";
 import { rng } from "./util";
 import { paintTag, TAG_TREE, TAG_TREE_OR_BARK } from "../render/storybook/tag";
 import { STORYBOOK } from "../render/storybook/on";
+import { TIP_GLSL } from "../render/storybook/wobble";
 import { paintSpruceCard, STORY_TREE_COLOR, STORY_TREE_SHAPE, storybookSpruce } from "../render/storybook/trees";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hiDetail, quality } from "../render/quality";
@@ -1072,6 +1073,7 @@ vec3 back = -toCam; // away from the camera, horizontally
 vec3 impU = normalize(vec3(0.0, 1.0, 0.0) * (1.0 - lean) + back * lean);
 vec3 impWP = impP + impR * position.x * impW + impU * position.y * impH;
 vec4 mvPosition = viewMatrix * vec4(impWP, 1.0);
+${STORYBOOK ? TIP_GLSL : ""}
 gl_Position = projectionMatrix * mvPosition;`,
         );
     };

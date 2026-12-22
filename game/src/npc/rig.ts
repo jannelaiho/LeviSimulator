@@ -9,7 +9,7 @@ import { skiless } from "../crime/skiless";
 import type { Look } from "./rigTypes";
 import { STORYBOOK } from "../render/storybook/on";
 import { paintTag, TAG_PERSON } from "../render/storybook/tag";
-import { storybookGeos } from "../render/storybook/characterGeos";
+import { storybookChildGeos, storybookGeos } from "../render/storybook/characterGeos";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
@@ -1744,7 +1744,7 @@ export class CharacterBatch {
     name = "characters",
   ) {
     this.group.name = name;
-    const geos = geometries();
+    const geos = STORYBOOK && name === "player" ? storybookChildGeos(geometries()) : geometries();
     const mat = crowdMaterial(this.glow);
     const capOf = (p: number): number => Math.max(8, Math.ceil(capacity * PER_CHAR[p]));
     for (let s = 0; s < MESH_COUNT; s++) {

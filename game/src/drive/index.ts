@@ -702,7 +702,7 @@ export class DriveSystem {
       );
       m.tail.color.setHex(v.braking && isCur ? 0xff1a10 : isCur ? 0xb01010 : 0x5a0a0a);
       if ((v.alarm ?? 0) > 0 && Math.floor(v.alarm! * 2.5) % 2 === 0) m.tail.color.setHex(0xff6a18);
-      setModelLights(m, isCur, dark);
+      setModelLights(m, isCur, dark, isCur && this.hood);
       setModelSnow(m, v.snow ?? 0, v.screen ?? 0, !!v.buried);
       if (m.beam) {
         m.beam.visible = isCur && dark > 0.05;

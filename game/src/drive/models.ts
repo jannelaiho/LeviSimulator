@@ -592,7 +592,7 @@ export function setModelSnow(m: VehicleModel, snow: number, screen: number, buri
   }
 }
 
-export function setModelLights(m: VehicleModel, on: boolean, dark: number): void {
+export function setModelLights(m: VehicleModel, on: boolean, dark: number, fromInside = false): void {
   const off = lensOff(dark);
   if (on) m.head.color.setHex(0xfff4dc).multiplyScalar(0.8 + 2.8 * dark);
   else m.head.color.setHex(0xb8bcc0).multiplyScalar(off);
@@ -602,7 +602,7 @@ export function setModelLights(m: VehicleModel, on: boolean, dark: number): void
     if (on) m.lamp.color.copy(VMAT.light.color);
     else m.lamp.color.setScalar(off);
   }
-  if (on && lampGlow.on && m.shape && m.root.visible) {
+  if (on && !fromInside && lampGlow.on && m.shape && m.root.visible) {
     m.body.updateWorldMatrix(true, false);
     pushLamps(m.shape, m.body.matrixWorld, true, dark);
   }

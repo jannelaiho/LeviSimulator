@@ -3,7 +3,7 @@ import type { Joints } from "./mesh";
 const TEXEL = 25 * 3;
 const f = (n: number): string => n.toFixed(4);
 
-// Slots after the bones: jacket, trousers, hat, gloves, boots, scarf, skin, accent, hair, then two of settings.
+// Slots after the bones: jacket, trousers, hat, gloves, boots, scarf, skin, accent, hair, then two of settings and four of the person's cast.
 const vertexHead = (j: Joints): string => `
 #define NECK_Y ${f(j.neckY)}
 #define TORSO_Y ${f(j.torsoY)}
@@ -15,11 +15,11 @@ attribute vec4 aMeta;
 attribute float aRow;
 uniform highp sampler2D uBones;
 uniform float uNpcTime;
-varying vec3 vB;
+varying vec4 vBody;
 varying vec3 vBN;
-varying float vAo;
-flat varying int vMat;
-flat varying vec3 vC1;
+flat varying vec4 vTint;
+flat varying vec4 vWorn;
+flat varying vec4 vFace;
 flat varying vec3 vC2;
 flat varying vec4 vPar;
 flat varying ivec3 vBits;
@@ -30,13 +30,17 @@ mat4 boneAt(float index) {
   return mat4(x.x, y.x, z.x, 0.0, x.y, y.y, z.y, 0.0, x.z, y.z, z.z, 0.0, x.w, y.w, z.w, 1.0);
 }
 bool bit(int m, int b) { return ((m >> b) & 1) == 1; }
-bool shown(int show, int bits, int hat, int outfit) {
+bool shown(int show, int bits, int hat, int outfit, int extras) {
+  if (show == 43 && !bit(extras, 0)) return false;
+  if (show == 52) return bit(extras, 1);
+  if (show == 40) return hat == 0 || hat == 4;
+  if (show >= 49) return show - 44 == hat;
   if (show == 0) return true;
   if (show == 43 || show == 44) return outfit == 0;
   if (show == 45) return outfit > 0;
   if (show == 46) return outfit < 2;
   if (show == 47) return outfit == 2;
-  if (show == 48) return hat == 1 || (hat == 0 && outfit == 0 && bit(bits, 9));
+  if (show == 48) return hat == 1 || ((hat == 0 || hat == 4) && outfit == 0 && bit(bits, 9));
   if (show >= 40) return show - 40 == hat;
   return bit(bits, show);
 }
@@ -52,6 +56,40 @@ int colorSlot(int m) {
   if (m == 15) return 0;
   return 2;
 }
+void shapeTrunk(inout vec3 p, int show, vec4 build, int cloth) {
+  float y = p.y - TORSO_Y;
+  float trunk = 1.0 - smoothstep(0.2, 0.26, abs(p.x) - 0.12 * smoothstep(-0.02, -0.12, y));
+  if (show == 13) trunk *= step(p.z, 0.0);
+  float round = exp(-y * y / 0.026) * trunk;
+  p.x *= 1.0 + build.x * 0.17 * round;
+  p.z -= build.x * 0.15 * round * smoothstep(0.06, -0.1, p.z);
+  if (show != 44) return;
+  if (cloth == 4) p += normal * 0.02 * trunk * smoothstep(0.5, 0.4, y);
+  float low = max(0.0, -0.02 - y) * trunk;
+  p.y -= low * (build.y - 1.0);
+  p.xz *= 1.0 + build.z * 1.3 * low;
+}
+void shapeHead(inout vec3 p, int m, int show, vec4 skull, float ears) {
+  vec3 h = (p - vec3(0.0, NECK_Y, 0.0)) / HEAD;
+  float side = sign(h.x), ax = abs(h.x), front = smoothstep(0.0, -0.06, h.z);
+  if (m == 4 || show == 2) {
+    float w = (1.0 - smoothstep(0.012, 0.036, length((h - vec3(0.0, 0.094, -0.09)) * vec3(1.3, 0.85, 0.9)))) * (show == 2 ? 0.4 : 1.0);
+    h += w * vec3(h.x * 0.9 * vWorn.x, -0.018 * vWorn.y, -0.026 * vWorn.x);
+  }
+  if (m == 4 || m == 5 && show > 0 && show < 3) {
+    float low = (1.0 - smoothstep(0.045, 0.105, h.y)) * smoothstep(-0.015, 0.03, h.y);
+    h.x *= 1.0 + skull.z * 0.24 * low;
+    h.z -= skull.z * 0.014 * low * front;
+  }
+  if (m == 4 && ax > 0.084 && h.y > 0.06 && h.y < 0.14) {
+    h.x += side * (ax - 0.084) * ears * 1.3;
+    h.y = 0.1 + (h.y - 0.1) * (1.0 + ears * 0.3);
+  }
+  if (m == 5 && show == 0) h.y += (ax - 0.035) * 0.42 * skull.w - 0.005 - 0.006 * vFace.x + (h.y - 0.152) * 0.6 * vFace.y;
+  float k = smoothstep(-0.02, 0.05, h.y);
+  h *= vec3(1.0 + skull.x * k, 1.0 + skull.y * k, 1.0 + skull.x * 0.5 * k);
+  p = h * HEAD + vec3(0.0, NECK_Y, 0.0);
+}
 `;
 
 // A crowd is drawn in world coordinates, kilometres from the origin: the first weight is whatever the others leave,
@@ -65,24 +103,31 @@ if (aWeight.w > 0.0) skin += boneAt(aBone.w) * aWeight.w;
 const POSITION = `
 vec3 rest = position;
 int show = int(aMeta.y + 0.5);
-vMat = int(aMeta.x + 0.5);
-vAo = aMeta.z / 255.0;
-vB = position;
+int mat = int(aMeta.x + 0.5);
+float ao = aMeta.z / 255.0;
 vBN = normal;
 vPar = cell(${TEXEL + 9});
 vec4 wear = cell(${TEXEL + 10});
-int bits = int(wear.x + 0.5), hat = int(wear.y + 0.5), outfit = int(wear.z + 0.5);
+vec4 build = cell(${TEXEL + 11});
+vec4 skull = cell(${TEXEL + 12});
+vWorn = cell(${TEXEL + 13});
+vFace = cell(${TEXEL + 14});
+int bits = int(wear.x + 0.5), hat = int(wear.y + 0.5), outfit = int(wear.z + 0.5), extras = int(wear.w + 0.5);
 vBits = ivec3(bits, hat, outfit);
-vC1 = cell(${TEXEL} + colorSlot(vMat)).rgb;
+vec3 tint = cell(${TEXEL} + colorSlot(mat)).rgb;
 vC2 = cell(${TEXEL + 7}).rgb;
-if (vMat == 10 && show == 12) vC1 = vec3(0.50, 0.42, 0.33);
-if (show == 5 && hat != 3) {
+if (mat == 10 && show == 12) tint = vec3(0.50, 0.42, 0.33);
+if (show == 5 && hat != 3 && hat < 6) {
   vec3 h = (rest - vec3(0.0, NECK_Y, 0.0)) / HEAD;
   rest = mix(rest, vec3(0.0, NECK_Y + 0.11 * HEAD, 0.012 * HEAD), 0.22 * smoothstep(0.137, 0.169, h.y + h.z * 0.16));
 }
-if (show == 48 && hat == 0) rest += vec3(0.0, 0.068, 0.0) * HEAD;
-if (show == 3 || show == 4 || vMat == 14) {
-  float loose = vMat == 14 ? 0.25 : clamp((NECK_Y + 0.1 * HEAD - rest.y) * 5.0, 0.0, 1.0);
+if (mat == 4 && hat != 3 && hat < 6) {
+  vec3 centre = vec3(0.0, NECK_Y + 0.12 * HEAD, 0.01 * HEAD);
+  rest = mix(rest, centre, 0.12 * smoothstep(0.165, 0.19, (rest.y - NECK_Y) / HEAD));
+}
+if (show == 48 && hat != 1) rest += vec3(0.0, 0.068, 0.0) * HEAD;
+if (show == 3 || show == 4 || mat == 14) {
+  float loose = mat == 14 ? 0.25 : clamp((NECK_Y + 0.1 * HEAD - rest.y) * 5.0, 0.0, 1.0);
   float ph = uNpcTime * 5.0 + vPar.x * 40.0;
   rest.x += sin(ph) * 0.014 * loose * (0.4 + vPar.y);
   rest.z += abs(cos(ph)) * 0.016 * loose * (0.2 + vPar.y);
@@ -91,20 +136,34 @@ if (outfit > 0) {
   float below = TORSO_Y - rest.y;
   if (show == 45 && outfit == 1) rest += normal * 0.024 * smoothstep(-0.04, 0.03, below);
   if (show == 45 && outfit == 2) rest -= normal * 0.04 * smoothstep(-0.03, 0.02, below);
-  if (vMat == 16) rest -= normal * 0.035 * smoothstep(HIP_Y - 0.3, HIP_Y - 0.22, rest.y);
-  if (show == 46 && vMat == 1) rest -= normal * 0.02 * smoothstep(HIP_Y - 0.12, HIP_Y - 0.05, rest.y);
-  bool wasCovered = vMat == 2 || vMat == 4 && rest.y < NECK_Y + 0.02 * HEAD || vMat == 1 && show == 46 && rest.y > HIP_Y - 0.2;
-  if (wasCovered) vAo = max(vAo, 0.88);
+  if (mat == 16) rest -= normal * 0.035 * smoothstep(HIP_Y - 0.3, HIP_Y - 0.22, rest.y);
+  if (show == 46 && mat == 1) rest -= normal * 0.02 * smoothstep(HIP_Y - 0.12, HIP_Y - 0.05, rest.y);
+  bool wasCovered = mat == 2 || mat == 4 && rest.y < NECK_Y + 0.02 * HEAD || mat == 1 && show == 46 && rest.y > HIP_Y - 0.2;
+  if (wasCovered) ao = max(ao, 0.88);
 }
-vec3 transformed = shown(show, bits, hat, outfit) ? (skin * vec4(rest, 1.0)).xyz : vec3(0.0);
+bool onHead = mat == 4 || mat == 5 || mat == 6 || mat == 7 || mat == 8 || mat == 11 || mat == 14 || mat == 10 && show != 12 || mat == 9 && show != 13;
+if (onHead) shapeHead(rest, mat, show, skull, build.w);
+else shapeTrunk(rest, show, build, int(vWorn.w));
+vBody = vec4(position, ao);
+vTint = vec4(tint, float(mat));
+bool pomless = mat == 14 && hat == 4;
+vec3 transformed = !pomless && shown(show, bits, hat, outfit, extras) ? (skin * vec4(rest, 1.0)).xyz : vec3(0.0);
 `;
 
 const fragmentHead = (j: Joints): string => `
-varying vec3 vB;
+varying vec4 vBody;
 varying vec3 vBN;
-varying float vAo;
-flat varying int vMat;
-flat varying vec3 vC1;
+flat varying vec4 vTint;
+flat varying vec4 vWorn;
+flat varying vec4 vFace;
+#define vB vBody.xyz
+#define vAo vBody.w
+#define vC1 vTint.rgb
+#define vMat int(vTint.w + 0.5)
+#define CLOTH int(vWorn.w)
+#define DIRT vWorn.z
+#define LID vFace.x
+#define AGE vFace.y
 flat varying vec3 vC2;
 flat varying vec4 vPar;
 flat varying ivec3 vBits;
@@ -147,11 +206,66 @@ void flames(inout vec3 col, float across, float above) {
   if (above < 0.012) col = vec3(0.5, 0.02, 0.01);
 }
 
+void grime(inout vec3 col, float where) {
+  float g = grain(vB * 21.0) * 0.6 + grain(vB * 58.0) * 0.4;
+  col = mix(col, vec3(0.022, 0.02, 0.018), DIRT * where * smoothstep(0.48, 0.72, g) * 0.4);
+}
+void reflector(inout vec3 col, inout float ro, float d) {
+  col = mix(col, vec3(0.75, 0.8, 0.12), line(d, 0.026));
+  float r = line(d, 0.013);
+  col = mix(col, vec3(0.78, 0.8, 0.82), r);
+  ro = mix(ro, 0.3, r);
+}
+void baffles(inout vec3 col, float at, float tall) {
+  float u = abs(fract(at / tall) - 0.5) * 2.0;
+  col *= mix(0.42, 1.08, sqrt(clamp(1.0 - u * u, 0.0, 1.0)));
+}
+void tailored(inout vec3 col, inout float ro, bool sleeve, float s, float ax, float y) {
+  bool chest = vBN.z < 0.0 && !sleeve;
+  vec3 dark = vec3(0.035, 0.035, 0.04);
+  if (CLOTH == 1) {
+    if (sleeve ? s < 0.09 : y > NECK * 0.6) col *= 0.5;
+    reflector(col, ro, sleeve ? s - ARM * 0.62 : y - 0.13);
+    if (chest) {
+      float d = box(vec2(ax - 0.078, y - 0.25), vec2(0.036, 0.04), 0.004);
+      col *= 1.0 - 0.5 * line(d, 0.0018) - 0.35 * line(y - 0.272, 0.0015) * step(d, 0.0);
+      col = mix(col, vec3(0.8), line(vB.x, 0.004) * step(0.5, fract(vB.y * 90.0)) * 0.5);
+    }
+    grime(col, sleeve ? smoothstep(0.2, 0.45, s) : smoothstep(0.25, 0.0, y));
+  } else if (CLOTH == 2) {
+    vec3 body = col;
+    float v = y - 0.2 - ax * 0.75;
+    if (sleeve) { if (s < 0.3) col = vC2; if (s > 0.3 && s < 0.35) col = dark; if (s > 0.35 && s < 0.4) col = vC2.brg; }
+    else { if (v > 0.0) col = vC2; if (v < 0.0 && v > -0.035) col = dark; if (v < -0.035 && v > -0.075) col = vC2.brg; }
+    if (!sleeve && y < 0.02 && y > -0.025) { col = dark; if (chest && ax < 0.022) col = vec3(0.7); }
+    if (chest && y < 0.42) col = mix(col, vec3(0.75), line(vB.x, 0.0035));
+    ro = 0.5;
+  } else if (CLOTH == 3 || CLOTH == 4) {
+    baffles(col, sleeve ? s : y, CLOTH == 3 ? 0.058 : 0.105);
+    if (chest) col = mix(col, dark, line(vB.x, 0.005));
+    ro = CLOTH == 3 ? 0.6 : 0.38;
+  } else if (CLOTH == 5) {
+    if (chest) {
+      float d = box(vec2(vB.x, y - 0.07), vec2(0.105, 0.07), 0.012);
+      col *= 1.0 - 0.5 * line(d, 0.002);
+      col *= 1.0 - 0.4 * line(y - 0.115, 0.002) * step(d, 0.0);
+      col = mix(col, dark, line(vB.x, 0.005) * step(0.24, y));
+    }
+    if (!sleeve) col *= 1.0 - 0.5 * line(y + 0.05, 0.003);
+    grime(col, sleeve ? 0.6 : 0.35);
+    ro = 0.9;
+  }
+}
+
 void jacket(inout vec3 col, inout float ro, bool sleeve, float s) {
   float ax = abs(vB.x), y = vB.y - TORSO_Y;
   bool chest = vBN.z < 0.0 && !sleeve;
   float yoke = NECK * 0.62;
   if (on(0) && (sleeve ? s < 0.075 : y > yoke)) col = vC2;
+  if (CLOTH != 0) {
+    tailored(col, ro, sleeve, s, ax, y);
+    if (vPar.z < 0.5) { col *= 1.0 + (grain(vB * 420.0) - 0.5) * 0.13 * gFine; return; }
+  }
   float seam = line(sleeve ? s - 0.075 : y - yoke, 0.0016);
   if (sleeve) seam += line(s - ARM + 0.036, 0.0016) + line(s + 0.004, 0.0012);
   col *= 1.0 - 0.45 * clamp(seam, 0.0, 1.0) * gFine;
@@ -213,6 +327,8 @@ void trousers(inout vec3 col, inout float ro) {
     col = mix(col, col * vec3(0.55, 0.66, 0.85), line(edge - 0.045, 0.009));
     return;
   }
+  if (CLOTH == 1) { reflector(col, ro, vB.y - 0.3); grime(col, smoothstep(0.2, 0.5, vB.y) + step(vB.y, 0.16)); }
+  if (CLOTH == 2) { float w = abs(vB.z) - 0.018 - (HIP_Y - vB.y) * 0.05; if (vBN.x * vB.x > 0.0 && w < 0.0) col = w > -0.012 ? vec3(0.035) : vC2; ro = 0.5; }
   float outer = step(0.3, smoothstep(0.55, 0.8, abs(vBN.x)) * step(0.0, vB.x * vBN.x));
   if (vPar.z > 0.5) flames(col, atan(vB.z, abs(vB.x) - ANKLE_X) * 1.9, vB.y - 0.1);
   if (on(20)) col = mix(col, vC2, line(vB.z, 0.012) * outer);
@@ -248,17 +364,32 @@ void face(inout vec3 col, inout float ro) {
   vec3 h = vec3(vB.x, vB.y - NECK_Y, vB.z) / HEAD;
   float hx = abs(h.x);
   ro = 0.55;
-  vec2 cheek = vec2(hx, h.y) - vec2(0.05, 0.076), nose = vec2(h.x, h.y - 0.088);
-  float cold = exp(-dot(cheek, cheek) / 0.00033) * smoothstep(0.0, -0.05, h.z) + 1.1 * exp(-dot(nose, nose) / 0.00011) * step(h.z, -0.06) + 0.7 * smoothstep(0.09, 0.098, hx);
-  col = mix(col, col * vec3(1.06, 0.62, 0.56), clamp(cold, 0.0, 1.0) * 0.62);
-  if (h.z < -0.05) {
+  vec2 nose = vec2(h.x, h.y - 0.088);
+  float cold = exp(-dot(nose, nose) / 0.00016) * step(h.z, -0.06) * (0.3 + 0.5 * fract(vPar.x * 13.1)) + 0.5 * smoothstep(0.09, 0.098, hx);
+  col = mix(col, col * vec3(1.04, 0.66, 0.6), clamp(cold, 0.0, 1.0) * 0.6);
+  float tan = step(0.4, fract(vWorn.w)) * step(-0.01, h.y);
+  float goggles = smoothstep(0.004, -0.004, box(vec2(hx, h.y - 0.112), vec2(0.082, 0.034), 0.02)) * step(h.z, 0.01);
+  col = mix(col, col * vec3(0.78, 0.56, 0.44), tan * (1.0 - goggles) * 0.8);
+  float blotch = grain(vB * 34.0);
+  col *= 1.0 - (0.05 + 0.13 * AGE) * smoothstep(0.45, 0.8, blotch);
+  float beard = smoothstep(0.088, 0.066, h.y + hx * 0.1) * smoothstep(0.0, 0.02, h.y) * smoothstep(0.03, -0.01, h.z);
+  col = mix(col, vec3(0.16, 0.15, 0.15), beard * vFace.w * (0.22 + 0.4 * step(0.6, grain(vB * 520.0)) * gFine));
+  if (h.z < -0.03) {
     vec2 e = vec2(hx, h.y) - vec2(EYE.x, EYE.y - NECK_Y) / HEAD;
-    col *= 1.0 - 0.2 * smoothstep(0.005, 0.0, abs(length(e * vec2(1.0, 1.25)) - EYE_R / HEAD));
-    float smile = on(6) ? 1.0 : 0.0;
-    float my = 0.0525 + smile * (h.x * h.x * 14.0 - 0.002);
-    float mouth = (1.0 - smoothstep(0.0011, 0.0024, abs(h.y - my))) * (1.0 - smoothstep(0.0229, 0.026, hx));
+    float ball = EYE_R / HEAD;
+    float under = smoothstep(ball * 1.75, ball * 1.05, length(e * vec2(0.85, 1.0) + vec2(0.0, 0.004))) * smoothstep(0.0, -0.01, e.y);
+    col = mix(col, col * vec3(0.66, 0.54, 0.6), under * (0.2 + 0.75 * AGE * LID + 0.15 * LID));
+    float crease = line(segment(vec2(hx, h.y), vec2(0.0165, 0.082), vec2(0.031, 0.05)), 0.0009);
+    crease += line(length(e * vec2(0.82, 1.0) + vec2(0.0, -0.001)) - ball * 1.5, 0.0008) * step(e.y, -0.006);
+    crease += line(segment(e, vec2(0.024, 0.003), vec2(0.036, 0.009)), 0.0008) + line(segment(e, vec2(0.025, -0.002), vec2(0.037, -0.005)), 0.0008);
+    col *= 1.0 - clamp(crease, 0.0, 1.0) * 0.5 * smoothstep(0.25, 0.9, AGE);
+    float curve = vFace.z, crooked = fract(vPar.x * 31.7) - 0.5;
+    float my = 0.0515 + curve * (h.x * h.x * 15.0 - 0.003) + h.x * crooked * 0.16;
+    float half_ = 0.019 + 0.006 * abs(curve);
+    float mouth = (1.0 - smoothstep(0.0009, 0.0021, abs(h.y - my))) * (1.0 - smoothstep(half_ - 0.003, half_, hx));
     if (on(7)) mouth = 1.0 - smoothstep(0.85, 1.05, length(vec2(h.x / 0.0105, (h.y - 0.0515) / 0.012)));
-    col = mix(col, vec3(0.16, 0.05, 0.045), mouth * 0.9);
+    col = mix(col, vec3(0.16, 0.05, 0.045), mouth * 0.85);
+    col *= 1.0 - 0.22 * line(h.y - 0.043, 0.002) * step(hx, 0.013);
   }
   col *= 1.0 + (grain(vB * 260.0) - 0.5) * 0.06 * gFine;
 }
@@ -269,17 +400,17 @@ void eye(inout vec3 col, inout float ro) {
   e.x -= sin(uNpcTime * 0.7 + vPar.x * 30.0) * 0.1 * side;
   vec2 g = e + vec2(0.02, 0.0);
   float r = length(g);
-  const float IRIS = 0.66;
+  const float IRIS = 0.52;
   vec3 iris = mix(vec3(0.13, 0.27, 0.36), vec3(0.23, 0.13, 0.06), step(0.45, fract(vPar.x * 7.7)));
   vec3 lidColor = vC1 * vec3(0.97, 0.86, 0.82);
   float blink = step(0.965, fract(uNpcTime * 0.27 + vPar.x * 7.0));
-  float upper = mix(0.84, -0.7, blink) - e.x * e.x * 0.25, lower = -0.72 + e.x * e.x * 0.2;
-  col = mix(vec3(0.94, 0.93, 0.91), iris * (0.65 + 0.9 * smoothstep(0.0, IRIS, r)), 1.0 - smoothstep(IRIS - 0.05, IRIS, r));
+  float upper = mix(0.72 - LID * 0.78, -0.55, blink) - e.x * e.x * (0.2 + 0.3 * AGE) - max(0.0, e.x) * 0.22 * AGE, lower = -0.62 + LID * 0.28 + e.x * e.x * 0.2;
+  col = mix(mix(vec3(0.86, 0.85, 0.83), vec3(0.8, 0.68, 0.62), 0.5 * AGE), iris * (0.65 + 0.9 * smoothstep(0.0, IRIS, r)), 1.0 - smoothstep(IRIS - 0.05, IRIS, r));
   col = mix(col, vec3(0.012), 1.0 - smoothstep(IRIS * 0.44, IRIS * 0.52, r));
-  col = mix(col, vec3(1.0), 1.0 - smoothstep(0.08, 0.14, length(g - vec2(-0.18 * side, 0.22))));
+  col = mix(col, vec3(1.0), 1.0 - smoothstep(0.05, 0.1, length(g - vec2(-0.16 * side, 0.12))));
   col *= 0.55 + 0.45 * smoothstep(0.0, 0.35, upper - e.y);
-  ro = 0.12;
-  if (e.y > upper || e.y < lower) { col = lidColor; ro = 0.55; }
+  ro = 0.2;
+  if (e.y > upper || e.y < lower) { col = lidColor * (1.0 - 0.3 * line(e.y - upper - 0.24, 0.05) * step(upper, e.y)); ro = 0.55; }
   col = mix(col, vec3(0.05, 0.03, 0.03), (1.0 - smoothstep(0.03, 0.12, abs(e.y - upper))) * 0.9);
 }
 
@@ -287,6 +418,17 @@ void beanie(inout vec3 col, inout float ro) {
   vec3 h = vec3(vB.x, vB.y - NECK_Y + vB.z * 0.16, vB.z) / HEAD;
   ro = 0.95;
   if (vBits.z == 2) { col *= 0.86 + 0.28 * grain(vB * 300.0) * gFine; return; }
+  if (vBits.y == 5) {
+    float front = step(vB.z, -0.02);
+    col *= 1.0 - 0.3 * line(abs(h.x) - 0.036, 0.0012) * step(0.16, h.y);
+    if (h.z < -0.112) col *= 0.8;
+    float badge = box(vec2(h.x, h.y - 0.186), vec2(0.026, 0.014), 0.003);
+    if (front > 0.5 && badge < 0.0) col = badge > -0.002 ? vec3(0.1) : vec3(0.72, 0.7, 0.64);
+    ro = 0.85;
+    return;
+  }
+  if (vBits.y == 7) { col *= 0.92 + 0.12 * grain(vB * 300.0) * gFine; return; }
+  if (vBits.y == 6) { col = mix(col, vec3(0.04), line(h.y - 0.158, 0.004)); col *= 0.9 + 0.1 * abs(sin(h.y * 700.0)); return; }
   float around = atan(h.x, h.z - 0.012), up = h.y - 0.15;
   bool cuff = up < 0.047;
   float ribs = cuff ? 30.0 : 22.0;

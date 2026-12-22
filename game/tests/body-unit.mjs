@@ -17,9 +17,12 @@ const out = await build({
       `export { CharacterBatch, newPose } from "./src/npc/rig.ts";`,
       `export * from "./src/npc/skeleton.ts";`,
       `export { loadBody, bodyData, BONE, BONES, TEXELS } from "./src/npc/body/mesh.ts";`,
-      `export { drawnMotion } from "./src/npc/body/motion.ts";`,
-      `export { walkPose } from "./src/npc/anim.ts";`,
+      `export { drawnMotion, moved } from "./src/npc/body/motion.ts";`,
+      `export { idlePose, walkPose } from "./src/npc/anim.ts";`,
+      `export { RemotePlayer } from "./src/net/remotes.ts";`,
       `export { bareLook, makeLook } from "./src/npc/look.ts";`,
+      `export { ownHat, ownJacket } from "./src/npc/body/cast.ts";`,
+      `export { lookFromWire, lookToWire } from "./src/npcshare/wire.ts";`,
       `export { Graphics } from "./src/render/index.ts";`,
       `export { Rng } from "./src/npc/rng.ts";`,
       `export { Vector3 } from "three";`,
@@ -127,11 +130,65 @@ ok(batch.body.motions.get(looks[0]) !== second.body.motions.get(looks[0]), "a lo
 clock += 1000;
 ok(M.drawnMotion(poses[0]).pose === poses[0], "someone no longer drawn is placed by the pose alone");
 
+const OUTFIT = (M.BONES * 3 + 10) * 4 + 2;
 const outfit = (l) => {
   batch.begin();
   batch.add(0, 0, 0, 0, M.newPose(), l);
   batch.end();
-  return batch.body.bones.value.image.data[(M.TEXELS - 1) * 4 + 2];
+  return batch.body.bones.value.image.data[OUTFIT];
 };
 ok(outfit(looks[0]) === 0 && outfit({ ...looks[0], knit: true }) === 1 && outfit(M.bareLook(looks[0])) === 2, "jacket, jumper and towel reach the shader");
+
+const people = Array.from({ length: 200 }, (_, i) => M.makeLook(new M.Rng(i + 1), i % 2 ? "street" : "local"));
+const kinds = new Set(people.map((l) => `${l.cast.cloth} ${l.cast.hat} ${l.cast.stance}`));
+ok(kinds.size >= 6, `a crowd is made of different people (${kinds.size} kinds)`);
+const worker = people.find((l) => l.cast.cloth === 1);
+const trousers = worker.pants.getHex();
+const mine = M.ownJacket(worker.cast, worker);
+worker.jacket.set("#0000ff");
+ok(mine && worker.pants.getHex() === trousers && !M.ownJacket(worker.cast, worker), "a uniform put on later replaces somebody's own clothes");
+
+const strangers = people.filter((l) => {
+  const e = [];
+  M.lookToWire(l, e);
+  const other = M.lookFromWire(e, 0);
+  const shape = ({ jacketTint, hatTint, ...rest }) => JSON.stringify(rest);
+  return (
+    shape(other.cast) !== shape(l.cast) || M.ownJacket(other.cast, other) !== M.ownJacket(l.cast, l) || M.ownHat(other.cast, other) !== M.ownHat(l.cast, l)
+  );
+});
+ok(strangers.length === 0, `another player sees the same people (${strangers.length} of ${people.length} differ)`);
+
+const leaner = people.find((l) => l.cast.stance === 1);
+const elbow = (edit, variant = 0, count = 40) => {
+  let changed = 0;
+  for (let i = 0; i < count; i++) {
+    clock += 200;
+    const p = M.idlePose(M.newPose(), clock / 1000, variant, 1);
+    if (edit(p) === false) continue;
+    const before = p.elbowR;
+    if (Math.abs(M.moved(new WeakMap(), p, leaner, clock / 1000).pose.elbowR - before) > 0.05) changed++;
+  }
+  return changed;
+};
+ok(elbow(() => {}) > 5, "somebody idling in the village puts their hands in their pockets between gestures");
+ok(elbow((p) => (p.shR = -0.35)) === 0 && elbow((p) => (p.held = 1)) === 0, "an arm that tows or holds something is left alone");
+
+const serving = (p) => Object.assign(p, { shR: 0.9, elbowR: 1, armOutR: 0.1 });
+ok(elbow(serving, 0, 600) + elbow(serving, 5, 600) <= 3, "a bartender's serving arm is left alone");
+ok(elbow((p) => p.elbowR > 1.2, 5, 600) === 0, "somebody checking a watch lifts the hand out of the pocket");
+
+const states = new WeakMap();
+const copy = { target: M.newPose(), pose: M.walkPose(M.newPose(), 1, 1.5) };
+const drawnElbow = () => M.moved(states, copy.pose, leaner, (clock += 33) / 1000).pose.elbowR;
+let last = drawnElbow();
+let jump = 0;
+for (let i = 0; i < 90; i++) {
+  M.idlePose(copy.target, 2, 5, 1);
+  M.RemotePlayer.prototype.blendPose.call(copy, { snap: false, rate: 8, dt: 1 / 30 });
+  jump = Math.max(jump, Math.abs(drawnElbow() - last));
+  last = drawnElbow();
+}
+ok(Math.abs(last - copy.pose.elbowR) > 0.05, "a villager another player runs rests their arms here too");
+ok(jump < 0.3, `somebody who stops walking eases into it (largest step ${jump.toFixed(2)})`);
 process.exit(failed ? 1 : 0);

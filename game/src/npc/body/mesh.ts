@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { Look } from "../rigTypes";
+import { FEAT, type Look } from "../rigTypes";
+import { castOf, ownHat, ownJacket } from "./cast";
 import type { Motions } from "./motion";
 import { depthPatch, surfacePatch } from "./shader";
 
@@ -43,7 +44,7 @@ export interface BodyData {
 
 const VERTEX = 20;
 export const BONES = 25;
-export const TEXELS = BONES * 3 + 11;
+export const TEXELS = BONES * 3 + 15;
 export const BONE = {
   pelvis: 0,
   torso: 1,
@@ -231,7 +232,7 @@ export class BodyMeshes {
     for (let r = 0; r < 3; r++) e[12 + r] = to[r] * x + to[4 + r] * y + to[12 + r] - (e[r] * x + e[4 + r] * y);
   }
 
-  commit(level: number, look: Look, features: number, flames: boolean, sway: number): void {
+  commit(level: number, look: Look, features: number, expression: number, flames: boolean, sway: number): void {
     if (this.n >= this.capacity) return;
     if (this.n >= this.height) this.grow();
     this.joints(level);
@@ -259,10 +260,28 @@ export class BodyMeshes {
     a[o++] = sway;
     a[o++] = flames ? 1 : 0;
     a[o++] = 0;
-    a[o++] = features & 0xffffff; // a float holds 24 bits exactly
-    a[o++] = look.hatless && !look.bare ? 3 : look.hatType;
+    a[o++] = (expression === 1 ? features | FEAT.MOUTH_O : features & ~FEAT.MOUTH_O) & 0xffffff; // a float holds 24 bits exactly
+    const c = castOf(look);
+    const dressed = ownJacket(c, look);
+    a[o++] = look.hatless && !look.bare ? 3 : ownHat(c, look) && !look.bare ? c.hat : look.hatType;
     a[o++] = look.bare ? 2 : look.knit ? 1 : 0;
-    a[o++] = 0;
+    a[o++] = c.scarf + c.glasses * 2;
+    a[o++] = c.belly;
+    a[o++] = dressed ? c.hem : 1;
+    a[o++] = dressed ? c.flare : 0;
+    a[o++] = c.ears;
+    a[o++] = c.headWide;
+    a[o++] = c.headLong;
+    a[o++] = c.jaw;
+    a[o++] = c.brow;
+    a[o++] = c.nose;
+    a[o++] = c.noseDrop;
+    a[o++] = dressed ? c.dirt : 0;
+    a[o++] = (dressed ? c.cloth : 0) + c.goggleTan * 0.5;
+    a[o++] = c.lid;
+    a[o++] = c.age;
+    a[o++] = expression === 2 ? 1 : c.mouth;
+    a[o++] = c.stubble;
     this.rows[level].array[this.counts[level]++] = this.n++;
   }
 

@@ -28,7 +28,21 @@ const MAT = {
 };
 // 1 to 31 are FEAT bit numbers in game/src/npc/rig.ts; from 40 they are the switches read in body/shader.ts
 const SHOW = { beard: 1, mustache: 2, braids: 3, ponytail: 4, hair: 5, furTrim: 12, pack: 13, mitten: 15, glove: 22 };
-const WEAR = { beanie: 40, helmet: 41, furHat: 42, scarf: 43, jacket: 44, slimTop: 45, trousers: 46, bareLegs: 47, goggles: 48 };
+const WEAR = {
+  beanie: 40,
+  helmet: 41,
+  furHat: 42,
+  scarf: 43,
+  jacket: 44,
+  slimTop: 45,
+  trousers: 46,
+  bareLegs: 47,
+  goggles: 48,
+  cap: 49,
+  headband: 50,
+  hood: 51,
+  glasses: 52,
+};
 
 const S = SKELETON;
 const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
@@ -538,6 +552,43 @@ const furHat = tilted((x, y, z) => {
   return smax(smin(Math.min(furCrown(x, y, z), furBand(x, y, z)), flaps, 0.02) - tufts, -furInner(x, y, z), 0.004);
 });
 headPiece(furHat, [-0.15, BRIM - 0.13, -0.15], [0.15, BRIM + 0.13, 0.16], 0.0065, 760, MAT.fur, WEAR.furHat);
+
+const capDome = ell([0, BRIM - 0.012, 0.012], [HW + 0.001, 0.112, HD + 0.001]);
+const capBill = ell([0, BRIM + 0.002, -0.128], [0.074, 0.009, 0.07], -0.22);
+const cap = (x, y, z) =>
+  smin(smax(smax(capDome(x, y, z), BRIM - 0.012 - y, 0.004), -capDome(x * 1.08, y + 0.012, z * 1.08), 0.004), smax(capBill(x, y, z), z + 0.07, 0.01), 0.012);
+headPiece(cap, [-0.13, BRIM - 0.05, -0.215], [0.13, BRIM + 0.12, 0.14], 0.0056, 820, MAT.beanie, WEAR.cap);
+const bandOuter = loft(
+  [
+    [BRIM - 0.016, HW + 0.007, HD + 0.007, 2, 0.01],
+    [BRIM + 0.032, HW + 0.005, HD + 0.005, 2, 0.012],
+  ],
+  0,
+  0,
+  0.008,
+);
+const bandInner = ell([0, BRIM + 0.008, 0.011], [HW - 0.004, 0.3, HD - 0.004]);
+headPiece(
+  tilted((x, y, z) => smax(bandOuter(x, y, z), -bandInner(x, y, z), 0.004)),
+  [-0.13, BRIM - 0.06, -0.14],
+  [0.13, BRIM + 0.07, 0.15],
+  0.0052,
+  380,
+  MAT.beanie,
+  WEAR.headband,
+);
+const hoodOuter = ell([0, 0.112, 0.022], [0.128, 0.158, 0.136], 0.12);
+const hoodInner = ell([0, 0.112, 0.006], [0.112, 0.143, 0.132], 0.12);
+const hoodUp = (x, y, z) => smax(smax(hoodOuter(x, y, z), -hoodInner(x, y, z), 0.012), smax(-0.07 + 0.25 * (y - 0.12) - z, -0.05 - y, 0.01), 0.014);
+headPiece(hoodUp, [-0.15, -0.07, -0.14], [0.15, 0.29, 0.18], 0.0064, 640, MAT.beanie, WEAR.hood);
+const rims = (x, y, z) => {
+  const ax = Math.abs(x);
+  const at = -0.111 + ax * ax * 4;
+  const ring = Math.hypot(Math.hypot((ax - 0.035) * 0.92, y - 0.104) - 0.0255, z - at) - 0.0032;
+  return Math.min(ring, Math.hypot(Math.max(0, ax - 0.0095), y - 0.109, z + 0.111) - 0.003, temple(ax, y, z));
+};
+const temple = cone([0.061, 0.11, -0.096], [0.0915, 0.113, 0.004], 0.0032, 0.0032);
+headPiece(rims, [-0.11, 0.07, -0.125], [0.11, 0.14, 0.015], 0.0027, 420, MAT.dark, WEAR.glasses, { small: true, err: 0.01 });
 
 // ---- scarf, hood fur, backpack -----------------------------------------------------------------------------------
 

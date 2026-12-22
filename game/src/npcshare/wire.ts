@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { MOVES, MOVE_BY_CODE, STANCE, moveBits, type MoveId } from "../combat/moves";
 import type { FightState } from "../npc/common";
+import { castFromBits, castToBits } from "../npc/body/cast";
 import type { Look } from "../npc/rig";
+import { CHARACTER_BODY_ENABLED } from "../flags";
 import { F, NPC_LOOK_LEN } from "../net/protocol";
 
 const hex = (c: THREE.Color | undefined): number => (c ? c.getHex() : -1);
@@ -19,7 +21,7 @@ export function lookToWire(l: Look, out: number[]): void {
     hex(l.gear),
     hex(l.accent),
     hex(l.hair),
-    l.hatType | (l.bare ? 4 : 0) | (l.hatless ? 8 : 0) | (l.knit ? 16 : 0),
+    l.hatType | (l.bare ? 4 : 0) | (l.hatless ? 8 : 0) | (l.knit ? 16 : 0) | (castToBits(l) << 5),
     k1000(l.scale),
     k1000(l.bulk),
     (l.feat ?? 0) & 0xffffff,
@@ -59,6 +61,7 @@ export function lookFromWire(e: readonly number[], at: number): Look | null {
   if (b & 4) l.bare = true;
   if (b & 8) l.hatless = true;
   if (b & 16) l.knit = true;
+  if (CHARACTER_BODY_ENABLED) l.cast = castFromBits(l, (b >> 5) & 127);
   return l;
 }
 

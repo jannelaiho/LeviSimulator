@@ -37,6 +37,7 @@ class World {
   t = 0;
   room = "levi";
   lag = 0.1;
+  day = DAY;
 
   join(id, x, z) {
     const p = { id, x, z, vx: 0, vz: 0, able: true, fell: false, online: true, past: [], log: [], paid: 0, sent: 0 };
@@ -52,7 +53,7 @@ class World {
           return true;
         },
         send: (op, data) => {
-          if (!p.online) return false;
+          if (!p.online || p.refuse?.(op)) return false;
           const q = M.validQuest(op, "weddingcake", data);
           if (!q || !M.validCake(op, q.data, [p.x * 100, 0, p.z * 100, 0, 0, 0, 0, 0, 0, 0, 0, ""])) throw new Error(`refused: ${op} ${data}`);
           p.sent++;
@@ -86,7 +87,7 @@ class World {
         if (p.past.length > 4) p.past.shift();
       }
       for (const p of this.players) {
-        p.job.sync(DAY, GOAL.x, GOAL.z);
+        p.job.sync(this.day, GOAL.x, GOAL.z);
         if (p.online) for (const m of due) if (m.from !== p.id) p.job.hear(m.from, m.op, m.data);
         p.job.update(DT, p.x, p.z, p.vx, p.vz, p.able, p.fell);
       }
@@ -223,8 +224,9 @@ for (const [first, second] of [
   w.run(2);
   ok(c.job.theirs.size === 1 && !near(c), "a third player sees the cake and has no end to take");
   c.job.hear(1, "prog", [DAY + 1, 500, 0, 0, 0, 0, 1, 2]);
-  c.job.hear(9, "done", [DAY, 3, 1000, 10, 0]);
-  ok(c.paid === 0 && c.job.theirs.size === 1, "another day's cake is ignored, and nobody is paid for one they never carried");
+  c.job.hear(1, "done", [DAY, 3, 1000, 10, 0]);
+  ok(c.paid === 0, "another day's cake is ignored, and nobody is paid for one they never carried");
+  w.run(2);
   b.job.letGo();
   w.run(0.5);
   c.x = 0;
@@ -244,10 +246,120 @@ for (const [first, second] of [
   ok(a.job.ruined === 1, "and counts against the pay");
 }
 {
-  const { w, a } = pair();
+  const { w, a, b } = pair();
   w.room = "levi-2";
   w.run(1);
+  ok(b.log.at(-1) === "gone" && !b.job.current, "a friend in another room is free of it");
   ok(a.job.mine, "the owner takes the cake along to another room");
+}
+{
+  const { w, a, b } = pair();
+  const c = w.join(3, 2, M.SPAN_M);
+  b.job.letGo();
+  w.run(1);
+  c.x = 0;
+  lift(c);
+  b.x = 3;
+  w.run(1);
+  walk(3, a, b, c);
+  w.run(75);
+  ok(a.paid === 1 && c.paid === 1 && b.paid === 0, "somebody who let go and walks along is not paid");
+  ok(b.log.at(-1) === "gone" && !b.job.current, "and hears that the cake is gone, so they can fetch their own");
+}
+for (const [fell, hit] of [
+  [true, M.FALL_HIT],
+  [false, M.DROP_HIT],
+]) {
+  const { w, a, b } = pair();
+  b.able = false;
+  b.fell = fell;
+  w.run(1);
+  ok(
+    a.job.mine.cond === 100 - hit && a.log.at(-1) === "dropped" && b.log.at(-1) === "dropped",
+    `the friend ${fell ? "falling" : "driving off"} drops it as well`,
+  );
+  ok(a.log.length === 1 && b.log.length === 1, "and each is told once");
+}
+for (const far of ["a", "b"]) {
+  const p = pair();
+  const { z } = p.a.job.mine;
+  p[far].x += far === "a" ? 60 : 300;
+  p.w.run(1);
+  ok(p.a.job.mine && Math.abs(p.a.job.mine.x) < 0.1 && Math.abs(p.a.job.mine.z - z) < 0.1, `when ${far} jumps far away the cake stays where it was`);
+}
+{
+  const { w, a, b } = pair();
+  a.online = b.online = false;
+  w.run(2);
+  ok(!a.job.held && a.log.at(-1) === "dropped" && a.job.loose(a.x, a.z), "with the connection gone the owner can still reach the cake");
+  w.run(10);
+  ok(b.log.at(-1) === "gone" && !b.job.current, "and the friend is free of it after a while");
+  ok(a.job.cut()?.cond > 80, "the owner can go on with a piece");
+}
+{
+  const { w, a } = pair();
+  a.online = false;
+  a.x = M.ABANDON_M + 20;
+  w.run(1);
+  ok(a.log.at(-1) === "gone" && !a.job.mine, "or leave it behind");
+}
+{
+  const { w, a, b } = pair();
+  a.online = false;
+  w.run(3);
+  a.online = true;
+  w.run(3);
+  ok(a.job.mine && !b.job.mine && !a.job.held && !b.job.held, "a short loss of the owner's connection leaves one cake lying");
+}
+{
+  const { w, a, b } = pair();
+  a.job.mine.cond = 5;
+  a.able = false;
+  w.run(0.5);
+  a.able = true;
+  a.job.start(a.x, a.z + 1.3, 0);
+  w.run(0.5);
+  lift(a);
+  w.run(0.5);
+  lift(b);
+  w.run(0.5);
+  let tries = 0;
+  a.refuse = (op) => op === "done" && ++tries < 3;
+  walk(3, a, b);
+  w.run(75);
+  ok(a.got?.ruined === 1 && b.got?.ruined === 1, "a ruined cake before it is counted for both");
+  ok(tries === 3 && a.paid === 1 && b.paid === 1, "news of the arrival held back by the message limit still gets out");
+}
+{
+  const { w, a, b } = pair();
+  walk(M.TROT_MPS, a, b);
+  w.run(45);
+  ok(a.got?.cond < 99 && a.got.cond > 60, `trotting costs a little cream (${a.got?.cond.toFixed(1)})`);
+}
+{
+  const { w, b } = pair();
+  w.run(1);
+  b.job.hear(1, "done", [DAY, 2, 1000, 10, 0]);
+  ok(b.paid === 0, "an arrival far from the couple pays nothing");
+}
+{
+  const { w, a, b } = pair();
+  const before = JSON.stringify([...b.job.theirs]);
+  b.job.hear(1, "prog", [DAY, 1000, 0, "x", 0, 0, 1, 2]);
+  b.job.hear(1, "prog", [DAY, 5000, 0, 0, 0, 0, 1, 2]);
+  b.job.hear(1, "done", [DAY, 2, 1000, 10]);
+  ok(before === JSON.stringify([...b.job.theirs]) && !b.paid, "malformed news is ignored, whatever an older server lets through");
+  w.day = DAY + 1;
+  w.run(1);
+  ok(!a.job.current && !b.job.current && a.job.ruined === 0, "a new day starts without the old cake");
+}
+{
+  const { w } = pair();
+  const c = w.join(3, 1, 1.3);
+  w.run(0.1);
+  c.job.start(1, 1.3, 0);
+  w.run(3);
+  ok(c.job.mine, "a cake carried past does not swallow the one lying there");
 }
 {
   ok(M.polePace(M.SPAN_M, 1) === 1 && M.polePace(M.SPAN_M, -1) === 1, "at the right distance nobody is held back");
@@ -257,7 +369,7 @@ for (const [first, second] of [
     M.pairWobble(0, 3) === 0 && M.pairWobble(0, M.TROT_MPS) > 0 && M.pairWobble(-1, 0) === M.pairWobble(1, 0),
     "walking in step is free, trotting and strain are not",
   );
-  ok(M.sharedPayout(90, 60, 200, 0) > M.payout(90, 60, 200, 0), "two are paid more each than one alone");
+  ok(Math.abs(M.sharedPayout(90, 60, 200, 0) - 1.25 * M.payout(90, 60, 200, 0)) <= 2.5, "two are paid a quarter more each than one alone");
 }
 {
   const good = [DAY, 1000, 0, 0, 0, 0, 1, 2];

@@ -4,7 +4,7 @@ import { remoteSled } from "../net/remotes";
 import type { Pose } from "../npc/rig";
 import { PRIORITY, registerAction } from "../player/actions";
 import type { SimInput, SimState } from "../sim";
-import { ALONE_AFTER_S, type Barrow, BarrowJob, type BarrowDeps, FRIEND_M, type Mover, polePace, TROT_MPS } from "./barrow";
+import { ALONE_AFTER_S, type Barrow, BREAK_M, BarrowJob, type BarrowDeps, FRIEND_M, type Mover, polePace, SPAN_M, TROT_MPS } from "./barrow";
 import { BarrowView, disposeCake } from "./model";
 import { polePose } from "./pose";
 import { CAKE_QID } from "./proto";
@@ -14,13 +14,13 @@ const FRESH_MS = 6000;
 const SHOW_M = 260;
 
 interface Hooks extends Omit<BarrowDeps, "friends"> {
-  /** the player goes on alone with a piece of their own cake */
   alone(b: Barrow): void;
+  /** the player already carries a piece */
+  handsFull(): boolean;
 }
 
 const walking = (s: SimState): boolean => !s.interior && !s.blackout && s.player.mode === "walk" && !s.player.bench && !((s.brawl?.downT ?? 0) > 0);
 
-/** Joins the shared cake to the game: who the others are, the keys, the pace and what it looks like. */
 export class CakeShare {
   readonly job: BarrowJob;
   private readonly net;
@@ -104,8 +104,9 @@ export class CakeShare {
   }
 
   draw(dt: number, pos: THREE.Vector3): void {
-    for (const [b, v] of this.views) {
-      if (b === this.job.mine || this.job.theirs.get(b.owner) === b) continue;
+    for (const b of this.views.keys()) {
+      const v = this.views.get(b);
+      if (!v || b === this.job.mine || this.job.theirs.get(b.owner) === b) continue;
       this.ctx.scene.remove(v.root);
       this.views.delete(b);
       this.spare.push(v);
@@ -124,7 +125,7 @@ export class CakeShare {
     }
     const [f, k] = this.ends;
     let { x, z, yaw } = b;
-    if (b.ends[0] && b.ends[1] && this.at(b.ends[0], f, pos) && this.at(b.ends[1], k, pos)) {
+    if (b.ends[0] && b.ends[1] && this.at(b.ends[0], f, pos) && this.at(b.ends[1], k, pos) && Math.hypot(f.x - k.x, f.z - k.z) < SPAN_M + BREAK_M) {
       x = (f.x + k.x) / 2;
       z = (f.z + k.z) / 2;
       yaw = Math.atan2(k.x - f.x, k.z - f.z);
@@ -189,16 +190,16 @@ export class CakeShare {
     };
   }
 
-  /** the player may leave the long cake and take a piece: it is theirs, and nobody is at the other end */
   private aloneOffered(s: SimState): boolean {
     const b = this.job.mine;
     if (!b || !walking(s)) return false;
     if (this.job.held === b) return !this.job.mateOf(b) && this.job.waited > ALONE_AFTER_S;
-    return this.job.offered(s.player.x, s.player.z) === b && !b.ends[0] && !b.ends[1] && !this.friendNear(b.x, b.z);
+    return this.job.loose(s.player.x, s.player.z) && !this.friendNear(b.x, b.z);
   }
 
   private installActions(): void {
     const { job, ctx } = this;
+    const free = (s: SimState): boolean => walking(s) && !this.hooks.handsFull();
     const spot = (b: Barrow | null) => (b ? { x: b.x, z: b.z, y: ctx.world.heightAt(b.x, b.z) } : null);
     ctx.onDispose(
       registerAction({
@@ -229,9 +230,9 @@ export class CakeShare {
         id: "weddingCake.lift",
         priority: PRIORITY.pickUp + 30,
         blocks: true,
-        label: (s) => (walking(s) && job.offered(s.player.x, s.player.z) ? "Take your end of the cake" : null),
+        label: (s) => (free(s) && job.offered(s.player.x, s.player.z) ? "Take your end of the cake" : null),
         run: (s) => {
-          const b = walking(s) ? job.offered(s.player.x, s.player.z) : null;
+          const b = free(s) ? job.offered(s.player.x, s.player.z) : null;
           if (!b) return false;
           job.take(b);
         },

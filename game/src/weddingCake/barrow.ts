@@ -29,6 +29,10 @@ const SAME_CAKE_M = 4;
 /** what is seen of a friend is about this old */
 const VIEW_LAG_S = 0.2;
 const PAY_LATE_S = 5;
+const PAY_RANGE_M = 25;
+const LET_GO = 0;
+const DROPPED = 1;
+const FELL = 2;
 
 export interface Mover {
   x: number;
@@ -37,9 +41,8 @@ export interface Mover {
   vz: number;
 }
 
-/** The other players, as far as a cake needs them. */
 export interface Friends {
-  /** this player's id in the room, 0 when alone */
+  /** 0 when alone or offline */
   self(): number;
   room(): string;
   /** where that player walks now; false when they are gone, indoors, driving or on the ground */
@@ -66,9 +69,7 @@ export type Loss = "ruined" | "gone" | "left";
 export interface BarrowDeps {
   friends: Friends;
   dropped(b: Barrow): void;
-  /** the cake this player had to do with is no more */
   lost(why: Loss, b: Barrow): void;
-  /** the friend who owned it has left, so it is this player's now */
   inherited(b: Barrow): void;
   delivered(b: Barrow, mate: number, ruined: number): void;
 }
@@ -110,24 +111,25 @@ export class BarrowJob {
   private readonly me: Mover = { x: 0, z: 0, vx: 0, vz: 0 };
   private readonly a: Mover = { x: 0, z: 0, vx: 0, vz: 0 };
   private readonly b: Mover = { x: 0, z: 0, vx: 0, vz: 0 };
+  private offline = 0;
   private readonly outbox: { op: CakeOp; data: number[] }[] = [];
   private lastHeld = { owner: 0, ago: Infinity };
 
   constructor(private readonly o: BarrowDeps) {}
 
-  /** the wedding running now; a negative day when there is none */
+  /** a negative day: no wedding */
   sync(day: number, x: number, z: number): void {
     this.goal.x = x;
     this.goal.z = z;
     if (day === this.day) return;
     this.clear();
     this.day = day;
-    this.ruined = 0;
   }
 
   clear(): void {
-    if (this.mine) this.post("leave", [this.day, this.self]);
-    else if (this.holds) this.post("leave", [this.day, this.helping]);
+    if (this.mine) this.post("leave", [this.day, this.self, LET_GO]);
+    else if (this.holds) this.post("leave", [this.day, this.helping, LET_GO]);
+    this.ruined = 0;
     this.mine = null;
     this.theirs.clear();
     this.forget();
@@ -141,7 +143,6 @@ export class BarrowJob {
     this.lastHeld.ago = Infinity;
   }
 
-  /** the cake this player has a hand on */
   get held(): Barrow | null {
     const b = this.mine ?? this.theirs.get(this.helping);
     if (!b || !this.self) return null;
@@ -149,7 +150,6 @@ export class BarrowJob {
     return this.holds ? b : null;
   }
 
-  /** the cake this player is busy with, in hand or not */
   get current(): Barrow | null {
     return this.mine ?? this.theirs.get(this.helping) ?? null;
   }
@@ -178,12 +178,17 @@ export class BarrowJob {
     return e >= 0 && this.endGap(b, e, x, z) < END_REACH;
   }
 
-  /** a cake lying within reach with an end free */
   offered(x: number, z: number): Barrow | null {
     if (this.held || this.asked || !this.self) return null;
     if (this.mine) return this.canTake(this.mine, x, z) ? this.mine : null;
     for (const b of this.theirs.values()) if (this.canTake(b, x, z)) return b;
     return null;
+  }
+
+  /** the player's own cake lies here with nobody at it, connection or not */
+  loose(x: number, z: number): boolean {
+    const b = this.mine;
+    return !!b && !b.ends[0] && !b.ends[1] && this.canTake(b, x, z);
   }
 
   start(x: number, z: number, yaw: number): boolean {
@@ -208,7 +213,7 @@ export class BarrowJob {
     this.retryIn = 0;
   }
 
-  letGo(): void {
+  letGo(how = LET_GO): void {
     const b = this.held;
     if (!b) return;
     this.waited = 0;
@@ -220,16 +225,16 @@ export class BarrowJob {
     }
     this.holds = false;
     this.lastHeld.ago = Infinity;
-    this.post("leave", [this.day, b.owner]);
+    this.post("leave", [this.day, b.owner, how]);
+    if (how !== LET_GO && this.mateOf(b)) this.o.dropped(b);
   }
 
-  /** this player goes on alone with a piece of their own cake */
   cut(): Barrow | null {
     const b = this.mine;
     if (!b) return null;
     this.mine = null;
     this.forget();
-    this.post("leave", [this.day, this.self]);
+    this.post("leave", [this.day, this.self, LET_GO]);
     return b;
   }
 
@@ -247,13 +252,23 @@ export class BarrowJob {
     this.checkRoom();
     this.lastHeld.ago += dt;
     if (this.mine) this.runMine(this.mine, dt, able, fell);
-    if (!this.self) return;
+    if (!this.self) return this.alone(dt);
+    this.offline = 0;
     if (this.outbox.length && this.o.friends.send(this.outbox[0].op, this.outbox[0].data)) this.outbox.shift();
-    this.runTheirs(dt, able);
+    this.runTheirs(dt, able, fell);
     const b = this.held;
     this.waited = b && !this.mateOf(b) ? this.waited + dt : 0;
     this.ask(dt);
     this.tell(dt);
+  }
+
+  /** Offline a friend's cake cannot be followed, so after a while this player is free of it. */
+  private alone(dt: number): void {
+    this.offline += dt;
+    const b = this.theirs.get(this.helping);
+    if (this.offline <= SILENT_S) return;
+    this.theirs.clear();
+    if (b) this.gone(b, "gone");
   }
 
   private checkRoom(): void {
@@ -266,7 +281,12 @@ export class BarrowJob {
       this.self = 0;
       this.asked = 0;
       this.holds = false;
-      if (this.mine) this.mine.ends[0] = this.mine.ends[1] = 0;
+      const b = this.mine;
+      if (!b) return;
+      const carried = b.ends[0] && b.ends[1];
+      b.ends[0] = b.ends[1] = 0;
+      b.strain = 0;
+      if (carried) this.o.dropped(b);
       return;
     }
     const moved = room !== this.room;
@@ -295,27 +315,29 @@ export class BarrowJob {
     return true;
   }
 
-  /** Puts a cake with a carrier at each end between them. False when one of them is not to be seen. */
+  /** Puts a cake between its two carriers. False, with the cake left where it was, when one is not to be seen or they are too far apart. */
   private place(b: Barrow): boolean {
     const { a, b: k } = this;
     if (!this.seen(b.ends[0], a) || !this.seen(b.ends[1], k)) return false;
     const dx = a.x - k.x;
     const dz = a.z - k.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > SPAN_M + BREAK_M) return false;
     b.x = (a.x + k.x) / 2;
     b.z = (a.z + k.z) / 2;
-    if (Math.hypot(dx, dz) > 0.3) b.yaw = Math.atan2(-dx, -dz);
-    b.strain = overStretch(Math.hypot(dx, dz));
+    if (dist > 0.3) b.yaw = Math.atan2(-dx, -dz);
+    b.strain = overStretch(dist);
     return true;
   }
 
   private runMine(b: Barrow, dt: number, able: boolean, fell: boolean): void {
-    if (!this.self) return;
+    if (!this.self) return this.tether(b);
     if (b.secs > 0) b.secs += dt;
     const holding = this.endOf(b, this.self);
     if (holding >= 0 && !able) return this.drop(b, fell ? FALL_HIT : DROP_HIT);
     if (b.ends[0] && b.ends[1]) {
       if (b.secs === 0) b.secs = dt;
-      if (!this.place(b) || Math.abs(b.strain) > BREAK_M - SLACK_M) return this.drop(b, DROP_HIT);
+      if (!this.place(b)) return this.drop(b, DROP_HIT);
       const mps = Math.hypot(this.a.vx + this.b.vx, this.a.vz + this.b.vz) / 2;
       this.hurt(b, pairWobble(b.strain, mps) * dt);
       if (this.mine === b && Math.hypot(b.x - this.goal.x, b.z - this.goal.z) < ARRIVE_M) this.arrive(b);
@@ -325,6 +347,10 @@ export class BarrowJob {
       if (this.endGap(b, holding, this.me.x, this.me.z) > END_REACH) this.letGo();
       return;
     }
+    this.tether(b);
+  }
+
+  private tether(b: Barrow): void {
     if (Math.hypot(b.x - this.me.x, b.z - this.me.z) < ABANDON_M) return;
     this.cut();
     this.o.lost("gone", b);
@@ -359,14 +385,14 @@ export class BarrowJob {
     this.o.delivered(b, mate, this.ruined);
   }
 
-  private runTheirs(dt: number, able: boolean): void {
-    for (const [owner, b] of this.theirs) {
+  private runTheirs(dt: number, able: boolean, fell: boolean): void {
+    for (const b of this.theirs.values()) {
       b.heard += dt;
       if (b.ends[0] && b.ends[1]) this.place(b);
       else b.strain = 0;
       if (b.heard <= SILENT_S) continue;
-      this.theirs.delete(owner);
-      if (owner === this.helping) this.inherit(b);
+      this.theirs.delete(b.owner);
+      if (b.owner === this.helping) this.inherit(b);
     }
     const b = this.theirs.get(this.helping);
     if (!b) return;
@@ -379,7 +405,8 @@ export class BarrowJob {
     this.lastHeld.ago = 0;
     const end = this.endOf(b, this.self);
     const strayed = !b.ends[1 - end] && this.endGap(b, end, this.me.x, this.me.z) > END_REACH;
-    if (!able || strayed) this.letGo();
+    if (!able) this.letGo(fell ? FELL : DROPPED);
+    else if (strayed) this.letGo();
   }
 
   private inherit(b: Barrow): void {
@@ -435,7 +462,7 @@ export class BarrowJob {
     if (d[0] !== this.day) return;
     if (op === "prog") this.heardCake(from, d);
     else if (op === "join") this.heardJoin(from, d[1]);
-    else if (op === "leave") this.heardLeave(from, d[1]);
+    else if (op === "leave") this.heardLeave(from, d[1], d[2]);
     else this.heardDone(from, d);
   }
 
@@ -461,7 +488,7 @@ export class BarrowJob {
     if (this.mine && this.sameCake(this.mine, b)) {
       this.mine = null;
       this.forget();
-      this.post("leave", [this.day, this.self]);
+      this.post("leave", [this.day, this.self, LET_GO]);
       this.helping = from;
     }
     this.theirs.set(from, b);
@@ -477,7 +504,7 @@ export class BarrowJob {
       return;
     }
     const held = this.holds && this.helping === b.owner;
-    if (listed && !held) this.post("leave", [this.day, b.owner]);
+    if (listed && !held) this.post("leave", [this.day, b.owner, LET_GO]);
     if (!held || listed) return;
     this.holds = false;
     if (wasCarried) this.o.dropped(b);
@@ -485,7 +512,7 @@ export class BarrowJob {
 
   /** Both took the cake out at once, or one took over while the other was away: the one carried further counts, then the lower id. */
   private sameCake(mine: Barrow, b: Barrow): boolean {
-    if (Math.hypot(mine.x - b.x, mine.z - b.z) > SAME_CAKE_M) return false;
+    if (Math.hypot(mine.x - b.x, mine.z - b.z) > SAME_CAKE_M || (b.ends[0] && b.ends[1])) return false;
     if (this.endOf(mine, this.self) >= 0 && this.mateOf(mine)) return false;
     return Math.abs(b.secs - mine.secs) > 0.1 ? b.secs > mine.secs : b.owner < this.self;
   }
@@ -499,7 +526,7 @@ export class BarrowJob {
     if (e >= 0 && this.endGap(b, e, this.a.x, this.a.z) < JOIN_REACH) b.ends[e] = from;
   }
 
-  private heardLeave(from: number, owner: number): void {
+  private heardLeave(from: number, owner: number, how: number): void {
     if (from === owner) {
       const b = this.theirs.get(from);
       if (b) this.gone(b, "gone");
@@ -509,6 +536,7 @@ export class BarrowJob {
     if (!b || owner !== this.self) return;
     const e = this.endOf(b, from);
     if (e < 0) return;
+    if (how !== LET_GO && b.ends[1 - e]) return this.drop(b, how === FELL ? FALL_HIT : DROP_HIT);
     b.ends[e] = 0;
     b.strain = 0;
     this.sayIn = 0;
@@ -523,10 +551,12 @@ export class BarrowJob {
 
   private heardDone(from: number, d: number[]): void {
     const b = this.theirs.get(from);
+    if (!b) return;
     const carried = this.lastHeld.owner === from && this.lastHeld.ago < PAY_LATE_S;
-    if (b) this.theirs.delete(from);
-    if (this.helping === from) this.forget();
-    if (!b || !carried || d[1] !== this.self) return;
+    const there = Math.hypot(this.me.x - this.goal.x, this.me.z - this.goal.z) < PAY_RANGE_M;
+    if (!carried || !there || d[1] !== this.self) return this.gone(b, "gone");
+    this.theirs.delete(from);
+    this.forget();
     b.cond = d[2] / 10;
     b.secs = d[3] / 10;
     this.o.delivered(b, from, d[4]);

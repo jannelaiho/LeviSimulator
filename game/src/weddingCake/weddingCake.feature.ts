@@ -81,7 +81,8 @@ function createState(ctx: AppContext) {
     cake: 100,
     secs: 0,
     metres: 0,
-    ruined: 0,
+    /** asked the couple, so without the long cake there is still one to fetch */
+    wanted: false,
     warned: 0,
     wasCrashed: false,
     wasTaxi: false,
@@ -140,7 +141,7 @@ function hurt(st: WeddingSt, by: number) {
   st.cake = Math.max(0, st.cake - by);
   if (st.cake <= 0) {
     st.stage = "fetch";
-    st.ruined++;
+    if (st.share) st.share.job.ruined++;
     aim(st, st.shop[0], st.shop[1], "Shop: another cake", "🎂");
     st.ctx.toast(LINES.ruined, "bad");
     sound(st, "splat", p.x, p.z);
@@ -159,7 +160,7 @@ function drawCouple(st: WeddingSt, s: Sim, h: Happening | null): void {
   st.actors.begin();
   if (h) {
     const yaw = Math.atan2(h.x - s.player.x, h.z - s.player.z);
-    for (const side of [-1, 1]) {
+    for (let side = -1; side <= 1; side += 2) {
       const x = h.x + Math.cos(yaw) * 0.42 * side;
       const z = h.z - Math.sin(yaw) * 0.42 * side;
       const a = side < 0 ? st.actors.get("wedding:bride", "local", "local", brideLook) : st.actors.get("wedding:groom", "local", "local", groomLook);
@@ -219,7 +220,8 @@ function createShare(st: WeddingSt): CakeShare {
         sound(st, "splat", b.x, b.z);
         say(LINES.ruined, "bad");
       } else if (why === "gone") say(LINES.gone);
-      toShop(st);
+      if (st.wanted) toShop(st);
+      else reset(st);
     },
     inherited: () => say(LINES.inherited),
     delivered: (b, _mate, ruined) => {
@@ -231,6 +233,7 @@ function createShare(st: WeddingSt): CakeShare {
       const eur = sharedPayout(b.cond, b.secs, tripMetres(st, h), ruined);
       claim(st, h, eur, LINES.doneShared(eur, b.cond));
     },
+    handsFull: () => st.stage === "carry",
     alone: (b) => {
       const h = live(st);
       if (!h) return reset(st);
@@ -247,6 +250,7 @@ function followShare(st: WeddingSt, share: CakeShare): void {
   const h = st.today;
   if (!b || !h) return;
   if (st.stage !== "share") {
+    st.wanted = st.stage !== null;
     st.stage = "share";
     st.stageId = h.id;
     st.started = true;
@@ -344,13 +348,13 @@ function installCoupleAction(st: WeddingSt): void {
         const h = live(st);
         if (!h || !atCouple(st, s)) return false;
         if (st.stage === null) {
-          st.ruined = 0;
+          if (st.share) st.share.job.ruined = 0;
           toShop(st);
           st.ctx.toast(LINES.ask, "info");
           return;
         }
         if (st.stage !== "carry") return false;
-        const eur = payout(st.cake, st.secs, st.metres, st.ruined);
+        const eur = payout(st.cake, st.secs, st.metres, st.share?.job.ruined ?? 0);
         claim(st, h, eur, LINES.done(eur, st.cake));
       },
       at: () => {

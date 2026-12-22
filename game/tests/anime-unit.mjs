@@ -15,8 +15,8 @@ async function load(style) {
         export { weather, VILLAGE_LIGHT_GLSL, Snowfall, Breath, Plumes, Spindrift, SkiSpray, Sprites, Fireworks, artOnFrame };
         import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial, artOnFrame } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
         import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
-        import { beastMaterial } from "./src/npc/beast/material.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
-        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora, makeLayout, buildInterior, mats, beastMaterial };`,
+        import { streaks } from "./src/art/anime/streaks.ts"; import { beastMaterial } from "./src/npc/beast/material.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
+        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora, makeLayout, buildInterior, mats, beastMaterial, streaks };`,
       resolveDir: new URL("..", import.meta.url).pathname,
       loader: "ts",
     },
@@ -117,6 +117,10 @@ ok(
 );
 const finish = /relief|lampSheen/;
 ok(finish.test(wall(today).fragmentShader) && !finish.test(wall(anime).fragmentShader), "rooms carry no surface texture or floor shine in the anime style");
+ok(
+  [0, 7.8, 9, 500].every((v) => anime.streaks(v) === 0) && anime.streaks(13) === 0.5 && anime.streaks(18) === 1,
+  "paint streaks start at real speed, and a teleport has none",
+);
 
 const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);

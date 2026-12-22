@@ -7,6 +7,7 @@ export const WARN_MIN = 30;
 const ENDED_KEEP = 16;
 
 export interface CheckOutStep {
+  /** null leaves an earlier notice as it is, "" takes it back */
   say: string | null;
   out: boolean;
 }
@@ -49,7 +50,7 @@ export class CheckOut {
       this.warned = until;
       return { say: `Check-out is at noon today. ${RENT_NIGHTS} more nights are €${RENT_PRICE}: open Cabins on your phone.`, out: false };
     }
-    if (id === cabin || parseRoom(id)?.token === cabinOf(s).room) return { say: null, out: true };
+    if (id === cabin || parseRoom(id)?.token === cabinOf(s).room) return { say: "", out: true };
     const host = this.ended.get(id);
     if (host === undefined) return STAY;
     const say = this.told === id ? null : `Check-out: ${host}'s key goes back, so everybody out.`;

@@ -376,7 +376,7 @@ const fresh = (money = 5000) => {
   s.time = until - g.WARN_MIN;
   ok(/noon/.test(C.step(s).say) && !C.step(s).say && !C.step(s).out, "then hears of the check-out once");
   s.time = until;
-  ok(C.step(s).out, "and is shown out at noon");
+  ok(C.step(s).out && C.step(s).say === "", "and is shown out at noon, with the warning taken back");
   s.interior = null;
   ok(!C.step(s).out, "but only from the cabin");
   ok(C.step(inside("cabin1")).out && !C.step(inside("hotel:3")).out, "a room of a cabin without any key is left too, other rooms are not");

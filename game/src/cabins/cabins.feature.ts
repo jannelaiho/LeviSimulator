@@ -291,10 +291,11 @@ function checkOutInside(ctx: AppContext, checkOutOf: CheckOut) {
   const interiors = ctx.get("interiors");
   let notice = "";
   let noticeUntil = 0;
-  // the prompt line does not ask while a menu is open, so the time runs from the first time it does
+  // the time runs from when the line can be read: it does not ask while a menu is open, and the chat covers it
   ctx.onPromptOverride(() => {
     if (!notice) return null;
     const now = performance.now();
+    if (ctx.hud.chatOpen) return null;
     if (!noticeUntil) noticeUntil = now + NOTICE_MS;
     if (now < noticeUntil) return notice;
     notice = "";
@@ -302,7 +303,7 @@ function checkOutInside(ctx: AppContext, checkOutOf: CheckOut) {
   });
   return (s: SimState) => {
     const { say, out } = checkOutOf.step(s);
-    if (say) {
+    if (say !== null) {
       notice = escapeHtml(say);
       noticeUntil = 0;
     }

@@ -3,6 +3,7 @@ import {
   isRelayCandidate,
   tKeyAction,
   needsLink,
+  onOffer,
   sdpLeaks,
   tuneOpus,
   shrinkVideoSdp,
@@ -162,6 +163,11 @@ ok(!pickPeers([{ id: 9, d: Infinity, same: true }], new Set([9])).has(9), "diffe
 ok(
   !pickPeers([{ id: 2, d: 4, same: false }], new Set()).has(2) && pickPeers([{ id: 2, d: 4, same: false }], new Set([2])).has(2),
   "through a door: no first offer (the server would drop it), an existing link stays",
+);
+ok(onOffer(1, 2, false) === "answer" && onOffer(2, 1, false) === "answer", "an offer that meets none of ours is answered");
+ok(
+  onOffer(1, 2, true) === "ignore" && onOffer(2, 1, true) === "answerThenOffer",
+  "two offers at once: the lower id's stands, the other side answers and offers again",
 );
 ok(
   voiceGain(1, false) === 1 && voiceGain(VOICE_DROP_M, false) === 0 && voiceGain(20, true) < voiceGain(20, false) && voiceGain(Infinity, false) === 0,

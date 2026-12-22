@@ -156,7 +156,7 @@ export class CallManager {
     addEventListener(
       "keydown",
       (e) => {
-        if (!(this.screenUp() || this.ringsInTile) || e.repeat) return;
+        if (!(this.screenUp() || (this.ringsInTile && !this.v.covered)) || e.repeat) return;
         const t = e.target as HTMLElement | null;
         if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
         let used = true;

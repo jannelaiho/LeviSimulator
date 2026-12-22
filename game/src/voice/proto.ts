@@ -215,6 +215,15 @@ export function needsLink(meTalker: boolean, themTalker: boolean): boolean {
   return meTalker || themTalker;
 }
 
+/** The server ignores a player who switches voice on again sooner than this. */
+export const ON_MIN_MS = 1500;
+
+/** Both players may offer at once: the lower id's offer stands, the other answers it and then offers again. */
+export function onOffer(selfId: number, from: number, oursUnanswered: boolean): "answer" | "ignore" | "answerThenOffer" {
+  if (!oursUnanswered) return "answer";
+  return selfId < from ? "ignore" : "answerThenOffer";
+}
+
 export interface VoiceCand {
   id: number;
   d: number;

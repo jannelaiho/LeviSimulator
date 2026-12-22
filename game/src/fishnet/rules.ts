@@ -1,4 +1,3 @@
-import { deed } from "../sim/deeds";
 import { FISH, putInCooler } from "../sim/minigames";
 import type { Fish, FishSpecies } from "../sim/minigamesTypes";
 import { deserialize, rand } from "../sim/state";
@@ -127,7 +126,6 @@ function pull(s: SimState, n: FishnetState, today: number): void {
   n.left = null;
   n.set = null;
   n.lifted++;
-  deed(s, "net");
 }
 
 export function applyFishnetCommand(s: SimState, c: FishnetCommand): void {
@@ -147,7 +145,6 @@ export function applyFishnetCommand(s: SimState, c: FishnetCommand): void {
       n.finds.splice(i, 1);
       if (!n.finds.includes("photo")) n.finds.push("photo");
       s.stats.fun += FUN_RING;
-      deed(s, "ring");
       return;
     }
   }

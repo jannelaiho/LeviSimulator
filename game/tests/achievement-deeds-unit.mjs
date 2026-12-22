@@ -38,9 +38,8 @@ const one = {
   heli: "heli",
   parcels: "parcels",
   tree: "tree",
-  ring: "ring",
 };
-const tiered = { delivery: "delivery", lesson: "lesson", race: "race", net: "net" };
+const tiered = { delivery: "delivery", lesson: "lesson", race: "race" };
 
 for (const [k, id] of Object.entries({ ...one, ...tiered })) {
   const s = newState(0, 0, 1);
@@ -74,5 +73,14 @@ owner.cabins = { v: 1, owned: ["x"], decor: [], away: [] };
 const home = new AchEngine(freshChar(), env.t);
 ok(play(home, owner).includes("cabin:0"), "a cabin already owned earns the cabin achievement");
 ok(home.val("cabins") === 1 && !play(home, owner).includes("cabin:0"), "and only once");
+
+const fisher = newState(0, 0, 1);
+const net = new AchEngine(freshChar(), env.t);
+ok(!play(net, fisher).some((g) => g.startsWith("net:") || g.startsWith("ring:")), "no net achievements without a net");
+fisher.fishnet = { v: 1, set: null, left: null, last: null, pulls: 40, lifted: 5, dry: 0, finds: ["photo"] };
+const got = play(net, fisher);
+ok(got.includes("net:0") && got.includes("net:1") && !got.includes("net:2"), "nets lifted before the achievement still count");
+ok(got.includes("ring:0"), "so does a ring already given back");
+ok(!play(net, fisher).some((g) => g.startsWith("net:") || g.startsWith("ring:")), "and only once");
 
 process.exit(bad ? 1 : 0);

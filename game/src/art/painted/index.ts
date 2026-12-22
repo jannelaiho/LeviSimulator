@@ -155,7 +155,7 @@ export default {
     vehiclePart,
     parkedPart,
     sunLift: () => 0,
-    flakeCount: () => (amount, most) => amount ** 0.7 * most,
+    flakeCount: () => (amount, most) => amount ** 0.7 * Math.min(16000, most),
     signLightWarmth: () => 0.88,
     rocketFlicker: () => false,
     map: paintedMap,

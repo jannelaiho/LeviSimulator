@@ -6,7 +6,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export * from "./src/heli/proto.ts"; export { validQuest } from "./src/net/protocol.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { PerspectiveCamera } from "three"; export * from "./src/world/tallSolids.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
+    contents: `export * from "./src/heli/pilot.ts"; export * from "./src/heli/wire.ts"; export * from "./src/heli/seats.ts"; export * from "./src/heli/padShare.ts"; export * from "./src/heli/proto.ts"; export { validQuest } from "./src/net/protocol.ts"; export { RemoteHelis } from "./src/heli/remoteHelis.ts"; export { heliAt, filmStart } from "./src/heli/flight.ts"; export { Euler, Matrix4, PerspectiveCamera, Vector3 } from "three"; export * from "./src/world/tallSolids.ts"; export * from "./src/heli/rotorLevels.ts"; export { MODES, validState, mountFromWire, xcFromWire } from "./src/net/protocol.ts"; export { sledFromWire } from "./src/sledhill/wire.ts"; export { towFromWire, towerOf } from "./src/tow/wire.ts"; export { joinFromWire, joinToWire } from "./src/bus/wire.ts"; export { climbFromWire } from "./src/player/climbPose.ts"; export { TOW_TAG } from "./src/tow/wire.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -237,6 +237,27 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
     seen.add(`${o.x.toFixed(2)},${o.z.toFixed(2)}`);
   }
   check(seen.size === m.PAX_SEATS, "no two seats coincide");
+
+  const T = m.MAX_TILT;
+  const at = { x: 0, y: 0, z: 0 };
+  let carried = true;
+  for (const pitch of [-T, 0, T])
+    for (const roll of [-T, 0, T])
+      for (let i = 0; i < m.PAX_SEATS; i++) {
+        const h = { x: 100, y: 300, z: 50, yaw: 1.1, pitch, roll };
+        m.tiltedSeat(h, i, at);
+        const turn = new m.Euler(pitch, h.yaw, -roll, "YXZ");
+        const [sx, sz] = m.SEATS[i];
+        const pose = { rootPitch: 0, rootRoll: 0 };
+        m.lean(h, pose);
+        const body = new m.Matrix4().makeRotationY(h.yaw).multiply(new m.Matrix4().makeRotationFromEuler(new m.Euler(pose.rootPitch, 0, pose.rootRoll)));
+        for (const up of [0, 1.9]) {
+          const inModel = new m.Vector3(sx, m.FLOOR_M + up, sz).applyEuler(turn);
+          const drawn = new m.Vector3(0, up, 0).applyMatrix4(body);
+          carried &&= Math.hypot(at.x - 100 + drawn.x - inModel.x, at.y - 300 + drawn.y - inModel.y, at.z - 50 + drawn.z - inModel.z) < 1e-9;
+        }
+      }
+  check(carried, "in a leaning helicopter a passenger leans with it, from the feet to the head, as if part of the model");
 }
 
 {

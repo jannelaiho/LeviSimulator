@@ -12,6 +12,7 @@ import "./horn";
 import "./hunt";
 import "./huntparty";
 import "./husky";
+import "./loyly";
 import "./liftstop";
 import "./minigames";
 import "./nuutti";

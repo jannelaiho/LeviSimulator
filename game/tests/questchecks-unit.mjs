@@ -42,6 +42,7 @@ const CASES = [
   ["race", "open", [ME, 1, "p1", 0, 0], outdoors, inBar, far, [8, 1, "p1", 0, 0]],
   ["bargame", "mark", [0, 1, 1], inBar, outdoors, unseen, [0, 1, 401]],
   ["armduel", "open", [ME, 1, 5, 0], inBar, outdoors, [8, 1, 5, 0], [ME, 1, 5, ME]],
+  ["loyly", "mark", [], inBar, outdoors, unseen, [1]],
   ["avanto", "open", [ME, 1, 5], inBar, outdoors, [8, 1, 5]],
   ["molkky", "open", [ME, 1, 0, 0, "A", 0, 0], outdoors, [8, 1, 0, 0, "A", 0, 0]],
   ["molkky", "mark", [ME, 1, 0, 0, 0, 0, 0], outdoors, inBar, far, unseen, [ME, 1, 0, 0, 0, 0]],

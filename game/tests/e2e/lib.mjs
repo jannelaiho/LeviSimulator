@@ -482,8 +482,28 @@ export async function suppressDraws(page) {
     });
   });
 }
+/** A start that fails prints the page's own errors: a feature that cannot mount only shows as a click that timed out. */
+export function tellingPageErrors(start) {
+  return async (page, options) => {
+    const errors = [];
+    const onError = (e) => errors.push(e.message);
+    const onConsole = (m) => m.type() === "error" && errors.push(m.text());
+    page.on("pageerror", onError);
+    page.on("console", onConsole);
+    try {
+      return await start(page, options);
+    } catch (e) {
+      const shown = [...new Set(errors)].slice(0, 8);
+      console.log(shown.length ? `${start.name} failed; errors on the page:\n  ${shown.join("\n  ")}` : `${start.name} failed; no errors on the page`);
+      throw e;
+    } finally {
+      page.off("pageerror", onError);
+      page.off("console", onConsole);
+    }
+  };
+}
 /** Like boot() for ad-hoc flow checks on software WebGL: no chunk build, only shot() frames drawn, so clicks do not time out. */
-export async function startQuiet(page, { query = "", online = false, airport = false } = {}) {
+export const startQuiet = tellingPageErrors(async function startQuiet(page, { query = "", online = false, airport = false } = {}) {
   query = debugQuery(query);
   page.setDefaultTimeout(120000 * SLOW);
   await page.addInitScript(() => {
@@ -499,8 +519,8 @@ export async function startQuiet(page, { query = "", online = false, airport = f
   if (!airport && (await inAirport(page)) && !(await leaveAirport(page))) throw new Error("startQuiet: could not leave the airport hall");
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;
-}
-export async function boot(page, { query = "", online = false, seed = false, airport = false } = {}) {
+});
+export const boot = tellingPageErrors(async function boot(page, { query = "", online = false, seed = false, airport = false } = {}) {
   query = debugQuery(query);
   await page.addInitScript(() => {
     try {
@@ -519,7 +539,7 @@ export async function boot(page, { query = "", online = false, seed = false, air
   if (!airport && (await inAirport(page)) && !(await leaveAirport(page))) throw new Error("boot: could not leave the airport hall");
   if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
   return page;
-}
+});
 export const sharedClock = (page, timeout = 30000) =>
   page.waitForFunction(() => window.__leviNet?.client.status === "online" && !!window.__levi.state.clockShared, null, {
     timeout: timeout * SLACK,

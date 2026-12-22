@@ -3,7 +3,14 @@ import { leaveBehindLoading, styleMessage } from "../ui/screens";
 import { addSettingSelect, addSettingSlider, addSettingToggle } from "../ui/audioSettings";
 import { onPrefs, prefs, setPrefs } from "../ui/prefs";
 import { mountMarkerSetting } from "../ui/markers";
+import { TOUCH } from "../ui/device";
 import type { Game } from "./game";
+
+const LOOK = TOUCH ? "look" : "mouse";
+const HOLD_OR_TOGGLE: [string, string][] = [
+  ["hold", "Hold"],
+  ["toggle", "Toggle"],
+];
 
 export const mountArtSetting = (playing: () => boolean, save: () => boolean): void => {
   const options = styleOptions(activeStyle());
@@ -16,7 +23,7 @@ export const mountArtSetting = (playing: () => boolean, save: () => boolean): vo
     sel.value = activeStyle();
     sel.labels[0].firstChild!.textContent = "Art style (your trip could not be saved)";
   };
-  const sel = addSettingSelect("Art style", options, activeStyle, () => typing || apply());
+  const sel = addSettingSelect("picture", "Art style", options, activeStyle, () => typing || apply());
   // Some browsers change the choice on every arrow key, and each change would reload the page.
   sel?.addEventListener("keydown", (e) => {
     typing = e.code !== "Enter" && e.code !== "Space";
@@ -28,17 +35,20 @@ export const mountArtSetting = (playing: () => boolean, save: () => boolean): vo
 
 export const mountPlaySettings = ({ rig, camera }: Pick<Game, "rig" | "camera">): void => {
   addSettingToggle(
-    "Invert mouse Y",
+    "controls",
+    `Invert ${LOOK} Y`,
     () => prefs.invertY,
     (on) => setPrefs({ invertY: on }),
   );
   addSettingToggle(
-    "Invert mouse X",
+    "controls",
+    `Invert ${LOOK} X`,
     () => prefs.invertX,
     (on) => setPrefs({ invertX: on }),
   );
   addSettingSlider(
-    "Mouse sensitivity",
+    "controls",
+    TOUCH ? "Look sensitivity" : "Mouse sensitivity",
     0.3,
     2.5,
     0.05,
@@ -47,6 +57,7 @@ export const mountPlaySettings = ({ rig, camera }: Pick<Game, "rig" | "camera">)
     (v) => `${v.toFixed(2)}×`,
   );
   addSettingSlider(
+    "picture",
     "Field of view",
     50,
     90,
@@ -56,11 +67,13 @@ export const mountPlaySettings = ({ rig, camera }: Pick<Game, "rig" | "camera">)
     (v) => `${v}°`,
   );
   addSettingToggle(
+    "picture",
     "Drunk camera sway",
     () => prefs.shake,
     (on) => setPrefs({ shake: on }),
   );
   addSettingSlider(
+    "controls",
     "Aim sensitivity",
     0.3,
     2,
@@ -70,6 +83,7 @@ export const mountPlaySettings = ({ rig, camera }: Pick<Game, "rig" | "camera">)
     (v) => `${v.toFixed(2)}×`,
   );
   addSettingSlider(
+    "controls",
     "Scope sensitivity",
     0.3,
     2,
@@ -78,23 +92,19 @@ export const mountPlaySettings = ({ rig, camera }: Pick<Game, "rig" | "camera">)
     (v) => setPrefs({ scopeSens: v }),
     (v) => `${v.toFixed(2)}×`,
   );
-  addSettingSlider(
-    "Aim: hold / toggle",
-    0,
-    1,
-    1,
-    () => (prefs.aimToggle ? 1 : 0),
-    (v) => setPrefs({ aimToggle: v >= 0.5 }),
-    (v) => (v >= 0.5 ? "toggle" : "hold"),
+  addSettingSelect(
+    "controls",
+    "Aim",
+    HOLD_OR_TOGGLE,
+    () => (prefs.aimToggle ? "toggle" : "hold"),
+    (v) => setPrefs({ aimToggle: v === "toggle" }),
   );
-  addSettingSlider(
-    "Key holds: hold / toggle",
-    0,
-    1,
-    1,
-    () => (prefs.holdToggle ? 1 : 0),
-    (v) => setPrefs({ holdToggle: v >= 0.5 }),
-    (v) => (v >= 0.5 ? "toggle" : "hold"),
+  addSettingSelect(
+    "controls",
+    "Key holds",
+    HOLD_OR_TOGGLE,
+    () => (prefs.holdToggle ? "toggle" : "hold"),
+    (v) => setPrefs({ holdToggle: v === "toggle" }),
   );
   mountMarkerSetting();
   const applyFov = () => {

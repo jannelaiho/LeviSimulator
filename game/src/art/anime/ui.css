@@ -159,8 +159,6 @@
   .pf-add .pf-link {
     color: var(--snow-shade);
   }
-  .snd-panel .recap-open,
-  .snd-panel .today-open,
   .recap button,
   .today button {
     letter-spacing: 0;

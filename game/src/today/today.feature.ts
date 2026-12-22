@@ -36,8 +36,6 @@ const CSS = `
 .today .td-acts{display:flex;flex-wrap:wrap;gap:6px;margin:5px 8px 0 0}
 .today button{min-height:36px;padding:0 12px;border:1px solid var(--rule);background:transparent;color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .today button:hover,.today button:focus-visible{background:var(--sign);color:var(--ink)}
-.snd-panel .today-open{display:block;width:100%;margin:0 0 8px;min-height:36px;border:1px solid var(--rule);background:transparent;color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
-.snd-panel .today-open:hover,.snd-panel .today-open:focus-visible{background:var(--sign);color:var(--ink)}
 .today footer{display:flex;justify-content:flex-end;margin-top:8px}
 `;
 
@@ -155,16 +153,6 @@ export default defineFeature("today", {
         } else if (a === "taxi") guide.taxi({ id: b.dataset.id!, name: spot.name, icon: spot.icon }, spot.s);
       };
       pop.show(auto);
-    }
-
-    const panel = document.querySelector(".snd-panel .extra");
-    if (panel) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "today-open";
-      b.textContent = "Today: goals, next happening";
-      b.addEventListener("click", () => show(false));
-      panel.prepend(b);
     }
 
     let activeS = 0;

@@ -14,7 +14,7 @@ check(!(await up()), "the menu is not up by itself");
 await page.keyboard.press("Escape");
 check(await until(page, () => document.querySelector(".gm")?.classList.contains("show"), null, 3000), "Esc opens the menu");
 const labels = await page.evaluate(() => [...document.querySelectorAll(".gm button")].map((b) => b.firstChild?.textContent));
-check(labels.join() === "Resume,Map,Phone,Controls,Settings,Back to the title", `the entries: ${labels}`);
+check(labels.join() === "Resume,Map,Phone,Today,Day so far,Controls,Settings,Back to the title", `the entries: ${labels}`);
 await shot(page, "menu");
 await page.keyboard.press("Escape");
 check(await until(page, () => !document.querySelector(".gm")?.classList.contains("show"), null, 3000), "Esc closes it again");
@@ -32,6 +32,21 @@ check(!(await up()), "Esc on the map closes the map and does not open the menu")
 await page.keyboard.press("KeyH");
 await page.keyboard.press("Escape");
 check(!(await up()), "Esc with the controls card open closes the card, not the menu");
+
+await page.keyboard.press("Escape");
+await until(page, () => document.querySelector(".gm")?.classList.contains("show"), null, 3000);
+await page.keyboard.press("ArrowUp");
+await page.keyboard.press("ArrowUp");
+await page.keyboard.press("Enter");
+const group = () => page.evaluate(() => document.querySelector(".snd-panel.show [data-group]:not([hidden])")?.dataset.group ?? "");
+const seen = [await group()];
+for (let i = 0; i < 3; i++) {
+  await page.keyboard.press("ArrowRight");
+  seen.push(await group());
+}
+check(seen.join() === "sound,picture,controls,online", `Settings opens by keyboard and the arrow keys reach every group: ${seen}`);
+await page.keyboard.press("Escape");
+check((await group()) === "", "Esc closes Settings");
 
 // the browser drops mouse capture on Esc or lost focus
 const relock = async () => {

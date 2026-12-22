@@ -125,6 +125,7 @@ export class Notifier {
     this.chip.className = "nt-chip";
     this.chip.style.display = "none";
     addSettingSelect(
+      "online",
       "Phone notifications",
       [
         ["on", "On"],

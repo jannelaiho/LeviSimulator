@@ -485,7 +485,7 @@
   .drv-controls {
     border-width: 0;
   }
-  .snd-panel :is(select, button),
+  .snd-panel :is(select, .pwa-row button, .vc-set button),
   :is(.recap, .today) button,
   .vc-call button,
   .pf-more,
@@ -498,7 +498,7 @@
     letter-spacing: 0;
     text-transform: none;
   }
-  .snd-panel button:hover,
+  .snd-panel :is(.pwa-row button, .vc-set button):hover,
   :is(.recap, .today) button:hover,
   .wc-list button:hover {
     background-color: var(--face-lit);

@@ -65,7 +65,7 @@ function mouse(type: string, target: EventTarget, x: number, y: number, extra: R
 const CSS = `
 html.touch,html.touch body{overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 html.touch canvas.gl{touch-action:none}
-html.touch .overlay,html.touch .ph,html.touch .ph *,html.touch .map-side,html.touch .ev-panel,html.touch .snd-panel{touch-action:pan-y}
+html.touch .overlay,html.touch .ph,html.touch .ph *,html.touch .map-side,html.touch .ev-panel,html.touch .snd-panel,html.touch .snd-body{touch-action:pan-y}
 html.touch button,html.touch .map-btn{touch-action:manipulation}
 html.touch .ui{left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom)}
 html.touch .hud-lock,html.touch .hud-hint{display:none!important}
@@ -73,9 +73,14 @@ html.touch .menu-foot span:first-child{display:none}
 html.touch .map-zoom button{width:44px;height:44px}
 html.touch .map-btn{min-height:44px}
 html.touch .snd-btn{display:none}
-html.touch .snd-panel{left:50%;bottom:auto;top:calc(62px + env(safe-area-inset-top));transform:translateX(-50%);max-height:calc(100% - 76px);overflow-y:auto;z-index:75}
+html.touch .snd-panel{left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:min(420px,calc(100% - 24px));max-height:min(460px,calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));z-index:75}
+html.touch .snd-panel .snd-x{min-width:44px;height:44px;margin:-12px -14px -10px auto;font-size:26px}
+html.touch .snd-panel .snd-tabs button{min-height:44px;font-size:15px}
+html.phone:has(.snd-panel.show) .minimap{visibility:hidden}
 html.touch .snd-panel input[type=range]{width:150px;height:28px}
 html.touch .snd-panel input[type=checkbox]{width:22px;height:22px}
+html.touch .snd-panel label{min-height:40px;margin:0}
+html.touch .snd-panel select{min-height:36px;width:190px;font-size:14px}
 html.touch .vc-dlg .btn{min-height:55px} /* voice opt-in buttons: 44 px under the phone .card zoom (.8) */
 html.touch .map .legend>span:last-child{display:none}
 html.tc-dup .hud-prompt{visibility:hidden}
@@ -139,7 +144,7 @@ html.phone .minimap{display:none!important}
 /* phones: the close X takes the top-left corner while a screen covers the game, so the clock and quest card step aside;
    an open Menu list sits where toasts appear; the gun plates move off the top-right buttons to above the aim buttons */
 html.phone.tc-cov .hud-tl{visibility:hidden}
-html.phone.tc-menu-open .ui .toasts{visibility:hidden}
+html.phone.tc-menu-open .ui .toasts,html.phone.tc-menu-open .nt-ban{visibility:hidden}
 html.phone.touch .gun-ammo{right:calc(224px + env(safe-area-inset-right));bottom:96px}
 html.phone.touch .hunt-lic{right:calc(224px + env(safe-area-inset-right));bottom:132px}
 .tc[data-m=gun] .tc-h .cap{display:none} /* the caption would read "Fire", a second FIRE next to the real one */
@@ -249,6 +254,7 @@ export class TouchControls {
       indoors?: () => boolean;
       camera?: () => THREE.Camera | null;
       heightAt?: (x: number, z: number) => number;
+      cards?: [string, () => void][];
       qIdle?: () => boolean;
     },
   ) {
@@ -271,6 +277,7 @@ export class TouchControls {
     this.menuBtn.addEventListener("touchstart", swallow, { passive: false });
     this.menuBtn.addEventListener("touchend", (e) => (swallow(e), this.setMenu(!this.menuOpen)), { passive: false });
     for (const [code, label] of UTIL) this.button(this.top, "", label, code, "tap");
+    for (const [label, open] of o.cards ?? []) this.menuEntry(label, open);
     touchFullscreenEntry(this.top, () => this.setMenu(false));
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
@@ -396,7 +403,7 @@ export class TouchControls {
     show(this.top, !covered && !game && !c.camera);
     show(this.act, !covered && !game && !c.camera);
     show(this.pad, !covered && game && !this.m3.padOwned);
-    show(this.xBtn, covered || sndOpen());
+    show(this.xBtn, covered);
     document.documentElement.classList.toggle("tc-cov", covered); // the (small, centred) minimap sits on menus otherwise
     show(this.stickEl, !covered);
     if (covered && this.stick) this.endStick();
@@ -490,7 +497,6 @@ export class TouchControls {
       if (b === this.eBtn && (this.eConf || !held.has(code))) return this.cancelConfirm();
       if (kind === "hold") sendKey(code, false);
       else if (!code) document.querySelector<HTMLElement>(".snd-btn")?.click();
-      else if (b === this.xBtn && !this.c.overlay && sndOpen()) closeSnd();
       else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code);
       else this.wheel(code);
       if (parent === this.top) this.setMenu(false);
@@ -507,6 +513,22 @@ export class TouchControls {
     );
     if (code === "Space" && kind === "hold") b.addEventListener("touchmove", (e) => this.slideOff(b, e), { passive: false });
     return b;
+  }
+
+  private menuEntry(label: string, run: () => void): void {
+    const b = div("b", this.top);
+    b.textContent = label;
+    b.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), b.classList.add("dn")), { passive: false });
+    const up = (e: TouchEvent): void => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!b.classList.contains("dn")) return;
+      b.classList.remove("dn");
+      this.setMenu(false);
+      if (e.type === "touchend") run();
+    };
+    b.addEventListener("touchend", up, { passive: false });
+    b.addEventListener("touchcancel", up, { passive: false });
   }
 
   private slideOff(b: HTMLDivElement, e: TouchEvent): void {
@@ -1124,8 +1146,6 @@ function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {
 function patchTexts(): void {
   const b = document.querySelector<HTMLElement>(".title [data-a=new]:only-child");
   if (b && /click/i.test(b.textContent ?? "")) b.textContent = "Tap to start";
-  for (const l of document.querySelectorAll<HTMLElement>(".snd-panel label"))
-    for (const n of l.childNodes) if (n.nodeType === 3 && /mouse/i.test(n.textContent ?? "")) n.textContent = n.textContent!.replace(/mouse/i, "look");
 }
 
 export { TOUCH };

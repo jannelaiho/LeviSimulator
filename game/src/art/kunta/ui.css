@@ -160,7 +160,7 @@
   .map-todo .q button,
   .recap button,
   .today button,
-  .snd-panel :is(.recap-open, .today-open, .pwa-row button),
+  .snd-panel .pwa-row button,
   .fg-sheet button,
   .pf-seg button,
   .pf-confirm .row .pf-mi {
@@ -188,7 +188,7 @@
   }
   .recap button:is(:hover, :focus-visible),
   .today button:is(:hover, :focus-visible),
-  .snd-panel :is(.recap-open, .today-open, .pwa-row button):is(:hover, :focus-visible),
+  .snd-panel .pwa-row button:is(:hover, :focus-visible),
   .map-todo .q button:is(:hover, :focus-visible, .on),
   .pf-seg button.on,
   .fg-sheet .fg-tagrow button.on {
@@ -387,7 +387,6 @@
     color: var(--k-line) !important;
     color-scheme: light;
   }
-  .snd-panel :is(.recap-open, .today-open),
   .recap button,
   .today button {
     letter-spacing: 0;

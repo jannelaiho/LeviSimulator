@@ -1,16 +1,6 @@
 import { BUS, type Heard } from "./board";
-import { doubted } from "./trust";
 
-export const KNOWN = "The drivers already know about these reindeer.";
-
-export const SAID = "You have told them about these. Nobody believes you.";
-
-export function pressLine(real: boolean, before: number, after: number): string {
-  if (real)
-    return doubted(before) ? "There really are reindeer. Nobody believes you." : "Tokkatutka: reindeer here. Drivers coming this way hear a bell for an hour.";
-  if (doubted(after)) return "No reindeer again. Nobody believes your bell any more.";
-  return after > 1 ? "Still no reindeer. The drivers have started to talk." : "The warning goes out. There are no reindeer.";
-}
+export const WARNED = "Reindeer! Drivers coming here are warned for an hour.";
 
 /** `nick` is already safe to show as HTML. */
 export function heardLine({ what, w, d }: Heard, nick: string): string {
@@ -21,4 +11,4 @@ export function heardLine({ what, w, d }: Heard, nick: string): string {
   return w.from === BUS ? `Tokkatutka: reindeer on the road ${where}, says ${nick}.` : `Tokkatutka: reindeer ${where}, says ${nick}.`;
 }
 
-export const thanksLine = (nick: string, disbelieved: boolean): string => (disbelieved ? `${nick} heard your bell and drove on.` : `${nick} heard your bell.`);
+export const thanksLine = (nick: string): string => `${nick} heard your warning.`;

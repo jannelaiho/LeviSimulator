@@ -399,6 +399,82 @@ const advance = (s, ...ps) => {
   check(many.value === "3" && /best 1st of 3/.test(many.label), `several races read the count and the best (${many.value} / ${many.label})`);
 }
 
+{
+  let sent = 0;
+  const book = new m.RaceBook(
+    () => {
+      sent++;
+      return false;
+    },
+    () => ({ id: 0, nick: "Anna" }),
+  );
+  let t = 10;
+  const run = (s) => {
+    for (const end = t + s; t < end; ) {
+      t += 0.25;
+      book.tick(t);
+    }
+  };
+  const start = () => {
+    const r = book.against(["Rauni", "Reijo", "Nigel"], "piste1", 10, 20, t);
+    book.dropVillager(-3);
+    run(60);
+    book.start(t);
+    run(3);
+    return r;
+  };
+  const r = start();
+  check(r.phase === "run" && r.racers.length === 3, "a race against villagers runs offline, without the one who never came");
+  check(book.against(["Seija"], "piste1", 0, 0, t) === null, "a second race cannot start on top of it");
+  book.progress(100, t);
+  book.villager(-1, 150, t);
+  book.villager(-2, 80, t);
+  check(
+    book
+      .ranking()
+      .map((q) => q.nick)
+      .join() === "Rauni,Anna,Reijo",
+    "villagers and the player are ranked by distance",
+  );
+  book.villagerDone(-1, 40, t);
+  book.finish(42.5, t);
+  check(r.phase === "run", "the race waits for the last villager");
+  const page = m.resultOf(r, 3, "Piste 1");
+  check(page.place === 2 && page.of === 3 && page.villagers === true, "the result says it was against villagers");
+  check(
+    m
+      .cleanResults(JSON.parse(JSON.stringify([page, { ...page, villagers: "x" }])))
+      .map((q) => q.villagers)
+      .join() === "true,",
+    "the mark survives saving, and nothing else passes for it",
+  );
+  book.villagerDone(-2, 50, t);
+  check(r.phase === "over", "the race is over once everyone is down");
+  run(10);
+  book.reconnected(t);
+  check(sent === 0, "nothing of it is sent, not even after a reconnect");
+  run(5);
+  check(book.race === null, "the standings close by themselves");
+
+  const quit = start();
+  book.leave(t);
+  check(quit.phase === "over" && quit.me.out && m.resultOf(quit, 3, "Piste 1") === null, "leaving ends it at once and saves no result");
+  book.leave(t);
+
+  const stuck = start();
+  for (let i = 0; i < 70; i++) {
+    book.progress(100 + i, t);
+    book.villager(-1, 50, t);
+    book.villager(-2, i, t);
+    run(1);
+  }
+  check(!stuck.racers[2].out, "one who is still on the way down after a minute is not");
+  check(stuck.racers[1].out && stuck.phase === "run", "a villager who gets stuck is out, and the player races on");
+  book.leave(t);
+  book.leave(t);
+  check(book.host("piste1", 0, 0, 5, t) === null, "a player race still needs a connection");
+}
+
 if (failures) {
   console.log(`\n${failures} check(s) failed`);
   process.exit(1);

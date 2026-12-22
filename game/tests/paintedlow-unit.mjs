@@ -86,9 +86,12 @@ low.setSize(844, 390, 0);
 low.render(renderer, frame);
 const inUse = () => THREE.UniformsLib.fog.castPlace.value[3] === 1;
 ok(drawn.length === 3 && drawn[0] === low.rt && drawn[1] === low.paint && drawn[2] === null, "low draws the scene, paints it and shows it");
-ok(low.brush.uniforms.uLight.value === 0.8, "the brush follows the exposure");
+ok(low.brush.uniforms.uLight.value === 0.8 && low.brush.uniforms.uRoom.value === 0, "the brush follows the exposure");
+const asked = [...low.brush.fragmentShader.matchAll(/^uniform \w+ ([^;]+);/gm)].flatMap((m) => m[1].split(/,\s*/));
+ok(asked.length > 5 && asked.every((name) => name in low.brush.uniforms), "low gives the brush everything it asks for");
 ok(inUse() && renderer.uploads === 1, "low draws its ground shadows outdoors");
 low.render(renderer, { ...frame, outdoor: false });
+ok(low.brush.uniforms.uRoom.value === 1, "indoors the strokes follow the floorboards");
 ok(!inUse() && renderer.uploads === 1, "rooms get no shadows from the village");
 
 let freed = 0;

@@ -77,6 +77,7 @@ export class LowBrush implements ArtScreen {
     uViewProj: { value: new THREE.Matrix4() },
     uLight: { value: 1 },
     uLine: lowLine,
+    uRoom: { value: 0 },
   });
   private edges = pass(EDGES_FS, { tPaint: { value: this.paint.texture }, uTexel: this.texel });
   private quad = new FullScreenQuad(this.brush);
@@ -97,6 +98,7 @@ export class LowBrush implements ArtScreen {
     u.uProj.value.set(1 / P[0], 1 / P[5], camera.near, camera.far);
     u.uCamWorld.value.copy(camera.matrixWorld);
     u.uViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    u.uRoom.value = f.outdoor ? 0 : 1;
     u.uLight.value = renderer.toneMappingExposure;
     renderer.setRenderTarget(this.paint);
     this.quad.material = this.brush;

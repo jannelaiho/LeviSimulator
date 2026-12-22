@@ -8,7 +8,7 @@ uniform sampler2D tColor, tDepth, tDab;
 uniform vec2 uTexel;
 uniform vec4 uProj;
 uniform mat4 uCamWorld, uViewProj;
-uniform float uLight, uLine;
+uniform float uLight, uLine, uRoom;
 varying vec2 vUv;
 const float REACH = 0.125;
 
@@ -102,18 +102,19 @@ void main() {
   bool ground = abs(N.y) > 0.6;
   vec3 T, B;
   if (ground && !tree) {
-    T = vec3(0.94, 0.0, 0.34);
-    B = vec3(-0.34, 0.0, 0.94);
+    // indoors the strokes follow the floorboards and the logs
+    T = uRoom > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.94, 0.0, 0.34);
+    B = uRoom > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(-0.34, 0.0, 0.94);
   } else {
     // a tree is painted facing the painter: seen from where they stand, so turning the head moves no stroke
     vec3 to = uCamWorld[3].xyz - P;
     float turn = (tree ? atan(to.x, to.z) : atan(N.x, N.z)) / 0.3927;
     turn = floor(turn + (tree ? texture2D(tDab, vec2((P.x + P.z) * 0.7, P.y) / 1.7).a : 0.5)) * 0.3927;
     vec3 across = vec3(cos(turn), 0.0, -sin(turn));
-    T = tree ? normalize(across * 0.6 + vec3(0.0, -0.8, 0.0)) : vec3(0.0, 1.0, 0.0);
-    B = tree ? normalize(across * 0.8 + vec3(0.0, 0.6, 0.0)) : across;
+    T = tree ? normalize(across * 0.6 + vec3(0.0, -0.8, 0.0)) : uRoom > 0.5 ? across : vec3(0.0, 1.0, 0.0);
+    B = tree ? normalize(across * 0.8 + vec3(0.0, 0.6, 0.0)) : uRoom > 0.5 ? vec3(0.0, 1.0, 0.0) : across;
   }
-  float base = ground ? 4.4 : tree ? 1.1 : 1.5;
+  float base = ground ? mix(4.4, 2.4, uRoom) : tree ? 1.1 : 1.5;
   vec2 q = vec2(dot(P, T), dot(P, B));
   // distant paint needs a bigger brush: dabs change over one at a time, or a seam would travel with the player
   float small_ = clamp(720.0 * uTexel.y, 1.0, 2.0); // a phone picture has half the lines: broader, quieter dabs, or the snow turns to noise

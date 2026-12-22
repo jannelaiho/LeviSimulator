@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { flatSource } from "./flat-source.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 import { buildWorld, bundleWorld, ROOT } from "./helpers/world.mjs";
 
@@ -10,9 +11,13 @@ const out = await build({
   stdin: {
     contents: `
 export * from "./src/reindeerbolt/sim.ts";
-export { BOLT_FROM, BOLT_TO, boltSpot, FieldFrame, RACE_HOUR } from "./src/reindeerbolt/field.ts";
+export { BOLT_FROM, BOLT_TO, boltSpot, CutWatch, FieldFrame, RACE_HOUR } from "./src/reindeerbolt/field.ts";
+export * from "./src/reindeerbolt/proto.ts";
+export * from "./src/reindeerbolt/share.ts";
+export { Herd, ME } from "./src/reindeerbolt/herd.ts";
+export { validQuest } from "./src/net/protocol.ts";
 export { BoltGlue, HANDLER, POST } from "./src/reindeerbolt/reindeerbolt.feature.ts";
-export { dayPlan } from "./src/events/schedule.ts";
+export { dayPlan, seedDay } from "./src/events/schedule.ts";
 export { livePos, RACE_BETS, RACE_END, Rules } from "./src/events/rules.ts";
 export { doneEncounters } from "./src/events/done.ts";
 export { realSecs } from "./src/huskyrun/sim.ts";
@@ -197,5 +202,251 @@ const spot = (start) =>
     .slice(0, 2)
     .join();
 ok(spot(5) === "50,60" && spot(6) === "1,2", "the beacon follows the live deer, on its own day only");
+
+{
+  const deer = { ...M.newBolter(), s: 61.23, l: 30.5, dir: -1.2, v: 4.31, loop: 9.4, panics: 3, panicT: 1.27, jink: -1 };
+  const sent = M.encodeDeer(624288, 4512, deer);
+  const got = M.newBolter();
+  ok(
+    M.validBolt("prog", sent) && String(M.validQuest("prog", M.BOLT_QID, sent).data) === String(sent),
+    "the deer's place passes an old and a new server unchanged",
+  );
+  M.decodeDeer(sent, got);
+  const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  ok(
+    Math.hypot(got.s - deer.s, got.l - deer.l) < 0.02 &&
+      turn(got.dir, deer.dir) < 0.002 &&
+      turn(got.loop, deer.loop) < 0.002 &&
+      Math.abs(got.v - deer.v) < 0.02 &&
+      Math.abs(got.panicT - deer.panicT) < 0.02 &&
+      got.panics === 3 &&
+      got.jink === -1 &&
+      Math.abs(got.age - 45.12) < 0.01,
+    "and says where it is, how it runs and how scared it is",
+  );
+  ok(M.validBolt("done", [624288, 4512, 7, 2]) && M.validBolt("done", [0, 0, 0, 0]), "a catch is relayed");
+  ok(
+    ![
+      ["open", sent],
+      ["done", sent],
+      ["toString", sent],
+      ["prog", sent.slice(0, 7)],
+      ["prog", sent.with(2, 1e7)],
+      ["prog", sent.with(3, 0.5)],
+      ["prog", sent.with(5, -1)],
+      ["prog", sent.with(1, "9")],
+      ["done", [1e7, 1, 1, 0]],
+      ["done", [1, 360_001, 1, 0]],
+      ["done", [1, 1, -1, 0]],
+      ["done", [1, 1, 1, 100]],
+      ["done", [1, 1, 1]],
+    ].some(([op, d]) => M.validBolt(op, d)),
+    "other messages, wrong lengths and numbers out of range are refused",
+  );
+  ok(/\w+\.qid===BOLT_QID&&!validBolt\(\w+\.op,\w+\.data\)\)return/.test(flatSource(new URL("../worker/room.ts", import.meta.url))), "the room checks them");
+}
+
+{
+  const k = new M.Keeper();
+  let first = -1;
+  for (let t = 0; t < 4; t += 0.1) if (k.tick(t, 7, true) && first < 0) first = t;
+  ok(k.id === 7 && first >= M.LISTEN_SECS - 0.01, "a player by the field first listens, then becomes the keeper");
+  ok(!k.hear(4, 7, 9) && k.id === 7 && k.tick(4.01, 7, true), "a keeper answers a higher id at once and stays keeper");
+  ok(k.hear(4.1, 7, 3) && k.id === 3 && !k.tick(4.2, 7, true), "and gives way to a lower one");
+  ok(!k.hear(4.3, 7, 5) && k.id === 3, "with two speaking, the lower id counts");
+  for (let t = 4.3; t < 7; t += 0.1) k.tick(t, 7, true);
+  ok(k.id === 3, "a keeper who misses a word or two is still the keeper");
+  for (let t = 7; t < 7.4; t += 0.1) k.tick(t, 7, true);
+  ok(k.id === 7, "one who falls silent is replaced");
+  k.tick(7.5, 7, false);
+  ok(k.id === 0 && !k.tick(7.6, 7, true), "opening the map or leaving gives it up, and coming back listens again");
+  for (let t = 7.6; t < 11; t += 0.1) k.tick(t, 7, true);
+  ok(k.id === 7 && !k.tick(30, 7, true) && k.id === 0, "so does a tab that was asleep");
+}
+
+{
+  const herdOf = (people, b) => {
+    const herd = new M.Herd();
+    for (const [id, s, l, loud] of people) herd.put(id, s, l, !!loud);
+    return [herd, herd.pick(b, DT)];
+  };
+  const b = { ...M.newBolter(), s: 60, l: 32 };
+  const [, one] = herdOf([[4, 68, 35]], b);
+  ok(Math.hypot(one.s - 68, one.l - 35) < 1e-6, "one person counts as they stand");
+  const [, two] = herdOf(
+    [
+      [4, 66, 38],
+      [5, 66, 26],
+    ],
+    b,
+  );
+  ok(two.s > 67 && Math.abs(two.l - 32) < 1e-6, "two abreast push it straight ahead between them");
+  const [, split] = herdOf(
+    [
+      [4, 66, 32],
+      [5, 53, 32],
+    ],
+    b,
+  );
+  ok(Math.hypot(split.s - 66, split.l - 32) < 1e-6, "between two people it minds the nearer");
+  const [, far] = herdOf([[4, 160, 32]], b);
+  ok(far.s === 160, "somebody far off does not disturb it");
+}
+
+{
+  const START = 624288 * 1440;
+  const day = (id) => ({ id, kind: "bolt", x: 1, z: 2, start: 2000, end: 2037, wofs: START });
+  const TICK = 1 / 30;
+  const game = (ids, delay = 0.15) => {
+    const post = [];
+    const c = {
+      now: 2000,
+      clients: ids.map((id) => ({ id, me: null, pay: 0, on: true, keeper: new M.Keeper(), glue: null, late: [], jump: 0, saw: null })),
+      gone: new Set(),
+    };
+    for (const k of c.clients) k.glue = new M.BoltGlue(undefined, { self: () => k.id, present: (id) => c.clients.some((o) => o.id === id && o.on) });
+    c.run = (secs, move) => {
+      for (let i = 0; i < secs / TICK; i++) {
+        c.now += TICK / 2;
+        const t = (c.now - 2000) * 2;
+        move?.(t);
+        while (post.length && post[0].at <= t) {
+          const { from, op, data } = post.shift();
+          for (const k of c.clients) {
+            if (k.id === from || !k.on) continue;
+            if (op === "done") k.pay += k.glue.heardCaught(data);
+            else if (k.glue.concerns(data) && k.keeper.hear(t, k.id, from)) k.glue.heardWhere(data);
+          }
+        }
+        for (const k of c.clients) {
+          if (!k.on) continue;
+          for (const o of c.clients) if (o !== k && o.on && o.late[0]) k.glue.herd.put(o.id, o.late[0].s, o.late[0].l, false);
+          k.pay += k.glue.update(day(k.h ?? "w:bolt"), c.now, TICK, k.me ? { ...k.me, loud: false } : null);
+          const due = k.keeper.tick(t, k.id, !!k.me && k.glue.stage === "loose");
+          k.glue.follows = k.keeper.id !== 0 && k.keeper.id !== k.id;
+          const word = due && k.glue.word();
+          if (word) post.push({ at: t + delay, from: k.id, op: "prog", data: word });
+          const news = k.glue.news.outgoing(TICK, c.now);
+          if (news) post.push({ at: t + delay, from: k.id, op: "done", data: news });
+          const at = { s: k.glue.deer.s + k.glue.shift.s, l: k.glue.deer.l + k.glue.shift.l };
+          if (k.saw) k.jump = Math.max(k.jump, Math.hypot(at.s - k.saw.s, at.l - k.saw.l));
+          k.saw = at;
+        }
+        for (const k of c.clients)
+          if (k.me) {
+            k.late.push({ ...k.me });
+            if (k.late.length > delay / TICK) k.late.shift();
+          }
+        post.sort((p, q) => p.at - q.at);
+      }
+    };
+    return c;
+  };
+  const walkTo = (k, aim) => {
+    const dist = Math.hypot(aim.s - k.me.s, aim.l - k.me.l);
+    const go = Math.min(dist, aim.v * TICK);
+    if (dist < 1e-6) return;
+    k.me.s += ((aim.s - k.me.s) / dist) * go;
+    k.me.l += ((aim.l - k.me.l) / dist) * go;
+  };
+  const apart = (a, b) => Math.hypot(a.saw.s - b.saw.s, a.saw.l - b.saw.l);
+  const forget = () => {
+    kept.clear();
+    M.doneEncounters.clear();
+  };
+
+  forget();
+  const g2 = game([3, 8, 9]);
+  const [a, b, c] = g2.clients;
+  a.me = { s: 34, l: 40 };
+  b.me = { s: -6, l: 16 };
+  let gap = 0;
+  g2.run(WINDOW - 1, (t) => {
+    walkTo(b, herd(b.glue.deer, b.me));
+    if (t > 6 && a.glue.stage === "loose") gap = Math.max(gap, apart(a, b), apart(a, c));
+  });
+  ok(
+    [a, b, c].every((k) => k.glue.stage === "held"),
+    "a friend who is not the keeper drives it home, and it is caught for everybody",
+  );
+  ok(gap < 2.5, `all of them see it in the same place on the way (${gap.toFixed(1)} m apart at most)`);
+  ok(Math.max(a.jump, b.jump) < 0.6, `without a visible jump (${Math.max(a.jump, b.jump).toFixed(2)} m in a frame)`);
+  ok(b.pay >= M.PAY_MIN && a.pay === 0 && c.pay === 0, `the one who drove it is paid (€${b.pay}), those who stood by are not`);
+  const again2 = new M.BoltGlue(undefined, { self: () => 3, present: () => false });
+  again2.update(day("w:bolt"), 2036, TICK, null);
+  ok(again2.stage === "held", "after a reload it stays caught");
+  ok(String(again2.news.outgoing(1, 2036.1)).endsWith(",8,0") || again2.news.data?.[2] === 8, "and who saw the catch keeps telling the room");
+
+  forget();
+  const pair = game([3, 8]);
+  const [p, q] = pair.clients;
+  p.me = { s: -6, l: 19 };
+  q.me = { s: -6, l: 13 };
+  const flank = (k, side) => {
+    const d = k.glue.deer;
+    const aim = herd(d, k.me);
+    return { ...aim, l: aim.l + side * 4 };
+  };
+  pair.run(WINDOW - 1, () => {
+    walkTo(p, flank(p, 1));
+    walkTo(q, flank(q, -1));
+  });
+  const [hi, lo] = [Math.max(p.pay, q.pay), Math.min(p.pay, q.pay)];
+  ok(
+    p.glue.stage === "held" && hi >= M.PAY_MIN && lo > 0 && lo < hi,
+    `two who drive it together are both paid, the one who did most the more (€${hi} and €${lo})`,
+  );
+
+  forget();
+  const lost = game([3, 8]);
+  const [x, y] = lost.clients;
+  x.me = { s: 34, l: 40 };
+  y.me = { s: -6, l: 16 };
+  lost.run(WINDOW - 1, (t) => {
+    if (t > 12) x.on = false;
+    walkTo(y, herd(y.glue.deer, y.me));
+  });
+  ok(y.glue.stage === "held" && y.pay >= M.PAY_MIN && y.jump < 0.6, "the keeper dropping out in the middle does not stop the chase");
+
+  forget();
+  const joins = game([8, 3]);
+  const [old, fresh] = joins.clients;
+  fresh.on = false;
+  old.me = { s: -6, l: 16 };
+  const drive = () => old.glue.stage === "loose" && walkTo(old, herd(old.glue.deer, old.me));
+  joins.run(16, drive);
+  fresh.on = true;
+  fresh.me = { s: 40, l: 44 };
+  const kept16 = homeOf(old.glue.deer);
+  joins.run(1.5, drive);
+  ok(
+    apart(old, fresh) < 2 && Math.abs(homeOf(old.glue.deer) - kept16) < 9,
+    "one who joins in the middle takes over the deer as it is, not the other way round",
+  );
+
+  ok(M.helperPay(M.HELP_MIN_M - 1, 80) === 0 && M.helperPay(M.HELP_MIN_M, 80) === 40, "a helper has to have driven it some way");
+  ok(
+    [25, 30, 55, 80].every((full) => M.helperPay(99, full) < full && M.helperPay(99, full) > 0),
+    "and always gets less than the one who did most",
+  );
+
+  forget();
+  const w = new M.BoltGlue(undefined, { self: () => 5, present: () => true });
+  w.update(day("w:bolt"), 2010, 0, null);
+  ok(!w.concerns([624289 + 5, 100, 0, 0, 0, 0, 0, 0]) && w.heardCaught([1, 100, 5, 0]) === 0 && w.stage === "loose", "news of another day's deer is ignored");
+  const today = M.seedDay(day("w:bolt"));
+  ok(w.heardCaught([today, 7000, 5, 0]) === 0 && w.stage === "loose", "and so is a catch from the future");
+  ok(w.heardCaught([today, 1500, 5, 0]) >= M.PAY_MIN && w.heardCaught([today, 1500, 5, 0]) === 0, "the one named as the driver is paid, once");
+}
+
+{
+  const cuts = new M.CutWatch();
+  ok(cuts.cut(0, 0, 500, false), "the first frame is a cut");
+  ok(!cuts.cut(0.2, 0, 500.02, false), "a common frame is not");
+  ok(cuts.cut(0.2, 0, 845, false), "the room's clock arriving is one, so the handler is there at once");
+  ok(!cuts.cut(0.2, 0, 845.02, false) && cuts.cut(60, 0, 845.04, false), "so is a jump of the camera");
+  cuts.cut(60, 0, 845.06, true);
+  ok(cuts.cut(60, 0, 845.08, false) && !cuts.cut(60, 0, 845.1, false), "and stepping out of a door");
+}
 
 process.exit(bad ? 1 : 0);

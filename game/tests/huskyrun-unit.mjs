@@ -172,7 +172,7 @@ ok(
 {
   const n = new M.CatchNews();
   ok(n.outgoing(1, 610) === null, "nothing to tell before a catch");
-  n.tell(600, 500, 780);
+  n.tell([600, 500], 780);
   ok(String(n.outgoing(0.016, 610)) === "600,500", "a catch is told at once");
   ok(n.outgoing(1, 611) === null && n.outgoing(M.REPEAT_SECS, 615) !== null, "and again every few seconds for late joiners");
   n.unsent();

@@ -170,7 +170,7 @@ export class HuskyRunGlue {
     this.settle(h, this.o.time() - h.start);
     const centisecs = Math.round(realSecs(this.calmedAt) * 100);
     this.resumed = true;
-    this.news.tell(seedDay(h), centisecs, h.end);
+    this.news.tell([seedDay(h), centisecs], h.end);
     saveClaimed(CATCH_KEY, `${h.id}|${centisecs}`);
     return calmPay({ chased: this.chased, teamSpeed: runSpeed(realSecs(this.calmedAt), realSecs(h.end - h.start)), approachSpeed: this.approach });
   }
@@ -179,7 +179,7 @@ export class HuskyRunGlue {
     if (this.resumed) return;
     this.resumed = true;
     const [id, centisecs] = loadClaimed(CATCH_KEY).split("|");
-    if (id === h.id && centisecs) this.news.tell(seedDay(h), Number(centisecs), h.end);
+    if (id === h.id && centisecs) this.news.tell([seedDay(h), Number(centisecs)], h.end);
   }
 
   heard(day: number, centisecs: number): number {

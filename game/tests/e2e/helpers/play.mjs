@@ -1,0 +1,478 @@
+// Plays the game as a person at the keyboard does, for play-test steps: `lib.play` in docs/agent-testing-run.md.
+// Every move is a key. Only the camera is turned by script, in place of the mouse.
+import { pressAction, simWait, sleep, until } from "../lib.mjs";
+import { planRoute } from "./route.mjs";
+
+// Runs in the page: may use nothing from this module's scope.
+function installPlay() {
+  const L = window.__levi;
+  const probe = L.rig.target.clone();
+  const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const me = () => L.state.interior ?? L.state.player;
+  const yawTo = (x, z) => Math.atan2(-(x - me().x), -(z - me().z));
+  const bodies = [];
+  const people = () => (L.state.interior ? [] : L.npcs.hittables(bodies));
+  const PLAYER_R = 0.35;
+  const held = new Map();
+  const key = (code, on) => {
+    if (!!held.get(code) === on) return;
+    held.set(code, on);
+    const name = code === "Space" ? " " : code.replace(/^Key/, "").toLowerCase();
+    window.dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code, key: name, bubbles: true }));
+  };
+  const letGo = () => {
+    for (const code of held.keys()) key(code, false);
+  };
+
+  const fits = (x, z) => {
+    if (L.state.interior) {
+      const walls = L.interiors.collider(L.state.interior.id);
+      if (!walls) return true;
+      const at = { x, z };
+      walls.collide(at, 0.3);
+      return Math.hypot(at.x - x, at.z - z) < 0.05;
+    }
+    probe.set(x, L.world.heightAt(x, z), z);
+    return !L.world.collide(probe, 0.55);
+  };
+
+  const walk = { on: false, points: [], to: null, stop: 0, short: 0, checked: 0 };
+  walk.plan = () => {
+    const { x, z } = me();
+    const [tx, tz] = walk.to;
+    // whoever stands at the goal is the one being walked to, and whoever touches the player cannot be planned round
+    const around = people().filter((b) => Math.hypot(b.x - tx, b.z - tz) > 0.8 && Math.hypot(b.x - x, b.z - z) > b.r + PLAYER_R);
+    const free = (px, pz) => fits(px, pz) && !around.some((b) => Math.hypot(b.x - px, b.z - pz) < b.r + PLAYER_R + 0.15);
+    const far = Math.hypot(tx - x, tz - z);
+    const grid = L.state.interior ? { cell: 0.3, pad: 14 } : { cell: Math.min(1.5, Math.max(0.6, far / 60)), pad: 60 };
+    const { points, short } = window.__playRoute({ from: [x, z], to: walk.to, free, stop: walk.stop, ...grid });
+    walk.points = points ?? [walk.to];
+    walk.short = short;
+    walk.checked = performance.now();
+  };
+  walk.endsShort = () => (walk.short && walk.points.length === 1 && Math.hypot(walk.points[0][0] - me().x, walk.points[0][1] - me().z) < 1 ? walk.short : 0);
+  const personAhead = () => {
+    const { x, z } = me();
+    const [nx, nz] = walk.points[0];
+    const d = Math.hypot(nx - x, nz - z) || 1;
+    return people().some((b) => {
+      const along = ((b.x - x) * (nx - x) + (b.z - z) * (nz - z)) / d;
+      const aside = Math.abs((b.x - x) * (nz - z) - (b.z - z) * (nx - x)) / d;
+      return along > 0 && along < 2.5 && aside < b.r + PLAYER_R && Math.hypot(b.x - walk.to[0], b.z - walk.to[1]) > 0.8;
+    });
+  };
+  const steer = () => {
+    if (!walk.on) return;
+    const near = L.state.interior ? 0.35 : 1;
+    const { x, z } = me();
+    while (walk.points.length > 1 && Math.hypot(walk.points[0][0] - x, walk.points[0][1] - z) < near) walk.points.shift();
+    if (performance.now() - walk.checked > 700 && personAhead()) walk.plan();
+    const [px, pz] = walk.points[0];
+    if (Math.hypot(px - x, pz - z) > 0.15) L.rig.yaw = yawTo(px, pz);
+  };
+
+  const ski = { on: false, line: [], next: 0, top: 13 };
+  ski.start = (line, top) => {
+    const p = L.state.player;
+    const away = line.map(([x, z]) => Math.hypot(x - p.x, z - p.z));
+    Object.assign(ski, { on: true, line, top, next: away.indexOf(Math.min(...away)) });
+  };
+  ski.end = () => {
+    ski.on = false;
+    letGo();
+  };
+  const carve = () => {
+    if (!ski.on) return;
+    const p = L.state.player;
+    const speed = Math.hypot(p.vx, p.vz);
+    while (ski.next < ski.line.length && Math.hypot(ski.line[ski.next][0] - p.x, ski.line[ski.next][1] - p.z) < 6 + speed * 0.9) ski.next++;
+    if (ski.next >= ski.line.length) return ski.end();
+    const off = angle(yawTo(...ski.line[ski.next]) - p.yaw);
+    L.rig.yaw = p.yaw;
+    key("KeyA", off > 0.07);
+    key("KeyD", off < -0.07);
+    key("KeyS", speed > ski.top);
+    key("KeyW", speed < Math.min(6, ski.top) && Math.abs(off) < 1);
+  };
+
+  const toasts = [];
+  new MutationObserver((changes) => {
+    for (const change of changes) {
+      for (const node of change.addedNodes) {
+        if (node.classList?.contains("toast")) toasts.push({ time: +L.state.time.toFixed(1), text: node.textContent.trim() });
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+
+  setInterval(() => {
+    steer();
+    carve();
+  }, 30);
+  window.__play = { walk, ski, toasts, me, yawTo, fits };
+}
+
+const ready = async (page) => {
+  if (await page.evaluate(() => !!window.__play)) return;
+  await page.evaluate(`window.__playRoute = ${planRoute}`);
+  await page.evaluate(installPlay);
+};
+const place = (page) =>
+  page.evaluate(() => {
+    const { x, z } = window.__play.me();
+    return { x, z, mode: window.__levi.state.player.mode };
+  });
+const inside = (page) => page.evaluate(() => window.__levi.state.interior?.id ?? null);
+const outdoors = async (page, what) => {
+  await ready(page);
+  const room = await inside(page);
+  if (room) throw new Error(`${what}: the player is indoors, in ${room}; leave(page) first`);
+};
+const wheel = (page) => page.evaluate(() => window.__levi.choice.info);
+// what takes the movement keys, so that a walk would stand still
+const covered = (page) =>
+  page.evaluate(() => {
+    const { choice, phone, cutscene } = window.__levi;
+    if (choice.info.open) return `the wheel "${choice.info.title}" is open; closeWheel(page) first`;
+    if (phone?.isOpen) return "the phone is open";
+    return cutscene?.playing?.() ? "a scene is playing; skipScene(page) first" : null;
+  });
+const at = (p) => `${p.x.toFixed(1)}, ${p.z.toFixed(1)} (${p.mode})`;
+
+/** What the game has told this player since the last call: [{ time, text }], time in game minutes. The first call starts the list. */
+export async function toasts(page) {
+  await ready(page);
+  return page.evaluate(() => window.__play.toasts.splice(0));
+}
+
+/** Puts the player at a free spot 6 to 12 m from a point outdoors, to save a long walk. Never onto somebody. */
+export async function goNear(page, { x, z }) {
+  await outdoors(page, "goNear");
+  const spot = await page.evaluate(
+    ([x, z]) => {
+      const taken = window.__levi.npcs.hittables([]);
+      for (let r = 6; r <= 12; r += 2) {
+        for (let a = 0; a < 16; a++) {
+          const px = x + Math.cos(a * 0.393) * r;
+          const pz = z + Math.sin(a * 0.393) * r;
+          if (window.__play.fits(px, pz) && !taken.some((b) => Math.hypot(b.x - px, b.z - pz) < 1.5)) return { x: px, z: pz };
+        }
+      }
+      return null;
+    },
+    [x, z],
+  );
+  if (!spot) throw new Error(`goNear: no free spot around ${x.toFixed(1)}, ${z.toFixed(1)}`);
+  await page.evaluate((to) => window.__levi.commands.push({ type: "teleport", ...to }), spot);
+  if (!(await until(page, (to) => Math.hypot(window.__levi.state.player.x - to.x, window.__levi.state.player.z - to.z) < 2, spot, 5000)))
+    throw new Error("goNear: the player did not move there");
+  await simWait(page, 0.5);
+}
+
+/** Turns the camera, and with it the player's aim, to a point. */
+export async function face(page, { x, z }) {
+  await ready(page);
+  await page.evaluate(
+    ([x, z]) => {
+      window.__levi.rig.yaw = window.__play.yawTo(x, z);
+    },
+    [x, z],
+  );
+  await simWait(page, 0.4);
+}
+
+/**
+ * Walks with W (and Shift) to within `stop` metres of a point, outdoors or in a room, round walls and people.
+ * `cond` runs in the page and ends the walk early when it is true. Returns { end: "there" | "cond", seconds }; throws,
+ * saying where the player stands, when they are stuck or `max` seconds have passed.
+ */
+export async function walk(page, { x, z }, { stop = 1.2, run = true, max = 240, cond = null } = {}) {
+  await ready(page);
+  const cover = await covered(page);
+  if (cover) throw new Error(`walk: ${cover}`);
+  const t0 = Date.now();
+  const seconds = () => Math.round((Date.now() - t0) / 1000);
+  const plan = () => page.evaluate(() => window.__play.walk.plan());
+  await page.evaluate(
+    ([to, stop]) => {
+      const { walk } = window.__play;
+      Object.assign(walk, { to, stop });
+      walk.plan();
+      walk.on = true;
+    },
+    [[x, z], stop],
+  );
+  if (run) await page.keyboard.down("ShiftLeft");
+  await page.keyboard.down("KeyW");
+  try {
+    let last = null;
+    let still = 0;
+    let jams = 0;
+    let dead = false;
+    while (Date.now() - t0 < max * 1000) {
+      if (cond && (await page.evaluate(cond))) return { end: "cond", seconds: seconds() };
+      const now = await place(page);
+      if (Math.hypot(now.x - x, now.z - z) < stop) return { end: "there", seconds: seconds() };
+      still = last && Math.hypot(now.x - last.x, now.z - last.z) < 0.15 ? still + 1 : 0;
+      last = now;
+      const short = await page.evaluate(() => window.__play.walk.endsShort());
+      if (short && dead) throw new Error(`walk: no way through: it ends at ${at(now)}, ${short.toFixed(1)} m from the goal`);
+      // whoever stood in the way may have moved on, so look once more
+      if (short) await plan();
+      dead = !!short;
+      if (still >= 8) {
+        still = 0;
+        if (++jams > 4) throw new Error(`walk: stuck at ${at(now)}: ${(await covered(page)) ?? "nothing is open"}`);
+        // a side step and a hop, as a person does who is caught on something the map does not know
+        const side = jams % 2 ? "KeyA" : "KeyD";
+        await page.keyboard.up("KeyW");
+        await page.keyboard.down(side);
+        await simWait(page, 0.3 + jams * 0.3);
+        await page.keyboard.up(side);
+        await page.keyboard.press("Space", { delay: 60 });
+        await simWait(page, 0.5);
+        await plan();
+        await page.keyboard.down("KeyW");
+      }
+      await sleep(150);
+    }
+    throw new Error(`walk: ${max} s passed; now at ${at(await place(page))}`);
+  } finally {
+    await page.keyboard.up("KeyW");
+    if (run) await page.keyboard.up("ShiftLeft");
+    await page.evaluate(() => {
+      window.__play.walk.on = false;
+    });
+  }
+}
+
+/** Picks an entry of the open wheel by its id, with its number key. */
+export async function pick(page, id) {
+  if (!(await until(page, (id) => window.__levi.choice.info.open && window.__levi.choice.info.ids.includes(id), id, 1500))) {
+    const { open, ids } = await wheel(page);
+    throw new Error(open ? `pick: the wheel has no ${id}, only ${ids.join(", ")}` : `pick: no wheel is open for ${id}`);
+  }
+  await sleep(300);
+  const { ids, off, subs } = await wheel(page);
+  const i = ids.indexOf(id);
+  if (off[i]) throw new Error(`pick: ${id} cannot be chosen: ${subs[i]}`);
+  if (i > 9) throw new Error(`pick: ${id} is entry ${i + 1}, which has no number key`);
+  await page.keyboard.press(`Digit${(i + 1) % 10}`);
+  await sleep(400);
+}
+
+/** Closes the wheel, whichever page of it is open. */
+export async function closeWheel(page) {
+  for (let i = 0; i < 4 && (await wheel(page)).open; i++) {
+    await page.keyboard.press("Escape");
+    await sleep(400);
+  }
+  if ((await wheel(page)).open) throw new Error("closeWheel: the wheel stays open");
+}
+
+/** Holds X until the scene that is playing ends. Returns whether there was one. */
+export async function skipScene(page) {
+  if (!(await page.evaluate(() => !!window.__levi.cutscene?.playing?.()))) return false;
+  await page.keyboard.down("KeyX");
+  const over = await until(page, () => !window.__levi.cutscene.playing(), null, 8000);
+  await page.keyboard.up("KeyX");
+  if (!over) throw new Error("skipScene: the scene goes on");
+  await sleep(500);
+  return true;
+}
+
+/** Walks up to a quest giver (`herder`, `bartender`, `instructor`: `GiverId` in quests/defs.ts), presses E and skips their scene. Returns the ids on their wheel, or null. */
+export async function talk(page, giver) {
+  await outdoors(page, "talk");
+  const who = await page.evaluate((g) => window.__leviQuests.giverNow(g, window.__levi.state), giver);
+  if (!who) throw new Error(`talk: there is no giver called ${giver}`);
+  const here = await place(page);
+  if (Math.hypot(here.x - who.x, here.z - who.z) > 60) await goNear(page, who);
+  await walk(page, who, { stop: 2, run: false, max: 60 });
+  await simWait(page, 0.5);
+  await face(page, who);
+  await pressAction(page, "quest");
+  await sleep(600);
+  await skipScene(page);
+  const { open, ids } = await wheel(page);
+  return open ? ids : null;
+}
+
+/** Talks to a giver and takes one of their quests. */
+export async function takeQuest(page, giver, quest) {
+  await talk(page, giver);
+  await pick(page, `ask:${quest}`);
+  await pick(page, `take:${quest}`);
+  if (!(await until(page, (id) => window.__levi.state.quests.active.some((q) => q.id === id), quest, 3000)))
+    throw new Error(`takeQuest: ${quest} was not taken (three at a time is the most)`);
+}
+
+/** Hands a quest in to its giver, for those that end there (`turnIn` in quests/defs.ts). Returns the pay; throws when the quest does not end. */
+export async function handIn(page, giver, quest) {
+  const money = () => page.evaluate(() => window.__levi.state.stats.money);
+  const over = (id) => !window.__levi.state.quests?.active.some((q) => q.id === id);
+  if (await page.evaluate(over, quest)) throw new Error(`handIn: the player is not on ${quest}`);
+  const before = await money();
+  await talk(page, giver);
+  if (!(await until(page, over, quest, 1000))) {
+    const left = await page.evaluate((id) => window.__leviQuests.log(window.__levi.state).active.find((q) => q.id === id)?.text, quest);
+    throw new Error(`handIn: ${giver} did not take ${quest}; it still says "${left}"`);
+  }
+  return +((await money()) - before).toFixed(1);
+}
+
+/** Walks to a venue's door and in with E. `venue` is an id from the world data, such as "v12". */
+export async function enter(page, venue) {
+  await outdoors(page, "enter");
+  const door = await page.evaluate((id) => window.__levi.world.features.venues.find((v) => v.id === id)?.door, venue);
+  if (!door) throw new Error(`enter: ${venue} has no door`);
+  const to = { x: door[0], z: door[1] };
+  const here = await place(page);
+  if (Math.hypot(here.x - to.x, here.z - to.z) > 60) await goNear(page, to);
+  await walk(page, to, { stop: 1.4 });
+  await face(page, to);
+  await pressAction(page, "door");
+  if (!(await until(page, (id) => window.__levi.state.interior?.id === id && window.__levi.state.player.mode === "inside", venue, 8000)))
+    throw new Error(`enter: E at the door did not lead into ${venue}`);
+  await sleep(600);
+}
+
+/** Walks to the first of these points the room has ("bar", "counter", "exit", "stage" and so on). */
+export async function walkToPoint(page, kinds, { stop = 0.5 } = {}) {
+  const points = await page.evaluate(() => {
+    const room = window.__levi.state.interior;
+    return room && window.__levi.interiors.layout(room.id).points.map(({ kind, x, z }) => ({ kind, x, z }));
+  });
+  if (!points) throw new Error("walkToPoint: the player is outdoors");
+  const point = [kinds].flat().reduce((found, kind) => found ?? points.find((p) => p.kind === kind), undefined);
+  if (!point) throw new Error(`walkToPoint: no ${[kinds].flat().join(" or ")} here, only ${[...new Set(points.map((p) => p.kind))].join(", ")}`);
+  await walk(page, point, { stop, run: false, max: 40 });
+  return point;
+}
+
+/** Walks to the counter and opens its wheel with E. Returns [{ id, label, sub, off }]. */
+export async function counter(page) {
+  await walkToPoint(page, ["bar", "counter"]);
+  for (let i = 0; i < 5 && !(await wheel(page)).open; i++) {
+    await page.keyboard.press("KeyE", { delay: 90 });
+    await sleep(900);
+  }
+  const { open, ids, labels, subs, off } = await wheel(page);
+  if (!open) throw new Error(`counter: E opened no wheel: ${await page.evaluate(() => window.__leviPromptAll())}`);
+  return ids.map((id, i) => ({ id, label: labels[i], sub: subs[i], off: off[i] }));
+}
+
+/** Buys something from the open wheel, looking in its groups too. */
+export async function buy(page, id) {
+  const { ids } = await wheel(page);
+  if (ids.includes(id)) return pick(page, id);
+  for (const group of ids.filter((q) => q.startsWith("group:"))) {
+    await pick(page, group);
+    if ((await wheel(page)).ids.includes(id)) return pick(page, id);
+    await page.keyboard.press("Escape");
+    await sleep(400);
+  }
+  throw new Error(`buy: nobody sells ${id} here, only ${ids.join(", ")}`);
+}
+
+/** Leaves the room through its exit, without the jacket when it is still in a club's coat check (the game asks for a second E). */
+export async function leave(page) {
+  await closeWheel(page);
+  await walkToPoint(page, "exit");
+  const out = () => until(page, () => !window.__levi.state.interior, null, 700);
+  for (let i = 0; i < 3 && !(await out()); i++) await page.keyboard.press("KeyE", { delay: 90 });
+  if (!(await out())) throw new Error(`leave: still in ${await inside(page)}: ${await page.evaluate(() => window.__leviPromptAll())}`);
+}
+
+/** Puts the skis on (or takes them off) with C. */
+export async function wearSkis(page, on = true) {
+  const want = on ? "ski" : "walk";
+  const mode = () => page.evaluate(() => window.__levi.state.player.mode);
+  if ((await mode()) === want) return;
+  await page.keyboard.press("KeyC", { delay: 90 });
+  if (!(await until(page, (m) => window.__levi.state.player.mode === m, want, 4000))) throw new Error(`wearSkis: C left the player in mode ${await mode()}`);
+}
+
+/** The middle of a piste from the top down, as [x, z] points about `step` metres apart. */
+export const pisteLine = (page, id, step = 6) =>
+  page.evaluate(
+    ([id, step]) => {
+      const { world } = window.__levi;
+      const piste = world.features.pistes.find((p) => p.id === id);
+      if (!piste) throw new Error(`pisteLine: no piste ${id}`);
+      const line = piste.points.map(([x, z]) => [x, z]);
+      if (world.heightAt(...line[0]) < world.heightAt(...line.at(-1))) line.reverse();
+      return line.flatMap(([x, z], i) => {
+        if (!i) return [[x, z]];
+        const [fx, fz] = line[i - 1];
+        const n = Math.max(1, Math.round(Math.hypot(x - fx, z - fz) / step));
+        return Array.from({ length: n }, (_, k) => [fx + ((x - fx) * (k + 1)) / n, fz + ((z - fz) * (k + 1)) / n]);
+      });
+    },
+    [id, step],
+  );
+
+/**
+ * Skis along a line with W, A, S and D, braking above `top` m/s, from the point nearest the player to its end.
+ * `cond` as in walk. Returns { end: "end" | "cond", seconds, falls }; throws when the player is stuck or `max` seconds have passed.
+ */
+export async function ski(page, line, { top = 13, max = 120, cond = null } = {}) {
+  await ready(page);
+  const t0 = Date.now();
+  const seconds = () => Math.round((Date.now() - t0) / 1000);
+  await page.evaluate(([line, top]) => window.__play.ski.start(line, top), [line, top]);
+  try {
+    let last = null;
+    let still = 0;
+    let falls = 0;
+    while (Date.now() - t0 < max * 1000) {
+      if (cond && (await page.evaluate(cond))) return { end: "cond", seconds: seconds(), falls };
+      if (!(await page.evaluate(() => window.__play.ski.on))) return { end: "end", seconds: seconds(), falls };
+      const now = await place(page);
+      if (now.mode === "crashed" && last?.mode !== "crashed") falls++;
+      still = last && Math.hypot(now.x - last.x, now.z - last.z) < 0.1 ? still + 1 : 0;
+      last = now;
+      if (still > 25) throw new Error(`ski: stuck at ${at(now)}`);
+      await sleep(300);
+    }
+    throw new Error(`ski: ${max} s passed; now at ${at(await place(page))}`);
+  } finally {
+    await page.evaluate(() => window.__play.ski.end());
+  }
+}
+
+/**
+ * Walks into a lift's entrance, boards with E (buying a pass from the wheel when the player has none) and rides to the
+ * top with Space held. `cond` as in walk, checked during the ride. Returns { seconds, bought }.
+ */
+export async function rideLift(page, id, { max = 240, cond = null } = {}) {
+  await outdoors(page, "rideLift");
+  const stand = await page.evaluate((id) => window.__levi.spots.stand(`lift:${id}`, 2), id);
+  if (!stand) throw new Error(`rideLift: ${id} has no entrance`);
+  const ahead = { x: stand.x - Math.sin(stand.yaw) * 5, z: stand.z - Math.cos(stand.yaw) * 5 };
+  const here = await place(page);
+  if (Math.hypot(here.x - stand.x, here.z - stand.z) > 60) await goNear(page, stand);
+  await walk(page, stand, { stop: 1, run: false, max: 60 });
+  await face(page, ahead);
+  await pressAction(page, "lift");
+  await sleep(900);
+  const bought = (await wheel(page)).open;
+  if (bought) {
+    await buy(page, "liftpass");
+    await closeWheel(page);
+    await face(page, ahead);
+    await pressAction(page, "lift");
+  }
+  if (!(await until(page, () => window.__levi.state.player.mode === "lift", null, 6000))) throw new Error(`rideLift: not on ${id}: ${at(await place(page))}`);
+  const t0 = Date.now();
+  await page.keyboard.down("Space");
+  try {
+    while ((await place(page)).mode === "lift") {
+      if (cond && (await page.evaluate(cond))) break;
+      if (Date.now() - t0 > max * 1000) throw new Error(`rideLift: still on ${id} after ${max} s`);
+      await sleep(200);
+    }
+  } finally {
+    await page.keyboard.up("Space");
+  }
+  return { seconds: Math.round((Date.now() - t0) / 1000), bought };
+}

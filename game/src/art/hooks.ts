@@ -180,6 +180,8 @@ export interface ArtModels {
   treeCards(): THREE.Texture;
   /** Runs every frame at night with one car's headlight pool, or with the instanced mesh of all traffic's: allocate nothing. */
   layHeadlights(beam: THREE.Mesh, world: { heightAt(x: number, z: number): number }): void;
+  /** What stands up through open snow around the player, about half a metre tall. Set `wind` in the material as x, z and seconds. */
+  groundPlant(): { geometry: THREE.BufferGeometry; material: THREE.Material; wind: { value: THREE.Vector3 } };
   /** A spruce standing in the village, 5 m tall, with vertex colours. */
   villageSpruce(seed: number): THREE.BufferGeometry;
   /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */

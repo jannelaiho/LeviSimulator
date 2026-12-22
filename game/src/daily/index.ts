@@ -228,7 +228,10 @@ export class Daily {
   update(dt: number, state: SimState, playing: boolean): void {
     const ch = playing ? this.o.char() : null;
     if (!ch) {
-      if (this.st) this.left();
+      if (this.st) {
+        this.left();
+        this.flush(true);
+      }
       this.st = null;
       return;
     }
@@ -265,6 +268,7 @@ export class Daily {
   }
 
   private tick(dt: number): void {
+    if (this.unsaved && this.o.kept(this.unsaved.id)) this.flush(true);
     if ((this.saveT += dt) > 3) {
       this.saveT = 0;
       this.flush();

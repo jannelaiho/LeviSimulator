@@ -131,8 +131,21 @@ check(
   owedOnDisk() === 265 && quit.daily.cash.top === -1,
   "leaving a trip that was never saved owes its rewards and allowance again, also when the next save fits",
 );
+
 room = false;
-tight.daily.data.owed.length = 0;
+quit.daily.update(0.3, quit.state, true);
+for (let i = 0; i < 40 && quit.daily.data.owed.length; i++) quit.step(0.3);
+check(owedOnDisk() === 265, "played on, the reward stays owed while saving is refused");
+room = true;
+quit.daily.update(0.01, quit.state, true);
+check(owedOnDisk() === 0, "and is settled in the first frame after a save is written");
+quit.daily.data.owed.push({ why: "test", money: 50 });
+room = false;
+for (let i = 0; i < 40 && quit.daily.data.owed.length; i++) quit.step(0.3);
+room = true;
+quit.daily.update(0.01, quit.state, false);
+check(owedOnDisk() === 0, "a last save written on the way to the title settles it on disk at once");
+room = false;
 
 const { setItem } = storage;
 const warn = console.warn;

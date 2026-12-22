@@ -311,7 +311,8 @@ export class NpcSystem {
     }
     LOD.budget = this.budget;
     LOD.near = 55 * (0.55 + 0.45 * this.budget);
-    this.batch.liteR2 = (28 * (0.55 + 0.45 * this.budget)) ** 2;
+    LOD.full = 28 * (0.55 + 0.45 * this.budget);
+    this.batch.liteR2 = LOD.full ** 2;
     LOD.mid = 180 * (0.55 + 0.45 * this.budget);
   }
 

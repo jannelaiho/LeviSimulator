@@ -29,7 +29,7 @@ const TOUCHES: [string, string][] = [
   ["Labels in the world", "Tap one to use that thing"],
   ["Car / snowmobile", "Stick steers · Gas and Brake pedals (hold Brake to reverse)"],
   ["Gun", "Aim toggles · Fire shoots, drag from it to aim · Reload, scope, hold breath · Holster puts it away"],
-  ["Menu", "Map, chat, help, options · the phone has its own button"],
+  ["Menu", "Map, chat, settings, back to the title · the phone has its own button"],
 ];
 
 const card = (body: string, foot: string, close: string): string =>

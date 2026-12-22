@@ -22,7 +22,8 @@ the arguments for tools/merge-pr.sh from the pull request itself:
 - a change of comments alone in .ts, .mjs, .js and .py files, proved by tools/comment-only-check.mjs, merges once its
   T0 check has passed, with no review or test:pr record;
 - any other change needs a passing test:pr record (the comment `npm run test:pr` posts) and a posted
-  review whose verdict is "no blocking findings", each on the head or on a commit with the same patch.
+  review whose verdict is "no blocking findings", each on the head or on a commit with the same patch;
+- any merge first waits for the T0 check on GitHub and is refused when it did not pass (tools/t0-gate.sh).
 Exit codes: 0 merged, 3 refused (the pull request does not meet a requirement), 2 any other error.
 EOF2
 }
@@ -63,6 +64,7 @@ reason_given=false
 trap 'status=$?; [ "$status" = 0 ] || [ "$reason_given" = true ] || printf "merge-ready: stopped by an unexpected error (exit %s); the run log shows it\n" "$status" >&2' EXIT
 GH_LIST_WHO=merge-ready
 . "$(dirname "$0")/gh-list.sh"
+. "$(dirname "$0")/t0-gate.sh"
 
 pr=
 repo=
@@ -111,6 +113,23 @@ branch=$(printf '%s\n' "$pr_json" | jq -r .head.ref)
 head_sha=$(printf '%s\n' "$pr_json" | jq -r .head.sha)
 head_repo=$(printf '%s\n' "$pr_json" | jq -r '.head.repo.full_name // ""')
 [ "$head_repo" = "$repo" ] || refuse "only branches of $repo can be merged here"
+# Wait before anything else is read, so that a review posted or a title changed meanwhile counts.
+t0_status=0
+t0_gate "$repo" "$pr" "$head_sha" || t0_status=$?
+[ "$t0_status" != 3 ] || { reason_given=true; exit 3; }
+[ "$t0_status" = 0 ] || gh_failed
+pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed
+if [ "$(printf '%s\n' "$pr_json" | jq -r .merged)" = true ]; then
+  printf 'merge-ready: pull request %s was merged during the wait for the T0 check; nothing to do\n' "$pr"
+  exit 0
+fi
+printf '%s\n' "$pr_json" | jq -e 'any(.labels[]; .name == "ready to merge")' >/dev/null ||
+  refuse 'the "ready to merge" label was taken off during the wait for the T0 check'
+[ "$(printf '%s\n' "$pr_json" | jq -r .head.sha)" = "$head_sha" ] ||
+  refuse "the head moved during the wait for the T0 check; add the label again for the new head"
+[ "$(printf '%s\n' "$pr_json" | jq -r .draft)" = false ] || refuse "pull request was made a draft during the wait for the T0 check"
+# merge-pr.sh reads the check again; when there is none, the wait for one is over.
+export T0_APPEAR_SECONDS=0
 # Every pull request but Dependabot's links its issue, with the words tools/open-pr.sh writes: Closes #N, or
 # Related to #N when it does not complete it. merge-pr.sh closes the Closes/Fixes/Resolves ones.
 if [ "$(printf '%s\n' "$pr_json" | jq -r '.user.login // ""')" != 'dependabot[bot]' ]; then

@@ -13,7 +13,7 @@ import { Rng } from "../../../../game/src/npc/rng";
 import { idlePose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
 import { BeastBatch } from "../../../../game/src/npc/beast/batch";
 import { farmTint, reindeerCoat } from "../../../../game/src/npc/beast/coats";
-import { BONE } from "../../../../game/src/npc/beast/data";
+import { BONE, beastData } from "../../../../game/src/npc/beast/data";
 import { antlersOf, deerPose } from "../../../../game/src/npc/beast/deer";
 import { newDogPose, solveDog } from "../../../../game/src/npc/beast/dogSolve";
 import { huskyCoat, huskyPose, huskySize, huskyStride, huskyWears, newDogMood, tugClip } from "../../../../game/src/npc/beast/husky";
@@ -166,6 +166,19 @@ const DEER_MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
 const PAIR_S = [1.55, 3.15, 4.75];
 const PAIR_X = 0.3;
 const TUG_BACK = 1.1;
+/** Radians of a reindeer's step per metre, as the herd in the paddock walks. */
+const DEER_STEPS = 4.2;
+const SHAFT_X = 0.34;
+const SHAFT_Y = 0.8;
+const BACK_X = 0.12;
+const BACK_Y = 1.14;
+const STRAP_R = 0.02;
+const REIN_X = 0.3;
+const REIN_Y = 1;
+const REIN_AHEAD = 0.35;
+const HAND_X = 0.13;
+const HAND_Y = 0.75;
+const HAND_AHEAD = 1.08;
 
 export class ToursView {
   readonly group = new THREE.Group();
@@ -195,13 +208,19 @@ export class ToursView {
   }
   private sledBodies: Body[] = [];
   private rmSpeed = new Map<number, { x: number; z: number; v: number; still: number; strides: number }>();
-  private rm: { mush: Team[]; sleigh: { x: number; z: number; yaw: number; v: number }[]; reki: { x: number; z: number; yaw: number; v: number }[] } = {
+  private rm: {
+    mush: Team[];
+    sleigh: { x: number; z: number; yaw: number; v: number; steps: number }[];
+    reki: { x: number; z: number; yaw: number; v: number }[];
+  } = {
     mush: [],
     sleigh: [],
     reki: [],
   };
   private teams: Team[] = [];
-  private rides: { x: number; z: number; yaw: number; v: number; graze: number; local: boolean }[] = [];
+  private rides: { x: number; z: number; yaw: number; v: number; steps: number; graze: number; local: boolean }[] = [];
+  private sleighSteps = 0;
+  private readonly muzzle = new THREE.Vector3();
   private rekiAt: { x: number; z: number; yaw: number; v: number; local: boolean; parked: boolean }[] = [];
   private convoy: (ConvoySled & { seated: boolean; wk: Walker; li: number; fire: boolean })[] = [];
   private musher = { x: 0, z: 0, yaw: 0 };
@@ -708,7 +727,7 @@ export class ToursView {
 
       this.scanRemotes(dt);
       this.sceneTeams(s, pos, dt);
-      this.sceneSleighs(s, pos, a?.kind === "reindeer" ? a : null);
+      this.sceneSleighs(s, pos, dt, a?.kind === "reindeer" ? a : null);
       this.sceneAurora(s, pos, a?.kind === "aurora" ? a : null);
       this.sceneConvoy(s, dt);
 
@@ -862,25 +881,27 @@ export class ToursView {
     DEER_MOOD.graze = graze;
     DEER_MOOD.slope = pitch;
     const level = BeastBatch.level(Math.hypot(x - this.eye.x, y - this.eye.y, z - this.eye.z));
-    this.deer.add(M2, deerPose(DEER_POSE, DEER_MOOD), reindeerCoat(tint), antlersOf(tint, sc), level);
+    this.muzzle.copy(beastData("reindeer").pivots[BONE.jaw]);
+    this.deer.add(M2, deerPose(DEER_POSE, DEER_MOOD), reindeerCoat(tint), antlersOf(tint, sc), level, BONE.head, this.muzzle);
   }
 
-  private sceneSleighs(s: SimState, pos: THREE.Vector3, a: SleighAct | null): void {
+  private sceneSleighs(s: SimState, pos: THREE.Vector3, dt: number, a: SleighAct | null): void {
     const loop = this.o.sites.reindeer.loop;
     if (a && a.phase === "ride" && s.player.mode === "walk") {
       const x = pos.x - Math.sin(a.yaw) * MD.SLEIGH.guestZ,
         z = pos.z - Math.cos(a.yaw) * MD.SLEIGH.guestZ;
-      this.rides.push({ x, z, yaw: a.yaw, v: a.v, graze: a.stopT > 0 && a.v < 0.2 ? 1 : 0, local: true });
-    } else if (a) this.rides.push({ x: a.x, z: a.z, yaw: a.yaw, v: 0, graze: 0, local: true });
+      this.sleighSteps += a.v * DEER_STEPS * dt;
+      this.rides.push({ x, z, yaw: a.yaw, v: a.v, steps: this.sleighSteps, graze: a.stopT > 0 && a.v < 0.2 ? 1 : 0, local: true });
+    } else if (a) this.rides.push({ x: a.x, z: a.z, yaw: a.yaw, v: 0, steps: this.sleighSteps, graze: 0, local: true });
     else if (!this.rm.sleigh.length) {
       // the farm has one sleigh: it waits at the start unless another player is out in it
       pathAt(loop, 0, P);
-      this.rides.push({ x: P.x, z: P.z, yaw: Math.atan2(-P.tx, -P.tz), v: 0, graze: 0, local: true });
+      this.rides.push({ x: P.x, z: P.z, yaw: Math.atan2(-P.tx, -P.tz), v: 0, steps: this.sleighSteps, graze: 0, local: true });
     }
     for (const r of this.rm.sleigh) if (this.rides.length < this.sleighs.length) this.rides.push({ ...r, graze: 0, local: false });
   }
 
-  private drawSleigh(r: { x: number; z: number; yaw: number; v: number; graze: number }, idx: number): void {
+  private drawSleigh(r: { x: number; z: number; yaw: number; v: number; steps: number; graze: number }, idx: number): void {
     const g = this.sleighs[idx];
     if (!g) return;
     const fx = -Math.sin(r.yaw),
@@ -890,21 +911,34 @@ export class ToursView {
     g.position.set(r.x, y + 0.01, r.z);
     g.rotation.set(Math.atan2(this.gy(r.x + fx, r.z + fz) - this.gy(r.x - fx, r.z - fz), 2), r.yaw, 0, "YXZ");
     const d = -MD.SLEIGH.deerZ;
-    this.drawDeer(
-      r.x + fx * d,
-      r.z + fz * d,
-      r.yaw,
-      r.v,
-      this.time * 4.2 * Math.min(1, r.v / 2.6) * 2.6 + idx,
-      r.graze * (0.5 + 0.5 * Math.sin(this.time * 0.9) ** 2),
-      0,
-    );
+    this.drawDeer(r.x + fx * d, r.z + fz * d, r.yaw, r.v, r.steps, r.graze * (0.5 + 0.5 * Math.sin(this.time * 0.9) ** 2), 0);
+    this.drawHarness(r.x, r.z, r.yaw);
     if (idx === 0) {
       this.herder.x = r.x + fx * -MD.SLEIGH.driverZ * -1;
       this.herder.z = r.z + fz * -MD.SLEIGH.driverZ * -1;
       this.herder.yaw = r.yaw;
       this.herder.y = y;
     }
+  }
+
+  private drawHarness(x: number, z: number, yaw: number): void {
+    const rx = Math.cos(yaw),
+      rz = -Math.sin(yaw),
+      fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    const px = x - fx * MD.SLEIGH.deerZ,
+      pz = z - fz * MD.SLEIGH.deerZ;
+    const y = this.gy(px, pz);
+    for (let s = -1; s <= 1; s += 2) {
+      this.line(px + rx * SHAFT_X * s, y + SHAFT_Y, pz + rz * SHAFT_X * s, px + rx * BACK_X * s, y + BACK_Y, pz + rz * BACK_X * s, STRAP_R);
+    }
+    this.line(px - rx * BACK_X, y + BACK_Y, pz - rz * BACK_X, px + rx * BACK_X, y + BACK_Y, pz + rz * BACK_X, STRAP_R);
+    const sx = px - rx * REIN_X + fx * REIN_AHEAD,
+      sz = pz - rz * REIN_X + fz * REIN_AHEAD;
+    this.line(this.muzzle.x, this.muzzle.y, this.muzzle.z, sx, y + REIN_Y, sz);
+    const hx = x - rx * HAND_X + fx * HAND_AHEAD,
+      hz = z - rz * HAND_X + fz * HAND_AHEAD;
+    this.line(sx, y + REIN_Y, sz, hx, this.gy(x, z) + HAND_Y, hz);
   }
 
   private sceneAurora(s: SimState, pos: THREE.Vector3, a: AuroraAct | null): void {
@@ -1089,9 +1123,11 @@ export class ToursView {
       } else if (id === TOUR_SEAT_EMOTE) {
         const ds = pathNear(t.reindeer.loop, c.x, c.z, H).d;
         const da = pathNear(t.aurora.route, c.x, c.z, H).d;
-        if (ds < 6 && ds <= da)
-          rm.sleigh.push({ x: c.x - Math.sin(c.yaw) * MD.SLEIGH.guestZ, z: c.z - Math.cos(c.yaw) * MD.SLEIGH.guestZ, yaw: c.yaw, v: spd });
-        else if (da < 6) rm.reki.push({ x: c.x - Math.sin(c.yaw) * MD.REKI.seatZ, z: c.z - Math.cos(c.yaw) * MD.REKI.seatZ, yaw: c.yaw, v: spd });
+        if (ds < 6 && ds <= da) {
+          const seen = this.rmSpeed.get(pid)!;
+          seen.strides += spd * DEER_STEPS * dt;
+          rm.sleigh.push({ x: c.x - Math.sin(c.yaw) * MD.SLEIGH.guestZ, z: c.z - Math.cos(c.yaw) * MD.SLEIGH.guestZ, yaw: c.yaw, v: spd, steps: seen.strides });
+        } else if (da < 6) rm.reki.push({ x: c.x - Math.sin(c.yaw) * MD.REKI.seatZ, z: c.z - Math.cos(c.yaw) * MD.REKI.seatZ, yaw: c.yaw, v: spd });
       }
     }
   }

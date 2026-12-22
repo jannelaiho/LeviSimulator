@@ -1,5 +1,9 @@
+import { SUN_GLSL } from "../sunDisc";
+
+export const SUN_R = 0.05;
+
 /** The drawn sky: far ridge, Levi, stars, aurora and weather. Uses hash, vn and the uniforms of screen.ts. */
-export const SKY_INK = `
+export const SKY_INK = `${SUN_GLSL}
 float ripple( float a, float s ) { return 0.5 * sin( a * 3.0 + s ) + 0.3 * sin( a * 7.0 + s * 2.3 ) + 0.2 * sin( a * 15.0 + s * 4.1 ); }
 
 // noise that closes on itself after n cells in x, so a stroke drawn along the azimuth has no seam in the south
@@ -7,16 +11,20 @@ float ring( vec2 p, float n ) { vec2 i = floor( p ), f = fract( p ); f = f * f *
   float a = mod( i.x, n ), b = mod( i.x + 1.0, n );
   return mix( mix( hash( vec2( a, i.y ) ), hash( vec2( b, i.y ) ), f.x ), mix( hash( vec2( a, i.y + 1.0 ) ), hash( vec2( b, i.y + 1.0 ) ), f.x ), f.y ); }
 
+float farFells( float az ) { return 0.03 + 0.012 * ripple( az, 2.0 ); }
+
+float levi( float az ) {
+  float x = mod( az - 0.95 + 3.14159, 6.28318 ) - 3.14159, x2 = mod( az + 2.0 + 3.14159, 6.28318 ) - 3.14159;
+  float hump = 0.135 * exp( -pow( abs( x ) / 0.85, 2.6 ) );
+  return max( hump, 0.075 * exp( -pow( abs( x2 ) / 0.7, 2.4 ) ) ) + 0.003 * ripple( az * 2.0, 1.0 ) * smoothstep( 0.004, 0.03, hump );
+}
+
 // Levi: one broad bald hump, forest up to the tree line, pistes cut straight down through it
 float hill( float el, float az, float px, float sky ) {
-  float farTop = 0.03 + 0.012 * ripple( az, 2.0 );
+  float farTop = farFells( az );
   if ( abs( el - farTop ) < px * 1.1 && sin( az * 31.0 ) > -0.7 ) sky = 0.5;
   else if ( el < farTop ) sky = 0.4 * uNight;
-  float x = az - 0.95;
-  x = mod( x + 3.14159, 6.28318 ) - 3.14159;
-  float hump = 0.135 * exp( -pow( abs( x ) / 0.85, 2.6 ) );
-  float x2 = mod( az + 2.0 + 3.14159, 6.28318 ) - 3.14159;
-  hump = max( hump, 0.075 * exp( -pow( abs( x2 ) / 0.7, 2.4 ) ) ) + 0.003 * ripple( az * 2.0, 1.0 ) * smoothstep( 0.004, 0.03, hump );
+  float hump = levi( az );
   if ( el > hump ) return sky;
   float tree = hump * 0.74 + 0.006 * vn( vec2( az * 160.0, 1.0 ) ) + 0.012 * ripple( az * 3.0, 5.0 );
   float snow = 0.4 * uNight;
@@ -80,11 +88,23 @@ float airInk( vec3 d, float el, float az, float px ) {
   return ink;
 }
 
+// the sun is bare paper inside one brushed line; a low one tints the sky around it
+float sunInk( float ink, vec3 d, float el, float az, float px ) {
+  float shown = sunShown( uSun );
+  if ( shown <= 0.0 ) return ink;
+  float r = toSun( d, uSun, max( farFells( uSun.x ), levi( uSun.x ) ) ) - ${SUN_R};
+  float low = 1.0 - smoothstep( 0.1, 0.2, uSun.y );
+  if ( r > 0.0 && r < 0.13 ) ink = max( ink, 0.2 * low * shown );
+  float line = ( 1.3 + 0.9 * vn( vec2( az, el ) * 60.0 ) ) * px;
+  return mix( ink, abs( r ) < line ? 1.0 : r < 0.0 ? 0.0 : ink, shown );
+}
+
 float skyInk( vec3 d, float px, vec4 mark ) {
   // whatever glows over the sky is paper
   if ( max( mark.r, max( mark.g, mark.b ) ) > 0.35 ) return 0.0;
   float el = asin( clamp( d.y, -1.0, 1.0 ) ), az = atan( d.x, -d.z );
   float ink = airInk( d, el, az, px );
+  ink = sunInk( ink, d, el, az, px );
   float gone = smoothstep( 0.15, 0.7, uFog * 2500.0 );
   return gone >= 1.0 ? ink : mix( hill( el, az, px, ink ), ink, gone );
 }

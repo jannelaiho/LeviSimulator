@@ -19,6 +19,8 @@ export { FirstSunrise } from "./src/firstSunrise/firstSunrise.feature.ts";
 export { SUN_DISC } from "./src/render/atmosphere.ts";
 export { pointAnchor } from "./src/place/anchors.ts";
 export { doneEncounters } from "./src/events/done.ts";
+export { quality } from "./src/render/quality.ts";
+export { TIME_SCALE } from "./src/sim/timeScale.ts";
 export { Vector3, Scene, PerspectiveCamera } from "three";
 `);
 
@@ -251,6 +253,37 @@ happening = null;
 s.time += 200;
 f.update(0.1, s);
 ok(things.length === 0, "the fire and the kick sled are gone afterwards");
+
+const gathering = (tier) => {
+  M.quality.tier = tier;
+  happening = { ...climb, id: `${tier}:sunrise:0` };
+  const lines = [];
+  const g = new M.FirstSunrise({ ...ctx, npcs: { extras: [], bubbles: { say: (text) => lines.push(text) } } });
+  const watcher = M.newState(view.x, view.z, 10);
+  watcher.player.mode = "walk";
+  watcher.time = 1440 + M.sunRises(sun) * 60 - M.TIME_SCALE * 5;
+  const people = () => new Map([...g.actors.map].map(([key, a]) => [key, `${a.x.toFixed(2)},${a.z.toFixed(2)}`]));
+  const run = (seconds) => {
+    for (let i = 0; i < seconds * 30; i++) {
+      watcher.time += M.TIME_SCALE / 30;
+      g.update(1 / 30, watcher);
+    }
+  };
+  run(4);
+  const before = lines.length;
+  run(3);
+  const atTheEdge = lines.length - before;
+  watcher.time = 1440 + 11 * 60 + 30;
+  run(1);
+  return { atTheEdge, climbing: people() };
+};
+const low = gathering("low");
+const high = gathering("high");
+ok(low.atTheEdge === 1 && high.atTheEdge === 1, `one of them speaks when the edge comes up, not everybody at once (${low.atTheEdge}, ${high.atTheEdge})`);
+ok(
+  low.climbing.size > 0 && low.climbing.size < high.climbing.size && [...low.climbing].every(([key, at]) => high.climbing.get(key) === at),
+  "friends on low and high graphics see the same people at the same places",
+);
 
 const caught = (excuse) => {
   const c = M.newState(0, 0, 3);

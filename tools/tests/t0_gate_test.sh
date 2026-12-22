@@ -9,7 +9,8 @@ mkdir "$tmp/bin"
 # Each read of the check answers with the next line of $ANSWERS, and the last line again after that.
 cat >"$tmp/bin/gh" <<'MOCK'
 #!/bin/sh
-[ "$*" = 'api repos/up/project/commits/abc/check-runs?check_name=T0&per_page=100' ] || { echo "unexpected gh command: $*" >&2; exit 1; }
+[ "$*" != 'api repos/up/project/pulls/7 --jq .head.sha' ] || { echo "${HEAD_NOW:-abc}"; exit 0; }
+[ "$*" = 'api repos/up/project/commits/abc/check-runs?check_name=T0&filter=all&per_page=100' ] || { echo "unexpected gh command: $*" >&2; exit 1; }
 echo read >>"$READS"
 line=$(sed -n "$(wc -l <"$READS" | tr -d ' ')p" "$ANSWERS")
 [ -n "$line" ] || line=$(tail -n 1 "$ANSWERS")
@@ -34,7 +35,7 @@ gate() {
   printf '%s\n' "$@" >"$ANSWERS"
   : >"$READS"
   : >"$SLEEPS"
-  sh -eu -c 'GH_LIST_WHO=test; . "$1/tools/gh-list.sh"; . "$1/tools/t0-gate.sh"; t0_gate up/project abc' sh "$root" >"$tmp/output" 2>&1 || status=$?
+  sh -eu -c 'GH_LIST_WHO=test; . "$1/tools/gh-list.sh"; . "$1/tools/t0-gate.sh"; t0_gate up/project 7 abc' sh "$root" >"$tmp/output" 2>&1 || status=$?
   if [[ $status -ne $expected ]] || ! grep -Fq -- "$message" "$tmp/output"; then
     cat "$tmp/output" >&2
     printf 'FAIL t0-gate: expected %s with "%s", got %s\n' "$expected" "$message" "$status" >&2
@@ -46,13 +47,17 @@ slept() { [ "$(wc -l <"$SLEEPS" | tr -d ' ')" = "$1" ] || { echo "FAIL t0-gate: 
 passed=$(check 5 completed success 300)
 red=$(check 5 completed failure 300)
 running=$(check 5 in_progress '' 60)
-gate 0 'test: the T0 check on GitHub passed for abc' "$(runs "$passed")"
+gate 0 'T0 gate: the T0 check on GitHub passed for abc' "$(runs "$passed")"
 slept 0
 for conclusion in failure cancelled timed_out startup_failure; do
   gate 3 "did not pass for abc ($conclusion): https://example.invalid/actions/runs/5/job/9" "$(runs "$(check 5 completed $conclusion 300)")"
   slept 0
 done
 grep -Fq 'repos/up/project/actions/runs/5/rerun-failed-jobs' "$tmp/output"
+
+# A push cancels the old head's run: that is not a failure to run again.
+HEAD_NOW=def gate 3 'test: the head moved from abc to def' "$(runs "$(check 5 completed cancelled 300)")"
+if grep -Fq rerun-failed-jobs "$tmp/output"; then echo 'FAIL t0-gate: advised to rerun an old head' >&2; exit 1; fi
 
 # A run that has not finished is waited for, and named once per state.
 gate 0 'passed for abc' "$(runs "$(check 5 queued '' 1)")" "$(runs "$running")" "$(runs "$running")" "$(runs "$passed")"
@@ -77,6 +82,9 @@ for status in queued in_progress; do
   gate 0 "still $status after 18" "$(runs "$(check 5 $status '' 1805)")"
   slept 0
 done
+gate 3 'test: the T0 check on GitHub failed for abc, and its new run is still queued' "$(runs "$red" "$(check 6 queued '' 1805)")"
+gate 0 'going on without it' "$(runs "$(check 5 completed cancelled 1900)" "$(check 6 queued '' 1805)")"
+gate 0 'passed for abc' "$(runs "$red" "$(check 6 queued '' 5)")" "$(runs "$red" "$newer")"
 gate 0 'still queued after 1800 s' "$(runs "$(check 5 queued '' null)")"
 slept 90
 

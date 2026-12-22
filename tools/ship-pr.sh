@@ -43,8 +43,8 @@ GH_LIST_WHO=ship-pr
 
 wait_for_t0() {
   t0_status=0
-  t0_gate "$repo" "$1" || t0_status=$?
-  [ "$t0_status" != 3 ] || fail "NOT MERGED: the T0 check on GitHub did not pass (see above)" 1
+  t0_gate "$repo" "$pr" "$1" || t0_status=$?
+  [ "$t0_status" != 3 ] || fail "NOT MERGED: no passing T0 check on GitHub (see above)" 1
   [ "$t0_status" = 0 ] || gh_failed "$t0_status"
 }
 

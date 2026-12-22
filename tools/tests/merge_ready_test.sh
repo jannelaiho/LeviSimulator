@@ -33,11 +33,14 @@ case "$*" in
   *"/${BROKEN:-none}?per_page=100"|*"/${BROKEN:-none}") echo '[{"message":"Server Error"}]' ;;
   'api repos/upstream/project/pulls/42')
     [ "${BROKEN:-}" != pull ] || exit 1
-    jq -n --argjson draft "$DRAFT" --argjson merged "${MERGED:-false}" --arg body "$BODY" --arg login "$LOGIN" --arg title "${TITLE:-fix: a change}" \
-      '{title:$title,draft:$draft,merged:$merged,body:$body,user:{login:$login},head:{ref:"feature",sha:"head",repo:{full_name:(env.HEAD_REPO // "upstream/project")}}}' ;;
+    sha=head
+    [ -z "${MOVED:-}" ] || [ ! -e "$T0_READ" ] || sha=moved
+    jq -n --arg sha "$sha" --argjson draft "$DRAFT" --argjson merged "${MERGED:-false}" --arg body "$BODY" --arg login "$LOGIN" --arg title "${TITLE:-fix: a change}" \
+      '{title:$title,draft:$draft,merged:$merged,body:$body,user:{login:$login},head:{ref:"feature",sha:$sha,repo:{full_name:(env.HEAD_REPO // "upstream/project")}}}' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100')
     jq -n --arg f "$FILE" '[[{filename:$f}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
+    [ -e "$T0_READ" ] || { echo 'the reviews were read before the wait for T0' >&2; exit 1; }
     jq -n --arg verdict "$VERDICT" --arg sha "$REVIEWED" --arg prefix "${PREFIX-Verdict: }" \
       '[[{state:"COMMENTED",commit_id:"older",body:"Verdict: no blocking findings\nIndependent agent review: a separate agent",author_association:"OWNER"},
          {state:"COMMENTED",commit_id:$sha,body:($prefix + $verdict + (if env.ATTEST == "0" then "" else "\nIndependent agent review: a separate agent" end)),author_association:"OWNER"},
@@ -49,18 +52,22 @@ case "$*" in
         [{body:$record,author_association:$who}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits?per_page=100')
     jq -n --arg m "$MESSAGE" --arg e "$EMAIL" '[[{commit:{message:$m,author:{email:$e},committer:{email:env.COMMITTER}}}]]' ;;
+  'api repos/upstream/project/pulls/42 --jq .head.sha') echo head ;;
+  'api repos/upstream/project/commits/head/check-runs?check_name=T0&filter=all&per_page=100')
+    : >"$T0_READ"
+    jq -n --arg c "${T0:-success}" '{check_runs:[{id:1,name:"T0",status:"completed",conclusion:$c,app:{slug:"github-actions"},html_url:"https://example.invalid/actions/runs/5/job/6"}]}' ;;
   'api repos/upstream/project/commits/head/check-runs?per_page=100') echo '{"check_runs":[]}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac
 MOCK
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >"$MERGE_ARGS"\n' >"$tmp/merge-pr.sh"
 chmod +x "$tmp/bin/git" "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" MERGE_PR_SCRIPT="$tmp/merge-pr.sh" MERGE_ARGS="$tmp/args" GIT_DOWN_COUNT="$tmp/git-down"
+export PATH="$tmp/bin:$PATH" MERGE_PR_SCRIPT="$tmp/merge-pr.sh" MERGE_ARGS="$tmp/args" GIT_DOWN_COUNT="$tmp/git-down" T0_READ="$tmp/t0-read"
 
 expect() {
   local expected=$1 message=$2
   local status=0
-  rm -f "$MERGE_ARGS"
+  rm -f "$MERGE_ARGS" "$T0_READ"
   (cd "$tmp/repo" && "$root/tools/merge-ready-pr.sh" 42 --repo upstream/project --confirm) >"$tmp/output" 2>&1 || status=$?
   if [[ $status -ne $expected ]] || ! grep -Fq -- "$message" "$tmp/output" "$MERGE_ARGS" 2>/dev/null; then
     cat "$tmp/output" >&2
@@ -130,6 +137,10 @@ BROKEN=comments expect 2 'merge-ready: GitHub was down: could not read repos/ups
 # the workflow comments only the last "merge-ready:" line
 grep '^merge-ready: ' "$tmp/output" | tail -1 | grep -q 'GitHub was down' || {
   echo 'FAIL a later line hid the name of the failed GitHub call' >&2; exit 1; }
+T0=failure expect 3 'merge-ready: the T0 check on GitHub did not pass for head (failure)'
+[ ! -e "$MERGE_ARGS" ]
+MOVED=1 expect 3 'merge-ready: the head moved during the wait for the T0 check'
+[ ! -e "$MERGE_ARGS" ]
 BROKEN=pull expect 2 'merge-ready: could not read the pull request'
 for at in 'api repos/upstream/project/pulls/42' /files '/commits?' /check-runs /comments /reviews; do
   echo 0 >"$DOWN_COUNT"

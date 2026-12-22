@@ -191,7 +191,7 @@ local_sha=$(git -C "$worktree" rev-parse HEAD)
 [ "$local_sha" = "$head_sha" ] || refuse "worktree HEAD does not match the PR head"
 # Before main is fetched, so that the checks below still compare with the newest main after a wait.
 t0_status=0
-t0_gate "$repo" "$head_sha" || t0_status=$?
+t0_gate "$repo" "$pr" "$head_sha" || t0_status=$?
 [ "$t0_status" != 3 ] || exit 3
 [ "$t0_status" = 0 ] || exit 2
 github_retry 'fetch main' git -C "$worktree" fetch origin || exit 2

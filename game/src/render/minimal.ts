@@ -41,7 +41,7 @@ interface Key {
   top: string;
   low: string;
 }
-const DAY: Key = { lit: "#fffdf8", shade: "#b9c9e4", fog: "#e9ebf0", top: "#7ab4db", low: "#ffecd8" };
+const DAY: Key = { lit: "#fffdf8", shade: "#c9d6ee", fog: "#e9ebf0", top: "#7ab4db", low: "#ffecd8" };
 const NIGHT: Key = { lit: "#8093cf", shade: "#4a5a9a", fog: "#33427a", top: "#121a3a", low: "#3f5290" };
 const _a = new THREE.Color();
 const _b = new THREE.Color();
@@ -115,7 +115,8 @@ uniform float uMinNight[1];
 `;
 export const MIN_SKY = `
   float mn = uMinNight[0];
-  col = mix(uMinLow, uMinTop, smoothstep(0.0, 0.62, el));
+  vec3 minMid = mix(${glsl("#d9e9f1")}, mix(uMinLow, uMinTop, 0.4), mn);
+  col = mix(mix(uMinLow, minMid, smoothstep(0.02, 0.2, el)), uMinTop, smoothstep(0.12, 0.7, el));
   float aura = 0.0;
   vec3 auraC = vec3(0.0);
   float maz = atan(d.x, -d.z);
@@ -250,7 +251,10 @@ export function declutter(scene: THREE.Scene): void {
 export function minimalTree(type: number): THREE.BufferGeometry {
   const parts: [THREE.BufferGeometry, number][] = [];
   if (type === 0) {
-    parts.push([new THREE.ConeGeometry(0.19, 0.92, 14, 1, true).translate(0, 0.54, 0), 1], [new THREE.CylinderGeometry(0.022, 0.022, 0.1, 6, 1, true).translate(0, 0.05, 0), 0]);
+    parts.push(
+      [new THREE.ConeGeometry(0.19, 0.92, 14, 1, true).translate(0, 0.54, 0), 1],
+      [new THREE.CylinderGeometry(0.022, 0.022, 0.1, 6, 1, true).translate(0, 0.05, 0), 0],
+    );
   } else if (type === 1) {
     const pts = [
       [0.17, 0],
@@ -320,7 +324,7 @@ export function minimalSpruceParts(baubles: boolean): { geo: THREE.BufferGeometr
   const tiers = [
     [1.05, 1.9, 0.55],
     [0.82, 1.7, 1.75],
-    [0.56, 1.6, 2.95],
+    [0.56, 2.1, 2.95],
   ];
   const parts = [
     { geo: new THREE.CylinderGeometry(0.13, 0.13, 0.7, 10).translate(0, 0.35, 0) as THREE.BufferGeometry, color: lin("#a3563c") },

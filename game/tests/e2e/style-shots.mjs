@@ -30,28 +30,49 @@ try {
   for (const s of shots) {
     const info = await page.evaluate(async (s) => {
       const L = window.__levi;
-      const frames = (n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
-      const spawn = (id) => { const p = L.world.features.spawns.find((v) => v.id === id); return [p.x, p.z]; };
+      const frames = (n) =>
+        new Promise((r) => {
+          const f = () => (n-- > 0 ? requestAnimationFrame(f) : r());
+          f();
+        });
+      const spawn = (id) => {
+        const p = L.world.features.spawns.find((v) => v.id === id);
+        return [p.x, p.z];
+      };
       const at = typeof s.at === "string" ? spawn(s.at) : s.at;
       L.state.time = s.time * 60;
       L.commands.push({ type: "teleport", x: at[0], z: at[1], yaw: s.yaw });
       await frames(8);
       const c = L.avatar.look.jacket.constructor;
-      for (const [k, v] of Object.entries(s.look ?? {})) L.avatar.look[k] = typeof v === 'string' ? new c(v) : v;
-      if (s.ski) { L.setup.ski(); await frames(90); }
-      else if (L.state.player.mode === 'ski') { L.commands.push({ type: 'toggleSkis' }); await frames(90); L.state.stats.hasSkis = false; }
+      for (const [k, v] of Object.entries(s.look ?? {})) L.avatar.look[k] = typeof v === "string" ? new c(v) : v;
+      if (s.ski) {
+        L.setup.ski();
+        await frames(90);
+      } else if (L.state.player.mode === "ski") {
+        L.commands.push({ type: "toggleSkis" });
+        await frames(90);
+        L.state.stats.hasSkis = false;
+      }
       const p = L.state.player;
-      L.rig.yaw = s.yaw; L.rig.autoFollow = false; L.rig.snap();
+      L.rig.yaw = s.yaw;
+      L.rig.autoFollow = false;
+      L.rig.snap();
       await frames(s.settle ?? 25);
       L.state.time = s.time * 60;
       await frames(2);
       return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, mode: p.mode, speed: p.speed };
     }, s);
-    for (const [k, ms] of s.keys ?? []) { await page.keyboard.down(k); await page.waitForTimeout(ms); }
+    for (const [k, ms] of s.keys ?? []) {
+      await page.keyboard.down(k);
+      await page.waitForTimeout(ms);
+    }
     const drawn = await page.evaluate((s) => {
-      const L = window.__levi, p = L.state.player, c = L.camera;
+      const L = window.__levi,
+        p = L.state.player,
+        c = L.camera;
       const [a, u, f, la, lu, lf] = s.cam;
-      const F = [-Math.sin(p.yaw), -Math.cos(p.yaw)], R = [Math.cos(p.yaw), -Math.sin(p.yaw)];
+      const F = [-Math.sin(p.yaw), -Math.cos(p.yaw)],
+        R = [Math.cos(p.yaw), -Math.sin(p.yaw)];
       const w = (a, u, f) => [p.x + R[0] * a + F[0] * f, p.y + u, p.z + R[1] * a + F[1] * f];
       c.fov = s.fov ?? 40;
       c.updateProjectionMatrix();
@@ -66,7 +87,19 @@ try {
       const r = L.renderer.info;
       const url = L.renderer.domElement.toDataURL("image/png");
       window.__e2eDraw = 0;
-      return { url, v: +p.speed.toFixed(1), px: p.x, pz: p.z, calls: r.render.calls, tris: r.render.triangles, textures: r.memory.textures, aurora: (() => { const o = L.scene.getObjectByName('aurora'); return o && [o.layers.mask, o.visible]; })() };
+      return {
+        url,
+        v: +p.speed.toFixed(1),
+        px: p.x,
+        pz: p.z,
+        calls: r.render.calls,
+        tris: r.render.triangles,
+        textures: r.memory.textures,
+        aurora: (() => {
+          const o = L.scene.getObjectByName("aurora");
+          return o && [o.layers.mask, o.visible];
+        })(),
+      };
     }, s);
     fs.writeFileSync(path.join(out, `${s.name}.png`), Buffer.from(drawn.url.split(",")[1], "base64"));
     for (const [k] of s.keys ?? []) await page.keyboard.up(k);

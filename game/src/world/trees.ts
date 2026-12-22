@@ -822,22 +822,23 @@ export class Forest {
       mat.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + MIN_TREE).replace("#include <color_vertex>", MIN_CROWN);
       };
-    } else mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uSnowCover = this.snowCover;
-      sh.uniforms.uWind = this.wind;
-      sh.uniforms.uFill = this.fill;
-      sh.uniforms.uFillColor = this.fillColor;
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
-        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
-      sh.vertexShader = sh.vertexShader
-        .replace(
-          "#include <common>",
-          "#include <common>\nuniform float uWind; uniform float uSnowCover; uniform float uFill;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
-        )
-        .replace(
-          "#include <color_vertex>",
-          `#include <color_vertex>
+    } else
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uSnowCover = this.snowCover;
+        sh.uniforms.uWind = this.wind;
+        sh.uniforms.uFill = this.fill;
+        sh.uniforms.uFillColor = this.fillColor;
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
+          .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
+        sh.vertexShader = sh.vertexShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nuniform float uWind; uniform float uSnowCover; uniform float uFill;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
+          )
+          .replace(
+            "#include <color_vertex>",
+            `#include <color_vertex>
 #if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
 {
   vec3 ic = instanceColor.xyz;
@@ -859,10 +860,10 @@ export class Forest {
   vColor.rgb = cc * mix(ic, vec3(il), max(snowy * (1.0 - bare), smoothstep(0.0, 0.3, rime)));
 }
 #endif`,
-        )
-        .replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
+          )
+          .replace(
+            "#include <begin_vertex>",
+            `#include <begin_vertex>
 #ifdef USE_INSTANCING
 {
   // per-tree silhouette: ragged, asymmetric crown and a slightly curved stem
@@ -889,8 +890,8 @@ export class Forest {
   transformed.z += sway * 0.6 * cos(ph * 0.7);
 }
 #endif`,
-        );
-    };
+          );
+      };
     mat.customProgramCacheKey = () => "tree-wind";
     this.material = mat;
     this.impostorMat = this.makeImpostorMaterial();
@@ -1066,7 +1067,12 @@ vec3 toCam = cameraPosition - impP; toCam.y = 0.0; toCam = normalize(toCam + vec
 vec3 transformedNormal = normalize((viewMatrix * vec4(normalize(toCam * 0.45 + vec3(0.0, 0.9, 0.0)), 0.0)).xyz);`,
         )
         .replace("#include <uv_vertex>", `vMapUv = vec2((floor(instanceColor.g * 3.0 + 0.5) + uv.x) / 4.0, uv.y);`)
-        .replace("#include <color_vertex>", MINIMAL ? "vColor.rgb = minTree(instanceMatrix[3].xz, instanceMatrix[3].y, floor(instanceColor.g * 3.0 + 0.5));" : "vColor.rgb = vec3(instanceColor.r);")
+        .replace(
+          "#include <color_vertex>",
+          MINIMAL
+            ? "vColor.rgb = minTree(instanceMatrix[3].xz, instanceMatrix[3].y, floor(instanceColor.g * 3.0 + 0.5));"
+            : "vColor.rgb = vec3(instanceColor.r);",
+        )
         .replace(
           "#include <project_vertex>",
           `vec3 impR = vec3(toCam.z, 0.0, -toCam.x);

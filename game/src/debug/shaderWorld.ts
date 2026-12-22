@@ -22,6 +22,7 @@ import { Graphics } from "../render";
 import { quality } from "../render/quality";
 import { makeUfo } from "../ufo/model";
 import { loadWorld } from "../world";
+import { panoramaMaterial } from "../world/tuikkuView";
 import { showBeasts } from "./beastShow";
 
 type World = Awaited<ReturnType<typeof loadWorld>>;
@@ -68,9 +69,18 @@ function addEffects(scene: THREE.Scene, world: World): void {
   );
 }
 
+/** The mountain-top windows and the lit dance floor belong to other venues than the one built here. */
+function otherRooms(): THREE.Object3D[] {
+  const view = panoramaMaterial();
+  if (!view) throw new Error("the panorama was not painted");
+  const floor = new THREE.InstancedMesh(new THREE.BoxGeometry(), artMaterial("danceFloor", new THREE.MeshBasicMaterial()), 1);
+  floor.setColorAt(0, new THREE.Color(1, 0, 0));
+  return [new THREE.Mesh(new THREE.PlaneGeometry(), view.mat), floor];
+}
+
 function clubRoom(): THREE.Scene {
   const room = new THREE.Scene();
-  room.add(buildInterior(makeLayout({ id: "shader-check", kind: "club", name: "Bunker", area: 0 })).root);
+  room.add(buildInterior(makeLayout({ id: "shader-check", kind: "club", name: "Bunker", area: 0 })).root, ...otherRooms());
   new AvantoWater(room, 0, 0, 1, 1, new THREE.Vector3(1, 1, 1));
   return room;
 }

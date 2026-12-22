@@ -1,3 +1,4 @@
+import { HeardLimit } from "../net/heard";
 import type { FlipState, VehicleKind, VehicleState } from "../sim/driveTypes";
 import { isMoving, VEHICLE_SPECS } from "../sim/vehicleBase";
 
@@ -16,6 +17,8 @@ const ANSWER_SPREAD_MS = 1500;
 const MAX_CM = 1_000_000;
 const MAX_LEFT = 6;
 const DENT_STEPS = 15;
+/** just back in the room, I may hear of a car that was taken while I was away, from a driver who is far off by now */
+const CATCH_UP_MS = 60_000;
 
 export interface LeftCar {
   owner: number;
@@ -35,6 +38,7 @@ export interface LeftCar {
 }
 
 type Data = (number | string)[];
+type Near = (from: number, at: { x: number; z: number } | { mine: number }) => boolean;
 type Send = (op: "join" | "mark" | "leave", data: Data) => boolean;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -113,10 +117,14 @@ export class LeftCars {
   private drivenAt = new Map<number, number>();
   private ask = false;
   private answerAt = 0;
+  private justIn = false;
+  private catchUpTill = 0;
+  private readonly asks = new HeardLimit(3, 60);
 
   constructor(
     private send: Send,
     private random: () => number = Math.random,
+    private near: Near = () => true,
   ) {}
 
   welcome(resumed: boolean): void {
@@ -127,23 +135,32 @@ export class LeftCars {
     if (resumed) for (const t of this.taken.values()) t.due = true;
     else this.taken.clear();
     this.ask = true;
+    this.justIn = true;
     this.answerAt = 0;
   }
 
   receive(from: number, self: number, op: string, data: unknown, now: number, current: number): void {
     if (op === "join") {
       for (const [k, c] of this.others) if (c.owner === from) this.others.delete(k);
+      if (!this.asks.ok(from, now / 1000)) return;
       this.answerAt ||= now + ANSWER_MIN_MS + this.random() * ANSWER_SPREAD_MS;
     } else if (op === "mark") {
       const c = decodeLeft(from, data);
       if (c) this.marked(leftKey(from, c.car), c);
     } else if (op === "leave" && Array.isArray(data) && Number.isInteger(data[0])) {
       const owner = Number.isInteger(data[1]) ? data[1] : from;
+      if (owner !== from && !this.believes(from, self, owner, data[0], now)) return;
       if (owner !== self) this.left(leftKey(owner, data[0]), from, self, owner, data.length > 1);
       else if (data[0] === current && !this.lost.has(current)) this.refuse.add(current);
       // tick then says it is gone as well, which overrules a last report of mine that crossed this message
       else if (this.said.has(data[0])) this.lost.add(data[0]);
     }
+  }
+
+  private believes(from: number, self: number, owner: number, car: number, now: number): boolean {
+    if (this.justIn || now < this.catchUpTill) return true;
+    const at = owner === self ? { mine: car } : this.others.get(leftKey(owner, car));
+    return !at || this.near(from, at);
   }
 
   private marked(key: string, c: LeftCar): void {
@@ -194,6 +211,10 @@ export class LeftCars {
   /** At most one message a call: the relay takes three a second from a player, for every feature together. */
   tick(vehicles: readonly VehicleState[], current: number, self: number, now: number): void {
     if (current >= 0) this.drivenAt.set(current, now);
+    if (this.justIn) {
+      this.justIn = false;
+      this.catchUpTill = now + CATCH_UP_MS;
+    }
     if (this.ask) {
       this.ask = !this.send("join", []);
       return;

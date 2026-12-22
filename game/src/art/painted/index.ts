@@ -1,7 +1,7 @@
 import { type IUniform, Matrix4 } from "three";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { drawAnimal } from "./animals";
-import { BRUSH_FS, SHOW_FS } from "./brush";
+import { BRUSH_FS, SHOW_FS, UNLINED } from "./brush";
 import { dabTexture } from "./dabs";
 import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
 import { PAINTED_LOW_TONE, paintedTone, patchPaintedTone } from "./low";
@@ -107,7 +107,7 @@ export default {
     },
   },
   values: {
-    outline: (today) => ({ ...today, line: 1, ao: 0 }),
+    outline: (today) => ({ ...today, line: today.allowed ? 1 : UNLINED, ao: 0 }),
     vehiclePart,
     parkedPart,
     sunLift: () => 0,

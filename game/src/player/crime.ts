@@ -140,6 +140,7 @@ const CUSTOMERS = [
 const V = new THREE.Vector3();
 const V2 = new THREE.Vector3();
 const VIEW_R = 150;
+const BEHIND = 0.5;
 
 export class CrimeGlue implements StrikeHooks {
   readonly blood: BloodFx;
@@ -606,8 +607,7 @@ export class CrimeGlue implements StrikeHooks {
       if (d > pd || d < 0.2) continue;
       const bfx = -Math.sin(b.yaw),
         bfz = -Math.cos(b.yaw);
-      // they face away from you (behind or beside them, never in front of their face), and you roughly face them
-      if ((bfx * dx + bfz * dz) / d < 0.05 || (fx * dx + fz * dz) / d < 0.3) continue;
+      if ((bfx * dx + bfz * dz) / d < BEHIND || (fx * dx + fz * dz) / d < 0.3) continue;
       pd = d;
       pb = b;
     }

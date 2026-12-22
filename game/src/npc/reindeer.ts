@@ -331,20 +331,24 @@ export class Reindeer {
     // spawnHidden also looks 4 s ahead, so it never lets a herd in for a driver coming straight at the place
     const far = dist2(x - c.cam.x, z - c.cam.z) > CALL_FAR_M;
     if (!c.fill && !far && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) return;
-    for (let h = 0; h < HERDS; h++) {
-      if (!this.deer.every((d) => !d.active || d.herd !== h || (this.unwatched(c, d) && !this.calledTo(d)))) continue;
-      for (const d of this.deer) if (d.herd === h) d.active = false;
-      this.herdX[h] = x;
-      this.herdZ[h] = z;
-      this.placeHerd(h, x, z, 3 + this.rng.int(5));
-      return;
-    }
+    let h = this.freeHerd(c, true);
+    if (h < 0) h = this.freeHerd(c, false);
+    if (h < 0) return;
+    for (const d of this.deer) if (d.herd === h) d.active = false;
+    this.herdX[h] = x;
+    this.herdZ[h] = z;
+    this.placeHerd(h, x, z, 3 + this.rng.int(5));
   }
 
-  private calledTo(d: Deer): boolean {
+  private freeHerd(c: Ctx, keepPassed: boolean): number {
+    for (let h = 0; h < HERDS; h++) if (this.deer.every((d) => !d.active || d.herd !== h || (this.unwatched(c, d) && !this.calledTo(d, keepPassed)))) return h;
+    return -1;
+  }
+
+  private calledTo(d: Deer, evenPassed: boolean): boolean {
     const { called } = this;
     for (let i = 0; i < called.length; i += 2)
-      if (dist2(called[i] - d.x, called[i + 1] - d.z) < CALL_THERE_M && !this.hasPassed(called[i], called[i + 1])) return true;
+      if (dist2(called[i] - d.x, called[i + 1] - d.z) < CALL_THERE_M && (evenPassed || !this.hasPassed(called[i], called[i + 1]))) return true;
     return false;
   }
 

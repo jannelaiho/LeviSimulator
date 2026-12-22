@@ -14,7 +14,8 @@ export function outlook(now: number, season: SeasonId | null): string {
       if (ev.start <= now) return "The cold snap is on. Come back when it gets dark.";
       return `Not tonight's air. A cold snap comes ${WHEN[d - day]} at ${clockOf(ev.start)}.`;
     }
-    const still = (d - 1) * 1440 + STILL_FROM_H * 60;
+    const dark = (d - 1) * 1440 + STILL_FROM_H * 60;
+    const still = ev?.kind === "blizzard" ? Math.max(dark, Math.ceil(ev.end / 60) * 60) : dark;
     if (!isStillNight(d) || still <= now) continue;
     return d === day
       ? `Tonight will be still and clear. Come back at ${clockOf(still)}.`

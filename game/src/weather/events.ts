@@ -126,10 +126,10 @@ export function forecastLine(day: number, season: SeasonId | null): string {
   if (sun) return `The sun is back: up ${clock(sunRises(sun))}–${clock(sunSets(sun))}, clear, seen from the top of the fell`;
   const prev = eventOfDay(day - 1, season);
   const t = fmtTemp(baseTemp(D + 13 * 60, season));
-  if (ev?.kind === "blizzard") return `Blizzard ${hhmm(ev.start)}–${hhmm(ev.end)}, upper lifts closed, ${t}`;
-  if (ev?.kind === "cold") return "Cold snap −30 °C, clear, strong aurora tonight";
-  if (ev?.kind === "bluebird") return `Bluebird day: sun ${hhmm(ev.start)}–${hhmm(ev.end)}, ${t}, bring sunglasses`;
   const later = isStillNight(day) ? ", still and clear after dark" : "";
+  if (ev?.kind === "blizzard") return `Blizzard ${hhmm(ev.start)}–${hhmm(ev.end)}, upper lifts closed, ${t}${later}`;
+  if (ev?.kind === "cold") return "Cold snap −30 °C, clear, strong aurora tonight";
+  if (ev?.kind === "bluebird") return `Bluebird day: sun ${hhmm(ev.start)}–${hhmm(ev.end)}, ${t}, bring sunglasses${later}`;
   if (prev?.kind === "blizzard") return `Fresh powder morning, calm, ${t}${later}`;
   const r = hash01(day, 11, SALT);
   const sky =

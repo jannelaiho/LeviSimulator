@@ -81,6 +81,20 @@ ok(M.nightOf(1440 * 5 + 23 * 60) !== M.nightOf(1440 * 6 + 20 * 60), "the next ev
   ok(M.outlook(evening(d, 12), "kaamos") === "Tonight will be still and clear. Come back at 18:00.", "the post says it is tonight");
   ok(M.outlook(evening(d - 1, 23), "kaamos").includes("night comes tomorrow at 18:00"), "or tomorrow");
   ok(M.outlook(evening(d - 2, 23), "kaamos").includes("the day after tomorrow"), "or the day after");
+  const stormy = Array.from({ length: 6000 }, (_, i) => D + i * 3).filter((q) => M.stillNight(evening(q, 22)) === 1);
+  for (const kind of ["blizzard", "bluebird"]) {
+    const some = stormy.filter((q) => M.eventOfDay(q, "kaamos")?.kind === kind);
+    ok(some.length > 0 && some.every((q) => M.forecastLine(q, "kaamos").endsWith("still and clear after dark")), `the forecast says so on a ${kind} day too`);
+  }
+  const late = stormy.map((q) => M.eventOfDay(q, "kaamos")).filter((e) => e?.kind === "blizzard" && e.end % 1440 > 18 * 60);
+  ok(late.length > 0, "some blizzards end after 18:00 on a still night");
+  ok(
+    late.every((e) => {
+      const at = `Tonight will be still and clear. Come back at ${Math.ceil((e.end % 1440) / 60)}:00.`;
+      return M.outlook(e.end - 180, "kaamos") === at && M.outlook(e.end - 5, "kaamos") === at;
+    }),
+    "and the post then names the hour after the blizzard",
+  );
   let told = 0;
   for (let i = 0; i < 400; i++) for (const h of [1, 9, 17, 23]) told += M.outlook(evening(D + i, h), "spring").includes("Wind or cloud") ? 0 : 1;
   ok(told === 1600, "there is always a night to wait for");

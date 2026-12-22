@@ -337,6 +337,17 @@ const ctx = (over = {}) => ({
       "two warned places never take each other's herd",
     );
   }
+  {
+    const spare = new M.Reindeer(flat, 5);
+    spare.placeHerd(0, 0, -300, 4);
+    spare.called.push(0, -300);
+    const step = (pz) => spare.stepCalled(ctx({ dt: 1, pz, cam: new THREE.Vector3(0, 0, pz), frustum: { intersectsSphere: () => false } }));
+    step(-280);
+    spare.called.push(0, -700);
+    step(-420);
+    ok(spare.nearest(0, -700, 50, seen) < 50, "a new warning ahead gets a herd");
+    ok(spare.nearest(0, -300, 50, seen) < 50, "and the place just passed keeps its own while other herds are free");
+  }
   ok(herdAt(300, -300).activeCount === 0, "never while the player looks at the place");
   ok(herdAt(0, -540).activeCount >= 3, "but far down the road it may appear");
   ok(herdAt(700, 0).activeCount === 0, "not where it would be cleared away again");

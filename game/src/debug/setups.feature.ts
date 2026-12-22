@@ -144,6 +144,10 @@ export default defineFeature("setups", {
         ctx.push({ type: "drive", cmd: { a: "enterNpc", kind, x: p.x, z: p.z, yaw: p.yaw, color: "#b02a2a" } });
         return true;
       },
+      traffic(x: number | null, z = 0, yaw = 0): Result {
+        ctx.npcs.traffic.pose(x === null ? null : { x, z, yaw });
+        return true;
+      },
       async interior(venueId: string, pointKind = ""): Promise<Result> {
         const door = ctx.simWorld.features.venues.find((v) => v.id === venueId)?.door ?? null;
         if (!door) return `unknown venue ${venueId}`;

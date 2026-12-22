@@ -360,7 +360,7 @@ export class RadialWheel {
   }
 
   private spokes(n: number): string {
-    const line = "rgba(255,255,255,.13)";
+    const line = "var(--wheel-line,rgba(255,255,255,.13))";
     if (this.g.rx === this.g.ry && !this.edges) {
       const w = 360 / (n || 1);
       return `repeating-conic-gradient(from ${-w / 2}deg, ${line} 0deg ${SPOKE_DEG}deg, transparent ${SPOKE_DEG}deg ${w}deg)`;
@@ -386,7 +386,7 @@ export class RadialWheel {
         from += (w - max) / 2;
         w = max;
       }
-      this.hl.style.background = `conic-gradient(from ${from}deg, rgba(233,240,244,.9) 0deg ${w}deg, transparent ${w}deg)`;
+      this.hl.style.background = `conic-gradient(from ${from}deg, var(--wheel-on,rgba(233,240,244,.9)) 0deg ${w}deg, transparent ${w}deg)`;
       this.hl.style.opacity = "1";
     } else this.hl.style.opacity = "0";
     this.stick.style.transform = `translate(${this.vx * 0.55}px, ${this.vy * 0.55}px)`;

@@ -271,7 +271,8 @@ const ok = (c, m) => {
     if (lay.lights.length > M.ROOM_LIGHTS) tooManyLights.push(`${v.name} (${lay.lights.length})`);
     const before = JSON.stringify(lay.lights);
     const lamps = M.animeLamps(lay);
-    if (lamps.length > M.ROOM_LIGHTS || lamps.length < lay.lights.length || JSON.stringify(lay.lights) !== before) animeOff.push(v.name);
+    const lost = lay.lights.filter((l) => !lamps.some((a) => a.x === l.x && a.y === l.y && a.z === l.z)).length;
+    if (lamps.length > M.ROOM_LIGHTS || lost !== (v.id === "v18" ? 1 : 0) || JSON.stringify(lay.lights) !== before) animeOff.push(v.name);
     const bars = lay.points.filter((p) => p.kind === "bar");
     for (const s of lay.props.filter((p) => p.t === "backbar")) {
       shelves++;
@@ -310,7 +311,10 @@ const ok = (c, m) => {
     `every bar shelf shows its bottles to the customers (${shelves})${wrongWay.length ? `: not ${wrongWay.join("; ")}` : ""}`,
   );
   ok(tooManyLights.length === 0, `no venue asks for more than ${M.ROOM_LIGHTS} lights${tooManyLights.length ? `: not ${tooManyLights.join("; ")}` : ""}`);
-  ok(animeOff.length === 0, `the anime lamps keep every venue's own lights and the limit${animeOff.length ? `: not ${animeOff.join("; ")}` : ""}`);
+  ok(
+    animeOff.length === 0,
+    `the anime lamps keep the limit and every venue's own lights, but for the one the techno bar takes over${animeOff.length ? `: not ${animeOff.join("; ")}` : ""}`,
+  );
   ok(noFace.length === 0, `every room counter has a customer side${noFace.length ? `: not ${noFace.join("; ")}` : ""}`);
   ok(noStand.length === 0, `every room counter can be stood at${noStand.length ? `: not ${noStand.join("; ")}` : ""}`);
   ok(oldBehind > 10, `the old circle reached behind the counter at many counters (${oldBehind})`);

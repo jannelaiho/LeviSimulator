@@ -596,16 +596,46 @@ export const visibleCentre = (page, selector) =>
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }, selector);
 
+// WebKit has no CDP touch input, so the page makes the events, and the click that a still finger ends in
+function syntheticFinger([type, id, p]) {
+  window.__e2eFingers ??= new Map();
+  const fingers = window.__e2eFingers;
+  if (type === "touchStart") {
+    fingers.set(id, { target: document.elementFromPoint(p.x, p.y) ?? document.body, x0: p.x, y0: p.y, alone: true });
+    if (fingers.size > 1) for (const f of fingers.values()) f.alone = false;
+  }
+  const finger = fingers.get(id);
+  Object.assign(finger, { x: p.x, y: p.y });
+  // WebKit refuses new Touch(), so these are plain objects on a plain event
+  const touch = ([identifier, f]) => ({ identifier, target: f.target, clientX: f.x, clientY: f.y, pageX: f.x + scrollX, pageY: f.y + scrollY });
+  const list = (touches) => Object.assign(touches, { item: (i) => touches[i] ?? null });
+  const changed = touch([id, finger]);
+  if (type === "touchEnd") fingers.delete(id);
+  const down = [...fingers];
+  const event = Object.defineProperties(new Event(type.toLowerCase(), { bubbles: true, cancelable: true, composed: true }), {
+    changedTouches: { value: list([changed]) },
+    touches: { value: list(down.map(touch)) },
+    targetTouches: { value: list(down.filter(([, f]) => f.target === finger.target).map(touch)) },
+  });
+  const plain = finger.target.dispatchEvent(event);
+  if (type === "touchStart") finger.held = !plain;
+  if (type === "touchEnd" && plain && !finger.held && finger.alone && Math.hypot(p.x - finger.x0, p.y - finger.y0) < 10) finger.target.click?.();
+}
+
 // each event names one finger only: a finger left out of a touchMove stays down, and a touchEnd lifts just the one it names
 export async function touchHands(page) {
-  const cdp = await page.context().newCDPSession(page);
+  const webkit = page.context().browser().browserType().name() === "webkit";
+  const cdp = webkit ? null : await page.context().newCDPSession(page);
   const fingers = new Map();
   const spot = async (at) => {
     const p = typeof at === "string" ? await visibleCentre(page, at) : at;
     if (!p) throw new Error(`nothing to touch at ${at}`);
     return { x: p.x, y: p.y };
   };
-  const send = (type, id, p) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ ...p, id, radiusX: 8, radiusY: 8, force: 1 }] });
+  const send = (type, id, p) =>
+    webkit
+      ? page.evaluate(syntheticFinger, [type, id, p])
+      : cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ ...p, id, radiusX: 8, radiusY: 8, force: 1 }] });
   const hands = {
     async down(id, at) {
       const p = await spot(at);

@@ -37,7 +37,7 @@ import { playerShirt, shirtLook } from "../npc/shirt";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { downGetUp } from "../sim/fall";
 import { jumpLevel } from "../sim/jumpCharge";
-import { peePose } from "./emotes";
+import { buskPose, peePose } from "./emotes";
 import { benchPose } from "./sit";
 import { NUM_KEYS, ROOT_KEYS } from "./poseKeys";
 import { kickSledPose, sledRidePose } from "./ridePose";
@@ -502,12 +502,7 @@ export class Avatar {
       rate = 24;
     }
     if (h.busk > 0 && mode === "walk") {
-      t.shL = t.shR = 1.0 + 0.25 * Math.sin(time * 3);
-      t.armOutL = t.armOutR = 0.7;
-      t.elbowL = t.elbowR = 0.5;
-      t.headPitch -= 0.25;
-      t.expr = 1;
-      t.rootRoll += Math.sin(time * 2.2) * 0.06;
+      buskPose(t, time);
     }
     return rate;
   }

@@ -74,6 +74,8 @@ export interface GuideEntry {
   on?: boolean;
   /** its place moves every day, so the big map's list, which is made once, leaves it out */
   daily?: boolean;
+  /** good in the evening and at night: its tip comes before the others then */
+  night?: boolean;
   at?: (c: GuideCtx) => Pos | null;
   open?: (c: GuideCtx) => boolean;
   done?: (c: GuideCtx) => boolean;
@@ -108,6 +110,7 @@ const jobDoors = (c: GuideCtx): Pos[] =>
     return v ? [{ x: v.door[0], z: v.door[1] }] : [];
   });
 const rental = (c: GuideCtx) => venue(c.world, /./, "rental");
+export const atNight = (h: number): boolean => between(h, 18, 6);
 const between = (h: number, a: number, b: number) => (a <= b ? h >= a && h < b : h >= a || h < b);
 const tour = (id: TourId, icon: string, pitch: string): GuideEntry =>
   !TOURS[id]
@@ -264,6 +267,7 @@ export const ENTRIES: GuideEntry[] = [
   tour("safari", "🏍", "A guided snowmobile convoy to the lean-to. Stay behind Jorma. Sausage included."),
   tour("reindeer", "🦌", "A slow sleigh lap behind Tauno, lichen for the herd, hot juice in the kota."),
   {
+    night: true,
     ...tour("aurora", "🌌", "Out to the dark lake shore to wait for the northern lights. Nature guarantees nothing."),
     tip: (c, d) => (between(c.hour, 17, 6) ? `The aurora hunt runs tonight until 06:00. The base is ${d}.` : null),
   },
@@ -579,6 +583,7 @@ export const ENTRIES: GuideEntry[] = [
     when: "Nightly 19:00–22:30",
     price: "Free",
     how: "E at the KARAOKE sign · ← ↓ ↑ → on the beat",
+    night: true,
     at: (c) => pt(c.places?.karaoke?.door),
     open: (c) => c.live("karaoke"),
     done: (c) => c.ach("karaoke"),
@@ -595,8 +600,10 @@ export const ENTRIES: GuideEntry[] = [
     price: "Coat check €3",
     how: "E at the door · E on the dance floor",
     at: (c) => kindNear(c, "club"),
+    night: true,
     open: (c) => c.hour >= 21 || c.hour < 3.5,
     done: (c) => c.ach("kippis") || c.ach("legend"),
+    tip: (_c, d) => `The clubs are open until half past three. The nearest is ${d}, and so is its queue.`,
   },
   {
     id: "conga",
@@ -620,6 +627,7 @@ export const ENTRIES: GuideEntry[] = [
     when: "Nightly 21:00–02:00",
     price: "Free",
     how: "E at the door",
+    night: true,
     at: (c) => pt(c.places?.arena?.door),
     open: (c) => c.live("live"),
     tip: (c, d) => (c.live("live") ? `There's a live gig at the Areena right now, ${d}.` : null),

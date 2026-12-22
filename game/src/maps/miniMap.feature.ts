@@ -20,7 +20,7 @@ export default defineFeature("miniMap", {
       () => mini.visible,
       (on) => mini.setOn(on),
     );
-    ctx.onFrame("late", (f) => mini.update(f.dt, f.state, f.playing && !f.paused));
+    ctx.onFrame("late", (f) => mini.update(f.dt, f.state, f.playing && !f.paused && !ctx.maybe("airport")?.away(f.state)));
     return mini;
   },
 });

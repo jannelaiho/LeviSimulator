@@ -465,9 +465,10 @@ const advance = (s, ...ps) => {
   for (let i = 0; i < 70; i++) {
     book.progress(100 + i, t);
     book.villager(-1, 50, t);
-    book.villagerDone(-2, 30, t);
+    book.villager(-2, i, t);
     run(1);
   }
+  check(!stuck.racers[2].out, "one who is still on the way down after a minute is not");
   check(stuck.racers[1].out && stuck.phase === "run", "a villager who gets stuck is out, and the player races on");
   book.leave(t);
   book.leave(t);

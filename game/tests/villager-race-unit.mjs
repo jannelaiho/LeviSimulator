@@ -161,15 +161,61 @@ for (const [course, seed] of [
 }
 
 {
+  const probe = new M.Skiers(world, 1);
   const bad = courses.filter((course) => {
     const r = race(course, 2, { lineUpOnly: true });
     const close = r.grid.some((a, i) => r.grid.some((b, j) => i < j && Math.hypot(a.x - b.x, a.z - b.z) < 1.5));
-    return !r.called || r.gathered >= 25 || r.popped > 0 || close;
+    const [x, z] = course.pts[0];
+    const field = M.drawField(course.len).map((e) => e.racer);
+    const refused = [-16, -8, 0, 8, 16].some((dx) => [-16, -8, 0, 8, 16].some((dz) => !probe.callRacers(course.id, field, x + dx, z + dz)));
+    return refused || !r.called || r.gathered >= 25 || r.popped > 0 || close;
   });
   check(
     courses.length > 30 && bad.length === 0,
     `on every race course the villagers line up in time, unseen until then and apart${bad.map((c) => ` (not ${c.name})`).join("")}`,
   );
+}
+
+{
+  const course = pick(500);
+  const [a, b] = course.pts;
+  const c = context(a[0], a[1], Math.atan2(a[0] - b[0], a[1] - b[1]));
+  const skiers = new M.Skiers(world, 4);
+  const racers = () => skiers.skiers.filter((s) => s.active && s.racer);
+  const call = () => {
+    const field = drawAll(course, Math.random, false).map((e) => e.racer);
+    skiers.callRacers(course.id, field, c.px, c.pz);
+    return field;
+  };
+  const wait = (s) => {
+    let step = 0;
+    for (let t = 0; t < s; t += DT) {
+      const before = racers().map((q) => [q, q.x, q.z]);
+      skiers.update(c);
+      for (const [q, x, z] of before) if (q.v < 4) step = Math.max(step, Math.hypot(q.x - x, q.z - z));
+    }
+    return step;
+  };
+  const first = call();
+  wait(1.5);
+  const walking = racers().length;
+  const second = call();
+  const step = wait(30);
+  check(
+    walking > 0 && racers().length === 4 && racers().every((q) => second.includes(q.racer)),
+    "a race called off and started again at once has only its own villagers",
+  );
+  check(second.every((r) => r.phase === "ready") && first.every((r) => r.phase !== "ready"), "and they all line up");
+  check(step < 0.35, `they walk to their place without a jump (longest step ${step.toFixed(2)} m)`);
+  const [quick, late] = [...second].sort((p, q) => p.skill.react - q.skill.react).filter((_, i) => i % 3 === 0);
+  skiers.startRacers();
+  wait((quick.skill.react + late.skill.react) / 2);
+  check(quick.s > 0 && late.s === 0, "a quick starter is off before a slow one");
+  for (const r of second) skiers.freeRacer(r);
+  const third = call();
+  for (const r of third) skiers.freeRacer(r);
+  wait(5);
+  check(racers().length === 0, "nobody walks in for a race that was called off");
 }
 
 {

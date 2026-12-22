@@ -54,6 +54,7 @@ const RACE_HEAD_START_V = 5;
 const RACE_NEAR_M = 10;
 const RACE_FAR_M = 24;
 const RACE_WALK = 2.4;
+const RACE_ROOM_M = 2;
 const RACE_CHOOSY_S = 6;
 const RACE_HEAR_M = 60;
 const PISTE_MU = 0.035;
@@ -579,26 +580,28 @@ export class Skiers {
 
   /** calls racers to the top of a piste: they walk in from out of sight and stand ready beside the player */
   callRacers(pisteId: string, racers: readonly SkiRacer[], px: number, pz: number): boolean {
+    for (const sk of this.skiers) if (sk.racer) this.freeRacer(sk.racer);
+    this.waiting.length = 0;
     this.raceRun = this.runs.findIndex((r) => r.id === pisteId);
     if (this.raceRun < 0) return false;
     const run = this.runs[this.raceRun];
     // a building can stand beside the very top; the line-up is then a little further down
-    const line = RACE_LINES_S.find((s) => this.lineUp(run, s, racers, px, pz));
+    const fits = (room: number) => RACE_LINES_S.find((s) => this.lineUp(run, s, racers, px, pz, room));
+    const line = fits(RACE_ROOM_M) ?? fits(0);
     if (line === undefined) return false;
     this.raceLine = line;
-    this.waiting.length = 0;
     this.waiting.push(...racers);
     return true;
   }
 
-  private lineUp(run: Run, s: number, racers: readonly SkiRacer[], px: number, pz: number): boolean {
+  private lineUp(run: Run, s: number, racers: readonly SkiRacer[], px: number, pz: number, room: number): boolean {
     this.at(run, s, pt);
     let k = 0;
     for (const lane of RACE_LANES) {
       if (k >= racers.length) break;
       const x = pt[0] - pt[3] * lane,
         z = pt[1] + pt[2] * lane;
-      if (dist2(x - px, z - pz) < 2 || this.walls.blocked(x, z, 0.6) >= 0 || this.world.collide(this.probe.set(x, 0, z), 0.6)) continue;
+      if (dist2(x - px, z - pz) < room || this.walls.blocked(x, z, 0.6) >= 0 || this.world.collide(this.probe.set(x, 0, z), 0.6)) continue;
       racers[k++].lane = lane;
     }
     return k >= racers.length;
@@ -1277,6 +1280,8 @@ export class Skiers {
     if (sk.racer) {
       if (d >= 0.6) return false;
       sk.racer.phase = "ready";
+      sk.jx = sk.x - sk.gx;
+      sk.jz = sk.z - sk.gz;
       sk.out = 0;
       sk.v = 0;
       return true;

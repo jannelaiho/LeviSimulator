@@ -179,7 +179,7 @@ export function dayPlan(day: number, P: Places): Happening[] {
       add("santa", "🎅", "Joulupukki's evening round", "at the village square", "elves with gifts, the naughty list is out", P.santa, 17, 18.25, 40);
     if (xm >= 1) add("santa", "🎅", "Joulupukki's late round", "at the village square", "one more lap before the sleigh goes home", P.santa, 20, 21, 30);
   }
-  add("slalom", "⛷️", "Slalom race", `on ${P.slalom.name}`, "register at the race office (E), €150 for the winner", P.slalom.office, 13, 15, 45);
+  add("slalom", "⛷️", "Slalom race", `on ${P.slalom.name}`, "register at the race office (E), €150 and a reindeer for the winner", P.slalom.office, 13, 15, 45);
   if (r(day, "reindeer") < 0.75 || day === 1)
     add("reindeer", "🦌", "Reindeer race", "at the reindeer field", "bets at the stand (E) until 14:20", P.field.stand, 14, 15, 45);
   if (P.sauna && (day === 2 || r(day, "sauna") < 0.5))

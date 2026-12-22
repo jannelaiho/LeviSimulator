@@ -10,6 +10,7 @@ import "./hunt";
 import "./husky";
 import "./minigames";
 import "./pee";
+import "./prizedeer";
 import "./race";
 import "./roadmoose";
 import "./shotski";

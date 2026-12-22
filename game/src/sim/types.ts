@@ -163,6 +163,7 @@ export interface SimState {
   pee?: import("./peeTypes").PeeState;
   minigames?: import("./minigamesTypes").MinigameState;
   fishnet?: import("../fishnet/simTypes").FishnetState;
+  prizeDeer?: import("../prizeDeer/simTypes").PrizeDeerState;
   shotski?: import("./shotskiTypes").ShotSkiState;
   xc?: import("./xcTypes").XcState;
   coat?: import("./coatTypes").CoatState;
@@ -214,6 +215,7 @@ export type Command =
   | import("./bargamesTypes").BarGameCommand
   | { type: "minigame"; cmd: import("./minigamesTypes").MinigameCommand }
   | { type: "fishnet"; cmd: import("../fishnet/simTypes").FishnetCommand }
+  | { type: "prizeDeer"; cmd: import("../prizeDeer/simTypes").PrizeDeerCommand }
   | { type: "shotski"; cmd: import("./shotskiTypes").ShotSkiCommand }
   | import("./congaTypes").CongaCommand
   | { type: "xc"; cmd: import("./xcTypes").XcCommand }

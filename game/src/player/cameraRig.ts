@@ -18,8 +18,22 @@ const TIGHT_FREE = 1.8;
 const TIGHT_PITCH = 1.0;
 /** The picture cuts away what is nearer than 0.3 m, so any closer than this and the head is gone; any higher and a door's canopy is in the way. */
 const HEAD_CLEAR = 1.0;
+// Metres a second the camera comes in when something steps between: quicker than a run, so a wall behind you never catches it.
+const PULL_IN = 9;
+const PULL_IN_FAR = 3;
+const LIFT_RATE = 9;
+const STEEPEST = 1.5;
+const CEILING_GAP = 0.25;
 const AIM_LEAST = 0.45;
 const NO_FACE_PITCH = 1.15;
+
+/** How high the camera goes in a room: with a wall right behind the player it climbs over the head instead of into it. */
+export function overHead(eyeY: number, sinPitch: number, dist: number, ceiling: number): number {
+  const flat = eyeY + sinPitch * dist;
+  if (dist >= HEAD_CLEAR) return flat;
+  const back = dist * dist * (1 - sinPitch * sinPitch);
+  return Math.max(flat, Math.min(eyeY + Math.sqrt(HEAD_CLEAR * HEAD_CLEAR - back), ceiling - CEILING_GAP));
+}
 
 export class CameraRig {
   yaw = 0;
@@ -33,6 +47,7 @@ export class CameraRig {
   private freeDist = NaN;
   private boom = 0;
   private tightK = 0;
+  private lift = 0;
   private hitWall = false;
   /** A wall leaves the camera no room but straight above, where no face is in the picture. */
   overHead = false;
@@ -51,6 +66,8 @@ export class CameraRig {
   private focusK = 0;
   private spdK = 0;
   private lead = 0;
+  /** A fall turns the body round at once; the view keeps looking the way the skis went. */
+  private aimYaw = 0;
   private roll = 0;
   private dip = 0;
   private dipV = 0;
@@ -77,7 +94,7 @@ export class CameraRig {
   follow(heading: number, x: number, z: number, dt: number, always = false): void {
     if (dt > 0 && Number.isFinite(this.lastX)) {
       const v = Math.hypot(x - this.lastX, z - this.lastZ) / dt;
-      this.moveSpeed += (Math.min(v, 40) - this.moveSpeed) * Math.min(1, dt * 8);
+      this.moveSpeed += (Math.min(v, 40) - this.moveSpeed) * (1 - Math.exp(-8 * dt));
     }
     this.lastX = x;
     this.lastZ = z;
@@ -88,7 +105,7 @@ export class CameraRig {
     // walking back towards the camera: don't spin around
     if (!always && Math.abs(d) > 2.2) return;
     const rate = always ? 2 : 1.2 + Math.min(this.moveSpeed, 15) * 0.12;
-    this.yaw += d * Math.min(1, dt * rate);
+    this.yaw += d * (1 - Math.exp(-rate * dt));
   }
 
   private march(
@@ -137,9 +154,10 @@ export class CameraRig {
     intox: number,
     heightAt: (x: number, z: number) => number,
     blocked?: (x: number, z: number, y?: number) => boolean,
+    heading = p.yaw,
   ): void {
     const aim = this.aim;
-    this.readMouse(p, px, pz, mouse, dt);
+    this.readMouse(p, heading, px, pz, mouse, dt);
 
     let dist = p.mode === "lift" ? Math.max(this.dist, 9) : this.dist;
     const shA = this.shoulderOffset(px, py, pz, dt, blocked);
@@ -163,7 +181,7 @@ export class CameraRig {
     const oy = this.yaw + BIG_AIR_SWING * this.bigSide * this.bigK;
     pitch = this.avoidWall(ox, oz, px, py, pz, oy, pitch, dist, dt, heightAt, blocked);
     dist = Math.min(dist, this.boom);
-    const fk = this.aimTarget(px, py, pz, ox, oz, p, sk, skiing, dt);
+    const fk = this.aimTarget(px, py, pz, ox, oz, p, heading, sk, skiing, dt);
     if (fk && this.focus) dist += (3.2 - dist) * fk;
     const sh = 1.1 * fk;
     this.settleCamera(ox, oz, py, pitch, oy, dist, fk, heightAt, intox, time, dt);
@@ -183,7 +201,7 @@ export class CameraRig {
     }
   }
 
-  private readMouse(p: PlayerState, px: number, pz: number, mouse: { dx: number; dy: number; wheel: number }, dt: number): void {
+  private readMouse(p: PlayerState, heading: number, px: number, pz: number, mouse: { dx: number; dy: number; wheel: number }, dt: number): void {
     const aim = this.aim;
     let sm = 1;
     if (aim > 0) {
@@ -197,7 +215,7 @@ export class CameraRig {
     if (aim <= 0) this.dist = THREE.MathUtils.clamp(this.dist * (1 + mouse.wheel * 0.12), 2.5, 40);
 
     this.idle = mouse.dx !== 0 || mouse.dy !== 0 ? 0 : this.idle + dt;
-    if (!this.indoors && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift")) this.follow(p.yaw, px, pz, dt, p.mode === "lift");
+    if (!this.indoors && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift")) this.follow(heading, px, pz, dt, p.mode === "lift");
   }
 
   private shoulderOffset(px: number, py: number, pz: number, dt: number, blocked?: (x: number, z: number, y?: number) => boolean): number {
@@ -249,27 +267,45 @@ export class CameraRig {
       pitch = Math.min(1.3, pitch + TIGHT_PITCH * this.tightK);
       free = this.march(ox, oz, px, pz, oy, pitch, dist, y0, heightAt, blocked);
     }
-    if (!Number.isFinite(this.freeDist)) this.freeDist = free;
+    const fresh = !Number.isFinite(this.freeDist);
+    if (fresh) this.freeDist = free;
     if (aim > 0) this.freeDist = Math.max(this.freeDist, Math.min(free, AIM_LEAST));
-    this.freeDist = free < this.freeDist ? free : this.freeDist + (free - this.freeDist) * (1 - Math.exp(-2.5 * dt));
+    if (free >= this.freeDist) this.freeDist += (free - this.freeDist) * (1 - Math.exp(-2.5 * dt));
+    else this.freeDist = aim > 0 ? free : Math.max(free, this.freeDist - (PULL_IN + PULL_IN_FAR * this.freeDist) * dt);
     this.boom = this.freeDist;
-    if (aim <= 0 && this.freeDist < Math.min(HEAD_CLEAR, dist)) {
-      this.boom = HEAD_CLEAR;
-      pitch = Math.acos(THREE.MathUtils.clamp((Math.cos(pitch) * this.freeDist) / HEAD_CLEAR, 0.02, 1));
+    const room = Math.min(free, this.freeDist);
+    const over = aim <= 0 && room < Math.min(HEAD_CLEAR, dist) ? Math.acos(THREE.MathUtils.clamp((Math.cos(pitch) * room) / HEAD_CLEAR, 0.02, 1)) - pitch : 0;
+    this.lift += (Math.max(0, over) - this.lift) * (fresh ? 1 : 1 - Math.exp(-LIFT_RATE * dt));
+    if (aim > 0 || this.lift < 1e-3) this.lift = 0;
+    if (this.lift > 0) {
+      this.boom = Math.max(this.boom, Math.min(HEAD_CLEAR, dist));
+      pitch = Math.min(pitch + this.lift, Math.max(pitch, STEEPEST));
     }
     this.overHead = this.tightK > 0 && pitch > NO_FACE_PITCH;
     return pitch;
   }
 
-  private aimTarget(px: number, py: number, pz: number, ox: number, oz: number, p: PlayerState, sk: number, skiing: boolean, dt: number): number {
+  private aimTarget(
+    px: number,
+    py: number,
+    pz: number,
+    ox: number,
+    oz: number,
+    p: PlayerState,
+    heading: number,
+    sk: number,
+    skiing: boolean,
+    dt: number,
+  ): number {
     const aim = this.aim;
     this.target.set(px, py + this.lookH, pz);
+    if (skiing) this.aimYaw = heading;
     this.lead += ((skiing ? p.steer : 0) * sk - this.lead) * (1 - Math.exp(-3 * dt));
     if (sk > 0.001 || Math.abs(this.lead) > 0.001) {
-      const fx = -Math.sin(p.yaw),
-        fz = -Math.cos(p.yaw);
-      this.target.x += fx * 2.2 * sk + Math.cos(p.yaw) * this.lead * 1.4;
-      this.target.z += fz * 2.2 * sk - Math.sin(p.yaw) * this.lead * 1.4;
+      const fx = -Math.sin(this.aimYaw),
+        fz = -Math.cos(this.aimYaw);
+      this.target.x += fx * 2.2 * sk + Math.cos(this.aimYaw) * this.lead * 1.4;
+      this.target.z += fz * 2.2 * sk - Math.sin(this.aimYaw) * this.lead * 1.4;
       this.target.y -= 0.2 * sk;
     }
     this.focusK += ((this.focus ? 1 : 0) - this.focusK) * (1 - Math.exp(-5 * dt));

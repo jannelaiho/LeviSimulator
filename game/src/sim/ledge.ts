@@ -1,4 +1,4 @@
-import type { SimState, SimWorld } from "./types";
+import type { PlayerState, SimState, SimWorld } from "./types";
 
 export const LEDGE_M = 0.65;
 
@@ -43,6 +43,26 @@ export function fallOffLedge(s: SimState, w: SimWorld, ox: number, oz: number): 
   p.grounded = false;
   p.vy = 0;
   p.airTime = 0;
-  if (p.mode === "walk") p.perch = { id: 0, px: p.x, pz: p.z, pyaw: p.yaw, vx: 0, vz: 0, car: false, roof: false, cop: false, slick: 0, air: p.y };
+  if (p.mode !== "ski") p.perch = airborne(p);
   return true;
+}
+
+const airborne = (p: PlayerState): NonNullable<PlayerState["perch"]> => ({
+  id: 0,
+  px: p.x,
+  pz: p.z,
+  pyaw: p.yaw,
+  vx: 0,
+  vz: 0,
+  car: false,
+  roof: false,
+  cop: false,
+  slick: 0,
+  air: p.y,
+});
+
+/** Whoever crashes in mid-air keeps falling from there. */
+export function fallFromAir(s: SimState, w: SimWorld): void {
+  const p = s.player;
+  if (!p.grounded && p.y - w.heightAt(p.x, p.z) > LEDGE_M) p.perch = airborne(p);
 }

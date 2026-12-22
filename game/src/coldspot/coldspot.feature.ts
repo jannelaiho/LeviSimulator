@@ -34,7 +34,7 @@ const STILL_MS = 0.7;
 const LEAVE_M = 1;
 const LINE_S = 7;
 const ABOVE_HAND_M = 0.25;
-const FRIENDS_MAX = 8;
+const FRIENDS_MAX = 16;
 const HAND: Equipped = { kind: "empty", id: null };
 
 interface ColdSt {
@@ -214,7 +214,7 @@ function showFriends(st: ColdSt): void {
 function tellFriends(st: ColdSt): void {
   const net = st.ctx.get("net");
   const prev = net.emoteBits;
-  net.emoteBits = () => prev?.() || (st.look ? emoteToBits(COLD_EMOTE) : 0);
+  net.emoteBits = () => (st.look ? emoteToBits(COLD_EMOTE) : (prev?.() ?? 0));
 }
 
 async function askWeek(st: ColdSt): Promise<void> {

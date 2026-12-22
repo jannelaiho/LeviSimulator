@@ -17,7 +17,7 @@ globalThis.screen = { width: 1920, height: 1080 };
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { remoteFooting } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export * as THREE from "three";`,
+    contents: `export { RemotePlayers } from "./src/net/remotes.ts"; export { F, MODES } from "./src/net/protocol.ts"; export { PART } from "./src/npc/rig.ts"; export { remoteFooting } from "./src/net/remotes.ts"; export { ClimbGlue } from "./src/player/climb.ts"; export { newState } from "./src/sim/state.ts"; export { driveOf } from "./src/sim/vehicleBase.ts"; export { emoteToBits } from "./src/player/emotes.ts"; export { COLD_EMOTE } from "./src/coldspot/pose.ts"; export * as THREE from "three";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -89,6 +89,26 @@ const feetAt = (mode, x, y, z) => {
   return r.held.y;
 };
 const near = (a, b) => Math.abs(a - b) < 0.35;
+for (const mode of ["walk", "ski"]) {
+  const real = performance.now;
+  let now = performance.now();
+  performance.now = () => now;
+  r = remotes.add(2, "x", look);
+  const arm = (bits) => {
+    for (let i = 0; i < 30; i++) {
+      now += 100;
+      remotes.ingest(now, [[2, 0, 0, 0, -1000, 0, M.MODES.indexOf(mode), 0, 0, F_GROUNDED | bits, 0, 0, 0, 0, ""]], 1);
+      remotes.update(0.1, 1, cam, 12, false);
+    }
+    return r.drawnPose.elbowR;
+  };
+  const down = arm(0);
+  ok(
+    Math.abs(arm(M.emoteToBits(M.COLD_EMOTE)) - 1.15) < 0.05 && Math.abs(arm(0) - down) < 0.1,
+    `${mode}: a friend holds the arm up while reading a thermometer, and only then`,
+  );
+  performance.now = real;
+}
 for (const mode of ["ski", "walk"]) {
   ok(near(feetAt(mode, 0, 7, -10), 7), `${mode}: someone on the ridge of a roof is drawn on it`);
   ok(near(feetAt(mode, 0, 5, -6.1), 5), `${mode}: and at its eaves`);

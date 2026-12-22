@@ -71,7 +71,7 @@ esac
 
 const calendarDraft =
   '[{"id":42,"draft":true,"tag_name":"v2026.12.07.1","created_at":"2026-12-07T00:00:00Z"},{"id":99,"draft":true,"tag_name":"notes-preview","created_at":"2026-12-08T00:00:00Z"},{"draft":false,"prerelease":false,"tag_name":"v2026.12.06.12","published_at":"2026-12-06T18:24:46Z"}]';
-const run = ({ tagSha = "", tagName = "", mainSha = "deadbeef", publishOnPush = false, releases = calendarDraft } = {}) => {
+const run = ({ tagSha = "", tagName = "", mainSha = "deadbeef", publishOnPush = false, releaseSha = "", releases = calendarDraft } = {}) => {
   const log = path.join(dir, `calls-${Math.random()}`);
   const draftStatus = path.join(dir, `draft-${Math.random()}`);
   const notesCapture = path.join(dir, `notes-${Math.random()}`);
@@ -85,6 +85,7 @@ const run = ({ tagSha = "", tagName = "", mainSha = "deadbeef", publishOnPush = 
       PATH: `${bin}:${process.env.PATH}`,
       GITHUB_REPOSITORY: "owner/repo",
       GITHUB_SHA: "deadbeef",
+      RELEASE_SHA: releaseSha,
       CALL_LOG: log,
       DRAFT_STATUS: draftStatus,
       NOTES_CAPTURE: notesCapture,
@@ -117,6 +118,9 @@ try {
     staleRun.status === 0 && !staleRun.calls.includes("gh api") && !staleRun.calls.includes("git push"),
     "an older queued workflow cannot move the draft backward",
   );
+
+  const chosenRun = run({ mainSha: "newer", releaseSha: "checked" });
+  check(chosenRun.status === 0 && chosenRun.calls.includes("--target checked"), "a release may be made from a checked commit behind main");
 
   const formatted = buildReleaseNotes(
     [

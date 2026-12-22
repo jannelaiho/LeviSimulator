@@ -5,14 +5,14 @@ set -eu
 : "${GITHUB_SHA:?GITHUB_SHA is required}"
 
 repo=$GITHUB_REPOSITORY
-sha=$GITHUB_SHA
+sha=${RELEASE_SHA:-$GITHUB_SHA}
 main_ref=$(git ls-remote origin refs/heads/main)
 if [ -z "$main_ref" ]; then
   echo "release: could not read the current main ref" >&2
   exit 1
 fi
 main_sha=$(printf '%s\n' "$main_ref" | cut -f1)
-if [ "$main_sha" != "$sha" ]; then
+if [ -z "${RELEASE_SHA:-}" ] && [ "$main_sha" != "$sha" ]; then
   echo "release: skipping stale main push $sha; current main is $main_sha"
   exit 0
 fi

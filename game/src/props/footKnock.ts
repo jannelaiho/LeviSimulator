@@ -115,7 +115,13 @@ export class FootKnock {
 
   constructor(private o: FootKnockOptions) {
     this.relay = o.net ? new KnockNet(o.net) : null;
-    this.snowmen = new Snowmen({ scene: o.scene, world: o.world, getState: o.getState, net: this.relay, busy: () => !!o.ride?.riding });
+    this.snowmen = new Snowmen({
+      scene: o.scene,
+      world: o.world,
+      getState: o.getState,
+      net: this.relay,
+      busy: () => !!o.ride?.riding || !!o.snowball?.fight.joined,
+    });
     if (this.relay) this.relay.onMsg = (id, d) => this.receive(id, d);
     const hook = (): boolean => {
       const pp = propPhysicsRegistry.current;

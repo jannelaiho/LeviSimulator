@@ -5,7 +5,7 @@ import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
-import { artMaterial, artModel, artValue } from "../art/hooks";
+import { type ArtSquare, artMaterial, artModel, artValue } from "../art/hooks";
 import { litSpruces } from "./litSpruces";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -927,6 +927,9 @@ export class Props {
     this.yardGlowU = null;
     dressOpenYards(this.yardKit(true));
     this.placeFellSkiRacks();
+    // last: other players' knocked things are found by the order in which props took their places
+    const extras = artModel("squareExtras")?.(this.squareSpots);
+    if (extras) this.group.add(extras);
     this.build(g);
   }
 
@@ -1508,6 +1511,20 @@ export class Props {
     this.count("decoratedTrees");
   }
 
+  private readonly squareSpots: ArtSquare = {
+    tree: [0, 0],
+    sculpture: null,
+    fires: [],
+    benches: [],
+    snowmen: [],
+    stand: (x, z) => {
+      if (!this.free(x, z, 0.1, 0.3)) return null;
+      this.q.addCircle(x, z, 0.08);
+      this.occ.add(x, z, 0.3);
+      return this.y(x, z);
+    },
+  };
+
   private placeSquare(): [number, number] {
     const ZP: [number, number] = [-1345, -1668];
     let best: [number, number] = [ZP[0], ZP[1]],
@@ -1540,17 +1557,18 @@ export class Props {
     const g = this.y(x, z);
     this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
     litSpruces.push(x, z, 12);
-    const tree = artValue("squareTree", { lean: () => 0, starY: 12.3 });
+    const tree = artValue("squareTree", { lean: () => 0, starY: 12.3, girth: 0.2 });
     this.glowB
       .at(x, z)
       .add(
         new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(tree.lean(1), tree.starY, 0), color: C("#fff2b0") }]),
         place(x, g, z, 0, 1, 1, 1, this.m),
       );
+    this.squareSpots.tree = [x, z];
     const turns = 7;
     for (let i = 0; i < 520; i++) {
       const t = i / 520;
-      const rad = 12 * 0.2 * (1 - t * 0.82) + 0.12;
+      const rad = 12 * tree.girth * (1 - t * 0.82) + 0.12;
       const a = t * turns * Math.PI * 2;
       const c = MULTI[i % MULTI.length];
       this.xmasPos.push(x + Math.cos(a) * rad + tree.lean(0.14 + t * 0.8), g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
@@ -1567,13 +1585,17 @@ export class Props {
       const a = i * (Math.PI / 2) + 0.4;
       const fx = x + Math.cos(a) * 6.2,
         fz = z + Math.sin(a) * 6.2;
-      if (this.free(fx, fz, 0.6, 0.6)) this.fire(fx, fz, "basket", (i * 0.37) % 1, i < 2);
+      if (this.free(fx, fz, 0.6, 0.6)) {
+        this.fire(fx, fz, "basket", (i * 0.37) % 1, i < 2);
+        this.squareSpots.fires.push([fx, fz]);
+      }
       const bx = x + Math.cos(a + 0.6) * 7.5,
         bz = z + Math.sin(a + 0.6) * 7.5;
       if (this.free(bx, bz, 1.0, 0.6)) {
         const yaw = Math.atan2(x - bx, z - bz);
         this.kBegin(bx, bz);
         this.put(bench, bx, bz, yaw);
+        this.squareSpots.benches.push([bx, bz]);
         this.q.addBox(bx, bz, 0.9, 0.3, yaw, 0.85);
         this.kEnd("bench", 0.35, yaw, 0.85);
         this.occ.add(bx, bz, 1.0);
@@ -1595,6 +1617,7 @@ export class Props {
         const gy = this.y(sx, sz);
         if (kind === "sculpture") {
           this.put(P.reindeer, sx, sz, yaw + Math.PI / 2, { dy: -0.2, builder: this.far });
+          this.squareSpots.sculpture = [sx, sz];
           this.q.addCircle(sx, sz, 3.2);
           this.signQuad("sculpture", 2.4, 0.6, sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, gy + 0.9, yaw, false);
           this.q.addBox(sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, 1.2, 0.06, yaw, 1.0);
@@ -1638,6 +1661,7 @@ export class Props {
       if (this.free(sx, sz, 0.8, 0.5)) {
         this.kBegin(sx, sz);
         this.put(P.snowman[i % 4], sx, sz, Math.atan2(x - sx, z - sz) + (r() - 0.5));
+        this.squareSpots.snowmen.push([sx, sz]);
         this.q.addCircle(sx, sz, SNOWMAN.r, SNOWMAN.h, SNOWMAN.ck);
         this.kEnd("snowman", 0.5);
         this.occ.add(sx, sz, 0.9);

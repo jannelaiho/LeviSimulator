@@ -41,6 +41,7 @@ import { BarGames } from "./bargames";
 import { BarFight } from "./fight";
 import { aimAt, AIM_STEAL, SWITCH_S } from "../player/actions";
 import { toLook } from "../net/identity";
+import { season } from "../season";
 import { MEET_SITES, meetDoor, meetMarker } from "./meetroom";
 import { AvantoWater } from "./avantoWater";
 import type { RemoteLike } from "./indexTypes";
@@ -628,7 +629,7 @@ export class InteriorSystem {
     this.jukeIdx = -1;
     audio.venueMusicGain = 1;
     this.bandMode = "";
-    if (e.lay.music === "arena")
+    if (e.lay.music === "arena" && !season().christmasEve)
       this.o.hooks.toast(
         gigOn(hourOfDay(s))
           ? `LIVE TONIGHT: ${BAND_NAME}! The whole hall is jumping.`

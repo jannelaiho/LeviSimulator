@@ -9,7 +9,7 @@ Usage:
   tools/ship-pr.sh PR --confirm [--repo OWNER/REPO] [--timeout SECONDS]
 
 It marks the pull request ready for review, checks that its merge with the newest main still type-checks and passes the tests that both sides touch
-(tools/merge-check.mjs: seconds for most changes, up to about 2 minutes for one that many tests depend on; nothing when the branch holds the newest main), waits for the T0 check on GitHub and stops when that did not pass (when GitHub
+(tools/merge-check.mjs: 10 to 90 seconds for most changes, about 3 minutes for one that many tests depend on; nothing when the branch holds the newest main), waits for the T0 check on GitHub and stops when that did not pass (when GitHub
 starts none within 3 minutes, or leaves it unfinished for 30, it goes on with the recorded local run), adds the `ready to merge` label once (taking an old one off first,
 since only a new label starts the workflow), waits for the workflow's answer and prints it with the pull
 request's newest test:pr record. It warns up front when a pull request that changes more than documents or comments has no
@@ -51,19 +51,21 @@ wait_for_t0() {
 
 # merge_check runs before the wait for T0, which hides its time, and again after it, for what main gained meanwhile.
 checked_main=
+checked_head=
 merge_check() {
   github_retry 'fetch main and the branch' git fetch -q "https://github.com/$repo.git" \
-    "+refs/heads/main:refs/ship-pr/$pr/main" "+refs/pull/$pr/head:refs/ship-pr/$pr/head" || gh_failed $?
-  newest_main=$(git rev-parse "refs/ship-pr/$pr/main")
-  branch_head=$(git rev-parse "refs/ship-pr/$pr/head")
-  git update-ref -d "refs/ship-pr/$pr/main"
-  git update-ref -d "refs/ship-pr/$pr/head"
+    "+refs/heads/main:refs/ship-pr/$$/main" "+refs/pull/$pr/head:refs/ship-pr/$$/head" || gh_failed $?
+  newest_main=$(git rev-parse "refs/ship-pr/$$/main")
+  branch_head=$(git rev-parse "refs/ship-pr/$$/head")
+  git update-ref -d "refs/ship-pr/$$/main"
+  git update-ref -d "refs/ship-pr/$$/head"
+  [ "$branch_head" = "$checked_head" ] || checked_main=
   [ "$newest_main" != "$checked_main" ] || return 0
   check_status=0
   node "${MERGE_CHECK_SCRIPT:-$(dirname "$0")/merge-check.mjs}" "$newest_main" "$branch_head" \
     ${checked_main:+--since "$checked_main"} || check_status=$?
   case "$check_status" in
-    0) checked_main=$newest_main ;;
+    0) checked_main=$newest_main checked_head=$branch_head ;;
     3) fail "NOT MERGED: the branch does not work with the newest main (see above); merge main in (tools/open-pr.sh --confirm --merge-main, or by hand after a conflict), fix it, have the fix reviewed and run ship-pr again" 1 ;;
     *) fail "NOT MERGED: the merge with the newest main could not be checked (see above); run the same command again: $again" ;;
   esac
@@ -228,7 +230,6 @@ while :; do
         before=$(git rev-parse HEAD)
         if sh "$(dirname "$0")/open-pr.sh" --confirm --repo "$repo" $update >/dev/null; then
           pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed $?
-          checked_main=
           merge_check
           wait_for_t0 "$(git rev-parse HEAD)"
           merge_check

@@ -13,7 +13,8 @@ Usage:
 Git can merge two changes without a conflict and still leave main broken. In a temporary worktree this merges HEAD_SHA with
 MAIN_SHA, then runs the type-checks, lint, the place id check and the unit and tools tests that depend on files changed on both sides:
 by the branch and by main since the branch left it (or since the main named by --since, already checked with this branch).
-What also fails on MAIN_SHA alone is not the branch's fault: it is named and does not count.
+A test or check that also fails on MAIN_SHA alone is not the branch's fault: it is named and does not count, unless the
+branch changes the dependencies (main alone is then not tried, and every failure counts).
 Nothing runs when the branch holds MAIN_SHA already, or when either side changed only documents.
 Exit codes: 0 fine, 3 the merge conflicts or would break main (the output names the files), 2 it could not be checked.
 Both commits must be in this checkout. The branch's code runs here, so never give it a fork's commit.`;
@@ -31,9 +32,11 @@ const namesIn = (text) =>
   [...text.replace(/^\s*#.*$/gm, "").matchAll(/(?:\$\{?\w+\}?\/)?([\w.-]+(?:\/[\w.-]+)*\.(?:sh|mjs|py|yml|json|txt|md))\b/g)].map((m) => m[1]);
 const scriptsRunBy = (text) =>
   [...text.matchAll(/(?:\$\w+|\$\{\w+\}|\)"?|\b(?:sh|bash|node|python3) )\/?((?:[\w.-]+\/)*[\w.-]+\.(?:sh|mjs|py))\b/g)].map((m) => m[1]);
+const modulesIn = (text) => [...text.matchAll(/^\s*(?:from|import) (\w+)/gm)].map((m) => `${m[1]}.py`);
 const readerOf = (file) => {
   if (file.startsWith("game/tests/")) return quotedIn;
-  if (file.startsWith("tools/tests/")) return namesIn;
+  if (file.startsWith("tools/tests/")) return (text) => [...namesIn(text), ...modulesIn(text)];
+  if (file.endsWith(".py")) return modulesIn;
   return file.endsWith(".sh") ? scriptsRunBy : importsOf;
 };
 
@@ -42,7 +45,7 @@ export function testsForBoth(files, read, ours, theirs) {
   const known = new Set([...files, ...ours, ...theirs]);
   const present = new Set(files);
   const resolve = (from, name) => {
-    for (const dir of [path.posix.dirname(from), "game", "", "tools", "game/public/world"]) {
+    for (const dir of [path.posix.dirname(from), "game", "", "tools", "game/src", "game/public/world"]) {
       const base = path.posix.join(dir, name);
       for (const end of ["", ".ts", ".mjs", "/index.ts"]) if (known.has(base + end)) return base + end;
     }
@@ -68,7 +71,7 @@ export function testsForBoth(files, read, ours, theirs) {
     .filter((f) => UNIT.test(f) || TOOLS_TEST.test(f))
     .filter((test) => {
       const seen = reach(test);
-      const readsFolders = UNIT.test(test) && read(test).includes("readdirSync");
+      const readsFolders = [...seen].some((f) => f.startsWith("game/tests/") && present.has(f) && read(f).includes("readdirSync"));
       const touched = (side) => side.some((f) => seen.has(f) || (readsFolders && GAME.test(f)));
       return touched(ours) && touched(theirs);
     });
@@ -123,8 +126,8 @@ async function main(argv) {
   const cleanUp = () => {
     stopChildren("SIGKILL");
     if (fs.lstatSync(modules, { throwIfNoEntry: false })?.isSymbolicLink()) fs.unlinkSync(modules);
+    if (fs.existsSync(work)) git("worktree", "remove", "--force", work);
     fs.rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
-    git("worktree", "prune");
   };
   for (const [signal, code] of [
     ["SIGINT", 130],
@@ -208,29 +211,29 @@ async function main(argv) {
       plain("tools/check-place-ids.mjs", process.execPath, ["tools/check-place-ids.mjs"], work),
     ];
     const runAll = async (checks) => Object.assign({}, ...(await Promise.all(checks.map((c) => c()))));
+    const onMain = new Set(lines(git("ls-tree", "-r", "--name-only", mainSha)));
+    const sameModules = git("rev-parse", `${mainSha}:${lock}`) === git("rev-parse", `${merged}:${lock}`);
+    // `failed` without what fails on main alone too; `again` runs the same checks there.
+    const branchsFault = async (failed, again) => {
+      if (!Object.keys(failed).length || !sameModules) return failed;
+      git("-C", work, "checkout", "-q", "--detach", mainSha);
+      const alone = await again();
+      git("-C", work, "checkout", "-q", "--detach", merged);
+      const old = Object.keys(failed).filter((name) => name in alone);
+      if (old.length) say(`warning: main fails these without the branch, so they do not count: ${old.join("; ")}`);
+      return Object.fromEntries(Object.entries(failed).filter(([name]) => !(name in alone)));
+    };
     say(`checking the merge with ${mainSha.slice(0, 9)}: types, lint, ${units.length} unit and ${tools.length} tools tests`);
-    let failed = await runAll(quick);
-    let again = quick;
-    if (!Object.keys(failed).length) {
-      again = [];
+    let failed = await branchsFault(await runAll(quick), () => runAll(quick));
+    if (!Object.keys(failed).length)
       for (const [some, checks] of [
         [units, unitTests],
         [tools, toolsTests],
-      ])
-        if (some.length) {
-          const found = await checks(some)();
-          Object.assign(failed, found);
-          const names = some.filter((t) => t in found);
-          if (Object.keys(found).length) again.push(checks(names.length ? names : some));
-        }
-    }
-    if (Object.keys(failed).length) {
-      git("-C", work, "checkout", "-q", "--detach", mainSha);
-      const alone = await runAll(again);
-      const old = Object.keys(failed).filter((name) => name in alone);
-      if (old.length) say(`warning: main fails these without the branch, so they do not count: ${old.join("; ")}`);
-      failed = Object.fromEntries(Object.entries(failed).filter(([name]) => !(name in alone)));
-    }
+      ]) {
+        const found = some.length ? await checks(some)() : {};
+        const redo = some.filter((t) => t in found && onMain.has(t));
+        failed = { ...failed, ...(await branchsFault(found, redo.length ? checks(redo) : async () => ({}))) };
+      }
     const names = Object.keys(failed);
     if (names.length) {
       const details = names.map((n) => `${n}\n${lines(failed[n]).slice(-SHOWN).join("\n").replace(/^/gm, "    ")}`);

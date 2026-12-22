@@ -62,6 +62,9 @@ second_main=$(commit second)
 branch_head=$(commit branch)
 git -C "$hub" update-ref refs/heads/main "$first_main"
 git -C "$hub" update-ref refs/pull/7/head "$branch_head"
+mkdir "$tmp/work"
+cd "$tmp/work"
+git init -q
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$tmp/hub/.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/
 export MERGE_CHECK_SCRIPT="$tmp/merge-check.mjs" CHECKS="$tmp/checks" MOVE_MAIN="git -C $hub update-ref refs/heads/main $second_main"
 cat >"$MERGE_CHECK_SCRIPT" <<'MOCK'
@@ -112,7 +115,8 @@ OUTCOME=refuse REFUSAL='Not merged: GitHub refused the squash merge; rebase it' 
 # After a refusal about main moving, the updated branch waits for its own T0 check before the label is added again.
 mkdir -p "$tmp/tools" "$tmp/repo"
 cp "$root/tools/ship-pr.sh" "$root/tools/gh-list.sh" "$root/tools/t0-gate.sh" "$tmp/tools"
-printf '#!/bin/sh\necho update >>"$CALLS"\n' >"$tmp/tools/open-pr.sh"
+rebased_head=$(commit rebased)
+printf '#!/bin/sh\necho update >>"$CALLS"\ngit -C "%s" update-ref refs/pull/7/head "%s"\n' "$hub" "$rebased_head" >"$tmp/tools/open-pr.sh"
 git -C "$tmp/repo" init -q -b feature
 git -C "$tmp/repo" -c user.name=Tester -c user.email=test@example.invalid commit -q --allow-empty -m head
 root_before=$root
@@ -121,8 +125,10 @@ cd "$tmp/repo"
 RETRY=$(git rev-parse HEAD) OUTCOME=refuse REFUSAL='Not merged: GitHub refused the squash merge; rebase it' \
   ship 1 'NOT MERGED: no passing T0 check on GitHub' --confirm --timeout 0
 [ "$(paste -sd' ' "$CALLS")" = 'ready label update' ]
+[ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $first_main $rebased_head" ] || { cat "$CHECKS" >&2; exit 1; }
+git -C "$hub" update-ref refs/pull/7/head "$branch_head"
 root=$root_before
-cd "$root"
+cd "$tmp/work"
 NO_RECORD=1 ship 0 'warning: no test:pr record on this pull request' --confirm
 ALREADY_MERGED=true ship 0 'already merged' --confirm
 [ ! -s "$CALLS" ]

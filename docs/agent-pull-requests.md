@@ -93,7 +93,7 @@ with its own data; run it again with `-f action=delete` to remove it. A preview 
   update it). Name an issue in words, not by number alone.
 - Once a review with no blocking findings is **posted on the pull request** with `tools/review-pr.sh post` and T1
   has passed on the final head (`test:pr` posts its record on the pull request), run `tools/ship-pr.sh N --confirm`:
-  it marks it ready, checks the branch merged with the newest main (`tools/merge-check.mjs`: types, lint and the tests that both sides touch, usually 10 to 60 seconds; a merge that would break main is refused with the files), waits for the T0 check on GitHub (a red one stops the merge, whatever passed locally), adds the `ready to merge` label and waits for the workflow, which squash-merges it as one
+  it marks it ready, checks the branch merged with the newest main (`tools/merge-check.mjs`: types, lint and the tests that both sides touch, usually 10 to 90 seconds, about 3 minutes for a change that many tests depend on; a merge that would break main is refused with the files), waits for the T0 check on GitHub (a red one stops the merge, whatever passed locally), adds the `ready to merge` label and waits for the workflow, which squash-merges it as one
   commit titled with the pull request title plus ` (#N)`, so the title must be a `type: summary` subject. Merge only
   that way or with `tools/merge-pr.sh`, never `gh pr merge` or the merge or rebase button, and without waiting for
   another go-ahead (the `integrate` skill). A pull request that changes `.github/workflows/` is merged by the owner

@@ -273,6 +273,37 @@ const link = (rev) => ({ key: "ABCDEFGHJKMNPQRSTVWX", rev, at: rev, sum: `s${rev
 {
   disk.clear();
   const store = new M.CharStore();
+  const c = store.create("Aino", look);
+  store.writeSave(c.id, `{"money":1}`);
+  const cloud = new M.CloudSync({ store, extra: () => ({}), adopt: () => {} });
+  const code = "LEVI-ABCDE-FGHJK-MNPQR-STVWX";
+  const why = () =>
+    cloud.restore(code).then(
+      () => "",
+      (e) => e.message,
+    );
+  const answer = (status, type, body) => (globalThis.fetch = async () => new Response(body, { status, headers: { "content-type": type } }));
+  answer(429, "text/html", "<html>temporarily rate limited</html>");
+  ok(/Couldn't reach/.test(await why()), "a refusal from in front of the server is not blamed on the player's tries");
+  answer(429, "application/json", `{"error":"Slow down"}`);
+  ok(/Too many tries/.test(await why()), "the server's own limit is");
+
+  const realNow = Date.now;
+  let tries = 0;
+  globalThis.fetch = async () => (tries++, new Response("", { status: 500 }));
+  const start = realNow();
+  for (let s = 0; s < 3600; s += 5) {
+    Date.now = () => start + s * 1000;
+    cloud.saved(c, false);
+    await cloud.settled(1000);
+  }
+  Date.now = realNow;
+  ok(tries >= 4 && tries <= 6, `an hour of refusals is about five backup attempts (${tries})`);
+}
+
+{
+  disk.clear();
+  const store = new M.CharStore();
   const aino = store.create("Aino", look);
   const bertta = store.create("Bertta", look);
   store.setActive(aino.id);

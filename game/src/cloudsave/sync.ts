@@ -4,6 +4,7 @@ import { cleanCloudKey, CLOUD_MAX_DATA, keepSent, newCloudKey, type CloudHead, t
 const PUSH_EVERY_MS = 4 * 60_000;
 const PUSH_HIDDEN_MS = 10_000;
 const RETRY_MS = 2 * 60_000;
+const RETRY_MAX_MS = 30 * 60_000;
 // browsers cap a keepalive body near 64 kB
 const KEEPALIVE_MAX = 60_000;
 const HEAD_TIMEOUT_MS = 3_000;
@@ -42,6 +43,7 @@ export class CloudSync {
   private again = new Set<string>();
   private last = new Map<string, number>();
   private retryAt = new Map<string, number>();
+  private retryMs = new Map<string, number>();
   private tooBig = new Set<string>();
   readonly works = typeof crypto !== "undefined" && !!crypto.subtle && typeof CompressionStream !== "undefined";
 
@@ -87,7 +89,8 @@ export class CloudSync {
         cache: "no-store",
         signal: AbortSignal.timeout(ms),
       });
-      if (res.status !== 200) return { ok: false, status: res.status };
+      // a refusal that is not the backup server's own (a page from in front of it) says nothing about the code or the save
+      if (res.status !== 200) return { ok: false, status: res.headers.get("content-type")?.includes("json") ? res.status : 0 };
       return { ok: true, v: (await res.json()) as T };
     } catch {
       return { ok: false, status: 0 };
@@ -145,12 +148,15 @@ export class CloudSync {
         // the code may have been replaced while the request was out (a restore); that write is the newer one
         if (c.cloud?.key !== link.key) return false;
         if (!r.ok) {
-          this.retryAt.set(c.id, Date.now() + RETRY_MS);
+          const wait = this.retryMs.get(c.id) ?? RETRY_MS;
+          this.retryAt.set(c.id, Date.now() + wait);
+          this.retryMs.set(c.id, Math.min(RETRY_MAX_MS, wait * 2));
           return false;
         }
         if (!r.v.stale) {
           this.host.store.update(c.id, { cloud: { key: link.key, rev: r.v.rev, at: r.v.at, sum: p.sum, sent: [], full: p.full } });
           this.retryAt.delete(c.id);
+          this.retryMs.delete(c.id);
           return true;
         }
         // an earlier write of this device's landed though its reply was lost: write again on top of it

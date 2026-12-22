@@ -26,17 +26,26 @@ export function renderFeedback(root: HTMLElement): void {
         }
         send.classList.remove("off");
       };
-    send.onclick = () => {
+    send.onclick = async () => {
       if (!rating) return void (note.textContent = "Pick a rating first.");
       send.disabled = true;
-      fetch("/api/feedback", {
+      note.textContent = "Sending…";
+      const sent = await fetch("/api/feedback", {
         method: "POST",
         body: JSON.stringify({ r: rating, t: text.value.slice(0, MAX), v: build() }),
         headers: { "content-type": "text/plain" },
         credentials: "omit",
         referrerPolicy: "no-referrer",
         keepalive: true,
-      }).catch(() => {});
+      }).then(
+        (r) => r.ok,
+        () => false,
+      );
+      if (!sent) {
+        send.disabled = false;
+        note.textContent = "Not sent: the server can't be reached. Try again later.";
+        return;
+      }
       root.innerHTML = `<div class="rw"><span class="n">Thanks! Sent anonymously.</span></div>`;
     };
   };

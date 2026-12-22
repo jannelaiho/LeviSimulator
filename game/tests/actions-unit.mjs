@@ -235,6 +235,9 @@ try {
     ok(first() === "quest", `a quest giver beside a parked car, a passer-by, someone asking for a cigarette and a busking spot gets E (${first()})`);
     crowd.push(person("door", 500, 0, -1.5));
     ok(first() === "door", `a door you face still beats the quest giver behind you (${first()})`);
+    for (const off of crowd.splice(0)) off();
+    crowd.push(person("social:give", 300, 0, -0.5), person("join:bus-board", 300, 0, -2.5));
+    ok(first() === "join:bus-board", `boarding the bus gets E with a friend standing nearer (${first()})`);
   } finally {
     for (const off of crowd) off();
     log.length = 0;

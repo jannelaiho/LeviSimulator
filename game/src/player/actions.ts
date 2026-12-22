@@ -315,6 +315,8 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   if (cand.some((q) => q.e.a.id === "door" && (q.faced || q.d < DOOR_TOUCH))) for (const q of cand) if (q.e.a.id === "crime:pickpocket") q.c += 1e3;
   if (hasAction(cand, "lift")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
+  // the bus drives off again, the friend standing at the stop does not
+  if (hasAction(cand, "join:bus-board")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   const purse = cand.find((q) => q.e.a.id === "crime:pickpocket");
   if (purse) for (const q of cand) if (q.e.a.id === "talk" && Math.hypot(q.x - purse.x, q.z - purse.z) < 0.3) q.c += 2e3;
   for (const q of cand) if (q.d < TAXI_NEAR && q.e.a.id === "vehicle" && q.e.label.startsWith("Get in the taxi")) q.c = -2;

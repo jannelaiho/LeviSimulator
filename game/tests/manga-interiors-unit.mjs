@@ -39,6 +39,10 @@ for (const [kind, name] of places) {
   ok(shape(ink) === shape(today), `${kind} ${name}: only wall and floor colours and lamps differ`);
   ok((ink.rooms[0].wall === today.rooms[0].wall) === (kind === "club"), `${kind} ${name}: walls are light except in clubs`);
 }
+const luma = (hex) => [1, 3, 5].reduce((sum, i, k) => sum + (parseInt(hex.slice(i, i + 2), 16) / 255) * [0.32, 0.53, 0.15][k], 0);
+const arena = makeLayout({ id: "v40", kind: "club", name: "Areena", area: 900 });
+ok(arena.music === "arena" && luma(arena.rooms[0].floor) < 0.1, "the arena has a near-black floor today");
+ok(luma(inkLayout(arena).rooms[0].floor) > 0.2, "the arena floor is light enough that its darker boards do not print as black stripes");
 ok(strobes > 2, "the test places have flashing lamps today");
 
 if (bad) process.exit(1);

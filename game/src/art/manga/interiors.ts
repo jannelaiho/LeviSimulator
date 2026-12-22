@@ -105,7 +105,8 @@ export function inkLayout(lay: InteriorLayout): InteriorLayout {
   const lights = lay.lights.map((l) =>
     l.fx === "strobe" ? { ...l, fx: undefined, i: l.i * 0.4 } : l.fx === "flicker" || (l.fx && !club) ? { ...l, fx: undefined } : l,
   );
-  if (club) return { ...lay, lights };
+  // without this the darker boards of a dark floor fall below the ink limit and print as heavy stripes
+  if (club) return { ...lay, lights, rooms: lay.rooms.map((r) => (r.outdoor ? r : { ...r, floor: lift(r.floor, 0.08) })) };
   return {
     ...lay,
     lights,

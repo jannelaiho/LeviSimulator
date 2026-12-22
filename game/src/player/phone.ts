@@ -118,7 +118,7 @@ html.touch .ph-sf .hint{display:none}
 html.touch .ph-sf .bar .emo:nth-of-type(n+6){display:none} /* four emotes fit a phone's bar; the keys reach all eight */
 html.touch .ph-sf[data-lens=back] .bar .emo:nth-of-type(n+5){display:none} /* the zoom button takes the fourth place */
 @media (max-width:760px){html.touch .ph-sf .bar .emo:nth-of-type(n+4){display:none}}
-@media (max-width:640px){html.touch .ph-sf .bar .emo{display:none}}
+@media (max-width:640px){html.touch .ph-sf .bar .emo:nth-of-type(n+3){display:none}}
 html.touch:has(.ph-sf.show:not(.sheetonly)) .tc .x3{display:none!important} /* kick / guard / pedals must not fire (or flip the lens) behind the frame */
 html:has(.ph-sf.show) :is(.hud-prompt,.hud-equip,.hud-tl,.hud-bl,.drv-heat,.tc-tags){visibility:hidden} /* a clear frame to walk and shoot in */
 .ph-sf .bar button.lens{padding:0 10px}
@@ -1012,7 +1012,6 @@ export class Phone {
   private zoom(dir: number): void {
     if (this.app !== "selfie" || this.feed.sheetOpen) return;
     if (this.lens === "back") this.setZoom(Math.max(1, Math.min(4, this.zoomK * (1 - dir * 0.12))));
-    else this.o.rig.dist = Math.max(2.5, Math.min(8, this.o.rig.dist * (1 + dir * 0.12)));
   }
 
   private setZoom(k: number): void {

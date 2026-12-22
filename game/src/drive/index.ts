@@ -9,6 +9,7 @@ import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes";
 import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
 import { NO_OFFERS, type Net, type RideOffer } from "../net";
 import { carSeat, remoteCarModel, type CarPose } from "../net/remotes";
+import { SEAT_WAIT_S, SeatPatience } from "../net/resume";
 import { RemoteCars } from "./remoteCars";
 import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
@@ -185,6 +186,7 @@ export class DriveSystem {
   private rideCamKind = "";
   private rideLostT = 0;
   private rideOutSent = false;
+  private readonly patience = new SeatPatience();
   private ownPose: CarPose | null = null;
   private rider: { av: THREE.Object3D; r: RideState; pyaw: number } | null = null;
 
@@ -954,6 +956,7 @@ export class DriveSystem {
     if (!r) {
       this.rideLostT = 0;
       this.rideOutSent = false;
+      this.patience.reset();
       if (this.rideCam) {
         disposeModel(this.rideCam);
         this.rideCam = null;
@@ -962,7 +965,8 @@ export class DriveSystem {
       return;
     }
     const c = this.net?.rideCar(r.driver) ?? null;
-    if (c && Math.hypot(c.x - r.x, c.z - r.z) < 30) {
+    const shaky = this.patience.tick(!!this.net?.client.isOnline, paused ? 0 : dt);
+    if (c && (shaky || Math.hypot(c.x - r.x, c.z - r.z) < 30)) {
       r.x = c.x;
       r.y = c.y;
       r.z = c.z;
@@ -971,7 +975,7 @@ export class DriveSystem {
       this.rideLostT = 0;
     } else if (!paused) {
       this.rideLostT += dt;
-      if (this.rideLostT > 1.2 && !this.rideOutSent && this.cmds) {
+      if (this.rideLostT > (shaky ? SEAT_WAIT_S : 1.2) && !this.rideOutSent && this.cmds) {
         this.rideOutSent = true;
         r.speed = 0;
         const net = this.net;

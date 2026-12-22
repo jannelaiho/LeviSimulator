@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { fellY } from "../../world/fell";
 import type { ArtMaterials } from "../hooks";
+import { INK_PASS } from "./page";
 
 /** 1 while the page is printed on the night paper. */
 export const INK_NIGHT = { value: 0 };
@@ -424,12 +425,16 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
       sh.vertexShader = swap(sh.vertexShader, "vMarkerHeight = position.y;", "vMarkerHeight = position.y;\ntransformed.xz *= 1.9;");
       addInk(sh, HASH_NOISE, MARKER_INK);
     }),
-  // solid marks, not see-through ones: blending would change the alpha that tells the ink pass the snow is already inked
+  // The ink pass gets solid marks, not see-through ones: blending would change the alpha that says the snow is already inked.
   lampHalos(m) {
     m.blending = THREE.NoBlending;
     wrap(m, "halo", null, (sh) => {
-      sh.uniforms.uInkNight = INK_NIGHT;
-      sh.fragmentShader = swap(sh.fragmentShader, "void main() {", "uniform float uInkNight;\nvoid main() {\n  if (uInkNight < 0.5) discard;");
+      Object.assign(sh.uniforms, { uInkNight: INK_NIGHT, uInkPass: INK_PASS });
+      sh.fragmentShader = swap(
+        sh.fragmentShader,
+        "void main() {",
+        "uniform float uInkNight, uInkPass;\nvoid main() {\n  if (uInkNight * uInkPass < 0.5) discard;",
+      );
       sh.fragmentShader = swap(
         sh.fragmentShader,
         "#include <opaque_fragment>",
@@ -438,11 +443,11 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
     });
   },
   footShadows(m) {
-    m.blending = THREE.NoBlending;
-    m.fragmentShader = swap(
+    m.uniforms.uInkPass = INK_PASS;
+    m.fragmentShader = `uniform float uInkPass;\n${swap(
       m.fragmentShader,
       "gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * vA * uStrength);",
-      "if (a * a * vA * uStrength < 0.3) discard;\n  gl_FragColor = vec4(1.0, 0.0, 0.0, 0.35);",
-    );
+      "a *= a * vA * uStrength;\n  gl_FragColor = vec4(0.0, 0.0, 0.0, uInkPass > 0.5 ? step(0.3, a) : a);",
+    )}`;
   },
 };

@@ -70,9 +70,22 @@ ok(
 const spray = { vertexShader: source("fx/skiSpray.ts"), fragmentShader: "" };
 groundMaterials.skiSpray(spray);
 ok(spray.vertexShader.includes("aSize * 1.8") && spray.vertexShader.includes("varying float vA;"), "ski spray is drawn as bigger lumps");
-const feet = { fragmentShader: source("npc/rig.ts"), blending: THREE.NormalBlending };
+const feet = { fragmentShader: source("npc/rig.ts"), uniforms: {} };
 groundMaterials.footShadows(feet);
-ok(feet.blending === THREE.NoBlending && feet.fragmentShader.includes("vec4(1.0, 0.0, 0.0, 0.35)"), "foot shadows are solid ink");
+ok(
+  feet.uniforms.uInkPass?.value === 0 && feet.fragmentShader.includes("uInkPass > 0.5 ? step(0.3, a) : a"),
+  "foot shadows are solid in the ink pass and soft in portraits",
+);
+
+const names = (text) => new Set(text.match(/\b[uv][A-Z]\w*/g));
+const drift = (slot, text, ...files) => {
+  const known = names(files.map(source).join() + text.slice(0, text.indexOf("void main() {")));
+  const lost = [...names(text)].filter((n) => !known.has(n));
+  ok(names(text).size > 2 && !lost.length, `${slot}: ${files} no longer has ${lost.join(", ")}`);
+};
+drift("ground", groundShaders.snow() + groundShaders.snowGlow(), "world/terrain.ts");
+drift("roads", compile("roads").sh.fragmentShader, "world/roads.ts", "world/streets.ts");
+drift("skiTrails", compile("skiTrails").sh.fragmentShader, "world/xcTracks.ts");
 let threw = false;
 try {
   groundMaterials.skiSpray({ vertexShader: "", fragmentShader: "" });

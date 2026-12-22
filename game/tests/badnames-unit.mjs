@@ -40,6 +40,7 @@ const allowed = [
     "Whitler",
     "whitler99",
     "JoeWhitler",
+    "WHITLER",
     "Rapeseed",
     "RapeSeed",
     "J.R.",

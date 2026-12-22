@@ -26,7 +26,7 @@ const LOOKS_LIKE: Readonly<Record<string, string>> = { "0": "o", "1": "i", "3": 
 
 const plain = (s: string): string => s.replace(/[013457]/g, (c) => LOOKS_LIKE[c]);
 
-const HARMLESS = /[Rr]ape[Ss]eed|(?<![a-z])[Ww]hitler|(?<=[a-z])Whitler/g;
+const HARMLESS = /[Rr]ape[Ss]eed|(?<![a-z])[Ww]hitler|(?<=[a-z])Whitler|(?<![A-Za-z])WHITLER/g;
 
 export function badName(name: string): boolean {
   const nick = name.replace(HARMLESS, "");

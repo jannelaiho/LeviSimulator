@@ -538,7 +538,7 @@ export class SnowballGlue {
     this.stats.thrown++;
     audio.play("whoosh", { x, y, z }, { gain: 0.45, pitch: big ? 1 : 1.3 });
     if (
-      !this.mutedAhead(x, z, vx, vz) &&
+      (m || !this.mutedAhead(x, z, vx, vz)) &&
       this.send(
         "prog",
         SNOW_QID,
@@ -562,7 +562,7 @@ export class SnowballGlue {
   /** The one who is hit works out the hit, so a ball on its way to a muted player is not told to the others. */
   private mutedAhead(x: number, z: number, vx: number, vz: number): boolean {
     return this.o.net.remotes.list.some((r) => {
-      if (!r.muted || !r.cur || r.cur.interior || this.inMyFight(r.id)) return false;
+      if (!r.muted || !r.cur || r.cur.interior) return false;
       const dx = r.cur.x - x,
         dz = r.cur.z - z;
       const rx = vx - r.velocityX,

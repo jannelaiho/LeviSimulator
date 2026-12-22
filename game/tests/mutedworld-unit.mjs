@@ -94,7 +94,7 @@ const throwAt = (muted, { match = null, joined = false, vx = 0, ...cur } = {}) =
   return sent.length;
 };
 ok(throwAt(false) === 1 && throwAt(true) === 0, "nor does yours reach a muted player in its way");
-ok(throwAt(true, { match, joined: true }) === 1 && throwAt(true, { match }) === 0, "except one who is in the same snow fight");
+ok(throwAt(true, { match }) === 1, "but in a snow fight you throw freely, so a muted onlooker does not spoil it");
 ok(throwAt(true, { x: 15, z: 0 }) === 1 && throwAt(true, { interior: "v12" }) === 1, "a muted player off to the side or indoors does not stop your snowballs");
 ok(throwAt(true, { x: -9, vx: 8 }) === 0, "a throw ahead of a muted skier does not reach them either");
 

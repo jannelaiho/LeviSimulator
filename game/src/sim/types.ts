@@ -109,6 +109,7 @@ export interface Stats {
   fun: number;
   hangover: number;
   hasLiftPass: boolean;
+  passNextDay?: boolean;
   hasSkis: boolean;
   bladder?: number;
   carrots?: number;

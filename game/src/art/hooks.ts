@@ -123,6 +123,8 @@ export interface ArtValues {
   signOrder: number;
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
   squareTree: { lean(height: number): number; starY: number };
+  /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
+  sunLift: number;
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
   outline: { line: number; lineFar: number; ao: number; allowed: boolean };
   /** How far a snowstorm event pulls the fog to its own blue-white, 0 to 1. */

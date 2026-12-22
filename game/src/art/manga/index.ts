@@ -46,6 +46,7 @@ export default {
     shadow: (today) => ({ ...today, size: Math.min(2048, today.size), radius: 1 }),
     buildings: () => mangaBuildings,
     roomPlan: inkLayout,
+    sunLift: () => 0,
     roomShade: () => [0.04],
     signOrder: () => 5,
     peopleParts: inkParts,

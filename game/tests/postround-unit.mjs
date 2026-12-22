@@ -89,7 +89,14 @@ s.time = 1440 + 9 * 60 + 1;
 run(0.1);
 M.goatAt(route, M.phaseAt(route, M.roundSeconds(s.time), phase), 1, spot);
 assert.ok(Math.hypot(post.spot.x - spot.x, post.spot.z - spot.z) < 0.5, "a new day starts on time");
-s.time = 1440 + 17 * 60;
+s.time = 1440 + 16 * 60;
+s.player = { x: post.spot.x + 60, z: post.spot.z };
+const actor = post.carrier;
+const letGo = post.actors.draw;
+post.actors.draw = () => (actor.x += 0.2); // still in sight, so the carrier walks off instead of vanishing
+run(3);
+assert.ok(actor.leaving === 0 && post.things.group.visible && Math.abs(sled().x - actor.x) < 0.01, "the sled leaves with the carrier when the day is done");
+post.actors.draw = letGo;
 run(0.3);
 assert.ok(!post.things.group.visible, "the day's work is done");
 post.dispose();

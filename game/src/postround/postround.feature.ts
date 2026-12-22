@@ -78,18 +78,19 @@ export class PostRound {
 
   private readonly draw = (c: Ctx): void => {
     this.actors.begin();
-    this.carrier = this.secs >= 0 ? this.stand(c) : null;
+    if (this.secs >= 0) this.stand(c);
     this.actors.end();
     this.things.letGo();
     this.actors.draw(c);
+    if (!this.actors.has(KEY)) this.carrier = null;
     if (this.carrier && !this.carrier.fight) this.things.park(this.carrier, this.slope(this.carrier));
   };
 
-  private stand(c: Ctx): Actor | null {
+  private stand(c: Ctx): void {
     const p = this.spot;
     const y = c.world.heightAt(p.x, p.z);
     const fresh = !this.actors.placed(KEY);
-    if (fresh && !c.fill && !unseen(c, p.x, y, p.z, SEEN_M)) return null;
+    if (fresh && !c.fill && !unseen(c, p.x, y, p.z, SEEN_M)) return;
     const a = this.actors.get(KEY, "local", "local", dressCarrier);
     if (fresh) {
       a.own = this.pose;
@@ -97,7 +98,7 @@ export class PostRound {
     }
     const yaw = fresh ? p.yaw : a.yaw + angDiff(a.yaw, p.yaw) * Math.min(1, c.dt * TURN_RATE);
     this.actors.set(a, p.x, y, p.z, yaw, p.walking ? "walk" : "idle", p.walking ? PACE : 0);
-    return a;
+    this.carrier = a;
   }
 
   private slope(a: Actor): number {

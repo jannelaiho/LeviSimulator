@@ -5,7 +5,18 @@ import { diagnose, nextReady, topoOrder } from "./resolve";
 
 export type CoreServices = Omit<
   AppContext,
-  "get" | "maybe" | "provide" | "onFrame" | "onTick" | "onPromptOverride" | "onPisteName" | "onWorldLive" | "debug" | "debugGlobal" | "onDispose"
+  | "get"
+  | "maybe"
+  | "provide"
+  | "onFrame"
+  | "onTick"
+  | "onPromptOverride"
+  | "onPromptNote"
+  | "onPisteName"
+  | "onWorldLive"
+  | "debug"
+  | "debugGlobal"
+  | "onDispose"
 >;
 
 interface Hook<A> {
@@ -13,6 +24,14 @@ interface Hook<A> {
   after: readonly string[];
   fn: (a: A) => void;
 }
+
+const firstText = (from: readonly ((s: SimState) => string | null)[], s: SimState): string | null => {
+  for (const f of from) {
+    const t = f(s);
+    if (t !== null) return t;
+  }
+  return null;
+};
 
 export class FeatureHost {
   private readonly features: readonly Feature[];
@@ -22,6 +41,7 @@ export class FeatureHost {
   private readonly frameHooks = new Map<FramePhase, Hook<FrameInfo>[]>();
   private readonly tickHooks = new Map<TickPhase, Hook<TickInfo>[]>();
   private readonly prompts: ((s: SimState) => string | null)[] = [];
+  private readonly notes: ((s: SimState) => string | null)[] = [];
   private readonly pistes: ((s: SimState) => PisteData | null)[] = [];
   private readonly live: (() => boolean)[] = [];
   private readonly debugProps: [string, unknown][] = [];
@@ -109,11 +129,11 @@ export class FeatureHost {
   }
 
   promptOverride(s: SimState): string | null {
-    for (const p of this.prompts) {
-      const t = p(s);
-      if (t !== null) return t;
-    }
-    return null;
+    return firstText(this.prompts, s);
+  }
+
+  promptNote(s: SimState): string | null {
+    return firstText(this.notes, s);
   }
 
   pisteName(s: SimState): PisteData | null {
@@ -188,6 +208,7 @@ export class FeatureHost {
       onFrame: (phase, fn, o) => this.addHook(this.frameHooks, phase, { id, after: opt(o), fn }),
       onTick: (phase, fn, o) => this.addHook(this.tickHooks, phase, { id, after: opt(o), fn }),
       onPromptOverride: (fn) => void this.prompts.push(fn),
+      onPromptNote: (fn) => void this.notes.push(fn),
       onPisteName: (fn) => void this.pistes.push(fn),
       onWorldLive: (fn) => void this.live.push(fn),
       debug: (name, value) => this.publishProp(name, value),

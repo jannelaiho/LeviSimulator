@@ -1,6 +1,6 @@
 // Sirkka village: buildings (walls with window atlas, snow-loaded roofs, chimneys, doors, balconies),
 import * as THREE from "three";
-import { type ArtBend, artMaterial, artModel } from "../art/hooks";
+import { type ArtBend, artMaterial, artModel, artValue } from "../art/hooks";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -743,6 +743,7 @@ export class Town {
     this.lampMeshes = { poles, heads, halo: lampHalo, yaw: lampYaw };
 
     const signHalo: number[] = [];
+    const warmth = artValue("signLightWarmth", 0.5);
     const venueSigns: VenueSignPlacement[] = [];
     for (const v of f.venues) {
       const front = this.doors.find((d) => d.venue?.id === v.id);
@@ -758,7 +759,7 @@ export class Town {
       const up = front ? SIGN_UP_M : POST_SIGN_UP_M;
       const out = gy + up + SIGN_H / 2 > eave - EAVE_M ? EAVE_OUT_M : 0;
       if (!this.ownSigns.has(v.id)) venueSigns.push({ venue: v, x: gx, y: gy + up, z: gz, yaw: Math.atan2(dx, dz), out });
-      const c = new THREE.Color(SIGN_COLORS[v.kind] ?? "#ffffff").lerp(warm, 0.5);
+      const c = new THREE.Color(SIGN_COLORS[v.kind] ?? "#ffffff").lerp(warm, warmth);
       lights.push({
         x: gx + dx * 1.5,
         y: gy + 3,

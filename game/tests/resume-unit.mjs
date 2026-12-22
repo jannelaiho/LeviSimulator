@@ -100,7 +100,7 @@ const net = await build({
 const { NetClient } = await import("data:text/javascript;base64," + Buffer.from(net.outputFiles[0].text).toString("base64"));
 
 const resumes = [];
-const nc = new NetClient({ welcome: (w) => resumes.push(!!w.re), status() {} }, () => ["P", [0, 0, 0]]);
+const nc = new NetClient({ welcome: (w) => resumes.push(!!w.re), status() {}, notice() {} }, () => ["P", [0, 0, 0]]);
 const hello = () => sockets.at(-1).onopen();
 const welcome = (re) => sockets.at(-1).onmessage({ data: JSON.stringify(["w", { room: "levi", ...(re ? { re: 1 } : {}) }]) });
 const lose = (after) => {
@@ -126,9 +126,12 @@ ok(last(5000, true) === true, "a resume after a short drop is one");
 ok(last(5000, null, true) === true, "also when a welcome was lost within the grace");
 ok(last(RESUME_GRACE_MS + 5000, true) === true, "a slot the room still held after a long silence is a resume");
 ok(last(RESUME_GRACE_MS + 1000, null, true) === false, "a welcome lost after a long drop does not make the next one a resume");
+ok(!nc.trying, "a player who chose to play alone is not looking for a connection");
 nc.start();
+ok(nc.trying, "one whose server has not answered is");
 hello();
 welcome(false);
+ok(!nc.trying && nc.isOnline, "and one who is online no longer");
 for (let i = 0; i < 20; i++) {
   now += 4000;
   sockets.at(-1).onmessage({ data: "pong" });
@@ -141,6 +144,15 @@ welcome(true);
 nc.stop();
 ok(resumes.at(-1) === true, "the silence is counted from the last word, not from the welcome");
 ok(last(20000, null, true) === true, "one late hello after an early lost one still resumes the held slot");
+
+nc.start();
+hello();
+sockets.at(-1).onmessage({ data: JSON.stringify(["e", "version", ""]) });
+sockets.at(-1).onclose({ code: 1008, reason: "" });
+ok(nc.outdated && !nc.trying, "an outdated page has stopped looking for a connection");
+nc.start();
+ok(!nc.outdated && nc.trying, "and looks again once it is started again");
+nc.stop();
 
 const lostThen = (away) => {
   nc.start();
@@ -163,6 +175,44 @@ const asleep = () => {
 ok(lostThen(asleep) === false, "time a phone spent asleep counts");
 ok(lostThen(() => (nc.stop(), nc.start())) === false, "leaving on purpose gives the slot up at once");
 ok(lostThen(() => (nc.switchRoom("other"), undefined)) === false, "so does changing rooms");
+
+let trusted = 0;
+let beat = () => {};
+window.setInterval = (f) => ((beat = f), 0);
+const pinger = new NetClient({ welcome() {}, status() {}, awake: () => trusted++ }, () => ["P", [0, 0, 0]]);
+pinger.start();
+hello();
+welcome(false);
+const pong = () => sockets.at(-1).onmessage({ data: "pong" });
+now += 50;
+pong();
+ok(trusted === 1, "an answered ping tells that the page is awake");
+slept += 36_000_000;
+now += 4000;
+beat();
+now += 50;
+pong();
+ok(trusted === 2, "also just after the device clock was set forward");
+beat();
+slept += 36_000_000;
+now += 50;
+pong();
+ok(trusted === 2, "an answer from before the device slept tells nothing");
+beat();
+slept += 36_000_000;
+beat();
+pong();
+ok(trusted === 2, "nor does one that is read only after the next ping went out");
+now += 50;
+pong();
+ok(trusted === 3, "the answer to that next ping does");
+beat();
+now += 20 * 60_000;
+pong();
+ok(trusted === 3, "one that took as long as a sleep does not, also where the page's own timer runs on");
+pong();
+ok(trusted === 3, "an answer nobody asked for is ignored");
+pinger.stop();
 
 const ride = { x: 0, z: 0, kind: "car", nick: "Aino" };
 ok(sameRide(ride, { x: 20, z: 0, kind: "car" }, "Aino2"), "the car beside us is ours, whatever its driver is called now");

@@ -48,6 +48,7 @@ export const PAINTS = {
   heaven: { wall: tint("navy", 0.32), dado: "navy", floor: "putty", ceil: "navy" },
   tar: { wall: tint("bark", 0.2), floor: "putty", ceil: "bark" },
   barn: { wall: tint("concrete", 0.36), floor: "putty" },
+  piglet: { wall: tint("wine", 0.6), dado: "wine", floor: "putty" },
   harbour: { wall: tint("spruce", 0.5), dado: "navy", floor: "putty" },
 } satisfies Record<string, Paint> & Record<RoomPaint, Paint>;
 

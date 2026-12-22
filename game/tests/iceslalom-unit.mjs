@@ -147,6 +147,7 @@ const visit = (character, { online = false, tripDay = 5 } = {}) => {
     world: { features, heightAt: () => 0 },
     onFrame: (_stage, fn) => (frame = fn),
     onPromptOverride: noop,
+    onPromptNote: noop,
     onDispose: noop,
     debug: noop,
   });

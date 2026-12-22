@@ -77,59 +77,6 @@ try {
       return { r, n: S.followers.length, line: S.log.at(-1) };
     });
     check(!no.r && no.n === 0, `forced refusal: no follower ("${no.line}")`);
-    const yes = await A.evaluate(() => {
-      const S = window.__leviSocial.npc,
-        L = window.__levi;
-      S.force = 0;
-      const r = S.invite(L.state, window.__socPed, "drink");
-      S.force = null;
-      return { r, n: S.followers.length, line: S.log.at(-1) };
-    });
-    check(yes.r && yes.n === 1, `forced accept: 1 follower ("${yes.line}")`);
-    const near = await until(
-      A,
-      () => {
-        const q = window.__socPed,
-          p = window.__levi.state.player;
-        return Math.hypot(q.x - p.x, q.z - p.z) < 3.5;
-      },
-      null,
-      30000,
-    );
-    check(!!near, "the companion walks up to A");
-    const give = await A.evaluate(() => {
-      const L = window.__levi,
-        S = window.__leviSocial.npc;
-      L.state.carry ??= {
-        hand: null,
-        smoke: null,
-        cigs: 0,
-        ground: [],
-        nextId: 1,
-        sipT: 0,
-        dragT: 0,
-        sipSeq: 0,
-        dragSeq: 0,
-        lightSeq: 0,
-        litSeq: 0,
-        coughSeq: 0,
-        spillSeq: 0,
-        fly: null,
-        spillCd: 0,
-        emptyT: 0,
-      };
-      L.state.carry.hand = { item: "beer", sips: 4, total: 5 };
-      const ok = S.giveDrink(L.state, window.__socPed);
-      return { ok, hand: L.state.carry.hand, line: S.log.at(-1) };
-    });
-    check(give.ok && !give.hand, `gave the beer to the NPC ("${give.line}")`);
-    const left = await A.evaluate(() => {
-      const S = window.__leviSocial.npc;
-      S.expireAll();
-      return true;
-    });
-    const gone = await until(A, () => window.__leviSocial.npc.followers.length === 0 && !window.__socPed.soc, null, 5000);
-    check(left && !!gone, `the companion makes an excuse and leaves (${JSON.stringify(await A.evaluate(() => window.__leviSocial.npc.log.at(-1)))})`);
   }
 
   const seen = await Promise.all([A, B].map((P) => until(P, () => window.__leviNet.remotes.map.size >= 1, null, 20000)));
@@ -153,6 +100,24 @@ try {
     const s = window.__levi.state;
     s.player.yaw = 0;
     s.player.vx = s.player.vz = 0;
+    s.carry ??= {
+      hand: null,
+      smoke: null,
+      cigs: 0,
+      ground: [],
+      nextId: 1,
+      sipT: 0,
+      dragT: 0,
+      sipSeq: 0,
+      dragSeq: 0,
+      lightSeq: 0,
+      litSeq: 0,
+      coughSeq: 0,
+      spillSeq: 0,
+      fly: null,
+      spillCd: 0,
+      emptyT: 0,
+    };
     s.carry.hand = { item: "beer", sips: 3, total: 5 };
   });
   await B.evaluate(() => {

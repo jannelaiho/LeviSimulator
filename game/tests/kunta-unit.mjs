@@ -195,6 +195,36 @@ AIR.aurora = 0;
 still(cloth, 1, 30);
 ok(cloth.curtain < 0.01, "the aurora leaves when the game's own does");
 ok(cloth.reach < 1e-6, "clear air hides nothing");
+const WEATHERS = {
+  clear: { cloud: 0, snow: 0, wind: 1, blizzard: 0 },
+  "plain cloud": { cloud: 0.48, snow: 0, wind: 1, blizzard: 0 },
+  "light snow": { cloud: 0.66, snow: 0.24, wind: 1, blizzard: 0 },
+  "heavy snow": { cloud: 0.97, snow: 0.88, wind: 2.5, blizzard: 0 },
+  storm: { cloud: 1, snow: 1, wind: 12, blizzard: 1 },
+  whiteout: { cloud: 1, snow: 1, wind: 10.3, blizzard: 0 },
+};
+for (const night of [0, 1]) {
+  const seen = Object.entries(WEATHERS).map(([name, w]) => {
+    air.readSky({ hours: 12, aurora: 0, ...w });
+    still(cloth, night, 20);
+    return { name, reach: cloth.reach, sky: cloth.sky.clone() };
+  });
+  const when = night ? "night" : "day";
+  ok(
+    seen.every((s, i) => !i || s.reach > 1.4 * seen[i - 1].reach),
+    `by ${when} each worse weather hides more: ${seen.map((s) => `${s.name} ${Math.round(1 / Math.max(s.reach, 1e-5))} m`).join(", ")}`,
+  );
+  const [, , , heavy, storm, whiteout] = seen;
+  ok(biggest(storm.sky, whiteout.sky) > 0.1 && biggest(storm.sky, heavy.sky) > 0.04, `by ${when} a whiteout is pale and a storm dark`);
+}
+air.readSky({ hours: 12, aurora: 0, ...WEATHERS.storm, wind: 8, blizzard: 0 });
+ok(AIR.storm > 0.45 && AIR.whiteout === 0, "a real gale with snow is a storm, not a whiteout");
+{
+  const m = new K.Snowfall(10).points.material;
+  ok(m.uniforms.uFall?.value.y > 0.5 && !m.vertexShader.includes("uSnowStyle"), "the wind drives the flakes on every graphics tier");
+}
+air.readSky({ hours: 12, aurora: 0, ...WEATHERS.clear });
+still(cloth, 1, 30);
 const deep = cloth.sky.clone();
 for (let i = 0; i < 90; i++) cloth.update(1 / 30, 0.5 + 0.04 * (i % 2 ? 1 : -1), true);
 ok(biggest(deep, cloth.sky) < 1e-3, "a light level near the edge does not switch between day and night");

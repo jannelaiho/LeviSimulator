@@ -515,9 +515,6 @@ export class NpcSocial {
       log: this.log.slice(-6),
     };
   }
-  expireAll(): void {
-    for (const f of this.followers) f.until = this.t - 1;
-  }
 }
 
 function safeWx(): ReturnType<typeof wxReport> | null {

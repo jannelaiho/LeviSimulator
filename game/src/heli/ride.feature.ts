@@ -346,10 +346,9 @@ export default defineFeature("heliRide", {
       if (k.pilot >= 0 && f.state === k.bound) ctx.avatar.root.visible = false;
     });
 
-    ctx.onPromptOverride((s) => {
-      if (performance.now() < k.noteUntil) return k.note;
-      return k.pilot >= 0 && s === k.bound && !k.helis.pose(k.pilot)?.landed ? "" : null;
-    });
+    const noteNow = () => (performance.now() < k.noteUntil ? k.note : null);
+    ctx.onPromptOverride((s) => (k.pilot >= 0 && s === k.bound && !k.helis.pose(k.pilot)?.landed ? (noteNow() ?? "") : null));
+    ctx.onPromptNote(noteNow);
 
     ctx.debug("heliRide", {
       get pilot() {

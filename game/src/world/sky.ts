@@ -145,7 +145,7 @@ export class Sky {
         uniform vec3 uMid;
         uniform float uRidge;
         uniform vec3 uSunDir, uCloudLit, uCloudDark;
-        uniform float uSunAmt, uCover, uOct, uCirrus, uDay;
+        uniform float uSunAmt, uCover, uOct, uCirrus${ANIME_ENABLED ? ", uDay" : ""};
         uniform vec2 uCloudOff;
         varying vec3 vDir;
         float hash(vec2 p) {

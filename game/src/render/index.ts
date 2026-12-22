@@ -90,6 +90,7 @@ const _q = new THREE.Quaternion(),
   _c = new THREE.Vector3(),
   _Z = new THREE.Vector3(0, 0, 1);
 
+const DAY_INK = 0.7;
 const BLOOM_DAY_OFF = 0.04;
 const BLOOM_DAY_RAMP = 0.12;
 
@@ -224,7 +225,12 @@ export class Graphics {
   applyStyle(): void {
     const s = this.spec;
     const c = this.composer;
-    const want = !!c && ((s.outlines && stylePrefs.outlines) || (s.ao > 0 && stylePrefs.lighting));
+    const look = artValue("outline", {
+      ao: stylePrefs.lighting ? s.ao : 0,
+      line: s.outlines && stylePrefs.outlines ? 1 : 0,
+      lineFar: s.ao > 0 ? 150 : 110,
+    });
+    const want = !!c && (look.line > 0 || look.ao > 0);
     if (want && !this.style) this.style = new StylePass(s.msaa);
     if (c && this.style) {
       const p0 = c.passes[0];
@@ -232,11 +238,6 @@ export class Graphics {
         c.passes[0] = want ? this.style : this.renderPass!;
       }
       this.style.setSamples(s.msaa);
-      const look = artValue("outline", {
-        ao: stylePrefs.lighting ? s.ao : 0,
-        line: s.outlines && stylePrefs.outlines ? 1 : 0,
-        lineFar: s.ao > 0 ? 150 : 110,
-      });
       this.style.aoScale = look.ao;
       this.style.line = look.line;
       this.style.lineFar = look.lineFar;
@@ -355,7 +356,7 @@ export class Graphics {
     this.lastFocus.copy(focus);
     const idle = dt > 0 && moved < SHADOW_IDLE_SPEED * dt;
     const range = s.shadowRange;
-    const texel = (2 * range) / s.shadow;
+    const texel = (2 * range) / L.shadow.mapSize.x;
     const q = _q.setFromUnitVectors(_Z, this.sunDir);
     const inv = _qi.copy(q).invert();
     const f = _f.copy(focus).applyQuaternion(inv);
@@ -421,6 +422,7 @@ export class Graphics {
       if (this.style && this.composer.passes[0] === this.style) {
         this.style.scene = scene;
         this.style.camera = camera;
+        this.style.ink = outdoor ? DAY_INK + (1 - DAY_INK) * this.night : 1;
       }
       if (this.bloom) {
         const dayFade = outdoor ? Math.min(1, Math.max(0, (this.night - BLOOM_DAY_OFF) / BLOOM_DAY_RAMP)) : 1;

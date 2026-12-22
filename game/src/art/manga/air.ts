@@ -60,6 +60,19 @@ export function inkSpray(mat: THREE.ShaderMaterial): void {
     }`;
 }
 
+/** Blowing snow is a ribbon of paper with one pen line along its edge, or it would be lost on the snow below. */
+export function inkSpindrift(mat: THREE.ShaderMaterial): void {
+  mark(mat);
+  mat.fragmentShader = mat.fragmentShader.replace(
+    /gl_FragColor = [^;]*;[\s\S]*$/,
+    `
+    float edge = ( alpha - 0.3 ) / max( fwidth( alpha ), 1e-5 );
+    if ( edge < -0.8 || fwidth( alpha ) > 0.12 ) discard;
+    gl_FragColor = vec4( vec3( step( 0.8, edge ) ), 0.0 );
+  }`,
+  );
+}
+
 /** A lamp's halo is a bare disc of paper that grows as the lamp comes up. */
 export function inkHalo(mat: THREE.PointsMaterial): void {
   mat.blending = THREE.NoBlending;

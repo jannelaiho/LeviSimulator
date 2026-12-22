@@ -7,7 +7,7 @@ const out = await build({
   stdin: {
     contents: `import { useArtStyle } from "./src/art/hooks.ts"; import manga from "./src/art/manga/index.ts"; useArtStyle(manga);
       export * as THREE from "three"; export { manga }; export { AIR, airUniforms, setAir, stockAt } from "./src/art/manga/stocks.ts"; export { PAGE } from "./src/art/manga/page.ts";
-      export const load = () => Promise.all([import("./src/world/snowfall.ts"), import("./src/world/plumes.ts"), import("./src/world/lights.ts"), import("./src/events/fx.ts")]);`,
+      export const load = () => Promise.all([import("./src/world/snowfall.ts"), import("./src/world/plumes.ts"), import("./src/world/lights.ts"), import("./src/events/fx.ts"), import("./src/fx/spindrift.ts")]);`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -22,7 +22,7 @@ const out = await build({
 const { THREE, manga, AIR, airUniforms, setAir, stockAt, PAGE, load } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
-const [{ Snowfall }, { Plumes }, { haloPoints }, { Aurora, Storm }] = await load();
+const [{ Snowfall }, { Plumes }, { haloPoints }, { Aurora, Storm }, { Spindrift }] = await load();
 
 let bad = 0;
 const ok = (cond, msg) => {
@@ -36,6 +36,12 @@ const isMark = (name, mat, paper) => {
   ok(mat.fragmentShader.includes(paper) && mat.fragmentShader.includes("discard"), `${name} writes a mark`);
   ok(!mat.fragmentShader.includes("tonemapping_fragment"), `${name} keeps the mark's exact values`);
 };
+const drift = new Spindrift(
+  new THREE.Texture(),
+  () => 0,
+  () => 0,
+).mesh.material;
+isMark("blowing snow", drift, "gl_FragColor = vec4( vec3( step( 0.8, edge ) ), 0.0 );");
 const PAPER = "gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );";
 const snow = new Snowfall(8);
 const near = snow.points.children[0];

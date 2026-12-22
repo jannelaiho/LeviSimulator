@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
-import { inkFlakes, inkHalo, inkSmoke, inkSpray } from "./air";
+import { inkFlakes, inkHalo, inkSmoke, inkSpindrift, inkSpray } from "./air";
 import { sagBuilding } from "./buildings";
+import { gigGear } from "./gear";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { BODY_TONE } from "./people";
@@ -42,6 +43,7 @@ export default {
     snowfall: inkFlakes,
     smoke: inkSmoke,
     snowCannon: inkSpray,
+    spindrift: inkSpindrift,
     halo: inkHalo,
     eventAurora(m) {
       m.visible = false;
@@ -70,5 +72,6 @@ export default {
     treeCards: mangaImpostor,
     villageSpruce: () => mangaSpruce(5),
     bendBuilding: sagBuilding,
+    playerCarries: gigGear,
   },
 } satisfies ArtStyle;

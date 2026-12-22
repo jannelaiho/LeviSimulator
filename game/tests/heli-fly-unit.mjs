@@ -353,10 +353,22 @@ const UP = { fwd: 0, turn: 0, lift: 1 };
       !m.validHeli("open", at, st),
     "nor a malformed one",
   );
+  const indoors = [-330, 0, 410, ...st.slice(3, 11), "pub"];
+  check(m.validHeli("mark", at, indoors, [101_000, -50_000]), "from inside a building it is measured from the door the owner went in by");
+  check(!m.validHeli("mark", at, indoors, [130_000, -50_000]), "so one far from that door is still refused");
+  check(
+    m.validHeli("mark", at, indoors) && m.validHeli("mark", at, indoors, null),
+    "an owner who came back online indoors has no such place yet and is believed",
+  );
+  check(!m.validHeli("mark", at, [130_000, ...st.slice(1)], [101_000, -50_000]), "outdoors only where they are now counts");
+  const stood = { x: 1000, y: 200, z: -500 };
+  check(!m.goesHome(stood, { x: 1080, y: 200, z: -430 }) && m.goesHome(stood, { x: 1080, y: 200, z: -420 }), "it goes home once its owner is 110 m away");
+  const fly = flatSource(new URL("../src/heli/fly.feature.ts", import.meta.url));
+  check(fly.includes("if(goesHome(parked,f.state.player))"), "judged by the owner's place outdoors, not the camera, which is in room coordinates indoors");
   const p = m.parkedFromWire(at);
   check(p.x === 1000 && p.z === -500 && Math.abs(p.yaw - Math.PI / 2) < 1e-9, "the place and heading come back");
   const room = flatSource(new URL("../worker/room.ts", import.meta.url));
-  const guard = room.search(/\w+\.qid===HELI_QID&&!validHeli\(\w+\.op,\w+\.data,c\.a\.s\?\?null\)\)return/);
+  const guard = room.search(/\w+\.qid===HELI_QID&&!validHeli\(\w+\.op,\w+\.data,c\.a\.s\?\?null,c\.a\.out\)\)return/);
   check(guard > 0 && guard < room.indexOf('broadcast(["Q",c.a.id'), "the room checks every report before it passes it on");
 }
 

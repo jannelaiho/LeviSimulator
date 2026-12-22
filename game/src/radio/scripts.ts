@@ -1,5 +1,6 @@
 import { rng } from "../audio/songs";
 import { LIBRARY, PRESENTERS, STATION, type Item } from "./station";
+import type { Surprise } from "./surprises";
 
 export interface RadioWorld {
   clock: string;
@@ -18,6 +19,7 @@ export interface RadioWorld {
   season: string;
   lifts: string[];
   events: { title: string; place: string; at: string; kind: string }[];
+  surprises: Surprise[];
   auroraLine: string;
   crashes: { what: string; who: string; ago: number }[];
   crimes: { what: string; who: string; ago: number }[];
@@ -49,6 +51,7 @@ export const EMPTY_WORLD: RadioWorld = {
   season: "xmas",
   lifts: ["Gondoli 2000", "Levi Six", "Sunny Express", "Glacier Express"],
   events: [],
+  surprises: [],
   auroraLine: "",
   crashes: [],
   crimes: [],
@@ -150,6 +153,79 @@ function policeLine(r: R, w: RadioWorld): string {
   ]);
 }
 
+export const SURPRISE_NEWS: Record<string, [now: string, over: string]> = {
+  blackout: [
+    "Power cut in Sirkka. The fuse box by the square has given up. Candles are advised, panic is optional.",
+    "The power is back in Sirkka. The fuse box by the square says it was only resting.",
+  ],
+  tree: [
+    "A tree is lying across the main road and the cars are queuing. Bring a saw, or a friend with a saw.",
+    "The fallen tree is off the main road. The queue has dispersed, mostly into the bar.",
+  ],
+  husky: [
+    "A husky team has slipped its stake on the main road. The dogs describe it as the best day of their lives.",
+    "The runaway huskies are no longer news. The dogs have declined to comment.",
+  ],
+  moose: ["A moose is standing on the main road. It was there first and it knows it.", "The moose has left the main road, at a time of its own choosing."],
+  herd: [
+    "A reindeer herd is using the main road. Traffic may proceed when the herd has finished thinking.",
+    "The reindeer herd has moved off the main road. Drivers may now unclench.",
+  ],
+  wallet: [
+    "A wallet has been dropped on the village main road. Its owner is patting every pocket in Lapland.",
+    "The lost wallet business on the main road is over. Pockets may stand down.",
+  ],
+  injured: [
+    "A skier is down on the piste and can't get up. The ski patrol would welcome a hand.",
+    "The skier who went down on the piste is off the snow, with a bruised leg and a worse ego.",
+  ],
+  impostor: [
+    "There are too many Santas on the square. At least one is not licensed. Check the footwear.",
+    "The surplus Santa situation on the square is over. The reindeer refuse to identify anyone.",
+  ],
+  flight: [
+    "A tourist at the bus stop is about to miss a flight and needs a lift to the airport.",
+    "The tourist with the flight problem is gone from the bus stop. The airport will not say more.",
+  ],
+  lost: [
+    "A tourist on the main road cannot find their hotel. All the hotels look like a hotel.",
+    "The lost tourist is no longer lost, or at least no longer our problem.",
+  ],
+  stranded: [
+    "A guide is stuck beside the main road with a dead snowmobile. It wants a spark plug. So does the guide.",
+    "The broken snowmobile beside the main road is old news. The guide is calling it a planned stop.",
+  ],
+  wedding: [
+    "A hotel wedding is waiting for its cake. The couple are being very brave.",
+    "The cake crisis at the hotel wedding is over. We do not ask what state the cake was in.",
+  ],
+  drone: [
+    "The drone light show is on above the square. One drone appears to have ideas of its own.",
+    "The drone business above the square is settled. One drone is reconsidering its career.",
+  ],
+  whiteout: [
+    "A family is lost off-piste in a whiteout. If you hear shouting on the fell, follow it.",
+    "The search for the family on the fell is over. They would like a sauna and no questions.",
+  ],
+  celeb: [
+    "A celebrity has been sighted in the village. Please queue for selfies in an orderly Finnish manner.",
+    "The celebrity has left the village streets, taking their sunglasses with them.",
+  ],
+  bolt: [
+    "A racing reindeer is loose at the reindeer field. Do not place bets on catching it.",
+    "The runaway racing reindeer is no longer running away. It remains unrepentant.",
+  ],
+};
+
+function surpriseLine(r: R, w: RadioWorld): string | null {
+  const known = w.surprises.filter((x) => SURPRISE_NEWS[x.kind]);
+  const live = known.filter((x) => !x.over);
+  const from = live.length ? live : known;
+  if (!from.length) return null;
+  const x = pick(r, from);
+  return SURPRISE_NEWS[x.kind][x.over ? 1 : 0];
+}
+
 function lyricsLine(i: number, r: R): string | null {
   const l = LIBRARY[i];
   return l.lyrics.length ? pick(r, l.lyrics) : null;
@@ -172,6 +248,8 @@ export function scriptFor(it: Item, w: RadioWorld): Line[] {
       ];
     case "news": {
       texts.push(`${w.clock}. The news, read by ${host.full}.`);
+      const surprise = surpriseLine(r, w);
+      if (surprise) texts.push(surprise);
       texts.push(...weatherNow(r, w));
       texts.push(liftsLine(r, w));
       texts.push(trafficLine(r, w));

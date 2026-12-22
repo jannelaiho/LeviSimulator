@@ -12,6 +12,8 @@ import { boardOf } from "../scores/boards";
 import { venueStyle } from "../sim/venueStyle";
 import { paletteFor } from "../audio/playlist";
 import type { RadioWorld } from "./scripts";
+import { doneEncounters } from "../events/done";
+import { surpriseNews } from "./surprises";
 import { place as placeConfig } from "../place/index.ts";
 
 export interface RadioWiring {
@@ -225,6 +227,7 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
     season: wx?.season.id === "xmas" || wx?.season.id === "nye" ? wx.season.id : season,
     lifts: lifts.length ? [...new Set(lifts)] : ["Gondoli 2000", "Levi Six"],
     events,
+    surprises: surpriseNews(plan, now, doneEncounters),
     auroraLine: plan.length ? auroraForecast(plan) : "",
     crashes: crashLog.map((c) => ({ what: c.what, who: c.who, ago: ago(c.t) })),
     crimes,

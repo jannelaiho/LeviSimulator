@@ -258,135 +258,114 @@ export interface Item {
   bed?: GenreId;
   block: number;
   idx: number;
+  /** how many of its kind the day has had before it, for scripts that take turns */
+  nth: number;
 }
 
-const ADS: AdKind[] = ["safari", "bar", "hire", "tow", "kiosk", "bar", "sauna", "safari"];
+const ADS: AdKind[] = ["safari", "bar", "hire", "tow", "safari", "kiosk", "bar", "sauna"];
 const SPECIALS: SpecialKind[] = ["snow", "today", "reindeer", "lost", "aurora", "results", "traffic"];
 const AD_BED: Record<AdKind, GenreId> = { safari: "polka", bar: "schlager", hire: "eurodance", tow: "boogie", kiosk: "muzak", sauna: "lounge" };
 
-const blocks = new Map<number, Item[]>();
+const BLOCKS_A_DAY = 96;
+/** the share of a pile of records that is played before one of them comes round again */
+const REST = 0.65;
 
-export function blockItems(k: number): Item[] {
-  let items = blocks.get(k);
-  if (items) return items;
-  items = buildBlock(k);
-  if (blocks.size > 8) blocks.clear();
-  blocks.set(k, items);
-  return items;
+interface Day {
+  blocks: Item[][];
+  plain: number[];
+  xmas: number[];
+  order: number;
+  nth: Map<string, number>;
+  ads: number;
 }
 
-const rotations = new Map<string, number[]>();
-function rotation(day: number, season: RadioSeason): number[] {
-  const key = day + season;
-  let pool = rotations.get(key);
-  if (pool) return pool;
-  const r = rng(hashStr("rotation:" + key));
-  const xmas: number[] = [],
-    plain: number[] = [];
-  LIBRARY.forEach((s, i) => (s.xmas ? xmas : plain).push(i));
-  const shuffle = (a: number[]) => {
+const days = new Map<number, Day>();
+
+function newDay(day: number): Day {
+  const r = rng(hashStr("rotation:" + day));
+  const shuffled = (xmas: boolean) => {
+    const a = LIBRARY.flatMap((s, i) => (!!s.xmas === xmas ? [i] : []));
     for (let i = a.length - 1; i > 0; i--) {
       const j = Math.floor(r() * (i + 1));
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
   };
-  shuffle(plain);
-  pool = plain;
-  if (season !== "plain") {
-    const xs = shuffle(xmas.slice());
-    const x = [...xs, ...xs.slice(2), ...xs.slice(0, 2)]; // the second round in the same order, rotated: never back to back
-    pool = [];
-    let xi = 0;
-    plain.forEach((q, i) => {
-      pool!.push(q);
-      if (i % 2 === 1 && xi < x.length) pool!.push(x[xi++]);
-    });
-  }
-  if (rotations.size > 4) rotations.clear();
-  rotations.set(key, pool);
-  return pool;
+  return { blocks: [], plain: shuffled(false), xmas: shuffled(true), order: 0, nth: new Map(), ads: Math.floor(r() * ADS.length) };
 }
 
-function buildBlock(k: number): Item[] {
+/** A block depends on what the day has played before it, so the day is built from its start. Every listener gets the same. */
+export function blockItems(k: number): Item[] {
+  const d = Math.floor(k / BLOCKS_A_DAY);
+  let day = days.get(d);
+  if (!day) {
+    if (days.size > 2) days.clear();
+    days.set(d, (day = newDay(d)));
+  }
+  while (day.blocks.length <= k - d * BLOCKS_A_DAY) day.blocks.push(buildBlock(d * BLOCKS_A_DAY + day.blocks.length, day));
+  return day.blocks[k - d * BLOCKS_A_DAY];
+}
+
+/** The record that has waited longest and fits in `left` seconds, or a longer one to fade out. Takes it off the pile and puts it at the back. */
+function takeSong(day: Day, xmas: boolean, left: number): { song: number; fade?: number } {
+  const pile = xmas ? day.xmas : day.plain;
+  const rested = Math.ceil(pile.length * (1 - REST));
+  const lasts = (i: number) => songOf(i).dur + 0.4;
+  const fits = (i: number) => lasts(i) <= left - 3.6;
+  let at = pile.findIndex((i, n) => n < rested && fits(i));
+  if (at < 0) at = pile.findIndex((i) => lasts(i) > left);
+  if (at < 0) at = pile.findIndex(fits);
+  if (at < 0) at = 0;
+  const [song] = pile.splice(at, 1);
+  pile.push(song);
+  return fits(song) ? { song } : { song, fade: Math.max(0, lasts(song) - left) };
+}
+
+function buildBlock(k: number, day: Day): Item[] {
   const t0 = k * BLOCK;
   const r = rng(hashStr("poronkusema:" + k));
-  const season = seasonAt(t0);
+  const festive = seasonAt(t0) !== "plain";
   const host: PresenterId = Math.floor(k / 2) % 2 === 0 ? "teuvo" : "riikka";
   const out: Item[] = [];
   let t = 0;
-  const push = (it: Omit<Item, "start" | "block" | "idx" | "seed" | "presenter"> & { presenter?: PresenterId }) => {
-    out.push({ presenter: host, ...it, start: t0 + t, seed: Math.floor(r() * 1e9), block: k, idx: out.length });
+  const push = (it: Omit<Item, "start" | "block" | "idx" | "nth" | "seed" | "presenter"> & { presenter?: PresenterId }) => {
+    const turn = it.ad ?? it.kind;
+    const nth = day.nth.get(turn) ?? 0;
+    day.nth.set(turn, nth + 1);
+    out.push({ presenter: host, ...it, start: t0 + t, seed: Math.floor(r() * 1e9), block: k, idx: out.length, nth });
     t += it.dur;
   };
-  // block starts five records further on, so neighbouring blocks don't repeat each other
-  const pool = rotation(Math.floor(k / 96), season);
-  const used = new Set<number>();
-  let pi = (k * 5) % pool.length;
-  const nextSong = (maxDur: number): number => {
-    for (let n = 0; n < pool.length; n++) {
-      const i = pool[(pi + n) % pool.length];
-      if (used.has(i) || songOf(i).dur > maxDur) continue;
-      pi = (pi + n + 1) % pool.length;
-      return i;
-    }
-    return -1;
-  };
 
-  let lastAd: AdKind | null = null;
-  const nextAd = (): AdKind => {
-    let a = ADS[Math.floor(r() * ADS.length)];
-    if (a === lastAd) a = ADS[(ADS.indexOf(a) + 1 + Math.floor(r() * 3)) % ADS.length];
-    if (a === lastAd) a = a === "tow" ? "kiosk" : "tow";
-    return (lastAd = a);
+  const pushAd = (dur: number) => {
+    const ad = ADS[day.ads++ % ADS.length];
+    push({ kind: "ad", dur, ad, presenter: "jari", bed: AD_BED[ad] });
   };
-  push({ kind: "ident", dur: 7 });
-  push({ kind: "news", dur: 40 + Math.floor(r() * 8), presenter: "unto", bed: "ambient" });
   let slot = Math.floor(r() * 7);
   let prev = -1;
-  for (;;) {
+  const pushSpecial = (dur: number) => {
+    const special = SPECIALS[(k * 3 + slot) % SPECIALS.length];
+    push({ kind: "special", dur, special, prev, bed: special === "traffic" || special === "reindeer" ? "techno" : "ambient" });
+  };
+
+  push({ kind: "ident", dur: 7 });
+  push({ kind: "news", dur: 40 + Math.floor(r() * 8), presenter: "unto", bed: "ambient" });
+  while (BLOCK - t >= 60) {
     const left = BLOCK - t;
-    if (left < 60) break;
-    let i = nextSong(left - 4);
-    let fade: number | undefined;
-    if (i < 0) {
-      i = nextSong(1e9);
-      if (i < 0) break;
-      fade = songOf(i).dur + 0.4 - left;
-    }
-    used.add(i);
-    const sd = fade !== undefined ? left : songOf(i).dur + 0.4;
-    push({ kind: "song", dur: sd, song: i, fade });
-    prev = i;
-    if (fade !== undefined) break;
-    if (BLOCK - t < 60) break;
+    const { song, fade } = takeSong(day, festive && day.order++ % 3 === 2, left);
+    const before = out[out.length - 1];
+    if (before.kind === "link" || before.kind === "special") before.next = song;
+    push({ kind: "song", dur: fade !== undefined ? left : songOf(song).dur + 0.4, song, fade });
+    prev = song;
+    if (fade !== undefined || BLOCK - t < 60) break;
     const what = slot++ % 3;
-    let peek = -1;
-    for (let n = 0; n < pool.length && peek < 0; n++) if (!used.has(pool[(pi + n) % pool.length])) peek = pool[(pi + n) % pool.length];
-    if (what === 0) push({ kind: "link", dur: 15 + Math.floor(r() * 7), prev, next: peek });
-    else if (what === 1) {
-      const n = 1 + (r() < 0.5 ? 1 : 0);
-      for (let a = 0; a < n; a++) {
-        const ad = nextAd();
-        push({ kind: "ad", dur: 17 + Math.floor(r() * 6), ad, presenter: "jari", bed: AD_BED[ad] });
-      }
-    } else {
-      const sp = SPECIALS[(k * 3 + slot) % SPECIALS.length];
-      push({
-        kind: "special",
-        dur: 22 + Math.floor(r() * 8),
-        special: sp,
-        prev,
-        next: peek,
-        bed: sp === "traffic" || sp === "reindeer" ? "techno" : "ambient",
-      });
-    }
+    if (what === 0) push({ kind: "link", dur: 15 + Math.floor(r() * 7), prev });
+    else if (what === 1) for (let n = r() < 0.5 ? 2 : 1; n > 0; n--) pushAd(17 + Math.floor(r() * 6));
+    else pushSpecial(22 + Math.floor(r() * 8));
   }
+  if (out[out.length - 1].kind === "ad" && BLOCK - t > 22) pushSpecial(BLOCK - t < 40 ? BLOCK - t : 22);
   while (BLOCK - t > 0.01) {
     const left = BLOCK - t;
-    const d = left < 34 ? left : 17 + Math.floor(r() * 6);
-    const ad = nextAd();
-    push({ kind: "ad", dur: d, ad, presenter: "jari", bed: AD_BED[ad] });
+    pushAd(left < 34 ? left : 17 + Math.floor(r() * 6));
   }
   return out;
 }

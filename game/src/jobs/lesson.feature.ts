@@ -264,7 +264,7 @@ function drawClass(st: LessonSt, p: Place): void {
     const a = st.actors.get(p.keys[i], "kid", "kid");
     a.look.hatType = 1;
     a.plough = 1;
-    const act = k.down > 0 ? "hurt" : p.cls.leading ? "ski" : i === 1 ? "wave" : "idle";
+    const act = k.down > 0 ? "hurt" : !p.cls.leading && i === 1 ? "wave" : "ski";
     st.actors.set(a, k.x, world.heightAt(k.x, k.z), k.z, Math.atan2(-k.dirX, -k.dirZ), act, k.v);
   }
 }

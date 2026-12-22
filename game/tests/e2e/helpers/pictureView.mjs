@@ -1,9 +1,10 @@
 // Runs in the page. Playwright sends it as source, so it may use nothing from this module's scope.
 /**
  * Hides meshes and zooms into a part of the view, only while the game draws: every change is undone before `render` returns.
+ * `bare` leaves only the game's own canvas on the page until `remove`.
  * A name is an object's own, with `*` for any letters, and takes everything under it; `name#2` is the second mesh of those.
  */
-export function installPictureView(win, { hide = [], only = [], offset = null }) {
+export function installPictureView(win, { hide = [], only = [], offset = null, bare = false }) {
   const gfx = win.__gfx;
   const hadOwn = Object.hasOwn(gfx, "render");
   const before = gfx.render;
@@ -59,10 +60,10 @@ export function installPictureView(win, { hide = [], only = [], offset = null })
   };
 
   const canvas = win.__levi.renderer.domElement;
-  const style = offset ? win.document.createElement("style") : null;
+  const style = bare ? win.document.createElement("style") : null;
   if (style) {
-    canvas.dataset.lookCrop = "";
-    style.textContent = "body *{visibility:hidden!important;transition:none!important}canvas[data-look-crop]{visibility:visible!important}";
+    canvas.dataset.lookBare = "";
+    style.textContent = "body *{visibility:hidden!important;transition:none!important}canvas[data-look-bare]{visibility:visible!important}";
     win.document.head.append(style);
   }
 
@@ -75,7 +76,7 @@ export function installPictureView(win, { hide = [], only = [], offset = null })
       if (hadOwn) gfx.render = before;
       else delete gfx.render;
       style?.remove();
-      delete canvas.dataset.lookCrop;
+      delete canvas.dataset.lookBare;
       delete win.__pictureView;
     },
   };

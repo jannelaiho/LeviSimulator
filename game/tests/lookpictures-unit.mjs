@@ -159,7 +159,7 @@ test("a name that is not there is reported with the names that are", () => {
 test("everything is back after the draw, also after one that failed, and the next picture draws its shadows again", () => {
   const w = world();
   w.win.__gfx.broken = true;
-  assert.throws(() => w.draw({ hide: ["roads"], offset: [1280, 720, 100, 50, 320, 180] }), /lost context/);
+  assert.throws(() => w.draw({ hide: ["roads"], offset: [1280, 720, 100, 50, 320, 180], bare: true }), /lost context/);
   assert.deepEqual([w.drawn[0].view, w.drawn[0].shadow, w.head.length], [320, true, 1]);
   assert.ok(Object.values(w.meshes).every((m) => m.layers.mask === 1));
   assert.ok(!w.camera.view.enabled);
@@ -170,4 +170,15 @@ test("everything is back after the draw, also after one that failed, and the nex
   w.win.__pictureView.remove();
   w.win.__gfx.render();
   assert.deepEqual([w.drawn[2].seen.length, w.drawn[2].view, w.head.length, "__pictureView" in w.win], [4, null, 0, false]);
+});
+test("a bare picture has only the game's canvas until it is taken, and others keep the HUD", () => {
+  const w = world();
+  w.draw({ hide: ["roads"] });
+  assert.equal(w.head.length, 0);
+  w.win.__pictureView.remove();
+  const canvas = w.win.__levi.renderer.domElement;
+  w.draw({ bare: true });
+  assert.deepEqual([w.head.length, "lookBare" in canvas.dataset], [1, true]);
+  w.win.__pictureView.remove();
+  assert.deepEqual([w.head.length, "lookBare" in canvas.dataset], [0, false]);
 });

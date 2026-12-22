@@ -25,6 +25,10 @@ const ok = (c, m) => {
 };
 
 const sky = new M.Sky(new M.Scene());
+const groundLight = (sun) => {
+  const k = sun * sky.dir.intensity * sky.dir.position.clone().normalize().y;
+  return ["r", "g", "b"].map((c) => sky.hemi.color[c] * sky.hemi.intensity + sky.dir.color[c] * k);
+};
 const look = (date, hour, cloud, snow = 0) => {
   const { sun, daylight } = M.seasonAt(Date.parse(`${date}T10:00:00Z`));
   Object.assign(M.weather, {
@@ -45,6 +49,11 @@ const look = (date, hour, cloud, snow = 0) => {
     horizon: Math.abs(blue(u.uHorizon.value)),
     raw: [u.uZenith, u.uMid, u.uHorizon].flatMap((c) => c.value.toArray()),
     contrast: sky.dir.intensity / sky.hemi.intensity,
+    midday: u.uMid.value.clone(),
+    horizonColor: u.uHorizon.value.clone(),
+    sunUp: sky.sunUp,
+    lit: groundLight(1),
+    shade: groundLight(0),
   };
 };
 
@@ -70,6 +79,24 @@ ok(
   steps.every((z, i) => i === 0 || z <= steps[i - 1] + 1e-6),
   `the blue fades steadily as cloud thickens (${steps.map((z) => z.toFixed(2)).join(", ")})`,
 );
+
+for (const date of [FEB, "2027-04-05"]) {
+  const noon = look(date, 12, 0);
+  const [r, g, b] = noon.lit;
+  ok(b / r < 1.5, `noon light on snow is near neutral on ${date} (${noon.lit.map((v) => v.toFixed(2)).join(", ")})`);
+  ok(Math.min(r, g, b) > 1.8, `noon snow gets enough light to look white on ${date}`);
+  ok(noon.shade[2] / noon.shade[0] > 1.15 * (b / r), `shadows are bluer than sunlit snow on ${date}`);
+  ok(noon.midday.g > 1.5 * noon.midday.r, `the noon sky has no pink band on ${date} (${(noon.midday.g / noon.midday.r).toFixed(2)})`);
+}
+const polar = look("2026-12-22", 12, 0);
+ok(polar.lit[2] / polar.lit[0] < 1.5 && polar.sunUp > 0.6, `polar-night noon snow is pale, not mauve (${polar.lit.map((v) => v.toFixed(2)).join(", ")})`);
+ok(look("2026-12-22", 15, 0).sunUp < 0.05, "polar-night afternoons stay blue");
+const evening = look(FEB, 16, 0).horizonColor;
+ok(evening.r > 1.5 * evening.b, "the horizon stays warm near sunset");
+ok(look(FEB, 12, 0).sunUp > 0.7 && look(FEB, 19, 0).sunUp < 0.05, "snow brightens with the sun and not in the dusk");
+
+const dark = look(FEB, 0, 0);
+ok(dark.sunUp === 0 && sky.hemi.intensity === 1.25 && sky.dir.intensity === 1.5, "the night light is unchanged by the daylight look");
 
 const night = look(FEB, 0, 0.9, 0.55);
 ok(Math.max(...night.raw) < 0.08, `a snowy night stays dark (${Math.max(...night.raw).toFixed(3)})`);

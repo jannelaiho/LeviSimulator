@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { type AppContext, defineFeature } from "../features/context";
 import { audio, type PlayOpts } from "../audio";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, keepStarted, recallClaimed, saveClaimed } from "../events/done";
+import { Claim, keepStarted } from "../events/done";
 import { seedDay, seedT, type Happening } from "../events/schedule";
 import { pickFar } from "../lostTourist/rules";
 import { hash01 } from "../npc/rng";
@@ -68,7 +68,7 @@ function createState(ctx: AppContext) {
     actors,
     share: null as CakeShare | null,
     piece: null as PieceView | null,
-    claimed: recallClaimed(CLAIMED_KEY),
+    claimed: new Claim(CLAIMED_KEY),
     forced: null as Happening | null,
     today: null as Happening | null,
     stage: null as Stage | null,
@@ -94,7 +94,7 @@ function createState(ctx: AppContext) {
 const dist = (s: Sim, x: number, z: number) => Math.hypot(s.player.x - x, s.player.z - z);
 
 function live(st: WeddingSt): Happening | null {
-  return st.today && st.claimed !== st.today.id ? st.today : null;
+  return st.today && !st.claimed.has(st.today.id) ? st.today : null;
 }
 
 function aim(st: WeddingSt, x: number, z: number, label: string, icon: string) {
@@ -202,9 +202,7 @@ function tripMetres(st: WeddingSt, h: Happening): number {
 }
 
 function claim(st: WeddingSt, h: Happening, eur: number, text: string): void {
-  st.claimed = h.id;
-  doneEncounters.add(h.id);
-  saveClaimed(CLAIMED_KEY, h.id);
+  st.claimed.set(h.id);
   sound(st, "cheer", h.x, h.z, { gain: 0.8 });
   sound(st, "applause", h.x, h.z, { gain: 0.8, delay: 0.4 });
   reset(st);
@@ -433,7 +431,7 @@ export default defineFeature("weddingCake", {
       },
       force(x: number, z: number) {
         const now = st.ctx.state().time;
-        st.claimed = "";
+        st.claimed.forget();
         reset(st);
         st.forced = {
           id: `debug:wedding:${Math.round(now)}`,

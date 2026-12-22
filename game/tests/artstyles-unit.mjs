@@ -171,7 +171,7 @@ const first = `?style=${ART_STYLES[0].id}`;
 
 {
   const bundle = await buildArt({
-    contents: `export { startTrip, staysPut } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts";`,
+    contents: `export { startTrip, staysPut } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts"; export { Claim } from "./src/events/done.ts";`,
     plugins: [
       {
         name: "no-rooms",
@@ -184,7 +184,7 @@ const first = `?style=${ART_STYLES[0].id}`;
   });
   const start = async (keepPlace, search, saved = true) => {
     globalThis.location = { href: `https://x.fi/${search}`, search };
-    const { startTrip, staysPut, newState, serialize } = await import(
+    const { startTrip, staysPut, newState, serialize, Claim } = await import(
       `data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${keepPlace}${search}${saved}`).toString("base64")}`
     );
     const calls = [];
@@ -205,12 +205,16 @@ const first = `?style=${ART_STYLES[0].id}`;
       rig: { snap: () => {} },
       renderer: {},
       gfx: { warm: async () => {} },
-      profiles: { ensure: () => true, activeSave: () => (saved ? serialize(newState(120, 340)) : null), begin: () => {} },
+      profiles: { ensure: () => true, activeSave: () => (saved ? serialize({ ...newState(120, 340), claims: { k: "5:wallet:0" } }) : null), begin: () => {} },
       host: { get: (k) => parts[k], maybe: (k) => parts[k] },
     };
 
     await startTrip(g, false);
-    return { x: Math.round(run.state.player.x), z: Math.round(run.state.player.z), calls: calls.join(), stays: staysPut(run) };
+    const claim = new Claim("k");
+    const had = claim.has("5:wallet:0");
+    claim.set("6:wallet:0");
+    const claims = `${had} ${run.state.claims.k}`;
+    return { claims, x: Math.round(run.state.player.x), z: Math.round(run.state.player.z), calls: calls.join(), stays: staysPut(run) };
   };
   for (const search of ["", "?meet"]) {
     const kept = await start(true, search);
@@ -224,6 +228,10 @@ const first = `?style=${ART_STYLES[0].id}`;
     `a resumed trip starts where it was left, with no taxi to the others: ${JSON.stringify(plain)}`,
   );
   const fresh = await start(false, "", false);
+  ok(
+    plain.claims === "true 6:wallet:0" && fresh.claims === "false 6:wallet:0",
+    `finished happenings are in the trip's own save: ${plain.claims}, ${fresh.claims}`,
+  );
   ok(fresh.calls === "airport,spawnNear" && !fresh.stays, `a new trip lets the arrival place the player: ${JSON.stringify(fresh)}`);
 }
 

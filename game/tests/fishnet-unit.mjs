@@ -121,6 +121,7 @@ const liftAll = (s, today) => {
   const total = back.fishnet.left.length;
   const rest = liftAll(back, DAY);
   ok(rest.length === total && phase(back, DAY + 1) === "none" && back.fishnet.lifted === 1, "it can be lifted to the end whatever the date, once");
+  ok(back.deeds?.net === 1, "a net lifted to the end counts once");
   const { cooler } = back.minigames;
   pull(back, DAY + 1);
   ok(back.minigames.cooler.length === cooler.length && back.fishnet.pulls === total + 1, "an empty net gives nothing more");
@@ -196,6 +197,7 @@ const liftAll = (s, today) => {
   g.applyFishnetCommand(s, { a: "returnRing" });
   g.applyFishnetCommand(s, { a: "returnRing" });
   ok(g.findsOf(s).join() === "photo", "Pekka swaps his ring for the photo once");
+  ok(s.deeds?.ring === 1, "and giving it back counts once");
   let ringAgain = false;
   for (let i = 0; i < 200; i++) {
     set(s, DAY + i);

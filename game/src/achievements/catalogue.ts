@@ -497,6 +497,27 @@ const DEFS: AchDef[] = [
     rw: [E, M, H],
   },
   { id: "species", group: "Fishing", name: "Full Tackle Box", desc: "Catch five different species.", m: "species", n: [5], pts: [25], rw: [H] },
+  {
+    id: "net",
+    group: "Fishing",
+    name: "Under the Ice",
+    desc: "Lift {n} all the way up. Fingers are optional afterwards.",
+    m: "deed:net",
+    n: [1, 5, 15],
+    unit: "nets",
+    pts: T3,
+    rw: R3,
+  },
+  {
+    id: "ring",
+    group: "Fishing",
+    name: "Something Borrowed",
+    desc: "Give Pilkki-Pekka back the ring from the bottom of the lake.",
+    m: "deed:ring",
+    n: [1],
+    pts: [25],
+    rw: [H],
+  },
 
   {
     id: "drive",
@@ -1034,6 +1055,16 @@ const DEFS: AchDef[] = [
     n: [1],
     pts: [25],
     rw: [H],
+  },
+  {
+    id: "tree",
+    group: "Village life",
+    name: "Road Open",
+    desc: "Help saw the fallen tree off the road. The drivers were very patient, loudly.",
+    m: "deed:tree",
+    n: [1],
+    pts: [10],
+    rw: [M],
   },
 ];
 

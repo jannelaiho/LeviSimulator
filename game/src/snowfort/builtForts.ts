@@ -25,6 +25,7 @@ import {
 
 type Told = "no" | "small" | "kept";
 const toldBy = (d: number[]): Told => (standingCount(d[5], d[6]) >= FORT_KEEP_MIN ? "kept" : "small");
+const roomKeeps = (f: BuiltFort): boolean => f.told === "kept" && standingCount(f.n, f.mask) >= FORT_KEEP_MIN;
 
 export interface BuiltFort {
   key: string;
@@ -124,7 +125,8 @@ export class BuiltForts {
       if (f.myFid) this.rename(f, 0, f.myFid, 0);
       if (f.owner !== 0) this.list.splice(i, 1);
       f.listed = false;
-      if (!sameRoom) f.told = "no";
+      // only a resume finds what the room does not keep still there, also after a second drop
+      if (!sameRoom || (!this.o.net?.resumed && !roomKeeps(f))) f.told = "no";
     }
     this.dirty = true;
   }
@@ -135,8 +137,7 @@ export class BuiltForts {
     const full = this.list.filter((f) => f.owner !== 0 || f.listed).length >= FORT_ROOM_CAP;
     for (const f of this.list.slice()) {
       if (f.owner === 0 && !f.listed) {
-        const kept = f.told === "kept" && standingCount(f.n, f.mask) >= FORT_KEEP_MIN;
-        if (!full && (kept || (f.told === "small" && this.o.net?.resumed))) {
+        if (!full && (roomKeeps(f) || (f.told !== "no" && this.o.net?.resumed))) {
           this.drop(f, false);
           continue;
         }

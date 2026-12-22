@@ -1,5 +1,6 @@
 import { dreaming, rollDream, type DreamEnd } from "./dream";
 import { PATROL_LINES } from "./items";
+import { passMidnight, takeLiftPass } from "./liftPass";
 import { clamp, day, hourOfDay, pick, rand, toast, TIME_SCALE, skipTime } from "./state";
 import type { SimState, SimWorld } from "./types";
 
@@ -80,11 +81,8 @@ function checkNewDay(s: SimState): void {
   const d = day(s);
   if (d <= s.lastDay) return; // "<=": the online clock may step back a few minutes when it syncs; never re-run a day
   s.lastDay = d;
-  if (s.stats.hasLiftPass) {
-    s.stats.hasLiftPass = false;
-    if (!(s as { shop?: { season?: boolean } }).shop?.season)
-      toast(s, `Day ${d}: your lift pass expired. Your rental skis didn't: they're yours for the trip.`);
-  }
+  if (passMidnight(s) && !(s as { shop?: { season?: boolean } }).shop?.season)
+    toast(s, `Day ${d}: your lift pass expired. Your rental skis didn't: they're yours for the trip.`);
 }
 
 function skiPatrol(s: SimState): void {
@@ -93,7 +91,7 @@ function skiPatrol(s: SimState): void {
   const fine = Math.min(50, st.money);
   st.money -= fine;
   if (st.hasLiftPass) {
-    st.hasLiftPass = false;
+    takeLiftPass(s);
     toast(s, pick(s, PATROL_LINES), "bad");
   } else {
     toast(s, "SKI PATROL: 'No lift pass AND drunk? Impressive.' €50 fine.", "bad");

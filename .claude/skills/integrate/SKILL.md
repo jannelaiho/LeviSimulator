@@ -85,7 +85,8 @@ There is no hosted CI run. The PR carries the command results from `npm run test
 
 ## 5. Merge
 
-Run one blocking command. It marks the pull request ready for review, waits for the T0 check on GitHub (about 5 minutes after a
+Run one blocking command. It marks the pull request ready for review, checks that the branch merged with the newest `main`
+still type-checks and passes the tests both sides touch (a refusal names the files: merge `main` in, fix, have the fix reviewed), waits for the T0 check on GitHub (about 5 minutes after a
 push; a red one stops the merge, and one that GitHub never starts or finishes is given up on), adds the `ready to merge` label once and
 waits for the workflow, then prints the test:pr record and either `MERGED` (exit 0) or the refusal (exit 1):
 

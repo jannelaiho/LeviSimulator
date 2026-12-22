@@ -222,7 +222,7 @@ export class Meetup {
     if (driveOf(s).taxi) return "a taxi is already booked";
     if (beam) {
       if (!p.grounded) return "land first";
-      if (pursuitActive(s) || wantedOf(s).bust || driveOf(s).police || s.brawl?.putka) return "not with the poliisi on you";
+      if (pursuitActive(s) || wantedOf(s).bust || driveOf(s).police) return "not with the poliisi on you";
     }
     return "";
   }

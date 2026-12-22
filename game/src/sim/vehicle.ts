@@ -836,7 +836,8 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
 
   let yawRate: number;
   if (v.kind === "snowcat") {
-    yawRate = steer * 0.7;
+    // in reverse the tail swings to the side of the key, as it does in a car
+    yawRate = steer * 0.7 * (thr < -0.1 || vl < -0.1 ? clamp(vl / 0.5, -1, 1) : 1);
   } else {
     const ang = (steer * sp.steer) / (1 + Math.abs(vl) / 18);
     yawRate = (vl * Math.tan(ang)) / sp.wheelbase;

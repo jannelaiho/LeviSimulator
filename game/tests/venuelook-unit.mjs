@@ -40,7 +40,9 @@ const onScreen = (q, at) => {
   const middle = q.t === "menuBoard" ? q.y + (q.h ?? 1) / 2 : q.y;
   return ahead > -0.05 && ahead < 0.2 && along < (q.w ?? 1.4) / 2 && Math.abs(at.y - middle) < (q.h ?? 0.4) / 2;
 };
-const usual = new Set(["fireplace", "taps", "sign", "paperLantern"]);
+const usual = new Set(["fireplace", "taps", "sign", "paperLantern", "towels"]);
+
+const FLOOR = new Set(["horse", "coffeePump", "guardedPot", "savingsPig", "viewStage", "soupTins", "kickSleds", "crutchRack"]);
 
 const paints = Object.values(M.VENUE_LOOKS).map((l) => l.paint);
 const taken = new Map();
@@ -68,7 +70,15 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
       `${v.name}: there is a ${t} to leave out`,
     );
 
-  for (const s of lay.solids.slice(plain.solids.length))
+  const own = lay.solids.slice(plain.solids.length);
+  const standing = lay.props.filter((p) => FLOOR.has(p.t));
+  ok(own.length === standing.length, `${v.name}: every thing on the floor stops a player who walks into it`);
+  for (const p of standing) {
+    const { x0, z0, x1, z1 } = lay.rooms[0];
+    const at = own.find((q) => p.x > q.x0 - 0.05 && p.x < q.x1 + 0.05 && p.z > q.z0 - 0.05 && p.z < q.z1 + 0.05);
+    ok(at && at.x0 > x0 - 0.05 && at.x1 < x1 + 0.05 && at.z0 > z0 - 0.05 && at.z1 < z1 + 0.05, `${v.name}: ${p.t} stands inside the room`);
+  }
+  for (const s of own)
     for (const q of [lay.spawn, ...lay.seats, ...lay.points, ...lay.spots]) {
       const away = Math.hypot(Math.max(s.x0 - q.x, 0, q.x - s.x1), Math.max(s.z0 - q.z, 0, q.z - s.z1));
       ok(away > 0.35, `${v.name}: a thing on the floor leaves room at ${q.x.toFixed(1)}, ${q.z.toFixed(1)}`);

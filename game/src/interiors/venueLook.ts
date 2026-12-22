@@ -12,6 +12,8 @@ export interface VenueLook {
   /** seat colour of the stools, chairs and armchairs */
   seats?: string;
   tables?: string;
+  /** sofas, rugs and the blanket upstairs in a hotel */
+  cloth?: [string, string];
   /** props of the usual room that make way: a type, or `type:words` for one sign */
   without?: string[];
   things: (room: MainRoom) => Prop[];
@@ -28,7 +30,16 @@ export interface MainRoom {
 }
 
 /** Length along the wall and depth of the things a player would otherwise walk into. */
-const FOOTPRINT: Record<string, [number, number]> = { horse: [0.9, 0.85], coffeePump: [0.8, 0.45], guardedPot: [1.2, 0.42] };
+const FOOTPRINT: Record<string, [number, number]> = {
+  horse: [0.9, 0.85],
+  savingsPig: [2.1, 1.3],
+  viewStage: [4.8, 0.48],
+  soupTins: [1.5, 1.5],
+  kickSleds: [3.6, 1.75],
+  crutchRack: [1.8, 0.4],
+  coffeePump: [0.8, 0.45],
+  guardedPot: [1.2, 0.42],
+};
 const footprint = ({ t, x, z, yaw = 0 }: Prop): InteriorLayout["solids"] => {
   if (!FOOTPRINT[t]) return [];
   const [w, d] = FOOTPRINT[t],
@@ -48,6 +59,9 @@ function repaint(p: Prop, look: VenueLook): Prop {
   if (look.counter && p.t === "backbar") return { ...p, c2: look.counter[1] };
   if (look.seats && SEATS.has(p.t)) return { ...p, c: look.seats };
   if (look.tables && TABLES.has(p.t)) return { ...p, c: look.tables };
+  if (look.cloth && p.t === "sofa") return { ...p, c: look.cloth[0] };
+  if (look.cloth && p.t === "rug") return { ...p, c: look.cloth[0], c2: look.cloth[1] };
+  if (look.cloth && p.t === "bed") return { ...p, c2: look.cloth[0] };
   return p;
 }
 
@@ -58,6 +72,8 @@ export function dressVenue(lay: InteriorLayout): void {
   if (!look) return;
   const room = lay.rooms[0];
   Object.assign(room, ROOM_PAINTS[look.paint], { paint: look.paint, built: { ...room.built, ...look.built } });
+  const upstairs = lay.kind === "hotel" && lay.rooms.find((r) => r.name === "Room");
+  if (upstairs) Object.assign(upstairs, ROOM_PAINTS[look.paint], { paint: look.paint });
   const usual = lay.props;
   const { x0, z0, x1, z1, h } = room;
   const things = look.things({ x0, z0, x1, z1, h, usual: (type) => usual.filter((p) => p.t === type) });

@@ -495,3 +495,228 @@ export function metroMap(): THREE.CanvasTexture {
     }
   return tex(c);
 }
+
+const SIGN_FONT = '"Trebuchet MS", Arial, sans-serif';
+
+/** Arrows on one post. They have been turned by guests, and by staff trying to help. */
+export function signpost(): THREE.CanvasTexture {
+  const W = 640,
+    H = 396;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = "#6b4a2c";
+  g.fillRect(W / 2 - 13, 0, 26, H);
+  const arrows: [string, number, number, string][] = [
+    ["RECEPTION", 1, -0.05, "#e6dfcd"],
+    ["RECEPTION", -1, 0.04, "#d9a233"],
+    ["ROOMS 1–9", 1, 0.03, "#e6dfcd"],
+    ["ROOMS 9–1", -1, -0.05, "#c8d3d2"],
+    ["YOU WERE HERE", 1, -0.03, "#d9a233"],
+  ];
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  arrows.forEach(([words, way, tilt, paint], i) => {
+    g.save();
+    g.translate(W / 2 + way * 44, 42 + i * 76);
+    g.rotate(tilt);
+    g.fillStyle = paint;
+    g.strokeStyle = "#2f2119";
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(-way * 200, -30);
+    g.lineTo(way * 200, -30);
+    g.lineTo(way * 245, 0);
+    g.lineTo(way * 200, 30);
+    g.lineTo(-way * 200, 30);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = "#2f2119";
+    g.font = `bold 42px ${SIGN_FONT}`;
+    g.fillText(words, 0, 3);
+    g.restore();
+  });
+  return tex(c);
+}
+
+const ZONES = ["SIRKKA", "KITTILÄ", "KÖNGÄS", "RAATTAMA", "TOKYO", "ROOM 6"];
+/** World clocks for a small world: every hour on every dial is six. */
+export function sixClocks(): THREE.CanvasTexture {
+  const S = 168,
+    H = 222;
+  const [c, g] = canvas(S * 3, H * 2);
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  ZONES.forEach((name, i) => {
+    const x = ((i % 3) + 0.5) * S,
+      top = i < 3 ? 0 : H,
+      y = top + 84,
+      r = 72;
+    g.fillStyle = "#24272b";
+    g.beginPath();
+    g.arc(x, y, r + 9, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#f3efe2";
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#24272b";
+    g.font = `bold 21px ${SIGN_FONT}`;
+    for (let k = 0; k < 12; k++) g.fillText("6", x + Math.sin((k * Math.PI) / 6) * r * 0.8, y - Math.cos((k * Math.PI) / 6) * r * 0.8);
+    g.lineCap = "round";
+    g.strokeStyle = "#24272b";
+    for (const [turn, long, wide] of [
+      [6 + (i % 3) * 0.1, 0.4, 8],
+      [i * 2.3, 0.6, 5],
+    ]) {
+      g.lineWidth = wide;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.sin((turn * Math.PI) / 6) * r * long, y - Math.cos((turn * Math.PI) / 6) * r * long);
+      g.stroke();
+    }
+    g.fillStyle = "#24272b";
+    g.fillRect(x - 74, top + 178, 148, 38);
+    g.fillStyle = "#f3efe2";
+    g.font = `bold 26px ${SIGN_FONT}`;
+    g.fillText(name, x, top + 199);
+  });
+  return tex(c);
+}
+
+/** One star for each name. A name is `who, for what`. */
+export function fameWalk(names: string[]): THREE.CanvasTexture {
+  const W = 224,
+    S = 200;
+  const [c, g] = canvas(W, S * names.length);
+  g.fillStyle = "#3a4550";
+  g.fillRect(0, 0, W, S * names.length);
+  g.fillStyle = "#c9a24a";
+  for (const x of [6, W - 12]) g.fillRect(x, 0, 6, S * names.length);
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  names.forEach((name, i) => {
+    const x = W / 2,
+      y = i * S + 86;
+    g.fillStyle = "#d9b13c";
+    g.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = (k * Math.PI) / 5,
+        r = k % 2 ? 40 : 84;
+      g.lineTo(x + Math.sin(a) * r, y - Math.cos(a) * r);
+    }
+    g.fill();
+    const [who, why = ""] = name.split(", ");
+    g.fillStyle = "#2b2420";
+    g.font = `bold 25px ${SIGN_FONT}`;
+    g.fillText(who, x, y + 4);
+    g.fillStyle = "#efe6cd";
+    g.font = `bold 19px ${SIGN_FONT}`;
+    g.fillText(why, x, y + 92);
+  });
+  return tex(c);
+}
+
+/** The hotel's own map of the fell. Everybody who asked the way has marked where they were. */
+export function lostMap(): THREE.CanvasTexture {
+  const W = 640,
+    H = 400;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = "#e2d9b8";
+  g.fillRect(0, 0, W, H);
+  g.lineWidth = 3;
+  for (const [cx, cy, n, ink] of [
+    [210, 170, 7, "#b08a58"],
+    [470, 250, 5, "#b08a58"],
+    [520, 90, 3, "#7f9a6a"],
+  ] as const) {
+    g.strokeStyle = ink;
+    for (let k = 1; k <= n; k++) {
+      g.beginPath();
+      for (let a = 0; a <= 40; a++) {
+        const t = (a / 40) * Math.PI * 2,
+          r = k * 19 * (1 + 0.16 * Math.sin(t * 3 + k * 0.4 + cx));
+        g.lineTo(cx + Math.cos(t) * r * 1.35, cy + Math.sin(t) * r * 0.85);
+      }
+      g.stroke();
+    }
+  }
+  g.strokeStyle = "#5f8fa8";
+  g.lineWidth = 11;
+  g.beginPath();
+  g.moveTo(0, 330);
+  g.bezierCurveTo(160, 260, 300, 420, 420, 340);
+  g.bezierCurveTo(500, 290, 560, 380, W, 320);
+  g.stroke();
+  g.strokeStyle = "#b5382c";
+  g.lineWidth = 5;
+  g.setLineDash([14, 10]);
+  const marks: [string, number, number][] = [
+    ["YOU ARE HERE", 120, 110],
+    ["OR HERE", 330, 200],
+    ["NOT HERE", 505, 80],
+    ["HERE LAST YEAR", 420, 300],
+    ["BUS (LEFT 15:10)", 110, 345],
+  ];
+  g.beginPath();
+  for (const [, x, y] of marks) g.lineTo(x, y);
+  g.stroke();
+  g.setLineDash([]);
+  g.textBaseline = "middle";
+  g.font = `bold 25px ${SIGN_FONT}`;
+  for (const [words, x, y] of marks) {
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(x - 11, y - 11);
+    g.lineTo(x + 11, y + 11);
+    g.moveTo(x + 11, y - 11);
+    g.lineTo(x - 11, y + 11);
+    g.stroke();
+    const wide = g.measureText(words).width;
+    g.fillStyle = "#f6f1de";
+    g.fillRect(x + 16, y - 36, wide + 14, 32);
+    g.fillStyle = "#24272b";
+    g.fillText(words, x + 23, y - 19);
+  }
+  return tex(c);
+}
+
+/** The village notice board by the till. */
+export function noteBoard(): THREE.CanvasTexture {
+  const W = 640,
+    H = 384;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = "#b98f5c";
+  g.fillRect(0, 0, W, H);
+  const papers: [string[], number, number, number, number, number, string][] = [
+    [["SKIS", "used once", "€40"], 20, 22, 150, 150, -0.03, "#f3efe2"],
+    [["LOST", "1 mitten", "(left)"], 192, 14, 140, 130, 0.04, "#f0dd8a"],
+    [["FOUND", "1 mitten", "(also left)"], 350, 24, 150, 132, -0.02, "#c8dbe0"],
+    [["CAT", "free", "please"], 518, 16, 104, 150, 0.03, "#f3efe2"],
+    [["SNOW", "you collect", "any amount"], 24, 196, 178, 160, 0.02, "#e8b7a4"],
+    [["HUMPPA", "every Friday", "until it stops"], 226, 172, 190, 190, -0.04, "#f3efe2"],
+    [["NOT FOR SALE", "Kalevi's van", "stop asking"], 436, 196, 186, 156, 0.03, "#f0dd8a"],
+  ];
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  for (const [lines, x, y, w, h, tilt, paper] of papers) {
+    g.save();
+    g.translate(x + w / 2, y + h / 2);
+    g.rotate(tilt);
+    g.fillStyle = paper;
+    g.fillRect(-w / 2, -h / 2, w, h);
+    g.fillStyle = "#24272b";
+    lines.forEach((words, i) => {
+      let size = i ? 25 : 34;
+      g.font = `bold ${size}px ${SIGN_FONT}`;
+      const wide = g.measureText(words).width;
+      if (wide > w - 16) g.font = `bold ${(size *= (w - 16) / wide)}px ${SIGN_FONT}`;
+      g.fillText(words, 0, -h / 2 + 34 + i * ((h - 40) / 3));
+    });
+    g.fillStyle = "#b5382c";
+    g.beginPath();
+    g.arc(0, -h / 2 + 7, 7, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+  return tex(c);
+}

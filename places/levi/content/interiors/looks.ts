@@ -368,4 +368,127 @@ const grills: Record<string, VenueLook> = {
   },
 };
 
-export const VENUE_LOOKS: Record<string, VenueLook> = { ...bars, ...restaurants, ...cafes, ...grills };
+/** Middle and length of the free north wall of a lobby, right of the reception. */
+const byTheReception = (room: MainRoom): { x: number; w: number } => ({ x: (2.75 + room.x1) / 2, w: room.x1 - 2.75 - 0.3 });
+
+const hotels: Record<string, VenueLook> = {
+  v2: {
+    paint: "piglet",
+    built: { wall: "plaster" },
+    counter: ["#7a3330", "#e6dfcd"],
+    seats: "#7a3330",
+    cloth: ["#7a3330", "#e6c9b8"],
+    things: (room) => {
+      const { x } = byTheReception(room);
+      return [
+        onWall(room, "north", x, "savingsPig"),
+        onWall(room, "north", x, "notice", { y: 2.35, w: 1.9, h: 0.7, s: "IN CASE OF MINIBAR|BREAK PIG", c: "#7a2226", c2: "#f1e6c8" }),
+      ];
+    },
+  },
+  v10: {
+    paint: "spruce",
+    counter: ["#7a3330", "#d8c48c"],
+    seats: "#7a3330",
+    cloth: ["#7a3330", "#d8c48c"],
+    things: (room) => {
+      const { x, w } = byTheReception(room);
+      return [{ t: "mazeCarpet", x: 0.75, z: 0.9, w: 2.8, d: room.z1 - room.z0 - 5 }, onWall(room, "north", x, "signs", { y: 2.05, w: Math.min(3.4, w) })];
+    },
+  },
+  v14: {
+    paint: "local",
+    counter: ["#33512a", "#e6dfcd"],
+    seats: "#33512a",
+    cloth: ["#4f6b3a", "#e2d3a0"],
+    things: (room) => [onWall(room, "north", byTheReception(room).x, "cricket", { y: 1.75 })],
+  },
+  v15: {
+    paint: "frost",
+    built: { wall: "plaster" },
+    counter: ["#24272b", "#e6dfcd"],
+    seats: "#b5382c",
+    cloth: ["#33475a", "#e6dfcd"],
+    things: (room) => {
+      const { x } = byTheReception(room);
+      return [onWall(room, "north", x, "clocks", { y: 1.95, w: 3.2 })];
+    },
+  },
+  v35: {
+    paint: "heaven",
+    built: { wall: "plaster" },
+    counter: ["#c9a24a", "#24272b"],
+    seats: "#c9a24a",
+    cloth: ["#24385a", "#d9b13c"],
+    things: (room) => {
+      const { x } = byTheReception(room);
+      return [
+        {
+          t: "fame",
+          x: 0,
+          z: 0.7,
+          w: 1.75,
+          d: room.z1 - room.z0 - 4.2,
+          s: "KALEVI, bingo (third)|AINO, parked it in one go|ESKO, met a president's dog|SISKO, 11 grandchildren|YOU, checked in",
+        },
+        onWall(room, "north", x, "portraits", { y: 2.1, w: 3.6, h: 1.05, n: 4 }),
+      ];
+    },
+  },
+  v37: {
+    paint: "parlour",
+    built: { wall: "plaster" },
+    counter: ["#3a2c24", "#c9a24a"],
+    seats: "#3f4f45",
+    cloth: ["#3f4f45", "#c9a24a"],
+    things: (room) => [onWall(room, "north", byTheReception(room).x, "viewStage", { w: 4.8, h: 2.4 })],
+  },
+  v38: {
+    paint: "home",
+    counter: ["#8a3b34", "#e6dfcd"],
+    seats: "#8a3b34",
+    cloth: ["#8a3b34", "#efe3c4"],
+    things: (room) => [onWall(room, "north", byTheReception(room).x, "cuckooClock", { y: 1.3 })],
+  },
+  v42: {
+    paint: "barn",
+    counter: ["#2f5f86", "#d8c9a4"],
+    seats: "#b5382c",
+    cloth: ["#2f5f86", "#e6dfcd"],
+    things: (room) => {
+      const { x, w } = byTheReception(room);
+      return [
+        onWall(room, "north", x, "map", { y: 2.05, w: Math.min(3.1, w) }),
+        onWall(room, "east", (room.z0 - 0.6) / 2, "mittens", { y: 2.5, w: -0.9 - room.z0 }),
+      ];
+    },
+  },
+};
+
+const services: Record<string, VenueLook> = {
+  v39: {
+    paint: "brewery",
+    things: (room) => [
+      { t: "soupTins", x: 4.6, z: -2.2, n: 6 },
+      onWall(room, "east", 0.6, "kickSleds", { n: 5 }),
+      onWall(room, "east", 0.6, "notice", { y: 1.5, w: 2.2, h: 0.42, s: "CUSTOMER PARKING", c: "#f3efe2", c2: "#2f5f86" }),
+      onWall(room, "east", -3.6, "notes", { y: 1.95, w: 2.6 }),
+    ],
+  },
+  v43: {
+    paint: "rust",
+    counter: ["#2a5a8a", "#f0f0f0"],
+    things: (room) => [onWall(room, "north", room.x1 - 1.1, "crutchRack", { w: 1.8 })],
+  },
+  v44: {
+    paint: "barn",
+    without: ["towels"],
+    things: (room) => [
+      ...room.usual("towels").map((towels): Prop => ({ ...onWall(room, "south", room.x0 + 1.05, "towels", { y: towels.y, n: towels.n }) })),
+      onWall(room, "north", (room.x0 - 0.95) / 2, "whisks", { y: 2.25, w: 2.3 }),
+      onWall(room, "north", 1.5, "saunaHats", { y: 1.85, w: 2.5 }),
+    ],
+  },
+};
+
+export const VENUE_LOOKS: Record<string, VenueLook> = { ...bars, ...restaurants, ...cafes, ...grills, ...hotels, ...services };

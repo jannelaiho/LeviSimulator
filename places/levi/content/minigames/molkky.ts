@@ -6,7 +6,7 @@ import { newPose, type CharacterBatch, type Look, type Pose } from "../../../../
 import { idlePose } from "../../../../game/src/npc/anim";
 import { makeLook } from "../../../../game/src/npc/look";
 import { Rng } from "../../../../game/src/npc/rng";
-import { clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "../../../../game/src/minigames/common";
+import { CANVAS_TEXT_PX, clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "../../../../game/src/minigames/common";
 import { aimMul } from "../../../../game/src/sim/progress";
 import { addThinPole } from "../../../../game/src/world/thinSolids";
 import { pitchGround } from "../../../../game/src/minigames/molkkyGround";
@@ -925,12 +925,13 @@ export class Molkky implements Minigame {
       ml = Math.max(ml, Math.abs((p.x - cx) * rx + (p.z - cz) * rz));
       ma = Math.max(ma, Math.abs((p.x - cx) * st.dx + (p.z - cz) * st.dz));
     }
-    const sc = Math.min(110, 88 / ml, 38 / ma);
+    const zoom = CANVAS_TEXT_PX / 11;
+    const sc = Math.min(110 * zoom * zoom, 88 / ml, 38 / ma);
     g.fillStyle = "rgba(230,240,250,0.12)";
     g.fillRect(0, 0, 200, Hh);
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.font = "bold 10px sans-serif";
+    g.font = `bold ${10 * zoom}px sans-serif`;
     for (const p of this.pins) {
       const lx = (p.x - cx) * rx + (p.z - cz) * rz;
       const ly = (p.x - cx) * st.dx + (p.z - cz) * st.dz;
@@ -939,14 +940,14 @@ export class Molkky implements Minigame {
       if (X < 0 || X > 200 || Y < 0 || Y > Hh) continue;
       g.fillStyle = p.up ? "#e9dcb6" : "#8a7e66";
       g.beginPath();
-      g.arc(X, Y, 7, 0, TAU);
+      g.arc(X, Y, 7 * zoom, 0, TAU);
       g.fill();
       g.fillStyle = "#2a1408";
       g.fillText(String(p.n), X, Y + 0.5);
     }
     g.textAlign = "left";
     g.fillStyle = "#cfe0f0";
-    g.font = "11px sans-serif";
+    g.font = `${CANVAS_TEXT_PX}px sans-serif`;
     g.fillText("POWER", 214, 12);
     g.fillStyle = "#1a2638";
     g.fillRect(214, 22, 96, 12);
@@ -957,7 +958,7 @@ export class Molkky implements Minigame {
     g.fillText(`You need ${need}`, 214, 52);
     if (this.intox > 30) {
       g.fillStyle = "#ffb02a";
-      g.fillText("(you're wobbly)", 214, 70);
+      g.fillText("you wobble", 214, 70);
     }
   }
 

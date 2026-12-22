@@ -31,6 +31,10 @@ export interface Minigame {
 }
 
 import { stripEmoji } from "../ui/theme";
+import { PHONE } from "../ui/device";
+
+/** Text on a panel canvas: a phone draws the panel at .66, so 17 px there is 11 px on the glass. */
+export const CANVAS_TEXT_PX = PHONE ? 17 : 11;
 
 const CSS = `
 .mg{position:absolute;left:16px;top:112px;padding:9px 14px 10px;display:none;z-index:6;pointer-events:none;text-align:center;min-width:320px;font:400 13px/1.35 var(--f-body)}

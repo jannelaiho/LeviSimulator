@@ -148,7 +148,8 @@ export class Daily {
   }
 
   now(): number {
-    return this.o.net.remotes.serverDate() + this.offset;
+    const { client, remotes } = this.o.net;
+    return (client.isOnline && remotes.clockKnown() ? remotes.serverNow() : remotes.serverDate()) + this.offset;
   }
 
   streak(): StreakView {

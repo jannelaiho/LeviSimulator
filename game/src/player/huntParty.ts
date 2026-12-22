@@ -176,7 +176,9 @@ export class HuntParty {
     this.share(d);
     const mine = !d.shooter || d.shooter === this.o.self();
     if (mine && (!d.party || (d.party === this.id && this.o.leads() && !this.size))) return;
-    this.post("done", [d.shooter || ME, d.party, GAME_KINDS.indexOf(d.kind), c100(d.x), c100(d.z), Math.round(d.kg * 10), d.flags]);
+    const self = this.o.self();
+    const own = (id: number): number => (id && id === self ? ME : id);
+    this.post("done", [own(d.shooter) || ME, own(d.party), GAME_KINDS.indexOf(d.kind), c100(d.x), c100(d.z), Math.round(d.kg * 10), d.flags]);
   }
 
   hear(from: number, op: string, d: readonly unknown[]): void {
@@ -333,16 +335,22 @@ export class HuntParty {
 
   private flush(self: number, dt: number): void {
     if (!this.out.length) return;
+    const held = this.known < NEW_ID_S;
     if (self)
-      while (this.out.length) {
-        const { op, data } = this.out[0];
-        if (op === "done" && this.known < NEW_ID_S) break;
-        for (const i of op === "done" ? DONE_IDS : op === "pass" ? PASS_IDS : NO_IDS) if (data[i] === ME) data[i] = self;
+      for (let i = 0; i < this.out.length; ) {
+        const { op, data } = this.out[i];
+        if (held && op === "done") {
+          i++;
+          continue;
+        }
+        if (held && op === "leave" && i > 0) break;
+        for (const at of op === "done" ? DONE_IDS : op === "pass" ? PASS_IDS : NO_IDS) if (data[at] === ME) data[at] = self;
         if (!this.o.send(op, data)) break;
-        this.out.shift();
+        this.out.splice(i, 1);
       }
     for (let i = this.out.length - 1; i >= 0; i--) {
       const w = this.out[i];
+      if (held && w.op === "done") continue;
       if ((w.age += dt) > (w.op === "done" ? KEEP_DOWN_S : KEEP_S)) this.out.splice(i, 1);
     }
   }

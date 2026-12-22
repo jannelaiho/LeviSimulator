@@ -841,4 +841,50 @@ for (const leads of [false, true]) {
   );
 }
 
+const returns = (room, p, id) => {
+  const old = p.id;
+  p.id = id;
+  p.online = true;
+  for (const o of room.players) if (o !== p) o.remotes.delete(old), room.meet(o, p);
+};
+const goes = (p) => {
+  p.online = false;
+};
+
+{
+  const { room, lead, friend, third } = three();
+  goes(lead);
+  room.run(1);
+  returns(room, lead, 9);
+  bull(lead);
+  room.run(0.5);
+  lead.npcs.moose.list[0].react.strike(12, 1, 0, true);
+  room.run(0.5);
+  goes(lead);
+  room.run(1);
+  returns(room, lead, 10);
+  room.run(4);
+  check(
+    [lead, friend, third].every((q) => q.state.hunt.meat === 25),
+    "a leader's kill just before a second lost connection is still shared",
+  );
+}
+
+{
+  const { room, lead, friend, third } = three();
+  bull(friend);
+  bull(lead);
+  room.run(1);
+  goes(friend);
+  friend.npcs.moose.list[0].react.strike(12, 1, 0, true);
+  room.run(29);
+  returns(room, friend, 9);
+  room.run(0.5);
+  shoot(friend, "moose", 12);
+  room.run(0.5);
+  check(lead.npcs.moose.list[0].wound === 12 || lead.npcs.moose.list[0].state === "killed", "a shot does not wait behind the news of a kill");
+  room.run(3);
+  check(third.state.hunt.meat >= 25, "news of a kill does not grow too old while it waits for the new id to be known");
+}
+
 process.exit(failures ? 1 : 0);

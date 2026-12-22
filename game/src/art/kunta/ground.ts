@@ -49,7 +49,7 @@ if ( kind <= 2 ) {
   float near = 1.0 - smoothstep( 0.02, 0.045, pv ), foot = 0.0;
   float n = floor( v / 0.68 ), way = mod( n, 2.0 ) * 2.0 - 1.0;
   if ( near > 0.0 ) foot = 1.0 - smoothstep( 0.85, 1.05, length( vec2( ( ax - way * 0.13 ) / 0.07, ( fract( v / 0.68 ) - 0.5 ) * 0.68 / 0.16 ) ) );
-  kuntaBase = mix( kuntaBase, ${glsl(INKS.slush)}, foot * near );
+  kuntaBase = mix( kuntaBase, ${glsl(INKS.concrete)}, foot * near );
   kuntaDash = penLine( ax, pa ) * penEnd( ( fract( v / 2.4 ) - 0.5 ) * 2.4, 0.6, pv ) * ( 1.0 - near ) * 0.7 * ( 1.0 - smoothstep( 120.0, 300.0, dist ) );
 } else if ( kind == 4 ) {
   if ( abs( ax ) > 0.75 ) discard;
@@ -67,6 +67,27 @@ const ROADS_GLOW = `
   vec2 lamp = texture2D( uGlowMap, ( vRW.xz + uHalf ) / ( 2.0 * uHalf ) ).rg;
   totalEmissiveRadiance += diffuseColor.rgb * ( villageLight( vRW.xz, uGlowStrength ) + vec3( 1.0, 0.68, 0.36 ) * dot( lamp, lamp ) * uGlowStrength );
 }
+`;
+
+/** Paper, with a few laid stones outlined here and there where the snow has worn thin. */
+const PAVING = `
+vec2 wp = vMapUv * 4.0;
+penInit( wp );
+vec3 kuntaBase = ${glsl(INKS.paper)};
+float kuntaDash = 0.0;
+{
+  vec2 stone = vec2( 0.44, 0.22 ), at = wp / stone;
+  float row = floor( at.y );
+  at.x += 0.5 * mod( row, 2.0 );
+  vec2 id = vec2( floor( at.x ), row ), patchId = floor( wp / 3.2 );
+  vec2 middle = ( patchId + 0.3 + 0.4 * vec2( kHash( patchId ), kHash( patchId + 7.3 ) ) ) * 3.2;
+  vec2 centre = ( id + vec2( 0.5 - 0.5 * mod( row, 2.0 ), 0.5 ) ) * stone;
+  float worn = step( 0.55, kHash( patchId + 3.1 ) ) * step( length( centre - middle ), 0.35 + 0.35 * kHash( id ) );
+  vec2 inset = ( 0.5 - abs( fract( at ) - 0.5 ) ) * stone - 0.025, px = vec2( penPx( vec2( 1.0, 0.0 ) ), penPx( vec2( 0.0, 1.0 ) ) );
+  float rim = min( inset.x, inset.y ), wide = max( px.x, px.y );
+  kuntaDash = 0.6 * worn * penLine( rim, inset.x < inset.y ? px.x : px.y ) * ( 1.0 - smoothstep( 0.03, 0.07, wide ) );
+}
+diffuseColor = vec4( vec3( 0.93 ), 1.0 );
 `;
 
 /** The cross-country track is always two blue lines; beside it, the skaters' herringbone. */
@@ -150,6 +171,20 @@ export const groundMaterials: { [K in keyof ArtMaterials]?: (m: ArtMaterials[K])
       addPen,
     );
   },
+  paving: (m) =>
+    redraw(
+      m,
+      "paving",
+      (sh) => instead(sh, "map_fragment", PAVING),
+      (sh) => {
+        addPen(sh);
+        sh.fragmentShader = swap(
+          sh.fragmentShader,
+          "void main() {",
+          "float kHash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }\nvoid main() {",
+        );
+      },
+    ),
   skiTrails(m) {
     m.transparent = false;
     redraw(m, "xc", (sh) => instead(sh, "map_fragment", SKI_TRAILS), addPen);

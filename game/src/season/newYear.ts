@@ -26,11 +26,21 @@ const SLOPE_SITES = [
 export const FINALE_S = 110;
 export const SHOW_S = 150;
 
-export function signText(toMidMin: number, year: number): string {
-  if (toMidMin > SIGN_BEFORE_MIN || toMidMin <= -SIGN_AFTER_MIN) return "";
-  if (toMidMin <= 0) return `HYVÄÄ UUTTA VUOTTA ${year}!`;
+const GREETING = -1;
+const MINUTES = 100;
+
+/** What the sign shows, as a number so that asking every frame allocates nothing: 0 is an empty sign. */
+export function signStep(toMidMin: number): number {
+  if (toMidMin > SIGN_BEFORE_MIN || toMidMin <= -SIGN_AFTER_MIN) return 0;
+  if (toMidMin <= 0) return GREETING;
   const seconds = toMidMin / TIME_SCALE;
-  return seconds <= COUNT_S ? String(Math.ceil(seconds)) : `NEW YEAR IN ${Math.ceil(toMidMin)} MIN`;
+  return seconds <= COUNT_S ? Math.ceil(seconds) : MINUTES + Math.ceil(toMidMin);
+}
+
+export function signText(step: number, month: number, year: number): string {
+  if (step === 0) return "";
+  if (step === GREETING) return `HYVÄÄ UUTTA VUOTTA ${month === 12 ? year + 1 : year}!`;
+  return step > MINUTES ? `NEW YEAR IN ${step - MINUTES} MIN` : String(step);
 }
 
 export function crowdSize(toMidMin: number): number {

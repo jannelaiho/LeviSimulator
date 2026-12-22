@@ -18,11 +18,15 @@ const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);
   if (!c) bad++;
 };
-const inSeconds = (s) => M.signText(s * M.TIME_SCALE, 2027);
+const sign = (toMid, month = 12, year = 2026) => M.signText(M.signStep(toMid), month, year);
+const inSeconds = (s) => sign(s * M.TIME_SCALE);
 
 ok(Array.from({ length: 10 }, (_, i) => inSeconds(10 - i)).join(" ") === "10 9 8 7 6 5 4 3 2 1", "the last ten numbers are one real second apart");
-ok(inSeconds(10.1) === "NEW YEAR IN 6 MIN" && M.signText(30, 2027) === "NEW YEAR IN 30 MIN", "before them the sign counts minutes of the game clock");
-ok(M.signText(0, 2027) === "HYVÄÄ UUTTA VUOTTA 2027!" && M.signText(31, 2027) === "" && M.signText(-30, 2027) === "", "the greeting starts at midnight");
+ok(inSeconds(10.1) === "NEW YEAR IN 6 MIN" && sign(30) === "NEW YEAR IN 30 MIN", "before them the sign counts minutes of the game clock");
+ok(
+  sign(0) === "HYVÄÄ UUTTA VUOTTA 2027!" && sign(-1, 1, 2027) === "HYVÄÄ UUTTA VUOTTA 2027!" && sign(31) === "" && sign(-30) === "",
+  "the greeting starts at midnight and names the coming year, in December and in January",
+);
 
 const square = [100, 200];
 const sites = M.showSites(square, (along) => [square[0] + 600 * (1 - along), square[1]]);

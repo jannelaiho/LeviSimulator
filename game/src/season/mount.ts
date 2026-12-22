@@ -26,7 +26,7 @@ import type { Wheels } from "../player/wheels";
 import type { LocalHands } from "../hands/local";
 import type { Net } from "../net";
 import { buildTreeGeometry, TREE_LIGHTS, treeLightLocal } from "./treeGeo";
-import { crowdSize, midnightShow, type ShowSites, showSites, signSpot, signText } from "./newYear";
+import { crowdSize, midnightShow, type ShowSites, showSites, signSpot, signStep, signText } from "./newYear";
 import { rocketActionLabel, rocketCount, rocketWheelSlots } from "./rockets";
 import { pointAnchor } from "../place/anchors";
 
@@ -149,7 +149,7 @@ export class SeasonWx {
   private sign: THREE.Sprite;
   private signCtx: CanvasRenderingContext2D;
   private signTex: THREE.CanvasTexture;
-  private signText = "";
+  private signStep = 0;
   private boards: {
     mesh: THREE.Mesh;
     ctx: CanvasRenderingContext2D;
@@ -745,10 +745,11 @@ export class SeasonWx {
         this.actors.set(a, x, this.o.world.heightAt(x, z), z, look, act);
       }
     }
-    const sea = season();
-    const text = nye ? signText(toMid, sea.month === 12 ? Number(sea.dateKey.slice(0, 4)) + 1 : Number(sea.dateKey.slice(0, 4))) : "";
-    if (text !== this.signText) {
-      this.signText = text;
+    const step = nye ? signStep(toMid) : 0;
+    if (step !== this.signStep) {
+      this.signStep = step;
+      const { month, dateKey } = season();
+      const text = signText(step, month, Number(dateKey.slice(0, 4)));
       const c = this.signCtx;
       c.clearRect(0, 0, 512, 160);
       if (text) {
@@ -765,7 +766,7 @@ export class SeasonWx {
       }
       this.signTex.needsUpdate = true;
     }
-    this.sign.visible = !!text && !indoors;
+    this.sign.visible = step !== 0 && !indoors;
     if (nye && !paused) {
       const key = `ny:${k}`;
       if (indoors && toMid <= 0 && toMid > -3 && !this.toldKey.has(key)) {

@@ -2,11 +2,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
+import { installPictureView } from "./helpers/pictureView.mjs";
+import { installSeed } from "./helpers/seededPage.mjs";
 import {
   GPU_ARGS,
   SLACK,
   SLOW,
   SOFTWARE,
+  hudLive,
   neutralQuery,
   realErrors,
   skipIntro,
@@ -17,7 +20,7 @@ import {
   watchErrors,
   worldTo,
 } from "./lib.mjs";
-import { checkScenes, readPictures } from "./look-pictures.mjs";
+import { checkScenes, readCrop, readPictures } from "./look-pictures.mjs";
 import { WEATHER } from "./look-weather.mjs";
 
 function selfTimes(profile, frames, top) {
@@ -76,6 +79,7 @@ const opt = {
   at: null,
   venue: null,
   flags: "",
+  style: "",
   weather: null,
   time: null,
   yaw: null,
@@ -87,7 +91,8 @@ const opt = {
   heap: false,
   top: 20,
   ski: false,
-  settle: 30,
+  settle: null,
+  seed: null,
   low: false,
   date: null,
   phone: false,
@@ -99,11 +104,15 @@ const opt = {
   size: "",
   freeze: false,
   cam: null,
+  hide: null,
+  only: null,
+  crop: null,
 };
 const WITH_VALUE = new Set([
   "at",
   "venue",
   "flags",
+  "style",
   "weather",
   "time",
   "date",
@@ -115,15 +124,19 @@ const WITH_VALUE = new Set([
   "profile",
   "top",
   "settle",
+  "seed",
   "do",
   "gfx",
   "dpr",
   "size",
   "cam",
+  "hide",
+  "only",
+  "crop",
 ]);
 const stops = [];
 const steps = [];
-const STEPS = new Set(["do", "shot", "time", "weather", "cam"]);
+const STEPS = new Set(["do", "shot", "time", "weather", "cam", "hide", "only", "crop"]);
 for (let i = 0; i < args.length; i++) {
   const m = /^--([a-z]+)(?:=(.*))?$/.exec(args[i]);
   if (!m) {
@@ -143,8 +156,8 @@ if (!base || !outDir) {
     "usage: node tests/e2e/look.mjs <base url> <out dir> [--at <place|x,z>[@yaw=,dist=,pitch=]]... [--venue <id>[:<point>]]... [--yaw r] [--dist m] [--pitch r]",
   );
   console.error(
-    `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--front] [--gfx low|medium|high]`,
-    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--roots]",
+    `       [--date YYYY-MM-DD[THH:MM]] [--time HH:MM] [--weather ${Object.keys(WEATHER).join("|")}] [--low] [--phone] [--flags=a,b] [--style <id>] [--front] [--gfx low|medium|high]`,
+    "       [--size WxH] [--dpr n] [--do js|wait:ms|frames:n]... [--freeze] [--cam x,y,z,lookX,lookY,lookZ] [--hide mesh]... [--only mesh]... [--crop x,y,w,h] [--shot name]... [--perf seconds] [--profile seconds [--ski] [--heap] [--top n]] [--settle frames] [--seed n] [--roots]",
   );
   process.exit(2);
 }
@@ -186,12 +199,62 @@ stops.forEach((s, i) => {
 const SIZE = /^(\d+)x(\d+)$/.exec(opt.size || "");
 if (opt.size && !SIZE) throw new Error("--size is WIDTHxHEIGHT, e.g. 640x360");
 for (const p of pictures) if (p.cam) p.cam = p.cam.split(",").map(Number);
+const view = SIZE ? { width: Number(SIZE[1]), height: Number(SIZE[2]) } : opt.phone ? { width: 844, height: 390 } : { width: 1280, height: 720 };
+for (const p of pictures) if (p.crop) p.crop = readCrop(p.crop, view);
 const cams = pictures.flatMap((p) => (p.cam ? [p.cam] : []));
 if (cams.some((c) => c.length !== 6 || c.some(Number.isNaN))) throw new Error("--cam is x,y,z,lookX,lookY,lookZ");
 if (opt.freeze && (!SOFTWARE || opt.perf || opt.roots))
   throw new Error("--freeze needs the draw-less software WebGL mode (no GPU, --perf or --roots): otherwise the game draws over it");
 if (cams.length && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
+const SEED = opt.seed === null ? null : Number(opt.seed);
+if (SEED !== null && !(Number.isInteger(SEED) && SEED >= 0 && opt.seed !== "")) throw new Error("--seed is a whole number, e.g. --seed 1");
+// a seeded frame is always 1/60 s, where a software frame is about 1/10 s, so the crowd needs more of them to fill in
+const SETTLE = Number(opt.settle ?? (SEED === null ? 30 : 120));
+const SEED_STEP_MS = 1000 / 60;
+const SEED_START_MS = 600_000;
+const SEED_DATE = "2026-01-15T12:00:00+02:00";
 const num = (v) => (v === null || v === "" ? null : Number(v));
+
+const frames = (page, n) =>
+  page.evaluate(
+    (n) =>
+      window.__seed
+        ? window.__seed.run(n)
+        : new Promise((res) => {
+            let i = 0;
+            const f = () => (++i < n ? requestAnimationFrame(f) : res());
+            requestAnimationFrame(f);
+          }),
+    n,
+  );
+
+const untilTrue = async (page, fn, arg, timeout) => {
+  if (SEED === null) return until(page, fn, arg, timeout);
+  await page.evaluate(`window.__seed.run(${Math.ceil(timeout / SEED_STEP_MS)}, () => (${fn})(${JSON.stringify(arg)}))`);
+  return page.evaluate(fn, arg);
+};
+
+async function enterSeeded(page) {
+  await page.evaluate(() => {
+    const title = window.__levi.state;
+    window.__seedTripBegun = () => window.__levi.state !== title;
+  });
+  await startNew(page);
+  const space = (type) =>
+    opt.phone
+      ? page.evaluate((t) => window.dispatchEvent(new KeyboardEvent(t, { code: "Space" })), type)
+      : page.keyboard[type === "keydown" ? "down" : "up"]("Space");
+  await page.evaluate(() => void window.__seed.run(Number.POSITIVE_INFINITY, window.__seedTripBegun));
+  await space("keydown");
+  const begun = await until(page, () => window.__seedTripBegun(), null, 45000);
+  await space("keyup");
+  if (!begun) return false;
+  await page.evaluate(() => window.__seed.pause());
+  // two jobs the game starts 3 to 4 s after loading keep the browser's clock: a GPU gets here before them
+  if (!SOFTWARE) await page.waitForTimeout(5000);
+  await page.evaluate((ms) => window.__seed.restart(ms), SEED_START_MS);
+  return untilTrue(page, hudLive, null, 10000);
+}
 
 // Runs the real render path with the GL draw calls turned into no-ops, so the CPU time is the game's JS plus three's
 // traversal and state setup, not rasterisation (which software WebGL would drown it in).
@@ -220,8 +283,11 @@ async function profileFrames(page, ctx, stop, target) {
     },
     { ski: opt.ski },
   );
+  const resume = () => page.evaluate(() => void window.__seed?.run(Number.POSITIVE_INFINITY));
+  await resume();
   if (opt.ski && !(await until(page, () => window.__levi.state.player.mode === "ski", null, 10000))) throw new Error("the skis never went on");
-  await frames(page, Number(opt.settle));
+  await frames(page, Number(opt.settle ?? 30));
+  await resume();
   if (opt.ski) await page.keyboard.down("KeyW");
   await cdp.send("Profiler.enable");
   await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
@@ -287,7 +353,7 @@ async function profileFrames(page, ctx, stop, target) {
 async function leaveVenue(page) {
   if (!(await page.evaluate(() => !!window.__levi.state.interior))) return true;
   await page.evaluate(() => window.__levi.commands.push({ type: "leave" }));
-  return until(page, () => !window.__levi.state.interior, null, 10000);
+  return untilTrue(page, () => !window.__levi.state.interior, null, 10000);
 }
 
 // the game gives up on a door after 450 ms, which one slow software-WebGL frame can use up, so a shut door gets a second try
@@ -295,7 +361,7 @@ async function enterVenue(page, where) {
   const [id, point = ""] = where.split(":");
   let result;
   for (let i = 0; i < 2; i++) {
-    result = await page.evaluate(([id, point]) => window.__levi.setup.interior(id, point), [id, point]);
+    result = await page.evaluate(([id, point]) => (window.__seed?.during ?? ((p) => p))(window.__levi.setup.interior(id, point)), [id, point]);
     if (result === true || !/door would not open/.test(result)) break;
   }
   return result;
@@ -313,7 +379,7 @@ async function goOutdoors(page, stop, target) {
     ...target,
     yaw: stop.yaw ?? num(opt.yaw) ?? 0,
   });
-  const arrived = await until(page, ({ x, z }) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, target, 10000);
+  const arrived = await untilTrue(page, ({ x, z }) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 3, target, 10000);
   if (!arrived) throw new Error(`the player never reached ${stop.where}`);
 }
 
@@ -370,17 +436,6 @@ async function setScene(page, { time, weather }) {
   }
 }
 
-const frames = (page, n) =>
-  page.evaluate(
-    (n) =>
-      new Promise((res) => {
-        let i = 0;
-        const f = () => (++i < n ? requestAnimationFrame(f) : res());
-        requestAnimationFrame(f);
-      }),
-    n,
-  );
-
 const WAIT = /^(wait|frames):(\d+)$/;
 
 async function runSteps(page, codes) {
@@ -388,23 +443,43 @@ async function runSteps(page, codes) {
   for (const code of codes) {
     const wait = WAIT.exec(code);
     if (wait) {
-      await (wait[1] === "wait" ? page.waitForTimeout(Number(wait[2])) : frames(page, Number(wait[2])));
+      const n = Number(wait[2]);
+      if (wait[1] === "frames") await frames(page, n);
+      else if (SEED === null) await page.waitForTimeout(n);
+      else await frames(page, Math.round(n / SEED_STEP_MS));
       continue;
     }
-    const r = await page.evaluate(async (c) => await new Function("L", `return (${c});`)(window.__levi), code);
+    const r = await page.evaluate(async (c) => {
+      const result = new Function("L", `return (${c});`)(window.__levi);
+      return await (window.__seed ? window.__seed.during(result) : result);
+    }, code);
     if (r !== undefined && r !== null) results.push(r);
   }
   return results;
 }
 
-async function takePicture(page, { shot, cam = null, last = null }, stop) {
+async function takePicture(page, picture, stop) {
+  const { hide, only, crop } = picture;
+  if (!pictures.some((p) => p.hide || p.only || p.crop)) return drawPicture(page, picture, stop);
+  await page.evaluate(`(${installPictureView})(window, ${JSON.stringify({ hide, only, offset: crop?.offset })})`);
+  try {
+    // where the game draws every frame itself, the next ones have to be drawn this way first
+    if (!SOFTWARE && SEED === null) await frames(page, 3);
+    return await drawPicture(page, picture, stop);
+  } finally {
+    await page.evaluate(() => window.__pictureView.remove());
+  }
+}
+
+async function drawPicture(page, { shot, crop, cam = null, last = null }, stop) {
   let result = null;
   if (opt.freeze) {
     // the last step and the render share one page call: a frame between them would lose a short effect
     result = await page.evaluate(
       async ({ cam, last }) => {
         const L = window.__levi;
-        const r = last === null ? null : await new Function("L", `return (${last});`)(L);
+        const step = last === null ? null : new Function("L", `return (${last});`)(L);
+        const r = await (window.__seed ? window.__seed.during(step) : step);
         if (cam) {
           L.camera.position.set(cam[0], cam[1], cam[2]);
           L.camera.lookAt(cam[3], cam[4], cam[5]);
@@ -417,6 +492,11 @@ async function takePicture(page, { shot, cam = null, last = null }, stop) {
       },
       { cam, last },
     );
+  } else if (SEED !== null) {
+    await page.evaluate(() => {
+      if ("__e2eDraw" in window) window.__e2eDraw = 2;
+      return window.__seed.run(2);
+    });
   } else {
     await page.evaluate(
       () =>
@@ -429,17 +509,19 @@ async function takePicture(page, { shot, cam = null, last = null }, stop) {
         }),
     );
   }
+  if (SEED !== null) await page.evaluate(() => window.__seed.settleHud());
   const file = path.join(outDir, `${shot}${stops.length > 1 ? `-${stop.label}` : ""}.png`);
-  await page.screenshot({ path: file, timeout: 30000 * SLACK });
+  const view = await page.evaluate(() => window.__pictureView?.report());
+  if (view?.missing.length) throw new Error(`no mesh called ${view.missing.join(", ")} at ${stop.where}; names there: ${view.names.join(", ")}`);
+  await page.screenshot({ path: file, timeout: 30000 * SLACK, ...(crop ? { clip: crop.clip } : {}) });
   const drawn = await page.evaluate(() => (({ calls, triangles }) => ({ calls, triangles }))(window.__levi.renderer.info.render));
-  return { line: { shot: file, ...drawn }, result };
+  return { line: { shot: file, ...(view?.hidden ? { hidden: view.hidden } : {}), ...drawn }, result };
 }
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 let failed = false;
 let page;
 try {
-  const view = SIZE ? { width: Number(SIZE[1]), height: Number(SIZE[2]) } : opt.phone ? { width: 844, height: 390 } : { width: 1280, height: 720 };
   const ctx = await browser.newContext(
     opt.phone
       ? { viewport: view, deviceScaleFactor: Number(opt.dpr || 2), isMobile: true, hasTouch: true }
@@ -450,14 +532,20 @@ try {
   page.setDefaultTimeout(120000 * SLOW);
   // the quality setting, since automatic picks the low tier on software WebGL
   if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
-  if (!opt.perf && !opt.roots) await suppressDraws(page);
+  if (SEED !== null || (!opt.perf && !opt.roots)) await suppressDraws(page);
+  if (SEED !== null) {
+    await page.addInitScript(`(${installSeed})(window, ${JSON.stringify({ seed: SEED, stepMs: SEED_STEP_MS, date: SEED_DATE })})`);
+    // a room's players and clock and the server's answers differ every run, so a seeded run always plays offline
+    await page.routeWebSocket(/.*/, (ws) => ws.close());
+    await page.route("**/api/**", (route) => route.fulfill({ status: 502 }));
+  }
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (pictures.some((p) => p.weather)) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
-  const query = `&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
+  const query = `&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.style ? `&style=${encodeURIComponent(opt.style)}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
   await page.goto(`${base.replace(/\/$/, "")}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
-  await startNew(page);
-  if (!(await skipIntro(page, { synthetic: opt.phone }))) throw new Error("the HUD never came up");
+  if (SEED === null) await startNew(page);
+  if (!(SEED === null ? await skipIntro(page, { synthetic: opt.phone }) : await enterSeeded(page))) throw new Error("the HUD never came up");
 
   if (pictures.some((p) => p.weather)) await holdOffWeatherEvents(page);
   await setScene(page, pictures[0]);
@@ -480,10 +568,15 @@ try {
       if (line) console.log(JSON.stringify(line));
       await setScene(page, picture);
       const codes = [...picture.do];
-      const instant = opt.freeze && picture.shot && Number(opt.settle) === 0 && codes.length > 0 && !WAIT.test(codes.at(-1));
+      const instant = opt.freeze && picture.shot && SETTLE === 0 && codes.length > 0 && !WAIT.test(codes.at(-1));
       const last = instant ? codes.pop() : null;
       const done = await runSteps(page, codes);
-      await frames(page, instant ? 2 : Number(opt.settle));
+      await frames(page, instant ? 2 : SETTLE);
+      if (SEED !== null) {
+        // the terrain shade worker answers in real time: let its last answer land on the picture
+        await page.waitForTimeout(1500);
+        await frames(page, 2);
+      }
       const seen = await page.evaluate(() => {
         const { camera, state, rig } = window.__levi;
         const p = state.player;
@@ -504,26 +597,37 @@ try {
       };
     }
     if (Number(opt.perf) > 0) {
+      // the frames before were not drawn: keep shader compiles and uploads out of the measured ones
+      if (SEED !== null && SOFTWARE)
+        await page.evaluate(() => {
+          window.__e2eDraw = 2;
+          return window.__seed.run(2);
+        });
       Object.assign(
         line,
         await page.evaluate(
-          (ms) =>
+          ({ ms, seededFrames }) =>
             new Promise((res) => {
               const R = window.__levi.renderer;
               const dt = [],
                 calls = [],
                 tris = [];
-              let last = performance.now();
+              const realNow = window.__seed?.realNow ?? (() => performance.now());
+              let last = realNow();
               const t0 = last;
+              if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
+              void window.__seed?.run(Number.POSITIVE_INFINITY);
               const f = () => {
-                const now = performance.now();
+                const now = realNow();
                 dt.push(now - last);
                 last = now;
                 calls.push(R.info.render.calls);
                 tris.push(R.info.render.triangles);
-                if (now - t0 < ms) return requestAnimationFrame(f);
+                if (window.__seed ? dt.length < seededFrames : now - t0 < ms) return requestAnimationFrame(f);
                 const q = (a, p) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))];
                 const r = (v) => +v.toFixed(2);
+                window.__seed?.pause();
+                if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = 0;
                 res({
                   frames: dt.length,
                   medianMs: r(q(dt, 0.5)),
@@ -537,7 +641,8 @@ try {
               };
               requestAnimationFrame(f);
             }),
-          Number(opt.perf) * 1000,
+          // every seeded run measures the same frames; a software frame takes over a second, so there only a few
+          { ms: Number(opt.perf) * 1000, seededFrames: SOFTWARE ? 12 : Math.ceil(Number(opt.perf) * 60) },
         ),
       );
     }
@@ -574,9 +679,13 @@ try {
               requestAnimationFrame(frame);
             };
             let all = null;
+            if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = Number.POSITIVE_INFINITY;
+            void window.__seed?.run(Number.POSITIVE_INFINITY);
             const next = () => {
               const entry = roots.shift();
               if (!entry) {
+                window.__seed?.pause();
+                if (window.__seed && "__e2eDraw" in window) window.__e2eDraw = 0;
                 resolve(result);
                 return;
               }
@@ -610,6 +719,7 @@ try {
     }
     if (Number(opt.profile) > 0) {
       line.profile = await profileFrames(page, ctx, stop, target);
+      await page.evaluate(() => window.__seed?.pause());
     }
     console.log(JSON.stringify(line));
   }

@@ -13,7 +13,16 @@ import { CHARACTER_BODY_ENABLED } from "../flags";
 import { castLook, type RoleName } from "../npc/body/cast";
 import { loadBody } from "../npc/body/mesh";
 import { idlePose, walkPose, skiPose, seatedPose, boardPose, buttPose, crashPose } from "../npc/anim";
-import { sledRidePose } from "../player/ridePose";
+import { kickSledPose, sledRidePose } from "../player/ridePose";
+import { climbPose } from "../player/climbPose";
+import { astridePose, newGait, saddleH } from "../player/reindeerRidePose";
+import { applyEmote } from "../player/emotes";
+import { newXcAnim, xcPose } from "../npc/xcAnim";
+import { handPose } from "../hands/pose";
+import { newAct } from "../hands/timing";
+import { VESSEL } from "../hands/proto";
+import { movePose } from "../combat/poses";
+import { MOVES, type MoveId } from "../combat/moves";
 import { benchPose } from "../player/sit";
 const q = new URLSearchParams(location.search);
 if (CHARACTER_BODY_ENABLED) await loadBody();
@@ -104,6 +113,24 @@ if (set === "reindeer") {
     if (act === "sled") sledRidePose(pose, { role: 0, speed: 4, steer: 0, time: 1, scale: l.scale, bulk: l.bulk });
     if (act === "butt") buttPose(pose, 3, 0, 1);
     if (act?.startsWith("crash")) crashPose(pose, Number(act.slice(5)) || 0, 1, 0);
+    const [verb, arg] = (act ?? "").split(":");
+    const at = Number(pick("at", i)) || 0.5;
+    if (verb === "kick") kickSledPose(pose, 3, 0.65);
+    if (verb === "xc") xcPose(pose, newXcAnim(), { tech: Number(arg), phase: at, lean: 0, slopePitch: 0, speed: 3, time: 1, seed: i, sink: 0, tired: 0 }, 1);
+    if (verb === "climb") climbPose(pose, Number(arg), at, 1.2, 1, 0, false);
+    if (verb === "emote") applyEmote(pose, Number(arg), at);
+    if (verb === "move") movePose(pose, arg as MoveId, at * MOVES[arg as MoveId].dur);
+    if (verb === "hand") {
+      idlePose(pose, 2, 5, i);
+      const hand = newAct(arg as never, VESSEL.mug);
+      hand.t = at * hand.dur;
+      handPose(pose, hand, { yaw: 0, turn: false });
+    }
+    if (verb === "astride") {
+      const saddle = new THREE.Vector3(0, saddleH(1), 0);
+      const fig = { saddle, pitch: 0, buckP: 0 };
+      astridePose(pose, { sc: l.scale, bulk: l.bulk, ds: 1, x: 0, y: 0, z: 0, yaw: 0, fig: fig as never, gait: newGait(), time: 1, seed: i });
+    }
     if (q.get("player")) looks[i] = l = playerLook();
     const role = pick("role", i);
     if (role) l = castLook(l, "street", role as RoleName);

@@ -1,5 +1,7 @@
 import * as THREE from "three";
-import { paintTag, TAG_ALIVE } from "./tag";
+import { repaint, TAG_ALIVE, tagged } from "./tag";
+
+export const PAINTED_RAMP_GLSL = "float styleRamp( float x ) { return mix( smoothstep( 0.015, 0.2, x ), x, 0.35 ); }";
 
 /** Fires and lamps are nothing against the sun; by day they only warm what stands right beside them. */
 export function dimLampsByDay(): void {
@@ -16,7 +18,7 @@ export function dimLampsByDay(): void {
 }
 
 /** One flat colour in the light and one in the shade, whatever the shape does. */
-export const CEL_LIGHTS = `#include <lights_fragment_end>
+const CEL_LIGHTS = `#include <lights_fragment_end>
 {
   vec3 sunC = vec3(0.0), airC = vec3(0.2);
 #if NUM_DIR_LIGHTS > 0
@@ -40,21 +42,16 @@ export const CEL_LIGHTS = `#include <lights_fragment_end>
 }`;
 
 /** Asks the shadow map a metre nearer the sun, so a figure takes the shade of a house but never speckles itself. */
-export const celVertex = (vertexShader: string): string =>
+const celVertex = (vertexShader: string): string =>
   vertexShader.replace(
     "#include <shadowmap_vertex>",
     "#include <shadowmap_vertex>\n#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\nvDirectionalShadowCoord[0].z -= 0.0012;\n#endif",
   );
 
-export function celFragment(fragmentShader: string): string {
-  return paintTag(fragmentShader.replace("#include <lights_fragment_end>", CEL_LIGHTS), TAG_ALIVE);
-}
-
-export function celMaterial<T extends THREE.Material>(m: T): T {
-  m.onBeforeCompile = (sh) => {
+/** For everything alive, and for what people hold or ride. */
+export function drawn(m: THREE.Material): void {
+  repaint(m, (sh) => {
     sh.vertexShader = celVertex(sh.vertexShader);
-    sh.fragmentShader = celFragment(sh.fragmentShader);
-  };
-  m.customProgramCacheKey = () => "painted-cel";
-  return m;
+    sh.fragmentShader = tagged(sh.fragmentShader.replace("#include <lights_fragment_end>", CEL_LIGHTS), TAG_ALIVE);
+  });
 }

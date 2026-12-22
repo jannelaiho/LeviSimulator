@@ -1,25 +1,13 @@
 import type * as THREE from "three";
+import type { SkyPalette } from "../../world/sky";
 
 type C = THREE.Color;
-interface Air {
-  zenith: C;
-  horizon: C;
-  hemiSky: C;
-  hemiGround: C;
-  hemiI: number;
-  dir: C;
-  dirI: number;
-  fogFar: number;
-}
 
 /** A cold February forenoon after two days of snow, and a moonless-looking blue night. Nothing here leans to violet. */
-export function winterAir(p: {
-  NIGHT: Air;
-  TWILIGHT: Air;
-  SUNNY: Air & { mid: C };
-  LOW_SUN: Record<"horizon" | "mid" | "zenith" | "hemiSky" | "hemiGround" | "dir" | "glow", C>;
-}): void {
-  const { NIGHT, TWILIGHT, SUNNY, LOW_SUN } = p;
+export function winterAir(p: SkyPalette): void {
+  const { NIGHT, TWILIGHT, SUNNY, LOW_SUN, MID_NIGHT, AURORA_LIGHT } = p;
+  MID_NIGHT.set("#17303d");
+  AURORA_LIGHT.amount = 0;
   NIGHT.zenith.set("#0b1a26");
   NIGHT.horizon.set("#34535c");
   NIGHT.hemiSky.set("#3f6472");
@@ -51,6 +39,7 @@ export function winterAir(p: {
 }
 
 export const PAINTED_SKY_MAIN = `
+uniform float uDay, uAur;
 vec2 cellAt(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   float a = 9.0, b = 9.0;
@@ -138,6 +127,9 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+
+/** How much of the sky the altocumulus sheet fills. */
+export const cloudCover = (cloud: number): number => 0.3 + 0.7 * cloud;
 
 export function cloudPaints(lit: C, dark: C, day: number, overcast: number): void {
   lit.setRGB(0.07 + 0.95 * day, 0.105 + 0.87 * day, 0.115 + 0.69 * day);

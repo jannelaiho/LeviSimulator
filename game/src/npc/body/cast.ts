@@ -43,7 +43,7 @@ export interface Cast {
   hatTint: number;
 }
 
-export const AVERAGE_CAST: Cast = {
+const AVERAGE: Cast = {
   kind: 0,
   belly: 0,
   hem: 1,
@@ -409,12 +409,12 @@ const LOOSE = ["belly", "headWide", "headLong", "jaw", "nose", "noseDrop", "ears
 function newCast(kind: number, look: Look): Cast {
   const name = KINDS[kind] ?? "none";
   const role: Role | null = name in ROLES ? ROLES[name as RoleName] : null;
-  const c: Cast = { ...AVERAGE_CAST, kind };
+  const c: Cast = { ...AVERAGE, kind };
   if (name === "kid") Object.assign(c, KID);
   if (name === "plainHat") c.hat = HAT.plain;
   if (role) {
     c.scarf = 0;
-    for (const k of Object.keys(AVERAGE_CAST) as (keyof Cast)[]) if (role[k] !== undefined) c[k] = role[k];
+    for (const k of Object.keys(AVERAGE) as (keyof Cast)[]) if (role[k] !== undefined) c[k] = role[k];
   }
   const spread = role ? 0.55 : name === "none" ? 0.7 : 1;
   const seed = seedOf(look);

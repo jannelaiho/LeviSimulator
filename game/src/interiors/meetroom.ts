@@ -166,7 +166,7 @@ function textTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => vo
 export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   const l = new L(r);
   const site = meetSite(inp.id) ?? MEET_SITES[0];
-  l.room("Kokoustila", -W / 2, -D / 2, W / 2, D / 2, HGT, "#6f747a", "#e6e3db", "#f1f0ea");
+  l.room("Kokoustila", -W / 2, -D / 2, W / 2, D / 2, HGT, "#6f747a", "#e6e3db", "#f1f0ea", { carpet: true });
   const doorX = -2.8;
   exitDoor(l, doorX, D, 1.3, "#555c64");
   l.prop("mtTable", TX, TZ, { w: TW, d: TL });

@@ -2,8 +2,11 @@
 import * as THREE from "three";
 import { rng } from "./util";
 import { weather } from "../render/weather";
+import { lowGradeUniforms } from "../render/lowGrade";
 import { quality } from "../render/quality";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
+
+export const flakeWind = new THREE.Vector2();
 
 export class Snowfall {
   readonly points: THREE.Points;
@@ -28,6 +31,7 @@ export class Snowfall {
     g.setAttribute("seed", new THREE.BufferAttribute(seed, 1));
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
+        ...lowGradeUniforms(),
         uTime: { value: 0 },
         uCam: { value: new THREE.Vector3() },
         uWind: { value: new THREE.Vector3() },
@@ -89,6 +93,8 @@ export class Snowfall {
           float along = dot(offset, vFlakeAxis);
           float a = 1.0 - smoothstep(0.15, 0.5, length(vec2(across, along)));
           gl_FragColor = vec4(vec3(0.92, 0.95, 1.0) * uBright, a * vA * 0.85);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
       transparent: true,
       depthWrite: false,
@@ -120,6 +126,7 @@ export class Snowfall {
     g.setAttribute("seed", new THREE.BufferAttribute(seed, 1));
     const mat = new THREE.ShaderMaterial({
       uniforms: {
+        ...lowGradeUniforms(),
         uTime: { value: 0 },
         uCam: { value: new THREE.Vector3() },
         uWind: { value: new THREE.Vector3() },
@@ -154,6 +161,8 @@ export class Snowfall {
           // a soft painted disc with a slightly brighter rim (like a bokeh blob in key art)
           float a = smoothstep(0.5, 0.3, r) * (0.75 + 0.25 * smoothstep(0.15, 0.4, r));
           gl_FragColor = vec4(vec3(0.9, 0.94, 1.0) * uBright, a * vA * 0.55);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
       transparent: true,
       depthWrite: false,
@@ -179,8 +188,9 @@ export class Snowfall {
     this.gust = 0.5 + 0.5 * Math.sin(this.time * 0.23) * Math.sin(this.time * 0.61 + 1.3);
     const w = exposure * (5 + 9 * this.gust);
     const drift = u.uWind.value as THREE.Vector3;
-    drift.x = (drift.x + (weather.windX + w * 0.85) * dt) % this.box;
-    drift.z = (drift.z + (weather.windZ + w * 0.5) * dt) % this.box;
+    flakeWind.set(weather.windX + w * 0.85, weather.windZ + w * 0.5);
+    drift.x = (drift.x + flakeWind.x * dt) % this.box;
+    drift.z = (drift.z + flakeWind.y * dt) % this.box;
     const amt = Math.min(1, weather.snow + exposure * (0.25 + 0.3 * weather.snow));
     const n = Math.min(this.count, Math.round(amt * weather.maxFlakes));
     this.points.geometry.setDrawRange(0, n);
@@ -188,7 +198,7 @@ export class Snowfall {
     u.uDensity.value = 1;
     const storm = stormVisual();
     (u.uSnowStyle.value as THREE.Vector2).set(fallingSnowVisual(), storm);
-    (u.uVelocity.value as THREE.Vector2).set(weather.windX + w * 0.85, weather.windZ + w * 0.5);
+    (u.uVelocity.value as THREE.Vector2).copy(flakeWind);
     u.uScale.value = viewportH * 0.5 * (1 + 0.9 * weather.snow);
     const nu = this.near.mat.uniforms;
     const on = quality.spec.nearSnow && n > 0;

@@ -1,0 +1,98 @@
+import { type IUniform, Matrix4 } from "three";
+import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
+import { BRUSH_FS, SHOW_FS } from "./brush";
+import { dabTexture } from "./dabs";
+import { dimLampsByDay, drawn, PAINTED_RAMP_GLSL } from "./light";
+import { drawnPeople, drawnPeopleVertex } from "./people";
+import { cloudCover, cloudPaints, PAINTED_SKY_MAIN, winterAir } from "./sky";
+import { PAINTED_SNOW_F, PAINTED_SNOW_NORMAL_F } from "./snow";
+import { forestTree, paintCards, treeColors, villageSpruce } from "./spruce";
+import { repaint, TAG_TREE, tagged } from "./tag";
+
+function edit(text: string, from: string, to: string): string {
+  if (!text.includes(from)) throw new Error(`painted: the game's shader changed near "${from}"`);
+  return text.replace(from, () => to);
+}
+
+const eye = { uCamWorld: { value: new Matrix4() }, uViewProj: { value: new Matrix4() }, uLight: { value: 1 } };
+let skyUniforms: Record<string, IUniform> | null = null;
+
+function onFrame(f: ArtFrame): void {
+  f.lightSteps.fill(0);
+  if (!f.picture) return;
+  if (f.bloom) f.bloom.skip = true;
+  f.picture.uBloomOn.value = 0;
+  eye.uLight.value = f.picture.uExposure.value;
+  f.camera.updateMatrixWorld();
+  eye.uCamWorld.value.copy(f.camera.matrixWorld);
+  eye.uViewProj.value.multiplyMatrices(f.camera.projectionMatrix, f.camera.matrixWorldInverse);
+}
+
+function onSky(sky: ArtSkyFrame): void {
+  const u = sky.uniforms;
+  u.uDay.value = Math.max(sky.twilight * 0.75, sky.sun);
+  u.uCover.value = cloudCover(sky.cloud);
+  cloudPaints(u.uCloudLit.value, u.uCloudDark.value, u.uDay.value, sky.cloud);
+}
+
+export default {
+  setup: dimLampsByDay,
+  shaders: {
+    lightRamp: () => PAINTED_RAMP_GLSL,
+    rimLight: () => "",
+    snow: (today) => edit(today, "diffuseColor.rgb = col;", `${PAINTED_SNOW_F}diffuseColor.rgb = col;`),
+    snowNormal: (today) => `${today}${PAINTED_SNOW_NORMAL_F}`,
+    snowGlow: (today) => edit(edit(today, "(1.0 - fr * 0.6) * 0.2;", "0.0;"), "float gl = lobe", "float gl = 0.0 * lobe"),
+  },
+  materials: {
+    sky(m) {
+      const at = m.fragmentShader.indexOf("void main() {");
+      if (at < 0) throw new Error("painted: the sky has no main");
+      m.fragmentShader = m.fragmentShader.slice(0, at) + PAINTED_SKY_MAIN;
+      m.uniforms.uDay = { value: 0 };
+      m.uniforms.uAur = { value: 0 };
+      skyUniforms = m.uniforms;
+    },
+    aurora(m) {
+      m.visible = false;
+      if (skyUniforms) skyUniforms.uAur = m.uniforms.uStrength;
+    },
+    eventAurora(m) {
+      m.visible = false;
+    },
+    trees(m) {
+      repaint(m, (sh) => {
+        sh.vertexShader = treeColors(sh.vertexShader);
+        sh.fragmentShader = tagged(sh.fragmentShader, TAG_TREE);
+      });
+    },
+    treeCards(m) {
+      paintCards(m.map);
+      repaint(m, (sh) => {
+        sh.fragmentShader = tagged(sh.fragmentShader, TAG_TREE);
+      });
+    },
+    people: drawn,
+    body(m) {
+      repaint(m, (sh) => {
+        sh.vertexShader = drawnPeopleVertex(sh.vertexShader);
+        sh.fragmentShader = drawnPeople(sh.fragmentShader);
+      });
+      drawn(m);
+    },
+    outline(m) {
+      m.fragmentShader = BRUSH_FS;
+      Object.assign(m.uniforms, eye, { tDab: { value: dabTexture() } });
+    },
+    picture(m) {
+      m.fragmentShader = SHOW_FS;
+    },
+  },
+  values: {
+    outline: (today) => ({ ...today, line: 1, ao: 0 }),
+  },
+  models: { tree: forestTree, villageSpruce },
+  paintSky: winterAir,
+  onSky,
+  onFrame,
+} satisfies ArtStyle;

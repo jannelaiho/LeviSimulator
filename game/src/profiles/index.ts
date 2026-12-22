@@ -1,5 +1,3 @@
-import { PAINTED } from "../render/painted/on";
-import { carrierLook } from "../render/painted/postRound";
 import { phoneRoute } from "../ui/hints";
 import { day, deserialize, type SimState } from "../sim";
 import { toast } from "../sim/state";
@@ -180,7 +178,7 @@ export class Profiles {
     const c = this.playing ?? this.store.active;
     if (!c) return;
     const eff = effectiveLook(c.look, state ? progOf(state).unlocked : undefined);
-    this.o.avatar.look = PAINTED ? carrierLook(toRigLook(eff)) : toRigLook(eff);
+    this.o.avatar.look = toRigLook(eff);
     const net = this.o.net;
     if (net.id.nick !== c.name) net.sendNick(c.name);
     const wire = toWire(eff);

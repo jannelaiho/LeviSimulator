@@ -1,6 +1,7 @@
 import { highWeather } from "../world/stormVisual";
 import * as THREE from "three";
-import { PAINTED } from "../render/painted/on";
+import { artMaterial } from "../art/hooks";
+import { lowGradeUniforms } from "../render/lowGrade";
 import { audio } from "../audio";
 import { Rng } from "../npc/rng";
 import { firePlan } from "./firePlan";
@@ -27,7 +28,7 @@ export class Sprites {
     g.setAttribute("aCol", new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uScale: { value: 400 } },
+      uniforms: { ...lowGradeUniforms(), uScale: { value: 400 } },
       vertexShader: `
         attribute vec4 aCol; attribute float aSize; uniform float uScale; varying vec4 vC;
         void main() {
@@ -43,6 +44,7 @@ export class Sprites {
           float d = length(c);
           float a = ${additive ? "pow(smoothstep(0.5, 0.0, d), 1.6)" : "smoothstep(0.5, 0.2, d)"};
           gl_FragColor = vec4(vC.rgb * ${additive ? "a * vC.a" : "1.0"}, ${additive ? "1.0" : "a * vC.a"});
+          ${additive ? "" : "#include <tonemapping_fragment>\n#include <colorspace_fragment>"}
         }`,
       transparent: true,
       depthWrite: false,
@@ -239,7 +241,7 @@ export class Aurora {
   amount = 0;
   constructor() {
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uAmt: { value: 0 } },
+      uniforms: { ...lowGradeUniforms(), uTime: { value: 0 }, uAmt: { value: 0 } },
       vertexShader: `
         attribute float ribbon; varying vec2 vUv; varying float vR;
         void main() { vUv = uv; vR = ribbon; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); ${FAR_Z} }`,
@@ -259,6 +261,7 @@ export class Aurora {
           vec3 col = mix(vec3(0.1, 1.0, 0.45), vec3(0.75, 0.2, 0.9), smoothstep(0.25, 0.9, v));
           col += vec3(0.9, 0.1, 0.3) * smoothstep(0.0, 0.05, v) * (1.0 - smoothstep(0.05, 0.12, v)) * 0.5;
           gl_FragColor = vec4(col * a, 1.0);
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
       transparent: true,
@@ -267,12 +270,12 @@ export class Aurora {
       side: THREE.DoubleSide,
       fog: false,
     });
+    artMaterial("eventAurora", this.mat);
     this.mesh = new THREE.Mesh(this.geometry(), this.mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -997;
     this.mesh.visible = false;
     this.mesh.name = "ev-aurora";
-    this.mat.visible = !PAINTED;
   }
   private geometry(): THREE.BufferGeometry {
     const pos: number[] = [],

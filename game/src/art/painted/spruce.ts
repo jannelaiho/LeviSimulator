@@ -8,7 +8,7 @@ const SNOW = new THREE.Color("#e6e7df");
 const BLUE = new THREE.Color("#b9cbd0");
 const BARK = new THREE.Color("#4b3f38");
 
-export interface Growth {
+interface Growth {
   whorls: number;
   boughs: number;
   reach: number;
@@ -17,8 +17,10 @@ export interface Growth {
   seed: number;
   low?: number;
   even?: boolean;
+  /** Narrows straight to the tip, to fit the string of lights on the square's tree. */
+  straight?: boolean;
 }
-export const FOREST: readonly (readonly Growth[])[] = [
+const FOREST: readonly (readonly Growth[])[] = [
   [
     { whorls: 21, boughs: 7, reach: 0.17, snow: 0.55, seed: 3 },
     { whorls: 9, boughs: 5, reach: 0.17, snow: 0.6, seed: 4, simple: true },
@@ -30,10 +32,13 @@ export const FOREST: readonly (readonly Growth[])[] = [
     { whorls: 14, boughs: 6, reach: 0.13, snow: 0.96, seed: 8, simple: true },
   ],
 ];
-export const SQUARE_SPRUCE: Growth = { whorls: 46, boughs: 19, reach: 0.2, snow: 0.4, seed: 11, low: 0.1, even: true };
+const SQUARE_SPRUCE: Growth = { whorls: 46, boughs: 19, reach: 0.225, snow: 0.4, seed: 11, low: 0.1, even: true, straight: true };
+const YARD_SPRUCE: Growth = { whorls: 18, boughs: 8, reach: 0.18, snow: 0.6, seed: 21, simple: true };
+const SQUARE_TREE = 7;
+const HEIGHT = 5;
 
 /** An old northern spruce: boughs hang like tired arms, each carrying what snow the wind has left it. Unit height. */
-export function paintedSpruce(g: Growth): THREE.BufferGeometry {
+function paintedSpruce(g: Growth): THREE.BufferGeometry {
   const r = rng(g.seed);
   const pos: number[] = [],
     nor: number[] = [],
@@ -77,7 +82,7 @@ export function paintedSpruce(g: Growth): THREE.BufferGeometry {
       const a = turn + ((k + (r() - 0.5) * 0.7) / count) * Math.PI * 2;
       const ca = Math.cos(a),
         sa = Math.sin(a);
-      const L = g.reach * (1 - 0.88 * Math.pow(f, 0.8)) * (g.even ? 0.8 + r() * 0.3 : 0.62 + r() * 0.62) + 0.008;
+      const L = g.reach * (g.straight ? 1 - 0.8 * f : 1 - 0.88 * Math.pow(f, 0.8)) * (g.even ? 0.8 + r() * 0.3 : 0.62 + r() * 0.62) + 0.008;
       const half = Math.min(L * 0.62, ((L * Math.PI) / count) * 1.6) * (0.8 + r() * 0.4);
       const sag = L * (0.42 + 0.42 * (1 - f) + r() * 0.3);
       const at = (along: number, side: number, lift = 0): number[] => {
@@ -135,16 +140,40 @@ export function paintedSpruce(g: Growth): THREE.BufferGeometry {
   return out;
 }
 
-export const PAINTED_TREE_COLOR = `#include <color_vertex>
-#if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
-{
-  float toneT = treeHash(instanceMatrix[3].xz + 5.1);
-  float white = smoothstep(0.3, 0.6, min(color.r, color.b));
-  vColor.rgb = color.rgb * mix(mix(vec3(0.82, 0.95, 1.02), vec3(1.18, 1.08, 0.86), toneT), vec3(1.0), white);
-}
-#endif`;
+export const forestTree = (type: number, lod: number): THREE.BufferGeometry | null => (type < 2 ? paintedSpruce(FOREST[type][lod]) : null);
 
-export function paintSpruceCard(x: CanvasRenderingContext2D, W: number, H: number, crusted: boolean): void {
+export const villageSpruce = (seed: number): THREE.BufferGeometry =>
+  paintedSpruce(seed === SQUARE_TREE ? SQUARE_SPRUCE : { ...YARD_SPRUCE, seed: YARD_SPRUCE.seed + seed }).scale(HEIGHT, HEIGHT, HEIGHT);
+
+const TREE_COLOR = `float toneT = treeHash(instanceMatrix[3].xz + 5.1);
+  float white = smoothstep(0.3, 0.6, min(color.r, color.b));
+  vColor.rgb = color.rgb * mix(mix(vec3(0.82, 0.95, 1.02), vec3(1.18, 1.08, 0.86), toneT), vec3(1.0), white);`;
+
+/** Boughs already carry their own snow, so the game's rime and snow tint go. */
+export function treeColors(vertexShader: string): string {
+  const from = vertexShader.indexOf("vec3 ic = instanceColor.xyz;");
+  const last = "smoothstep(0.0, 0.3, rime)));";
+  const to = vertexShader.indexOf(last, from);
+  if (from < 0 || to < 0) throw new Error("painted: the tree shader changed");
+  return vertexShader.slice(0, from) + TREE_COLOR + vertexShader.slice(to + last.length);
+}
+
+/** Far trees are cards from one sheet, one column a kind; the two spruces are painted over. */
+export function paintCards(sheet: THREE.Texture | null): void {
+  const canvas = sheet?.image as HTMLCanvasElement | undefined;
+  const x = canvas?.getContext?.("2d");
+  if (!sheet || !canvas || !x) return;
+  const w = canvas.width / 4;
+  for (const kind of [0, 1]) {
+    x.save();
+    x.translate(kind * w, 0);
+    paintSpruceCard(x, w, canvas.height, kind === 1);
+    x.restore();
+  }
+  sheet.needsUpdate = true;
+}
+
+function paintSpruceCard(x: CanvasRenderingContext2D, W: number, H: number, crusted: boolean): void {
   const r = rng(crusted ? 41 : 40);
   const reach = crusted ? 0.3 : 0.4;
   x.clearRect(0, 0, W, H);

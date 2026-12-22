@@ -1,5 +1,6 @@
 // Polar-night sky: gradient dome with moon, stars, aurora, lights and fog.
 import * as THREE from "three";
+import { type ArtSkyFrame, artMaterial, artOnSky, artPaintSky } from "../art/hooks";
 import { rng } from "./util";
 import { FOG_A, FOG_B, SUN_DISC } from "../render/atmosphere";
 import { lowGradeUniforms } from "../render/lowGrade";
@@ -8,8 +9,6 @@ import { weather } from "../render/weather";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
 import { quality } from "../render/quality";
 import { place } from "../place";
-import { PAINTED } from "../render/painted/on";
-import { cloudPaints, PAINTED_SKY_MAIN, winterAir } from "../render/painted/sky";
 import { sunAltAz, type SunPos } from "../season/solar";
 
 const FAR_Z = "gl_Position.z = gl_Position.w * 0.999999;";
@@ -55,7 +54,6 @@ const LOW_SUN = {
   dir: new THREE.Color("#ff9448"),
   glow: new THREE.Color("#ffb47a"),
 };
-if (PAINTED) winterAir({ NIGHT, TWILIGHT, SUNNY, LOW_SUN });
 const _sunDir = new THREE.Vector3();
 const _pos: SunPos = { alt: 0, az: 0 };
 const DEG = Math.PI / 180;
@@ -78,8 +76,7 @@ const DAY_CLOUD = {
   dir: new THREE.Color("#e2e5ea"),
 };
 const _oc = new THREE.Color();
-const _aur = new THREE.Color("#5dffa0");
-const MID_NIGHT = new THREE.Color(PAINTED ? "#17303d" : "#081232");
+const MID_NIGHT = new THREE.Color("#081232");
 const MID_TWI = new THREE.Color("#6a88b6");
 const GLOW_AM = new THREE.Color("#f0d2a8");
 const GLOW_PM = new THREE.Color("#f6e6b8");
@@ -89,6 +86,28 @@ const CLOUD_LIT_NIGHT = new THREE.Color("#2c4068");
 const CLOUD_LIT_TWI = new THREE.Color("#f0c8b0");
 const CLOUD_LIT_SUN = new THREE.Color("#fff4e4");
 const CLOUD_LIT_GREY = new THREE.Color("#8c94a4");
+
+const AURORA_LIGHT = { color: new THREE.Color("#5dffa0"), amount: 0.18 };
+const SKY_PALETTE = {
+  NIGHT,
+  TWILIGHT,
+  SUNNY,
+  LOW_SUN,
+  OVERCAST,
+  DAY_CLOUD,
+  MID_NIGHT,
+  MID_TWI,
+  GLOW_AM,
+  GLOW_PM,
+  GLOW_DUSK,
+  CLOUD_LIT_NIGHT,
+  CLOUD_LIT_TWI,
+  CLOUD_LIT_SUN,
+  CLOUD_LIT_GREY,
+  AURORA_LIGHT,
+};
+export type SkyPalette = typeof SKY_PALETTE;
+artPaintSky(SKY_PALETTE);
 
 export class Sky {
   readonly group = new THREE.Group();
@@ -106,6 +125,8 @@ export class Sky {
   private cloudX = 0;
   private cloudZ = 0;
   private auroraBase = 1;
+  private readonly artOnSky = artOnSky();
+  private readonly artSky: ArtSkyFrame;
   twilight = 0;
 
   constructor(scene: THREE.Scene) {
@@ -129,8 +150,6 @@ export class Sky {
         uCloudLit: { value: new THREE.Color() },
         uCloudDark: { value: new THREE.Color() },
         uCirrus: { value: 0 },
-        uDay: { value: 0 },
-        uAur: { value: 0 },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -145,7 +164,7 @@ export class Sky {
         uniform vec3 uMid;
         uniform float uRidge;
         uniform vec3 uSunDir, uCloudLit, uCloudDark;
-        uniform float uSunAmt, uCover, uOct, uCirrus, uDay, uAur;
+        uniform float uSunAmt, uCover, uOct, uCirrus;
         uniform vec2 uCloudOff;
         varying vec3 vDir;
         float hash(vec2 p) {
@@ -173,10 +192,7 @@ export class Sky {
           float h = 0.5 * sin(a * 3.0 + s) + 0.3 * sin(a * 7.0 + s * 2.3) + 0.17 * sin(a * 13.0 + s * 4.1) + 0.08 * sin(a * 29.0 + s * 1.7);
           return h * 0.5 + 0.5;
         }
-        ${
-          PAINTED
-            ? PAINTED_SKY_MAIN
-            : `void main() {
+        void main() {
           vec3 d = normalize(vDir);
           float el = max(d.y, 0.0);
           // painted gradient: horizon -> soft mid band -> zenith, with faint brush-like steps
@@ -250,12 +266,12 @@ export class Sky {
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
-        }`
         }`,
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
     });
+    artMaterial("sky", this.domeMat);
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), this.domeMat);
     this.dome.renderOrder = 1000;
     this.dome.frustumCulled = false;
@@ -278,7 +294,7 @@ export class Sky {
     sg.setAttribute("position", new THREE.BufferAttribute(sp, 3));
     sg.setAttribute("seed", new THREE.BufferAttribute(ss, 1));
     this.starMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 } },
+      uniforms: { ...lowGradeUniforms(), uTime: { value: 0 }, uAlpha: { value: 1 } },
       vertexShader: `
         attribute float seed;
         uniform float uTime;
@@ -298,19 +314,22 @@ export class Sky {
           vec2 c = gl_PointCoord - 0.5;
           float a = smoothstep(0.5, 0.1, length(c));
           gl_FragColor = vec4(vec3(0.85, 0.9, 1.0) * vB * a * uAlpha, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
     });
+    artMaterial("stars", this.starMat);
     const stars = new THREE.Points(sg, this.starMat);
     stars.frustumCulled = false;
     stars.renderOrder = -999;
     this.group.add(stars);
 
     this.aurora = new Aurora(quality.tier === "low");
-    if (!PAINTED) this.group.add(this.aurora.mesh);
+    this.group.add(this.aurora.mesh);
 
     scene.add(this.group);
 
@@ -321,6 +340,18 @@ export class Sky {
     scene.add(this.dir, this.dir.target);
     this.fog = new THREE.Fog(0x000000, 250, 3000);
     scene.fog = this.fog;
+    this.artSky = {
+      hours: 0,
+      twilight: 0,
+      sun: 0,
+      cloud: 0,
+      uniforms: this.domeMat.uniforms,
+      stars: this.starMat.uniforms,
+      hemi: this.hemi,
+      light: this.dir,
+      fog: this.fog,
+      group: this.group,
+    };
   }
 
   setTimeOfDay(hours: number): void {
@@ -463,8 +494,15 @@ export class Sky {
     this.setClouds(t, S, cl, bz, grey, greyLight);
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
-    if (PAINTED) this.domeMat.uniforms.uAur.value = this.auroraVis();
-    else this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
+    this.hemi.color.lerp(AURORA_LIGHT.color, AURORA_LIGHT.amount * this.auroraVis());
+    if (this.artOnSky) {
+      const a = this.artSky;
+      a.hours = h;
+      a.twilight = t;
+      a.sun = S;
+      a.cloud = cl;
+      this.artOnSky(a);
+    }
   }
 
   get zenithColor(): THREE.Color {
@@ -485,12 +523,8 @@ export class Sky {
       .copy(u.uMid.value as THREE.Color)
       .multiplyScalar(0.8)
       .lerp(lit, 0.12);
-    if (PAINTED) {
-      u.uDay.value = Math.max(t * 0.75, s);
-      cloudPaints(lit, u.uCloudDark.value as THREE.Color, u.uDay.value, cl);
-    }
     // wisps only by day: at night a clear sky stays cloudless, so the stars and aurora drawn over the dome are not covered
-    u.uCover.value = PAINTED ? 0.3 + 0.7 * cl : 0.92 * cl + 0.18 * (1 - cl) * Math.max(t, s);
+    u.uCover.value = 0.92 * cl + 0.18 * (1 - cl) * Math.max(t, s);
     u.uOct.value = quality.tier === "low" ? 3 : 5;
     // thin streaks by day and at dusk; a thick deck or a storm replaces them, and a night sky stays clear for the stars
     u.uCirrus.value = Math.max(t, s) * (1 - cl) * (1 - bz) * 0.8;

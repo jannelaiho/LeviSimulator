@@ -1,12 +1,11 @@
 // Street furniture and ski-resort clutter, placed procedurally (and deterministically) from features.json:
-import { PAINTED } from "../render/painted/on";
-import { paintedSpruce, SQUARE_SPRUCE } from "../render/painted/spruce";
 import { hiDetail } from "../render/quality";
 import { place as snowPlace } from "../place";
 import { placeLooks } from "./looksProps";
 import { propsRegistry } from "./propsRegistry";
 export { propsRegistry };
 import * as THREE from "three";
+import { artMaterial, artModel } from "../art/hooks";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -1534,21 +1533,14 @@ export class Props {
       }
     const [x, z] = best;
     const g = this.y(x, z);
-    if (PAINTED)
-      this.far
-        .at(x, z)
-        .add(
-          new Proto([{ geo: paintedSpruce(SQUARE_SPRUCE).scale(12, 12.4, 12), color: C("#ffffff"), vertexColors: true }]),
-          place(x, g, z, 0, 1, 1, 1, this.m),
-        );
-    else this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
+    this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
     this.glowB
       .at(x, z)
       .add(new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(0, 12.3, 0), color: C("#fff2b0") }]), place(x, g, z, 0, 1, 1, 1, this.m));
     const turns = 7;
     for (let i = 0; i < 520; i++) {
       const t = i / 520;
-      const rad = PAINTED ? 2.2 * (1 - 0.88 * (0.14 + t * 0.8) ** 0.8) + 0.1 : 12 * 0.2 * (1 - t * 0.82) + 0.12;
+      const rad = 12 * 0.2 * (1 - t * 0.82) + 0.12;
       const a = t * turns * Math.PI * 2;
       const c = MULTI[i % MULTI.length];
       this.xmasPos.push(x + Math.cos(a) * rad, g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
@@ -2900,6 +2892,7 @@ float bankNoise(vec2 p) {
       );
     };
     flameMat.customProgramCacheKey = () => "flame";
+    artMaterial("flames", flameMat);
     return flameMat;
   }
 
@@ -3004,7 +2997,11 @@ const P = {
     return (seed: number, detailed: boolean) => {
       const k = detailed ? seed + 10 : seed;
       let p = cache.get(k);
-      if (!p) cache.set(k, (p = detailed ? winterSpruce(100 + seed) : spruceProto(5, 100 + seed)));
+      if (!p) {
+        const art = artModel("villageSpruce")?.(seed);
+        p = art ? new Proto([{ geo: art, color: C("#ffffff"), vertexColors: true }]) : detailed ? winterSpruce(100 + seed) : spruceProto(5, 100 + seed);
+        cache.set(k, p);
+      }
       return p;
     };
   })(),

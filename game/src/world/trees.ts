@@ -1,14 +1,12 @@
 // Snow-laden Lapland forest: narrow spruces, crown-snow-loaded "tykky" spruces on the upper fell, pines and
 import * as THREE from "three";
+import { artMaterial, artModel } from "../art/hooks";
 import { season } from "../season";
 import { alpineModel, loadAlpine } from "./alpine";
 import { surveyM } from "./fell";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import { rng } from "./util";
-import { PAINTED } from "../render/painted/on";
-import { FOREST, PAINTED_TREE_COLOR, paintedSpruce, paintSpruceCard } from "../render/painted/spruce";
-import { paintTag, TAG_TREE } from "../render/painted/tag";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hiDetail, quality } from "../render/quality";
 import { ParkingGroup } from "../render/parking";
@@ -416,13 +414,6 @@ function impostorTexture(): THREE.CanvasTexture {
     x.fillStyle = "#222";
     for (let k = 0; k < 10; k++) x.fillRect(cx - 4, H - 20 - k * 18, 5, 3);
   }
-  if (PAINTED)
-    for (const kind of [0, 1]) {
-      x.save();
-      x.translate(kind * W, 0);
-      paintSpruceCard(x, W, H, kind === 1);
-      x.restore();
-    }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.generateMipmaps = false;
@@ -570,6 +561,7 @@ export class Forest {
   readonly fillColor = { value: new THREE.Color(0.012, 0.03, 0.018) };
   private geos: THREE.BufferGeometry[][] = [];
   private liteGeos: THREE.BufferGeometry[][] | null = null;
+  private styled = false;
   private hdGeos: THREE.BufferGeometry[][] | null = null;
   private lodMeshes: { m: THREE.InstancedMesh; t: TreeType; lod: 0 | 1 | 2 }[] = [];
   densityAt: (x: number, z: number) => number = () => 0;
@@ -811,8 +803,11 @@ export class Forest {
     });
     forestRegistry.current = this;
 
+    const artTree = artModel("tree");
+    this.styled = !!artTree;
     const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => {
-      if (PAINTED && t < 2) return FOREST[t].map(paintedSpruce);
+      const near = artTree?.(t, 0);
+      if (near) return [near, artTree?.(t, 1) ?? near, artTree?.(t, 2) ?? near];
       const hi = treeGeometry(t, 0);
       return [hi, treeGeometry(t, 1), t === 0 ? treeGeometry(0, 0, undefined, SPRUCE_LOW_FAR) : hi];
     });
@@ -826,7 +821,6 @@ export class Forest {
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", "#include <common>\nuniform vec3 uFillColor;")
         .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFillColor;");
-      sh.fragmentShader = paintTag(sh.fragmentShader, TAG_TREE);
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <common>",
@@ -834,9 +828,7 @@ export class Forest {
         )
         .replace(
           "#include <color_vertex>",
-          PAINTED
-            ? PAINTED_TREE_COLOR
-            : `#include <color_vertex>
+          `#include <color_vertex>
 #if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
 {
   vec3 ic = instanceColor.xyz;
@@ -891,6 +883,7 @@ export class Forest {
         );
     };
     mat.customProgramCacheKey = () => "tree-wind";
+    artMaterial("trees", mat);
     this.material = mat;
     this.impostorMat = this.makeImpostorMaterial();
     const impGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
@@ -1032,7 +1025,8 @@ export class Forest {
   }
 
   private applyHd(force?: boolean): void {
-    const on = !PAINTED && (force ?? hiDetail());
+    if (this.styled) return;
+    const on = force ?? hiDetail();
     this.hdActive = on;
     if (on && !this.requestedModels && typeof window !== "undefined") {
       this.requestedModels = true;
@@ -1053,9 +1047,8 @@ export class Forest {
   }
 
   private makeImpostorMaterial(): THREE.MeshLambertMaterial {
-    const mat = new THREE.MeshLambertMaterial({ map: impostorTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
+    const mat = new THREE.MeshLambertMaterial({ map: artModel("treeCards")?.() ?? impostorTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
-      sh.fragmentShader = paintTag(sh.fragmentShader, TAG_TREE);
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <defaultnormal_vertex>",
@@ -1080,6 +1073,7 @@ gl_Position = projectionMatrix * mvPosition;`,
         );
     };
     mat.customProgramCacheKey = () => "tree-impostor";
+    artMaterial("treeCards", mat);
     return mat;
   }
 

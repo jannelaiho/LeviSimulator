@@ -1,0 +1,45 @@
+# Art styles
+
+A player can choose how the game looks on their own screen. `Today` is the game as it is and has no code here. Every
+other style is one folder, `art/<id>/`, whose `index.ts` exports an `ArtStyle` ([hooks.ts](hooks.ts) lists and types
+every hook).
+
+Try one with `?style=<id>` in the address, also in `gallery.html`; `?style=today` forces today's look.
+
+## How it loads
+
+`start.ts` runs before anything else. It loads the chosen style, puts it in place, and only then runs `main.ts`,
+because the game builds its shaders, colours and models as its modules load. So:
+
+- **The style is fixed for the life of the page.** Module-level code may depend on it, and changing it reloads.
+- **A style never imports a module that uses `art/hooks`,** such as `render/style.ts`, `world/sky.ts` or `npc/rig.ts`:
+  that module would be built before the style is in place. Import `three`, your own files, types and small helpers;
+  take the rest from what the hook passes you. `artstyles-unit` checks it, and at run time the game logs an error
+  and shows today's look.
+- **Nothing outside `art/<id>/` imports the style's files,** so players of other styles never download them.
+- Put changes to three's `ShaderChunk` in `setup()`, not at the top of a file.
+
+## Adding a style
+
+1. Make `art/<id>/index.ts` with `export default { … } satisfies ArtStyle;`.
+2. Add a line to `ART_STYLES` in [styles.ts](styles.ts) with `ready: false`.
+3. When it is finished, set `ready: true`. That puts it in the settings.
+
+## The hooks
+
+| You want to change | Use |
+|---|---|
+| How light falls on everything | `shaders.lightRamp`, `shaders.rimLight`, `shaders.hillShade`, or three's chunks in `setup()` |
+| Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
+| Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
+| Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog) |
+| Shadows, outlines, snow on roofs | `values` |
+| Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
+| Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body` |
+| The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
+| The final picture, with your own passes | `screen()`, which also runs on Low graphics |
+
+`onSky` and `onFrame` run every frame: allocate nothing in them.
+
+**A hook is missing?** Add it to `hooks.ts` and call it with one line where the game builds that thing. Pass today's
+value in and use what comes back, so today's look cannot change. Do not write `if (anime)` in the game's code.

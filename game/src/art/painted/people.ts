@@ -1,7 +1,7 @@
-export const HEAD_SCALE = 0.86;
+const HEAD_SCALE = 0.86;
 
 /** Faces are drawn, not modelled: a few pencil strokes on flat skin. */
-export const DRAWN_FACE = `
+const DRAWN_FACE = `
 void face(inout vec3 col, inout float ro) {
   vec3 h = vec3(vB.x, vB.y - NECK_Y, vB.z) / HEAD;
   float hx = abs(h.x), px = gPx / HEAD;

@@ -1,13 +1,22 @@
-export const GOUACHE_FS = `
+/** Stands in for the outline pass, so painting costs no pass of its own. Writes finished screen colours. */
+export const BRUSH_FS = `
 precision highp float;
-uniform sampler2D tColor, tDepth, tDab, tScene;
-uniform vec2 uRes;
+uniform sampler2D tColor, tDepth, tDab;
+uniform vec2 uTexel;
 uniform vec4 uProj;
 uniform mat4 uCamWorld, uViewProj;
-uniform float uNight;
+uniform float uLight;
 varying vec2 vUv;
 const float REACH = 0.125;
 
+// paint, not film: straight tones and a short shoulder, no bloom and no vignette
+vec3 tone(vec3 c) {
+  if (any(isnan(c))) return vec3(0.0);
+  c = clamp(c * uLight, 0.0, 16.0);
+  c = mix(c, 1.0 - 0.3 * exp(-(c - 0.7) / 0.3), step(0.7, c));
+  return sRGBTransferOETF(vec4(c, 1.0)).rgb;
+}
+vec3 paintAt(vec2 uv) { return tone(texture2D(tColor, uv).rgb); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float viewZ(float d) { return (uProj.z * uProj.w) / ((uProj.w - uProj.z) * d - uProj.w); }
 float zAt(vec2 uv) { return -viewZ(texture2D(tDepth, uv).r); }
@@ -20,8 +29,8 @@ vec3 dab(vec2 uv, vec3 P, vec3 T, vec3 B, vec2 q, float size, float z0, float a0
   vec4 cp = uViewProj * vec4(P + T * off.x + B * off.y, 1.0);
   vec2 cuv = cp.xy / cp.w * 0.5 + 0.5;
   float zc = zAt(cuv);
-  if (abs(zc - cp.w) > loose * cp.w + 0.06 || abs(texture2D(tScene, cuv).a - a0) > 0.1 || cuv != clamp(cuv, 0.0, 1.0)) cuv = uv;
-  return texture2D(tColor, cuv).rgb;
+  if (abs(zc - cp.w) > loose * cp.w + 0.06 || abs(texture2D(tColor, cuv).a - a0) > 0.1 || cuv != clamp(cuv, 0.0, 1.0)) cuv = uv;
+  return paintAt(cuv);
 }
 
 vec3 sky(vec2 uv, vec3 raw) {
@@ -36,22 +45,23 @@ vec3 sky(vec2 uv, vec3 raw) {
     vec4 cp = uViewProj * vec4(uCamWorld[3].xyz + vec3(sin(c.x) * cos(c.y), sin(c.y), -cos(c.x) * cos(c.y)) * 1000.0, 1.0);
     vec2 cuv = cp.xy / cp.w * 0.5 + 0.5;
     if (cuv != clamp(cuv, 0.0, 1.0) || texture2D(tDepth, cuv).r < 0.99999) continue;
-    vec3 k = texture2D(tColor, cuv).rgb * (1.0 + (st.a - 0.5) * 0.035 + (st.b - 0.5) * 0.02);
+    vec3 k = paintAt(cuv) * (1.0 + (st.a - 0.5) * 0.035 + (st.b - 0.5) * 0.02);
     best = i == 0 ? k : mix(best, k, smoothstep(0.03, 0.09, abs(lum(best) - lum(raw))));
   }
   return mix(best, raw, smoothstep(0.16, 0.3, abs(lum(best) - lum(raw))));
 }
 
 vec3 drawn(vec2 uv, vec3 raw, float z0) {
+  vec2 uRes = 1.0 / uTexel;
   vec2 t = 1.15 * uRes.y / 900.0 / uRes;
   float outside = 0.0, step_ = 0.0, hue = 0.0;
   float w0 = 1.0 / z0;
   vec2 o[4];
   o[0] = vec2(t.x, 0.0); o[1] = vec2(-t.x, 0.0); o[2] = vec2(0.0, t.y); o[3] = vec2(0.0, -t.y);
   float w[4];
-  vec3 c0 = texture2D(tScene, uv).rgb;
+  vec3 c0 = texture2D(tColor, uv).rgb;
   for (int i = 0; i < 4; i++) {
-    vec4 s = texture2D(tScene, uv + o[i]);
+    vec4 s = texture2D(tColor, uv + o[i]);
     w[i] = 1.0 / zAt(uv + o[i]);
     outside = max(outside, 1.0 - alive(s.a));
     vec3 dc = abs(s.rgb - c0) / (max(max(s.r, c0.r), max(max(s.g, c0.g), max(s.b, c0.b))) + 0.02);
@@ -66,11 +76,11 @@ vec3 drawn(vec2 uv, vec3 raw, float z0) {
 }
 
 void main() {
-  vec2 uv = vUv;
+  vec2 uv = vUv, uRes = 1.0 / uTexel;
   float d0 = texture2D(tDepth, uv).r;
-  vec3 raw = texture2D(tColor, uv).rgb;
+  vec3 raw = paintAt(uv);
   if (d0 >= 0.99999) { gl_FragColor = vec4(sky(uv, raw), 1.0); return; }
-  float z0 = -viewZ(d0), a0 = texture2D(tScene, uv).a;
+  float z0 = -viewZ(d0), a0 = texture2D(tColor, uv).a;
   if (alive(a0) > 0.5) { gl_FragColor = vec4(drawn(uv, raw, z0), 1.0); return; }
   bool tree = a0 > 0.15 && a0 < 0.35;
 
@@ -86,15 +96,19 @@ void main() {
     T = vec3(0.94, 0.0, 0.34);
     B = vec3(-0.34, 0.0, 0.94);
   } else {
-    float turn = tree ? atan(uCamWorld[2].x, uCamWorld[2].z) : atan(N.x, N.z);
-    turn = floor(turn / 0.3927 + 0.5) * 0.3927;
+    // a tree is painted facing the painter: seen from where they stand, so turning the head moves no stroke
+    vec3 to = uCamWorld[3].xyz - P;
+    float turn = (tree ? atan(to.x, to.z) : atan(N.x, N.z)) / 0.3927;
+    turn = floor(turn + (tree ? texture2D(tDab, vec2((P.x + P.z) * 0.7, P.y) / 1.7).a : 0.5)) * 0.3927;
     vec3 across = vec3(cos(turn), 0.0, -sin(turn));
     T = tree ? normalize(across * 0.6 + vec3(0.0, -0.8, 0.0)) : vec3(0.0, 1.0, 0.0);
     B = tree ? normalize(across * 0.8 + vec3(0.0, 0.6, 0.0)) : across;
   }
-  float lod = exp2(floor(log2(max(z0, 0.5) / 5.0)));
-  float size = lod * (ground ? 4.4 : tree ? 1.1 : 1.5);
+  float base = ground ? 4.4 : tree ? 1.1 : 1.5;
   vec2 q = vec2(dot(P, T), dot(P, B));
+  // distant paint needs a bigger brush: dabs change over one at a time, or a seam would travel with the player
+  float far = log2(max(z0, 0.5) / 5.0), step_ = floor(far + 0.5);
+  float size = base * exp2(far > step_ + texture2D(tDab, q / (base * exp2(step_))).a - 0.5 ? step_ : step_ - 1.0);
   vec4 s1, s2;
   float loose = tree ? 0.12 : 0.05;
   vec3 big = dab(uv, P, T, B, q, size, z0, a0, loose, s1);
@@ -115,15 +129,8 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-export const DAYLIGHT_FINAL_FS = `
+/** The brush has already chosen every colour, so the last pass only shows them. */
+export const SHOW_FS = `
 uniform sampler2D tDiffuse;
-uniform float uExposure, uNight;
 varying vec2 vUv;
-void main() {
-  vec3 c = texture2D(tDiffuse, vUv).rgb;
-  if (any(isnan(c))) c = vec3(0.0);
-  c = clamp(c * uExposure, 0.0, 16.0);
-  // paint, not film: straight tones and a short shoulder, no bloom and no vignette
-  c = mix(c, 1.0 - 0.3 * exp(-(c - 0.7) / 0.3), step(0.7, c));
-  gl_FragColor = sRGBTransferOETF(vec4(c, 1.0));
-}`;
+void main() { gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb, 1.0); }`;

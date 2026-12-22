@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
+import { lowGradeUniforms } from "./lowGrade";
 
 const R = 80;
 
@@ -26,7 +28,7 @@ export class Aurora {
   constructor(low = false) {
     this.low = low;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uStrength: { value: 1 }, uActivity: { value: 0.8 } },
+      uniforms: { ...lowGradeUniforms(), uTime: { value: 0 }, uStrength: { value: 1 }, uActivity: { value: 0.8 } },
       defines: low ? { AURORA_LOW: 1 } : {},
       vertexShader: `
         attribute vec4 curtain; // a0, a1, base, height
@@ -107,6 +109,7 @@ export class Aurora {
           lit = lit / (1.0 + 0.45 * lit);
           #endif
           gl_FragColor = vec4(lit, 1.0);
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
       transparent: true,
@@ -115,6 +118,7 @@ export class Aurora {
       side: THREE.DoubleSide,
       fog: false,
     });
+    artMaterial("aurora", this.mat);
     this.mesh = new THREE.Mesh(this.geometry(), this.mat);
     this.mesh.name = "aurora";
     this.mesh.frustumCulled = false;

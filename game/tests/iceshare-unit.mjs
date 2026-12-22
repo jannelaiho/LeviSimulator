@@ -146,6 +146,17 @@ for (let i = 0; i < 100; i++) {
   run(0.4);
 }
 ok(sent < 40, `somebody who keeps asking does not keep the others answering (${sent} messages)`);
+const before = holes(d).length;
+Object.assign(room.find((p) => p.id === 3).s.player, { x: 0, z: 0 });
+for (let i = 0; i < 100; i++) d.share.receive(d.s, w.features, 3, "open", [i * 10, i * 10, 300, 0, 1], now + i * 300);
+ok(holes(d).length - before <= 10, `one player cannot break up the whole lake (${holes(d).length - before} holes)`);
+Object.assign(d.s.player, { x: 0.05, z: 0.05 });
+g.iceOf(d.s).grace = 0;
+g.tickIce(d.s, idle, w, 0.01);
+const swum = d.s.ice.swim.holeId;
+d.share.welcome(d.s, false, now);
+ok(holes(d).length === 1 && holes(d)[0].id === swum, "the hole I swim in stays when I come back as another player");
+d.s.ice.swim = null;
 run(620);
 ok(
   room.every((p) => holes(p).length === 0),

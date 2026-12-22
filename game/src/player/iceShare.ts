@@ -11,6 +11,7 @@ const ANSWER_SPREAD_MS = 3000;
 const CATCH_UP_MS = 60_000;
 export const MAKER_M = 60;
 const MAX_WRECKS = 6;
+const MAX_HOLES = 40;
 
 type Data = (number | string)[];
 type Op = "join" | "open" | "mark";
@@ -24,6 +25,7 @@ export class IceShare {
   private waitTill = 0;
   private catchUpTill = 0;
   private readonly asks = new HeardLimit(3, 60);
+  private readonly news = new HeardLimit(10, 60);
   private readonly cameIn = new Map<number, number>();
 
   constructor(
@@ -35,7 +37,7 @@ export class IceShare {
   welcome(s: SimState, resumed: boolean, now: number): void {
     const ice = s.ice;
     if (ice && !resumed) {
-      ice.holes = ice.holes.filter((h) => !h.theirs);
+      ice.holes = ice.holes.filter((h) => !h.theirs || h.id === ice.swim?.holeId);
       ice.wrecks = ice.wrecks.filter((w) => !w.theirs);
     }
     this.asked = false;
@@ -60,7 +62,8 @@ export class IceShare {
     const z = (d[1] as number) / 100;
     const lake = lakeAt(f, x, z);
     if (!lake) return;
-    const trusted = now < this.catchUpTill || now - (this.cameIn.get(from) ?? -Infinity) < CATCH_UP_MS || this.near(from, x, z);
+    const catchingUp = now < this.catchUpTill;
+    const trusted = catchingUp || now - (this.cameIn.get(from) ?? -Infinity) < CATCH_UP_MS || this.near(from, x, z);
     const ice = iceOf(s);
     const t0 = s.time - (d[3] as number) * TIME_SCALE;
     if (op === "open") {
@@ -69,7 +72,7 @@ export class IceShare {
       if (known) {
         if (trusted) known.r = Math.max(known.r, r);
         if (cm(known.r) <= (d[2] as number)) this.told.set(`${d[0]}:${d[1]}`, d[2] as number);
-      } else if (trusted) {
+      } else if (trusted && ice.holes.length < MAX_HOLES && (catchingUp || this.news.ok(from, now / 1000))) {
         this.told.set(`${d[0]}:${d[1]}`, d[2] as number);
         ice.holes.push({ id: ice.nextId++, x, z, r, t0, level: lake.lake.level, kind: d[4] ? "vehicle" : "player", theirs: true });
         ice.holes.sort((a, b) => a.t0 - b.t0);
@@ -78,6 +81,7 @@ export class IceShare {
     }
     this.told.set(`${d[0]}:${d[1]}:wreck`, 1);
     if (!trusted || ice.wrecks.some((w) => cm(w.x) === d[0] && cm(w.z) === d[1])) return;
+    if (!catchingUp && !this.news.ok(from, now / 1000)) return;
     const [, kind, color] = WHAT.exec(d[4] as string)!;
     ice.wrecks.push({ kind: kind as VehicleKind, color: `#${color}`, x, z, yaw: (d[2] as number) / 100, level: lake.lake.level, t0, theirs: true });
     if (ice.wrecks.length > MAX_WRECKS) ice.wrecks.shift();

@@ -78,6 +78,8 @@ export interface ArtMaterials {
   /** The player's extra breath below -15 C, on top of `breath`. */
   coldBreath: THREE.PointsMaterial;
   eventFlames: THREE.ShaderMaterial;
+  /** The heaps at the foam party. */
+  foam: THREE.MeshLambertMaterial;
   eventPuffs: THREE.ShaderMaterial;
   eventVeil: THREE.MeshBasicMaterial;
   fireworks: THREE.ShaderMaterial;
@@ -161,6 +163,8 @@ export interface ArtValues {
   karaokeStrip: boolean;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
+  /** The floor people board a lift from. */
+  liftFloor: string;
   /** Whoever clears the snow in front of a hotel or a shop, once each time somebody starts. */
   snowShoveller: Look;
 }

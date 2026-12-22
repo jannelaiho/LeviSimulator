@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: [`export { newState } from "./src/sim/state.ts";`, `export { stepXc, xcOf, XT } from "./src/sim/xc.ts";`].join("\n"),
+    contents: [`export { newState } from "./src/sim/state.ts";`, `export { stepXc, tickXc, xcOf, XT } from "./src/sim/xc.ts";`].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -13,7 +13,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
-const { newState, stepXc, xcOf, XT } = M;
+const { newState, stepXc, tickXc, xcOf, XT } = M;
 
 let failed = 0;
 const check = (condition, name) => {
@@ -134,13 +134,62 @@ for (const grade of [0.12, 0.18]) {
   };
   const tapped = skier();
   for (let i = 0; i < 10 / DT; i++) stepXc(tapped, input((i * DT) % 0.52 < 0.1 ? 1 : 0), hill, DT);
-  check(tapped.player.speed < 2.4, `tapping W on the beat up ${grade * 100}% is still slower than walking (${tapped.player.speed.toFixed(2)} m/s)`);
+  check(
+    tapped.player.speed < 2.4,
+    `tapping W on the beat up ${(grade * 100).toFixed(1)}% is still slower than walking (${tapped.player.speed.toFixed(2)} m/s)`,
+  );
   const s = skier();
   for (let i = 0; i < 10 / DT; i++) stepXc(s, input(1), hill, DT);
-  check(xcOf(s).tech === XT.herring, `holding W up a ${grade * 100}% hill is a herringbone climb`);
-  check(s.player.speed > 1.8 && s.player.speed < 2.4, `herringbone at ${grade * 100}% is brisk but slower than walking (${s.player.speed.toFixed(2)} m/s)`);
+  check(xcOf(s).tech === XT.herring, `holding W up a ${(grade * 100).toFixed(1)}% hill is a herringbone climb`);
+  check(
+    s.player.speed > 1.8 && s.player.speed < 2.4,
+    `herringbone at ${(grade * 100).toFixed(1)}% is brisk but slower than walking (${s.player.speed.toFixed(2)} m/s)`,
+  );
   check(80 - s.player.z > 18, `herringbone makes real progress uphill (${(80 - s.player.z).toFixed(1)} m in 10 s)`);
 }
+
+// the lit trail climbs for minutes at a time: whoever only holds W gets tired and slow there, but keeps going
+const longTrack = {
+  ...track,
+  points: [
+    [0, 100],
+    [0, -2500],
+  ],
+};
+for (const style of ["classic", "skate"])
+  for (const grade of [0, 0.03, 0.04, 0.044, 0.046, 0.05, 0.055, 0.06, 0.064, 0.066, 0.07, 0.08, 0.1, 0.12]) {
+    const hill = {
+      ...flat,
+      features: { ...flat.features, pistes: [longTrack] },
+      heightAt: (_x, z) => (80 - z) * grade,
+      normalAt: (_x, _z, o) => {
+        const l = Math.hypot(1, grade);
+        o.x = 0;
+        o.y = 1 / l;
+        o.z = grade / l;
+        return o;
+      },
+    };
+    const pace = (make) => {
+      const s = skier();
+      s.stats.xcSkis = style;
+      let from = 0;
+      for (let i = 0; i < 400 / DT; i++) {
+        if (i === Math.round(300 / DT)) from = s.player.z;
+        stepXc(s, input(make(i * DT)), hill, DT);
+        tickXc(s, hill, DT);
+      }
+      return { speed: (from - s.player.z) / 100, onTrail: xcOf(s).lane > 0 };
+    };
+    const held = pace(() => 1);
+    check(
+      held.onTrail && held.speed > 1,
+      `${style}, ${(grade * 100).toFixed(1)}% uphill: after five minutes of holding W you still move (${held.speed.toFixed(2)} m/s)`,
+    );
+    const beat = style === "skate" ? 0.82 : 0.72;
+    const tapped = pace((t) => (t % beat < 0.1 ? 1 : 0));
+    check(tapped.speed > held.speed, `${style}, ${(grade * 100).toFixed(1)}%: kicking in rhythm is faster (${tapped.speed.toFixed(2)} m/s)`);
+  }
 
 if (failed) {
   console.log(`${failed} xc check(s) failed`);

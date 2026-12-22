@@ -119,7 +119,7 @@ export interface AppContext {
   playing(): boolean;
   active(): boolean;
   push(c: Command): void;
-  toast(text: string, kind?: ToastKind): void;
+  toast(text: string, kind?: ToastKind, life?: number): void;
 
   get<K extends keyof Handles>(name: K): Handles[K];
   maybe<K extends keyof Handles>(name: K): Handles[K] | undefined;

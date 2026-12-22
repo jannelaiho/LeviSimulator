@@ -96,6 +96,19 @@ export function shiftHeap(h: HeapRecord, ms: number): void {
   h.until += ms;
 }
 
+/** A jump of the own clock this big (sleep, a long stay on the title screen) is saved at once, not at the next tick. */
+const JUMP_MS = 30_000;
+
+/** `drift` is how far the game clock ran past the real one since the last frame, in real ms, negated; true when the heap moved far enough to be saved now. */
+export function keepOwnDay(h: HeapRecord, now: number, shared: boolean, lastShared: boolean, newState: boolean, drift: number): boolean {
+  let moved = 0;
+  if (!shared && newState) moved = h.seenOffline === undefined ? 0 : now - h.seenOffline;
+  else if (!shared && !lastShared) moved = drift;
+  shiftHeap(h, moved);
+  h.seenOffline = shared ? undefined : now;
+  return Math.abs(moved) > JUMP_MS;
+}
+
 const finite = (...n: unknown[]): boolean => n.every(Number.isFinite);
 
 export function readHeap(raw: string | null, now: number): HeapRecord | null {
@@ -106,7 +119,10 @@ export function readHeap(raw: string | null, now: number): HeapRecord | null {
     const { place, cannon, made, ready, until } = h as HeapRecord;
     if (!finite(place.x, place.z, place.dx, place.dz, cannon.x, cannon.z, cannon.yaw, made, ready, until)) return null;
     const read: HeapRecord = { place, cannon, made, ready, until };
-    if (finite(h.seenOffline)) shiftHeap(read, Math.max(0, now - (h.seenOffline as number)));
+    if (finite(h.seenOffline)) {
+      shiftHeap(read, Math.max(0, now - (h.seenOffline as number)));
+      read.seenOffline = now;
+    }
     if (now >= read.until || made > ready || read.until - now > realMs(DAY_H * 60)) return null;
     return read;
   } catch {

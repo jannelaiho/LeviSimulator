@@ -1,0 +1,108 @@
+import { build } from "esbuild";
+import { installBrowserStubs } from "./helpers/browser.mjs";
+
+installBrowserStubs();
+
+const out = await build({
+  stdin: {
+    contents: `import { useArtStyle } from "./src/art/hooks.ts"; import manga from "./src/art/manga/index.ts"; useArtStyle(manga);
+      export * as THREE from "three"; export { manga }; export { AIR, airUniforms, setAir, stockAt } from "./src/art/manga/stocks.ts"; export { PAGE } from "./src/art/manga/page.ts";
+      export const load = () => Promise.all([import("./src/world/snowfall.ts"), import("./src/world/plumes.ts"), import("./src/world/lights.ts"), import("./src/events/fx.ts")]);`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  mainFields: ["module", "main"],
+  write: false,
+  logLevel: "silent",
+});
+const { THREE, manga, AIR, airUniforms, setAir, stockAt, PAGE, load } = await import(
+  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
+);
+const [{ Snowfall }, { Plumes }, { haloPoints }, { Aurora, Storm }] = await load();
+
+let bad = 0;
+const ok = (cond, msg) => {
+  if (cond) return;
+  bad++;
+  console.log("FAIL", msg);
+};
+
+const isMark = (name, mat, paper) => {
+  ok(mat.blending === THREE.NoBlending && !mat.fog, `${name} is laid on without blending or fog`);
+  ok(mat.fragmentShader.includes(paper) && mat.fragmentShader.includes("discard"), `${name} writes a mark`);
+  ok(!mat.fragmentShader.includes("tonemapping_fragment"), `${name} keeps the mark's exact values`);
+};
+const PAPER = "gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );";
+const snow = new Snowfall(8);
+const near = snow.points.children[0];
+isMark("falling snow", snow.points.material, PAPER);
+isMark("the near flakes", near.material, PAPER);
+for (const m of [snow.points.material, near.material])
+  ok(
+    m.vertexShader.includes("vSeed = seed;") && !/gl_PointSize = clamp\((flakeSize|uScale)/.test(m.vertexShader),
+    "flakes get the ink look's own size and shape",
+  );
+
+const plumes = new Plumes([0, 5, 0], [0, 1, 0, 1, 0]);
+isMark("chimney smoke", plumes.group.getObjectByName("chimney-smoke").material, "gl_FragColor = vec4( vec3( 1.0 - ink ), 0.0 );");
+isMark("snow cannons", plumes.group.getObjectByName("cannon-spray").material, PAPER);
+{
+  const m = haloPoints([0, 0, 0], "#fff", 1).material;
+  const sh = { fragmentShader: THREE.ShaderLib.points.fragmentShader };
+  m.onBeforeCompile(sh);
+  ok(sh.fragmentShader.includes(PAPER), "a lamp's halo is a disc of paper");
+}
+
+const sky = {
+  hours: 22,
+  twilight: 0,
+  sun: 0,
+  cloud: 0.2,
+  snow: 0,
+  storm: 0,
+  aurora: 0.1,
+  uniforms: { uCloudOff: { value: new THREE.Vector2(3, 4) } },
+  light: { position: new THREE.Vector3(1, 0, 0) },
+  fog: { far: 2600 },
+  group: { visible: true },
+};
+const aurora = new Aurora();
+const storm = new Storm(new THREE.Scene());
+aurora.mesh.material.uniforms.uAmt.value = 0.8;
+manga.onSky(sky);
+ok(AIR.night === 1 && AIR.aurora === 0.8 && !aurora.mesh.material.visible, "a northern lights event is drawn by the inked sky, not over it");
+storm.veil.material.opacity = 0.32;
+manga.onSky(sky);
+ok(AIR.storm > 0.9 && !storm.veil.material.visible, "a snowstorm event is drawn by the inked sky, not by the veil");
+
+const u = airUniforms();
+Object.assign(AIR, { snow: 0, storm: 0 });
+setAir(u, true);
+ok(u.uFog.value === 0, "a clear day hides nothing");
+AIR.snow = 0.8;
+sky.fog.far = 200;
+setAir(u, true);
+ok(Math.abs(u.uFog.value - 1 / 200) < 1e-9, "snowfall hides what is past the fog, also when an event moves the fog later");
+setAir(u, false);
+ok(u.uFog.value === 0 && u.uAir.value.length() === 0, "no weather indoors");
+
+const read = (hour, night) => {
+  PAGE.hour = hour;
+  const s = stockAt(night, true);
+  return [...s.paper.toArray(), ...s.ink.toArray()];
+};
+const jump = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+let worst = 0;
+for (const night of [0, 0.5, 1]) for (let m = 0; m < 1440; m++) worst = Math.max(worst, jump(read(m / 60, night), read(((m + 1) % 1440) / 60, night)));
+for (let n = 0; n < 100; n++) worst = Math.max(worst, jump(read(17, n / 100), read(17, (n + 1) / 100)));
+ok(worst < 0.02, `paper and ink change without a jump (${worst.toFixed(3)})`);
+ok(
+  jump(read(9, 0), read(12, 0)) > 0.1 && jump(read(12, 0), read(15, 0)) > 0.1 && jump(read(15, 0), read(15, 1)) > 0.1,
+  "morning, noon, afternoon and night have their own paper",
+);
+
+if (bad) process.exit(1);
+console.log("manga sky: ok");

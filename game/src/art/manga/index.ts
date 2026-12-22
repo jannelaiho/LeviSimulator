@@ -1,14 +1,19 @@
 import * as THREE from "three";
 import type { ArtStyle } from "../hooks";
+import { inkFlakes, inkHalo, inkSmoke, inkSpray } from "./air";
 import { sagBuilding } from "./buildings";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { BODY_TONE } from "./people";
 import { MangaScreen } from "./screen";
+import { AIR } from "./stocks";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 
 /** The artist's sun never drops low: long shadows at noon in December would fill every page with black. */
 const LOWEST_SUN = 0.55;
+
+let eventAurora: THREE.IUniform = { value: 0 };
+let stormVeil = { opacity: 0 };
 
 export default {
   setup: patchChunks,
@@ -16,6 +21,13 @@ export default {
   onSky(sky) {
     PAGE.hour = sky.hours;
     sky.group.visible = false;
+    AIR.night = 1 - Math.max(sky.twilight, sky.sun);
+    AIR.cloud = sky.cloud;
+    AIR.snow = sky.snow;
+    AIR.storm = Math.max(sky.storm, Math.min(1, stormVeil.opacity * 3));
+    AIR.aurora = Math.max(sky.aurora, Math.min(1, eventAurora.value));
+    AIR.fog = sky.fog;
+    if (sky.uniforms.uCloudOff) AIR.drift = sky.uniforms.uCloudOff.value;
     const p = sky.light.position;
     p.y = Math.max(p.y, LOWEST_SUN * Math.hypot(p.x, p.z));
   },
@@ -23,9 +35,22 @@ export default {
   values: {
     roofSnow: () => ({ color: new THREE.Color("#f4f6f8"), shade: new THREE.Color("#eceff2"), depth: 1.15 }),
     shadow: (today) => ({ ...today, size: 2048, radius: 1 }),
+    flakeShare: () => 0.45,
     squareTree: () => ({ lean: (t) => 12 * droop(t), starY: 10.9 }),
   },
   materials: {
+    snowfall: inkFlakes,
+    smoke: inkSmoke,
+    snowCannon: inkSpray,
+    halo: inkHalo,
+    eventAurora(m) {
+      m.visible = false;
+      eventAurora = m.uniforms.uAmt;
+    },
+    stormVeil(m) {
+      m.visible = false;
+      stormVeil = m;
+    },
     flames: (m) => void Object.assign(m, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending }),
     trees(m) {
       m.onBeforeCompile = () => {};

@@ -17,7 +17,7 @@ vec3 mangaE = reflectedLight.directDiffuse * PI / max( material.diffuseColor, ve
     vec3 pDir = max( directionalLights[ 0 ].color, vec3( 1e-3 ) );
     float pSun = mangaE.b / pDir.b;
     float pLamp = max( 0.0, mangaE.r - pSun * pDir.r );
-    float pMin = pDir.r > pDir.b ? 3.9 : 0.5; // a warm key light is the sun: lamps only count under the moon
+    float pMin = mix( 0.5, 3.9, smoothstep( -0.25, 0.1, ( pDir.r - pDir.b ) / max( pDir.r, pDir.b ) ) ); // a warm key light is the sun: lamps only count under the moon
   #else
     float pSun = dot( mangaE, vec3( 0.333 ) );
     float pLamp = 0.0;

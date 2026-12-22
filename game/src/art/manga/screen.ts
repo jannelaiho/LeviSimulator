@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { ArtFrame, ArtScreen } from "../hooks";
 import { SKY_INK } from "./sky";
-import { stockAt } from "./stocks";
+import { AIR, AIR_PARS, airUniforms, setAir, stockAt } from "./stocks";
 
 const FS = `
 uniform sampler2D tColor, tDepth;
@@ -11,6 +11,7 @@ uniform vec2 uRes, uSlide, uLight;
 uniform mat4 uCam;
 uniform vec3 uCamPos;
 uniform float uNight, uOutdoor, uTime, uS;
+${AIR_PARS}
 varying vec2 vUv;
 vec2 gUv;
 
@@ -72,16 +73,21 @@ vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
   float snow = step( 0.7, lum ) * step( mx - mn, 0.22 );
   float shade = 1.0 - smoothstep( need - 0.015, need + 0.015, edge );
   if ( snow > 0.5 && flat_ > 0.5 && uOutdoor > 0.5 && g.a >= 0.35 ) {
-    // a cast shadow is solid; a slope turned away from the sun gets the dry brush
-    float solid = 1.0 - smoothstep( 0.05, 0.08, L );
-    shade = max( solid, uNight > 0.5 ? 0.0 : dry( mat2( 0.985, -0.17, 0.17, 0.985 ) * pg, 0.6 * smoothstep( 0.42, 0.12, L ) ) );
+    // a cast shadow is solid until cloud takes the sun; a slope turned away from the sun gets the dry brush
+    float clear_ = 1.0 - smoothstep( 0.2, 0.8, uAir.x );
+    float solid = dry( pg, ( 1.0 - smoothstep( 0.05, 0.08, L ) ) * mix( 0.3, 1.0, clear_ ) );
+    shade = max( solid, dry( mat2( 0.985, -0.17, 0.17, 0.985 ) * pg, 0.6 * smoothstep( 0.42, 0.12, L ) * mix( 0.6, 1.0, clear_ ) * ( 1.0 - uNight ) ) );
   }
-  if ( uNight > 0.5 && uOutdoor > 0.5 ) {
+  float dark = uNight * uOutdoor;
+  if ( dark > 0.0 ) {
     float lit = smoothstep( 0.0, 0.32, lamp );
-    if ( snow > 0.5 && flat_ > 0.5 ) return vec2( lit > 0.98 ? 0.0 : dry( pg, ( 0.5 + 0.35 * shade ) * ( 1.0 - 0.5 * smoothstep( 40.0, 160.0, dist ) ) * ( 1.0 - lit ) ), 1.0 );
-    return vec2( max( body, lit > 0.05 ? 0.0 : shade ), 0.0 );
+    if ( snow > 0.5 && flat_ > 0.5 ) {
+      float fall = lit > 0.98 ? 0.0 : dry( pg, dark * ( 0.5 + 0.35 * shade ) * ( 1.0 - 0.5 * smoothstep( 40.0, 160.0, dist ) ) * ( 1.0 - lit ) );
+      return vec2( max( fall, shade * step( dark, 0.5 ) * step( lit, 0.05 ) ), 1.0 );
+    }
+    if ( dark > 0.5 ) return vec2( max( body, lit > 0.05 ? 0.0 : shade ), 0.0 );
   }
-  float half_ = ( 1.0 - smoothstep( need + 0.15, need + 0.19, L ) ) * ( 1.0 - snow );
+  float half_ = ( 1.0 - smoothstep( need + 0.15, need + 0.19, L ) ) * ( 1.0 - snow ) * ( 1.0 - smoothstep( 0.1, 0.5, dark ) );
   float pen = dist < 140.0 && half_ > 0.0 ? strokes( pg, 0.42 * half_ ) : 0.0;
   float haze = smoothstep( 120.0, 500.0, dist ) * uOutdoor;
   return vec2( max( max( body * step( haze, 0.9 ), pen ), shade * step( haze, 0.4 ) ), snow );
@@ -89,7 +95,7 @@ vec2 shape( vec4 g, float dist, vec2 pg, float flat_ ) {
 
 // is the thing behind this edge black too? only then does the edge need a pale line to show
 float darkAt( vec2 uv ) {
-  if ( texture2D( tDepth, texel( uv ) ).r >= 0.999999 ) return uNight;
+  if ( texture2D( tDepth, texel( uv ) ).r >= 0.999999 ) return max( uNight, 0.8 * uAir.y );
   vec4 g = texture2D( tColor, uv );
   float lum = dot( sqrt( clamp( g.rgb, 0.0, 1.0 ) ), vec3( 0.32, 0.53, 0.15 ) );
   float need = mix( 1.1, 0.27, smoothstep( 0.14, 0.6, lum ) );
@@ -142,18 +148,22 @@ void main() {
   vec3 v = vec3( ( gUv * 2.0 - 1.0 ) * uProj.xy, -1.0 );
   float dist = -viewZ( dp ), w0 = 1.0 / dist;
   float px = 2.0 * uProj.y / uRes.y * uS;
+  vec4 tone = texture2D( tColor, gUv );
   bool sky = dp >= 0.999999 && uOutdoor > 0.5;
   float ink;
-  if ( sky ) ink = skyInk( normalize( mat3( uCam ) * v ), px );
+  // a mark in the air (render/manga/air.ts): alpha 0, white for paper and black for ink
+  if ( tone.a < 0.02 && ( min( tone.r, min( tone.g, tone.b ) ) > 0.97 || max( tone.r, max( tone.g, tone.b ) ) < 0.004 ) ) ink = 1.0 - step( 0.5, tone.r );
+  else if ( sky ) ink = skyInk( normalize( mat3( uCam ) * v ), px, tone );
   else {
     float flat_ = upFacing( gUv );
-    vec2 s = shape( texture2D( tColor, gUv ), dist, pg, flat_ );
+    vec2 s = shape( tone, dist, pg, flat_ );
     ink = s.x;
     vec3 l = contour( w0, dist );
     float hair = l.y * step( 0.34, vn( pg * 0.05 + 40.0 ) );
     float cut = max( l.z, 0.9 * detail( dist ) * step( s.y, 0.5 ) );
     ink = mix( ink, 1.0, max( l.x, hair * ( 1.0 - s.x ) ) );
     ink = mix( ink, 1.0 - s.x, max( cut * s.x, cut * ( 1.0 - s.x ) * step( s.y, 0.5 ) * ( 1.0 - l.z ) ) );
+    if ( uFog > 0.0 ) ink = weatherInk( ink, normalize( mat3( uCam ) * v ), dist, pg, px );
   }
   gl_FragColor = vec4( ink, 0.0, 0.0, 1.0 );
 }`;
@@ -212,6 +222,7 @@ export class MangaScreen implements ArtScreen {
         uOutdoor: { value: 1 },
         uTime: { value: 0 },
         uS: { value: 1 },
+        ...airUniforms(),
       },
     });
     this.print = new THREE.ShaderMaterial({
@@ -237,7 +248,7 @@ export class MangaScreen implements ArtScreen {
     this.mat.uniforms.uS.value = Math.max(0.6, h / 900);
   }
 
-  render(renderer: THREE.WebGLRenderer, { scene, camera: view, night, outdoor, time }: ArtFrame): void {
+  render(renderer: THREE.WebGLRenderer, { scene, camera: view, outdoor, time }: ArtFrame): void {
     const camera = view as THREE.PerspectiveCamera;
     renderer.setRenderTarget(this.rt);
     renderer.clear();
@@ -252,10 +263,11 @@ export class MangaScreen implements ArtScreen {
     // the brush streaks turn with the camera, so panning does not slide the world under a fixed grid
     const focal = res.y * 0.5 * P[5];
     (u.uSlide.value as THREE.Vector2).set(Math.atan2(_d.x, -_d.z) * focal, Math.asin(_d.y) * focal);
-    const stock = stockAt(night, outdoor);
+    const stock = stockAt(AIR.night, outdoor);
     this.print.uniforms.uPaper.value = stock.paper;
     this.print.uniforms.uInk.value = stock.ink;
-    u.uNight.value = outdoor && night > 0.5 ? 1 : 0;
+    u.uNight.value = outdoor ? AIR.night : 0;
+    setAir(u, outdoor);
     u.uOutdoor.value = outdoor ? 1 : 0;
     u.uTime.value = time;
     renderer.setRenderTarget(this.plate);

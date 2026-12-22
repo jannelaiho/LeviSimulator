@@ -1,0 +1,72 @@
+import * as THREE from "three";
+
+/** Things in the air are marks, not see-through colour: alpha 0 is read by the ink pass as bare paper (white) or solid ink (black). */
+function mark(mat: THREE.ShaderMaterial): void {
+  mat.blending = THREE.NoBlending;
+  mat.fog = false;
+}
+
+export function inkFlakes(mat: THREE.ShaderMaterial): void {
+  mark(mat);
+  mat.vertexShader = mat.vertexShader
+    .replace("void main() {", "varying float vSeed;\nvoid main() {\nvSeed = seed;")
+    .replace(
+      "gl_PointSize = clamp(flakeSize * vStretch, 1.0, 14.0);",
+      "gl_PointSize = vA < 0.12 ? 0.0 : clamp( flakeSize * 2.5 * vStretch, uScale * ( 0.008 + 0.013 * seed * seed ), uScale * 0.055 );",
+    )
+    .replace(
+      "gl_PointSize = clamp(uScale * (0.05 + seed * 0.05) / max(d, 0.3), 1.0, 64.0);",
+      "gl_PointSize = clamp( uScale * ( 0.03 + seed * 0.03 ) / max( d, 0.3 ), 1.0, uScale * 0.04 );",
+    );
+  const stretched = mat.vertexShader.includes("vFlakeAxis");
+  mat.fragmentShader = `
+    varying float vA, vSeed;
+    ${stretched ? "varying vec2 vFlakeAxis;\nvarying float vStretch;" : ""}
+    void main() {
+      vec2 c = gl_PointCoord - 0.5;
+      ${stretched ? "c = vec2( dot( c, vec2( -vFlakeAxis.y, vFlakeAxis.x ) ) * vStretch, dot( c, vFlakeAxis ) );" : ""}
+      float an = atan( c.y, c.x );
+      float r = 0.4 + 0.07 * sin( an * 2.0 + vSeed * 31.0 ) + 0.04 * sin( an * 5.0 + vSeed * 77.0 );
+      if ( vA < 0.12 || length( c ) > r ) discard;
+      gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );
+    }`;
+}
+
+/** Smoke is a paper body with ink on the side away from the light, laid on in dabs that thin out with age. */
+export function inkSmoke(mat: THREE.ShaderMaterial): void {
+  mark(mat);
+  mat.fragmentShader = mat.fragmentShader.replace(
+    /gl_FragColor = [^;]*;[\s\S]*$/,
+    `
+    float body = smoothstep( 0.0, 0.35, vA );
+    if ( r + ( n - 0.5 ) * 0.34 > 0.4 * body ) discard;
+    float under = dot( vec2( c.x, -c.y ) * 2.0, normalize( vSun.xy + vec2( 1e-4 ) ) ) + ( noise( vec2( c.x * 5.0 + vSeed, c.y * 26.0 ) ) - 0.5 ) * 0.7;
+    float ink = step( under, -0.08 );
+    gl_FragColor = vec4( vec3( 1.0 - ink ), 0.0 );
+  }`,
+  );
+}
+
+export function inkSpray(mat: THREE.ShaderMaterial): void {
+  mark(mat);
+  mat.fragmentShader = `
+    varying float vA;
+    void main() {
+      vec2 c = gl_PointCoord - 0.5;
+      float an = atan( c.y, c.x ) + vA * 31.0;
+      if ( length( c ) > ( 0.34 + 0.09 * sin( an * 3.0 + vA * 9.0 ) + 0.05 * sin( an * 7.0 ) ) * smoothstep( 0.1, 0.7, vA ) ) discard;
+      gl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );
+    }`;
+}
+
+/** A lamp's halo is a bare disc of paper that grows as the lamp comes up. */
+export function inkHalo(mat: THREE.PointsMaterial): void {
+  mat.blending = THREE.NoBlending;
+  mat.fog = false;
+  mat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "if ( length( gl_PointCoord - 0.5 ) > 0.2 * opacity ) discard;\ngl_FragColor = vec4( 1.0, 1.0, 1.0, 0.0 );",
+    );
+  };
+}

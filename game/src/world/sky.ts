@@ -345,6 +345,9 @@ export class Sky {
       twilight: 0,
       sun: 0,
       cloud: 0,
+      snow: 0,
+      storm: 0,
+      aurora: 0,
       uniforms: this.domeMat.uniforms,
       stars: this.starMat.uniforms,
       hemi: this.hemi,
@@ -501,6 +504,9 @@ export class Sky {
       a.twilight = t;
       a.sun = S;
       a.cloud = cl;
+      a.snow = weather.snow;
+      a.storm = Math.max(storm, bz);
+      a.aurora = this.auroraVis();
       this.artOnSky(a);
     }
   }

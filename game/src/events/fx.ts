@@ -340,6 +340,7 @@ export class Storm {
   private col = new THREE.Color();
   constructor(private scene: THREE.Scene) {
     this.veilMat = new THREE.MeshBasicMaterial({ color: "#c8d2e0", transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, fog: false });
+    artMaterial("stormVeil", this.veilMat);
     this.veil = new THREE.Mesh(new THREE.SphereGeometry(170, 16, 10), this.veilMat);
     this.veil.frustumCulled = false;
     this.veil.renderOrder = 40;

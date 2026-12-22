@@ -9,6 +9,7 @@ export interface ArtMaterials {
   stars: THREE.ShaderMaterial;
   aurora: THREE.ShaderMaterial;
   eventAurora: THREE.ShaderMaterial;
+  stormVeil: THREE.MeshBasicMaterial;
   ground: THREE.MeshLambertMaterial;
   roads: THREE.MeshLambertMaterial;
   trees: THREE.MeshLambertMaterial;
@@ -21,6 +22,12 @@ export interface ArtMaterials {
   body: THREE.MeshStandardMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
+  /** Falling snow. Called twice: the wide field, and the few big flakes near the lens. */
+  snowfall: THREE.ShaderMaterial;
+  smoke: THREE.ShaderMaterial;
+  snowCannon: THREE.ShaderMaterial;
+  /** The glow drawn over a lamp. */
+  halo: THREE.PointsMaterial;
 }
 
 export interface ArtShaders {
@@ -39,6 +46,8 @@ export interface ArtValues {
   outline: { line: number; lineFar: number; ao: number };
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
   squareTree: { lean(height: number): number; starY: number };
+  /** How many of today's snowflakes are drawn, 0 to 1. */
+  flakeShare: number;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
 }
@@ -70,6 +79,9 @@ export interface ArtSkyFrame {
   twilight: number;
   sun: number;
   cloud: number;
+  snow: number;
+  storm: number;
+  aurora: number;
   uniforms: Record<string, THREE.IUniform>;
   stars: Record<string, THREE.IUniform>;
   hemi: THREE.HemisphereLight;

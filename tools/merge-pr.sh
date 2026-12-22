@@ -461,12 +461,15 @@ if [ -n "$labelled_at" ]; then
   github_retry 'fetch main' git -C "$worktree" fetch -q origin || exit 2
   own_files=$(files_changed "$head_base" "$head_sha") || fail "git could not list the files of the branch"
   # ship-pr.sh looks at main a few seconds before it adds the label.
-  landed_since=$(git -C "$worktree" log --first-parent --since="@$((labelled_at - 10))" --format=%H origin/main "^$head_sha") ||
+  landed_since=$(git -C "$worktree" log --first-parent --since-as-filter="@$((labelled_at - 10))" --format=%H origin/main "^$head_sha") ||
     fail "git could not list what main gained since the label"
   for landed in $landed_since; do
     landed_files=$(files_changed "$landed^" "$landed") || fail "git could not list the files of $landed"
     [ -n "$own_files" ] && [ -n "$landed_files" ] || continue
-    same_files=$(printf '%s\n' "$landed_files" | grep -Fx -- "$own_files") || continue
+    same_status=0
+    same_files=$(printf '%s\n' "$landed_files" | grep -Fx -- "$own_files") || same_status=$?
+    [ "$same_status" != 1 ] || continue
+    [ "$same_status" = 0 ] || fail "could not compare the files of the branch with those of $landed (exit $same_status, see above)"
     refuse "main changed the same files after the label was added: $(printf '%s\n' "$same_files" | paste -sd ' ' -) (commit $landed); run tools/ship-pr.sh, which checks the branch with the newest main and adds the label again"
   done
 fi

@@ -26,7 +26,10 @@ case "$*" in
     if labelled && { [ "$OUTCOME" = merge ] || [ "$(grep -c '^label$' "$CALLS")" -gt "${REFUSALS:-99}" ]; }; then echo true; else echo false; fi ;;
   'api --paginate --slurp repos/up/project/issues/7/comments?per_page=100')
     if labelled && [ "$OUTCOME" = refuse ]; then
-      jq -n --argjson id "$((11 + $(grep -c '^label$' "$CALLS")))" --arg refusal "${REFUSAL:-Not merged: no passing test:pr record}" '[[{id:10,user:{login:"github-actions[bot]"},body:"Not merged: an old refusal"},
+      answers=$(grep -c '^label$' "$CALLS")
+      # SLOW: the first look after a second label still finds only the answer to the first one.
+      if [ -n "${SLOW:-}" ] && [ "$answers" = 2 ] && [ "$(echo look >>"$CALLS.looks"; wc -l <"$CALLS.looks")" -le 1 ]; then answers=1; fi
+      jq -n --argjson id "$((11 + answers))" --arg refusal "${REFUSAL:-Not merged: no passing test:pr record}" '[[{id:10,user:{login:"github-actions[bot]"},body:"Not merged: an old refusal"},
                {id:11,body:"<!-- test:pr record -->\n- Tested: `abc`\n- Selection: `smoke`",html_url:"https://example.invalid/r"},
                {id:$id,user:{login:"github-actions[bot]"},body:$refusal}]]'
     elif [ -n "${NO_RECORD:-}" ]; then
@@ -73,7 +76,8 @@ cat >"$MERGE_CHECK_SCRIPT" <<'MOCK'
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 fs.appendFileSync(process.env.CHECKS, `${process.argv.slice(2).join(" ")}\n`);
-if (process.env.MOVES) execSync(process.env.MOVES);
+const checks = fs.readFileSync(process.env.CHECKS, "utf8").split("\n").length - 1;
+if (process.env.MOVES) execSync(process.env.MOVES.replaceAll("CHECK", String(checks)));
 process.exit(Number(process.env.CHECK_RC ?? 0));
 MOCK
 
@@ -104,6 +108,13 @@ CHECK_RC=2 ship 2 'could not be checked (see above); run the same command again:
 MOVES="git -C $hub update-ref refs/heads/main $second_main" ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main" ]
 git -C "$hub" update-ref refs/heads/main "$first_main"
+for n in 1 2 3 4 5 6 7 8 9; do git -C "$hub" update-ref "refs/next/$n" "$(commit "next $n")"; done
+MOVES="[ CHECK -gt 3 ] || git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 0 'MERGED' --confirm
+[ "$(wc -l <"$CHECKS")" -eq 4 ] && tail -1 "$CHECKS" | grep -q "^$(git -C "$hub" rev-parse refs/next/3) "
+git -C "$hub" update-ref refs/heads/main "$first_main"
+MOVES="git -C $hub update-ref refs/heads/main refs/next/CHECK" ship 1 'NOT MERGED: main moved during each of 5 checks in a row' --confirm
+! grep -q '^label$' "$CALLS"
+git -C "$hub" update-ref refs/heads/main "$first_main"
 pushed_head=$(commit pushed)
 MOVES="git -C $hub update-ref refs/pull/7/head $pushed_head" ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $first_main $pushed_head" ]
@@ -121,7 +132,11 @@ OUTCOME=refuse REFUSALS=1 REFUSAL=$same_files ship 0 'MERGED pull request 7' --c
 MOVES_AFTER_LABEL=1 OUTCOME=refuse REFUSALS=1 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main" ]
 git -C "$hub" update-ref refs/heads/main "$first_main"
-OUTCOME=refuse REFUSAL=$same_files ship 1 'NOT MERGED: pull request 7 was refused' --confirm
+rm -f "$CALLS.looks"
+SLOW=1 OUTCOME=refuse REFUSALS=2 REFUSAL=$same_files ship 0 'MERGED pull request 7' --confirm
+[ "$(paste -sd' ' "$CALLS")" = 'ready label label label' ]
+[ "$(wc -l <"$CALLS.looks")" -ge 2 ]
+OUTCOME=refuse REFUSAL=${same_files/a.ts/merge_behind_test.sh} ship 1 'NOT MERGED: pull request 7 was refused' --confirm
 [ "$(paste -sd' ' "$CALLS")" = 'ready label label label label' ]
 OUTCOME=silent ship 1 'no answer from the merge workflow within 0 s' --confirm --timeout 0
 # A refusal about main moving retries only from the pull request's own branch (the mock reports none), so here it just fails.

@@ -84,6 +84,7 @@ case "$*" in
   'api --paginate --slurp repos/upstream/project/pulls/42/files?per_page=100') jq -n '[[{filename:"feature.ts"}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/commits') jq -n '[[{author:{login:"author"}}]]' ;;
   'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
+    if [ -e "${LAND_LATE:-/nonexistent}" ]; then bash "$LAND_LATE" >&2 && rm "$LAND_LATE"; fi
     jq -n --arg sha "$TEST_REVIEWED" \
       '[[{commit_id:$sha,state:"COMMENTED",user:{login:"reviewer"},body:"Verdict: no blocking findings",author_association:"OWNER"}]]' ;;
   'api repos/upstream/project/pulls/42 --jq .head.sha') $origin rev-parse feature ;;
@@ -204,8 +205,35 @@ setup feature_shared
 land $((T + 5)) other.ts other
 labelled 0 'Squash-merged PR #42' 'another file'
 setup feature_shared
+feature_docs() {
+  mkdir -p "$tmp/seed/docs"
+  echo feature >"$tmp/seed/docs/note.md"
+  as_person -C "$tmp/seed" add .
+  as_person -C "$tmp/seed" commit -q -m feature
+}
+land $((T + 5)) docs/note.md feature
+labelled 0 'Squash-merged PR #42' 'the same document'
+setup feature_docs
 land $((T + 5)) docs/other.md other
-labelled 0 'Squash-merged PR #42' 'a document'
+labelled 0 'Squash-merged PR #42' 'documents on both sides'
+setup feature_shared
+land $((T + 5)) shared.ts $'one\ntwo\nthree\nmain\nlater'
+land $((T - 60)) other.ts other
+labelled 3 'shared.ts (commit' 'the same file below a commit with an older date'
+setup feature_shared
+land $((T - 5)) shared.ts $'one\ntwo\nthree\nmain\nlater'
+as_person -C "$tmp/merge-pr-42" fetch -q origin
+as_person -C "$tmp/merge-pr-42" merge -q -m 'merge main' origin/main
+git -C "$tmp/merge-pr-42" push -q origin feature
+TEST_REVIEWED=$(git -C "$tmp/merge-pr-42" rev-parse HEAD)
+labelled 0 'Squash-merged PR #42' 'a commit that the branch already holds'
+setup feature_shared
+LAND_LATE="$tmp/late.sh"
+export LAND_LATE
+{ declare -f as_person land; declare -p tmp T; echo "land \$((T + 5)) shared.ts \$'one\\ntwo\\nthree\\nmain\\nlater'"; } >"$LAND_LATE"
+labelled 3 'shared.ts (commit' 'the same file during the checks of the merge itself'
+[[ ! -e $LAND_LATE ]] || { echo 'FAIL the late commit never landed' >&2; exit 1; }
+unset LAND_LATE
 printf '%s\n' 'PASS merge refuses a branch when main changed the same code file after the label'
 
 printf '%s\n' 'PASS merge squashes a branch that is only behind main and refuses one that conflicts'

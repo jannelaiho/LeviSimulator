@@ -79,6 +79,7 @@ merge_check_until_current() {
     merge_check
     [ "$checked_before" != "$checked_main:$checked_head" ] || return 0
   done
+  fail "NOT MERGED: main moved during each of $rounds checks in a row; nothing needs fixing. Run the same command again: $again" 1
 }
 
 again="tools/ship-pr.sh $*"
@@ -189,7 +190,6 @@ read_last_comment() {
 add_label() {
   github_retry 'add the label' gh api "repos/$repo/issues/$pr/labels" -f "labels[]=$label" >/dev/null || gh_failed $?
 }
-read_last_comment
 if printf '%s\n' "$pr_json" | jq -e --arg l "$label" 'any(.labels[]; .name == $l)' >/dev/null; then
   unlabel=0
   unlabel_error=$(github_retry 'take the old label off' gh api -X DELETE "repos/$repo/issues/$pr/labels/ready%20to%20merge" 2>&1 >/dev/null) || unlabel=$?
@@ -200,6 +200,7 @@ if printf '%s\n' "$pr_json" | jq -e --arg l "$label" 'any(.labels[]; .name == $l
   esac
 fi
 merge_check_until_current
+read_last_comment
 add_label
 printf 'ship-pr: added the "%s" label; waiting for the merge workflow (up to %s s)\n' "$label" "$timeout"
 
@@ -234,12 +235,13 @@ while :; do
       if [ "$rechecks" -lt 3 ]; then
         rechecks=$((rechecks + 1))
         printf 'ship-pr: checking the branch with the newest main and adding the label again\n'
-        read_last_comment
         merge_check_until_current
+        read_last_comment
         add_label
         waited=0
         continue
-      fi ;;
+      fi
+      retried=1 ;;
     esac
     if [ -z "$retried" ] && printf '%s\n' "$answer" | grep -Eqi 'refused the squash merge|behind|rebase it'; then
       retried=1
@@ -254,8 +256,8 @@ while :; do
           pr_json=$(github_retry 'read the pull request' gh api "repos/$repo/pulls/$pr") || gh_failed $?
           merge_check
           wait_for_t0 "$(git rev-parse HEAD)"
-          read_last_comment
           merge_check_until_current
+          read_last_comment
           add_label
           waited=0
           if [ "$before" != "$(git rev-parse HEAD)" ]; then

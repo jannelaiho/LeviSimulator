@@ -8,12 +8,16 @@ jobs=${TOOLS_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 cd "$root/tools/tests"
+tests=$(ls -S ./*_test.sh)
 status=0
-ls -S ./*_test.sh | LOGS=$logs xargs -n 1 -P "$jobs" sh -c '
+printf '%s\n' "$tests" | LOGS=$logs xargs -n 1 -P "$jobs" sh -c '
   name=${1#./}
   if bash "$1" >"$LOGS/$name" 2>&1; then failed=; else failed="TOOLS TEST FAILED: $name"; fi
   { printf "Running %s\n" "$name"; cat "$LOGS/$name"; [ -z "$failed" ] || printf "%s\n" "$failed"; } >"$LOGS/$name.out"
   cat "$LOGS/$name.out"
   [ -z "$failed" ]
 ' sh || status=1
+for test in $tests; do
+  [ -e "$logs/${test#./}.out" ] || { printf 'TOOLS TEST FAILED: %s (did not finish)\n' "${test#./}"; status=1; }
+done
 exit "$status"

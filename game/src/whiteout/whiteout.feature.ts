@@ -3,7 +3,7 @@ import { type AppContext, defineFeature } from "../features/context";
 import { audio, type PlayOpts } from "../audio";
 import { Repeat } from "../audio/repeat";
 import { PRIORITY, registerAction } from "../player/actions";
-import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
+import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
 import type { Happening } from "../events/schedule";
 import { buildTourist } from "../airporterrands/tourist";
 import { weather } from "../render/weather";
@@ -59,7 +59,7 @@ function createState(ctx: Ctx) {
     events,
     P: events.places,
     kin,
-    claimed: loadClaimed(CLAIMED_KEY),
+    claimed: recallClaimed(CLAIMED_KEY),
     forced: null as Happening | null,
     today: null as Happening | null,
     lastMinute: -1,

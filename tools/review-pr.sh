@@ -21,6 +21,7 @@ skips that check, for a review that really covers the head although its heading 
 --repo defaults to the canonical repository (tools/role.sh --print-repo: the upstream when the checkout is a fork).
 A review of a pull request based on another branch than main gets a last line naming the commit it was compared with,
 which lets tools/merge-pr.sh keep the review after the parent is merged.
+A successful post prints the link to the review.
 Reviews are always posted as COMMENT events. This tool does not make review judgments.
 --re-review is for a fix delta: the handoff fails unless an earlier review exists, then scopes the review to the
 commits since it. Without the flag a follow-up is detected the same way.
@@ -243,7 +244,7 @@ case "$mode" in
       payload=$(jq -Rs --arg sha "$head_sha" --arg heading "$heading" --arg record "$record" \
         "$complete {commit_id: \$sha, event: \"COMMENT\", body: complete}" "$review_file") || fail "could not prepare the review"
     fi
-    printf '%s\n' "$payload" | gh api "repos/$repo/pulls/$pr/reviews" --input -
+    printf '%s\n' "$payload" | gh api "repos/$repo/pulls/$pr/reviews" --input - --jq .html_url
     ;;
   -h|--help)
     usage

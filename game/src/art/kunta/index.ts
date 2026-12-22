@@ -3,11 +3,13 @@ import type { ArtStyle } from "../hooks";
 import { flattenBuilding, ROOF_SNOW_M } from "./buildings";
 import { HOUR } from "./hour";
 import { INKS } from "./inks";
+import { townPlan } from "./map";
 import { squareExtras } from "./paperwork";
 import { patchChunks } from "./patch";
 import { drawBody } from "./people";
 import { StripScreen } from "./screen";
 import { SNOW } from "./snow";
+import css from "./ui.css?inline";
 import { squareSpruce, stripTree, treeCards } from "./trees";
 
 const sun = new THREE.Vector3(0, 1, 0);
@@ -24,6 +26,7 @@ const paper = () => new THREE.Color(INKS.paper);
 
 export default {
   setup: patchChunks,
+  css,
   screen: () => new StripScreen(sun),
   onSky(sky) {
     HOUR.now = sky.hours;
@@ -33,6 +36,7 @@ export default {
   },
   shaders: { snow: (today) => today + SNOW, snowNormal: () => "" },
   values: {
+    map: townPlan,
     roofSnow: () => ({ color: paper(), shade: paper(), depth: ROOF_SNOW_M }),
     buildings: (today) => ({ ...today, trinkets: false, trimRangeM: 140 }),
     squareTree: () => ({ lean: () => 0, starY: 12.5, girth: 0.112 }),

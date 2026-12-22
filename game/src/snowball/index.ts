@@ -22,6 +22,7 @@ import { ladderClimbing } from "../sim/climb";
 import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
+import { racePanel } from "../ui/racePanel";
 import { reportScore } from "../scores/report";
 import { WORLD_EPOCH_MIN } from "../net/worldClock";
 import { TIME_SCALE } from "../sim/state";
@@ -1018,13 +1019,7 @@ export class SnowballGlue {
       if (head)
         html = `<div style="font-size:18px;font-weight:700">${escapeHtml(head)}</div><div style="font-size:17px;font-weight:700">${sc}</div><div>${sub}</div>`;
     }
-    if (!this.hud) {
-      const e = (this.hud = document.createElement("div"));
-      e.className = "panel ev-race sb-hud";
-      e.style.cssText =
-        "position:absolute;top:64px;left:50%;transform:translateX(-50%);padding:8px 18px;text-align:center;font-size:14px;pointer-events:none;min-width:300px;max-width:540px;display:none";
-      this.o.hudRoot.append(e);
-    }
+    this.hud ??= racePanel(this.o.hudRoot, "sb-hud");
     const show = !!html && !s.interior;
     this.hud.style.display = show ? "" : "none";
     if (show && html !== this.hudHtml) {

@@ -124,9 +124,17 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
 const NEVER_BEFORE_GIVING = new Set(["voice-mute", "pee", "pee:urgent"]);
 const THEFT = /^(Steal|Hijack)\b/;
 const TAXI_NEAR = 4;
-function beatsGiving({ a, label }: Avail, faced: boolean): boolean {
-  if (!label || PEOPLE.has(a.id) || (a.id === "vehicle" && THEFT.test(label))) return false;
-  return a.ambient ? !faced : !a.minor;
+const CAR_DOOR = 1.3;
+function beatsGiving(e: Avail, giving: Avail, s: SimState): boolean {
+  const { a, label } = e;
+  if (!label || PEOPLE.has(a.id)) return false;
+  if (a.id === "vehicle" && THEFT.test(label)) return atCarDoor(e, giving, s);
+  return a.ambient ? (giving.a.aim?.(s) ?? 0) < AIM_STEAL : !a.minor;
+}
+function atCarDoor(car: Avail, giving: Avail, s: SimState): boolean {
+  const door = targetCost(car, s);
+  const friend = targetCost(giving, s);
+  return !!door && !!friend && door.d <= CAR_DOOR && door.c < friend.c;
 }
 function firstWithout(rest: Avail[], s: SimState): Avail | undefined {
   const real = rest.filter((e) => !e.a.minor);
@@ -140,7 +148,7 @@ function giveWay(out: Avail[], s: SimState): void {
   if (!giving) return;
   const rest = out.filter((e) => e !== giving && !NEVER_BEFORE_GIVING.has(e.a.id));
   const next = firstWithout(rest, s);
-  if (!next || !beatsGiving(next, (giving.a.aim?.(s) ?? 0) >= AIM_STEAL)) return;
+  if (!next || !beatsGiving(next, giving, s)) return;
   yieldAlt = giving;
   out.length = 0;
   out.push(...rest);
@@ -190,7 +198,7 @@ const NO_ACTION: ContextAction = { id: "", priority: 0, label: () => null, run: 
 const underAlt: { a: ContextAction; label: string; hold?: boolean } = { a: NO_ACTION, label: "", hold: true };
 function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: string; hold?: boolean } | null {
   if (a.hold && a.holdLabel && a.holdLabel(s)) return null;
-  if (heldUnder && heldUnder !== a && (a.ambient || a === heldOver)) {
+  if (heldUnder && heldUnder !== a && (a.ambient || (a === heldOver && !yieldAlt))) {
     const l = heldUnder.holdLabel ? heldUnder.holdLabel(s) : null;
     if (l) {
       underAlt.a = heldUnder;
@@ -199,8 +207,8 @@ function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: stri
     }
   }
   if (minorAlt && minorAlt.a !== a) return minorAlt;
-  if (rival && rival.for === a) return rival.alt;
   if (yieldAlt && yieldAlt.a !== a) return yieldAlt;
+  if (rival && rival.for === a) return rival.alt;
   return ambientAlt && ambientAlt.a !== a ? ambientAlt : null;
 }
 

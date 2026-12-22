@@ -307,6 +307,29 @@ try {
       offer("talk", 650, { at: () => ({ x: 2, z: 0 }) });
       offer("snow", 300, { minor: true, ambient: true });
       ok(tapped() === "give", `nor does a passer-by further off than your friend (${log.at(-1)})`);
+      clear();
+      offer("give", 648, { yields: true, at: () => ({ x: 1, z: -0.6 }) });
+      offer("vehicle", 800, { label: () => "Steal the car", at: () => ({ x: 0, z: -2.5, r: 2 }) });
+      ok(tapped() === "vehicle", `at a car door with a friend at your side, E is the car (${log.at(-1)})`);
+      ok(held() === "give", `and Hold E gives (${log.at(-1)})`);
+      clear();
+      offer("give", 648, { yields: true, at: () => ({ x: 0, z: -1 }) });
+      offer("vehicle", 800, { label: () => "Steal the car", at: () => ({ x: 2.5, z: 0, r: 2 }) });
+      ok(tapped() === "give", `facing the friend with the car at your side, E gives (${log.at(-1)})`);
+      ok(held() === "vehicle", `and Hold E is the car (${log.at(-1)})`);
+      clear();
+      offer("give", 648, { yields: true, at: () => ({ x: 1, z: -1 }) });
+      offer("vehicle", 800, { label: () => "Steal the car", at: () => ({ x: 2, z: 0 }) });
+      offer("lift", 500, { at: () => ({ x: 0, z: -1 }) });
+      ok(tapped() === "lift", `a lift, a friend and a parked car: E is the lift (${log.at(-1)})`);
+      ok(held() === "give", `and Hold E gives, not the car (${log.at(-1)})`);
+      clear();
+      offer("give", 648, { yields: true, at: () => ({ x: 1, z: -1 }) });
+      offer("drops:pick", 880, { minor: true, at: () => ({ x: 0, z: -0.5 }) });
+      offer("snowfort:pack", 108, { ground: true });
+      offer("snowman:roll", 125, { ground: true, label: () => "", holdLabel: () => "Roll", hold: () => void log.push("roll") });
+      ok(tapped() === "drops:pick", `a snowball in hand and a dropped item at your feet: E picks the item up (${log.at(-1)})`);
+      ok(held() === "give", `and Hold E gives (${log.at(-1)})`);
     } finally {
       clear();
     }

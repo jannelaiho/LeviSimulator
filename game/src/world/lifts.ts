@@ -6,6 +6,7 @@ import { liftStation } from "./spots";
 import { addThinPole } from "./thinSolids";
 import { hiDetail, quality } from "../render/quality";
 import { featureAnchor } from "../place/anchors.ts";
+import { artMaterial } from "../art/hooks";
 
 const STEP = 2;
 
@@ -677,7 +678,7 @@ export class Lifts {
       }
     }
 
-    const lambertVC = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const lambertVC = artMaterial("things", new THREE.MeshLambertMaterial({ vertexColors: true }));
     const towers = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.22, 0.32, 1, 8, 1, true).translate(0, 0.5, 0),
       new THREE.MeshLambertMaterial({ color: "#7d8288" }),

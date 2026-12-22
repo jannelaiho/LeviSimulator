@@ -1,6 +1,8 @@
 import type * as THREE from "three";
+import type { Role } from "../drive/vehicleLook";
 import type { BodyData } from "../npc/body/mesh";
 import type { SlimBloomPass } from "../render/bloom";
+import type { Part } from "../world/mesh";
 import type { SkyPalette } from "../world/sky";
 import type { MatClass } from "../interiors/geo";
 import type { InteriorLayout } from "../interiors/layoutTypes";
@@ -18,6 +20,18 @@ export interface ArtMaterials {
   logs: THREE.MeshLambertMaterial;
   roofs: THREE.MeshLambertMaterial;
   flames: THREE.MeshBasicMaterial;
+  /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs and the props of events. Called for each material. */
+  things: THREE.Material;
+  /** Windows of vehicles, see-through or not. */
+  glass: THREE.Material;
+  /** Additive flames, sparks and small lamps. */
+  sparks: THREE.Material;
+  /** Headlight beams, halos round lamps and the glow round a fire. */
+  lampPools: THREE.Material;
+  /** Everything solid standing about outdoors, parked cars included: one mesh with vertex colours. */
+  props: THREE.MeshLambertMaterial;
+  beacons: THREE.ShaderMaterial;
+  beaconIcons: THREE.SpriteMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;
   /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
@@ -40,6 +54,10 @@ export interface ArtShaders {
 }
 
 export interface ArtValues {
+  /** Each part of a vehicle, once, with today's colours painted in; `dirt` runs 0..1 down the bodywork. */
+  vehiclePart: { geometry: THREE.BufferGeometry; role: Role; color: THREE.Color };
+  /** Each part of a parked car, once per model, before all of them are packed into the shared props mesh. */
+  parkedPart: Part & { role: Role };
   roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
   shadow: { size: number; bias: number; normalBias: number; radius: number };
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
@@ -60,6 +78,8 @@ export interface ArtModels {
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near. */
   tree(type: number, lod: number): THREE.BufferGeometry;
   treeCards(): THREE.Texture;
+  /** Runs every frame at night with the player's own headlight pool: allocate nothing. */
+  layHeadlights(beam: THREE.Mesh, world: { heightAt(x: number, z: number): number }): void;
   /** A spruce standing in the village, 5 m tall, with vertex colours. */
   villageSpruce(seed: number): THREE.BufferGeometry;
   /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */
@@ -140,8 +160,9 @@ export const artShader = <K extends keyof ArtShaders>(slot: K, today: ArtShaders
 
 export const artValue = <K extends keyof ArtValues>(slot: K, today: ArtValues[K]): ArtValues[K] => ask(slot)?.values?.[slot]?.(today) ?? today;
 
-export function artMaterial<K extends keyof ArtMaterials>(slot: K, material: ArtMaterials[K]): void {
+export function artMaterial<K extends keyof ArtMaterials, M extends ArtMaterials[K]>(slot: K, material: M): M {
   ask(slot)?.materials?.[slot]?.(material);
+  return material;
 }
 
 export const artModel = <K extends keyof ArtModels>(slot: K): ArtModels[K] | undefined => ask(slot)?.models?.[slot];

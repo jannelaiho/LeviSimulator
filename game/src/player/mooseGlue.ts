@@ -7,8 +7,7 @@ import type { DriveSystem } from "../drive";
 import { driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
 import { deerThrowRider } from "../sim/impacts";
 import { audio } from "../audio";
-
-const LOUD_EMOTES = new Set([1, 3, 4, 7]);
+import { EMOTE_REACH, hornReach, isLoud } from "./friendNoise";
 
 const FIRST_SIGHT = "A moose. Two metres of knees and indifference. It has seen you. It does not care.";
 const LINES: Partial<Record<MooseEvent, [string, ToastKind]>> = {
@@ -44,7 +43,7 @@ export class MooseGlue {
     const herd = o.npcs.moose;
     herd.sense = () => this.sense();
     herd.onEvent = (e, m) => this.event(e, m);
-    o.drive.honkListeners.push((v) => herd.noise(v.x, v.z, v.kind === "kicksled" ? 20 : 80));
+    o.drive.honkListeners.push((v) => herd.noise(v.x, v.z, hornReach(v.kind)));
   }
 
   private readonly sensed: MooseSense = { vx: 0, vz: 0, vehicle: null, down: false };
@@ -56,7 +55,7 @@ export class MooseGlue {
     const v = this.o.drive.driving(s);
     const em = this.o.emote();
     if (em !== this.lastEmote) {
-      if (LOUD_EMOTES.has(em) && p.mode !== "inside") this.o.npcs.moose.noise(p.x, p.z, 45);
+      if (isLoud(em) && p.mode !== "inside") this.o.npcs.moose.noise(p.x, p.z, EMOTE_REACH);
       this.lastEmote = em;
     }
     const o = this.sensed;

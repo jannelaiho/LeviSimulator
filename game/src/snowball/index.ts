@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flightDrop } from "../world/drawnRoofs";
 import type { World } from "../types";
 import type { NpcSystem, Body } from "../npc";
 import type { Command, SimState, SimInput } from "../sim";
@@ -1111,7 +1112,7 @@ export class SnowballGlue {
     for (let i = 1; i < 3 / H && n < DOTS; i++) {
       stepBall(b, k, wx, wz);
       if (b.y <= this.o.world.heightAt(b.x, b.z)) break;
-      if (i % 4 === 0) this.arcDots.setMatrixAt(n++, m.makeTranslation(b.x, b.y, b.z));
+      if (i % 4 === 0) this.arcDots.setMatrixAt(n++, m.makeTranslation(b.x, b.y - flightDrop(b.x, b.y, b.z), b.z));
     }
     this.arcDots.count = n;
     this.arcDots.instanceMatrix.needsUpdate = true;

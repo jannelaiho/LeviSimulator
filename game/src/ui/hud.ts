@@ -2,6 +2,7 @@ import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { promptHtml } from "./promptHtml";
 import { stripEmoji } from "./theme";
+import { onTouch } from "./touchTexts";
 import { PHONE, TOUCH } from "./device";
 import { backAt, isBeat, joinAt, nextAt, takeTurn } from "./toastQueue";
 import { sledSim } from "../sledhill/simHook";
@@ -161,6 +162,7 @@ export class Hud {
         this.promptOff = 0;
       }
     }
+    this.hideEcho();
     const now = performance.now();
     if (!this.shownAt) this.shownAt = now;
     if (!showLockHint) this.lockSince = 0;
@@ -229,6 +231,19 @@ export class Hud {
     this.pump();
     const ci = document.querySelector<HTMLElement>(".net-chat-in");
     this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
+  }
+  private echoCur: Hud["cur"] = null;
+  private echoLine: string | undefined;
+  private echoWheel = false;
+  /** an open wheel already says a shop's answer on its own line, so the same message is not shown twice */
+  private hideEcho(): void {
+    const wheel = choiceUp();
+    const line = (this.prompt as HTMLElement & { _h?: string })._h;
+    if (this.cur === this.echoCur && line === this.echoLine && wheel === this.echoWheel) return;
+    this.echoCur = this.cur;
+    this.echoLine = line;
+    this.echoWheel = wheel;
+    this.cur?.e.classList.toggle("echo", wheel && this.prompt.textContent === stripEmoji(onTouch(this.cur.t.text)));
   }
   chatOpen = false;
   private placedWheel = false;

@@ -28,6 +28,14 @@ export const GROUPS: { id: GroupId; name: string; line: string }[] = [
 export interface Pos {
   x: number;
   z: number;
+  /** metres that count as there, for a person out in the open; a place counts from further off */
+  reach?: number;
+}
+
+const PLACE_REACH_M = 14;
+export function atMark(m: Pos, p: Pos, indoors: boolean): boolean {
+  if (m.reach && indoors) return false;
+  return Math.hypot(m.x - p.x, m.z - p.z) < (m.reach ?? PLACE_REACH_M);
 }
 
 export interface GuideRun extends Pos {

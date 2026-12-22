@@ -124,7 +124,7 @@ interface GiverSpot {
 }
 
 const MAX_SOLO = 3;
-const TALK_R = 3.2;
+export const TALK_R = 3.2;
 const GIVER_ROOM = 2;
 const TAU = Math.PI * 2;
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
@@ -611,7 +611,7 @@ export class QuestSystem {
     if (q.focus >= q.active.length) q.focus = 0;
   }
 
-  nearestGiver(s: SimState): { id: string; name: string; x: number; z: number; ready: boolean } | null {
+  nearestGiver(s: SimState): { id: string; name: string; x: number; z: number; reach: number; ready: boolean } | null {
     const p = s.player;
     let best: { g: GiverSpot; ready: boolean; d: number } | null = null;
     for (const g of this.givers) {
@@ -623,7 +623,7 @@ export class QuestSystem {
     }
     if (!best) return null;
     const at = this.giverNow(best.g.id, s);
-    return { id: `quest:${best.g.id}`, name: GIVERS[best.g.id].name, x: at.x, z: at.z, ready: best.ready };
+    return { id: `quest:${best.g.id}`, name: GIVERS[best.g.id].name, x: at.x, z: at.z, reach: TALK_R, ready: best.ready };
   }
 
   private nearGiver(s: SimState): GiverSpot | null {

@@ -1,4 +1,5 @@
 import "./blackout";
+import "./bolt";
 import "./drone";
 import "./flight";
 import "./husky";

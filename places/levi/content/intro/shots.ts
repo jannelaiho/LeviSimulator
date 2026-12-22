@@ -357,6 +357,7 @@ export class Stage {
     for (const c of [this.bus, this.police, this.sled, this.taxi, ...this.convoy]) c.dispose();
     this.wash.dispose();
     for (const d of this.deer) d.dispose();
+    this.team?.dispose();
     this.root.removeFromParent();
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;

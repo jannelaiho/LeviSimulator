@@ -119,6 +119,12 @@ ok(AIR.storm > 0.9 && !storm.veil.material.visible, "a snowstorm event is drawn 
 for (let i = 0; i < 1200; i++) storm.update(0.05, 0, cam, 0);
 manga.onSky(sky);
 ok(AIR.storm === 0, "a snowstorm event leaves nothing behind in the sky");
+manga.onSky({ ...sky, blizzard: 0.7 });
+ok(AIR.storm === 0.7, "a blizzard tears the sky");
+manga.onSky({ ...sky, snow: 1, wind: 12 });
+ok(AIR.storm > 0.8, "heavy snow in a strong wind tears the sky");
+manga.onSky({ ...sky, snow: 1 });
+ok(AIR.storm === 0, "heavy snow without wind leaves the sky whole");
 
 const u = airUniforms();
 Object.assign(AIR, { snow: 0, storm: 0 });

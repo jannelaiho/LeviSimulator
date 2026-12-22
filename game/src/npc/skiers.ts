@@ -34,6 +34,24 @@ export interface SharedSkier extends Body {
   akja: boolean;
   leader: SharedSkier | null;
 }
+/** another player's skier as last seen, for adopt() */
+export interface SkierCopy {
+  x: number;
+  z: number;
+  yaw: number;
+  v: number;
+  look: Look;
+  board: boolean;
+  plough: boolean;
+  patrol: boolean;
+  akja: boolean;
+  down: boolean;
+}
+/** metres from a run at which a skier can still be put on it, and how many metres nearer a run must be to win against one that points the skier's way */
+const ADOPT_R = 25;
+const ADOPT_TURN = 10;
+const INSTRUCTOR_RED = 0xd2232a;
+export const isInstructorLook = (l: Look): boolean => l.hatType === 1 && l.jacket.getHex() === INSTRUCTOR_RED;
 const SKICOL_CRASH = 7;
 const AV_MAX = 9;
 const GRID = 1024;
@@ -159,7 +177,8 @@ export class Skiers {
 
   constructor(
     private world: World,
-    seed: number,
+    /** differs per game: src/npcshare tells two players' skiers apart by their looks */
+    seed = Math.random() * 2 ** 32,
   ) {
     this.rng = new Rng(seed);
     const f = world.features;
@@ -413,9 +432,7 @@ export class Skiers {
           sk.akja = true;
           sk.look.gear = AKJA;
           sk.victim = victimLook(sk.look);
-          sk.vTarget = r.range(4.5, 6.5);
-          sk.amp = 1.2;
-          sk.wave = 30;
+          this.setPace(sk, r.range(4.5, 6.5), 1.2, 30);
         } else sk.vTarget = r.range(9, 13);
         sk.h = 1.9;
         return true;
@@ -425,11 +442,9 @@ export class Skiers {
         sk.plough = false;
         sk.role = "instructor";
         sk.look = makeLook(r, "ski");
-        sk.look.jacket = sk.look.pants.clone().setHex(0xd2232a);
+        sk.look.jacket = sk.look.pants.clone().setHex(INSTRUCTOR_RED);
         sk.look.hatType = 1;
-        sk.vTarget = r.range(3, 4);
-        sk.amp = 1.5;
-        sk.wave = 14;
+        this.setPace(sk, r.range(3, 4), 1.5, 14);
         let kids = 3 + r.int(5);
         if (!initial)
           for (let k = 1; k <= kids; k++) {
@@ -1511,6 +1526,106 @@ export class Skiers {
     }
   }
 
+  /** src/npcshare: another player's skier becomes mine and skis on from where it is; null when no run is near or every skier is in use */
+  adopt(k: SkierCopy, leader: Body | null = null): Body | null {
+    const sk = this.skiers.find((q) => !q.active);
+    if (!sk) return null;
+    const hx = -Math.sin(k.yaw),
+      hz = -Math.cos(k.yaw);
+    const lead = this.skiers.find((q) => q === leader && q.active) ?? null;
+    let run = -1,
+      at = 0,
+      best = Infinity;
+    for (let i = 0; i < this.runs.length; i++) {
+      const R = this.runs[i];
+      if ((lead && lead.run !== i) || dist2(R.cx - k.x, R.cz - k.z) > R.rad + ADOPT_R) continue;
+      for (let j = 0; j < R.n - 1; j++) {
+        const d = dist2(R.pts[j * 2] - k.x, R.pts[j * 2 + 1] - k.z);
+        if (d > ADOPT_R) continue;
+        this.at(R, j * STEP, pt);
+        const along = pt[2] * hx + pt[3] * hz;
+        const cost = d + (1 - along) * ADOPT_TURN;
+        if (along < 0 || cost >= best) continue;
+        best = cost;
+        run = i;
+        at = j * STEP + clamp((k.x - pt[0]) * pt[2] + (k.z - pt[1]) * pt[3], 0, STEP);
+      }
+    }
+    if (run < 0) return null;
+    this.setup(sk, this.runs[run].diff);
+    sk.look = k.look;
+    sk.h = 1.9 * k.look.scale;
+    sk.board = k.board;
+    sk.plough = k.plough;
+    const kid = k.look.scale < 0.8;
+    sk.role = k.patrol ? "patrol" : isInstructorLook(k.look) ? "instructor" : kid ? "kid" : k.board ? "boarder" : "skier";
+    sk.kind = k.patrol ? "patrol" : kid ? "kid" : "person";
+    sk.patrol = k.patrol;
+    sk.akja = k.akja;
+    sk.victim = k.akja ? victimLook(k.look) : null;
+    const rng = this.rng;
+    if (sk.role === "instructor") this.setPace(sk, rng.range(3, 4), 1.5, 14);
+    else if (k.akja) this.setPace(sk, rng.range(4.5, 6.5), 1.2, 30);
+    else if (k.plough) this.setPace(sk, rng.range(2.5, 4.2), rng.range(1, 2.5), rng.range(10, 16));
+    if (k.v >= 1.5 && sk.role !== "instructor") sk.vTarget = k.v;
+    sk.v = k.down ? 0 : k.v;
+    if (k.v < 0.5 && !k.down) sk.restT = this.rng.range(2, 6);
+    sk.run = run;
+    sk.s = at;
+    this.at(this.runs[run], at, pt);
+    const nx = -pt[3],
+      nz = pt[2];
+    const side = (k.x - pt[0]) * nx + (k.z - pt[1]) * nz;
+    const swing = Math.asin(clamp((side - sk.base * 0.4) / sk.amp, -0.95, 0.95));
+    sk.phase = hx * nx + hz * nz < 0 ? Math.PI - swing : swing;
+    const lat = sk.base * 0.4 + sk.amp * Math.sin(sk.phase);
+    sk.x = k.x;
+    sk.z = k.z;
+    sk.y = this.world.heightAt(k.x, k.z);
+    sk.jx = k.x - (pt[0] + nx * lat);
+    sk.jz = k.z - (pt[1] + nz * lat);
+    sk.yaw = k.yaw;
+    sk.yawRate = 0;
+    sk.fa = null;
+    if (k.down) {
+      sk.fallT = FALL_UP + 1;
+      sk.fallStyle = k.board ? 2 : this.rng.int(3);
+      sk.fa = new FallAnim(sk.yaw, hash01(sk.seed * 7.7), null);
+      this.fallInput(sk);
+      for (let i = 0; i < 20; i++) sk.fa.update(0.1, FIN);
+    }
+    if (lead) {
+      sk.leader = lead;
+      sk.lag = Math.max(1.5, lead.s - sk.s);
+    }
+    sk.active = true;
+    return sk;
+  }
+
+  private setPace(sk: Skier, vTarget: number, amp: number, wave: number): void {
+    sk.vTarget = vTarget;
+    sk.amp = amp;
+    sk.wave = wave;
+  }
+
+  release(b: Body): void {
+    for (const sk of this.skiers) {
+      if (sk === b) sk.active = false;
+      if (sk.leader === b) sk.leader = null;
+    }
+  }
+
+  byLook(look: Look, same: (a: Look, b: Look) => boolean): Body | null {
+    for (const sk of this.skiers) if (sk.active && same(sk.look, look)) return sk;
+    return null;
+  }
+
+  classUnseen(b: Body, sight: Pick<Ctx, "cam" | "frustum">): boolean {
+    const own = this.skiers.find((q) => q === b);
+    const lead = own?.leader ?? b;
+    return !this.skiers.some((q) => q.active && (q === lead || q.leader === lead) && !unseen(sight, q.x, q.y, q.z));
+  }
+
   shareable(fn: (sk: SharedSkier, resting: boolean) => void): void {
     for (const sk of this.skiers)
       if (sk.active && !sk.fight && sk.out <= 0) fn(sk, sk.fallT <= 0 && sk.v < 0.5 && !sk.patrol && !sk.leader && sk.role !== "instructor");
@@ -1518,6 +1633,16 @@ export class Skiers {
 
   moving(out: Body[]): void {
     for (const sk of this.skiers) if (sk.active && !sk.fight && !sk.akja && sk.v >= 1.5 && sk.fallT <= 0 && !sk.patrol) out.push(sk);
+  }
+
+  private fallInput(sk: Skier): void {
+    FIN.vx = -Math.sin(sk.yaw) * sk.v;
+    FIN.vz = -Math.cos(sk.yaw) * sk.v;
+    FIN.lieYaw = sk.yaw;
+    FIN.back = sk.fallStyle !== 0;
+    FIN.roll = !sk.board;
+    FIN.getUp = sk.fallT < FALL_UP ? 1 - sk.fallT / FALL_UP : -1;
+    groundNormal((x, z) => this.world.heightAt(x, z), sk.x, sk.z, FIN as { nx: number; ny: number; nz: number });
   }
 
   render(c: Ctx): void {
@@ -1552,13 +1677,7 @@ export class Skiers {
       }
       if (sk.fallT > 0) {
         if (!sk.fa) sk.fa = new FallAnim(sk.yaw, hash01(sk.seed * 7.7), null);
-        FIN.vx = -Math.sin(sk.yaw) * sk.v;
-        FIN.vz = -Math.cos(sk.yaw) * sk.v;
-        FIN.lieYaw = sk.yaw;
-        FIN.back = sk.fallStyle !== 0;
-        FIN.roll = !sk.board;
-        FIN.getUp = sk.fallT < FALL_UP ? 1 - sk.fallT / FALL_UP : -1;
-        groundNormal((x, z) => this.world.heightAt(x, z), sk.x, sk.z, FIN as { nx: number; ny: number; nz: number });
+        this.fallInput(sk);
         sk.fa.update(c.dt, FIN);
         sk.fa.apply(pose, yaw, sk.look.scale ?? 1, c.time);
         if (sk.board) pose.board = true;

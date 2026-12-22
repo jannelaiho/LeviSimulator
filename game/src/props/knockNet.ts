@@ -47,7 +47,9 @@ export class KnockNet {
       this.stats.recv++;
       this.onMsg?.(id, data as number[]);
     };
+    const prevWelcome = net.onWelcome;
     net.onWelcome = (room, resumed) => {
+      prevWelcome?.(room, resumed);
       if (net.client.watch) return;
       this.queue.length = 0;
       this.knocks.length = 0;

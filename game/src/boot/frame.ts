@@ -241,6 +241,8 @@ export class FrameLoop {
     if (Math.abs(p.x - prev.x) + Math.abs(p.z - prev.z) > 20) pos.set(p.x, p.y, p.z);
     else pos.set(prev.x + (p.x - prev.x) * a, prev.y + (p.y - prev.y) * a, prev.z + (p.z - prev.z) * a);
 
+    if (!state.interior) pos.y -= feetDrop(p.mode, pos.x, pos.y, pos.z);
+
     avatar.root.position.copy(pos);
     {
       const gh = world.heightAt(pos.x, pos.z);
@@ -381,14 +383,6 @@ export class FrameLoop {
     host.frame("late", fi);
   }
 
-  /** Only while the picture is drawn: throws, aim and the network need the real height. */
-  private lowerView(by: number): void {
-    const { avatar, camera } = this.g;
-    avatar.root.position.y -= by;
-    camera.position.y -= by;
-    camera.updateMatrixWorld();
-  }
-
   private render(dt: number, bg: boolean): void {
     const { run, gfx, scene, camera, renderer, effects, choice, map, help, npcs, world } = this.g;
     const { phone, interiors } = this;
@@ -398,13 +392,10 @@ export class FrameLoop {
     gfx.setHour(this.skyHour);
     if (!bg) gfx.update(dt, pos, frameCap.timesWork && !map.isOpen); // shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
     if (!bg) {
-      const drop = indoors ? 0 : feetDrop(state.player.mode, pos.x, pos.y, pos.z);
-      if (drop) this.lowerView(drop);
       if (!indoors) capFog(scene), distanceCull(scene, camera);
       if (!indoors) world.cullTerrain(camera);
       gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
       restoreCull();
-      if (drop) this.lowerView(-drop);
       phone.afterRender(renderer.domElement);
     }
     if (!bg) effects.update(state, this.clock);

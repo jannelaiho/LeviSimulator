@@ -3,7 +3,7 @@ import { type ArtStyle, useArtStyle } from "./hooks";
 export interface ArtChoice {
   id: string;
   name: string;
-  /** Shown in the settings. Until then only `?style=<id>` opens it. */
+  /** Shown in the settings and the main menu. Until then only `?style=<id>` opens it. */
   ready: boolean;
   load(): Promise<{ default: ArtStyle }>;
 }

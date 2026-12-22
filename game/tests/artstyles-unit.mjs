@@ -4,7 +4,11 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const out = await build({
-  stdin: { contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts";`, resolveDir: process.cwd(), loader: "ts" },
+  stdin: {
+    contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts"; export * from "./src/art/titleStyles.ts";`,
+    resolveDir: process.cwd(),
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "node",
@@ -12,7 +16,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { ART_STYLES, activeStyle, addressWithoutStyle, loadArtStyle, pickStyle, styleOptions, switchStyle, takeCarryOn, hooks } = await import(
+const { ART_STYLES, activeStyle, addressWithoutStyle, loadArtStyle, pickStyle, mountTitleStyles, styleOptions, switchStyle, takeCarryOn, hooks } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -108,6 +112,37 @@ const first = `?style=${ART_STYLES[0].id}`;
   at(`https://x.fi/?style=${other}`);
   switchStyle("done", false);
   ok(go.pop() === "https://x.fi/" && !takeCarryOn(), "a style in the address makes way for the choice, and the title screen stays");
+  {
+    const node = () => ({
+      kids: [],
+      attrs: {},
+      on: {},
+      setAttribute(k, v) {
+        this.attrs[k] = v;
+      },
+      addEventListener(k, f) {
+        this.on[k] = f;
+      },
+      append(...kids) {
+        this.kids.push(...kids);
+      },
+    });
+    const page = globalThis.document;
+    globalThis.document = { ...page, createElement: node };
+    const slot = node();
+    mountTitleStyles(slot);
+    globalThis.document = page;
+    const buttons = slot.kids[0].kids.slice(1);
+    const pressed = () => buttons.filter((b) => b.attrs["aria-pressed"] === "true").map((b) => b.textContent);
+    const options = styleOptions(activeStyle());
+    ok(buttons.map((b) => b.textContent).join() === options.map((o) => o[1]).join(), "the main menu offers the same styles as the settings");
+    ok(pressed().join() === options.find((o) => o[0] === activeStyle())[1], "the main menu marks the style in use");
+    at("https://x.fi/");
+    const i = options.findIndex((o) => o[0] === other);
+    buttons[i].on.click();
+    ok(go.pop() === "reload" && saved.getItem("levisim.gfx.style") === other, "picking a style in the main menu saves it and reloads");
+    ok(pressed().join() === options[i][1] && !takeCarryOn(), "the picked style is marked at once, and the reload stays on the main menu");
+  }
   const full = () => {
     throw new Error("no storage");
   };

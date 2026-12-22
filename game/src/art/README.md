@@ -23,7 +23,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 
 1. Make `art/<id>/index.ts` with `export default { … } satisfies ArtStyle;`.
 2. Add a line to `ART_STYLES` in [styles.ts](styles.ts) with `ready: false`.
-3. When it is finished, set `ready: true`. That puts it in the settings.
+3. When it is finished, set `ready: true`. That puts it in the settings and the main menu.
 
 ## The hooks
 

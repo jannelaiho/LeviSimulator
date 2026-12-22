@@ -1,10 +1,10 @@
 import { defineFeature } from "../features/context";
-import { PHONE } from "../ui/device";
+import { PHONE, TOUCH } from "../ui/device";
 import { ENTRIES } from "../guide/catalogue";
 import { onFeedStat } from "../player/frostafeed";
 import type { SimState } from "../sim";
 import { checkInPending, type WithStay } from "../hotelstay/model";
-import { inAirport } from "../airport/model";
+import { mmToClock } from "../events/schedule";
 import { interactionSpots } from "../world/spots";
 import {
   begin,
@@ -26,6 +26,8 @@ type WithArrival = SimState & { arrival?: ArrivalState };
 
 const CHECK_S = 0.5;
 const JUST_S = 4;
+/** a player who leaves the steps alone gets the surprises after this long all the same */
+const QUIET_S = 25 * 60;
 const SURE = "sure?";
 
 declare module "../features/context" {
@@ -44,10 +46,11 @@ declare module "../features/context" {
 }
 
 export default defineFeature("arrival", {
-  after: ["guide", "today", "quests"],
+  after: ["guide", "today", "quests", "events", "notifier"],
   mount(ctx) {
     const guide = ctx.get("guide");
     const today = ctx.maybe("today");
+    const events = ctx.get("events");
 
     const el = document.createElement("div");
     el.className = "qt show arr";
@@ -63,6 +66,8 @@ export default defineFeature("arrival", {
     let just: Step | null = null;
     let finishedT = 0;
     let html = "";
+    let playedS = 0;
+    let autoMarked: StepId | null = null;
 
     const read = (s: SimState): Probe => {
       probe.hasSkis = s.stats.hasSkis;
@@ -85,11 +90,38 @@ export default defineFeature("arrival", {
     const markId = (step: Step) => `arrival.${step.id}`;
     const stepNow = (a: ArrivalState): Step | null => STEPS.find((x) => !a.done.includes(x.id)) ?? null;
 
+    const noPointer = () => !TOUCH && !!document.pointerLockElement;
+    const checkinShown = (step: Step): boolean => {
+      const stay = (ctx.state() as WithStay).stay;
+      return checkInPending(stay) && (step.id !== "gear" || stay?.step === "desk");
+    };
+    /** a computer player has no free pointer for "Show on map", so the step marks its own place, once */
+    function markForKeys(a: ArrivalState): void {
+      const c = isOn(a) && !just && noPointer() ? stepNow(a) : null;
+      if (!c?.spot || autoMarked === c.id || checkinShown(c) || guide.hasMark()) return;
+      const p = spotOf(c.spot);
+      if (!p) return;
+      autoMarked = c.id;
+      guide.setWaypoint({ id: markId(c), name: c.name, icon: "★" }, p);
+    }
+
+    const firstDay = (): boolean => {
+      const a = (ctx.state() as WithArrival).arrival;
+      return !!a && a === begun && isOn(a);
+    };
+    const quiet = (): boolean => firstDay() && playedS < QUIET_S;
+    events.holdSurprises = quiet;
+    const notifier = ctx.maybe("notifier");
+    if (notifier) notifier.holdAlerts = quiet;
+
     function draw(a: ArrivalState | undefined): void {
       let next = "";
       if (a && (isOn(a) || finishedT > 0)) {
         const c = stepNow(a);
+        const storm = c?.id === "lift" ? events.rules.active(ctx.state().time, "storm") : null;
         next = renderPanel(a, {
+          liftsBack: storm ? mmToClock(storm.end) : undefined,
+          noButtons: noPointer(),
           just,
           finished: finishedT > 0,
           marked: !!c && guide.isMarked(markId(c)),
@@ -162,8 +194,13 @@ export default defineFeature("arrival", {
         justT = 0;
         finishedT = 0;
         sinceCheck = CHECK_S;
+        playedS = 0;
+        autoMarked = null;
       }
+      const away = !!ctx.maybe("airport")?.away(s);
+      if (away) draw(undefined);
       if (!f.active) return;
+      playedS += f.dt;
       if (justT > 0 && (justT -= f.dt) <= 0) just = null;
       if (finishedT > 0) finishedT -= f.dt;
       sinceCheck += f.dt;
@@ -176,17 +213,15 @@ export default defineFeature("arrival", {
         if (((s as WithStay).stay?.by ?? "helicopter") === "helicopter" && checkInPending((s as WithStay).stay)) complete(a, "lift");
         for (const id of reached(a, p)) finishStep(s, id);
       }
-      // the first steps are all in Levi: the panel waits until the player has left the airport
-      draw(inAirport(s) ? undefined : a);
+      if (away) return;
+      draw(a);
+      markForKeys(a);
     });
 
     ctx.debug("arrival", { get: () => (ctx.state() as WithArrival).arrival, finish: (id: StepId) => finishStep(ctx.state() as WithArrival, id) });
     ctx.onDispose(() => el.remove());
     return {
-      firstDay() {
-        const a = (ctx.state() as WithArrival).arrival;
-        return !!a && a === begun && isOn(a);
-      },
+      firstDay,
       now() {
         const a = (ctx.state() as WithArrival).arrival;
         const c = a && isOn(a) ? stepNow(a) : null;

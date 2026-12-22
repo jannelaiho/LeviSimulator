@@ -4,6 +4,7 @@ import { addSettingSelect } from "./audioSettings";
 import { iconHtml } from "../player/phoneIcons";
 import { enqueue, type NotifAlert, type NotifItem, pickBanner, takeBanner } from "./notifQueue";
 import { compassWord } from "./alertDirection";
+import { AlertHold } from "./alertHold";
 
 export type NotifApp = "feed" | "scores" | "calls" | (string & {});
 export interface NotifIn {
@@ -96,6 +97,8 @@ export function notify(n: NotifIn): boolean {
 export class Notifier {
   mode: NotifMode = loadMode();
   dnd: () => boolean = () => false;
+  holdAlerts: () => boolean = () => false;
+  private readonly hold = new AlertHold();
   readonly items: Item[] = [];
   private queue = new Map<string, Item>();
   private seq = 0;
@@ -138,8 +141,10 @@ export class Notifier {
         try {
           localStorage.setItem(MODE_KEY, this.mode);
         } catch {}
-        if (this.mode === "off") this.clear();
-        else if (this.mode === "badges") this.queue.clear();
+        if (this.mode === "off") {
+          this.clear();
+          this.hold.clear();
+        } else if (this.mode === "badges") this.queue.clear();
       },
     );
   }
@@ -147,6 +152,10 @@ export class Notifier {
   push(n: NotifIn): boolean {
     if (this.mode === "off" || !n || !n.text) return false;
     const now = Date.now();
+    if (n.alert && !n.alert.own && this.holdAlerts()) {
+      this.hold.add(n.key, n.alert, now / 1000, () => this.push(n));
+      return true;
+    }
     const last = [...this.items].reverse().find((x) => x.key === n.key && now - x.t < BATCH_MS && !!n.many && !this.listed.has(x.id));
     if (last) {
       last.n++;
@@ -239,6 +248,7 @@ export class Notifier {
       for (let i = this.items.length - 1; i >= 0; i--) if (this.listed.has(this.items[i].id)) this.items.splice(i, 1);
       this.listed.clear();
     }
+    if (playing && !this.holdAlerts()) this.hold.release(now / 1000);
     this.badges(playing);
     if (this.mode !== "on" || !playing || !s) return;
     for (const [k, q] of this.queue) if (now - q.t0 > MAX_WAIT_MS) this.queue.delete(k);

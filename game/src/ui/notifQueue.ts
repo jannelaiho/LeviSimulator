@@ -2,6 +2,10 @@ export interface NotifAlert {
   title: string;
   x?: number;
   z?: number;
+  /** about the player's own errand: never held back */
+  own?: boolean;
+  /** whether an alert that was held back is still true */
+  still?: () => boolean;
 }
 
 export interface NotifItem {

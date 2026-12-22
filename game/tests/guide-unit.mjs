@@ -12,7 +12,7 @@ await build({
   stdin: {
     contents: [
       `import "./src/render/flagSim.ts";`,
-      `export { ENTRIES, GROUPS } from "./src/guide/catalogue.ts";`,
+      `export { ENTRIES, GROUPS, atNight } from "./src/guide/catalogue.ts";`,
       `export { touchText, namesKey } from "./src/ui/touchTexts.ts";`,
       `export { ACH_BY_ID } from "./src/achievements/catalogue.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
@@ -88,6 +88,17 @@ ok(!!board && Math.hypot(board.x - square[0], board.z - square[1]) < 300, "the d
 const run = { x: 3, z: 4, result: "" };
 ok(row("dayrun").at(ctx({ dayRun: () => run })) === run && row("dayrun").daily, "the run of the day points at today's start and stays off the cached map list");
 ok(row("dayrun").done(ctx({ dayRun: () => ({ ...run, result: "1:02.3" }) })), "and is done once today's try is in");
+
+const venues = (over) => ctx({ live: () => true, places: { karaoke: { door: [1, 2], name: "Bar" }, arena: { door: [3, 4] } }, ...over });
+const night = g.ENTRIES.filter((e) => e.night);
+ok(night.map((e) => e.id).join() === "tour.aurora,karaoke,club,gig", "four things are pointed out at night");
+const openAt = (hour) => night.filter((e) => e.open(venues({ hour, live: (k) => (k === "karaoke" ? hour >= 19 && hour < 22.5 : hour >= 21 || hour < 2) })));
+for (const hour of [19.5, 22, 1, 3, 5]) ok(openAt(hour).length > 0, `one of them is open at ${hour}`);
+ok(
+  openAt(22).every((e) => e.tip(venues({ hour: 22 }), "200 m north").includes("200 m north")),
+  "each has a tip that says how far it is",
+);
+ok(g.atNight(23) && g.atNight(3) && !g.atNight(12), "night is the evening and the small hours");
 
 const c = ctx();
 ok(/net to borrow/.test(row("net").tip(c, "1 km north")), "a player without a net hears of it");

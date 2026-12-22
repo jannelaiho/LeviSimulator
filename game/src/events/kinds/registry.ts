@@ -33,6 +33,8 @@ export interface KindAlert {
   text: string;
   at: boolean;
   only?: (s: SimState) => boolean;
+  /** about the player's own errand: told also during the arrival steps */
+  own?: boolean;
 }
 
 export interface KindDef {

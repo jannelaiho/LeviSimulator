@@ -31,7 +31,7 @@ const m = await load(`
   export { strobeLevel } from "./src/interiors/clubFx.ts";
   export { biggerPx, biggerStyle } from "./src/comfort/bigText.ts";
   export { RUN_SHAPE, TARGET_SHAPE } from "./src/comfort/shapes.ts";
-  export { comesUnseen, sideOf, soundLine, SOUND_WORDS } from "./src/comfort/soundWords.ts";
+  export { comesUnseen, sideOf, soundLine, wordsFor } from "./src/comfort/soundWords.ts";
   export { KeepGoing } from "./src/comfort/keepGoing.ts";
   export { subtitles } from "./src/ui/subtitles.ts";
 `);

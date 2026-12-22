@@ -3,7 +3,7 @@ import { type NpcCar, npcCars } from "../drive/npcBridge";
 import { defineFeature } from "../features/context";
 import { prefs } from "../ui/prefs";
 import { type Sub, subtitles } from "../ui/subtitles";
-import { comesUnseen, HEARD_REFS, sideOf, SOUND_WORDS, soundLine } from "./soundWords";
+import { comesUnseen, HEARD_REFS, sideOf, soundLine, wordsFor } from "./soundWords";
 
 const LOOK_EVERY_S = 0.5;
 const VEHICLE_GAP_S = 8;
@@ -20,17 +20,20 @@ export default defineFeature("soundWords", {
     let vehicleWait = 0;
     let sirenWait = 0;
 
-    const say = (what: string, x: number, z: number): void => {
+    const say = (what: string, x: number, z: number): boolean => {
       const flat = Math.hypot(eye[8], eye[10]) || 1;
       const side = sideOf(x - eye[12], z - eye[14], -eye[8] / flat, -eye[10] / flat);
       const sub = subtitles.offer(soundLine(what, side), undefined, 1, LIFE_S);
       if (sub) live.push(sub);
+      return !!sub;
     };
 
-    audio.heard = (name, pos, ref) => {
-      if (prefs.subtitles !== "sounds" || !pos) return;
-      const what = SOUND_WORDS[name];
-      if (what && Math.hypot(pos.x - eye[12], pos.z - eye[14]) <= ref * HEARD_REFS) say(what, pos.x, pos.z);
+    audio.heard = (name, pos, ref, pitch) => {
+      if (prefs.subtitles !== "sounds") return;
+      const what = wordsFor(name, pitch, !!pos);
+      if (!what) return;
+      if (!pos) say(what, eye[12], eye[14]);
+      else if (Math.hypot(pos.x - eye[12], pos.z - eye[14]) <= ref * HEARD_REFS) say(what, pos.x, pos.z);
     };
 
     const watchRoad = (): void => {
@@ -40,8 +43,7 @@ export default defineFeature("soundWords", {
         const vx = -Math.sin(v.yaw) * v.v;
         const vz = -Math.cos(v.yaw) * v.v;
         if (vehicleWait > 0 || !comesUnseen(v.x - eye[12], v.z - eye[14], vx, vz, -eye[8] / flat, -eye[10] / flat)) continue;
-        vehicleWait = VEHICLE_GAP_S;
-        say("A vehicle is coming", v.x, v.z);
+        if (say("A vehicle is coming", v.x, v.z)) vehicleWait = VEHICLE_GAP_S;
       }
     };
 
@@ -63,8 +65,7 @@ export default defineFeature("soundWords", {
       if (s.player.mode === "walk" && !s.interior) watchRoad();
       const police = s.drive?.police;
       if (police?.phase === "chase" && sirenWait <= 0 && Math.hypot(police.x - eye[12], police.z - eye[14]) <= SIREN_WITHIN) {
-        sirenWait = SIREN_GAP_S;
-        say("Police siren", police.x, police.z);
+        if (say("Police siren", police.x, police.z)) sirenWait = SIREN_GAP_S;
       }
     });
     ctx.onDispose(() => (audio.heard = null));

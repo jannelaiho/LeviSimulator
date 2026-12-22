@@ -1,4 +1,4 @@
-export const SOUND_WORDS: Readonly<Record<string, string>> = {
+const SOUND_WORDS: Readonly<Record<string, string>> = {
   horn: "Horn",
   hail: "Somebody shouts",
   groan: "Groaning",
@@ -12,6 +12,17 @@ export const SOUND_WORDS: Readonly<Record<string, string>> = {
   cannonKnock: "The snow cannon coughs",
   whistle: "A whistle",
 };
+
+/** Sounds that come from everywhere and still tell something. */
+const EVERYWHERE: ReadonlySet<string> = new Set(["herdBell", "whistle"]);
+const GROWL_BELOW = 0.6;
+
+/** What to write for a sound, or undefined for one that needs no words. */
+export function wordsFor(name: string, pitch: number, placed: boolean): string | undefined {
+  if (!placed && !EVERYWHERE.has(name)) return undefined;
+  // bears, moose and the yeti growl with a groan played low
+  return name === "groan" && pitch < GROWL_BELOW ? "An animal growls" : SOUND_WORDS[name];
+}
 
 /** How far a sound is told of, in times its full-volume distance. */
 export const HEARD_REFS = 15;

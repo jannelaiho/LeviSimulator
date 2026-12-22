@@ -113,12 +113,15 @@ function installFrame(st: ErrSt): void {
       st.lastMinute = minute;
       const next = st.forced && now < st.forced.end ? st.forced : st.events.rules.active(now, "flight");
       st.flight = keepStarted(next, st.flight, !!st.run, now);
-      st.luggage = st.events.rules.active(now, "luggage");
+      const ringing = st.events.rules.active(now, "luggage");
+      st.luggage = keepStarted(ringing, st.luggage, owed(st, s), now);
       const a = stateOf(s);
       if (st.luggage && st.settle <= 0 && a && !a.called && callBack(a)) {
         st.ctx.toast(LINES.call, "info");
         st.profiles.save(s);
       }
+      const unmarked = !ringing && !!st.luggage && owed(st, s);
+      st.events.setErrand("luggage", unmarked ? { x: st.gx, z: st.gz, label: "Airport: your bag", icon: "🧳" } : null);
     }
     if (st.run) {
       st.run.left -= f.dt;
@@ -251,6 +254,7 @@ export default defineFeature("airporterrands", {
     ctx.debug("airporterrands", handle);
     ctx.onDispose(() => {
       stopRun(st);
+      st.events.setErrand("luggage", null);
       ctx.scene.remove(st.tourist);
       st.tourist.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     });

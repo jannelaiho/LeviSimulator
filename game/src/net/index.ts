@@ -349,6 +349,14 @@ export class Net {
     return false;
   }
 
+  /** One short text from the player, typed in the chat field; also works offline. */
+  ask(question: string, prefill: string, max: number, answer: (text: string) => void): void {
+    if (this.chat.isOpen) return;
+    this.o.controls.enabled = false;
+    this.o.controls.unlock();
+    this.chat.ask(question, prefill, max, answer);
+  }
+
   private leaveRemote(id: number): void {
     this.onParkedLeave?.(id);
     const r = this.remotes.map.get(id);

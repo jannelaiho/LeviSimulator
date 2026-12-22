@@ -64,18 +64,17 @@ function validHistory(d: Data): boolean {
 }
 
 export function validFight(op: string, d: Data, s: St): boolean {
-  // the history of a match may also come from somebody indoors, and be asked for before the first position is sent
+  // these also come from somebody indoors, or before their first position is sent
   if (op === "prog") return d.length === 1 && d[0] === 0;
   if (op === "roster") return d.length === 6 && validMatch([d[1], d[0], d[2], d[3], d[4]]) && n(d, 5, 0, 1);
   if (op === "pass") return validHistory(d);
+  if (op === "leave") return d.length === 2 && n(d, 0, 0, CLOCK_MOD - 1) && n(d, 1, 0, CLOCK_MOD - 1);
   if (!s || s[11]) return false;
   switch (op) {
     case "open":
       return validMatch(d);
     case "join":
       return d.length === 3 && n(d, 0, 0, CLOCK_MOD - 1) && n(d, 1, 0, 1) && n(d, 2, 0, CLOCK_MOD - 1);
-    case "leave":
-      return d.length === 2 && n(d, 0, 0, CLOCK_MOD - 1) && n(d, 1, 0, CLOCK_MOD - 1);
     case "mark":
       return d.length === 5 && n(d, 0, 0, CLOCK_MOD - 1) && n(d, 1, 1, 4) && n(d, 2, 0, 15) && n(d, 3, 0, 1) && n(d, 4, 0, CLOCK_MOD - 1);
   }

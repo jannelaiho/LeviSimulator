@@ -41,6 +41,7 @@ const CASES = [
   ["tours", "prog", [40, 1], outdoors, inBar, unseen, [40, 2]],
   ["snowball", "pass", [4, 0, 0, 1], outdoors, inBar, far, [4, 0, 0, 41]],
   ["lumisota", "join", [1, 0, 1], outdoors, inBar, unseen, [1, 2, 1]],
+  ["lumisota", "leave", [1, 2], inBar, [1], [1, -1]],
   ["lumisota", "prog", [0], unseen, [1], [0, 0]],
   ["lumisota", "roster", [1, 0, 5, 2, 60, 1], inBar, [1, 8, 5, 2, 60, 1], [1, 0, 5, 2, 60], [1, 0, 5, 2, 60, 2]],
   ["lumisota", "pass", [1, 3, "AAAAAAAA"], inBar, [1, 3], [1, 3, "AAAA"], [1, 3, 5], [1, 0, "AAAAAAAA"]],

@@ -39,6 +39,9 @@ export type Ev =
   | { t: number; k: "hitN"; slot: number; by: number; head: boolean }
   | { t: number; k: "grab" | "cap" | "drop"; who: number; team: number };
 
+/** The team of somebody who left the room: their number may soon be another player's. -1 is who only left the fight. */
+export const GONE = -2;
+
 export interface Entry {
   id: number;
   team: number;
@@ -322,7 +325,6 @@ export class Fight {
     m.dirty = true;
   }
 
-  /** Another room: none of its matches are ours. */
   forget(): void {
     for (const m of this.matches.values()) this.walkOff(m);
     this.matches.clear();
@@ -336,7 +338,7 @@ export class Fight {
     m.dirty = true;
   }
   allOut(m: Match, t: number): void {
-    for (const id of this.players(m).keys()) this.enter(m, { id, team: -1, t });
+    for (const id of this.players(m).keys()) this.enter(m, { id, team: GONE, t });
   }
 
   private counts(m: Match, t: number): [number, number] {
@@ -536,6 +538,15 @@ export class Fight {
       m.outFrom.set(key, t);
     };
     const live = (t: number) => this.roundAt(m, t) >= 0;
+    for (const r of m.roster)
+      if (r.team < 0 && r.t <= now)
+        evs.push({
+          t: r.t,
+          f: () => {
+            if (r.team === GONE) m.hits.delete(r.id);
+            for (let f = 0; f < 2; f++) if (m.flag[f] === r.id) m.flag[f] = 0;
+          },
+        });
     for (const e of m.log) {
       if (e.t > now) continue;
       evs.push({

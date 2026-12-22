@@ -1,5 +1,5 @@
 import type { Ev, Entry, Fight, Match } from "./fight";
-import { GATHER_S } from "./fight";
+import { GATHER_S, GONE } from "./fight";
 import { modT } from "./proto";
 
 /**
@@ -34,6 +34,7 @@ function line(key: number, t: number, kind: number, slot: number, head: boolean,
   return text((off << 8) | (kind << 5) | (slot << 1) | (head ? 1 : 0), 5) + text(by, 3);
 }
 
+const leaveLine = (key: number, r: Entry): string => line(key, r.t, K.leave, r.team === GONE ? 1 : 0, false, 0);
 const whose = (e: Ev): number => (e.k === "hitP" ? e.victim : e.k === "hitN" ? e.by : e.who);
 
 function evLine(key: number, e: Ev): string {
@@ -42,7 +43,6 @@ function evLine(key: number, e: Ev): string {
   return line(key, e.t, K[e.k], e.team, false, 0);
 }
 
-/** The messages that tell what player `only`, or everybody, did in a match. */
 export function historyMessages(m: Match, only?: number): (number | string)[][] {
   const lines = new Map<number, string[]>();
   const add = (id: number, l: string) => {
@@ -51,7 +51,7 @@ export function historyMessages(m: Match, only?: number): (number | string)[][] 
     if (have) have.push(l);
     else lines.set(id, [l]);
   };
-  for (const r of m.roster) add(r.id, line(m.key, r.t, r.team < 0 ? K.leave : K.join, Math.max(0, r.team), false, 0));
+  for (const r of m.roster) add(r.id, r.team < 0 ? leaveLine(m.key, r) : line(m.key, r.t, K.join, r.team, false, 0));
   for (const e of m.log) add(whose(e), evLine(m.key, e));
   const out: (number | string)[][] = [];
   for (const [id, all] of lines)
@@ -76,7 +76,7 @@ export function readHistory(key: number, d: readonly (number | string)[]): Line[
         slot = (v >> 1) & 15,
         head = (v & 1) === 1;
       const team = slot ? 1 : 0;
-      if (kind === K.join || kind === K.leave) out.push({ roster: { id, team: kind === K.leave ? -1 : team, t } });
+      if (kind === K.join || kind === K.leave) out.push({ roster: { id, team: kind === K.join ? team : slot ? GONE : -1, t } });
       else if (kind === K.hitN) out.push({ ev: { t, k: "hitN", slot, by: id, head } });
       else if (kind === K.hitP) out.push({ ev: { t, k: "hitP", victim: id, by, slot: -1, head } });
       else if (kind === K.hitPByNpc) out.push({ ev: { t, k: "hitP", victim: id, by: 0, slot, head } });
@@ -125,6 +125,7 @@ const STREAM_S = 6;
 const TICK_S = 0.1;
 const LOOK_EVERY_S = 0.5;
 const GONE_MS = 20_000;
+const SAME_LEAVE_MS = 5000;
 
 /**
  * Gives everybody in the room the same history of a snowball match. Who enters the room, or comes back to it, asks
@@ -172,8 +173,10 @@ export class FightSync {
       if (resumed) for (const d of historyMessages(m, this.o.selfId())) this.o.send("pass", d);
       else f.allOut(m, Math.min(this.lastOnline, now));
     }
-    if (!resumed) f.joined = 0;
+    f.joined = 0;
+    if (resumed) for (const m of f.matches.values()) if (f.teamOf(m, this.o.selfId()) >= 0) f.joined = m.key;
     this.since = now;
+    this.noteDepartures();
     this.asks = ASKS;
     this.askT = ASK_EVERY_S;
     if (this.o.others().size) this.ask();
@@ -192,7 +195,6 @@ export class FightSync {
     return n;
   }
 
-  /** True when the message was one of these, whether or not it was of use. */
   receive(from: number, op: string, d: readonly (number | string)[], unwrap: (tMod: number) => number): boolean {
     if (op === "join") this.cameBack(from, unwrap(d[2] as number));
     if (op !== "prog" && op !== "roster" && op !== "pass") return false;
@@ -205,7 +207,7 @@ export class FightSync {
 
   /** Somebody under a number that was just another's, or their own before a reload, joins: the old one left before that. */
   private cameBack(id: number, t: number): void {
-    this.look();
+    this.noteDepartures();
     const g = this.gone.get(id);
     if (g && g.t >= t) g.t = t - 1;
   }
@@ -244,12 +246,13 @@ export class FightSync {
       return;
     }
     if (id === 0 || id === this.o.selfId()) return;
-    this.look();
+    this.noteDepartures();
     for (const l of readHistory(key, d)) {
-      if (l.roster && (from === id || (l.roster.team < 0 && this.gone.has(id)))) {
+      if (l.roster && (from === id || (l.roster.team === GONE && (this.gone.has(id) || !this.o.others().has(id))))) {
         this.o.fight.enter(m, l.roster);
         const g = this.gone.get(id);
-        if (g) g.wait = Infinity;
+        if (from === id) this.gone.delete(id);
+        else if (g && l.roster.t > g.t - SAME_LEAVE_MS) g.wait = Infinity;
       } else if (l.ev && from === id) this.o.fight.note(m, l.ev);
     }
   }
@@ -275,8 +278,7 @@ export class FightSync {
     else if (f.joined !== m.key) f.leave(m);
   }
 
-  /** Notes who has left the room since the last look. */
-  private look(): void {
+  private noteDepartures(): void {
     const others = this.o.others();
     const now = this.o.now();
     for (const [id, who] of this.present) if (others.get(id) !== who) this.gone.set(id, { t: Math.round(now), wait: REPLY_S + this.turn() * RANK_S });
@@ -294,8 +296,9 @@ export class FightSync {
       g.wait = Infinity;
       for (const m of f.matches.values()) {
         if (f.teamOf(m, id, g.t) < 0) continue;
-        f.enter(m, { id, team: -1, t: g.t });
-        this.o.send("pass", [modT(m.key), id, line(m.key, g.t, K.leave, 0, false, 0)]);
+        const left = { id, team: GONE, t: g.t };
+        f.enter(m, left);
+        this.o.send("pass", [modT(m.key), id, leaveLine(m.key, left)]);
       }
     }
   }
@@ -313,6 +316,8 @@ export class FightSync {
       return;
     }
     if (!r.rest) {
+      this.noteDepartures();
+      for (const [id, g] of this.gone) if (this.o.fight.teamOf(m, id, g.t) >= 0) this.o.fight.enter(m, { id, team: GONE, t: g.t });
       r.rest = historyMessages(m);
       r.rest.push([modT(key), 0, r.rest.length]);
     }
@@ -345,7 +350,7 @@ export class FightSync {
     this.lookT -= dt;
     if (this.lookT <= 0) {
       this.lookT = LOOK_EVERY_S;
-      if (f.matches.size) this.look();
+      if (f.matches.size) this.noteDepartures();
       else this.present.clear();
       for (const key of this.whole) if (!f.matches.has(key)) this.whole.delete(key);
       for (const key of this.saw) if (!f.matches.has(key)) this.saw.delete(key);
@@ -358,6 +363,6 @@ export class FightSync {
     for (const m of f.matches.values()) missing ||= !this.knows(m);
     if (!missing) return;
     if (this.asks > 0 && this.o.others().size) this.ask();
-    else for (const key of f.matches.keys()) this.whole.add(key);
+    else for (const key of f.matches.keys()) this.saw.add(key);
   }
 }

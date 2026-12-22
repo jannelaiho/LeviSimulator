@@ -46,7 +46,7 @@ const post = (from, op, data) => {
 };
 
 /** `old` is the client before the history messages: it hears them the way it hears everything else. */
-const enter = (nick, { old = false, resume = null } = {}) => {
+const enter = (nick, { old = false, resume = null, renew = false } = {}) => {
   const p = resume ?? { nick, old, others: new Map(), online: true };
   p.online = true;
   if (!resume) {
@@ -87,7 +87,7 @@ const enter = (nick, { old = false, resume = null } = {}) => {
   p.others.clear();
   for (const q of room.players) {
     p.others.set(q.id, {});
-    q.others.set(p.id, resume ? (q.others.get(p.id) ?? {}) : {});
+    q.others.set(p.id, resume && !renew ? (q.others.get(p.id) ?? {}) : {});
   }
   room.players.push(p);
   if (!old) p.sync.welcome("sirkka", !!resume);
@@ -102,6 +102,7 @@ const run = (seconds) => {
   for (let i = 0; i < seconds * 20; i++) {
     now += 50;
     for (const p of room.players) {
+      if (p.paused) continue;
       if (!p.old) p.sync.update(0.05);
       p.fight.update(0.05);
     }
@@ -190,6 +191,9 @@ const start = () => {
   run(6);
   ok(c.id === a.id && c.fight.teamOf(only(c), c.id) < 0 && b.fight.teamOf(only(b), c.id) < 0, "somebody else under the same number is not on the team");
   ok(agree(b, c), "and sees the same score");
+  c.fight.join(only(c));
+  run(1);
+  ok(agree(b, c) && !only(c).hits.get(c.id) && !only(b).hits.get(c.id), "nor gets the hits of the player who had the number");
   fresh();
 }
 
@@ -240,14 +244,15 @@ const start = () => {
   run(1);
   old.fight.join(only(old));
   run(13);
-  hit(old, 7);
-  hit(a, 2);
+  hitBy(a, old);
+  hitBy(old, a);
   run(1);
   const seen = view(old);
   const c = enter("Salla");
   run(6);
   ok(agree(a, c), "a previous client in the room only delays the answer");
-  only(old).log.length && ok(view(old).includes(JSON.parse(seen).key) || view(old) !== "no match", "the previous client keeps its match");
+  const [then, later] = [JSON.parse(seen), JSON.parse(view(old))];
+  ok(later.key === then.key && later.hits.length === 2 && String(later.hits) === String(then.hits), "the previous client keeps its match and hits");
   ok(agree(a, old), "and its score is not disturbed");
   fresh();
 }
@@ -281,6 +286,87 @@ const start = () => {
       .join();
   ok(flat(back.log) === flat(events.log) && flat(back.roster) === flat(events.roster), "a history reads back as it was written");
   ok(messages.length === 4, `67 lines about two players fit in ${messages.length} messages`);
+  fresh();
+}
+
+for (const gap of [-0.2, 0.05, 0.3, 0.6]) {
+  const [a, b] = start();
+  if (gap < 0) {
+    quit(b);
+    run(-gap);
+  }
+  const c = enter("Salla");
+  if (gap > 0) {
+    run(gap);
+    quit(b);
+  }
+  run(9);
+  ok(agree(a, c) && a.fight.players(only(a)).size === 1, `a player who leaves ${gap} s after another arrives is off the team for both`);
+  fresh();
+}
+
+{
+  const [a, b] = start();
+  quit(b);
+  const b2 = enter("Ville");
+  b2.fight.ensure(0, only(a).key, only(a).seed, only(a).rounds, only(a).roundS, true);
+  a.paused = true;
+  run(20);
+  hit(b2, 1);
+  ok(!agree(a, b2), "nobody answers while the only other player is in a menu");
+  a.paused = false;
+  run(8);
+  ok(agree(a, b2), "the answer is still taken when it comes late");
+  fresh();
+}
+
+{
+  const [a, b] = start();
+  b.fight.event(only(b), "grab", 0);
+  run(0.5);
+  ok(only(a).flag[0] === b.id && only(b).flag[0] === b.id, "both see who carries the flag");
+  quit(b);
+  run(2);
+  const c = enter("Salla");
+  run(6);
+  c.fight.join(only(c));
+  run(1);
+  ok(c.id === b.id && only(a).flag[0] === 0 && only(c).flag[0] === 0, "a flag whose carrier left the room goes home");
+  fresh();
+}
+
+{
+  const [a, b] = start();
+  b.indoors = true;
+  b.fight.leave(only(b));
+  run(1);
+  ok(room.refused === 0 && agree(a, b) && a.fight.players(only(a)).size === 1, "going indoors takes a player off the team for both");
+  fresh();
+}
+
+{
+  const a = enter("Aino");
+  a.fight.join(a.fight.open(a.fight.spots[0]));
+  run(12);
+  const clock = now;
+  quit(a, { held: true });
+  now = 5000;
+  a.fight.leave(only(a));
+  now = clock + 5000;
+  enter("Aino", { resume: a });
+  run(1);
+  ok(a.fight.joined === only(a).key && a.fight.teamOf(only(a), a.id) >= 0, "who comes back to the team can also leave it");
+  fresh();
+}
+
+{
+  const [a, b] = start();
+  quit(b, { held: true });
+  run(4);
+  enter("Ville", { resume: b, renew: true });
+  const c = enter("Salla");
+  run(10);
+  ok(agree(a, b, c) && a.fight.players(only(a)).size === 2, "a player whose connection comes back stays on the team when the room draws them anew");
   fresh();
 }
 

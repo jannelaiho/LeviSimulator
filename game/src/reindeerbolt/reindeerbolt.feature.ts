@@ -26,9 +26,10 @@ const CLAIMED_KEY = "levi.reindeerbolt.caught";
 const BEFORE = 65,
   AFTER = 18;
 const SEE = 420;
+const CUT_M = 40;
 const MARK_R = 70;
-const HANDLER = { s: HOME.s - 2.2, l: HOME.l };
-const POST = { s: HANDLER.s, l: HANDLER.l - 1.5 };
+export const HANDLER = { s: HOME.s - 2.2, l: HOME.l };
+export const POST = { s: HANDLER.s, l: HANDLER.l - 1.5 };
 const AROUND = 3;
 const HAND_H = 1.05;
 
@@ -92,8 +93,9 @@ export class BoltGlue {
     if (this.stage === "homing" || this.stage === "held") {
       const d = this.deer;
       const behind = d.s < HOME.s - 1;
-      const l = behind ? HOME.l + (d.l < HANDLER.l ? -AROUND : AROUND) : HOME.l;
-      if (goTo(d, dt, HOME.s, l, this.stage === "homing" ? 5.5 : 1.6, Math.PI, this.slide) && !behind) this.stage = "held";
+      const l = behind ? HANDLER.l + (d.l < HANDLER.l ? -AROUND : AROUND) : HOME.l;
+      const clear = !behind || Math.abs(d.l - HANDLER.l) > AROUND - 0.4;
+      if (goTo(d, dt, clear ? HOME.s : d.s, l, this.stage === "homing" ? 5.5 : 1.6, Math.PI, this.slide) && !behind) this.stage = "held";
       return 0;
     }
     if (dt <= 0 || !stepBolter(this.deer, dt, this.watch(player, dt), this.closing, this.slide)) return 0;
@@ -210,6 +212,9 @@ export default defineFeature("reindeerbolt", {
     let quiet = 0;
     let turn = 0;
     let marked = false;
+    let camX = Infinity,
+      camZ = Infinity;
+    let indoors = false;
 
     const say = (text: string): void => ctx.npcs.bubbles.say(text, mouth, { who: "Handler", range: 150 });
     const mark = (on: boolean): void => {
@@ -266,9 +271,14 @@ export default defineFeature("reindeerbolt", {
       mark(glue.stage === "loose" && gap < MARK_R);
       talk(dt, gap);
 
-      const near = Math.hypot(hx - ctx.camera.position.x, hz - ctx.camera.position.z) < SEE;
+      const cam = ctx.camera.position;
+      const near = Math.hypot(hx - cam.x, hz - cam.z) < SEE;
+      const cut = indoors || !(Math.hypot(cam.x - camX, cam.z - camZ) < CUT_M);
+      camX = cam.x;
+      camZ = cam.z;
+      indoors = !!s.interior;
       // the pair comes and goes only while nobody is looking, but a loose deer is always there to be chased
-      const hidden = !sight || unseen(sight, hx, mouth.y, hz);
+      const hidden = cut || !sight || unseen(sight, hx, mouth.y, hz);
       const due = glue.stage === "loose" || glue.stage === "homing" || (glue.stage !== "off" && hidden);
       shown = near && !s.interior && (due || (shown && (glue.stage !== "off" || !hidden)));
       actors.begin();

@@ -11,7 +11,7 @@ const out = await build({
     contents: `
 export * from "./src/reindeerbolt/sim.ts";
 export { BOLT_FROM, BOLT_TO, boltSpot, FieldFrame, RACE_HOUR } from "./src/reindeerbolt/field.ts";
-export { BoltGlue } from "./src/reindeerbolt/reindeerbolt.feature.ts";
+export { BoltGlue, HANDLER, POST } from "./src/reindeerbolt/reindeerbolt.feature.ts";
 export { dayPlan } from "./src/events/schedule.ts";
 export { livePos, RACE_BETS, RACE_END, Rules } from "./src/events/rules.ts";
 export { doneEncounters } from "./src/events/done.ts";
@@ -173,16 +173,21 @@ const early = new M.BoltGlue();
 early.update(h, 990, DT, null);
 early.update(h, 1000.1, DT, null);
 ok(early.stage === "held", "once caught it does not bolt again when the same day comes round");
-const past = new M.BoltGlue();
-past.update({ ...h, id: "8:bolt" }, 1010, 0, null);
-past.deer.s = HOME.s - 3.4;
-past.deer.l = HOME.l + 0.2;
-let closest = Infinity;
-for (let now = 1010; now < 1020; now += DT / 2) {
-  past.update({ ...h, id: "8:bolt" }, now, DT, null);
-  closest = Math.min(closest, Math.hypot(past.deer.s - HOME.s + 2.2, past.deer.l - HOME.l));
+let closest = Infinity,
+  settled = true;
+for (const [i, across] of [-2, -1.2, -0.4, 0.2, 1, 2].entries()) {
+  const past = new M.BoltGlue();
+  const q = { ...h, id: `${20 + i}:bolt` };
+  past.update(q, 1010, 0, null);
+  past.deer.l = HOME.l + across;
+  past.deer.s = HOME.s - Math.sqrt(3.5 ** 2 - across ** 2);
+  for (let now = 1010; now < 1022; now += DT / 2) {
+    past.update(q, now, DT, null);
+    for (const o of [M.HANDLER, M.POST]) closest = Math.min(closest, Math.hypot(past.deer.s - o.s, past.deer.l - o.l));
+  }
+  if (homeOf(past.deer) > 0.3) settled = false;
 }
-ok(closest > 0.9 && homeOf(past.deer) < 0.3, `caught behind the handler, it walks round to its place (${closest.toFixed(1)} m clear)`);
+ok(closest > 0.7 && settled, `caught behind the handler, it walks round them and the post to its place (${closest.toFixed(1)} m clear)`);
 
 M.boltSpot.start = 5;
 M.boltSpot.x = 50;

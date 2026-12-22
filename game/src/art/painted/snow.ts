@@ -1,4 +1,4 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import { fellY } from "../../world/fell";
 import { HILL_GLSL, RUN_GLSL, slopeUniforms } from "../slopeMap";
 import { repaint } from "./tag";
@@ -42,42 +42,43 @@ export const PAINTED_SNOW_F = `
   paint = mix(paint, mix(paint, CREAM, 0.75) * 1.02, crest);
   paint = mix(paint, paint * vec3(0.76, 0.83, 0.90), lee);
 
-  vec2 down;
-  float across, which;
+  vec2 down, wpX = dFdx(wp), wpY = dFdy(wp);
+  float across, along;
   float edge = 0.0, seamN = 0.0;
   vec2 over = vec2(0.0);
-  if (runAt(wp, down, across, which) && lake < 0.5) {
+  if (runAt(wp, down, across, along) && lake < 0.5) {
     over = vec2(-down.y, down.x);
-    float along = dot(wp, down), firm = pcov * (1.0 - rmask);
-    // noise that runs on through the bends: dot(wp, down) jumps at each of them
-    float far = nz(wp / 41.0) * 3.0 + which * 0.37;
+    float firm = pcov * (1.0 - rmask);
+    vec2 runX = vec2(dot(wpX, down), dot(wpX, over)), runY = vec2(dot(wpY, down), dot(wpY, over));
+    // "laps" is a whole number of noise tiles in the 128 m after which the metres along a run start over
+    #define nzRun(laps, wide) textureGrad(uDetail, vec2(along * laps / 128.0, across / wide), runX * vec2(laps / 128.0, 1.0 / wide), runY * vec2(laps / 128.0, 1.0 / wide)).r
     float wob = (nz(wp / 37.0) - 0.5) * 1.1;
     float t = (across + wob) / 5.0, lane = floor(t), f = fract(t);
-    float turnOf = mod(lane, 2.0), tone = hsh(vec2(lane, which));
+    float turnOf = mod(lane, 2.0), tone = hsh(vec2(lane, 3.0));
     float seen = 1.0 - smoothstep(260.0, 700.0, dist);
     vec3 pressed = mix(paint, COOL, 0.5);
     pressed *= 1.0 + ((turnOf - 0.5) * 0.21 + (tone - 0.5) * 0.06) * seen * (1.0 - uPowder);
-    float comb = nz(vec2(along / 13.0, across / 0.42)) - 0.5;
+    float comb = nzRun(10.0, 0.42) - 0.5;
     pressed *= 1.0 + comb * 0.34 * (1.0 - smoothstep(18.0, 60.0, dist)) * (1.0 - uPowder);
-    float busy = smoothstep(0.13, 0.30, climb) * 0.30 + hsh(vec2(which, 3.0)) * 0.12 - 0.07;
-    float worn = nz(wp / 33.0) * 0.62 + nz(vec2(far, across / 4.6)) * 0.38 + busy;
+    float busy = smoothstep(0.13, 0.30, climb) * 0.30 + nz(wp / 211.0) * 0.12 - 0.07;
+    float worn = nzRun(2.0, 17.0) * 0.45 + nz(wp / 71.0) * 0.17 + nzRun(4.0, 4.6) * 0.38 + busy;
     float scraped = smoothstep(0.60, 0.65, worn), heap = smoothstep(0.53, 0.57, worn) * (1.0 - scraped);
-    pressed = mix(pressed, mix(COOL, DEEP, 0.45 + (nz(vec2(along / 9.0, across / 0.9)) - 0.5) * 0.7), scraped * 0.75 * (1.0 - uPowder));
+    pressed = mix(pressed, mix(COOL, DEEP, 0.45 + (nzRun(14.0, 0.9) - 0.5) * 0.7), scraped * 0.75 * (1.0 - uPowder));
     pressed = mix(pressed, mix(PLAIN, CREAM, 0.6), heap * 0.65);
     float cut = 0.0, thrown = 0.0;
     float cuts = (1.0 - smoothstep(50.0, 150.0, dist)) * (1.0 - uPowder * 0.8);
-    float wide = max(0.11, 0.8 * fwidth(across));
+    float wide = max(0.11, 0.8 * (abs(runX.y) + abs(runY.y)));
     if (cuts > 0.0) for (int k = 0; k < 2; k++) {
-      float fk = float(k), bend = 9.0 + fk * 6.0;
-      float s = across + (2.2 + fk * 1.4) * sin(along / bend + fk * 2.3 + which);
+      float fk = float(k), bend = (2.0 - fk) * 6.2832 / 128.0;
+      float s = across + (2.2 + fk * 1.4) * sin(along * bend + fk * 2.3);
       float u = s / 7.5 + fk * 0.37, d = (fract(u) - 0.5) * 7.5;
-      float on = step(0.45, hsh(vec2(floor(u), fk + which + floor(along / 70.0))));
+      float on = step(0.45, hsh(vec2(floor(u), fk + floor(along / 64.0))));
       cut = max(cut, on * (1.0 - smoothstep(wide * 0.6, wide, abs(d))) * min(1.0, 0.16 / wide));
       thrown = max(thrown, on * (1.0 - smoothstep(0.12, 0.3, abs(d - 0.32))) * min(1.0, 0.16 / wide));
     }
     pressed = mix(pressed, pressed * vec3(0.74, 0.80, 0.86), cut * cuts);
     pressed = mix(pressed, CREAM, thrown * cuts * 0.5);
-    float ridge = (1.0 - smoothstep(0.03, 0.06, f)) * smoothstep(0.35, 0.5, nz(vec2(along / 7.0, lane * 0.31)));
+    float ridge = (1.0 - smoothstep(0.03, 0.06, f)) * smoothstep(0.35, 0.5, textureGrad(uDetail, vec2(along * 18.0 / 128.0, lane * 0.31), runX * vec2(18.0 / 128.0, 0.0), runY * vec2(18.0 / 128.0, 0.0)).r);
     float ridgeShade = smoothstep(0.03, 0.05, f) * (1.0 - smoothstep(0.08, 0.13, f));
     float fine = (1.0 - smoothstep(70.0, 200.0, dist)) * (1.0 - uPowder) * (1.0 - scraped);
     pressed = mix(pressed, CREAM, ridge * fine * 0.7);
@@ -107,9 +108,11 @@ normal = normalize(normal + directionalLights[0].direction * 0.42 * uSnowDay);
 #endif
 `;
 
-/** Under a floodlight the paint still shows: only the light is held back, never the difference between two tones. Sunlight and the sky in the lake ice stay as they are. */
+const BEFORE_SUN = "#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )";
+
+/** Under a floodlight the paint still shows: only the light is held back, never the difference between two tones. Direct sun and the sky in the lake ice stay as they are. */
 const LAMP_SHOULDER_F = `{
-  vec3 sunny = reflectedLight.directDiffuse, rest = outgoingLight - sunny, restC = rest / max(diffuseColor.rgb, vec3(0.02));
+  vec3 sunny = reflectedLight.directDiffuse - lampsNear, rest = outgoingLight - sunny, restC = rest / max(diffuseColor.rgb, vec3(0.02));
   float most = max(restC.r, max(restC.g, restC.b));
   const float KNEE = 0.45, TOP = 0.86;
   if (most > KNEE) {
@@ -126,6 +129,8 @@ export function paintedGround(m: THREE.Material): void {
       Object.assign(sh.uniforms, slopeUniforms);
       for (const [at, by] of [
         ["void main() {", `${HILL_GLSL}${RUN_GLSL}void main() {`],
+        ["#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin],
+        [BEFORE_SUN, `vec3 lampsNear = reflectedLight.directDiffuse;\n${BEFORE_SUN}`],
         ["#include <opaque_fragment>", LAMP_SHOULDER_F],
       ]) {
         if (!sh.fragmentShader.includes(at)) throw new Error(`painted: the ground has no ${at}`);

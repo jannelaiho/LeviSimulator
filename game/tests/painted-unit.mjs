@@ -156,6 +156,9 @@ for (const mesh of [ground.mesh, ground.detail]) {
     shader.uniforms.uRunMap &&
       shader.uniforms.uHillMap &&
       s.includes("bool runAt(") &&
+      s.indexOf("vec3 lampsNear") > s.indexOf("NUM_POINT_LIGHTS; i") &&
+      s.indexOf("vec3 lampsNear") < s.indexOf("NUM_DIR_LIGHTS; i") &&
+      s.includes("sunny = reflectedLight.directDiffuse - lampsNear") &&
       s.includes("sunny + rest * mix(held, 1.0, lake)") &&
       s.indexOf("const float KNEE") < s.indexOf("#include <opaque_fragment>"),
     `${mesh.name || "ground"}: knows the runs and the fall of the fell, and holds the lamps back before the light is written`,

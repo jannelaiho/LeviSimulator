@@ -14,7 +14,7 @@ export interface RunGrid {
   z0: number;
   w: number;
   h: number;
-  /** 32 bits a cell: heading (8 high bits), metres right of the middle line (13 bits), heading (3 low bits), which run (8 bits, 0 is none). */
+  /** 32 bits a cell: heading (10 bits), metres right of the middle line (12 bits, 0 is no run), metres along the run (10 bits, starting over every 128 m). */
   data: Uint8Array;
 }
 
@@ -30,8 +30,10 @@ function inside(points: PisteData["points"], x: number, z: number): boolean {
   return hit;
 }
 
-const TURNS = 2048;
-const ACROSS_MAX = 8191;
+const TURNS = 1024;
+const ACROSS_MAX = 4095;
+const LAP = 128;
+const LAP_T = 1024;
 const turnOf = (heading: number): number => Math.round((heading / (2 * Math.PI) + 1) * TURNS) & (TURNS - 1);
 const headingOf = (turn: number): number => (turn / TURNS) * 2 * Math.PI;
 
@@ -55,12 +57,13 @@ export function runGrid(pistes: readonly PisteData[]): RunGrid {
     h = Math.ceil((z1 + REACH + CELL - z0) / CELL);
   const data = new Uint8Array(w * h * 4);
   const best = new Float32Array(w * h).fill(REACH);
-  const put = (i: number, turn: number, across: number, run: number) => {
-    const t = Math.round(THREE.MathUtils.clamp((across + SPAN_T / 2) / SPAN_T, 0, 1) * ACROSS_MAX);
-    data[i * 4] = turn >> 3;
-    data[i * 4 + 1] = t >> 5;
-    data[i * 4 + 2] = ((t & 31) << 3) | (turn & 7);
-    data[i * 4 + 3] = 1 + (run % 255);
+  const put = (i: number, turn: number, across: number, along: number) => {
+    const t = Math.round(THREE.MathUtils.clamp((across + SPAN_T / 2) / SPAN_T, 0, 1) * ACROSS_MAX),
+      l = Math.floor((THREE.MathUtils.euclideanModulo(along, LAP) / LAP) * LAP_T);
+    data[i * 4] = turn >> 2;
+    data[i * 4 + 1] = ((turn & 3) << 6) | (t >> 6);
+    data[i * 4 + 2] = ((t & 63) << 2) | (l >> 8);
+    data[i * 4 + 3] = l & 255;
   };
   const cells = (ax: number, az: number, bx: number, bz: number, fn: (i: number, x: number, z: number) => void) => {
     const c0 = Math.max(0, Math.floor((ax - x0) / CELL)),
@@ -69,7 +72,7 @@ export function runGrid(pistes: readonly PisteData[]): RunGrid {
       r1 = Math.min(h - 1, Math.floor((bz - z0) / CELL));
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) fn(r * w + c, x0 + (c + 0.5) * CELL, z0 + (r + 0.5) * CELL);
   };
-  runs.forEach((p, run) => {
+  runs.forEach((p) => {
     if (!p.area) return;
     let long = 0,
       heading = 0;
@@ -88,11 +91,12 @@ export function runGrid(pistes: readonly PisteData[]): RunGrid {
       uz = Math.sin(headingOf(turn));
     cells(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), (i, x, z) => {
       if (!inside(p.points, x, z)) return;
-      put(i, turn, THREE.MathUtils.euclideanModulo(z * ux - x * uz, 20) - 10, run);
+      put(i, turn, THREE.MathUtils.euclideanModulo(z * ux - x * uz, 20) - 10, x * ux + z * uz);
     });
   });
-  runs.forEach((p, run) => {
+  runs.forEach((p) => {
     if (p.area) return;
+    let done = 0;
     for (let k = 1; k < p.points.length; k++) {
       const [ax, az] = p.points[k - 1],
         [bx, bz] = p.points[k];
@@ -106,8 +110,9 @@ export function runGrid(pistes: readonly PisteData[]): RunGrid {
         const far = Math.hypot(x - ax - ux * along, z - az - uz * along);
         if (far >= best[i]) return;
         best[i] = far;
-        put(i, turn, -(x - ax) * uz + (z - az) * ux, run);
+        put(i, turn, -(x - ax) * uz + (z - az) * ux, done + (x - ax) * ux + (z - az) * uz);
       });
+      done += l;
     }
   });
   return { x0, z0, w, h, data };
@@ -142,7 +147,7 @@ const empty = (r: number, g: number, b: number, a: number) => {
 };
 
 export const slopeUniforms = {
-  uRunMap: { value: empty(0, 128, 0, 0) },
+  uRunMap: { value: empty(0, 0, 0, 0) },
   uRunBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   uHillMap: { value: empty(128, 128, 128, 255) },
   uHillHalf: { value: 1 },
@@ -170,27 +175,29 @@ vec3 hillAt( vec2 p ) { return ( texture2D( uHillMap, ( p + uHillHalf ) / ( 2.0 
 `;
 
 /**
- * `bool runAt( xz, out down, out across, out which )`: the way the run goes, metres from its middle line and a number of its own.
+ * `bool runAt( xz, out down, out across, out along )`: the way the run goes, metres from its middle line and metres along it, from 0 to 128 and over again.
  * The slope beside a run answers too, up to 21 m from the middle. Of the four cells around a spot the run whose middle is nearest wins, so runs meet in a clean line.
  */
 export const RUN_GLSL = `
 uniform sampler2D uRunMap;
 uniform vec4 uRunBox;
-bool runAt( vec2 p, out vec2 down, out float across, out float which ) {
+bool runAt( vec2 p, out vec2 down, out float across, out float along ) {
   down = vec2( 1.0, 0.0 );
   across = 99.0;
-  which = 0.0;
+  along = 0.0;
   vec2 c = floor( ( p - uRunBox.xy ) / ${CELL}.0 - 0.5 );
   if ( c != clamp( c, vec2( 0.0 ), uRunBox.zw - 2.0 ) ) return false;
   for ( int i = 0; i < 4; i ++ ) {
     vec2 k = c + vec2( float( i & 1 ), float( i >> 1 ) );
     ivec4 r = ivec4( texelFetch( uRunMap, ivec2( k ), 0 ) * 255.0 + 0.5 );
-    if ( r.a == 0 ) continue;
-    float th = float( r.r * 8 + ( r.b & 7 ) ) * ${((2 * Math.PI) / TURNS).toFixed(8)};
-    vec2 d = vec2( cos( th ), sin( th ) );
-    float t = float( r.g * 32 + ( r.b >> 3 ) ) * ${(SPAN_T / ACROSS_MAX).toFixed(10)} - ${SPAN_T / 2}.0 + dot( p - uRunBox.xy - ( k + 0.5 ) * ${CELL}.0, vec2( -d.y, d.x ) );
-    if ( abs( t ) < abs( across ) ) { down = d; across = t; which = float( r.a ); }
+    int t = ( r.g & 63 ) * 64 + ( r.b >> 2 );
+    if ( t == 0 ) continue;
+    float th = float( r.r * 4 + ( r.g >> 6 ) ) * ${((2 * Math.PI) / TURNS).toFixed(8)};
+    vec2 d = vec2( cos( th ), sin( th ) ), off = p - uRunBox.xy - ( k + 0.5 ) * ${CELL}.0;
+    float a = float( t ) * ${(SPAN_T / ACROSS_MAX).toFixed(10)} - ${SPAN_T / 2}.0 + dot( off, vec2( -d.y, d.x ) );
+    if ( abs( a ) < abs( across ) ) { down = d; across = a; along = float( ( r.b & 3 ) * 256 + r.a ) * ${LAP / LAP_T} + dot( off, d ); }
   }
-  return which > 0.5;
+  along = mod( along, ${LAP}.0 );
+  return across < 99.0;
 }
 `;

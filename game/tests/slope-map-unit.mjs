@@ -21,12 +21,17 @@ const runAt = (g, x, z) => {
     const cx = c + (i & 1),
       cz = r + (i >> 1),
       k = (cz * g.w + cx) * 4;
-    if (!g.data[k + 3]) continue;
-    const th = ((g.data[k] * 8 + (g.data[k + 2] & 7)) * Math.PI) / 1024,
+    const [red, gr, b, a] = g.data.subarray(k, k + 4),
+      t = (gr & 63) * 64 + (b >> 2);
+    if (!t) continue;
+    const th = ((red * 4 + (gr >> 6)) * Math.PI) / 512,
       dx = Math.cos(th),
       dz = Math.sin(th);
-    const across = ((g.data[k + 1] * 32 + (g.data[k + 2] >> 3)) * 64) / 8191 - 32 - (x - g.x0 - (cx + 0.5) * CELL) * dz + (z - g.z0 - (cz + 0.5) * CELL) * dx;
-    if (!best || Math.abs(across) < Math.abs(best.across)) best = { across, dx, dz, run: g.data[k + 3] };
+    const ox = x - g.x0 - (cx + 0.5) * CELL,
+      oz = z - g.z0 - (cz + 0.5) * CELL;
+    const across = (t * 64) / 4095 - 32 - ox * dz + oz * dx,
+      along = (((b & 3) * 256 + a) / 8 + ox * dx + oz * dz + 128) % 128;
+    if (!best || Math.abs(across) < Math.abs(best.across)) best = { across, along, dx, dz };
   }
   return best;
 };
@@ -71,6 +76,25 @@ for (const [x, z] of [
 ])
   ok(runAt(bent, x, z)?.across > 4, "a run keeps its right-hand side through every bend");
 
+const bend = [
+  [0, 0],
+  [90, 0],
+  [180, 16],
+  [260, 60],
+];
+const longRun = runGrid([piste("long", bend)]);
+let walked = 0;
+for (let k = 1; k < bend.length; k++) {
+  const [ax, az] = bend[k - 1],
+    l = Math.hypot(bend[k][0] - ax, bend[k][1] - az);
+  for (let d = 1; d < l; d += 3) {
+    const hit = runAt(longRun, ax + ((bend[k][0] - ax) * d) / l, az + ((bend[k][1] - az) * d) / l);
+    const miss = Math.abs(((hit.along - walked - d + 64 + 1280) % 128) - 64);
+    ok(miss < 0.6, `the metres along a run go on through its bends: ${miss.toFixed(2)} m off at ${(walked + d).toFixed(0)} m`);
+  }
+  walked += l;
+}
+
 const two = runGrid([
   piste("a", [
     [0, 0],
@@ -89,7 +113,7 @@ const two = runGrid([
     { type: "nordic" },
   ),
 ]);
-ok(runAt(two, 2, 100).run !== runAt(two, 58, 100).run, "each run has a number of its own");
+ok(Math.abs(runAt(two, 2, 100).across + 2) < 0.1 && Math.abs(runAt(two, 58, 100).across - 2) < 0.1, "each run is measured from its own middle");
 ok(runAt(two, 30, 100) === null, "a cross-country track is not a groomed run");
 const field = runGrid([
   piste(
@@ -104,7 +128,7 @@ const field = runGrid([
   ),
 ]);
 ok(runAt(field, 50, 30) !== null && runAt(field, -12, 30) === null, "an open field counts inside its border only");
-ok(runGrid([]).data[3] === 0, "a place without pistes has no runs");
+ok(runAt(runGrid([]), 0, 0) === null && runGrid([]).data.every((v) => v === 0), "a place without pistes has no runs");
 
 const n = 64,
   half = 320;

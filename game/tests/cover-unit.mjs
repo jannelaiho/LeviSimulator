@@ -18,11 +18,13 @@ const settled = () => new Promise((r) => setTimeout(r, 0));
 
 const make = (warm, playing = () => true) => {
   const log = [];
+  const covered = [];
   const cover = new Cover({
     show: (message) => {
       log.push(`show ${message}`);
       return () => log.push("hide");
     },
+    covered: (on) => covered.push(on),
     stepNow: () => log.push("step"),
     warm: () => {
       log.push("warm");
@@ -30,12 +32,12 @@ const make = (warm, playing = () => true) => {
     },
     playing,
   });
-  return { cover, log, said: () => log.splice(0).join() };
+  return { cover, covered, log, said: () => log.splice(0).join() };
 };
 
 {
   let ready;
-  const { cover, log, said } = make(() => new Promise((r) => (ready = r)));
+  const { cover, covered, log, said } = make(() => new Promise((r) => (ready = r)));
   let t = performance.now();
   const frame = (ms = 16) => cover.frame((t += ms));
   frame();
@@ -60,6 +62,7 @@ const make = (warm, playing = () => true) => {
   ok(cover.active, "a slow picture starts the wait for smooth ones again");
   frame();
   ok(!cover.active && said() === "hide", "after a few smooth pictures the loading screen goes");
+  ok(covered.join() === "true,false", "messages wait from the moment it comes until it goes");
 }
 
 {

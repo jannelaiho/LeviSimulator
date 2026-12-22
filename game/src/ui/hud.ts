@@ -234,7 +234,16 @@ export class Hud {
   private placedWheel = false;
   private cur: { e: HTMLDivElement; t: Toast; at: number; outT: number } | null = null;
 
+  private held: Toast[] | null = null;
+
+  holdToasts(on: boolean): void {
+    const waiting = this.held ?? [];
+    this.held = on ? waiting : null;
+    if (!on) for (const t of waiting) this.toast(t);
+  }
+
   toast(t: Toast): void {
+    if (this.held) return void this.held.push(t);
     const text = stripEmoji(t.text);
     if ((this.cur && this.cur.e.textContent === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
     if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);

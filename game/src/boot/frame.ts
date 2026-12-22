@@ -213,10 +213,8 @@ export class FrameLoop {
       const shoved = npcs.pushPlayer(p, n * TICK, this.pushCollide, !p.bench);
       if (shoved && p.bench) p.bench = null;
     }
-    if (!this.g.cover.active) {
-      for (const t of state.events) hud.toast(t);
-      state.events.length = 0;
-    }
+    for (const t of state.events) hud.toast(t);
+    state.events.length = 0;
 
     if (p.mode === "inside" && !state.interior && !choice.isOpen && !commands.some((c) => c.type === "leave") && p.venueId) openVenueCounter(this.g, p.venueId);
     if (this.wasInside && p.mode !== "inside") this.save();

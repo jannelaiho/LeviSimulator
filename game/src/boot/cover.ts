@@ -1,5 +1,6 @@
 export interface CoverParts {
   show(message: string): () => void;
+  covered(on: boolean): void;
   stepNow(): void;
   warm(): Promise<void>;
   playing(): boolean;
@@ -91,6 +92,7 @@ export class Cover {
   }
 
   private enter(phase: Phase, now: number): void {
+    if (!this.active) this.parts.covered(true);
     this.phase = phase;
     this.since = now;
     this.frames = 0;
@@ -100,5 +102,6 @@ export class Cover {
     this.phase = "off";
     this.hide?.();
     this.hide = null;
+    this.parts.covered(false);
   }
 }

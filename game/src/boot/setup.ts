@@ -47,11 +47,6 @@ import { replayIntro, startTrip } from "./trip";
 
 export const saveGame = (g: Game): boolean => !g.run.playing || g.profiles.save(g.run.state, serialize(g.run.state));
 
-const toastWhenSeen = (g: Game, text: string, kind: "info" | "good" | "bad" | "drunk"): void => {
-  if (g.cover.active) g.run.state.events.push({ text, kind });
-  else g.hud.toast({ text, kind });
-};
-
 export async function bootCore(g: Game): Promise<void> {
   const app = document.getElementById("app")!;
   installStaticGroups();
@@ -102,6 +97,7 @@ export async function bootCore(g: Game): Promise<void> {
       const screen = new LoadingScreen(message);
       return () => screen.hide();
     },
+    covered: (on) => g.hud.holdToasts(on),
     stepNow: () => {
       g.run.acc = TICK;
     },
@@ -175,7 +171,7 @@ export async function bootCore(g: Game): Promise<void> {
     playing: () => g.run.playing,
     active: () => g.run.playing && !g.run.introPlaying,
     push: (c) => g.commands.push(c),
-    toast: (text, kind = "info") => toastWhenSeen(g, text, kind),
+    toast: (text, kind = "info") => g.hud.toast({ text, kind }),
     ui: {
       overlayOpen: () => overlayOpen(g),
       choice: g.choice,
@@ -266,7 +262,7 @@ export function bootUi(g: Game): void {
       rig.snap();
     });
     toggleMap(g, false);
-    toastWhenSeen(g, `Teleported to ${name}. (Dev magic. Don't tell the taxi drivers.)`, "info");
+    hud.toast({ text: `Teleported to ${name}. (Dev magic. Don't tell the taxi drivers.)`, kind: "info" });
   };
 
   host.require("pee");

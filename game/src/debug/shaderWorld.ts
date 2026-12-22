@@ -18,6 +18,7 @@ import { makeLook } from "../npc/look";
 import { CharacterBatch, newPose } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import { Vehicles } from "../npc/vehicles";
+import { Costumes, MASK } from "../nuutti/costume";
 import { Graphics } from "../render";
 import { quality } from "../render/quality";
 import { treeLightMaterial } from "../season/treeLights";
@@ -36,7 +37,11 @@ async function thingsAt(x: number, y: number, z: number): Promise<THREE.Group> {
   people.begin();
   people.add(0, 0, 0, 0, newPose(), makeLook(new Rng(7), "ski"), 0);
   people.end();
-  things.add(people.group, makeVehicleModel("car", "#b02a2a").root, buildHelicopter().group, makeUfo().root);
+  const goats = new Costumes();
+  goats.begin();
+  goats.put(MASK.bark, 0, 0, 0, 0, newPose(), null);
+  goats.end(true);
+  things.add(goats.group, people.group, makeVehicleModel("car", "#b02a2a").root, buildHelicopter().group, makeUfo().root);
   return things;
 }
 

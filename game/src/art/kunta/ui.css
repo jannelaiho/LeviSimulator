@@ -35,6 +35,9 @@
   --mark-ring: var(--k-butter);
   --mark-glyph: var(--k-paper);
   --mark-good: var(--k-green-lit);
+  --wheel: var(--k-paper);
+  --wheel-soft: var(--muted);
+  --wheel-off: #6b6965;
   --wheel-line: transparent;
   --wheel-on: var(--k-blue);
   --r: 2px;
@@ -415,11 +418,7 @@
         inset 0 0 0 1.5px var(--k-line),
         0 0 0 1.5px var(--k-line);
     }
-    .ring {
-      background-color: var(--k-paper) !important;
-    }
     .hub {
-      background: var(--k-paper);
       box-shadow: var(--pen-in);
       width: 56%;
       height: 56%;
@@ -428,9 +427,6 @@
     .slot,
     .mid {
       text-shadow: none;
-    }
-    .slot.off {
-      opacity: 0.55;
     }
   }
   .rwheel.one.tabbed .tabbar b {

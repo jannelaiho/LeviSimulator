@@ -3,7 +3,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { emoteToBits, emoteFromBits, emoteDef, EMOTES, SIX_SEVEN_EMOTE, PEE_EMOTE, GAME_EMOTE } from "./src/player/emotes.ts"; export { EMOTE_EXT_BIT, EMOTE_MAX, FLAGS_MAX, FX_EMOTE_EXT, SERVER_FX, helloFx, validState } from "./src/net/protocol.ts";`,
+    contents: `export { emoteToBits, emoteFromBits, emoteDef, EMOTES, SIX_SEVEN_EMOTE, PEE_EMOTE, GAME_EMOTE, remoteEmote } from "./src/player/emotes.ts"; export { NET_EMOTE } from "./src/fishnet/pose.ts"; export { newPose } from "./src/npc/rig.ts"; export { EMOTE_EXT_BIT, EMOTE_MAX, FLAGS_MAX, FX_EMOTE_EXT, SERVER_FX, helloFx, validState, withoutExtEmote } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -26,6 +26,19 @@ const ok = (c, m) => {
 for (let id = 1; id <= M.EMOTE_MAX; id++) ok(M.emoteFromBits(M.emoteToBits(id)) === id, `id ${id} round-trips on the first page`);
 ok(M.emoteFromBits(M.emoteToBits(M.SIX_SEVEN_EMOTE)) === 16, "Six Seven round-trips on the second page");
 ok((M.emoteToBits(16) & ~M.EMOTE_EXT_BIT) === 0, "Six Seven sets only the second-page bit, so an older client sees no emote");
+{
+  const flags = M.emoteToBits(M.NET_EMOTE) | 5;
+  ok(M.emoteFromBits(flags) === M.NET_EMOTE, "pulling a net round-trips on the second page");
+  ok(M.withoutExtEmote(flags) === 5, "a server without the second page gets no emote, not a wave");
+  ok(M.withoutExtEmote(M.emoteToBits(M.GAME_EMOTE) | 5) === (M.emoteToBits(M.GAME_EMOTE) | 5), "and first-page emotes are untouched there");
+  const p = M.newPose();
+  const still = JSON.stringify(p);
+  ok(M.remoteEmote(1, 5, p, 3, false, 0) === 3 && JSON.stringify(p) === still, "a friend standing at the net keeps their pose");
+  M.remoteEmote(1, flags, p, 3, false, 0);
+  const start = p.shL;
+  M.remoteEmote(1, flags, p, 3, false, 0.3);
+  ok(p.torsoPitch > 0.5 && p.shL !== start, "a friend pulling a net bends down and moves their arms");
+}
 ok(M.emoteFromBits(0) === 0 && M.emoteFromBits(M.emoteToBits(M.PEE_EMOTE) | 0x1ff) === M.PEE_EMOTE, "no emote and unrelated low flags are left alone");
 ok(M.emoteDef(M.SIX_SEVEN_EMOTE)?.name === "Six Seven" && M.emoteDef(9) === null, "emoteDef finds ids by value");
 ok(M.EMOTE_EXT_BIT <= M.FLAGS_MAX && M.FLAGS_MAX === 0x7fffffff, "the second-page bit fits inside FLAGS_MAX");

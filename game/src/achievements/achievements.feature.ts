@@ -1,3 +1,4 @@
+import { refreshTodayLines } from "../menu/todayLines";
 import { defineFeature } from "../features/context";
 import { serialize } from "../sim";
 import type { Daily } from "../daily";
@@ -56,6 +57,7 @@ export default defineFeature("achvLoader", {
               tile: phone.achvApp,
             });
             ctx.provide("daily", daily);
+            refreshTodayLines();
           })
           .catch((e) => console.warn("[daily] failed to load", e));
       })

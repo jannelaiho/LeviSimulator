@@ -2,7 +2,22 @@ import * as THREE from "three";
 import { castWorld } from "../castMap";
 import type { ArtStyle } from "../hooks";
 import { placeSun } from "../sunDisc";
-import { inkFairyLights, inkFlakes, inkHalo, inkLooseSnow, inkSmoke, inkSpindrift, inkSpray, setLamps } from "./air";
+import {
+  inkBreath,
+  inkFairyLights,
+  inkFireworks,
+  inkFlakes,
+  inkFlames,
+  inkGuidingLight,
+  inkHalo,
+  inkLooseSnow,
+  inkPuffs,
+  inkSkiSpray,
+  inkSmoke,
+  inkSpindrift,
+  inkSpray,
+  setLamps,
+} from "./air";
 import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./buildings";
 import { gigGear } from "./gear";
 import { groundMaterials, groundShaders, INK_CLOUD, INK_INDOORS, INK_NIGHT } from "./ground";
@@ -10,7 +25,7 @@ import { inkBoard, plainRoof, plainWall } from "./village";
 import { inkMap } from "./map";
 import { PAGE } from "./page";
 import { patchChunks } from "./patch";
-import { inkLayout, inkMist, inkRoom, inkSign, inkWater } from "./interiors";
+import { inkDanceFloor, inkLayout, inkMist, inkRoom, inkSign, inkWater } from "./interiors";
 import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
 import { keepLightUnderGlass } from "./seeThrough";
@@ -87,6 +102,13 @@ export default {
     cannonSpray: inkSpray,
     spindrift: inkSpindrift,
     looseSnow: inkLooseSnow,
+    skiSpray: inkSkiSpray,
+    breath: inkBreath,
+    coldBreath: (m) => void (m.visible = false),
+    eventFlames: inkFlames,
+    eventPuffs: inkPuffs,
+    fireworks: inkFireworks,
+    guidingLight: inkGuidingLight,
     lampHalos: inkHalo,
     signHalo: (m) => void (m.visible = false),
     eventAurora(m) {
@@ -107,6 +129,7 @@ export default {
     roomSign: inkSign,
     iceHole: inkWater,
     roomMist: inkMist,
+    danceFloor: inkDanceFloor,
     clubHaze: (m) => void (m.visible = false),
     trees(m) {
       m.onBeforeCompile = () => {};

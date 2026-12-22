@@ -4,7 +4,7 @@ import type { Builder } from "../../world/roofs";
 import type { ArtBend, ArtValues } from "../hooks";
 
 /** Snow on every roof, in metres. A roof never sinks further than this, so whoever climbs one still stands in snow, not on air. */
-export const ROOF_SNOW_M = 0.95;
+export const ROOF_SNOW_M = 0.75;
 const MAX_DROP_M = ROOF_SNOW_M - 0.1;
 /** Nothing below this moves: doors, shop windows and the walls people bump into stay where the game thinks they are. */
 const STILL_M = 2.7;
@@ -33,6 +33,16 @@ export function sagBuilding(pts: Pt[], ground: number, top: number): ArtBend {
   const eaveDrop = Math.min(MAX_DROP_M, 0.7 * (wall - still));
   const ridgeDrop = Math.min(MAX_DROP_M, 0.35 + long * 0.08);
   const lift = Math.min(1, 0.3 + long * 0.07);
+  const knots = [-1, ...stations(long), 1];
+  /** Straight between the cuts, like the cut walls, so that a window frame stays on its window. */
+  const mid = (u: number): number => {
+    let k = 1;
+    while (k < knots.length - 1 && u > knots[k]!) k++;
+    const a = knots[k - 1]!,
+      b = knots[k]!,
+      t = Math.min(1, Math.max(0, (u - a) / (b - a)));
+    return 1 - a * a + (a * a - b * b) * t;
+  };
   let rise = 1;
 
   return {
@@ -43,18 +53,18 @@ export function sagBuilding(pts: Pt[], ground: number, top: number): ArtBend {
       const along: Cut[] = stations(long).map((s) => [ax, 0, az, x * ax + z * az + s * long]);
       slice(mesh, from, along, [
         [0, 1, 0, ground + still],
+        ...(wall - still > 2 ? [[0, 1, 0, ground + (still + wall) / 2] satisfies Cut] : []),
         [0, 1, 0, top],
       ]);
     },
     move(pos, i) {
       const up = pos[i + 1]! - ground;
       if (up <= still) return;
-      const u = Math.min(1, Math.abs((pos[i]! - x) * ax + (pos[i + 2]! - z) * az) / long);
-      const mid = 1 - u * u;
+      const hang = mid(((pos[i]! - x) * ax + (pos[i + 2]! - z) * az) / long);
       const w = Math.min(1, (up - still) / (wall - still));
       const r = Math.min(1, Math.max(0, up - wall) / rise);
       const pitched = Math.min(1, Math.max(0, rise - 1.6));
-      pos[i + 1]! += -(eaveDrop * w * (1 - r) + ridgeDrop * r) * mid + lift * pitched * r * r * (1 - mid);
+      pos[i + 1]! += -(eaveDrop * w * (1 - r) + ridgeDrop * r) * hang + lift * pitched * r * r * (1 - hang);
     },
   };
 }
@@ -72,7 +82,8 @@ function slice(b: Builder, from: number, along: Cut[], across: Cut[]): void {
   let tris: number[][] = [];
   for (let t = 0; t < gnd.length; t += 3) {
     const v: number[] = [];
-    for (let i = t; i < t + 3; i++) v.push(pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!, col[i * 3]!, col[i * 3 + 1]!, col[i * 3 + 2]!, uv[i * 2]!, uv[i * 2 + 1]!, gnd[i]!);
+    for (let i = t; i < t + 3; i++)
+      v.push(pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!, col[i * 3]!, col[i * 3 + 1]!, col[i * 3 + 2]!, uv[i * 2]!, uv[i * 2 + 1]!, gnd[i]!);
     if (!sliver(v)) tris.push(v);
   }
   for (const cut of along) tris = tris.flatMap((t) => cutTriangle(t, cut));

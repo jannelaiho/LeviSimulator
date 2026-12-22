@@ -16,8 +16,12 @@ export interface ArtMaterials {
   walls: THREE.MeshLambertMaterial;
   logs: THREE.MeshLambertMaterial;
   roofs: THREE.MeshLambertMaterial;
+  /** Doors, window frames, ledges, balconies and everything else fixed to a building. */
+  fittings: THREE.MeshLambertMaterial;
   /** Every board with writing on it: venue names, shop fronts, hanging signs, street and piste signs. */
   signs: THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
+  /** The soft glow around lamps and lit signs. */
+  halos: THREE.PointsMaterial;
   flames: THREE.MeshBasicMaterial;
   people: THREE.MeshStandardMaterial;
   body: THREE.MeshStandardMaterial;

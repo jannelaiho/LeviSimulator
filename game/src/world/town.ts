@@ -832,6 +832,7 @@ export class Town {
     const chunks = [det, glo, fine].map((c) => c.at(w.x, w.z)).map((b) => [b, b.mark()] as const);
     const signs = this.signs.length,
       hanging = this.hanging.length,
+      eaves = this.eaves.length,
       smoke = this.chimneys.length;
     this.buildOne(...args);
     let peak = ground;
@@ -841,6 +842,7 @@ export class Town {
       for (let i = from; i < b.pos.length; i += 3) w.move(b.pos, i);
     }
     for (const [b, m] of chunks) b.bend(m, w.move);
+    for (const e of this.eaves.splice(eaves)) this.eaves.push(...bendEave(e, w));
     for (let i = smoke; i < this.chimneys.length; i += 3) w.move(this.chimneys, i);
     for (const o of this.signs.slice(signs)) this.bendSign(o.position, w);
     for (const o of this.hanging.slice(hanging)) this.bendSign(o, w);
@@ -1013,7 +1015,8 @@ export class Town {
           for (let s = 0.3; s < len - 0.3; s += 0.35 + r() * 0.9) {
             const t = s / len;
             const L = 0.08 + r() * r() * 0.7;
-            if (BUILDING_ART.trinkets) D.add(P.icicle, place(e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t + 0.02, e[2] + (e[5] - e[2]) * t, 0, 1, L, 1, m));
+            if (BUILDING_ART.trinkets)
+              D.add(P.icicle, place(e[0] + (e[3] - e[0]) * t, e[1] + (e[4] - e[1]) * t + 0.02, e[2] + (e[5] - e[2]) * t, 0, 1, L, 1, m));
           }
         }
       if (centreDist < 420 && r() < 0.55) this.eaves.push(...info.eaves);
@@ -1250,7 +1253,8 @@ export class Town {
         }
       }
 
-      if (BUILDING_ART.trinkets && st?.core.has(i) && len > 1.5) this.facadeSpecks(st.r, t, Fn, F, u0, len, ground, plinthTop, doorY, doorS, doorW, isDoor, store);
+      if (BUILDING_ART.trinkets && st?.core.has(i) && len > 1.5)
+        this.facadeSpecks(st.r, t, Fn, F, u0, len, ground, plinthTop, doorY, doorS, doorW, isDoor, store);
       if (kind === "industrial") continue;
       this.facadeWindows(bd, hf, t, Fn, F, i, u0, len, ground, top, doorY, doorS, doorW, isDoor, store, trimC, sillC, ex.glaze);
     }
@@ -1596,6 +1600,18 @@ export class Town {
     for (const d of this.details) deferredMeshes.show(d.mesh, Math.hypot(d.cx - p.x, d.cz - p.z) < (d.fine ? d.range * k : d.range));
     for (const s of this.signs) s.visible = Math.hypot(s.position.x - p.x, s.position.z - p.z) < 600;
   }
+}
+
+const EAVE_PIECE_M = 3;
+
+function bendEave(e: number[], w: ArtBend): number[][] {
+  const n = Math.max(1, Math.ceil(Math.hypot(e[3]! - e[0]!, e[5]! - e[2]!) / EAVE_PIECE_M));
+  const at = (k: number): number[] => {
+    const p = [0, 1, 2].map((c) => e[c]! + ((e[c + 3]! - e[c]!) * k) / n);
+    w.move(p, 0);
+    return p;
+  };
+  return Array.from({ length: n }, (_, k) => [...at(k), ...at(k + 1)]);
 }
 
 function distToOutline(x: number, z: number, pts: Pt[]): number {

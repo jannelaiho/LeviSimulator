@@ -31,8 +31,10 @@ export default {
   materials: {
     walls: plainWall,
     logs: plainWall,
+    fittings: plainWall,
     roofs: plainRoof,
     signs: inkSign,
+    halos: (m) => void (m.visible = false),
     flames: (m) => void Object.assign(m, { transparent: false, opacity: 1, depthWrite: true, blending: THREE.NormalBlending }),
     trees(m) {
       m.onBeforeCompile = () => {};

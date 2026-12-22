@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
@@ -454,6 +455,7 @@ export class SkiHire {
     const winGeo = new THREE.PlaneGeometry(3.0, 1.05).translate(0, 1.6, 1.245);
     const win = new THREE.InstancedMesh(winGeo, this.windowMat, this.huts.length);
     const signMat = new THREE.MeshBasicMaterial({ map: signTexture() });
+    artMaterial("signs", signMat);
     const signGeo = new THREE.PlaneGeometry(4.15, 0.78).translate(0, 3.35, 0.256);
     const sign = new THREE.InstancedMesh(signGeo, signMat, this.huts.length);
     const signBack = new THREE.InstancedMesh(

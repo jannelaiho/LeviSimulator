@@ -545,6 +545,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   artMaterial("walls", town.wallMat);
   artMaterial("logs", town.logMat);
   artMaterial("roofs", town.roofMat);
+  artMaterial("fittings", town.detailMat);
   lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z)));
   const pool = new LightPool(scene, lightSources, 8);
   const extras: ExtraSolids[] = [];

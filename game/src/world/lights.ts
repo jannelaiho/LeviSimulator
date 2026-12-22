@@ -2,6 +2,7 @@ import { hiDetail } from "../render/quality";
 import { VILLAGE_LIGHT_GLSL, type VillageLightMap, type VillageLightUniforms } from "./villageLight";
 // Cheap night lighting: a baked "glow map" for light pools on the terrain,
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 
 export const FLOOD_TINT_GLSL = "vec3(1.0, 0.93, 0.78) * 1.8";
 
@@ -233,6 +234,7 @@ export function haloPoints(positions: number[], color: THREE.ColorRepresentation
     blending: THREE.AdditiveBlending,
     fog: true,
   });
+  artMaterial("halos", m);
   const p = new THREE.Points(g, m);
   p.renderOrder = 10;
   return p;

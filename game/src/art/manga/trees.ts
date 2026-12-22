@@ -20,7 +20,7 @@ class Lumps {
   tube(at: (t: number) => V, r: (t: number) => number, n: number, seg: number, k: number[]): void {
     const p = (i: number, j: number): V => {
       const [x, y, z] = at(i / n),
-        a = (j / seg) * Math.PI * 2,
+        a = (j / Math.max(2, seg)) * Math.PI * 2,
         q = r(i / n);
       return [x + Math.cos(a) * q, y, z + Math.sin(a) * q];
     };
@@ -81,7 +81,7 @@ function hunched(c: Lumps, folds: number, seg: number, round: boolean): void {
   for (let i = 0; i < folds; i++) {
     const t = i / folds;
     const x = 0.26 * t ** 2.2;
-    c.bough([x, 0.02 + 0.8 * t, 0.03 * Math.sin(i * 2.4)], 0.2 * (1 - 0.62 * t), 1.55 / folds, seg, 0.7 + i * 2.1, 0.97, round);
+    c.bough([x, 0.02 + 0.8 * t, 0.03 * Math.sin(i * 2.4)], 0.2 * (1 - 0.62 * t), 1.55 / folds, seg, 0.7 + i * 2.1, round ? 0.97 : 0.75, round);
   }
 }
 
@@ -110,8 +110,8 @@ function bowedBirch(c: Lumps, round: boolean): void {
     ] as const
   ).slice(0, round ? 2 : 1)) {
     const at = (t: number): V => [s * reach * (1 - Math.cos(t * 2.75)) * 0.5, high * Math.sin(t * 2.75) ** 0.9 + 0.02, 0.06 * Math.sin(t * 3 + s)];
-    c.tube(at, (t) => 0.015 * (1 - 0.7 * t), round ? 7 : 4, round ? 3 : 2, INK);
-    const twigs = round ? 7 : 4;
+    c.tube(at, (t) => 0.015 * (1 - 0.7 * t), round ? 7 : 4, round ? 3 : 1, INK);
+    const twigs = round ? 7 : 3;
     for (let i = 0; i < twigs; i++) {
       const [x, y, z] = at(0.3 + (0.62 * i) / (twigs - 1));
       c.tri([x - 0.018, y, z], [x + 0.018, y, z], [x + 0.02 * Math.sin(i * 3), y - 0.17, z + 0.03 * Math.sin(i * 2)], i % 2 ? INK : SNOW);
@@ -122,7 +122,7 @@ function bowedBirch(c: Lumps, round: boolean): void {
 export function mangaTree(type: 0 | 1 | 2 | 3, far = false): THREE.BufferGeometry {
   const c = new Lumps();
   const seg = far ? 4 : 6;
-  if (type === 0) lance(c, far ? 3 : 7, far ? 0.17 : 0.15, seg, 0.74, !far);
+  if (type === 0) lance(c, far ? 3 : 7, far ? 0.17 : 0.15, seg, far ? 0.55 : 0.74, !far);
   else if (type === 1) hunched(c, far ? 3 : 5, seg, !far);
   else if (type === 2) pine(c, seg, !far);
   else bowedBirch(c, !far);

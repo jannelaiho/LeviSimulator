@@ -17,6 +17,17 @@ export const plainWall = (m: THREE.MeshLambertMaterial): void =>
   edit(m, [
     ["vec4 diffuseColor = vec4( diffuse, opacity );", "vec4 diffuseColor = vec4( 1.0, 1.0, 1.0, opacity );"],
     ["float fade = 1.0 - smoothstep(25.0, 85.0, length(vViewPosition));", "float fade = 0.0;"],
+    [
+      "#include <dithering_fragment>",
+      // a flat wall is one drawing: all paper, all strokes or all ink, never a mix along the threshold in screen.ts
+      `if ( gl_FragColor.a >= 0.4 ) {
+  float wallLum = dot( sqrt( clamp( gl_FragColor.rgb, 0.0, 1.0 ) ), vec3( 0.32, 0.53, 0.15 ) );
+  float wallNeed = mix( 1.1, 0.27, smoothstep( 0.14, 0.6, wallLum ) );
+  float wallSun = ( gl_FragColor.a - 0.4 ) / 0.6;
+  float wallInk = wallSun < wallNeed ? 0.0 : wallSun < wallNeed + 0.12 ? min( 1.0, wallNeed + 0.08 ) : 1.0;
+  gl_FragColor.a = 0.4 + 0.6 * wallInk;
+}`,
+    ],
   ]);
 
 export const plainRoof = (m: THREE.MeshLambertMaterial): void =>

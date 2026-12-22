@@ -2,8 +2,8 @@ import { onPrefs, prefs } from "../ui/prefs";
 
 const GROW_BELOW = 24;
 const PX = /(?:^|\s)([\d.]+)px(?=\s|\/|$)/;
-/** The labels of touch buttons fill their buttons already. */
-const FIXED = /\.tc(\b|-)/;
+/** Labels that fill their place already: touch buttons, wheels (the hand wheel grows whole instead) and app names. */
+const FIXED = /\.(tc|rwheel|ph-app)\b/;
 
 export const biggerPx = (px: number): number => (px >= GROW_BELOW ? px : Math.max(14, Math.round(px * 1.25)));
 
@@ -57,6 +57,7 @@ function growAll(): void {
 
 function set(on: boolean): void {
   if (on === !!watcher) return;
+  document.documentElement.classList.toggle("big-text", on);
   if (on) {
     growAll();
     watcher = new MutationObserver(growAll);

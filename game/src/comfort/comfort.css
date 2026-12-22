@@ -33,3 +33,10 @@ html.shapes .toast.bad::before {
   width: 10px;
   height: 9px;
 }
+
+html.big-text:not(.touch) .rwheel.one {
+  scale: 1.2;
+}
+html.big-text .ev-panel .row .t {
+  line-height: 1.25;
+}

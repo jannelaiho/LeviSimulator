@@ -8,17 +8,31 @@ installBrowserStubs();
 const out = await build({
   stdin: {
     contents: `
+import * as THREE from "three";
 import * as hooks from "./src/art/hooks.ts";
 import { mangaBuildings, ROOF_SNOW_M, sagBuilding } from "./src/art/manga/buildings.ts";
-hooks.useArtStyle({ values: { buildings: () => mangaBuildings, roofSnow: (today) => ({ ...today, depth: ROOF_SNOW_M }) }, models: { bendBuilding: sagBuilding } });
+export const flat = [];
+function bendBuilding(points, ground, top) {
+  const bend = sagBuilding(points, ground, top);
+  return {
+    ...bend,
+    split(mesh, from, peak) {
+      bend.split(mesh, from, peak);
+      const want = mesh.pos.slice(from * 3);
+      for (let i = 0; i < want.length; i += 3) bend.move(want, i);
+      flat.push({ mesh, from: from * 3, want });
+    },
+  };
+}
+hooks.useArtStyle({ values: { buildings: () => mangaBuildings, roofSnow: (today) => ({ ...today, depth: ROOF_SNOW_M }) }, models: { bendBuilding } });
 const { Heightfield, buildTerrain } = await import("./src/world/terrain.ts");
 const { WorldQueries } = await import("./src/world/queries.ts");
 const { GlowMap } = await import("./src/world/lights.ts");
-const { MeshBuilder } = await import("./src/world/mesh.ts");
+const { MeshBuilder, Proto } = await import("./src/world/mesh.ts");
 const { Town } = await import("./src/world/town.ts");
 const P = await import("./src/roofstairs/plan.ts");
 const { RoofStairsView } = await import("./src/roofstairs/view.ts");
-export { GlowMap, Heightfield, MeshBuilder, P, RoofStairsView, Town, WorldQueries, buildTerrain };
+export { GlowMap, Heightfield, MeshBuilder, P, Proto, RoofStairsView, THREE, Town, WorldQueries, buildTerrain };
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -87,7 +101,24 @@ const town = new M.Town(hf, f, q, new M.GlowMap(meta.size / 2, 8), [], terrain.u
 console.info = info;
 Object.assign(M.MeshBuilder.prototype, { add, bend });
 
-ok(bent > 0.4, `fittings move with their walls (up to ${bent.toFixed(2)} m)`);
+ok(M.flat.length > 100 && M.flat.every(({ mesh, from, want }) => want.every((v, i) => mesh.pos[from + i] === v)), "walls and roofs are bent");
+ok(bent > 0.4, `what is fixed to them is bent the same way (up to ${bent.toFixed(2)} m)`);
+{
+  const parts = new M.MeshBuilder(false, false, true);
+  const cube = new M.Proto([{ geo: new M.THREE.BoxGeometry(1, 1, 1), color: new M.THREE.Color(1, 1, 1) }]);
+  parts.add(cube, new M.THREE.Matrix4().makeTranslation(0, 5, 0));
+  const mark = parts.mark();
+  parts.add(cube, new M.THREE.Matrix4().makeTranslation(0, 5, 0));
+  parts.bend(mark, (pos, i) => void (pos[i + 1] -= 2));
+  const y = parts
+    .geometry()
+    .getAttribute("position")
+    .array.filter((_, i) => i % 3 === 1);
+  ok(
+    Math.max(...y.slice(0, y.length / 2)) === 5.5 && Math.max(...y.slice(y.length / 2)) === 3.5,
+    "a ready-made part moves whole, and only the ones added after the mark",
+  );
+}
 ok(straight < 0.15, `ledges, glass and boards follow the bent wall (off by ${straight.toFixed(3)} m at most, near ${at.map(Math.round)})`);
 
 const probes = { terrain: q.groundAt, ground: q.groundAt, taken: () => false, nearDoor: () => false, roadEdge: () => 99 };

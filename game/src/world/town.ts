@@ -1218,7 +1218,8 @@ export class Town {
             [doorS + doorW, ext1],
           ]
         : [[ext0, ext1]];
-      for (const [s0, s1] of plinthSegs) if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, 0.09, plinthC, false);
+      for (const [s0, s1] of plinthSegs)
+        if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, 0.09, plinthC, false, Number.POSITIVE_INFINITY);
 
       if (cornerCL && len > 1) {
         const w = kind === "house" ? 0.2 : 0.32,

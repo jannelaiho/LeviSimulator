@@ -23,6 +23,7 @@ import {
   runSpeed,
   TEAM_SIZE,
 } from "./sim";
+import { HuskyNoise } from "./noise";
 import { HUSKY_QID } from "./proto";
 import { CatchNews, listenForCatches } from "./share";
 import { HuskyRunView } from "./view";
@@ -270,6 +271,7 @@ export default defineFeature("huskyrun", {
     const bus = events.places.bus;
     const view = new HuskyRunView((x, z) => ctx.world.heightAt(x, z));
     ctx.scene.add(view.group);
+    const noise = new HuskyNoise((x, z) => ctx.world.heightAt(x, z));
     const actors = new Actors();
     actors.brawl = ctx.npcs.brawl;
     (ctx.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(actors.draw as (c: unknown) => void);
@@ -294,6 +296,7 @@ export default defineFeature("huskyrun", {
       glue.update(time, f.pos.x, f.pos.z, f.state.player.mode === "walk" || f.state.player.mode === "ski");
       const news = glue.news.outgoing(f.dt, time);
       if (news && !net.sendQuest("done", HUSKY_QID, news)) glue.news.unsent();
+      noise.update(f.paused || !f.playing ? 0 : f.dt, view.lead, glue.musher);
       actors.begin();
       const m = glue.musher;
       if (m.on) {

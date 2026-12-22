@@ -609,7 +609,7 @@ export class PoliceForce {
         of.mode = "chase";
         of.boardSide = undefined;
         of.spd = 0;
-        if (of === of.van.officers[0] && of.van !== this.stopVan) c.say(this.rng.pick(BAIL), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
+        if (of === of.van.officers[0]) c.say(this.rng.pick(BAIL), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
       }
       c.bodies.push(of);
       return true;
@@ -1122,7 +1122,10 @@ export class PoliceForce {
     const seenNow = !!o.seeing;
     of.tx = seenNow ? c.px : o.lx;
     of.tz = seenNow ? c.pz : o.lz;
-    if (seenNow && canGrab && c.pmode === "drive") this.aimAtDoor(c, of);
+    if (seenNow && canGrab && c.pmode === "drive" && !this.aimAtDoor(c, of) && dp < (o.doorR ?? 0) + DOOR_GRAB) {
+      of.tx = of.x;
+      of.tz = of.z;
+    }
     speed = RUN * (1 + 0.25 * o.drunk) * (this.world.isOnRoad(of.x, of.z) ? 1 : 0.85) * (of.puffed ? 0.75 : 1);
     if (!seenNow && dist2(of.tx - of.x, of.tz - of.z) < 3) {
       speed = 0;
@@ -1419,7 +1422,7 @@ export class PoliceForce {
         if (st.t > 2.0) say(2, st.impound ? "Ulos autosta, kiitos. Auto jää tähän." : "Kiitos. Hyvää matkaa!");
       }
     } else {
-      const van = this.stopVan!;
+      const van = cop.van;
       [cop.tx, cop.tz] = this.door(van, -1);
       const d = dist2(cop.tx - cop.x, cop.tz - cop.z);
       if (d < 0.35 || (dv && dv.phase !== "stop" && d < 1.3)) {

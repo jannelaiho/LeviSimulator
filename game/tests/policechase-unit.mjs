@@ -45,9 +45,9 @@ const force = () => new M.PoliceForce(world, {}, {}, 1);
   ok(vans.length === 0, "and is gone when the chase is over");
 }
 
-const arrest = (pmode, stopped, doorR = 1.7, walled = false) => {
+const arrest = (pmode, stopped, doorR = 1.7, wall = () => false) => {
   const f = force();
-  if (walled) f.world = { ...world, collide: (p) => p.x > 1 };
+  f.world = { ...world, collide: wall };
   let caught = 0;
   f.onCaught = () => caught++;
   f.setOrders({ active: true, phase: "chase", stars: 2, seeing: true, stopped, doorR, talk: false });
@@ -68,8 +68,10 @@ ok(
 );
 const groomer = arrest("drive", true, 2.9);
 ok(groomer.caught === 1 && groomer.x > 2.6, `beside the tracks of a piste groomer, not in them (${JSON.stringify(groomer)})`);
-const walled = arrest("drive", true, 1.7, true);
+const walled = arrest("drive", true, 1.7, (p) => p.x > 1);
 ok(walled.caught === 1 && walled.x < -1.4, `at the other door when a wall is in the way (${JSON.stringify(walled)})`);
+const gap = arrest("drive", true, 1.7, (p) => Math.abs(p.x) > 1.2);
+ok(gap.caught === 1 && Math.hypot(gap.x, gap.z) > 1.7, `outside the car when both doors are blocked (${JSON.stringify(gap)})`);
 ok(arrest("drive", false).caught === 0, "not while you are driving");
 ok(arrest("walk", false).caught === 1, "and on foot as before");
 

@@ -6,7 +6,7 @@ import { PRIORITY, registerAction } from "../player/actions";
 import { hash01 } from "../npc/rng";
 import type { SimState } from "../sim";
 import { LIFTSTOP_QID, validLiftStop } from "./proto";
-import { AHEAD_M, HOLD_S, MIN_GAP_S, LINES, PANIC_PER_S, START_PANIC, crossed, dayOf, offLine, stallAt, stalls, talk, tip } from "./rules";
+import { AHEAD_M, HOLD_S, MIN_GAP_S, LINES, PANIC_PER_S, START_PANIC, crossed, dayOf, onLine, stallAt, stalls, talk, tip } from "./rules";
 import { LiftStops } from "./stops";
 import { artMaterial } from "../art/hooks";
 
@@ -20,6 +20,8 @@ const SEED = 0x6c73;
 const SAY_AGAIN_S = 10;
 const STATION_M = 20;
 const BESIDE_M = 60;
+const SAME_LINE_M = 10;
+const CHAIR_AHEAD_M = 10;
 
 type StallSt = ReturnType<typeof createState>;
 
@@ -114,13 +116,27 @@ function sinceSeen(st: StallSt): number {
   return passed;
 }
 
+/** Whoever rides past the fault point has had the day's stop, even if it was before we joined the room. */
+function someoneIsPast(st: StallSt, path: NonNullable<ReturnType<AppContext["simWorld"]["liftPath"]>>, fault: number): boolean {
+  if (!st.net.client.isOnline) return false;
+  for (const r of st.net.remotes.map.values()) {
+    const c = r.samples.at(-1);
+    if (c?.mode !== "lift") continue;
+    const { off, along } = onLine(path.points, path.cum, c.x, c.z);
+    if (off <= SAME_LINE_M && along > fault + CHAIR_AHEAD_M) return true;
+  }
+  return false;
+}
+
 function maybeStop(st: StallSt, s: SimState): void {
   const p = s.player;
   const path = p.mode === "lift" && p.liftId ? st.ctx.simWorld.liftPath(p.liftId) : null;
   if (!path || !p.liftId || path.type !== "chair_lift") return;
   const day = dayOf(s.time);
   if (day === st.doneDay || st.stoppedOn.get(p.liftId) === day || !(st.forced || stalls(day, hash01(day, 1, SEED)))) return;
-  if (!crossed(p.liftS, st.forced ? p.liftS : stallAt(path.total, hash01(day, 2, SEED)))) return;
+  const fault = st.forced ? p.liftS : stallAt(path.total, hash01(day, 2, SEED));
+  if (!crossed(p.liftS, fault)) return;
+  if (!st.forced && someoneIsPast(st, path, fault)) return void st.stoppedOn.set(p.liftId, day);
   if (!st.stops.begin(p.liftId, HOLD_S)) return;
   st.forced = false;
   st.stoppedOn.set(p.liftId, day);
@@ -161,7 +177,7 @@ function installSharing(st: StallSt): void {
       const lift = data[0] as string;
       const path = st.ctx.simWorld.liftPath(lift);
       const from = net.remotes.map.get(id)?.samples.at(-1);
-      if (path?.type !== "chair_lift" || (from && offLine(path.points, from.x, from.z) > BESIDE_M)) return;
+      if (path?.type !== "chair_lift" || (from && onLine(path.points, path.cum, from.x, from.z).off > BESIDE_M)) return;
       st.stops.tick(sinceSeen(st));
       if (op === "done") return st.stops.end(lift);
       if (lift === st.ctx.state().player.liftId) st.sayIn = SAY_AGAIN_S * (1 + Math.random() / 2);

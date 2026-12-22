@@ -883,6 +883,9 @@
     box-shadow: var(--frame);
     color: var(--k-line);
   }
+  .vc-call.vid .vc-info .note {
+    color: var(--k-line);
+  }
   .vc-call button {
     border-color: var(--k-line);
     border-radius: 2px;

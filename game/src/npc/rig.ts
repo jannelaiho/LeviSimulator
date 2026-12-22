@@ -7,7 +7,7 @@ import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import { ANIME_ENABLED } from "../flags";
-import { ANIME_HEAD_SCALE, animeFace, EYE_SHUT_Y } from "./animeHead";
+import { ANIME_HEAD_SCALE, ANIME_HEIGHT, ANIME_TORSO, animeApron, animeCape, animeCollar, animeFace, EYE_SHUT_Y } from "./animeHead";
 import type { Look } from "./rigTypes";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
@@ -467,7 +467,7 @@ function rough(g: THREE.BufferGeometry, r: number, force = false): THREE.BufferG
   return g;
 }
 const quilt = (y: number, period: number) => Math.abs(Math.cos((Math.PI * y) / period));
-const quiltShade = (y: number, period: number) => (ANIME_ENABLED ? (quilt(y, period) < 0.2 ? 0.55 : 1) : 0.8 + 0.2 * Math.min(1, quilt(y, period) * 2.6));
+const quiltShade = (y: number, period: number) => (ANIME_ENABLED ? 1 : 0.8 + 0.2 * Math.min(1, quilt(y, period) * 2.6));
 
 const TORSO_C: [number, number, number, number][] = [
   [-0.17, 0.156, 0.116, 2.3],
@@ -489,7 +489,7 @@ const TORSO_C: [number, number, number, number][] = [
 if (ANIME_ENABLED)
   for (const r of TORSO_C) {
     const y = r[0];
-    const k = y < -0.12 ? 1 : 0.88;
+    const k = y > 0.3 ? 1.05 : 0.86;
     r[1] *= k;
     r[2] *= k;
   }
@@ -524,7 +524,7 @@ function torsoAt(tab: [number, number, number, number][], y: number): [number, n
   const l = tab[tab.length - 1];
   return [l[1], l[2], l[3]];
 }
-const torsoPuff = (y: number) => (y > -0.13 && y < 0.5 ? 0.007 * quilt(y + 0.13, Q_TORSO) : 0);
+const torsoPuff = (y: number) => (!ANIME_ENABLED && y > -0.13 && y < 0.5 ? 0.007 * quilt(y + 0.13, Q_TORSO) : 0);
 function torsoZ(y: number, x: number, side: -1 | 1, off = 0): number {
   const [w, d, p] = torsoAt(TORSO_C, y);
   const pf = torsoPuff(y);
@@ -626,7 +626,7 @@ function torsoCollar(): THREE.BufferGeometry[] {
       null,
     ),
     0xd6e0e6,
-    CLOTH,
+    ANIME_ENABLED ? FEAT.REFLECT : CLOTH,
   );
   return [collar, hood, piping];
 }
@@ -865,10 +865,14 @@ function headGeo(): THREE.BufferGeometry {
         SMILE: FEAT.SMILE,
         MOUTH_O: FEAT.MOUTH_O,
         FLAT: FEAT.FLAT,
+        BEARD: FEAT.BEARD,
+        STUBBLE: FEAT.MUSTACHE,
+        LONG: [FEAT.PONYTAIL, FEAT.BRAIDS],
+        TIED: FEAT.PONYTAIL,
       })
     : null;
   const g = anime
-    ? merge(...anime, beard, tache, ...braids, pony)
+    ? merge(...anime, ...braids)
     : merge(
         skull,
         jaw,
@@ -894,7 +898,7 @@ function headGeo(): THREE.BufferGeometry {
         ...braids,
         pony,
       );
-  rough(g, 0.62);
+  rough(g, ANIME_ENABLED ? 0.3 : 0.62);
   return g;
 }
 
@@ -947,7 +951,7 @@ function beanieGeo(): THREE.BufferGeometry {
     .rotateX(-0.45)
     .translate(0, 0.186, -0.116);
   const g = merge(dome, cuff, stripe, trim, pom, gStrap, gFrame, gLens, flameBand, ...hatFlames).translate(0, 0.04, 0);
-  if (ANIME_ENABLED) return rough(g.scale(0.98, 1.02, 1.04).translate(0, 0.024, 0.006), 0.95);
+  if (ANIME_ENABLED) return rough(g.scale(0.9, 1, 1).translate(0, 0.012, 0.006), 0.95);
   return rough(g.scale(0.84, 1, 0.93), 0.95);
 }
 function lensShade(g: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -1019,6 +1023,16 @@ function furGeo(): THREE.BufferGeometry {
   return rough(merge(crown, top, brim, flapL, flapR, tie).scale(0.86, 1, 0.95), 1);
 }
 function scarfGeo(): THREE.BufferGeometry {
+  if (ANIME_ENABLED) {
+    return rough(
+      merge(
+        prep(animeCollar()),
+        ...animeCape().map((g, i) => prep(g, i === 1 ? 0x505050 : WHITE, ACC, FEAT.STICKERS)),
+        ...animeApron().map((g) => fixed(g, 0xece9dc, FEAT.CAN)),
+      ),
+      0.95,
+    );
+  }
   const wrap = (r: number, tube: number, y: number, k: number) =>
     shade(prep(new THREE.TorusGeometry(r, tube, 8, 20)), (x, yy) => 0.86 + 0.14 * Math.abs(Math.cos(Math.atan2(yy, x) * k)))
       .rotateX(Math.PI / 2)
@@ -1360,7 +1374,7 @@ function lowFullGeo(): THREE.BufferGeometry {
 function uArmGeo(): THREE.BufferGeometry {
   const arm = clothLimb(
     UARM,
-    (t) => 0.075 - 0.013 * t + 0.005 * quilt(t * UARM, 0.075),
+    (t) => 0.075 - 0.013 * t + (ANIME_ENABLED ? 0 : 0.005) * quilt(t * UARM, 0.075),
     (t) => 0.05 - 0.01 * t + 0.004 * Math.sin(Math.PI * t),
     0.05,
     0.045,
@@ -1380,7 +1394,7 @@ function uArmGeo(): THREE.BufferGeometry {
 function fArmGeo(): THREE.BufferGeometry {
   const arm = clothLimb(
     FARM,
-    (t) => 0.065 - 0.009 * t + 0.004 * quilt(t * FARM, 0.07),
+    (t) => 0.065 - 0.009 * t + (ANIME_ENABLED ? 0 : 0.004) * quilt(t * FARM, 0.07),
     (t) => 0.041 - 0.011 * t + 0.003 * Math.sin(Math.PI * Math.min(1, t * 1.6)),
     0.045,
     0.03,
@@ -1471,6 +1485,58 @@ function pelvisGeo(): THREE.BufferGeometry {
     0.005,
   );
   return rough(setBare(prep(c), b), 0.8);
+}
+
+const STANCE = newPose();
+/** Nobody stands to attention: an idle figure puts its weight on one leg and does something with its hands. */
+function attitude(pose: Pose, seed: number, draped: boolean): Pose {
+  const still =
+    Math.abs(pose.hipL) + Math.abs(pose.hipR) < 0.2 && Math.abs(pose.shL) + Math.abs(pose.shR) < 0.5 && pose.crouch < 0.05 && !pose.skis && !pose.board;
+  if (!still && !pose.shovel) return pose;
+  const p = Object.assign(STANCE, pose);
+  const s = seed > 0.5 ? 1 : -1;
+  if (still) {
+    p.rootRoll = 0.03 * s;
+    p.torsoRoll -= 0.09 * s;
+    p.torsoYaw += 0.12 * s;
+    p.torsoPitch -= 0.05;
+    p.headPitch -= 0.06;
+    p.legOutL = s > 0 ? 0.2 : 0;
+    p.legOutR = s > 0 ? 0 : 0.2;
+    p.hipL += s > 0 ? 0.2 : 0;
+    p.hipR += s > 0 ? 0 : 0.2;
+    p.kneeL += s > 0 ? 0.24 : 0;
+    p.kneeR += s > 0 ? 0 : 0.24;
+    if (!pose.phone && !pose.cup && !pose.poles && !(pose as SmokePose).cig && !(pose as HandPose).held && !pose.flag) {
+      p.shL = -0.28;
+      p.armOutL = 0.5;
+      p.elbowL = 1.25;
+      p.twistL = 1.25;
+      if (seed % 0.2 < 0.1) {
+        p.shR = p.shL;
+        p.armOutR = p.armOutL;
+        p.elbowR = p.elbowL;
+        p.twistR = p.twistL;
+      }
+    }
+  }
+  if (still && draped) {
+    p.torsoPitch -= 0.06;
+    p.shL = 0.5;
+    p.shR = 0.62;
+    p.armOutL = p.armOutR = 0.1;
+    p.twistL = p.twistR = 1.05;
+    p.elbowL = 1.5;
+    p.elbowR = 1.62;
+  }
+  if (pose.shovel && still) {
+    p.shR = 0.45;
+    p.armOutR = 0.3;
+    p.twistR = 0;
+    p.elbowR = 1.95;
+    p.poleR = 1.6;
+  }
+  return p;
 }
 
 let GEOS: THREE.BufferGeometry[] | null = null;
@@ -1649,8 +1715,29 @@ void main() {`,
   diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * ${ANIME_ENABLED ? "0.0" : "0.11"} * fade;
 }`,
       )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+${
+  ANIME_ENABLED
+    ? `if (vNpcRough > 0.31) {
+  // straight-edged folds, so the shadow on cloth breaks into angular shapes
+  vec3 q = vNpcP;
+  float f1 = abs(fract(dot(q, vec3(2.6, 5.1, 2.3)) + 0.35 * abs(fract(q.y * 5.1 + q.x * 3.0) - 0.5)) - 0.5) * 2.0;
+  float f2 = abs(fract(dot(q, vec3(-4.7, 3.3, 3.7)) + 0.4 * abs(fract(q.y * 3.7) - 0.5)) - 0.5) * 2.0;
+  normal = normalize(normal + vec3(f1 - 0.5, f2 - 0.5, 0.0) * 0.55);
+}
+#if NUM_DIR_LIGHTS > 0
+else normal = normalize(normal + directionalLights[0].direction * 0.5); // faces are drawn mostly lit, with the shadow pushed to the far side
+#endif`
+    : ""
+}`,
+      )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vNpcRough;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow${ANIME_ENABLED ? " * 0.0" : ""};`,
+      );
   };
   m.customProgramCacheKey = () => (ANIME_ENABLED ? "npc-crowd-anime" : "npc-crowd-5-pbr");
   return m;
@@ -1916,7 +2003,7 @@ export class CharacterBatch {
     const ground = y;
     if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z);
     this.curXZ.push(x, z);
-    const sc = look.scale;
+    const sc = look.scale * (ANIME_ENABLED ? ANIME_HEIGHT : 1);
     let bits = (look.feat ?? DEFAULT_FEAT) & ~MOUTHS;
     bits |= pose.expr === 1 ? FEAT.MOUTH_O : pose.expr === 2 ? FEAT.SMILE : (look.mouth ?? FEAT.SMILE);
     if (!(bits & FEAT.CAN)) bits |= FEAT.GLASS;
@@ -1926,6 +2013,7 @@ export class CharacterBatch {
     this.sway = Math.min(1, Math.abs(pose.hipL - pose.hipR) * 0.8 + Math.abs(pose.rootRoll) + 0.15);
     this.c2 = look.accent ?? look.jacket;
     this.bare = look.bare ? 1 : 0;
+    if (ANIME_ENABLED && lod === 0) pose = attitude(pose, this.seed, (bits & FEAT.STICKERS) !== 0);
     this.setRoot(x, y, z, yaw, pose, sc);
     if (lod >= 2) {
       this.addFar(pose, look, head);
@@ -2000,18 +2088,24 @@ export class CharacterBatch {
   private addNear(x: number, y: number, z: number, yaw: number, ground: number, pose: Pose, look: Look, head: THREE.Vector3 | undefined, lite: boolean): void {
     const sc = look.scale;
     const stoop = look.stoop ?? 0;
-    const lk = (look.limb ?? 1) * (ANIME_ENABLED ? 0.86 : 1);
+    const lk = (look.limb ?? 1) * (ANIME_ENABLED ? 0.92 : 1);
     loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
     this.blob(x, ground, z, yaw, pose, sc);
     if (ANIME_ENABLED) this.put(PART.Pelvis, Xm.copy(Pm).scale(_s.set(0.84, 1, 0.8)), look.pants);
     else this.put(PART.Pelvis, Pm, look.pants);
     loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
+    if (ANIME_ENABLED) Tm.scale(_s.setScalar(ANIME_TORSO));
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
     const knit = look.knit && !look.bare ? 1 : 0;
     if (knit) this.bare = 1;
     this.put(PART.Torso, Xm, look.jacket);
     if (knit) this.bare = 0;
-    if (!look.bare && !knit) this.put(PART.Scarf, Tm, look.scarf);
+    if (!look.bare && !knit) {
+      const worn = this.bits;
+      if (ANIME_ENABLED && pose.skis) this.bits &= ~FEAT.STICKERS;
+      this.put(PART.Scarf, Tm, ANIME_ENABLED ? look.jacket : look.scarf);
+      this.bits = worn;
+    }
     if (pose.badge) this.put(PART.Badge, Xm, WHITE);
     loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
     if (ANIME_ENABLED) Hm.scale(_s.setScalar(ANIME_HEAD_SCALE));
@@ -2021,7 +2115,7 @@ export class CharacterBatch {
     if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
 
     this.addArms(x, y, z, pose, look, knit, lk, lite);
-    this.addLegs(pose, look, lk);
+    this.addLegs(pose, look, ANIME_ENABLED ? lk * 0.9 : lk);
     this.addGear(pose, look);
   }
 
@@ -2031,7 +2125,7 @@ export class CharacterBatch {
       loc(
         Sm,
         Tm,
-        s * SHOULDER_X * look.bulk * (ANIME_ENABLED ? 0.87 : 1),
+        s * SHOULDER_X * look.bulk * (ANIME_ENABLED ? 0.98 : 1),
         0.48,
         0,
         L ? pose.shL : pose.shR,
@@ -2048,6 +2142,7 @@ export class CharacterBatch {
       if (!lite) this.put(PART.Glove, Em, look.glove);
       if (pose.poles) {
         loc(Xm, Em, 0, -FARM - 0.02, 0, L ? pose.poleL : pose.poleR, 0, 0, "XYZ");
+        if (ANIME_ENABLED) Xm.scale(_s.setScalar(1 / ANIME_TORSO));
         if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1));
         this.put(PART.Pole, Xm, look.gear);
       }
@@ -2094,7 +2189,8 @@ export class CharacterBatch {
       this.putLimb(PART.Shin, Km, look.bare ? look.skin : look.pants, lk);
       {
         loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
-        this.put(PART.Boot, Am, look.boot);
+        if (ANIME_ENABLED) this.put(PART.Boot, Xm.copy(Am).scale(_s.set(1.2, 1, 1.12)), look.boot);
+        else this.put(PART.Boot, Am, look.boot);
         if (pose.skis === 1 && pose.xc) this.xcSki(Am, R, L ? pose.skiYawL : pose.skiYawR, pose.footPitch + (L ? pose.xcSkiL : pose.xcSkiR), look.gear);
         else if (pose.skis === 1) this.put(PART.Ski, Am, look.gear);
       }

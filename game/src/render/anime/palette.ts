@@ -19,34 +19,30 @@ export function animePalette(p: {
   LOW_SUN: Record<"horizon" | "mid" | "zenith" | "hemiSky" | "hemiGround" | "dir" | "glow", C>;
 }): void {
   const { NIGHT, TWILIGHT, SUNNY, LOW_SUN } = p;
-  NIGHT.zenith.set("#060a33");
-  NIGHT.horizon.set("#23478f");
-  NIGHT.hemiSky.set("#4a6cf0");
-  NIGHT.hemiGround.set("#4a50d0");
-  NIGHT.dir.set("#9fd0ff");
-  NIGHT.dirI = 1.15;
-  NIGHT.hemiI = 0.85;
-  TWILIGHT.zenith.set("#2a3fae");
-  TWILIGHT.horizon.set("#f2a6b8");
-  TWILIGHT.hemiSky.set("#86b6ff");
-  TWILIGHT.hemiGround.set("#7fa6f2");
-  TWILIGHT.dir.set("#ffd6b4");
-  SUNNY.zenith.set("#0f4fd0");
-  SUNNY.mid.set("#2f93f5");
-  SUNNY.horizon.set("#b9ecff");
-  SUNNY.hemiSky.set("#8ecbff");
-  SUNNY.hemiGround.set("#8cb6fa");
-  SUNNY.hemiI = 1.75;
-  SUNNY.dir.set("#fffae2");
-  SUNNY.dirI = 3.3;
+  NIGHT.zenith.set("#04100f");
+  NIGHT.horizon.set("#2a4a3e");
+  NIGHT.hemiSky.set("#34565c");
+  NIGHT.dir.set("#a9d8c8");
+  NIGHT.dirI = 0.55;
+  TWILIGHT.zenith.set("#17363c");
+  TWILIGHT.horizon.set("#b9b184");
+  TWILIGHT.hemiSky.set("#4d6f78");
+  TWILIGHT.dir.set("#ffe9b0");
+  TWILIGHT.dirI = 4;
+  SUNNY.zenith.set("#1c464d");
+  SUNNY.mid.set("#5f8f88");
+  SUNNY.horizon.set("#e9dba4");
+  SUNNY.hemiSky.set("#64868c");
+  SUNNY.dir.set("#fff1c4");
+  SUNNY.dirI = 4.6;
   SUNNY.fogFar = 9000;
-  LOW_SUN.horizon.set("#ffd9a6");
-  LOW_SUN.mid.set("#8fb6ff");
-  LOW_SUN.zenith.set("#2f62dc");
-  LOW_SUN.hemiSky.set("#86bcff");
-  LOW_SUN.hemiGround.set("#84acf8");
-  LOW_SUN.dir.set("#fff0c8");
-  LOW_SUN.glow.set("#ffd08a");
+  LOW_SUN.horizon.set("#f0d98c");
+  LOW_SUN.mid.set("#7d9f86");
+  LOW_SUN.zenith.set("#1f4a50");
+  LOW_SUN.hemiSky.set("#587b82");
+  LOW_SUN.dir.set("#ffe7a2");
+  LOW_SUN.glow.set("#ffe58a");
+  for (const k of [NIGHT, TWILIGHT, SUNNY]) k.hemiI = 1;
 }
 
 export function animeCloudTones(lit: C, dark: C, twilight: number, sun: number, overcast: number): void {
@@ -57,6 +53,6 @@ export function animeCloudTones(lit: C, dark: C, twilight: number, sun: number, 
     };
     c.setRGB(k(0), k(1), k(2));
   };
-  mix(lit, [0.1, 0.17, 0.42], [1.0, 0.62, 0.56], [1.12, 1.1, 1.06]);
-  mix(dark, [0.025, 0.045, 0.17], [0.3, 0.26, 0.62], [0.36, 0.52, 0.9]);
+  mix(lit, [0.03, 0.055, 0.05], [0.7, 0.62, 0.36], [1.0, 0.9, 0.6]);
+  mix(dark, [0.006, 0.014, 0.015], [0.03, 0.065, 0.07], [0.045, 0.1, 0.11]);
 }

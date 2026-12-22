@@ -324,7 +324,7 @@ export class Graphics {
     if (ANIME_ENABLED && dt > 0) {
       const speed = this.rushFrom.distanceTo(focus) / dt;
       this.rushFrom.copy(focus);
-      const want = speed < 80 ? THREE.MathUtils.smoothstep(speed, 8, 22) : 0;
+      const want = speed < 80 ? THREE.MathUtils.smoothstep(speed, 2, 10) : 0;
       this.rush += (want - this.rush) * Math.min(1, dt * 3);
     }
     if (probeQuality) quality.probe(dt * 1000, true);

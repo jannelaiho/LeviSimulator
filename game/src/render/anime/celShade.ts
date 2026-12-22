@@ -8,14 +8,44 @@ function swap(chunk: string, from: string, to: string): void {
 }
 
 export const CEL_RAMP_GLSL = `
-float styleRamp( float x ) {
-  return 0.74 * smoothstep( 0.05, 0.085, x ) + 0.26 * smoothstep( 0.47, 0.51, x );
+float styleRamp( float x ) { return smoothstep( 0.035, 0.055, x ); }
+float animeCut( float s ) { return smoothstep( 0.5, 0.72, s ); }
+// a lamp paints one hard-edged pool with a hotter core instead of fading out
+vec3 animePool( vec3 c, float day ) {
+  float q = max( c.r, max( c.g, c.b ) );
+  float k = 1.5 * smoothstep( 0.5, 0.56, q ) + 1.7 * smoothstep( 2.6, 2.8, q );
+  return c * ( k * ( 1.0 - 0.96 * day ) / max( q, 1e-4 ) );
 }
-float animeCut( float s ) { return smoothstep( 0.42, 0.78, s ); }
+// every shadow is one of two paints: ink for things, snow shade for whatever is painted white
+vec3 animeShade( vec3 albedo, vec3 sky ) {
+  float hi = max( albedo.r, max( albedo.g, albedo.b ) ), lo = min( albedo.r, min( albedo.g, albedo.b ) );
+  float white = smoothstep( 0.42, 0.5, lo ) * ( 1.0 - smoothstep( 0.22, 0.34, hi - lo ) );
+  return mix( vec3( 0.006, 0.0095, 0.013 ) + sky * 0.045, sky, white );
+}
 `;
 
 export function patchCelShading(): void {
-  swap("lights_pars_begin", "float hemiDiffuseWeight = 0.5 * dotNL + 0.5;", "float hemiDiffuseWeight = 0.35 + 0.5 * smoothstep( -0.35, -0.25, dotNL );");
   swap("lights_fragment_begin", "? getShadow( directionalShadowMap[ i ]", "? animeCut( getShadow( directionalShadowMap[ i ]");
   swap("lights_fragment_begin", "vDirectionalShadowCoord[ i ] ) : 1.0", "vDirectionalShadowCoord[ i ] ) ) : 1.0");
+  swap(
+    "lights_fragment_begin",
+    "getPointLightInfo( pointLight, geometryPosition, directLight );",
+    "getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color = animePool( directLight.color, animeDay );",
+  );
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(
+    "IncidentLight directLight;",
+    `IncidentLight directLight;
+#if NUM_HEMI_LIGHTS > 0
+  float animeDay = smoothstep( 0.1, 0.17, hemisphereLights[ 0 ].skyColor.g );
+#else
+  float animeDay = 0.0;
+#endif`,
+  );
+  C.lights_fragment_end += `
+#if NUM_HEMI_LIGHTS > 0
+  reflectedLight.indirectDiffuse = animeShade( material.diffuseColor, hemisphereLights[ 0 ].skyColor );
+  reflectedLight.indirectSpecular = vec3( 0.0 );
+  reflectedLight.directSpecular = vec3( 0.0 );
+#endif
+`;
 }

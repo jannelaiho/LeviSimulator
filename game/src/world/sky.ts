@@ -69,7 +69,7 @@ const OVERCAST = {
 };
 const _oc = new THREE.Color();
 const _aur = new THREE.Color("#5dffa0");
-const MID_NIGHT = new THREE.Color("#081232");
+const MID_NIGHT = new THREE.Color(ANIME_ENABLED ? "#0a2224" : "#081232");
 const MID_TWI = new THREE.Color("#6a88b6");
 const GLOW_AM = new THREE.Color("#f0d2a8");
 const GLOW_PM = new THREE.Color("#f6e6b8");
@@ -443,7 +443,7 @@ export class Sky {
     this.setClouds(t, S, cl, bz);
     this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S));
-    this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
+    if (!ANIME_ENABLED) this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
   }
 
   get zenithColor(): THREE.Color {

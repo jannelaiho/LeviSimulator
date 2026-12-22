@@ -22,12 +22,13 @@ void main() {
   if ( uLine > 0.0 ) {
     float z = -viewZ( texture2D( tDepth, depthUV( vUv ) ).r );
     // a heavier pen for what is close
-    vec2 t = uTexel * uLineW * mix( 1.7, 0.9, smoothstep( 4.0, 70.0, z ) );
+    vec2 t = uTexel * uLineW * mix( 1.9, 0.9, smoothstep( 4.0, 70.0, z ) );
     vec2 h = uTexel * 0.5;
     float ink = 0.25 * ( inkAt( vUv + vec2( h.x, h.y ), t ) + inkAt( vUv + vec2( -h.x, h.y ), t ) + inkAt( vUv + vec2( h.x, -h.y ), t ) + inkAt( vUv - h, t ) );
-    // coloured ink: a dark, saturated version of what it borders
-    vec3 pen = mix( c.rgb * 0.1, vec3( 0.03, 0.028, 0.085 ), 0.75 );
-    c.rgb = mix( c.rgb, pen, ink * mix( 0.95, 0.6, smoothstep( 60.0, 300.0, z ) ) );
+    // the pen turns pale where it crosses a black shadow, so a figure keeps its drawing in the dark
+    float dark = 1.0 - smoothstep( 0.012, 0.045, lum( c.rgb ) );
+    vec3 pen = mix( vec3( 0.006, 0.009, 0.012 ), uInk, dark * ( 1.0 - smoothstep( 14.0, 60.0, z ) ) );
+    c.rgb = mix( c.rgb, pen, ink * mix( 1.0, 0.55, smoothstep( 60.0, 300.0, z ) ) );
   }
   gl_FragColor = c;
 }`;
@@ -40,22 +41,26 @@ varying vec2 vUv;
 float h1( float n ) { return fract( sin( n * 91.3458 ) * 47453.5453 ); }
 void main() {
   vec3 c = texture2D( tDiffuse, vUv ).rgb;
+  // at speed the background is dragged into dry-brush streaks of its own colours, away from the middle of the frame
+  if ( uRush > 0.01 ) {
+    vec2 mid = vUv - vec2( 0.5, 0.52 );
+    float r = length( mid * vec2( uAspect, 1.0 ) );
+    float a = atan( mid.y, mid.x * uAspect ) * 90.0;
+    float id = floor( a ) + floor( uTime * 0.25 ) * 17.0;
+    float bristle = mix( h1( id ), h1( id + 1.0 ), smoothstep( 0.3, 0.7, fract( a ) ) );
+    float far = smoothstep( 0.34 + 0.2 * bristle, 0.85, r ) * uRush;
+    if ( far > 0.001 ) {
+      for ( int i = 1; i < 10; i++ ) c += min( texture2D( tDiffuse, vUv - mid * far * float( i ) * 0.045 * ( 0.6 + 0.8 * bristle ) ).rgb, vec3( 4.0 ) );
+      c *= 0.1;
+      c *= 1.0 + 0.22 * ( bristle - 0.5 ) * far;
+    }
+  }
   if ( any( isnan( c ) ) ) c = vec3( 0.0 );
   if ( uBloomOn > 0.5 ) c += uBloomW.x * texture2D( tBloom1, vUv ).rgb + uBloomW.y * texture2D( tBloom2, vUv ).rgb + uBloomW.z * texture2D( tBloom3, vUv ).rgb;
-  c = clamp( c, 0.0, 16.0 ) * uExposure * mix( 1.22, 0.8, uNight );
+  c = clamp( c, 0.0, 16.0 ) * uExposure * 1.0;
   float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-  c = max( mix( vec3( l ), c, 1.16 ), 0.0 );
+  c = max( mix( vec3( l ), c, 1.06 ), 0.0 );
   // flat, clean tones up to a short shoulder: no filmic crush
   c = mix( c, 1.0 - 0.32 * exp( -( c - 0.68 ) / 0.32 ), step( 0.68, c ) );
-  // speed lines around the edge of the frame when skiing fast
-  if ( uRush > 0.01 ) {
-    vec2 d = ( vUv - 0.5 ) * vec2( uAspect, 1.0 );
-    float a = atan( d.y, d.x ) * 38.0;
-    float id = floor( a ) + floor( uTime * 0.2 ) * 17.0;
-    float reach = mix( 1.05, 0.52, uRush ) + 0.35 * h1( id );
-    float w = abs( fract( a ) - 0.5 ) * 2.0;
-    float line = smoothstep( reach, reach + 0.45, length( d ) ) * step( 0.45, h1( id + 3.1 ) );
-    c = mix( c, vec3( 1.0 ), smoothstep( line, line - 0.12, w ) * step( 0.01, line ) * 0.75 * uRush );
-  }
   gl_FragColor = sRGBTransferOETF( vec4( c, 1.0 ) );
 }`;

@@ -30,7 +30,8 @@ for (const k of ["lights_lambert_pars_fragment", "lights_phong_pars_fragment", "
   if (C[k].includes(DOT_NL)) C[k] = C[k].replace(DOT_NL, "float dotNL = styleRamp( saturate( dot( geometryNormal, directLight.direction ) ) );");
   else console.warn("[style] ramp chunk not found in", k);
 }
-C.lights_fragment_end += `
+if (!ANIME_ENABLED)
+  C.lights_fragment_end += `
 #ifdef STYLE_RIM
 {
   float rimF = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
@@ -237,7 +238,7 @@ export class StylePass extends Pass {
         uLineFar: { value: 140 },
         uLineW: { value: 1 },
         uDebug: { value: 0 },
-        uInk: { value: new THREE.Color(0.1, 0.11, 0.24) },
+        uInk: { value: ANIME_ENABLED ? new THREE.Color(0.16, 0.24, 0.25) : new THREE.Color(0.1, 0.11, 0.24) },
       },
     });
     this.quad = new FullScreenQuad(this.aoMat);

@@ -116,6 +116,37 @@ const away = (s) => {
   s.player.x = 10;
   ok(g.keepSled(s, spotOf, flat) && g.standsAt(s, HOME), "it comes home while the player sleeps in the cabin");
 }
+{
+  const ridden = (hour) => {
+    const s = fresh();
+    clock(s, 3, 20);
+    g.buySled(s, "cabin1", 1, HOME, flat);
+    const v = g.ownVehicle(s);
+    g.driveOf(s).current = v.id;
+    clock(s, 4, hour);
+    g.keepSled(s, spotOf, flat);
+    g.driveOf(s).current = -1;
+    v.x = 900;
+    away(s);
+    return s;
+  };
+  const s = ridden(5.9);
+  clock(s, 4, 5.95);
+  g.keepSled(s, spotOf, flat);
+  clock(s, 4, 6.1);
+  ok(!g.keepSled(g.deserialize(g.serialize(s)), spotOf, flat), "nor after a reload in between");
+  ok(!g.keepSled(s, spotOf, flat) && g.ownVehicle(s).x === 900, "a sled left just before the rounds is not taken home minutes later");
+  clock(s, 5, 6.1);
+  ok(g.keepSled(s, spotOf, flat) && g.standsAt(s, HOME), "it comes home the morning after");
+  const early = ridden(3);
+  clock(early, 4, 6.1);
+  ok(g.keepSled(early, spotOf, flat) && g.standsAt(early, HOME), "one left in the small hours comes home the same morning");
+  const sunk = ridden(5.9);
+  g.driveOf(sunk).vehicles = [];
+  g.keepSled(sunk, spotOf, flat);
+  clock(sunk, 4, 6.1);
+  ok(g.keepSled(sunk, spotOf, flat) && g.standsAt(sunk, HOME), "one sunk just before the rounds is back in the morning, as promised");
+}
 for (const [what, harm] of [
   ["wrecked", { damage: 80 }],
   ["flipped", { flip: { rest: true } }],
@@ -155,6 +186,33 @@ for (const [what, harm] of [
   g.driveOf(s).vehicles = [];
   tomorrow(s);
   ok(g.keepSled(s, spotOf, flat) && g.standsAt(s, HOME), "and the sled comes the morning after it is free");
+}
+for (const [what, harm, told] of [
+  ["wrecked", { damage: 80 }, 1],
+  ["flipped", { flip: { rest: true } }, 1],
+  ["sound", {}, 0],
+]) {
+  const s = owner();
+  Object.assign(g.ownVehicle(s), { x: 900, ...harm });
+  g.driveOf(s).vehicles.push({ id: 99, kind: "car", x: 1, z: 1 });
+  away(s);
+  tomorrow(s);
+  s.events = [];
+  g.keepSled(s, spotOf, flat);
+  g.keepSled(s, spotOf, flat);
+  ok(g.ownVehicle(s).x === 900 && s.events.length === told, `${what} with its place taken: ${told ? "the player is told once" : "it stays without a word"}`);
+}
+{
+  const still = { speed: 0 };
+  ok(!g.isMoving(still) && g.isMoving({ speed: -2 }), "a sled that rolls is moving, one that stands is not");
+  ok(
+    ["loose", "rolling", "air"].every((k) => g.isMoving({ ...still, [k]: true })),
+    "so is one sliding, rolling or in the air",
+  );
+  ok(
+    g.isMoving({ speed: 0, loose: true, flip: { rest: false } }) && !g.isMoving({ speed: 0, loose: true, flip: { rest: true } }),
+    "a flipped sled is moving until it rests",
+  );
 }
 for (const [i, q] of g.SLED_PAINTS.entries()) {
   const s = fresh();

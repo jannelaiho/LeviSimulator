@@ -17,6 +17,8 @@ const HOME_M = 2.5;
 const SEEN_M = 60;
 /** game minutes past midnight when the neighbour does the rounds: a sled left outside a bar is still there at closing time */
 const ROUNDS_MIN = 6 * 60;
+/** game minutes: ridden this shortly before the rounds, it counts as ridden that morning */
+const REST_MIN = 120;
 /** a wreck this bad cannot be ridden home by a neighbour */
 const WRECKED = 50;
 
@@ -35,7 +37,7 @@ export type SpotOf = (cabin: string) => SledSpot | null;
 
 export const sledOf = (s: SimState): OwnSled | null => (s as WithSled).ownSled ?? null;
 
-const sledDay = (s: SimState): number => Math.floor((s.time - ROUNDS_MIN) / 1440) + 1;
+const sledDay = (s: SimState, ahead = 0): number => Math.floor((s.time + ahead - ROUNDS_MIN) / 1440) + 1;
 
 export function ownVehicle(s: SimState): VehicleState | null {
   for (const v of driveOf(s).vehicles) if (v.own) return v;
@@ -97,6 +99,9 @@ export function buySled(s: SimState, cabin: string, paint: number, at: SledSpot,
 const isLost = (v: VehicleState | null): boolean => !v || !!v.impounded;
 const isBroken = (v: VehicleState): boolean => v.damage >= WRECKED || !!v.flip;
 
+/** Still sliding or tumbling. A sled that came to rest on its side keeps `loose`, so that alone says nothing. */
+export const isMoving = (v: VehicleState): boolean => !v.flip?.rest && (Math.abs(v.speed) > 0.1 || !!v.loose || !!v.rolling || !!v.air);
+
 export const fetchPrice = (s: SimState): number => {
   const v = ownVehicle(s);
   return !v || isLost(v) || isBroken(v) ? RESCUE_PRICE : FETCH_PRICE;
@@ -129,12 +134,13 @@ export function keepSled(s: SimState, spotOf: SpotOf, w: SimWorld): boolean {
   const d = driveOf(s);
   const v = ownVehicle(s);
   const today = sledDay(s);
-  if (o.day > today) o.day = today;
   if (v && d.current === v.id) {
-    o.day = today;
+    o.day = sledDay(s, REST_MIN);
     return false;
   }
   const lost = isLost(v);
+  const broken = !!v && isBroken(v);
+  if (o.day > today && (lost || broken || o.day > sledDay(s, REST_MIN))) o.day = today;
   if (lost && !o.gone) {
     o.gone = true;
     s.events.push({
@@ -147,7 +153,7 @@ export function keepSled(s: SimState, spotOf: SpotOf, w: SimWorld): boolean {
   if (today <= o.day) return false;
   const at = spotOf(o.cabin);
   if (!at) return false;
-  if (v && !lost && !isBroken(v) && standsAt(s, at)) {
+  if (v && !lost && !broken && standsAt(s, at)) {
     o.day = today;
     return false;
   }
@@ -155,11 +161,12 @@ export function keepSled(s: SimState, spotOf: SpotOf, w: SimWorld): boolean {
   const near = (x: number, z: number): boolean => Math.hypot(p.x - x, p.z - z) < SEEN_M;
   if (!s.interior && near(at.x, at.z)) return false;
   // indoors too: a sound sled outside the building the player is in is their way home
-  if (v && !lost && near(v.x, v.z) && !(s.interior && isBroken(v))) return false;
+  if (v && !lost && near(v.x, v.z) && !(s.interior && broken)) return false;
   if (beingTowed(s, v)) return false;
   if (blocked(s, at)) {
     o.day = today;
-    if (lost) toast(s, `The neighbour came by with your ${SLED_NAME}, but something is parked on its place. Move it and he tries again tomorrow.`, "bad");
+    if (lost || broken)
+      toast(s, `The neighbour came by with your ${SLED_NAME}, but something is parked on its place. Move it and he tries again tomorrow.`, "bad");
     return true;
   }
   bringHome(s, o, at, w);

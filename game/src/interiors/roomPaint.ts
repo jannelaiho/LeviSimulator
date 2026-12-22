@@ -12,6 +12,7 @@ export const ROOM_PAINTS = {
   heaven: { wall: "#38557c", floor: "#8b7a63", ceil: "#22365c" },
   tar: { wall: "#51443a", floor: "#94805f", ceil: "#3d332b" },
   barn: { wall: "#979084", floor: "#a08d6c", ceil: "#6f675a" },
+  piglet: { wall: "#b98078", floor: "#86705a", ceil: "#e0d2c0" },
   harbour: { wall: "#3f6f78", floor: "#9a8a6e", ceil: "#c6cbc4" },
 } as const satisfies Record<string, { wall: string; floor: string; ceil: string }>;
 

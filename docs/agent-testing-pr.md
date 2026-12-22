@@ -16,7 +16,8 @@ to pick: [agent-testing.md](agent-testing.md). Running them safely: [agent-testi
 - Of two pull requests that conflict with each other, the one whose first clean review is older merges first. `test:pr` stops
   before its browser tests when another one goes first (`tools/merge-order.sh`, about 2 seconds) and names it: wait for its merge,
   merge `main` in, have the conflict reviewed, then run. `--ignore-order` is for a first one that is stuck. It also stops when
-  your branch conflicts with `main` itself: merge `main` in and have the conflict reviewed.
+  your branch conflicts with `main` itself: merge `main` in and have the conflict reviewed. A conflict in documents alone (Markdown
+  that is not an agent rule) only warns, since resolving it keeps the review and the record.
 - **Optional: run E2E on the owner's Mac.** With the owner's go-ahead, a cloud thread can start a Remote Control
   session on their Mac (folder `LeviSimulator`) and run `npm run test:pr` or `tools/run-e2e.sh` there: the browsers
   use the real GPU, 2 workers fit, and the out-of-memory crashes of the software-WebGL cloud container do not

@@ -13,11 +13,13 @@ const NOON = cloth("#a7c7d6", "#dfe6e6");
 const AFTERNOON = cloth("#b9bd83", "#e2e3c6");
 const OVERCAST = cloth("#b7c4c6", "#dde3e1");
 const SNOWING = cloth("#a9b8bc", "#a9b8bc");
-const STORM = cloth("#9dacb1", "#9dacb1");
+const STORM = cloth("#8799a1", "#8799a1");
+const WHITEOUT = cloth("#e6e8e4", "#e6e8e4");
 export const NIGHT = cloth("#27435c", "#3d6079");
 const NIGHT_OVERCAST = cloth("#32495a", "#446073");
 const NIGHT_SNOWING = cloth("#3d5566", "#3d5566");
 const NIGHT_STORM = cloth("#485f6e", "#485f6e");
+const NIGHT_WHITEOUT = cloth("#6d818c", "#6d818c");
 export const INDOOR = cloth(INKS.corridor, INKS.corridor);
 
 const FORENOON_ENDS_H = 10.4;
@@ -27,7 +29,10 @@ const SWAP_S = 1.6;
 const CURTAIN_S = 3;
 
 /** What the sky says, written by `onSky`. */
-export const AIR = { hours: 12, cloud: 0, snow: 0, storm: 0, aurora: 0, wind: 0, fogFar: 5000, sun: new THREE.Vector4() };
+export const AIR = { hours: 12, cloud: 0, snow: 0, storm: 0, whiteout: 0, aurora: 0, wind: 0, fogFar: 5000, sun: new THREE.Vector4() };
+
+/** How far one can see, in metres. */
+const SIGHT = { cloud: 1500, snow: 150, storm: 58, whiteout: 40 };
 
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -54,13 +59,15 @@ export class Backdrop {
   private grey = false;
   private snowing = false;
   private storming = false;
+  private white = false;
   private seen: boolean | null = null;
 
   update(dt: number, night: number, outdoor: boolean): void {
     this.dark = held(this.dark, night, 0.55);
     this.storming = held(this.storming, AIR.storm, 0.45);
+    this.white = held(this.white, AIR.whiteout, 0.45);
     this.snowing = held(this.snowing, AIR.snow, 0.12) || this.storming;
-    this.grey = held(this.grey, AIR.cloud, 0.6) || this.snowing;
+    this.grey = held(this.grey, AIR.cloud, 0.42) || this.snowing;
     const cut = this.seen !== outdoor;
     this.seen = outdoor;
     const k = cut ? 1 : 1 - Math.exp(-dt / SWAP_S);
@@ -72,12 +79,22 @@ export class Backdrop {
     this.lid += ((this.grey ? 1 : 0) - this.lid) * k;
     this.clouds += (smooth(AIR.cloud, 0.05, 0.6) - this.clouds) * k;
     this.veil += (veil - this.veil) * k;
-    this.reach += (veil / AIR.fogFar - this.reach) * k;
+    const haze = outdoor
+      ? Math.max(
+          veil / AIR.fogFar,
+          smooth(AIR.cloud, 0.3, 0.6) / SIGHT.cloud,
+          (veil * AIR.snow) / SIGHT.snow,
+          smooth(AIR.storm, 0.1, 0.8) / SIGHT.storm,
+          smooth(AIR.whiteout, 0.1, 0.8) / SIGHT.whiteout,
+        )
+      : 0;
+    this.reach += (haze - this.reach) * k;
     this.curtain += (smooth(AIR.aurora, 0.06, 0.45) * (1 - this.lid) - this.curtain) * (cut ? 1 : 1 - Math.exp(-dt / CURTAIN_S));
     this.slide = (this.slide + dt * (0.0012 + 0.0004 * AIR.wind)) % (Math.PI * 2);
   }
 
   private pick(): Cloth {
+    if (this.white) return this.dark ? NIGHT_WHITEOUT : WHITEOUT;
     if (this.storming) return this.dark ? NIGHT_STORM : STORM;
     if (this.snowing) return this.dark ? NIGHT_SNOWING : SNOWING;
     if (this.grey) return this.dark ? NIGHT_OVERCAST : OVERCAST;

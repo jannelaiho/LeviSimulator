@@ -1,9 +1,9 @@
 export const HOLD_SKIP_S = 0.9;
 export const RELEASE = ["keyup", "pointerup", "pointercancel", "mouseup", "touchend", "touchcancel"] as const;
 
-const CSS = `.hold-skip{position:absolute;left:50%;bottom:calc(11vh + env(safe-area-inset-bottom,0px));width:min(220px,50vw);transform:translateX(-50%);z-index:5;pointer-events:none;opacity:0;transition:opacity .25s;text-align:center;color:#fff;font:500 12px/1 var(--f-body,system-ui);letter-spacing:.02em}
+const CSS = `.hold-skip{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));top:0;height:10vh;display:flex;flex-direction:column;justify-content:center;z-index:5;pointer-events:none;opacity:0;transition:opacity .15s;text-align:right;color:#fff;font:500 15px/1 var(--f-body,system-ui);letter-spacing:.02em}
 .hold-skip.on{opacity:1}
-.hold-skip b{display:block;height:3px;margin-top:7px;background:#ffffff40;border-radius:2px;overflow:hidden}
+.hold-skip b{display:block;height:3px;margin-top:6px;background:#ffffff40;border-radius:2px;overflow:hidden}
 .hold-skip b i{display:block;height:100%;width:100%;background:#fff;transform-origin:left;transform:scaleX(0)}`;
 
 export class HoldSkip {
@@ -84,13 +84,21 @@ export function filmPlaying(): boolean {
   return false;
 }
 
+export function filmRunning(active: () => boolean): () => void {
+  films.push(active);
+  return () => {
+    const at = films.indexOf(active);
+    if (at >= 0) films.splice(at, 1);
+  };
+}
+
 export function bindHoldSkip(app: HTMLElement, active: () => boolean, ready: () => boolean, onSkip: () => void): BoundHold {
   let swallowUntil = 0;
   const hold = new HoldSkip(app, () => {
     if (active()) onSkip();
     swallowUntil = performance.now() + HELD_SWALLOW_MS;
   });
-  films.push(active);
+  const forget = filmRunning(active);
   const swallow = (e: Event): void => {
     if (!active()) {
       if (performance.now() < swallowUntil && e.type !== "keydown") {
@@ -113,8 +121,7 @@ export function bindHoldSkip(app: HTMLElement, active: () => boolean, ready: () 
   return {
     hold,
     dispose() {
-      const at = films.indexOf(active);
-      if (at >= 0) films.splice(at, 1);
+      forget();
       for (const t of TAKEN) window.removeEventListener(t, swallow, { capture: true });
       for (const t of RELEASE) window.removeEventListener(t, release, true);
       hold.dispose();

@@ -724,7 +724,7 @@ export class Net {
       this.onHitByPlayer?.(k, an, ax, az, weapon, attacker);
       if (performance.now() - this.hitToastT > 4000 && !weapon) {
         this.hitToastT = performance.now();
-        this.o.toast({ text: `${an} ${k === "shove" ? "shoved" : k === "haymaker" ? "haymakered" : "punched"} you! Hit back with LMB.`, kind: "bad" });
+        this.o.toast({ text: `${an} ${k === "shove" ? "shoved" : k === "haymaker" ? "haymakered" : "punched"} you! Hit back with F.`, kind: "bad" });
       }
       return;
     }

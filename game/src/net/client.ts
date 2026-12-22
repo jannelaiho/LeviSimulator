@@ -167,6 +167,14 @@ export class NetClient {
     this.open();
   }
 
+  get outdated(): boolean {
+    return this.fatal;
+  }
+
+  get trying(): boolean {
+    return !this.stopped && !this.fatal && !this.isOnline;
+  }
+
   stop(): void {
     this.stopped = true;
     clearTimeout(this.retryTimer);

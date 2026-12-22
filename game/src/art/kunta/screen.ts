@@ -101,6 +101,7 @@ void main() {
     if ( uOutdoor > 0.5 ) {
       // smoke and the like: cut out as one flat puff with an outline
       c = backcloth( v, 2.0 * uProj.y / uRes.y );
+      vec3 bare = c;
       float puff = puffAt( g );
       vec3 own = g.rgb / max( g.a, 0.01 );
       bool dyed = max( own.r, max( own.g, own.b ) ) - min( own.r, min( own.g, own.b ) ) > 0.25;
@@ -117,6 +118,8 @@ void main() {
       c = mix( c, LINE, ( hi - lo ) * step( dp, 1.0 ) );
       // the soft rim of a house is lost in the snow together with the house
       if ( close > w0 * 1.01 ) c = mix( c, uSky, sheets( uReach / close ) );
+      // and so are specks with nothing solid beside them, the tips of far trees
+      else c = mix( c, bare, ( 1.0 - lo ) * smoothstep( 0.003, 0.006, uReach ) );
     } else c = g.rgb; // a room brings its own backdrop (rooms.ts), with whatever hangs in the air in front of it
   } else {
     if ( uOutdoor > 0.5 ) c = mix( c, ${glsl(INKS.paper)}, 0.4 * smoothstep( 45.0, 320.0, dist ) );

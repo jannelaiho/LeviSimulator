@@ -63,7 +63,7 @@ interface Flare {
   landed: boolean;
 }
 
-const SHOUTS = ["AMPUU! (He's shooting!)", "Poliisi! POLIISI!", "Hullu turisti! (Crazy tourist!)", "Get down!", "Mitä helvettiä?!", "Run!"];
+const SHOUTS = ["Joku ampuu! (Someone's shooting!)", "Poliisi! POLIISI!", "Hullu turisti! (Crazy tourist!)", "Get down!", "Mitä helvettiä?!", "Run!"];
 const HIT_LINES = ["Aaargh!", "Perkele!", "I'm hit!", "Ow! OW!"];
 const FLARE_LINES = ["HOT! HOT!", "My jacket!", "Aaah, it burns!", "Is that a flare?!"];
 

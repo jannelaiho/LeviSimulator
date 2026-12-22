@@ -1,5 +1,6 @@
 import { apiAddress } from "../net/serverAddress";
 import { drawFiltered } from "../canvasFilter";
+import { dateOf } from "../daily/clock";
 import type { Net } from "../net";
 import { FEED_CAPTION_MAX, FEED_COMMENT_MAX, FEED_KEY_RE, FEED_PAGE, type FeedComment, type FeedPost, readCommentPush } from "../net/feedProto";
 import { addSettingToggle } from "../ui/audioSettings";
@@ -322,7 +323,7 @@ export class FrostaFeed {
     const counts = now - this.st.counted >= FEED_COUNT_GAP_MS;
     if (counts) this.st.counted = now;
     this.save();
-    stat({ k: "post", day: new Date(now).toISOString().slice(0, 10), counts, subject, moments });
+    stat({ k: "post", day: dateOf(now), counts, subject, moments });
     this.newest = Math.max(this.newest, id);
   }
 

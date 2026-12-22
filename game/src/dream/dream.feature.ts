@@ -15,7 +15,7 @@ export default defineFeature("dream", {
     const net = ctx.get("net");
     const view = new DreamView({ scene: ctx.scene, heightAt: (x, z) => ctx.world.heightAt(x, z) }, () => net.remotes.root);
     ctx.onTick("beforeStep", (t) => tickDream(t.state, t.input, ctx.simWorld, t.dt));
-    ctx.onFrame("sky", (f) => view.frame(f.state));
+    ctx.onFrame("sky", (f) => view.frame(f.state, ctx.playing(), ctx.ui.overlayOpen() || !ctx.controls.enabled));
     ctx.onFrame("afterNpcs", () => view.hideCrowd(ctx.npcs.root));
     ctx.onPromptOverride((s) => view.prompt(s));
     ctx.debug("dream", {

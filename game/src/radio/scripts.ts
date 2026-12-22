@@ -154,7 +154,7 @@ function policeLine(r: R, w: RadioWorld, it: Item): string {
     "Poliisi remind visitors that urinating in the snow is visible. For days.",
     "Poliisi remind drivers that a glögi is a drink. Two glögis is a taxi.",
     "Poliisi notice: the person selling lift passes to reindeer has been spoken to. So have the reindeer.",
-    "Poliisi remind everyone that a kicksled has no reverse gear, no lights and no excuses.",
+    "Poliisi remind everyone that a kick sled has no reverse gear, no lights and no excuses.",
     "Poliisi notice: the noise complaint from the fell was the wind. The wind has been given a warning.",
   ]);
 }

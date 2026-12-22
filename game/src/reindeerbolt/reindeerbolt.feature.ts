@@ -370,7 +370,7 @@ export default defineFeature("reindeerbolt", {
     const mark = (on: boolean): void => {
       if (on === marked) return;
       marked = on;
-      events.setErrand("bolt", on ? target : null);
+      events.setErrand("bolt", on ? target : null, true);
     };
     const person = (s: SimState): typeof at | null => {
       if (s.interior || s.blackout || GONE.has(s.player.mode)) return null;

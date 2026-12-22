@@ -41,7 +41,7 @@ export default {
     },
   },
   models: {
-    tree: (type, lod) => mangaTree(type as 0 | 1 | 2 | 3, lod > 0),
+    tree: (type, lod) => mangaTree(type as 0 | 1 | 2 | 3, lod === 1),
     treeCards: mangaImpostor,
     villageSpruce: () => mangaSpruce(5),
     playerCarries: gigGear,

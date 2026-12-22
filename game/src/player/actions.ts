@@ -124,17 +124,10 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
 const NEVER_BEFORE_GIVING = new Set(["voice-mute", "pee", "pee:urgent"]);
 const THEFT = /^(Steal|Hijack)\b/;
 const TAXI_NEAR = 4;
-const CAR_DOOR = 1.3;
-function beatsGiving(e: Avail, giving: Avail, s: SimState): boolean {
-  const { a, label } = e;
-  if (!label || PEOPLE.has(a.id)) return false;
-  if (a.id === "vehicle" && THEFT.test(label)) return atCarDoor(e, giving, s);
-  return a.ambient ? (giving.a.aim?.(s) ?? 0) < AIM_STEAL : !a.minor;
-}
-function atCarDoor(car: Avail, giving: Avail, s: SimState): boolean {
-  const door = targetCost(car, s);
-  const friend = targetCost(giving, s);
-  return !!door && !!friend && door.d <= CAR_DOOR && door.c < friend.c;
+const isTheft = ({ a, label }: Avail): boolean => a.id === "vehicle" && THEFT.test(label);
+function beatsGiving(e: Avail, faced: boolean): boolean {
+  if (!e.label || PEOPLE.has(e.a.id) || isTheft(e)) return false;
+  return e.a.ambient ? !faced : !e.a.minor;
 }
 function firstWithout(rest: Avail[], s: SimState): Avail | undefined {
   const real = rest.filter((e) => !e.a.minor);
@@ -148,7 +141,7 @@ function giveWay(out: Avail[], s: SimState): void {
   if (!giving) return;
   const rest = out.filter((e) => e !== giving && !NEVER_BEFORE_GIVING.has(e.a.id));
   const next = firstWithout(rest, s);
-  if (!next || !beatsGiving(next, giving, s)) return;
+  if (!next || !beatsGiving(next, (giving.a.aim?.(s) ?? 0) >= AIM_STEAL)) return;
   yieldAlt = giving;
   out.length = 0;
   out.push(...rest);
@@ -196,9 +189,13 @@ let heldUnder: ContextAction | null = null;
 let heldOver: ContextAction | null = null;
 const NO_ACTION: ContextAction = { id: "", priority: 0, label: () => null, run: () => false };
 const underAlt: { a: ContextAction; label: string; hold?: boolean } = { a: NO_ACTION, label: "", hold: true };
+function ownHold(a: ContextAction, s: SimState): string | null {
+  if (!a.hold || !a.holdLabel || (rival && rival.for === a && rival.alt.a.yields)) return null;
+  return a.holdLabel(s);
+}
 function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: string; hold?: boolean } | null {
-  if (a.hold && a.holdLabel && a.holdLabel(s)) return null;
-  if (heldUnder && heldUnder !== a && (a.ambient || (a === heldOver && !yieldAlt))) {
+  if (ownHold(a, s)) return null;
+  if (heldUnder && heldUnder !== a && (a.ambient || a === heldOver)) {
     const l = heldUnder.holdLabel ? heldUnder.holdLabel(s) : null;
     if (l) {
       underAlt.a = heldUnder;
@@ -333,8 +330,9 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   const w = cand[0],
     win = w.e;
   // the runner-up: a different thing (two bands of one seat, same spot or label, don't count)
-  const run = cand.find((q, k) => k > 0 && q.d <= RIVAL_NEAR && q.e.label !== win.label && Math.hypot(q.x - w.x, q.z - w.z) > 0.3);
-  if (run && !(win.a.hold && win.a.holdLabel && win.a.holdLabel(s))) {
+  const friend = isTheft(win) ? cand.find((q) => q.e.a.yields && q.d <= RIVAL_NEAR) : undefined;
+  const run = friend ?? cand.find((q, k) => k > 0 && q.d <= RIVAL_NEAR && q.e.label !== win.label && Math.hypot(q.x - w.x, q.z - w.z) > 0.3);
+  if (run && (friend || !(win.a.hold && win.a.holdLabel && win.a.holdLabel(s)))) {
     const label = run.e.a.raw ? rawLabel(run.e.label) : run.e.label;
     if (label) rival = { for: win.a, alt: { a: run.e.a, label } };
   }
@@ -459,7 +457,7 @@ export function promptFor(key: ActionKey, s: SimState, now = performance.now() /
   const { a, label } = top;
   const parts: string[] = [];
   if (label) parts.push(a.raw ? label : `<b>${key}</b>: ${label}`);
-  const hl = a.hold && a.holdLabel ? a.holdLabel(s) : null;
+  const hl = ownHold(a, s);
   if (hl) parts.push(`<b>Hold ${key}</b>: ${hl}`);
   else if (key === "E" && !lastPick?.stale) {
     const alt = holdAlt(a, s);
@@ -500,7 +498,7 @@ export class ActionKeys {
     if (!list.length) return false;
     const a = list[0].a;
     a.pressed?.(s);
-    const hl = a.hold && a.holdLabel ? a.holdLabel(s) : undefined;
+    const hl = a.hold && a.holdLabel ? ownHold(a, s) : undefined;
     const quietHold = !!a.hold && !!a.holdLabel && !hl && key === "E" && !!holdAlt(a, s);
     // a hold that is not on offer (holdLabel null) runs nothing: a long press is then just the tap
     if (a.hold && hl !== null && !quietHold) {

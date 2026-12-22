@@ -75,6 +75,9 @@ export interface Line {
 type R = () => number;
 const pick = <T>(r: R, a: readonly T[]): T => a[Math.floor(r() * a.length) % a.length];
 
+/** the next of `a` each time the day comes to an item of this kind, so that nothing is said twice in an hour */
+const turn = <T>(it: Item, a: readonly T[]): T => a[((it.nth + it.start / 86400) | 0) % a.length];
+
 function temp(w: RadioWorld): string {
   return `${w.tempC < 0 ? "minus " : ""}${Math.abs(Math.round(w.tempC))}`;
 }
@@ -142,14 +145,17 @@ function trafficLine(r: R, w: RadioWorld): string {
   ]);
 }
 
-function policeLine(r: R, w: RadioWorld): string {
+function policeLine(r: R, w: RadioWorld, it: Item): string {
   const c = w.crimes[0];
   if (c && c.ago < 40)
     return `Poliisi notice: ${c.what}${c.who ? `, ${c.who} is described as a person of interest` : ""}. ${pick(r, ["The poliisi ask the public not to approach. Or applaud.", "The poliisi say they have a lead. They do not.", "If you are that person: please turn the music down."])}`;
-  return pick(r, [
+  return turn(it, [
     "Poliisi notice: a quiet day. One snowman reported missing; foul play is not suspected.",
     "Poliisi remind visitors that urinating in the snow is visible. For days.",
     "Poliisi remind drivers that a glögi is a drink. Two glögis is a taxi.",
+    "Poliisi notice: the person selling lift passes to reindeer has been spoken to. So have the reindeer.",
+    "Poliisi remind everyone that a kicksled has no reverse gear, no lights and no excuses.",
+    "Poliisi notice: the noise complaint from the fell was the wind. The wind has been given a warning.",
   ]);
 }
 
@@ -268,7 +274,7 @@ export function scriptFor(it: Item, w: RadioWorld): Line[] {
       texts.push(...weatherNow(r, w));
       texts.push(liftsLine(r, w));
       texts.push(trafficLine(r, w));
-      texts.push(policeLine(r, w));
+      texts.push(policeLine(r, w, it));
       if (w.season === "nye") texts.push("A reminder: fireworks are pointed at the sky, not at the hotel.");
       else if (w.season === "xmas") texts.push("Christmas markets are open. The glögi is hot and the prices are hotter.");
       break;
@@ -285,16 +291,18 @@ export function scriptFor(it: Item, w: RadioWorld): Line[] {
           ]),
         );
       texts.push(
-        pick(r, [`It is ${w.clock}, ${temp(w)} degrees.`, `${w.clock} on ${S.name}. ${Temp(w)} outside.`, `${Temp(w)} degrees. Wear the other hat as well.`]),
+        turn(it, [`It is ${w.clock}, ${temp(w)} degrees.`, `${w.clock} on ${S.name}. ${Temp(w)} outside.`, `${Temp(w)} degrees. Wear the other hat as well.`]),
       );
       texts.push(
-        pick(r, [
+        turn(it, [
           "A listener asks if the aurora can be heard. No. Please stop listening to it.",
           "A reminder that the sauna is not a place for business calls.",
           "I have been asked to say that the lost-and-found box is now full. Of mittens.",
           "If you are skiing while listening to this: please don't.",
           "Kippis to everyone in the gondola. Yes, all of you. I can hear you.",
           "In the studio today: me, a kettle and a reindeer-skin rug that judges me.",
+          "Somebody has written in to say the music is too cheerful. We are looking into it.",
+          "The studio window has frozen shut. This is good news for the neighbours.",
         ]),
       );
       if (next)
@@ -383,7 +391,7 @@ function special(it: Item, r: R, w: RadioWorld): string[] {
       return ["Today's results.", ...rs.map((x) => `${x.what}: ${x.value}${x.who ? `, by ${x.who}` : ""}.`), "Congratulations. Now have a sit-down."];
     }
     default:
-      return ["Traffic and travel.", trafficLine(r, w), policeLine(r, w)];
+      return ["Traffic and travel.", trafficLine(r, w), policeLine(r, w, it)];
   }
 }
 
@@ -405,16 +413,39 @@ function adLines(it: Item, r: R, w: RadioWorld): Line[] {
       break;
     }
     case "hire":
-      texts.push("Skis too long? Boots too tight? Life too short?", "Rent everything at the ski hire. Return it in one piece. Ideally.");
+      texts.push(
+        ...turn(it, [
+          ["Skis too long? Boots too tight? Life too short?", "Rent everything at the ski hire. Return it in one piece. Ideally."],
+          ["Your own skis are at home, dry and safe. Clever skis.", "Ours are at the ski hire, and they have seen it all. Ask for a helmet too."],
+          ["Never skied before? Neither had the last forty people.", "The ski hire. We adjust the bindings. You adjust your expectations."],
+        ]),
+      );
       break;
     case "tow":
-      texts.push("On your roof again? Call Hinaus-Pertti.", "He'll get you back on your wheels. Eventually. Card accepted, judgement free of charge.");
+      texts.push(
+        ...turn(it, [
+          ["On your roof again? Call Hinaus-Pertti.", "He'll get you back on your wheels. Eventually. Card accepted, judgement free of charge."],
+          ["Is your car in a ditch? Is the ditch in Lapland?", "Hinaus-Pertti knows the ditch. Hinaus-Pertti has pulled your cousin out of it."],
+          ["Hinaus-Pertti tows cars, vans and the occasional pride.", "Stay with the vehicle. He will find you by the shouting."],
+        ]),
+      );
       break;
     case "kiosk":
-      texts.push("The kiosk: sausages, batteries, emergency mittens.", "Open while you still have money.");
+      texts.push(
+        ...turn(it, [
+          ["The kiosk: sausages, batteries, emergency mittens.", "Open while you still have money."],
+          ["Forgot something? The kiosk remembers.", "Lip balm, crisps and one pair of sunglasses. Be quick about the sunglasses."],
+          ["Today at the kiosk: a sausage. Tomorrow at the kiosk: the same sausage.", "Come today."],
+        ]),
+      );
       break;
     default:
-      texts.push("Sauna this evening? Of course you are.", "Löyly, vihta, a swim in the avanto. Your heart will thank you, after it restarts.");
+      texts.push(
+        ...turn(it, [
+          ["Sauna this evening? Of course you are.", "Löyly, vihta, a swim in the avanto. Your heart will thank you, after it restarts."],
+          ["Cold? Tired? Slightly bent? There is a room for that and it is ninety degrees.", "The sauna. No phones, no shoes, no small talk."],
+        ]),
+      );
       break;
   }
   return spread(texts, it.dur, who, 0.4);

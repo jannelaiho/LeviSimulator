@@ -49,7 +49,6 @@ function openDb() {
 
 const DAY = 20_800;
 const T0 = 1_000_000_000;
-const MIN = 60_000;
 let now = T0;
 let day = DAY;
 let db = openDb();

@@ -121,11 +121,13 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
   if (key === "E") keepHoldUnder(out, s);
   return out;
 }
+const NEVER_BEFORE_GIVING = new Set(["voice-mute", "pee", "pee:urgent"]);
+const TAXI_NEAR = 4;
 function giveWay(out: Avail[], s: SimState): void {
   const i = out.findIndex((e) => e.a.yields);
   if (i < 0) return;
   const faced = (out[i].a.aim?.(s) ?? 0) >= AIM_STEAL;
-  const wanted = out.some((e, k) => k !== i && !!e.label && !PEOPLE.has(e.a.id) && (e.a.ambient ? !faced : !e.a.minor));
+  const wanted = out.some((e, k) => k !== i && !!e.label && !PEOPLE.has(e.a.id) && !NEVER_BEFORE_GIVING.has(e.a.id) && (e.a.ambient ? !faced : !e.a.minor));
   if (wanted) yieldAlt = out.splice(i, 1)[0];
 }
 function keepHoldUnder(list: Avail[], s: SimState): void {
@@ -292,7 +294,7 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   if (cand.length < 2) return list;
   if (cand.some((q) => q.e.a.id === "door" && (q.faced || q.d < DOOR_TOUCH))) for (const q of cand) if (q.e.a.id === "crime:pickpocket") q.c += 1e3;
   if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
-  for (const q of cand) if (q.e.a.id === "vehicle" && q.e.label.startsWith("Get in the taxi")) q.c = -2;
+  for (const q of cand) if (q.d < TAXI_NEAR && q.e.a.id === "vehicle" && q.e.label.startsWith("Get in the taxi")) q.c = -2;
   if (hasAction(cand, "conga:join")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   // are about equal, so the prompt already showing kept E: walking up before they lit up never offered it.
   if (hasAction(cand, "bum")) for (const q of cand) if (q.e.a.id === "talk") q.c += 1e3;

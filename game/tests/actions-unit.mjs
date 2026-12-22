@@ -273,9 +273,19 @@ try {
       ok(tapped() === "give", `a hold-only snow action does not take the tap from giving (${log.at(-1)})`);
       ok(held() === "roll", `and its own hold still works beside a friend (${log.at(-1)})`);
       clear();
-      offer("vehicle", 200, { label: () => "Get in the taxi", at: () => ({ x: 9, z: 9 }) });
+      offer("vehicle", 200, { label: () => "Get in the taxi", at: () => ({ x: 2, z: 2 }) });
       offer("door", 900, { at: () => ({ x: 0, z: -1 }) });
       ok(tapped() === "vehicle", `the taxi you ordered gets E before the door behind it (${log.at(-1)})`);
+      clear();
+      offer("vehicle", 200, { label: () => "Get in the taxi", at: () => ({ x: 5, z: 5 }) });
+      offer("door", 900, { at: () => ({ x: 0, z: -1 }) });
+      ok(tapped() === "door", `a taxi across the yard leaves E to the door you face (${log.at(-1)})`);
+      for (const id of ["voice-mute", "pee"]) {
+        clear();
+        offer("give", 900, { yields: true });
+        offer(id, 400);
+        ok(tapped() === "give", `${id} does not take E from giving (${log.at(-1)})`);
+      }
     } finally {
       clear();
     }

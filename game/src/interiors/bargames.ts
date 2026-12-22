@@ -58,7 +58,7 @@ export class BarGames {
     return c ? (c.busy ? "" : c.arm.available(s) ? `💪 ${c.arm.offer(s)}` : null) : null;
   }
 
-  /** the prompt line for the game E would start here, or null when there is none */
+  /** "" while a game runs: nothing else may show then */
   prompt(s: SimState): string | null {
     const label = this.dartsLabel(s) ?? this.armLabel(s);
     return label ? `<b>E</b>: ${label}` : label;

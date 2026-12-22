@@ -1129,7 +1129,6 @@ export class MooseHerd {
     }
     if (m.t <= 0 && m.who !== 0 && m.bluffs >= FRIEND_BLUFFS) {
       this.setState(m, "leave");
-      this.tellHere("calmLeave", m);
       return;
     }
     if (m.t <= 0 && onFoot && dThreat < thr) {

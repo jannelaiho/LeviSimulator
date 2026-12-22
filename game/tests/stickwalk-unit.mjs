@@ -4,7 +4,7 @@ import { installBrowserStubs } from "./helpers/browser.mjs";
 installBrowserStubs();
 const out = await build({
   stdin: {
-    contents: `export { newState } from "./src/sim/state.ts"; export { stepWalk } from "./src/sim/physics.ts"; export { MOOSE_CALM_SPEED } from "./src/npc/moose.ts";`,
+    contents: `export { newState } from "./src/sim/state.ts"; export { stepInside, stepWalk } from "./src/sim/physics.ts"; export { MOOSE_CALM_SPEED } from "./src/npc/moose.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -48,4 +48,17 @@ const slow = speed(0.3);
 check(slow > 0.5 && slow < M.MOOSE_CALM_SPEED, `a stick pushed a little is slow enough for a moose (${slow.toFixed(1)} m/s)`);
 check(speed(0.02) > 0.5, "the smallest push still gets somewhere");
 check(Math.abs(speed(0.3, 0, true) - speed(1, 0, true)) < 0.01, "running is not slowed");
+
+const room = { ...world, interior: () => ({ seats: [], floorAt: () => 0, collide: () => false }) };
+function indoors(forward) {
+  const s = M.newState(0, 0, 1);
+  s.player.mode = "inside";
+  s.interior = { id: "v0", x: 0, y: 0, z: 0, yaw: 0, seat: -1 };
+  for (let i = 0; i < 180; i++) M.stepInside(s, { forward, right: 0, run: false, jump: false, camYaw: 0 }, room, 1 / 60);
+  return Math.hypot(s.player.vx, s.player.vz);
+}
+check(
+  indoors(0.3) > 0.4 && indoors(0.3) < indoors(1) * 0.6 && indoors(0.7) === indoors(1),
+  `indoors too (${indoors(0.3).toFixed(1)} of ${indoors(1).toFixed(1)} m/s)`,
+);
 if (failed) process.exit(1);

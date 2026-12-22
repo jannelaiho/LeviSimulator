@@ -81,7 +81,6 @@ export interface BarFightHooks {
   push(cmd: Command): void;
   say(text: string, x: number, y: number, z: number, who?: string, speaker?: Body): void;
   seatTaken(i: number): boolean;
-  /** what a tap of E does here when nobody fights */
   basePrompt?(s: SimState): string;
   busy?(): boolean;
 }

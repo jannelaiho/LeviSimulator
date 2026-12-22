@@ -28,6 +28,12 @@ export function inOwnRoom(s: SimState, id: string): boolean {
   return tok !== undefined && id.length === cabin.length + 1 + tok.length && id.endsWith(tok);
 }
 
+/** The private rooms this character holds a key to; empty until a room token exists. */
+export function ownRooms(s: SimState): string[] {
+  const tok = cabinOf(s).room;
+  return tok ? CABINS.filter((c) => hasKey(s, c.id)).map((c) => roomId(c.id, tok)) : [];
+}
+
 export function parseRoom(id: unknown): { cabin: string; token: string } | null {
   if (typeof id !== "string") return null;
   const i = id.indexOf(":");
@@ -89,6 +95,11 @@ export class Guests {
 
   withdrawn(host: number): void {
     for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host) this.drop(i);
+  }
+
+  /** The host's key to this room is gone (check-out, or another rent), so nobody follows the invitation any more. */
+  ended(host: number, room: unknown): void {
+    for (let i = this.passes.length - 1; i >= 0; i--) if (this.passes[i].host === host && this.passes[i].room === room) this.drop(i);
   }
 
   /** The newest pass into this cabin from a host who is still online, or null. Allocation-free. */

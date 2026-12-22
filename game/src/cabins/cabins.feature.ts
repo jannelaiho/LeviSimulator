@@ -33,7 +33,7 @@ import {
   type CabinDef,
 } from "./catalogue";
 import { drawnDoor } from "./door";
-import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, Guests, inOwnRoom, parseRoom, roomId, type Pass } from "./guests";
+import { CABIN_ACT, CABIN_QID, cabinOfRoom, decorMask, Guests, inOwnRoom, ownRooms, parseRoom, roomId, type Pass } from "./guests";
 import { CATALOGUE_AT, cabinLayout } from "./layout";
 
 declare module "../features/context" {
@@ -180,7 +180,7 @@ function roomAccess(ctx: AppContext, guests: Guests, placed: Placed[]) {
       layout: () => {
         const s = ctx.state();
         const own = cabinOf(s).room === r.token;
-        return cabinLayout(p.def.id, p.def.name, own ? shownDecor(s) : guests.decorOf(id), own ? findsOf(s) : guests.findsOf(id));
+        return cabinLayout(p.def.id, p.def.name, own ? shownDecor(s) : guests.decorOf(id), own ? findsOf(s) : guests.findsOf(id), !own);
       },
     };
   };
@@ -213,6 +213,27 @@ function decorSync(ctx: AppContext, guests: Guests) {
     sendDecor();
   };
 
+  let keys: string[] = [];
+  const ended = new Set<string>();
+  const tellEnded = () => {
+    const now = ownRooms(ctx.state());
+    for (const room of keys) if (!now.includes(room)) ended.add(room);
+    keys = now;
+    for (const room of ended) if (now.includes(room) || net.sendQuest("leave", CABIN_QID, [room])) ended.delete(room);
+  };
+  const guestIn = (room: string): boolean => {
+    for (const r of net.remotes.map.values()) if (r.cur?.interior === room) return true;
+    return false;
+  };
+  let hosting = "";
+  // a guest who reloaded has no pass, and takes decorations only from a host they see in the room
+  const greetGuests = () => {
+    const s = ctx.state();
+    const room = s.interior && inOwnRoom(s, s.interior.id) ? s.interior.id : "";
+    if (room && room !== hosting && parseRoom(room) && guestIn(room)) owed.add(room);
+    hosting = room;
+  };
+
   const social = ctx.get("social");
   guests.onDrop = (room) => interiors.removeRoom(room);
   const prevInvite = net.onInvite;
@@ -231,12 +252,14 @@ function decorSync(ctx: AppContext, guests: Guests) {
     const room = data[0];
     if (op === "join") {
       if (typeof room === "string" && inOwnRoom(ctx.state(), room) && room !== cabinOfRoom(room)) oweDecor(room);
+    } else if (op === "leave") {
+      guests.ended(id, room);
     } else if (op === "prog") {
       const inRoom = net.remotes.map.get(id)?.cur?.interior === room;
       if (guests.decorFrom(id, room, data[1], inRoom, data[2])) interiors.refreshRoom(room as string);
     }
   });
-  return { sendDecor, oweDecor };
+  return { sendDecor, oweDecor, tellEnded, greetGuests };
 }
 
 function doorMenu(ctx: AppContext, guests: Guests, placed: Placed[], rooms: Rooms, decor: Decor, asked: { room: string }) {
@@ -470,7 +493,7 @@ export default defineFeature("cabins", {
     const rooms = roomAccess(ctx, guests, placed);
     const decor = decorSync(ctx, guests);
     const { myRoom, refreshRooms } = rooms;
-    const { sendDecor } = decor;
+    const { sendDecor, tellEnded, greetGuests } = decor;
     const asked = { room: "" };
     const menu = doorMenu(ctx, guests, placed, rooms, decor, asked);
     const { doorRows, decorRows, pick } = menu;
@@ -517,7 +540,9 @@ export default defineFeature("cabins", {
       for (const p of placed) p.sign.show(hasKey(s, p.def.id));
       if (guests) {
         guests.prune(online);
+        tellEnded();
         sendDecor();
+        greetGuests();
         // a guest who reloaded inside someone's room has no decorations for it until they ask
         const it = s.interior;
         if (it && it.id !== asked.room && !inOwnRoom(s, it.id) && parseRoom(it.id) && net.sendQuest("join", CABIN_QID, [it.id])) asked.room = it.id;

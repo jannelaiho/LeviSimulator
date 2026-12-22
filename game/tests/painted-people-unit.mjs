@@ -7,7 +7,7 @@ installBrowserStubs();
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export { surfacePatch } from "./src/npc/body/shader.ts"; export { parseBody } from "./src/npc/body/mesh.ts";
+    contents: `export { depthPatch, surfacePatch } from "./src/npc/body/shader.ts"; export { parseBody } from "./src/npc/body/mesh.ts";
       export { drawnPeople, drawnPeopleVertex } from "./src/art/painted/people.ts"; export { ShaderLib } from "three";`,
     resolveDir: root,
     loader: "ts",
@@ -41,6 +41,9 @@ const today = { uniforms: {}, vertexShader: m.ShaderLib.standard.vertexShader, f
 m.surfacePatch(today, {}, joints);
 const fragment = m.drawnPeople(today.fragmentShader);
 const vertex = m.drawnPeopleVertex(today.vertexShader, today.fragmentShader);
+
+const shadow = { uniforms: {}, vertexShader: m.ShaderLib.depth.vertexShader, fragmentShader: "" };
+m.depthPatch(shadow, {}, joints);
 
 const body = (text, name) => {
   const start = text.indexOf(`void ${name}(`);
@@ -78,6 +81,8 @@ ok(!/uNpcTime/.test(body(fragment, "jacket")) && /blink/.test(body(fragment, "fa
 ok(!/grain\(vB \* [1-9]\d\d/.test(fragment), "no weave or grain");
 ok(vertex.includes("const vec2 SHOULDER = vec2(") && vertex.includes("const vec2 ARM_DIR = vec2("), "cloth is shaded with the body's own measures");
 ok(/vC2 = cell\(mat == 4 \? 83 : 81\)/.test(vertex), "brows take the colour of the hair, and a fringe shows the skin behind it");
+const cast = m.drawnPeopleVertex(shadow.vertexShader);
+ok(cast.includes("if (show == 5) {") && !cast.includes("ARM_DIR"), "a shadow has the drawn head, and nothing it cannot work out");
 ok(
   throws(() => m.drawnPeople("void main() {}")) && throws(() => m.drawnPeopleVertex("void main() {}", today.fragmentShader)),
   "a changed body shader is noticed, not drawn wrong",

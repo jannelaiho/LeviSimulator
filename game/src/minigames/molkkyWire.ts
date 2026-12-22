@@ -8,6 +8,7 @@ export const OPEN_EVERY_S = 3;
 export const GAME_LOST_S = 12;
 export const WATCH_M = 90;
 export const JOIN_M = 12;
+export const CLASH_S = 5;
 export const FISH_SEE_M = 80;
 export const FISH_ORDER: readonly FishSpecies[] = ["ahven", "hauki", "siika", "made", "harjus", "nieria", "kultaahven"];
 
@@ -87,6 +88,9 @@ export function seatFor(friends: readonly number[], id: number, over: boolean): 
   return free < 0 ? -1 : FRIEND_SEAT0 + free;
 }
 
+/** two people who start a game in the same moment: the higher id gives up the pitch, but never a game already under way */
+export const givesUpPitch = (self: number, rival: number, ageS: number): boolean => rival < self && ageS < CLASH_S;
+
 export class MolkkyFollow {
   game: HeardGame | null = null;
 
@@ -156,6 +160,11 @@ export class MolkkyFollow {
     if (!this.game || now - this.game.heard < GAME_LOST_S) return false;
     this.game = null;
     return true;
+  }
+
+  keepsMySeat(): boolean {
+    const seat = this.mySeat();
+    return seat >= 0 && !this.game?.seats[seat]?.out;
   }
 
   mySeat(): number {

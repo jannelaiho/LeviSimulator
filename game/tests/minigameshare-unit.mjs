@@ -1,14 +1,18 @@
+import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 import { build } from "esbuild";
+
+installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/minigames/molkkyWire.ts"; export { validMinigame, MINIGAME_NEAR_CM } from "./src/net/protocol.ts"; export { applyMinigameCommand } from "./src/sim/minigames.ts";`,
+    contents: `export * from "./src/minigames/molkkyWire.ts"; export { validMinigame, MINIGAME_NEAR_CM } from "./src/net/protocol.ts"; export { applyMinigameCommand } from "./src/sim/minigames.ts"; export { Molkky } from "../places/levi/content/minigames/molkky.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
   bundle: true,
   format: "esm",
-  platform: "neutral",
+  platform: "node",
+  nodePaths: [new URL("../node_modules", import.meta.url).pathname],
   write: false,
   logLevel: "silent",
 });
@@ -164,6 +168,64 @@ check(st.stats.money === 140, "a winner with two friends in takes all five stake
 st = sim();
 m.applyMinigameCommand(st, { a: "molkkyEnd", won: true, bet: 10, pot: 999 });
 check(st.stats.money === 150, "the pot is capped at five stakes");
+
+check(m.givesUpPitch(5, 2, 1) && !m.givesUpPitch(2, 5, 1), "of two games started together only the higher id gives up the pitch");
+check(!m.givesUpPitch(5, 2, m.CLASH_S), "a game already under way is never given up");
+
+const rejoin = new m.MolkkyFollow(() => me);
+const roster = (out) => m.packSeats([...seats.slice(0, 3), { score: 4, misses: 0, out }]);
+rejoin.onMsg(2, "open", open(2, 90, { seats: roster(false), f1: me }), 0);
+check(rejoin.keepsMySeat(), "a host who comes back still has our seat");
+rejoin.onMsg(2, "open", open(2, 90, { seats: roster(true), f1: me }), 1);
+check(!rejoin.keepsMySeat(), "a seat we already left is not left again");
+rejoin.onMsg(2, "open", open(2, 90), 2);
+check(!rejoin.keepsMySeat(), "nor is one we never had");
+
+const table = (over) => {
+  const g = Object.create(m.Molkky.prototype);
+  const commands = [];
+  const said = [];
+  Object.assign(g, {
+    c: { commands, npcs: { say: (t) => said.push(t) }, world: { heightAt: () => 0 }, rig: {} },
+    siteAt: { x: 0, z: 0, y: 0, dx: 1, dz: 0 },
+    locals: [{ x: 0, z: 0 }],
+    ui: { el: { classList: { remove: noop } } },
+    stick: {},
+    arcDots: {},
+    ring: {},
+    keys: new Set(),
+    pins: [],
+    resetPins: noop,
+    share: null,
+    pending: null,
+    players: seats.map((q) => ({ ...q, name: "x" })),
+    bet: 10,
+    mySeat: 3,
+    guest: true,
+    phase: "fly",
+    othersPlaying: false,
+    ...over,
+  });
+  return { g, said, ends: () => commands.filter((q) => q.cmd?.a === "molkkyEnd").map((q) => q.cmd) };
+};
+const last = (winner) => ({ pins: [], seats, seat: 3, next: 3, winner, pts: 12 });
+let tb = table({ pending: last(3) });
+tb.g.hostGone();
+check(tb.ends().length === 1 && tb.ends()[0].won && tb.ends()[0].pot === 40, "a winner whose screen is behind gets the pot when the host closes the game");
+tb.g.hostGone();
+check(tb.ends().length === 1 && tb.g.phase === "end", "and the host going away during the closing screen pays nothing more");
+tb = table({ pending: last(0) });
+tb.g.hostGone();
+check(tb.ends().length === 1 && !tb.ends()[0].won && !tb.ends()[0].refund, "a loser whose screen is behind gets no refund");
+tb = table({ pending: last(-1) });
+tb.g.hostGone();
+check(tb.ends().length === 1 && tb.ends()[0].refund && tb.g.phase === "idle", "a host leaving an unfinished game still refunds the friend");
+tb = table({ guest: false, phase: "aim", mySeat: 0 });
+tb.g.giveUpPitch();
+check(tb.ends().length === 1 && tb.ends()[0].refund && tb.g.phase === "idle", "giving up the pitch returns the stake");
+tb = table({ guest: false, phase: "pick" });
+tb.g.othersGame(true, true);
+check(tb.g.phase === "idle" && tb.said.length === 1 && !tb.ends().length, "somebody else's game closes the stake choice, and Kaija says why");
 
 if (failures) {
   console.log(`\n${failures} check(s) failed`);

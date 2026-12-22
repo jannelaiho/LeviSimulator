@@ -104,6 +104,7 @@ const TAUNT = [
   "Aim for the twelve. Everyone aims for the twelve.",
   "We play until fifty. Or until the beer freezes.",
 ];
+const PITCH_TAKEN = "One pitch, one game. They were first.";
 const NPC_GOOD = ["Exactly where I wanted it.", "Hah! Birch never lies.", "That's how my grandmother did it."];
 const NPC_MISS = ["The snow moved.", "Wind.", "I was being polite."];
 
@@ -1121,6 +1122,10 @@ export class Molkky implements Minigame {
   othersGame(on: boolean, fresh: boolean): void {
     const was = this.othersPlaying;
     this.othersPlaying = on;
+    if (on && this.phase === "pick") {
+      this.close();
+      this.localSays(PITCH_TAKEN);
+    }
     if (this.active) return;
     if (fresh || on !== was) {
       this.watchFly = false;
@@ -1166,7 +1171,7 @@ export class Molkky implements Minigame {
   }
 
   guestRoster(g: HeardGame, names: string[]): void {
-    if (!this.guest) return;
+    if (!this.guest || this.phase === "end") return;
     this.friends = [g.friends[0], g.friends[1]];
     g.seats.forEach((q, i) => {
       const p = this.players[i];
@@ -1188,12 +1193,29 @@ export class Molkky implements Minigame {
   }
 
   hostGone(): void {
-    if (!this.guest || this.phase === "idle") return;
-    if (this.phase !== "end") this.c.commands.push({ type: "minigame", cmd: { a: "molkkyEnd", won: false, bet: this.bet, pot: 0, quit: true, refund: true } });
-    const l = this.locals[0];
-    if (l) this.c.npcs.say("Game's off, then. Same time tomorrow.", l.x, this.site!.y + 1.85, l.z);
+    if (!this.guest || this.phase === "idle" || this.phase === "end") return;
+    // the host closes its finished game while our slower screen still shows the last throw
+    if (this.pending && this.pending.winner !== -1) return this.applyResult();
+    this.refund();
+    this.localSays("Game's off, then. Same time tomorrow.");
     this.guest = false;
     this.close();
+  }
+
+  giveUpPitch(): void {
+    if (!this.hosting || this.phase === "end") return;
+    this.refund();
+    this.close();
+    this.localSays(PITCH_TAKEN);
+  }
+
+  private refund(): void {
+    this.c.commands.push({ type: "minigame", cmd: { a: "molkkyEnd", won: false, bet: this.bet, pot: 0, quit: true, refund: true } });
+  }
+
+  private localSays(text: string): void {
+    const l = this.locals[0];
+    if (l) this.c.npcs.say(text, l.x, this.site!.y + 1.85, l.z);
   }
 
   debugPins(): { n: number; x: number; y: number; z: number; up: boolean }[] {

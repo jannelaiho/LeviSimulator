@@ -58,13 +58,14 @@ creator: look.mjs does it. Needs a built `dist` served on a free port. For a qui
 
 ## Before and after pairs
 
-Give both runs the same `--seed 1` and the same other options, each on an offline build from `look-serve.sh`. Without it the
+Give both runs the same `--seed 1` and the same other options, each on its own frozen build. Without it the
 outfits, the crowd and the draw counts differ on every run; with it two runs of one build give the same picture, so what
 differs is the change. The random numbers come from the seed and every frame is 1/60 s, counted instead of timed.
 
-- It refuses a build with a Worker behind it: a room's clock and players differ every run.
+- A seeded run always plays offline, even with a Worker behind the build: a room's clock and players differ every run.
 - `wait:<ms>` is counted in frames too. For a short effect add `--settle 1`, as the default is two seconds.
 - Toasts are hidden, and `--perf` measures the same frames each run (12 on software WebGL, whatever the seconds).
+- `--profile` runs for real seconds, so its numbers and any stop after it are not repeatable.
 - A change that itself draws random numbers, or adds or removes a character, can still move the others.
 
 ## Output

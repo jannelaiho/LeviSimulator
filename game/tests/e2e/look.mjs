@@ -401,7 +401,12 @@ try {
   // the quality setting, since automatic picks the low tier on software WebGL
   if (opt.gfx) await page.addInitScript((g) => localStorage.setItem("levisim.gfx", g), opt.gfx);
   if (SEED !== null || (!opt.perf && !opt.roots)) await suppressDraws(page);
-  if (SEED !== null) await page.addInitScript(`(${installSeed})(window, ${JSON.stringify({ seed: SEED, stepMs: SEED_STEP_MS, date: SEED_DATE })})`);
+  if (SEED !== null) {
+    await page.addInitScript(`(${installSeed})(window, ${JSON.stringify({ seed: SEED, stepMs: SEED_STEP_MS, date: SEED_DATE })})`);
+    // a room's players and clock and the server's answers differ every run, so a seeded run always plays offline
+    await page.routeWebSocket(/.*/, (ws) => ws.close());
+    await page.route("**/api/**", (route) => route.fulfill({ status: 502 }));
+  }
   // the real sky over Levi would pull the held weather's daylight and wind away
   if (opt.weather) await page.route("**/api/weather", (route) => route.fulfill({ status: 204 }));
   const query = `&shadercheck${opt.low ? "&lowgfx=1" : ""}${opt.flags ? `&flags=${opt.flags}` : ""}${opt.date ? `&date=${encodeURIComponent(opt.date)}` : ""}`;
@@ -463,8 +468,6 @@ try {
     }
     await frames(page, SETTLE);
     if (SEED !== null) {
-      if (await page.evaluate(() => !!window.__levi.state.clockShared))
-        throw new Error("--seed needs an offline build (tests/e2e/look-serve.sh): a room's clock and players differ every run");
       // the terrain shade worker answers in real time: let its last answer land on the picture
       await page.waitForTimeout(1500);
       await frames(page, 2);
@@ -523,6 +526,12 @@ try {
     }
     if (opt.shot) Object.assign(line, await page.evaluate(() => (({ calls, triangles }) => ({ calls, triangles }))(window.__levi.renderer.info.render)));
     if (Number(opt.perf) > 0) {
+      // the frames before were not drawn: keep shader compiles and uploads out of the measured ones
+      if (SEED !== null && SOFTWARE)
+        await page.evaluate(() => {
+          window.__e2eDraw = 2;
+          return window.__seed.run(2);
+        });
       Object.assign(
         line,
         await page.evaluate(

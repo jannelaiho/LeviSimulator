@@ -64,6 +64,7 @@ export class TreeJob {
   renamed(from: string, to: string): void {
     const n = this.others.get(from);
     if (n === undefined) return;
+    this.opened = this.cleared;
     this.others.delete(from);
     this.theirs -= n;
     this.receive(to, this.day, n);

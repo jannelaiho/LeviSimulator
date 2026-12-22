@@ -156,6 +156,7 @@ export class Net {
           for (const p of w.players) {
             here.add(p.id);
             const had = this.remotes.map.get(p.id);
+            if (back && had && had.nick !== p.nick) this.onRename?.(had.nick, p.nick);
             const r = had?.nick === p.nick ? had : this.remotes.add(p.id, p.nick, p.look);
             if (r === had) (r.look = toLook(p.look)), r.retitle(p.look);
             if (p.s) r.push(sampleFrom(r === had && typeof w.t === "number" ? w.t : 0, p.s));
@@ -184,7 +185,9 @@ export class Net {
           this.onWelcome?.(w.room, this.resumed);
         },
         join: (id, nick, look) => {
-          if (this.remotes.map.get(id)?.nick === nick) return;
+          const had = this.remotes.map.get(id);
+          if (had?.nick === nick) return;
+          if (had) this.onRename?.(had.nick, nick);
           this.remotes.add(id, nick, look);
           this.chat.line("sys", `${nick} arrived in Sirkka`);
         },

@@ -14,7 +14,7 @@ const out = await build({
 });
 const glue = await build({
   stdin: {
-    contents: `export { FallenTree } from "./src/fallentree/fallentree.feature.ts"; export { seedDay } from "./src/events/schedule.ts";`,
+    contents: `export { FallenTree, default as feature } from "./src/fallentree/fallentree.feature.ts"; export { KnockNet } from "./src/props/knockNet.ts"; export { seedDay } from "./src/events/schedule.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -237,7 +237,9 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     v.tree.update(1, world, 710);
     v.tree.receive("Ben", "prog", [G.seedDay(world), 9]);
     v.tree.job.press(beat(1));
+    v.tree.update(1, world, 710.5);
     v.tree.renamed("Ben", "Benny");
+    ok(v.tree.job.work === 10, "a rename keeps the strokes at once");
     v.tree.receive("Benny", "prog", [G.seedDay(world), 9]);
     ok(v.tree.job.work === 10, "a friend who renames is not counted twice");
     v.tree.receive("Benny", "prog", [G.seedDay(world), 10]);
@@ -257,6 +259,12 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     ok(v.rec.sent.length === 2, "soon repeated, in case the room refused them");
     v.tree.welcome("levi-2");
     ok(v.tree.job.work === 1, "in another room only my own strokes count");
+    v.tree.receive("Benny", "prog", [G.seedDay(world), 9]);
+    ok(v.tree.job.work === 10, "and a friend met there again counts from the start");
+    v.tree.receive("Benny", "done", [G.seedDay(world)]);
+    const open = v.rec.fixed.length === 0;
+    v.tree.welcome("levi-3");
+    ok(open && !v.tree.job.cleared && v.rec.fixed.length === 14, "a road opened in one room is still blocked in the next");
   }
   {
     const day = G.seedDay(h);
@@ -266,6 +274,20 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     gone.tree.receive("Ben", "prog", [day, 23]);
     gone.tree.update(1, h, 611);
     ok(gone.rec.sent.at(-1).join() === `done,${day}`, "a helper tells the room that the road is open");
+    const same = mk();
+    same.tree.update(1, h, 610);
+    same.tree.receive("Ben", "prog", [day, 14]);
+    same.tree.receive("Cia", "prog", [day, 10]);
+    same.tree.renamed("Cia", "Ben");
+    ok(same.tree.job.cleared, "a rename never closes an open road again");
+    const shy = mk();
+    shy.tree.update(1, h, 610);
+    shy.tree.job.press(beat(1));
+    shy.tree.receive("Ben", "prog", [day, 23]);
+    shy.tree.o.send = (op) => (shy.rec.sent.push([op]), op !== "done");
+    shy.tree.update(1, h, 611);
+    shy.tree.update(1.1, h, 612);
+    ok(shy.rec.sent.filter(([op]) => op === "done").length === 2, "news of the open road that the relay refused is sent again");
     const late = mk();
     late.tree.update(1, h, 612);
     late.tree.receive("Anna", "prog", [day, 1]);
@@ -275,6 +297,31 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     ok(late.tree.job.cleared && late.rec.fixed.length === 0, "so a late joiner finds it open although Ben has left");
     late.tree.update(1, h, 640);
     ok(late.rec.paid.length === 0 && late.rec.sent.length === 0, "without pay, and without telling others");
+  }
+
+  {
+    const net = { client: { isOnline: true, watch: false }, selfId: 1, sendQuest: () => true };
+    const services = { net, events: { places: { bus: { path: { at: () => {} }, stop: 0 } }, rules: { active: () => null } } };
+    const ctx = {
+      scene: { add() {}, remove() {} },
+      world: { heightAt: () => 0 },
+      npcs: { traffic: { fixed: [] }, bubbles: {} },
+      get: (k) => services[k],
+      onFrame() {},
+      debug() {},
+      onDispose() {},
+    };
+    const tree = G.feature.mount(ctx);
+    new G.KnockNet(net);
+    tree.update(1, h, 610);
+    const day = G.seedDay(h);
+    net.onWelcome("levi-1", false);
+    net.onQuest(2, "Ben", "prog", TREE_QID, [day, 9]);
+    net.onRename("Ben", "Benny");
+    net.onQuest(2, "Benny", "prog", TREE_QID, [day, 9]);
+    ok(tree.job.work === 9, "the game passes a rename on to the tree");
+    net.onWelcome("levi-2", false);
+    ok(tree.job.work === 0, "and a new room, also when the knock relay listens after it");
   }
 
   const kept = new Map();
@@ -299,6 +346,19 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   clock += STROKE * 1000;
   off.tree.saw(s);
   ok(off.tree.job.work === 1 && visit(0) === 8, "sawing another tree does not lose the saved strokes");
+  const paidTwice = (id, start) => {
+    const p = mk();
+    const at = { ...h, id, start, end: start + 180 };
+    p.tree.update(1, at, start + 10);
+    for (let i = 1; i <= 3; i++) p.tree.job.press(beat(i));
+    p.tree.receive("Ben", "prog", [1, 24]);
+    p.tree.update(1, at, start + 11);
+    return p.rec.paid.length;
+  };
+  ok(
+    paidTwice("9:tree:0", 40) === 1 && paidTwice("8:tree:0", 50) === 1 && paidTwice("9:tree:0", 40) === 0,
+    "a reload pays neither the online nor the offline tree again",
+  );
   kept.set("levi.fallentree.mine", "600:6");
   ok(visit(0) === 6, "strokes saved by the previous version are read");
   performance.now = realNow;

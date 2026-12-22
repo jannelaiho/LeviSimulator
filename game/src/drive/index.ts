@@ -759,8 +759,8 @@ export class DriveSystem {
       }
       const c = d.police;
       this.place(this.police, c.x, c.z, c.yaw, "police", 0, c.speed, dt);
-      setModelLights(this.police, true, dark);
       this.shadeUnder(this.police, "police");
+      setModelLights(this.police, true, dark);
       const on = Math.sin(time * 14) > 0;
       this.police.blue[0].color.setHex(on ? 0x2a4cff : 0x0a0f30);
       this.police.blue[1].color.setHex(on ? 0x0a0f30 : 0x2a4cff);

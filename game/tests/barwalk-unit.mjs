@@ -22,7 +22,8 @@ export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
 export { barWalk, barMember, barExit, exitTime, planExits, roundTime, STAG, ENTOURAGE } from "../places/levi/content/events/barWalk.ts";
-export { livePos, polttaritAt, entourageAt, herdAt } from "./src/events/rules.ts";
+export { livePos, polttaritAt, entourageAt } from "./src/events/rules.ts";
+export { herdAt } from "./src/events/herd.ts";
 export { dayPlan, blackoutLevel } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";
 export { dogAt, realSecs, TEAM_SIZE } from "./src/huskyrun/sim.ts";
@@ -348,12 +349,14 @@ const where = (l) =>
       if (h.kind !== "herd") continue;
       herds++;
       if (!h.surprise || h.announce >= 0) herdSecret++;
-      for (let t = h.start; t < h.end; t += 0.5) {
+      for (let t = h.start; t < h.end + 60; t += 0.5) {
         M.livePos(places, h, t, p);
         M.herdAt(places, h, t, 0, o);
         if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 1e-9) herdOff++;
         for (let i = 0; i < 6; i++) {
           M.herdAt(places, h, t, i, o);
+          if (walls.blocked(o[0], o[1], 0.5) >= 0) herdWalled++;
+          M.herdAt(places, h, t, i, o, 1);
           if (walls.blocked(o[0], o[1], 0.5) >= 0) herdWalled++;
         }
       }

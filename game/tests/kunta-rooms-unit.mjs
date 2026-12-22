@@ -1,18 +1,9 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
 installBrowserStubs();
-const out = await build({
-  stdin: {
-    contents: `export { makeLayout } from "./src/interiors/layout.ts"; export * from "./src/art/kunta/rooms.ts"; export { INDOOR } from "./src/art/kunta/hour.ts"; export { INKS } from "./src/art/kunta/inks.ts"; export { surfaceMaterial } from "./src/interiors/surfaces.ts"; export * as THREE from "three";`,
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
+const out = await buildArt({
+  contents: `export { makeLayout } from "./src/interiors/layout.ts"; export * from "./src/art/kunta/rooms.ts"; export { INDOOR } from "./src/art/kunta/hour.ts"; export { INKS } from "./src/art/kunta/inks.ts"; export { surfaceMaterial } from "./src/interiors/surfaces.ts"; export * as THREE from "three";`,
 });
 const { makeLayout, municipalLayout, paintOf, paintRoomMaterials, printSign, cutMist, inkPanorama, PAINTS, INDOOR, INKS, surfaceMaterial, THREE } =
   await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);

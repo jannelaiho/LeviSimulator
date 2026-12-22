@@ -175,7 +175,7 @@ export interface ArtSquare {
 }
 
 export interface ArtModels {
-  /** More things for the square, placed once the game's own are up. */
+  /** More things for the square, placed after everything of the game's own. */
   squareExtras(square: ArtSquare): THREE.Object3D;
   /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near, 1 far, 2 in between. Null keeps today's. */
   tree(type: number, lod: number): THREE.BufferGeometry | null;
@@ -310,6 +310,9 @@ export function artPaintSky(palette: SkyPalette): void {
 export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? null;
 
 export const artLowColor = (): ArtStyle["lowColor"] => ask("lowColor")?.lowColor;
+
+/** The style draws the final picture itself, so the canvas needs no edge smoothing of its own. */
+export const artOwnsScreen = (): boolean => !!ask("screen")?.screen;
 
 export const artOnWorld = (): ArtStyle["onWorld"] => ask("onWorld")?.onWorld?.bind(style);
 

@@ -47,6 +47,9 @@ const CASES = [
   ["heli", "mark", [0, 0, 0], outdoors, far, unseen, [0, 0, 4096]],
   ["heli", "mark", [0, 0, 0], { a: { ...inBar.a, out: [0, 0] } }, { a: { ...inBar.a, out: [9e6, 0] } }],
   ["hands", "pass", [1, 1, -1, 0], outdoors, unseen, [0, 1, -1, 0]],
+  ["weddingcake", "prog", [600, 1000, 30, 0, 0, 0, ME, 0], outdoors, far, unseen, [600, 1000, 30, 0, 0, 0, ME, ME], [600, 1001, 30, 0, 0, 0, ME, 0]],
+  ["weddingcake", "done", [600, 8, 900, 400, 0], outdoors, [600, 0, 900, 400, 0], [600, 8, 0, 400, 0]],
+  ["weddingcake", "join", [600, 8], outdoors, [600], [600, 0]],
   ["prizedeer", "prog", [1, 5, "TmFsbGU"], unseen, [1, 5], [9, 5, "TmFsbGU"], [1, 5, "PGI-"]],
 ];
 

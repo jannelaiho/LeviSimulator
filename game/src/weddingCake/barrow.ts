@@ -1,0 +1,534 @@
+import { type CakeOp, validCake } from "./proto";
+
+/** how far apart the two carriers stand when the poles are neither pulled nor pushed */
+export const SPAN_M = 2.6;
+export const SLACK_M = 0.6;
+/** pulled this much too far apart, the poles leave somebody's hands */
+export const BREAK_M = 2.8;
+export const STRAIN_RATE = 9;
+export const TROT_MPS = 4.8;
+export const PAIR_SAFE_MPS = 4.2;
+export const PAIR_WOBBLE = 0.5;
+export const DROP_HIT = 15;
+export const FALL_HIT = 30;
+export const ARRIVE_M = 4.5;
+export const END_REACH = 2;
+export const TOGETHER = 1.25;
+export const ALONE_AFTER_S = 10;
+export const FRIEND_M = 15;
+export const ABANDON_M = 120;
+export const WALK_OFF_M = 40;
+
+const HELD_REPEAT_S = 1;
+const REST_REPEAT_S = 3;
+const RETRY_S = 1;
+const ASK_S = 4;
+const SILENT_S = 8;
+const JOIN_REACH = 8;
+const SAME_CAKE_M = 4;
+/** what is seen of a friend is about this old */
+const VIEW_LAG_S = 0.2;
+const PAY_LATE_S = 5;
+
+export interface Mover {
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+}
+
+/** The other players, as far as a cake needs them. */
+export interface Friends {
+  /** this player's id in the room, 0 when alone */
+  self(): number;
+  room(): string;
+  /** where that player walks now; false when they are gone, indoors, driving or on the ground */
+  motion(id: number, out: Mover): boolean;
+  send(op: CakeOp, data: number[]): boolean;
+}
+
+export interface Barrow {
+  owner: number;
+  x: number;
+  z: number;
+  yaw: number;
+  cond: number;
+  secs: number;
+  ends: [number, number];
+  /** metres pulled (+) or pushed (-) beyond the slack */
+  strain: number;
+  heard: number;
+}
+
+/** `left`: this player walked away from a friend's cake */
+export type Loss = "ruined" | "gone" | "left";
+
+export interface BarrowDeps {
+  friends: Friends;
+  dropped(b: Barrow): void;
+  /** the cake this player had to do with is no more */
+  lost(why: Loss, b: Barrow): void;
+  /** the friend who owned it has left, so it is this player's now */
+  inherited(b: Barrow): void;
+  delivered(b: Barrow, mate: number, ruined: number): void;
+}
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+export const overStretch = (dist: number): number => {
+  const d = dist - SPAN_M;
+  return Math.sign(d) * Math.max(0, Math.abs(d) - SLACK_M);
+};
+
+export const pairWobble = (strain: number, mps: number): number => Math.abs(strain) * STRAIN_RATE + Math.max(0, mps - PAIR_SAFE_MPS) * PAIR_WOBBLE;
+
+/** How much of a carrier's pace the poles allow, given how far apart the two are and whether this one walks towards (+1) or away (-1). */
+export function polePace(dist: number, towards: number): number {
+  const d = dist - SPAN_M;
+  if (d > 0) return 1 - 0.9 * clamp((d - 0.2) / 1.4, 0, 1) * clamp(-towards, 0, 1);
+  return 1 - clamp((-d - 0.1) / 1.2, 0, 1) * clamp(towards, 0, 1);
+}
+
+/** The long cakes in the room. Each has one owner, who alone decides how it is. */
+export class BarrowJob {
+  mine: Barrow | null = null;
+  readonly theirs = new Map<number, Barrow>();
+  /** the owner of a friend's cake this player helps with, 0 for none */
+  helping = 0;
+  /** seconds this player has stood at one end with nobody at the other */
+  waited = 0;
+  ruined = 0;
+  private holds = false;
+  private asked = 0;
+  private askT = 0;
+  private retryIn = 0;
+  private sayIn = 0;
+  private day = -1;
+  private room = "";
+  private self = 0;
+  private readonly goal = { x: 0, z: 0 };
+  private readonly me: Mover = { x: 0, z: 0, vx: 0, vz: 0 };
+  private readonly a: Mover = { x: 0, z: 0, vx: 0, vz: 0 };
+  private readonly b: Mover = { x: 0, z: 0, vx: 0, vz: 0 };
+  private readonly outbox: { op: CakeOp; data: number[] }[] = [];
+  private lastHeld = { owner: 0, ago: Infinity };
+
+  constructor(private readonly o: BarrowDeps) {}
+
+  /** the wedding running now; a negative day when there is none */
+  sync(day: number, x: number, z: number): void {
+    this.goal.x = x;
+    this.goal.z = z;
+    if (day === this.day) return;
+    this.clear();
+    this.day = day;
+    this.ruined = 0;
+  }
+
+  clear(): void {
+    if (this.mine) this.post("leave", [this.day, this.self]);
+    else if (this.holds) this.post("leave", [this.day, this.helping]);
+    this.mine = null;
+    this.theirs.clear();
+    this.forget();
+  }
+
+  private forget(): void {
+    this.helping = 0;
+    this.holds = false;
+    this.asked = 0;
+    this.waited = 0;
+    this.lastHeld.ago = Infinity;
+  }
+
+  /** the cake this player has a hand on */
+  get held(): Barrow | null {
+    const b = this.mine ?? this.theirs.get(this.helping);
+    if (!b || !this.self) return null;
+    if (b === this.mine) return this.endOf(b, this.self) < 0 ? null : b;
+    return this.holds ? b : null;
+  }
+
+  /** the cake this player is busy with, in hand or not */
+  get current(): Barrow | null {
+    return this.mine ?? this.theirs.get(this.helping) ?? null;
+  }
+
+  mateOf(b: Barrow): number {
+    return b.ends[0] === this.self ? b.ends[1] : b.ends[0];
+  }
+
+  private endOf(b: Barrow, id: number): number {
+    return b.ends[0] === id ? 0 : b.ends[1] === id ? 1 : -1;
+  }
+
+  private endGap(b: Barrow, end: number, x: number, z: number): number {
+    const k = end === 0 ? -SPAN_M / 2 : SPAN_M / 2;
+    return Math.hypot(b.x + Math.sin(b.yaw) * k - x, b.z + Math.cos(b.yaw) * k - z);
+  }
+
+  private nearestFree(b: Barrow, x: number, z: number): number {
+    const f = b.ends[0] ? Infinity : this.endGap(b, 0, x, z);
+    const k = b.ends[1] ? Infinity : this.endGap(b, 1, x, z);
+    return f === Infinity && k === Infinity ? -1 : f <= k ? 0 : 1;
+  }
+
+  private canTake(b: Barrow, x: number, z: number): boolean {
+    const e = this.nearestFree(b, x, z);
+    return e >= 0 && this.endGap(b, e, x, z) < END_REACH;
+  }
+
+  /** a cake lying within reach with an end free */
+  offered(x: number, z: number): Barrow | null {
+    if (this.held || this.asked || !this.self) return null;
+    if (this.mine) return this.canTake(this.mine, x, z) ? this.mine : null;
+    for (const b of this.theirs.values()) if (this.canTake(b, x, z)) return b;
+    return null;
+  }
+
+  start(x: number, z: number, yaw: number): boolean {
+    this.self = this.o.friends.self();
+    if (!this.self || this.mine || this.day < 0) return false;
+    this.forget();
+    this.mine = { owner: this.self, x, z, yaw, cond: 100, secs: 0, ends: [0, 0], strain: 0, heard: 0 };
+    this.sayIn = 0;
+    return true;
+  }
+
+  take(b: Barrow): void {
+    this.waited = 0;
+    if (b === this.mine) {
+      const e = this.nearestFree(b, this.me.x, this.me.z);
+      if (e >= 0) b.ends[e] = this.self;
+      this.sayIn = 0;
+      return;
+    }
+    this.asked = b.owner;
+    this.askT = 0;
+    this.retryIn = 0;
+  }
+
+  letGo(): void {
+    const b = this.held;
+    if (!b) return;
+    this.waited = 0;
+    if (b === this.mine) {
+      b.ends[this.endOf(b, this.self)] = 0;
+      b.strain = 0;
+      this.sayIn = 0;
+      return;
+    }
+    this.holds = false;
+    this.lastHeld.ago = Infinity;
+    this.post("leave", [this.day, b.owner]);
+  }
+
+  /** this player goes on alone with a piece of their own cake */
+  cut(): Barrow | null {
+    const b = this.mine;
+    if (!b) return null;
+    this.mine = null;
+    this.forget();
+    this.post("leave", [this.day, this.self]);
+    return b;
+  }
+
+  private post(op: CakeOp, data: number[]): void {
+    if (this.self && !this.o.friends.send(op, data)) this.outbox.push({ op, data });
+  }
+
+  /** `able`: on their feet outdoors, so they can hold a pole */
+  update(dt: number, x: number, z: number, vx: number, vz: number, able: boolean, fell: boolean): void {
+    const me = this.me;
+    me.x = x;
+    me.z = z;
+    me.vx = vx;
+    me.vz = vz;
+    this.checkRoom();
+    this.lastHeld.ago += dt;
+    if (this.mine) this.runMine(this.mine, dt, able, fell);
+    if (!this.self) return;
+    if (this.outbox.length && this.o.friends.send(this.outbox[0].op, this.outbox[0].data)) this.outbox.shift();
+    this.runTheirs(dt, able);
+    const b = this.held;
+    this.waited = b && !this.mateOf(b) ? this.waited + dt : 0;
+    this.ask(dt);
+    this.tell(dt);
+  }
+
+  private checkRoom(): void {
+    const { friends } = this.o;
+    const self = friends.self();
+    const room = friends.room();
+    if (self === this.self && room === this.room) return;
+    if (!self) {
+      // a lost connection: nobody at the other end can be seen, but the cake stays where it is
+      this.self = 0;
+      this.asked = 0;
+      this.holds = false;
+      if (this.mine) this.mine.ends[0] = this.mine.ends[1] = 0;
+      return;
+    }
+    const moved = room !== this.room;
+    this.self = self;
+    this.room = room;
+    this.outbox.length = 0;
+    if (this.mine) {
+      this.mine.owner = self;
+      this.sayIn = 0;
+    }
+    if (!moved) return;
+    const b = this.theirs.get(this.helping);
+    this.theirs.clear();
+    this.forget();
+    if (b) this.o.lost("gone", b);
+  }
+
+  private seen(id: number, out: Mover): boolean {
+    if (id === this.self) {
+      Object.assign(out, this.me);
+      return true;
+    }
+    if (!this.o.friends.motion(id, out)) return false;
+    out.x += out.vx * VIEW_LAG_S;
+    out.z += out.vz * VIEW_LAG_S;
+    return true;
+  }
+
+  /** Puts a cake with a carrier at each end between them. False when one of them is not to be seen. */
+  private place(b: Barrow): boolean {
+    const { a, b: k } = this;
+    if (!this.seen(b.ends[0], a) || !this.seen(b.ends[1], k)) return false;
+    const dx = a.x - k.x;
+    const dz = a.z - k.z;
+    b.x = (a.x + k.x) / 2;
+    b.z = (a.z + k.z) / 2;
+    if (Math.hypot(dx, dz) > 0.3) b.yaw = Math.atan2(-dx, -dz);
+    b.strain = overStretch(Math.hypot(dx, dz));
+    return true;
+  }
+
+  private runMine(b: Barrow, dt: number, able: boolean, fell: boolean): void {
+    if (!this.self) return;
+    if (b.secs > 0) b.secs += dt;
+    const holding = this.endOf(b, this.self);
+    if (holding >= 0 && !able) return this.drop(b, fell ? FALL_HIT : DROP_HIT);
+    if (b.ends[0] && b.ends[1]) {
+      if (b.secs === 0) b.secs = dt;
+      if (!this.place(b) || Math.abs(b.strain) > BREAK_M - SLACK_M) return this.drop(b, DROP_HIT);
+      const mps = Math.hypot(this.a.vx + this.b.vx, this.a.vz + this.b.vz) / 2;
+      this.hurt(b, pairWobble(b.strain, mps) * dt);
+      if (this.mine === b && Math.hypot(b.x - this.goal.x, b.z - this.goal.z) < ARRIVE_M) this.arrive(b);
+      return;
+    }
+    if (holding >= 0) {
+      if (this.endGap(b, holding, this.me.x, this.me.z) > END_REACH) this.letGo();
+      return;
+    }
+    if (Math.hypot(b.x - this.me.x, b.z - this.me.z) < ABANDON_M) return;
+    this.cut();
+    this.o.lost("gone", b);
+  }
+
+  private drop(b: Barrow, hit: number): void {
+    b.ends[0] = b.ends[1] = 0;
+    b.strain = 0;
+    this.sayIn = 0;
+    this.o.dropped(b);
+    this.hurt(b, hit);
+  }
+
+  private hurt(b: Barrow, by: number): void {
+    b.cond = Math.max(0, b.cond - by);
+    // the wire has tenths, and there 0 means ruined
+    if (b.cond >= 0.1) return;
+    b.cond = 0;
+    this.ruined++;
+    this.post("prog", this.wire(b));
+    this.mine = null;
+    this.forget();
+    this.o.lost("ruined", b);
+  }
+
+  private arrive(b: Barrow): void {
+    const mate = this.mateOf(b);
+    if (this.endOf(b, this.self) < 0) return;
+    this.mine = null;
+    this.forget();
+    this.post("done", [this.day, mate, Math.round(b.cond * 10), Math.round(b.secs * 10), Math.min(99, this.ruined)]);
+    this.o.delivered(b, mate, this.ruined);
+  }
+
+  private runTheirs(dt: number, able: boolean): void {
+    for (const [owner, b] of this.theirs) {
+      b.heard += dt;
+      if (b.ends[0] && b.ends[1]) this.place(b);
+      else b.strain = 0;
+      if (b.heard <= SILENT_S) continue;
+      this.theirs.delete(owner);
+      if (owner === this.helping) this.inherit(b);
+    }
+    const b = this.theirs.get(this.helping);
+    if (!b) return;
+    if (!this.holds) {
+      if (Math.hypot(b.x - this.me.x, b.z - this.me.z) < WALK_OFF_M) return;
+      this.forget();
+      return this.o.lost("left", b);
+    }
+    this.lastHeld.owner = b.owner;
+    this.lastHeld.ago = 0;
+    const end = this.endOf(b, this.self);
+    const strayed = !b.ends[1 - end] && this.endGap(b, end, this.me.x, this.me.z) > END_REACH;
+    if (!able || strayed) this.letGo();
+  }
+
+  private inherit(b: Barrow): void {
+    const end = this.endOf(b, this.self);
+    const held = this.holds && end >= 0;
+    this.forget();
+    if (!held) return this.o.lost("gone", b);
+    b.owner = this.self;
+    b.ends[1 - end] = 0;
+    b.strain = 0;
+    this.mine = b;
+    this.sayIn = 0;
+    this.o.inherited(b);
+  }
+
+  private ask(dt: number): void {
+    if (!this.asked) return;
+    this.askT += dt;
+    this.retryIn -= dt;
+    if (this.askT > ASK_S || !this.theirs.has(this.asked)) {
+      this.asked = 0;
+      return;
+    }
+    if (this.retryIn <= 0 && this.o.friends.send("join", [this.day, this.asked])) this.retryIn = RETRY_S;
+  }
+
+  private tell(dt: number): void {
+    const b = this.mine;
+    if (!b) return;
+    this.sayIn -= dt;
+    if (this.sayIn > 0) return;
+    if (this.o.friends.send("prog", this.wire(b))) this.sayIn = b.ends[0] || b.ends[1] ? HELD_REPEAT_S : REST_REPEAT_S;
+  }
+
+  private wire(b: Barrow): number[] {
+    const yaw = Math.atan2(Math.sin(b.yaw), Math.cos(b.yaw));
+    return [
+      this.day,
+      Math.round(b.cond * 10),
+      Math.round(b.secs * 10),
+      Math.round(b.x * 10),
+      Math.round(b.z * 10),
+      Math.round(yaw * 100),
+      b.ends[0],
+      b.ends[1],
+    ];
+  }
+
+  hear(from: number, op: string, data: readonly unknown[]): void {
+    this.checkRoom();
+    if (!this.self || from === this.self || !validCake(op, data)) return;
+    const d = data as number[];
+    if (d[0] !== this.day) return;
+    if (op === "prog") this.heardCake(from, d);
+    else if (op === "join") this.heardJoin(from, d[1]);
+    else if (op === "leave") this.heardLeave(from, d[1]);
+    else this.heardDone(from, d);
+  }
+
+  private heardCake(from: number, d: number[]): void {
+    const old = this.theirs.get(from);
+    if (d[1] === 0) {
+      if (old) this.gone(old, "ruined");
+      return;
+    }
+    const b: Barrow = old ?? { owner: from, x: 0, z: 0, yaw: 0, cond: 100, secs: 0, ends: [0, 0], strain: 0, heard: 0 };
+    b.heard = 0;
+    b.cond = d[1] / 10;
+    b.secs = d[2] / 10;
+    const wasCarried = b.ends[0] !== 0 && b.ends[1] !== 0;
+    b.ends[0] = d[6];
+    b.ends[1] = d[7];
+    // carried, it is drawn between its carriers as they are seen here
+    if (!old || !b.ends[0] || !b.ends[1]) {
+      b.x = d[3] / 10;
+      b.z = d[4] / 10;
+      b.yaw = d[5] / 100;
+    }
+    if (this.mine && this.sameCake(this.mine, b)) {
+      this.mine = null;
+      this.forget();
+      this.post("leave", [this.day, this.self]);
+      this.helping = from;
+    }
+    this.theirs.set(from, b);
+    this.heardGrip(b, wasCarried);
+  }
+
+  private heardGrip(b: Barrow, wasCarried: boolean): void {
+    const listed = this.endOf(b, this.self) >= 0;
+    if (listed && this.asked === b.owner) {
+      this.asked = 0;
+      this.helping = b.owner;
+      this.holds = true;
+      return;
+    }
+    const held = this.holds && this.helping === b.owner;
+    if (listed && !held) this.post("leave", [this.day, b.owner]);
+    if (!held || listed) return;
+    this.holds = false;
+    if (wasCarried) this.o.dropped(b);
+  }
+
+  /** Both took the cake out at once, or one took over while the other was away: the one carried further counts, then the lower id. */
+  private sameCake(mine: Barrow, b: Barrow): boolean {
+    if (Math.hypot(mine.x - b.x, mine.z - b.z) > SAME_CAKE_M) return false;
+    if (this.endOf(mine, this.self) >= 0 && this.mateOf(mine)) return false;
+    return Math.abs(b.secs - mine.secs) > 0.1 ? b.secs > mine.secs : b.owner < this.self;
+  }
+
+  private heardJoin(from: number, owner: number): void {
+    const b = this.mine;
+    if (!b || owner !== this.self) return;
+    this.sayIn = 0;
+    if (this.endOf(b, from) >= 0 || !this.o.friends.motion(from, this.a)) return;
+    const e = this.nearestFree(b, this.a.x, this.a.z);
+    if (e >= 0 && this.endGap(b, e, this.a.x, this.a.z) < JOIN_REACH) b.ends[e] = from;
+  }
+
+  private heardLeave(from: number, owner: number): void {
+    if (from === owner) {
+      const b = this.theirs.get(from);
+      if (b) this.gone(b, "gone");
+      return;
+    }
+    const b = this.mine;
+    if (!b || owner !== this.self) return;
+    const e = this.endOf(b, from);
+    if (e < 0) return;
+    b.ends[e] = 0;
+    b.strain = 0;
+    this.sayIn = 0;
+  }
+
+  private gone(b: Barrow, why: Loss): void {
+    this.theirs.delete(b.owner);
+    if (this.helping !== b.owner) return;
+    this.forget();
+    this.o.lost(why, b);
+  }
+
+  private heardDone(from: number, d: number[]): void {
+    const b = this.theirs.get(from);
+    const carried = this.lastHeld.owner === from && this.lastHeld.ago < PAY_LATE_S;
+    if (b) this.theirs.delete(from);
+    if (this.helping === from) this.forget();
+    if (!b || !carried || d[1] !== this.self) return;
+    b.cond = d[2] / 10;
+    b.secs = d[3] / 10;
+    this.o.delivered(b, from, d[4]);
+  }
+}

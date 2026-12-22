@@ -376,10 +376,6 @@ export class EventSystem {
       } else this.ui.toggle();
       return true;
     }
-    if (code === "KeyL") {
-      this.dropPing(s);
-      return true;
-    }
     return false;
   }
 
@@ -399,7 +395,7 @@ export class EventSystem {
     return { x: p.x, z: p.z, label: PING_HERE };
   }
 
-  private dropPing(s: SimState): void {
+  dropPing(s: SimState): void {
     const now = performance.now();
     if (now - this.pingSentAt < 20000) {
       s.events.push({ text: `Easy — you can ping again in ${Math.ceil((20000 - (now - this.pingSentAt)) / 1000)} s.`, kind: "info" });

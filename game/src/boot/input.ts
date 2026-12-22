@@ -2,12 +2,17 @@ import { audio } from "../audio";
 import { ladderClimbing } from "../sim/climb";
 import { buttSlide } from "../player/builtinActions";
 import type { Game } from "./game";
+import { HoldKey } from "./holdKey";
 import { overlayOpen, toggleMap } from "./overlays";
 
 let fHold = -1;
 const F_HAYMAKER = 0.3;
+const callHold = new HoldKey(0.6);
 
-export const tickPunchHold = (g: Game, dt: number): void => {
+export const tickHolds = (g: Game, dt: number): void => {
+  // a window that lost the focus never sends the key-up
+  if (!g.controls.held("KeyL") || overlayOpen(g)) callHold.cancel();
+  if (callHold.tick(dt)) g.host.get("events").dropPing(g.run.state);
   const { run, choice, map, help } = g;
   const brawl = g.host.get("brawl");
   if (fHold >= 0 && (fHold += dt) >= F_HAYMAKER) {
@@ -50,6 +55,7 @@ export const bindInput = (g: Game): void => {
     if (wheels.onPress(code, e)) return;
     if (code === "Backspace") return host.get("quests").quitFocused();
     if (code === "KeyM") return toggleMap(g, true);
+    if (code === "KeyL" && !ladderClimbing(state)) return callHold.press();
     if (!ladderClimbing(state) && host.get("events").onKey(code, e, state, commands)) return;
     if (code === "Escape" && host.get("events").closeToday()) return;
     if (code === "Escape" && host.maybe("gameMenu")?.open()) return;
@@ -102,6 +108,7 @@ export const bindInput = (g: Game): void => {
   controls.onRelease = (code) => {
     const { state } = run;
     wheels.onRelease(code);
+    if (code === "KeyL" && callHold.release()) state.events.push({ text: "Hold L to call everyone online to you.", kind: "info" });
     if (code === "KeyF" && fHold >= 0) {
       fHold = -1;
       if (run.playing && (!state.interior || brawl.indoorOk) && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("punch");

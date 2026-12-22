@@ -127,7 +127,9 @@ export interface AppContext {
 
   onFrame(phase: FramePhase, fn: (f: FrameInfo) => void, opts?: FrameHookOptions): void;
   onTick(phase: TickPhase, fn: (t: TickInfo) => void, opts?: FrameHookOptions): void;
+  /** Takes the whole bottom line and hides what E does (danger, cutscenes, minigames); a passing message is an `onPromptNote`. */
   onPromptOverride(fn: (s: SimState) => string | null): void;
+  onPromptNote(fn: (s: SimState) => string | null): void;
   onPisteName(fn: (s: SimState) => PisteData | null): void;
   onWorldLive(fn: () => boolean): void;
   debug(name: string, value: unknown): void;

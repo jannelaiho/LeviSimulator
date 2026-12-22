@@ -13,7 +13,7 @@ await build({
     contents: [
       `import "./src/render/flagSim.ts";`,
       `export { ENTRIES, GROUPS, atNight } from "./src/guide/catalogue.ts";`,
-      `export { tipTurn, tipBeats } from "./src/guide/tipRules.ts";`,
+      `export { tipTurn, tipBeats, TipPace } from "./src/guide/tipRules.ts";`,
       `export { touchText, namesKey } from "./src/ui/touchTexts.ts";`,
       `export { ACH_BY_ID } from "./src/achievements/catalogue.ts";`,
       `export { newState } from "./src/sim/state.ts";`,
@@ -111,6 +111,23 @@ ok(
   g.tipBeats(far, close) && !g.tipBeats(close, far) && g.tipBeats({ night: true, d: 100 }, far),
   "a night tip beats a nearer other one, then the nearest wins",
 );
+{
+  const pace = new g.TipPace();
+  const [fresh, old] = [{}, {}];
+  pace.play(fresh, 5);
+  pace.arriving();
+  pace.play(fresh, 60);
+  pace.tipped();
+  pace.play(fresh, 240);
+  ok(pace.turn(true) === "night", "a new character's nights get quick tips");
+  pace.play(old, 5);
+  ok(pace.turn(true) === "none", "an old character picked next starts its own two minutes");
+  pace.play(old, 120);
+  ok(pace.turn(true) === "any", "then hears its first tip");
+  pace.tipped();
+  pace.play(old, 240);
+  ok(pace.turn(true) === "none", "and waits ten minutes, not four, for the next");
+}
 ok(g.atNight(23) && g.atNight(3) && !g.atNight(12), "night is the evening and the small hours");
 
 const c = ctx();

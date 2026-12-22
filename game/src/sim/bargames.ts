@@ -6,7 +6,7 @@ export type { BarGameCommand } from "./bargamesTypes";
 const DARTS_WIN = [
   "{vs} shakes your hand without a word. In Finland that's a standing ovation.",
   '{vs} pays up. "Beginner\'s luck." That is the third time tonight.',
-  "Game shot! {vs} stares at the board as if it owed him money. Now it owes you.",
+  "Game shot! {vs} stares at the board as if it owed somebody money. It does: you.",
 ];
 const DARTS_LOSE = [
   '{vs} checks out and pockets the bet. "Again?" It is not a question, it\'s a business plan.',

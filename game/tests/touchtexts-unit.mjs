@@ -42,6 +42,7 @@ const known = [
   ["<b>Space</b> / <b>F</b> / <b>Click</b> on the pulse · mashing barely helps · <b>Esc</b> give up", "PULL on the pulse · mashing barely helps"],
   ["<b>Esc</b> get up", ""],
   ["<b>1</b>–<b>5</b> choose · <b>Esc</b> never mind", "Tap one to choose"],
+  ["<b>1</b> choose · <b>Esc</b> never mind", "Tap one to choose"],
   ["Mouse / WASD aim · <b>Click</b> / <b>F</b> / <b>Space</b> throw · <b>Esc</b> quit", "Drag to aim · THROW"],
   ["Mouse / <b>A D</b> aim · <b>W S</b> power · <b>Space</b> / click throw · <b>Esc</b> quit", "Drag to aim · Power + and − · THROW"],
 ];

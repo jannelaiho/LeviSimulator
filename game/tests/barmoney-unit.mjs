@@ -2,6 +2,15 @@ import { build } from "esbuild";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
+const element = () => ({ style: {}, classList: { add() {}, remove() {} }, querySelector: element, append() {} });
+document.createElement = element;
+document.getElementById = element;
+document.addEventListener ??= () => {};
+const heard = {};
+globalThis.addEventListener = (type, fn) => (heard[type] ??= []).push(fn);
+const fire = (type, code) => {
+  for (const fn of heard[type] ?? []) fn({ code, preventDefault() {}, stopImmediatePropagation() {} });
+};
 globalThis.innerWidth ??= 1280;
 globalThis.innerHeight ??= 720;
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -11,7 +20,7 @@ const out = await build({
       `export { newState } from "./src/sim/state.ts";`,
       `export { applyCommand } from "./src/sim/commands.ts";`,
       `export { tickParty } from "./src/sim/party.ts";`,
-      `export { DartsGame } from "./src/interiors/darts.ts";`,
+      `export { BarGamesCore } from "./src/interiors/barGamesCore.ts";`,
       `export { PerspectiveCamera, Scene } from "three";`,
     ].join("\n"),
     resolveDir: ROOT,
@@ -120,27 +129,42 @@ for (const [action, price] of [
     { t: "dartboard", x: 0, z: -3, y: 1.73, yaw: Math.PI },
     { t: "oche", x: 0, z: -0.6 },
   ];
-  const ret = { style: {} };
-  const ui = { ret, pick: (_t, _l, _o, cb) => cb(0), show() {}, hide() {}, linger() {} };
-  const darts = new m.DartsGame({ push() {}, scene: new m.Scene(), layout: () => ({ props }), life: { playerBatch: { group: {} } } }, ui);
+  const life = { playerBatch: { group: {} } };
+  const core = new m.BarGamesCore({ push() {}, scene: new m.Scene(), layout: () => ({ props }), life, duel: { offer: null, bout: null } }, { append() {} });
+  const { darts, ui } = core;
+  const shown = [];
+  ui.show = (title, msg, help) => shown.push(help);
+  core.arm.frame = () => {};
   const camera = new m.PerspectiveCamera();
   const run = (secs) => {
-    for (let i = 0; i < secs * 60; i++) darts.frame(1 / 60, s, camera, { yaw: 0, pitch: 0 });
+    for (let i = 0; i < secs * 60; i++) core.frame(1 / 60, s, camera, { yaw: 0, pitch: 0 });
   };
+  ui.pick("Arm wrestling", "", [{ label: "Just for honour", v: 0 }], () => {});
+  check(!shown.at(-1).includes("–"), "a menu with one choice names one key");
+  fire("keydown", "Escape");
   darts.open(s);
-  darts.key("KeyD");
+  fire("keydown", "Digit1");
+  fire("keydown", "KeyD");
   run(0.05);
   const tap = darts.au;
-  darts.release("KeyD");
+  fire("keyup", "KeyD");
   run(0.5);
   check(tap > 0 && tap < 0.008 && darts.au === tap, `a tap of an aim key moves less than a ring's width and stops (${(tap * 1000).toFixed(1)} mm)`);
-  darts.key("KeyA");
+  fire("keydown", "KeyD");
+  fire("keyup", "KeyD");
+  run(0.5);
+  check(darts.au > tap && darts.au < tap + 0.003, "a tap between two frames still nudges the aim");
+  fire("keydown", "KeyA");
   run(1);
   check(darts.au < -0.17, `a held aim key crosses the board (${(darts.au * 1000).toFixed(0)} mm)`);
-  darts.release();
+  fire("blur");
   const stopped = darts.au;
   run(0.5);
   check(darts.au === stopped, "aiming stops when the window loses the keyboard");
+  darts.phase = "end";
+  darts.wait = 1;
+  run(0.1);
+  check(shown.at(-1) === "", "a finished game lists no keys");
 }
 
 if (failures) process.exit(1);

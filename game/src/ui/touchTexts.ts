@@ -15,7 +15,7 @@ const PHRASES: [RegExp, string][] = [
   [/Mouse \/ WASD aim · <b>Click<\/b> \/ F \/ Space throw/g, "Drag to aim · THROW"],
   [/Tap W\/Space on the beat to jig/g, "Tap JIG on the beat"],
   [/Mouse \/ <b>A D<\/b> aim · <b>W S<\/b> power · Space \/ click throw/g, "Drag to aim · Power + and − · THROW"],
-  [/<b>1<\/b>–<b>\d+<\/b> choose/g, "Tap one to choose"],
+  [/<b>1<\/b>(?:–<b>\d+<\/b>)? choose/g, "Tap one to choose"],
   [/Press (<b>[^<]*<\/b>) \(or <b>D F J K<\/b>\)/g, "Tap $1"],
   [/(?: · )?Esc(?::| \/ E)? (?:never mind|give up|quit|get up|stand up|flee the stage|to close)/g, ""],
   [/(Snow tube|Toboggan): E sit/g, "$1 · E sit"],

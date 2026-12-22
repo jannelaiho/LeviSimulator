@@ -56,6 +56,8 @@ export class DartsGame implements BarGame {
   private npcLeft = 0;
   private npcRem = START;
   private keys = new Set<string>();
+  private unseen = new Set<string>();
+  private letGo = new Set<string>();
   private keyT = 0;
   private fov0 = 0;
   private msg = "";
@@ -140,10 +142,13 @@ export class DartsGame implements BarGame {
     if (this.phase === "end") return;
     if (code === "Space" || code === "KeyF" || code === "Enter") return this.throwDart();
     this.keys.add(code);
+    this.unseen.add(code);
+    this.letGo.delete(code);
   }
   release(code?: string): void {
-    if (code) this.keys.delete(code);
-    else this.keys.clear();
+    if (!code) this.keys.clear();
+    else if (this.unseen.has(code)) this.letGo.add(code);
+    else this.keys.delete(code);
   }
   click(): void {
     this.throwDart();
@@ -348,6 +353,10 @@ export class DartsGame implements BarGame {
       this.au = clampAim(this.au + du * step);
       this.av = clampAim(this.av + dv * step);
     } else this.keyT = 0;
+    // a tap shorter than a frame still counts for one
+    for (const code of this.letGo) k.delete(code);
+    this.letGo.clear();
+    this.unseen.clear();
 
     for (const d of this.darts) {
       if (d.t >= FLIGHT) continue;

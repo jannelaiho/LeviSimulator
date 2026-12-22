@@ -15,6 +15,9 @@ import { boardFrame, FLIGHT, makeDart } from "./dartsKit";
 const NAMES = ["Pekka", "Esa", "Tarja", "Jari", "Hannu", "Sirpa", "Kari", "Raili"];
 const START = 301;
 const EYE = 1.62;
+const AIM_SLOW = 0.05;
+const AIM_FAST = 0.4;
+const AIM_RAMP_S = 0.6;
 
 interface Dart {
   g: THREE.Group;
@@ -53,6 +56,7 @@ export class DartsGame implements BarGame {
   private npcLeft = 0;
   private npcRem = START;
   private keys = new Set<string>();
+  private keyT = 0;
   private fov0 = 0;
   private msg = "";
   private rnd = Math.random;
@@ -136,7 +140,10 @@ export class DartsGame implements BarGame {
     if (this.phase === "end") return;
     if (code === "Space" || code === "KeyF" || code === "Enter") return this.throwDart();
     this.keys.add(code);
-    setTimeout(() => this.keys.delete(code), 120);
+  }
+  release(code?: string): void {
+    if (code) this.keys.delete(code);
+    else this.keys.clear();
   }
   click(): void {
     this.throwDart();
@@ -333,11 +340,14 @@ export class DartsGame implements BarGame {
     this.sway.u = Math.sin(t * 0.9 + 1) * dr * 0.6 + Math.sin(t * 2.3) * dr * 0.4 + Math.sin(t * 17) * tr + Math.sin(t * 1.4) * br * 0.3;
     this.sway.v = Math.sin((t * Math.PI * 2) / 3.6) * br + Math.sin(t * 0.7 + 2) * dr * 0.5 + Math.cos(t * 1.9) * dr * 0.35 + Math.cos(t * 19) * tr;
     const k = this.keys;
-    const sp = 0.06 * dt * 8;
-    if (k.has("KeyA") || k.has("ArrowLeft")) this.au = clampAim(this.au - sp);
-    if (k.has("KeyD") || k.has("ArrowRight")) this.au = clampAim(this.au + sp);
-    if (k.has("KeyW") || k.has("ArrowUp")) this.av = clampAim(this.av + sp);
-    if (k.has("KeyS") || k.has("ArrowDown")) this.av = clampAim(this.av - sp);
+    const du = +(k.has("KeyD") || k.has("ArrowRight")) - +(k.has("KeyA") || k.has("ArrowLeft"));
+    const dv = +(k.has("KeyW") || k.has("ArrowUp")) - +(k.has("KeyS") || k.has("ArrowDown"));
+    if (this.phase === "aim" && (du || dv)) {
+      this.keyT = Math.min(AIM_RAMP_S, this.keyT + dt);
+      const step = (AIM_SLOW + ((AIM_FAST - AIM_SLOW) * this.keyT) / AIM_RAMP_S) * dt;
+      this.au = clampAim(this.au + du * step);
+      this.av = clampAim(this.av + dv * step);
+    } else this.keyT = 0;
 
     for (const d of this.darts) {
       if (d.t >= FLIGHT) continue;
@@ -415,7 +425,7 @@ export class DartsGame implements BarGame {
     this.ui.show(
       title,
       `${line}<br><span style="color:#ffe9a8">${this.msg}</span>`,
-      "Mouse / WASD aim · <b>Click</b> / <b>F</b> / <b>Space</b> throw · <b>Esc</b> quit",
+      this.phase === "end" ? "" : "Mouse / WASD aim · <b>Click</b> / <b>F</b> / <b>Space</b> throw · <b>Esc</b> quit",
     );
   }
 

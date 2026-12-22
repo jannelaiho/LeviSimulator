@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { BeastBatch } from "../npc/beast/batch";
 import { reindeerCoat } from "../npc/beast/coats";
-import { antlersOf, deerPose, deerStunt } from "../npc/beast/deer";
+import { antlersOf, deerPose, deerStunt, type DeerMood, type DeerStunt } from "../npc/beast/deer";
 import { BONE } from "../npc/beast/data";
 import { newBeastPose } from "../npc/beast/pose";
 import { gaitW, strideHz } from "../npc/deerGait";
@@ -45,6 +45,8 @@ const Q = new THREE.Quaternion();
 const P = new THREE.Vector3();
 const S = new THREE.Vector3();
 const POSE = newBeastPose();
+const MOOD: DeerMood = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
+const STUNT: DeerStunt = { buck: 0, buckAt: 0, hop: -1, hopH: 0, land: 0, turn: 0 };
 
 export class DeerFigure {
   readonly group: THREE.Group;
@@ -70,23 +72,34 @@ export class DeerFigure {
     this.batch.dispose();
   }
 
-  place(x: number, y: number, z: number, yaw: number, slope: number, g: DeerGait, time: number, ridden: boolean): void {
+  place(x: number, y: number, z: number, yaw: number, slope: number, g: DeerGait, time: number, ridden: boolean, distance = 0): void {
     const s = this.scale;
     const lean = clamp(slope, -0.4, 0.4);
     P.set(x, y, z);
     E.set(lean, yaw, -g.turn * 0.08 * Math.min(1, Math.abs(g.v) / 6), "YXZ");
     M.compose(P, Q.setFromEuler(E), S.setScalar(s));
-    deerPose(POSE, { phase: g.phase, v: g.v, time, seed: this.tint + s * 40, graze: ridden ? 0 : g.graze, slope: lean });
+    MOOD.phase = g.phase;
+    MOOD.v = g.v;
+    MOOD.time = time;
+    MOOD.seed = this.tint + s * 40;
+    MOOD.graze = ridden ? 0 : g.graze;
+    MOOD.slope = lean;
+    deerPose(POSE, MOOD);
     if (ridden) {
       POSE.neckYaw *= 0.3;
       POSE.headYaw *= 0.3;
     }
-    deerStunt(POSE, { buck: g.buck, buckAt: g.bt, hop: g.hop, hopH: g.hopH, land: g.land, turn: g.turn });
-    this.buckP = g.buck > 0.01 ? POSE.hips + POSE.chest : 0;
+    STUNT.buck = g.buck;
+    STUNT.buckAt = g.bt;
+    STUNT.hop = g.hop;
+    STUNT.hopH = g.hopH;
+    STUNT.land = g.land;
+    STUNT.turn = g.turn;
+    this.buckP = deerStunt(POSE, STUNT);
     this.pitch = lean + POSE.hips + POSE.chest;
     this.batch.begin();
     this.saddle.set(0, SADDLE.y, SADDLE.z);
-    this.batch.add(M, POSE, reindeerCoat(this.tint), antlersOf(this.tint, s), 0, BONE.chest, this.saddle);
+    this.batch.add(M, POSE, reindeerCoat(this.tint), antlersOf(this.tint, s), BeastBatch.level(distance), BONE.chest, this.saddle);
     this.batch.end();
   }
 }

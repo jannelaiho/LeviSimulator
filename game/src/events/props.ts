@@ -5,7 +5,6 @@ import { BeastBatch } from "../npc/beast/batch";
 import { RED_NOSED_COATS } from "../npc/beast/coats";
 import { deerPose } from "../npc/beast/deer";
 import { newBeastPose } from "../npc/beast/pose";
-import { LOW_END } from "../ui/device";
 import { setThinSolids } from "../world/thinSolids";
 
 export function protoGeo(parts: Part[]): THREE.BufferGeometry {
@@ -406,7 +405,7 @@ export class EventProps {
     MOOD.v = run < 0.6 ? run * 3.6 : 2.2 + (run - 0.6) * 20;
     MOOD.time = phase / 10;
     MOOD.seed = who;
-    const level = LOW_END ? 1 : BeastBatch.level(Math.hypot(x - this.viewer.x, y - this.viewer.y, z - this.viewer.z));
+    const level = BeastBatch.level(Math.hypot(x - this.viewer.x, y - this.viewer.y, z - this.viewer.z));
     this.deer.add(_m, deerPose(POSE, MOOD), RED_NOSED_COATS[who % RED_NOSED_COATS.length], who % 3 === 2 ? COW_ANTLERS : BIG_ANTLERS, level);
   }
 }

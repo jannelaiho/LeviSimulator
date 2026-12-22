@@ -382,7 +382,6 @@ export class ForestLife {
   private beams: THREE.InstancedMesh;
   private nl = 0;
   private nw = 0;
-  private nd = 0;
   private nb = 0;
   private nof = 0;
   private npr = 0;
@@ -3021,7 +3020,8 @@ export class ForestLife {
   render(c: Ctx): void {
     const show = !this.paused;
     for (const k of ANIMAL_KINDS) this.kindN.set(k, 0);
-    this.nl = this.nw = this.nd = this.nb = this.nof = this.npr = 0;
+    this.nl = this.nw = this.nb = this.nof = this.npr = 0;
+    this.deerBatch.begin();
     this.np[0] = this.np[1] = this.np[2] = 0;
     if (show) {
       this.drawAnimals(c);
@@ -3046,6 +3046,7 @@ export class ForestLife {
     finishMesh(this.wings, this.nw, true);
     for (let i = 0; i < 3; i++) finishMesh(this.props[i], this.np[i]);
     finishMesh(this.beams, this.nb);
+    this.deerBatch.end();
   }
 
   private drawPerches(c: Ctx, show: boolean): void {

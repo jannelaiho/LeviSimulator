@@ -18,6 +18,7 @@ import { OUT as WALL, wallsOf } from "../npc/walls";
 import { mountFromWire, mountToWire } from "../net/protocol";
 import { remoteMount } from "../net/remotes";
 import { registerAction, PRIORITY, aimAt } from "./actions";
+import { farmTint } from "../npc/beast/coats";
 import { advanceGait, astridePose, DeerFigure, jumpHeight, jumpTime, newGait, saddleH, type DeerGait } from "./reindeerRidePose";
 import { TOUCH } from "../ui/device";
 import { audio } from "../audio";
@@ -258,7 +259,7 @@ export class ReindeerRide {
           yaw: d.yaw,
           v: d.v,
           scale: 0.96 + ((i + 1) % 3) * 0.04,
-          tint: i % 5,
+          tint: farmTint(i),
           spooked: d.spook > 0,
           name: HERD[i] ?? "",
         };
@@ -1178,6 +1179,8 @@ export class ReindeerRide {
   }
 
   frame(root: THREE.Object3D, pos: THREE.Vector3, yaw: number, dt: number, time: number): void {
+    this.eyeX = pos.x;
+    this.eyeZ = pos.z;
     const r = this.ride;
     const k = 1 - Math.exp(-4 * dt);
     this.camK += ((r ? saddleH(r.ds) - 0.35 : 0) - this.camK) * k;
@@ -1199,6 +1202,8 @@ export class ReindeerRide {
     return this.camK;
   }
 
+  private eyeX = 0;
+  private eyeZ = 0;
   private lastYaw = new Map<number, number>();
 
   private remotePose(
@@ -1243,7 +1248,7 @@ export class ReindeerRide {
       fz = -Math.cos(s.yaw);
     const w = this.o.world;
     const slope = Math.atan2(w.heightAt(s.x + fx, s.z + fz) - w.heightAt(s.x - fx, s.z - fz), 2);
-    m.fig.place(s.x, y, s.z, s.yaw, slope, m.gait, time, true);
+    m.fig.place(s.x, y, s.z, s.yaw, slope, m.gait, time, true, Math.hypot(s.x - this.eyeX, s.z - this.eyeZ));
     return astridePose(tp, {
       sc: look.scale ?? 1,
       bulk: look.bulk ?? 1,
@@ -1267,7 +1272,7 @@ export class ReindeerRide {
     if (animalMove(w, l, -Math.sin(l.yaw) * l.v * dt, -Math.cos(l.yaw) * l.v * dt, 0.5 * m.fig.scale, null, dt)) l.yaw += dt * 1.5;
     advanceGait(m.gait, l.v, false, false, 0, dt);
     const y = w.heightAt(l.x, l.z);
-    m.fig.place(l.x, y, l.z, l.yaw, 0, m.gait, time, false);
+    m.fig.place(l.x, y, l.z, l.yaw, 0, m.gait, time, false, Math.hypot(l.x - this.eyeX, l.z - this.eyeZ));
     if (l.t > 12 || (!this.o.net.remotes.map.has(id) && l.t > 6)) {
       m.fig.dispose();
       this.remotes.delete(id);

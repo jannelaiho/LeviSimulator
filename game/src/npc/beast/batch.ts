@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { LOW_END } from "../../ui/device";
 import type { Coat } from "./coats";
 import { beastData, BONES, type BeastData, type BeastKind } from "./data";
 import { beastDepth, beastMaterial, COAT_COLORS, TEXELS } from "./material";
@@ -63,7 +64,7 @@ export class BeastBatch {
   }
 
   static level(distance: number): number {
-    return distance > NEAR ? 1 : 0;
+    return LOW_END || distance > NEAR ? 1 : 0;
   }
 
   /** `carry` is a point on the sculpted body that rides along with a bone: it comes back in world space. */

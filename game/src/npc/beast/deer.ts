@@ -5,9 +5,9 @@ const TAU = Math.PI * 2;
 const W: [number, number, number] = [0, 0, 0];
 const LEG = { a: 0, l: 0 };
 
-/** Which antlers a reindeer wears, as bits of its body's optional parts. Cows are small, and some have lost one side. */
+/** Which antlers a reindeer wears, as bits of its body's optional parts. Uses the size steps a ridden one has on the wire, so every player sees the same. */
 export function antlersOf(tint: number, scale: number): number {
-  const h = Math.abs(Math.round(scale * 1000) * 7 + tint * 13) % 16;
+  const h = (Math.max(0, Math.min(15, Math.round((scale - 0.7) / 0.025))) * 7 + tint * 13) % 16;
   if (h < 6) return 0b0011;
   if (h < 8) return 0b0001;
   if (h < 9) return 0b0010;
@@ -96,8 +96,9 @@ export interface DeerStunt {
   turn: number;
 }
 
-/** Bucking and jumping on top of `deerPose`. */
-export function deerStunt(p: BeastPose, s: DeerStunt): void {
+/** Bucking and jumping on top of `deerPose`. Returns how far the bucking alone tips the back. */
+export function deerStunt(p: BeastPose, s: DeerStunt): number {
+  let tip = 0;
   p.neckYaw -= s.turn * 0.22;
   p.headYaw -= s.turn * 0.12;
   if (s.buck > 0.01) {
@@ -107,6 +108,7 @@ export function deerStunt(p: BeastPose, s: DeerStunt): void {
     const kick = Math.max(0, -k) * b;
     p.hips = p.hips * (1 - b) + rear * 0.42 - kick * 0.36;
     p.chest = p.chest * (1 - b) + rear * 0.12 - kick * 0.1;
+    tip = rear * 0.54 - kick * 0.46;
     p.lower -= kick * 0.3 + rear * 0.04;
     p.neck += -rear * 0.25 + kick * 0.3;
     p.head += -rear * 0.3 - kick * 0.35;
@@ -132,6 +134,7 @@ export function deerStunt(p: BeastPose, s: DeerStunt): void {
       L.l = L.l * (1 - up) + up * (i < 2 ? 0.75 : 0.45);
     }
   } else if (s.land > 0) p.lower += 0.1 * Math.sin(Math.PI * s.land);
+  return tip;
 }
 
 export interface DeerFall {

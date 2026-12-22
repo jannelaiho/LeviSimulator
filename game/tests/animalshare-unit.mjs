@@ -157,6 +157,18 @@ let huntSeen = 0;
 hu.shareableScenes(() => huntSeen++);
 check(huntSeen === 0, "a hunting party is not shared as a scene");
 
+const herd = new m.ForestLife(world, 25);
+Object.assign(herd.deer[0], { active: true, x: 4, z: 4, tint: 1 });
+const view = { ...hu.lastCtx, time: 1, budget: 1, frustum: { intersectsSphere: () => true }, batch: { add: noop, addCounter: noop, drawnNear: () => false } };
+const drawnDeer = () => herd.group.getObjectByName("forest-reindeer").children.reduce((n, k) => n + (k.visible ? k.geometry.instanceCount : 0), 0);
+herd.render(view);
+const first = drawnDeer();
+herd.render(view);
+check(first === 1 && drawnDeer() === 1, "a herder's reindeer is drawn once, frame after frame");
+herd.paused = true;
+herd.render(view);
+check(drawnDeer() === 0, "a paused forest hides its reindeer");
+
 if (failures) {
   console.log(`animalshare-unit: ${failures} failed`);
   process.exit(1);

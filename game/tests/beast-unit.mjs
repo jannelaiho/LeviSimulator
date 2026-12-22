@@ -33,6 +33,10 @@ const ok = (c, m) => {
 const { BONE, BONES } = M;
 const bones = Array.from({ length: BONES }, () => new THREE.Matrix4());
 const body = installBeasts(M);
+ok(
+  [0, 1, 2, 3, 4].every((tint) => [0.86, 0.93, 1, 1.04].every((s) => M.antlersOf(tint, s) === M.antlersOf(tint, 0.7 + Math.round((s - 0.7) / 0.025) * 0.025))),
+  "a ridden reindeer keeps its antlers on every player's screen",
+);
 for (const kind of M.BEASTS) {
   const b = body[kind];
   let exact = true;

@@ -14,6 +14,10 @@ export const REINDEER_COATS: readonly Coat[] = [
 
 export const reindeerCoat = (tint: number): Coat => REINDEER_COATS[Math.max(0, Math.min(REINDEER_COATS.length - 1, tint | 0))];
 
+/** The coats of the named reindeer at the farm, in the order they stand in its herd. */
+const FARM_TINTS = [1, 2, 0, 4, 3];
+export const farmTint = (i: number): number => FARM_TINTS[i % FARM_TINTS.length];
+
 const RED_NOSE = new Color("#c01818");
 /** Santa's and the races' reindeer. */
 export const RED_NOSED_COATS: readonly Coat[] = REINDEER_COATS.map((c) => [...c.slice(0, 7), RED_NOSE]);

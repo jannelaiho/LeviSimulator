@@ -12,7 +12,7 @@ import { newPose, type Look, type Pose } from "../../../../game/src/npc/rig";
 import { Rng } from "../../../../game/src/npc/rng";
 import { idlePose, stridePhase, walkPose } from "../../../../game/src/npc/anim";
 import { BeastBatch } from "../../../../game/src/npc/beast/batch";
-import { reindeerCoat } from "../../../../game/src/npc/beast/coats";
+import { farmTint, reindeerCoat } from "../../../../game/src/npc/beast/coats";
 import { antlersOf, deerPose } from "../../../../game/src/npc/beast/deer";
 import { newBeastPose } from "../../../../game/src/npc/beast/pose";
 import { flameGeo, laavuGeo, tripodGeo } from "../../../../game/src/npc/forestModels";
@@ -170,7 +170,6 @@ const DOG_TINT = [
 ];
 const DEER_POSE = newBeastPose();
 const DEER_MOOD = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
-const HERD_COATS = [0, 1, 2, 0, 4, 3];
 const PAIR_S = [1.55, 3.15, 4.75];
 const PAIR_X = 0.3;
 
@@ -877,7 +876,7 @@ export class ToursView {
     const pitch = clamp(Math.atan2(this.gy(x + fx, z + fz) - this.gy(x - fx, z - fz), 2), -0.4, 0.4);
     const sc = 0.96 + (i % 3) * 0.04;
     mat(x, y, z, yaw, pitch, 0, sc, sc, sc, M2);
-    const tint = HERD_COATS[i % HERD_COATS.length];
+    const tint = i ? farmTint(i - 1) : 0;
     DEER_MOOD.phase = phase / (Math.PI * 2);
     DEER_MOOD.v = v;
     DEER_MOOD.time = this.time;
@@ -885,7 +884,7 @@ export class ToursView {
     DEER_MOOD.graze = graze;
     DEER_MOOD.slope = pitch;
     const level = BeastBatch.level(Math.hypot(x - this.eye.x, y - this.eye.y, z - this.eye.z));
-    this.deer.add(M2, deerPose(DEER_POSE, DEER_MOOD), reindeerCoat(tint), antlersOf(i, sc), level);
+    this.deer.add(M2, deerPose(DEER_POSE, DEER_MOOD), reindeerCoat(tint), antlersOf(tint, sc), level);
   }
 
   private sceneSleighs(s: SimState, pos: THREE.Vector3, a: SleighAct | null): void {

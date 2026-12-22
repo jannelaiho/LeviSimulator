@@ -7,7 +7,7 @@ import { Rng } from "../../../../game/src/npc/rng";
 import { makeVehicleModel, disposeModel, setModelLights, type VehicleModel } from "../../../../game/src/drive/models";
 import { BeastBatch } from "../../../../game/src/npc/beast/batch";
 import { reindeerCoat } from "../../../../game/src/npc/beast/coats";
-import { deerPose } from "../../../../game/src/npc/beast/deer";
+import { deerPose, type DeerMood } from "../../../../game/src/npc/beast/deer";
 import { newBeastPose } from "../../../../game/src/npc/beast/pose";
 import type { VehicleKind } from "../../../../game/src/sim/driveTypes";
 
@@ -188,6 +188,7 @@ const DEER_AT = new THREE.Matrix4();
 const DEER_TURN = new THREE.Euler(0, 0, 0, "YXZ");
 const DEER_SIZE = new THREE.Vector3();
 const DEER_POSE = newBeastPose();
+const DEER_MOOD: DeerMood = { phase: 0, v: 0, time: 0, seed: 0, graze: 0, slope: 0 };
 const BIG_ANTLERS = 0b0011;
 
 export class Deer {
@@ -210,7 +211,12 @@ export class Deer {
     DEER_AT.makeRotationFromEuler(DEER_TURN.set(slope, yaw, 0, "YXZ"))
       .scale(DEER_SIZE.setScalar(this.size))
       .setPosition(x, world.heightAt(x, z), z);
-    deerPose(DEER_POSE, { phase: phase / (Math.PI * 2), v, time: t, seed: this.tint, graze: 0, slope });
+    DEER_MOOD.phase = phase / (Math.PI * 2);
+    DEER_MOOD.v = v;
+    DEER_MOOD.time = t;
+    DEER_MOOD.seed = this.tint;
+    DEER_MOOD.slope = slope;
+    deerPose(DEER_POSE, DEER_MOOD);
     DEER_POSE.neck += (-1.78 - DEER_POSE.neck) * graze;
     DEER_POSE.head += (0.72 - DEER_POSE.head) * graze;
     DEER_POSE.neckYaw = look * 0.65;

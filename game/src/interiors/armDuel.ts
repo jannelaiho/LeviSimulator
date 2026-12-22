@@ -170,6 +170,7 @@ export class ArmDuel {
       this.post("leave", [b.host, b.run, 0]);
       this.clear();
     } else if (b.role === "host") {
+      if (now - b.heardGuest > FRESH_S) return this.stop("gone");
       b.yieldedAt = now;
       this.decide(b.guest, now);
     } else {

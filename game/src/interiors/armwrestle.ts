@@ -150,7 +150,7 @@ export class ArmWrestle implements BarGame {
 
   /** another player's challenge can arrive while the menu is open */
   private tableGone(s: SimState): boolean {
-    if (!this.ctx.duel.bout && this.available(s)) return false;
+    if (!this.ctx.duel.bout && this.find(s) && !this.ctx.life.playerSeats.has(this.seatIdx)) return false;
     this.ui.show("💪 Arm wrestling", OFF_LINE.taken);
     this.ui.linger(3);
     return true;

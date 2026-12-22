@@ -185,6 +185,14 @@ for (const away of [1, 3, 30]) {
   w.run(10, pulls(w, { 1: 0.05 }));
   check(w.p[1].seen.ends[0]?.kind === "off" && w.p[2].seen.ends[0]?.kind === "off", `a guest gone for ${away} s is no win for a host who pushes on`);
 }
+{
+  const w = started(1, 2);
+  w.run(3);
+  w.down.add(2);
+  w.run(3);
+  w.p[1].d.giveUp(w.now);
+  check(w.p[1].d.takeEnd()?.kind === "off", "a host who gets up after the guest dropped pays nothing");
+}
 for (const nap of [5, 9, 12, 16]) {
   const w = started(1, 2);
   w.run(3);

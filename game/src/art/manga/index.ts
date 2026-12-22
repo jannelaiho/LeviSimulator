@@ -6,7 +6,7 @@ import { PAGE } from "./page";
 import { patchChunks } from "./patch";
 import { inkBody, inkCrowd, inkParts } from "./people";
 import { MangaScreen } from "./screen";
-import { drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
+import { drawAnimal, drawBeacon, drawBeaconIcon, drawBubble, drawLampPool, drawSpark, drawThing } from "./things";
 import { droop, mangaImpostor, mangaSpruce, mangaTree } from "./trees";
 
 /** The artist's sun never drops low: long shadows at noon in December would fill every page with black. */
@@ -49,6 +49,15 @@ export default {
     },
     people: (m) => repaint(m, "manga-people", inkCrowd),
     body: (m) => repaint(m, "manga-body", inkBody),
+    body(m) {
+      const today = m.onBeforeCompile;
+      m.onBeforeCompile = (sh, renderer) => {
+        today.call(m, sh, renderer);
+        sh.fragmentShader = sh.fragmentShader.replace("shadeCharacter(diffuseColor.rgb, bodyRoughness);", (line) => line + BODY_TONE);
+      };
+      m.customProgramCacheKey = () => "manga-body";
+    },
+    animals: drawAnimal,
     things: drawThing,
     glass: drawThing,
     bubbles: drawBubble,

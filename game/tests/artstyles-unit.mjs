@@ -247,6 +247,15 @@ for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M
 {
   const m = new M.MeshLambertMaterial();
   m.onBeforeCompile = (sh) => (sh.fragmentShader += "// dirt");
+  const beast = new M.MeshLambertMaterial();
+  const grain = "diffuseColor.rgb *= furGrain(vCoat);";
+  ok(fs.readFileSync(path.join(src, "npc/beast/material.ts"), "utf8").includes(grain), "the animals' fur line is the one the manga look replaces");
+  beast.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", grain));
+  const coat = painted(M.drawAnimal, beast, "lambert");
+  ok(
+    !coat.includes("furGrain") && coat.indexOf("furNoise( tuft )") < coat.indexOf("#define MANGA_KEY"),
+    "the manga look swaps fur grain for tufts before it lights the animal",
+  );
   ok(painted(M.drawThing, m, "lambert").endsWith("// dirt"), "the manga look keeps a material's own shader change");
   const beam = new M.ShaderMaterial({ fragmentShader: fs.readFileSync(path.join(src, "events/beacons.ts"), "utf8") });
   M.drawBeacon(beam);

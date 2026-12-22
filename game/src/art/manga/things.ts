@@ -86,3 +86,17 @@ export function drawBeaconIcon(m: THREE.SpriteMaterial): void {
   m.depthWrite = true;
   m.alphaTest = 0.3;
 }
+
+/** Animals keep their painted patches. The fur grain would break the ink into specks, so the edge of the shadow grows tufts instead. */
+export function drawAnimal(m: THREE.MeshLambertMaterial): void {
+  repaint(m, "manga-animal", "diffuseColor.rgb *= furGrain(vCoat);", () => "diffuseColor.rgb = vCoat * sqrt( vCoat );");
+  drawThing(m);
+  repaint(
+    m,
+    "manga-tufts",
+    "#include <emissivemap_fragment>",
+    (chunk) => `${chunk}
+vec2 tuft = vec2( vFur.y + vFur.x * 0.6 + 0.35 * vFur.z, vFur.z - vFur.y * 0.45 ) * vec2( 30.0, 5.0 );
+normal = normalize( normal + vec3( -0.58, 0.5, 0.64 ) * ( furNoise( tuft ) - 0.5 ) * 0.9 * ( 1.0 - smoothstep( 0.15, 0.5, fwidth( tuft.x ) ) ) );`,
+  );
+}

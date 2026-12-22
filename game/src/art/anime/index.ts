@@ -103,6 +103,7 @@ export default {
     animals: animeAnimals,
     glass: animeGlass,
     things: animeThings,
+    standing: animeThings,
     lampPools: animeLampPools,
     props: animeProps,
     room: animeRoomPaint,

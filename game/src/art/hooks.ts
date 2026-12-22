@@ -43,6 +43,8 @@ export interface ArtMaterials {
   flames: THREE.MeshBasicMaterial;
   /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs and the props of events. Called for each material. */
   things: THREE.Material;
+  /** What stands still but is no building: event huts and poles, the sled hill's hut and posts, the helicopter pad. Called for each material. */
+  standing: THREE.Material;
   /** Windows of vehicles, see-through or not. */
   glass: THREE.Material;
   /** The see-through hoods on lift chairs. */

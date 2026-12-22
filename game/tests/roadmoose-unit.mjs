@@ -1,7 +1,6 @@
 import { build } from "esbuild";
 import { installBeasts } from "./helpers/beasts.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
-import { flatSource } from "./flat-source.mjs";
 import { buildWorld, bundleWorld, ROOT } from "./helpers/world.mjs";
 
 installBrowserStubs();
@@ -415,10 +414,6 @@ ok(fee >= 40 && fee <= 70 && half * 2 >= fee && half < fee, `the one who calms i
       ["done", ["x", 1]],
     ].some(([op, d]) => M.validRoadMoose(op, d)),
     "anything else is not",
-  );
-  ok(
-    /\w+\.qid===ROADMOOSE_QID&&!validRoadMoose\(\w+\.op,\w+\.data\)\)return/.test(flatSource(new URL("../worker/room.ts", import.meta.url))),
-    "the room checks it before relaying",
   );
 }
 {

@@ -4,7 +4,7 @@ import type { ChoiceWheel } from "../ui/choiceWheel";
 import { shortLabel } from "../ui/choiceLayout";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { escapeHtml } from "../ui/hud";
-import { GiveNet, GIVE_RANGE, describe, giveables, type GiveItem } from "./give";
+import { GiveNet, GIVE_QID, GIVE_RANGE, describe, giveables, type GiveItem } from "./give";
 
 export interface PlayerGiveDeps {
   net: Net;
@@ -37,11 +37,7 @@ export class PlayerGive {
       cigOut: (nick) => void d.commands.push({ type: "carry", cmd: { a: "giveCig", player: nick } }),
       cigIn: (nick) => void d.commands.push({ type: "carry", cmd: { a: "gotCig", player: nick } }),
     });
-    const prev = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      this.give.receive(id, nick, op, qid, data);
-      prev?.(id, nick, op, qid, data);
-    };
+    net.listenQuest(GIVE_QID, (id, nick, op, data) => void this.give.receive(id, nick, op, GIVE_QID, data));
 
     registerAction({
       id: "social:take",

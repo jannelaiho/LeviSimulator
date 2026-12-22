@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { questNet } from "./helpers/questNet.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
@@ -320,7 +321,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
       ).join();
     ok(missed("Benny", "Cia") === "Ben,Benny", "a friend who renamed while I was offline is found in the roster");
     ok(missed("Cia", "Ben") === "" && missed("Cia") === "" && missed("Ben", "Cia", "Dan") === "", "friends given each other's ids after a restart are not");
-    const net = { remotes: { map: new Map() }, client: { isOnline: true, watch: false }, selfId: 1, sendQuest: () => true };
+    const net = { remotes: { map: new Map() }, client: { isOnline: true, watch: false }, selfId: 1, sendQuest: () => true, ...questNet() };
     let frame = null;
     const services = { net, events: { places: { bus: { path: { at: () => {} }, stop: 0 } }, rules: { active: () => null } } };
     const ctx = {
@@ -334,12 +335,25 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
     };
     const tree = G.feature.mount(ctx);
     new G.KnockNet(net);
+    {
+      const st = {};
+      const paid = [];
+      ctx.npcs.bubbles.say = () => {};
+      Object.assign(ctx, { state: () => st, push: (c) => paid.push(c) });
+      const own = { ...h, id: "9:tree:0", start: 5000, end: 5180 };
+      tree.update(1, own, 5010);
+      for (let i = 1; i <= 3; i++) tree.job.press(beat(i));
+      tree.job.open(tree.job.day);
+      tree.update(1, own, 5011);
+      tree.update(1, own, 5012);
+      ok(st.deeds?.tree === 1 && paid.length === 1, "helping to clear the tree pays once and counts towards the achievement once");
+    }
     tree.update(1, h, 610);
     const day = G.seedDay(h);
     net.onWelcome("levi-1", false);
-    net.onQuest(2, "Ben", "prog", TREE_QID, [day, 9]);
+    net.hearQuest(2, "Ben", "prog", TREE_QID, [day, 9]);
     net.onRename("Ben", "Benny");
-    net.onQuest(2, "Benny", "prog", TREE_QID, [day, 9]);
+    net.hearQuest(2, "Benny", "prog", TREE_QID, [day, 9]);
     ok(tree.job.work === 9, "the game passes a rename on to the tree");
     net.onWelcome("levi-2", false);
     ok(tree.job.work === 0, "and a new room, also when the knock relay listens after it");
@@ -354,7 +368,7 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
       secs += 0.25;
       frame({ paused: true, playing: true });
     }
-    net.onQuest(2, "Benny", "prog", TREE_QID, [day, 9]);
+    net.hearQuest(2, "Benny", "prog", TREE_QID, [day, 9]);
     ok(tree.job.work === 0, "the game watches the other players, also while the map is open");
     performance.now = realNow;
   }
@@ -466,7 +480,11 @@ ok(!validTree("nope", [600, 1], 9e5) && !validTree("prog", [600], 9e5) && !valid
 
 {
   const co = await build({
-    stdin: { contents: `export { Coop } from "./src/quests/coop.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },
+    stdin: {
+      contents: `export { Coop } from "./src/quests/coop.ts"; export { QUESTS } from "./src/quests/defs.ts"; export { STEP_QUESTS } from "./src/legend/steps.ts"; export { FINALES } from "./src/legend/finales.ts"; export { FINALES_MORE } from "./src/legend/finales-more.ts";`,
+      resolveDir: new URL("..", import.meta.url).pathname,
+      loader: "ts",
+    },
     bundle: true,
     format: "esm",
     platform: "neutral",
@@ -474,12 +492,15 @@ ok(!validTree("nope", [600, 1], 9e5) && !validTree("prog", [600], 9e5) && !valid
     write: false,
     logLevel: "silent",
   });
-  const { Coop } = await import(`data:text/javascript;base64,${Buffer.from(co.outputFiles[0].text).toString("base64")}`);
-  const seen = [];
-  const net = { client: { isOnline: false }, selfId: 1, onQuest: (...a) => seen.push(a) };
-  new Coop(net, { toast() {} });
-  net.onQuest(2, "Anna", "prog", "treefall", [1, 2]);
-  ok(seen.length === 1 && seen[0][3] === "treefall", "the quest system passes messages on to a handler mounted before it");
+  const { Coop, QUESTS, STEP_QUESTS, FINALES, FINALES_MORE } = await import(
+    `data:text/javascript;base64,${Buffer.from(co.outputFiles[0].text).toString("base64")}`
+  );
+  const net = { client: { isOnline: false }, selfId: 1, chat: { line() {} }, remotes: { map: new Map() }, ...questNet() };
+  const coop = new Coop(net, { toast() {} });
+  const together = QUESTS.filter((q) => q.coop);
+  for (const q of together) net.hearQuest(2, "Anna", "open", q.id, [2]);
+  ok(together.length > 4 && together.every((q) => coop.groups.has(`2:${q.id}`)), "the quest system hears every quest that is played together");
+  ok(![...STEP_QUESTS, ...FINALES, ...FINALES_MORE].some((q) => q.coop), "and none is added later, when it no longer starts listening");
 }
 
 process.exit(bad ? 1 : 0);

@@ -103,7 +103,7 @@ export interface WorldInternals {
     addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck?: number): void;
   };
   keepClear: KeepClear;
-  cannons: readonly SnowCannon[];
+  fanCannons: readonly SnowCannon[];
   heaps: SnowHeaps;
   roofs: ReadonlyMap<string, RoofInfo>;
   windows: ReadonlyMap<string, readonly number[]>;
@@ -617,7 +617,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       return n;
     },
     keepClear,
-    cannons: props.cannons,
+    fanCannons: props.fanCannons,
     heaps,
     roofs: town.roofInfo,
     windows: town.windows,
@@ -640,6 +640,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       liftClock = sec;
     },
     stallLift: (id) => lifts.stall(id),
+    addLight: (light) => pool.add(light),
     pinLight: (light) => pool.pin(light),
     update(dt, camera) {
       updateWorld(parts, dt, camera, liftClock);

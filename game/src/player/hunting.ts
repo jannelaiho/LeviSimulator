@@ -562,17 +562,15 @@ export class HuntGlue {
   private net: Net | null = null;
   connectNet(net: Net): void {
     this.net = net;
-    const prev = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      prev?.(id, nick, op, qid, data);
-      if (qid !== HUNT_QID || op !== "mark" || id === net.selfId) return;
+    net.listenQuest(HUNT_QID, (id, _nick, op, data) => {
+      if (op !== "mark" || id === net.selfId) return;
       const x = Number(data[0]) / 100,
         z = Number(data[1]) / 100,
         k = ANIMAL_KINDS[Number(data[2])];
       const p = this.o.getState().player;
       if (!k || !Number.isFinite(x + z) || Math.hypot(x - p.x, z - p.z) > 250) return;
       this.o.npcs.forest.remoteKill(k, x, z);
-    };
+    });
   }
 
   update(): void {

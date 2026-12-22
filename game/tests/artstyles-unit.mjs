@@ -7,9 +7,19 @@ import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
 const out = await buildArt({
   contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts"; export * from "./src/art/titleStyles.ts";`,
 });
-const { ART_STYLES, activeStyle, addressWithoutStyle, loadArtStyle, pickStyle, mountTitleStyles, styleOptions, switchStyle, takeCarryOn, hooks } = await import(
-  `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
-);
+const {
+  ART_STYLES,
+  activeStyle,
+  addressWithoutStyle,
+  loadArtStyle,
+  pickStyle,
+  mountTitleStyles,
+  styleOptions,
+  switchedStyle,
+  switchStyle,
+  takeCarryOn,
+  hooks,
+} = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let bad = 0;
 const ok = (cond, msg) => {
@@ -99,7 +109,8 @@ const first = `?style=${ART_STYLES[0].id}`;
   ok(!go.length, "picking the style already shown does nothing");
   switchStyle(other, true);
   ok(go.pop() === "reload" && saved.getItem("levisim.gfx.style") === other, "a new style is saved and the page reloads");
-  ok(takeCarryOn() && !takeCarryOn(), "a switch in the middle of a trip carries on once");
+  ok(switchedStyle() === ART_STYLES.find((s) => s.id === activeStyle())?.name, "the page after a switch knows that it was reloaded for a style");
+  ok(takeCarryOn() && !takeCarryOn() && switchedStyle() === null, "a switch in the middle of a trip carries on once");
   at(`https://x.fi/?style=${other}`);
   switchStyle("done", false);
   ok(go.pop() === "https://x.fi/" && !takeCarryOn(), "a style in the address makes way for the choice, and the title screen stays");
@@ -117,12 +128,15 @@ const first = `?style=${ART_STYLES[0].id}`;
       append(...kids) {
         this.kids.push(...kids);
       },
+      querySelector: () => node(),
     });
     const page = globalThis.document;
-    globalThis.document = { ...page, createElement: node };
+    const app = node();
+    const frames = [];
+    globalThis.document = { ...page, createElement: node, body: app };
+    stub("requestAnimationFrame", (fn) => frames.push(fn));
     const slot = node();
     mountTitleStyles(slot);
-    globalThis.document = page;
     const buttons = slot.kids[0].kids.slice(1);
     const pressed = () => buttons.filter((b) => b.attrs["aria-pressed"] === "true").map((b) => b.textContent);
     const options = styleOptions(activeStyle());
@@ -131,8 +145,11 @@ const first = `?style=${ART_STYLES[0].id}`;
     at("https://x.fi/");
     const i = options.findIndex((o) => o[0] === other);
     buttons.find((b) => pressed().includes(b.textContent)).on.click();
-    ok(!go.length && !buttons.some((b) => b.disabled), "picking the style in use changes nothing");
+    ok(!go.length && !buttons.some((b) => b.disabled) && !app.kids.length, "picking the style in use changes nothing");
     buttons[i].on.click();
+    ok(app.kids[0].className === "overlay loading show" && !go.length, "the loading screen comes up before the reload");
+    while (frames.length) frames.shift()();
+    globalThis.document = page;
     ok(go.pop() === "reload" && saved.getItem("levisim.gfx.style") === other, "picking a style in the main menu saves it and reloads");
     ok(
       buttons.every((b) => b.disabled),
@@ -187,6 +204,7 @@ const first = `?style=${ART_STYLES[0].id}`;
       commands: [],
       rig: { snap: () => {} },
       renderer: {},
+      gfx: { warm: async () => {} },
       profiles: { ensure: () => true, activeSave: () => serialize(newState(120, 340)), begin: () => {} },
       host: { get: (k) => parts[k], maybe: (k) => parts[k] },
     };

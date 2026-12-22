@@ -185,7 +185,7 @@ export class SeasonWx {
       P = o.places;
     if (o.net) this.relayRockets(o.net);
     this.fw = new FireworksShow((x, z) => W.heightAt(x, z), quality.tier !== "low");
-    o.scene.add(this.fw.group);
+    o.scene.add(this.fw.group, ...this.fw.lights);
     o.extras.push(this.actors.draw as (c: unknown) => void);
     o.wheels.equipExtras.push((s) => rocketWheelSlots(s, () => this.lightRocket(s), o.hands.canCue()));
     o.scene.traverse((x) => {
@@ -513,9 +513,7 @@ export class SeasonWx {
     audio.play("cash", null, { bus: "ui" });
   }
   private relayRockets(net: Net): void {
-    const prev = net.onQuest;
-    net.onQuest = (id, nick, op, qid, data) => {
-      if (qid !== "rocket") return prev?.(id, nick, op, qid, data);
+    net.listenQuest("rocket", (id, _nick, op, data) => {
       if (id === net.selfId || op !== "prog" || data.length < 4 || !data.every((v) => Number.isInteger(v))) return;
       const [xc, zc, k, seed, lean] = data as number[];
       const x = xc / 100,
@@ -526,7 +524,7 @@ export class SeasonWx {
         0,
         this.camPos,
       );
-    };
+    });
   }
   private lightRocket(s: SimState): void {
     const n = rocketCount(s);

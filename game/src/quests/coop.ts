@@ -1,6 +1,7 @@
 import { F } from "../net/protocol";
+import type { ListenQuest } from "../net/questListeners";
 import type { SimState } from "../sim";
-import { GIVERS, QUEST_BY_ID, type QCtx, type QuestDef, type Target } from "./defs";
+import { GIVERS, QUEST_BY_ID, QUESTS, type QCtx, type QuestDef, type Target } from "./defs";
 import { SKIS_KEY } from "../sim/keyNames";
 
 export interface CoopNet {
@@ -11,7 +12,7 @@ export interface CoopNet {
   readonly client: { readonly isOnline: boolean };
   readonly chat: { line(kind: "chat" | "sys" | "err", text: string, nick?: string, color?: string): void };
   sendQuest?(op: string, qid: string, data: (number | string)[]): boolean;
-  onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
+  readonly listenQuest: ListenQuest;
 }
 
 export interface Group {
@@ -96,13 +97,7 @@ export class Coop {
     private net: CoopNet | null,
     private h: CoopHooks,
   ) {
-    if (net) {
-      const prev = net.onQuest;
-      net.onQuest = (id, nick, op, qid, data) => {
-        this.receive(id, nick, op, qid, data);
-        prev?.(id, nick, op, qid, data);
-      };
-    }
+    if (net) for (const q of QUESTS) if (q.coop) net.listenQuest(q.id, (id, nick, op, data) => this.receive(id, nick, op, q.id, data));
   }
 
   get online(): boolean {

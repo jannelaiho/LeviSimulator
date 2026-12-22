@@ -158,7 +158,7 @@ function take(st: CannonSt, s: SimState, b: Board, rand = Math.random()): void {
   if (st.events.jobTarget) return ctx.toast("Finish the job you have first. The cannons run all night.", "info");
   if (!hiring(hourOfDay(s))) return ctx.toast(`The cannons are looked after at night. Come back between ${OPENS_H}:00 and 0${CLOSES_H}:00.`, "info");
   if (st.heap) return ctx.toast("Every cannon is blowing. Come back tomorrow night.", "info");
-  b.row ??= cannonRow(b.piste, ctx.world.cannons, ground(ctx));
+  b.row ??= cannonRow(b.piste, ctx.world.fanCannons, ground(ctx));
   const { cannons } = b.row;
   const i = pickSick(b.row, rand, st.lastSick);
   const sick = cannons[i];
@@ -284,7 +284,7 @@ function loadHeap(st: CannonSt): void {
     // storage is blocked: there is no heap to bring back
   }
   const h = readHeap(raw, Date.now());
-  if (!h || !st.ctx.world.cannons.some((c) => Math.hypot(c.x - h.cannon.x, c.z - h.cannon.z) < 1)) return;
+  if (!h || !st.ctx.world.fanCannons.some((c) => Math.hypot(c.x - h.cannon.x, c.z - h.cannon.z) < 1)) return;
   setHeap(st, h);
 }
 
@@ -456,7 +456,7 @@ export default defineFeature("snowcannon", {
       take: (n: number, rand: number) => take(st, ctx.state(), st.places[n], rand),
       heap: (n: number, i: number, hour: number) => {
         const b = st.places[n];
-        b.row ??= cannonRow(b.piste, ctx.world.cannons, ground(ctx));
+        b.row ??= cannonRow(b.piste, ctx.world.fanCannons, ground(ctx));
         const c = b.row.cannons[i];
         if (c.heap) setHeap(st, newHeap(c.heap, c, hour, Date.now()));
         return c;

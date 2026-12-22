@@ -76,7 +76,7 @@ const g = { features: w.f, hf: w.hf, heightAt: w.heightAt, obstacleNear: (x, z, 
 for (const anchor of ["piste.front", "piste.slope8"]) {
   const row = M.cannonRow(
     w.f.pistes.find((p) => p.id === M.featureAnchor(anchor)),
-    w.props.cannons,
+    w.props.fanCannons,
     g,
   );
   const able = row.cannons.filter((c) => c.heap);

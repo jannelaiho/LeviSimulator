@@ -1,6 +1,6 @@
 import type { SimState } from "./types";
 
-export type Deed = "santa" | "drone" | "cake" | "skier" | "fuse" | "heli" | "race" | "delivery" | "lesson" | "parcels" | "cannon";
+export type Deed = "santa" | "drone" | "cake" | "skier" | "fuse" | "heli" | "race" | "delivery" | "lesson" | "parcels" | "tree" | "cannon";
 
 export type DeedState = SimState & { deeds?: Partial<Record<Deed, number>> };
 

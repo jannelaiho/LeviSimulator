@@ -1,6 +1,9 @@
 import { defineFeature } from "../features/context";
 import { addCounterExtra } from "../ui/counterExtras";
+import { serialize, type SimState } from "../sim";
 import { HuntGlue } from "./hunting";
+import { cleanHunt } from "./huntSave";
+import { takeBrowserWide } from "./browserWide";
 
 declare module "../features/context" {
   interface Handles {
@@ -10,7 +13,7 @@ declare module "../features/context" {
 
 // bear, moose and forest are listed because hunting wraps the forest event hooks they also wrap.
 export default defineFeature("hunt", {
-  after: ["bear", "moose", "forest", "crime", "net", "phone"],
+  after: ["bear", "moose", "forest", "crime", "net", "phone", "profiles"],
   mount(ctx) {
     const crime = ctx.get("crime");
     const phone = ctx.get("phone");
@@ -27,7 +30,21 @@ export default defineFeature("hunt", {
     });
     hunt.connectNet(ctx.get("net"));
     ctx.onDispose(addCounterExtra({ rows: (sub) => hunt.extendMenu(sub, []), pick: (e) => hunt.onPick(e) }));
-    ctx.onFrame("player", () => hunt.update());
+    const profiles = ctx.get("profiles");
+    let lastState: SimState | null = null;
+    ctx.onFrame("player", ({ state: s }) => {
+      if (s !== lastState && ctx.playing()) {
+        lastState = s;
+        if (s.hunt) s.hunt = cleanHunt(s.hunt);
+        else
+          takeBrowserWide(
+            "levisim.hunt",
+            (raw) => (s.hunt = cleanHunt(raw)),
+            () => profiles.save(s, serialize(s)),
+          );
+      }
+      hunt.update();
+    });
     ctx.debug("hunt", hunt);
     return hunt;
   },

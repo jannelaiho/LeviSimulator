@@ -304,7 +304,7 @@ export class CrimeGlue implements StrikeHooks {
       if (this.o.getState().crime?.weapon && !this.o.getState().carry?.hand) carryPose(p);
     };
     const seen = new Set<number>();
-    interiors.afterDraw = (figs) => {
+    interiors.afterDraw.push((figs) => {
       seen.clear();
       for (const f of figs) {
         const id = f.id < 0 ? (this.o.getState().crime?.weapon?.id ?? null) : weaponFromBits(f.flags).id;
@@ -313,7 +313,7 @@ export class CrimeGlue implements StrikeHooks {
         seen.add(f.id);
       }
       this.view.pruneIndoor(seen);
-    };
+    });
   }
 
   connectNet(net: Net): void {

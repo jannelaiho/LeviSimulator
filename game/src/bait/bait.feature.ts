@@ -3,29 +3,21 @@ import { defineFeature } from "../features/context";
 import { PRIORITY, registerAction } from "../player/actions";
 import { addCounterExtra } from "../ui/counterExtras";
 import { audio } from "../audio";
+import { takeBrowserWide } from "../player/browserWide";
+import { cleanBait } from "../player/huntSave";
+import { serialize, type SimState } from "../sim";
 import { BAIT_MAX, BAIT_PRICE, ARRIVE_S, FEED_S, GIVE_UP_TRIES, MAX_START_FROM_PLAYER, START_DIST, baitStep, canCarryMore, type BaitSpot } from "./rules";
 
 const KEY = "levisim.bait";
 const BUY = "bait:buy";
 
 export default defineFeature("bait", {
-  after: ["bear", "hunt"],
+  after: ["bear", "hunt", "profiles"],
   mount(ctx) {
     const bears = ctx.npcs.bears;
-    let held = 0;
-    try {
-      const n = Number(JSON.parse(localStorage.getItem(KEY) ?? "0"));
-      if (Number.isFinite(n)) held = Math.max(0, Math.min(BAIT_MAX, Math.floor(n)));
-    } catch {
-      // unreadable save: start with none
-    }
-    const save = (): void => {
-      try {
-        localStorage.setItem(KEY, String(held));
-      } catch {
-        // storage full or blocked: the count lasts for this visit
-      }
-    };
+    const profiles = ctx.get("profiles");
+    let lastState: SimState | null = null;
+    const heldBy = (s: SimState): number => s.bait ?? 0;
 
     const geo = new THREE.SphereGeometry(0.16, 8, 6);
     const mat = new THREE.MeshLambertMaterial({ color: 0x8a5a3c });
@@ -40,11 +32,10 @@ export default defineFeature("bait", {
     let tryT = 0;
     const hang = (s: ReturnType<typeof ctx.state>): boolean => {
       const p = s.player;
-      if (spot || held < 1 || p.mode !== "walk" || !bears.okSpot(p.x, p.z, 0.35)) return false;
+      if (spot || heldBy(s) < 1 || p.mode !== "walk" || !bears.okSpot(p.x, p.z, 0.35)) return false;
       const k = Math.random();
       spot = { x: p.x, z: p.z, age: 0, due: ARRIVE_S[0] + k * (ARRIVE_S[1] - ARRIVE_S[0]), sent: false };
-      held--;
-      save();
+      s.bait = heldBy(s) - 1;
       bundle.position.set(p.x, ctx.world.heightAt(p.x, p.z) + 0.08, p.z);
       bundle.visible = true;
       ctx.toast("Bait out. Now keep your distance and wait. Bears have a good nose and no schedule.", "good");
@@ -67,8 +58,8 @@ export default defineFeature("bait", {
         minor: true,
         ground: true,
         label: (s) => {
-          if (spot || held < 1 || s.player.mode !== "walk") return null;
-          return bears.okSpot(s.player.x, s.player.z, 0.35) ? `Put out bear bait here (${held} left)` : null;
+          if (spot || heldBy(s) < 1 || s.player.mode !== "walk") return null;
+          return bears.okSpot(s.player.x, s.player.z, 0.35) ? `Put out bear bait here (${heldBy(s)} left)` : null;
         },
         run: (s) => hang(s),
       }),
@@ -85,19 +76,19 @@ export default defineFeature("bait", {
                   label: "Erä-Pöllö: bear bait (smoked fish and honey). Put it out in the forest, then wait",
                   short: "Bear bait",
                   price: BAIT_PRICE,
-                  note: held ? `${held} in pack` : undefined,
+                  note: heldBy(ctx.state()) ? `${heldBy(ctx.state())} in pack` : undefined,
                 },
               ]
             : [],
         pick: (e) => {
           if (e.id !== BUY) return false;
-          const st = ctx.state().stats;
-          if (!canCarryMore(held)) ctx.toast(`You already carry ${BAIT_MAX}. The smell is making the counter guy sit very still.`, "info");
+          const s = ctx.state();
+          const st = s.stats;
+          if (!canCarryMore(heldBy(s))) ctx.toast(`You already carry ${BAIT_MAX}. The smell is making the counter guy sit very still.`, "info");
           else if (st.money < BAIT_PRICE) ctx.toast(`That's €${BAIT_PRICE}. You have €${Math.floor(st.money)}.`, "bad");
           else {
             st.money -= BAIT_PRICE;
-            held++;
-            save();
+            s.bait = heldBy(s) + 1;
             audio.play("cash", null, { gain: 0.6 });
             ctx.toast('Bear bait. "Put it out, stand far, and don\'t be the snack," says the Erä-Pöllö guy.', "good");
           }
@@ -107,6 +98,18 @@ export default defineFeature("bait", {
     );
 
     ctx.onFrame("player", (f) => {
+      const s = f.state;
+      if (s !== lastState && ctx.playing()) {
+        lastState = s;
+        clear();
+        if (s.bait !== undefined) s.bait = cleanBait(s.bait, BAIT_MAX);
+        else
+          takeBrowserWide(
+            KEY,
+            (raw) => (s.bait = cleanBait(raw, BAIT_MAX)),
+            () => profiles.save(s, serialize(s)),
+          );
+      }
       if (!spot) return;
       const p = f.state.player;
       spot.age += f.dt;
@@ -119,8 +122,7 @@ export default defineFeature("bait", {
       if (tryT > 0) return;
       tryT = 1;
       if (++tries > GIVE_UP_TRIES) {
-        held = Math.min(BAIT_MAX, held + 1);
-        save();
+        f.state.bait = Math.min(BAIT_MAX, heldBy(f.state) + 1);
         clear();
         ctx.toast("No bear wants this spot. You pick the bait back up.", "info");
         return;
@@ -144,11 +146,11 @@ export default defineFeature("bait", {
 
     ctx.debug("bait", {
       give: (n = 1) => {
-        held = Math.min(BAIT_MAX, held + n);
-        save();
+        const s = ctx.state();
+        s.bait = Math.min(BAIT_MAX, heldBy(s) + n);
       },
       get held() {
-        return held;
+        return heldBy(ctx.state());
       },
       get spot() {
         return spot;

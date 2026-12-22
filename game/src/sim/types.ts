@@ -109,6 +109,7 @@ export interface Stats {
   fun: number;
   hangover: number;
   hasLiftPass: boolean;
+  passNextDay?: boolean;
   hasSkis: boolean;
   bladder?: number;
   carrots?: number;
@@ -167,6 +168,8 @@ export interface SimState {
   pee?: import("./peeTypes").PeeState;
   minigames?: import("./minigamesTypes").MinigameState;
   fishnet?: import("../fishnet/simTypes").FishnetState;
+  hunt?: import("../player/huntSave").HuntSave;
+  bait?: number;
   prizeDeer?: import("../prizeDeer/simTypes").PrizeDeerState;
   shotski?: import("./shotskiTypes").ShotSkiState;
   xc?: import("./xcTypes").XcState;

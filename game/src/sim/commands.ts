@@ -26,6 +26,7 @@ import { applyCongaCommand } from "./conga";
 import { applyXcCommand } from "./xc";
 import { applyCoatCommand, coatAfterAct, coatStopsLeave } from "./coat";
 import { clubsClosed } from "./closing";
+import { grantLiftPass } from "./liftPass";
 import { CLUB_DOOR, CLUB_OPEN_H, clubConcept } from "./clubs";
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import { applySkiHireCommand, noteRental } from "./skiHire";
@@ -370,7 +371,7 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   st.energy = clamp(st.energy + (def.energy ?? 0) * (1 - 0.3 * (st.hangover / 100)), 0, 100);
   st.fun += def.fun ?? 0;
   if ((def.intox ?? 0) > 0) s.record.drinks++;
-  if (id === "liftpass") st.hasLiftPass = true;
+  if (id === "liftpass") grantLiftPass(s);
   if (id === "carrot") st.carrots = (st.carrots ?? 0) + 1;
   if (id === "rental") {
     if (st.xcSkis) line0 = "You hand back the skinny skis for proper downhill ones. ";
@@ -396,6 +397,7 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   }
   noteHand(s, consumeKind(id) ?? "take", id);
   let line = line0 + pick(s, def.lines);
+  if (id === "liftpass" && st.passNextDay) line += " It is good all of tomorrow too.";
   if (before < 50 && st.intox >= 50) line += " You feel AMAZING. Your skiing is probably fine. (It is not.)";
   else if (before < 75 && st.intox >= 75) line += " The room is doing a slow-motion slalom.";
   say(s, line, (def.intox ?? 0) > 0 ? "drunk" : "good");

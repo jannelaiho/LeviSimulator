@@ -22,4 +22,5 @@ export interface Look {
   bare?: boolean;
   hatless?: boolean;
   knit?: boolean;
+  gigging?: boolean;
 }

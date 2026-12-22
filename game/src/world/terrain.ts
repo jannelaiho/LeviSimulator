@@ -2,6 +2,7 @@ import { FLOOD_TINT_GLSL } from "./lights";
 import { makeVillageLightUniforms, VILLAGE_LIGHT_GLSL, type VillageLightUniforms } from "./villageLight";
 import { wxBareU, wxPowderU } from "../weather/state";
 import * as THREE from "three";
+import { MANGA } from "../render/manga/mode";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
 import { hiDetail, quality } from "../render/quality";
@@ -436,6 +437,7 @@ if (uBare > 0.0) {
   col = mix(col, soil, bareM);
   surfN.xz *= 1.0 - bareM * 0.6;
 }
+if (${MANGA}) surfN.xz *= 0.12;
 diffuseColor.rgb = col;
 `;
 

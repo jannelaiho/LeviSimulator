@@ -7,6 +7,8 @@ import { carriedFlag, CARRIED_PHASE } from "../render/flagSim";
 import { pushCigTip } from "./smokeTips";
 import { skiless } from "../crime/skiless";
 import type { Look } from "./rigTypes";
+import { MANGA, BODY } from "../render/manga/mode";
+import { mangaParts } from "./mangaRig";
 export type { Look } from "./rigTypes";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3();
@@ -47,8 +49,13 @@ export const PART = {
   Food: 32,
   Small: 33,
   Rocket: 34,
+  BassCase: 35,
+  GigCoat: 36,
+  GigHead: 37,
+  SqueezeCase: 38,
+  GigHand: 39,
 } as const;
-const PART_COUNT = 35;
+const PART_COUNT = 40;
 const SHARED_MESH: readonly (readonly number[])[] = [
   [PART.LowBody, PART.LowHead, PART.LowLeg, PART.LowFull],
   [PART.Beanie, PART.Helmet, PART.Fur],
@@ -68,6 +75,11 @@ const SHARED_MESH: readonly (readonly number[])[] = [
     PART.Food,
     PART.Small,
     PART.Rocket,
+    PART.BassCase,
+    PART.GigCoat,
+    PART.GigHead,
+    PART.SqueezeCase,
+    PART.GigHand,
   ],
 ];
 const MESH_PARTS: number[][] = [];
@@ -85,17 +97,26 @@ for (let p = 0; p < PART_COUNT; p++) {
 }
 const MESH_COUNT = MESH_PARTS.length;
 const PER_CHAR = [
-  1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
+  1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
+  0.05, 0.05, 0.1,
 ];
 
 export const HIP_H = 0.92;
 export const THIGH = 0.42;
 export const SHIN = 0.42;
-const UARM = 0.29;
-const FARM = 0.27;
-const SHOULDER_X = 0.2;
-const HIP_X = 0.1;
-const NECK_Y = 0.6;
+export const UARM = 0.29;
+export const FARM = 0.27;
+const SHOULDER_X = MANGA ? BODY.shoulderX : 0.2;
+const SHOULDER_Y = MANGA ? BODY.shoulderY : 0.48;
+const HIP_X = MANGA ? BODY.hipX : 0.1;
+const NECK_Y = MANGA ? BODY.neckY : 0.6;
+const HEAD_TOP = MANGA ? BODY.headTop : 0.34;
+const THIGH_D = MANGA ? THIGH * BODY.leg : THIGH;
+const SHIN_D = MANGA ? SHIN * BODY.leg : SHIN;
+function pelvisY(p: Pose): number {
+  const y = HIP_H - p.crouch;
+  return MANGA && p.hipL + p.hipR < 2.2 ? BODY.ankle + (y - BODY.ankle) * BODY.leg : y;
+}
 
 export interface Pose {
   rootPitch: number;
@@ -152,6 +173,8 @@ export interface Pose {
 export type SmokePose = Pose & { cig?: number; cigPuff?: number };
 export type HandPose = Pose & { held?: number; heldL?: boolean; heldTilt?: number };
 type AnimatedPose = SmokePose & HandPose;
+export type SquashPose = Pose & { stretch?: number };
+
 export type BlendPose = Omit<AnimatedPose, "skis"> & { skis: number };
 type NumericPoseKey = {
   [K in keyof BlendPose]-?: NonNullable<BlendPose[K]> extends number ? K : never;
@@ -297,20 +320,20 @@ const MOUTHS = FEAT.SMILE | FEAT.MOUTH_O | FEAT.FLAT;
 const DEFAULT_FEAT = FEAT.HAIR | FEAT.MITTEN | FEAT.SMILE | FEAT.LACES;
 const DEFAULT_HAIR = new THREE.Color("#4a3426");
 
-const WHITE = new THREE.Color(1, 1, 1);
-const INST = 0,
+export const WHITE = new THREE.Color(1, 1, 1);
+export const INST = 0,
   FIXED = 1,
   ACC = 2,
   TWO = 3;
 const CLOTH = 31;
-const BLINK = 1,
+export const BLINK = 1,
   SWAY = 2,
   WOBBLE = 3;
 const FLUTTER = 4;
 function bitIndex(f: number): number {
   return f ? Math.round(Math.log2(f)) : 0;
 }
-function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation = WHITE, src = INST, feat = 0, anim = 0, pivot = 0): THREE.BufferGeometry {
+export function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation = WHITE, src = INST, feat = 0, anim = 0, pivot = 0): THREE.BufferGeometry {
   if (!g.index) {
     const n = g.getAttribute("position").count;
     const idx: number[] = [];
@@ -341,8 +364,8 @@ function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation = WHITE, src
   g.setAttribute("npcTone", new THREE.BufferAttribute(t, 4));
   return g;
 }
-const fixed = (g: THREE.BufferGeometry, c: THREE.ColorRepresentation, feat = 0, anim = 0, pivot = 0) => prep(g, c, FIXED, feat, anim, pivot);
-function merge(...gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
+export const fixed = (g: THREE.BufferGeometry, c: THREE.ColorRepresentation, feat = 0, anim = 0, pivot = 0) => prep(g, c, FIXED, feat, anim, pivot);
+export function merge(...gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const m = mergeGeometries(gs, false);
   if (!m) throw new Error("npc: geometry merge failed");
   return m;
@@ -360,7 +383,7 @@ function sel(t: number, p: number): [number, number] {
     s = Math.sin(t);
   return [Math.sign(c) * Math.pow(Math.abs(c), 2 / p), Math.sign(s) * Math.pow(Math.abs(s), 2 / p)];
 }
-function loft(rings: Ring[], seg: number, botDy: number | null = 0, topDy: number | null = 0): THREE.BufferGeometry {
+export function loft(rings: Ring[], seg: number, botDy: number | null = 0, topDy: number | null = 0): THREE.BufferGeometry {
   const pos: number[] = [];
   const idx: number[] = [];
   for (const r of rings) {
@@ -449,7 +472,7 @@ function setBare(g: THREE.BufferGeometry, bare: THREE.BufferGeometry): THREE.Buf
   }
   return g;
 }
-function shade(g: THREE.BufferGeometry, f: (x: number, y: number, z: number) => number): THREE.BufferGeometry {
+export function shade(g: THREE.BufferGeometry, f: (x: number, y: number, z: number) => number): THREE.BufferGeometry {
   const p = g.getAttribute("position");
   const col = g.getAttribute("color") as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
@@ -459,7 +482,7 @@ function shade(g: THREE.BufferGeometry, f: (x: number, y: number, z: number) => 
   return g;
 }
 /** Roughness for the vertices that don't have one yet (force = overwrite). */
-function rough(g: THREE.BufferGeometry, r: number, force = false): THREE.BufferGeometry {
+export function rough(g: THREE.BufferGeometry, r: number, force = false): THREE.BufferGeometry {
   const a = g.getAttribute("npcMat") as THREE.BufferAttribute;
   for (let i = 0; i < a.count; i++) if (force || a.getX(i) < 0) a.setX(i, r);
   return g;
@@ -1489,7 +1512,13 @@ function geometries(): THREE.BufferGeometry[] {
     foodGeo(),
     smallGeo(),
     rocketGeo(),
+    smallGeo(),
+    smallGeo(),
+    smallGeo(),
+    smallGeo(),
+    smallGeo(),
   ];
+  if (MANGA) for (const [part, g] of mangaParts(PART)) GEOS[part] = g;
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
   return GEOS;
 }
@@ -1565,7 +1594,7 @@ vNpcP = position;
   // dyed-fabric grade: take the edge off saturated / pure-white palette colours (looks from any module)
   if (src < 0.5 || src > 1.5) {
     float l = dot(ic, vec3(0.299, 0.587, 0.114));
-    ic = mix(vec3(l), ic, 0.9) * 0.96;
+    ic = mix(vec3(l), ic, ${MANGA ? "1.06" : "0.9"}) * ${MANGA ? "1.08" : "0.96"};
   }
   vColor.rgb *= ic;
 }`,
@@ -1587,7 +1616,7 @@ if (iParams.w > 0.99) transformed += npcBare.xyz;
   float an = npcTone.z;
   if (an > 0.5 && an < 1.5) {
     float bl = step(0.955, fract(uNpcTime * 0.29 + iParams.y * 7.0));
-    transformed.y = mix(transformed.y, 0.13, bl * 0.85);
+    transformed.y = mix(transformed.y, npcTone.w > 0.0 ? npcTone.w : 0.13, bl * 0.85);
   } else if (an > 1.5 && an < 3.5) {
     float wob = an > 2.5 ? 1.0 : 0.0;
     float ph = uNpcTime * mix(4.2, 7.5, wob) + iParams.y * 40.0;
@@ -1620,10 +1649,10 @@ void main() {`,
   // subtle fabric / skin mottling, faded out where it would alias (far away)
   vec3 q = vNpcP * 34.0;
   float fade = clamp(1.6 - length(fwidth(q)), 0.0, 1.0);
-  diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * 0.11 * fade;
+  diffuseColor.rgb *= 1.0 + (npcNoise(q) + npcNoise(q * 2.7) * 0.5 - 0.75) * ${MANGA ? "0.0" : "0.11"} * fade;
 }`,
       )
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vNpcRough;")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vNpcRough;\n#define MANGA_KEY")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
   };
   m.customProgramCacheKey = () => "npc-crowd-5-pbr";
@@ -1914,10 +1943,20 @@ export class CharacterBatch {
     this.addNear(x, y, z, yaw, ground, pose, look, head, dx * dx + dz * dz > this.liteR2);
   }
 
+  private squash(pose: Pose): number {
+    const stride = Math.min(1, Math.abs(pose.hipL - pose.hipR));
+    const lift = Math.min(1, Math.abs(pose.kneeL - pose.kneeR));
+    return 1 - 0.13 * stride + 0.12 * lift * (1 - stride) - 0.22 * Math.min(0.5, Math.max(0, pose.crouch)) + ((pose as SquashPose).stretch ?? 0);
+  }
+
   private setRoot(x: number, y: number, z: number, yaw: number, pose: Pose, sc: number): void {
+    const sy = MANGA && pose.hipL + pose.hipR < 2.2 ? Math.min(1.35, Math.max(0.65, this.squash(pose))) : 1;
+    const base = MANGA ? sc * BODY.size : sc;
+    const sw = base / Math.sqrt(sy);
+    const sh = base * sy;
     _e.set(0, yaw, 0, "YXZ");
     R0.makeRotationFromEuler(_e);
-    R0.scale(_s.set(sc, sc, sc));
+    R0.scale(_s.set(sw, sh, sw));
     R0.elements[12] = x;
     R0.elements[13] = y + pose.rootY;
     R0.elements[14] = z;
@@ -1925,7 +1964,7 @@ export class CharacterBatch {
       R0.elements[13] = y;
       _e.set(0, yaw + pose.rootYaw, 0, "YXZ");
       R1.makeRotationFromEuler(_e);
-      R1.scale(_s.set(sc, sc, sc));
+      R1.scale(_s.set(sw, sh, sw));
       R1.elements[12] = x + pose.rootX;
       R1.elements[13] = y + pose.rootY;
       R1.elements[14] = z + pose.rootZ;
@@ -1945,14 +1984,14 @@ export class CharacterBatch {
 
   private addMid(x: number, ground: number, z: number, yaw: number, pose: Pose, look: Look, head?: THREE.Vector3): void {
     const sc = look.scale;
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
+    loc(Pm, R, 0, pelvisY(pose), 0, 0, pose.pelvisYaw, 0, "XYZ");
     this.blob(x, ground, z, yaw, pose, sc);
     loc(Tm, Pm, 0, 0.05, 0, -pose.torsoPitch, pose.torsoYaw, pose.torsoRoll, "XZY");
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
     this.put(PART.LowBody, Xm, look.jacket);
     loc(Hm, Tm, 0, NECK_Y, 0, -pose.headPitch, pose.headYaw, 0, "YXZ");
     this.put(PART.LowHead, Hm, look.skin, look.hat);
-    if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
+    if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
     for (let s = -1; s <= 1; s += 2) {
       const L = s < 0;
       const hip = (L ? pose.hipL : pose.hipR) - (L ? pose.kneeL : pose.kneeR) * 0.4;
@@ -1974,22 +2013,27 @@ export class CharacterBatch {
     const sc = look.scale;
     const stoop = look.stoop ?? 0;
     const lk = look.limb ?? 1;
-    loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
+    loc(Pm, R, 0, pelvisY(pose), 0, 0, pose.pelvisYaw, 0, "XYZ");
     this.blob(x, ground, z, yaw, pose, sc);
     this.put(PART.Pelvis, Pm, look.pants);
     loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
     const knit = look.knit && !look.bare ? 1 : 0;
     if (knit) this.bare = 1;
-    this.put(PART.Torso, Xm, look.jacket);
+    const gig = MANGA && look.gigging;
+    if (gig) {
+      this.put(PART.GigCoat, Tm, look.jacket);
+      this.put(PART.BassCase, Tm, look.gear);
+    } else this.put(PART.Torso, Xm, look.jacket);
     if (knit) this.bare = 0;
-    if (!look.bare && !knit) this.put(PART.Scarf, Tm, look.scarf);
+    if (!look.bare && !knit && !gig) this.put(PART.Scarf, Tm, look.scarf);
     if (pose.badge) this.put(PART.Badge, Xm, WHITE);
     loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
-    if (lite) this.put(PART.LowHead, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
+    if (gig) this.put(PART.GigHead, Hm, look.skin, look.hair);
+    else if (lite) this.put(PART.LowHead, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
     else this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
-    if (head) head.set(0, 0.34, 0).applyMatrix4(Hm);
-    if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
+    if (head) head.set(0, HEAD_TOP, 0).applyMatrix4(Hm);
+    if (!gig && (!look.hatless || look.bare)) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
 
     this.addArms(x, y, z, pose, look, knit, lk, lite);
     this.addLegs(pose, look, lk);
@@ -2003,7 +2047,7 @@ export class CharacterBatch {
         Sm,
         Tm,
         s * SHOULDER_X * look.bulk,
-        0.48,
+        SHOULDER_Y,
         0,
         L ? pose.shL : pose.shR,
         s * (L ? pose.twistL : pose.twistR),
@@ -2016,11 +2060,16 @@ export class CharacterBatch {
       loc(Em, Sm, 0, -UARM, 0, elbow, 0, 0, "XYZ");
       this.putLimb(PART.FArm, Em, look.jacket, lk);
       if (knit) this.bare = 0;
-      if (!lite) this.put(PART.Glove, Em, look.glove);
+      if (!lite) this.put(MANGA && look.gigging ? PART.GigHand : PART.Glove, Em, look.glove);
       if (pose.poles) {
         loc(Xm, Em, 0, -FARM - 0.02, 0, L ? pose.poleL : pose.poleR, 0, 0, "XYZ");
         if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1));
+        if (MANGA) Xm.scale(_s.set(1, BODY.poleY, 1));
         this.put(PART.Pole, Xm, look.gear);
+      }
+      if (MANGA && L && look.gigging && !pose.poles && !lite) {
+        loc(Xm, Em, 0, -FARM - 0.1, 0, pose.poleL, 0, 0, "XYZ");
+        this.put(PART.SqueezeCase, Xm, look.gear);
       }
       if (!L && pose.shovel) {
         loc(Xm, Em, 0, -FARM - 0.02, 0, pose.poleR, 0, 0, "XYZ");
@@ -2061,10 +2110,10 @@ export class CharacterBatch {
       const out = L ? pose.legOutL : pose.legOutR;
       loc(Lm, Pm, s * HIP_X, 0, 0, hip, 0, s * out, "ZXY");
       this.putLimb(PART.Thigh, Lm, look.pants, lk);
-      loc(Km, Lm, 0, -THIGH, 0, -knee, 0, 0, "XYZ");
+      loc(Km, Lm, 0, -THIGH_D, 0, -knee, 0, 0, "XYZ");
       this.putLimb(PART.Shin, Km, look.bare ? look.skin : look.pants, lk);
       {
-        loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
+        loc(Am, Km, 0, -SHIN_D, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
         this.put(PART.Boot, Am, look.boot);
         if (pose.skis === 1 && pose.xc) this.xcSki(Am, R, L ? pose.skiYawL : pose.skiYawR, pose.footPitch + (L ? pose.xcSkiL : pose.xcSkiR), look.gear);
         else if (pose.skis === 1) this.put(PART.Ski, Am, look.gear);

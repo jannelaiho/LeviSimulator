@@ -1,5 +1,7 @@
 // Sirkka village: buildings (walls with window atlas, snow-loaded roofs, chimneys, doors, balconies),
 import * as THREE from "three";
+import { MANGA } from "../render/manga/mode";
+import { sagOf, sagPoint, subdivide, type Sag } from "./mangaWorld";
 import type { BuildingData, BuildingKind, Pt, VenueData, VenueKind, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -819,7 +821,32 @@ export class Town {
   }
   private sinking = false;
 
-  private addBuilding(
+  private addBuilding(...args: Parameters<Town["buildOne"]>): void {
+    if (!MANGA || args[0].points.length < 3) return this.buildOne(...args);
+    const [bd, hf, , walls, roofs, det, glo] = args;
+    const fine = args[12].fine;
+    const { low, high } = footprintRange(bd.points, hf);
+    const ground = Math.min(high, low + 2.5) + FLOOR_RAISE;
+    const w = sagOf(bd.points, ground, ground + Math.max(2.4, bd.height || bd.levels * 3 || 3));
+    const flat = [walls, roofs].map((b) => [b, b.pos.length] as const);
+    const chunks = [det, glo, fine].map((c) => c.at(w.cx, w.cz)).map((b) => [b, b.mark()] as const);
+    const signs = this.signs.length;
+    this.buildOne(...args);
+    for (const [b, from] of flat) {
+      subdivide(b, from / 3);
+      for (let i = from; i < b.pos.length; i += 3) sagPoint(w, b.pos, i);
+    }
+    for (const [b, m] of chunks) b.bend(m, (p, i) => sagPoint(w, p, i));
+    for (const o of this.signs.slice(signs)) this.sagSign(o, w);
+  }
+
+  private sagSign(o: THREE.Object3D, w: Sag): void {
+    const p = [o.position.x, o.position.y, o.position.z];
+    sagPoint(w, p, 0);
+    o.position.set(p[0]!, p[1]!, p[2]!);
+  }
+
+  private buildOne(
     bd: BuildingData,
     hf: Heightfield,
     q: WorldQueries,

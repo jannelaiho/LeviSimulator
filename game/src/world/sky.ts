@@ -6,6 +6,7 @@ import { Aurora } from "../render/aurora";
 import { weather } from "../render/weather";
 import { fallingSnowVisual, stormVisual } from "./stormVisual";
 import { quality } from "../render/quality";
+import { MANGA, PAGE } from "../render/manga/mode";
 import { place } from "../place";
 import { sunAltAz, type SunPos } from "../season/solar";
 
@@ -297,6 +298,7 @@ export class Sky {
     this.group.add(this.aurora.mesh);
 
     scene.add(this.group);
+    if (MANGA) this.group.visible = false;
 
     this.hemi = new THREE.HemisphereLight();
     scene.add(this.hemi);
@@ -308,6 +310,7 @@ export class Sky {
   }
 
   setTimeOfDay(hours: number): void {
+    PAGE.hour = hours % 24;
     const h = ((hours % 24) + 24) % 24;
     // Twilight is the sun between 13 and 3 degrees below the horizon, whatever the season's day length.
     const dh0 = ((((h - (weather.sunNoon ?? 12) + 12) % 24) + 24) % 24) - 12;
@@ -407,6 +410,10 @@ export class Sky {
         this.dir.position.lerp(_sunDir.multiplyScalar(1000), S);
         this.twilight = Math.max(this.twilight, S);
       }
+    }
+    if (MANGA) {
+      const p = this.dir.position;
+      p.y = Math.max(p.y, 0.55 * Math.hypot(p.x, p.z));
     }
     // Apply snow visibility after the sun has chosen the sky palette and clear-air range.
     const snow = THREE.MathUtils.smoothstep(fallingSnowVisual(), 0.26, 0.83);

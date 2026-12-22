@@ -54,10 +54,8 @@ export class Board {
   readonly all: Warning[] = [];
   readonly bus = fresh(BUS, "the ski bus driver");
   private busHerd = "";
-  private readonly said: { x: number; z: number; until: number }[] = [];
 
   put(from: number, nick: string, t: Told, now: number): Warning {
-    if (from === SELF && t.real) this.said.push({ x: t.x, z: t.z, until: now + LIFE_S * 1000 });
     let w = this.all.find((q) => dist2(q.x - t.x, q.z - t.z) < SAME_M);
     if (w && from !== w.from && weight(t) <= weight(w) && (w.from !== GONE || weight(t) < weight(w))) return w;
     if (from !== w?.from) this.dropOldest(from, EACH_MAX);
@@ -91,7 +89,6 @@ export class Board {
   }
 
   expire(now: number): void {
-    while (this.said.length && this.said[0].until <= now) this.said.shift();
     for (let i = this.all.length - 1; i >= 0; i--) if (this.all[i].until <= now) this.all.splice(i, 1);
   }
 
@@ -103,10 +100,6 @@ export class Board {
   known(x: number, z: number): boolean {
     if (this.busHerd && dist2(this.bus.x - x, this.bus.z - z) < KNOWN_M) return true;
     return this.all.some((w) => w.from !== GONE && w.real && !w.doubted && dist2(w.x - x, w.z - z) < KNOWN_M);
-  }
-
-  saidTruly(x: number, z: number): boolean {
-    return this.said.some((p) => dist2(p.x - x, p.z - z) < KNOWN_M);
   }
 
   hear(x: number, z: number): Heard | null {

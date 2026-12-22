@@ -6,12 +6,14 @@ import { PromptHider } from "./promptDup";
 import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
 import { closePopCard } from "./popCard";
+import { radioVolume, toggleRadio } from "../radio/api";
+import { QUIET_CSS, QUIET_MODES, TaskFold } from "./hudQuiet";
 import { touchFullscreenEntry } from "./pwa";
 import { buttonNote, parsePrompt } from "./parsePrompt";
 import { TouchWords } from "./touchWords";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
-import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
+import { TouchModes, DANGER, driveActionOf, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
 import { audio } from "../audio";
 import type { TouchCtx } from "./touchTypes";
 export type { TouchCtx } from "./touchTypes";
@@ -311,6 +313,8 @@ export class TouchControls {
   private fBtn: HTMLDivElement;
   private cBtn: HTMLDivElement;
   private menuBtn: HTMLDivElement;
+  private bailEntry: HTMLDivElement;
+  private radioEntry: HTMLDivElement;
   private menuOpen = false;
   private menuT = 0;
   private stick: { id: number; x0: number; y0: number; keys: Set<string> } | null = null;
@@ -350,7 +354,7 @@ export class TouchControls {
   ) {
     const st = document.createElement("style");
     st.id = "touch-css";
-    st.textContent = CSS;
+    st.textContent = CSS + QUIET_CSS;
     document.head.append(st);
     this.el = document.createElement("div");
     this.el.className = "tc";
@@ -367,6 +371,17 @@ export class TouchControls {
     this.menuBtn.addEventListener("touchstart", swallow, { passive: false });
     this.menuBtn.addEventListener("touchend", (e) => (swallow(e), this.setMenu(!this.menuOpen)), { passive: false });
     this.gearEntry = this.menuEntry(MENU.gear, () => this.openOne("equip", this.hBtn, -1, true));
+    this.bailEntry = this.menuEntry("Bail out", () => {
+      if (driveActionOf(this.c.e) === "bail" || driveActionOf(this.c.e) === "exit") tapKey("KeyE");
+    });
+    this.radioEntry = this.menuEntry(
+      MENU.radio,
+      () => {
+        toggleRadio();
+        this.nameRadio();
+      },
+      true,
+    );
     this.menuEntry(MENU.map, () => tapKey("KeyM"));
     this.menuEntry(MENU.chat, () => tapKey("KeyT"));
     for (const [label, open] of o.cards ?? []) this.menuEntry(label, open);
@@ -458,6 +473,7 @@ export class TouchControls {
     addEventListener("pagehide", lose);
     addEventListener("orientationchange", lose);
     screen.orientation?.addEventListener?.("change", lose);
+    document.addEventListener("click", this.onTask, true);
     patchTexts();
   }
 
@@ -467,7 +483,7 @@ export class TouchControls {
     const on = c.playing;
     this.el.classList.toggle("on", on);
     if (!on) {
-      document.documentElement.classList.remove("tc-cov");
+      document.documentElement.classList.remove("tc-cov", "hud-quiet", "drive-moving", "task-open");
       if (this.stick) this.endStick();
       return;
     }
@@ -480,6 +496,7 @@ export class TouchControls {
     const card = PHONE && (!!c.card || sndOpen());
     const covered = c.overlay || c.wheel || card;
     const mode = this.m3.update(c, covered);
+    this.quietHud(c, mode);
     show(this.top, !covered && !game && !c.camera);
     show(this.act, !covered && !game && !c.camera);
     show(this.pad, !covered && game && !this.m3.padOwned);
@@ -536,9 +553,10 @@ export class TouchControls {
     if (now - this.wordsT > 250) {
       this.wordsT = now;
       this.words.now();
+      this.readTask();
       this.placePhone();
-      this.placeLeftPills();
       this.placeHeat();
+      this.placeLeftPills();
       if (PHONE) this.placeChat();
     }
     if (game && !this.m3.padOwned) this.buildPad(c);
@@ -549,9 +567,10 @@ export class TouchControls {
     const heat = document.querySelector<HTMLElement>(".drv-heat");
     const ui = heat?.offsetParent;
     if (!heat || !ui) return;
-    const map = document.querySelector<HTMLElement>(".minimap");
-    const under = PHONE && !!map?.offsetParent;
-    const by = under ? map : document.querySelector<HTMLElement>(".hud-tl");
+    const quiet = PHONE && document.documentElement.classList.contains("hud-quiet");
+    const map = quiet ? null : document.querySelector<HTMLElement>(".minimap");
+    const under = quiet || (PHONE && !!map?.offsetParent);
+    const by = map?.offsetParent && PHONE ? map : document.querySelector<HTMLElement>(".hud-tl");
     if (!by) return;
     const r = by.getBoundingClientRect(),
       o = ui.getBoundingClientRect();
@@ -600,7 +619,7 @@ export class TouchControls {
     return b;
   }
 
-  private menuEntry(label: string, run: () => void): HTMLDivElement {
+  private menuEntry(label: string, run: () => void, stays = false): HTMLDivElement {
     const b = div("b", this.top);
     b.textContent = label;
     b.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), b.classList.add("dn")), { passive: false });
@@ -609,13 +628,57 @@ export class TouchControls {
       e.stopPropagation();
       if (!b.classList.contains("dn")) return;
       b.classList.remove("dn");
-      this.setMenu(false);
+      this.setMenu(stays);
       if (e.type === "touchend") run();
     };
     b.addEventListener("touchend", up, { passive: false });
     b.addEventListener("touchcancel", up, { passive: false });
     return b;
   }
+
+  private radioName = "";
+  private nameRadio(): void {
+    const name = `${MENU.radio}: ${RADIO_LEVELS[radioVolume()]}`;
+    if (name !== this.radioName) this.radioEntry.textContent = this.radioName = name;
+  }
+
+  private bailName = "";
+  private quietHud(c: TouchCtx, mode: string): void {
+    const root = document.documentElement.classList;
+    const quiet = QUIET_MODES.has(mode);
+    if (root.contains("hud-quiet") !== quiet) {
+      root.toggle("hud-quiet", quiet);
+      this.wordsT = 0;
+    }
+    root.toggle("drive-moving", this.m3.moving);
+    const open = this.fold.update(this.task, performance.now());
+    root.toggle("task-open", quiet && open);
+    const bail = mode === "drive" && driveActionOf(c.e) === "bail";
+    show(this.bailEntry, bail);
+    show(this.radioEntry, !!c.radio);
+    if (!this.menuOpen) return;
+    if (c.radio) this.nameRadio();
+    const name = /jump out/i.test(c.e) ? "Jump out" : "Bail out";
+    if (bail && name !== this.bailName) this.bailEntry.textContent = this.bailName = name;
+  }
+
+  private task = "";
+  private fold = new TaskFold();
+  private readTask(): void {
+    let task = "";
+    for (const q of document.querySelectorAll<HTMLElement>(".hud-tl .qt")) {
+      if (q.offsetParent) task += `${q.querySelector(".qt-t")?.textContent ?? ""}|${q.querySelector(".qt-s")?.textContent ?? ""}|`;
+    }
+    this.task = task;
+  }
+
+  private onTask = (e: Event): void => {
+    const root = document.documentElement.classList;
+    if (!PHONE || !root.contains("hud-quiet") || !(e.target as HTMLElement).closest?.(".hud-tl")) return;
+    const folded = !root.contains("task-open");
+    this.fold.open(performance.now());
+    if (folded) e.stopPropagation();
+  };
 
   private slideOff(b: HTMLDivElement, e: TouchEvent): void {
     if (b !== this.jumpBtn || !b.classList.contains("dn")) return;
@@ -673,6 +736,7 @@ export class TouchControls {
     document.documentElement.classList.toggle("tc-menu-open", on);
     clearTimeout(this.menuT);
     if (on) this.menuT = window.setTimeout(() => this.setMenu(false), 6000);
+    if (on) this.nameRadio();
   }
 
   private eReadAt = 0;
@@ -808,7 +872,8 @@ export class TouchControls {
     const r = tr?.getBoundingClientRect(),
       root = this.el.getBoundingClientRect();
     // never off screen: a money plate that is momentarily wide (a long line in it) leaves the button where it was
-    const right = r && r.width ? Math.round(root.right - r.left + 8) : 12;
+    const quiet = PHONE && document.documentElement.classList.contains("hud-quiet");
+    const right = !quiet && r && r.width ? Math.round(root.right - r.left + 8) : 12;
     if (right > Math.min(220, root.width * 0.4)) return;
     const v = `${right}px`;
     if (this.phBtn.style.right !== v) this.phBtn.style.right = v;
@@ -819,8 +884,9 @@ export class TouchControls {
   private tlB = "";
   private tlX = "";
   private placeLeftPills(): void {
-    const tl = document.querySelector<HTMLElement>(".hud-tl");
-    const r = tl?.getBoundingClientRect();
+    const map = PHONE && document.documentElement.classList.contains("hud-quiet") ? document.querySelector<HTMLElement>(".minimap") : null;
+    const under = map?.offsetParent ? map : document.querySelector<HTMLElement>(".hud-tl");
+    const r = under?.getBoundingClientRect();
     const root = this.el.getBoundingClientRect();
     if (!r || !r.height) return;
     const beside = r.bottom - root.top > root.height * 0.5;
@@ -842,7 +908,7 @@ export class TouchControls {
     if (tl && tl.width && tl.right > root.left + x) y = Math.max(y, tl.bottom - root.top + 8);
     const heat = document.querySelector(".drv-heat")?.getBoundingClientRect();
     if (heat && heat.width) y = Math.max(y, heat.bottom - root.top + 6);
-    for (const pill of this.el.querySelectorAll(".rad,.talk")) {
+    for (const pill of this.el.querySelectorAll(".talk")) {
       const r = pill.getBoundingClientRect();
       if (r.width && r.bottom - root.top > y) x = Math.max(x, r.right - root.left + 8);
     }
@@ -1113,6 +1179,7 @@ export class TouchControls {
 
 const CAPTION_MS = 6000;
 const LOOK = 2.4;
+const RADIO_LEVELS = ["off", "low", "loud"];
 const GAME_AIM = 1.2;
 const R = 46;
 const DEAD = 0.14;

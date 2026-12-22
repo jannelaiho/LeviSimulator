@@ -846,6 +846,9 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   background: var(--sign);
   color: var(--ink);
 }
+.pop-card button kbd {
+  margin: 0 -6px 0 6px;
+}
 
 /* the small clock at the top during a timed run: a race, a ghost, the Run of the day */
 .clock-plate {

@@ -3,6 +3,7 @@ import type { ScreenShare } from "./screen";
 export const voiceApi: {
   setTalking?: (on: boolean) => void;
   available?: () => boolean;
+  heard?: () => boolean;
   talkPill?: () => "talk" | "mute" | "unmute";
   touchTalking?: () => boolean;
   inOpenMeeting?: () => boolean;

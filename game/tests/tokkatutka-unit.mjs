@@ -10,7 +10,6 @@ const out = await build({
     contents: `
 export * from "./src/tokkatutka/board.ts";
 export * from "./src/tokkatutka/share.ts";
-export * from "./src/tokkatutka/trust.ts";
 export * from "./src/tokkatutka/lines.ts";
 export * from "./src/tokkatutka/rules.ts";
 export * from "./src/tokkatutka/wire.ts";
@@ -114,40 +113,6 @@ const drive = (b, from, to, step = 10) => {
   ok(!b.known(100, 0) && !b.hear(50, 0), "and stops when the herd is gone");
 }
 {
-  const { doubted, remembered } = M;
-  let lies = 0;
-  const seen = [];
-  for (let i = 0; i < 3; i++) seen.push(doubted((lies = remembered(lies, false))));
-  ok(seen.join() === "false,false,true", "the third lie is one too many");
-  ok(!doubted(remembered(lies, true)), "one true warning is believed again after three lies");
-  for (let i = 0; i < 20; i++) lies = remembered(lies, false);
-  let honest = 0;
-  while (doubted(lies)) (lies = remembered(lies, true)), honest++;
-  ok(honest === 3, "the worst liar needs three");
-  const set = localStorage.setItem;
-  localStorage.setItem = () => {
-    throw new Error("full");
-  };
-  for (let i = 0; i < 3; i++) M.saveLies("full", remembered(M.loadLies("full"), false));
-  ok(doubted(M.loadLies("full")), "a browser that cannot save still remembers the lies");
-  localStorage.setItem = set;
-  M.saveLies("a", 4);
-  ok(M.loadLies("a") === 4 && M.loadLies("b") === 0, "each character has its own name to lose");
-  store.set("levi.tokkatutka.lies.c", "lots");
-  ok(M.loadLies("c") === 0, "a broken save is a clean start");
-}
-{
-  const texts = [M.pressLine(true, 0, 0), M.pressLine(true, 3, 2), M.pressLine(false, 0, 1), M.pressLine(false, 1, 2), M.pressLine(false, 2, 3)];
-  ok(new Set(texts).size === 5, "each press has its own line");
-  ok(texts[1].startsWith("There really are") && texts[4].includes("Nobody believes"), "and the right one");
-  const w = { from: 7, doubted: false };
-  ok(M.heardLine({ what: "bell", w: { ...w, doubted: true }, d: 300 }, "Aino").includes("always says so"), "a known liar");
-  ok(M.heardLine({ what: "nothing", w, d: 10 }, "Aino").startsWith("No reindeer here"), "a lie found out");
-  ok(M.thanksLine("Aino", true).includes("drove on") && !M.thanksLine("Aino", false).includes("drove on"), "the sender learns which");
-  ok(M.heardLine({ what: "bell", w, d: 312 }, "Aino").includes("in 300 m, says Aino"), "the bell says how far and who");
-  ok(M.heardLine({ what: "bell", w, d: 40 }, "Aino").includes("right here"), "or right here");
-}
-{
   const sent = [];
   let open = true;
   const b = new M.Board();
@@ -207,35 +172,16 @@ const drive = (b, from, to, step = 10) => {
 }
 {
   const b = new M.Board();
-  const lie = M.pressed(b, 2, false, 0, 0);
-  ok(lie.lies === 3 && lie.told.doubted && !lie.told.real, "the third lie goes out disbelieved");
-  let r = M.pressed(b, 5, true, 0, 0);
-  ok(r.lies === 4 && r.told.doubted, "a true one wins trust back");
-  b.put(M.SELF, "", r.told, 0);
-  r = M.pressed(b, 4, true, 20, 0);
-  ok(r.lies === 4 && !r.told, "but the same animals only once");
-  r = M.pressed(b, 2, true, 20, 0);
-  ok(r.lies === 2 && r.told && !r.told.doubted, "believed again, the place can be warned about properly");
-  b.put(M.SELF, "", r.told, 0);
-  ok(!M.pressed(b, 2, true, 20, 0).told, "and then it is known");
-  const c = new M.Board();
-  c.put(7, "Aino", told(0, 0, { doubted: true }), 0);
-  c.put(M.SELF, "", M.pressed(c, 5, true, 0, 0).told, 0);
-  ok(M.pressed(c, 4, true, 0, 0).lies === 4, "also when another liar warned here first");
-  c.expire(3_600_000);
-  ok(M.pressed(c, 4, true, 0, 0).lies === 3, "an hour later they count again");
-}
-{
-  const b = new M.Board();
   const warned = [9];
   const called = [];
   b.put(7, "Aino", told(300, 0), 0);
   b.put(7, "Aino", told(100, 0, { real: false }), 0);
   b.put(8, "Veikko", told(200, 0, { doubted: true }), 0);
   b.put(8, "Veikko", told(900, 0), 0);
+  b.put(M.SELF, "", told(-100, 0), 0);
   M.tellVillage(b, 0, 0, warned, called);
-  ok(warned.join() === "300,0,100,0", "cars slow down where they believe it, near enough");
-  ok(called.join() === "300,0,200,0", "a herd goes to each true place, believed or not");
+  ok(warned.join() === "300,0,100,0,-100,0", "cars slow down where they believe it, near enough");
+  ok(called.join() === "300,0,200,0", "a herd goes to each true place a friend has warned about, never to where this player honked");
   M.tellVillage(b, 5000, 0, warned, called);
   ok(!warned.length && !called.length, "nothing far away");
 }
@@ -247,6 +193,50 @@ const flat = {
   pisteAt: () => null,
   collide: () => false,
 };
+{
+  const w = { from: 7, doubted: false };
+  ok(M.heardLine({ what: "bell", w: { ...w, doubted: true }, d: 300 }, "Aino").includes("always says so"), "a known liar on an older version");
+  ok(M.heardLine({ what: "nothing", w, d: 10 }, "Aino").startsWith("No reindeer here"), "a lie found out");
+  ok(M.heardLine({ what: "bell", w, d: 312 }, "Aino").includes("in 300 m, says Aino"), "the bell says how far and who");
+  ok(M.heardLine({ what: "bell", w, d: 40 }, "Aino").includes("right here"), "or right here");
+}
+{
+  const b = new M.Board();
+  const first = M.freshWarning(b, 0, 0);
+  ok(first.real && !first.doubted && M.decodeTold(M.encodeTold(first)).real, "a honk at reindeer is a believed warning");
+  b.put(M.SELF, "", first, 0);
+  ok(!M.freshWarning(b, 60, 0), "honking on at the same reindeer is only a honk");
+  ok(M.freshWarning(b, 200, 0), "reindeer further on are news");
+  b.put(7, "Aino", told(1000, 0), 0);
+  ok(!M.freshWarning(b, 1000, 0), "so is a honk where a friend has warned already");
+  b.put(8, "Veikko", told(2000, 0, { real: false }), 0);
+  b.put(8, "Veikko", told(3000, 0, { doubted: true }), 0);
+  for (const x of [2000, 3000]) {
+    b.put(M.SELF, "", M.freshWarning(b, x, 0), 0);
+    const w = b.all.find((q) => q.x === x);
+    ok(w.from === M.SELF && w.real && !w.doubted, "a honk at real reindeer replaces a warning nobody can trust");
+  }
+}
+{
+  const line = (kind, x) => ({
+    id: kind,
+    kind,
+    width: 7.5,
+    points: [
+      [x, 0],
+      [x, -400],
+    ],
+  });
+  const roads = [line("path", 60), line("main", 0)];
+  ok(M.byRoad(roads, 0, -10) && M.byRoad(roads, 18, -390), "reindeer on the road or beside it count, also at the end of a long straight");
+  ok(!M.byRoad(roads, 60, -100), "reindeer by a footpath in the forest do not");
+  const r = new M.Reindeer(flat, 5);
+  r.placeHerd(0, 60, -100, 4);
+  r.placeHerd(1, 0, -160, 4);
+  const seen = { x: 0, z: 0 };
+  ok(r.nearest(40, -100, 90, seen) < 40 && seen.x > 40, "the nearest reindeer stand in the forest");
+  ok(r.nearest(40, -100, 90, seen, (x, z) => M.byRoad(roads, x, z)) < 90 && seen.x < 25, "and the ones by the road are found behind them");
+}
 const { THREE } = M;
 const ctx = (over = {}) => ({
   dt: 0.3,

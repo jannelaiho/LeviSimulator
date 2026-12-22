@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs } from "./helpers/browser.mjs";
 
 installBrowserStubs();
@@ -8,26 +8,14 @@ const bin = await readFile(new URL("../src/npc/body/character.bin", import.meta.
 const body = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
 
 async function load(style) {
-  const out = await build({
-    stdin: {
-      contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import { StylePass } from "./src/render/style.ts";
+  const out = await buildArt({
+    contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import { StylePass } from "./src/render/style.ts";
         import { weather } from "./src/render/weather.ts"; import { VILLAGE_LIGHT_GLSL } from "./src/world/villageLight.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Breath } from "./src/fx/breath.ts"; import { Plumes } from "./src/world/plumes.ts"; import { Spindrift } from "./src/fx/spindrift.ts"; import { SkiSpray } from "./src/fx/skiSpray.ts"; import { Sprites, Fireworks } from "./src/events/fx.ts";
         export { weather, VILLAGE_LIGHT_GLSL, Snowfall, Breath, Plumes, Spindrift, SkiSpray, Sprites, Fireworks, artOnFrame };
         import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial, artOnFrame } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
         import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
         import { streaks } from "./src/art/anime/streaks.ts"; import { beastMaterial } from "./src/npc/beast/material.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
         export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora, makeLayout, buildInterior, mats, beastMaterial, streaks };`,
-      resolveDir: new URL("..", import.meta.url).pathname,
-      loader: "ts",
-    },
-    bundle: true,
-    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
-    format: "esm",
-    platform: "neutral",
-    loader: { ".css": "text" },
-    mainFields: ["module", "main"],
-    write: false,
-    logLevel: "silent",
     plugins: [
       {
         name: "use-style",
@@ -67,19 +55,8 @@ ok(!Object.values(today.THREE.ShaderChunk).some((c) => /anime/i.test(c)) && !/an
 ok(new today.EventAurora().mesh.material.visible, "today's look keeps the aurora event's own aurora");
 
 {
-  const out = await build({
-    stdin: {
-      contents: `import "./probe"; import "./src/world/sky.ts"; export { palette } from "./probe"; export { animePalette } from "./src/art/anime/palette.ts";`,
-      resolveDir: new URL("..", import.meta.url).pathname,
-      loader: "ts",
-    },
-    bundle: true,
-    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
-    format: "esm",
-    platform: "neutral",
-    mainFields: ["module", "main"],
-    write: false,
-    logLevel: "silent",
+  const out = await buildArt({
+    contents: `import "./probe"; import "./src/world/sky.ts"; export { palette } from "./probe"; export { animePalette } from "./src/art/anime/palette.ts";`,
     plugins: [
       {
         name: "probe",

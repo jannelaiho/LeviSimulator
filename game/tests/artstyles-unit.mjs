@@ -1,21 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
 
-const out = await build({
-  stdin: {
-    contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts"; export * from "./src/art/titleStyles.ts";`,
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  loader: { ".css": "text" },
-  write: false,
-  logLevel: "silent",
+const out = await buildArt({
+  contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts"; export * from "./src/art/titleStyles.ts";`,
 });
 const { ART_STYLES, activeStyle, addressWithoutStyle, loadArtStyle, pickStyle, mountTitleStyles, styleOptions, switchStyle, takeCarryOn, hooks } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
@@ -163,17 +153,8 @@ const first = `?style=${ART_STYLES[0].id}`;
 }
 
 {
-  const bundle = await build({
-    stdin: {
-      contents: `export { startTrip, staysPut } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts";`,
-      resolveDir: process.cwd(),
-      loader: "ts",
-    },
-    bundle: true,
-    format: "esm",
-    platform: "node",
-    write: false,
-    logLevel: "silent",
+  const bundle = await buildArt({
+    contents: `export { startTrip, staysPut } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts";`,
     external: ["*/content/intro"],
     plugins: [
       {
@@ -224,18 +205,8 @@ const first = `?style=${ART_STYLES[0].id}`;
 }
 
 {
-  const bundle = await build({
-    stdin: {
-      contents: `export * from "./src/art/styles.ts"; export { watchContextLoss } from "./src/render/contextLoss.ts";`,
-      resolveDir: process.cwd(),
-      loader: "ts",
-    },
-    bundle: true,
-    format: "esm",
-    platform: "node",
-    loader: { ".css": "text" },
-    write: false,
-    logLevel: "silent",
+  const bundle = await buildArt({
+    contents: `export * from "./src/art/styles.ts"; export { watchContextLoss } from "./src/render/contextLoss.ts";`,
   });
   const STYLE = "levisim.gfx.style";
   const [anime, manga] = ART_STYLES;
@@ -392,13 +363,8 @@ for (const f of all) {
   }
 }
 
-const manga = await build({
-  stdin: { contents: `export * from "./src/art/manga/things.ts"; export * from "three";`, resolveDir: process.cwd(), loader: "ts" },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
+const manga = await buildArt({
+  contents: `export * from "./src/art/manga/things.ts"; export * from "three";`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(manga.outputFiles[0].text).toString("base64")}`);
 const painted = (paint, material, lib) => {

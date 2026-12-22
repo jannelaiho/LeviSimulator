@@ -14,6 +14,7 @@ import { offerMending } from "./mend";
 import { ParkedSleds } from "./parked";
 import {
   buySled,
+  canMend,
   cleanSled,
   fetchPrice,
   fetchSled,
@@ -139,7 +140,10 @@ function placeActions(ctx: AppContext, places: Place[], changed: () => void): vo
     offerMending(
       vehicle,
       {
-        spots: (s) => places.filter((p) => owns(s, p.cabin)).map((p) => p.spot),
+        spotOf: (s) => {
+          for (const p of places) if (owns(s, p.cabin) && canMend(s, p.spot)) return p.spot;
+          return null;
+        },
         near: (s) => (onFoot(s) ? ctx.drive.targetAt(s) : null),
         busy: (s) => ctx.drive.brushLabel(s) !== null,
         settle: (s, r) =>

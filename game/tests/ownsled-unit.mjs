@@ -274,7 +274,7 @@ for (const [what, harm, told] of [
   g.offerMending(
     vehicle,
     {
-      spots: () => [HOME],
+      spotOf: () => (g.canMend(s, HOME) ? HOME : null),
       near: () => ({ x: v.x, z: v.z }),
       busy: () => brush() !== null,
       settle: (_s, r) => void log.push(r.ok ? "mended" : r.why),

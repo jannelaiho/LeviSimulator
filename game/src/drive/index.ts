@@ -26,6 +26,7 @@ import { lakeAt } from "../sim/iceField";
 import { SLED_ANCHOR } from "../player/ridePose";
 import { climbBusy } from "../sim/climb";
 import { dist2 } from "../sim/dist";
+import { TOUCH } from "../ui/device";
 
 export interface DriveDeps {
   scene: THREE.Scene;
@@ -374,7 +375,7 @@ export class DriveSystem {
       case "return":
         return `Return the stolen ${esc(driveOf(s).skis?.label ?? "skis")} (karma)`;
       case "skisOff":
-        return `Skis off (then <b>E</b> again for the ${esc(t.label)})`;
+        return TOUCH ? `Skis off (then again: ${esc(t.label)})` : `Skis off (then <b>E</b> again for the ${esc(t.label)})`;
       case "ride": {
         const what = rideName(t.o.car.kind);
         if (!t.seat) return `${esc(t.o.nick)}'s ${what} is full`;

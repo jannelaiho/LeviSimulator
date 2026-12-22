@@ -522,8 +522,8 @@ export class NpcShare {
       for (const m of this.d.npcs.moose.list) {
         if (!m.active) continue;
         const d = Math.hypot(m.x - px, m.z - pz);
-        // a moose busy with me jumps the queue; an idle one only when I keep its area
-        if (d < MOOSE_R && (mooseEngaged(m) || !this.ceded(m.x, m.z))) this.pick(m, null, NPC_KIND.moose, mooseEngaged(m) ? d * 0.2 : d + 1000);
+        // a moose busy with me jumps the queue; an idle one only when I keep its area, unless it is everybody's (roadmoose)
+        if (d < MOOSE_R && (mooseEngaged(m) || m.crowd || !this.ceded(m.x, m.z))) this.pick(m, null, NPC_KIND.moose, mooseEngaged(m) ? d * 0.2 : d + 1000);
       }
       // a bear is spawned near the one player it meets, so whoever has it streams it
       if (this.bearsOn) {

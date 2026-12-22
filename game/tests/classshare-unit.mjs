@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
@@ -13,16 +14,8 @@ const out = await build({
   logLevel: "silent",
   nodePaths: [new URL("../node_modules", import.meta.url).pathname],
 });
-const noop = () => {};
-const brush = new Proxy({}, { get: (t, k) => t[k] ?? (k === "measureText" ? () => ({ width: 1 }) : noop) });
-globalThis.window = globalThis;
-globalThis.document = { createElement: () => ({ style: {}, getContext: () => brush }), addEventListener: noop, documentElement: { classList: { add: noop } } };
-globalThis.localStorage = { getItem: () => null, setItem: noop };
-globalThis.location = { search: "", href: "http://localhost/" };
-globalThis.addEventListener = noop;
-globalThis.matchMedia = () => ({ matches: false });
-Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
-globalThis.screen = { width: 1920, height: 1080 };
+installBrowserStubs();
+document.documentElement = { classList: { add: noop } };
 
 const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`).catch((e) => {
   console.log(`FAIL load: ${String(e).slice(0, 300)}`);

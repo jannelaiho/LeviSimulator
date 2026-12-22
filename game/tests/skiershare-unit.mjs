@@ -1,8 +1,10 @@
 import { build } from "esbuild";
+import { installBeasts } from "./helpers/beasts.mjs";
+import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, F, SKI_PATROL, SKI_AKJA, SKI_PUPIL } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts";`,
+    contents: `export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, F, SKI_PATROL, SKI_AKJA, SKI_PUPIL } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera, Scene } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts"; export { NpcSystem } from "./src/npc/index.ts"; export { installBeast } from "./src/npc/beast/data.ts"; export { BEASTS } from "./src/npc/beast/list.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -13,16 +15,8 @@ const out = await build({
   logLevel: "silent",
   nodePaths: [new URL("../node_modules", import.meta.url).pathname],
 });
-const noop = () => {};
-const brush = new Proxy({}, { get: (t, k) => t[k] ?? (k === "measureText" ? () => ({ width: 1 }) : noop) });
-globalThis.window = globalThis;
-globalThis.document = { createElement: () => ({ style: {}, getContext: () => brush }), addEventListener: noop, documentElement: { classList: { add: noop } } };
-globalThis.localStorage = { getItem: () => null, setItem: noop };
-globalThis.location = { search: "", href: "http://localhost/" };
-globalThis.addEventListener = noop;
-globalThis.matchMedia = () => ({ matches: false });
-Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
-globalThis.screen = { width: 1920, height: 1080 };
+installBrowserStubs();
+document.documentElement = { classList: { add: noop } };
 
 const m = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`).catch((e) => {
   console.log(`FAIL load: ${String(e).slice(0, 300)}`);
@@ -463,6 +457,18 @@ const plain = m.makeLook(new m.Rng(31), "ski");
   const theirs = new Set(looksOf());
   const same = looksOf().filter((q) => theirs.has(q)).length;
   check(same < 10, `two players' games make different skiers (${same} alike)`);
+}
+{
+  installBeasts(m);
+  const world = { ...slope, features: new Proxy(slope.features, { get: (t, k) => t[k] ?? [] }) };
+  const seeds = () => new m.NpcSystem(new m.Scene(), world, { append: noop, appendChild: noop }).pisteSkiers.skiers.map((k) => k.look.seed).join();
+  const [one, other] = [seeds(), seeds()];
+  check(one !== other, "NpcSystem gives a real game's skiers a random seed");
+  window.__seed = { skiers: 4 };
+  const first = seeds();
+  Math.random();
+  check(seeds() === first, "a seeded page gets the same skiers, whatever drew from Math.random before them");
+  delete window.__seed;
 }
 
 if (failures) {

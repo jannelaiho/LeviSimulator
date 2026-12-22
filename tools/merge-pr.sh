@@ -286,10 +286,10 @@ same_patch() {
   [ -z "$old_patch" ] || [ "$old_patch" != "$current_patch" ] || return 0
   head_tree=$(git -C "$worktree" rev-parse "$head_sha^{tree}") || return 2
   replay_status=0
-  replayed=$(git -C "$worktree" merge-tree --write-tree --name-only --merge-base="$old_base" "$head_base" "$1" 2>/dev/null) ||
+  replayed=$(git -C "$worktree" merge-tree --write-tree --name-only --merge-base="$old_base" "$head_base" "$1") ||
     replay_status=$?
+  [ "$replay_status" -le 1 ] || fail "git could not replay $1 on the new base (exit $replay_status, see above)"
   if [ "$replay_status" != 0 ]; then
-    [ "$replay_status" = 1 ] || return 1
     # Hand-resolving a conflict in a test list or a document says nothing about the code that was reviewed.
     conflicts=$(printf '%s\n' "$replayed" | awk 'NR > 1 { if ($0 == "") exit; print }')
     [ -n "$conflicts" ] && delta_in_conflicts "${replayed%%"$NL"*}" "$head_tree" "$conflicts" "$1" "$old_base" && return 0
@@ -330,10 +330,23 @@ need_only_reviewed() {
   [ "$merge_status" = 0 ] && [ "$landed" = "$only_reviewed" ] ||
     refuse "the review covers only the change since $reviewed_base, and more may be merged: main lacks a part of the branch this pull request was based on, or changed the same lines itself; review the whole change on $head_sha"
 }
-# changed_lines FROM TO: the files and lines a change adds and removes, without their surroundings.
+# changed_lines FROM TO: the files and lines a change adds and removes, without their surroundings. Documents that may be edited after a
+# review (doc_path) are left out: same_patch has judged them.
 changed_lines() {
-  changed=$(git -C "$worktree" diff --no-ext-diff --no-textconv --no-color --no-renames -U0 "$1" "$2") || return 1
-  printf '%s\n' "$changed" | grep '^[+-]'
+  from=$1
+  to=$2
+  names=$(git -C "$worktree" -c core.quotePath=false diff --name-only --no-renames "$from" "$to") || return 1
+  set --
+  old_ifs=$IFS
+  IFS=$NL
+  set -f
+  for path in $names; do
+    ! doc_path "$path" || set -- "$@" ":(exclude,top,literal)$path"
+  done
+  set +f
+  IFS=$old_ifs
+  changed=$(git -C "$worktree" diff --no-ext-diff --no-textconv --no-color --no-renames -U0 "$from" "$to" -- "$@") || return 1
+  printf '%s\n' "$changed" | grep '^[+-]' || [ $? = 1 ]
 }
 when_conflict='rebase it, push and add the label again'
 reviewed_base=
@@ -366,11 +379,16 @@ elif [ "$head_sha" != "$reviewed_sha" ]; then
     refuse "the head changed after the review; post a delta review on the new head $head_sha (tools/review-pr.sh handoff $pr --repo $repo)"
   if [ "$compare_base" != "$reviewed_base" ]; then
     need_only_reviewed "$head_base" "post a delta review of the conflict resolution on the new head $head_sha"
-  elif [ -n "$reviewed_base" ] && ! plain_merge --merge-base="$reviewed_base" "$head_base" "$reviewed_sha" >/dev/null; then
-    # Only merge=union or a resolution by hand made this fit, and either may have kept lines of the former base branch.
-    reviewed_lines=$(changed_lines "$reviewed_base" "$reviewed_sha") && head_lines=$(changed_lines "$head_base" "$head_sha") &&
-      [ "$reviewed_lines" = "$head_lines" ] ||
-      refuse "the lines changed on $head_sha are not the ones reviewed; post a delta review on it (tools/review-pr.sh handoff $pr --repo $repo)"
+  elif [ -n "$reviewed_base" ]; then
+    replay_status=0
+    plain_merge --merge-base="$reviewed_base" "$head_base" "$reviewed_sha" >/dev/null || replay_status=$?
+    [ "$replay_status" -le 1 ] || fail "git could not replay $reviewed_sha on the new base (exit $replay_status, see above)"
+    # Only merge=union or a resolution by hand made a conflict fit, and either may have kept lines of the former base branch.
+    if [ "$replay_status" = 1 ]; then
+      reviewed_lines=$(changed_lines "$reviewed_base" "$reviewed_sha") && head_lines=$(changed_lines "$head_base" "$head_sha") &&
+        [ "$reviewed_lines" = "$head_lines" ] ||
+        refuse "the lines changed on $head_sha are not the ones reviewed; post a delta review on it (tools/review-pr.sh handoff $pr --repo $repo)"
+    fi
   fi
 elif [ -n "$reviewed_base" ]; then
   need_only_reviewed "$main_sha" "$when_conflict"

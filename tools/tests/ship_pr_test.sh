@@ -66,12 +66,12 @@ mkdir "$tmp/work"
 cd "$tmp/work"
 git init -q
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$tmp/hub/.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/
-export MERGE_CHECK_SCRIPT="$tmp/merge-check.mjs" CHECKS="$tmp/checks" MOVE_MAIN="git -C $hub update-ref refs/heads/main $second_main"
+export MERGE_CHECK_SCRIPT="$tmp/merge-check.mjs" CHECKS="$tmp/checks"
 cat >"$MERGE_CHECK_SCRIPT" <<'MOCK'
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 fs.appendFileSync(process.env.CHECKS, `${process.argv.slice(2).join(" ")}\n`);
-if (process.env.MAIN_MOVES) execSync(process.env.MOVE_MAIN);
+if (process.env.MOVES) execSync(process.env.MOVES);
 process.exit(Number(process.env.CHECK_RC ?? 0));
 MOCK
 
@@ -99,9 +99,13 @@ CHECK_RC=3 ship 1 'NOT MERGED: the branch does not work with the newest main' --
 [ "$(paste -sd' ' "$CALLS")" = ready ]
 CHECK_RC=2 ship 2 'could not be checked (see above); run the same command again: tools/ship-pr.sh 7' --confirm
 [ "$(paste -sd' ' "$CALLS")" = ready ]
-MAIN_MOVES=1 ship 0 'MERGED' --confirm
+MOVES="git -C $hub update-ref refs/heads/main $second_main" ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $second_main $branch_head --since $first_main" ]
 git -C "$hub" update-ref refs/heads/main "$first_main"
+pushed_head=$(commit pushed)
+MOVES="git -C $hub update-ref refs/pull/7/head $pushed_head" ship 0 'MERGED' --confirm
+[ "$(paste -sd' ' "$CHECKS")" = "$first_main $branch_head $first_main $pushed_head" ]
+git -C "$hub" update-ref refs/pull/7/head "$branch_head"
 HEAD_REPO=stranger/project ship 2 'only branches of up/project can be merged here' --confirm
 [ ! -s "$CALLS" ] && [ ! -s "$CHECKS" ]
 DRAFT=false LABEL='ready to merge' ship 0 'MERGED' --confirm

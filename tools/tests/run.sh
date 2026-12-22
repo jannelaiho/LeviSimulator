@@ -1,9 +1,19 @@
 #!/bin/sh
 set -eu
 
+# The largest files start first, since they take longest. TOOLS_JOBS sets how many run at once.
 root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
-for test_file in "$root"/tools/tests/*_test.sh; do
-  [ -f "$test_file" ] || continue
-  printf 'Running %s\n' "${test_file##*/}"
-  bash "$test_file" || { printf 'TOOLS TEST FAILED: %s\n' "${test_file##*/}"; exit 1; }
-done
+jobs=${TOOLS_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
+[ "$jobs" -le 8 ] || jobs=8
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
+cd "$root/tools/tests"
+status=0
+ls -S ./*_test.sh | LOGS=$logs xargs -n 1 -P "$jobs" sh -c '
+  name=${1#./}
+  if bash "$1" >"$LOGS/$name" 2>&1; then failed=; else failed="TOOLS TEST FAILED: $name"; fi
+  { printf "Running %s\n" "$name"; cat "$LOGS/$name"; [ -z "$failed" ] || printf "%s\n" "$failed"; } >"$LOGS/$name.out"
+  cat "$LOGS/$name.out"
+  [ -z "$failed" ]
+' sh || status=1
+exit "$status"

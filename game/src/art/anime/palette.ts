@@ -3,7 +3,7 @@ import type { SkyPalette } from "../../world/sky";
 
 type C = THREE.Color;
 export function animePalette(p: SkyPalette): void {
-  const { NIGHT, TWILIGHT, SUNNY, LOW_SUN, DAY_CLOUD, OVERCAST, MID_NIGHT, AURORA_LIGHT } = p;
+  const { NIGHT, TWILIGHT, POLAR_NOON, SUNNY, LOW_SUN, DAY_CLOUD, OVERCAST, MID_NIGHT, AURORA_LIGHT } = p;
   MID_NIGHT.set("#0a2224");
   AURORA_LIGHT.amount = 0;
   NIGHT.zenith.set("#04100f");
@@ -41,6 +41,9 @@ export function animePalette(p: SkyPalette): void {
   OVERCAST.day.set("#4a5f60");
   OVERCAST.dayH.set("#8d998c");
   for (const k of [NIGHT, TWILIGHT, SUNNY]) k.hemiI = 1;
+  for (const k of ["hemiSky", "hemiGround", "dir"] as const) POLAR_NOON[k].copy(TWILIGHT[k]);
+  POLAR_NOON.hemiI = TWILIGHT.hemiI;
+  POLAR_NOON.dirI = TWILIGHT.dirI;
 }
 
 type Tone = readonly [night: number, dusk: number, day: number];

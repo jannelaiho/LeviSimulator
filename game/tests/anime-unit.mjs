@@ -137,6 +137,7 @@ const at = (hours, set) => {
     sky: lightness(u.uCloudDark.value),
     shade: lightness(sky.hemi.color),
     far: sky.fog.far,
+    fill: sky.hemi.intensity,
     high: sky.dir.position.y / sky.dir.position.length(),
     stars: sky.starMat.uniforms.uAlpha.value,
     paint: [u.uHorizon.value, u.uMid.value, u.uZenith.value, u.uCloudLit.value, u.uCloudDark.value, sky.fog.color, sky.hemi.color, sky.dir.color].flatMap((c) =>
@@ -174,6 +175,11 @@ const SEASONS = {
   may: { daylight: 1, sunElev: 0.66 },
 };
 for (const [season, set] of Object.entries(SEASONS)) {
+  const fill = [9, 12, 15].map((h) => at(h, set).fill);
+  ok(
+    fill.every((v) => Math.abs(v - 1) < 0.01),
+    `the shade keeps its strength through a ${season} day (${fill.map((v) => v.toFixed(2))})`,
+  );
   let step = 0;
   let before = at(0, set);
   for (let i = 1; i <= 2400; i++) {

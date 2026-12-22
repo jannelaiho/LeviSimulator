@@ -20,6 +20,7 @@ const seen = new Vector3();
 
 function onFrame(f: ArtFrame): void {
   f.lightSteps[2] = f.outdoor ? 0 : 1;
+  if (!f.outdoor) AIR.uStorm.value = 0;
   if (f.dt > 0) {
     const speed = seen.distanceTo(f.focus) / f.dt;
     seen.copy(f.focus);

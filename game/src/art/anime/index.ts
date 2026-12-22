@@ -1,11 +1,12 @@
 import { type IUniform, MathUtils, Vector3 } from "three";
+import { castWorld } from "../castMap";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
 import { animeHeads } from "./heads";
 import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
 import { animeLamps, animeRoomPaint } from "./lamps";
 import { ANIME_LOW_TONE, animeTone, patchAnimeTone, patchLowInk } from "./lowTier";
-import { lowShadeFrame, lowShadeWorld, patchLowShade } from "./lowShade";
+import { lowShadeFrame, patchLowShade } from "./lowShade";
 import { animeCloudTones, animePalette } from "./palette";
 import { animePeople } from "./people";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
@@ -109,7 +110,7 @@ export default {
   },
   paintSky: animePalette,
   lowColor: animeTone,
-  onWorld: lowShadeWorld,
+  onWorld: castWorld,
   onSky,
   onFrame,
 } satisfies ArtStyle;

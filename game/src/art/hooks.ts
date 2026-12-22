@@ -179,6 +179,9 @@ export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? nu
 
 export const artLowColor = (): ArtStyle["lowColor"] => ask("lowColor")?.lowColor;
 
+/** The style draws the final picture itself, so the canvas needs no edge smoothing of its own. */
+export const artOwnsScreen = (): boolean => !!ask("screen")?.screen;
+
 export const artOnWorld = (): ArtStyle["onWorld"] => ask("onWorld")?.onWorld?.bind(style);
 
 export const artOnSky = (): ArtStyle["onSky"] => ask("onSky")?.onSky?.bind(style);

@@ -6,7 +6,7 @@ installBrowserStubs();
 const out = await build({
   stdin: {
     contents: `import * as THREE from "three"; import "./use-style"; import "./src/render/atmosphere.ts"; import "./src/render/style.ts"; export { THREE };
-      export * from "./src/art/anime/lowShade.ts"; export { animeTone } from "./src/art/anime/lowTier.ts";`,
+      export * from "./src/art/anime/lowShade.ts"; export * from "./src/art/castMap.ts"; export { animeTone } from "./src/art/anime/lowTier.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -30,7 +30,7 @@ const out = await build({
     },
   ],
 });
-const { THREE, CastMap, animeTone, lowShadeWorld, lowShadeFrame } = await import(
+const { THREE, CastMap, animeTone, castWorld, lowShadeFrame } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -99,14 +99,14 @@ const world = {
   player: () => ({ x: 0, y: 0, z: 0 }),
   toLight: new THREE.Vector3(0, 0.5, 1).normalize(),
 };
-const { aShadePlace, aShadeCrowd } = THREE.UniformsLib.fog;
+const { castPlace, castCrowd } = THREE.UniformsLib.fog;
 const frame = { outdoor: true, picture: null, focus: new THREE.Vector3() };
 lowShadeFrame(frame);
-ok(aShadePlace.value[3] === 0, "nothing is shaded before the world is ready");
-lowShadeWorld(world);
+ok(castPlace.value[3] === 0, "nothing is shaded before the world is ready");
+castWorld(world);
 lowShadeFrame(frame);
-ok(aShadePlace.value[3] === 1 && world.uploads === 1, "the first low picture outdoors draws the shadows");
-const crowd = [...aShadeCrowd.value];
+ok(castPlace.value[3] === 1 && world.uploads === 1, "the first low picture outdoors draws the shadows");
+const crowd = [...castCrowd.value];
 ok(crowd[3] === 1.75 && crowd[4] === 1 && crowd[8] === 9, "the player comes first, then people from the nearest on");
 ok(!crowd.includes(80) && !crowd.includes(0.5), "people far away and drivers cast no figure");
 frame.focus.x = 5;
@@ -116,13 +116,13 @@ frame.focus.x = 20;
 lowShadeFrame(frame);
 ok(world.uploads === 2, "a longer walk redraws it");
 lowShadeFrame({ ...frame, picture: {} });
-ok(aShadePlace.value[3] === 0 && world.uploads === 2, "medium and high keep their own shadow map");
+ok(castPlace.value[3] === 0 && world.uploads === 2, "medium and high keep their own shadow map");
 lowShadeFrame({ ...frame, outdoor: false });
-ok(aShadePlace.value[3] === 0, "rooms are not shaded by the village");
+ok(castPlace.value[3] === 0, "rooms are not shaded by the village");
 
 const chunk = THREE.ShaderChunk;
 ok(
-  /animeCast\( vFogWorld \)/.test(chunk.lights_fragment_begin) && /float animeCast\(/.test(chunk.lights_pars_begin),
+  /castShade\( vFogWorld, vFogDepth \)/.test(chunk.lights_fragment_begin) && /float castShade\(/.test(chunk.lights_pars_begin),
   "the sun's light goes through the drawn shadows",
 );
 ok(chunk.lights_fragment_end.indexOf("animeShade(") < chunk.lights_fragment_end.indexOf("float ink ="), "the pen is drawn over the two paints");

@@ -240,6 +240,17 @@ ok(
 {
   const solids = new M.RoofSolids(plan.list);
   const hot = stairs.reduce((m, a) => (a.top - a.foot > m.top - m.foot ? a : m), stairs[0]);
+  {
+    const [hx, hz] = P.toWorld(hot, P.towerLength(hot) / 2, hot.gap + hot.lane / 2);
+    const stops = (y, thrown) => solids.collide({ x: hx, z: hz }, 0.06, y, 0, thrown);
+    let walker = 0;
+    let ball = 0;
+    for (let y = hot.foot; y < hot.top + 3; y += 0.1) {
+      if (stops(y, false)) walker++;
+      if (stops(y, true)) ball++;
+    }
+    ok(walker > 0 && ball < walker / 2, `the stairs above and below a thrown thing do not stop it (${ball} of ${walker} heights)`);
+  }
   const out = [];
   const topAt = (x, z, maxY) => {
     const n = solids.climbShapes(x, z, 0.8, out, 0);

@@ -92,6 +92,7 @@ export class BuiltForts {
   private dirty = true;
   private gone: number[] = [];
   private solids: number[] = [];
+  private solidTops: number[] = [];
   private reT = REANNOUNCE_S;
   readonly stats = { placed: 0, broke: 0, sent: 0, recv: 0 };
 
@@ -557,11 +558,21 @@ export class BuiltForts {
 
   private publishSolids(): void {
     const out = this.solids;
-    out.length = 0;
+    const tops = this.solidTops;
+    out.length = tops.length = 0;
     for (const f of this.list)
       for (let i = 0; i < Math.min(f.n, FORT_COLS); i++)
-        if (this.standing(f, i)) out.push(f.pose[i * 4], f.pose[i * 4 + 2], FORT_BW / 2, FORT_BD / 2, f.pose[i * 4 + 3]);
-    setThinSolids("snowfort:built", out);
+        if (this.standing(f, i)) {
+          out.push(f.pose[i * 4], f.pose[i * 4 + 2], FORT_BW / 2, FORT_BD / 2, f.pose[i * 4 + 3]);
+          tops.push(this.columnTop(f, i));
+        }
+    setThinSolids("snowfort:built", out, undefined, tops);
+  }
+
+  private columnTop(f: BuiltFort, column: number): number {
+    let top = Number.NEGATIVE_INFINITY;
+    for (let i = column; i < f.n; i += FORT_COLS) if (this.standing(f, i)) top = f.pose[i * 4 + 1] + FORT_BH / 2;
+    return top;
   }
 
   debug(): { key: string; x: number; z: number; n: number; standing: number }[] {

@@ -11,7 +11,7 @@ import { addCounterExtra } from "../ui/counterExtras";
 import { SledBed } from "./bed";
 import { isSledPaint, SLED_PAINTS } from "./paints";
 import { ParkedSleds } from "./parked";
-import { buySled, cleanSled, fetchPrice, fetchSled, keepSled, ownVehicle, type SledDeal, sledOf, SLED_NAME, SLED_PRICE, standsAt } from "./rules";
+import { buySled, cleanSled, fetchPrice, fetchSled, isMoving, keepSled, ownVehicle, type SledDeal, sledOf, SLED_NAME, SLED_PRICE, standsAt } from "./rules";
 import { OWNSLED_QID, type ParkedSled, SledShare } from "./share";
 import { SledSolids } from "./solid";
 import { findSledSpot, type SledSpot } from "./spot";
@@ -146,7 +146,7 @@ function shareSled(ctx: AppContext): { refresh(s: SimState): void; block(s: SimS
     const o = sledOf(s);
     const mine: ParkedSled | null = o && v && !v.impounded && currentVehicle(s) !== v ? { x: v.x, z: v.z, yaw: v.yaw, paint: o.paint } : null;
     share.forget(online);
-    const moving = !!mine && !!v && !v.flip?.rest && (Math.abs(v.speed) > 0.1 || !!v.loose || !!v.rolling || !!v.air);
+    const moving = !!mine && !!v && isMoving(v);
     if (net.client.isOnline) share.tick(mine, performance.now(), moving);
     moved = parked.refresh(share.others, mine, s.player.x, s.player.z, hourOfDay(s), ridden) || moved;
   };

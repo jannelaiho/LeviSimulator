@@ -3,6 +3,7 @@ import { defineFeature } from "../features/context";
 import { Actors } from "../events/actors";
 import { doneEncounters, loadClaimed, saveClaimed } from "../events/done";
 import { seedDay, type Happening } from "../events/schedule";
+import { CatchNews } from "../huskyrun/share";
 import { realSecs } from "../huskyrun/sim";
 import { animalMove, NAV } from "../npc/animalNav";
 import { angDiff } from "../npc/rng";
@@ -13,7 +14,7 @@ import { currentVehicle } from "../sim/vehicle";
 import { BOLT_FROM, BOLT_TO, boltSpot, CutWatch, FieldFrame } from "./field";
 import { Herd, ME } from "./herd";
 import { BOLT_QID, decodeDeer, encodeDeer, packPanics, validBolt } from "./proto";
-import { CatchNews, Keeper } from "./share";
+import { Keeper } from "./share";
 import {
   catchPay,
   FLIGHT_R,
@@ -251,7 +252,7 @@ export class BoltGlue {
       this.tie("held");
       const [id, ...data] = loadClaimed(CATCH_KEY).split("|");
       const told = data.map(Number);
-      if (id === h.id && !this.news.data && validBolt("done", told)) this.news.tell(told, h.end);
+      if (id === h.id && validBolt("done", told)) this.news.tell(told, h.end);
     } else if (now < h.start || now >= h.end) this.tie(now < h.start ? "tied" : "held");
     else {
       this.stage = "loose";
@@ -435,7 +436,7 @@ export default defineFeature("reindeerbolt", {
 
       const cam = ctx.camera.position;
       const near = Math.hypot(hx - cam.x, hz - cam.z) < SEE;
-      const cut = cuts.cut(cam.x, cam.z, now, !!s.interior);
+      const cut = cuts.cut(cam.x, cam.z, !!s.interior);
       // the pair comes and goes only while nobody is looking, but a loose deer is always there to be chased
       const hidden = cut || !sight || unseen(sight, hx, mouth.y, hz);
       const due = glue.stage === "loose" || glue.stage === "homing" || (glue.stage !== "off" && hidden);

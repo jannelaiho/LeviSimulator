@@ -1,7 +1,6 @@
 export const POSE_SECS = 1;
 export const LISTEN_SECS = 2.5;
 export const SILENT_SECS = 3;
-export const REPEAT_SECS = 8;
 export const RETRY_SECS = 0.4;
 
 /**
@@ -48,34 +47,5 @@ export class Keeper {
     this.id = from;
     this.heard = now;
     return true;
-  }
-}
-
-/** Whoever saw the deer caught keeps telling the room until the happening is over, for those who join late. */
-export class CatchNews {
-  data: number[] | null = null;
-  private until = 0;
-  private sendIn = 0;
-
-  tell(data: number[], until: number): void {
-    this.data = data;
-    this.until = until;
-    this.sendIn = 0;
-  }
-
-  outgoing(dt: number, now: number): number[] | null {
-    if (!this.data) return null;
-    if (now >= this.until) {
-      this.data = null;
-      return null;
-    }
-    this.sendIn -= dt;
-    if (this.sendIn > 0) return null;
-    this.sendIn = REPEAT_SECS;
-    return this.data;
-  }
-
-  unsent(): void {
-    this.sendIn = RETRY_SECS;
   }
 }

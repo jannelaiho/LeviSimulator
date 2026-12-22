@@ -41,21 +41,17 @@ export class FieldFrame {
 }
 
 const CUT_M = 40;
-const CUT_MIN = 1;
 
 /** Tells the frames on which the picture changes at once, so that things may appear in plain view. */
 export class CutWatch {
   private x = Number.NaN;
   private z = Number.NaN;
-  private time = Number.NaN;
   private indoors = false;
 
-  /** `time` in game minutes: it jumps when the room's clock arrives just after joining. */
-  cut(x: number, z: number, time: number, indoors: boolean): boolean {
-    const same = !this.indoors && Math.hypot(x - this.x, z - this.z) < CUT_M && Math.abs(time - this.time) < CUT_MIN;
+  cut(x: number, z: number, indoors: boolean): boolean {
+    const same = !this.indoors && Math.hypot(x - this.x, z - this.z) < CUT_M;
     this.x = x;
     this.z = z;
-    this.time = time;
     this.indoors = indoors;
     return !same;
   }

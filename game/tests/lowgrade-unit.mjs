@@ -45,8 +45,36 @@ endLowGrade();
 ok(hi[3] === 0, "the grade is off again after the frame, so previews and the final pass stay as they are");
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog("#808080", 1, 10);
-scene.onBeforeRender();
-ok(Math.abs(THREE.UniformsLib.fog.fogLinear.value[0] - scene.fog.color.r) < 1e-6, "a scene's own fog colour is used, in linear light");
+const fog = new THREE.Fog("#2b2f38", 1, 38);
+const [fogColor, background] = [fog.color, new THREE.Color("#2b2f38")];
+scene.fog = fog;
+scene.background = background;
+const renderer = { toneMappingExposure: 1 };
+const { fogLinear, fogFinished } = THREE.UniformsLib.fog;
+const near = (a, b, d) => a.every((v, i) => Math.abs(v - b[i]) <= d);
+
+scene.onBeforeRender(renderer);
+ok(fog.color === fogColor && scene.background === background, "a scene drawn with the final pass keeps its own colours");
+ok(
+  near([...fogLinear.value], fogColor.toArray(), 1e-6) && near([...fogFinished.value], fogColor.toArray(), 1e-6),
+  "its fog reaches the shaders in linear light",
+);
+scene.onAfterRender();
+
+beginLowGrade([0.88, 0.97, 1.14], [1.07, 1.0, 0.91], 1.1, [0.002, 0.005, 0.009]);
+scene.onBeforeRender(renderer);
+const shown = scene.background.getHex();
+ok(
+  near([shown >> 16, (shown >> 8) & 255, shown & 255], [23, 33, 52], 2),
+  `without the final pass a plain background is graded and tone mapped (${shown.toString(16)})`,
+);
+ok(fog.color.equals(scene.background), "fog and a background of the same colour still match, so the ground fades out");
+ok(
+  near([...fogLinear.value], fogColor.toArray(), 1e-6) && near([...fogFinished.value], fog.color.toArray(), 1e-6),
+  "tone-mapped surfaces get the raw fog, the others the finished one",
+);
+scene.onAfterRender();
+endLowGrade();
+ok(fog.color === fogColor && scene.background === background && background.getHex() === 0x2b2f38, "the scene has its own colours back after the frame");
 
 process.exit(bad ? 1 : 0);

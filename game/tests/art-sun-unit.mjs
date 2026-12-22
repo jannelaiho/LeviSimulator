@@ -28,10 +28,10 @@ const check = (name, ok, got) => {
 const R = 0.05;
 const GAME_R = 0.0215;
 const land = skylineSlope(0, 210, 0, 0, 1);
-const sun = (slope, { shown = 1, sunlight = 0 } = {}) => {
+const sun = (slope, { shown = 1, sunlight = 0, clear = 1 } = {}) => {
   const out = new THREE.Vector4(9, 9, 9, 9);
   const uniforms = { uSunDir: { value: new THREE.Vector3(0, slope, 1).normalize() }, uSunAmt: { value: shown } };
-  placeSun({ uniforms, sun: sunlight, group: { position: new THREE.Vector3(0, 210, 0) } }, R, out);
+  placeSun({ uniforms, sun: sunlight, sunClear: clear, group: { position: new THREE.Vector3(0, 210, 0) } }, R, out);
   return out;
 };
 const edge = (share) => sun(land + GAME_R * (1.9 * share - 1));
@@ -44,6 +44,7 @@ check("the edge stands on the style's own land", edge(0.5).z === 1, edge(0.5).z)
 const day = (slope) => sun(slope, { shown: 0.05, sunlight: 0.05 });
 check("a high sun stands at its true height", Math.abs(day(0.4).y - Math.atan(0.4)) < 1e-6 && day(0.4).z === 0, [day(0.4).y, day(0.4).z]);
 check("a dim but clear January day shows the whole sun", day(0.04).w === 1, day(0.04).w);
+check("a cloud over a low January sun hides it", sun(0.04, { shown: 0.3, sunlight: 0.05, clear: 0.05 }).w === 0.05);
 const LAND = 0.14;
 let last = -1;
 let climbs = true;

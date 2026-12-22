@@ -173,6 +173,22 @@ ok(
   january.every((d, i) => onDay(i + 1, top, d.half + 0.05).disc < 0.01 && onDay(i + 1, top, -d.half - 0.05).disc < 0.01),
   "it is down outside its hours",
 );
+let artClear = 0;
+sky.artOnSky = (a) => {
+  artClear = a.sunClear;
+};
+const clearness = (n, cloud) => {
+  const { sun: day, daylight } = M.seasonAt(helsinki(2027, 1, n));
+  sky.group.position.set(view.x, top, view.z);
+  Object.assign(M.weather, { cloud, daylight: daylight * 1.6 * (1 - 0.55 * cloud), sunNoon: day.noon, sunHalf: day.half, sunElev: day.maxElev });
+  sky.setTimeOfDay(day.noon);
+  return artClear;
+};
+ok(
+  [5, 9, 15, 25, 50].every((n) => clearness(n, 0) > 0.9 && clearness(n, 0.8) < 0.1),
+  "a style that draws its own sun shows it in the clear and hides it behind cloud",
+);
+sky.artOnSky = null;
 let flicker = 0;
 for (const n of [9, 14, 20, 27]) {
   let was = null;

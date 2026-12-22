@@ -23,7 +23,7 @@ export function placeSun(sky: ArtSkyFrame, radius: number, out: THREE.Vector4): 
   const azimuth = Math.atan2(x, -z);
   if (sky.sun > 0) {
     const height = Math.atan(slope);
-    out.set(azimuth, height, 1 - THREE.MathUtils.smoothstep(height, 0, LIFT_ENDS), Math.min(1, amount / sky.sun));
+    out.set(azimuth, height, 1 - THREE.MathUtils.smoothstep(height, 0, LIFT_ENDS), sky.sunClear);
     return;
   }
   const eye = sky.group.position;

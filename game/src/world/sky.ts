@@ -350,6 +350,7 @@ export class Sky {
       twilight: 0,
       sunDeg: 0,
       sun: 0,
+      sunClear: 0,
       cloud: 0,
       snow: 0,
       aurora: 0,
@@ -538,6 +539,7 @@ export class Sky {
       a.twilight = t;
       a.sunDeg = sunDeg;
       a.sun = S;
+      a.sunClear = Math.min(1, Math.max(S > 0 ? dayDisc / S : 0, shortDay > 0 ? edge / shortDay : 0));
       a.cloud = cl;
       a.snow = weather.snow;
       a.aurora = this.auroraVis();

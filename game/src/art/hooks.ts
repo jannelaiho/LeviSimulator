@@ -232,6 +232,8 @@ export interface ArtSkyFrame {
   /** Height of the real sun in degrees, below zero under the horizon, whatever the weather or the season. */
   sunDeg: number;
   sun: number;
+  /** How clearly the sun shows while it is up, 0 to 1, whatever the strength of the day: cloud, blizzard and the land in front of it take from it. */
+  sunClear: number;
   cloud: number;
   snow: number;
   /** How strongly northern lights show, 0 to 1. */

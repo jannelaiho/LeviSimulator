@@ -882,12 +882,12 @@ export class NpcShare {
         if (this.stillAdopted(key, look)) continue;
       }
       const home = kind === NPC_KIND.skier && (e[7] & F.hasSkis) === 0;
-      if (home && this.keepsStroll(key, e, look, pupil)) continue;
+      if (home && this.keepsStroll(key, e, ms, look, pupil)) continue;
       let c = this.copies.get(key);
       if (c && pupil) this.classes?.giveWay(e[2] / 100, e[4] / 100);
       if (!c) {
         if (!look || this.copies.size >= MIRROR_CAP) continue;
-        if ((home || kind === NPC_KIND.person) && this.strayShown(look)) continue;
+        if ((home || kind === NPC_KIND.person) && this.strayShown(id, look)) continue;
         const twin = kind === NPC_KIND.skier ? this.twinOf(id, look, e[2] / 100, e[4] / 100, pupil, home) : "none";
         if (twin === "held" || (kind === NPC_KIND.skier && !pupil && this.classes?.teaches(look, sameLook))) continue;
         if (pupil) this.classes?.giveWay(e[2] / 100, e[4] / 100);
@@ -1128,7 +1128,9 @@ export class NpcShare {
       l[2] = WALL.z;
       l[3] = Math.atan2(-WALL.nx, -WALL.nz) + ((c.r.look.seed ?? 0) < 0.5 ? 0.9 : -0.9);
     }
-    this.pushAhead(c, l[0], l[2], STROLL_MPS, now, now);
+    // its age stands still while my map is open
+    const ms = c.lastMs + c.age * 1000;
+    this.pushAhead(c, l[0], l[2], STROLL_MPS, c.stray ? Math.max(now, ms) : ms, now);
   }
 
   private pushAhead(c: Copy, x: number, z: number, v: number, ms: number, now: number): void {
@@ -1136,7 +1138,7 @@ export class NpcShare {
     const y = this.d.world.heightAt(x, z);
     const flags = walks ? F.grounded : F.grounded | F.hasSkis;
     const ws: WireState = [cm(x), cm(y), cm(z), yawToWire((c.last as number[])[3]), walks ? WALK : SKI, cm(v), 0, flags, 0, 0, 0, ""];
-    c.r.push(sampleFrom(ms, ws), now);
+    c.r.push(sampleFrom(ms, ws), now, true);
   }
 
   private inView(c: Copy): boolean {
@@ -1154,9 +1156,14 @@ export class NpcShare {
   }
 
   /** a pose of a child walking home that would move the one I watch, or that says its owner's own is gone, is not used */
-  private keepsStroll(key: number, e: number[], look: Look | null, pupil: boolean): boolean {
+  private keepsStroll(key: number, e: number[], ms: number, look: Look | null, pupil: boolean): boolean {
     if (!pupil) return true;
     let c = this.copies.get(key);
+    // poses held up on the way: the child has already walked past where they put it
+    if (c && c.strolledAge > 0 && ms <= c.lastMs + c.strolledAge * 1000) {
+      c.missed = 0;
+      return true;
+    }
     if (!c && look) {
       const owner = Math.floor(key / 256);
       for (const q of this.copies.values()) if (q.owner === owner && !q.stray && isPupil(q) && sameLook(q.r.look, look)) c = q;
@@ -1169,16 +1176,17 @@ export class NpcShare {
     }
     c.r.settle();
     c.last = [s.x, s.y, s.z, wireToYaw(e[5]), STROLL_MPS];
+    c.kind = NPC_KIND.skier;
     c.flags = e[7];
     c.strolledAge = c.age;
     this.makeStray(c);
     return true;
   }
 
-  /** I still watch a child with this look walk home by itself; one out of my view makes room for its owner's */
-  private strayShown(look: Look): boolean {
+  /** I still watch this child walk home by itself (its teacher may be back with a new id; another teacher's may look the same); one out of my view makes room for its owner's */
+  private strayShown(id: number, look: Look): boolean {
     for (const [k, q] of this.copies) {
-      if (!q.stray || !sameLook(q.r.look, look)) continue;
+      if (!q.stray || !sameLook(q.r.look, look) || (q.owner !== id && this.d.net.remotes.map.has(q.owner))) continue;
       if (this.inView(q)) return true;
       this.dropCopy(k, q);
     }

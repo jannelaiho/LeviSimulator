@@ -3,7 +3,7 @@ import { installBrowserStubs, noop } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: {
-    contents: `export { Skiers } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire } from "./src/npcshare/wire.ts"; export { SharedLesson } from "./src/jobs/lessonShare.ts"; export { SkiClass } from "./src/jobs/lesson.ts"; export { Actors } from "./src/events/actors.ts"; export * from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { PerspectiveCamera } from "three";`,
+    contents: `export { Skiers } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire } from "./src/npcshare/wire.ts"; export { SharedLesson } from "./src/jobs/lessonShare.ts"; export { SkiClass } from "./src/jobs/lesson.ts"; export { Actors } from "./src/events/actors.ts"; export * from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts"; export { PerspectiveCamera } from "three";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -148,7 +148,7 @@ function room(ids, teacherId, buildings = []) {
           p.actors.end();
         }
         p.lesson.frame(dt);
-        for (const msg of p.inbox.splice(0)) p.share.onWire(msg);
+        if (!p.stalled) for (const msg of p.inbox.splice(0)) p.share.onWire(msg);
         p.share.frame(dt, !p.map, !!p.interior);
         if (dt && !p.interior)
           p.actors.draw({ cam: p.share.sight.cam, frustum: p.share.sight.frustum, world, dt, time: g.clock / 1000, bodies: [], batch: { add: noop } });
@@ -380,7 +380,7 @@ for (const leads of [true, false]) {
     W.share.onWire(["L", id, g.clock, e]);
   };
   g.run(8, { speed: 4 });
-  const look = g.seen(W).copies[0].r.look.seed;
+  const look = g.seen(W).copies[0].r.look;
   entry(9, look, m.F.plough);
   check(g.count(W) === 3, "another player's version of a child whose teacher is here is not drawn beside it");
   W.place.shown = true;
@@ -402,7 +402,7 @@ function walkHome({ buildings, before = 6, seconds, behind = false, cutOff = fal
   }
   g.end();
   g.run(1.5);
-  const r = { g, W, step: 0, back: 0, stood: 0, came: 0, went: 0, inside: 0, most: 0 };
+  const r = { g, W, step: 0, back: 0, stood: 0, askew: 0, turned: 0, looked: 0, came: 0, went: 0, inside: 0, most: 0 };
   const first = g.seen(W).copies[0].r.look.seed;
   const sights = () => new Map(g.seen(W).copies.map((c) => [c.r.look.seed, { ...c.r.cur }]));
   let was = sights();
@@ -428,6 +428,9 @@ function walkHome({ buildings, before = 6, seconds, behind = false, cutOff = fal
           if (!inView(s)) continue;
           const [dx, dz] = [s.x - q.x, s.z - q.z];
           r.step = Math.max(r.step, Math.hypot(dx, dz));
+          r.looked++;
+          if (Math.abs(s.yaw - q.yaw) > 0.3) r.turned++;
+          else if (Math.hypot(dx, dz) > 0.05) r.askew = Math.max(r.askew, Math.abs(Math.sin(Math.atan2(-dx, -dz) - s.yaw)));
           if (Math.abs(s.yaw - q.yaw) < 0.01) r.back = Math.max(r.back, Math.sin(s.yaw) * dx + Math.cos(s.yaw) * dz);
           if (Math.hypot(dx, dz) < 0.01) r.stood++;
         }
@@ -462,7 +465,10 @@ const steady = (r) => r.step < 0.25 && r.back < 0.02 && !r.came && !r.went && r.
   });
   const yard = [box(-30, -80, -12, 40), box(12, -80, 30, 40), box(-12, -80, 12, -50), box(-12, 20, 12, 40)];
   const r = walkHome({ buildings: yard, seconds: 55, events: [[2, goIn]] });
-  check(r.inside === 0 && steady(r) && !r.stood, "with the teacher indoors they turn along the walls they meet, never into a building or backwards");
+  check(
+    r.turned >= 2 && r.askew < 0.35 && r.looked > 500 && r.inside === 0 && steady(r) && !r.stood,
+    "with the teacher indoors they turn along the walls they meet, never into a building or backwards",
+  );
 }
 {
   const r = walkHome({
@@ -553,6 +559,89 @@ for (const [name, away] of [
   let copies = 0;
   g.run(4, { each: () => (copies = Math.max(copies, g.seen(W).copies.length)) });
   check(copies === 0 && g.seen(W).mine.length === 3, "children who ski on in the friend's view stay there when the teacher is back without a class");
+}
+for (const [name, on, off, step] of [
+  ["one long stall", 60, 0.9, 0.3],
+  ["many short ones", 1.7, 0.8, 0.4],
+]) {
+  const events = [];
+  for (let t = 2; t < 30; t += on) events.push([t, (_T, W) => (W.stalled = true)], [t + off, (_T, W) => (W.stalled = false)]);
+  const r = walkHome({ seconds: 30, events });
+  check(r.step < step && r.back < 0.02 && !r.came && !r.went && r.most === 3, `${name} of the connection throws no child back`);
+}
+{
+  const r = walkHome({
+    seconds: 13,
+    events: [
+      [2, goIn],
+      [8, comeOut],
+      [
+        10,
+        (T) => {
+          for (const a of T.actors.map.values()) a.fight = { mode: "angry" };
+          T.bodies.push(...T.actors.map.values());
+        },
+      ],
+    ],
+  });
+  check(steady(r), "a fight their teacher sees later neither doubles nor moves the children the friend watches");
+}
+{
+  const g = room([7, 3, 9], 7);
+  const W = g.others[0];
+  g.begin();
+  g.run(6, { speed: 4, each: follow(g) });
+  g.end();
+  g.run(2);
+  g.T.interior = "bar";
+  g.run(4);
+  const e = [1, m.NPC_KIND.skier, 0, 20000, 9000, 0, 130, m.F.grounded | m.SKI_PUPIL];
+  m.lookToWire(g.seen(W).copies[0].r.look, e);
+  W.share.onWire(["L", 9, g.clock, e]);
+  check(g.seen(W).copies.length === 4, "another teacher's child walking home is shown, also when it looks like one the friend still watches");
+}
+for (const kind of ["walker", "hunter"]) {
+  const g = room([7, 3], 7);
+  const W = g.others[0];
+  W.look = 0;
+  g.run(1);
+  let [z, was, stood, far, n] = [-70, null, 0, 0, 0];
+  g.run(20, {
+    each: () => {
+      z -= 0.15;
+      if (n++ % 4 === 0) {
+        const e = [9, m.NPC_KIND[kind], 0, 18600, Math.round(z * 100), 0, 150, m.F.grounded];
+        m.lookToWire(m.makeLook(new m.Rng(5), "street"), e);
+        W.share.onWire(["L", 7, g.clock, e]);
+      }
+      const at = [...W.share.copies.values()][0]?.r.cur?.z;
+      if (n > 20) {
+        if (Math.abs(at - was) < 0.01) stood++;
+        far = Math.max(far, Math.abs(at - was));
+      }
+      was = at;
+    },
+  });
+  check(stood === 0 && far < 0.2, `a shared ${kind} walks evenly between poses 0.4 s apart`);
+}
+{
+  const g = room([7, 3], 7);
+  const { share, camera } = g.others[0];
+  const r = new m.RemotePlayer(5, "", [0, 0, 0, 0, 0, 0, 0]);
+  let x = 0;
+  const seen = [];
+  for (let t = 0; t <= 3000; t += 20) {
+    const at = 1e6 + t;
+    if (t % 100 === 0 && (t <= 1500 || t >= 2100)) {
+      if (t < 1000 || t >= 2100) x += 0.2;
+      r.push(m.sampleFrom(at, [Math.round(x * 100), 20000, 0, 0, 0, 200, 0, m.F.grounded, 0, 0, 0, ""]), at);
+    }
+    r.update(r.renderTime(at, 0.02), 0.02, t / 1000, slope, share.sight.cam.copy(camera.position), share.batch, false, share.sight.frustum);
+    if (t === 2080) seen.push(r.cur.x);
+    if (t === 2120) seen.push(r.cur.x);
+    if (t === 2400) seen.push(r.cur.x);
+  }
+  check(seen[0] === seen[1] && seen[2] > seen[0] + 0.2, "a player who stood still for a while sets off when the first new pose comes, not before");
 }
 {
   const place = { school, shown: true, away: 0 };

@@ -533,20 +533,21 @@ export class RemotePlayer {
     if (last && this.cur) this.samples = [{ ...this.cur, t: last.t }];
   }
 
-  push(s: Sample, now?: number): void {
+  /** `guessed`: a sample made up here while poses are missing, which says nothing about how often they come */
+  push(s: Sample, now?: number, guessed = false): void {
     const last = this.samples[this.samples.length - 1];
     if (last && s.t <= last.t) s.t = last.t + 1;
     const raw = s.t;
     const idle = !!last && raw - this.lastRaw > this.poseGapMs + IDLE_SLACK_MS;
     if (idle) {
       this.samples.push({ ...last, t: s.t - 100 });
-    } else if (last) {
+    } else if (last && !guessed) {
       // next time from the mean interval and only follow the measured time loosely (never later than it arrived).
       this.gapM += (Math.max(40, Math.min(this.poseGapMs, raw - this.lastRaw)) - this.gapM) * 0.05;
       const pred = last.t + this.gapM;
       s.t = Math.max(last.t + 20, Math.min(raw, pred + (raw - pred) * 0.15));
     }
-    if (last && now !== undefined) {
+    if (last && now !== undefined && !guessed) {
       const need = Math.min(DELAY_MAX, Math.max(0, now - s.t) + (idle ? this.gapM : s.t - last.t));
       if (this.needM < 0) this.needM = need;
       this.needD += (Math.abs(need - this.needM) - this.needD) * 0.06;

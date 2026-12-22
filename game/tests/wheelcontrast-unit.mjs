@@ -34,6 +34,7 @@ const contrast = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
+const PILL = [255, 255, 255, 0.12];
 let bad = 0;
 for (const [look, vars] of Object.entries(looks))
   for (const plate of ["--wheel", "--wheel-hub"])
@@ -47,4 +48,14 @@ for (const [look, vars] of Object.entries(looks))
       if (worst < 4.5) bad++;
       console.log(`${worst < 4.5 ? "FAIL" : "PASS"} ${look}: ${text} on ${plate} is ${worst.toFixed(2)}:1 at worst`);
     }
+for (const [look, vars] of Object.entries(looks)) {
+  const worst = Math.min(
+    ...[255, 0].map((v) => {
+      const pill = over(PILL, over(colour(vars, "--wheel"), [v, v, v]));
+      return contrast(over(colour(vars, "--paper"), pill), pill);
+    }),
+  );
+  if (worst < 4.5) bad++;
+  console.log(`${worst < 4.5 ? "FAIL" : "PASS"} ${look}: the tabs and stack counters are ${worst.toFixed(2)}:1 at worst`);
+}
 process.exit(bad ? 1 : 0);

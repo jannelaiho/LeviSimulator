@@ -46,8 +46,9 @@ export interface ChoiceHooks {
 const CSS = `
 .rwheel.choice{touch-action:none}
 .rwheel.choice .ring,.rwheel.choice .hl{-webkit-mask:radial-gradient(closest-side,transparent 0 48.5%,#000 49% 99.3%,transparent 99.8%);mask:radial-gradient(closest-side,transparent 0 48.5%,#000 49% 99.3%,transparent 99.8%)}
-.rwheel.choice .slot{width:var(--sw,110px);margin:0 0 0 calc(var(--sw,110px) / -2);transform:translateY(-50%)}
-.rwheel.choice .slot.side{width:var(--side);margin-left:calc(var(--side) / -2)}
+.rwheel.choice .slot{container-type:inline-size;width:var(--sw,110px);margin:0 0 0 calc(var(--sw,110px) / -2);transform:translateY(-50%)}
+.rwheel.choice .hub{padding:2px;background-clip:content-box;box-shadow:none}
+.rwheel.choice .slot.side:not(.long){width:var(--side);margin-left:calc(var(--side) / -2)}
 .rwheel.choice .slot .lb{font:600 15px/1.05 var(--f-display);padding-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rwheel.choice .slot .sb{font:600 12px/1.15 var(--f-body);color:var(--sign);margin-top:3px}
 .rwheel.choice .slot.sel .sb{color:var(--ink)}
@@ -57,6 +58,7 @@ const CSS = `
 .rwheel.choice .mid .c{font:600 19px/1.05 var(--f-display);max-height:3.2em;overflow:hidden;min-height:0}
 html.touch .rwheel.choice .slot .n{display:none}
 html.touch .rwheel.choice .slot .lb{font-size:14px}
+@container (max-width:125px){.rwheel.choice .slot.long .lb,html.touch .rwheel.choice .slot.long .lb{font-size:12.5px;overflow-wrap:anywhere}}
 html.touch.choice-open .ui .hud-prompt{bottom:6px!important;max-width:calc(100vw - 120px)}
 html.phone.choice-open .ui .hud-prompt{zoom:.8}
 html.tc-dup.choice-open .ui .hud-prompt{visibility:visible}

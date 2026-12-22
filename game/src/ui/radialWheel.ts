@@ -39,7 +39,7 @@ const CSS = `
 .rwheel.show{opacity:1;visibility:visible;transform:scale(1);pointer-events:auto;transition-delay:0s}
 .rwheel .ring,.rwheel .hl{position:absolute;inset:0;border-radius:50%;
   -webkit-mask:radial-gradient(circle,transparent 0 28%,#000 28.3% 69%,transparent 69.3%);mask:radial-gradient(circle,transparent 0 28%,#000 28.3% 69%,transparent 69.3%)}
-.rwheel .hub{position:absolute;left:50%;top:50%;width:218px;height:218px;margin:-109px 0 0 -109px;border-radius:50%;background:var(--wheel-hub);background-clip:content-box;padding:2px;box-sizing:border-box}
+.rwheel .hub{position:absolute;left:50%;top:50%;width:218px;height:218px;margin:-109px 0 0 -109px;border-radius:50%;background:var(--wheel-hub);box-sizing:border-box;box-shadow:inset 0 0 0 1px var(--wheel-line,rgba(255,255,255,.13))}
 .rwheel .hl{opacity:0;transition:opacity .06s}
 .rwheel .slot{text-shadow:0 1px 2px rgba(5,9,22,.85);position:absolute;width:100px;margin-left:-50px;margin-top:-22px;text-align:center;color:var(--paper);cursor:pointer}
 .rwheel .slot .ic{font-size:22px;line-height:26px;display:block}
@@ -55,7 +55,7 @@ const CSS = `
 .rwheel .mid .c{font:700 22px/1 var(--f-display);margin-top:5px;min-height:22px;color:var(--sign)}
 .rwheel .mid .s{font:600 13px/1.2 var(--f-body);color:var(--paper);margin-top:4px}
 .rwheel .mid .w{font:600 12px/1.2 var(--f-body);color:var(--wheel-soft);margin-top:4px}
-.rwheel .mid .k{display:inline-block;min-width:14px;padding:1px 3px 0;margin-right:4px;background:var(--paper);color:var(--ink);border-radius:2px;font:700 11px/12px var(--f-body)}
+.rwheel .mid .k{text-shadow:none;display:inline-block;min-width:14px;padding:1px 3px 0;margin-right:4px;background:var(--paper);color:var(--ink);border-radius:2px;font:700 11px/12px var(--f-body)}
 .rwheel .mid .h{font-size:12px;line-height:1.2;color:var(--wheel-soft);margin-top:5px}
 .rwheel .stick{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;background:var(--sign);box-shadow:0 0 0 1px var(--ink)}
 `;
@@ -66,6 +66,7 @@ const KEY_KEEP_PX = 6;
 const DEAD = 24;
 const SPOKE_DEG = 0.4;
 const SIDE_SIN = 0.9;
+const LONG_WORD = /\S{12}/;
 export const AT_HUB = -2;
 export const AT_OUTSIDE = -3;
 
@@ -184,7 +185,7 @@ export class RadialWheel {
         const x = g.w / 2 + Math.sin(a) * g.rx,
           y = g.h / 2 - Math.cos(a) * g.ry;
         const key = s.key ?? slotKey(i);
-        return `<div class="slot${s.disabled ? " off" : ""}${s.held ? " held" : ""}${Math.abs(Math.sin(a)) > SIDE_SIN ? " side" : ""}" data-i="${i}" style="left:${x}px;top:${y}px">${key ? `<span class="n">${key}</span>` : ""}${stripEmoji(s.icon) ? `<span class="ic">${s.icon}</span>` : ""}<span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}${s.stack ? `<span class="mk"><b class="cy" data-d="-1">‹</b>${s.stack.at}/${s.stack.of}<b class="cy" data-d="1">›</b></span>` : ""}</div>`;
+        return `<div class="slot${s.disabled ? " off" : ""}${s.held ? " held" : ""}${Math.abs(Math.sin(a)) > SIDE_SIN ? " side" : ""}${LONG_WORD.test(s.label) ? " long" : ""}" data-i="${i}" style="left:${x}px;top:${y}px">${key ? `<span class="n">${key}</span>` : ""}${stripEmoji(s.icon) ? `<span class="ic">${s.icon}</span>` : ""}<span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}${s.stack ? `<span class="mk"><b class="cy" data-d="-1">‹</b>${s.stack.at}/${s.stack.of}<b class="cy" data-d="1">›</b></span>` : ""}</div>`;
       })
       .join("");
     if (this.sel >= 0 && (this.sel >= n || slots[this.sel]?.disabled)) this.sel = -1;

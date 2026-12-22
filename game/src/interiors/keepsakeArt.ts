@@ -339,3 +339,159 @@ export function steerChart(): THREE.CanvasTexture {
   g.fillText("wags: free", 0.98 * W, 0.7 * H);
   return tex(c);
 }
+
+/** The dial goes from minus forty to plus forty and is wrong all year but for one day in April. */
+export function zeroDial(): THREE.CanvasTexture {
+  const S = 384,
+    m = S / 2;
+  const [c, g] = canvas(S, S);
+  g.fillStyle = "#eeeade";
+  g.beginPath();
+  g.arc(m, m, m - 2, 0, Math.PI * 2);
+  g.fill();
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  for (let i = 0; i <= 16; i++) {
+    const a = Math.PI * (0.75 + (i / 16) * 1.5),
+      big = i % 2 === 0,
+      degrees = -40 + i * 5;
+    g.strokeStyle = degrees < 0 ? "#2f5f86" : degrees > 0 ? "#b5382c" : "#1f1e1d";
+    g.lineWidth = big ? 8 : 4;
+    g.beginPath();
+    g.moveTo(m + Math.cos(a) * m * 0.92, m + Math.sin(a) * m * 0.92);
+    g.lineTo(m + Math.cos(a) * m * (big ? 0.78 : 0.84), m + Math.sin(a) * m * (big ? 0.78 : 0.84));
+    g.stroke();
+    if (!big) continue;
+    g.fillStyle = "#1f1e1d";
+    g.font = `bold ${degrees === 0 ? 52 : 30}px "Trebuchet MS", Arial, sans-serif`;
+    g.fillText(String(Math.abs(degrees)), m + Math.cos(a) * m * 0.62, m + Math.sin(a) * m * 0.62);
+  }
+  g.fillStyle = "#1f1e1d";
+  g.fillRect(m - 7, m * 0.5, 14, m * 0.62);
+  g.beginPath();
+  g.moveTo(m - 17, m * 0.53);
+  g.lineTo(m, m * 0.36);
+  g.lineTo(m + 17, m * 0.53);
+  g.fill();
+  g.beginPath();
+  g.arc(m, m, 20, 0, Math.PI * 2);
+  g.fill();
+  g.font = "italic bold 25px Georgia, serif";
+  g.fillText("always nice", m, m * 1.58);
+  g.fillText("in here", m, m * 1.75);
+  return tex(c);
+}
+
+export function burgerKing(): THREE.CanvasTexture {
+  const W = 320,
+    H = 400;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = "#4b5a4a";
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = "#3b483c";
+  g.fillRect(0, 0, W, H * 0.3);
+  const blob = (x: number, y: number, rx: number, ry: number, ink: string) => {
+    g.fillStyle = ink;
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    g.fill();
+  };
+  blob(160, 400, 142, 170, "#2f4f74");
+  blob(160, 292, 104, 52, "#ece7d8");
+  for (let i = 0; i < 11; i++) blob(74 + i * 17, 288 + ((i * 13) % 22), 3.5, 7, "#24272b");
+  blob(160, 178, 62, 78, "#e2b48c");
+  blob(104, 190, 13, 20, "#d59f78");
+  blob(216, 190, 13, 20, "#d59f78");
+  blob(160, 232, 55, 40, "#a8622f");
+  blob(160, 214, 40, 13, "#b8743c");
+  blob(160, 224, 17, 6, "#6b2a22");
+  blob(160, 190, 13, 15, "#d08d68");
+  for (const s of [-1, 1]) {
+    blob(160 + s * 25, 164, 11, 7, "#f3ecdc");
+    blob(160 + s * 25 + 3, 165, 5, 6, "#24272b");
+    g.fillStyle = "#8a4c22";
+    g.fillRect(160 + s * 25 - 15, 145, 30, 8);
+  }
+  g.fillStyle = "#d9ab3c";
+  g.beginPath();
+  g.moveTo(98, 130);
+  g.lineTo(88, 58);
+  g.lineTo(122, 92);
+  g.lineTo(160, 42);
+  g.lineTo(198, 92);
+  g.lineTo(232, 58);
+  g.lineTo(222, 130);
+  g.fill();
+  g.fillStyle = "#8f2830";
+  g.fillRect(98, 112, 124, 12);
+  blob(228, 340, 33, 28, "#e2b48c");
+  blob(228, 324, 50, 14, "#c98f4a");
+  g.fillStyle = "#5a3426";
+  g.fillRect(180, 306, 96, 12);
+  g.fillStyle = "#6fa04a";
+  g.fillRect(176, 298, 104, 9);
+  blob(228, 294, 49, 25, "#c98f4a");
+  for (let i = 0; i < 7; i++) blob(196 + i * 11, 280 + ((i * 7) % 9), 2.5, 2, "#f0ddb0");
+  return tex(c);
+}
+
+interface Line {
+  ink: string;
+  stops: [string, number, number][];
+}
+const METRO: Line[] = [
+  {
+    ink: "#3f6b4f",
+    stops: [
+      ["Counter", 80, 250],
+      ["Sauce", 220, 250],
+      ["Extra sauce", 340, 180],
+      ["Napkins", 500, 180],
+      ["Summit (stairs only)", 690, 90],
+    ],
+  },
+  {
+    ink: "#d9a233",
+    stops: [
+      ["Sauna", 130, 100],
+      ["Bigger sauna", 260, 110],
+      ["Extra sauce", 340, 180],
+      ["Avanto (mind the hole)", 460, 285],
+      ["Reindeer depot", 700, 285],
+    ],
+  },
+];
+
+export function metroMap(): THREE.CanvasTexture {
+  const W = 896,
+    H = 336;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = "#f3f1e8";
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = "#24272b";
+  g.font = 'bold 34px "Trebuchet MS", Arial, sans-serif';
+  g.fillText("SIRKKA METRO", 24, 46);
+  g.font = 'bold 19px "Trebuchet MS", Arial, sans-serif';
+  g.fillText("opens 2087, if the ground thaws", 300, 44);
+  g.lineJoin = "round";
+  for (const { ink, stops } of METRO) {
+    g.strokeStyle = ink;
+    g.lineWidth = 13;
+    g.beginPath();
+    for (const [, x, y] of stops) g.lineTo(x, y);
+    g.stroke();
+  }
+  for (const { stops } of METRO)
+    for (const [name, x, y] of stops) {
+      g.fillStyle = "#f3f1e8";
+      g.strokeStyle = "#24272b";
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(x, y, 11, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = "#24272b";
+      g.fillText(name, x - 12, y + 36);
+    }
+  return tex(c);
+}

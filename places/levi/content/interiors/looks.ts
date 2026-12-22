@@ -290,4 +290,82 @@ const restaurants: Record<string, VenueLook> = {
   },
 };
 
-export const VENUE_LOOKS: Record<string, VenueLook> = { ...bars, ...restaurants };
+/** Middle of the bare east wall of a café, between the counter and the door. */
+const cafeWall = (room: MainRoom): number => (room.z0 + 2.4 + room.z1 - 0.5) / 2;
+/** Middle and length of the wall above the booths of a grill. */
+const overTheBooths = (room: MainRoom): { z: number; w: number } => ({ z: (room.z0 + 2.4 + room.z1 - 0.1) / 2, w: room.z1 - room.z0 - 2.5 });
+
+const cafes: Record<string, VenueLook> = {
+  v4: {
+    paint: "heaven",
+    counter: ["#e9e6da", "#c9a24a"],
+    seats: "#8a2f2c",
+    without: ["stringLights"],
+    things: (room) => [
+      onWall(room, "east", cafeWall(room) - 0.5, "guardedPot"),
+      onWall(room, "north", room.usual("pass")[0].x, "notice", { y: 2.55, w: 2.6, h: 0.7, s: "THE POT IS WATCHED.|SO ARE THE BUNS." }),
+    ],
+  },
+  v24: {
+    paint: "rust",
+    counter: ["#e6dfcd", "#2f5f86"],
+    seats: "#2f5f86",
+    things: (room) => [onWall(room, "east", cafeWall(room), "mugWall", { y: 1.95, w: room.z1 - room.z0 - 3.4, h: 1.75 })],
+  },
+  v25: {
+    paint: "frost",
+    counter: ["#e9e6da", "#b5382c"],
+    seats: "#e9e6da",
+    things: (room) => [onWall(room, "east", cafeWall(room) - 0.8, "zeroMeter", { y: 1.85, w: 2.3 })],
+  },
+  v32: {
+    paint: "falu",
+    built: { wall: "panels" },
+    counter: ["#e2d8c2", "#8f5c34"],
+    seats: "#e2d8c2",
+    things: (room) => [
+      onWall(room, "east", cafeWall(room) - 1.35, "horse", { s: "LETTU", n: 1 }),
+      onWall(room, "east", cafeWall(room) + 0.55, "horse", { s: "OHUKAINEN", n: -1 }),
+    ],
+  },
+};
+
+const grills: Record<string, VenueLook> = {
+  v17: {
+    paint: "brewery",
+    things: (room) => {
+      const { z, w } = overTheBooths(room);
+      return [onWall(room, "west", z, "pizzaLine", { y: 1.85, w })];
+    },
+  },
+  v20: {
+    paint: "spruce",
+    counter: ["#b5382c", "#e6dfcd"],
+    things: (room) => [onWall(room, "west", 0, "burgerTrain", { y: 1.95, w: room.z1 - room.z0 })],
+  },
+  v23: {
+    paint: "parlour",
+    counter: ["#c9a24a", "#8f2830"],
+    things: (room) => [
+      onWall(room, "west", overTheBooths(room).z - 0.5, "kingPortrait", { y: 2.15, w: 1.2 }),
+      { t: "redCarpet", x: room.x1 - 2, z: (room.z1 + room.z0 + 2.4) / 2, w: 1.5, d: room.z1 - room.z0 - 2.4 },
+    ],
+  },
+  v29: {
+    paint: "chalk",
+    things: (room) => {
+      const { z, w } = overTheBooths(room);
+      return [onWall(room, "west", z, "metro", { y: 2.2, w: Math.min(4.2, w - 0.4) })];
+    },
+  },
+  v21: {
+    paint: "home",
+    counter: ["#2f5f86", "#e6dfcd"],
+    things: (room) => {
+      const { z, w } = overTheBooths(room);
+      return [onWall(room, "west", z, "tyres", { y: 2.15, w: w - 0.4 }), onWall(room, "east", 0.75, "coffeePump")];
+    },
+  },
+};
+
+export const VENUE_LOOKS: Record<string, VenueLook> = { ...bars, ...restaurants, ...cafes, ...grills };

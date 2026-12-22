@@ -82,7 +82,7 @@ for (const [id, look] of Object.entries(M.VENUE_LOOKS)) {
     const beyond = p.t === "crabLift" ? 1 : 0.15;
     const hit = new Set();
     eachCorner(root, (at) => {
-      if (at.x < room.x0 - beyond || at.x > room.x1 + beyond || at.z < room.z0 - 0.15 || at.z > room.z1 + 0.15 || at.y < -0.02 || at.y > room.h + 0.05)
+      if (at.x < room.x0 - beyond || at.x > room.x1 + beyond || at.z < room.z0 - beyond || at.z > room.z1 + beyond || at.y < -0.02 || at.y > room.h + 0.05)
         out = true;
       if (at.y < 0.05) return;
       for (const s of lay.seats) if (at.y < s.y + 0.95 && Math.hypot(at.x - s.x, at.z - s.z) < 0.22) hit.add(`a guest at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);

@@ -29,7 +29,7 @@ import type { BuiltInterior } from "./build";
 import { inExitZone, makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point, type Spot } from "./layout";
 import { pointReach } from "./counterFaces";
 import { interactionSpots, SPOT_SLACK } from "../world/spots";
-import { InteriorLife, dancePose, sitPose } from "./life";
+import { InteriorLife, dancePose, sitForward, sitPose } from "./life";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
 import { carryPose, weaponFromBits } from "../combat/weapons";
@@ -1592,6 +1592,7 @@ export class InteriorSystem {
       const c = r.cur;
       if (!c || c.interior !== this.cur) continue;
       seen.add(r.id);
+      let forward = 0;
       let rp = this.remotePoses.get(r.id);
       if (!rp) {
         rp = {
@@ -1625,23 +1626,26 @@ export class InteriorSystem {
       } else if (c.flags & NF.seated) {
         let sy = 0.46,
           best = 1.2;
+        let on = "";
         for (const st of lay.seats) {
           const d = Math.hypot(st.x - c.x, st.z - c.z);
           if (d < best) {
             best = d;
             sy = st.y;
+            on = st.type;
           }
         }
         sitPose(p, time, r.id, sy, (c.flags & NF.cup) !== 0);
         y = c.y - sy;
+        forward = sitForward(on);
       } else if (c.speed > 0.25) {
         rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200);
         walkPose(p, rp.phase, c.speed);
       } else {
         idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 0, r.id);
       }
-      let cx = c.x,
-        cz = c.z;
+      let cx = c.x - Math.sin(c.yaw) * forward,
+        cz = c.z - Math.cos(c.yaw) * forward;
       if (c.flags & NF.plunge) {
         y -= 1.1;
         if (hole && Math.hypot(hole.x - c.x, hole.z - c.z) < 3.5) {

@@ -31,7 +31,7 @@ globalThis.WebSocket = class {
 
 const out = await build({
   stdin: {
-    contents: `export { NetClient } from "./src/net/client.ts"; export { sendGap, stateDue, watchersIn } from "./src/net/sendRule.ts"; export { FX_AUDIENCE, FX_TALK, SERVER_FX, helloFx } from "./src/net/protocol.ts";`,
+    contents: `export { NetClient } from "./src/net/client.ts"; export { SendClock, sendGap, stateDue, watchersIn } from "./src/net/sendRule.ts"; export { heliToWire, paxToWire } from "./src/heli/wire.ts"; export { FX_AUDIENCE, FX_TALK, VEHICLES, SERVER_FX, helloFx } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -41,18 +41,16 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { NetClient, sendGap, stateDue, watchersIn, FX_AUDIENCE, FX_TALK, SERVER_FX, helloFx } = await import(
+const { NetClient, SendClock, sendGap, stateDue, watchersIn, FX_AUDIENCE, FX_TALK, SERVER_FX, VEHICLES, helloFx, heliToWire, paxToWire } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 
 ok((SERVER_FX & FX_AUDIENCE) !== 0 && helloFx(FX_AUDIENCE) === FX_AUDIENCE, "the server announces and keeps the audience bit");
-const me = (x, z, { speed = 0, interior = "" } = {}) => [x * 100, 0, z * 100, 0, 0, speed * 100, 0, 0, 0, 0, 0, interior];
-const other = (x, z, speed = 0, interior = "") => ({
-  samples: [
-    { x: 9e9, z: 0, speed: 0, interior: "" },
-    { x, z, speed, interior },
-  ],
-});
+const me = (x, z, { speed = 0, interior = "", veh = 0, vcol = 0 } = {}) => [x * 100, 0, z * 100, 0, 0, speed * 100, 0, 0, 0, veh, vcol, interior];
+const other = (x, z, speed = 0, interior = "", vcol = 0) => {
+  const pose = { x, z, speed, interior, mode: "walk", veh: 0, vcol };
+  return { samples: [{ ...pose, x: 9e9, interior: "" }, pose] };
+};
 const gapTo = (mine, ...others) => sendGap(FX_AUDIENCE, 0, mine, others);
 const APART = gapTo(me(0, 0), other(5000, 0));
 ok(gapTo(me(0, 0)) === 3000, "nobody else in the room: a position every three seconds");
@@ -66,6 +64,12 @@ ok(gapTo(me(0, 0), other(449, 0)) === 0 && gapTo(me(0, 0), other(0, 451)) === AP
 ok(gapTo(me(0, 0), other(5000, 0), other(20, 0)) === 0, "one near player among far ones is enough");
 ok(gapTo(me(0, 0), { samples: [] }) === 0, "a player not heard yet counts as near");
 ok(gapTo(me(0, 0, { speed: 40 }), other(680, 0, 40)) === 0, "two fast cars get the full rate seconds before they are within 450 m");
+ok(gapTo(me(0, 0, { speed: 1.5 }), other(600, 0, 1.5)) === APART, "two walkers do not");
+ok(
+  gapTo(me(0, 0, { vcol: heliToWire(0, 0, 1) }), other(760, 0, 0, "", paxToWire(3, 1))) === 0,
+  "nor do helicopters, whose state says speed 0, meet at the slow rate",
+);
+ok(gapTo(me(0, 0, { veh: VEHICLES.indexOf("taxi") + 1 }), other(530, 0)) === 0, "a taxi passenger counts as moving");
 ok(gapTo(me(3, 3, { interior: "v12" }), other(4, 4, 0, "v12")) === 0, "two in the same room are near");
 ok(
   gapTo(me(3, 3, { interior: "v12" }), other(4, 4)) === APART && gapTo(me(3, 3), other(4, 4, 0, "v12")) === APART,
@@ -75,6 +79,22 @@ ok(stateDue(true, 100, 0) && !stateDue(false, 100, 0), "near others every change
 ok(!stateDue(true, 400, APART) && stateDue(true, 500, APART) && !stateDue(false, 500, APART), "apart a change waits for its turn");
 ok(!stateDue(true, 2900, 3000) && stateDue(true, 3000, 3000), "alone a change waits three seconds");
 ok(stateDue(false, 20_001, 3000) && stateDue(false, 20_001, 0), "the keepalive goes out either way");
+
+const clock = new SendClock();
+const sentIn = (from, to, gap, pose = (t) => me(t / 100, 0)) => {
+  let n = 0;
+  for (let t = from; t < to; t += 100) if (clock.take(pose(t), t, gap, false)) n++;
+  return n;
+};
+ok(sentIn(0, 60_000, 0) === 600 && sentIn(60_000, 120_000, APART) === 120, "a moving player sends 600 positions a minute near others and 120 apart");
+ok(!clock.take(me(9999, 0), 120_000, 0, true), "near others no extra position goes before another message");
+ok(
+  clock.take(me(9999, 0), 120_010, APART, true) && !clock.take(me(9999, 0), 120_020, APART, true),
+  "apart a changed position goes before it, an unchanged one does not",
+);
+ok(!clock.take(me(9998, 0), 120_030, APART, false) && clock.take(me(3, 3, { interior: "v12" }), 120_040, APART, false), "going through a door is told at once");
+clock.reset();
+ok(clock.take(me(3, 3, { interior: "v12" }), 120_050, 3000, false), "after a reconnect the room gets a position at once");
 
 ok(watchersIn({ wt: 2 }) === 2 && watchersIn({}) === 0 && watchersIn({ wt: "2" }) === 0, "a welcome without a watcher count means none");
 

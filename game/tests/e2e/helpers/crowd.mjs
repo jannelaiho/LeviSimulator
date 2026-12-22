@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { DEFAULT_ROOM, F, MODES, PROTO, ROOM_CAP, SERVER_FX, VEHICLES, yawToWire } from "../../../src/net/protocol.ts";
-import { sendGap, stateDue } from "../../../src/net/sendRule.ts";
+import { SendClock, sendGap } from "../../../src/net/sendRule.ts";
 import { fellY } from "../../../src/world/fell.ts";
 
 const SEND_MS = 100;
@@ -224,7 +224,7 @@ class CrowdPlayer {
 
   see(id, s) {
     const other = this.others.get(id);
-    if (other) other.samples = [{ x: s[0] / 100, z: s[2] / 100, speed: s[5] / 100, interior: s[11] }];
+    if (other) other.samples = [{ x: s[0] / 100, z: s[2] / 100, speed: s[5] / 100, mode: MODES[s[4]], veh: s[9], vcol: s[10], interior: s[11] }];
   }
 
   send(m) {
@@ -256,16 +256,11 @@ class CrowdPlayer {
 
   start() {
     this.stopTimers();
-    let last = "";
-    let lastAt = 0;
+    const clock = new SendClock();
     const step = () => {
       const s = this.state();
-      const now = performance.now();
       const gap = this.fullRate ? 0 : sendGap(this.fx, this.watchers, s, [...this.others.values()]);
-      if (!stateDue(String(s) !== last, now - lastAt, gap)) return;
-      this.send(["s", ...s]);
-      last = String(s);
-      lastAt = now;
+      if (clock.take(s, performance.now(), gap, false)) this.send(["s", ...s]);
     };
     step();
     this.timers = [setInterval(step, SEND_MS), setInterval(() => this.send("ping"), PING_MS)];

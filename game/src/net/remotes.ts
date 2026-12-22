@@ -577,9 +577,10 @@ export class RemotePlayer {
       Math.hypot(s.x - last.x, s.y - last.y, s.z - last.z) > Math.max(0.05, s.speed * 0.2);
     this.quickGaps = quick ? this.quickGaps + 1 : 0;
     if (!quick) this.slowGaps = slow ? this.slowGaps + 1 : 0;
+    else if (this.quickGaps > 1) this.slowGaps = 0;
     if (slow && this.slowGaps > 1) this.apartNeed = Math.max(gap + Math.max(0, now - s.t) + APART_SLACK_MS, this.apartNeed * 0.99);
     else if (this.apartNeed && (!quick || this.quickGaps > 1)) {
-      this.apartNeed = this.slowGaps = 0;
+      this.apartNeed = 0;
       this.catchUp = true;
     }
     this.push(s, now);
@@ -655,6 +656,11 @@ export class RemotePlayer {
   }
 
   renderTime(now: number, dt: number): number {
+    if (this.apartNeed && now - this.lastRaw > APART_GAP_MS) {
+      // stopped while far away: drawn standing by now, so the delay can go back at once
+      this.apartNeed = this.slowGaps = 0;
+      this.delay = Math.min(this.delay, INTERP_MS);
+    }
     const want = this.apartNeed
       ? Math.min(APART_GAP_MS, this.apartNeed)
       : this.needM < 0

@@ -22,7 +22,7 @@ globalThis.matchMedia = () => ({ matches: false });
 globalThis.screen = { width: 1920, height: 1080 };
 const out = await build({
   stdin: {
-    contents: `export { RemotePlayer, sampleFrom } from "./src/net/remotes.ts";`,
+    contents: `export { RemotePlayer, RemotePlayers, sampleFrom } from "./src/net/remotes.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -32,7 +32,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { RemotePlayer, sampleFrom } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { RemotePlayer, RemotePlayers, sampleFrom } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 
 const LOOK = { jacket: 1, pants: 1, hat: 1, skin: 1, gear: 1, scale: 1 };
 const LAG_MS = 60;
@@ -100,7 +100,32 @@ const start = play({ mode: "walk", speed: 2, path: (t) => (t < 5000 ? (t === 0 ?
 const crept = start.filter((f) => f.t < 5000).every((f) => f.x === 0);
 ok(crept && start.at(-1).late < 200, "a near player who stands and then walks starts at once, as before");
 
-const hiccup = (take) => play({ take, speed, path: (t) => (t / 1000) * speed, gapAt: (t) => (t === 5000 ? 500 : 100), ms: 10_000 });
-ok(JSON.stringify(hiccup("hear")) === JSON.stringify(hiccup("push")), "one long gap in the full rate is not taken for the slow rate");
+const hiccup = (take) =>
+  play({ take, speed, path: (t) => (t / 1000) * speed, gapAt: (t) => (t === 5000 || t === 8000 || t === 11_000 ? 500 : 100), ms: 14_000 });
+ok(JSON.stringify(hiccup("hear")) === JSON.stringify(hiccup("push")), "long gaps now and then in the full rate are not taken for the slow rate");
+
+const pause = play({
+  mode: "walk",
+  speed: 2,
+  path: (t) => (t <= 8000 ? (t / 1000) * 2 : t < 14_000 ? null : 16 + ((t - 14_000) / 1000) * 2),
+  gapAt: (t) => (t < 8000 ? 500 : 100),
+  ms: 18_000,
+});
+ok(
+  pause.filter((f) => f.t > 14_300).every((f) => f.late < 250),
+  "one who stopped far away and starts again next to me is not drawn late",
+);
+
+const jump = play({ speed: 2, mode: "walk", path: (t) => (t / 1000) * 2 + (t >= 10_000 ? 3000 : 0), gapAt: () => 500, ms: 14_000 });
+ok(
+  jump.every((f) => f.x < 25 || f.x > 3015),
+  "a teleport at the slow rate is not drawn as a slide",
+);
+
+const heard = [];
+const remotes = new RemotePlayers({ add: noop }, {});
+Object.assign(remotes.add(2, "x", LOOK), { hear: (s) => heard.push(s.x) });
+remotes.ingest(1000, [[2, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""]], 1);
+ok(heard.join() === "7", "poses from the room go through the pace check");
 
 if (bad) process.exit(1);

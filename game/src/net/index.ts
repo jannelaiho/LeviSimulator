@@ -39,7 +39,7 @@ import {
 } from "./protocol";
 import { type ListenQuest, QuestListeners } from "./questListeners";
 import { missedRenames } from "./renames";
-import { SEND_MS, sendGap, stateDue, watchersIn } from "./sendRule";
+import { SEND_MS, SendClock, sendGap, watchersIn } from "./sendRule";
 import { type RemotePlayer, RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves";
 import { climbToWire } from "../player/climbPose";
@@ -87,9 +87,7 @@ export class Net {
   private watchHeld = false;
   private chatSeenRoom = "";
   private sendT = 0;
-  private lastSent = "";
-  private lastSentAt = 0;
-  private lastInterior = "";
+  private readonly sendClock = new SendClock();
   private liftTypes = new Map<string, string>();
   private localChatPos = new THREE.Vector3();
   private pendingRemoteChat: { id: number; remote: RemotePlayer; nick: string; text: string }[] = [];
@@ -173,7 +171,7 @@ export class Net {
             this.id.nick = w.nick;
             saveIdentity(this.id);
           }
-          this.lastSent = "";
+          this.sendClock.reset();
           if (this.client.watch && this.watchCam) this.client.send(["v", this.watchCam]);
           for (const pk of w.parked ?? []) {
             const v = validParked(pk);
@@ -837,15 +835,7 @@ export class Net {
   private sendState(s: SimState, checked: boolean): void {
     const w = this.localWire(s);
     const gap = sendGap(this.serverFx, this.watchers, w, this.remotes.list);
-    if (checked && !gap) return;
-    const key = JSON.stringify(w);
-    const now = performance.now();
-    const crossedDoor = w[11] !== this.lastInterior && this.remotes.list.length > 0;
-    if (!stateDue(key !== this.lastSent, now - this.lastSentAt, checked || crossedDoor ? 0 : gap)) return;
-    this.client.send(["s", ...w]);
-    this.lastSent = key;
-    this.lastSentAt = now;
-    this.lastInterior = w[11];
+    if (this.sendClock.take(w, performance.now(), gap, checked)) this.client.send(["s", ...w]);
   }
 
   update(dt: number, s: SimState, camera: THREE.Camera, time: number): void {

@@ -169,5 +169,7 @@ for (const mode of ["ski", "walk"]) {
   people[1].talking = true;
   const talk = names();
   ok(talk === "0111", `unless its player is talking, when it comes first (${talk})`);
+  people[0].talking = true;
+  ok(names() === "1111", "two people talking both keep their names");
 }
 process.exit(bad ? 1 : 0);

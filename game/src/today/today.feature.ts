@@ -3,6 +3,7 @@ import { fmtLeft, msToReset } from "../daily/clock";
 import { descOf, TPL_BY_ID } from "../daily/templates";
 import { driveOf, taxiFee } from "../sim/vehicle";
 import { popCard } from "../ui/popCard";
+import { inAirport } from "../airport/model";
 import { nextHappening, renderToday, type Spot, type TodayModel } from "./model";
 
 declare module "../features/context" {
@@ -44,6 +45,19 @@ const CSS = `
 const ymd = (): string => {
   const d = new Date();
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+};
+
+const seenToday = (): boolean => {
+  try {
+    return localStorage.getItem(SEEN_KEY) === ymd();
+  } catch {
+    return false;
+  }
+};
+const markSeen = (): void => {
+  try {
+    localStorage.setItem(SEEN_KEY, ymd());
+  } catch {}
 };
 
 export default defineFeature("today", {
@@ -124,7 +138,14 @@ export default defineFeature("today", {
       if (i >= 0) quests.sections.splice(i, 1);
     });
 
+    let arrived = false;
+    let waiting = false;
+
     function show(auto: boolean): void {
+      arrived = true;
+      markSeen();
+      waiting = ctx.ui.overlayOpen();
+      if (waiting) return;
       const m = model();
       const spots = new Map<string, { s: Spot; name: string; icon: string }>();
       if (m.happening)
@@ -168,21 +189,17 @@ export default defineFeature("today", {
     }
 
     let activeS = 0;
-    let arrived = false;
     ctx.onFrame("afterNpcs", (f) => {
       if (pop.isOpen() && ctx.ui.overlayOpen()) hide();
-      if (arrived || !f.active) return;
+      if (waiting && f.active && !ctx.ui.overlayOpen()) return show(true);
+      if (arrived || !f.active || inAirport(f.state)) return;
       activeS += f.dt;
       if (activeS < ARRIVE_DELAY_S || ctx.ui.overlayOpen()) return;
+      activeS = 0;
+      // the arrival steps show the card themselves when they are done
+      if (ctx.maybe("arrival")?.now()) return;
       arrived = true;
-      let seen = "";
-      try {
-        seen = localStorage.getItem(SEEN_KEY) ?? "";
-      } catch {}
-      if (seen === ymd() || ctx.debugOn) return;
-      try {
-        localStorage.setItem(SEEN_KEY, ymd());
-      } catch {}
+      if (seenToday() || ctx.debugOn) return;
       show(true);
     });
     ctx.debug("today", { show: () => show(false), hide, model });

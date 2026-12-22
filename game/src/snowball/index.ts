@@ -293,14 +293,11 @@ export class SnowballGlue {
     o.avatar.toss = (t, mode) => this.localPose(t, mode) ?? prevToss?.(t, mode) ?? null;
     const prevRemote = remoteToss.pose;
     remoteToss.pose = (id, p) => this.remotePose(id, p) ?? prevRemote?.(id, p) ?? null;
-    const prevQ = o.net.onQuest;
-    o.net.onQuest = (id, nick, op, qid, data) => {
-      if (qid === SNOW_QID) this.recvSnow(id, op, data);
-      else if (qid === FIGHT_QID) {
-        if (id !== o.net.selfId && Array.isArray(data) && data.every((v) => typeof v === "number"))
-          this.fight.receive(id, op, data as number[], (t) => unwrapT(t, this.now()));
-      } else prevQ?.(id, nick, op, qid, data);
-    };
+    o.net.listenQuest(SNOW_QID, (id, _nick, op, data) => this.recvSnow(id, op, data));
+    o.net.listenQuest(FIGHT_QID, (id, _nick, op, data) => {
+      if (id !== o.net.selfId && Array.isArray(data) && data.every((v) => typeof v === "number"))
+        this.fight.receive(id, op, data as number[], (t) => unwrapT(t, this.now()));
+    });
   }
 
   private registerActions(): void {

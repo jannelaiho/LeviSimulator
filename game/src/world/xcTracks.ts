@@ -1,6 +1,7 @@
 import { addThinPole, thinPoles } from "./thinSolids";
 import { addSeat } from "./seats";
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { WorldFeatures } from "../types";
 import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
 import { type GlowMap, type LightSource, haloPoints } from "./lights";
@@ -679,6 +680,7 @@ float aa(float d, float w) { float f = max(fwidth(d), 1e-4); return 1.0 - smooth
         );
     };
     m.customProgramCacheKey = () => "xc-latu";
+    artMaterial("skiTrails", m);
     return m;
   }
 

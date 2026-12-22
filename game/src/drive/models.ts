@@ -212,7 +212,9 @@ export function setModelWhole(m: VehicleModel, on: boolean): void {
     const { paint, rest } = wholeShape(m.shape);
     m.whole = [];
     if (paint) m.whole.push(new THREE.Mesh(paint, m.paint));
-    if (rest) m.whole.push(new THREE.Mesh(rest, VMAT.matte));
+    if (rest) m.whole.push(new THREE.Mesh(rest, KIT_MAT));
+    // the sweep that sets these for new meshes comes up to half a second later
+    for (const o of m.whole) o.castShadow = o.receiveShadow = m.parts.some((p) => p.castShadow);
     if (m.whole.length) m.body.add(...m.whole);
   }
   for (const o of m.whole) o.visible = on;

@@ -3,9 +3,10 @@ installStorageStub();
 installBrowserStubs?.();
 const { bundleWorld } = await import("./helpers/world.mjs");
 const g = await bundleWorld(`
-export { drawnWhole } from "./src/drive/remoteCars.ts";
+export { drawnWhole, RemoteCars, viewZoom } from "./src/drive/remoteCars.ts";
 export { makeVehicleModel, setModelSnow, setModelWhole } from "./src/drive/models.ts";
-export { Box3 } from "three";
+export { F } from "./src/net/protocol.ts";
+export { Box3, DoubleSide, Group } from "three";
 `);
 
 let bad = 0;
@@ -14,20 +15,24 @@ const ok = (c, m) => {
   if (!c) bad++;
 };
 
-for (const high of [false, true]) {
-  const name = high ? "full" : "low";
-  const far = high ? 100 : 40;
-  ok(!g.drawnWhole(10, true, high), `${name} graphics: a car close by keeps every part`);
-  ok(g.drawnWhole(far, false, high), `${name} graphics: a car ${far} m away is drawn in one go`);
+for (const [tier, limit] of [
+  ["low", 25],
+  ["medium", 60],
+  ["high", 90],
+]) {
+  ok(!g.drawnWhole(limit - 5, true, tier, 1), `${tier} graphics: a car close by keeps every part`);
+  ok(g.drawnWhole(limit + 10, false, tier, 1), `${tier} graphics: a car ${limit + 10} m away is drawn in one go`);
+  ok(!g.drawnWhole(limit + 10, true, tier, g.viewZoom(15, 1)), `${tier} graphics: not when seen through binoculars`);
   let flips = 0;
   let was = false;
   for (let i = 0; i < 100; i++) {
-    const now = g.drawnWhole((high ? 90 : 25) + (i % 2 ? 1 : 4), was, high);
+    const now = g.drawnWhole(limit + (i % 2 ? 1 : 4), was, tier, 1);
     if (now !== was) flips++;
     was = now;
   }
-  ok(flips <= 1, `${name} graphics: a car that keeps about the same distance does not flicker`);
+  ok(flips <= 1, `${tier} graphics: a car that keeps about the same distance does not flicker`);
 }
+ok(Math.abs(g.viewZoom(65, 1) - 1) < 1e-9 && g.viewZoom(65, 5) === 5, "the plain view has no zoom");
 
 const shown = (m) => {
   const out = [];
@@ -48,10 +53,33 @@ for (const kind of ["car", "van", "pickup", "taxi", "police", "snowcat", "snowmo
   g.setModelWhole(m, true);
   const far = shown(m);
   const farSize = box(m);
+  if (m.whole) ok(m.whole.at(-1).material.side === g.DoubleSide, `${kind}: glass is seen from both sides`);
   ok(kind === "kicksled" ? far.length === near.length : far.length <= near.length * 0.55, `${kind}: ${near.length} meshes near, ${far.length} far`);
   ok(size.min.distanceTo(farSize.min) < 0.05 && size.max.distanceTo(farSize.max) < 0.05, `${kind}: the same size`);
   g.setModelWhole(m, false);
   ok(shown(m).length === near.length && shown(m).every((o, i) => o === near[i]), `${kind}: every part is back when it comes near`);
+}
+
+{
+  const cars = new g.RemoteCars(
+    new g.Group(),
+    () => {},
+    () => false,
+    () => {},
+  );
+  const draw = (dist, flags = 0) => {
+    cars.draw(1, "car", 0xaa3322, 0, 0, 0, 0, flags, 0.1, dist);
+    const { m } = cars.cars.get(1);
+    return !!m.whole?.[0]?.visible && !m.parts[0].visible;
+  };
+  ok(!draw(10) && draw(140), "a friend's car is drawn whole when it has driven far away");
+  ok(!draw(140, g.F.carFlip), "one lying on its roof keeps every part");
+  cars.zoom = 9;
+  cars.drop(1);
+  ok(!draw(140), "and so does one looked at through binoculars");
+  cars.zoom = 1;
+  ok(draw(140) && !draw(10), "every part is back when it comes near");
+  ok(!draw(140, g.F.carDmgA) && !draw(140), "a dented car keeps its parts from then on");
 }
 
 console.log(bad ? `${bad} FAILED` : "ALL OK");

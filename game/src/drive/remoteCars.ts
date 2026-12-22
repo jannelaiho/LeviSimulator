@@ -5,7 +5,7 @@ import { F } from "../net/protocol";
 import type { RemoteCarView } from "../net/remotes";
 import { disposeModel, makeVehicleModel, setModelLights, setModelSnow, setModelWhole, type VehicleModel } from "./models";
 import { applyDamageLook } from "./crash";
-import { hiDetail } from "../render/quality";
+import { quality } from "../render/quality";
 
 type Place = (m: VehicleModel, x: number, z: number, yaw: number, kind: VehicleKind, steer: number, speed: number, dt: number) => void;
 type IsSoft = (x: number, z: number) => boolean;
@@ -34,15 +34,21 @@ const DENT: readonly (readonly [number, number, number, number])[] = [
   [1, 0.5, 0.35, 0.3],
 ];
 
-const WHOLE_M = { low: 25, full: 90 };
+const WHOLE_M = { low: 25, medium: 60, high: 90 } as const;
 const WHOLE_BAND_M = 5;
+const PLAIN_TAN = Math.tan((65 * Math.PI) / 360);
 
-export const drawnWhole = (dist: number, was: boolean, high: boolean): boolean => dist > (high ? WHOLE_M.full : WHOLE_M.low) + (was ? 0 : WHOLE_BAND_M);
+/** `zoom`: how much larger the view shows things than with the plain camera, as through binoculars. */
+export const drawnWhole = (dist: number, was: boolean, tier: keyof typeof WHOLE_M, zoom: number): boolean =>
+  dist / Math.max(1, zoom) > WHOLE_M[tier] + (was ? 0 : WHOLE_BAND_M);
+
+export const viewZoom = (fov: number, zoom: number): number => (zoom * PLAIN_TAN) / Math.tan((fov * Math.PI) / 360);
 
 export class RemoteCars {
   private cars = new Map<number, Entry>();
   dark = 0;
   time = 0;
+  zoom = 1;
   private frame = 0;
 
   constructor(
@@ -119,7 +125,7 @@ export class RemoteCars {
     v.bumper = tier >= 3 ? [2, 1] : tier >= 2 ? [1, 0] : null;
     v.cracked = tier >= 2;
     v.flip = e.roll > 0.001 ? { roll: e.roll, pitch: 0, rest: e.roll >= Math.PI - 0.01 } : null;
-    e.whole = drawnWhole(dist, e.whole, hiDetail());
+    e.whole = drawnWhole(dist, e.whole, quality.tier, this.zoom);
     setModelWhole(m, e.whole && !tier && !v.flip && !m.root.userData.crash);
     applyDamageLook(m, e.v, y, dt);
     m.tail.color.setHex(e.brake > 0 ? 0xff1a10 : 0xb01010);

@@ -1,5 +1,6 @@
 import { baseTemp, eventAt, eventOfDay, fmtTemp, forcedEvent, forecastLine, WARN_LEAD, type WxEvent, type WxKind } from "./events";
 import { seasonFrame } from "../season";
+import { eveBustle, EVE_SHUT_H } from "../season/christmasEve";
 import { worldMinutes } from "../net/worldClock";
 import type { SimState } from "../sim/types";
 import type { LiftData } from "../types";
@@ -150,7 +151,7 @@ function setDerived(sea: SeasonFrame, w: AmbientIn, live: LiveWx, kind: WxKind |
   wx.skiMu = mu;
   wx.traffic = kind === "blizzard" ? lerp(1, 0.55, k) : kind === "powder" ? 0.8 : kind === "cold" ? 0.92 : 1;
   wx.barFill = kind === "blizzard" ? 1 + 0.7 * k : kind === "cold" ? 1 + 0.35 * k : kind === "bluebird" && hour > 10 && hour < 17 ? 0.8 : 1;
-  wx.barFill *= sea.crowd;
+  wx.barFill *= sea.crowd * (sea.christmasEve ? eveBustle(now) : 1);
   wx.wildlife = kind === "blizzard" ? 1 - k : kind === "cold" ? 1 - 0.5 * k : 1;
   wx.carSnow = kind === "blizzard" ? 1 + 9 * k : 1;
   wx.carFrost = kind === "cold" ? 1 + 4 * k : 1;
@@ -251,6 +252,7 @@ export function trafficCrowdAt(now: number): number {
   if (kind === "blizzard") m *= 1 - 0.4 * k;
   else if (kind === "cold") m *= 1 - 0.45 * k;
   else if (kind === "bluebird") m *= 1 + 0.25 * k;
+  if (wx.season.christmasEve) m *= eveBustle(now);
   return m;
 }
 
@@ -261,6 +263,7 @@ export function wxCrowd(what: "ped" | "ski" | "traffic"): number {
   else if (wx.kind === "cold") m *= what === "ski" ? 1 - 0.4 * k : 1 - 0.45 * k;
   else if (wx.kind === "bluebird") m *= what === "ski" ? 1 + 0.6 * k : 1 + 0.25 * k;
   else if (wx.kind === "powder") m *= what === "ski" ? 1.3 : 1;
+  if (wx.season.christmasEve && what !== "ski") m *= eveBustle(wx.now);
   return m;
 }
 
@@ -364,6 +367,7 @@ export function wxPanelLines(): string[] {
   out.push(`Tomorrow: ${wx.tomorrow}`);
   if (wx.season.id !== "kaamos" || wx.season.offSeason) out.push(`📅 ${wx.season.name}`);
   if (wx.season.id === "nye") out.push("🎆 Every midnight: New Year countdown on the square, fireworks over the front slope (rockets at Raketti-Rasse)");
+  else if (wx.season.christmasEve) out.push(`🕯️ Christmas peace from noon, the market shuts at ${EVE_SHUT_H}`);
   else if (wx.season.xmas >= 0.75) out.push("🎄 Christmas market on the square 10–21, tonttu elves with gifts");
   return out;
 }

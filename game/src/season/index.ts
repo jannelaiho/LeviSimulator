@@ -18,6 +18,7 @@ const DEFAULT: Season = {
   crowd: 1,
   snowCover: 1,
   xmas: 0,
+  christmasEve: false,
 };
 
 export function season(): Season {
@@ -89,6 +90,6 @@ export function seasonFrame(wallMs: number, dt: number): Season {
   const prev = season();
   cur = next;
   const now = season();
-  if (prev.id !== now.id || prev.xmas !== now.xmas) for (const f of listeners) f(now, prev);
+  if (prev.id !== now.id || prev.xmas !== now.xmas || prev.christmasEve !== now.christmasEve) for (const f of listeners) f(now, prev);
   return season();
 }

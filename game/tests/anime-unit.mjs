@@ -153,8 +153,10 @@ for (const [name, mesh] of [
   const shader = { uniforms: {}, vertexShader, fragmentShader };
   mesh.material.onBeforeCompile(shader);
   ok(
-    shader.fragmentShader.includes("snowM") && !shader.fragmentShader.includes("(1.0 - fr * 0.6) * 0.2;"),
-    `the ${name} ground gets clean painted snow without the soft glow`,
+    shader.fragmentShader.includes("snowM") &&
+      shader.fragmentShader.includes("animeLines = max(") &&
+      !shader.fragmentShader.includes("(1.0 - fr * 0.6) * 0.2;"),
+    `the ${name} ground gets clean painted snow and drawn piste lines without the soft glow`,
   );
 }
 const event = new anime.EventAurora();
@@ -186,6 +188,9 @@ const at = (hours, set) => {
     values: [...sky.fog.color.toArray(), ...sky.hemi.color.toArray(), ...sky.dir.color.toArray(), sky.dir.intensity, sky.fog.far, sky.fog.near],
   };
 };
+const covered = at(23, { cloud: 0.48 });
+ok(covered.lid === 0 && covered.noAurora === 0, "the clouds slide away for an aurora event");
+event.mesh.material.uniforms.uAmt.value = 0;
 const blizzard = { snow: 1, cloud: 1, windX: 12, wxKind: "blizzard", wxK: 1 };
 const clear = at(12, {});
 const overcast = at(12, { cloud: 0.48 });
@@ -197,8 +202,15 @@ ok(overcast.high > clear.high + 0.3, "light comes from above through the clouds,
 ok(overcast.sky < light.sky && light.sky < heavy.sky && heavy.sky < storm.sky, "the sky pales from overcast to storm");
 ok(clear.far > light.far && light.far > heavy.far && heavy.far > storm.far && storm.far < 100, "each heavier weather is seen less far through");
 const stormInk = new anime.StylePass(0).compMat.uniforms.uStorm;
-const drawFrame = (outdoor) =>
-  anime.artOnFrame()({ dt: 0, outdoor, night: 0, lightSteps: new Float32Array(4), focus: new anime.THREE.Vector3(), bloom: null, picture: null });
+const lightSteps = new Float32Array(4);
+const drawFrame = (outdoor) => {
+  anime.artOnFrame()({ dt: 0, outdoor, night: 0, lightSteps, focus: new anime.THREE.Vector3(), bloom: null, picture: null });
+  return lightSteps[3];
+};
+at(12, { cloud: 0.48 });
+const keptColour = [drawFrame(true), drawFrame(false)];
+at(12, {});
+ok(`${[...keptColour, drawFrame(true)]}` === "1,0,0", "shadows keep some colour under clouds only");
 at(12, blizzard);
 drawFrame(true);
 const stormOutside = stormInk.value;
@@ -239,6 +251,18 @@ for (const [season, set] of Object.entries(SEASONS)) {
   ok(step < 0.03, `the sky never jumps through a ${season} day (largest step ${step.toFixed(3)})`);
 }
 
+const painted = (slot, material, lib) => {
+  anime.artMaterial(slot, material);
+  const shader = { uniforms: {}, fragmentShader: anime.THREE.ShaderLib[lib].fragmentShader };
+  material.onBeforeCompile(shader);
+  return shader.fragmentShader;
+};
+ok(
+  /animeDisc\( gl_PointCoord/.test(painted("sparks", new anime.THREE.PointsMaterial(), "points")) &&
+    !/animeDisc/.test(painted("sparks", new anime.THREE.MeshBasicMaterial(), "basic")) &&
+    /animeDisc\( vMapUv/.test(painted("guidingLight", new anime.THREE.SpriteMaterial(), "sprite")),
+  "point lamps and the light in a dream are flat discs, solid flames are left alone",
+);
 const flakes = new anime.Snowfall(8).points;
 const breath = new anime.Breath(new anime.THREE.Scene()).points;
 ok(

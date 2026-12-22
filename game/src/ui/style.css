@@ -822,6 +822,102 @@ html:has(.overlay.help.show) .ui .hud-prompt {
   color: var(--ink);
 }
 
+/* the small clock at the top during a timed run: a race, a ghost, the Run of the day */
+.clock-plate {
+  position: fixed;
+  left: 50%;
+  top: max(56px, calc(env(safe-area-inset-top) + 44px));
+  transform: translateX(-50%);
+  z-index: 40;
+  display: none;
+  align-items: baseline;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 6px 14px;
+  border-radius: var(--r);
+  background: var(--plate);
+  color: var(--paper);
+  font: 500 var(--t-body) / 1.2 var(--f-body);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.clock-plate.on {
+  display: flex;
+}
+.clock-plate.off {
+  visibility: hidden;
+}
+.clock-plate b {
+  font: 600 var(--t-title) / 1 var(--f-display);
+}
+.clock-plate i {
+  font-style: normal;
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+/* phones: between the small map and the top-right buttons, clear of the quest card and the toasts */
+html.phone .clock-plate {
+  left: calc(env(safe-area-inset-left) + 312px);
+  top: calc(env(safe-area-inset-top) + 8px);
+  transform: none;
+  white-space: normal;
+  max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 525px);
+  min-width: 140px;
+  box-sizing: border-box;
+  padding: 5px 10px;
+}
+html.phone .clock-plate i {
+  font-size: var(--t-note);
+}
+@media (max-width: 720px) {
+  html.phone .clock-plate {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+}
+/* the smallest phones have no room there: the clock goes under the buttons and the toasts under the clock */
+@media (max-width: 620px) {
+  html.phone .clock-plate {
+    left: auto;
+    right: calc(env(safe-area-inset-right) + 12px);
+    top: calc(env(safe-area-inset-top) + 58px);
+    max-width: 190px;
+    padding: 3px 10px;
+  }
+  html.phone:has(.clock-plate.on:not(.off)) .ui .toasts {
+    top: calc(106px + env(safe-area-inset-top));
+  }
+}
+
+/* ammunition and the hunting licence, one above the other at the right edge */
+.gun-ammo,
+.hunt-lic {
+  position: fixed;
+  right: 16px;
+  padding: 5px 10px;
+  border-radius: var(--r-sm);
+  background: var(--plate);
+  color: var(--paper);
+  font: 600 var(--t-body) / 1.2 var(--f-display);
+  pointer-events: none;
+  z-index: 30;
+  display: none;
+}
+.gun-ammo {
+  bottom: 266px;
+  font-size: var(--t-item);
+}
+.hunt-lic {
+  bottom: 296px;
+}
+.hunt-lic b {
+  color: #ff8a3a;
+  font-weight: 700;
+}
+
 /* short screens (landscape phones, small windows): the menu tightens and the fine print drops closer to the edge */
 @media (max-height: 520px) {
   .title-menu {

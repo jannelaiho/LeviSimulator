@@ -158,7 +158,7 @@ export class Net {
           this.resumed = !!w.re;
           clearTimeout(this.forgetT);
           if (!back) this.remotes.clear();
-          if (typeof w.t === "number") this.remotes.clock(w.t);
+          if (typeof w.t === "number") this.remotes.clock(w.t, true);
           for (const [from, to] of missedRenames(w.players, this.remotes.map)) this.onRename?.(from, to);
           const here = new Set<number>();
           for (const p of w.players) {

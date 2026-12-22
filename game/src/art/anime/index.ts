@@ -5,15 +5,16 @@ import { animeAnimals } from "./animals";
 import { CEL_RAMP_GLSL, patchCelShading } from "./celShade";
 import { animeHeads } from "./heads";
 import { edit, newMain } from "./edit";
+import { animeBeacon, animeFootShadow, animeGuidingLight, animeSparks } from "./glows";
 import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
 import { animeLamps, animeRoomPaint } from "./lamps";
 import { lowShadeFrame, patchLowShade } from "./lowShade";
-import { ANIME_LOW_TONE, animeTone, patchAnimeTone, patchLowInk } from "./lowTier";
+import { ANIME_LOW_TONE, animeTone, noPen, patchAnimeTone, patchLowInk } from "./lowTier";
 import { animeCloudTones, animePalette } from "./palette";
 import { animeBodyVertex, animePeople } from "./people";
 import { snowInTheAir } from "./airMaterials";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
-import { ANIME_SNOW_F } from "./snow";
+import { animeSnow } from "./snow";
 import { streaks } from "./streaks";
 import { AIR, animeWeather, hardVillageLight } from "./weatherPaint";
 import css from "./ui.css?inline";
@@ -26,6 +27,7 @@ const seen = new Vector3();
 
 function onFrame(f: ArtFrame): void {
   f.lightSteps[2] = f.outdoor ? 0 : 1;
+  f.lightSteps[3] = f.outdoor ? AIR.uLid.value : 0;
   if (!f.outdoor) AIR.uStorm.value = 0;
   if (f.dt > 0) {
     const want = f.outdoor ? streaks(seen.distanceTo(f.focus), f.dt) : 0;
@@ -46,7 +48,7 @@ function onSky(sky: ArtSkyFrame): void {
   auroraBoost.value = auroraEvent?.value ?? 0;
   u.uDay.value = Math.max(sky.twilight, sky.sun);
   animeCloudTones(u.uCloudLit.value, u.uCloudDark.value, sky.twilight, sky.sun, sky.cloud);
-  animeWeather(sky, u.uDay.value);
+  animeWeather(sky, u.uDay.value, auroraBoost.value);
 }
 
 export default {
@@ -61,7 +63,7 @@ export default {
     lightRamp: () => CEL_RAMP_GLSL,
     rimLight: () => "",
     hillShade: (today) => `terrShade = smoothstep( 0.42, 0.5, terrShade );\n\t\t\t${today}`,
-    snow: (today) => edit(today, "diffuseColor.rgb = col;", `${ANIME_SNOW_F}diffuseColor.rgb = col;`),
+    snow: animeSnow,
     snowGlow: (today) => edit(today, "(1.0 - fr * 0.6) * 0.2;", "0.0;"),
     villageLight: hardVillageLight,
     lowTone: () => ANIME_LOW_TONE,
@@ -105,6 +107,11 @@ export default {
     standing: animeThings,
     lampPools: animeLampPools,
     props: animeProps,
+    snowPiles: noPen,
+    sparks: animeSparks,
+    beacons: animeBeacon,
+    guidingLight: animeGuidingLight,
+    footShadows: animeFootShadow,
     room: animeRoomPaint,
     outline(m) {
       m.fragmentShader = newMain(m.fragmentShader, ANIME_INK_MAIN);

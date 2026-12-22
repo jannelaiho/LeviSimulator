@@ -21,7 +21,7 @@ labelled() { grep -q '^label$' "$CALLS"; }
 case "$*" in
   'api repos/up/project/pulls/7')
     jq -n --argjson merged "${ALREADY_MERGED:-false}" --argjson draft "$DRAFT" --arg label "$LABEL" \
-      '{state:"open",merged:$merged,draft:$draft,head:{sha:"abc123",ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
+      '{state:"open",body:(env.BODY // "Closes #3"),user:{login:(env.LOGIN // "person")},merged:$merged,draft:$draft,head:{sha:"abc123",ref:"feature",repo:{full_name:(env.HEAD_REPO // "up/project")}},labels:([$label] | map(select(. != "")) | map({name:.}))}' ;;
   'api repos/up/project/pulls/7 --jq .merged')
     if labelled && { [ "$OUTCOME" = merge ] || [ "$(grep -c '^label$' "$CALLS")" -gt "${REFUSALS:-99}" ]; }; then echo true; else echo false; fi ;;
   'api --paginate --slurp repos/up/project/issues/7/comments?per_page=100')
@@ -123,6 +123,10 @@ MOVES="git -C $hub update-ref refs/pull/7/head $pushed_head" ship 0 'MERGED' --c
 git -C "$hub" update-ref refs/pull/7/head "$branch_head"
 HEAD_REPO=stranger/project ship 2 'only branches of up/project can be merged here' --confirm
 [ ! -s "$CALLS" ] && [ ! -s "$CHECKS" ]
+BODY='No issue here' ship 1 'NOT MERGED: the description links no issue' --confirm
+[ ! -s "$CALLS" ] && [ ! -s "$CHECKS" ]
+BODY=$'Text\r\n\r\nRelated to #3' ship 0 'MERGED' --confirm
+BODY='Bumps a package' LOGIN='dependabot[bot]' ship 0 'MERGED' --confirm
 DRAFT=false LABEL='ready to merge' ship 0 'MERGED' --confirm
 [ "$(paste -sd' ' "$CALLS")" = 'unlabel label' ]
 OUTCOME=refuse ship 1 'Not merged: no passing test:pr record' --confirm

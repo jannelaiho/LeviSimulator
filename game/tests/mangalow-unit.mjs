@@ -82,6 +82,8 @@ ok(
 );
 screen.render(renderer, { ...frame, outdoor: false });
 ok(!inUse(), "rooms get no shadows from the village");
+screen.render(renderer, { ...frame, night: 1, focus: new THREE.Vector3(50, 0, 0) });
+ok(!inUse() && renderer.uploads === 1, "at night, when no shadows are drawn, moving does not redraw them");
 screen.setSize(1280, 720, 4);
 ok(
   passes.every((m) => !("LOW" in m.defines)),

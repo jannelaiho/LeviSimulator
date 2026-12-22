@@ -275,7 +275,7 @@ export class MangaScreen implements ArtScreen {
 
   render(renderer: THREE.WebGLRenderer, { scene, camera: view, focus, night, outdoor, time, lightSteps }: ArtFrame): void {
     const camera = view as THREE.PerspectiveCamera;
-    castFrame(focus, this.low && outdoor);
+    castFrame(focus, this.low && outdoor && night <= 0.5);
     renderer.setRenderTarget(this.rt);
     renderer.clear();
     lightSteps[3] = INK_PASS.value = 1;

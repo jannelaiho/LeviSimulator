@@ -1,11 +1,12 @@
 import { fmtLeft } from "./clock";
-import { allReward, milestoneOf, rewardOf, type DailyBook } from "./book";
+import { allReward, milestoneOf, rewardOf, type DailyBook, type DayRec } from "./book";
 import { descOf, fmtN, TPL_BY_ID, type Tier } from "./templates";
 import type { Pick } from "./gen";
 import { streakRule, streakTag, type StreakView } from "./streak";
 
 export interface DailyUiHost {
   book: DailyBook;
+  today: () => DayRec | null;
   streak: () => StreakView;
   runs: () => boolean;
   left: () => number;
@@ -58,7 +59,7 @@ export class DailyUi {
       document.head.append(st);
     }
     const b = this.h.book;
-    const c = b.d.cur;
+    const c = this.h.today();
     const s = this.h.streak();
     const streak = s.n;
     const head = `<div class="dl-h"><b>Today</b><span>new three in ${esc(fmtLeft(this.h.left()))}${streak ? ` · ${streakTag(s)}` : ""}${s.best > Math.max(1, streak) ? ` (best ${s.best})` : ""}</span></div>`;

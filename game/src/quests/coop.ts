@@ -132,6 +132,7 @@ interface SavedGroup {
   myProg: number;
   started: boolean;
   newFor?: number;
+  joined?: [number, number][];
 }
 
 function readSaved(): SavedGroup | null {
@@ -201,6 +202,7 @@ export class Coop {
     g.myProg = v.myProg;
     g.started = v.started;
     g.newT = t - ago - (v.newFor ?? AWAY_GRACE);
+    g.joinedAt = new Map(v.joined?.map(([id, age]) => [id, t - ago - age]));
     this.lastSelf = v.self;
     this.offSince = t - ago;
     this.offToasted = true;
@@ -234,6 +236,7 @@ export class Coop {
       myProg: g.myProg,
       started: g.started,
       newFor: Math.min(AWAY_GRACE, t - g.newT),
+      joined: [...g.joinedAt].map(([id, at]) => [id, t - at]),
     });
   }
 

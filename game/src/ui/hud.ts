@@ -248,6 +248,7 @@ export class Hud {
   }
 
   private place(t: Toast): void {
+    if (t.series) this.queue = this.queue.filter((q) => q.series !== t.series);
     const text = stripEmoji(t.text);
     if ((this.cur && stripEmoji(this.cur.t.text) === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
     if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);

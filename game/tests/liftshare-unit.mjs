@@ -34,7 +34,7 @@ const path = (type) => ({
   ],
   cum: [0, 1000],
 });
-const PATHS = { north: path("chair_lift"), south: path("chair_lift"), tow: path("t-bar") };
+const PATHS = { north: path("chair_lift"), south: path("chair_lift"), tow: path("t-bar"), cabin: path("gondola") };
 
 const room = [];
 const wire = [];
@@ -282,6 +282,31 @@ reset();
   ok(n(a) === 1 && n(b) === 0, "whoever boards after the day's fault does not stop the lift again");
 }
 reset();
+for (const [gap, seen] of [
+  [22, true],
+  [22, false],
+]) {
+  const DAY_2 = 1500;
+  const stopsOf = (p) => p.toasts.filter((t) => t === M.LINES.stop || t === M.LINES.hang).length;
+  const waited = player(1, { time: DAY_2 });
+  board(waited, "north", 280);
+  while (!waited.state.liftStall) run(0.1);
+  while (waited.state.liftStall) run(0.1);
+  const late = player(2, { time: DAY_2 });
+  board(late, "north", at(waited) - gap);
+  const sample = { mode: "lift", x: 0, z: 0 };
+  if (seen) late.net.remotes.map.set(1, { id: 1, samples: [sample] });
+  for (let i = 0; i < 100; i++) {
+    sample.z = -at(waited);
+    run(0.1);
+  }
+  ok(stopsOf(waited) === 1, "a rider who has waited does not wait twice");
+  ok(
+    stopsOf(late) === (seen ? 0 : 1),
+    seen ? "nor does a newcomer on the next chair stop the lift again" : "alone on the lift, a newcomer has the day's fault",
+  );
+  reset();
+}
 {
   const DAY_2 = 1500;
   const [a, b] = [player(1, { time: DAY_2 }), player(2, { time: DAY_2 })];
@@ -295,6 +320,19 @@ reset();
   board(c, "south", 0);
   run(M.REST_S + 90);
   ok(stopsOf(a) === 1 && stopsOf(c) === 1, "that day's fault does not come back for them, and a player on another lift has their own");
+}
+reset();
+{
+  const p = player(1, { time: 1500 });
+  board(p, "north", 280);
+  for (const [id, o] of [
+    [7, { mode: "ski", z: -900 }],
+    [8, { x: 40, z: -900 }],
+    [9, { z: -200 }],
+  ])
+    p.net.remotes.map.set(id, { id, samples: [{ mode: "lift", x: 0, ...o }] });
+  run(90);
+  ok(p.toasts.includes(M.LINES.stop), "a skier under the line, a rider on another lift or one still below does not cancel the day's stop");
 }
 reset();
 
@@ -352,10 +390,40 @@ const sees = (p, others) => {
   Object.assign(next.state.player, { mode: "ski", liftId: null, liftS: 400, x: 0, z: -400 });
   board(next, "north", 400);
   tick(next, "preStep");
-  Object.assign(next.state.player, { mode: "ski", liftId: null, x: 0, z: -400 });
-  sees(next, [{ id: 7, mode: "ski", x: 0, z: -400 }]);
+  next.walled = false;
+  Object.assign(next.state.player, { mode: "ski", liftId: null, x: 0.6, z: -400 });
+  sees(next, [{ id: 7, mode: "ski", x: 0.6, z: -400 }]);
   tick(next, "afterStep");
-  ok(next.state.player.x === 0, "jumping off halfway is left alone");
+  ok(next.state.player.x === 0.6, "jumping off a chair halfway is left alone");
+  const stepOut = (p, liftS, off = 3) => {
+    const q = p.state.player;
+    board(p, "cabin", liftS);
+    Object.assign(q, { x: 0, z: -liftS });
+    tick(p, "preStep");
+    Object.assign(q, { mode: "ski", liftId: null, x: off, z: -liftS, y: 0 });
+    tick(p, "afterStep");
+    return q.x;
+  };
+  for (const [liftS, where] of [
+    [990, "near the top"],
+    [10, "at the bottom"],
+  ]) {
+    const xs = [1, 2, 3].map((id) => {
+      const p = player(id);
+      sees(
+        p,
+        [1, 2, 3].filter((o) => o !== id).map((o) => ({ id: o, z: -liftS })),
+      );
+      return stepOut(p, liftS);
+    });
+    ok(xs.join() === [3, 3 + M.GAP_M, 3 + 2 * M.GAP_M].join(), `friends who step out of a gondola together ${where} stand apart (${xs.join(", ")})`);
+  }
+  sees(next, [{ id: 7, mode: "ski", x: -3, z: -990 }]);
+  ok(stepOut(next, 990, -3) === -3 - M.GAP_M, "on the other side too, away from the cabin");
+  sees(next, []);
+  ok(stepOut(next, 990) === 3, "alone, you stand right outside the door");
+  sees(next, [{ id: 7, mode: "ski", x: 300, z: -990 }]);
+  ok(stepOut(next, 990, 300) === 300, "being taken somewhere else from a cabin moves nobody");
 }
 
 console.log(bad ? `SOME FAILED (${bad})` : "ALL OK");

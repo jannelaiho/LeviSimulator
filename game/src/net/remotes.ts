@@ -1320,8 +1320,8 @@ export class RemotePlayers {
     this.offset = null;
   }
 
-  clock(serverMs: number): void {
-    this.wall.heard(serverMs, Date.now());
+  clock(serverMs: number, fresh = false): void {
+    this.wall.heard(serverMs, Date.now(), fresh);
     const off = performance.now() - serverMs;
     if (this.offset === null || off < this.offset) this.offset = off;
     else this.offset += (off - this.offset) * 0.01;

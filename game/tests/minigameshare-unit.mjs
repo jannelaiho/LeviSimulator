@@ -576,9 +576,9 @@ check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "s
         ...questNet(),
         sendQuest: (op, qid, data) => {
           if (!p.on) return false;
-          if (!m.validMinigame(qid, op, data, id, [0, 0, 0])) throw new Error(`refused ${op} ${data}`);
-          seen.push([id, op, ...data]);
-          for (const q of all) if (q.on) q.net.hearQuest(id, p.nick, op, qid, [...data]);
+          if (!m.validMinigame(qid, op, data, p.id, [0, 0, 0])) throw new Error(`refused ${op} ${data}`);
+          seen.push([p.id, op, ...data]);
+          for (const q of all) if (q.on) q.net.hearQuest(p.id, p.nick, op, qid, [...data]);
           return true;
         },
       };
@@ -682,6 +682,119 @@ check(JSON.stringify(sent) === JSON.stringify([["leave", "molkky", [2, 1]]]), "s
       run(6);
       win(seat);
     });
+  }
+  check3("a host who wins after the friends gave up on them gets no stakes of theirs", "120,100,100", ({ h, drop, back, run, win }) => {
+    drop(h);
+    run(13);
+    win(0);
+    run(2);
+    back(h);
+  });
+  for (const [away, seat, want, what] of [
+    [5, 0, "140,90,90", "a host back under another number after 5 s goes on with the game and wins the pot"],
+    [5, 3, "90,140,90", "and so does a friend"],
+    [16, 0, "120,100,100", "after 16 s the friends have their stakes back and the pot holds none of them"],
+  ])
+    check3(what, want, ({ h, drop, back, run, win }) => {
+      drop(h);
+      run(away);
+      h.id = 4;
+      back(h);
+      run(6);
+      win(seat);
+    });
+  check3("a friend who wins while the host is away is paid when the host comes back under another number", "90,140,90", ({ h, drop, back, run, win }) => {
+    drop(h);
+    win(3);
+    run(5);
+    h.id = 4;
+    back(h);
+  });
+  check3("a friend who quit stays a loser when the host comes back under another number", "90,140,90", ({ h, b, drop, back, run, win }) => {
+    b.g.quit();
+    run(4);
+    drop(h);
+    run(5);
+    h.id = 4;
+    back(h);
+    drop(b);
+    b.goneAt = -Infinity;
+    run(6);
+    win(3);
+  });
+  check3("a friend away as another one quits and closes the page still wins that stake", "90,140,90", ({ a, b, drop, back, run, win }) => {
+    drop(a);
+    run(2);
+    b.g.quit();
+    run(1);
+    drop(b);
+    b.goneAt = -Infinity;
+    run(2);
+    back(a);
+    run(4);
+    win(3);
+  });
+  check3("a friend who lost the connection before the winner did has the stake back", "90,130,100", ({ h, a, b, drop, back, run, win }) => {
+    drop(b);
+    run(38);
+    drop(a);
+    run(2);
+    h.g.friendGone(4);
+    run(2);
+    back(a);
+    run(4);
+    win(3);
+  });
+  check3("so has one put out while the winner is there, also after an earlier short drop", "90,130,100", ({ h, a, b, drop, back, run, win }) => {
+    drop(a);
+    run(2);
+    back(a);
+    run(6);
+    drop(b);
+    run(20);
+    h.g.friendGone(4);
+    run(12);
+    win(3);
+  });
+  check3("and one put out by a third miss who is lost later", "90,130,100", ({ h, a, b, drop, back, run, win }) => {
+    h.g.players[4].misses = 2;
+    run(4);
+    drop(a);
+    Object.assign(h.g.players[4], { misses: 3, out: true });
+    run(2);
+    back(a);
+    run(4);
+    drop(b);
+    run(35);
+    win(3);
+  });
+  check3("a throw told just before the host drops counts as having heard the host", "140,90,90", ({ h, drop, back, run, win, seen }) => {
+    const opens = () => seen.filter((q) => q[1] === "open").length;
+    const had = opens();
+    while (opens() === had) run(0.5);
+    run(2.5);
+    h.g.share.resolved(0, 0, -1, 4);
+    drop(h);
+    run(10);
+    win(0);
+    run(0.5);
+    back(h);
+  });
+  {
+    const e = evening();
+    e.a.net.hearQuest(9, "Stranger", "leave", "molkky", [9, e.a.link().follow.game.run]);
+    check(e.a.link().follow.game?.host === 1, "a stranger cannot pass for a host who is back under another number");
+    e.h.g.players[0].score = 5;
+    e.b.g.quit();
+    e.run(4);
+    e.drop(e.b);
+    e.b.goneAt = -Infinity;
+    e.h.net.remotes.map.set(8, { nick: "Rival", cur: { x: 0, z: 0, interior: "" } });
+    e.h.net.hearQuest(8, "Rival", "open", "molkky", open(8, 5, { turn: 1 }));
+    e.run(1);
+    e.win(0);
+    e.run(45);
+    check(e.money() === "140,90,90", `a rival game on the pitch does not make the host forget who quit (${e.money()})`);
   }
   check3("a host away for a moment as the game ends still tells the friends", "90,140,90", ({ h, drop, back, run, win }) => {
     drop(h);

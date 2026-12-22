@@ -38,7 +38,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Snow on the ground | `shaders.snow`, `shaders.snowNormal`, `shaders.snowGlow` |
 | Rooms indoors | `values.roomPlan` (wall colours, lamps; a room's `built` says what floor, walls and ceiling are made of, so new colours alone never change the construction), `values.lampBeat`, `materials.room`, `materials.roomSign`, `values.signOrder`, `values.karaokeStrip`, `materials.iceHole`, `materials.roomMist`, `materials.clubHaze`, `materials.danceFloor`, `materials.panorama` (the view from the fell-top restaurant) |
 | Snow, road and track marks | `shaders.snow`, `shaders.snowGlow` for the ground; `materials.ground`, `roads`, `paving`, `skiTrails`, `snowPiles`, `tracks`, `skiSpray`, `snowPuffs`, `pisteMarkers`, `lampHalos`, `footShadows` |
-| Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks`, `signHalo`; `shaders.villageLight`; `values.stormFogTint`, `values.flakeShare` |
+| Weather and snow in the air | `materials.snowfall`, `snowfallNear`, `looseSnow`, `spindrift`, `smoke`, `cannonSpray`, `breath`, `coldBreath`, `eventFlames`, `eventPuffs`, `eventVeil`, `fireworks` (the village event), `rocketSparks` and `rocketStreaks` (New Year and players' rockets, with [burst.ts](burst.ts)), `signHalo`; `shaders.villageLight`; `values.stormFogTint`, `values.flakeShare`, `values.rocketFlicker` |
 | Roofs lower than the game's | set `feet` on what `bendBuilding` returns; people and loot are then drawn standing there ([drawnRoofs.ts](../world/drawnRoofs.ts)) |
 | More things in the village | `models.villageExtras`: ask `free()` for a clear spot, then `stand()` claims it |
 | A postal carrier with a kick sled who does a daily round | `values.postRound` ([postround](../postround)) |
@@ -50,7 +50,7 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Buildings: paint, trim, the shape of a finished building | `values.buildings`, `models.bendBuilding`, `materials.walls`, `logs`, `roofs`, `fittings`, `signs` |
 | Dry grass standing in the snow (none today) | `models.groundPlant` |
 | Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body`, `values.snowShoveller` |
-| Vehicles, lifts and event props | `values.vehiclePart`, `materials.things` (called for each paint), `standing` (event huts and poles, the sled hill's hut, the helicopter pad), `glass`, `bubbles`, `sparks`, `fairyLights` (Christmas bulbs); `materials.lampPools` and `models.layHeadlights` for the light they throw; mission markers are `beacons` and `beaconIcons`; a dream's light is `guidingLight` |
+| Vehicles, lifts and event props | `values.vehiclePart`, `materials.things` (called for each paint), `fleece` (the coats and masks of the goats on 13 January, after `things`), `standing` (event huts and poles, the sled hill's hut, the helicopter pad), `glass`, `bubbles`, `sparks`, `fairyLights` (Christmas bulbs); `materials.lampPools` and `models.layHeadlights` for the light they throw; mission markers are `beacons` and `beaconIcons`; a dream's light is `guidingLight` |
 | Parked cars and other village props | `values.parkedPart`, `materials.props` |
 | Menus, HUD, phone and map frames | `css`: `import css from "./ui.css?inline"`; see below |
 | Animals (`npc/beast`) | `materials.animals` |

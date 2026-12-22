@@ -830,20 +830,24 @@ for (const who of ["a", "c"]) {
   agree(`${who} comes back in a new tab`, ...["a", "b", "c"].filter((k) => k !== who).map((k) => r[k]));
 }
 
-for (const wait of [0, 3, 30, 60]) {
-  const r = three("relay");
-  r.a.ski(120);
-  r.a.pass(r.b);
-  r.pass(wait);
-  r.a.drop();
-  r.pass(2);
-  r.b.nick = "Renamed";
-  r.pass(2);
-  r.a.resume();
-  r.pass(2);
-  agree(`a friend changes name while the leader is away, ${wait} s into the relay`, r.a, r.b, r.c);
-  ski3(r);
-}
+for (const [away, back] of [
+  ["drop", "resume"],
+  ["close", "open"],
+])
+  for (const wait of [0, 3, 30, 60]) {
+    const r = three("relay");
+    r.a.ski(120);
+    r.a.pass(r.b);
+    r.pass(wait);
+    r.a[away]();
+    r.pass(2);
+    r.b.nick = "Renamed";
+    r.pass(2);
+    r.a[back]();
+    r.pass(2);
+    agree(`a friend changes name while the leader is away, ${wait} s into the relay (${away})`, r.a, r.b, r.c);
+    ski3(r);
+  }
 
 const tell = (p, id, op, qid, data = [1]) => p.as(() => p.net.hearQuest(id, `P${id}`, op, qid, data));
 const says = (r, id, _nick, op, qid, data) => r.all.forEach((p) => p.id !== id && tell(p, id, op, qid, data));

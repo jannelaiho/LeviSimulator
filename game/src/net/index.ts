@@ -39,6 +39,7 @@ import {
 } from "./protocol";
 import { type ListenQuest, QuestListeners } from "./questListeners";
 import { missedRenames } from "./renames";
+import { isAlone, SEND_MS, stateDue, watchersIn } from "./sendRule";
 import { type RemotePlayer, RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves";
 import { climbToWire } from "../player/climbPose";
@@ -67,8 +68,6 @@ export interface NetOptions {
   avatar?: { root: THREE.Object3D; headAt?: (out: THREE.Vector3) => THREE.Vector3 };
 }
 
-const SEND_MS = 100;
-const KEEPALIVE_MS = 20_000;
 const OFFLINE_TOAST_MS = 6_000;
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 const _hsl = { h: 0, s: 0, l: 0 };
@@ -106,6 +105,8 @@ export class Net {
   weaponBits?: () => number;
   lampBits?: () => number;
   serverFx = 0;
+  private watchers = 0;
+  private stateNow: SimState | null = null;
   feedToken = "";
   crashBits?: () => number;
   mountBits?: () => number;
@@ -147,6 +148,7 @@ export class Net {
         welcome: (w) => {
           this.selfId = w.id;
           this.serverFx = typeof w.fx === "number" ? w.fx : 0;
+          this.watchers = watchersIn(w);
           this.feedToken = readFeedToken(w.ft);
           const back = this.everOnline && w.room === this.welcomeRoom;
           const seen = back || w.room === this.chatSeenRoom;
@@ -254,6 +256,9 @@ export class Net {
         inviteAnswer: (id, nick, ok) => this.onInviteAnswer?.(id, nick, ok),
         inviteWithdrawn: (id, act) => this.onInviteWithdrawn?.(id, act),
         status: (s, why) => this.onStatus(s, why),
+        watchers: (n) => {
+          this.watchers = n;
+        },
         viewers: (counts) => {
           this.viewers = counts;
         },
@@ -261,6 +266,9 @@ export class Net {
       },
       () => [this.id.nick, this.wireLook()],
     );
+    this.client.beforeSend = () => {
+      if (this.stateNow && this.sends && isAlone(this.serverFx, this.remotes.map.size, this.watchers)) this.sendState(this.stateNow, false);
+    };
     this.applyLook();
     if (o.titleSlot) this.mountTitle(o.titleSlot);
     if (location.search.includes("debug")) Object.assign(window, { __leviNet: this });
@@ -820,25 +828,33 @@ export class Net {
     ];
   }
 
-  update(dt: number, s: SimState, camera: THREE.Camera, time: number): void {
+  private get sends(): boolean {
+    return this.started && this.client.isOnline && !this.holdSend && !this.watchHeld;
+  }
+
+  private sendState(s: SimState, alone: boolean): void {
+    const w = this.localWire(s);
+    const key = JSON.stringify(w);
     const now = performance.now();
+    if (!stateDue(key !== this.lastSent, now - this.lastSentAt, alone)) return;
+    this.client.send(["s", ...w]);
+    this.lastSent = key;
+    this.lastSentAt = now;
+  }
+
+  update(dt: number, s: SimState, camera: THREE.Camera, time: number): void {
+    this.stateNow = s;
     this.localChatPos.set(s.player.x, s.player.y, s.player.z);
     const drive = (s as SimState & { drive?: DriveState }).drive;
     if (drive && drive.current >= 0) {
       const vehicle = drive.vehicles.find((v) => v.id === drive.current);
       if (vehicle) this.localChatPos.set(vehicle.x, vehicle.y, vehicle.z);
     }
-    if (this.started && this.client.isOnline && !this.holdSend && !this.watchHeld) {
+    if (this.sends) {
       this.sendT += dt * 1000;
       if (this.sendT >= SEND_MS) {
         this.sendT = Math.min(this.sendT - SEND_MS, SEND_MS);
-        const w = this.localWire(s);
-        const key = JSON.stringify(w);
-        if (key !== this.lastSent || now - this.lastSentAt > KEEPALIVE_MS) {
-          this.client.send(["s", ...w]);
-          this.lastSent = key;
-          this.lastSentAt = now;
-        }
+        this.sendState(s, isAlone(this.serverFx, this.remotes.map.size, this.watchers));
       }
     }
     const localHidden = (s.player.mode === "inside" || !!s.interior) && !this.watching;

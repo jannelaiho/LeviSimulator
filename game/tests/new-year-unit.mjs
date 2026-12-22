@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/season/newYear.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts";`,
+    contents: `export * from "./src/season/newYear.ts"; export { rocketsAllowed } from "./src/season/rockets.ts"; export { validQuest } from "./src/net/protocol.ts"; export { TIME_SCALE } from "./src/sim/timeScale.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -61,6 +61,12 @@ ok(
 const old = M.validQuest("prog", "rocket", [-133700, -165450, 1, 7233721]);
 const now = M.validQuest("prog", "rocket", [-133700, -165450, 1, 7233721, -157]);
 ok(old.data.length === 4 && now.data[4] === -157, "a rocket is relayed with and without its direction");
+
+const allowed = (month, date, hour, gameHour, id = "nye") => M.rocketsAllowed({ id, month, day: date, hour }, gameHour);
+ok(allowed(12, 28, 12, 18) && allowed(12, 28, 12, 1.9) && !allowed(12, 28, 12, 17.9) && !allowed(12, 28, 12, 2), "rockets are for the nights of the season");
+ok(allowed(12, 31, 23, 10) && allowed(1, 1, 0, 10), "nobody is fined for a rocket at the real New Year, whatever the game clock says");
+ok(!allowed(12, 31, 17, 10) && !allowed(1, 1, 2, 10) && !allowed(12, 30, 23, 10), "that is one night");
+ok(!allowed(12, 20, 12, 20, "xmas"), "and only in the New Year season");
 
 if (bad) {
   console.error(`SOME FAILED (${bad})`);

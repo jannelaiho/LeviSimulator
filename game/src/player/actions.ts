@@ -280,7 +280,7 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   if (hasAction(cand, "encounter")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   if (hasAction(cand, "quest")) for (const q of cand) if (PEOPLE.has(q.e.a.id) || q.e.a.id === "crime:busk") q.c += 1e3;
   const atDoor = doorAhead(cand);
-  for (const q of cand) if (q.e.a.id === "bum:give") q.c = atDoor ? q.c + 1e3 : -1;
+  for (const q of cand) if (q.e.a.id === "bum:give") q.c = atDoor || hasAction(cand, "quest") ? q.c + 1e3 : -1;
   cand.sort((a, b) => a.c - b.c);
   const out = list.slice();
   slots.forEach((i, k) => (out[i] = cand[k].e));

@@ -224,9 +224,15 @@ try {
     keys.release("E", state);
     return log.at(-1);
   };
-  const crowd = [person("car", 800, 9, 9), person("talk", 300, 0, -1), person("crime:busk", 200, 0, -0.5), person("quest", 600, 1.5, 0.5)];
+  const crowd = [
+    person("car", 800, 9, 9),
+    person("talk", 300, 0, -1),
+    person("bum:give", 656, 0, -1),
+    person("crime:busk", 200, 0, -0.5),
+    person("quest", 600, 1.5, 0.5),
+  ];
   try {
-    ok(first() === "quest", `a quest giver beside a parked car, a passer-by and a busking spot gets E (${first()})`);
+    ok(first() === "quest", `a quest giver beside a parked car, a passer-by, someone asking for a cigarette and a busking spot gets E (${first()})`);
     crowd.push(person("door", 500, 0, -1.5));
     ok(first() === "door", `a door you face still beats the quest giver behind you (${first()})`);
   } finally {

@@ -113,7 +113,8 @@ vec4 build = cell(${TEXEL + 11});
 vec4 skull = cell(${TEXEL + 12});
 vWorn = cell(${TEXEL + 13});
 vFace = cell(${TEXEL + 14});
-int bits = int(wear.x + 0.5), hat = int(wear.y + 0.5), outfit = int(wear.z + 0.5), extras = int(wear.w + 0.5);
+// exact already: above 2^23 a float has no room for the half, and adding it would turn on another feature
+int bits = int(wear.x), hat = int(wear.y + 0.5), outfit = int(wear.z + 0.5), extras = int(wear.w + 0.5);
 vBits = ivec3(bits, hat, outfit);
 vec3 tint = cell(${TEXEL} + colorSlot(mat)).rgb;
 vC2 = cell(${TEXEL + 7}).rgb;

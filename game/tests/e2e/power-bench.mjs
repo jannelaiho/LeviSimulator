@@ -3,7 +3,7 @@
 //   [--vs <base url B> [--vs-label <label B>] [--rounds 2]]  A/B: both builds open in tabs of one browser and each scene is measured on A and B in turn (order flips each round), so a run compares them under the same load; the table shows load average and the mean and difference per scene
 import os from "node:os";
 import { chromium } from "playwright";
-import { GPU_ARGS, enterGame, neutralQuery, waitTitle, until, worldTo } from "./lib.mjs";
+import { GPU_ARGS, enterGame, neutralQuery, setClock, waitTitle, until } from "./lib.mjs";
 
 const a = process.argv.slice(2);
 const [base, label] = a;
@@ -49,6 +49,18 @@ const topFunctions = (p) => {
       .map(([k, ms]) => `${(ms / s).toFixed(1).padStart(7)} ms/s  ${k}`);
   return ["self time:", ...top(self, 30), "", "total time (with callees):", ...top(total, 60)];
 };
+
+// a click on a tab that stopped drawing can wait for ever: end the run when no step has finished for this long
+const STALL_MS = Math.max(300, seconds * 4) * 1000;
+let stall;
+const progress = (step) => {
+  clearTimeout(stall);
+  stall = setTimeout(() => {
+    console.log(JSON.stringify({ label, error: `stuck after ${step}: nothing for ${STALL_MS / 1000} s` }));
+    process.exit(1);
+  }, STALL_MS);
+};
+progress("start");
 
 const browser = await chromium.launch({ args: GPU_ARGS, channel: "chromium", headless: false });
 const bcdp = await browser.newBrowserCDPSession();
@@ -134,6 +146,7 @@ try {
     };
     rows.push(row);
     console.log(JSON.stringify(row));
+    progress(`${scene} ${se.label}`);
   };
   const measureAll = async (scene) => {
     for (let r = 0; r < rounds; r++) for (const se of r % 2 ? [...sessions].reverse() : sessions) await measure(se, scene, r + 1);
@@ -142,6 +155,7 @@ try {
     for (const se of sessions) {
       await se.page.bringToFront();
       await fn(se);
+      progress(`a setup step on ${se.label}`);
     }
   };
   await each(async ({ page, base }) => {
@@ -152,13 +166,7 @@ try {
   await measureAll("title");
   await each(async ({ page }) => {
     await enterGame(page);
-    if (time) {
-      const [h, m = 0] = time.split(":").map(Number);
-      const shared = await page.evaluate(() => !!window.__levi.state.clockShared);
-      if (shared) {
-        if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${time}`);
-      } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
-    }
+    if (time) await setClock(page, time);
     await hook(page);
   });
   const go = (page, where) =>
@@ -183,8 +191,10 @@ try {
   await each(({ page }) => page.keyboard.press("Escape"));
 } catch (e) {
   console.log(JSON.stringify({ label, error: String(e).split("\n")[0].slice(0, 300) }));
+  process.exitCode = 1;
 } finally {
   await browser.close();
+  clearTimeout(stall);
 }
 const mean = (rs, k) => rs.reduce((t, r) => t + r[k], 0) / rs.length;
 const table = (rs) => {

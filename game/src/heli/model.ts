@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { artMaterial } from "../art/hooks";
 
 /** metres: the main rotor's radius, and the skids' height off the ground */
 export const ROTOR_R = 5.2;
@@ -18,15 +19,19 @@ const STEEL = "#3c4147";
 type Role = "red" | "white" | "glass" | "steel" | "yellow" | "lamp";
 
 let mats: Record<Role, THREE.MeshStandardMaterial> | null = null;
-const material = (): NonNullable<typeof mats> =>
-  (mats ??= {
+function material(): NonNullable<typeof mats> {
+  if (mats) return mats;
+  mats = {
     red: new THREE.MeshStandardMaterial({ color: RED, roughness: 0.45, metalness: 0.2 }),
     white: new THREE.MeshStandardMaterial({ color: WHITE, roughness: 0.5, metalness: 0.1 }),
     glass: new THREE.MeshStandardMaterial({ color: GLASS, roughness: 0.12, metalness: 0.5 }),
     steel: new THREE.MeshStandardMaterial({ color: STEEL, roughness: 0.6, metalness: 0.4 }),
     yellow: new THREE.MeshStandardMaterial({ color: "#e8b923", roughness: 0.5 }),
     lamp: new THREE.MeshStandardMaterial({ color: "#fff1c8", emissive: "#fff1c8", emissiveIntensity: 0.6, roughness: 0.3 }),
-  });
+  };
+  for (const [role, m] of Object.entries(mats)) artMaterial(role === "glass" ? "glass" : "things", m);
+  return mats;
+}
 
 class Batch {
   private readonly by = new Map<Role, THREE.BufferGeometry[]>();

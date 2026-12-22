@@ -4,7 +4,10 @@ import fs from "node:fs";
 import { clamp } from "../character/sdf.mjs";
 import { BONES, meshOf, openness, skin } from "./kit.mjs";
 
-const ALL = ["reindeer"];
+const ALL = fs
+  .readdirSync(import.meta.dirname)
+  .filter((f) => f.endsWith(".mjs") && f !== "build.mjs" && f !== "kit.mjs")
+  .map((f) => f.slice(0, -4));
 const VERTEX = 24;
 const asked = process.argv.slice(2);
 
@@ -16,8 +19,8 @@ for (const name of asked.length ? asked : ALL) {
     const verts = [],
       index = [];
     for (const p of beast.pieces) {
-      if (level && p.far === false) continue;
-      const m = meshOf(p, (p.tris ?? 0) * keep, (p.err ?? 0.01) * err, beast.preview);
+      if (level ? p.far === false : p.near === false) continue;
+      const m = meshOf(p, (p.tris ?? 0) * ((level && p.keep) || keep), (p.err ?? 0.01) * err, beast.preview);
       const first = verts.length;
       for (let i = 0; i < m.pos.length; i += 3) {
         const q = m.pos.slice(i, i + 3),

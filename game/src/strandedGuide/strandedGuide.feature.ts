@@ -9,6 +9,7 @@ import { placedWheelParts, ROLE_HEX, vehicleShape } from "../drive/vehicleLook";
 import { hash01 } from "../npc/rng";
 import { FEE, LINES, REACH, SHOP_REACH, type Stage } from "./rules";
 import { onFoot } from "../player/onFoot";
+import { artMaterial } from "../art/hooks";
 
 declare module "../features/context" {
   interface Handles {
@@ -22,7 +23,10 @@ function buildSnowmobile(): THREE.Group {
   const g = new THREE.Group();
   const sh = vehicleShape("snowmobile", 1, true);
   for (const p of [...sh.parts, ...placedWheelParts(sh, 0)]) {
-    const m = new THREE.Mesh(p.geo.clone().rotateY(Math.PI), new THREE.MeshLambertMaterial({ color: p.role === "paint" ? "#c0392b" : ROLE_HEX[p.role] }));
+    const m = new THREE.Mesh(
+      p.geo.clone().rotateY(Math.PI),
+      artMaterial("things", new THREE.MeshLambertMaterial({ color: p.role === "paint" ? "#c0392b" : ROLE_HEX[p.role] })),
+    );
     m.castShadow = true;
     g.add(m);
   }

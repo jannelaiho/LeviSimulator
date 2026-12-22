@@ -318,6 +318,14 @@ export async function enterGame(page, timeoutMs = 45000 * SLACK) {
   await startNew(page);
   if (!(await skipIntro(page, { timeoutMs }))) throw new Error("enterGame: HUD never came up");
 }
+/** Back into the game after page.reload(), as the character already made there (enterGame would make a new one). */
+export async function resumeGame(page, { online = false, timeoutMs = 45000 * SLACK } = {}) {
+  await waitTitle(page);
+  await page.click(".pf-acts [data-k=play]");
+  if (!(await skipIntro(page, { timeoutMs }))) throw new Error("resumeGame: HUD never came up");
+  if (online) await page.waitForFunction(() => window.__leviNet?.client.status === "online", null, { timeout: 30000 * SLACK, polling: 50 });
+  return page;
+}
 export const webglRenderer = (page) =>
   page
     .evaluate(() => {
@@ -445,4 +453,12 @@ export async function worldTo(page, minutes) {
     c.debugOffsetMs += (((((m - (s.time % 1440)) % 1440) + 1440) % 1440) * 1000) / c.timeScale;
   }, minutes);
   return until(page, (m) => ((((window.__levi.state.time % 1440) - m) % 1440) + 1440) % 1440 < 30, minutes, 10000);
+}
+
+// the shared world clock only runs online; a build served without the Worker reads its own
+export async function setClock(page, time) {
+  const [h, m = 0] = time.split(":").map(Number);
+  if (await page.evaluate(() => !!window.__levi.state.clockShared)) {
+    if (!(await worldTo(page, h * 60 + m))) throw new Error(`the clock never reached ${time}`);
+  } else await page.evaluate((t) => (window.__levi.state.time = t), h * 60 + m);
 }

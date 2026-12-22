@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { LOW_END } from "../../ui/device";
 import type { Coat } from "./coats";
-import { beastData, BONES, type BeastData, type BeastKind } from "./data";
+import { beastData, BONES, type BeastData } from "./data";
+import type { BeastKind } from "./list";
 import { beastDepth, beastMaterial, COAT_COLORS, TEXELS } from "./material";
 import { solveBeast, type BeastPose } from "./pose";
 
@@ -28,6 +29,8 @@ export class BeastBatch {
     kind: BeastKind,
     private readonly capacity: number,
     name: string,
+    /** Turns a pose into bones. A body that does not stand on four legs brings its own. */
+    private readonly solve = solveBeast,
   ) {
     this.body = beastData(kind);
     this.group.name = name;
@@ -70,7 +73,7 @@ export class BeastBatch {
   /** `carry` is a point on the sculpted body that rides along with a bone: it comes back in world space. */
   add(world: THREE.Matrix4, pose: BeastPose, coat: Coat, wears = 0, level = 0, bone = 0, carry: THREE.Vector3 | null = null): void {
     if (this.n >= this.capacity) return;
-    solveBeast(this.body, pose, bones);
+    this.solve(this.body, pose, bones);
     carry?.applyMatrix4(bones[bone]).applyMatrix4(world);
     const a = this.array;
     let o = this.n * TEXELS * 4;

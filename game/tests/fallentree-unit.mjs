@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { TreeJob } from "./src/fallentree/job.ts"; export * from "./src/fallentree/rules.ts"; export { validTree, TREE_QID } from "./src/fallentree/proto.ts";`,
+    contents: `export { TreeJob } from "./src/fallentree/job.ts"; export * from "./src/fallentree/rules.ts"; export { validTree, TREE_QID } from "./src/fallentree/proto.ts"; export { validQuest } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -14,7 +14,7 @@ const out = await build({
 });
 const glue = await build({
   stdin: {
-    contents: `export { FallenTree } from "./src/fallentree/fallentree.feature.ts";`,
+    contents: `export { FallenTree } from "./src/fallentree/fallentree.feature.ts"; export { seedDay } from "./src/events/schedule.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -26,7 +26,8 @@ const glue = await build({
   logLevel: "silent",
 });
 const R = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
-const { validTree, TreeJob, WORK, STROKE, WINDOW, JAM, bonus, sawPhase, HELPED, trunkDistance, trunkEnds, blockers, fee, REACH, TRUNK } = R;
+const { validQuest, TREE_QID, validTree, TreeJob, WORK, STROKE, WINDOW, JAM, bonus, sawPhase, HELPED, trunkDistance, trunkEnds, blockers, fee, REACH, TRUNK } =
+  R;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -89,11 +90,30 @@ ok(race(2) < race(1) && race(4) < race(2), "two players clear it faster than one
 
 const rs = new TreeJob(10);
 rs.restore(7);
-ok(rs.mine === 0 && rs.credit === 7 && rs.outgoing(1) === -1, "a reload keeps credit for my strokes without telling the others again");
-rs.receive("p3", 10, WORK);
-ok(rs.due(), "credited strokes still earn the thanks");
+ok(rs.mine === 7 && rs.work === 7 && rs.outgoing(0.1) === 7, "after a reload my earlier strokes still count here and are told to the others again");
 rs.restore(2);
-ok(rs.credit === 7, "restoring twice changes nothing");
+ok(rs.mine === 7, "restoring twice changes nothing");
+rs.receive("p3", 10, WORK);
+ok(rs.due(), "restored strokes still earn the thanks");
+{
+  const friend = new TreeJob(10);
+  friend.receive("anna", 10, 7);
+  const anna = new TreeJob(10);
+  anna.restore(7);
+  anna.press(beat(1));
+  friend.receive("anna", 10, anna.outgoing(1));
+  ok(friend.work === 8 && anna.work === 8, "a stroke after a reload counts at once on a friend's screen, and nothing counts twice");
+}
+{
+  const back = new TreeJob(10);
+  back.restore(20);
+  let heardAt = -1;
+  for (let i = 1; i <= 300 && heardAt < 0; i++) {
+    const n = back.outgoing(0.1);
+    if (n >= 0 && validTree("prog", [10, n], i * 100)) heardAt = i / 10;
+  }
+  ok(heardAt > 0 && heardAt < 15, "a high count restored right after connecting gets past the room's limit within seconds of it being allowed");
+}
 
 const k = new TreeJob(700);
 let t = 0;
@@ -160,8 +180,8 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   tree.update(1, null, 590);
   ok(rec.fixed.length === 0 && !tree.job, "no tree, no block");
   tree.update(1, h, 610);
-  ok(rec.fixed.length === 14 && tree.job.id === 600, "a live tree blocks the road");
-  tree.receive("p5", "prog", [600, 99]);
+  ok(rec.fixed.length === 14 && tree.job.day === 1, "a live tree blocks the road");
+  tree.receive("p5", "prog", [1, 99]);
   ok(rec.fixed.length === 0 && tree.job.cleared, "friends clearing it frees the road");
   tree.update(1, h, 611);
   ok(rec.paid.length === 0, "a bystander is not paid");
@@ -169,11 +189,11 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   ok(!tree.job && rec.fixed.length === 0, "the event's end removes it");
   const b = mk();
   b.tree.update(1, h, 610);
-  b.tree.receive("p5", "nope", [600, 20]);
-  b.tree.receive("p5", "prog", [600]);
+  b.tree.receive("p5", "nope", [1, 20]);
+  b.tree.receive("p5", "prog", [1]);
   ok(!b.tree.job.cleared, "other ops and short data are ignored");
   for (let i = 1; i <= 3; i++) b.tree.job.press(beat(i));
-  b.tree.receive("p5", "prog", [600, 99]);
+  b.tree.receive("p5", "prog", [1, 99]);
   b.tree.update(1, h, 612);
   b.tree.update(1, h, 613);
   ok(b.rec.paid.length === 1, "a helper is paid exactly once");
@@ -185,6 +205,48 @@ ok(bonus(0) === 0 && bonus(8) === 8 && bonus(99) === 20, "more strokes earn a li
   c.rec.ok = true;
   c.tree.update(1.1, h, 612.1);
   ok(c.rec.sent.length === 2 && c.rec.sent[1][1] === 1, "a count the relay refused is sent again");
+
+  {
+    const worldStart = 899_000_000;
+    const online = { ...h, start: 700, end: 880, wofs: worldStart - 700 };
+    const later = { ...h, start: 1900, end: 2080, wofs: worldStart - 1900 };
+    const anna = mk();
+    const ben = mk();
+    anna.tree.update(1, online, 710);
+    ben.tree.update(1, later, 1910);
+    const relay = (from, to, nick) => {
+      const [day, mine] = from.rec.sent.at(-1);
+      const q = validQuest("prog", TREE_QID, [day, mine]);
+      if (q && validTree(q.op, q.data, 9e5)) to.tree.receive(nick, q.op, q.data);
+    };
+    for (let i = 1; i <= 4; i++) anna.tree.job.press(beat(i));
+    for (let i = 1; i <= 3; i++) ben.tree.job.press(beat(i));
+    anna.tree.update(1, online, 711);
+    ben.tree.update(1, later, 1911);
+    relay(anna, ben, "Anna");
+    relay(ben, anna, "Ben");
+    ok(anna.tree.job.work === 7 && ben.tree.job.work === 7, "two players online today see one shared total, although their own clocks differ");
+    ok(anna.tree.job.day === G.seedDay(online), "the message names the world day");
+  }
+
+  const kept = new Map();
+  globalThis.localStorage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, v) => kept.set(key, String(v)) };
+  const s = { interior: null, player: { mode: "walk", x: 100, z: 50 } };
+  const realNow = performance.now;
+  let clock = 0;
+  performance.now = () => clock;
+  const visit = (strokes) => {
+    const v = mk();
+    v.tree.update(1, h, 610);
+    for (let i = 0; i < strokes; i++) {
+      clock += STROKE * 1000;
+      v.tree.saw(s);
+    }
+    return v.tree.job.work;
+  };
+  ok(visit(5) === 5 && visit(3) === 8 && visit(0) === 8, "strokes add up over two reloads");
+  performance.now = realNow;
+  delete globalThis.localStorage;
 }
 
 {
@@ -202,6 +264,7 @@ ok(
   !validTree("prog", [600, 1.5], 9e5) && !validTree("prog", [600, -1], 9e5) && !validTree("prog", ["a", 1], 9e5),
   "fractions, negatives and strings are refused",
 );
+ok(!validTree("prog", validQuest("prog", TREE_QID, [899_000_000, 3]).data, 9e5), "a number the relay had to clamp is refused");
 ok(!validTree("nope", [600, 1], 9e5) && !validTree("prog", [600], 9e5) && !validTree("prog", [600, 1, 2], 9e5), "other ops and wrong lengths are refused");
 
 {

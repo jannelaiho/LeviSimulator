@@ -4,10 +4,11 @@ import { defineFeature } from "../features/context";
 import { aimAt, PRIORITY, registerAction } from "../player/actions";
 import type { SimState } from "../sim";
 import { hash01 } from "../npc/rng";
-import { seedT, type Happening } from "../events/schedule";
+import { seedDay, seedT, type Happening } from "../events/schedule";
 import { TreeJob } from "./job";
 import { TREE_QID } from "./proto";
 import { blockers, bonus, fee, REACH, sawPhase, TRUNK, trunkDistance, trunkEnds } from "./rules";
+import { artMaterial } from "../art/hooks";
 
 declare module "../features/context" {
   interface Handles {
@@ -38,7 +39,7 @@ export class FallenTree {
   private readonly standing = new THREE.Group();
   private readonly logs = new THREE.Group();
   private readonly blade = new THREE.Group();
-  private readonly sawMat = new THREE.MeshLambertMaterial({ color: 0xc9ced4, flatShading: true });
+  private readonly sawMat = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0xc9ced4, flatShading: true }));
   private shown = -1;
   private pressedAt = -1;
   private forced: Happening | null = null;
@@ -53,7 +54,7 @@ export class FallenTree {
       height: (x: number, z: number) => number;
       tangent: (x: number, z: number) => [number, number];
       fixed: number[];
-      send: (mine: number, start: number) => boolean;
+      send: (mine: number, day: number) => boolean;
       say: (text: string, at: THREE.Vector3) => void;
       pay: (eur: number, text: string) => void;
     },
@@ -88,8 +89,8 @@ export class FallenTree {
   }
 
   private build(): void {
-    const bark = new THREE.MeshLambertMaterial({ color: 0x4a3626, flatShading: true });
-    const needles = new THREE.MeshLambertMaterial({ color: 0x1f3d2a, flatShading: true });
+    const bark = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0x4a3626, flatShading: true }));
+    const needles = artMaterial("things", new THREE.MeshLambertMaterial({ color: 0x1f3d2a, flatShading: true }));
     const snow = new THREE.MeshLambertMaterial({ color: 0xf2f6fa, flatShading: true });
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, TRUNK, 8), bark);
     trunk.rotation.z = Math.PI / 2;
@@ -134,26 +135,26 @@ export class FallenTree {
 
   private saw(s: SimState): boolean {
     const j = this.near(s);
-    if (!j) return false;
+    if (!j || !this.spot) return false;
     const r = j.press(this.pressedAt >= 0 ? this.pressedAt : performance.now() / 1000);
     this.pressedAt = -1;
     if (r === "hit") {
-      this.remember(j);
+      this.remember(this.spot.start, j.mine);
       this.refresh();
     }
     return true;
   }
 
-  private remember(j: TreeJob): void {
+  private remember(start: number, mine: number): void {
     try {
-      localStorage.setItem(MINE_KEY, `${j.id}:${j.mine}`);
+      localStorage.setItem(MINE_KEY, `${start}:${mine}`);
     } catch {}
   }
 
-  private recall(id: number): number {
+  private recall(start: number): number {
     try {
       const [k, n] = (localStorage.getItem(MINE_KEY) ?? "").split(":");
-      return Number(k) === id ? Number(n) : 0;
+      return Number(k) === start ? Number(n) : 0;
     } catch {
       return 0;
     }
@@ -178,7 +179,7 @@ export class FallenTree {
   private place(h: Happening): void {
     const [tx, tz] = this.o.tangent(h.x, h.z);
     this.spot = { start: Math.round(seedT(h)), x: h.x, z: h.z, tx, tz, ends: trunkEnds(h.x, h.z, tx, tz) };
-    this.job = new TreeJob(this.spot.start);
+    this.job = new TreeJob(seedDay(h));
     this.job.restore(this.recall(this.spot.start));
     this.group.position.set(h.x, this.o.height(h.x, h.z), h.z);
     this.group.rotation.y = Math.atan2(-tx, -tz);
@@ -240,13 +241,13 @@ export class FallenTree {
     this.animate();
     if (j.cleared) doneEncounters.add(h.id);
     const w = j.outgoing(dt);
-    if (w >= 0 && !this.o.send(w, j.id)) j.unsent();
+    if (w >= 0 && !this.o.send(w, j.day)) j.unsent();
     if (j.due() && this.claimed !== h.id) {
       this.claimed = h.id;
       doneEncounters.add(h.id);
       j.paid = true;
       saveClaimed(CLAIMED_KEY, h.id);
-      const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine + j.credit);
+      const eur = fee(hash01(this.spot!.start, 41, 0x7472)) + bonus(j.mine);
       this.o.pay(eur, TREE_LINE(eur));
       const sp = this.spot!;
       this.o.say(
@@ -292,7 +293,7 @@ export default defineFeature("fallenTree", {
         return [out[2], out[3]];
       },
       fixed: ctx.npcs.traffic.fixed,
-      send: (mine, start) => net.sendQuest("prog", TREE_QID, [start, mine]),
+      send: (mine, day) => net.sendQuest("prog", TREE_QID, [day, mine]),
       say: (text, at) => ctx.npcs.bubbles.say(text, at, { who: "Driver" }),
       pay: (eur, text) => ctx.push({ type: "crime", cmd: { a: "gain", amount: eur, text, kind: "good" } }),
     });

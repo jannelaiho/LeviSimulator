@@ -1,7 +1,11 @@
 import { build } from "esbuild";
 
 const out = await build({
-  stdin: { contents: `export * from "./src/frozencar/rules.ts";`, resolveDir: new URL("..", import.meta.url).pathname, loader: "ts" },
+  stdin: {
+    contents: `export * from "./src/frozencar/rules.ts"; export { stripEmoji } from "./src/ui/theme.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "neutral",
@@ -52,5 +56,9 @@ ok(
 ok(R.jumpPay(0, 0) === R.thanks(true, 0) + R.CLEAN_BONUS, "a clean hookup earns the bonus");
 ok(R.jumpPay(0, 2) === R.thanks(true, 0) - 2 * R.SPARK_COST, "each spark costs");
 ok(R.jumpPay(0, 99) === R.MIN_PAY, "pay never drops below the floor");
-ok(R.gaugeText(4).includes("[🔩]") && R.gaugeText(0).startsWith("[⚡]"), "gauge text marks the live cell");
+ok(R.gaugeText(4).includes("[★]") && R.gaugeText(0).startsWith("[✗]"), "gauge text marks the live cell");
+ok(
+  Array.from({ length: R.CELLS }, (_, i) => R.gaugeText(i)).every((t) => R.stripEmoji(t) === t),
+  "the prompt line's emoji filter leaves the gauge whole",
+);
 process.exit(bad ? 1 : 0);

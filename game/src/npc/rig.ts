@@ -1608,7 +1608,7 @@ void main() {`,
 
 let BLOB_GEO: THREE.BufferGeometry | null = null;
 function blobMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  const m = new THREE.ShaderMaterial({
     uniforms: { uStrength: { value: 0.62 } },
     vertexShader: `varying vec2 vP;
 varying float vA;
@@ -1631,6 +1631,8 @@ void main() {
     transparent: true,
     depthWrite: false,
   });
+  artMaterial("footShadows", m);
+  return m;
 }
 
 const _e = new THREE.Euler();

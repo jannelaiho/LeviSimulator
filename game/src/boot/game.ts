@@ -32,6 +32,8 @@ export interface Run {
   last: number;
   acc: number;
   hotelStart: boolean;
+  /** The page reloaded in the middle of this trip (a new art style): nothing may move the player. */
+  keepPlace: boolean;
   timeScale: number;
   virtMs: number;
   guideFirst: (() => string | null) | null;

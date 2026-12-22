@@ -43,9 +43,9 @@ export function closeAudioSettings(): boolean {
   return true;
 }
 
-export function addSettingSelect(label: string, opts: [string, string][], get: () => string, set: (v: string) => void): void {
+export function addSettingSelect(label: string, opts: [string, string][], get: () => string, set: (v: string) => void): HTMLSelectElement | null {
   const box = document.querySelector(".snd-panel .extra");
-  if (!box) return;
+  if (!box) return null;
   const l = document.createElement("label");
   l.textContent = label;
   const sel = document.createElement("select");
@@ -56,6 +56,7 @@ export function addSettingSelect(label: string, opts: [string, string][], get: (
   l.append(sel);
   box.append(l);
   document.querySelector(".snd-btn")?.addEventListener("click", () => (sel.value = get()));
+  return sel;
 }
 
 export function addSettingSlider(

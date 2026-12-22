@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import { GeoBag } from "./geo";
 import type { Prop } from "./layout";
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
@@ -611,6 +612,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       fragmentShader: `uniform vec3 uCol; varying vec2 vUv;
         void main(){ float r = length(vUv); float a = smoothstep(1.0, 0.0, r); a *= a; gl_FragColor = vec4(uCol * a, a); }`,
     });
+    artMaterial("clubHaze", m);
     const mesh = new THREE.Mesh(g, m);
     mesh.name = "club-haze";
     mesh.renderOrder = 4;

@@ -5,4 +5,5 @@ export const WEATHER = {
   lightsnow: { at: 1766529300000, snow: 0.24, cloud: 0.66 },
   snow: { at: 1766411490000, snow: 0.54, cloud: 0.89 },
   heavysnow: { at: 1766404590000, snow: 0.88, cloud: 0.97 },
+  storm: { at: 1766404590000, snow: 1, cloud: 1, blizzard: true },
 };

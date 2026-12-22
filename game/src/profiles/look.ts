@@ -1,3 +1,4 @@
+import { CHARACTER_BODY_ENABLED } from "../flags";
 import * as THREE from "three";
 import { FEAT, type Look } from "../npc/rig";
 import type { WireLook } from "../net/protocol";
@@ -196,6 +197,9 @@ export function featOf(l: CharLook): number {
   return f;
 }
 
+/** A player's face follows from what every other player also receives, so that friends see the face its owner sees. */
+const faceSeed = (skin: number, hair: number): number => ((skin * 7919 + hair * 263) % 65521) / 65521;
+
 export function toRigLook(l: CharLook): Look {
   const c = (n: number) => new THREE.Color(n);
   return {
@@ -216,7 +220,7 @@ export function toRigLook(l: CharLook): Look {
     mouth: FEAT.SMILE,
     stoop: 0,
     limb: 0.9 + (l.build - 0.95) * 0.9,
-    seed: 0.61,
+    seed: CHARACTER_BODY_ENABLED ? faceSeed(l.skin, l.hair) : 0.61,
   };
 }
 
@@ -241,6 +245,7 @@ export function wireExtras(look: Look, w: WireLook): Look {
   look.bulk = uq(w[10]!, 0.95, 1.18);
   look.limb = 0.9 + (look.bulk - 0.95) * 0.9;
   look.accent = new THREE.Color(w[11]!);
+  if (CHARACTER_BODY_ENABLED) look.seed = faceSeed(w[5], w[7]!);
   return look;
 }
 

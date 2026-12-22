@@ -3,6 +3,7 @@ import { buildHelicopter, type Helicopter } from "./model";
 import { SPOOL_DOWN_S } from "./pilot";
 import { RotorVoice, rotorEngine } from "./rotorSound";
 import type { HeliWire } from "./wire";
+import { CROWD_S, nearPad, onPad, type Spot3 } from "./padShare";
 
 /** metres from the camera beyond which a parked helicopter is taken away */
 const PARK_GONE_M = 150;
@@ -29,6 +30,8 @@ interface Shown {
   pitch: number;
   roll: number;
   air: number;
+  /** seconds it has been left with a pilot standing in its place */
+  crowdT: number;
   /** where it was last seen and how fast it moves, m/s, for the sound */
   x: number;
   y: number;
@@ -64,6 +67,24 @@ export class RemoteHelis {
     return !!s && s.frame >= this.frameNo - 1;
   }
 
+  /** true while any of them, flown or left standing, is on or just above `pad` */
+  occupies(pad: Spot3): boolean {
+    for (const s of this.shown.values()) if (onPad(pad, s)) return true;
+    return false;
+  }
+
+  /** true while a pilot sits in a helicopter standing where `h` does */
+  crowds(h: Spot3): boolean {
+    for (const s of this.shown.values()) if (s.landed && s.frame >= this.frameNo - 1 && onPad(h, s)) return true;
+    return false;
+  }
+
+  /** true while a pilot with a lower id than `selfId` stands where `h` does: of two who rented at once, the lower id keeps the pad */
+  outranks(selfId: number, h: Spot3): boolean {
+    for (const s of this.shown.values()) if (s.id < selfId && s.landed && s.frame >= this.frameNo - 1 && onPad(h, s)) return true;
+    return false;
+  }
+
   /** the pilot id of the nearest flown helicopter standing on its skids within `r` metres of x, z, or -1 */
   nearestLanded(x: number, z: number, r: number): number {
     let best = -1;
@@ -85,10 +106,11 @@ export class RemoteHelis {
     if (!s) {
       const heli = this.spare.pop() ?? buildHelicopter();
       this.root.add(heli.group);
-      s = { id, heli, yaw, landed: w.landed, frame: 0, rpm: w.rpm, pitch: w.pitch, roll: w.roll, air: 0, x, y, z, speed: 0, climb: 0, voice: null };
+      s = { id, heli, yaw, landed: w.landed, frame: 0, rpm: w.rpm, pitch: w.pitch, roll: w.roll, air: 0, crowdT: 0, x, y, z, speed: 0, climb: 0, voice: null };
       this.shown.set(id, s);
     }
     s.frame = this.frameNo;
+    s.crowdT = 0;
     const k = 1 - Math.exp(-TILT_K * dt);
     s.pitch += (w.pitch - s.pitch) * k;
     s.roll += (w.roll - s.roll) * k;
@@ -110,12 +132,14 @@ export class RemoteHelis {
     g.rotation.set(s.pitch, yaw, -s.roll, "YXZ");
   }
 
-  frame(camera: THREE.Camera, dt: number): void {
+  /** `pad`: near it, one left standing goes when a pilot takes its place; `own`: the player's own helicopter while they sit in it on the ground */
+  frame(camera: THREE.Camera, dt: number, pad: Spot3 | null, own: Spot3 | null): void {
     camera.getWorldPosition(_cam);
     for (const [id, s] of this.shown) {
       if (s.frame !== this.frameNo) {
         s.rpm = Math.max(0, s.rpm - dt / SPOOL_DOWN_S);
-        if (s.air > AIR_GONE_M || _cam.distanceTo(s.heli.group.position) > PARK_GONE_M) {
+        s.crowdT = nearPad(pad, s) && ((own && onPad(s, own)) || this.crowds(s)) ? s.crowdT + dt : 0;
+        if (s.air > AIR_GONE_M || s.crowdT > CROWD_S || _cam.distanceTo(s.heli.group.position) > PARK_GONE_M) {
           this.drop(id, s);
           continue;
         }

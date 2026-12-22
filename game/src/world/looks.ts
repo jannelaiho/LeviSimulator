@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { BuildingData, Pt, RoadData, VenueData } from "../types";
 import { type MeshBuilder, Proto, box, cyl, place, rod } from "./mesh";
 import { WallFrame, board, quadN } from "./buildingTrim";
@@ -274,6 +275,7 @@ export function canvasSigns(items: SignItem[], W = 512): THREE.Mesh {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, side: THREE.FrontSide });
+  artMaterial("signs", mat);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(cx, cy, cz);
   mesh.name = "looks-signs";

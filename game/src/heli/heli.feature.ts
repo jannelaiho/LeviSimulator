@@ -10,6 +10,7 @@ import { bindHoldSkip } from "../cutscene/holdSkip";
 import { settleOn } from "../sim/hopSpots";
 import type { MenuEntry } from "../sim/items";
 import type { SimState } from "../sim";
+import { FARE } from "./fares";
 import { chaseCamera, flightSeconds, heliAt, headingTo, filmStart, type Pose, type Spot } from "./flight";
 import { buildHelicopter, SKID_Y } from "./model";
 import { xcNet, type XcHit } from "../sim/xcTrack";
@@ -38,8 +39,6 @@ declare module "../features/context" {
   }
 }
 
-/** euros: from the village, and from the airport (which also covers the flight in from the south) */
-export const FARE = { pad: 140, airport: 320 } as const;
 /** metres south-east of the landing point where the airport flight begins, on the fell's flank; the map ends 2700 m from its centre, so the whole flight and its camera stay on built ground */
 const AIR_START: readonly [number, number] = [250, 1700];
 /** the low-end distance cull is sized for a walker; at cruise speed it would reveal scenery a few seconds ahead of the camera */

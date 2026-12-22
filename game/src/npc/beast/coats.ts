@@ -21,6 +21,3 @@ export const farmTint = (i: number): number => FARM_TINTS[i % FARM_TINTS.length]
 const RED_NOSE = new Color("#c01818");
 /** Santa's and the races' reindeer. */
 export const RED_NOSED_COATS: readonly Coat[] = REINDEER_COATS.map((c) => [...c.slice(0, 7), RED_NOSE]);
-
-/** A coat for a new animal from a random 0..1: white and nearly black ones are rare, as in a real herd. */
-export const reindeerTintOf = (roll: number): number => [0.42, 0.62, 0.82, 0.93, 1].findIndex((k) => roll < k);

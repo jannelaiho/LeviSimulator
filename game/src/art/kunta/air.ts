@@ -20,17 +20,16 @@ const PARS = `
 uniform sampler2D tGround, tPicture;
 uniform vec2 uPlate;
 uniform float uReach, uDark;
-void behind( float reach ) {
-  if ( uReach / gl_FragCoord.w > reach || gl_FragCoord.z > texture2D( tGround, gl_FragCoord.xy / uPlate ).r ) discard;
-}
+bool covered() { return gl_FragCoord.z > texture2D( tGround, gl_FragCoord.xy / uPlate ).r; }
+void behind( float reach ) { if ( uReach / gl_FragCoord.w > reach || covered() ) discard; }
 vec3 atNight( vec3 ink ) { return ink * mix( vec3( 1.0 ), vec3( 0.60, 0.70, 0.78 ), uDark ); }
 // what a lamp lights behind a flake, it lights the flake too
-vec3 lampLit( vec3 ink ) { return mix( atNight( ink ), ink, smoothstep( 0.62, 0.8, texture2D( tPicture, gl_FragCoord.xy / uPlate ).a ) ); }
+vec3 lampLit( vec3 ink ) { return mix( atNight( ink ), ink, smoothstep( 0.8, 0.88, texture2D( tPicture, gl_FragCoord.xy / uPlate ).a ) ); }
 float inside( float edge ) { float w = max( fwidth( edge ), 1e-4 ); return smoothstep( -0.7 * w, 0.7 * w, edge ); }
 `;
 
 /** A body in the air is one flat ink; the pen goes round all of them together, so blobs that touch become one puff. */
-const BODY = (ink: string, edge: string) => `gl_FragColor = vec4( ${ink}, inside( ${edge} ) );`;
+export const BODY = (ink: string, edge: string) => `gl_FragColor = vec4( ${ink}, inside( ${edge} ) );`;
 /** Half strength tells the line pass that this ink gets no pen line. */
 const FLECK = (ink: string, edge: string) => `float fleck = 0.5 * inside( ${edge} ); gl_FragColor = vec4( ${ink} * fleck, fleck );`;
 const PAPER = `lampLit( ${glsl(INKS.paper)} )`;
@@ -56,7 +55,7 @@ function asFleck(m: THREE.Material): void {
   m.blendSrc = m.blendDst = THREE.OneFactor;
 }
 
-function redraw(m: THREE.ShaderMaterial, fragment: string): void {
+export function redraw(m: THREE.ShaderMaterial, fragment: string): void {
   lift(m);
   Object.assign(m.uniforms, PLATE);
   m.fragmentShader = swap(fragment, "void main() {", `${PARS}\nvoid main() {`);
@@ -90,7 +89,7 @@ const puff = (worn: string) => `
       ${BODY(PAPER, `0.44 * ${worn} - length( c )`)}
     }`;
 
-const patched = (m: THREE.Material, key: string, code: string) => {
+export const patched = (m: THREE.Material, key: string, code: string) => {
   lift(m);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, PLATE);

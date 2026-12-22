@@ -12,7 +12,7 @@ const CSS = `
 .net-chat .ln b{font-weight:700;color:var(--sign)}
 .net-chat .ln.sys{color:var(--muted);font-style:italic}
 .net-chat .ln.err{color:var(--bad)}
-.net-chat .ln .ts{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:6px;font-size:12px;font-style:normal}
+.net-chat .ln .ts{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:2px;font-size:12px;font-style:normal}
 .net-chat-in{position:absolute;left:16px;bottom:96px;width:min(440px,46vw);display:none;pointer-events:auto}
 .net-chat-in.show{display:flex}
 .net-chat-in input{flex:1;font:inherit;font-size:14px;padding:8px 11px;border-radius:0;border:2px solid var(--sign);background:var(--plate-solid);color:var(--paper);outline:none}
@@ -37,6 +37,7 @@ const SYS_SHOW_MS = 8_000;
 const FADE_MS = 600;
 const SHOW_MAX = 6;
 const KEEP_MAX = 30;
+const SAY = TOUCH ? "Say something…" : "Say something…  (Enter send · Esc cancel · /help)";
 const reducedMotion = (): boolean => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 export class ChatUi {
@@ -48,6 +49,7 @@ export class ChatUi {
   onSubmit: (text: string) => void = () => {};
   onClose: () => void = () => {};
   private fadeTimer = 0;
+  private answer: ((text: string) => void) | null = null;
 
   constructor(parent: HTMLElement) {
     if (!document.getElementById("net-css")) {
@@ -63,7 +65,7 @@ export class ChatUi {
     this.input = document.createElement("input");
     this.input.type = "text";
     this.input.maxLength = CHAT_MAX;
-    this.input.placeholder = TOUCH ? "Say something…" : "Say something…  (Enter send · Esc cancel · /help)";
+    this.input.placeholder = SAY;
     this.input.autocomplete = "off";
     this.input.enterKeyHint = "send";
     this.input.spellcheck = false;
@@ -81,8 +83,9 @@ export class ChatUi {
       if (e.key === "Enter") {
         e.preventDefault();
         const t = this.input.value;
+        const submit = this.answer ?? this.onSubmit;
         this.close(true);
-        if (t.trim()) this.onSubmit(t);
+        if (t.trim()) submit(t);
       } else if (e.key === "Escape") {
         e.preventDefault();
         this.close(false);
@@ -93,12 +96,26 @@ export class ChatUi {
     });
   }
 
+  /** Asks for one short text in the chat's own field: it goes to `answer` instead of the room. */
+  ask(question: string, prefill: string, max: number, answer: (text: string) => void): void {
+    this.answer = answer;
+    this.input.placeholder = question;
+    this.input.maxLength = max;
+    this.input.enterKeyHint = "done";
+    this.show(prefill);
+    setTimeout(() => this.input.select(), 0);
+  }
+
   open(prefill = ""): void {
-    this.isOpen = true;
-    this.inWrap.classList.add("show");
     this.log.classList.add("open");
     for (const ln of this.log.children) ln.classList.remove("gone"), delete (ln as HTMLElement).dataset.goneAt;
     this.log.scrollTop = this.log.scrollHeight;
+    this.show(prefill);
+  }
+
+  private show(prefill: string): void {
+    this.isOpen = true;
+    this.inWrap.classList.add("show");
     this.input.value = prefill;
     setTimeout(() => this.input.focus(), 0);
   }
@@ -111,6 +128,10 @@ export class ChatUi {
     this.refresh();
     this.input.value = "";
     this.input.blur();
+    this.answer = null;
+    this.input.placeholder = SAY;
+    this.input.maxLength = CHAT_MAX;
+    this.input.enterKeyHint = "send";
     this.onClose();
   }
 
@@ -123,7 +144,7 @@ export class ChatUi {
       ts.className = "ts";
       const d = new Date(t);
       ts.textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-      ln.append(ts);
+      ln.append(ts, " ");
     }
     if (nick) {
       const b = document.createElement("b");

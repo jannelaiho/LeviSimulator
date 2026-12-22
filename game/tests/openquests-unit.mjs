@@ -43,6 +43,7 @@ const c = m.group({
 check(c.main[0].id === "arrival" && c.main[0].prog === "2/5", "Arrival day is Main with its count");
 check(c.side.map((r) => r.id).join() === "stay,coop", "hotel check-in and co-op are Side");
 check(c.live[0].sub === "13 min left" && c.live[1].sub === "", "live rows show minutes left, none when unknown");
+check(m.leftText(146.2) === "2 h 27 min left", "a long wait reads in hours, as on the HUD");
 check(m.leftText(0) === "" && m.leftText(-3) === "", "an ended window shows no time");
 
 const o = (id, giver, extra) => ({ id, title: id, pitch: '"First bit. Second bit."', money: 10, giver, name: giver, role: "r", place, begins: null, ...extra });

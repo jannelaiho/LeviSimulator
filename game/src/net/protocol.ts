@@ -125,10 +125,12 @@ export const EMOTE_MAX = 15; // 15 = playing a minigame (mölkky, ice fishing; G
 /**
  * Emote ids above EMOTE_MAX (the four-bit field is full): flags bit 30 means "second page", the id is then 16 plus the
  * field (src/player/emotes.ts emoteFromBits). Sent only to a server that announced FX_EMOTE_EXT; an older one clamps
- * flags to 0x3fffffff, which would turn every bit on. An older client never reads the bit and shows no emote.
+ * flags to 0x3fffffff, which would turn every bit on. A client older than the second page never reads the
+ * bit and shows the first-page emote with the same field: none for 16, a wave for 17 (src/fishnet/pose.ts NET_EMOTE).
  */
 export const EMOTE_EXT_BIT = 1 << 30;
 export const FLAGS_MAX = 0x7fffffff;
+export const withoutExtEmote = (flags: number): number => (flags & EMOTE_EXT_BIT ? flags & ~(EMOTE_EXT_BIT | EMOTE_MASK) : flags);
 
 /**
  * Capability bits: the client lists them in its hello (["h", …, info, fx]), the server in Welcome.fx. A client
@@ -746,6 +748,21 @@ export function validMinigame(qid: string, op: string, data: QuestData, sender: 
       return data.length === 2;
   }
   return false;
+}
+
+/**
+ * A net lifted from under the ice (src/fishnet/wire.ts), questId "fishnet": a fish is done [xCm, zCm, species, grams],
+ * a find is mark [xCm, zCm, its place in FINDS]. An older server relays both, an older client ignores them.
+ */
+export const FISHNET_QID = "fishnet";
+export const NET_NEAR_CM = 1000;
+export function validNetLift(op: string, data: QuestData, s: WireState | null): boolean {
+  const n = (i: number, lo: number, hi: number) =>
+    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  if (!s || s[11] || !n(0, -1e7, 1e7) || !n(1, -1e7, 1e7)) return false;
+  if (Math.hypot((data[0] as number) - s[0], (data[1] as number) - s[2]) > NET_NEAR_CM) return false;
+  if (op === "mark") return data.length === 3 && n(2, 0, 63);
+  return op === "done" && data.length === 4 && n(2, 0, 15) && n(3, 1, 50_000);
 }
 
 /**

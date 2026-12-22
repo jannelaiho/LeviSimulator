@@ -1,4 +1,5 @@
 import { defineFeature } from "../features/context";
+import { TOUCH } from "./device";
 import { Notifier } from "./notif";
 
 declare module "../features/context" {
@@ -8,15 +9,16 @@ declare module "../features/context" {
 }
 
 export default defineFeature("notifier", {
-  after: ["phone", "wheels"],
+  after: ["phone", "wheels", "net"],
   mount(ctx) {
     const phone = ctx.get("phone");
     const wheels = ctx.get("wheels");
+    const { chat } = ctx.get("net");
     const notifier = new Notifier({
       hudRoot: ctx.hud.root,
       open: (app, item) => phone.openAt(app, item),
       phoneOpen: () => phone.isOpen,
-      covered: () => ctx.ui.overlayOpen() || wheels.isOpen,
+      covered: () => ctx.ui.overlayOpen() || wheels.isOpen || (TOUCH && chat.isOpen),
     });
     phone.homeExtra = (scr) => notifier.fillHome(scr);
     phone.notifKey = () => notifier.openKey();

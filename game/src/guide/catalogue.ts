@@ -7,6 +7,13 @@ import { TOURS, hourOpen, hoursText, type TourId } from "../../../places/levi/co
 import { xcNet } from "../sim/xcTrack";
 import { T as SLED_HILL } from "../sledhill/site";
 import { SKIS_KEY } from "../sim/keyNames";
+import { BUY_PRICE, RENT_NIGHTS, RENT_PRICE } from "../cabins/catalogue";
+import { DAY_RUN_ENABLED } from "../flags";
+import { FARE, FLY_FARE } from "../heli/fares";
+import { CLOSES_H, lessonsOpen, OPENS_H } from "../jobs/lesson";
+import { BASE_PAY, JOB_BOARDS, PAY_PER_KM } from "../jobs/rules";
+import { SLED_PRICE } from "../ownsled/rules";
+import { FORT_SLOTS } from "../snowman/fortKeep";
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
 export const GROUPS: { id: GroupId; name: string; line: string }[] = [
@@ -23,6 +30,10 @@ export interface Pos {
   z: number;
 }
 
+export interface GuideRun extends Pos {
+  result: string;
+}
+
 export interface GuideCtx {
   s: SimState;
   world: World;
@@ -36,6 +47,10 @@ export interface GuideCtx {
   crime: CrimeSpots | null;
   fireworks: Pos | null;
   meet: Pos | null;
+  lessons: () => readonly Pos[];
+  helipad: () => Pos | null;
+  cabins: () => readonly Pos[];
+  dayRun: () => GuideRun | null;
   online: boolean;
   ach: (id: string) => boolean;
   pb: (board: string) => boolean;
@@ -44,7 +59,7 @@ export interface GuideCtx {
   ls: (key: string) => boolean;
 }
 
-export type GuideApp = "tours" | "ski" | "achv" | "scores" | "feed" | "friends" | "map" | "taxi";
+export type GuideApp = "tours" | "ski" | "achv" | "scores" | "feed" | "friends" | "map" | "taxi" | "cabins";
 
 export interface GuideEntry {
   id: string;
@@ -57,6 +72,8 @@ export interface GuideEntry {
   price: string;
   how: string;
   on?: boolean;
+  /** its place moves every day, so the big map's list, which is made once, leaves it out */
+  daily?: boolean;
   at?: (c: GuideCtx) => Pos | null;
   open?: (c: GuideCtx) => boolean;
   done?: (c: GuideCtx) => boolean;
@@ -80,6 +97,16 @@ const kindNear = (c: GuideCtx, kind: string): Pos | null => {
   return best;
 };
 const pt = (p: readonly number[] | null | undefined): Pos | null => (p ? { x: p[0], z: p[1] } : null);
+const nearSquare = (c: GuideCtx, spots: readonly Pos[]): Pos | null => {
+  const [sx, sz] = c.world.stats.square;
+  const far = (p: Pos) => Math.hypot(p.x - sx, p.z - sz);
+  return spots.reduce<Pos | null>((best, p) => (best && far(best) <= far(p) ? best : p), null);
+};
+const jobDoors = (c: GuideCtx): Pos[] =>
+  JOB_BOARDS.flatMap((b) => {
+    const v = c.world.features.venues.find((q) => q.id === b.venue);
+    return v ? [{ x: v.door[0], z: v.door[1] }] : [];
+  });
 const rental = (c: GuideCtx) => venue(c.world, /./, "rental");
 const between = (h: number, a: number, b: number) => (a <= b ? h >= a && h < b : h >= a || h < b);
 const tour = (id: TourId, icon: string, pitch: string): GuideEntry =>
@@ -152,10 +179,10 @@ export const ENTRIES: GuideEntry[] = [
     group: "slopes",
     icon: "🚩",
     name: "Slalom race",
-    pitch: "Gates, a clock and €150 for whoever misses the fewest.",
+    pitch: "Gates, a clock, and €150 and a reindeer for whoever misses the fewest.",
     where: "Race office at the top of the course.",
     when: "Daily 13:00–15:00",
-    price: "Free · prize €150",
+    price: "Free · prize €150 and your first win a reindeer",
     how: "E at the race office · ski through the gates",
     at: (c) => pt(c.places?.slalom.office),
     open: (c) => c.live("slalom"),
@@ -190,6 +217,48 @@ export const ENTRIES: GuideEntry[] = [
     at: () => ({ x: SLED_HILL.x, z: SLED_HILL.z }),
     done: (c) => c.pb("sled.speed") || c.pb("sled.dist") || c.ls("levi.sled.hint"),
     tip: (c, d) => (c.hour >= 9 && c.hour < 21.5 ? `Kelkkamäki, the sled hill, is ${d}. Sleds are free. Dignity is not.` : null),
+  },
+  {
+    id: "dayrun",
+    group: "slopes",
+    icon: "🏁",
+    name: "Run of the day",
+    pitch: "One course, one odd rule, one try that counts. Everybody gets the same one. So nobody can blame the hill.",
+    where: "A new start every day: the top of a piste, or a village street on kick sled days.",
+    when: "Always · the course changes at midnight, Finnish time",
+    price: "Free",
+    how: "E at the start, standing still on your skis · on a kick sled: hold E",
+    on: DAY_RUN_ENABLED,
+    daily: true,
+    at: (c) => c.dayRun(),
+    done: (c) => !!c.dayRun()?.result,
+  },
+  {
+    id: "race",
+    group: "slopes",
+    icon: "🏆",
+    name: "Race down a piste",
+    pitch: "Challenge whoever is online. If nobody is, the villagers will do it, and they grew up here.",
+    where: "The top of any longer piste. Children's slopes are too short.",
+    when: "Always",
+    price: "Free",
+    how: "Skis on, stop at the top · E: call a race, or join one",
+    done: (c) => c.ach("race"),
+  },
+  {
+    id: "lesson",
+    group: "slopes",
+    icon: "🎿",
+    name: "Teach a ski class",
+    pitch: "Three children follow you down and copy everything you do. Nobody asked to see your certificate.",
+    where: "The yellow SKI INSTRUCTOR WANTED boards by the beginners' lifts.",
+    when: `Daily ${String(OPENS_H).padStart(2, "0")}:00–${CLOSES_H}:00`,
+    price: "Pays per class · tips if nobody falls",
+    how: "Bring skis · E at the board · meet the class at the top · lead them down slowly",
+    at: (c) => nearSquare(c, c.lessons()),
+    open: (c) => lessonsOpen(c.hour * 60),
+    done: (c) => c.ach("lesson"),
+    tip: (c, d) => (lessonsOpen(c.hour * 60) ? `The ski school is short of an instructor. The board is ${d}. Standards are low.` : null),
   },
   tour("husky", "🐕", "Drive your own dog team round the forest loop. Six dogs, one opinion each."),
   tour("safari", "🏍", "A guided snowmobile convoy to the lean-to. Stay behind Jorma. Sausage included."),
@@ -226,6 +295,33 @@ export const ENTRIES: GuideEntry[] = [
     at: (c) => c.ice,
     done: (c) => c.ach("fish") || (c.s.minigames?.caught ?? 0) > 0,
     tip: (c, d) => `Pilkki-Pekka's ice-fishing hut is ${d}. The perch are bored too.`,
+  },
+  {
+    id: "net",
+    group: "wild",
+    icon: "🐟",
+    name: "A net under the ice",
+    pitch: "Set it today, lift it tomorrow. Mostly fish. Sometimes something somebody has been looking for.",
+    where: "The hole in the ice near Pilkki-Pekka's hut.",
+    when: "Set it any time · ready after midnight, Finnish time",
+    price: "Free",
+    how: "Skis off · E at the hole: set the net · come back tomorrow · E again and again: pull it up",
+    at: (c) => c.ice,
+    done: (c) => c.ach("net") || (c.s.fishnet?.lifted ?? 0) > 0,
+    tip: (c, d) => (c.s.fishnet?.set == null ? `There is a net to borrow by Pilkki-Pekka's hut, ${d}. It fishes while you sleep.` : null),
+  },
+  {
+    id: "heli",
+    group: "wild",
+    icon: "🚁",
+    name: "Fly a helicopter",
+    pitch: "The pilot will hand you the controls for money. The pilot has a second job for a reason.",
+    where: "The helipad by the front slope.",
+    when: "Always · sober, if you want to fly it yourself",
+    price: `€${FLY_FARE} to fly it yourself · €${FARE.pad} to be flown to the fell top`,
+    how: "Skis off · E at the pad, then pick who flies · land it gently: dents are billed",
+    at: (c) => c.helipad(),
+    done: (c) => c.ach("heli"),
   },
   {
     id: "ride",
@@ -333,6 +429,45 @@ export const ENTRIES: GuideEntry[] = [
     price: "Free",
     how: "Hold E on open snow, three times",
     done: (c) => c.pb("town.snowman"),
+  },
+  {
+    id: "fort",
+    group: "village",
+    icon: "🧱",
+    name: "Build a snow fort",
+    pitch: "Something to hide behind while you throw things at your friends. They can knock it down. They will.",
+    where: "Flat open snow, off the roads and pistes.",
+    when: "Always",
+    price: "Free",
+    how: `Skis off · scoop a snowball · E: pack it into the wall · ${FORT_SLOTS} make a whole one`,
+  },
+  {
+    id: "delivery",
+    group: "village",
+    icon: "🍕",
+    name: "Delivery runs",
+    pitch: "Pizza, groceries, somebody's skis. The customer is hungry, the clock is running, the road is ice.",
+    where: "The yellow boards outside Pitsa Factory, Ä-market and the Ski Rental.",
+    when: "Always",
+    price: `Pays €${BASE_PAY} + €${PAY_PER_KM} per km · tips for speed`,
+    how: "E at a board: take a run · follow the arrow · E at the door: hand it over",
+    at: (c) => nearSquare(c, jobDoors(c)),
+    done: (c) => c.ach("delivery"),
+    tip: (_c, d) => `Short of money? There is a delivery board ${d}. It pays by the run, and tips for speed.`,
+  },
+  {
+    id: "cabin",
+    group: "village",
+    icon: "🛖",
+    name: "A cabin of your own",
+    pitch: "Four log cabins, key under the mat. Hang up antlers, invite friends, and once it is yours, park your own snowmobile outside.",
+    where: "The log cabins a short walk from the hotel.",
+    when: "Always",
+    price: `€${RENT_PRICE} for ${RENT_NIGHTS} nights · €${BUY_PRICE} to keep · then a snowmobile for €${SLED_PRICE}`,
+    how: "E at a cabin door: rent or buy",
+    at: (c) => nearSquare(c, c.cabins()),
+    done: (c) => c.ach("cabin"),
+    app: { id: "cabins", label: "Open Cabins" },
   },
   {
     id: "happenings",

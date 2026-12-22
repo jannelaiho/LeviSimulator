@@ -1,6 +1,7 @@
 import { deed } from "../sim/deeds";
 import * as THREE from "three";
-import { doneEncounters, recallClaimed, saveClaimed } from "../events/done";
+import type { Happening } from "../events/schedule";
+import type { SimState } from "../sim";
 import { Actors, type Actor } from "../events/actors";
 import { makeVehicleModel, disposeModel, type VehicleModel } from "../drive/models";
 import { defineFeature } from "../features/context";
@@ -10,28 +11,16 @@ import { FEAT, type Look } from "../npc/rig";
 import { PRIORITY, registerAction } from "../player/actions";
 import { addHelp } from "../legend/state";
 import { addMesh } from "../render/addMesh";
-import {
-  CALL_LINE,
-  DROP_LINE,
-  LOADED_AT_S,
-  LOAD_LINE,
-  PATROL_FEE,
-  PATROL_LINE,
-  TOW_FEE,
-  TOW_LINE,
-  canReach,
-  delivered,
-  newFrame,
-  patrolAt,
-  planPatrol,
-  sledAt,
-  smooth,
-  trail,
-  yawOf,
-  type Casualty,
-  type PatrolRun,
-} from "./rules";
+import { CALL_LINE, LOADED_AT_S, LOAD_LINE, newFrame, patrolAt, sledAt, smooth, WAIT_LINE, yawOf } from "./rules";
+import { RescueJob, type JobDeps, type Patrol } from "./job";
+import { RESCUE_QID } from "./proto";
 import { artMaterial } from "../art/hooks";
+
+declare module "../sim/deeds" {
+  interface Deeds {
+    skier: true;
+  }
+}
 
 declare module "../features/context" {
   interface Handles {
@@ -39,7 +28,6 @@ declare module "../features/context" {
   }
 }
 
-const CLAIMED_KEY = "levi.rescue.claimed";
 /** the lying pose's head points along this offset from the actor's yaw */
 const LIE_YAW = Math.PI;
 /** seconds the skier takes to slide across onto the rescue sled, ending when they are loaded */
@@ -101,60 +89,46 @@ function skierLook(l: Look): void {
   l.feat = (l.feat ?? 0) | FEAT.GOGGLES_UP;
 }
 
-interface Patrol {
-  run: PatrolRun;
-  /** seconds since the call */
-  t: number;
-  cx: number;
-  cz: number;
-  /** the fee is paid and the claim recorded once the skier is on the sled */
-  paid: boolean;
-  sm: VehicleModel;
-}
+const onFeet = (s: SimState): boolean =>
+  !s.interior && !s.blackout && !s.player.bench && !(s.brawl?.downT ?? 0) && (s.player.mode === "walk" || s.player.mode === "ski");
+/** an E pressed just after the prompt went must not make a passenger roll off the sled */
+const CARED_S = 2;
+/** with a friend this near, a slow sled waits for the push so they can sit down behind */
+const FRIEND_M = 15;
+const WAIT_SPEED = 3;
 
 export class Rescue {
   readonly group = buildMarker();
   readonly sled = buildSled();
-  cas: Casualty | null = null;
-  id = "";
-  private patrol: Patrol | null = null;
-  private forced = false;
-  private claimed = recallClaimed(CLAIMED_KEY);
+  readonly job: RescueJob;
+  private sm: VehicleModel | null = null;
+  private drawn: Patrol | null = null;
   private fr = newFrame();
   private sp = { x: 0, z: 0 };
   private readonly plea = new Repeat(7, 12);
   private groans = false;
+  private could = false;
+  /** seconds left in which the prompt has only just gone */
+  private justCared = 0;
   readonly motor = { active: false, type: 3, x: 0, y: 0, z: 0, v: 0 };
 
   constructor(
-    private o: {
+    private o: Omit<JobDeps, "sound"> & {
       heightAt: (x: number, z: number) => number;
-      base: () => { x: number; z: number };
-      pay: (eur: number, text: string) => void;
-      towedHome?: () => void;
-      addStanding: () => boolean;
       actors: Actors;
       scene: THREE.Object3D;
     },
   ) {
     this.group.visible = false;
     this.sled.visible = false;
+    this.job = new RescueJob({ ...o, sound: (what, x, z) => this.heard(what, x, z) });
   }
 
-  /** the happening's skier appears while it runs; a skier already being helped stays until done */
-  sync(h: { id: string; x: number; z: number } | null): void {
-    if (this.forced || (this.cas && this.cas.phase !== "down")) return;
-    if (!h || h.id === this.claimed) {
-      this.cas = null;
-      this.id = "";
-      this.group.visible = false;
-      return;
-    }
-    if (this.id !== h.id) {
-      this.id = h.id;
-      this.cas = { x: h.x, z: h.z, yaw: 0, phase: "down", wait: 0 };
-      this.group.rotation.y = 0;
-    }
+  private heard(what: Parameters<NonNullable<JobDeps["sound"]>>[0], x: number, z: number): void {
+    if (what === "home") this.sound("cheer", x, z, { gain: 0.6 });
+    else if (what === "calmed") this.sound("hail", x, z, { gain: 0.4, pitch: 0.85 });
+    else this.sound("thump", x, z, { gain: what === "dropped" ? 0.5 : 0.6 });
+    if (what === "loaded") this.sound("groan", x, z, { gain: 0.6, pitch: 1.15, delay: 0.2 });
   }
 
   private ground(x: number, z: number): number {
@@ -170,38 +144,22 @@ export class Rescue {
     return this.o.actors.get(key, "ski", role, look);
   }
 
-  update(dt: number, px: number, pz: number, vx: number, vz: number, sledding: boolean): { line: string } | null {
+  update(dt: number, px: number, pz: number, vx: number, vz: number, sledding: boolean): void {
+    this.job.update(dt, px, pz, vx, vz, sledding);
+    const can = this.job.canCare(px, pz);
+    this.justCared = this.could && !can ? CARED_S : Math.max(0, this.justCared - dt);
+    this.could = can;
     this.o.actors.begin();
-    let out: { line: string } | null = null;
-    const c = this.cas;
-    if (c && c.phase === "loaded") {
-      if (!sledding) {
-        c.phase = "down";
-        out = { line: DROP_LINE };
-        this.sound("thump", c.x, c.z, { gain: 0.5 });
-      } else {
-        trail(c, px, pz, vx, vz, dt);
-        const b = this.o.base();
-        if (delivered(c, b.x, b.z)) {
-          this.finish(c);
-          this.sound("cheer", c.x, c.z, { gain: 0.6 });
-          this.o.towedHome?.();
-          this.o.pay(TOW_FEE, TOW_LINE(TOW_FEE, this.o.addStanding()));
-        }
-      }
-    }
-    if (this.patrol) this.runPatrol(dt);
-    else {
-      this.drawSkier();
-      this.plead(dt);
-    }
+    if (this.job.patrol !== this.drawn) this.swapPatrol(this.job.patrol);
+    if (this.drawn) this.drawPatrol(this.drawn);
+    else this.drawSkier();
+    this.plead(dt);
     this.o.actors.end();
-    return out;
   }
 
   private plead(dt: number): void {
-    const c = this.cas;
-    if (c?.phase !== "down" || !this.plea.tick(dt)) return;
+    const c = this.job.cas;
+    if (!c || (c.phase !== "down" && (this.job.calm || !this.job.shared)) || !this.plea.tick(dt)) return;
     this.groans = !this.groans;
     if (this.groans) this.sound("groan", c.x, c.z, { gain: 0.6, pitch: 1.15 });
     else this.sound("hail", c.x, c.z, { gain: 0.7, ref: 9 });
@@ -209,7 +167,7 @@ export class Rescue {
 
   /** the skier lying on the slope (or on the player's sled, trailing behind), their lost skis beside them */
   private drawSkier(): void {
-    const live = this.cas;
+    const live = this.job.cas;
     this.group.visible = !!live;
     this.sled.visible = false;
     if (!live) {
@@ -220,15 +178,13 @@ export class Rescue {
     this.group.position.set(live.x + Math.cos(live.yaw) * 0.9, y, live.z - Math.sin(live.yaw) * 0.9);
     this.group.visible = live.phase === "down";
     const a = this.actor("rescue:skier", skierLook, "skier");
-    this.o.actors.set(a, live.x, y + (live.phase === "loaded" ? 0.1 : 0), live.z, live.yaw + LIE_YAW, "hurt");
+    this.o.actors.set(a, live.x, y + (live.phase === "loaded" ? 0.1 : 0), live.z, live.yaw + LIE_YAW, this.job.calm ? "lie" : "hurt");
   }
 
-  private runPatrol(dt: number): void {
-    const p = this.patrol!;
+  private drawPatrol(p: Patrol): void {
     const A = this.o.actors;
-    p.t += dt;
     const f = patrolAt(p.run, p.t, this.fr);
-    const sm = p.sm.root;
+    const sm = this.sm!.root;
     const sy = Math.sin(f.yaw);
     const cy = Math.cos(f.yaw);
     const gy = this.ground(f.x, f.z);
@@ -274,18 +230,11 @@ export class Rescue {
     const sk = this.actor("rescue:skier", skierLook, "skier");
     const ground = this.ground(p.cx, p.cz);
     if (f.stage === "approach" || (f.stage === "tend" && t < LOADED_AT_S - SLIDE_S)) {
-      A.set(sk, p.cx, ground, p.cz, LIE_YAW, "hurt");
+      A.set(sk, p.cx, ground, p.cz, LIE_YAW, this.job.calm ? "lie" : "hurt");
     } else {
       const u = f.stage === "tend" ? smooth(Math.min(1, (t - (LOADED_AT_S - SLIDE_S)) / SLIDE_S)) : 1;
       A.set(sk, p.cx + (sl.x - p.cx) * u, ground + (sgy + 0.1 - ground) * u, p.cz + (sl.z - p.cz) * u, f.yaw + LIE_YAW, "hurt");
     }
-    if (!p.paid && f.stage !== "approach" && t >= LOADED_AT_S) {
-      p.paid = true;
-      this.sound("thump", sl.x, sl.z, { gain: 0.6 });
-      if (this.cas) this.finish(this.cas);
-      this.o.pay(PATROL_FEE, PATROL_LINE(PATROL_FEE));
-    }
-    if (f.stage === "gone") this.endPatrol();
   }
 
   private walk(a: Actor, x0: number, z0: number, x1: number, z1: number, u: number): void {
@@ -294,68 +243,54 @@ export class Rescue {
     this.o.actors.set(a, x, this.ground(x, z), z, yawOf(x1 - x0, z1 - z0), u < 1 ? "walk" : "idle", u < 1 ? 1.5 : 0);
   }
 
-  private endPatrol(): void {
-    const p = this.patrol;
-    if (!p) return;
+  private swapPatrol(p: Patrol | null): void {
+    if (this.sm) disposeModel(this.sm);
+    this.sm = null;
+    this.drawn = p;
+    if (p) {
+      this.sm = makeVehicleModel("snowmobile", "#c8372d");
+      if (this.sm.beam) this.sm.beam.visible = false;
+      this.o.scene.add(this.sm.root);
+      return;
+    }
     for (const k of ["driver", "medic", "skier"]) this.o.actors.remove(`rescue:${k}`);
-    disposeModel(p.sm);
     this.sled.visible = false;
     this.motor.active = false;
-    this.patrol = null;
-    // the skier is gone for good (the claim was recorded on loading), so nothing is left to draw
-    if (this.cas && this.cas.phase === "patrol") this.cas = null;
   }
 
-  private finish(c: Casualty): void {
-    c.phase = "gone";
-    this.claimed = this.id;
-    doneEncounters.add(this.id);
-    this.cas = null;
-    saveClaimed(CLAIMED_KEY, this.id);
-  }
-
-  canCall(px: number, pz: number): boolean {
-    return !!this.cas && this.cas.phase === "down" && canReach(this.cas, px, pz);
+  canTake(px: number, pz: number): boolean {
+    return this.job.canTake(px, pz);
   }
   call(): string {
-    const c = this.cas;
-    if (!c) return "";
-    this.endPatrol();
-    c.phase = "patrol";
+    if (!this.job.call()) return "";
     audio.play("beep", null, { gain: 0.7 });
-    const b = this.o.base();
-    const sm = makeVehicleModel("snowmobile", "#c8372d");
-    if (sm.beam) sm.beam.visible = false;
-    this.o.scene.add(sm.root);
-    this.patrol = { run: planPatrol(c.x, c.z, b.x, b.z), t: 0, cx: c.x, cz: c.z, paid: false, sm };
     return CALL_LINE;
   }
   load(): string {
-    if (!this.cas) return "";
-    this.cas.phase = "loaded";
-    this.sound("thump", this.cas.x, this.cas.z, { gain: 0.6 });
-    this.sound("groan", this.cas.x, this.cas.z, { gain: 0.6, pitch: 1.15, delay: 0.2 });
-    return LOAD_LINE;
+    return this.job.load() ? LOAD_LINE : "";
+  }
+  canCare(px: number, pz: number, aboard: boolean): boolean {
+    return (aboard && this.justCared > 0) || this.job.canCare(px, pz);
+  }
+  care(px: number, pz: number): void {
+    if (this.job.canCare(px, pz)) this.job.care();
   }
   dispose(): void {
-    this.endPatrol();
+    this.swapPatrol(null);
   }
   force(x: number, z: number): void {
-    this.endPatrol();
-    this.claimed = "";
-    this.cas = null;
-    this.id = "";
-    this.forced = false;
-    this.sync({ id: `debug:${x}:${z}`, x, z });
-    this.forced = true;
+    this.job.force(x, z);
   }
 }
 
 export default defineFeature("rescue", {
-  after: ["events", "sledHill"],
+  after: ["events", "sledHill", "net", "join"],
   mount(ctx) {
     const events = ctx.get("events");
     const sled = ctx.get("sledHill");
+    const join = ctx.get("join");
+    const net = ctx.get("net");
+    let room = "";
     const actors = new Actors();
     const r = new Rescue({
       heightAt: (x, z) => ctx.world.heightAt(x, z),
@@ -365,43 +300,104 @@ export default defineFeature("rescue", {
       towedHome: () => deed(ctx.state(), "skier"),
       actors,
       scene: ctx.scene,
+      say: (text) => ctx.toast(text, "good"),
+      friends: {
+        self: () => (net.client.isOnline ? net.selfId : 0),
+        room: () => room,
+        nick: (id) => net.remotes.map.get(id)?.nick ?? "A friend",
+        motion: (id, out) => {
+          const p = net.remotes.map.get(id);
+          if (!p?.cur || p.cur.interior) return false;
+          out.x = p.cur.x;
+          out.z = p.cur.z;
+          out.vx = p.velocityX;
+          out.vz = p.velocityZ;
+          return true;
+        },
+        players: net.remotes.map,
+        send: (op, data) => net.sendQuest(op, RESCUE_QID, data),
+      },
     });
+    const stopListening = net.listenQuest(RESCUE_QID, (id, _nick, op, data) => r.job.hear(id, op, data));
+    const prevWelcome = net.onWelcome;
+    net.onWelcome = (name, resumed) => {
+      prevWelcome?.(name, resumed);
+      r.job.witness.missedSome();
+    };
+    let minute = -1;
+    let today: Happening | null = null;
     ctx.scene.add(r.group, r.sled);
     audio.motors.push(r.motor);
     // drawn by the NPC system's character batch, like the other scripted characters
     (ctx.npcs as { extras?: ((c: unknown) => void)[] }).extras?.push(actors.draw as (c: unknown) => void);
     ctx.onFrame("afterVehicles", (f) => {
-      if (!r.cas || r.cas.phase === "down") r.sync(events.rules.active(f.state.time, "injured"));
+      const now = f.state.time;
+      if (net.client.isOnline) room = net.client.room;
+      // looked up about once a game minute: it builds the day's list
+      if (Math.floor(now) !== minute) {
+        minute = Math.floor(now);
+        today = events.rules.active(now, "injured");
+      }
+      r.job.sync(today && now < today.end ? today : null, now);
       const p = f.state.player;
-      const line = r.update(f.paused ? 0 : f.dt, p.x, p.z, p.vx, p.vz, sled.towable);
-      if (line) ctx.toast(line.line, "good");
+      // with others around the world goes on behind an open map
+      r.update(f.paused && !net.client.isOnline ? 0 : f.dt, p.x, p.z, p.vx, p.vz, sled.driving);
     });
-    const near = (s: { player: { x: number; z: number }; interior?: unknown }) => !s.interior && r.canCall(s.player.x, s.player.z);
+    sled.wanted = (x, z) => r.canTake(x, z) && friendNear(x, z);
+    const friendNear = (x: number, z: number): boolean => {
+      for (const f of net.remotes.list) if (f.cur && !f.cur.interior && Math.hypot(f.cur.x - x, f.cur.z - z) < FRIEND_M) return true;
+      return false;
+    };
+    const near = (s: SimState): boolean => !s.interior && r.canTake(s.player.x, s.player.z);
+    // a friend beside the skier must not take E away from the skier; alone the nearest thing wins as anywhere
+    for (const withFriend of [true, false]) {
+      const offered = (s: SimState): boolean => near(s) && friendNear(s.player.x, s.player.z) === withFriend;
+      registerAction({
+        id: withFriend ? "rescue.loadWithFriend" : "rescue.load",
+        key: "E",
+        blocks: withFriend,
+        priority: PRIORITY.seat + 12,
+        label: (s) => (sled.driving && offered(s) ? "Load the skier onto your sled" : null),
+        run: (s) => {
+          if (!sled.driving || !near(s)) return false;
+          const wait = s.player.speed < WAIT_SPEED && friendNear(s.player.x, s.player.z) && sled.waitForPush();
+          ctx.toast(wait ? r.load() + WAIT_LINE : r.load(), "good");
+        },
+        at: () => (r.job.cas ? { x: r.job.cas.x, z: r.job.cas.z, y: r.group.position.y } : null),
+      });
+      registerAction({
+        id: withFriend ? "rescue.callWithFriend" : "rescue.call",
+        key: "E",
+        blocks: withFriend,
+        priority: 736,
+        // not while carrying a sled: E there sits down on it, which is how a tow starts
+        label: (s) => (!sled.carry && offered(s) ? "Call ski patrol" : null),
+        run: (s) => {
+          if (sled.carry || !near(s)) return false;
+          ctx.toast(r.call(), "good");
+        },
+        at: () => (r.job.cas ? { x: r.job.cas.x, z: r.job.cas.z, y: r.group.position.y } : null),
+      });
+    }
+    const caring = (s: SimState): boolean => onFeet(s) && !join.busy && !sled.seatOffered(s) && r.canCare(s.player.x, s.player.z, !!s.player.butt);
     registerAction({
-      id: "rescue.load",
+      id: "rescue.care",
       key: "E",
-      priority: PRIORITY.seat + 12,
-      label: (s) => (sled.towable && near(s) ? "Load the skier onto your sled" : null),
+      blocks: true,
+      priority: PRIORITY.seat + 13,
+      focus: "mobile",
+      label: (s) => (caring(s) ? "Keep the skier calm" : null),
       run: (s) => {
-        if (!sled.towable || !near(s)) return false;
-        ctx.toast(r.load(), "good");
+        if (!caring(s)) return false;
+        r.care(s.player.x, s.player.z);
       },
-      at: () => (r.cas ? { x: r.cas.x, z: r.cas.z, y: r.group.position.y } : null),
-    });
-    registerAction({
-      id: "rescue.call",
-      key: "E",
-      priority: 736,
-      // not while carrying a sled: E there sits down on it, which is how a tow starts
-      label: (s) => (!sled.carry && near(s) ? "Call ski patrol" : null),
-      run: (s) => {
-        if (sled.carry || !near(s)) return false;
-        ctx.toast(r.call(), "good");
-      },
-      at: () => (r.cas ? { x: r.cas.x, z: r.cas.z, y: r.group.position.y } : null),
+      at: () => (r.job.cas ? { x: r.job.cas.x, z: r.job.cas.z, y: r.group.position.y } : null),
     });
     ctx.debug("rescue", r);
     ctx.onDispose(() => {
+      stopListening();
+      sled.wanted = null;
+      net.onWelcome = prevWelcome;
       r.dispose();
       audio.motors.splice(audio.motors.indexOf(r.motor), 1);
       ctx.scene.remove(r.group, r.sled);

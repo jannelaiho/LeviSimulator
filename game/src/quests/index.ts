@@ -26,6 +26,7 @@ import {
   type QuestRun,
   type Target,
 } from "./defs";
+import { PHONE } from "../ui/device";
 import { QuestTracker } from "./ui";
 import { spotTaken } from "../world/takenSpots";
 import { weather } from "../render/weather";
@@ -1181,7 +1182,9 @@ export class QuestSystem {
       this.tracker.set(
         focus && !hidden
           ? {
-              header: `📜 Quest ${q.focus + 1}/${views.length} · ${doneN}/${QUESTS.length} done${views.length > 1 ? " · click: next" : ""}`,
+              header: PHONE
+                ? `Quest ${q.focus + 1}/${views.length}`
+                : `📜 Quest ${q.focus + 1}/${views.length} · ${doneN}/${QUESTS.length} done${views.length > 1 ? " · click: next" : ""}`,
               title: focus.title,
               step: focus.step,
               prog: focus.prog,

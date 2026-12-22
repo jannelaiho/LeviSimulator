@@ -1,9 +1,10 @@
 import { installStorageStub } from "./helpers/browser.mjs";
 import { build } from "esbuild";
+import fs from "node:fs";
 
 const out = await build({
   stdin: {
-    contents: `export { AchEngine, freshChar } from "./src/achievements/engine.ts"; export { ACH_BY_ID } from "./src/achievements/catalogue.ts"; export { deed } from "./src/sim/deeds.ts"; export { newState, serialize, deserialize } from "./src/sim/state.ts";`,
+    contents: `export { AchEngine, freshChar } from "./src/achievements/engine.ts"; export { ACHIEVEMENTS } from "./src/achievements/catalogue.ts"; export { deed } from "./src/sim/deeds.ts"; export { newState, serialize, deserialize } from "./src/sim/state.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -15,8 +16,9 @@ const out = await build({
   logLevel: "silent",
 });
 installStorageStub();
+const src = new URL("../src/", import.meta.url);
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { AchEngine, freshChar, ACH_BY_ID, deed, newState, serialize, deserialize } = M;
+const { AchEngine, freshChar, ACHIEVEMENTS, deed, newState, serialize, deserialize } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -29,25 +31,26 @@ const play = (e, s) => {
   return e.evaluate().map((g) => `${g.def.id}:${g.tier}`);
 };
 
-const one = {
-  santa: "fake_santa",
-  drone: "drone_down",
-  cake: "cake",
-  skier: "rescue",
-  fuse: "fuse",
-  heli: "heli",
-  parcels: "parcels",
-  tree: "tree",
-};
-const tiered = { delivery: "delivery", lesson: "lesson", cannon: "cannon", race: "race" };
+const counted = fs
+  .readdirSync(src, { recursive: true })
+  .filter((f) => f.endsWith(".ts"))
+  .flatMap((f) => [...fs.readFileSync(new URL(f, src), "utf8").matchAll(/\bdeed\([^\n]*?, "(\w+)"\)/g)].map((m) => m[1]));
+const listed = ACHIEVEMENTS.filter((d) => d.m.startsWith("deed:"));
+ok(counted.length >= 13, "the deed calls are found in the sources");
+for (const k of counted)
+  ok(
+    listed.some((d) => d.m === `deed:${k}`),
+    `the deed ${k} has an achievement`,
+  );
 
-for (const [k, id] of Object.entries({ ...one, ...tiered })) {
+for (const d of listed) {
+  const k = d.m.slice("deed:".length);
+  ok(counted.includes(k), `${d.id} waits for a deed that some code counts`);
   const s = newState(0, 0, 1);
   const e = new AchEngine(freshChar(), env.t);
-  ok(!play(e, s).includes(`${id}:0`), `${id} is not given for nothing`);
+  ok(!play(e, s).includes(`${d.id}:0`), `${d.id} is not given for nothing`);
   deed(s, k);
-  ok(play(e, s).includes(`${id}:0`), `${id} is earned by the deed ${k}`);
-  ok(ACH_BY_ID.has(id), `${id} is in the list`);
+  ok(play(e, s).includes(`${d.id}:0`), `${d.id} is earned by the deed ${k}`);
 }
 
 const s = newState(0, 0, 1);

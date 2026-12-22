@@ -80,6 +80,12 @@ const RACE_HURRY = 4.5;
 const RACE_HURRY_S = 7;
 const RACE_ROOM_M = 2;
 const RACE_CHOOSY_S = 6;
+const RACE_ROUND_M = 16;
+const RACE_WAY_M = 58;
+const RACE_ROUND_TRIES = 6;
+const RACE_OFF_LINE_M = 2.5;
+const RACE_CORNER_M = 1.2;
+const RACE_BODY_M = 0.35;
 const RACE_HEAR_M = 60;
 const PISTE_MU = 0.035;
 
@@ -672,7 +678,9 @@ export class Skiers {
       if (!unseen(c, x, y, z, 760) || this.walls.blocked(x, z, 0.9) >= 0) continue;
       const P = this.probe.set(x, 0, z);
       if (this.world.collide(P, 0.9)) continue;
-      if (r.wait > -RACE_CHOOSY_S && !this.clearWalk(x, z, gx, gz)) continue;
+      this.viaX = gx;
+      this.viaZ = gz;
+      if (!this.clearWalk(x, z, gx, gz) && !this.wayRound(x, z, gx, gz) && r.wait > -RACE_CHOOSY_S) continue;
       const sk = this.skiers.find((q) => !q.active) ?? this.skiers.find((q) => !q.racer && !q.leader && !q.fight && unseen(c, q.x, q.y, q.z, 760));
       if (!sk) return;
       if (sk.active) this.kill(sk, c);
@@ -696,21 +704,48 @@ export class Skiers {
         out: 3,
         dest: 0,
         outT: 1e9,
-        gx,
-        gz,
+        gx: this.viaX,
+        gz: this.viaZ,
+        wx: gx,
+        wz: gz,
         x,
         y,
         z,
-        yaw: Math.atan2(x - pt[0], z - pt[1]),
+        yaw: Math.atan2(x - this.viaX, z - this.viaZ),
       });
       r.phase = "come";
       this.waiting.splice(i, 1);
     }
   }
 
+  private viaX = 0;
+  private viaZ = 0;
+
+  /** a corner to walk by when something stands in the straight way; it keeps off the line where the others wait */
+  private wayRound(x: number, z: number, gx: number, gz: number): boolean {
+    const ux = pt[2],
+      uz = pt[3];
+    for (let i = 0; i < RACE_ROUND_TRIES; i++) {
+      const a = this.rng.range(0, Math.PI * 2),
+        d = this.rng.range(RACE_OFF_LINE_M, RACE_ROUND_M);
+      const dx = Math.sin(a) * d,
+        dz = Math.cos(a) * d;
+      if (Math.abs(dx * ux + dz * uz) < RACE_OFF_LINE_M || d + dist2(gx + dx - x, gz + dz - z) > RACE_WAY_M) continue;
+      if (!this.clearWalk(gx + dx, gz + dz, gx, gz) || !this.clearWalk(x, z, gx + dx, gz + dz)) continue;
+      this.viaX = gx + dx;
+      this.viaZ = gz + dz;
+      return true;
+    }
+    return false;
+  }
+
   private clearWalk(x: number, z: number, gx: number, gz: number): boolean {
     const n = Math.ceil(dist2(gx - x, gz - z));
-    for (let i = 1; i < n; i++) if (this.walls.blocked(x + ((gx - x) * i) / n, z + ((gz - z) * i) / n, 0.5) >= 0) return false;
+    for (let i = 0; i < n; i++) {
+      const wx = x + ((gx - x) * i) / n,
+        wz = z + ((gz - z) * i) / n;
+      if (this.walls.blocked(wx, wz, 0.5) >= 0 || this.world.collide(this.probe.set(wx, 0, wz), RACE_BODY_M)) return false;
+    }
     return true;
   }
 
@@ -1294,15 +1329,21 @@ export class Skiers {
     const dx = sk.gx - sk.x,
       dz = sk.gz - sk.z;
     const d = dist2(dx, dz);
+    const left = sk.racer ? d + dist2(sk.wx - sk.gx, sk.wz - sk.gz) : d;
     sk.outT -= dt;
-    sk.v = sk.talkT > 0 || sk.fallT > 0 ? 0 : Math.min((sk.racer ? clamp(d / RACE_HURRY_S, RACE_WALK, RACE_HURRY) : 1.25) * (sk.look.scale || 1), d * 2);
+    sk.v = sk.talkT > 0 || sk.fallT > 0 ? 0 : Math.min(sk.racer ? clamp(left / RACE_HURRY_S, RACE_WALK, RACE_HURRY) : 1.25 * (sk.look.scale || 1), left * 2);
     if (d > 0.05) {
       const step = Math.min(d, sk.v * dt);
       this.roX = (dx / d) * step;
       this.roZ = (dz / d) * step;
     }
     if (sk.racer) {
-      if (d >= 0.6) return false;
+      if (d >= (left > d ? RACE_CORNER_M : 0.6)) return false;
+      if (left > d) {
+        sk.gx = sk.wx;
+        sk.gz = sk.wz;
+        return false;
+      }
       sk.racer.phase = "ready";
       sk.jx = sk.x - sk.gx;
       sk.jz = sk.z - sk.gz;

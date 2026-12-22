@@ -23,6 +23,12 @@ import {
   wrongLine,
 } from "./rules";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    santa: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     impostor: Impostor;

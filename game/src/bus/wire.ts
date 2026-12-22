@@ -11,13 +11,12 @@ export function joinFromWire(v: number): { kind: number; lift: number } | null {
   return { kind, lift: ((v >> 4) & 127) / 100 };
 }
 
-/** What another player rides or holds; in a car vcol is its paint, which can look like the tag. */
-export const joinOf = (c: { mode: string; interior: string; vcol: number }): ReturnType<typeof joinFromWire> =>
-  (c.mode === "walk" || c.mode === "ski") && !c.interior ? joinFromWire(c.vcol) : null;
+/** The JK another player rides or holds, 0 for none; in a car vcol is its paint, which can look like the tag. */
+export const joinKindOf = (c: { mode: string; interior: string; vcol: number }): number =>
+  (c.mode === "walk" || c.mode === "ski") && !c.interior && (c.vcol & JOIN_TAG_MASK) === JOIN_TAG ? c.vcol & 15 : 0;
 
-/** Sits in the village bus or a tour coach. */
 export function aboardBus(c: { mode: string; interior: string; vcol: number }): boolean {
-  const kind = joinOf(c)?.kind;
+  const kind = joinKindOf(c);
   return kind === JK.bus || kind === JK.coach;
 }
 

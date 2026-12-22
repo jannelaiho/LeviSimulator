@@ -8,7 +8,7 @@ import { registerAction, PRIORITY } from "../player/actions";
 import { seatsNear } from "../world/seats";
 import { AXLE_F, AXLE_R, buildLine, DOOR_Z, DWELL, pathAt, timetable, type BusLineRoute, type StopSpot } from "./route";
 import { isVirtualStop, stopKerb } from "../world/busStopKerb";
-import { aboardBus, joinOf, JK, JOIN_TAG, JOIN_TAG_MASK } from "./wire";
+import { aboardBus, joinKindOf, JK, JOIN_TAG, JOIN_TAG_MASK } from "./wire";
 import { remoteSeat } from "../net/remotes";
 import { stopShown } from "./stopNames";
 
@@ -168,7 +168,7 @@ export class BusLine {
     if (self !== id && this.ride && this.coaches[this.ride.ci] === c) ids.push(self);
     for (const r of this.o.net?.remotes.map.values() ?? []) {
       const q = r.cur;
-      if (r.id === id || !q || joinOf(q)?.kind !== JK.bus) continue;
+      if (r.id === id || !q || joinKindOf(q) !== JK.bus) continue;
       if (Math.hypot(q.x - c.x, q.z - c.z) < SEAT_SNAP) ids.push(r.id);
     }
     ids.sort(byId);

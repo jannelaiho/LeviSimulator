@@ -57,6 +57,10 @@ ok(
   promptHtml("<b>E</b>: Sit · <b>WASD</b>: stand up", true).includes('<b>WASD</b><i class="kc-sep">:</i> Stand up'),
   "WASD is a key and the words after a key start with a capital",
 );
+ok(
+  promptHtml("Change the music (now: Reggae (Dub Mix))", true) === 'Change the music <span class="pd">now: Reggae (Dub Mix)</span>',
+  "a detail with a name in brackets is one detail",
+);
 ok(promptHtml("Skis off (then <b>E</b> again)", true) === "Skis off (then <b>E</b> again)", "brackets around a key stay brackets");
 ok(
   promptHtml("<b>POLIISI!</b> Stop (<b>S</b>) · or floor it (bad idea)", true).endsWith('or floor it <span class="pd">bad idea</span>'),

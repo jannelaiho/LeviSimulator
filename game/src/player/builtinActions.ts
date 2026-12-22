@@ -173,7 +173,9 @@ function registerLiftActions(d: BuiltinDeps): void {
     focus: "static",
     label: (s) => {
       const lift = liftHere(s);
-      return lift ? `Ride ${escapeHtml(lift.name)}${escapeHtml(liftGateNote(lift)) || (s.stats.hasLiftPass ? "" : " (buy a lift pass)")}` : null;
+      return lift
+        ? `Ride ${escapeHtml(lift.name)}${s.stats.hasLiftPass || liftClosedReason(lift) ? "" : " (buy a lift pass)"}${escapeHtml(liftGateNote(lift))}`
+        : null;
     },
     at: (s) => liftEntry(s),
     run: (s, c) => {

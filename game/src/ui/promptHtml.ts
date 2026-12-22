@@ -1,7 +1,7 @@
 import { stripEmoji } from "./theme";
 
 const KEY_RE = /^(Hold )?([A-Z0-9]|WASD|Space|Shift|Esc|Enter|Tab|Backspace|Click|LMB|RMB|[←→↑↓]|[A-Z] ?\/ ?[A-Z])$/;
-const DETAIL = / \(([^()<>]+)\)/g;
+const DETAIL = / \(((?:[^()<>]|\([^()<>]*\))+)\)/g;
 const NEXT_KEY = / · (?=(?:Hold )?<b>)/;
 
 let lastIn = "",

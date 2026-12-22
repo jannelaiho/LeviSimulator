@@ -10,6 +10,8 @@ import { CLUB_PROPS } from "./clubProps";
 import { TUIKKU_PROPS } from "./tuikku";
 import { MEET_PROPS } from "./meetroom";
 import { AIRPORT_PROPS } from "../airport/props";
+import { ANIME_ENABLED } from "../flags";
+import { animeLamps, animeWallTones } from "../render/anime/lamps";
 
 const WALL_T = 0.12;
 import { mats, plane, shade, wpos, type Ctx } from "./buildKit";
@@ -177,7 +179,8 @@ function roomOwning(lay: InteriorLayout, o: { x: number; z: number }): Room | un
   return lay.rooms.find((r) => !r.outdoor && o.x >= r.x0 - 0.05 && o.x <= r.x1 + 0.05 && o.z >= r.z0 - 0.05 && o.z <= r.z1 + 0.05);
 }
 
-const SHADE_LAYERS = [0.04, 0.12, 0.24];
+const SHADE_LAYERS = ANIME_ENABLED ? [0.06] : [0.04, 0.12, 0.24];
+const ANIME_SHADE = 0.5;
 
 function contactShade(c: Ctx): void {
   const b = c.b;
@@ -1625,11 +1628,16 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
     if (fn) fn(c, p);
   }
   root.add(c.b.build(mats()));
+  if (ANIME_ENABLED) {
+    animeWallTones(root);
+    (mats().shade as THREE.MeshBasicMaterial).opacity = ANIME_SHADE;
+  }
   const doors = swingDoors(c);
 
   const lights: BuiltInterior["lights"] = [];
+  const lamps = ANIME_ENABLED ? animeLamps(lay) : lay.lights;
   for (let i = 0; i < ROOM_LIGHTS; i++) {
-    const d = lay.lights[i];
+    const d = lamps[i];
     const L = new THREE.PointLight(d?.color ?? "#ffffff", d ? d.i : 0, d?.dist ?? 1, 1.2);
     if (d) L.position.set(d.x, d.y, d.z);
     root.add(L);

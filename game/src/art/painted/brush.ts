@@ -49,7 +49,7 @@ vec3 sky(vec2 uv, vec3 raw) {
     vec2 c = q + off;
     vec4 cp = uViewProj * vec4(uCamWorld[3].xyz + vec3(sin(c.x) * cos(c.y), sin(c.y), -cos(c.x) * cos(c.y)) * 1000.0, 1.0);
     vec2 cuv = cp.xy / cp.w * 0.5 + 0.5;
-    if (cuv != clamp(cuv, 0.0, 1.0) || texture2D(tDepth, cuv).r < 0.99999) continue;
+    if (cuv != clamp(cuv, 0.0, 1.0) || texture2D(tDepth, cuv).r < 0.99999 || air(texture2D(tColor, cuv).a) > 0.5) continue;
     vec3 k = paintAt(cuv) * (1.0 + (st.a - 0.5) * 0.035 + (st.b - 0.5) * 0.02);
     best = i == 0 ? k : mix(best, k, smoothstep(0.03, 0.09, abs(lum(best) - lum(raw))));
   }

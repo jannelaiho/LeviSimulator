@@ -32,6 +32,7 @@ import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type Wir
 import { bathingOnWire, xcFromWire } from "./protocol";
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim";
 import { toLook } from "./identity";
+import { type NameBox, nameRank, newNameBox, thinNames } from "./nameCrowd";
 import { titleOfLook } from "../titles/ladder";
 import { emoteFromBits, remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose";
@@ -48,6 +49,7 @@ import { feetDrop } from "../world/drawnRoofs";
 import { seatHeightAt } from "../world/seats";
 import { climbFromWire, onTopOfSomething, remoteClimbKind, remoteClimbPose } from "../player/climbPose";
 import { bareLook } from "../npc/look";
+import { LOD } from "../npc/common";
 
 export interface CarPose {
   x: number;
@@ -264,7 +266,17 @@ function vehicleProp(kind: (typeof VEHICLES)[number], color: number): THREE.Grou
   return g;
 }
 
-function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; redraw: (n: string) => void } {
+interface Tag {
+  sprite: THREE.Sprite;
+  redraw: (n: string) => void;
+  /** the part of the sprite's width that the plate fills */
+  plate: number;
+}
+const PLATE_H = 44 / 64;
+const NAME_FADE = 10;
+const _tagAt = new THREE.Vector3();
+
+function makeTag(nick: string, jacket: THREE.Color): Tag {
   const cv = document.createElement("canvas");
   cv.width = 256;
   cv.height = 64;
@@ -279,11 +291,13 @@ function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; red
   const sprite = new THREE.Sprite(mat);
   sprite.renderOrder = 999;
   sprite.center.set(0.5, 0);
-  const redraw = (n: string) => {
+  const tag: Tag = { sprite, plate: 1, redraw: () => {} };
+  tag.redraw = (n: string) => {
     const g = cv.getContext("2d")!;
     g.clearRect(0, 0, 256, 64);
     g.font = "bold 30px system-ui, sans-serif";
     const w = Math.min(250, g.measureText(n).width + 52);
+    tag.plate = w / 256;
     const x0 = (256 - w) / 2;
     g.fillStyle = "rgba(10,14,24,0.62)";
     g.beginPath();
@@ -298,8 +312,8 @@ function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; red
     g.fillText(n, x0 + 38, 33, w - 44);
     tex.needsUpdate = true;
   };
-  redraw(nick);
-  return { sprite, redraw };
+  tag.redraw(nick);
+  return tag;
 }
 
 function makeTitle(parent: THREE.Sprite): {
@@ -415,7 +429,11 @@ export class RemotePlayer {
   sceneGeneration = 0;
   private outsideScene = true;
   readonly group = new THREE.Group();
-  private tag: { sprite: THREE.Sprite; redraw: (n: string) => void };
+  private tag: Tag;
+  private tagOpacity = 0;
+  private nameShown = 1;
+  readonly nameBox = newNameBox();
+  talking = false;
   private title: {
     sprite: THREE.Sprite;
     set: (ladder: string) => void;
@@ -1101,9 +1119,42 @@ export class RemotePlayer {
     const h = Math.max(0.4, Math.min(14, dist * 0.055));
     sp.scale.set(h * 4, h, 1);
     const op = dist < 90 ? 1 : Math.max(0, 1 - (dist - 90) / 260);
+    this.tagOpacity = op;
+    this.showTag();
+  }
+
+  private showTag(): void {
+    const sp = this.tag.sprite;
+    const op = this.tagOpacity * this.nameShown;
     sp.material.opacity = op;
     this.title.sprite.material.opacity = op;
     sp.visible = !this.noTag && op > 0.02;
+  }
+
+  /** false when there is no name to show or it is behind the camera */
+  boxName(view: THREE.Matrix4, projection: THREE.Matrix4, dist: number): boolean {
+    if (!this.group.visible || this.noTag || this.tagOpacity <= 0.02) return false;
+    const sp = this.tag.sprite;
+    _tagAt.copy(sp.position).applyMatrix4(view);
+    const depth = -_tagAt.z;
+    if (depth < 0.1) return false;
+    const px = projection.elements[0] / depth;
+    const py = projection.elements[5] / depth;
+    const b = this.nameBox;
+    const h = sp.scale.y * (this.title.sprite.visible ? 1.5 : PLATE_H);
+    b.halfW = (sp.scale.x * this.tag.plate * px) / 2;
+    b.halfH = (h * py) / 2;
+    b.x = _tagAt.x * px;
+    b.y = (_tagAt.y + (sp.scale.y * (1 - PLATE_H)) / 2) * py + b.halfH;
+    b.keep = this.talking;
+    b.rank = nameRank(dist, b.shown, this.talking);
+    return true;
+  }
+
+  fadeName(dt: number): void {
+    const to = this.nameBox.shown ? 1 : 0;
+    this.nameShown += (to - this.nameShown) * (1 - Math.exp(-NAME_FADE * dt));
+    this.showTag();
   }
 
   update(
@@ -1182,6 +1233,7 @@ export class RemotePlayers {
   private view = new THREE.Matrix4();
   private frustum = new THREE.Frustum();
   private selfId = 0;
+  private readonly names: NameBox[] = [];
   onDrawn?: (dt: number) => void;
   localCar: (() => CarPose | null) | null = null;
   private carOf = (id: number): CarPose | null => (id === this.selfId ? (this.localCar?.() ?? null) : (this.map.get(id)?.car ?? null));
@@ -1250,6 +1302,8 @@ export class RemotePlayers {
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
     this.batch.glow.value = 0.08 + 0.25 * dark;
     const now = this.serverNow();
+    this.batch.cam.copy(this.camPos);
+    this.batch.liteR2 = LOD.full ** 2;
     this.batch.begin();
     const riders: RemotePlayer[] = [];
     for (const r of this.map.values()) {
@@ -1259,6 +1313,11 @@ export class RemotePlayers {
     }
     for (const r of riders) r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.frustum, this.carOf);
     this.batch.end();
+    let named = 0;
+    for (const r of this.list)
+      if (r.boxName(camera.matrixWorldInverse, camera.projectionMatrix, this.camPos.distanceTo(r.head))) this.names[named++] = r.nameBox;
+    thinNames(this.names, named);
+    for (const r of this.list) r.fadeName(dt);
     this.onDrawn?.(dt);
   }
 }

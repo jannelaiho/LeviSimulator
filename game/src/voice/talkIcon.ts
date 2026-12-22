@@ -136,6 +136,7 @@ export class TalkIcons {
     const rate = on ? FADE_IN : FADE_OUT;
     m.fade += ((on ? 1 : 0) - m.fade) * Math.min(1, this.dt * rate);
     if (!on && m.fade < 0.02) m.fade = 0;
+    r.talking = m.fade > 0;
     const tag = r.visible ? r.tagSprite : this.o.interiorTag(id);
     if (!tag || m.fade === 0) {
       m.sprite.visible = false;

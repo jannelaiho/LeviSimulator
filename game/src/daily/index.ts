@@ -158,8 +158,9 @@ export class Daily {
   }
 
   now(): number {
-    const { client, remotes } = this.o.net;
-    return (client.isOnline && remotes.clockKnown() ? remotes.serverNow() : remotes.serverDate()) + this.offset;
+    const { remotes } = this.o.net;
+    // the server's clock runs on for a while after a drop, so a changed device clock opens no new day before the reconnect
+    return (remotes.clockKnown() ? remotes.serverNow() : remotes.serverDate()) + this.offset;
   }
 
   streak(): StreakView {

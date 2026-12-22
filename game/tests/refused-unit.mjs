@@ -33,11 +33,13 @@ globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 globalThis.location = { search: "", protocol: "https:", host: "levi.test" };
 let serve = () => {};
 const urls = [];
+const sockets = [];
 globalThis.WebSocket = class {
   static OPEN = 1;
   readyState = 1;
   constructor(url) {
     urls.push(url);
+    sockets.push(this);
     after(() => serve(this), 1);
   }
   send() {}
@@ -108,9 +110,18 @@ const triesIn = (ms) => {
   nc.start();
   const n = triesIn(HOUR);
   ok(n < 50, `a server that lets the player in and closes again is not called without end (${n} in an hour)`);
+  serve = (ws) => (welcome(ws), after(() => ws.cut(), 14_000));
+  const silent = triesIn(HOUR);
+  ok(silent < 50, `nor one that goes silent after its welcome (${silent} in an hour)`);
   serve = welcome;
   pass(200_000);
   ok(nc.isOnline, "and the player is back once it keeps them");
+  nc.switchRoom("levi-2");
+  pass(100);
+  sockets.at(-1).cut();
+  const n2 = urls.length;
+  pass(1100);
+  ok(urls.length === n2 + 1, "a drop after changing room starts again from a quick retry");
   pass(60_000);
   serve = (ws) => ws.cut();
   const at = urls.length;

@@ -47,7 +47,8 @@ const FX =
   FX_LOOT | FX_ROBBERY | FX_DROPS | FX_GROUPCALL | FX_EMOTE_EXT | FX_NPCS | FX_CROWD | FX_BEARS | FX_SKIERS | FX_ANIMALS | FX_HUNTERS | FX_TALK | FX_AUDIENCE;
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60, 60, 60, 60, 60, 120, 180];
-const STEADY_MS = 10_000;
+// longer than it takes to notice a server that went silent after its welcome
+const STEADY_MS = 20_000;
 // a weak connection that keeps dropping still comes back at once, within the room's grace
 const FREE_BOUNCES = 4;
 const PONG_TIMEOUT_MS = 13_000;
@@ -156,7 +157,7 @@ export class NetClient {
     this.stopped = false;
     this.fatal = false;
     this.room = this.wanted = cleanRoom(room) || DEFAULT_ROOM;
-    this.fails = 0;
+    this.fails = this.bounces = 0;
     this.hops = 0;
     this.open();
   }
@@ -171,7 +172,7 @@ export class NetClient {
 
   switchRoom(room: string): void {
     this.room = this.wanted = room;
-    this.fails = 0;
+    this.fails = this.bounces = 0;
     this.hops = 0;
     this.drop();
     this.forgetSlot();

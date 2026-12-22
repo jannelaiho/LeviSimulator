@@ -14,10 +14,9 @@ Usage:
 --repo OWNER/REPO names the target repository; it defaults to the checkout's GitHub repository.
 
 Use only after the pull request's local checks and an independent no-blocking-findings review.
---rebased-after-review permits a rebase after review when the old reviewed patch and the
-current PR patch have the same stable patch id, or when the reviewed patch applies to the
-new base without a conflict and gives exactly the head's files (main changed lines next to
-the branch's own). A conflict resolved by hand in Markdown (not CLAUDE.md, AGENTS.md or .claude/) or in a shared e2e test list
+--rebased-after-review permits a rebase after review when the reviewed patch applies to the
+new base without a conflict and gives exactly the head's files (equal patch ids are not enough: they ignore where in a file a
+line sits). A list that .gitattributes on main marks merge=union may hold the lines of both sides in either order. A conflict resolved by hand in Markdown (not CLAUDE.md, AGENTS.md or .claude/) or in a shared e2e test list
 (covers.json, known-failures.txt) that is exactly git's union of both sides, or a Markdown-only difference, keeps the review
 too; any other hand-resolved conflict or change still requires a review of the current head.
 A review posted while the pull request was based on another branch records the commit it was compared with. After the
@@ -25,7 +24,8 @@ parent is squash-merged and the pull request's own commits are moved to main, th
 the same rule compares exactly the change the reviewer saw. That does not hold when main was merged into it after that commit;
 then, and when only the base moved to main, the merge must land nothing but the reviewed change, or it is refused.
 --tested-sha (with the stable patch id from the same record as --tested-patch) stands in for --checks-passed:
-the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above
+the commit on which `npm run test:pr` passed must be the head, or carry the same patch by the rule above (by its patch id when
+that commit was never pushed)
 (a Markdown-only difference or conflict resolution also counts; test list changes do not).
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
@@ -218,22 +218,14 @@ if [ "$comment_only" = true ]; then
 fi
 current_patch=$(git -C "$worktree" diff --binary "$head_base" "$head_sha" |
   git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
-# same_patch OLD [OLD_BASE]: whether the change OLD made to its base (its merge base with main by default) is the head's change. Answers 0 when the verbatim patch
-# ids match (a plain patch id ignores whitespace, which can change what code does), or when git, applying OLD's patch to the head's base with no conflict, builds exactly the head's tree
-# (main changed lines next to the branch's own); 1 when that replay conflicts; 2 when the head differs. A conflict
+# same_patch OLD [OLD_BASE]: whether the change OLD made to its base (its merge base with main by default) is the head's change. Answers 0 when git, applying OLD's patch to the head's base with no conflict, builds exactly the head's tree
+# (patch ids would not do: they ignore where in a file a line sits); 1 when that replay conflicts; 2 when the head differs. A conflict
 # resolved by hand can place or change lines in ways a patch comparison does not see, so it does not count, except in
 # Markdown, or a shared e2e test list whose lines all come from the two sides (delta_in_conflicts).
 comment_fix_ok=false
 delta_kind=lists
-# Hand edits that keep a review: Markdown that is not an agent rule, and, in a conflict resolution only, the shared e2e test
+# Hand edits that keep a review: documents (doc_path), and, in a conflict resolution only, the shared e2e test
 # lists when each resolved line comes from one side of the conflict.
-doc_path() {
-  case "$1" in
-    CLAUDE.md|AGENTS.md|*/CLAUDE.md|*/AGENTS.md|.claude/*|*/.claude/*|docs/agent-*.md) return 1 ;;
-    *.md) return 0 ;;
-  esac
-  return 1
-}
 list_path() {
   case "$1" in
     game/tests/e2e/covers.json|game/tests/e2e/known-failures.txt) return 0 ;;
@@ -254,6 +246,14 @@ docs_delta() {
 }
 # list_resolution_ok PATH REVIEWED OLD_BASE: the resolved list is exactly git's union of the two sides, in either order.
 list_resolution_ok() {
+  sides_tmp=$(mktemp "${TMPDIR:-/tmp}/sides.XXXXXX") || return 1
+  resolved_tmp=$sides_tmp.resolved
+  resolution=0
+  is_union "$@" || resolution=1
+  rm -f "$sides_tmp" "$resolved_tmp" "$sides_tmp".theirs "$sides_tmp".base "$sides_tmp".ours
+  return "$resolution"
+}
+is_union() {
   mode=$(git -C "$worktree" ls-tree "$head_tree" -- "$1" | cut -d' ' -f1)
   [ "$mode" = 100644 ] || return 1
   git -C "$worktree" show "$head_tree:$1" >"$resolved_tmp" || return 1
@@ -265,12 +265,20 @@ list_resolution_ok() {
   git merge-file --union -p "$sides_tmp.theirs" "$sides_tmp.base" "$sides_tmp.ours" >"$sides_tmp" || return 1
   cmp -s "$sides_tmp" "$resolved_tmp"
 }
+# union_order_delta REPLAYED_TREE HEAD_TREE REVIEWED OLD_BASE: git joined both sides of merge=union lists by itself, and the head holds
+# the same lines in the other order, as after a conflict GitHub reported there was resolved by hand.
+union_order_delta() {
+  changed=$(git -C "$worktree" diff-tree -r --name-only "$1" "$2") || return 1
+  [ -n "$changed" ] || return 1
+  printf '%s\n' "$changed" | while IFS= read -r path; do
+    union=$(git --attr-source="$main_sha" -C "$worktree" check-attr merge -- "$path") || exit 1
+    case "$union" in *': merge: union') ;; *) exit 1 ;; esac
+    list_resolution_ok "$path" "$3" "$4" || exit 1
+  done
+}
 # delta_in_conflicts REPLAYED_TREE HEAD_TREE CONFLICTS REVIEWED OLD_BASE: the replay conflicted only in paths a hand resolution may
 # touch, and the head differs from the conflicted replay only there.
 delta_in_conflicts() {
-  resolved_tmp=$(mktemp "${TMPDIR:-/tmp}/resolved.XXXXXX")
-  sides_tmp=$(mktemp "${TMPDIR:-/tmp}/sides.XXXXXX")
-  ok=0
   printf '%s\n' "$3" | while IFS= read -r path; do
     if doc_path "$path"; then
       mode=$(git -C "$worktree" ls-tree "$2" -- "$path" | cut -d' ' -f1)
@@ -280,9 +288,7 @@ delta_in_conflicts() {
     else
       exit 1
     fi
-  done || ok=1
-  rm -f "$resolved_tmp" "$sides_tmp" "$sides_tmp".theirs "$sides_tmp".base "$sides_tmp".ours
-  [ "$ok" = 0 ] || return 1
+  done || return 1
   changed=$(git -C "$worktree" diff-tree -r --name-only "$1" "$2") || return 1
   [ -n "$changed" ] || return 1
   printf '%s\n' "$changed" | while IFS= read -r path; do
@@ -291,8 +297,6 @@ delta_in_conflicts() {
 }
 same_patch() {
   old_base=${2:-$(git -C "$worktree" merge-base "$main_sha" "$1")}
-  old_patch=$(git -C "$worktree" diff --binary "$old_base" "$1" | git -C "$worktree" patch-id --verbatim | cut -d' ' -f1)
-  [ -z "$old_patch" ] || [ "$old_patch" != "$current_patch" ] || return 0
   head_tree=$(git -C "$worktree" rev-parse "$head_sha^{tree}") || return 2
   replay_status=0
   replayed=$(git -C "$worktree" merge-tree --write-tree --name-only --merge-base="$old_base" "$head_base" "$1") ||
@@ -306,6 +310,7 @@ same_patch() {
   fi
   [ "${replayed%%"$NL"*}" = "$head_tree" ] && return 0
   docs_delta "${replayed%%"$NL"*}" "$head_tree" && return 0
+  [ "$delta_kind" = lists ] && union_order_delta "${replayed%%"$NL"*}" "$head_tree" "$1" "$old_base" && return 0
   # Only a review survives a comment-only fix: test:pr also checks formatting, which a comment can break.
   [ "$comment_fix_ok" = true ] && sh "$(dirname "$0")/comment-only-delta.sh" "$worktree" "${replayed%%"$NL"*}" "$head_tree" || return 2
 }
@@ -403,18 +408,19 @@ elif [ -n "$reviewed_base" ]; then
   need_only_reviewed "$main_sha" "$when_conflict"
 fi
 # The test record names the commit test:pr passed on and that commit's patch id. The commit may never have been
-# pushed (tested, then rebased), so a matching patch id is enough; otherwise the commit must replay to the head.
-if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head_sha" ] &&
-  { [ -z "$tested_patch" ] || [ "$tested_patch" != "$current_patch" ]; }; then
+# pushed (tested, then rebased): then a matching patch id is enough; otherwise the commit must replay to the head.
+if [ "$docs_only" != true ] && [ -n "$tested_sha" ] && [ "$tested_sha" != "$head_sha" ]; then
   same=2
   if git -C "$worktree" cat-file -e "$tested_sha^{commit}" 2>/dev/null; then
     same=0
     comment_fix_ok=false
     delta_kind=docs
     same_patch "$tested_sha" || same=$?
+  elif [ -n "$tested_patch" ] && [ "$tested_patch" = "$current_patch" ]; then
+    same=0
   fi
   [ "$same" = 0 ] ||
-    refuse "the head changed after test:pr passed on $tested_sha; run npm run test:pr from game/ again on the head $head_sha"
+    refuse "the head changed after test:pr passed on $tested_sha; run npm run test:pr from game/ again on the head $head_sha (npm run test:fix -- $tested_sha is enough when the newest test:pr record is for that commit)"
 fi
 [ "$head_repo" = "$repo" ] && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
 remote_sha=$(github_retry 'read the remote branch' git -C "$worktree" ls-remote origin "$remote_ref") || exit 2

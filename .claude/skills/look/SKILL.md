@@ -37,7 +37,7 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--yaw`, `--dist`, `--pitch` | Camera for every stop. The yaw is the player's: forward is `(-sin yaw, -cos yaw)`, and the camera sits behind. Default yaw 0 |
 | `--date YYYY-MM-DD[THH:MM]` | Day of the year, for the season and the sun (`?date=`; also `MM-DD`). The optional `THH:MM` is the Helsinki wall-clock time on that date for the date parser (default 12:00); the game-world time of day is the separate `--time` |
 | `--time HH:MM` | World time of day. Offline (no Worker) it is set directly instead of waiting for the shared clock |
-| `--weather <name>` | Holds the game's own weather at one moment, with the daylight and wind that go with it: `clear`, `overcast` (the most cloud the game has without snow, about half), `lightsnow`, `snow`, `heavysnow`. Village aurora and snowstorm events are left out while it is held; without it a picture taken after a time jump can still show the last event fading |
+| `--weather <name>` | Holds the game's own weather at one moment, with the daylight and wind that go with it: `clear`, `overcast` (the most cloud the game has without snow, about half), `lightsnow`, `snow`, `heavysnow`, and `storm` (a blizzard at full strength). Village aurora and snowstorm events are left out while it is held; without it a picture taken after a time jump can still show the last event fading |
 | `--size WxH` | Viewport in CSS pixels (default 1280x720, phone 844x390). A small viewport makes a normal or high graphics picture cheap on software WebGL |
 | `--dpr n` | Device pixel ratio (default 1, phone 2). `--size 640x360 --dpr 2` gives a readable 1280x720 HUD picture. Under `run.sh` the harness sets it with `E2E_SCALE` instead |
 | `--freeze` | Renders the picture itself, with the game's own drawing held off. With `--settle 0` the last `--do` and the render share one page call with no frame between, which catches an effect shorter than a software frame (about a second), such as breath or ski spray; a last `wait:` or `frames:` does not count. A `--do` that needs the game to run on (entering a venue, a teleport) wants the default settling. Needs software WebGL: on a Mac put `E2E_RENDER=software` in front of the whole command, `E2E_RENDER=software sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. Not with `--perf` or `--roots` |
@@ -83,6 +83,19 @@ sh tests/e2e/gate.sh node tests/e2e/rooms.mjs /tmp/rooms --room v12 --room "v40@
 - By hand: `npm run dev`, then `/rooms.html?room=v12&hour=23&gfx=low&style=manga` (`people=0` for an empty room).
 - It leaves out the player, the HUD, steam, the sauna's ice-hole water, a club's house lights at closing time and anything a feature adds to a room at run time. Check the final result once with `look.mjs --venue`.
 
+`gallery.html` (every person and animal in a row) and `rooms.html` exist only on the dev server (`npm run dev`). A built
+preview silently opens the game at those addresses instead.
+
+## Moving pictures
+
+To picture movement at speed, leave out `--freeze`, hold a key down in `--do` and let some frames pass:
+
+```sh
+--do "L.setup.ski()" --do wait:2000 --do "void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))" --do frames:40 --shot moving
+```
+
+The key stays down for the pictures after it, until a `keyup` of the same code.
+
 ## Before and after pairs
 
 Give both runs the same `--seed 1` and the same other options, each on its own frozen build. Without it the
@@ -100,6 +113,8 @@ differs is the change. The random numbers come from the seed and every frame is 
 One line of JSON per stop (per picture with several `--shot`): `stop`, `x`, `z`, `low`, `phone`, `cam` (the camera's real distance from the player
 in metres), `rig` (the distance asked for), `shot` (the path, with the `calls` and `triangles` of that picture) and, with `--perf`, `frames`, `medianMs`, `p90Ms`,
 `worstMs`, `calls` and `triangles` (medians per frame), `textures` and `geometries` (the renderer's counts).
+On stderr, a run that spends over a minute on one step says which step, and how much memory the browser holds. In the cloud a
+run stops with an `error` that names the step and the memory when under 1.5 GB is left on the machine, instead of hanging or crashing the page.
 A last line `{"errors": …}` or `{"error": …}` and exit code 1 mean page errors or a failed step.
 A shader that does not compile is a page error and comes first in `errors`; its picture is not worth reading.
 

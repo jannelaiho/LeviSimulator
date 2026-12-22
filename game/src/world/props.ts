@@ -1539,6 +1539,7 @@ export class Props {
     const [x, z] = best;
     const g = this.y(x, z);
     this.put(P.spruce(7, hiDetail()), x, z, 0, { s: 12 / 5, builder: this.far });
+    litSpruces.push(x, z, 12);
     const tree = artValue("squareTree", { lean: () => 0, starY: 12.3 });
     litSpruces.push(x, z, 12);
     this.glowB
@@ -2752,6 +2753,7 @@ export class Props {
       emissiveIntensity: 0.25,
     });
     applyGlow(signMat, glowU, this.hf.half, { scale: 0.8 });
+    artMaterial("signs", signMat);
     this.signMat = signMat;
     this.sm.texture.anisotropy = 8;
     this.mapMat = new THREE.MeshLambertMaterial({

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
 
 const out = await build({
   stdin: { contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts";`, resolveDir: process.cwd(), loader: "ts" },
@@ -178,6 +179,133 @@ const first = `?style=${ART_STYLES[0].id}`;
   ok(plain.calls === "airport,spawnNear" && !plain.stays, `a usual start lets the arrival place the player: ${JSON.stringify(plain)}`);
 }
 
+{
+  const bundle = await build({
+    stdin: {
+      contents: `export * from "./src/art/styles.ts"; export { watchContextLoss } from "./src/render/contextLoss.ts";`,
+      resolveDir: process.cwd(),
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    loader: { ".css": "text" },
+    write: false,
+    logLevel: "silent",
+  });
+  const STYLE = "levisim.gfx.style";
+  const [anime, manga] = ART_STYLES;
+  installBrowserStubs();
+  const stub = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  let page = null;
+  let visits = 0;
+  let now = 1e12;
+  const realNow = Date.now;
+  Date.now = () => now;
+  console.warn = () => {};
+  stub("setTimeout", (fn) => ((page.reload = fn), 1));
+  stub("history", { state: null, replaceState: (_s, _t, href) => go(href) });
+  const go = (href) => {
+    globalThis.location = { href, search: new URL(href).search, reload: () => page.close(), replace: (to) => (page.close(), go(to)) };
+  };
+  const player = (saved, href = "https://x.fi/") => {
+    stub("localStorage", memStorage());
+    stub("sessionStorage", memStorage());
+    if (saved) localStorage.setItem(STYLE, saved);
+    go(href);
+  };
+  const visit = async (touch = true) => {
+    const on = {};
+    const listen = (name, fn) => (on[name] ??= []).push(fn);
+    const fire = (name) => on[name]?.forEach((fn) => fn({ preventDefault() {} }));
+    globalThis.addEventListener = listen;
+    globalThis.document = {
+      hidden: false,
+      documentElement: { dataset: {} },
+      body: { append() {} },
+      createElement: () => ({ style: {}, querySelector: () => ({ addEventListener() {} }), append() {} }),
+      addEventListener: listen,
+    };
+    page = { close: () => fire("pagehide") };
+    const m = await import(`data:text/javascript;base64,${Buffer.from(`${bundle.outputFiles[0].text}\n//${visits++}`).toString("base64")}`);
+    for (const s of m.ART_STYLES) s.load = async () => ({ default: {} });
+    await m.loadArtStyle(touch);
+    m.watchContextLoss({ addEventListener: listen }, () => {});
+    const here = page;
+    return {
+      ...m,
+      style: m.activeStyle(),
+      notice: m.takeStyleNotice(),
+      hide: () => ((document.hidden = true), fire("visibilitychange")),
+      loseThenDie: () => fire("webglcontextlost"),
+      lose: () => (fire("webglcontextlost"), here.reload?.()),
+    };
+  };
+  const low = () => localStorage.getItem("levisim.gfx.min") === "1";
+
+  for (const href of ["https://x.fi/", `https://x.fi/?a=1&style=${anime.id}`]) {
+    player(anime.id, href);
+    (await visit()).lose();
+    const second = await visit();
+    ok(second.style === anime.id && !second.notice, `one graphics crash keeps the style (${href})`);
+    second.lose();
+    const third = await visit();
+    ok(third.style === "today" && localStorage.getItem(STYLE) === null, `two graphics crashes go back to today's look (${href})`);
+    ok(third.notice?.includes(anime.name), `the player is told which style crashed (${href}): ${third.notice}`);
+    ok(!location.search.includes("style"), `the style leaves the address (${href})`);
+    ok(!low(), `the style is blamed before the graphics setting (${href})`);
+    page.close();
+    const later = await visit();
+    ok(later.style === "today" && !later.notice, `today's look stays and the notice is shown once (${href})`);
+    later.lose();
+    ok(low(), `a crash in today's look then forces the lightest graphics (${href})`);
+  }
+
+  player(anime.id);
+  await visit();
+  ok((await visit()).style === anime.id, "a page that died on a phone once reopens in the style");
+  const dead = await visit();
+  ok(dead.style === "today" && dead.notice, "a page that died on a phone twice goes back to today's look");
+
+  player(anime.id);
+  (await visit()).loseThenDie();
+  ok((await visit()).style === anime.id, "a phone that kills the page right after losing the graphics counts as one crash");
+
+  player(anime.id);
+  await visit(false);
+  await visit(false);
+  ok((await visit(false)).style === anime.id, "two open windows on a computer are not taken for crashes");
+
+  player(anime.id);
+  (await visit()).hide();
+  (await visit()).hide();
+  ok((await visit()).style === anime.id, "a page dropped in the background is not a crash");
+
+  player(anime.id);
+  (await visit()).lose();
+  now += 11 * 60 * 1000;
+  (await visit()).lose();
+  ok((await visit()).style === anime.id, "crashes more than ten minutes apart keep the style");
+
+  player(anime.id);
+  (await visit()).lose();
+  (await visit()).switchStyle(manga.id, false);
+  (await visit()).lose();
+  ok((await visit()).style === manga.id, "a newly picked style starts with a clean slate");
+
+  player(anime.id, "https://x.fi/?style=today");
+  ok((await visit()).style === "today" && localStorage.getItem(STYLE) === null, "?style=today forgets the saved style");
+  localStorage.setItem(STYLE, anime.id);
+  (await visit()).switchStyle("today", false);
+  ok(localStorage.getItem(STYLE) === null, "picking today's look while it shows forgets the saved style");
+
+  player();
+  for (let i = 0; i < 2; i++) (await visit()).lose();
+  const plain = await visit();
+  ok(low() && plain.style === "today" && !plain.notice, "today's look keeps its own steps after crashes");
+  Date.now = realNow;
+}
+
 const src = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src");
 const IMPORT = /^\s*(?:import|export)(?!\s+type\b)\s*(?:([^;'"]*?)\sfrom\s*)?["'](\.[^"']+)["']/gm;
 const typesOnly = (names) =>
@@ -243,14 +371,41 @@ ok(painted(M.drawBubble, new M.MeshLambertMaterial(), "lambert").includes("disca
 for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M.PointsMaterial, sprite: M.SpriteMaterial }))
   ok(painted(M.drawSpark, new Type(), lib).includes("discard"), `the manga look reaches ${lib} sparks`);
 for (const [lib, Type] of Object.entries({ basic: M.MeshBasicMaterial, points: M.PointsMaterial }))
-  ok(painted(M.drawLampPool, new Type(), lib).includes("gl_FragColor.a = 0.26"), `the manga look reaches ${lib} lamp pools`);
+  ok(painted(M.drawLampPool, new Type(), lib).includes("gl_FragColor.a = 0.05"), `the manga look reaches ${lib} lamp pools`);
 {
   const m = new M.MeshLambertMaterial();
   m.onBeforeCompile = (sh) => (sh.fragmentShader += "// dirt");
+  const beast = new M.MeshLambertMaterial();
+  const grain = "diffuseColor.rgb *= furGrain(vCoat);";
+  ok(fs.readFileSync(path.join(src, "npc/beast/material.ts"), "utf8").includes(grain), "the animals' fur line is the one the manga look replaces");
+  beast.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", grain));
+  const coat = painted(M.drawAnimal, beast, "lambert");
+  ok(
+    !coat.includes("furGrain") && coat.indexOf("furNoise( tuft )") < coat.indexOf("#define MANGA_KEY"),
+    "the manga look swaps fur grain for tufts before it lights the animal",
+  );
   ok(painted(M.drawThing, m, "lambert").endsWith("// dirt"), "the manga look keeps a material's own shader change");
   const beam = new M.ShaderMaterial({ fragmentShader: fs.readFileSync(path.join(src, "events/beacons.ts"), "utf8") });
   M.drawBeacon(beam);
   ok(beam.fragmentShader.includes("fract(vY * 45.0)"), "the manga look finds the last line of the mission beam's shader");
+}
+
+{
+  const text = fs.readFileSync(path.join(src, "art/manga/screen.ts"), "utf8");
+  const when = /if \( (g\.a > 0\.03 .*) \) \{/.exec(text)?.[1];
+  const mark = /step\( ([\d.]+), g\.b \)/.exec(text)?.[1];
+  ok(when && mark, "the ink pass still draws ground marks in a pool of light");
+  const isGround = new Function("g", `return ${when};`);
+  const pool = 0.05;
+  const ground = fs.readFileSync(path.join(src, "art/manga/ground.ts"), "utf8");
+  const blue = Number(/1\.0 - ink, ([\d.]+) \* mgPlain/.exec(ground)?.[1]);
+  ok(isGround({ r: 1, g: 0, b: blue, a: pool }) && blue > Number(mark), "a tyre rut in a headlight beam is ink");
+  ok(isGround({ r: 1, g: 1, b: 0, a: pool }) && 0 < Number(mark), "bare snow in a headlight beam is paper");
+  ok(!isGround({ r: 1, g: 1, b: 1, a: pool }), "a white lens in its own glow is not taken for a tyre rut");
+  ok(!isGround({ r: 1, g: 1, b: blue, a: 0.35 }) && !isGround({ r: 1, g: 1, b: blue, a: 0 }), "only ground in a pool of light is drawn by its marks alone");
+  const red = Number(/vec3\( ([\d.]+), 1\.0, 1\.0 \) \);/.exec(fs.readFileSync(path.join(src, "art/manga/patch.ts"), "utf8"))?.[1]);
+  ok(red < 1 && Math.sqrt(red) > 0.985 && !isGround({ r: red, g: 0.9, b: 0.72, a: 0.23 }), "a cream lens under a street lamp is not taken for a tyre rut");
+  ok(ground.includes(`gl_FragColor = vec4(0.0, m, ${blue} * m, 1.0);`), "a fresh track flips the mark under it as well as the ink");
 }
 
 if (bad) process.exit(1);

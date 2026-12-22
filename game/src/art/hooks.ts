@@ -6,6 +6,8 @@ import type { SlimBloomPass } from "../render/bloom";
 import type { MapLook } from "../maps/mapPaint";
 import type { Part } from "../world/mesh";
 import type { SkyPalette } from "../world/sky";
+import type { Builder } from "../world/roofs";
+import type { Pt } from "../types";
 import type { MatClass } from "../interiors/geo";
 import type { InteriorLayout } from "../interiors/layoutTypes";
 
@@ -34,6 +36,10 @@ export interface ArtMaterials {
   walls: THREE.MeshLambertMaterial;
   logs: THREE.MeshLambertMaterial;
   roofs: THREE.MeshLambertMaterial;
+  /** Doors, window frames, ledges, balconies and everything else fixed to a building. */
+  fittings: THREE.MeshLambertMaterial;
+  /** Every board with writing on it: venue names, shop fronts, hanging signs, street and piste signs. */
+  signs: THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
   flames: THREE.MeshBasicMaterial;
   /** Paint, metal and cloth of what moves: vehicles, helicopters, lift chairs and the props of events. Called for each material. */
   things: THREE.Material;
@@ -80,6 +86,8 @@ export interface ArtMaterials {
   animals: THREE.MeshLambertMaterial;
   outline: THREE.ShaderMaterial;
   picture: THREE.ShaderMaterial;
+  /** The glow in front of the venue signs; it goes through `lampHalos` first. */
+  signHalo: THREE.PointsMaterial;
 }
 
 export interface ArtShaders {
@@ -103,10 +111,25 @@ export interface ArtValues {
   parkedPart: Part & { role: Role };
   roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
   shadow: { size: number; bias: number; normalBias: number; radius: number };
+  buildings: {
+    /** Null keeps today's paint. */
+    wallColor: ((id: string, today: THREE.Color) => THREE.Color) | null;
+    trimColor: ((wall: THREE.Color) => THREE.Color) | null;
+    /** The longest flat piece fixed to a wall, so that ledges and glass can follow a bent wall. */
+    ledgeM: number;
+    /** Icicles, log ends, specks in the plaster and the modelled eaves on the square, which hang on an unbent roof. */
+    trinkets: boolean;
+    /** How far away window frames and sills are drawn, in metres. */
+    trimRangeM: number;
+  };
   /** `renderOrder` of the signs in a room: above 4 draws them after glass, beams and haze. */
   signOrder: number;
   /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
   squareTree: { lean(height: number): number; starY: number };
+  /** How many of today's snowflakes are drawn, 0 to 1. */
+  flakeShare: number;
+  /** How much higher a low sun shades than it stands, so that cast shadows show on level snow. 0 is the real sun. */
+  sunLift: number;
   /** `allowed` is the player's own setting; `line` is 0 on tiers where today's look has no outlines. */
   outline: { line: number; lineFar: number; ao: number; allowed: boolean };
   /** How far a snowstorm event pulls the fog to its own blue-white, 0 to 1. */
@@ -119,8 +142,21 @@ export interface ArtValues {
   body: BodyData;
   /** The colours and run lines of both maps. */
   map: MapLook;
+  /** Sung karaoke words as dark letters on a bright strip, for a look that cannot tell them apart by colour. */
+  karaokeStrip: boolean;
   /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
   peopleParts: THREE.BufferGeometry[];
+}
+
+/** Changes the shape of a finished building: walls, roof, doors, windows and signs all move together. */
+export interface ArtBend {
+  /** The middle of the building. */
+  x: number;
+  z: number;
+  /** Cuts long triangles from this vertex on, so that there is something to move. `peak` is the height of the finished roof. */
+  split(mesh: Builder, from: number, peak: number): void;
+  /** Moves the point that starts at `pos[i]`. */
+  move(pos: number[], i: number): void;
 }
 
 export interface ArtModels {
@@ -133,6 +169,8 @@ export interface ArtModels {
   villageSpruce(seed: number): THREE.BufferGeometry;
   /** What the player hauls when on foot with free hands and no skis: on the back and in the left hand. */
   playerCarries(): { back: THREE.Object3D; hand: THREE.Object3D };
+  /** Called once for each building in the village. */
+  bendBuilding(points: Pt[], ground: number, top: number): ArtBend;
 }
 
 /** One object, reused every frame: read it, do not keep it. */
@@ -142,6 +180,8 @@ export interface ArtSkyFrame {
   sun: number;
   cloud: number;
   snow: number;
+  /** How strongly northern lights show, 0 to 1. */
+  aurora: number;
   /** Metres per second. */
   wind: number;
   blizzard: number;

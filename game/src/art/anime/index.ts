@@ -1,4 +1,4 @@
-import { type IUniform, MathUtils, Vector3 } from "three";
+import { type IUniform, Vector3 } from "three";
 import { castWorld } from "../castMap";
 import type { ArtFrame, ArtSkyFrame, ArtStyle } from "../hooks";
 import { animeAnimals } from "./animals";
@@ -7,13 +7,14 @@ import { animeHeads } from "./heads";
 import { edit, newMain } from "./edit";
 import { ANIME_FINAL_FS, ANIME_INK_MAIN } from "./inkPass";
 import { animeLamps, animeRoomPaint } from "./lamps";
-import { ANIME_LOW_TONE, animeTone, patchAnimeTone, patchLowInk } from "./lowTier";
 import { lowShadeFrame, patchLowShade } from "./lowShade";
+import { ANIME_LOW_TONE, animeTone, patchAnimeTone, patchLowInk } from "./lowTier";
 import { animeCloudTones, animePalette } from "./palette";
 import { animeBodyVertex, animePeople } from "./people";
 import { snowInTheAir } from "./airMaterials";
 import { ANIME_AURORA_MAIN, ANIME_SKY_MAIN, ANIME_STAR_FRAGMENT } from "./skyPaint";
 import { ANIME_SNOW_F } from "./snow";
+import { streaks } from "./streaks";
 import { AIR, animeWeather, hardVillageLight } from "./weatherPaint";
 import css from "./ui.css?inline";
 import { animeGlass, animeLampPools, animeLayHeadlights, animeParkedPart, animeProps, animeThings, animeVehiclePart } from "./vehicles";
@@ -29,7 +30,7 @@ function onFrame(f: ArtFrame): void {
   if (f.dt > 0) {
     const speed = seen.distanceTo(f.focus) / f.dt;
     seen.copy(f.focus);
-    const want = f.outdoor && speed < 80 ? MathUtils.smoothstep(speed, 2, 10) : 0;
+    const want = f.outdoor ? streaks(speed) : 0;
     rush.value += (want - rush.value) * Math.min(1, f.dt * 3);
   }
   lowShadeFrame(f);
@@ -124,6 +125,7 @@ export default {
     parkedPart: animeParkedPart,
     roomPlan: (today) => ({ ...today, lights: animeLamps(today) }),
     roomShade: () => [0.06],
+    sunLift: () => 0,
   },
   models: { layHeadlights: animeLayHeadlights },
   paintSky: animePalette,

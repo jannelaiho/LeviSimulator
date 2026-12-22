@@ -12,11 +12,11 @@ async function load(style) {
     stdin: {
       contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import { StylePass } from "./src/render/style.ts";
         import { weather } from "./src/render/weather.ts"; import { VILLAGE_LIGHT_GLSL } from "./src/world/villageLight.ts"; import { Snowfall } from "./src/world/snowfall.ts"; import { Breath } from "./src/fx/breath.ts"; import { Plumes } from "./src/world/plumes.ts"; import { Spindrift } from "./src/fx/spindrift.ts"; import { SkiSpray } from "./src/fx/skiSpray.ts"; import { Sprites, Fireworks } from "./src/events/fx.ts";
-        export { weather, VILLAGE_LIGHT_GLSL, Snowfall, Breath, Plumes, Spindrift, SkiSpray, Sprites, Fireworks };
-        import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
+        export { weather, VILLAGE_LIGHT_GLSL, Snowfall, Breath, Plumes, Spindrift, SkiSpray, Sprites, Fireworks, artOnFrame };
+        import { finishColor } from "./src/render/lowGrade.ts"; import { artMaterial, artOnFrame } from "./src/art/hooks.ts"; import { surfacePatch } from "./src/npc/body/shader.ts";
         import { parseBody } from "./src/npc/body/mesh.ts"; import { Sky } from "./src/world/sky.ts"; import { buildTerrain } from "./src/world/terrain.ts"; import { Aurora } from "./src/render/aurora.ts"; import { Aurora as EventAurora } from "./src/events/fx.ts";
-        import { beastMaterial } from "./src/npc/beast/material.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
-        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora, makeLayout, buildInterior, mats, beastMaterial };`,
+        import { streaks } from "./src/art/anime/streaks.ts"; import { beastMaterial } from "./src/npc/beast/material.ts"; import { makeLayout } from "./src/interiors/layout.ts"; import { buildInterior, mats } from "./src/interiors/build.ts";
+        export { THREE, StylePass, finishColor, artMaterial, surfacePatch, parseBody, buildTerrain, Sky, Aurora, EventAurora, makeLayout, buildInterior, mats, beastMaterial, streaks };`,
       resolveDir: new URL("..", import.meta.url).pathname,
       loader: "ts",
     },
@@ -66,6 +66,41 @@ const anime = await load("anime");
 ok(!Object.values(today.THREE.ShaderChunk).some((c) => /anime/i.test(c)) && !/anime/i.test(today.person), "today's look carries no anime code");
 ok(new today.EventAurora().mesh.material.visible, "today's look keeps the aurora event's own aurora");
 
+{
+  const out = await build({
+    stdin: {
+      contents: `import "./probe"; import "./src/world/sky.ts"; export { palette } from "./probe"; export { animePalette } from "./src/art/anime/palette.ts";`,
+      resolveDir: new URL("..", import.meta.url).pathname,
+      loader: "ts",
+    },
+    bundle: true,
+    nodePaths: [new URL("../node_modules", import.meta.url).pathname],
+    format: "esm",
+    platform: "neutral",
+    mainFields: ["module", "main"],
+    write: false,
+    logLevel: "silent",
+    plugins: [
+      {
+        name: "probe",
+        setup(b) {
+          b.onResolve({ filter: /^\.\/probe$/ }, () => ({ path: "probe", namespace: "test" }));
+          b.onLoad({ filter: /.*/, namespace: "test" }, () => ({
+            contents: `import { useArtStyle } from "./src/art/hooks.ts"; export let palette; useArtStyle({ paintSky: (p) => { palette = p; } });`,
+            resolveDir: new URL("..", import.meta.url).pathname,
+          }));
+        },
+      },
+    ],
+  });
+  const { palette, animePalette } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+  const before = Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, JSON.stringify(v)]));
+  animePalette(palette);
+  // The glow and dusk tints fit the style as they are; animeCloudTones paints the clouds every frame.
+  const kept = ["MID_TWI", "GLOW_AM", "GLOW_PM", "GLOW_DUSK", "CLOUD_LIT_NIGHT", "CLOUD_LIT_TWI", "CLOUD_LIT_SUN", "CLOUD_LIT_GREY"];
+  const missed = Object.keys(palette).filter((k) => JSON.stringify(palette[k]) === before[k] && !kept.includes(k));
+  ok(missed.length === 0, `every sky colour is repainted or kept on purpose${missed.length ? `: ${missed} is neither` : ""}`);
+}
 const coat = (m) => {
   const { vertexShader, fragmentShader } = m.THREE.ShaderLib.lambert;
   const shader = { uniforms: {}, vertexShader, fragmentShader };
@@ -97,6 +132,14 @@ ok(
 const lobby = { id: "v2", kind: "hotel", name: "Hullu Porsas", area: 0 };
 const burning = (m) => m.buildInterior(m.makeLayout(lobby)).lights.filter((l) => l.base > 0);
 ok(burning(today).length === 3 && burning(anime).length === 4, "the lobby bar gets a lamp of its own in the anime style only");
+const techno = { id: "v18", kind: "club", name: "Taiga", area: 0 };
+const overBar = (m) => {
+  const lay = m.makeLayout(techno);
+  const bar = lay.props.find((p) => p.t === "counter");
+  const lights = m.buildInterior(lay).lights.filter((l) => l.base > 0);
+  return [lights.length, lights.some((l) => l.light.position.x === bar.x && l.light.position.z === bar.z)];
+};
+ok(`${overBar(today)}` === "4,false" && `${overBar(anime)}` === "4,true", "the techno bar takes over a side lamp in the anime style only");
 const wall = (m) => {
   const { vertexShader, fragmentShader } = m.THREE.ShaderLib.lambert;
   const shader = { vertexShader, fragmentShader, uniforms: {} };
@@ -109,10 +152,19 @@ ok(
 );
 const finish = /relief|lampSheen/;
 ok(finish.test(wall(today).fragmentShader) && !finish.test(wall(anime).fragmentShader), "rooms carry no surface texture or floor shine in the anime style");
+ok(
+  [0, 7.8, 9, 500].every((v) => anime.streaks(v) === 0) && anime.streaks(13) === 0.5 && anime.streaks(18) === 1,
+  "paint streaks start at real speed, and a teleport has none",
+);
 
 const sky = new anime.Sky(new anime.THREE.Scene());
 sky.setTimeOfDay(12);
+ok(sky.hemi.intensity <= 1.01, `midwinter noon keeps the style's own dim shade light (${sky.hemi.intensity.toFixed(2)})`);
 ok(sky.domeMat.fragmentShader.includes("vec3 bars(") && sky.domeMat.uniforms.uDay.value > 0.5, "the painted sky is drawn and knows it is day");
+const noonLight = [sky.dir.intensity, sky.dir.color.r - sky.dir.color.b];
+sky.setTimeOfDay(9);
+ok(noonLight[0] > 2 * sky.dir.intensity && noonLight[1] > 0, "midwinter noon is bright and warm although the sun stays down");
+sky.setTimeOfDay(12);
 const flat = { n: 3, half: 1, cell: 1, h: new Float32Array(9), at: () => 0, normalAt: (_x, _z, out) => out.set(0, 1, 0) };
 const ground = anime.buildTerrain(flat, new anime.THREE.Texture(), 1);
 for (const [name, mesh] of [
@@ -132,6 +184,7 @@ const always = new anime.Aurora(true);
 event.mesh.material.uniforms.uAmt.value = 1;
 sky.setTimeOfDay(23);
 ok(always.mesh.material.uniforms.uEvent.value === 1, "the aurora event makes the one aurora stronger");
+ok(/void main\(\) \{[\s\S]*col = fells\(col, d,/.test(sky.domeMat.fragmentShader), "the anime horizon shows the real fells");
 ok(new anime.StylePass(0).compMat.fragmentShader.includes("float inkAt("), "the ink lines replace today's outlines");
 const at = (hours, set) => {
   Object.assign(anime.weather, { snow: 0, cloud: 0, windX: 0.5, windZ: 0, wxKind: null, wxK: 0, visibility: 1, daylight: 1, sunElev: 0.04, activity: 1 }, set);
@@ -165,6 +218,15 @@ ok(clear.lid === 0 && overcast.lid === 1, "a clear sky has no cloud lid and over
 ok(overcast.high > clear.high + 0.3, "light comes from above through the clouds, so shadows shrink");
 ok(overcast.sky < light.sky && light.sky < heavy.sky && heavy.sky < storm.sky, "the sky pales from overcast to storm");
 ok(clear.far > light.far && light.far > heavy.far && heavy.far > storm.far && storm.far < 100, "each heavier weather is seen less far through");
+const stormInk = new anime.StylePass(0).compMat.uniforms.uStorm;
+const drawFrame = (outdoor) =>
+  anime.artOnFrame()({ dt: 0, outdoor, night: 0, lightSteps: new Float32Array(4), focus: new anime.THREE.Vector3(), bloom: null, picture: null });
+at(12, blizzard);
+drawFrame(true);
+const stormOutside = stormInk.value;
+drawFrame(false);
+ok(stormOutside > 0.9 && stormInk.value === 0, "a storm hides far ink lines outdoors and leaves rooms alone");
+at(12, {});
 const night = at(23, {});
 const cloudyNight = at(23, { cloud: 0.48 });
 ok(night.noAurora === 0 && night.stars > 0.9, "a clear night shows the aurora and stars");

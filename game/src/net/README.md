@@ -38,6 +38,9 @@ The expiry is a `setTimeout`, which keeps the Durable Object awake (not hibernat
 a drop. If the object is evicted anyway (a deploy), every socket closes with it, and each client's next welcome
 rebuilds its roster, so a lost hold leaves no frozen player behind.
 
+The client ignores `re` after two late greetings in a row (`NetClient.lateHellos`): the first made a new slot and its
+welcome was lost, so what the room did not keep is gone although the second one resumes.
+
 ## The client side
 
 - **Waking up.** Timers barely run in a hidden tab or on a sleeping phone. On `visibilitychange` (back to

@@ -315,7 +315,7 @@ export default defineFeature("rescue", {
           out.vz = p.velocityZ;
           return true;
         },
-        pulled: (id) => ctx.state().player.mode === "drive" && hangsFrom(net.remotes.map, net.selfId, id),
+        pulled: (id) => net.client.isOnline && ctx.state().player.mode === "drive" && hangsFrom(net.remotes.map, net.selfId, id),
         players: net.remotes.map,
         send: (op, data) => net.sendQuest(op, RESCUE_QID, data),
       },

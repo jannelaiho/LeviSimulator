@@ -9,6 +9,7 @@ const out = await build({
       `export * from "./src/rescue/rules.ts";`,
       `export { Rescue, default as rescueFeature } from "./src/rescue/rescue.feature.ts";`,
       `export { SledHill } from "./src/sledhill/index.ts";`,
+      `export { sledToWire } from "./src/sledhill/wire.ts";`,
       `export { newCtl, newSled } from "./src/sledhill/physics.ts";`,
       `export { actionById } from "./src/player/actions.ts";`,
       `export { Actors } from "./src/events/actors.ts";`,
@@ -510,6 +511,7 @@ for (const gap of [1.8, 2, 2.2]) {
   let heard = null;
   let frame = null;
   const none = () => {};
+  const gains = [];
   const state = { player: { x: 20, z: 0, vx: 0, vz: 0, yaw: 0, speed: 0, mode: "walk" }, time: SKIER.start + 2 };
   const net = {
     client: { isOnline: true, room: "levi" },
@@ -534,7 +536,7 @@ for (const gap of [1.8, 2, 2.2]) {
     scene: new M.Group(),
     npcs: { extras: [] },
     state: () => state,
-    push: none,
+    push: (c) => gains.push(c.cmd.amount),
     toast: none,
     debug: none,
     onDispose: none,
@@ -555,6 +557,16 @@ for (const gap of [1.8, 2, 2.2]) {
   ok(offered() === "care", "a friend's message reaches the rescue, and E then keeps the skier calm");
   M.actionById("rescue.care").run(state);
   ok(sent.includes("rescue mark"), "and the answer is sent");
+  heard(1, "P1", "leave", [DAY, 2, 0, 200, 0, 1]);
+  Object.assign(today, { id: `${DAY + 1}:injured:0`, start: today.start + 1440, end: today.end + 1440 });
+  state.time += 1440;
+  state.player.mode = "drive";
+  net.remotes.map.set(1, { velocityX: 0, velocityZ: 0, cur: { x: 20, z: 0, mode: "ski", interior: "", vcol: M.sledToWire({ kind: 0, towedBy: 2 }) } });
+  secs(0.3);
+  heard(1, "P1", "prog", [DAY + 1, 1, 0, 200, 0]);
+  secs(1);
+  heard(1, "P1", "done", [DAY + 1, 1, 1]);
+  ok(gains.join() === `${M.pullerPay(M.TOW_FEE)}`, `in the game: a friend's sled on the rope of the player's snowmobile pays the player (${gains})`);
 }
 
 {
@@ -719,7 +731,7 @@ for (const gap of [1.8, 2, 2.2]) {
       onTheWay({ rider, driver });
     });
     w.run(40);
-    return { rider, driver, helper, onlooker };
+    return { w, rider, driver, helper, onlooker };
   };
   const full = pulled(70);
   ok(
@@ -751,6 +763,14 @@ for (const gap of [1.8, 2, 2.2]) {
   const cut = pulled(70, ({ rider, driver }) => {
     driver.online = !(rider.z > SKIER.z + 200 && rider.z < SKIER.z + 350);
   });
+  const swapped = pulled(70, ({ rider, driver }) => {
+    if (rider.z < SKIER.z + 200) return;
+    driver.online = false;
+    rider.rope = 0;
+  });
+  swapped.driver.online = true;
+  swapped.w.run(40);
+  ok(!swapped.driver.paid.length && !swapped.driver.job.cas, "a driver who dropped out halfway and is back after the end is not paid");
   ok(cut.driver.paid.length === 1 && cut.rider.paid.length === 1, "a lost connection on the way costs the driver nothing");
 }
 {

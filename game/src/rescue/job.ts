@@ -213,6 +213,7 @@ export class RescueJob {
     this.checkRoom();
     if (this.cas) this.witness.watch(this.friends.players, this.clock, this.cas.x, this.cas.z);
     this.age += dt;
+    this.slack = this.by > NOBODY && this.friends.pulled(this.by) ? 0 : this.slack + dt;
     if (this.cas?.phase === "loaded") {
       if (this.by === ME) this.tow(this.cas, dt, px, pz, vx, vz, sledding);
       else this.follow(this.cas, dt);
@@ -236,10 +237,7 @@ export class RescueJob {
 
   private follow(c: Casualty, dt: number): void {
     const m = this.mover;
-    if (this.friends.motion(this.by, m)) {
-      trail(c, m.x, m.z, m.vx, m.vz, dt);
-      this.slack = this.friends.pulled(this.by) ? 0 : this.slack + dt;
-    }
+    if (this.friends.motion(this.by, m)) trail(c, m.x, m.z, m.vx, m.vz, dt);
     this.silent += dt;
     if (this.silent > SILENT_S) this.putDown(c);
   }

@@ -144,8 +144,8 @@ const { f, props, q, world, keepClear, town } = w;
   const top = M.surfaceAt({ ...lowered[0].c, x: high.x, z: high.z }, high.x, high.z);
   const drawnY = (y) => y - M.flightDrop(high.x, y, high.z);
   const hand = top + 1.5;
-  ok(Math.abs(drawnY(hand) - (hand - M.feetDrop("walk", high.x, top, high.z))) < 0.01, "a thing thrown on a flat roof leaves the drawn hand");
-  ok(Math.abs(drawnY(top) - M.lyingAt(high.x, top, high.z)) < 0.01, "and lands on the drawn snow");
+  ok(Math.abs(drawnY(hand) - (hand - M.feetDrop("walk", high.x, top, high.z))) < 0.01, "a thing in the hand on a flat roof is drawn at the drawn hand");
+  ok(Math.abs(drawnY(top) - M.lyingAt(high.x, top, high.z)) < 0.01, "and one lying there on the drawn snow");
   const climb = Array.from({ length: 120 }, (_, i) => drawnY(top + i * 0.1));
   ok(
     climb.every((y, i) => !i || (y > climb[i - 1] && y - climb[i - 1] < 0.25)) && drawnY(top + 9) === top + 9,

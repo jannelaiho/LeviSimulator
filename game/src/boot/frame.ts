@@ -22,7 +22,7 @@ import type { BrawlGlue } from "../player/brawl";
 import type { InteriorSystem } from "../interiors";
 import type { Game } from "./game";
 import { staysPut } from "./trip";
-import { jumpBlocked, tickPunchHold } from "./input";
+import { jumpBlocked, tickHolds } from "./input";
 import { openVenueCounter, overlayOpen } from "./overlays";
 import type { PromptLine } from "./promptLine";
 
@@ -262,7 +262,7 @@ export class FrameLoop {
     avatar.fight = state.brawl ?? null;
     wheels.update(paused ? 0 : dt);
     if (!paused) brawl.update(dt);
-    if (!paused) tickPunchHold(this.g, dt);
+    tickHolds(this.g, paused ? 0 : dt);
   }
 
   private updatePlayerAndVehicles(dt: number, paused: boolean, p: PlayerState): void {

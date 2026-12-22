@@ -1,3 +1,4 @@
+import { readNote, writeNote } from "../deviceNote";
 import { addCrash, diedOnScreen, isSet, mark, watchRun } from "../render/crashLog";
 import { LOW_END, MIN_GFX_KEY } from "../ui/device";
 import { type ArtStyle, useArtStyle } from "./hooks";
@@ -49,11 +50,7 @@ export function addressWithoutStyle(href: string): string {
 }
 
 function readSaved(): string | null {
-  try {
-    return localStorage.getItem(KEY);
-  } catch {
-    return null;
-  }
+  return readNote(KEY);
 }
 
 let active = NO_STYLE;
@@ -88,15 +85,13 @@ function stepBack(id: string): string {
     notify(`Back to the ${next.name} look: ${crashed}`);
     return `Going back to the ${next.name} look.`;
   }
-  try {
-    if (isSet(MIN_GFX_KEY)) localStorage.setItem(KEY, NO_STYLE);
-    else {
-      localStorage.setItem(MIN_GFX_KEY, "1");
-      localStorage.setItem("levisim.gfx", "low");
-      notify(`Switched to the lightest graphics: ${crashed}`);
-      return "Switching to the lightest graphics.";
-    }
-  } catch {}
+  if (!isSet(MIN_GFX_KEY)) {
+    mark(MIN_GFX_KEY, true);
+    writeNote("levisim.gfx", "low");
+    notify(`Switched to the lightest graphics: ${crashed}`);
+    return "Switching to the lightest graphics.";
+  }
+  writeNote(KEY, NO_STYLE);
   notify(`Showing a plain look: ${crashed} Pick a style to try again.`);
   return "Going back to a plain look.";
 }

@@ -9,14 +9,18 @@ file in `game/src/events/kinds/`, so two threads adding kinds touch different fi
 
 1. **Create `game/src/events/kinds/<kind>.ts`.** Copy a small one (`wedding.ts`, `drone.ts`). It declares the kind with
    `declare module "./registry" { interface RegisteredKinds { <kind>: true } }` and calls `registerKind({...})`:
-   - `hash`: a unique number above every existing one. It seeds the day's random draw, so never change or reuse it.
-     The kinds' plans run in hash order, and `happening-kinds-unit.mjs` fails on a clash.
    - `plan({ day, P, storm, add, rnd, has })`: push the happening with `add` when `rnd("<kind>") < odds`. `rnd(kind, salt)` is the
      per-day hash; `has("lost", ...)` is true when an earlier kind in the plan is already on the day.
    - `alert`: the phone pop-up and the encounter beacon (`at: true` points at the happening).
    - `destination: false` when it is not a place to go to, `inToday: false` to keep it off the Today card,
      `hideBeaconWhenDone: true` to drop the beacon once `doneEncounters` has it, `pos` for a moving happening.
-2. **Add one line to `game/src/events/kinds/index.ts`:** `import "./<kind>";`. The unit test fails if a file is missing there.
+2. **Add three things elsewhere;** the type check or a unit test fails without them:
+   - `game/src/events/kinds/index.ts`: `import "./<kind>";`.
+   - `game/src/events/kinds/hashes.ts`: the kind with the next free number, as the last line, so that two branches taking the
+     same number conflict in git (give the later one the next number). It seeds the day's random draw, so never change or reuse one.
+     The kinds' plans run in this order.
+   - `SURPRISE_NEWS` in `game/src/radio/scripts.ts`: the two lines the radio reads, while it runs and once it is over. A kind the
+     radio should not mention goes in `silent` in `game/tests/radionews-unit.mjs` instead.
 3. **Put the behaviour in a feature,** `game/src/<folder>/<name>.feature.ts` (see `game/src/features/README.md`).
    It finds today's happening with `events.rules.active(time, "<kind>")`.
 4. **Errand markers:** call `events.setErrand("<kind>", target)` and `events.setErrand("<kind>", null)`. Each owner has its own
@@ -32,6 +36,6 @@ file in `game/src/events/kinds/`, so two threads adding kinds touch different fi
 8. **Unit test** the rules in `game/tests/<name>-unit.mjs`; E2E is not needed.
 
 Core scheduled kinds (torch, fireworks, bus, ...) still live in `schedule.ts`. Do not add one there: slots 0 to 18 are taken and a
-new kind belongs in `kinds/` with the next free hash.
+new kind belongs in `kinds/` with the next free number.
 
 Two errands can show markers at once; give each a distinct owner key.

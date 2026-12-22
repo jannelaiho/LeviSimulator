@@ -9,7 +9,6 @@ declare module "./registry" {
 
 registerKind({
   kind: "tree",
-  hash: 24,
   inToday: false,
   alert: { title: "Fallen tree on the road", text: "A storm felled a tree across the main road and the cars are queuing", at: true },
   plan: ({ day, P, storm, add, rnd }) => {

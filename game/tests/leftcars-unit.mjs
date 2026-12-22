@@ -242,8 +242,12 @@ const drive = (p, v) => {
   run();
   ok(B.d.vehicles[0].damage === 70 && !!B.d.vehicles[0].leftBy, "a car that is hit while it stands is brought up to date and stays the owner's");
   const nudged = B.d.vehicles[0];
+  const older = { ...nudged, id: 9999, propId: 5, leftBy: undefined };
+  B.d.vehicles.push(older);
   Object.assign(nudged, { loose: true, vx: 1, speed: 1 });
   run();
+  ok(!nudged.leftBy && B.d.vehicles.at(-1) === nudged, "a friend's car I knock becomes the newest of mine");
+  B.d.vehicles = B.d.vehicles.filter((v) => v !== older);
   ok(A.d.vehicles.length === 1, "it does not vanish for the others while it still slides");
   Object.assign(nudged, { loose: false, vx: 0, speed: 0, x: 22 });
   run();

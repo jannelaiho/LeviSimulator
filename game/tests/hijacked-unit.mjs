@@ -69,12 +69,36 @@ const ids = (s) => g.driveOf(s).vehicles.map((v) => v.id);
     Object.assign(g.makeVehicle(s, "car", 0, 0, 0, "#ffffff", flat, 77), { entered: true }),
     Object.assign(g.makeVehicle(s, "snowmobile", 0, 0, 0, "#ffffff", flat), { entered: true, own: true }),
     Object.assign(g.makeVehicle(s, "car", 0, 0, 0, "#ffffff", flat), { entered: true, leftBy: { key: "2:1", said: "" } }),
+    Object.assign(g.makeVehicle(s, "snowcat", 0, 0, 0, "#ffffff", flat), { entered: true, fixture: true }),
     g.makeVehicle(s, "snowcat", 0, 0, 0, "#ffffff", flat),
   ].map((v) => v.id);
   for (let i = 0; i < 12; i++) hijack(s, 5000 + i * 500);
   ok(
     keep.every((id) => ids(s).includes(id)) && d.vehicles.length === keep.length + 8,
-    "a parked car, my own snowmobile, a friend's car and an untouched one stay",
+    "a parked car, my own snowmobile, a friend's car, the village's groomer and an untouched one stay",
   );
+}
+{
+  const s = start();
+  const towed = hijack(s, 0);
+  g.driveOf(s).tow = { id: towed, t: 25, fee: 109 };
+  for (let i = 1; i <= 9; i++) hijack(s, i * 500);
+  ok(ids(s).includes(towed) && g.driveOf(s).tow, "a car the tow truck is coming for stays");
+  g.driveOf(s).tow = null;
+  tick(s);
+  ok(!ids(s).includes(towed), "and goes once the truck is done with it");
+}
+for (const [mark, name] of [
+  [{ impounded: true }, "an impounded car"],
+  [{ flip: { roll: 1, pitch: 0, vr: 0, vp: 0, rest: false, push: 0, q: 0 } }, "a tumbling car"],
+]) {
+  const s = start();
+  const d = g.driveOf(s);
+  for (let i = 0; i < 9; i++) Object.assign(g.makeVehicle(s, "car", 300, 0, 0, "#ffffff", flat), { entered: true });
+  Object.assign(d.vehicles[0], mark);
+  d.vehicles[1].x = d.vehicles[0].x = 450;
+  const [marked, plain] = ids(s);
+  hijack(s, 0);
+  ok(ids(s).includes(marked) && !ids(s).includes(plain), `${name} is left alone`);
 }
 process.exit(bad ? 1 : 0);

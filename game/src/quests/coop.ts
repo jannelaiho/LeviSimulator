@@ -34,6 +34,7 @@ export interface Group {
   warnT: number;
   warned: boolean;
   rosterT: number;
+  rosterAt: number;
   seen: number;
   started: boolean;
   doneSent: boolean;
@@ -94,6 +95,7 @@ const JOIN_FRESH = 5;
 const LEAVE_REPEAT = 2;
 const FINISHED_S = 60;
 const REJOIN_ANSWER = 8;
+const ROSTER_GAP = 1;
 const ROSTER_MAX = 7; // the host and these fit the 8 values validQuest allows
 const LEGS_PER_TEXT = 3;
 const SAVE_KEY = "levisim.coop";
@@ -326,25 +328,28 @@ export class Coop {
     if (g.host === oldId) this.rekey(g, id);
   }
 
-  private resolve(host: number, qid: string, sender: number, alt: number): Group | undefined {
+  private resolve(host: number, qid: string, sender: number, nick: string, alt: number): Group | undefined {
     const g = this.groups.get(`${host}:${qid}`);
     if (g) return g;
     for (const o of this.groups.values())
       if (o.qid === qid && (o.members.includes(sender) || o.members.includes(host) || (alt > 0 && o.members.includes(alt)))) return o;
+    for (const o of this.groups.values()) if (o.qid === qid && o.members.some((m) => m !== this.self && o.nicks.get(m) === nick)) return o;
     return undefined;
   }
 
   private receive(id: number, nick: string, op: string, qid: string, data: unknown[]): void {
     const def = QUEST_BY_ID.get(qid);
     if (!def?.coop) return;
+    if (this.reloaded || this.offSince || this.net?.selfId !== this.lastSelf) this.connection(now());
     const host = Number(data[0]);
     if (!Number.isFinite(host)) return;
     const key = `${host}:${qid}`;
     const self = this.self;
     if (id === self && this.pending && this.pending.op === op && this.pending.qid === qid) this.pending = null;
     if (op === "join" && id !== self && typeof data[1] === "number" && this.answerFinished(id, nick, qid, data[1])) return;
+    if (id !== self && host === self && (op === "join" || op === "prog") && this.mine()?.qid !== qid) this.sayLeft(qid, host);
     if (op !== "open" && (this.tombs.get(key) ?? 0) > now() && !this.groups.has(key)) return;
-    const g = op === "open" ? this.groups.get(key) : this.resolve(host, qid, id, op === "join" && typeof data[1] === "number" ? data[1] : 0);
+    const g = op === "open" ? this.groups.get(key) : this.resolve(host, qid, id, nick, op === "join" && typeof data[1] === "number" ? data[1] : 0);
     if (g) {
       g.seen = now();
       if (g.members.includes(id) && g.away.has(id) && !this.same(g, id, nick)) this.vacate(g, id);
@@ -400,6 +405,7 @@ export class Coop {
       warnT: 0,
       warned: false,
       rosterT: 0,
+      rosterAt: -99,
       seen: now(),
       started: false,
       doneSent: false,
@@ -424,8 +430,16 @@ export class Coop {
 
   private vacate(g: Group, id: number): void {
     const t = g.away.get(id) ?? now();
-    this.swapId(g, id, -id);
-    g.away.set(-id, t);
+    let free = -id;
+    while (g.members.includes(free)) free -= 1000;
+    this.swapId(g, id, free);
+    g.away.set(free, t);
+  }
+
+  private sayLeft(qid: string, host: number): void {
+    if (now() - this.leftAt <= LEAVE_REPEAT) return;
+    this.leftAt = now();
+    this.send("leave", qid, [host]);
   }
 
   private answerFinished(id: number, nick: string, qid: string, oldId: number): boolean {
@@ -455,14 +469,11 @@ export class Coop {
   private recvRoster(c: Recv, g: Group | undefined): void {
     const { id, def, host, data } = c;
     const self = this.self;
-    if (id !== host) return;
+    if (id !== host || id === self) return;
     let list = data.slice(1).filter((v): v is number => typeof v === "number");
     if (!list.includes(host)) return;
     if (list.includes(self) && !g?.members.includes(self)) {
-      if (now() - this.leftAt > LEAVE_REPEAT) {
-        this.leftAt = now();
-        this.send("leave", c.qid, [host]);
-      }
+      this.sayLeft(c.qid, host);
       list = list.filter((m) => m !== self);
     }
     if (g?.host === self && id > self && list.includes(self)) {
@@ -478,6 +489,7 @@ export class Coop {
     const tn = now();
     const keep = g.members.filter((m) => !list.includes(m) && (tn - (g.joinedAt.get(m) ?? -99) < JOIN_FRESH || (m === self && g.rejoinT > 0)));
     g.members = [...list, ...keep];
+    for (const m of g.away.keys()) if (!g.members.includes(m)) g.away.delete(m);
     if (wasIn && !g.members.includes(self)) {
       this.bury(g, 5);
       const full = list.length >= groupMax(def);
@@ -494,7 +506,7 @@ export class Coop {
   }
 
   private recvJoin(c: Recv, g: Group): void {
-    const { id, nick, def, data } = c;
+    const { id, nick, def, host, data } = c;
     const self = this.self;
     const returning = typeof data[1] === "number";
     if (id !== self && returning && data[1] !== id && g.members.includes(id) && !this.same(g, id, nick)) this.vacate(g, id);
@@ -519,7 +531,7 @@ export class Coop {
           : `👥 ${nick} joined '${def.title}' (${g.members.length}/${def.coop.min}+).`,
         "good",
       );
-    if (id !== self && g.members.includes(self)) this.answerJoin(c, g, returning);
+    if (id !== self && g.members.includes(self)) this.answerJoin(host, g, returning);
     else if (g.host === self && !g.rejoinT) this.sendRoster(g);
     this.checkStart(g);
     return;
@@ -532,14 +544,11 @@ export class Coop {
     return oldId && oldId !== this.self && g.members.includes(oldId) && this.same(g, oldId, nick) ? oldId : 0;
   }
 
-  private answerJoin(c: Recv, g: Group, returning: boolean): void {
+  private answerJoin(host: number, g: Group, returning: boolean): void {
     const self = this.self;
-    if (!returning && c.host === self) this.rekey(g, self);
+    if (!returning && host === self) this.rekey(g, self);
     if (g.host === self) this.sendRoster(g);
-    else if (
-      returning &&
-      (c.id === g.host || (!this.present(g, g.host) && self === lead(g.members.filter((m) => m === self || (m !== c.id && this.present(g, m))))))
-    ) {
+    else if (returning) {
       g.joinedAt.set(self, now());
       this.send("join", g.qid, [g.host]);
       this.sendRelay(g);
@@ -570,16 +579,18 @@ export class Coop {
   }
 
   private sendRoster(g: Group): void {
-    this.send("roster", g.qid, [g.host, ...g.members]);
-    this.sendRelay(g);
+    const t = now();
+    const sent = t - g.rosterAt >= ROSTER_GAP && this.send("roster", g.qid, [g.host, ...g.members]);
+    if (sent) g.rosterAt = t;
+    if (!sent || !this.sendRelay(g)) g.rosterT = Math.min(g.rosterT, ROSTER_GAP);
   }
 
-  private sendRelay(g: Group): void {
-    if (g.qid !== "relay" || !g.passes) return;
+  private sendRelay(g: Group): boolean {
+    if (g.qid !== "relay" || !g.started) return true;
     const legs = g.members.filter((m) => g.legs.has(m)).map((m) => `${m}:${Math.min(RELAY_LEG, Math.floor(g.legs.get(m)!))}`);
     const texts: string[] = [];
     for (let i = 0; i < legs.length; i += LEGS_PER_TEXT) texts.push(legs.slice(i, i + LEGS_PER_TEXT).join("."));
-    this.send("prog", g.qid, [g.host, g.passes, g.holder, ...texts]);
+    return this.send("prog", g.qid, [g.host, g.passes, g.holder, ...texts]);
   }
 
   private recvRelay(g: Group, id: number, data: unknown[]): void {

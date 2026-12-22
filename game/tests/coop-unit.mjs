@@ -35,7 +35,21 @@ function room() {
     }
   };
   const player = (id, nick = `P${id}`) => {
-    const p = { id, nick, tab: new Map(), online: true, held: false, limited: false, paid: [], toasts: [], x: 500, z: 500, mode: "walk" };
+    const p = {
+      id,
+      nick,
+      tab: new Map(),
+      online: true,
+      held: false,
+      limited: false,
+      tokens: 5.5,
+      tokenT: clock,
+      paid: [],
+      toasts: [],
+      x: 500,
+      z: 500,
+      mode: "walk",
+    };
     p.as = (fn) => {
       tab = p.tab;
       return fn();
@@ -56,7 +70,10 @@ function room() {
         chat: { line() {} },
         remotes: { map: new Map() },
         sendQuest(op, qid, data) {
-          if (!p.online || p.limited) return false;
+          p.tokens = Math.min(5.5, p.tokens + ((clock - p.tokenT) / 1000) * 2.9);
+          p.tokenT = clock;
+          if (!p.online || p.limited || p.tokens < 1) return false;
+          p.tokens--;
           const m = validQuest(op, qid, data);
           if (m) queue.push([{ id: p.id, nick: p.nick }, m]);
           else refused.push([op, qid, data]);
@@ -137,7 +154,7 @@ function room() {
   const pass = (seconds) => {
     for (let t = 0; t < seconds; t += 0.5) {
       clock += 500;
-      for (const p of all) if (!p.closed) p.tick();
+      for (const p of all) if (!p.closed && !p.loading) p.tick();
       flush();
     }
   };
@@ -332,6 +349,28 @@ const ski3 = (r) => {
   assert.deepEqual([a.paid, b.paid, c.paid], [["relay"], ["relay"], ["relay"]], "the relay is finished, paid once each");
 };
 
+for (const order of ["ab", "ba", "bca", "cba", "cab"]) {
+  const r = three("relay");
+  r.a.ski(120);
+  r.a.pass(r.b);
+  r.pass(2);
+  const ps = [...order].map((k) => r[k]);
+  for (const p of ps) p.close();
+  r.pass(3);
+  for (const p of ps) {
+    p.open();
+    p.loading = true;
+  }
+  r.pass(5);
+  for (const p of ps) {
+    p.loading = false;
+    r.pass(2);
+  }
+  r.pass(3);
+  agree(`${order} connect before their games run`, r.a, r.b, r.c);
+  ski3(r);
+}
+
 for (const [first, second] of [
   ["a", "b"],
   ["b", "a"],
@@ -455,6 +494,26 @@ for (const back of ["reload", "drop"]) {
   agree("a newcomer gets the baton holder's number", r.a, r.b, r.c);
   assert.equal(d.group(), null, "the newcomer is not in the group");
   ski3(r);
+}
+
+{
+  const r = three("relay");
+  const d = r.player(4);
+  r.pass(1);
+  d.join();
+  r.pass(1);
+  r.c.close();
+  r.a.close();
+  r.pass(4);
+  r.c.open();
+  r.pass(4);
+  r.c.close();
+  r.pass(4);
+  r.a.open();
+  r.pass(4);
+  r.c.open();
+  r.pass(5);
+  agree("one number is freed by two friends in turn", r.a, r.b, r.c, d);
 }
 
 {

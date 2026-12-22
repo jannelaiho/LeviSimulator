@@ -4,7 +4,7 @@ import { type ArtStyle, useArtStyle } from "./hooks";
 export interface ArtChoice {
   id: string;
   name: string;
-  /** Shown in the settings. Until then only `?style=<id>` opens it. */
+  /** Shown in the settings and the main menu. Until then only `?style=<id>` opens it. */
   ready: boolean;
   load(): Promise<{ default: ArtStyle }>;
 }
@@ -20,6 +20,7 @@ const MAX_CRASHES = 2;
 export const ART_STYLES: readonly ArtChoice[] = [
   { id: "anime", name: "Anime", ready: true, load: () => import("./anime") },
   { id: "manga", name: "Manga cartoon", ready: true, load: () => import("./manga") },
+  { id: "painted", name: "Painted", ready: true, load: () => import("./painted") },
   { id: "kunta", name: "Comic strip", ready: false, load: () => import("./kunta") },
 ];
 

@@ -176,6 +176,10 @@ export class Achievements {
     }
     e.observe(state, step, env);
     const got = e.evaluate(false);
+    if (e.unsaved) {
+      e.unsaved = false;
+      this.store.touch();
+    }
     if (got.length) this.granted(got, ch.id);
     this.tick(dt);
   }

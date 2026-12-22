@@ -56,6 +56,11 @@ Every model call re-reads the whole context, so the number of calls drives cost 
   (`tools/role.sh --print-repo`: the upstream when the checkout is a fork); `--head-owner` names the fork owner, so a
   contributor can push from a fork without targeting the fork's `main`.
 
+- **A branch stacked on another, after that one is squash-merged:** do not merge `main` into it. Start again from
+  `main` and cherry-pick only its own commits. `main` has the parent's changes as one new commit, so a merge applies
+  them a second time, and in the `merge=union` files of `.gitattributes` git keeps both copies (doubled imports,
+  declarations and braces) without reporting a conflict.
+
 ## Commits
 
 - Subject is `type: summary` with `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `build` or `ci`. No

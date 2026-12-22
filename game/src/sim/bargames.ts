@@ -27,6 +27,12 @@ const ARM_LOSE = [
 ];
 const ARM_SPRAIN = ['Slam! Something in your wrist goes "pling". {vs}: "Snow on it. Snow fixes everything."'];
 const ARM_QUIT = ['You let go. {vs} shrugs: "Smart. My cousin tried to finish once. He writes left-handed now."'];
+const FRIEND_WIN = [
+  "{vs}'s knuckles hit the wood. The local nods once. In here that is a trophy.",
+  "You put {vs} down. The referee checks the table for cracks first, then {vs}.",
+];
+const FRIEND_LOSE = ["{vs} puts your hand on the table. You were just resting it there. Sure.", "Down you go. {vs} is already telling the whole bar."];
+const FRIEND_QUIT = ['You let go. {vs} wins. The referee: "Wise. You need that hand for the ski poles."'];
 
 function line(s: SimState, arr: string[], c: BarGameCommand): string {
   return pick(s, arr)
@@ -35,7 +41,7 @@ function line(s: SimState, arr: string[], c: BarGameCommand): string {
 }
 
 export function applyBarGameCommand(s: SimState, c: BarGameCommand): void {
-  if (s.player.mode !== "inside" || !s.interior) return;
+  if (!c.friend && (s.player.mode !== "inside" || !s.interior)) return;
   const st = s.stats;
   const bet = clamp(Math.round(c.bet || 0), 0, Math.min(20, Math.max(0, Math.floor(st.money))));
   if (c.game === "darts") {
@@ -61,16 +67,16 @@ export function applyBarGameCommand(s: SimState, c: BarGameCommand): void {
   if (c.outcome === "win") {
     st.money += bet;
     st.fun += 12 + bet * 0.3;
-    return say(s, line(s, ARM_WIN, c) + (bet ? ` (+€${bet})` : ""), "good");
+    return say(s, line(s, c.friend ? FRIEND_WIN : ARM_WIN, c) + (bet ? ` (+€${bet})` : ""), "good");
   }
   st.money -= bet;
-  if (c.outcome === "quit") return say(s, line(s, ARM_QUIT, c) + (bet ? ` (−€${bet})` : ""), "bad");
+  if (c.outcome === "quit") return say(s, line(s, c.friend ? FRIEND_QUIT : ARM_QUIT, c) + (bet ? ` (−€${bet})` : ""), "bad");
   st.fun += 2;
   if (c.badly) {
     st.energy = clamp(st.energy - 15, 0, 100);
     return say(s, line(s, ARM_SPRAIN, c) + (bet ? ` (−€${bet}, −15 energy)` : " (−15 energy)"), "bad");
   }
-  return say(s, line(s, ARM_LOSE, c) + (bet ? ` (−€${bet})` : ""), "bad");
+  return say(s, line(s, c.friend ? FRIEND_LOSE : ARM_LOSE, c) + (bet ? ` (−€${bet})` : ""), "bad");
 }
 
 function say(s: SimState, text: string, kind: "info" | "good" | "bad"): void {

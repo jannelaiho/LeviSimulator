@@ -8,6 +8,7 @@ import { registerAction } from "../player/actions";
 import {
   tKeyAction,
   needsLink,
+  VOICE_CONNECT_M,
   onOffer,
   ON_MIN_MS,
   filterSdp,
@@ -68,6 +69,7 @@ interface Settings {
 const KEY = "levi.voice";
 const OFFER_TIMEOUT_MS = 12_000;
 const GATHER_MS = 4000;
+const HEARD_MS = 500;
 const VOICE_FRAME_MS = 28;
 /** the server ignores a second announcement within ON_MIN_MS and would never send the list of who has voice on */
 const ANNOUNCE_GAP_MS = ON_MIN_MS + 300;
@@ -363,6 +365,22 @@ export class VoiceSystem {
   }
   linkNow(id: number): void {
     this.backoff.delete(id);
+  }
+  private heardAt = -1e9;
+  private heardNow = false;
+  /** whether somebody would hear the player: in a call, or near enough with their voice on */
+  get heard(): boolean {
+    const now = performance.now();
+    if (now - this.heardAt < HEARD_MS) return this.heardNow;
+    this.heardAt = now;
+    this.heardNow = this.calls.livePeers.size > 0;
+    const st = this.o.getState();
+    for (const id of this.voiceOn) {
+      if (this.heardNow) break;
+      const c = this.isMuted(id) ? null : this.cand(st, id);
+      this.heardNow = !!c && c.same && c.d <= VOICE_CONNECT_M;
+    }
+    return this.heardNow;
   }
   get handsBusy(): boolean {
     const s = this.o.getState();
@@ -1168,6 +1186,7 @@ export function installVoice(o: VoiceOptions): VoiceSystem {
   const v = new VoiceSystem(o);
   voiceApi.setTalking = (on) => v.setTalking(on);
   voiceApi.available = () => v.available() && v.canTalk;
+  voiceApi.heard = () => v.heard;
   voiceApi.talkPill = () => v.talkPill;
   voiceApi.touchTalking = () => v.touchHeld;
   voiceApi.inOpenMeeting = () => v.meetOpenHere;

@@ -343,7 +343,7 @@ export class Hud {
 }
 
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
-const lesserWait = (): boolean => choiceUp() || !!document.querySelector(".ph.show");
+const lesserWait = (): boolean => choiceUp() || document.documentElement.classList.contains("drive-moving") || !!document.querySelector(".ph.show");
 
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

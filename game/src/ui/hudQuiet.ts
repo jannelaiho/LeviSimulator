@@ -1,0 +1,47 @@
+/** What a touch screen shows only while it is useful. `html.hud-quiet` switches the HUD part on for a mode. */
+export const QUIET_MODES: ReadonlySet<string> = new Set(["drive"]);
+
+const MOVING_FROM = 2.5;
+const MOVING_UNTIL = 1;
+
+/** Metres per second in; the gap between the two limits keeps buttons from blinking at walking pace. */
+export const isMoving = (was: boolean, speed: number): boolean => Math.abs(speed) > (was ? MOVING_UNTIL : MOVING_FROM);
+
+export const TASK_OPEN_MS = 6000;
+
+/** The task card opens by itself when the task is new or moves on, and on a tap; then it folds to one line. */
+export class TaskFold {
+  private sig = "";
+  private until = 0;
+
+  update(task: string, now: number): boolean {
+    const sig = task.replace(/\d+/g, "");
+    if (sig !== this.sig) {
+      this.sig = sig;
+      if (sig) this.open(now);
+    }
+    return now < this.until;
+  }
+
+  open(now: number): void {
+    this.until = now + TASK_OPEN_MS;
+  }
+}
+
+const S = String.raw;
+const Z = 0.66;
+const px = (n: number): string => `${(n / Z).toFixed(1)}px`;
+
+export const QUIET_CSS = S`
+html.phone.hud-quiet .hud-tl{top:${px(8)};left:${px(116)}}
+html.phone.hud-quiet:has(.minimap.hid) .hud-tl{left:${px(16)}}
+html.phone.tc-menu-open .tc.arc[data-m=drive] .x3{visibility:hidden}
+html.phone.hud-quiet .hud-tr{top:${px(14)};right:${px(108)}}
+html.phone.hud-quiet .hud-tr.idle{visibility:hidden;opacity:0}
+html.phone.hud-quiet:not(.task-open) .hud-tl{display:flex;align-items:baseline;gap:10px;max-width:min(${px(300)},calc((100vw - 290px)/${Z}));white-space:nowrap}
+html.phone.hud-quiet:not(.task-open) .hud-tl::after{content:"";position:absolute;inset:-12px 0 -14px;pointer-events:auto}
+html.phone.hud-quiet:not(.task-open) .hud-tl :is(.bar,.enc-line,.hud-coat,.hud-clock small,.qt.show~.arr,.qt>:not(.qt-t,.qt-p)){display:none!important}
+html.phone.hud-quiet:not(.task-open) .hud-tl .qt.show{display:flex;align-items:baseline;gap:8px;min-width:0;margin:0;padding:0;border:0}
+html.phone.hud-quiet:not(.task-open) .hud-tl .qt :is(.qt-t,.qt-p){margin:0;line-height:1.25}
+html.phone.hud-quiet:not(.task-open) .hud-tl .qt-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+`;

@@ -1,4 +1,4 @@
-import { FACE, hashStr, L, Rand, type InteriorLayout } from "../interiors/layout";
+import { FACE, hashStr, L, PAINTED_ROOM, Rand, type InteriorLayout } from "../interiors/layout";
 import { AIRPORT_ID, LINES } from "./model";
 
 /** hall, metres: x runs east, z south; the doors out are on the south wall */
@@ -25,7 +25,7 @@ export function airportLayout(): InteriorLayout {
   const seed = hashStr(AIRPORT_ID + ":hall");
   const l = new L(new Rand(seed));
   const PI = Math.PI;
-  l.room("Kittilä Airport · Arrivals", -W / 2, -D / 2, W / 2, D / 2, H, "#aeb3b8", "#ecebe6", "#d6b48a");
+  l.room("Kittilä Airport · Arrivals", -W / 2, -D / 2, W / 2, D / 2, H, "#aeb3b8", "#ecebe6", "#d6b48a", { ...PAINTED_ROOM, ceil: "panels" });
 
   // doors drawn on the wall, not cut into it, so walking at them never leaves the room
   l.prop("slidingDoor", DOORS_AT.x, D / 2 - WALL, { yaw: 0, w: 2.6 });

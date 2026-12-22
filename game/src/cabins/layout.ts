@@ -1,4 +1,4 @@
-import { exitDoor, FACE, hashStr, L, Rand, type InteriorLayout } from "../interiors/layout";
+import { exitDoor, FACE, hashStr, L, LOG_ROOM, Rand, type InteriorLayout } from "../interiors/layout";
 import type { FindId } from "../fishnet/finds";
 import type { DecorId } from "./catalogue";
 
@@ -21,7 +21,7 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
   const seed = hashStr(id + ":home");
   const l = new L(new Rand(seed));
   const has = (d: DecorId) => decor.includes(d);
-  l.room(name, -W / 2, -D / 2, W / 2, D / 2, H, "#7a5432", "#a87444", "#7a4e2a", { logs: true });
+  l.room(name, -W / 2, -D / 2, W / 2, D / 2, H, "#7a5432", "#a87444", "#7a4e2a", LOG_ROOM);
   exitDoor(l, -2.5, D, 1.0, "#5a3a20");
 
   const bx = -3.0,
@@ -48,7 +48,7 @@ export function cabinLayout(id: string, name: string, decor: readonly DecorId[],
   l.point("window", 1.3, D / 2 - 0.8, 1.0, "Look out of the window");
   l.light(0, H - 0.4, 0, "#ffd29a", 3.5, 10);
 
-  l.room("Sauna", SX0, SZ0, SX1, SZ1, 2.3, "#6a4a30", "#c08850", "#a87040", { logs: true });
+  l.room("Sauna", SX0, SZ0, SX1, SZ1, 2.3, "#6a4a30", "#c08850", "#a87040", LOG_ROOM);
   l.door(SAUNA_DOOR_X, SZ1, "x", 0.8, "#b07a40");
   l.openings[l.openings.length - 1].swing = 1;
   l.prop("lauteet", (SX0 + SX1) / 2, SZ0 + 0.55, { w: SX1 - SX0, d: 1.1 });

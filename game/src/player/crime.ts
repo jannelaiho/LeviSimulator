@@ -43,8 +43,8 @@ import { placeThrown } from "./throwProps";
 import { TOUCH } from "../ui/device";
 import { escapeHtml } from "../ui/hud";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
-import { actionPass, PRIORITY, registerAction } from "./actions";
 import { BUSK_EMOTE, emoteToBits } from "./emotes";
+import { actionPass, BUSK_NEAR, PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns";
 import { isLootWeapon } from "../loot/defs";
 import { dist2 } from "../sim/dist";
@@ -614,8 +614,14 @@ export class CrimeGlue implements StrikeHooks {
       pd = d;
       pb = b;
     }
+    const stage = p.mode === "walk" ? this.nearBusk(p.x, p.z) : null;
+    if (stage && dist2(stage.x - p.x, stage.z - p.z) < BUSK_NEAR) return { k: "busk", spot: stage };
     if (pb) return { k: "pickpocket", b: pb, label: this.label(pb) };
-    if (p.mode === "walk") for (const sp of this.spots.busk) if (dist2(sp.x - p.x, sp.z - p.z) < 3) return { k: "busk", spot: sp };
+    return stage && { k: "busk", spot: stage };
+  }
+
+  private nearBusk(x: number, z: number): Spot | null {
+    for (const sp of this.spots.busk) if (dist2(sp.x - x, sp.z - z) < 3) return sp;
     return null;
   }
 

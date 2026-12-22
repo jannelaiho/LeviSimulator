@@ -7,7 +7,7 @@ globalThis.document.documentElement ??= { style: { setProperty() {} } };
 const root = new URL("..", import.meta.url).pathname;
 const out = await buildArt({
   contents: `import "./use-style"; import * as THREE from "three"; import "./src/render/atmosphere.ts"; import "./src/render/style.ts";
-      export { THREE }; export { Graphics } from "./src/render/index.ts"; export { quality } from "./src/render/quality.ts"; export { stylePrefs } from "./src/render/style.ts"; export { artLowScreen, artOnWorld, artOwnsScreen, artScreen, artMaterial } from "./src/art/hooks.ts";`,
+      export { THREE }; export { Graphics } from "./src/render/index.ts"; export { quality } from "./src/render/quality.ts"; export { stylePrefs } from "./src/render/style.ts"; export { artLowScreen, artOnFrame, artOnSky, artOnWorld, artOwnsScreen, artScreen, artMaterial } from "./src/art/hooks.ts";`,
   platform: "neutral",
   mainFields: ["module", "main"],
   plugins: [
@@ -23,7 +23,7 @@ const out = await buildArt({
     },
   ],
 });
-const { THREE, Graphics, quality, stylePrefs, artLowScreen, artMaterial, artOnWorld, artOwnsScreen, artScreen } = await import(
+const { THREE, Graphics, quality, stylePrefs, artLowScreen, artMaterial, artOnFrame, artOnSky, artOnWorld, artOwnsScreen, artScreen } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -62,9 +62,12 @@ const renderer = {
   render: () => drawn.push(target),
   initTexture: () => renderer.uploads++,
 };
+const glowMap = new THREE.Texture();
+let slope = 0;
 artOnWorld()({
   renderer,
-  heightAt: () => 0,
+  heightAt: (_x, z) => -z * slope,
+  groundGlow: { map: { value: glowMap }, strength: { value: 0.9 }, half: 4000 },
   shapesNear: () => 0,
   eachTree() {},
   people: () => [],
@@ -84,6 +87,46 @@ ok(inUse() && renderer.uploads === 1, "low draws its ground shadows outdoors");
 low.render(renderer, { ...frame, outdoor: false });
 ok(low.brush.uniforms.uRoom.value === 1, "indoors the strokes follow the floorboards");
 ok(!inUse() && renderer.uploads === 1, "rooms get no shadows from the village");
+
+const mist = new THREE.ShaderMaterial({
+  vertexShader: "varying float vA; void main() { vec3 p = position; }",
+  fragmentShader: "",
+});
+artMaterial("cannonSpray", mist);
+const flake = new THREE.ShaderMaterial({
+  vertexShader: "varying float vA; void main() { gl_PointSize = clamp(flakeSize * vStretch, 1.0, 14.0); }",
+  fragmentShader: "",
+});
+artMaterial("snowfall", flake);
+frame.camera.updateMatrixWorld();
+const outdoors = { ...frame, lightSteps: new Float32Array(4), picture: null };
+artOnFrame()(outdoors);
+ok(flake.uniforms.uRise.value === 0, "on flat ground flakes turn grey from the horizon up");
+slope = 0.5;
+artOnFrame()(outdoors);
+ok(Math.abs(flake.uniforms.uRise.value - Math.sin(Math.atan(0.5))) < 1e-6, "in front of a slope flakes stay white up to its top");
+ok(mist.uniforms.uFloodMap.value === glowMap && mist.uniforms.uFlood.value.y === 0.9, "loose snow is lit by the floodlights of the ground");
+slope = 0;
+
+const dome = new THREE.ShaderMaterial({ fragmentShader: "void main() {}" });
+for (const u of ["uZenith", "uMid", "uHorizon", "uCloudLit", "uCloudDark", "uGlow"]) dome.uniforms[u] = { value: new THREE.Color() };
+for (const u of ["uCover", "uRidge", "uMoonAmt"]) dome.uniforms[u] = { value: 1 };
+artMaterial("sky", dome);
+const lights = new THREE.ShaderMaterial({ uniforms: { uAmt: { value: 0 } } });
+artMaterial("eventAurora", lights);
+const lidOf = ({ event = 0, ...sky }) => {
+  lights.uniforms.uAmt.value = event;
+  artOnSky()({
+    ...{ hours: 22, twilight: 0, sunDeg: -20, sun: 0, sunClear: 0, cloud: 0.6, snow: 0, aurora: 0, wind: 0, blizzard: 0 },
+    ...{ uniforms: dome.uniforms, stars: { uAlpha: { value: 1 } }, fog: new THREE.Fog(0, 1, 900), haze: new Float32Array(4) },
+    ...{ hemi: new THREE.HemisphereLight(), light: new THREE.DirectionalLight(), group: new THREE.Group() },
+    ...sky,
+  });
+  return dome.uniforms.uLid.value;
+};
+ok(lidOf({}) === 1, "a cloudy night has a closed lid");
+ok(lidOf({ aurora: 0.5 }) < 0.1 && lidOf({ event: 1 }) < 0.1, "northern lights part the clouds");
+ok(lidOf({ event: 1, snow: 1 }) === 1, "but not while it snows");
 
 let freed = 0;
 for (const t of [low.rt, low.paint]) t.addEventListener("dispose", () => freed++);

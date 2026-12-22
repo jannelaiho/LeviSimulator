@@ -36,11 +36,7 @@ globalThis.fetch = async (url) => {
   const name = String(url).replace(/^(file:.*)?\//, "");
   const published = `${ROOT}public/${name}`;
   const file = readFileSync(existsSync(published) ? published : bins.get(path.basename(name)));
-  return {
-    ok: true,
-    json: async () => JSON.parse(file),
-    arrayBuffer: async () => file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
-  };
+  return new Response(file);
 };
 
 // Vite's eager import.meta.glob, which esbuild leaves as it is.

@@ -181,12 +181,16 @@ interface Conn {
   peeT?: number;
   camT?: number;
   strikes: number;
+  strikeT: number;
   dirty: boolean;
   voice?: VoiceConn;
   born: number;
 }
 
 const STATE_RATE = 15;
+/** a mobile connection that stalls sends everything it held back at once: room for a stall the client itself still waits out */
+const STATE_BURST = 150;
+const STRIKES_FORGIVEN_PER_S = 1;
 const CAM_MIN_MS = 250;
 const VIEWERS_MS = 1000;
 const CHAT_RATE = 1;
@@ -208,7 +212,7 @@ const BRAWL_MODES = new Set([MODES.indexOf("walk"), MODES.indexOf("ski"), MODES.
 
 const newConn = (a: Attachment): Conn => ({
   a,
-  stateTok: STATE_RATE,
+  stateTok: STATE_BURST,
   stateT: Date.now(),
   chatTok: CHAT_BURST,
   chatT: Date.now(),
@@ -216,6 +220,7 @@ const newConn = (a: Attachment): Conn => ({
   hitTok: HIT_RATE,
   hitT: Date.now(),
   strikes: 0,
+  strikeT: Date.now(),
   dirty: false,
   born: Date.now(),
 });
@@ -418,7 +423,7 @@ export class Room extends DurableObject<Env> {
   }
 
   private onState(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
-    c.stateTok = Math.min(STATE_RATE, c.stateTok + ((now - c.stateT) / 1000) * STATE_RATE);
+    c.stateTok = Math.min(STATE_BURST, c.stateTok + ((now - c.stateT) / 1000) * STATE_RATE);
     c.stateT = now;
     if (c.stateTok < 1) return this.strike(ws, c, 1);
     c.stateTok -= 1;
@@ -1192,7 +1197,9 @@ export class Room extends DurableObject<Env> {
   }
 
   private strike(ws: WebSocket, c: Conn, n: number): void {
-    c.strikes += n;
+    const now = Date.now();
+    c.strikes = Math.max(0, c.strikes - ((now - c.strikeT) / 1000) * STRIKES_FORGIVEN_PER_S) + n;
+    c.strikeT = now;
     this.st.f("strike", n);
     if (c.strikes > MAX_STRIKES) {
       if (c.strikes - n <= MAX_STRIKES) this.st.f("kicked");

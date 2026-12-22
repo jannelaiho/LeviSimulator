@@ -520,6 +520,21 @@ const advance = (s, ...ps) => {
   check(Math.abs(steer(true) - steer(false)) < 0.1, "and one who comes in steering does not skid round");
 }
 
+{
+  clock.t = 3000;
+  const r = room();
+  const A = r.add(1, "Anna");
+  const B = r.add(2, "Pekka");
+  A.book.host("piste1", 0, 0, 58, clock.t);
+  B.book.join(B.book.offers.get(m.offerKey(1, 58)), clock.t);
+  const go = clock.t + m.COUNT_S;
+  B.book.onMsg(1, "Anna", "prog", [1, 58, 3000], clock.t + 1.4);
+  B.book.onMsg(1, "Anna", "prog", [1, 58, 2000], clock.t + 1.4);
+  check(Math.abs(B.book.race.goAt - (go + 0.4)) < 0.01, "a joiner whose connection stalled at the start goes by the least late countdown");
+  B.book.onMsg(1, "Anna", "prog", [1, 58, 1000], clock.t + 3.2);
+  check(Math.abs(B.book.race.goAt - (go + 0.4)) < 0.01, "and a later one that is late again changes nothing");
+}
+
 if (failures) {
   console.log(`\n${failures} check(s) failed`);
   process.exit(1);

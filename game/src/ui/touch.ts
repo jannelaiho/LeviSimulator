@@ -1078,12 +1078,12 @@ export function slotIcon(label: string): IconName {
 const KEYTOK = String.raw`(?:[A-Z]|[A-Z]\/[A-Z]|Space|SPACE|Shift|SHIFT|Esc|ESC|Enter|ENTER|Tab|TAB|LMB|RMB|Click|CLICK|\d+(?:[–-]\d+)?|[←→↑↓]|↑\/↓|←\/→)`;
 const KEYHINT = new RegExp(String.raw`^(?:Hold |HOLD )?${KEYTOK}(?:\s*(?:\/|or)\s*${KEYTOK})*:?\s+\S`);
 function unwrapCaps(el: HTMLElement): void {
-  for (const b of el.querySelectorAll("b, kbd")) if (KEYCAP.test(b.textContent ?? "")) b.replaceWith(b.textContent ?? "");
+  for (const b of el.querySelectorAll("b:not(.k b), kbd")) if (KEYCAP.test(b.textContent ?? "")) b.replaceWith(b.textContent ?? "");
   for (const sep of el.querySelectorAll(".kc-sep")) sep.replaceWith(":");
   el.normalize();
 }
 function touchWords(jump: string): void {
-  for (const el of document.querySelectorAll<HTMLElement>(".toast, .hud-prompt, .ph-foot, .so-line, .ev-race")) {
+  for (const el of document.querySelectorAll<HTMLElement>(".toast, .hud-prompt, .ph-foot, .so-line")) {
     const txt = el.textContent ?? "";
     if (el.classList.contains("toast")) {
       const segs = txt.split(" · ");

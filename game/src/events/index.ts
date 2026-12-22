@@ -714,7 +714,7 @@ export class EventSystem {
     }
     this.raceEl.style.display = "";
     if ((this.raceEl as HTMLDivElement & { _h?: string })._h !== html) {
-      this.raceEl.innerHTML = stripEmoji(html);
+      this.raceEl.innerHTML = onTouch(stripEmoji(html));
       (this.raceEl as HTMLDivElement & { _h?: string })._h = html;
     }
   }

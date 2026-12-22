@@ -33,6 +33,7 @@ const known = [
   ["Rock it free: W, S, W, S… or reverse out.", "Rock it free: Gas, Brake, Gas, Brake… or reverse out."],
   ["POLIISI! Pull over: stop the vehicle (S).", "POLIISI! Pull over: stop the vehicle (Brake)."],
   ["2 other skiers are here. Press Enter to chat.", "2 other skiers are here. Chat is in the menu."],
+  ["Wear it from Profile on your phone (P).", "Wear it from Profile on your phone."],
   ["Hold T to talk.", "Hold TALK to talk."],
   ["Hold I to draw it.", "Tap the bag to draw it."],
   ["LMB: swing · Shift+LMB: throw.", "HIT: swing · THROW: throw."],
@@ -50,7 +51,16 @@ for (const [from, to] of known) {
   ok(onTouch(from) === from, "  and is unchanged without a touch screen");
 }
 ok(touchText("Space on the kick.", "Kick") === "KICK button on the kick.", "the jump button goes by what it says now");
-for (const t of ["APRÈS! −5°C", '"Click." said the camera', "You're on team B-side, Ski S-curves", "I can't feel my face.", "I'M THE DRUMMER"])
+for (const t of [
+  "APRÈS! −5°C",
+  '"Click." said the camera',
+  "You're on team B-side, Ski S-curves",
+  "I can't feel my face.",
+  "I'M THE DRUMMER",
+  "Bus to Kelorakka E",
+  "Run E.1",
+  "Mr Q waves",
+])
   ok(touchText(t) === t, `"${t}" is left alone`);
 if (failed) process.exit(1);
 console.log("ALL OK");

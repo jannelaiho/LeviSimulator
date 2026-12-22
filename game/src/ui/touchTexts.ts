@@ -27,7 +27,7 @@ const PHRASES: [RegExp, string][] = [
   [/\bM: map,/g, "Map:"],
   [/then hold S backflip · W frontflip · A\/D spin/g, "then stick back: backflip · forward: frontflip · sideways: spin"],
   [/\bthen E(?=$| near)/g, "then tap E"],
-  [/ ?\((?:E|M)\)/g, ""],
+  [/ ?\((?:E|M|P)\)/g, ""],
   [/Shift\+LMB: throw/g, "THROW: throw"],
   [/\bLMB: throw/g, "THROW: throw"],
   [/with LMB\b/g, "with the HIT button"],
@@ -78,7 +78,8 @@ const STICK_AT: Record<string, string> = { W: "stick forward", S: "stick back", 
 const VERB: Record<string, string> = { press: "tap", pressing: "tapping", tap: "tap", hold: "hold" };
 const PRESSED = word("(press|pressing|tap|hold) (E|Q|C|Space)", "gi");
 const TO_DO = word("([EQC])(?=(?: again)? to )");
-const NAMED = word(String.raw`(E|Q|C|W|S|A ?/ ?D|Space|SPACE)(?=( [\p{Ll}-]+)?)`);
+const AFTER_A_NAME = String.raw`(?<!\p{Lu}\p{L}+ )`;
+const NAMED = word(String.raw`(${AFTER_A_NAME}[EQCWS](?!\.\d)|A ?/ ?D|Space|SPACE)(?=( [\p{Ll}-]+)?)`);
 const JOINS = /^ (?:at|on|near|next|behind|right|when|again|in|of|for|and|or|to|starts|button)$/;
 const STARTS = /(?:^|[.!?"“]|[.!?>"“] |· |\) |>)$/;
 

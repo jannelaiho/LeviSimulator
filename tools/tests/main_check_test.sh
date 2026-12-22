@@ -15,7 +15,7 @@ cat >"$tmp/bin/npx" <<'MOCK'
 #!/bin/sh
 [ -z "${NO_BROWSER:-}" ]
 MOCK
-printf '#!/bin/sh\n%s\n' '[ -z "${BAD_STYLE:-}" ] || { echo "art-shaders: $BAD_STYLE: FAILED: undeclared identifier"; exit 1; }' >"$tmp/bin/node"
+printf '#!/bin/sh\n%s\n%s\n%s\n' '[ "${PWD##*/} $1" = "game tests/e2e/art-shaders.mjs" ] || exit 9' '[ -z "${SLOW_STYLE:-}" ] || sleep 30' '[ -z "${BAD_STYLE:-}" ] || { echo "art-shaders: $BAD_STYLE: FAILED: undeclared identifier"; exit 1; }' >"$tmp/bin/node"
 chmod +x "$tmp/bin/npm" "$tmp/bin/npx" "$tmp/bin/node"
 export PATH="$tmp/bin:$PATH" TRIES="$tmp/tries" GITHUB_OUTPUT="$tmp/out" MAIN_CHECK_PAUSE=0
 
@@ -40,6 +40,7 @@ MAIN_CHECK_LIMIT=1 check 124 'main-check: the checks did not finish in time' 1 '
 ((SECONDS - began < 15)) || { echo 'FAIL main-check: a child that ignores the stop signal held the check up' >&2; exit 1; }
 BAD_STYLE=anime check 1 'art-shaders: anime: FAILED: undeclared identifier' 1 ':'
 grep -Fxq 'main-check: art style shaders failed' "$GITHUB_OUTPUT"
+SLOW_STYLE=1 MAIN_CHECK_LIMIT=1 check 124 'main-check: art style shaders failed' 1 ':'
 : >"$TRIES"; : >"$GITHUB_OUTPUT"
 NO_BROWSER=1 "$tmp/tools/main-check.sh" >/dev/null 2>&1 && exit 1
 [[ ! -s $GITHUB_OUTPUT ]]

@@ -76,13 +76,13 @@ if [[ $rc == 0 ]]; then
   cd game
   for try in 1 2 3; do
     browser=0
-    limited 300 npx playwright install chromium-headless-shell || browser=$?
+    limited 120 npx playwright install chromium-headless-shell || browser=$?
     [[ $browser != 0 ]] || break
     [[ $try != 3 ]] || { echo 'main-check: the browser could not be downloaded; main was not checked' >&2; exit 1; }
     sleep "$((${MAIN_CHECK_PAUSE:-15} * try))"
   done
   limited "${MAIN_CHECK_LIMIT:-600}" node tests/e2e/art-shaders.mjs 2>&1 | tee "$log" || rc=$?
-  [[ $rc == 0 || $rc == 124 ]] || echo 'main-check: art style shaders failed' | tee -a "$log"
+  [[ $rc == 0 ]] || echo 'main-check: art style shaders failed' | tee -a "$log"
 fi
 [[ $rc != 0 ]] || { verdict pass; exit 0; }
 [[ $rc != 124 ]] || echo 'main-check: the checks did not finish in time' | tee -a "$log"

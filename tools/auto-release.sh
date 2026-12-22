@@ -91,7 +91,7 @@ pause() {
 # the release, and a second one may have been started for the same commit.
 check_result() {
   github_retry 'read the check of the commit' gh api "repos/$repo/commits/$1/check-runs?check_name=check&filter=latest" \
-    --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | if index("success") then "success" else .[0] // empty end'
+    --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | if index("failure") then "failure" elif index("success") then "success" else .[0] // empty end'
 }
 
 pick() {

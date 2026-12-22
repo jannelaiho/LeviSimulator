@@ -156,6 +156,7 @@ export interface SimState {
   loot?: import("../loot/simTypes").LootState;
   seasonRockets?: number;
   seasonGifts?: string[];
+  lastParcels?: import("../lastParcels/rules").Round;
   ice?: import("./iceTypes").IceState;
   party?: import("./partyTypes").PartyState;
   crime?: import("./crimeTypes").CrimeState;

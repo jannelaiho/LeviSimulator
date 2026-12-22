@@ -29,6 +29,7 @@ import { buildTreeGeometry, TREE_LIGHTS, treeLightLocal } from "./treeGeo";
 import { crowdSize, midnightShow, type ShowSites, showSites, signSpot, signStep, signText } from "./newYear";
 import { rocketActionLabel, rocketCount, rocketWheelSlots } from "./rockets";
 import { pointAnchor } from "../place/anchors";
+import { EVE_SHUT_H } from "./christmasEve";
 
 export interface SeasonDeps {
   scene: THREE.Scene;
@@ -48,6 +49,8 @@ const RED = C("#c8141c"),
   WHITE = C("#f4f2ec"),
   ELF = C("#2f7d3a"),
   BLACK = C("#141414");
+const MARKET_OPENS_H = 10;
+const MARKET_CLOSES_H = 21;
 const hh = (now: number) => (((now % 1440) + 1440) % 1440) / 60;
 
 export interface SeasonSpots {
@@ -263,9 +266,9 @@ export class SeasonWx {
     this.treeLights = new THREE.Points(
       lg,
       new THREE.ShaderMaterial({
-        uniforms: { ...lowGradeUniforms(), uTime: { value: 0 }, uScale: { value: 400 }, uOn: { value: 1 } },
-        vertexShader: `attribute vec3 aCol; attribute float aPh, aSz; uniform float uTime, uScale, uOn; varying vec3 vC;
-        void main() { float tw = 0.65 + 0.35 * sin(uTime * 2.1 + aPh * 3.0); vC = aCol * tw * 2.4 * uOn;
+        uniforms: { ...lowGradeUniforms(), uTime: { value: 0 }, uScale: { value: 400 }, uOn: { value: 1 }, uCandles: { value: 0 } },
+        vertexShader: `attribute vec3 aCol; attribute float aPh, aSz; uniform float uTime, uScale, uOn, uCandles; varying vec3 vC;
+        void main() { float tw = mix(0.65 + 0.35 * sin(uTime * 2.1 + aPh * 3.0), 0.8, uCandles); vC = mix(aCol, vec3(1.0, 0.6, 0.25), uCandles) * tw * 2.4 * uOn;
           vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
           gl_PointSize = clamp(uScale * 0.16 * aSz / max(-mv.z, 1.0), 1.0, 14.0 * aSz); }`,
         fragmentShader: `varying vec3 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC * exp(-d * d * 3.5), 1.0);
@@ -616,10 +619,11 @@ export class SeasonWx {
     (this.treeLights.geometry as THREE.BufferGeometry).setDrawRange(0, nTrees * TREE_LIGHTS);
     const tlm = this.treeLights.material as THREE.ShaderMaterial;
     tlm.uniforms.uTime.value = this.time;
+    tlm.uniforms.uCandles.value = sea.christmasEve ? 1 : 0;
     tlm.uniforms.uScale.value = viewportH * 0.9;
-    const market = xm >= 0.75 && h >= 10 && h < 21;
+    const marketOpen = xm >= 0.75 && h >= MARKET_OPENS_H && h < (sea.christmasEve ? EVE_SHUT_H : MARKET_CLOSES_H);
     this.stallBase.visible = this.stallRoof.visible = xm >= 0.75 && !indoors;
-    if (market && !indoors)
+    if (marketOpen && !indoors)
       this.stallSpots.forEach(([x, z, yaw], i) => {
         const a = this.actors.get(`mk:${i}`, "local", "local", (l) => {
           if (i % 2) l.hat = RED.clone();
@@ -629,7 +633,7 @@ export class SeasonWx {
         this.actors.set(a, bx, W.heightAt(bx, bz), bz, yaw + Math.PI, (Math.floor(this.time / 4) + i) % 3 ? "idle" : "wave");
       });
     this.elfNear = null;
-    if (xm >= 0.75 && h >= 10 && h < 21 && !indoors) {
+    if (marketOpen && !indoors) {
       const P = this.o.places;
       for (let i = 0; i < 4; i++) {
         const key = `elf:${Math.floor(now / 1440)}:${i}`;

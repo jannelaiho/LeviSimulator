@@ -1,14 +1,13 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { GeoBag, MatClass } from "./geo";
 import type { Rand } from "./layout";
 import type { InteriorLayout, Prop } from "./layoutTypes";
 import type { Animator } from "./buildTypes";
-import { MANGA } from "../render/manga/mode";
-import { inkRoom, inkSign } from "../render/manga/rooms";
 
 export const shade = (c: string, k: number) => "#" + new THREE.Color(c).multiplyScalar(k).getHexString();
 
-let sharedMats: Record<MatClass, THREE.Material> | null = null;
+let sharedMats: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial> | null = null;
 export function mats(): Record<MatClass, THREE.Material> {
   if (!sharedMats) {
     sharedMats = {
@@ -33,11 +32,7 @@ export function mats(): Record<MatClass, THREE.Material> {
         side: THREE.DoubleSide,
       }),
     };
-    if (MANGA) {
-      inkRoom(sharedMats.solid);
-      sharedMats.shade.opacity = 1;
-      sharedMats.glass.opacity = 0.12;
-    }
+    artMaterial("room", sharedMats);
   }
   return sharedMats;
 }
@@ -73,7 +68,7 @@ export function plane(
         depthWrite: !opts.additive && !opts.transparent,
         blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
       });
-  if (MANGA) inkSign(m);
+  artMaterial("roomSign", m);
   const mesh = new THREE.Mesh(g, m);
   mesh.position.set(x, y, z);
   mesh.rotation.y = yaw + Math.PI;

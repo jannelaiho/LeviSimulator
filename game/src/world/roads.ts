@@ -1,6 +1,7 @@
 import { VILLAGE_LIGHT_GLSL } from "./villageLight";
 import { WIDE_STREETS } from "../place/venues";
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { Pt, RoadKind, WorldFeatures } from "../types";
 import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
 import type { WorldQueries } from "./queries";
@@ -197,6 +198,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
           );
       };
       m.customProgramCacheKey = () => (paths ? "roads-paths" : "roads");
+      artMaterial("roads", m);
       return m;
     };
     const roadMat = mk(false),

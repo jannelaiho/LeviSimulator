@@ -1,9 +1,8 @@
 import * as THREE from "three";
-import { MANGA } from "./mode";
 
 // Materials write flat albedo plus a light level instead of shaded colour; the ink pass turns both into ink.
 // Alpha: 0.4..1 is shade..sunlit, 0.3..0 is lamplight. Normal blending pulls alpha towards 1, which stays "sunlit".
-if (MANGA) {
+export function patchChunks(): void {
   const C = THREE.ShaderChunk as Record<string, string>;
   C.fog_fragment = "";
   C.lights_fragment_end += `
@@ -26,7 +25,7 @@ vec3 mangaE = reflectedLight.directDiffuse * PI / max( material.diffuseColor, ve
   #endif
   #ifdef MANGA_KEY
     // people are lit by the artist, not by the sun: a key from the reader's upper left keeps faces readable from every side
-    pSun = 0.16 + dot( normalize( normal ), vec3( -0.58, 0.5, 0.64 ) );
+    pSun = max( mangaFloor, 0.16 + dot( normalize( normal ), vec3( -0.58, 0.5, 0.64 ) ) );
     pLamp = 0.0;
   #endif
   vec3 pEm = totalEmissiveRadiance / pAlb;

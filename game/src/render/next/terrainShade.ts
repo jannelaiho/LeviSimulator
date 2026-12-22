@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artShader } from "../../art/hooks";
 import { place } from "../../place";
 import { TOUCH } from "../../ui/device";
 
@@ -31,7 +32,7 @@ export function patchTerrainShade(): void {
 		#ifdef USE_FOG
 		if ( UNROLLED_LOOP_INDEX == 0 && uTerrShadeP.z > 0.0 ) {
 			float terrShade = texture2D( uTerrShade, ( vFogWorld.xz + uTerrShadeP.x ) * uTerrShadeP.y ).r;
-			directLight.color *= 1.0 - uTerrShadeP.z * ( 1.0 - terrShade );
+			${artShader("hillShade", "directLight.color *= 1.0 - uTerrShadeP.z * ( 1.0 - terrShade );")}
 		}
 		#endif`,
   );

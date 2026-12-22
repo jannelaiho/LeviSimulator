@@ -1,6 +1,7 @@
 /** People: skin and eyes stay on the paper with their drawn features in ink; cloth keeps its tone but loses weave and dirt. */
 export const BODY_TONE = `
 #define MANGA_KEY
+float mangaFloor = 0.0;
 {
   const vec3 W = vec3(0.3, 0.59, 0.11);
   float own = max(dot(vC1, W), 1e-3), now = dot(diffuseColor.rgb, W);

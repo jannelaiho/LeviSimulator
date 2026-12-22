@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import type { InteriorLayout } from "../../interiors/layoutTypes";
+import type { ArtMaterials } from "../hooks";
 
 // Everything above the lampshades is ink, whatever the lamps reach below them is bare paper, and every table and counter
-// top catches the light. The three tones are light levels (alpha) that mangaPass.ts prints as ink, pen strokes and paper.
+// top catches the light. The three tones are light levels (alpha) that screen.ts prints as ink, pen strokes and paper.
 const ROOM_TONES = `
 #include <opaque_fragment>
 {
@@ -18,47 +19,51 @@ const ROOM_TONES = `
   lum = dot( a, vec3( 0.32, 0.53, 0.15 ) );
   float light = lamp * ( abs( up ) < 0.5 ? 1.0 - 0.85 * smoothstep( 1.9, 3.1, y ) : 1.0 ) * smoothstep( 0.1, 0.62, lum );
   float need = mix( 1.1, 0.27, smoothstep( 0.14, 0.6, lum ) );
-  float tone = up < -0.5 || light < INK_BELOW ? 0.0 : light < PEN_BELOW ? need + 0.1 : 1.0;
+  float tone = up < -0.5 || light < 0.3 ? 0.0 : light < 0.4 ? need + 0.1 : 1.0;
   gl_FragColor = vec4( a * a, 0.4 + 0.6 * tone );
 }
 `;
 
-export function inkRoom(m: THREE.Material): void {
-  m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", ROOM_TONES.replace("INK_BELOW", "0.3").replace("PEN_BELOW", "0.4"));
+export function inkRoom(m: ArtMaterials["room"]): void {
+  m.solid.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", ROOM_TONES);
   };
+  m.shade.opacity = 1;
+  m.glass.opacity = 0.12;
 }
 
+// screen.ts prints alpha 0.35 as it is: green 1 is paper, green 0 is ink
 const SIGN = `
 #include <opaque_fragment>
-{
-  float lum = dot( sqrt( gl_FragColor.rgb ), vec3( 0.32, 0.53, 0.15 ) );
-  gl_FragColor.rgb = vec3( smoothstep( 0.5, 0.6, lum ) );
-}
+gl_FragColor = vec4( vec3( smoothstep( 0.5, 0.6, dot( sqrt( gl_FragColor.rgb ), vec3( 0.32, 0.53, 0.15 ) ) ) ), 0.35 );
 `;
 const NEON = `
-#include <opaque_fragment>
-gl_FragColor = vec4( vec3( smoothstep( 0.55, 0.75, diffuseColor.a ) ), smoothstep( 0.04, 0.12, diffuseColor.a ) );
+if ( diffuseColor.a < 0.08 ) discard;
+gl_FragColor = vec4( vec3( smoothstep( 0.55, 0.75, diffuseColor.a ) ), 0.35 );
 `;
 
-/** Lettering: pure paper on pure ink. Neon carries its own ink around it, so it also reads on a lit wall. */
-export function inkSign(m: THREE.MeshBasicMaterial | THREE.MeshLambertMaterial): void {
+/** Lettering is pure paper on pure ink. Neon carries its own ink around it, so it also reads on a lit wall. */
+export function inkSign(m: ArtMaterials["roomSign"]): void {
   const neon = m.blending === THREE.AdditiveBlending;
-  m.blending = THREE.NormalBlending;
+  if (neon) Object.assign(m, { blending: THREE.NormalBlending, transparent: false, depthWrite: true });
+  if (m.transparent) return;
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", neon ? NEON : SIGN);
   };
   m.customProgramCacheKey = () => (neon ? "manga-neon" : "manga-sign");
 }
 
+/** A black hole in the ice with a few rings of lamplight on it. */
+export function inkWater(m: ArtMaterials["iceHole"]): void {
+  m.fragmentShader = m.fragmentShader.replace(
+    "#include <fog_linear_fragment>",
+    "gl_FragColor = vec4( vec3( step( 0.35, glint + smoothstep( 1.1, 1.5, h ) * ( 1.0 - edge ) ) ), 0.35 );\n#include <fog_linear_fragment>",
+  );
+}
+
 const _c = new THREE.Color();
 const _paper = new THREE.Color("#e6bf82");
 const lift = (hex: string, k: number) => "#" + _c.set(hex).lerp(_paper, k).getHexString();
-
-export const INK_WATER = `
-    float page = step( 0.35, glint + smoothstep( 1.1, 1.5, h ) * ( 1.0 - edge ) );
-    gl_FragColor = vec4( vec3( page ), 1.0 );
-`;
 
 /** Walls behind people are light, so dark coats stand out; clubs stay black and their people carry the light. */
 export function inkLayout(lay: InteriorLayout): InteriorLayout {

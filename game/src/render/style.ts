@@ -1,5 +1,6 @@
 // so the "Stylised lighting" toggle is one write per frame and never recompiles anything.
 import * as THREE from "three";
+import { artMaterial, artShader } from "../art/hooks";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
 export const STYLE_L = new Float32Array([0, 0, 0, 0]);
@@ -10,19 +11,24 @@ const C = THREE.ShaderChunk as Record<string, string>;
 C.lights_pars_begin += `
 uniform vec4 styleL;
 uniform vec4 styleRim;
-float styleRamp( float x ) {
+${artShader(
+  "lightRamp",
+  `float styleRamp( float x ) {
   // three soft steps (lit / half tone / shade) with smooth, not cel-hard, transitions
   float b = x * 3.0;
   float s = ( floor( b ) + smoothstep( 0.28, 0.72, fract( b ) ) ) / 3.0;
   return mix( x, s, styleL.x );
-}
+}`,
+)}
 `;
 const DOT_NL = "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );";
 for (const k of ["lights_lambert_pars_fragment", "lights_phong_pars_fragment", "lights_physical_pars_fragment"]) {
   if (C[k].includes(DOT_NL)) C[k] = C[k].replace(DOT_NL, "float dotNL = styleRamp( saturate( dot( geometryNormal, directLight.direction ) ) );");
   else console.warn("[style] ramp chunk not found in", k);
 }
-C.lights_fragment_end += `
+C.lights_fragment_end += artShader(
+  "rimLight",
+  `
 #ifdef STYLE_RIM
 {
   float rimF = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
@@ -31,7 +37,8 @@ C.lights_fragment_end += `
   reflectedLight.directDiffuse += styleRim.rgb * rim * styleL.y * ( 0.3 + material.diffuseColor );
 }
 #endif
-`;
+`,
+);
 const extra = () => ({ styleL: { value: STYLE_L }, styleRim: { value: STYLE_RIM } });
 Object.assign(THREE.UniformsLib.lights, extra());
 for (const lib of Object.values(THREE.ShaderLib)) {
@@ -232,6 +239,7 @@ export class StylePass extends Pass {
         uInk: { value: new THREE.Color(0.1, 0.11, 0.24) },
       },
     });
+    artMaterial("outline", this.compMat);
     this.quad = new FullScreenQuad(this.aoMat);
   }
 

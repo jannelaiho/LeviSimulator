@@ -1,0 +1,161 @@
+import type * as THREE from "three";
+import type { SlimBloomPass } from "../render/bloom";
+import type { SkyPalette } from "../world/sky";
+import type { Builder } from "../world/roofs";
+import type { Pt } from "../types";
+import type { MatClass } from "../interiors/geo";
+import type { InteriorLayout } from "../interiors/layoutTypes";
+
+export interface ArtMaterials {
+  sky: THREE.ShaderMaterial;
+  stars: THREE.ShaderMaterial;
+  aurora: THREE.ShaderMaterial;
+  eventAurora: THREE.ShaderMaterial;
+  ground: THREE.MeshLambertMaterial;
+  roads: THREE.MeshLambertMaterial;
+  trees: THREE.MeshLambertMaterial;
+  treeCards: THREE.MeshLambertMaterial;
+  walls: THREE.MeshLambertMaterial;
+  logs: THREE.MeshLambertMaterial;
+  roofs: THREE.MeshLambertMaterial;
+  flames: THREE.MeshBasicMaterial;
+  people: THREE.MeshStandardMaterial;
+  body: THREE.MeshStandardMaterial;
+  /** Everything built into a room: `solid`, `glow`, `glass`, the contact `shade` on the floor and light beams (`additive`). */
+  room: Record<MatClass, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>;
+  /** Signs, menus, screens and neon inside a room, one material each. */
+  roomSign: THREE.MeshLambertMaterial | THREE.MeshBasicMaterial;
+  iceHole: THREE.ShaderMaterial;
+  outline: THREE.ShaderMaterial;
+  picture: THREE.ShaderMaterial;
+}
+
+export interface ArtShaders {
+  /** `float styleRamp(float x)`: how light falls off across a surface. */
+  lightRamp: string;
+  rimLight: string;
+  hillShade: string;
+  snow: string;
+  snowNormal: string;
+  snowGlow: string;
+}
+
+export interface ArtValues {
+  roofSnow: { color: THREE.Color; shade: THREE.Color; depth: number | null };
+  shadow: { size: number; bias: number; normalBias: number; radius: number };
+  outline: { line: number; lineFar: number; ao: number };
+  /** A room before it is built: its colours and lamps. Return a changed copy, never move walls or furniture. */
+  roomPlan: InteriorLayout;
+  /** How far each layer of contact shade reaches out from a wall or a piece of furniture, in metres. */
+  roomShade: number[];
+  /** The lit tree on the square, 12 m tall: how far it leans at a height of 0 to 1, and where its star sits. */
+  squareTree: { lean(height: number): number; starY: number };
+  /** The jointed people's parts, indexed by `PART` in `npc/rig.ts`. */
+  peopleParts: THREE.BufferGeometry[];
+}
+
+/** Changes the shape of a finished building: walls, roof, doors, windows and signs all move together. */
+export interface ArtBend {
+  /** The middle of the building. */
+  x: number;
+  z: number;
+  /** Cuts long triangles from this vertex on, so that there is something to move. */
+  split(mesh: Builder, from: number): void;
+  /** Moves the point that starts at `pos[i]`. */
+  move(pos: number[], i: number): void;
+}
+
+export interface ArtModels {
+  /** One unit tall with vertex colours. Type: 0 spruce, 1 snow-loaded spruce, 2 pine, 3 birch. `lod` 0 is near. */
+  tree(type: number, lod: number): THREE.BufferGeometry;
+  treeCards(): THREE.Texture;
+  /** A spruce standing in the village, 5 m tall, with vertex colours. */
+  villageSpruce(seed: number): THREE.BufferGeometry;
+  /** Called once for each building in the village. */
+  bendBuilding(points: Pt[], ground: number, top: number): ArtBend;
+}
+
+/** One object, reused every frame: read it, do not keep it. */
+export interface ArtSkyFrame {
+  hours: number;
+  twilight: number;
+  sun: number;
+  cloud: number;
+  uniforms: Record<string, THREE.IUniform>;
+  stars: Record<string, THREE.IUniform>;
+  hemi: THREE.HemisphereLight;
+  light: THREE.DirectionalLight;
+  fog: THREE.Fog;
+  group: THREE.Group;
+}
+
+/** One object, reused every frame: read it, do not keep it. */
+export interface ArtFrame {
+  /** Real seconds since the last picture. */
+  dt: number;
+  time: number;
+  focus: THREE.Vector3;
+  night: number;
+  outdoor: boolean;
+  scene: THREE.Scene;
+  camera: THREE.Camera;
+  lightSteps: Float32Array;
+  rim: Float32Array;
+  /** Null on Low graphics, like `picture`. */
+  bloom: SlimBloomPass | null;
+  picture: Record<string, THREE.IUniform> | null;
+}
+
+/** Draws the whole picture instead of the game's own passes, on every graphics tier. */
+export interface ArtScreen {
+  setSize(width: number, height: number): void;
+  render(renderer: THREE.WebGLRenderer, frame: ArtFrame): void;
+}
+
+export interface ArtStyle {
+  /** Changes to three's own shader chunks go here, not at import, so a style that fails to load leaves nothing behind. */
+  setup?(): void;
+  shaders?: { [K in keyof ArtShaders]?: (today: ArtShaders[K]) => ArtShaders[K] };
+  materials?: { [K in keyof ArtMaterials]?: (material: ArtMaterials[K]) => void };
+  values?: { [K in keyof ArtValues]?: (today: ArtValues[K]) => ArtValues[K] };
+  models?: Partial<ArtModels>;
+  /** Change the colours and strengths in place, once, before the sky is built. */
+  paintSky?(palette: SkyPalette): void;
+  screen?(): ArtScreen;
+  onSky?(sky: ArtSkyFrame): void;
+  onFrame?(frame: ArtFrame): void;
+}
+
+let style: ArtStyle | null = null;
+let asked = "";
+
+const ask = (slot: string): ArtStyle | null => {
+  asked ||= slot;
+  return style;
+};
+
+export function useArtStyle(next: ArtStyle): void {
+  if (asked) throw new Error(`the game asked for "${asked}" before the art style was ready: a style must not import game modules that use art/hooks`);
+  next.setup?.();
+  style = next;
+}
+
+export const artShader = <K extends keyof ArtShaders>(slot: K, today: ArtShaders[K]): ArtShaders[K] => ask(slot)?.shaders?.[slot]?.(today) ?? today;
+
+export const artValue = <K extends keyof ArtValues>(slot: K, today: ArtValues[K]): ArtValues[K] => ask(slot)?.values?.[slot]?.(today) ?? today;
+
+export function artMaterial<K extends keyof ArtMaterials>(slot: K, material: ArtMaterials[K]): void {
+  ask(slot)?.materials?.[slot]?.(material);
+}
+
+export const artModel = <K extends keyof ArtModels>(slot: K): ArtModels[K] | undefined => ask(slot)?.models?.[slot];
+
+export function artPaintSky(palette: SkyPalette): void {
+  ask("paintSky")?.paintSky?.(palette);
+}
+
+export const artScreen = (): ArtScreen | null => ask("screen")?.screen?.() ?? null;
+
+export const artOnSky = (): ArtStyle["onSky"] => ask("onSky")?.onSky?.bind(style);
+
+export const artOnFrame = (): ArtStyle["onFrame"] => ask("onFrame")?.onFrame?.bind(style);

@@ -27,6 +27,12 @@ import {
 } from "./lesson";
 import { SharedLesson, type WaitingClass } from "./lessonShare";
 
+declare module "../sim/deeds" {
+  interface Deeds {
+    lesson: true;
+  }
+}
+
 declare module "../features/context" {
   interface Handles {
     lesson: { boards: readonly { x: number; z: number }[] };

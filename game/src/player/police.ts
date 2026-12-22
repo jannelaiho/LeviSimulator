@@ -8,17 +8,19 @@ import type { PoliceOrders } from "../npc/police";
 import type { World } from "../types";
 import { WantedHud } from "../ui/wanted";
 import type { Command } from "../sim/types";
-import type { VehicleState } from "../sim/driveTypes";
+import type { VehicleKind, VehicleState } from "../sim/driveTypes";
+import { VEHICLE_SPECS } from "../sim/vehicleBase";
 import type { Pose } from "../npc/rig";
 import { CUFF_EMOTE, cuffPose, emoteToBits } from "./emotes";
 
 const STOPPED_MS = 1.5;
 
-function rideSpeed(s: SimState): number {
+function vehicleIn(s: SimState): { kind: VehicleKind; speed: number } | null {
   const d = s.drive;
-  if (!d) return 0;
-  if (d.ride) return Math.abs(d.ride.speed);
-  return Math.abs(d.vehicles.find((v) => v.id === d.current)?.speed ?? 0);
+  if (!d || s.player.mode !== "drive") return null;
+  if (d.ride) return d.ride;
+  for (const v of d.vehicles) if (v.id === d.current) return v;
+  return null;
 }
 
 export class PoliceGlue {
@@ -50,11 +52,12 @@ export class PoliceGlue {
     };
     npcs.police.onGrab = () => {
       const s = this.getState();
+      const car = vehicleIn(s);
       if (s.blackout) return;
       toast(
         s,
-        s.player.mode === "drive"
-          ? 'A poliisi opens the door: "KIINNI!" Drive off, or you\'re booked.'
+        car
+          ? `A poliisi ${VEHICLE_SPECS[car.kind].enclosed ? "opens the door" : "grabs your arm"}: "KIINNI!" Drive off, or you're booked.`
           : 'A poliisi grabs your arm: "KIINNI!" Wriggle free — sprint or shove — or you\'re booked.',
         "bad",
       );
@@ -117,7 +120,8 @@ export class PoliceGlue {
     o.lz = q ? q.lz : p.z;
     const dpo = s.drive?.police ?? null;
     o.driving = (p.mode === "drive" && !!dpo) || (!!dpo && (dpo.phase === "stop" || (dpo.phase === "chase" && Math.hypot(dpo.x - p.x, dpo.z - p.z) < 35)));
-    o.stopped = p.mode === "drive" && !dpo && rideSpeed(s) < STOPPED_MS;
+    const car = dpo ? null : vehicleIn(s);
+    o.stopped = !!car && Math.abs(car.speed) < STOPPED_MS;
     o.seeing = policeSee(s);
     o.seeR = q?.seeR;
     const it = q ? intelOf(q) : null;

@@ -45,24 +45,49 @@ const force = () => new M.PoliceForce(world, {}, {}, 1);
   ok(vans.length === 0, "and is gone when the chase is over");
 }
 
-const grabSeconds = (pmode, distance) => {
+const arrest = (pmode, stopped) => {
   const f = force();
   let caught = 0;
   f.onCaught = () => caught++;
-  f.sideOf = () => 1;
-  f.door = () => [0, 0];
-  const of = { x: 0, y: 0, z: 0, h: 1.8, yaw: 0, grabT: 0, touchT: 0, slipT: 0, spd: 0 };
-  const c = { dt: 0.1, px: distance, pz: 0, pmode, bodies: [], obstacles: [], say: () => {} };
-  let t = 0;
-  while (t < 5 && !caught && of.grabT !== undefined) {
-    f.grabHold(c, of, "chase", c.px - of.x, 0, c.px - of.x, true);
-    t += 0.1;
-  }
-  return { caught, x: of.x };
+  f.setOrders({ active: true, phase: "chase", stars: 2, seeing: true, stopped, talk: false });
+  const c = { dt: 0.05, px: 0, py: 0, pz: 0, pyaw: 0, pmode, bodies: [], obstacles: [], say: () => {}, cam: { x: 0, z: 0 } };
+  f.spawnVan(c, 0, 30, 0);
+  const of = f.vans[0].officers[0];
+  Object.assign(of, { x: 0.5, y: 0, z: -12, mode: "chase" });
+  f.nav.clear = () => true;
+  f.steer = (o) => [o.tx, o.tz];
+  f.rng.chance = () => false;
+  for (let t = 0; t < 12 && !caught; t += c.dt) f.updateOfficer(c, of, true);
+  return { caught, x: +of.x.toFixed(2), z: +of.z.toFixed(2) };
 };
-const inCar = grabSeconds("drive", 3);
-ok(inCar.caught === 1 && inCar.x <= 1.3, `an officer at the door of a stopped car makes the arrest, from beside it (${JSON.stringify(inCar)})`);
-ok(grabSeconds("walk", 3).caught === 0, "on foot three metres is out of reach");
+const inCar = arrest("drive", true);
+ok(
+  inCar.caught === 1 && Math.abs(inCar.x - 1.7) < 0.3 && Math.abs(inCar.z) < 0.4,
+  `an officer runs up and arrests you from beside the car door (${JSON.stringify(inCar)})`,
+);
+ok(arrest("drive", false).caught === 0, "not while you are driving");
+ok(arrest("walk", false).caught === 1, "and on foot as before");
+
+{
+  const f = force();
+  const c = { dt: 0.05, px: 0, py: 0, pz: 0, pyaw: 0, pmode: "walk", bodies: [], obstacles: [], say: () => {}, cam: { x: 0, z: 0 } };
+  const shared = () => {
+    const list = [];
+    f.shared(
+      (v) => list.push(v),
+      () => {},
+    );
+    return list;
+  };
+  f.setOrders({ active: true, phase: "chase", stars: 2, dvan: { x: 5, z: 6, yaw: 1, speed: 0, phase: "chase" } });
+  f.updateStop(c);
+  const before = shared()[0];
+  f.updateVan = f.updateOfficer = f.publish = f.canSee = f.witness = () => false;
+  f.setOrders({ dvan: null, driving: false, handoff: { x: 5, z: 6, yaw: 1 } });
+  f.update(c);
+  const after = shared();
+  ok(after.length === 1 && after[0] === before && before.r === 2, "running from the car: the same van goes on, so friends see no second one");
+}
 
 const orders = (drive, mode = "drive") => {
   const s = M.newState(0, 0, 3);
@@ -86,6 +111,7 @@ const orders = (drive, mode = "drive") => {
   return got ?? glue.orders;
 };
 const car = (speed) => ({ vehicles: [{ id: 7, x: 0, z: 0, speed }], current: 7 });
+ok(!orders({ taxi: { phase: "riding", speed: 0 }, current: -1 }).stopped, "nobody is pulled out of a taxi");
 const van = { x: 9, z: 0, yaw: 0, speed: 5, phase: "chase", seq: null };
 let o = orders(car(0));
 ok(!o.driving && o.stopped, "sitting still in a car: officers on foot carry on");

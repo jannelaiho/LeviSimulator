@@ -109,6 +109,7 @@ const GRAB_HOLD = 1.6;
 const FREE_R = 2.6;
 const CAR_GRAB_R = 2.4;
 const CAR_FREE_R = 3.6;
+const CAR_DOOR = 1.7;
 const UNREACH_T = 12;
 
 const SHOUTS = [
@@ -659,7 +660,11 @@ export class PoliceForce {
     if (o.handoff) {
       let onJob = 0;
       for (const v of this.vans) if (v.state !== "leave") onJob++;
-      if (pursue && onJob < MAX_VANS + 1) this.spawnVan(c, o.handoff.x, o.handoff.z, o.handoff.yaw);
+      if (pursue && onJob < MAX_VANS + 1 && this.spawnVan(c, o.handoff.x, o.handoff.z, o.handoff.yaw) && this.stopVan && !this.stopCop) {
+        const van = this.vans[this.vans.length - 1];
+        van.v = Object.assign(this.stopVan.v, van.v);
+        this.stopVan = null;
+      }
       o.handoff = null;
     }
     const want = pursue ? (o.stars >= 3 ? 2 : 1) : 0;
@@ -968,9 +973,16 @@ export class PoliceForce {
         if (mode === "chase") c.say(this.rng.pick(SLIPPED), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
       } else {
         of.grabT += dt;
-        const beside = c.pmode === "drive" ? 1.8 : 0.8;
-        if (dp > beside) {
-          const st = Math.min(dp - beside, RUN * 1.3 * dt);
+        const reach = RUN * 1.3 * dt;
+        if (c.pmode === "drive") {
+          this.aimAtDoor(c, of);
+          const tx = of.tx - of.x,
+            tz = of.tz - of.z;
+          const k = Math.min(1, reach / (dist2(tx, tz) || 1e-3));
+          of.x += tx * k;
+          of.z += tz * k;
+        } else if (dp > 0.8) {
+          const st = Math.min(dp - 0.8, reach);
           of.x += (dx / dp) * st;
           of.z += (dz / dp) * st;
         }
@@ -995,6 +1007,14 @@ export class PoliceForce {
       }
     }
     return false;
+  }
+
+  private aimAtDoor(c: Ctx, of: Officer): void {
+    const rx = Math.cos(c.pyaw),
+      rz = -Math.sin(c.pyaw);
+    const side = (of.x - c.px) * rx + (of.z - c.pz) * rz < 0 ? -CAR_DOOR : CAR_DOOR;
+    of.tx = c.px + rx * side;
+    of.tz = c.pz + rz * side;
   }
 
   private moveOfficer(c: Ctx, of: Officer, mode: OfficerMode, speed: number, dx: number, dz: number, dp: number): void {
@@ -1089,6 +1109,7 @@ export class PoliceForce {
     const seenNow = !!o.seeing;
     of.tx = seenNow ? c.px : o.lx;
     of.tz = seenNow ? c.pz : o.lz;
+    if (seenNow && canGrab && c.pmode === "drive") this.aimAtDoor(c, of);
     speed = RUN * (1 + 0.25 * o.drunk) * (this.world.isOnRoad(of.x, of.z) ? 1 : 0.85) * (of.puffed ? 0.75 : 1);
     if (!seenNow && dist2(of.tx - of.x, of.tz - of.z) < 3) {
       speed = 0;

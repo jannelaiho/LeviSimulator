@@ -24,6 +24,7 @@ measuring frames at each. Use it instead of writing another ad-hoc look script.
 cd game
 sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --at square --shot square
 sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --low --at square --at mainroad --shot low --perf 5
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --at square --time 12:00 --shot noon --time 22:00 --shot night --weather heavysnow --shot storm
 sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --phone --at liftbottom@yaw=1.2,dist=10 --time 22:00 --weather snow --shot phone
 ```
 
@@ -36,17 +37,17 @@ sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --p
 | `--yaw`, `--dist`, `--pitch` | Camera for every stop. The yaw is the player's: forward is `(-sin yaw, -cos yaw)`, and the camera sits behind. Default yaw 0 |
 | `--date YYYY-MM-DD[THH:MM]` | Day of the year, for the season and the sun (`?date=`; also `MM-DD`). The optional `THH:MM` is the Helsinki wall-clock time on that date for the date parser (default 12:00); the game-world time of day is the separate `--time` |
 | `--time HH:MM` | World time of day. Offline (no Worker) it is set directly instead of waiting for the shared clock |
-| `--weather <name>` | Holds the game's own weather at one moment, with the daylight and wind that go with it: `clear`, `overcast` (the most cloud the game has without snow, about half), `lightsnow`, `snow`, `heavysnow` |
+| `--weather <name>` | Holds the game's own weather at one moment, with the daylight and wind that go with it: `clear`, `overcast` (the most cloud the game has without snow, about half), `lightsnow`, `snow`, `heavysnow`. Village aurora and snowstorm events are left out while it is held; without it a picture taken after a time jump can still show the last event fading |
 | `--size WxH` | Viewport in CSS pixels (default 1280x720, phone 844x390). A small viewport makes a normal or high graphics picture cheap on software WebGL |
 | `--dpr n` | Device pixel ratio (default 1, phone 2). `--size 640x360 --dpr 2` gives a readable 1280x720 HUD picture. Under `run.sh` the harness sets it with `E2E_SCALE` instead |
-| `--freeze` | Renders the picture synchronously right after the last `--do` step, before the game's next frame. For effects shorter than a software frame (about a second). Software WebGL |
+| `--freeze` | Renders the picture itself, with the game's own drawing held off. With `--settle 0` the last `--do` and the render share one page call with no frame between, which catches an effect shorter than a software frame (about a second), such as breath or ski spray; a last `wait:` or `frames:` does not count. A `--do` that needs the game to run on (entering a venue, a teleport) wants the default settling. Software WebGL |
 | `--cam x,y,z,lx,ly,lz` | With `--freeze`: puts the camera there and looks at the second point, in the world or the room being shown. Frames an exact spot inside a venue, where `@yaw/dist/pitch` stay behind the player and within the room |
 | `--low` | Low graphics (`&lowgfx=1`) |
 | `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |
 | `--flags=a,b` | Adds `?flags=`. It works on a dev server only; a frozen build needs `VITE_FLAGS=a npx vite build` |
 | `--front` | Camera in front of the avatar (also `@front=1` on one stop) |
 | `--do <js>` | Repeatable, run in order; `wait:<ms>` waits real time and `frames:<n>` waits that many animation frames. An expression with `L` = `window.__levi`, run at each stop before the picture: emote, spawn an NPC at a distance, teleport, open an app. A returned value is printed under `do` |
-| `--shot <name>` | Saves `<out dir>/<name>.png`, or `<name>-<stop>.png` with several stops |
+| `--shot <name>` | Saves `<out dir>/<name>.png`, or `<name>-<stop>.png` with several stops. Repeat it for several pictures in one start: each takes the `--do` steps given since the `--shot` before it, and `--time`, `--weather` and `--cam` hold until given again (with several stops, give the first picture its own `--time` and `--weather` if a later one has them). One line of output per picture; `--perf`, `--profile` and `--roots` measure once a stop, after the last |
 | `--perf <seconds>` | Measures drawn frames at each stop |
 | `--profile <seconds>` | CPU profile of the game's per-frame JS with GL draws stubbed: `profile.{frames,calls,triangles,cpuMsPerFrame,top}`. `--ski` skis the stop (holds W) and `--top n` sets the list length. Use `tools/profile-frame.sh`, which builds unminified and serves |
 | `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30) |
@@ -57,7 +58,7 @@ creator: look.mjs does it. Needs a built `dist` served on a free port. For a qui
 
 ## Output
 
-One line of JSON per stop: `stop`, `x`, `z`, `low`, `phone`, `cam` (the camera's real distance from the player
+One line of JSON per stop (per picture with several `--shot`): `stop`, `x`, `z`, `low`, `phone`, `cam` (the camera's real distance from the player
 in metres), `rig` (the distance asked for), `shot` (the path, with the `calls` and `triangles` of that picture) and, with `--perf`, `frames`, `medianMs`, `p90Ms`,
 `worstMs`, `calls` and `triangles` (medians per frame), `textures` and `geometries` (the renderer's counts).
 A last line `{"errors": …}` or `{"error": …}` and exit code 1 mean page errors or a failed step.
@@ -81,7 +82,7 @@ check never has to play its way there. Each returns `true` or a short reason. Ot
 | `L.setup.ski()` | Gives skis and puts them on (`ski(false)` takes them off); only from walking |
 | `L.setup.vehicle("car", 0)` | Climb into a car, van, taxi, pickup, snowmobile, kicksled or snowcat that far ahead |
 
-Example: `--do "L.setup.remote(4); L.setup.vehicle('car')"`. A frame of a short effect: `--do "L.setup.ski()" --do wait:300 --freeze --shot fx`.
+Example: `--do "L.setup.remote(4); L.setup.vehicle('car')"`. A frame of a short effect: `--do "L.setup.ski()" --do wait:2000 --do "<js that starts the effect>" --freeze --settle 0 --shot fx`.
 
 ## Reading it
 

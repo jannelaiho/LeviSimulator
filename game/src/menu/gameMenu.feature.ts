@@ -141,7 +141,9 @@ export default defineFeature("gameMenu", {
       // the window's blur can arrive just after the capture is released, so decide a moment later
       setTimeout(() => {
         const leftWindow = document.hidden || !document.hasFocus() || blurAt > lostAt - 1000;
-        if (lostAt - ctx.controls.unlockAskedAt > 1000 && lostAt - overlayEscAt > 1500 && !leftWindow && ctx.active() && !ctx.ui.overlayOpen()) show();
+        if (lostAt - ctx.controls.unlockAskedAt > 1000 && lostAt - overlayEscAt > 1500 && !leftWindow && ctx.active() && !ctx.ui.overlayOpen()) {
+          if (!ctx.get("events").closeToday()) show();
+        }
       }, 150);
     });
     ctx.debug("gameMenu", { show, close, entries: () => entries.map((e) => e.label) });

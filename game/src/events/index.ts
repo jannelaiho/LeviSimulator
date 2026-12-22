@@ -739,6 +739,10 @@ export class EventSystem {
     this.lastClock = 1;
   }
 
+  closeToday(): boolean {
+    return this.ui.close();
+  }
+
   setHudVisible(on: boolean): void {
     this.ui.setVisible(on);
   }

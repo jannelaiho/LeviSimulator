@@ -48,6 +48,7 @@ export const bindInput = (g: Game): void => {
     if (code === "Backspace") return host.get("quests").quitFocused();
     if (code === "KeyM") return toggleMap(g, true);
     if (!ladderClimbing(state) && host.get("events").onKey(code, e, state, commands)) return;
+    if (code === "Escape" && host.get("events").closeToday()) return;
     if (code === "Escape" && host.maybe("gameMenu")?.open()) return;
     const shift = controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey;
     const onLadder = ladderClimbing(state);

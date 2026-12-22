@@ -194,6 +194,10 @@ for (const style of ["classic", "skate"])
     );
     const firstMinute = pace(() => 1, 0, 0, 60).speed;
     check(firstMinute > 1, `${style}, ${(grade * 100).toFixed(1)}%: with no strength left the first minute is no crawl (${firstMinute.toFixed(2)} m/s)`);
+    if (grade === 0.03) {
+      const rested = pace(() => 1, 20, 0, 60).speed;
+      check(rested > 2, `${style}, ${(grade * 100).toFixed(1)}%: with some strength left strides still carry from standstill (${rested.toFixed(2)} m/s)`);
+    }
     const beat = style === "skate" ? 0.82 : 0.72;
     const tapped = pace((t) => (t % beat < 0.1 ? 1 : 0));
     check(tapped.speed > held.speed, `${style}, ${(grade * 100).toFixed(1)}%: kicking in rhythm is faster (${tapped.speed.toFixed(2)} m/s)`);

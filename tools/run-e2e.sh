@@ -12,6 +12,7 @@ Usage:
   tools/run-e2e.sh --tests REGEX [--workers N] [--port PORT] [--out DIR]
   tools/run-e2e.sh --script PATH [--gfx low|full] [--workers N] [--port PORT] [--out DIR]
   tools/run-e2e.sh --players N [--phone] [--webkit] [--query QUERY] [--clock ISO] [--steps DIR] [--gfx low|full] [--port PORT] [--out DIR]
+  tools/run-e2e.sh --versions V1,V2[,V3,V4] [--server VERSION[,VERSION]] [--phone] [--query QUERY] [--clock ISO] [--steps DIR] [--port PORT] [--out DIR]
   tools/run-e2e.sh --affected [--base REF] [--full-selection REGEX] [--no-smoke] [--workers N] [--port PORT] [--out DIR]
 
 --tests runs the feature tests selected by the contributor.
@@ -22,6 +23,10 @@ Usage:
   (default: a new folder, printed at the start), writing its result to NAME.out; a file named "stop" there ends it. See
   game/tests/e2e/helpers/players.mjs and docs/agent-testing-run.md. A file named "rebuild" there builds the code again and
   reloads the players.
+--versions is --players with one player on each named build in one room: a release tag, "main", a commit, or "here" for this
+  checkout with its uncommitted changes. --server names the build whose server runs (default: the last one), then any other builds
+  the steps will need. In a step, "await server(VERSION)" restarts the server as another build on the same data and
+  "page.version = VERSION" replaces the files a player is served.
 --phone opens every --players player as a phone (844x390, touch).
 --webkit opens the --players players in WebKit, Safari's engine; with --phone, as an iPhone.
 --query adds to every --players page address, such as "&date=2026-12-24".
@@ -62,6 +67,8 @@ webkit=
 query=
 clock=
 steps=
+versions=
+server=
 turn=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -85,6 +92,20 @@ while [ "$#" -gt 0 ]; do
       case "$2" in [1-4]) ;; *) fail "--players must be a number from 1 to 4" ;; esac
       mode=script
       players=$2
+      shift 2
+      ;;
+    --versions)
+      [ "$#" -ge 2 ] || fail "--versions requires builds separated by commas"
+      [ -z "$mode" ] || fail "choose one of --tests, --script, --players, --versions or --affected"
+      mode=script
+      versions=$2
+      players=$(printf '%s' "$versions" | awk -F, '{ for (i = 1; i <= NF; i++) if ($i == "") exit 1; print NF }') || fail "--versions: a name is missing"
+      case "$players" in [1-4]) ;; *) fail "--versions takes 1 to 4 builds" ;; esac
+      shift 2
+      ;;
+    --server)
+      [ "$#" -ge 2 ] || fail "--server requires a build"
+      server=$2
       shift 2
       ;;
     --webkit)
@@ -162,6 +183,7 @@ done
 
 [ -n "$mode" ] || fail "choose --tests, --script, --players or --affected"
 [ -z "$steps" ] || [ -n "$players" ] || fail "--steps requires --players"
+[ -z "$server" ] || [ -n "$versions" ] || fail "--server requires --versions"
 [ -z "$phone" ] || [ -n "$players" ] || fail "--phone requires --players"
 [ -z "$webkit" ] || [ -n "$players" ] || fail "--webkit requires --players"
 [ -z "$query" ] || [ -n "$players" ] || fail "--query requires --players"
@@ -181,7 +203,7 @@ if [ -n "$players" ]; then
     [ ! -e "$used" ] || fail "--steps: $used is left from another run; choose a new folder"
   done
   printf 'e2e: save step files into %s\n' "$steps"
-  export E2E_PHONE="$phone" E2E_WEBKIT="$webkit" E2E_QUERY="$query" E2E_PLAYERS=$players E2E_STEPS=$steps E2E_TEST_TIMEOUT="${E2E_TEST_TIMEOUT:-7200}" E2E_RETRY=0
+  export E2E_PHONE="$phone" E2E_WEBKIT="$webkit" E2E_QUERY="$query" E2E_PLAYERS=$players E2E_VERSIONS="$versions" E2E_SERVER="$server" E2E_STEPS=$steps E2E_TEST_TIMEOUT="${E2E_TEST_TIMEOUT:-7200}" E2E_RETRY=0
 fi
 [ -n "$selection" ] || [ "$mode" != tests ] || fail "--tests requires a regular expression"
 [ "$turn" = false ] || [ "$mode" != affected ] || fail "--turn works with --tests, --script or --players"
@@ -318,7 +340,7 @@ fi
 
 sh "$root/tools/ensure-game-deps.sh"
 # tools/pr.sh has just type-checked and built this tree through tools/check.sh.
-if [ "${LEVI_CHECKED_BUILD:-}" != 1 ] && [ -z "${E2E_FLAGS:-}" ]; then
+if [ "${LEVI_CHECKED_BUILD:-}" != 1 ] && [ -z "${E2E_VERSIONS:-}" ] && [ -z "${E2E_FLAGS:-}" ]; then
   npx tsc --noEmit -p .
   npx tsc -p worker --noEmit
   npm run build
@@ -372,6 +394,16 @@ if [ "$turn" = true ]; then
   sleep 1
   kill -0 "$turn_pid" 2>/dev/null || fail "the local TURN relay did not start: $(cat "$tmp/turn.log")"
   turn_var="turn:127.0.0.1:$turn_port|levi|levi"
+  export E2E_TURN="$turn_var"
+fi
+if [ -n "${E2E_VERSIONS:-}" ]; then
+  export E2E_BASE="http://127.0.0.1:$port" E2E_OUT="${output:-$root/game/tests/e2e/out}" E2E_DATA="$tmp/data"
+  export E2E_NAME=oneoff E2E_ROOM="e2e-versions-$$" E2E_GFX="${E2E_ONEOFF_GFX:-low}"
+  # in the background, or the shell acts on a signal only when the players have ended
+  sh tests/e2e/gate.sh node --import ./tests/e2e/preload.mjs tests/e2e/helpers/players.mjs &
+  pid=$!
+  wait "$pid"
+  exit
 fi
 if [ -n "$assets" ]; then
   npx wrangler dev --port "$port" --ip 127.0.0.1 --persist-to "$tmp/data" --var FEED_DEBUG:1 --assets "$assets" ${turn_var:+--var "VOICE_DEV_TURN:$turn_var"} &

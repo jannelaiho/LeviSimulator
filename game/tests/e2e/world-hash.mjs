@@ -3,8 +3,8 @@
 //   node tests/e2e/world-hash.mjs <base url A> <base url B>        record both and compare
 //   node tests/e2e/world-hash.mjs --diff <a.json> <b.json>        compare two recordings
 //   node tests/e2e/world-hash.mjs --engines <base url>            one build in Chromium and in WebKit (Safari's engine)
-// The engines round floats differently, so --engines compares each mesh's vertex and instance counts and where they are on
-// average, and only the size of each ground texture, not hashes.
+// The engines round floats differently, so --engines compares each mesh's vertex and instance counts, their mean and spread,
+// and only the size of each ground texture: it does not see colours, materials, or how instances are turned and scaled.
 // Exit 0 when nothing but the known animated objects differ, 1 otherwise. Add --all to also list those, --ignore <regex> to skip more paths, --tier to set graphics (default low: on high the HD tree models load in the background and rewrite the tree instances, so two loads differ).
 // Two builds from one checkout: `vite preview` takes a command lock per project, so serve the second build from another worktree (git worktree add) or with a plain static server (python3 -m http.server) on another port.
 // Run it on main twice first when in doubt: the two recordings of one build must match.
@@ -31,7 +31,7 @@ const ANIMATED = [/^Mesh:lift-carrier/, /^Mesh:chair-bubbles/, /^Mesh:venue-wind
 const extraRe = opt("ignore", "") ? new RegExp(opt("ignore", "")) : null;
 const isAnimated = (p) => extraRe?.test(p) || ANIMATED.some((r) => r.test(p.split("/").pop().replace(/#\d+$/, "")));
 
-// metres, or whole units for anything else averaged
+// metres
 const TOLERANCE = 0.05;
 
 async function record(base, tag, engine = chromium) {
@@ -84,27 +84,32 @@ async function record(base, tag, engine = chromium) {
         );
         return hashNums([...(m.type + (m.name ?? "")).split("").map((c) => c.charCodeAt(0))], h);
       };
-      const mean = (count, at) => {
-        const sum = [0, 0, 0];
+      const middle = (count, at) => {
+        const sum = [0, 0, 0],
+          squares = [0, 0, 0];
         for (let i = 0; i < count; i++) {
           const p = at(i);
-          sum[0] += p[0];
-          sum[1] += p[1];
-          sum[2] += p[2];
+          for (let k = 0; k < 3; k++) {
+            sum[k] += p[k];
+            squares[k] += p[k] * p[k];
+          }
         }
-        return sum.map((v) => v / Math.max(1, count));
+        const n = Math.max(1, count);
+        const mean = sum.map((v) => v / n);
+        return { mean, spread: squares.map((v, k) => Math.sqrt(Math.max(0, v / n - mean[k] * mean[k]))) };
       };
       const measureObject = (o) => {
         const m = o.matrixWorld.elements;
         const position = o.geometry?.attributes.position;
-        const local = position ? mean(position.count, (i) => [position.getX(i), position.getY(i), position.getZ(i)]) : [0, 0, 0];
+        const vertices = middle(position?.count ?? 0, (i) => [position.getX(i), position.getY(i), position.getZ(i)]);
         const instances = o.isInstancedMesh ? o.count : 0;
         const inst = o.instanceMatrix?.array;
         return {
           counts: [position?.count ?? 0, o.geometry?.index?.count ?? 0, instances],
           at: [
-            ...[0, 1, 2].map((k) => m[k] * local[0] + m[4 + k] * local[1] + m[8 + k] * local[2] + m[12 + k]),
-            ...mean(instances, (i) => [inst[i * 16 + 12], inst[i * 16 + 13], inst[i * 16 + 14]]),
+            ...[0, 1, 2].map((k) => m[k] * vertices.mean[0] + m[4 + k] * vertices.mean[1] + m[8 + k] * vertices.mean[2] + m[12 + k]),
+            ...vertices.spread,
+            ...Object.values(middle(instances, (i) => [inst[i * 16 + 12], inst[i * 16 + 13], inst[i * 16 + 14]])).flat(),
           ],
         };
       };
@@ -209,6 +214,6 @@ const real = lines.filter((l) => !l.startsWith("  (animated)"));
 console.log(
   real.length
     ? `\nWORLD DIFFERS: ${real.length} differences (${ignored} animated ones ignored)`
-    : `\nWORLD UNCHANGED (${ignored} animated differences ignored)`,
+    : `\nWORLD UNCHANGED${engines ? " in counts and positions" : ""} (${ignored} animated differences ignored)`,
 );
 process.exit(real.length ? 1 : 0);

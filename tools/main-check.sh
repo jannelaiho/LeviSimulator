@@ -50,6 +50,8 @@ rc=0
 # KILL reaches the whole process group: a child that ignored a gentler signal would hold the pipe to tee open for ever.
 timeout -s KILL "${MAIN_CHECK_LIMIT:-900}" sh tools/check.sh 2>&1 | tee "$log" || rc=$?
 [[ $rc != 0 ]] || { verdict pass; exit 0; }
+# timeout usually dies with the group it kills (137), but now and then lives to answer 124.
+[[ $rc != 124 ]] || rc=137
 [[ $rc != 137 ]] || echo 'main-check: the checks did not finish in time' | tee -a "$log"
 verdict fail
 exit "$rc"

@@ -10,6 +10,14 @@ const RENEW_S = 20;
 const QUIET_S = 50;
 /** seconds the leader may be missing from the room */
 const LEADER_GONE_S = 10;
+/** stands for my own id in what I send, for when I am offline and do not have one */
+const ME = -1;
+/** where that may stand in a message; elsewhere -1 is a number like any other */
+const DONE_IDS = [0, 1];
+const PASS_IDS = [6];
+const NO_IDS: number[] = [];
+/** seconds that the news of a kill waits for a connection */
+const KEEP_DOWN_S = 30;
 /** seconds in which the news of a kill must follow my shot */
 const FIRED_S = 15;
 /** seconds a message that could not go out yet is still worth sending */
@@ -70,6 +78,7 @@ interface Guest {
 
 interface Fired {
   owner: number;
+  slot: number;
   kind: GameKind;
   party: number;
   age: number;
@@ -100,9 +109,9 @@ export class HuntParty {
   get leader(): number {
     return this.guest?.leader ?? 0;
   }
-  /** the party I am in, by its leader's id, or 0 */
+  /** the party I am in, by its leader's id (below 0: my own, while I am offline), or 0 */
   get id(): number {
-    return this.o.leads() ? this.o.self() : this.leader;
+    return this.o.leads() ? this.o.self() || ME : this.leader;
   }
   get in(): boolean {
     return this.o.leads() || !!this.guest;
@@ -113,7 +122,8 @@ export class HuntParty {
   }
 
   ask(leader: number): void {
-    if (this.asking || this.in || !this.o.self()) return;
+    if (this.asking || this.in) return;
+    if (!this.o.self()) return this.o.onOut(leader, "silent");
     this.asking = { leader, t: 0 };
     this.join(leader);
   }
@@ -135,9 +145,9 @@ export class HuntParty {
   shoot(owner: number, h: Hit): void {
     const dmg = Math.max(1, Math.min(MAX_DMG, c100(h.dmg)));
     const kind = GAME_KINDS.indexOf(h.kind);
-    const shot = this.fired.find((f) => f.owner === owner && f.kind === h.kind);
-    if (shot) (shot.party = h.party), (shot.age = 0);
-    else this.fired.push({ owner, kind: h.kind, party: h.party, age: 0 });
+    const shot = this.fired.find((f) => f.owner === owner && f.slot === h.slot && f.kind === h.kind && f.party === h.party);
+    if (shot) shot.age = 0;
+    else this.fired.push({ owner, slot: h.slot, kind: h.kind, party: h.party, age: 0 });
     for (const w of this.out)
       if (w.op === "pass" && w.data[0] === owner && w.data[1] === h.slot && w.data[2] === kind && w.data[6] === h.party) {
         w.data[3] = Math.min(MAX_DMG, w.data[3] + dmg);
@@ -148,9 +158,9 @@ export class HuntParty {
 
   /** An animal of mine is dead: tell whoever shot it, and the party it was shot for. */
   down(d: Down): void {
-    const self = this.o.self();
-    if (!self || (d.shooter === self && (!d.party || (d.party === self && !this.size)))) return;
-    this.post("done", [d.shooter, d.party, GAME_KINDS.indexOf(d.kind), c100(d.x), c100(d.z), Math.round(d.kg * 10), d.flags]);
+    const mine = !d.shooter || d.shooter === this.o.self();
+    if (mine && (!d.party || (d.party === this.id && this.o.leads() && !this.size))) return;
+    this.post("done", [d.shooter || ME, d.party, GAME_KINDS.indexOf(d.kind), c100(d.x), c100(d.z), Math.round(d.kg * 10), d.flags]);
   }
 
   hear(from: number, op: string, d: readonly unknown[]): void {
@@ -170,10 +180,14 @@ export class HuntParty {
   /** Only my own shot makes a kill mine, whatever its owner says, and only those I hunt with give me a share. */
   private heardDown(from: number, d: Down): void {
     if (d.shooter === this.o.self()) {
-      const i = this.fired.findIndex((f) => f.owner === from && f.kind === d.kind);
-      if (i < 0) return;
-      const [shot] = this.fired.splice(i, 1);
-      this.o.onDown({ ...d, party: shot.party }, true);
+      const mine = (f: Fired): boolean => f.owner === from && f.kind === d.kind;
+      const shot = this.fired.find((f) => mine(f) && f.party === d.party) ?? this.fired.find(mine);
+      if (!shot) return;
+      this.fired.splice(this.fired.indexOf(shot), 1);
+      const down = { ...d, party: shot.party };
+      // the others take a share from one of the party only, and its owner may not be
+      if (down.party && down.party === this.id && from !== this.leader && !this.mates.has(from)) this.down(down);
+      this.o.onDown(down, true);
     } else if (d.party && d.party === this.id && (from === this.leader || this.mates.has(from))) this.o.onDown(d, false);
   }
 
@@ -182,6 +196,7 @@ export class HuntParty {
     const fresh = !this.mates.has(from);
     this.mates.set(from, 0);
     this.post("roster", [from, this.o.onMember(from, permit, fresh) ? 1 : 0]);
+    if (fresh) for (const id of this.mates.keys()) if (id !== from) this.post("roster", [id, 0]);
   }
 
   private welcomed(from: number, drive: boolean): void {
@@ -194,8 +209,9 @@ export class HuntParty {
       return;
     }
     // the leader came back to the room under a new id
-    if (g && g.leader !== from && !this.o.friend(g.leader) && this.o.nick(from) === g.nick) g.leader = from;
-    if (g?.leader === from) g.lost = g.quiet = 0;
+    const gone = g && (!this.o.friend(g.leader) || this.o.nick(g.leader) !== g.nick);
+    if (gone && g.leader !== from && this.o.nick(from) === g.nick) g.leader = from;
+    if (g?.leader === from) (g.lost = g.quiet = 0), (g.nick = this.o.nick(from));
     else this.post("leave", [from]);
   }
 
@@ -259,13 +275,16 @@ export class HuntParty {
       return;
     }
     if (!self) {
-      g.as = 0;
+      if (g.as) g.as = g.lost = 0;
+      if ((g.lost += dt) <= QUIET_S) return;
+      this.quit();
+      this.o.onOut(g.leader, "over");
       return;
     }
     g.asked += dt;
     g.quiet += dt;
     g.lost = at ? 0 : g.lost + dt;
-    if (g.as !== self) g.quiet = 0;
+    if (g.as !== self) g.quiet = g.lost = 0;
     if (g.as !== self || g.asked > RENEW_S) {
       g.as = self;
       g.asked = 0;
@@ -286,7 +305,16 @@ export class HuntParty {
 
   private flush(self: number, dt: number): void {
     if (!this.out.length) return;
-    if (self) while (this.out.length && this.o.send(this.out[0].op, this.out[0].data)) this.out.shift();
-    for (let i = this.out.length - 1; i >= 0; i--) if ((this.out[i].age += dt) > KEEP_S) this.out.splice(i, 1);
+    if (self)
+      while (this.out.length) {
+        const { op, data } = this.out[0];
+        for (const i of op === "done" ? DONE_IDS : op === "pass" ? PASS_IDS : NO_IDS) if (data[i] === ME) data[i] = self;
+        if (!this.o.send(op, data)) break;
+        this.out.shift();
+      }
+    for (let i = this.out.length - 1; i >= 0; i--) {
+      const w = this.out[i];
+      if ((w.age += dt) > (w.op === "done" ? KEEP_DOWN_S : KEEP_S)) this.out.splice(i, 1);
+    }
   }
 }

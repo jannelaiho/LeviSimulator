@@ -509,7 +509,7 @@ const joined = (opts, friendOpts) => {
   third.state.player.mode = "walk";
   room.run(4);
   talk(third);
-  room.run(22);
+  room.run(2);
   bull(friend, 30);
   room.run(1);
   shoot(third, "moose", 12);
@@ -566,8 +566,11 @@ const joined = (opts, friendOpts) => {
   room.run(50);
   check(lead.hunt.party.size === 0, "one who stays away does not");
   friend.online = true;
+  room.run(4);
+  check(!friend.hunt.party.in, "and on returning both agree");
+  talk(friend);
   room.run(1);
-  check(friend.hunt.party.leader === 1 && lead.hunt.party.size === 1, "and is back in on returning");
+  check(friend.hunt.party.leader === 1 && lead.hunt.party.size === 1, "until they ask again");
   check(lead.said.filter((t) => /P2\? Good/.test(t)).length <= 2, "the hunters do not greet the same friend all day");
 }
 
@@ -681,6 +684,108 @@ const joined = (opts, friendOpts) => {
   );
   const guns = readFileSync(new URL("../src/player/guns.ts", import.meta.url), "utf8");
   check(/npcs\.shootable\(/.test(guns) && !/npcs\.hittables\(/.test(guns), "and every gun asks for that list");
+}
+
+{
+  const { room, lead, friend } = joined();
+  lead.online = false;
+  room.run(2);
+  const m1 = bull(lead);
+  m1.react.strike(12, 1, 0, true);
+  room.run(12);
+  lead.online = true;
+  room.run(1);
+  check(lead.state.hunt.meat === 25 && friend.state.hunt.meat === 25, "a moose shot while the connection was down is shared when it is back");
+}
+
+{
+  const { room, lead, friend } = joined();
+  const two = [bull(lead, 40), bull(lead, 45)];
+  room.run(1);
+  const list = [];
+  friend.npcs.moose.copies(list);
+  for (const c of list) c.react.strike(12, 1, 0, true);
+  room.run(1);
+  check(two.every((q) => q.state === "killed") && friend.state.hunt.kills.moose === 2 && friend.state.hunt.meat === 50, "two moose shot at once are two kills");
+}
+
+{
+  const { room, lead, friend } = joined();
+  const outsider = room.join(3, { x: X + 10 });
+  room.run(4);
+  bull(outsider, 30);
+  room.run(1);
+  shoot(friend, "moose", 12);
+  room.run(1);
+  check(
+    [lead, friend].every((p) => p.state.hunt.meat === 25) && !outsider.state.hunt.meat && !friend.heat,
+    "a moose that somebody outside the party runs is shared in the party, once",
+  );
+}
+
+{
+  const { room, lead, friend } = joined();
+  bull(lead);
+  room.run(1);
+  shoot(friend, "moose", 1);
+  room.run(0.5);
+  friend.quests.hearQuest(1, "P1", "done", m.PARTY_QID, [2, 0, 0, X * 100, Z * 100, 4000, 0]);
+  check(!friend.heat && friend.state.hunt.meat === 25, "whether a kill was legal goes by my shot, not by what its owner says");
+  room.run(1);
+  friend.quests.hearQuest(1, "P1", "done", m.PARTY_QID, [2, 1, 0, X * 100, Z * 100, 4000, 0]);
+  check(friend.state.hunt.meat === 25 && friend.state.hunt.kills.moose === 1, "one animal is one kill, however often it is told");
+}
+
+{
+  const { room, lead, friend } = together();
+  bull(lead);
+  room.run(1);
+  friend.online = false;
+  friend.hunt.party.shoot(1, { slot: 0, kind: "moose", dmg: 12, fx: 0, fz: 0, party: 0 });
+  room.run(12);
+  friend.online = true;
+  const before = room.relayed.length;
+  room.run(1);
+  check(!room.relayed.slice(before).some((r) => r[1] === "pass"), "a shot that could not be sent for ten seconds is dropped");
+}
+
+{
+  const { room, lead, friend } = joined();
+  lead.old = true;
+  room.run(75);
+  check(!friend.hunt.party.in && friend.toasts.some((t) => /no longer walking/.test(t)), "a leader who is there but never answers ends it");
+}
+
+{
+  const { room, friend } = joined();
+  friend.online = false;
+  room.run(55);
+  check(!friend.hunt.party.in, "a guest who stays offline hunts alone, and is told");
+}
+
+{
+  const { room, lead, friend } = joined();
+  startParty(friend);
+  room.run(1);
+  check(lead.hunt.party.size === 0 && friend.hunt.party.leader === 0 && friend.hunt.party.in, "joining my own hunters leaves the friend's party");
+  lead.quests.hearQuest(3, "P3", "leave", m.PARTY_QID, [7]);
+  const before = room.relayed.length;
+  lead.quests.hearQuest(2, "P2", "roster", m.PARTY_QID, [1, 1]);
+  room.run(0.5);
+  check(
+    room.relayed.slice(before).some((r) => r[0] === 1 && r[1] === "leave" && r[2] === 2) && !lead.hunt.party.leader,
+    "a welcome I did not ask for is turned down",
+  );
+}
+
+{
+  const { room, lead, friend } = joined();
+  friend.remotes.delete(1);
+  lead.id = 12;
+  room.meet(friend, lead);
+  const stranger = room.join(1, { x: X + 20, nick: "Stranger" });
+  room.run(2);
+  check(friend.hunt.party.leader === 12 && !stranger.hunt.party.in, "a stranger who gets the leader's old id is not taken for the leader");
 }
 
 process.exit(failures ? 1 : 0);

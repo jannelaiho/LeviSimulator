@@ -82,7 +82,7 @@ export function townPlan(today: MapLook): MapLook {
       sauna: INKS.bark,
       bus: INKS.navy,
       taxi: INKS.ochre,
-      atm: INKS.spruce,
+      atm: INKS.ochre,
       activity: INKS.wine,
       hop: INKS.navy,
       cabin: INKS.spruce,

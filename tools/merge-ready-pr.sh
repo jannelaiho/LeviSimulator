@@ -122,8 +122,8 @@ for file in $(gh api --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=10
 done
 
 commits=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/commits?per_page=100")
-if printf '%s\n' "$commits" | jq -r '.[][].commit.message' | grep -Eiq '^co-authored-by:|generated with'; then
-  unmet "a commit carries a Co-authored-by trailer or a \"generated with\" line; remove it and push again"
+if printf '%s\n' "$commits" | jq -r '.[][].commit.message' | grep -Eiq '^co-authored-by:|^claude-session:|generated with'; then
+  unmet "a commit carries a Co-authored-by trailer, a Claude-Session trailer or a \"generated with\" line; remove it and push again"
 fi
 # Agents' own identities: Claude Code's, and GitHub Copilot's coding agent.
 if printf '%s\n' "$commits" | jq -r '.[][].commit | .author.email, .committer.email' |

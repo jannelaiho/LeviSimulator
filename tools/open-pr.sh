@@ -28,6 +28,8 @@ A branch rewritten since its last push (a rebase) is pushed with --force-with-le
 --merge-main (the default on claude/… branches) brings a branch that is behind the base up to date by merging the base in (committed as you, pushed with a
   plain push) instead of rebasing, so a branch that may not be force-pushed, such as a cloud session's claude/… one,
   is never rewritten. A conflict aborts the merge and lists the files, like the rebase path.
+Nothing is pushed while a commit on the branch has an agent as author or committer, or carries a Co-authored-by or
+  Claude-Session trailer or a "generated with" line; the refusal prints the command that rewrites them.
 --branch names the branch when HEAD is detached. It pushes to the remote holding your fork of --repo, else the
 one holding --repo. For a fork, --repo is the upstream repository and --head-owner the fork owner (defaults to
 your GitHub login). Keep the body file outside the repository so the worktree stays clean. Only REST calls are
@@ -172,10 +174,22 @@ fi
 
 # An agent is never a commit's author or committer: a cloud session starts as Claude <noreply@anthropic.com>
 # until tools/set-git-identity.sh has run, and a rebase or amend recommits under whatever is configured.
-agent_commits=$(git -C "$root" log --format='%h %ae %ce' "$base_sha..HEAD" | grep -E ' noreply@anthropic\.com( |$)' || true)
+# The merge gate (tools/merge-ready-pr.sh) refuses the same identities and message lines.
+fork_point=$(git -C "$root" merge-base "$base_sha" HEAD) || fork_point=$base_sha
+branch_commits=$(git -C "$root" rev-list "$base_sha..HEAD")
+agent_ids='noreply@anthropic\.com|[0-9]+\+copilot(-swe-agent)?(\[bot\])?@users\.noreply\.github\.com'
+agent_commits=$(git -C "$root" log --format='%h %ae %ce' "$base_sha..HEAD" | grep -Ei " ($agent_ids)( |\$)" || true)
 if [ -n "$agent_commits" ]; then
   printf '%s\n' "$agent_commits" >&2
-  fail "these commits are authored or committed by an agent; run tools/set-git-identity.sh --force, then rewrite them (git rebase --exec 'git commit --amend --no-edit --reset-author' $base_sha)"
+  fail "these commits are authored or committed by an agent; run tools/set-git-identity.sh --force, then rewrite them (git rebase -r --exec 'git commit --amend --no-edit --reset-author' $fork_point)"
+fi
+agent_lines='^co-authored-by:|^claude-session:|generated with'
+trailer_commits=$(for c in $branch_commits; do
+  git -C "$root" log -1 --format=%B "$c" | grep -Eiq "$agent_lines" && git -C "$root" log -1 --format='%h %s' "$c"
+done || true)
+if [ -n "$trailer_commits" ]; then
+  printf '%s\n' "$trailer_commits" >&2
+  fail "these commits carry a Co-authored-by or Claude-Session trailer or a \"generated with\" line; remove them (git rebase -r --exec 'git log -1 --format=%B | grep -Eiv \"$agent_lines\" | git commit --amend -F -' $fork_point)"
 fi
 
 body_with_issue=

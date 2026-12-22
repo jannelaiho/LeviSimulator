@@ -15,7 +15,6 @@ function rises(w: SimWorld, h0: number, x: number, z: number, feet: number, up: 
   return h - feet > up && h - h0 > up;
 }
 
-/** Stops a mover at ground that jumps up in one step, such as the side of a lift platform. True if it was stopped. */
 export function blockLedge(w: SimWorld, m: Mover, ox: number, oz: number, ledge = LEDGE_M): boolean {
   const up = ledge + Math.hypot(m.x - ox, m.z - oz);
   if (w.heightAt(m.x, m.z) - m.y <= up) return false;
@@ -35,7 +34,6 @@ export function blockLedge(w: SimWorld, m: Mover, ox: number, oz: number, ledge 
   return true;
 }
 
-/** Starts a fall when the ground itself drops away in one step. */
 export function fallOffLedge(s: SimState, w: SimWorld, ox: number, oz: number): boolean {
   const p = s.player;
   if (!p.grounded || p.perch) return false;

@@ -44,7 +44,6 @@ function walksAway(w: SimWorld, x: number, z: number): boolean {
   return false;
 }
 
-/** The nearest open ground if the player stands in a closed pocket; null when there is a way to walk out. */
 export function wayOut(w: SimWorld, x: number, z: number): [number, number] | null {
   if (walksAway(w, x, z)) return null;
   const seen = new Uint8Array(N * N);

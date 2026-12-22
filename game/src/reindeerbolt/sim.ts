@@ -9,8 +9,10 @@ const LOOP = { s: 74, l: 32, rs: 24, rl: 10 };
 const LOOP_AT_START = -2.6;
 
 export const FLIGHT_R = 13;
+/** An engine is minded from this much further off. */
+export const LOUD = 1.5;
 const TOO_CLOSE = 5;
-const RUSH_R = 9;
+export const RUSH_R = 9;
 const RUSH_V = 3.2;
 const PANIC_SECS = 1.5;
 const LURE_R = 15;
@@ -67,7 +69,7 @@ export function stepBolter(b: Bolter, dt: number, chaser: Chaser | null, closing
   const awayS = chaser ? b.s - chaser.s : 0,
     awayL = chaser ? b.l - chaser.l : 0;
   const near = chaser ? Math.hypot(awayS, awayL) : Infinity;
-  const flight = chaser?.loud ? FLIGHT_R * 1.5 : FLIGHT_R;
+  const flight = chaser?.loud ? FLIGHT_R * LOUD : FLIGHT_R;
 
   if (near < flight && b.panicT <= 0 && (chaser?.loud || near < TOO_CLOSE || (near < RUSH_R && closing > RUSH_V))) {
     b.panicT = PANIC_SECS;
@@ -155,4 +157,10 @@ export const PAY_MIN = 25,
 export function catchPay(secsLeft: number, secsTotal: number, panics: number): number {
   const early = clamp(secsLeft / Math.max(1, secsTotal), 0, 1);
   return Math.round(clamp(35 + 60 * early - 5 * panics, PAY_MIN, PAY_MAX) / 5) * 5;
+}
+
+export const HELP_MIN_M = 6;
+/** Half of what the one who drove it most gets. */
+export function helperPay(gained: number, fullPay: number): number {
+  return gained < HELP_MIN_M ? 0 : Math.round(fullPay / 10) * 5;
 }

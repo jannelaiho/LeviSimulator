@@ -1,6 +1,7 @@
 # Art styles
 
-A player can choose how the game looks on their own screen. `Today` is the game as it is and has no code here. Every
+A player can choose how the game looks on their own screen. Today's look (id `today`) is
+the game as it is, is called `Default` in the menus, and has no code here. Every
 other style is one folder, `art/<id>/`, whose `index.ts` exports an `ArtStyle` ([hooks.ts](hooks.ts) lists and types
 every hook).
 
@@ -25,8 +26,9 @@ because the game builds its shaders, colours and models as its modules load. So:
 ## Adding a style
 
 1. Make `art/<id>/index.ts` with `export default { … } satisfies ArtStyle;`.
-2. Add a line to `ART_STYLES` in [styles.ts](styles.ts) with `ready: false`.
-3. When it is finished, set `ready: true`. That puts it in the settings.
+2. Add a line to `ART_STYLES` in [styles.ts](styles.ts) with `ready: false`. The name is one or two words that
+   say what the player will see, and never a real artist, studio or comic.
+3. When it is finished, set `ready: true`. That puts it in the settings and the main menu.
 
 ## The hooks
 

@@ -1,3 +1,4 @@
+import { deed } from "../sim/deeds";
 import * as THREE from "three";
 import { audio } from "../audio";
 import { type Actor, Actors } from "../events/actors";
@@ -242,6 +243,7 @@ function installActions(st: LessonSt): void {
 function pay(st: LessonSt, s: SimState, p: Place): void {
   const r = settleLesson(p.school.length, p.cls.secs, p.cls.falls);
   s.stats.money += r.paid + r.tip;
+  deed(s, "lesson");
   audio.play("cash", null, { gain: 0.6 });
   st.profiles.save(s);
   st.ctx.toast(r.late ? LINES.late(r.paid) : LINES.paid(r.paid, r.tip, p.cls.falls), r.late ? "info" : "good");

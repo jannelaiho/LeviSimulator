@@ -1,19 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { installBrowserStubs, memStorage } from "./helpers/browser.mjs";
 
-const out = await build({
-  stdin: { contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts";`, resolveDir: process.cwd(), loader: "ts" },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  loader: { ".css": "text" },
-  write: false,
-  logLevel: "silent",
+const out = await buildArt({
+  contents: `export * from "./src/art/styles.ts"; export * as hooks from "./src/art/hooks.ts"; export * from "./src/art/titleStyles.ts";`,
 });
-const { ART_STYLES, activeStyle, addressWithoutStyle, loadArtStyle, pickStyle, styleOptions, switchStyle, takeCarryOn, hooks } = await import(
+const { ART_STYLES, activeStyle, addressWithoutStyle, loadArtStyle, pickStyle, mountTitleStyles, styleOptions, switchStyle, takeCarryOn, hooks } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -109,6 +103,46 @@ const first = `?style=${ART_STYLES[0].id}`;
   at(`https://x.fi/?style=${other}`);
   switchStyle("done", false);
   ok(go.pop() === "https://x.fi/" && !takeCarryOn(), "a style in the address makes way for the choice, and the title screen stays");
+  {
+    const node = () => ({
+      kids: [],
+      attrs: {},
+      on: {},
+      setAttribute(k, v) {
+        this.attrs[k] = v;
+      },
+      addEventListener(k, f) {
+        this.on[k] = f;
+      },
+      append(...kids) {
+        this.kids.push(...kids);
+      },
+    });
+    const page = globalThis.document;
+    globalThis.document = { ...page, createElement: node };
+    const slot = node();
+    mountTitleStyles(slot);
+    globalThis.document = page;
+    const buttons = slot.kids[0].kids.slice(1);
+    const pressed = () => buttons.filter((b) => b.attrs["aria-pressed"] === "true").map((b) => b.textContent);
+    const options = styleOptions(activeStyle());
+    ok(buttons.map((b) => b.textContent).join() === options.map((o) => o[1]).join(), "the main menu offers the same styles as the settings");
+    ok(pressed().join() === options.find((o) => o[0] === activeStyle())[1], "the main menu marks the style in use");
+    at("https://x.fi/");
+    const i = options.findIndex((o) => o[0] === other);
+    buttons.find((b) => pressed().includes(b.textContent)).on.click();
+    ok(!go.length && !buttons.some((b) => b.disabled), "picking the style in use changes nothing");
+    buttons[i].on.click();
+    ok(go.pop() === "reload" && saved.getItem("levisim.gfx.style") === other, "picking a style in the main menu saves it and reloads");
+    ok(
+      buttons.every((b) => b.disabled),
+      "a second pick waits for the reload",
+    );
+    let stopped = 0;
+    slot.kids[0].on.keydown({ stopPropagation: () => stopped++ });
+    ok(stopped === 1, "Tab and Space on the styles stay away from the game's keys");
+    ok(pressed().join() === options[i][1] && !takeCarryOn(), "the picked style is marked at once, and the reload stays on the main menu");
+  }
   const full = () => {
     throw new Error("no storage");
   };
@@ -119,17 +153,8 @@ const first = `?style=${ART_STYLES[0].id}`;
 }
 
 {
-  const bundle = await build({
-    stdin: {
-      contents: `export { startTrip, staysPut } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts";`,
-      resolveDir: process.cwd(),
-      loader: "ts",
-    },
-    bundle: true,
-    format: "esm",
-    platform: "node",
-    write: false,
-    logLevel: "silent",
+  const bundle = await buildArt({
+    contents: `export { startTrip, staysPut } from "./src/boot/trip.ts"; export { newState, serialize } from "./src/sim/index.ts";`,
     external: ["*/content/intro"],
     plugins: [
       {
@@ -180,18 +205,8 @@ const first = `?style=${ART_STYLES[0].id}`;
 }
 
 {
-  const bundle = await build({
-    stdin: {
-      contents: `export * from "./src/art/styles.ts"; export { watchContextLoss } from "./src/render/contextLoss.ts";`,
-      resolveDir: process.cwd(),
-      loader: "ts",
-    },
-    bundle: true,
-    format: "esm",
-    platform: "node",
-    loader: { ".css": "text" },
-    write: false,
-    logLevel: "silent",
+  const bundle = await buildArt({
+    contents: `export * from "./src/art/styles.ts"; export { watchContextLoss } from "./src/render/contextLoss.ts";`,
   });
   const STYLE = "levisim.gfx.style";
   const [anime, manga] = ART_STYLES;
@@ -348,13 +363,8 @@ for (const f of all) {
   }
 }
 
-const manga = await build({
-  stdin: { contents: `export * from "./src/art/manga/things.ts"; export * from "three";`, resolveDir: process.cwd(), loader: "ts" },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
+const manga = await buildArt({
+  contents: `export * from "./src/art/manga/things.ts"; export * from "three";`,
 });
 const M = await import(`data:text/javascript;base64,${Buffer.from(manga.outputFiles[0].text).toString("base64")}`);
 const painted = (paint, material, lib) => {

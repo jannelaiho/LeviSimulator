@@ -1,17 +1,8 @@
 import fs from "node:fs";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 
-const out = await build({
-  stdin: {
-    contents: `export * from "./src/art/manga/menus.ts"; export * from "./src/art/manga/map.ts"; export * from "./src/maps/mapPaint.ts";`,
-    resolveDir: process.cwd(),
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
+const out = await buildArt({
+  contents: `export * from "./src/art/manga/menus.ts"; export * from "./src/art/manga/map.ts"; export * from "./src/maps/mapPaint.ts";`,
 });
 const { printMenus, inkMap, LOOK, setMapNight, PAL } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 

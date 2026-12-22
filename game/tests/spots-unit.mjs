@@ -1,14 +1,13 @@
 import { installBrowserStubs, noop } from "./helpers/browser.mjs";
-import { build } from "esbuild";
+import { buildArt } from "./helpers/art.mjs";
 import { readFileSync } from "node:fs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 
 installBrowserStubs();
 
-const out = await build({
-  stdin: {
-    contents: `
+const out = await buildArt({
+  contents: `
 export * from "./src/world/spots.ts";
 export { pointSpot, pointReach } from "./src/interiors/counterFaces.ts";
 export { makeLayout, makeCollider } from "./src/interiors/layout.ts";
@@ -27,14 +26,6 @@ export { placeHuts } from "./src/player/skiHire.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
 
 `,
-    resolveDir: ROOT,
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  write: false,
-  logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 

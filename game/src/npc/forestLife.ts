@@ -189,6 +189,8 @@ export interface Animal extends NavMem {
   amb: boolean;
   hp: number;
   kg: number;
+  /** another player shot it, so it is theirs to take */
+  theirs: boolean;
 }
 const HP: Record<AnimalKind, number> = {
   hare: 0.75,
@@ -535,6 +537,7 @@ export class ForestLife {
         amb: false,
         hp: 1,
         kg: 0,
+        theirs: false,
       });
     for (let i = 0; i < MAX_MIRRORS; i++) {
       this.mirrors.push({ ...this.animals[0], seed: i * 0.53 + 0.2 });
@@ -750,6 +753,7 @@ export class ForestLife {
     const big = kind === "squirrel" ? 1.4 : kind === "jay" ? 1.3 : kind === "ptarmigan" ? 1.2 : kind === "hare" ? 1.15 : kind === "fox" ? 1.08 : 1;
     a.scale = big * this.rng.range(0.93, 1.07);
     a.kg = 0;
+    a.theirs = false;
     if (kind === "hare" || kind === "fox" || kind === "ptarmigan" || kind === "capercaillie") {
       const w = rollWeight(kind);
       a.kg = w.kg;
@@ -992,6 +996,7 @@ export class ForestLife {
   kill(a: Animal, fx: number, fz: number, local: boolean): void {
     const v0 = a.v;
     a.state = "dead";
+    a.theirs = !local;
     a.st = 0;
     a.v = 0;
     a.zig = (this.rng.chance(0.5) ? 1 : -1) * 1.45;
@@ -1006,7 +1011,7 @@ export class ForestLife {
     this.onKill?.({ kind: a.kind, x: a.x, z: a.z, local, hunt: !!a.scene?.joined || this.joinedHunt() !== null, kg: a.kg, ref: a });
   }
   private take(a: Animal): void {
-    if (!a.active || a.state !== "dead") return;
+    if (!a.active || a.state !== "dead" || a.theirs) return;
     if (this.onTake?.({ kind: a.kind, x: a.x, z: a.z, local: true, hunt: false, kg: a.kg, ref: a }) !== false) a.active = false;
   }
   /** src/npcshare: each ambient animal that is up and about, for another player's screen */
@@ -1949,6 +1954,7 @@ export class ForestLife {
         b.r = HIT[a.kind][0] * a.scale * (dead ? 1.6 : 1);
         b.h = dead ? 0.3 : HIT[a.kind][1] * a.scale;
         b.role = dead ? "game" : null;
+        b.noTalk = a.theirs;
       }
       c.bodies.push(b);
     }

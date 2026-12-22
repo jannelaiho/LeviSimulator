@@ -2,6 +2,7 @@ import { dreaming } from "../sim/dream";
 import { escapeHtml } from "../ui/hud";
 import { stripEmoji } from "../ui/theme";
 import { TOUCH } from "../ui/device";
+import { onTouch } from "../ui/touchTexts";
 import { current as currentAction, focusE, focusEAction, isIdleOption, PRIORITY, promptFor } from "../player/actions";
 import { isAmbientE, isStandingE } from "../player/promptFade";
 import type { Game } from "./game";
@@ -30,7 +31,7 @@ export class PromptLine {
     const hints = host.maybe("controlHints");
     hints?.fight(false);
     if (state.blackout) return dreaming(state) ? (host.promptOverride(state) ?? "") : "";
-    if (choice.isOpen) return state.venueLine ? escapeHtml(stripEmoji(state.venueLine)) : "";
+    if (choice.isOpen) return state.venueLine ? escapeHtml(stripEmoji(onTouch(state.venueLine))) : "";
     const override = host.promptOverride(state);
     if (override !== null) return override;
     if (p.liftDrop && !p.liftDrop.landed) return "";

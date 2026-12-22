@@ -64,11 +64,6 @@ export const startTrip = async (g: Game, fresh: boolean, atHotel = false): Promi
   if (atAirport) hud.toast({ text: "Flight landed. Kittilä airport, 15 km from Levi.", kind: "info" });
   else if (!loaded) {
     hud.toast({ text: "Welcome to Levi. −22 °C, no sun until January.", kind: "info" });
-    hud.toast({
-      text: "Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (P) → SkiBuddy delivers.",
-      kind: "good",
-      after: true,
-    });
   } else if (run.hotelStart) hud.toast({ text: "Trip resumed at your hotel's door. Your liver remembers everything.", kind: "info" });
   else hud.toast({ text: "Trip resumed. Your liver remembers everything.", kind: "info" });
   const gh = atAirport ? null : run.guideFirst?.();

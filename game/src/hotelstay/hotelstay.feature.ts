@@ -6,6 +6,7 @@ import { addCounterExtra } from "../ui/counterExtras";
 import type { MenuEntry } from "../sim/items";
 import type { SimState } from "../sim";
 import {
+  AT_DOOR_M,
   active,
   BASKET_EUR,
   begin,
@@ -149,8 +150,11 @@ export default defineFeature("hotelstay", {
         say(LINES.ski(s.stats.hasSkis));
       } else if (!announced && !here && st.step !== "ski") {
         announced = true;
-        mark();
-        say(st.step === "desk" ? LINES.deskOutside : LINES.roomOutside);
+        // the bus and the taxi stop at the door: a line here would cover the door's own prompt
+        if (Math.hypot(s.player.x - door.x, s.player.z - door.z) > AT_DOOR_M) {
+          mark();
+          say(st.step === "desk" ? LINES.deskOutside : LINES.roomOutside);
+        }
       } else if (here && !inSaid && (st.step === "desk" || st.step === "room")) {
         // said when the player walks in, so it never covers the door's own prompt
         inSaid = true;

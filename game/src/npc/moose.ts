@@ -357,7 +357,7 @@ export class MooseHerd {
       m.z += (gz - m.z) * k;
     }
     m.y = this.world.heightAt(m.x, m.z);
-    m.yaw += angDiff(a.yaw, m.yaw) * k;
+    m.yaw += angDiff(m.yaw, a.yaw) * k;
     const s = m.state;
     const j = Math.min(1, dt * 4);
     const angry = s === "agitated" || s === "charge" || s === "kick";
@@ -788,6 +788,7 @@ export class MooseHerd {
       if (dt > 0) this.step(c, m, sense);
       if (m.active && this.suppress && !mooseEngaged(m) && !m.crowd && this.suppress(m.x, m.z) && unseen(c, m.x, m.y, m.z)) this.retire(m);
       if (!m.active) continue;
+      m.role = m.state === "killed" ? null : "moose";
       c.bodies.push(m);
       if (c.world.isOnRoad(m.x, m.z)) c.obstacles.push(m.x, m.z);
       else if (m.v > 0.3 && (m.state === "walk" || m.state === "stand")) {

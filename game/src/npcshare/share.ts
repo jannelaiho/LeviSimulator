@@ -77,6 +77,8 @@ const STROLL_JUMP_M = 2.5;
 const STROLL_AIM_M = 4;
 /** seconds: a teacher's pose older than this no longer steers the child */
 const STEER_S = 0.7;
+/** metres a second at which a child in a fight closes in on where its owner has it */
+const SHIFT_MPS = 0.8;
 const TAB_GAP_MS = 1000;
 /** messages in a row without a child that say its teacher no longer runs it: a pose goes out with every second or third */
 const PUPIL_MISSED = 4;
@@ -209,6 +211,15 @@ interface Copy {
   steer: Spot | null;
   /** I walk it on by myself until I look away, whatever its owner sends */
   stray: boolean;
+  /** a child I walked home that got into a fight: how far from its owner's version it still is here, and its poses' delay */
+  shift: Shift | null;
+}
+
+interface Shift {
+  x: number;
+  z: number;
+  startMs: number;
+  lateMs: number;
 }
 
 interface VanCopy {
@@ -960,6 +971,7 @@ export class NpcShare {
           walk: null,
           steer: null,
           stray: false,
+          shift: null,
         };
         this.copies.set(key, c);
       }
@@ -978,6 +990,8 @@ export class NpcShare {
       c.flags = e[7];
       c.tried = false;
       c.missed = 0;
+      if (kind !== NPC_KIND.person) c.shift = null;
+      else if (c.walk) c.shift = this.shiftOf(c, e, ms);
       c.walk = home ? spotOf(e) : null;
       c.steer = home ? spotOf(e) : null;
       c.kind = kind;
@@ -987,8 +1001,28 @@ export class NpcShare {
       c.swaps = kind === NPC_KIND.hunter && (e[7] & RIFLE_BITS) !== 0;
       const flags = kind === NPC_KIND.skier ? e[7] & ~(SKI_PATROL | SKI_AKJA | SKI_PUPIL) : e[7];
       const ws: WireState = [e[2], e[3], e[4], e[5], kind === NPC_KIND.skier && e[7] & F.hasSkis ? SKI : WALK, e[6], 0, flags, 0, 0, 0, ""];
-      c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());
+      if (c.shift) this.pushShifted(c.r, c.shift, ms, ws);
+      else c.r.push(sampleFrom(ms, ws), this.d.net.remotes.serverNow());
     }
+  }
+
+  private shiftOf(c: Copy, e: number[], ms: number): Shift | null {
+    const s = c.r.cur;
+    if (!s) return null;
+    c.r.settle();
+    return { x: s.x - e[2] / 100, z: s.z - e[4] / 100, startMs: ms, lateMs: this.d.net.remotes.serverNow() - ms };
+  }
+
+  /** The fight starts where the child is shown here and slides over to where its owner has it. */
+  private pushShifted(r: RemotePlayer, h: Shift, ms: number, ws: WireState): void {
+    const off = Math.hypot(h.x, h.z);
+    const k = Math.max(0, off - (SHIFT_MPS * (ms - h.startMs)) / 1000) / Math.max(off, 0.01);
+    const p = sampleFrom(ms + h.lateMs, ws);
+    const y = this.d.world.heightAt(p.x, p.z);
+    p.x += h.x * k;
+    p.z += h.z * k;
+    p.y += this.d.world.heightAt(p.x, p.z) - y;
+    r.push(p, this.d.net.remotes.serverNow());
   }
 
   /** a take entry [ownerSlot, take, x, y, z, yaw, newSlot, ownerId]: a player took over that walker */
@@ -1179,6 +1213,17 @@ export class NpcShare {
     this.pushMade(c, w.x, w.z, w.yaw, v, now, now);
   }
 
+  /** a child whose teacher went away in the middle of its fight walks home here instead of vanishing */
+  private walkOn(c: Copy, at: Spot): void {
+    c.r.settle();
+    c.r.setPace();
+    c.kind = NPC_KIND.skier;
+    c.flags = SKI_PUPIL;
+    c.shift = null;
+    c.walk = { x: at.x, z: at.z, yaw: at.yaw };
+    c.coastT = 0;
+  }
+
   private pushMade(c: Copy, x: number, z: number, yaw: number, v: number, ms: number, now: number): void {
     const y = this.d.world.heightAt(x, z);
     const flags = c.walk ? F.grounded : F.grounded | F.hasSkis;
@@ -1212,6 +1257,7 @@ export class NpcShare {
     if (!c || !s) return false;
     const to = spotOf(e);
     if (!c.walk) {
+      c.shift = null;
       c.r.settle();
       c.r.setPace();
       c.walk = { x: s.x, z: s.z, yaw: to.yaw };
@@ -1298,6 +1344,7 @@ export class NpcShare {
         this.classes?.giveWay(s.x, s.z);
         c.age = STALE_S;
       }
+      if (c.shift && c.age > VIEW_S && s && !hidden) this.walkOn(c, s);
       if (onFoot(c) && !c.stray && c.age > STALE_S) this.toStray.push(c);
       if (c.kind === NPC_KIND.skier && c.age > STALE_S && s && !waits && !onFoot(c) && !c.tried && !hidden && !unseen(this.sight, s.x, s.y, s.z))
         this.toAdopt.push(c);

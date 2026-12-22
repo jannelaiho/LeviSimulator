@@ -51,6 +51,7 @@ export class PlayerGive {
     });
     registerAction({
       id: "social:give",
+      yields: true,
       priority: PRIORITY.talk - 2,
       where: "both",
       focus: "mobile",

@@ -104,7 +104,8 @@ void main() {
       float puff = puffAt( g );
       vec3 own = g.rgb / max( g.a, 0.01 );
       bool dyed = max( own.r, max( own.g, own.b ) ) - min( own.r, min( own.g, own.b ) ) > 0.25;
-      c = mix( c, dyed ? min( own, 1.0 ) : mix( ${glsl(INKS.paper)}, vec3( 0.52, 0.62, 0.70 ), uNight ), puff );
+      bool inked = g.a > 0.5 && g.a < 0.95 && max( own.r, max( own.g, own.b ) ) < 0.35; // a yellow hood tints the ink of its far wall up to 0.33; car windows are lighter
+      c = mix( c, inked ? LINE : dyed ? min( own, 1.0 ) : mix( ${glsl(INKS.paper)}, vec3( 0.52, 0.62, 0.70 ), uNight ), puff );
       vec2 t = 1.3 * uS / uRes;
       float lo = 1.0, hi = 0.0, close = w0;
       for ( int i = 0; i < 4; i++ ) {

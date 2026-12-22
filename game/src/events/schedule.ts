@@ -48,7 +48,7 @@ export interface Happening {
 
 export const isDestination = (k: HappeningKind): boolean => k !== "storm" && k !== "aurora" && (kindDef(k)?.destination ?? true);
 
-export const inTodayList = (k: HappeningKind): boolean => k !== "storm" && k !== "aurora" && (kindDef(k)?.inToday ?? true);
+export const inTodayList = (k: HappeningKind): boolean => k !== "storm" && k !== "aurora" && k !== "bus" && (kindDef(k)?.inToday ?? true);
 
 export const seedT = (h: Happening) => h.start + (h.wofs ?? 0);
 export const seedDay = (h: Happening) => Math.floor(seedT(h) / 1440) + 1;

@@ -1,10 +1,16 @@
 import { installBrowserStubs } from "./helpers/browser.mjs";
+import { loadRoom, questRoom } from "./helpers/room.mjs";
 import { bundleWorld, buildWorld } from "./helpers/world.mjs";
 
 installBrowserStubs();
 const M = await bundleWorld(`
 export * from "./src/snowcannon/rules.ts";
 export * from "./src/snowcannon/sites.ts";
+export * from "./src/snowcannon/keep.ts";
+export * from "./src/snowcannon/share.ts";
+export { validHeapMark, validQuest } from "./src/net/protocol.ts";
+export { questAllowed } from "./worker/questChecks/registry.ts";
+import "./worker/questChecks/cannon.ts";
 export { SnowHeaps, HEAP, HEAP_HALF_W, heapHeight } from "./src/world/snowHeaps.ts";
 export { featureAnchor } from "./src/place/anchors.ts";
 `);
@@ -57,7 +63,7 @@ ok(M.heapGrown(h, now) === 1, "sleeping through the night finishes the heap");
 
 const heaps = new M.SnowHeaps();
 ok(heaps.bump(0, 0) === 0 && !heaps.near(0, 0), "no heap, no height");
-heaps.set(place, 1);
+const slot = heaps.add(place, 1);
 ok(Math.abs(heaps.bump(-0.01, 0) - M.HEAP.H) < 0.02, "the crest is as high as it says");
 ok(
   heaps.bump(0, M.HEAP_HALF_W + 0.5) === 0 && heaps.bump(-M.HEAP.L - 0.1, 0) === 0 && heaps.bump(M.HEAP.K + M.HEAP.LD + 0.1, 0) === 0,
@@ -68,8 +74,18 @@ for (let d = -12; d < 16; d += 0.1)
   for (let l = -6; l < 6; l += 0.1)
     step = Math.max(step, Math.abs(heaps.bump(d, l) - heaps.bump(d, l + 0.1)), Math.abs(heaps.bump(d, l) - heaps.bump(d + 0.1, l)));
 ok(step < 0.12, `it has no walls to run into (${step.toFixed(3)} m in 10 cm)`);
-heaps.set(place, 0.5);
+slot.grown = 0.5;
 ok(Math.abs(heaps.bump(-0.01, 0) - M.HEAP.H / 2) < 0.02, "half grown is half as high");
+{
+  const far = heaps.add({ x: 100, z: 0, dx: 0, dz: 1 }, 1);
+  const over = heaps.add(place, 0.25);
+  ok(Math.abs(heaps.bump(100, -0.01) - M.HEAP.H) < 0.02 && heaps.near(0, 0) && heaps.near(100, 0), "two heaps stand at once");
+  ok(Math.abs(heaps.bump(-0.01, 0) - M.HEAP.H / 2) < 0.02, "the higher one counts where they overlap");
+  ok(heaps.without(() => heaps.bump(100, -0.01)) === 0 && heaps.bump(100, -0.01) > 2, "the bare ground can be asked for");
+  heaps.remove(over);
+  heaps.remove(far);
+  ok(heaps.bump(100, -0.01) === 0 && heaps.bump(-0.01, 0) > 1, "one goes and the other stays");
+}
 
 const w = buildWorld(M);
 const g = { features: w.f, hf: w.hf, heightAt: w.heightAt, obstacleNear: (x, z, r) => w.q.obstacleNear(x, z, r) };
@@ -96,6 +112,126 @@ for (const anchor of ["piste.front", "piste.slope8"]) {
   );
   const first = M.pickSick(row, 0);
   ok(row.cannons[first].heap && M.pickSick(row, 0.999) !== first && M.pickSick(row, 0, first) !== first, `${anchor}: another cannon freezes the next night`);
+}
+
+{
+  const q = (op, data) => M.questAllowed("cannon", { op, data });
+  const good = [-120000, 34000, 10, 950, 2500];
+  ok(q("mark", good) && q("mark", [0, 0, 1000, -20, 1500]) && !!M.validQuest("mark", "cannon", good), "the room takes a heap, growing or whole");
+  ok(
+    ![[], [0, 0], [0, 0, 1, 2, 0], [0, 0, 1, 9, 3], [0, 0, -1, 2, 3], [0, 0, 1, 2, 9999], [0, 0, 1, -5, 3], ["a", 0, 1, 2, 3], [...good, 1]].some((d) =>
+      q("mark", d),
+    ) && !q("done", good),
+    "it takes nothing else, and only the room can take a heap away",
+  );
+}
+{
+  const t0 = 5e12;
+  const mark = [1000, 2000, 0, 960, 2520];
+  const keep = new M.HeapKeep();
+  ok(keep.hear("a", mark, t0).relay, "a new heap is told to all");
+  ok(!keep.hear("a", [1000, 2000, 60, 900, 2460], t0 + 60_000).relay, "the same heap told again is no news");
+  ok(!keep.hear("b", [1010, 2000, 0, 960, 2520], t0 + 60_000).relay && keep.list.length === 1, "a cannon has one heap, the first");
+  ok(keep.hear("b", [9000, 2000, 0, 960, 2520], t0 + 60_000).relay && keep.list.length === 2, "two players' heaps are both kept");
+  ok(JSON.stringify(keep.joinMarks(t0 + 100_000)[0]) === "[1000,2000,100,860,2420]", "one who joins later hears how far it has come");
+  const moved = keep.hear("a", [5000, 2000, 0, 960, 2520], t0 + 100_000);
+  ok(moved.relay && JSON.stringify(moved.gone) === "[[1000,2000]]" && keep.list.length === 2, "a player's next heap takes the place of the last");
+  const woken = new M.HeapKeep();
+  woken.load(JSON.parse(JSON.stringify(keep.list)));
+  ok(woken.joinMarks(t0 + 200_000).length === 2 && woken.joinMarks(t0 + 9e6).length === 0, "the room remembers them asleep, and forgets old ones");
+  woken.load([{ who: 1 }, null, "x"]);
+  ok(woken.list.length === 0, "a broken save is dropped");
+  for (let i = 0; i < 30; i++) keep.hear(`p${i}`, [i * 1000 + 50_000, 0, 0, 960, 2520], t0 + 200_000);
+  ok(keep.list.length === M.HEAP_ROOM_CAP, "there is a limit to them");
+}
+{
+  const cannons = [0, 50, 100].map((x) => ({ x, z: 0, yaw: 0, sprays: false }));
+  const t0 = 5e12;
+  const player = (online = true) => {
+    const p = { built: [], sent: [], adopted: [], online };
+    p.share = new M.SharedHeaps({
+      cannons,
+      placeOf: (c) => ({ x: c.x, z: 9, dx: 0, dz: 1 }),
+      build: (record) => {
+        const s = { record, update: () => {}, dispose: () => p.built.splice(p.built.indexOf(s), 1) };
+        p.built.push(s);
+        return s;
+      },
+      adopt: (times) => p.adopted.push(times),
+      send: (d) => p.online && !!p.sent.push(d),
+    });
+    return p;
+  };
+  const step = (p, mine, now, shared = true) => p.share.update(0.1, 700, 0, 0, mine, shared, now);
+  const a = player();
+  const b = player();
+  const mine = M.newHeap(place, cannons[1], 23, t0);
+  a.share.setMine(mine);
+  step(a, mine, t0, false);
+  ok(a.sent.length === 0, "a heap made offline is told to nobody");
+  a.online = false;
+  step(a, mine, t0);
+  a.online = true;
+  for (let i = 0; i < 30; i++) step(a, mine, t0 + 1000);
+  ok(a.sent.length === 1 && M.validHeapMark("mark", a.sent[0]), "it is told once, also when the first try fails");
+  b.share.hear(7, "mark", a.sent[0], t0 + 1000);
+  const h2 = b.built[0]?.record;
+  ok(h2 && ["made", "ready", "until"].every((k) => Math.abs(h2[k] - mine[k]) < 1100) && h2.cannon.x === 50, "a friend builds the same heap at the same time");
+  ok(b.share.has(cannons[1]) && !b.share.has(cannons[0]), "that cannon is not offered as the frozen one");
+  b.share.hear(8, "mark", [10000, 0, 0, 900, 2000], t0 + 1000);
+  ok(b.built.length === 2, "two friends' heaps stand at once");
+  b.share.hear(8, "mark", [10000, 0], t0 + 1000);
+  ok(b.built.length === 2, "a player cannot take a heap away");
+  b.share.hear(-1, "mark", [10000, 0], t0 + 1000);
+  ok(b.built.length === 1, "the room can");
+  b.share.hear(8, "mark", [77700, 0, 0, 900, 2000], t0 + 1000);
+  b.share.hear(8, "mark", ["x", null], t0 + 1000);
+  ok(b.built.length === 1, "a heap where no cannon stands is ignored");
+  a.share.hear(-1, "mark", a.sent[0], t0 + 1000);
+  ok(a.built.length === 0, "my own heap coming back is not built twice");
+  ok(a.adopted.length === 1 && Math.abs(a.adopted[0].until - mine.until) < 1100, "the room's times for my cannon are taken over once it has heard of mine");
+  const old = b.built[0];
+  b.share.hear(7, "mark", M.heapMark({ x: 5000, z: 0, ...mine }, t0 + 9000), t0 + 9000);
+  ok(b.built[0] === old, "the same news again builds nothing");
+  b.share.work(cannons[0]);
+  b.share.hear(8, "mark", [0, 0, 0, 900, 2000], t0 + 1000);
+  ok(b.built.length === 1, "a heap at the cannon I am working on waits");
+  b.share.work(null);
+  ok(b.built.length === 2 && b.share.growing(cannons[0], t0 + 2000) && !b.share.growing(cannons[0], t0 + 901_500), "and stands when I am done");
+  a.share.joined(false);
+  a.share.hear(-1, "mark", [5000, 0, 0, 5, 50], t0 + 2000);
+  ok(a.adopted.length === 1, "what a new room remembers does not count before it has heard of mine");
+  step(a, mine, t0 + 2000);
+  ok(a.sent.length === 1, "the room speaks first");
+  for (let i = 0; i < 60; i++) step(a, mine, t0 + 5000);
+  ok(a.sent.length === 2, "a new room is told again");
+  step(b, null, t0 + 1e7);
+  ok(b.built.length === 0, "a friend's heap goes when its time is up");
+}
+
+{
+  const { Room, HeapKeep } = await loadRoom(`export { HeapKeep } from "./src/snowcannon/keep.ts";`);
+  const q = questRoom(Room, { a: { id: 7, nick: "Aino", tok: "one", s: null } });
+  const back = [];
+  let saves = 0;
+  Object.assign(q.room, { heaps: new HeapKeep(), saveHeaps: () => saves++, send: (_ws, m) => back.push(m) });
+  const mark = [1000, 0, 0, 960, 2520];
+  q.say("mark", "cannon", mark);
+  ok(JSON.stringify(q.sent) === JSON.stringify([["Q", 7, "Aino", "mark", "cannon", mark]]) && saves === 1, "the room passes a heap on and saves it");
+  q.say("mark", "cannon", mark);
+  ok(q.sent.length === 1 && saves === 1 && !back.length, "told again, it does neither");
+  q.c.a.tok = "two";
+  q.say("mark", "cannon", mark);
+  ok(
+    q.sent.length === 1 && JSON.stringify(back) === JSON.stringify([["Q", -1, "", "mark", "cannon", mark]]),
+    "the second maker at a cannon hears of the heap that stands there",
+  );
+  q.c.a.tok = "one";
+  q.say("mark", "cannon", [7000, 0, 0, 960, 2520]);
+  ok(
+    JSON.stringify(q.sent[1]) === JSON.stringify(["Q", -1, "", "mark", "cannon", [1000, 0]]) && q.sent.length === 3,
+    "a player's old heap is taken away for all",
+  );
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

@@ -39,7 +39,7 @@ import {
 } from "./protocol";
 import { type ListenQuest, QuestListeners } from "./questListeners";
 import { missedRenames } from "./renames";
-import { isAlone, SEND_MS, stateDue, watchersIn } from "./sendRule";
+import { SEND_MS, SendClock, sendGap, watchersIn } from "./sendRule";
 import { type RemotePlayer, RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves";
 import { climbToWire } from "../player/climbPose";
@@ -87,8 +87,7 @@ export class Net {
   private watchHeld = false;
   private chatSeenRoom = "";
   private sendT = 0;
-  private lastSent = "";
-  private lastSentAt = 0;
+  private readonly sendClock = new SendClock();
   private liftTypes = new Map<string, string>();
   private localChatPos = new THREE.Vector3();
   private pendingRemoteChat: { id: number; remote: RemotePlayer; nick: string; text: string }[] = [];
@@ -172,7 +171,7 @@ export class Net {
             this.id.nick = w.nick;
             saveIdentity(this.id);
           }
-          this.lastSent = "";
+          this.sendClock.reset();
           if (this.client.watch && this.watchCam) this.client.send(["v", this.watchCam]);
           for (const pk of w.parked ?? []) {
             const v = validParked(pk);
@@ -267,7 +266,7 @@ export class Net {
       () => [this.id.nick, this.wireLook()],
     );
     this.client.beforeSend = () => {
-      if (this.stateNow && this.sends && isAlone(this.serverFx, this.remotes.map.size, this.watchers)) this.sendState(this.stateNow, false);
+      if (this.stateNow && this.sends) this.sendState(this.stateNow, true);
     };
     this.applyLook();
     if (o.titleSlot) this.mountTitle(o.titleSlot);
@@ -833,14 +832,10 @@ export class Net {
     return this.started && this.client.isOnline && !this.holdSend && !this.watchHeld;
   }
 
-  private sendState(s: SimState, alone: boolean): void {
+  private sendState(s: SimState, checked: boolean): void {
     const w = this.localWire(s);
-    const key = JSON.stringify(w);
-    const now = performance.now();
-    if (!stateDue(key !== this.lastSent, now - this.lastSentAt, alone)) return;
-    this.client.send(["s", ...w]);
-    this.lastSent = key;
-    this.lastSentAt = now;
+    const gap = sendGap(this.serverFx, this.watchers, w, this.remotes.list);
+    if (this.sendClock.take(w, performance.now(), gap, checked)) this.client.send(["s", ...w]);
   }
 
   update(dt: number, s: SimState, camera: THREE.Camera, time: number): void {
@@ -855,7 +850,7 @@ export class Net {
       this.sendT += dt * 1000;
       if (this.sendT >= SEND_MS) {
         this.sendT = Math.min(this.sendT - SEND_MS, SEND_MS);
-        this.sendState(s, isAlone(this.serverFx, this.remotes.map.size, this.watchers));
+        this.sendState(s, false);
       }
     }
     const localHidden = (s.player.mode === "inside" || !!s.interior) && !this.watching;

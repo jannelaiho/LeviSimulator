@@ -52,6 +52,7 @@ export const CUFF_EMOTE = 10;
 export const CONGA_EMOTE = 11;
 export const CONGA_HEAD_EMOTE = 12;
 export const GAME_EMOTE = 15;
+export const BUSK_EMOTE = 19;
 export const CONGA_BPS = 2.2;
 export const congaBeat = (nowMs = congaClock.now()): number => ((nowMs % 3_600_000) / 1000) * CONGA_BPS;
 export const congaClock = { now: (): number => Date.now() };
@@ -168,6 +169,15 @@ export const emoteFromBits = (flags: number): number => ((flags & EMOTE_MASK) >>
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const smooth = (t: number) => t * t * (3 - 2 * t);
+
+export function buskPose(p: Pose, at: number): void {
+  p.shL = p.shR = 1.0 + 0.25 * Math.sin(at * 3);
+  p.armOutL = p.armOutR = 0.7;
+  p.elbowL = p.elbowR = 0.5;
+  p.headPitch -= 0.25;
+  p.expr = 1;
+  p.rootRoll += Math.sin(at * 2.2) * 0.06;
+}
 
 export function gamePose(p: Pose, at: number): number {
   p.crouch = 0.16;
@@ -412,6 +422,7 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       id !== CONGA_HEAD_EMOTE &&
       id !== GAME_EMOTE &&
       id !== NET_EMOTE &&
+      id !== BUSK_EMOTE &&
       !(id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE))
   ) {
     if (e) e.id = 0;
@@ -425,6 +436,10 @@ export function remoteEmote(playerId: number, flags: number, p: Pose, rate: numb
       e.said = now;
       emoteEvents.onRemote?.(playerId, id);
     }
+  }
+  if (id === BUSK_EMOTE) {
+    buskPose(p, now - e.t0);
+    return rate;
   }
   if (isListening(flags, "walk")) return listenPose(p, now - e.t0);
   return applyEmote(p, id, now - e.t0, cup, 0.1);

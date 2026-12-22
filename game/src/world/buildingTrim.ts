@@ -1,5 +1,6 @@
 // Facade relief for town buildings: window casings, sills and drip caps (with snow), floor belts,
 import * as THREE from "three";
+import { BUILDING_ART } from "./buildingArt";
 import type { MeshBuilder } from "./mesh";
 
 export class WallFrame {
@@ -56,6 +57,8 @@ export function quadN(B: MeshBuilder, a: number[], b: number[], c: number[], d: 
   quadCols(B, a, b, c, d, col, col, col, col, n);
 }
 
+const part = (a: number[], b: number[], t: number): number[] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
 export function quadCols(
   B: MeshBuilder,
   a: number[],
@@ -68,6 +71,16 @@ export function quadCols(
   cd: THREE.Color,
   n: number[],
 ): void {
+  const long = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  if (long > BUILDING_ART.ledgeM + 1e-3) {
+    const first = 1 / Math.ceil(long / BUILDING_ART.ledgeM - 1e-6);
+    const ab = part(a, b, first),
+      dc = part(d, c, first);
+    const cab = ca.clone().lerp(cb, first),
+      cdc = cd.clone().lerp(cc, first);
+    quadCols(B, a, ab, dc, d, ca, cab, cdc, cd, n);
+    return quadCols(B, ab, b, c, dc, cab, cb, cc, cdc, n);
+  }
   const base = B.count;
   B.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
   B.nor.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2]);

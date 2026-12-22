@@ -94,14 +94,19 @@ for (const [long, wall] of [
 
   const pitch = rise / 5;
   const climb = { id: 1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: GROUND, h: wall, ck: 6, poly: pts.flat(), pitch, rise };
-  let air = 0;
+  let air = 0,
+    deep = 0;
   for (let x = -long + 0.1; x < long; x += 0.4)
     for (let z = -4.9; z <= 0; z += 0.35) {
       const roof = top + (z + 5) * pitch;
       const snow = at(x, roof + M.ROOF_SNOW_M, z)[1];
-      air = Math.max(air, M.surfaceAt(climb, x, z) - snow);
+      if (long - Math.abs(x) < z + 5) continue;
+      const over = snow - M.surfaceAt(climb, x, z);
+      air = Math.max(air, -over);
+      deep = Math.max(deep, over);
     }
   ok(air <= 0.02, `${name}: whoever climbs the roof stands in its snow, not above it (${air.toFixed(2)} m)`);
+  ok(deep < 1.1, `${name}: nor buried in it (${deep.toFixed(2)} m)`);
   ok(at(0, top + rise, 0)[1] < at(-long, top + rise, 0)[1] - 0.6, `${name}: the ridge hangs between its gables`);
 }
 

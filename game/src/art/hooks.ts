@@ -83,7 +83,7 @@ export interface ArtValues {
     /** Null keeps today's paint. */
     wallColor: ((id: string, today: THREE.Color) => THREE.Color) | null;
     trimColor: ((wall: THREE.Color) => THREE.Color) | null;
-    /** The longest piece of a ledge along a wall, so that it can follow a bent wall. */
+    /** The longest flat piece fixed to a wall, so that ledges and glass can follow a bent wall. */
     ledgeM: number;
     /** Icicles, log ends, specks in the plaster and the modelled eaves on the square, which hang on an unbent roof. */
     trinkets: boolean;

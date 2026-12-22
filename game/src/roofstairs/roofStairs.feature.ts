@@ -33,7 +33,7 @@ export default defineFeature("roofStairs", {
     for (const o of solids.outlines) walls.addFootprint(o);
     const q = solids.approaches;
     for (let i = 0; i < q.length; i += 3) w.keepClear.capsule(q[i], q[i + 1], q[i], q[i + 1], q[i + 2]);
-    const view = new RoofStairsView(plan.list, w.meta.size / 2);
+    const view = new RoofStairsView(plan.list, w.meta.size / 2, undefined, w.roofs);
     w.root.add(view.group);
     ctx.onFrame("sky", () => view.update(ctx.camera));
     ctx.onDispose(() => view.dispose());

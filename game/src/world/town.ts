@@ -10,7 +10,7 @@ import { Chunked, deferredMeshes, type MeshBuilder, Proto, box, cyl, place } fro
 import { FAR_PROPS } from "./farTris";
 import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadCols, quadN, windowKit } from "./buildingTrim";
-import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, SNOW_SHADE, buildRoof } from "./roofs";
+import { ATLAS, deeperSnow, Builder, CELL_M, type RoofInfo, SNOW, SNOW_SHADE, buildRoof } from "./roofs";
 import { footprintRange, yardRange } from "./yards";
 import { tuikkuSink } from "./tuikku";
 import * as LK from "./looks";
@@ -842,6 +842,12 @@ export class Town {
       for (let i = from; i < b.pos.length; i += 3) w.move(b.pos, i);
     }
     for (const [b, m] of chunks) b.bend(m, w.move);
+    const roof = this.roofInfo.get(bd.id);
+    if (roof)
+      roof.bend = (pos, i) => {
+        pos[i + 1]! += roof.deeper ?? 0;
+        w.move(pos, i);
+      };
     for (const e of this.eaves.splice(eaves)) this.eaves.push(...bendEave(e, w));
     for (let i = smoke; i < this.chimneys.length; i += 3) w.move(this.chimneys, i);
     for (const o of this.signs.slice(signs)) this.bendSign(o.position, w);
@@ -927,6 +933,7 @@ export class Town {
       },
     });
     const infos: RoofInfo[] = [info];
+    info.deeper = deeperSnow(pitch);
     if (!this.sinking) this.roofInfo.set(bd.id, info);
 
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
@@ -1246,9 +1253,7 @@ export class Town {
             const s0 = Math.max(0, a),
               s1 = Math.min(len, b);
             if (b - a <= 0.5) continue;
-            const pieces = Math.max(1, Math.ceil((s1 - s0) / BUILDING_ART.ledgeM));
-            for (let p = 0; p < pieces; p++)
-              ledge(D, F, s0 + ((s1 - s0) * p) / pieces, s0 + ((s1 - s0) * (p + 1)) / pieces, y - 0.16, y - 0.04, 0.08, beltC, true);
+            ledge(D, F, s0, s1, y - 0.16, y - 0.04, 0.08, beltC, true);
           }
         }
       }

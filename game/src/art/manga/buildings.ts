@@ -32,7 +32,7 @@ export function sagBuilding(pts: Pt[], ground: number, top: number): ArtBend {
   const still = Math.min(STILL_M, wall * 0.85);
   const eaveDrop = Math.min(MAX_DROP_M, 0.7 * (wall - still));
   const ridgeDrop = Math.min(MAX_DROP_M, 0.35 + long * 0.08);
-  const lift = Math.min(1, 0.3 + long * 0.07);
+  const lift = Math.min(0.3, 0.1 + long * 0.04);
   const knots = [-1, ...stations(long), 1];
   /** Straight between the cuts, like the cut walls, so that a window frame stays on its window. */
   const mid = (u: number): number => {
@@ -183,4 +183,4 @@ function wallColor(id: string, today: THREE.Color): THREE.Color {
 /** Window frames and corner boards have to stand out from the wall they are on. */
 const trimColor = (wall: THREE.Color): THREE.Color => new THREE.Color(brightness(wall) > 0.6 ? "#15171a" : "#f4f6f8");
 
-export const mangaBuildings: ArtValues["buildings"] = { wallColor, trimColor, ledgeM: 5, trinkets: false, trimRangeM: 130 };
+export const mangaBuildings: ArtValues["buildings"] = { wallColor, trimColor, ledgeM: 6, trinkets: false, trimRangeM: 130 };

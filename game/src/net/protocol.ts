@@ -66,6 +66,7 @@
  *                                            when one comes or goes. Welcome.wt is the count on joining, missing for none
  */
 import { place } from "../place/index.ts";
+import { badName } from "./badNames.ts";
 
 export const PROTO = 1;
 /** the 8th element of a hello: this connection only watches (src/webcams). An older server ignores it and shows a player with no state. */
@@ -405,7 +406,7 @@ export function cleanNick(raw: unknown): string {
     if (NICK_CHAR.test(ch)) out += ch;
     if ([...out].length >= NICK_MAX) break;
   }
-  return [...out].length >= NICK_MIN ? out : "";
+  return [...out].length >= NICK_MIN && !badName(out) ? out : "";
 }
 
 export function cleanChat(raw: unknown): string {

@@ -10,6 +10,8 @@ import type { Bubbles } from "../npc/talk";
 import { ChatUi } from "./chat";
 import { NetClient, type NetStatus } from "./client";
 import { RESUME_GRACE_MS } from "./resume";
+import { badName } from "./badNames";
+import { isPersonalQuest, Mutes } from "./mutes";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
 import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
 import { FX_EMOTE_EXT, FX_LOOT, FX_WATCH_CHAT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire, withoutExtEmote } from "./protocol";
@@ -25,6 +27,7 @@ import {
   F,
   MODES,
   NICK_MAX,
+  WATCH_MARK,
   rideCode,
   rideDriver,
   rideSeat,
@@ -47,6 +50,8 @@ import { voiceTakesT } from "../voice/flag";
 import { isHotTubSeat } from "../world/seats";
 import { onBoard } from "../sim/board";
 import { onTouch } from "../ui/touchTexts";
+
+const unmarked = (nick: string): string => (nick.endsWith(WATCH_MARK) ? nick.slice(0, -WATCH_MARK.length) : nick);
 
 export const NO_OFFERS: readonly RideOffer[] = [];
 
@@ -82,6 +87,8 @@ export class Net {
   readonly client: NetClient;
   readonly remotes: RemotePlayers;
   readonly chat: ChatUi;
+  readonly mutes = new Mutes();
+  private readonly muteFns: ((id: number, on: boolean) => void)[] = [];
   selfId = 0;
   holdSend = false;
   private started = false;
@@ -158,15 +165,21 @@ export class Net {
           this.welcomeRoom = w.room;
           this.resumed = !!w.re;
           clearTimeout(this.forgetT);
-          if (!back) this.remotes.clear();
+          if (!back) this.clearRemotes();
           if (typeof w.t === "number") this.remotes.clock(w.t, true);
-          for (const [from, to] of missedRenames(w.players, this.remotes.map)) this.onRename?.(from, to);
+          const renames = missedRenames(w.players, this.remotes.map);
+          for (const [from, to] of renames) this.onRename?.(from, to);
           const here = new Set<number>();
           for (const p of w.players) {
             here.add(p.id);
             const had = this.remotes.map.get(p.id);
+            if (had && had.nick !== p.nick) {
+              if (renames.some(([from, to]) => from === had.nick && to === p.nick)) this.mutes.rename(p.id, had.nick, p.nick);
+              else this.mutes.forget(p.id);
+            }
             const r = had?.nick === p.nick ? had : this.remotes.add(p.id, p.nick, p.look);
             if (r === had) (r.look = toLook(p.look)), r.retitle(p.look);
+            r.muted = this.mutes.has(p.id, p.nick);
             if (p.s) r.push(sampleFrom(r === had && typeof w.t === "number" ? w.t : 0, p.s));
           }
           for (const id of [...this.remotes.map.keys()]) if (!here.has(id)) this.leaveRemote(id);
@@ -182,7 +195,8 @@ export class Net {
           }
           if (!this.everOnline && w.players.length) this.arrivePending = performance.now();
           for (const [nick, text, at] of w.chat)
-            if (!seen || (typeof at === "number" && at > this.lastChatAt)) this.chat.line("chat", text, nick, undefined, at ?? null);
+            if (!this.mutes.hasName(unmarked(nick)) && (!seen || (typeof at === "number" && at > this.lastChatAt)))
+              this.chat.line("chat", text, nick, undefined, at ?? null);
           for (const [, , at] of w.chat) if (typeof at === "number") this.lastChatAt = Math.max(this.lastChatAt, at);
           this.everOnline = true;
           if (w.players.length && !back && !this.client.watch)
@@ -195,15 +209,20 @@ export class Net {
         join: (id, nick, look) => {
           const had = this.remotes.map.get(id);
           if (had?.nick === nick) return;
-          if (had) this.onRename?.(had.nick, nick);
-          this.remotes.add(id, nick, look);
-          this.chat.line("sys", `${nick} arrived in Sirkka`);
+          if (had) {
+            this.onRename?.(had.nick, nick);
+            this.mutes.rename(id, had.nick, nick);
+          } else this.mutes.forget(id);
+          const r = this.remotes.add(id, nick, look);
+          r.muted = this.mutes.has(id, nick);
+          if (!r.muted) this.chat.line("sys", `${nick} arrived in Sirkka`);
         },
         leave: (id) => this.leaveRemote(id),
         states: (ms, list) => this.remotes.ingest(ms, list, this.selfId),
         chat: (id, nick, text, at) => {
           if (at !== undefined) this.lastChatAt = Math.max(this.lastChatAt, at);
           const r = this.remotes.map.get(id);
+          if (id !== this.selfId && this.mutes.has(id, unmarked(nick))) return;
           this.chat.line("chat", text, nick, r ? nickColor(r.look.jacket.getHex()) : id === this.selfId ? nickColor(this.id.look[0]) : undefined, at ?? null);
           if (this.client.watch && id === this.selfId) return;
           if (this.chatHook?.(id, nick, text, id === this.selfId)) return;
@@ -239,8 +258,10 @@ export class Net {
           }
           const r = this.remotes.map.get(id);
           if (r) {
-            this.chat.line("sys", `${r.nick} is now known as ${nick}`);
             const from = r.nick;
+            this.mutes.rename(id, from, nick);
+            r.muted = this.mutes.has(id, nick);
+            if (!r.muted) this.chat.line("sys", `${from} is now known as ${nick}`);
             r.rename(nick);
             this.onRename?.(from, nick);
           }
@@ -248,15 +269,16 @@ export class Net {
         notice: (code, text) => code !== "version" && this.chat.line("err", text),
         hit: (attacker, target, kind, ax, az, kmh) => this.onHit(attacker, target, kind, ax, az, kmh ?? 0),
         awake: () => this.remotes.caughtUp(),
-        ping: (id, nick, x, z, label) => !this.client.watch && this.onPing?.(id, id === this.selfId ? "You" : nick, x, z, label),
-        quest: (id, nick, op, qid, data) => !this.client.watch && this.questListeners.hear(id, nick, op, qid, data),
-        robbed: (id, nick) => this.onRobbed?.(id, nick),
+        ping: (id, nick, x, z, label) => !this.client.watch && !this.isMuted(id) && this.onPing?.(id, id === this.selfId ? "You" : nick, x, z, label),
+        quest: (id, nick, op, qid, data) =>
+          !this.client.watch && !(isPersonalQuest(qid, op) && this.isMuted(id)) && this.questListeners.hear(id, nick, op, qid, data),
+        robbed: (id, nick) => (this.isMuted(id) ? this.sendLoot(id, 0) : this.onRobbed?.(id, nick)),
         parked: (id, pk) => this.onParked?.(id, pk),
-        shot: (id, weapon, ax, az, yaw, pitch) => this.onShot?.(id, weapon, ax, az, yaw, pitch),
-        thrown: (id, item, x, y, z, vx, vy, vz) => this.onThrown?.(id, item, x, y, z, vx, vy, vz),
+        shot: (id, weapon, ax, az, yaw, pitch) => !this.isMuted(id) && this.onShot?.(id, weapon, ax, az, yaw, pitch),
+        thrown: (id, item, x, y, z, vx, vy, vz) => !this.isMuted(id) && this.onThrown?.(id, item, x, y, z, vx, vy, vz),
         loot: (id, nick, euros) => this.onLoot?.(id, nick, euros),
-        invite: (id, nick, inv) => this.onInvite?.(id, nick, inv),
-        inviteAnswer: (id, nick, ok) => this.onInviteAnswer?.(id, nick, ok),
+        invite: (id, nick, inv) => (this.isMuted(id) ? this.answerInvite(id, false) : this.onInvite?.(id, nick, inv)),
+        inviteAnswer: (id, nick, ok) => !this.isMuted(id) && this.onInviteAnswer?.(id, nick, ok),
         inviteWithdrawn: (id, act) => this.onInviteWithdrawn?.(id, act),
         status: (s, why) => this.onStatus(s, why),
         watchers: (n) => {
@@ -370,10 +392,52 @@ export class Net {
     this.chat.ask(question, prefill, max, answer);
   }
 
+  isMuted(id: number): boolean {
+    return this.remotes.map.get(id)?.muted ?? false;
+  }
+
+  onMute(fn: (id: number, on: boolean) => void): void {
+    this.muteFns.push(fn);
+  }
+
+  setMuted(id: number, on: boolean): void {
+    const r = this.remotes.map.get(id);
+    if (r && r.muted !== on) this.mute(r.nick, on, id);
+  }
+
+  setMutedName(nick: string, on: boolean): void {
+    const low = nick.toLowerCase();
+    const r = this.remotes.list.find((q) => q.nick.toLowerCase() === low);
+    if (r) this.setMuted(r.id, on);
+    else if (this.mutes.hasName(nick) !== on) this.mute(nick, on, 0);
+  }
+
+  private mute(nick: string, on: boolean, id: number): void {
+    this.mutes.set(nick, on, id);
+    for (const r of this.remotes.list) r.muted = this.mutes.has(r.id, r.nick);
+    if (on) {
+      this.chat.dropLinesOf(nick);
+      this.pendingRemoteChat = this.pendingRemoteChat.filter((q) => q.id !== id);
+    }
+    for (const f of this.muteFns) f(id, on);
+    this.o.toast({
+      text: on
+        ? `${nick} is muted: no chat, calls, invites or photos from them, and you two can't hurt each other. Undo it in Settings, under Online.`
+        : `${nick} is no longer muted.`,
+      kind: "info",
+    });
+  }
+
+  private clearRemotes(): void {
+    this.remotes.clear();
+    this.mutes.forgetIds();
+  }
+
   private leaveRemote(id: number): void {
     this.onParkedLeave?.(id);
     const r = this.remotes.map.get(id);
-    if (r) this.chat.line("sys", `${r.nick} flew home`);
+    this.mutes.forget(id);
+    if (r && !r.muted) this.chat.line("sys", `${r.nick} flew home`);
     this.remotes.remove(id);
   }
 
@@ -401,12 +465,12 @@ export class Net {
         clearTimeout(this.forgetT);
         this.forgetT = 0;
         this.welcomeRoom = "";
-        this.remotes.clear();
+        this.clearRemotes();
       } else if (!this.forgetT) {
         this.offlineT = window.setTimeout(toast, this.everOnline ? OFFLINE_TOAST_MS : 0);
         this.forgetT = window.setTimeout(() => {
           this.forgetT = 0;
-          if (this.client.status !== "online") this.remotes.clear();
+          if (this.client.status !== "online") this.clearRemotes();
         }, RESUME_GRACE_MS);
       }
       if (why && why !== "stopped") console.info("[net] offline:", why);
@@ -438,6 +502,7 @@ export class Net {
     switch (cmd.toLowerCase()) {
       case "nick": {
         const n = cleanNick(arg);
+        if (badName(arg)) return this.chat.line("err", "That name is not allowed here. Pick another one.");
         if (!n || n !== arg) return this.chat.line("err", `Usage: /nick NewName (2–${NICK_MAX} letters, digits, _ . -)`);
         this.id.nick = n;
         saveIdentity(this.id);
@@ -453,13 +518,26 @@ export class Net {
         ];
         return this.chat.line("sys", `${names.length} online in ${this.client.room}: ${names.join(", ")}`);
       }
+      case "mute": {
+        const n = cleanNick(arg);
+        if (n) {
+          if (n.toLowerCase() === this.id.nick.toLowerCase()) return this.chat.line("err", "You can't mute yourself. Others can.");
+          const r = this.remotes.list.find((q) => q.nick.toLowerCase() === n.toLowerCase());
+          return this.setMutedName(n, !(r?.muted ?? this.mutes.hasName(n)));
+        }
+        const names = this.mutes.names;
+        return this.chat.line(
+          "sys",
+          names.length ? `Muted: ${names.join(", ")}. /mute <name> again to undo.` : "Nobody is muted. /mute <name> to mute someone.",
+        );
+      }
       case "room": {
         if (arg) {
           const r = cleanRoom(arg);
           if (!r) return this.chat.line("err", "Room names: a-z, 0-9 and -, up to 32 characters.");
           if (!this.id.online) return this.chat.line("err", "Turn on “Play online” first.");
           this.chat.line("sys", `Moving to room ${r}…`);
-          this.remotes.clear();
+          this.clearRemotes();
           return this.client.switchRoom(r);
         }
         return this.chat.line(
@@ -469,7 +547,7 @@ export class Net {
       }
       case "help":
       case "?":
-        return this.chat.line("sys", onTouch("/nick NewName · /who · /room [name] · Enter to chat, Esc to cancel"));
+        return this.chat.line("sys", onTouch("/nick NewName · /who · /mute [name] · /room [name] · Enter to chat, Esc to cancel"));
       default:
         return this.chat.line("err", `Unknown command /${cmd}. Try /help`);
     }
@@ -491,7 +569,7 @@ export class Net {
     let bd = Infinity;
     for (const [id, r] of this.remotes.map) {
       const c = r.cur;
-      if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
+      if (r.muted || !r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
       const dx = c.x - px,
         dz = c.z - pz;
       const d = Math.hypot(dx, dz);
@@ -508,7 +586,7 @@ export class Net {
   }
 
   strikeId(id: number, kind: (typeof SWING_KINDS)[number], weapon = 0): boolean {
-    if (!this.client.isOnline) return false;
+    if (!this.client.isOnline || this.isMuted(id)) return false;
     return this.client.send(weapon && kind !== "shove" ? ["x", id, SWING_KINDS.indexOf(kind), ...xw(weapon)] : ["x", id, SWING_KINDS.indexOf(kind)]);
   }
 
@@ -530,7 +608,7 @@ export class Net {
     let bd = Infinity;
     for (const [rid, r] of this.remotes.map) {
       const c = r.cur;
-      if (!c || c.interior !== id || c.mode !== "inside") continue;
+      if (r.muted || !c || c.interior !== id || c.mode !== "inside") continue;
       const dx = c.x - px,
         dz = c.z - pz;
       const d = Math.hypot(dx, dz);
@@ -552,7 +630,7 @@ export class Net {
     return this.client.send(["b", weapon, Math.round(yaw * 1000), Math.round(pitch * 1000)]);
   }
   shotHit(id: number, weapon: number): boolean {
-    if (!this.client.isOnline) return false;
+    if (!this.client.isOnline || this.isMuted(id)) return false;
     return this.client.send(["x", id, HIT_SHOT, ...xw(weapon)]);
   }
 
@@ -566,12 +644,12 @@ export class Net {
   }
 
   throwHit(id: number, weapon: number): boolean {
-    if (!this.client.isOnline) return false;
+    if (!this.client.isOnline || this.isMuted(id)) return false;
     return this.client.send(["x", id, HIT_THROW, ...xw(weapon)]);
   }
 
   rob(id: number): boolean {
-    if (!this.client.isOnline) return false;
+    if (!this.client.isOnline || this.isMuted(id)) return false;
     return this.client.send(["r", id]);
   }
 
@@ -622,13 +700,14 @@ export class Net {
   }
 
   sendImpact(targetId: number, kind: typeof HIT_CAR | typeof HIT_SKI, kmh: number): boolean {
-    if (!this.client.isOnline) return false;
+    if (!this.client.isOnline || this.isMuted(targetId)) return false;
     this.client.send(["x", targetId, kind, Math.max(0, Math.min(200, Math.round(kmh)))]);
     return true;
   }
   onImpactByPlayer?: (kind: typeof HIT_CAR | typeof HIT_SKI, nick: string, ax: number, az: number, kmh: number) => void;
 
   private onHit(attacker: number, target: number, kind: number, ax: number, az: number, kmh = 0): void {
+    if (target === this.selfId && this.isMuted(attacker)) return;
     if (kind === HIT_CAR || kind === HIT_SKI) {
       const an = attacker === this.selfId ? this.id.nick : (this.remotes.map.get(attacker)?.nick ?? "Someone");
       if (target === this.selfId) this.onImpactByPlayer?.(kind, an, ax, az, kmh);

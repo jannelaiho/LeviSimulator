@@ -365,7 +365,7 @@ export class Rules {
     if (hs.ach.includes(key)) return;
     hs.ach.push(key);
     s.stats.fun += 10;
-    this.toast(s, `🏆 Achievement: ${ACHIEVEMENTS[key] ?? key}`, "good");
+    s.events.push({ text: `🏆 Achievement: ${ACHIEVEMENTS[key] ?? key}`, kind: "good", after: true });
   }
 
   private attend(s: S, h: Happening): void {

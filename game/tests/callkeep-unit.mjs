@@ -62,7 +62,7 @@ function village(...nicks) {
   let conns = new Map();
   const log = [];
   const players = nicks.map((nick, i) => {
-    const p = { id: i + 1, nick, voiceOn: new Set(), phoneOpened: 0, tok: null, old: false, micClosed: 0 };
+    const p = { id: i + 1, nick, voiceOn: new Set(), phoneOpened: 0, tok: null, old: false, micClosed: 0, muted: new Set() };
     const map = new Map();
     nicks.forEach((n, j) => j !== i && map.set(j + 1, { id: j + 1, nick: n }));
     p.net = {
@@ -91,13 +91,13 @@ function village(...nicks) {
       inTrip: true,
       handsBusy: false,
       covered: false,
-      isMuted: () => false,
+      isMuted: (id) => p.muted.has(id),
       callMic() {},
       callEnded: () => p.micClosed++,
       callCanSend: () => true,
       linkNow() {},
       showPhone() {},
-      callable: (id) => !!p.tok && p.announced && p.voiceOn.has(id),
+      callable: (id) => !!p.tok && p.announced && p.voiceOn.has(id) && !p.muted.has(id),
       lostTouch: (id) => p.voiceOn.delete(id),
     };
     const phone = { isOpen: true, deadReason: "", open: () => p.phoneOpened++, close() {} };
@@ -513,6 +513,51 @@ for (const [when, seconds] of [
   ok(c.calls.st === "idle", "a friend who hung up while away turns the group's own invitation down");
   a.calls.invite(c.id);
   ok(c.calls.st === "in", "but is rung when somebody adds them by hand");
+}
+
+const mute = (p, q) => {
+  p.muted.add(q.id);
+  p.calls.part(q.id);
+};
+
+{
+  const v = village("Aino", "Bert");
+  const [a, b] = v.players;
+  talk(v);
+  v.restart();
+  v.run(1);
+  mute(b, a);
+  ok(b.calls.st === "idle", "muting the friend the call waits for ends it");
+  v.join(a);
+  v.join(b);
+  v.run(10);
+  ok(v.states() === "idle idle" && b.phoneOpened === 0, `and it stays ended for both (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  talk(v);
+  v.restart();
+  v.run(1);
+  mute(c, a);
+  ok(c.calls.st === "back", "muting one of two friends keeps the call waiting for the other");
+  for (const p of v.players) v.join(p);
+  v.run(20);
+  ok(c.calls.livePeers.has(b.id), `and it goes on with the other (${v.states()})`);
+}
+
+{
+  const v = village("Aino", "Bert", "Cilla");
+  const [a, b, c] = v.players;
+  talk(v);
+  mute(c, a);
+  ok(c.calls.st === "live", "muting one friend in a group call keeps the call");
+  v.restart();
+  v.run(1);
+  for (const p of v.players) v.join(p);
+  v.run(20);
+  ok(c.calls.livePeers.has(b.id) && a.calls.livePeers.has(b.id), `and it goes on after a restart (${v.states()})`);
 }
 
 for (const n of [4, 5, 6]) {

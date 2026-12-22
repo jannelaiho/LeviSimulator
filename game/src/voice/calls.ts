@@ -268,6 +268,10 @@ export class CallManager {
 
   /** Ends the call with a player who is now muted; a group call goes on without their voice. */
   part(id: number): void {
+    if (this.st === "back") {
+      if (id === this.asked) this.withdraw();
+      return this.forget(id);
+    }
     if (this.st !== "idle" && id === this.peer && this.members.size <= 1) this.hangup();
   }
 
@@ -297,7 +301,8 @@ export class CallManager {
         const group = m[4] === "g";
         this.noticeBreak();
         if (this.st === "idle" && m[5] === "u" && this.keep.hasLeft(id, nick, Date.now())) return void this.v.net.client.send(["z", "hangup", id]);
-        if (this.st === "back" && this.keep.expects(id, nick, Date.now())) {
+        if (this.st === "back" && this.v.isMuted(id)) this.forget(id);
+        else if (this.st === "back" && this.keep.expects(id, nick, Date.now())) {
           this.asked = this.answers = id;
           return this.answerFriend();
         }

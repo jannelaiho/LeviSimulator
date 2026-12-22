@@ -5,7 +5,7 @@ installBrowserStubs();
 
 const out = await build({
   stdin: {
-    contents: `export * as THREE from "three"; import "./src/render/atmosphere.ts"; export { beginLowGrade, endLowGrade, lowGradeUniforms, GRADE_GLSL } from "./src/render/lowGrade.ts"; export { Breath } from "./src/fx/breath.ts"; export { SkiSpray } from "./src/fx/skiSpray.ts"; export { Snowfall } from "./src/world/snowfall.ts"; export { Sprites } from "./src/events/fx.ts"; export { AvantoWater } from "./src/interiors/avantoWater.ts";`,
+    contents: `export * as THREE from "three"; import "./src/render/atmosphere.ts"; export { beginLowGrade, endLowGrade, lowGradeUniforms, GRADE_GLSL } from "./src/render/lowGrade.ts"; export { Breath } from "./src/fx/breath.ts"; export { SkiSpray } from "./src/fx/skiSpray.ts"; export { Snowfall } from "./src/world/snowfall.ts"; export { Sprites, Aurora as EventAurora } from "./src/events/fx.ts"; export { Aurora } from "./src/render/aurora.ts"; export { AvantoWater } from "./src/interiors/avantoWater.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -17,7 +17,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { THREE, beginLowGrade, endLowGrade, lowGradeUniforms, GRADE_GLSL, Breath, SkiSpray, Snowfall, Sprites, AvantoWater } = await import(
+const { THREE, beginLowGrade, endLowGrade, lowGradeUniforms, GRADE_GLSL, Breath, SkiSpray, Snowfall, Sprites, EventAurora, Aurora, AvantoWater } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
 );
 
@@ -45,6 +45,8 @@ for (const [name, points, fogged] of [
   ["ice hole water", iceHole.getObjectByName("avanto-water"), true],
   ["falling snow", snowfall.points, false],
   ["falling snow near the camera", snowfall.points.children[0], false],
+  ["northern lights", new Aurora(true).mesh, false],
+  ["event northern lights", new EventAurora().mesh, false],
   ["event puffs", new Sprites(4, false, "puffs").points, false],
 ]) {
   const { fragmentShader, uniforms } = points.material;

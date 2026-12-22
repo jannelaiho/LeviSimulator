@@ -240,7 +240,7 @@ export class Aurora {
   amount = 0;
   constructor() {
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uAmt: { value: 0 } },
+      uniforms: { ...lowGradeUniforms(), uTime: { value: 0 }, uAmt: { value: 0 } },
       vertexShader: `
         attribute float ribbon; varying vec2 vUv; varying float vR;
         void main() { vUv = uv; vR = ribbon; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); ${FAR_Z} }`,
@@ -260,6 +260,7 @@ export class Aurora {
           vec3 col = mix(vec3(0.1, 1.0, 0.45), vec3(0.75, 0.2, 0.9), smoothstep(0.25, 0.9, v));
           col += vec3(0.9, 0.1, 0.3) * smoothstep(0.0, 0.05, v) * (1.0 - smoothstep(0.05, 0.12, v)) * 0.5;
           gl_FragColor = vec4(col * a, 1.0);
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
       transparent: true,

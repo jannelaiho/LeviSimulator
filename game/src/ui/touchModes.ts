@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import type { TouchCtx } from "./touchTypes";
+import { PHONE } from "./device";
 import { toggleRadio } from "../radio/api";
 import { voiceApi } from "../voice/flag";
+import { spreadTags, type TagSpot } from "./tagSpots";
 
 export type TMode = "foot" | "ski" | "seated" | "lift" | "drive" | "gun" | "mount" | "husky" | "sleigh" | "derby" | "conga" | "shotski" | "crashed" | "game";
 
@@ -97,6 +99,9 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e{right:18px;bottom:calc(190px*var(--u));width:calc(168px*var(--u));height:50px;border-radius:14px;background:var(--sign);color:var(--ink);opacity:1}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e .t{font-size:13px;line-height:1.1;-webkit-line-clamp:2}
 .tc[data-m=drive][data-drive-action=context] .b.tc-e .h{display:block}
+/* small phones: a message of several lines ends above the exit button */
+@media (max-width:720px) and (max-height:400px){.tc[data-m=drive][data-drive-action] .b.tc-e{bottom:161px}}
+@media (max-width:620px){.tc[data-m=drive] .b.x3.gas{height:114px!important}.tc[data-m=drive][data-drive-action] .b.tc-e{bottom:138px}}
 .tc[data-m=gun] .b.tc-e{right:16px;bottom:calc(178px*var(--u));width:calc(150px*var(--u));height:48px;border-radius:24px}
 .tc[data-m=gun] .b.tc-e .h{display:none}
 .tc[data-m=gun] .b.tc-e .t{font-size:13px}
@@ -144,7 +149,7 @@ html.tc-cov .tc .x3{display:none!important} /* phone / menu up: KICK / GUARD and
 .tc .b.x3.aim{right:calc(112px*var(--u));bottom:22px;width:calc(62px*var(--u));height:calc(62px*var(--u))!important;border-radius:50%;padding:3px 0 0}
 .tc .b.x3.aim.lit{background:var(--paper);color:var(--ink)}
 .tc .b.x3.rld{right:calc(96px*var(--u));bottom:calc(100px*var(--u));width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;padding:3px 6px 0}
-.tc .b.x3.hol{right:calc(160px*var(--u));bottom:calc(100px*var(--u));width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;padding:3px 2px 0}
+.tc .b.x3.hol{right:calc(160px*var(--u));bottom:calc(100px*var(--u));width:calc(66px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;letter-spacing:0;padding:3px 0 0}
 .tc .b.x3.scp{right:calc(160px*var(--u));bottom:calc(96px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 .tc .b.x3.scp.lit{background:var(--paper);color:var(--ink)}
 .tc .b.x3.brt{right:calc(186px*var(--u));bottom:22px;width:calc(58px*var(--u));height:calc(58px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
@@ -253,6 +258,10 @@ export class TouchModes {
   private tagSig = "";
   private tagList: TouchTag[] = [];
   private tagEls: HTMLDivElement[] = [];
+  private tagSpots: TagSpot[] = [];
+  private placed: TagSpot[] = [];
+  private placedEls: HTMLDivElement[] = [];
+  private plates = { right: 0, bottom: 0 };
   mode: TMode = "foot";
   game = "";
   private radioBtn!: HTMLDivElement;
@@ -563,6 +572,7 @@ export class TouchModes {
         this.tagSig = sig;
         this.setTags(list);
       } else this.tagList = list;
+      if (list.length) this.measureTags();
     }
     this.placeTags();
     void c;
@@ -571,6 +581,7 @@ export class TouchModes {
   private setTags(list: TouchTag[]): void {
     this.tagList = list;
     this.tagsEl.innerHTML = "";
+    this.tagSpots = list.map(() => ({ x: 0, y: 0, w: 0 }));
     this.tagEls = list.map((t) => {
       const d = div(`tc-tag${t.top ? " top" : ""}`, this.tagsEl);
       const sp = document.createElement("span");
@@ -612,6 +623,18 @@ export class TouchModes {
     });
   }
 
+  private measureTags(): void {
+    const o = this.el.getBoundingClientRect();
+    this.plates.right = this.plates.bottom = 0;
+    for (const el of document.querySelectorAll(PHONE ? ".hud-tl,.minimap,.drv-heat" : ".hud-tl,.drv-heat")) {
+      const r = el.getBoundingClientRect();
+      if (!r.width) continue;
+      this.plates.right = Math.max(this.plates.right, r.right - o.left);
+      this.plates.bottom = Math.max(this.plates.bottom, r.bottom - o.top);
+    }
+    this.tagEls.forEach((el, i) => (this.tagSpots[i].w = el.offsetWidth));
+  }
+
   private placeTags(): void {
     const cam = this.h.camera?.();
     if (!cam || !this.tagEls.length) return;
@@ -619,27 +642,38 @@ export class TouchModes {
     const W = r.width,
       H = r.height;
     const inside = !!this.h.indoors?.();
-    this.tagList.forEach((t, i) => {
+    let n = 0;
+    for (let i = 0; i < this.tagList.length; i++) {
+      const t = this.tagList[i];
       const el = this.tagEls[i];
-      if (!el) return;
+      if (!el) continue;
       const y = t.y ?? (this.h.heightAt ? this.h.heightAt(t.x, t.z) : 0);
       V.set(t.x, y + (inside ? 1.55 : 2.1), t.z).project(cam);
-      let sx = (V.x * 0.5 + 0.5) * W,
+      const sx = (V.x * 0.5 + 0.5) * W,
         sy = (-V.y * 0.5 + 0.5) * H;
+      const spot = this.tagSpots[i];
       const ok = V.z < 1 && V.z > -1 && sx > 30 && sx < W - 30 && sy > 50 && sy < H - 10;
-      // keep clear of the right cluster and the stick corner (a tag must never sit under a thumb)
-      const blocked = (sx > W - 250 && sy > H - 200) || (sx < 190 && sy > H - 190);
-      if (!ok || blocked) {
+      if (!ok || underThumb(sx, sy, W, H)) {
         if (el.style.visibility !== "hidden") el.style.visibility = "hidden";
-        return;
+        continue;
       }
-      sx = Math.round(sx);
-      sy = Math.round(Math.max(60, sy));
-      el.style.visibility = "";
-      el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`;
-    });
+      spot.x = Math.round(sx);
+      spot.y = Math.round(Math.max(60, sy));
+      this.placed[n] = spot;
+      this.placedEls[n++] = el;
+    }
+    spreadTags(this.placed, n, this.plates);
+    for (let i = 0; i < n; i++) {
+      const { x, y } = this.placed[i];
+      const hide = underThumb(x, y, W, H);
+      this.placedEls[i].style.visibility = hide ? "hidden" : "";
+      this.placedEls[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    }
   }
 }
+
+// a tag must never sit under a thumb: the right cluster and the stick corner
+const underThumb = (x: number, y: number, W: number, H: number): boolean => (x > W - 250 && y > H - 200) || (x < 190 && y > H - 190);
 
 function tagText(label: string): string {
   const t = label

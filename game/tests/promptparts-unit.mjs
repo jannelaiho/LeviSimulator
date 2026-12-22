@@ -1,0 +1,71 @@
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export { parsePrompt, onButtons } from "./src/ui/promptParts.ts"; export { spreadTags, TAG_H } from "./src/ui/tagSpots.ts";`,
+    resolveDir: process.cwd(),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const { parsePrompt, onButtons, spreadTags, TAG_H } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+
+let failed = 0;
+const check = (ok, what) => {
+  console.log(`${ok ? "PASS" : "FAIL"} ${what}`);
+  if (!ok) failed++;
+};
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+for (const [html, label, hold] of [
+  ["<b>E</b>: Order at the bar · <b>Hold E</b>: Grab the chair", "Order at the bar", "Grab the chair"],
+  ["<b>E</b>: Talk to the bartender · <b>Hold E</b>: invite · give · ask the way", "Talk to the bartender", "invite · give · ask the way"],
+  ["<b>Q</b>: Sip · <b>Hold Q</b>: down it · or not · <b>C</b>: Skis", "Sip", "down it · or not"],
+  ["<b>Hold E</b>: Open the gate", "", "Open the gate"],
+  ["", "", ""],
+]) {
+  const got = parsePrompt(html);
+  check(same(got, { label, hold }), `"${html}" is ${JSON.stringify(got)}`);
+}
+
+const keys = new Set(["e", "q", "c"]);
+for (const [html, want] of [
+  ["<b>E</b>: Talk · <b>Hold E</b>: invite · give · ask the way", true],
+  ["<b>E</b>: Talk · <b>Q</b>: Sip", true],
+  ["<b>E</b>: Talk · the beer is cold", false],
+  ["<b>Hold E</b>: invite · give · <b>R</b>: Reload", false],
+  ["Wait for the lift", false],
+])
+  check(onButtons(html, keys) === want, `"${html}" ${want ? "is all on the buttons" : "needs the line"}`);
+
+const none = { right: 0, bottom: 0 };
+const apart = (tags) => tags.every((a, i) => tags.slice(i + 1).every((b) => Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= TAG_H));
+const pile = [
+  { x: 300, y: 200, w: 120 },
+  { x: 310, y: 205, w: 100 },
+  { x: 290, y: 215, w: 140 },
+];
+spreadTags(pile, 3, none);
+check(apart(pile) && pile[0].y === 200, `three labels on one spot come apart: ${pile.map((t) => t.y)}`);
+const far = [
+  { x: 100, y: 200, w: 80 },
+  { x: 400, y: 200, w: 80 },
+];
+spreadTags(far, 2, none);
+check(
+  far.every((t) => t.y === 200),
+  "labels that do not touch stay where they are",
+);
+const corner = [
+  { x: 200, y: 60, w: 100 },
+  { x: 500, y: 60, w: 100 },
+];
+spreadTags(corner, 2, { right: 300, bottom: 120 });
+check(corner[0].y === 120 + TAG_H && corner[1].y === 60, "a label over the quest card or the small map goes below it");
+
+if (failed) process.exit(1);
+console.log("ALL OK");

@@ -5,8 +5,8 @@ import { equipShown } from "../equip/slot";
 import { PHONE, TOUCH } from "./device";
 import { MENU } from "../menu/names";
 import { touchFullscreenEntry } from "./pwa";
-import { stripEmoji } from "./theme";
 import { TouchWords } from "./touchWords";
+import { onButtons, parsePrompt } from "./promptParts";
 import type { Controls } from "../player/controls";
 import type * as THREE from "three";
 import { TouchModes, DANGER, CONFIRM_MS, type TouchGuns, type TouchTag } from "./touchModes";
@@ -147,13 +147,13 @@ html.touch .ph-sf .bar button{min-width:44px;height:44px}
 .tc-top:not(.open) .b:not(.tc-menu){display:none}
 .tc-top .tc-menu{min-width:58px}
 .tc .b.tc-e .k,.tc .b.tc-q .k{display:none}
-html.phone:not(.tc-menu-open) .net-status{display:none!important}
+html.touch:not(.tc-menu-open) .net-status{display:none!important}
 /* phones: no minimap (Menu → Map) */
 html.phone .minimap{display:none!important}
 /* phones: the close X takes the top-left corner while a screen covers the game, so the clock and quest card step aside;
    an open Menu list sits where toasts appear; the gun plates move off the top-right buttons to above the aim buttons */
-html.phone.tc-cov .hud-tl{visibility:hidden}
-html.phone.tc-menu-open .ui .toasts,html.phone.tc-menu-open .nt-ban{visibility:hidden}
+html.tc-cov .hud-tl,html.phone.tc-cov .drv-heat{visibility:hidden}
+html.tc-menu-open .ui .toasts,html.tc-menu-open .nt-ban{visibility:hidden}
 html.phone.touch .gun-ammo{right:calc(224px + env(safe-area-inset-right));bottom:96px}
 html.phone.touch .hunt-lic{right:calc(224px + env(safe-area-inset-right));bottom:132px}
 .tc[data-m=gun] .tc-h .cap{display:none} /* the caption would read "Fire", a second FIRE next to the real one */
@@ -199,8 +199,8 @@ html.phone .qt .qt-h :is(span,.qt-x){color:var(--paper)!important}
 html.phone .qt .qt-x{position:relative}
 html.phone .qt .qt-x::after{content:"";position:absolute;inset:-18px -14px -22px -34px}
 html.phone .qt .qt-w,html.phone .qt.show~.arr .qt-s{display:none}
-html.phone .net-status{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:92px}
-html.phone .net-chat{bottom:auto;top:calc(100% - 330px);left:160px}
+html.touch .net-status{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:16px}
+html.phone .net-chat{bottom:auto;top:calc(var(--chat-y,calc(100vh - 217px)) / .66);left:calc(var(--chat-x,105px) / .66)}
 html.phone .hud-prompt{bottom:190px}
 html.phone .hud-bl,html.phone .drv-panel{left:250px}
 html.phone .minimap-zoom{display:none}
@@ -225,6 +225,47 @@ html.phone .title p{margin:4px 0 10px;font-size:13px}
 html.phone .title .fine{display:none}
 html.phone .ph{top:calc(8px + env(safe-area-inset-top));bottom:calc(8px + env(safe-area-inset-bottom));transform:none;height:auto;max-height:none;right:calc(12px + env(safe-area-inset-right))} /* full size, was zoom .75 */
 html.phone .ph .ph-top{padding-bottom:4px}
+html.touch:has(.gm.show) .tc{visibility:hidden}
+html.touch .gm{max-height:calc(100% - 16px);overflow-y:auto;touch-action:pan-y}
+html.touch .pf-sw{gap:6px}
+html.touch .pf-sw button:not(.rw){width:32px;height:32px}
+html.touch :is(.pf-seg button,.pf-sw button.rw){display:inline-flex;align-items:center;min-height:36px;padding:0 11px;box-sizing:border-box}
+/* tablets: the speed plates stand clear of the stick, and the line under the clock takes a finger */
+html.touch:not(.phone) :is(.hud-bl,.drv-panel){left:220px}
+html.touch:not(.phone) .enc-line{position:relative}
+html.touch:not(.phone) .enc-line::after{content:"";position:absolute;inset:-10px 0 -9px}
+@media (max-width:900px){html.touch:not(.phone) .hud-bl{bottom:110px}}
+html.touch:not(.phone) .tc[data-m=drive][data-drive-action=exit] .b.tc-e .t{font-size:14px}
+html.touch:not(.phone) .net-chat{bottom:200px}
+html.touch:not(.phone) .net-chat-in{left:27%;width:46%;top:56px;bottom:auto;z-index:5}
+html.touch:not(.phone) .net-chat-in input{font-size:16px}
+html.touch:not(.phone) .net-chat.open{left:27%;width:46%;top:106px;bottom:auto;max-height:36vh;z-index:5}
+/* 667 and 568 px wide phones */
+@media (max-width:720px){
+html.phone .hud-bl{bottom:136px}
+html.phone:has(.tc[data-m=gun]) .hud-bl,html.phone.tc-menu-open :is(.minimap,.drv-heat,.hud-bl){visibility:hidden}
+html.phone:has(.tc[data-m=drive]) .ui .toast{-webkit-line-clamp:5;line-clamp:5}
+html.phone .overlay.help h2{margin-left:62px}
+html.phone .net-chat:not(.open) .ln:nth-last-child(n+4){display:none}
+}
+@media (max-width:620px){
+html.phone.tc-menu-open .hud-tl{visibility:hidden}
+html.phone .ui .toasts{width:190px}
+html.phone:has(.clock-plate.on:not(.off)) .ui .toasts{width:236px}
+html.phone .ui .toast{font-size:12px;line-height:1.25}
+html.phone:has(.tc[data-m=drive]) .ui .toast{-webkit-line-clamp:4;line-clamp:4}
+html.phone .net-chat:not(.open){width:380px}
+html.phone:has(.tc[data-m=drive]) .net-chat:not(.open){width:236px}
+html.phone .net-chat:not(.open) .ln:nth-last-child(n+3){display:none}
+html.phone .drv-panel{left:215px;max-width:236px;box-sizing:border-box}
+html.phone .drv-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.phone .ph-sf .bar{gap:3px;padding:8px 6px}
+html.phone .ph-sf .bar .sep{display:none}
+html.phone .title-menu{width:94vw}
+html.phone .pf-foot{padding:8px 10px;gap:5px}
+html.phone .pf-foot .grow{display:none}
+html.phone .pf-foot .btn{font-size:14px;padding:9px 8px 7px}
+}
 `;
 
 const sndOpen = (): boolean => !!document.querySelector(".snd-panel.show");
@@ -471,12 +512,7 @@ export class TouchControls {
       if (skis && this.cBtn.textContent !== skis) this.cBtn.textContent = skis;
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "c", "space", this.jumpLabel.toLowerCase()]);
-      const dup =
-        !!pr &&
-        ((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML).split(" · ").every((h) => {
-          const m = /^\s*(?:Hold )?<b>(?:Hold )?([^<]+)<\/b>/i.exec(h);
-          return (!!m && keys.has(m[1].trim().toLowerCase())) || /^\s*<strong>Wheel<\/strong>/i.test(h);
-        });
+      const dup = !!pr && onButtons((pr as HTMLElement & { _h?: string })._h ?? pr.innerHTML, keys);
       document.documentElement.classList.toggle("tc-dup", dup);
       const jl = c.shotski
         ? "Drink"
@@ -502,7 +538,8 @@ export class TouchControls {
       this.words.now();
       this.placePhone();
       this.placeLeftPills();
-      if (PHONE) this.placeHeat();
+      this.placeHeat();
+      if (PHONE) this.placeChat();
     }
     if (game && !this.m3.padOwned) this.buildPad(c);
     if (!this.stick) this.placeHome();
@@ -513,7 +550,7 @@ export class TouchControls {
     const ui = heat?.offsetParent;
     if (!heat || !ui) return;
     const map = document.querySelector<HTMLElement>(".minimap");
-    const under = !!map?.offsetParent;
+    const under = PHONE && !!map?.offsetParent;
     const by = under ? map : document.querySelector<HTMLElement>(".hud-tl");
     if (!by) return;
     const r = by.getBoundingClientRect(),
@@ -766,6 +803,27 @@ export class TouchControls {
     this.tlX = x;
     this.el.style.setProperty("--tl-x", x);
     this.el.style.setProperty("--tl-b", v);
+  }
+
+  private chatAt = "";
+  private placeChat(): void {
+    const root = this.el.getBoundingClientRect();
+    const tl = document.querySelector(".hud-tl")?.getBoundingClientRect();
+    let x = CHAT_X,
+      y = root.height - CHAT_UP;
+    if (tl && tl.width && tl.right > root.left + x) y = Math.max(y, tl.bottom - root.top + 8);
+    const heat = document.querySelector(".drv-heat")?.getBoundingClientRect();
+    if (heat && heat.width) y = Math.max(y, heat.bottom - root.top + 6);
+    for (const pill of this.el.querySelectorAll(".rad,.talk")) {
+      const r = pill.getBoundingClientRect();
+      if (r.width && r.bottom - root.top > y) x = Math.max(x, r.right - root.left + 8);
+    }
+    const at = `${Math.round(x)},${Math.round(y)}`;
+    if (at === this.chatAt) return;
+    this.chatAt = at;
+    const st = document.documentElement.style;
+    st.setProperty("--chat-x", `${Math.round(x)}px`);
+    st.setProperty("--chat-y", `${Math.round(y)}px`);
   }
 
   private wheel(code: string): void {
@@ -1030,6 +1088,8 @@ const R = 46;
 const DEAD = 0.14;
 const PALM_R = 38;
 const BESIDE_TOP = 134;
+const CHAT_X = 105;
+const CHAT_UP = 217;
 
 function div(cls: string, parent: HTMLElement): HTMLDivElement {
   const d = document.createElement("div");
@@ -1043,21 +1103,6 @@ function show(el: HTMLElement, on: boolean): void {
 
 const HOLD_MS = 260;
 const Q_DRAG_MS = 150;
-
-function parsePrompt(html: string): { label: string; hold: string } {
-  let label = "",
-    hold = "";
-  if (!html) return { label, hold };
-  for (const part of html.split(" · ")) {
-    const t = stripEmoji(part.replace(/<[^>]*>/g, ""))
-      .replace(/\s+/g, " ")
-      .trim();
-    const m = /^Hold\s+[EQC]\s*:\s*(.*)$/i.exec(t);
-    if (m) hold ||= m[1];
-    else if (!label) label = t.replace(/^[EQC]\s*:\s*/, "");
-  }
-  return { label, hold };
-}
 
 function shortQ(label: string): string {
   if (!label) return "";

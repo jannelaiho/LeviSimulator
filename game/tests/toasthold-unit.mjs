@@ -46,13 +46,14 @@ hud.show = (t) => {
 };
 const news = { text: "A long piece of news", kind: "info" };
 hud.show(news);
+hud.toast({ text: "Later news", kind: "info" });
 hud.toast({ text: "3…", kind: "info", life: 1100 });
 ok(shown.at(-1) === "3…" && hud.queue[0] === news, "a count shows on its second, and the message it covers waits to come back");
 hud.toast({ text: "Someone waved", kind: "info" });
 hud.toast({ text: "2…", kind: "info", life: 1100 });
-ok(shown.at(-1) === "2…" && hud.queue.length === 2, "the next count replaces the last one and keeps the line");
+ok(shown.at(-1) === "2…" && hud.queue.length === 3, "the next count replaces the last one and keeps the line");
 hud.cur = null;
 hud.toast({ text: "1…", kind: "info", life: 1100 });
-ok(shown.at(-1) === "1…" && hud.queue.length === 2, "a count goes ahead of the messages in line");
+ok(shown.at(-1) === "1…" && hud.queue.length === 3, "a count goes ahead of the messages in line");
 
 process.exit(failed ? 1 : 0);

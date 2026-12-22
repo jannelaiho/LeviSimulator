@@ -293,7 +293,7 @@ export class Hud {
     if (!c) return;
     this.cur = null;
     c.e.remove();
-    this.queue.splice(backAt(this.queue), 0, c.t);
+    this.queue.splice(c.t.after ? backAt(this.queue) : 0, 0, c.t);
   }
 
   private hideCur(ms: number): void {

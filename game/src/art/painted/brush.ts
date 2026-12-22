@@ -1,8 +1,7 @@
 import type { Fog, Scene, Vector2 } from "three";
 
-/** Near and far of the fog outdoors, for `uFog`. Rooms are small enough to have none. */
-export function fogReach(out: Vector2, scene: Scene, outdoor: boolean): void {
-  const fog = outdoor ? (scene.fog as Fog | null) : null;
+export function fogReach(out: Vector2, scene: Scene): void {
+  const fog = scene.fog as Fog | null;
   if (fog) out.set(fog.near, fog.far);
   else out.set(1e6, 2e6);
 }
@@ -61,7 +60,7 @@ vec3 sky(vec2 uv, vec3 raw) {
     vec2 c = q + off;
     vec4 cp = uViewProj * vec4(uCamWorld[3].xyz + vec3(sin(c.x) * cos(c.y), sin(c.y), -cos(c.x) * cos(c.y)) * 1000.0, 1.0);
     vec2 cuv = cp.xy / cp.w * 0.5 + 0.5;
-    if (cuv != clamp(cuv, 0.0, 1.0) || !open_(texture2D(tDepth, cuv).r) || texture2D(tColor, cuv).a > 1.05) continue;
+    if (cuv != clamp(cuv, 0.0, 1.0) || !open_(texture2D(tDepth, cuv).r) || abs(texture2D(tColor, cuv).a - 1.0) > 0.005) continue;
     vec3 k = paintAt(cuv) * (1.0 + (st.a - 0.5) * 0.035 + (st.b - 0.5) * 0.02);
     best = i == 0 ? k : mix(best, k, smoothstep(0.03, 0.09, abs(lum(best) - lum(raw))));
   }

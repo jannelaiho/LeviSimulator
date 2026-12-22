@@ -100,7 +100,7 @@ export class LowBrush implements ArtScreen {
     u.uCamWorld.value.copy(camera.matrixWorld);
     u.uViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     u.uRoom.value = f.outdoor ? 0 : 1;
-    fogReach(u.uFog.value, f.scene, f.outdoor);
+    fogReach(u.uFog.value, f.scene);
     u.uLight.value = renderer.toneMappingExposure;
     renderer.setRenderTarget(this.paint);
     this.quad.material = this.brush;

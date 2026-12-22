@@ -41,7 +41,7 @@ function onFrame(f: ArtFrame): void {
   f.picture.uBloomOn.value = 0;
   eye.uLight.value = f.picture.uExposure.value;
   eye.uRoom.value = f.outdoor ? 0 : 1;
-  fogReach(eye.uFog.value, f.scene, f.outdoor);
+  fogReach(eye.uFog.value, f.scene);
   f.camera.updateMatrixWorld();
   eye.uCamWorld.value.copy(f.camera.matrixWorld);
   eye.uViewProj.value.multiplyMatrices(f.camera.projectionMatrix, f.camera.matrixWorldInverse);

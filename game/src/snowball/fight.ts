@@ -338,7 +338,16 @@ export class Fight {
     m.dirty = true;
   }
   allOut(m: Match, t: number): void {
-    for (const id of this.players(m).keys()) this.enter(m, { id, team: GONE, t });
+    for (const id of new Set(m.roster.map((r) => r.id))) this.gone(m, id, t);
+  }
+  /** Notes that a player left the room; null when they were never in the match or it is noted already. */
+  gone(m: Match, id: number, t: number): Entry | null {
+    let last: Entry | null = null;
+    for (const r of m.roster) if (r.id === id && r.t <= t) last = r;
+    if (!last || last.team === GONE) return null;
+    const left = { id, team: GONE, t };
+    this.enter(m, left);
+    return left;
   }
 
   private counts(m: Match, t: number): [number, number] {

@@ -66,7 +66,7 @@ function validHistory(d: Data): boolean {
 export function validFight(op: string, d: Data, s: St): boolean {
   // these also come from somebody indoors, or before their first position is sent
   if (op === "prog") return d.length === 1 && d[0] === 0;
-  if (op === "roster") return d.length === 6 && validMatch([d[1], d[0], d[2], d[3], d[4]]) && n(d, 5, 0, 1);
+  if (op === "roster") return d.length === 6 && validMatch([d[1], d[0], d[2], d[3], d[4]]) && n(d, 5, 0, 3);
   if (op === "pass") return validHistory(d);
   if (op === "leave") return d.length === 2 && n(d, 0, 0, CLOCK_MOD - 1) && n(d, 1, 0, CLOCK_MOD - 1);
   if (!s || s[11]) return false;

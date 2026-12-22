@@ -43,7 +43,7 @@ const CASES = [
   ["lumisota", "join", [1, 0, 1], outdoors, inBar, unseen, [1, 2, 1]],
   ["lumisota", "leave", [1, 2], inBar, [1], [1, -1]],
   ["lumisota", "prog", [0], unseen, [1], [0, 0]],
-  ["lumisota", "roster", [1, 0, 5, 2, 60, 1], inBar, [1, 8, 5, 2, 60, 1], [1, 0, 5, 2, 60], [1, 0, 5, 2, 60, 2]],
+  ["lumisota", "roster", [1, 0, 5, 2, 60, 1], inBar, [1, 8, 5, 2, 60, 1], [1, 0, 5, 2, 60], [1, 0, 5, 2, 60, 4]],
   ["lumisota", "pass", [1, 3, "AAAAAAAA"], inBar, [1, 3], [1, 3, "AAAA"], [1, 3, 5], [1, 0, "AAAAAAAA"]],
   ["lumisota", "pass", [1, 0, 4], unseen, [1, 0], [1, 0, -1]],
   ["treefall", "prog", [600, 9], LONG_AGO, { born: 1e6 }, [600]],

@@ -25,6 +25,7 @@ installBrowserStubs();
 const M = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 
 let bad = 0;
+Math.random = () => 0.5;
 const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"} ${m}`);
   if (!c) bad++;
@@ -120,6 +121,23 @@ const hit = (p, slot) => p.fight.npcHit(only(p), slot, p.id, false, now, true);
 const hitBy = (victim, by) => {
   for (const p of room.players) p.fight.playerHit(only(p), victim.id, by.id, -1, false, Math.round(now));
 };
+const restart = (...ps) => {
+  for (const p of ps) {
+    quit(p);
+    p.others.clear();
+  }
+  run(1);
+  ps.reverse().forEach((p, i) => {
+    p.id = i + 1;
+    p.online = true;
+    for (const q of room.players) {
+      p.others.set(q.id, {});
+      q.others.set(p.id, {});
+    }
+    room.players.push(p);
+    p.sync.welcome("sirkka", false);
+  });
+};
 const fresh = () => {
   room.players.length = 0;
   room.refused = room.sent = 0;
@@ -212,26 +230,13 @@ const start = () => {
 {
   const [a, b] = start();
   const key = only(a).key;
-  quit(a);
-  quit(b);
-  a.others.clear();
-  b.others.clear();
+  hit(a, 8);
   run(1);
-  for (const p of [b, a]) {
-    p.id = p === b ? 1 : 2;
-    p.online = true;
-    p.others.clear();
-    for (const q of room.players) {
-      p.others.set(q.id, {});
-      q.others.set(p.id, {});
-    }
-    room.players.push(p);
-    p.sync.welcome("sirkka", false);
-  }
+  restart(a, b);
   run(8);
   ok(
-    agree(a, b) && only(a).key === key && a.fight.players(only(a)).size === 0,
-    "after a restart of the server the score is kept and nobody is on another's team",
+    agree(a, b) && only(a).key === key && a.fight.players(only(a)).size === 0 && only(a).hits.size === 0,
+    "after a restart of the server the score is kept and nobody has another's team or hits",
   );
   fresh();
 }
@@ -263,12 +268,18 @@ const start = () => {
   const n = m.log.length;
   a.fight.receive(b.id, "mark", [M.modT(m.key), 1, 1, 0, M.modT(m.log.find((e) => e.k === "hitN" && e.by === b.id).t)], (t) => M.unwrapT(t, now));
   ok(m.log.length === n, "a repeated hit counts once");
-  const forged = M.historyMessages({ key: m.key, roster: [{ id: a.id, team: -1, t: now }], log: [{ t: now, k: "cap", who: a.id, team: 1 }] });
+  const forged = [-1, -2].flatMap((team) =>
+    M.historyMessages({ key: m.key, roster: [{ id: a.id, team, t: now }], log: [{ t: now, k: "cap", who: a.id, team: 1 }] }),
+  );
   for (const d of forged) a.hear(b.id, "pass", d);
   const c = enter("Salla");
   run(6);
+  const heard = only(c).log.length;
   for (const d of forged) c.hear(b.id, "pass", d);
-  ok(a.fight.teamOf(m, a.id) >= 0 && m.log.length === n && c.fight.teamOf(only(c), a.id) >= 0, "nobody can speak for a player who is still there");
+  ok(
+    a.fight.teamOf(m, a.id) >= 0 && m.log.length === n && only(c).log.length === heard && c.fight.teamOf(only(c), a.id) >= 0,
+    "nobody can speak for a player who is still there",
+  );
 
   const events = { key: m.key, roster: [], log: [] };
   for (let i = 0; i < 60; i++)
@@ -367,6 +378,90 @@ for (const gap of [-0.2, 0.05, 0.3, 0.6]) {
   const c = enter("Salla");
   run(10);
   ok(agree(a, b, c) && a.fight.players(only(a)).size === 2, "a player whose connection comes back stays on the team when the room draws them anew");
+  fresh();
+}
+
+for (const [how, leave] of [
+  ["left the fight and then the room", (a, b) => (b.fight.leave(only(b)), run(1), quit(b), run(2))],
+  [
+    "left while the other's connection was down",
+    (a, b) => (quit(a, { held: true }), run(1), quit(b), a.others.delete(b.id), run(1), enter("Aino", { resume: a }), run(1)),
+  ],
+  ["left long before the other closed a menu", (a, b) => ((a.paused = true), quit(b), run(1))],
+]) {
+  const [a, b] = start();
+  leave(a, b);
+  const c = enter("Salla");
+  run(a.paused ? 25 : 8);
+  a.paused = false;
+  run(8);
+  c.fight.join(only(c));
+  run(1);
+  ok(c.id === b.id && agree(a, c) && !only(a).hits.get(c.id), `nobody gets the hits of a player who ${how}`);
+
+  const forged = M.historyMessages({ key: only(a).key, roster: [{ id: c.id, team: -2, t: now }], log: [] });
+  for (const d of forged) a.hear(99, "pass", d);
+  ok(a.fight.teamOf(only(a), c.id) >= 0, "nor can somebody else send the newcomer away");
+  fresh();
+}
+
+for (const wait of [1, 1.7, 2.4, 3.1]) {
+  const [a, b] = start();
+  const c = enter("Salla");
+  run(wait);
+  hit(a, 8);
+  b.fight.event(only(b), "grab", 0);
+  run(8);
+  ok(agree(a, b, c) && only(c).log.length === only(a).log.length, `a hit ${wait} s after an arrival reaches the newcomer`);
+  fresh();
+}
+
+{
+  const [a] = start();
+  const c = enter("Salla");
+  const hear = c.hear;
+  let lost = 0;
+  c.hear = (from, op, d) => (op === "pass" && d[1] !== 0 && !lost++ ? undefined : hear(from, op, d));
+  run(20);
+  ok(lost > 1 && agree(a, c) && only(c).log.length === only(a).log.length, "a history that lost a message is asked for again");
+  fresh();
+}
+
+{
+  const [a, b] = start();
+  a.paused = true;
+  quit(b);
+  const b2 = enter("Ville");
+  b2.fight.ensure(0, only(a).key, only(a).seed, only(a).rounds, only(a).roundS, true);
+  run(20);
+  hit(b2, 1);
+  const c = enter("Salla");
+  run(20);
+  a.paused = false;
+  run(12);
+  ok(agree(a, b2, c) && only(c).log.length === only(a).log.length, "who saw only a part does not keep the whole history from the others");
+  fresh();
+}
+
+{
+  const [a, b] = start();
+  a.paused = true;
+  quit(b);
+  const c = enter("Salla");
+  c.fight.join(c.fight.ensure(0, only(a).key, only(a).seed, only(a).rounds, only(a).roundS, true));
+  run(25);
+  a.paused = false;
+  run(8);
+  ok(c.id === b.id && agree(a, c) && !only(a).hits.get(c.id), "nor when the newcomer joined long before the menu closed");
+  fresh();
+}
+
+{
+  const [, b] = start();
+  quit(b);
+  b.online = true;
+  b.sync.welcome("elsewhere", false);
+  ok(b.fight.matches.size === 0 && !b.fight.joined, "another room starts without the match");
   fresh();
 }
 

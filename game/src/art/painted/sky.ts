@@ -71,12 +71,12 @@ vec3 fells(vec3 col, vec3 d, vec2 way) {
     float y = uEye.y + slope * f.range, w = f.range * 0.0009;
     float cover = 1.0 - smoothstep(f.top - w, f.top + w, y);
     if (cover <= 0.0) continue;
-    float along = f.turn * f.radius, grain = 90.0 / f.radius;
-    float torn = vnoise(vec2(along * grain, y * grain * 0.6 + float(i) * 9.0)) - 0.5;
+    float grain = 90.0 / f.radius;
+    float torn = roundNoise(f.turn, 90.0, y * grain * 0.6 + float(i) * 9.0) - 0.5;
     float lit = smoothstep(-0.05, 0.05, 0.35 * facing - 1.8 * f.lean * across + torn * 0.4);
     vec3 crown = mix(uCloudDark, uCloudLit * 0.98, lit);
     vec3 wood = mix(uMid * 0.62, uCloudDark * vec3(0.62, 0.74, 0.74), 0.6);
-    wood = mix(wood, crown, 0.35 * step(0.62, vnoise(vec2(along * grain * 4.0, y * grain * 3.0))));
+    wood = mix(wood, crown, 0.35 * step(0.62, roundNoise(f.turn, 360.0, y * grain * 3.0)));
     float line = f.treeLine + torn * (f.treeLine - SKYLINE_PLAIN) * 0.5;
     vec3 land = mix(wood, crown, smoothstep(line - w, line + w, y));
     float away = farHaze(f.range);

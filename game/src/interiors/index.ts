@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { artMaterial } from "../art/hooks";
 import type { World } from "../types";
 import type { Command, InteriorWorld, SimState, ToastKind } from "../sim/types";
 import type { MenuEntry } from "../sim/items";
@@ -1696,6 +1697,7 @@ export class InteriorSystem {
     cg.fillStyle = grd;
     cg.fillRect(0, 0, 64, 64);
     const m = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(cv), size: 1.4, transparent: true, opacity: 0, depthWrite: false, color: "#f0ece4" });
+    artMaterial("roomMist", m);
     this.steam = new THREE.Points(g, m);
     this.steam.userData = { x: k.x - 0.9, z: k.z + 0.2, seeds: Array.from({ length: n }, () => [Math.random(), Math.random(), Math.random()]) };
     this.steam.frustumCulled = false;

@@ -31,12 +31,16 @@ export interface Carry {
   write(id: string, v: unknown): void;
 }
 
+export type StartHow = "play" | "fresh" | "hotel";
+
 export interface ProfilesOptions {
   titleSlot: HTMLElement;
   hudRoot: HTMLElement;
   avatar: Avatar;
   net: Net;
   start: (fresh: boolean) => void;
+  /** True when this trip needs a new page first, which then starts it. */
+  needsNewPage?: (how: StartHow) => boolean;
   controls?: { enabled: boolean; unlock(): void };
   watchIntro?: () => void;
   hotel?: { name: string; block: (save: string) => string | null; start: () => void };
@@ -77,7 +81,7 @@ export class Profiles {
     guard(this.box);
     this.creator = new Creator(document.body, this.preview);
     this.codes = new CodeDialog(document.body);
-    this.cloud = new CloudSync({ store: this.store, extra: (id) => this.extra(id), adopt: (id, x) => this.adopt(id, x) });
+    this.cloud = new CloudSync({ store: this.store, extra: (id) => this.extra(id), adopt: (id, x) => this.adopt(id, x), noted: () => this.noted() });
     this.online = o.titleSlot.querySelector<HTMLElement>(".net-title");
     this.wireTitleKeys();
     this.render();
@@ -201,10 +205,14 @@ export class Profiles {
     return kept;
   }
 
-  private startWith(run: () => void): void {
-    const c = this.store.active;
-    if (!this.cloud || !c) return run();
+  private startWith(how: StartHow, run: () => void): void {
     if (this.starting) return;
+    const c = this.store.active;
+    if (this.o.needsNewPage?.(how)) {
+      this.starting = true;
+      return;
+    }
+    if (!this.cloud || !c) return run();
     this.starting = true;
     this.cloud.note = "";
     const btn = this.box.querySelector<HTMLButtonElement>(".pf-play");
@@ -218,7 +226,8 @@ export class Profiles {
       .finally(() => {
         this.starting = false;
         this.refreshSummary(c);
-        run();
+        // the check may have brought a newer trip from another device
+        if (!this.o.needsNewPage?.(how)) run();
       });
   }
 
@@ -230,6 +239,10 @@ export class Profiles {
     const levels: Record<string, number> = {};
     for (const k of SKILLS) levels[k.id] = levelOf(p.xp[k.id]);
     this.store.update(c.id, { sum: { day: day(st), money: Math.round(st.stats.money), levels } });
+  }
+
+  private noted(): void {
+    if (!this.playing && !this.starting && !this.renaming && !this.menuOpen) this.render();
   }
 
   toTitle(): void {
@@ -347,10 +360,7 @@ export class Profiles {
         this.focusNext = "menu";
         return this.render();
       }
-      menuAct(() => {
-        this.releasePreview();
-        this.startWith(() => this.o.start(true));
-      })();
+      menuAct(() => this.playFresh())();
     });
     on(
       "edit",
@@ -472,7 +482,12 @@ export class Profiles {
     this.menuOpen = false;
     this.confirm = "";
     this.releasePreview();
-    this.startWith(() => this.o.start(!this.store.readSave(act.id)));
+    this.startWith("play", () => this.o.start(!this.store.readSave(act.id)));
+  }
+
+  private playFresh(): void {
+    this.releasePreview();
+    this.startWith("fresh", () => this.o.start(true));
   }
 
   private hotelHtml(): string {
@@ -492,7 +507,7 @@ export class Profiles {
     this.menuOpen = false;
     this.confirm = "";
     this.releasePreview();
-    this.startWith(() => {
+    this.startWith("hotel", () => {
       const again = this.activeSave();
       if (again && !h.block(again)) h.start();
       else this.o.start(!again);
@@ -512,8 +527,10 @@ export class Profiles {
     return true;
   }
 
-  playActive(): void {
-    this.play();
+  playActive(how: StartHow = "play"): void {
+    if (how === "fresh") this.playFresh();
+    else if (how === "hotel") this.startAtHotel();
+    else this.play();
   }
 
   private runLink(i: number): void {

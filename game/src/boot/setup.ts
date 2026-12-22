@@ -43,6 +43,7 @@ import { openBooth, openCounter, overlayOpen, toggleMap } from "./overlays";
 import { Cover } from "./cover";
 import { mountArtSetting, mountCredits, mountPlaySettings } from "./settings";
 import { mountTouch } from "./touch";
+import { needsNewPage, startOnNewPage } from "./newPage";
 import { replayIntro, startTrip } from "./trip";
 
 export const saveGame = (g: Game): boolean => !g.run.playing || g.profiles.save(g.run.state, serialize(g.run.state));
@@ -145,6 +146,7 @@ export async function bootCore(g: Game): Promise<void> {
     acc: 0,
     hotelStart: false,
     keepPlace: false,
+    left: null,
     timeScale: 1,
     virtMs: 0,
     guideFirst: null,
@@ -205,6 +207,11 @@ export function bootSystems(g: Game): void {
     avatar,
     net,
     start: (fresh) => void startTrip(g, fresh),
+    needsNewPage: (how) => {
+      if (!needsNewPage(g.run, g.profiles.activeSave(), how)) return false;
+      startOnNewPage(how);
+      return true;
+    },
     controls,
     watchIntro: () => void replayIntro(g),
     hotel: {
@@ -274,6 +281,8 @@ export function bootUi(g: Game): void {
   g.profiles.onQuit = () => {
     if (!g.run.playing) return;
     saveGame(g);
+    g.run.left = g.profiles.activeSave() ?? "";
+    if (g.profiles.playing) g.profiles.cloud?.leave(g.profiles.playing);
     host.get("phone").close();
     choice.close();
     if (map.isOpen) toggleMap(g, false);

@@ -7,6 +7,7 @@ export const MAX_CHARS = 4;
 const INDEX = "levisim.chars.v1";
 const OLD_SAVE = "levisim.save.v1";
 const OLD_ID = "levisim.net.v1";
+const PER_CHAR_KEYS = ["levi.race.results.", "levi.recap.mark.", "levi.voice.mutes.", "levi.voice.dnd."];
 const saveKey = (id: string) => `levisim.char.${id}.save`;
 
 export interface CharMeta {
@@ -65,8 +66,25 @@ const ls = {
 
 const newId = (): string => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 
+function readIndex(): Index | null {
+  try {
+    const raw = JSON.parse(ls.get(INDEX) ?? "null") as Index | null;
+    if (!raw || raw.v !== 1 || !Array.isArray(raw.list)) return null;
+    raw.list = raw.list
+      .filter((c) => c && typeof c.id === "string")
+      .slice(0, MAX_CHARS)
+      .map((c) => ({ ...c, name: cleanNick(c.name) || "Skier", look: cleanCharLook(c.look), cloud: cleanLink(c.cloud) }));
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
 export class CharStore {
   private idx: Index;
+  /** Ids this tab has already read from or written to the shared index. */
+  private seen = new Set<string>();
+  private unwritten = false;
   migrated = false;
 
   constructor() {
@@ -74,16 +92,9 @@ export class CharStore {
   }
 
   private load(): Index {
-    let idx: Index | null = null;
-    try {
-      const raw = JSON.parse(ls.get(INDEX) ?? "null") as Index | null;
-      if (raw && raw.v === 1 && Array.isArray(raw.list)) idx = raw;
-    } catch {}
+    let idx = readIndex();
     if (idx) {
-      idx.list = idx.list
-        .filter((c) => c && typeof c.id === "string")
-        .slice(0, MAX_CHARS)
-        .map((c) => ({ ...c, name: cleanNick(c.name) || "Skier", look: cleanCharLook(c.look), cloud: cleanLink(c.cloud) }));
+      for (const c of idx.list) this.seen.add(c.id);
       if (!idx.list.some((c) => c.id === idx!.active)) idx.active = idx.list[0]?.id ?? null;
       return idx;
     }
@@ -108,8 +119,23 @@ export class CharStore {
     return idx;
   }
 
-  private flush(): void {
-    ls.set(INDEX, JSON.stringify(this.idx));
+  private flush(touched?: string): void {
+    if (!this.unwritten) this.mergeOtherTabs(touched);
+    this.unwritten = !ls.set(INDEX, JSON.stringify(this.idx));
+    for (const c of this.idx.list) this.seen.add(c.id);
+  }
+
+  /** Another tab may have added, changed or deleted characters since this one last wrote; only `touched` is newer here. */
+  private mergeOtherTabs(touched?: string): void {
+    const disk = readIndex();
+    if (!disk) return;
+    const theirs = new Map(disk.list.map((c) => [c.id, c]));
+    const kept = this.idx.list.filter((c) => theirs.has(c.id) || !this.seen.has(c.id) || this.readSave(c.id) !== null);
+    for (const c of kept) {
+      const t = theirs.get(c.id);
+      if (t && c.id !== touched) Object.assign(c, t);
+    }
+    this.idx.list = [...kept, ...disk.list.filter((c) => !this.seen.has(c.id) && !kept.some((k) => k.id === c.id))];
   }
 
   get list(): readonly CharMeta[] {
@@ -129,6 +155,7 @@ export class CharStore {
   }
 
   create(name: string, look: CharLook): CharMeta | null {
+    this.flush();
     if (this.full) return null;
     const c: CharMeta = { id: newId(), name: cleanNick(name) || "Skier", look, created: Date.now(), played: 0 };
     this.idx.list.push(c);
@@ -144,11 +171,12 @@ export class CharStore {
     if (patch.sum) c.sum = patch.sum;
     if (patch.played !== undefined) c.played = patch.played;
     if ("cloud" in patch) c.cloud = patch.cloud;
-    this.flush();
+    this.flush(id);
   }
   remove(id: string): void {
     this.idx.list = this.idx.list.filter((c) => c.id !== id);
     ls.del(saveKey(id));
+    for (const k of PER_CHAR_KEYS) ls.del(k + id);
     if (this.idx.active === id) this.idx.active = this.idx.list[0]?.id ?? null;
     this.flush();
   }
@@ -191,7 +219,7 @@ export class CharStore {
     const c = this.create(d.name, d.look)!;
     if (d.save) this.writeSave(c.id, d.save);
     c.played = Date.now();
-    this.flush();
+    this.flush(c.id);
     return c;
   }
 
@@ -202,7 +230,7 @@ export class CharStore {
     c.look = d.look;
     if (d.save) this.writeSave(id, d.save);
     else this.clearSave(id);
-    this.flush();
+    this.flush(id);
   }
 
   async importCode(code: string): Promise<{ c: CharMeta; extra: Record<string, unknown> }> {

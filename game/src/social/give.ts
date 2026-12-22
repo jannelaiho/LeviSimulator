@@ -139,6 +139,7 @@ export interface GiveNetHooks {
   cigOut?(nick: string): void;
   cigIn?(nick: string): void;
   now?(): number;
+  playing?(): boolean;
 }
 
 interface Out {
@@ -250,7 +251,7 @@ export class GiveNet {
       const o = this.out;
       if (!o || o.to !== id || o.oid !== oid) return true;
       this.out = null;
-      if (this.now() - o.t > GIVER_S) {
+      if (this.now() - o.t > GIVER_S || this.h.playing?.() === false) {
         this.h.send("leave", GIVE_QID, [id, oid, 1]);
         this.log.push(`late ${id} ${oid}`);
         return true;

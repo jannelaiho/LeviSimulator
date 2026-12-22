@@ -8,6 +8,7 @@ import { bindInput } from "./boot/input";
 import { DEBUG, type Game } from "./boot/game";
 import { FrameLoop } from "./boot/frame";
 import { PromptLine } from "./boot/promptLine";
+import { takeStart } from "./boot/newPage";
 import { bootCore, bootSystems, bootUi, saveGame } from "./boot/setup";
 import { loadIntro } from "./boot/trip";
 
@@ -61,12 +62,16 @@ async function main(): Promise<void> {
   startBackgroundTicker(() => loop.frame(performance.now() + g.run.virtMs, true));
   if (DEBUG) installDebugHandles(g, prompt);
   else g.host.finish(null);
+  const start = takeStart();
   const notice = takeStyleNotice();
   if (notice) g.title.say(notice);
   if (takeCarryOn() && !notice && g.profiles.hasActive) {
     g.run.keepPlace = true;
     g.cover.arrive(() => g.loading.hide());
     g.profiles.playActive();
+  } else if (start && g.profiles.hasActive) {
+    g.cover.arrive(() => g.loading.hide());
+    g.profiles.playActive(start);
   } else g.loading.hide();
 }
 

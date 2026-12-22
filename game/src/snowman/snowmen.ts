@@ -133,7 +133,8 @@ export class Snowmen {
       if (c.mySid) this.rename(c, 0, c.mySid, 0);
       if (c.owner !== 0) this.drop(c, false);
       c.listed = false;
-      if (!sameRoom) c.told = "no";
+      // only a resume finds what the room does not keep still there, also after a second drop
+      if (!sameRoom || (!this.o.net?.resumed && c.told !== "kept")) c.told = "no";
     }
   }
 

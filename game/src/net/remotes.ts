@@ -1,5 +1,6 @@
 import { derbyFromWire } from "../bus/wire";
 import { ServerWall } from "../daily/clock";
+import { CLOCKS_AGREE_MS } from "./client";
 import { NUM_KEYS, REST_KEYS, ROOT_KEYS } from "../player/poseKeys";
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank";
@@ -1277,6 +1278,9 @@ export class RemotePlayer {
   }
 }
 
+/** a few pings, which go out every 4 s */
+const CAUGHT_UP_MS = 10_000;
+
 export class RemotePlayers {
   readonly root = new THREE.Group();
   readonly map = new Map<number, RemotePlayer>();
@@ -1284,6 +1288,8 @@ export class RemotePlayers {
   private batch = new CharacterBatch(ROOM_CAP + 4, "remote-players");
   private offset: number | null = null;
   private readonly wall = new ServerWall();
+  private caughtUpAt = -Infinity;
+  private caughtUpWall = 0;
   private camPos = new THREE.Vector3();
   private view = new THREE.Matrix4();
   private frustum = new THREE.Frustum();
@@ -1325,10 +1331,19 @@ export class RemotePlayers {
   }
 
   clock(serverMs: number, fresh = false): void {
-    this.wall.heard(serverMs, Date.now(), fresh);
+    // a sleep shows in at least the device clock, and what waited meanwhile is read late
+    const since = performance.now() - this.caughtUpAt;
+    const awake = since < CAUGHT_UP_MS && Math.abs(Date.now() - this.caughtUpWall - since) < CLOCKS_AGREE_MS;
+    this.wall.heard(serverMs, Date.now(), fresh || awake);
     const off = performance.now() - serverMs;
     if (this.offset === null || off < this.offset) this.offset = off;
     else this.offset += (off - this.offset) * 0.01;
+  }
+
+  /** The server has just answered this page, so nothing it sent earlier is still waiting to be read. */
+  caughtUp(): void {
+    this.caughtUpAt = performance.now();
+    this.caughtUpWall = Date.now();
   }
 
   clockKnown(): boolean {

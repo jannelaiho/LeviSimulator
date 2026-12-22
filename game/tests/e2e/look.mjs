@@ -204,8 +204,9 @@ const view = SIZE ? { width: Number(SIZE[1]), height: Number(SIZE[2]) } : opt.ph
 for (const p of pictures) if (p.crop) p.crop = readCrop(p.crop, view);
 const cams = pictures.flatMap((p) => (p.cam ? [p.cam] : []));
 if (cams.some((c) => c.length !== 6 || c.some(Number.isNaN))) throw new Error("--cam is x,y,z,lookX,lookY,lookZ");
-if (opt.freeze && (!SOFTWARE || opt.perf || opt.roots))
-  throw new Error("--freeze needs the draw-less software WebGL mode (no GPU, --perf or --roots): otherwise the game draws over it");
+if (opt.freeze && !SOFTWARE) throw new Error("--freeze needs software WebGL, or the game draws over it: put E2E_RENDER=software in front of the command");
+if (opt.freeze && (opt.perf || opt.roots)) throw new Error("--freeze does not go with --perf or --roots: they let the game draw every frame, over the picture");
+if (opt["no-hud"] && !pictures.some((p) => p.shot)) throw new Error("--no-hud changes a picture: give a --shot too");
 if (cams.length && !opt.freeze) throw new Error("--cam needs --freeze: the game moves the camera again on the next frame");
 const SEED = opt.seed === null ? null : Number(opt.seed);
 if (SEED !== null && !(Number.isInteger(SEED) && SEED >= 0 && opt.seed !== "")) throw new Error("--seed is a whole number, e.g. --seed 1");

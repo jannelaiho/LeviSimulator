@@ -24,6 +24,7 @@ import {
   NPC_ENTRIES_MAX,
   NPC_HEAD_LEN,
   NPC_KIND,
+  NPC_SKI_RANGE_CM,
   SKI_AKJA,
   SKI_PATROL,
   wireToYaw,
@@ -52,6 +53,8 @@ const CROWD_SEE = 90;
 /** metres: skiers go fast and spawn far off, so their area is wider; the same kind of keeper and taker as the crowd */
 const SKI_R = 120;
 const SKI_SEE = 160;
+/** metres from me at which I stop sending a skier that left my area: the room's limit, less what its last pose of me may lag */
+const SKI_KEEP_R = NPC_SKI_RANGE_CM / 100 - 10;
 /** metres: a player this near me is a taker; stays under the room's relay range (NPC_RELAY_CM), past which nothing arrives */
 const TAKER_R = 450;
 /** seconds a skier copy may go without a pose: skiers move too fast to leave standing */
@@ -588,12 +591,13 @@ export class NpcShare {
       if (resting && !o) return;
       const at = sk.leader ?? sk;
       const outside = Math.hypot(at.x - px, at.z - pz) > SKI_R || this.skiCeded(at.x, at.z);
+      if (outside && Math.hypot(sk.x - px, sk.z - pz) > SKI_KEEP_R) return;
       // the look tells a skier still on its way from a pooled one that has respawned elsewhere as someone new
       if (outside && !(o && o.look === sk.look && o.t < SKI_STALE_S)) return;
-      // every taker in the list is shown the whole area it cedes to me; the nearest only orders the entries
+      // every taker is shown the whole area it cedes to me, however far off it is; the nearest only orders the entries
       let d = Infinity;
       for (let i = 0; i < t.length; i += 2) d = Math.min(d, Math.hypot(t[i] - sk.x, t[i + 1] - sk.z));
-      if (d > SKI_R + SKI_SEE) return;
+      if (outside && d > SKI_R + SKI_SEE) return;
       if (o && o.t < CROWD_S - 0.05) {
         o.idle = 0;
         return;

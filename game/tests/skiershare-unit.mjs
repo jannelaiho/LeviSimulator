@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, F, SKI_PATROL, SKI_AKJA } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts";`,
+    contents: `export { Skiers, victimLook } from "./src/npc/skiers.ts"; export { makeLook } from "./src/npc/look.ts"; export { Rng } from "./src/npc/rng.ts"; export { lookToWire, lookFromWire } from "./src/npcshare/wire.ts"; export { validNpcEntries, npcInRange, F, SKI_PATROL, SKI_AKJA } from "./src/net/protocol.ts"; export { NpcShare } from "./src/npcshare/share.ts"; export { NPC_KIND, NPC_HEAD_LEN, FX_NPCS, FX_CROWD, FX_SKIERS } from "./src/net/protocol.ts"; export { PerspectiveCamera } from "three"; export { weaponFromBits } from "./src/combat/weapons.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -88,6 +88,7 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA)
   const none = { list: [], eachMirror: noop, shareable: noop };
   const out = [];
   const watcher = { x: 20, z: 0, interior: "", mode: "walk" };
+  const players = new Map([[5, { cur: watcher }]]);
   const share = new m.NpcShare({
     npcs: {
       moose: { ...none },
@@ -103,18 +104,18 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA)
     net: {
       client: { isOnline: true, watch: false },
       serverFx: m.FX_NPCS | m.FX_CROWD | m.FX_SKIERS,
-      selfId: 1,
-      remotes: { map: new Map([[2, { cur: watcher }]]), serverNow: () => 0 },
+      selfId: 3,
+      remotes: { map: players, serverNow: () => 0 },
     },
     world,
     scene: { add: noop },
     camera: new m.PerspectiveCamera(),
     getState: () => ({ interior: null, player: { x: 0, y: 0, z: 0, yaw: 0, mode: "walk" } }),
-    send: (msg) => out.push(...msg.slice(1)),
+    send: (msg) => out.push(...m.validNpcEntries(msg, 1, (x, z, kind) => m.npcInRange(kind, Math.hypot(x, z)))),
     openText: () => null,
   });
   share.frame(0.1, false, false);
-  share.onWire(["L", 2, 0]);
+  share.onWire(["L", 5, 0]);
   const run = (seconds) => {
     out.length = 0;
     for (let i = 0; i < seconds * 10; i++) share.frame(0.1, true, false);
@@ -168,10 +169,32 @@ for (const [k, v] of Object.entries(m.F)) check((v & (m.SKI_PATROL | m.SKI_AKJA)
   check(poses(far) === 0, "a skier out of my area and far from every player stops being sent");
   watcher.x = 420;
   const follower = pool[8];
+  follower.x = -100;
+  check(poses(follower) >= 2, "a watcher far off is sent the far side of my area too, since it keeps no skiers there itself");
   follower.x = 119;
-  check(poses(follower) === 0, "a skier too far from the watcher is not sent");
-  watcher.x = 390;
-  check(poses(follower) >= 2, "a watcher further off than my area still sees the skiers in it");
+  run(1);
+  follower.x = 375;
+  check(poses(follower) >= 2, "a skier is still sent far from me beside a watcher");
+  follower.x = 395;
+  check(poses(follower) === 0, "a skier near the room's limit stops being sent");
+  follower.x = 119;
+  run(1);
+  watcher.x = 460;
+  run(5);
+  follower.x = 200;
+  watcher.x = 160;
+  check(poses(follower) === 0, "a skier nobody was shown for a while is not sent again from outside my area");
+
+  follower.x = 100;
+  run(1);
+  players.set(1, { cur: { x: 230, z: 0, interior: "", mode: "ski" } });
+  share.onWire(["L", 1, 0]);
+  share.skiSenders.set(1, performance.now());
+  follower.x = 125;
+  outsider.x = 115;
+  const crossing = run(1);
+  check(crossing.filter((e) => e[2] === 12500).length >= 2, "a skier that enters another keeper's area goes on being sent");
+  check(!crossing.some((e) => e[2] === 11500), "a skier first met inside another keeper's area is not sent");
 }
 
 if (failures) {

@@ -95,8 +95,8 @@ import {
   FX_NPCS,
   npcKindOk,
   NPC_MSG_MAX,
-  NPC_RANGE_CM,
   NPC_RELAY_CM,
+  npcInRange,
   NPC_RATE,
   validNpcEntries,
   INVITE_ALL_MS,
@@ -732,7 +732,7 @@ export class Room extends DurableObject<Env> {
     if (c.npcTok < 1) return this.strike(ws, c, 1);
     c.npcTok -= 1;
     const a = c.a.s;
-    const list = validNpcEntries(m, 1, (x, z) => !!a && !a[11] && Math.hypot(a[0] - x, a[2] - z) <= NPC_RANGE_CM);
+    const list = validNpcEntries(m, 1, (x, z, kind) => !!a && !a[11] && npcInRange(kind, Math.hypot(a[0] - x, a[2] - z)));
     if (!list) return this.strike(ws, c, 2);
     if (!list.length && m.length > 1) return;
     const out = ["L", c.a.id, now, ...list];

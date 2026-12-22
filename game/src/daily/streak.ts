@@ -60,13 +60,14 @@ export function mergeStreaks(a: Streak, b: Streak): Streak {
   return { n: won.n, best: Math.max(a.best, b.best, won.n), last: late.last, forgiven: Math.max(a.forgiven, b.forgiven, won.forgiven) };
 }
 
+const datedAhead = (s: Streak, day: number): boolean => dated(s, day) !== s;
+
 export function joinStreaks(a: Streak, b: Streak, day: number): Streak {
-  const [x, y] = [dated(a, day), dated(b, day)];
+  const joined = mergeStreaks(a, b);
   // with both dated ahead, the clock of this device is the likelier one to be wrong
-  if ((x === a) === (y === b)) return mergeStreaks(a, b);
-  const joined = mergeStreaks(x, y);
-  const [ahead, other] = x === a ? [b, a] : [a, b];
-  return ahead.n > other.n && ahead.n >= joined.n ? { ...ahead, best: joined.best } : joined;
+  if (datedAhead(a, day) === datedAhead(b, day)) return joined;
+  const sure = datedAhead(a, day) ? b : a;
+  return sure.n > joined.n && streakOn(sure, day) ? { ...sure, best: joined.best } : joined;
 }
 
 export function viewStreak(was: Streak, day: number): StreakView {

@@ -115,8 +115,18 @@ for (const [first, second] of [
   const s = M.joinStreaks(first, second, D);
   ok(s.n === 10 && s.last === D && M.viewStreak(s, D).kept, "a day dated far ahead does not replace a longer streak when two devices join");
 }
-const behind = M.joinStreaks({ ...long, n: 4, last: D - 6 }, long, D - 5);
-ok(behind.n === 10 && behind.last === D, "a device whose own clock is behind does not redate the streak it takes over");
+const both = (a, b, day) => {
+  const s = M.joinStreaks(a, b, day);
+  return JSON.stringify(s) === JSON.stringify(M.joinStreaks(b, a, day)) ? s : { n: "depends on the order" };
+};
+for (const last of [D - 6, D - 5, D - 4]) {
+  const s = both({ n: 4, best: 4, last, forgiven: 0 }, long, D - 5);
+  ok(s.n === 10 && s.last === D, `a device whose own clock is behind takes over the longer streak as it is (own day ${last - D})`);
+}
+ok(both({ ...long, last: D - 2 }, wrong, D).n === 10, "a day dated far ahead does not count as one more day");
+ok(both({ ...long, last: D - 4 }, { ...wrong, n: 3, best: 3 }, D).n === 3, "nor does it bring back an ended streak");
+ok(both({ ...long, best: 12 }, { ...wrong, best: 30 }, D).best === 30, "the best of the two stays");
+ok(both({ ...long, last: D + 3 }, wrong, D).n === 1, "with both dated ahead, the clock here is taken for the wrong one");
 
 const fair = new M.StreakStore([], M.freshStreak());
 const none = () => false;

@@ -34,7 +34,8 @@ because the game builds its shaders, colours and models as its modules load. So:
 | Any other material | `materials.<slot>`: you get the finished material; replace `fragmentShader`, add uniforms, or wrap `onBeforeCompile` |
 | Sky colours | `paintSky` once, `onSky` whenever the sky changes (also the light and the fog) |
 | Shadows, outlines, snow on roofs | `values` |
-| Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body` |
+| Low graphics colours, where there is no final pass | `shaders.lowTone` with `lowColor` |
+| Trees and people | `models`, `values.peopleParts`, `materials.people`, `materials.body`, `values.body` |
 | Animals (`npc/beast`) | `materials.animals` |
 | The final picture, keeping the game's passes | `materials.picture`, `materials.outline`, `onFrame` |
 | The final picture, with your own passes | `screen()`, which also runs on Low graphics |

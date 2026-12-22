@@ -251,9 +251,9 @@ void helmet(inout vec3 col, inout float ro) {
 void goggles(inout vec3 col, inout float ro) {
   vec2 q = vec2(vB.x, vB.y - EYE.y) / HEAD;
   float d = abs(q.y - 0.004) - 0.03 + 0.12 * max(0.0, abs(q.x) - 0.055);
-  vec3 glass = chance(14.0) < 0.4 ? vec3(0.46, 0.20, 0.05) : chance(14.0) < 0.75 ? vec3(0.055, 0.10, 0.12) : vec3(0.40, 0.32, 0.08);
+  vec3 glass = chance(14.0) < 0.4 ? vec3(0.70, 0.36, 0.12) : chance(14.0) < 0.75 ? vec3(0.26, 0.42, 0.48) : vec3(0.68, 0.55, 0.20);
   float band = q.x + q.y * 0.8;
-  if (band > 0.018 && band < 0.040 || band > 0.046 && band < 0.052) glass = glass * 1.7 + 0.05;
+  if (band > 0.018 && band < 0.040 || band > 0.046 && band < 0.052) glass = glass * 1.25 + 0.08;
   col = d < 0.0 && vB.z < -0.045 * HEAD ? glass : vec3(0.05);
 }
 

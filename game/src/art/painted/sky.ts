@@ -358,17 +358,18 @@ void main() {
       col = mix(col, cc, closed);
     }
   }
-  // one still arc of northern light, hard along its foot; an aurora night makes the same arc a little taller and brighter
-  float aur = max(uAur * 0.8, uAurEvent) * (1.0 - uLid);
+  // one still arc of northern light, low over the roofs so that a level look finds it, hard along its foot; an aurora night makes the same arc a little taller and brighter
+  float quiet = smoothstep(0.03, 0.2, uAur) * mix(0.7, 1.0, smoothstep(0.2, 1.0, uAur));
+  float aur = max(quiet, uAurEvent) * (1.0 - uLid);
   if (aur > 0.01 && d.y > 0.0) {
     float az = atan(d.x, -d.z), big = clamp(uAurEvent, 0.0, 1.0);
-    float foot = 0.36 - 0.15 * pow(az - 0.25, 2.0) + 0.014 * sin(az * 7.0 + uCloudOff.x) + 0.02 * vnoise(vec2(az * 9.0, 0.0));
+    float foot = 0.175 - 0.055 * pow(az - 0.25, 2.0) + 0.014 * sin(az * 7.0 + uCloudOff.x) + 0.02 * vnoise(vec2(az * 9.0, 0.0));
     foot += big * 0.035 * sin(az * 4.3 + uCloudOff.x * 2.0);
     float up = d.y - foot, high = max(up, 0.0);
     float ray = 0.6 + 0.4 * vnoise(vec2(az * mix(46.0, 30.0, big), uCloudOff.x * 3.0));
-    float fade = mix(15.0, 10.0, big) * mix(1.7, 0.75, ray);
+    float fade = mix(11.0, 6.0, big) * mix(1.7, 0.75, ray);
     float a = smoothstep(mix(-0.012, -0.035, big), 0.008, up) * exp(-high * fade) * (0.55 + 0.45 * ray);
-    a *= smoothstep(1.45, 0.7, abs(az - 0.25));
+    a *= smoothstep(1.6, 0.8, abs(az - 0.25));
     vec3 light = mix(vec3(0.30, 0.55, 0.40), vec3(0.62, 0.80, 0.56), exp(-high * mix(40.0, 14.0, big)));
     col = mix(col, light * (1.0 + 0.25 * big), min(a * aur * mix(0.72, 0.85, big), 0.8));
   }

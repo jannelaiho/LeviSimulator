@@ -49,6 +49,7 @@ const person = (m) => {
   const { vertexShader, fragmentShader } = m.THREE.ShaderLib.standard;
   const shader = { uniforms: {}, vertexShader, fragmentShader };
   cloth.onBeforeCompile(shader);
+  shader.defines = cloth.defines;
   return shader;
 };
 
@@ -66,10 +67,13 @@ ok(
   ["vec3 drawnN = normal;", "p = h * HEAD * 0.86", "|| mat == 11 ||", "vDirectionalShadowCoord[0].z -= 0.0012;"].every((s) => figure.vertexShader.includes(s)),
   "heads get the drawn proportions and do not shade themselves",
 );
-ok(figure.fragmentShader.includes("gFine = 0.0;") && figure.fragmentShader.includes("else if (vMat < 15) col *= mix(0.66"), "cloth loses its fine grain");
+ok(
+  figure.fragmentShader.includes("gFine = 0.0;") && figure.fragmentShader.includes("if (vMat < 15 && vMat != 4) col *= mix(0.66"),
+  "cloth loses its fine grain",
+);
 const leastShade = Number(figure.fragmentShader.match(/max\(shadeL, ([\d.]+) \+ [\d.]+ \* sunL\)/)?.[1]);
 ok(
-  leastShade >= 0.25 && figure.fragmentShader.includes("if (vMat == 4) col *= 1.3"),
+  leastShade >= 0.25 && "PAINTED_SNOWLIT" in figure.defines && figure.fragmentShader.includes("if (bare) col *= 1.3"),
   "the shaded side of a person stays readable at night, the face most of all",
 );
 ok(

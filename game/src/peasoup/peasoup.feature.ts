@@ -7,12 +7,6 @@ import { wx } from "../weather/state";
 import { MustardRow } from "./row";
 import { soupSim } from "./sim";
 
-declare module "../features/context" {
-  interface Handles {
-    peasoup: { pushes: () => number };
-  }
-}
-
 const HEAR_M = 90;
 const HIP_M = 0.9;
 
@@ -25,7 +19,6 @@ export default defineFeature("peasoup", {
     const at = { x: 0, y: 0, z: 0 };
     let state: SimState | null = null;
     let seen = 0;
-    let pushes = 0;
 
     const toot = (x: number, y: number, z: number): void => {
       at.x = x;
@@ -39,7 +32,8 @@ export default defineFeature("peasoup", {
     };
     const row = new MustardRow({ people: () => interiors.lifeView.activeSpots, say: (spot, who, text) => interiors.sayFrom(spot, who, text) });
 
-    const held = (s: SimState): boolean => !!ctx.maybe("race")?.busy() || !!ctx.maybe("dayrun")?.busy() || rules.slalomStatus(s) !== null;
+    const held = (s: SimState): boolean =>
+      !!ctx.maybe("race")?.busy() || !!ctx.maybe("dayrun")?.busy() || rules.slalomStatus(s) !== null || rules.airStatus(s)?.phase === "ready";
     soupSim.held = held;
 
     ctx.onFrame("afterNpcs", (f) => {
@@ -51,7 +45,6 @@ export default defineFeature("peasoup", {
       }
       if (n > seen) {
         const p = s.player;
-        pushes += n - seen;
         toot(p.x, p.y, p.z);
         if (heard(p.x, p.z)) net.sendQuest("mark", SOUP_QID, []);
       }
@@ -66,6 +59,5 @@ export default defineFeature("peasoup", {
       stopListening();
       if (soupSim.held === held) soupSim.held = null;
     });
-    return { pushes: () => pushes };
   },
 });

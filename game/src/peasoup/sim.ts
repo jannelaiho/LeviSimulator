@@ -13,8 +13,8 @@ const MIN_MPS = 1.5;
 const FADE_FROM_MPS = 13;
 const FADE_TO_MPS = 20;
 
-/** Set by the feature: true while the player takes part in something timed, where the soup must keep quiet. */
-export const soupSim: { held: ((s: SimState) => boolean) | null } = { held: null };
+/** `held` is set by the feature: true while the player takes part in a contest. `gained` is all the speed the soup has added, in m/s. */
+export const soupSim: { held: ((s: SimState) => boolean) | null; gained: number } = { held: null, gained: 0 };
 
 const AGAIN = "Second bowl. The peas are not stronger, only later. ";
 
@@ -39,8 +39,11 @@ export function tickSoup(s: SimState, dt: number): void {
   const v = skiing ? Math.hypot(p.vx, p.vy, p.vz) : 0;
   if (soup.push > 0) {
     soup.push -= dt;
-    if (v < MIN_MPS || p.plough) return;
-    const k = 1 + (PUSH_MPS2 * clamp((FADE_TO_MPS - v) / (FADE_TO_MPS - FADE_FROM_MPS), 0, 1) * dt) / v;
+    if (soupSim.held?.(s)) soup.push = 0;
+    if (soup.push <= 0 || v < MIN_MPS || p.plough) return;
+    const more = PUSH_MPS2 * clamp((FADE_TO_MPS - v) / (FADE_TO_MPS - FADE_FROM_MPS), 0, 1) * dt;
+    const k = 1 + more / v;
+    soupSim.gained += more;
     p.vx *= k;
     p.vy *= k;
     p.vz *= k;

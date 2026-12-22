@@ -5,8 +5,7 @@ export const GAP_M = 3.2;
 export const STAND_M = 1.7;
 export const CALM_MPS = 4.2;
 export const PUPIL_MAX_MPS = 8;
-/** a class full of pea soup */
-export const FULL_MPS = 3.2;
+export const FULL_OF_SOUP_MPS = 3.2;
 /** how fast each pupil dares to go: the last in line is the first to lose it */
 export const DARES_MPS: readonly number[] = [6.1, 5.7, 5.3];
 export const DOWN_S = 14;
@@ -219,7 +218,7 @@ export class SkiClass {
         continue;
       }
       const behind = this.trail.length - GAP_M * (i + 1) - p.s;
-      const keenest = this.full ? FULL_MPS : Math.min(PUPIL_MAX_MPS, Math.max(CALM_MPS, this.leaderV + 0.3));
+      const keenest = this.full ? FULL_OF_SOUP_MPS : Math.min(PUPIL_MAX_MPS, Math.max(CALM_MPS, this.leaderV + 0.3));
       const want = Math.min(keenest, Math.max(0, behind * 0.9));
       p.v += Math.min(2.5 * dt, Math.max(-5 * dt, want - p.v));
       p.s += Math.min(p.v * dt, Math.max(0, behind));

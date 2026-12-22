@@ -14,7 +14,6 @@ export interface RowRoom<T extends Standing> {
   say: (from: T, who: string, text: string) => void;
 }
 
-/** Two people in the lunch queue who do not agree about mustard. */
 export class MustardRow<T extends Standing> {
   private room: string | null = null;
   private wait = 0;

@@ -137,7 +137,10 @@ ok(s.soup.pushes >= 4 && s.soup.pushes <= 8, `a minute of skiing brings a push e
 const each = gained / s.soup.pushes;
 ok(each > 2.5 && each < 4.5, `each push adds about ${(each * 3.6).toFixed(0)} km/h`);
 ok(s.events.filter((e) => /push from behind/.test(e.text)).length === 1, "it is explained once");
+const counted = M.soupSim.gained;
+ok(Math.abs(counted - gained) < 0.2, "every bit of added speed is counted, so a run it helped is not a record");
 ok(run(skiing(eater(), 21), 60, 21) === 0, "at 75 km/h it adds nothing");
+ok(M.soupSim.gained === counted, "and a run it did not help still counts");
 s = skiing(eater(), 8);
 s.stats.xcSkis = "classic";
 run(s, 60, 8);
@@ -157,8 +160,11 @@ M.soupSim.held = () => true;
 run(s, 60, 8);
 ok(s.soup.pushes === 0, "in a race the soup keeps quiet");
 M.soupSim.held = null;
-run(s, 2, 8);
+run(s, 1.5, 8);
 ok(s.soup.pushes === 1, "and makes up for it right after");
+M.soupSim.held = () => true;
+ok(run(s, 2, 8) === 0, "a push that is under way stops when a contest starts");
+M.soupSim.held = null;
 
 const said = [];
 const people = [{ id: "guest" }, { id: "a", soup: true }, { id: "b", soup: true }];

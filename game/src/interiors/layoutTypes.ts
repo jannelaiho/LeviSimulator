@@ -140,7 +140,6 @@ export interface Spot {
   role: string;
   outfit?: "ski" | "street" | "local" | "staff" | "dark" | "towel" | "haalari" | "black" | "glam" | "retro";
   dance?: number;
-  /** stands in the lunch queue on pea soup day, and is away on any other */
   soup?: true;
   /** a standing extra left out on low graphics (never a seated one: seat claims must agree on every client) */
   lowOff?: boolean;

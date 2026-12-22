@@ -23,6 +23,7 @@ import {
 } from "./model";
 import { packRun, unpackRun, type GhostPutReply, type GhostRow, type GhostRun } from "./proto";
 import { RivalsView } from "./rivals";
+import { soupSim } from "../peasoup/sim";
 
 declare module "../features/context" {
   interface Handles {
@@ -230,7 +231,7 @@ interface Live {
   lastZ: number;
   lastS: number;
   state: unknown;
-  pushes: number;
+  soupGained: number;
   versus: string;
 }
 
@@ -241,12 +242,10 @@ const stop = (k: Live): void => {
   k.plate.hide();
 };
 
-const soupPushes = (k: Live): number => k.ctx.maybe("peasoup")?.pushes() ?? 0;
-
 const finish = (k: Live, c: Course, p: Skier): void => {
   const run = k.rec.finish(k.t, p.x, p.z, p.yaw, c.len, flagsOf(k.ctx.avatar.board, p), leanOf(p));
   const best = k.store.book[c.id];
-  const assisted = soupPushes(k) !== k.pushes;
+  const assisted = soupSim.gained > k.soupGained;
   const faster = !assisted && run.d.length > 0 && (!best || run.time < best.time);
   if (faster) k.store.keepBest(c.id, run);
   const rv = k.store.rivalOf(c.id);
@@ -286,7 +285,7 @@ const begin = (k: Live, p: Skier): void => {
   k.lastZ = p.z;
   k.lastS = 0;
   k.rec.start();
-  k.pushes = soupPushes(k);
+  k.soupGained = soupSim.gained;
   k.resultT = 0;
 };
 
@@ -416,7 +415,7 @@ export default defineFeature("ghost", {
       lastZ: 0,
       lastS: 0,
       state: null,
-      pushes: 0,
+      soupGained: 0,
       versus: "",
     };
     ctx.onFrame("afterNpcs", (f) => onFrame(k, f));

@@ -668,6 +668,7 @@ export class ToursView {
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         fog: true,
       }),
     );

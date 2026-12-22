@@ -315,3 +315,6 @@ export function bounceSleds(a: Sled, ma: number, b: Sled, mb: number): number {
 
 export const newEvents = (): SledEvents => ({ spill: 0, spillWhy: "", hit: 0, hitNx: 0, hitNz: 0, took: false, landed: 0 });
 export const newCtl = (): SledCtl => ({ lean: 0, brake: 0, push: 0, flat: false, load: 1 });
+
+export const stillFor = (still: number, v: number, grounded: boolean, towed: boolean, dt: number): number => (v < 0.3 && grounded && !towed ? still + dt : 0);
+export const catchUpScale = (speed: number, driverSpeed: number): number => Math.min(1, (driverSpeed + 2) / Math.max(0.01, speed));

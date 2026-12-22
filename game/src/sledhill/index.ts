@@ -12,7 +12,22 @@ import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { reportScore } from "../scores/report";
 import { audio } from "../audio";
 import { FENCE_E, FENCE_W, GATE_S, LANES, RACK, TRAP_S, YAW_DOWN, D, laneAt, onSite, sOf, toWorld, uOf, CARPET } from "./site";
-import { angDiff, bounceSleds, newCtl, newEvents, newSled, SLED_R, stepSled, TOBOGGAN, TUBE, type Sled, type SledCtl, type SledKind } from "./physics";
+import {
+  angDiff,
+  bounceSleds,
+  catchUpScale,
+  newCtl,
+  newEvents,
+  newSled,
+  SLED_R,
+  stepSled,
+  stillFor,
+  TOBOGGAN,
+  TUBE,
+  type Sled,
+  type SledCtl,
+  type SledKind,
+} from "./physics";
 import { HillView, SledPool, TOBOGGAN_COLORS, TUBE_COLORS, groundTilt, hillSolids } from "./models";
 import { riderPose, towPose } from "./pose";
 import { SledNpcs, hillLife, hillLit, type LooseSled, type Sledder } from "./npc";
@@ -171,6 +186,7 @@ export class SledHill {
     sledSim.step = (s, inp, w, dt) => this.step(s, inp, w, dt);
     this.registerActions();
     o.net.sledBits = () => this.wireBits();
+    o.net.sledHost = () => this.ride?.behind ?? -1;
     const prevEm = o.avatar.emote;
     o.avatar.emote = (t, mode, time) => {
       const r = this.ride;
@@ -670,8 +686,8 @@ export class SledHill {
       return true;
     }
     if (v > 2.5) r.moved = true;
-    r.still = v < 0.3 && b.grounded ? r.still + dt : 0;
-    if (r.moved && r.still > 1.4 && !r.hold && (this.o.net.towDriver?.() ?? -1) < 0) {
+    r.still = stillFor(r.still, v, b.grounded, (this.o.net.towDriver?.() ?? -1) >= 0, dt);
+    if (r.moved && r.still > 1.4 && !r.hold) {
       this.finish(s, true);
       this.standUp(s, true);
     }
@@ -707,7 +723,7 @@ export class SledHill {
     p.y = w.heightAt(p.x, p.z);
     p.vx = (p.x - ox) / dt;
     p.vz = (p.z - oz) / dt;
-    const slow = Math.min(1, (c.speed + 2) / Math.max(0.01, Math.hypot(p.vx, p.vz)));
+    const slow = catchUpScale(Math.hypot(p.vx, p.vz), c.speed);
     p.vx *= slow;
     p.vz *= slow;
     p.vy = 0;

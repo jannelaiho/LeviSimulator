@@ -108,6 +108,7 @@ export class Net {
   mountBits?: () => number;
   sledBits?: () => number;
   towBits?: () => number;
+  sledHost?: () => number;
   towDriver?: () => number;
   towYaw?: () => number | null;
   joinBits?: () => number;

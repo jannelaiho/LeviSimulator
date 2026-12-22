@@ -51,7 +51,7 @@ export function ropePull(px: number, pz: number, pvx: number, pvz: number, hx: n
 export const pullYaw = (pull: RopePull): number | null => (pull.ax || pull.az ? Math.atan2(-pull.ax, -pull.az) : null);
 
 const MIN_HOOK_STEP = 0.005;
-const REVERSE_MAX_SPEED = 4;
+const REVERSE_MAX_SPEED = 8;
 
 export interface Planar {
   x: number;
@@ -59,9 +59,11 @@ export interface Planar {
 }
 
 export function isReversing(prev: Planar, cur: Planar, yaw: number, speed: number, was: boolean): boolean {
-  if (speed > REVERSE_MAX_SPEED) return false;
   const along = -(cur.x - prev.x) * Math.sin(yaw) - (cur.z - prev.z) * Math.cos(yaw);
-  return Math.abs(along) < MIN_HOOK_STEP ? was : along < 0;
+  if (Math.abs(along) < MIN_HOOK_STEP) return was;
+  prev.x = cur.x;
+  prev.z = cur.z;
+  return along < 0 && speed <= REVERSE_MAX_SPEED;
 }
 
 export function canGrab(kind: string, speed: number, dist: number, behind: number, towed: number): boolean {
@@ -92,11 +94,10 @@ export function towedRiders(remotes: Remotes, driver: number, selfId: number, se
   return n;
 }
 
-export function ridesTogether(remotes: Remotes, selfId: number, selfCode: number, otherId: number): boolean {
+export function ridesTogether(remotes: Remotes, selfId: number, selfHost: number, selfTowing: number, otherId: number): boolean {
   const other = skiCodeOf(remotes.get(otherId));
-  if (passengerHostOf(selfCode) === otherId || passengerHostOf(other) === selfId) return true;
-  const selfTowing = towerOf(selfCode);
-  const rope = ropeOf(remotes, selfCode, selfId, selfTowing);
+  if (selfHost === otherId || passengerHostOf(other) === selfId) return true;
+  const rope = selfHost < 0 ? selfTowing : towerOf(skiCodeOf(remotes.get(selfHost)));
   return rope >= 0 && rope === ropeOf(remotes, other, selfId, selfTowing);
 }
 

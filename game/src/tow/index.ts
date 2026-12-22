@@ -144,10 +144,13 @@ export class Tow {
     }
     hookOf(c.x, c.z, c.yaw, this.hook, hookBack(c.kind));
     if (TOW_TANDEM_ENABLED) {
-      this.reversing = this.tracked === this.towing && isReversing(this.prevHook, this.hook, c.yaw, c.speed, this.reversing);
-      this.tracked = this.towing;
-      this.prevHook.x = this.hook.x;
-      this.prevHook.z = this.hook.z;
+      if (this.tracked !== this.towing) {
+        this.tracked = this.towing;
+        this.reversing = false;
+        this.prevHook.x = this.hook.x;
+        this.prevHook.z = this.hook.z;
+      }
+      this.reversing = isReversing(this.prevHook, this.hook, c.yaw, c.speed, this.reversing);
     }
     const along = this.reversing ? -c.speed : c.speed;
     ropePull(p.x, p.z, p.vx, p.vz, this.hook.x, this.hook.z, -Math.sin(c.yaw) * along, -Math.cos(c.yaw) * along, this.pull);

@@ -1259,7 +1259,7 @@ export class Impacts {
       const c = r.cur;
       if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
       if (Math.hypot(c.x - p.x, c.z - p.z) > 0.95) continue;
-      if (ridesTogether(net.remotes.map, net.selfId, net.sledBits?.() || net.towBits?.() || 0, id)) continue;
+      if (ridesTogether(net.remotes.map, net.selfId, net.sledHost?.() ?? -1, net.towDriver?.() ?? -1, id)) continue;
       const last = this.remoteHitT.get(id);
       if (last !== undefined && this.time - last < 3) continue;
       this.remoteHitT.set(id, this.time);

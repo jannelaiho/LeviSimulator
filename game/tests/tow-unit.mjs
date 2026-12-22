@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/tow/wire.ts"; export * from "./src/tow/rope.ts"; export { xcSafe, validState, MODES } from "./src/net/protocol.ts"; export { sledToWire, sledFromWire } from "./src/sledhill/wire.ts"; export * from "./src/sim/towLoad.ts";`,
+    contents: `export * from "./src/tow/wire.ts"; export * from "./src/tow/rope.ts"; export { xcSafe, validState, MODES } from "./src/net/protocol.ts"; export { sledToWire, sledFromWire } from "./src/sledhill/wire.ts"; export * from "./src/sim/towLoad.ts"; export { stillFor, catchUpScale } from "./src/sledhill/physics.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -112,6 +112,34 @@ ok(M.isReversing(at(0, 0), at(0.05, 0), Math.PI / 2, 2, false), "the machine's h
 ok(M.isReversing(at(0, 0), at(0, 0), 0, 2, true) && !M.isReversing(at(0, 0), at(0, 0), 0, 2, false), "a repeated pose keeps the last direction");
 ok(!M.isReversing(at(0, 0), at(0, 0.05), 0, 12, true), "a late packet that steps a fast machine back is not reversing");
 
+ok(M.isReversing(at(0, 0), at(0, 0.1), 0, 6, false), "rolling backwards down a slope is still reversing");
+for (const hz of [30, 60, 144]) {
+  const p = at(0, 0);
+  let rev = false;
+  for (let i = 1; i <= hz; i++) rev = M.isReversing(p, at(0, (i * 0.4) / hz), 0, 0.4, rev);
+  ok(rev, `slow reversing is noticed at ${hz} steps a second`);
+}
+{
+  const p = at(0, 0),
+    q = { ax: 0, az: 0, dist: 0 };
+  let z = -4,
+    vz = 0,
+    hz2 = 0,
+    rev = false;
+  for (let i = 0; i < 600; i++) {
+    hz2 += 3 / 60;
+    rev = M.isReversing(p, at(0, hz2), 0, 3, rev);
+    M.ropePull(0, z, 0, vz, 0, hz2, 0, rev ? 3 : -3, q);
+    vz += q.az / 60;
+    z += vz / 60;
+  }
+  ok(Math.abs(vz - 3) < 0.7 && hz2 - z < M.ROPE_LEN + 1, `a skier follows a machine at full reverse (${vz.toFixed(2)} m/s, ${(hz2 - z).toFixed(2)} m)`);
+}
+
+ok(M.stillFor(1, 0, true, false, 0.5) === 1.5 && M.stillFor(1, 2, true, false, 0.5) === 0, "a sled that stands still counts towards getting up");
+ok(M.stillFor(1, 0, true, true, 0.5) === 0, "but not while it hangs on a rope, so letting go does not end the ride at once");
+ok(M.catchUpScale(36, 0) * 36 <= 2.001 && M.catchUpScale(9, 9) === 1, "sitting down behind a driver is not read as speed");
+
 const skiCode = (v) => ({ cur: { mode: "ski", vcol: v } });
 const hostSled = M.sledToWire({ kind: 0, towedBy: 7 });
 const seated = M.sledToWire({ kind: 0, passenger: true, driver: 5 });
@@ -130,14 +158,16 @@ ok(
 );
 ok(M.towedRiders(new Map([[5, { cur: { mode: "walk", vcol: hostSled } }]]), 7, 1, -1) === 0, "only skiing players count");
 
-const together = (map, code, other) => M.ridesTogether(new Map(map), 1, code, other);
-ok(together([[8, skiCode(M.towToWire(7))]], M.towToWire(7), 8), "two skiers on one rope ride together");
-ok(!together([[8, skiCode(M.towToWire(9))]], M.towToWire(7), 8), "skiers on different ropes do not");
-ok(!together([[8, skiCode(0)]], 0, 8) && !together([], M.towToWire(7), 8), "untowed or unknown players do not");
-ok(together([[5, skiCode(M.sledToWire({ kind: 0 }))]], seated, 5), "a passenger rides with the sled's driver");
-ok(together([[6, skiCode(M.sledToWire({ kind: 0, passenger: true, driver: 1 }))]], M.sledToWire({ kind: 0 }), 6), "and the driver with the passenger");
-ok(together([...remotes], M.towToWire(7), 6) && !together([...remotes], 0, 6), "a towed sled's passenger rides with the skier on the same rope");
-ok(!together([[8, { cur: { mode: "walk", vcol: M.towToWire(7) } }]], M.towToWire(7), 8), "a player on foot rides with nobody");
+const together = (map, host, towing, other) => M.ridesTogether(new Map(map), 1, host, towing, other);
+const myPassenger = [6, skiCode(M.sledToWire({ kind: 0, passenger: true, driver: 1 }))];
+ok(together([[8, skiCode(M.towToWire(7))]], -1, 7, 8), "two skiers on one rope ride together");
+ok(!together([[8, skiCode(M.towToWire(9))]], -1, 7, 8), "skiers on different ropes do not");
+ok(!together([[8, skiCode(0)]], -1, -1, 8) && !together([], -1, 7, 8), "untowed or unknown players do not");
+ok(together([[5, skiCode(M.sledToWire({ kind: 0 }))]], 5, -1, 5), "a passenger rides with the sled's driver");
+ok(together([myPassenger], -1, -1, 6), "and the driver with the passenger");
+ok(together([...remotes], -1, 7, 6) && !together([...remotes], -1, -1, 6), "a towed sled's passenger rides with the skier on the same rope");
+ok(together([...remotes], 5, -1, 8), "and the skier with the passenger");
+ok(!together([[8, { cur: { mode: "walk", vcol: M.towToWire(7) } }]], -1, 7, 8), "a player on foot rides with nobody");
 
 ok(M.mateSpread(0.5, 0, false) < 0 && M.mateSpread(-0.5, 0, false) > 0, "rope mates drift away from each other");
 ok(M.mateSpread(0, 0, true) === -M.mateSpread(0, 0, false), "mates on the same line pick opposite sides");
